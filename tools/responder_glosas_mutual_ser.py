@@ -687,11 +687,39 @@ def _esperar_visible(page: Page, loc, segundos: float):
     return None
 
 
+# La página de error de Mutual Ser (05-11-2026, corridas #22 a #24): sale al recargar
+# a la fuerza la dirección de la lista; entrando por el menú, la lista carga bien.
+_PAGINA_DE_ERROR = re.compile(r"Se ha presentado un problema", re.I)
+
+
+def _texto_de_la_pantalla(page: Page) -> str:
+    """Lo que se ve en la pantalla (innerText: solo el texto visible)."""
+    with contextlib.suppress(Exception):
+        return page.evaluate("() => document.body ? document.body.innerText : ''") or ""
+    return ""
+
+
+def que_pantalla_es(page: Page) -> str:
+    """'detalle', 'lista', 'error' u 'otra': para el registro y para saber cómo
+    llegar a la factura sin recargar la página."""
+    texto = _texto_de_la_pantalla(page)
+    if _PAGINA_DE_ERROR.search(texto):
+        return "error"
+    if re.search(r"Detalle de respuesta de glosa", texto, re.I):
+        return "detalle"
+    if re.search(r"cuentas m[eé]dicas glosadas", texto, re.I):
+        return "lista"
+    return "otra"
+
+
 def ya_esta_abierta(page: Page, corto: str) -> bool:
     """¿La pestaña ya muestra el detalle de esta factura? El portal pone «Factura
-    HUS554729» debajo de «Detalle de respuesta de glosa» (foto del 05-11-2026)."""
+    HUS554729» en un <p> debajo de «Detalle de respuesta de glosa» (volcado del
+    05-11-2026). Se mira el elemento visible y, por si acaso, el texto de la pantalla."""
     rx = re.compile(rf"Factura\s+{re.escape(corto)}\b")
-    return _visible(page.get_by_text(rx)) is not None
+    if _visible(page.get_by_text(rx)) is not None:
+        return True
+    return bool(rx.search(_texto_de_la_pantalla(page)))
 
 
 # Cuánto se espera la factura en la primera página de la lista y en las demás. La
@@ -723,17 +751,40 @@ def buscar_en_la_grilla(page: Page, corto: str, paginas: int = 30) -> bool:
     return False
 
 
+_MENSAJE_PAGINA_DE_ERROR = (
+    "el portal de Mutual Ser muestra su página de error («Se ha presentado un problema, "
+    "Intente nuevamente en un momento»). Entre por el menú a «Consultar cuentas médicas "
+    "glosadas», abra la factura y vuelva a correr el robot: si la encuentra abierta, "
+    "sigue desde ahí."
+)
+
+
 def _abrir_factura(page: Page, factura: str) -> Etapa:
     """Abre la factura por su número corto (ej. 'HUS510639') y dice en cuál etapa
     está. Si la pestaña ya la tiene abierta, sigue desde ahí; si no, la busca en la
     lista del portal, página por página."""
     corto = "HUS" + normalizar_factura(factura)  # 'HUS0000510639' -> 'HUS510639'
+    pantalla = que_pantalla_es(page)
+    logger.info(f"  Pantalla al empezar: {pantalla}.")
     if ya_esta_abierta(page, corto):
         logger.info(f"  {corto} ya está abierta en el Chrome: sigo desde ahí.")
     else:
-        page.goto(PORTAL_MODULO, wait_until="domcontentloaded")
-        logger.info(f"  Buscando {corto} en la grilla…")
+        if pantalla == "error":
+            raise RuntimeError(_MENSAJE_PAGINA_DE_ERROR)
+        if pantalla == "detalle":
+            # Otra factura abierta: a la lista con VOLVER, sin recargar la página.
+            volver = _visible(page.get_by_role("button", name=re.compile(r"^\s*volver\s*$", re.I)))
+            if volver is not None:
+                volver.click()
+                pantalla = "lista"
+        if pantalla not in ("lista",):
+            # Solo si no se está en el portal: recargar la lista es lo que hace salir
+            # la página de error (05-11-2026).
+            page.goto(PORTAL_MODULO, wait_until="domcontentloaded")
+        logger.info(f"  Buscando {corto} en la lista…")
         if not buscar_en_la_grilla(page, corto):
+            if que_pantalla_es(page) == "error":
+                raise RuntimeError(_MENSAJE_PAGINA_DE_ERROR)
             raise RuntimeError(
                 f"no encontré {corto} en la lista de facturas del portal. Ábrala a mano en "
                 "Zona Ser y vuelva a correr el robot: si la encuentra abierta, sigue desde ahí."

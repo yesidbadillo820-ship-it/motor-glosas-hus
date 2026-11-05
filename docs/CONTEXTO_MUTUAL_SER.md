@@ -233,17 +233,21 @@ se le manda al Ing. Nelson. También sirve el del extractor.
 4. **Piloto:** una sola factura, «máximo de ítems» 1 y **sin** «ENVIAR». Mirarla en el
    portal; si está bien, la factura entera con «ENVIAR» y después el resto.
 
-**Cómo abre cada factura** (05-11-2026, HUS555612).
-- **Si la pestaña ya muestra «Factura HUS…»**, el robot sigue desde ahí y no la
-  busca.
-- **Si no, la busca en la lista de facturas del portal** y pasa las páginas con
-  «Ir a la página siguiente». Antes la buscaba solo en la primera página: la
-  HUS555612 no estaba ahí, y el robot esperó 90 segundos y se cayó.
-- **Si no la encuentra en ninguna página,** pide abrirla a mano y volver a correr el
-  robot.
-- **El robot trabaja en la misma pestaña del Chrome del auditor.** Mientras corre no
-  se trabaja a mano en esa pestaña: al empezar, el robot la lleva a la lista de
-  facturas.
+**Cómo abre cada factura** (05-11-2026, HUS555612 y HUS554729).
+- **Nunca recarga la lista a la fuerza.** Al recargar la dirección de la lista, el
+  portal de Mutual Ser devolvía su página de error: «Se ha presentado un problema,
+  Intente nuevamente en un momento», con «Código del evento 20000051». Entrando por
+  el menú, la lista carga bien.
+- **Al empezar, mira la pantalla y lo dice en el registro:** «detalle», «lista»,
+  «error» u «otra».
+  - Si ya muestra «Factura HUS…» de esa factura, sigue desde ahí.
+  - Si está en la lista, busca la factura ahí mismo, página por página, con «Ir a
+    la página siguiente».
+  - Si está en otra factura, vuelve a la lista con VOLVER.
+  - Si está en la página de error, se detiene y pide entrar por el menú.
+  - Solo si no está en el portal carga la dirección de la lista.
+- **El robot trabaja en la misma pestaña del Chrome del auditor.** Mientras corre
+  no se trabaja a mano en esa pestaña.
 
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
