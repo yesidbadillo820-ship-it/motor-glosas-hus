@@ -233,6 +233,32 @@ se le manda al Ing. Nelson. También sirve el del extractor.
 4. **Piloto:** una sola factura, «máximo de ítems» 1 y **sin** «ENVIAR». Mirarla en el
    portal; si está bien, la factura entera con «ENVIAR» y después el resto.
 
+**El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
+05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
+- **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y
+  limpiar.
+  - Sin PDF, «ver» y «limpiar» están apagados y la nube está en rojo.
+  - Con PDF, los tres se encienden en azul.
+
+  La ventana «SOPORTE - Cargar archivos» no existe hasta que se pulsa la nube. Su
+  EXAMINAR pasa a GUARDAR al elegir el archivo, y después sale «Carga de archivo
+  exitosa».
+- **Lo que pasó:** el robot de esa mañana hacía clic en GUARDAR apenas aparecía.
+  Puso ✓ en las 49 glosas y el portal no guardó ningún PDF; a mano sí quedaban. La
+  causa se dedujo por los tiempos y no está comprobada.
+- **Lo que hace ahora el robot:**
+  - espera 1,5 segundos antes de GUARDAR;
+  - **comprueba** que se encienda «ver»;
+  - si no se enciende, lo intenta otra vez, y si tampoco se detiene y dice lo que
+    mostró el portal;
+  - no vuelve a subir el PDF a una glosa que ya lo tiene;
+  - en la primera subida de cada factura deja foto y HTML de cada paso
+    (`dbg_soporte_1_abierta`, `_2_elegido` y `_3_guardado`), para calibrar sin pedir
+    volcados.
+- **La carpeta de los PDF:** en el campo va **la carpeta**, no el PDF.
+  - Si se da la carpeta y el PDF de una factura no está, la factura no se toca.
+  - Si no se da carpeta, el robot avisa al empezar y solo pone el valor y el texto.
+
 ### Selectores del portal (hallazgos del volcado `--explorar`, 2026-07-01)
 
 - **Framework: React + Material-UI (MUI).** Las clases CSS son **hasheadas/inestables**
