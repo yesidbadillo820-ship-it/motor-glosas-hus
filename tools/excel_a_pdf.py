@@ -187,8 +187,18 @@ def convertir_con_libreoffice(
                     *[str(c.origen) for c in tanda],
                 ]
                 try:
+                    # Sin decir que es UTF-8, Windows lee la salida con la
+                    # codificación de la consola (cp1252 en el PC de cartera):
+                    # revienta con tildes y el bot muere con un error que no
+                    # dice la causa (04-11-2026).
                     proc = subprocess.run(
-                        comando, capture_output=True, text=True, timeout=tiempo_limite, check=False
+                        comando,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=tiempo_limite,
+                        check=False,
                     )
                 except subprocess.TimeoutExpired:
                     for c in tanda:

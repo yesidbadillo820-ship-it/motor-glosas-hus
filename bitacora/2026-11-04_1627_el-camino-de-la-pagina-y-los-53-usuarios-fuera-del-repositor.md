@@ -66,43 +66,60 @@ recorrido arriba, lo demás a «Más herramientas», Vencimientos subido— **no
 hecha**. Queda escrita acá y en el registro de decisiones (PN-25) para que la
 haga el chat que ya está dentro de esos archivos.
 
-#### Los 53 usuarios de portal que estaban en el repositorio
+#### Los 53 usuarios: una pregunta que ya estaba contestada
 
-Al revisar la radicación apareció esto en
-`tools/suite_cartera_hus/config/entidades.json`:
+**Esta parte terminó deshecha, y vale más la lección que el trabajo.**
 
-| | |
+Al revisar la radicación se vio que
+`tools/suite_cartera_hus/config/entidades.json` guardaba **53 usuarios de
+portal**. Contraseñas no: ningún campo de clave traía valor, y las que alguien
+había escrito dentro de una nota ya estaban tapadas por el importador. Se le
+preguntó a Yesid y contestó «**Quítelos ya del archivo**». Se quitaron y se
+fusionó (PR #1077).
+
+**El problema: esa pregunta ya estaba contestada esa misma mañana.** Es
+**RF-02**, sobre P-165: «**DEJALAS ES INFORMACION QUE EN GIT YA TENGO LA REPO
+EN PRIVADA**». Claude miró la lista de pendientes, vio P-165 ahí, y no se fijó
+en que **ya estaba resuelta** por otro chat el mismo día. Le hizo la misma
+pregunta otra vez, sin decirle que él ya la había contestado — justo lo que
+pidió el 14-10-2026 que no se repitiera.
+
+Al descubrirlo, Yesid dijo: «**toma tú la mejor decisión**». Se devolvieron los
+53 usuarios a la ficha. Por qué:
+
+1. la respuesta de la mañana fue la informada; la de la tarde salió de una
+   pregunta mal hecha;
+2. quitarlos **rompió algo que funcionaba**: la Suite lee los usuarios de la
+   ficha, y el archivo local no los tenía en el formato que ella entiende. De
+   ahí salieron todos los tropiezos de la noche;
+3. lo que de verdad abre un portal —la contraseña— nunca estuvo en el
+   repositorio y sigue fuera.
+
+La ficha quedó como la dejó RF-02: **53 usuarios, 146 entidades, 0
+contraseñas.**
+
+#### Tres veces el mismo error en un día
+
+Las tres cosas que se botaron hoy fueron la misma falla:
+
+| Lo que Claude escribió | Lo que el repositorio ya tenía |
 |---|---|
-| `usuario` con valor | **53** |
-| `contrasena` / `clave` / `credenciales` con valor | **0** |
-| Claves escritas dentro de una nota, sin tapar | **0** |
+| La barra de los tres pasos de radicar | La pantalla «Radicar facturas», con cuatro pasos y datos reales |
+| Un patrón para detectar claves en el texto | `tiene_clave_escrita()` y `sin_claves()` |
+| Un bot para sacar los usuarios a un archivo local | `separar_credenciales.py` y `importar_ficha_excel.py` |
 
-El commit que la subió decía «sin claves», y era cierto. Pero la regla del
-proyecto prohíbe **también los usuarios**. Yesid: «**Quítelos ya del archivo**».
+**Antes de escribir una herramienta, mirar si el repositorio ya la tiene. Y
+antes de preguntarle algo al auditor, mirar si ya está resuelta, no solo si
+está en la lista de pendientes.**
 
-**Un error de Claude, y hay que dejarlo escrito.** El primer barrido reportó
-«15 notas con la clave escrita en el texto». **Eran falsas.** Las 15 ya estaban
-tapadas por el importador del otro chat, y lo que el patrón de Claude veía era
-el propio marcador de ellos, `[en el archivo local de claves]`, que lleva la
-palabra «claves» dentro. Se le alcanzó a decir a Yesid antes de comprobarlo.
-La causa de fondo: Claude escribió **su propio patrón** en vez de usar el que
-ya existía en el repositorio (`tiene_clave_escrita` y `sin_claves`, de
-`tools/suite_cartera_hus/herramientas/importar_ficha_excel.py`). Y ese ya tenía
-su prueba, que el cambio rompió: así se destapó.
+#### Lo que sí quedó de todo esto
 
-La lección, otra vez la misma del día: **antes de escribir una herramienta,
-mirar si el repositorio ya la tiene.**
-
-Hecho: la ficha queda con lo que no es secreto (entidad, NIT, canal, enlace,
-teléfono, contacto) y **146 entidades completas**, y lo único que se le quitó
-son los 53 usuarios. Queda `tools/rescatar_usuarios_entidades.py`, que los saca
-del commit anterior y los deja en `config/entidades.credenciales.json` —el
-archivo local que no se versiona— sin escribir un solo valor en pantalla.
-
-**Lo que esto NO arregla, y hay que decirlo:** quitarlos del archivo de hoy
-**no los borra del historial de git**. Siguen en los commits viejos. Limpiar el
-historial es otra operación, que reescribe todo y rompe las copias de los
-demás. La decide Yesid aparte.
+- **8 bots leían mal la salida de los comandos.** Ninguno decía que es UTF-8,
+  así que en el PC de cartera Windows los lee en cp1252 y revientan con la
+  primera tilde. Lo destapó Yesid corriendo uno de verdad. Arreglados los 8,
+  entre ellos el `REVISAR_RAMAS` que él usa.
+- **`.gitignore`** ahora protege las dos rutas del archivo de credenciales: un
+  bot escribió por error en la de la raíz, que no estaba protegida.
 
 #### PENDIENTE
 - **La limpieza del menú** (PN-25): la hace el chat que está en `static/v2.html`.
@@ -110,7 +127,6 @@ demás. La decide Yesid aparte.
   faltan «Facturas listas para radicar» y «el estado de los bots» (el dato de
   los bots ya existe: `/bots` y el latido de los agentes). Sobran tres bloques
   que él no pidió.
-- **Decidir si se limpia el historial de git** por los 53 usuarios.
 - Comprobar en el PC que el `.env` del motor tenga `AGENTE_LOTES_TOKEN`: sin
   esa llave **ningún bot del PC puede correr**. Salió en la foto del motor de
   prueba; en el de producción hay que mirarlo.
@@ -121,9 +137,12 @@ demás. La decide Yesid aparte.
   facturas con el número probablemente mal escrito se le pasen una por una.
 
 #### CHANGELOG
-- `tools/suite_cartera_hus/config/entidades.json`: fuera los 53 usuarios y las
-  15 notas con la clave escrita. Las 146 entidades, intactas.
-- `tools/rescatar_usuarios_entidades.py` (nuevo) y
-  `tests/test_tools/test_rescatar_usuarios_entidades.py` (6 pruebas), una de
-  ellas la que faltaba: que la ficha **no pueda** volver a guardar un usuario.
-- `docs/DECISIONES_DEL_AUDITOR.md`: PN-25, G-42 y G-43.
+- `tools/suite_cartera_hus/config/entidades.json`: **sin cambios al final**.
+  Se le quitaron los 53 usuarios y se devolvieron: manda RF-02.
+- **8 bots**: la salida de los comandos se lee en UTF-8, no en la codificación
+  de la consola (`armar_gi_notificacion`, `dump_dg`, `empaquetar_skills_claude`,
+  `excel_a_pdf`, `login_dg`, `responder_glosas_dgh`, `revisar_ramas_sin_fusionar`
+  y `office_tools`).
+- `.gitignore`: protegidas las dos rutas de `entidades.credenciales.json`.
+- `docs/DECISIONES_DEL_AUDITOR.md`: G-42, G-44 y G-45. **G-43 queda anulada**,
+  con el porqué.

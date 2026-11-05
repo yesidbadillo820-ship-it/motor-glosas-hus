@@ -84,6 +84,11 @@ def _pid_dg(nombre_exe: str = "DG.WinDG.exe") -> int | None:
             ["tasklist", "/FI", f"IMAGENAME eq {nombre_exe}", "/FO", "CSV", "/NH"],
             capture_output=True,
             text=True,
+            # Sin decir que es UTF-8, Windows lee la salida con la codificación
+            # de la consola (cp1252 en el PC de cartera): revienta con tildes y
+            # el bot muere con un error que no dice la causa (04-11-2026).
+            encoding="utf-8",
+            errors="replace",
             timeout=10,
         ).stdout
         for linea in out.splitlines():

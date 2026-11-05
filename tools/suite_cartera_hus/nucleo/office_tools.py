@@ -238,7 +238,18 @@ def a_pdf(ruta, carpeta=None, salida=None, pdfa=False, log=print):
             tmp,
             os.path.abspath(ruta),
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=entorno)
+        # Sin decir que es UTF-8, Windows lee la salida con la codificación de
+        # la consola (cp1252 en el PC de cartera): revienta con tildes y el bot
+        # muere con un error que no dice la causa (04-11-2026).
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+            env=entorno,
+        )
         generado = os.path.join(tmp, base + ".pdf")
         if not os.path.exists(generado):
             detalle = (proc.stderr or proc.stdout or "").strip().splitlines()
