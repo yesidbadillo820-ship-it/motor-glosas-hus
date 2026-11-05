@@ -293,6 +293,19 @@ contestó lo que faltaba saber.
   - entrar por el menú y abrir la factura en esa ventana;
   - usar solo ese Chrome para Zona Ser.
 
+**Corrida #33 (17:17): el Chrome nuevo no tomó el puerto 9222.** Yesid abrió el
+Chrome con la carpeta nueva (`zonaser-chrome2`; la foto muestra el aviso «Continúa
+por donde lo dejaste» de un perfil nuevo), entró y abrió la HUS554729. El robot
+siguió viendo la página de error, ahora con el código 004494091030.
+- **Lo más probable:** el Chrome viejo (`zonaser-chrome`) seguía vivo por detrás y
+  tenía el puerto 9222. El nuevo abrió sin poder tomarlo, así que el robot seguía
+  conectado al viejo.
+- **La salida que se le dio:**
+  - `Stop-Process -Name chrome -Force` (cierra todos los Chrome);
+  - abrir solo el del comando, entrar y abrir la factura en esa ventana.
+- **Para el próximo PR de Mutual Ser:** que el robot diga a qué Chrome se conectó,
+  por ejemplo la carpeta del perfil, para no adivinar.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
