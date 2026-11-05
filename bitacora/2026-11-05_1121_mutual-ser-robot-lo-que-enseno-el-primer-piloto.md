@@ -134,10 +134,30 @@ segundos, y se cayó sin tocar nada.
 - **La batería del #1084** (sobre `9f68b6f0`) se lanzó antes de que Yesid lo
   fusionara a las 13:42, antes de que dijera VERDE.
 
+**El arreglo de los PDF, probado en el portal de verdad (corrida #18, 14:21,
+HUS555612; mandamiento 12).** Con el #1084 y el #1085 fusionados, la factura se
+escribió con sus ceros (`HUS0000555612`) y se corrió con «máximo de ítems» 1, sin
+ENVIAR y con la carpeta de Descargas.
+- **Salió bien.** El robot:
+  - abrió 1 de los 23 ítems;
+  - llenó la glosa 1 (TA2901) y subió el PDF al primer intento;
+  - la tarjeta dijo «PDF de soporte: 1 subidos y comprobados en el portal».
+
+  En la foto de Yesid, la glosa 1 queda con los tres íconos en azul y la fila con
+  el chulo verde. En total fueron 12 segundos; el piloto de la mañana había
+  tardado 4,2 minutos.
+- **Lo que esto dice de la causa:** con la pausa de 1,5 segundos antes de GUARDAR,
+  el PDF quedó al primer intento. La deducción de la prisa queda respaldada por
+  un caso real.
+- **Lo que no quedó claro:** el registro dice «Buscando HUS555612 en la grilla…»,
+  no «ya está abierta». O Yesid no la tenía abierta, o `ya_esta_abierta` no
+  reconoce el encabezado del portal. Se revisa con `dbg_soporte_1_abierta.html`,
+  que trae la pantalla completa y queda en `EVIDENCIA_MUTUALSER`.
+
 #### PENDIENTE
 
-- **Probar el arreglo de los PDF en el portal de verdad,** con una factura que
-  todavía no tenga los PDF y «máximo de ítems» 1.
+- **Confirmar `ya_esta_abierta` contra el encabezado del portal**
+  (`dbg_soporte_1_abierta.html`).
 - **La factura escrita como la muestra el portal (corrida #17, 14:19).** El robot
   dijo «No hay facturas que coincidan con la selección» y no hizo nada.
   `_seleccionar_facturas` compara letra por letra con el Excel: el MASIVO trae
