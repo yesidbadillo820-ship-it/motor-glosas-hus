@@ -154,6 +154,18 @@ ENVIAR y con la carpeta de Descargas.
   reconoce el encabezado del portal. Se revisa con `dbg_soporte_1_abierta.html`,
   que trae la pantalla completa y queda en `EVIDENCIA_MUTUALSER`.
 
+**HUS555612 ENVIADA (05-11, tarde).** En la foto de Yesid sale el aviso verde
+«Respuesta de glosa enviada a mutualser», y la tabla muestra «1–46 de 46»: 23
+glosas con sus 23 sub-filas.
+- Todas las glosas quedaron con $0, el texto y el PDF (el ojo en azul).
+- El cierre lo hizo Yesid a mano: CÓDIGO RESPUESTA DE GLOSA GENERAL y ENVIAR. No
+  mandó foto de lo que abre el botón del código.
+- **Después de enviar, el portal apaga** RESPONDER GLOSA, ENVIAR y ACEPTAR GLOSA
+  TOTAL. También apaga la nube y «limpiar»; el ojo sigue en azul. Si el robot
+  vuelve a esa factura, la da por contestada y no la toca.
+- **Falta confirmar con Yesid:** que la HUS554729, que vencía hoy, también quedó
+  enviada.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
