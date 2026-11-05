@@ -74,8 +74,30 @@ solo para poder corregir algo y si eso es así con una sola entidad que serán l
   3. robot solo para las entidades de mucho volumen; para las demás, la hoja
      «PORTAL Y TEXTOS» del motor y el cargue a mano. Igual para radicar.
 
+**La factura entera (foto de las 13:07).** El robot llenó valor 0 y la
+observación de cada glosa, pero **no subió los PDF**.
+- La glosa 1 tiene los tres íconos del soporte en azul: tiene PDF, que es el que
+  subió Yesid a mano antes del piloto.
+- Las demás tienen el ojo y la X en gris y la nube en rojo: falta el soporte. La
+  fila padre sale con X roja.
+- Lo más probable: la corrida salió sin la carpeta de soportes. En ese caso el
+  robot se salta el PDF **sin avisar**, porque `_resolver_soporte` devuelve None
+  callado.
+- Otra posibilidad: que haya buscado en una carpeta donde no está el PDF, y
+  entonces solo deja un aviso. Se le pidió a Yesid mirar la línea «a llenar: 49»
+  del registro.
+- El «1–98 de 98» del portal son las 49 glosas más sus 49 sub-filas abiertas.
+- El piloto **no demostró** la subida del soporte: el PDF de la glosa 1 ya
+  estaba.
+
 #### PENDIENTE
 
+- **Tres cambios del robot, para el único PR de Mutual Ser:**
+  - en la respuesta inicial, sin el PDF de la factura no se toca nada;
+  - no volver a subir el PDF a una glosa que ya lo tiene, que es cuando el ojo
+    está encendido;
+  - después de subirlo, comprobar que el ojo se encendió; si no, detenerse y no
+    marcar la glosa con ✓.
 - **Ver qué abre «CÓDIGO RESPUESTA DE GLOSA GENERAL».** Mientras tanto, el cierre
   se hace a mano: el robot llena y Yesid elige RE9901 y envía.
 - **La carpeta de evidencias del robot** (`EVIDENCIA_MUTUALSER`) queda, por
