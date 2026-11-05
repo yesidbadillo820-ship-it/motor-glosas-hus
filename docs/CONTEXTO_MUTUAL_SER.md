@@ -196,6 +196,43 @@ de cada uno (clave para facturas de 185 ítems). **Prioridad de calibración.**
 código `RE9901` podría ir en **`CÓDIGO SUBSANACIÓN`** o ser fijo del sistema — a
 confirmar.
 
+### 6b) La respuesta inicial, y correrla desde la página (05-11-2026)
+
+Una glosa nueva (`Glosa_Inicial` en DGH) no se subsana: se **responde** en otra
+pantalla. Lo vio Yesid el 05-11-2026 con HUS555612:
+- **Botones:** `RESPONDER GLOSA` (pone la tabla en edición), `ENVIAR RESPUESTA DE
+  GLOSA`, `ACEPTAR GLOSA TOTAL` (no se usa para defender) y `CÓDIGO RESPUESTA DE GLOSA
+  GENERAL`.
+- **Columnas:** ÍTEM, CLASIFICACIÓN, TECNOLOGÍA, CONCEPTO, CANTIDAD FACTURADA, VALOR
+  FACTURADO, CANTIDAD GLOSADA, VALOR GLOSADO, VALOR GLOSA ACTUAL, CONCEPTO DE GLOSA,
+  CÓDIGO DE GLOSA, OBSERVACIONES DE GLOSA, VALOR ACEPTADO IPS, VALOR NO ACEPTADO,
+  OBSERVACIONES DE RESPUESTA y SOPORTE DE RESPUESTA.
+
+El robot (`responder_glosas_mutual_ser.py`) ve solo en cuál de las dos pantallas está
+cada factura. En la respuesta inicial:
+- busca esas columnas por su encabezado;
+- a cada glosa le pone el texto de **su código**. Por ejemplo, TA2901 (tarifa distinta
+  a la del contrato) y TA0201 (servicio que no está en el contrato) llevan textos
+  distintos.
+
+Si falta el texto de un código, no la llena con el de otro y avisa.
+
+Como Excel recibe el **MASIVO de DGH** (`tools/masivo_tramites_dgh.py`), el mismo que
+se le manda al Ing. Nelson. También sirve el del extractor.
+
+**Correrlo desde la página** (Yesid: «hacerlo desde la página el motor de glosas»):
+1. En el PC, abrir el agente: doble clic en `tools\AGENTE_BOTS.cmd`, sesión normal.
+2. Abrir Chrome con `--remote-debugging-port=9222` y entrar a Zona Ser a mano. El
+   reCAPTCHA no deja entrar a un navegador automatizado.
+3. En el motor: **Más herramientas → Automatización → Bots del hospital →
+   «Responder glosas MUTUAL SER» → Ejecutar.**
+   - En «Chrome del auditor ya abierto» va `http://127.0.0.1:9222`.
+   - En «Excel de respuestas», la ruta del MASIVO.
+   - En «Carpeta con los PDF de soporte», la carpeta con `<factura>.pdf`, el Trámite
+     de Objeción de DGH.
+4. **Piloto:** una sola factura, «máximo de ítems» 1 y **sin** «ENVIAR». Mirarla en el
+   portal; si está bien, la factura entera con «ENVIAR» y después el resto.
+
 ### Selectores del portal (hallazgos del volcado `--explorar`, 2026-07-01)
 
 - **Framework: React + Material-UI (MUI).** Las clases CSS son **hasheadas/inestables**
