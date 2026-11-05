@@ -504,30 +504,6 @@ decida (mandamiento 9 de `CLAUDE.md`).
       `CLAUDE.md` («cambio mínimo»). Lo que cambia es cuántas veces se le pide
       fusionar.
   *(04-11-2026 · chat de ese día)*
-
-### Ya no se hace (cambiado después)
-
-- «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
-- Escribir a mano en `BITACORA.md`: se hizo hasta el 05-10 (G-33).
-- `cd C:\temp-notas` y `git pull`: se hizo hasta el 15-09 (G-09).
-- Pedirle que él busque, recorte o baje las bases de DGH, con rutas de ejemplo:
-  se hizo hasta la tarde del 09-10 (chat L3249). Lo reemplazó G-03.
-- Pedirle que confirme un valor que ya dio (chat L1100, 30-09): desde el 07-10 se
-  avisa y se aplica (G-19).
-- Traer un arreglo al PC con `git reset --hard` a la rama (16-09): desde el
-  24-09 vale G-09.
-
----
-
-- **G-42 · Lo que producen los bots va a
-  `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`.** Claude le había puesto
-  a un bot nuevo una carpeta inventada. Él la corrigió: «Sí, ajústalo a mi
-  convención. Usa `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`». Es la
-  misma forma de las carpetas de COOSALUD, los CIERRES VCO y los GI. → *Sin
-  preguntar:* un bot nuevo guarda ahí, nunca dentro del repositorio (el
-  autodespliegue hace `git reset --hard`) y nunca en `Y:`, `Z:` ni `\\Prime`,
-  que son de solo lectura. Si el auditor pasa una ruta, se usa esa tal cual.
-  *(04-11-2026 · `tools/extraer_detalle_glosas.py`)*
 - **G-43 · ANULADA. Manda RF-02: los usuarios de portal se quedan en la
   ficha.** Esta entrada llegó a decir lo contrario, y fue un error de Claude,
   no un cambio de opinión de Yesid. Queda escrita para que no vuelva a pasar.
@@ -572,6 +548,35 @@ decida (mandamiento 9 de `CLAUDE.md`).
   «Vencimientos» no estaba en el menú aunque él lo usa, y «radicar» aparecía en
   tres entradas con nombres parecidos. Detalle en
   `bitacora/2026-11-04_1627_el-camino-de-la-pagina-…`. *(04-11-2026)*
+  - La bitácora `2026-11-04_1627_el-camino-de-la-pagina-…` la llama PN-25: es
+    esta. En el registro no hay ninguna PN-25.
+- **G-46 · Lo que producen los bots va a
+  `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`.** Claude le había puesto
+  a un bot nuevo una carpeta inventada. Él la corrigió: «Sí, ajústalo a mi
+  convención. Usa `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`». Es la
+  misma forma de las carpetas de COOSALUD, los CIERRES VCO y los GI. → *Sin
+  preguntar:* un bot nuevo guarda ahí, nunca dentro del repositorio (el
+  autodespliegue hace `git reset --hard`) y nunca en `Y:`, `Z:` ni `\\Prime`,
+  que son de solo lectura. Si el auditor pasa una ruta, se usa esa tal cual.
+  *(04-11-2026 · `tools/extraer_detalle_glosas.py`)*
+  - *05-11-2026:* se anotó primero como G-42, el mismo número de «Un PR por
+    fase», porque dos chats lo tomaron a la misma hora. Se renumeró a G-46 sin
+    cambiarle el texto. La bitácora `2026-11-04_1627_el-camino-de-la-pagina-…`
+    la cita como G-42.
+
+### Ya no se hace (cambiado después)
+
+- «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
+- Escribir a mano en `BITACORA.md`: se hizo hasta el 05-10 (G-33).
+- `cd C:\temp-notas` y `git pull`: se hizo hasta el 15-09 (G-09).
+- Pedirle que él busque, recorte o baje las bases de DGH, con rutas de ejemplo:
+  se hizo hasta la tarde del 09-10 (chat L3249). Lo reemplazó G-03.
+- Pedirle que confirme un valor que ya dio (chat L1100, 30-09): desde el 07-10 se
+  avisa y se aplica (G-19).
+- Traer un arreglo al PC con `git reset --hard` a la rama (16-09): desde el
+  24-09 vale G-09.
+
+---
 
 ## 2. COOSALUD (portal VCO y DGH)
 
