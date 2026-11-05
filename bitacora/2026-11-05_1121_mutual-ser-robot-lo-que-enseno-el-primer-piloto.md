@@ -198,6 +198,13 @@ robot esperó 30 segundos y pidió abrirla a mano. En la foto de Yesid, la lista
 - **Viaja en el mismo PR** lo de la corrida #17: la factura se acepta con o sin
   los ceros, y si no hay ninguna, se dice cuáles trae el Excel.
 
+**Las baterías de la tarde.** Yesid fusionó el #1084 y el #1086 antes de que
+terminara la batería. En los dos casos la batería probó exactamente el código
+que se fusionó, y salió VERDE:
+- #1084, sobre `9f68b6f0`: 25.205 pruebas, 13 min;
+- #1085, sobre `2a50fa5d`: 25.208, 12 min 50 s, y se fusionó después del VERDE;
+- #1086, sobre `108472cb`: 25.211, 13 min 10 s.
+
 #### PENDIENTE
 
 - **Confirmar `ya_esta_abierta` contra el encabezado del portal**
