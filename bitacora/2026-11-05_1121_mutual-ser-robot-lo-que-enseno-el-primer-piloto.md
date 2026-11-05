@@ -204,6 +204,8 @@ que se fusionó, y salió VERDE:
 - #1084, sobre `9f68b6f0`: 25.205 pruebas, 13 min;
 - #1085, sobre `2a50fa5d`: 25.208, 12 min 50 s, y se fusionó después del VERDE;
 - #1086, sobre `108472cb`: 25.211, 13 min 10 s.
+- #1087, sobre `b3937ba0`: 25.215, 13 min 11 s. También se fusionó antes del
+  VERDE.
 
 **La causa de verdad de «no encontré HUS554729» (corridas #22 y #23, 15:07 y
 15:20).** Yesid subió la foto y la página que guarda ahora el robot cuando falla
