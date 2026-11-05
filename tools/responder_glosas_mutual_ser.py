@@ -665,15 +665,57 @@ COL_OBSERVACION = 21  # OBSERVACIONES DE SUBSANACIÓN (input + botón libro -> m
 COL_SOPORTE = 22  # SOPORTE DE SUBSANACIÓN (íconos: ver / subir / cancelar)
 
 
-def _abrir_factura(page: Page, factura: str) -> Etapa:
-    """Va a la grilla y abre la factura por su número corto (ej. 'HUS510639').
-    Deja la pantalla en 'Detalle de respuesta de glosa' y dice en cuál etapa está."""
-    page.goto(PORTAL_MODULO, wait_until="domcontentloaded")
-    corto = "HUS" + normalizar_factura(factura)  # 'HUS0000510639' -> 'HUS510639'
-    logger.info(f"  Buscando {corto} en la grilla…")
+def ya_esta_abierta(page: Page, corto: str) -> bool:
+    """¿La pestaña ya muestra el detalle de esta factura? El portal pone «Factura
+    HUS554729» debajo de «Detalle de respuesta de glosa» (foto del 05-11-2026)."""
+    with contextlib.suppress(Exception):
+        rx = re.compile(rf"Factura\s+{re.escape(corto)}\b")
+        return page.get_by_text(rx).first.is_visible()
+    return False
+
+
+# Cuánto se espera la factura en la primera página de la lista y en las demás.
+ESPERA_GRILLA_PRIMERA_S = 30.0
+ESPERA_GRILLA_OTRAS_S = 10.0
+
+
+def buscar_en_la_grilla(page: Page, corto: str, paginas: int = 30) -> bool:
+    """Busca la factura en la lista del portal y la abre. Si no está en la primera
+    página, pasa a la siguiente con el botón del paginador. El 05-11-2026 la HUS555612
+    no estaba en la primera página y el robot esperó 90 s ahí y se cayó."""
     objetivo = page.get_by_text(corto, exact=True)
-    objetivo.first.wait_for(timeout=90000)
-    objetivo.first.click()
+    siguiente = page.get_by_role("button", name="Ir a la página siguiente")
+    espera = ESPERA_GRILLA_PRIMERA_S
+    for _ in range(paginas):
+        with contextlib.suppress(Exception):
+            objetivo.first.wait_for(timeout=int(espera * 1000))
+            objetivo.first.click()
+            return True
+        try:
+            if not (siguiente.count() and siguiente.first.is_enabled()):
+                return False
+            siguiente.first.click()
+        except Exception:  # noqa: BLE001
+            return False
+        espera = ESPERA_GRILLA_OTRAS_S
+    return False
+
+
+def _abrir_factura(page: Page, factura: str) -> Etapa:
+    """Abre la factura por su número corto (ej. 'HUS510639') y dice en cuál etapa
+    está. Si la pestaña ya la tiene abierta, sigue desde ahí; si no, la busca en la
+    lista del portal, página por página."""
+    corto = "HUS" + normalizar_factura(factura)  # 'HUS0000510639' -> 'HUS510639'
+    if ya_esta_abierta(page, corto):
+        logger.info(f"  {corto} ya está abierta en el Chrome: sigo desde ahí.")
+    else:
+        page.goto(PORTAL_MODULO, wait_until="domcontentloaded")
+        logger.info(f"  Buscando {corto} en la grilla…")
+        if not buscar_en_la_grilla(page, corto):
+            raise RuntimeError(
+                f"no encontré {corto} en la lista de facturas del portal. Ábrala a mano en "
+                "Zona Ser y vuelva a correr el robot: si la encuentra abierta, sigue desde ahí."
+            )
     # Señal de que abrió el detalle: SUBSANAR GLOSA o, en una glosa nueva, RESPONDER
     # GLOSA (05-11-2026).
     etapa = etapa_de_la_pantalla(page)
