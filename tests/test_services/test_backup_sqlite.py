@@ -141,3 +141,89 @@ def test_retener_cero_no_borra_la_que_se_acaba_de_hacer(db_temporal):
     _viejas(dir_bk, 2)
     r = bk.crear_backup(retener=0)
     assert _diarias(dir_bk) == [os.path.basename(r["ruta"])]
+
+
+# ── BACKUPS_DIR: los respaldos nacen en otro disco ───────────────────
+# Lo pidió Yesid el 06-11-2026 («sí, que los respaldos nazcan en D:»), con el
+# disco C: del PC de cartera en 5,74 GB libres de 110 GB.
+
+
+def test_sin_la_variable_nacen_donde_siempre(db_temporal, monkeypatch):
+    bk, ruta = db_temporal
+    monkeypatch.delenv("BACKUPS_DIR", raising=False)
+    r = bk.crear_backup(retener=5)
+    assert os.path.dirname(r["ruta"]) == os.path.join(os.path.dirname(str(ruta)), "backups")
+
+
+def test_con_la_variable_nacen_en_el_otro_disco(db_temporal, monkeypatch, tmp_path):
+    bk, ruta = db_temporal
+    otro = tmp_path / "otro_disco" / "RESPALDOS MOTOR"
+    monkeypatch.setenv("BACKUPS_DIR", str(otro))
+    r = bk.crear_backup(retener=5)
+    assert os.path.dirname(r["ruta"]) == str(otro)
+    assert not os.path.exists(os.path.join(os.path.dirname(str(ruta)), "backups"))
+    # Y sigue siendo una copia legible de la base.
+    c = sqlite3.connect(r["ruta"])
+    assert c.execute("SELECT v FROM t").fetchone()[0] == "hola"
+    c.close()
+
+
+def test_la_carpeta_se_crea_sola_si_no_existe(db_temporal, monkeypatch, tmp_path):
+    bk, _ = db_temporal
+    otro = tmp_path / "no" / "existe" / "todavia"
+    monkeypatch.setenv("BACKUPS_DIR", str(otro))
+    assert "ruta" in bk.crear_backup(retener=5)
+    assert otro.is_dir()
+
+
+def test_si_el_otro_disco_no_responde_igual_se_respalda(db_temporal, monkeypatch, caplog):
+    """El disco desconectado no puede dejar al hospital sin respaldo.
+
+    Un respaldo que se detiene en silencio es peor que uno que ocupa espacio:
+    se vuelve a la carpeta de siempre y se dice en el registro.
+    """
+    bk, ruta = db_temporal
+    monkeypatch.setenv("BACKUPS_DIR", str(ruta.parent / "destino"))
+
+    def no_se_puede(*_a, **_k):
+        raise OSError("el disco no responde")
+
+    monkeypatch.setattr(bk.os, "makedirs", no_se_puede)
+    carpeta, aviso = bk._dir_backups(str(ruta))
+    assert carpeta == os.path.join(os.path.dirname(str(ruta)), "backups")
+    assert aviso is not None and "no se puede escribir" in aviso
+
+
+def test_la_variable_vacia_o_con_comillas_no_estorba(db_temporal, monkeypatch, tmp_path):
+    """En Windows la ruta suele pegarse con comillas: no deben llegar al disco."""
+    bk, ruta = db_temporal
+    por_defecto = os.path.join(os.path.dirname(str(ruta)), "backups")
+    for valor in ("", "   "):
+        monkeypatch.setenv("BACKUPS_DIR", valor)
+        assert bk._dir_backups(str(ruta)) == (por_defecto, None)
+    otro = tmp_path / "con comillas"
+    monkeypatch.setenv("BACKUPS_DIR", f'"{otro}"')
+    carpeta, aviso = bk._dir_backups(str(ruta))
+    assert (carpeta, aviso) == (str(otro), None)
+
+
+def test_la_rotacion_corre_en_la_carpeta_nueva(db_temporal, monkeypatch, tmp_path):
+    """Si se conservan 2, se conservan 2 allá, no acá."""
+    bk, ruta = db_temporal
+    otro = tmp_path / "otro_disco"
+    monkeypatch.setenv("BACKUPS_DIR", str(otro))
+    for _ in range(4):
+        bk.crear_backup(retener=2)
+    assert len(glob.glob(os.path.join(str(otro), "motorglosas-*.db"))) <= 2
+
+
+def test_el_registro_dice_en_que_carpeta_quedo(db_temporal, monkeypatch, tmp_path, caplog):
+    """Mandamiento 10: cada entrega se puede rastrear hasta su fuente."""
+    import logging
+
+    bk, _ = db_temporal
+    otro = tmp_path / "otro_disco"
+    monkeypatch.setenv("BACKUPS_DIR", str(otro))
+    with caplog.at_level(logging.INFO):
+        bk.crear_backup(retener=5)
+    assert f"carpeta={otro}" in caplog.text

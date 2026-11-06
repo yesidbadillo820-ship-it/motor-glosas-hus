@@ -2040,6 +2040,48 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .auto-tab{background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:.4rem .85rem;font-size:.82rem;font-weight:600;color:var(--text2);cursor:pointer;font-family:inherit}
 .auto-tab:hover{border-color:var(--c-teal2);color:var(--c-teal2)}
 .auto-tab.activa{background:var(--c-teal2);border-color:var(--c-teal2);color:#fff}
+/* El tablero de bots (06-11-2026). Manda el estado, no el orden: lo que
+   falla y lo que corre va arriba; el resto, en filas de una línea que se
+   abren al hacer clic; los que nunca se han usado, plegados al final. */
+.bots-barra{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.6rem 0 .5rem;max-width:980px}
+.bots-busca{flex:1 1 240px;width:auto;min-width:0}
+.bots-chips{display:flex;gap:.3rem;flex-wrap:wrap}
+.bots-chip{--chip-c:var(--c-teal2);background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:.32rem .7rem;font-size:.78rem;font-weight:600;color:var(--text2);cursor:pointer;font-family:inherit;white-space:nowrap}
+.bots-chip b{color:var(--chip-c);margin-left:.15rem}
+.bots-chip:hover{border-color:var(--chip-c)}
+.bots-chip.activa{background:color-mix(in srgb,var(--chip-c) 14%,transparent);border-color:var(--chip-c);color:var(--text)}
+.bots-urge-tit{font-size:.78rem;font-weight:700;letter-spacing:.02em;color:#dc2626;margin:.7rem 0 .35rem}
+.bots-urge{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:.55rem;max-width:980px;margin-bottom:.9rem}
+.bots-urge-card{--urge-c:#dc2626;background:var(--bg-card);border:1px solid var(--border);border-left:3px solid var(--urge-c);border-radius:var(--r-lg);padding:.65rem .8rem}
+.bots-urge-cab{display:flex;align-items:center;gap:.5rem;justify-content:space-between;margin-bottom:.3rem}
+.bots-urge-causa{font-size:.82rem;line-height:1.45;color:var(--text2)}
+.bots-urge-pie{font-size:.75rem;color:var(--text3);margin-top:.2rem}
+.bots-urge-btns{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.5rem}
+.bots-lista{display:flex;flex-direction:column;gap:.25rem;max-width:980px;margin-bottom:.7rem}
+.bots-fila{--est-c:var(--text3);background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.bots-fila.abierta{border-color:var(--est-c)}
+.bots-fila-cab{display:flex;align-items:center;gap:.6rem;width:100%;background:none;border:0;padding:.5rem .7rem;cursor:pointer;font-family:inherit;color:var(--text);text-align:left}
+.bots-fila-cab:hover{background:color-mix(in srgb,var(--est-c) 7%,transparent)}
+.bots-punto{width:8px;height:8px;border-radius:50%;background:var(--est-c);flex:none}
+.bots-nom{flex:1 1 auto;min-width:0}
+.bots-nom b{display:block;font-size:.86rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bots-nom small{display:block;font-size:.73rem;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bots-est{--est-c:var(--text3);flex:none;font-size:.68rem;font-weight:700;letter-spacing:.02em;padding:.16rem .5rem;border-radius:999px;background:color-mix(in srgb,var(--est-c) 15%,transparent);color:var(--est-c);white-space:nowrap}
+.bots-cuando{flex:none;font-size:.74rem;color:var(--text3);white-space:nowrap}
+.bots-flecha{flex:none;color:var(--text3);font-size:.8rem}
+.bots-det{padding:.1rem .8rem .75rem;border-top:1px solid var(--border)}
+.bots-det-l{font-size:.8rem;line-height:1.5;color:var(--text2);margin-top:.35rem}
+.bots-det-pie{color:var(--text3);font-size:.75rem}
+.bots-btns{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+.bots-piloto{display:flex;flex-direction:column;gap:.1rem;margin-top:.5rem;padding:.5rem .65rem;border-radius:var(--r);background:color-mix(in srgb,#b45309 10%,transparent);border-left:3px solid #b45309;font-size:.81rem;line-height:1.45}
+.bots-piloto b{color:#b45309;font-size:.78rem;letter-spacing:.01em}
+.bots-piloto.fuerte{background:color-mix(in srgb,#b45309 16%,transparent)}
+.bots-plegado{background:none;border:1px dashed var(--border);border-radius:var(--r);padding:.45rem .8rem;width:100%;max-width:980px;text-align:left;font-family:inherit;font-size:.8rem;color:var(--text3);cursor:pointer}
+.bots-plegado:hover{border-color:var(--c-teal2);color:var(--c-teal2)}
+@media (max-width:620px){
+  .bots-cuando{display:none}
+  .bots-urge{grid-template-columns:1fr}
+}
 /* Herramientas PDF: la cuadrícula de herramientas y la mesa de trabajo. */
 .pdf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:.65rem;max-width:980px}
 .pdf-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:.8rem .85rem;cursor:pointer;text-align:left;font-family:inherit;color:var(--text);transition:border-color .15s,transform .15s}
@@ -30036,7 +30078,10 @@ async function mallaCapacidades(id){
 }
 
 // ── Bots del hospital: el tablero vivo dentro de Automatización ──
-var BOTS = {datos: null, reloj: null};
+// filtro/busca/abiertas/verNunca: lo que el auditor escogió en pantalla.
+// Vive acá para que el refresco de cada 5 s no le cierre lo que abrió.
+var BOTS = {datos: null, reloj: null, filtro: 'todos', busca: '',
+            abiertas: {}, verNunca: false, relojBusca: null};
 
 async function botsCargar(){
   var cont = document.getElementById('bots-tablero');
@@ -30188,68 +30233,265 @@ function botsSeg(s){
   return s < 90 ? (s + ' s') : (Math.round(s/60) + ' min');
 }
 
+// ── El tablero de bots: primero lo que necesita atención ─────────────
+// Rediseñado el 06-11-2026. Antes los 39 bots salían como tarjetas
+// grandes e iguales, en un scroll largo: el que falló se veía igual que
+// el que nunca se ha usado. Yesid lo dijo mirando la pantalla: «es mucho
+// ruido visual». Ahora manda el estado, no el orden alfabético.
+//
+// Esto es SOLO presentación: los datos y las acciones son los mismos de
+// antes (/bots ya entrega estado, pendientes, último error y corridas).
+
+function botsEsNunca(b){
+  return !b.total_corridas && !b.ultima_ejecucion;
+}
+
+function botsTodos(){
+  var d = BOTS.datos, lista = [];
+  if(d) (d.grupos || []).forEach(function(g){
+    (g.bots || []).forEach(function(b){ lista.push({bot:b, grupo:g.nombre}); });
+  });
+  return lista;
+}
+
+function botsCuentas(){
+  var c = {todos:0, error:0, corriendo:0, cola:0, usados:0};
+  botsTodos().forEach(function(x){
+    var b = x.bot;
+    c.todos++;
+    if(b.estado === 'ERROR') c.error++;
+    else if(b.estado === 'CORRIENDO') c.corriendo++;
+    else if(b.estado === 'EN COLA' || b.estado === 'CON PENDIENTES') c.cola++;
+    if(!botsEsNunca(b)) c.usados++;
+  });
+  return c;
+}
+
+function botsPasaFiltro(b){
+  var f = BOTS.filtro || 'todos';
+  if(f === 'error')     return b.estado === 'ERROR';
+  if(f === 'corriendo') return b.estado === 'CORRIENDO';
+  if(f === 'cola')      return b.estado === 'EN COLA' || b.estado === 'CON PENDIENTES';
+  if(f === 'usados')    return !botsEsNunca(b);
+  return true;
+}
+
+function botsPasaBusqueda(b){
+  var q = (BOTS.busca || '').trim().toLowerCase();
+  if(!q) return true;
+  return ((b.nombre || '') + ' ' + (b.que_hace || '')).toLowerCase().indexOf(q) >= 0;
+}
+
+function botsFiltrar(f){
+  BOTS.filtro = f;
+  botsPintar();
+}
+
+function botsEscribir(v){
+  BOTS.busca = v;
+  clearTimeout(BOTS.relojBusca);
+  BOTS.relojBusca = setTimeout(botsPintar, 180);
+}
+
+// Qué filas quedaron abiertas, para que el refresco de cada 5 s no las cierre.
+function botsAbierta(id){
+  return !!(BOTS.abiertas && BOTS.abiertas[id]);
+}
+
+function botsAbrirFila(id){
+  BOTS.abiertas = BOTS.abiertas || {};
+  BOTS.abiertas[id] = !BOTS.abiertas[id];
+  var abiertos = botsFormulariosAbiertos();
+  botsPintar();
+  botsRestaurarFormularios(abiertos);
+}
+
+function botsVerNuncaUsados(){
+  BOTS.verNunca = !BOTS.verNunca;
+  botsPintar();
+}
+
+function botsChip(clave, texto, n, color){
+  var act = (BOTS.filtro || 'todos') === clave;
+  return '<button class="bots-chip' + (act ? ' activa' : '') + '"'
+    + (color ? ' style="--chip-c:' + color + '"' : '')
+    + ' onclick="botsFiltrar(\'' + clave + '\')">'
+    + escHtml(texto) + ' <b>' + n + '</b></button>';
+}
+
+function botsBarra(c){
+  return '<div class="bots-barra">'
+    + '<input type="search" class="bots-busca" placeholder="Buscar un bot por su nombre…"'
+    +   ' value="' + escHtml(BOTS.busca || '') + '"'
+    +   ' oninput="botsEscribir(this.value)" aria-label="Buscar un bot">'
+    + '<div class="bots-chips">'
+    +   botsChip('todos', 'Todos', c.todos, '')
+    +   (c.error     ? botsChip('error', 'Con error', c.error, '#dc2626') : '')
+    +   (c.corriendo ? botsChip('corriendo', 'Corriendo', c.corriendo, '#7c3aed') : '')
+    +   (c.cola      ? botsChip('cola', 'En cola', c.cola, '#b45309') : '')
+    +   botsChip('usados', 'Los que uso', c.usados, '#16a34a')
+    + '</div></div>';
+}
+
+// El bloque de arriba: lo que está fallando y lo que está corriendo ahora.
+// Es lo único que hace que el auditor tenga que mover un dedo.
+function botsUrgentes(){
+  return botsTodos().filter(function(x){
+    return x.bot.estado === 'ERROR' || x.bot.estado === 'CORRIENDO';
+  });
+}
+
+function botsAtencion(){
+  var urgentes = botsUrgentes();
+  if(!urgentes.length) return '';
+  var html = '<div class="bots-urge-tit">⚠ Necesitan su atención ahora</div><div class="bots-urge">';
+  urgentes.forEach(function(x){
+    var b = x.bot, err = b.estado === 'ERROR';
+    var c = err ? '#dc2626' : '#7c3aed';
+    var corr = b.trabajo_corriendo;
+    var motivo = err
+      ? ((b.ultimo_error && b.ultimo_error.error) || 'El bot terminó con error y no dejó detalle.')
+      : ((corr && corr.progreso) || 'Corriendo…');
+    html += '<div class="bots-urge-card" style="--urge-c:' + c + '">'
+      + '<div class="bots-urge-cab"><b>' + escHtml(b.nombre) + '</b>'
+      +   '<span class="bots-est" style="--est-c:' + c + '">' + escHtml(b.estado) + '</span></div>'
+      + '<div class="bots-urge-causa"><b>' + (err ? 'Causa:' : 'Va en:') + '</b> '
+      +   escHtml(String(motivo).slice(0, 220)) + '</div>'
+      + (corr && corr.equipo ? '<div class="bots-urge-pie">en el equipo <b>' + escHtml(corr.equipo) + '</b></div>' : '')
+      + '<div class="bots-urge-btns">'
+      +   (err && b.disparo !== 'lotes' ? '<button class="btn btn-primary btn-sm" onclick="botReintentar(\'' + b.id + '\')">Reintentar</button>' : '')
+      +   (!err && b.disparo !== 'lotes' ? '<button class="btn btn-danger btn-sm" onclick="botCancelar(\'' + b.id + '\')">Cancelar</button>' : '')
+      +   '<button class="btn btn-ghost btn-sm" onclick="botRegistros(\'' + b.id + '\')">Ver registros</button>'
+      + '</div></div>';
+  });
+  return html + '</div>';
+}
+
+// La regla del piloto no puede ser un renglón naranja chiquito: es lo que
+// evita soltar un masivo sin revisar. Se muestra como aviso, con su origen
+// dicho (regla de Cartera del HUS, no una norma inventada).
+function botsPiloto(b){
+  if(!b.riesgo) return '';
+  var esPiloto = /piloto/i.test(b.riesgo);
+  // El título ya dice «piloto obligatorio»: si el texto del bot arranca
+  // repitiéndolo, se le quita para no leerlo dos veces seguidas.
+  var texto = String(b.riesgo).replace(/^\s*PILOTO\s+OBLIGATORIO\s*[:.-]?\s*/i, '');
+  return '<div class="bots-piloto' + (esPiloto ? ' fuerte' : '') + '">'
+    + '<b>⚠ ' + (esPiloto ? 'Regla de Cartera HUS: piloto obligatorio' : 'Ojo') + '</b>'
+    + '<span>' + escHtml(texto) + '</span></div>';
+}
+
+function botsBotones(b, ult, corr){
+  return '<div class="bots-btns">'
+    + (b.disparo === 'lotes'
+        ? '<button class="btn btn-primary btn-sm" onclick="radicarIrAlExcel()">📤 Subir Excel…</button>'
+        : (b.disparo === 'cola' && (b.campos || []).length
+            ? '<button class="btn btn-primary btn-sm" onclick="botConfigurar(\'' + b.id + '\')">Ejecutar…</button>'
+            : '<button class="btn btn-primary btn-sm" onclick="botEjecutar(\'' + b.id + '\')">Ejecutar</button>'))
+    + (b.disparo !== 'lotes' && (b.pendientes || corr) ? '<button class="btn btn-danger btn-sm" onclick="botCancelar(\'' + b.id + '\')">Cancelar</button>' : '')
+    + (b.disparo !== 'lotes' && (b.estado === 'ERROR' || (ult && ult.estado === 'CANCELADO')) ? '<button class="btn btn-ghost btn-sm" onclick="botReintentar(\'' + b.id + '\')">Reintentar</button>' : '')
+    + '<button class="btn btn-ghost btn-sm" onclick="botHistorial(\'' + b.id + '\')">Historial</button>'
+    + (ult && (ult.registro || ult.error) ? '<button class="btn btn-ghost btn-sm" onclick="botRegistros(\'' + b.id + '\')">Ver registros</button>' : '')
+    + '</div>';
+}
+
+function botsFila(b){
+  var c = botsColorEstado(b.estado);
+  var ult = b.ultima_ejecucion, corr = b.trabajo_corriendo;
+  var abierta = botsAbierta(b.id);
+  var cuando = ult
+    ? ((ult.terminado_en ? fmtFecha(ult.terminado_en) : '—')
+       + (ult.estado === 'ERROR' ? ' · ❌' : (ult.estado === 'CANCELADO' ? ' · ⛔' : ' · ✓')))
+    : 'nunca';
+  var donde = b.donde_corre === 'nube' ? '☁ en la nube'
+            : (b.disparo === 'lotes' ? '🖥 PC del HUS · el Excel se sube en «Radicar en portales»' : '🖥 PC del HUS · por la cola');
+
+  var html = '<div class="bots-fila' + (abierta ? ' abierta' : '') + '" style="--est-c:' + c + '">'
+    + '<button class="bots-fila-cab" onclick="botsAbrirFila(\'' + b.id + '\')"'
+    +   ' aria-expanded="' + (abierta ? 'true' : 'false') + '">'
+    +   '<span class="bots-punto"></span>'
+    +   '<span class="bots-nom"><b>' + escHtml(b.nombre) + '</b>'
+    +     '<small>' + escHtml(b.que_hace || '') + '</small></span>'
+    +   '<span class="bots-est" style="--est-c:' + c + '">' + escHtml(b.estado)
+    +     (b.pendientes ? ' · ' + b.pendientes : '') + '</span>'
+    +   '<span class="bots-cuando">' + escHtml(cuando) + '</span>'
+    +   '<span class="bots-flecha">' + (abierta ? '⌃' : '⌄') + '</span>'
+    + '</button>';
+
+  if(abierta){
+    html += '<div class="bots-det">'
+      + botsPiloto(b)
+      + (corr ? '<div class="bots-det-l" style="color:#7c3aed"><b>▶ ' + escHtml(corr.progreso || 'Corriendo') + '</b>'
+              + (corr.equipo ? ' en ' + escHtml(corr.equipo) : '') + '</div>' : '')
+      + (b.ultimo_error ? '<div class="bots-det-l" style="color:#dc2626"><b>Último error:</b> '
+              + escHtml((b.ultimo_error.error || '').slice(0,220)) + '</div>' : '')
+      + (b.lotes && b.lotes.length ? (function(){
+            var l = b.lotes[0];
+            return '<div class="bots-det-l"><b>Último lote:</b> #' + l.id + ' ' + escHtml(l.archivo || '')
+              + ' · ' + (l.total_facturas || 0) + ' facturas · '
+              + escHtml(l.estado === 'COMPLETADO_CON_PENDIENTES' ? 'COMPLETADO CON PENDIENTES' : (l.tarea_estado || l.estado))
+              + (l.equipo ? ' · equipo <b>' + escHtml(l.equipo) + '</b>' : '')
+              + (l.creado_por ? ' · subió ' + escHtml(l.creado_por) : '')
+              + (l.tarea_error ? '<br><span style="color:#dc2626">' + escHtml(l.tarea_error) + '</span>' : '')
+              + '</div>';
+          })() : '')
+      + '<div class="bots-det-l bots-det-pie">' + escHtml(donde)
+      +   (ult && ult.equipo ? ' · última en <b>' + escHtml(ult.equipo) + '</b>' : '')
+      +   (ult && ult.pedido_por ? ' · la pidió ' + escHtml(ult.pedido_por) : '')
+      +   (b.total_corridas ? ' · ' + b.total_corridas + ' corrida' + (b.total_corridas === 1 ? '' : 's')
+            + (b.ejecutadas_hoy ? ', ' + b.ejecutadas_hoy + ' hoy' : '')
+            + (b.duracion_promedio_seg != null ? ' · dura ' + botsSeg(b.duracion_promedio_seg) : '') : '')
+      + '</div>'
+      + botsBotones(b, ult, corr)
+      + botsFormulario(b)
+      + '<div id="bot-det-' + b.id + '" style="display:none;margin-top:.5rem" class="auto-resumen"></div>'
+      + '</div>';
+  }
+  return html + '</div>';
+}
+
 function botsPintar(){
   var d = BOTS.datos; if(!d) return;
+  var c = botsCuentas();
+  // Con el filtro en «Todos» y sin nada escrito, lo urgente va arriba y lo
+  // que nunca se ha usado va plegado abajo. Si el auditor filtró o buscó,
+  // manda lo que pidió: la lista sale completa.
+  var limpio = (BOTS.filtro || 'todos') === 'todos' && !(BOTS.busca || '').trim();
+  var atencion = limpio ? botsAtencion() : '';
+
+  // Lo que ya salió arriba no se repite abajo. Yesid, 06-11-2026:
+  // «quítalo de la lista cuando ya está arriba».
+  var yaArriba = {};
+  if(atencion) botsUrgentes().forEach(function(x){ yaArriba[x.bot.id] = true; });
+
   var html = '<div class="intel-resumen" style="margin-bottom:.4rem">'
     + '<div class="intel-kpi"><b>' + d.total_bots + '</b><span>bots administrados</span></div>'
     + '<div class="intel-kpi"><b style="color:' + (d.trabajos_abiertos ? '#b45309' : '#16a34a') + '">' + d.trabajos_abiertos + '</b><span>trabajos en cola o corriendo</span></div>'
-    + '</div>' + botsLetreroAgente(d.agente);
-  d.grupos.forEach(function(g){
-    html += '<div class="exp-doc-grupo">' + escHtml(g.nombre) + '</div><div class="intel-acciones">';
-    g.bots.forEach(function(b){
-      var c = botsColorEstado(b.estado);
-      var ult = b.ultima_ejecucion;
-      var corr = b.trabajo_corriendo;
-      var ultTxt = ult
-        ? ((ult.terminado_en ? fmtFecha(ult.terminado_en) : '—')
-           + (ult.equipo ? ' · equipo <b>' + escHtml(ult.equipo) + '</b>' : '')
-           + (ult.pedido_por ? ' · pidió ' + escHtml(ult.pedido_por) : '')
-           + (ult.estado === 'ERROR' ? ' · ❌ falló' : (ult.estado === 'CANCELADO' ? ' · ⛔ cancelado' : ' · ✓')))
-        : 'nunca ha corrido desde la plataforma';
-      var donde = b.donde_corre === 'nube' ? '☁ corre en la nube'
-                : (b.disparo === 'lotes' ? '🖥 PC del HUS · el Excel se sube en «Radicar en portales»' : '🖥 PC del HUS · por la cola');
-      html += '<div class="intel-card" style="--intel-c:' + c + '">'
-        + '<div class="ico">🤖</div>'
-        + '<div class="cuerpo">'
-        +   '<div class="titulo">' + escHtml(b.nombre)
-        +     ' <span class="malla-pill" style="background:' + c + '22;color:' + c + ';font-size:.68rem">' + escHtml(b.estado) + (b.pendientes ? ' · ' + b.pendientes + ' en cola' : '') + '</span></div>'
-        +   '<div class="porque">' + escHtml(b.que_hace) + ' <em style="color:var(--text3)">' + donde + '</em></div>'
-        +   (b.riesgo ? '<div class="porque" style="color:#b45309">⚠ ' + escHtml(b.riesgo) + '</div>' : '')
-        +   (corr ? '<div class="porque" style="color:#7c3aed"><b>▶ ' + escHtml(corr.progreso || 'Corriendo') + '</b>'
-                  + (corr.equipo ? ' en ' + escHtml(corr.equipo) : '') + '</div>' : '')
-        +   (b.lotes && b.lotes.length ? (function(){
-              var l = b.lotes[0];
-              return '<div class="porque"><b>Último lote:</b> #' + l.id + ' ' + escHtml(l.archivo || '')
-                + ' · ' + (l.total_facturas || 0) + ' facturas · ' + escHtml(l.estado === 'COMPLETADO_CON_PENDIENTES' ? 'COMPLETADO CON PENDIENTES' : (l.tarea_estado || l.estado))
-                + (l.equipo ? ' · equipo <b>' + escHtml(l.equipo) + '</b>' : '')
-                + (l.creado_por ? ' · subió ' + escHtml(l.creado_por) : '')
-                + (l.tarea_error ? '<br><span style="color:#dc2626">' + escHtml(l.tarea_error) + '</span>' : '')
-                + '</div>';
-            })() : '')
-        +   '<div class="porque" style="margin-top:.2rem"><b>Última:</b> ' + ultTxt + '</div>'
-        +   '<div class="porque"><b>Corridas:</b> ' + b.total_corridas
-        +     ' · <b>Hoy:</b> ' + (b.ejecutadas_hoy || 0)
-        +     ' · <b>Duración prom.:</b> ' + botsSeg(b.duracion_promedio_seg)
-        +     ' · <b>Espera prom.:</b> ' + botsSeg(b.espera_promedio_seg) + '</div>'
-        +   (b.ultimo_error ? '<div class="porque" style="color:#dc2626"><b>Último error:</b> ' + escHtml((b.ultimo_error.error || '').slice(0,160)) + '</div>' : '')
-        +   '<div style="display:flex;gap:.4rem;margin-top:.45rem;flex-wrap:wrap">'
-        +     (b.disparo === 'lotes'
-                ? '<button class="btn btn-primary btn-sm" onclick="radicarIrAlExcel()">📤 Subir Excel…</button>'
-                : (b.disparo === 'cola' && (b.campos || []).length
-                    ? '<button class="btn btn-primary btn-sm" onclick="botConfigurar(\'' + b.id + '\')">Ejecutar…</button>'
-                    : '<button class="btn btn-primary btn-sm" onclick="botEjecutar(\'' + b.id + '\')">Ejecutar</button>'))
-        +     (b.disparo !== 'lotes' && (b.pendientes || corr) ? '<button class="btn btn-danger btn-sm" onclick="botCancelar(\'' + b.id + '\')">Cancelar</button>' : '')
-        +     (b.disparo !== 'lotes' && (b.estado === 'ERROR' || (ult && ult.estado === 'CANCELADO')) ? '<button class="btn btn-ghost btn-sm" onclick="botReintentar(\'' + b.id + '\')">Reintentar</button>' : '')
-        +     '<button class="btn btn-ghost btn-sm" onclick="botHistorial(\'' + b.id + '\')">Historial</button>'
-        +     (ult && (ult.registro || ult.error) ? '<button class="btn btn-ghost btn-sm" onclick="botRegistros(\'' + b.id + '\')">Ver registros</button>' : '')
-        +   '</div>'
-        +   botsFormulario(b)
-        +   '<div id="bot-det-' + b.id + '" style="display:none;margin-top:.5rem" class="auto-resumen"></div>'
-        + '</div>'
-        + '</div>';
+    + '</div>' + botsLetreroAgente(d.agente)
+    + botsBarra(c) + atencion;
+
+  var nunca = [], mostrados = 0;
+  (d.grupos || []).forEach(function(g){
+    var filas = '';
+    (g.bots || []).forEach(function(b){
+      if(!botsPasaFiltro(b) || !botsPasaBusqueda(b)) return;
+      if(yaArriba[b.id]) return;
+      if(botsEsNunca(b) && limpio){ nunca.push(b); return; }
+      filas += botsFila(b); mostrados++;
     });
-    html += '</div>';
+    if(filas) html += '<div class="exp-doc-grupo">' + escHtml(g.nombre) + '</div><div class="bots-lista">' + filas + '</div>';
   });
+
+  if(!mostrados && !nunca.length && !atencion){
+    html += '<div class="malla-vacio">Ningún bot coincide con lo que buscó.</div>';
+  }
+  if(nunca.length){
+    html += '<button class="bots-plegado" onclick="botsVerNuncaUsados()" aria-expanded="' + (BOTS.verNunca ? 'true' : 'false') + '">'
+      + (BOTS.verNunca ? '⌃' : '⌄') + ' Bots que nunca ha usado desde la plataforma (' + nunca.length + ')</button>';
+    if(BOTS.verNunca){
+      html += '<div class="bots-lista">' + nunca.map(botsFila).join('') + '</div>';
+    }
+  }
   document.getElementById('bots-tablero').innerHTML = html;
 }
 

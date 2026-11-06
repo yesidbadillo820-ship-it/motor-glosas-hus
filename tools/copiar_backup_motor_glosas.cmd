@@ -29,16 +29,37 @@ if not exist "%DESTINO%" (
   exit /b 0
 )
 
+rem  De donde se copia. Por omision, donde las deja el mantenimiento de las
+rem  3 a.m. Si el motor tiene BACKUPS_DIR apuntando a otro disco, esa misma
+rem  carpeta se escribe en data\origen_backup.txt y esta tarea la lee de ahi.
+set "ORIGEN=%REPO%\data\backups"
+if exist "%REPO%\data\origen_backup.txt" set /p ORIGEN=<"%REPO%\data\origen_backup.txt"
+if not exist "%ORIGEN%" (
+  echo [%date% %time%] BACKUP: no existe la carpeta de origen %ORIGEN% >> "%LOG%"
+  exit /b 0
+)
+
+rem  Origen y destino iguales: no se copia nada sobre si mismo, y sobre todo
+rem  NO se corre el borrado de las viejas. Si se corriera, esta tarea
+rem  conserva 60 y el motor conserva 3: entre las dos dejarian la carpeta en
+rem  3 copias y se perderian los dos meses de historia.
+for %%o in ("%ORIGEN%") do set "ORIGEN_FULL=%%~fo"
+for %%d in ("%DESTINO%") do set "DESTINO_FULL=%%~fd"
+if /i "%ORIGEN_FULL%"=="%DESTINO_FULL%" (
+  echo [%date% %time%] BACKUP: origen y destino son la misma carpeta ^(%ORIGEN_FULL%^): no se copia ni se borra nada >> "%LOG%"
+  exit /b 0
+)
+
 rem La copia mas reciente que dejo el mantenimiento interno de las 3 a.m.
 set "ULTIMO="
-for /f "delims=" %%f in ('dir /b /o-d "%REPO%\data\backups\*.db" 2^>nul') do (
+for /f "delims=" %%f in ('dir /b /o-d "%ORIGEN%\*.db" 2^>nul') do (
   if not defined ULTIMO set "ULTIMO=%%f"
 )
 if not defined ULTIMO (
-  echo [%date% %time%] BACKUP: aun no hay copias en data\backups >> "%LOG%"
+  echo [%date% %time%] BACKUP: aun no hay copias en %ORIGEN% >> "%LOG%"
   exit /b 0
 )
-copy /y "%REPO%\data\backups\%ULTIMO%" "%DESTINO%\" >nul
+copy /y "%ORIGEN%\%ULTIMO%" "%DESTINO%\" >nul
 if errorlevel 1 (
   echo [%date% %time%] BACKUP: fallo copiando %ULTIMO% a %DESTINO% >> "%LOG%"
 ) else (

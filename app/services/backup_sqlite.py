@@ -50,6 +50,37 @@ CONSERVAR_POR_DEFECTO = 3
 _COPIA_DIARIA = re.compile(r"^motorglosas-\d{8}-\d{6}\.db$")
 
 
+def _dir_backups(ruta_db: str) -> tuple[str, str | None]:
+    r"""Dónde nacen los respaldos, y un aviso si no se pudo donde se pidió.
+
+    Por omisión nacen en `backups/` al lado de la base. Con `BACKUPS_DIR` se
+    pueden mandar a otro disco: lo pidió Yesid el 05-11-2026, con el disco C:
+    del PC de cartera en 5,74 GB libres de 110 GB —cada copia pesa 764 MB y
+    las tres ocupaban 2,3 GB de un disco que ya no daba más—.
+
+    Si la carpeta pedida no se puede escribir (el disco desconectado, sin
+    permisos), **no se deja de respaldar**: se vuelve a la de siempre y se
+    dice en el registro. Un respaldo que se detiene en silencio es peor que
+    uno que ocupa espacio.
+    """
+    por_defecto = os.path.join(os.path.dirname(ruta_db) or ".", "backups")
+    pedido = (os.getenv("BACKUPS_DIR") or "").strip().strip('"')
+    if not pedido:
+        return por_defecto, None
+    try:
+        os.makedirs(pedido, exist_ok=True)
+        testigo = os.path.join(pedido, f".prueba_escritura_{os.getpid()}")
+        with open(testigo, "w"):
+            pass
+        os.remove(testigo)
+    except OSError as exc:
+        return por_defecto, (
+            f"BACKUPS_DIR={pedido} no se puede escribir ({exc}). "
+            f"El respaldo se hace en {por_defecto}, como siempre."
+        )
+    return pedido, None
+
+
 def _cuantas_conservar() -> int:
     try:
         return max(1, int(os.getenv("BACKUPS_CONSERVAR", CONSERVAR_POR_DEFECTO)))
@@ -75,7 +106,9 @@ def crear_backup(retener: int | None = None) -> dict:
     if not os.path.exists(ruta):
         return {"skip": f"archivo no existe aún: {ruta}"}
 
-    dir_backups = os.path.join(os.path.dirname(ruta) or ".", "backups")
+    dir_backups, aviso = _dir_backups(ruta)
+    if aviso:
+        logger.warning(f"[BACKUP-SQLITE] {aviso}")
     os.makedirs(dir_backups, exist_ok=True)
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -111,7 +144,8 @@ def crear_backup(retener: int | None = None) -> dict:
     dur = round(time.time() - t0, 2)
     logger.info(
         f"[BACKUP-SQLITE] OK: {destino} ({tam_mb} MB, {dur}s) · "
-        f"conservados={min(len(backups), retener)} borrados={borrados}"
+        f"carpeta={dir_backups} · conservados={min(len(backups), retener)} "
+        f"borrados={borrados}"
     )
     return {
         "ruta": destino,

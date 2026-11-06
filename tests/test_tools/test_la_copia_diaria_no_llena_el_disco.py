@@ -107,3 +107,40 @@ def test_el_nombre_que_se_ordena_es_el_que_escribe_el_motor():
     """Si el motor cambiara el nombre de sus copias, el orden dejaría de servir."""
     servicio = (TOOLS.parent / "app" / "services" / "backup_sqlite.py").read_text(encoding="utf-8")
     assert '"%Y%m%d-%H%M%S"' in servicio and 'f"motorglosas-{stamp}.db"' in servicio
+
+
+# ── Cuando los respaldos ya nacen en el otro disco (BACKUPS_DIR) ──────
+# Lo pidió Yesid el 06-11-2026. Si esta tarea corriera con origen y destino
+# iguales, entre las dos rotaciones (60 acá, 3 en el motor) la carpeta
+# quedaría en 3 copias y se perderían los dos meses de historia.
+
+
+def _texto_de_la_tarea() -> str:
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[2]
+    return (raiz / "tools" / "copiar_backup_motor_glosas.cmd").read_bytes().decode("utf-8")
+
+
+def test_la_tarea_lee_de_donde_nacen_los_respaldos():
+    texto = _texto_de_la_tarea()
+    assert "origen_backup.txt" in texto, "no puede leer de otro disco"
+    assert 'set "ORIGEN=%REPO%\\data\\backups"' in texto, "perdió la carpeta de siempre"
+
+
+def test_la_tarea_se_planta_si_origen_y_destino_son_lo_mismo():
+    texto = _texto_de_la_tarea()
+    assert 'if /i "%ORIGEN_FULL%"=="%DESTINO_FULL%"' in texto, (
+        "sin esto se copiaría sobre sí misma y el borrado de las viejas "
+        "dejaría la carpeta en 3 copias"
+    )
+    corte = texto.index('if /i "%ORIGEN_FULL%"=="%DESTINO_FULL%"')
+    assert "exit /b 0" in texto[corte : corte + 400], "no se sale antes de copiar y borrar"
+
+
+def test_la_tarea_ya_no_tiene_la_carpeta_escrita_a_mano():
+    """Las tres partes que leían `%REPO%\\data\\backups` ahora usan %ORIGEN%."""
+    texto = _texto_de_la_tarea()
+    assert "%ORIGEN%\\*.db" in texto
+    assert '"%ORIGEN%\\%ULTIMO%"' in texto
+    assert "%REPO%\\data\\backups\\" not in texto
