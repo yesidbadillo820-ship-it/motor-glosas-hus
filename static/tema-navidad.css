@@ -389,6 +389,102 @@
     display: none;
   }
 
+  /* ── 4b. El menú de la página nueva (v2): la noche con nieve ─────────
+     06-11-2026. Yesid, con la foto del menú: «ESTA ZONA TAMBIEN ME
+     GUSTARIA QUE FUERA PARTE DEL TEMA LA VEO ASI COMO MUY PALIDA». La v2
+     no tiene el renglón «Navegación» de la página de siempre, y ahí
+     cuelgan la esfera y la nieve del menú: le quedaba solo el azul.
+     Se usan los dibujos que ya tiene el tema:
+     - el cielo lleva los copos del fondo de la página, en blanco al 16 %, y
+       estrellitas doradas al 20 %: así la letra más tenue del menú (la
+       flechita «↗») sigue en 4,5 aunque le caiga encima un copo;
+     - al pie, el bosque nevado de la entrada (pinos, regalos y la estrella
+       fugaz de su borde izquierdo), fijo encima de la caja de SINAC, que
+       queda sobre la nieve. Va en el pie y no en la lista: la lista baja con
+       su barra (con «Más herramientas» abierta casi siempre) y ahí no se
+       vería, o se cortaría;
+     - nieve sobre el letrero de la norma, dibujos dorados y la opción
+       elegida en cinta roja, con su franja de bastón de caramelo. */
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 260'><g fill='none' stroke='%23FFFFFF' stroke-opacity='0.16' stroke-width='1.5' stroke-linecap='round'><path transform='translate(46 40) rotate(0) scale(0.9) translate(-12 -12)' d='M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7M17.2 9L18 6.1M17.2 9L20.1 9.8M12 12L20.7 17M17.2 15L20.1 14.2M17.2 15L18 17.9M12 12L12 22M12 18L14.1 20.1M12 18L9.9 20.1M12 12L3.3 17M6.8 15L6 17.9M6.8 15L3.9 14.2M12 12L3.3 7M6.8 9L3.9 9.8M6.8 9L6 6.1'/><path transform='translate(196 92) rotate(18) scale(0.6) translate(-12 -12)' d='M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7M17.2 9L18 6.1M17.2 9L20.1 9.8M12 12L20.7 17M17.2 15L20.1 14.2M17.2 15L18 17.9M12 12L12 22M12 18L14.1 20.1M12 18L9.9 20.1M12 12L3.3 17M6.8 15L6 17.9M6.8 15L3.9 14.2M12 12L3.3 7M6.8 9L3.9 9.8M6.8 9L6 6.1'/><path transform='translate(112 168) rotate(8) scale(0.75) translate(-12 -12)' d='M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7M17.2 9L18 6.1M17.2 9L20.1 9.8M12 12L20.7 17M17.2 15L20.1 14.2M17.2 15L18 17.9M12 12L12 22M12 18L14.1 20.1M12 18L9.9 20.1M12 12L3.3 17M6.8 15L6 17.9M6.8 15L3.9 14.2M12 12L3.3 7M6.8 9L3.9 9.8M6.8 9L6 6.1'/><path transform='translate(222 214) rotate(30) scale(0.5) translate(-12 -12)' d='M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7M17.2 9L18 6.1M17.2 9L20.1 9.8M12 12L20.7 17M17.2 15L20.1 14.2M17.2 15L18 17.9M12 12L12 22M12 18L14.1 20.1M12 18L9.9 20.1M12 12L3.3 17M6.8 15L6 17.9M6.8 15L3.9 14.2M12 12L3.3 7M6.8 9L3.9 9.8M6.8 9L6 6.1'/><path transform='translate(30 232) rotate(12) scale(0.55) translate(-12 -12)' d='M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7M17.2 9L18 6.1M17.2 9L20.1 9.8M12 12L20.7 17M17.2 15L20.1 14.2M17.2 15L18 17.9M12 12L12 22M12 18L14.1 20.1M12 18L9.9 20.1M12 12L3.3 17M6.8 15L6 17.9M6.8 15L3.9 14.2M12 12L3.3 7M6.8 9L3.9 9.8M6.8 9L6 6.1'/></g><g fill='%23FFFFFF' fill-opacity='0.16'><circle cx='150' cy='30' r='1.6'/><circle cx='90' cy='96' r='1.2'/><circle cx='20' cy='140' r='1.4'/><circle cx='240' cy='150' r='1.2'/><circle cx='170' cy='236' r='1.5'/><circle cx='64' cy='206' r='1.1'/><circle cx='130' cy='120' r='1.0'/></g><g fill='%23FCD34D' fill-opacity='0.2'><path d='M214 22.6L214.952 25.048L217.4 26L214.952 26.952L214 29.4L213.048 26.952L210.6 26L213.048 25.048Z'/><path d='M74 125.2L74.784 127.216L76.8 128L74.784 128.784L74 130.8L73.216 128.784L71.2 128L73.216 127.216Z'/><path d='M252 187.0L252.84 189.16L255.0 190L252.84 190.84L252 193.0L251.16 190.84L249.0 190L251.16 189.16Z'/></g></svg>"), linear-gradient(180deg, var(--nv-noche) 0%, var(--nv-noche-honda) 100%);
+    background-size: 260px 260px, auto;
+    background-repeat: repeat, no-repeat;
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-marca {
+    background: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-norma {
+    position: relative;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-norma::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: -6px;
+    height: 10px;
+    pointer-events: none;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'><path d='M0 7Q3 1.5 9 2.6Q14 0.4 20 2.2Q27 0 34 2.4Q41 0.8 48 2.2Q56 0 64 2.6Q71 0.6 78 2Q86 0 94 2.4Q101 0.8 108 2.2Q116 0 124 2.6Q131 0.6 138 2.2Q146 0 154 2.4Q161 0.8 168 2.2Q176 0 184 2.6Q191 0.6 196 2.4Q200 3 200 7V8Q190 8.6 180 8Q176 11.6 172 8Q140 8.6 110 8Q106 10.6 102 8Q70 8.6 40 8Q36 11.8 32 8Q12 8.6 0 8Z' fill='%23FFFFFF'/></svg>") center top / 100% 100% no-repeat;
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-ico {
+    color: var(--nv-oro-suave);
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item.active {
+    background: linear-gradient(90deg, var(--nv-rojo) 0%, var(--nv-rojo-hondo) 100%);
+    box-shadow: 0 2px 10px rgba(153, 27, 27, 0.45);
+    color: #ffffff;
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item.active .sn-ico {
+    color: #ffffff;
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    border-radius: var(--r, 8px) 0 0 var(--r, 8px);
+    pointer-events: none;
+    background: repeating-linear-gradient(-45deg, #ffffff 0 4px, var(--nv-rojo-vivo) 4px 8px);
+    box-shadow: none;
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-badge-rojo {
+    background: var(--nv-rojo-vivo);
+    color: #ffffff;
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-badge-azul {
+    background: rgba(160, 232, 209, 0.16);
+    color: var(--nv-verde-claro);
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-mas {
+    position: relative;
+    border-top: 1px dashed rgba(255, 255, 255, 0.24);
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-mas::before {
+    content: "";
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 17px;
+    height: 17px;
+    margin-left: -8.5px;
+    pointer-events: none;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='11' fill='%2313223F'/><path d='M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7M17.2 9L18 6.1M17.2 9L20.1 9.8M12 12L20.7 17M17.2 15L20.1 14.2M17.2 15L18 17.9M12 12L12 22M12 18L14.1 20.1M12 18L9.9 20.1M12 12L3.3 17M6.8 15L6 17.9M6.8 15L3.9 14.2M12 12L3.3 7M6.8 9L3.9 9.8M6.8 9L6 6.1' fill='none' stroke='%23FCD34D' stroke-width='1.6' stroke-linecap='round'/></svg>") center / contain no-repeat;
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-pie {
+    padding-top: 84px;
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 40 525 170' preserveAspectRatio='xMidYMax meet'><path d='M28.0 100.3L42.3 135.5L35.9 133.3L30.9 136.8L25.1 133.6L20.1 136.5L13.7 135.5Z' fill='%23FFFFFF'/><path d='M28.0 119.5L46.6 151.5L38.3 149.3L31.7 152.8L24.3 149.6L17.7 152.5L9.4 151.5Z' fill='%23FFFFFF'/><path d='M28.0 135.5L51.0 164.3L40.7 162.1L32.6 165.6L23.4 162.4L15.3 165.3L5.0 164.3Z' fill='%23FFFFFF'/><path d='M72.0 60.4L93.9 114.3L84.0 110.9L76.4 116.3L67.6 111.4L60.0 115.8L50.1 114.3Z' fill='%23FFFFFF'/><path d='M72.0 89.8L100.6 138.8L87.7 135.4L77.7 140.8L66.3 135.9L56.3 140.3L43.4 138.8Z' fill='%23FFFFFF'/><path d='M72.0 114.3L107.2 158.4L91.4 155.0L79.0 160.4L65.0 155.5L52.6 159.9L36.8 158.4Z' fill='%23FFFFFF'/><path d='M118.0 98.0L130.9 129.9L125.1 127.9L120.6 131.1L115.4 128.2L110.9 130.8L105.1 129.9Z' fill='%23FFFFFF'/><path d='M118.0 115.4L134.9 144.4L127.3 142.4L121.4 145.6L114.6 142.7L108.7 145.3L101.1 144.4Z' fill='%23FFFFFF'/><path d='M118.0 129.9L138.9 156.0L129.5 154.0L122.2 157.2L113.8 154.3L106.5 156.9L97.1 156.0Z' fill='%23FFFFFF'/><path d='M205.0 83.2L222.0 125.0L214.3 122.3L208.4 126.5L201.6 122.7L195.7 126.1L188.0 125.0Z' fill='%23FFFFFF'/><path d='M205.0 106.0L227.1 144.0L217.2 141.3L209.4 145.5L200.6 141.7L192.8 145.1L182.9 144.0Z' fill='%23FFFFFF'/><path d='M205.0 125.0L232.3 159.2L220.0 156.5L210.5 160.7L199.5 156.9L190.0 160.3L177.7 159.2Z' fill='%23FFFFFF'/><path d='M262.0 43.4L289.2 110.5L277.0 106.2L267.4 112.9L256.6 106.8L247.0 112.3L234.8 110.5Z' fill='%23FFFFFF'/><path d='M262.0 80.0L297.6 141.0L281.6 136.7L269.1 143.4L254.9 137.3L242.4 142.8L226.4 141.0Z' fill='%23FFFFFF'/><path d='M262.0 110.5L305.9 165.4L286.1 161.1L270.8 167.8L253.2 161.7L237.9 167.2L218.1 165.4Z' fill='%23FFFFFF'/><path d='M318.0 100.6L333.6 139.1L326.6 136.7L321.1 140.5L314.9 137.0L309.4 140.2L302.4 139.1Z' fill='%23FFFFFF'/><path d='M318.0 121.6L338.4 156.6L329.2 154.2L322.1 158.0L313.9 154.5L306.8 157.7L297.6 156.6Z' fill='%23FFFFFF'/><path d='M318.0 139.1L343.2 170.6L331.8 168.2L323.0 172.0L313.0 168.5L304.2 171.7L292.8 170.6Z' fill='%23FFFFFF'/><path d='M430.0 119.9L442.1 149.6L436.6 147.7L432.4 150.7L427.6 148.0L423.4 150.4L417.9 149.6Z' fill='%23FFFFFF'/><path d='M430.0 136.1L445.7 163.1L438.7 161.2L433.1 164.2L426.9 161.5L421.3 163.9L414.3 163.1Z' fill='%23FFFFFF'/><path d='M430.0 149.6L449.4 173.9L440.7 172.0L433.9 175.0L426.1 172.3L419.3 174.7L410.6 173.9Z' fill='%23FFFFFF'/><path d='M0 210V164Q60 150 125 150Q190 150 250 158Q330 168 420 168Q480 168 520 160Q610 144 700 142Q760 141 800 150Q880 166 940 158Q975 153 1000 148V210Z' fill='%23FFFFFF'/><rect x='150' y='127.8' width='30' height='24' rx='1.5' fill='%23FFFFFF'/><rect x='163.4' y='127.8' width='3.2' height='24' fill='%230C162B'/><rect x='150' y='135.48' width='30' height='3' fill='%230C162B'/><path d='M165.0 127.8c-6 -8 -13 -3 -6 0M165.0 127.8c6 -8 13 -3 6 0' fill='none' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round'/><rect x='368' y='148.5' width='26' height='20' rx='1.5' fill='%23FFFFFF'/><rect x='379.4' y='148.5' width='3.2' height='20' fill='%230C162B'/><rect x='368' y='154.9' width='26' height='3' fill='%230C162B'/><path d='M381.0 148.5c-6 -8 -13 -3 -6 0M381.0 148.5c6 -8 13 -3 6 0' fill='none' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round'/><rect x='492' y='141.5' width='28' height='22' rx='1.5' fill='%23FFFFFF'/><rect x='504.4' y='141.5' width='3.2' height='22' fill='%230C162B'/><rect x='492' y='148.54' width='28' height='3' fill='%230C162B'/><path d='M506.0 141.5c-6 -8 -13 -3 -6 0M506.0 141.5c6 -8 13 -3 6 0' fill='none' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round'/><polygon points='150.0,63.0 151.9,67.5 156.7,67.8 153.0,71.0 154.1,75.7 150.0,73.2 145.9,75.7 147.0,71.0 143.3,67.8 148.1,67.5' fill='%23FFFFFF'/><polygon points='176.0,56.5 177.5,60.0 181.2,60.3 178.4,62.8 179.2,66.4 176.0,64.5 172.8,66.4 173.6,62.8 170.8,60.3 174.5,60.0' fill='%23FFFFFF'/><polygon points='198.0,51.5 199.2,54.4 202.3,54.6 199.9,56.6 200.6,59.6 198.0,58.0 195.4,59.6 196.1,56.6 193.7,54.6 196.8,54.4' fill='%23FFFFFF'/><circle cx='214' cy='52' r='1.6' fill='%23FFFFFF'/><circle cx='226' cy='49' r='1.6' fill='%23FFFFFF'/><circle cx='237' cy='47' r='1.6' fill='%23FFFFFF'/></svg>") center top / 100% auto no-repeat,
+      linear-gradient(180deg, transparent 0, transparent 76px, #ffffff 76px, #e6edf7 100%);
+  }
+  html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-pie-caja {
+    position: relative;
+    box-shadow: 0 4px 14px rgba(12, 22, 43, 0.28);
+  }
   /* ── 5. La página: crema con copos, estrellitas y bastones ───────────
      El dibujo va en una capa fija detrás de todo, al 6 % (al 5 % en
      oscuro): se nota sin estorbar la lectura. */

@@ -65,10 +65,50 @@ propios: se tomó el estilo del video, no sus imágenes.
   `.tbl-modern th` en `static/index.html` (renglones 1687 y 1870).
 - Se le ofreció a Yesid arreglarlo de una vez; no lo ha aprobado.
 
+**El menú de la página nueva (v2), 06-11 por la tarde.**
+- **Lo que pidió Yesid**, con la foto del menú de la v2: «ESTA ZONA TAMBIEN ME
+  GUSTARIA QUE FUERA PARTE DEL TEMA LA VEO ASI COMO MUY PALIDA».
+- **Por qué se veía así:** la v2 solo recibía del tema el azul de la noche. La
+  esfera que cuelga y la nieve que cae están en el renglón «Navegación» del menú
+  de la página de siempre, y la v2 no lo tiene.
+- **Lo que lleva ahora**, todo con dibujos que ya tenía el tema:
+  - el cielo, con los copos del fondo de la página en blanco y estrellitas
+    doradas;
+  - al pie, el bosque nevado de la entrada: pinos, tres regalos y la estrella
+    fugaz. Es el mismo dibujo, recortado al ancho del menú y a su tamaño.
+    - La caja de SINAC queda sobre la nieve.
+    - Primero se puso al final de la lista, pero en una pantalla baja se
+      cortaban los pinos. Con «Más herramientas» abierta, la lista baja con su
+      barra y el bosque no se habría visto.
+    - Por eso va fijo en el pie: nunca tapa una opción.
+  - nieve sobre el letrero «Res. 2284/2023 · vigente»;
+  - los dibujos de cada opción en dorado;
+  - la opción elegida en cinta roja, con una franja de bastón de caramelo;
+  - «4462 vencidas» en rojo, para que se siga notando como alerta;
+  - el número de «Más herramientas» en verde menta, y un copo dorado en la raya.
+- **Lo que se cuidó:**
+  - **La letra se lee.**
+    - Los copos van al 16 % y las estrellitas al 20 %.
+    - Con las estrellitas al 55 % del primer dibujo, la letra más tenue del
+      menú (la flechita «↗») quedaba por debajo de 4,5. Ahora todo da 4,5 o
+      más.
+  - **Lo demás no cambia:**
+    - nada de esto sale al imprimir;
+    - los adornos no reciben clics;
+    - no se mueve nada nuevo;
+    - con el menú plegado quedan los dibujos dorados, la cinta y los copos.
+  - **Se probó en el navegador:**
+    - a 1440×900, en claro y en oscuro;
+    - en una pantalla de 768 px de alto;
+    - plegado;
+    - con «Más herramientas» abierta, como en su foto.
+
 #### PENDIENTE
 
 - Que Yesid diga si se arregla lo de los títulos de la tabla de Vencimientos.
 - El modo oscuro en azul noche no lo ha visto Yesid.
+- El menú de la v2 ya tiene el visto bueno de Yesid («si visto bueno»). Falta
+  fusionarlo y que llegue al PC.
 
 #### LO QUE SIGUE
 
@@ -92,3 +132,17 @@ propios: se tomó el estilo del video, no sus imágenes.
 - `tests/test_frontend/test_el_tema_de_navidad_se_nota.py`: ocho pruebas
   ajustadas al diseño nuevo, cuidando lo mismo.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MP-12, la «noche azul» del 06-11.
+- 06-11 por la tarde: `static/tema-navidad.css`, sección «4b. El menú de la
+  página nueva (v2)», con sus reglas bajo `.pagina-v2 .sidebar-nav`:
+  - el cielo (`background-image`);
+  - `.sn-pie`, con el bosque, `padding-top: 84px` y la nieve desde los 76 px;
+  - `.sn-norma::before`, la nieve del letrero;
+  - `.sn-ico` en dorado;
+  - `.sn-item.active` en cinta roja, y su `::before` de bastón;
+  - los avisos rojo y verde;
+  - `.sn-mas` con el copo.
+- `tests/test_frontend/test_el_tema_de_navidad_se_nota.py`: 4 pruebas del menú
+  de la v2 y 35 de contraste de su letra.
+  - Una de ellas cuida que el bosque no tape pinos ni regalos y que su nieve
+    siga en el pie sin raya.
+  - Con las estrellitas al 55 % o con `overflow` en la cinta, fallan 9.
