@@ -335,6 +335,15 @@ HUS554729, después de que el robot la llenó):
 - Antes del arreglo, el robot se quedaba 30 segundos en la primera casilla apagada
   y la factura salía en ERROR («Falló el llenado de la glosa 1… Timeout»).
 
+**La ventana «¿Está seguro…?» puede tardar** (06-11-2026, HUS572027 con 58 glosas):
+- el robot la buscaba una sola vez, a 1,5 segundos de pulsar ENVIAR;
+- la ventana salió después y nadie le dio Sí, así que no salió el aviso verde;
+- las facturas siguientes tampoco encontraron VOLVER, porque la ventana seguía
+  encima.
+
+Ahora el robot la espera hasta 15 segundos (`ESPERA_CONFIRMACION_S`) y le da Sí
+cuando sale.
+
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
 - **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y
