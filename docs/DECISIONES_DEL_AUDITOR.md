@@ -4411,6 +4411,26 @@ aquí y pasa a su frente.
   completa la ficha de entidades con esto.
   *(03-11-2026 · `bitacora/2026-11-03_1056_canal-de-respuesta-de-glosas-sanitas-y-uisalud.md` ·
   decide Yesid)*
+- **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
+  al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
+  ajuste».
+  - Yesid, 06-11-2026, ante la de la HUS0000572027: «enviar sin nota de ajuste».
+    Se tomó para esa factura, la 572525 y la 572544.
+  - Falta saber si vale para todas las facturas de MUTUAL con AU por subsanar,
+    o si se decide factura por factura.
+  - *Mientras tanto:* el robot envía sin la nota solo si se marca la casilla «Si
+    el portal pide la nota de ajuste: enviar sin ella», que viene sin marcar. Si
+    no se marca, cancela la ventana y deja la factura sin enviar.
+
+  *(06-11-2026 · `bitacora/2026-11-06_1515_cierre-operativo-…` · decide Yesid)*
+- **P-175 · MUTUAL SER: a dónde va el oficio GI.** La respuesta de cada glosa va
+  por Zona Ser, y ningún registro dice a dónde se manda el oficio.
+  - La ficha de entidades de Cartera trae `soportetramiteglosas@mutualser.com`
+    como contacto de glosas, con la observación «verificar link para responder
+    la glosa».
+  - *Mientras tanto:* el GI-33-5679-2026 lleva el destino entre corchetes.
+
+  *(06-11-2026 · lo vio Claude al armar el GI · decide Yesid)*
 
 ### Motor de Glosas
 
