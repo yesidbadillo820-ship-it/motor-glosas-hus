@@ -107,7 +107,8 @@ propios: se tomó el estilo del video, no sus imágenes.
 
 - Que Yesid diga si se arregla lo de los títulos de la tabla de Vencimientos.
 - El modo oscuro en azul noche no lo ha visto Yesid.
-- El visto bueno de Yesid al menú de la v2.
+- El menú de la v2 ya tiene el visto bueno de Yesid («si visto bueno»). Falta
+  fusionarlo y que llegue al PC.
 
 #### LO QUE SIGUE
 

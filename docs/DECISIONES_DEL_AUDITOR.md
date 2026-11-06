@@ -2977,8 +2977,8 @@ preguntarle a los PDF (MP-09).
     GUSTARIA QUE FUERA PARTE DEL TEMA LA VEO ASI COMO MUY PALIDA». El menú de
     la v2 de cualquier tema de temporada se disfraza como el resto: no se deja
     solo con el color.
-    - *Lo propuso Claude, con los dibujos que ya tiene el tema (falta su visto
-      bueno):*
+    - *Lo propuso Claude, con los dibujos que ya tiene el tema.* Yesid vio la
+      foto y dijo: «si visto bueno». Queda así:
       - el cielo del menú con los copos de la página y estrellitas doradas;
       - al pie, el bosque nevado de la entrada, fijo encima de la caja de
         SINAC, que queda sobre la nieve;
