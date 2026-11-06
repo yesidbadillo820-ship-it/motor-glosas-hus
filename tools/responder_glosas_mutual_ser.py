@@ -84,6 +84,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 import csv
@@ -634,6 +635,14 @@ def desfase_de_la_fila(celdas: list[str], idx_codigo: int | None) -> int:
     return donde[0] - idx_codigo if len(donde) == 1 else 0
 
 
+def _celda(celdas: list[str], idx: int | None, desfase: int) -> str:
+    """El texto de la celda `idx` de una sub-fila, con su corrimiento ('' si no está)."""
+    if idx is None:
+        return ""
+    j = idx + desfase
+    return " ".join(str(celdas[j] if 0 <= j < len(celdas) else "").split())
+
+
 def codigo_de_la_glosa(celdas: list[str], idx_codigo: int | None, desfase: int) -> str:
     """El código de glosa de una sub-fila ('' si no se puede leer)."""
     if idx_codigo is None:
@@ -1165,6 +1174,7 @@ def responder_items(
     max_items: int = 0,
     lento: bool = False,
     soporte: Path | None = None,
+    revision: list[dict] | None = None,
 ) -> tuple[int, dict[str, int]]:
     """Pone la tabla en edición (SUBSANAR GLOSA o RESPONDER GLOSA), EXPANDE todos los
     ítems y llena CADA sub-fila de glosa con el valor, la observación y —si se pasó
@@ -1233,6 +1243,10 @@ def responder_items(
             f"{e}. Se volcó la tabla en {evidencias} (dbg_expandido.html) para calibrar."
         ) from e
     idx_codigo = mapa.get("codigo_glosa")
+    # Para la revisión previa (06-11-2026): el valor glosado y la tecnología de cada glosa.
+    encabezados = [_norm_header(h) for h in page.locator("table thead th").all_inner_texts()]
+    idx_glosado = encabezados.index("VALOR GLOSADO") if "VALOR GLOSADO" in encabezados else None
+    idx_tecno = encabezados.index("TECNOLOGIA") if "TECNOLOGIA" in encabezados else None
     if not texto_unico and idx_codigo is None:
         raise RuntimeError(
             "la factura trae un texto por código de glosa y en la tabla no encontré la "
@@ -1267,6 +1281,23 @@ def responder_items(
         desfase = desfase_de_la_fila(celdas, idx_codigo)
         codigo = codigo_de_la_glosa(celdas, idx_codigo, desfase)
         bloqueo = glosa_bloqueada(detail)
+        if revision is not None:  # solo leer: no se llena nada
+            revision.append(
+                {
+                    "glosa": i + 1,
+                    "codigo": codigo,
+                    "tecnologia": _celda(celdas, idx_tecno, desfase),
+                    "valor_glosado": _to_int(_celda(celdas, idx_glosado, desfase))
+                    if idx_glosado is not None
+                    else None,
+                    "estado": "bloqueada" if bloqueo else "se puede llenar",
+                    "aviso": bloqueo,
+                    "texto_en_excel": "sí"
+                    if (texto_unico or codigo in textos_por_codigo)
+                    else "no",
+                }
+            )
+            continue
         if bloqueo:
             saltadas[codigo or "?"] = saltadas.get(codigo or "?", 0) + 1
             avisos_saltadas.add(bloqueo)
@@ -1323,7 +1354,7 @@ def responder_items(
             f"  El portal no deja llenar {sum(saltadas.values())} glosa(s) ({cuantas}): "
             f"{'; '.join(sorted(avisos_saltadas))}. No se contestan con texto; se dejan quietas."
         )
-        if not hechos:
+        if not hechos and revision is None:
             raise RuntimeError(
                 f"el portal no deja llenar ninguna glosa de esta factura ({cuantas}: "
                 f"{'; '.join(sorted(avisos_saltadas))}). No hay nada que responder aquí."
@@ -1571,6 +1602,7 @@ def finalizar_factura(
     evidencias: Path,
     codigo: str = "RE9901",
     etapa: Etapa = ETAPA_SUBSANACION,
+    sin_nota_de_ajuste: bool = False,
 ) -> str:
     """Cierra la subsanación: (1) elige el CÓDIGO SUBSANACIÓN (habilita el envío) y
     (2) hace clic en ENVIAR SUBSANACIÓN (arriba a la derecha); captura evidencia. El
@@ -1602,7 +1634,7 @@ def finalizar_factura(
     with contextlib.suppress(Exception):
         page.screenshot(path=str(evidencias / f"{factura}_pre_envio.png"), full_page=True)
     btn.first.click()
-    _confirmar_el_envio(page)
+    _confirmar_el_envio(page, factura, evidencias, sin_nota_de_ajuste)
     return _evidencia_del_envio(page, factura, evidencias, codigo)
 
 
@@ -1615,13 +1647,65 @@ _SI_CONFIRMAR = re.compile(r"^\s*(aceptar|confirmar|s[ií]|enviar)\s*$", re.IGNO
 ESPERA_CONFIRMACION_S = 15.0
 
 
-def _confirmar_el_envio(page: Page) -> bool:
+# 06-11-2026, HUS572027 (foto de Yesid, 14:48): con glosas AU «por subsanar por nota de
+# ajuste», al pulsar ENVIAR el portal no pregunta «¿Está seguro…?»: muestra «Recuerde
+# cargar la nota de ajuste para completar el envío de respuesta a la EPS», con «Cargar
+# Nota de Ajuste», «Enviar sin Nota de Ajuste» y «Cancelar». Escoger es de Yesid: el
+# robot solo envía sin la nota si se corre con --sin-nota-de-ajuste. Si no, cancela la
+# ventana (para que la factura siguiente encuentre VOLVER) y la deja sin enviar.
+_ENVIAR_SIN_NOTA = re.compile(r"enviar\s+sin\s+nota\s+de\s+ajuste", re.IGNORECASE)
+_CANCELAR = re.compile(r"^\s*cancelar\s*$", re.IGNORECASE)
+
+
+def _ventana_de_la_nota_de_ajuste(page: Page, factura: str, evidencias: Path, autorizado: bool):
+    """Si el portal pide la nota de ajuste, hace lo que autorizó Yesid. False si la
+    ventana no está; True si se escogió «Enviar sin Nota de Ajuste». Sin autorización,
+    cancela la ventana y lanza RuntimeError: la factura no se envía."""
+    boton = _visible(page.get_by_role("button", name=_ENVIAR_SIN_NOTA))
+    if boton is None:
+        return False
+    foto = evidencias / f"{factura}_pide_nota_de_ajuste.png"
+    with contextlib.suppress(Exception):
+        evidencias.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(foto))
+    if not autorizado:
+        cancelar = _visible(page.get_by_role("button", name=_CANCELAR))
+        if cancelar is not None:
+            with contextlib.suppress(Exception):
+                cancelar.click()
+        raise RuntimeError(
+            "el portal pide la nota de ajuste para completar el envío («Recuerde cargar la "
+            "nota de ajuste…»): se canceló esa ventana y la factura NO se envió (queda llena). "
+            f"Foto: {foto}. Enviar las de tarifa sin la nota lo decide Yesid: en la consola, "
+            "--sin-nota-de-ajuste; en la tarjeta, «Si el portal pide la nota de ajuste: "
+            "enviar sin ella»."
+        )
+    boton.click()
+    logger.info(
+        "  El portal pidió la nota de ajuste: «Enviar sin Nota de Ajuste», autorizado con "
+        f"--sin-nota-de-ajuste (foto: {foto.name})."
+    )
+    return True
+
+
+def _confirmar_el_envio(
+    page: Page, factura: str = "", evidencias: Path = Path("."), sin_nota_de_ajuste: bool = False
+) -> bool:
     """Espera la ventana de confirmación y le da Sí. True si la encontró; si no sale
     en ESPERA_CONFIRMACION_S, sigue (hay portales que envían sin preguntar) y el aviso
-    verde dice si se envió."""
+    verde dice si se envió. Si el portal pide la nota de ajuste, ver
+    `_ventana_de_la_nota_de_ajuste`."""
     boton = page.get_by_role("button", name=_SI_CONFIRMAR)
     t0 = time.time()
+    nota_resuelta = False
     while time.time() - t0 < ESPERA_CONFIRMACION_S:
+        if not nota_resuelta and _ventana_de_la_nota_de_ajuste(
+            page, factura, evidencias, sin_nota_de_ajuste
+        ):
+            nota_resuelta = True  # un solo clic, aunque la ventana tarde en cerrarse
+            page.wait_for_timeout(500)
+            t0 = time.time()  # puede venir después el «¿Está seguro…?»
+            continue
         el = _visible(boton)
         if el is not None:
             with contextlib.suppress(Exception):
@@ -1840,6 +1924,70 @@ def _recortar(texto: str, factura: str) -> str:
     return texto
 
 
+def revisar_factura(page: Page, factura: str, datos: dict, evidencias: Path) -> dict:
+    """La revisión previa (06-11-2026): abre la factura, la pone en edición y lee cada
+    glosa SIN llenar ni enviar nada. Dice cuáles se pueden llenar, cuáles bloquea el
+    portal (y su aviso, p. ej. «Glosa por subsanar por nota de ajuste»), qué códigos no
+    tienen texto en el Excel y, si el Excel es el MASIVO de DGH, cuántas glosas y qué
+    valor hay por código en DGH y en el portal. Lo hizo falta por la HUS572027: la
+    primera corrida perdió 6 minutos para enterarse de las glosas bloqueadas."""
+    _, texto_unico, textos, _ = plan_de_respuesta(datos)
+    reg = {
+        "factura": factura,
+        "grupos": len(datos["grupos"]),
+        "items": 0,
+        "estado": "",
+        "detalle": "",
+    }
+    filas: list[dict] = []
+    try:
+        etapa = _abrir_factura(page, factura)
+        responder_items(page, etapa, 0, texto_unico, textos, evidencias, revision=filas)
+    except Exception as e:  # noqa: BLE001
+        reg["estado"], reg["detalle"] = "ERROR", str(e)[:300]
+        return {**reg, "filas": filas}
+    reg["items"] = len(filas)
+    abiertas = [f for f in filas if f["estado"] == "se puede llenar"]
+    bloqueadas = [f for f in filas if f["estado"] == "bloqueada"]
+    sin_texto = sorted({f["codigo"] for f in abiertas if f["texto_en_excel"] == "no"})
+
+    def por_codigo(lista: list[dict]) -> str:
+        cuenta = Counter(f["codigo"] or "?" for f in lista)
+        return ", ".join(f"{c} {n}" for c, n in sorted(cuenta.items())) or "—"
+
+    partes = [
+        f"{len(filas)} glosas en el portal",
+        f"se pueden llenar {len(abiertas)} ({por_codigo(abiertas)})",
+        f"bloqueadas {len(bloqueadas)} ({por_codigo(bloqueadas)})",
+    ]
+    avisos = sorted({f["aviso"] for f in bloqueadas if f["aviso"]})
+    if avisos:
+        partes.append("aviso del portal: " + "; ".join(avisos))
+    partes.append("códigos sin texto en el Excel: " + (", ".join(sin_texto) or "ninguno"))
+    # DGH contra el portal: solo si el Excel trae el valor objetado (el MASIVO de DGH).
+    if any(it.get("objetado") for it in datos["items"]):
+        dgh: dict[str, list[int]] = {}
+        for it in datos["items"]:
+            cuenta = dgh.setdefault(it["cod_glosa"] or "?", [0, 0])
+            cuenta[0] += 1
+            cuenta[1] += it.get("objetado") or 0
+        portal: dict[str, list[int]] = {}
+        for f in filas:
+            cuenta = portal.setdefault(f["codigo"] or "?", [0, 0])
+            cuenta[0] += 1
+            cuenta[1] += f["valor_glosado"] or 0
+        dif = [
+            f"{c}: DGH {dgh.get(c, [0, 0])[0]} (${dgh.get(c, [0, 0])[1]:,}) · portal "
+            f"{portal.get(c, [0, 0])[0]} (${portal.get(c, [0, 0])[1]:,})".replace(",", ".")
+            for c in sorted(set(dgh) | set(portal))
+            if dgh.get(c) != portal.get(c)
+        ]
+        partes.append("DGH contra el portal: " + ("; ".join(dif) if dif else "cuadran"))
+    reg["estado"] = "REVISADA"
+    reg["detalle"] = " · ".join(partes)
+    return {**reg, "filas": filas}
+
+
 def procesar_factura(
     page: Page,
     factura: str,
@@ -1851,6 +1999,7 @@ def procesar_factura(
     soportes_dir: Path | None = None,
     codigo: str = "RE9901",
     solo_finalizar: bool = False,
+    sin_nota_de_ajuste: bool = False,
 ) -> dict:
     grupos = datos["grupos"]
     items = [it for g in grupos for it in g["items"]]
@@ -1888,7 +2037,14 @@ def procesar_factura(
             # elegir CÓDIGO + ENVIAR. Evita re-llenar y re-subir soportes.
             page.get_by_role("button", name=etapa.activar, exact=True).click()
             page.wait_for_timeout(2500)
-            det = finalizar_factura(page, factura, evidencias, codigo=codigo, etapa=etapa)
+            det = finalizar_factura(
+                page,
+                factura,
+                evidencias,
+                codigo=codigo,
+                etapa=etapa,
+                sin_nota_de_ajuste=sin_nota_de_ajuste,
+            )
             reg["estado"] = "OK"
             reg["detalle"] = f"{etapa.nombre}; solo-finalizar; {det}"
             return reg
@@ -1906,7 +2062,14 @@ def procesar_factura(
         resumen = ", ".join(f"{c}: {n}" for c, n in sorted(por_codigo.items()))
         llenado = f"{etapa.nombre}; {hechos} glosas" + (f" ({resumen})" if resumen else "")
         if finalizar:
-            det = finalizar_factura(page, factura, evidencias, codigo=codigo, etapa=etapa)
+            det = finalizar_factura(
+                page,
+                factura,
+                evidencias,
+                codigo=codigo,
+                etapa=etapa,
+                sin_nota_de_ajuste=sin_nota_de_ajuste,
+            )
             reg["estado"] = "OK"
             reg["detalle"] = f"{llenado}; {det}"
         else:
@@ -2053,6 +2216,25 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--revisar",
+        action="store_true",
+        help=(
+            "Solo revisar: abre cada factura y lee sus glosas SIN llenar ni enviar nada. "
+            "Dice cuáles se pueden llenar, cuáles bloquea el portal (p. ej. «por subsanar "
+            "por nota de ajuste»), qué códigos no tienen texto en el Excel y, con el MASIVO "
+            "de DGH, si DGH y el portal cuadran. Deja el detalle en revision_mutualser.csv."
+        ),
+    )
+    parser.add_argument(
+        "--sin-nota-de-ajuste",
+        action="store_true",
+        help=(
+            "Si al ENVIAR el portal pide la nota de ajuste (glosas AU «por subsanar por nota "
+            "de ajuste»), escoger «Enviar sin Nota de Ajuste». Lo decide Yesid (06-11-2026). "
+            "Sin esto, el robot cancela esa ventana y la factura queda sin enviar."
+        ),
+    )
+    parser.add_argument(
         "--solo-finalizar",
         action="store_true",
         help=(
@@ -2119,6 +2301,27 @@ def main() -> int:
                 f_rep, fieldnames=["factura", "grupos", "items", "estado", "detalle"]
             )
             w_rep.writeheader()
+            f_rev = w_rev = None
+            if args.revisar:
+                if args.finalizar:
+                    logger.warning("--revisar no llena ni envía: se ignora --finalizar.")
+                ruta_rev = args.reporte.with_name("revision_mutualser.csv")
+                f_rev = ruta_rev.open("w", newline="", encoding="utf-8-sig")
+                w_rev = csv.DictWriter(
+                    f_rev,
+                    fieldnames=[
+                        "factura",
+                        "glosa",
+                        "codigo",
+                        "tecnologia",
+                        "valor_glosado",
+                        "estado",
+                        "aviso",
+                        "texto_en_excel",
+                    ],
+                )
+                w_rev.writeheader()
+                logger.info(f"Revisión previa: no se llena ni se envía nada. Detalle en {ruta_rev}")
             resultados: list[dict] = []
             t0 = time.time()
             try:
@@ -2127,6 +2330,16 @@ def main() -> int:
                     logger.info(
                         f"[{i}/{len(seleccion)}] {factura} — {len(datos['grupos'])} grupo(s), {n_items} ítems"
                     )
+                    if args.revisar:
+                        revisada = revisar_factura(page, factura, datos, args.evidencias)
+                        for fila in revisada.pop("filas"):
+                            w_rev.writerow({"factura": factura, **fila})
+                        f_rev.flush()
+                        resultados.append(revisada)
+                        w_rep.writerow(revisada)
+                        f_rep.flush()
+                        logger.info(f"    → {revisada['estado']}: {revisada['detalle']}")
+                        continue
                     reg = procesar_factura(
                         page,
                         factura,
@@ -2138,6 +2351,7 @@ def main() -> int:
                         soportes_dir=args.soportes,
                         codigo=args.codigo,
                         solo_finalizar=args.solo_finalizar,
+                        sin_nota_de_ajuste=args.sin_nota_de_ajuste,
                     )
                     resultados.append(reg)
                     w_rep.writerow(reg)
@@ -2151,8 +2365,8 @@ def main() -> int:
                         break
             finally:
                 f_rep.close()
-
-            from collections import Counter
+                if f_rev is not None:
+                    f_rev.close()
 
             dur = (time.time() - t0) / 60
             logger.info(f"\nReporte: {args.reporte} | {len(resultados)} facturas en {dur:.1f} min")

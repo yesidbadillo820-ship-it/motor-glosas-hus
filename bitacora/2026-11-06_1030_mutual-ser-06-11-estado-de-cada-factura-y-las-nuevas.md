@@ -319,6 +319,30 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
 - **El código tardó 31 s en elegirse:** el camino del botón no lo encontró y lo
   eligió el camino de respaldo, con la lista de verdad. Funciona, solo que más
   lento.
+- El #1094 se fusionó. Su batería, sobre `698ee143`, salió VERDE.
+
+**La ventana de la nota de ajuste (06-11, 14:48; foto de Yesid).**
+- **No era «¿Está seguro…?».** Con glosas AU por subsanar, el portal muestra
+  «Recuerde cargar la nota de ajuste para completar el envío de respuesta a la
+  EPS», con «Cargar Nota de Ajuste», «Enviar sin Nota de Ajuste» y «Cancelar».
+- El robot no escogió ninguna, y está bien: es una decisión.
+- La corrida de las 14:48 de la 572525 y la 572544 falló porque esa ventana
+  seguía abierta sobre la 572027.
+- **Yesid: «enviar sin nota de ajuste».** Se toma como su autorización para la
+  572027, la 572525 y la 572544. La 572027 la cierra él a mano en esa ventana.
+- **El robot ahora:**
+  - con `--sin-nota-de-ajuste` (la casilla de la tarjeta) escoge «Enviar sin Nota
+    de Ajuste» y lo anota;
+  - sin eso, cancela la ventana, toma la foto `<factura>_pide_nota_de_ajuste.png`,
+    deja la factura sin enviar y sigue con la próxima.
+- **La revisión previa** (`--revisar`): lee cada glosa sin llenar ni enviar
+  (tecnología, código, valor, si se puede llenar o está bloqueada y si tiene texto)
+  y, con el MASIVO, compara DGH y el portal por código. Deja todo en
+  `revision_mutualser.csv`.
+- **Pruebas:**
+  - con el robot de antes, las 3 pruebas de la nota de ajuste fallan;
+  - la prueba de la revisión pasa;
+  - en total pasan las 71 del robot y de la página.
 
 #### PENDIENTE
 

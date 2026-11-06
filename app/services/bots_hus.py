@@ -452,6 +452,25 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "Documents\\MUTUAL SER <fecha>\\EVIDENCIA. Si el portal no muestra el "
                 "aviso, la factura queda en ERROR.",
             ),
+            _c(
+                "revisar",
+                "Solo revisar antes (no llena ni envía)",
+                "casilla",
+                "--revisar",
+                ayuda="Abre cada factura y lee sus glosas: cuáles se pueden llenar, cuáles "
+                "bloquea el portal (por ejemplo «por subsanar por nota de ajuste»), qué "
+                "códigos no tienen texto y, con el MASIVO de DGH, si DGH y el portal cuadran.",
+            ),
+            _c(
+                "sin_nota_de_ajuste",
+                "Si el portal pide la nota de ajuste: enviar sin ella",
+                "casilla",
+                "--sin-nota-de-ajuste",
+                ayuda="Con glosas de autorización «por subsanar por nota de ajuste», el "
+                "portal pregunta si se envía sin la nota. Marcarla es decisión de Yesid: se "
+                "envían las demás glosas y las de autorización quedan sin la nota. Sin "
+                "marcarla, el robot cancela esa ventana y no envía.",
+            ),
             _c("max_items", "Piloto: máximo de ítems por factura", "numero", "--max-items"),
             _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
             _NAVEGADOR,
