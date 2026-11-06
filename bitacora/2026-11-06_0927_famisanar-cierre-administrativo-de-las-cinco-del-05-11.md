@@ -82,18 +82,50 @@ Los pasos son estos:
 
 El último GI anotado en la bitácora es el GI-33-5665-2026 (FAMISANAR, 03-11).
 
+**06-11, a media mañana: las cinco ya están cargadas en DGH, y el GI lo dio Yesid.**
+- **Los trámites.** Yesid subió los cinco trámites de DGH, uno por factura. Él
+  mismo los cargó a mano: elaboró y confirmó BPY, sin el MASIVO del Ing.
+  - Son el 196238 (HUS567259), el 196239 (HUS568718), el 196241 (HUS569027), el
+    196242 (HUS570553) y el 196244 (HUS571142).
+  - Los cinco dicen «Confirmado», con RE9901 y aceptado $0.
+  - Concepto por concepto, el valor y el texto son iguales a los del MASIVO del
+    05-11: los 63, por $3.102.452. Se comprobó con un cruce que lee el PDF y el
+    MASIVO.
+  - Con eso quedan tomadas las decisiones de la ficha: la colonoscopia va con el
+    texto tal cual (dice $3.157.500), las tres de $100 se defienden y el MASIVO
+    no se usa, así que su fecha de cargue ya no importa.
+- **Lo que no cuadra:** los cinco trámites dicen FECHA DOCUMENTO 03/11/2026,
+  entre las 4:45 y las 4:50 p. m. Los textos se hicieron el 05-11 y se
+  entregaron ese día a las 4:41 p. m. Las horas coinciden con el 05-11, pero la
+  fecha dice 03-11. Se le dijo a Yesid; lo decide él.
+- **El GI.** Yesid, 06-11: «GI-33-5678-2026» para FAMISANAR y «PARA MUTUAL SERIA
+  LA GI-33-5679-2026». Se usan tal cual (G-19).
+- **Lo que se entregó** (en el chat; no va al repositorio):
+  `RESPUESTA GLOSAS FAMISANAR GI-33-5678-2026.zip`, con:
+  - el oficio GI-33-5678-2026.docx, con el membrete de SINAC (G-36): la tabla
+    de las cinco facturas con su trámite, la respuesta resumida por tipo de
+    glosa (sin cifras nuevas) y la frase de MG-07. Le faltan el nombre y el
+    cargo de quien firma, que no están en ningún registro;
+  - SOPORTES: los cinco trámites con el nombre corto (HUS569027.pdf…), como en
+    Z:, y SOPORTES.zip para el correo;
+  - el correo para FAMISANAR, con la forma del de Chicamocha que se comprobó el
+    03-11 contra los envíos reales;
+  - el LEEME.
+
+**Estado al cierre de esta tanda:**
+
+| Factura | Elaborada | Cargada en DGH | Enviada a FAMISANAR | GI |
+|---|---|---|---|---|
+| Las cinco | Sí, 05-11 | Sí: trámites 196238 a 196244, «Confirmado» | Todavía no | GI-33-5678-2026, oficio armado sin la firma |
+
 #### PENDIENTE
 
-- **Decide Yesid:**
-  - la colonoscopia: mirar primero el renglón del 452305 en el anexo;
-  - si las tres diferencias de $100 se defienden o se aceptan;
-  - si se corrige la suma a $3.157.400;
-  - quién carga en DGH: si es el Ing. Nelson, se rehace el MASIVO con la fecha
-    real.
-- **El número del GI.**
-- **Las evidencias:**
-  - el reporte de trámite de DGH de las cinco;
-  - después del envío, el PDF del correo.
+- El nombre y el cargo de quien firma el GI-33-5678-2026.
+- Enviar el correo con el GI en PDF y SOPORTES.zip. Después, guardar el correo
+  enviado en PDF, en la carpeta del GI, y subirlo a DGH (OT-10).
+- Decide Yesid: si se corrige en DGH la FECHA DOCUMENTO 03/11/2026 de los cinco
+  trámites.
+- El GI-33-5679-2026 es para MUTUAL: se usa en la prioridad 2.
 
 #### LO QUE SIGUE
 
