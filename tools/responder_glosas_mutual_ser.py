@@ -85,6 +85,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 from dataclasses import dataclass
+from datetime import datetime
 import csv
 import logging
 import os
@@ -137,6 +138,14 @@ logger = logging.getLogger("responder_mutualser")
 
 
 # ─── Setup ───────────────────────────────────────────────────────────────────
+
+
+def carpeta_de_evidencias(raiz: Path = Path(r"D:\USUARIO CARTERA\Documents")) -> Path:
+    """Donde quedan el pantallazo y el PDF de cada envío: en D:, como los demás bots
+    (G-46), y no dentro del repositorio. Fuera del PC de cartera, la de siempre."""
+    if raiz.is_dir():
+        return raiz / f"MUTUAL SER {datetime.now():%d-%m-%Y}" / "EVIDENCIA"
+    return Path("EVIDENCIA_MUTUALSER")
 
 
 def setup_logging(log_file: Path | None = None) -> None:
@@ -1447,18 +1456,129 @@ def finalizar_factura(
     btn.first.click()
     page.wait_for_timeout(1500)
     # Posible modal de confirmación ("¿Está seguro?" -> ACEPTAR / CONFIRMAR / SÍ / ENVIAR).
+    # 06-11-2026, en el portal: «¿Está seguro que desea enviar la respuesta de glosa?»,
+    # con Sí y No.
     with contextlib.suppress(Exception):
         conf = page.get_by_role(
             "button", name=re.compile(r"^(aceptar|confirmar|s[ií]|enviar)$", re.I)
         )
         if conf.count() and conf.last.is_visible():
             conf.last.click()
-            page.wait_for_timeout(1500)
-    page.wait_for_timeout(2000)
-    shot = evidencias / f"{factura}_ok.png"
-    with contextlib.suppress(Exception):
-        page.screenshot(path=str(shot), full_page=True)
-    return f"enviada; código {codigo}; evidencia {shot.name} (+ {factura}_pre_envio.png)"
+    return _evidencia_del_envio(page, factura, evidencias, codigo)
+
+
+# El aviso verde con el que el portal confirma el envío. El 06-11-2026, con la
+# HUS554729: «Respuesta de glosa enviada a mutualser».
+_AVISO_ENVIADA = re.compile(
+    r"respuesta de glosa enviada|subsanaci[oó]n enviada|enviada a mutual", re.I
+)
+ESPERA_AVISO_S = 30.0
+
+
+def _evidencia_del_envio(page: Page, factura: str, evidencias: Path, codigo: str) -> str:
+    """Espera el aviso verde del portal y, con el aviso a la vista, guarda el
+    pantallazo (PNG) y el mismo pantallazo en PDF: es la evidencia del envío (G-30).
+    Si el aviso no sale, la factura no se da por enviada."""
+    aviso = page.get_by_text(_AVISO_ENVIADA)
+    t0 = time.time()
+    visto = False
+    while time.time() - t0 < ESPERA_AVISO_S:
+        with contextlib.suppress(Exception):
+            if aviso.count() and aviso.first.is_visible():
+                visto = True
+                break
+        page.wait_for_timeout(250)
+    evidencias.mkdir(parents=True, exist_ok=True)
+    if not visto:
+        foto = evidencias / f"{factura}_sin_confirmacion.png"
+        with contextlib.suppress(Exception):
+            page.screenshot(path=str(foto))
+        raise RuntimeError(
+            "el portal no mostró «Respuesta de glosa enviada»: no se da por enviada. "
+            f"Mírela en el portal. La foto de cómo quedó la pantalla está en {foto}."
+        )
+    png = evidencias / f"{factura}_cierre.png"
+    pdf = evidencias / f"{factura}_cierre.pdf"
+    page.screenshot(path=str(png))
+    jpg = page.screenshot(type="jpeg", quality=90)
+    momento = datetime.now().strftime("%d-%m-%Y %H:%M")
+    jpg_a_pdf(
+        jpg,
+        pdf,
+        pie=f"{factura} - respuesta de glosa enviada a MUTUAL SER - código {codigo} - {momento}",
+    )
+    logger.info(f"  Evidencia del envío: {pdf} (y {png.name})")
+    return f"enviada; código {codigo}; evidencia {pdf.name} (y {png.name}, {factura}_pre_envio.png)"
+
+
+def _medidas_jpg(datos: bytes) -> tuple[int, int, int]:
+    """Ancho, alto y número de colores de un JPEG (del marcador SOF)."""
+    i = 2
+    while i + 9 < len(datos):
+        if datos[i] != 0xFF:
+            i += 1
+            continue
+        marca = datos[i + 1]
+        largo = int.from_bytes(datos[i + 2 : i + 4], "big")
+        if 0xC0 <= marca <= 0xCF and marca not in (0xC4, 0xC8, 0xCC):
+            alto = int.from_bytes(datos[i + 5 : i + 7], "big")
+            ancho = int.from_bytes(datos[i + 7 : i + 9], "big")
+            return ancho, alto, datos[i + 9]
+        i += 2 + largo
+    raise ValueError("no es un JPEG que se pueda leer")
+
+
+def jpg_a_pdf(jpg: bytes, salida: Path, pie: str = "") -> Path:
+    """Escribe un PDF de una hoja carta horizontal con el pantallazo y un pie de
+    texto. No necesita programas aparte: el JPEG va dentro del PDF tal cual."""
+    ancho, alto, colores = _medidas_jpg(jpg)
+    hoja_a, hoja_h, margen, pie_h = 792.0, 612.0, 24.0, 18.0
+    escala = min((hoja_a - 2 * margen) / ancho, (hoja_h - 2 * margen - pie_h) / alto)
+    w, h = ancho * escala, alto * escala
+    x, y = (hoja_a - w) / 2, margen + pie_h + (hoja_h - 2 * margen - pie_h - h) / 2
+    texto = pie.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    contenido = (
+        (
+            f"q {w:.2f} 0 0 {h:.2f} {x:.2f} {y:.2f} cm /Im0 Do Q\n"
+            f"BT /F1 8 Tf {margen:.2f} {margen:.2f} Td ("
+        ).encode("ascii")
+        + texto.encode("cp1252", "replace")
+        + b") Tj ET\n"
+    )
+    espacio = "/DeviceGray" if colores == 1 else "/DeviceRGB"
+    objetos = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {hoja_a:.0f} {hoja_h:.0f}] "
+            "/Resources << /XObject << /Im0 4 0 R >> /Font << /F1 6 0 R >> >> "
+            "/Contents 5 0 R >>"
+        ).encode("ascii"),
+        (
+            f"<< /Type /XObject /Subtype /Image /Width {ancho} /Height {alto} "
+            f"/ColorSpace {espacio} /BitsPerComponent 8 /Filter /DCTDecode "
+            f"/Length {len(jpg)} >>\nstream\n"
+        ).encode("ascii")
+        + jpg
+        + b"\nendstream",
+        f"<< /Length {len(contenido)} >>\nstream\n".encode("ascii") + contenido + b"endstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    cuerpo = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    posiciones = []
+    for n, obj in enumerate(objetos, 1):
+        posiciones.append(len(cuerpo))
+        cuerpo += f"{n} 0 obj\n".encode("ascii") + obj + b"\nendobj\n"
+    xref = len(cuerpo)
+    cuerpo += f"xref\n0 {len(objetos) + 1}\n0000000000 65535 f \n".encode("ascii")
+    for pos in posiciones:
+        cuerpo += f"{pos:010d} 00000 n \n".encode("ascii")
+    cuerpo += (
+        f"trailer\n<< /Size {len(objetos) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    ).encode("ascii")
+    salida.write_bytes(bytes(cuerpo))
+    return salida
 
 
 def _resolver_soporte(soportes_dir: Path | None, factura: str) -> Path | None:
@@ -1704,8 +1824,9 @@ def main() -> int:
     parser.add_argument(
         "--evidencias",
         type=Path,
-        default=Path("EVIDENCIA_MUTUALSER"),
-        help="Carpeta de screenshots de cierre.",
+        default=carpeta_de_evidencias(),
+        help="Carpeta del pantallazo y el PDF de cada envío (y de los volcados). Por "
+        "defecto, D:\\USUARIO CARTERA\\Documents\\MUTUAL SER <dd-mm-aaaa>\\EVIDENCIA.",
     )
     parser.add_argument(
         "--con-cabeza",

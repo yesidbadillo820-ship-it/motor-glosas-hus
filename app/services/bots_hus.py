@@ -447,6 +447,10 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "ENVIAR al terminar (sin esto solo llena, no envía)",
                 "casilla",
                 "--finalizar",
+                ayuda="Elige el código, envía, confirma y guarda el pantallazo del aviso "
+                "«Respuesta de glosa enviada» en PNG y en PDF, en D:\\USUARIO CARTERA\\"
+                "Documents\\MUTUAL SER <fecha>\\EVIDENCIA. Si el portal no muestra el "
+                "aviso, la factura queda en ERROR.",
             ),
             _c("max_items", "Piloto: máximo de ítems por factura", "numero", "--max-items"),
             _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),

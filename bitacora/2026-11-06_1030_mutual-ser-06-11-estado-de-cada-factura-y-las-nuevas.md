@@ -120,6 +120,29 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
   RE9602 INJUSTIFICADA y RE9901 SUBSANADA TOTAL. Ya está en CONTEXTO_MUTUAL_SER
   §6b.
 
+**El robot cierra solo y deja la evidencia en PDF (06-11, mediodía).**
+- **Lo que pidió Yesid:** «la idea es que "Lo que hizo usted" es lo que tu hagas
+  completo y saques el pantallazo y luego lo conviertas en pdf».
+- **Lo que ya había:** el robot sabía elegir el código y enviar
+  (`finalizar_factura`, con «ENVIAR al terminar»), pero no esperaba el aviso del
+  portal ni dejaba el PDF.
+- **Lo que hace ahora:**
+  - después del Sí, espera hasta 30 segundos el aviso «Respuesta de glosa
+    enviada»;
+  - con el aviso a la vista, guarda `<factura>_cierre.png` y el mismo pantallazo
+    en `<factura>_cierre.pdf`. El pie del PDF dice la factura, el código y la
+    hora;
+  - si el aviso no sale, la factura queda en ERROR y no se da por enviada.
+- **El PDF** se arma sin programas aparte: el pantallazo va como JPEG dentro del
+  PDF, porque en el PC no se sabe si el Python del agente tiene reportlab o Pillow.
+- **La carpeta por defecto** es `D:\USUARIO CARTERA\Documents\MUTUAL SER
+  <dd-mm-aaaa>\EVIDENCIA` (G-46). Antes iba a `EVIDENCIA_MUTUALSER`, dentro de la
+  carpeta del agente.
+- **La copia falsa del portal en las pruebas** ya cierra como el real: pide
+  confirmar con Sí o No y muestra el aviso. 3 pruebas nuevas.
+- **El primer envío automático** se hace con la HUS0000569939 (2 glosas), como
+  piloto.
+
 #### PENDIENTE
 
 - **De Yesid:**
