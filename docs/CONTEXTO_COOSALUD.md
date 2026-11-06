@@ -46,7 +46,7 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    Si una factura no está en esa hoja, se le pide en una línea (CO-04). Con
    el LOTE 03 (19-10-2026) él mandó sacar la radicación de la BD de Cartera.
    Cómo se armó la hoja, lo propuso Claude y está pendiente de que él lo
-   confirme (P-82); el detalle está en `tools/README_consolidar_coosalud.md`.
+   confirme (P-172); el detalle está en `tools/README_consolidar_coosalud.md`.
 2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
    glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
    vencidas, vencen hoy, vencen en los próximos días.

@@ -1,7 +1,0 @@
-# Lo que construir.py y las pruebas vuelven a generar y no se guarda en el repositorio
-# (igual que en cap1-piloto/viva y cap2/viva: el archivo autónomo se arma con
-# construir.py --capitulo ../../cap3)
-capitulo3-vivo.html
-_prueba_index.html
-capturas/*.png
-pruebas/

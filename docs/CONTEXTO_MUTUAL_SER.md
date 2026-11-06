@@ -196,6 +196,201 @@ de cada uno (clave para facturas de 185 ítems). **Prioridad de calibración.**
 código `RE9901` podría ir en **`CÓDIGO SUBSANACIÓN`** o ser fijo del sistema — a
 confirmar.
 
+### 6b) La respuesta inicial, y correrla desde la página (05-11-2026)
+
+Una glosa nueva (`Glosa_Inicial` en DGH) no se subsana: se **responde** en otra
+pantalla. Lo vio Yesid el 05-11-2026 con HUS555612:
+- **Botones:** `RESPONDER GLOSA` (pone la tabla en edición), `ENVIAR RESPUESTA DE
+  GLOSA`, `ACEPTAR GLOSA TOTAL` (no se usa para defender) y `CÓDIGO RESPUESTA DE GLOSA
+  GENERAL`.
+- **Columnas:** ÍTEM, CLASIFICACIÓN, TECNOLOGÍA, CONCEPTO, CANTIDAD FACTURADA, VALOR
+  FACTURADO, CANTIDAD GLOSADA, VALOR GLOSADO, VALOR GLOSA ACTUAL, CONCEPTO DE GLOSA,
+  CÓDIGO DE GLOSA, OBSERVACIONES DE GLOSA, VALOR ACEPTADO IPS, VALOR NO ACEPTADO,
+  OBSERVACIONES DE RESPUESTA y SOPORTE DE RESPUESTA.
+
+El robot (`responder_glosas_mutual_ser.py`) ve solo en cuál de las dos pantallas está
+cada factura. En la respuesta inicial:
+- busca esas columnas por su encabezado;
+- a cada glosa le pone el texto de **su código**. Por ejemplo, TA2901 (tarifa distinta
+  a la del contrato) y TA0201 (servicio que no está en el contrato) llevan textos
+  distintos.
+
+Si falta el texto de un código, no la llena con el de otro y avisa.
+
+Como Excel recibe el **MASIVO de DGH** (`tools/masivo_tramites_dgh.py`), el mismo que
+se le manda al Ing. Nelson. También sirve el del extractor.
+
+**Correrlo desde la página** (Yesid: «hacerlo desde la página el motor de glosas»):
+1. En el PC, abrir el agente: doble clic en `tools\AGENTE_BOTS.cmd`, sesión normal.
+2. Doble clic en `tools\ABRIR_CHROME_ZONASER.cmd` (sesión normal, 06-11-2026).
+   - Cierra todos los Chrome, avisando antes.
+   - Abre uno solo con el puerto 9222 y un perfil limpio en
+     `D:\USUARIO CARTERA\Documents\ZONASER CHROME`.
+   - Comprueba que el robot lo ve.
+
+   En esa ventana se entra a Zona Ser a mano (el reCAPTCHA no deja entrar a un
+   navegador automatizado) y se abre la lista **por el menú**.
+3. En el motor: **Más herramientas → Automatización → Bots del hospital →
+   «Responder glosas MUTUAL SER» → Ejecutar.**
+   - En «Chrome del auditor ya abierto» va `http://127.0.0.1:9222`. Desde el
+     06-11-2026 viene escrito y es obligatorio: sin él, el robot no arranca.
+   - En «Excel de respuestas», la ruta del MASIVO.
+   - En «Carpeta con los PDF de soporte», la carpeta con `<factura>.pdf`, el Trámite
+     de Objeción de DGH.
+4. **Piloto:** una sola factura, «máximo de ítems» 1 y **sin** «ENVIAR». Mirarla en el
+   portal; si está bien, la factura entera con «ENVIAR» y después el resto.
+
+**Cómo abre cada factura** (05-11-2026, HUS555612 y HUS554729).
+- **Nunca recarga la lista a la fuerza.** Al recargar la dirección de la lista, el
+  portal de Mutual Ser devolvía su página de error: «Se ha presentado un problema,
+  Intente nuevamente en un momento», con «Código del evento 20000051». Entrando por
+  el menú, la lista carga bien.
+- **Al empezar, mira la pantalla y lo dice en el registro:** «detalle», «lista»,
+  «error» u «otra».
+  - Si ya muestra «Factura HUS…» de esa factura, sigue desde ahí.
+  - Si está en la lista, busca la factura ahí mismo, página por página, con «Ir a
+    la página siguiente».
+  - Si está en otra factura, vuelve a la lista con VOLVER.
+  - Si está en la página de error, o en cualquier otra pantalla, se detiene y pide
+    entrar por el menú. **Nunca** carga la dirección de la lista.
+- **La página de error la pone el cortafuegos de MUTUAL SER (06-11-2026).**
+  - Su «Codigo del Evento 20000051» es, en la documentación de Fortinet (FortiWeb,
+    referencia de mensajes de registro), el log ID de «Known Bots Detection»: el
+    cortafuegos marcó esa sesión como robot.
+  - Los «Código de error» del 05-11 iban subiendo con cada intento (004493249913,
+    004494049850, 004494091030, 004494106144), como el número de mensaje de un
+    cortafuegos.
+  - Lo disparaba cargar directo la dirección de la lista (el robot ya no lo hace,
+    #1087). También lo dispara el Chromium oculto de Playwright, cuyo nombre lleva
+    «HeadlessChrome»: por eso el robot ya no arranca sin `--cdp`.
+  - Un Chrome ya marcado sigue viendo el error aunque se recargue. Por eso el
+    05-11 el robot veía el error en el Chrome del puerto 9222 mientras Yesid tenía
+    la factura bien abierta en otro Chrome. La salida es abrir otro Chrome limpio
+    con `tools\ABRIR_CHROME_ZONASER.cmd`.
+  - No está comprobado cuánto dura la marca del cortafuegos sobre un Chrome.
+- **Cómo se reconoce la página de error.** La frase «Se ha presentado un problema»
+  va dentro de la imagen de fondo. Como texto, la página solo trae «Si el problema
+  persiste, comuniquese con el area de soporte…», «Codigo de error» y «Codigo del
+  Evento: 20000051».
+- **El robot trabaja en la misma pestaña del Chrome del auditor.** Mientras corre
+  no se trabaja a mano en esa pestaña.
+
+**Cómo se cierra la respuesta inicial** (lo vio Yesid el 06-11-2026 con la
+HUS554729, después de que el robot la llenó):
+- Abajo, junto a ACEPTAR GLOSA TOTAL, hay una lista con dos opciones:
+  «RE9602 INJUSTIFICADA» y «RE9901 SUBSANADA TOTAL». Mientras no se elige,
+  sale en rojo «Sr. Prestador por favor seleccione una opción».
+- Al elegir el código, ENVIAR RESPUESTA DE GLOSA se pone verde. Pide
+  confirmar con «¿Está seguro que desea enviar la respuesta de glosa?» (Sí o
+  No), y al decir Sí sale «Respuesta de glosa enviada a mutualser».
+- Después los campos quedan apagados, y la lista se vuelve el botón «CÓDIGO
+  RESPUESTA DE GLOSA GENERAL».
+- Ese aviso verde, en un pantallazo, es la evidencia del envío (G-30).
+- **Desde el 06-11-2026 lo hace el robot**, con «ENVIAR al terminar» marcado.
+  Yesid: «la idea es que "Lo que hizo usted" es lo que tu hagas completo y saques
+  el pantallazo y luego lo conviertas en pdf». El robot:
+  1. elige el código (RE9901, el de la casilla «Código de respuesta») como lo
+     hizo Yesid: pulsa el botón «CÓDIGO RESPUESTA DE GLOSA GENERAL», abre la
+     lista que aparece y escoge la opción. Si la lista queda en otro código, se
+     detiene antes de enviar;
+  2. pulsa ENVIAR RESPUESTA DE GLOSA y confirma con Sí;
+  3. espera hasta 30 segundos el aviso «Respuesta de glosa enviada»;
+  4. con el aviso a la vista, guarda `<factura>_cierre.png` y el mismo pantallazo
+     en `<factura>_cierre.pdf`, con un pie que dice la factura, el código y la
+     hora, en `D:\USUARIO CARTERA\Documents\MUTUAL SER <dd-mm-aaaa>\EVIDENCIA`.
+  - Si el aviso no sale, la factura queda en ERROR, con la foto
+    `<factura>_sin_confirmacion.png`, y no se da por enviada.
+  - ACEPTAR GLOSA TOTAL no se toca nunca.
+  - **Si una corrida anterior la dejó llena sin enviar**, antes de volverla a
+    correr se pulsa VOLVER en el Chrome, para que el robot empiece desde la
+    lista, como en las corridas que ya funcionaron (#35 y #36). Lo que pasa si
+    se arranca desde la factura en edición, pulsando otra vez RESPONDER GLOSA,
+    no se ha visto en el portal.
+  - **Después de VOLVER, la lista queda vacía** («0–0 de 0») hasta que se pulsa
+    CONSULTAR. Así pasó en la corrida #37 (06-11-2026, HUS569939): el robot
+    esperó 90 segundos en la lista vacía. Desde entonces, si no ve la factura en
+    5 segundos, la consulta como lo hizo Yesid:
+    1. si el panel «Cuentas médicas glosadas» está cerrado, lo abre con su
+       título;
+    2. escribe la factura en «Factura», con el número corto (HUS569939);
+    3. pulsa CONSULTAR.
+  - Si la lista ya la muestra, por ejemplo la que se abre por el menú, el robot
+    no consulta nada.
+
+**Glosas que el portal no deja contestar** (06-11-2026; volcado de las HUS572027,
+572544 y 572525):
+- En el portal un mismo servicio puede traer dos glosas: la de autorización (AU),
+  por el valor total del servicio, y además una de tarifa (TA0201, TA2901). Por eso
+  «VALOR GLOSA ACTUAL» puede pasar de lo facturado: $7.455.142 sobre $3.986.934 en la
+  572027.
+- **Las AU vienen con la casilla del valor apagada** y el aviso «Glosa por subsanar
+  por nota de ajuste». No se contestan con texto en este formulario. El robot las
+  salta y las nombra en el registro. Si en una factura no hay ninguna que se deje
+  llenar, la deja en ERROR sin enviar nada.
+- **Las TA sí se llenan**, y son las que el portal exige para enviar. En DGH no
+  siempre están, porque Cartera registró las AU. Por eso, para el robot, los textos
+  de esas TA van en un Excel aparte, con una fila por factura y código. Las columnas
+  son FACTURA, CODIGO GLOSA, CODIGO RESPUESTA, VALOR ACEPTADO y DETALLE RESPUESTA. El
+  MASIVO de DGH no se toca.
+- Antes del arreglo, el robot se quedaba 30 segundos en la primera casilla apagada
+  y la factura salía en ERROR («Falló el llenado de la glosa 1… Timeout»).
+
+**La ventana «¿Está seguro…?» puede tardar** (06-11-2026, HUS572027 con 58 glosas):
+- el robot la buscaba una sola vez, a 1,5 segundos de pulsar ENVIAR;
+- la ventana salió después y nadie le dio Sí, así que no salió el aviso verde;
+- las facturas siguientes tampoco encontraron VOLVER, porque la ventana seguía
+  encima.
+
+Ahora el robot la espera hasta 15 segundos (`ESPERA_CONFIRMACION_S`) y le da Sí
+cuando sale.
+
+**Cuando el portal pide la nota de ajuste** (06-11-2026, HUS572027, foto de Yesid):
+- si la factura tiene glosas AU «por subsanar por nota de ajuste», al pulsar ENVIAR
+  el portal no pregunta «¿Está seguro…?», sino: «Recuerde cargar la nota de ajuste
+  para completar el envío de respuesta a la EPS»;
+- las opciones son «Cargar Nota de Ajuste», «Enviar sin Nota de Ajuste» y
+  «Cancelar»;
+- **escoger es de Yesid.** El robot solo escoge «Enviar sin Nota de Ajuste» si se
+  corre con `--sin-nota-de-ajuste`, que en la tarjeta es «Si el portal pide la nota
+  de ajuste: enviar sin ella». Sin eso, cancela la ventana, toma la foto
+  `<factura>_pide_nota_de_ajuste.png`, deja la factura sin enviar y sigue con la
+  próxima.
+
+**La revisión previa** (`--revisar`, en la tarjeta «Solo revisar antes»):
+- abre cada factura y la pone en edición;
+- lee cada glosa sin llenar ni enviar nada: tecnología, código, valor glosado, si se
+  puede llenar o está bloqueada (con el aviso del portal) y si tiene texto en el
+  Excel;
+- deja el detalle en `revision_mutualser.csv`, junto al reporte;
+- con el MASIVO de DGH como Excel, dice también por código si DGH y el portal
+  cuadran.
+
+**El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
+05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
+- **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y
+  limpiar.
+  - Sin PDF, «ver» y «limpiar» están apagados y la nube está en rojo.
+  - Con PDF, los tres se encienden en azul.
+
+  La ventana «SOPORTE - Cargar archivos» no existe hasta que se pulsa la nube. Su
+  EXAMINAR pasa a GUARDAR al elegir el archivo, y después sale «Carga de archivo
+  exitosa».
+- **Lo que pasó:** el robot de esa mañana hacía clic en GUARDAR apenas aparecía.
+  Puso ✓ en las 49 glosas y el portal no guardó ningún PDF; a mano sí quedaban. La
+  causa se dedujo por los tiempos y no está comprobada.
+- **Lo que hace ahora el robot:**
+  - espera 1,5 segundos antes de GUARDAR;
+  - **comprueba** que se encienda «ver»;
+  - si no se enciende, lo intenta otra vez, y si tampoco se detiene y dice lo que
+    mostró el portal;
+  - no vuelve a subir el PDF a una glosa que ya lo tiene;
+  - en la primera subida de cada factura deja foto y HTML de cada paso
+    (`dbg_soporte_1_abierta`, `_2_elegido` y `_3_guardado`), para calibrar sin pedir
+    volcados.
+- **La carpeta de los PDF:** en el campo va **la carpeta**, no el PDF.
+  - Si se da la carpeta y el PDF de una factura no está, la factura no se toca.
+  - Si no se da carpeta, el robot avisa al empezar y solo pone el valor y el texto.
+
 ### Selectores del portal (hallazgos del volcado `--explorar`, 2026-07-01)
 
 - **Framework: React + Material-UI (MUI).** Las clases CSS son **hasheadas/inestables**

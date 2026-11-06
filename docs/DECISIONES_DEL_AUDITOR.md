@@ -504,30 +504,6 @@ decida (mandamiento 9 de `CLAUDE.md`).
       `CLAUDE.md` («cambio mínimo»). Lo que cambia es cuántas veces se le pide
       fusionar.
   *(04-11-2026 · chat de ese día)*
-
-### Ya no se hace (cambiado después)
-
-- «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
-- Escribir a mano en `BITACORA.md`: se hizo hasta el 05-10 (G-33).
-- `cd C:\temp-notas` y `git pull`: se hizo hasta el 15-09 (G-09).
-- Pedirle que él busque, recorte o baje las bases de DGH, con rutas de ejemplo:
-  se hizo hasta la tarde del 09-10 (chat L3249). Lo reemplazó G-03.
-- Pedirle que confirme un valor que ya dio (chat L1100, 30-09): desde el 07-10 se
-  avisa y se aplica (G-19).
-- Traer un arreglo al PC con `git reset --hard` a la rama (16-09): desde el
-  24-09 vale G-09.
-
----
-
-- **G-42 · Lo que producen los bots va a
-  `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`.** Claude le había puesto
-  a un bot nuevo una carpeta inventada. Él la corrigió: «Sí, ajústalo a mi
-  convención. Usa `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`». Es la
-  misma forma de las carpetas de COOSALUD, los CIERRES VCO y los GI. → *Sin
-  preguntar:* un bot nuevo guarda ahí, nunca dentro del repositorio (el
-  autodespliegue hace `git reset --hard`) y nunca en `Y:`, `Z:` ni `\\Prime`,
-  que son de solo lectura. Si el auditor pasa una ruta, se usa esa tal cual.
-  *(04-11-2026 · `tools/extraer_detalle_glosas.py`)*
 - **G-43 · ANULADA. Manda RF-02: los usuarios de portal se quedan en la
   ficha.** Esta entrada llegó a decir lo contrario, y fue un error de Claude,
   no un cambio de opinión de Yesid. Queda escrita para que no vuelva a pasar.
@@ -572,6 +548,35 @@ decida (mandamiento 9 de `CLAUDE.md`).
   «Vencimientos» no estaba en el menú aunque él lo usa, y «radicar» aparecía en
   tres entradas con nombres parecidos. Detalle en
   `bitacora/2026-11-04_1627_el-camino-de-la-pagina-…`. *(04-11-2026)*
+  - La bitácora `2026-11-04_1627_el-camino-de-la-pagina-…` la llama PN-25: es
+    esta. En el registro no hay ninguna PN-25.
+- **G-46 · Lo que producen los bots va a
+  `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`.** Claude le había puesto
+  a un bot nuevo una carpeta inventada. Él la corrigió: «Sí, ajústalo a mi
+  convención. Usa `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`». Es la
+  misma forma de las carpetas de COOSALUD, los CIERRES VCO y los GI. → *Sin
+  preguntar:* un bot nuevo guarda ahí, nunca dentro del repositorio (el
+  autodespliegue hace `git reset --hard`) y nunca en `Y:`, `Z:` ni `\\Prime`,
+  que son de solo lectura. Si el auditor pasa una ruta, se usa esa tal cual.
+  *(04-11-2026 · `tools/extraer_detalle_glosas.py`)*
+  - *05-11-2026:* se anotó primero como G-42, el mismo número de «Un PR por
+    fase», porque dos chats lo tomaron a la misma hora. Se renumeró a G-46 sin
+    cambiarle el texto. La bitácora `2026-11-04_1627_el-camino-de-la-pagina-…`
+    la cita como G-42.
+
+### Ya no se hace (cambiado después)
+
+- «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
+- Escribir a mano en `BITACORA.md`: se hizo hasta el 05-10 (G-33).
+- `cd C:\temp-notas` y `git pull`: se hizo hasta el 15-09 (G-09).
+- Pedirle que él busque, recorte o baje las bases de DGH, con rutas de ejemplo:
+  se hizo hasta la tarde del 09-10 (chat L3249). Lo reemplazó G-03.
+- Pedirle que confirme un valor que ya dio (chat L1100, 30-09): desde el 07-10 se
+  avisa y se aplica (G-19).
+- Traer un arreglo al PC con `git reset --hard` a la rama (16-09): desde el
+  24-09 vale G-09.
+
+---
 
 ## 2. COOSALUD (portal VCO y DGH)
 
@@ -654,7 +659,7 @@ decida (mandamiento 9 de `CLAUDE.md`).
       DGH de estas 11. La cuenta la hace el bot, y en las facturas de 2025
       suele dar 1 o 2 días más que la hoja de Cartera.
     - **Hacer lo mismo con otra factura** que falte en la hoja. Mientras él no
-      lo confirme (P-82), vale lo de arriba: la hoja se pide en una línea, y
+      lo confirme (P-172), vale lo de arriba: la hoja se pide en una línea, y
       la BD se ofrece como en el LOTE 03.
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
@@ -1389,7 +1394,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
     confirmado en el DGH: «Que las suba el robot». No choca con DS-04: allí el
     bot no las redacta; aquí solo sube lo que ya escribió la médica.
 
-  Que esto valga para los lotes siguientes **lo propuso Claude**; está en P-59.
+  Que esto valga para los lotes siguientes **lo propuso Claude**; está en P-171.
   *(14-10-2026 · respuestas de Yesid en el chat ·
   `bitacora/2026-10-14_1400_dispensario-rta-14-10-cargue-en-el-simed.md`)*
 - **El lote del 16-10 (`RTA_DISPENSARIO__16_OCT.xlsx`, 44 renglones, 30
@@ -2944,6 +2949,46 @@ preguntarle a los PDF (MP-09).
       quitado en una queda quitado en la otra, en ese navegador;
     - lo quitado con «Quitar tema» dura hasta 90 días (antes 60), para que
       alcance de sobra la Navidad de 61 días.
+  - **Yesid, 06-11-2026: la Navidad, en «noche azul».** Mandó el video de un
+    tema navideño de WordPress: «mira este video ese diseño de tema de esa
+    pagina algo asi es lo que me gustaria para el motor». Se le mostró una
+    vista previa del motor con ese estilo, y contestó: «Si visto bueno AL
+    TEMA».
+    - Lo que vio en la vista previa, y queda así:
+      - la cabecera, el menú y la entrada, de noche azul con copos;
+      - una corona con moño rojo en vez de la estrella;
+      - una franja de nieve en vez de los bombillos, y sin ramas;
+      - la página blanca con copos y los títulos en azul noche;
+      - el saludo y «¡Feliz Navidad!» en letra manuscrita;
+      - al pie de la entrada, colinas de nieve con pinos y regalos en blanco;
+      - los botones principales siguen en rojo.
+    - *Lo propuso Claude al pasarlo al motor (no salía en la vista previa):*
+      - el modo oscuro también va en azul noche;
+      - en el celular, la franja de arriba lleva solo la corona, y el pie de
+        la entrada lleva el paisaje con pinos azul noche (el blanco no se
+        vería sobre la página clara);
+      - los colores nuevos tienen la misma luz que los de antes, para que todo
+        lo que se leía se siga leyendo.
+
+    → *Sin preguntar:* así. *(06-11-2026 · chat de ese día ·
+    `bitacora/2026-11-06_1026_tema-de-navidad-noche-azul.md`)*
+  - **Yesid, 06-11-2026, por la tarde: el menú de la página nueva también va
+    con el tema.** Mandó la foto del menú de la v2: «ESTA ZONA TAMBIEN ME
+    GUSTARIA QUE FUERA PARTE DEL TEMA LA VEO ASI COMO MUY PALIDA». El menú de
+    la v2 de cualquier tema de temporada se disfraza como el resto: no se deja
+    solo con el color.
+    - *Lo propuso Claude, con los dibujos que ya tiene el tema.* Yesid vio la
+      foto y dijo: «si visto bueno». Queda así:
+      - el cielo del menú con los copos de la página y estrellitas doradas;
+      - al pie, el bosque nevado de la entrada, fijo encima de la caja de
+        SINAC, que queda sobre la nieve;
+      - nieve sobre el letrero «Res. 2284/2023 · vigente»;
+      - los dibujos de cada opción en dorado;
+      - la opción elegida en cinta roja, con su franja de bastón de caramelo;
+      - las vencidas en rojo, y un copo en la raya de «Más herramientas».
+
+    → *Sin preguntar:* el menú de la v2 entra en el tema. *(06-11-2026 · chat
+    de ese día · `bitacora/2026-11-06_1026_tema-de-navidad-noche-azul.md`)*
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
@@ -3923,7 +3968,7 @@ aquí y pasa a su frente.
 
   La duodécima, HUS356346, no entra: está anulada (P-74).
   *(`bitacora/2026-10-19_1515_masivo-lote-03-…`)*
-- **P-82 · Factura que no está en la hoja de Cartera: ¿qué recepción?** Con
+- **P-172 · Factura que no está en la hoja de Cartera: ¿qué recepción?** Con
   las 11 del LOTE 03, Claude tomó como recepción la del paquete (09-10-2026),
   y como radicación el renglón de la BD cuya columna FACTURA es la factura
   (CO-04). Falta que Yesid diga:
@@ -3934,6 +3979,9 @@ aquí y pasa a su frente.
   *Mientras tanto:* el MASIVO del LOTE 03 va con el 09-10. Para otra factura
   se le pide la hoja en una línea (CO-04). *(19-10-2026 · revisión en contra
   del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
+  - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
+    valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
+    renumeró a P-172 sin cambiarle el texto.
 
 ### OBJECIONES para DGH
 
@@ -4220,13 +4268,16 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* presentarle las evidencias para que decida. *(julio y agosto
   de 2026 · `BITACORA.md:25648-25663` y `:19845-19897` · decide Yesid)*
-- **P-59 · ¿Lo del 14-10 vale para todo lote que llegue ya confirmado en el
+- **P-171 · ¿Lo del 14-10 vale para todo lote que llegue ya confirmado en el
   DGH?** El 14-10 decidió subir al SIMED el mismo texto del DGH, aunque choque
   con DS-09, y que el robot suba las CL médicas ya escritas por la médica
   (DS-27). No dijo si es para siempre. *Mientras tanto:* en el próximo lote así,
   hacer lo mismo y avisarle en una línea que se aplicó DS-27; si lo confirma,
   DS-27 pasa a regla y este punto sale de aquí. *(14-10-2026 · lo propuso
   Claude · decide Yesid)*
+  - *05-11-2026:* se anotó primero como P-59, el mismo número de «El párrafo
+    de tarifa cuando la glosa ya trae su liquidación» (Motor de Glosas), que
+    se anotó antes. Se renumeró a P-171 sin cambiarle el texto.
 - **P-117 · Textos que dicen «se anexa» cuando el robot no sube nada.** Varias
   plantillas de `glosa_motor.py` dicen «SE ANEXA EL SOPORTE ESPECÍFICO…», «SE
   APORTAN LOS SOPORTES DE CONSUMO…» o «SE REMITE LA FILA TARIFARIA…». Las de
@@ -4360,6 +4411,26 @@ aquí y pasa a su frente.
   completa la ficha de entidades con esto.
   *(03-11-2026 · `bitacora/2026-11-03_1056_canal-de-respuesta-de-glosas-sanitas-y-uisalud.md` ·
   decide Yesid)*
+- **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
+  al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
+  ajuste».
+  - Yesid, 06-11-2026, ante la de la HUS0000572027: «enviar sin nota de ajuste».
+    Se tomó para esa factura, la 572525 y la 572544.
+  - Falta saber si vale para todas las facturas de MUTUAL con AU por subsanar,
+    o si se decide factura por factura.
+  - *Mientras tanto:* el robot envía sin la nota solo si se marca la casilla «Si
+    el portal pide la nota de ajuste: enviar sin ella», que viene sin marcar. Si
+    no se marca, cancela la ventana y deja la factura sin enviar.
+
+  *(06-11-2026 · `bitacora/2026-11-06_1515_cierre-operativo-…` · decide Yesid)*
+- **P-175 · MUTUAL SER: a dónde va el oficio GI.** La respuesta de cada glosa va
+  por Zona Ser, y ningún registro dice a dónde se manda el oficio.
+  - La ficha de entidades de Cartera trae `soportetramiteglosas@mutualser.com`
+    como contacto de glosas, con la observación «verificar link para responder
+    la glosa».
+  - *Mientras tanto:* el GI-33-5679-2026 lleva el destino entre corchetes.
+
+  *(06-11-2026 · lo vio Claude al armar el GI · decide Yesid)*
 
 ### Motor de Glosas
 
@@ -4797,13 +4868,17 @@ Las cuatro que siguen salieron el 28-10-2026 de la revisión de la batería de
 casos súper difíciles (`bitacora/2026-10-28_1614_bateria-de-casos-super-dificiles-de-la-ia.md`).
 En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
-- **P-140 · El art. 57 en una glosa de soportes a tiempo.** El módulo SO le
+- **P-173 · El art. 57 en una glosa de soportes a tiempo.** El módulo SO le
   dice a la IA «si la glosa está dentro de términos, NO menciones el Art. 57».
   La regla 8.septies le pide rebatir por su nombre toda norma que cite la
   entidad. En D24 la entidad cita mal el art. 57 («cinco días calendario») para
   amenazar con la aceptación tácita. ¿Se corrige el plazo (quince días
   hábiles) o no se nombra el artículo? *Mientras tanto:* como está; la
   batería no lo cuenta como falla. *(28-10-2026 · D24 · decide Yesid)*
+  - *05-11-2026:* nació como P-125 y el 28-10 pasó a P-140 (merge `049d5709`),
+    un minuto después de que otro chat anotara como P-140 «La CO-G05 cita entre
+    comillas el art. 8 de la Ley 1751…». Se renumeró a P-173 sin cambiarle el
+    texto.
 - **P-141 · El art. 168 en una urgencia de una ARL.** MG-09 dice que no vale
   para las ARL, y MG-05 deja citar el 168 cuando la entidad nombra la urgencia.
   El motor le dice a la ARL «VIENE AL CASO… puedes citarlo». Pero el caso B06

@@ -17,6 +17,13 @@ en las esquinas, la página crema con copos, estrellitas y bastones, botones
 rojos y verdes, un muñeco de nieve en lo vacío y la entrada con un paisaje
 navideño.
 
+06-11-2026, «noche azul»: Yesid mandó el video de un tema navideño de
+WordPress y aprobó la vista previa («Si visto bueno AL TEMA»). La noche pasa
+del verde pino al azul (con la misma luz), la estrella a una corona con moño
+rojo, la guirnalda a una franja de nieve, sin ramas; la página, de crema a
+blanca con copos; los títulos, a azul noche, y la entrada lleva colinas de
+nieve con pinos y regalos en blanco. Lo que cuida esta prueba no cambió.
+
 Esta prueba cuida lo mismo que `test_el_tema_de_halloween_se_nota.py` (y usa
 sus herramientas para leer la hoja y correr el JavaScript):
 
@@ -243,8 +250,8 @@ def test_los_adornos_no_reciben_clics_ni_los_lee_el_lector():
     assert len(re.findall(r"dz-copo dz-c\d", html)) == 5, "pocos copos: cinco"
 
 
-def test_la_estrella_va_en_el_cielo_que_sobra():
-    """La estrella y los copos van en un pedazo más de la fila de la cabecera.
+def test_la_corona_va_en_el_cielo_que_sobra():
+    """La corona (antes la estrella) y los copos van en un pedazo más de la fila de la cabecera.
 
     Así no pueden quedar detrás de «Buscar…», «Salir» o el anillo del
     progreso (es lo que le pasaba a la luna de Halloween, fija a 290 px).
@@ -255,7 +262,7 @@ def test_la_estrella_va_en_el_cielo_que_sobra():
     assert cielo["overflow"] == "hidden", "los copos no se salen del cielo"
     assert _regla(f"{DISFRAZ} #app > header > .hdr-right")["order"] == "2"
     assert "center / contain no-repeat" in _cuerpo(f"{DISFRAZ} .dz-cielo"), (
-        "si sobra poco cielo, la estrella se achica"
+        "si sobra poco cielo, la corona se achica"
     )
     # Los copos van adentro del cielo.
     html = _adornos_html()
@@ -263,40 +270,47 @@ def test_la_estrella_va_en_el_cielo_que_sobra():
     assert adentro.count("dz-copo ") == 5
 
 
-def test_la_guirnalda_va_en_el_borde_de_abajo():
-    """La guirnalda ocupa los 10 px de abajo de la cabecera y titila despacio."""
-    # 28-10-2026: la misma guirnalda va en la cabecera de la Pre-auditoría.
-    guirnalda = _regla(*GUIRNALDA)
-    assert guirnalda["height"] == "10px"
+def test_la_nieve_va_en_el_borde_de_abajo():
+    """Los 10 px de abajo de la cabecera llevan una franja de nieve.
+
+    06-11-2026: en la «noche azul» los bombillos de colores de la guirnalda
+    pasaron a nieve, y su brillo (.dz-luces) ya no sale. La misma franja va en
+    la cabecera de la Pre-auditoría (28-10-2026).
+    """
+    franja = _regla(*GUIRNALDA)
+    assert franja["height"] == "10px"
     cuerpo = next(r["cuerpo"] for r in _reglas() if r.get("selectores") == list(GUIRNALDA))
     assert "repeat-x" in cuerpo
-    # Bombillos de cinco colores.
-    assert len(set(re.findall(r"<ellipse[^>]*fill='%23([0-9A-F]{6})'", cuerpo))) == 5
-    luces = _regla(f"{DISFRAZ} .dz-luces")
-    assert luces["animation"].startswith("nv-titilar 2.8s"), "despacio"
-    assert luces["z-index"] == "-1", "el brillo va detrás de los bombillos"
+    assert "fill='%23FFFFFF'" in cuerpo and "<ellipse" not in cuerpo, "nieve blanca, sin bombillos"
+    assert _regla(f"{DISFRAZ} .dz-luces")["display"] == "none"
 
 
-def test_los_botones_de_la_derecha_tapan_la_rama():
-    """La rama de la derecha pasa detrás de «Salir»: los botones llevan el fondo de la noche."""
+def test_los_botones_de_la_derecha_llevan_el_fondo_de_la_noche():
+    """Los botones de la cabecera llevan el fondo de la noche, sin transparencia.
+
+    Era para que la rama de la derecha pasara por detrás de «Salir». Desde el
+    06-11-2026 («noche azul») no hay ramas en ningún ancho.
+    """
     assert (
         _regla(f"{DISFRAZ} #app > header .hdr-btn")["background-color"] == "var(--nv-noche-honda)"
     )
-    escondidas = [
+    base = [
         r
         for r in _reglas()
-        if r.get("selectores") == [f"{DISFRAZ} .dz-rama"] and r["decl"].get("display") == "none"
+        if r.get("selectores") == [f"{DISFRAZ} .dz-rama"]
+        and tuple(r["medios"]) == ("@media screen",)
     ]
-    assert escondidas and escondidas[0]["medios"][-1] == "@media (max-width: 980px)"
+    assert base and base[0]["decl"].get("display") == "none", "las ramas no salen"
 
 
 def test_los_titulos_de_pantalla_se_disfrazan():
-    claro = [r for r in _reglas() if r.get("decl", {}).get("color") == "var(--nv-rojo-hondo)"]
+    """06-11-2026: en azul noche, como los del video; el rojo queda para botones y detalles."""
+    claro = [r for r in _reglas() if r.get("decl", {}).get("color") == "var(--nv-verde-noche)"]
     juntos = " ".join(s for r in claro for s in r["selectores"])
     for clase in (".page-title", ".venc-title", ".malla-titulo", ".auto-titulo"):
         assert clase in juntos, clase
     assert _regla(f"{DISFRAZ} body:not(.dark) #p-mi-dia div:has(+ #midia-sub)")["--text"] == (
-        "var(--nv-rojo-hondo)"
+        "var(--nv-verde-noche)"
     )
 
 
@@ -417,23 +431,27 @@ def test_el_paisaje_de_la_entrada_no_se_ve_cortado():
     (se veía cortada a la izquierda) y los regalos quedaban metidos dentro del
     blanco, 15 a 25 px por debajo del borde.
     """
+    # 06-11-2026 («noche azul»): el paisaje ocupa todo el ancho del panel, así
+    # que la nieve empieza y termina en sus bordes, y los regalos se apoyan en ella.
     paisaje = _cuerpo(f"{DISFRAZ} #login-screen")
     assert "--nv-paisaje:" in paisaje
-    nieve = re.search(r"<path d='(M0 130[^']*)' fill='%23E2E8F0'/>", paisaje).group(1)
-    assert nieve.startswith("M0 130Q"), "la nieve sube en curva desde el borde de abajo"
-    assert nieve.endswith("260 102V130Z"), "termina en el borde derecho del panel"
+    blanco = paisaje.split("--nv-paisaje-dia:")[0]
+    nieve = re.search(r"<path d='(M0 210[^']*)' fill='%23FFFFFF'/>", blanco).group(1)
+    assert nieve.startswith("M0 210V") and nieve.endswith("1000 148V210Z"), "de borde a borde"
     regalos = re.findall(
-        r"<g><rect x='([\d.]+)' y='([\d.]+)' width='([\d.]+)' height='([\d.]+)'", paisaje
+        r"<rect x='([\d.]+)' y='([\d.]+)' width='([\d.]+)' height='([\d.]+)' rx='1.5'", blanco
     )
-    assert len(regalos) == 3
+    assert len(regalos) == 4
     for x, y, ancho, alto in ((float(n) for n in r) for r in regalos):
         base = y + alto
         bordes = [_alto_de_la_nieve(nieve, x + f * ancho) for f in (0, 0.5, 1)]
         assert min(bordes) - 0.5 <= base <= max(bordes) + 4, (
             f"el regalo de x={x:g} no se apoya en la nieve: base {base:g}, nieve {bordes}"
         )
-    # En el computador va abajo a la derecha del panel; en el celular, al pie.
-    assert _regla(f"{DISFRAZ} .login-hero::after")["background"].startswith("var(--nv-paisaje)")
+    # En el computador va a todo lo ancho, abajo del panel; en el celular, al pie.
+    assert _regla(f"{DISFRAZ} .login-hero::after")["background"] == (
+        "var(--nv-paisaje) center bottom / 100% auto no-repeat"
+    )
 
 
 def test_en_el_celular_la_entrada_lleva_el_paisaje_al_pie():
@@ -445,7 +463,11 @@ def test_en_el_celular_la_entrada_lleva_el_paisaje_al_pie():
         "en una pantalla baja no hay espacio libre: no sale"
     )
     assert pie["decl"]["pointer-events"] == "none" and pie["decl"]["height"] == "130px"
-    assert pie["decl"]["background"].startswith("var(--nv-paisaje) right 0 bottom 0")
+    # 06-11-2026: sobre la página clara va el paisaje de día (pinos azul noche y
+    # nieve gris azulada): el blanco de la noche no se vería.
+    assert pie["decl"]["background"].startswith("var(--nv-paisaje-dia) ")
+    dia = _cuerpo(f"{DISFRAZ} #login-screen").split("--nv-paisaje-dia:")[1]
+    assert "fill='%23DCE4F0'" in dia and "fill='%23223C6A'" in dia
 
 
 def test_la_entrada_se_disfraza_sin_tocar_el_formulario():
@@ -1318,14 +1340,12 @@ def test_en_el_navegador_la_estrella_no_tapa_nada(en_la_cabecera):
     assert en_la_cabecera["anchos"]["1920"]["cielo"]["ancho"] >= 60, "en una pantalla ancha sale"
 
 
-def test_en_el_navegador_las_ramas_solo_pasan_detras_de_lo_que_se_lee(en_la_cabecera):
+def test_en_el_navegador_no_hay_ramas_y_los_botones_son_de_noche(en_la_cabecera):
+    """06-11-2026 («noche azul»): sin ramas en ningún ancho."""
     for ancho, m in en_la_cabecera["anchos"].items():
         assert not m["debajo_de_ramas"], f"a {ancho} px: {m['debajo_de_ramas']}"
-        if int(ancho) <= 980:
-            assert m["ramas"] == ["none", "none"], f"a {ancho} px las ramas no caben"
-        else:
-            assert m["ramas"] == ["block", "block"], ancho
-    assert en_la_cabecera["boton"] == "rgb(7, 26, 18)"
+        assert m["ramas"] == ["none", "none"], f"a {ancho} px salió una rama"
+    assert en_la_cabecera["boton"] == "rgb(12, 22, 43)"
 
 
 def test_en_el_navegador_la_guirnalda_no_tapa_nada(en_la_cabecera):
@@ -1351,7 +1371,8 @@ def test_en_el_navegador_sin_desplazamiento_a_los_lados(en_la_cabecera):
 
 def test_en_el_navegador_los_colores_de_la_navidad(en_la_cabecera):
     assert en_la_cabecera["kpi"] == "3px rgb(220, 38, 38)"
-    assert en_la_cabecera["elegidos"] == ["none rgb(21, 128, 61)"] * 2, "lo elegido no es verde"
+    # 06-11-2026: lo elegido va en el menta oscuro de la corona.
+    assert en_la_cabecera["elegidos"] == ["none rgb(30, 125, 102)"] * 2, "lo elegido no es menta"
     assert en_la_cabecera["aviso"]["color"] == "rgb(254, 249, 231)"
     assert "linear-gradient" in en_la_cabecera["aviso"]["fondo"]
     assert en_la_cabecera["animaciones"] >= 5, "las luces, los copos y la esfera se mueven"
@@ -1410,3 +1431,129 @@ def test_en_el_navegador_la_entrada_baja_o_de_computador_sin_paisaje_al_pie(en_l
     grande = en_la_cabecera["entrada"]["1440x900"]
     assert grande["pie"] is None and grande["heroe"], "en el computador va en el panel"
     assert grande["clics"] == [True, True, True]
+
+
+# ─── El menú de la página nueva (v2) ───────────────────────────────────────
+# 06-11-2026. Yesid, con la foto del menú de la v2: «ESTA ZONA TAMBIEN ME
+# GUSTARIA QUE FUERA PARTE DEL TEMA LA VEO ASI COMO MUY PALIDA». La v2 no tiene
+# el renglón «Navegación» de la página de siempre, donde cuelgan la esfera y la
+# nieve del menú: le quedaba solo el azul de la noche.
+V2_HTML = (STATIC / "v2.html").read_text(encoding="utf-8")
+V2_CSS = (STATIC / "v2" / "v2.css").read_text(encoding="utf-8")
+MENU_V2 = f"{DISFRAZ} .pagina-v2 .sidebar-nav"
+
+
+def _svg_de(valor: str) -> str:
+    return re.search(r'url\("data:image/svg\+xml;utf8,(<svg.*?</svg>)"\)', valor).group(1)
+
+
+def test_la_v2_trae_la_hoja_y_el_menu_que_se_disfraza():
+    assert '<link rel="stylesheet" href="/static/tema-navidad.css"/>' in V2_HTML
+    assert '<body class="pagina-v2">' in V2_HTML
+    for clase in ("sidebar-nav", "sn-norma", "sn-lista", "sn-mas", "sn-pie", "sn-pie-caja"):
+        assert re.search(rf'class="(?:[^"]* )?{clase}(?: [^"]*)?"', V2_HTML), clase
+
+
+def test_el_menu_de_la_v2_lleva_el_cielo_con_los_copos_de_la_pagina():
+    # Los dibujos llevan «;» adentro (data:image/svg+xml;utf8): se leen del texto.
+    fondo = _cuerpo(MENU_V2)
+    assert "linear-gradient(180deg, var(--nv-noche) 0%, var(--nv-noche-honda) 100%);" in fondo, (
+        "debajo de los copos sigue la noche del menú"
+    )
+    copo = "M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7"
+    assert copo in fondo and copo in _cuerpo(f"{DISFRAZ} body::before"), "los mismos copos"
+    assert fondo.count(copo) == 5
+
+
+def test_el_bosque_de_la_entrada_va_al_pie_del_menu_sin_tapar_nada():
+    """Es el paisaje de la entrada, recortado al ancho del menú. Va fijo en el pie,
+    encima de la caja de SINAC: en la lista no se vería cuando baja con su barra."""
+    assert not [s for r in _reglas() for s in r.get("selectores", []) if ".sn-lista::after" in s], (
+        "el bosque no va dentro de la lista"
+    )
+    pie = _cuerpo(f"{MENU_V2} .sn-pie")
+    bosque = _svg_de(pie)
+    entrada = _svg_de(_cuerpo(f"{DISFRAZ} #login-screen").split("--nv-paisaje-dia:")[0])
+    piezas = re.findall(r"<(?:path|rect|polygon|circle)[^>]*/>", bosque)
+    assert len(piezas) >= 30 and all(p in entrada for p in piezas), "las piezas de la entrada"
+    _, y0, ancho, alto = (
+        float(n) for n in re.search(r"viewBox='([^']+)'", bosque).group(1).split()
+    )
+    escala = float(re.search(r"--ancho-menu: (\d+)px;", V2_CSS).group(1)) / ancho
+    # Ningún pino queda cortado por el borde derecho.
+    for punta in re.findall(r"<path d='M([\d.]+) [\d.]+L", bosque):
+        assert float(punta) + 45 < ancho or float(punta) - 45 > ancho, punta
+    nieve = re.search(r"<path d='(M0 210[^']*)'", bosque).group(1)
+    pinos = re.findall(r"<path d='M[\d.]+ [\d.]+L([^']+)Z'", bosque)
+    abajo_pinos = max(float(y) for p in pinos for y in re.findall(r"[\d.]+ ([\d.]+)", p))
+    abajo_regalos = max(
+        float(y) + float(h)
+        for y, h in re.findall(
+            r"<rect x='[\d.]+' y='([\d.]+)' width='[\d.]+' height='([\d.]+)' rx", bosque
+        )
+    )
+    tope_nieve = max(_alto_de_la_nieve(nieve, x) for x in range(0, int(ancho) + 1, 5))
+    px = lambda y: (y - y0) * escala  # noqa: E731
+    blanco = float(re.search(r"transparent (\d+)px, #ffffff \1px", pie).group(1))
+    caja = float(_regla(f"{MENU_V2} .sn-pie")["padding-top"].removesuffix("px"))
+    assert px(tope_nieve) <= blanco <= px(y0 + alto), (
+        "la nieve del bosque sigue en el pie, sin raya"
+    )
+    assert max(px(abajo_pinos), px(abajo_regalos)) < caja, (
+        "la caja de SINAC no tapa pinos ni regalos"
+    )
+    assert caja < px(y0 + alto), "la caja se apoya en la nieve"
+
+
+def test_el_letrero_de_la_norma_lleva_nieve_y_la_opcion_elegida_va_en_cinta_roja():
+    assert _regla(f"{MENU_V2} .sn-norma::before")["pointer-events"] == "none"
+    assert "fill='%23FFFFFF'" in _cuerpo(f"{MENU_V2} .sn-norma::before")
+    elegida = _regla(f"{MENU_V2} .sn-item.active")
+    assert "overflow" not in elegida, "con overflow la cinta se aplasta cuando falta espacio"
+    assert re.findall(r"var\((--nv-rojo[a-z-]*)\)", elegida["background"]) == [
+        "--nv-rojo",
+        "--nv-rojo-hondo",
+    ]
+    baston = _regla(f"{MENU_V2} .sn-item.active::before")
+    assert baston["background"].startswith("repeating-linear-gradient(-45deg, #ffffff 0 4px")
+    assert _regla(f"{MENU_V2} .sn-ico")["color"] == "var(--nv-oro-suave)"
+
+
+def _pares_del_menu_v2() -> list[tuple[str, str, str]]:
+    raiz = _root(HTML, ":root{")
+    c = {k: v for k, v in _regla(DISFRAZ).items() if k.startswith("--")}
+    menu_decl = _regla(f"{DISFRAZ} .sidebar-nav")
+    menu = {k: _color(v, menu_decl, c, raiz) for k, v in menu_decl.items() if k.startswith("--")}
+    c = {k: _color(v, c, raiz) for k, v in c.items()}
+    fondo = _cuerpo(MENU_V2)
+    dibujos = re.findall(
+        r"(?:stroke|fill)='%23([0-9A-F]{6})' (?:stroke|fill)-opacity='([\d.]+)'", fondo
+    )
+    assert len(dibujos) == 3, dibujos
+    pares = []
+    for noche in ("--nv-noche", "--nv-noche-honda"):
+        for hexa, op in dibujos:
+            debajo = _mezcla(f"#{hexa}", float(op), c[noche])
+            for t in ("--text", "--text2", "--text3", "--text4"):
+                pares.append((f"{t} sobre el dibujo #{hexa} al {op} ({noche})", menu[t], debajo))
+        par_norma = _mezcla("#ffffff", 0.08, c[noche])
+        pares.append((f"letrero de la norma ({noche})", menu["--text"], par_norma))
+        verde = _mezcla(c["--nv-verde-claro"], 0.16, c[noche])
+        pares.append((f"cuántas en «Más herramientas» ({noche})", c["--nv-verde-claro"], verde))
+    for v in ("--nv-rojo", "--nv-rojo-hondo"):
+        pares.append((f"opción elegida: blanco sobre {v}", "#ffffff", c[v]))
+        pares.append(
+            (f"cifra en la opción elegida ({v})", "#ffffff", _mezcla("#ffffff", 0.12, c[v]))
+        )
+    pares.append(("vencidas: blanco sobre el rojo", "#ffffff", c["--nv-rojo-vivo"]))
+    pares.append(("pie: letra en la caja de SINAC", menu["--text2"], menu["--bg-card"]))
+    return pares
+
+
+@pytest.mark.parametrize(
+    "nombre,letra,fondo", _pares_del_menu_v2(), ids=lambda x: x if " " in str(x) else ""
+)
+def test_la_letra_del_menu_de_la_v2_se_lee(nombre, letra, fondo):
+    assert _contraste(letra, fondo) >= 4.5, (
+        f"{nombre}: {letra} sobre {fondo} da {_contraste(letra, fondo):.2f} (mínimo 4,5)"
+    )

@@ -392,31 +392,84 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         id="mutual-responder",
         nombre="Responder glosas MUTUAL SER",
         sistema="MUTUAL SER",
-        que_hace="Carga las respuestas al portal de MUTUAL SER.",
+        # 05-11-2026: también la respuesta inicial (RESPONDER GLOSA), con un texto por
+        # código de glosa, y con el MASIVO de DGH como Excel. Yesid: «toca responder a
+        # la pagina de ellos de forma masiva … desde la pagina el motor de glosas».
+        que_hace=(
+            "Carga las respuestas al portal Zona Ser de MUTUAL SER: la respuesta inicial "
+            "(RESPONDER GLOSA) o la subsanación, según en cuál esté cada factura. A cada "
+            "glosa le pone el texto de su código."
+        ),
         donde_corre="pc_hus",
         disparo="cola",
         archivo="tools/responder_glosas_mutual_ser.py",
         comando_pc="py tools/responder_glosas_mutual_ser.py",
         campos=(
-            _c("excel", "Excel de respuestas", "archivo", "--excel", obligatorio=True),
+            _c(
+                "excel",
+                "Excel de respuestas",
+                "archivo",
+                "--excel",
+                obligatorio=True,
+                ayuda="El MASIVO de DGH (el mismo que se le manda al Ing. Nelson) o el del "
+                "extractor de los PDF de trámite.",
+            ),
             _c("solo", "Una sola factura (piloto)", bandera="--solo"),
             _c("facturas", "…o varias, separadas por coma", bandera="--facturas"),
             _c("lista", "…o una lista TXT", "archivo", "--lista"),
             _c("todas", "…o todas las del Excel", "casilla", "--todas"),
+            # 06-11-2026: obligatorio. Sin él, el robot abría un Chrome automático
+            # oculto y el cortafuegos de Zona Ser lo bloquea como robot (la página de
+            # error del «Codigo del Evento 20000051»).
             _c(
                 "cdp",
                 "Chrome del auditor ya abierto (CDP)",
                 bandera="--cdp",
-                ayuda="Ej. http://127.0.0.1:9222 — evita el reCAPTCHA.",
+                obligatorio=True,
+                sugerido="http://127.0.0.1:9222",
+                ayuda="Abra antes Chrome con tools\\ABRIR_CHROME_ZONASER.cmd (doble clic) y "
+                "entre a Zona Ser en esa ventana. Sin esto, el cortafuegos de Mutual Ser "
+                "bloquea al robot.",
             ),
             _c("storage_state", "Archivo de la sesión guardada", "archivo", "--storage-state"),
-            _c("soportes", "Carpeta con los PDF de soporte", "carpeta", "--soportes"),
-            _c("codigo", "Código de subsanación", bandera="--codigo", sugerido="RE9901"),
+            _c(
+                "soportes",
+                "Carpeta con los PDF de soporte",
+                "carpeta",
+                "--soportes",
+                ayuda="La carpeta, no el PDF: un PDF por factura con su número "
+                "(HUS0000554729.pdf). El robot comprueba que cada PDF quede en el portal; "
+                "sin carpeta solo pone el valor y el texto.",
+            ),
+            _c("codigo", "Código de respuesta", bandera="--codigo", sugerido="RE9901"),
             _c(
                 "finalizar",
-                "ENVIAR la subsanación al terminar (sin esto solo llena, no envía)",
+                "ENVIAR al terminar (sin esto solo llena, no envía)",
                 "casilla",
                 "--finalizar",
+                ayuda="Elige el código, envía, confirma y guarda el pantallazo del aviso "
+                "«Respuesta de glosa enviada» en PNG y en PDF, en D:\\USUARIO CARTERA\\"
+                "Documents\\MUTUAL SER <fecha>\\EVIDENCIA. Si el portal no muestra el "
+                "aviso, la factura queda en ERROR.",
+            ),
+            _c(
+                "revisar",
+                "Solo revisar antes (no llena ni envía)",
+                "casilla",
+                "--revisar",
+                ayuda="Abre cada factura y lee sus glosas: cuáles se pueden llenar, cuáles "
+                "bloquea el portal (por ejemplo «por subsanar por nota de ajuste»), qué "
+                "códigos no tienen texto y, con el MASIVO de DGH, si DGH y el portal cuadran.",
+            ),
+            _c(
+                "sin_nota_de_ajuste",
+                "Si el portal pide la nota de ajuste: enviar sin ella",
+                "casilla",
+                "--sin-nota-de-ajuste",
+                ayuda="Con glosas de autorización «por subsanar por nota de ajuste», el "
+                "portal pregunta si se envía sin la nota. Marcarla es decisión de Yesid: se "
+                "envían las demás glosas y las de autorización quedan sin la nota. Sin "
+                "marcarla, el robot cancela esa ventana y no envía.",
             ),
             _c("max_items", "Piloto: máximo de ítems por factura", "numero", "--max-items"),
             _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
@@ -425,7 +478,13 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         al_menos_uno=(("solo", "facturas", "lista", "todas"),),
         excluyentes=(("solo", "facturas", "lista", "todas"),),
         limite_minutos=180,
-        riesgo="Piloto de 1 factura antes del masivo.",
+        riesgo=(
+            "PILOTO OBLIGATORIO: primero una factura con «máximo de ítems» 1 y SIN «ENVIAR», "
+            "y mirarla en el portal. Antes, doble clic en tools\\ABRIR_CHROME_ZONASER.cmd: "
+            "abre un solo Chrome limpio con el puerto del robot. En esa ventana se entra a "
+            "Zona Ser a mano (reCAPTCHA) y se abre la lista por el menú, sin recargarla: "
+            "el cortafuegos de Mutual Ser bloquea como robot a quien la recarga."
+        ),
     ),
     _b(
         id="mutual-extraer",
