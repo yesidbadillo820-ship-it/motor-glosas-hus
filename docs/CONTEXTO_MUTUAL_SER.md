@@ -222,11 +222,18 @@ se le manda al Ing. Nelson. También sirve el del extractor.
 
 **Correrlo desde la página** (Yesid: «hacerlo desde la página el motor de glosas»):
 1. En el PC, abrir el agente: doble clic en `tools\AGENTE_BOTS.cmd`, sesión normal.
-2. Abrir Chrome con `--remote-debugging-port=9222` y entrar a Zona Ser a mano. El
-   reCAPTCHA no deja entrar a un navegador automatizado.
+2. Doble clic en `tools\ABRIR_CHROME_ZONASER.cmd` (sesión normal, 06-11-2026).
+   - Cierra todos los Chrome, avisando antes.
+   - Abre uno solo con el puerto 9222 y un perfil limpio en
+     `D:\USUARIO CARTERA\Documents\ZONASER CHROME`.
+   - Comprueba que el robot lo ve.
+
+   En esa ventana se entra a Zona Ser a mano (el reCAPTCHA no deja entrar a un
+   navegador automatizado) y se abre la lista **por el menú**.
 3. En el motor: **Más herramientas → Automatización → Bots del hospital →
    «Responder glosas MUTUAL SER» → Ejecutar.**
-   - En «Chrome del auditor ya abierto» va `http://127.0.0.1:9222`.
+   - En «Chrome del auditor ya abierto» va `http://127.0.0.1:9222`. Desde el
+     06-11-2026 viene escrito y es obligatorio: sin él, el robot no arranca.
    - En «Excel de respuestas», la ruta del MASIVO.
    - En «Carpeta con los PDF de soporte», la carpeta con `<factura>.pdf`, el Trámite
      de Objeción de DGH.
@@ -246,6 +253,21 @@ se le manda al Ing. Nelson. También sirve el del extractor.
   - Si está en otra factura, vuelve a la lista con VOLVER.
   - Si está en la página de error, o en cualquier otra pantalla, se detiene y pide
     entrar por el menú. **Nunca** carga la dirección de la lista.
+- **La página de error la pone el cortafuegos de MUTUAL SER (06-11-2026).**
+  - Su «Codigo del Evento 20000051» es, en la documentación de Fortinet (FortiWeb,
+    referencia de mensajes de registro), el log ID de «Known Bots Detection»: el
+    cortafuegos marcó esa sesión como robot.
+  - Los «Código de error» del 05-11 iban subiendo con cada intento (004493249913,
+    004494049850, 004494091030, 004494106144), como el número de mensaje de un
+    cortafuegos.
+  - Lo disparaba cargar directo la dirección de la lista (el robot ya no lo hace,
+    #1087). También lo dispara el Chromium oculto de Playwright, cuyo nombre lleva
+    «HeadlessChrome»: por eso el robot ya no arranca sin `--cdp`.
+  - Un Chrome ya marcado sigue viendo el error aunque se recargue. Por eso el
+    05-11 el robot veía el error en el Chrome del puerto 9222 mientras Yesid tenía
+    la factura bien abierta en otro Chrome. La salida es abrir otro Chrome limpio
+    con `tools\ABRIR_CHROME_ZONASER.cmd`.
+  - No está comprobado cuánto dura la marca del cortafuegos sobre un Chrome.
 - **Cómo se reconoce la página de error.** La frase «Se ha presentado un problema»
   va dentro de la imagen de fondo. Como texto, la página solo trae «Si el problema
   persiste, comuniquese con el area de soporte…», «Codigo de error» y «Codigo del

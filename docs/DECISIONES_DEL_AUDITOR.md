@@ -2949,6 +2949,29 @@ preguntarle a los PDF (MP-09).
       quitado en una queda quitado en la otra, en ese navegador;
     - lo quitado con «Quitar tema» dura hasta 90 días (antes 60), para que
       alcance de sobra la Navidad de 61 días.
+  - **Yesid, 06-11-2026: la Navidad, en «noche azul».** Mandó el video de un
+    tema navideño de WordPress: «mira este video ese diseño de tema de esa
+    pagina algo asi es lo que me gustaria para el motor». Se le mostró una
+    vista previa del motor con ese estilo, y contestó: «Si visto bueno AL
+    TEMA».
+    - Lo que vio en la vista previa, y queda así:
+      - la cabecera, el menú y la entrada, de noche azul con copos;
+      - una corona con moño rojo en vez de la estrella;
+      - una franja de nieve en vez de los bombillos, y sin ramas;
+      - la página blanca con copos y los títulos en azul noche;
+      - el saludo y «¡Feliz Navidad!» en letra manuscrita;
+      - al pie de la entrada, colinas de nieve con pinos y regalos en blanco;
+      - los botones principales siguen en rojo.
+    - *Lo propuso Claude al pasarlo al motor (no salía en la vista previa):*
+      - el modo oscuro también va en azul noche;
+      - en el celular, la franja de arriba lleva solo la corona, y el pie de
+        la entrada lleva el paisaje con pinos azul noche (el blanco no se
+        vería sobre la página clara);
+      - los colores nuevos tienen la misma luz que los de antes, para que todo
+        lo que se leía se siga leyendo.
+
+    → *Sin preguntar:* así. *(06-11-2026 · chat de ese día ·
+    `bitacora/2026-11-06_1026_tema-de-navidad-noche-azul.md`)*
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que

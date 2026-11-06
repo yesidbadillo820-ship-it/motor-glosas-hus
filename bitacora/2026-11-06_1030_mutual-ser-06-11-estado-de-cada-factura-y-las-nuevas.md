@@ -1,0 +1,126 @@
+### MUTUAL SER: estado de cada factura y las tres nuevas (06-11)
+
+Yesid, 06-11-2026: «vamos con mutual que es lo que me preocupa y hoy ya me
+pasaron mas HUS0000572027 HUS0000572544 HUS0000572525». Antes había pedido
+resolver de raíz por qué el robot no encuentra la HUS0000554729, sin cambiar
+código hasta tener la evidencia, y aclarar el estado de la 554729, la 569939 y
+la 513550. El GI de MUTUAL lo dio él: GI-33-5679-2026.
+
+**Estado de cada factura al mediodía del 06-11.** Sale de las notas del 05-11
+(`…0842_mutual-ser-3-facturas…` y `…1121_mutual-ser-robot…`) y del export de
+SEGUIMIENTO que Yesid pegó el 05-11. El vencimiento son 15 días hábiles desde
+la fecha de la objeción, con los festivos del motor
+(`app/services/festivos_colombia.py`).
+
+| Factura | Objeción DGH | Glosa | Vence | Respuesta | Portal Zona Ser |
+|---|---|---|---|---|---|
+| HUS0000555612 | 196362 | 35 conceptos, $3.691.302 (TA2901, TA0201) | 05-11 | Elaborada el 05-11 | Enviada el 05-11 (foto del aviso verde) |
+| HUS0000554729 | 196361 | 67 conceptos, $7.883.928 (TA2901, TA0201) | 05-11, ya vencida | Elaborada el 05-11 | No enviada: el robot veía la página de error |
+| HUS0000569939 | 196384 | 2 conceptos, $132.149 (TA2901, TA0201) | **06-11, hoy** | Elaborada el 05-11 | No enviada |
+| HUS0000513550 | 196383 | Glosa total: 49 FA1305 «no se encuentra habilitado», $6.745.100 | **06-11, hoy** | No trabajada | — |
+| HUS0000562049 | 196552 | 31 conceptos, $9.648.404 (TA0201, TA2901, FA1305) | 11-11 | No trabajada | — |
+| HUS0000572027, HUS0000572544, HUS0000572525 | — | Sin datos todavía | — | — | — |
+
+- **La 562049** venía en el export del 05-11, pero Yesid no la ha nombrado.
+- **La 513550** objeta por «no habilitado» los 49 renglones de la factura:
+  internación adultos de alta complejidad, consulta de urgencias, laboratorio
+  (el 902210, por ejemplo), banco de sangre y también medicamentos (omeprazol,
+  hierro sacarosa). El catálogo del motor describe la FA1305 de otro modo
+  (`app/services/catalogo_glosas.py:187`, cobertura diferente), así que el
+  texto se arma con lo que dice la glosa de MUTUAL.
+  - Defenderla pide el soporte de la habilitación en el REPS de esos
+    servicios. Desde la nube no se puede comprobar si el HUS los tiene
+    habilitados.
+  - Si se defiende o se acepta lo decide Yesid.
+
+**La causa del robot (HUS0000554729).** No se cambió código. Lo que muestran
+las corridas #31 a #34 del 05-11:
+- el robot trabaja en el Chrome que tiene el puerto 9222, y ese Chrome mostraba
+  la página de error;
+- en la #31, Yesid miraba otro Chrome con la factura bien abierta;
+- en la #33, el Chrome nuevo no tomó el puerto, porque el viejo seguía vivo.
+
+Lo más probable es que el robot no esté mirando la ventana que Yesid ve. Está
+sin comprobar. Para comprobarlo se le dieron los pasos con el robot del #1089:
+- cerrar todos los Chrome y abrir uno solo con el puerto 9222 y un perfil
+  limpio en `D:\USUARIO CARTERA\Documents\ZONASER CHROME 06-11`;
+- preguntarle a Windows qué proceso tiene el puerto, con qué perfil, y qué
+  pestañas ve el robot;
+- correr el robot con la 554729, sin ENVIAR.
+
+**La causa, con la evidencia que ya había (06-11, mediodía).** Yesid: «lo unico
+que necesito es que ese bendito bot de mutual ser empiece a funcionar … sigue el
+pinche plan». No hay ningún PC enlazado a la sesión (`list_computer_folders`
+vacío), así que se trabajó con lo que él subió el 05-11.
+- **La página de error es el cortafuegos de MUTUAL.** En el HTML que guardó el
+  robot (`HUS0000554729_error.html`, dos veces) sale «Codigo del Evento
+  20000051», y en la documentación de Fortinet (FortiWeb, referencia de mensajes
+  de registro 7.0.2 y 7.4.0) el 20000051 es «Known Bots Detection violation».
+- **Los números lo confirman:** los «Código de error» de las corridas subían
+  con cada intento (004493249913 → 004494049850 → 004494091030 → 004494106144),
+  que es lo que hace el número de mensaje de un cortafuegos.
+- **Lo que lo disparaba:**
+  - las versiones del robot hasta el #1086 cargaban directo la dirección de la
+    lista, y Yesid vio que al recargarla sale el error y que por el menú no;
+  - el modo sin `--cdp` abre el Chromium oculto de Playwright, cuyo nombre lleva
+    «HeadlessChrome», que el cortafuegos reconoce como robot.
+- **Por qué no la encontraba:**
+  - el Chrome del puerto 9222 quedó marcado y seguía mostrando el error;
+  - Yesid trabajaba en otro Chrome, que estaba bien (#31 y #33).
+- **Sin comprobar:** cuánto tiempo dura la marca sobre un Chrome.
+
+**El arreglo** (mínimo, en el robot y su lanzador; el portal no se puede cambiar):
+- `tools\ABRIR_CHROME_ZONASER.cmd`, de doble clic:
+  - avisa y cierra todos los Chrome;
+  - abre uno solo con el puerto 9222 y un perfil limpio en `D:` (G-46);
+  - comprueba que el robot lo ve y dice qué hacer: entrar a mano, abrir la lista
+    por el menú y no recargarla.
+- **El robot no arranca sin `--cdp`:** sale con el mensaje que explica el
+  bloqueo, y la casilla de la página ya viene llena con `http://127.0.0.1:9222`
+  y es obligatoria.
+- **Ante la página de error**, el robot dice que es el cortafuegos, que recargar
+  no sirve, y que hay que abrir un Chrome limpio con el lanzador.
+- Se quitaron del robot las rutas viejas de `C:\temp-notas`.
+- **Pruebas:** 4 nuevas (el robot sin `--cdp`, el mensaje, el lanzador y la
+  casilla de la página). Las del robot, las de la página de los bots y las de los
+  `.cmd` pasan: 71.
+
+#### PENDIENTE
+
+- **De Yesid:**
+  - el export de SEGUIMIENTO de DGH de las tres nuevas, pegado como el 05-11;
+  - si va la 562049;
+  - qué se hace con la 513550 (vence hoy);
+  - la corrida de la 554729 con el lanzador, cuando el PR llegue al PC (o a
+    mano, con el libro «PORTAL Y TEXTOS» del 05-11);
+  - si la 555612, enviada el 05-11, va también en el GI-33-5679-2026.
+- **La 569939 vence hoy:** son 2 conceptos, que a mano toman unos minutos con
+  el mismo libro.
+
+#### LO QUE SIGUE
+
+- Con el export: el MASIVO para DGH, el libro «PORTAL Y TEXTOS» de las nuevas y
+  el correo para el Ing. Nelson.
+- Al fusionarse el PR de la sesión y llegar al PC:
+  1. doble clic en `tools\ABRIR_CHROME_ZONASER.cmd`;
+  2. entrar a Zona Ser y abrir la lista por el menú;
+  3. el robot, con el piloto de la 554729 sin ENVIAR.
+
+  Si aun así sale la página de error en ese Chrome limpio, queda demostrado que
+  el bloqueo no depende del robot: es del cortafuegos de MUTUAL (su soporte, con
+  el código de error que muestra).
+
+#### CHANGELOG
+
+- `tools/ABRIR_CHROME_ZONASER.cmd` (nuevo, CRLF): un solo Chrome con el puerto 9222
+  y un perfil limpio en `D:\USUARIO CARTERA\Documents\ZONASER CHROME`.
+- `tools/responder_glosas_mutual_ser.py`:
+  - sin `--cdp` ni `--con-cabeza`, `main` sale con `_MENSAJE_SIN_CDP`;
+  - `_MENSAJE_PAGINA_DE_ERROR` explica el cortafuegos;
+  - el mensaje de «no pude conectarme» remite al lanzador;
+  - la ayuda, sin `C:\temp-notas`.
+- `app/services/bots_hus.py`: la casilla «Chrome del auditor ya abierto» es
+  obligatoria y viene con `http://127.0.0.1:9222`, y el aviso de riesgo nombra el
+  lanzador.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: 4 pruebas nuevas.
+- `docs/CONTEXTO_MUTUAL_SER.md` §6b: el cortafuegos y el lanzador.
