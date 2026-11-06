@@ -20,11 +20,18 @@ JS = (RAIZ / "static" / "v2" / "v2-entrada.js").read_text(encoding="utf-8")
 HTML = (RAIZ / "static" / "v2.html").read_text(encoding="utf-8")
 
 
+BASE = (RAIZ / "static" / "v2" / "v2-base.js").read_text(encoding="utf-8")
+
+
 def test_la_pagina_carga_la_pantalla_y_trae_sus_botones():
     assert '<script src="/static/v2/v2-entrada.js"></script>' in HTML
-    assert 'href="#/entrada" data-pantalla="entrada" id="sn-entrada"' in HTML
-    assert 'href="#/buzon" data-pantalla="buzon" id="sn-buzon"' in HTML
     assert "V2.pantalla('entrada'" in JS and "V2.pantalla('buzon'" in JS
+    # En «Más herramientas», primeros: el menú de arriba lo escogió Yesid (PN-19).
+    mas = BASE[BASE.index("var MAS_HERRAMIENTAS = [") :]
+    assert "{ id: 'entrada', t: 'Subir Excel', ico: 'excel', gestor: true, propia: true }" in mas
+    assert "{ id: 'buzon', t: 'Buzón', ico: 'buzon', quien: 'coord', propia: true }" in mas
+    assert mas.index("id: 'entrada'") < mas.index("id: 'validador'")
+    assert 'data-pantalla="entrada"' not in HTML and 'data-pantalla="buzon"' not in HTML
 
 
 def test_usa_las_rutas_del_motor():
