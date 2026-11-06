@@ -625,3 +625,21 @@ def test_fuera_de_la_lista_pide_entrar_por_el_menu_y_no_recarga(
             bot._abrir_factura(pagina, "HUS0000554729")
     # El registro dice qué se veía, para no tener que pedir fotos.
     assert "se ve: «Inicio Bienvenido a Zona Ser»" in caplog.text
+
+
+# ── Corridas #31 a #34 (17:05 a 17:22): el robot tomaba la primera pestaña del portal,
+# que estaba en la página de error, y Yesid tenía la factura abierta en otra.
+def test_elige_la_pestana_con_la_factura_y_no_la_de_error(pagina, monkeypatch):
+    monkeypatch.setattr(bot, "PORTAL_BASE", "")  # todas las pestañas cuentan como del portal
+    ctx = pagina.context.browser.new_context()
+    error, lista, detalle = ctx.new_page(), ctx.new_page(), ctx.new_page()
+    error.set_content(_PAGINA_DE_ERROR)
+    lista.set_content(_GRILLA)
+    detalle.set_content(_PORTAL)
+    elegida, vistas = bot.elegir_pestana(ctx.pages)
+    assert elegida is detalle and vistas == "3 (error, lista, detalle)"
+    elegida, _ = bot.elegir_pestana([error, lista])
+    assert elegida is lista
+    elegida, vistas = bot.elegir_pestana([error])
+    assert elegida is error and vistas == "1 (error)"
+    ctx.close()

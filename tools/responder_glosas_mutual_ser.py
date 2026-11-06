@@ -410,11 +410,14 @@ def abrir_sesion(p, args, user: str, password: str):
                 f"http://127.0.0.1:9222/json/version, y reintentá. Detalle: {ultimo_error}"
             ) from ultimo_error
         ctx = browser.contexts[0] if browser.contexts else browser.new_context()
-        # Preferir la pestaña que YA está en el portal (el usuario puede tener otras).
-        page = next(
-            (pg for pg in ctx.pages if PORTAL_BASE in pg.url),
-            ctx.pages[0] if ctx.pages else ctx.new_page(),
-        )
+        # La pestaña del portal que muestra una factura o la lista; la página de error,
+        # de última (05-11-2026, corridas #31 a #34).
+        page, vistas = elegir_pestana(ctx.pages)
+        if page is None:
+            page = ctx.new_page()
+        logger.info(f"Pestañas del portal en ese Chrome: {vistas}.")
+        with contextlib.suppress(Exception):
+            page.bring_to_front()  # que el auditor vea en cuál trabaja el robot
         page.set_default_navigation_timeout(120000)
         page.set_default_timeout(30000)
         page.on("dialog", lambda d: d.accept())
@@ -725,6 +728,25 @@ def que_pantalla_es(page: Page, espera_s: float = 0.0) -> str:
         if pantalla != "otra" or time.time() - t0 >= espera_s:
             return pantalla
         page.wait_for_timeout(500)
+
+
+def elegir_pestana(paginas: list) -> tuple:
+    """La pestaña del portal con que trabajar, y qué se vio en cada una.
+
+    El 05-11-2026 (corridas #31 a #34) el robot tomaba la PRIMERA pestaña del portal, y
+    esa estaba en la página de error de Mutual Ser, mientras Yesid tenía la factura
+    abierta en otra. Ahora se prefiere la que muestra el detalle de una factura, luego
+    la lista; la página de error, de última."""
+    del_portal = [p for p in paginas if PORTAL_BASE in (p.url or "")]
+    if not del_portal:
+        return (paginas[0] if paginas else None), "ninguna"
+    vistas = [(p, _pantalla_de(_texto_de_la_pantalla(p))) for p in del_portal]
+    resumen = f"{len(vistas)} ({', '.join(v for _, v in vistas)})"
+    for preferida in ("detalle", "lista", "otra", "error"):
+        for p, v in vistas:
+            if v == preferida:
+                return p, resumen
+    return del_portal[0], resumen
 
 
 def ya_esta_abierta(page: Page, corto: str) -> bool:

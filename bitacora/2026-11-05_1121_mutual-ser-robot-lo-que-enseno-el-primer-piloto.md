@@ -206,6 +206,8 @@ que se fusionó, y salió VERDE:
 - #1086, sobre `108472cb`: 25.211, 13 min 10 s.
 - #1087, sobre `b3937ba0`: 25.215, 13 min 11 s. También se fusionó antes del
   VERDE.
+- #1088, sobre `0781512a`: 25.216, 13 min 27 s. También se fusionó antes del
+  VERDE (16:34).
 
 **La causa de verdad de «no encontré HUS554729» (corridas #22 y #23, 15:07 y
 15:20).** Yesid subió la foto y la página que guarda ahora el robot cuando falla
@@ -271,6 +273,55 @@ el #1087.
 - **Lo que se agregó (16:35):** cuando la pantalla es «otra» o «error», el
   registro dice la dirección y las primeras 160 letras de lo que se ve, para no
   tener que pedirle fotos a Yesid.
+
+**Corrida #31 (17:05), ya con el #1088: dos Chrome.** La línea nueva del registro
+contestó lo que faltaba saber.
+- **Lo que vio el robot:** «Pantalla al empezar: error», con lo que se veía: «Si el
+  problema persiste, comuniquese con el area de soporte… Codigo de error:
+  004494049850», en la dirección de la lista. Se detuvo sin recargar, en 0,0
+  minutos.
+- **Lo que veía Yesid en el mismo minuto** (foto de las 17:06): la HUS554729 bien
+  abierta, en **otra ventana de Chrome**. En la barra de tareas hay dos íconos de
+  Chrome.
+- **Lo que pasa:** el robot trabaja en el Chrome del puerto 9222 y Yesid miraba
+  otro. Lo más probable es que el portal haya bloqueado la sesión del Chrome del
+  robot por las recargas de la tarde, mientras la del otro Chrome sigue bien. Es
+  una deducción, sin comprobar.
+- **La salida que se le dio:**
+  - cerrar el Chrome del robot y abrirlo con una carpeta nueva
+    (`zonaser-chrome2`), para empezar con la sesión limpia;
+  - entrar por el menú y abrir la factura en esa ventana;
+  - usar solo ese Chrome para Zona Ser.
+
+**Corrida #33 (17:17): el Chrome nuevo no tomó el puerto 9222.** Yesid abrió el
+Chrome con la carpeta nueva (`zonaser-chrome2`; la foto muestra el aviso «Continúa
+por donde lo dejaste» de un perfil nuevo), entró y abrió la HUS554729. El robot
+siguió viendo la página de error, ahora con el código 004494091030.
+- **Lo más probable:** el Chrome viejo (`zonaser-chrome`) seguía vivo por detrás y
+  tenía el puerto 9222. El nuevo abrió sin poder tomarlo, así que el robot seguía
+  conectado al viejo.
+- **La salida que se le dio:**
+  - `Stop-Process -Name chrome -Force` (cierra todos los Chrome);
+  - abrir solo el del comando, entrar y abrir la factura en esa ventana.
+- **Para el próximo PR de Mutual Ser:** que el robot diga a qué Chrome se conectó,
+  por ejemplo la carpeta del perfil, para no adivinar.
+
+**Corrida #34 (17:21): otra vez la página de error, con un código nuevo
+(004494106144).** Yesid, harto: «ya he hecho mil veces todo lo que me has dicho y nos
+quedamos acá varados».
+- **Lo seguro:** el código cambió entre la #33 y la #34. La página de error se
+  volvió a cargar en el Chrome del robot entre las dos corridas, y el robot ya no
+  recarga.
+- **Lo más probable:** en ese Chrome hay más de una pestaña del portal, por ejemplo
+  una restaurada al reabrirlo, y el robot toma la primera.
+- **Se le dijo:** cerrar todas las pestañas menos la de la factura y correr una
+  vez más. Si vuelve el error, se para el robot por hoy y la HUS554729 se termina a
+  mano con el libro «PORTAL Y TEXTOS».
+- **El arreglo (17:30), para el próximo PR:** `elegir_pestana`.
+  - Entre las pestañas del portal prefiere la que muestra el detalle, luego la
+    lista, y la página de error de última.
+  - Dice en el registro cuántas vio y qué mostraba cada una, y pone al frente la
+    que usa.
 
 #### PENDIENTE
 
@@ -359,3 +410,5 @@ el #1087.
   - la de «no está en ninguna página» arranca en la lista.
 - `_abrir_factura` (16:35): con «otra» o «error», el registro dice la dirección y
   lo que se ve.
+- `elegir_pestana` (17:30), con una prueba de tres pestañas: error, lista y
+  detalle.
