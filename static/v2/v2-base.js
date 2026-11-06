@@ -734,12 +734,6 @@
     // «Importar recepción» es de coordinación, como en la página de siempre.
     var recepcion = document.getElementById('sn-recepcion');
     if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());
-    // 06-11-2026: el buzón (centro de control) también es de coordinación.
-    // «Subir Excel» lo ve todo el que puede trabajar glosas (static/v2/v2-entrada.js).
-    var buzon = document.getElementById('sn-buzon');
-    if (buzon) buzon.classList.toggle('oculto', !V2.esCoordinacion());
-    var entrada = document.getElementById('sn-entrada');
-    if (entrada) entrada.classList.toggle('oculto', !V2.puedeEditar());
     paso('más herramientas', pintarMasHerramientas);
     if (!location.hash) history.replaceState(null, '', '#/inicio');
     paso('entidades', llenarEntidades);
@@ -768,6 +762,10 @@
   // ESTOS BOTONES ESTEN EN» el menú. Glosas ADRES y Normatividad (Res. 2284)
   // subieron (static/v2.html); los dos los ve también el gestor.
   var MAS_HERRAMIENTAS = [
+    // 06-11-2026: la entrada única y el buzón (static/v2/v2-entrada.js). Van aquí,
+    // primeros, y no en el menú de arriba: ese lo escogió Yesid (PN-19, G-45).
+    { id: 'entrada', t: 'Subir Excel', ico: 'excel', gestor: true, propia: true },
+    { id: 'buzon', t: 'Buzón', ico: 'buzon', quien: 'coord', propia: true },
     { id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true },
     { id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true },
     { id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
@@ -919,14 +917,6 @@
   };
   V2.actualizarInsignias = function () {
     var sem = V2.semana();
-    // 06-11-2026: lo abierto del buzón, solo para coordinación (GET /buzon/resumen).
-    if (V2.esCoordinacion()) {
-      api('/buzon/resumen')
-        .then(function (r) {
-          V2.insignia('sn-badge-buzon', r && r.abiertas ? r.abiertas + (r.abiertas === 1 ? ' abierta' : ' abiertas') : '');
-        })
-        .catch(function () {});
-    }
     api('/bandeja-glosas/resumen?alcance=' + V2.alcancePropio())
       .then(function (r) {
         V2.insigniasDe(r, null);

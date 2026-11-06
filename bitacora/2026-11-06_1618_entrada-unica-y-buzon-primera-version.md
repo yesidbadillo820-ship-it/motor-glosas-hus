@@ -107,6 +107,21 @@ reglas:**
     hora;
   - el trabajo de la página guarda quién lo pidió y cuándo.
 
+**La batería salió ROJO, y fue un error de Claude (06-11, más tarde).**
+- **Qué pasó:**
+  - Yesid fusionó el #1097 cuando la batería iba en el 34 %;
+  - la batería terminó con 25.340 pruebas que pasaron y 2 que fallaron, las dos de
+    `test_una_sola_pagina.py`;
+  - la causa: «Subir Excel» y «Buzón» se habían puesto en el menú de arriba, y ese
+    menú lo escogió Yesid (PN-19, G-45): arriba van solo los del día a día.
+- **El arreglo (PR siguiente), aplicando el registro sin preguntar:**
+  - los dos van primeros en «Más herramientas»: «Subir Excel» para quien trabaja
+    glosas, «Buzón» para coordinación;
+  - salió el contador del buzón, que no tenía dónde ir;
+  - comprobado en el navegador con coordinación y con un gestor.
+- **La lección:** antes de tocar el menú de arriba se lee PN-19 y G-45. Si Yesid
+  los quiere arriba, lo dice y se suben.
+
 #### PENDIENTE
 
 - **De Yesid:** probar «Subir Excel» en el PC con el libro de Cartera más
