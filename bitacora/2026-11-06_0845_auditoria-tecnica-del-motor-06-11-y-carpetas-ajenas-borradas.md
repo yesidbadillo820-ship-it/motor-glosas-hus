@@ -94,7 +94,9 @@ eliminalos».
     - El CI de GitHub sigue caído, así que la batería local es el único control.
     - Ayer el #1084, el #1086, el #1087 y el #1088 se fusionaron antes de que la
       batería dijera VERDE. Todos salieron VERDE después.
-    - Del #1089 no quedó anotada ninguna batería. Se corre hoy sobre este commit.
+    - Del #1089 no quedó anotada ninguna batería. Se corrió el 06-11 sobre
+      `8df09478`, que tiene el #1089 y el borrado: **VERDE**, con 25.217 pruebas
+      en 14 min 26 s.
 
 **Lo que no se midió:** el rendimiento con la base real del PC, es decir, cuánto
 tardan las pantallas. Para eso hace falta el motor corriendo con los datos de
@@ -109,7 +111,6 @@ verdad.
 - **Comprobar en el PC si el motor usa la clave por defecto.** Se busca la frase
   «SECRET_KEY por defecto» en `C:\motor-glosas\repo\data\servidor.log`. El comando
   no muestra ninguna clave.
-- **La batería sobre este commit.** Cubre el #1089 y el borrado.
 
 #### LO QUE SIGUE
 
