@@ -1,0 +1,119 @@
+"""El menú de la página nueva: un dibujo por botón, y nieve en Navidad (06-11-2026).
+
+Yesid, con las fotos del menú: «tambien me gustaria que los botones tuvieran
+algo asi como nieve de navida y que no salgan repetidos veo que se ven algunos
+repetidos». En la foto había dos aviones de papel iguales («Radicar facturas» y
+«Radicación ante entidades»), y el mismo dibujo se repetía en otros 13 botones
+(tres gráficas de barras, tres lápices, dos bandejas…).
+
+Estas pruebas cuidan dos cosas:
+- ningún botón del menú (el de arriba ni «Más herramientas») lleva el mismo
+  nombre de dibujo, ni dos nombres distintos con el mismo trazo;
+- con el tema de Navidad, cada botón lleva su capita de nieve, que crece al
+  pasar el mouse y se queda en el elegido, sin animarse si el equipo pide
+  menos movimiento.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[2]
+HTML = (RAIZ / "static" / "v2.html").read_text(encoding="utf-8")
+BASE = (RAIZ / "static" / "v2" / "v2-base.js").read_text(encoding="utf-8")
+NAVIDAD = (RAIZ / "static" / "tema-navidad.css").read_text(encoding="utf-8")
+
+
+def _trazos() -> dict[str, str]:
+    cuerpo = BASE[BASE.index("var TRAZOS = {") : BASE.index("};", BASE.index("var TRAZOS = {"))]
+    return dict(re.findall(r"^\s{4}([a-z_]+): '([^']*)',?\s*$", cuerpo, flags=re.M))
+
+
+def _botones() -> list[tuple[str, str]]:
+    """(texto, dibujo) de cada botón: los del menú de arriba y los de «Más herramientas»."""
+    lista = HTML[
+        HTML.index('<nav class="sn-lista">') : HTML.index(
+            "</nav>", HTML.index('<nav class="sn-lista">')
+        )
+    ]
+    arriba = re.findall(
+        r'<a class="sn-item[^"]*"[^>]*>\s*<span class="sn-ico" data-icono="([a-z_]+)"[^>]*></span><span class="sn-item-label">([^<]+)</span>',
+        lista,
+    )
+    mas = re.findall(r"\{ id: '[^']+', t: '([^']+)', ico: '([a-z_]+)'", BASE)
+    return [(t, ico) for ico, t in arriba] + mas
+
+
+def test_se_leen_todos_los_botones():
+    botones = _botones()
+    textos = [t for t, _ in botones]
+    assert "Radicar facturas" in textos and "Radicación ante entidades" in textos
+    assert "Subir Excel" in textos and "Buzón" in textos
+    assert len(botones) >= 35
+
+
+def test_ningun_boton_repite_el_nombre_del_dibujo():
+    vistos: dict[str, str] = {}
+    repetidos = []
+    for texto, ico in _botones():
+        if ico in vistos:
+            repetidos.append(f"«{texto}» y «{vistos[ico]}» usan «{ico}»")
+        vistos.setdefault(ico, texto)
+    assert not repetidos, repetidos
+
+
+def test_ningun_boton_repite_el_trazo_con_otro_nombre():
+    trazos = _trazos()
+    por_trazo: dict[str, str] = {}
+    repetidos = []
+    for texto, ico in _botones():
+        assert ico in trazos, f"«{texto}» usa «{ico}», que no está dibujado"
+        trazo = trazos[ico]
+        if trazo in por_trazo and por_trazo[trazo] != texto:
+            repetidos.append(f"«{texto}» ({ico}) se ve igual que «{por_trazo[trazo]}»")
+        por_trazo.setdefault(trazo, texto)
+    assert not repetidos, repetidos
+
+
+def _bloque(selector: str) -> str:
+    i = NAVIDAD.index(selector)
+    return NAVIDAD[i : NAVIDAD.index("}", i)]
+
+
+def test_en_navidad_cada_boton_lleva_su_capita_de_nieve():
+    capa = _bloque('html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item::after {')
+    assert 'content: ""' in capa and "pointer-events: none" in capa
+    assert "fill='%23FFFFFF'" in capa  # la nieve es blanca
+    assert re.search(r"opacity: 0\.\d+;", capa)  # fina mientras no se usa
+
+
+def test_la_nieve_crece_al_pasar_el_mouse_y_se_queda_en_el_elegido():
+    for estado in (":hover::after", ":focus-visible::after", ".active::after"):
+        assert f'html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item{estado}' in NAVIDAD
+    gruesa = NAVIDAD[NAVIDAD.index(".sn-item.active::after {") :]
+    gruesa = gruesa[: gruesa.index("}")]
+    assert "opacity: 0.95" in gruesa and "height: 10px" in gruesa
+
+
+def test_la_nieve_no_se_anima_si_el_equipo_pide_menos_movimiento():
+    i = NAVIDAD.index(
+        '@media (prefers-reduced-motion: reduce) {\n    html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item::after'
+    )
+    assert "transition: none" in NAVIDAD[i : i + 200]
+
+
+def test_la_nieve_no_tapa_la_letra_del_boton():
+    """La capa va en el borde de arriba (top negativo y poca altura), donde el
+    botón solo tiene relleno: 8 px arriba según `.sn-item` de v2.css."""
+    capa = _bloque('html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item::after {')
+    top = int(re.search(r"top: (-?\d+)px", capa).group(1))
+    alto = int(re.search(r"height: (\d+)px", capa).group(1))
+    assert top < 0 and top + alto <= 8
+    gruesa = NAVIDAD[NAVIDAD.index(".sn-item.active::after {") :]
+    gruesa = gruesa[: gruesa.index("}")]
+    assert (
+        int(re.search(r"top: (-?\d+)px", gruesa).group(1))
+        + int(re.search(r"height: (\d+)px", gruesa).group(1))
+        <= 8
+    )

@@ -1657,6 +1657,13 @@ _ENVIAR_SIN_NOTA = re.compile(r"enviar\s+sin\s+nota\s+de\s+ajuste", re.IGNORECAS
 _CANCELAR = re.compile(r"^\s*cancelar\s*$", re.IGNORECASE)
 
 
+_MENSAJE_SIN_NOTA_POR_FACTURA = (
+    "«Enviar sin Nota de Ajuste» se autoriza factura por factura (Yesid, 06-11-2026: «No "
+    "debe heredarse automáticamente a otras facturas»). Corra una sola factura: en la "
+    "consola, --solo HUS0000…; en la tarjeta, «Una sola factura (piloto)»."
+)
+
+
 def _ventana_de_la_nota_de_ajuste(page: Page, factura: str, evidencias: Path, autorizado: bool):
     """Si el portal pide la nota de ajuste, hace lo que autorizó Yesid. False si la
     ventana no está; True si se escogió «Enviar sin Nota de Ajuste». Sin autorización,
@@ -1681,9 +1688,13 @@ def _ventana_de_la_nota_de_ajuste(page: Page, factura: str, evidencias: Path, au
             "enviar sin ella»."
         )
     boton.click()
+    # Quién y cuándo, en el registro de la corrida (el trabajo de la página guarda
+    # además quién lo pidió desde el motor).
+    quien = os.environ.get("USERNAME") or os.environ.get("USER") or "?"
     logger.info(
-        "  El portal pidió la nota de ajuste: «Enviar sin Nota de Ajuste», autorizado con "
-        f"--sin-nota-de-ajuste (foto: {foto.name})."
+        f"  {factura}: el portal pidió la nota de ajuste y se escogió «Enviar sin Nota de "
+        f"Ajuste», autorizado con --sin-nota-de-ajuste para esta sola factura (usuario de "
+        f"Windows {quien}, {datetime.now():%d/%m/%Y %H:%M:%S}; foto: {foto.name})."
     )
     return True
 
@@ -2230,8 +2241,9 @@ def main() -> int:
         action="store_true",
         help=(
             "Si al ENVIAR el portal pide la nota de ajuste (glosas AU «por subsanar por nota "
-            "de ajuste»), escoger «Enviar sin Nota de Ajuste». Lo decide Yesid (06-11-2026). "
-            "Sin esto, el robot cancela esa ventana y la factura queda sin enviar."
+            "de ajuste»), escoger «Enviar sin Nota de Ajuste». Lo decide Yesid (06-11-2026), "
+            "factura por factura: va solo con --solo. Sin esto, el robot cancela esa ventana "
+            "y la factura queda sin enviar."
         ),
     )
     parser.add_argument(
@@ -2252,6 +2264,10 @@ def main() -> int:
     setup_logging(args.log)
     if not args.cdp and not args.con_cabeza:
         logger.error(_MENSAJE_SIN_CDP)
+        return 2
+    if args.sin_nota_de_ajuste and not args.solo:
+        # Yesid, 06-11-2026: «No debe heredarse automáticamente a otras facturas».
+        logger.error(_MENSAJE_SIN_NOTA_POR_FACTURA)
         return 2
     _exigir_playwright()
     # En modo --cdp el login lo hace el usuario en su Chrome: no hacen falta credenciales.

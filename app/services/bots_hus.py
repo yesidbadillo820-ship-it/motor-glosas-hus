@@ -98,6 +98,9 @@ class BotHUS:
     campos: tuple[CampoBot, ...] = ()  # los datos que pide (ver armar_argumentos)
     al_menos_uno: tuple[tuple[str, ...], ...] = ()  # de cada grupo, uno lleno
     excluyentes: tuple[tuple[str, ...], ...] = ()  # de cada grupo, solo uno
+    # (campo, el que exige, por qué): si el primero se llena, el segundo también.
+    # 06-11-2026: «Enviar sin Nota de Ajuste» exige «Una sola factura».
+    requiere: tuple[tuple[str, str, str], ...] = ()
     limite_minutos: int = 60  # tope de una corrida en el PC
 
     def como_dict(self) -> dict[str, Any]:
@@ -116,6 +119,7 @@ class BotHUS:
             "campos": [c.como_dict() for c in self.campos],
             "al_menos_uno": [list(g) for g in self.al_menos_uno],
             "excluyentes": [list(g) for g in self.excluyentes],
+            "requiere": [list(r) for r in self.requiere],
             "limite_minutos": self.limite_minutos,
         }
 
@@ -477,6 +481,17 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
         al_menos_uno=(("solo", "facturas", "lista", "todas"),),
         excluyentes=(("solo", "facturas", "lista", "todas"),),
+        # Yesid, 06-11-2026: «La decisión "Enviar sin Nota de Ajuste" debe quedar
+        # registrada por factura, con usuario, fecha y hora. No debe heredarse
+        # automáticamente a otras facturas». Una factura por trabajo: el trabajo
+        # guarda quién lo pidió, cuándo y para cuál factura.
+        requiere=(
+            (
+                "sin_nota_de_ajuste",
+                "solo",
+                "esa autorización es por factura, y queda anotada con quién la dio y cuándo",
+            ),
+        ),
         limite_minutos=180,
         riesgo=(
             "PILOTO OBLIGATORIO: primero una factura con «máximo de ítems» 1 y SIN «ENVIAR», "
@@ -1434,6 +1449,13 @@ def armar_argumentos(bot: BotHUS, parametros: dict[str, Any] | None) -> list[str
     for grupo in bot.excluyentes:
         if sum(_lleno(por_nombre[n], datos.get(n)) for n in grupo) > 1:
             errores.append(f"Llene solo uno de estos: {_nombres(grupo)}.")
+    for campo, exige, porque in bot.requiere:
+        if _lleno(por_nombre[campo], datos.get(campo)) and not _lleno(
+            por_nombre[exige], datos.get(exige)
+        ):
+            errores.append(
+                f"Si marca «{por_nombre[campo].etiqueta}», llene «{por_nombre[exige].etiqueta}»: {porque}."
+            )
     if errores:
         raise ParametrosInvalidos(" ".join(errores))
     return posicionales + banderas

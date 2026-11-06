@@ -490,6 +490,23 @@ async def lifespan(app: FastAPI):
         # Pre-auditoría (13-10-2026): radicar sin factura electrónica,
         # autorizado por coordinación para una factura puntual (con testigo).
         ("preaud_facturas", "excepcion_fe", "TEXT"),
+        # El buzón como centro de control (06-11-2026, app/services/buzon.py):
+        # las incidencias que reportan los bots, agrupadas por causa raíz.
+        ("sugerencias", "origen", "VARCHAR(20)"),
+        ("sugerencias", "categoria", "VARCHAR(20)"),
+        ("sugerencias", "gravedad", "VARCHAR(10)"),
+        ("sugerencias", "entidad", "VARCHAR(200)"),
+        ("sugerencias", "factura", "VARCHAR(50)"),
+        ("sugerencias", "proceso_id", "INTEGER"),
+        ("sugerencias", "bot", "VARCHAR(80)"),
+        ("sugerencias", "regla", "VARCHAR(60)"),
+        ("sugerencias", "huella", "VARCHAR(40)"),
+        ("sugerencias", "ocurrencias", "INTEGER DEFAULT 1"),
+        ("sugerencias", "detalle_json", "TEXT"),
+        ("sugerencias", "recomendacion", "TEXT"),
+        ("sugerencias", "ultima_vez", "TIMESTAMP WITH TIME ZONE"),
+        ("sugerencias", "verificado_en", "TIMESTAMP WITH TIME ZONE"),
+        ("sugerencias", "es_tarea", "INTEGER DEFAULT 0"),
     ]
     for tabla, col_name, col_ddl in _ADRES_MISSING_COLUMNS:
         try:
@@ -513,6 +530,20 @@ async def lifespan(app: FastAPI):
             except Exception:
                 pass
             logger.warning(f"MIGRACIÓN {tabla}.{col_name}: {e}")
+    # El buzón busca por huella en cada proceso de la entrada única: el índice
+    # que create_all() le pone a una tabla nueva, puesto a mano en una vieja.
+    try:
+        if _tiene_tabla("sugerencias") and _tiene_columna("sugerencias", "huella"):
+            db.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_sugerencias_huella ON sugerencias (huella)")
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice ix_sugerencias_huella: {e}")
 
     # Bitácora del Auto-Pilot: trazabilidad del fallback de modelos. La tabla
     # nació en el Pilar 2 sin esta columna; un servidor que ya la creó con
@@ -2200,6 +2231,13 @@ app.include_router(firma_router)
 from app.api.routers.sugerencias import router as sugerencias_router
 
 app.include_router(sugerencias_router)
+# 06-11-2026: la entrada única (subir el libro de Cartera) y el buzón como
+# centro de control. Pantalla: static/v2/v2-entrada.js.
+from app.api.routers.entrada_unica import router as entrada_unica_router
+from app.api.routers.buzon import router as buzon_router
+
+app.include_router(entrada_unica_router)
+app.include_router(buzon_router)
 from app.api.routers.tareas_diarias import router as tareas_diarias_router
 
 app.include_router(tareas_diarias_router)

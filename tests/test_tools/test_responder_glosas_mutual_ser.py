@@ -1000,6 +1000,59 @@ def test_la_pagina_ofrece_enviar_sin_la_nota_de_ajuste():
     assert "decisión de Yesid" in campo.ayuda
 
 
+# 06-11-2026. Yesid: «La decisión "Enviar sin Nota de Ajuste" debe quedar registrada
+# por factura, con usuario, fecha y hora. No debe heredarse automáticamente a otras
+# facturas». Con la casilla, una sola factura por trabajo: el trabajo de la página
+# guarda quién lo pidió, cuándo y para cuál.
+
+
+def test_la_tarjeta_no_deja_enviar_sin_nota_a_varias_facturas():
+    sys.path.insert(0, str(RAIZ))
+    from app.services import bots_hus
+
+    bot_mutual = next(b for b in bots_hus.CATALOGO_BOTS if b.id == "mutual-responder")
+    base = {
+        "excel": "D:\\x.xlsx",
+        "cdp": "http://127.0.0.1:9222",
+        "finalizar": True,
+        "sin_nota_de_ajuste": True,
+    }
+    with pytest.raises(bots_hus.ParametrosInvalidos) as e:
+        bots_hus.armar_argumentos(bot_mutual, {**base, "facturas": "HUS0000572544,HUS0000572525"})
+    assert "Una sola factura" in str(e.value) and "por factura" in str(e.value)
+    with pytest.raises(bots_hus.ParametrosInvalidos):
+        bots_hus.armar_argumentos(bot_mutual, {**base, "todas": True})
+    argumentos = bots_hus.armar_argumentos(bot_mutual, {**base, "solo": "HUS0000572544"})
+    assert "--sin-nota-de-ajuste" in argumentos and "HUS0000572544" in argumentos
+    # Sin la casilla, varias facturas siguen permitidas (llenar o revisar).
+    sin = dict(base, sin_nota_de_ajuste=False, facturas="HUS0000572544,HUS0000572525")
+    assert "--sin-nota-de-ajuste" not in bots_hus.armar_argumentos(bot_mutual, sin)
+
+
+def test_el_robot_no_hereda_el_sin_nota_a_otras_facturas(monkeypatch, caplog):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "responder_glosas_mutual_ser.py",
+            "--excel",
+            "x.xlsx",
+            "--facturas",
+            "HUS0000572544,HUS0000572525",
+            "--cdp",
+            "http://127.0.0.1:9222",
+            "--finalizar",
+            "--sin-nota-de-ajuste",
+        ],
+    )
+    monkeypatch.setattr(
+        bot, "_exigir_playwright", lambda: pytest.fail("no debía llegar a Playwright")
+    )
+    with caplog.at_level("ERROR"):
+        assert bot.main() == 2
+    assert "factura por factura" in caplog.text and "--solo" in caplog.text
+
+
 def test_la_revision_previa_lee_sin_llenar_y_compara_con_dgh(pagina, tmp_path):
     """06-11-2026: antes de llenar, saber qué glosas bloquea el portal, cuáles no tienen
     texto y si DGH y el portal cuadran. La HUS572027 perdió 6 minutos para enterarse."""

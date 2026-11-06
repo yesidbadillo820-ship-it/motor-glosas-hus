@@ -738,10 +738,36 @@ class SugerenciaRecord(Base):
     glosa_id = Column(Integer, nullable=True)
     # Estado del triage por admin
     estado = Column(String(20), default="ABIERTA", nullable=False, index=True)
-    # ABIERTA | EN_REVISION | RESUELTA | DESCARTADA
+    # ABIERTA | EN_REVISION | RESUELTA | DESCARTADA | VERIFICADA
     resuelto_en = Column(DateTime(timezone=True), nullable=True)
     resuelto_por = Column(String(200), nullable=True)
     nota_admin = Column(Text, nullable=True)
+    # 06-11-2026, la entrada única (`app/services/buzon.py`). Yesid: «Cada bot
+    # debe poder reportar sus hallazgos utilizando una estructura común» y «No
+    # quiero 30 incidencias separadas cuando todas tienen una misma causa
+    # raíz». Una incidencia (tipo INCIDENCIA, origen BOT) es UN grupo: la misma
+    # regla en la misma entidad. `huella` la identifica entre corridas, y
+    # `detalle_json` trae cada factura con su evidencia. Lo que reporta una
+    # persona (BUG, IDEA…) sigue igual y deja estos campos vacíos. Las columnas
+    # se agregan solas a una base vieja (`app/main.py`, lista de migraciones).
+    origen = Column(String(20), nullable=True)  # HUMANO | BOT
+    categoria = Column(String(20), nullable=True)  # ARCHIVO | HUMANA | CODIGO
+    gravedad = Column(String(10), nullable=True)  # ALTA | MEDIA | BAJA
+    entidad = Column(String(200), nullable=True)
+    factura = Column(String(50), nullable=True)  # solo si es una sola
+    proceso_id = Column(Integer, nullable=True)  # el último que la vio
+    bot = Column(String(80), nullable=True)  # quién la detectó
+    regla = Column(String(60), nullable=True)
+    huella = Column(String(40), nullable=True, index=True)
+    ocurrencias = Column(Integer, default=1)
+    detalle_json = Column(Text, nullable=True)
+    recomendacion = Column(Text, nullable=True)
+    ultima_vez = Column(DateTime(timezone=True), nullable=True)
+    verificado_en = Column(DateTime(timezone=True), nullable=True)
+    # 1 = tarea técnica de mejora (Yesid: «pasar de una incidencia a una tarea
+    # técnica de mejora, con seguimiento de su solución y verificación»).
+    # Entero y no booleano: así la columna se agrega igual en SQLite y Postgres.
+    es_tarea = Column(Integer, default=0)
 
 
 class EnvioCorreoRecord(Base):
@@ -770,6 +796,41 @@ class EnvioCorreoRecord(Base):
     aceptado = Column(Boolean, default=False, nullable=False)
     error = Column(Text, nullable=True)
     creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class ProcesoEntradaRecord(Base):
+    """Un archivo subido a la entrada única (06-11-2026).
+
+    Yesid: «Quiero que cada proceso tenga un identificador único y un historial.
+    Debemos poder conocer: quién cargó el Excel, qué archivo se procesó, qué bots
+    se ejecutaron, qué reglas se aplicaron, qué errores aparecieron, qué
+    decisiones se tomaron, quién autorizó…». Aquí van el quién, el qué y el
+    resultado. El historial paso a paso va en `audit_log` (tabla
+    «procesos_entrada», `registro_id` = este id): se reutiliza el registro de
+    auditoría del motor en vez de inventar otro. El archivo no se guarda; se
+    guarda su huella (SHA-256) para saber si dos procesos leyeron el mismo.
+    """
+
+    __tablename__ = "procesos_entrada"
+
+    id = Column(Integer, primary_key=True, index=True)
+    codigo = Column(String(40), unique=True, index=True, nullable=False)  # PRC-…
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    usuario_email = Column(String(200), index=True, nullable=False)
+    usuario_nombre = Column(String(200), nullable=True)
+    usuario_rol = Column(String(50), nullable=True)
+    archivo_nombre = Column(String(300), nullable=False)
+    archivo_sha256 = Column(String(64), index=True, nullable=False)
+    archivo_bytes = Column(Integer, default=0)
+    tipo_archivo = Column(String(40), nullable=True)
+    # EN_CURSO | TERMINADO | ERROR (INTERRUMPIDO se dice al leer: ver
+    # app/services/procesos_entrada.py)
+    estado = Column(String(20), default="EN_CURSO", index=True, nullable=False)
+    paso_actual = Column(String(200), nullable=True)
+    resumen_json = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    terminado_en = Column(DateTime(timezone=True), nullable=True)
+    duracion_s = Column(Float, nullable=True)
 
 
 class LoteImportacionRecord(Base):

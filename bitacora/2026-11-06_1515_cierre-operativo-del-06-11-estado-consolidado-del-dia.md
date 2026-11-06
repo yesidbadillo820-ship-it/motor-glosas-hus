@@ -244,7 +244,8 @@ esperan la aprobación de Yesid. **No se implementó ninguna.**
     o queda como está?;
   - el GI-33-5679: el correo o la dependencia de destino, y quién firma. También
     confirmar que la 555612 va ahí: se incluyó porque ningún otro GI la cubre;
-  - las propuestas A a E y el MVP del frente 8.
+  - las propuestas A a E y el MVP del frente 8. *(En la noche, Yesid pidió
+    construirlo: la primera versión está en `bitacora/2026-11-06_1618_entrada-unica-…`.)*
 - **Las AU de las tres nuevas siguen «por subsanar por nota de ajuste»** aunque la
   respuesta se envíe sin la nota. Quedarían subsanadas de dos maneras, y las dos
   son de facturación, fuera del robot:

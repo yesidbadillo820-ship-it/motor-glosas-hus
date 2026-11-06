@@ -49,6 +49,8 @@ class TestLaPreguntaSeContesta:
         # analisis_en_curso, que es lo que lee el autodespliegue).
         # 23-10-2026: y cuántos trabajos corren por detrás (la hoja de trabajo
         # grande de Conciliación); también suman en analisis_en_curso.
+        # 06-11-2026: y cuántos libros de Cartera revisa la entrada única
+        # (app/services/procesos_entrada.py); también suman.
         assert set(d) == {
             "segundos_inactivo",
             "hay_gente_trabajando",
@@ -56,6 +58,7 @@ class TestLaPreguntaSeContesta:
             "analisis_en_curso",
             "lotes_recepcion_en_curso",
             "trabajos_por_detras_en_curso",
+            "procesos_entrada_en_curso",
         }
         assert isinstance(d["hay_gente_trabajando"], bool)
         assert isinstance(d["segundos_inactivo"], int)
