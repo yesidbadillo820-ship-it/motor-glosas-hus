@@ -957,6 +957,29 @@ def _item_rows(page: Page):
     return page.locator("table tbody tr:has(td:nth-child(3) button)")
 
 
+# 06-11-2026 (HUS572027, 572544 y 572525, volcado de Yesid): en Zona Ser las glosas de
+# autorización traen la casilla del valor apagada (disabled) y el aviso «Glosa por
+# subsanar por nota de ajuste». No se contestan con texto. El robot se quedaba 30 s
+# esperando a que se encendiera la primera y la factura salía en ERROR.
+_NOTA_DE_AJUSTE = re.compile(r"nota de ajuste", re.IGNORECASE)
+
+
+def glosa_bloqueada(detail) -> str:
+    """'' si la glosa se puede llenar; si no, el aviso del portal (o por qué no)."""
+    try:
+        casilla = detail.locator("input.MuiInputBase-inputAdornedEnd").first
+        if not casilla.count() or casilla.is_enabled():
+            return ""
+    except Exception:  # noqa: BLE001
+        return ""
+    with contextlib.suppress(Exception):
+        for el in detail.locator("[aria-label]").all():
+            etiqueta = (el.get_attribute("aria-label") or "").strip()
+            if _NOTA_DE_AJUSTE.search(etiqueta):
+                return etiqueta
+    return "la casilla del valor está apagada"
+
+
 def _detail_rows(page: Page):
     """Sub-filas de DETALLE (una por glosa): las únicas con el input editable de
     VALOR RATIFICADO ACEPTADO IPS. OJO: un ítem puede tener VARIAS glosas (p. ej. las
@@ -1234,6 +1257,8 @@ def responder_items(
     # En la respuesta inicial la subida se comprueba en el portal (05-11-2026).
     comprobar = etapa is ETAPA_RESPUESTA
     volcar_subida = True
+    saltadas: dict[str, int] = {}
+    avisos_saltadas: set[str] = set()
     for i in range(n):
         detail = _detail_rows(page).nth(i)  # re-query por el re-render de cada llenado
         with contextlib.suppress(Exception):
@@ -1241,6 +1266,12 @@ def responder_items(
         celdas = detail.locator("td").all_inner_texts()
         desfase = desfase_de_la_fila(celdas, idx_codigo)
         codigo = codigo_de_la_glosa(celdas, idx_codigo, desfase)
+        bloqueo = glosa_bloqueada(detail)
+        if bloqueo:
+            saltadas[codigo or "?"] = saltadas.get(codigo or "?", 0) + 1
+            avisos_saltadas.add(bloqueo)
+            logger.info(f"    glosa {i + 1}/{n} {codigo}: el portal no la deja llenar ({bloqueo}).")
+            continue
         if texto_unico:
             texto = texto_unico
         elif codigo in textos_por_codigo:
@@ -1286,6 +1317,17 @@ def responder_items(
         if pdfs.get("ya tenía"):
             partes.append(f"{pdfs['ya tenía']} ya lo tenían")
         logger.info("  PDF de soporte: " + "; ".join(partes) + ".")
+    if saltadas:
+        cuantas = ", ".join(f"{c}: {k}" for c, k in sorted(saltadas.items()))
+        logger.info(
+            f"  El portal no deja llenar {sum(saltadas.values())} glosa(s) ({cuantas}): "
+            f"{'; '.join(sorted(avisos_saltadas))}. No se contestan con texto; se dejan quietas."
+        )
+        if not hechos:
+            raise RuntimeError(
+                f"el portal no deja llenar ninguna glosa de esta factura ({cuantas}: "
+                f"{'; '.join(sorted(avisos_saltadas))}). No hay nada que responder aquí."
+            )
     return hechos, codigos
 
 

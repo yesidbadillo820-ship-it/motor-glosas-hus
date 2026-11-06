@@ -317,6 +317,24 @@ HUS554729, después de que el robot la llenó):
   - Si la lista ya la muestra, por ejemplo la que se abre por el menú, el robot
     no consulta nada.
 
+**Glosas que el portal no deja contestar** (06-11-2026; volcado de las HUS572027,
+572544 y 572525):
+- En el portal un mismo servicio puede traer dos glosas: la de autorización (AU),
+  por el valor total del servicio, y además una de tarifa (TA0201, TA2901). Por eso
+  «VALOR GLOSA ACTUAL» puede pasar de lo facturado: $7.455.142 sobre $3.986.934 en la
+  572027.
+- **Las AU vienen con la casilla del valor apagada** y el aviso «Glosa por subsanar
+  por nota de ajuste». No se contestan con texto en este formulario. El robot las
+  salta y las nombra en el registro. Si en una factura no hay ninguna que se deje
+  llenar, la deja en ERROR sin enviar nada.
+- **Las TA sí se llenan**, y son las que el portal exige para enviar. En DGH no
+  siempre están, porque Cartera registró las AU. Por eso, para el robot, los textos
+  de esas TA van en un Excel aparte, con una fila por factura y código. Las columnas
+  son FACTURA, CODIGO GLOSA, CODIGO RESPUESTA, VALOR ACEPTADO y DETALLE RESPUESTA. El
+  MASIVO de DGH no se toca.
+- Antes del arreglo, el robot se quedaba 30 segundos en la primera casilla apagada
+  y la factura salía en ERROR («Falló el llenado de la glosa 1… Timeout»).
+
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
 - **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y

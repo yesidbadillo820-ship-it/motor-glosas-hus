@@ -176,6 +176,7 @@ let editando = false, codigo = "", fila = null;
 window.__subidas = 0;          // cuántos PDF guardó el portal
 window.__rechazar = false;     // el portal rechaza todo PDF
 window.__ya_cargadas = [];     // códigos cuya glosa ya trae su PDF
+window.__bloqueadas = [];      // códigos «por subsanar por nota de ajuste» (06-11-2026)
 function aviso(t) {
   const d = document.getElementById("toast"); d.setAttribute("role", "alert"); d.textContent = t;
   setTimeout(() => { d.textContent = ""; }, 1500);
@@ -215,7 +216,8 @@ ITEMS.forEach((it, i) => {
   mas.onclick = () => {
     let ancla = tr;
     it.glosas.forEach((cod) => {
-      const g = {codigo: cod, valor: null, obs: "", soporte: ""}; glosas.push(g);
+      const g = {codigo: cod, valor: null, obs: "", soporte: "", bloqueada: window.__bloqueadas.includes(cod)};
+      glosas.push(g);
       const d = document.createElement("tr");
       // Sin la celda del ÍTEM: 15 celdas, el código en la 10.ª.
       for (let k = 1; k < 16; k++) {
@@ -224,6 +226,13 @@ ITEMS.forEach((it, i) => {
           if (editando) {
             const inp = document.createElement("input");
             inp.className = "MuiInputBase-inputAdornedEnd";
+            // Como en el portal: la de autorización viene apagada y con su aviso.
+            if (g.bloqueada) {
+              inp.disabled = true;
+              const aviso = document.createElement("span");
+              aviso.setAttribute("aria-label", "Glosa por subsanar por nota de ajuste");
+              aviso.textContent = "i"; celda.append(aviso);
+            }
             inp.oninput = () => { g.valor = inp.value; revisar(); };
             celda.append(inp);
           } else { celda.textContent = "$ 0"; }
@@ -289,7 +298,8 @@ document.querySelectorAll("#menu li").forEach((li) => li.onclick = () => {
   document.getElementById("sel").textContent = texto; revisar();
 });
 function revisar() {
-  const listas = glosas.length && glosas.every((g) => g.valor !== null && g.obs && g.soporte);
+  const abiertas = glosas.filter((g) => !g.bloqueada);  // las apagadas no se exigen
+  const listas = abiertas.length && abiertas.every((g) => g.valor !== null && g.obs && g.soporte);
   document.getElementById("enviar").disabled = !(listas && codigo);
 }
 // El cierre como en el portal (06-11-2026, HUS554729): pide confirmar con Sí o No y,
@@ -863,6 +873,48 @@ def test_si_la_lista_queda_en_otro_codigo_no_envia(pagina, tmp_path):
         bot.finalizar_factura(
             pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
         )
+    assert pagina.evaluate("window.__enviado") is None
+
+
+# ── 06-11-2026, corrida en consola de las HUS572027, 572544 y 572525: el robot se
+# quedó en la primera glosa de las tres. Eran de autorización y el portal las trae
+# con la casilla del valor apagada y «Glosa por subsanar por nota de ajuste» (volcado
+# de Yesid). Las de tarifa sí se llenan.
+def test_salta_las_glosas_que_el_portal_no_deja_llenar_y_envia_las_demas(pagina, tmp_path, caplog):
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    pagina.evaluate("window.__bloqueadas = ['TA0201']")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        hechos, por_codigo = bot.responder_items(
+            pagina,
+            etapa,
+            0,
+            "",
+            {"TA2901": TEXTOS["TA2901"], "TA0601": TEXTOS["TA0601"]},
+            tmp_path / "evidencias",
+            soporte=pdf,
+        )
+    assert hechos == 2 and por_codigo == {"TA2901": 1, "TA0601": 1}
+    assert (
+        "TA0201: el portal no la deja llenar (Glosa por subsanar por nota de ajuste)" in caplog.text
+    )
+    bot.finalizar_factura(
+        pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+    )
+    enviado = json.loads(pagina.evaluate("window.__enviado"))
+    assert [(g["codigo"], g["valor"]) for g in enviado["glosas"]] == [
+        ("TA2901", "0"),
+        ("TA0201", None),
+        ("TA0601", "0"),
+    ], "la apagada se deja quieta"
+
+
+def test_si_ninguna_se_deja_llenar_lo_dice_y_no_envia(pagina, tmp_path):
+    pagina.evaluate("window.__bloqueadas = ['TA2901', 'TA0201', 'TA0601']")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    with pytest.raises(RuntimeError, match="no deja llenar ninguna glosa"):
+        bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias")
     assert pagina.evaluate("window.__enviado") is None
 
 
