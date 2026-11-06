@@ -103,6 +103,32 @@ propios: se tomó el estilo del video, no sus imágenes.
     - plegado;
     - con «Más herramientas» abierta, como en su foto.
 
+**Nieve en los botones y un dibujo por botón (06-11, en la noche).**
+- **Lo que pidió Yesid**, con las fotos del menú: «tambien me gustaria que los
+  botones tuvieran algo asi como nieve de navida y que no salgan repetidos veo
+  que se ven algunos repetidos». En la foto había dos aviones de papel iguales.
+- **Los repetidos eran 17 botones:**
+  - tres gráficas de barras: Informes, Mando ejecutivo y Tablero;
+  - tres lápices: Analizar glosa, Salud Total y Sugerencias;
+  - tres aviones: Radicar facturas, Radicación ante entidades y Radicar en
+    portales;
+  - dos engranajes, dos bandejas, dos documentos, dos validadores, dos flechas
+    de importar, dos relojes y dos pre-auditorías;
+  - y el del Buzón nuevo, que salía igual a «Bandeja de glosas».
+- **Ahora** cada botón tiene su propio dibujo: hoja de cálculo, buzón de cartas,
+  lista con chulos, archivo, gráfica que sube, red, edificio, globo, tacómetro,
+  torta, pulso, insignia, capas, bombillo, llave, corazón y clip.
+  - En la pantalla se contaron 37 botones y ninguno repetido.
+  - La prueba `tests/test_frontend/test_el_menu_v2_no_repite_iconos_y_lleva_nieve.py`
+    no deja repetir ni el nombre ni el trazo.
+- **La nieve (lo propuso Claude):**
+  - cada botón lleva encima una capita fina, con la nieve del letrero de la norma
+    en grumos;
+  - al pasar el mouse, o al llegar con el teclado, le cae una capa gruesa, y el
+    elegido la conserva;
+  - nunca tapa la letra: va en el borde de arriba, sobre el relleno;
+  - sin animación si el equipo pide menos movimiento.
+
 #### PENDIENTE
 
 - Que Yesid diga si se arregla lo de los títulos de la tabla de Vencimientos.
@@ -146,3 +172,11 @@ propios: se tomó el estilo del video, no sus imágenes.
   - Una de ellas cuida que el bosque no tape pinos ni regalos y que su nieve
     siga en el pie sin raya.
   - Con las estrellitas al 55 % o con `overflow` en la cinta, fallan 9.
+- 06-11 en la noche:
+  - `static/v2/v2-base.js`: 17 dibujos nuevos en `TRAZOS`, y los `ico` de «Más
+    herramientas»;
+  - `static/v2.html`: «Subir Excel» con la hoja de cálculo;
+  - `static/tema-navidad.css`: `.sn-item::after`, la capita de nieve, con
+    `:hover`, `:focus-visible` y `.active`, y sin animación con
+    `prefers-reduced-motion`;
+  - la prueba nueva, con 7 casos.
