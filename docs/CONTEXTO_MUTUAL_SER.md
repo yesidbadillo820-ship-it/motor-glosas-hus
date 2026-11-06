@@ -344,6 +344,27 @@ HUS554729, después de que el robot la llenó):
 Ahora el robot la espera hasta 15 segundos (`ESPERA_CONFIRMACION_S`) y le da Sí
 cuando sale.
 
+**Cuando el portal pide la nota de ajuste** (06-11-2026, HUS572027, foto de Yesid):
+- si la factura tiene glosas AU «por subsanar por nota de ajuste», al pulsar ENVIAR
+  el portal no pregunta «¿Está seguro…?», sino: «Recuerde cargar la nota de ajuste
+  para completar el envío de respuesta a la EPS»;
+- las opciones son «Cargar Nota de Ajuste», «Enviar sin Nota de Ajuste» y
+  «Cancelar»;
+- **escoger es de Yesid.** El robot solo escoge «Enviar sin Nota de Ajuste» si se
+  corre con `--sin-nota-de-ajuste`, que en la tarjeta es «Si el portal pide la nota
+  de ajuste: enviar sin ella». Sin eso, cancela la ventana, toma la foto
+  `<factura>_pide_nota_de_ajuste.png`, deja la factura sin enviar y sigue con la
+  próxima.
+
+**La revisión previa** (`--revisar`, en la tarjeta «Solo revisar antes»):
+- abre cada factura y la pone en edición;
+- lee cada glosa sin llenar ni enviar nada: tecnología, código, valor glosado, si se
+  puede llenar o está bloqueada (con el aviso del portal) y si tiene texto en el
+  Excel;
+- deja el detalle en `revision_mutualser.csv`, junto al reporte;
+- con el MASIVO de DGH como Excel, dice también por código si DGH y el portal
+  cuadran.
+
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
 - **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y

@@ -319,40 +319,41 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
 - **El código tardó 31 s en elegirse:** el camino del botón no lo encontró y lo
   eligió el camino de respaldo, con la lista de verdad. Funciona, solo que más
   lento.
+- El #1094 se fusionó. Su batería, sobre `698ee143`, salió VERDE.
+
+**La ventana de la nota de ajuste (06-11, 14:48; foto de Yesid).**
+- **No era «¿Está seguro…?».** Con glosas AU por subsanar, el portal muestra
+  «Recuerde cargar la nota de ajuste para completar el envío de respuesta a la
+  EPS», con «Cargar Nota de Ajuste», «Enviar sin Nota de Ajuste» y «Cancelar».
+- El robot no escogió ninguna, y está bien: es una decisión.
+- La corrida de las 14:48 de la 572525 y la 572544 falló porque esa ventana
+  seguía abierta sobre la 572027.
+- **Yesid: «enviar sin nota de ajuste».** Se toma como su autorización para la
+  572027, la 572525 y la 572544. La 572027 la cierra él a mano en esa ventana.
+- **El robot ahora:**
+  - con `--sin-nota-de-ajuste` (la casilla de la tarjeta) escoge «Enviar sin Nota
+    de Ajuste» y lo anota;
+  - sin eso, cancela la ventana, toma la foto `<factura>_pide_nota_de_ajuste.png`,
+    deja la factura sin enviar y sigue con la próxima.
+- **La revisión previa** (`--revisar`): lee cada glosa sin llenar ni enviar
+  (tecnología, código, valor, si se puede llenar o está bloqueada y si tiene texto)
+  y, con el MASIVO, compara DGH y el portal por código. Deja todo en
+  `revision_mutualser.csv`.
+- **Pruebas:**
+  - con el robot de antes, las 3 pruebas de la nota de ajuste fallan;
+  - la prueba de la revisión pasa;
+  - en total pasan las 71 del robot y de la página.
 
 #### PENDIENTE
 
-- **De Yesid:**
-  - la nota de ajuste de las AU de las tres (facturación);
-  - el visto bueno a los textos de las tres nuevas;
-  - si antes de enviar alguien del HUS procesa en Zona Ser los números para
-    facturar 863800091728 y 863800091743, o corrige el número del RIPS de la
-    572525. Con eso la glosa queda subsanada y el texto se puede ajustar para
-    decirlo;
-  - si va la 562049;
-  - qué se hace con la 513550 (vence hoy);
-  - si la 555612, enviada el 05-11, va también en el GI-33-5679-2026.
-- **La 569939 vence hoy.** Está llena en el portal y falta el cierre. Al
-  fusionar el PR: VOLVER en el Chrome, y otra vez el robot con «ENVIAR al
-  terminar». Si el robot no llega al aviso, se cierra a mano (código, ENVIAR,
-  Sí) antes de que termine el día.
+- Todo lo pendiente de MUTUAL quedó en una sola lista, en la nota del cierre del
+  día: `bitacora/2026-11-06_1515_cierre-operativo-del-06-11-estado-consolidado-del-dia.md`
+  (lo pidió Yesid el 06-11: «No quiero cuatro informes distintos que repitan lo
+  mismo»).
 
 #### LO QUE SIGUE
 
-- **Las tres nuevas, con el visto bueno:**
-  1. el Ing. Nelson carga el MASIVO en DGH; si lo carga otro día, se rehace con
-     esa fecha;
-  2. el PDF de trámite de cada factura va a `D:\USUARIO CARTERA\Downloads`;
-  3. el robot, con «ENVIAR al terminar», una factura a la vez;
-  4. el GI-33-5679-2026 de MUTUAL.
-- Al fusionarse el PR de la sesión y llegar al PC:
-  1. doble clic en `tools\ABRIR_CHROME_ZONASER.cmd`;
-  2. entrar a Zona Ser y abrir la lista por el menú;
-  3. el robot, con el piloto de la 554729 sin ENVIAR.
-
-  Si aun así sale la página de error en ese Chrome limpio, queda demostrado que
-  el bloqueo no depende del robot: es del cortafuegos de MUTUAL (su soporte, con
-  el código de error que muestra).
+- Está en la misma nota del cierre del día.
 
 #### CHANGELOG
 

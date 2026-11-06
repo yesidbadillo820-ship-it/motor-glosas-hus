@@ -171,6 +171,7 @@ _PORTAL = r"""<!doctype html><html><body>
 <div id="toast"></div>
 <script>
 const ITEMS = [{tec: "129A02", glosas: ["TA2901"]}, {tec: "FMQ0158", glosas: ["TA0201", "TA0601"]}];
+const VALOR_GLOSADO = {TA2901: "$ 129.000", TA0201: "$ 31.000", TA0601: "$ 8.000"};
 const glosas = [];  // {codigo, valor, obs, soporte}
 let editando = false, codigo = "", fila = null;
 window.__subidas = 0;          // cuántos PDF guardó el portal
@@ -221,7 +222,8 @@ ITEMS.forEach((it, i) => {
       const d = document.createElement("tr");
       // Sin la celda del ÍTEM: 15 celdas, el código en la 10.ª.
       for (let k = 1; k < 16; k++) {
-        const celda = td(k === 10 ? cod : "");
+        // La tecnología y el valor glosado, para la revisión previa (06-11-2026).
+        const celda = td(k === 10 ? cod : k === 2 ? it.tec : k === 7 ? VALOR_GLOSADO[cod] : "");
         if (k === 12) {
           if (editando) {
             const inp = document.createElement("input");
@@ -307,7 +309,11 @@ function revisar() {
 window.__sin_aviso = false;    // el portal no confirma el envío
 // 06-11-2026, HUS572027 (58 glosas): la ventana puede tardar en salir.
 window.__demora_confirmacion = 0;
-document.getElementById("enviar").onclick = () => setTimeout(() => {
+// 06-11-2026, HUS572027 (foto de Yesid): con glosas AU por subsanar, el portal pide la
+// nota de ajuste antes de enviar.
+window.__pide_nota = false;
+window.__cancelado = false;
+function preguntar() {
   const m = document.createElement("div"); m.setAttribute("role", "dialog");
   m.innerHTML = '<p>¿Está seguro que desea enviar la respuesta de glosa?</p><button id="si">Sí</button><button id="no">No</button>';
   document.body.append(m);
@@ -318,6 +324,16 @@ document.getElementById("enviar").onclick = () => setTimeout(() => {
     document.getElementById("enviar").disabled = true;
     if (!window.__sin_aviso) aviso("Respuesta de glosa enviada a mutualser");
   };
+}
+document.getElementById("enviar").onclick = () => setTimeout(() => {
+  if (!window.__pide_nota) return preguntar();
+  const n = document.createElement("div"); n.setAttribute("role", "dialog");
+  n.innerHTML = '<p>Recuerde cargar la nota de ajuste para completar el envío de respuesta a la EPS".</p>' +
+    '<button>Cargar Nota de Ajuste</button><button id="sin-nota">Enviar sin Nota de Ajuste</button>' +
+    '<button id="cancelar">Cancelar</button>';
+  document.body.append(n);
+  n.querySelector("#cancelar").onclick = () => { n.remove(); window.__cancelado = true; };
+  n.querySelector("#sin-nota").onclick = () => { n.remove(); preguntar(); };
 }, window.__demora_confirmacion);
 </script></body></html>""" % "".join(f"<th>{h}</th>" for h in ENCABEZADOS_RESPUESTA)
 
@@ -933,6 +949,97 @@ def test_espera_la_ventana_de_confirmacion_aunque_tarde(pagina, tmp_path):
     )
     assert detalle.startswith("enviada; código RE9901")
     assert json.loads(pagina.evaluate("window.__enviado"))["codigo"] == "RE9901"
+
+
+def _lista_para_enviar(pagina, tmp_path):
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    return etapa
+
+
+def test_si_el_portal_pide_la_nota_de_ajuste_no_envia_sin_autorizacion(pagina, tmp_path):
+    """06-11-2026, HUS572027 (foto de Yesid, 14:48): «Recuerde cargar la nota de ajuste…».
+    Escoger es de Yesid. Sin su autorización, el robot cancela la ventana y no envía."""
+    etapa = _lista_para_enviar(pagina, tmp_path)
+    pagina.evaluate("window.__pide_nota = true")
+    with pytest.raises(RuntimeError, match="pide la nota de ajuste.*NO se envió"):
+        bot.finalizar_factura(
+            pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+        )
+    assert pagina.evaluate("window.__enviado") is None
+    assert pagina.evaluate("window.__cancelado") is True, "la ventana se cancela"
+    assert (tmp_path / "evidencias" / "HUS0000555612_pide_nota_de_ajuste.png").is_file()
+
+
+def test_con_su_autorizacion_envia_sin_la_nota_de_ajuste(pagina, tmp_path, caplog):
+    etapa = _lista_para_enviar(pagina, tmp_path)
+    pagina.evaluate("window.__pide_nota = true")
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        detalle = bot.finalizar_factura(
+            pagina,
+            "HUS0000555612",
+            tmp_path / "evidencias",
+            codigo="RE9901",
+            etapa=etapa,
+            sin_nota_de_ajuste=True,
+        )
+    assert detalle.startswith("enviada; código RE9901")
+    assert "«Enviar sin Nota de Ajuste», autorizado con --sin-nota-de-ajuste" in caplog.text
+    assert pagina.evaluate("window.__cancelado") is False
+
+
+def test_la_pagina_ofrece_enviar_sin_la_nota_de_ajuste():
+    sys.path.insert(0, str(RAIZ))
+    from app.services import bots_hus
+
+    bot_mutual = next(b for b in bots_hus.CATALOGO_BOTS if b.id == "mutual-responder")
+    campo = next(c for c in bot_mutual.campos if c.nombre == "sin_nota_de_ajuste")
+    assert campo.bandera == "--sin-nota-de-ajuste" and campo.tipo == "casilla"
+    assert "decisión de Yesid" in campo.ayuda
+
+
+def test_la_revision_previa_lee_sin_llenar_y_compara_con_dgh(pagina, tmp_path):
+    """06-11-2026: antes de llenar, saber qué glosas bloquea el portal, cuáles no tienen
+    texto y si DGH y el portal cuadran. La HUS572027 perdió 6 minutos para enterarse."""
+    pagina.evaluate("window.__bloqueadas = ['TA0201']")
+    excel = tmp_path / "masivo.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(
+        [
+            "FACTURA",
+            "CODIGO GLOSA",
+            "CODIGO RESPUESTA",
+            "VALOR ACEPTADO",
+            "VALOR OBJETADO",
+            "DETALLE RESPUESTA",
+        ]
+    )
+    ws.append(["HUS0000555612", "TA2901", "RE9901", 0, 129000, TEXTOS["TA2901"]])
+    ws.append(["HUS0000555612", "TA0201", "RE9901", 0, 31000, TEXTOS["TA0201"]])
+    wb.save(excel)
+    datos = bot.leer_excel_respuestas(excel)["HUS0000555612"]
+    r = bot.revisar_factura(pagina, "HUS0000555612", datos, tmp_path / "ev")
+    assert r["estado"] == "REVISADA"
+    assert [
+        (f["codigo"], f["tecnologia"], f["valor_glosado"], f["estado"], f["texto_en_excel"])
+        for f in r["filas"]
+    ] == [
+        ("TA2901", "129A02", 129000, "se puede llenar", "sí"),
+        ("TA0201", "FMQ0158", 31000, "bloqueada", "sí"),
+        ("TA0601", "FMQ0158", 8000, "se puede llenar", "no"),
+    ]
+    assert "bloqueadas 1 (TA0201 1)" in r["detalle"]
+    assert "aviso del portal: Glosa por subsanar por nota de ajuste" in r["detalle"]
+    assert "códigos sin texto en el Excel: TA0601" in r["detalle"]
+    assert "DGH contra el portal: TA0601: DGH 0 ($0) · portal 1 ($8.000)" in r["detalle"]
+    # Solo leyó: ninguna casilla quedó llena y no se envió nada.
+    assert pagina.evaluate(
+        "[...document.querySelectorAll('input.MuiInputBase-inputAdornedEnd')].every((i) => !i.value)"
+    )
+    assert pagina.evaluate("window.__enviado") is None
 
 
 def test_el_pdf_de_la_evidencia_lleva_el_pantallazo_y_su_pie(pagina, tmp_path):
