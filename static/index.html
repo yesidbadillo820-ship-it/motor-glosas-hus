@@ -30335,10 +30335,14 @@ function botsBarra(c){
 
 // El bloque de arriba: lo que está fallando y lo que está corriendo ahora.
 // Es lo único que hace que el auditor tenga que mover un dedo.
-function botsAtencion(){
-  var urgentes = botsTodos().filter(function(x){
+function botsUrgentes(){
+  return botsTodos().filter(function(x){
     return x.bot.estado === 'ERROR' || x.bot.estado === 'CORRIENDO';
   });
+}
+
+function botsAtencion(){
+  var urgentes = botsUrgentes();
   if(!urgentes.length) return '';
   var html = '<div class="bots-urge-tit">⚠ Necesitan su atención ahora</div><div class="bots-urge">';
   urgentes.forEach(function(x){
@@ -30449,27 +30453,36 @@ function botsFila(b){
 function botsPintar(){
   var d = BOTS.datos; if(!d) return;
   var c = botsCuentas();
+  // Con el filtro en «Todos» y sin nada escrito, lo urgente va arriba y lo
+  // que nunca se ha usado va plegado abajo. Si el auditor filtró o buscó,
+  // manda lo que pidió: la lista sale completa.
+  var limpio = (BOTS.filtro || 'todos') === 'todos' && !(BOTS.busca || '').trim();
+  var atencion = limpio ? botsAtencion() : '';
+
+  // Lo que ya salió arriba no se repite abajo. Yesid, 06-11-2026:
+  // «quítalo de la lista cuando ya está arriba».
+  var yaArriba = {};
+  if(atencion) botsUrgentes().forEach(function(x){ yaArriba[x.bot.id] = true; });
+
   var html = '<div class="intel-resumen" style="margin-bottom:.4rem">'
     + '<div class="intel-kpi"><b>' + d.total_bots + '</b><span>bots administrados</span></div>'
     + '<div class="intel-kpi"><b style="color:' + (d.trabajos_abiertos ? '#b45309' : '#16a34a') + '">' + d.trabajos_abiertos + '</b><span>trabajos en cola o corriendo</span></div>'
     + '</div>' + botsLetreroAgente(d.agente)
-    + botsBarra(c)
-    + ((BOTS.filtro || 'todos') === 'todos' && !(BOTS.busca || '').trim() ? botsAtencion() : '');
+    + botsBarra(c) + atencion;
 
   var nunca = [], mostrados = 0;
   (d.grupos || []).forEach(function(g){
     var filas = '';
     (g.bots || []).forEach(function(b){
       if(!botsPasaFiltro(b) || !botsPasaBusqueda(b)) return;
-      if(botsEsNunca(b) && (BOTS.filtro || 'todos') === 'todos' && !(BOTS.busca || '').trim()){
-        nunca.push(b); return;
-      }
+      if(yaArriba[b.id]) return;
+      if(botsEsNunca(b) && limpio){ nunca.push(b); return; }
       filas += botsFila(b); mostrados++;
     });
     if(filas) html += '<div class="exp-doc-grupo">' + escHtml(g.nombre) + '</div><div class="bots-lista">' + filas + '</div>';
   });
 
-  if(!mostrados && !nunca.length){
+  if(!mostrados && !nunca.length && !atencion){
     html += '<div class="malla-vacio">Ningún bot coincide con lo que buscó.</div>';
   }
   if(nunca.length){

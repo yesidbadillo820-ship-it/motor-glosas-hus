@@ -61,6 +61,7 @@ _FUNCIONES = (
     "botsVerNuncaUsados",
     "botsChip",
     "botsBarra",
+    "botsUrgentes",
     "botsAtencion",
     "botsPiloto",
     "botsBotones",
@@ -158,18 +159,58 @@ def test_el_que_esta_corriendo_tambien_sale_arriba_con_su_avance():
                     "progreso": "Procesando factura 42 de 68",
                     "equipo": "PCSINAC07",
                 },
-            )
+            ),
+            _bot("quieto", "Bot quieto"),
         )
     )
     atencion = html[: html.index("Portales")]
     assert "Procesando factura 42 de 68" in atencion
     assert "PCSINAC07" in atencion
+    assert "Bot quieto" not in atencion, "lo que está quieto no estorba arriba"
 
 
 def test_un_error_sin_detalle_no_deja_la_tarjeta_muda():
     """Mandamiento 3: si no se sabe el motivo, se dice que no se sabe."""
     html = _pintar(_datos(_bot("malo", "Bot que falló", "ERROR")))
     assert "no dejó detalle" in html
+
+
+def test_lo_que_ya_salio_arriba_no_se_repite_abajo():
+    """Yesid, 06-11-2026: «quítalo de la lista cuando ya está arriba»."""
+    html = _pintar(
+        _datos(
+            _bot("malo", "Bot que falló", "ERROR", ultimo_error={"error": "se cayó el portal"}),
+            _bot("ok", "Bot que anda bien"),
+        )
+    )
+    assert html.count("Bot que falló") == 1, "sale dos veces: arriba y en la lista"
+    assert "Bot que anda bien" in html
+
+
+def test_si_todos_estan_arriba_la_lista_no_queda_con_un_titulo_huerfano():
+    html = _pintar(_datos(_bot("malo", "El único", "ERROR", ultimo_error={"error": "x"})))
+    assert "El único" in html
+    assert "Portales" not in html, "el título del grupo quedó sin nada debajo"
+    assert "Ningún bot coincide" not in html, "sí hay un bot, está arriba"
+
+
+def test_filtrando_si_sale_completo_en_la_lista():
+    """Si el auditor filtró por «con error», el bloque de arriba no sale:
+    entonces el bot tiene que salir en la lista, no desaparecer."""
+    html = _pintar(
+        _datos(_bot("malo", "Bot que falló", "ERROR", ultimo_error={"error": "x"})),
+        antes="BOTS.filtro = 'error';",
+    )
+    assert "Necesitan su atención ahora" not in html
+    assert html.count("Bot que falló") == 1
+
+
+def test_buscandolo_tambien_sale_en_la_lista():
+    html = _pintar(
+        _datos(_bot("malo", "Bot que falló", "ERROR", ultimo_error={"error": "x"})),
+        antes="BOTS.busca = 'falló';",
+    )
+    assert "Bot que falló" in html
 
 
 def test_sin_nada_que_atender_no_sale_el_bloque():
