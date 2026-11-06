@@ -293,6 +293,32 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
   - El texto más largo da 997 caracteres, y el lector del robot acepta las tres.
 - **Las AU quedan para la nota de ajuste.** Eso lo hace facturación, fuera del
   robot. Quedan quietas en el portal.
+- El #1093 se fusionó. Su batería, sobre `0fcea809`, salió VERDE con 25.260
+  pruebas.
+
+**Segunda corrida en consola (06-11, 14:25), con `TEXTOS ROBOT…xlsx`.**
+- **En la 572027 hizo todo hasta ENVIAR:**
+  - saltó las 31 AU, con «Glosa por subsanar por nota de ajuste»;
+  - llenó las 27 TA y subió 27 PDF, comprobados en el portal;
+  - eligió RE9901, y la lista quedó en «RE9901 SUBSANADA TOTAL».
+- **No vio el aviso verde:** «no se da por enviada»; la foto quedó en
+  `HUS0000572027_sin_confirmacion.png`.
+- La 572525 y la 572544 salieron en ERROR con «la pestaña no está en la lista…»:
+  el robot no encontró VOLVER.
+- **La causa probable:** el robot buscaba la ventana «¿Está seguro…?» una sola vez,
+  a 1,5 s de pulsar ENVIAR. Con 58 glosas, la ventana salió después y quedó abierta:
+  nadie le dio Sí, y encima de la página tapaba el VOLVER. La foto lo dirá.
+- **Reproducido:** con la ventana a 3 s en la copia del portal, el robot de antes da
+  el mismo «no se da por enviada».
+- **El arreglo:** el robot espera hasta 15 s la ventana y le da Sí cuando sale. Pasan
+  las 67 pruebas.
+- **Lo que se le pidió a Yesid:**
+  - si la ventana sigue abierta, darle Sí a mano y tomar el pantallazo del aviso;
+  - mandar la foto `_sin_confirmacion.png`;
+  - no volver a correr la 572027 hasta saber si quedó enviada.
+- **El código tardó 31 s en elegirse:** el camino del botón no lo encontró y lo
+  eligió el camino de respaldo, con la lista de verdad. Funciona, solo que más
+  lento.
 
 #### PENDIENTE
 

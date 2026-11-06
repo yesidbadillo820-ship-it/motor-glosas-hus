@@ -305,7 +305,9 @@ function revisar() {
 // El cierre como en el portal (06-11-2026, HUS554729): pide confirmar con Sí o No y,
 // al decir Sí, muestra «Respuesta de glosa enviada a mutualser».
 window.__sin_aviso = false;    // el portal no confirma el envío
-document.getElementById("enviar").onclick = () => {
+// 06-11-2026, HUS572027 (58 glosas): la ventana puede tardar en salir.
+window.__demora_confirmacion = 0;
+document.getElementById("enviar").onclick = () => setTimeout(() => {
   const m = document.createElement("div"); m.setAttribute("role", "dialog");
   m.innerHTML = '<p>¿Está seguro que desea enviar la respuesta de glosa?</p><button id="si">Sí</button><button id="no">No</button>';
   document.body.append(m);
@@ -316,7 +318,7 @@ document.getElementById("enviar").onclick = () => {
     document.getElementById("enviar").disabled = true;
     if (!window.__sin_aviso) aviso("Respuesta de glosa enviada a mutualser");
   };
-};
+}, window.__demora_confirmacion);
 </script></body></html>""" % "".join(f"<th>{h}</th>" for h in ENCABEZADOS_RESPUESTA)
 
 
@@ -916,6 +918,21 @@ def test_si_ninguna_se_deja_llenar_lo_dice_y_no_envia(pagina, tmp_path):
     with pytest.raises(RuntimeError, match="no deja llenar ninguna glosa"):
         bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias")
     assert pagina.evaluate("window.__enviado") is None
+
+
+def test_espera_la_ventana_de_confirmacion_aunque_tarde(pagina, tmp_path):
+    """06-11-2026, HUS572027 (58 glosas): el robot buscaba la ventana «¿Está seguro…?»
+    una sola vez, a los 1,5 s; salió después, nadie le dio Sí y no se envió."""
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    pagina.evaluate("window.__demora_confirmacion = 3000")
+    detalle = bot.finalizar_factura(
+        pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+    )
+    assert detalle.startswith("enviada; código RE9901")
+    assert json.loads(pagina.evaluate("window.__enviado"))["codigo"] == "RE9901"
 
 
 def test_el_pdf_de_la_evidencia_lleva_el_pantallazo_y_su_pie(pagina, tmp_path):

@@ -1602,17 +1602,38 @@ def finalizar_factura(
     with contextlib.suppress(Exception):
         page.screenshot(path=str(evidencias / f"{factura}_pre_envio.png"), full_page=True)
     btn.first.click()
-    page.wait_for_timeout(1500)
-    # Posible modal de confirmación ("¿Está seguro?" -> ACEPTAR / CONFIRMAR / SÍ / ENVIAR).
-    # 06-11-2026, en el portal: «¿Está seguro que desea enviar la respuesta de glosa?»,
-    # con Sí y No.
-    with contextlib.suppress(Exception):
-        conf = page.get_by_role(
-            "button", name=re.compile(r"^(aceptar|confirmar|s[ií]|enviar)$", re.I)
-        )
-        if conf.count() and conf.last.is_visible():
-            conf.last.click()
+    _confirmar_el_envio(page)
     return _evidencia_del_envio(page, factura, evidencias, codigo)
+
+
+# La ventana de confirmación del portal (06-11-2026): «¿Está seguro que desea enviar la
+# respuesta de glosa?», con Sí y No.
+_SI_CONFIRMAR = re.compile(r"^\s*(aceptar|confirmar|s[ií]|enviar)\s*$", re.IGNORECASE)
+# Cuánto se espera esa ventana. Corrida en consola del 06-11 (HUS572027, 58 glosas): el
+# robot la buscaba una sola vez, a los 1,5 s, y el aviso verde nunca salió; las dos
+# facturas siguientes ya no encontraron VOLVER, que es lo que pasa con una ventana encima.
+ESPERA_CONFIRMACION_S = 15.0
+
+
+def _confirmar_el_envio(page: Page) -> bool:
+    """Espera la ventana de confirmación y le da Sí. True si la encontró; si no sale
+    en ESPERA_CONFIRMACION_S, sigue (hay portales que envían sin preguntar) y el aviso
+    verde dice si se envió."""
+    boton = page.get_by_role("button", name=_SI_CONFIRMAR)
+    t0 = time.time()
+    while time.time() - t0 < ESPERA_CONFIRMACION_S:
+        el = _visible(boton)
+        if el is not None:
+            with contextlib.suppress(Exception):
+                el.click()
+                logger.info("  Confirmación del portal: Sí.")
+                return True
+        with contextlib.suppress(Exception):
+            if page.get_by_text(_AVISO_ENVIADA).first.is_visible():
+                return False  # ya salió el aviso: no había ventana
+        page.wait_for_timeout(250)
+    logger.info(f"  No salió ventana de confirmación en {ESPERA_CONFIRMACION_S:.0f} s.")
+    return False
 
 
 # El aviso verde con el que el portal confirma el envío. El 06-11-2026, con la
