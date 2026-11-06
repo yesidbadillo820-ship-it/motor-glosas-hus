@@ -291,6 +291,8 @@ def test_una_revision_que_ya_no_la_encuentra_no_le_quita_el_enviada(db):
     fila = _fila(db, F1)
     assert fila.estado == "ENVIADA" and fila.en_curso == 0
     assert "ya no la tiene pendiente" in _historia(db, F1)[-1]
+    # Y lo que dice la pantalla es de la factura enviada, no de la cola.
+    assert fila.explicacion.startswith("Enviada con la foto del aviso del portal")
 
 
 def _buzon(db, regla):
@@ -433,6 +435,35 @@ def test_si_se_cancela_la_primera_revision_no_queda_rastro_falso(db):
     envios_factura.al_cancelar(db, t)
     assert db.query(EnvioFacturaRecord).count() == 0
     assert _buzon(db, "ERROR_DEL_ROBOT") is None, "cancelar no es un error del robot"
+
+
+def test_un_envio_cancelado_en_la_cola_no_se_toco_y_no_queda_autorizado(db):
+    """Si se cancela antes de que el agente lo tome, el robot nunca empezó: decir «no
+    se sabe si salió» sería falso."""
+    envios_factura.aplicar_resultado(db, _resultado([_factura(F1, "PENDIENTE_DE_AUTORIZACION")]))
+    t = _trabajo(db, {}, estado="PENDIENTE")
+    envios_factura.al_encolar(
+        db, t, {"solo": F1, "finalizar": True, "sin_nota_de_ajuste": True}, YESID
+    )
+    db.commit()
+    assert _fila(db, F1).autorizado_por == YESID.email
+    t.estado = "CANCELADO"
+    db.commit()
+    envios_factura.al_cancelar(db, t)
+    fila = _fila(db, F1)
+    assert fila.estado == "PENDIENTE_DE_AUTORIZACION" and fila.en_curso == 0
+    assert "no se tocó nada en el portal" in fila.explicacion
+    assert (fila.autorizado_por, fila.autorizado_en, fila.sin_nota_de_ajuste) == (None, None, 0)
+    assert any("autorizó el envío" in h for h in _historia(db, F1)), "la historia lo conserva"
+    # Si el agente ya lo había tomado, sí puede haber salido.
+    t2 = _trabajo(db, {}, estado="RECLAMADO")
+    t2.reclamado_en = t2.creado_en
+    envios_factura.al_encolar(db, t2, {"solo": F1, "finalizar": True}, YESID)
+    db.commit()
+    t2.estado = "CANCELADO"
+    db.commit()
+    envios_factura.al_cancelar(db, t2)
+    assert _fila(db, F1).estado == "PENDIENTE_DE_COMPROBACION"
 
 
 def test_al_terminar_lee_la_linea_del_registro_si_el_robot_no_aviso_directo(db):

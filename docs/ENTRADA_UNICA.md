@@ -119,7 +119,9 @@ libro tiene una fila. Cada fila trae:
   la línea `RESULTADO_BOT {…}` en el registro, y el motor la lee si la llamada no
   llegó.
 - **Si el trabajo termina sin decir nada, o se cancela:**
-  - lo que se estaba enviando queda pendiente de comprobación;
+  - lo que se estaba enviando queda pendiente de comprobación, salvo que se haya
+    cancelado cuando seguía en la cola: ahí el robot nunca empezó, y la factura
+    vuelve a como estaba;
   - lo que se estaba revisando vuelve a como estaba;
   - lo que se cayó queda en Error y va al buzón como corrección de código.
 - **Lo mismo vale si el robot se lanza desde la tarjeta de Bots**, sin proceso.

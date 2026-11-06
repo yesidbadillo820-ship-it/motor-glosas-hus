@@ -320,6 +320,10 @@ def aplicar_resultado(
         if conserva:
             # Ya no está pendiente en el portal porque ya se envió: se queda enviada.
             estado = fila.estado_anterior if fila.estado_anterior in ENVIADAS else "ENVIADA"
+            fila.explicacion = (
+                f"Enviada con la foto del aviso del portal ({_fecha(fila.enviada_en)}). La "
+                "revisión de después ya no la encuentra pendiente en el portal."
+            )
             _evento(
                 db,
                 fila,
@@ -444,9 +448,11 @@ def cerrar_sin_resultado(
             else "se detuvo con un error"
         )
     )
+    # Cancelado mientras seguía en la cola: el robot nunca empezó y no se tocó nada.
+    sin_empezar = cancelado and trabajo.reclamado_en is None
     for fila in filas:
         antes = fila.estado
-        if antes == "EN_EJECUCION":
+        if antes == "EN_EJECUCION" and not sin_empezar:
             fila.estado = "PENDIENTE_DE_COMPROBACION"
             fila.explicacion = (
                 f"El trabajo #{trabajo.id} {fallo} mientras la llenaba o la enviaba: no se sabe si "
@@ -454,13 +460,30 @@ def cerrar_sin_resultado(
             )
         elif fila.estado_anterior:
             fila.estado = fila.estado_anterior
-            fila.explicacion = f"La revisión previa no terminó (el trabajo #{trabajo.id} {fallo}): sigue como estaba."
+            if sin_empezar:
+                fila.explicacion = (
+                    f"El trabajo #{trabajo.id} se canceló antes de empezar: no se tocó nada en el "
+                    "portal. Sigue como estaba."
+                )
+            else:
+                fila.explicacion = (
+                    f"La revisión previa no terminó (el trabajo #{trabajo.id} {fallo}): sigue "
+                    "como estaba."
+                )
+            if antes == "EN_EJECUCION":
+                # Ese envío no ocurrió: su autorización queda en la historia, no en la fila.
+                fila.autorizado_por = None
+                fila.autorizado_en = None
+                fila.sin_nota_de_ajuste = 0
         elif cancelado:
             _evento(
                 db,
                 fila,
                 "CANCELADO",
-                f"El trabajo #{trabajo.id} se canceló antes de revisarla.",
+                f"El trabajo #{trabajo.id} se canceló antes de empezar: no se tocó nada en el portal."
+                if sin_empezar
+                else f"El trabajo #{trabajo.id} se canceló: la revisión previa no terminó, y no "
+                "escribe nada en el portal.",
                 "motor",
             )
             db.delete(fila)
@@ -468,7 +491,10 @@ def cerrar_sin_resultado(
             continue
         else:
             fila.estado = "ERROR"
-            fila.explicacion = f"La revisión previa no terminó: el trabajo #{trabajo.id} {fallo}. Mire su registro en «Bots»."
+            fila.explicacion = (
+                f"La revisión previa no terminó: el trabajo #{trabajo.id} {fallo}. Mire su "
+                "registro en «Bots»."
+            )
         fila.en_curso = 0
         fila.actualizado_en = ahora
         _evento(

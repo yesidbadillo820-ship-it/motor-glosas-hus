@@ -15,16 +15,23 @@ Ningún robot corre aquí; su parte se prueba en
 
 from __future__ import annotations
 
+import hashlib
 import json
 from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
 
-from app.models.db import AuditLogRecord, EnvioFacturaRecord, SugerenciaRecord, TrabajoBotRecord
+from app.models.db import (
+    AuditLogRecord,
+    EnvioFacturaRecord,
+    ProcesoEntradaRecord,
+    SugerenciaRecord,
+    TrabajoBotRecord,
+)
 from app.services import bots_hus
 from tests.test_api import test_entrada_unica_api as _api
-from tests.test_api.test_entrada_unica_api import COORD, GESTOR, OTRO, _libro_de_prueba, _subir
+from tests.test_api.test_entrada_unica_api import COORD, GESTOR, OTRO, _subir
 
 # Las piezas de prueba de las rutas de la entrada única (la base en memoria y el
 # cliente con el usuario que se escoja), las mismas para estas pruebas.
@@ -197,11 +204,16 @@ def test_enviar_sin_la_nota_de_ajuste_es_de_una_sola_factura(proceso, base):
     assert "«Enviar sin Nota de Ajuste», solo para esta factura" in detalle
 
 
-def test_las_rutas_del_robot_piden_la_llave_del_agente(proceso):
+def test_las_rutas_del_robot_piden_la_llave_del_agente(proceso, base):
     c, pid = proceso
     assert c.get(f"/entrada-unica/agente/procesos/{pid}/libro").status_code == 401
     r = c.get(f"/entrada-unica/agente/procesos/{pid}/libro", headers=LLAVE)
-    assert r.status_code == 200 and r.content == _libro_de_prueba()
+    # Es el mismo archivo que se subió: su huella es la que el motor anotó al recibirlo
+    # (no se compara con otro libro armado aparte: openpyxl le pone la hora).
+    assert r.status_code == 200
+    assert (
+        hashlib.sha256(r.content).hexdigest() == base.get(ProcesoEntradaRecord, pid).archivo_sha256
+    )
     assert c.get("/entrada-unica/agente/procesos/999/libro", headers=LLAVE).status_code == 404
     assert c.post("/entrada-unica/agente/resultados", json={}).status_code == 401
     r = c.post(
@@ -421,7 +433,7 @@ def test_cancelar_desde_bots_devuelve_la_revision_a_como_estaba(como, base):
     cancelado = (
         base.query(AuditLogRecord).filter_by(tabla="envios_factura", accion="CANCELADO").one()
     )
-    assert "se canceló antes de revisarla" in cancelado.detalle
+    assert "se canceló antes de empezar: no se tocó nada en el portal" in cancelado.detalle
 
 
 def test_la_evidencia_del_envio_queda_en_el_motor_y_se_baja(proceso, base):
