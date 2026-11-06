@@ -118,13 +118,16 @@ El último GI anotado en la bitácora es el GI-33-5665-2026 (FAMISANAR, 03-11).
 |---|---|---|---|---|
 | Las cinco | Sí, 05-11 | Sí: trámites 196238 a 196244, «Confirmado» | Todavía no | GI-33-5678-2026, oficio armado sin la firma |
 
+**Cerrado por Yesid (06-11, mediodía):** «famisanar eso ya esta okay eso ya
+dejelo». FAMISANAR se da por cerrado y no se vuelve a tocar.
+- No llegaron al chat el nombre de quien firma el GI ni el PDF del correo
+  enviado: el envío lo hizo o lo hace Yesid por su cuenta.
+- Para el informe de noviembre queda así: elaborada, cargada en DGH y GI
+  asignado. Enviada, según Yesid, sin evidencia en el chat.
+
 #### PENDIENTE
 
-- El nombre y el cargo de quien firma el GI-33-5678-2026.
-- Enviar el correo con el GI en PDF y SOPORTES.zip. Después, guardar el correo
-  enviado en PDF, en la carpeta del GI, y subirlo a DGH (OT-10).
-- Decide Yesid: si se corrige en DGH la FECHA DOCUMENTO 03/11/2026 de los cinco
-  trámites.
+- Nada de FAMISANAR: Yesid lo dio por cerrado el 06-11.
 - El GI-33-5679-2026 es para MUTUAL: se usa en la prioridad 2.
 
 #### LO QUE SIGUE
