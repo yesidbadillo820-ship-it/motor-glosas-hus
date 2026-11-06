@@ -19,7 +19,7 @@ la fecha de la objeción, con los festivos del motor
 | HUS0000569939 | 196384 | 2 conceptos, $132.149 (TA2901, TA0201) | **06-11, hoy** | Elaborada el 05-11 | No enviada |
 | HUS0000513550 | 196383 | Glosa total: 49 FA1305 «no se encuentra habilitado», $6.745.100 | **06-11, hoy** | No trabajada | — |
 | HUS0000562049 | 196552 | 31 conceptos, $9.648.404 (TA0201, TA2901, FA1305) | 11-11 | No trabajada | — |
-| HUS0000572027, HUS0000572544, HUS0000572525 | — | Sin datos todavía | — | — | — |
+| HUS0000572027, HUS0000572544, HUS0000572525 | — | Sin datos todavía (por la tarde llegaron: ver abajo) | — | — | — |
 
 - **La 562049** venía en el export del 05-11, pero Yesid no la ha nombrado.
 - **La 513550** objeta por «no habilitado» los 49 renglones de la factura:
@@ -206,10 +206,103 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
   - Con la copia de la lista vacía, el robot de antes falla 2 pruebas.
   - Con el arreglo pasan las 64 del robot y de la página.
 
+**Las tres nuevas (06-11, por la tarde): borradores listos.**
+- **De dónde salen los datos.** Yesid subió `GLOSAS_Y_DEVOLUCIONES_20_OCTUBRE.xlsx`:
+  «seguimos pendientes esas y estas». Su hoja «I» es el export de SEGUIMIENTO de DGH,
+  con 34 columnas, y trae los 79 conceptos de las tres.
+- **Lo que trae cada una:**
+
+  | Factura | Objeción DGH | Conceptos | Valor | Códigos | Vencía (PN-24) |
+  |---|---|---:|---:|---|---|
+  | HUS0000572027 | 196125 | 32 | $3.986.934 (glosa total) | AU0201 14, AU0601 10, AU0801 3, AU0701 3, AU0101 1, AU5801 1 | 03-11 |
+  | HUS0000572544 | 196127 | 10 | $2.461.814, de $3.367.900 | AU0201 6, AU0101 3, TA2901 1 | 03-11 |
+  | HUS0000572525 | 196252 | 37 | $2.617.850 (glosa total) | AU0201 17, AU0701 14, AU0601 5, AU0101 1 | 04-11 |
+
+  - Los valores cuadran con el VALOR GLOSA de la hoja INICIAL.
+  - Cartera las entregó el 20-10 (gestora Karen Ortiz).
+- **El plazo:** están vencidas. Son 15 días hábiles desde la recepción, con los
+  festivos del 12-10 y el 02-11. La hoja INICIAL de Cartera decía 29-10 y 30-10.
+  Yesid: «Si se responden aunque estén vencidas. - si».
+- **Lo que dice MUTUAL.** Todas son glosas de autorización:
+  - en la 572027 y la 572544: «El número 863800091728 [o …743] para facturar no
+    está procesado»;
+  - en la 572525: «El número para facturar incluido en el RIPS no corresponde a la
+    persona atendida», junto con «no se encuentra dentro del contrato número
+    20352» o «la tarifa facturada no coincide»;
+  - la 572544 trae además una TA2901.
+  - Por los servicios, la 572027 es un parto por cesárea que entró por urgencias,
+    y la 572544 parece la del recién nacido (UCI intermedio neonatal).
+  - **Algunos servicios están glosados dos veces**: «también glosado como TA2901».
+- **Los textos.** Van con RE9901 y valor aceptado $0, una respuesta general por
+  tipo, como el 05-11:
+  - **AU (MG-10):** no niegan el hecho. Señalan que la glosa no muestra la
+    diferencia con lo autorizado que describe la causal, ponen la historia
+    clínica a disposición y dicen que ese trámite no exime del pago.
+  - **El art. 168 de la Ley 100 no se cita:** MUTUAL no nombra la urgencia (MG-05).
+  - **La parte del contrato 20352 y la TA2901** son las del 05-11, con las frases
+    fijas de MG-06.
+  - **Si un servicio se glosó dos veces**, el texto dice que un mismo valor no
+    puede descontarse dos veces.
+  - **El cierre** es el de MG-07.
+  - **Las causales** van con el nombre corto del catálogo del motor, porque el del
+    Manual no cabe: el texto más largo da 997 caracteres de los 1.000 del portal.
+  - **Cada factura y código lleva un solo texto**: son 13, como lo pide el robot.
+- **Se comprobó:**
+  - el MASIVO, con `tools/masivo_tramites_dgh.py` (`comprobar`), sin quejas;
+  - el lector del robot (`leer_excel_respuestas` y `plan_de_respuesta`) acepta
+    las tres, con un texto por código y sin motivo para dejarlas quietas.
+- **Lo entregado**, en el chat y fuera del repositorio:
+  - `MASIVO MUTUAL SER 06112026.xlsx`;
+  - `RESPUESTAS MUTUAL SER 06112026 - PORTAL Y TEXTOS.xlsx` (LEAME y PORTAL ZONA SER);
+  - el correo para el Ing. Nelson.
+
+  El script que los arma está en el scratchpad del chat:
+  `mutual_06-11/armar_respuestas_0611.py`.
+
+**Las tres nuevas en el portal, corrida en consola (06-11, 14:04).**
+- **Lo que funcionó:**
+  - el filtro «Factura», en las tres;
+  - la respuesta inicial abierta y todos sus ítems expandidos.
+- **Lo que falló:** «Falló el llenado de la glosa 1: Locator.click: Timeout
+  30000ms» en las tres. No se envió ni se guardó nada.
+- **La causa, en el volcado que mandó Yesid** (las fotos y el HTML de cada error):
+  - cada servicio trae en el portal la glosa AU, por su valor total, y muchos
+    además una TA0201 o TA2901;
+  - «VALOR GLOSA ACTUAL» da $7.455.142 sobre $3.986.934 facturados en la 572027 y
+    $5.656.292 sobre $3.367.900 en la 572544;
+  - las AU traen la casilla del valor apagada y «Glosa por subsanar por nota de
+    ajuste»: no se contestan con texto;
+  - las TA son las editables y obligatorias;
+  - la primera glosa de cada factura era una AU apagada, y el robot esperó a que
+    se encendiera.
+- **No cuadra con DGH:** las TA del portal casi no están en DGH, porque Cartera
+  registró las AU. En la 572544, DGH tiene $2.461.814 y el portal glosa los
+  $3.367.900 de la factura.
+- **El arreglo:**
+  - el robot salta la glosa con la casilla apagada y anota el aviso del portal;
+  - si no hay ninguna que se deje llenar, lo dice y no envía;
+  - con el robot de antes, las 2 pruebas nuevas fallan con el mismo «Timeout»
+    de la corrida; ahora pasan las 66.
+- **Los textos de las TA, para el robot:** `TEXTOS ROBOT MUTUAL SER
+  06112026.xlsx`, con una fila por factura y código.
+  - Lleva las AU del MASIVO, por si alguna viniera abierta.
+  - Lleva TA0201 y TA2901 con los textos de tarifa del 05-11 (MG-06), más «ESTOS
+    SERVICIOS SE GLOSAN TAMBIÉN POR AUTORIZACIÓN (AU) POR SU VALOR TOTAL: UN MISMO
+    VALOR NO PUEDE DESCONTARSE DOS VECES».
+  - La TA2901 de la 572544 es la misma del MASIVO.
+  - El texto más largo da 997 caracteres, y el lector del robot acepta las tres.
+- **Las AU quedan para la nota de ajuste.** Eso lo hace facturación, fuera del
+  robot. Quedan quietas en el portal.
+
 #### PENDIENTE
 
 - **De Yesid:**
-  - el export de SEGUIMIENTO de DGH de las tres nuevas, pegado como el 05-11;
+  - la nota de ajuste de las AU de las tres (facturación);
+  - el visto bueno a los textos de las tres nuevas;
+  - si antes de enviar alguien del HUS procesa en Zona Ser los números para
+    facturar 863800091728 y 863800091743, o corrige el número del RIPS de la
+    572525. Con eso la glosa queda subsanada y el texto se puede ajustar para
+    decirlo;
   - si va la 562049;
   - qué se hace con la 513550 (vence hoy);
   - si la 555612, enviada el 05-11, va también en el GI-33-5679-2026.
@@ -220,8 +313,12 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
 
 #### LO QUE SIGUE
 
-- Con el export: el MASIVO para DGH, el libro «PORTAL Y TEXTOS» de las nuevas y
-  el correo para el Ing. Nelson.
+- **Las tres nuevas, con el visto bueno:**
+  1. el Ing. Nelson carga el MASIVO en DGH; si lo carga otro día, se rehace con
+     esa fecha;
+  2. el PDF de trámite de cada factura va a `D:\USUARIO CARTERA\Downloads`;
+  3. el robot, con «ENVIAR al terminar», una factura a la vez;
+  4. el GI-33-5679-2026 de MUTUAL.
 - Al fusionarse el PR de la sesión y llegar al PC:
   1. doble clic en `tools\ABRIR_CHROME_ZONASER.cmd`;
   2. entrar a Zona Ser y abrir la lista por el menú;
