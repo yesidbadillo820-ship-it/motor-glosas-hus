@@ -15,7 +15,7 @@ la fecha de la objeción, con los festivos del motor
 | Factura | Objeción DGH | Glosa | Vence | Respuesta | Portal Zona Ser |
 |---|---|---|---|---|---|
 | HUS0000555612 | 196362 | 35 conceptos, $3.691.302 (TA2901, TA0201) | 05-11 | Elaborada el 05-11 | Enviada el 05-11 (foto del aviso verde) |
-| HUS0000554729 | 196361 | 67 conceptos, $7.883.928 (TA2901, TA0201) | 05-11, ya vencida | Elaborada el 05-11 | No enviada: el robot veía la página de error |
+| HUS0000554729 | 196361 | 67 conceptos, $7.883.928 (TA2901, TA0201) | 05-11, ya vencida | Elaborada el 05-11 | **Enviada el 06-11, 11:11**, con el robot y el cierre a mano |
 | HUS0000569939 | 196384 | 2 conceptos, $132.149 (TA2901, TA0201) | **06-11, hoy** | Elaborada el 05-11 | No enviada |
 | HUS0000513550 | 196383 | Glosa total: 49 FA1305 «no se encuentra habilitado», $6.745.100 | **06-11, hoy** | No trabajada | — |
 | HUS0000562049 | 196552 | 31 conceptos, $9.648.404 (TA0201, TA2901, FA1305) | 11-11 | No trabajada | — |
@@ -92,6 +92,33 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
 - Los avisos rojos de GitHub en el PR no eran del código: cada trabajo terminó
   en 3 segundos, sin máquina asignada (`runner_id 0`) y sin registro. Se
   relanzaron una vez.
+
+**HUS0000554729 ENVIADA (06-11, 11:11). El robot funcionó.**
+- **Los pasos de Yesid:**
+  - `autodeploy_motor_local.cmd YA`, y `Test-Path` dio `True`;
+  - el Chrome limpio con `ABRIR_CHROME_ZONASER.cmd`;
+  - la lista abierta por el menú;
+  - el trabajo #35 desde la página, con `--solo HUS0000554729 --cdp
+    http://127.0.0.1:9222`, el MASIVO del 05-11 y `--soportes D:\USUARIO
+    CARTERA\Downloads`.
+- **El registro del robot:**
+  - «Pestañas del portal en ese Chrome: 1 (lista)»;
+  - «Pantalla al empezar: lista»;
+  - «Detalle de HUS554729 abierto (respuesta inicial)»;
+  - 49 ítems abiertos y 49 glosas llenadas (TA0201: 23, TA2901: 26);
+  - «PDF de soporte: 46 subidos y comprobados en el portal; 3 ya lo tenían»;
+  - LLENADO_SIN_ENVIAR, en 7,5 minutos. Esta vez no salió la página de error.
+- **El cierre lo hizo Yesid a mano, con fotos:** RE9901 SUBSANADA TOTAL, ENVIAR
+  RESPUESTA DE GLOSA y Sí. Salió «Respuesta de glosa enviada a mutualser», y
+  los campos quedaron apagados. Esa foto es la evidencia (G-30).
+- **Lo que no cuadra, sin efecto en el valor:**
+  - el portal trae 49 glosas y el export de DGH 67 renglones;
+  - el total es el mismo: el portal dice «VALOR TOTAL GLOSADO $7.883.928», que
+    es la suma del export;
+  - DGH parte en más renglones algunos de los mismos conceptos.
+- **Lo que abre «CÓDIGO RESPUESTA DE GLOSA GENERAL»** quedó visto: una lista con
+  RE9602 INJUSTIFICADA y RE9901 SUBSANADA TOTAL. Ya está en CONTEXTO_MUTUAL_SER
+  §6b.
 
 #### PENDIENTE
 

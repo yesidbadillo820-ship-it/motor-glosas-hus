@@ -275,6 +275,18 @@ se le manda al Ing. Nelson. También sirve el del extractor.
 - **El robot trabaja en la misma pestaña del Chrome del auditor.** Mientras corre
   no se trabaja a mano en esa pestaña.
 
+**Cómo se cierra la respuesta inicial** (lo vio Yesid el 06-11-2026 con la
+HUS554729, después de que el robot la llenó):
+- Abajo, junto a ACEPTAR GLOSA TOTAL, hay una lista con dos opciones:
+  «RE9602 INJUSTIFICADA» y «RE9901 SUBSANADA TOTAL». Mientras no se elige,
+  sale en rojo «Sr. Prestador por favor seleccione una opción».
+- Al elegir el código, ENVIAR RESPUESTA DE GLOSA se pone verde. Pide
+  confirmar con «¿Está seguro que desea enviar la respuesta de glosa?» (Sí o
+  No), y al decir Sí sale «Respuesta de glosa enviada a mutualser».
+- Después los campos quedan apagados, y la lista se vuelve el botón «CÓDIGO
+  RESPUESTA DE GLOSA GENERAL».
+- Ese aviso verde, en un pantallazo, es la evidencia del envío (G-30).
+
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
 - **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y
