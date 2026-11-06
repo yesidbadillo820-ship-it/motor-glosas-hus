@@ -105,6 +105,8 @@ propuesta de Claude, no una decisión de él.
   - la página no dio ningún error.
 - **Ojo: el portal de verdad no se tocó.** La primera corrida real es la de
   Yesid, con su piloto.
+- **La batería local salió VERDE** sobre el código de este PR (`c5720f4b`): 25.451
+  pruebas, en 12 min 36 s.
 
 #### PENDIENTE
 
