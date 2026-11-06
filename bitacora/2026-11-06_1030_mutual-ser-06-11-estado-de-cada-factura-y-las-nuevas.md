@@ -91,8 +91,8 @@ vacío), así que se trabajó con lo que él subió el 05-11.
   - el export de SEGUIMIENTO de DGH de las tres nuevas, pegado como el 05-11;
   - si va la 562049;
   - qué se hace con la 513550 (vence hoy);
-  - la corrida de la 554729 con los pasos de arriba, o hacerla a mano con el
-    libro «PORTAL Y TEXTOS» del 05-11;
+  - la corrida de la 554729 con el lanzador, cuando el PR llegue al PC (o a
+    mano, con el libro «PORTAL Y TEXTOS» del 05-11);
   - si la 555612, enviada el 05-11, va también en el GI-33-5679-2026.
 - **La 569939 vence hoy:** son 2 conceptos, que a mano toman unos minutos con
   el mismo libro.
@@ -101,8 +101,14 @@ vacío), así que se trabajó con lo que él subió el 05-11.
 
 - Con el export: el MASIVO para DGH, el libro «PORTAL Y TEXTOS» de las nuevas y
   el correo para el Ing. Nelson.
-- Con la corrida: la causa, con evidencia. Solo después, el arreglo mínimo con
-  su prueba, en el mismo PR de la sesión.
+- Al fusionarse el PR de la sesión y llegar al PC:
+  1. doble clic en `tools\ABRIR_CHROME_ZONASER.cmd`;
+  2. entrar a Zona Ser y abrir la lista por el menú;
+  3. el robot, con el piloto de la 554729 sin ENVIAR.
+
+  Si aun así sale la página de error en ese Chrome limpio, queda demostrado que
+  el bloqueo no depende del robot: es del cortafuegos de MUTUAL (su soporte, con
+  el código de error que muestra).
 
 #### CHANGELOG
 
