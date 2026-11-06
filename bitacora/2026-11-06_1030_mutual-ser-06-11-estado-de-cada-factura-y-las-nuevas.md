@@ -85,6 +85,14 @@ vacío), así que se trabajó con lo que él subió el 05-11.
   casilla de la página). Las del robot, las de la página de los bots y las de los
   `.cmd` pasan: 71.
 
+**Fusionado y probado.** El arreglo, el tema de Navidad y el borrado de las
+carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
+- La batería local sobre ese mismo código (`b490cb14`) salió **VERDE**: 25.212
+  pruebas en 13 min 59 s.
+- Los avisos rojos de GitHub en el PR no eran del código: cada trabajo terminó
+  en 3 segundos, sin máquina asignada (`runner_id 0`) y sin registro. Se
+  relanzaron una vez.
+
 #### PENDIENTE
 
 - **De Yesid:**
