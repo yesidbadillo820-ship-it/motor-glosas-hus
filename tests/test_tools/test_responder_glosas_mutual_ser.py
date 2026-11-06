@@ -256,15 +256,57 @@ document.getElementById("obs-ok").onclick = () => {
   const ta = document.querySelector("#m-obs textarea");
   fila.obs = ta.value; ta.value = ""; document.getElementById("m-obs").style.display = "none"; revisar();
 };
-document.getElementById("codigo").onclick = () => { document.getElementById("menu").style.display = "block"; };
+// El código como en el portal (fotos de Yesid, 06-11-2026, HUS554729): el botón se
+// vuelve una lista cerrada con el aviso «Sr. Prestador por favor seleccione una
+// opción», y al abrirla muestra RE9602 y RE9901. Con Escape y la lista vacía vuelve a
+// ser botón: no se sabe si el portal lo hace, y es el caso más duro para el robot.
+window.__elige = "";   // la lista queda en este código, se elija el que se elija
+function ponerBoton(sel) {
+  const b = document.createElement("button"); b.id = "codigo";
+  b.textContent = "CÓDIGO RESPUESTA DE GLOSA GENERAL"; b.onclick = ponerLista;
+  document.getElementById("tip").remove(); sel.replaceWith(b);
+}
+function ponerLista() {
+  const sel = document.createElement("div"); sel.id = "sel"; sel.className = "MuiSelect-select";
+  sel.setAttribute("role", "button"); sel.setAttribute("aria-haspopup", "listbox"); sel.tabIndex = 0;
+  sel.style.cssText = "display:inline-block;min-width:220px;min-height:22px";
+  const tip = document.createElement("div"); tip.id = "tip"; tip.setAttribute("role", "tooltip");
+  tip.textContent = "Sr. Prestador por favor seleccione una opción";
+  document.getElementById("codigo").replaceWith(sel); sel.after(tip);
+  sel.onclick = () => { document.getElementById("menu").style.display = "block"; };
+}
+document.getElementById("codigo").onclick = ponerLista;
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  document.getElementById("menu").style.display = "none";
+  const sel = document.getElementById("sel");
+  if (sel && !codigo) ponerBoton(sel);
+});
 document.querySelectorAll("#menu li").forEach((li) => li.onclick = () => {
-  codigo = li.textContent.split(" ")[0]; document.getElementById("menu").style.display = "none"; revisar();
+  const todas = [...document.querySelectorAll("#menu li")];
+  const texto = (window.__elige ? todas.find((x) => x.textContent.startsWith(window.__elige)) : li).textContent;
+  codigo = texto.split(" ")[0]; document.getElementById("menu").style.display = "none";
+  document.getElementById("sel").textContent = texto; revisar();
 });
 function revisar() {
   const listas = glosas.length && glosas.every((g) => g.valor !== null && g.obs && g.soporte);
   document.getElementById("enviar").disabled = !(listas && codigo);
 }
-document.getElementById("enviar").onclick = () => { window.__enviado = JSON.stringify({codigo, glosas}); };
+// El cierre como en el portal (06-11-2026, HUS554729): pide confirmar con Sí o No y,
+// al decir Sí, muestra «Respuesta de glosa enviada a mutualser».
+window.__sin_aviso = false;    // el portal no confirma el envío
+document.getElementById("enviar").onclick = () => {
+  const m = document.createElement("div"); m.setAttribute("role", "dialog");
+  m.innerHTML = '<p>¿Está seguro que desea enviar la respuesta de glosa?</p><button id="si">Sí</button><button id="no">No</button>';
+  document.body.append(m);
+  m.querySelector("#no").onclick = () => m.remove();
+  m.querySelector("#si").onclick = () => {
+    m.remove();
+    window.__enviado = JSON.stringify({codigo, glosas});
+    document.getElementById("enviar").disabled = true;
+    if (!window.__sin_aviso) aviso("Respuesta de glosa enviada a mutualser");
+  };
+};
 </script></body></html>""" % "".join(f"<th>{h}</th>" for h in ENCABEZADOS_RESPUESTA)
 
 
@@ -312,6 +354,12 @@ def test_responde_cada_glosa_con_el_texto_de_su_codigo_y_envia(pagina, tmp_path)
         pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
     )
     assert detalle.startswith("enviada; código RE9901")
+    # 06-11-2026: deja el pantallazo del aviso y el mismo pantallazo en PDF.
+    assert "HUS0000555612_cierre.pdf" in detalle
+    assert (tmp_path / "evidencias" / "HUS0000555612_cierre.png").is_file()
+    pdf_cierre = (tmp_path / "evidencias" / "HUS0000555612_cierre.pdf").read_bytes()
+    assert pdf_cierre.startswith(b"%PDF-1.4") and b"/DCTDecode" in pdf_cierre
+    assert b"HUS0000555612 - respuesta de glosa enviada a MUTUAL SER" in pdf_cierre
     enviado = json.loads(pagina.evaluate("window.__enviado"))
     assert enviado["codigo"] == "RE9901"
     assert [(g["codigo"], g["valor"], g["obs"], g["soporte"]) for g in enviado["glosas"]] == [
@@ -698,3 +746,77 @@ def test_la_pagina_pide_el_chrome_del_auditor():
     cdp = next(c for c in robot.campos if c.nombre == "cdp")
     assert cdp.obligatorio and cdp.sugerido == "http://127.0.0.1:9222"
     assert "ABRIR_CHROME_ZONASER.cmd" in cdp.ayuda
+
+
+# ─── El robot cierra solo y deja la evidencia en PDF (06-11-2026) ────────────
+# Yesid, al ver la HUS554729 enviada a mano: «la idea es que "Lo que hizo usted" es lo
+# que tu hagas completo y saques el pantallazo y luego lo conviertas en pdf».
+
+
+def test_si_el_portal_no_confirma_el_envio_no_se_da_por_enviada(pagina, tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "ESPERA_AVISO_S", 1.5)
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    pagina.evaluate("window.__sin_aviso = true")
+    with pytest.raises(RuntimeError, match="no se da por enviada"):
+        bot.finalizar_factura(
+            pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+        )
+    assert (tmp_path / "evidencias" / "HUS0000555612_sin_confirmacion.png").is_file()
+    assert not (tmp_path / "evidencias" / "HUS0000555612_cierre.pdf").exists()
+
+
+def test_el_codigo_se_elige_como_en_el_portal_boton_y_lista(pagina, tmp_path, caplog):
+    """06-11-2026, corrida #36: Yesid pidió que el robot siga los pasos de sus fotos.
+    En el portal el botón se vuelve una lista cerrada, y hay que abrirla para ver
+    RE9901. Antes el robot pulsaba Escape antes de abrirla."""
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        bot.finalizar_factura(
+            pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+        )
+    assert "Código de respuesta elegido con el botón: RE9901" in caplog.text
+    assert json.loads(pagina.evaluate("window.__enviado"))["codigo"] == "RE9901"
+
+
+def test_si_la_lista_queda_en_otro_codigo_no_envia(pagina, tmp_path):
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    pagina.evaluate("window.__elige = 'RE9602'")
+    with pytest.raises(RuntimeError, match="NO en 'RE9901'"):
+        bot.finalizar_factura(
+            pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+        )
+    assert pagina.evaluate("window.__enviado") is None
+
+
+def test_el_pdf_de_la_evidencia_lleva_el_pantallazo_y_su_pie(pagina, tmp_path):
+    jpg = pagina.screenshot(type="jpeg", quality=80)
+    ancho, alto, colores = bot._medidas_jpg(jpg)
+    assert (ancho, alto, colores) == (1280, 720, 3)
+    salida = bot.jpg_a_pdf(jpg, tmp_path / "x.pdf", pie="HUS1 - código RE9901 (prueba)")
+    datos = salida.read_bytes()
+    assert datos.startswith(b"%PDF-1.4") and datos.rstrip().endswith(b"%%EOF")
+    assert b"/Width 1280 /Height 720" in datos and jpg in datos
+    assert "HUS1 - código RE9901 \\(prueba\\)".encode("cp1252") in datos, (
+        "pie con tilde y paréntesis"
+    )
+    # La tabla xref apunta a cada objeto.
+    xref = int(datos.rsplit(b"startxref", 1)[1].split()[0])
+    entradas = datos[xref:].split(b"\n")[3:9]
+    for n, linea in enumerate(entradas, 1):
+        assert datos[int(linea[:10]) :].startswith(f"{n} 0 obj".encode()), n
+
+
+def test_la_evidencia_queda_en_d_y_no_dentro_del_repositorio(tmp_path):
+    carpeta = bot.carpeta_de_evidencias(tmp_path)
+    assert carpeta.parent.parent == tmp_path and carpeta.name == "EVIDENCIA"
+    assert carpeta.parent.name.startswith("MUTUAL SER ")
+    assert bot.carpeta_de_evidencias(tmp_path / "no_existe") == Path("EVIDENCIA_MUTUALSER")

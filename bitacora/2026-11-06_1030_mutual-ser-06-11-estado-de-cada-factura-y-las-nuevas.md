@@ -15,7 +15,7 @@ la fecha de la objeción, con los festivos del motor
 | Factura | Objeción DGH | Glosa | Vence | Respuesta | Portal Zona Ser |
 |---|---|---|---|---|---|
 | HUS0000555612 | 196362 | 35 conceptos, $3.691.302 (TA2901, TA0201) | 05-11 | Elaborada el 05-11 | Enviada el 05-11 (foto del aviso verde) |
-| HUS0000554729 | 196361 | 67 conceptos, $7.883.928 (TA2901, TA0201) | 05-11, ya vencida | Elaborada el 05-11 | No enviada: el robot veía la página de error |
+| HUS0000554729 | 196361 | 67 conceptos, $7.883.928 (TA2901, TA0201) | 05-11, ya vencida | Elaborada el 05-11 | **Enviada el 06-11, 11:11**, con el robot y el cierre a mano |
 | HUS0000569939 | 196384 | 2 conceptos, $132.149 (TA2901, TA0201) | **06-11, hoy** | Elaborada el 05-11 | No enviada |
 | HUS0000513550 | 196383 | Glosa total: 49 FA1305 «no se encuentra habilitado», $6.745.100 | **06-11, hoy** | No trabajada | — |
 | HUS0000562049 | 196552 | 31 conceptos, $9.648.404 (TA0201, TA2901, FA1305) | 11-11 | No trabajada | — |
@@ -85,17 +85,110 @@ vacío), así que se trabajó con lo que él subió el 05-11.
   casilla de la página). Las del robot, las de la página de los bots y las de los
   `.cmd` pasan: 71.
 
+**Fusionado y probado.** El arreglo, el tema de Navidad y el borrado de las
+carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
+- La batería local sobre ese mismo código (`b490cb14`) salió **VERDE**: 25.212
+  pruebas en 13 min 59 s.
+- Los avisos rojos de GitHub en el PR no eran del código: cada trabajo terminó
+  en 3 segundos, sin máquina asignada (`runner_id 0`) y sin registro. Se
+  relanzaron una vez.
+
+**HUS0000554729 ENVIADA (06-11, 11:11). El robot funcionó.**
+- **Los pasos de Yesid:**
+  - `autodeploy_motor_local.cmd YA`, y `Test-Path` dio `True`;
+  - el Chrome limpio con `ABRIR_CHROME_ZONASER.cmd`;
+  - la lista abierta por el menú;
+  - el trabajo #35 desde la página, con `--solo HUS0000554729 --cdp
+    http://127.0.0.1:9222`, el MASIVO del 05-11 y `--soportes D:\USUARIO
+    CARTERA\Downloads`.
+- **El registro del robot:**
+  - «Pestañas del portal en ese Chrome: 1 (lista)»;
+  - «Pantalla al empezar: lista»;
+  - «Detalle de HUS554729 abierto (respuesta inicial)»;
+  - 49 ítems abiertos y 49 glosas llenadas (TA0201: 23, TA2901: 26);
+  - «PDF de soporte: 46 subidos y comprobados en el portal; 3 ya lo tenían»;
+  - LLENADO_SIN_ENVIAR, en 7,5 minutos. Esta vez no salió la página de error.
+- **El cierre lo hizo Yesid a mano, con fotos:** RE9901 SUBSANADA TOTAL, ENVIAR
+  RESPUESTA DE GLOSA y Sí. Salió «Respuesta de glosa enviada a mutualser», y
+  los campos quedaron apagados. Esa foto es la evidencia (G-30).
+- **Lo que no cuadra, sin efecto en el valor:**
+  - el portal trae 49 glosas y el export de DGH 67 renglones;
+  - el total es el mismo: el portal dice «VALOR TOTAL GLOSADO $7.883.928», que
+    es la suma del export;
+  - DGH parte en más renglones algunos de los mismos conceptos.
+- **Lo que abre «CÓDIGO RESPUESTA DE GLOSA GENERAL»** quedó visto: una lista con
+  RE9602 INJUSTIFICADA y RE9901 SUBSANADA TOTAL. Ya está en CONTEXTO_MUTUAL_SER
+  §6b.
+
+**El robot cierra solo y deja la evidencia en PDF (06-11, mediodía).**
+- **Lo que pidió Yesid:** «la idea es que "Lo que hizo usted" es lo que tu hagas
+  completo y saques el pantallazo y luego lo conviertas en pdf».
+- **Lo que ya había:** el robot sabía elegir el código y enviar
+  (`finalizar_factura`, con «ENVIAR al terminar»), pero no esperaba el aviso del
+  portal ni dejaba el PDF.
+- **Lo que hace ahora:**
+  - después del Sí, espera hasta 30 segundos el aviso «Respuesta de glosa
+    enviada»;
+  - con el aviso a la vista, guarda `<factura>_cierre.png` y el mismo pantallazo
+    en `<factura>_cierre.pdf`. El pie del PDF dice la factura, el código y la
+    hora;
+  - si el aviso no sale, la factura queda en ERROR y no se da por enviada.
+- **El PDF** se arma sin programas aparte: el pantallazo va como JPEG dentro del
+  PDF, porque en el PC no se sabe si el Python del agente tiene reportlab o Pillow.
+- **La carpeta por defecto** es `D:\USUARIO CARTERA\Documents\MUTUAL SER
+  <dd-mm-aaaa>\EVIDENCIA` (G-46). Antes iba a `EVIDENCIA_MUTUALSER`, dentro de la
+  carpeta del agente.
+- **La copia falsa del portal en las pruebas** ya cierra como el real: pide
+  confirmar con Sí o No y muestra el aviso. 3 pruebas nuevas.
+- **El primer envío automático** se hace con la HUS0000569939 (2 glosas), como
+  piloto.
+- Batería sobre `8a38c6c4`: VERDE, 25.215 pruebas.
+
+**HUS0000569939, corrida #36 (06-11, 11:33): llena y sin enviar.**
+- **El registro:**
+  - «Pantalla al empezar: lista»;
+  - «Detalle de HUS569939 abierto (respuesta inicial)»;
+  - 2 glosas llenadas (TA0201: 1, TA2901: 1);
+  - «PDF de soporte: 2 subidos y comprobados en el portal»;
+  - LLENADO_SIN_ENVIAR, en 0,2 minutos.
+- **Por qué no envió:** la casilla «ENVIAR al terminar» no estaba marcada, y sin
+  ella el robot solo llena. Además, en el PC estaba todavía el robot del #1090,
+  sin la espera del aviso ni el PDF.
+- **Yesid:** «pero no corrio todo no quizo seguir los pasos de las fotos que le
+  pase».
+- **Lo que se encontró al revisar el cierre contra sus fotos:**
+  - en el portal, el código se escoge en dos clics: el botón «CÓDIGO RESPUESTA
+    DE GLOSA GENERAL» se vuelve una lista cerrada, con el aviso «Sr. Prestador
+    por favor seleccione una opción», y hay que abrirla para ver RE9602 y
+    RE9901;
+  - el volcado real de la HUS555612 en edición (05-11) tiene solo ese botón;
+  - la copia falsa del portal en las pruebas mostraba la lista con un solo clic;
+  - el robot pulsaba el botón, esperaba 4 segundos la opción y, como no salía,
+    pulsaba Escape antes de abrir la lista. No se sabe qué hace el portal con
+    Escape: si vuelve a dejar el botón, el robot no encuentra el código.
+- **Se reprodujo:** con la copia del portal en dos clics, y con Escape que la
+  vuelve botón, el robot de antes falla en 4 pruebas. Con la lista que se queda
+  abierta, pasaba.
+- **El arreglo:** el robot hace los mismos pasos que Yesid: botón, abrir la
+  lista y la opción. Si la lista muestra otro código (RE9602), se detiene antes
+  de enviar. Pasa con la lista como «button» y como «combobox», y con Escape o
+  sin él.
+- **La 569939 quedó llena en el portal.** Antes de correrla otra vez con
+  «ENVIAR al terminar», se pulsa VOLVER para que el robot empiece desde la
+  lista, como en las corridas #35 y #36. Desde la factura en edición no se ha
+  probado.
+
 #### PENDIENTE
 
 - **De Yesid:**
   - el export de SEGUIMIENTO de DGH de las tres nuevas, pegado como el 05-11;
   - si va la 562049;
   - qué se hace con la 513550 (vence hoy);
-  - la corrida de la 554729 con el lanzador, cuando el PR llegue al PC (o a
-    mano, con el libro «PORTAL Y TEXTOS» del 05-11);
   - si la 555612, enviada el 05-11, va también en el GI-33-5679-2026.
-- **La 569939 vence hoy:** son 2 conceptos, que a mano toman unos minutos con
-  el mismo libro.
+- **La 569939 vence hoy.** Está llena en el portal y falta el cierre. Al
+  fusionar el PR: VOLVER en el Chrome, y otra vez el robot con «ENVIAR al
+  terminar». Si el robot no llega al aviso, se cierra a mano (código, ENVIAR,
+  Sí) antes de que termine el día.
 
 #### LO QUE SIGUE
 
@@ -124,3 +217,10 @@ vacío), así que se trabajó con lo que él subió el 05-11.
   lanzador.
 - `tests/test_tools/test_responder_glosas_mutual_ser.py`: 4 pruebas nuevas.
 - `docs/CONTEXTO_MUTUAL_SER.md` §6b: el cortafuegos y el lanzador.
+- 06-11, tarde, `tools/responder_glosas_mutual_ser.py`:
+  - `_elegir_por_boton` abre la lista del código si la opción no sale en
+    1 segundo (`_la_lista_del_codigo`, `_opcion_del_codigo`);
+  - `_comprobar_el_codigo_elegido` se detiene si la lista queda en otro código.
+- La copia del portal en las pruebas elige el código en dos clics, como el real,
+  y Escape la vuelve botón. 2 pruebas nuevas: el código por botón y lista, y que
+  con otro código no envía.

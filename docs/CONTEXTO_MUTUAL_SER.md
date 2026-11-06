@@ -275,6 +275,38 @@ se le manda al Ing. Nelson. También sirve el del extractor.
 - **El robot trabaja en la misma pestaña del Chrome del auditor.** Mientras corre
   no se trabaja a mano en esa pestaña.
 
+**Cómo se cierra la respuesta inicial** (lo vio Yesid el 06-11-2026 con la
+HUS554729, después de que el robot la llenó):
+- Abajo, junto a ACEPTAR GLOSA TOTAL, hay una lista con dos opciones:
+  «RE9602 INJUSTIFICADA» y «RE9901 SUBSANADA TOTAL». Mientras no se elige,
+  sale en rojo «Sr. Prestador por favor seleccione una opción».
+- Al elegir el código, ENVIAR RESPUESTA DE GLOSA se pone verde. Pide
+  confirmar con «¿Está seguro que desea enviar la respuesta de glosa?» (Sí o
+  No), y al decir Sí sale «Respuesta de glosa enviada a mutualser».
+- Después los campos quedan apagados, y la lista se vuelve el botón «CÓDIGO
+  RESPUESTA DE GLOSA GENERAL».
+- Ese aviso verde, en un pantallazo, es la evidencia del envío (G-30).
+- **Desde el 06-11-2026 lo hace el robot**, con «ENVIAR al terminar» marcado.
+  Yesid: «la idea es que "Lo que hizo usted" es lo que tu hagas completo y saques
+  el pantallazo y luego lo conviertas en pdf». El robot:
+  1. elige el código (RE9901, el de la casilla «Código de respuesta») como lo
+     hizo Yesid: pulsa el botón «CÓDIGO RESPUESTA DE GLOSA GENERAL», abre la
+     lista que aparece y escoge la opción. Si la lista queda en otro código, se
+     detiene antes de enviar;
+  2. pulsa ENVIAR RESPUESTA DE GLOSA y confirma con Sí;
+  3. espera hasta 30 segundos el aviso «Respuesta de glosa enviada»;
+  4. con el aviso a la vista, guarda `<factura>_cierre.png` y el mismo pantallazo
+     en `<factura>_cierre.pdf`, con un pie que dice la factura, el código y la
+     hora, en `D:\USUARIO CARTERA\Documents\MUTUAL SER <dd-mm-aaaa>\EVIDENCIA`.
+  - Si el aviso no sale, la factura queda en ERROR, con la foto
+    `<factura>_sin_confirmacion.png`, y no se da por enviada.
+  - ACEPTAR GLOSA TOTAL no se toca nunca.
+  - **Si una corrida anterior la dejó llena sin enviar**, antes de volverla a
+    correr se pulsa VOLVER en el Chrome, para que el robot empiece desde la
+    lista, como en las corridas que ya funcionaron (#35 y #36). Lo que pasa si
+    se arranca desde la factura en edición, pulsando otra vez RESPONDER GLOSA,
+    no se ha visto en el portal.
+
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.
 - **Cómo se ve en la celda SOPORTE DE RESPUESTA:** hay 3 botones: ver, subir (la nube) y
