@@ -35,8 +35,14 @@ copias de página que guardó el robot (el volcado de Yesid).
   `D:\USUARIO CARTERA\Documents\MUTUAL SER 06-11-2026\EVIDENCIA\<factura>_cierre.pdf`.
   - La 554729 la cerró Yesid a mano: su evidencia es la foto, no ese PDF.
   - Las otras se cierran con el robot del #1095, y el PDF saldrá ahí.
-- **La 569939:** no llegó el registro de su corrida ni la foto. No se da por
-  enviada.
+- **La 569939:** no llegó el registro de su corrida ni la foto del aviso, así que
+  no se da por enviada. Hay una pista, y nada más que eso: la copia de página que
+  guardó el robot en una corrida anterior a las 14:04 (`HUS0000569939_error.png`
+  del volcado).
+  - Ahí tiene apagados RESPONDER GLOSA, ENVIAR y ACEPTAR GLOSA TOTAL, el código ya
+    está en RE9901 y no queda ninguna casilla para llenar.
+  - Así quedó la 554729 después de enviarse.
+  - Para saberlo hay que abrirla en Zona Ser y tomar la foto.
 
 **2. Lo que el robot no decide (1.2 del encargo).**
 - **Las AU «Glosa por subsanar por nota de ajuste»** vienen con la casilla del
@@ -190,6 +196,9 @@ esperan la aprobación de Yesid. **No se implementó ninguna.**
   - un texto por cada código del portal.
 
   Solo avisa. Lo único que frena el envío es el largo, que el portal rechaza.
+  - **Una factura ya enviada:** si la encuentra toda apagada, como la 569939 en la
+    copia de página, el robot lo dice y no la toca. Hoy el robot no tiene cómo
+    saber que una factura ya se envió.
 - **B. Conciliar DGH y el portal.** Una herramienta que cruza el export de DGH con
   `revision_mutualser.csv`. Usa el motor de cruce de OBJECIONES, y lo dudoso va a
   REVISAR. Entrega lo que falta en DGH y lo que falta en el portal, sin tocar
