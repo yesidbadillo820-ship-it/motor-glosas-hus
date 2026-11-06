@@ -563,6 +563,33 @@ decida (mandamiento 9 de `CLAUDE.md`).
     fase», porque dos chats lo tomaron a la misma hora. Se renumeró a G-46 sin
     cambiarle el texto. La bitácora `2026-11-04_1627_el-camino-de-la-pagina-…`
     la cita como G-42.
+- **G-47 · El motor hace el trabajo; lo sensible lo autoriza una persona.**
+  Yesid, 06-11-2026: «EL AUDITOR SUBE EL EXCEL. EL MOTOR HACE EL TRABAJO. EL
+  BUZÓN ME ENTREGA LOS PROBLEMAS. YO DECIDO QUÉ REQUIERE AUTORIZACIÓN Y QUÉ
+  MEJORA IMPLEMENTAR», y «El motor puede analizar, validar, preparar y
+  recomendar automáticamente. Las acciones sensibles deben conservar
+  autorización expresa». Sensible es enviar a una entidad, aceptar glosas,
+  decidir plata, hacer cambios que no se pueden deshacer y cargar a la bandeja
+  (la importación pone a la IA a responder, con costo, y manda correos). «El
+  motor nunca debe ejecutar estas acciones por iniciativa propia. Debe existir
+  trazabilidad de quién autorizó cada operación.» → *Sin preguntar:* lo que se
+  construya analiza y prepara solo, y lo sensible queda como acción con
+  confirmación y con quién la dio, la fecha y la hora en el historial.
+  *(06-11-2026 · `app/services/entrada_unica.py`, `procesos_entrada.py`)*
+- **G-48 · Enviado es con evidencia; preparado no es terminado.** Yesid,
+  06-11-2026: «No declares enviada una factura sin evidencia verificable» y
+  «No marques como terminado lo que solo esté preparado». → *Sin preguntar:*
+  enviada solo con el aviso del portal en foto o el correo enviado; lo demás
+  dice en qué paso va.
+- **G-49 · El buzón es el centro de control: una causa raíz, una incidencia.**
+  Yesid, 06-11-2026: «Cada bot debe poder reportar sus hallazgos utilizando una
+  estructura común», «No quiero 30 incidencias separadas cuando todas tienen
+  una misma causa raíz» y «pasar de una incidencia a una tarea técnica de
+  mejora, con seguimiento de su solución y verificación». → *Sin preguntar:* el
+  buzón es la tabla de sugerencias que ya existía (no otro); cada incidencia
+  dice quién la arregla (el archivo, una persona o el código), se vuelve tarea
+  de mejora, y lo resuelto se verifica solo cuando un proceso posterior, con
+  sus entidades, ya no lo encuentra. *(06-11-2026 · `app/services/buzon.py`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2989,6 +3016,16 @@ preguntarle a los PDF (MP-09).
 
     → *Sin preguntar:* el menú de la v2 entra en el tema. *(06-11-2026 · chat
     de ese día · `bitacora/2026-11-06_1026_tema-de-navidad-noche-azul.md`)*
+  - **Yesid, 06-11-2026, en la noche: «tambien me gustaria que los botones
+    tuvieran algo asi como nieve de navida y que no salgan repetidos veo que se
+    ven algunos repetidos».** Con la foto de dos aviones de papel iguales.
+    - Cada botón del menú lleva su propio dibujo: no se repite ni el nombre ni
+      el trazo (lo cuida `tests/test_frontend/test_el_menu_v2_no_repite_iconos_y_lleva_nieve.py`).
+    - *Lo propuso Claude:* en Navidad, cada botón lleva una capita de nieve
+      fina; al pasar el mouse le cae una capa gruesa, y el elegido la conserva.
+
+    → *Sin preguntar:* un botón nuevo del menú trae su propio dibujo.
+    *(06-11-2026 · `bitacora/2026-11-06_1026_tema-de-navidad-noche-azul.md`)*
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
@@ -4423,6 +4460,11 @@ aquí y pasa a su frente.
     no se marca, cancela la ventana y deja la factura sin enviar.
 
   *(06-11-2026 · `bitacora/2026-11-06_1515_cierre-operativo-…` · decide Yesid)*
+  → *Resuelta el 06-11-2026, en la noche.* Yesid: «La decisión «Enviar sin Nota
+  de Ajuste» debe quedar registrada por factura, con usuario, fecha y hora. No
+  debe heredarse automáticamente a otras facturas». La casilla exige «Una sola
+  factura» en la tarjeta (`bots_hus`, `requiere`), y el robot no la acepta sin
+  `--solo`: cada trabajo guarda quién lo pidió, cuándo y para cuál factura.
 - **P-175 · MUTUAL SER: a dónde va el oficio GI.** La respuesta de cada glosa va
   por Zona Ser, y ningún registro dice a dónde se manda el oficio.
   - La ficha de entidades de Cartera trae `soportetramiteglosas@mutualser.com`

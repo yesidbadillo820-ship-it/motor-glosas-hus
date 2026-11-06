@@ -56,7 +56,13 @@ def ocupacion():
     dice nada delicado — ni quien, ni que estaba haciendo, ni cuantos son. Solo
     cuantos segundos lleva el portal en silencio.
     """
-    from app.services import actividad, lotes_recepcion, por_detras, resultados_analisis
+    from app.services import (
+        actividad,
+        lotes_recepcion,
+        por_detras,
+        procesos_entrada,
+        resultados_analisis,
+    )
 
     segundos = actividad.segundos_inactivo()
     # 05-10-2026 (factura HUS0000549506): un análisis corriendo también es
@@ -77,13 +83,16 @@ def ocupacion():
     # el trabajo se pierde. Ver app/services/por_detras.py.
     lotes = lotes_recepcion.cuantos()
     por_detras_en_curso = por_detras.en_curso()
-    en_curso = resultados_analisis.en_curso() + lotes + por_detras_en_curso
+    # 06-11-2026: un libro que la entrada única está revisando, igual.
+    entrada = procesos_entrada.en_curso()
+    en_curso = resultados_analisis.en_curso() + lotes + por_detras_en_curso + entrada
     return {
         "segundos_inactivo": int(segundos),
         "hay_gente_trabajando": actividad.hay_gente_trabajando() or en_curso > 0,
         "analisis_en_curso": en_curso,
         "lotes_recepcion_en_curso": lotes,
         "trabajos_por_detras_en_curso": por_detras_en_curso,
+        "procesos_entrada_en_curso": entrada,
         "umbral_segundos": actividad.SEGUNDOS_DE_SILENCIO,
     }
 

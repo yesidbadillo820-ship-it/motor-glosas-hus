@@ -1021,3 +1021,69 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .rd-donde { font-size: .78rem; margin-top: 2px; word-break: break-word; }
 .rd-chequeo { list-style: none; padding: 0; margin: 10px 0; font-size: .9rem; }
 .rd-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+
+/* ── Subir Excel (la entrada única) y el Buzón — 06-11-2026 ─────────────
+   static/v2/v2-entrada.js. Con las mismas variables de la página: el modo
+   oscuro y los temas de temporada aplican solos. */
+.eu-carga, .eu-bloque { padding: 14px 14px 12px; margin-bottom: 14px; }
+.eu-carga .v2-seccion-titulo, .eu-bloque .v2-seccion-titulo { margin-top: 0; }
+.eu-oculto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.eu-zona {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;
+  padding: 26px 16px; border: 2px dashed var(--border2); border-radius: var(--r-lg); background: var(--bg-subtle);
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.eu-zona:hover, .eu-zona:focus-within, .eu-zona-encima { border-color: var(--st-azul); background: var(--st-papel-max); }
+.eu-zona-ico { width: 34px; height: 34px; color: var(--st-azul); }
+.eu-zona-ico svg { width: 100%; height: 100%; }
+.eu-zona-t { font-size: 1.02rem; font-weight: 600; color: var(--text); }
+.eu-zona-p { font-size: .82rem; color: var(--text2); }
+#eu-avance:not(:empty) { margin-top: 10px; }
+.eu-pasos { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 0 12px; }
+.eu-cifras { margin: 4px 0 12px; }
+.eu-falta {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r); background: var(--st-ambar-fondo);
+  border: 1px solid var(--st-ambar-borde); color: var(--text); font-size: .9rem; line-height: 1.45;
+}
+.eu-falta ul, .eu-avisos { margin: 4px 0 0; padding-left: 18px; }
+.eu-avisos { margin: 0 0 10px; }
+.eu-sub { font-size: 1rem; font-weight: 600; margin: 16px 0 8px; color: var(--text); }
+.eu-sub .v2-tenue { font-weight: 400; }
+.eu-texto { white-space: normal; min-width: 220px; line-height: 1.4; }
+.eu-acciones { display: grid; gap: 10px; }
+.eu-accion {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--bg-subtle);
+}
+.eu-accion > div { flex: 1 1 340px; min-width: 0; }
+.eu-accion p { margin: 2px 0 0; font-size: .86rem; color: var(--text2); line-height: 1.45; }
+.eu-hecho { color: var(--st-verde) !important; font-weight: 600; }
+.eu-historial { margin-top: 14px; font-size: .86rem; }
+.eu-historial summary { cursor: pointer; font-weight: 600; color: var(--text2); }
+.eu-historial ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
+.eu-check { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--text2); }
+.bz-lista { display: grid; gap: 10px; }
+.bz-item {
+  padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid var(--text4);
+  border-radius: var(--r); background: var(--bg-card);
+}
+.bz-alta { border-left-color: var(--st-rojo-fuerte); }
+.bz-media { border-left-color: var(--st-ambar); }
+.bz-elegida { box-shadow: 0 0 0 3px var(--st-papel-max); }
+.bz-cabeza { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bz-quien { margin-left: auto; }
+.bz-titulo { margin: 8px 0 2px; font-size: 1rem; font-weight: 600; color: var(--text); }
+.bz-desc, .bz-reco { margin: 2px 0; font-size: .88rem; color: var(--text2); line-height: 1.45; }
+.bz-entidades { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.bz-item details { margin-top: 6px; font-size: .86rem; }
+.bz-item summary { cursor: pointer; color: var(--st-azul); font-weight: 600; }
+.bz-casos { margin-top: 8px; }
+.bz-nota { white-space: pre-wrap; font-family: var(--font-mono); font-size: .78rem; background: var(--bg-subtle); padding: 8px; border-radius: var(--r-sm); margin: 6px 0 0; }
+.bz-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+@media (max-width: 900px) {
+  .eu-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eu-pasos .rd-paso + .rd-paso::before { content: none; }
+  .bz-quien { margin-left: 0; width: 100%; }
+}
+/* Las cinco cifras del proceso caben en una fila en una pantalla ancha. */
+.eu-cifras { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }

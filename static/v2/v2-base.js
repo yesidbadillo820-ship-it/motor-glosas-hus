@@ -173,6 +173,29 @@
     flecha: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
     externo: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     descargar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    // 06-11-2026: la entrada única y el buzón (static/v2/v2-entrada.js).
+    subir: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+    // El buzón es un buzón de cartas: la bandeja de entrada ya es «Bandeja de glosas».
+    buzon: '<path d="M22 17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9.5C2 7 4 5 6.5 5H18c2.2 0 4 1.8 4 4v8Z"/><path d="M15 9h3v2"/><path d="M6.5 5C9 5 11 7 11 9.5V17a2 2 0 0 1-2 2"/><path d="M6 10h1"/>',
+    // 06-11-2026. Yesid, con la foto del menú: «que no salgan repetidos veo que se
+    // ven algunos repetidos». Un dibujo propio para cada botón del menú (la prueba
+    // tests/test_frontend/test_el_menu_v2_no_repite_iconos_y_lleva_nieve.py lo cuida).
+    excel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 9v12"/><path d="M15 9v12"/>',
+    lista: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+    archivo: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    tendencia: '<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',
+    malla: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+    edificio: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+    globo: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+    tacometro: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+    torta: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+    pulso: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    insignia: '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/>',
+    capas: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+    idea: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+    llave: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    corazon: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     filtro: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
     mas: '<path d="M12 5v14M5 12h14"/>',
     reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
@@ -711,6 +734,12 @@
     // «Importar recepción» es de coordinación, como en la página de siempre.
     var recepcion = document.getElementById('sn-recepcion');
     if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());
+    // 06-11-2026: el buzón (centro de control) también es de coordinación.
+    // «Subir Excel» lo ve todo el que puede trabajar glosas (static/v2/v2-entrada.js).
+    var buzon = document.getElementById('sn-buzon');
+    if (buzon) buzon.classList.toggle('oculto', !V2.esCoordinacion());
+    var entrada = document.getElementById('sn-entrada');
+    if (entrada) entrada.classList.toggle('oculto', !V2.puedeEditar());
     paso('más herramientas', pintarMasHerramientas);
     if (!location.hash) history.replaceState(null, '', '#/inicio');
     paso('entidades', llenarEntidades);
@@ -742,27 +771,27 @@
     { id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true },
     { id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true },
     { id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
-    { id: 'mis-glosas', t: 'Mis glosas', ico: 'bandeja', gestor: true },
-    { id: 'historial', t: 'Historial', ico: 'reloj', gestor: true },
+    { id: 'mis-glosas', t: 'Mis glosas', ico: 'lista', gestor: true },
+    { id: 'historial', t: 'Historial', ico: 'archivo', gestor: true },
     { id: 'vencimientos', t: 'Vencimientos', ico: 'alerta', gestor: true },
     { id: 'mi-dia', t: 'Mi día', ico: 'calendario', gestor: true, enExpediente: true },
-    { id: 'mi-desempeno', t: 'Mi desempeño', ico: 'informes', gestor: true, enExpediente: true },
+    { id: 'mi-desempeno', t: 'Mi desempeño', ico: 'tendencia', gestor: true, enExpediente: true },
     { id: 'expediente', t: 'Expediente', ico: 'buscar', quien: 'coord' },
-    { id: 'malla', t: 'Malla contractual', ico: 'contratos', gestor: true },
+    { id: 'malla', t: 'Malla contractual', ico: 'malla', gestor: true },
     { id: 'automatizacion', t: 'Automatización', ico: 'regenerar', gestor: true },
-    { id: 'radicar-entidades', t: 'Radicación ante entidades', ico: 'enviar', gestor: true, propia: true },
-    { id: 'radicar', t: 'Radicar en portales', ico: 'enviar', gestor: true },
-    { id: 'mando', t: 'Mando ejecutivo', ico: 'informes', quien: 'coord' },
-    { id: 'dashboard', t: 'Tablero', ico: 'informes' },
+    { id: 'radicar-entidades', t: 'Radicación ante entidades', ico: 'edificio', gestor: true, propia: true },
+    { id: 'radicar', t: 'Radicar en portales', ico: 'globo', gestor: true },
+    { id: 'mando', t: 'Mando ejecutivo', ico: 'tacometro', quien: 'coord' },
+    { id: 'dashboard', t: 'Tablero', ico: 'torta' },
     { id: 'audit', t: 'Auditoría', ico: 'ojo' },
-    { id: 'pre-auditoria', t: 'Pre-auditoría concurrente', ico: 'preauditoria' },
-    { id: 'salud-total', t: 'Salud Total', ico: 'nota', gestor: true },
-    { id: 'validador-adres', t: 'Validador ADRES', ico: 'validador', gestor: true },
-    { id: 'soportes', t: 'Soportes', ico: 'pdf', gestor: true },
-    { id: 'importacion-masiva', t: 'Importación masiva', ico: 'descargar', gestor: true },
+    { id: 'pre-auditoria', t: 'Pre-auditoría concurrente', ico: 'pulso' },
+    { id: 'salud-total', t: 'Salud Total', ico: 'corazon', gestor: true },
+    { id: 'validador-adres', t: 'Validador ADRES', ico: 'insignia', gestor: true },
+    { id: 'soportes', t: 'Soportes', ico: 'clip', gestor: true },
+    { id: 'importacion-masiva', t: 'Importación masiva', ico: 'capas', gestor: true },
     { id: 'papelera', t: 'Papelera', ico: 'papelera', gestor: true },
-    { id: 'admin-sugerencias', t: 'Sugerencias', ico: 'nota', quien: 'admin' },
-    { id: 'diagnostico', t: 'Diagnóstico', ico: 'configuracion', quien: 'admin' },
+    { id: 'admin-sugerencias', t: 'Sugerencias', ico: 'idea', quien: 'admin' },
+    { id: 'diagnostico', t: 'Diagnóstico', ico: 'llave', quien: 'admin' },
   ];
   V2.MAS_HERRAMIENTAS = MAS_HERRAMIENTAS;
   function veLaHerramienta(h) {
@@ -890,6 +919,14 @@
   };
   V2.actualizarInsignias = function () {
     var sem = V2.semana();
+    // 06-11-2026: lo abierto del buzón, solo para coordinación (GET /buzon/resumen).
+    if (V2.esCoordinacion()) {
+      api('/buzon/resumen')
+        .then(function (r) {
+          V2.insignia('sn-badge-buzon', r && r.abiertas ? r.abiertas + (r.abiertas === 1 ? ' abierta' : ' abiertas') : '');
+        })
+        .catch(function () {});
+    }
     api('/bandeja-glosas/resumen?alcance=' + V2.alcancePropio())
       .then(function (r) {
         V2.insigniasDe(r, null);

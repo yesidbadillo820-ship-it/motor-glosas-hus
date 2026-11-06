@@ -22,7 +22,11 @@ from app.models.db import SugerenciaRecord, UsuarioRecord
 router = APIRouter(tags=["sugerencias"])
 
 TIPOS_VALIDOS = {"BUG", "IDEA", "MEJORA", "OTRO"}
-ESTADOS_VALIDOS = {"ABIERTA", "EN_REVISION", "RESUELTA", "DESCARTADA"}
+# 06-11-2026: el buzón también guarda lo que reportan los bots (tipo INCIDENCIA,
+# app/services/buzon.py) y su verificación. Una persona no crea INCIDENCIA por
+# aquí; solo se filtra y se triagea.
+TIPOS_FILTRABLES = TIPOS_VALIDOS | {"INCIDENCIA"}
+ESTADOS_VALIDOS = {"ABIERTA", "EN_REVISION", "RESUELTA", "DESCARTADA", "VERIFICADA"}
 
 
 class SugerenciaIn(BaseModel):
@@ -54,6 +58,11 @@ def _to_dict(s: SugerenciaRecord) -> dict:
         "resuelto_en": s.resuelto_en.isoformat() if s.resuelto_en else None,
         "resuelto_por": s.resuelto_por,
         "nota_admin": s.nota_admin,
+        # 06-11-2026: lo que traen las incidencias de los bots (app/services/buzon.py).
+        "origen": s.origen or "HUMANO",
+        "categoria": s.categoria,
+        "gravedad": s.gravedad,
+        "ocurrencias": s.ocurrencias or 1,
     }
 
 
@@ -121,7 +130,7 @@ def admin_listar_sugerencias(
             q = q.filter(SugerenciaRecord.estado == e)
     if tipo:
         t = tipo.upper()
-        if t in TIPOS_VALIDOS:
+        if t in TIPOS_FILTRABLES:
             q = q.filter(SugerenciaRecord.tipo == t)
     rows = q.order_by(SugerenciaRecord.creado_en.desc()).limit(int(limit)).all()
 
