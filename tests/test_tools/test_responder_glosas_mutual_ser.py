@@ -643,3 +643,58 @@ def test_elige_la_pestana_con_la_factura_y_no_la_de_error(pagina, monkeypatch):
     elegida, vistas = bot.elegir_pestana([error])
     assert elegida is error and vistas == "1 (error)"
     ctx.close()
+
+
+# ─── El cortafuegos de Zona Ser (06-11-2026) ──────────────────────────────────
+# La página de error de Zona Ser («Codigo del Evento 20000051») la pone el
+# cortafuegos FortiWeb de MUTUAL SER: en la documentación de Fortinet, el log
+# 20000051 es «Known Bots Detection». Los «códigos de error» del 05-11 iban
+# subiendo (004493249913 → 004494049850 → 004494091030 → 004494106144), como el
+# contador de un cortafuegos. El robot ya no recarga la lista; además ahora no
+# arranca con el Chromium oculto (que el cortafuegos reconoce como robot) y trae
+# un lanzador que abre un solo Chrome limpio con el puerto del robot.
+
+LANZADOR = RAIZ / "tools" / "ABRIR_CHROME_ZONASER.cmd"
+
+
+def test_sin_el_chrome_del_auditor_el_robot_no_arranca(monkeypatch, caplog):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["responder_glosas_mutual_ser.py", "--excel", "x.xlsx", "--solo", "HUS0000554729"],
+    )
+    monkeypatch.setattr(
+        bot, "_exigir_playwright", lambda: pytest.fail("no debía llegar a Playwright")
+    )
+    with caplog.at_level("ERROR"):
+        assert bot.main() == 2
+    assert "20000051" in caplog.text and "ABRIR_CHROME_ZONASER.cmd" in caplog.text
+
+
+def test_el_mensaje_de_la_pagina_de_error_dice_que_es_el_cortafuegos():
+    mensaje = bot._MENSAJE_PAGINA_DE_ERROR
+    assert "20000051" in mensaje and "cortafuegos" in mensaje
+    assert "ABRIR_CHROME_ZONASER.cmd" in mensaje, "dice cómo salir del bloqueo"
+    assert "recargar no sirve" in mensaje
+
+
+def test_el_lanzador_abre_un_solo_chrome_limpio_con_el_puerto_del_robot():
+    texto = LANZADOR.read_bytes().decode("utf-8")
+    assert "\r\n" in texto and "\n" not in texto.replace("\r\n", ""), "finales de línea de Windows"
+    assert "taskkill /IM chrome.exe" in texto, "cierra los Chrome viejos (uno guardaba el puerto)"
+    assert texto.index("pause >nul") < texto.index("taskkill"), "avisa antes de cerrar Chrome"
+    assert "--remote-debugging-port=9222" in texto
+    assert 'set "PERFIL=D:\\USUARIO CARTERA\\Documents\\ZONASER CHROME"' in texto, "perfil en D:"
+    assert f'set "PORTAL={bot.PORTAL_LOGIN}"' in texto, "abre la entrada, no la lista"
+    assert "127.0.0.1:9222/json/version" in texto, "comprueba que el robot ve ese Chrome"
+    assert "temp-notas" not in texto
+
+
+def test_la_pagina_pide_el_chrome_del_auditor():
+    sys.path.insert(0, str(RAIZ))
+    from app.services import bots_hus
+
+    robot = next(b for b in bots_hus.CATALOGO_BOTS if b.id == "mutual-responder")
+    cdp = next(c for c in robot.campos if c.nombre == "cdp")
+    assert cdp.obligatorio and cdp.sugerido == "http://127.0.0.1:9222"
+    assert "ABRIR_CHROME_ZONASER.cmd" in cdp.ayuda

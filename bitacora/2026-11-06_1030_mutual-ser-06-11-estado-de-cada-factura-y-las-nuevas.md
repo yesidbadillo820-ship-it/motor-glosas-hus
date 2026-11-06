@@ -48,6 +48,43 @@ sin comprobar. Para comprobarlo se le dieron los pasos con el robot del #1089:
   pestañas ve el robot;
 - correr el robot con la 554729, sin ENVIAR.
 
+**La causa, con la evidencia que ya había (06-11, mediodía).** Yesid: «lo unico
+que necesito es que ese bendito bot de mutual ser empiece a funcionar … sigue el
+pinche plan». No hay ningún PC enlazado a la sesión (`list_computer_folders`
+vacío), así que se trabajó con lo que él subió el 05-11.
+- **La página de error es el cortafuegos de MUTUAL.** En el HTML que guardó el
+  robot (`HUS0000554729_error.html`, dos veces) sale «Codigo del Evento
+  20000051», y en la documentación de Fortinet (FortiWeb, referencia de mensajes
+  de registro 7.0.2 y 7.4.0) el 20000051 es «Known Bots Detection violation».
+- **Los números lo confirman:** los «Código de error» de las corridas subían
+  con cada intento (004493249913 → 004494049850 → 004494091030 → 004494106144),
+  que es lo que hace el número de mensaje de un cortafuegos.
+- **Lo que lo disparaba:**
+  - las versiones del robot hasta el #1086 cargaban directo la dirección de la
+    lista, y Yesid vio que al recargarla sale el error y que por el menú no;
+  - el modo sin `--cdp` abre el Chromium oculto de Playwright, cuyo nombre lleva
+    «HeadlessChrome», que el cortafuegos reconoce como robot.
+- **Por qué no la encontraba:**
+  - el Chrome del puerto 9222 quedó marcado y seguía mostrando el error;
+  - Yesid trabajaba en otro Chrome, que estaba bien (#31 y #33).
+- **Sin comprobar:** cuánto tiempo dura la marca sobre un Chrome.
+
+**El arreglo** (mínimo, en el robot y su lanzador; el portal no se puede cambiar):
+- `tools\ABRIR_CHROME_ZONASER.cmd`, de doble clic:
+  - avisa y cierra todos los Chrome;
+  - abre uno solo con el puerto 9222 y un perfil limpio en `D:` (G-46);
+  - comprueba que el robot lo ve y dice qué hacer: entrar a mano, abrir la lista
+    por el menú y no recargarla.
+- **El robot no arranca sin `--cdp`:** sale con el mensaje que explica el
+  bloqueo, y la casilla de la página ya viene llena con `http://127.0.0.1:9222`
+  y es obligatoria.
+- **Ante la página de error**, el robot dice que es el cortafuegos, que recargar
+  no sirve, y que hay que abrir un Chrome limpio con el lanzador.
+- Se quitaron del robot las rutas viejas de `C:\temp-notas`.
+- **Pruebas:** 4 nuevas (el robot sin `--cdp`, el mensaje, el lanzador y la
+  casilla de la página). Las del robot, las de la página de los bots y las de los
+  `.cmd` pasan: 71.
+
 #### PENDIENTE
 
 - **De Yesid:**
@@ -69,4 +106,15 @@ sin comprobar. Para comprobarlo se le dieron los pasos con el robot del #1089:
 
 #### CHANGELOG
 
-- Sin cambios de código. Solo esta nota.
+- `tools/ABRIR_CHROME_ZONASER.cmd` (nuevo, CRLF): un solo Chrome con el puerto 9222
+  y un perfil limpio en `D:\USUARIO CARTERA\Documents\ZONASER CHROME`.
+- `tools/responder_glosas_mutual_ser.py`:
+  - sin `--cdp` ni `--con-cabeza`, `main` sale con `_MENSAJE_SIN_CDP`;
+  - `_MENSAJE_PAGINA_DE_ERROR` explica el cortafuegos;
+  - el mensaje de «no pude conectarme» remite al lanzador;
+  - la ayuda, sin `C:\temp-notas`.
+- `app/services/bots_hus.py`: la casilla «Chrome del auditor ya abierto» es
+  obligatoria y viene con `http://127.0.0.1:9222`, y el aviso de riesgo nombra el
+  lanzador.
+- `tests/test_tools/test_responder_glosas_mutual_ser.py`: 4 pruebas nuevas.
+- `docs/CONTEXTO_MUTUAL_SER.md` §6b: el cortafuegos y el lanzador.

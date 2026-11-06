@@ -46,17 +46,23 @@ reCAPTCHA — IMPORTANTE:
     Solución recomendada: abrí TU Chrome con puerto de depuración, logueate a mano
     (ahí el captcha sí pasa) y el bot se CONECTA a ese Chrome con --cdp:
 
-    REM (1 vez) cerrá Chrome y abrilo con depuración + perfil dedicado:
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" ^
-        --remote-debugging-port=9222 --user-data-dir="C:\\temp-notas\\zonaser-chrome"
-    REM en ese Chrome: entrá a https://portalzonaser.mutualser.com, logueate, abrí el módulo.
+    REM Doble clic en tools\\ABRIR_CHROME_ZONASER.cmd (sesión normal): cierra todos
+    REM los Chrome y abre UNO solo con el puerto 9222 y un perfil limpio en
+    REM D:\\USUARIO CARTERA\\Documents\\ZONASER CHROME. En esa ventana: entrar a Zona
+    REM Ser, resolver el captcha y abrir la lista POR EL MENÚ (sin recargarla).
+
+CORTAFUEGOS (06-11-2026):
+    La página de error de Zona Ser («Codigo del Evento 20000051») la pone el
+    cortafuegos FortiWeb de MUTUAL SER. En la documentación de Fortinet, el
+    20000051 es «Known Bots Detection»: marcó esa sesión como robot. Lo disparaba
+    cargar directo la dirección de la lista (el robot ya no lo hace) y lo dispara el
+    Chromium oculto de Playwright («HeadlessChrome»): por eso, sin --cdp, el robot
+    no arranca. Un Chrome ya marcado sigue viendo el error: se abre otro con el
+    lanzador.
 
 USO:
     REM 1) Explorar/calibrar conectándose a tu Chrome (recomendado):
     py responder_glosas_mutual_ser.py --explorar --cdp http://localhost:9222
-
-    REM 1b) Explorar lanzando el browser (si el captcha te deja):
-    py responder_glosas_mutual_ser.py --explorar --con-cabeza
 
     REM 2) PILOTO SEGURO: llena SOLO 1 ítem y NO envía (para revisar en pantalla):
     py responder_glosas_mutual_ser.py --excel respuestas_mutualser.xlsx ^
@@ -65,11 +71,12 @@ USO:
     REM 3) Factura completa, llena todo, sube soportes y ENVÍA (ENVIAR SUBSANACIÓN):
     py responder_glosas_mutual_ser.py --excel respuestas_mutualser.xlsx ^
         --solo HUS0000510639 --cdp http://127.0.0.1:9222 ^
-        --soportes C:\\temp-notas\\pdfs_mutualser --finalizar
+        --soportes "D:\\USUARIO CARTERA\\Documents\\MUTUAL SER 06-11-2026\\SOPORTES" --finalizar
 
     REM 4) Masivo (todas), con soportes, enviando:
     py responder_glosas_mutual_ser.py --excel respuestas_mutualser.xlsx --todas ^
-        --cdp http://127.0.0.1:9222 --soportes C:\\temp-notas\\pdfs_mutualser ^
+        --cdp http://127.0.0.1:9222 ^
+        --soportes "D:\\USUARIO CARTERA\\Documents\\MUTUAL SER 06-11-2026\\SOPORTES" ^
         --finalizar --reporte reporte_mutualser.csv
 """
 
@@ -404,10 +411,10 @@ def abrir_sesion(p, args, user: str, password: str):
                 ultimo_error = e
         if browser is None:
             raise RuntimeError(
-                f"No pude conectarme a Chrome en {args.cdp} (ni por 127.0.0.1). Abrí "
-                "Chrome con --remote-debugging-port=9222 y "
-                '--user-data-dir="C:\\temp-notas\\zonaser-chrome", verificá '
-                f"http://127.0.0.1:9222/json/version, y reintentá. Detalle: {ultimo_error}"
+                f"No pude conectarme a Chrome en {args.cdp} (ni por 127.0.0.1). Abra "
+                "Chrome con tools\\ABRIR_CHROME_ZONASER.cmd (doble clic, sesión normal), "
+                "entre a Zona Ser en esa ventana y vuelva a correr el robot. "
+                f"Detalle: {ultimo_error}"
             ) from ultimo_error
         ctx = browser.contexts[0] if browser.contexts else browser.new_context()
         # La pestaña del portal que muestra una factura o la lista; la página de error,
@@ -789,10 +796,22 @@ def buscar_en_la_grilla(page: Page, corto: str, paginas: int = 30) -> bool:
 
 
 _MENSAJE_PAGINA_DE_ERROR = (
-    "el portal de Mutual Ser muestra su página de error («Se ha presentado un problema, "
-    "Intente nuevamente en un momento»). Entre por el menú a «Consultar cuentas médicas "
-    "glosadas», abra la factura y vuelva a correr el robot: si la encuentra abierta, "
-    "sigue desde ahí."
+    "el portal de Mutual Ser muestra su página de error («Codigo del Evento 20000051»). "
+    "Es su cortafuegos, que marcó este Chrome como robot, y recargar no sirve. Cierre "
+    "todos los Chrome y ábralo con tools\\ABRIR_CHROME_ZONASER.cmd (perfil limpio). Entre "
+    "por el menú a «Consultar cuentas médicas glosadas», abra la factura y vuelva a correr "
+    "el robot: si la encuentra abierta, sigue desde ahí."
+)
+
+# 06-11-2026: sin --cdp el robot abría un Chromium oculto («HeadlessChrome»), y el
+# cortafuegos FortiWeb de Zona Ser bloquea esa huella como robot conocido (la página
+# de error del «Codigo del Evento 20000051»; en la documentación de Fortinet, el
+# 20000051 es «Known Bots Detection»). Con el Chrome del auditor (--cdp) no pasa.
+_MENSAJE_SIN_CDP = (
+    "Sin «Chrome del auditor ya abierto» el robot abriría un navegador automático oculto, "
+    "y el cortafuegos de Zona Ser lo bloquea como robot («Codigo del Evento 20000051»). "
+    "Abra Chrome con tools\\ABRIR_CHROME_ZONASER.cmd (doble clic, sesión normal), entre a "
+    "Zona Ser en esa ventana y corra el robot con --cdp http://127.0.0.1:9222."
 )
 
 
@@ -1759,6 +1778,9 @@ def main() -> int:
     args = parser.parse_args()
 
     setup_logging(args.log)
+    if not args.cdp and not args.con_cabeza:
+        logger.error(_MENSAJE_SIN_CDP)
+        return 2
     _exigir_playwright()
     # En modo --cdp el login lo hace el usuario en su Chrome: no hacen falta credenciales.
     user, password = ("", "") if args.cdp else cargar_credenciales()

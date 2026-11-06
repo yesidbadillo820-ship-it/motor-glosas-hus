@@ -418,11 +418,18 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             _c("facturas", "…o varias, separadas por coma", bandera="--facturas"),
             _c("lista", "…o una lista TXT", "archivo", "--lista"),
             _c("todas", "…o todas las del Excel", "casilla", "--todas"),
+            # 06-11-2026: obligatorio. Sin él, el robot abría un Chrome automático
+            # oculto y el cortafuegos de Zona Ser lo bloquea como robot (la página de
+            # error del «Codigo del Evento 20000051»).
             _c(
                 "cdp",
                 "Chrome del auditor ya abierto (CDP)",
                 bandera="--cdp",
-                ayuda="Ej. http://127.0.0.1:9222 — evita el reCAPTCHA.",
+                obligatorio=True,
+                sugerido="http://127.0.0.1:9222",
+                ayuda="Abra antes Chrome con tools\\ABRIR_CHROME_ZONASER.cmd (doble clic) y "
+                "entre a Zona Ser en esa ventana. Sin esto, el cortafuegos de Mutual Ser "
+                "bloquea al robot.",
             ),
             _c("storage_state", "Archivo de la sesión guardada", "archivo", "--storage-state"),
             _c(
@@ -450,9 +457,10 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         limite_minutos=180,
         riesgo=(
             "PILOTO OBLIGATORIO: primero una factura con «máximo de ítems» 1 y SIN «ENVIAR», "
-            "y mirarla en el portal. MUTUAL SER pide reCAPTCHA: abra su Chrome con "
-            "--remote-debugging-port=9222, entre al portal a mano y escriba "
-            "http://127.0.0.1:9222 en «Chrome del auditor ya abierto»."
+            "y mirarla en el portal. Antes, doble clic en tools\\ABRIR_CHROME_ZONASER.cmd: "
+            "abre un solo Chrome limpio con el puerto del robot. En esa ventana se entra a "
+            "Zona Ser a mano (reCAPTCHA) y se abre la lista por el menú, sin recargarla: "
+            "el cortafuegos de Mutual Ser bloquea como robot a quien la recarga."
         ),
     ),
     _b(
