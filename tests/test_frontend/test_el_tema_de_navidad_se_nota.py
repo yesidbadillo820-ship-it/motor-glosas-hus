@@ -1431,3 +1431,129 @@ def test_en_el_navegador_la_entrada_baja_o_de_computador_sin_paisaje_al_pie(en_l
     grande = en_la_cabecera["entrada"]["1440x900"]
     assert grande["pie"] is None and grande["heroe"], "en el computador va en el panel"
     assert grande["clics"] == [True, True, True]
+
+
+# ─── El menú de la página nueva (v2) ───────────────────────────────────────
+# 06-11-2026. Yesid, con la foto del menú de la v2: «ESTA ZONA TAMBIEN ME
+# GUSTARIA QUE FUERA PARTE DEL TEMA LA VEO ASI COMO MUY PALIDA». La v2 no tiene
+# el renglón «Navegación» de la página de siempre, donde cuelgan la esfera y la
+# nieve del menú: le quedaba solo el azul de la noche.
+V2_HTML = (STATIC / "v2.html").read_text(encoding="utf-8")
+V2_CSS = (STATIC / "v2" / "v2.css").read_text(encoding="utf-8")
+MENU_V2 = f"{DISFRAZ} .pagina-v2 .sidebar-nav"
+
+
+def _svg_de(valor: str) -> str:
+    return re.search(r'url\("data:image/svg\+xml;utf8,(<svg.*?</svg>)"\)', valor).group(1)
+
+
+def test_la_v2_trae_la_hoja_y_el_menu_que_se_disfraza():
+    assert '<link rel="stylesheet" href="/static/tema-navidad.css"/>' in V2_HTML
+    assert '<body class="pagina-v2">' in V2_HTML
+    for clase in ("sidebar-nav", "sn-norma", "sn-lista", "sn-mas", "sn-pie", "sn-pie-caja"):
+        assert re.search(rf'class="(?:[^"]* )?{clase}(?: [^"]*)?"', V2_HTML), clase
+
+
+def test_el_menu_de_la_v2_lleva_el_cielo_con_los_copos_de_la_pagina():
+    # Los dibujos llevan «;» adentro (data:image/svg+xml;utf8): se leen del texto.
+    fondo = _cuerpo(MENU_V2)
+    assert "linear-gradient(180deg, var(--nv-noche) 0%, var(--nv-noche-honda) 100%);" in fondo, (
+        "debajo de los copos sigue la noche del menú"
+    )
+    copo = "M12 12L12 2M12 6L9.9 3.9M12 6L14.1 3.9M12 12L20.7 7"
+    assert copo in fondo and copo in _cuerpo(f"{DISFRAZ} body::before"), "los mismos copos"
+    assert fondo.count(copo) == 5
+
+
+def test_el_bosque_de_la_entrada_va_al_pie_del_menu_sin_tapar_nada():
+    """Es el paisaje de la entrada, recortado al ancho del menú. Va fijo en el pie,
+    encima de la caja de SINAC: en la lista no se vería cuando baja con su barra."""
+    assert not [s for r in _reglas() for s in r.get("selectores", []) if ".sn-lista::after" in s], (
+        "el bosque no va dentro de la lista"
+    )
+    pie = _cuerpo(f"{MENU_V2} .sn-pie")
+    bosque = _svg_de(pie)
+    entrada = _svg_de(_cuerpo(f"{DISFRAZ} #login-screen").split("--nv-paisaje-dia:")[0])
+    piezas = re.findall(r"<(?:path|rect|polygon|circle)[^>]*/>", bosque)
+    assert len(piezas) >= 30 and all(p in entrada for p in piezas), "las piezas de la entrada"
+    _, y0, ancho, alto = (
+        float(n) for n in re.search(r"viewBox='([^']+)'", bosque).group(1).split()
+    )
+    escala = float(re.search(r"--ancho-menu: (\d+)px;", V2_CSS).group(1)) / ancho
+    # Ningún pino queda cortado por el borde derecho.
+    for punta in re.findall(r"<path d='M([\d.]+) [\d.]+L", bosque):
+        assert float(punta) + 45 < ancho or float(punta) - 45 > ancho, punta
+    nieve = re.search(r"<path d='(M0 210[^']*)'", bosque).group(1)
+    pinos = re.findall(r"<path d='M[\d.]+ [\d.]+L([^']+)Z'", bosque)
+    abajo_pinos = max(float(y) for p in pinos for y in re.findall(r"[\d.]+ ([\d.]+)", p))
+    abajo_regalos = max(
+        float(y) + float(h)
+        for y, h in re.findall(
+            r"<rect x='[\d.]+' y='([\d.]+)' width='[\d.]+' height='([\d.]+)' rx", bosque
+        )
+    )
+    tope_nieve = max(_alto_de_la_nieve(nieve, x) for x in range(0, int(ancho) + 1, 5))
+    px = lambda y: (y - y0) * escala  # noqa: E731
+    blanco = float(re.search(r"transparent (\d+)px, #ffffff \1px", pie).group(1))
+    caja = float(_regla(f"{MENU_V2} .sn-pie")["padding-top"].removesuffix("px"))
+    assert px(tope_nieve) <= blanco <= px(y0 + alto), (
+        "la nieve del bosque sigue en el pie, sin raya"
+    )
+    assert max(px(abajo_pinos), px(abajo_regalos)) < caja, (
+        "la caja de SINAC no tapa pinos ni regalos"
+    )
+    assert caja < px(y0 + alto), "la caja se apoya en la nieve"
+
+
+def test_el_letrero_de_la_norma_lleva_nieve_y_la_opcion_elegida_va_en_cinta_roja():
+    assert _regla(f"{MENU_V2} .sn-norma::before")["pointer-events"] == "none"
+    assert "fill='%23FFFFFF'" in _cuerpo(f"{MENU_V2} .sn-norma::before")
+    elegida = _regla(f"{MENU_V2} .sn-item.active")
+    assert "overflow" not in elegida, "con overflow la cinta se aplasta cuando falta espacio"
+    assert re.findall(r"var\((--nv-rojo[a-z-]*)\)", elegida["background"]) == [
+        "--nv-rojo",
+        "--nv-rojo-hondo",
+    ]
+    baston = _regla(f"{MENU_V2} .sn-item.active::before")
+    assert baston["background"].startswith("repeating-linear-gradient(-45deg, #ffffff 0 4px")
+    assert _regla(f"{MENU_V2} .sn-ico")["color"] == "var(--nv-oro-suave)"
+
+
+def _pares_del_menu_v2() -> list[tuple[str, str, str]]:
+    raiz = _root(HTML, ":root{")
+    c = {k: v for k, v in _regla(DISFRAZ).items() if k.startswith("--")}
+    menu_decl = _regla(f"{DISFRAZ} .sidebar-nav")
+    menu = {k: _color(v, menu_decl, c, raiz) for k, v in menu_decl.items() if k.startswith("--")}
+    c = {k: _color(v, c, raiz) for k, v in c.items()}
+    fondo = _cuerpo(MENU_V2)
+    dibujos = re.findall(
+        r"(?:stroke|fill)='%23([0-9A-F]{6})' (?:stroke|fill)-opacity='([\d.]+)'", fondo
+    )
+    assert len(dibujos) == 3, dibujos
+    pares = []
+    for noche in ("--nv-noche", "--nv-noche-honda"):
+        for hexa, op in dibujos:
+            debajo = _mezcla(f"#{hexa}", float(op), c[noche])
+            for t in ("--text", "--text2", "--text3", "--text4"):
+                pares.append((f"{t} sobre el dibujo #{hexa} al {op} ({noche})", menu[t], debajo))
+        par_norma = _mezcla("#ffffff", 0.08, c[noche])
+        pares.append((f"letrero de la norma ({noche})", menu["--text"], par_norma))
+        verde = _mezcla(c["--nv-verde-claro"], 0.16, c[noche])
+        pares.append((f"cuántas en «Más herramientas» ({noche})", c["--nv-verde-claro"], verde))
+    for v in ("--nv-rojo", "--nv-rojo-hondo"):
+        pares.append((f"opción elegida: blanco sobre {v}", "#ffffff", c[v]))
+        pares.append(
+            (f"cifra en la opción elegida ({v})", "#ffffff", _mezcla("#ffffff", 0.12, c[v]))
+        )
+    pares.append(("vencidas: blanco sobre el rojo", "#ffffff", c["--nv-rojo-vivo"]))
+    pares.append(("pie: letra en la caja de SINAC", menu["--text2"], menu["--bg-card"]))
+    return pares
+
+
+@pytest.mark.parametrize(
+    "nombre,letra,fondo", _pares_del_menu_v2(), ids=lambda x: x if " " in str(x) else ""
+)
+def test_la_letra_del_menu_de_la_v2_se_lee(nombre, letra, fondo):
+    assert _contraste(letra, fondo) >= 4.5, (
+        f"{nombre}: {letra} sobre {fondo} da {_contraste(letra, fondo):.2f} (mínimo 4,5)"
+    )

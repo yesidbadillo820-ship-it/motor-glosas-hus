@@ -2972,6 +2972,23 @@ preguntarle a los PDF (MP-09).
 
     → *Sin preguntar:* así. *(06-11-2026 · chat de ese día ·
     `bitacora/2026-11-06_1026_tema-de-navidad-noche-azul.md`)*
+  - **Yesid, 06-11-2026, por la tarde: el menú de la página nueva también va
+    con el tema.** Mandó la foto del menú de la v2: «ESTA ZONA TAMBIEN ME
+    GUSTARIA QUE FUERA PARTE DEL TEMA LA VEO ASI COMO MUY PALIDA». El menú de
+    la v2 de cualquier tema de temporada se disfraza como el resto: no se deja
+    solo con el color.
+    - *Lo propuso Claude, con los dibujos que ya tiene el tema (falta su visto
+      bueno):*
+      - el cielo del menú con los copos de la página y estrellitas doradas;
+      - al pie, el bosque nevado de la entrada, fijo encima de la caja de
+        SINAC, que queda sobre la nieve;
+      - nieve sobre el letrero «Res. 2284/2023 · vigente»;
+      - los dibujos de cada opción en dorado;
+      - la opción elegida en cinta roja, con su franja de bastón de caramelo;
+      - las vencidas en rojo, y un copo en la raya de «Más herramientas».
+
+    → *Sin preguntar:* el menú de la v2 entra en el tema. *(06-11-2026 · chat
+    de ese día · `bitacora/2026-11-06_1026_tema-de-navidad-noche-azul.md`)*
 
 - **MP-13 · «Analizar glosa» también nombra el soporte con su archivo y su
   página, como el bot del lote del Dispensario (P-117).** Claude le explicó que
