@@ -32,8 +32,8 @@ from app.core.config import get_settings
 from app.core.tz import a_utc
 from app.database import get_db
 from app.models.db import AgentePCRecord, TrabajoBotRecord, UsuarioRecord
-from app.repositories.audit_repository import AuditRepository
-from app.services import bots_hus
+from app.core.logging_utils import logger
+from app.services import bots_hus, cola_bots, envios_factura
 
 router = APIRouter(prefix="/bots", tags=["bots"])
 
@@ -100,20 +100,21 @@ def _trabajo_dict(t: TrabajoBotRecord) -> dict:
     }
 
 
-def _auditar(db, usuario, rol, accion, trabajo, detalle=""):
+# Vive en `app/services/cola_bots.py` (06-11-2026): «Subir Excel» también encola.
+_auditar = cola_bots.auditar
+
+
+def _gancho(nombre: str, funcion, *args) -> None:
+    """Lo que anota el estado de cada factura (`envios_factura`) nunca tumba la
+    cola: si falla, se dice en el registro del motor y la cola sigue."""
     try:
-        AuditRepository(db).registrar(
-            usuario_email=usuario,
-            usuario_rol=rol,
-            accion=accion,
-            tabla="trabajos_bot",
-            registro_id=trabajo.id,
-            campo=trabajo.bot_id,
-            detalle=detalle[:1900],
-        )
-        db.commit()
-    except Exception:
-        pass
+        funcion(*args)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[BOTS] No se pudo anotar el estado por factura ({nombre}): {e}")
+        try:
+            args[0].rollback()
+        except Exception:
+            pass
 
 
 def _estadisticas(trabajos: list[TrabajoBotRecord]) -> dict:
@@ -427,6 +428,7 @@ def finalizar_trabajo(
     t.error = (body.error or "")[:4000] or None
     t.progreso = "Terminado" if body.exito else "Falló"
     db.commit()
+    _gancho("al terminar", envios_factura.al_terminar, db, t, body.registro)
     _auditar(
         db,
         f"agente@{t.equipo or 'pc'}",
@@ -517,32 +519,17 @@ def ejecutar_bot(
         }
 
     try:
-        bots_hus.armar_argumentos(b, data.parametros)
+        t = cola_bots.encolar(db, b, data.parametros, current_user)
     except bots_hus.ParametrosInvalidos as e:
         # Se dice aquí, al pedirlo, y no una hora después desde el PC.
         raise HTTPException(422, str(e))
-    parametros_json = json.dumps(data.parametros, ensure_ascii=False)
-    if len(parametros_json) > 4000:
-        raise HTTPException(422, "Los datos del formulario son demasiado largos.")
-
-    t = TrabajoBotRecord(
-        bot_id=b.id,
-        parametros=parametros_json,
-        pedido_por=current_user.email,
-        progreso="En cola",
-    )
-    db.add(t)
-    db.commit()
-    db.refresh(t)
-    _auditar(
-        db,
-        current_user.email,
-        current_user.rol,
-        "BOT_ENCOLADO",
-        t,
-        json.dumps({"bot": b.nombre, "parametros": data.parametros}, ensure_ascii=False),
-    )
+    _gancho("al encolar", _anotar_al_encolar, db, t, data.parametros, current_user)
     return {"encolado": True, "trabajo_id": t.id, "bot": b.nombre}
+
+
+def _anotar_al_encolar(db, t, parametros, usuario) -> None:
+    if envios_factura.al_encolar(db, t, parametros, usuario):
+        db.commit()
 
 
 @router.post("/{bot_id}/cancelar")
@@ -572,6 +559,8 @@ def cancelar_bot(
         t.progreso = "Cancelado"
         _auditar(db, current_user.email, current_user.rol, "BOT_CANCELADO", t)
     db.commit()
+    for t in abiertos:
+        _gancho("al cancelar", envios_factura.al_cancelar, db, t)
     return {"ok": True, "cancelados": len(abiertos)}
 
 
@@ -606,6 +595,14 @@ def reintentar_bot(
     db.commit()
     db.refresh(t)
     _auditar(db, current_user.email, current_user.rol, "BOT_REINTENTADO", t, f"origen #{ultimo.id}")
+    _gancho(
+        "al reintentar",
+        _anotar_al_encolar,
+        db,
+        t,
+        json.loads(ultimo.parametros or "{}"),
+        current_user,
+    )
     return {"ok": True, "trabajo_id": t.id, "reintenta_a": ultimo.id}
 
 

@@ -363,7 +363,31 @@ cuando sale.
   Excel;
 - deja el detalle en `revision_mutualser.csv`, junto al reporte;
 - con el MASIVO de DGH como Excel, dice también por código si DGH y el portal
-  cuadran.
+  cuadran **en valor**. Desde el 06-11-2026 el número de renglones no cuenta como
+  diferencia: con la HUS554729, el portal traía 49 glosas y DGH 67 renglones por
+  el mismo $7.883.928, porque DGH parte en más renglones algunos conceptos. Eso
+  se dice aparte («mismo valor en distinto número de renglones»).
+
+**Desde «Subir Excel», factura por factura (06-11-2026, entrega 2).** Lo pidió Yesid:
+«Cargar archivos. Seleccionar facturas. Ejecutar la revisión previa… Solicitar
+autorización. Ejecutar el envío autorizado. Guardar evidencia. Generar reporte
+final». Detalle en `docs/ENTRADA_UNICA.md`. Lo que cambió en el robot:
+- **`--proceso N`** (solo con `--revisar`): en vez de `--excel`, el robot baja del
+  motor el libro de Cartera que se subió en «Subir Excel» y lee su hoja I (el
+  export de DGH). La hoja D, de devoluciones, no la toma. Ese libro no trae los
+  textos, así que con él solo se revisa: la factura queda «En revisión, faltan
+  los textos».
+- **Al terminar, le dice al motor cómo quedó cada factura**, en uno de los 9
+  estados que pidió Yesid, con su explicación y lo que encontró, en la estructura
+  común del buzón (`resultado_para_el_motor`, `informar_al_motor`). Va directo al
+  motor, con la llave del agente, y además deja la línea `RESULTADO_BOT {…}` en el
+  registro, por si la llamada no llegó. Desde la consola no hay motor y no hace
+  nada de eso.
+- **La evidencia del envío** (el PDF del aviso) se sube también al motor
+  (`subir_evidencia`); la del PC queda siempre.
+- **Lo que no cambió:** el robot solo da OK después de ver el aviso «Respuesta de
+  glosa enviada» y guardar su foto. «Enviar sin Nota de Ajuste» sigue siendo de
+  una sola factura (`--solo`), y queda con el usuario de Windows y la hora.
 
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.

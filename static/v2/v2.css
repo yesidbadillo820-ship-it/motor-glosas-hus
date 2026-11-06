@@ -1087,3 +1087,22 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 }
 /* Las cinco cifras del proceso caben en una fila en una pantalla ancha. */
 .eu-cifras { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+/* MUTUAL SER, factura por factura (entrega 2, 06-11-2026). */
+.eu-robot-nota { margin: 0 0 10px; font-size: .86rem; color: var(--text2); line-height: 1.45; }
+.eu-robot-nota code { font-family: var(--font-mono); font-size: .8rem; background: var(--bg-subtle); padding: 1px 4px; border-radius: var(--r-sm); }
+.eu-textos { max-width: 760px; }
+.eu-textos input { font-family: var(--font-mono); font-size: .84rem; }
+.eu-envios td:first-child, .eu-envios th:first-child { width: 28px; }
+.eu-en-curso { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: .78rem; color: var(--text3); max-width: 260px; }
+.eu-en-curso .v2-rueda { width: 12px; height: 12px; border-width: 2px; flex: none; }
+.eu-envios-pie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
+.eu-enlace {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--st-azul); text-decoration: underline;
+  cursor: pointer;
+}
+.eu-enlace:disabled { opacity: .6; cursor: wait; }
+.eu-check { margin: 4px 0 8px; line-height: 1.4; align-items: flex-start; }
+.eu-check input { margin-top: 3px; flex: none; }
+.eu-check > span { flex: 1 1 auto; min-width: 0; }
+.eu-nowrap { white-space: nowrap; }
+.eu-autorizo { padding: 8px 10px; border: 1px solid var(--st-ambar-borde); background: var(--st-ambar-fondo); border-radius: var(--r); color: var(--text); }

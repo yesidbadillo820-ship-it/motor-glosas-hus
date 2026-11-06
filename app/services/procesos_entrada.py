@@ -30,6 +30,8 @@ from datetime import date, timedelta
 from io import BytesIO
 from typing import Any, Callable, Iterable, Optional
 
+from pathlib import Path
+
 from sqlalchemy.orm import Session
 
 from app.core.logging_utils import logger
@@ -42,7 +44,7 @@ from app.models.db import (
     ProcesoEntradaRecord,
     SugerenciaRecord,
 )
-from app.services import buzon
+from app.services import bots_hus, buzon, cola_bots, envios_factura
 from app.services.entrada_unica import BOT, REGLAS, analizar_libro
 
 TABLA = "procesos_entrada"
@@ -57,6 +59,37 @@ DECISIONES = {
 
 # Con qué se abre una sesión de base en el hilo. Las pruebas la cambian.
 fabrica_sesion: Optional[Callable[[], Session]] = None
+# Los libros que se guardan en el motor (06-11-2026, entrega 2): el robot de MUTUAL
+# baja el del proceso para la revisión previa. Se guardan los últimos.
+MAX_LIBROS_GUARDADOS = 50
+
+
+def _carpeta_libros() -> Path:
+    return envios_factura.carpeta() / "libros"
+
+
+def _nombre_del_libro(proceso: ProcesoEntradaRecord) -> str:
+    # Con la huella: si la base se reinicia y un número se repite, no se entrega
+    # el libro de otro proceso.
+    return f"{proceso.id}_{proceso.archivo_sha256[:12]}.xlsx"
+
+
+def ruta_del_libro(proceso: ProcesoEntradaRecord) -> Optional[Path]:
+    ruta = _carpeta_libros() / _nombre_del_libro(proceso)
+    return ruta if ruta.is_file() else None
+
+
+def _guardar_libro(proceso: ProcesoEntradaRecord, contenido: bytes) -> None:
+    try:
+        carpeta = _carpeta_libros()
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / _nombre_del_libro(proceso)).write_bytes(contenido)
+        viejos = sorted(carpeta.glob("*.xlsx"), key=lambda f: f.stat().st_mtime, reverse=True)
+        for f in viejos[MAX_LIBROS_GUARDADOS:]:
+            f.unlink(missing_ok=True)
+    except OSError as e:
+        logger.warning(f"[ENTRADA] No se pudo guardar el libro del proceso {proceso.codigo}: {e}")
+
 
 _cerrojo = threading.Lock()
 _corriendo: set[int] = set()
@@ -123,6 +156,7 @@ def crear(
     _evento(db, proceso, "RECIBIDO", detalle)
     db.commit()
     db.refresh(proceso)
+    _guardar_libro(proceso, contenido)
     return proceso
 
 
@@ -426,12 +460,258 @@ def registrar_decision(
     db.commit()
 
 
+# ── El robot de la entidad, desde el proceso (06-11-2026, entrega 2) ─────────
+# Yesid: desde «Subir Excel», «Cargar archivos. Seleccionar facturas. Ejecutar la
+# revisión previa… Solicitar autorización. Ejecutar el envío autorizado. Guardar
+# evidencia». La revisión previa no escribe nada en el portal; el envío es de una
+# factura a la vez y solo con la casilla de autorización marcada (G-47, P-174).
+
+# El Chrome del robot: tools\ABRIR_CHROME_ZONASER.cmd lo abre con este puerto.
+CDP_DEL_ROBOT = "http://127.0.0.1:9222"
+# La carpeta de los PDF de soporte con que se envió la HUS0000554729 el 06-11
+# (bitacora/2026-11-06_1030_mutual-ser-06-11-…). Se sugiere; la pantalla la cambia.
+SOPORTES_SUGERIDOS = r"D:\USUARIO CARTERA\Downloads"
+CODIGO_SUGERIDO = "RE9901"
+MAX_FACTURAS_POR_REVISION = 30
+
+
+class NoSePuede(ValueError):
+    """Lo que se pidió no se puede hacer, y por qué (para la pantalla)."""
+
+
+def _resultado(proceso: ProcesoEntradaRecord) -> dict[str, Any]:
+    try:
+        return json.loads(proceso.resumen_json or "{}") or {}
+    except ValueError:
+        return {}
+
+
+def entidades_con_robot(proceso: ProcesoEntradaRecord) -> list[dict[str, Any]]:
+    """Las entidades del libro con un robot que dice cómo quedó cada factura."""
+    return [
+        e
+        for e in _resultado(proceso).get("entidades") or []
+        if (e.get("canal") or {}).get("bot") in envios_factura.BOTS_CON_ESTADO
+        and e.get("detalle_facturas")
+    ]
+
+
+def _factura_del_proceso(
+    proceso: ProcesoEntradaRecord, factura: str
+) -> Optional[tuple[dict[str, Any], str]]:
+    canonica = envios_factura.factura_canonica(factura)
+    for e in entidades_con_robot(proceso):
+        for f in e["detalle_facturas"]:
+            if envios_factura.factura_canonica(f["factura"]) == canonica:
+                return e, canonica
+    return None
+
+
+def envios(db: Session, proceso: ProcesoEntradaRecord) -> dict[str, Any]:
+    """Las facturas de cada entidad con robot, con su estado de hoy en el portal."""
+    entidades = entidades_con_robot(proceso)
+    facturas = [f["factura"] for e in entidades for f in e["detalle_facturas"]]
+    filas = envios_factura.por_facturas(db, facturas)
+    abiertos = envios_factura.trabajos_abiertos(db, [f.trabajo_id for f in filas.values()])
+    salida = []
+    for e in entidades:
+        lista = []
+        for f in e["detalle_facturas"]:
+            fila = filas.get(envios_factura.factura_canonica(f["factura"]))
+            lista.append({**f, "envio": envios_factura.como_dict(fila, abiertos) if fila else None})
+        salida.append(
+            {
+                "entidad": e["entidad"],
+                "bot": e["canal"]["bot"],
+                "bot_nombre": e["canal"].get("bot_nombre") or e["canal"]["bot"],
+                "facturas": lista,
+            }
+        )
+    return {
+        "entidades": salida,
+        "estados": {k: {"nombre": n, "tono": t} for k, (n, t) in envios_factura.ESTADOS.items()},
+        "libro_guardado": ruta_del_libro(proceso) is not None,
+        "en_curso": any(
+            (f.get("envio") or {}).get("en_curso") for e in salida for f in e["facturas"]
+        ),
+        "sugeridos": {
+            "cdp": CDP_DEL_ROBOT,
+            "soportes": SOPORTES_SUGERIDOS,
+            "codigo": CODIGO_SUGERIDO,
+        },
+    }
+
+
+def _ocupadas(db: Session, facturas: list[str]) -> list[str]:
+    filas = envios_factura.por_facturas(db, facturas)
+    abiertos = envios_factura.trabajos_abiertos(db, [f.trabajo_id for f in filas.values()])
+    return [f for f, fila in filas.items() if fila.en_curso and fila.trabajo_id in abiertos]
+
+
+def _quien(usuario: Any) -> str:
+    return getattr(usuario, "nombre", None) or usuario.email
+
+
+def pedir_revision_previa(
+    db: Session,
+    proceso: ProcesoEntradaRecord,
+    usuario: Any,
+    facturas: list[str],
+    excel: str = "",
+) -> dict[str, Any]:
+    """Encola la revisión previa del robot (lee el portal sin llenar ni enviar)."""
+    if proceso.estado != TERMINADO:
+        raise NoSePuede("La revisión previa se pide cuando el proceso termina.")
+    pedidas: list[str] = []
+    for f in facturas or []:
+        c = envios_factura.factura_canonica(str(f))
+        if c and c not in pedidas:
+            pedidas.append(c)
+    if not pedidas:
+        raise NoSePuede("Escoja al menos una factura.")
+    if len(pedidas) > MAX_FACTURAS_POR_REVISION:
+        raise NoSePuede(
+            f"Son {len(pedidas)} facturas: la revisión previa va de a {MAX_FACTURAS_POR_REVISION} "
+            "como mucho, para que el portal no la corte."
+        )
+    entidades: dict[str, dict[str, Any]] = {}
+    for f in pedidas:
+        hallada = _factura_del_proceso(proceso, f)
+        if hallada is None:
+            raise NoSePuede(f"La {f} no es de una entidad con robot en este libro.")
+        entidades[hallada[0]["entidad"]] = hallada[0]
+    if len(entidades) > 1:
+        raise NoSePuede("Pida la revisión previa de una entidad a la vez.")
+    entidad = next(iter(entidades.values()))
+    excel = (excel or "").strip()
+    if not excel and ruta_del_libro(proceso) is None:
+        raise NoSePuede(
+            "El libro de este proceso ya no está guardado en el motor: súbalo otra vez, o "
+            "escriba la ruta del Excel de los textos."
+        )
+    ocupadas = _ocupadas(db, pedidas)
+    if ocupadas:
+        raise NoSePuede(f"Ya hay un trabajo del robot en curso con {', '.join(ocupadas)}.")
+    parametros: dict[str, Any] = {"revisar": True, "cdp": CDP_DEL_ROBOT}
+    if len(pedidas) == 1:
+        parametros["solo"] = pedidas[0]
+    else:
+        parametros["facturas"] = ",".join(pedidas)
+    if excel:
+        parametros["excel"] = excel
+    else:
+        parametros["proceso"] = proceso.id
+    bot = bots_hus.obtener(entidad["canal"]["bot"])
+    try:
+        trabajo = cola_bots.encolar(
+            db,
+            bot,
+            parametros,
+            usuario,
+            progreso=f"En cola (revisión previa del proceso {proceso.codigo})",
+        )
+    except bots_hus.ParametrosInvalidos as e:
+        raise NoSePuede(str(e)) from e
+    envios_factura.al_encolar(db, trabajo, parametros, usuario, proceso_id=proceso.id)
+    _evento(
+        db,
+        proceso,
+        "REVISION_PREVIA",
+        f"{_quien(usuario)} pidió la revisión previa en el portal de {len(pedidas)} factura(s) de "
+        f"{entidad['entidad']} (trabajo #{trabajo.id}, robot «{bot.nombre}»): {', '.join(pedidas)}. "
+        + (
+            f"Con el Excel de los textos {excel}."
+            if excel
+            else "Con el libro de este proceso, que no trae los textos."
+        ),
+        email=usuario.email,
+        rol=usuario.rol,
+    )
+    db.commit()
+    return {"trabajo_id": trabajo.id, "facturas": pedidas, "bot": bot.nombre}
+
+
+def autorizar_envio(
+    db: Session,
+    proceso: ProcesoEntradaRecord,
+    usuario: Any,
+    *,
+    factura: str,
+    autorizo: bool,
+    excel: str,
+    sin_nota_de_ajuste: bool = False,
+    soportes: str = "",
+    codigo: str = CODIGO_SUGERIDO,
+) -> dict[str, Any]:
+    """Encola el envío de UNA factura, con la autorización de quien lo pide. Queda
+    en el historial del proceso y en el de la factura: quién, cuándo y con qué."""
+    if not autorizo:
+        raise NoSePuede(
+            "Marque «Autorizo el envío»: enviar a la entidad necesita su autorización expresa."
+        )
+    if proceso.estado != TERMINADO:
+        raise NoSePuede("El envío se pide cuando el proceso termina.")
+    hallada = _factura_del_proceso(proceso, factura)
+    if hallada is None:
+        raise NoSePuede(f"La {factura} no es de una entidad con robot en este libro.")
+    entidad, canonica = hallada
+    excel = (excel or "").strip()
+    if not excel:
+        raise NoSePuede(
+            "Escriba la ruta del Excel con los textos de las respuestas, en el PC: el libro de "
+            "Cartera no los trae."
+        )
+    if _ocupadas(db, [canonica]):
+        raise NoSePuede(f"Ya hay un trabajo del robot en curso con {canonica}.")
+    codigo = (codigo or CODIGO_SUGERIDO).strip()[:20]
+    parametros: dict[str, Any] = {
+        "excel": excel,
+        "solo": canonica,
+        "finalizar": True,
+        "cdp": CDP_DEL_ROBOT,
+        "codigo": codigo,
+    }
+    soportes = (soportes or "").strip()
+    if soportes:
+        parametros["soportes"] = soportes
+    if sin_nota_de_ajuste:
+        parametros["sin_nota_de_ajuste"] = True
+    bot = bots_hus.obtener(entidad["canal"]["bot"])
+    try:
+        trabajo = cola_bots.encolar(
+            db, bot, parametros, usuario, progreso=f"En cola (envío autorizado de {canonica})"
+        )
+    except bots_hus.ParametrosInvalidos as e:
+        raise NoSePuede(str(e)) from e
+    envios_factura.al_encolar(db, trabajo, parametros, usuario, proceso_id=proceso.id)
+    nota = (
+        "; si el portal pide la nota de ajuste, «Enviar sin Nota de Ajuste», solo para esta factura"
+        if sin_nota_de_ajuste
+        else "; sin «Enviar sin Nota de Ajuste»: si el portal pide la nota, el robot no la envía"
+    )
+    _evento(
+        db,
+        proceso,
+        "AUTORIZACION_ENVIO",
+        f"{_quien(usuario)} autorizó enviar la {canonica} a {entidad['entidad']} por el portal "
+        f"(trabajo #{trabajo.id}, robot «{bot.nombre}», código {codigo}){nota}. Textos: {excel}. "
+        + (f"Soportes: {soportes}." if soportes else "Sin carpeta de soportes."),
+        email=usuario.email,
+        rol=usuario.rol,
+    )
+    db.commit()
+    return {"trabajo_id": trabajo.id, "factura": canonica, "bot": bot.nombre}
+
+
 # ── El reporte en Excel ────────────────────────────────────────────────────
 
 
-def reporte_xlsx(proceso: ProcesoEntradaRecord) -> bytes:
-    """El reporte del proceso para el auditor: resumen, entidades, incidencias y
-    cada caso con su evidencia (hoja y fila del libro)."""
+def reporte_xlsx(
+    proceso: ProcesoEntradaRecord, envios_del_proceso: Optional[dict[str, Any]] = None
+) -> bytes:
+    """El reporte del proceso para el auditor: resumen, entidades, incidencias,
+    cada caso con su evidencia (hoja y fila del libro) y, si hay entidades con
+    robot, cómo va cada factura en su portal (`envios`)."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
 
@@ -573,6 +853,47 @@ def reporte_xlsx(proceso: ProcesoEntradaRecord) -> bytes:
             ]
         )
         ws.cell(ws.max_row, 5).number_format = plata
+
+    if envios_del_proceso and envios_del_proceso.get("entidades"):
+        ws = wb.create_sheet("ENVIOS")
+        hoja(
+            ws,
+            [
+                "ENTIDAD",
+                "FACTURA",
+                "GLOSAS EN LA LISTA",
+                "VALOR",
+                "VENCE",
+                "ESTADO EN EL PORTAL",
+                "QUÉ PASA",
+                "EVIDENCIA",
+                "AUTORIZÓ EL ENVÍO",
+                "SIN NOTA DE AJUSTE",
+            ],
+            [24, 16, 10, 14, 12, 26, 70, 40, 34, 14],
+        )
+        for e in envios_del_proceso["entidades"]:
+            for f in e["facturas"]:
+                envio = f.get("envio") or {}
+                ws.append(
+                    [
+                        e["entidad"],
+                        f["factura"],
+                        f.get("glosas"),
+                        f.get("valor"),
+                        f.get("vence"),
+                        envio.get("nombre") or "Sin revisar en el portal",
+                        envio.get("explicacion") or "",
+                        ", ".join(envio.get("evidencia") or []),
+                        (
+                            f"{envio.get('autorizado_por')} ({envio.get('autorizado_en')})"
+                            if envio.get("autorizado_por")
+                            else ""
+                        ),
+                        "SÍ" if envio.get("sin_nota_de_ajuste") else "",
+                    ]
+                )
+                ws.cell(ws.max_row, 4).number_format = plata
     salida = BytesIO()
     wb.save(salida)
     return salida.getvalue()

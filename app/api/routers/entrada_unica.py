@@ -6,24 +6,39 @@ GET  /entrada-unica/procesos/{id}            — cómo va, el resultado y el his
 POST /entrada-unica/procesos/{id}/decisiones — anotar una autorización (quién y cuándo)
 GET  /entrada-unica/procesos/{id}/reporte    — el reporte en Excel
 
-La lógica está en `app/services/entrada_unica.py` (la revisión) y
-`app/services/procesos_entrada.py` (el proceso y su historial). La pantalla es
+El robot de la entidad desde el proceso (06-11-2026, entrega 2):
+GET  /entrada-unica/procesos/{id}/envios          — cada factura con su estado en el portal
+POST /entrada-unica/procesos/{id}/revision-previa — encolar la revisión previa (no escribe nada)
+POST /entrada-unica/procesos/{id}/enviar          — encolar el envío autorizado de UNA factura
+GET  /entrada-unica/envios/{id}                   — una factura, con su historia
+GET  /entrada-unica/envios/{id}/evidencia         — el PDF del aviso del portal
+
+Las del agente del PC (con su llave, `X-Agente-Token`), que usa el robot:
+GET  /entrada-unica/agente/procesos/{id}/libro — el libro del proceso
+POST /entrada-unica/agente/evidencias          — el PDF del aviso de un envío
+POST /entrada-unica/agente/resultados          — cómo quedó cada factura de la corrida
+
+La lógica está en `app/services/entrada_unica.py` (la revisión),
+`app/services/procesos_entrada.py` (el proceso y su historial) y
+`app/services/envios_factura.py` (el estado de cada factura). La pantalla es
 `static/v2/v2-entrada.js`.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior
+from app.api.routers.lotes import verificar_token_agente
 from app.database import get_db
-from app.models.db import ProcesoEntradaRecord, UsuarioRecord
-from app.services import procesos_entrada
+from app.models.db import EnvioFacturaRecord, ProcesoEntradaRecord, UsuarioRecord
+from app.services import envios_factura, procesos_entrada
 
 router = APIRouter(prefix="/entrada-unica", tags=["entrada-unica"])
 
@@ -36,6 +51,21 @@ class DecisionIn(BaseModel):
     accion: str = Field(..., description="IMPORTAR_BANDEJA")
     nota: Optional[str] = Field(None, max_length=500)
     datos: Optional[dict[str, Any]] = None
+
+
+class RevisionPreviaIn(BaseModel):
+    facturas: list[str] = Field(..., min_length=1, max_length=200)
+    # Vacío: el robot baja el libro de este proceso (sin los textos).
+    excel: Optional[str] = Field(None, max_length=500)
+
+
+class EnviarIn(BaseModel):
+    factura: str = Field(..., min_length=3, max_length=40)
+    autorizo: bool = False
+    excel: str = Field("", max_length=500)
+    sin_nota_de_ajuste: bool = False
+    soportes: Optional[str] = Field(None, max_length=500)
+    codigo: Optional[str] = Field(None, max_length=20)
 
 
 def _proceso(db: Session, proceso_id: int, usuario: UsuarioRecord) -> ProcesoEntradaRecord:
@@ -119,7 +149,158 @@ def bajar_reporte(
     if p.estado != procesos_entrada.TERMINADO:
         raise HTTPException(409, "El reporte sale cuando el proceso termina.")
     return Response(
-        content=procesos_entrada.reporte_xlsx(p),
+        content=procesos_entrada.reporte_xlsx(p, procesos_entrada.envios(db, p)),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="REPORTE {p.codigo}.xlsx"'},
     )
+
+
+# ── El robot de la entidad, desde el proceso (entrega 2) ───────────────────
+
+
+@router.get("/procesos/{proceso_id}/envios")
+def envios_del_proceso(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return procesos_entrada.envios(db, _proceso(db, proceso_id, usuario))
+
+
+@router.post("/procesos/{proceso_id}/revision-previa", status_code=202)
+def pedir_revision_previa(
+    proceso_id: int,
+    body: RevisionPreviaIn,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    p = _proceso(db, proceso_id, usuario)
+    try:
+        hecho = procesos_entrada.pedir_revision_previa(
+            db, p, usuario, body.facturas, body.excel or ""
+        )
+    except procesos_entrada.NoSePuede as e:
+        raise HTTPException(422, str(e))
+    return {**hecho, **procesos_entrada.envios(db, p)}
+
+
+@router.post("/procesos/{proceso_id}/enviar", status_code=202)
+def autorizar_envio(
+    proceso_id: int,
+    body: EnviarIn,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    p = _proceso(db, proceso_id, usuario)
+    try:
+        hecho = procesos_entrada.autorizar_envio(
+            db,
+            p,
+            usuario,
+            factura=body.factura,
+            autorizo=body.autorizo,
+            excel=body.excel,
+            sin_nota_de_ajuste=body.sin_nota_de_ajuste,
+            soportes=body.soportes or "",
+            codigo=body.codigo or procesos_entrada.CODIGO_SUGERIDO,
+        )
+    except procesos_entrada.NoSePuede as e:
+        raise HTTPException(422, str(e))
+    return {**hecho, **procesos_entrada.envios(db, p)}
+
+
+def _envio(db: Session, envio_id: int) -> EnvioFacturaRecord:
+    fila = db.get(EnvioFacturaRecord, envio_id)
+    if fila is None:
+        raise HTTPException(404, "Esa factura no tiene envíos anotados.")
+    return fila
+
+
+@router.get("/envios/{envio_id}")
+def ver_envio(
+    envio_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    fila = _envio(db, envio_id)
+    abiertos = envios_factura.trabajos_abiertos(db, [fila.trabajo_id])
+    return {
+        **envios_factura.como_dict(fila, abiertos),
+        "historial": envios_factura.historial(db, fila),
+    }
+
+
+@router.get("/envios/{envio_id}/evidencia")
+def bajar_evidencia(
+    envio_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    fila = _envio(db, envio_id)
+    ruta = Path(fila.evidencia_archivo) if fila.evidencia_archivo else None
+    if ruta is None or not ruta.is_file():
+        raise HTTPException(
+            404,
+            "La evidencia de esa factura no está en el motor: búsquela en el PC, en la carpeta "
+            "EVIDENCIA del día.",
+        )
+    return FileResponse(
+        ruta, media_type="application/pdf", filename=f"{fila.factura}_aviso_del_portal.pdf"
+    )
+
+
+# ── Lo que usa el robot, con la llave del agente ───────────────────────────
+
+
+@router.get("/agente/procesos/{proceso_id}/libro")
+def libro_para_el_robot(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    p = db.get(ProcesoEntradaRecord, proceso_id)
+    ruta = procesos_entrada.ruta_del_libro(p) if p is not None else None
+    if ruta is None:
+        raise HTTPException(404, "El libro de ese proceso no está guardado en el motor.")
+    return FileResponse(
+        ruta,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename=f"{p.codigo}.xlsx",
+    )
+
+
+@router.post("/agente/evidencias")
+async def evidencia_del_robot(
+    factura: str = Form(..., max_length=40),
+    archivo: UploadFile = File(...),
+    bot: str = Form("mutual-responder", max_length=80),
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    contenido = await archivo.read(envios_factura.MAX_EVIDENCIA_BYTES + 1)
+    try:
+        fila = envios_factura.guardar_evidencia(
+            db,
+            factura=factura,
+            nombre=archivo.filename or "evidencia.pdf",
+            contenido=contenido,
+            bot=bot,
+        )
+    except envios_factura.ResultadoInvalido as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return {"ok": True, "factura": fila.factura}
+
+
+@router.post("/agente/resultados")
+def resultado_del_robot(
+    payload: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    try:
+        hecho = envios_factura.aplicar_resultado(db, payload)
+    except envios_factura.ResultadoInvalido as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return {"ok": True, **hecho}

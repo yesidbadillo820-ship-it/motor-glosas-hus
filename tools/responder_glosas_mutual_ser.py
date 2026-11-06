@@ -88,12 +88,15 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 import csv
+import json
 import logging
 import os
 import re
 import sys
 import time
 import unicodedata
+import urllib.request
+import uuid
 from pathlib import Path
 
 try:
@@ -213,7 +216,11 @@ COLUMNAS_MASIVO = {
 def _indices_del_excel(encabezados: list[str]) -> dict[str, int]:
     """Qué columna es cada dato: el MASIVO de DGH por su nombre exacto; el Excel del
     extractor (o uno armado a mano), por los alias de `COLUMNAS`."""
-    if COLUMNAS_MASIVO["factura"] in encabezados and COLUMNAS_MASIVO["detalle"] in encabezados:
+    if COLUMNAS_MASIVO["factura"] in encabezados and (
+        COLUMNAS_MASIVO["detalle"] in encabezados or COLUMNAS_MASIVO["cod_glosa"] in encabezados
+    ):
+        # Sin «OBSERVACION» es el export de DGH tal cual (la hoja I del libro de
+        # Cartera): sirve para la revisión previa, que no escribe nada (06-11-2026).
         return {k: encabezados.index(v) for k, v in COLUMNAS_MASIVO.items() if v in encabezados}
     idx: dict[str, int] = {}
     for clave, alias in COLUMNAS.items():
@@ -240,10 +247,15 @@ def _to_int(s) -> int:
     return int(re.sub(r"[^\d]", "", txt) or "0")
 
 
-def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
+def leer_excel_respuestas(ruta: Path, para_revisar: bool = False) -> dict[str, dict]:
     """Devuelve {factura: {"items": [...], "grupos": [...]}} donde cada item es
     {num, cod_glosa, cod_rta, servicio, aceptado, detalle} y cada grupo agrupa los
-    items por (cod_rta, detalle) idénticos (respuesta masiva)."""
+    items por (cod_rta, detalle) idénticos (respuesta masiva).
+
+    06-11-2026, la entrada única: con `para_revisar`, también lee el libro de Cartera
+    (GLOSAS_Y_DEVOLUCIONES) que baja del motor. Busca las hojas con el export de DGH
+    (la I y la R; la D es de devoluciones) y toma los renglones aunque no traigan el
+    texto de la respuesta: la revisión previa no escribe nada."""
     try:
         from openpyxl import load_workbook
     except ImportError:
@@ -264,13 +276,37 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
         )
         sys.exit(2)
     wb = load_workbook(ruta, data_only=True, read_only=True)
-    ws = wb.active
-    filas = ws.iter_rows(values_only=True)
-    encabezados = [_norm_header(str(c)) for c in next(filas)]
+    hojas = [wb.active] + [h for h in wb.worksheets if h is not wb.active]
+    elegidas: list[tuple[object, dict, list]] = []
+    for ws in hojas:
+        filas_hoja = list(ws.iter_rows(values_only=True))
+        if not filas_hoja:
+            continue
+        encabezados = [_norm_header(str(c)) for c in filas_hoja[0]]
+        idx = _indices_del_excel(encabezados)
+        if "factura" not in idx:
+            continue
+        if "detalle" in idx or (para_revisar and "cod_glosa" in idx):
+            codigos = [
+                str(f[idx["cod_glosa"]] or "").strip().upper()
+                for f in filas_hoja[1:]
+                if f and "cod_glosa" in idx and f[idx["cod_glosa"]]
+            ]
+            if codigos and sum(c.startswith("DE") for c in codigos) > len(codigos) / 2:
+                continue  # conceptos de devolución (DE1601…): no son glosas
+            elegidas.append((ws, idx, filas_hoja[1:]))
+            if not para_revisar:
+                break  # para responder, una sola hoja: la del MASIVO
+    if elegidas:
+        idx = elegidas[0][1]
+    else:
+        primera = list(wb.active.iter_rows(values_only=True, max_row=1))
+        encabezados = [_norm_header(str(c)) for c in (primera[0] if primera else [])]
+        idx = _indices_del_excel(encabezados)
 
-    idx = _indices_del_excel(encabezados)
-
-    faltan = [k for k in ("factura", "detalle") if k not in idx]
+    faltan = [k for k in ("factura",) if k not in idx] + (
+        [] if para_revisar or "detalle" in idx else ["detalle"]
+    )
     if faltan:
         sys.stderr.write(
             f"ERROR: el Excel no tiene columnas {faltan}. Encabezados: {encabezados}. "
@@ -280,13 +316,15 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
         sys.exit(2)
 
     por_factura: dict[str, dict] = {}
-    for fila in filas:
+    renglones = [(i, f) for _, i, filas_hoja in elegidas for f in filas_hoja]
+    for idx, fila in renglones:
         if not fila:
             continue
         fac_raw = fila[idx["factura"]] if idx.get("factura") is not None else None
         detalle = fila[idx["detalle"]] if idx.get("detalle") is not None else None
-        if not fac_raw or not detalle:
+        if not fac_raw or (not detalle and not para_revisar):
             continue
+        detalle = detalle or ""
         fac = str(fac_raw).strip().upper()
         item = {
             "num": _to_int(fila[idx["num"]]) if "num" in idx else 0,
@@ -319,7 +357,7 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, dict]:
         # Un código con dos textos distintos queda en `conflictos`: no se adivina.
         por_codigo: dict[str, set[str]] = {}
         for it in datos["items"]:
-            if it["cod_glosa"]:
+            if it["cod_glosa"] and it["detalle"]:
                 por_codigo.setdefault(it["cod_glosa"].upper(), set()).add(it["detalle"])
         datos["textos_por_codigo"] = {
             c: next(iter(t)) for c, t in por_codigo.items() if len(t) == 1
@@ -1247,7 +1285,7 @@ def responder_items(
     encabezados = [_norm_header(h) for h in page.locator("table thead th").all_inner_texts()]
     idx_glosado = encabezados.index("VALOR GLOSADO") if "VALOR GLOSADO" in encabezados else None
     idx_tecno = encabezados.index("TECNOLOGIA") if "TECNOLOGIA" in encabezados else None
-    if not texto_unico and idx_codigo is None:
+    if not texto_unico and idx_codigo is None and revision is None:
         raise RuntimeError(
             "la factura trae un texto por código de glosa y en la tabla no encontré la "
             "columna CÓDIGO DE GLOSA: no se llena nada para no poner un texto equivocado."
@@ -1348,6 +1386,14 @@ def responder_items(
         if pdfs.get("ya tenía"):
             partes.append(f"{pdfs['ya tenía']} ya lo tenían")
         logger.info("  PDF de soporte: " + "; ".join(partes) + ".")
+    _ULTIMO_LLENADO.clear()
+    _ULTIMO_LLENADO.update(
+        {
+            "saltadas": sum(saltadas.values()),
+            "por_codigo": dict(saltadas),
+            "avisos": sorted(avisos_saltadas),
+        }
+    )
     if saltadas:
         cuantas = ", ".join(f"{c}: {k}" for c, k in sorted(saltadas.items()))
         logger.info(
@@ -1691,6 +1737,10 @@ def _ventana_de_la_nota_de_ajuste(page: Page, factura: str, evidencias: Path, au
     # Quién y cuándo, en el registro de la corrida (el trabajo de la página guarda
     # además quién lo pidió desde el motor).
     quien = os.environ.get("USERNAME") or os.environ.get("USER") or "?"
+    _dato(factura)["sin_nota_de_ajuste"] = {
+        "usuario": quien,
+        "hora": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+    }
     logger.info(
         f"  {factura}: el portal pidió la nota de ajuste y se escogió «Enviar sin Nota de "
         f"Ajuste», autorizado con --sin-nota-de-ajuste para esta sola factura (usuario de "
@@ -1772,6 +1822,7 @@ def _evidencia_del_envio(page: Page, factura: str, evidencias: Path, codigo: str
         pie=f"{factura} - respuesta de glosa enviada a MUTUAL SER - código {codigo} - {momento}",
     )
     logger.info(f"  Evidencia del envío: {pdf} (y {png.name})")
+    _dato(factura)["evidencia"] = [str(pdf), str(png)]
     return f"enviada; código {codigo}; evidencia {pdf.name} (y {png.name}, {factura}_pre_envio.png)"
 
 
@@ -1975,8 +2026,11 @@ def revisar_factura(page: Page, factura: str, datos: dict, evidencias: Path) -> 
     if avisos:
         partes.append("aviso del portal: " + "; ".join(avisos))
     partes.append("códigos sin texto en el Excel: " + (", ".join(sin_texto) or "ninguno"))
-    # DGH contra el portal: solo si el Excel trae el valor objetado (el MASIVO de DGH).
-    if any(it.get("objetado") for it in datos["items"]):
+    # DGH contra el portal: solo si el Excel trae el valor objetado (el MASIVO de DGH,
+    # o la hoja I del libro de Cartera: «ListadoConceptos.ValorObjecion»).
+    dif: list[str] = []
+    con_dgh = any(it.get("objetado") for it in datos["items"])
+    if con_dgh:
         dgh: dict[str, list[int]] = {}
         for it in datos["items"]:
             cuenta = dgh.setdefault(it["cod_glosa"] or "?", [0, 0])
@@ -1987,15 +2041,43 @@ def revisar_factura(page: Page, factura: str, datos: dict, evidencias: Path) -> 
             cuenta = portal.setdefault(f["codigo"] or "?", [0, 0])
             cuenta[0] += 1
             cuenta[1] += f["valor_glosado"] or 0
+        # Lo que cuenta es el valor de cada código. El 06-11, con la HUS554729, el
+        # portal traía 49 glosas y DGH 67 renglones por el mismo $7.883.928: DGH parte
+        # en más renglones algunos conceptos. Eso se dice, pero no es una diferencia.
         dif = [
             f"{c}: DGH {dgh.get(c, [0, 0])[0]} (${dgh.get(c, [0, 0])[1]:,}) · portal "
             f"{portal.get(c, [0, 0])[0]} (${portal.get(c, [0, 0])[1]:,})".replace(",", ".")
             for c in sorted(set(dgh) | set(portal))
-            if dgh.get(c) != portal.get(c)
+            if dgh.get(c, [0, 0])[1] != portal.get(c, [0, 0])[1]
         ]
-        partes.append("DGH contra el portal: " + ("; ".join(dif) if dif else "cuadran"))
+        partidos = [
+            f"{c} DGH {dgh[c][0]} · portal {portal[c][0]}"
+            for c in sorted(set(dgh) & set(portal))
+            if dgh[c][1] == portal[c][1] and dgh[c][0] != portal[c][0]
+        ]
+        partes.append("DGH contra el portal: " + ("; ".join(dif) if dif else "cuadran en valor"))
+        if partidos:
+            partes.append(
+                "mismo valor en distinto número de renglones (DGH parte conceptos): "
+                + "; ".join(partidos)
+            )
     reg["estado"] = "REVISADA"
     reg["detalle"] = " · ".join(partes)
+    valor_portal = sum(f["valor_glosado"] or 0 for f in filas)
+    _dato(factura).update(
+        {
+            "glosas": len(filas),
+            "llenables": len(abiertas),
+            "bloqueadas": len(bloqueadas),
+            "sin_texto": sin_texto,
+            "avisos": avisos,
+            "dgh_vs_portal": dif,
+            "con_dgh": con_dgh,
+            "hay_textos": bool(texto_unico or textos),
+            "valor": valor_portal or sum(it.get("objetado") or 0 for it in datos["items"]),
+            "valor_bloqueado": sum(f["valor_glosado"] or 0 for f in bloqueadas),
+        }
+    )
     return {**reg, "filas": filas}
 
 
@@ -2030,6 +2112,7 @@ def procesar_factura(
         return reg
     texto_unico = _recortar(texto_unico, factura) if texto_unico else ""
     textos = {c: _recortar(t, factura) for c, t in textos.items()}
+    _dato(factura)["valor"] = sum(it.get("objetado") or 0 for it in items)
     soporte = _resolver_soporte(soportes_dir, factura)
     if soportes_dir is not None and soporte is None and not solo_finalizar:
         # Se pidió subir los PDF y el de esta factura no está: no se toca, para no
@@ -2058,7 +2141,9 @@ def procesar_factura(
             )
             reg["estado"] = "OK"
             reg["detalle"] = f"{etapa.nombre}; solo-finalizar; {det}"
+            _evidencia_al_motor(factura)
             return reg
+        _ULTIMO_LLENADO.clear()
         hechos, por_codigo = responder_items(
             page,
             etapa,
@@ -2070,6 +2155,7 @@ def procesar_factura(
             lento=lento,
             soporte=soporte,
         )
+        _guardar_llenado(factura, hechos)
         resumen = ", ".join(f"{c}: {n}" for c, n in sorted(por_codigo.items()))
         llenado = f"{etapa.nombre}; {hechos} glosas" + (f" ({resumen})" if resumen else "")
         if finalizar:
@@ -2083,6 +2169,7 @@ def procesar_factura(
             )
             reg["estado"] = "OK"
             reg["detalle"] = f"{llenado}; {det}"
+            _evidencia_al_motor(factura)
         else:
             reg["estado"] = "LLENADO_SIN_ENVIAR"
             reg["detalle"] = (
@@ -2093,6 +2180,8 @@ def procesar_factura(
     except Exception as e:
         reg["estado"] = "ERROR"
         reg["detalle"] = str(e)[:300]
+        if _ULTIMO_LLENADO:
+            _guardar_llenado(factura, _dato(factura).get("llenadas", 0))
         # Evidencia del estado en que quedó la pantalla (clave en corridas masivas).
         with contextlib.suppress(Exception):
             evidencias.mkdir(parents=True, exist_ok=True)
@@ -2102,6 +2191,480 @@ def procesar_factura(
                 page.content()[:400000], encoding="utf-8"
             )
     return reg
+
+
+# ─── El resultado para el motor (06-11-2026) ────────────────────────────────
+# Yesid, 06-11-2026: el sistema debe distinguir «Preparado, En revisión, Pendiente
+# de autorización, En ejecución, Enviado, Enviado parcialmente, Bloqueado por el
+# portal, Error, Pendiente de comprobación», y «No declares enviada una factura sin
+# evidencia verificable». Al final de cada corrida el robot le dice al motor el
+# estado de cada factura y lo que encontró, en la estructura común del buzón
+# (`informar_al_motor`). El motor lo guarda en `app/services/envios_factura.py`.
+# Nada de esto envía ni decide nada: solo cuenta lo que pasó.
+
+ENTIDAD = "MUTUAL SER EPS"
+MARCA_RESULTADO = "RESULTADO_BOT "
+ESTADOS_ENVIO = (
+    "PREPARADA",
+    "EN_REVISION",
+    "PENDIENTE_DE_AUTORIZACION",
+    "EN_EJECUCION",
+    "ENVIADA",
+    "ENVIADA_PARCIALMENTE",
+    "BLOQUEADA_POR_EL_PORTAL",
+    "ERROR",
+    "PENDIENTE_DE_COMPROBACION",
+)
+# Lo que pasó en cada factura de la corrida (lo llenan las funciones de arriba).
+_DATOS: dict[str, dict] = {}
+# Lo que dejó el último llenado (responder_items no sabe de qué factura es).
+_ULTIMO_LLENADO: dict = {}
+
+
+def _dato(factura: str) -> dict:
+    return _DATOS.setdefault(factura, {})
+
+
+def _guardar_llenado(factura: str, llenadas: int) -> None:
+    """Lo que dejó `responder_items` (las glosas que el portal no dejó llenar),
+    en el dato de la factura."""
+    saltadas = int(_ULTIMO_LLENADO.get("saltadas") or 0)
+    _dato(factura).update(
+        {
+            "llenadas": llenadas,
+            "saltadas": saltadas,
+            "bloqueadas": saltadas,
+            "glosas": llenadas + saltadas,
+            "avisos": list(_ULTIMO_LLENADO.get("avisos") or []),
+        }
+    )
+
+
+def _evidencia_al_motor(factura: str) -> None:
+    """Sube al motor el PDF del aviso, si se guardó y si el robot corre desde la
+    página. La del PC queda siempre."""
+    evidencia = _dato(factura).get("evidencia") or []
+    if evidencia:
+        _dato(factura)["evidencia_en_el_motor"] = subir_evidencia(factura, Path(evidencia[0]))
+
+
+# Las reglas del robot para el buzón: (título, tipo, quién la arregla, gravedad, qué hacer).
+REGLAS_ROBOT = {
+    "GLOSAS_BLOQUEADAS": (
+        "Glosas que el portal no deja contestar",
+        "PORTAL",
+        "HUMANA",
+        "MEDIA",
+        "Son de autorización (AU) y el portal las deja «por subsanar por nota de ajuste»: la "
+        "nota la hace facturación, o se autoriza enviar sin ella, factura por factura.",
+    ),
+    "CODIGOS_SIN_TEXTO": (
+        "Códigos de glosa sin texto de respuesta",
+        "DOCUMENTAL",
+        "HUMANA",
+        "ALTA",
+        "Prepare el texto de esos códigos en el Excel de las respuestas: el robot no "
+        "contesta una glosa sin su texto ni le pone el de otro código.",
+    ),
+    "DGH_DISTINTO_DEL_PORTAL": (
+        "DGH y el portal no tienen las mismas glosas",
+        "ARITMETICA",
+        "ARCHIVO",
+        "ALTA",
+        "Cartera registra en DGH las glosas que faltan, o se decide dejarlo así. El motor no "
+        "cambia ninguna cifra.",
+    ),
+    "PIDE_NOTA_DE_AJUSTE": (
+        "El portal pide la nota de ajuste para enviar",
+        "PORTAL",
+        "HUMANA",
+        "ALTA",
+        "Decida, factura por factura, si se envía sin la nota o se espera la de facturación.",
+    ),
+    "SIN_CONFIRMACION_DEL_PORTAL": (
+        "Envíos sin el aviso del portal",
+        "PORTAL",
+        "HUMANA",
+        "ALTA",
+        "Mire la factura en Zona Ser: si quedó enviada, guarde la foto del aviso. No se da por "
+        "enviada sin evidencia.",
+    ),
+    "FACTURA_NO_ENCONTRADA": (
+        "Facturas que no están en la lista de pendientes del portal",
+        "PORTAL",
+        "HUMANA",
+        "MEDIA",
+        "Puede que ya se haya enviado o que no esté pendiente: compruébelo en Zona Ser.",
+    ),
+    "PORTAL_BLOQUEA_AL_ROBOT": (
+        "El cortafuegos de MUTUAL bloqueó al robot",
+        "PORTAL",
+        "HUMANA",
+        "ALTA",
+        "Abra un Chrome limpio con tools\\ABRIR_CHROME_ZONASER.cmd, entre por el menú y vuelva a "
+        "correr la factura.",
+    ),
+    "CHROME_FUERA_DE_LA_LISTA": (
+        "El Chrome del robot no estaba en la lista de facturas",
+        "PORTAL",
+        "HUMANA",
+        "MEDIA",
+        "Entre por el menú a «Consultar cuentas médicas glosadas» en el Chrome del robot y "
+        "vuelva a correr la factura. No se recarga la página: el cortafuegos lo bloquea.",
+    ),
+    "SIN_PDF_DE_SOPORTE": (
+        "Falta el PDF de soporte de la factura",
+        "DOCUMENTAL",
+        "HUMANA",
+        "ALTA",
+        "Deje en la carpeta de soportes el PDF con el número de la factura "
+        "(HUS0000…pdf) y vuelva a correrla.",
+    ),
+    "ENVIO_NO_SE_HABILITA": (
+        "El portal no habilitó el botón de enviar",
+        "PORTAL",
+        "HUMANA",
+        "ALTA",
+        "Al portal le falta algo de alguna glosa (casi siempre el PDF de soporte) o el "
+        "código: mírela en Zona Ser y vuelva a correrla con la carpeta de soportes.",
+    ),
+    "EXCEL_NO_SIRVE_PARA_LA_FACTURA": (
+        "El Excel de los textos no sirve para contestar la factura con seguridad",
+        "DOCUMENTAL",
+        "ARCHIVO",
+        "ALTA",
+        "Corrija el Excel de las respuestas (un texto por código, valor aceptado 0 o un solo "
+        "texto para toda la factura) y vuelva a correrla. El robot no adivina.",
+    ),
+    "ERROR_DEL_ROBOT": (
+        "El robot de MUTUAL falló en una factura",
+        "MOTOR",
+        "CODIGO",
+        "ALTA",
+        "Hay que revisar el robot con el registro de la corrida y la foto del error.",
+    ),
+}
+
+# Lo que dice el robot cuando una factura no termina, y lo que eso quiere decir:
+# (lo que se busca en lo que dijo, el estado, la regla del buzón, la explicación).
+_DESENLACES = (
+    (
+        "pide la nota de ajuste",
+        "PENDIENTE_DE_AUTORIZACION",
+        "PIDE_NOTA_DE_AJUSTE",
+        "El portal pide la nota de ajuste: falta decidir si se envía sin ella (esa "
+        "autorización es por factura).",
+    ),
+    (
+        "no se da por enviada",
+        "PENDIENTE_DE_COMPROBACION",
+        "SIN_CONFIRMACION_DEL_PORTAL",
+        "Se pulsó ENVIAR y el portal no mostró el aviso: hay que mirarla en Zona Ser.",
+    ),
+    (
+        "no deja llenar ninguna glosa",
+        "BLOQUEADA_POR_EL_PORTAL",
+        "GLOSAS_BLOQUEADAS",
+        "El portal no deja llenar ninguna de sus glosas.",
+    ),
+    (
+        "20000051",
+        "BLOQUEADA_POR_EL_PORTAL",
+        "PORTAL_BLOQUEA_AL_ROBOT",
+        "El cortafuegos de MUTUAL bloqueó al robot (su página de error).",
+    ),
+    (
+        "en la lista de facturas del portal",
+        "PENDIENTE_DE_COMPROBACION",
+        "FACTURA_NO_ENCONTRADA",
+        "No está en la lista de pendientes del portal: puede que ya se haya enviado.",
+    ),
+    (
+        "no está en la lista de facturas ni en una factura",
+        "ERROR",
+        "CHROME_FUERA_DE_LA_LISTA",
+        "El Chrome no estaba en la lista de facturas: entre por el menú y vuelva a correrla.",
+    ),
+    (
+        "no trae texto para ese código",
+        "EN_REVISION",
+        "CODIGOS_SIN_TEXTO",
+        "Al Excel le falta el texto de un código de glosa de esta factura: no se envió.",
+    ),
+    (
+        "no está el pdf de soporte",
+        "ERROR",
+        "SIN_PDF_DE_SOPORTE",
+        "Falta el PDF de soporte de la factura: no se tocó.",
+    ),
+    (
+        "siguió deshabilitado",
+        "ERROR",
+        "ENVIO_NO_SE_HABILITA",
+        "El portal no habilitó el botón de enviar: falta algo de alguna glosa.",
+    ),
+    (
+        "se omite",
+        "ERROR",
+        "EXCEL_NO_SIRVE_PARA_LA_FACTURA",
+        "El Excel de los textos no sirve para contestarla con seguridad: no se tocó.",
+    ),
+)
+# Las reglas de cada momento de la corrida: solo se dan por revisadas en una factura
+# si la corrida de esa factura llegó a ese momento (así el buzón no da por verificado
+# lo que no se volvió a mirar).
+_AL_ABRIR = (
+    "FACTURA_NO_ENCONTRADA",
+    "PORTAL_BLOQUEA_AL_ROBOT",
+    "CHROME_FUERA_DE_LA_LISTA",
+    "ERROR_DEL_ROBOT",
+)
+_ANTES_DE_LLENAR = ("SIN_PDF_DE_SOPORTE", "EXCEL_NO_SIRVE_PARA_LA_FACTURA")
+_AL_ENVIAR = ("PIDE_NOTA_DE_AJUSTE", "SIN_CONFIRMACION_DEL_PORTAL", "ENVIO_NO_SE_HABILITA")
+
+
+def estado_envio(estado_robot: str, detalle: str, dato: dict) -> tuple[str, str, str | None]:
+    """De lo que pasó a uno de los 9 estados: (estado, explicación corta, la regla del
+    buzón que lo explica, si la hay)."""
+    if estado_robot == "OK":
+        if dato.get("saltadas"):
+            return (
+                "ENVIADA_PARCIALMENTE",
+                f"Enviada con el aviso del portal; {dato['saltadas']} glosa(s) quedaron sin "
+                "contestar porque el portal no las deja llenar.",
+                None,
+            )
+        return "ENVIADA", "Enviada con el aviso del portal y su evidencia.", None
+    if estado_robot == "LLENADO_SIN_ENVIAR":
+        return (
+            "PREPARADA",
+            "Llena en el portal, sin enviar: falta la autorización para enviarla.",
+            None,
+        )
+    if estado_robot == "REVISADA":
+        if dato.get("glosas") and dato.get("bloqueadas") == dato.get("glosas"):
+            return (
+                "BLOQUEADA_POR_EL_PORTAL",
+                "El portal no deja llenar ninguna de sus glosas.",
+                None,
+            )
+        if not dato.get("hay_textos"):
+            return (
+                "EN_REVISION",
+                f"Revisada: {dato.get('llenables', 0)} glosa(s) se pueden contestar y "
+                f"{dato.get('bloqueadas', 0)} están bloqueadas. Faltan los textos para enviar.",
+                None,
+            )
+        if dato.get("sin_texto"):
+            return (
+                "EN_REVISION",
+                "Faltan los textos de: " + ", ".join(dato["sin_texto"]) + ".",
+                None,
+            )
+        return (
+            "PENDIENTE_DE_AUTORIZACION",
+            "Revisada y lista: falta su autorización para enviarla.",
+            None,
+        )
+    d = (detalle or "").lower()
+    for clave, estado, regla, explicacion in _DESENLACES:
+        if clave in d:
+            return estado, explicacion, regla
+    return "ERROR", (detalle or "")[:300] or "El robot no terminó esta factura.", "ERROR_DEL_ROBOT"
+
+
+def _reglas_revisadas(modo: str, estado_robot: str, regla: str | None, dato: dict) -> list[str]:
+    """Las reglas que de verdad se miraron en esta factura, según hasta dónde llegó."""
+    reglas = list(_AL_ABRIR)
+    leyo_glosas = estado_robot in ("REVISADA", "OK", "LLENADO_SIN_ENVIAR") or "llenadas" in dato
+    if leyo_glosas and modo != "cerrar":
+        reglas.append("GLOSAS_BLOQUEADAS")
+    if modo == "revisar":
+        if estado_robot == "REVISADA" and dato.get("hay_textos"):
+            reglas.append("CODIGOS_SIN_TEXTO")
+        if estado_robot == "REVISADA" and dato.get("con_dgh"):
+            reglas.append("DGH_DISTINTO_DEL_PORTAL")
+    elif modo in ("llenar", "enviar"):
+        reglas += list(_ANTES_DE_LLENAR)
+        if "llenadas" in dato:
+            reglas.append("CODIGOS_SIN_TEXTO")
+    if modo in ("enviar", "cerrar") and (estado_robot == "OK" or regla in _AL_ENVIAR):
+        reglas += list(_AL_ENVIAR)
+    if regla and regla not in reglas:
+        reglas.append(regla)
+    return reglas
+
+
+def resultado_para_el_motor(resultados: list[dict], modo: str) -> dict:
+    """Lo que lee el motor: el estado de cada factura, las reglas que se miraron en
+    ella y los hallazgos, en la estructura común del buzón (regla, título, quién la
+    arregla, gravedad, qué hacer y cada caso con su factura y su evidencia).
+
+    `modo`: revisar, llenar, enviar o cerrar (--solo-finalizar)."""
+    facturas = []
+    casos: dict[str, list[dict]] = {}
+
+    def caso(regla: str, fac: str, detalle: str, evidencia: str, valor: float = 0) -> None:
+        casos.setdefault(regla, []).append(
+            {"factura": fac, "detalle": detalle[:300], "evidencia": evidencia, "valor": valor}
+        )
+
+    for r in resultados:
+        fac = r["factura"]
+        dato = _DATOS.get(fac, {})
+        estado, explicacion, regla = estado_envio(r.get("estado", ""), r.get("detalle", ""), dato)
+        evidencia = dato.get("evidencia") or []
+        bloqueadas = dato.get("bloqueadas", dato.get("saltadas", 0))
+        facturas.append(
+            {
+                "factura": fac,
+                "estado": estado,
+                "estado_robot": r.get("estado", ""),
+                "explicacion": explicacion,
+                "detalle": (r.get("detalle") or "")[:600],
+                "glosas": dato.get("glosas") or r.get("items") or 0,
+                "llenadas": dato.get("llenadas", 0),
+                "bloqueadas": bloqueadas,
+                "valor": dato.get("valor", 0),
+                "evidencia": evidencia,
+                "evidencia_en_el_motor": bool(dato.get("evidencia_en_el_motor")),
+                "sin_nota_de_ajuste": dato.get("sin_nota_de_ajuste"),
+                "regla": regla,
+                "reglas": _reglas_revisadas(modo, r.get("estado", ""), regla, dato),
+            }
+        )
+        prueba = Path(evidencia[0]).name if evidencia else f"Zona Ser, factura {fac}"
+        if bloqueadas and regla != "GLOSAS_BLOQUEADAS":
+            avisos = "; ".join(dato.get("avisos") or [])
+            caso(
+                "GLOSAS_BLOQUEADAS",
+                fac,
+                f"{bloqueadas} glosa(s) bloqueada(s)" + (f": {avisos}" if avisos else "."),
+                prueba,
+                dato.get("valor_bloqueado", 0),
+            )
+        if dato.get("hay_textos") and dato.get("sin_texto"):
+            caso("CODIGOS_SIN_TEXTO", fac, "Sin texto: " + ", ".join(dato["sin_texto"]), prueba)
+        if dato.get("dgh_vs_portal"):
+            caso("DGH_DISTINTO_DEL_PORTAL", fac, "; ".join(dato["dgh_vs_portal"]), prueba)
+        if regla:
+            caso(regla, fac, r.get("detalle") or explicacion, prueba, dato.get("valor", 0))
+    incidencias = []
+    for regla, ocurrencias in casos.items():
+        titulo, tipo, categoria, gravedad, recomendacion = REGLAS_ROBOT[regla]
+        incidencias.append(
+            {
+                "regla": regla,
+                "titulo": titulo,
+                "tipo": tipo,
+                "categoria": categoria,
+                "gravedad": gravedad,
+                "recomendacion": recomendacion,
+                "ocurrencias": [{"entidad": ENTIDAD, "consecutivo": "", **o} for o in ocurrencias],
+            }
+        )
+    return {
+        "bot": "mutual-responder",
+        "version": 1,
+        "entidad": ENTIDAD,
+        "modo": modo,
+        "facturas": facturas,
+        "incidencias": incidencias,
+    }
+
+
+def _motor_y_llave() -> tuple[str, str]:
+    """La dirección del motor y la llave del agente: el agente se las pasa al robot
+    (`agente_bots_hus._entorno`). Desde la consola no las hay."""
+    url = (os.environ.get("MOTOR_URL") or os.environ.get("MOTOR_GLOSAS_URL") or "").rstrip("/")
+    return url, os.environ.get("AGENTE_LOTES_TOKEN") or ""
+
+
+def libro_del_motor(proceso: int, destino: Path) -> Path:
+    """Baja del motor el libro de Cartera que se subió en «Subir Excel» (proceso N)."""
+    url, llave = _motor_y_llave()
+    if not url or not llave:
+        raise RuntimeError(
+            "para usar --proceso el robot tiene que correr desde la página del motor (el "
+            "agente le da la dirección y la llave). Desde la consola, use --excel."
+        )
+    peticion = urllib.request.Request(
+        f"{url}/entrada-unica/agente/procesos/{int(proceso)}/libro",
+        headers={"X-Agente-Token": llave},
+    )
+    with urllib.request.urlopen(peticion, timeout=120) as r:
+        datos = r.read()
+    destino.mkdir(parents=True, exist_ok=True)
+    ruta = destino / f"libro_del_proceso_{int(proceso)}.xlsx"
+    ruta.write_bytes(datos)
+    logger.info(f"Libro del proceso {proceso} bajado del motor: {ruta} ({len(datos):,} bytes)")
+    return ruta
+
+
+def informar_al_motor(resultado: dict) -> bool:
+    """Le dice al motor cómo quedó cada factura (la estructura de
+    `resultado_para_el_motor`). Va directo al motor, porque el registro que el
+    agente devuelve es solo la cola de lo que dijo el robot (18.000 caracteres) y
+    con muchas facturas no cabe. Además deja la línea `RESULTADO_BOT …` en el
+    registro, por si la llamada no llegó. Desde la consola no hace nada."""
+    url, llave = _motor_y_llave()
+    if not url or not llave:
+        return False
+    cuerpo = json.dumps(resultado, ensure_ascii=False)
+    peticion = urllib.request.Request(
+        f"{url}/entrada-unica/agente/resultados",
+        data=cuerpo.encode("utf-8"),
+        method="POST",
+        headers={"X-Agente-Token": llave, "Content-Type": "application/json"},
+    )
+    ok = False
+    try:
+        with urllib.request.urlopen(peticion, timeout=60) as r:
+            ok = 200 <= r.status < 300
+    except Exception as e:  # noqa: BLE001 — queda la línea del registro
+        logger.warning(f"No pude avisarle al motor cómo quedó cada factura ({type(e).__name__}).")
+    if ok:
+        logger.info(f"El motor ya sabe cómo quedó cada factura ({len(resultado['facturas'])}).")
+    print(MARCA_RESULTADO + cuerpo, flush=True)
+    return ok
+
+
+def subir_evidencia(factura: str, pdf: Path) -> bool:
+    """Sube al motor el PDF del aviso del portal, para que la evidencia quede también
+    allá (no solo en el PC). Si no se puede, queda la del PC y se dice."""
+    url, llave = _motor_y_llave()
+    if not url or not llave or not pdf.is_file():
+        return False
+    frontera = uuid.uuid4().hex
+    cuerpo = (
+        (
+            f'--{frontera}\r\nContent-Disposition: form-data; name="factura"\r\n\r\n{factura}\r\n'
+            f'--{frontera}\r\nContent-Disposition: form-data; name="archivo"; filename="{pdf.name}"\r\n'
+            "Content-Type: application/pdf\r\n\r\n"
+        ).encode("utf-8")
+        + pdf.read_bytes()
+        + f"\r\n--{frontera}--\r\n".encode("utf-8")
+    )
+    peticion = urllib.request.Request(
+        f"{url}/entrada-unica/agente/evidencias",
+        data=cuerpo,
+        method="POST",
+        headers={
+            "X-Agente-Token": llave,
+            "Content-Type": f"multipart/form-data; boundary={frontera}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(peticion, timeout=60) as r:
+            ok = 200 <= r.status < 300
+    except Exception as e:  # noqa: BLE001 — la del PC queda; se dice y se sigue
+        logger.warning(
+            f"  No se pudo subir la evidencia al motor ({type(e).__name__}): queda en {pdf}."
+        )
+        return False
+    if ok:
+        logger.info(f"  Evidencia subida al motor: {pdf.name}")
+    return ok
 
 
 # ─── CLI / main ──────────────────────────────────────────────────────────────
@@ -2146,6 +2709,16 @@ def main() -> int:
         help=(
             "Excel de respuestas: el MASIVO de DGH (masivo_tramites_dgh.py) o el de "
             "extraer_respuestas_glosa_mutualser.py."
+        ),
+    )
+    parser.add_argument(
+        "--proceso",
+        type=int,
+        default=None,
+        help=(
+            "En vez de --excel, el libro de Cartera que se subió en «Subir Excel» (el número "
+            "del proceso): el robot lo baja del motor. Solo con --revisar: ese libro no trae "
+            "los textos de las respuestas. Lo llena la página; desde la consola, use --excel."
         ),
     )
     grupo = parser.add_mutually_exclusive_group(required=False)
@@ -2273,8 +2846,13 @@ def main() -> int:
     # En modo --cdp el login lo hace el usuario en su Chrome: no hacen falta credenciales.
     user, password = ("", "") if args.cdp else cargar_credenciales()
 
-    if not args.explorar and not args.excel:
+    if not args.explorar and not (args.excel or args.proceso):
         parser.error("indicá --excel (o usá --explorar para calibrar el portal).")
+    if args.proceso and not args.revisar:
+        parser.error(
+            "--proceso es solo para la revisión previa (--revisar): el libro de Cartera no "
+            "trae los textos. Para llenar o enviar, use --excel con el Excel de los textos."
+        )
     if not args.explorar and not (args.solo or args.facturas or args.lista or args.todas):
         parser.error("elegí qué facturas procesar: --solo / --facturas / --lista / --todas.")
     if args.finalizar and args.max_items:
@@ -2295,7 +2873,16 @@ def main() -> int:
                 explorar(page, args.evidencias)
                 return 0
 
-            por_factura = leer_excel_respuestas(args.excel)
+            _DATOS.clear()
+            if args.proceso:
+                try:
+                    args.excel = libro_del_motor(args.proceso, args.evidencias)
+                except Exception as e:  # noqa: BLE001 — se dice por qué y se para
+                    logger.error(
+                        f"No pude bajar del motor el libro del proceso {args.proceso}: {e}"
+                    )
+                    return 2
+            por_factura = leer_excel_respuestas(args.excel, para_revisar=args.revisar)
             seleccion = _seleccionar_facturas(por_factura, args)
             if not seleccion:
                 logger.warning(
@@ -2394,6 +2981,13 @@ def main() -> int:
                     "está bien, ciérrela: en la tarjeta, «ENVIAR al terminar» "
                     "(en la consola, --finalizar)."
                 )
+            if args.revisar:
+                modo = "revisar"
+            elif args.solo_finalizar:
+                modo = "cerrar"
+            else:
+                modo = "enviar" if args.finalizar else "llenar"
+            informar_al_motor(resultado_para_el_motor(resultados, modo))
             # Al final, para que la tarjeta de la pantalla de Bots muestre el porqué.
             for linea in lineas_finales_de_error(resultados):
                 logger.error(linea)
