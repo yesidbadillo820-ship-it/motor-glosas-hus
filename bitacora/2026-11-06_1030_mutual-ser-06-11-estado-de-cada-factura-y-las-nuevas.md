@@ -142,6 +142,41 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
   confirmar con Sí o No y muestra el aviso. 3 pruebas nuevas.
 - **El primer envío automático** se hace con la HUS0000569939 (2 glosas), como
   piloto.
+- Batería sobre `8a38c6c4`: VERDE, 25.215 pruebas.
+
+**HUS0000569939, corrida #36 (06-11, 11:33): llena y sin enviar.**
+- **El registro:**
+  - «Pantalla al empezar: lista»;
+  - «Detalle de HUS569939 abierto (respuesta inicial)»;
+  - 2 glosas llenadas (TA0201: 1, TA2901: 1);
+  - «PDF de soporte: 2 subidos y comprobados en el portal»;
+  - LLENADO_SIN_ENVIAR, en 0,2 minutos.
+- **Por qué no envió:** la casilla «ENVIAR al terminar» no estaba marcada, y sin
+  ella el robot solo llena. Además, en el PC estaba todavía el robot del #1090,
+  sin la espera del aviso ni el PDF.
+- **Yesid:** «pero no corrio todo no quizo seguir los pasos de las fotos que le
+  pase».
+- **Lo que se encontró al revisar el cierre contra sus fotos:**
+  - en el portal, el código se escoge en dos clics: el botón «CÓDIGO RESPUESTA
+    DE GLOSA GENERAL» se vuelve una lista cerrada, con el aviso «Sr. Prestador
+    por favor seleccione una opción», y hay que abrirla para ver RE9602 y
+    RE9901;
+  - el volcado real de la HUS555612 en edición (05-11) tiene solo ese botón;
+  - la copia falsa del portal en las pruebas mostraba la lista con un solo clic;
+  - el robot pulsaba el botón, esperaba 4 segundos la opción y, como no salía,
+    pulsaba Escape antes de abrir la lista. No se sabe qué hace el portal con
+    Escape: si vuelve a dejar el botón, el robot no encuentra el código.
+- **Se reprodujo:** con la copia del portal en dos clics, y con Escape que la
+  vuelve botón, el robot de antes falla en 4 pruebas. Con la lista que se queda
+  abierta, pasaba.
+- **El arreglo:** el robot hace los mismos pasos que Yesid: botón, abrir la
+  lista y la opción. Si la lista muestra otro código (RE9602), se detiene antes
+  de enviar. Pasa con la lista como «button» y como «combobox», y con Escape o
+  sin él.
+- **La 569939 quedó llena en el portal.** Antes de correrla otra vez con
+  «ENVIAR al terminar», se pulsa VOLVER para que el robot empiece desde la
+  lista, como en las corridas #35 y #36. Desde la factura en edición no se ha
+  probado.
 
 #### PENDIENTE
 
@@ -149,11 +184,11 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
   - el export de SEGUIMIENTO de DGH de las tres nuevas, pegado como el 05-11;
   - si va la 562049;
   - qué se hace con la 513550 (vence hoy);
-  - la corrida de la 554729 con el lanzador, cuando el PR llegue al PC (o a
-    mano, con el libro «PORTAL Y TEXTOS» del 05-11);
   - si la 555612, enviada el 05-11, va también en el GI-33-5679-2026.
-- **La 569939 vence hoy:** son 2 conceptos, que a mano toman unos minutos con
-  el mismo libro.
+- **La 569939 vence hoy.** Está llena en el portal y falta el cierre. Al
+  fusionar el PR: VOLVER en el Chrome, y otra vez el robot con «ENVIAR al
+  terminar». Si el robot no llega al aviso, se cierra a mano (código, ENVIAR,
+  Sí) antes de que termine el día.
 
 #### LO QUE SIGUE
 
@@ -182,3 +217,10 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
   lanzador.
 - `tests/test_tools/test_responder_glosas_mutual_ser.py`: 4 pruebas nuevas.
 - `docs/CONTEXTO_MUTUAL_SER.md` §6b: el cortafuegos y el lanzador.
+- 06-11, tarde, `tools/responder_glosas_mutual_ser.py`:
+  - `_elegir_por_boton` abre la lista del código si la opción no sale en
+    1 segundo (`_la_lista_del_codigo`, `_opcion_del_codigo`);
+  - `_comprobar_el_codigo_elegido` se detiene si la lista queda en otro código.
+- La copia del portal en las pruebas elige el código en dos clics, como el real,
+  y Escape la vuelve botón. 2 pruebas nuevas: el código por botón y lista, y que
+  con otro código no envía.

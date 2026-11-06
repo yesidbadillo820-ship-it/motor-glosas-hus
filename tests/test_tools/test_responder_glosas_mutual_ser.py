@@ -256,9 +256,37 @@ document.getElementById("obs-ok").onclick = () => {
   const ta = document.querySelector("#m-obs textarea");
   fila.obs = ta.value; ta.value = ""; document.getElementById("m-obs").style.display = "none"; revisar();
 };
-document.getElementById("codigo").onclick = () => { document.getElementById("menu").style.display = "block"; };
+// El código como en el portal (fotos de Yesid, 06-11-2026, HUS554729): el botón se
+// vuelve una lista cerrada con el aviso «Sr. Prestador por favor seleccione una
+// opción», y al abrirla muestra RE9602 y RE9901. Con Escape y la lista vacía vuelve a
+// ser botón: no se sabe si el portal lo hace, y es el caso más duro para el robot.
+window.__elige = "";   // la lista queda en este código, se elija el que se elija
+function ponerBoton(sel) {
+  const b = document.createElement("button"); b.id = "codigo";
+  b.textContent = "CÓDIGO RESPUESTA DE GLOSA GENERAL"; b.onclick = ponerLista;
+  document.getElementById("tip").remove(); sel.replaceWith(b);
+}
+function ponerLista() {
+  const sel = document.createElement("div"); sel.id = "sel"; sel.className = "MuiSelect-select";
+  sel.setAttribute("role", "button"); sel.setAttribute("aria-haspopup", "listbox"); sel.tabIndex = 0;
+  sel.style.cssText = "display:inline-block;min-width:220px;min-height:22px";
+  const tip = document.createElement("div"); tip.id = "tip"; tip.setAttribute("role", "tooltip");
+  tip.textContent = "Sr. Prestador por favor seleccione una opción";
+  document.getElementById("codigo").replaceWith(sel); sel.after(tip);
+  sel.onclick = () => { document.getElementById("menu").style.display = "block"; };
+}
+document.getElementById("codigo").onclick = ponerLista;
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  document.getElementById("menu").style.display = "none";
+  const sel = document.getElementById("sel");
+  if (sel && !codigo) ponerBoton(sel);
+});
 document.querySelectorAll("#menu li").forEach((li) => li.onclick = () => {
-  codigo = li.textContent.split(" ")[0]; document.getElementById("menu").style.display = "none"; revisar();
+  const todas = [...document.querySelectorAll("#menu li")];
+  const texto = (window.__elige ? todas.find((x) => x.textContent.startsWith(window.__elige)) : li).textContent;
+  codigo = texto.split(" ")[0]; document.getElementById("menu").style.display = "none";
+  document.getElementById("sel").textContent = texto; revisar();
 });
 function revisar() {
   const listas = glosas.length && glosas.every((g) => g.valor !== null && g.obs && g.soporte);
@@ -738,6 +766,35 @@ def test_si_el_portal_no_confirma_el_envio_no_se_da_por_enviada(pagina, tmp_path
         )
     assert (tmp_path / "evidencias" / "HUS0000555612_sin_confirmacion.png").is_file()
     assert not (tmp_path / "evidencias" / "HUS0000555612_cierre.pdf").exists()
+
+
+def test_el_codigo_se_elige_como_en_el_portal_boton_y_lista(pagina, tmp_path, caplog):
+    """06-11-2026, corrida #36: Yesid pidió que el robot siga los pasos de sus fotos.
+    En el portal el botón se vuelve una lista cerrada, y hay que abrirla para ver
+    RE9901. Antes el robot pulsaba Escape antes de abrirla."""
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        bot.finalizar_factura(
+            pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+        )
+    assert "Código de respuesta elegido con el botón: RE9901" in caplog.text
+    assert json.loads(pagina.evaluate("window.__enviado"))["codigo"] == "RE9901"
+
+
+def test_si_la_lista_queda_en_otro_codigo_no_envia(pagina, tmp_path):
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    pagina.evaluate("window.__elige = 'RE9602'")
+    with pytest.raises(RuntimeError, match="NO en 'RE9901'"):
+        bot.finalizar_factura(
+            pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+        )
+    assert pagina.evaluate("window.__enviado") is None
 
 
 def test_el_pdf_de_la_evidencia_lleva_el_pantallazo_y_su_pie(pagina, tmp_path):

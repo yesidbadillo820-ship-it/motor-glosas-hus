@@ -289,7 +289,10 @@ HUS554729, después de que el robot la llenó):
 - **Desde el 06-11-2026 lo hace el robot**, con «ENVIAR al terminar» marcado.
   Yesid: «la idea es que "Lo que hizo usted" es lo que tu hagas completo y saques
   el pantallazo y luego lo conviertas en pdf». El robot:
-  1. elige el código (RE9901, el de la casilla «Código de respuesta»);
+  1. elige el código (RE9901, el de la casilla «Código de respuesta») como lo
+     hizo Yesid: pulsa el botón «CÓDIGO RESPUESTA DE GLOSA GENERAL», abre la
+     lista que aparece y escoge la opción. Si la lista queda en otro código, se
+     detiene antes de enviar;
   2. pulsa ENVIAR RESPUESTA DE GLOSA y confirma con Sí;
   3. espera hasta 30 segundos el aviso «Respuesta de glosa enviada»;
   4. con el aviso a la vista, guarda `<factura>_cierre.png` y el mismo pantallazo
@@ -298,6 +301,11 @@ HUS554729, después de que el robot la llenó):
   - Si el aviso no sale, la factura queda en ERROR, con la foto
     `<factura>_sin_confirmacion.png`, y no se da por enviada.
   - ACEPTAR GLOSA TOTAL no se toca nunca.
+  - **Si una corrida anterior la dejó llena sin enviar**, antes de volverla a
+    correr se pulsa VOLVER en el Chrome, para que el robot empiece desde la
+    lista, como en las corridas que ya funcionaron (#35 y #36). Lo que pasa si
+    se arranca desde la factura en edición, pulsando otra vez RESPONDER GLOSA,
+    no se ha visto en el portal.
 
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.

@@ -1263,10 +1263,65 @@ def subsanar_items(
     return hechos
 
 
-def _elegir_por_boton(page: Page, etapa: Etapa, rx: re.Pattern) -> bool:
+# La lista en que se vuelve el botón del código en el portal real (06-11-2026).
+_LISTA_DEL_CODIGO = "[role=combobox], [aria-haspopup=listbox], .MuiSelect-select"
+
+
+def _opcion_del_codigo(page: Page, rx: re.Pattern):
+    """La opción del código que se ve en la lista abierta, o None."""
+    for cand in (
+        page.get_by_role("option", name=rx),
+        page.get_by_role("menuitem", name=rx),
+        page.get_by_role("radio", name=rx),
+        page.locator("li", has_text=rx),
+        page.locator("label", has_text=rx),
+    ):
+        el = _visible(cand)
+        if el is not None:
+            return el
+    return None
+
+
+def _la_lista_del_codigo(page: Page):
+    """La lista del código que se ve; si hay varias, la última (va al pie, junto a
+    ACEPTAR GLOSA TOTAL). None si no se ve ninguna."""
+    loc = page.locator(_LISTA_DEL_CODIGO)
+    with contextlib.suppress(Exception):
+        for i in reversed(range(min(loc.count(), 20))):
+            if loc.nth(i).is_visible():
+                return loc.nth(i)
+    return None
+
+
+def _comprobar_el_codigo_elegido(page: Page, rx: re.Pattern, codigo: str) -> None:
+    """Si la lista muestra OTRO código (RE9602 en vez de RE9901), se detiene antes de
+    enviar. Espera hasta 3 s a que la lista muestre el elegido."""
+    mostrado = ""
+    t0 = time.time()
+    while time.time() - t0 < 3:
+        lista = _la_lista_del_codigo(page)
+        with contextlib.suppress(Exception):
+            mostrado = " ".join((lista.inner_text() or "").split()) if lista else ""
+        if not mostrado or rx.search(mostrado):
+            return
+        page.wait_for_timeout(150)
+    if re.search(r"RE\d{3,4}", mostrado):
+        raise RuntimeError(
+            f"¡La lista del código quedó en '{mostrado}', NO en '{codigo}'! Me detengo "
+            "ANTES de enviar para no mandar un código equivocado."
+        )
+
+
+def _elegir_por_boton(page: Page, etapa: Etapa, rx: re.Pattern, codigo: str = "") -> bool:
     """En la respuesta inicial el código es un BOTÓN («CÓDIGO RESPUESTA DE GLOSA
-    GENERAL») que abre la lista. Lo abre, elige la opción del código y confirma si
-    sale un ACEPTAR o GUARDAR. False si no hay ese botón o no aparece la opción."""
+    GENERAL»). Hace lo mismo que hizo Yesid el 06-11-2026 al cerrar la HUS554729:
+    - clic en el botón; en el portal real se vuelve una lista cerrada, con el aviso
+      «Sr. Prestador por favor seleccione una opción»;
+    - clic en esa lista, que muestra RE9602 INJUSTIFICADA y RE9901 SUBSANADA TOTAL;
+    - clic en la opción del código, y ACEPTAR o GUARDAR si los pide.
+    Antes esperaba la opción justo después del botón y, si no salía, pulsaba Escape,
+    y la lista podía volver a ser botón. Si la lista queda en otro código, se detiene.
+    False si no hay ese botón o no aparece la opción."""
     boton = page.get_by_role("button", name=etapa.codigo)
     try:
         if not boton.count() or not boton.first.is_visible():
@@ -1276,26 +1331,27 @@ def _elegir_por_boton(page: Page, etapa: Etapa, rx: re.Pattern) -> bool:
     except Exception:  # noqa: BLE001
         return False
     t0 = time.time()
-    while time.time() - t0 < 4:
-        for cand in (
-            page.get_by_role("option", name=rx),
-            page.get_by_role("menuitem", name=rx),
-            page.get_by_role("radio", name=rx),
-            page.locator("li", has_text=rx),
-            page.locator("label", has_text=rx),
-        ):
+    abri_la_lista = False
+    while time.time() - t0 < 6:
+        el = _opcion_del_codigo(page, rx)
+        if el is not None:
+            el.click()
+            page.wait_for_timeout(300)
+            _comprobar_el_codigo_elegido(page, rx, codigo or rx.pattern)
+            confirmar = page.get_by_role(
+                "button", name=re.compile(r"^(aceptar|guardar|confirmar)$", re.I)
+            )
             with contextlib.suppress(Exception):
-                el = cand.first
-                if el.count() and el.is_visible():
-                    el.click()
-                    page.wait_for_timeout(300)
-                    confirmar = page.get_by_role(
-                        "button", name=re.compile(r"^(aceptar|guardar|confirmar)$", re.I)
-                    )
-                    with contextlib.suppress(Exception):
-                        if confirmar.count() and confirmar.last.is_visible():
-                            confirmar.last.click()
-                    return True
+                if confirmar.count() and confirmar.last.is_visible():
+                    confirmar.last.click()
+            return True
+        if not abri_la_lista and time.time() - t0 >= 1.0:
+            lista = _la_lista_del_codigo(page)
+            if lista is not None:
+                with contextlib.suppress(Exception):
+                    lista.scroll_into_view_if_needed()
+                    lista.click()
+                abri_la_lista = True
         page.wait_for_timeout(250)
     with contextlib.suppress(Exception):
         page.keyboard.press("Escape")
@@ -1312,7 +1368,7 @@ def _seleccionar_codigo(
     probamos cada uno y elegimos el que ofrezca ese código."""
     rx = re.compile(re.escape(codigo), re.I)
     page.wait_for_timeout(900)  # dejar asentar el selector tras el llenado
-    if etapa is ETAPA_RESPUESTA and _elegir_por_boton(page, etapa, rx):
+    if etapa is ETAPA_RESPUESTA and _elegir_por_boton(page, etapa, rx, codigo):
         logger.info(f"  Código de respuesta elegido con el botón: {codigo}")
         return
 
