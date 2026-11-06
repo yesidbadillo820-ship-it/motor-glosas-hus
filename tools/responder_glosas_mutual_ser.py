@@ -779,14 +779,62 @@ def ya_esta_abierta(page: Page, corto: str) -> bool:
 # primera, 90 s como antes del #1085: el portal a veces tarda en traer la lista.
 ESPERA_GRILLA_PRIMERA_S = 90.0
 ESPERA_GRILLA_OTRAS_S = 10.0
+# Cuánto se mira la lista antes de consultar la factura con el filtro «Factura».
+ESPERA_ANTES_DEL_FILTRO_S = 5.0
+_ES_CONSULTAR = re.compile(r"^\s*consultar\s*$", re.I)
+_ES_EL_CAMPO_FACTURA = re.compile(r"^\s*factura\s*\*?\s*$", re.I)
+
+
+def _campo_factura(page: Page):
+    """El campo «Factura» del filtro de la lista, si se ve; None si no."""
+    return _visible(page.get_by_label(_ES_EL_CAMPO_FACTURA)) or _visible(
+        page.get_by_role("textbox", name=_ES_EL_CAMPO_FACTURA)
+    )
+
+
+def _consultar_por_factura(page: Page, corto: str) -> bool:
+    """Escribe la factura en el filtro «Factura» de la lista y pulsa CONSULTAR, como
+    lo hizo Yesid el 06-11-2026 después de la corrida #37: al volver de una factura
+    con VOLVER, Zona Ser deja la lista vacía («0–0 de 0») hasta que se consulta.
+    Si el panel del filtro está cerrado, lo abre con su título. False si la pantalla
+    no tiene ese filtro."""
+    campo = _campo_factura(page)
+    if campo is None:
+        titulo = _visible(page.get_by_text("Cuentas médicas glosadas", exact=True))
+        if titulo is not None:
+            with contextlib.suppress(Exception):
+                titulo.click()
+            t0 = time.time()
+            while campo is None and time.time() - t0 < 3:
+                page.wait_for_timeout(250)
+                campo = _campo_factura(page)
+    consultar = _visible(page.get_by_role("button", name=_ES_CONSULTAR))
+    if campo is None or consultar is None:
+        return False
+    try:
+        campo.fill(corto)
+        consultar.click()
+    except Exception:  # noqa: BLE001
+        return False
+    logger.info(f"  No se veía en la lista: la consulto con el filtro «Factura» ({corto}).")
+    return True
 
 
 def buscar_en_la_grilla(page: Page, corto: str, paginas: int = 30) -> bool:
-    """Busca la factura en la lista del portal y la abre. Si no está en la primera
-    página, pasa a la siguiente con el botón del paginador. El 05-11-2026 la HUS555612
-    no estaba en la primera página y el robot esperó 90 s ahí y se cayó."""
+    """Busca la factura en la lista del portal y la abre.
+    - Si se ve en la lista (la que se abre por el menú trae las facturas), la abre.
+    - Si no, la consulta con el filtro «Factura» y CONSULTAR. Corrida #37
+      (06-11-2026): después de VOLVER la lista quedó vacía y el robot esperó 90 s.
+    - Si no está en la primera página, pasa a la siguiente con el botón del
+      paginador. El 05-11-2026 la HUS555612 no estaba en la primera página y el
+      robot esperó 90 s ahí y se cayó."""
     objetivo = page.get_by_text(corto, exact=True)
     siguiente = page.get_by_role("button", name="Ir a la página siguiente")
+    el = _esperar_visible(page, objetivo, min(ESPERA_ANTES_DEL_FILTRO_S, ESPERA_GRILLA_PRIMERA_S))
+    if el is not None:
+        el.click()
+        return True
+    _consultar_por_factura(page, corto)
     espera = ESPERA_GRILLA_PRIMERA_S
     for _ in range(paginas):
         el = _esperar_visible(page, objetivo, espera)
@@ -863,8 +911,10 @@ def _abrir_factura(page: Page, factura: str) -> Etapa:
             if que_pantalla_es(page) == "error":
                 raise RuntimeError(_MENSAJE_PAGINA_DE_ERROR)
             raise RuntimeError(
-                f"no encontré {corto} en la lista de facturas del portal. Ábrala a mano en "
-                "Zona Ser y vuelva a correr el robot: si la encuentra abierta, sigue desde ahí."
+                f"no encontré {corto} en la lista de facturas del portal, ni consultándola "
+                "con el filtro «Factura». Revise que siga pendiente de respuesta. Ábrala a "
+                "mano en Zona Ser y vuelva a correr el robot: si la encuentra abierta, sigue "
+                "desde ahí."
             )
     # Señal de que abrió el detalle: SUBSANAR GLOSA o, en una glosa nueva, RESPONDER
     # GLOSA (05-11-2026).

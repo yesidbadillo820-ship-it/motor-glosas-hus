@@ -177,6 +177,34 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
   «ENVIAR al terminar», se pulsa VOLVER para que el robot empiece desde la
   lista, como en las corridas #35 y #36. Desde la factura en edición no se ha
   probado.
+- Yesid fusionó el #1091 a las 11:53. Lo fusionado es idéntico a `7339da02`, y
+  la batería sobre ese commit salió VERDE, con 25.217 pruebas.
+
+**HUS0000569939, corrida #37 (06-11, 11:55): no encontró la factura en la lista.**
+- **El registro:**
+  - «Pestañas del portal en ese Chrome: 1 (lista)»;
+  - «Pantalla al empezar: lista»;
+  - «Buscando HUS569939 en la lista…»;
+  - 90 segundos después: «no encontré HUS569939 en la lista de facturas del
+    portal».
+- **Las fotos de Yesid:**
+  - la lista estaba vacía, «0–0 de 0»;
+  - él abrió el panel «Cuentas médicas glosadas», escribió HUS569939 en
+    «Factura» y pulsó CONSULTAR;
+  - salió la fila: «1 Total», radicada el 14/10/2026, $268.300, glosa del
+    15/10/2026.
+- **La causa:** al volver de la factura con VOLVER, que fue lo que se le
+  indicó, Zona Ser deja la lista vacía hasta CONSULTAR. El robot solo buscaba en
+  las filas que se ven y no usaba el filtro. Lo mismo le habría pasado en una
+  corrida de varias facturas, desde la segunda, porque pasa de una a otra con
+  VOLVER.
+- **Lo inmediato:** con la lista como quedó en su foto, el robot ve la factura
+  y puede seguir sin más cambios.
+- **El arreglo:** si el robot no ve la factura en 5 segundos, abre el panel si
+  está cerrado, la escribe en «Factura» y pulsa CONSULTAR. Si la lista ya la
+  muestra, no consulta nada.
+  - Con la copia de la lista vacía, el robot de antes falla 2 pruebas.
+  - Con el arreglo pasan las 64 del robot y de la página.
 
 #### PENDIENTE
 
@@ -224,3 +252,9 @@ carpetas fueron en el PR #1090, que Yesid fusionó a las 15:55 del 06-11.
 - La copia del portal en las pruebas elige el código en dos clics, como el real,
   y Escape la vuelve botón. 2 pruebas nuevas: el código por botón y lista, y que
   con otro código no envía.
+- 06-11, después de la #37, `tools/responder_glosas_mutual_ser.py`:
+  - `buscar_en_la_grilla` mira la lista 5 segundos (`ESPERA_ANTES_DEL_FILTRO_S`)
+    y, si no ve la factura, llama a `_consultar_por_factura` (el campo
+    «Factura» y CONSULTAR);
+  - el mensaje de «no encontré» dice que también se consultó con el filtro.
+- Pruebas: `_LISTA_VACIA_CON_FILTRO`, como la de las fotos, y 3 pruebas nuevas.

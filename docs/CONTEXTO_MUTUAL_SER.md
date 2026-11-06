@@ -306,6 +306,16 @@ HUS554729, después de que el robot la llenó):
     lista, como en las corridas que ya funcionaron (#35 y #36). Lo que pasa si
     se arranca desde la factura en edición, pulsando otra vez RESPONDER GLOSA,
     no se ha visto en el portal.
+  - **Después de VOLVER, la lista queda vacía** («0–0 de 0») hasta que se pulsa
+    CONSULTAR. Así pasó en la corrida #37 (06-11-2026, HUS569939): el robot
+    esperó 90 segundos en la lista vacía. Desde entonces, si no ve la factura en
+    5 segundos, la consulta como lo hizo Yesid:
+    1. si el panel «Cuentas médicas glosadas» está cerrado, lo abre con su
+       título;
+    2. escribe la factura en «Factura», con el número corto (HUS569939);
+    3. pulsa CONSULTAR.
+  - Si la lista ya la muestra, por ejemplo la que se abre por el menú, el robot
+    no consulta nada.
 
 **El PDF de soporte en la respuesta inicial** (lo que enseñó la HUS554729 el
 05-11-2026). Sin el PDF, la fila no queda lista y no se puede enviar.

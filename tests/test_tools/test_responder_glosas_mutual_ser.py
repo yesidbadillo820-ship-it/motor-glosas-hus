@@ -661,6 +661,75 @@ def test_desde_otra_factura_vuelve_con_volver(pagina, grilla_rapida, sin_recarga
     assert bot.ya_esta_abierta(pagina, "HUS555612") is True
 
 
+# ── Corrida #37 (06-11-2026, 11:55, HUS569939): después de VOLVER, Zona Ser dejó la
+# lista vacía («0–0 de 0») y el robot esperó 90 s sin encontrar la factura. Yesid la
+# consultó a mano (sus fotos): el panel «Cuentas médicas glosadas» se abre con su
+# título, se escribe la factura en «Factura» y CONSULTAR trae la fila y cierra el panel.
+_LISTA_VACIA_CON_FILTRO = """<!doctype html><html><body>
+<button id="panel">Cuentas médicas glosadas</button>
+<div id="filtro" style="display:none">
+  <label for="f1">Factura</label><input id="f1">
+  <label for="f2">Número de recibo</label><input id="f2">
+  <button>LIMPIAR</button><button id="consultar">CONSULTAR</button>
+</div>
+<p>Resumen de cuentas médicas glosadas</p>
+<table><tbody id="t"></tbody></table><p>0–0 de 0</p>
+<button aria-label="Ir a la página siguiente" disabled>›</button>
+<script>
+const EN_EL_PORTAL = ["HUS554729", "HUS569939", "HUS555612"];
+window.__consultas = 0;
+const filtro = document.getElementById("filtro");
+document.getElementById("panel").onclick = () => {
+  filtro.style.display = filtro.style.display === "none" ? "block" : "none";
+};
+document.getElementById("consultar").onclick = () => {
+  window.__consultas += 1;
+  const q = document.getElementById("f1").value.trim();
+  setTimeout(() => {
+    const t = document.getElementById("t"); t.innerHTML = "";
+    EN_EL_PORTAL.filter((f) => f === q).forEach((f) => {
+      const tr = document.createElement("tr"); const td = document.createElement("td");
+      const a = document.createElement("a"); a.textContent = f; a.href = "#";
+      a.onclick = () => {
+        window.__abierta = f;
+        document.body.innerHTML = '<h4>Detalle de respuesta de glosa</h4><p>Factura ' + f +
+          '</p><button>RESPONDER GLOSA</button>';
+        return false;
+      };
+      td.append(a); tr.append(td); t.append(tr);
+    });
+    filtro.style.display = "none";
+  }, 300);
+};
+</script></body></html>"""
+
+
+def test_con_la_lista_vacia_la_consulta_con_el_filtro_factura(pagina, grilla_rapida, sin_recargar):
+    pagina.set_content(_LISTA_VACIA_CON_FILTRO)
+    assert bot._abrir_factura(pagina, "HUS0000569939") is bot.ETAPA_RESPUESTA
+    assert pagina.evaluate("window.__abierta") == "HUS569939"
+
+
+def test_si_la_factura_se_ve_en_la_lista_no_consulta(pagina, grilla_rapida, sin_recargar):
+    """Como en las corridas #35 y #36: la lista abierta por el menú ya la trae."""
+    pagina.set_content(_LISTA_VACIA_CON_FILTRO)
+    pagina.evaluate("""() => {
+      const a = document.createElement("a"); a.textContent = "HUS569939"; a.href = "#";
+      a.onclick = () => { window.__abierta = "HUS569939"; return false; };
+      document.getElementById("t").append(a);
+    }""")
+    assert bot.buscar_en_la_grilla(pagina, "HUS569939") is True
+    assert pagina.evaluate("window.__abierta") == "HUS569939"
+    assert pagina.evaluate("window.__consultas") == 0
+
+
+def test_si_ni_con_el_filtro_aparece_dice_que_se_consulto(pagina, grilla_rapida, sin_recargar):
+    pagina.set_content(_LISTA_VACIA_CON_FILTRO)
+    with pytest.raises(RuntimeError, match="ni consultándola con el filtro «Factura»"):
+        bot._abrir_factura(pagina, "HUS0000000001")
+    assert pagina.evaluate("window.__consultas") == 1
+
+
 def test_fuera_de_la_lista_pide_entrar_por_el_menu_y_no_recarga(
     pagina, sin_recargar, monkeypatch, caplog
 ):
