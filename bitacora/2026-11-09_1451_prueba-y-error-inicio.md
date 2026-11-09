@@ -57,20 +57,70 @@ un volumen parecido al del PC:
 respondidas, ratificadas o anuladas. Se le dio a Yesid un comando de solo lectura para
 verlo.
 
+**Lo que mostró el PC (09-11, 3:00 p. m.).** Yesid corrió las dos pruebas y mandó la
+salida del comando y la foto de «¿Qué está lento?».
+- **Las 4.490 vencidas, por estado y flujo** (el total cuadra con la pantalla:
+  4.490 y $13.263.361.959):
+  - RESPONDIDA, con el flujo en RESPONDIDA: 2.322 glosas, $12.592.498.938;
+  - RESPONDIDA, con el escrito en BORRADOR: 2.062, $309.575.096. Es lo que deja la IA
+    al importar la recepción, cuando nadie marca el escrito como aprobado o radicado;
+  - RESPONDIDA, con el flujo en RADICADA: 43, $26.602.189. RADICADA es el valor con
+    que nace toda glosa, no «radicada en la EPS»;
+  - EXTEMPORANEA: 34, $105.366.959;
+  - RATIFICADA: 15, $149.300.517;
+  - REQUIERE_SOPORTES: 12, $78.932.260;
+  - RADICADA (recibida y sin trabajar): 2, $1.086.000.
+  - No hay anuladas.
+- **Lo que quiere decir:**
+  - 4.427 de las 4.490 (98,6 %, $12.928.676.223) ya tienen respuesta escrita en el
+    motor. Les falta radicarse en la EPS o, si ya se radicaron por fuera, que el motor
+    lo sepa;
+  - sin respuesta quedan 48 ($185.385.219): las extemporáneas, las de soportes y las
+    2 sin trabajar;
+  - las 15 ratificadas son de conciliación.
+  - El renglón «ya se vencieron · Responderlas» no dice la verdad.
+- **«RADICADA» quiere decir tres cosas en el motor.**
+  - En el flujo del escrito (BORRADOR → EN_REVISION → APROBADA → RADICADA): radicada
+    ante la EPS.
+  - Como valor de arranque de toda glosa nueva: nada.
+  - En la recepción y el piloto automático: recibida, pendiente.
+  - Por eso no se pueden sacar a ciegas de las vencidas.
+- **La velocidad** («¿Qué está lento?», un minuto, 83 peticiones):
+  - al abrir Inicio, el resumen tardó 4,4 s y las dos listas, 3,0 s cada una, las tres
+    a la vez;
+  - el mismo resumen, pedido otra vez, tardó unos 0,4 s (las dos veces promediaron
+    2,4 s), lo mismo que en la copia de prueba;
+  - en la copia, con escritos de 25 KB por glosa (una base de 224 MB), el resumen
+    pasa de 0,3 a 0,6 s. El tamaño de los escritos no explica la demora;
+  - lo más probable, sin comprobar: la demora sale de pedir todo a la vez mientras
+    otras personas usan el motor;
+  - `/sistema/version` se pidió 26 veces en el minuto (301 ms en promedio). Es el aviso
+    de versión nueva: cada pestaña abierta pregunta cada 30 s. Es liviano;
+  - el contador de pantallas (`POST /uso/pantalla`) tardó 2,8 s una vez, cuando
+    coincidió con un «Analizar». Las otras dos, menos de 0,1 s. La página no lo espera.
+- **Lo que ya está decidido (PN-23, palabras de Yesid):** las vencidas bajan de 0 en
+  todas las pantallas, también en Inicio. El «0 días» de la tabla se arregla sin
+  preguntar: «Vencida hace N días».
+- **Lo que falta decidir:** si una glosa respondida, pero no marcada como radicada en la
+  EPS, cuenta como vencida. Eso lo propuso Claude en PN-22 y Yesid no lo ha confirmado.
+
 #### PENDIENTE
 
 - **De Yesid:**
-  - correr el comando de solo lectura (cuántas vencidas hay por estado);
-  - medir en el PC el tiempo real con Diagnóstico → «¿Qué está lento?»;
-  - decir si se arreglan los dos defectos como se propuso:
-    - las anuladas y las ratificadas fuera de las vencidas;
-    - las respondidas sin radicar en su propio renglón, «Radicarlas»;
-    - «Vencida hace N días» en la tabla.
+  - ¿Las 4.427 respondidas ya se radicaron en la EPS por fuera del motor? Si es así,
+    hay que marcarlas, con su autorización y con un piloto.
+  - ¿Cuentan como vencidas mientras no estén marcadas? Lo que propone Claude: sacarlas
+    a un renglón propio de «Lo primero de hoy», «Respondidas sin marcar como
+    radicadas», y dejar en «vencidas» solo las 48 sin responder. Las ratificadas, solo
+    en conciliación.
 
 #### LO QUE SIGUE
 
-- Con su respuesta, el arreglo (regla y pantalla), su prueba, la batería y el PR.
-  Después, la siguiente pantalla del menú.
+- **Los arreglos, con su respuesta, en un solo PR con la batería, junto con los de
+  «Subir Excel»** (`2026-11-09_1524_prueba-y-error-subir-excel.md`):
+  - «Vencida hace N días» en la tabla (PN-23, sin preguntar);
+  - la regla de las vencidas y los renglones de «Lo primero de hoy»;
+  - que el contador de pantallas conteste sin esperar a la base.
 
 #### CHANGELOG
 
