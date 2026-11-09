@@ -24,6 +24,13 @@ CÓMO SE USA — desde la carpeta del motor, con la sesión normal de Windows
 Con `--marcar` NO se le cambia la contraseña a nadie ni se le saca de la
 sesión: simplemente, la próxima vez que entre, el motor le pedirá una nueva
 antes de dejarlo usar cualquier pantalla.
+
+OJO (09-11-2026): marcar no cierra la cuenta. Cambiar la clave solo pide la
+clave actual, y esa es la de la regla vieja: quien sepa el correo puede entrar
+y ponerle una suya. Por eso el programa nombra también las cuentas marcadas que
+siguen con la clave del primer día. Esas se cierran desde Configuración ->
+Usuarios registrados -> Pass, con una clave nueva que solo conozca
+administración.
 """
 
 from __future__ import annotations
@@ -68,11 +75,35 @@ def revisar(marcar: bool = False) -> int:
         print("  ¿QUIÉN SIGUE CON LA CONTRASEÑA DEL PRIMER DÍA?")
         print("=" * 68)
         print(f"  Usuarios revisados ................. {len(usuarios)}")
-        print(f"  Con la clave vieja Y ya marcados ... {len(ya_marcados)}  (el motor ya los frena)")
+        print(
+            f"  Con la clave vieja Y ya marcados ... {len(ya_marcados)}  <-- se pueden tomar (ver abajo)"
+        )
         print(f"  Con la clave vieja SIN marcar ...... {len(en_riesgo)}  <-- estos entran a todo")
         print()
 
+        # 09-11-2026. Antes esto decía «el motor ya los frena» y, sin cuentas
+        # sin marcar, «No hay nadie en riesgo». No era cierto: la marca solo
+        # obliga a cambiar la clave, y `/auth/cambiar-password` pide nada más
+        # que la clave actual, que es la de la regla vieja. Quien sepa el
+        # correo entra con ella, pone una clave suya y se queda con la cuenta.
+        # Por eso se nombran, y se dice qué hacer con ellas.
+        if ya_marcados:
+            print("  Marcadas, pero todavía con la clave del primer día:")
+            for u in ya_marcados:
+                estado = "activa" if getattr(u, "activo", 1) else "inactiva"
+                print(f"     · {u.email:<38} ({u.rol}, {estado})")
+            print()
+            print("  Quien sepa uno de estos correos puede entrar con la clave del primer")
+            print("  día y ponerle una nueva: el motor le pide cambiarla, no quién es.")
+            print("  Para cerrarlas, administración le pone a cada una una clave nueva que")
+            print("  solo conozca ella: Configuración -> Usuarios registrados -> Pass.")
+            print("  Si la persona usa el motor, se la da en privado; al entrar, el motor")
+            print("  le pide cambiarla por una suya.")
+            print()
+
         if not en_riesgo:
+            if ya_marcados:
+                return 1
             print("  No hay nadie en riesgo. Nada que hacer.")
             print()
             return 0

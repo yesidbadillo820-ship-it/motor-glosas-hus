@@ -128,6 +128,7 @@ class Documento:
         self.imagenes: list[tuple[str, Path]] = []  # (rId, ruta)
         self.n_dibujo = 1000
         self.carpeta_png = carpeta_png
+        self.titulo_documento = ""
 
     # ------------------------------------------------------------ texto
     def runs(self, texto: str, base: dict | None = None) -> str:
@@ -397,39 +398,41 @@ class Documento:
 
     def figura(self, clave: str) -> None:
         for archivo, alt, pie, ancho_cm in FIGURAS[clave]:
-            ruta = self.carpeta_png / archivo
-            w_px, h_px = tamano_png(ruta)
-            cx = int(ancho_cm * 360000)
-            cy = int(cx * h_px / w_px)
-            rid = f"rIdFig{len(self.imagenes) + 1}"
-            self.imagenes.append((rid, ruta))
-            self.n_dibujo += 1
-            n = self.n_dibujo
-            dibujo = (
-                f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
-                f'<wp:extent cx="{cx}" cy="{cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
-                f'<wp:docPr id="{n}" name="Figura {n}" descr="{escape(alt)}"/>'
-                '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
-                '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
-                '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-                '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-                f'<pic:nvPicPr><pic:cNvPr id="{n}" name="{archivo}" descr="{escape(alt)}"/><pic:cNvPicPr/></pic:nvPicPr>'
-                f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
-                f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
-                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
-                "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+            self.imagen(self.carpeta_png / archivo, alt, pie, ancho_cm)
+
+    def imagen(self, ruta: Path, alt: str, pie: str, ancho_cm: float = 15.59) -> None:
+        """Una imagen centrada, al ancho pedido, con su pie de figura debajo."""
+        archivo = ruta.name
+        w_px, h_px = tamano_png(ruta)
+        cx = int(ancho_cm * 360000)
+        cy = int(cx * h_px / w_px)
+        rid = f"rIdFig{len(self.imagenes) + 1}"
+        self.imagenes.append((rid, ruta))
+        self.n_dibujo += 1
+        n = self.n_dibujo
+        dibujo = (
+            f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+            f'<wp:extent cx="{cx}" cy="{cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+            f'<wp:docPr id="{n}" name="Figura {n}" descr="{escape(alt)}"/>'
+            '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+            '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            f'<pic:nvPicPr><pic:cNvPr id="{n}" name="{archivo}" descr="{escape(alt)}"/><pic:cNvPicPr/></pic:nvPicPr>'
+            f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+            "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+        )
+        self.poner(self.parrafo(dibujo, jc="center", antes=120, despues=60, linea=240, seguir=True))
+        self.poner(
+            self.parrafo(
+                self.runs(pie, {"i": True, "tam": 19, "color": "4B5563"}),
+                jc="center",
+                despues=200,
+                linea=240,
             )
-            self.poner(
-                self.parrafo(dibujo, jc="center", antes=120, despues=60, linea=240, seguir=True)
-            )
-            self.poner(
-                self.parrafo(
-                    self.runs(pie, {"i": True, "tam": 19, "color": "4B5563"}),
-                    jc="center",
-                    despues=200,
-                    linea=240,
-                )
-            )
+        )
 
     def tabla(self, renglones: list[str], izq=0) -> None:
         filas = [celdas(r) for r in renglones if not _SEPARADOR.match(r.strip())]
@@ -530,7 +533,7 @@ def tamano_png(ruta: Path) -> tuple[int, int]:
 # ---------------------------------------------------------------- lectura del .md
 
 
-def convertir(md: str, doc: Documento) -> None:
+def convertir(md: str, doc: Documento, carpeta_md: Path | None = None) -> None:
     lineas = md.replace("\r\n", "\n").split("\n")
     # Primera pasada: los marcadores de los títulos, para que el índice los encuentre.
     n = 0
@@ -548,6 +551,7 @@ def convertir(md: str, doc: Documento) -> None:
     pila: list[tuple[int, int]] = []  # (sangría de la marca, columna del texto)
     n_mermaid = 0
     seccion = ""
+    en_portada = False  # entre el título (#) y el primer capítulo (##)
     saltar_codigo = False
     while i < len(lineas):
         ln = lineas[i]
@@ -600,6 +604,9 @@ def convertir(md: str, doc: Documento) -> None:
             pila.clear()
             nivel = len(m.group(1))
             seccion = m.group(2)
+            en_portada = nivel == 1
+            if nivel == 1:
+                doc.titulo_documento = m.group(2).strip()
             doc.titulo(nivel, m.group(2))
             i += 1
             continue
@@ -611,6 +618,15 @@ def convertir(md: str, doc: Documento) -> None:
                 i += 1
             izq = (425 + (len(pila) - 1) * 400) if (pila and sangria) else 0
             doc.tabla(tabla, izq=izq)
+            continue
+
+        img = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", s)
+        if img and sangria == 0:
+            pila.clear()
+            ruta = (carpeta_md or Path(".")) / img.group(2)
+            pie = img.group(1).strip()
+            doc.imagen(ruta, pie, pie)
+            i += 1
             continue
 
         if s.startswith(">"):
@@ -676,7 +692,7 @@ def convertir(md: str, doc: Documento) -> None:
             texto.append(sig.strip())
             i += 1
         t = " ".join(texto)
-        if seccion.startswith("Motor de Glosas HUS"):
+        if en_portada:
             doc.texto(t, jc="center")
             continue
         if t in RESPALDOS_EN_TEXTO:
@@ -695,7 +711,7 @@ def convertir(md: str, doc: Documento) -> None:
 
 def armar(md_path: Path, salida: Path, plantilla: Path, carpeta_png: Path) -> Path:
     doc = Documento(carpeta_png)
-    convertir(md_path.read_text(encoding="utf-8"), doc)
+    convertir(md_path.read_text(encoding="utf-8"), doc, md_path.parent)
     with zipfile.ZipFile(plantilla) as zin:
         documento = zin.read("word/document.xml").decode("utf-8")
         inicio = documento.index("<w:body>") + len("<w:body>")
@@ -721,11 +737,7 @@ def armar(md_path: Path, salida: Path, plantilla: Path, carpeta_png: Path) -> Pa
         core = zin.read("docProps/core.xml").decode("utf-8")
         core = core.replace(
             "<dc:title></dc:title>",
-            "<dc:title>Motor de Glosas HUS — Exposición integral del producto</dc:title>",
-        )
-        core = core.replace(
-            "<dc:subject></dc:subject>",
-            "<dc:subject>Exposición integral del Motor de Glosas (09-11-2026)</dc:subject>",
+            f"<dc:title>{escape(doc.titulo_documento)}</dc:title>",
         )
 
         salida.parent.mkdir(parents=True, exist_ok=True)

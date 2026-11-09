@@ -18,7 +18,21 @@ RAIZ = Path(__file__).resolve().parents[2]
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
+import pytest  # noqa: E402
+
 from tools.revisar_claves_iniciales import _clave_de_la_regla_vieja, main  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _con_las_tablas():
+    """La revisión lee la tabla de usuarios de la base de prueba. Hasta el
+    09-11-2026 esa tabla la creaba otra prueba que corriera antes: este archivo
+    solo, o de primero en su proceso, fallaba con «no such table: usuarios»."""
+    from app.database import engine
+    from app.models.db import Base
+
+    Base.metadata.create_all(bind=engine)
+    yield
 
 
 class TestLaReglaVieja:
@@ -72,6 +86,67 @@ class TestNoCambiaNadaSiNoSeLoPiden:
             "la revisión está escribiendo contraseñas: eso no es revisar"
         )
         assert "must_change_password" in asignados, "entonces --marcar no hace nada"
+
+
+class TestLasMarcadasNoEstanCerradas:
+    """09-11-2026. La revisión decía «el motor ya los frena» de las cuentas
+    marcadas con la clave del primer día, y «No hay nadie en riesgo» si no
+    había sin marcar. Pero cambiar la clave solo pide la clave actual: quien
+    sepa el correo entra con la regla vieja y pone una suya. Esas cuentas se
+    nombran, y se dice cómo cerrarlas."""
+
+    CORREO = "cuenta.vieja.prueba@ejemplo.test"
+
+    def _con_una_cuenta_marcada(self):
+        from app.auth import get_password_hash
+        from app.database import SessionLocal
+        from app.models.db import UsuarioRecord
+
+        db = SessionLocal()
+        db.query(UsuarioRecord).filter(UsuarioRecord.email == self.CORREO).delete()
+        db.add(
+            UsuarioRecord(
+                nombre="Cuenta vieja de prueba",
+                email=self.CORREO,
+                password_hash=get_password_hash(_clave_de_la_regla_vieja(self.CORREO)),
+                rol="AUDITOR",
+                activo=1,
+                must_change_password=1,
+            )
+        )
+        db.commit()
+        db.close()
+
+    def _quitarla(self):
+        from app.database import SessionLocal
+        from app.models.db import UsuarioRecord
+
+        db = SessionLocal()
+        db.query(UsuarioRecord).filter(UsuarioRecord.email == self.CORREO).delete()
+        db.commit()
+        db.close()
+
+    def test_nombra_la_cuenta_y_dice_como_cerrarla(self, capsys):
+        self._con_una_cuenta_marcada()
+        try:
+            codigo = main([])
+        finally:
+            self._quitarla()
+        salida = capsys.readouterr().out
+        assert self.CORREO in salida, "no dice cuál es la cuenta marcada"
+        assert "se pueden tomar" in salida
+        assert "Pass" in salida, "no dice cómo cerrarla"
+        assert "No hay nadie en riesgo" not in salida
+        assert "el motor ya los frena" not in salida
+        assert codigo == 1, "con cuentas por cerrar, la revisión no termina en 0"
+
+    def test_sin_cuentas_viejas_sigue_diciendo_que_no_hay_riesgo(self, capsys):
+        self._quitarla()
+        codigo = main([])
+        salida = capsys.readouterr().out
+        if "Marcadas, pero todavía" not in salida and "En riesgo:" not in salida:
+            assert "No hay nadie en riesgo" in salida
+            assert codigo == 0
 
 
 class TestMarcarNoRompeNada:

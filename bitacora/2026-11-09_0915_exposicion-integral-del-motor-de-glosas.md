@@ -92,6 +92,18 @@ los dibuja, y los dos principales llevan además su versión en texto.
 - Las piezas para volver a generarlo están en `docs/exposicion/`: el programa, el
   dibujo de las figuras y las imágenes.
 
+**Las diapositivas en Gamma (09-11).** Yesid preguntó «como usar este word en
+gamma para que me haga unas diapositivas».
+- Gamma importa el .docx, pero lo resume y reescribe, y en el plan gratis hace unas
+  10 diapositivas por vez. Así se perderían las marcas de madurez y las cifras
+  honestas.
+- Por eso se armó `docs/exposicion/GUION_DIAPOSITIVAS_GAMMA.md`: 10 diapositivas
+  sacadas de la exposición sin agregar nada, para pegar en Gamma con «Pegar
+  texto».
+- Lleva la medición del 28-10 (73 %) y lo que falta validar, para que la
+  presentación no venda lo experimental como capacidad actual.
+- Los pasos están en `docs/exposicion/README.md`.
+
 #### PENDIENTE
 
 - **De Yesid:** leer el documento y decir qué no corresponde con la operación real. Se
@@ -126,5 +138,6 @@ los dibuja, y los dos principales llevan además su versión en texto.
     estándar de Python;
   - `diagramas.html` y `dibujar_diagramas.js`: las figuras, que se sacan con
     Playwright;
-  - `img/`: las seis figuras en PNG, reducidas a 96 colores (427 KB).
+  - `img/`: las seis figuras en PNG, reducidas a 96 colores (427 KB);
+  - `GUION_DIAPOSITIVAS_GAMMA.md`: el guion de 10 diapositivas para Gamma.
 - No se tocó la lógica del motor, sus pruebas ni la configuración.
