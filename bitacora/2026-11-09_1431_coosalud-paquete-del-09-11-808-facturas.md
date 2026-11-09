@@ -133,6 +133,22 @@ Escogió **«Fecha de cada glosa»**. Quedó en CO-04 y en P-172.
   `--incluir-calidad`, para que la calidad extemporánea salga con RE9502, y
   con `--evidencias` en `CIERRES VCO 09-11-2026`.
 
+**El OBJECIONES para DGH y la carpeta (09-11, noche).** Yesid preguntó cuál
+es el archivo para subir a DGH y pidió guardar todo en
+`D:\USUARIO CARTERA\Documents\CONSOLIDADOS COOSALUD 09-11-2026`.
+- Con la base que él subió salió `OBJECIONES COOSALUD 09-11-2026 LOTE 01.xlsx`.
+  - Trae las 9 facturas que sí tienen base: 1.476 renglones por $160.360.580.
+    Son justo las 9 extemporáneas.
+  - El verificador dio VERDE con la base.
+  - Cuadra con el portal factura por factura. Lo único distinto es la
+    HUS549959, que baja $5.000 a lo que acepta DGH.
+  - Hay 2 renglones COMPLETADOS (bisoprolol de la HUS554482) y 10 renglones CL
+    en 3 facturas mixtas.
+- Las 799 restantes van en lotes aparte cuando llegue la base (CO-21). Saldrán
+  como LOTE 02 a 04, sin las 9 del LOTE 01.
+- Todo se le entregó en un solo ZIP, `ENTREGA COMPLETA COOSALUD 09-11-2026.zip`,
+  con los dos LEEME apuntando a esa carpeta.
+
 #### PENDIENTE
 
 - Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
@@ -150,8 +166,9 @@ Escogió **«Fecha de cada glosa»**. Quedó en CO-04 y en P-172.
 #### LO QUE SIGUE
 
 - Apenas llegue la base de DGH de las 799: correr el consolidado con
-  `--servicios` y la misma hoja de radicación, y entregar los 3 OBJECIONES en
-  VERDE.
+  `--servicios`, la misma hoja de radicación y `--omitir-facturas` con las 9 del
+  LOTE 01 (si ya se subió). Entregar los LOTE 02 a 04 en VERDE, en la carpeta
+  CONSOLIDADOS COOSALUD 09-11-2026.
 - Después del cargue en DGH, con el SEGUIMIENTO: el MASIVO para el Ing.
   Nelson. Las 9 extemporáneas van con RE9502 y la calidad a tiempo sin
   respuesta (CO-29).
