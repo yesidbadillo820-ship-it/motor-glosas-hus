@@ -358,6 +358,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
   exige vacías (DGH-03). → *Sin preguntar:* meter lo nuevo dentro del archivo
   completo, comprobar el total y avisar cualquier descuadre con su causa. *(14-09
   y 18-09-2026 · resumen del chat L2; `BITACORA.md:8819-8822`)*
+  - *09-11-2026.* Lo repitió así cuando el OBJECIONES del paquete del 09-11
+    salió con 9 de 808 facturas: «YA DESDE AHORA EN ADELANTE SI LE PIDO ALGO
+    ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO… VA Y ME ENTREGA SOLO 9
+    DE 808». Las otras 799 no tenían base de DGH en el PC, y sin base no se
+    sube (CO-16, G-28).
+    - *Lo propuso Claude:* que lo que falte para completar se busque
+      primero en lo que ya hay en el PC, y que se diga al empezar, en un solo
+      mensaje, qué falta para entregarlo todo junto. No se entrega un pedazo
+      como si fuera el archivo.
 - **G-28 · «Sáqueme todo ya» cuando falta un dato indispensable.** Ese dato no
   se inventa. El 22-09 se armó el OBJECIONES sin la base de DGH, y DGH rechazó
   1.124 renglones («NUNCA ME HABIAN SALIDO TANTISIMOS ERRORES QUE PASO?»). → *Sin
