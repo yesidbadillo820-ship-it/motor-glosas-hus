@@ -130,6 +130,25 @@ def norm_header(h: object) -> str:
     return " ".join(s.split())
 
 
+def con_codigo_slnserpro(encabezados: list) -> list:
+    """Los encabezados, con la columna del código de servicio llamada
+    SLNSERPRO_SERVICIO aunque el export de DGH la traiga con otro de sus nombres
+    («SERVICIOS DGH», «SERVICIO DGH», «SERVICIOS FACTURADOS»…, los de
+    `COLUMNAS_DGH_SERVICIOS["codigo"]`). Los bots de COOSALUD buscan ese nombre:
+    el 09-11-2026 un export con «SERVICIOS DGH» quedó como «no es la base de
+    servicios» y no se pudo usar. Si ya viene SLNSERPRO_SERVICIO, no se toca."""
+    nombres = [norm_header(h) for h in encabezados]
+    if "SLNSERPRO_SERVICIO" in nombres:
+        return list(encabezados)
+    alias = {norm_header(a) for a in COLUMNAS_DGH_SERVICIOS["codigo"]}
+    salida = list(encabezados)
+    for i, n in enumerate(nombres):
+        if n in alias:
+            salida[i] = "SLNSERPRO_SERVICIO"
+            break
+    return salida
+
+
 def norm_desc(texto: object) -> str:
     """MAYÚSCULAS, sin tildes, sin puntuación, espacios colapsados."""
     if texto is None:

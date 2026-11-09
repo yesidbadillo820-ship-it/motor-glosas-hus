@@ -118,6 +118,7 @@ from typing import Iterator
 # copia de la misma regla, y una de las cuatro estaba mal.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _dinero import a_numero as a_numero_compartido  # noqa: E402
+from _cruce_dgh import con_codigo_slnserpro  # noqa: E402
 
 try:
     import openpyxl
@@ -1437,7 +1438,9 @@ def cargar_base_dgh(
     logger.info("Leyendo base DGH: %s (puede tardar si pesa mucho)...", path)
 
     it = _iterar_base(path)
-    headers = [norm_texto(h) for h in next(it, [])]
+    # «SERVICIOS DGH» y los demás nombres del código de DGH valen como
+    # SLNSERPRO_SERVICIO (09-11-2026).
+    headers = con_codigo_slnserpro([norm_texto(h) for h in next(it, [])])
     mapa = {norm_header(h): i for i, h in enumerate(headers)}
 
     def col(nombre: str) -> int | None:
