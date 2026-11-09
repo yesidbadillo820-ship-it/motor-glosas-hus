@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Diagramas de la exposición</title>
+<style>
+  :root {
+    --tinta: #1e2b3c;
+    --linea: #4a5568;
+    --etq: #374151;
+    --neutro-f: #eef3f9; --neutro-b: #5b7db1;
+    --ia-f: #f1ecfa;     --ia-b: #7b5cc4;
+    --pers-f: #e7f5ec;   --pers-b: #3c9a63;
+    --dec-f: #fff5dc;    --dec-b: #c98f12;
+    --buz-f: #fdecec;    --buz-b: #c9524f;
+    --ext-f: #f3f4f6;    --ext-b: #8a94a3;
+    --grupo-f: #fafbfd;  --grupo-b: #9aa8ba;
+  }
+  html, body { margin: 0; background: #fff; }
+  body { font-family: Inter, "DejaVu Sans", sans-serif; color: var(--tinta); padding: 20px; }
+  .lienzo { position: relative; background: #fff; margin-bottom: 40px; overflow: hidden; }
+  .lienzo > svg.capa { position: absolute; left: 0; top: 0; }
+  .nodo {
+    position: absolute; box-sizing: border-box; padding: 5px 10px;
+    font-size: 14px; line-height: 1.28; text-align: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .nw { white-space: nowrap; }
+  .nodo b { font-weight: 650; }
+  .nodo .sub { display: block; font-size: 12.5px; color: #4b5563; margin-top: 2px; }
+  .etq {
+    position: absolute; box-sizing: border-box; font-size: 12.5px; line-height: 1.25;
+    color: var(--etq); background: rgba(255,255,255,0.92); padding: 0 3px;
+  }
+  .grupo-t {
+    position: absolute; font-size: 12.5px; font-weight: 650; color: #52627a;
+    letter-spacing: 0.02em; text-transform: uppercase;
+  }
+  .leyenda { position: absolute; font-size: 12px; color: var(--etq); display: flex; gap: 13px; flex-wrap: wrap; justify-content: center; }
+  .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .leyenda i { display: inline-block; width: 18px; height: 12px; border-radius: 3px; border: 1.5px solid; }
+  .parte { position: absolute; font-size: 12.5px; font-weight: 650; color: #52627a; }
+</style>
+</head>
+<body>
+<div class="lienzo" id="d1"></div>
+<div class="lienzo" id="d2"></div>
+<div class="lienzo" id="d3a"></div>
+<div class="lienzo" id="d3b"></div>
+<div class="lienzo" id="d4"></div>
+<div class="lienzo" id="d5"></div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const COLOR = {
+  neutro: ["--neutro-f", "--neutro-b"], ia: ["--ia-f", "--ia-b"], pers: ["--pers-f", "--pers-b"],
+  dec: ["--dec-f", "--dec-b"], buz: ["--buz-f", "--buz-b"], ext: ["--ext-f", "--ext-b"],
+  grupo: ["--grupo-f", "--grupo-b"],
+};
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const avisos = [];
+
+function lienzo(id, w, h) {
+  const el = document.getElementById(id);
+  el.style.width = w + "px";
+  el.style.height = h + "px";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", w);
+  svg.setAttribute("height", h);
+  svg.classList.add("capa");
+  const defs = document.createElementNS(NS, "defs");
+  defs.innerHTML =
+    `<marker id="${id}-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">` +
+    `<path d="M0,0 L10,5 L0,10 z" fill="${css("--linea")}"/></marker>`;
+  svg.appendChild(defs);
+  const gFormas = document.createElementNS(NS, "g");
+  const gLineas = document.createElementNS(NS, "g");
+  svg.appendChild(gFormas);
+  svg.appendChild(gLineas);
+  el.appendChild(svg);
+  return { id, el, svg, gFormas, gLineas, n: {}, w, h };
+}
+
+// Un nodo: el texto va en un div (para que el navegador lo acomode) y la forma
+// se dibuja después en SVG, con la medida real del texto.
+function nodo(L, id, x, y, w, html, tipo = "neutro", forma = "caja", hMin = 0) {
+  const d = document.createElement("div");
+  d.className = "nodo";
+  d.style.left = x + "px";
+  d.style.top = y + "px";
+  d.style.width = w + "px";
+  if (forma === "hex") d.style.padding = "5px 24px";
+  if (forma === "cil") d.style.paddingTop = "16px";
+  d.innerHTML = html;
+  L.el.appendChild(d);
+  if (hMin) d.style.minHeight = hMin + "px";
+  const n = { id, x, y, w, el: d, tipo, forma };
+  Object.defineProperty(n, "h", { get: () => d.offsetHeight });
+  L.n[id] = n;
+  return n;
+}
+function mover(n, x, y) {
+  if (x !== null) { n.x = x; n.el.style.left = x + "px"; }
+  if (y !== null) { n.y = y; n.el.style.top = y + "px"; }
+}
+function formas(L) {
+  for (const n of Object.values(L.n)) {
+    const [f, b] = COLOR[n.tipo].map(css);
+    const { x, y, w } = n;
+    const h = n.h;
+    let el;
+    if (n.forma === "hex") {
+      el = document.createElementNS(NS, "polygon");
+      const e = 16;
+      el.setAttribute("points", `${x + e},${y} ${x + w - e},${y} ${x + w},${y + h / 2} ${x + w - e},${y + h} ${x + e},${y + h} ${x},${y + h / 2}`);
+    } else if (n.forma === "cil") {
+      el = document.createElementNS(NS, "path");
+      const ry = 7;
+      el.setAttribute("d",
+        `M${x},${y + ry} A${w / 2},${ry} 0 0 1 ${x + w},${y + ry} L${x + w},${y + h - ry} ` +
+        `A${w / 2},${ry} 0 0 1 ${x},${y + h - ry} Z M${x},${y + ry} A${w / 2},${ry} 0 0 0 ${x + w},${y + ry}`);
+    } else {
+      el = document.createElementNS(NS, "rect");
+      el.setAttribute("x", x); el.setAttribute("y", y);
+      el.setAttribute("width", w); el.setAttribute("height", h);
+      el.setAttribute("rx", n.forma === "grupo" ? 10 : 7);
+      if (n.forma === "grupo") el.setAttribute("stroke-dasharray", "5 4");
+    }
+    el.setAttribute("fill", f);
+    el.setAttribute("stroke", b);
+    el.setAttribute("stroke-width", n.forma === "grupo" ? 1.3 : 1.6);
+    L.gFormas.appendChild(el);
+    // ¿El texto cabe? (si no, se avisa para corregir la medida)
+    if (n.el.scrollWidth > n.el.clientWidth + 1) avisos.push(`${L.id}:${n.id} desborda a lo ancho`);
+  }
+}
+// Grupo: un marco con su título; se dibuja como nodo vacío detrás de los demás.
+function grupo(L, id, x, y, w, h, titulo) {
+  const r = document.createElementNS(NS, "rect");
+  r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", w); r.setAttribute("height", h);
+  r.setAttribute("rx", 10); r.setAttribute("fill", css("--grupo-f"));
+  r.setAttribute("stroke", css("--grupo-b")); r.setAttribute("stroke-width", 1.3);
+  r.setAttribute("stroke-dasharray", "5 4");
+  L.gFormas.insertBefore(r, L.gFormas.firstChild);
+  const t = document.createElement("div");
+  t.className = "grupo-t";
+  t.style.left = (x + 12) + "px"; t.style.top = (y + 8) + "px";
+  t.textContent = titulo;
+  L.el.appendChild(t);
+}
+// Línea con codos: puntos [[x,y],...]. punta: "fin" | "ambas" | "ninguna".
+function linea(L, pts, punta = "fin", trazo = "") {
+  const p = document.createElementNS(NS, "path");
+  p.setAttribute("d", pts.map((q, i) => (i ? "L" : "M") + q[0] + "," + q[1]).join(" "));
+  p.setAttribute("fill", "none");
+  p.setAttribute("stroke", css("--linea"));
+  p.setAttribute("stroke-width", 1.5);
+  if (trazo) p.setAttribute("stroke-dasharray", trazo);
+  if (punta === "fin" || punta === "ambas") p.setAttribute("marker-end", `url(#${L.id}-p)`);
+  if (punta === "ambas") p.setAttribute("marker-start", `url(#${L.id}-p)`);
+  L.gLineas.appendChild(p);
+}
+function etiqueta(L, x, y, w, texto, alinear = "center", modo = "encima") {
+  const d = document.createElement("div");
+  d.className = "etq";
+  d.style.left = x + "px";
+  d.style.width = w + "px";
+  d.style.textAlign = alinear;
+  d.innerHTML = texto;
+  L.el.appendChild(d);
+  // y es la base (la etiqueta queda encima de y) salvo que se pida centrarla.
+  const h = d.offsetHeight;
+  d.style.top = (modo === "medio" ? y - h / 2 : modo === "debajo" ? y : y - h) + "px";
+  return d;
+}
+const abajo = (n) => [n.x + n.w / 2, n.y + n.h];
+const arriba = (n) => [n.x + n.w / 2, n.y];
+const izq = (n, dy = 0) => [n.x, n.y + n.h / 2 + dy];
+const der = (n, dy = 0) => [n.x + n.w, n.y + n.h / 2 + dy];
+const medioY = (n) => n.y + n.h / 2;
+
+// ───────────────────────── D1: el camino de una glosa (4.1)
+(function () {
+  const L = lienzo("d1", 720, 1000);
+  const CX = 330, W = 330, X = CX - W / 2, HW = 210, HX = CX - HW / 2;
+  const spine = [
+    ["A", "Llega la glosa: correo, portal o libro de Cartera", "neutro", "caja"],
+    ["B", "Carga: Importar recepción o Subir Excel", "neutro", "caja"],
+    ["C", "Reglas automáticas", "dec", "hex"],
+    ["D", "Bandeja del gestor", "neutro", "caja"],
+    ["E", "¿Texto fijo?", "dec", "hex"],
+    ["G", "Contexto: contrato, tarifa, norma y soporte", "neutro", "caja"],
+    ["H", "La IA redacta", "ia", "caja"],
+    ["I", "El motor limpia, frena y califica:<br>LISTO o NO LISTO", "neutro", "caja"],
+    ["J", "Revisión del auditor", "pers", "caja"],
+    ["K", "Archivos: Excel o PDF radicable, OBJECIONES para DGH, textos por código", "neutro", "caja"],
+    ["L", "Autorización humana", "pers", "hex"],
+    ["M", "Robot en el portal", "neutro", "caja"],
+    ["N", "Evidencia: foto del aviso y estado de la factura", "neutro", "caja"],
+    ["O", "Seguimiento: levantada, ratificada, conciliación y acta", "neutro", "caja"],
+    ["P", "Historial y auditoría", "neutro", "caja"],
+  ];
+  for (const [id, t, tipo, forma] of spine) {
+    const hex = forma === "hex";
+    nodo(L, id, hex ? HX : X, 0, hex ? HW : W, t, tipo, forma);
+  }
+  const huecos = { C: 46, D: 26, E: 22, L: 44 };
+  let y = 12;
+  for (const [id] of spine) {
+    mover(L.n[id], null, y);
+    y += L.n[id].h + (huecos[id] || 18);
+  }
+  const fin = y - 18;
+  // Ramas a la derecha
+  const BX = 552, BW = 160;
+  const BZ = nodo(L, "BZ", BX, 0, BW, "Buzón de incidencias", "buz");
+  mover(BZ, null, medioY(L.n.C) - BZ.h / 2);
+  const F = nodo(L, "F", BX, 0, BW, "Respuesta fija sin IA", "neutro");
+  mover(F, null, medioY(L.n.E) - F.h / 2);
+  // Leyenda
+  const ley = document.createElement("div");
+  ley.className = "leyenda";
+  ley.style.left = "4px"; ley.style.top = (fin + 20) + "px"; ley.style.width = "712px";
+  const item = (t, k) => `<span><i style="background:${css(COLOR[k][0])};border-color:${css(COLOR[k][1])}"></i>${t}</span>`;
+  ley.innerHTML = item("Paso del proceso", "neutro") + item("La IA redacta", "ia") +
+    item("Lo decide una persona", "pers") + item("El motor elige el camino", "dec") + item("Va al buzón", "buz");
+  L.el.appendChild(ley);
+  const altoTotal = fin + 20 + ley.offsetHeight + 8;
+  L.el.style.height = altoTotal + "px"; L.svg.setAttribute("height", altoTotal);
+  formas(L);
+  // Flechas del tronco
+  const orden = spine.map((s) => s[0]);
+  for (let i = 0; i < orden.length - 1; i++) {
+    const a = L.n[orden[i]], b = L.n[orden[i + 1]];
+    if (a.id === "L") continue; // L→M lleva dos flechas
+    if (a.id === "I") continue; // I→J se dibuja abajo (comparte llegada con F)
+    linea(L, [abajo(a), arriba(b)]);
+  }
+  const n = L.n;
+  // I → J
+  linea(L, [abajo(n.I), arriba(n.J)]);
+  // C → BZ y E → F
+  const tipC = [HX + HW, medioY(n.C)], tipE = [HX + HW, medioY(n.E)];
+  linea(L, [tipC, [BX, medioY(n.C)]]);
+  etiqueta(L, HX + HW + 4, medioY(n.C) + 5, BX - (HX + HW) - 8, "vencida, valor que no cuadra, código raro", "center", "debajo");
+  linea(L, [tipE, [BX, medioY(n.E)]]);
+  etiqueta(L, HX + HW + 6, medioY(n.E) - 4, BX - (HX + HW) - 12, "ratificada o extemporánea", "center");
+  // E → G: «no»
+  etiqueta(L, CX + 8, n.G.y - 4, 40, "no", "left");
+  // F → J (por la derecha)
+  const fx = BX + BW / 2;
+  linea(L, [[fx, n.F.y + n.F.h], [fx, medioY(n.J)], [X + W, medioY(n.J)]]);
+  // J → H (vuelve por la izquierda)
+  const lx = X - 34;
+  linea(L, [[X, medioY(n.J)], [lx, medioY(n.J)], [lx, medioY(n.H)], [X, medioY(n.H)]]);
+  etiqueta(L, 8, (medioY(n.H) + medioY(n.J)) / 2, lx - 14, "corrige o pide otra versión", "right", "medio");
+  // L → M: dos caminos
+  const yL = n.L.y + n.L.h, yM = n.M.y;
+  linea(L, [[CX - 32, yL], [CX - 32, yM]]);
+  linea(L, [[CX + 32, yL], [CX + 32, yM]]);
+  etiqueta(L, CX - 32 - 6 - 150, (yL + yM) / 2, 150, "revisión previa,<br>solo lee", "right", "medio");
+  etiqueta(L, CX + 32 + 6, (yL + yM) / 2, 170, "envío autorizado,<br>factura por factura", "left", "medio");
+})();
+
+// ───────────────────────── D2: cómo se relacionan los componentes (9.2)
+(function () {
+  const L = lienzo("d2", 720, 600);
+  const IZ = [15, 175], CE = [222, 296], DE = [548, 155];
+  // Fuera del hospital (derecha)
+  const T = nodo(L, "T", DE[0], 44, DE[1], "Túnel Cloudflare", "ext");
+  const IA = nodo(L, "IA", DE[0], 0, DE[1], "IA: Groq · Claude por Vertex · Gemini OCR", "ext");
+  const GH = nodo(L, "GH", DE[0], 0, DE[1], "GitHub", "ext");
+  const P = nodo(L, "P", DE[0], 0, DE[1], "Portales: VCO · SIMED · Zona Ser · Horus · SIA", "ext");
+  const S = nodo(L, "S", DE[0], 0, DE[1], "SIIFA · API del Ministerio", "ext");
+  // Personas (arriba, al centro)
+  const G = nodo(L, "G", CE[0] + 25, 44, CE[1] - 50, "Gestores y coordinación<span class='sub'>navegador</span>", "pers");
+  // PC de Cartera (centro)
+  const M = nodo(L, "M", CE[0] + 15, 0, CE[1] - 30, "<span><b>Motor de Glosas</b><span class='sub'>FastAPI · puerto 8080</span></span>", "neutro", "caja", 120);
+  const DB = nodo(L, "DB", CE[0] + 15, 0, 108, "Base SQLite<span class='sub'>carpeta data</span>", "neutro", "cil");
+  const AD = nodo(L, "AD", CE[0] + CE[1] - 15 - 128, 0, 128, "Autodespliegue<span class='sub'>cada 5 min</span>", "neutro");
+  const AG = nodo(L, "AG", (DB.x + DB.w + AD.x) / 2 - 70, 0, 140, "Agente de bots", "neutro");
+  const R = nodo(L, "R", CE[0] + 15, 0, CE[1] - 30, "Robots<span class='sub'>Playwright · pywinauto · API</span>", "neutro");
+  // Red del hospital (izquierda)
+  const Y = nodo(L, "Y", IZ[0] + 10, 0, IZ[1] - 20, "Y: soportes radicados", "ext", "cil");
+  const Z = nodo(L, "Z", IZ[0] + 10, 0, IZ[1] - 20, "Z: archivo de glosas", "ext", "cil");
+  const N = nodo(L, "N", IZ[0] + 10, 0, IZ[1] - 20, "net22: factura electrónica y RIPS", "ext", "cil");
+  const DGH = nodo(L, "DGH", IZ[0] + 10, 0, IZ[1] - 20, "Dinámica Gerencial<span class='sub'>ERP</span>", "ext");
+
+  // Alturas
+  const topPC = 44 + G.h + 34;               // marco del PC
+  mover(M, null, topPC + 34);
+  const yFila2 = M.y + M.h + 40;
+  mover(DB, null, yFila2); mover(AD, null, yFila2);
+  const yFila3 = Math.max(DB.y + DB.h, AD.y + AD.h) + 40;
+  mover(AG, null, yFila3);
+  const yFila4 = AG.y + AG.h + 32;
+  mover(R, null, yFila4);
+  const finPC = R.y + R.h + 16;
+  // Derecha
+  mover(IA, null, M.y + M.h - 10 - IA.h + 10);
+  mover(GH, null, medioY(AD) - GH.h / 2);
+  mover(P, null, R.y + 14 - P.h / 2);
+  mover(S, null, P.y + P.h + 14);
+  // Izquierda: Y, Z, N alineados con el motor; DGH con los robots
+  let yy = M.y - 6;
+  for (const c of [Y, Z, N]) { mover(c, null, yy); yy += c.h + 10; }
+  mover(DGH, null, medioY(R) - DGH.h / 2);
+
+  const finTodo = Math.max(finPC, S.y + S.h + 16, DGH.y + DGH.h + 16) + 6;
+  L.el.style.height = finTodo + 4 + "px"; L.svg.setAttribute("height", finTodo + 4);
+  grupo(L, "gPers", CE[0], 12, CE[1], G.h + 50, "Personas");
+  grupo(L, "gPC", CE[0], topPC, CE[1], finPC - topPC, "PC de Cartera del HUS");
+  grupo(L, "gRed", IZ[0] - 5, topPC, IZ[1] + 10, finTodo - topPC, "Red del hospital");
+  grupo(L, "gExt", DE[0] - 10, 12, DE[1] + 20, finTodo - 12, "Fuera del hospital");
+  formas(L);
+
+  // G → T → M
+  linea(L, [der(G), [T.x, medioY(G)]]);
+  const tx = T.x + 30;
+  linea(L, [[tx, T.y + T.h], [tx, M.y + 26], [M.x + M.w, M.y + 26]]);
+  // M → IA
+  linea(L, [[M.x + M.w, medioY(IA)], [IA.x, medioY(IA)]]);
+  // M --- Y, Z, N (una barra)
+  const bx = IZ[0] + IZ[1] + 18;
+  linea(L, [[M.x, medioY(M)], [bx, medioY(M)]], "ninguna");
+  linea(L, [[bx, medioY(Y)], [bx, medioY(N)]], "ninguna");
+  for (const c of [Y, Z, N]) linea(L, [[bx, medioY(c)], [c.x + c.w, medioY(c)]], "ninguna");
+  // M ↔ DB, AD → M, GH → AD
+  linea(L, [[DB.x + DB.w / 2, M.y + M.h], [DB.x + DB.w / 2, DB.y]], "ambas");
+  linea(L, [[AD.x + AD.w / 2, AD.y], [AD.x + AD.w / 2, M.y + M.h]]);
+  linea(L, [[GH.x, medioY(GH)], [AD.x + AD.w, medioY(GH)]]);
+  // AG ↔ M (cola de trabajos)
+  const ax = AG.x + AG.w / 2;
+  linea(L, [[ax, AG.y], [ax, M.y + M.h]], "ambas");
+  etiqueta(L, ax + 6, AG.y - 4, 120, "cola de trabajos", "left");
+  // AG → R
+  linea(L, [[ax, AG.y + AG.h], [ax, R.y]]);
+  // R → P, R → S, R → DGH
+  linea(L, [[R.x + R.w, medioY(P)], [P.x, medioY(P)]]);
+  linea(L, [[R.x + R.w, R.y + R.h - 10], [R.x + R.w + 14, R.y + R.h - 10], [R.x + R.w + 14, medioY(S)], [S.x, medioY(S)]]);
+  linea(L, [[R.x, medioY(R)], [DGH.x + DGH.w, medioY(R)]]);
+})();
+
+// ───────────────────────── D3: el recorrido de una factura (9.3), en dos partes
+function secuencia(idL, titulo, actores, mensajes) {
+  const L = lienzo(idL, 720, 900);
+  etiqueta(L, 10, 22, 700, titulo, "left").className = "parte";
+  const top = 34;
+  let altoCab = 0;
+  for (const a of actores) {
+    const n = nodo(L, a.id, a.x - a.w / 2, top, a.w, `<b>${a.t}</b>`, a.tipo || "neutro");
+    altoCab = Math.max(altoCab, n.h);
+  }
+  for (const a of actores) { L.n[a.id].el.style.minHeight = altoCab + "px"; }
+  let y = top + altoCab + 22;
+  const X = Object.fromEntries(actores.map((a) => [a.id, a.x]));
+  const dibujos = [];
+  for (const [de, a, texto] of mensajes) {
+    if (de === a) {
+      const x0 = X[de];
+      const sig = Math.min(...Object.values(X).filter((v) => v > x0), x0 + 200);
+      const d = etiqueta(L, x0 + 38, 0, sig - x0 - 48, texto, "left");
+      const h = d.offsetHeight;
+      d.style.top = y + "px";
+      const y1 = y + Math.max(h, 22) / 2 - 9, y2 = y1 + 18;
+      dibujos.push(() => linea(L, [[x0, y1], [x0 + 30, y1], [x0 + 30, y2], [x0 + 4, y2]]));
+      y += Math.max(h, 24) + 16;
+    } else {
+      const xa = X[de], xb = X[a];
+      const ancho = Math.abs(xb - xa) - 16;
+      const d = etiqueta(L, Math.min(xa, xb) + 8, 0, ancho, texto, "center");
+      const h = d.offsetHeight;
+      d.style.top = y + "px";
+      const yl = y + h + 6;
+      dibujos.push(() => linea(L, [[xa, yl], [xb + (xb > xa ? -2 : 2), yl]]));
+      y = yl + 18;
+    }
+  }
+  const fin = y + 4;
+  L.el.style.height = fin + "px"; L.svg.setAttribute("height", fin);
+  formas(L);
+  for (const a of actores) {
+    const n = L.n[a.id];
+    linea(L, [[a.x, n.y + n.h], [a.x, fin - 4]], "ninguna", "4 4");
+  }
+  dibujos.forEach((f) => f());
+}
+secuencia("d3a", "Primera parte · del libro de Cartera al escrito aprobado", [
+  { id: "C", t: "Cartera", x: 62, w: 104, tipo: "pers" },
+  { id: "W", t: "Página", x: 198, w: 104 },
+  { id: "M", t: "Motor", x: 374, w: 104 },
+  { id: "B", t: "Base", x: 540, w: 104 },
+  { id: "I", t: "IA", x: 660, w: 104, tipo: "ia" },
+], [
+  ["C", "W", "Sube el libro de Cartera"],
+  ["W", "M", "POST <span class='nw'>/entrada-unica/procesos</span>"],
+  ["M", "M", "17 reglas (sin IA)"],
+  ["M", "B", "Proceso, incidencias en el buzón"],
+  ["W", "M", "Autoriza «Importar a la bandeja»"],
+  ["M", "I", "Redacta cada escrito (en el fondo)"],
+  ["M", "M", "Frenos y veredicto LISTO / NO LISTO"],
+  ["M", "B", "Glosa, escrito, versión, veredicto"],
+  ["W", "M", "El gestor revisa y aprueba"],
+]);
+secuencia("d3b", "Segunda parte · del escrito aprobado al portal de la entidad", [
+  { id: "W", t: "Página", x: 62, w: 104 },
+  { id: "M", t: "Motor", x: 215, w: 104 },
+  { id: "B", t: "Base", x: 365, w: 104 },
+  { id: "A", t: "Agente del PC", x: 520, w: 124 },
+  { id: "P", t: "Portal de la entidad", x: 652, w: 124, tipo: "ext" },
+], [
+  ["W", "M", "Pide la revisión previa / autoriza el envío"],
+  ["M", "B", "Trabajo en la cola (quién y cuándo)"],
+  ["A", "M", "Reclama el trabajo"],
+  ["A", "P", "El robot llena / envía"],
+  ["A", "M", "Estado de cada factura y foto del aviso"],
+  ["M", "B", "Estado, evidencia, historial e incidencias"],
+]);
+
+// ───────────────────────── D4: cómo se integra en el hospital (2.5)
+(function () {
+  const L = lienzo("d4", 720, 520);
+  const EN = nodo(L, "EN", 10, 12, 168, "Entidades<span class='sub'>EPS, ADRES, Dispensario, aseguradoras</span>", "ext");
+  const PE = nodo(L, "PE", 205, 12, 505, "<span><b>Personas</b><span class='sub'>Gestores · Coordinación · Pre-auditoría · Administrador</span></span>", "pers");
+  const alto1 = Math.max(EN.h, PE.h);
+  EN.el.style.minHeight = alto1 + "px"; PE.el.style.minHeight = alto1 + "px";
+  const MO = nodo(L, "MO", 205, 12 + alto1 + 56, 505,
+    "<span><b>MOTOR DE GLOSAS (PC de Cartera)</b><span class='sub'>Página web · Reglas · IA vigilada · Base de datos<br>Cola de robots · Historial y auditoría · Informes</span></span>", "neutro");
+  const LI = nodo(L, "LI", 10, 0, 168, "Libro GLOSAS_Y_<wbr>DEVOLUCIONES de Cartera", "neutro");
+  mover(LI, null, medioY(MO) - LI.h / 2);
+  const baseY = MO.y + MO.h + 96;
+  const cols = [[205, 116], [334, 116], [463, 116], [592, 118]];
+  const cajas = [
+    ["IA", "IA<span class='sub'>Groq; Claude de respaldo; Gemini para OCR</span>", "ext"],
+    ["SR", "Servidores de radicación y facturación", "ext"],
+    ["DG", "Dinámica Gerencial<span class='sub'>cargue por el área o por robot</span>", "ext"],
+    ["PO", "Portales<span class='sub'>VCO · SIMED · Zona Ser · Horus · SIIFA (API) · SIA ADRES</span>", "ext"],
+  ];
+  const abajoN = cajas.map(([id, t, tipo], i) => nodo(L, id, cols[i][0], baseY, cols[i][1], t, tipo));
+  const altoMax = Math.max(...abajoN.map((n) => n.h));
+  abajoN.forEach((n) => (n.el.style.minHeight = altoMax + "px"));
+  const fin = baseY + altoMax + 12;
+  L.el.style.height = fin + "px"; L.svg.setAttribute("height", fin);
+  formas(L);
+  // Personas → Motor
+  const px = PE.x + PE.w / 2;
+  linea(L, [[px, PE.y + PE.h], [px, MO.y]]);
+  etiqueta(L, px + 8, (PE.y + PE.h + MO.y) / 2, 100, "navegador", "left", "medio");
+  // Entidades → Libro → Motor
+  const ex = EN.x + 40;
+  linea(L, [[ex, EN.y + EN.h], [ex, LI.y]]);
+  etiqueta(L, ex + 6, (EN.y + EN.h + LI.y) / 2, 130, "correo / portal / Excel", "left", "medio");
+  linea(L, [[LI.x + LI.w, medioY(LI)], [MO.x, medioY(LI)]]);
+  // Motor → las cuatro de abajo
+  const textos = ["", "lee soportes<br>(Y:, Z:, net22, RIPS)", "arma archivos<br>para DGH (ERP)", "manda robots<br>a los portales"];
+  abajoN.forEach((n, i) => {
+    const x = n.x + n.w / 2;
+    linea(L, [[x, MO.y + MO.h], [x, n.y]]);
+    if (textos[i]) etiqueta(L, n.x - 6, (MO.y + MO.h + n.y) / 2, n.w + 12, textos[i], "center", "medio");
+  });
+})();
+
+// ───────────────────────── D5: cómo se lanza un bot desde la página (6.1)
+(function () {
+  const L = lienzo("d5", 720, 330);
+  const top = 34;
+  const PA = nodo(L, "PA", 10, top, 150, "Página<span class='sub'>tarjeta del bot</span>", "neutro");
+  const MO = nodo(L, "MO", 262, top, 170, "Motor<span class='sub'>cola de trabajos</span>", "neutro");
+  const AG = nodo(L, "AG", 565, top, 145, "Agente del PC", "neutro", "caja", PA.h);
+  const RO = nodo(L, "RO", 420, 0, 130, "Robot", "neutro");
+  const PO = nodo(L, "PO", 595, 0, 115, "Portal / DGH / SIIFA", "ext");
+  const yR = PA.y + PA.h + 104;
+  mover(RO, null, yR); mover(PO, null, yR + RO.h / 2 - PO.h / 2);
+  formas(L);
+  linea(L, [der(PA), izq(MO)]);
+  etiqueta(L, PA.x + PA.w, medioY(PA) - 4, MO.x - PA.x - PA.w, "encola", "center");
+  linea(L, [izq(AG), der(MO)]);
+  etiqueta(L, MO.x + MO.w + 4, medioY(MO) - 4, AG.x - MO.x - MO.w - 8, "pregunta cada pocos segundos", "center");
+  // Agente → Robot
+  const ax = AG.x + AG.w / 2, rx = RO.x + RO.w / 2;
+  const yc = AG.y + AG.h + 52;
+  linea(L, [[ax, AG.y + AG.h], [ax, yc], [rx, yc], [rx, RO.y]]);
+  etiqueta(L, rx + 8, yc - 6, 712 - rx - 8, "corre el bot con la dirección y la llave del motor", "left");
+  // Robot → Portal
+  linea(L, [der(RO), izq(PO)]);
+  // Robot → Motor: el resultado vuelve
+  const mx = MO.x + MO.w / 2, yb = RO.y + RO.h + 28;
+  linea(L, [[rx, RO.y + RO.h], [rx, yb], [mx, yb], [mx, MO.y + MO.h]]);
+  const d = etiqueta(L, mx - 150, yb + 6, (rx - mx) + 300, "resultado, estado de cada factura y evidencia", "center", "debajo");
+  const fin = yb + 6 + d.offsetHeight + 10;
+  L.el.style.height = fin + "px"; L.svg.setAttribute("height", fin);
+})();
+
+window.__avisos = avisos;
+</script>
+</body>
+</html>
