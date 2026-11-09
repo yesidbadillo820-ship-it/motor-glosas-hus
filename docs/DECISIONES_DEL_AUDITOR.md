@@ -3905,6 +3905,29 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **Juntar las pestañas de «Subir Excel»:** «Libro de Cartera» y
       «Recepción» se vuelven un solo «Recibir glosas» (revisar y meter a la
       bandeja). «Importación masiva» sale si los datos dicen que nadie la usa.
+  - *09-11-2026, más tarde, sus respuestas:*
+    - **La «C» del envío no quiere decir nada:** «la C es que aveces asi lo
+      colocan sin mas». → *Sin preguntar:* en el nombre del envío solo cuenta el
+      «OK» (RF-07). Lo que venga después («-C», «-DGH») no cambia nada.
+    - **La evidencia de que se subió:** «pantallazos, pdf y imagenes». → *Sin
+      preguntar:* un envío tiene evidencia si trae pantallazos, imágenes o un PDF
+      que no sea uno de los soportes de la factura. Cómo se reconoce cada uno se
+      decide con el listado real del envío del ejemplo.
+    - **El Excel de las entidades ya lo dio, y no se vuelve a pedir:** «ya se la
+      enviado como que donde esta o es que se le olvido que le envie un excel que
+      se llamaba radicar entidades yo creo que me pides una informacion te la doy
+      y cuatro dias despues vuelve y me la pide». Es el de RF-01 y RF-06, y está
+      cargado en la ficha (146 entidades). Antes de preguntarle algo a Yesid, se
+      busca aquí y en lo que ya está cargado.
+    - **Lo que trae ese Excel, según lo que el motor leyó:** por entidad, dónde y
+      cómo se radica (portal o correo, contacto, teléfono y cargo); y para
+      devoluciones y glosas, el medio, el manual (3 entidades) y observaciones.
+      No trae la lista de soportes que exige cada EPS para radicar.
+    - *Lo propuso Claude* (falta que lo confirme): lo que pide cada EPS se aprende
+      de lo que las radicadoras de verdad le mandan. El motor mira, por EPS, qué
+      tipos de soporte van en sus envíos con «OK», junto con la norma y los 12
+      perfiles de junio (`data/perfiles_radicacion.json`). Yesid revisa esa
+      tabla y la corrige.
   *(09-11-2026 · chat de ese día · `bitacora/2026-11-09_1615_radicar-facturas-lo-que-pidio-el-09-11.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)

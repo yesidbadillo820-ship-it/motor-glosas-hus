@@ -56,28 +56,45 @@ palabras:
 - **Lo que es «Subir Excel»:** recibir las glosas que devuelven las EPS, no radicar
   facturas. Dos de sus pestañas hacen casi lo mismo con el mismo libro.
 
+**Las respuestas de Yesid (09-11, más tarde).** Quedaron en RF-13.
+- **La «C»:** «la C es que aveces asi lo colocan sin mas». En el nombre del envío
+  solo cuenta el «OK».
+- **La evidencia de que se subió:** «pantallazos, pdf y imagenes».
+- **El listado:** corrió el comando y quedó en su PC, en
+  `D:\USUARIO CARTERA\Documents\SIIFA\listado_ENV-237885.txt`. El archivo no llegó
+  al chat, y esta sesión no ve su PC.
+- **Lo que pide cada EPS:** con razón, recordó que ya había dado el Excel «RADICAR
+  FACTURAS ENTIDADES» (RF-01, RF-06), y que se le vuelve a pedir lo que ya dio.
+  - Fue un error de Claude: ese Excel está cargado en la ficha (146 entidades) y
+    había que mirarlo antes de preguntar.
+  - Mirado ahora: trae dónde y cómo se radica en cada entidad, y para devoluciones
+    y glosas el medio, el manual (3 entidades) y observaciones. No trae la lista de
+    soportes que exige cada EPS.
+  - Para eso hay 12 perfiles de junio (`data/perfiles_radicacion.json`): todas
+    piden el CUV menos ADRES y la Aseguradora Solidaria, que piden FURIPS y más.
+- **Lo propuso Claude:** aprender lo que pide cada EPS de lo que las radicadoras
+  de verdad le mandan, envío por envío. No hay que pedirle nada más a Yesid.
+
 #### PENDIENTE
 
-- **De Yesid:**
-  1. correr el comando de solo lectura que lista la carpeta de ejemplo
-     (`ENV-237885-OK-C`) y pegar lo que salga;
-  2. decir qué quiere decir «-C» en `ENV-237885-OK-C`, y «-DGH» en otros envíos;
-  3. decir cuál archivo de esa carpeta es la evidencia de que se subió (pantallazo,
-     PDF del portal o correo);
-  4. pasar lo que pide cada EPS para radicar, si existe en algún documento o Excel;
-  5. decir con cuál entidad empieza el primer robot;
-  6. decir si se juntan las pestañas de «Subir Excel» en un solo «Recibir glosas».
+- **De Yesid:** subir al chat el archivo `listado_ENV-237885.txt`, o pegar lo que
+  tiene.
+- **Más adelante, cuando se llegue ahí:**
+  - con cuál entidad empieza el primer robot;
+  - si las pestañas de «Subir Excel» se juntan en un solo «Recibir glosas».
 
 #### LO QUE SIGUE
 
-- **Con la carpeta real a la vista:** la regla de la evidencia de radicación.
-  Cada factura sale como una de estas:
+- **Con el listado a la vista:** la regla de la evidencia (pantallazos, imágenes o
+  un PDF que no sea un soporte de la factura). Cada factura sale como una de estas:
   - radicada con evidencia;
   - radicada sin evidencia;
   - pendiente;
   - incompleta.
-- **Con la lista de cada EPS:** que el motor revise cada factura contra lo que pide
-  su EPS, no solo contra la norma.
+- **Lo que pide cada EPS, aprendido de los envíos con «OK»:** por EPS, qué tipos de
+  soporte van en casi todos sus envíos. Se cruza con la norma y los perfiles de
+  junio, y Yesid lo revisa y corrige en una tabla. Con eso, el motor revisa cada
+  factura contra su EPS.
 - **Un solo lugar en el menú para radicar facturas,** con el informe de Y: adentro y
   fuera de las pantallas de glosas.
 - **El primer robot,** para una entidad, con la factura falsa primero.
