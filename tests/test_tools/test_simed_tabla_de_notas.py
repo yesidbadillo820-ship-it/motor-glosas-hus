@@ -53,10 +53,29 @@ def test_si_la_nota_ya_esta_no_la_vuelve_a_escribir():
     assert bot.escoger_fila(filas, "337442") == ("0001", True)
 
 
-def test_la_misma_nota_con_o_sin_prefijo_es_la_misma():
+def test_la_misma_nota_escrita_igual_se_reusa():
     filas = [F("0001", "NCDGH337442", False), F("0002", "", True)]
-    assert bot.escoger_fila(filas, "337442") == ("0001", True)
-    assert bot.escoger_fila([F("0001", "337442", False)], "NCDGH337442") == ("0001", True)
+    assert bot.escoger_fila(filas, "NCDGH337442") == ("0001", True)
+    assert bot.escoger_fila(filas, "ncdgh337442") == ("0001", True)
+
+
+def test_la_fila_con_la_nota_sin_prefijo_para_el_robot():
+    """La HUS523897 del 09-11: la fila 1 quedó con «337442» y el CUV no le
+    cuadra. El robot no la reusa, no escribe otra al lado y no la borra:
+    para y dice qué hacer."""
+    filas = [F("0001", "337442", True), F("0002", "", True)]
+    with pytest.raises(bot.NotaConOtroNumero) as e:
+        bot.escoger_fila(filas, "NCDGH337442")
+    assert (e.value.sufijo, e.value.valor, e.value.nota) == ("0001", "337442", "NCDGH337442")
+    assert "Bórrela a mano con la X" in str(e.value)
+
+
+def test_si_el_robot_no_tiene_el_numero_completo_no_manda_a_borrar():
+    """Al revés: la fila tiene el número bueno y al robot le faltó el XML."""
+    with pytest.raises(bot.NotaConOtroNumero) as e:
+        bot.escoger_fila([F("0001", "NCDGH337442", False)], "337442")
+    assert "Bórrela" not in str(e.value)
+    assert "XML" in str(e.value)
 
 
 def test_una_fila_vacia_que_no_se_deja_escribir_se_salta():
@@ -283,3 +302,234 @@ def test_la_pasada_2_sin_tabla_usa_el_campo_de_antes(monkeypatch):
     monkeypatch.setattr(bot, "_retipear_campo_viejo", lambda *a: viejo.append(a))
     bot.guardar_nc_segunda_pasada(_Pagina([]), {"nota": "337442"}, "conciliadas")
     assert len(viejo) == 1
+
+
+# ─── 09-11, segundo piloto: el número completo y el rechazo al Confirmar ─────
+#
+# Con «337442» en la fila, el PDF y el XML quedaron «Activo» (10:58) pero el CUV
+# no: al Confirmar la ventanita, el portal abrió su «RESULTADO DE ERRORES»:
+# «El Numero de la NC no corresponde con el reportado ante el Ministerio -
+# HUS523897». El Ministerio la tiene como «NCDGH337442».
+
+
+def _xml_de_la_nota(tmp_path: Path, numero: str = "NCDGH337442") -> Path:
+    xml = tmp_path / "XML_337442_HUS523897.xml"
+    xml.write_text(
+        f"<CreditNote><cbc:ID>HUS523897</cbc:ID><cbc:ID>{numero}</cbc:ID></CreditNote>",
+        encoding="utf-8",
+    )
+    return xml
+
+
+def test_el_numero_completo_sale_del_xml(tmp_path):
+    info = {"nota": "337442", "xml": _xml_de_la_nota(tmp_path)}
+    assert bot.numero_completo(info) == "NCDGH337442"
+
+
+def test_si_la_carpeta_ya_trae_el_numero_completo_ese(tmp_path):
+    assert bot.numero_completo({"nota": "ncdgh337442", "xml": None}) == "NCDGH337442"
+
+
+def test_sin_el_numero_en_el_xml_avisa_y_deja_el_numero_solo(tmp_path, caplog):
+    xml = tmp_path / "XML.xml"
+    xml.write_text("<x><cbc:ID>HUS523897</cbc:ID></x>", encoding="utf-8")
+    assert bot.numero_completo({"nota": "337442", "xml": xml}) == "337442"
+    assert bot.numero_completo({"nota": "337442", "xml": None}) == "337442"
+    assert "No hallé en el XML el número completo" in caplog.text
+
+
+def test_en_el_campo_de_antes_sigue_el_numero_solo(tmp_path):
+    """La página vieja (actas 858 y 869) no cambia."""
+    info = {"nota": "337442", "xml": _xml_de_la_nota(tmp_path)}
+    assert bot.numero_para_el_portal(info, "conciliadas") == "337442"
+
+
+def test_la_pasada_1_escribe_en_la_tabla_el_numero_completo(monkeypatch, tmp_path):
+    escrito, soportes = [], []
+    monkeypatch.setattr(
+        bot, "_nota_en_la_tabla", lambda page, nota, ctx: escrito.append(nota) or "0002"
+    )
+    monkeypatch.setattr(
+        bot,
+        "_soportes_de_la_fila",
+        lambda page, info, nota, suf: soportes.append((nota, suf)) or "ok",
+    )
+    info = {"nota": "337442", "factura": "HUS523897", "xml": _xml_de_la_nota(tmp_path)}
+    assert bot.ingresar_nota_y_subir(_Pagina([]), info, "conciliadas") == "ok"
+    assert escrito == ["NCDGH337442"]
+    assert soportes == [("NCDGH337442", "0002")], "los soportes deben llevar el mismo número"
+
+
+def test_la_pasada_2_busca_la_fila_con_el_numero_completo(monkeypatch, tmp_path):
+    buscado = []
+    monkeypatch.setattr(
+        bot, "_nota_en_la_tabla", lambda page, nota, ctx: buscado.append(nota) or "0002"
+    )
+    monkeypatch.setattr(bot, "_retipear_campo_viejo", lambda *a: None)
+    info = {"nota": "337442", "factura": "HUS523897", "xml": _xml_de_la_nota(tmp_path)}
+    bot.guardar_nc_segunda_pasada(_Pagina([]), info, "conciliadas")
+    assert buscado == ["NCDGH337442"]
+
+
+def test_en_la_hus523897_el_robot_para_sin_tocar_nada(monkeypatch, tmp_path, escritas):
+    """Como quedó la HUS523897: fila 1 con «337442». No se escribe nada."""
+    monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
+    info = {"nota": "337442", "factura": "HUS523897", "xml": _xml_de_la_nota(tmp_path)}
+    with pytest.raises(bot.NotaConOtroNumero):
+        bot.ingresar_nota_y_subir(_tabla("337442", "", "", "", ""), info, "conciliadas")
+    assert escritas == []
+
+
+def test_el_reporte_dice_nota_con_otro_numero(monkeypatch, tmp_path):
+    for paso in ("ir_a_pantalla", "filtrar_por_factura", "abrir_factura"):
+        monkeypatch.setattr(bot, paso, lambda *a, **k: None)
+    monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
+
+    def para(page, info, pantalla):
+        raise bot.NotaConOtroNumero("0001", "337442", "NCDGH337442")
+
+    monkeypatch.setattr(bot, "ingresar_nota_y_subir", para)
+    info = {
+        "nota": "337442",
+        "factura": "HUS523897",
+        "factura_corta": "523897",
+        "gestor": "DISPENSARIO",
+        "carpeta": tmp_path,
+        "xml": tmp_path / "x.xml",
+        "json": tmp_path / "x.json",
+    }
+    registro = bot.procesar_una(_Pagina([]), info, "conciliadas")
+    assert registro["estado"] == "NOTA_CON_OTRO_NUMERO"
+    assert "337442" in registro["detalle"] and "NCDGH337442" in registro["detalle"]
+
+
+# ─── El rechazo sale al Confirmar la ventanita, no mientras sube ─────────────
+
+
+class _Marco:
+    def __init__(self, url: str):
+        self.url = url
+
+
+def test_el_resultado_de_errores_al_confirmar_para_la_nota(monkeypatch):
+    monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
+    pagina = _Pagina([])
+    pagina.frames = [_Marco("https://auditool25.tool.com.co/archivos/Errores_Ar523897.pdf")]
+    with pytest.raises(bot.SoporteRechazado, match="RESULTADO DE ERRORES") as e:
+        bot._revisar_errores_al_confirmar(pagina, "337442")
+    assert "Nota escrita: 337442" in str(e.value)
+
+
+def test_si_la_ventanita_se_cierra_sin_error_se_sigue(monkeypatch):
+    esperas = []
+    pagina = _Pagina([])
+    pagina.frames = [_Marco("https://auditool25.tool.com.co/wfacturasconciliadas.aspx")]
+    pagina.wait_for_timeout = lambda ms: esperas.append(ms)
+    bot._revisar_errores_al_confirmar(pagina, "NCDGH337442")
+    assert len(esperas) == 1, "esperó de más con la ventanita ya cerrada"
+
+
+def test_los_soportes_de_la_fila_paran_si_el_portal_rechaza_al_confirmar(monkeypatch):
+    pagina = _tabla("NCDGH337442")
+    pagina.frames = [_Marco("https://auditool25.tool.com.co/archivos/Errores_Ar523897.pdf")]
+    monkeypatch.setattr(bot, "_screenshot_debug", lambda *a, **k: None)
+    monkeypatch.setattr(bot, "_cerrar_modal_mensajes", lambda *a, **k: "")
+    monkeypatch.setattr(bot, "_esperar_iframe_soportes", lambda page: _Pagina([]))
+    monkeypatch.setattr(bot, "soportes_con_numero", lambda info, nota: info)
+    monkeypatch.setattr(bot, "subir_y_esperar_los_tres", lambda *a, **k: None)
+    monkeypatch.setattr(bot, "_confirmar_modal_soportes", lambda *a, **k: None)
+    with pytest.raises(bot.SoporteRechazado):
+        bot._soportes_de_la_fila(pagina, {"nota": "337442"}, "NCDGH337442", "0001")
+
+
+# ─── La cola de la ventanita: subido no es «Activo» ──────────────────────────
+
+_NC = Path("NC_NCDGH337442_HUS523897.pdf")
+_XML = Path("XML_NCDGH337442_HUS523897.xml")
+_CUV = Path("CUV_NCDGH337442_HUS523897.json")
+
+
+def test_lo_agregado_queda_en_cola_y_lo_subido_pasa_a_descargas():
+    filas = [
+        ("template-upload fade in", "NC_NCDGH337442_HUS523897.pdf\n80.74 KB"),
+        ("template-download fade in", "XML_NCDGH337442_HUS523897.xml\n41.36 KB"),
+    ]
+    en_cola, subidos = bot.estado_de_la_cola(filas, [_NC, _XML, _CUV])
+    assert en_cola == [_NC]
+    assert subidos == [_XML]
+
+
+def test_una_fila_subida_con_error_no_cuenta_como_subida():
+    filas = [("template-download fade in", "CUV_NCDGH337442_HUS523897.json 1.42 KB Error")]
+    assert bot.estado_de_la_cola(filas, [_CUV]) == ([], [])
+
+
+class _Fila:
+    def __init__(self, clase: str, texto: str):
+        self.clase, self.texto = clase, texto
+
+    def get_attribute(self, nombre):
+        return self.clase if nombre == "class" else None
+
+    def inner_text(self, timeout=None):
+        return self.texto
+
+
+class _Ventanita:
+    """La ventanita de soportes del 09-11: el cargador de jQuery. Lo subido
+    pasa a «template-download», pero «Activo» no sale hasta el Confirmar."""
+
+    def __init__(self, se_sube: bool = True):
+        self.filas: list[_Fila] = []
+        self.se_sube = se_sube
+        self.inicios: list[str] = []
+        self.sel = ""
+
+    def locator(self, sel):
+        self.sel = sel
+        return self
+
+    @property
+    def first(self):
+        return self
+
+    def count(self):
+        if self.sel.startswith("tr."):
+            return len(self.filas)
+        return 1 if self.sel == "button.start:not([disabled])" else 0
+
+    def nth(self, i):
+        return self.filas[i]
+
+    def click(self, timeout=None):
+        self.inicios.append(self.sel)
+        if self.se_sube:
+            for f in self.filas:
+                f.clase = f.clase.replace("template-upload", "template-download")
+
+    def inner_text(self, timeout=None):
+        return "Nombre original Tipo de Documento Fecha Estado Agregar archivos..."
+
+    def set_input_files(self, rutas):
+        self.filas += [_Fila("template-upload fade in", f"{Path(r).name} 1 KB") for r in rutas]
+
+
+def test_subidos_los_tres_no_se_espera_un_minuto_a_un_activo_que_no_llega(caplog):
+    caplog.set_level("INFO", logger="cargar_simed")
+    esperas = []
+    reloj = type("R", (), {"wait_for_timeout": lambda self, ms: esperas.append(ms)})()
+    ventanita = _Ventanita()
+    info = {"pdf": _NC, "xml": _XML, "json": _CUV}
+    bot.subir_y_esperar_los_tres(reloj, ventanita, ventanita, info, segundos=60)
+    assert len(esperas) == 1
+    assert ventanita.inicios == ["button.start:not([disabled])"], "el botón azul sin letrero"
+    assert "Quedan «Activo» al Confirmar" in caplog.text
+    assert "No quedaron «Activo»" not in caplog.text
+
+
+def test_si_siguen_en_cola_vuelve_a_pulsar_iniciar_subida(caplog):
+    ventanita = _Ventanita(se_sube=False)
+    info = {"pdf": _NC, "xml": _XML, "json": _CUV}
+    bot.subir_y_esperar_los_tres(_Pagina([]), ventanita, ventanita, info, segundos=12)
+    assert len(ventanita.inicios) == 2
+    assert "No quedaron «Activo»" in caplog.text

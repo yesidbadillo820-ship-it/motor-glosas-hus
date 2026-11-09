@@ -310,15 +310,35 @@ Credito Conciliacion» (nombre interno `FCTNOTCRECONGLO`) ahora es una **tabla**
 | Confirmar / Cancelar de la página | `BTNTRN_ENTER` / `BTNTRN_CANCEL` |
 
 La ventanita de soportes ahora es la misma de la respuesta de glosa, «Cargar
-Soportes Rta IPS»: lo agregado se queda en cola hasta «Iniciar subida», y solo
-cuenta lo que sale «Activo».
+Soportes Rta IPS»: lo agregado se queda en cola hasta «Iniciar subida» (un
+cuadrito azul **sin letrero**, el de la clase `start`). Ya subidos, los
+archivos bajan a la parte de abajo, pero **todavía no dicen «Activo»**: eso
+sale cuando se le da **Confirmar a la ventanita**, y es ahí mismo cuando el
+portal revisa el CUV. Si no le cuadra, abre su PDF «RESULTADO DE ERRORES».
+
+**La nota va con el número completo, como la tiene el Ministerio
+(`NCDGH337442`), y los tres soportes también** (`NC_NCDGH337442_HUS523897.pdf`,
+`XML_…`, `CUV_…`). Es la misma regla de la respuesta de glosa (14-10-2026). Lo
+mostró el segundo piloto del acta 910, el 09-11-2026: con `337442` en la fila,
+el PDF y el XML quedaron «Activo», pero al Confirmar el portal rechazó el CUV:
+«El Numero de la NC no corresponde con el reportado ante el Ministerio -
+HUS523897». El robot saca el número completo del XML de la nota (`cbc:ID`); los
+archivos de la carpeta no se tocan, se suben copias con ese nombre.
 
 Lo que hace el robot desde ese día:
 - escribe la nota en la **primera fila libre**; **nunca encima de otra nota**;
-- si la nota **ya está** en una fila (una corrida anterior la guardó), no la
-  vuelve a escribir, para no duplicarla;
+- si la nota **ya está** en una fila, escrita igual (una corrida anterior la
+  guardó), no la vuelve a escribir, para no duplicarla;
+- si una fila tiene la misma nota escrita **distinto** (`337442` donde va
+  `NCDGH337442`), **para** con `NOTA_CON_OTRO_NUMERO`: no la reusa, no escribe
+  otra al lado y no la borra. Borrar una fila guardada lo decide quien está en
+  el portal (con la X «Eliminar fila» de esa fila, y Confirmar);
 - si las cinco filas tienen otras notas, pide «[Nueva fila]»;
 - abre los soportes **de esa misma fila**;
+- no espera un minuto a un «Activo» que no va a salir: sigue apenas los tres
+  quedan subidos, da Confirmar a la ventanita y mira si sale el «RESULTADO DE
+  ERRORES»; si sale, para esa nota con `SOPORTE_RECHAZADO` (antes seguía, la
+  guardaba sin CUV y el botón verde decía «Pendiente soportes obligatorios»);
 - si una factura todavía muestra la página de antes, usa el campo único.
 
 Los nombres salen del volcado que hizo Yesid en el PC (HUS404136), con un
@@ -336,6 +356,8 @@ la página, ese mismo volcado es lo primero que se pide.
 | AMBIGUO | filtro devolvió >1 fila |
 | RECHAZADA: <motivo> | el portal rechazó la NC (típico: "no corresponde con el CUV"). Desde el 14-10-2026 también si el mensaje del botón verde dice "pendiente": la factura no quedó enviada |
 | ACEPTADO_NO_CUADRA | (`rta-glosa`) el aceptado del portal no es el valor de la nota; no se tocó nada |
+| SOPORTE_RECHAZADO | el portal abrió su «RESULTADO DE ERRORES» al subir o al Confirmar la ventanita (típico: el número de la nota no es el del Ministerio). La nota no se envió |
+| NOTA_CON_OTRO_NUMERO | (tabla nueva) una fila ya tiene la nota escrita distinto (`337442` / `NCDGH337442`). No se tocó nada: se borra a mano esa fila y se vuelve a correr |
 | TIMEOUT | algún paso superó el límite |
 | ERROR | excepción no clasificada (ver debug_screenshots\) |
 
