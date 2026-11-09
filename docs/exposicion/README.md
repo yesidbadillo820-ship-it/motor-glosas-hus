@@ -39,6 +39,30 @@ Aquí está lo necesario para volver a armar
 Las frases «La misma secuencia, en texto…» y «La misma idea, en texto:» y su
 bloque no se ponen en el Word, porque ahí el dibujo sí se ve.
 
+## Para hacer diapositivas en Gamma
+
+`GUION_DIAPOSITIVAS_GAMMA.md` es un guion de 10 diapositivas, sacado de la
+exposición sin agregar nada, listo para pegar en Gamma (gamma.app). Se pidió el
+09-11-2026: «como usar este word en gamma para que me haga unas diapositivas».
+
+**Por qué el guion y no el Word entero.** Gamma resume y reescribe lo que le
+llega. Con 140 hojas, sobre todo en el plan gratis (unas 10 diapositivas por vez),
+se pierde lo más importante: qué está en uso, qué falta validar y qué es
+experimental. Además, el Word trae detalles internos del PC que no hace falta
+subir a un servicio de afuera.
+
+**Cómo se usa:**
+
+1. En Gamma: «Crear nuevo» → «Pegar texto». Se pega el guion completo.
+2. Se escoge «Presentación».
+   - Si ofrece «Tarjeta por tarjeta», se escoge: cada bloque separado por `---` sale
+     en su propia diapositiva.
+   - Si ofrece «Conservar» el texto, también se escoge, para que no lo reescriba.
+3. Antes de presentar, se revisa que no haya cambiado las cifras (73 %, 18 %, 25.451,
+   7.738) ni haya pasado lo experimental a «en uso».
+4. En la diapositiva «El camino de una glosa» se puede poner la figura
+   `img/d1.png`.
+
 ## La letra
 
 El texto va en Bookman Old Style: 11 puntos el cuerpo y 10 las tablas, como pide
