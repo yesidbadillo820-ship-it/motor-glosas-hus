@@ -83,3 +83,29 @@ la más nueva por fecha.
 - `tests/test_tools/test_la_validacion_mas_nueva.py`: 13 pruebas, con el caso
   real (30-10 contra 05-11) y la que vigila que las dos copias de la regla no
   se separen.
+
+#### Las cinco quedaron VALIDADAS y listas; el SIMED cambió la pantalla
+
+- Con el arreglo de la fecha (#1101, gate VERDE), el robot del acta dio **5 de
+  6 LISTAS por $11.602.671** (lo que acepta el acta menos la 306287). Yesid
+  comprobó en el PC que el `CUV_` de cada carpeta es el bueno (las cinco «CUV
+  OK»). Formato de la fecha confirmado con archivos reales:
+  `ResultadosDoker_NCDGH337384_051126122828280.json` = 05-11-26 12:28:28.
+- **El piloto de la 337442 dio TIMEOUT.** El SIMED cambió la página «Glosas
+  Factura» de «Facturas Conciliadas»: el campo único «Nota Credito
+  Conciliacion» (nombre interno `FCTNOTCRECONGLO`) ahora es una **tabla**,
+  «Nota Credito Conciliación Glosa», con columnas «Nro Nota Credito» y
+  «Soportes», cinco filas, un botón de soportes por fila y «[[Nueva fila]]».
+  La ventanita de soportes ahora es la misma de la respuesta de glosa,
+  «Cargar Soportes Rta IPS». El robot no encontró el campo y se paró **antes
+  de escribir nada**.
+- Ojo que se vio en la captura de Yesid: en la HUS404136 se escribió de prueba
+  la 306287, que es de otra factura. Se le pidió no confirmar.
+
+#### PENDIENTE (portal nuevo)
+
+- El volcado de la tabla nueva (ids y nombres) con un comando de consola que
+  solo lee, para reescribir `campo_nota_de()` y el botón de soportes.
+- El piloto de la 337442 a mano, anotando tres cosas: si acepta el número solo
+  o pide «NCDGH337442»; si el número queda en la fila después de Confirmar; y
+  qué dice el botón verde. De eso depende la pasada 2 del robot.
