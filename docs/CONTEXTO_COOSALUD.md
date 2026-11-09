@@ -47,8 +47,8 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    el LOTE 03 (19-10-2026) y con el paquete del 09-11-2026 él mandó sacar la
    radicación de la BD de Cartera; se saca con `tools\sacar_de_bd_radicacion.py`.
    El 09-11 escogió contar desde esa radicación hasta la fecha de cada glosa
-   («Fecha de cada glosa»). El detalle está en
-   `tools/README_consolidar_coosalud.md`.
+   («Fecha de cada glosa»). Lo que falta decidir sigue en el registro
+   (P-172), y el detalle está en `tools/README_consolidar_coosalud.md`.
 2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
    glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
    vencidas, vencen hoy, vencen en los próximos días.
