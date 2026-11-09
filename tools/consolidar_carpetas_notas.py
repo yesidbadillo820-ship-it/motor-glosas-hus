@@ -50,6 +50,9 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from verificar_cuv_notas import la_validacion_mas_nueva  # noqa: E402
+
 logger = logging.getLogger("consolidar_carpetas")
 
 RE_PDF_NOMBRADO = re.compile(r"^NC_(\d{4,})_(HUS\d{6,12})\.pdf$", re.IGNORECASE)
@@ -89,12 +92,13 @@ def buscar_json_origen(carpeta: Path) -> Path | None:
     rips = carpeta / "RIPS"
     if not rips.is_dir():
         return None
-    for p in rips.iterdir():
-        if not p.is_file() or p.suffix.lower() != ".json":
-            continue
-        if "resultadosdoker" in p.name.lower():
-            return p
-    return None
+    # Si SISTEMAS revalidó, hay varias: va la más nueva por fecha. Antes se
+    # tomaba la primera que devolviera el disco, que puede ser la rechazada.
+    return la_validacion_mas_nueva(
+        p
+        for p in rips.iterdir()
+        if p.is_file() and p.suffix.lower() == ".json" and "resultadosdoker" in p.name.lower()
+    )
 
 
 def procesar_carpeta(

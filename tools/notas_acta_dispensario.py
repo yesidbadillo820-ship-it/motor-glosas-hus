@@ -73,7 +73,12 @@ sys.path.insert(0, str(AQUI.parent))
 from _dinero import a_texto  # noqa: E402  (el lector único de pesos de tools/)
 from cargar_soportes_simed import solo_digitos, valor_nota_xml  # noqa: E402
 from renombrar_y_organizar_notas import extraer_datos, extraer_texto_pdf, hus_corto  # noqa: E402
-from verificar_cuv_notas import _rips_match, normalizar_factura, procesar_carpeta_ne  # noqa: E402
+from verificar_cuv_notas import (  # noqa: E402
+    _rips_match,
+    la_validacion_mas_nueva,
+    normalizar_factura,
+    procesar_carpeta_ne,
+)
 
 logger = logging.getLogger("notas_acta")
 
@@ -262,10 +267,13 @@ def xml_de_la_nota(carpeta: Path) -> Path | None:
 
 
 def cuv_de_la_nota(carpeta: Path) -> Path | None:
-    hallados = sorted(carpeta.glob("ResultadosDoker_*.json")) or sorted(
+    """El CUV que va al paquete: la validación más nueva por FECHA, la misma
+    que leyó el veredicto. Antes se tomaba la última por nombre, y el nombre
+    va día-mes-año (ver `la_validacion_mas_nueva`)."""
+    hallados = list(carpeta.glob("ResultadosDoker_*.json")) or list(
         carpeta.glob("RIPS/ResultadosDoker_*.json")
     )
-    return hallados[-1] if hallados else None
+    return la_validacion_mas_nueva(hallados)
 
 
 # ─── El cruce ──────────────────────────────────────────────────────────────

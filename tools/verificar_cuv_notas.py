@@ -46,6 +46,7 @@ import re
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 from pathlib import Path
 
 logger = logging.getLogger("verificar_cuv")
@@ -102,16 +103,57 @@ def _rips_match(carpeta_ne: Path) -> str | None:
     return normalizar_factura(num_fac)
 
 
+#: La marca del final del nombre es DÍA-MES-AÑO, hora, minutos, segundos y
+#: milésimas: `ResultadosDoker_HUS576137_141026084742091.json` es del
+#: 14-10-26 a las 08:47:42 (su `FechaRadicacion` adentro dice 13:47:42 UTC, la
+#: misma hora en Colombia).
+_MARCA_VALIDACION = re.compile(
+    r"_(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\d*\.json$", re.IGNORECASE
+)
+
+
+def fecha_de_la_validacion(archivo: Path) -> datetime:
+    """Cuándo validó el Ministerio, leído de la marca del nombre.
+
+    Si el nombre no la trae (o no es una fecha posible), se usa la fecha de
+    modificación del archivo: es la siguiente mejor pista y nunca deja la
+    validación sin fecha.
+    """
+    m = _MARCA_VALIDACION.search(archivo.name)
+    if m:
+        dd, mm, aa, hh, mi, ss = (int(x) for x in m.groups())
+        try:
+            return datetime(2000 + aa, mm, dd, hh, mi, ss)
+        except ValueError:
+            pass
+    try:
+        return datetime.fromtimestamp(archivo.stat().st_mtime)
+    except OSError:
+        return datetime.min
+
+
+def la_validacion_mas_nueva(candidatos) -> Path | None:
+    """De varias validaciones de la misma nota, la más reciente por FECHA.
+
+    09-11-2026, acta 910 del Dispensario. Esto se hacía ordenando por el
+    nombre, y la marca va día-mes-año: «…_301026…» (30-10) queda «después» de
+    «…_051126…» (05-11). SISTEMAS revalidó las cinco notas el 05-11 y el 09-11,
+    y el robot seguía leyendo el timeout del 30-10 y diciendo CUV_RECHAZADO.
+    Peor: el que arma el paquete habría copiado ese CUV viejo, que el SIMED
+    acepta y deja la nota mal radicada (DS-23).
+    """
+    return max(candidatos, key=lambda p: (fecha_de_la_validacion(p), p.name), default=None)
+
+
 def _resultados_json(carpeta_ne: Path) -> dict | None:
     candidatos = list(carpeta_ne.glob("ResultadosDoker_*.json"))
     if not candidatos:
         candidatos = list(carpeta_ne.glob("RIPS/ResultadosDoker_*.json"))
-    if not candidatos:
+    ultimo = la_validacion_mas_nueva(candidatos)
+    if ultimo is None:
         return None
-    # El nombre del archivo lleva un timestamp; ordenamos para tomar el ultimo.
-    candidatos.sort(reverse=True)
     try:
-        with candidatos[0].open(encoding="utf-8") as f:
+        with ultimo.open(encoding="utf-8") as f:
             data = json.load(f)
     except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return None
