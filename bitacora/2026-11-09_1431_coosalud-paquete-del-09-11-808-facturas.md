@@ -192,6 +192,14 @@ facturas, en 39.674 renglones.
   cambia.
 - Todo se entregó en `ENTREGA COMPLETA COOSALUD 09-11-2026 (808 FACTURAS).zip`,
   con los dos LEEME al día.
+- En el PC, el verificador volvió a dar VERDE en los 3 lotes, con las mismas
+  cifras.
+- **Ojo para las próximas entregas:** al bajarlo del chat, el zip perdió los
+  paréntesis y quedó «ENTREGA COMPLETA COOSALUD 09-11-2026 808 FACTURAS.zip».
+  Por eso falló el primer comando, que llevaba el nombre exacto. El comando
+  para descomprimir tiene que buscar el zip por partes del nombre
+  (`-Filter "*COOSALUD*808*.zip"`), y es mejor no ponerle paréntesis al
+  nombre.
 
 #### PENDIENTE
 
