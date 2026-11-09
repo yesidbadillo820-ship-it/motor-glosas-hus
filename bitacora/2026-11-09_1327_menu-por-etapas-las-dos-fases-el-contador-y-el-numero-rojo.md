@@ -92,7 +92,8 @@ gusta y sigue con todas las demas implementaciones». Quedó como **PN-26** en
   - **El arreglo:** la ruta va en el cajón «servicio propio», como el contador de los
     atajos de texto. La usan todos los roles, también consulta, y solo suma uno a la
     cuenta de su rol.
-  - **Después:** se volvió a correr completa antes del PR.
+  - **Segunda vuelta: VERDE**, sobre el commit 1b43626a. Pasaron 25.526 y se saltaron
+    55, en 13 minutos y 46 segundos.
 
 **Lo que se vio de paso.**
 - **El orden de las etapas.** El 04-11 (G-45) Yesid dijo que su día empieza por las
