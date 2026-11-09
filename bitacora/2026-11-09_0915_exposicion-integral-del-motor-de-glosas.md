@@ -41,12 +41,32 @@ renglones.
 - Los riesgos de la auditoría del 06-11 siguen abiertos.
 - Lo experimental no se presenta como capacidad actual.
 
-**Lo que no se pudo verificar desde aquí:**
-- las cifras de producción: glosas procesadas, plata recuperada, usuarios activos;
-- la configuración real del PC (`SECRET_KEY` y las banderas);
-- cuántas respuestas del motor terminaron levantadas.
+**Lo que confirmó la foto de la pantalla de Diagnóstico del PC** (la mandó Yesid el
+09-11, con el mensaje «antropic me sale que estas ok configurada»):
+- el PC corre el código `b0f85a0`, el de la fusión del PR #1099, con un solo motor en
+  el puerto 8080;
+- Groq es el principal (`gpt-oss-120b` y de respaldo `gpt-oss-20b`);
+- Anthropic dio «API key OK · ping exitoso»: Claude responde por la ruta configurada;
+- **Gemini dio HTTP 402: se le acabó el crédito prepagado**;
+- en la base hay 7.738 glosas, 27 usuarios y 14 contratos, y el índice de soportes
+  tiene 124.652 facturas;
+- solo 1 contrato tiene su PDF subido (86 cláusulas sacadas).
 
-El documento lo dice en su Anexo F.
+Todo eso quedó en el Anexo F, en una tabla. Los trozos de las claves que enseña la
+pantalla no se copiaron.
+
+**Lo que esa foto corrigió del documento.** Decía que el PDF escaneado lo leían
+Gemini o Tesseract. Según el código (`pdf_service.py`, `extraer_con_ocr`), el motor
+lo lee primero con Claude y, si Claude falla, con Gemini. Tesseract solo lo usan
+programas del PC, como `tools/auditar_devoluciones_eps.py`. Ya está corregido en A4,
+en el capítulo 5 y en los riesgos del capítulo 11.
+
+**Lo que sigue sin verificar:**
+- cuántas glosas se contestaron con el motor, la plata recuperada y cuántos usuarios
+  lo usan cada día;
+- si `SECRET_KEY` es propia, y cómo están las banderas `AUTO_PILOT_ENABLED`,
+  `QUALITY_GATE_ENABLED` e `IA_RUTA_CLAUDE`, porque la foto no las muestra;
+- cuántas respuestas del motor terminaron levantadas.
 
 **Ojo con los diagramas:** los tres diagramas Mermaid se revisaron a mano. No se
 pudieron dibujar aquí, porque no se permitió bajar la librería de internet. GitHub
@@ -59,6 +79,10 @@ los dibuja, y los dos principales llevan además su versión en texto.
 - Las mismas decisiones abiertas de antes: P-176 y si la glosa ratificada es «cerrada»
   o «abierta».
 - **Comprobar en el PC:** si `SECRET_KEY` es la propia.
+- **Decide Yesid: Gemini sin crédito.** Hoy el OCR de los PDF escaneados depende solo
+  de Claude: si Claude falla, el soporte escaneado queda sin leer. Volver a tener
+  respaldo es decisión suya, porque por G-24 no hay gasto nuevo. Mientras tanto, el
+  soporte escaneado que el escrito no cite se revisa a mano.
 
 #### LO QUE SIGUE
 

@@ -79,7 +79,8 @@ HUS, que junta en un solo lugar lo que antes vivía en Excel, carpetas y portale
 | Herramientas y bots | 180 programas en `tools/` y 62 lanzadores de doble clic; 39 bots administrados desde la página |
 | Pruebas automáticas | 25.451 pasan en la batería local (06-11-2026), en 1.512 archivos de prueba |
 | Juego dorado | 49 casos (16 glosas de prueba, 11 dictámenes con defectos conocidos y 22 papeles reales) |
-| Memoria del proyecto | Bitácora de 27.217 renglones más 221 notas; 49 reglas generales del auditor y 164 preguntas registradas (23 ya resueltas) |
+| Memoria del proyecto | Bitácora de 27.217 renglones más 221 notas; 49 reglas generales del auditor y 164 preguntas registradas (unas 140 todavía abiertas) |
+| En el PC de Cartera (pantalla de Diagnóstico, 09-11-2026) | 7.738 glosas en la base, 27 usuarios registrados y 14 contratos; soportes indexados de 124.652 facturas. Son las únicas cifras de producción que se pudieron ver (Anexo F). |
 
 **El estado, en una línea por frente:**
 
@@ -484,11 +485,15 @@ Este capítulo recorre **todas** las funcionalidades, agrupadas en 14 familias.
 - **Qué hace:**
   - saca el texto de los PDF de soporte con programas gratuitos (pdfplumber y
     PyPDF2);
-  - si el PDF es una foto escaneada, lo lee con OCR (Gemini, o Tesseract en el
-    PC);
+  - si el PDF es una foto escaneada, lo pasa a texto con OCR: primero con Claude y,
+    si Claude falla, con Gemini. Tesseract solo lo usan algunos programas del PC,
+    como `tools/auditar_devoluciones_eps.py`;
   - si la factura no trae PDF legible, lee el XML de la factura electrónica.
-- **Respaldo:** `app/services/pdf_service.py`, `pdf_to_images.py` y `factura_xml.py`;
-  `docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`.
+- **Respaldo:** `app/services/pdf_service.py` (`extraer_con_ocr`), `pdf_to_images.py` y
+  `factura_xml.py`; `docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`.
+- **Límite:** el 09-11-2026 la pantalla de Diagnóstico del PC mostró a Gemini sin
+  crédito (HTTP 402). Hoy el OCR depende solo de Claude: si Claude no responde, el PDF
+  escaneado queda sin leer y el escrito sale sin ese soporte.
 
 #### A5. Correo institucional al servidor de glosas — ✅ En uso (fuera de la página)
 - **Qué hace:** lee la bandeja de glosas y devoluciones del hospital y archiva cada
@@ -1033,7 +1038,7 @@ flowchart TD
     O --> P[Historial y auditoría]
 ```
 
-Si el dibujo no se ve (por ejemplo, en Word), esta es la misma secuencia:
+La misma secuencia, en texto, por si el dibujo no se ve:
 
 ```
 LLEGA → CARGA → REGLAS (→ buzón) → BANDEJA → ¿texto fijo? → CONTEXTO → IA REDACTA
@@ -1116,9 +1121,9 @@ terminado**.
 
 | Proveedor | Para qué | Modelo configurado | Notas |
 |---|---|---|---|
-| **Groq** (principal) | Redactar los dictámenes | `openai/gpt-oss-120b`; respaldo `openai/gpt-oss-20b` | Plan gratuito. Groq retira modelos con poco aviso; el motor mantiene un catálogo y lo comprueba en vivo cada 6 horas (`modelos_groq.py`). |
-| **Anthropic, Claude** (respaldo y casos complejos) | Responder cuando Groq falla y en algunos casos difíciles | `claude-sonnet-5` | La red del hospital bloquea la conexión directa, así que sale por **Vertex AI de Google** (`anthropic_endpoint.py`). Es de pago. |
-| **Google, Gemini** | Solo leer PDF escaneados (OCR) | — | No redacta dictámenes desde junio de 2026 (`ia_status.py`). |
+| **Groq** (principal) | Redactar los dictámenes | `openai/gpt-oss-120b`; respaldo `openai/gpt-oss-20b` | Plan gratuito. Groq retira modelos con poco aviso; el motor mantiene un catálogo y lo comprueba en vivo cada 6 horas (`modelos_groq.py`). La pantalla de Diagnóstico del PC lo mostró así el 09-11-2026. |
+| **Anthropic, Claude** (respaldo y casos complejos) | Responder cuando Groq falla y en algunos casos difíciles; también es el primero que lee los PDF escaneados (OCR) | `claude-sonnet-5` | La red del hospital bloquea la conexión directa, así que sale por **Vertex AI de Google** (`anthropic_endpoint.py`). Es de pago. El 09-11-2026 la pantalla de Diagnóstico del PC dio «API key OK · ping exitoso». |
+| **Google, Gemini** | Solo leer PDF escaneados (OCR), cuando Claude no pudo | `gemini-flash-latest` | No redacta dictámenes desde junio de 2026 (`ia_status.py`). El 09-11-2026 la pantalla de Diagnóstico del PC dio «HTTP 402»: se acabó el crédito prepagado y, por G-24, no se recarga. |
 | ~~OpenRouter~~ | — | — | Salió del proyecto en junio de 2026. |
 
 **La regla del gasto (G-24, 30-09-2026):** no se le mete un peso más a IA de pago
@@ -2088,6 +2093,7 @@ desacuerdo para la Superintendencia (`acta_desacuerdo.py`).
 | **Un solo PC** | Si se apaga o se daña, el motor no está | Respaldos a D:; arranque automático; recomendable una copia de respaldo fuera del PC |
 | **IA gratuita que cambia sin aviso** | Groq ya retiró cuatro modelos | Catálogo vivo de modelos; Claude de respaldo |
 | **La red bloquea servicios** | Anthropic directo no llega desde el hospital | La ruta por Vertex AI |
+| **El OCR sin respaldo** | Gemini se quedó sin crédito (HTTP 402, 09-11-2026): si Claude falla, el PDF escaneado queda sin leer | Revisar a mano el soporte escaneado que el escrito no cite. Volver a tener respaldo lo decide Yesid (G-24: sin gasto nuevo) |
 | **CI de GitHub caído** | Solo queda el control local | La batería local, obligatoria antes de fusionar |
 | **El conocimiento depende de pocas personas** | Las decisiones viven en la cabeza del auditor y en los chats | El registro de decisiones, la bitácora y este documento |
 | **La página de siempre en un solo archivo de 2,1 MB** | Es difícil de mantener | La página nueva la va reemplazando pantalla por pantalla |
@@ -2883,20 +2889,38 @@ Fuente: `app/services/bots_hus.py` (`CATALOGO_BOTS`). «PC» = corre en el PC de
        print(p, "·", " ".join(descripcion.split())[:190])
    ```
 
-**Lo que no se pudo verificar desde el repositorio** (y por eso no se afirma):
+**Lo que se comprobó en el PC el 09-11-2026.** Ese día Yesid mandó la foto de la
+pantalla de Diagnóstico del motor, la que solo ve el administrador. La foto muestra
+esto (no se copian los trozos de las claves que la pantalla enseña):
 
-- **Las cifras de producción:**
-  - cuántas glosas procesó el motor;
+| Tarjeta | Lo que dice | Lo que confirma |
+|---|---|---|
+| Versión | Motor 5.5.0, código `b0f85a0`, arrancó el 09-11-2026 a las 09:18 | El PC corre el mismo código de este documento (la fusión del PR #1099): el autodespliegue funcionó |
+| Motor | Un solo motor atendiendo, en el puerto 8080; ninguna clave desajustada | No hay dos motores peleándose el puerto |
+| Configuración | Leída de `C:\motor-glosas\repo\.env` | El archivo de configuración está donde debe |
+| Base de datos | SQLite local: 7.738 glosas, 27 usuarios y 14 contratos | Las únicas cifras de producción de este documento |
+| Soportes | 124.652 facturas y 1.052.898 archivos indexados de la carpeta de radicación de 2026; el índice tenía 2 horas | El índice de soportes está vivo |
+| Groq | Principal, con `openai/gpt-oss-120b` y de respaldo `openai/gpt-oss-20b` | Lo que dice el capítulo 5 |
+| Anthropic | «API key OK · ping exitoso»; principal: groq; modelo `claude-sonnet-5` | Claude responde por la ruta configurada |
+| Gemini | «HTTP 402»: se acabó el crédito prepagado | El respaldo del OCR está caído (A4) |
+| Lotes de importación | 0 lotes en los últimos 7 días | La importación masiva (A3) no se usó esa semana |
+| Cláusulas de contratos | 86 cláusulas sacadas de 1 contrato con PDF | Solo un contrato tiene su PDF subido al motor |
+
+**Lo que todavía no se pudo verificar** (y por eso no se afirma):
+
+- **Las cifras de producción que miden el valor:**
+  - cuántas glosas se contestaron con el motor (las 7.738 son las que hay en la base,
+    no las contestadas);
   - cuánta plata se recuperó gracias a él;
-  - cuántos usuarios lo usan cada día;
+  - cuántos de los 27 usuarios lo usan cada día;
   - cuánto tardan las pantallas con la base real.
 
-  Viven en la base del PC, que no se ve desde aquí. El motor tiene las pantallas para
-  medirlo: Plata recuperada, Informes, Gobierno de la IA y tiempos por pantalla.
-- **La configuración real del PC:**
+  Viven en la base del PC. El motor tiene las pantallas para medirlo: Plata
+  recuperada, Informes, Gobierno de la IA y tiempos por pantalla.
+- **La configuración que la foto no muestra:**
   - si `SECRET_KEY` es propia;
-  - si `AUTO_PILOT_ENABLED`, `QUALITY_GATE_ENABLED` e `IA_RUTA_CLAUDE` están como dice
-    el código.
+  - cómo están `AUTO_PILOT_ENABLED`, `QUALITY_GATE_ENABLED` e `IA_RUTA_CLAUDE`. La
+    foto dice que Claude responde, no por cuál ruta.
 - **Cuántas respuestas escritas por el motor terminaron levantadas o ratificadas por la
   entidad.** Sin ese dato no se puede medir el efecto en la plata.
 - **El estado en los portales más allá de lo anotado en la bitácora.** Lo que no tiene
