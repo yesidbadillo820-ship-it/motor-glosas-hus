@@ -305,6 +305,81 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
     assert "gestor: true, propia: true" in _renglones()["validador"]
 
 
+def _familias() -> list[tuple[list[str], list[str], str]]:
+    """(pantallas, pestañas, nombre en el menú) de cada familia de FAMILIAS."""
+    bloque = V2_BASE[V2_BASE.index("var FAMILIAS = [") :]
+    bloque = bloque[: bloque.index("\n  ];")]
+    salida = []
+    for m in re.finditer(
+        r"\{\s*(?:t: '([^']+)',\s*)?ids: \[([^\]]+)\],\s*pestanas: \[([^\]]+)\],?\s*\}", bloque
+    ):
+        ids = re.findall(r"'([\w-]+)'", m.group(2))
+        pestanas = re.findall(r"'([^']+)'", m.group(3))
+        salida.append((ids, pestanas, m.group(1) or ""))
+    return salida
+
+
+def test_las_repetidas_van_juntas_en_pestanas():
+    """PN-26, fase 2 (09-11-2026): «sigue con todas las demas implementaciones».
+    Lo que es lo mismo con otro filtro va junto: el menú muestra una entrada por
+    familia y arriba de la pantalla salen las pestañas. Las direcciones no
+    cambian y nadie pierde una pantalla."""
+    assert "var MENU_CON_PESTANAS = true;" in V2_BASE
+    familias = _familias()
+    assert [f[0] for f in familias] == [
+        ["inicio", "mi-dia", "mi-desempeno"],
+        ["entrada", "importar-recepcion", "importacion-masiva"],
+        ["bandeja", "mis-glosas", "vencimientos", "historial"],
+        ["radicar", "radicar-entidades", "automatizacion"],
+        ["validador", "validador-adres"],
+        ["contratos", "malla"],
+        ["informes", "mando", "dashboard"],
+    ]
+    assert {f[2] for f in familias} == {"", "Radicar respuestas a glosas", "Validadores"}
+    renglones = _renglones()
+    vistas: set[str] = set()
+    for ids, pestanas, _ in familias:
+        assert len(ids) == len(pestanas), ids
+        # Toda la familia vive en la misma etapa del menú, y ninguna pantalla
+        # está en dos familias.
+        etapas = {re.search(r"g: '(\w+)'", renglones[i]).group(1) for i in ids}
+        assert len(etapas) == 1, (ids, etapas)
+        assert not vistas & set(ids), ids
+        vistas |= set(ids)
+    # La fila de pestañas y el menú usan la misma regla de quién ve qué.
+    pestanas = V2_BASE[V2_BASE.index("function pintarPestanas") :][:1400]
+    assert "visiblesDe(f)" in pestanas and "if (visibles.length < 2" in pestanas
+    marcar = V2_BASE[V2_BASE.index("function marcarEnElMenu") :][:700]
+    assert "var enElMenu = cabezaDe(id);" in marcar and "pintarPestanas(id);" in marcar
+    assert 'id="v2-pestanas"' in V2_HTML
+
+
+def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
+    """En la maqueta aprobada: el gestor ve 16 entradas a la vista y 2 plegadas;
+    administración 17 y 8. Las pantallas siguen siendo las mismas: las demás
+    están en las pestañas."""
+    renglones = _renglones()
+    plegadas = {"admin", "prueba"}
+    cabezas_por_rol = {}
+    for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER"):
+        ve = {p for p, r in renglones.items() if _ve(r, rol)}
+        fuera_del_menu = set()
+        for ids, _, _ in _familias():
+            visibles = [i for i in ids if i in ve]
+            fuera_del_menu |= set(visibles[1:])
+        en_el_menu = ve - fuera_del_menu
+        abajo = {
+            p for p in en_el_menu if re.search(r"g: '(\w+)'", renglones[p]).group(1) in plegadas
+        }
+        cabezas_por_rol[rol] = (len(en_el_menu) - len(abajo), len(abajo))
+    assert cabezas_por_rol == {
+        "AUDITOR": (16, 2),
+        "COORDINADOR": (17, 6),
+        "SUPER_ADMIN": (17, 8),
+        "VIEWER": (16, 4),
+    }, cabezas_por_rol
+
+
 def test_ninguna_pantalla_del_menu_de_siempre_queda_por_fuera():
     nav = CLASICA[CLASICA.index('id="sidebar-nav"') :]
     nav = nav[: nav.index("</aside>")]
@@ -477,6 +552,16 @@ const salida = { errores: [] };
   await f.evaluate(() => sidebarTab(null, 'mis-glosas'));
   await page.waitForFunction(() => location.hash === '#/mis-glosas', null, { timeout: 10000 });
   salida.porDentro = new URL(page.url()).hash;
+  // PN-26, fase 2: «Mis glosas» es pestaña de la bandeja. El menú marca la
+  // bandeja y arriba salen sus cuatro pestañas, con «Mis glosas» elegida.
+  salida.pestanas = await page.evaluate(() => {
+    const activa = document.querySelector('#sidebar-nav .sn-item.active');
+    return {
+      activa: activa ? activa.getAttribute('data-pantalla') : null,
+      pestanas: Array.from(document.querySelectorAll('#v2-pestanas a')).map(
+        (a) => a.textContent.trim() + (a.getAttribute('aria-current') === 'page' ? '*' : '')),
+    };
+  });
 
   // El modo oscuro llega adentro.
   await page.click('#v2-oscuro');
@@ -638,6 +723,10 @@ def test_en_el_navegador_cambiar_de_pantalla_no_recarga(en_el_navegador):
     assert s["sinRecargar"] is True
     assert s["hashConciliacion"] == "#/conciliacion" and s["activa"] == "conciliacion"
     assert s["porDentro"] == "#/mis-glosas"
+    assert s["pestanas"] == {
+        "activa": "bandeja",
+        "pestanas": ["Bandeja", "Mis glosas*", "Vencimientos", "Historial"],
+    }, s["pestanas"]
     assert s["oscuroAdentro"] is True
     assert s["inicio"] == {"marcos": True, "contenido": False}
 

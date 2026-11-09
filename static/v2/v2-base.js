@@ -840,11 +840,97 @@
     })[0] || null;
   };
 
-  // Lo que la etapa muestra con el rol de la sesión.
-  function entradasDe(etapa) {
-    return MENU.filter(function (h) {
-      return h.g === etapa && veLaHerramienta(h);
+  // ── Fase 2 (09-11-2026, PN-26): las que son lo mismo, juntas ──────────
+  // «Sigue con todas las demas implementaciones». Las pantallas que son lo
+  // mismo con otro filtro (la bandeja, «Mis glosas», «Vencimientos» e
+  // «Historial»), o que hacen el mismo trabajo por otro camino, van juntas:
+  // el menú muestra una sola entrada por familia (la primera que el rol ve) y,
+  // arriba de la pantalla, una fila de pestañas lleva a las demás. Las
+  // direcciones no cambian (#/mis-glosas sigue abriendo «Mis glosas»), ni
+  // quién ve cada una. Para volver a la fase 1 basta con poner `false` aquí.
+  var MENU_CON_PESTANAS = true;
+  // `t`: el nombre de la familia en el menú, si no es el de su primera
+  // pantalla. `pestanas`: el nombre de cada una en la fila, en el orden de `ids`.
+  var FAMILIAS = [
+    { ids: ['inicio', 'mi-dia', 'mi-desempeno'], pestanas: ['Inicio', 'Mi día', 'Mi desempeño'] },
+    { ids: ['entrada', 'importar-recepcion', 'importacion-masiva'], pestanas: ['Libro de Cartera', 'Recepción', 'Importación masiva'] },
+    { ids: ['bandeja', 'mis-glosas', 'vencimientos', 'historial'], pestanas: ['Bandeja', 'Mis glosas', 'Vencimientos', 'Historial'] },
+    {
+      t: 'Radicar respuestas a glosas',
+      ids: ['radicar', 'radicar-entidades', 'automatizacion'],
+      pestanas: ['Robots en portales', 'Por entidad', 'Centro de robots'],
+    },
+    { t: 'Validadores', ids: ['validador', 'validador-adres'], pestanas: ['RIPS', 'ADRES (FURIPS)'] },
+    { ids: ['contratos', 'malla'], pestanas: ['Contratos y tarifas', 'Malla contractual'] },
+    { ids: ['informes', 'mando', 'dashboard'], pestanas: ['Gestión', 'Mando ejecutivo', 'Tablero'] },
+  ];
+  V2.FAMILIAS = FAMILIAS;
+  function familiaDe(id) {
+    if (!MENU_CON_PESTANAS) return null;
+    for (var i = 0; i < FAMILIAS.length; i++) if (FAMILIAS[i].ids.indexOf(id) > -1) return FAMILIAS[i];
+    return null;
+  }
+  function visiblesDe(familia) {
+    return familia.ids.filter(function (id) {
+      var h = V2.pantallaDelMenu(id);
+      return h && veLaHerramienta(h);
     });
+  }
+  // La entrada del menú que lleva a esta pantalla: la primera de su familia
+  // que el rol ve (la misma pantalla, si no tiene familia).
+  function cabezaDe(id) {
+    var f = familiaDe(id);
+    var visibles = f ? visiblesDe(f) : [];
+    return visibles.length ? visibles[0] : id;
+  }
+  V2.cabezaDe = cabezaDe;
+
+  // Lo que la etapa muestra con el rol de la sesión: de cada familia, solo
+  // su primera pantalla, con el nombre de la familia.
+  function entradasDe(etapa) {
+    var salida = [];
+    MENU.forEach(function (h) {
+      if (h.g !== etapa || !veLaHerramienta(h) || cabezaDe(h.id) !== h.id) return;
+      var f = familiaDe(h.id);
+      if (!f || !f.t) {
+        salida.push(h);
+        return;
+      }
+      var copia = {};
+      Object.keys(h).forEach(function (k) {
+        copia[k] = h[k];
+      });
+      copia.t = f.t;
+      salida.push(copia);
+    });
+    return salida;
+  }
+
+  // La fila de pestañas de la pantalla abierta, si su familia tiene más de
+  // una pantalla que el rol ve. Va arriba de la pantalla, sea propia o de las
+  // de siempre (en su marco).
+  function pintarPestanas(id) {
+    var caja = document.getElementById('v2-pestanas');
+    if (!caja) return;
+    var f = familiaDe(id);
+    var visibles = f ? visiblesDe(f) : [];
+    if (visibles.length < 2 || visibles.indexOf(id) < 0) {
+      caja.classList.add('oculto');
+      caja.innerHTML = '';
+      return;
+    }
+    caja.setAttribute('aria-label', 'Pantallas de «' + (f.t || V2.pantallaDelMenu(visibles[0]).t) + '»');
+    caja.innerHTML = visibles
+      .map(function (pid) {
+        var h = V2.pantallaDelMenu(pid);
+        var nombre = f.pestanas[f.ids.indexOf(pid)] || h.t;
+        return (
+          '<a class="v2-pestana" href="#/' + V2.esc(pid) + '"' + (pid === id ? ' aria-current="page"' : '') + '>' +
+          V2.esc(nombre) + etiquetaDe(h) + '</a>'
+        );
+      })
+      .join('');
+    caja.classList.remove('oculto');
   }
   // Las cifras del menú: el número rojo de la bandeja y el azul de las mesas.
   var INSIGNIAS = { bandeja: ['sn-badge-bandeja', 'rojo'], conciliacion: ['sn-badge-conciliaciones', 'azul'] };
@@ -922,11 +1008,14 @@
       };
     });
   }
-  // La pantalla abierta, marcada en el menú. Si está en un grupo plegado, el
-  // grupo se abre para que se vea cuál es (sin cambiar lo que quedó guardado).
+  // La pantalla abierta, marcada en el menú: si es pestaña de una familia
+  // (fase 2), se marca la entrada de la familia. Si está en un grupo plegado,
+  // el grupo se abre para que se vea cuál es (sin cambiar lo que quedó guardado).
   function marcarEnElMenu(id) {
+    var enElMenu = cabezaDe(id);
+    pintarPestanas(id);
     document.querySelectorAll('#sidebar-nav .sn-item[data-pantalla]').forEach(function (a) {
-      var activo = a.getAttribute('data-pantalla') === id;
+      var activo = a.getAttribute('data-pantalla') === enElMenu;
       a.classList.toggle('active', activo);
       if (activo) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
