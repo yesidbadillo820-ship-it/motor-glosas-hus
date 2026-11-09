@@ -296,6 +296,35 @@ y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
   encontraron registros», el robot la toma como YA_PROCESADA y no la toca: ya
   se envió, o el acta todavía no está en el portal.
 
+### La página nueva de «Facturas Conciliadas» (09-11-2026)
+
+El SIMED cambió la página donde va la nota de un acta. El campo único «Nota
+Credito Conciliacion» (nombre interno `FCTNOTCRECONGLO`) ahora es una **tabla**,
+«Nota Credito Conciliación Glosa», con una fila por nota:
+
+| Qué | Nombre interno |
+|---|---|
+| La nota de cada fila | `FCTNCNRO_0001` … `FCTNCNRO_0005` |
+| El botón de soportes de esa fila | `vCSOPORTES_0001` … (una imagen) |
+| «[Nueva fila]» | `Gridlevel1Container_NewRow` |
+| Confirmar / Cancelar de la página | `BTNTRN_ENTER` / `BTNTRN_CANCEL` |
+
+La ventanita de soportes ahora es la misma de la respuesta de glosa, «Cargar
+Soportes Rta IPS»: lo agregado se queda en cola hasta «Iniciar subida», y solo
+cuenta lo que sale «Activo».
+
+Lo que hace el robot desde ese día:
+- escribe la nota en la **primera fila libre**; **nunca encima de otra nota**;
+- si la nota **ya está** en una fila (una corrida anterior la guardó), no la
+  vuelve a escribir, para no duplicarla;
+- si las cinco filas tienen otras notas, pide «[Nueva fila]»;
+- abre los soportes **de esa misma fila**;
+- si una factura todavía muestra la página de antes, usa el campo único.
+
+Los nombres salen del volcado que hizo Yesid en el PC (HUS404136), con un
+comando de la consola del navegador que solo lee. Si el SIMED vuelve a cambiar
+la página, ese mismo volcado es lo primero que se pide.
+
 ### Estados posibles del cargue
 
 | Estado | Significado |
