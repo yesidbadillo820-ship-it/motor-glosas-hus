@@ -143,3 +143,59 @@ Ministerio», hay que cambiarlo.
   nombres.
 - `tests/test_tools/test_simed_tabla_de_notas.py`: 18 pruebas, con una página
   de mentiras que tiene los mismos nombres de la real.
+
+#### Segundo piloto (337442, HUS523897): el portal pide el número completo
+
+El robot sí subió los archivos, pero la nota quedó **RECHAZADA** («Pendiente
+soportes obligatorios de la NC 337442»). Con la captura y el volcado de la
+ventanita que mandó Yesid se vio por qué:
+
+- En la fila 1 quedó escrito `337442`. El PDF y el XML quedaron «Activo»
+  (09/11/26 10:58), pero al **Confirmar la ventanita** el portal revisó el CUV
+  y abrió su «RESULTADO DE ERRORES»: «El Numero de la NC no corresponde con el
+  reportado ante el Ministerio - HUS523897». **El Ministerio la tiene como
+  `NCDGH337442`.** Es la misma regla de la respuesta de glosa del 14-10.
+- «Activo» no sale mientras sube: sale al Confirmar la ventanita, y ahí mismo
+  el portal revisa el CUV. El robot esperaba un minuto entero a un «Activo»
+  que no iba a llegar, y no se daba cuenta del rechazo: seguía, guardaba la
+  nota sin CUV y el botón verde decía «Pendiente».
+- El botón «Iniciar subida» quedó como un cuadrito azul sin letrero.
+
+Lo que hace el robot desde ahora:
+
+- Escribe en la tabla el **número completo, sacado del XML** de la nota
+  (`NCDGH337442`), y sube los tres soportes con ese mismo número (copias; la
+  carpeta no se toca). El campo de la página vieja sigue con el número solo.
+- Sigue apenas los tres quedan subidos, da Confirmar a la ventanita y, si sale
+  el «RESULTADO DE ERRORES», **para esa nota** con `SOPORTE_RECHAZADO`.
+- Si una fila ya tiene la nota escrita distinto (la HUS523897 tiene `337442`
+  en la fila 1), **para** con `NOTA_CON_OTRO_NUMERO` y no toca nada: borrar una
+  fila guardada lo decide quien está en el portal.
+
+**Muy probable, sin comprobar todavía (mandamiento 3):** que con `NCDGH337442`
+el CUV pase. Lo comprueba la HUS523897 hecha a mano con el número completo.
+
+#### PENDIENTE (segundo piloto)
+
+- La HUS523897 a mano: borrar la fila 1 (`337442`) con su X, escribir
+  `NCDGH337442` en una fila libre y subir los tres con ese número; Confirmar;
+  botón verde; foto en `EVIDENCIA`.
+- Fusionado el arreglo y corrido `tools\autodeploy_motor_local.cmd YA`: piloto
+  del robot con la **337388** (HUS523847, la más chica que queda), y después
+  las otras tres con la lista del acta.
+- La **306287**: Yesid decide si va.
+
+#### CHANGELOG (segundo piloto)
+
+- `tools/cargar_soportes_simed.py`: `numero_completo()` (el número del XML,
+  ahora también para la tabla de «Facturas Conciliadas»);
+  `NotaConOtroNumero` y `escoger_fila()` compara la nota escrita igual, no solo
+  por los dígitos; `estado_de_la_cola()` y `_filas_de_la_cola()` (cola
+  «template-upload» / subido «template-download» del cargador de jQuery);
+  `_revisar_errores_al_confirmar()` después del Confirmar de la ventanita (en
+  la tabla y en la respuesta de glosa); `_iniciar_subida()` prueba primero
+  `button.start:not([disabled])`; estado `NOTA_CON_OTRO_NUMERO` en el reporte.
+- `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: el número completo, el «Activo» al
+  Confirmar y los dos estados nuevos.
+- `tests/test_tools/test_simed_tabla_de_notas.py`: 35 pruebas (17 nuevas),
+  con la ventanita imitada como el cargador de jQuery del portal.

@@ -174,6 +174,27 @@ def _sel_soportes_fila(sufijo: str) -> str:
     return f"#vCSOPORTES_{sufijo}"
 
 
+class NotaConOtroNumero(Exception):
+    """Una fila ya tiene esta nota, pero escrita distinto («337442» donde va
+    «NCDGH337442»). No se reusa (el CUV no le cuadra) ni se borra sola: borrar
+    una fila guardada lo decide quien está en el portal."""
+
+    def __init__(self, sufijo: str, valor: str, nota: str):
+        self.sufijo, self.valor, self.nota = sufijo, valor, nota
+        if nota.isdigit():
+            # La fila tiene el número completo y el robot no lo encontró.
+            que_hacer = (
+                f"El robot no halló el número completo en el XML de la carpeta: revise "
+                f"que el XML diga «{valor}» y vuelva a correr el robot."
+            )
+        else:
+            que_hacer = (
+                f"El portal la necesita como «{nota}». Bórrela a mano con la X de esa "
+                f"fila, confirme, y vuelva a correr el robot."
+            )
+        super().__init__(f"La fila {sufijo} ya tiene la nota escrita como «{valor}». {que_hacer}")
+
+
 @dataclass(frozen=True)
 class FilaNota:
     """Una fila de la tabla de notas: su número (0001…) y lo que tiene escrito."""
@@ -186,19 +207,26 @@ class FilaNota:
 def escoger_fila(filas: list[FilaNota], nota: str) -> tuple[str, bool] | None:
     """En qué fila va la nota: (sufijo, ya_estaba).
 
-    - Si alguna fila ya tiene ESTA nota (una corrida anterior la guardó), esa:
-      no se escribe otra vez, para no duplicarla. Se compara por los dígitos,
-      así «NCDGH337442» y «337442» son la misma.
+    - Si alguna fila ya tiene ESTA nota, escrita igual (una corrida anterior
+      la guardó), esa: no se escribe otra vez, para no duplicarla.
+    - Si una fila tiene la misma nota escrita DISTINTO («337442» donde va
+      «NCDGH337442»), se para con `NotaConOtroNumero`: el CUV no le cuadra a
+      esa fila, y borrarla lo decide una persona.
     - Si no, la primera fila vacía que se deje escribir.
     - Si no hay ninguna, None: hay que pedir «[Nueva fila]».
 
     Nunca se escribe encima de una fila que tiene OTRA nota.
     """
-    objetivo = solo_digitos(nota) or nota.strip().upper()
+    objetivo = nota.strip().upper()
+    digitos = solo_digitos(nota)
     for f in filas:
-        valor = f.valor.strip()
-        if valor and (solo_digitos(valor) or valor.upper()) == objetivo:
+        valor = f.valor.strip().upper()
+        if not valor:
+            continue
+        if valor == objetivo:
             return f.sufijo, True
+        if digitos and solo_digitos(valor) == digitos:
+            raise NotaConOtroNumero(f.sufijo, f.valor.strip(), objetivo)
     for f in filas:
         if not f.valor.strip() and f.editable:
             return f.sufijo, False
@@ -441,6 +469,20 @@ def numero_para_el_portal(info: dict, pantalla: str) -> str:
     nota = str(info["nota"])
     if pantalla != "rta-glosa":
         return solo_digitos(nota) or nota
+    return numero_completo(info)
+
+
+def numero_completo(info: dict) -> str:
+    """El número de la nota como lo tiene el Ministerio, sacado del XML
+    («NCDGH337442»). Si la carpeta ya lo trae completo, ese.
+
+    Lo piden la respuesta de glosa (14-10-2026) y, desde el 09-11-2026, la
+    tabla nueva de «Facturas Conciliadas»: con «337442» el portal aceptó el PDF
+    y el XML, pero al Confirmar rechazó el CUV con su «RESULTADO DE ERRORES»:
+    «El Numero de la NC no corresponde con el reportado ante el Ministerio -
+    HUS523897» (acta 910, la HUS523897).
+    """
+    nota = str(info["nota"])
     if not nota.isdigit():
         return nota.upper()  # la carpeta ya trae el número completo
     completo = numero_nota_xml(info.get("xml"), nota)
@@ -865,9 +907,10 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
     if pantalla == "rta-glosa":
         comprobar_valor_aceptado(page, info)
     if pantalla == "conciliadas":
-        sufijo = _nota_en_la_tabla(page, nota, "pasada 1")
+        completo = numero_completo(info)
+        sufijo = _nota_en_la_tabla(page, completo, "pasada 1")
         if sufijo is not None:
-            return _soportes_de_la_fila(page, info, nota, sufijo)
+            return _soportes_de_la_fila(page, info, completo, sufijo)
     campo_nota = campo_nota_de(page, pantalla)
 
     # Estrategia robusta para llenar el campo:
@@ -962,6 +1005,7 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
     if pantalla == "rta-glosa":
         subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
         _confirmar_modal_soportes(page, iframe, nota)
+        _revisar_errores_al_confirmar(page, nota)
         return "soportes_subidos"
 
     # Subir los 3 archivos en un solo set (Playwright maneja el batch)
@@ -1020,6 +1064,7 @@ def _soportes_de_la_fila(page: Page, info: dict, nota: str, sufijo: str) -> str:
     file_input = iframe.locator("input[type='file']").first
     subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
     _confirmar_modal_soportes(page, iframe, nota)
+    _revisar_errores_al_confirmar(page, nota)
     return "soportes_subidos"
 
 
@@ -1101,7 +1146,10 @@ def errores_de_subida(texto_lista: str, archivos: list[Path]) -> dict[str, str]:
 def _iniciar_subida(iframe) -> bool:
     """Pulsa «Iniciar subida»: en esta ventana lo agregado se queda en cola
     hasta que se pulsa (15:19 del 14-10: los tres seguían en cola al minuto)."""
+    # 09-11-2026: el botón quedó sin letrero (un cuadrito azul de 26x14), con
+    # title «Iniciar subida» y la clase «btn btn-primary start».
     for sel in (
+        "button.start:not([disabled])",
         "button:has-text('Iniciar subida')",
         "text=Iniciar subida",
         ".fileupload-buttonbar .start",
@@ -1111,7 +1159,7 @@ def _iniciar_subida(iframe) -> bool:
             if not boton.count():
                 continue
             boton.click(timeout=3000)
-            logger.info("  Click «Iniciar subida»")
+            logger.info(f"  Click «Iniciar subida» ({sel})")
             return True
         except Exception as e:
             logger.info(f"  «Iniciar subida» ({sel}) no se dejó pulsar: {type(e).__name__}")
@@ -1156,6 +1204,71 @@ def _pdf_de_errores(page) -> str:
     return ""
 
 
+def estado_de_la_cola(filas: list[tuple[str, str]], archivos: list[Path]) -> tuple[list, list]:
+    """(en_cola, subidos) de la parte de abajo de la ventanita de soportes.
+
+    09-11-2026, HUS523897: la ventanita es el cargador de jQuery (blueimp). Lo
+    agregado queda en una fila «template-upload» hasta que sube; ya subido, la
+    fila pasa a «template-download». Pero NO sale «Activo» todavía: «Activo»
+    aparece arriba solo cuando se le da Confirmar, y ahí mismo el portal revisa
+    el CUV. Antes el robot esperaba un minuto entero a un «Activo» que no iba a
+    llegar. `filas` son (clase, texto) de cada renglón.
+    """
+    renglones = [(c or "", " ".join((t or "").split()).upper()) for c, t in filas]
+    en_cola, subidos = [], []
+    for a in archivos:
+        nombre = a.name.upper()
+        mios = [(c, t) for c, t in renglones if nombre in t]
+        # Una fila «template-download» con error (el cargador pone «Error» ahí
+        # mismo) no está subida: de esa se encarga `errores_de_subida`.
+        if any(
+            "template-download" in c and not any(e in t for e in _ERROR_EN_FILA) for c, t in mios
+        ):
+            subidos.append(a)
+        elif any("template-upload" in c for c, _ in mios):
+            en_cola.append(a)
+    return en_cola, subidos
+
+
+def _filas_de_la_cola(iframe) -> list[tuple[str, str]]:
+    filas: list[tuple[str, str]] = []
+    try:
+        renglones = iframe.locator("tr.template-upload, tr.template-download")
+        for i in range(renglones.count()):
+            r = renglones.nth(i)
+            filas.append((r.get_attribute("class") or "", r.inner_text(timeout=800) or ""))
+    except Exception:
+        pass
+    return filas
+
+
+def _revisar_errores_al_confirmar(page: Page, nota: str, segundos: float = 8) -> None:
+    """Después del Confirmar de la ventanita: si el portal abrió su «RESULTADO
+    DE ERRORES», para con SoporteRechazado.
+
+    09-11-2026: el rechazo del CUV no sale mientras sube; sale al Confirmar
+    («El Numero de la NC no corresponde con el reportado ante el Ministerio»).
+    El robot seguía a la pasada 2, guardaba la nota sin CUV, y el botón verde
+    decía «Pendiente soportes obligatorios». Si la ventanita se cierra sin
+    error, se sigue.
+    """
+    for _ in range(int(segundos * 2)):
+        page.wait_for_timeout(500)
+        url = _pdf_de_errores(page)
+        if url:
+            _screenshot_debug(page, f"soporte_rechazado_al_confirmar_{solo_digitos(nota)}")
+            raise SoporteRechazado(
+                "Al confirmar los soportes, el portal abrió su «RESULTADO DE ERRORES» "
+                f"(míralo en pantalla; {url[-80:]}). Lo más común: el número de la nota "
+                f"no es el que tiene el Ministerio. Nota escrita: {nota}."
+            )
+        try:
+            if not page.locator("iframe[src*='wcargarsoportesrtaips']").count():
+                return
+        except Exception:
+            return
+
+
 def subir_y_esperar_los_tres(
     page: Page, iframe, file_input, info: dict, segundos: int = 60
 ) -> None:
@@ -1186,6 +1299,14 @@ def subir_y_esperar_los_tres(
         if not faltan:
             logger.info(f"  Subida lista: los 3 «Activo» (después de {espera}s)")
             return
+        filas = _filas_de_la_cola(iframe)
+        en_cola, subidos = estado_de_la_cola(filas, faltan)
+        if subidos and len(subidos) == len(faltan):
+            logger.info(
+                f"  Subidos ({espera}s): {', '.join(a.name for a in subidos)}. Quedan «Activo» "
+                "al Confirmar, y ahí el portal revisa el CUV."
+            )
+            return
         url_errores = _pdf_de_errores(page)
         if url_errores:
             _screenshot_debug(page, f"soporte_rechazado_{info.get('nota', '')}")
@@ -1199,8 +1320,9 @@ def subir_y_esperar_los_tres(
             for nombre, que in errores.items():
                 logger.warning(f"  El portal no aceptó {nombre}: {que!r}")
             break
-        if espera == 10:
-            _iniciar_subida(iframe)  # por si el primer clic no tomó
+        if espera == 10 and (en_cola or not filas):
+            # Por si el primer clic no tomó. Si la cola no se pudo leer, como antes.
+            _iniciar_subida(iframe)
     texto = " ".join(_texto_iframe(iframe).split())
     logger.warning(
         f"  No quedaron «Activo»: {', '.join(a.name for a in faltan)}. Sigo; el portal "
@@ -1274,7 +1396,11 @@ def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliad
     # La tabla nueva (09-11-2026): si la nota ya quedó guardada en una fila no
     # se escribe otra vez; si no, va en la primera libre. Sin tabla, el campo de
     # antes, igual que siempre.
-    if not (pantalla == "conciliadas" and _nota_en_la_tabla(page, nota, "pasada 2") is not None):
+    en_tabla = (
+        pantalla == "conciliadas"
+        and _nota_en_la_tabla(page, numero_completo(info), "pasada 2") is not None
+    )
+    if not en_tabla:
         _retipear_campo_viejo(page, pantalla, nota)
 
     # NO clickear Soportes NC — los archivos ya están subidos de la pasada 1.
@@ -1556,6 +1682,10 @@ def procesar_una(
     except ValorNoCuadra as e:
         registro["estado"] = "ACEPTADO_NO_CUADRA"
         registro["detalle"] = str(e)[:300]
+    except NotaConOtroNumero as e:
+        registro["estado"] = "NOTA_CON_OTRO_NUMERO"
+        registro["detalle"] = str(e)[:300]
+        _screenshot_debug(page, f"nota_con_otro_numero_{solo_digitos(str(nota))}")
     except SoporteRechazado as e:
         registro["estado"] = "SOPORTE_RECHAZADO"
         registro["detalle"] = str(e)[:300]
