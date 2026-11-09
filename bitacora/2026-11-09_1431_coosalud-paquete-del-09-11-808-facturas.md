@@ -92,12 +92,55 @@ CARPETA)\DB GLOSAS Y RADICACION OCT 2026.xlsx`. Desde la nube no se ve.
 - Ya no toma «Valor Factura» como número de factura, y dice en cada renglón si
   la columna FACTURA es la misma factura.
 
+**La BD de octubre (09-11, noche).** Yesid corrió el script y salieron las
+808 facturas.
+- En la hoja CONSOL RADICACION hay un renglón de radicación por factura, de
+  COOSALUD.
+- En 778 la fecha es la misma de VCO. En 30 es anterior: las 3 de abril de
+  2025, la HUS423676 (10-10-2025) y varias de septiembre de 2026.
+- 29 de las 808 tuvieron antes una devolución (hoja DEVOLUCIONES).
+- La BD no trae la recepción de estas glosas.
+
+Ojo: el script marcó también 674 renglones de las series viejas «HUSE…» y
+«EHUS…», que llevan el mismo número pero son de otras entidades (2011-2018).
+En el análisis se quitaron, y el script quedó corregido, con su prueba.
+
+**Lo que decidió Yesid.** Se le preguntó hasta qué fecha se cuentan los 20 días
+hábiles, porque lo cambia todo:
+- hasta el 09-11 salían 804 extemporáneas;
+- hasta cada glosa salían 9.
+
+Escogió **«Fecha de cada glosa»**. Quedó en CO-04 y en P-172.
+
+**La planilla de VCO, entregada** (`ENTREGA VCO COOSALUD 09-11-2026.zip`):
+- `RESPUESTAS GLOSAS COOSALUD 09-11-2026.xlsx`: 36.732 glosas.
+  - 34.932 van con RE9901.
+  - 1.549 van con RE9502, de 9 facturas: las 3 de 2025, la HUS423676 y 5 de
+    septiembre. De ellas, 10 son de calidad.
+  - 251 de calidad a tiempo van en blanco para las médicas.
+- Se comprobó glosa por glosa contra los 808 archivos del portal. No hay
+  ninguna repetida, que falte, que sobre o que sea distinta. El lector del bot
+  la lee completa: 36.481 glosas a contestar, en 1.035 grupos.
+- `CALIDAD PARA AUDITORIA MEDICA COOSALUD 09-11-2026.xlsx`: 251 glosas de 69
+  facturas, por $90.804.340. La primera vence el 13-11.
+- El piloto es la HUS559276. Las listas son:
+  - 1: las 7 vencidas;
+  - 2A y 2B: 244 y 243 que vencen el 10-11;
+  - 3: 288 que vencen el 11-11;
+  - 4: 25 que vencen después.
+- Va también la lista de las 50 facturas con SOPORTES, el respaldo de la
+  radicación y el LEEME, con los comandos de cada ventana. Se corre con
+  `--incluir-calidad`, para que la calidad extemporánea salga con RE9502, y
+  con `--evidencias` en `CIERRES VCO 09-11-2026`.
+
 #### PENDIENTE
 
-- El CSV de la BD de octubre (`BD_RADICACION_808.csv`). Con él salen la
-  radicación del hospital, la planilla de VCO, las listas de 4 ventanas, el
-  piloto, los SOPORTES y el Excel de CALIDAD. Si la BD no trae la fecha de
-  recepción de estas glosas, hay que tomar una y anotarla (P-172).
+- Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
+  los reportes y cuente los pantallazos (CO-14).
+- Que las médicas contesten la calidad. Después, una segunda pasada con sus
+  textos.
+- **P-172:** si «Fecha de cada glosa» vale siempre, y qué se hace con el
+  MASIVO del LOTE 03, que contó hasta el 09-10.
 - La base de DGH de las 799 que faltan: bajar de DGH el reporte SERVICIOS
   FACTURADOS de COOSALUD (el mismo del DGReport del 15-09, con
   SLNSERPRO_SERVICIO), con las facturas del 03-09 al 02-10-2026. Después hay
@@ -106,8 +149,12 @@ CARPETA)\DB GLOSAS Y RADICACION OCT 2026.xlsx`. Desde la nube no se ve.
 
 #### LO QUE SIGUE
 
-- Apenas llegue la hoja: correr el consolidado con `--glosas-y-devoluciones` y
-  entregar la planilla de VCO primero, porque 488 facturas vencen el 10-11.
+- Apenas llegue la base de DGH de las 799: correr el consolidado con
+  `--servicios` y la misma hoja de radicación, y entregar los 3 OBJECIONES en
+  VERDE.
+- Después del cargue en DGH, con el SEGUIMIENTO: el MASIVO para el Ing.
+  Nelson. Las 9 extemporáneas van con RE9502 y la calidad a tiempo sin
+  respuesta (CO-29).
 
 #### CHANGELOG
 
@@ -117,9 +164,15 @@ CARPETA)\DB GLOSAS Y RADICACION OCT 2026.xlsx`. Desde la nube no se ve.
   - lee `--lista` (TXT) en vez de las facturas escritas en el código;
   - no toma «Valor Factura», «Fecha Factura» ni «Total Factura» como número;
   - marca FACTURA_EN_SU_COLUMNA en cada renglón y dice cuáles no aparecen.
-- `tests/test_tools/test_sacar_de_bd_radicacion.py`: 4 pruebas, entre ellas la
-  trampa de la HUS520200 con un renglón de $520.200.
+- `tests/test_tools/test_sacar_de_bd_radicacion.py`: 5 pruebas.
+  - La trampa de la HUS520200, con un renglón de $520.200.
+  - Las series viejas «EHUS…» y «HUSE…», que el script tomaba como si fueran
+    la factura. Se corrigió después de la corrida real del 09-11: con el
+    script anterior fallan 2 pruebas.
+- `tools/README_consolidar_coosalud.md` y `docs/CONTEXTO_COOSALUD.md`: cómo se
+  saca la radicación de la BD y la decisión «Fecha de cada glosa».
 - `docs/DECISIONES_DEL_AUDITOR.md`:
   - CO-29: lo que dijo el 09-11 de la calidad en el OBJECIONES y en el MASIVO;
   - P-10: el primer punto, respondido;
-  - CO-04: la ruta de la BD de octubre.
+  - CO-04: la ruta de la BD de octubre y la decisión «Fecha de cada glosa»;
+  - P-172: respondida en lo principal.

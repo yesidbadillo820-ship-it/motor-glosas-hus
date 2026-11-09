@@ -697,6 +697,23 @@ decida (mandamiento 9 de `CLAUDE.md`).
       GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\DB GLOSAS Y RADICACION
       OCT 2026.xlsx"». Se lee con `tools\sacar_de_bd_radicacion.py`, que solo
       lee. *(09-11-2026 · chat)*
+    - **Hasta qué fecha se cuenta, cuando la BD no trae la recepción.** La BD
+      de octubre trae la radicación de las 808 del paquete del 09-11, pero no
+      la recepción de sus glosas. Se le preguntó: «¿Hasta qué fecha se cuentan
+      los 20 días hábiles (CO-04)?». Las opciones eran hasta el 09-11-2026
+      (804 extemporáneas) o hasta la fecha de cada glosa en VCO (9
+      extemporáneas). Escogió **«Fecha de cada glosa»**: se cuenta desde la
+      radicación del hospital (la BD) hasta la fecha de cada glosa en VCO. →
+      *Sin preguntar:* con una factura que no está en la hoja de Cartera, la
+      hoja de radicación lleva solo FACTURA y FECHA RADICACION, y el bot
+      cuenta hasta cada glosa. *(09-11-2026 · respuesta a la pregunta del
+      chat)*
+      - *Lo propuso Claude:* que esto valga también para los paquetes que
+        vengan después y no solo para el del 09-11.
+      - *Ojo:* el MASIVO v2 del LOTE 03 (19-10) contó hasta la recepción del
+        09-10, que fue propuesta de Claude. Con esta regla habría contado
+        hasta cada glosa, como el v1. Si ya se cargó, no se toca (G-29).
+        Si no, lo decide él.
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
       revisión en contra lo corrigió el mismo día, porque la recepción del
@@ -4105,6 +4122,10 @@ aquí y pasa a su frente.
   *Mientras tanto:* el MASIVO del LOTE 03 va con el 09-10. Para otra factura
   se le pide la hoja en una línea (CO-04). *(19-10-2026 · revisión en contra
   del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
+  *09-11-2026:* respondida en lo principal. Para el paquete del 09-11 escogió
+  contar hasta la fecha de cada glosa («Fecha de cada glosa», CO-04). Falta
+  que diga si vale siempre, y qué hacer con el MASIVO del LOTE 03, que contó
+  hasta el 09-10.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.

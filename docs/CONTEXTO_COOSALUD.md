@@ -44,9 +44,11 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    facturas viejas o devueltas es la del cargue en VCO: así el paquete del
    09-10 se contestó en VCO con RE9901 cuando las 379 pasaban de 20 días.
    Si una factura no está en esa hoja, se le pide en una línea (CO-04). Con
-   el LOTE 03 (19-10-2026) él mandó sacar la radicación de la BD de Cartera.
-   Cómo se armó la hoja, lo propuso Claude y está pendiente de que él lo
-   confirme (P-172); el detalle está en `tools/README_consolidar_coosalud.md`.
+   el LOTE 03 (19-10-2026) y con el paquete del 09-11-2026 él mandó sacar la
+   radicación de la BD de Cartera; se saca con `tools\sacar_de_bd_radicacion.py`.
+   El 09-11 escogió contar desde esa radicación hasta la fecha de cada glosa
+   («Fecha de cada glosa»). El detalle está en
+   `tools/README_consolidar_coosalud.md`.
 2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
    glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
    vencidas, vencen hoy, vencen en los próximos días.
