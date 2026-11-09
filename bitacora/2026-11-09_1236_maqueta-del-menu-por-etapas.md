@@ -49,6 +49,10 @@ En el chat se dijo «unas 16». Contadas una por una, 16 son las que el gestor v
 
 #### PENDIENTE
 
+- **Resuelto el mismo día.** Yesid vio la maqueta y dijo: «dale, arranca con la fase 1,
+  me gusta y sigue con todas las demas implementaciones» (PN-26). Lo que se hizo está en
+  `2026-11-09_1327_menu-por-etapas-las-dos-fases-el-contador-y-el-numero-rojo.md`.
+  Lo de abajo era la pregunta de antes, y queda como constancia.
 - **De Yesid:** mirar la maqueta y decidir.
   1. Si se hace la fase 1, también la 2 o ninguna.
   2. Los nombres nuevos: «Radicar respuestas a glosas», «Radicar facturas nuevas»,

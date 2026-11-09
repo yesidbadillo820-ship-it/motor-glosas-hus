@@ -40,3 +40,16 @@ motor del PC.
 
 Si se vuelven a tomar las capturas, se repiten los pasos 3 y 7, y se revisa cada
 imagen antes de subirla.
+
+## El menú por etapas (09-11-2026)
+
+Ese mismo día el menú pasó a ir por etapas (PN-26). Se volvieron a tomar dos capturas,
+con la misma copia de prueba y los mismos pasos:
+- `02-inicio.png`, Inicio con el menú nuevo;
+- `03-menu-etapas.png`, el menú con «Administración» y «En prueba» abiertos, con la
+  ventana más alta (1366 × 1400) para que quepa entero. Reemplaza a `03-menu-mas.png`.
+
+**En las demás capturas el menú de la izquierda se ve como era antes.** Lo de cada
+pantalla es igual, y la guía lo dice en su encabezado. Lo que falta es volver a tomarlas
+con el menú nuevo. En las pantallas que tienen pestañas (la bandeja, Informes, Subir
+Excel…) también va a salir la fila de pestañas de arriba.

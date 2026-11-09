@@ -550,6 +550,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
   `bitacora/2026-11-04_1627_el-camino-de-la-pagina-…`. *(04-11-2026)*
   - La bitácora `2026-11-04_1627_el-camino-de-la-pagina-…` la llama PN-25: es
     esta. En el registro no hay ninguna PN-25.
+  - *09-11-2026:* el menú va por etapas (PN-26), y la maqueta que Yesid aprobó
+    pone «Facturas nuevas» en la etapa 5, después de las glosas. Aquí su día
+    empieza por las facturas para radicar: si las quiere primero en el menú,
+    se suben con un cambio de orden en `ETAPAS`.
 - **G-46 · Lo que producen los bots va a
   `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`.** Claude le había puesto
   a un bot nuevo una carpeta inventada. Él la corrigió: «Sí, ajústalo a mi
@@ -3394,6 +3398,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(29-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2/v2-base.js`)*
   - *30-10-2026:* lo de «Más herramientas» y los enlaces viejos ya no salen a
     `/clasica`: se abren dentro de la principal (PN-18).
+  - *09-11-2026:* ya no hay «Más herramientas»: el menú va por etapas y cada
+    pantalla está en la suya (PN-26).
 - **PN-18 · Una sola página: nada se sale.** Sus palabras, con la página nueva
   abierta: «no quiero que si le doy analizar glosa se salga y me lleve a otro
   lado quiero una fusion, union todo en una sola pagina la unica que van a
@@ -3440,6 +3446,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     debajo de «Radicación y plazos». Es el camino que pidió ver en la página
     («no veo […] el camino que quiero plasmar en la pagina»), y la radicación
     es del día a día. Si la prefiere en «Más herramientas», se baja.
+  - *09-11-2026:* el orden de arriba lo reemplaza el menú por etapas (PN-26).
+    Las pantallas son las mismas y cada quien ve las mismas.
 - **PN-20 · Una sola página, y no más.** Sus palabras, ya desplegada la página
   única: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA SOLO UNA, UNA Y NO
   MAS QUE ESTE TODO MAS LO QUE HEMOS IMPLEMENTADO». → *Sin preguntar:*
@@ -3541,6 +3549,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       día 20 cuenta «a tiempo».
     - **La bandeja lleva la pestaña «Vencidas»,** y «Vencen en ≤ 2 días» ya no
       las trae. La barra de la izquierda dice «N vencidas» si las hay.
+      *09-11-2026:* ya no. El número rojo cuenta las que vencen en 3 días
+      hábiles o menos, y las vencidas van en el aviso del botón (PN-26).
   *(04-11-2026 · chat de ese día · `app/services/vencimiento_dinamico.py`, `app/services/bandeja_glosas.py`)*
 - **PN-24 · 15 días hábiles para contestar, en todas las entidades, y la
   crítica a 3 días.** Resuelve P-95.
@@ -3568,6 +3578,63 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       trae la fecha de recepción, el plazo se cuenta desde la radicación de la
       factura.
   *(04-11-2026 · chat de ese día)*
+- **PN-26 · El menú va por etapas del trabajo, con las repetidas juntas.**
+  Sus palabras, con el menú en la mano: «siento que es muchas rutas muchas
+  cosas y avaces llegan a confundir, pero todo lo que esta hay sirve o lo
+  acabamos de añadir y aun no hemos probado si sirve o no como la parte de
+  radicar a entidades tanto glosa como servicios». Pidió la maqueta («hazme
+  primero la maqueta del menú para verla») y, al verla: «dale, arranca con la
+  fase 1, me gusta y sigue con todas las demas implementaciones». Reemplaza el
+  orden de PN-19 y PN-20 y el «Más herramientas» de PN-17. → *Sin preguntar:*
+  1. **El menú sigue el camino del trabajo:** 1 · Recibir, 2 · Responder,
+     3 · Enviar, 4 · Cerrar, 5 · Facturas nuevas, 6 · Consultar y
+     7 · Informes. Abajo van plegados «Administración» y «En prueba». Ya no hay
+     «Más herramientas».
+  2. **No se borra ninguna pantalla, y cada rol ve las mismas que antes:**
+     el gestor 28, coordinación 34, administración 36 y consulta 31.
+  3. **Los nombres que no se confunden:**
+     - «Radicar facturas nuevas» (antes «Radicar facturas»);
+     - «Radicar respuestas por entidad» (antes «Radicación ante entidades»);
+     - «Radicar respuestas en portales» (antes «Radicar en portales»);
+     - «Pre-auditoría antes de facturar» (antes «Pre-auditoría concurrente»).
+  4. **La etiqueta «En prueba»** va en lo que está hecho pero no se ha probado
+     en el PC con casos reales, y «Experimental» en la pre-auditoría antes de
+     facturar. Cuando algo se pruebe, se le quita la marca (`MENU`, en
+     `static/v2/v2-base.js`).
+  5. **Las repetidas van juntas, con pestañas (fase 2).** El menú muestra una
+     entrada por familia, y arriba de la pantalla salen las demás:
+     - Inicio, con Mi día y Mi desempeño;
+     - Subir Excel, con la recepción y la importación masiva;
+     - Bandeja de glosas, con Mis glosas, Vencimientos e Historial;
+     - Radicar respuestas a glosas: los robots de los portales, por entidad y
+       el centro de robots;
+     - Validadores, con el RIPS y el ADRES;
+     - Contratos y tarifas, con la malla;
+     - Informes, con el mando ejecutivo y el tablero.
+
+     Las direcciones no cambian. El gestor queda con 16 entradas a la vista y
+     2 plegadas; administración, con 17 y 8.
+  6. **El contador de uso.** El motor guarda cuántas veces abre cada rol cada
+     pantalla, sin el nombre de nadie. Diagnóstico lo muestra en «¿Qué
+     pantallas se usan?».
+  7. **El número rojo de la bandeja** cuenta las que vencen en 3 días hábiles
+     o menos (las críticas de PN-24). Las vencidas salen en el aviso del botón
+     y en «Vencimientos». Ver PN-23.
+  - *Lo propuso Claude* (aprobado en la maqueta, salvo lo que se dice):
+    - **Las etapas y los grupos.** Están en la maqueta del 09-11-2026
+      (https://claude.ai/artifact/87nVbafyR1bm5UWC3US3am).
+    - **«Radicación ante entidades» va en «3 · Enviar».** En la propuesta del
+      chat iba como paso 3 de «Radicar facturas». Al revisar el código se vio
+      que trabaja con las respuestas a glosas y no con facturas nuevas, y la
+      maqueta ya salió corregida.
+    - **El número rojo.** En el chat se dieron dos caminos: contar solo las que
+      vencen en 3 días hábiles o menos, o marcar como contestadas las glosas
+      viejas que se contestaron por fuera del motor. El segundo es trabajo de
+      Yesid con los datos. Con «sigue con todas las demas implementaciones» se
+      hizo el primero, que se devuelve con un solo commit.
+    - **Para volver a la fase 1** basta con `MENU_CON_PESTANAS = false` en
+      `static/v2/v2-base.js`.
+  *(09-11-2026 · chat de ese día · `static/v2/v2-base.js`, `app/services/uso_pantallas.py`)*
 
 ### Ya no se hace (cambiado después)
 
