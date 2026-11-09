@@ -39,13 +39,43 @@ como dice G-38.
 
 Se le entregó `PLAZOS COOSALUD 09-11-2026.xlsx` y `FACTURAS_808_PARA_BASE_DGH.txt`.
 
+**La base de DGH (09-11, tarde).** Yesid corrió `filtrar_base_dgh.py --buscar`
+y encontró 9 de las 808:
+- las 3 del LOTE 05, en DGReport2025coosalud;
+- la HUS423676;
+- 5 en el DGReport del 15-09.
+
+Las otras 799 (de la HUS558914 a la HUS571439, facturadas del 03-09 al
+02-10-2026) no están en ninguna base del PC. Suman $2.678.917.122 glosados. Los
+archivos «10-OCTUBRE … SERVICIOS FACTURADOS DGH» sí llegan a la HUS576013, pero
+no traen la columna de código de servicio (SLNSERPRO_SERVICIO), así que no
+sirven para el OBJECIONES.
+
+**Lo que reclamó Yesid:** «porque no me esta sacando lo que me sacaba antes…
+detalle de glosas la glosa masivos objecciones… desde cuando se pidio que se
+trabajara de otra forma». Nadie cambió la forma de trabajar.
+- **Lo que fue error de Claude:** el consolidado ya había sacado todo, pero en
+  la primera respuesta solo se le mandaron los plazos y los pedidos, y no los
+  consolidados de GLOSAS, DETALLE y FACTURAS, que no dependen de nada (CO-01:
+  «lo demás se entrega igual»). Se le mandaron después, en
+  `CONSOLIDADOS COOSALUD 09-11-2026.zip`.
+- **Lo que sí espera, por dos reglas que él mismo pidió después de dos
+  errores:**
+  - la planilla de VCO espera la hoja de Cartera (CO-04, desde el 13-10, por
+    el RE9901 que debió ser RE9502);
+  - los OBJECIONES esperan la base de DGH (CO-16, desde el 22-09, por los
+    1.124 renglones que DGH rechazó).
+
 #### PENDIENTE
 
 - La hoja GLOSAS_Y_DEVOLUCIONES de esta recepción. Con ella salen la planilla
   de VCO, las listas de 4 ventanas, el piloto, los SOPORTES y el Excel de
   CALIDAD.
-- La base de DGH de las 808: él corre `filtrar_base_dgh.py --buscar` y sube
-  el resultado. Con ella salen los OBJECIONES de los 3 lotes.
+- La base de DGH de las 799 que faltan: bajar de DGH el reporte SERVICIOS
+  FACTURADOS de COOSALUD (el mismo del DGReport del 15-09, con
+  SLNSERPRO_SERVICIO), con las facturas del 03-09 al 02-10-2026. Después hay
+  que volver a correr el `--buscar`. Con ella salen los OBJECIONES de los 3
+  lotes.
 
 #### LO QUE SIGUE
 
