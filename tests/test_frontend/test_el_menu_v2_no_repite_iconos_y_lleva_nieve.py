@@ -7,8 +7,10 @@ repetidos». En la foto había dos aviones de papel iguales («Radicar facturas�
 (tres gráficas de barras, tres lápices, dos bandejas…).
 
 Estas pruebas cuidan dos cosas:
-- ningún botón del menú (el de arriba ni «Más herramientas») lleva el mismo
-  nombre de dibujo, ni dos nombres distintos con el mismo trazo;
+- ningún botón del menú lleva el mismo nombre de dibujo, ni dos nombres
+  distintos con el mismo trazo. Desde el 09-11-2026 (PN-26) el menú va por
+  etapas y sus botones salen de una sola lista (MENU de v2-base.js), con los
+  dos grupos plegados de abajo;
 - con el tema de Navidad, cada botón lleva su capita de nieve, que crece al
   pasar el mouse y se queda en el elegido, sin animarse si el equipo pide
   menos movimiento.
@@ -30,27 +32,32 @@ def _trazos() -> dict[str, str]:
     return dict(re.findall(r"^\s{4}([a-z_]+): '([^']*)',?\s*$", cuerpo, flags=re.M))
 
 
+def _bloque_de(nombre: str) -> str:
+    i = BASE.index(f"var {nombre} = [")
+    return BASE[i : BASE.index("];", i)]
+
+
 def _botones() -> list[tuple[str, str]]:
-    """(texto, dibujo) de cada botón: los del menú de arriba y los de «Más herramientas»."""
-    lista = HTML[
-        HTML.index('<nav class="sn-lista">') : HTML.index(
-            "</nav>", HTML.index('<nav class="sn-lista">')
-        )
-    ]
-    arriba = re.findall(
-        r'<a class="sn-item[^"]*"[^>]*>\s*<span class="sn-ico" data-icono="([a-z_]+)"[^>]*></span><span class="sn-item-label">([^<]+)</span>',
-        lista,
+    """(texto, dibujo) de cada botón del menú. Desde el 09-11-2026 (PN-26) el
+    menú va por etapas y sale entero de la lista MENU de v2-base.js; los dos
+    grupos plegados («Administración» y «En prueba») salen de ETAPAS."""
+    pantallas = re.findall(
+        r"\{ id: '[^']+', g: '\w+', t: '([^']+)', ico: '([a-z_]+)'", _bloque_de("MENU")
     )
-    mas = re.findall(r"\{ id: '[^']+', t: '([^']+)', ico: '([a-z_]+)'", BASE)
-    return [(t, ico) for ico, t in arriba] + mas
+    grupos = re.findall(r"t: '([^']+)', ico: '([a-z_]+)', plegable: true", _bloque_de("ETAPAS"))
+    return pantallas + grupos
 
 
 def test_se_leen_todos_los_botones():
     botones = _botones()
     textos = [t for t, _ in botones]
-    assert "Radicar facturas" in textos and "Radicación ante entidades" in textos
+    assert "Radicar facturas nuevas" in textos and "Radicar respuestas por entidad" in textos
     assert "Subir Excel" in textos and "Buzón" in textos
-    assert len(botones) >= 35
+    assert "Administración" in textos and "En prueba" in textos
+    assert len(botones) == 40, len(botones)  # 38 pantallas y los dos grupos plegados
+    assert 'data-icono="' not in HTML[HTML.index('<nav class="sn-lista"') :][:900], (
+        "el menú ya no va escrito a mano en v2.html"
+    )
 
 
 def test_ningun_boton_repite_el_nombre_del_dibujo():

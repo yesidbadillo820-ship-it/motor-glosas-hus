@@ -128,8 +128,10 @@ def test_los_botones_de_adentro_que_llevan_a_otra_pagina_pasan_por_afuera():
 
 
 def _menu_v2() -> str:
-    nav = V2_HTML[V2_HTML.index('<nav class="sn-lista">') :]
-    return nav[: nav.index("</nav>")]
+    """El menú de la nueva. Desde el 09-11-2026 (PN-26) va por etapas y lo pinta
+    v2-base.js (pintarMenu) con la lista MENU: en v2.html queda solo su lugar."""
+    bloque = V2_BASE[V2_BASE.index("var MENU = [") :]
+    return bloque[: bloque.index("];")]
 
 
 def _de_siempre() -> set[str]:
@@ -138,89 +140,183 @@ def _de_siempre() -> set[str]:
     return set(re.findall(r"^\s+'?([\w-]+)'?:", bloque, re.M))
 
 
-def _mas_herramientas() -> set[str]:
-    bloque = V2_BASE[V2_BASE.index("var MAS_HERRAMIENTAS = [") :]
-    bloque = bloque[: bloque.index("];")]
-    return set(re.findall(r"\{ id: '([\w-]+)'", bloque))
+def _del_menu() -> set[str]:
+    return set(re.findall(r"\{ id: '([\w-]+)'", _menu_v2()))
+
+
+def _renglones() -> dict[str, str]:
+    return {m.group(1): m.group(0) for m in re.finditer(r"\{ id: '([\w-]+)'[^}]*\}", _menu_v2())}
 
 
 def test_el_menu_no_lleva_a_la_pagina_de_siempre():
     menu = _menu_v2()
     assert "/clasica" not in menu
     # La única que sale es la pre-auditoría, que va en su página (PN-13).
-    afuera = re.findall(r'<a class="sn-item[^"]*" href="(/[^"#]*)"', menu)
+    afuera = re.findall(r"href: '([^']+)'", menu)
     assert afuera == ["/preauditoria"], afuera
-    assert menu.count("↗") == 1
+    item = V2_BASE[V2_BASE.index("function itemDelMenu") :][:1400]
+    assert item.count("↗") == 1 and "if (h.href)" in item
+    assert "CLASICA" not in item and "/clasica" not in item
+    assert "data-icono=" not in V2_HTML[V2_HTML.index('<nav class="sn-lista"') :][:900]
 
 
 def test_cada_pantalla_del_menu_tiene_quien_la_muestre():
     """Una pantalla del menú que nadie registra cae en Inicio sin avisar."""
-    # «radicar-facturas»: los cuatro pasos de la radicación (04-11-2026, RF-10).
-    propias = {"inicio", "bandeja", "plazos", "radicar-facturas", "validador", "informes"}
-    en_marco = _de_siempre() | (_mas_herramientas() - {"importar-recepcion"})
-    for p in re.findall(r'data-pantalla="([\w-]+)"', _menu_v2()):
-        assert p in propias or p in en_marco or p == "importar-recepcion", p
+    registradas = set()
+    for archivo in (STATIC / "v2").glob("*.js"):
+        texto = archivo.read_text(encoding="utf-8")
+        registradas |= set(re.findall(r"V2\.pantalla\('([\w-]+)'", texto))
+    for pantalla, renglon in _renglones().items():
+        if "href: '" in renglon:
+            continue  # se abre en su página: la pre-auditoría (PN-13)
+        if "propia: true" in renglon:
+            assert pantalla in registradas, pantalla
+        else:
+            assert pantalla in _de_siempre() or pantalla in _del_menu(), pantalla
+    # Las de siempre del menú las registra v2-embebidas.js, cada una en su marco.
+    assert "if (!h.propia) DE_SIEMPRE[h.id] = h.t;" in MARCOS
+    assert "(V2.MENU || []).forEach(function (h) {" in MARCOS
     assert "V2.pantalla('importar-recepcion'" in MARCOS
 
 
-def test_arriba_solo_las_del_dia_a_dia():
-    """PN-19 (30-10-2026): «DEJAR ACA LAS MAS IMPORTANTES», y Yesid escogió las
-    del día a día. Las otras siguen a un clic, en «Más herramientas», y cada
-    quien las ve como antes. PN-20, el mismo día: «ME GUSTARIA QUE ESTOS
-    BOTONES ESTEN EN» el menú, con la foto de Glosas ADRES y Normatividad."""
-    menu = _menu_v2()
-    arriba = re.findall(r'<span class="sn-item-label">([^<]+)</span>', menu)
-    # 04-11-2026 (RF-10, lo propuso Claude; anotado en PN-19): «Radicar
-    # facturas», el camino de la radicación que Yesid pidió ver en la página.
-    assert arriba == [
-        "Inicio",
-        "Bandeja de glosas",
-        "Radicación y plazos",
-        "Radicar facturas",
-        "Analizar glosa",
-        "Glosas ADRES",
-        "Conciliaciones",
-        "Objeciones DGH",
-        "Pre-auditoría",
-        "Importar recepción",
-        "Normatividad (Res. 2284)",
-        "Informes",
-    ], arriba
-    bloque = V2_BASE[V2_BASE.index("var MAS_HERRAMIENTAS = [") :]
-    bloque = bloque[: bloque.index("];")]
+def test_el_menu_va_por_etapas():
+    """PN-26 (09-11-2026). Yesid, con el menú en la mano: «siento que es muchas
+    rutas muchas cosas y avaces llegan a confundir». Vio la maqueta del menú por
+    etapas y dijo: «dale, arranca con la fase 1, me gusta y sigue con todas las
+    demas implementaciones». El menú sigue el camino del trabajo, y abajo van
+    plegados «Administración» y «En prueba». Reemplaza el orden de PN-19 y
+    PN-20: las pantallas son las mismas."""
+    etapas = V2_BASE[V2_BASE.index("var ETAPAS = [") :]
+    etapas = etapas[: etapas.index("];")]
+    assert re.findall(r"\{ id: '(\w+)'", etapas) == [
+        "inicio",
+        "recibir",
+        "responder",
+        "enviar",
+        "cerrar",
+        "facturas",
+        "consultar",
+        "informes",
+        "admin",
+        "prueba",
+    ]
+    assert re.findall(r"n: '(\d)', t: '([^']+)'", etapas) == [
+        ("1", "Recibir"),
+        ("2", "Responder"),
+        ("3", "Enviar"),
+        ("4", "Cerrar"),
+        ("5", "Facturas nuevas"),
+        ("6", "Consultar"),
+        ("7", "Informes"),
+    ]
+    assert "t: 'Administración', ico: 'ajustes', plegable: true" in etapas
+    assert "t: 'En prueba', ico: 'matraz', plegable: true" in etapas
+    por_etapa: dict[str, list[str]] = {}
+    for pantalla, etapa in re.findall(r"\{ id: '([\w-]+)', g: '(\w+)'", _menu_v2()):
+        por_etapa.setdefault(etapa, []).append(pantalla)
+    assert por_etapa == {
+        "inicio": ["inicio", "mi-dia", "mi-desempeno"],
+        "recibir": ["entrada", "importar-recepcion", "importacion-masiva", "buzon"],
+        "responder": ["bandeja", "mis-glosas", "vencimientos", "historial", "analizar"],
+        "enviar": [
+            "objeciones-dgh",
+            "radicar-entidades",
+            "radicar",
+            "automatizacion",
+            "glosas-adres",
+        ],
+        "cerrar": ["conciliacion", "plazos"],
+        "facturas": ["preauditoria", "radicar-facturas", "validador", "validador-adres"],
+        "consultar": ["consulta-normativa", "contratos", "malla", "soportes"],
+        "informes": ["informes", "mando", "dashboard"],
+        "admin": [
+            "usuarios",
+            "audit",
+            "papelera",
+            "expediente",
+            "admin-sugerencias",
+            "diagnostico",
+        ],
+        "prueba": ["pre-auditoria", "salud-total"],
+    }, por_etapa
+    # Los nombres que ya no se confunden: radicar facturas nuevas no es lo mismo
+    # que radicar las respuestas a las glosas.
     for renglon in (
-        "{ id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true }",
-        "{ id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true }",
-        "{ id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' }",
+        "{ id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas',",
+        "{ id: 'radicar-entidades', g: 'enviar', t: 'Radicar respuestas por entidad',",
+        "{ id: 'radicar', g: 'enviar', t: 'Radicar respuestas en portales',",
+        "{ id: 'pre-auditoria', g: 'prueba', t: 'Pre-auditoría antes de facturar',",
     ):
-        assert renglon in bloque, renglon
-    for subio in ("importar-recepcion", "glosas-adres", "consulta-normativa"):
-        assert f"id: '{subio}'" not in bloque, subio
-        assert subio in _de_siempre() or subio == "importar-recepcion", subio
-    # Los dos que subieron los ve también el gestor (AUDITOR_TABS_PERMITIDAS).
+        assert renglon in _menu_v2(), renglon
+    assert "MAS_HERRAMIENTAS" not in V2_BASE and "MAS_HERRAMIENTAS" not in MARCOS
+
+
+def _ve(renglon: str, rol: str) -> bool:
+    """La regla de veLaHerramienta (v2-base.js), leída del renglón de MENU."""
+    coord = rol in ("SUPER_ADMIN", "COORDINADOR")
+    if "quien: 'admin'" in renglon:
+        return rol == "SUPER_ADMIN"
+    if "quien: 'coord'" in renglon:
+        return coord
+    if "enExpediente: true" in renglon and coord:
+        return False
+    if rol == "AUDITOR":
+        return "gestor: true" in renglon or "todos: true" in renglon
+    return True
+
+
+def test_cada_quien_ve_las_mismas_pantallas_que_antes():
+    """Antes del 09-11-2026 eran 12 arriba (11 sin «Importar recepción», que es de
+    coordinación) y en «Más herramientas» 24 para administración, 22 para
+    coordinación, 17 para el gestor y 20 para consulta. Por etapas son las
+    mismas: ni una más ni una menos para nadie."""
+    renglones = list(_renglones().values())
+    cuantas = {
+        rol: sum(_ve(r, rol) for r in renglones)
+        for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
+    }
+    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 34, "SUPER_ADMIN": 36, "VIEWER": 31}, cuantas
+    regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:420]
+    assert "return !!(h.gestor || h.todos);" in regla
+    # Las que todos ven son las del menú de arriba de antes (PN-19, PN-20).
+    todos = {p for p, r in _renglones().items() if "todos: true" in r}
+    assert todos == {
+        "inicio",
+        "bandeja",
+        "plazos",
+        "radicar-facturas",
+        "analizar",
+        "glosas-adres",
+        "conciliacion",
+        "objeciones-dgh",
+        "preauditoria",
+        "consulta-normativa",
+        "informes",
+    }, todos
+    # Glosas ADRES y Normatividad las ve el gestor (AUDITOR_TABS_PERMITIDAS, PN-20).
     permitidas = CLASICA[CLASICA.index("var AUDITOR_TABS_PERMITIDAS = {") :]
     permitidas = permitidas[: permitidas.index("};")]
     for subio in ("glosas-adres", "consulta-normativa"):
         assert re.search(rf"'{subio}':\s*true", permitidas), subio
     # «Importar recepción» es de coordinación, como en la de siempre.
-    assert "if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());" in V2_BASE
+    assert "quien: 'coord', propia: true" in _renglones()["importar-recepcion"]
     assert "if (id === 'importar-recepcion') return V2.esCoordinacion();" in MARCOS
     # El Validador RIPS es de esta página: no va al marco de la de siempre.
-    assert "if (!h.propia) DE_SIEMPRE[h.id] = h.t;" in MARCOS
+    assert "gestor: true, propia: true" in _renglones()["validador"]
 
 
 def test_ninguna_pantalla_del_menu_de_siempre_queda_por_fuera():
     nav = CLASICA[CLASICA.index('id="sidebar-nav"') :]
     nav = nav[: nav.index("</aside>")]
     ids = set(re.findall(r"sidebarTab\(this,'([\w-]+)'\)", nav))
-    faltan = sorted(ids - _de_siempre() - _mas_herramientas())
+    faltan = sorted(ids - _de_siempre() - _del_menu())
     assert not faltan, f"Estas pantallas de siempre no se abren dentro de la nueva: {faltan}"
 
 
-def test_mas_herramientas_se_abren_aqui_mismo():
-    bloque = V2_BASE[V2_BASE.index("function pintarMasHerramientas") :][:2500]
-    assert "href=\"#/' + V2.esc(h.id)" in bloque
-    assert "CLASICA" not in bloque and "↗" not in bloque
+def test_el_menu_se_abre_aqui_mismo():
+    item = V2_BASE[V2_BASE.index("function itemDelMenu") :][:1400]
+    assert "href=\"#/' + V2.esc(h.id)" in item
+    assert "CLASICA" not in item
     assert "href: '/importar-recepcion'" not in V2_BASE
 
 
@@ -483,14 +579,16 @@ const salida = { errores: [] };
   const p1 = await sesionDe(c1);
   await c1.route((u) => u.pathname === '/' && u.searchParams.get('p') === 'mezcla', async (r) => {
     const resp = await r.fetch();
-    const html = (await resp.text()).replace('id="sn-recepcion"', 'id="sn-recepcion-de-otra-version"');
+    // 09-11-2026 (PN-26): el menú por etapas lo pinta v2-base.js entero; a este
+    // HTML le falta el lugar de los grupos plegados, y el menú sale igual.
+    const html = (await resp.text()).replace('id="sn-mas"', 'id="sn-mas-de-otra-version"');
     return r.fulfill({ response: resp, body: html });
   });
   await p1.goto(BASE + '/?festivo=off&p=mezcla#/inicio');
   await p1.waitForSelector('.v2-hoy-lista, .v2-hoy-nada', { timeout: 30000 });
   salida.mezcla = await p1.evaluate(() => ({
     cargando: !!document.querySelector('#v2-pantalla .v2-cargando'),
-    mas: !!document.getElementById('sn-mas-btn'),
+    mas: !!document.getElementById('sn-grupo-admin-btn'),
   }));
 
   // Un JavaScript que no llega (el motor reiniciándose): avisa y se recarga sola.

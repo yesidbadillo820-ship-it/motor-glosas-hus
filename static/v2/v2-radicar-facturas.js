@@ -78,7 +78,8 @@
     if (params && params.get('mes')) filtros.mes = params.get('mes');
     cont.innerHTML =
       V2.cabeza(
-        'Radicar facturas',
+        // 09-11-2026 (PN-26): «nuevas», para que no se confunda con «Radicar respuestas a glosas».
+        'Radicar facturas nuevas',
         'Un solo flujo para radicar ante cada entidad, por la Res. 2284 de 2023: revisar, armar el paquete, radicar y hacerle ' +
           'seguimiento. Hoy funcionan los pasos 1, 2 y 3: escoja entidad y mes, vea cada factura LISTA o NO LISTA con el porqué, ' +
           'arme el paquete de las LISTAS y marque las que ya radicó.',
@@ -647,5 +648,5 @@
     );
   }
 
-  V2.pantalla('radicar-facturas', { titulo: 'Radicar facturas', mostrar: mostrar });
+  V2.pantalla('radicar-facturas', { titulo: 'Radicar facturas nuevas', mostrar: mostrar });
 })();

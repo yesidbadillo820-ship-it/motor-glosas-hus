@@ -47,9 +47,10 @@
     'resumen-mes': 'Resumen del mes',
     'gobierno-ia': 'Gobierno IA',
   };
-  // Las de «Más herramientas» que son de la página de siempre (las `propia`,
-  // como el Validador RIPS, son pantallas de esta página).
-  (V2.MAS_HERRAMIENTAS || []).forEach(function (h) {
+  // Las del menú que son de la página de siempre (las `propia`, como el
+  // Validador RIPS, son pantallas de esta página). Desde el 09-11-2026 el menú
+  // va por etapas (PN-26) y ya no hay «Más herramientas»: es una sola lista.
+  (V2.MENU || []).forEach(function (h) {
     if (!h.propia) DE_SIEMPRE[h.id] = h.t;
   });
 
@@ -117,18 +118,6 @@
     Array.prototype.forEach.call(c.querySelectorAll('.v2-marco'), function (f) {
       f.classList.toggle('oculto', f.getAttribute('data-marco') !== marco);
     });
-    abrirGrupoDelMenu();
-  }
-
-  // Si la pantalla está en «Más herramientas», el grupo se abre para que se
-  // vea cuál es la activa (sin cambiar lo que quedó guardado).
-  function abrirGrupoDelMenu() {
-    var lista = document.getElementById('sn-mas-lista');
-    if (lista && lista.hidden && lista.querySelector('.sn-item.active')) {
-      lista.hidden = false;
-      var b = document.getElementById('sn-mas-btn');
-      if (b) b.setAttribute('aria-expanded', 'true');
-    }
   }
 
   function esconder() {
@@ -172,12 +161,8 @@
       if (actual.id === datos.id) return;
       actual.id = datos.id;
       history.replaceState(null, '', location.pathname + location.search + '#/' + datos.id);
-      document.querySelectorAll('#sidebar-nav .sn-item[data-pantalla]').forEach(function (a) {
-        var activo = a.getAttribute('data-pantalla') === datos.id;
-        a.classList.toggle('active', activo);
-        if (activo) a.setAttribute('aria-current', 'page');
-        else a.removeAttribute('aria-current');
-      });
+      // El menú marca la nueva y, si está en un grupo plegado, lo abre.
+      V2.marcarEnElMenu(datos.id);
       document.title = DE_SIEMPRE[datos.id] + ' — Motor de Glosas';
     } else if (m.tipo === 'sin-sesion') {
       V2.salir('Su sesión terminó. Vuelva a entrar.');
@@ -223,9 +208,7 @@
       V2.vacio('Esta pantalla no está en su menú', 'Pídale a coordinación el permiso si la necesita.');
   }
   function puedeVer(id) {
-    var h = (V2.MAS_HERRAMIENTAS || []).filter(function (x) {
-      return x.id === id;
-    })[0];
+    var h = V2.pantallaDelMenu ? V2.pantallaDelMenu(id) : null;
     if (h && V2.veLaHerramienta) return V2.veLaHerramienta(h);
     if (id === 'importar-recepcion') return V2.esCoordinacion(); // como en el menú
     return true;

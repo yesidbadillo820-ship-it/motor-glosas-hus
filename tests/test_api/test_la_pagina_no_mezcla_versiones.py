@@ -121,7 +121,8 @@ def _abrir() -> str:
 def test_al_abrir_un_paso_que_falle_no_se_lleva_a_los_demas():
     abrir = _abrir()
     for paso in (
-        "paso('más herramientas', pintarMasHerramientas);",
+        # 09-11-2026 (PN-26): el menú por etapas, en lugar de «Más herramientas».
+        "paso('menú', pintarMenu);",
         "paso('entidades', llenarEntidades);",
         "paso('pantalla', mostrarLaDeLaDireccion);",
     ):
@@ -134,7 +135,10 @@ def test_al_abrir_un_paso_que_falle_no_se_lleva_a_los_demas():
     ], sueltos
     ingreso = abrir[abrir.index("paso('ingreso'") :][:250]
     assert "getElementById('login-screen')" in ingreso and "getElementById('app')" in ingreso
-    assert "if (recepcion) recepcion.classList.toggle" in abrir
+    # El menú no depende de ningún botón escrito en el HTML: si no encuentra su
+    # lugar, no pinta, y lo demás sigue.
+    pintar = V2_BASE[V2_BASE.index("function pintarMenu() {") :][:300]
+    assert "if (!nav) return;" in pintar
 
 
 # ── 3. Si un JavaScript no llega ─────────────────────────────────────────
