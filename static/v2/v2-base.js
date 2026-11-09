@@ -1123,14 +1123,23 @@
   };
   V2.insigniasDe = function (resumen, mesasDeLaSemana) {
     if (resumen) {
-      // 04-11-2026: si hay vencidas, eso es lo que dice; antes iban sumadas
-      // dentro de «por vencer» («3903 por vencer», con las vencidas adentro).
-      var n = resumen.por_vencer.glosas;
-      var vencidas = resumen.por_vencer.vencidas || 0;
-      V2.insignia(
-        'sn-badge-bandeja',
-        vencidas ? vencidas + (vencidas === 1 ? ' vencida' : ' vencidas') : n ? n + ' por vencer' : ''
-      );
+      // 04-11-2026: las vencidas van aparte de las que vencen pronto (PN-23).
+      // 09-11-2026 (PN-26, «sigue con todas las demas implementaciones»): el
+      // número rojo cuenta solo las que vencen en 3 días hábiles o menos, las
+      // críticas de PN-24. Decía las vencidas, y en el PC eran 4490: un número
+      // que siempre marca miles deja de mirarse. Las vencidas siguen en la
+      // pestaña «Vencimientos» y en el aviso del botón.
+      var pv = resumen.por_vencer;
+      var n = pv.glosas || 0;
+      var vencidas = pv.vencidas || 0;
+      var dias = pv.umbral_dias || 3;
+      V2.insignia('sn-badge-bandeja', n ? n + ' por vencer' : '');
+      var boton = document.querySelector('#sidebar-nav .sn-item[data-pantalla="bandeja"]');
+      if (boton) {
+        boton.title =
+          'Bandeja de glosas · ' + (n === 1 ? '1 vence' : n + ' vencen') + ' en ' + dias + ' días hábiles o menos' +
+          (vencidas ? ' · ' + vencidas + (vencidas === 1 ? ' ya vencida' : ' ya vencidas') + ' (en «Vencimientos»)' : '');
+      }
     }
     if (mesasDeLaSemana) {
       var vivas = mesasDeLaSemana.filter(function (m) {
