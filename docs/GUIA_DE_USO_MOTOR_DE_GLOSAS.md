@@ -883,7 +883,7 @@ motor usa al escribir la respuesta. **Quién la ve:** todos los roles.
 | **Token de integración** | **Generar token** | La llave para la conexión de los soportes. |
 | **Por qué la confianza no sube** (solo administración) | **Ver el diagnóstico** | Explica por qué el motor califica con poca confianza. |
 | **Zona peligrosa** (solo administración) | **Ver conteos**, **Enviar alertas vencimiento**, **Rellenar datos antiguos**, **Borrar todo** | Operaciones delicadas (aviso abajo). |
-| **Usuarios registrados** | **Actualizar**; en cada usuario: **Editar**, **Rol**, **Pass** (cambiar la clave) y **X** | Administra las cuentas. |
+| **Usuarios registrados** | **Actualizar**; en cada usuario: **Editar**, **Rol**, **Pass** (le pone una clave nueva; solo administración, y al entrar la persona debe cambiarla) y **X** (elimina la cuenta) | Administra las cuentas. |
 
 > **«Borrar todo» no se puede deshacer.** Borra el historial con todas las glosas, las
 > conciliaciones, el tablero y las alertas de todos los usuarios. Solo conserva

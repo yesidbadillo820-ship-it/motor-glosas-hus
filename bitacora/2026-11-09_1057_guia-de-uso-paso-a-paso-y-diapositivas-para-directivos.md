@@ -80,12 +80,35 @@ membrete SINAC, `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.docx`.
 - Al recorrer la pantalla «Inteligencia» la página dio el error `INTEL is not
   defined`. Fue en la copia de prueba y no se investigó.
 
+**La revisión de las claves del primer día (09-11).** Yesid corrió
+`tools/revisar_claves_iniciales.py` en el PC:
+- **Resultado:** 27 usuarios revisados; 6 con la clave vieja y ya marcados; 0 con la
+  clave vieja sin marcar. La herramienta terminó con «No hay nadie en riesgo».
+- **Eso no era cierto.** La marca solo obliga a cambiar la clave, y
+  `/auth/cambiar-password` pide nada más que la clave actual, que es la de la regla
+  vieja (`app/api/deps.py`, `app/api/routers/auth_router.py`). Quien sepa uno de esos
+  6 correos entra, pone una clave suya y se queda con la cuenta.
+- **Arreglo de la herramienta:**
+  - ahora nombra las cuentas marcadas que siguen con la clave del primer día, con su
+    rol, y explica cómo cerrarlas: Configuración → Usuarios registrados → **Pass**,
+    con una clave nueva que solo conozca administración;
+  - con cuentas así termina en 1, no en 0.
+- **Arreglo de sus pruebas:**
+  - una prueba nueva lo comprueba;
+  - el archivo de pruebas fallaba corrido solo («no such table: usuarios»), porque
+    las tablas las creaba otra prueba. Ahora las crea él.
+
 #### PENDIENTE
 
 - **De Yesid:** leer la guía y decir qué no coincide con lo que ve en el PC. Se
   corrige ahí mismo.
-- **Correr `tools/revisar_claves_iniciales.py` en el PC**, para ver si alguna cuenta
-  sigue con la clave inicial.
+- **De Yesid: cerrar las 6 cuentas**, después de la fusión y del autodespliegue:
+  1. correr otra vez `venv\Scripts\python.exe tools\revisar_claves_iniciales.py`
+     desde `C:\motor-glosas\repo`, en sesión normal, para ver cuáles son;
+  2. a cada una, ponerle una clave nueva con **Pass**;
+  3. si la persona usa el motor, dársela en privado.
+
+  Qué cuentas quedan activas lo decide él.
 - El error `INTEL is not defined` de «Inteligencia» en la copia de prueba: mirar si
   también sale en el PC.
 
@@ -101,6 +124,12 @@ membrete SINAC, `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.docx`.
 - **Para volver a tomar las capturas,** el método está en `docs/guia/README.md`.
   Antes de tomarlas, siempre se cambian las cuentas y los contratos de la base de
   prueba.
+- **Lo propuso Claude, falta que Yesid decida:**
+  - que las cuentas que el motor crea al arrancar (`USUARIOS_CORPORATIVOS`, en
+    `app/main.py`) reciban una clave temporal al azar, no la parte del correo;
+  - que el primer cambio de clave pida algo más que la clave del primer día.
+
+  Hoy eso solo afecta a una base nueva, pero es la causa de raíz.
 
 #### CHANGELOG
 
@@ -113,4 +142,11 @@ membrete SINAC, `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.docx`.
   - La portada se reconoce por el título `#`, no por su texto.
   - El título del Word sale del documento.
   - La exposición armada con el cambio da el mismo `document.xml`.
-- No se tocó la lógica del motor, sus pruebas ni la configuración.
+- **Cambia:** `tools/revisar_claves_iniciales.py`.
+  - Nombra las cuentas marcadas que siguen con la clave del primer día y dice cómo
+    cerrarlas.
+  - Ya no dice «el motor ya los frena».
+  - Con cuentas así, sale con 1.
+- **Cambia:** `tests/test_tools/test_revisar_claves_iniciales.py`. Lleva una prueba
+  nueva, y el archivo crea las tablas que usa.
+- No se tocó la lógica del motor ni la configuración.
