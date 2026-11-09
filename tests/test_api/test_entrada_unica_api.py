@@ -189,7 +189,10 @@ def test_el_reporte_en_excel(como):
     r = c.get(f"/entrada-unica/procesos/{pid}/reporte")
     assert r.status_code == 200
     wb = load_workbook(BytesIO(r.content))
-    assert wb.sheetnames == ["RESUMEN", "ENTIDADES", "INCIDENCIAS", "CASOS"]
+    # 06-11-2026 (entrega 2): con una entidad con robot (MUTUAL, en el libro de
+    # prueba), la hoja ENVIOS dice cómo va cada factura en su portal.
+    assert wb.sheetnames == ["RESUMEN", "ENTIDADES", "INCIDENCIAS", "CASOS", "ENVIOS"]
+    assert wb["ENVIOS"]["F2"].value == "Sin revisar en el portal"
     assert wb["CASOS"].max_row >= 4
     assert any(row[0].value == "Proceso" for row in wb["RESUMEN"].iter_rows(min_row=2))
 

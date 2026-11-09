@@ -371,6 +371,32 @@ class _Concepto:
     observacion: str
 
 
+# Cuántas facturas de una entidad con robot se guardan en el resultado.
+MAX_FACTURAS_POR_ENTIDAD = 300
+
+
+def _detalle_facturas(
+    e: dict[str, Any], conceptos: dict[str, Counter[str]]
+) -> list[dict[str, Any]]:
+    filas = []
+    for factura, f in sorted(
+        (e.get("por_factura") or {}).items(), key=lambda x: (x[1]["vence"] or date.max, x[0])
+    ):
+        codigos = conceptos.get(factura) or Counter()
+        filas.append(
+            {
+                "factura": factura,
+                "glosas": f["glosas"],
+                "valor": round(f["valor"], 2),
+                "vence": f["vence"].isoformat() if f["vence"] else None,
+                "etapa": " y ".join(sorted(f["etapas"])),
+                "conceptos": sum(codigos.values()),
+                "codigos": ", ".join(f"{c} {n}" for c, n in codigos.most_common(6)),
+            }
+        )
+    return filas[:MAX_FACTURAS_POR_ENTIDAD]
+
+
 def _leer(contenido: bytes) -> tuple[list[dict], list[_Glosa], list[_Concepto], dict[str, int]]:
     """Las hojas del libro, las glosas de la lista y los conceptos de DGH."""
     wb = load_workbook(BytesIO(contenido), read_only=True, data_only=True)
@@ -950,6 +976,14 @@ def analizar_libro(
         e["facturas"].add(g.factura)
         e["glosas"] += 1
         e["valor"] += g.valor
+        f = e.setdefault("por_factura", {}).setdefault(
+            g.factura, {"glosas": 0, "valor": 0.0, "vence": None, "etapas": set()}
+        )
+        f["glosas"] += 1
+        f["valor"] += g.valor
+        f["etapas"].add(g.etapa)
+        if g.vence and (f["vence"] is None or g.vence < f["vence"]):
+            f["vence"] = g.vence
         if g.vence and (e["vence_primero"] is None or g.vence < e["vence_primero"]):
             e["vence_primero"] = g.vence
     if not glosas:  # solo conceptos: la entidad sale de DGH
@@ -967,7 +1001,14 @@ def analizar_libro(
             )
             e["facturas"].add(c.factura)
             e["valor"] += c.valor
+            f = e.setdefault("por_factura", {}).setdefault(
+                c.factura, {"glosas": 0, "valor": 0.0, "vence": None, "etapas": set()}
+            )
+            f["valor"] += c.valor
     cuenta_hallazgos = Counter((h.entidad, h.regla) for h in hallazgos)
+    conceptos_por_factura: dict[str, Counter[str]] = defaultdict(Counter)
+    for c in conceptos:
+        conceptos_por_factura[c.factura][c.codigo or "?"] += 1
     entidades: list[dict[str, Any]] = []
     for nombre, e in sorted(por_entidad.items(), key=lambda x: -x[1]["valor"]):
         canal = (
@@ -1026,6 +1067,11 @@ def analizar_libro(
                     )
                 },
                 "pasos": _pasos(nombre, canal, e["glosas"]),
+                # Las facturas, una por una, de la entidad que tiene robot en su portal
+                # (06-11-2026, entrega 2): la pantalla le pone a cada una su estado.
+                "detalle_facturas": _detalle_facturas(e, conceptos_por_factura)
+                if canal.get("bot")
+                else [],
             }
         )
 

@@ -4465,6 +4465,9 @@ aquí y pasa a su frente.
   debe heredarse automáticamente a otras facturas». La casilla exige «Una sola
   factura» en la tarjeta (`bots_hus`, `requiere`), y el robot no la acepta sin
   `--solo`: cada trabajo guarda quién lo pidió, cuándo y para cuál factura.
+  Desde «Subir Excel» (entrega 2, la misma noche), la casilla va en la ventana
+  «Enviar…» de esa sola factura, y su historia anota quién la marcó y cuándo
+  (`app/services/envios_factura.py`).
 - **P-175 · MUTUAL SER: a dónde va el oficio GI.** La respuesta de cada glosa va
   por Zona Ser, y ningún registro dice a dónde se manda el oficio.
   - La ficha de entidades de Cartera trae `soportetramiteglosas@mutualser.com`
@@ -4473,6 +4476,22 @@ aquí y pasa a su frente.
   - *Mientras tanto:* el GI-33-5679-2026 lleva el destino entre corchetes.
 
   *(06-11-2026 · lo vio Claude al armar el GI · decide Yesid)*
+- **P-176 · MUTUAL SER: DGH y el portal no tienen las mismas glosas.** En el
+  portal, cada servicio de la 572027, la 572544 y la 572525 trae dos glosas: la AU,
+  por el total del servicio, y la TA, por la tarifa. En DGH, Cartera registró una
+  sola. En la 572544 la diferencia es de $906.086
+  (`bitacora/2026-11-06_1515_cierre-operativo-…`, punto 5).
+  - Falta saber si Cartera registra en DGH las glosas que faltan o si DGH se deja
+    como está.
+  - *Mientras tanto (lo propuso Claude el 06-11-2026):*
+    - la revisión previa del robot compara por valor, código por código;
+    - lo que no cuadra va al buzón como «DGH y el portal no tienen las mismas
+      glosas», para que lo arregle el archivo;
+    - el número de renglones no cuenta como diferencia: con la HUS554729, el
+      portal traía 49 glosas y DGH 67 renglones por el mismo $7.883.928;
+    - el motor no cambia ninguna cifra.
+
+  *(06-11-2026 · lo vio Claude al revisar las tres · decide Yesid)*
 
 ### Motor de Glosas
 

@@ -807,8 +807,10 @@ class ProcesoEntradaRecord(Base):
     decisiones se tomaron, quién autorizó…». Aquí van el quién, el qué y el
     resultado. El historial paso a paso va en `audit_log` (tabla
     «procesos_entrada», `registro_id` = este id): se reutiliza el registro de
-    auditoría del motor en vez de inventar otro. El archivo no se guarda; se
-    guarda su huella (SHA-256) para saber si dos procesos leyeron el mismo.
+    auditoría del motor en vez de inventar otro. Se guarda la huella del archivo
+    (SHA-256) para saber si dos procesos leyeron el mismo, y desde la entrega 2 el
+    archivo mismo, en `data/entrada_unica/libros` (los últimos 50): el robot de
+    MUTUAL lo baja para la revisión previa.
     """
 
     __tablename__ = "procesos_entrada"
@@ -831,6 +833,48 @@ class ProcesoEntradaRecord(Base):
     error = Column(Text, nullable=True)
     terminado_en = Column(DateTime(timezone=True), nullable=True)
     duracion_s = Column(Float, nullable=True)
+
+
+class EnvioFacturaRecord(Base):
+    """Cómo va cada factura en el portal de su entidad (06-11-2026, entrega 2).
+
+    Yesid: el sistema debe distinguir «Preparado, En revisión, Pendiente de
+    autorización, En ejecución, Enviado, Enviado parcialmente, Bloqueado por el
+    portal, Error, Pendiente de comprobación», y «No declares enviada una factura
+    sin evidencia verificable». Una fila por factura con su estado de hoy; la
+    historia de cada cambio va en `audit_log` (tabla «envios_factura»). La llenan
+    la cola de bots (al encolar y al terminar) y lo que el robot le dice al motor
+    (`app/services/envios_factura.py`). Por ahora, el robot de MUTUAL SER.
+    """
+
+    __tablename__ = "envios_factura"
+
+    id = Column(Integer, primary_key=True, index=True)
+    entidad = Column(String(200), index=True, nullable=False)
+    factura = Column(String(40), unique=True, index=True, nullable=False)
+    estado = Column(String(40), index=True, nullable=False)
+    # Cómo estaba antes de que la cola la tomara (para volver ahí si se cancela).
+    estado_anterior = Column(String(40), nullable=True)
+    explicacion = Column(Text, nullable=True)
+    detalle = Column(Text, nullable=True)  # lo que dijo el robot
+    bot_id = Column(String(80), nullable=True)
+    trabajo_id = Column(Integer, index=True, nullable=True)
+    # 1 mientras el trabajo de la cola no ha dicho cómo le fue a esta factura.
+    en_curso = Column(Integer, default=0, nullable=False)
+    proceso_id = Column(Integer, index=True, nullable=True)
+    glosas = Column(Integer, default=0)
+    llenadas = Column(Integer, default=0)
+    bloqueadas = Column(Integer, default=0)
+    valor = Column(Float, default=0.0)
+    evidencia_json = Column(Text, nullable=True)  # las rutas en el PC
+    evidencia_archivo = Column(String(500), nullable=True)  # la copia en el motor
+    enviada_en = Column(DateTime(timezone=True), nullable=True)  # con el aviso del portal
+    autorizado_por = Column(String(200), nullable=True)
+    autorizado_en = Column(DateTime(timezone=True), nullable=True)
+    sin_nota_de_ajuste = Column(Integer, default=0)
+    sin_nota_json = Column(Text, nullable=True)  # usuario de Windows y hora, del robot
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+    actualizado_en = Column(DateTime(timezone=True), nullable=True)
 
 
 class LoteImportacionRecord(Base):

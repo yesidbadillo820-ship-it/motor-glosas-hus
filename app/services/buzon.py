@@ -271,6 +271,148 @@ def registrar(
     return {**cuenta, "ids": ids}
 
 
+def _ocurrencias_guardadas(fila: SugerenciaRecord) -> list[dict[str, Any]]:
+    try:
+        return list(json.loads(fila.detalle_json or "{}").get("ocurrencias") or [])
+    except (ValueError, TypeError, AttributeError):
+        return []
+
+
+def registrar_por_factura(
+    db: Session,
+    *,
+    incidencias: list[Incidencia],
+    bot: str,
+    reglas_por_factura: dict[str, Iterable[str]],
+    donde: str,
+    usuario_email: str,
+    proceso_id: Optional[int] = None,
+    pagina: Optional[str] = None,
+    ahora: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Como `registrar`, para un bot que trabaja factura por factura (el robot de
+    MUTUAL, 06-11-2026). Una corrida mira unas pocas facturas, así que no se
+    reemplazan los casos de la incidencia: se cambian solo los de las facturas que
+    se miraron.
+
+    - Lo que encontró en una factura entra (o reemplaza el caso de esa factura).
+    - Una regla que se miró en una factura y ya no lo encontró, le quita el caso.
+    - Una incidencia que se queda sin casos queda VERIFICADA (el robot volvió a
+      mirar sus facturas y ya no está), salvo DESCARTADA, que se queda así.
+    - Una RESUELTA o VERIFICADA que vuelve a aparecer, se reabre.
+
+    `reglas_por_factura`: {factura: reglas que se miraron en ella}. `donde`: qué
+    corrida fue (para las notas: «el trabajo #12 del robot»). No hace commit."""
+    ahora = ahora or ahora_utc()
+    cuenta = {"nuevas": 0, "actualizadas": 0, "reabiertas": 0, "verificadas": 0}
+    ids: list[int] = []
+    revisadas = {f: set(r) for f, r in reglas_por_factura.items()}
+    nuevas = {i.huella: i for i in incidencias}
+    reglas = {i.huella: i.regla for i in incidencias}
+    for f_reglas in revisadas.values():
+        for regla in f_reglas:
+            reglas.setdefault(huella(bot, regla), regla)
+
+    for h, regla in reglas.items():
+        inc = nuevas.get(h)
+        fila = (
+            db.query(SugerenciaRecord)
+            .filter(SugerenciaRecord.huella == h)
+            .order_by(SugerenciaRecord.id.desc())
+            .first()
+        )
+        if fila is None and inc is None:
+            continue
+        # Las facturas en que se miró esta regla: sus casos viejos se van.
+        miradas = {f for f, r in revisadas.items() if regla in r}
+        if inc is not None:
+            miradas |= {o.get("factura") for o in inc.ocurrencias}
+        antes = _ocurrencias_guardadas(fila) if fila is not None else []
+        quedan = [o for o in antes if o.get("factura") not in miradas]
+        ocurrencias = quedan + (list(inc.ocurrencias) if inc is not None else [])
+        if fila is not None and inc is None and len(quedan) == len(antes):
+            continue  # no se miró ninguna de sus facturas: no prueba nada
+        base = inc or Incidencia(
+            bot=bot,
+            regla=regla,
+            titulo=fila.titulo or regla,
+            tipo=(json.loads(fila.detalle_json or "{}") or {}).get("tipo", ""),
+            categoria=fila.categoria or "",
+            gravedad=fila.gravedad or "",
+            recomendacion=fila.recomendacion or "",
+        )
+        junta = Incidencia(
+            bot=bot,
+            regla=regla,
+            titulo=base.titulo,
+            tipo=base.tipo,
+            categoria=base.categoria,
+            gravedad=base.gravedad,
+            recomendacion=base.recomendacion,
+            ocurrencias=ocurrencias,
+        )
+        entidades = junta.entidades()
+        datos = {
+            "titulo": junta.titulo[:200],
+            "descripcion": _descripcion(junta),
+            "categoria": junta.categoria,
+            "gravedad": junta.gravedad,
+            "recomendacion": junta.recomendacion,
+            "entidad": entidades[0] if len(entidades) == 1 else f"Varias ({len(entidades)})",
+            "factura": ocurrencias[0].get("factura") if len(ocurrencias) == 1 else None,
+            "ocurrencias": len(ocurrencias),
+            "detalle_json": json.dumps(_detalle(junta), ensure_ascii=False),
+            "proceso_id": proceso_id
+            if proceso_id is not None
+            else getattr(fila, "proceso_id", None),
+            "pagina": pagina,
+        }
+        if fila is None:
+            fila = SugerenciaRecord(
+                autor_email=usuario_email,
+                autor_nombre="Motor de Glosas",
+                autor_rol=ORIGEN_BOT,
+                tipo=TIPO_INCIDENCIA,
+                origen=ORIGEN_BOT,
+                bot=bot,
+                regla=regla,
+                huella=h,
+                estado=ABIERTA,
+                es_tarea=0,
+                ultima_vez=ahora,
+                **datos,
+            )
+            db.add(fila)
+            db.flush()
+            cuenta["nuevas"] += 1
+            ids.append(fila.id)
+            continue
+        for k, v in datos.items():
+            setattr(fila, k, v)
+        if inc is not None:
+            fila.ultima_vez = ahora
+            if fila.estado in (RESUELTA, VERIFICADA):
+                fila.estado = ABIERTA
+                fila.verificado_en = None
+                _anotar(fila, f"[{_fecha(ahora)}] Volvió a aparecer en {donde}: se reabrió.")
+                cuenta["reabiertas"] += 1
+            else:
+                cuenta["actualizadas"] += 1
+        elif not ocurrencias and fila.estado != DESCARTADA:
+            fila.estado = VERIFICADA
+            fila.verificado_en = ahora
+            facturas = ", ".join(sorted(f for f in miradas if f))
+            _anotar(
+                fila,
+                f"[{_fecha(ahora)}] Verificada: {donde} volvió a mirar {facturas} y ya no la encontró.",
+            )
+            cuenta["verificadas"] += 1
+        else:
+            cuenta["actualizadas"] += 1
+        ids.append(fila.id)
+    return {**cuenta, "ids": ids}
+
+
 # ── Lo que ve y hace la coordinación ───────────────────────────────────────
 
 

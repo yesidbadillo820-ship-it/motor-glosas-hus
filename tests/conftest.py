@@ -62,6 +62,10 @@ os.environ["SOPORTES_INDICE_RUTA"] = str(Path(_CARPETA_DE_PRUEBA, "soportes_indi
 # en el PC del motor las pruebas no deben leer ni pisar el real, ni recorrer Z:.
 os.environ["RESPUESTAS_GLOSA_INDICE"] = str(Path(_CARPETA_DE_PRUEBA, "respuestas_glosa.json"))
 os.environ["RESPUESTAS_GLOSA_RAIZ"] = str(Path(_CARPETA_DE_PRUEBA, "no_existe_respuestas"))
+# 06-11-2026: los libros de «Subir Excel» y las evidencias de los envíos que el
+# motor guarda en data/entrada_unica (app/services/envios_factura.py). Las pruebas
+# no escriben en la carpeta del PC.
+os.environ["ENTRADA_UNICA_DIR"] = str(Path(_CARPETA_DE_PRUEBA, "entrada_unica"))
 
 
 @pytest.fixture

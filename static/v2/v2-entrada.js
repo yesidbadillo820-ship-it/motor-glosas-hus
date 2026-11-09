@@ -13,12 +13,19 @@
                 de recepción de siempre (POST /glosas/importar-recepcion), que
                 pone a la IA a responder y manda correos, y queda anotado quién
                 la autorizó (POST …/decisiones).
+                MUTUAL SER, factura por factura (entrega 2, 06-11-2026): cada
+                factura con su estado en el portal (GET …/envios), la revisión
+                previa de las escogidas (POST …/revision-previa, solo lee el
+                portal) y el envío de UNA factura con la casilla «Autorizo»
+                (POST …/enviar). El robot corre en el PC; la pantalla pregunta
+                cómo va mientras haya un trabajo abierto.
    #/buzon    — la coordinación: las incidencias agrupadas por causa raíz,
                 qué las arregla (el archivo, una persona o el código), y su
                 seguimiento hasta VERIFICADA (GET/PUT /buzon, POST
                 /buzon/{id}/tarea).
 
-   Lógica: app/services/entrada_unica.py, procesos_entrada.py y buzon.py. */
+   Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py
+   y buzon.py. */
 (function () {
   'use strict';
   var esc = V2.esc;
@@ -61,6 +68,20 @@
   // «Importar a la bandeja» sin volver a escogerlo.
   var subido = { proceso: null, archivo: null };
   var sondeo = null;
+  var sondeoEnvios = null;
+  // Lo que se escribió la última vez en este equipo (solo una comodidad).
+  function recordado(llave) {
+    try {
+      return localStorage.getItem(llave) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+  function recordar(llave, valor) {
+    try {
+      localStorage.setItem(llave, valor);
+    } catch (e) {}
+  }
 
   function tag(texto, tono) {
     return '<span class="v2-tag v2-tag-' + (tono || 'gris') + '">' + esc(texto) + '</span>';
@@ -157,6 +178,8 @@
   function detenerSondeo() {
     if (sondeo) clearTimeout(sondeo);
     sondeo = null;
+    if (sondeoEnvios) clearTimeout(sondeoEnvios);
+    sondeoEnvios = null;
   }
 
   // Pregunta cómo va cada 1,5 s y dice cuánto lleva (mandamiento 6: un bot que
@@ -311,9 +334,12 @@
           '</div>'
         : '') +
       (avisos ? '<ul class="eu-avisos v2-tenue">' + avisos + '</ul>' : '') +
-      incidenciasHtml(r) + entidadesHtml(r) + accionesHtml(d) + historialHtml(d) +
+      incidenciasHtml(r) + entidadesHtml(r) +
+      (tieneRobotPorFactura(r) ? '<div id="eu-envios" aria-live="polite">' + V2.cargando('Buscando cómo va cada factura en su portal…') + '</div>' : '') +
+      accionesHtml(d) + historialHtml(d) +
       '</div></section>';
     V2.pintarIconos(caja);
+    if (tieneRobotPorFactura(r)) cargarEnvios(cont, d);
     var rep = caja.querySelector('#eu-reporte');
     if (rep) {
       rep.onclick = function () {
@@ -427,7 +453,10 @@
           : '<span class="v2-tenue">' + (demasiado ? 'El libro pasa de 15 MB, el tope de la importación.' : 'Para importarlo, vuelva a subir el libro en esta pantalla.') + '</span>') +
       '</div>' +
       '<div class="eu-accion"><div><b>Responder a cada entidad</b><p>Lo de cada entidad está en la tabla de arriba: el canal y el robot que le corresponde. ' +
-      'Los envíos se autorizan factura por factura en la tarjeta de cada robot, en «Automatización».</p></div>' +
+      (tieneRobotPorFactura(r)
+        ? 'MUTUAL SER se revisa y se envía aquí mismo, factura por factura (arriba). Las demás, en la tarjeta de su robot, en «Automatización».'
+        : 'Los envíos se autorizan factura por factura en la tarjeta de cada robot, en «Automatización».') +
+      '</p></div>' +
       '<a class="btn-secondary" href="#/automatizacion">Automatización</a></div>' +
       '</div>'
     );
@@ -484,6 +513,289 @@
           v.cerrar();
           V2.aviso('Autorizado. La importación quedó en curso; su avance está en «Importar recepción».', 'ok', 8000);
           pintarResultado(cont, nuevo);
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+          b.disabled = false;
+        });
+    });
+  }
+
+
+  // ── MUTUAL SER, factura por factura (entrega 2) ─────────────────────
+
+  var ENVIADAS = { ENVIADA: true, ENVIADA_PARCIALMENTE: true };
+
+  function tieneRobotPorFactura(r) {
+    return (r.entidades || []).some(function (e) {
+      return (e.canal || {}).bot && (e.detalle_facturas || []).length;
+    });
+  }
+
+  function cargarEnvios(cont, d) {
+    var caja = cont.querySelector('#eu-envios');
+    if (!caja) return;
+    if (sondeoEnvios) clearTimeout(sondeoEnvios);
+    api('/entrada-unica/procesos/' + d.id + '/envios')
+      .then(function (data) {
+        pintarEnvios(cont, d, data);
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () {
+          cargarEnvios(cont, d);
+        });
+      });
+  }
+
+  // El historial del proceso, de nuevo: la revisión previa, la autorización y lo
+  // que dijo el robot quedan ahí (sin volver a pintar todo el resultado).
+  function refrescarHistorial(cont, d) {
+    api('/entrada-unica/procesos/' + d.id)
+      .then(function (nuevo) {
+        var viejo = cont.querySelector('.eu-historial');
+        var tmp = document.createElement('div');
+        tmp.innerHTML = historialHtml(nuevo);
+        var el = tmp.firstElementChild;
+        if (!viejo || !el) return;
+        el.open = viejo.open;
+        viejo.replaceWith(el);
+        d.historial = nuevo.historial;
+      })
+      .catch(function () {});
+  }
+
+  // Mientras el robot tenga un trabajo abierto, la pantalla pregunta cada 4 s
+  // (mandamiento 6): el agente del PC lo toma en segundos y lo que va diciendo
+  // sale en la fila de cada factura. Cuando termina, se refresca el historial.
+  var enviosEnCurso = false;
+  function seguirEnvios(cont, d, data) {
+    if (sondeoEnvios) clearTimeout(sondeoEnvios);
+    sondeoEnvios = null;
+    var estaba = enviosEnCurso;
+    enviosEnCurso = !!data.en_curso;
+    if (estaba && !data.en_curso) refrescarHistorial(cont, d);
+    if (!data.en_curso) return;
+    sondeoEnvios = setTimeout(function () {
+      if (!document.body.contains(cont.querySelector('#eu-envios'))) return;
+      cargarEnvios(cont, d);
+    }, 4000);
+  }
+
+  function estadoEnvioHtml(envio) {
+    if (!envio) return tag('Sin revisar en el portal', 'gris');
+    return (
+      tag(envio.nombre, envio.tono) +
+      (envio.en_curso
+        ? '<div class="eu-en-curso"><span class="v2-rueda" aria-hidden="true"></span> ' + esc(envio.progreso || 'En cola') + '</div>'
+        : '')
+    );
+  }
+
+  function quePasaHtml(envio) {
+    if (!envio) return '<span class="v2-tenue">Pida la revisión previa para saber qué dice el portal.</span>';
+    var partes = [esc(envio.explicacion || '')];
+    if (envio.evidencia_en_el_motor) {
+      partes.push('<button type="button" class="eu-enlace" data-evidencia="' + envio.id + '" data-factura="' + esc(envio.factura) + '">Ver la evidencia (PDF del aviso)</button>');
+    } else if ((envio.evidencia || []).length) {
+      partes.push('<span class="v2-tenue">Evidencia en el PC: ' + esc(envio.evidencia.join(', ')) + '</span>');
+    }
+    if (envio.autorizado_por) {
+      partes.push(
+        '<span class="v2-tenue">Envío autorizado el ' + esc(fechaHora(envio.autorizado_en)) + ' por ' + esc(envio.autorizado_por) +
+          (envio.sin_nota_de_ajuste ? ', con «Enviar sin Nota de Ajuste» para esta factura' : '') + '.</span>'
+      );
+    }
+    return partes.join('<br>');
+  }
+
+  function pintarEnvios(cont, d, data) {
+    var caja = cont.querySelector('#eu-envios');
+    if (!caja) return;
+    var puede = V2.puedeEditar();
+    var textos = recordado('eu_textos_excel');
+    caja.innerHTML = (data.entidades || [])
+      .map(function (e, n) {
+        var filas = e.facturas || [];
+        return (
+          '<h3 class="eu-sub">' + esc(e.entidad) + ' en su portal <span class="v2-tenue">— factura por factura, con el robot «' + esc(e.bot_nombre) + '»</span></h3>' +
+          '<p class="eu-robot-nota">Antes, en el PC de cartera: doble clic en <code>tools\\ABRIR_CHROME_ZONASER.cmd</code> (sesión normal) y entrar a Zona Ser en esa ' +
+          'ventana, por el menú. La <b>revisión previa</b> solo lee el portal: qué glosas bloquea, qué códigos no tienen texto y si DGH cuadra en valor. ' +
+          'El <b>envío</b> va de a una factura, con su autorización, y solo se da por enviada con la foto del aviso del portal.</p>' +
+          (puede
+            ? '<label class="v2-campo eu-textos">Excel con los textos de las respuestas, en el PC <span class="v2-tenue">(para revisar es opcional: sin él se usa este libro, que no trae los textos; para enviar, hace falta)</span>' +
+              '<input type="text" data-textos="' + n + '" value="' + esc(textos) + '" placeholder="D:\\USUARIO CARTERA\\Documents\\…\\MASIVO MUTUAL SER.xlsx" autocomplete="off" spellcheck="false"/></label>'
+            : '') +
+          '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa eu-envios"><thead><tr>' +
+          (puede ? '<th><input type="checkbox" data-todas="' + n + '" aria-label="Escoger todas las facturas de ' + esc(e.entidad) + '"/></th>' : '') +
+          '<th>Factura</th><th class="num">Glosas</th><th class="num">Valor</th><th>Vence</th><th>Estado en el portal</th><th>Qué pasa</th>' +
+          (puede ? '<th></th>' : '') +
+          '</tr></thead><tbody>' +
+          filas
+            .map(function (f) {
+              var envio = f.envio;
+              var ocupada = envio && envio.en_curso;
+              var enviada = envio && ENVIADAS[envio.estado];
+              return (
+                '<tr>' +
+                (puede
+                  ? '<td><input type="checkbox" data-escoger="' + n + '" value="' + esc(f.factura) + '"' + (ocupada ? ' disabled' : '') +
+                    ' aria-label="Escoger ' + esc(f.factura) + '"/></td>'
+                  : '') +
+                '<td><span class="v2-codigo">' + esc(f.factura) + '</span>' + (f.etapa ? '<br><span class="v2-tenue">' + esc(f.etapa) + '</span>' : '') + '</td>' +
+                '<td class="num">' + V2.num(f.glosas || 0) + (f.conceptos ? '<br><span class="v2-tenue eu-nowrap">' + V2.num(f.conceptos) + ' en DGH</span>' : '') + '</td>' +
+                '<td class="num">' + V2.cop(f.valor) + '</td>' +
+                '<td>' + esc(V2.fechaDia(f.vence)) + '</td>' +
+                '<td>' + estadoEnvioHtml(envio) + '</td>' +
+                '<td class="eu-texto">' + quePasaHtml(envio) + '</td>' +
+                (puede
+                  ? '<td>' + (enviada
+                    ? '<span class="v2-tenue">Enviada</span>'
+                    : '<button type="button" class="btn-secondary" data-enviar="' + esc(f.factura) + '" data-entidad="' + n + '"' + (ocupada ? ' disabled' : '') + '>Enviar…</button>') + '</td>'
+                  : '') +
+                '</tr>'
+              );
+            })
+            .join('') +
+          '</tbody></table></div>' +
+          (puede
+            ? '<div class="eu-envios-pie"><button type="button" class="btn-secondary" data-revisar="' + n + '" disabled>Revisión previa de las escogidas</button>' +
+              ' <span class="v2-tenue" data-cuantas="' + n + '">Escoja las facturas (hasta 30).</span></div>'
+            : '')
+        );
+      })
+      .join('');
+    V2.pintarIconos(caja);
+    (data.entidades || []).forEach(function (e, n) {
+      var marcas = function () {
+        return [].slice.call(caja.querySelectorAll('[data-escoger="' + n + '"]:checked')).map(function (x) { return x.value; });
+      };
+      var boton = caja.querySelector('[data-revisar="' + n + '"]');
+      var cuantas = caja.querySelector('[data-cuantas="' + n + '"]');
+      var refrescar = function () {
+        var k = marcas().length;
+        if (!boton) return;
+        boton.disabled = !k || k > 30;
+        cuantas.textContent = k ? k + (k === 1 ? ' factura escogida' : ' facturas escogidas') + (k > 30 ? ': son más de 30.' : '.') : 'Escoja las facturas (hasta 30).';
+      };
+      caja.querySelectorAll('[data-escoger="' + n + '"]').forEach(function (x) { x.onchange = refrescar; });
+      var todas = caja.querySelector('[data-todas="' + n + '"]');
+      if (todas) {
+        todas.onchange = function () {
+          caja.querySelectorAll('[data-escoger="' + n + '"]:not(:disabled)').forEach(function (x) { x.checked = todas.checked; });
+          refrescar();
+        };
+      }
+      var campo = caja.querySelector('[data-textos="' + n + '"]');
+      if (campo) campo.onchange = function () { recordar('eu_textos_excel', campo.value.trim()); };
+      if (boton) {
+        boton.onclick = function () {
+          pedirRevision(cont, d, marcas(), campo ? campo.value.trim() : '', boton);
+        };
+      }
+    });
+    caja.querySelectorAll('[data-enviar]').forEach(function (b) {
+      b.onclick = function () {
+        var n = Number(b.getAttribute('data-entidad'));
+        var campo = caja.querySelector('[data-textos="' + n + '"]');
+        var e = data.entidades[n];
+        var f = (e.facturas || []).filter(function (x) { return x.factura === b.getAttribute('data-enviar'); })[0];
+        enviarFactura(cont, d, e, f, data, campo ? campo.value.trim() : '');
+      };
+    });
+    caja.querySelectorAll('[data-evidencia]').forEach(function (b) {
+      b.onclick = function () {
+        b.disabled = true;
+        api('/entrada-unica/envios/' + b.getAttribute('data-evidencia') + '/evidencia', { blob: true })
+          .then(function (r) {
+            V2.bajar(r.blob, r.nombre || b.getAttribute('data-factura') + '_aviso_del_portal.pdf');
+          })
+          .catch(function (ex) {
+            V2.aviso(ex.message, 'error');
+          })
+          .then(function () {
+            b.disabled = false;
+          });
+      };
+    });
+    seguirEnvios(cont, d, data);
+  }
+
+  function pedirRevision(cont, d, facturas, excel, boton) {
+    if (!facturas.length) return;
+    boton.disabled = true;
+    if (excel) recordar('eu_textos_excel', excel);
+    api('/entrada-unica/procesos/' + d.id + '/revision-previa', { method: 'POST', body: { facturas: facturas, excel: excel || null } })
+      .then(function (r) {
+        V2.aviso(
+          'La revisión previa de ' + facturas.length + (facturas.length === 1 ? ' factura' : ' facturas') + ' quedó en cola (trabajo #' + r.trabajo_id +
+            '). El agente del PC la toma en segundos si está encendido; aquí se ve cómo va.',
+          'ok',
+          9000
+        );
+        pintarEnvios(cont, d, r);
+        refrescarHistorial(cont, d);
+      })
+      .catch(function (ex) {
+        V2.aviso(ex.message, 'error', 9000);
+        boton.disabled = false;
+      });
+  }
+
+  function enviarFactura(cont, d, entidad, f, data, excel) {
+    var envio = f.envio;
+    var lista = envio && envio.estado === 'PENDIENTE_DE_AUTORIZACION';
+    var soportes = recordado('eu_soportes') || (data.sugeridos || {}).soportes || '';
+    var v = V2.ventana(
+      'Autorizar: enviar la ' + f.factura + ' a ' + entidad.entidad,
+      '<form class="fx-form"><p>El robot «' + esc(entidad.bot_nombre) + '» entra a Zona Ser en el Chrome del robot, abre la <b>' + esc(f.factura) +
+        '</b>, le pone a cada glosa el texto de su código del Excel y el PDF de soporte, elige el código y pulsa ENVIAR. Guarda la foto del aviso del portal ' +
+        'como evidencia: si el aviso no sale, la factura <b>no</b> se da por enviada.</p>' +
+        (lista
+          ? ''
+          : '<div class="eu-falta" role="note"><b>Esta factura no tiene una revisión previa con los textos que diga que está lista</b> (hoy: ' +
+            esc(envio ? envio.nombre : 'sin revisar en el portal') + '). El robot no llena una glosa sin su texto ni le pone el de otro código, pero conviene revisarla antes.</div>') +
+        '<label class="v2-campo">Excel con los textos de las respuestas, en el PC<input name="excel" required value="' + esc(excel || recordado('eu_textos_excel')) +
+        '" autocomplete="off" spellcheck="false" placeholder="D:\\USUARIO CARTERA\\Documents\\…\\MASIVO MUTUAL SER.xlsx"/></label>' +
+        '<label class="v2-campo">Carpeta con los PDF de soporte, en el PC <span class="v2-tenue">(un PDF por factura con su número: ' + esc(f.factura) + '.pdf)</span>' +
+        '<input name="soportes" value="' + esc(soportes) + '" autocomplete="off" spellcheck="false"/></label>' +
+        '<label class="v2-campo">Código de respuesta<input name="codigo" value="' + esc((data.sugeridos || {}).codigo || 'RE9901') + '" maxlength="20" autocomplete="off"/></label>' +
+        '<label class="eu-check"><input type="checkbox" name="sin_nota"/><span>Si el portal pide la nota de ajuste: <b>enviar sin ella</b>, solo para esta factura. ' +
+        'Lo decide quien autoriza; queda anotado con su usuario, la fecha y la hora.</span></label>' +
+        '<label class="eu-check eu-autorizo"><input type="checkbox" name="autorizo" required/><span><b>Autorizo el envío de la ' + esc(f.factura) + ' a ' + esc(entidad.entidad) +
+        '.</b> Queda en el historial con mi usuario, la fecha y la hora.</span></label>' +
+        '<div class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+        '<button type="submit" class="btn-primary" disabled>Enviar la ' + esc(f.factura) + '</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    var b = form.querySelector('[type="submit"]');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.autorizo.onchange = function () {
+      b.disabled = !form.autorizo.checked;
+    };
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!form.autorizo.checked) return;
+      b.disabled = true;
+      err.classList.add('oculto');
+      var cuerpo = {
+        factura: f.factura,
+        autorizo: true,
+        excel: form.excel.value.trim(),
+        soportes: form.soportes.value.trim() || null,
+        codigo: form.codigo.value.trim() || null,
+        sin_nota_de_ajuste: form.sin_nota.checked,
+      };
+      recordar('eu_textos_excel', cuerpo.excel);
+      if (cuerpo.soportes) recordar('eu_soportes', cuerpo.soportes);
+      api('/entrada-unica/procesos/' + d.id + '/enviar', { method: 'POST', body: cuerpo })
+        .then(function (r) {
+          v.cerrar();
+          V2.aviso('Autorizado: el envío de la ' + f.factura + ' quedó en cola (trabajo #' + r.trabajo_id + '). Aquí se ve cómo va.', 'ok', 9000);
+          pintarEnvios(cont, d, r);
+          refrescarHistorial(cont, d);
         })
         .catch(function (ex) {
           err.textContent = (ex && ex.message) || String(ex);

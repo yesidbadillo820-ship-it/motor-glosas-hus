@@ -414,9 +414,18 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "Excel de respuestas",
                 "archivo",
                 "--excel",
-                obligatorio=True,
                 ayuda="El MASIVO de DGH (el mismo que se le manda al Ing. Nelson) o el del "
                 "extractor de los PDF de trámite.",
+            ),
+            # 06-11-2026, la entrada única: la revisión previa con el libro de Cartera
+            # que se subió en «Subir Excel». El robot lo baja del motor.
+            _c(
+                "proceso",
+                "…o el libro de «Subir Excel» (número del proceso)",
+                "numero",
+                "--proceso",
+                ayuda="Lo llena la pantalla «Subir Excel». Solo para la revisión previa: el "
+                "libro de Cartera no trae los textos de las respuestas.",
             ),
             _c("solo", "Una sola factura (piloto)", bandera="--solo"),
             _c("facturas", "…o varias, separadas por coma", bandera="--facturas"),
@@ -479,8 +488,8 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
             _NAVEGADOR,
         ),
-        al_menos_uno=(("solo", "facturas", "lista", "todas"),),
-        excluyentes=(("solo", "facturas", "lista", "todas"),),
+        al_menos_uno=(("solo", "facturas", "lista", "todas"), ("excel", "proceso")),
+        excluyentes=(("solo", "facturas", "lista", "todas"), ("excel", "proceso")),
         # Yesid, 06-11-2026: «La decisión "Enviar sin Nota de Ajuste" debe quedar
         # registrada por factura, con usuario, fecha y hora. No debe heredarse
         # automáticamente a otras facturas». Una factura por trabajo: el trabajo
@@ -490,6 +499,11 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "sin_nota_de_ajuste",
                 "solo",
                 "esa autorización es por factura, y queda anotada con quién la dio y cuándo",
+            ),
+            (
+                "proceso",
+                "revisar",
+                "el libro de Cartera no trae los textos, así que con él solo se revisa",
             ),
         ),
         limite_minutos=180,
@@ -1453,8 +1467,11 @@ def armar_argumentos(bot: BotHUS, parametros: dict[str, Any] | None) -> list[str
         if _lleno(por_nombre[campo], datos.get(campo)) and not _lleno(
             por_nombre[exige], datos.get(exige)
         ):
+            si = "Si marca" if por_nombre[campo].tipo == "casilla" else "Si llena"
+            pida = "marque" if por_nombre[exige].tipo == "casilla" else "llene"
             errores.append(
-                f"Si marca «{por_nombre[campo].etiqueta}», llene «{por_nombre[exige].etiqueta}»: {porque}."
+                f"{si} «{por_nombre[campo].etiqueta.lstrip('…o ')}», {pida} "
+                f"«{por_nombre[exige].etiqueta}»: {porque}."
             )
     if errores:
         raise ParametrosInvalidos(" ".join(errores))
