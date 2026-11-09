@@ -166,6 +166,33 @@ ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO». Quedó en G-27.
   lista de nombres del motor común (`_cruce_dgh.py`). Se probó con el archivo
   real: lo reconoce y lo entrega con SLNSERPRO_SERVICIO.
 
+**Los OBJECIONES de las 808 (09-11, noche).** Yesid bajó de DGH el
+`DGReportcoosalud.xlsx` (38 MB) y corrió el `--buscar`: salieron 808 de 808
+facturas, en 39.674 renglones.
+- 804 salieron del DGReportcoosalud del 09-11, 3 del DGReport2025coosalud y 1
+  (la HUS423676) del SERVICIOS FACTURADOS COOSALUD DGH. Cada factura sale de
+  una sola base, y las 9 que están en dos bases vienen iguales en las dos.
+- El consolidado sacó 3 lotes, los tres en VERDE con la base:
+  - LOTE 01: 300 facturas, 17.628 renglones, $1.402.818.603;
+  - LOTE 02: 300 facturas, 9.488 renglones, $813.439.015;
+  - LOTE 03: 208 facturas, 7.586 renglones, $622.935.311.
+- Van los 34.702 servicios glosados, y NO_INCLUIDOS = 0. La calidad va: 260
+  renglones CL de 72 facturas.
+- Se cuadró aparte, factura por factura, contra el portal y la base: 0 errores.
+- COOSALUD glosó $2.839.277.702 y se objetan $2.839.192.929. Los $84.773 de
+  diferencia son, en 6 facturas, la cuota moderadora del servicio glosado, que
+  DGH no deja objetar (hoja VALOR_AJUSTADO).
+- COMPLETADOS: 63 renglones de 11 facturas. El más raro es el de la HUS560886:
+  el portal dice «SEROALBUMINA HUMANA IODADA», y en DGH es la albúmina humana
+  al 20 %. Las dos tienen 9 renglones de $615.400 y 6 de $307.700.
+- El LOTE 01 de 9 facturas queda reemplazado: el nuevo LOTE 01 trae esas 9 con
+  los mismos 1.476 renglones. Por si ya lo había subido, se armó también un
+  LOTE 01 sin las 9 (291 facturas, VERDE), en una carpeta aparte.
+- Los consolidados salieron idénticos a los de la planilla de VCO, que no
+  cambia.
+- Todo se entregó en `ENTREGA COMPLETA COOSALUD 09-11-2026 (808 FACTURAS).zip`,
+  con los dos LEEME al día.
+
 #### PENDIENTE
 
 - Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
@@ -174,18 +201,15 @@ ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO». Quedó en G-27.
   textos.
 - **P-172:** si «Fecha de cada glosa» vale siempre, y qué se hace con el
   MASIVO del LOTE 03, que contó hasta el 09-10.
-- La base de DGH de las 799 que faltan: bajar de DGH el reporte SERVICIOS
-  FACTURADOS de COOSALUD (el mismo del DGReport del 15-09, con
-  SLNSERPRO_SERVICIO), con las facturas del 03-09 al 02-10-2026. Después hay
-  que volver a correr el `--buscar`. Con ella salen los OBJECIONES de los 3
-  lotes.
+- Que Yesid suba a DGH los 3 OBJECIONES (o el LOTE 01 sin las 9, si ya había
+  subido el de 9 facturas). Antes, que confirme en el REVISAR los 63
+  COMPLETADOS y los 34 VALOR_AJUSTADO.
 
 #### LO QUE SIGUE
 
-- Apenas llegue la base de DGH de las 799: correr el consolidado con
-  `--servicios`, la misma hoja de radicación y `--omitir-facturas` con las 9 del
-  LOTE 01 (si ya se subió). Entregar los LOTE 02 a 04 en VERDE, en la carpeta
-  CONSOLIDADOS COOSALUD 09-11-2026.
+- Si DGH devuelve errores: el Excel de errores, el consolidado otra vez con
+  `--rechazados`, y el lote COMPLETO de nuevo (DGH-01). Si los sube otro día
+  que no sea el 09-11, se rehacen con esa fecha (G-01).
 - Después del cargue en DGH, con el SEGUIMIENTO: el MASIVO para el Ing.
   Nelson. Las 9 extemporáneas van con RE9502 y la calidad a tiempo sin
   respuesta (CO-29).
