@@ -169,26 +169,85 @@ pantallazo o un soporte escaneado.
 
   Cada envío con «OK» sale: con evidencia, sin evidencia, dudoso o solo con error.
 
+**La medición de todos los meses (09-11, regla afinada).** Yesid la corrió en el PC:
+tardó 17,7 minutos y leyó 174.000 carpetas. Mandó `evidencia_radicacion_TODOS.txt`.
+- **De febrero a noviembre hay 19.093 envíos.**
+  - 13.020 dicen «OK».
+  - 6.073 no lo dicen: según RF-07 no están radicados, salvo que el DGH diga otra
+    cosa, y eso lo cruza el informe de Y:.
+- **De los 13.020 con «OK»:**
+  - 5.732 (44 %) traen evidencia clara;
+  - 2.854 (22 %) no traen nada;
+  - 4.418 (34 %) traen un archivo que no se sabe si es evidencia (por aclarar);
+  - 16 solo traen un pantallazo de ERROR;
+  - 48 en total tienen un archivo de ERROR adentro.
+  - Las facturas de los envíos sin evidencia clara (sin, por aclarar y solo error)
+    son 46.101.
+- **Sin nada, juntando los nombres de carpeta de cada entidad:**
+  - COOSALUD: 1.137 de 3.078;
+  - NUEVA EPS: 476 de 4.480;
+  - ADRES: 456 de 646;
+  - AXA: 248 de 303;
+  - LA PREVISORA: 158 de 330;
+  - FOMAG: 62 de 363;
+  - FAMISANAR: 61 de 63;
+  - SALUD TOTAL: 39 de 45.
+- **Lo que tiene ERROR** son pantallazos de CUV falso, error de la plataforma o
+  «ERROR PLATAFORMA MINISTERIO».
+  - Solo error, por ejemplo: FAMILIAR DE COLOMBIA (ENV-222659 y ENV-223090, «PASO A
+    MARZO»), FOMAG (ENV-222924, ENV-223616), NUEVA EPS (ENV-222514), LA PREVISORA
+    (ENV-226777, 226782, 228570, 228730) y SEGUROS DEL ESTADO (ENV-223967).
+  - Hay además una carpeta que se llama `ENV-209542-OK-ERROR`, de COOSALUD.
+- **Lo que deja el 34 % por aclarar:**
+  - **5.058 PDF que se llaman con el número del envío** (`237561.pdf` dentro de
+    `ENV-237561-OK`). Claude cree que es la relación del envío que sale del DGH,
+    pero no está comprobado.
+  - **Nombres que no dicen qué son:**
+    - «Direccion de Sanidad Policia Nacional.pdf» (995): todos los de la Policía;
+    - «CMVIQ#.pdf» (376);
+    - «Acta.pdf» (101);
+    - «reporte.html.pdf» (101);
+    - «ACTIVA IT.pdf» (57);
+    - «creandosoft__FCV.pdf» (47);
+    - «PLATAFORMA.pdf» (33);
+    - «ADRES.pdf» (46);
+    - «Conexiones Savia.pdf» (18).
+  - **Nombres que son soportes y no evidencia:** «Resultado Validación.pdf» (238),
+    `fv#.pdf` (92), `#_HUS_#.pdf` (81), «SOPORTES.PDF», «PARAFISCALES.pdf» y
+    «Formato de Devolucion.pdf». Se pasan a soporte sin preguntar.
+- **El punto 2, la tipificación:** hay 5.304 soportes sin el nombre de la norma:
+  - OTROS.pdf (1.237), FURIPS.pdf (1.235), HISTORIA CLINICA.pdf (1.228), FACTURA.pdf
+    (771) y `#-recibido.pdf` (410);
+  - casi todos son de SOAT: AXA, MUNDIAL y PREVISORA.
+  - Puede ser que la plataforma de la aseguradora los pida con esos nombres. No se
+    dice que están mal hasta que Yesid lo confirme.
+- **Las entidades salen con varios nombres de carpeta.**
+  - Por ejemplo: POLICIA, POLICIA NACIONAL y PONAL; MUNDIAL, COMPAÑIA MUNDIAL y
+    MUNDIAL DE SEGUROS; «NUEVA EPS-OK»; y una carpeta «x» con 38 envíos.
+  - En el motor se usa la entidad del DGH, como ya hace el informe de Y:.
+- **Los 10 ejemplos que salieron sin evidencia** están en «1. COMPARTIDA», la carpeta
+  de Facturación: dicen «OK», pero no pasaron a la carpeta de una radicadora.
+
 #### PENDIENTE
 
-- **De Yesid:** correr la segunda medición, ya con la regla afinada, en todos los
-  meses (unos 15 minutos), y subir al chat el archivo que deja,
-  `D:\USUARIO CARTERA\Documents\SIIFA\evidencia_radicacion_TODOS.txt`.
-  - El script está en la respuesta del chat del 09-11.
-  - Se probó aquí con un árbol de carpetas inventado que tiene los mismos nombres
-    que salieron en noviembre.
+- **De Yesid, tres respuestas para cerrar el 34 %:**
+  1. qué es el PDF que lleva solo el número del envío;
+  2. cuáles de los nombres por aclarar son evidencia de que se subió;
+  3. si en SOAT la aseguradora pide los soportes como FURIPS.pdf, HISTORIA
+     CLINICA.pdf, FACTURA.pdf y OTROS.pdf.
 - **Más adelante, cuando se llegue ahí:**
   - con cuál entidad empieza el primer robot;
   - si las pestañas de «Subir Excel» se juntan en un solo «Recibir glosas».
 
 #### LO QUE SIGUE
 
-- **Con el listado a la vista:** la regla de la evidencia (pantallazos, imágenes o
-  un PDF que no sea un soporte de la factura). Cada factura sale como una de estas:
-  - radicada con evidencia;
-  - radicada sin evidencia;
-  - pendiente;
-  - incompleta.
+- **Paso 3, meter la regla al motor** (con las tres respuestas, o antes con «por
+  aclarar»):
+  - el informe de Y: y la pantalla dicen, por envío y por factura: con evidencia,
+    sin evidencia, por aclarar o con error;
+  - todo eso por entidad (la del DGH), por mes y por radicadora;
+  - con una hoja de los envíos sin evidencia y otra de los que tienen ERROR;
+  - sin correr comandos.
 - **Lo que pide cada EPS, aprendido de los envíos con «OK»:** por EPS, qué tipos de
   soporte van en casi todos sus envíos. Se cruza con la norma y los perfiles de
   junio, y Yesid lo revisa y corrige en una tabla. Con eso, el motor revisa cada
