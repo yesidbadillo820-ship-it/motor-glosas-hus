@@ -109,3 +109,37 @@ la más nueva por fecha.
 - El piloto de la 337442 a mano, anotando tres cosas: si acepta el número solo
   o pide «NCDGH337442»; si el número queda en la fila después de Confirmar; y
   qué dice el botón verde. De eso depende la pasada 2 del robot.
+
+#### El robot ya trabaja con la tabla nueva
+
+Con el volcado que hizo Yesid en el PC se supieron los nombres de la tabla:
+`FCTNCNRO_0001…` (la nota), `vCSOPORTES_0001…` (sus soportes) y
+`Gridlevel1Container_NewRow` («[Nueva fila]»). `tools/cargar_soportes_simed.py`
+ahora:
+
+- **Pasada 1:** escribe la nota en la primera fila libre, abre los soportes de
+  ESA fila y sube los tres con «Iniciar subida», esperando verlos «Activo».
+- **Pasada 2:** si la nota ya quedó guardada en una fila, no la vuelve a
+  escribir (así no se duplica); si no, la escribe y confirma.
+- **Nunca** escribe encima de una fila que tiene otra nota; si las cinco están
+  ocupadas, pide «[Nueva fila]».
+- Si una factura todavía muestra la página vieja, usa el campo de antes.
+- La pantalla de la respuesta de glosa (`--pantalla rta-glosa`) no cambió.
+
+**No probado todavía contra el portal** (mandamiento 12): eso lo dice el piloto.
+Queda una duda que solo el portal contesta: si en la tabla nueva basta el
+número solo («337442», como en las actas 858 y 869) o pide el completo
+(«NCDGH337442», como la respuesta de glosa). El robot escribe el número solo;
+si el portal responde «3690 – no corresponde con el reportado ante el
+Ministerio», hay que cambiarlo.
+
+#### CHANGELOG (tabla nueva)
+
+- `tools/cargar_soportes_simed.py`: `FilaNota`, `escoger_fila()` (la decisión,
+  sin navegador), `fila_de_la_nota()`, `_escribir_en()`, `_nota_en_la_tabla()`,
+  `_soportes_de_la_fila()` y `_esperar_iframe_soportes()`. La pasada 2 de la
+  página vieja quedó, sin cambios, en `_retipear_campo_viejo()`.
+- `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: sección de la página nueva, con sus
+  nombres.
+- `tests/test_tools/test_simed_tabla_de_notas.py`: 18 pruebas, con una página
+  de mentiras que tiene los mismos nombres de la real.

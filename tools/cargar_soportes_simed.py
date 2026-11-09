@@ -19,7 +19,12 @@ Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
 DOS PANTALLAS (`--pantalla`):
 
     conciliadas  (la de siempre) notas de un ACTA de conciliación: «Facturas
-                 Conciliadas», campo «Nota Credito Conciliacion».
+                 Conciliadas». Desde el 09-11-2026 la nota va en la TABLA
+                 «Nota Credito Conciliación Glosa» (una fila por nota, con su
+                 botón de soportes): el robot la escribe en la primera fila
+                 libre, nunca encima de otra nota, y si ya estaba guardada no
+                 la repite. Si una factura todavía muestra la página de antes,
+                 usa el campo único «Nota Credito Conciliacion».
     rta-glosa    notas de ACEPTACIÓN que salen de un trámite de objeción (la
                  médica o el auditor aceptan una glosa). Esas no aparecen en
                  «Facturas Conciliadas» (14-10-2026: «No se encontraron
@@ -80,6 +85,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 
 try:
@@ -144,6 +150,60 @@ PANTALLAS: dict[str, dict[str, str]] = {
 # por la etiqueta que se ve, y después por el patrón de id del de conciliación.
 _RE_ETIQUETA_RTA = re.compile(r"^\s*Nota\s*Cr[eé]dito\s*Rta\.?\s*Glosa\s*$", re.IGNORECASE)
 _SEL_CAMPO_RTA_POR_ID = "input[type='text'][id*='NOTCRE' i]:not([id*='CONGLO' i]):visible"
+
+# La tabla nueva de «Facturas Conciliadas» (09-11-2026). El SIMED cambió el
+# campo único «Nota Credito Conciliacion» (FCTNOTCRECONGLO) por una tabla,
+# «Nota Credito Conciliación Glosa», con una fila por nota y un botón de
+# soportes en cada fila. El piloto de la nota 337442 (acta 910) se paró por eso
+# con TIMEOUT, antes de escribir nada. Los nombres salen del volcado que hizo
+# Yesid en el PC, en la HUS404136:
+#   input FCTNCNRO_0001 … _0005        la nota de cada fila
+#   img   vCSOPORTES_0001 … _0005      el botón de soportes de esa fila
+#   span  Gridlevel1Container_NewRow   «[Nueva fila]»
+# La ventanita de soportes ahora es la misma de la respuesta de glosa («Cargar
+# Soportes Rta IPS»): lo agregado se queda en cola hasta «Iniciar subida».
+_SEL_NOTA_TABLA = "input[id^='FCTNCNRO_']"
+_SEL_NUEVA_FILA = "#Gridlevel1Container_NewRow, a.gx_newrow"
+
+
+def _sel_nota_fila(sufijo: str) -> str:
+    return f"#FCTNCNRO_{sufijo}"
+
+
+def _sel_soportes_fila(sufijo: str) -> str:
+    return f"#vCSOPORTES_{sufijo}"
+
+
+@dataclass(frozen=True)
+class FilaNota:
+    """Una fila de la tabla de notas: su número (0001…) y lo que tiene escrito."""
+
+    sufijo: str
+    valor: str
+    editable: bool
+
+
+def escoger_fila(filas: list[FilaNota], nota: str) -> tuple[str, bool] | None:
+    """En qué fila va la nota: (sufijo, ya_estaba).
+
+    - Si alguna fila ya tiene ESTA nota (una corrida anterior la guardó), esa:
+      no se escribe otra vez, para no duplicarla. Se compara por los dígitos,
+      así «NCDGH337442» y «337442» son la misma.
+    - Si no, la primera fila vacía que se deje escribir.
+    - Si no hay ninguna, None: hay que pedir «[Nueva fila]».
+
+    Nunca se escribe encima de una fila que tiene OTRA nota.
+    """
+    objetivo = solo_digitos(nota) or nota.strip().upper()
+    for f in filas:
+        valor = f.valor.strip()
+        if valor and (solo_digitos(valor) or valor.upper()) == objetivo:
+            return f.sufijo, True
+    for f in filas:
+        if not f.valor.strip() and f.editable:
+            return f.sufijo, False
+    return None
+
 
 logger = logging.getLogger("cargar_simed")
 
@@ -465,6 +525,104 @@ def _es_campo_de_fecha(campo) -> bool:
     return "FEC" in ident or "/" in valor or ":" in valor
 
 
+def _filas_de_la_tabla(page: Page) -> list[FilaNota]:
+    campos = page.locator(_SEL_NOTA_TABLA)
+    filas: list[FilaNota] = []
+    for i in range(campos.count()):
+        campo = campos.nth(i)
+        try:
+            if not campo.is_visible():
+                continue
+            sufijo = (campo.get_attribute("id") or "").rsplit("_", 1)[-1]
+            filas.append(
+                FilaNota(sufijo, campo.input_value(timeout=800) or "", campo.is_editable())
+            )
+        except Exception:
+            continue
+    return filas
+
+
+def fila_de_la_nota(page: Page, nota: str) -> tuple[str, bool] | None:
+    """La fila de la tabla nueva donde va la nota: (sufijo, ya_estaba).
+
+    None si la página no tiene la tabla (la de antes, con un solo campo).
+    Si todas las filas tienen otra nota, pide «[Nueva fila]».
+    """
+    try:
+        page.locator(_SEL_NOTA_TABLA).first.wait_for(state="visible", timeout=5000)
+    except PlaywrightTimeout:
+        return None
+    elegida = escoger_fila(_filas_de_la_tabla(page), nota)
+    if elegida is None:
+        logger.info("  Las filas de la tabla tienen otras notas: pido «[Nueva fila]»")
+        page.locator(_SEL_NUEVA_FILA).first.click(timeout=5000)
+        page.wait_for_timeout(800)
+        elegida = escoger_fila(_filas_de_la_tabla(page), nota)
+        if elegida is None:
+            _screenshot_debug(page, f"sin_fila_libre_{solo_digitos(nota)}")
+            raise PlaywrightTimeout(
+                "La tabla de notas no tiene una fila libre, ni después de «[Nueva fila]»."
+            )
+    return elegida
+
+
+def _escribir_en(page: Page, campo, nota: str, contexto: str) -> None:
+    """Escribe la nota tecla por tecla, sale con Tab y lee el aviso del portal.
+
+    Es lo mismo que se hace en el campo de antes: GeneXus valida la nota con
+    eventos de teclado reales (con fill() la validación corre con el valor
+    viejo), y tras el Tab puede salir el mensaje de que no corresponde al CUV.
+    """
+    for intento in range(1, 4):
+        campo.click()
+        page.wait_for_timeout(150)
+        campo.press("Control+a")
+        campo.press("Delete")
+        page.wait_for_timeout(100)
+        page.keyboard.type(nota, delay=60)
+        page.wait_for_timeout(300)
+        if campo.input_value() == nota:
+            break
+        logger.warning(f"  {contexto} intento {intento}: quedó '{campo.input_value()}' ≠ '{nota}'")
+        if intento == 3:
+            campo.evaluate(
+                "(el, v) => { el.value = v; "
+                "el.dispatchEvent(new Event('input', {bubbles:true})); "
+                "el.dispatchEvent(new Event('change', {bubbles:true})); }",
+                nota,
+            )
+    if campo.input_value() != nota:
+        _screenshot_debug(page, f"nota_mal_escrita_{solo_digitos(nota)}")
+        raise PlaywrightTimeout(
+            f"{contexto}: no pude escribir '{nota}' en la tabla; quedó '{campo.input_value()}'"
+        )
+    campo.press("Tab")
+    page.wait_for_timeout(1500)
+    txt = _cerrar_modal_mensajes(page, contexto=f"{contexto}-tras-NC")
+    if "no corresponde" in txt.lower() or "ministerio de salud" in txt.lower():
+        _screenshot_debug(page, f"nc_no_corresponde_{solo_digitos(nota)}")
+        raise PlaywrightTimeout(
+            f"{contexto}: la NC {nota} no corresponde con el CUV. Mensaje del portal: {txt[:200]}"
+        )
+    logger.info(f"  {contexto}: nota escrita en la tabla: {campo.input_value()}")
+
+
+def _nota_en_la_tabla(page: Page, nota: str, contexto: str) -> str | None:
+    """Si la página tiene la tabla nueva, deja la nota en su fila y devuelve el
+    sufijo de la fila. Si no tiene la tabla, None (se usa el campo de antes)."""
+    fila = fila_de_la_nota(page, nota)
+    if fila is None:
+        return None
+    sufijo, ya = fila
+    if ya:
+        logger.info(
+            f"  {contexto}: la nota {nota} ya está en la fila {sufijo}; no se escribe otra vez"
+        )
+    else:
+        _escribir_en(page, page.locator(_sel_nota_fila(sufijo)), nota, contexto)
+    return sufijo
+
+
 def campo_nota_de(page: Page, pantalla: str):
     """El campo donde se escribe la nota en «Glosas Factura»."""
     if pantalla == "conciliadas":
@@ -706,6 +864,10 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
 
     if pantalla == "rta-glosa":
         comprobar_valor_aceptado(page, info)
+    if pantalla == "conciliadas":
+        sufijo = _nota_en_la_tabla(page, nota, "pasada 1")
+        if sufijo is not None:
+            return _soportes_de_la_fila(page, info, nota, sufijo)
     campo_nota = campo_nota_de(page, pantalla)
 
     # Estrategia robusta para llenar el campo:
@@ -794,18 +956,7 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
     # cerramos para que el iframe wcargarsoportesrtaips quede visible.
     _cerrar_modal_mensajes(page, contexto="tras-SoportesNC")
 
-    # Esperar a que aparezca el iframe wcargarsoportesrtaips
-    try:
-        page.wait_for_selector(
-            "iframe[src*='wcargarsoportesrtaips'], iframe[src*='soportes']", timeout=10000
-        )
-    except PlaywrightTimeout:
-        # Quizá un modal apareció justo después: intentar cerrarlo y reintentar.
-        _cerrar_modal_mensajes(page, contexto="iframe-no-visible")
-        page.wait_for_selector(
-            "iframe[src*='wcargarsoportesrtaips'], iframe[src*='soportes']", timeout=8000
-        )
-    iframe = page.frame_locator("iframe[src*='wcargarsoportesrtaips'], iframe[src*='soportes']")
+    iframe = _esperar_iframe_soportes(page)
 
     file_input = iframe.locator("input[type='file']").first
     if pantalla == "rta-glosa":
@@ -836,6 +987,38 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
     else:
         logger.info("  (subida tardó >25s, continuando igual)")
 
+    _confirmar_modal_soportes(page, iframe, nota)
+    return "soportes_subidos"
+
+
+def _esperar_iframe_soportes(page: Page):
+    """Espera la ventanita de soportes (iframe wcargarsoportesrtaips)."""
+    try:
+        page.wait_for_selector(
+            "iframe[src*='wcargarsoportesrtaips'], iframe[src*='soportes']", timeout=10000
+        )
+    except PlaywrightTimeout:
+        # Quizá un modal apareció justo después: intentar cerrarlo y reintentar.
+        _cerrar_modal_mensajes(page, contexto="iframe-no-visible")
+        page.wait_for_selector(
+            "iframe[src*='wcargarsoportesrtaips'], iframe[src*='soportes']", timeout=8000
+        )
+    return page.frame_locator("iframe[src*='wcargarsoportesrtaips'], iframe[src*='soportes']")
+
+
+def _soportes_de_la_fila(page: Page, info: dict, nota: str, sufijo: str) -> str:
+    """Abre los soportes de ESA fila, sube los tres y espera verlos «Activo».
+
+    La ventanita es la misma de la respuesta de glosa: lo agregado se queda en
+    cola hasta «Iniciar subida», y solo cuenta lo que sale «Activo»
+    (`subir_y_esperar_los_tres`). Lo que ya estaba subido no se duplica.
+    """
+    page.locator(_sel_soportes_fila(sufijo)).click(timeout=8000)
+    logger.info(f"  Click soportes de la fila {sufijo}")
+    _cerrar_modal_mensajes(page, contexto="tras-soportes-fila")
+    iframe = _esperar_iframe_soportes(page)
+    file_input = iframe.locator("input[type='file']").first
+    subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
     _confirmar_modal_soportes(page, iframe, nota)
     return "soportes_subidos"
 
@@ -1025,22 +1208,8 @@ def subir_y_esperar_los_tres(
     )
 
 
-def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliadas") -> None:
-    """Pasada 2: re-entra al editor tras subir soportes, retipea la NC y
-    clickea Confirmar (form principal) para PERSISTIR la NC en la BD.
-
-    Workaround empírico descubierto por el usuario: en la pasada 1 (subir
-    soportes), GeneXus sube los archivos pero NO guarda el campo NC del
-    form principal cuando salimos a la grilla. En la pasada 2 (sin subir
-    soportes, sólo NC + Confirmar) el form sí persiste el valor. La pasada
-    3 (botón verde) ya valida contra la NC guardada y dispara el popup
-    'Registro completado'.
-    """
-    nota = numero_para_el_portal(info, pantalla)
-
-    # Esperar a que cargue el edit page
-    page.wait_for_selector("text=Información General", timeout=10000)
-
+def _retipear_campo_viejo(page: Page, pantalla: str, nota: str) -> None:
+    """Pasada 2 en la página de antes (un solo campo), sin cambios."""
     # Localizar el campo NC (mismo selector que pasada 1)
     campo_nota = campo_nota_de(page, pantalla)
 
@@ -1084,6 +1253,29 @@ def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliad
         raise PlaywrightTimeout(
             f"Pasada 2: NC {nota} no corresponde con el CUV. Mensaje del portal: {txt_modal2[:200]}"
         )
+
+
+def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliadas") -> None:
+    """Pasada 2: re-entra al editor tras subir soportes, retipea la NC y
+    clickea Confirmar (form principal) para PERSISTIR la NC en la BD.
+
+    Workaround empírico descubierto por el usuario: en la pasada 1 (subir
+    soportes), GeneXus sube los archivos pero NO guarda el campo NC del
+    form principal cuando salimos a la grilla. En la pasada 2 (sin subir
+    soportes, sólo NC + Confirmar) el form sí persiste el valor. La pasada
+    3 (botón verde) ya valida contra la NC guardada y dispara el popup
+    'Registro completado'.
+    """
+    nota = numero_para_el_portal(info, pantalla)
+
+    # Esperar a que cargue el edit page
+    page.wait_for_selector("text=Información General", timeout=10000)
+
+    # La tabla nueva (09-11-2026): si la nota ya quedó guardada en una fila no
+    # se escribe otra vez; si no, va en la primera libre. Sin tabla, el campo de
+    # antes, igual que siempre.
+    if not (pantalla == "conciliadas" and _nota_en_la_tabla(page, nota, "pasada 2") is not None):
+        _retipear_campo_viejo(page, pantalla, nota)
 
     # NO clickear Soportes NC — los archivos ya están subidos de la pasada 1.
 
