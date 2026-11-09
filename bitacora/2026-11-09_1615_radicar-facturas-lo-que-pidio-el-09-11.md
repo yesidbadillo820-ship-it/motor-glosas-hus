@@ -119,13 +119,64 @@ pantallazo o un soporte escaneado.
   evolución».
 - Manda la norma. El de junio se corrige cuando se toque esa herramienta.
 
+**La medición de noviembre (09-11).** Yesid la corrió en el PC: tardó 62 s y leyó
+10.000 carpetas. Mandó `evidencia_radicacion_NOVIEMBRE.txt`.
+- **Las cifras:**
+  - 1.031 envíos, de los que 653 dicen «OK»;
+  - de esos 653, 568 traen algo que parece evidencia y 85 no traen nada. Esos 85
+    son 588 facturas.
+- **Dónde falta más:**
+  - FAMISANAR: 18 de 19 envíos con «OK» no traen evidencia;
+  - DISPENSARIO: 16 de 39;
+  - NUEVA EPS: 15 de 252, que son 236 facturas;
+  - LA PREVISORA: 10 de 19;
+  - ADRES: 9 de 9;
+  - FOMAG: 5 de 9;
+  - «NUEVA»: 4 de 4, que son 69 facturas.
+- **Cómo guardan la evidencia:**
+  - sobre todo con capturas de pantalla (605);
+  - certificados de la plataforma (`CertificadoRadicado.pdf`, 94; `Certificado_#_#_#.pdf`,
+    30);
+  - actas de radicación (`Acta Radicacion RAD-…`, 99);
+  - correos guardados en PDF («Proceso en revisión Radicado No …», 31);
+  - reportes de cargue.
+- **Lo que la primera regla contó mal:**
+  - **Soportes de la factura que no tienen el nombre de la norma**, como FURIPS.pdf
+    (44), HISTORIA CLINICA.pdf (43), OTROS.pdf (43), FACTURA.pdf (36),
+    «Certificado de Furips» y «Certificado de Rips» (36 cada uno), ORDEN MEDICA,
+    CRC.PDF y `HUWS….pdf` (HUS mal escrito).
+    - Pasa sobre todo en las de SOAT: MUNDIAL DE SEGUROS salió con 32 de 32 envíos
+      con evidencia, y no debe de ser así.
+    - Además es un hallazgo del punto 2: esos soportes están mal tipificados.
+  - **217 PDF que solo tienen números en el nombre.** Pueden ser el número del
+    envío, el de la factura sin «HUS» o el radicado de la plataforma.
+  - **2 pantallazos que se llaman «ERROR».** Puede que esa carga haya fallado aunque
+    la carpeta diga «OK».
+  - **Los nombres de las entidades varían** según la carpeta: «NUEVA» y «NUEVA EPS»,
+    «MUNDIAL» y «MUNDIAL DE SEGUROS», «PREVISORA» y «LA PREVISORA».
+  - **Los 15 ejemplos de «OK» sin evidencia que salieron** están en «1. COMPARTIDA»,
+    la carpeta de Facturación, y son de COOSALUD y del DISPENSARIO. Pueden ser
+    más, porque solo se listaron los primeros 15.
+- **La regla afinada** (lo propuso Claude). Cada archivo de imagen o PDF del envío
+  cae en una de estas clases:
+  - evidencia, por el nombre: captura, certificado, acta de radicación, radicado,
+    cargue, comprobante, correo;
+  - soporte sin el nombre de la norma: FURIPS, RIPS, historia, factura, otros, orden,
+    validador…;
+  - error: el nombre dice «ERROR»;
+  - dudoso: un PDF solo con el número del envío o con otro número, una imagen con
+    el número de la factura, o un nombre que no dice nada.
+
+  Cada envío con «OK» sale: con evidencia, sin evidencia, dudoso o solo con error.
+
 #### PENDIENTE
 
-- **De Yesid:** correr la medición de noviembre, que es un comando de solo
-  lectura (puede tardar unos minutos), y subir al chat el archivo que deja,
-  `D:\USUARIO CARTERA\Documents\SIIFA\evidencia_radicacion_NOVIEMBRE.txt`. El script
-  está en la respuesta del chat del 09-11. Se probó aquí con un árbol de carpetas
-  inventado que copia la forma real.
+- **De Yesid:** correr la segunda medición, ya con la regla afinada, en todos los
+  meses (unos 15 minutos), y subir al chat el archivo que deja,
+  `D:\USUARIO CARTERA\Documents\SIIFA\evidencia_radicacion_TODOS.txt`.
+  - El script está en la respuesta del chat del 09-11.
+  - Se probó aquí con un árbol de carpetas inventado que tiene los mismos nombres
+    que salieron en noviembre.
 - **Más adelante, cuando se llegue ahí:**
   - con cuál entidad empieza el primer robot;
   - si las pestañas de «Subir Excel» se juntan en un solo «Recibir glosas».
