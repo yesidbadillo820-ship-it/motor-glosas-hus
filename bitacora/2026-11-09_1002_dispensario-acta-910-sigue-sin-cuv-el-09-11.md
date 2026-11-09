@@ -199,3 +199,27 @@ el CUV pase. Lo comprueba la HUS523897 hecha a mano con el número completo.
   Confirmar y los dos estados nuevos.
 - `tests/test_tools/test_simed_tabla_de_notas.py`: 35 pruebas (17 nuevas),
   con la ventanita imitada como el cargador de jQuery del portal.
+
+#### Comprobado: con el número completo la nota pasa (337388, 11:58)
+
+Con el arreglo fusionado (#1104, gate VERDE: 25.433 pruebas) y el
+autodespliegue corrido, el piloto del robot con la **337388 (HUS523847)**
+salió **OK** en menos de un minuto: escribió `NCDGH337388` en la fila 1, subió
+los tres soportes con ese número, el portal no puso reparo al Confirmar, la
+pasada 2 guardó la nota y el botón verde dijo «Registro completado».
+Evidencia: `EVIDENCIA\HUS523847_20261109_115804.png`; reporte:
+`reporte_carga_simed_910_337388.csv`.
+
+Con eso deja de ser una suposición: **en la tabla nueva va el número completo
+del Ministerio.**
+
+Las copias de la 337442 con el número completo quedaron en
+`D:\USUARIO CARTERA\Documents\DISPENSARIO_ACTA_910\SUBIR_A_MANO\337442`
+(el XML dice `NCDGH337442`).
+
+#### LO QUE SIGUE (acta 910)
+
+- El robot, una nota a la vez y con su propio reporte: 337389, 337384,
+  337443 y, de última, la 337442. Si la fila 1 de la HUS523897 sigue con
+  `337442`, el robot para ahí con `NOTA_CON_OTRO_NUMERO` sin tocar nada.
+- La **306287**: Yesid decide si va.
