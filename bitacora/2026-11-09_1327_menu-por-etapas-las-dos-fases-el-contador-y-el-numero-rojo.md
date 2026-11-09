@@ -84,7 +84,15 @@ gusta y sigue con todas las demas implementaciones». Quedó como **PN-26** en
   - el tema de Navidad;
   - el contador de punta a punta: el gestor abrió pantallas y Diagnóstico las contó por
     rol. Cambiar la entidad de arriba no sumó.
-- **La batería completa:** al final, antes del PR.
+- **La batería completa.**
+  - **Primera vuelta: ROJO.** De 25.581 pruebas, pasaron 25.525, se saltaron 55 y falló
+    1: la matriz de permisos (`tests/test_api/test_matriz_permisos.py`). Esa prueba
+    pide que toda ruta que cambia datos tenga su decisión escrita, y
+    `POST /uso/pantalla` no la tenía.
+  - **El arreglo:** la ruta va en el cajón «servicio propio», como el contador de los
+    atajos de texto. La usan todos los roles, también consulta, y solo suma uno a la
+    cuenta de su rol.
+  - **Después:** se volvió a correr completa antes del PR.
 
 **Lo que se vio de paso.**
 - **El orden de las etapas.** El 04-11 (G-45) Yesid dijo que su día empieza por las
