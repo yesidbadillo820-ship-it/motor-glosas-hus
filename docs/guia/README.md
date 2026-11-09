@@ -1,0 +1,42 @@
+# Las capturas de la guía de uso
+
+Aquí están las imágenes de `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (carpeta `img/`).
+Se tomaron el 09-11-2026 de **una copia del motor con datos ficticios**, nunca del
+motor del PC.
+
+## Cómo se tomaron
+
+1. Se arrancó el motor en local, con una base SQLite nueva y una `SECRET_KEY` de
+   prueba. Se usó `uvicorn app.main:app` con `DATABASE_URL` apuntando a esa base.
+2. Se sembraron:
+   - cuatro cuentas de prueba, una por rol, con correos `@ejemplo.test`;
+   - seis glosas inventadas: pacientes «PACIENTE FICTICIO n» y facturas
+     `HUS00009000nn`.
+3. **Antes de cualquier captura, en la base de prueba:**
+   - las cuentas que el motor crea solo al arrancar (`USUARIOS_CORPORATIVOS` en
+     `app/main.py`) son las cuentas reales del equipo, con nombre y correo. Se
+     cambiaron por «Gestor ficticio NN» y `gestorNN@ejemplo.test`.
+   - los números de la tabla `contratos` se cambiaron por `CONTRATO-EJEMPLO-NNN`.
+4. Con Playwright se entró como administración y se abrió cada pantalla, con
+   `?festivo=off` para que no saliera el tema de temporada. La ventana era de
+   1366 × 820 y la escala 1,25.
+5. Para «Subir Excel» se usó un libro de Cartera ficticio, armado con las mismas
+   funciones de `tests/test_services/test_entrada_unica.py`.
+6. Para el resultado de «Analizar glosa» se analizó una glosa ratificada ficticia,
+   que se responde con el texto fijo, sin IA.
+7. Las imágenes se redujeron a 1366 px de ancho y 128 colores.
+
+## Lo que se tapó o se dejó fuera
+
+- **En `10-analizar-resultado.png` se tapó el contrato.** El número y la tarifa del
+  contrato salen de los archivos de datos del código, no de la base.
+- **Estas pantallas van en la guía solo con texto:**
+
+  | Pantalla | Por qué |
+  |---|---|
+  | Contratos y tarifas, Malla contractual y Radicación ante entidades | Muestran contratos reales, una ruta del servidor y enlaces a los portales. |
+  | Soportes y Mis glosas | Traen una ruta del servidor o un nombre real escritos en la propia pantalla. |
+  | Diagnóstico y Radicar en portales | En la copia de prueba salen en rojo por falta de claves, y en el PC no. |
+
+Si se vuelven a tomar las capturas, se repiten los pasos 3 y 7, y se revisa cada
+imagen antes de subirla.

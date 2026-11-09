@@ -21,6 +21,15 @@ Aquí está lo necesario para volver a armar
   ```
 
   Después se sube el `.docx` nuevo junto con el `.md`.
+- **El mismo programa arma la guía de uso** (`docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`, con
+  sus capturas de `docs/guia/img/`):
+
+  ```
+  python docs/exposicion/md_a_docx_sinac.py --md docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md --salida docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.docx
+  ```
+
+  Las imágenes de un `.md` se ponen con la forma de siempre, `![pie de figura](ruta)`,
+  con la ruta relativa al `.md`.
 - **Si cambió un dibujo**:
   1. se edita `diagramas.html`;
   2. se corre `node docs/exposicion/dibujar_diagramas.js`;
@@ -44,6 +53,10 @@ bloque no se ponen en el Word, porque ahí el dibujo sí se ve.
 `GUION_DIAPOSITIVAS_GAMMA.md` es un guion de 10 diapositivas, sacado de la
 exposición sin agregar nada, listo para pegar en Gamma (gamma.app). Se pidió el
 09-11-2026: «como usar este word en gamma para que me haga unas diapositivas».
+
+**Hay otro guion para directivos:** `GUION_DIAPOSITIVAS_GAMMA_DIRECTIVOS.md`, con 20
+diapositivas. Se usa igual. En el plan gratis de Gamma se pega en dos tandas: de la 1
+a la 10 y de la 11 a la 20.
 
 **Por qué el guion y no el Word entero.** Gamma resume y reescribe lo que le
 llega. Con 140 hojas, sobre todo en el plan gratis (unas 10 diapositivas por vez),
