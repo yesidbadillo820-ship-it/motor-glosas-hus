@@ -3870,6 +3870,42 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - **Quitar una marca no la borra:** queda quién, cuándo y por qué. Una
     factura tiene una sola marca viva a la vez.
   - **No se envía nada,** ni a la entidad ni por correo (RF-10).
+- **RF-13 · Dos apartados que funcionen; el de facturas, completo y con robots.**
+  Yesid, 09-11-2026, en la prueba y error del menú, pantalla por pantalla.
+  - Sus palabras: «yo pedi que hicieramos dos apartados funcionales uno que fuera
+    radicar entidades las glosas y otro que sea radicar los servicios».
+  - Sobre las carpetas de `\\Prime\radicacion_2026` (las de RF-03): «estas
+    carpetas contienen los soportes que se envian a las entidades como la
+    evidencias de lo que se subio y eso es lo que yo quiero que el motro me revise
+    estas rutas me diga si ya todo esta radicado si todo tiene su soporte de que
+    se subio a la plataforma».
+  - Lo que pide, en tres pasos, con sus palabras:
+    1. «el motor revisa las carpetas que ellas tienen ejemplo
+       "\\Prime\radicacion_2026\11. NOVIEMBRE 2026 - SOPORTES
+       RADICACION\ALIANZA MEDELLIN\KARIN\ENV-237885-OK-C"»;
+    2. «revisa todos los soportes que esten bien tipificados que vayan todos los
+       archivos como lo piden las EPS»;
+    3. «arme la estrutura entre a las plataformas y se radique estas facturas pero
+       usando el motor como un tercero para llevar un buen registro de todo».
+  - **Cambia RF-10 en el paso 3.** El 04-11 había dicho «El radicador a mano por
+    ahora, que el motor arme la lista». Ahora pide que el motor entre a las
+    plataformas.
+  - **Siguen valiendo las reglas de siempre:**
+    - antes de un cargue, el piloto de una factura (RF-04: la factura falsa);
+    - el robot corre solo con su orden.
+  - Sobre «Subir Excel»: «ese boton de EXCEL sigo sin entender que es lo que
+    realmente hace y que sea funcional solo lo veo que hace lo mismo que hacen
+    otros botones hay mismo».
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **ir por pasos, y probar cada uno antes del siguiente:**
+      1. ver una carpeta de envío real;
+      2. la lista de lo que pide cada EPS;
+      3. un solo lugar del menú para radicar facturas;
+      4. el primer robot, con una sola entidad y la factura falsa.
+    - **Juntar las pestañas de «Subir Excel»:** «Libro de Cartera» y
+      «Recepción» se vuelven un solo «Recibir glosas» (revisar y meter a la
+      bandeja). «Importación masiva» sale si los datos dicen que nadie la usa.
+  *(09-11-2026 · chat de ese día · `bitacora/2026-11-09_1615_radicar-facturas-lo-que-pidio-el-09-11.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
