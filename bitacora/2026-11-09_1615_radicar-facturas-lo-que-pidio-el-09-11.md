@@ -75,10 +75,57 @@ palabras:
 - **Lo propuso Claude:** aprender lo que pide cada EPS de lo que las radicadoras
   de verdad le mandan, envío por envío. No hay que pedirle nada más a Yesid.
 
+**Lo que trae el envío del ejemplo** (`listado_ENV-237885.txt`, que Yesid subió al
+chat; ALIANZA MEDELLIN, KARIN, noviembre):
+- **Una sola factura:** HUS576677.
+- **Suelto en la carpeta del envío:** `Certificado_Carga_Soporte_20261105161338782_900006037.pdf`
+  (236 KB, 05-11-2026, 4:14 p. m.). Es el certificado de la plataforma: el nombre
+  lleva la fecha y la hora de la carga y el NIT del hospital. Es la evidencia.
+- **En la carpeta de la factura:**
+  - 11 soportes, todos con el nombre de la norma (`TIPO_900006037_HUS576677`):
+    FEV, HEV, EPI, PDX, DQX, RAN, HAU, HAM, OPF, CRC y PDE. CRC y PDE van en
+    `.PDF` con mayúscula, que el informe cuenta como observación menor;
+  - `HUS576677.zip` (6,3 MB, 05-11, 4:13 p. m.): el paquete que se subió, un minuto
+    antes del certificado.
+- **No se ven sueltos el XML, el RIPS ni el CUV.** Deben de ir dentro del ZIP. El
+  informe de Y: ya mira dentro de los ZIP, sin abrirlos
+  (`informe_radicacion_y.py`, cerca de la línea 662).
+- **Las fechas:** los soportes se guardaron el 15 y el 22 de octubre. El ZIP y el
+  certificado son del 5 de noviembre.
+
+**Lo que se encontró en el código:** hoy el motor no ve ese certificado. El índice
+nocturno (`soportes_autodiscovery_service.py`, `rebuild`) solo guarda dos clases de
+archivo:
+- los que llevan el número de la factura en el nombre;
+- unos pocos compartidos (FURIPS, XML, ResultadosMSPS), y solo si están en la misma
+  carpeta que las facturas.
+
+El certificado no lleva número y está en la carpeta del envío. Por eso hoy el motor
+no puede decir «con evidencia» o «sin evidencia».
+
+**La regla que se propone medir** (RF-13, con las palabras de Yesid). Un envío
+tiene evidencia si trae alguno de estos:
+- una imagen sin el número de la factura;
+- un PDF que no lleve el número de la factura ni empiece con el código de un
+  soporte (FEV, HEV…).
+
+Las imágenes con el número de la factura se cuentan aparte, porque pueden ser un
+pantallazo o un soporte escaneado.
+
+**Lo que no cuadra (de paso):** dos partes del motor dicen distinto qué es el PDE.
+- `informe_radicacion_y.py` lo trae de la norma (Anexo 2, hojas 16-17): «Evidencia
+  del envío del trámite respectivo».
+- `tools/radicar_facturacion.py`, de junio, dice «Resultado de procedimientos /
+  evolución».
+- Manda la norma. El de junio se corrige cuando se toque esa herramienta.
+
 #### PENDIENTE
 
-- **De Yesid:** subir al chat el archivo `listado_ENV-237885.txt`, o pegar lo que
-  tiene.
+- **De Yesid:** correr la medición de noviembre, que es un comando de solo
+  lectura (puede tardar unos minutos), y subir al chat el archivo que deja,
+  `D:\USUARIO CARTERA\Documents\SIIFA\evidencia_radicacion_NOVIEMBRE.txt`. El script
+  está en la respuesta del chat del 09-11. Se probó aquí con un árbol de carpetas
+  inventado que copia la forma real.
 - **Más adelante, cuando se llegue ahí:**
   - con cuál entidad empieza el primer robot;
   - si las pestañas de «Subir Excel» se juntan en un solo «Recibir glosas».
