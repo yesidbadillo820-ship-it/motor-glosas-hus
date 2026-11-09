@@ -692,6 +692,11 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - **Hacer lo mismo con otra factura** que falte en la hoja. Mientras él no
       lo confirme (P-172), vale lo de arriba: la hoja se pide en una línea, y
       la BD se ofrece como en el LOTE 03.
+    - **La BD de octubre.** Para el paquete del 09-11 dio la ruta: «EN ESTA
+      RUTA SE ENCUENTRAN LOS SERVICIOS PRESATDOS "\\Prime\servidor_cartera_glosas\SERVIDOR
+      GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\DB GLOSAS Y RADICACION
+      OCT 2026.xlsx"». Se lee con `tools\sacar_de_bd_radicacion.py`, que solo
+      lee. *(09-11-2026 · chat)*
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
       revisión en contra lo corrigió el mismo día, porque la recepción del
@@ -900,6 +905,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
   calidad que las médicas no han contestado está en P-10. → *Sin preguntar:* si
   se usa el bot, volver a meter la calidad antes de entregar. *(18-09-2026 ·
   resumen del chat L2; `docs/ENTREGA_MODULO_COOSALUD.md:181`)*
+  - *09-11-2026.* Lo repitió así: «porque ve cosas de calidad y me las estas
+    dejando por fuera desde el archivo de objecciones de recepcion… LA
+    RESPUESTA PARA SUBIR EL MASIVO A DGH QUE ES LO QUE ENVIAMOS A EL ING ES LO
+    UNICO QUE NO LLEVABA RESPUESTA MEDICA A MENOS QUE FUERAN EXTEMPORANEAS ESAS
+    SI SE SUBIA LA RESPUESTA DE UNA VEZ EN EL MASIVO YA QUE ES LA MISMA
+    RESPUESTA PARA TODOS». O sea:
+    - la calidad va siempre en el OBJECIONES de recepción, con su concepto CL;
+    - en el MASIVO, la calidad a tiempo va sin respuesta médica;
+    - la calidad extemporánea va con RE9502 y la plantilla de extemporaneidad.
+
+    Es lo que ya hace el bot. En el paquete del 09-11, las 261 glosas de
+    calidad (260 servicios, 72 facturas) están en el OBJECIONES. El aviso de la
+    consola que decía «quedan sin código ni observación» era solo de la planilla
+    de VCO, y ahora lo dice. *(`bitacora/2026-11-09_1431_coosalud-paquete-…`)*
 - **CO-30 · Correo para el Ing. Nelson.**
   - Asunto: «Cargue masivo trámite de objeciones - `<ENTIDAD>`».
   - Saludo: «Buen día Ing. Nelson».
@@ -3988,6 +4007,9 @@ aquí y pasa a su frente.
   presenta la propuesta con una respuesta de pertinencia nuestra para que él
   decida. *(18 y 22-09-2026 · resumen del chat L2; `BITACORA.md:24578-24584` ·
   decide Yesid)*
+  *09-11-2026:* dijo que en el MASIVO la calidad a tiempo no lleva respuesta
+  médica, y la extemporánea va con RE9502 (CO-29). Eso responde el primer punto.
+  Sigue abierto el segundo: las 7 mixtas del 22-09.
 - **P-11 · GI de las 58 facturas cerradas en VCO el 07-10.** Falta decidir:
   - el número para las 43 que no estaban en su tabla del 30-09;
   - cómo ponerles el GI sin perder el PDF GI-33-5531-2026.pdf del Dispensario

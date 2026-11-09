@@ -3034,9 +3034,12 @@ def main(argv: list[str] | None = None) -> int:
                 medicas = {t: n for t, n in res_rta["sin_texto"].items() if t == "CALIDAD"}
                 cartera = {t: n for t, n in res_rta["sin_texto"].items() if t != "CALIDAD"}
                 if medicas:
+                    # 09-11-2026: Yesid leyó este aviso como si la calidad quedara
+                    # fuera del OBJECIONES de recepción. Es solo de la planilla de VCO.
                     logger.warning(
-                        "  Glosas A TIEMPO que responde AUDITORÍA MÉDICA (quedan sin "
-                        "código ni observación, las diligencian las doctoras): %s",
+                        "  Glosas de CALIDAD A TIEMPO: %s. En la planilla de VCO quedan "
+                        "sin código ni observación, porque las diligencian las doctoras. "
+                        "En el OBJECIONES de DGH SÍ van, con su concepto CL.",
                         " · ".join(f"{t}: {n}" for t, n in medicas.items()),
                     )
                 if cartera:

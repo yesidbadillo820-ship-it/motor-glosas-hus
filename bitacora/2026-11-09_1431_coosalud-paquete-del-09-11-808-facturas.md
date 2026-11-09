@@ -66,11 +66,38 @@ trabajara de otra forma». Nadie cambió la forma de trabajar.
   - los OBJECIONES esperan la base de DGH (CO-16, desde el 22-09, por los
     1.124 renglones que DGH rechazó).
 
+**¿La calidad queda por fuera del OBJECIONES? (09-11, noche).** Yesid lo
+preguntó molesto: «porque ve cosas de calidad y me las estas dejando por
+fuera desde el archivo de objecciones de recepcion». Se comprobó en los
+OBJECIONES que armó el consolidado, y **no queda por fuera**:
+- las 261 glosas de CALIDAD (260 servicios, $98.837.925) van con concepto CL;
+- 72 facturas salen MIXTA (71) o MEDICA (1);
+- NO_INCLUIDOS = 0.
+
+Lo confundía el aviso de la consola «Glosas A TIEMPO que responde AUDITORÍA
+MÉDICA (quedan sin código ni observación…)». Ese aviso salía justo debajo de
+«generando OBJECIONES», pero era de la planilla de VCO. Ahora dice: «En la
+planilla de VCO quedan sin código ni observación… En el OBJECIONES de DGH SÍ
+van, con su concepto CL». Lo que dijo del MASIVO se anotó en CO-29 y responde
+el primer punto de P-10: la calidad a tiempo va sin respuesta médica, y la
+extemporánea con RE9502.
+
+**La BD de octubre.** Para la radicación dio la ruta
+`\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR
+CARPETA)\DB GLOSAS Y RADICACION OCT 2026.xlsx`. Desde la nube no se ve.
+- Se le mandó `sacar_de_bd_radicacion.py`, que saca a un CSV los renglones de
+  las 808 facturas.
+- Ahora el script vive en `tools/`, con sus pruebas: la del 19-10 se perdió
+  con el contenedor.
+- Ya no toma «Valor Factura» como número de factura, y dice en cada renglón si
+  la columna FACTURA es la misma factura.
+
 #### PENDIENTE
 
-- La hoja GLOSAS_Y_DEVOLUCIONES de esta recepción. Con ella salen la planilla
-  de VCO, las listas de 4 ventanas, el piloto, los SOPORTES y el Excel de
-  CALIDAD.
+- El CSV de la BD de octubre (`BD_RADICACION_808.csv`). Con él salen la
+  radicación del hospital, la planilla de VCO, las listas de 4 ventanas, el
+  piloto, los SOPORTES y el Excel de CALIDAD. Si la BD no trae la fecha de
+  recepción de estas glosas, hay que tomar una y anotarla (P-172).
 - La base de DGH de las 799 que faltan: bajar de DGH el reporte SERVICIOS
   FACTURADOS de COOSALUD (el mismo del DGReport del 15-09, con
   SLNSERPRO_SERVICIO), con las facturas del 03-09 al 02-10-2026. Después hay
@@ -81,3 +108,18 @@ trabajara de otra forma». Nadie cambió la forma de trabajar.
 
 - Apenas llegue la hoja: correr el consolidado con `--glosas-y-devoluciones` y
   entregar la planilla de VCO primero, porque 488 facturas vencen el 10-11.
+
+#### CHANGELOG
+
+- `tools/consolidar_coosalud.py`: el aviso de CALIDAD a tiempo dice que es de
+  la planilla de VCO y que en el OBJECIONES sí van.
+- `tools/sacar_de_bd_radicacion.py`, nuevo en el repositorio:
+  - lee `--lista` (TXT) en vez de las facturas escritas en el código;
+  - no toma «Valor Factura», «Fecha Factura» ni «Total Factura» como número;
+  - marca FACTURA_EN_SU_COLUMNA en cada renglón y dice cuáles no aparecen.
+- `tests/test_tools/test_sacar_de_bd_radicacion.py`: 4 pruebas, entre ellas la
+  trampa de la HUS520200 con un renglón de $520.200.
+- `docs/DECISIONES_DEL_AUDITOR.md`:
+  - CO-29: lo que dijo el 09-11 de la calidad en el OBJECIONES y en el MASIVO;
+  - P-10: el primer punto, respondido;
+  - CO-04: la ruta de la BD de octubre.
