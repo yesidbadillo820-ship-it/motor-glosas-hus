@@ -72,6 +72,26 @@ en el capítulo 5 y en los riesgos del capítulo 11.
 pudieron dibujar aquí, porque no se permitió bajar la librería de internet. GitHub
 los dibuja, y los dos principales llevan además su versión en texto.
 
+**La versión en Word (09-11).** Yesid la pidió «para presentarlo»:
+`docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.docx`.
+- Va con el membrete de SINAC (habilidad oficios-sinac, plantilla sin tocar) y en
+  Bookman Old Style: 11 puntos el texto y 10 las tablas.
+- Trae el índice con enlaces a cada capítulo. Los títulos aparecen en el panel de
+  navegación de Word.
+- Las tablas repiten su encabezado en cada hoja.
+- Lleva seis figuras dibujadas aparte, con un HTML propio y sin bajar nada de
+  internet:
+  - los tres diagramas Mermaid; el recorrido de una factura va partido en dos, para
+    que la letra se lea en hoja carta;
+  - los dos dibujos en texto que no caben a lo ancho de la hoja: la integración en
+    el hospital y cómo se lanza un bot.
+- No repite la versión en texto de los dibujos, porque en Word el dibujo sí se ve.
+- Se revisó pasándolo a PDF con LibreOffice: 142 hojas, el membrete sin tapar y cada
+  figura con su pie en la misma hoja. Aquí no hay Bookman Old Style, así que en Word
+  saldrán algunas hojas más.
+- Las piezas para volver a generarlo están en `docs/exposicion/`: el programa, el
+  dibujo de las figuras y las imágenes.
+
 #### PENDIENTE
 
 - **De Yesid:** leer el documento y decir qué no corresponde con la operación real. Se
@@ -86,8 +106,13 @@ los dibuja, y los dos principales llevan además su versión en texto.
 
 #### LO QUE SIGUE
 
-- Si Yesid lo quiere en Word para presentarlo: `python tools/md_a_word.py` sobre el
-  documento. Los diagramas Mermaid salen como texto; los de texto se ven igual.
+- **Abrir el Word en el PC** y mirar que la letra y las figuras se vean bien. Si se
+  necesita en PDF, se saca desde Word con «Guardar como PDF», para que conserve la
+  letra Bookman.
+- **Si cambia el .md:** se corre `python docs/exposicion/md_a_docx_sinac.py` y se sube
+  el .docx nuevo junto con el .md.
+- **Si cambia un dibujo:** se edita `docs/exposicion/diagramas.html` y se corre
+  `node docs/exposicion/dibujar_diagramas.js`.
 - Actualizar las cifras y las marcas de madurez cuando:
   - se corra una batería calificada a mano;
   - se pruebe en el PC lo del 06-11.
@@ -95,4 +120,11 @@ los dibuja, y los dos principales llevan además su versión en texto.
 #### CHANGELOG
 
 - **Nuevo:** `docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.md`.
-- No se tocó código, pruebas ni configuración.
+- **Nuevo:** `docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.docx`, la versión en Word.
+- **Nuevo:** `docs/exposicion/`, con lo necesario para volver a generar el Word:
+  - `md_a_docx_sinac.py`: arma el Word sobre la plantilla, solo con la biblioteca
+    estándar de Python;
+  - `diagramas.html` y `dibujar_diagramas.js`: las figuras, que se sacan con
+    Playwright;
+  - `img/`: las seis figuras en PNG, reducidas a 96 colores (427 KB).
+- No se tocó la lógica del motor, sus pruebas ni la configuración.
