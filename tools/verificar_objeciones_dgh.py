@@ -82,6 +82,7 @@ except ImportError:  # pragma: no cover
 
 # El formato de las 16 columnas y los lectores de la base y de los pesos son los
 # del consolidado (una sola definición); la revisión de las reglas es propia.
+from _cruce_dgh import con_codigo_slnserpro  # noqa: E402
 from consolidar_coosalud import (  # noqa: E402
     COLS_OBJECIONES,
     ESPACIO_DURO,
@@ -172,7 +173,7 @@ def indice_desde_base(path: Path, rechazados: set[tuple[str, str]] | None = None
     rechazados = rechazados or set()
     con_espacio_duro: set[tuple[str, str]] = set()
     it = _iterar_base(Path(path))
-    enc = [str(h or "").strip().upper() for h in next(it, [])]
+    enc = con_codigo_slnserpro([str(h or "").strip().upper() for h in next(it, [])])
     pos = {h: i for i, h in enumerate(enc)}
     faltan = [c for c in ("FACTURA", "SLNSERPRO_SERVICIO", "VR_SERVICIO") if c not in pos]
     if faltan:

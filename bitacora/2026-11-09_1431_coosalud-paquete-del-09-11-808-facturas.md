@@ -149,6 +149,23 @@ es el archivo para subir a DGH y pidió guardar todo en
 - Todo se le entregó en un solo ZIP, `ENTREGA COMPLETA COOSALUD 09-11-2026.zip`,
   con los dos LEEME apuntando a esa carpeta.
 
+**«Entrégueme todo completo» (09-11, noche).** Yesid se molestó porque el
+OBJECIONES traía 9 de 808 facturas: «YA DESDE AHORA EN ADELANTE SI LE PIDO ALGO
+ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO». Quedó en G-27.
+- Para completar las 799 con lo que ya había en el PC, se miró el archivo
+  «10-OCTUBRE__23 … SERVICIOS FACTURADOS DGH». Trae el código de DGH, pero en
+  una columna llamada «SERVICIOS DGH». Sus 3.686 facturas son de otras
+  entidades: de las 808 no trae ninguna, aunque 677 caen en el mismo rango de
+  números.
+- La BD de octubre que señaló en Z: es la misma que ya se leyó por `\\Prime`.
+  Sus 4 hojas son por factura: no traen los servicios con su código.
+- Se arregló algo que habría vuelto a frenar el trabajo. Las tres herramientas
+  de COOSALUD (el buscador de bases, el consolidado y el verificador) solo
+  aceptaban la columna «SLNSERPRO_SERVICIO». Si Yesid baja de DGH el reporte
+  con la columna «SERVICIOS DGH», lo habrían rechazado. Ahora usan la misma
+  lista de nombres del motor común (`_cruce_dgh.py`). Se probó con el archivo
+  real: lo reconoce y lo entrega con SLNSERPRO_SERVICIO.
+
 #### PENDIENTE
 
 - Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
@@ -192,4 +209,11 @@ es el archivo para subir a DGH y pidió guardar todo en
   - CO-29: lo que dijo el 09-11 de la calidad en el OBJECIONES y en el MASIVO;
   - P-10: el primer punto, respondido;
   - CO-04: la ruta de la BD de octubre y la decisión «Fecha de cada glosa»;
-  - P-172: respondida en lo principal.
+  - P-172: respondida en lo principal;
+  - G-27: lo que dijo el 09-11 de entregar todo completo.
+- `tools/_cruce_dgh.py`: `con_codigo_slnserpro()`, que le pone el nombre
+  SLNSERPRO_SERVICIO a la columna del código, venga con el nombre que venga.
+  La usan `filtrar_base_dgh.py`, `consolidar_coosalud.cargar_base_dgh()` y
+  `verificar_objeciones_dgh.indice_desde_base()`.
+- `tests/test_tools/test_base_dgh_con_servicios_dgh.py`: 4 pruebas con el
+  encabezado real. Con el código anterior fallan las 4.
