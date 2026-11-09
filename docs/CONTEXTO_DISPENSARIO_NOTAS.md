@@ -274,9 +274,16 @@ y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
   la validación, se lee el último ResultadosDoker de cada nota (con `$d` =
   la carpeta del acta y `910` = su número):
 
-      Import-Csv "$d\NOTAS\reporte_notas_acta_910.csv" | ForEach-Object { $n = $_.nota_electronica; $f = $_.factura; $j = Get-ChildItem $_.carpeta_share -Recurse -Filter "ResultadosDoker_*.json" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1; if (-not $j) { "$f  nota $n  SIN VALIDACION EN EL SHARE" } else { $r = Get-Content $j.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if ($r.ResultState) { "$f  nota $n  VALIDADA (CUV OK)" } else { "$f  nota $n  RECHAZADA  ($($j.LastWriteTime))"; $r.ResultadosValidacion | Where-Object Clase -eq 'RECHAZADO' | ForEach-Object { "    $($_.Codigo): $($_.Observaciones)" } } } }
+      Import-Csv "$d\NOTAS\reporte_notas_acta_910.csv" | ForEach-Object { $n = $_.nota_electronica; $f = $_.factura; $j = Get-ChildItem $_.carpeta_share -Recurse -Filter "ResultadosDoker_*.json" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if (-not $j) { "$f  nota $n  SIN VALIDACION EN EL SHARE" } else { $r = Get-Content $j.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; if ($r.ResultState) { "$f  nota $n  VALIDADA (CUV OK)" } else { "$f  nota $n  RECHAZADA  ($($j.LastWriteTime))"; $r.ResultadosValidacion | Where-Object Clase -eq 'RECHAZADO' | ForEach-Object { "    $($_.Codigo): $($_.Observaciones)" } } } }
 
   Se probó en el PC el 03-11-2026 con el acta 910.
+
+  **Ojo, 09-11-2026:** se ordena por la fecha del archivo, no por el nombre.
+  El nombre lleva la fecha DÍA-MES-AÑO (`…_051126…` es del 05-11-26), y por
+  nombre una validación del 30-10 queda «después» de una del 05-11. Así el
+  robot siguió leyendo el timeout del 30-10 cuando SISTEMAS ya las había
+  revalidado. Los robots ya escogen la más nueva por fecha
+  (`verificar_cuv_notas.la_validacion_mas_nueva`).
 - El cargue: el `reporte_carga_simed_<N>.csv` y el pantallazo de
   `<carpeta del acta>\EVIDENCIA`. Ojo con `buscar_gi_facturas.py`: el robot
   de respuestas de glosa toma el pantallazo con el mismo nombre

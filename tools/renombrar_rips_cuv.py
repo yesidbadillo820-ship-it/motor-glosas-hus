@@ -209,11 +209,30 @@ def nombre_rips(factura: str, opciones: Opciones) -> str:
     return f"{factura}.json"
 
 
+def _fecha_de_la_marca(marca: str) -> tuple[int, ...]:
+    """La marca del final va DÍA-MES-AÑO hora-min-seg milésimas
+    (`141026084742091` = 14-10-26 08:47:42). Se devuelve en orden año-mes-día
+    para poder compararla. Si no tiene esa forma, cuenta como la más vieja.
+
+    Es la misma regla de `verificar_cuv_notas.fecha_de_la_validacion`; está
+    repetida a propósito porque este bot se usa suelto, sin el repositorio, y
+    una prueba vigila que las dos digan lo mismo.
+    """
+    if len(marca) < 12 or not marca[:12].isdigit():
+        return (0,)
+    dd, mm, aa, hh, mi, ss = (int(marca[i : i + 2]) for i in range(0, 12, 2))
+    if not (1 <= dd <= 31 and 1 <= mm <= 12):
+        return (0,)
+    return (2000 + aa, mm, dd, hh, mi, ss, int(marca[12:] or 0))
+
+
 def _mas_nueva(archivos: list[tuple[Path, str]]) -> tuple[Path, str]:
-    """De varias validaciones de la misma factura, la del número más alto del
-    final, que es la más reciente. Se devuelve con su marca, para poder decir
-    en el informe cuál ganó."""
-    return max(archivos, key=lambda par: (int(par[1]), par[0].name))
+    """De varias validaciones de la misma factura, la más reciente por FECHA.
+    Se devuelve con su marca, para poder decir en el informe cuál ganó.
+
+    09-11-2026: antes comparaba el número tal cual, y como va día-mes-año, una
+    del 30-10 (`301026…`) le ganaba a una del 05-11 (`051126…`)."""
+    return max(archivos, key=lambda par: (_fecha_de_la_marca(par[1]), par[0].name))
 
 
 def planear(raiz: Path, opciones: Opciones) -> list[Fila]:
