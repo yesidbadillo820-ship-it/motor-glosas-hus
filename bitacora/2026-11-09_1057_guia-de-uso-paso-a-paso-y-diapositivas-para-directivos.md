@@ -102,11 +102,15 @@ membrete SINAC, `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.docx`.
 
 - **De Yesid:** leer la guía y decir qué no coincide con lo que ve en el PC. Se
   corrige ahí mismo.
-- **De Yesid: cerrar las 6 cuentas**, después de la fusión y del autodespliegue:
-  1. correr otra vez `venv\Scripts\python.exe tools\revisar_claves_iniciales.py`
-     desde `C:\motor-glosas\repo`, en sesión normal, para ver cuáles son;
-  2. a cada una, ponerle una clave nueva con **Pass**;
-  3. si la persona usa el motor, dársela en privado.
+- **De Yesid: cerrar las 6 cuentas.** Ya se sabe cuáles son: el 09-11, después de
+  fusionar el #1103, Yesid corrió la herramienta nueva en el PC. Las 6 son de gestor
+  (AUDITOR) y están activas; **ninguna es de administración**. Los correos no se
+  anotan aquí, para no publicar cuáles tienen la clave fácil: los da la herramienta.
+  Falta que él:
+  1. le ponga a cada una una clave nueva con **Pass**, distinta para cada cuenta. Si
+     la persona usa el motor, se la da en privado y al entrar debe cambiarla. Si no la
+     usa, basta con la clave nueva sin entregarla;
+  2. vuelva a correr la herramienta, que debe decir «No hay nadie en riesgo».
 
   Qué cuentas quedan activas lo decide él.
 - El error `INTEL is not defined` de «Inteligencia» en la copia de prueba: mirar si

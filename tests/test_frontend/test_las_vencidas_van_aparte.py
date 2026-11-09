@@ -80,6 +80,14 @@ def test_inicio_ya_no_resta_las_vencidas_de_las_que_vencen():
     assert "vence hoy o ya se venció" not in INICIO
 
 
-def test_la_barra_de_la_izquierda_dice_vencidas():
-    cuerpo = BASE[BASE.index("V2.insigniasDe = function") :][:900]
-    assert "por_vencer.vencidas" in cuerpo and "' vencidas'" in cuerpo
+def test_el_numero_rojo_dice_lo_que_vence_pronto_y_las_vencidas_van_en_el_aviso():
+    """09-11-2026 (PN-26, «sigue con todas las demas implementaciones»): el
+    número rojo de la bandeja decía las vencidas, 4490 en el PC, y un número
+    que siempre marca miles deja de mirarse. Ahora cuenta las que vencen en 3
+    días hábiles o menos (las críticas de PN-24); las vencidas van en el aviso
+    del botón y en la pestaña «Vencimientos»."""
+    cuerpo = BASE[BASE.index("V2.insigniasDe = function") :][:1800]
+    assert "V2.insignia('sn-badge-bandeja', n ? n + ' por vencer' : '');" in cuerpo
+    assert "pv.vencidas" in cuerpo and "' ya vencidas'" in cuerpo
+    assert "boton.title =" in cuerpo and "pv.umbral_dias || 3" in cuerpo
+    assert "vencidas + (vencidas === 1 ? ' vencida' : ' vencidas') : n" not in cuerpo

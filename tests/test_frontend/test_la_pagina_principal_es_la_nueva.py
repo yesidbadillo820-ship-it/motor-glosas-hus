@@ -5,9 +5,11 @@ Yesid: «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL». Desde ese día:
 - los enlaces y marcadores viejos de la de siempre (/#analizar,
   /?tab=mis-glosas, /?responder=12) llegan a esa pantalla: desde el 30-10-2026
   (PN-18), dentro de la nueva (`test_una_sola_pagina.py`);
-- PN-04, «no queremos quitar botones»: todo lo del menú de la de siempre que
-  el menú nuevo no trae está en «Más herramientas», y cada quien ve lo mismo
-  que allá (coordinación, administración y el gestor).
+- PN-04, «no queremos quitar botones»: todo lo del menú de la de siempre está
+  en el menú nuevo, y cada quien ve lo mismo que allá (coordinación,
+  administración y el gestor). Hasta el 09-11-2026 lo que no iba arriba iba en
+  «Más herramientas»; desde ese día el menú va por etapas, en una sola lista
+  (PN-26).
 """
 
 from __future__ import annotations
@@ -36,19 +38,17 @@ def _menu_de_la_clasica() -> dict[str, str]:
     return salida
 
 
-def _mas_herramientas() -> dict[str, str]:
-    bloque = V2_BASE[V2_BASE.index("var MAS_HERRAMIENTAS = [") :]
+def _menu() -> dict[str, str]:
+    """{pantalla: renglón} de la lista MENU de v2-base.js: el menú entero, por
+    etapas (09-11-2026, PN-26)."""
+    bloque = V2_BASE[V2_BASE.index("var MENU = [") :]
     bloque = bloque[: bloque.index("];")]
     return {m.group(1): m.group(0) for m in re.finditer(r"\{ id: '([\w-]+)'[^}]*\}", bloque)}
 
 
 def _menu_de_v2() -> set[str]:
-    """Las pantallas que el menú nuevo ya trae, propias o con ↗."""
-    nav = V2_HTML[V2_HTML.index('<nav class="sn-lista">') :]
-    nav = nav[: nav.index("</nav>")]
-    propias = set(re.findall(r'data-pantalla="([\w-]+)"', nav))
-    fuera = set(re.findall(r'href="/clasica#([\w-]+)"', nav))
-    return propias | fuera | {"preauditoria"}
+    """Las pantallas que el menú nuevo trae, propias, en su marco o con ↗."""
+    return set(_menu())
 
 
 def test_la_raiz_es_la_nueva_y_la_de_siempre_queda_en_clasica():
@@ -74,13 +74,13 @@ def test_los_enlaces_viejos_llegan_a_su_pantalla():
 
 
 def test_ningun_boton_del_menu_de_siempre_se_pierde():
-    """PN-04: lo que el menú nuevo no trae está en «Más herramientas»."""
+    """PN-04: todo lo del menú de la de siempre está en el menú nuevo."""
     menu = _menu_de_la_clasica()
     escondidos = {p for p, a in menu.items() if "display:none" in a.replace(" ", "")}
     # «Inteligencia» se abre desde «Expediente» (PN-16), «Usuarios» es
     # «Configuración» y «Pre-auditoría de facturas» es «Pre-auditoría».
     ya_estan = _menu_de_v2() | {"inteligencia", "usuarios", "preauditoria"}
-    faltan = sorted(set(menu) - escondidos - ya_estan - set(_mas_herramientas()))
+    faltan = sorted(set(menu) - escondidos - ya_estan)
     assert not faltan, f"Estas pantallas de la de siempre no quedaron en /: {faltan}"
 
 
@@ -89,9 +89,13 @@ def test_cada_quien_ve_lo_mismo_que_en_la_de_siempre():
     lista = CLASICA[CLASICA.index("var AUDITOR_TABS_PERMITIDAS = {") :]
     lista = lista[: lista.index("};")]
     del_gestor = set(re.findall(r"'([\w-]+)':\s*true", lista))
-    for pantalla, renglon in _mas_herramientas().items():
+    for pantalla, renglon in _menu().items():
         if "propia: true" in renglon:
             continue  # una pantalla de la nueva (el Validador RIPS, PN-19), no de la de siempre
+        if "todos: true" in renglon:
+            # Las del menú de arriba de antes (PN-19, PN-20): las veían todos, y
+            # en el menú por etapas también (PN-26).
+            continue
         attrs = menu.get(pantalla, "")
         if "data-solo-admin" in attrs:
             assert "quien: 'admin'" in renglon, pantalla

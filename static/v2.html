@@ -150,24 +150,13 @@
       <div class="sn-norma" title="Los códigos de glosa y los plazos que usa el motor son los de la Resolución 2284 de 2023">
         <span>Res. 2284/2023 · vigente</span><span class="sn-norma-punto" aria-hidden="true"></span>
       </div>
-      <nav class="sn-lista">
-        <!-- 30-10-2026 (PN-19): arriba solo las del día a día. Validador RIPS,
-             Contratos y tarifas y Configuración están en «Más herramientas».
-             PN-20, el mismo día: Glosas ADRES y Normatividad suben al menú. -->
-        <a class="sn-item" href="#/inicio" data-pantalla="inicio"><span class="sn-ico" data-icono="inicio" aria-hidden="true"></span><span class="sn-item-label">Inicio</span></a>
-        <a class="sn-item" href="#/bandeja" data-pantalla="bandeja"><span class="sn-ico" data-icono="bandeja" aria-hidden="true"></span><span class="sn-item-label">Bandeja de glosas</span><span class="sn-badge sn-badge-rojo oculto" id="sn-badge-bandeja"></span></a>
-        <a class="sn-item" href="#/plazos" data-pantalla="plazos"><span class="sn-ico" data-icono="reloj" aria-hidden="true"></span><span class="sn-item-label">Radicación y plazos</span></a>
-        <a class="sn-item" href="#/radicar-facturas" data-pantalla="radicar-facturas"><span class="sn-ico" data-icono="enviar" aria-hidden="true"></span><span class="sn-item-label">Radicar facturas</span></a>
-        <a class="sn-item" href="#/analizar" data-pantalla="analizar"><span class="sn-ico" data-icono="analizar" aria-hidden="true"></span><span class="sn-item-label">Analizar glosa</span></a>
-        <a class="sn-item" href="#/glosas-adres" data-pantalla="glosas-adres"><span class="sn-ico" data-icono="escudo" aria-hidden="true"></span><span class="sn-item-label">Glosas ADRES</span></a>
-        <a class="sn-item" href="#/conciliacion" data-pantalla="conciliacion"><span class="sn-ico" data-icono="conciliaciones" aria-hidden="true"></span><span class="sn-item-label">Conciliaciones</span><span class="sn-badge sn-badge-azul oculto" id="sn-badge-conciliaciones"></span></a>
-        <a class="sn-item" href="#/objeciones-dgh" data-pantalla="objeciones-dgh"><span class="sn-ico" data-icono="objeciones" aria-hidden="true"></span><span class="sn-item-label">Objeciones DGH</span></a>
-        <a class="sn-item" href="/preauditoria" title="La pre-auditoría, en su página"><span class="sn-ico" data-icono="preauditoria" aria-hidden="true"></span><span class="sn-item-label">Pre-auditoría</span><span class="sn-fuera" aria-label="en su página">↗</span></a>
-        <a class="sn-item oculto" href="#/importar-recepcion" data-pantalla="importar-recepcion" id="sn-recepcion"><span class="sn-ico" data-icono="descargar" aria-hidden="true"></span><span class="sn-item-label">Importar recepción</span></a>
-        <a class="sn-item" href="#/consulta-normativa" data-pantalla="consulta-normativa"><span class="sn-ico" data-icono="normas" aria-hidden="true"></span><span class="sn-item-label">Normatividad (Res. 2284)</span></a>
-        <a class="sn-item" href="#/informes" data-pantalla="informes"><span class="sn-ico" data-icono="informes" aria-hidden="true"></span><span class="sn-item-label">Informes</span></a>
-        <!-- Lo de la página de siempre que este menú no trae (PN-04, PN-17): lo pinta v2-base.js. -->
-        <div class="sn-mas" id="sn-mas"></div>
+      <nav class="sn-lista" aria-label="Pantallas, por etapas del trabajo">
+        <!-- 09-11-2026 (PN-26): el menú va por las etapas del trabajo (recibir,
+             responder, enviar, cerrar, facturas nuevas, consultar e informes)
+             y lo pinta static/v2/v2-base.js (pintarMenu) con la lista MENU y
+             la regla de quién ve qué. Abajo, plegados, «Administración» y
+             «En prueba». Ya no hay «Más herramientas». -->
+        <div class="sn-mas oculto" id="sn-mas"></div>
       </nav>
       <div class="sn-pie">
         <div class="sn-pie-caja">
@@ -177,6 +166,10 @@
       </div>
     </aside>
 
+    <!-- 09-11-2026 (PN-26, fase 2): las pestañas de las pantallas que van
+         juntas (la bandeja con «Mis glosas», «Vencimientos» e «Historial»…).
+         Las pinta static/v2/v2-base.js (pintarPestanas); sin familia, no sale. -->
+    <nav class="v2-pestanas oculto" id="v2-pestanas" aria-label="Pantallas de esta sección"></nav>
     <main class="workspace" id="v2-pantalla" tabindex="-1">
       <div class="v2-cargando">Cargando…</div>
     </main>

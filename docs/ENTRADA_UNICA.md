@@ -6,7 +6,7 @@ IMPLEMENTAR.»
 
 ## Qué es
 
-Una pantalla de la página nueva, **«Subir Excel»** (`#/entrada`, en «Más herramientas»), donde se sube el
+Una pantalla de la página nueva, **«Subir Excel»** (`#/entrada`, en «1 · Recibir» del menú; antes en «Más herramientas»), donde se sube el
 libro **GLOSAS_Y_DEVOLUCIONES** que manda Cartera. El motor lo revisa solo y
 entrega:
 
@@ -19,7 +19,7 @@ entrega:
 - el reporte en Excel, con cada caso, su hoja y su fila;
 - el historial del proceso: quién subió qué, qué se hizo y quién autorizó.
 
-Los problemas quedan en el **«Buzón»** (`#/buzon`, en «Más herramientas», para la coordinación), el mismo
+Los problemas quedan en el **«Buzón»** (`#/buzon`, en «1 · Recibir», para la coordinación), el mismo
 buzón de sugerencias que ya existía. Ahí cada incidencia dice quién la arregla:
 
 | Categoría | Qué quiere decir |

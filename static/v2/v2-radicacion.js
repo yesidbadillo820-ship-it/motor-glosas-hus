@@ -49,8 +49,10 @@
   function mostrar(cont) {
     cont.innerHTML =
       V2.cabeza(
-        'Radicación ante entidades',
-        'Por entidad: lo que está listo para radicar, lo que vence primero y por dónde se radica. ' +
+        // 09-11-2026 (PN-26): antes «Radicación ante entidades». Son respuestas a
+        // glosas, no facturas nuevas: eso es «Radicar facturas nuevas».
+        'Radicar respuestas por entidad',
+        'Por entidad: las respuestas a glosas listas para radicar, la que vence primero y por dónde se radica. ' +
           'Esta pantalla no envía nada: arma el paquete y manda al libro de radicación lo que tiene robot.',
         '<a class="btn-secondary" href="#/plazos">Radicación y plazos</a>'
       ) +
@@ -163,5 +165,5 @@
       .then(function () { boton.disabled = false; });
   }
 
-  V2.pantalla('radicar-entidades', { titulo: 'Radicación ante entidades', mostrar: mostrar });
+  V2.pantalla('radicar-entidades', { titulo: 'Radicar respuestas por entidad', mostrar: mostrar });
 })();

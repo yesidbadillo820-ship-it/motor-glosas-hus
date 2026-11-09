@@ -404,6 +404,10 @@ Este capítulo recorre **todas** las funcionalidades, agrupadas en 14 familias.
 > nueva (`/v2`). «Más herramientas» es la lista de abajo del mismo menú. «Página de
 > siempre» son pantallas de la página anterior que la nueva muestra por dentro. El
 > capítulo 8 explica la navegación.
+>
+> *09-11-2026, después de escrita esta exposición:* el menú pasó a ir por etapas del
+> trabajo (PN-26) y ya no hay «Más herramientas». Cada pantalla está en su etapa o es
+> pestaña de otra. Dónde quedó cada una lo dice la guía de uso, capítulo 1.2.
 
 ### Familia A · Recibir y cargar la información
 
@@ -1614,6 +1618,13 @@ El motor se usa desde el navegador, como una página de internet. Hay tres puert
 **La regla para orientarse:** arriba, lo del día a día; abajo, lo de vez en cuando.
 Las pantallas con la marca «propia» son de la página nueva; las demás son de la
 página de siempre, mostradas dentro.
+
+> *09-11-2026, después de escrita esta exposición:* Yesid aprobó el menú por etapas
+> (PN-26). Va así: 1 · Recibir, 2 · Responder, 3 · Enviar, 4 · Cerrar, 5 · Facturas
+> nuevas, 6 · Consultar y 7 · Informes, y abajo, plegados, Administración y En prueba.
+> Las pantallas repetidas van como pestañas de una sola entrada. Los cuadros 8.2 y 8.3
+> describen el menú de antes; las pantallas son las mismas, y la guía de uso
+> (capítulo 1.2) dice dónde quedó cada una.
 
 ### 8.2 El menú de arriba (página nueva)
 

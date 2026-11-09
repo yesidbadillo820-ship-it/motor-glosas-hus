@@ -202,6 +202,9 @@
     izquierda: '<path d="m15 18-6-6 6-6"/>',
     derecha: '<path d="m9 18 6-6-6-6"/>',
     pausa: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+    // 09-11-2026 (PN-26): los dos grupos plegados del menú por etapas.
+    ajustes: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M2 14h4M10 8h4M18 16h4"/>',
+    matraz: '<path d="M10 2v7.31L4.2 19.5A1.7 1.7 0 0 0 5.7 22h12.6a1.7 1.7 0 0 0 1.5-2.5L14 9.31V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
   };
   function svgDe(nombre) {
     return (
@@ -526,12 +529,8 @@
     var def = pantallas[d.id];
     var cont = document.getElementById('v2-pantalla');
     if (!def || !cont) return;
-    document.querySelectorAll('#sidebar-nav .sn-item[data-pantalla]').forEach(function (a) {
-      var activo = a.getAttribute('data-pantalla') === d.id;
-      a.classList.toggle('active', activo);
-      if (activo) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
-    });
+    marcarEnElMenu(d.id);
+    V2.contarUso(d.id);
     document.title = def.titulo + ' — Motor de Glosas';
     cont.innerHTML = '';
     document.getElementById('sidebar-nav').classList.remove('abierto');
@@ -731,10 +730,8 @@
     ponerTexto('v2-usuario', sesion.nombre);
     ponerTexto('v2-iniciales', iniciales(sesion.nombre));
     ponerTexto('v2-rol', NOMBRE_ROL[sesion.rol] || sesion.rol || '');
-    // «Importar recepción» es de coordinación, como en la página de siempre.
-    var recepcion = document.getElementById('sn-recepcion');
-    if (recepcion) recepcion.classList.toggle('oculto', !V2.esCoordinacion());
-    paso('más herramientas', pintarMasHerramientas);
+    // El menú por etapas (PN-26), con lo que ve el rol de la sesión.
+    paso('menú', pintarMenu);
     if (!location.hash) history.replaceState(null, '', '#/inicio');
     paso('entidades', llenarEntidades);
     paso('pantalla', mostrarLaDeLaDireccion);
@@ -743,96 +740,323 @@
     });
   }
 
-  // ── «Más herramientas»: lo de la página de siempre que este menú no trae ──
-  // PN-04: «no queremos quitar botones o cosas que son importantes». Desde que
-  // esta es la página principal (PN-17), todo lo que el menú de la de siempre
-  // ofrece sigue a un clic. Desde el 30-10-2026 (PN-18) cada renglón abre su
-  // pantalla DENTRO de esta página (#/<pantalla>, v2-embebidas.js). Lo ve quien
-  // lo ve allá: «coord», coordinación y administración; «admin», solo
-  // administración; el gestor (AUDITOR), las que tienen `gestor` (las de
-  // AUDITOR_TABS_PERMITIDAS de static/index.html: una prueba vigila que
-  // coincidan). «Mi día» y «Mi desempeño», coordinación las abre desde
-  // «Expediente» (PN-16).
+  // ── El menú, por etapas del trabajo (09-11-2026, PN-26) ──────────────
+  // Yesid, con el menú en la mano: «siento que es muchas rutas muchas cosas y
+  // avaces llegan a confundir». Vio la maqueta del menú por etapas y dijo:
+  // «dale, arranca con la fase 1, me gusta y sigue con todas las demas
+  // implementaciones». Desde ese día el menú sigue el camino del trabajo
+  // (`ETAPAS`): recibir, responder, enviar, cerrar, facturas nuevas,
+  // consultar e informes. Abajo, plegados, «Administración» y «En prueba».
+  // Ya no hay «Más herramientas» (PN-17): cada pantalla está en su etapa.
   //
-  // 30-10-2026 (PN-19): Yesid, con el menú en la mano: «DEJAR ACA LAS MAS
-  // IMPORTANTES», y escogió las del día a día. Bajaron a este grupo Validador
-  // RIPS (pantalla propia de esta página: `propia`), Contratos y tarifas,
-  // Normatividad y Configuración; Importar recepción subió al menú.
-  // PN-20, el mismo día, con la foto de los dos botones: «ME GUSTARIA QUE
-  // ESTOS BOTONES ESTEN EN» el menú. Glosas ADRES y Normatividad (Res. 2284)
-  // subieron (static/v2.html); los dos los ve también el gestor.
-  var MAS_HERRAMIENTAS = [
-    // 06-11-2026: la entrada única y el buzón (static/v2/v2-entrada.js). Van aquí,
-    // primeros, y no en el menú de arriba: ese lo escogió Yesid (PN-19, G-45).
-    { id: 'entrada', t: 'Subir Excel', ico: 'excel', gestor: true, propia: true },
-    { id: 'buzon', t: 'Buzón', ico: 'buzon', quien: 'coord', propia: true },
-    { id: 'validador', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true },
-    { id: 'contratos', t: 'Contratos y tarifas', ico: 'contratos', gestor: true },
-    { id: 'usuarios', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
-    { id: 'mis-glosas', t: 'Mis glosas', ico: 'lista', gestor: true },
-    { id: 'historial', t: 'Historial', ico: 'archivo', gestor: true },
-    { id: 'vencimientos', t: 'Vencimientos', ico: 'alerta', gestor: true },
-    { id: 'mi-dia', t: 'Mi día', ico: 'calendario', gestor: true, enExpediente: true },
-    { id: 'mi-desempeno', t: 'Mi desempeño', ico: 'tendencia', gestor: true, enExpediente: true },
-    { id: 'expediente', t: 'Expediente', ico: 'buscar', quien: 'coord' },
-    { id: 'malla', t: 'Malla contractual', ico: 'malla', gestor: true },
-    { id: 'automatizacion', t: 'Automatización', ico: 'regenerar', gestor: true },
-    { id: 'radicar-entidades', t: 'Radicación ante entidades', ico: 'edificio', gestor: true, propia: true },
-    { id: 'radicar', t: 'Radicar en portales', ico: 'globo', gestor: true },
-    { id: 'mando', t: 'Mando ejecutivo', ico: 'tacometro', quien: 'coord' },
-    { id: 'dashboard', t: 'Tablero', ico: 'torta' },
-    { id: 'audit', t: 'Auditoría', ico: 'ojo' },
-    { id: 'pre-auditoria', t: 'Pre-auditoría concurrente', ico: 'pulso' },
-    { id: 'salud-total', t: 'Salud Total', ico: 'corazon', gestor: true },
-    { id: 'validador-adres', t: 'Validador ADRES', ico: 'insignia', gestor: true },
-    { id: 'soportes', t: 'Soportes', ico: 'clip', gestor: true },
-    { id: 'importacion-masiva', t: 'Importación masiva', ico: 'capas', gestor: true },
-    { id: 'papelera', t: 'Papelera', ico: 'papelera', gestor: true },
-    { id: 'admin-sugerencias', t: 'Sugerencias', ico: 'idea', quien: 'admin' },
-    { id: 'diagnostico', t: 'Diagnóstico', ico: 'llave', quien: 'admin' },
+  // No se borra ninguna pantalla (PN-04) y cada quien ve las mismas que antes.
+  // La regla es la de siempre (`veLaHerramienta`):
+  //   · `quien: 'admin'`: solo administración;
+  //   · `quien: 'coord'`: coordinación y administración;
+  //   · `todos`: todos los roles. Son las del menú de arriba de antes
+  //     (PN-19 y PN-20), que también veía el gestor;
+  //   · `gestor`: también el gestor (AUDITOR). Son las de
+  //     AUDITOR_TABS_PERMITIDAS de static/index.html, y una prueba vigila que
+  //     coincidan;
+  //   · sin marca: todos menos el gestor;
+  //   · `enExpediente`: coordinación las abre desde «Expediente» (PN-16).
+  // `propia`: es pantalla de esta página y no va al marco de la de siempre.
+  // `href`: se abre en su página (solo la pre-auditoría, PN-13).
+  // `prueba`: lleva la etiqueta «En prueba» (está hecha, pero no se ha probado
+  // en el PC con casos reales); `experimental`, la de «Experimental». Cuando
+  // se pruebe, basta con borrar la marca.
+  var MENU = [
+    { id: 'inicio', g: 'inicio', t: 'Inicio', ico: 'inicio', todos: true, propia: true },
+    { id: 'mi-dia', g: 'inicio', t: 'Mi día', ico: 'calendario', gestor: true, enExpediente: true },
+    { id: 'mi-desempeno', g: 'inicio', t: 'Mi desempeño', ico: 'tendencia', gestor: true, enExpediente: true },
+    // 06-11-2026: la entrada única y el buzón (static/v2/v2-entrada.js).
+    { id: 'entrada', g: 'recibir', t: 'Subir Excel', ico: 'excel', gestor: true, propia: true, prueba: true },
+    { id: 'importar-recepcion', g: 'recibir', t: 'Importar recepción', ico: 'descargar', quien: 'coord', propia: true },
+    { id: 'importacion-masiva', g: 'recibir', t: 'Importación masiva', ico: 'capas', gestor: true, prueba: true },
+    { id: 'buzon', g: 'recibir', t: 'Buzón', ico: 'buzon', quien: 'coord', propia: true, prueba: true },
+    { id: 'bandeja', g: 'responder', t: 'Bandeja de glosas', ico: 'bandeja', todos: true, propia: true },
+    { id: 'mis-glosas', g: 'responder', t: 'Mis glosas', ico: 'lista', gestor: true },
+    { id: 'vencimientos', g: 'responder', t: 'Vencimientos', ico: 'alerta', gestor: true },
+    { id: 'historial', g: 'responder', t: 'Historial', ico: 'archivo', gestor: true },
+    { id: 'analizar', g: 'responder', t: 'Analizar glosa', ico: 'analizar', todos: true },
+    { id: 'objeciones-dgh', g: 'enviar', t: 'Objeciones DGH', ico: 'objeciones', todos: true },
+    // Antes «Radicación ante entidades» y «Radicar en portales». Las dos llevan
+    // a la entidad las RESPUESTAS a glosas, no facturas nuevas: el nombre lo dice.
+    { id: 'radicar-entidades', g: 'enviar', t: 'Radicar respuestas por entidad', ico: 'edificio', gestor: true, propia: true, prueba: true },
+    { id: 'radicar', g: 'enviar', t: 'Radicar respuestas en portales', ico: 'globo', gestor: true },
+    { id: 'automatizacion', g: 'enviar', t: 'Automatización', ico: 'regenerar', gestor: true },
+    { id: 'glosas-adres', g: 'enviar', t: 'Glosas ADRES', ico: 'escudo', todos: true },
+    { id: 'conciliacion', g: 'cerrar', t: 'Conciliaciones', ico: 'conciliaciones', todos: true },
+    { id: 'plazos', g: 'cerrar', t: 'Radicación y plazos', ico: 'reloj', todos: true, propia: true },
+    { id: 'preauditoria', g: 'facturas', t: 'Pre-auditoría', ico: 'preauditoria', todos: true, propia: true, href: '/preauditoria' },
+    // Antes «Radicar facturas» (RF-10): las facturas nuevas, los servicios.
+    { id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas', ico: 'enviar', todos: true, propia: true, prueba: true },
+    { id: 'validador', g: 'facturas', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true, prueba: true },
+    { id: 'validador-adres', g: 'facturas', t: 'Validador ADRES', ico: 'insignia', gestor: true, prueba: true },
+    { id: 'consulta-normativa', g: 'consultar', t: 'Normatividad (Res. 2284)', ico: 'normas', todos: true, prueba: true },
+    { id: 'contratos', g: 'consultar', t: 'Contratos y tarifas', ico: 'contratos', gestor: true, prueba: true },
+    { id: 'malla', g: 'consultar', t: 'Malla contractual', ico: 'malla', gestor: true, prueba: true },
+    { id: 'soportes', g: 'consultar', t: 'Soportes', ico: 'clip', gestor: true },
+    { id: 'informes', g: 'informes', t: 'Informes', ico: 'informes', todos: true, propia: true, prueba: true },
+    { id: 'mando', g: 'informes', t: 'Mando ejecutivo', ico: 'tacometro', quien: 'coord', prueba: true },
+    { id: 'dashboard', g: 'informes', t: 'Tablero', ico: 'torta' },
+    { id: 'usuarios', g: 'admin', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
+    { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo' },
+    { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true },
+    { id: 'expediente', g: 'admin', t: 'Expediente', ico: 'buscar', quien: 'coord' },
+    { id: 'admin-sugerencias', g: 'admin', t: 'Sugerencias', ico: 'idea', quien: 'admin' },
+    { id: 'diagnostico', g: 'admin', t: 'Diagnóstico', ico: 'llave', quien: 'admin' },
+    // Antes «Pre-auditoría concurrente»: se confundía con «Pre-auditoría».
+    { id: 'pre-auditoria', g: 'prueba', t: 'Pre-auditoría antes de facturar', ico: 'pulso', experimental: true },
+    { id: 'salud-total', g: 'prueba', t: 'Salud Total', ico: 'corazon', gestor: true },
   ];
-  V2.MAS_HERRAMIENTAS = MAS_HERRAMIENTAS;
+  V2.MENU = MENU;
+  // Las etapas, en el orden del menú. Las `plegable` van abajo, en un grupo
+  // que se abre y se cierra (se recuerda en este navegador).
+  var ETAPAS = [
+    { id: 'inicio' },
+    { id: 'recibir', n: '1', t: 'Recibir' },
+    { id: 'responder', n: '2', t: 'Responder' },
+    { id: 'enviar', n: '3', t: 'Enviar' },
+    { id: 'cerrar', n: '4', t: 'Cerrar' },
+    { id: 'facturas', n: '5', t: 'Facturas nuevas' },
+    { id: 'consultar', n: '6', t: 'Consultar' },
+    { id: 'informes', n: '7', t: 'Informes' },
+    { id: 'admin', t: 'Administración', ico: 'ajustes', plegable: true },
+    { id: 'prueba', t: 'En prueba', ico: 'matraz', plegable: true },
+  ];
+  V2.ETAPAS = ETAPAS;
   function veLaHerramienta(h) {
     var coord = V2.esCoordinacion();
     if (h.quien === 'admin') return sesion.rol === 'SUPER_ADMIN';
     if (h.quien === 'coord') return coord;
     if (h.enExpediente && coord) return false;
-    if (sesion.rol === 'AUDITOR') return !!h.gestor;
+    if (sesion.rol === 'AUDITOR') return !!(h.gestor || h.todos);
     return true;
   }
   V2.veLaHerramienta = veLaHerramienta;
-  function pintarMasHerramientas() {
-    var caja = document.getElementById('sn-mas');
-    if (!caja) return;
-    var lista = MAS_HERRAMIENTAS.filter(veLaHerramienta);
-    caja.classList.toggle('oculto', !lista.length);
-    if (!lista.length) return;
-    var abierto = leer('v2_menu_mas') === '1';
-    caja.innerHTML =
-      '<button type="button" class="sn-item sn-mas-btn" id="sn-mas-btn" aria-expanded="' + abierto + '" aria-controls="sn-mas-lista" ' +
-      'title="Las demás pantallas del motor, aquí mismo">' +
-      '<span class="sn-ico" data-icono="mas_opciones" aria-hidden="true"></span><span class="sn-item-label">Más herramientas</span>' +
-      '<span class="sn-badge sn-badge-azul">' + lista.length + '</span><span class="sn-mas-flecha" aria-hidden="true">›</span></button>' +
-      '<div class="sn-mas-lista" id="sn-mas-lista"' + (abierto ? '' : ' hidden') + '>' +
-      lista
-        .map(function (h) {
-          return (
-            '<a class="sn-item sn-sub" href="#/' + V2.esc(h.id) + '" data-pantalla="' + V2.esc(h.id) + '" title="' + V2.esc(h.t) + '">' +
-            '<span class="sn-ico" data-icono="' + h.ico + '" aria-hidden="true"></span><span class="sn-item-label">' + V2.esc(h.t) + '</span></a>'
-          );
-        })
-        .join('') +
-      '</div>';
-    V2.pintarIconos(caja);
-    var boton = caja.querySelector('#sn-mas-btn');
-    boton.onclick = function () {
-      var lista2 = caja.querySelector('#sn-mas-lista');
-      var abrir = lista2.hidden;
-      lista2.hidden = !abrir;
-      boton.setAttribute('aria-expanded', String(abrir));
-      guardar('v2_menu_mas', abrir ? '1' : null);
-    };
+  V2.pantallaDelMenu = function (id) {
+    return MENU.filter(function (h) {
+      return h.id === id;
+    })[0] || null;
+  };
+
+  // ── Fase 2 (09-11-2026, PN-26): las que son lo mismo, juntas ──────────
+  // «Sigue con todas las demas implementaciones». Las pantallas que son lo
+  // mismo con otro filtro (la bandeja, «Mis glosas», «Vencimientos» e
+  // «Historial»), o que hacen el mismo trabajo por otro camino, van juntas:
+  // el menú muestra una sola entrada por familia (la primera que el rol ve) y,
+  // arriba de la pantalla, una fila de pestañas lleva a las demás. Las
+  // direcciones no cambian (#/mis-glosas sigue abriendo «Mis glosas»), ni
+  // quién ve cada una. Para volver a la fase 1 basta con poner `false` aquí.
+  var MENU_CON_PESTANAS = true;
+  // `t`: el nombre de la familia en el menú, si no es el de su primera
+  // pantalla. `pestanas`: el nombre de cada una en la fila, en el orden de `ids`.
+  var FAMILIAS = [
+    { ids: ['inicio', 'mi-dia', 'mi-desempeno'], pestanas: ['Inicio', 'Mi día', 'Mi desempeño'] },
+    { ids: ['entrada', 'importar-recepcion', 'importacion-masiva'], pestanas: ['Libro de Cartera', 'Recepción', 'Importación masiva'] },
+    { ids: ['bandeja', 'mis-glosas', 'vencimientos', 'historial'], pestanas: ['Bandeja', 'Mis glosas', 'Vencimientos', 'Historial'] },
+    {
+      t: 'Radicar respuestas a glosas',
+      ids: ['radicar', 'radicar-entidades', 'automatizacion'],
+      pestanas: ['Robots en portales', 'Por entidad', 'Centro de robots'],
+    },
+    { t: 'Validadores', ids: ['validador', 'validador-adres'], pestanas: ['RIPS', 'ADRES (FURIPS)'] },
+    { ids: ['contratos', 'malla'], pestanas: ['Contratos y tarifas', 'Malla contractual'] },
+    { ids: ['informes', 'mando', 'dashboard'], pestanas: ['Gestión', 'Mando ejecutivo', 'Tablero'] },
+  ];
+  V2.FAMILIAS = FAMILIAS;
+  function familiaDe(id) {
+    if (!MENU_CON_PESTANAS) return null;
+    for (var i = 0; i < FAMILIAS.length; i++) if (FAMILIAS[i].ids.indexOf(id) > -1) return FAMILIAS[i];
+    return null;
   }
+  function visiblesDe(familia) {
+    return familia.ids.filter(function (id) {
+      var h = V2.pantallaDelMenu(id);
+      return h && veLaHerramienta(h);
+    });
+  }
+  // La entrada del menú que lleva a esta pantalla: la primera de su familia
+  // que el rol ve (la misma pantalla, si no tiene familia).
+  function cabezaDe(id) {
+    var f = familiaDe(id);
+    var visibles = f ? visiblesDe(f) : [];
+    return visibles.length ? visibles[0] : id;
+  }
+  V2.cabezaDe = cabezaDe;
+
+  // Lo que la etapa muestra con el rol de la sesión: de cada familia, solo
+  // su primera pantalla, con el nombre de la familia.
+  function entradasDe(etapa) {
+    var salida = [];
+    MENU.forEach(function (h) {
+      if (h.g !== etapa || !veLaHerramienta(h) || cabezaDe(h.id) !== h.id) return;
+      var f = familiaDe(h.id);
+      if (!f || !f.t) {
+        salida.push(h);
+        return;
+      }
+      var copia = {};
+      Object.keys(h).forEach(function (k) {
+        copia[k] = h[k];
+      });
+      copia.t = f.t;
+      salida.push(copia);
+    });
+    return salida;
+  }
+
+  // La fila de pestañas de la pantalla abierta, si su familia tiene más de
+  // una pantalla que el rol ve. Va arriba de la pantalla, sea propia o de las
+  // de siempre (en su marco).
+  function pintarPestanas(id) {
+    var caja = document.getElementById('v2-pestanas');
+    if (!caja) return;
+    var f = familiaDe(id);
+    var visibles = f ? visiblesDe(f) : [];
+    if (visibles.length < 2 || visibles.indexOf(id) < 0) {
+      caja.classList.add('oculto');
+      caja.innerHTML = '';
+      return;
+    }
+    caja.setAttribute('aria-label', 'Pantallas de «' + (f.t || V2.pantallaDelMenu(visibles[0]).t) + '»');
+    caja.innerHTML = visibles
+      .map(function (pid) {
+        var h = V2.pantallaDelMenu(pid);
+        var nombre = f.pestanas[f.ids.indexOf(pid)] || h.t;
+        return (
+          '<a class="v2-pestana" href="#/' + V2.esc(pid) + '"' + (pid === id ? ' aria-current="page"' : '') + '>' +
+          V2.esc(nombre) + etiquetaDe(h) + '</a>'
+        );
+      })
+      .join('');
+    caja.classList.remove('oculto');
+  }
+  // Las cifras del menú: el número rojo de la bandeja y el azul de las mesas.
+  var INSIGNIAS = { bandeja: ['sn-badge-bandeja', 'rojo'], conciliacion: ['sn-badge-conciliaciones', 'azul'] };
+  function etiquetaDe(h) {
+    if (h.experimental) {
+      return '<span class="sn-etiqueta sn-etiqueta-experimental" title="Todavía no es para el trabajo diario">Experimental</span>';
+    }
+    if (h.prueba) {
+      return '<span class="sn-etiqueta" title="Está hecha, pero no se ha probado en el PC con casos reales">En prueba</span>';
+    }
+    return '';
+  }
+  V2.etiquetaDe = etiquetaDe;
+  function itemDelMenu(h, enGrupo) {
+    var ins = INSIGNIAS[h.id];
+    var cuerpo =
+      '<span class="sn-ico" data-icono="' + h.ico + '" aria-hidden="true"></span>' +
+      '<span class="sn-item-label">' + V2.esc(h.t) + '</span>' + etiquetaDe(h) +
+      (ins ? '<span class="sn-badge sn-badge-' + ins[1] + ' oculto" id="' + ins[0] + '"></span>' : '');
+    var clase = 'sn-item' + (enGrupo ? ' sn-sub' : '');
+    if (h.href) {
+      return (
+        '<a class="' + clase + '" href="' + V2.esc(h.href) + '" data-cuenta="' + V2.esc(h.id) + '" title="' + V2.esc(h.t) + ', en su página">' + cuerpo +
+        '<span class="sn-fuera" aria-label="en su página">↗</span></a>'
+      );
+    }
+    return (
+      '<a class="' + clase + '" href="#/' + V2.esc(h.id) + '" data-pantalla="' + V2.esc(h.id) + '" title="' + V2.esc(h.t) + '">' +
+      cuerpo + '</a>'
+    );
+  }
+  function pintarMenu() {
+    var nav = document.querySelector('#sidebar-nav .sn-lista');
+    if (!nav) return;
+    var arriba = '';
+    var abajo = '';
+    ETAPAS.forEach(function (e) {
+      var items = entradasDe(e.id);
+      if (!items.length) return;
+      if (e.plegable) {
+        var abierto = leer('v2_menu_' + e.id) === '1';
+        abajo +=
+          '<div class="sn-plegable" data-etapa="' + e.id + '">' +
+          '<button type="button" class="sn-item sn-mas-btn" id="sn-grupo-' + e.id + '-btn" aria-expanded="' + abierto + '" ' +
+          'aria-controls="sn-grupo-' + e.id + '" title="' + V2.esc(e.t) + ': ' + items.length + ' pantallas">' +
+          '<span class="sn-ico" data-icono="' + e.ico + '" aria-hidden="true"></span><span class="sn-item-label">' + V2.esc(e.t) + '</span>' +
+          '<span class="sn-badge sn-badge-azul">' + items.length + '</span><span class="sn-mas-flecha" aria-hidden="true">›</span></button>' +
+          '<div class="sn-mas-lista" id="sn-grupo-' + e.id + '"' + (abierto ? '' : ' hidden') + '>' +
+          items.map(function (h) {
+            return itemDelMenu(h, true);
+          }).join('') +
+          '</div></div>';
+        return;
+      }
+      arriba +=
+        '<div class="sn-etapa" data-etapa="' + e.id + '"' + (e.n ? ' role="group" aria-labelledby="sn-etapa-' + e.id + '"' : '') + '>' +
+        (e.n
+          ? '<div class="sn-etapa-titulo" id="sn-etapa-' + e.id + '"><span class="sn-etapa-n">' + e.n + '</span>' +
+            '<span aria-hidden="true">·</span><span>' + V2.esc(e.t) + '</span></div>'
+          : '') +
+        items.map(function (h) {
+          return itemDelMenu(h, false);
+        }).join('') +
+        '</div>';
+    });
+    nav.innerHTML = arriba + '<div class="sn-mas' + (abajo ? '' : ' oculto') + '" id="sn-mas">' + abajo + '</div>';
+    V2.pintarIconos(nav);
+    // La que abre en su página (la pre-auditoría) también cuenta en el uso.
+    Array.prototype.forEach.call(nav.querySelectorAll('[data-cuenta]'), function (a) {
+      a.addEventListener('click', function () {
+        V2.contarUso(a.getAttribute('data-cuenta'));
+      });
+    });
+    Array.prototype.forEach.call(nav.querySelectorAll('.sn-mas-btn'), function (boton) {
+      boton.onclick = function () {
+        var lista = document.getElementById(boton.getAttribute('aria-controls'));
+        var abrir = lista.hidden;
+        lista.hidden = !abrir;
+        boton.setAttribute('aria-expanded', String(abrir));
+        guardar('v2_menu_' + boton.parentNode.getAttribute('data-etapa'), abrir ? '1' : null);
+      };
+    });
+  }
+  // La pantalla abierta, marcada en el menú: si es pestaña de una familia
+  // (fase 2), se marca la entrada de la familia. Si está en un grupo plegado,
+  // el grupo se abre para que se vea cuál es (sin cambiar lo que quedó guardado).
+  function marcarEnElMenu(id) {
+    var enElMenu = cabezaDe(id);
+    pintarPestanas(id);
+    document.querySelectorAll('#sidebar-nav .sn-item[data-pantalla]').forEach(function (a) {
+      var activo = a.getAttribute('data-pantalla') === enElMenu;
+      a.classList.toggle('active', activo);
+      if (activo) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    var activa = document.querySelector('#sidebar-nav .sn-mas-lista .sn-item.active');
+    var lista = activa && activa.parentNode;
+    if (lista && lista.hidden) {
+      lista.hidden = false;
+      var boton = document.getElementById(lista.id + '-btn');
+      if (boton) boton.setAttribute('aria-expanded', 'true');
+    }
+  }
+  V2.marcarEnElMenu = marcarEnElMenu;
+
+  // ── Qué pantalla abre cada rol (09-11-2026, PN-26) ───────────────────
+  // Para decidir el menú con datos: el motor guarda cuántas veces se abrió
+  // cada pantalla, por día y por rol, sin el nombre de nadie
+  // (app/services/uso_pantallas.py; lo muestra Diagnóstico). Volver a pintar
+  // la misma pantalla (cambiar la entidad de arriba) no cuenta otra vez. Va
+  // por su lado: si falla, la página ni se entera, y `keepalive` deja que
+  // llegue aunque el enlace lleve a otra página (la pre-auditoría).
+  var ultimaContada = '';
+  V2.contarUso = function (id) {
+    if (!id || id === ultimaContada || !sesion.token) return;
+    ultimaContada = id;
+    try {
+      fetch('/uso/pantalla', {
+        method: 'POST',
+        keepalive: true,
+        headers: { Authorization: 'Bearer ' + sesion.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pantalla: id }),
+      }).catch(function () {});
+    } catch (e) {}
+  };
 
   // ── La entidad de la barra de arriba ────────────────────────────────
   // «E.S.E. HUS · Todas las entidades» o una sola: Inicio y la bandeja se
@@ -899,14 +1123,23 @@
   };
   V2.insigniasDe = function (resumen, mesasDeLaSemana) {
     if (resumen) {
-      // 04-11-2026: si hay vencidas, eso es lo que dice; antes iban sumadas
-      // dentro de «por vencer» («3903 por vencer», con las vencidas adentro).
-      var n = resumen.por_vencer.glosas;
-      var vencidas = resumen.por_vencer.vencidas || 0;
-      V2.insignia(
-        'sn-badge-bandeja',
-        vencidas ? vencidas + (vencidas === 1 ? ' vencida' : ' vencidas') : n ? n + ' por vencer' : ''
-      );
+      // 04-11-2026: las vencidas van aparte de las que vencen pronto (PN-23).
+      // 09-11-2026 (PN-26, «sigue con todas las demas implementaciones»): el
+      // número rojo cuenta solo las que vencen en 3 días hábiles o menos, las
+      // críticas de PN-24. Decía las vencidas, y en el PC eran 4490: un número
+      // que siempre marca miles deja de mirarse. Las vencidas siguen en la
+      // pestaña «Vencimientos» y en el aviso del botón.
+      var pv = resumen.por_vencer;
+      var n = pv.glosas || 0;
+      var vencidas = pv.vencidas || 0;
+      var dias = pv.umbral_dias || 3;
+      V2.insignia('sn-badge-bandeja', n ? n + ' por vencer' : '');
+      var boton = document.querySelector('#sidebar-nav .sn-item[data-pantalla="bandeja"]');
+      if (boton) {
+        boton.title =
+          'Bandeja de glosas · ' + (n === 1 ? '1 vence' : n + ' vencen') + ' en ' + dias + ' días hábiles o menos' +
+          (vencidas ? ' · ' + vencidas + (vencidas === 1 ? ' ya vencida' : ' ya vencidas') + ' (en «Vencimientos»)' : '');
+      }
     }
     if (mesasDeLaSemana) {
       var vivas = mesasDeLaSemana.filter(function (m) {
