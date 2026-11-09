@@ -78,7 +78,7 @@ oprima **Salir**, arriba a la derecha.
 | Opción | Para qué sirve | Capítulo |
 |---|---|---|
 | **Inicio** | Lo primero de hoy: lo que vence, lo listo para radicar y las mesas de la semana | 3.1 |
-| **Bandeja de glosas** | Todas las glosas, con su ficha y lo que se puede hacer con cada una. El número en rojo cuenta las que vencen pronto. | 3.2 |
+| **Bandeja de glosas** | Todas las glosas, con su ficha y lo que se puede hacer con cada una. El número en rojo dice cuántas están vencidas; si no hay vencidas, cuántas vencen pronto. | 3.2 |
 | **Radicación y plazos** | Lo radicado y en qué terminó, lo que vence y las glosas en riesgo | 3.3 |
 | **Radicar facturas** | Revisar, armar el paquete y radicar las facturas ante cada entidad | 3.4 |
 | **Analizar glosa** | Escribir la respuesta a una glosa | 3.5 |
