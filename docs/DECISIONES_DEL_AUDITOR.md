@@ -358,6 +358,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
   exige vacías (DGH-03). → *Sin preguntar:* meter lo nuevo dentro del archivo
   completo, comprobar el total y avisar cualquier descuadre con su causa. *(14-09
   y 18-09-2026 · resumen del chat L2; `BITACORA.md:8819-8822`)*
+  - *09-11-2026.* Lo repitió así cuando el OBJECIONES del paquete del 09-11
+    salió con 9 de 808 facturas: «YA DESDE AHORA EN ADELANTE SI LE PIDO ALGO
+    ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO… VA Y ME ENTREGA SOLO 9
+    DE 808». Las otras 799 no tenían base de DGH en el PC, y sin base no se
+    sube (CO-16, G-28).
+    - *Lo propuso Claude:* que lo que falte para completar se busque
+      primero en lo que ya hay en el PC, y que se diga al empezar, en un solo
+      mensaje, qué falta para entregarlo todo junto. No se entrega un pedazo
+      como si fuera el archivo.
 - **G-28 · «Sáqueme todo ya» cuando falta un dato indispensable.** Ese dato no
   se inventa. El 22-09 se armó el OBJECIONES sin la base de DGH, y DGH rechazó
   1.124 renglones («NUNCA ME HABIAN SALIDO TANTISIMOS ERRORES QUE PASO?»). → *Sin
@@ -692,6 +701,28 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - **Hacer lo mismo con otra factura** que falte en la hoja. Mientras él no
       lo confirme (P-172), vale lo de arriba: la hoja se pide en una línea, y
       la BD se ofrece como en el LOTE 03.
+    - **La BD de octubre.** Para el paquete del 09-11 dio la ruta: «EN ESTA
+      RUTA SE ENCUENTRAN LOS SERVICIOS PRESATDOS "\\Prime\servidor_cartera_glosas\SERVIDOR
+      GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\DB GLOSAS Y RADICACION
+      OCT 2026.xlsx"». Se lee con `tools\sacar_de_bd_radicacion.py`, que solo
+      lee. *(09-11-2026 · chat)*
+    - **Hasta qué fecha se cuenta, cuando la BD no trae la recepción.** La BD
+      de octubre trae la radicación de las 808 del paquete del 09-11, pero no
+      la recepción de sus glosas. Se le preguntó: «¿Hasta qué fecha se cuentan
+      los 20 días hábiles (CO-04)?». Las opciones eran hasta el 09-11-2026
+      (804 extemporáneas) o hasta la fecha de cada glosa en VCO (9
+      extemporáneas). Escogió **«Fecha de cada glosa»**: se cuenta desde la
+      radicación del hospital (la BD) hasta la fecha de cada glosa en VCO. →
+      *Sin preguntar:* con una factura que no está en la hoja de Cartera, la
+      hoja de radicación lleva solo FACTURA y FECHA RADICACION, y el bot
+      cuenta hasta cada glosa. *(09-11-2026 · respuesta a la pregunta del
+      chat)*
+      - *Lo propuso Claude:* que esto valga también para los paquetes que
+        vengan después y no solo para el del 09-11.
+      - *Ojo:* el MASIVO v2 del LOTE 03 (19-10) contó hasta la recepción del
+        09-10, que fue propuesta de Claude. Con esta regla habría contado
+        hasta cada glosa, como el v1. Si ya se cargó, no se toca (G-29).
+        Si no, lo decide él.
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
       revisión en contra lo corrigió el mismo día, porque la recepción del
@@ -900,6 +931,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
   calidad que las médicas no han contestado está en P-10. → *Sin preguntar:* si
   se usa el bot, volver a meter la calidad antes de entregar. *(18-09-2026 ·
   resumen del chat L2; `docs/ENTREGA_MODULO_COOSALUD.md:181`)*
+  - *09-11-2026.* Lo repitió así: «porque ve cosas de calidad y me las estas
+    dejando por fuera desde el archivo de objecciones de recepcion… LA
+    RESPUESTA PARA SUBIR EL MASIVO A DGH QUE ES LO QUE ENVIAMOS A EL ING ES LO
+    UNICO QUE NO LLEVABA RESPUESTA MEDICA A MENOS QUE FUERAN EXTEMPORANEAS ESAS
+    SI SE SUBIA LA RESPUESTA DE UNA VEZ EN EL MASIVO YA QUE ES LA MISMA
+    RESPUESTA PARA TODOS». O sea:
+    - la calidad va siempre en el OBJECIONES de recepción, con su concepto CL;
+    - en el MASIVO, la calidad a tiempo va sin respuesta médica;
+    - la calidad extemporánea va con RE9502 y la plantilla de extemporaneidad.
+
+    Es lo que ya hace el bot. En el paquete del 09-11, las 261 glosas de
+    calidad (260 servicios, 72 facturas) están en el OBJECIONES. El aviso de la
+    consola que decía «quedan sin código ni observación» era solo de la planilla
+    de VCO, y ahora lo dice. *(`bitacora/2026-11-09_1431_coosalud-paquete-…`)*
 - **CO-30 · Correo para el Ing. Nelson.**
   - Asunto: «Cargue masivo trámite de objeciones - `<ENTIDAD>`».
   - Saludo: «Buen día Ing. Nelson».
@@ -3988,6 +4033,9 @@ aquí y pasa a su frente.
   presenta la propuesta con una respuesta de pertinencia nuestra para que él
   decida. *(18 y 22-09-2026 · resumen del chat L2; `BITACORA.md:24578-24584` ·
   decide Yesid)*
+  *09-11-2026:* dijo que en el MASIVO la calidad a tiempo no lleva respuesta
+  médica, y la extemporánea va con RE9502 (CO-29). Eso responde el primer punto.
+  Sigue abierto el segundo: las 7 mixtas del 22-09.
 - **P-11 · GI de las 58 facturas cerradas en VCO el 07-10.** Falta decidir:
   - el número para las 43 que no estaban en su tabla del 30-09;
   - cómo ponerles el GI sin perder el PDF GI-33-5531-2026.pdf del Dispensario
@@ -4083,6 +4131,10 @@ aquí y pasa a su frente.
   *Mientras tanto:* el MASIVO del LOTE 03 va con el 09-10. Para otra factura
   se le pide la hoja en una línea (CO-04). *(19-10-2026 · revisión en contra
   del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
+  *09-11-2026:* respondida en lo principal. Para el paquete del 09-11 escogió
+  contar hasta la fecha de cada glosa («Fecha de cada glosa», CO-04). Falta
+  que diga si vale siempre, y qué hacer con el MASIVO del LOTE 03, que contó
+  hasta el 09-10.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.

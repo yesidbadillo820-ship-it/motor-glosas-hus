@@ -131,10 +131,15 @@ def test_subir_el_libro_y_ver_el_resultado_completo(como):
 
 
 def test_el_mismo_archivo_otra_vez_se_reconoce_y_no_duplica_el_buzon(como, base):
+    # Los mismos bytes las dos veces. openpyxl le graba al libro la hora en que
+    # se guarda (docProps/core.xml): armarlo dos veces daba otro archivo, con
+    # otra huella, cuando las dos subidas caían en segundos distintos. Pasaba
+    # en la batería en paralelo (09-11-2026).
     c = como(GESTOR)
-    _subir(c)
+    libro = _libro_de_prueba()
+    _subir(c, libro)
     antes = base.query(SugerenciaRecord).count()
-    r = _subir(c)
+    r = _subir(c, libro)
     d = c.get(f"/entrada-unica/procesos/{r.json()['id']}").json()
     recibido = next(e for e in d["historial"] if e["accion"] == "RECIBIDO")
     assert "Es el mismo archivo del proceso" in recibido["detalle"]
