@@ -10,7 +10,9 @@ Qué hace: lee TODAS las hojas del Excel, sin cambiarlo, y copia a un CSV
 (separado por «;») cada renglón donde aparece una de las facturas de la lista,
 con su hoja y su número de renglón. La factura se reconoce:
   - escrita como «HUS…» en cualquier celda, o
-  - como número solo, en una columna cuyo encabezado diga FACTURA. No cuentan
+  - como número solo, en una columna cuyo encabezado diga FACTURA.
+«EHUS…» y «HUSE…» no cuentan: son series viejas con el mismo número. Tampoco
+cuentan
     «Valor Factura», «Fecha Factura» ni «Total Factura»: con ellas salían
     renglones de otras facturas que valían, por ejemplo, $520.200 (19-10-2026).
 El encabezado puede estar en cualquiera de las primeras 10 filas de la hoja.
@@ -34,7 +36,10 @@ import sys
 import time
 from pathlib import Path
 
-RE_HUS = re.compile(r"HUSE?0*(\d{5,})(?!\d)", re.I)
+# «HUS» sola: «EHUS…» y «HUSE…» son series viejas (2011-2018, otras entidades)
+# con el mismo número. El 09-11-2026 salieron 674 renglones así en la BD de octubre.
+RE_HUS = re.compile(r"(?<![A-Z])HUS0*(\d{5,})(?!\d)", re.I)
+RE_FACTURA_SOLA = re.compile(r"\s*(?:HUS)?0*(\d+)\s*", re.I)
 NO_ES_EL_NUMERO = ("VALOR", "FECHA", "TOTAL")
 
 
@@ -49,9 +54,9 @@ def texto(v: object) -> str:
 
 
 def numero(factura: str) -> str:
-    """HUS0000522791 / HUS522791 / 522791 -> 522791."""
-    m = RE_HUS.search(factura)
-    return (m.group(1) if m else re.sub(r"\D", "", factura)).lstrip("0")
+    """HUS0000522791 / HUS522791 / 522791 -> 522791. EHUS… o HUSE… -> «» (otra serie)."""
+    m = RE_FACTURA_SOLA.fullmatch(factura)
+    return m.group(1).lstrip("0") if m else ""
 
 
 def leer_lista(ruta: Path) -> set[str]:

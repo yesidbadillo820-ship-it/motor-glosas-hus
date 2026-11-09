@@ -70,6 +70,29 @@ def _bd(tmp_path: Path) -> Path:
             "COOSALUD",
         ]
     )
+    # Las series viejas con el mismo número (09-11-2026): no son la factura.
+    ws.append(
+        [
+            "16813",
+            datetime(2016, 3, 18),
+            "EHUS0000365639",
+            "09/09/2011",
+            26600,
+            "899999026",
+            "CAPRECOM",
+        ]
+    )
+    ws.append(
+        [
+            "17938",
+            datetime(2016, 7, 8),
+            "HUSE0000365639",
+            "23/06/2016",
+            33801,
+            "800140949",
+            "CAFESALUD",
+        ]
+    )
     ws2 = wb.create_sheet("DEVOLUCIONES")
     ws2.append(["ESTADO", "FACTURA", "FECHA RECEPCION DGH GLOSA Y/O DEV.", "NIT"])
     ws2.append(["Factura_Devuelta", 365639, datetime(2025, 6, 16), "900226715"])
@@ -127,3 +150,13 @@ def test_lista_vacia_o_excel_que_no_existe(tmp_path):
         bd.main(["--excel", str(tmp_path / "no.xlsx"), "--lista", str(vacia), "--salida", salida])
         == 1
     )
+
+
+def test_las_series_viejas_ehus_y_huse_no_son_la_factura(tmp_path):
+    # En la BD de octubre salieron 674 renglones de «HUSE…» y «EHUS…» de otras
+    # entidades (2011-2018), marcados como si fueran las facturas de COOSALUD.
+    _, filas = _correr(tmp_path, ["HUS365639"])
+    datos = [f for f in filas if f[0] != "HOJA"]
+    assert not any("EHUS0000365639" in f or "HUSE0000365639" in f for f in datos)
+    assert bd.numero("EHUS0000365639") == bd.numero("HUSE0000365639") == ""
+    assert bd.numero("HUS0000365639") == bd.numero("365639") == "365639"
