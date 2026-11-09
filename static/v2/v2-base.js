@@ -530,6 +530,7 @@
     var cont = document.getElementById('v2-pantalla');
     if (!def || !cont) return;
     marcarEnElMenu(d.id);
+    V2.contarUso(d.id);
     document.title = def.titulo + ' — Motor de Glosas';
     cont.innerHTML = '';
     document.getElementById('sidebar-nav').classList.remove('abierto');
@@ -953,7 +954,7 @@
     var clase = 'sn-item' + (enGrupo ? ' sn-sub' : '');
     if (h.href) {
       return (
-        '<a class="' + clase + '" href="' + V2.esc(h.href) + '" title="' + V2.esc(h.t) + ', en su página">' + cuerpo +
+        '<a class="' + clase + '" href="' + V2.esc(h.href) + '" data-cuenta="' + V2.esc(h.id) + '" title="' + V2.esc(h.t) + ', en su página">' + cuerpo +
         '<span class="sn-fuera" aria-label="en su página">↗</span></a>'
       );
     }
@@ -998,6 +999,12 @@
     });
     nav.innerHTML = arriba + '<div class="sn-mas' + (abajo ? '' : ' oculto') + '" id="sn-mas">' + abajo + '</div>';
     V2.pintarIconos(nav);
+    // La que abre en su página (la pre-auditoría) también cuenta en el uso.
+    Array.prototype.forEach.call(nav.querySelectorAll('[data-cuenta]'), function (a) {
+      a.addEventListener('click', function () {
+        V2.contarUso(a.getAttribute('data-cuenta'));
+      });
+    });
     Array.prototype.forEach.call(nav.querySelectorAll('.sn-mas-btn'), function (boton) {
       boton.onclick = function () {
         var lista = document.getElementById(boton.getAttribute('aria-controls'));
@@ -1029,6 +1036,27 @@
     }
   }
   V2.marcarEnElMenu = marcarEnElMenu;
+
+  // ── Qué pantalla abre cada rol (09-11-2026, PN-26) ───────────────────
+  // Para decidir el menú con datos: el motor guarda cuántas veces se abrió
+  // cada pantalla, por día y por rol, sin el nombre de nadie
+  // (app/services/uso_pantallas.py; lo muestra Diagnóstico). Volver a pintar
+  // la misma pantalla (cambiar la entidad de arriba) no cuenta otra vez. Va
+  // por su lado: si falla, la página ni se entera, y `keepalive` deja que
+  // llegue aunque el enlace lleve a otra página (la pre-auditoría).
+  var ultimaContada = '';
+  V2.contarUso = function (id) {
+    if (!id || id === ultimaContada || !sesion.token) return;
+    ultimaContada = id;
+    try {
+      fetch('/uso/pantalla', {
+        method: 'POST',
+        keepalive: true,
+        headers: { Authorization: 'Bearer ' + sesion.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pantalla: id }),
+      }).catch(function () {});
+    } catch (e) {}
+  };
 
   // ── La entidad de la barra de arriba ────────────────────────────────
   // «E.S.E. HUS · Todas las entidades» o una sola: Inicio y la bandeja se

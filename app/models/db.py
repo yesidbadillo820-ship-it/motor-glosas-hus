@@ -2396,3 +2396,25 @@ class RadicacionFacturaMarcaRecord(Base):
             postgresql_where=text("quitada_en IS NULL"),
         ),
     )
+
+
+class UsoPantallaRecord(Base):
+    """Cuántas veces se abrió cada pantalla de la página, por día y por rol
+    (09-11-2026, PN-26).
+
+    Yesid aprobó el menú por etapas y «todas las demas implementaciones»; una
+    de ellas era medir qué pantalla abre cada rol, para decidir con datos qué
+    baja a «En prueba». El contador de «¿Qué está lento?» se borra al
+    reiniciar; este se guarda. No lleva quién: solo el rol.
+    """
+
+    __tablename__ = "uso_pantallas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    fecha = Column(Date, nullable=False)
+    pantalla = Column(String(60), nullable=False)  # «bandeja», «mis-glosas»…
+    rol = Column(String(20), nullable=False)  # AUDITOR, COORDINADOR, SUPER_ADMIN, VIEWER
+    veces = Column(Integer, nullable=False, default=0)
+
+    # Un renglón por día, pantalla y rol: abrir otra vez solo suma.
+    __table_args__ = (Index("ux_uso_pantalla_dia_rol", "fecha", "pantalla", "rol", unique=True),)

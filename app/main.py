@@ -2258,9 +2258,12 @@ app.include_router(validador_adres_router)
 
 from app.api.routers.diagnostico import router as diagnostico_router
 from app.api.routers.diagnostico_calidad import router as diagnostico_calidad_router
+from app.api.routers.uso_pantallas import router as uso_pantallas_router
 
 app.include_router(diagnostico_router)
 app.include_router(diagnostico_calidad_router)
+# 09-11-2026 (PN-26): qué pantalla abre cada rol, guardado (Diagnóstico lo muestra).
+app.include_router(uso_pantallas_router)
 # OJO: auditor_forense (analiza soportes) y auditoria_forense (busca por IP)
 # son DOS cosas distintas. La limpieza de mayo los confundió y dejó la
 # pantalla del Auditor Forense llamando a una ruta que no existía.

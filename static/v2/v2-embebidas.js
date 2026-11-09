@@ -161,8 +161,10 @@
       if (actual.id === datos.id) return;
       actual.id = datos.id;
       history.replaceState(null, '', location.pathname + location.search + '#/' + datos.id);
-      // El menú marca la nueva y, si está en un grupo plegado, lo abre.
+      // El menú marca la nueva y, si está en un grupo plegado, lo abre. Y
+      // cuenta como abierta (PN-26: qué pantalla abre cada rol).
       V2.marcarEnElMenu(datos.id);
+      V2.contarUso(datos.id);
       document.title = DE_SIEMPRE[datos.id] + ' — Motor de Glosas';
     } else if (m.tipo === 'sin-sesion') {
       V2.salir('Su sesión terminó. Vuelva a entrar.');
