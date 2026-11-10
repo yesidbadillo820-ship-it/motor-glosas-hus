@@ -104,8 +104,12 @@ El cargue, con los comandos del LEEME, y el informe de lo subido.
     salió OK, con el pantallazo `HUS563749_20261110_131326.png`.
   - HUS0000567110: el DGH tiene $34.748; la #1 del SIMED es de $17.374, la
     mitad. Se armó su Excel con 2 objeciones de $17.374. El texto del DGH
-    cita los $34.748, que es la suma de las dos. Falta correrlo.
-- **Van 29 de las 30 facturas enviadas.**
+    cita los $34.748, que es la suma de las dos. **Comprobado:** las 2
+    cuadraron y salió OK a las 13:29, con el pantallazo
+    `HUS567110_20261110_132910.png`.
+- **Quedaron enviadas las 30 facturas, las 37 objeciones del DGH**, que en el
+  SIMED son 44 objeciones. Todas recibieron «Registro de respuesta a glosa
+  completado».
 - Falta que Yesid confirme con una foto que el PDF quedó en la pestaña
   Soportes de alguna de ellas. El log dice que se pulsó «Iniciar subida»,
   pero eso no prueba que el archivo quedó.
