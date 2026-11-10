@@ -54,15 +54,34 @@ consecutivo: 1, no corresponde con la secuencia registrada en el sistema».
   radicación (Y:); en la bandeja sale en «Los demás soportes de la factura»,
   con su botón para descargarlo.
 
+**Con el RIPS de la factura (10-11, más tarde).** Yesid mandó
+`Rips_HUS570980.json` y el resultado del Ministerio de la factura («esos?»).
+Comprobado:
+- **El RIPS de la nota conserva la numeración de la factura.** El 906913 es el
+  procedimiento 2 en las dos; las consultas, 1 y 2 en las dos. La «corrección»
+  a 1 que propuso Claude dejaba el archivo peor: sobra.
+- **El de la factura es el RIPS completo.**
+  - Trae todos los servicios: 2 consultas, 5 procedimientos, la urgencia y 4
+    de otros servicios, cada lista seguida desde 1.
+  - Sus valores suman $638.214, lo mismo que SAGIS muestra como «Valor Bruto
+    Factura».
+  - No trae la etiqueta del CUV: arriba solo tiene NIT, factura, nota (vacía)
+    y usuarios.
+- **Muy probable** (falta que SAGIS lo tome): lo que pide «JSON sin etiqueta
+  CUV - (RIPS Completo)» es ese archivo. Con solo los servicios de la nota, la
+  secuencia no casa con la registrada (1 a 5).
+- El `ResultadosDoker_HUS570980_…json` es la respuesta del Ministerio, no el
+  RIPS. No se sube: daría otra vez el error 1.
+
 #### PENDIENTE
-- Que Yesid mande el RIPS original de la factura HUS570980, para compararlo con
-  el de la nota y armar el archivo que SAGIS espera: el de la factura completa
-  sin el CUV, o el de la nota con la numeración de la factura.
-- Si la toma y pasa con más notas de SaludMía, armar el bot que renumere el
-  RIPS de cada nota antes de subirlo. Está antes el camino (a) o (b), que lo
-  decide Yesid.
-- Ver con DGH por qué el RIPS de la nota sale con el consecutivo de la factura
-  y no arranca en 1.
+- Que Yesid suba a SAGIS el `Rips_HUS570980.json` de la factura, tal cual, y
+  diga si lo toma.
+- Si lo toma: anotar la regla para SaludMía, porque en la respuesta de glosa va
+  el RIPS completo de la factura y no el de la nota. Se anota con la frase de
+  Yesid en `docs/DECISIONES_DEL_AUDITOR.md`. Si pasa con más facturas, que el
+  bot de soportes lo deje listo en el paquete.
+- La copia renumerada que se le mandó primero no sirve. Los caminos (a) y (b)
+  de arriba ya no aplican.
 
 #### LO QUE SIGUE
-- La respuesta de Yesid sobre la prueba en SAGIS.
+- La respuesta de Yesid sobre la prueba con el RIPS de la factura.
