@@ -201,26 +201,68 @@ facturas, en 39.674 renglones.
   (`-Filter "*COOSALUD*808*.zip"`), y es mejor no ponerle paréntesis al
   nombre.
 
+**El MASIVO para el Ing. Nelson (10-11).** Yesid subió los 3 OBJECIONES a DGH
+y mandó el export de SEGUIMIENTO (`Document.xlsx`):
+- trae la hoja `CRRPSEGUIMIENTORECEPCIONOBJECIO`, con las 34 columnas y el
+  `ListadoConceptos.Oid`;
+- son 30.483 conceptos de las 808 facturas, todos «Confirmado», con fecha
+  09-11.
+
+DGH tiene exactamente lo que se subió:
+- las mismas 14.408 combinaciones de factura, concepto y servicio, con el
+  mismo valor ($2.839.192.929);
+- juntó en un solo concepto los renglones repetidos del mismo servicio, y por
+eso los 34.702 renglones quedaron en 30.483.
+
+`respuesta_tramites_dgh.py` armó el MASIVO con:
+- la misma hoja de radicación de la BD de Cartera;
+- `--fecha-cargue 10/11/2026`, el día en que se le manda al Ing., como en los
+  MASIVO anteriores.
+
+Salieron 3 archivos, `MASIVO COOSALUD 10112026 LOTE 01/02/03.xlsx`, con
+400, 400 y 8 facturas:
+- RE9502 en los 1.237 conceptos de las 9 extemporáneas (10 de calidad);
+- RE9901 en 28.991;
+- en blanco los 255 de CALIDAD a tiempo, de 69 facturas (CO-29), que quedan en
+  el REVISAR con su Oid.
+
+Se cuadró aparte, concepto por concepto, contra el export y la planilla de VCO:
+- cada Oid está una sola vez y las 34 columnas van tal cual;
+- los textos de RE9901 y RE9502 son los mismos de VCO;
+- la fecha y el valor aceptado 0 están en todos.
+
+La única diferencia: 162 conceptos de la HUS569778 traen Observaciones de más
+de 32.767 caracteres, y quedan cortados en el tope de Excel, como ya avisa el
+bot.
+
+Se entregó `MASIVO COOSALUD 10112026.zip`, con:
+- los 3 MASIVO y el REVISAR;
+- el SEGUIMIENTO como respaldo;
+- el LEEME;
+- el correo de CO-30.
+
+Al correo se le agregó una línea, que propuso Claude: los 255 ítems CL van
+sin código porque los contesta auditoría médica. Así el Ing. sabe que el
+blanco es a propósito. Las 7 mixtas del 22-09 quedaron en DGH con el texto de
+tarifas, y no se sabe por qué (P-10).
+
 #### PENDIENTE
 
 - Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
   los reportes y cuente los pantallazos (CO-14).
-- Que las médicas contesten la calidad. Después, una segunda pasada con sus
-  textos.
+- Que las médicas contesten la calidad: 251 glosas en VCO y 255 conceptos CL
+  en DGH, de 69 facturas. Después, una segunda pasada con sus textos.
 - **P-172:** si «Fecha de cada glosa» vale siempre, y qué se hace con el
   MASIVO del LOTE 03, que contó hasta el 09-10.
-- Que Yesid suba a DGH los 3 OBJECIONES (o el LOTE 01 sin las 9, si ya había
-  subido el de 9 facturas). Antes, que confirme en el REVISAR los 63
-  COMPLETADOS y los 34 VALOR_AJUSTADO.
+- Que Yesid le mande al Ing. Nelson los 3 MASIVO con el correo.
 
 #### LO QUE SIGUE
 
-- Si DGH devuelve errores: el Excel de errores, el consolidado otra vez con
-  `--rechazados`, y el lote COMPLETO de nuevo (DGH-01). Si los sube otro día
-  que no sea el 09-11, se rehacen con esa fecha (G-01).
-- Después del cargue en DGH, con el SEGUIMIENTO: el MASIVO para el Ing.
-  Nelson. Las 9 extemporáneas van con RE9502 y la calidad a tiempo sin
-  respuesta (CO-29).
+- Si el Ing. devuelve errores del MASIVO: el archivo de errores, y el lote
+  COMPLETO otra vez. Si hay que cambiar la FECHA DE CARGUE, se rehace
+  completo.
+- Cuando contesten las médicas: la respuesta de los 255 conceptos CL, por su
+  Oid (están en el REVISAR del MASIVO).
 
 #### CHANGELOG
 
