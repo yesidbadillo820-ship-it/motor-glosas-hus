@@ -423,6 +423,52 @@ def _formatear(valor: float) -> str:
     return "$ " + f"{valor:,.0f}".replace(",", ".")
 
 
+# 10-11-2026 (batería masiva, tanda 2; D11 del 28-10). La tabla pegada de Excel
+# cuyo encabezado dice cuál columna es lo glosado: cada fila trae su código y su
+# cifra, y no hay nada que adivinar. Antes el reparto se rendía (dos cifras por
+# fila) y cada sección recibía como «valor total» lo FACTURADO de la primera.
+def _valores_de_la_tabla_pegada(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
+    """A cada código, lo glosado de sus filas. `{}` si no es esa tabla o no cuadra."""
+    from app.utils.tabla_pegada import filas_de_la_tabla_pegada
+
+    filas = filas_de_la_tabla_pegada(texto_glosa)
+    if not filas:
+        return {}
+    buscados = {str(c).upper() for c in codigos}
+    cifras: dict[str, list[str]] = {}
+    for fila in filas:
+        suyos = {c.upper() for c in fila["celdas"] if c.upper() in buscados}
+        if len(suyos) != 1:
+            return {}  # una fila sin su código, o con dos: no se reparte
+        cifras.setdefault(suyos.pop(), []).append(fila["glosado"])
+    if set(cifras) != buscados:
+        return {}
+    reparto: dict[str, str] = {}
+    for codigo in codigos:
+        suyas = cifras[str(codigo).upper()]
+        if len(suyas) == 1:
+            reparto[codigo] = "$ " + suyas[0]  # tal como la escribió la entidad
+            continue
+        total = round(sum(_a_numero(c) for c in suyas), 2)
+        centavos = round((total - int(total)) * 100)
+        reparto[codigo] = _formatear(int(total)) + (f",{centavos:02d}" if centavos else "")
+    return reparto
+
+
+# 10-11-2026 (batería masiva, tandas 1 y 2: M070, M113 y M130). La glosa abre con
+# «VALOR FACTURADO DEL SERVICIO: $ 106.300.» y después trae cada causal con su
+# «Valor objetado». Esa primera cifra bloqueaba el reparto («huele a total
+# global»), cada sección recibía como «valor total» el de la primera causal, y el
+# escrito quedaba NO LISTO por una cifra que estaba bien. Lo que el texto rotula
+# como FACTURADO no es plata objetada: no cuenta como «una cifra antes del primer
+# código».
+_RE_LO_FACTURADO_ROTULADO = re.compile(
+    r"\bVALOR\s+(?:TOTAL\s+)?FACTURAD[OA](?:\s+(?:DEL?|POR)\s+(?:EL\s+|LA\s+)?"
+    r"(?:SERVICIO|FACTURA|IPS))?\s*:?\s*\$\s*[\d][\d\.,]*",
+    re.IGNORECASE,
+)
+
+
 # El monto pegado al código, sin palabras en medio: «SO3401$157659».
 _RE_MONTO_PEGADO = re.compile(r"[ \t]{0,2}\$\s*[\d][\d\.,]*")
 
@@ -616,6 +662,10 @@ def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
     if not texto_glosa or len(codigos) < 2:
         return {}
 
+    de_la_tabla = _valores_de_la_tabla_pegada(texto_glosa, codigos)
+    if de_la_tabla:
+        return de_la_tabla
+
     apariciones = _apariciones(texto_glosa, codigos)
     if not apariciones:
         return {}  # falta un código en el texto: no se reparte nada
@@ -648,7 +698,7 @@ def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
 
     # Sin total declarado, la regla estrecha de siempre: exactamente un monto
     # por código, ninguno antes del primero, y todos distintos entre sí.
-    if _RE_MONTO.search(texto_glosa[: apariciones[0][0]]):
+    if _RE_MONTO.search(_RE_LO_FACTURADO_ROTULADO.sub(" ", texto_glosa[: apariciones[0][0]])):
         return {}
     if len(apariciones) != len(codigos):
         return {}  # con repeticiones y sin total no hay cómo comprobarlo

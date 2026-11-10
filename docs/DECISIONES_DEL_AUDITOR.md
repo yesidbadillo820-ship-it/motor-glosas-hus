@@ -6018,6 +6018,24 @@ Claude; nada está aprobado.
   *Mientras tanto:* así, porque MG-01 ya dice «vale cuando la entidad precisa el
   cobro doble». Si Yesid dice que no, se quita esa parte de
   `_RE_COBRO_DOBLE_CONCRETO`. *(10-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-182 · El servicio facturado en $ 0: ¿el escrito lo dice?** Salió en la
+  tanda 2 de la batería masiva
+  (`bitacora/2026-11-10_1715_tanda-2-de-la-bateria-masiva-a-medias-y-sus-arreglos.md`).
+  La glosa objeta plata de un servicio que ella misma trae facturado en $ 0:
+  «Valor facturado: $ 0 - Valor objetado: $ 181.100». El aviso «LA GLOSA SUPERA
+  EL VALOR FACTURADO» ya le salía al auditor, pero a la IA nadie le decía ese
+  dato. Los dos escritos (M101 y M116) discutieron si el servicio estaba en el
+  paquete, sin haber visto lo pactado, y no mencionaron el cero.
+  - **Lo propuso Claude:** pasarle el dato a la IA con las dos cifras. Así el
+    escrito dice que, según la propia glosa, el servicio figura facturado en
+    $ 0, que no hay valor cobrado del cual descontar lo objetado, y le pide a la
+    entidad que precise sobre qué valor facturado aplica la objeción.
+  - Solo cuando el único valor facturado que trae la glosa es $ 0 (las mismas
+    condiciones del aviso), en una defensa y sin «Valor aceptado». A la IA se le
+    dice que no afirme nada más de la factura, porque no la tiene a la vista.
+  *Mientras tanto:* así. Si Yesid dice que no, se quita
+  `dato_del_servicio_facturado_en_cero` y queda solo el aviso.
+  *(10-11-2026 · lo propuso Claude · decide Yesid)*
 - **P-181 · El Inicio: de dónde sale cada cifra del mes (PN-27).** Lo propuso
   Claude al armar lo que pidió Yesid el 10-11-2026:
   1. **Facturado:** la Radicación de Cuentas del DGH (la que se carga en

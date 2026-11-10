@@ -112,3 +112,16 @@ Para eso cada caso trae «lo_que_debe_salir». Con 500 casos no se califican tod
 
   Lo que quedó pendiente y la calificación a mano están en
   `bitacora/2026-11-10_1544_tanda-1-de-la-bateria-masiva-lo-que-fallo-y-los-arreglos.md`.
+- **Tanda 2 (M101 a M200, 10-11-2026, código ddcbb500): quedó a medias, 36 de 100.**
+  El código del motor cambió en plena corrida. En esos 36 ningún análisis llegó
+  vacío. Seis defectos del motor, arreglados el mismo día:
+  - la tabla pegada de Excel tomaba lo facturado y no lo glosado (venía del 28-10);
+  - el aviso de la glosa más grande que lo facturado no salía si la glosa decía
+    «valor unitario facturado» sin cifra;
+  - el freno de cantidades no veía «la entidad no ha proporcionado pruebas»;
+  - a la IA no se le decía que el servicio se facturó en $ 0 (P-182);
+  - con varias causales, cada sección recibía como total el valor de la primera;
+  - «Valor objetado: COP 1.660.900» se leía como $ 0.
+
+  Hay que volver a correrla completa. Está en
+  `bitacora/2026-11-10_1715_tanda-2-de-la-bateria-masiva-a-medias-y-sus-arreglos.md`.
