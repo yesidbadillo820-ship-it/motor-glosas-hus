@@ -199,3 +199,49 @@ el CUV pase. Lo comprueba la HUS523897 hecha a mano con el número completo.
   Confirmar y los dos estados nuevos.
 - `tests/test_tools/test_simed_tabla_de_notas.py`: 35 pruebas (17 nuevas),
   con la ventanita imitada como el cargador de jQuery del portal.
+
+#### Comprobado: con el número completo la nota pasa (337388, 11:58)
+
+Con el arreglo fusionado (#1104, gate VERDE: 25.433 pruebas) y el
+autodespliegue corrido, el piloto del robot con la **337388 (HUS523847)**
+salió **OK** en menos de un minuto: escribió `NCDGH337388` en la fila 1, subió
+los tres soportes con ese número, el portal no puso reparo al Confirmar, la
+pasada 2 guardó la nota y el botón verde dijo «Registro completado».
+Evidencia: `EVIDENCIA\HUS523847_20261109_115804.png`; reporte:
+`reporte_carga_simed_910_337388.csv`.
+
+Con eso deja de ser una suposición: **en la tabla nueva va el número completo
+del Ministerio.**
+
+Las copias de la 337442 con el número completo quedaron en
+`D:\USUARIO CARTERA\Documents\DISPENSARIO_ACTA_910\SUBIR_A_MANO\337442`
+(el XML dice `NCDGH337442`).
+
+#### LO QUE SIGUE (acta 910)
+
+- El robot, una nota a la vez y con su propio reporte: 337389, 337384,
+  337443 y, de última, la 337442. Si la fila 1 de la HUS523897 sigue con
+  `337442`, el robot para ahí con `NOTA_CON_OTRO_NUMERO` sin tocar nada.
+- La **306287**: Yesid decide si va.
+
+#### Cuatro de cinco cargadas (12:02–12:04); la 337442 se paró
+
+Con el comando de una nota a la vez, cada una con su reporte:
+
+| Nota | Factura | Valor (acta 910) | Resultado | Evidencia |
+|---|---|---|---|---|
+| 337388 | HUS523847 | $1.051.720 | OK (piloto, 11:58) | `HUS523847_20261109_115804.png` |
+| 337389 | HUS523882 | $1.399.011 | OK | `HUS523882_20261109_120258.png` |
+| 337384 | HUS523846 | $3.871.287 | OK | `HUS523846_20261109_120352.png` |
+| 337443 | HUS524009 | $4.836.666 | OK | `HUS524009_20261109_120446.png` |
+| 337442 | HUS523897 | $443.987 | **TIMEOUT**, no se tocó | `debug_screenshots\120529_timeout_337442.png` |
+
+Cargado: **$11.158.684** de los $11.602.671 de las cinco (los valores son
+los del acta que leyó `notas_acta_dispensario.py`). Los reportes están en
+`D:\USUARIO CARTERA\Documents\DISPENSARIO_ACTA_910\reporte_carga_simed_910_<nota>.csv`.
+
+La 337442: en la página de la HUS523897 el robot no encontró ninguna casilla
+de la tabla para escribir (esperó 5 s), se fue al campo de la página vieja y
+ahí esperó 20 s más. No escribió, no subió y no confirmó nada. Es la factura
+que quedó con `337442` guardado en la fila 1 desde el segundo piloto. Falta
+ver en la foto qué mostraba la página antes de arreglar el robot.
