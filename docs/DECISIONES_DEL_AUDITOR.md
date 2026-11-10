@@ -1913,6 +1913,26 @@ fue precisando. Lo propio de cada entidad está en su frente.
     `OBJECIONES_POSITIVA_<ddmmaaaa>.xlsx` y `CRUCE_POSITIVA_<ddmmaaaa>.xlsx` en
     la carpeta del PDF. Lo que falta por saber está en P-180.
     *(10-11-2026 · chat de ese día)*
+- **OT-13 · SALUDMÍA (portal SAGIS): el JSON de «Respuesta Glosa».** Es el
+  cargue «2. Cargue de Archivo .JSON sin etiqueta CUV - (RIPS Completo)».
+  Yesid respondió, el 10-11-2026, las preguntas sobre ese JSON:
+  - el valor de cada servicio: «el aceptado»;
+  - qué servicios lleva: «servicios glosados»;
+  - si los consecutivos son los de «Cuentas Médica»: «si»;
+  - si se puede radicar solo con los soportes y la nota crédito: «no la deja
+    pasar».
+
+  → *Sin preguntar:* el JSON es el RIPS de la nota crédito.
+  - Lleva solo los servicios glosados, con el valor aceptado.
+  - El consecutivo de cada servicio es el número de su renglón en «Cuentas
+    Médica». SAGIS lleva una sola lista por usuario, no una por grupo como el
+    RIPS de DGH.
+  - Lleva `tipoNota` y `numNota`: SAGIS los exige.
+  - Se sube el RIPS, no el `EnvioDoker_…` ni el `ResultadosDoker_…`.
+
+  En la HUS570980 (NCDGH337598) ese archivo pasa la numeración, pero SAGIS
+  todavía dice que la suma no cuadra. El por qué es P-182.
+  *(10-11-2026 · chat de ese día)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -4315,6 +4335,24 @@ aquí y pasa a su frente.
   el archivo de errores y se entrega otra vez el archivo completo (DGH-01).
   *(10-11-2026 · `bitacora/2026-11-10_1558_positiva-…` · decide Yesid, y lo
   dirá el cargue)*
+
+- **P-182 · SALUDMÍA (SAGIS): por qué no cuadra la suma del JSON de la
+  HUS570980.** El archivo cumple OT-13:
+  - las consultas 890701 (5) y 890466 (6) y el procedimiento 906913 (8);
+  - con lo aceptado: $7.671, $7.295 y $6.788, que suman $21.754;
+  - tipo NC, nota NCDGH337598.
+
+  SAGIS pasa la numeración y responde: «La sumatoria de los valores aceptados
+  no corresponde con la sumatoria de los valores en el archivo cargado».
+  «Aceptado IPS» en pantalla también da $21.754.
+  - También se probó, sin éxito: el valor que queda ($90.000, $87.400 y
+    $77.000), la factura completa con lo que queda, y repetir después de
+    «Actualizar».
+  - Lo que falta lo sabe SaludMía: cómo suma su validador, o un JSON que SAGIS
+    ya haya aceptado.
+  - **Fecha máxima para responder esa glosa: 12-11-2026.**
+
+  *(10-11-2026 · `bitacora/2026-11-10_1637_saludmia-…` · lo aclara SaludMía)*
 
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)

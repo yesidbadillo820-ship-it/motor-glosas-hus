@@ -175,6 +175,18 @@ borraron los dos PDF de soportes: hay que volver a cargarlos.
   - si, mientras tanto, puede radicar con los soportes y la nota.
 - **La fecha máxima para responder es el 12-11-2026.**
 
+**Las respuestas de Yesid (10-11, más tarde).**
+- Qué valor lleva cada servicio: «el aceptado».
+- Qué servicios: «servicios glosados».
+- Si los consecutivos son los de «Cuentas Médica»: «si».
+- Si se puede radicar solo con soportes y nota: «no la deja pasar».
+
+Quedó como OT-13 en `docs/DECISIONES_DEL_AUDITOR.md`. Lo que dice es
+exactamente la prueba A, y la A no cuadra la suma: eso es P-182. Se le sugirió
+mandarle a SaludMía la prueba A con la foto del error. También, si alguna
+respuesta de SaludMía ya pasó en SAGIS, mandar ese JSON, que serviría de
+plantilla.
+
 #### PENDIENTE
 - **Antes del 12-11:** la respuesta de SaludMía (o su instructivo) sobre el JSON
   de «Respuesta Glosa». Con eso, el archivo de la HUS570980 y la regla de
