@@ -95,9 +95,15 @@ def texto_de_la_respuesta(data: dict) -> str:
     ya leían todos los bloques (el dictamen con PDF, el forense, los agentes)
     nunca tuvieron el problema.
 
+    Un bloque que no dice su tipo pero trae «text» cuenta como texto: la API
+    siempre lo dice, pero un intermediario o una prueba pueden no decirlo, y
+    botar un escrito por eso sería el mismo defecto otra vez.
+
     Lo ilegible, o una respuesta sin bloques de texto, da "".
     """
     bloques = (data or {}).get("content") or []
     return "".join(
-        str(b.get("text") or "") for b in bloques if isinstance(b, dict) and b.get("type") == "text"
+        str(b.get("text") or "")
+        for b in bloques
+        if isinstance(b, dict) and b.get("type", "text") == "text"
     )
