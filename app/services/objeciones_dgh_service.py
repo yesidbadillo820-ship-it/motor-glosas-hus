@@ -33,7 +33,11 @@ Entidades que sabe leer hoy:
                  nombre: el nombre va dentro de la observación.
     SEGUROS      tampoco manda Excel: la liquidación de siniestros SOAT en PDF
     MUNDIAL      («LIQ-…»), con varias reclamaciones por PDF. Se reconoce por
-                 su texto; un PDF que no es de MUNDIAL es de EMSSANAR.
+                 su texto.
+    POSITIVA     la ARL: la «Notificación de glosa» en PDF («ESTADO_DE_GLOSA_
+                 INICIAL…»), con un cuadro por cada glosa. Se reconoce por su
+                 texto; un PDF que no es de MUNDIAL ni de POSITIVA es de
+                 EMSSANAR.
 
 Las reglas fijas del formato (CTNCENCOS vacía, CROTIPOBJ por factura,
 SLNSERPRO sin códigos inventados, el 100% de los renglones) están en CLAUDE.md
@@ -344,6 +348,23 @@ ENTIDADES: tuple[Entidad, ...] = (
         formato="pdf",
     ),
     Entidad(
+        id="positiva",
+        nombre="POSITIVA (ARL)",
+        corto="POSITIVA",
+        modulo="organizar_objeciones_positiva",
+        # Tampoco se reconoce por encabezados: llega en PDF y se reconoce por
+        # su texto («Notificación de glosa» de Positiva Compañía de Seguros).
+        senas=(),
+        columnas=0,
+        ayuda=(
+            "Notificación de glosa de POSITIVA en PDF («ESTADO_DE_GLOSA_INICIAL…»), una "
+            "o varias. Cada registro trae el código de glosa, el servicio con su "
+            "código, la observación y el valor: va con el código que nombra POSITIVA "
+            "si la factura lo tiene en DGH, y si no, por el nombre y el valor."
+        ),
+        formato="pdf",
+    ),
+    Entidad(
         id="capital",
         nombre="CAPITAL SALUD",
         corto="CAPITAL_SALUD",
@@ -406,14 +427,17 @@ def detectar_entidad(datos: bytes) -> Entidad:
     devuelve un error que dice qué se leyó, en vez de procesar a ciegas con el
     lector equivocado (que es como salen los archivos malos sin que se note).
 
-    Un PDF es de SEGUROS MUNDIAL si es su liquidación de siniestros SOAT, y si
-    no, de EMSSANAR: son las dos entidades que no mandan Excel. Hasta el
-    28-10-2026 todo PDF se tomaba como de EMSSANAR, y la liquidación de MUNDIAL
-    no pasaba.
+    Un PDF es de SEGUROS MUNDIAL si es su liquidación de siniestros SOAT, de
+    POSITIVA si es su notificación de glosa, y si no, de EMSSANAR: son las tres
+    entidades que no mandan Excel. Hasta el 28-10-2026 todo PDF se tomaba como
+    de EMSSANAR, y la liquidación de MUNDIAL no pasaba; con la notificación de
+    POSITIVA pasaba lo mismo hasta el 10-11-2026.
     """
     if es_pdf(datos):
         if _cargar("organizar_objeciones_mundial").es_liquidacion_mundial(datos):
             return entidad_por_id("mundial")
+        if _cargar("organizar_objeciones_positiva").es_notificacion_positiva(datos):
+            return entidad_por_id("positiva")
         return entidad_por_id("emssanar")
 
     cabecera = set(_encabezados(datos))
@@ -853,6 +877,21 @@ def _filas_mundial(
     return filas
 
 
+def _filas_positiva(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    """Las notificaciones de glosa de POSITIVA, todas juntas (una por PDF)."""
+    notificaciones = bot.leer_notificaciones(rutas, avisos)
+    objeciones = bot.objeciones_de(notificaciones)
+    if not objeciones:
+        return []
+    filas = bot.construir_filas(objeciones, fecha, servicios, trazas)
+    # Qué código quedó en lugar del que nombró POSITIVA, y lo que DGH puede
+    # devolver por el valor.
+    avisos.extend(bot.avisos_del_lote(notificaciones, objeciones, filas, servicios))
+    return filas
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -869,6 +908,7 @@ _ARMADORES = {
     "familiar": _filas_familiar,
     "axa": _filas_axa,
     "mundial": _filas_mundial,
+    "positiva": _filas_positiva,
 }
 
 # Cuántas facturas se nombran en el aviso; las demás se cuentan.
@@ -1063,6 +1103,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "familiar",
         "axa",
         "mundial",
+        "positiva",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":
