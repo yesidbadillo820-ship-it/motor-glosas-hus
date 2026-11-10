@@ -225,3 +225,136 @@ def test_el_detalle_guardado_tiene_tope_y_lo_dice(db):
     assert len(d["ocurrencias"]) == buzon.MAX_OCURRENCIAS_GUARDADAS
     assert d["no_cabe"] == 25
     assert s.ocurrencias == buzon.MAX_OCURRENCIAS_GUARDADAS + 25
+
+
+# ── Lo que salió en la prueba en vivo del 10-11-2026 ─────────────────────────
+
+
+def test_en_revision_deja_quien_y_cuando(db):
+    """«En revisión» no lleva nota, y hasta el 10-11-2026 no dejaba rastro."""
+    r = _registrar(db, [_h("GLOSA_TOTAL", "FOMAG")])
+    s = db.get(SugerenciaRecord, r["ids"][0])
+    buzon.cambiar_estado(db, s, "EN_REVISION", None, "coord@hus.test")
+    db.commit()
+    assert s.nota_admin.endswith("coord@hus.test → EN_REVISION")
+    assert s.nota_admin.startswith("[")
+
+
+def test_lo_descartado_que_sigue_saliendo_queda_anotado_en_un_solo_renglon(db):
+    """La ventana de «Descartar» promete «si sigue apareciendo, queda anotado».
+    Un solo renglón que se pone al día, para no llenar el seguimiento."""
+    r = _registrar(db, [_h("GLOSA_TOTAL", "FOMAG")])
+    s = db.get(SugerenciaRecord, r["ids"][0])
+    buzon.cambiar_estado(db, s, "DESCARTADA", "Es normal en esta entidad", "coord@hus.test")
+    db.commit()
+    _registrar(db, [_h("GLOSA_TOTAL", "FOMAG")], codigo="PRC-2")
+    db.refresh(s)
+    assert s.nota_admin.split("\n")[-1].endswith(
+        "Sigue apareciendo aunque está descartada: 1 vez, la última en el proceso PRC-2."
+    )
+    _registrar(db, [_h("GLOSA_TOTAL", "FOMAG")], codigo="PRC-3")
+    db.refresh(s)
+    lineas = s.nota_admin.split("\n")
+    assert len(lineas) == 2
+    assert "coord@hus.test → DESCARTADA: Es normal en esta entidad" in lineas[0]
+    assert lineas[1].endswith(
+        "Sigue apareciendo aunque está descartada: 2 veces, la última en el proceso PRC-3."
+    )
+    assert s.estado == "DESCARTADA"
+
+
+def test_el_robot_por_factura_tambien_anota_lo_descartado(db):
+    def inc():
+        return buzon.Incidencia(
+            bot="robot-mutual",
+            regla="FA1305",
+            titulo="Servicio no habilitado",
+            tipo="PORTAL",
+            categoria="HUMANA",
+            gravedad="MEDIA",
+            recomendacion="Revisar la habilitación",
+            ocurrencias=[
+                {
+                    "entidad": "MUTUAL SER EPS",
+                    "factura": "HUS0000000001",
+                    "consecutivo": "",
+                    "valor": 0,
+                    "detalle": "d",
+                    "evidencia": "foto del portal",
+                }
+            ],
+        )
+
+    def correr(donde):
+        r = buzon.registrar_por_factura(
+            db,
+            incidencias=[inc()],
+            bot="robot-mutual",
+            reglas_por_factura={"HUS0000000001": ["FA1305"]},
+            donde=donde,
+            usuario_email="robot@hus.test",
+        )
+        db.commit()
+        return r
+
+    s = db.get(SugerenciaRecord, correr("el trabajo #1 del robot")["ids"][0])
+    buzon.cambiar_estado(db, s, "DESCARTADA", "Lo decide la entidad", "coord@hus.test")
+    db.commit()
+    correr("el trabajo #2 del robot")
+    db.refresh(s)
+    assert s.estado == "DESCARTADA"
+    assert s.nota_admin.endswith(
+        "Sigue apareciendo aunque está descartada: 1 vez, la última en el trabajo #2 del robot."
+    )
+
+
+def test_el_seguimiento_va_en_hora_de_bogota(db):
+    """Las 15:19 UTC son las 10:19 a. m. en Bogotá. La base (SQLite) devuelve la
+    hora sin zona: también se toma como UTC."""
+    from datetime import datetime, timezone
+
+    assert buzon._fecha(datetime(2026, 11, 10, 15, 19, tzinfo=timezone.utc)) == "10/11/2026 10:19"
+    assert buzon._fecha(datetime(2026, 11, 10, 15, 19)) == "10/11/2026 10:19"
+    r = _registrar(db, [_h("VALOR_NO_CUADRA", "FOMAG")])
+    s = db.get(SugerenciaRecord, r["ids"][0])
+    buzon.cambiar_estado(db, s, "RESUELTA", "Cartera corrigió el valor", "coord@hus.test")
+    db.commit()
+    buzon.registrar(
+        db,
+        incidencias=buzon.agrupar([_h("VALOR_NO_CUADRA", "FOMAG")], REGLAS, BOT),
+        bot=BOT,
+        reglas_que_corrieron=list(REGLAS),
+        entidades_revisadas=["FOMAG"],
+        proceso_id=2,
+        proceso_codigo="PRC-2",
+        usuario_email="gestor@hus.test",
+        ahora=datetime(2026, 11, 10, 15, 19, tzinfo=timezone.utc),
+    )
+    db.commit()
+    assert "[10/11/2026 10:19] Volvió a aparecer en el proceso PRC-2" in s.nota_admin
+
+
+def test_la_pantalla_recibe_la_hora_con_su_zona(db):
+    """Sin zona, el navegador del PC tomaba la hora UTC por la de Bogotá y el
+    buzón decía 03:19 p. m. para lo de las 10:19 a. m. (el arreglo del 24-10-2026
+    en la línea de tiempo)."""
+    from datetime import datetime, timezone
+
+    buzon.registrar(
+        db,
+        incidencias=buzon.agrupar([_h("VALOR_NO_CUADRA", "FOMAG")], REGLAS, BOT),
+        bot=BOT,
+        reglas_que_corrieron=list(REGLAS),
+        entidades_revisadas=["FOMAG"],
+        proceso_id=1,
+        proceso_codigo="PRC-1",
+        usuario_email="gestor@hus.test",
+        ahora=datetime(2026, 11, 10, 15, 19, tzinfo=timezone.utc),
+    )
+    db.commit()
+    db.expire_all()  # que la lea otra vez de la base, sin zona
+    s = db.query(SugerenciaRecord).one()
+    assert s.ultima_vez.tzinfo is None
+    d = buzon.como_dict(s)
+    assert d["ultima_vez"] == "2026-11-10T15:19:00+00:00"
+    assert d["creado_en"] is None or d["creado_en"].endswith("+00:00")

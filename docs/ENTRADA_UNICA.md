@@ -32,7 +32,14 @@ El seguimiento va solo:
 
 - lo resuelto que vuelve a aparecer se reabre;
 - lo resuelto que un proceso posterior, con las mismas entidades, ya no
-  encuentra, queda **verificado**.
+  encuentra, queda **verificado**;
+- lo descartado se queda descartado, y un renglón del seguimiento dice cuántas
+  veces ha vuelto a salir y en qué proceso fue la última (10-11-2026).
+
+Cada cambio de estado queda en el seguimiento con quién lo hizo y la hora de
+Bogotá, también «En revisión», que no lleva nota. La pantalla vieja de
+«Sugerencias» (Administración) trabaja la misma fila: su nota se suma al
+seguimiento y ya no lo reemplaza (10-11-2026).
 
 ## Qué NO hace
 

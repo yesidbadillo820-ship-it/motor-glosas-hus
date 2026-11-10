@@ -5880,6 +5880,21 @@ Claude; nada está aprobado.
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
   tanto:* el gestor las sigue viendo en su menú. *(29-10-2026 · chat · decide
   Yesid)*
+- **P-177 · El Buzón: qué entra y con qué pantalla se trabaja.** Salió en la
+  prueba en vivo del 10-11 (`bitacora/2026-11-10_1030_prueba-y-error-del-buzon.md`).
+  1. **Los avisos de plazo** (vencidas, vencen hoy, críticas) son tres de sus
+     cinco filas. Cambian cada día, no tienen una causa que arreglar y ya están
+     en Inicio y en Vencimientos. Si alguien los descarta, no vuelven a salir en
+     la vista normal. *Lo propuso Claude:* sacarlos del Buzón.
+  2. **«Sugerencias» de Administración** trabaja las mismas filas: ¿se junta con
+     el Buzón?
+  3. **El menú nuevo no tiene «Reportar un fallo»** (solo la página vieja, y
+     escondido): ¿se pone, y que llegue al Buzón?
+  4. **¿El menú dice cuántas incidencias hay abiertas?** La ruta existe y nadie
+     la usa.
+
+  *Mientras tanto:* sigue como está. *(10-11-2026 · prueba y error del menú ·
+  decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

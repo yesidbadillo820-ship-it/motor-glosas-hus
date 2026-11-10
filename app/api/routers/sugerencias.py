@@ -18,6 +18,7 @@ from app.api.deps import get_admin, get_usuario_actual
 from app.core.tz import ahora_utc
 from app.database import get_db
 from app.models.db import SugerenciaRecord, UsuarioRecord
+from app.services import buzon
 
 router = APIRouter(tags=["sugerencias"])
 
@@ -224,11 +225,15 @@ def admin_triagear_sugerencia(
             f"estado debe ser uno de {sorted(ESTADOS_VALIDOS)}",
         )
 
+    ahora = ahora_utc()
     s.estado = estado_nuevo
-    if body.nota_admin is not None:
-        s.nota_admin = body.nota_admin
+    # La nota se SUMA al seguimiento, con quién y cuándo, como en el buzón. Hasta
+    # el 10-11-2026 lo reemplazaba: una incidencia de un bot resuelta desde aquí
+    # con la nota «listo» perdía todo su historial (resuelta, reabierta,
+    # verificada). Es la misma fila que trabaja el buzón (app/services/buzon.py).
+    buzon.anotar_cambio(s, current_user.email, estado_nuevo, body.nota_admin, ahora)
     if estado_nuevo in ("RESUELTA", "DESCARTADA"):
-        s.resuelto_en = ahora_utc()
+        s.resuelto_en = ahora
         s.resuelto_por = current_user.email
     else:
         s.resuelto_en = None

@@ -873,10 +873,10 @@ administración.
 | **De dónde viene** | De bots y de personas, solo de los bots o solo del equipo. |
 | **Solo tareas de mejora** | Muestra solo las que se volvieron tarea de mejora. |
 | **Ver los casos y su evidencia** | Abre cada caso de esa incidencia, con su evidencia. |
-| **En revisión** | Marca que alguien la está mirando. |
+| **En revisión** | Marca que alguien la está mirando. Queda en el seguimiento quién y a qué hora. |
 | **Resuelta…** | La cierra. Pide qué se hizo; si el problema vuelve a aparecer, se reabre sola. |
 | **Volverla tarea de mejora…** | Pide qué hay que cambiar en el motor. La tarea sigue el mismo camino: resuelta y verificada. |
-| **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, queda anotado. |
+| **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, no se reabre: un renglón del seguimiento dice cuántas veces volvió a salir y en qué proceso. |
 
 > Una incidencia que se queda sin casos, porque el problema ya no aparece, **queda
 > verificada sola**.
@@ -1231,6 +1231,10 @@ eliminó y la fecha. **Quién la ve:** todos los roles.
 
 **Para qué sirve:** las sugerencias y los reportes del equipo sobre el motor. **Quién
 la ve:** administración.
+
+Ojo: aquí también salen las incidencias de los bots, porque son las mismas filas del
+Buzón (4.2). La nota que se escriba aquí se suma a su seguimiento, con el nombre y la
+hora; no lo borra.
 
 | Filtro | Opciones |
 |---|---|
