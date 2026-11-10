@@ -131,10 +131,30 @@ RIPS de DGH:
   2. revisar «Aceptado IPS» en las líneas 5, 6 y 8 y darle «Actualizar»;
   3. subir otra vez la A.
 
+**La A con la pantalla completa (10-11, 4:55 p. m.).** Mismo error de la suma,
+con el encabezado completo, «Aceptado IPS» en 7.671, 7.295 y 6.788 y los
+dos PDF cargados. La pantalla no era el problema: es el archivo.
+- Valor total menos lo aceptado, en cada línea glosada:
+  - consulta: 97.671 − 7.671 = 90.000;
+  - interconsulta: 94.695 − 7.295 = 87.400;
+  - proteína C reactiva: 83.788 − 6.788 = 77.000.
+
+  Son las tarifas SOAT UVB pleno que reconoce la respuesta.
+- **Muy probable, sin comprobar:** SAGIS quiere en el JSON el valor que queda
+  de cada servicio. Calcula lo aceptado como registrado − archivo y lo compara
+  con «Aceptado IPS».
+- Se le mandaron dos pruebas:
+  - **C:** la nota (3 servicios, 5, 6 y 8) con el valor que queda;
+  - **D:** la factura completa, numerada 1 a 11 como SAGIS (otros servicios,
+    consultas, procedimientos), tipo NC, con los mismos tres valores. Total
+    $616.460: $638.214 − $21.754.
+
 #### PENDIENTE
-- Que Yesid vuelva a subir la A con la pantalla recargada. Si pasa, la regla para
-  SaludMía queda así: el RIPS de la nota, con los consecutivos de «Cuentas
-  Médica» (una sola lista por usuario) y tipo NC.
+- Que Yesid suba la C y, si choca, la D, y diga cuál pasa. Con eso queda la
+  regla de SaludMía para el bot:
+  - la numeración de «Cuentas Médica», una sola lista por usuario;
+  - tipo NC;
+  - el valor que queda en cada servicio glosado.
   - Si pasa una, anotar la regla en `docs/DECISIONES_DEL_AUDITOR.md`, con su
     frase, y armar el bot que renumere el RIPS de la nota.
   - Si ninguna pasa: el RIPS de «Rips Radicados».
