@@ -583,11 +583,11 @@ ve:** todos los roles.
 
 | Botón | Qué hace |
 |---|---|
-| **Cargar el cronograma de Excel** | Sube el cronograma de mesas. |
+| **Cargar el cronograma de Excel** | Sube el cronograma de mesas. Primero muestra lo que cargaría. No repite las mesas que ya están en el calendario (el mismo día, la misma entidad y el mismo tipo), aunque el archivo sea el que bajó **Bajar en Excel**. |
 | **Bajar en Excel** | Baja el calendario. |
 | **‹ Hoy ›** | Mueve el calendario. |
 | **Mes · Semana · Lista** | Cambia la vista. |
-| **Entidad**, **tipo** (Glosas, SOAT, Cartera, Devoluciones, Covid) y **Responsable** | Filtran las mesas. |
+| **Entidad**, **tipo** (Glosas, SOAT, Cartera, Devoluciones, Covid, Circular 030 y Otro) y **Responsable** | Filtran las mesas. |
 | **Ficha de la mesa** | Abre los datos de una mesa: fecha, hora, enlace, responsable y acta. |
 | **+ Agendar mesa** | Crea una mesa nueva. |
 | **Notas del mes** y **Guardar la nota** | Anotaciones del mes. |
@@ -595,12 +595,16 @@ ve:** todos los roles.
 **Armar el acta (antes de la mesa):**
 1. Llene **NIT de la entidad**, **razón social**, **número de acta**, **periodo** y
    **fecha de conciliación**.
-2. Suba los Excel de los radicados:
-   - **Escoger carpeta** toma la carpeta con las carpetas de cada radicado, y sube
-     solo los Excel;
-   - **Escoger archivos** acepta varios Excel o un .zip.
-3. **Ver qué sale** muestra el resultado antes de bajarlo.
-4. **Armar y descargar acta** la baja.
+2. En la **casilla 1** suba la **hoja de trabajo** que manda el ingeniero, o un acta
+   ya empezada. Es la única obligatoria.
+3. Las otras dos casillas son opcionales:
+   - **casilla 2:** el archivo de la EPS, si mandó su propio consolidado;
+   - **casilla 3:** las mallas de la entidad, si mandó su trabajo de conciliación ya
+     hecho. **Escoger carpeta** toma la carpeta con las carpetas de cada radicado y
+     sube solo los Excel; **Escoger archivos** acepta varios Excel o un .zip.
+4. **Ver qué sale** muestra el resultado antes de bajarlo.
+5. **Armar y descargar acta** la baja. Con mallas en la casilla 3 se usa **Abrir
+   mesa en pantalla**: la mesa abre ya llena y de ahí se baja el acta.
 
 **La mesa de conciliación:**
 
@@ -611,13 +615,16 @@ ve:** todos los roles.
 | **Actualizar** | Recarga la lista. |
 | **Mesas eliminadas** | Las mesas que se quitaron de la lista, para recuperarlas. |
 
+En una mesa cerrada, **Ratificado** dice lo mismo que el acta: incluye lo que quedó
+sin decidir, que el acta firma como ratificado.
+
 **El acta de la mesa (Excel):**
 
 | Botón | Qué hace |
 |---|---|
-| **Revisar cuadre** | Comprueba que los totales del acta cuadren. |
-| **Descargar Excel optimizado** | Baja el acta en Excel. |
-| **Acta firmable (PDF)** | Baja el acta para firmar, en PDF. |
+| **Revisar cuadre** | Comprueba que los totales del acta cuadren y dice, fila por fila, lo que no cuadra. También avisa las líneas que siguen **sin decidir**: el acta las firma como ratificadas, porque la fórmula del modelo da por ratificado lo que no se acepta ni se levanta. «Lista para firmar» sale solo cuando cuadra todo y no queda nada sin decidir. |
+| **Descargar Excel optimizado** | Baja el acta en Excel, con el resultado de cada línea y la hoja REVISION (los hallazgos y las líneas sin decidir). |
+| **Acta firmable (PDF)** | Baja el acta para firmar, en PDF. Si quedan líneas sin decidir, lo avisa. |
 
 > **Firmar el acta es de una persona.** El motor arma el documento; lo que se acepta en
 > la mesa lo deciden las partes.
