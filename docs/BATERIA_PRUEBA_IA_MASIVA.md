@@ -99,3 +99,16 @@ Para eso cada caso trae «lo_que_debe_salir». Con 500 casos no se califican tod
 - se califica a mano una muestra de cada grupo;
 - donde un chequeo marque fallas en muchos casos, se mira si la falla es de la IA o del
   chequeo, como pasó con B23 el 30-09.
+
+## Lo que salió en cada tanda
+
+- **Tanda 1 (M001 a M100, 10-11-2026, código 67d2315d).** Cuatro defectos del motor y uno
+  del chequeo, arreglados el mismo día:
+  - las respuestas de Claude que llegaban vacías;
+  - el cobro doble que nombra la otra factura (P-179);
+  - los códigos SA;
+  - el aviso de la glosa sobre un servicio facturado en $ 0;
+  - el chequeo del valor con centavos.
+
+  Lo que quedó pendiente y la calificación a mano están en
+  `bitacora/2026-11-10_1544_tanda-1-de-la-bateria-masiva-lo-que-fallo-y-los-arreglos.md`.

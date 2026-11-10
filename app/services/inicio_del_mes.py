@@ -11,7 +11,7 @@ Cada cifra sale de una tabla del motor y dice de cuál. Lo que el motor no
 tiene sale «sin dato», con el motivo; nunca un número de relleno.
 
 De dónde sale cada etapa del embudo. Lo propuso Claude y está pendiente de
-que Yesid lo confirme (P-179 en docs/DECISIONES_DEL_AUDITOR.md):
+que Yesid lo confirme (P-181 en docs/DECISIONES_DEL_AUDITOR.md):
 
   facturado    la Radicación de Cuentas del DGH (la que se carga en
                Pre-auditoría): las facturas con fecha de recibido en el mes.

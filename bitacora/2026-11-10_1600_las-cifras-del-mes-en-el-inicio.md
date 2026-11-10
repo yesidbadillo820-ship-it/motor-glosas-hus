@@ -27,7 +27,7 @@ piezas con las cifras del motor:
   facturado sale de la Radicación de Cuentas del DGH; si no se ha cargado en
   Pre-auditoría, dice que falta esa carga, no «$ 0».
 - **De dónde sale cada cifra** lo propuso Claude y está pendiente de que Yesid lo
-  confirme (P-179 en el registro). Lo principal:
+  confirme (P-181 en el registro). Lo principal:
   - son las cifras del mes, no las de un mismo grupo de glosas: lo que se concilia
     en noviembre son glosas de meses anteriores;
   - lo levantado y lo que se sostuvo se miden contra lo que entró a las mesas, y
@@ -49,10 +49,16 @@ habría sido 51,4 %.
 - **Al pie:** 92 ratificadas sin mesa, por $ 60,3 M.
 - **Las cifras pequeñas** («$ 76.800» al lado de «$ 404 M») van al lado de su
   barra, donde se leen.
+- **La batería la puso una vez en ROJO, y se arregló:**
+  - la prueba de «Radicar facturas» entra por el Inicio y sale enseguida;
+  - cuando llegaban las cifras del mes, sus cajas ya no estaban y saltaba «Cannot
+    set properties of null»;
+  - ahora, si el Inicio ya no está en pantalla, no se pinta nada (dos pruebas
+    nuevas).
 
 #### PENDIENTE
 
-- **Que Yesid confirme de dónde sale cada cifra (P-179)**, o diga qué cambia.
+- **Que Yesid confirme de dónde sale cada cifra (P-181)**, o diga qué cambia.
 - **En el PC, con los datos reales:**
   - ver el Inicio;
   - comprobar que lo facturado coincide con la Radicación de Cuentas del DGH
@@ -60,7 +66,9 @@ habría sido 51,4 %.
 
 #### LO QUE SIGUE
 
-- **Radicación y plazos** (4 · Cerrar), en la prueba y error del menú.
+- **Radicación y plazos** ya se evaluó
+  (`bitacora/2026-11-10_1608_prueba-y-error-de-radicacion-y-plazos.md`): faltan sus
+  arreglos, si Yesid dice «dale».
 
 #### CHANGELOG
 
@@ -73,10 +81,10 @@ habría sido 51,4 %.
 - **Pruebas:**
   - `tests/test_services/test_inicio_del_mes.py` (17);
   - `tests/test_api/test_inicio_del_mes_api.py` (3);
-  - `tests/test_frontend/test_el_inicio_dice_las_cifras_del_mes.py` (13).
+  - `tests/test_frontend/test_el_inicio_dice_las_cifras_del_mes.py` (15).
 - **Documentos:**
   - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.1);
-  - `docs/DECISIONES_DEL_AUDITOR.md`: PN-27 (el pedido, con sus palabras) y P-179
+  - `docs/DECISIONES_DEL_AUDITOR.md`: PN-27 (el pedido, con sus palabras) y P-181
     (de dónde sale cada cifra, pendiente).
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el
   repositorio: `inicio/ver_inicio.js` y las capturas.

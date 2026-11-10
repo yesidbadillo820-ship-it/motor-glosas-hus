@@ -1065,8 +1065,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD, FAMILIAR, AXA, SEGUROS MUNDIAL y FAMISANAR (desde el
-  04-11-2026, OT-11). Todavía dejan la celda en blanco los de MUTUAL, SALUD
+  COOSALUD, NORSALUD, FAMILIAR, AXA, SEGUROS MUNDIAL, FAMISANAR (desde el
+  04-11-2026, OT-11) y POSITIVA (desde el 10-11-2026, OT-12). Todavía dejan la
+  celda en blanco los de MUTUAL, SALUD
   TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
@@ -1156,7 +1157,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   correr (CO-25). → *Sin preguntar:* decir en una línea si el trámite queda para
   después. *(09-10-2026 · chat L3213)*
 - **DGH-16 · Pantalla «Objeciones DGH».** Está bien que no procese a ciegas un
-  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 15).
+  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 16).
   Si una entidad cambió los nombres de las columnas, se agregan los nuevos sin
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
@@ -1884,6 +1885,31 @@ fue precisando. Lo propio de cada entidad está en su frente.
     "CRUCE_FAMISANAR_<ddmmaaaa>.xlsx"`. Si él dice que llenó celdas a mano, sin
     `--recruzar`: solo se llenan las vacías y lo que no cuadra va a REVISAR.
     *(04-11-2026 · chat, pregunta con opciones)*
+- **OT-12 · POSITIVA (ARL): la notificación de glosa en PDF.** El 10-11-2026
+  Yesid mandó `ESTADO_DE_GLOSA_INICIAL_2_1.pdf` y el export de servicios del
+  DGH: «necesito armar el de obecciones de la entidad positiva». POSITIVA no
+  manda Excel: manda la «Notificación de glosa» en PDF, con un cuadro por cada
+  glosa («Registro N° 1», «2»…). Cada cuadro trae el código de glosa ya de
+  seis (SO4201, TA0801…), el servicio con su código y su nombre, la observación
+  y el valor. No había bot, y el botón tomaba el PDF como de EMSSANAR (DGH-16).
+  - *Lo propuso Claude, falta que lo confirme:*
+    - el servicio va con el código que nombra POSITIVA cuando la factura lo
+      tiene en DGH, aunque el nombre sea otro (POSITIVA escribe el genérico y
+      el DGH el comercial); también si es el mismo código escrito distinto
+      (129A02 = 129A02H, 00029523-05 = 29523-5);
+    - si la factura no tiene ese código, se busca por el nombre y el valor con
+      el motor común, y el aviso del lote dice qué código quedó en lugar de
+      cuál; lo que no queda en confianza ALTA va a REVISAR;
+    - el CRDOBSERV lleva «POSITIVA reg. N», el número del registro en el PDF,
+      para ubicarlo en el portal de POSITIVA al responder;
+    - los archivos llevan en el nombre la fecha de la notificación (DGH-11) y
+      adentro la del cargue (G-01).
+  - → *Sin preguntar:* el botón «Objeciones DGH», o `py
+    tools\organizar_objeciones_positiva.py --pdf "<PDF de la notificación>"
+    --servicios-dgh "<SERVICIOS_FACTURADOS_DGH>" --fecha AAAA-MM-DD`, que deja
+    `OBJECIONES_POSITIVA_<ddmmaaaa>.xlsx` y `CRUCE_POSITIVA_<ddmmaaaa>.xlsx` en
+    la carpeta del PDF. Lo que falta por saber está en P-180.
+    *(10-11-2026 · chat de ese día)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -3716,7 +3742,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
      mesa → en qué terminó, con la glosa, la entidad, la plata en discusión y
      el plazo.
   - *Lo propuso Claude* (falta que lo confirme): de dónde sale cada cifra y
-    cómo se escoge el caso del mes. Está en P-179.
+    cómo se escoge el caso del mes. Está en P-181.
   *(10-11-2026 · chat de ese día · `app/services/inicio_del_mes.py`,
   `static/v2/v2-inicio.js`)*
 
@@ -4049,7 +4075,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - líneas 182 y 219: lotes de 499 (CO-27);
   - líneas 60 y 220: «actualizar BITACORA.md» (G-33).
 - `docs/OBJECIONES_DGH_WEB.md:60` y `:76-78`: la celda vacía (DGH-06). Además
-  lista 10 entidades, y hoy son 14.
+  lista 11 entidades, y hoy son 16.
 - `tools/README_respuesta_tramites_dgh_adres.md:65-70`: el sobrante (AD-08).
 - `docs/GLOSAS_ADRES_WEB.md:112-113`: dice que solo un SUPER ADMIN reasigna la
   4506 (AD-13).
@@ -4259,6 +4285,31 @@ aquí y pasa a su frente.
     renumeró a P-172 sin cambiarle el texto.
 
 ### OBJECIONES para DGH
+
+- **P-180 · POSITIVA: el primer cargue, y los códigos que la factura no tiene.**
+  El OBJECIONES de la HUS0000575460 (283 renglones, $30.491.254) es el primero
+  que se arma de POSITIVA. Dos cosas no están comprobadas:
+  - **El código de los procedimientos.** Va el del DGH (873333, 903883H,
+    129A02H…), que es el que nombra POSITIVA en su notificación. En AXA y en
+    MUNDIAL, que son SOAT, DGH solo aceptó el código SOAT en los procedimientos
+    (P-80). POSITIVA nombra CUPS y no SOAT, y por eso no se espera lo mismo; lo
+    dirá el cargue.
+  - **Cinco códigos que POSITIVA nombra y la factura no tiene en DGH.** Quedaron
+    con el servicio de la factura que el cruce encontró por el nombre y el
+    valor:
+
+    | POSITIVA | Quedó con | Registros | Confianza |
+    |---|---|---|---|
+    | M19275 GLUCOMETRIA | 903883H GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA | 53 | ALTA |
+    | 873432 Radiografía de antepié | 873333 RADIOGRAFIA DE PIE | 1 | ALTA |
+    | 931000 TERAPIA FISICA INTEGRAL SOD | 931001 TERAPIA FÍSICA INTEGRAL | 1 | ALTA |
+    | 1C1016781004101 CEFAZOLINA | 20197845-2 CEFAZOLINA VIAL X 1 G | 1 | ALTA |
+    | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO | 2 | BAJA (en REVISAR) |
+
+  *Mientras tanto:* se sube así. Si DGH devuelve errores, se ajusta el bot con
+  el archivo de errores y se entrega otra vez el archivo completo (DGH-01).
+  *(10-11-2026 · `bitacora/2026-11-10_1558_positiva-…` · decide Yesid, y lo
+  dirá el cargue)*
 
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
@@ -5936,7 +5987,25 @@ Claude; nada está aprobado.
   «Historial» se queda por el Formato DGH, que no está en otro lado.
   *Mientras tanto:* las cuatro pestañas siguen como están, sin quitar nada (PN-04).
   *(10-11-2026 · prueba y error del menú · decide Yesid)*
-- **P-179 · El Inicio: de dónde sale cada cifra del mes (PN-27).** Lo propuso
+- **P-179 · La FA2702 que nombra la otra factura, ¿es un cobro doble precisado
+  (MG-01)?** Salió en la tanda 1 de la batería masiva
+  (`bitacora/2026-11-10_1544_tanda-1-de-la-bateria-masiva-lo-que-fallo-y-los-arreglos.md`).
+  La glosa decía «EL SERVICIO … YA FUE COBRADO EN LA FACTURA HUS9775552155 DEL
+  26/08/2026, CON LA MISMA FECHA DE ATENCIÓN». El motor solo reconocía el cobro
+  doble escrito como «SE FACTURAN DOS … EL MISMO DÍA» o «FACTURADO DOS VECES».
+  Por eso a la IA no le llegaba la regla de MG-01, y en 7 de 11 casos negó la
+  duplicidad sin haber visto la otra factura y recomendó defender el 100 %.
+  - **Lo propuso Claude:** contarlo como cobro doble precisado cuando la glosa
+    nombra la otra factura (su número) o dice «en una factura anterior». Es el
+    mismo servicio dos veces, con el dato para verificarlo. Si no trae ese dato,
+    sigue siendo la «duplicidad» sin datos de MG-01, y la carga sigue siendo de la
+    entidad.
+  - Así la IA recibe la fórmula del 30-09, el motor recomienda REVISAR y el
+    escrito que lo niega queda NO LISTO.
+  *Mientras tanto:* así, porque MG-01 ya dice «vale cuando la entidad precisa el
+  cobro doble». Si Yesid dice que no, se quita esa parte de
+  `_RE_COBRO_DOBLE_CONCRETO`. *(10-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-181 · El Inicio: de dónde sale cada cifra del mes (PN-27).** Lo propuso
   Claude al armar lo que pidió Yesid el 10-11-2026:
   1. **Facturado:** la Radicación de Cuentas del DGH (la que se carga en
      Pre-auditoría), por la fecha de recibido. Sin esa carga dice «sin dato».
