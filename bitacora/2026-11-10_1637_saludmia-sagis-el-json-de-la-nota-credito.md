@@ -86,9 +86,21 @@ salio asi»: «Error en el contenido del JSON Tipo de Nota es obligatoria».
     en $21.754, el valor de la nota.
   - Si sale $638.214, no se envía.
 
+**Con el tipo de nota (10-11, más tarde).** Yesid subió
+`Rips_HUS570980_NC.json` y salió otra vez el error de secuencia, ahora con
+«procedimientos consecutivo: 1». Ya no reclama el tipo de nota.
+- En los tres intentos las consultas (1 y 2) pasan, y el primer procedimiento
+  choca, venga con 1 o con 2.
+- La numeración de procedimientos que SAGIS tiene registrada no es la del RIPS
+  que validó el Ministerio. No se sabe cuál es.
+- Claude dejó de suponer. Le pidió a Yesid el RIPS que SAGIS tiene registrado
+  (menú «Rips Radicados») o una foto de «Cuentas Médica» con los servicios y
+  sus números.
+
 #### PENDIENTE
-- Que Yesid suba `Rips_HUS570980_NC.json` y, antes de «Enviar», mire en
-  «Cuentas Médica» que lo aceptado sea $21.754.
+- El RIPS que SAGIS tiene registrado para HUS570980 («Rips Radicados») o la
+  foto de «Cuentas Médica». Con eso, armar el JSON con su numeración y, antes
+  de «Enviar», mirar que lo aceptado sea $21.754.
 - Si lo toma: anotar la regla para SaludMía, porque en la respuesta de glosa va
   el RIPS completo de la factura y no el de la nota. Se anota con la frase de
   Yesid en `docs/DECISIONES_DEL_AUDITOR.md`. Si pasa con más facturas, que el
