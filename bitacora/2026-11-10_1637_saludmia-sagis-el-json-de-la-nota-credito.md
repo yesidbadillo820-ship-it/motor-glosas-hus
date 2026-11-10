@@ -163,10 +163,22 @@ de la suma; se entiende que C y D dieron el mismo error, falta que lo confirme.
   - si va solo con lo glosado o con la factura completa;
   - si tienen instructivo de ese cargue.
 
+**Con «Actualizar» (10-11, 4:59 p. m.).** Yesid: «nada en ambas sale asi». La A
+y la C dan el mismo error de la suma después de «Actualizar». Al oprimirlo se
+borraron los dos PDF de soportes: hay que volver a cargarlos.
+- Siete intentos. Lo único que pasa es la numeración de «Cuentas Médica» (5, 6
+  y 8).
+- Claude paró las pruebas a ciegas. Se le pidió a Yesid preguntarle a SaludMía:
+  - qué valor lleva cada servicio;
+  - si va solo con lo glosado o con la factura completa;
+  - si los consecutivos son los de «Cuentas Médica»;
+  - si, mientras tanto, puede radicar con los soportes y la nota.
+- **La fecha máxima para responder es el 12-11-2026.**
+
 #### PENDIENTE
-- Que Yesid oprima «Actualizar» y suba otra vez la A (y si no, la C). Si
-  ninguna pasa, la respuesta de SaludMía o su instructivo. Con la que pase queda
-  la regla de SaludMía para el bot:
+- **Antes del 12-11:** la respuesta de SaludMía (o su instructivo) sobre el JSON
+  de «Respuesta Glosa». Con eso, el archivo de la HUS570980 y la regla de
+  SaludMía para el bot:
   - la numeración de «Cuentas Médica», una sola lista por usuario;
   - tipo NC;
   - el valor que queda en cada servicio glosado.
