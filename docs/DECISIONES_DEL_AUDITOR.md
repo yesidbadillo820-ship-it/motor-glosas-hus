@@ -461,6 +461,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   las pruebas las hace él mismo en el chat. Si un trabajo de verdad lo
   necesitara, primero lo propone con su costo (G-24) y espera la orden.
   *(29-10-2026 · chat de ese día)*
+  - **Lo repitió el 10-11-2026:** «no trabaje con agentes hagalo todo desde aca».
+    Ese día Claude lanzó 14 agentes para calificar la tanda 1 de la batería
+    masiva y revisar sus arreglos, porque la sesión venía en un modo que los
+    pide («ultracode»), sin haber releído esta decisión. Yesid los mandó a
+    parar.
+    - *Lo anotó Claude:* esta decisión manda sobre cualquier modo de la sesión
+      que pida agentes. Avisar el costo no basta: sin la orden de Yesid no se
+      lanzan.
 - **G-39 · Tres chats, y la nota en la bitácora antes de borrar cada uno.**
   Tenía 25 chats del proyecto abiertos: «hay una opción de poder unificar todo
   esto para borrar todo y que solo nos queden máximo 3 chats y sin tanto ruido

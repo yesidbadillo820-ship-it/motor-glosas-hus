@@ -12657,28 +12657,44 @@ _RE_EL_COBRO_DOBLE_O_LA_CANTIDAD = re.compile(
     r"(?!\s+(?:TARIFARIA|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
     r"|\bCANTIDAD(?:ES)?\b|\bUNIDADES\b(?!\s+DE\s+VALOR)"
     r"|\bD[ÍI]AS\s+(?:DE\s+(?:ESTANCIA|INTERNACI|HOSPITALIZACI|OBSERVACI)|FACTURADOS|COBRADOS)"
-    r"|\b(?:PRIMER|SEGUNDO|TERCER|CUARTO|QUINTO)\s+D[ÍI]A\b|\bEGRESO\b",
+    r"|\b(?:PRIMER|SEGUNDO|TERCER|CUARTO|QUINTO)\s+D[ÍI]A\b|\bEGRESO\b"
+    # 10-11-2026 (batería masiva, tanda 1): el cobro doble que nombra la otra
+    # factura se discute con estas palabras, no con «duplicidad».
+    r"|\bCOBRO\s+(?:PREVIO|ANTERIOR)\b|\bFACTURACI[OÓ]N\s+(?:PREVIA|ANTERIOR)\b"
+    r"|\bREGISTRO\s+PREVIO\b|\b(?:FACTURAD|COBRAD)[OA]S?\s+(?:ANTERIORMENTE|PREVIAMENTE)\b"
+    r"|\bOTRA\s+FACTURA\b|\bFACTURA\s+ANTERIOR\b",
     re.IGNORECASE,
 )
 # El fin de la oración: el punto y coma, o el punto seguido de espacio y algo que
 # no sea una cifra («ART. 57» y «$ 52.000» no cortan la oración).
-_RE_FIN_DE_ORACION = re.compile(r";|\.(?=\s+\D|\s*$)")
+#
+# 10-11-2026: se llamaba `_RE_FIN_DE_ORACION`, igual que la regla de `_oraciones`
+# (más arriba, la del descuento pactado), que también corta en los dos puntos.
+# Como Python se queda con la última, `_oraciones` usaba esta sin saberlo y no
+# cortaba en los dos puntos. Cada una con su nombre.
+_RE_FIN_DE_LA_ORACION_DE_LA_CARGA = re.compile(r";|\.(?=\s+\D|\s*$)")
 
 
 def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
     """¿La coincidencia de `_RE_NIEGA_DUPLICIDAD` o de `_RE_NIEGA_LA_DIFERENCIA`
     cuenta? Las piezas de la carga de la prueba, solo si su oración habla del
     cobro doble o de la cantidad (revisión del 13-10-2026, R5-06); las demás,
-    siempre."""
-    if m.group("recae") is not None:
-        if not re.search(r"\b(?:DEL?|QUE|EL|LA|LOS|LAS)\b", m.group("lo_que_se_prueba") or ""):
+    siempre. Lo mismo la pieza «no hay prueba de…» (`sin_prueba`, 10-11-2026)."""
+    grupos = m.groupdict()
+    if grupos.get("recae") is not None:
+        if not re.search(r"\b(?:DEL?|QUE|EL|LA|LOS|LAS)\b", grupos.get("lo_que_se_prueba") or ""):
             return True  # «LA CARGA DE LA PRUEBA RECAE EN LA EPS», a secas
-    elif m.group("carga") is None:
+    elif grupos.get("carga") is None and grupos.get("sin_prueba") is None:
         return True
     desde = max(
-        (f.end() for f in _RE_FIN_DE_ORACION.finditer(texto) if f.end() <= m.start()), default=0
+        (
+            f.end()
+            for f in _RE_FIN_DE_LA_ORACION_DE_LA_CARGA.finditer(texto)
+            if f.end() <= m.start()
+        ),
+        default=0,
     )
-    hasta = _RE_FIN_DE_ORACION.search(texto, m.end())
+    hasta = _RE_FIN_DE_LA_ORACION_DE_LA_CARGA.search(texto, m.end())
     oracion = texto[desde : hasta.start() if hasta else len(texto)]
     return bool(_RE_EL_COBRO_DOBLE_O_LA_CANTIDAD.search(oracion))
 
@@ -12702,10 +12718,38 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
 # SE) y «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (lo que no se
 # corrobora es la facturación de dos, no «la duplicidad»). Es el mismo detector:
 # solo reconoce también esas dos formas.
+#
+# 10-11-2026 (batería masiva, tanda 1; MG-01). La glosa FA2702 que nombra la otra
+# factura («YA FUE COBRADO EN LA FACTURA HUS97…») ya cuenta como cobro doble
+# precisado, y los siete escritos de la tanda lo negaron. El detector solo vio
+# tres (M007, M023 y M028). Los otros cuatro salieron LISTO con:
+# - M001: «NO EXISTE PRUEBA DE QUE EL MISMO PROCEDIMIENTO HAYA SIDO FACTURADO
+#   ANTERIORMENTE» y «SIN INDICIO DE DUPLICIDAD»;
+# - M012: «NO EXISTE PRUEBA DE COBRO PREVIO EN LA FACTURA…»;
+# - M087: «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EL SERVICIO YA FUE COBRADO EN LA
+#   FACTURA… NO SE AJUSTA A LA REALIDAD PORQUE NO SE HA PRESENTADO PRUEBA…»;
+# - M096: «LA ENTIDAD NO ADJUNTA PRUEBA DOCUMENTAL DE FACTURACIÓN PREVIA…».
+# Es el mismo detector, que reconoce también esas formas: «no existe doble
+# facturación», «no ha sido facturado en otra factura», el molde «la afirmación de
+# la auditoría de que… ya fue cobrado… no se ajusta», y «no hay / no adjunta / sin
+# prueba, indicio o registro…» cuando la oración habla del cobro doble
+# (`sin_prueba`, que pasa por `_la_carga_habla_del_tema`). Solo marca.
 _DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+)?DUPLICIDAD"
+_NO_HAY_PRUEBA = (
+    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+ENCUENTRA|SE\s+EVIDENCIA|SE\s+OBSERVA|SE\s+REGISTRA"
+    r"|SE\s+HA\s+(?:PRESENTADO|APORTADO|ALLEGADO|ADJUNTADO)"
+    r"|(?:HA\s+)?(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)(?:[OÓA]|ADO)))\s+"
+    r"(?:NING[UÚ]N[AO]?\s+)?(?:PRUEBA|EVIDENCIA|SOPORTE|DOCUMENTO|INDICIO|REGISTRO)S?\b"
+)
 _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
-    r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
+    r"(?:NINGUNA\s+|NING[UÚ]N\s+)?"
+    r"(?:DUPLICIDAD|DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)"
+    r"|\bEVENTOS\s+INDEPENDIENTES\b"
+    # «NO HA SIDO FACTURADO ANTERIORMENTE EN OTRA FACTURA», «NO HA SIDO REFACTURADO
+    # EN OTRA FACTURA» (10-11-2026, M028 y M023).
+    r"|\bNO\s+(?:HA\s+SIDO|FUE|HAB[IÍ]A\s+SIDO)\s+(?:RE)?(?:FACTURAD|COBRAD)[OA]\s+"
+    r"(?:(?:ANTERIORMENTE|PREVIAMENTE)\s+)?EN\s+(?:LA\s+|OTRA\s+|NINGUNA\s+OTRA\s+|UNA\s+)?FACTURA\b"
     # «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (28-10-2026).
     # La negación va al final del tramo (`niega_al_final`): lo condicionado se
     # mira delante de ella, no delante del comienzo (`donde_niega_la_duplicidad`).
@@ -12713,11 +12757,17 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"DE\s+(?:DOS|2)\b[^.;]{0,160}?(?P<niega_al_final>\bNO\s+SE\s+"
     r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)\b)"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
-    r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
+    r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS"
+    # «…DE QUE EL SERVICIO YA FUE COBRADO EN LA FACTURA…» (10-11-2026, M007 y M087).
+    r"|YA\s+(?:FUE|FUERA|HA\s+SIDO|HAB[IÍ]A\s+SIDO)\s+(?:COBRAD|FACTURAD)[OA])"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
     # «LA ENTIDAD DEBE PROPORCIONAR PRUEBAS», «LA EPS NO PROBÓ», «NO HA PRESENTADO».
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
+    # «NO EXISTE PRUEBA DE COBRO PREVIO», «SIN INDICIO DE DUPLICIDAD», «NO ADJUNTA
+    # PRUEBA DOCUMENTAL DE FACTURACIÓN PREVIA» (10-11-2026). También solo si la
+    # oración habla del tema.
+    rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})"
     # «LA CARGA DE LA PRUEBA (DE LA SUPUESTA DUPLICIDAD) RECAE EN LA EPS».
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
     # «PERO NO PRESENTÓ NINGÚN SOPORTE QUE DEMUESTRE LA DUPLICIDAD» (sin sujeto).
@@ -21210,8 +21260,14 @@ class GlosaService:
             try:
                 from app.services.validador_dictamen import pide_el_levantamiento as _pide_fin
 
+                # 10-11-2026: el texto de la abstención no pide el levantamiento a
+                # propósito («pedir el levantamiento es una defensa de fondo, y aquí
+                # no hay fondo», 01-09-2026). Este freno es para el escrito de la IA:
+                # a la abstención la dejaba NO LISTO con la orden de agregarle la
+                # petición que no debe llevar.
                 if (
                     modo_resp == "defender"
+                    and str(locals().get("modelo_usado") or "") != "abstencion"
                     and str(locals().get("arg_ia") or "").strip()
                     and not _pide_fin(
                         _sin_la_voz_del_motor(dictamen), bool(locals().get("es_ratificacion"))
@@ -25438,9 +25494,16 @@ class GlosaService:
                         # o el texto no cierra con signo terminal. Desde el
                         # 10-11-2026 también si el tope se fue entero en pensar
                         # y no quedó texto.
-                        if not retry_length_usado_anthropic and (
-                            stop_reason == "max_tokens"
-                            or (content_text and not _termina_completo(content_text))
+                        # Solo si queda un intento para repetir: en el último, el
+                        # `continue` se salía del ciclo y la respuesta se perdía con un
+                        # error de red que no hubo.
+                        if (
+                            not retry_length_usado_anthropic
+                            and intento < 2
+                            and (
+                                stop_reason == "max_tokens"
+                                or (content_text and not _termina_completo(content_text))
+                            )
                         ):
                             retry_length_usado_anthropic = True
                             nuevo_max = max_tokens_anthropic * 2
@@ -25848,14 +25911,17 @@ class GlosaService:
                     respuesta, modelo = cached[0], cached[1]
                 else:
                     respuesta, modelo = cached, "cache"
-                if _sirve(modelo):
+                # 10-11-2026: una respuesta vacía no se sirve. Antes de ese día
+                # las de Claude que solo traían el pensamiento se guardaban como
+                # `("", "anthropic/…")`, hasta 30 días en la tabla.
+                if _sirve(modelo) and str(respuesta or "").strip():
                     logger.info(f"Cache MEM: {len(respuesta)} chars [{modelo}]")
                     return respuesta, modelo
 
             # 2) Caché persistente en BD (si hay sesión global disponible)
             # Ronda 30: query SQLAlchemy sync fuera del event loop.
             cached_db = await asyncio.to_thread(_buscar_cache_ia_db, clave_cache)
-            if cached_db is not None and _sirve(cached_db[1]):
+            if cached_db is not None and _sirve(cached_db[1]) and str(cached_db[0] or "").strip():
                 respuesta, modelo = cached_db
                 async with _CACHE_IA_LOCK:
                     _CACHE_IA[clave_cache] = (respuesta, modelo)  # rellenar caché memoria
@@ -25968,9 +26034,12 @@ class GlosaService:
                 _clave_guardar = clave_cache
                 if nombre != "anthropic" and modelo_override and _claude_va_primero:
                     _clave_guardar = _clave_de(_SIN_CLAUDE + _pref_clave.para_la_clave())
-                async with _CACHE_IA_LOCK:
-                    _CACHE_IA[_clave_guardar] = (content, modelo)
-                await asyncio.to_thread(_guardar_cache_ia_db, _clave_guardar, content, modelo)
+                # Una respuesta vacía no se guarda (10-11-2026): se devuelve, y el
+                # que llama decide el segundo intento, pero no queda para la próxima.
+                if str(content or "").strip():
+                    async with _CACHE_IA_LOCK:
+                        _CACHE_IA[_clave_guardar] = (content, modelo)
+                    await asyncio.to_thread(_guardar_cache_ia_db, _clave_guardar, content, modelo)
                 return content, modelo
             except Exception as e:
                 ultimo_error = e
