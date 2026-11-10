@@ -97,19 +97,72 @@ uno por uno (17 marchas atrás), y en todos los casos falla alguna prueba.
   P-179 (el cobro doble que nombra la otra factura).
 - Volver a correr la tanda 2 completa, con este código ya en el PC y sin fusionar
   nada de otros chats mientras corre.
-- **La calificación a mano de la tanda 1 va en 40 de 90.** Hasta ahí: 4 BIEN,
-  9 ACEPTABLE, 22 FLOJO y 5 MALO. Lo que más se repite:
-  - el motor llama «CÓDIGO DE OTRO SISTEMA» al número de una autorización o de
-    una ley;
-  - el escrito afirma que un servicio no está incluido sin haber visto lo pactado;
-  - le hace decir a la Res. 2284 o al Decreto 4747 cosas que no dicen.
+- Decidir lo que salió de la calificación a mano (abajo): la regla para las glosas
+  SA, y si el motor pide el segundo intento cuando falta la fórmula del 30-09.
 
-  Faltan los lotes 5 a 9 y el informe de qué arreglar primero.
+#### La calificación a mano de la tanda 1: los 90 escritos
+
+Claude leyó los 90 escritos de la tanda 1, uno por uno, contra las decisiones del
+registro (MG-01 a MG-20) y lo que cada caso debía decir. No es la calificación de
+Yesid: es una primera lectura para saber qué arreglar primero. El Excel se le
+entregó en el chat (`CALIFICACION_A_MANO_TANDA_1_BATERIA_IA_10112026.xlsx`), con
+la cita textual de cada defecto. Un programa comprobó que las 190 citas están en
+su escrito.
+
+| Veredicto | Escritos | Qué quiere decir |
+|---|---|---|
+| BIEN | 13 | Se puede radicar como está |
+| ACEPTABLE | 17 | Se puede radicar; solo defectos leves |
+| FLOJO | 33 | Hay que corregirlo antes de radicar |
+| MALO | 27 | No se debe radicar así |
+
+- **Se pueden radicar como están 30 de 90.**
+- **De los 27 MALOS, el motor dejó NO LISTO 6. Los otros 21 salieron como listos.**
+  Ese es el riesgo. Siete de esos 21 son los cobros dobles negados, que con el
+  arreglo de hoy ya quedan frenados.
+- **El texto fijo del motor casi nunca falla** (13 de 15 entre BIEN y ACEPTABLE). Lo
+  que falla es lo que redacta la IA: de los 72 escritos de Groq, 57 son FLOJO o
+  MALO.
+- Por grupo, los peores: cobro doble y cantidades (8 MALOS de 11), tarifas (6 de
+  10) y las glosas SA (3 de 3).
+
+**Qué arreglar primero** (lo que sigue pendiente, en orden):
+1. **Las glosas SA** (M036, M040 y M051). El escrito habla de tarifa SOAT y de un
+   servicio, y no pide la medición del indicador ni la cláusula. Dos dicen que el
+   acuerdo no existe. El motor no tiene una regla para esa familia.
+2. **Tarifas: el «CUPS alternativo» que la glosa no trae** (M057, M063 y M072; M124
+   en la tanda 2). A la IA siempre se le da una regla con el ejemplo «la EPS
+   pretende aplicar una tarifa distinta del CUPS 39143», aunque la glosa no nombre
+   otro CUPS (`glosa_ia_prompts.py`, regla 3 del BLOQUE 1). Es la causa más
+   probable; no se comprobó quitándola.
+3. **Tarifas: la cuenta al revés** (M071 y M043). El motor recomienda aceptar una
+   parte y el escrito defiende todo: dice que la tarifa «es superior» a lo
+   facturado, y es menor. M071 salió LISTO.
+4. **Soportes: «no es requerido» o «documentación adicional»** sobre un documento
+   que sí se exige (M010, M016, M047 y M070). El freno de MG-04 no conoce esas
+   formas.
+5. **«CÓDIGO DE OTRO SISTEMA»** puesto al número de una autorización, de una ley o
+   de una resolución (9 escritos). La frase la sugiere el revisor de citas del
+   motor: cuando el escrito llama «CUPS» a un número que no tiene forma de CUPS,
+   le dice a la IA que escriba «código de otro sistema» (`citation_verifier.py`,
+   `_verificar_cups`). Falta ver por qué ese número llegó como CUPS.
+6. **El texto fijo pide «el pago de los $ … objetados»** cuando la glosa objeta más
+   de lo facturado (M024).
+7. **La plantilla de «tarifa institucional HUS»** (alta complejidad, art. 87 del
+   Decreto 2423) usada para un laboratorio o una consulta (M005; M128 en la tanda
+   2).
+8. **Normas con algo que no dicen** (25 escritos): la Res. 2284 «exige», «rechaza»
+   o «prohíbe»; el art. 22 del Decreto 4747; el art. 57 de la Ley 1438. El revisor
+   de citas solo mira lo que va entre comillas.
+9. **Residuos** (35 escritos): el paréntesis «(RESOLUCIÓN 2718 DE 2024 SI EL
+   SERVICIO ES DE 2025)», «ENTIDAD PAGADORA AFILIADO», la entidad sin nombrar (11)
+   y erratas.
 
 #### LO QUE SIGUE
 
 - Con el registro del autodespliegue, arreglar el corte de la batería.
-- Terminar la calificación a mano y el informe.
+- Arreglar lo de la calificación a mano, en el orden de arriba. El 1 necesita que
+  Yesid diga qué se le pide a la entidad en una glosa SA.
 - Decidir con Yesid si el motor debe pedir el segundo intento cuando el escrito no
   trae la fórmula del 30-09, aunque no niegue nada.
 

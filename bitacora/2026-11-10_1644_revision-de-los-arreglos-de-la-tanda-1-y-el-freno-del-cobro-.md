@@ -83,12 +83,14 @@ alguna prueba.
 
 - Que Yesid confirme P-179, y que diga si la abstención sin la petición de
   levantamiento queda bien así (punto 2).
-- Calificar a mano los 90 escritos de la tanda 1, desde el chat.
+- Calificar a mano los 90 escritos de la tanda 1, desde el chat. **Hecho el mismo
+  día:** está en `bitacora/2026-11-10_1715_tanda-2-de-la-bateria-masiva-a-medias-y-sus-arreglos.md`.
 - Las tandas 2 a 5 en el PC.
 
 #### LO QUE SIGUE
 
-El informe de qué arreglar primero, con los 90 escritos calificados.
+El informe de qué arreglar primero, con los 90 escritos calificados. Quedó en la
+bitácora de la tanda 2 (el archivo de las 17:15).
 
 #### CHANGELOG
 
