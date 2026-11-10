@@ -151,7 +151,16 @@ incidencias que dejó el libro ficticio del 09-11.
 - **Pruebas:**
   - `tests/test_services/test_buzon.py`: ocho nuevas;
   - `tests/test_api/test_entrada_unica_api.py`: tres nuevas;
-  - `tests/test_frontend/test_la_entrada_unica_pantalla.py`: una nueva.
+  - `tests/test_frontend/test_la_entrada_unica_pantalla.py`: una nueva;
+  - `tests/test_services/test_mallas_conciliacion_entidad.py`: arreglada la prueba
+    del tope de varios zip, que fallaba de vez en cuando y puso ROJA la batería del
+    cambio de los plazos.
+    - **Por qué fallaba:** medía el tope con un libro armado en otro momento que el
+      del zip. openpyxl le graba la hora al libro, y el mismo libro mide de 7.189 a
+      7.193 bytes según cuándo se arma. Tres libros de más pasaban el margen de 10
+      bytes.
+    - **Ahora** usa los mismos bytes. Comprobado 8 veces seguidas.
+    - No es de este cambio: es de las mallas de conciliación.
 - **Documentos:**
   - `docs/ENTRADA_UNICA.md`;
   - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (4.1 Subir Excel, 4.2 Buzón y 4.23
