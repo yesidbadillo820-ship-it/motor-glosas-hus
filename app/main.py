@@ -2131,6 +2131,7 @@ from app.api.routers.sistema import router as sistema_router
 from app.api.routers.autopilot import router as autopilot_router
 from app.api.routers.radicacion import router as radicacion_router
 from app.api.routers.informe_radicacion_y import router as informe_radicacion_y_router
+from app.api.routers.inicio_del_mes import router as inicio_del_mes_router
 from app.api.routers.radicar_facturas import router as radicar_facturas_router
 from app.api.routers.pre_auditoria import router as pre_auditoria_router
 from app.api.routers.auditor_forense import router as auditor_forense_router
@@ -2208,6 +2209,7 @@ app.include_router(sistema_router)
 app.include_router(autopilot_router)
 app.include_router(radicacion_router)
 app.include_router(informe_radicacion_y_router)  # 08-10-2026: lo radicado en Y:
+app.include_router(inicio_del_mes_router)  # 10-11-2026: el embudo del dinero en Inicio
 app.include_router(radicar_facturas_router)  # 04-11-2026: Radicar facturas, RF-10
 app.include_router(pre_auditoria_router)
 # control_center_router: stub removido

@@ -324,6 +324,17 @@ coordinación y consulta ven lo de todos.
 | **‹ ›** | Pasan de página en la tabla. |
 | **Una fila de la tabla** | Abre esa glosa en la bandeja. |
 
+**Las cifras del mes**, debajo de las tarjetas (las pidió Yesid el 10-11-2026). Son de
+todo el hospital, o de la entidad escogida arriba; no de cada gestor.
+- **El embudo del dinero:** facturado, glosado, respondido dentro del plazo,
+  levantado en conciliación y la glosa que se sostuvo, cada uno con su porcentaje.
+  Al pie dice lo que aún no tiene mesa agendada. Lo que el motor no tiene dice «sin
+  dato»; por ejemplo, lo facturado, mientras no se cargue la Radicación de Cuentas del
+  DGH en Pre-auditoría.
+- **Las normas que más se citan** en los escritos del mes.
+- **El caso del mes, contado completo:** la glosa con más plata en discusión entre las
+  que llegaron este mes, paso por paso. Su número la abre en la bandeja.
+
 Más abajo están **«Mesas de esta semana»**, **«Validaciones pendientes»** (los escritos
 NO LISTO) y **«Valor glosado por entidad»**. **Si pasa el ratón por una cifra, dice de
 dónde sale.**
