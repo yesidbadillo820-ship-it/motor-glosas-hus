@@ -113,8 +113,28 @@ RIPS de DGH:
   - **A:** consultas 5 y 6, procedimiento 8 (la lista de SAGIS);
   - **B:** consultas 1 y 2, procedimiento 4 (seguido después de las consultas).
 
+**Las pruebas A y B (10-11, 4:48 p. m.).**
+- **La A pasó la revisión de la numeración.** Lo que vale es la lista de
+  «Cuentas Médica» (consultas 5 y 6, procedimiento 8).
+  - Salió otro error: «La sumatoria de los valores aceptados no corresponde con
+    la sumatoria de los valores en el archivo cargado, verifique que los
+    consecutivos en pantalla coincidan con los consecutivos en el json cargado».
+  - El archivo suma $21.754, lo mismo que «Aceptado IPS» en pantalla.
+  - En esa foto el encabezado ya no traía «Valor Bruto Factura», y antes había
+    salido el NullPointerException de SAGIS.
+  - **Muy probable, sin comprobar:** la pantalla había perdido los datos de la
+    factura.
+- **La B choca** en «consultas consecutivo: 2». Confirma que la numeración por
+  grupo no sirve.
+- Se le pidió a Yesid:
+  1. volver a entrar a la factura, hasta que salga el encabezado completo;
+  2. revisar «Aceptado IPS» en las líneas 5, 6 y 8 y darle «Actualizar»;
+  3. subir otra vez la A.
+
 #### PENDIENTE
-- Que Yesid suba la prueba A y, si choca, la B, y diga cuál pasa.
+- Que Yesid vuelva a subir la A con la pantalla recargada. Si pasa, la regla para
+  SaludMía queda así: el RIPS de la nota, con los consecutivos de «Cuentas
+  Médica» (una sola lista por usuario) y tipo NC.
   - Si pasa una, anotar la regla en `docs/DECISIONES_DEL_AUDITOR.md`, con su
     frase, y armar el bot que renumere el RIPS de la nota.
   - Si ninguna pasa: el RIPS de «Rips Radicados».
