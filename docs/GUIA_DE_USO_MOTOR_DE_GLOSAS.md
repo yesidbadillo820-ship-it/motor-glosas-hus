@@ -1090,7 +1090,7 @@ una factura.
 
 **En el menú:** pestaña «Por entidad» de «Radicar respuestas a glosas» (3 · Enviar).
 Antes se llamaba «Radicación ante entidades». Son las respuestas a glosas, no las
-facturas nuevas. **Para qué sirve:** ver, por entidad, lo que está listo para radicar, lo que vence
+facturas nuevas. **Para qué sirve:** ver, por entidad, lo calificado LISTO, lo que vence
 primero y por dónde se radica: un portal con robot, un portal que hace una persona o
 el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
 
@@ -1098,14 +1098,18 @@ el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
 |---|---|
 | **Radicación y plazos** | Abre esa pantalla (3.3). |
 | **Abrir** (en cada entidad) | Abre el detalle de esa entidad. |
+| **Bajar el paquete de las calificadas LISTO** | Los PDF radicables de todas las calificadas LISTO que no están en el libro, en ZIP de a 50. |
+| **Mandar las calificadas LISTO al libro** | Solo coordinación, y solo si la entidad tiene robot o portal con persona. |
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
-del libro. «Listas» es el veredicto guardado en la bandeja.
+del libro. **«Calificadas LISTO»** es el veredicto guardado en la bandeja. No es lo mismo
+que **«Respondidas sin radicar»** de «Robots en portales»: el libro de radicación solo
+recibe las que ya están RESPONDIDAS.
 
 ### 4.14 Radicar respuestas en portales
 
 **En el menú:** «Radicar respuestas a glosas» (3 · Enviar), pestaña «Robots en
-portales». Antes se llamaba «Radicar en portales». **Para qué sirve:** subir las respuestas listas a los portales de COOSALUD, SIMED
+portales». Antes se llamaba «Radicar en portales». **Para qué sirve:** subir las respondidas sin radicar a los portales de COOSALUD, SIMED
 (Dispensario) y MUTUAL SER con su robot, y llevar el libro de lo que se subió. **Quién
 la ve:** todos los roles. Lanzar un robot es de gestor, coordinación y
 administración.
