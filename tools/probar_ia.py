@@ -71,6 +71,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterator
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _dinero import a_numero  # noqa: E402  (lector único de pesos)
+
 RAIZ = Path(__file__).resolve().parents[1]
 CASOS = RAIZ / "tools" / "bateria_ia_casos.json"
 # 05-10-2026 — la batería NUEVA (casos N01…): escenarios distintos para los
@@ -544,10 +547,6 @@ def _plano(html: str | None) -> str:
     return re.sub(r"\s+", " ", _html.unescape(texto)).strip()
 
 
-def _cifra(valor: Any) -> str:
-    return re.sub(r"\D", "", str(valor or ""))
-
-
 def _pedazo(m: re.Match | None, texto: str) -> str:
     """El pedazo del escrito donde está el problema, para verlo en el Excel."""
     if not m:
@@ -667,9 +666,12 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             falla = _pedazo(_T760.search(texto), texto) or None
         elif nombre == "valor_principal":
             dado = r.get("valor_objetado")
+            # 10-11-2026 (batería masiva, M076, M092 y M100): «$ 2.499.900,00» es
+            # la misma plata que «$ 2.499.900». Comparar solo los dígitos les
+            # sumaba los dos ceros de los centavos y marcaba falla.
             falla = (
                 None
-                if _cifra(dado) == _cifra(caso.get("valor_principal"))
+                if a_numero(dado) == a_numero(caso.get("valor_principal"))
                 else f"puso {dado}, era {caso.get('valor_principal')}"
             )
         elif nombre == "codigo_principal":

@@ -1,5 +1,5 @@
 from app.core.config import espera_maxima
-from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.modelos_anthropic import temperatura_si_aplica, texto_de_la_respuesta
 from app.services.anthropic_endpoint import postear_async, ruta_de_claude
 import os
 import re
@@ -6500,6 +6500,31 @@ def _excede_lo_facturado(facturado: float, objetado: float) -> bool:
     return f > 0 and o > f and (o - f) > (f * _MARGEN_EXCESO_FACTURADO)
 
 
+# 10-11-2026 (batería masiva, tanda 1, M086 y M097): «Valor facturado: $ 0 -
+# Valor objetado: $ 47.800». Para `_monto_por_etiqueta` una cifra de un dígito no
+# es un monto, y el 0.0 de `_facturado_y_objetado` quiere decir «el texto no lo
+# trae»: el aviso de la glosa más grande que lo facturado no salía justo cuando
+# la entidad objeta un servicio que se cobró en cero.
+_RE_FACTURADO_EN_CERO = re.compile(
+    r"(?:" + "|".join(_ETIQUETAS_FACTURADO) + r")[:\s]*\$?\s*0(?:[.,]0{1,2})?(?![\d.,]*\d)",
+    re.IGNORECASE,
+)
+
+
+def _objeta_lo_que_se_facturo_en_cero(texto_glosa: str, objetado: float) -> bool:
+    """¿La glosa dice que el servicio se facturó en $ 0 y aun así objeta plata?
+
+    Es el otro caso de `_excede_lo_facturado`: cualquier cifra objetada pasa lo
+    facturado. Solo cuenta si el texto lo dice con la etiqueta del facturado; un
+    facturado que el texto no trae no es un cero.
+    """
+    try:
+        o = float(objetado or 0)
+    except (TypeError, ValueError):
+        return False
+    return o > 0 and bool(_RE_FACTURADO_EN_CERO.search(texto_glosa or ""))
+
+
 # Señales de que la cifra facturada que trae el texto es el precio de UNA
 # unidad, y de que sí hay un total. (15-09-2026, lote de la factura
 # HUS0000549506: la entidad escribió «VALOR UNITARIO FACTURADO POR IPS $1.000»
@@ -12578,7 +12603,18 @@ _SENALES_MISMO_ITEM = (
 _RE_COBRO_DOBLE_CONCRETO = re.compile(
     r"\bSE\s+(?:FACTURA|COBRA)(?:N|RON)?\s+(?:DOS|2)\b[^.]{0,160}?"
     r"(?:MISM[OA]\s+(?:D[IÍ]A|HORA|FECHA)|UN\s+SOLO|S[OÓ]LO\s+(?:HAY\s+|EXISTE\s+)?UN)"
-    r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b",
+    r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b"
+    # 10-11-2026 (batería masiva, tanda 1: 7 de los 11 casos de «la plata que
+    # decide el auditor»; antes D17 el 28-10). La FA2702 que nombra la otra
+    # factura: «YA FUE COBRADO EN LA FACTURA HUS9775552155 DEL 26/08/2026, CON LA
+    # MISMA FECHA DE ATENCIÓN», o «EN UNA FACTURA ANTERIOR». Es el mismo servicio
+    # dos veces, con el dato para verificarlo: MG-01. Sin el número ni
+    # «ANTERIOR» no cuenta (la «duplicidad» sin datos de MG-01), y tampoco la
+    # definición del Manual («ya cobrados dentro de la misma u otra factura»).
+    r"|\b(?:YA\s+(?:FUE\s+|HA\s+SIDO\s+|HAB[IÍ]A\s+SIDO\s+)?(?:COBRAD|FACTURAD)[OA]S?"
+    r"|(?:COBRAD|FACTURAD)[OA]S?\s+(?:PREVIAMENTE|ANTERIORMENTE))"
+    r"\s+EN\s+(?:LA\s+|OTRA\s+|UNA\s+)?FACTURA\b"
+    r"(?:\s+(?:N[°ºO]?\.?\s*)?[A-Z]{0,6}[\s-]?\d{4,}|[^.]{0,40}?\bANTERIOR\b)",
     re.IGNORECASE,
 )
 # Quien glosa, y pasarle a él la carga de la prueba. Lo usan el freno del cobro
@@ -13336,8 +13372,13 @@ def codigos_de_glosa(texto: str) -> list[str]:
 
     Aparte del servicio desde el 28-09-2026: la ruta de análisis también lo
     necesita, para escoger qué soportes del expediente lee la IA.
+
+    10-11-2026 (batería masiva, tanda 1, M036, M040 y M051): faltaba SA, el
+    seguimiento a los acuerdos de voluntades de la Res. 2284/2023 (SA5401,
+    SA5502…), que el catálogo del motor sí tiene. Las tres glosas SA salieron con
+    el código «N/A» y sin escrito propio.
     """
-    encontrados = re.findall(r"\b(?:TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX|DE)\d{2,4}\b", texto or "")
+    encontrados = re.findall(r"\b(?:TA|SO|AU|CO|CL|PE|FA|SA|SE|IN|ME|EX|DE)\d{2,4}\b", texto or "")
     vistos: list[str] = []
     for c in encontrados:
         if c not in vistos:
@@ -22083,7 +22124,10 @@ class GlosaService:
             # dejó vacío, lo que diga el texto de la glosa.
             if not _obj_ar:
                 _obj_ar = _obj_texto_ar
-            if _excede_lo_facturado(_fact_ar, _obj_ar):
+            # 10-11-2026: también si el servicio se facturó en $ 0.
+            if _excede_lo_facturado(_fact_ar, _obj_ar) or (
+                not _fact_ar and _objeta_lo_que_se_facturo_en_cero(texto_base or "", _obj_ar)
+            ):
                 _exceso_ar = _obj_ar - _fact_ar
                 _f_obj = f"${_obj_ar:,.0f}".replace(",", ".")
                 _f_fac = f"${_fact_ar:,.0f}".replace(",", ".")
@@ -25348,7 +25392,12 @@ class GlosaService:
         # trunca en dictámenes multi-norma o argumentación detallada
         # (caso real MEDIMÁS 26-jun: "Por lo expuesto y con base en"
         # truncado sin cierre).
-        max_tokens_anthropic = 3000
+        # 10-11-2026 (batería masiva, tanda 1): 8000 y no 3000. Claude Sonnet 5
+        # piensa antes de escribir en los casos complejos, y lo que piensa
+        # cuenta dentro de este tope: con 3000 el escrito podía no alcanzar a
+        # salir. Es un techo, no un gasto: si no piensa, escribe lo mismo que
+        # antes. Lo mismo que ya usan el OCR y las cláusulas del contrato.
+        max_tokens_anthropic = 8000
         retry_length_usado_anthropic = False
         for intento in range(3):
             try:
@@ -25376,14 +25425,22 @@ class GlosaService:
                     )
                     data = resp.json()
                     if "content" in data and data["content"]:
-                        content_text = data["content"][0].get("text", "")
+                        # 10-11-2026: todos los bloques de texto. El primero
+                        # puede ser el del pensamiento, sin texto, y así se
+                        # perdían los casos complejos (`texto_de_la_respuesta`).
+                        content_text = texto_de_la_respuesta(data)
                         stop_reason = data.get("stop_reason", "")
+                        # Claude se negó a contestar: lo que alcanzó a escribir
+                        # no es un escrito. Que conteste el siguiente proveedor.
+                        if stop_reason == "refusal":
+                            raise RuntimeError("Claude no quiso contestar (stop_reason=refusal)")
                         # Bug V: retry-por-truncamiento si stop_reason=max_tokens
-                        # o el texto no cierra con signo terminal.
-                        if (
-                            content_text
-                            and not retry_length_usado_anthropic
-                            and (stop_reason == "max_tokens" or not _termina_completo(content_text))
+                        # o el texto no cierra con signo terminal. Desde el
+                        # 10-11-2026 también si el tope se fue entero en pensar
+                        # y no quedó texto.
+                        if not retry_length_usado_anthropic and (
+                            stop_reason == "max_tokens"
+                            or (content_text and not _termina_completo(content_text))
                         ):
                             retry_length_usado_anthropic = True
                             nuevo_max = max_tokens_anthropic * 2
@@ -25403,6 +25460,15 @@ class GlosaService:
                             latencia_ms,
                         )
                         _olvidar_anthropic_sin_red()
+                        # 10-11-2026: una respuesta sin texto no es un escrito.
+                        # Devolverla dejaba el análisis en «La IA no devolvió
+                        # argumentación jurídica» y la guardaba en el caché; con
+                        # el error, la cadena sigue con el siguiente proveedor.
+                        if not content_text.strip():
+                            raise RuntimeError(
+                                "Claude contestó sin texto "
+                                f"(stop_reason={stop_reason or 'sin dato'})"
+                            )
                         return content_text, f"anthropic/{_modelo_efectivo}"
                     err = data.get("error", {}).get("message", str(data)[:300])
                     status = resp.status_code
