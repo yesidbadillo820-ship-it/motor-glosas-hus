@@ -52,7 +52,9 @@
         // 09-11-2026 (PN-26): antes «Radicación ante entidades». Son respuestas a
         // glosas, no facturas nuevas: eso es «Radicar facturas nuevas».
         'Radicar respuestas por entidad',
-        'Por entidad: las respuestas a glosas listas para radicar, la que vence primero y por dónde se radica. ' +
+        // 10-11-2026 (Yesid: «nombres distintos»): «Calificadas LISTO» aquí y
+        // «Respondidas sin radicar» en «Robots en portales». No son lo mismo.
+        'Por entidad: las respuestas calificadas LISTO, la que vence primero y por dónde se radica. ' +
           'Esta pantalla no envía nada: arma el paquete y manda al libro de radicación lo que tiene robot.',
         '<a class="btn-secondary" href="#/plazos">Radicación y plazos</a>'
       ) +
@@ -71,7 +73,7 @@
           return;
         }
         div.innerHTML =
-          '<table class="v2-tabla v2-tabla-densa"><thead><tr><th>Entidad</th><th class="num">Listas</th><th class="num">Valor listo</th>' +
+          '<table class="v2-tabla v2-tabla-densa"><thead><tr><th>Entidad</th><th class="num">Calificadas LISTO</th><th class="num">Valor calificado LISTO</th>' +
           '<th class="num">Abiertas</th><th>Vence primero</th><th>Por dónde</th><th>En el libro</th><th></th></tr></thead><tbody>' +
           filas.map(function (e, i) {
             return '<tr><td>' + esc(e.entidad) + '</td><td class="num"><b>' + V2.num(e.listas) + '</b></td><td class="num">' + V2.cop(e.valor_listas) +
@@ -79,7 +81,9 @@
               '</td><td>' + libroHtml(e.en_el_libro) + '</td><td><button type="button" class="v2-btn-fila" data-entidad="' + i + '">Abrir</button></td></tr>';
           }).join('') +
           '</tbody></table>' +
-          '<p class="v2-tenue fx-nota">El canal sale de la ficha de entidades de la Suite Cartera (RADICAR_FACTURAS_ENTIDADES.xlsx) y de la matriz de portales del libro. «Listas» es el veredicto guardado de la bandeja.</p>';
+          '<p class="v2-tenue fx-nota">El canal sale de la ficha de entidades de la Suite Cartera (RADICAR_FACTURAS_ENTIDADES.xlsx) y de la matriz de portales del libro. ' +
+          '«Calificadas LISTO» es el veredicto guardado de la bandeja. No es lo mismo que «Respondidas sin radicar» de «Robots en portales»: ' +
+          'el libro de radicación solo recibe las que ya están RESPONDIDAS.</p>';
         div.querySelectorAll('[data-entidad]').forEach(function (b) {
           b.onclick = function () { abrir(cont, filas[+b.getAttribute('data-entidad')]); };
         });
@@ -96,19 +100,23 @@
     api('/radicacion/entidades/lote?entidad=' + encodeURIComponent(ent.entidad))
       .then(function (d) {
         var gl = d.glosas || [];
-        var listas = gl.filter(function (g) { return g.veredicto === 'LISTO' && !g.en_el_libro; });
+        // Todas las calificadas LISTO que no están en el libro, aunque la tabla
+        // muestre solo las primeras 500 (10-11-2026).
+        var listas = Array.isArray(d.listas)
+          ? d.listas
+          : gl.filter(function (g) { return g.veredicto === 'LISTO' && !g.en_el_libro; });
         var c = d.canal || {};
         var alLibro = (c.modo === 'ROBOT' || c.modo === 'PERSONA') && V2.esCoordinacion();
         div.innerHTML =
           '<section class="v2-caja"><h2 class="v2-seccion-titulo">' + esc(ent.entidad) + '</h2>' +
           '<div>' + canalHtml(c) + '</div>' +
           '<ul class="rd-chequeo">' +
-          '<li>' + (listas.length ? '✅' : '⬜') + ' ' + V2.num(listas.length) + ' glosa(s) LISTAS que no están en el libro</li>' +
+          '<li>' + (listas.length ? '✅' : '⬜') + ' ' + V2.num(listas.length) + ' glosa(s) calificadas LISTO que no están en el libro</li>' +
           '<li>' + (c.modo !== 'SIN_DEFINIR' ? '✅' : '⚠️') + ' Canal: ' + esc((MODOS[c.modo] || MODOS.SIN_DEFINIR)[1]) + '</li>' +
           '<li>⬜ El archivo de OBJECIONES para DGH se arma con su bot de cada entidad (R4).</li></ul>' +
           '<div class="rd-acciones">' +
-          '<button type="button" class="btn-primary" id="rd-zip"' + (listas.length ? '' : ' disabled') + '>' + V2.icono('descargar') + 'Bajar el paquete de lo LISTO (' + V2.num(listas.length) + ' PDF)</button> ' +
-          (alLibro ? '<button type="button" class="btn-secondary" id="rd-libro"' + (listas.length ? '' : ' disabled') + '>Mandar lo LISTO al libro</button>' : '') +
+          '<button type="button" class="btn-primary" id="rd-zip"' + (listas.length ? '' : ' disabled') + '>' + V2.icono('descargar') + 'Bajar el paquete de las calificadas LISTO (' + V2.num(listas.length) + ' PDF)</button> ' +
+          (alLibro ? '<button type="button" class="btn-secondary" id="rd-libro"' + (listas.length ? '' : ' disabled') + '>Mandar las calificadas LISTO al libro</button>' : '') +
           '</div>' +
           '<table class="v2-tabla v2-tabla-densa"><thead><tr><th>Factura</th><th>Causal</th><th class="num">Valor</th><th>Vence</th><th>Escrito</th><th>Libro</th></tr></thead><tbody>' +
           gl.map(function (g) {
@@ -150,7 +158,7 @@
   }
 
   function alLibroDeRadicacion(boton, cont, ent, listas) {
-    if (!window.confirm('¿Mandar ' + listas.length + ' glosa(s) LISTAS de ' + ent.entidad + ' al libro de radicación?\n\n' +
+    if (!window.confirm('¿Mandar ' + listas.length + ' glosa(s) calificadas LISTO de ' + ent.entidad + ' al libro de radicación?\n\n' +
       'No se envía nada ahora: el robot del PC las toma con su piloto, y las de portal con captcha quedan para una persona.')) return;
     boton.disabled = true;
     api('/radicacion/encolar', { method: 'POST', body: { glosa_ids: listas.map(function (g) { return g.id; }) } })

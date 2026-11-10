@@ -107,19 +107,49 @@ protegen al hospital de radicar dos veces o de mandar un escrito malo.
 5. **«Radicar más…» apagado se ve igual que prendido:** azul lleno. Es menor.
 
 **Lo que parece raro pero está decidido:**
-- La lista de «Respuestas listas para radicar» muestra algunas que los escudos van
-  a rechazar. Los escudos corren al mandar al libro: «aquí se ve, allá se decide»
+- La lista de «Respondidas sin radicar» (antes «Respuestas listas para radicar»)
+  muestra algunas que los escudos van a rechazar. Los escudos corren al mandar al libro: «aquí se ve, allá se decide»
   (`app/api/routers/radicacion.py`).
 - Solo coordinación manda al libro (`get_coordinador_o_admin`).
 
+#### Arreglado el mismo día
+
+Yesid: «dale, arregle los cuatro, nombres distintos y siga con Glosas ADRES».
+
+1. **«Por entidad» trae todas las calificadas LISTO.**
+   - El detalle trae aparte todas las que no están en el libro, aunque la tabla
+     muestre solo las primeras 500. El paquete y el libro salen de esa lista.
+   - En la copia: la ENTIDAD FICTICIA B bajaba 5 de sus 9; ahora baja las 9.
+2. **Nombres distintos.**
+   - «Robots en portales» dice **«Respondidas sin radicar»**: las RESPONDIDAS, con
+     su escrito, que todavía no están en el libro.
+   - «Por entidad» dice **«Calificadas LISTO»**: el veredicto guardado de la
+     bandeja.
+   - Las dos pantallas explican que no son lo mismo, y que el libro solo recibe
+     las RESPONDIDAS.
+3. **El siguiente paso dice lo que pasó.** Según lo que haya entrado al libro:
+   - «Radicar 1 de piloto»;
+   - que lo radique una persona;
+   - «ya estaban en el libro»;
+   - o, si los escudos rechazaron todas, «No entró ninguna al libro: corrija en la
+     bandeja lo que dice cada motivo y vuelva a mandarlas».
+4. **Las tarjetas de «Subir Excel» hablan de «usted»:** «Suba el Excel… salvo que
+   marque la casilla».
+5. **Un botón apagado se ve apagado.**
+   - La causa era la regla de los botones pequeños (`.btn-sm`): pinta de azul lleno
+     también los botones «fantasma», y solo los principales tenían cómo verse
+     apagados.
+   - Ahora todo botón apagado de la página vieja se ve más tenue y no se puede
+     oprimir.
+
+- **Comprobado en vivo** en la copia de prueba, con los tres perfiles y sin
+  errores.
+- La guía (4.13 y 4.14) usa los nombres nuevos.
+
 #### PENDIENTE
 
-- **Para Yesid:**
-  - si se arreglan los puntos 1, 3, 4 y 5;
-  - cómo se llaman las «listas» de cada pestaña (punto 2).
-- **En el PC:** abrir «Por entidad» con los datos reales y ver si alguna entidad
-  pasa de 500 glosas abiertas. Si alguna pasa, el punto 1 ya le está quitando
-  glosas al paquete.
+- **En el PC:** abrir «Por entidad» con los datos reales. Si alguna entidad pasa de
+  500 glosas abiertas, comprobar que el paquete trae todas sus calificadas LISTO.
 
 #### LO QUE SIGUE
 
@@ -127,6 +157,19 @@ protegen al hospital de radicar dos veces o de mandar un escrito malo.
 
 #### CHANGELOG
 
-- Sin cambios de código: es una evaluación.
+- **La evaluación** no cambió código. **Los arreglos del mismo día:**
+  - `app/services/radicacion_entidades.py`: `lote` devuelve `listas`, que son todas
+    las calificadas LISTO fuera del libro, sin el tope.
+  - `static/v2/v2-radicacion.js`: usa `d.listas`; los nombres «Calificadas LISTO».
+  - `static/index.html`:
+    - «Respondidas sin radicar»;
+    - `radicarSiguientePaso`, nueva;
+    - el aspecto de los botones apagados (`.btn:disabled`, `.btn-sm:disabled`,
+      `.btn-ghost:disabled`).
+  - `app/services/perfiles_lote.py`: las dos ayudas en «usted».
+  - **Pruebas:**
+    - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_radicar.py`, nueva;
+    - `tests/test_services/test_radicacion_entidades.py`, tres pruebas nuevas.
+  - **Documentos:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (4.13 y 4.14).
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el
-  repositorio: `radicar/probar_radicar.js` y sus capturas.
+  repositorio: `radicar/probar_radicar.js`, `estilo_boton.js` y sus capturas.

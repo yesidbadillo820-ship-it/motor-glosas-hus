@@ -2261,6 +2261,9 @@ body.dark .chip-estado{background:rgba(29,78,216,.2);color:#93c5fd;border-color:
 
 /* Botón compacto para tabla */
 .btn-sm{padding:.4rem .85rem;font-size:.74rem;font-weight:600;border:none;border-radius:6px;cursor:pointer;font-family:var(--font);transition:all .15s var(--ease);background:var(--c-teal2);color:#fff;display:inline-flex;align-items:center;gap:.35rem}
+/* 10-11-2026: un botón apagado se ve apagado. Solo .btn-primary lo tenía, y «Radicar más…»
+   (btn-ghost btn-sm, que .btn-sm pinta de azul lleno) se veía igual que uno prendido. */
+.btn:disabled,.btn-sm:disabled,.btn-ghost:disabled{opacity:.55;cursor:not-allowed;filter:none;box-shadow:none;transform:none}
 .btn-sm:hover{background:var(--c-teal);box-shadow:0 2px 6px rgba(2,132,199,.25)}
 .btn-sm.ghost{background:transparent;color:var(--text2);border:1px solid var(--border2)}
 .btn-sm.ghost:hover{border-color:var(--c-teal2);color:var(--c-teal2);background:var(--c-teal-light)}
@@ -4907,7 +4910,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="auto-head">
           <div>
             <h2 class="auto-titulo">Radicar en los portales</h2>
-            <p class="auto-sub">Las respuestas listas se mandan al libro de radicación, o se sube el Excel de respuestas, y el robot del PC del HUS las sube al portal de la EPS, guardando el comprobante. Siempre primero una factura de piloto.</p>
+            <p class="auto-sub">Las respondidas sin radicar se mandan al libro de radicación, o se sube el Excel de respuestas, y el robot del PC del HUS las sube al portal de la EPS, guardando el comprobante. Siempre primero una factura de piloto.</p>
           </div>
           <div style="display:flex;gap:.4rem;flex-wrap:wrap">
             <button class="btn btn-ghost btn-sm" onclick="radicarCargar()">⟳ Actualizar</button>
@@ -4921,7 +4924,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="exp-sec" id="rad-excel-sec">📤 Subir Excel de respuestas al portal</div>
         <div class="malla-sub" style="max-width:980px;margin:0 0 .4rem">Si las respuestas ya están en un Excel —el mismo que se le pasa al robot de COOSALUD o al del SIMED del Dispensario—, súbalo aquí: el robot del PC del HUS las carga en el portal, factura por factura, y deja el pantallazo de cada una. Primero una factura de piloto.</div>
         <div id="rad-excel" class="rad-portales"><div class="auto-vacio">Cargando…</div></div>
-        <div class="exp-sec">📋 Respuestas listas para radicar</div>
+        <!-- 10-11-2026 (Yesid: «nombres distintos»): «Respondidas sin radicar» aquí y
+             «Calificadas LISTO» en «Por entidad». No son lo mismo. -->
+        <div class="exp-sec">📋 Respondidas sin radicar</div>
+        <div class="malla-sub" style="max-width:980px;margin:0 0 .4rem">Las glosas RESPONDIDAS, con su escrito, que todavía no están en el libro. No es lo mismo que «Calificadas LISTO» de «Por entidad»: al mandarlas al libro, los escudos revisan otra vez cada escrito.</div>
         <div class="rad-aviso">⚠ Mande al libro solo lo que <b>no</b> haya radicado ya a mano en el portal: radicar dos veces le hace daño al hospital ante la EPS. Si ya la radicó, ábrala y use «Marcar radicada».</div>
         <div id="rad-listas"><div class="auto-vacio">Cargando…</div></div>
         <div id="rad-resultado"></div>
@@ -31427,7 +31433,7 @@ function radicarPintar(){
     return '<div class="rad-card" style="--rad-c:' + p.color + '">'
       + '<h4>' + escHtml(p.nombre) + '</h4>'
       + '<div class="rad-nums">'
-      +   '<div><b>' + listas + '</b><span>listas</span></div>'
+      +   '<div title="RESPONDIDAS, con su escrito, que todavía no están en el libro"><b>' + listas + '</b><span>respondidas sin radicar</span></div>'
       +   '<div><b>' + c.pendientes + '</b><span>en el libro</span></div>'
       +   '<div><b>' + c.radicadas + '</b><span>radicadas</span></div>'
       +   '<div><b style="color:' + (c.atoradas ? '#dc2626' : 'inherit') + '">' + c.atoradas + '</b><span>por mirar</span></div>'
@@ -31452,7 +31458,7 @@ function radicarPintar(){
   var otros = Object.keys(porPortal).filter(function(k){ return !RAD_PORTALES.some(function(p){ return p.id === k; }); });
   html += '<div class="rad-card" style="--rad-c:#94a3b8"><h4>Portales que hace una persona</h4>'
     + '<div class="porque">FOMAG, NUEVA EPS y DGH piden captcha o token: no hay robot que lo haga solo. Si se mandan al libro, quedan «a mano» para que una persona las radique y lo confirme.</div>'
-    + '<div class="porque">' + (otros.length ? otros.map(function(k){ return escHtml(k) + ': <b>' + porPortal[k] + '</b> lista(s)'; }).join(' · ') : 'Ninguna lista de esos portales.') + '</div>'
+    + '<div class="porque">' + (otros.length ? otros.map(function(k){ return escHtml(k) + ': <b>' + porPortal[k] + '</b> respondida(s) sin radicar'; }).join(' · ') : 'Ninguna respondida sin radicar de esos portales.') + '</div>'
     + '</div>';
   document.getElementById('rad-portales').innerHTML = html;
   radicarPintarExcel();
@@ -31796,7 +31802,7 @@ function radicarPintarListas(){
     var porque = !res.respondidas
       ? 'Hoy ninguna glosa está en estado RESPONDIDA, que es lo que el robot radica: una respuesta con su dictamen, marcada como RESPONDIDA y todavía sin radicar.'
       : 'De las ' + res.respondidas + ' glosas en estado RESPONDIDA, ' + (res.ya_en_libro || 0) + ' ya están en el libro y ' + (res.sin_dictamen || 0) + ' no tienen dictamen.';
-    cont.innerHTML = '<div class="auto-vacio">No hay respuestas listas para mandar al libro. ' + escHtml(porque)
+    cont.innerHTML = '<div class="auto-vacio">No hay respondidas sin radicar para mandar al libro. ' + escHtml(porque)
       + '<br>Si las respuestas están en un Excel, súbalo arriba, en <a href="#" onclick="radicarIrAlExcel();return false">«📤 Subir Excel de respuestas al portal»</a>.</div>';
     return;
   }
@@ -31845,6 +31851,16 @@ function radicarContar(){
   var el = document.getElementById('rad-n-sel'); if(el) el.textContent = n;
 }
 
+// 10-11-2026: decía siempre «Siguiente paso: Radicar 1 de piloto», también cuando
+// los escudos rechazaron todas y no entró ninguna al libro.
+function radicarSiguientePaso(d){
+  d = d || {};
+  if((d.encoladas || 0) > 0) return 'Siguiente paso: «▶ Radicar 1 de piloto» en el portal que corresponda.';
+  if((d.humano_requerido || 0) > 0) return 'Siguiente paso: una persona las radica en el portal y lo confirma en «📮 Ver el libro completo».';
+  if((d.ya_estaban || 0) > 0 && !(d.rechazadas || []).length) return 'No entró ninguna nueva: ya estaban en el libro.';
+  return 'No entró ninguna al libro: corrija en la bandeja lo que dice cada motivo y vuelva a mandarlas.';
+}
+
 async function radicarMandarAlLibro(){
   var ids = Array.from(document.querySelectorAll('#rad-listas .rad-sel:checked')).map(function(c){ return Number(c.value); });
   if(!ids.length){ toast('Libro de radicación', 'Marque primero las respuestas que quiere mandar.', 'warning'); return; }
@@ -31865,7 +31881,7 @@ async function radicarMandarAlLibro(){
       + (rech.length ? '<table class="rad-tabla" style="margin-top:.4rem"><thead><tr><th>Factura</th><th>Por qué no</th></tr></thead><tbody>'
           + rech.map(function(x){ var g = porId[x.glosa_id] || {}; return '<tr><td>' + escHtml(g.factura || ('#' + x.glosa_id)) + '</td><td style="white-space:normal">' + escHtml(x.motivo || '') + '</td></tr>'; }).join('')
           + '</tbody></table>' : '')
-      + '<small>Siguiente paso: «▶ Radicar 1 de piloto» en el portal que corresponda.</small></div>';
+      + '<small>' + escHtml(radicarSiguientePaso(d)) + '</small></div>';
     radicarCargar();
   }catch(e){ res.innerHTML = '<span class="auto-error">Conexión: ' + escHtml(e.message) + '</span>'; }
 }

@@ -149,8 +149,8 @@ PERFILES: tuple[PerfilLote, ...] = (
         hoja_por_defecto="BASE",
         soporta_calidad=True,
         ayuda=(
-            "Subí el Excel consolidado de COOSALUD. Las glosas de CALIDAD "
-            "(pertinencia) quedan fuera salvo que marqués la casilla."
+            "Suba el Excel consolidado de COOSALUD. Las glosas de CALIDAD "
+            "(pertinencia) quedan fuera, salvo que marque la casilla."
         ),
         leer=_leer_coosalud,
     ),
@@ -163,7 +163,7 @@ PERFILES: tuple[PerfilLote, ...] = (
         hoja_que_lee="«Respuestas Glosa» (o, si no la hay, la que quedó abierta al guardar el Excel)",
         soporta_calidad=False,
         ayuda=(
-            "Subí el Excel de respuestas del Dispensario: una fila por objeción, "
+            "Suba el Excel de respuestas del Dispensario: una fila por objeción, "
             "con la factura, el número y el texto de la respuesta ya redactado. "
             "Por aquí el robot carga solo el texto y la fecha: NO adjunta los PDF "
             "de trámite. Si la respuesta debe llevarlos, cárguela como siempre, "
