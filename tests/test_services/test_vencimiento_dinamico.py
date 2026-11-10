@@ -262,3 +262,13 @@ class TestLaPantallaAvisaEnRojo:
 
     def test_ya_no_promete_un_demonio(self):
         assert "demonio" not in self._html().lower()
+
+
+def test_hoy_con_hora_cuenta_igual_que_hoy_sin_hora():
+    """10-11-2026: la recepción pasa `datetime.now()` como «hoy». Comparar fecha
+    con fecha y hora tumbaba la fila al importar."""
+    base = date(2026, 10, 14)
+    assert dias_restantes_hoy(base, datetime(2026, 11, 6, 15, 30)) == dias_restantes_hoy(
+        base, date(2026, 11, 6)
+    )
+    assert dias_restantes_hoy(datetime(2026, 11, 6, 8, 0), datetime(2026, 11, 6, 17, 0)) == 15

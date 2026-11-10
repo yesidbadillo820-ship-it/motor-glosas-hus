@@ -3596,6 +3596,19 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       las trae. La barra de la izquierda dice «N vencidas» si las hay.
       *09-11-2026:* ya no. El número rojo cuenta las que vencen en 3 días
       hábiles o menos, y las vencidas van en el aviso del botón (PN-26).
+  - *10-11-2026, aplicado sin preguntar en las pantallas que faltaban.* Yesid:
+    «dale, sigue con el 2».
+    - **Inicio:** la tabla «Lo que vence primero» decía «0 días» en toda
+      vencida. Ahora dice «Vencida hace N días» y «Vence hoy», como la bandeja.
+    - **Subir Excel:** el mismo libro daba 66 vencidas en «Libro de Cartera», 81
+      en «Recepción» y 22 en Vencimientos. Ahora las dos pestañas cuentan con la
+      regla única: 15 días hábiles desde la recepción (PN-24) y los niveles de
+      Vencimientos. El semáforo de «Recepción» queda así: negro vencida, rojo 3
+      días o menos, amarillo de 4 a 10, verde más de 10.
+    - **El VENCE de Cartera** se sigue mostrando como dato en cada glosa, y se
+      sigue guardando como antes. *Lo propuso Claude:* la regla
+      VENCE_FUERA_DE_REGLA sigue avisando cuando no cuadra con lo de siempre, y
+      sin fecha de recepción se cuenta con el VENCE de Cartera, y se dice.
   *(04-11-2026 · chat de ese día · `app/services/vencimiento_dinamico.py`, `app/services/bandeja_glosas.py`)*
 - **PN-24 · 15 días hábiles para contestar, en todas las entidades, y la
   crítica a 3 días.** Resuelve P-95.
@@ -5867,6 +5880,21 @@ Claude; nada está aprobado.
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
   tanto:* el gestor las sigue viendo en su menú. *(29-10-2026 · chat · decide
   Yesid)*
+- **P-177 · El Buzón: qué entra y con qué pantalla se trabaja.** Salió en la
+  prueba en vivo del 10-11 (`bitacora/2026-11-10_1030_prueba-y-error-del-buzon.md`).
+  1. **Los avisos de plazo** (vencidas, vencen hoy, críticas) son tres de sus
+     cinco filas. Cambian cada día, no tienen una causa que arreglar y ya están
+     en Inicio y en Vencimientos. Si alguien los descarta, no vuelven a salir en
+     la vista normal. *Lo propuso Claude:* sacarlos del Buzón.
+  2. **«Sugerencias» de Administración** trabaja las mismas filas: ¿se junta con
+     el Buzón?
+  3. **El menú nuevo no tiene «Reportar un fallo»** (solo la página vieja, y
+     escondido): ¿se pone, y que llegue al Buzón?
+  4. **¿El menú dice cuántas incidencias hay abiertas?** La ruta existe y nadie
+     la usa.
+
+  *Mientras tanto:* sigue como está. *(10-11-2026 · prueba y error del menú ·
+  decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

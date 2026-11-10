@@ -23,6 +23,7 @@ HOY = date(2026, 11, 9)
 def db():
     Base.metadata.create_all(bind=engine)
     s = SessionLocal()
+    uso_pantallas.volcar(s)  # lo que haya quedado en memoria de otra prueba
     s.query(UsoPantallaRecord).delete()
     s.commit()
     try:
@@ -94,3 +95,52 @@ def test_sin_nada_anotado_el_resumen_lo_dice(db):
 @pytest.mark.parametrize("pedidos,quedan", [(0, 14), (-3, 1), (5000, 365)])
 def test_los_dias_se_quedan_entre_1_y_365(db, pedidos, quedan):
     assert uso_pantallas.resumen(db, dias=pedidos, hoy=HOY)["dias"] == quedan
+
+
+# ── Por tandas (10-11-2026) ─────────────────────────────────────────────────
+#
+# En el PC, «¿Qué está lento?» mostró el aviso de cada pantalla en 982 ms de
+# promedio y 2,8 s en el peor caso: una escritura por cada pantalla abierta.
+# Ahora se suma en memoria y se escribe por tandas.
+
+
+def test_anotar_no_toca_la_base_y_volcar_escribe_la_suma(db):
+    for _ in range(3):
+        assert uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
+    assert uso_pantallas.anotar("inicio", "coordinador", hoy=HOY)
+    assert uso_pantallas.anotar("../clasica", "AUDITOR", hoy=HOY) is False
+    assert db.query(UsoPantallaRecord).count() == 0
+    assert uso_pantallas.volcar(db) == 4
+    filas = {(f.pantalla, f.rol): f.veces for f in db.query(UsoPantallaRecord)}
+    assert filas == {("bandeja", "AUDITOR"): 3, ("inicio", "COORDINADOR"): 1}
+    # Una segunda tanda suma en el mismo renglón.
+    uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
+    assert uso_pantallas.volcar(db) == 1
+    assert db.query(UsoPantallaRecord).filter_by(pantalla="bandeja").one().veces == 4
+
+
+def test_cuando_toca_escribir(db, monkeypatch):
+    monkeypatch.setattr(uso_pantallas, "VOLCAR_DESDE", 3)
+    uso_pantallas.volcar(db)  # deja el reloj en cero
+    ahora = uso_pantallas._ultimo_volcado[0]
+    assert uso_pantallas.toca_volcar(ahora + 1) is False  # no hay nada anotado
+    uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
+    assert uso_pantallas.toca_volcar(ahora + 1) is False
+    assert uso_pantallas.toca_volcar(ahora + uso_pantallas.VOLCAR_CADA_SEGUNDOS) is True
+    uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
+    uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
+    assert uso_pantallas.toca_volcar(ahora + 1) is True  # ya se juntaron 3
+
+
+def test_si_la_base_falla_la_cuenta_no_se_pierde(db, monkeypatch):
+    uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
+    uso_pantallas.anotar("inicio", "AUDITOR", hoy=HOY)
+
+    def _falla(*_a, **_k):
+        raise RuntimeError("la base está ocupada")
+
+    monkeypatch.setattr(uso_pantallas, "_sumar", _falla)
+    assert uso_pantallas.volcar(db) == 0
+    monkeypatch.undo()
+    assert uso_pantallas.volcar(db) == 2
+    assert db.query(UsoPantallaRecord).count() == 2

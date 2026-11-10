@@ -59,7 +59,11 @@ from app.services.recepcion_service import (
     _mapear_cabeceras,
     _normalizar_eps_canonica,
 )
-from app.services.vencimiento_dinamico import dias_habiles_entre, umbral_critico
+from app.services.vencimiento_dinamico import (
+    dias_habiles_entre,
+    dias_restantes_hoy,
+    umbral_critico,
+)
 
 TIPO_LIBRO_CARTERA = "LIBRO_CARTERA"
 TIPO_DESCONOCIDO = "DESCONOCIDO"
@@ -581,21 +585,48 @@ def _pasos(entidad: str, canal: dict[str, Any], n_glosas: int) -> list[dict[str,
 # ── Las reglas ─────────────────────────────────────────────────────────────
 
 
+def _dias_del_plazo(g: _Glosa, hoy: date) -> tuple[Optional[int], str]:
+    """Los días hábiles que le quedan a la glosa y desde dónde se contaron.
+
+    La regla única de vencimiento (10-11-2026, PN-22 y PN-24), la de
+    Vencimientos, Inicio y la bandeja: 15 días hábiles desde la recepción
+    (`dias_restantes_hoy`); negativo es vencida. Sin fecha de recepción solo
+    queda el VENCE de Cartera, y se dice."""
+    if g.recepcion:
+        return dias_restantes_hoy(g.recepcion, hoy), f"recibida el {_fecha_txt(g.recepcion)}"
+    if g.vence:
+        if g.vence >= hoy:
+            dias = dias_habiles_entre(hoy, g.vence) or 0
+        else:
+            dias = -(dias_habiles_entre(g.vence, hoy) or 0)
+        return dias, "sin fecha de recepción: se contó con el VENCE de Cartera"
+    return None, ""
+
+
 def _vencimientos(
     glosas: list[_Glosa], hoy: date, trabajadas: set[tuple[str, str]], hallazgos: list[Hallazgo]
 ) -> dict[str, int]:
+    """Lo vencido, lo que vence hoy y lo crítico, con la regla única.
+
+    Hasta el 10-11-2026 se contaba con el VENCE que pone Cartera (13 días
+    hábiles desde la recepción): el mismo libro daba 66 vencidas aquí, 81 en
+    Recepción y 22 en Vencimientos. Ahora cuenta como Vencimientos, y el VENCE
+    de Cartera va en la evidencia de cada caso; VENCE_FUERA_DE_REGLA sigue
+    avisando cuando no cuadra con lo que pone Cartera siempre."""
     critico = umbral_critico()
     cuenta = Counter()
     for g in glosas:
-        if not g.vence:
+        dias, base = _dias_del_plazo(g, hoy)
+        if dias is None:
             cuenta["sin_fecha"] += 1
             continue
         if (g.factura, g.consecutivo) in trabajadas:
             cuenta["trabajadas_en_el_motor"] += 1
             continue
-        donde = f"hoja {g.hoja}, fila {g.fila}: VENCE {_fecha_txt(g.vence)}"
-        if g.vence < hoy:
-            dias = dias_habiles_entre(g.vence, hoy) or 0
+        donde = f"hoja {g.hoja}, fila {g.fila}: {base}" + (
+            f"; VENCE de Cartera {_fecha_txt(g.vence)}" if g.vence else ""
+        )
+        if dias < 0:
             cuenta["vencidas"] += 1
             hallazgos.append(
                 Hallazgo(
@@ -604,34 +635,39 @@ def _vencimientos(
                     g.factura,
                     g.consecutivo,
                     g.valor,
-                    f"Venció el {_fecha_txt(g.vence)}, hace {dias} día(s) hábil(es).",
+                    f"Se venció hace {-dias} día(s) hábil(es): pasaron los 15 días hábiles "
+                    "para contestar.",
                     donde,
                 )
             )
-        elif g.vence == hoy:
+        elif dias == 0:
             cuenta["vencen_hoy"] += 1
             hallazgos.append(
                 Hallazgo(
-                    "VENCE_HOY", g.entidad, g.factura, g.consecutivo, g.valor, "Vence hoy.", donde
+                    "VENCE_HOY",
+                    g.entidad,
+                    g.factura,
+                    g.consecutivo,
+                    g.valor,
+                    "Hoy es el último día hábil del plazo.",
+                    donde,
+                )
+            )
+        elif dias <= critico:
+            cuenta["por_vencer"] += 1
+            hallazgos.append(
+                Hallazgo(
+                    "POR_VENCER",
+                    g.entidad,
+                    g.factura,
+                    g.consecutivo,
+                    g.valor,
+                    f"Quedan {dias} día(s) hábil(es) del plazo.",
+                    donde,
                 )
             )
         else:
-            dias = dias_habiles_entre(hoy, g.vence) or 0
-            if dias <= critico:
-                cuenta["por_vencer"] += 1
-                hallazgos.append(
-                    Hallazgo(
-                        "POR_VENCER",
-                        g.entidad,
-                        g.factura,
-                        g.consecutivo,
-                        g.valor,
-                        f"Vence el {_fecha_txt(g.vence)}: quedan {dias} día(s) hábil(es).",
-                        donde,
-                    )
-                )
-            else:
-                cuenta["en_plazo"] += 1
+            cuenta["en_plazo"] += 1
     return dict(cuenta)
 
 

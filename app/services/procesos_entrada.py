@@ -35,7 +35,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.logging_utils import logger
-from app.core.tz import ahora_utc
+from app.core.tz import TZ_BOGOTA, a_utc, ahora_utc
 from app.models.db import (
     ROL_COORDINADOR,
     ROL_SUPER_ADMIN,
@@ -346,12 +346,19 @@ def _estado_visible(proceso: ProcesoEntradaRecord) -> str:
     return EN_CURSO
 
 
+def _iso(d) -> Optional[str]:
+    """La hora para la pantalla, con su zona. SQLite devuelve la UTC sin zona y el
+    navegador la tomaba por la de Bogotá: el historial de «Subir Excel» salía 5
+    horas corrido (10-11-2026; el mismo arreglo del 24-10 en la línea de tiempo)."""
+    return a_utc(d).isoformat() if d else None
+
+
 def _base(proceso: ProcesoEntradaRecord) -> dict[str, Any]:
     return {
         "id": proceso.id,
         "codigo": proceso.codigo,
-        "creado_en": proceso.creado_en.isoformat() if proceso.creado_en else None,
-        "terminado_en": proceso.terminado_en.isoformat() if proceso.terminado_en else None,
+        "creado_en": _iso(proceso.creado_en),
+        "terminado_en": _iso(proceso.terminado_en),
         "duracion_s": proceso.duracion_s,
         "usuario_email": proceso.usuario_email,
         "usuario_nombre": proceso.usuario_nombre,
@@ -419,7 +426,7 @@ def detalle(db: Session, proceso: ProcesoEntradaRecord) -> dict[str, Any]:
     d["resultado"] = r
     d["historial"] = [
         {
-            "en": e.timestamp.isoformat() if e.timestamp else None,
+            "en": _iso(e.timestamp),
             "accion": e.accion,
             "detalle": e.detalle,
             "usuario": e.usuario_email,
@@ -741,7 +748,12 @@ def reporte_xlsx(
         ("Archivo", proceso.archivo_nombre),
         ("Huella del archivo (SHA-256)", proceso.archivo_sha256),
         ("Subido por", f"{proceso.usuario_nombre or ''} <{proceso.usuario_email}>"),
-        ("Fecha", proceso.creado_en.strftime("%d/%m/%Y %H:%M") if proceso.creado_en else ""),
+        (
+            "Fecha (hora de Bogotá)",
+            a_utc(proceso.creado_en).astimezone(TZ_BOGOTA).strftime("%d/%m/%Y %H:%M")
+            if proceso.creado_en
+            else "",
+        ),
         ("Fecha de corte de los plazos", r.get("hoy")),
         ("Tipo de archivo", r.get("tipo_archivo")),
         ("Facturas", res.get("facturas")),

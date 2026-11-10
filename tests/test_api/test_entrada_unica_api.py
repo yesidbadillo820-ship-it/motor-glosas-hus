@@ -273,3 +273,39 @@ def test_la_ocupacion_cuenta_los_procesos_en_curso(como):
     r = como(GESTOR).get("/sistema/ocupacion")
     assert r.status_code == 200
     assert r.json()["procesos_entrada_en_curso"] == 0
+
+
+# ── Lo que salió en la prueba en vivo del Buzón (10-11-2026) ─────────────────
+
+
+def test_las_horas_llegan_con_su_zona_para_que_el_pc_no_las_corra(como):
+    """SQLite devuelve la hora UTC sin zona y el navegador la tomaba por la de
+    Bogotá: el historial de «Subir Excel» y el buzón salían 5 horas corridos."""
+    pid = _subir(como(GESTOR)).json()["id"]
+    d = como(GESTOR).get(f"/entrada-unica/procesos/{pid}").json()
+    assert d["creado_en"].endswith("+00:00") and d["terminado_en"].endswith("+00:00")
+    assert d["historial"] and all(e["en"].endswith("+00:00") for e in d["historial"])
+    items = como(COORD).get("/buzon").json()["items"]
+    assert items and all(i["ultima_vez"].endswith("+00:00") for i in items)
+    r = como(GESTOR).get(f"/entrada-unica/procesos/{pid}/reporte")
+    datos = {row[0].value: row[1].value for row in load_workbook(BytesIO(r.content))["RESUMEN"]}
+    assert "Fecha (hora de Bogotá)" in datos
+
+
+def test_la_pantalla_vieja_de_sugerencias_no_borra_el_seguimiento(como, base):
+    """La misma fila la trabajan el buzón y «Sugerencias» de Administración.
+    Hasta el 10-11-2026, resolver desde ahí con la nota «listo» dejaba solo
+    «listo»: se perdía quién la resolvió, cuándo se reabrió y cuándo se verificó."""
+    _subir(como(GESTOR))
+    coord = como(COORD)
+    item = coord.get("/buzon").json()["items"][0]
+    coord.put(f"/buzon/{item['id']}", json={"estado": "EN_REVISION", "nota": ""})
+    admin = _usuario("SUPER_ADMIN", "admin@hus.test")
+    r = como(admin).put(
+        f"/admin/sugerencias/{item['id']}", json={"estado": "RESUELTA", "nota_admin": "listo"}
+    )
+    assert r.status_code == 200
+    nota = como(COORD).get(f"/buzon/{item['id']}").json()["nota_admin"]
+    lineas = nota.split("\n")
+    assert lineas[0].endswith("coord@hus.test → EN_REVISION")
+    assert lineas[1].endswith("admin@hus.test → RESUELTA: listo")
