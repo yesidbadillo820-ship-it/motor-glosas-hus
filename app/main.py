@@ -1163,6 +1163,22 @@ async def lifespan(app: FastAPI):
                 pass
             logger.warning(f"MIGRACIÓN usuarios {col_name}: {e}")
 
+    # 10-11-2026, P-177 (Yesid: «dale, saque los avisos de plazo del Buzón»):
+    # lo abierto de esas reglas se cierra una vez, con su nota, para que el
+    # buzón del PC quede limpio sin esperar a que se suba otro libro.
+    try:
+        from app.services.procesos_entrada import retirar_del_buzon_lo_que_no_va
+
+        _cerradas = retirar_del_buzon_lo_que_no_va(db)
+        if _cerradas:
+            logger.info(f"[buzón] {_cerradas} aviso(s) de plazo salieron del buzón (P-177).")
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"[buzón] No se pudieron sacar los avisos de plazo: {e}")
+
     db.close()
 
     db = SessionLocal()
@@ -2258,9 +2274,12 @@ app.include_router(validador_adres_router)
 
 from app.api.routers.diagnostico import router as diagnostico_router
 from app.api.routers.diagnostico_calidad import router as diagnostico_calidad_router
+from app.api.routers.uso_pantallas import router as uso_pantallas_router
 
 app.include_router(diagnostico_router)
 app.include_router(diagnostico_calidad_router)
+# 09-11-2026 (PN-26): qué pantalla abre cada rol, guardado (Diagnóstico lo muestra).
+app.include_router(uso_pantallas_router)
 # OJO: auditor_forense (analiza soportes) y auditoria_forense (busca por IP)
 # son DOS cosas distintas. La limpieza de mayo los confundió y dejó la
 # pantalla del Auditor Forense llamando a una ruta que no existía.

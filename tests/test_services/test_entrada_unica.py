@@ -230,15 +230,31 @@ def test_sin_la_hoja_i_pide_solo_ese_dato_y_dice_por_que():
 # ── Plazos ─────────────────────────────────────────────────────────────
 
 
-def test_vencidas_hoy_y_criticas_contra_la_columna_vence():
+def test_vencidas_hoy_y_criticas_con_la_regla_unica():
+    """10-11-2026 (PN-22 y PN-24): 15 días hábiles desde la recepción, como
+    Vencimientos. Antes se contaba con la columna VENCE de Cartera (13 días
+    hábiles): el mismo libro daba 66 vencidas aquí y 22 en Vencimientos.
+
+    Hoy es viernes 06-11; el lunes 02-11 fue festivo. El VENCE de cada fila es
+    el que pondría Cartera (13 días hábiles), y no manda."""
     libro = _libro(
         inicial=[
-            _fila_inicial("HUS0000000001", 101, 1000, datetime(2026, 10, 29)),  # vencida
-            _fila_inicial("HUS0000000002", 102, 1000, datetime(2026, 11, 6)),  # hoy
+            # Recibida el 14-10: el día 15 fue ayer.
             _fila_inicial(
-                "HUS0000000003", 103, 1000, datetime(2026, 11, 10)
-            ),  # 2 hábiles (el 9 es lunes)
-            _fila_inicial("HUS0000000004", 104, 1000, datetime(2026, 11, 30)),  # en plazo
+                "HUS0000000001", 101, 1000, datetime(2026, 11, 3), recepcion=datetime(2026, 10, 14)
+            ),
+            # Recibida el 15-10: hoy es el día 15.
+            _fila_inicial(
+                "HUS0000000002", 102, 1000, datetime(2026, 11, 4), recepcion=datetime(2026, 10, 15)
+            ),
+            # Recibida el 19-10: quedan 2. Para Cartera vencía hoy.
+            _fila_inicial(
+                "HUS0000000003", 103, 1000, datetime(2026, 11, 6), recepcion=datetime(2026, 10, 19)
+            ),
+            # Recibida el 05-11: quedan 14.
+            _fila_inicial(
+                "HUS0000000004", 104, 1000, datetime(2026, 11, 25), recepcion=datetime(2026, 11, 5)
+            ),
         ],
     )
     a = analizar_libro(libro, hoy=HOY)
@@ -248,7 +264,23 @@ def test_vencidas_hoy_y_criticas_contra_la_columna_vence():
     assert venc == {"vencidas": 1, "vencen_hoy": 1, "por_vencer": 1, "en_plazo": 1}
     vencida = next(h for h in a.hallazgos if h.regla == "VENCIDA")
     assert vencida.factura == "HUS0000000001"
+    assert "hace 1 día(s) hábil(es)" in vencida.detalle
     assert "hoja INICIAL, fila 3" in vencida.evidencia  # fila del Excel, con el título encima
+    assert "recibida el 14/10/2026" in vencida.evidencia
+    assert "VENCE de Cartera 03/11/2026" in vencida.evidencia
+    critica = next(h for h in a.hallazgos if h.regla == "POR_VENCER")
+    assert critica.factura == "HUS0000000003" and "Quedan 2" in critica.detalle
+
+
+def test_sin_fecha_de_recepcion_se_cuenta_con_el_vence_de_cartera():
+    libro = _libro(
+        inicial=[
+            _fila_inicial("HUS0000000001", 101, 1000, datetime(2026, 10, 29), recepcion=None),
+        ]
+    )
+    a = analizar_libro(libro, hoy=HOY)
+    vencida = next(h for h in a.hallazgos if h.regla == "VENCIDA")
+    assert "se contó con el VENCE de Cartera" in vencida.evidencia
 
 
 def test_lo_ya_trabajado_en_el_motor_no_sale_como_vencido():

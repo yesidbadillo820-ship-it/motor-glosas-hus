@@ -63,8 +63,16 @@
     if (dias === null || dias === undefined) {
       return '<span class="v2-plazo v2-plazo-gris" title="Sin fecha de recepción ni de radicación: no hay desde dónde contar">Sin fecha</span>';
     }
-    if (dias <= 0) {
-      return '<span class="v2-plazo v2-plazo-rojo" title="El plazo se cumple hoy o ya se cumplió">0 días</span>';
+    // 10-11-2026 (PN-23, Yesid: las vencidas «nunca bajan de 0»): aquí toda
+    // vencida decía «0 días», aunque se hubiera vencido hace meses. Ahora dice lo
+    // mismo que la bandeja: negativo = vencida hace esos días hábiles; 0 = hoy
+    // es el último día.
+    if (dias < 0) {
+      var hace = -dias === 1 ? '1 día' : -dias + ' días';
+      return '<span class="v2-plazo v2-plazo-rojo" title="El plazo se cumplió hace ' + hace + ' hábiles">Vencida hace ' + hace + '</span>';
+    }
+    if (dias === 0) {
+      return '<span class="v2-plazo v2-plazo-rojo" title="Hoy es el último día hábil del plazo">Vence hoy</span>';
     }
     var texto = dias === 1 ? '1 día' : dias + ' días';
     var tono = dias <= umbral ? 'ambar' : 'azul';

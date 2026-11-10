@@ -230,8 +230,10 @@ se le manda al Ing. Nelson. También sirve el del extractor.
 
    En esa ventana se entra a Zona Ser a mano (el reCAPTCHA no deja entrar a un
    navegador automatizado) y se abre la lista **por el menú**.
-3. En el motor: **Más herramientas → Automatización → Bots del hospital →
-   «Responder glosas MUTUAL SER» → Ejecutar.**
+3. En el motor: **3 · Enviar → Radicar respuestas a glosas → pestaña «Centro de
+   robots» (la de «Automatización») → Bots del hospital → «Responder glosas MUTUAL
+   SER» → Ejecutar.** Hasta el 09-11-2026 se entraba por «Más herramientas →
+   Automatización» (PN-26).
    - En «Chrome del auditor ya abierto» va `http://127.0.0.1:9222`. Desde el
      06-11-2026 viene escrito y es obligatorio: sin él, el robot no arranca.
    - En «Excel de respuestas», la ruta del MASIVO.

@@ -6,7 +6,7 @@ IMPLEMENTAR.»
 
 ## Qué es
 
-Una pantalla de la página nueva, **«Subir Excel»** (`#/entrada`, en «Más herramientas»), donde se sube el
+Una pantalla de la página nueva, **«Subir Excel»** (`#/entrada`, en «1 · Recibir» del menú; antes en «Más herramientas»), donde se sube el
 libro **GLOSAS_Y_DEVOLUCIONES** que manda Cartera. El motor lo revisa solo y
 entrega:
 
@@ -19,7 +19,7 @@ entrega:
 - el reporte en Excel, con cada caso, su hoja y su fila;
 - el historial del proceso: quién subió qué, qué se hizo y quién autorizó.
 
-Los problemas quedan en el **«Buzón»** (`#/buzon`, en «Más herramientas», para la coordinación), el mismo
+Los problemas quedan en el **«Buzón»** (`#/buzon`, en «1 · Recibir», para la coordinación), el mismo
 buzón de sugerencias que ya existía. Ahí cada incidencia dice quién la arregla:
 
 | Categoría | Qué quiere decir |
@@ -28,11 +28,26 @@ buzón de sugerencias que ya existía. Ahí cada incidencia dice quién la arreg
 | Una persona | Alguien decide o completa: contestar, defender o aceptar, llenar la ficha. |
 | El motor (código) | Hay que cambiar el motor: se puede volver **tarea de mejora**. |
 
+Los avisos de plazo no van al buzón (P-177; Yesid, 10-11-2026: «dale, saque los avisos de
+plazo del Buzón»). Son las reglas VENCIDA, VENCE_HOY y POR_VENCER, marcadas con
+`al_buzon=False` en `entrada_unica.REGLAS`.
+- El resultado y el reporte los siguen contando (hoja CASOS).
+- Sus tarjetas llevan a Vencimientos.
+- Lo que estaba abierto se cierra al arrancar el motor, con su nota
+  (`procesos_entrada.retirar_del_buzon_lo_que_no_va`).
+
 El seguimiento va solo:
 
 - lo resuelto que vuelve a aparecer se reabre;
 - lo resuelto que un proceso posterior, con las mismas entidades, ya no
-  encuentra, queda **verificado**.
+  encuentra, queda **verificado**;
+- lo descartado se queda descartado, y un renglón del seguimiento dice cuántas
+  veces ha vuelto a salir y en qué proceso fue la última (10-11-2026).
+
+Cada cambio de estado queda en el seguimiento con quién lo hizo y la hora de
+Bogotá, también «En revisión», que no lleva nota. La pantalla vieja de
+«Sugerencias» (Administración) trabaja la misma fila: su nota se suma al
+seguimiento y ya no lo reemplaza (10-11-2026).
 
 ## Qué NO hace
 

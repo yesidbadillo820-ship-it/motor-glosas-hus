@@ -358,6 +358,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
   exige vacías (DGH-03). → *Sin preguntar:* meter lo nuevo dentro del archivo
   completo, comprobar el total y avisar cualquier descuadre con su causa. *(14-09
   y 18-09-2026 · resumen del chat L2; `BITACORA.md:8819-8822`)*
+  - *09-11-2026.* Lo repitió así cuando el OBJECIONES del paquete del 09-11
+    salió con 9 de 808 facturas: «YA DESDE AHORA EN ADELANTE SI LE PIDO ALGO
+    ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO… VA Y ME ENTREGA SOLO 9
+    DE 808». Las otras 799 no tenían base de DGH en el PC, y sin base no se
+    sube (CO-16, G-28).
+    - *Lo propuso Claude:* que lo que falte para completar se busque
+      primero en lo que ya hay en el PC, y que se diga al empezar, en un solo
+      mensaje, qué falta para entregarlo todo junto. No se entrega un pedazo
+      como si fuera el archivo.
 - **G-28 · «Sáqueme todo ya» cuando falta un dato indispensable.** Ese dato no
   se inventa. El 22-09 se armó el OBJECIONES sin la base de DGH, y DGH rechazó
   1.124 renglones («NUNCA ME HABIAN SALIDO TANTISIMOS ERRORES QUE PASO?»). → *Sin
@@ -550,6 +559,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
   `bitacora/2026-11-04_1627_el-camino-de-la-pagina-…`. *(04-11-2026)*
   - La bitácora `2026-11-04_1627_el-camino-de-la-pagina-…` la llama PN-25: es
     esta. En el registro no hay ninguna PN-25.
+  - *09-11-2026:* el menú va por etapas (PN-26), y la maqueta que Yesid aprobó
+    pone «Facturas nuevas» en la etapa 5, después de las glosas. Aquí su día
+    empieza por las facturas para radicar: si las quiere primero en el menú,
+    se suben con un cambio de orden en `ETAPAS`.
 - **G-46 · Lo que producen los bots va a
   `D:\USUARIO CARTERA\Documents\<FRENTE> <fecha>\`.** Claude le había puesto
   a un bot nuevo una carpeta inventada. Él la corrigió: «Sí, ajústalo a mi
@@ -590,6 +603,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
   dice quién la arregla (el archivo, una persona o el código), se vuelve tarea
   de mejora, y lo resuelto se verifica solo cuando un proceso posterior, con
   sus entidades, ya no lo encuentra. *(06-11-2026 · `app/services/buzon.py`)*
+  - **Los avisos de plazo no van al buzón.** Yesid, 10-11-2026, sobre P-177:
+    «dale, saque los avisos de plazo del Buzón». → *Sin preguntar:*
+    - vencidas, vencen hoy y críticas se trabajan en Inicio y en Vencimientos;
+    - «Subir Excel» y su reporte los siguen contando (hoja CASOS), y sus
+      tarjetas llevan a Vencimientos;
+    - lo que estaba abierto en el buzón se cierra solo al arrancar el motor,
+      con su nota, sin borrar nada.
+
+    *(10-11-2026 · `entrada_unica.Regla.al_buzon`,
+    `procesos_entrada.retirar_del_buzon_lo_que_no_va`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -688,6 +711,28 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - **Hacer lo mismo con otra factura** que falte en la hoja. Mientras él no
       lo confirme (P-172), vale lo de arriba: la hoja se pide en una línea, y
       la BD se ofrece como en el LOTE 03.
+    - **La BD de octubre.** Para el paquete del 09-11 dio la ruta: «EN ESTA
+      RUTA SE ENCUENTRAN LOS SERVICIOS PRESATDOS "\\Prime\servidor_cartera_glosas\SERVIDOR
+      GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)\DB GLOSAS Y RADICACION
+      OCT 2026.xlsx"». Se lee con `tools\sacar_de_bd_radicacion.py`, que solo
+      lee. *(09-11-2026 · chat)*
+    - **Hasta qué fecha se cuenta, cuando la BD no trae la recepción.** La BD
+      de octubre trae la radicación de las 808 del paquete del 09-11, pero no
+      la recepción de sus glosas. Se le preguntó: «¿Hasta qué fecha se cuentan
+      los 20 días hábiles (CO-04)?». Las opciones eran hasta el 09-11-2026
+      (804 extemporáneas) o hasta la fecha de cada glosa en VCO (9
+      extemporáneas). Escogió **«Fecha de cada glosa»**: se cuenta desde la
+      radicación del hospital (la BD) hasta la fecha de cada glosa en VCO. →
+      *Sin preguntar:* con una factura que no está en la hoja de Cartera, la
+      hoja de radicación lleva solo FACTURA y FECHA RADICACION, y el bot
+      cuenta hasta cada glosa. *(09-11-2026 · respuesta a la pregunta del
+      chat)*
+      - *Lo propuso Claude:* que esto valga también para los paquetes que
+        vengan después y no solo para el del 09-11.
+      - *Ojo:* el MASIVO v2 del LOTE 03 (19-10) contó hasta la recepción del
+        09-10, que fue propuesta de Claude. Con esta regla habría contado
+        hasta cada glosa, como el v1. Si ya se cargó, no se toca (G-29).
+        Si no, lo decide él.
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
       revisión en contra lo corrigió el mismo día, porque la recepción del
@@ -896,6 +941,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
   calidad que las médicas no han contestado está en P-10. → *Sin preguntar:* si
   se usa el bot, volver a meter la calidad antes de entregar. *(18-09-2026 ·
   resumen del chat L2; `docs/ENTREGA_MODULO_COOSALUD.md:181`)*
+  - *09-11-2026.* Lo repitió así: «porque ve cosas de calidad y me las estas
+    dejando por fuera desde el archivo de objecciones de recepcion… LA
+    RESPUESTA PARA SUBIR EL MASIVO A DGH QUE ES LO QUE ENVIAMOS A EL ING ES LO
+    UNICO QUE NO LLEVABA RESPUESTA MEDICA A MENOS QUE FUERAN EXTEMPORANEAS ESAS
+    SI SE SUBIA LA RESPUESTA DE UNA VEZ EN EL MASIVO YA QUE ES LA MISMA
+    RESPUESTA PARA TODOS». O sea:
+    - la calidad va siempre en el OBJECIONES de recepción, con su concepto CL;
+    - en el MASIVO, la calidad a tiempo va sin respuesta médica;
+    - la calidad extemporánea va con RE9502 y la plantilla de extemporaneidad.
+
+    Es lo que ya hace el bot. En el paquete del 09-11, las 261 glosas de
+    calidad (260 servicios, 72 facturas) están en el OBJECIONES. El aviso de la
+    consola que decía «quedan sin código ni observación» era solo de la planilla
+    de VCO, y ahora lo dice. *(`bitacora/2026-11-09_1431_coosalud-paquete-…`)*
 - **CO-30 · Correo para el Ing. Nelson.**
   - Asunto: «Cargue masivo trámite de objeciones - `<ENTIDAD>`».
   - Saludo: «Buen día Ing. Nelson».
@@ -3394,6 +3453,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(29-10-2026 · chat de ese día · `app/api/routers/pwa.py`, `static/v2/v2-base.js`)*
   - *30-10-2026:* lo de «Más herramientas» y los enlaces viejos ya no salen a
     `/clasica`: se abren dentro de la principal (PN-18).
+  - *09-11-2026:* ya no hay «Más herramientas»: el menú va por etapas y cada
+    pantalla está en la suya (PN-26).
 - **PN-18 · Una sola página: nada se sale.** Sus palabras, con la página nueva
   abierta: «no quiero que si le doy analizar glosa se salga y me lleve a otro
   lado quiero una fusion, union todo en una sola pagina la unica que van a
@@ -3440,6 +3501,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     debajo de «Radicación y plazos». Es el camino que pidió ver en la página
     («no veo […] el camino que quiero plasmar en la pagina»), y la radicación
     es del día a día. Si la prefiere en «Más herramientas», se baja.
+  - *09-11-2026:* el orden de arriba lo reemplaza el menú por etapas (PN-26).
+    Las pantallas son las mismas y cada quien ve las mismas.
 - **PN-20 · Una sola página, y no más.** Sus palabras, ya desplegada la página
   única: «AUN SALEN LAS DOS PAGINAS Y LA IDEA ES QUE SALGA SOLO UNA, UNA Y NO
   MAS QUE ESTE TODO MAS LO QUE HEMOS IMPLEMENTADO». → *Sin preguntar:*
@@ -3541,6 +3604,21 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       día 20 cuenta «a tiempo».
     - **La bandeja lleva la pestaña «Vencidas»,** y «Vencen en ≤ 2 días» ya no
       las trae. La barra de la izquierda dice «N vencidas» si las hay.
+      *09-11-2026:* ya no. El número rojo cuenta las que vencen en 3 días
+      hábiles o menos, y las vencidas van en el aviso del botón (PN-26).
+  - *10-11-2026, aplicado sin preguntar en las pantallas que faltaban.* Yesid:
+    «dale, sigue con el 2».
+    - **Inicio:** la tabla «Lo que vence primero» decía «0 días» en toda
+      vencida. Ahora dice «Vencida hace N días» y «Vence hoy», como la bandeja.
+    - **Subir Excel:** el mismo libro daba 66 vencidas en «Libro de Cartera», 81
+      en «Recepción» y 22 en Vencimientos. Ahora las dos pestañas cuentan con la
+      regla única: 15 días hábiles desde la recepción (PN-24) y los niveles de
+      Vencimientos. El semáforo de «Recepción» queda así: negro vencida, rojo 3
+      días o menos, amarillo de 4 a 10, verde más de 10.
+    - **El VENCE de Cartera** se sigue mostrando como dato en cada glosa, y se
+      sigue guardando como antes. *Lo propuso Claude:* la regla
+      VENCE_FUERA_DE_REGLA sigue avisando cuando no cuadra con lo de siempre, y
+      sin fecha de recepción se cuenta con el VENCE de Cartera, y se dice.
   *(04-11-2026 · chat de ese día · `app/services/vencimiento_dinamico.py`, `app/services/bandeja_glosas.py`)*
 - **PN-24 · 15 días hábiles para contestar, en todas las entidades, y la
   crítica a 3 días.** Resuelve P-95.
@@ -3568,6 +3646,63 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       trae la fecha de recepción, el plazo se cuenta desde la radicación de la
       factura.
   *(04-11-2026 · chat de ese día)*
+- **PN-26 · El menú va por etapas del trabajo, con las repetidas juntas.**
+  Sus palabras, con el menú en la mano: «siento que es muchas rutas muchas
+  cosas y avaces llegan a confundir, pero todo lo que esta hay sirve o lo
+  acabamos de añadir y aun no hemos probado si sirve o no como la parte de
+  radicar a entidades tanto glosa como servicios». Pidió la maqueta («hazme
+  primero la maqueta del menú para verla») y, al verla: «dale, arranca con la
+  fase 1, me gusta y sigue con todas las demas implementaciones». Reemplaza el
+  orden de PN-19 y PN-20 y el «Más herramientas» de PN-17. → *Sin preguntar:*
+  1. **El menú sigue el camino del trabajo:** 1 · Recibir, 2 · Responder,
+     3 · Enviar, 4 · Cerrar, 5 · Facturas nuevas, 6 · Consultar y
+     7 · Informes. Abajo van plegados «Administración» y «En prueba». Ya no hay
+     «Más herramientas».
+  2. **No se borra ninguna pantalla, y cada rol ve las mismas que antes:**
+     el gestor 28, coordinación 34, administración 36 y consulta 31.
+  3. **Los nombres que no se confunden:**
+     - «Radicar facturas nuevas» (antes «Radicar facturas»);
+     - «Radicar respuestas por entidad» (antes «Radicación ante entidades»);
+     - «Radicar respuestas en portales» (antes «Radicar en portales»);
+     - «Pre-auditoría antes de facturar» (antes «Pre-auditoría concurrente»).
+  4. **La etiqueta «En prueba»** va en lo que está hecho pero no se ha probado
+     en el PC con casos reales, y «Experimental» en la pre-auditoría antes de
+     facturar. Cuando algo se pruebe, se le quita la marca (`MENU`, en
+     `static/v2/v2-base.js`).
+  5. **Las repetidas van juntas, con pestañas (fase 2).** El menú muestra una
+     entrada por familia, y arriba de la pantalla salen las demás:
+     - Inicio, con Mi día y Mi desempeño;
+     - Subir Excel, con la recepción y la importación masiva;
+     - Bandeja de glosas, con Mis glosas, Vencimientos e Historial;
+     - Radicar respuestas a glosas: los robots de los portales, por entidad y
+       el centro de robots;
+     - Validadores, con el RIPS y el ADRES;
+     - Contratos y tarifas, con la malla;
+     - Informes, con el mando ejecutivo y el tablero.
+
+     Las direcciones no cambian. El gestor queda con 16 entradas a la vista y
+     2 plegadas; administración, con 17 y 8.
+  6. **El contador de uso.** El motor guarda cuántas veces abre cada rol cada
+     pantalla, sin el nombre de nadie. Diagnóstico lo muestra en «¿Qué
+     pantallas se usan?».
+  7. **El número rojo de la bandeja** cuenta las que vencen en 3 días hábiles
+     o menos (las críticas de PN-24). Las vencidas salen en el aviso del botón
+     y en «Vencimientos». Ver PN-23.
+  - *Lo propuso Claude* (aprobado en la maqueta, salvo lo que se dice):
+    - **Las etapas y los grupos.** Están en la maqueta del 09-11-2026
+      (https://claude.ai/artifact/87nVbafyR1bm5UWC3US3am).
+    - **«Radicación ante entidades» va en «3 · Enviar».** En la propuesta del
+      chat iba como paso 3 de «Radicar facturas». Al revisar el código se vio
+      que trabaja con las respuestas a glosas y no con facturas nuevas, y la
+      maqueta ya salió corregida.
+    - **El número rojo.** En el chat se dieron dos caminos: contar solo las que
+      vencen en 3 días hábiles o menos, o marcar como contestadas las glosas
+      viejas que se contestaron por fuera del motor. El segundo es trabajo de
+      Yesid con los datos. Con «sigue con todas las demas implementaciones» se
+      hizo el primero, que se devuelve con un solo commit.
+    - **Para volver a la fase 1** basta con `MENU_CON_PESTANAS = false` en
+      `static/v2/v2-base.js`.
+  *(09-11-2026 · chat de ese día · `static/v2/v2-base.js`, `app/services/uso_pantallas.py`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -3803,6 +3938,86 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - **Quitar una marca no la borra:** queda quién, cuándo y por qué. Una
     factura tiene una sola marca viva a la vez.
   - **No se envía nada,** ni a la entidad ni por correo (RF-10).
+- **RF-13 · Dos apartados que funcionen; el de facturas, completo y con robots.**
+  Yesid, 09-11-2026, en la prueba y error del menú, pantalla por pantalla.
+  - Sus palabras: «yo pedi que hicieramos dos apartados funcionales uno que fuera
+    radicar entidades las glosas y otro que sea radicar los servicios».
+  - Sobre las carpetas de `\\Prime\radicacion_2026` (las de RF-03): «estas
+    carpetas contienen los soportes que se envian a las entidades como la
+    evidencias de lo que se subio y eso es lo que yo quiero que el motro me revise
+    estas rutas me diga si ya todo esta radicado si todo tiene su soporte de que
+    se subio a la plataforma».
+  - Lo que pide, en tres pasos, con sus palabras:
+    1. «el motor revisa las carpetas que ellas tienen ejemplo
+       "\\Prime\radicacion_2026\11. NOVIEMBRE 2026 - SOPORTES
+       RADICACION\ALIANZA MEDELLIN\KARIN\ENV-237885-OK-C"»;
+    2. «revisa todos los soportes que esten bien tipificados que vayan todos los
+       archivos como lo piden las EPS»;
+    3. «arme la estrutura entre a las plataformas y se radique estas facturas pero
+       usando el motor como un tercero para llevar un buen registro de todo».
+  - **Cambia RF-10 en el paso 3.** El 04-11 había dicho «El radicador a mano por
+    ahora, que el motor arme la lista». Ahora pide que el motor entre a las
+    plataformas.
+  - **Siguen valiendo las reglas de siempre:**
+    - antes de un cargue, el piloto de una factura (RF-04: la factura falsa);
+    - el robot corre solo con su orden.
+  - Sobre «Subir Excel»: «ese boton de EXCEL sigo sin entender que es lo que
+    realmente hace y que sea funcional solo lo veo que hace lo mismo que hacen
+    otros botones hay mismo».
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **ir por pasos, y probar cada uno antes del siguiente:**
+      1. ver una carpeta de envío real;
+      2. la lista de lo que pide cada EPS;
+      3. un solo lugar del menú para radicar facturas;
+      4. el primer robot, con una sola entidad y la factura falsa.
+    - **Juntar las pestañas de «Subir Excel»:** «Libro de Cartera» y
+      «Recepción» se vuelven un solo «Recibir glosas» (revisar y meter a la
+      bandeja). «Importación masiva» sale si los datos dicen que nadie la usa.
+  - *09-11-2026, más tarde, sus respuestas:*
+    - **La «C» del envío no quiere decir nada:** «la C es que aveces asi lo
+      colocan sin mas». → *Sin preguntar:* en el nombre del envío solo cuenta el
+      «OK» (RF-07). Lo que venga después («-C», «-DGH») no cambia nada.
+    - **La evidencia de que se subió:** «pantallazos, pdf y imagenes». → *Sin
+      preguntar:* un envío tiene evidencia si trae pantallazos, imágenes o un PDF
+      que no sea uno de los soportes de la factura. Cómo se reconoce cada uno se
+      decide con el listado real del envío del ejemplo.
+    - **El Excel de las entidades ya lo dio, y no se vuelve a pedir:** «ya se la
+      enviado como que donde esta o es que se le olvido que le envie un excel que
+      se llamaba radicar entidades yo creo que me pides una informacion te la doy
+      y cuatro dias despues vuelve y me la pide». Es el de RF-01 y RF-06, y está
+      cargado en la ficha (146 entidades). Antes de preguntarle algo a Yesid, se
+      busca aquí y en lo que ya está cargado.
+    - **Lo que trae ese Excel, según lo que el motor leyó:** por entidad, dónde y
+      cómo se radica (portal o correo, contacto, teléfono y cargo); y para
+      devoluciones y glosas, el medio, el manual (3 entidades) y observaciones.
+      No trae la lista de soportes que exige cada EPS para radicar.
+    - *Lo propuso Claude* (falta que lo confirme): lo que pide cada EPS se aprende
+      de lo que las radicadoras de verdad le mandan. El motor mira, por EPS, qué
+      tipos de soporte van en sus envíos con «OK», junto con la norma y los 12
+      perfiles de junio (`data/perfiles_radicacion.json`). Yesid revisa esa
+      tabla y la corrige.
+  - *10-11-2026, el paso 3 hecho.* Yesid: «dale, arranca con el 1». Lo propuso
+    Claude, con la medición del 09-11 (13.020 envíos con «OK»):
+    - **Qué hace el informe de lo radicado:**
+      - busca la evidencia en cada envío que dice «OK», con sus subcarpetas;
+      - cada factura radicada lleva el estado de su envío: CON EVIDENCIA, SIN
+        EVIDENCIA, POR ACLARAR o SOLO ERROR;
+      - la factura radicada sin carpeta de envío dice «SIN CARPETA DE ENVÍO».
+    - **Dónde se ve:**
+      - en «Radicación y plazos», con cuentas por entidad (la del DGH) y por quién
+        radicó;
+      - en el Excel, en el RESUMEN y en las hojas ENVIOS_SIN_EVIDENCIA y
+        ENVIOS_CON_ERROR.
+    - **Lo que se dio por soporte, no por evidencia, sin preguntar:** «Resultado
+      Validación», «VALIDACION-OK», «SOPORTES», «PARAFISCALES», «Formato de
+      Devolucion» y la factura de la DIAN (`fv…`).
+    - **Lo que queda «por aclarar» hasta que Yesid conteste:**
+      - el PDF con solo el número del envío;
+      - los nombres que no dicen qué son;
+      - «<número>-recibido.pdf» con un número que no es de la factura. Con el de
+        la factura, es el comprobante de recibido.
+    - **La regla** vive en `app/services/evidencia_radicacion.py`.
+  *(09-11-2026 · chat de ese día · `bitacora/2026-11-09_1615_radicar-facturas-lo-que-pidio-el-09-11.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -3921,6 +4136,9 @@ aquí y pasa a su frente.
   presenta la propuesta con una respuesta de pertinencia nuestra para que él
   decida. *(18 y 22-09-2026 · resumen del chat L2; `BITACORA.md:24578-24584` ·
   decide Yesid)*
+  *09-11-2026:* dijo que en el MASIVO la calidad a tiempo no lleva respuesta
+  médica, y la extemporánea va con RE9502 (CO-29). Eso responde el primer punto.
+  Sigue abierto el segundo: las 7 mixtas del 22-09.
 - **P-11 · GI de las 58 facturas cerradas en VCO el 07-10.** Falta decidir:
   - el número para las 43 que no estaban en su tabla del 30-09;
   - cómo ponerles el GI sin perder el PDF GI-33-5531-2026.pdf del Dispensario
@@ -4016,6 +4234,10 @@ aquí y pasa a su frente.
   *Mientras tanto:* el MASIVO del LOTE 03 va con el 09-10. Para otra factura
   se le pide la hoja en una línea (CO-04). *(19-10-2026 · revisión en contra
   del MASIVO v2; `bitacora/2026-10-19_1515_masivo-lote-03-…` · decide Yesid)*
+  *09-11-2026:* respondida en lo principal. Para el paquete del 09-11 escogió
+  contar hasta la fecha de cada glosa («Fecha de cada glosa», CO-04). Falta
+  que diga si vale siempre, y qué hacer con el MASIVO del LOTE 03, que contó
+  hasta el 09-10.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.
@@ -5668,6 +5890,36 @@ Claude; nada está aprobado.
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
   tanto:* el gestor las sigue viendo en su menú. *(29-10-2026 · chat · decide
   Yesid)*
+- **P-177 · El Buzón: qué entra y con qué pantalla se trabaja.** Salió en la
+  prueba en vivo del 10-11 (`bitacora/2026-11-10_1030_prueba-y-error-del-buzon.md`).
+  1. **Los avisos de plazo** (vencidas, vencen hoy, críticas) son tres de sus
+     cinco filas. Cambian cada día, no tienen una causa que arreglar y ya están
+     en Inicio y en Vencimientos. Si alguien los descarta, no vuelven a salir en
+     la vista normal. *Lo propuso Claude:* sacarlos del Buzón.
+     → *Resuelta el 10-11-2026 (G-49):* «dale, saque los avisos de plazo del
+     Buzón».
+  2. **«Sugerencias» de Administración** trabaja las mismas filas: ¿se junta con
+     el Buzón?
+  3. **El menú nuevo no tiene «Reportar un fallo»** (solo la página vieja, y
+     escondido): ¿se pone, y que llegue al Buzón?
+  4. **¿El menú dice cuántas incidencias hay abiertas?** La ruta existe y nadie
+     la usa.
+
+  *Mientras tanto:* sigue como está. *(10-11-2026 · prueba y error del menú ·
+  decide Yesid)*
+- **P-178 · La Bandeja de glosas y sus tres pestañas viejas.** Salió en la
+  prueba en vivo del 10-11
+  (`bitacora/2026-11-10_1117_prueba-y-error-de-la-bandeja-de-glosas.md`). La
+  Bandeja nueva trabaja una glosa a la vez; las acciones por lotes viven en
+  «Mis glosas» (la vieja): generar respuestas con IA en lote, marcar
+  respondidas, «la EPS levantó o ratificó», reasignar y el CSV.
+  1. ¿Las acciones por lotes pasan a la Bandeja, y después «Mis glosas» sale?
+  2. ¿«Vencimientos» sigue como pestaña aparte o sus niveles (crítica, alerta
+     alta, preventiva) pasan a la Bandeja?
+
+  «Historial» se queda por el Formato DGH, que no está en otro lado.
+  *Mientras tanto:* las cuatro pestañas siguen como están, sin quitar nada (PN-04).
+  *(10-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

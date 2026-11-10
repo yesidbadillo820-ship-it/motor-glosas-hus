@@ -57,9 +57,14 @@ def test_la_mesa_y_su_acta_en_la_misma_pestana():
 def test_v2_ya_no_tiene_calendario_aparte():
     assert not (RAIZ / "static" / "v2" / "v2-calendario.js").exists()
     assert "v2-calendario.js" not in V2
-    menu = V2[V2.index('data-icono="conciliaciones"') - 200 :][:600]
     # 30-10-2026 (PN-18): «Conciliación» se abre dentro de la página principal.
-    assert 'href="#/conciliacion" data-pantalla="conciliacion"' in menu
+    # Desde el 09-11-2026 (PN-26) el menú lo pinta v2-base.js, en «4 · Cerrar».
+    menu = V2_BASE[V2_BASE.index("var MENU = [") :][:12000]
+    assert (
+        "{ id: 'conciliacion', g: 'cerrar', t: 'Conciliaciones', ico: 'conciliaciones', todos: true }"
+        in menu
+    )
+    assert "href=\"#/' + V2.esc(h.id) + '\" data-pantalla=\"' + V2.esc(h.id)" in V2_BASE
     # Los enlaces viejos a #/calendario llevan a la pestaña.
     assert "calendario: '#/conciliacion'" in V2_BASE
     assert "V2.rutaCalendario = '#/conciliacion'" in V2_BASE

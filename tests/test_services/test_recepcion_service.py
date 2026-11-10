@@ -809,3 +809,75 @@ class TestImportacionCompleta:
         assert len(conceptos) == 2
         codigos = {c.codigo_glosa for c in conceptos}
         assert codigos == {"SO4201", "CL0101"}
+
+
+class TestElSemaforoConLaReglaUnica:
+    """10-11-2026 (PN-22 y PN-24). El semáforo de Recepción contaba hasta el
+    VENCE de Cartera (13 días hábiles), la que vencía hoy salía NEGRA y el rojo
+    era «menos de 5 días»: con el mismo libro salían 81 vencidas aquí y 22 en
+    Vencimientos. Ahora va con la regla única: 15 días hábiles desde la
+    recepción, con los niveles de Vencimientos."""
+
+    def test_los_colores_son_los_niveles_de_vencimientos(self):
+        from app.services.recepcion_service import _semaforo
+
+        assert [_semaforo(d) for d in (-1, 0, 3, 4, 10, 11)] == [
+            "NEGRO",
+            "ROJO",
+            "ROJO",
+            "AMARILLO",
+            "AMARILLO",
+            "VERDE",
+        ]
+
+    def test_cuenta_desde_la_recepcion_y_no_desde_el_vence(self, db):
+        from datetime import timedelta
+
+        hoy = datetime.now()
+        hace_40 = (hoy - timedelta(days=40)).strftime("%d/%m/%Y")
+        hoy_txt = hoy.strftime("%d/%m/%Y")
+        en_un_mes = (hoy + timedelta(days=30)).strftime("%d/%m/%Y")
+        ayer = (hoy - timedelta(days=1)).strftime("%d/%m/%Y")
+
+        def fila(factura, consecutivo, recepcion, vence):
+            return [
+                "EQUIPO ASEGURADORAS",
+                recepcion,
+                recepcion,
+                recepcion,
+                recepcion,
+                "U220181 - FAMISANAR EPS SUBSIDIADO",
+                factura,
+                consecutivo,
+                100000,
+                vence,
+                "N",
+                0,
+                "",
+                "",
+                "",
+                "",
+                "Administrativo",
+                "",
+            ]
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "INICIAL"
+        _hoja_inicial(
+            ws,
+            [
+                # Recibida hace 40 días: vencida, aunque Cartera diga que vence en un mes.
+                fila("HUS0000990001", "990001", hace_40, en_un_mes),
+                # Recibida hoy: a tiempo, aunque el VENCE de Cartera ya haya pasado.
+                fila("HUS0000990002", "990002", hoy_txt, ayer),
+            ],
+        )
+        r = RecepcionService(db).procesar_excel(_bytes_wb(wb))
+        assert r.errores == []
+        assert r.semaforo["NEGRO"] == 1 and r.semaforo["VERDE"] == 1
+        items = {x["factura"]: x for g in r.por_gestor.values() for x in g}
+        assert items["HUS0000990001"]["semaforo"] == "NEGRO"
+        assert items["HUS0000990001"]["dias_plazo"] < 0
+        assert items["HUS0000990002"]["semaforo"] == "VERDE"
+        assert items["HUS0000990002"]["dias_plazo"] == 15

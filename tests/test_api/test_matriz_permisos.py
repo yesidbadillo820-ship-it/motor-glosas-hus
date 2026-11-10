@@ -77,6 +77,14 @@ SERVICIO_PROPIO = {
     # Sumar uno al contador de uso del atajo que acaba de escribir. La
     # pantalla lo llama sin esperar respuesta; no puede fallar ni bloquear.
     ("POST", "/snippets/{snippet_id}/usar"),
+    # 09-11-2026 (PN-26) — el contador de uso de las pantallas: la página avisa
+    # qué pantalla abrió el usuario y se suma uno a esa pantalla en SU rol, sin
+    # su nombre (app/services/uso_pantallas.py). Lo usan todos los roles,
+    # también consulta, porque se quiere saber qué abre cada uno. No toca
+    # glosas ni datos de nadie: lo peor que hace quien lo llame de más es
+    # inflar la cuenta de su propio rol. El resumen (GET) sí es de
+    # coordinación y administración.
+    ("POST", "/uso/pantalla"),
     # 13-08-2026 — las pantallas repuestas. Todas filtran por el correo del
     # usuario DENTRO de la consulta (verificado en el código), así que un
     # auditor no puede tocar lo de otro aunque adivine el identificador:

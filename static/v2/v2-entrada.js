@@ -291,6 +291,21 @@
     );
   }
 
+  // De dónde salen las cifras de plazo: la regla única de Vencimientos (10-11-2026,
+  // PN-22 y PN-24). No van al buzón (P-177): se trabajan en Vencimientos.
+  var PLAZO_FUENTE =
+    '15 días hábiles desde la recepción de cada glosa, contra la fecha de hoy (la regla de Vencimientos); ' +
+    'sin fecha de recepción, el VENCE de Cartera. No van al buzón: se trabajan en Vencimientos';
+
+  // Los casos de las incidencias que van al buzón. `hallazgos_total` cuenta
+  // también los de plazo, que desde P-177 no van (10-11-2026: la tarjeta decía
+  // «2 incidencias, 136 casos» cuando esas dos tenían 46).
+  function casosAlBuzon(r) {
+    return (r.incidencias || []).reduce(function (n, i) {
+      return n + (i.ocurrencias || 0);
+    }, 0);
+  }
+
   function pintarResultado(cont, d) {
     var caja = cont.querySelector('#eu-resultado');
     var r = d.resultado || {};
@@ -327,10 +342,10 @@
       (r.tipo_archivo === 'LIBRO_CARTERA'
         ? '<div class="stat-grid eu-cifras">' +
           V2.tarjeta({ etiqueta: 'Facturas', valor: V2.num(res.facturas || 0), plata: res.valor_en_la_lista || 0, nota: V2.num(res.glosas_en_la_lista || 0) + ' glosas · ' + V2.num(res.conceptos_de_dgh || 0) + ' conceptos de DGH', icono: 'bandeja', tono: 'azul', fuente: 'la lista de Cartera (INICIAL y RATIFICADA) y las hojas I y R del libro' }) +
-          V2.tarjeta({ etiqueta: 'Vencidas', valor: V2.num(venc.vencidas || 0), nota: 'sin trabajar en el motor', icono: 'alerta', tono: (venc.vencidas ? 'rojo' : 'gris'), fuente: 'la columna VENCE de la lista de Cartera, contra la fecha de hoy' }) +
-          V2.tarjeta({ etiqueta: 'Vencen hoy', valor: V2.num(venc.vencen_hoy || 0), nota: 'último día hábil', icono: 'reloj', tono: (venc.vencen_hoy ? 'rojo' : 'gris'), fuente: 'la columna VENCE de la lista de Cartera' }) +
-          V2.tarjeta({ etiqueta: 'Margen crítico', valor: V2.num(venc.por_vencer || 0), nota: 'a ' + (res.umbral_critico_dias || 3) + ' días hábiles o menos', icono: 'reloj', tono: (venc.por_vencer ? 'ambar' : 'gris'), fuente: 'PN-24: el umbral de la tabla del área' }) +
-          V2.tarjeta({ etiqueta: 'Incidencias', valor: V2.num((r.incidencias || []).length), nota: V2.num(r.hallazgos_total || 0) + ' casos, agrupados por causa', icono: 'buzon', tono: 'azul', fuente: 'las reglas de la entrada única (app/services/entrada_unica.py)' }) +
+          V2.tarjeta({ etiqueta: 'Vencidas', valor: V2.num(venc.vencidas || 0), nota: 'sin trabajar en el motor', icono: 'alerta', tono: (venc.vencidas ? 'rojo' : 'gris'), fuente: PLAZO_FUENTE, enlace: '#/vencimientos', textoEnlace: 'Vencimientos' }) +
+          V2.tarjeta({ etiqueta: 'Vencen hoy', valor: V2.num(venc.vencen_hoy || 0), nota: 'último día hábil', icono: 'reloj', tono: (venc.vencen_hoy ? 'rojo' : 'gris'), fuente: PLAZO_FUENTE, enlace: '#/vencimientos', textoEnlace: 'Vencimientos' }) +
+          V2.tarjeta({ etiqueta: 'Margen crítico', valor: V2.num(venc.por_vencer || 0), nota: 'a ' + (res.umbral_critico_dias || 3) + ' días hábiles o menos', icono: 'reloj', tono: (venc.por_vencer ? 'ambar' : 'gris'), fuente: PLAZO_FUENTE + '; el umbral es el de la tabla del área (PN-24)', enlace: '#/vencimientos', textoEnlace: 'Vencimientos' }) +
+          V2.tarjeta({ etiqueta: 'Incidencias', valor: V2.num((r.incidencias || []).length), nota: V2.num(casosAlBuzon(r)) + ' casos, agrupados por causa', icono: 'buzon', tono: 'azul', fuente: 'las reglas de la entrada única (app/services/entrada_unica.py); los casos de plazo no cuentan aquí: no van al buzón' }) +
           '</div>'
         : '') +
       (avisos ? '<ul class="eu-avisos v2-tenue">' + avisos + '</ul>' : '') +

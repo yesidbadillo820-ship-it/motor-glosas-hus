@@ -6,9 +6,9 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 09-11-2026 · versión 1.0 · sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 09-11-2026 · versión 1.1 · con el menú por etapas (PN-26). La versión 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
-| **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. |
+| **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
 > **Lo más importante antes de empezar.** El motor prepara el escrito de defensa,
 > pero **el escrito lo revisa siempre una persona antes de radicarlo**. Y **nada se
@@ -21,8 +21,8 @@
 
 - [1. Antes de empezar](#1-antes-de-empezar)
 - [2. El día a día, paso a paso](#2-el-día-a-día-paso-a-paso)
-- [3. Las pantallas del menú, una por una](#3-las-pantallas-del-menú-una-por-una)
-- [4. «Más herramientas», una por una](#4-más-herramientas-una-por-una)
+- [3. Las pantallas del día a día, una por una](#3-las-pantallas-del-día-a-día-una-por-una)
+- [4. Las demás pantallas, una por una](#4-las-demás-pantallas-una-por-una)
 - [5. Las pantallas que se abren desde otras](#5-las-pantallas-que-se-abren-desde-otras)
 - [6. Preguntas frecuentes y mensajes del motor](#6-preguntas-frecuentes-y-mensajes-del-motor)
 - [7. Palabras que conviene conocer](#7-palabras-que-conviene-conocer)
@@ -59,7 +59,7 @@ oprima **Salir**, arriba a la derecha.
 
 ### 1.2 La pantalla principal
 
-![Figura 2. La pantalla de Inicio, con el menú a la izquierda y la barra de arriba.](guia/img/02-inicio.png)
+![Figura 2. La pantalla de Inicio, con el menú por etapas a la izquierda y la barra de arriba.](guia/img/02-inicio.png)
 
 **La barra de arriba** sirve en todas las pantallas:
 
@@ -73,38 +73,52 @@ oprima **Salir**, arriba a la derecha.
 | **Su nombre y su rol** | Dicen con qué cuenta entró. |
 | **Salir** | Cierra la sesión. |
 
-**El menú de la izquierda** trae las pantallas del día a día:
+**El menú de la izquierda va por las etapas del trabajo** (desde el 09-11-2026): recibir
+lo que llega, responder, enviar y cerrar, y aparte las facturas nuevas, lo que se
+consulta y los informes. Cada etapa lleva su número; debajo están sus pantallas:
 
-| Opción | Para qué sirve | Capítulo |
+| Etapa | Pantallas | Capítulo |
 |---|---|---|
-| **Inicio** | Lo primero de hoy: lo que vence, lo listo para radicar y las mesas de la semana | 3.1 |
-| **Bandeja de glosas** | Todas las glosas, con su ficha y lo que se puede hacer con cada una. El número en rojo cuenta las que vencen pronto. | 3.2 |
-| **Radicación y plazos** | Lo radicado y en qué terminó, lo que vence y las glosas en riesgo | 3.3 |
-| **Radicar facturas** | Revisar, armar el paquete y radicar las facturas ante cada entidad | 3.4 |
-| **Analizar glosa** | Escribir la respuesta a una glosa | 3.5 |
-| **Glosas ADRES** | Las glosas del ADRES por paquete | 3.6 |
-| **Conciliaciones** | El calendario de mesas, el acta y la mesa en pantalla. El número en azul cuenta las mesas de la semana. | 3.7 |
-| **Objeciones DGH** | Armar el archivo que se carga en Dinámica Gerencial | 3.8 |
-| **Pre-auditoría ↗** | La pre-auditoría de facturas, que se abre en su propia página | 3.9 |
-| **Importar recepción** | Cargar a la bandeja el Excel de la recepción. Solo la ven coordinación y administración. | 3.10 |
-| **Normatividad (Res. 2284)** | El liquidador de tarifas y la biblioteca de normas | 3.11 |
-| **Informes** | Las cifras de gestión, con filtros y para bajar | 3.12 |
-| **Más herramientas** | Las demás pantallas del motor. El número dice cuántas puede ver usted. | 4 |
+| Arriba de todo | **Inicio**: lo primero de hoy, lo que vence, lo listo para radicar y las mesas de la semana. El gestor y consulta tienen adentro las pestañas «Mi día» y «Mi desempeño». | 3.1 y 4.9 |
+| **1 · Recibir** | **Subir Excel**, con las pestañas «Recepción» (solo coordinación y administración) e «Importación masiva». **Buzón**, para coordinación y administración. | 4.1, 3.10, 4.21 y 4.2 |
+| **2 · Responder** | **Bandeja de glosas**, con las pestañas «Mis glosas», «Vencimientos» e «Historial». **Analizar glosa**. | 3.2, 4.6 a 4.8 y 3.5 |
+| **3 · Enviar** | **Objeciones DGH**. **Radicar respuestas a glosas**, con las pestañas «Robots en portales», «Por entidad» y «Centro de robots». **Glosas ADRES**. | 3.8, 4.14, 4.13, 4.12 y 3.6 |
+| **4 · Cerrar** | **Conciliaciones** (el número azul cuenta las mesas de la semana) y **Radicación y plazos**. | 3.7 y 3.3 |
+| **5 · Facturas nuevas** | **Pre-auditoría ↗**, que se abre en su propia página. **Radicar facturas nuevas**. **Validadores**, con las pestañas «RIPS» y «ADRES (FURIPS)». | 3.9, 3.4, 4.3 y 4.19 |
+| **6 · Consultar** | **Normatividad (Res. 2284)**. **Contratos y tarifas**, con la pestaña «Malla contractual». **Soportes**. | 3.11, 4.4, 4.11 y 4.20 |
+| **7 · Informes** | **Informes**, con las pestañas «Gestión», «Mando ejecutivo» (coordinación y administración) y «Tablero». | 3.12 y 4.15 |
+| **Administración** (plegado) | Configuración, Auditoría, Papelera, Expediente, Sugerencias y Diagnóstico, según el rol. | 4.5, 4.16, 4.22, 4.10, 4.23 y 4.24 |
+| **En prueba** (plegado) | Pre-auditoría antes de facturar y Salud Total. | 4.17 y 4.18 |
+
+**Las pestañas.** Las pantallas que son lo mismo con otro filtro, o que hacen el mismo
+trabajo por otro camino, van juntas: en el menú hay una sola entrada y, arriba de la
+pantalla, una fila de pestañas lleva a las demás. La bandeja, por ejemplo, tiene arriba
+«Bandeja · Mis glosas · Vencimientos · Historial». Cada pestaña es la misma pantalla de
+antes, y el menú marca la entrada de la familia.
+
+**Las etiquetas.** «En prueba» marca lo que está hecho pero todavía no se ha probado en
+el PC con casos reales. «Experimental» marca lo que todavía no es para el trabajo
+diario.
+
+**El número rojo de la bandeja** dice cuántas glosas vencen en 3 días hábiles o menos.
+Las ya vencidas se ven al poner el mouse sobre «Bandeja de glosas» y en la pestaña
+«Vencimientos».
 
 Arriba del menú, **«Res. 2284/2023 · vigente»** recuerda que los códigos de glosa y los
 plazos que usa el motor son los de esa resolución. El botón de al lado del logo
-**pliega o despliega el menú**, para ganar espacio.
+**pliega o despliega el menú**, para ganar espacio. «Administración» y «En prueba» se
+abren y se cierran con un clic; el motor recuerda cómo los dejó.
 
-**«Más herramientas» depende del rol:**
+**Cada rol ve sus pantallas, y con el menú por etapas nadie perdió ninguna:**
 
-| Rol | Cuántas ve | Cuáles no ve |
-|---|---|---|
-| Gestor | 17 | Buzón, Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría concurrente, Sugerencias y Diagnóstico |
-| Coordinación | 22 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» las abre desde «Expediente». |
-| Administración | 24 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 20 | Buzón, Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico |
+| Rol | Pantallas | Entradas del menú | Las que no ve |
+|---|---|---|---|
+| Gestor | 28 | 16 a la vista y 2 plegadas | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
+| Coordinación | 34 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
+| Administración | 36 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
+| Consulta | 31 | 16 y 4 | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico |
 
-![Figura 3. «Más herramientas» abierto, como lo ve administración.](guia/img/03-menu-mas.png)
+![Figura 3. El menú por etapas, con «Administración» y «En prueba» abiertos, como lo ve administración.](guia/img/03-menu-etapas.png)
 
 ### 1.3 Tres cosas que conviene saber
 
@@ -145,7 +159,7 @@ detalle de cada pantalla está en los capítulos 3, 4 y 5.
 
 Cuando Cartera manda el libro GLOSAS_Y_DEVOLUCIONES:
 
-1. Abra **Más herramientas → Subir Excel**.
+1. Abra **1 · Recibir → Subir Excel**.
 2. Arrastre el libro al recuadro, o haga clic en él para escogerlo.
 3. El motor lo revisa en segundos, **sin cargar nada**:
    - reconoce las hojas;
@@ -241,10 +255,11 @@ El detalle está en el capítulo 3.8.
   3. Envíe **de a una factura**, con **«Enviar…»** y la casilla **«Autorizo»**.
 
   El detalle está en el capítulo 4.1.
-- **COOSALUD y SIMED (Dispensario), desde «Radicar en portales»:** primero un piloto
-  de una factura y después el resto (capítulo 4.14).
-- **Cualquier otro bot, desde «Automatización»:** cada uno con su tarjeta (capítulo
-  4.12).
+- **COOSALUD y SIMED (Dispensario), desde «Radicar respuestas a glosas», pestaña
+  «Robots en portales»:** primero un piloto de una factura y después el resto
+  (capítulo 4.14).
+- **Cualquier otro bot, desde la pestaña «Centro de robots»** de la misma pantalla
+  (la de «Automatización»): cada uno con su tarjeta (capítulo 4.12).
 
 > **Regla de oro de los robots:** primero un piloto de una factura. Nada se envía sin
 > autorización, y lo que el robot hace queda con su evidencia.
@@ -264,11 +279,11 @@ El detalle está en el capítulo 3.8.
 
 El detalle está en el capítulo 3.7.
 
-### 2.8 Radicar facturas y seguir los plazos
+### 2.8 Radicar facturas nuevas y seguir los plazos
 
 1. En **Radicación y plazos**, oprima **Armar el informe**: recorre las carpetas de Y:
    y tarda varios minutos. Puede seguir trabajando mientras tanto.
-2. En **Radicar facturas**:
+2. En **Radicar facturas nuevas** (5 · Facturas nuevas):
    - **Paso 1:** escoja la entidad y el mes, y vea qué facturas están LISTAS o NO
      LISTAS, con el porqué.
    - **Paso 2:** arme el paquete de las LISTAS. La primera vez, haga el piloto con la
@@ -281,12 +296,15 @@ El detalle está en el capítulo 3.7.
 
 ---
 
-## 3. Las pantallas del menú, una por una
+## 3. Las pantallas del día a día, una por una
 
-Cada pantalla trae lo mismo: para qué sirve, quién la ve, cómo se usa y qué hace cada
+Son las doce que iban arriba en el menú hasta el 09-11-2026; desde ese día cada una
+está en su etapa o es pestaña de otra (1.2). Cada pantalla trae lo mismo: para qué sirve, quién la ve, cómo se usa y qué hace cada
 botón. Los botones van con el nombre que muestra la pantalla.
 
 ### 3.1 Inicio
+
+**En el menú:** arriba de todo.
 
 **Para qué sirve:** ver de un vistazo lo urgente de hoy en todo el hospital, o en la
 entidad que escoja arriba. **Quién la ve:** todos los roles. El gestor ve lo suyo;
@@ -311,6 +329,8 @@ NO LISTO) y **«Valor glosado por entidad»**. **Si pasa el ratón por una cifra
 dónde sale.**
 
 ### 3.2 Bandeja de glosas
+
+**En el menú:** 2 · Responder.
 
 **Para qué sirve:** es la mesa de trabajo. Todas las glosas, con su ficha a la derecha
 y todo lo que se puede hacer con cada una. **Quién la ve:** todos los roles.
@@ -381,6 +401,8 @@ Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
 
 ### 3.3 Radicación y plazos
 
+**En el menú:** 4 · Cerrar.
+
 **Para qué sirve:** ver lo que se radicó en Y: y en qué se convirtió (glosa,
 ratificación o devolución), lo que vence y las glosas en riesgo. **Quién la ve:** todos
 los roles.
@@ -390,7 +412,7 @@ los roles.
 | Botón o elemento | Qué hace |
 |---|---|
 | **Vencimientos** | Abre la pantalla de vencimientos, con todos sus filtros (4.8). |
-| **Radicar por entidad** | Abre «Radicación ante entidades» (4.13). |
+| **Radicar por entidad** | Abre «Radicar respuestas por entidad» (4.13). |
 | **Armar el informe** | Recorre las carpetas de Y: y cruza lo radicado con las glosas, ratificaciones y devoluciones. **Tarda varios minutos**, y se puede seguir trabajando mientras tanto. |
 | **Lo que vence** | Cuatro grupos: **Vencidas** (con el plazo cumplido), **Críticas** (hasta 3 días hábiles), **Altas** (hasta 5) y **Preventivas** (hasta 10). Además, el **valor en riesgo** y las glosas **sin plazo**, que no tienen fecha para contar. |
 | **Glosas en riesgo** | La lista, con el filtro por nivel y la búsqueda por entidad, factura o responsable. |
@@ -400,13 +422,15 @@ los roles.
 > entidades, con los festivos de Colombia. Las críticas son las que tienen 3 días
 > hábiles o menos.
 
-### 3.4 Radicar facturas
+### 3.4 Radicar facturas nuevas
 
+**En el menú:** 5 · Facturas nuevas. Antes se llamaba «Radicar facturas»: el nombre
+nuevo dice que son las facturas nuevas, los servicios, y no las respuestas a glosas.
 **Para qué sirve:** radicar las facturas ante cada entidad, como lo pide la Res. 2284
 de 2023, en un solo flujo de cuatro pasos. **Nada de esta pantalla se envía a una
 entidad.** **Quién la ve:** todos los roles.
 
-![Figura 8. Radicar facturas: los cuatro pasos.](guia/img/17-radicar-facturas.png)
+![Figura 8. Radicar facturas nuevas: los cuatro pasos. La foto es de antes del cambio de nombre.](guia/img/17-radicar-facturas.png)
 
 | Paso | Qué se hace | Botones |
 |---|---|---|
@@ -419,6 +443,8 @@ entidad.** **Quién la ve:** todos los roles.
 > factura radicada.
 
 ### 3.5 Analizar glosa
+
+**En el menú:** 2 · Responder.
 
 **Para qué sirve:** escribir la respuesta técnico-jurídica a una glosa, con el
 contrato, la tarifa, la norma y el soporte, y saber si se puede radicar. **Quién la
@@ -524,6 +550,8 @@ o la etapa, sale una pregunta con opciones. Por ejemplo:
 
 ### 3.6 Glosas ADRES
 
+**En el menú:** 3 · Enviar.
+
 **Para qué sirve:** trabajar las glosas del ADRES por paquete. Se escribe una factura y
 salen sus glosas clasificadas, el detallado cruzado y la respuesta sugerida. **Quién la
 ve:** todos los roles.
@@ -541,6 +569,8 @@ ve:** todos los roles.
 | **📦 PDF de todas (ZIP)** | Un PDF de evidencia por factura, todos en un ZIP. |
 
 ### 3.7 Conciliaciones
+
+**En el menú:** 4 · Cerrar.
 
 **Para qué sirve:** llevar el calendario de las mesas de conciliación, armar el acta
 antes de la mesa, llevar la mesa en pantalla y sacar el acta para firmar. **Quién la
@@ -593,6 +623,8 @@ ve:** todos los roles.
 
 ### 3.8 Objeciones DGH
 
+**En el menú:** 3 · Enviar.
+
 **Para qué sirve:** armar el archivo de OBJECIONES que se carga en Dinámica Gerencial,
 cruzando lo que glosó la entidad con los servicios facturados en DGH. **Quién la ve:**
 todos los roles.
@@ -627,6 +659,8 @@ todos los roles.
 
 ### 3.9 Pre-auditoría
 
+**En el menú:** 5 · Facturas nuevas. Se abre en su propia página.
+
 **Para qué sirve:** revisar las facturas antes de radicarlas, registrar las
 devoluciones y armar el oficio de devolución. **Se abre en su propia página**, con su
 encabezado. Para volver, use **← Motor de Glosas**. **Quién la ve:** está en el menú de
@@ -645,6 +679,8 @@ todos; la usa el equipo de pre-auditoría.
 
 ### 3.10 Importar recepción
 
+**En el menú:** pestaña «Recepción» de «Subir Excel» (1 · Recibir).
+
 **Para qué sirve:** cargar a la bandeja las glosas del Excel de la recepción. El motor
 lee el libro de Cartera, reparte por gestor y avisa por correo. **Quién la ve:**
 coordinación y administración.
@@ -656,6 +692,8 @@ coordinación y administración.
 3. Abajo, en **Importaciones recientes**, se ve cada carga con su resultado.
 
 ### 3.11 Normatividad (Res. 2284)
+
+**En el menú:** 6 · Consultar.
 
 **Para qué sirve:** liquidar tarifas SOAT y las propias del HUS, y consultar la
 biblioteca de normas. **Quién la ve:** todos los roles.
@@ -685,6 +723,8 @@ biblioteca de normas. **Quién la ve:** todos los roles.
 
 ### 3.12 Informes
 
+**En el menú:** 7 · Informes. Es la pestaña «Gestión».
+
 **Para qué sirve:** las cifras de gestión, con filtros, para ver en pantalla, imprimir
 o bajar. **Quién la ve:** todos los roles.
 
@@ -704,12 +744,15 @@ o bajar. **Quién la ve:** todos los roles.
 
 ---
 
-## 4. «Más herramientas», una por una
+## 4. Las demás pantallas, una por una
 
-Van en el orden en que salen en el menú. Cada una dice quién la ve, según el cuadro
-del capítulo 1.2.
+Son las que iban en «Más herramientas» hasta el 09-11-2026. Desde ese día cada una
+está en su etapa del menú o es pestaña de otra, según el cuadro del capítulo 1.2, que
+también dice quién la ve. Van en el orden en que salían en «Más herramientas».
 
 ### 4.1 Subir Excel
+
+**En el menú:** 1 · Recibir.
 
 **Para qué sirve:** subir el libro GLOSAS_Y_DEVOLUCIONES que manda Cartera. El motor
 lo revisa solo:
@@ -744,6 +787,7 @@ administración ven los de todos.
 | **Vencidas** | Las que vencieron sin estar trabajadas en el motor. |
 | **Vencen hoy** | Las que están en su último día hábil. |
 | **Margen crítico** | Las que tienen 3 días hábiles o menos. |
+| **Vencimientos** (en esas tres tarjetas) | Lleva a Vencimientos, donde se trabajan. Los plazos se cuentan con 15 días hábiles desde la recepción, y no van al buzón (10-11-2026). |
 | **Incidencias** | Cuántos problemas encontró, agrupados por causa. |
 | **Lo que encontró** | Una fila por cada causa: la gravedad, la incidencia y quién la arregla (el archivo, una persona o el motor). Además, los casos, qué hacer y su estado en el buzón. |
 | **Por entidad: qué hay y qué sigue** | Cada entidad con sus facturas, su valor, sus plazos, su canal y cómo se le responde. |
@@ -812,10 +856,15 @@ SER del libro trae su fila:
 
 ### 4.2 Buzón
 
+**En el menú:** 1 · Recibir.
+
 **Para qué sirve:** reunir los problemas que encuentran el motor, los robots y el
 equipo, **una incidencia por causa** y no un aviso por cada caso. Cada una dice quién la
 arregla: el archivo, una persona o el motor (código). **Quién la ve:** coordinación y
 administración.
+
+Los avisos de plazo (vencidas, vencen hoy y críticas) no llegan aquí: se trabajan en
+Inicio y en Vencimientos. Lo decidió Yesid el 10-11-2026.
 
 ![Figura 24. El buzón, con las incidencias del libro ficticio.](guia/img/15-buzon.png)
 
@@ -828,15 +877,17 @@ administración.
 | **De dónde viene** | De bots y de personas, solo de los bots o solo del equipo. |
 | **Solo tareas de mejora** | Muestra solo las que se volvieron tarea de mejora. |
 | **Ver los casos y su evidencia** | Abre cada caso de esa incidencia, con su evidencia. |
-| **En revisión** | Marca que alguien la está mirando. |
+| **En revisión** | Marca que alguien la está mirando. Queda en el seguimiento quién y a qué hora. |
 | **Resuelta…** | La cierra. Pide qué se hizo; si el problema vuelve a aparecer, se reabre sola. |
 | **Volverla tarea de mejora…** | Pide qué hay que cambiar en el motor. La tarea sigue el mismo camino: resuelta y verificada. |
-| **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, queda anotado. |
+| **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, no se reabre: un renglón del seguimiento dice cuántas veces volvió a salir y en qué proceso. |
 
 > Una incidencia que se queda sin casos, porque el problema ya no aparece, **queda
 > verificada sola**.
 
 ### 4.3 Validador RIPS
+
+**En el menú:** pestaña «RIPS» de «Validadores» (5 · Facturas nuevas).
 
 **Para qué sirve:** revisar el RIPS de una factura y los soportes FURIPS del ADRES.
 **Quién la ve:** todos los roles.
@@ -849,6 +900,8 @@ administración.
 | **ADRES (FURIPS)** | Escoja los archivos y oprima **Validar**. |
 
 ### 4.4 Contratos y tarifas
+
+**En el menú:** 6 · Consultar.
 
 **Para qué sirve:** tener al día los contratos y las tarifas de cada entidad, que el
 motor usa al escribir la respuesta. **Quién la ve:** todos los roles.
@@ -867,6 +920,8 @@ motor usa al escribir la respuesta. **Quién la ve:** todos los roles.
 > Excel, **borra las tarifas anteriores de esa entidad**.
 
 ### 4.5 Configuración
+
+**En el menú:** Administración (plegado).
 
 **Para qué sirve:** lo personal de cada cuenta y la administración de usuarios.
 **Quién la ve:** coordinación y administración. Dos partes son solo de administración.
@@ -890,6 +945,8 @@ motor usa al escribir la respuesta. **Quién la ve:** todos los roles.
 > usuarios, contratos y plantillas. No se usa sin la orden expresa de administración.
 
 ### 4.6 Mis glosas
+
+**En el menú:** pestaña «Mis glosas» de la bandeja (2 · Responder).
 
 **Para qué sirve:** la lista de trabajo del gestor, con vistas rápidas. **Quién la
 ve:** todos los roles.
@@ -917,6 +974,8 @@ ve:** todos los roles.
 
 ### 4.7 Historial
 
+**En el menú:** pestaña «Historial» de la bandeja (2 · Responder).
+
 **Para qué sirve:** buscar y bajar las glosas ya trabajadas. **Quién la ve:** todos
 los roles.
 
@@ -930,6 +989,8 @@ los roles.
 | **CSV** | La lista en CSV. |
 
 ### 4.8 Vencimientos
+
+**En el menú:** pestaña «Vencimientos» de la bandeja (2 · Responder).
 
 **Para qué sirve:** ver todos los vencimientos con filtros finos. **Quién la ve:**
 todos los roles.
@@ -945,8 +1006,10 @@ todos los roles.
 
 ### 4.9 Mi día y Mi desempeño
 
-**Quién las ve:** el gestor, en «Más herramientas». Coordinación y administración las
-abren desde «Expediente».
+**En el menú:** pestañas de Inicio, para el gestor y consulta.
+
+**Quién las ve:** el gestor y consulta, como pestañas de Inicio. Coordinación y
+administración las abren desde «Expediente».
 
 | Pantalla | Para qué sirve | Botones |
 |---|---|---|
@@ -954,6 +1017,8 @@ abren desde «Expediente».
 | **🏆 Mi desempeño** | Sus cifras personales, sus logros y el ranking del equipo | El período: últimos 7, 30, 90 o 180 días, o el último año |
 
 ### 4.10 Expediente
+
+**En el menú:** Administración (plegado).
 
 **Para qué sirve:** ver todo lo que ha pasado con una glosa en una sola pantalla: quién
 es, con qué contrato se defiende, qué ha pasado y qué soportes hay. **Quién la ve:**
@@ -965,6 +1030,8 @@ coordinación y administración.
 | **Mi día · Mi desempeño · Inteligencia** | Abren esas pantallas. |
 
 ### 4.11 Malla contractual
+
+**En el menú:** pestaña «Malla contractual» de «Contratos y tarifas» (6 · Consultar).
 
 **Para qué sirve:** ver de un vistazo qué contratos protegen la facturación y cuáles ya
 no. **Quién la ve:** todos los roles.
@@ -979,6 +1046,8 @@ no. **Quién la ve:** todos los roles.
 | **Material de osteosíntesis — precio institucional** | El código FMO o la descripción, y la fecha; luego **Buscar**. |
 
 ### 4.12 Automatización
+
+**En el menú:** pestaña «Centro de robots» de «Radicar respuestas a glosas» (3 · Enviar).
 
 **Para qué sirve:** lanzar los bots del hospital desde la página, sin abrir una
 consola. **Quién la ve:** todos los roles. Lanzar un bot es de gestor, coordinación y
@@ -1003,9 +1072,11 @@ administración.
 **Las claves de los portales nunca viajan en la cola.** Primero se corre un piloto de
 una factura.
 
-### 4.13 Radicación ante entidades
+### 4.13 Radicar respuestas por entidad
 
-**Para qué sirve:** ver, por entidad, lo que está listo para radicar, lo que vence
+**En el menú:** pestaña «Por entidad» de «Radicar respuestas a glosas» (3 · Enviar).
+Antes se llamaba «Radicación ante entidades». Son las respuestas a glosas, no las
+facturas nuevas. **Para qué sirve:** ver, por entidad, lo que está listo para radicar, lo que vence
 primero y por dónde se radica: un portal con robot, un portal que hace una persona o
 el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
 
@@ -1017,9 +1088,10 @@ el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
 del libro. «Listas» es el veredicto guardado en la bandeja.
 
-### 4.14 Radicar en portales
+### 4.14 Radicar respuestas en portales
 
-**Para qué sirve:** subir las respuestas listas a los portales de COOSALUD, SIMED
+**En el menú:** «Radicar respuestas a glosas» (3 · Enviar), pestaña «Robots en
+portales». Antes se llamaba «Radicar en portales». **Para qué sirve:** subir las respuestas listas a los portales de COOSALUD, SIMED
 (Dispensario) y MUTUAL SER con su robot, y llevar el libro de lo que se subió. **Quién
 la ve:** todos los roles. Lanzar un robot es de gestor, coordinación y
 administración.
@@ -1038,6 +1110,8 @@ administración.
 
 ### 4.15 Mando ejecutivo y Tablero
 
+**En el menú:** pestañas «Mando ejecutivo» y «Tablero» de «Informes» (7 · Informes).
+
 **Quién los ve:** el Mando, coordinación y administración. El Tablero, coordinación,
 administración y consulta.
 
@@ -1053,6 +1127,8 @@ administración y consulta.
 
 ### 4.16 Auditoría
 
+**En el menú:** Administración (plegado).
+
 **Para qué sirve:** ver quién hizo qué en el motor. **Quién la ve:** coordinación,
 administración y consulta.
 
@@ -1065,9 +1141,10 @@ administración y consulta.
 | **📥 CSV** | Baja el registro filtrado (Habeas Data, Ley 1581 de 2012). |
 | **💾 Backup** | Copia completa de la base en JSON. Solo administración. |
 
-### 4.17 Pre-auditoría concurrente
+### 4.17 Pre-auditoría antes de facturar
 
-**Es experimental:** existe, pero no está conectada con el sistema del hospital.
+**En el menú:** «En prueba», con la etiqueta «Experimental». Antes se llamaba
+«Pre-auditoría concurrente» y se confundía con «Pre-auditoría». **Es experimental:** existe, pero no está conectada con el sistema del hospital.
 **Para qué sirve:** revisar la factura antes de facturar. **Quién la ve:**
 coordinación, administración y consulta.
 
@@ -1078,6 +1155,8 @@ coordinación, administración y consulta.
 | **⟳ Actualizar** | Recarga. |
 
 ### 4.18 Salud Total
+
+**En el menú:** En prueba (plegado).
 
 **Para qué sirve:** responder las glosas de Salud Total EPS que llegan en archivo TXT.
 **Quién la ve:** todos los roles.
@@ -1091,6 +1170,8 @@ coordinación, administración y consulta.
 
 ### 4.19 Validador ADRES
 
+**En el menú:** pestaña «ADRES (FURIPS)» de «Validadores» (5 · Facturas nuevas).
+
 **Para qué sirve:** validar los soportes del ADRES y buscar números de autorización.
 **Quién la ve:** todos los roles.
 
@@ -1100,6 +1181,8 @@ coordinación, administración y consulta.
 | **Buscar números de autorización RIPS en JSON** | Suba archivos sueltos o un ZIP, o una carpeta completa con sus subcarpetas. Luego oprima **Buscar y descargar Excel**. |
 
 ### 4.20 Soportes
+
+**En el menú:** 6 · Consultar.
 
 **Para qué sirve:** el índice de los soportes del servidor de radicación, que el motor
 usa para encontrar el PDF de cada factura. **Quién la ve:** todos los roles.
@@ -1112,6 +1195,8 @@ usa para encontrar el PDF de cada factura. **Quién la ve:** todos los roles.
 | **Cómo conectar su servidor de archivos** | **📖 Setup paso a paso** | La guía de conexión. |
 
 ### 4.21 Importación masiva
+
+**En el menú:** pestaña «Importación masiva» de «Subir Excel» (1 · Recibir).
 
 **Para qué sirve:** cargar muchas glosas de una vez, desde un Excel o un CSV, para que
 el motor procese cada una. **Quién la ve:** todos los roles.
@@ -1135,6 +1220,8 @@ el motor procese cada una. **Quién la ve:** todos los roles.
 
 ### 4.22 Papelera
 
+**En el menú:** Administración (plegado).
+
 **Para qué sirve:** las glosas que se eliminaron, con su código, su valor, quién la
 eliminó y la fecha. **Quién la ve:** todos los roles.
 - **Restaurar** y **Purgar** son de coordinación y administración. **Purgar** la borra
@@ -1144,8 +1231,14 @@ eliminó y la fecha. **Quién la ve:** todos los roles.
 
 ### 4.23 Sugerencias
 
+**En el menú:** Administración (plegado).
+
 **Para qué sirve:** las sugerencias y los reportes del equipo sobre el motor. **Quién
 la ve:** administración.
+
+Ojo: aquí también salen las incidencias de los bots, porque son las mismas filas del
+Buzón (4.2). La nota que se escriba aquí se suma a su seguimiento, con el nombre y la
+hora; no lo borra.
 
 | Filtro | Opciones |
 |---|---|
@@ -1155,6 +1248,8 @@ la ve:** administración.
 **Actualizar** recarga la lista.
 
 ### 4.24 Diagnóstico
+
+**En el menú:** Administración (plegado).
 
 **Para qué sirve:** ver la salud del motor. Sirve para resolver «por qué no carga X».
 **Quién la ve:** administración.
@@ -1210,7 +1305,7 @@ desde «Expediente». Todas se abren dentro de la misma página.
 | **No me salen glosas en «Mis glosas»** | El nombre de su usuario debe coincidir con la columna GESTOR del Excel de recepción. Lo revisa administración. |
 | **El escrito salió NO LISTO** | Lea los motivos y oprima «Por qué este veredicto». Corrija el dato que falta, o reescríbalo. |
 | **¿El robot sí envió?** | Solo si la factura quedó **Enviada**, con la foto del aviso. Si dice «Pendiente de comprobación», mírela en el portal. |
-| **Marqué radicada una factura por error** | En «Radicar facturas», paso 3, use **Quitar la marca**. |
+| **Marqué radicada una factura por error** | En «Radicar facturas nuevas», paso 3, use **Quitar la marca**. |
 | **Eliminé una glosa por error** | Coordinación la restaura desde la **Papelera**. |
 | **Quiero quitar el tema de temporada** | **Quitar tema**, en el aviso de arriba, lo apaga en esta temporada y en este navegador. En **Configuración → Tema festivo → Desactivar tema** se apagan todos. |
 | **No veo una pantalla que ve un compañero** | Depende del rol (capítulo 1.2). |

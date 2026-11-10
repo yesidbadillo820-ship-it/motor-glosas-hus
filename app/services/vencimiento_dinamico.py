@@ -82,7 +82,9 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
         return None
     from app.services.extemporaneidad_texto import _cargar_feriados
 
-    hoy = hoy or date.today()
+    # `hoy` puede llegar con hora (la recepción pasa `datetime.now()`): sin
+    # esto, comparar fecha con fecha y hora tumbaba la fila (10-11-2026).
+    hoy = _a_fecha(hoy) or date.today()
     if hoy <= base:
         return DIAS_HABILES_PARA_CONTESTAR
     consumidos = _consumidos(base, hoy, tuple(_cargar_feriados()))

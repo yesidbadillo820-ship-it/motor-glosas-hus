@@ -85,6 +85,9 @@ except ImportError:
     sys.stderr.write("Falta openpyxl. Corre: py -m pip install openpyxl\n")
     sys.exit(2)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _cruce_dgh import con_codigo_slnserpro  # noqa: E402
+
 # DGH exporta la base en .xlsb (Excel binario), que openpyxl no sabe leer.
 # pyxlsb es opcional: solo hace falta si la base viene en ese formato.
 try:
@@ -215,7 +218,10 @@ def leer_base(base: Path, objetivo: set[str]) -> dict:
             primeras.append(fila)
             pos = next((i for i, h in enumerate(fila) if norm(h) in COLS_FACTURA), None)
             if pos is not None:
-                headers, idx = fila, pos
+                # «SERVICIOS DGH» y los demás nombres del código de DGH valen
+                # como SLNSERPRO_SERVICIO: el 09-11-2026 un export así quedó
+                # como «no es la base de servicios».
+                headers, idx = con_codigo_slnserpro(fila), pos
                 break
         if idx is None:
             vistas = " | ".join(str([str(c)[:20] for c in f[:8]]) for f in primeras[:4])

@@ -37,6 +37,12 @@ def test_las_cifras_de_v2_estan_arriba_en_la_preauditoria():
 def test_v2_ya_no_tiene_preauditoria_aparte():
     assert "V2.pantalla('preauditoria'" not in V2_PANTALLAS
     assert "function preauditoria(" not in V2_PANTALLAS
-    menu = V2[V2.index('data-icono="preauditoria"') - 200 :][:400]
-    assert 'href="/preauditoria"' in menu
+    # Desde el 09-11-2026 (PN-26) el menú lo pinta v2-base.js: la pre-auditoría
+    # va en «5 · Facturas nuevas» y es la única que abre en su página.
+    menu = V2_BASE[V2_BASE.index("var MENU = [") :][:12000]
+    assert (
+        "{ id: 'preauditoria', g: 'facturas', t: 'Pre-auditoría', ico: 'preauditoria', todos: true, propia: true, href: '/preauditoria' }"
+        in menu
+    )
     assert "preauditoria: '/preauditoria'" in V2_BASE
+    assert 'data-icono="preauditoria"' not in V2, "el menú ya no va escrito a mano en v2.html"

@@ -26,6 +26,8 @@ Cada hoja dice en su primera fila qué es y cuánto suma. El encabezado va en la
 | **POR_ENTIDAD** | Una fila por entidad. Arriba va el TOTAL. Columnas: radicadas, glosadas, ratificadas y devueltas, en número y en valor. |
 | **POR_QUIEN** y **POR_MES** | Primero el subtotal de la persona o del mes, que dice «(todas)», y debajo cada entidad. |
 | **SOPORTES_MAL_NOMBRADOS** | Solo los archivos que **no cumplen**, con un motivo corto, ordenados por quién radicó. Las observaciones menores (el `.PDF` en mayúscula) se cuentan en NORMA_Y_FUENTES, no se listan. |
+| **ENVIOS_SIN_EVIDENCIA** | Desde el 10-11-2026 (RF-13). Un renglón por envío que dice «OK» y no trae la evidencia clara de que se subió: sin nada, por aclarar o solo con un pantallazo de ERROR. Dice el mes, la entidad, quién radicó, el archivo que decide, lo que hay por aclarar, cuántas facturas lleva y por cuánto. |
+| **ENVIOS_CON_ERROR** | Los envíos con «OK» que traen un archivo que dice «ERROR» (CUV falso, error de la plataforma). Si también traen evidencia, se subieron después del error. |
 | **PARA_REVISAR** | En una sola lista, lo que no cruza: <ul><li>radicada en el DGH sin carpeta en `Y:`;</li><li>en `Y:` sin dato en el DGH;</li><li>fechas al revés;</li><li>glosado mayor que la factura;</li><li>glosa repetida en otra entrega;</li><li>número de factura mal escrito;</li><li>notificada sin carpeta;</li><li>fuera de las carpetas de mes;</li><li>carpeta que no se pudo leer, con el motivo.</li></ul> |
 | **NORMA_Y_FUENTES** | Las 16 abreviaturas del Anexo 2 con cuántos archivos tiene cada una, el patrón, lo obligatorio, las causales de devolución y el plazo. |
 
@@ -34,6 +36,29 @@ Cada hoja dice en su primera fila qué es y cuánto suma. El encabezado va en la
 Todas las hojas se imprimen horizontales, a una página de ancho y con el título y el encabezado en cada página.
 
 En la pantalla del motor sale el mismo recorrido en una línea, con el número de facturas y el valor de cada paso.
+
+## La evidencia de que se subió (desde el 10-11-2026, RF-13)
+
+Yesid, 09-11-2026: que el motor diga «si todo tiene su soporte de que se subio a la plataforma». Lo que cuenta como evidencia lo dijo él: «pantallazos, pdf y imagenes».
+
+- **Dónde se busca.** En la carpeta de cada envío que dice «OK» y en todas sus subcarpetas. El certificado de la plataforma suele ir suelto en la carpeta del envío, sin el número de la factura, como en `ALIANZA MEDELLIN\KARIN\ENV-237885-OK-C\Certificado_Carga_Soporte_…pdf`. El índice nocturno no guarda esos archivos, así que el informe lista cada envío una vez. Solo lee.
+- **Cómo queda cada envío:**
+  - **CON EVIDENCIA:** trae una captura o imagen, un certificado, un acta o una constancia de radicación, un radicado, un reporte de cargue, un comprobante o un correo de la plataforma;
+  - **SOLO ERROR:** lo único que trae es un archivo que dice «ERROR»;
+  - **POR ACLARAR:** trae algo que no dice qué es. Por ejemplo, un PDF con solo el número del envío, «Acta.pdf» o «Direccion de Sanidad Policia Nacional.pdf»;
+  - **SIN EVIDENCIA:** no trae nada de eso.
+- **Lo que no es evidencia:**
+  - los soportes de la factura, con el nombre de la norma (FEV_…, HEV_…) o con el número de la factura;
+  - los mismos soportes con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf, FACTURA.pdf, OTROS.pdf). Esos se cuentan aparte, en la columna «Soportes sin el nombre de la norma».
+- **Dónde se ve:**
+  - en la pantalla, en «Radicación y plazos», el bloque «La evidencia de que se subió», con cuentas por entidad y por quién radicó;
+  - en el Excel, el RESUMEN, la columna «Evidencia de que se subió» de RADICADAS y las hojas ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR.
+- **Las facturas.**
+  - Cada factura radicada lleva el estado de su envío.
+  - La que está radicada sin carpeta de envío (FAMISANAR va por fechas) sale «SIN CARPETA DE ENVÍO».
+  - La que todavía no está radicada no lleva nada.
+- **Lo que tarda de más:** un listado por envío. En el PC, unos 19.000 envíos de febrero a noviembre.
+- **La regla vive en** `app/services/evidencia_radicacion.py`. Cuando Yesid diga qué son los nombres por aclarar, se cambia un patrón de ese archivo.
 
 ## De dónde sale cada número
 

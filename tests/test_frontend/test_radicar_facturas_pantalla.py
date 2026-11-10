@@ -19,19 +19,27 @@ from test_la_pagina_se_recarga_sola import _guion_en_el_navegador, motor_de_prue
 
 RAIZ = Path(__file__).resolve().parents[2]
 V2_HTML = (RAIZ / "static" / "v2.html").read_text(encoding="utf-8")
+V2_BASE = (RAIZ / "static" / "v2" / "v2-base.js").read_text(encoding="utf-8")
 PANTALLA = (RAIZ / "static" / "v2" / "v2-radicar-facturas.js").read_text(encoding="utf-8")
 
 
-def test_el_menu_la_abre_debajo_de_radicacion_y_plazos():
-    plazos = V2_HTML.index('href="#/plazos"')
-    radicar = V2_HTML.index('href="#/radicar-facturas" data-pantalla="radicar-facturas"')
-    assert plazos < radicar < V2_HTML.index('href="#/analizar"')
-    assert ">Radicar facturas</span>" in V2_HTML
+def test_el_menu_la_abre_en_facturas_nuevas():
+    """09-11-2026 (PN-26): el menú va por etapas. «Radicar facturas nuevas» va en
+    «5 · Facturas nuevas», después de la pre-auditoría, y el nombre dice que no
+    son las respuestas a glosas («Radicar respuestas…», en «3 · Enviar»)."""
+    menu = V2_BASE[V2_BASE.index("var MENU = [") :]
+    menu = menu[: menu.index("];")]
+    assert (
+        "{ id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas', ico: 'enviar', todos: true, propia: true, prueba: true }"
+        in menu
+    )
+    assert menu.index("id: 'preauditoria'") < menu.index("id: 'radicar-facturas'")
 
 
 def test_la_pagina_carga_su_archivo():
     assert '<script src="/static/v2/v2-radicar-facturas.js"></script>' in V2_HTML
-    assert "V2.pantalla('radicar-facturas', { titulo: 'Radicar facturas'" in PANTALLA
+    assert "V2.pantalla('radicar-facturas', { titulo: 'Radicar facturas nuevas'" in PANTALLA
+    assert "'Radicar facturas nuevas'," in PANTALLA  # el título de arriba de la pantalla
 
 
 def test_los_cuatro_pasos_en_su_orden():
