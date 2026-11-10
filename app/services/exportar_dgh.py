@@ -50,6 +50,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.services import nota_del_pie
 from app.models.db import ConceptoGlosaRecord, GlosaRecord
 from app.utils.excel_seguro import sanear_celda_excel
 from app.utils.html_a_texto import quitar_cuadros_de_trabajo
@@ -117,9 +118,8 @@ _INICIO_ARGUMENTO = re.compile(r"ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA\s*", re.IGNORE
 # Marcadores donde termina el argumento (lo siguiente es decoración/footer)...
 _FIN_ARGUMENTO = re.compile(
     r"(RELACI[ÓO]N\s+DE\s+SOPORTES\s+APORTADOS|"
-    r"#\s*Documento\s+Marco\s+legal|"
-    r"Nota:\s*Generado\s+con\s+asistencia\s+de\s+IA|"
-    r"Generado\s+con\s+asistencia\s+de\s+IA)",
+    r"#\s*Documento\s+Marco\s+legal|" + nota_del_pie.PATRON_INICIO + r")",
+    # La nota del pie, con IA o sin ella (10-11-2026, app/services/nota_del_pie.py).
     re.IGNORECASE,
 )
 # ...hasta donde empieza la sección de otro código (13-10-2026, batería

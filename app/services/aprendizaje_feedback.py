@@ -66,8 +66,10 @@ def _extraer_argumento_del_dictamen(dictamen_html: str) -> str:
     if m:
         txt = txt[m.end() :].strip()
     # Cortar en cierres conocidos
+    from app.services import nota_del_pie
+
     for cierre in [
-        "Nota: Generado con asistencia",
+        *nota_del_pie.INICIOS,
         "FUNDAMENTO NORMATIVO",
         "📎 RELACIÓN DE SOPORTES",
         "RELACIÓN DE SOPORTES",

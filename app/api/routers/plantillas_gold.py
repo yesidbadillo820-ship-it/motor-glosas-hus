@@ -137,7 +137,9 @@ def crear_desde_glosa(
         if marker in txt and len(txt.split(marker, 1)[0]) < 500:
             txt = txt.split(marker, 1)[1].strip()
             break
-    for cierre in ("Nota: Generado con asistencia", "RESUMEN DE VALORES"):
+    from app.services import nota_del_pie
+
+    for cierre in (*nota_del_pie.INICIOS, "RESUMEN DE VALORES"):
         if cierre in txt:
             txt = txt.split(cierre)[0].strip()
 

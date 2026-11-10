@@ -24507,7 +24507,10 @@ function renderResult(d){
     +'<circle cx="24" cy="24" r="16.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2.5 3"/>'
     +'<path d="M16 24.5l5.5 5.5L32 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
     +'</svg>'
-    +'<div class="doc-sello-txt">Generado con IA y revisado por el control de calidad<br/>SINAC SC SAS</div>'
+    // 10-11-2026: el sello decía «Generado con IA» también en el texto fijo
+    // del área, la plantilla y la abstención (la nota del pie, igual).
+    +'<div class="doc-sello-txt">'+(_dictamenLoEscribioLaIA(d) ? 'Generado con IA' : 'Texto fijo del área, sin IA,')
+    +' y revisado por el control de calidad<br/>SINAC SC SAS</div>'
     +'</div>'
     +'</div>'
     +'</div>';
@@ -26380,6 +26383,8 @@ function _extraerArgumentoLimpio(dictamenHtml){
   var cierres = [
     'Nota: Generado con asistencia',
     'Nota: Generado con IA',
+    // La nota del escrito sin IA (10-11-2026, app/services/nota_del_pie.py).
+    'Nota: Texto fijo del área',
     'Nota: Este documento constituye',
     'RESUMEN DE VALORES',
     'Valor objetado Valor aceptado',

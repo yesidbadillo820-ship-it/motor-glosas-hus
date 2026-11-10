@@ -66,12 +66,56 @@ el motor no lo bloquea. Desde el 07-10 (`marcas_de_bloqueo`), que falte el sopor
 la causal es un dato que falta, no un error del escrito: «LISTO — antes de radicar,
 complete…».
 
+#### Arreglado el mismo día: la nota del pie
+
+Yesid: «dale, arregle la nota y siga con Objeciones DGH».
+
+- **La nota del pie dice de dónde salió el escrito.**
+  - Con IA sigue igual: «Generado con asistencia de IA. Verificar antes de radicar
+    ante la EPS.».
+  - Sin IA dice: «Texto fijo del área, sin IA. Verificar antes de radicar ante la
+    EPS.». Son el texto fijo del área, la plantilla, la abstención y el dictamen
+    directo del motor: los mismos cuatro que la pantalla distingue desde el 09-09.
+    Una prueba comprueba que las dos listas no se separen.
+  - Sale del dato que ya existía (`modelo_ia`), sin otra red de texto.
+- **El sello del papel, igual.** Decía siempre «Generado con IA y revisado por el
+  control de calidad». Sin IA dice ahora «Texto fijo del área, sin IA, y revisado por
+  el control de calidad».
+- **Lo que se le entrega a la EPS sigue sin la nota**, diga lo que diga:
+  - el Excel de DGH, la observación, la de Salud Total, el aprendizaje y las
+    plantillas gold;
+  - lo que se copia de la pantalla y el texto que se manda a refinar.
+  - Todos toman los comienzos de la nota de un solo sitio
+    (`app/services/nota_del_pie.py`), para que una nota nueva no se cuele.
+- **Comprobado con el motor de verdad, sin IA:** la TA sin contrato de la prueba en
+  vivo y una ratificada salen con la nota nueva. Sin el arreglo, la prueba falla.
+
+**El «DEFENSA TÉCNICA: N/A» quedó como estaba.**
+- Ese «N/A» no es solo el resumen: es el mismo dato que se guarda como paciente de
+  la glosa.
+- Cambiarlo por «PACIENTE NO IDENTIFICADO EN LOS SOPORTES» diría algo que el motor
+  no comprobó: en el texto fijo no lee los soportes.
+
+**De paso, lo que no cuadra: Analizar le borra el paciente a la glosa guardada.**
+- Cuando reutiliza una glosa que ya estaba (misma factura, código, etapa y CUPS), le
+  pone el paciente que sacó el análisis (`app/api/routers/analizar.py`:
+  `existente.paciente = resultado.paciente or existente.paciente`).
+- **Comprobado** con datos ficticios, corriendo la ruta de verdad: una glosa guardada
+  con «JUAN FICTICIO PRUEBA» quedó con «N/A» al analizarla por texto fijo, y con
+  «PACIENTE NO IDENTIFICADO EN LOS SOPORTES» al analizarla con la IA (de prueba).
+- «Re-analizar» no lo pisa.
+- No lo he visto en el PC.
+- **El arreglo que propongo:** si el análisis no sacó un nombre de verdad, se
+  conserva el que traía la glosa.
+
 #### PENDIENTE
 
 - **Para Yesid:**
-  - si se arreglan la nota del pie y el «DEFENSA TÉCNICA: N/A»;
+  - si se arregla que Analizar le borre el paciente a la glosa guardada (arriba);
   - si en el PC se analizan y graban 3 glosas reales de entidades distintas, para
     probar la IA de verdad. Son 3 análisis, con su costo.
+- **En el PC, cuando se fusione:** un escrito de texto fijo (una ratificada, por
+  ejemplo) debe decir «Texto fijo del área, sin IA» en la nota y en el sello.
 
 #### LO QUE SIGUE
 
@@ -79,6 +123,20 @@ complete…».
 
 #### CHANGELOG
 
-- Sin cambios de código: es una evaluación.
+- **La evaluación** no cambió código. **El arreglo de la nota, el mismo día:**
+  - `app/services/nota_del_pie.py`, nuevo: las dos notas (`CON_IA`, `SIN_IA`),
+    los caminos sin IA (`MODELOS_SIN_IA`) y cómo empiezan (`INICIOS`,
+    `PATRON_INICIO`).
+  - `app/services/glosa_service.py`: `_generar_dictamen_html` recibe `modelo_ia`
+    y pone su nota; el texto que se manda a refinar la corta.
+  - Los que entregan el texto la cortan con `nota_del_pie`:
+    `app/services/exportar_dgh.py` (`_FIN_ARGUMENTO`),
+    `app/api/routers/glosas.py` (`_limpiar_observacion`),
+    `app/services/aprendizaje_feedback.py` (que usa también Salud Total) y
+    `app/api/routers/plantillas_gold.py`.
+  - `static/index.html`: el sello del papel (`renderResult`) y lo que se copia
+    (`_extraerArgumentoLimpio`).
+  - **Prueba nueva:** `tests/test_services/test_nota_del_pie.py`.
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el repositorio:
-  `subir/probar_analizar.js`, `analizar_sin_ia.js` y el resultado `sin_ia.json`.
+  `subir/probar_analizar.js`, `analizar_sin_ia.js` y el resultado `sin_ia.json`;
+  `nota/probar_texto_fijo.py`.
