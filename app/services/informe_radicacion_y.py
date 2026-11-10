@@ -53,6 +53,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from app.services import evidencia_radicacion as ev
+
 logger = logging.getLogger("motor_glosas.informe_radicacion_y")
 
 NIT_HUS = "900006037"
@@ -1494,6 +1496,31 @@ def armar_informe(
     rips_envio = rips_txt_por_envio(raiz, avance, hilos) if revisar_carpetas else {}
     comprimidos_mirados = 0
 
+    # 09-11-2026 (RF-13): la evidencia de que cada envío se subió a la
+    # plataforma. Yesid: «si todo tiene su soporte de que se subio a la
+    # plataforma»; la evidencia son «pantallazos, pdf y imagenes». Va suelta en
+    # la carpeta del envío (el certificado de ENV-237885-OK-C), sin el número de
+    # la factura, así que el índice no la tiene: se lista cada envío una vez.
+    envios_carpetas: dict[str, set[str]] = defaultdict(set)
+    ubicacion_del_envio: dict[str, Ubicacion] = {}
+    for f in facturas.values():
+        for x in f.ubicaciones:
+            ce = ev.carpeta_del_envio(x.carpeta)
+            if ce:
+                envios_carpetas[ce].add(f.clave)
+                ubicacion_del_envio.setdefault(ce, x)
+    evidencia_por_envio: dict[str, ev.Veredicto] = {}
+    if revisar_carpetas and envios_carpetas:
+        avance(f"Buscando la evidencia de la radicación en {_es(len(envios_carpetas))} envíos…")
+        nombres_envio, ilegibles_envio = ev.listar_envios(
+            sorted(envios_carpetas), archivos_por_carpeta, avance, hilos, es_del_sistema
+        )
+        ilegibles.update(ilegibles_envio)
+        for ce, nombres in nombres_envio.items():
+            evidencia_por_envio[ce] = ev.veredicto_del_envio(
+                nombres, ev.numero_del_envio(ce), envios_carpetas[ce]
+            )
+
     avance("Leyendo las glosas cargadas en el motor…")
     glosas, meta_glosas = leer_glosas(db)
     if carpeta_notif:
@@ -1630,6 +1657,19 @@ def armar_informe(
         dias_desde_factura = (
             _dias_habiles(d["f_factura"], hoy) if pendiente and d and d["f_factura"] else None
         )
+        # La evidencia solo se pregunta de lo radicado (RF-13).
+        envio_carpeta = ev.carpeta_del_envio(u.carpeta)
+        veredicto_envio = evidencia_por_envio.get(envio_carpeta) if envio_carpeta else None
+        if estado_rad != ESTADO_RADICADA:
+            evidencia, evidencia_archivo = "", ""
+        elif not revisar_carpetas:
+            evidencia, evidencia_archivo = ev.NO_SE_REVISO, ""
+        elif not envio_carpeta:
+            evidencia, evidencia_archivo = ev.SIN_CARPETA_DE_ENVIO, ""
+        elif veredicto_envio is None:
+            evidencia, evidencia_archivo = ev.NO_SE_PUDO_LEER, ""
+        else:
+            evidencia, evidencia_archivo = veredicto_envio.estado, veredicto_envio.archivo
         filas_facturas.append(
             {
                 "factura": f.numero,
@@ -1661,6 +1701,9 @@ def armar_informe(
                 ),
                 "estado_radicacion": estado_rad,
                 "por_que_estado": por_que_estado,
+                "evidencia": evidencia,
+                "evidencia_archivo": evidencia_archivo,
+                "envio_carpeta": ev.nombre_de_carpeta(envio_carpeta) if envio_carpeta else "",
                 "dias_desde_factura": dias_desde_factura,
                 "veredicto": (
                     veredicto_antes_de_radicar(
@@ -1791,6 +1834,10 @@ def armar_informe(
         if c not in claves_del_periodo
     ]
 
+    envios_sin_evidencia, envios_con_error, conteo_evidencia = _envios_por_evidencia(
+        evidencia_por_envio, envios_carpetas, ubicacion_del_envio, filas_facturas
+    )
+
     avance("Sacando los totales…")
     resumen = _totales(del_periodo)
     resumen.update(
@@ -1832,11 +1879,26 @@ def armar_informe(
             "notif_sin_carpeta_ratificado": sum(x["ratificado"] for x in notif_sin_carpeta),
             "notif_sin_carpeta_devuelto": sum(x["devuelto"] for x in notif_sin_carpeta),
             "revisar_carpetas": revisar_carpetas,
+            "evidencia": {
+                "revisada": revisar_carpetas,
+                "envios_con_ok": sum(
+                    conteo_evidencia[e]
+                    for e in (ev.CON_EVIDENCIA, ev.SIN_EVIDENCIA, ev.POR_ACLARAR, ev.SOLO_ERROR)
+                ),
+                "con_evidencia": conteo_evidencia[ev.CON_EVIDENCIA],
+                "sin_evidencia": conteo_evidencia[ev.SIN_EVIDENCIA],
+                "por_aclarar": conteo_evidencia[ev.POR_ACLARAR],
+                "solo_error": conteo_evidencia[ev.SOLO_ERROR],
+                "con_error_adentro": len(envios_con_error),
+                "facturas": dict(Counter(x["evidencia"] for x in del_periodo if x["evidencia"])),
+            },
         }
     )
     return {
         "facturas": del_periodo,
         "fuera_del_periodo": fuera_del_periodo,
+        "envios_sin_evidencia": envios_sin_evidencia,
+        "envios_con_error": envios_con_error,
         "sin_llegar_a_y": sin_llegar_a_y,
         "tipificacion": filas_tipificacion,
         "sin_carpeta": sin_carpeta,
@@ -1851,6 +1913,59 @@ def armar_informe(
         ],
         "resumen": resumen,
     }
+
+
+def _envios_por_evidencia(
+    evidencia_por_envio: dict[str, "ev.Veredicto"],
+    envios_carpetas: dict[str, set[str]],
+    ubicacion_del_envio: dict[str, Ubicacion],
+    filas_facturas: list[dict],
+) -> tuple[list[dict], list[dict], Counter]:
+    """Los envíos que dicen «OK» en las carpetas de mes, uno por renglón (RF-13):
+    los que no traen evidencia clara y los que traen un pantallazo de ERROR.
+    Devuelve también la cuenta de envíos por estado de la evidencia.
+
+    La entidad del envío es la del DGH de sus facturas (la más repetida); así se
+    juntan los nombres distintos de carpeta («POLICIA», «PONAL»…). Sin el DGH,
+    la de la carpeta."""
+    por_clave = {clave_factura(x["factura"]): x for x in filas_facturas}
+    sin_evidencia: list[dict] = []
+    con_error: list[dict] = []
+    conteo: Counter = Counter()
+    for carpeta, v in evidencia_por_envio.items():
+        u = ubicacion_del_envio.get(carpeta)
+        if u is None or not u.mes or not ev.dice_ok(carpeta):
+            continue
+        claves = sorted(envios_carpetas.get(carpeta, ()), key=int)
+        filas = [por_clave[c] for c in claves if c in por_clave]
+        entidades = Counter(x["entidad"] for x in filas if x.get("entidad"))
+        renglon = {
+            "mes": u.mes_texto,
+            "entidad": entidades.most_common(1)[0][0] if entidades else (u.entidad or ""),
+            "quien": u.quien,
+            "envio": ev.nombre_de_carpeta(carpeta),
+            "estado": v.estado,
+            "archivo": v.archivo,
+            "evidencias": "; ".join(v.evidencias[:5]),
+            "dudosos": "; ".join(v.dudosos[:5]),
+            "errores": "; ".join(v.errores[:5]),
+            "soportes_sin_norma": len(v.soportes_sin_norma),
+            "facturas": len(claves),
+            "valor": sum(x["valor"] or 0 for x in filas),
+            "lista_facturas": ", ".join(f"HUS{c}" for c in claves[:20])
+            + (f" y {len(claves) - 20} más" if len(claves) > 20 else ""),
+            "carpeta": carpeta,
+        }
+        conteo[v.estado] += 1
+        if v.estado != ev.CON_EVIDENCIA:
+            sin_evidencia.append(renglon)
+        if v.tiene_error:
+            con_error.append(renglon)
+
+    def orden(x: dict):
+        return (_orden_mes(x["mes"]), x["entidad"], x["envio"])
+
+    return sorted(sin_evidencia, key=orden), sorted(con_error, key=orden), conteo
 
 
 def _totales(filas: list[dict]) -> dict:
@@ -2191,8 +2306,45 @@ def para_la_pantalla(datos: dict) -> dict:
             key=lambda e: (-e["facturas"], e["nombre"]),
         ),
     }
+    # La evidencia de que se subió (09-11-2026, RF-13): solo cuentas de envíos,
+    # por entidad y por quién radicó. Las rutas y las facturas van en el Excel.
+    ev_r = r.get("evidencia") or {}
+
+    def sin_evidencia_por(campo: str) -> list[dict]:
+        g: dict[str, Counter] = defaultdict(Counter)
+        for x in datos.get("envios_sin_evidencia", []):
+            g[x.get(campo) or "(sin dato)"][x["estado"]] += 1
+        salida = [
+            {
+                "nombre": k,
+                "sin_evidencia": c[ev.SIN_EVIDENCIA],
+                "por_aclarar": c[ev.POR_ACLARAR],
+                "solo_error": c[ev.SOLO_ERROR],
+                "total": sum(c.values()),
+            }
+            for k, c in g.items()
+        ]
+        return sorted(salida, key=lambda e: (-e["total"], e["nombre"]))[:15]
+
+    evidencia = {
+        "revisada": bool(ev_r.get("revisada")),
+        **{
+            k: ev_r.get(k, 0)
+            for k in (
+                "envios_con_ok",
+                "con_evidencia",
+                "sin_evidencia",
+                "por_aclarar",
+                "solo_error",
+                "con_error_adentro",
+            )
+        },
+        "por_entidad": sin_evidencia_por("entidad"),
+        "por_quien": sin_evidencia_por("quien"),
+    }
     desde, hasta = r.get("periodo") or (None, None)
     return {
+        "evidencia": evidencia,
         "recorrido": _recorrido(datos, filas, fuente_z),
         "periodo": [_fecha_iso(desde), _fecha_iso(hasta)],
         "fuente_glosas": (
@@ -2473,6 +2625,58 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
     ):
         fila_r(nota, font=gris)
 
+    # 09-11-2026 (RF-13). Yesid: «me diga si ya todo esta radicado si todo tiene
+    # su soporte de que se subio a la plataforma». Cuenta envíos, no facturas:
+    # la evidencia va una vez por envío.
+    blanco()
+    ev_r = r.get("evidencia") or {}
+    fila_r("LA EVIDENCIA DE QUE SE SUBIÓ (envíos que dicen «OK»)", font=f_seccion)
+    if not ev_r.get("revisada", True):
+        fila_r("No se revisaron las carpetas en este informe: la evidencia no se buscó.", font=gris)
+    else:
+        ws.append(
+            [
+                celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
+                for t in ("", "Envíos", "", "% de los envíos con «OK»", "", "")
+            ]
+        )
+        n_ok = ev_r.get("envios_con_ok", 0)
+        for etiqueta, n, hoja in (
+            (
+                "Con evidencia (pantallazo, certificado, acta, correo)",
+                ev_r.get("con_evidencia", 0),
+                None,
+            ),
+            ("Sin nada", ev_r.get("sin_evidencia", 0), "ENVIOS_SIN_EVIDENCIA"),
+            (
+                "Por aclarar: traen un archivo que no dice qué es",
+                ev_r.get("por_aclarar", 0),
+                "ENVIOS_SIN_EVIDENCIA",
+            ),
+            ("Solo con un pantallazo de ERROR", ev_r.get("solo_error", 0), "ENVIOS_SIN_EVIDENCIA"),
+            (
+                "Con algún pantallazo de ERROR adentro",
+                ev_r.get("con_error_adentro", 0),
+                "ENVIOS_CON_ERROR",
+            ),
+        ):
+            ws.append(
+                [
+                    celda(ws, etiqueta, font=Font(bold=True)),
+                    celda(ws, n, _ENTERO, grande),
+                    celda(ws, None),
+                    celda(ws, (n / n_ok) if n_ok else None, _PCT),
+                    celda(ws, None),
+                    celda(ws, "Ver cuáles →", ir_a=hoja) if hoja and n else celda(ws, None),
+                ]
+            )
+        fila_r(
+            "La evidencia es lo que dijo Yesid el 09-11-2026: «pantallazos, pdf y imagenes». "
+            "Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf) no es "
+            "evidencia. Lo que no dice qué es queda «por aclarar».",
+            font=gris,
+        )
+
     blanco()
     fila_r("OTRAS CIFRAS", font=f_seccion)
     for etiqueta, valor, nota, hoja in (
@@ -2645,6 +2849,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         ("entidad", "Entidad", 34, ""),
         ("quien", "Quién radicó", 26, ""),
         ("envios", "Envío", 10, ""),
+        ("evidencia", "Evidencia de que se subió", 16, ""),
         ("valor", "Valor (DGH)", 15, _PESOS),
         ("f_factura", "Fecha factura", 11, _FECHA),
         ("f_radicacion", "Fecha radicación", 11, _FECHA),
@@ -2684,6 +2889,8 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         ("codigos_glosa", "Códigos de glosa (motor)", 18, ""),
         ("valor_devuelto", "Devuelto (motor)", 13, _PESOS_0),
         ("meses", "Todas las carpetas de mes", 24, ""),
+        ("evidencia_archivo", "Archivo de la evidencia", 40, ""),
+        ("envio_carpeta", "Carpeta del envío", 24, ""),
         ("carpeta", "Carpeta", 70, ""),
     ]
     tabla(
@@ -2693,7 +2900,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         visibles + detalle,
         filas,
         ocultas_desde=len(visibles),
-        destacar=[10],
+        destacar=[11],  # «¿Después de 22 días?» (la 11 desde que va la evidencia)
     )
 
     # ── PENDIENTES: lo que está para radicar y si está listo (04-11-2026) ──
@@ -2933,6 +3140,49 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         malos,
     )
 
+    # ── ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR (09-11-2026, RF-13) ────────
+    # Un renglón por envío que dice «OK». La regla está en NORMA_Y_FUENTES y
+    # en app/services/evidencia_radicacion.py.
+    columnas_envio = [
+        ("mes", "Mes", 17, ""),
+        ("entidad", "Entidad", 34, ""),
+        ("quien", "Quién radicó", 22, ""),
+        ("envio", "Envío", 22, ""),
+        ("estado", "Cómo está", 15, ""),
+        ("archivo", "El archivo que decide", 40, ""),
+        ("dudosos", "Lo que hay por aclarar", 40, ""),
+        ("errores", "Pantallazos de ERROR", 40, ""),
+        ("facturas", "Facturas", 9, _ENTERO),
+        ("valor", "Valor (DGH)", 15, _PESOS_0),
+        ("soportes_sin_norma", "Soportes sin el nombre de la norma", 11, _ENTERO_0),
+        ("lista_facturas", "Cuáles facturas", 50, ""),
+        ("carpeta", "Carpeta", 70, ""),
+    ]
+    sin_ev = datos.get("envios_sin_evidencia", [])
+    revisada = (r.get("evidencia") or {}).get("revisada", True)
+    tabla(
+        "ENVIOS_SIN_EVIDENCIA",
+        (
+            f"ENVÍOS CON «OK» SIN EVIDENCIA CLARA: {_es(len(sin_ev))} de "
+            f"{_es((r.get('evidencia') or {}).get('envios_con_ok', 0))} · sin nada, por aclarar o "
+            "solo con un pantallazo de ERROR · la evidencia es un pantallazo, un certificado, un "
+            "acta o un correo de la plataforma"
+        )
+        if revisada
+        else "ENVÍOS SIN EVIDENCIA: no se revisaron las carpetas en este informe",
+        columnas_envio,
+        sin_ev,
+    )
+    con_err = datos.get("envios_con_error", [])
+    tabla(
+        "ENVIOS_CON_ERROR",
+        f"ENVÍOS CON «OK» Y UN PANTALLAZO DE ERROR: {_es(len(con_err))} · puede que esa carga "
+        "haya fallado aunque la carpeta diga «OK»; si también trae evidencia, se subió después "
+        "del error",
+        columnas_envio,
+        con_err,
+    )
+
     # ── PARA_REVISAR ───────────────────────────────────────────────────────
     revisar_filas = []
     for d in datos["sin_carpeta"]:
@@ -3092,6 +3342,10 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             {
                 "codigo": "Veredicto",
                 "nombre": "Antes de radicar: «LISTA PARA RADICAR» si tiene el XML, el RIPS y el CUV, los nombres cumplen el Anexo 2 y no pasaron 22 días hábiles desde la factura. Si pasaron, la entidad la puede devolver por DE56 (Res. 2284, Anexo Técnico No. 3, hoja 20). DE16, DE44 y DE50 no se pueden ver desde las carpetas.",
+            },
+            {
+                "codigo": "Evidencia",
+                "nombre": "Hojas ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR (09-11-2026, RF-13). Yesid: la evidencia de que se subió son «pantallazos, pdf y imagenes». Se mira cada envío que dice «OK», con sus subcarpetas: CON EVIDENCIA si trae una captura o imagen, un certificado, un acta o constancia de radicación, un radicado, un reporte de cargue, un comprobante o un correo de la plataforma; SOLO ERROR si lo único es un archivo que dice «ERROR»; POR ACLARAR si trae algo que no dice qué es (un PDF con solo el número del envío, «Acta.pdf», «Direccion de Sanidad Policia Nacional.pdf»…); SIN EVIDENCIA si no trae nada de eso. Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf, FACTURA.pdf, OTROS.pdf) no es evidencia.",
             },
             {
                 "codigo": "Observación",

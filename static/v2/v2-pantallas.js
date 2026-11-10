@@ -273,6 +273,7 @@
         );
       }).join('') +
       '</ol>' +
+      evidenciaDeLoRadicado(d.evidencia) +
       '<div class="rd-dos">' +
       '<div class="rd-bloque"><h3>La calidad de lo radicado</h3>' +
       '<p>' + frase(q.con_problema, 'con soportes mal nombrados o sin el XML, el RIPS o el CUV en Y:') + '</p>' +
@@ -299,6 +300,47 @@
       }).join('') +
       '</div><div id="rd-tabla"></div></div>'
     );
+  }
+  // 09-11-2026, Yesid (RF-13): «me diga si ya todo esta radicado si todo tiene
+  // su soporte de que se subio a la plataforma». La evidencia son «pantallazos,
+  // pdf y imagenes». Cuenta envíos que dicen «OK», no facturas: la evidencia va
+  // una vez por envío (informe_radicacion_y.py, `_envios_por_evidencia`; la
+  // regla, en evidencia_radicacion.py). Sin rutas ni facturas: van en el Excel.
+  function evidenciaDeLoRadicado(x) {
+    var cab = '<div class="rd-bloque rd-pendiente"><h3>La evidencia de que se subió</h3>';
+    if (!x) {
+      return cab + '<p class="v2-tenue">Este informe se armó antes de que el motor buscara la evidencia: presione «Actualizar el informe».</p></div>';
+    }
+    if (!x.revisada) {
+      return cab + '<p class="v2-tenue">En este informe no se revisaron las carpetas: la evidencia no se buscó.</p></div>';
+    }
+    var n = x.envios_con_ok;
+    var pasos = [
+      ['Con evidencia', x.con_evidencia, 'pantallazo, certificado, acta o correo', 'azul'],
+      ['Sin nada', x.sin_evidencia, pctDe(x.sin_evidencia, n) + ' de los envíos con «OK»', 'rojo'],
+      ['Por aclarar', x.por_aclarar, 'traen un archivo que no dice qué es', 'ambar'],
+      ['Solo con ERROR', x.solo_error, 'puede que la carga haya fallado', 'morado'],
+    ];
+    function tabla(filas, titulo) {
+      if (!filas || !filas.length) return '';
+      return '<div class="tbl-wrap" style="max-height:300px"><table class="v2-tabla v2-tabla-densa"><thead><tr><th>' + titulo + '</th>' +
+        '<th class="v2-num">Sin nada</th><th class="v2-num">Por aclarar</th><th class="v2-num">Solo ERROR</th></tr></thead><tbody>' +
+        filas.map(function (e) {
+          return '<tr><td>' + esc(e.nombre) + '</td><td class="v2-num">' + V2.num(e.sin_evidencia) + '</td><td class="v2-num">' +
+            V2.num(e.por_aclarar) + '</td><td class="v2-num">' + V2.num(e.solo_error) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return cab +
+      '<p><b>' + V2.num(n) + '</b> envíos dicen «OK». De ellos, ' + pctDe(x.con_evidencia, n) + ' traen la evidencia de que se subieron.</p>' +
+      '<ol class="rd-camino rd-clases" aria-label="La evidencia de que se subió">' +
+      pasos.map(function (p) {
+        return '<li class="rd-paso rd-' + p[3] + '"><span class="rd-paso-k">' + p[0] + '</span><b class="rd-paso-n">' + V2.num(p[1]) + '</b><small>' + p[2] + '</small></li>';
+      }).join('') + '</ol>' +
+      tabla(x.por_entidad, 'Entidad (envíos sin evidencia clara)') +
+      tabla(x.por_quien, 'Quién radicó') +
+      '<p class="v2-tenue">' + (x.con_error_adentro === 1 ? 'Un envío tiene' : V2.num(x.con_error_adentro) + ' envíos tienen') + ' algún pantallazo de ERROR adentro. ' +
+      'Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf) no cuenta como evidencia. ' +
+      'Envío por envío, con su carpeta y el archivo que decide, en las hojas ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR del Excel.</p></div>';
   }
   // 04-11-2026, Yesid (RF-01): «unifica el recorrido completo de la factura
   // (expedida, en Y:, radicada, glosada/devuelta/ratificada)». Las facturas

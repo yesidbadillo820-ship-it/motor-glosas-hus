@@ -3973,6 +3973,27 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       tipos de soporte van en sus envíos con «OK», junto con la norma y los 12
       perfiles de junio (`data/perfiles_radicacion.json`). Yesid revisa esa
       tabla y la corrige.
+  - *10-11-2026, el paso 3 hecho.* Yesid: «dale, arranca con el 1». Lo propuso
+    Claude, con la medición del 09-11 (13.020 envíos con «OK»):
+    - **Qué hace el informe de lo radicado:**
+      - busca la evidencia en cada envío que dice «OK», con sus subcarpetas;
+      - cada factura radicada lleva el estado de su envío: CON EVIDENCIA, SIN
+        EVIDENCIA, POR ACLARAR o SOLO ERROR;
+      - la factura radicada sin carpeta de envío dice «SIN CARPETA DE ENVÍO».
+    - **Dónde se ve:**
+      - en «Radicación y plazos», con cuentas por entidad (la del DGH) y por quién
+        radicó;
+      - en el Excel, en el RESUMEN y en las hojas ENVIOS_SIN_EVIDENCIA y
+        ENVIOS_CON_ERROR.
+    - **Lo que se dio por soporte, no por evidencia, sin preguntar:** «Resultado
+      Validación», «VALIDACION-OK», «SOPORTES», «PARAFISCALES», «Formato de
+      Devolucion» y la factura de la DIAN (`fv…`).
+    - **Lo que queda «por aclarar» hasta que Yesid conteste:**
+      - el PDF con solo el número del envío;
+      - los nombres que no dicen qué son;
+      - «<número>-recibido.pdf» con un número que no es de la factura. Con el de
+        la factura, es el comprobante de recibido.
+    - **La regla** vive en `app/services/evidencia_radicacion.py`.
   *(09-11-2026 · chat de ese día · `bitacora/2026-11-09_1615_radicar-facturas-lo-que-pidio-el-09-11.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)

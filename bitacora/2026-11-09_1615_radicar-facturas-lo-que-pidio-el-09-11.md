@@ -228,8 +228,48 @@ tardó 17,7 minutos y leyó 174.000 carpetas. Mandó `evidencia_radicacion_TODOS
 - **Los 10 ejemplos que salieron sin evidencia** están en «1. COMPARTIDA», la carpeta
   de Facturación: dicen «OK», pero no pasaron a la carpeta de una radicadora.
 
+**El paso 3, hecho (10-11-2026).** Yesid: «dale, arranca con el 1».
+- **Lo que hace ahora el informe de lo radicado** (`app/services/informe_radicacion_y.py`):
+  - lista una vez la carpeta de cada envío, con sus subcarpetas. Las de cada
+    factura ya estaban listadas y no se repiten;
+  - decide con la regla de `app/services/evidencia_radicacion.py`:
+    - CON EVIDENCIA, si hay una captura o imagen, un certificado, un acta o
+      constancia, un radicado, un cargue, un comprobante o un correo;
+    - SOLO ERROR, si lo único es un archivo que dice «ERROR»;
+    - POR ACLARAR, si hay algo que no dice qué es;
+    - SIN EVIDENCIA, si no hay nada;
+  - cada factura radicada lleva el estado de su envío y el archivo que lo decide.
+- **Dónde se ve:**
+  - **en la pantalla «Radicación y plazos»,** el bloque «La evidencia de que se
+    subió»: las cuatro cuentas y dos tablas, por entidad y por quién radicó. Solo
+    cuentas, sin rutas ni facturas;
+  - **en el Excel:**
+    - el RESUMEN, con «Ver cuáles →»;
+    - la columna «Evidencia de que se subió» en RADICADAS;
+    - dos hojas nuevas, ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR;
+    - la regla, en NORMA_Y_FUENTES.
+- **Cómo se comprobó:**
+  - **pruebas nuevas:** 90 de la regla, con los nombres reales de la medición, y 8
+    del informe completo. Entre ellas, el envío de KARIN que mandó Yesid, un SOAT
+    con FURIPS.pdf, un error solo, un error seguido del cargue bueno, el PDF con el
+    número del envío, uno sin «OK» y uno de FAMISANAR sin carpeta de envío;
+  - **las pruebas de siempre:** las 113 del informe, las de radicar facturas y las
+    de las pantallas siguen pasando;
+  - **en la copia de prueba, de punta a punta:**
+    - se armaron 28 carpetas de envío inventadas y se generó el informe desde la
+      página;
+    - dio 26 envíos con «OK»: 13 con evidencia, 7 sin nada, 5 por aclarar y 1 solo
+      con ERROR, que es lo que se armó;
+    - el bloque sale bien en la pantalla, sin errores de la página;
+    - el Excel trae las dos hojas nuevas.
+- **De paso:** las cajas del bloque no llevan flechas entre ellas, porque son
+  grupos y no pasos.
+
 #### PENDIENTE
 
+- **En el PC, cuando se fusione:** «Radicación y plazos» → «Actualizar el informe».
+  Tarda más que antes: un listado por cada envío, unos 19.000. Después, mirar el
+  bloque nuevo y el Excel.
 - **De Yesid, tres respuestas para cerrar el 34 %:**
   1. qué es el PDF que lleva solo el número del envío;
   2. cuáles de los nombres por aclarar son evidencia de que se subió;
@@ -258,4 +298,19 @@ tardó 17,7 minutos y leyó 174.000 carpetas. Mandó `evidencia_radicacion_TODOS
 
 #### CHANGELOG
 
-- No se tocó código. Solo esta nota y RF-13 en el registro de decisiones.
+- **Nuevo:**
+  - `app/services/evidencia_radicacion.py`: la regla, el veredicto del envío y la
+    lista de cada envío;
+  - `tests/test_services/test_evidencia_radicacion.py`.
+- **Cambia:**
+  - `app/services/informe_radicacion_y.py`:
+    - `armar_informe` lista los envíos y pone la evidencia en cada factura;
+    - `_envios_por_evidencia`, nuevo;
+    - `para_la_pantalla`, con el bloque `evidencia`;
+    - `escribir_excel`: el RESUMEN, la columna de RADICADAS (el rojo de los 22 días
+      pasa a la columna 11), las dos hojas nuevas y NORMA_Y_FUENTES;
+  - `static/v2/v2-pantallas.js`: `evidenciaDeLoRadicado`;
+  - `static/v2/v2.css`: `.rd-clases`, sin flechas;
+  - `tests/test_services/test_informe_radicacion_y.py`: la lista de hojas y la
+    clase `TestLaEvidenciaDeQueSeSubio`;
+  - `docs/INFORME_RADICACION_Y.md` y el registro de decisiones (RF-13).
