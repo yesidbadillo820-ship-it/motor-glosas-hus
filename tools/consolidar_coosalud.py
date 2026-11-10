@@ -118,6 +118,7 @@ from typing import Iterator
 # copia de la misma regla, y una de las cuatro estaba mal.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _dinero import a_numero as a_numero_compartido  # noqa: E402
+from _cruce_dgh import con_codigo_slnserpro  # noqa: E402
 
 try:
     import openpyxl
@@ -1437,7 +1438,9 @@ def cargar_base_dgh(
     logger.info("Leyendo base DGH: %s (puede tardar si pesa mucho)...", path)
 
     it = _iterar_base(path)
-    headers = [norm_texto(h) for h in next(it, [])]
+    # «SERVICIOS DGH» y los demás nombres del código de DGH valen como
+    # SLNSERPRO_SERVICIO (09-11-2026).
+    headers = con_codigo_slnserpro([norm_texto(h) for h in next(it, [])])
     mapa = {norm_header(h): i for i, h in enumerate(headers)}
 
     def col(nombre: str) -> int | None:
@@ -3034,9 +3037,12 @@ def main(argv: list[str] | None = None) -> int:
                 medicas = {t: n for t, n in res_rta["sin_texto"].items() if t == "CALIDAD"}
                 cartera = {t: n for t, n in res_rta["sin_texto"].items() if t != "CALIDAD"}
                 if medicas:
+                    # 09-11-2026: Yesid leyó este aviso como si la calidad quedara
+                    # fuera del OBJECIONES de recepción. Es solo de la planilla de VCO.
                     logger.warning(
-                        "  Glosas A TIEMPO que responde AUDITORÍA MÉDICA (quedan sin "
-                        "código ni observación, las diligencian las doctoras): %s",
+                        "  Glosas de CALIDAD A TIEMPO: %s. En la planilla de VCO quedan "
+                        "sin código ni observación, porque las diligencian las doctoras. "
+                        "En el OBJECIONES de DGH SÍ van, con su concepto CL.",
                         " · ".join(f"{t}: {n}" for t, n in medicas.items()),
                     )
                 if cartera:

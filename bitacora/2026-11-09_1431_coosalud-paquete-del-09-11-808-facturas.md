@@ -1,0 +1,219 @@
+### COOSALUD: paquete del 09-11-2026, 808 facturas (09-11)
+
+Yesid subió `COOSALUD_9-11-2026.zip`, con dos carpetas de ZIP del portal VCO:
+- «COOSALUD», con 457 facturas;
+- «COOSALUD 2», con 351 facturas.
+
+Los ZIP se llaman igual en las dos carpetas («COOSALUD 1.zip»…), pero no se
+pisan: el organizador las ordena todas por número. Pidió trabajarlo sin agentes,
+como dice G-38.
+
+**Lo que trae:**
+- 808 facturas, ninguna repetida, que quedan en 3 lotes de DGH: 300, 300 y 208.
+- 36.732 glosas, con un valor glosado de $2.839.277.702 según las cabeceras de
+  las facturas.
+- Por tipo de glosa:
+  - TARIFAS: 34.505;
+  - FACTURACION: 1.046;
+  - AUTORIZACION: 697;
+  - CALIDAD: 261;
+  - SOPORTES: 221;
+  - COBERTURA: 2.
+- Las glosas son del 04-10 al 04-11-2026; casi todas del 19 y el 20-10.
+- Llegaron por fin las 3 que faltaban del LOTE 05: la HUS357770, la HUS364022 y
+  la HUS364044.
+
+**Plazos (CO-03), al 09-11:**
+- **7 vencidas desde el 26-10**, con glosa del 04-10, por $154.562.514:
+  - las 3 del LOTE 05;
+  - la HUS549807, la HUS549859, la HUS549872 y la HUS554482.
+- **488 vencen el 10-11**, por $1.746.749.239.
+- **288 vencen el 11-11**, por $923.387.957.
+- 25 vencen del 13 al 24-11.
+
+**Lo que se le pidió al empezar (CO-01):**
+- la hoja de Cartera GLOSAS_Y_DEVOLUCIONES que traiga estas facturas (CO-04).
+  Con la radicación de VCO todas darían a tiempo (17 días hábiles como máximo),
+  pero las 3 de 2025 están radicadas en VCO el 18-09-2026;
+- la base de DGH, con `filtrar_base_dgh.py --buscar` y el TXT de las 808.
+
+Se le entregó `PLAZOS COOSALUD 09-11-2026.xlsx` y `FACTURAS_808_PARA_BASE_DGH.txt`.
+
+**La base de DGH (09-11, tarde).** Yesid corrió `filtrar_base_dgh.py --buscar`
+y encontró 9 de las 808:
+- las 3 del LOTE 05, en DGReport2025coosalud;
+- la HUS423676;
+- 5 en el DGReport del 15-09.
+
+Las otras 799 (de la HUS558914 a la HUS571439, facturadas del 03-09 al
+02-10-2026) no están en ninguna base del PC. Suman $2.678.917.122 glosados. Los
+archivos «10-OCTUBRE … SERVICIOS FACTURADOS DGH» sí llegan a la HUS576013, pero
+no traen la columna de código de servicio (SLNSERPRO_SERVICIO), así que no
+sirven para el OBJECIONES.
+
+**Lo que reclamó Yesid:** «porque no me esta sacando lo que me sacaba antes…
+detalle de glosas la glosa masivos objecciones… desde cuando se pidio que se
+trabajara de otra forma». Nadie cambió la forma de trabajar.
+- **Lo que fue error de Claude:** el consolidado ya había sacado todo, pero en
+  la primera respuesta solo se le mandaron los plazos y los pedidos, y no los
+  consolidados de GLOSAS, DETALLE y FACTURAS, que no dependen de nada (CO-01:
+  «lo demás se entrega igual»). Se le mandaron después, en
+  `CONSOLIDADOS COOSALUD 09-11-2026.zip`.
+- **Lo que sí espera, por dos reglas que él mismo pidió después de dos
+  errores:**
+  - la planilla de VCO espera la hoja de Cartera (CO-04, desde el 13-10, por
+    el RE9901 que debió ser RE9502);
+  - los OBJECIONES esperan la base de DGH (CO-16, desde el 22-09, por los
+    1.124 renglones que DGH rechazó).
+
+**¿La calidad queda por fuera del OBJECIONES? (09-11, noche).** Yesid lo
+preguntó molesto: «porque ve cosas de calidad y me las estas dejando por
+fuera desde el archivo de objecciones de recepcion». Se comprobó en los
+OBJECIONES que armó el consolidado, y **no queda por fuera**:
+- las 261 glosas de CALIDAD (260 servicios, $98.837.925) van con concepto CL;
+- 72 facturas salen MIXTA (71) o MEDICA (1);
+- NO_INCLUIDOS = 0.
+
+Lo confundía el aviso de la consola «Glosas A TIEMPO que responde AUDITORÍA
+MÉDICA (quedan sin código ni observación…)». Ese aviso salía justo debajo de
+«generando OBJECIONES», pero era de la planilla de VCO. Ahora dice: «En la
+planilla de VCO quedan sin código ni observación… En el OBJECIONES de DGH SÍ
+van, con su concepto CL». Lo que dijo del MASIVO se anotó en CO-29 y responde
+el primer punto de P-10: la calidad a tiempo va sin respuesta médica, y la
+extemporánea con RE9502.
+
+**La BD de octubre.** Para la radicación dio la ruta
+`\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR
+CARPETA)\DB GLOSAS Y RADICACION OCT 2026.xlsx`. Desde la nube no se ve.
+- Se le mandó `sacar_de_bd_radicacion.py`, que saca a un CSV los renglones de
+  las 808 facturas.
+- Ahora el script vive en `tools/`, con sus pruebas: la del 19-10 se perdió
+  con el contenedor.
+- Ya no toma «Valor Factura» como número de factura, y dice en cada renglón si
+  la columna FACTURA es la misma factura.
+
+**La BD de octubre (09-11, noche).** Yesid corrió el script y salieron las
+808 facturas.
+- En la hoja CONSOL RADICACION hay un renglón de radicación por factura, de
+  COOSALUD.
+- En 778 la fecha es la misma de VCO. En 30 es anterior: las 3 de abril de
+  2025, la HUS423676 (10-10-2025) y varias de septiembre de 2026.
+- 29 de las 808 tuvieron antes una devolución (hoja DEVOLUCIONES).
+- La BD no trae la recepción de estas glosas.
+
+Ojo: el script marcó también 674 renglones de las series viejas «HUSE…» y
+«EHUS…», que llevan el mismo número pero son de otras entidades (2011-2018).
+En el análisis se quitaron, y el script quedó corregido, con su prueba.
+
+**Lo que decidió Yesid.** Se le preguntó hasta qué fecha se cuentan los 20 días
+hábiles, porque lo cambia todo:
+- hasta el 09-11 salían 804 extemporáneas;
+- hasta cada glosa salían 9.
+
+Escogió **«Fecha de cada glosa»**. Quedó en CO-04 y en P-172.
+
+**La planilla de VCO, entregada** (`ENTREGA VCO COOSALUD 09-11-2026.zip`):
+- `RESPUESTAS GLOSAS COOSALUD 09-11-2026.xlsx`: 36.732 glosas.
+  - 34.932 van con RE9901.
+  - 1.549 van con RE9502, de 9 facturas: las 3 de 2025, la HUS423676 y 5 de
+    septiembre. De ellas, 10 son de calidad.
+  - 251 de calidad a tiempo van en blanco para las médicas.
+- Se comprobó glosa por glosa contra los 808 archivos del portal. No hay
+  ninguna repetida, que falte, que sobre o que sea distinta. El lector del bot
+  la lee completa: 36.481 glosas a contestar, en 1.035 grupos.
+- `CALIDAD PARA AUDITORIA MEDICA COOSALUD 09-11-2026.xlsx`: 251 glosas de 69
+  facturas, por $90.804.340. La primera vence el 13-11.
+- El piloto es la HUS559276. Las listas son:
+  - 1: las 7 vencidas;
+  - 2A y 2B: 244 y 243 que vencen el 10-11;
+  - 3: 288 que vencen el 11-11;
+  - 4: 25 que vencen después.
+- Va también la lista de las 50 facturas con SOPORTES, el respaldo de la
+  radicación y el LEEME, con los comandos de cada ventana. Se corre con
+  `--incluir-calidad`, para que la calidad extemporánea salga con RE9502, y
+  con `--evidencias` en `CIERRES VCO 09-11-2026`.
+
+**El OBJECIONES para DGH y la carpeta (09-11, noche).** Yesid preguntó cuál
+es el archivo para subir a DGH y pidió guardar todo en
+`D:\USUARIO CARTERA\Documents\CONSOLIDADOS COOSALUD 09-11-2026`.
+- Con la base que él subió salió `OBJECIONES COOSALUD 09-11-2026 LOTE 01.xlsx`.
+  - Trae las 9 facturas que sí tienen base: 1.476 renglones por $160.360.580.
+    Son justo las 9 extemporáneas.
+  - El verificador dio VERDE con la base.
+  - Cuadra con el portal factura por factura. Lo único distinto es la
+    HUS549959, que baja $5.000 a lo que acepta DGH.
+  - Hay 2 renglones COMPLETADOS (bisoprolol de la HUS554482) y 10 renglones CL
+    en 3 facturas mixtas.
+- Las 799 restantes van en lotes aparte cuando llegue la base (CO-21). Saldrán
+  como LOTE 02 a 04, sin las 9 del LOTE 01.
+- Todo se le entregó en un solo ZIP, `ENTREGA COMPLETA COOSALUD 09-11-2026.zip`,
+  con los dos LEEME apuntando a esa carpeta.
+
+**«Entrégueme todo completo» (09-11, noche).** Yesid se molestó porque el
+OBJECIONES traía 9 de 808 facturas: «YA DESDE AHORA EN ADELANTE SI LE PIDO ALGO
+ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO». Quedó en G-27.
+- Para completar las 799 con lo que ya había en el PC, se miró el archivo
+  «10-OCTUBRE__23 … SERVICIOS FACTURADOS DGH». Trae el código de DGH, pero en
+  una columna llamada «SERVICIOS DGH». Sus 3.686 facturas son de otras
+  entidades: de las 808 no trae ninguna, aunque 677 caen en el mismo rango de
+  números.
+- La BD de octubre que señaló en Z: es la misma que ya se leyó por `\\Prime`.
+  Sus 4 hojas son por factura: no traen los servicios con su código.
+- Se arregló algo que habría vuelto a frenar el trabajo. Las tres herramientas
+  de COOSALUD (el buscador de bases, el consolidado y el verificador) solo
+  aceptaban la columna «SLNSERPRO_SERVICIO». Si Yesid baja de DGH el reporte
+  con la columna «SERVICIOS DGH», lo habrían rechazado. Ahora usan la misma
+  lista de nombres del motor común (`_cruce_dgh.py`). Se probó con el archivo
+  real: lo reconoce y lo entrega con SLNSERPRO_SERVICIO.
+
+#### PENDIENTE
+
+- Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
+  los reportes y cuente los pantallazos (CO-14).
+- Que las médicas contesten la calidad. Después, una segunda pasada con sus
+  textos.
+- **P-172:** si «Fecha de cada glosa» vale siempre, y qué se hace con el
+  MASIVO del LOTE 03, que contó hasta el 09-10.
+- La base de DGH de las 799 que faltan: bajar de DGH el reporte SERVICIOS
+  FACTURADOS de COOSALUD (el mismo del DGReport del 15-09, con
+  SLNSERPRO_SERVICIO), con las facturas del 03-09 al 02-10-2026. Después hay
+  que volver a correr el `--buscar`. Con ella salen los OBJECIONES de los 3
+  lotes.
+
+#### LO QUE SIGUE
+
+- Apenas llegue la base de DGH de las 799: correr el consolidado con
+  `--servicios`, la misma hoja de radicación y `--omitir-facturas` con las 9 del
+  LOTE 01 (si ya se subió). Entregar los LOTE 02 a 04 en VERDE, en la carpeta
+  CONSOLIDADOS COOSALUD 09-11-2026.
+- Después del cargue en DGH, con el SEGUIMIENTO: el MASIVO para el Ing.
+  Nelson. Las 9 extemporáneas van con RE9502 y la calidad a tiempo sin
+  respuesta (CO-29).
+
+#### CHANGELOG
+
+- `tools/consolidar_coosalud.py`: el aviso de CALIDAD a tiempo dice que es de
+  la planilla de VCO y que en el OBJECIONES sí van.
+- `tools/sacar_de_bd_radicacion.py`, nuevo en el repositorio:
+  - lee `--lista` (TXT) en vez de las facturas escritas en el código;
+  - no toma «Valor Factura», «Fecha Factura» ni «Total Factura» como número;
+  - marca FACTURA_EN_SU_COLUMNA en cada renglón y dice cuáles no aparecen.
+- `tests/test_tools/test_sacar_de_bd_radicacion.py`: 5 pruebas.
+  - La trampa de la HUS520200, con un renglón de $520.200.
+  - Las series viejas «EHUS…» y «HUSE…», que el script tomaba como si fueran
+    la factura. Se corrigió después de la corrida real del 09-11: con el
+    script anterior fallan 2 pruebas.
+- `tools/README_consolidar_coosalud.md` y `docs/CONTEXTO_COOSALUD.md`: cómo se
+  saca la radicación de la BD y la decisión «Fecha de cada glosa».
+- `docs/DECISIONES_DEL_AUDITOR.md`:
+  - CO-29: lo que dijo el 09-11 de la calidad en el OBJECIONES y en el MASIVO;
+  - P-10: el primer punto, respondido;
+  - CO-04: la ruta de la BD de octubre y la decisión «Fecha de cada glosa»;
+  - P-172: respondida en lo principal;
+  - G-27: lo que dijo el 09-11 de entregar todo completo.
+- `tools/_cruce_dgh.py`: `con_codigo_slnserpro()`, que le pone el nombre
+  SLNSERPRO_SERVICIO a la columna del código, venga con el nombre que venga.
+  La usan `filtrar_base_dgh.py`, `consolidar_coosalud.cargar_base_dgh()` y
+  `verificar_objeciones_dgh.indice_desde_base()`.
+- `tests/test_tools/test_base_dgh_con_servicios_dgh.py`: 4 pruebas con el
+  encabezado real. Con el código anterior fallan las 4.
