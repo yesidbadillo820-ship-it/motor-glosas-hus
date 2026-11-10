@@ -22,6 +22,7 @@ from app.services.analizador_motivo_eps import porcentaje_pactado as _porcentaje
 from app.services.auditor_forense import sin_mapa_con_texto
 from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
+from app.services import nota_del_pie
 from app.services import uvb as _uvb
 from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
 from app.services.pagador_normalizer import nombre_visible as _nombre_visible
@@ -19758,6 +19759,8 @@ class GlosaService:
                 contrato=contrato_ia if contrato_ia else None,
                 tarifa=tarifa_ia if tarifa_ia else None,
                 adjuntos=self._documentos_adjuntos(contexto_pdf),
+                # 10-11-2026: la nota del pie dice de dónde salió el escrito.
+                modelo_ia=modelo_usado,
             )
 
         # ── Ronda 19 (Bug BB) + Ronda 20 (Bug EE): el banner de alerta de
@@ -24112,6 +24115,7 @@ class GlosaService:
         contrato: Optional[str] = None,
         tarifa: Optional[str] = None,
         adjuntos: Optional[list[str]] = None,
+        modelo_ia: Optional[str] = None,
     ) -> str:
         # Incidente 04-08-2026 (segunda parte): con la IA caída el motor
         # armaba la carátula completa —tabla, sello, cierre— con la
@@ -24392,7 +24396,7 @@ class GlosaService:
         {bloque_metadatos}
 
         <div style="margin-top:15px;padding:12px;background:#fef2f2;border-radius:8px;font-size:10px;color:#991b1b;">
-            <b>Nota:</b> Generado con asistencia de IA. Verificar antes de radicar ante la EPS.
+            <b>Nota:</b> {nota_del_pie.texto(modelo_ia)}
         </div>"""
 
     async def validar_pre_radicacion(
@@ -24692,8 +24696,7 @@ class GlosaService:
             "MARCO LEGAL: RESOLUCIÓN 2284",
             "PRESTADOR_NIT",  # JSON de metadatos embebido
             '"CODIGO_GLOSA"',
-            "Nota: Generado con asistencia",
-            "Nota: Generado con IA",
+            *nota_del_pie.INICIOS,
             "RESUMEN DE VALORES",
             "FUNDAMENTO NORMATIVO",  # por si quedó un header viejo
         )

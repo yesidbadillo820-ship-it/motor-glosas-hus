@@ -205,10 +205,11 @@ def _limpiar_observacion(dictamen_html: str) -> str:
                 break
 
     # Cortar ANTES de la nota al pie de IA o del resumen de valores
+    from app.services import nota_del_pie
+
     for cierre in (
-        "Nota: Generado con asistencia",
+        *nota_del_pie.INICIOS,
         "Nota: Este documento constituye",
-        "Nota: Generado con IA",
         "RESUMEN DE VALORES",
         "Valor objetado Valor aceptado",
     ):
