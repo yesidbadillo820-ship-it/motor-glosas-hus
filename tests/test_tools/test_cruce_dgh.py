@@ -376,9 +376,29 @@ class TestVerificarReglas:
         fallas = cd.verificar_reglas([self._renglon(slnserpro="FMQ9999")], self._servicios())
         assert any("no existen en el export" in f for f in fallas)
 
-    def test_slnserpro_vacio_no_es_falla(self):
-        """Los renglones sin cruce van igual en el archivo, con la celda vacía."""
-        assert cd.verificar_reglas([self._renglon(slnserpro=None)], self._servicios()) == []
+    def test_slnserpro_vacio_es_regla_incumplida_y_el_renglon_se_queda(self):
+        """El renglón sin cruce va igual en el archivo (el 100 % de los renglones),
+        pero el DGH lo devuelve con la celda vacía: la revisión lo dice, con su
+        factura (DGH-06; la pantalla decía «✓ Reglas verificadas», 10-11-2026)."""
+        renglones = [self._renglon(slnserpro=None), self._renglon(slnserpro="  ")]
+        avisos: list[str] = []
+        fallas = cd.verificar_reglas(renglones, self._servicios(), avisar=avisos.append)
+        assert len(fallas) == 1, fallas
+        assert fallas[0].startswith("SLNSERPRO: 2 renglón(es) sin el código del servicio")
+        assert "HUS0000549272" in fallas[0] and "hoja REVISAR" in fallas[0]
+        assert avisos == [f"  ✗ REGLA INCUMPLIDA — {fallas[0]}"]
+        assert len(renglones) == 2 and renglones[0]["slnserpro"] is None  # no toca nada
+
+    def test_slnserpro_vacio_tambien_sin_export_del_dgh(self):
+        """El ADRES revisa sin el export (lleva el código SOAT): la celda vacía
+        igual cuenta."""
+        fallas = cd.verificar_reglas([self._renglon(slnserpro="")], None)
+        assert any("sin el código del servicio" in f for f in fallas)
+
+    def test_las_facturas_del_aviso_de_celda_vacia_tienen_tope(self):
+        renglones = [self._renglon(factura=f"HUS00005492{n:02d}", slnserpro=None) for n in range(8)]
+        (falla,) = [f for f in cd.verificar_reglas(renglones, None) if f.startswith("SLNSERPRO")]
+        assert "8 renglón(es)" in falla and "y 3 más" in falla
 
     def test_crotipobj_mal_clasificada(self):
         renglones = [
@@ -389,7 +409,7 @@ class TestVerificarReglas:
         assert any("CROTIPOBJ" in f and "debía ser 2" in f for f in fallas)
 
     def test_crotipobj_medica_cuando_todas_son_clinicas(self):
-        renglones = [self._renglon(codigo_glosa="CL0801", crotipobj=1, slnserpro=None)]
+        renglones = [self._renglon(codigo_glosa="CL0801", crotipobj=1)]
         assert cd.verificar_reglas(renglones, self._servicios()) == []
 
     def test_crotipobj_distinto_dentro_de_la_misma_factura(self):

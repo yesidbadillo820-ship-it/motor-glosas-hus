@@ -170,7 +170,7 @@ async def procesar(
 def _recuperar(identificador: str, usuario: UsuarioRecord) -> svc.Resultado:
     guardado = _RESULTADOS.get(identificador)
     if not guardado:
-        raise HTTPException(404, "El resultado ya no está disponible: volvé a subir los archivos.")
+        raise HTTPException(404, "El resultado ya no está disponible: vuelva a subir los archivos.")
     dueno, resultado = guardado
     if dueno != usuario.id:
         raise HTTPException(403, "Ese resultado es de otro usuario.")

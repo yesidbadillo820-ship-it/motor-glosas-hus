@@ -3820,6 +3820,8 @@ _ETIQUETAS_DE_PACIENTE_VACIO = frozenset(
         "NOMBRE SI APARECE",
         "PACIENTE IDENTIFICADO EN EXPEDIENTE",
         "PACIENTE IDENTIFICADO EN EL EXPEDIENTE",
+        # El que pone el camino de la plantilla (10-11-2026).
+        "N/A (PLANTILLA)",
     }
 )
 
@@ -3831,6 +3833,29 @@ def _paciente_honesto(pac) -> str:
     if llave in _ETIQUETAS_DE_PACIENTE_VACIO or llave.startswith("PACIENTE IDENTIFICADO EN"):
         return PACIENTE_SIN_IDENTIFICAR
     return p
+
+
+def es_paciente_de_relleno(pac) -> bool:
+    """«N/A», «NO IDENTIFICADO», «PACIENTE NO IDENTIFICADO EN LOS SOPORTES», vacío…:
+    lo que el motor pone cuando no sabe quién es el paciente. No es un nombre."""
+    return _paciente_honesto(pac) == PACIENTE_SIN_IDENTIFICAR
+
+
+def paciente_a_guardar(del_analisis, de_la_glosa):
+    """El paciente que queda en una glosa ya guardada cuando se vuelve a analizar.
+
+    10-11-2026 (Yesid: «dale, arregle … lo del paciente»). Analizar le ponía el
+    paciente del análisis, y cuando el análisis no lo sabe ese dato es un relleno:
+    el texto fijo dice «N/A» y la IA, «PACIENTE NO IDENTIFICADO EN LOS SOPORTES».
+    Con datos ficticios, una glosa con «JUAN FICTICIO PRUEBA» quedaba así. Ahora un
+    relleno no pisa el nombre que traía la glosa; un nombre de verdad del análisis
+    se sigue guardando, como antes.
+    """
+    if not str(del_analisis or "").strip():
+        return de_la_glosa
+    if es_paciente_de_relleno(del_analisis) and not es_paciente_de_relleno(de_la_glosa):
+        return de_la_glosa
+    return del_analisis
 
 
 # Las marcas que el propio motor deja en el texto cuando decide que el
