@@ -28,12 +28,30 @@ representación de la DIAN. Antes se subía el PDF del CRRP (DS-23, paso 1).
 Se le avisó a Yesid en una línea. No se sabe todavía si el portal pone
 reparo; lo dice el piloto.
 
+**Lo que salió en el PC (10-11).**
+- La carpeta del share trae `ad…337521.xml`, `ar…xml`, `nc…pdf`, `nc…xml` y
+  `RIPS\` (EnvioDoker, ResultadosDoker y `Rips_NCDGH337521.json`), todo del
+  09-11 a las 17:01.
+- **Factura HUS486731**, la de la 306287 de abril del acta 910. El XML trae
+  `NCDGH337521` y vale **$227.055**, lo mismo que acepta el acta en esa
+  factura.
+- **CUV OK**, validado el 09-11-2026 a las 17:01. PowerShell lo escribió
+  «11/09/2026» porque, dentro de un texto, pone el mes primero.
+- La carpeta quedó armada con `337521`. Yesid pidió que lleve el NCDGH: «pero
+  deben quedar como esta el nombre de la carpeta con el NCDGH». Se anotó en
+  DS-23 y se le dio el comando que la renombra a `NCDGH337521\` con
+  `NC_/XML_/CUV_NCDGH337521_HUS486731`.
+
 #### PENDIENTE
 
-- La salida de los comandos: la factura, el valor y el estado del CUV.
-- Si la factura es la HUS0000486731, esta nota reemplazaría a la 306287 de
-  abril. El acta 910 dice que ese valor ya se aceptó en el trámite 165334;
-  que vaya o no lo decide Yesid.
+- El resultado del robot en «Facturas Conciliadas».
+- **Lo de la plata, que decide Yesid.** Lo más probable, sin comprobar, es
+  que la 337521 reemplace a la 306287, que nunca tuvo RIPS ni CUV. Pero si la
+  306287 sí quedó cargada en el SIMED con el trámite 165334, serían dos notas
+  por los mismos $227.055. Pidió subirla, y se le avisó en una línea.
+- Que `notas_acta_dispensario.py` arme las carpetas con el número completo,
+  como manda DS-23 desde el 10-11. Hoy las arma con el número solo (`337442`).
+  El robot lee las dos formas.
 
 #### LO QUE SIGUE
 

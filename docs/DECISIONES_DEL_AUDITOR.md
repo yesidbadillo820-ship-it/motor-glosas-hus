@@ -1435,6 +1435,14 @@ fue precisando. Lo propio de cada entidad está en su frente.
   corresponde con el reportado ante el Ministerio»). Con el número completo
   y los soportes nombrados igual, el portal dijo «Archivos cargados
   correctamente» (prueba de Yesid en la HUS552402, 14-10-2026, 15:28).
+
+  **Los nombres van con el número completo, como la carpeta del share**
+  (10-11-2026). La carpeta y los tres soportes llevan el NCDGH:
+  `NCDGH337521\NC_NCDGH337521_HUS486731.pdf`, `XML_NCDGH337521_…xml` y
+  `CUV_NCDGH337521_…json`. Lo pidió Yesid al ver la carpeta armada con
+  `337521`: «pero deben quedar como esta el nombre de la carpeta con el
+  NCDGH». El robot del SIMED los lee igual, y la nota se sigue pidiendo con
+  `--solo 337521`.
   → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
