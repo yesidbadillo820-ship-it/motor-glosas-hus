@@ -560,13 +560,14 @@ ve:** todos los roles.
 
 | Botón o elemento | Qué hace |
 |---|---|
-| **⚡ Mando · 📊 Tablero · 📄 Glosas ADRES** | Las tres pestañas de este grupo. |
 | **El selector de paquete** | Escoge el paquete cargado. |
 | **Cargar paquete** | Sube el reporte del ADRES. |
 | **Número de factura** y **Buscar** | Trae las glosas de esa factura. |
-| **Ver todas las facturas** | Vuelve a la lista. |
+| **Ver todas las facturas** | Vuelve a la lista entera, sin filtro de estado. |
 | **⬇ Exportar Excel** | Baja el paquete completo: la Hoja1 de siempre, con las 26 columnas de la macro, y encima el informe por causal, por área, por gestor y factura por factura. |
 | **📦 PDF de todas (ZIP)** | Un PDF de evidencia por factura, todos en un ZIP. |
+| **Todas · Pendientes · En proceso · Cerradas** | Filtran la lista. Cada uno dice cuántas facturas del paquete hay en ese estado, con o sin filtro. |
+| **Valor glosado** (al abrir una factura) | Todo lo que glosó el ADRES en la factura, la misma cifra de la lista. Si trae glosa total, dice cuánto es: esa parte no se responde renglón por renglón. |
 
 ### 3.7 Conciliaciones
 

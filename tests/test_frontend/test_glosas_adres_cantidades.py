@@ -263,6 +263,10 @@ def _pintar_tabla(datos: dict | None = None) -> dict:
             "gaAvisoItemsRepetidos",
             "gaBarraFiltro",
             "gaAplicarFiltro",
+            # 10-11-2026: la tarjeta del valor glosado dice la cifra completa del
+            # ADRES y cuánto es de glosa total. Mismo cuento: hay que traerlas.
+            "gaValorGlosadoAdres",
+            "gaNotaValorGlosado",
             "gaPintar",
         )
     )

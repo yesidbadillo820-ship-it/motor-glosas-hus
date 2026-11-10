@@ -80,9 +80,37 @@ muestra.
    - **Arreglo que propongo:** quitarlas dentro de la página nueva, porque el menú
      ya lleva a Informes, y corregir la guía.
 
+#### Arreglado el mismo día
+
+Yesid: «dale, arregle los tres y siga con Conciliaciones».
+
+1. **La tarjeta dice la misma cifra de la lista:** «VALOR GLOSADO $ 590.400 según el
+   ADRES · incluye $ 12.000 de glosa total».
+   - El resumen de la factura trae un dato nuevo, `valor_glosado_adres`: todo lo que
+     glosó el ADRES, sumado igual que en la lista.
+   - El de siempre (`valor_glosado`, sin la glosa total) sigue igual, como lo pide
+     su prueba.
+2. **Los contadores cuentan todas las facturas del paquete**, con o sin filtro: con
+   «Pendientes» dice «Todas (2) · Pendientes (1) · Cerradas (1)».
+   - **De paso, en el mismo filtro:** si el estado escogido no tenía facturas, la
+     lista quedaba vacía y sin los botones, y «Ver todas las facturas» no quitaba el
+     filtro. No había cómo volver sin recargar la página.
+   - Ahora los botones siguen ahí, y dice «No hay facturas en estado EN PROCESO.
+     Oprima «Todas» para verlas todas». «Ver todas las facturas» quita el filtro.
+3. **Las pestañas viejas ya no salen dentro de la página nueva**: ni en Glosas ADRES
+   ni en Mando y Tablero, donde repetían las pestañas de «7 · Informes». En la página
+   vieja siguen como antes.
+
+- **Comprobado en vivo**, en la copia de prueba, con el paquete ficticio y sin
+  errores.
+- **La guía (3.6)**:
+  - ya no habla de esas pestañas;
+  - dice qué cuentan los filtros y qué cifra muestra la tarjeta;
+  - dice que «Ver todas las facturas» quita el filtro.
+
 #### PENDIENTE
 
-- **Para Yesid:** si se arreglan los tres.
+- Nada de esta pantalla.
 
 #### LO QUE SIGUE
 
@@ -90,7 +118,25 @@ muestra.
 
 #### CHANGELOG
 
-- Sin cambios de código: es una evaluación.
+- **La evaluación** no cambió código. **Los arreglos del mismo día:**
+  - `app/services/preauditoria_adres.py`: `consultar_factura` trae
+    `valor_glosado_adres` en el resumen.
+  - `static/index.html`:
+    - `gaValorGlosadoAdres` y `gaNotaValorGlosado`, nuevas: la tarjeta;
+    - `gaConteoEstados`, nueva, y `GA_LISTA_TODAS`: los contadores sobre todas las
+      facturas;
+    - `gaCargarLista` pide también la lista sin filtro;
+    - `gaPintarLista` no pierde los botones;
+    - `gaVolverALista` quita el filtro;
+    - `pintarRepTabbars` no pinta dentro de la página nueva.
+  - **Pruebas:**
+    - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_glosas_adres.py`,
+      nueva;
+    - `tests/test_api/test_glosas_adres.py`: la tarjeta dice lo mismo que la lista;
+    - `tests/test_frontend/test_glosas_adres_cantidades.py`: su banco de pruebas
+      trae las dos funciones nuevas que usa `gaPintar`.
+  - **Documentos:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.6).
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el
-  repositorio: `adres/probar_adres.js`, `contadores.js`, `pestana_mando.js`, el
-  paquete ficticio `ADRES_FICTICIO_99001.xlsx` y las capturas.
+  repositorio: `adres/probar_adres.js`, `contadores.js`, `pestana_mando.js`,
+  `verificar_arreglos.js`, el paquete ficticio `ADRES_FICTICIO_99001.xlsx` y las
+  capturas.

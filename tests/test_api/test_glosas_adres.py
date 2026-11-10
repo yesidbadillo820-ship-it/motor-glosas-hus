@@ -630,6 +630,23 @@ class TestGlosasTotales:
         d = client.get("/glosas-adres/factura/HUS0000352890").json()
         assert d["resumen"]["valor_glosado"] == pytest.approx(37600 + 85800 + 5000 + 450000)
 
+    def test_la_tarjeta_dice_lo_mismo_que_la_lista(self, client, paquete):
+        """10-11-2026: la lista decía $ 590.400 y la tarjeta de la factura
+        «$ 578.400 según el ADRES». La tarjeta usa `valor_glosado_adres`: todo lo
+        que glosó el ADRES, con la glosa total, como la lista."""
+        d = client.get("/glosas-adres/factura/HUS0000352890").json()
+        en_la_lista = next(
+            f
+            for f in client.get("/glosas-adres/facturas", params={"paquete_id": paquete}).json()
+            if f["factura"] == "HUS352890"
+        )
+        r = d["resumen"]
+        assert r["valor_glosado_adres"] == pytest.approx(en_la_lista["valor_glosado"])
+        assert r["valor_glosado_adres"] == pytest.approx(
+            r["valor_glosado"] + r["valor_glosas_totales"]
+        )
+        assert r["valor_glosado_adres"] == pytest.approx(37600 + 85800 + 5000 + 450000 + 12000)
+
     def test_todas_las_visibles_traen_la_descripcion_de_la_glosa(self, client, paquete):
         """Lo que faltaba: la descripción no salía porque esas filas venían vacías."""
         d = client.get("/glosas-adres/factura/HUS0000352890").json()
