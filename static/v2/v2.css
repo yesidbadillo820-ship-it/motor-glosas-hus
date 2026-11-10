@@ -626,6 +626,8 @@ body.dark .bj-pestana-morado .bj-cifra { color: #c4b5fd; }
 
 .bj-lista { overflow: hidden; }
 .bj-lista-cabeza { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px; background: var(--bg-subtle); font-size: .86rem; color: var(--text2); }
+/* 10-11-2026: lo buscado está en otra pestaña (buscarEnTodas). */
+.bj-en-otra { text-align: center; margin: 0 0 16px; }
 .bj-fila {
   display: grid; gap: 4px; padding: 10px 14px; border-top: 1px solid var(--border); text-decoration: none; color: var(--text);
   border-left: 3px solid transparent;

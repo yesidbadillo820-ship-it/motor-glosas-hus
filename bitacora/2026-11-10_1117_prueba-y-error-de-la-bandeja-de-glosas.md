@@ -122,30 +122,75 @@ Pero repiten la lista y cargan lento la primera vez.
   se llaman «Gestor ficticio N».
 - Con nombres reales casi no debería pasar, pero no lo he visto en el PC.
 
+#### Arreglado el mismo día
+
+Yesid: «dale, arregle los tres defectos y la lentitud».
+
+1. **La lentitud de la página vieja metida en la nueva.**
+   - Dentro de la nueva ya no precarga nada de su portada: ni los indicadores de
+     su cabecera (que pedían las alertas cada 30 s), ni su tablero, ni las
+     alertas de su menú, ni la insignia de inteligencia.
+   - El saludo de Analizar, con lo que vence, se prepara la primera vez que se
+     abre Analizar.
+   - Cada pantalla vieja sigue cargando lo suyo al abrirse.
+   - **Medido en la copia de prueba:**
+
+     | | Antes | Ahora |
+     |---|---|---|
+     | Pedidos al abrir Vencimientos | 46 | 29 |
+     | Veces que pide el tablero de vencimientos | 3 | 1 |
+     | Vencimientos, primera vez en una sesión nueva | 12 a 26 s | 3,1 s |
+     | Vencimientos, primera vez desde la Bandeja | 13,4 s | 1,2 s |
+
+   - Analizar sigue mostrando su saludo y «5.149 glosas con el plazo ya
+     vencido · 44 vencen en 3 días o menos».
+2. **El aviso rojo de Mis glosas.**
+   - La ruta (`/glosas/vencen-24h`) cuenta todas y manda aparte las vencidas y
+     las que vencen hoy o mañana. La lista sigue mostrando 200.
+   - El aviso dice: «Sin responder: 4.166 glosas vencidas y 17 vencen hoy o
+     mañana · Valor en riesgo: $ 2.412.823.771».
+   - **Sin responder**, porque su botón lleva a las que falta contestar.
+     Vencimientos da 5.149: cuenta además las respondidas sin radicar, a las que
+     el plazo les sigue corriendo. No es un error: cada cifra dice qué cuenta.
+   - La vista rápida se llama ahora «⏰ Vencidas o ≤ 24 h».
+3. **«Críticas: 2 días o menos».** Las tarjetas de Vencimientos toman el umbral
+   del motor: «3 días o menos», «5 días o menos», «10 días o menos».
+4. **La búsqueda de la Bandeja.** Si no está en la pestaña abierta, busca en
+   todas y lo dice: «No está en «Abiertas». Está en «Todas»: la glosa de la
+   factura HUS0009007287 quedó levantada». El botón **Ver en «Todas»** la abre.
+
 #### PENDIENTE
 
 - **Decisiones de Yesid** (P-178 en el registro):
   - si las acciones por lotes de Mis glosas pasan a la Bandeja, y luego Mis glosas
     sale;
   - si Vencimientos sigue como pestaña aparte o sus niveles pasan a la Bandeja.
-- **Defectos claros, para arreglar con su visto bueno:**
-  - el aviso rojo de Mis glosas: contar todo, sin el tope de 200, y decir cuántas
-    están vencidas y cuántas vencen hoy o mañana;
-  - la tarjeta «Críticas: 2 días o menos»: usar el umbral del motor;
-  - la búsqueda de la Bandeja: si no encuentra nada en la pestaña abierta, buscar en
-    todas y decir dónde está.
-- **Por proponer:** que la página vieja, metida en la nueva, no arranque sus tableros
-  ni pida tres veces el cálculo de vencimientos. Es lo que hace lenta la primera
-  pantalla vieja de la sesión, no solo Vencimientos.
+- **En el PC, cuando se fusione:** abrir Vencimientos desde la Bandeja y ver que
+  llene en uno o dos segundos.
 
 #### LO QUE SIGUE
 
-- Con su visto bueno, los arreglos de arriba.
 - El siguiente botón del menú: **Analizar glosa** (2 · Responder).
 
 #### CHANGELOG
 
-- Sin cambios de código: es una evaluación.
+- **La evaluación** no cambió código. **Los arreglos del mismo día:**
+  - `static/index.html`:
+    - `initApp` no precarga la portada dentro de la nueva;
+    - `paInicioSiHaceFalta`, nueva;
+    - `_tituloAvisoPlazo`, nueva;
+    - `VENC_NIVELES` y `vencNotaDe`, nueva;
+    - la vista rápida «⏰ Vencidas o ≤ 24 h».
+  - `app/api/routers/glosas.py`: `glosas_vencen_24h` manda `total` de todas,
+    `vencidas`, `vencen_hoy_o_manana` y `mostradas`.
+  - `static/v2/v2-bandeja.js`: `buscarEnTodas`, nueva.
+  - `static/v2/v2.css`: `.bj-en-otra`.
+  - **Pruebas:**
+    - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_la_bandeja.py`, nueva;
+    - `tests/test_api/test_sprints_lote_filtros_dashboard.py`: el tope de 200;
+    - `tests/test_frontend/test_formato_unico_y_design_system.py`: la frase del
+      aviso.
+  - **Documentos:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2, 4.6 y 4.8).
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el repositorio:
   - `subir/probar_bandeja.js`, `medir_bandeja.js`, `contar_pedidos.js`,
     `cambiar_pestanas.js` y `probar_respondida.js`;

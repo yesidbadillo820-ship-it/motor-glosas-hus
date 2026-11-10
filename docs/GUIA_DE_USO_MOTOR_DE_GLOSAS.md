@@ -348,7 +348,7 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 | **Las mías / Todas** | Solo las glosas a su nombre, o las de todos. |
 | **Todas las causales** | Filtra por la familia del código: FA facturación, TA tarifas, SO soportes, AU autorización, CO cobertura, CL calidad o pertinencia, SA seguimiento de acuerdos. |
 | **Entidad** | Filtra por entidad. |
-| **Factura, radicado o paciente** | Busca en la lista. |
+| **Factura, radicado o paciente** | Busca en la lista. Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
 | **Calificar sin IA** (en la pestaña «Sin calificar») | Califica en lote las glosas que ya tienen escrito: el motor revisa sus marcas y sus citas de normas. Los folios contra los PDF solo se revisan al analizar. |
 
 **Cada glosa de la lista** muestra:
@@ -959,7 +959,7 @@ ve:** todos los roles.
 | **＋ Guardar** | Guarda la combinación de filtros como un atajo propio. |
 | **🗂 Todas** | Sin vista rápida. |
 | **🔥 Urgentes** | Las de urgencia 85 o más. |
-| **⏰ Vencen ≤ 24h** | Las que vencen hoy o mañana. |
+| **⏰ Vencidas o ≤ 24 h** | Las vencidas y las que vencen hoy o mañana. |
 | **✓ Aprobadas (radicar)** | Aprobadas que falta radicar. |
 | **📄 Requieren soportes** | Las que necesitan PDF del expediente. |
 | **💰 TA sin contrato** | Glosas de tarifas de entidades sin contrato. |
@@ -971,6 +971,12 @@ ve:** todos los roles.
 
 > **¿No le salen glosas?** Pídale a administración que revise el **nombre** de su
 > usuario: tiene que coincidir con la columna GESTOR del Excel de recepción.
+
+> **El aviso rojo de arriba** cuenta las glosas **sin responder**: cuántas ya
+> están vencidas y cuántas vencen hoy o mañana, con su valor. Desde el
+> 10-11-2026 cuenta todas, y no solo las primeras 200. Vencimientos (4.8) da una
+> cifra mayor, porque cuenta además las respondidas sin radicar: a esas el plazo
+> les sigue corriendo hasta que se radican.
 
 ### 4.7 Historial
 
@@ -1003,6 +1009,10 @@ todos los roles.
 | **Actualizar** | Vuelve a consultar. |
 | **Simular notificaciones** | Muestra los avisos que saldrían, sin mandarlos. |
 | **Limpiar** | Quita los filtros. |
+
+Cada tarjeta (vencidas, críticas, alerta alta, preventivas) dice su umbral en días
+hábiles. Lo toma del motor, el mismo que sale arriba: «3 días o menos» para las
+críticas desde el 04-11-2026 (PN-24).
 
 ### 4.9 Mi día y Mi desempeño
 
