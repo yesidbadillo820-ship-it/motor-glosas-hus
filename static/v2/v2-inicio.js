@@ -110,6 +110,26 @@
       '<section class="v2-hoy" id="ini-hoy" aria-labelledby="ini-hoy-t"><h2 class="v2-hoy-titulo" id="ini-hoy-t">Lo primero de hoy</h2>' +
       '<div id="ini-hoy-lista">' + V2.cargando('Mirando lo urgente…') + '</div></section>' +
       '<div class="stat-grid stat-grid-4" id="ini-tarjetas">' + V2.cargando('Leyendo las cifras…') + '</div>' +
+      // Las cifras del mes (Yesid, 10-11-2026): el embudo del dinero, las
+      // normas que más se citan y el caso del mes, contado completo.
+      '<div class="v2-inicio-medio" id="ini-mes">' +
+      '<section class="v2-caja" aria-labelledby="ini-embudo-t"><div class="v2-caja-cabeza"><div class="v2-caja-titulo">' +
+      '<span data-icono="informes" class="v2-ico-azul"></span><div>' +
+      '<h2 id="ini-embudo-t">El embudo del dinero <span id="ini-embudo-mes"></span></h2>' +
+      '<p>Cada peso del mes, desde que se radica la factura hasta que se cierra en la mesa' +
+      (entidad ? ', solo de <b>' + esc(entidad) + '</b>' : ', en todo el hospital') +
+      '. Pase el ratón por una fila para ver de dónde sale.</p></div></div></div>' +
+      '<div class="v2-caja-cuerpo" id="ini-embudo">' + V2.cargando('Sumando el mes…') + '</div></section>' +
+      '<div class="v2-columna">' +
+      '<section class="v2-caja" aria-labelledby="ini-normas-t"><div class="v2-caja-cabeza"><div class="v2-caja-titulo">' +
+      '<span data-icono="normas" class="v2-ico-azul"></span><div><h2 id="ini-normas-t">Las normas que más se citan</h2>' +
+      '<p id="ini-normas-sub">En los escritos del mes.</p></div></div></div>' +
+      '<div class="v2-caja-cuerpo" id="ini-normas">' + V2.cargando() + '</div></section>' +
+      '<section class="v2-caja" aria-labelledby="ini-caso-t"><div class="v2-caja-cabeza"><div class="v2-caja-titulo">' +
+      '<span data-icono="bandeja" class="v2-ico-azul"></span><div><h2 id="ini-caso-t">El caso del mes, contado completo</h2>' +
+      '<p>La glosa con más plata en discusión entre las que llegaron este mes, paso por paso.</p></div></div></div>' +
+      '<div class="v2-caja-cuerpo" id="ini-caso">' + V2.cargando() + '</div></section>' +
+      '</div></div>' +
       '<div class="v2-inicio-medio">' +
       '<section class="v2-caja" aria-labelledby="ini-vence-t">' +
       '<div class="v2-caja-cabeza"><div class="v2-caja-titulo"><span data-icono="alerta" class="v2-ico-rojo"></span><div>' +
@@ -142,6 +162,7 @@
     cargarResumenYMesas(cont, estado);
     cargarLista(cont, estado);
     cargarNoListos(cont);
+    cargarCifrasDelMes(cont);
 
     var espera = null;
     cont.querySelector('#ini-filtro').addEventListener('input', function () {
@@ -156,6 +177,199 @@
     cont.querySelector('#ini-csv').addEventListener('click', function () {
       bajarCsv(this, estado);
     });
+  }
+
+  // ── Las cifras del mes (Yesid, 10-11-2026) ───────────────────────────
+  // «me gustaria que en el inicio salga valores y datos asi», con dos
+  // imágenes de ejemplo: el embudo del dinero, las normas que más se citan y
+  // el caso del mes, contado completo. GET /inicio/cifras-del-mes trae las
+  // tres; cada cifra dice de dónde sale al pasar el ratón, y lo que el motor
+  // no tiene dice «sin dato» (no un cero). Ver app/services/inicio_del_mes.py.
+  function cargarCifrasDelMes(cont) {
+    // Si se sale del Inicio antes de que lleguen las cifras, no se pinta nada:
+    // la pantalla nueva ya ocupó el lugar y las cajas no están («Cannot set
+    // properties of null», prueba de «Radicar facturas», 10-11-2026).
+    var bloque = cont.querySelector('#ini-mes');
+    function sigueAbierto() {
+      return !!(bloque && bloque.isConnected);
+    }
+    var q = V2.entidad() ? '?entidad=' + encodeURIComponent(V2.entidad()) : '';
+    api('/inicio/cifras-del-mes' + q)
+      .then(function (d) {
+        if (!sigueAbierto()) return;
+        pintarEmbudo(cont, d);
+        pintarNormas(cont, d);
+        pintarCaso(cont, d);
+        V2.pintarIconos(cont);
+      })
+      .catch(function (e) {
+        if (!sigueAbierto()) return;
+        ['#ini-embudo', '#ini-normas', '#ini-caso'].forEach(function (s) {
+          V2.error(cont.querySelector(s), e, function () {
+            cargarCifrasDelMes(cont);
+          });
+        });
+      });
+  }
+
+  // La plata en millones, como en el ejemplo: «$ 4.812 M», «$ 18,4 M». Lo que
+  // no llega a un millón va entero. El valor exacto queda en el título.
+  function enMillones(v) {
+    var n = Number(v) || 0;
+    var m = n / 1e6;
+    if (Math.abs(m) >= 100) return '$ ' + Math.round(m).toLocaleString('es-CO') + ' M';
+    if (Math.abs(m) >= 1) return '$ ' + m.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M';
+    return V2.cop(n);
+  }
+  function porciento(p) {
+    return p === null || p === undefined ? '—' : p.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+  }
+  function diaYMes(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? +m[3] + ' ' + V2.MESES[+m[2] - 1].slice(0, 3) : '';
+  }
+  function soloElMes(d) {
+    return String(d.etiqueta || '').split(' ')[0];
+  }
+
+  function filasDelEmbudo(e) {
+    var f = e.facturado, g = e.glosado, r = e.respondido, l = e.levantado, s = e.sostenido;
+    return [
+      {
+        nombre: 'Facturado', clase: 'facturado', valor: f.valor, aviso: f.sin_dato,
+        sub: f.sin_dato ? 'sin dato' : cuantas(f.facturas, 'factura radicada', 'facturas radicadas'),
+        der: f.sin_dato ? '—' : V2.num(f.facturas), derSub: 'facturas', fuente: f.fuente,
+      },
+      {
+        nombre: 'Glosado por las entidades', clase: 'glosado', valor: g.valor,
+        sub: cuantas(g.facturas, 'factura con glosa', 'facturas con glosa'),
+        der: porciento(g.pct_del_facturado), derSub: 'del facturado',
+        fuente: g.fuente + (g.sin_fecha_de_recepcion ? '. ' + V2.num(g.sin_fecha_de_recepcion) + ' sin fecha de recepción' : ''),
+      },
+      {
+        nombre: 'Respondido dentro del plazo', clase: 'respondido', valor: r.valor,
+        sub: cuantas(r.glosas, 'glosa a tiempo', 'glosas a tiempo') + (r.tarde && r.tarde.glosas ? ' · ' + V2.num(r.tarde.glosas) + ' tarde' : ''),
+        der: porciento(r.pct_del_glosado), derSub: 'del glosado',
+        fuente: r.fuente + (r.tarde && r.tarde.glosas ? '. Tarde: ' + V2.cop(r.tarde.valor) : ''),
+      },
+      {
+        nombre: 'Levantado en conciliación', clase: 'levantado', valor: l.valor,
+        sub: cuantas(l.mesas, 'mesa cerrada', 'mesas cerradas'),
+        der: porciento(l.pct_de_lo_conciliado), derSub: 'de lo conciliado', fuente: l.fuente,
+      },
+      {
+        nombre: 'Glosa que se sostuvo', clase: 'sostenido', valor: s.valor,
+        sub: 'aceptada por el hospital o ratificada',
+        der: porciento(s.pct_de_lo_conciliado), derSub: 'de lo conciliado',
+        fuente: s.fuente + '. Aceptado ' + V2.cop(s.aceptado) + ' · ratificado ' + V2.cop(s.ratificado),
+      },
+    ];
+  }
+
+  function pintarEmbudo(cont, d) {
+    var caja = cont.querySelector('#ini-embudo');
+    cont.querySelector('#ini-embudo-mes').textContent = '· ' + soloElMes(d);
+    var e = d.embudo;
+    if (!e || e.error) {
+      caja.innerHTML = V2.vacio('No se pudo calcular el embudo.', esc((e && e.error) || ''));
+      return;
+    }
+    var filas = filasDelEmbudo(e);
+    var tope = Math.max.apply(null, filas.map(function (x) { return Number(x.valor) || 0; })) || 1;
+    var html = filas.map(function (x) {
+      var sinDato = x.valor === null || x.valor === undefined;
+      var ancho = sinDato ? 100 : Math.max(Math.round((100 * (Number(x.valor) || 0)) / tope), x.valor ? 2 : 0);
+      // La cifra va dentro de la barra si cabe; si no, al lado (en blanco
+      // sobre el fondo claro no se leía: «$ 76.800» junto a «$ 404 M»).
+      var dentro = ancho >= 24;
+      var titulo = (sinDato ? x.aviso : V2.cop(x.valor) + ' · ' + x.fuente) || '';
+      return (
+        '<div class="v2-emb-fila" title="' + esc(titulo) + '">' +
+        '<div class="v2-emb-nombre"><b>' + esc(x.nombre) + '</b><small>' + esc(x.sub) + '</small></div>' +
+        '<div class="v2-emb-pista">' +
+        (sinDato
+          ? '<span class="v2-emb-barra v2-emb-sin-dato">sin dato</span>'
+          : '<span class="v2-emb-barra v2-emb-' + x.clase + '" style="width:' + ancho + '%">' + (dentro ? enMillones(x.valor) : '') + '</span>' +
+            (dentro ? '' : '<span class="v2-emb-fuera">' + enMillones(x.valor) + '</span>')) +
+        '</div>' +
+        '<div class="v2-emb-der"><b>' + esc(x.der) + '</b><small>' + esc(x.derSub) + '</small></div></div>'
+      );
+    }).join('');
+    var sm = e.ratificadas_sin_mesa || {};
+    var pie = sm.glosas
+      ? 'Lo que aún no tiene mesa agendada: <b>' + enMillones(sm.valor) + '</b> en ' + cuantas(sm.glosas, 'glosa ratificada', 'glosas ratificadas') +
+        (sm.proxima_vence ? ' · la más próxima vence el ' + esc(diaYMes(sm.proxima_vence)) : '') +
+        (sm.vencidas ? ' · ' + cuantas(sm.vencidas, 'ya vencida', 'ya vencidas') : '')
+      : 'Todas las glosas ratificadas tienen mesa agendada en el calendario.';
+    var avisoFacturado = e.facturado.sin_dato ? '<p class="v2-emb-aviso">' + esc(e.facturado.sin_dato) + '</p>' : '';
+    caja.innerHTML =
+      avisoFacturado + '<div class="v2-emb">' + html + '</div>' +
+      '<div class="v2-emb-pie"><span title="' + esc(sm.fuente || '') + '">' + pie + '</span>' +
+      '<span>Calculado ' + esc(V2.fechaHora(d.calculado_en)) + '</span></div>';
+  }
+
+  function pintarNormas(cont, d) {
+    var caja = cont.querySelector('#ini-normas');
+    var n = d.normas;
+    if (!n || n.error) {
+      caja.innerHTML = V2.vacio('No se pudo contar las normas.', esc((n && n.error) || ''));
+      return;
+    }
+    cont.querySelector('#ini-normas-sub').textContent =
+      n.escritos ? 'En cuántos de los ' + V2.num(n.escritos) + ' escritos de ' + soloElMes(d) + ' sale cada una.' : 'En los escritos del mes.';
+    if (!n.normas.length) {
+      caja.innerHTML = V2.vacio('Todavía no hay escritos este mes.', 'Cuando se hagan, aquí salen las normas que más citan.');
+      return;
+    }
+    var tope = n.normas[0].escritos || 1;
+    caja.innerHTML =
+      '<div class="v2-normas" title="' + esc(n.fuente) + '">' +
+      n.normas.map(function (x) {
+        return (
+          '<div class="v2-norma"><span class="v2-norma-nombre">' + esc(x.norma) + (x.materia ? ' · <small>' + esc(x.materia) + '</small>' : '') + '</span>' +
+          '<span class="v2-norma-pista"><i style="width:' + Math.max(6, Math.round((100 * x.escritos) / tope)) + '%"></i></span>' +
+          '<b>' + V2.num(x.escritos) + '</b></div>'
+        );
+      }).join('') + '</div>';
+  }
+
+  function pintarCaso(cont, d) {
+    var caja = cont.querySelector('#ini-caso');
+    var c = d.caso;
+    if (!c || c.error) {
+      caja.innerHTML = V2.vacio('No se pudo armar el caso del mes.', esc((c && c.error) || ''));
+      return;
+    }
+    if (!c.hay) {
+      caja.innerHTML = V2.vacio('Todavía no hay caso este mes.', esc(c.motivo || ''));
+      return;
+    }
+    var siguiente = c.pasos.findIndex(function (p) { return !p.fecha; });
+    var pasos = c.pasos.map(function (p, i) {
+      var clase = p.fecha ? 'hecho' : i === siguiente ? 'sigue' : 'falta';
+      return (
+        '<li class="v2-caso-paso v2-caso-' + clase + '"><span class="v2-caso-num">' + (i + 1) + '</span>' +
+        '<b>' + esc(p.paso) + '</b><small>' + (p.fecha ? esc(diaYMes(p.fecha)) : '—') + '</small></li>'
+      );
+    }).join('');
+    var plazo = c.radicada
+      ? 'Radicada el ' + esc(V2.fechaDia(c.radicada))
+      : c.plazo_dias_habiles === null || c.plazo_dias_habiles === undefined
+      ? 'Sin fecha de recepción'
+      : c.plazo_dias_habiles < 0
+      ? 'Vencida hace ' + cuantas(-c.plazo_dias_habiles, 'día hábil', 'días hábiles')
+      : c.plazo_dias_habiles === 0
+      ? 'Vence hoy'
+      : cuantas(c.plazo_dias_habiles, 'día hábil', 'días hábiles');
+    caja.innerHTML =
+      '<ol class="v2-caso" title="' + esc(c.fuente) + '">' + pasos + '</ol>' +
+      '<dl class="v2-caso-datos">' +
+      '<div><dt>Glosa</dt><dd><a href="#/bandeja?glosa=' + encodeURIComponent(c.glosa_id) + '">#' + esc(c.glosa_id) + '</a>' +
+      '<small>' + esc(c.factura || '') + (c.codigo ? ' · ' + esc(c.codigo) : '') + '</small></dd></div>' +
+      '<div><dt>Entidad</dt><dd>' + esc(c.entidad || '—') + '</dd></div>' +
+      '<div><dt>En discusión</dt><dd>' + enMillones(c.en_discusion) + '</dd></div>' +
+      '<div><dt>Plazo</dt><dd>' + plazo + '</dd></div>' +
+      '</dl>';
   }
 
   // ── Tarjetas, mesas y barras ────────────────────────────────────────

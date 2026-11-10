@@ -149,17 +149,26 @@
   function fechaHora(v) {
     return window.SDS_FMT ? window.SDS_FMT.fecha(v) : String(v || '—');
   }
+  // La frase termina en punto, pero una hora termina en «p. m.»: decía
+  // «08:16 p. m..» (prueba del 10-11-2026).
+  function conPunto(texto) {
+    var t = String(texto || '');
+    return /\.\s*$/.test(t) ? t : t + '.';
+  }
   function enlaceSeguro(url) {
     var u = String(url || '').trim();
     return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
   }
-  // «Claudia R. Méndez» → «CM»; «Gestor de prueba» → «GP».
+  // «Claudia R. Méndez» → «CM»; «Gestor de prueba» → «GP». Solo cuentan las
+  // palabras que empiezan por letra: «Gestor ficticio ()» salía «G(».
   function iniciales(nombre) {
     var p = String(nombre || '')
       .replace(/\b(dr|dra|de|del|la|las|los|y)\b\.?/gi, ' ')
       .trim()
       .split(/\s+/)
-      .filter(Boolean);
+      .filter(function (x) {
+        return /^[A-Za-zÁÉÍÓÚÑÜáéíóúñü]/.test(x);
+      });
     if (!p.length) return '';
     return ((p[0][0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
   }
@@ -573,8 +582,8 @@
       '<div><dt>NIT</dt><dd>' + esc(m.nit || '—') + '</dd></div></dl>' +
       (m.notas ? '<p class="cc-cita">' + esc(m.notas) + '</p>' : '') +
       (m.origen === 'EXCEL' ? '<p class="cc-tenue cc-chico">Del cronograma de Excel (' + esc(m.origen_detalle || '') + '): «' + esc(m.texto_original || '') + '»</p>' : '') +
-      '<p class="cc-tenue cc-chico">Anotada por ' + esc(m.creado_por || '—') + ' el ' + esc(fechaHora(m.creado_en)) +
-      (m.actualizado_por ? '; último cambio de ' + esc(m.actualizado_por) + ' el ' + esc(fechaHora(m.actualizado_en)) : '') + '.</p>' +
+      '<p class="cc-tenue cc-chico">' + esc(conPunto('Anotada por ' + (m.creado_por || '—') + ' el ' + fechaHora(m.creado_en) +
+        (m.actualizado_por ? '; último cambio de ' + m.actualizado_por + ' el ' + fechaHora(m.actualizado_en) : ''))) + '</p>' +
       (editor
         ? '<div class="cc-ficha-acciones">' +
           (m.revisar ? '<button type="button" class="cc-btn" data-accion="revisada">Ya la revisé</button>' : '') +
@@ -925,7 +934,8 @@
     var v = ventana(
       'Cargar el cronograma de Excel',
       '<p>Escoja el cronograma (una hoja por mes, un renglón «ENTIDAD - tipo - responsable» por mesa). Primero se muestra lo que se cargaría; nada se guarda ' +
-        'hasta que lo confirme. Cargar el mismo archivo dos veces no repite mesas.</p>' +
+        'hasta que lo confirme. No se repiten las mesas que ya están en el calendario (el mismo día, la misma entidad y el mismo tipo), ' +
+        'aunque el archivo sea el que bajó «Bajar en Excel».</p>' +
         '<label class="cc-form">Archivo (.xlsx)<input id="cx-archivo" type="file" accept=".xlsx,.xlsm"/></label>' +
         '<div class="cc-ficha-acciones"><button type="button" class="cc-btn cc-btn-primario" id="cx-ver">Ver qué se cargaría</button></div><div id="cx-previa"></div>'
     );

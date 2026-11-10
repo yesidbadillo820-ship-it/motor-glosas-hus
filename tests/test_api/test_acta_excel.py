@@ -400,3 +400,117 @@ class TestEndpoints:
         r = _subir(cliente_auditor, "/conciliaciones/acta-excel/revisar", buf.getvalue())
         assert r.status_code == 400
         assert "ITEM" in r.json()["detail"]
+
+
+# ─── Lo que sigue sin decidir (prueba en vivo del 10-11-2026) ────────────
+#
+# En la copia de prueba, el acta 999 tenía un renglón que nadie decidió
+# ($ 48.000). El acta lo firmaba como ratificado (la fórmula del modelo da por
+# ratificado lo que no se acepta ni se levanta) y «Revisar cuadre» decía
+# «Ratificado $ 5.800 · Pendiente $ 48.000 · lista para firmar». Yesid: «dale,
+# arregle los cuatro». «Lista para firmar» sigue queriendo decir que las cifras
+# cuadran; lo que sigue sin decidir se dice aparte, con lo que el acta muestra.
+
+
+def _acta_con_un_renglon_sin_decidir() -> bytes:
+    return _libro(
+        [
+            {"factura": "F1", "glosa": 25_100, "acepta": 25_100, "texto": "acepta"},
+            {"factura": "F2", "glosa": 5_800, "ratifica": 5_800, "texto": "ratificada"},
+            # Nadie dijo nada de este renglón: la fórmula lo daría por ratificado.
+            {"factura": "F3", "glosa": 48_000, "ratifica": 48_000, "cod": "TA0801"},
+        ]
+    )
+
+
+class TestLoQueSigueSinDecidir:
+    def test_revisar_dice_cuantas_lineas_por_cuanto_y_el_ratificado_del_acta(self):
+        r = ax.revisar(ax.leer_acta(_acta_con_un_renglon_sin_decidir()))
+        assert r["hallazgos"] == [] and r["lista_para_firmar"] is True  # las cifras cuadran
+        assert r["lineas_sin_decidir"] == 1
+        assert r["valor_sin_decidir"] == 48_000
+        assert r["ratificado"] == 5_800  # lo que la mesa sí decidió
+        assert r["ratificado_en_el_acta"] == 53_800  # lo que el acta firma
+        (linea,) = r["sin_decidir"]
+        assert linea["factura"] == "F3" and linea["cod_glosa"] == "TA0801"
+        assert linea["fila_excel"] == 8 and linea["sale_ratificado"] == 48_000
+
+    def test_sin_renglones_sin_decidir_no_dice_nada(self):
+        contenido = _libro([{"factura": "F1", "glosa": 100, "levanta": 100, "texto": "ok"}])
+        r = ax.revisar(ax.leer_acta(contenido))
+        assert r["lineas_sin_decidir"] == 0 and r["sin_decidir"] == []
+        assert r["valor_sin_decidir"] == 0 and r["ratificado_en_el_acta"] == 0
+
+    def test_lo_aceptado_en_tramite_no_es_sin_decidir(self):
+        """Un renglón sin nada por conciliar no espera ninguna decisión."""
+        contenido = _libro([{"factura": "F1", "glosa": 0, "pendiente": 0}])
+        assert ax.revisar(ax.leer_acta(contenido))["lineas_sin_decidir"] == 0
+
+    def test_la_hoja_revision_no_dice_si_a_secas_y_los_lista(self):
+        salida, _ = ax.optimizar(_acta_con_un_renglon_sin_decidir(), es_xlsm=False)
+        rev = openpyxl.load_workbook(io.BytesIO(salida))["REVISION"]
+        filas = {
+            str(f[0].value): f[1].value for f in rev.iter_rows(max_col=2) if f[0].value is not None
+        }
+        assert filas["¿Lista para firmar?"] == (
+            "LAS CIFRAS CUADRAN, PERO HAY 1 LÍNEA SIN DECIDIR: EN EL ACTA SALE COMO RATIFICADA"
+        )
+        assert filas["Líneas sin decidir"] == 1
+        assert filas["Ratificado que muestra el acta"] == 53_800
+        texto = " ".join(str(c.value) for f in rev.iter_rows() for c in f if c.value is not None)
+        assert "Ninguno: las cifras cuadran." in texto
+        assert "LÍNEAS SIN DECIDIR" in texto and "F3" in texto and "TA0801" in texto
+
+    def test_la_hoja_revision_sin_nada_pendiente_dice_si(self):
+        contenido = _libro([{"factura": "F1", "glosa": 100, "levanta": 100, "texto": "ok"}])
+        salida, _ = ax.optimizar(contenido, es_xlsm=False)
+        rev = openpyxl.load_workbook(io.BytesIO(salida))["REVISION"]
+        texto = " ".join(str(c.value) for f in rev.iter_rows() for c in f if c.value is not None)
+        assert "SÍ" in texto and "LÍNEAS SIN DECIDIR" not in texto
+        assert "Ninguno: el acta cuadra completa." in texto
+
+    @pytest.mark.parametrize(
+        "resumen, palabras",
+        [
+            ({"lista_para_firmar": False}, "NO: tiene hallazgos"),
+            (
+                {"lista_para_firmar": True, "lineas_sin_decidir": 0, "ratificado_sin_decidir": 0},
+                "SÍ",
+            ),
+            (
+                {"lista_para_firmar": True, "lineas_sin_decidir": 2, "ratificado_sin_decidir": 0},
+                "LAS CIFRAS CUADRAN, PERO HAY 2 LÍNEAS SIN DECIDIR",
+            ),
+            (
+                {"lista_para_firmar": True, "lineas_sin_decidir": 2, "ratificado_sin_decidir": 9},
+                "LAS CIFRAS CUADRAN, PERO HAY 2 LÍNEAS SIN DECIDIR: EN EL ACTA SALEN COMO RATIFICADAS",
+            ),
+        ],
+    )
+    def test_lista_para_firmar_en_palabras(self, resumen, palabras):
+        assert ax.lista_para_firmar_en_palabras(resumen) == palabras
+
+    def test_revisar_por_la_ruta_trae_la_lista(self, cliente_auditor):
+        r = _subir(
+            cliente_auditor,
+            "/conciliaciones/acta-excel/revisar",
+            _acta_con_un_renglon_sin_decidir(),
+        )
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["lineas_sin_decidir"] == 1 and d["valor_sin_decidir"] == 48_000
+        assert d["ratificado_en_el_acta"] == 53_800
+        assert [x["factura"] for x in d["sin_decidir"]] == ["F3"]
+
+    @pytest.mark.parametrize(
+        "ruta", ["/conciliaciones/acta-excel/optimizar", "/conciliaciones/acta-excel/pdf"]
+    )
+    def test_las_descargas_lo_mandan_en_la_cabecera(self, cliente_auditor, ruta):
+        r = _subir(cliente_auditor, ruta, _acta_con_un_renglon_sin_decidir())
+        assert r.status_code == 200, r.text
+        assert json.loads(r.headers["x-sin-decidir"]) == {
+            "lineas_sin_decidir": 1,
+            "valor_sin_decidir": 48_000,
+            "ratificado_sin_decidir": 48_000,
+            "ratificado_en_el_acta": 53_800,
+        }
