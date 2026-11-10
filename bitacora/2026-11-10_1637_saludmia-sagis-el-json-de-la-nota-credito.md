@@ -40,9 +40,24 @@ el Ministerio validó con el CUV: cambia un consecutivo. Dos caminos:
   procedimiento en 1 y volver a validarlo en el Ministerio, para que el CUV
   corresponda.
 
+**La prueba (10-11, más tarde): no sirvió.** Yesid subió la copia: «cargue el
+que me envio y sale asi». Sale el mismo error, ahora con «procedimientos
+consecutivo: 1, no corresponde con la secuencia registrada en el sistema».
+- La suposición de Claude era que cada lista debía arrancar en 1. Era falsa.
+- SAGIS compara con lo que tiene registrado de la factura: la numeración del
+  RIPS con que se radicó la factura HUS570980.
+- El rótulo del portal dice «(RIPS Completo)». Lo más probable es que pida el
+  RIPS de toda la factura, con su numeración original, y no solo el de la
+  nota. Sin comprobar.
+- **Lo que hace falta:** el RIPS original de la factura HUS570980, que no venía
+  en el zip. Está entre los soportes de la factura en el servidor de
+  radicación (Y:); en la bandeja sale en «Los demás soportes de la factura»,
+  con su botón para descargarlo.
+
 #### PENDIENTE
-- Que Yesid suba la copia a SAGIS y diga si la toma (prueba con una sola
-  factura).
+- Que Yesid mande el RIPS original de la factura HUS570980, para compararlo con
+  el de la nota y armar el archivo que SAGIS espera: el de la factura completa
+  sin el CUV, o el de la nota con la numeración de la factura.
 - Si la toma y pasa con más notas de SaludMía, armar el bot que renumere el
   RIPS de cada nota antes de subirlo. Está antes el camino (a) o (b), que lo
   decide Yesid.
