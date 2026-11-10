@@ -264,6 +264,11 @@ tardó 17,7 minutos y leyó 174.000 carpetas. Mandó `evidencia_radicacion_TODOS
     - el Excel trae las dos hojas nuevas.
 - **De paso:** las cajas del bloque no llevan flechas entre ellas, porque son
   grupos y no pasos.
+- **El PR:** #1108, en borrador. Yesid: «dale, cuando salga VERDE haz el PR».
+  - La batería salió VERDE sobre el commit 2b3dfe9a: pasaron 25.633 y se saltaron
+    55, en 11 minutos y 45 segundos.
+  - El CI de GitHub volvió a caer en 3 segundos, sin registro: no tiene runners.
+    Se relanzó una vez, como siempre.
 
 #### PENDIENTE
 
