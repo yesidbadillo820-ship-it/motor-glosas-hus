@@ -15,7 +15,7 @@ clara. Estas pruebas los dejan fijos:
 3. **El freno de cantidades no vio «LA ENTIDAD NO HA PROPORCIONADO PRUEBAS QUE
    CONFIRMEN ESE DESVIACIÓN»** (M125): es cargarle la prueba a la entidad (MG-01).
 4. **A la IA nadie le decía que el servicio se facturó en $ 0** (M101 y M116): el
-   aviso le salía al auditor, y el escrito discutía otra cosa (P-182).
+   aviso le salía al auditor, y el escrito discutía otra cosa (P-183).
 5. **Con varias causales, cada sección recibía como «valor total» el de la primera
    causal** (M070, M113 y M130), y el escrito quedaba NO LISTO por una cifra que
    estaba bien: la glosa abre con «VALOR FACTURADO DEL SERVICIO: $…», y esa cifra

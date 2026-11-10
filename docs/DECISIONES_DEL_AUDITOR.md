@@ -6018,7 +6018,7 @@ Claude; nada está aprobado.
   *Mientras tanto:* así, porque MG-01 ya dice «vale cuando la entidad precisa el
   cobro doble». Si Yesid dice que no, se quita esa parte de
   `_RE_COBRO_DOBLE_CONCRETO`. *(10-11-2026 · lo propuso Claude · decide Yesid)*
-- **P-182 · El servicio facturado en $ 0: ¿el escrito lo dice?** Salió en la
+- **P-183 · El servicio facturado en $ 0: ¿el escrito lo dice?** Salió en la
   tanda 2 de la batería masiva
   (`bitacora/2026-11-10_1715_tanda-2-de-la-bateria-masiva-a-medias-y-sus-arreglos.md`).
   La glosa objeta plata de un servicio que ella misma trae facturado en $ 0:

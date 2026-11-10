@@ -119,7 +119,7 @@ Para eso cada caso trae «lo_que_debe_salir». Con 500 casos no se califican tod
   - el aviso de la glosa más grande que lo facturado no salía si la glosa decía
     «valor unitario facturado» sin cifra;
   - el freno de cantidades no veía «la entidad no ha proporcionado pruebas»;
-  - a la IA no se le decía que el servicio se facturó en $ 0 (P-182);
+  - a la IA no se le decía que el servicio se facturó en $ 0 (P-183);
   - con varias causales, cada sección recibía como total el valor de la primera;
   - «Valor objetado: COP 1.660.900» se leía como $ 0.
 

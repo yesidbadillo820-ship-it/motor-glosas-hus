@@ -41,7 +41,7 @@ a las 16:51. Lo revisó Claude solo, desde el chat (G-38).
    aviso le salía al auditor, pero los dos escritos discutieron si el servicio
    estaba en el paquete, sin haber visto lo pactado, y no mencionaron el cero.
    Ahora la IA recibe el dato con las dos cifras. **Esto lo propuso Claude y falta
-   que Yesid lo confirme (P-182).**
+   que Yesid lo confirme (P-183).**
 5. **Con varias causales, cada sección recibía como «valor total» el de la primera
    causal (M113 y M130; en la tanda 1, M070).** La glosa abre con «VALOR FACTURADO
    DEL SERVICIO: $ 106.300» y después trae cada causal con su valor. Esa primera
@@ -93,7 +93,7 @@ uno por uno (17 marchas atrás), y en todos los casos falla alguna prueba.
 #### PENDIENTE
 
 - Que Yesid mande el registro del autodespliegue, para saber por qué se cortó.
-- Que Yesid confirme P-182 (el escrito dice que el servicio se facturó en $ 0) y
+- Que Yesid confirme P-183 (el escrito dice que el servicio se facturó en $ 0) y
   P-179 (el cobro doble que nombra la otra factura).
 - Volver a correr la tanda 2 completa, con este código ya en el PC y sin fusionar
   nada de otros chats mientras corre.
@@ -189,5 +189,6 @@ su escrito.
   - `tests/test_services/test_lo_que_mostro_la_tanda_2_masiva.py` (90, nuevo);
   - `tests/test_services/escritos_de_la_tanda_2.py` (nuevo): cuatro escritos de
     verdad, copiados del Excel.
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-182.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-183. (Primero se llamó P-182; otro chat tomó
+  ese número el mismo día, en el #1126, y se cambió antes de abrir el PR.)
 - `docs/BATERIA_PRUEBA_IA_MASIVA.md`: la tanda 2.

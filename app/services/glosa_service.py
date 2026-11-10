@@ -6530,7 +6530,7 @@ def dato_del_servicio_facturado_en_cero(texto_glosa: str, valor_objetado: str = 
     """El dato que recibe la IA cuando la glosa objeta plata de un servicio que
     ella misma registra facturado en $ 0, o "".
 
-    10-11-2026 (batería masiva, tanda 2, M101 y M116; lo propuso Claude, P-182).
+    10-11-2026 (batería masiva, tanda 2, M101 y M116; lo propuso Claude, P-183).
     El aviso «LA GLOSA SUPERA EL VALOR FACTURADO» ya le salía al auditor, pero a
     la IA nadie le decía ese dato, y los dos escritos discutieron si el servicio
     estaba o no en el paquete sin mencionar el cero. Es un dato de la propia
