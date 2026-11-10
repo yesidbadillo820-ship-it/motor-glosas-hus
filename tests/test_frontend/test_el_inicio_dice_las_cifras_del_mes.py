@@ -254,3 +254,38 @@ class TestElInicioLoMuestra:
             ".v2-norma-pista",
         ):
             assert clase in CSS
+
+
+class TestSiSeSaleDelInicioNoSePinta:
+    """La batería del 10-11-2026 se puso en ROJO: la prueba de «Radicar
+    facturas» entra por el Inicio y sale enseguida; cuando llegaban las cifras
+    del mes, sus cajas ya no estaban y saltaba «Cannot set properties of null
+    (setting 'innerHTML')»."""
+
+    def _correr(self, conectado: bool, falla: bool = False):
+        guion = (
+            _con("cargarCifrasDelMes")
+            + "var pintado = [];"
+            + "function pintarEmbudo(){ pintado.push('embudo'); }"
+            + "function pintarNormas(){ pintado.push('normas'); }"
+            + "function pintarCaso(){ pintado.push('caso'); }"
+            + "V2.pintarIconos = function(){}; V2.entidad = function(){ return ''; };"
+            + "V2.error = function(c){ c.innerHTML = 'error'; pintado.push('error'); };"
+            + f"var bloque = {{isConnected: {json.dumps(conectado)}}};"
+            + "var pantalla = {querySelector: function(s){ return s === '#ini-mes' ? bloque : null; }};"
+            + (
+                "function api(){ return Promise.reject(new Error('sin red')); }"
+                if falla
+                else "function api(){ return Promise.resolve({}); }"
+            )
+            + "cargarCifrasDelMes(pantalla);"
+            + "setTimeout(function(){ console.log(JSON.stringify(pintado)); }, 20);"
+        )
+        return _node(guion)
+
+    def test_si_ya_no_esta_el_inicio_no_pinta_ni_falla(self):
+        assert self._correr(conectado=False) == []
+        assert self._correr(conectado=False, falla=True) == []
+
+    def test_si_sigue_abierto_pinta_las_tres(self):
+        assert self._correr(conectado=True) == ["embudo", "normas", "caso"]

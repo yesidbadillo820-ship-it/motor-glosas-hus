@@ -186,15 +186,24 @@
   // tres; cada cifra dice de dónde sale al pasar el ratón, y lo que el motor
   // no tiene dice «sin dato» (no un cero). Ver app/services/inicio_del_mes.py.
   function cargarCifrasDelMes(cont) {
+    // Si se sale del Inicio antes de que lleguen las cifras, no se pinta nada:
+    // la pantalla nueva ya ocupó el lugar y las cajas no están («Cannot set
+    // properties of null», prueba de «Radicar facturas», 10-11-2026).
+    var bloque = cont.querySelector('#ini-mes');
+    function sigueAbierto() {
+      return !!(bloque && bloque.isConnected);
+    }
     var q = V2.entidad() ? '?entidad=' + encodeURIComponent(V2.entidad()) : '';
     api('/inicio/cifras-del-mes' + q)
       .then(function (d) {
+        if (!sigueAbierto()) return;
         pintarEmbudo(cont, d);
         pintarNormas(cont, d);
         pintarCaso(cont, d);
         V2.pintarIconos(cont);
       })
       .catch(function (e) {
+        if (!sigueAbierto()) return;
         ['#ini-embudo', '#ini-normas', '#ini-caso'].forEach(function (s) {
           V2.error(cont.querySelector(s), e, function () {
             cargarCifrasDelMes(cont);
