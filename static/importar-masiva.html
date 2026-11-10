@@ -317,7 +317,8 @@ ENTIDAD PROMOTORA DE SALUD SANITAS S.A.S|HUS0000489632|$ 32.600|CL0601|Los cargo
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `glosas_batch_${new Date().toISOString().split('T')[0]}.csv`;
+            // La fecha de Bogotá: en UTC, después de las 7 p. m. ya es mañana (10-11-2026).
+            a.download = `glosas_batch_${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}.csv`;
             a.click();
         }
 

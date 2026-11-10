@@ -8851,8 +8851,8 @@ function logout(){
 async function iniciarCapaDeVida(){
   try {
     if(!TOKEN) return;
-    // Saludo: máximo una vez por día por usuario.
-    var hoy = new Date().toISOString().slice(0,10);
+    // Saludo: máximo una vez por día por usuario (el día de Bogotá).
+    var hoy = hoyBogota();
     if(localStorage.getItem('hus_saludo_dia') !== hoy){
       try {
         var rs = await fetch('/vida/saludo', {headers: authH()});
@@ -10139,7 +10139,7 @@ function cargarCasoEjemplo(){
   // Fechas de hoy y hoy-2 días para que no salga extemporánea
   var h = new Date();
   var a2 = new Date(); a2.setDate(a2.getDate() - 2);
-  var fmt = function(d){ return d.toISOString().slice(0,10); };
+  var fmt = fechaBogota;
   if($('f-rad')) $('f-rad').value = fmt(a2);
   if($('f-rec')) $('f-rec').value = fmt(h);
   toast('Caso de ejemplo cargado','Famisanar · TA0201 · $114.900 facturado vs $90.000 reconocido. Presione «Analizar con IA» para ver la defensa.','success');
@@ -11844,9 +11844,9 @@ async function restaurarVersion(glosaId, versionId){
 }
 
 async function exportarERP(){
-  var desde = prompt('Fecha desde (YYYY-MM-DD):', new Date(Date.now()-30*86400000).toISOString().slice(0,10));
+  var desde = prompt('Fecha desde (YYYY-MM-DD):', fechaBogota(new Date(Date.now()-30*86400000)));
   if(!desde) return;
-  var hasta = prompt('Fecha hasta (YYYY-MM-DD):', new Date().toISOString().slice(0,10));
+  var hasta = prompt('Fecha hasta (YYYY-MM-DD):', hoyBogota());
   if(!hasta) return;
   try{
     showLoading();
@@ -15369,7 +15369,7 @@ async function cargarVacacionesPropias(){
     if(u.vacaciones_desde && u.vacaciones_hasta){
       var desde = u.vacaciones_desde.slice(0,10);
       var hasta = u.vacaciones_hasta.slice(0,10);
-      var hoy = new Date().toISOString().slice(0,10);
+      var hoy = hoyBogota();
       var activa = (desde <= hoy && hoy <= hasta);
       box.innerHTML =
         '<div style="background:'+(activa ? 'rgba(245,158,11,.10)' : 'rgba(3,105,161,.08)')+
@@ -27240,7 +27240,7 @@ var OBJ = { resultado: null, entidades: [] };
 async function objCargar(){
   var sel = document.getElementById('obj-entidad');
   var fecha = document.getElementById('obj-fecha');
-  if(fecha && !fecha.value) fecha.value = new Date().toISOString().slice(0,10);
+  if(fecha && !fecha.value) fecha.value = hoyBogota();  // la del cargue (G-01)
   if(!sel || OBJ.entidades.length) return;
   try{
     var r = await fetch('/objeciones-dgh/entidades', {headers: authH()});
@@ -27340,11 +27340,35 @@ function objChip(texto, color){
 
 var OBJ_COLOR = {'ALTA':'var(--c-green)','MEDIA':'var(--c-amber)','BAJA':'var(--c-red)','SIN CRUCE':'var(--c-red)'};
 
+// 10-11-2026: decía siempre «los que no cruzaron van con la celda del servicio
+// vacía», y varios bots ya la completan con un servicio de la misma factura
+// (DGH-06). Ahora cuenta las que de verdad van vacías (la columna «Sin código»
+// de la tabla por factura) y las que se completaron (las «COMPLETADO» de
+// «Para revisar»).
+function objLoQueFaltaDelServicio(d){
+  var vacias = (d.por_factura || []).reduce(function(s, f){ return s + (Number(f.sin_codigo) || 0); }, 0);
+  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO/.test(f.aviso || ''); }).length;
+  var partes = ['El archivo lleva los ' + d.objeciones + ' renglones.'];
+  if(vacias){
+    partes.push('<b style="color:var(--c-red)">' + vacias + (vacias === 1 ? ' va' : ' van')
+      + ' sin el código del servicio (SLNSERPRO)</b>: el DGH devuelve el archivo así; '
+      + (vacias === 1 ? 'complételo' : 'complételos') + ' antes de subirlo.');
+  }
+  if(completadas){
+    partes.push(completadas + (completadas === 1 ? ' se completó' : ' se completaron')
+      + ' con un servicio de la misma factura: ' + (completadas === 1 ? 'confírmelo.' : 'confírmelos.'));
+  }
+  if(vacias || completadas) partes.push('Están en «Para revisar» y en la hoja REVISAR del respaldo.');
+  else partes.push('Todos llevan su servicio.');
+  return '<div class="obj-falta-servicio" style="font-size:.72rem;color:var(--text3);margin-top:.5rem">'
+    + partes.join(' ') + '</div>';
+}
+
 function objPintar(d){
   var caja = document.getElementById('obj-resultado');
 
   var reglas = d.reglas_ok
-    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código inventado, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
+    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código del servicio inventado ni vacío, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
     : '<div style="font-size:.8rem;color:var(--c-red)"><b>Reglas incumplidas:</b><br>' + d.fallas_reglas.map(objEsc).join('<br>') + '</div>';
 
   // 06-10-2026: el servidor ya calculaba estos avisos (doble glosa, glosa por
@@ -27377,8 +27401,7 @@ function objPintar(d){
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
     + '</div>'
-    + '<div style="font-size:.72rem;color:var(--text3);margin-top:.5rem">El archivo lleva los ' + d.objeciones
-    +   ' renglones: los que no cruzaron van con la celda del servicio vacía para completarlos a mano.</div>'
+    + objLoQueFaltaDelServicio(d)
     + '</div>';
 
   // Lo que hay que mirar antes de subir
@@ -29728,7 +29751,7 @@ async function exportXLSX(){
     var blob=await r.blob();
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download='historial_glosas_hus_'+new Date().toISOString().slice(0,10)+'.xlsx';
+    a.download='historial_glosas_hus_'+hoyBogota()+'.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);}, 2000);
     hideLoading();
@@ -29774,7 +29797,7 @@ async function exportarFormatoDGH(){
     var blob = await r.blob();
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'glosas_dgh_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.xlsx';
+    a.download = 'glosas_dgh_' + hoyBogota().replace(/-/g,'') + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     hideLoading();
@@ -29812,6 +29835,18 @@ function histFechaBogota(v){
   var d = new Date(s);
   if(isNaN(d.getTime())) return String(v).substring(0, 10);
   return d.toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+
+// Una fecha en hora de Bogotá (AAAA-MM-DD). `toISOString()` da el día en UTC,
+// que después de las 7 p. m. ya es mañana: Objeciones DGH proponía esa fecha
+// para el cargue, y el saludo del día, las vacaciones, el caso de ejemplo y el
+// nombre de los archivos que se bajan cambiaban de día antes de tiempo
+// (10-11-2026).
+function fechaBogota(d){
+  return (d || new Date()).toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+function hoyBogota(){
+  return fechaBogota(new Date());
 }
 
 // Quita todos los filtros de Historial, también los de arriba (búsqueda, EPS y
@@ -29939,7 +29974,7 @@ function exportCSV(){
   });
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
-  a.download='glosas_hus_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.download='glosas_hus_'+hoyBogota()+'.csv';
   a.click();
   toast('CSV exportado','Archivo descargado','success');
 }
@@ -35850,9 +35885,8 @@ function _spotComandos(query){
       sub:'Descarga las glosas creadas este mes (max 100)',
       run:async function(){
         cerrarSpotlight();
-        var hoy = new Date();
-        var desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0,10);
-        var hasta = hoy.toISOString().slice(0,10);
+        var hasta = hoyBogota();
+        var desde = hasta.slice(0, 8) + '01';  // el 1.º del mes, en Bogotá
         toast('Buscando glosas', desde+' → '+hasta, 'info');
         try {
           var r = await fetch('/glosas/historial-paginado?fecha_desde='+desde+'&fecha_hasta='+hasta+'&per_page=100', {headers:authH()});

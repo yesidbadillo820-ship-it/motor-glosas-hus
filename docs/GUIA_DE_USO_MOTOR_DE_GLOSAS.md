@@ -637,12 +637,16 @@ todos los roles.
 2. **2. Servicios facturados del DGH:** suba el export con la factura y los servicios.
    **Sin él no hay cruce.**
 3. **Entidad:** déjela en «Reconocerla sola» o escójala.
-4. **Fecha de la objeción.**
+4. **Fecha de la objeción.** Propone la de hoy, que es la del cargue.
 5. Oprima **Armar el archivo**. El botón se activa cuando están los archivos.
 6. Salen **dos archivos**:
    - **OBJECIONES_ENTIDAD_FECHA.xlsx**, el que se sube a DGH, con 16 columnas;
    - **CRUCE_ENTIDAD_FECHA.xlsx**, el respaldo, con la hoja **REVISAR**. Ahí queda lo
      que no cruzó, lo de confianza baja o media y lo que tiene alerta.
+7. Debajo de los botones dice cuántos renglones van **sin el código del servicio** y
+   cuántos se completaron con un servicio de la misma factura. Los dos están en
+   «Para revisar». Los que van sin código hay que completarlos antes de subir el
+   archivo.
 
 **Las reglas fijas del área, que el motor aplica y comprueba en cada archivo:**
 
@@ -650,7 +654,7 @@ todos los roles.
 |---|---|
 | **CTNCENCOS vacía** | Siempre, sin excepción. |
 | **CROTIPOBJ por factura** | 0 si la factura es solo administrativa, 1 si es solo médica (CL) y 2 si es mixta. |
-| **SLNSERPRO: nada inventado y ninguna celda vacía** | El código sale de la fuente; en el ADRES, del código SOAT que nombra la glosa. Lo que no cruza se completa con un servicio de esa misma factura y queda marcado en REVISAR. |
+| **SLNSERPRO: nada inventado y ninguna celda vacía** | El código sale de la fuente; en el ADRES, del código SOAT que nombra la glosa. Lo que no cruza se completa con un servicio de esa misma factura y queda marcado en REVISAR, en las entidades cuyo bot ya lo hace (DGH-06). Si una celda queda vacía, el resumen lo dice en rojo, con sus facturas: el DGH devuelve el archivo así. |
 | **El código de glosa, limpio** | Por ejemplo, `TA0801`. |
 | **El 100 % de los renglones** | No se borran filas ni se cambian valores. Tampoco se toca lo que el auditor ya llenó. |
 

@@ -710,7 +710,11 @@ class TestProcesar:
         r = svc.procesar([pdf], _dgh(), fecha="2026-09-04")
         assert r.objeciones == 1  # el renglón NO se borra
         assert r.pendientes == 1  # pero queda en REVISAR
-        assert r.reglas_ok
+        # Ningún código inventado; la celda queda vacía y la revisión lo dice
+        # (DGH-06: el DGH devuelve el archivo así), desde el 10-11-2026.
+        assert not r.reglas_ok
+        assert len(r.fallas_reglas) == 1, r.fallas_reglas
+        assert r.fallas_reglas[0].startswith("SLNSERPRO: 1 renglón(es) sin el código")
 
     def test_adres_de_punta_a_punta(self):
         """El ADRES tiene motor propio (SOAT↔CUPS, topes, lotes de 300)."""
@@ -1010,10 +1014,22 @@ class TestCasosBorde:
             svc.procesar(_famisanar(), _dgh(), fecha="04-09-2026")
 
     def test_sin_fecha_usa_hoy(self):
-        from datetime import date
+        from app.core.tz import ahora_bogota
 
         r = svc.procesar(_famisanar(), _dgh())
-        assert r.fecha == date.today().strftime("%Y-%m-%d")
+        assert r.fecha == ahora_bogota().strftime("%Y-%m-%d")
+
+    def test_sin_fecha_es_hoy_en_bogota_tambien_de_noche(self, monkeypatch):
+        """A las 8:30 p. m. de Bogotá ya es mañana en UTC (10-11-2026)."""
+        from datetime import datetime, timezone
+
+        from app.core.tz import TZ_BOGOTA
+
+        noche = datetime(2026, 11, 11, 1, 30, tzinfo=timezone.utc).astimezone(TZ_BOGOTA)
+        monkeypatch.setattr(svc, "ahora_bogota", lambda: noche)
+        r = svc.procesar(_famisanar(), _dgh())
+        assert r.fecha == "2026-11-10"
+        assert r.nombre_objeciones == "OBJECIONES_FAMISANAR_10112026.xlsx"
 
     def test_factura_glosada_que_no_esta_en_el_dgh(self):
         """No se inventa el código: el renglón sale igual, con la celda vacía."""
@@ -1026,6 +1042,23 @@ class TestCasosBorde:
         assert r.objeciones == 1
         assert r.confianza["SIN CRUCE"] == 1
         assert "no está en el export del DGH" in r.revisar[0]["aviso"]
+
+    def test_sin_codigo_en_el_texto_ni_factura_en_el_dgh_la_revision_lo_dice(self):
+        """El caso de la prueba en vivo del 10-11-2026: la celda del servicio queda
+        vacía (no se inventa) y la pantalla decía «✓ Reglas verificadas». El DGH
+        devuelve el archivo así (DGH-06): ahora es una regla incumplida."""
+        entidad = _excel(
+            "CONSOLIDADO",
+            ["NRO_FACTURA", "CODIGO_DEVOLUCION", "VALOR DEVOLUCION", "OBSERVACION"],
+            [["HUS0000999999", "SO0101", 25000, "AUD EXTRA - FALTA SOPORTE (ficticio)"]],
+        )
+        r = svc.procesar(entidad, _dgh(), fecha="2026-09-04")
+        assert r.objeciones == 1  # el renglón no se borra
+        assert r.por_factura[0]["sin_codigo"] == 1
+        assert not r.reglas_ok
+        (falla,) = r.fallas_reglas
+        assert falla.startswith("SLNSERPRO: 1 renglón(es) sin el código del servicio")
+        assert "HUS0000999999" in falla
 
 
 # ─── Un Excel que el bot no reconoce no apaga el motor ──────────────────────

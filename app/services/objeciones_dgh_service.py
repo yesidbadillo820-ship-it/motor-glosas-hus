@@ -51,6 +51,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+from app.core.tz import ahora_bogota
 from app.utils.salida_de_bot import mensaje_de_salida
 
 _TOOLS = Path(__file__).resolve().parent.parent.parent / "tools"
@@ -426,7 +427,7 @@ def detectar_entidad(datos: bytes) -> Entidad:
         leidos = ", ".join(sorted(cabecera)[:8])
         raise ErrorObjeciones(
             "No reconozco de qué entidad es este archivo. Encabezados leídos: "
-            f"{leidos}. Elegí la entidad a mano si el formato cambió."
+            f"{leidos}. Escoja la entidad a mano si el formato cambió."
         )
     return entidad
 
@@ -448,7 +449,9 @@ def _fecha(valor: str | date | datetime | None) -> datetime:
         return datetime(valor.year, valor.month, valor.day)
     texto = (valor or "").strip()
     if not texto:
-        hoy = date.today()
+        # Hoy en Bogotá: es la fecha del cargue (G-01). La del servidor en UTC ya
+        # es mañana después de las 7 p. m. (10-11-2026).
+        hoy = ahora_bogota().date()
         return datetime(hoy.year, hoy.month, hoy.day)
     try:
         return datetime.strptime(texto, "%Y-%m-%d")
@@ -521,7 +524,7 @@ def _uno(rutas: list[Path]) -> Path:
     """El único archivo esperado; si vienen varios se avisa en vez de ignorarlos."""
     if len(rutas) > 1:
         raise ValueError(
-            f"Esta entidad manda un solo Excel por lote. Subiste {len(rutas)} archivos: dejá uno."
+            f"Esta entidad manda un solo Excel por lote. Subió {len(rutas)} archivos: deje uno."
         )
     return rutas[0]
 
@@ -731,7 +734,7 @@ def _filas_adres(
     if len(rutas) > 2:
         raise ValueError(
             "Para el ADRES se suben uno o dos archivos: el Excel de glosas y, "
-            f"si lo tenés, el homologador CUPS↔SOAT. Subiste {len(rutas)}."
+            f"si lo tiene, el homologador CUPS↔SOAT. Subió {len(rutas)}."
         )
 
     filas_adres = bot.leer_adres(glosas)

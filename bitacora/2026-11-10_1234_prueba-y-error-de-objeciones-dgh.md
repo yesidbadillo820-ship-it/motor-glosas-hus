@@ -94,15 +94,66 @@ abajo: el primero deja pasar un archivo que DGH devuelve.
 - Lo armado se guarda media hora en la memoria del motor. Si el autodespliegue lo
   reinicia en medio, hay que volver a armarlo. Es menor: tarda menos de un segundo.
 
+#### Arreglado el mismo día
+
+Yesid: «dale, arregle los cuatro y lo del paciente».
+
+1. **La celda del servicio vacía es una regla incumplida.**
+   - La revisión de las reglas (`verificar_reglas`, la que usan la pantalla y los 15
+     bots de consola) cuenta ahora los renglones sin SLNSERPRO.
+   - En la pantalla sale en rojo, con sus facturas: «SLNSERPRO: 1 renglón(es) sin el
+     código del servicio (facturas …). El DGH devuelve el archivo con esa celda vacía:
+     complételos con la hoja REVISAR del respaldo antes de subirlo».
+   - Solo revisa: no completa nada ni cambia ningún bot. El renglón sigue en el
+     archivo (el 100 % de los renglones). Completar la celda en cada bot sigue la
+     regla de DGH-06: con su próximo lote real.
+   - Por la consola cambia el aviso. El bot del ADRES devuelve error solo si queda
+     una celda vacía, lo que pasa con `--dejar-vacias` (por defecto las completa).
+2. **La fecha que propone es la de Bogotá**, también de noche: a las 8:30 p. m. del
+   10-11 propone el 10-11. Si la fecha llega vacía, el motor pone también la de
+   Bogotá, y no la del servidor.
+3. **La frase de abajo de los botones dice lo que de verdad pasó.** En la prueba de
+   FAMISANAR: «El archivo lleva los 5 renglones. 1 va sin el código del servicio
+   (SLNSERPRO): el DGH devuelve el archivo así; complételo antes de subirlo. 2 se
+   completaron con un servicio de la misma factura: confírmelos. Están en «Para
+   revisar» y en la hoja REVISAR del respaldo». Si todos llevan su servicio, lo dice.
+4. **Los mensajes hablan de «usted».** Eran cuatro, no tres: «Escoja la entidad a
+   mano», «vuelva a subir los archivos», «si lo tiene… Subió» y «Subió N archivos:
+   deje uno».
+- **Comprobado en vivo**, con los mismos archivos ficticios: las dos pruebas salen
+  ahora con la regla incumplida en rojo y la frase con sus números, y a las 8:30
+  p. m. propone el 10-11.
+- **La guía** (3.8) dice ahora qué hace la pantalla con la celda vacía y qué dice
+  debajo de los botones.
+
+**De paso, lo que no cuadra:** otros seis sitios de la página vieja toman la fecha
+de hoy en UTC, y después de las 7 p. m. ponen la de mañana:
+- el nombre de tres archivos que se bajan: el XLSX de Historial, el Formato DGH y el
+  CSV;
+- la fecha «hasta» que propone la exportación al ERP;
+- las vacaciones propias;
+- la «capa de vida».
+
+No los toqué: no eran parte del pedido. Se arreglan con la misma función
+(`hoyBogota`).
+
+**Arreglados después.** Yesid: «dale, arregle los seis y siga con Radicar
+respuestas».
+- Eran diez, no seis. Al buscar con más cuidado salieron tres más del mismo defecto:
+  - la fecha «desde» de la exportación al ERP;
+  - el caso de ejemplo de Analizar, que ponía la recepción en mañana;
+  - el nombre del archivo de la importación masiva.
+- El décimo es el «desde» de «Exportar glosas del mes», en el buscador rápido. Ese
+  daba bien en Bogotá, pero se armaba igual de frágil.
+- Ahora todos usan la fecha de Bogotá: `fechaBogota` y `hoyBogota`. La importación
+  masiva es otra página y lleva la misma cuenta escrita en su sitio.
+- La fecha y hora de Pre-auditoría ya estaba bien hecha: no se tocó.
+- Una prueba nueva revisa que ninguna página del motor vuelva a tomar el día en UTC.
+
 #### PENDIENTE
 
-- **Para Yesid:** si se arreglan:
-  - la revisión de reglas que no ve la celda del servicio vacía, con la frase de
-    abajo de los botones;
-  - la fecha que propone después de las 7 p. m.;
-  - los tres mensajes en «vos».
-- Sigue pendiente lo de Analizar: que no le borre el paciente a la glosa guardada
-  (`bitacora/2026-11-10_1150_prueba-y-error-de-analizar-glosa.md`).
+- **En el PC, con el próximo lote real de una entidad que todavía deja la celda vacía**
+  (el Dispensario, por ejemplo): el resumen debe salir en rojo con esas facturas.
 
 #### LO QUE SIGUE
 
@@ -111,7 +162,33 @@ abajo: el primero deja pasar un archivo que DGH devuelve.
 
 #### CHANGELOG
 
-- Sin cambios de código: es una evaluación.
+- **La evaluación** no cambió código. **Los arreglos del mismo día:**
+  - `tools/_cruce_dgh.py`: `verificar_reglas` tiene la regla 5 (ningún SLNSERPRO
+    vacío). Una celda con solo espacios cuenta como vacía y no como código inventado.
+  - `app/services/objeciones_dgh_service.py`: sin fecha, la de Bogotá
+    (`ahora_bogota`); los mensajes en «usted».
+  - `app/api/routers/objeciones_dgh.py`: el mensaje del resultado vencido.
+  - `static/index.html`:
+    - `hoyBogota`, nueva;
+    - `objCargar` la usa;
+    - `objLoQueFaltaDelServicio`, nueva;
+    - el texto de «Reglas verificadas».
+  - **Pruebas:**
+    - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_objeciones.py`, nueva;
+    - `tests/test_tools/test_cruce_dgh.py`: la celda vacía es regla incumplida (antes
+      la prueba decía que no);
+    - `tests/test_services/test_objeciones_dgh_service.py`: la factura que no está
+      en el DGH, la fecha de noche y la de EMSSANAR;
+    - `tests/test_services/test_lo_que_no_es_objecion_no_entra_en_silencio.py`: sus
+      renglones de prueba llevan su servicio.
+  - **Documentos:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.8).
+- **Las otras fechas, después:**
+  - `static/index.html`: `fechaBogota`, nueva. La usan el saludo del día
+    (`iniciarCapaDeVida`), el caso de ejemplo (`cargarCasoEjemplo`), `exportarERP`,
+    `cargarVacacionesPropias`, `exportXLSX`, `exportarFormatoDGH`, el CSV y
+    «Exportar glosas del mes» (`_spotComandos`).
+  - `static/importar-masiva.html`: el nombre del CSV.
+  - **Prueba nueva:** `tests/test_frontend/test_la_fecha_de_hoy_es_la_de_bogota.py`.
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el repositorio:
   `objeciones/armar_archivos.py` (los archivos ficticios), `probar_objeciones.js` y
   los archivos que bajaron.

@@ -243,7 +243,8 @@ class TestLosAvisos:
 
 class TestLaRegla4TodoRenglonConSuFactura:
     def _renglon(self, factura):
-        return {"factura": factura, "slnserpro": "", "ctncencos": "", "crotipobj": 0,
+        # Con su servicio: la celda vacía es otra regla (DGH-06, desde el 10-11-2026).
+        return {"factura": factura, "slnserpro": "890201", "ctncencos": "", "crotipobj": 0,
                 "codigo_glosa": "TA0201"}  # fmt: skip
 
     def test_un_renglon_de_total_incumple(self):
