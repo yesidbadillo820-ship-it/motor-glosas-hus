@@ -198,27 +198,111 @@ sí, y con muchos oficios se pone lenta.
 - Una observación con signos (<, &, comillas) sale tal cual en la pantalla y en el
   PDF.
 
+#### Arreglado el mismo día
+
+Yesid: «dale, arregle los nueve y siga con Radicar facturas nuevas».
+
+1. **La caja 2 ya no recibe el reporte de Radicación.**
+   - Contesta «Ese archivo es el reporte de Radicación de Cuentas: va en la caja 1…
+     No se cambió nada». Tampoco recibe un Excel que solo traiga la columna de la
+     factura, y dice qué encabezados trae.
+   - El Formato F.E. sigue entrando, con las variantes de sus títulos.
+   - **Si ya había pasado en el PC, «Fuentes» lo avisa** a coordinación y a
+     administración (lo propuso Claude):
+     - cuántas facturas figuran con factura electrónica sin CUFE y sin fecha de
+       correo, con qué archivo entraron, quién lo subió y cuándo;
+     - las que trajo el consolidado histórico no cuentan: entraron así a propósito;
+     - el motor solo avisa, no quita nada.
+2. **La «Fecha factura» sale con su día:** 01/10/2026 y 03/11/2026.
+3. **Las tarjetas de arriba se actualizan solas** después de subir una fuente,
+   registrar un oficio, cargar o quitar un envío y auditar.
+4. **Una sola regla para «COMPLETADO».** El oficio que se quedó sin facturas sale
+   completado en la pestaña, en Estadísticas y en las tarjetas. En la copia:
+   «Vencidos 0 · Completados 2» en los tres sitios.
+5. **El semáforo cuenta los festivos (PA-02).**
+   - El oficio del viernes 30 de octubre ya no sale vencido el jueves 5.
+   - El que llegue este jueves 12 tiene límite el miércoles 18.
+6. **Auditar en fila ya no pierde clics.**
+   - La lista de oficios lee solo los de la página: con 1.500 oficios pasó de 1,7 s
+     a 0,02 s, y a 0,06 s filtrando por el semáforo.
+   - Lo guardado no espera a las listas. Se auditaron tres facturas seguidas y las
+     tres quedaron guardadas, cada una en 0,1 s.
+   - Las estadísticas pasaron de 1,35 s a 0,32 s con 36.000 facturas, con las
+     mismas cifras.
+   - **De paso:** la lista de facturas del oficio se queda donde iba. Antes volvía
+     arriba después de cada factura (se comprobó en un oficio de 24).
+7. **«Exportar Excel» avisa y tarda menos.**
+   - El botón dice «Armando el Excel… puede tardar» y queda apagado mientras tanto.
+   - Con 36.000 facturas pasó de 75 s a 28 s.
+   - El libro sale igual: se comparó con el de antes, celda por celda.
+8. **Cada Excel baja con su nombre y la fecha:**
+   «CONSOLIDADO_PRE_AUDITORIA_10-11-2026.xlsx» e
+   «informe-preauditoria-20261110-1801.xlsx».
+9. **Menores:**
+   - **La fecha de recibido de un día futuro no entra:** «La fecha de recibido
+     (15/03/2027) es futura: revise el día, el mes y el año».
+   - **«Dejar pendiente» sale apagado** en la factura que ya salió en un oficio de
+     devolución, también para administración, y dice cómo se deshace. El aviso del
+     motor dice en cuál oficio salió.
+   - **Los textos:** sin «(id 1)»; «1 factura»; «Suba» y «Debe»; «Formato
+     Facturación Electrónica» en los avisos; la tarjeta se llama «Sin enviar por
+     Facturación».
+   - **En el PDF,** «F_FACTURA» sale en un solo renglón.
+   - **En el Excel del consolidado,** la fecha de lo que guarda la página sale en
+     hora de Colombia. Lo que trajo la importación del consolidado histórico no se
+     tocó: esa guardó la fecha del Excel tal cual, y pasarla a hora de Colombia le
+     quitaba un día.
+
+- **Comprobado en vivo en la copia:** el recorrido completo otra vez, sin errores
+  en la página, y las mediciones con el volumen ficticio.
+- **Lo que no se pudo comprobar:** con los reportes reales del DGH. Si la caja 2
+  llegara a rechazar un Formato F.E. bueno, el aviso dice qué encabezados trae el
+  archivo, y con eso se ajusta.
+
 #### PENDIENTE
 
-- Que Yesid diga cuáles se arreglan.
-- **En el PC:**
-  - mirar las dos cifras de «Fuentes» y el nombre del último archivo (punto 1);
-  - con los datos reales, cuánto tardan la pestaña «Oficios y envíos» y «Exportar
-    Excel» (puntos 6 y 7);
+- **En el PC, cuando esté fusionado:**
+  - abrir «Fuentes» como coordinación o administración: si sale el aviso amarillo,
+    mandar la pantalla al chat antes de seguir radicando esas facturas;
+  - subir el Formato F.E. real y ver que entra;
+  - con los datos reales, cuánto tardan «Oficios y envíos» y «Exportar Excel»;
   - una factura del ADRES, que en la copia no se pudo probar.
+- **Que Yesid confirme lo que propuso Claude** (está al lado de PA-02): el aviso de
+  «Fuentes», la regla de «COMPLETADO» y la fecha futura.
 
 #### LO QUE SIGUE
 
-- Los arreglos, si Yesid dice «dale».
 - El siguiente botón del menú: **Radicar facturas nuevas** (5 · Facturas nuevas).
 
 #### CHANGELOG
 
-- La evaluación no cambió código.
+- **El motor:**
+  - `app/services/preauditoria_service.py`: `_es_habil` con los festivos;
+    `parsear_excel_dgreport` pide una columna propia del Formato F.E.;
+    `fe_sin_soporte`; `oficio_completado`, `conteos_por_oficio`,
+    `oficios_con_historia` y `semaforos_de_oficios`; los dos avisos de «Dejar
+    pendiente».
+  - `app/api/routers/preauditoria.py`: la lista de oficios pagina en la base; las
+    estadísticas en una consulta; `/fuentes/resumen` trae `dgreport_sin_soporte`;
+    la fecha futura y el aviso del oficio repetido.
+  - `app/services/preauditoria_excel.py`: el formato de cada columna se arma una
+    vez (`_vestir`) y la hora de Colombia (`_hora_de_colombia`, `_del_proceso`).
+  - `app/services/oficio_devolucion_pdf.py`: `ANCHO_F_FACTURA_CM`.
+- **La pantalla** (`static/preauditoria.html`): `fDia`, `refrescarArriba`,
+  `pedirTurno` y `esMiTurno`, `auditar`, `abrirOficio`, `descargarExcel`,
+  `nombreDeLaDescarga`, `puedeRevertir`, `avisoFeSinSoporte` y los textos.
+- **Pruebas nuevas (93):**
+  - `tests/test_api/test_lo_que_salio_en_la_prueba_de_preauditoria.py` (45);
+  - `tests/test_services/test_lo_que_salio_en_la_prueba_de_preauditoria_excel.py`
+    (11);
+  - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_preauditoria.py` (37).
+- **Documentos:** la guía (3.9), `docs/PREAUDITORIA_DOCUMENTACION_TECNICA.md` y el
+  registro (PA-02).
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el
   repositorio:
   - `preaud/armar_fuentes.py`, los dos reportes ficticios;
-  - `preaud/probar_preaud.js`, el recorrido, y `resultado.json`, lo que contestó;
-  - `preaud/sembrar_volumen.py`, `medir_volumen.js` y `medir_export.js`, las
-    mediciones con volumen;
+  - `preaud/probar_preaud.js`, el recorrido, y `resultado.json`, lo que contestó
+    (en `preaud/despues/`, el de después de los arreglos);
+  - `preaud/sembrar_volumen.py`, `medir_volumen.js`, `medir_export.js`,
+    `ver_scroll.js` y `comparar_excel.py`, las mediciones con volumen;
   - las capturas y los tres PDF de los oficios de devolución.

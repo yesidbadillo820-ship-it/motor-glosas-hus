@@ -39,6 +39,10 @@ RECIBE_NOMBRE = "ANGELICA LORENA POVEDA"
 RECIBE_CARGO = "Coordinadora de Facturacion - Encargada"
 RECIBE_EMPRESA = "Administracion en Salud CTA - ESE Hospital Universitario de Santander"
 
+# Ancho de la columna F_FACTURA, en centímetros (por qué mide esto: ver la
+# tabla de anchos en `generar_pdf_oficio_devolucion`).
+ANCHO_F_FACTURA_CM = 1.95
+
 TITULO = "ENTREGA DE NO ACEPTACIONES PARA CORRECCION POR PARTE DE FACTURACION HUS"
 SUBTITULO = "OBSERVACIONES DE PREAUDITORÍA PARA SUBSANACIÓN"
 
@@ -341,28 +345,30 @@ def generar_pdf_oficio_devolucion(
             "",
         ]
     )
-    # OJO: la suma de estas 9 (todas menos MOTIVO) da lo mismo que sumaban
-    # las 8 columnas de antes de agregar AUDITOR (18,8cm) — así MOTIVO (el
-    # resto del ancho) quedó igual que antes. Desde el 21-10-2026 ese ancho ya
-    # no decide si el PDF se puede armar (una factura más alta que la hoja
-    # sigue en la siguiente, ver `tabla_pdf_entre_hojas.py`): solo cuántas hojas
-    # ocupa una observación larga. Los anchos de las
-    # demás se calcularon con `stringWidth` (Helvetica 7.5pt) sobre los
-    # valores reales más largos que se ven en producción — no a ojo—, para
-    # que códigos como `radicadevoluciones` (el más largo de los reales, ver
-    # `usuarios`) no se partan a media palabra.
+    # Desde el 21-10-2026 el ancho de MOTIVO (el resto de la hoja) ya no decide
+    # si el PDF se puede armar (una factura más alta que la hoja sigue en la
+    # siguiente, ver `tabla_pdf_entre_hojas.py`): solo cuántas hojas ocupa una
+    # observación larga. Los anchos de las demás se calcularon con
+    # `stringWidth` (Helvetica 7.5pt) sobre los valores reales más largos que
+    # se ven en producción — no a ojo—, para que códigos como
+    # `radicadevoluciones` (el más largo de los reales, ver `usuarios`) no se
+    # partan a media palabra.
+    #
+    # F_FACTURA: su título en negrita mide 45 pt y la columna de 1,75 cm le
+    # dejaba 41,6: salía partido en dos renglones, «F_FACTUR» y «A» (prueba
+    # del 10-11-2026). Con 1,95 cm cabe; esos 2 mm salen de MOTIVO.
     anchos = [
         0.8 * cm,  # No.
         1.3 * cm,  # ENVIO
         2.5 * cm,  # FACTURA
-        1.75 * cm,  # F_FACTURA
+        ANCHO_F_FACTURA_CM * cm,  # F_FACTURA
         2.0 * cm,  # VALOR
         1.75 * cm,  # NIT
         3.0 * cm,  # ENTIDAD
         2.85 * cm,  # OFICIO
         2.85 * cm,  # AUDITOR
-        ancho_util - (0.8 + 1.3 + 2.5 + 1.75 + 2.0 + 1.75 + 3.0 + 2.85 + 2.85) * cm,  # MOTIVO
     ]
+    anchos.append(ancho_util - sum(anchos))  # MOTIVO
     # Una factura más alta que la hoja sigue en la siguiente, en vez de tumbar
     # el PDF (LayoutError) o de obligar a recortar; las demás no se parten
     # (21-10-2026, ver `tabla_pdf_entre_hojas.py`).

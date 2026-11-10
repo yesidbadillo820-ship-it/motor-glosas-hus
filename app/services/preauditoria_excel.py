@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from copy import copy
 from datetime import date, datetime
 from io import BytesIO
 from typing import Optional
@@ -30,7 +31,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from sqlalchemy.orm import Session
 
-from app.core.tz import TZ_BOGOTA
+from app.core.tz import TZ_BOGOTA, a_utc
 from app.models.db import (
     DgReportRecord,
     EnvioCargadoRecord,
@@ -44,6 +45,7 @@ from app.core.logging_utils import logger
 from app.services.egreso_rips_service import NOTA_SIN_MEMORIA, egresos_de
 from app.services.plazo_envio_facturacion import dictamen_envio
 from app.services.plazo_radicacion import dictamen_plazo
+from app.services.preauditoria_service import MARCA_IMPORTACION_HISTORICA
 
 FUENTE = "Arial"
 AZUL = "1F3864"
@@ -178,6 +180,46 @@ def _fecha(v) -> Optional[datetime]:
     return v if isinstance(v, date) else None
 
 
+def _hora_de_colombia(v) -> Optional[datetime]:
+    """Una hora que guardó la PÁGINA, en hora de Colombia.
+
+    La página guarda en UTC cuándo se recibió el oficio y cuándo se escribió
+    el envío, y en la base del PC (SQLite) esas horas vuelven sin zona. `_fecha`
+    las dejaba tal cual: 5 horas adelantadas. La celda solo muestra el día, así
+    que lo registrado después de las 7:00 p. m. salía con la fecha del día
+    siguiente (prueba del 10-11-2026).
+
+    OJO: NO sirve para lo que trajo la importación del consolidado histórico,
+    que guardó la fecha del Excel tal cual, sin zona: pasarla por aquí le
+    quitaría un día. Para eso está `_del_proceso`.
+    """
+    if isinstance(v, datetime):
+        return a_utc(v).astimezone(TZ_BOGOTA).replace(tzinfo=None)
+    return v if isinstance(v, date) else None
+
+
+def _del_proceso(v, historico: bool) -> Optional[datetime]:
+    """La fecha de algo que pasó en el proceso, según quién la guardó."""
+    return _fecha(v) if historico else _hora_de_colombia(v)
+
+
+def _vestir(celda, moldes: dict, clave, como) -> None:
+    """Le pone a la celda su formato: el de cada `clave` se arma UNA sola vez.
+
+    `como(celda)` la viste como siempre (letra, alineación, relleno, formato
+    de número). La primera celda de cada `clave` pasa por ahí; las demás copian
+    el resultado. Antes cada celda armaba su propia letra y su alineación: con
+    36.000 facturas eran un millón de celdas y «Exportar Excel» tardaba 75 s,
+    casi todo en eso (medido el 10-11-2026). El libro sale igual.
+    """
+    molde = moldes.get(clave)
+    if molde is None:
+        como(celda)
+        moldes[clave] = copy(celda._style)
+    else:
+        celda._style = copy(molde)
+
+
 def _texto(v) -> str:
     return (str(v).strip() if v is not None else "") or ""
 
@@ -252,10 +294,13 @@ def _reunir(db: Session) -> list[dict]:
         .order_by(FacturaEventoRecord.creado_en, FacturaEventoRecord.id)
         .all()
     ):
+        # Lo de la importación histórica trae la fecha del Excel, sin zona; lo
+        # que guardó la página va en UTC (ver `_hora_de_colombia`).
+        cuando = _del_proceso(ev.creado_en, ev.creado_por == MARCA_IMPORTACION_HISTORICA)
         if ev.tipo_evento == "ESCRITA" and ev.factura not in escribio:
-            escribio[ev.factura] = (_texto(ev.auditor), _fecha(ev.creado_en))
+            escribio[ev.factura] = (_texto(ev.auditor), cuando)
         if ev.tipo_evento in decision:
-            audito[ev.factura] = (_texto(ev.auditor), _fecha(ev.creado_en), ev.tipo_evento)
+            audito[ev.factura] = (_texto(ev.auditor), cuando, ev.tipo_evento)
             if ev.motivo or ev.observaciones:
                 motivo[ev.factura] = _texto(ev.motivo) or _texto(ev.observaciones)
     consecutivos = {d.id: d.consecutivo for d in db.query(OficioDevolucionRecord).all()}
@@ -267,7 +312,12 @@ def _reunir(db: Session) -> list[dict]:
     for envio, oficio_id in db.query(EnvioCargadoRecord.envio, EnvioCargadoRecord.oficio_id):
         if envio and oficio_id is not None:
             oficios_de_envio.setdefault(envio, set()).add(oficio_id)
-    radicados = {o.id: _texto(o.numero_radicado) for o in db.query(OficioRecepcionRecord).all()}
+    oficios = db.query(OficioRecepcionRecord).all()
+    radicados = {o.id: _texto(o.numero_radicado) for o in oficios}
+    # El recibido de una factura es el de su oficio. Los oficios que registró
+    # la página lo guardan en UTC; los de la importación histórica, no. Si la
+    # factura no está en ningún oficio, la fecha se deja como viene.
+    de_la_pagina = {o.id for o in oficios if o.creado_por != MARCA_IMPORTACION_HISTORICA}
 
     datos = []
     for f, rad, dg in filas:
@@ -291,13 +341,14 @@ def _reunir(db: Session) -> list[dict]:
         # genera la factura hasta que le llega a Pre-auditoría. Se cuenta con
         # el f_recibido CANÓNICO (del oficio que la trajo), nunca el de la
         # fuente de Radicación — son fechas de dos hitos distintos.
-        envio_fact = dictamen_envio(rad.f_factura if rad else None, f_recibido=f.f_recibido)
+        recibido = _del_proceso(f.f_recibido, f.oficio_actual_id not in de_la_pagina)
+        envio_fact = dictamen_envio(rad.f_factura if rad else None, f_recibido=recibido)
         datos.append(
             {
                 "envio": envio,
                 "oficio": _texto(f.oficio_fhus),
                 "factura": f.factura,
-                "f_recibido": _fecha(f.f_recibido) or _fecha(rad.f_recibido if rad else None),
+                "f_recibido": recibido or _fecha(rad.f_recibido if rad else None),
                 "f_factura": _fecha(rad.f_factura if rad else None),
                 "entidad": _texto(rad.entidad if rad else ""),
                 "nit": _texto(rad.nit if rad else ""),
@@ -314,7 +365,7 @@ def _reunir(db: Session) -> list[dict]:
                 "escribio": esc[0],
                 "f_escribio": esc[1],
                 "audito": _texto(f.auditor) or aud[0],
-                "f_audito": _fecha(f.fecha_auditoria) or aud[1],
+                "f_audito": _hora_de_colombia(f.fecha_auditoria) or aud[1],
                 "oficio_devolucion": consecutivos.get(f.oficio_devolucion_id, ""),
                 "plazo_dias": plazo["dias_habiles"],
                 "plazo_vencida": plazo["vencida"],
@@ -393,6 +444,7 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
     ]
     _encabezado(fa, 4, [c[0] for c in cols], [c[1] for c in cols])
     color = {"DEVUELTA": ROJO, "RADICAR": VERDE, "PENDIENTE": AMBAR}
+    moldes: dict = {}
     for n, d in enumerate(datos):
         f = 5 + n
         valores = [
@@ -426,24 +478,41 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         ]
         for j, v in enumerate(valores, 1):
             c = fa.cell(f, j, v)
-            c.font = Font(name=FUENTE, size=9, bold=(j == 11))
-            c.alignment = Alignment(vertical="top", wrap_text=(j in (6, 12, 13, 14, 24, 25)))
-            if j == 8:
-                c.number_format = '"$"#,##0'
-            if j in (4, 5, 19):
-                c.number_format = "DD/MM/YYYY"
-            if j in (15, 16, 17, 22, 26):
-                c.alignment = Alignment(horizontal="center", vertical="top")
+
+            def como(c, j=j, v=v, d=d):
+                c.font = Font(name=FUENTE, size=9, bold=(j == 11))
+                c.alignment = Alignment(vertical="top", wrap_text=(j in (6, 12, 13, 14, 24, 25)))
+                if j == 8:
+                    c.number_format = '"$"#,##0'
+                if j in (4, 5, 19):
+                    c.number_format = "DD/MM/YYYY"
+                if j in (15, 16, 17, 22, 26):
+                    c.alignment = Alignment(horizontal="center", vertical="top")
+                if j == 11:
+                    c.fill = PatternFill("solid", fgColor=color.get(v, GRIS))
+                if j == 23 and d["plazo_vencida"]:
+                    c.fill = PatternFill("solid", fgColor=ROJO)
+                    c.font = Font(name=FUENTE, size=9, bold=True)
+                if j == 25 and v:
+                    c.fill = PatternFill("solid", fgColor=AMBAR)
+                if j == 27 and d["envio_fact_vencido"]:
+                    c.fill = PatternFill("solid", fgColor=ROJO)
+                    c.font = Font(name=FUENTE, size=9, bold=True)
+
+            # De qué depende el formato además de la columna: el color del
+            # resultado, si está vencida, si la celda trae algo. Y si el valor
+            # es una fecha, porque a esas la librería les pone su formato al escribirlas.
             if j == 11:
-                c.fill = PatternFill("solid", fgColor=color.get(v, GRIS))
-            if j == 23 and d["plazo_vencida"]:
-                c.fill = PatternFill("solid", fgColor=ROJO)
-                c.font = Font(name=FUENTE, size=9, bold=True)
-            if j == 25 and v:
-                c.fill = PatternFill("solid", fgColor=AMBAR)
-            if j == 27 and d["envio_fact_vencido"]:
-                c.fill = PatternFill("solid", fgColor=ROJO)
-                c.font = Font(name=FUENTE, size=9, bold=True)
+                variante = color.get(v, GRIS)
+            elif j == 23:
+                variante = bool(d["plazo_vencida"])
+            elif j == 25:
+                variante = bool(v)
+            elif j == 27:
+                variante = bool(d["envio_fact_vencido"])
+            else:
+                variante = None
+            _vestir(c, moldes, (j, variante, isinstance(v, (datetime, date))), como)
         fa.row_dimensions[f].height = 28
     ult = 4 + len(datos)
     fa.freeze_panes = "D5"
@@ -706,6 +775,7 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         ],
         [32, 20, 10, 17, 28, 14, 66, 22, 20],
     )
+    moldes_dd: dict = {}
     for n, d in enumerate(
         sorted(devueltas, key=lambda x: (x["causa"], x["entidad"], x["factura"]))
     ):
@@ -725,10 +795,14 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
             1,
         ):
             c = dd.cell(f, j, v)
-            c.font = Font(name=FUENTE, size=9)
-            c.alignment = Alignment(vertical="top", wrap_text=(j in (1, 5, 7)))
-            if j == 6:
-                c.number_format = '"$"#,##0'
+
+            def como_devuelta(c, j=j):
+                c.font = Font(name=FUENTE, size=9)
+                c.alignment = Alignment(vertical="top", wrap_text=(j in (1, 5, 7)))
+                if j == 6:
+                    c.number_format = '"$"#,##0'
+
+            _vestir(c, moldes_dd, j, como_devuelta)
         dd.row_dimensions[f].height = 30
     dd.freeze_panes = "A5"
     if devueltas:

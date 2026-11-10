@@ -698,12 +698,20 @@ todos; la usa el equipo de pre-auditoría.
 
 | Elemento | Qué hace |
 |---|---|
-| **Las tarjetas** | Facturas en la pre-auditoría, pendientes de auditar, listas para radicar, devueltas y sin radicar por facturación. |
-| **El semáforo de los oficios** | Cuenta 3 días hábiles: verde, amarillo, rojo, vencidos y completados. |
+| **Las tarjetas** | Facturas en la pre-auditoría, pendientes de auditar, listas para radicar, devueltas y sin enviar por Facturación. Se actualizan solas después de subir una fuente, cargar un envío o auditar una factura. |
+| **El semáforo de los oficios** | Cuenta 3 días hábiles desde el día siguiente al recibo, sin sábados, domingos ni festivos: verde, amarillo, rojo, vencidos y completados. Un oficio queda completado cuando no le queda nada pendiente. |
 | **Las pestañas** | **Fuentes**, **Oficios y envíos**, **Consolidado**, **Oficios de devolución** y **Estadísticas**. |
-| **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. |
-| **Facturas que Facturación aún no ha enviado** | Las que pasaron los 12 días hábiles sin llegar a la pre-auditoría. |
+| **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. Cada caja recibe solo su reporte: si se sube el otro, lo dice y no cambia nada. |
+| **Facturas que Facturación aún no ha enviado** | Las que ya se generaron y no han llegado a ningún oficio. En rojo, las que pasaron los 12 días hábiles. |
+| **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. |
+| **Dejar pendiente** | Deshace una auditoría. Si la factura ya salió en un oficio de devolución, coordinación o administración elimina primero ese oficio en la pestaña **Oficios de devolución**. |
 | **Cerrar sesión** | Sale de la cuenta. |
+
+**Si en Fuentes sale un aviso amarillo** de facturas «con factura electrónica» que
+entraron sin CUFE y sin fecha de correo (solo lo ven coordinación y administración):
+puede ser que alguna vez se haya subido en la caja 2 un archivo que no era el Formato
+Facturación Electrónica. El aviso dice con qué archivo entraron, quién lo subió y
+cuándo. Antes de seguir radicando esas facturas, mande la pantalla al chat.
 
 ### 3.10 Importar recepción
 

@@ -3292,7 +3292,7 @@ preguntarle a los PDF (MP-09).
 
   Cómo se construyó va en la bitácora del frente.
 
-### 5.9 Pre-auditoría SINAC: oficio de devolución
+### 5.9 Pre-auditoría SINAC: oficio de devolución y semáforo
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
   mostró la factura auditada con cinco observaciones separadas con «//» y el
@@ -3307,6 +3307,29 @@ preguntarle a los PDF (MP-09).
     - solo se recorta una factura cuyas observaciones juntas pasan de 20.000
       letras (unas once hojas, medido con texto en mayúsculas), y el oficio lo
       dice.
+
+- **PA-02 · El semáforo de los 3 días hábiles cuenta los festivos.** En la
+  prueba y error de la Pre-auditoría (10-11-2026) salió que el plazo para
+  auditar un oficio solo se saltaba sábados y domingos: un oficio recibido el
+  viernes 30-10 salía VENCIDO el jueves 5-11, que con el festivo del lunes 2
+  era su tercer día hábil. Se le preguntó aparte, porque cambia cómo se cuenta
+  el plazo, y contestó: «dale, arregle los nueve». → *Sin preguntar:* los 3
+  días hábiles se cuentan sin sábados, domingos ni festivos, con el mismo
+  calendario del resto del motor. *(10-11-2026 · chat de ese día;
+  `app/services/preauditoria_service.py`, `_es_habil`;
+  `bitacora/2026-11-10_1724_prueba-y-error-de-pre-auditoria.md`)*
+  - **Lo propuso Claude** (van con los nueve arreglos; falta que lo confirme):
+    - la caja 2 de «Fuentes» solo recibe un Excel que traiga la fecha del
+      correo o el CUFE. Si llega el reporte de Radicación, lo dice y no cambia
+      nada;
+    - si ya hay facturas «con factura electrónica» que entraron sin CUFE y sin
+      fecha de correo, «Fuentes» se lo avisa a coordinación y a administración.
+      El motor solo avisa: no las quita. Las del consolidado histórico no
+      cuentan;
+    - un oficio que se quedó sin facturas porque todas siguieron su camino
+      cuenta como COMPLETADO en la pestaña, en las estadísticas y en las
+      tarjetas;
+    - la fecha de recibido de un oficio no puede ser de un día futuro.
 
 ### 5.10 Página nueva (`/v2`)
 
