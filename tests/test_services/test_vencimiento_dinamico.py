@@ -272,3 +272,69 @@ def test_hoy_con_hora_cuenta_igual_que_hoy_sin_hora():
         base, date(2026, 11, 6)
     )
     assert dias_restantes_hoy(datetime(2026, 11, 6, 8, 0), datetime(2026, 11, 6, 17, 0)) == 15
+
+
+class TestLaFechaDelPlazo:
+    """10-11-2026, prueba en vivo de «Radicación y plazos». La columna «Vence»
+    mostraba el VENCE guardado de Cartera: vacío en 5.868 de 6.070 glosas, y
+    donde lo había podía contradecir a «Días» («Vence 02/11/2026» junto a
+    «Vencida hace 3»). `fecha_limite` es la fecha de la misma cuenta de los
+    días: el último día hábil del plazo."""
+
+    def test_es_el_dia_en_que_quedan_cero(self):
+        from app.services.vencimiento_dinamico import fecha_limite
+
+        base = date(2026, 9, 1)  # martes; septiembre de 2026 no tiene festivos
+        assert fecha_limite(base) == date(2026, 9, 22)
+        assert dias_restantes_hoy(base, hoy=fecha_limite(base)) == 0
+
+    def test_salta_el_festivo_como_la_cuenta_de_los_dias(self):
+        """El caso de la prueba: recibida el 14-10-2026, con el festivo del 2
+        de noviembre en medio. El plazo va hasta el 5 de noviembre, y el 10 de
+        noviembre lleva 3 días hábiles vencida."""
+        from app.services.glosa_service import FERIADOS_CO
+        from app.services.vencimiento_dinamico import fecha_limite
+
+        if "2026-11-02" not in FERIADOS_CO:
+            pytest.skip("FERIADOS_CO no trae el 2 de noviembre de 2026")
+        base = date(2026, 10, 14)
+        assert fecha_limite(base) == date(2026, 11, 5)
+        assert dias_restantes_hoy(base, hoy=date(2026, 11, 10)) == -3
+
+    def test_cuadra_con_los_dias_para_cualquier_fecha(self):
+        """La propiedad que no puede fallar: en la fecha del plazo quedan 0
+        días; el día hábil anterior, 1; el día siguiente, menos de 0 o el fin
+        de semana (que no consume)."""
+        from app.services.vencimiento_dinamico import fecha_limite
+
+        base = date(2026, 1, 1)
+        for k in range(0, 365, 3):
+            b = base + timedelta(days=k)
+            limite = fecha_limite(b)
+            assert limite > b
+            assert limite.weekday() < 5, "el plazo termina en un día hábil"
+            assert dias_restantes_hoy(b, hoy=limite) == 0, b
+            assert dias_restantes_hoy(b, hoy=limite - timedelta(days=1)) >= 1, b
+            # Pasado el plazo, a lo sumo 4 días después (puente con festivo), ya está vencida.
+            assert dias_restantes_hoy(b, hoy=limite + timedelta(days=4)) < 0, b
+
+    def test_acepta_fecha_con_hora_y_sin_fecha_no_inventa(self):
+        from app.services.vencimiento_dinamico import fecha_limite
+
+        assert fecha_limite(datetime(2026, 9, 1, 15, 30)) == date(2026, 9, 22)
+        assert fecha_limite(None) is None
+        assert fecha_limite("2026-09-01") is None, "un texto no es una fecha: no se adivina"
+
+    def test_de_la_glosa_manda_la_recepcion_y_sin_ella_la_radicacion(self):
+        from app.services.vencimiento_dinamico import fecha_limite_de
+
+        con_las_dos = SimpleNamespace(
+            fecha_recepcion=datetime(2026, 9, 1), fecha_radicacion_factura=datetime(2026, 8, 3)
+        )
+        solo_radicacion = SimpleNamespace(
+            fecha_recepcion=None, fecha_radicacion_factura=datetime(2026, 9, 1)
+        )
+        sin_fechas = SimpleNamespace(fecha_recepcion=None, fecha_radicacion_factura=None)
+        assert fecha_limite_de(con_las_dos) == date(2026, 9, 22)
+        assert fecha_limite_de(solo_radicacion) == date(2026, 9, 22)
+        assert fecha_limite_de(sin_fechas) is None

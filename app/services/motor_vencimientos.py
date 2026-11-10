@@ -44,6 +44,7 @@ pantalla a que el sistema crea que avisó y no haya avisado a nadie.
 from __future__ import annotations
 
 import os
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Iterable, Optional
@@ -63,6 +64,11 @@ ESTADOS_CERRADOS = {
     "ARCHIVADA",
     "RESUELTA",
     "PARCIALMENTE_ACEPTADA",
+    # 10-11-2026 (prueba en vivo de «Radicación y plazos»): una glosa anulada
+    # no compite contra el reloj. «Mi día» y el informe de gestión ya la daban
+    # por cerrada; aquí faltaba, y habría salido como vencida para siempre en
+    # Vencimientos, en el Inicio y en los correos de aviso.
+    "ANULADA",
 }
 
 
@@ -188,7 +194,16 @@ class GlosaEnRiesgo:
 
     def como_dict(self) -> dict:
         g = self.glosa
-        venc = getattr(g, "fecha_vencimiento", None)
+        # El VENCE que guardó la recepción (el del libro de Cartera): se sigue
+        # mostrando como dato (PN-23), pero la fecha de la tabla es la del
+        # plazo que cuenta el motor, la misma de `dias_restantes`.
+        cartera = getattr(g, "fecha_vencimiento", None)
+        try:
+            from app.services.vencimiento_dinamico import fecha_limite_de
+
+            limite = fecha_limite_de(g)
+        except Exception:  # noqa: BLE001 — sin cálculo vivo, queda el guardado
+            limite = None
         return {
             "id": self.id,
             "factura": getattr(g, "factura", None),
@@ -200,7 +215,14 @@ class GlosaEnRiesgo:
             "responsable": self.responsable or None,
             "gestor": (getattr(g, "gestor_nombre", "") or "").strip() or None,
             "estado": (getattr(g, "estado", "") or "").strip() or None,
-            "fecha_vencimiento": venc.isoformat() if venc else None,
+            # Hasta cuándo hay plazo. Sin fecha de recepción ni de radicación,
+            # el plazo se cuenta con lo guardado, y la fecha es la de Cartera.
+            "fecha_vencimiento": limite.isoformat()
+            if limite
+            else (cartera.isoformat() if cartera else None),
+            "vence_cartera": cartera.date().isoformat()
+            if hasattr(cartera, "date")
+            else (cartera.isoformat() if cartera else None),
             # El nombre del paciente NO viaja acá: este mismo diccionario
             # alimenta los correos, que se reenvían (Ley 1581/2012).
         }
@@ -238,9 +260,22 @@ class ResumenVencimientos:
                 continue
         return total
 
+    @property
+    def por_estado(self) -> dict[str, int]:
+        """Cuántas de las que están en riesgo hay en cada estado, de más a
+        menos. Para que la pantalla diga qué cuenta: aquí corren también las
+        respondidas sin radicar y las ratificadas, que el Inicio no cuenta
+        como «abiertas» (prueba en vivo del 10-11-2026: 6.070 contra 5.497)."""
+        cuenta = Counter(
+            (str(getattr(g.glosa, "estado", "") or "").strip().upper() or "SIN ESTADO")
+            for g in self.en_riesgo
+        )
+        return dict(cuenta.most_common())
+
     def como_dict(self) -> dict:
         return {
             "conteos": self.conteos,
+            "por_estado": self.por_estado,
             "total_en_riesgo": len(self.en_riesgo),
             "valor_en_riesgo": round(self.valor_en_riesgo),
             "sin_plazo": self.sin_plazo,
