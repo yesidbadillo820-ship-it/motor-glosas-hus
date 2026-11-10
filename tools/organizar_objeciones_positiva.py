@@ -22,6 +22,9 @@ CÓMO VIENE LA NOTIFICACIÓN (lote del 24-10-2026, la HUS575460):
   - Un renglón puede quedar partido entre dos páginas. El rótulo queda en uno
     solo de los pedazos: el pedazo sin rótulo se junta con el del otro lado
     del salto.
+  - La factura, el radicado, la fecha y los totales se buscan en la carta,
+    nunca dentro de un dato del cuadro: una observación que diga «Valor total
+    glosado: $1» no es la notificación.
   El bot comprueba cada notificación contra ella misma: los registros van del
   1 al último sin saltos, cada uno trae sus cuatro datos y todos suman el
   «Valor total glosado». Si algo no cuadra al peso, se para: no se leyó bien y
@@ -38,12 +41,17 @@ LO QUE HACE CON CADA REGISTRO:
    factura y nombra cada servicio con un código y un nombre. Tres caminos, del
    más firme al menos:
    a. **El código que nombra POSITIVA está en la factura.** Es el del DGH
-      (FMQ0163-1, 53560-5, 890701) o el mismo escrito distinto: el CUPS sin
-      la H del hospital (129A02 = 129A02H) o el CUM con ceros de más
-      (00029523-05 = 29523-5). Va ése, aunque POSITIVA escriba el nombre
+      (FMQ0163-1, 53560-5, 890701); o el mismo escrito distinto: sin la H
+      del hospital (869501 = 869501H) o el CUM con ceros de más (00029523-05
+      = 29523-5); o el CUPS que el export le pone a un código propio del
+      hospital (129A02 es el del 129A02H, y 39202 el del 5DS002, los derechos
+      de sala). Va ése, aunque POSITIVA escriba el nombre
       genérico y el DGH el comercial (ENOXAPARINA SODICA contra HEPARINA DE
       BAJO PESO MOLECULAR ENOXAPARINA). En el lote del 24-10 fueron 225 de
-      283.
+      283. Si ese código lo tienen dos servicios de la factura (el CUPS
+      903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL en la
+      HUS0000573099), entre ésos deciden el nombre y el valor, y el renglón
+      va a REVISAR.
    b. **El código no está en la factura** (M19275 para la glucometría, que el
       DGH tiene como 903883H; 931000 por 931001). Se busca por el nombre y el
       valor con el motor común (`_cruce_dgh`), y el aviso del lote dice qué
@@ -301,7 +309,13 @@ def leer_notificacion(ruta: Path) -> list[dict]:
     pymupdf = _exigir_pymupdf()
     paginas: list[list[dict]] = []
     corte: float | None = None
-    with pymupdf.open(str(ruta)) as doc:
+    if not ruta.is_file():
+        raise ValueError(f"No existe el archivo: {ruta}")
+    try:
+        doc = pymupdf.open(str(ruta))
+    except Exception as exc:  # pymupdf tiene sus propios errores, no ValueError
+        raise ValueError(f"{ruta.name} no se pudo abrir: no es un PDF, o está dañado.") from exc
+    with doc:
         for n, pagina in enumerate(doc, start=1):
             bandas = _bandas_de_pagina(pagina, n, corte)
             if bandas:
@@ -314,9 +328,11 @@ def leer_notificacion(ruta: Path) -> list[dict]:
     radicado, fecha = "", None
     for banda in _juntar_partidas(paginas):
         todo = " | ".join(banda["todo"])
-        if registro is None:
-            # La carta: por fuera de los cuadros, para que un «Fecha:» escrito
-            # en una observación no pase por la de la notificación.
+        campo = _rotulo(banda)
+        if campo in ("", "registro"):
+            # La carta, y lo que el PDF pinta arriba del primer cuadro. Nunca
+            # dentro de un dato del registro: una observación que diga «Valor
+            # total glosado: $1» o «Número factura: HUS…» no es la notificación.
             m = _RE_RADICADO.search(todo)
             if m:
                 radicado = m.group(1)
@@ -326,27 +342,27 @@ def leer_notificacion(ruta: Path) -> list[dict]:
                     fecha = _dt.datetime(int(m.group(3)), int(m.group(2)), int(m.group(1)))
                 except ValueError:
                     fecha = None
-        m = _RE_FACTURA.search(todo)
-        if m:
-            actual = {
-                "factura": factura_larga(m.group(1).replace(" ", "")),
-                "radicado": radicado,
-                "fecha": fecha,
-                "archivo": ruta.name,
-                "registros": [],
-            }
-            notificaciones.append(actual)
-            registro = None
+            m = _RE_FACTURA.search(todo)
+            if m:
+                actual = {
+                    "factura": factura_larga(m.group(1).replace(" ", "")),
+                    "radicado": radicado,
+                    "fecha": fecha,
+                    "archivo": ruta.name,
+                    "registros": [],
+                }
+                notificaciones.append(actual)
+                registro = None
+            if actual is not None:
+                m = _RE_TOTAL_FACTURA.search(todo)
+                if m:
+                    actual["valor_factura"] = a_entero(m.group(1))
+                m = _RE_TOTAL_GLOSADO.search(todo)
+                if m:
+                    actual["total_glosado"] = a_entero(m.group(1))
         if actual is None:
             continue
-        m = _RE_TOTAL_FACTURA.search(todo)
-        if m:
-            actual["valor_factura"] = a_entero(m.group(1))
-        m = _RE_TOTAL_GLOSADO.search(todo)
-        if m:
-            actual["total_glosado"] = a_entero(m.group(1))
 
-        campo = _rotulo(banda)
         if campo == "registro":
             m = _RE_REGISTRO.search(todo)
             registro = {"n": int(m.group(1)) if m else 0, "pagina": banda["pagina"]}
@@ -472,10 +488,17 @@ def fecha_del_lote(notificaciones: list[dict]) -> _dt.datetime | None:
 
 MOTIVO_CODIGO = "es el código que nombra POSITIVA"
 MOTIVO_CODIGO_ESCRITO = "es el código que nombra POSITIVA, escrito distinto ({positiva} = {dgh})"
+MOTIVO_CODIGO_CUPS = "POSITIVA nombra el {positiva}, que en el export del DGH es el CUPS del {dgh}"
+MOTIVO_CODIGO_MEDICAMENTO = (
+    "POSITIVA nombra el {positiva}, que en el export del DGH es el código de medicamento del {dgh}"
+)
 AVISO_OTRO_CODIGO = (
     "POSITIVA lo nombra con el código {positiva}, que la factura no tiene en DGH: confirmar"
 )
 AVISO_SIN_CODIGO_SERVICIO = "POSITIVA no nombra el código del servicio: confirmar"
+AVISO_VARIOS = (
+    "el código {positiva} lo tienen varios servicios de esta factura ({cuales}): confirmar cuál"
+)
 AVISO_COMPLETADO = "lo completó el bot con un servicio de esta factura ({porque}): confirmar"
 AVISO_SIN_CODIGO = "el registro no trae el código de glosa: DGH lo rechaza así"
 AVISO_SIN_FACTURA = "la factura no está en el export del DGH: SLNSERPRO vacío, DGH lo rechaza"
@@ -504,27 +527,49 @@ def _linea_del_codigo(mismas: list[LineaDgh], valor: int) -> LineaDgh:
 
 def _por_el_codigo(o: dict, lineas: list[LineaDgh]) -> Cruce | None:
     """El cruce cuando el código que nombra POSITIVA está en la factura, o
-    `None`. Si ese código le sirve a dos servicios distintos del DGH, entre
-    esos dos decide el motor común, por el nombre y el valor."""
+    `None`.
+
+    Ese código puede servirles a dos servicios distintos del DGH: en la
+    HUS0000573099 el «CALCIO ARTERIAL» (19177G) tiene el mismo CUPS, 903603,
+    que el «CALCIO AUTOMATIZADO». Entre esos decide el motor común, por el
+    nombre y el valor, y el renglón va siempre a REVISAR: el código solo no
+    dice cuál de los dos es.
+    """
     codigo = codigo_positiva(o["cod_positiva"])
     variantes = variantes_codigo(codigo)
     mismas = [x for x in lineas if variantes and variantes & x.codigos]
     if not mismas:
         return None
-    if len({x.codigo for x in mismas}) > 1:
+    codigos = sorted({str(x.codigo) for x in mismas})
+    if len(codigos) > 1:
         cruce = resolver_servicio(
             mismas, codigo=codigo, descripcion=o["servicio"], valor=o["valor"]
         )
-        return cruce if cruce.linea is not None else None
+        if cruce.linea is None:
+            # Ninguno se le parece más: de todos modos es uno de ésos.
+            elegido, _ = _completar(o, mismas)
+            elegido.usos += 1
+            cruce = Cruce(elegido, "BAJA", cruce.motivos, cruce.puntaje)
+        varios = AVISO_VARIOS.format(positiva=o["cod_positiva"], cuales=" y ".join(codigos))
+        cruce.aviso = "; ".join(a for a in (cruce.aviso, varios) if a)
+        return cruce
     linea = _linea_del_codigo(mismas, o["valor"])
     linea.usos += 1
-    literal = _texto(o["cod_positiva"]).upper() == str(linea.codigo).upper()
-    motivo = (
-        MOTIVO_CODIGO
-        if literal
-        else MOTIVO_CODIGO_ESCRITO.format(positiva=o["cod_positiva"], dgh=linea.codigo)
-    )
-    return Cruce(linea, "ALTA", motivo, 9.0)
+    return Cruce(linea, "ALTA", _motivo_del_codigo(o["cod_positiva"], variantes, linea), 9.0)
+
+
+def _motivo_del_codigo(nombrado: str, variantes: set[str], linea: LineaDgh) -> str:
+    """Por qué ese renglón del DGH es el del código que nombró POSITIVA: es el
+    mismo, es el mismo escrito distinto (869501 = 869501H, 00029523-05 =
+    29523-5), o es el CUPS que el export le pone a un código propio del
+    hospital (39202 es el CUPS del 5DS002, los derechos de sala)."""
+    if _texto(nombrado).upper() == str(linea.codigo).upper():
+        return MOTIVO_CODIGO
+    if variantes & variantes_codigo(linea.codigo):
+        return MOTIVO_CODIGO_ESCRITO.format(positiva=nombrado, dgh=linea.codigo)
+    if variantes & variantes_codigo(linea.cod_med):
+        return MOTIVO_CODIGO_MEDICAMENTO.format(positiva=nombrado, dgh=linea.codigo)
+    return MOTIVO_CODIGO_CUPS.format(positiva=nombrado, dgh=linea.codigo)
 
 
 def _completar(o: dict, lineas: list[LineaDgh]) -> tuple[LineaDgh, str]:
