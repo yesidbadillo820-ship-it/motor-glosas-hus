@@ -187,23 +187,37 @@ mandarle a SaludMía la prueba A con la foto del error. También, si alguna
 respuesta de SaludMía ya pasó en SAGIS, mandar ese JSON, que serviría de
 plantilla.
 
+**Los tipos de soporte (10-11, más tarde).** Yesid les puso tipo a los
+soportes («NOTA DEBITO PDF» al HUS570980.pdf y «NC TOTAL» a la nota) y volvió a
+cargar la A: el mismo error de la suma. Tampoco era eso. Dos cosas que no
+cuadran, para que él las revise:
+- el HUS570980.pdf es el trámite de objeción, no una nota débito;
+- la nota es de $21.754 sobre $638.214: es parcial, no «NC TOTAL».
+
+**La carta para SaludMía (10-11, noche).** Ocho intentos y la suma sigue sin
+cuadrar. Claude armó la carta para la mesa de ayuda de SAGIS, en Word con el
+membrete de SINAC (habilidad oficios-sinac).
+- Lleva la tabla de las líneas 5, 6 y 8 con lo aceptado ($21.754) y el mensaje
+  exacto del portal.
+- Pide tres cosas: qué suma el validador; un JSON de ejemplo que haya pasado;
+  y cómo no perder el término del 12-11.
+- Anexo: la prueba A. La carta no se guarda en el repositorio porque el anexo
+  lleva datos del paciente; quedó en la carpeta de trabajo del chat.
+- Faltan, entre corchetes: quién firma, su cargo y la ciudad de SaludMía.
+
 #### PENDIENTE
-- **Antes del 12-11:** la respuesta de SaludMía (o su instructivo) sobre el JSON
-  de «Respuesta Glosa». Con eso, el archivo de la HUS570980 y la regla de
-  SaludMía para el bot:
-  - la numeración de «Cuentas Médica», una sola lista por usuario;
-  - tipo NC;
-  - el valor que queda en cada servicio glosado.
-  - Si pasa una, anotar la regla en `docs/DECISIONES_DEL_AUDITOR.md`, con su
-    frase, y armar el bot que renumere el RIPS de la nota.
-  - Si ninguna pasa: el RIPS de «Rips Radicados».
-- Antes de «Enviar», que lo aceptado siga en $21.754.
-- Si lo toma: anotar la regla para SaludMía, porque en la respuesta de glosa va
-  el RIPS completo de la factura y no el de la nota. Se anota con la frase de
-  Yesid en `docs/DECISIONES_DEL_AUDITOR.md`. Si pasa con más facturas, que el
-  bot de soportes lo deje listo en el paquete.
-- La copia renumerada que se le mandó primero no sirve. Los caminos (a) y (b)
-  de arriba ya no aplican.
+- **Antes del 12-11-2026:** mandar la carta y conseguir la respuesta de
+  SaludMía (o su instructivo, o un JSON que haya pasado).
+- Con esa respuesta:
+  - armar el JSON correcto de la HUS570980;
+  - anotar la regla en `docs/DECISIONES_DEL_AUDITOR.md` (OT-13), con la frase
+    de Yesid;
+  - si se repite con más facturas, el bot que arma el RIPS de la nota para
+    SAGIS.
+- Antes de «Enviar»:
+  - volver a cargar los dos PDF de soportes, que «Actualizar» borra;
+  - revisar los tipos de soporte;
+  - comprobar que lo aceptado siga en $21.754.
 
 #### LO QUE SIGUE
-- La respuesta de Yesid sobre la prueba con el RIPS de la factura.
+- Lo que conteste SaludMía.
