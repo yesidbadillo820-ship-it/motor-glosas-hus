@@ -149,9 +149,24 @@ dos PDF cargados. La pantalla no era el problema: es el archivo.
     consultas, procedimientos), tipo NC, con los mismos tres valores. Total
     $616.460: $638.214 − $21.754.
 
+**C y D (10-11, más tarde).** Yesid: «nada pasa». Mandó la misma foto del error
+de la suma; se entiende que C y D dieron el mismo error, falta que lo confirme.
+- Ya se probaron tres valores: lo aceptado (A), lo que queda (C) y la factura
+  completa con lo que queda (D). Con ninguno cuadra la suma.
+- Claude dejó de adivinar. Quedó una última prueba con evidencia: el botón
+  «Actualizar» dice «Haga [clic] para actualizar el proceso». Puede que lo
+  aceptado en pantalla no esté guardado hasta oprimirlo, y que SAGIS compare
+  contra cero.
+- Si no pasa, preguntarle a SaludMía (mesa de ayuda de SAGIS), con el mensaje
+  exacto:
+  - qué valor lleva cada servicio (aceptado, el que queda o el completo);
+  - si va solo con lo glosado o con la factura completa;
+  - si tienen instructivo de ese cargue.
+
 #### PENDIENTE
-- Que Yesid suba la C y, si choca, la D, y diga cuál pasa. Con eso queda la
-  regla de SaludMía para el bot:
+- Que Yesid oprima «Actualizar» y suba otra vez la A (y si no, la C). Si
+  ninguna pasa, la respuesta de SaludMía o su instructivo. Con la que pase queda
+  la regla de SaludMía para el bot:
   - la numeración de «Cuentas Médica», una sola lista por usuario;
   - tipo NC;
   - el valor que queda en cada servicio glosado.
