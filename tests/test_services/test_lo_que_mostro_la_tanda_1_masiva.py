@@ -58,6 +58,10 @@ class TestLaRespuestaDeClaudeSeLeeEntera:
         }
         assert texto_de_la_respuesta(data) == "PRIMERO. SEGUNDO."
 
+    def test_un_bloque_sin_tipo_con_texto_cuenta(self):
+        """Las pruebas viejas (y algún intermediario) no dicen el tipo."""
+        assert texto_de_la_respuesta({"content": [{"text": "respuesta"}]}) == "respuesta"
+
     @pytest.mark.parametrize(
         "data",
         [
