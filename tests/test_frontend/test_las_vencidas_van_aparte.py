@@ -91,3 +91,23 @@ def test_el_numero_rojo_dice_lo_que_vence_pronto_y_las_vencidas_van_en_el_aviso(
     assert "pv.vencidas" in cuerpo and "' ya vencidas'" in cuerpo
     assert "boton.title =" in cuerpo and "pv.umbral_dias || 3" in cuerpo
     assert "vencidas + (vencidas === 1 ? ' vencida' : ' vencidas') : n" not in cuerpo
+
+
+def test_inicio_dice_vencida_hace_y_no_cero_dias(tmp_path):
+    """10-11-2026: en «Lo que vence primero» de Inicio toda vencida decía «0
+    días», aunque se hubiera vencido hace meses (PN-23). Ahora dice lo mismo que
+    la bandeja."""
+    funcion = _funcion(INICIO, "function plazo(dias, umbral) {")
+    vencida, ayer, hoy, uno, cinco, sin = _correr(
+        funcion + "\nfunction conUmbral(d) { return plazo(d, 3); }",
+        "conUmbral",
+        [-120, -1, 0, 1, 5, None],
+        tmp_path,
+    )
+    assert ">Vencida hace 120 días<" in vencida and "v2-plazo-rojo" in vencida
+    assert ">Vencida hace 1 día<" in ayer
+    assert ">Vence hoy<" in hoy and "v2-plazo-rojo" in hoy
+    assert ">1 día<" in uno and "v2-plazo-ambar" in uno
+    assert ">5 días<" in cinco and "v2-plazo-azul" in cinco
+    assert ">Sin fecha<" in sin
+    assert ">0 días<" not in "".join([vencida, ayer, hoy])

@@ -12,12 +12,12 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_coordinador_o_admin, get_usuario_actual
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.models.db import UsuarioRecord
 from app.services import uso_pantallas
 
@@ -43,15 +43,29 @@ class UsoDePantallas(BaseModel):
     por_pantalla: List[UsoDeUnaPantalla]
 
 
+def _volcar_aparte() -> None:
+    """La tanda se escribe después de contestar, con su propia sesión."""
+    db = SessionLocal()
+    try:
+        uso_pantallas.volcar(db)
+    finally:
+        db.close()
+
+
 @router.post("/pantalla", status_code=204)
 def contar_pantalla(
     datos: PantallaAbierta,
-    db: Session = Depends(get_db),
+    tareas: BackgroundTasks,
     usuario: UsuarioRecord = Depends(get_usuario_actual),
 ) -> Response:
     """Suma una apertura de la pantalla, con el rol de la sesión. Un nombre que
-    no es de pantalla no se guarda, y tampoco da error: la página no se entera."""
-    uso_pantallas.registrar(db, datos.pantalla, usuario.rol)
+    no es de pantalla no se guarda, y tampoco da error: la página no se entera.
+
+    Se suma en memoria y se contesta ya; la base se escribe por tandas, después
+    de contestar (10-11-2026: en el PC esta escritura tardaba hasta 2,8 s)."""
+    uso_pantallas.anotar(datos.pantalla, usuario.rol)
+    if uso_pantallas.toca_volcar():
+        tareas.add_task(_volcar_aparte)
     return Response(status_code=204)
 
 
@@ -61,4 +75,6 @@ def uso_de_las_pantallas(
     db: Session = Depends(get_db),
     _: UsuarioRecord = Depends(get_coordinador_o_admin),
 ) -> dict:
+    # Lo anotado en memoria entra antes de contar: Diagnóstico ve lo de ahora.
+    uso_pantallas.volcar(db)
     return uso_pantallas.resumen(db, dias)

@@ -152,12 +152,16 @@
     </div>
 
     <h3 style="margin:20px 0 10px">Semáforo</h3>
+    <!-- 10-11-2026 (PN-22, PN-24): la misma regla de Vencimientos, Inicio y la
+         bandeja: 15 días hábiles desde la recepción, crítica a 3. Antes contaba
+         hasta el VENCE de Cartera y el rojo era «menos de 5 días». -->
     <div class="semaforo">
-      <div class="sem verde"><div class="n" id="sv">0</div><div class="l">VERDE · &gt;10 días</div></div>
-      <div class="sem amarillo"><div class="n" id="sa">0</div><div class="l">AMARILLO · 5-10 días</div></div>
-      <div class="sem rojo"><div class="n" id="sr">0</div><div class="l">ROJO · &lt;5 días</div></div>
-      <div class="sem negro"><div class="n" id="sn">0</div><div class="l">VENCIDAS</div></div>
+      <div class="sem verde"><div class="n" id="sv">0</div><div class="l">VERDE · más de 10 días hábiles</div></div>
+      <div class="sem amarillo"><div class="n" id="sa">0</div><div class="l">AMARILLO · de 4 a 10 días hábiles</div></div>
+      <div class="sem rojo"><div class="n" id="sr">0</div><div class="l">ROJO · 3 días hábiles o menos</div></div>
+      <div class="sem negro"><div class="n" id="sn">0</div><div class="l">VENCIDAS · pasaron los 15 días hábiles</div></div>
     </div>
+    <p style="margin:6px 0 0;color:#475569;font-size:12.5px">Se cuentan los 15 días hábiles desde la recepción de cada glosa, igual que en Vencimientos. El VENCE que pone Cartera se muestra en cada glosa.</p>
 
     <div id="email-box" class="ok" style="margin:15px 0">📧 Correos enviados: <b id="e-num">0</b></div>
     <div id="email-detalle"></div>
@@ -209,6 +213,15 @@ function sesionExpirada(){
 
 function colorSem(s){
   return {VERDE:'#16a34a',AMARILLO:'#eab308',ROJO:'#dc2626',NEGRO:'#111827'}[s] || '#6b7280';
+}
+
+// 10-11-2026: lo que queda del plazo de 15 días hábiles, en palabras (PN-23).
+// Las importaciones de antes no lo traen: entonces no se dice nada.
+function plazoTexto(d){
+  if(d === null || d === undefined) return '';
+  if(d < 0) return ' · vencida hace ' + (-d) + (d === -1 ? ' día hábil' : ' días hábiles');
+  if(d === 0) return ' · vence hoy';
+  return ' · quedan ' + d + (d === 1 ? ' día hábil' : ' días hábiles');
 }
 
 document.getElementById('btn').addEventListener('click', async ()=>{
@@ -478,7 +491,7 @@ function mostrarResultado(d){
     const div = document.createElement('div');
     div.className = 'gestor';
     const lista = porG[g].map(x=>
-      `<li>${x.factura} — ${x.eps} — $${(x.valor||0).toLocaleString('es-CO')} — vence ${x.vence} <span class="badge" style="background:${colorSem(x.semaforo)}">${x.semaforo}</span></li>`
+      `<li>${x.factura} — ${x.eps} — $${(x.valor||0).toLocaleString('es-CO')} — VENCE de Cartera ${x.vence}${plazoTexto(x.dias_plazo)} <span class="badge" style="background:${colorSem(x.semaforo)}">${x.semaforo}</span></li>`
     ).join('');
     div.innerHTML = `<div class="gestor-head">👤 ${g} <span style="color:#6b7280;font-weight:normal">(${porG[g].length})</span></div><ul>${lista}</ul>`;
     cont.appendChild(div);

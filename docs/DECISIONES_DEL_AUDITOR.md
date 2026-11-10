@@ -3596,6 +3596,19 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       las trae. La barra de la izquierda dice «N vencidas» si las hay.
       *09-11-2026:* ya no. El número rojo cuenta las que vencen en 3 días
       hábiles o menos, y las vencidas van en el aviso del botón (PN-26).
+  - *10-11-2026, aplicado sin preguntar en las pantallas que faltaban.* Yesid:
+    «dale, sigue con el 2».
+    - **Inicio:** la tabla «Lo que vence primero» decía «0 días» en toda
+      vencida. Ahora dice «Vencida hace N días» y «Vence hoy», como la bandeja.
+    - **Subir Excel:** el mismo libro daba 66 vencidas en «Libro de Cartera», 81
+      en «Recepción» y 22 en Vencimientos. Ahora las dos pestañas cuentan con la
+      regla única: 15 días hábiles desde la recepción (PN-24) y los niveles de
+      Vencimientos. El semáforo de «Recepción» queda así: negro vencida, rojo 3
+      días o menos, amarillo de 4 a 10, verde más de 10.
+    - **El VENCE de Cartera** se sigue mostrando como dato en cada glosa, y se
+      sigue guardando como antes. *Lo propuso Claude:* la regla
+      VENCE_FUERA_DE_REGLA sigue avisando cuando no cuadra con lo de siempre, y
+      sin fecha de recepción se cuenta con el VENCE de Cartera, y se dice.
   *(04-11-2026 · chat de ese día · `app/services/vencimiento_dinamico.py`, `app/services/bandeja_glosas.py`)*
 - **PN-24 · 15 días hábiles para contestar, en todas las entidades, y la
   crítica a 3 días.** Resuelve P-95.
