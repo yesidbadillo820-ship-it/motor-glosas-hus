@@ -18,8 +18,10 @@ que Yesid lo confirme (P-181 en docs/DECISIONES_DEL_AUDITOR.md):
   glosado      las glosas que llegaron en el mes, por su fecha de recepción
                (si no la tienen, el día en que entraron al motor), sin las
                devoluciones ni las anuladas.
-  respondido   las respuestas radicadas en el mes el día del vencimiento o
-  a tiempo     antes.
+  respondido   las respuestas radicadas en el mes el último día del plazo o
+  a tiempo     antes: 15 días hábiles desde la recepción (PN-24), la misma
+               fecha de Vencimientos. Sin fecha de recepción ni de radicación
+               de la factura, con el VENCE guardado de Cartera.
   levantado    las mesas de conciliación cerradas en el mes: lo que la
                entidad levantó.
   sostenido    esas mismas mesas: lo que aceptó el hospital y lo ratificado,
@@ -218,16 +220,25 @@ def _glosado(glosas: list) -> dict:
 def _respondido(db: Session, entidad: str, inicio: date, fin: date) -> dict:
     G = GlosaRecord
     desde, hasta = _ventana(inicio, fin)
-    q = db.query(G.valor_objetado, G.radicado_en, G.fecha_vencimiento, G.es_devolucion).filter(
-        G.radicado_en >= desde, G.radicado_en < hasta
-    )
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR, fecha_limite_de
+
+    q = db.query(
+        G.valor_objetado,
+        G.radicado_en,
+        G.fecha_recepcion,
+        G.fecha_radicacion_factura,
+        G.fecha_vencimiento,
+        G.es_devolucion,
+    ).filter(G.radicado_en >= desde, G.radicado_en < hasta)
     a_tiempo = tarde = sin_vencimiento = 0
     valor_a_tiempo = valor_tarde = 0.0
     for g in _de_la_entidad(q, entidad, G.eps, G.tercero_nombre).all():
         radicada = dia_bogota(g.radicado_en)
         if not _en(radicada, inicio, fin) or _es_devolucion(g.es_devolucion):
             continue
-        vence = dia(g.fecha_vencimiento)
+        # La misma fecha de Vencimientos (10-11-2026): el VENCE guardado de
+        # Cartera casi nunca está, y no siempre es el del plazo del motor.
+        vence = fecha_limite_de(g) or dia(g.fecha_vencimiento)
         if vence is None:
             sin_vencimiento += 1
         elif radicada <= vence:
@@ -241,7 +252,8 @@ def _respondido(db: Session, entidad: str, inicio: date, fin: date) -> dict:
         "glosas": a_tiempo,
         "tarde": {"glosas": tarde, "valor": round(valor_tarde)},
         "sin_vencimiento": sin_vencimiento,
-        "fuente": "Las respuestas radicadas en el mes el día del vencimiento o antes: su valor objetado",
+        "fuente": "Las respuestas radicadas en el mes el último día del plazo o antes "
+        f"({DIAS_HABILES_PARA_CONTESTAR} días hábiles desde la recepción): su valor objetado",
     }
 
 

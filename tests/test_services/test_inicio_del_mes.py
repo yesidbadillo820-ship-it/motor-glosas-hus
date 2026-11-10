@@ -141,42 +141,75 @@ def test_lo_glosado_cuenta_lo_que_llego_en_el_mes_sin_devoluciones(db):
     assert e["glosado"]["pct_del_facturado"] == 30.0
 
 
-def test_respondido_a_tiempo_es_lo_radicado_el_dia_del_vencimiento_o_antes(db):
+def test_respondido_a_tiempo_es_lo_radicado_el_ultimo_dia_del_plazo_o_antes(db):
+    """El plazo es el del motor: 15 días hábiles desde la recepción (PN-24),
+    la misma fecha de Vencimientos. Recibidas el 14-10-2026, con el festivo
+    del 2 de noviembre en medio, el plazo va hasta el 5 de noviembre."""
+    octubre = datetime(2026, 10, 14)
+    # A tiempo, aunque el VENCE guardado de Cartera diga el 2 de noviembre.
     _glosa(
         db,
         valor_objetado=100_000,
-        radicado_en=_dt(2026, 11, 6),
-        fecha_vencimiento=datetime(2026, 11, 6),
+        fecha_recepcion=octubre,
+        radicado_en=_dt(2026, 11, 5),
+        fecha_vencimiento=datetime(2026, 11, 2),
     )
+    # Tarde: un día hábil después, aunque Cartera diga el 30.
     _glosa(
         db,
         valor_objetado=40_000,
-        radicado_en=_dt(2026, 11, 7),
-        fecha_vencimiento=datetime(2026, 11, 5),
+        fecha_recepcion=octubre,
+        radicado_en=_dt(2026, 11, 6),
+        fecha_vencimiento=datetime(2026, 11, 30),
     )
-    _glosa(db, valor_objetado=10_000, radicado_en=_dt(2026, 11, 7), fecha_vencimiento=None)
-    _glosa(
-        db,
-        valor_objetado=999_000,
-        fecha_recepcion=datetime(2026, 10, 1),
-        radicado_en=_dt(2026, 10, 20),
-        fecha_vencimiento=datetime(2026, 10, 30),
-    )
-    r = svc.embudo(db, "", HOY)["respondido"]
+    # Radicada en octubre: no es de este mes.
+    _glosa(db, valor_objetado=999_000, fecha_recepcion=octubre, radicado_en=_dt(2026, 10, 20))
+    # Llegó en noviembre y sigue sin contestar: es lo glosado del mes.
+    _glosa(db, valor_objetado=200_000)
+    e = svc.embudo(db, "", HOY)
+    r = e["respondido"]
     assert r["valor"] == 100_000 and r["glosas"] == 1
     assert r["tarde"] == {"glosas": 1, "valor": 40_000}
+    assert r["sin_vencimiento"] == 0
+    assert "15 días hábiles desde la recepción" in r["fuente"]
+    assert e["glosado"]["valor"] == 200_000 and r["pct_del_glosado"] == 50.0
+
+
+def test_sin_fecha_de_recepcion_se_usa_la_de_radicacion_y_despues_el_vence_de_cartera(db):
+    sin_recepcion = {"fecha_recepcion": None, "creado_en": _dt(2026, 10, 14)}
+    # Con la radicación de la factura: el plazo va hasta el 5 de noviembre.
+    _glosa(
+        db,
+        valor_objetado=10_000,
+        fecha_radicacion_factura=datetime(2026, 10, 14),
+        radicado_en=_dt(2026, 11, 6),
+        **sin_recepcion,
+    )
+    # Sin ninguna de las dos: manda el VENCE guardado de Cartera.
+    _glosa(
+        db,
+        valor_objetado=20_000,
+        radicado_en=_dt(2026, 11, 6),
+        fecha_vencimiento=datetime(2026, 11, 9),
+        **sin_recepcion,
+    )
+    # Sin ninguna fecha no se sabe si fue a tiempo: se cuenta aparte.
+    _glosa(db, valor_objetado=30_000, radicado_en=_dt(2026, 11, 6), **sin_recepcion)
+    r = svc.embudo(db, "", HOY)["respondido"]
+    assert r["valor"] == 20_000 and r["glosas"] == 1
+    assert r["tarde"] == {"glosas": 1, "valor": 10_000}
     assert r["sin_vencimiento"] == 1
-    assert r["pct_del_glosado"] == round(100 * 100_000 / 150_000, 1)
 
 
 def test_a_las_once_de_la_noche_en_bogota_sigue_siendo_el_mismo_dia(db):
-    """Radicada el 6 a las 11 p. m. de Bogotá (el 7 en UTC), con vencimiento el 6."""
+    """Radicada el 5 a las 11 p. m. de Bogotá (el 6 en UTC), con el plazo hasta el 5."""
     _glosa(
         db,
-        radicado_en=datetime(2026, 11, 7, 4, tzinfo=timezone.utc),
-        fecha_vencimiento=datetime(2026, 11, 6),
+        fecha_recepcion=datetime(2026, 10, 14),
+        radicado_en=datetime(2026, 11, 6, 4, tzinfo=timezone.utc),
     )
-    assert svc.embudo(db, "", HOY)["respondido"]["glosas"] == 1
+    r = svc.embudo(db, "", HOY)["respondido"]
+    assert r["glosas"] == 1 and r["tarde"]["glosas"] == 0
 
 
 # ── Lo conciliado ────────────────────────────────────────────────────────

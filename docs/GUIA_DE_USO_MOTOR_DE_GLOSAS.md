@@ -425,13 +425,18 @@ los roles.
 | **Vencimientos** | Abre la pantalla de vencimientos, con todos sus filtros (4.8). |
 | **Radicar por entidad** | Abre «Radicar respuestas por entidad» (4.13). |
 | **Armar el informe** | Recorre las carpetas de Y: y cruza lo radicado con las glosas, ratificaciones y devoluciones. **Tarda varios minutos**, y se puede seguir trabajando mientras tanto. |
-| **Lo que vence** | Cuatro grupos: **Vencidas** (con el plazo cumplido), **Críticas** (hasta 3 días hábiles), **Altas** (hasta 5) y **Preventivas** (hasta 10). Además, el **valor en riesgo** y las glosas **sin plazo**, que no tienen fecha para contar. |
-| **Glosas en riesgo** | La lista, con el filtro por nivel y la búsqueda por entidad, factura o responsable. |
+| **Lo que vence** | Cuatro grupos: **Vencidas** (con el plazo cumplido), **Críticas** (hasta 3 días hábiles), **Altas** (hasta 5) y **Preventivas** (hasta 10). Además, el **valor en riesgo** y las glosas **sin plazo**, que no tienen fecha para contar. Debajo dice cuántas glosas hay en riesgo y las reparte **por estado**; al oprimir un estado, la tabla muestra solo esas. |
+| **Glosas en riesgo** | La lista, con el filtro por nivel y la búsqueda por entidad, factura o responsable. La columna **Vence** es el último día del plazo que cuenta el motor. Si el libro de Cartera traía otra fecha, sale debajo, en pequeño: «Cartera: …». |
 | **Cola del robot de radicación** | Lo que el robot de radicación tiene pendiente en los portales. |
 
 > **El plazo que cuenta el motor:** 15 días hábiles para contestar, en todas las
 > entidades, con los festivos de Colombia. Las críticas son las que tienen 3 días
 > hábiles o menos.
+>
+> **Por qué «en riesgo» son más que las «Glosas abiertas» del Inicio:** aquí corre
+> también el plazo de las respondidas que no se han radicado en la entidad y el de las
+> ratificadas. Las que ya se cerraron no cuentan: levantadas, aceptadas, conciliadas,
+> archivadas y anuladas.
 
 ### 3.4 Radicar facturas nuevas
 
