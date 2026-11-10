@@ -35,6 +35,7 @@ from app.services.glosa_service import (
     GlosaService,
     IANoDisponibleError,
     codigos_de_glosa,
+    paciente_a_guardar,
     texto_con_error_de_proveedor,
 )
 from app.services.pdf_service import (
@@ -2133,7 +2134,9 @@ async def _persistir_y_responder(
         existente.texto_glosa_original = tabla_excel or existente.texto_glosa_original
         existente.cups_servicio = cup_ext or existente.cups_servicio
         existente.servicio_descripcion = servicio_ext or existente.servicio_descripcion
-        existente.paciente = resultado.paciente or existente.paciente
+        # 10-11-2026: un relleno («N/A», «PACIENTE NO IDENTIFICADO…») no pisa el
+        # nombre que traía la glosa (glosa_service.paciente_a_guardar).
+        existente.paciente = paciente_a_guardar(resultado.paciente, existente.paciente)
         if data and getattr(data, "fecha_recepcion", None):
             existente.fecha_recepcion = data.fecha_recepcion
         # La de radicación, solo si la fila no la tiene: la que trajo la

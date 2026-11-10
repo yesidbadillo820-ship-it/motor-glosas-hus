@@ -105,15 +105,18 @@ Yesid: «dale, arregle la nota y siga con Objeciones DGH».
   «PACIENTE NO IDENTIFICADO EN LOS SOPORTES» al analizarla con la IA (de prueba).
 - «Re-analizar» no lo pisa.
 - No lo he visto en el PC.
-- **El arreglo que propongo:** si el análisis no sacó un nombre de verdad, se
-  conserva el que traía la glosa.
+- **Arreglado el mismo día.** Yesid: «dale, arregle los cuatro y lo del paciente».
+  - Si el análisis no sacó un nombre de verdad, se conserva el que traía la glosa
+    (`paciente_a_guardar` en `app/services/glosa_service.py`).
+  - Un nombre de verdad que saque la IA se sigue guardando, como antes. Si la glosa
+    no traía nombre, queda el del análisis, también como antes.
+  - Comprobado con la ruta de verdad y datos ficticios: «JUAN FICTICIO PRUEBA» se
+    queda con la IA y con el texto fijo. Sin el arreglo, esas dos pruebas fallan.
 
 #### PENDIENTE
 
-- **Para Yesid:**
-  - si se arregla que Analizar le borre el paciente a la glosa guardada (arriba);
-  - si en el PC se analizan y graban 3 glosas reales de entidades distintas, para
-    probar la IA de verdad. Son 3 análisis, con su costo.
+- **Para Yesid:** si en el PC se analizan y graban 3 glosas reales de entidades
+  distintas, para probar la IA de verdad. Son 3 análisis, con su costo.
 - **En el PC, cuando se fusione:** un escrito de texto fijo (una ratificada, por
   ejemplo) debe decir «Texto fijo del área, sin IA» en la nota y en el sello.
 
@@ -137,6 +140,12 @@ Yesid: «dale, arregle la nota y siga con Objeciones DGH».
   - `static/index.html`: el sello del papel (`renderResult`) y lo que se copia
     (`_extraerArgumentoLimpio`).
   - **Prueba nueva:** `tests/test_services/test_nota_del_pie.py`.
+- **El paciente, el mismo día:**
+  - `app/services/glosa_service.py`: `es_paciente_de_relleno` y
+    `paciente_a_guardar`, nuevas; «N/A (PLANTILLA)» cuenta como relleno.
+  - `app/api/routers/analizar.py`: al reutilizar la glosa guardada usa
+    `paciente_a_guardar`.
+  - **Prueba nueva:** `tests/test_api/test_analizar_no_borra_el_paciente.py`.
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el repositorio:
   `subir/probar_analizar.js`, `analizar_sin_ia.js` y el resultado `sin_ia.json`;
   `nota/probar_texto_fijo.py`.
