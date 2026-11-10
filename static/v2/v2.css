@@ -1154,3 +1154,47 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .eu-check > span { flex: 1 1 auto; min-width: 0; }
 .eu-nowrap { white-space: nowrap; }
 .eu-autorizo { padding: 8px 10px; border: 1px solid var(--st-ambar-borde); background: var(--st-ambar-fondo); border-radius: var(--r); color: var(--text); }
+
+/* ── Las cifras del mes en Inicio (Yesid, 10-11-2026: «me gustaria que en el
+   inicio salga valores y datos asi»): el embudo del dinero, las normas que
+   más se citan y el caso del mes. Colores de la paleta de siempre. ───────── */
+.v2-emb { display: grid; gap: 10px; padding: 4px 0 2px; }
+.v2-emb-fila { display: grid; grid-template-columns: minmax(150px, 1.1fr) 3fr minmax(84px, .6fr); gap: 14px; align-items: center; }
+.v2-emb-nombre b { display: block; font-weight: 600; font-size: .9rem; color: var(--text); }
+.v2-emb-nombre small, .v2-emb-der small { display: block; font-size: .74rem; color: var(--text3); }
+.v2-emb-pista { display: flex; align-items: center; height: 28px; border-radius: 8px; background: var(--bg-subtle); overflow: hidden; }
+.v2-emb-barra { flex: none; display: flex; align-items: center; height: 100%; padding: 0 10px; border-radius: 8px; color: #fff; font-weight: 700; font-size: .8rem; white-space: nowrap; box-sizing: border-box; }
+.v2-emb-barra:empty { padding: 0; }
+.v2-emb-fuera { padding-left: 8px; font-weight: 700; font-size: .8rem; color: var(--text2); white-space: nowrap; }
+.v2-emb-facturado { background: var(--sinac-blue-800); }
+.v2-emb-glosado { background: var(--sinac-blue-600); }
+.v2-emb-respondido { background: var(--sinac-blue-400); }
+.v2-emb-levantado { background: var(--sinac-green-700); }
+.v2-emb-sostenido { background: var(--st-rojo); }
+.v2-emb-sin-dato { width: 100%; justify-content: center; color: var(--text3); font-weight: 500; background: repeating-linear-gradient(45deg, var(--bg-subtle), var(--bg-subtle) 8px, var(--bg-hover) 8px, var(--bg-hover) 16px); }
+.v2-emb-der { text-align: right; }
+.v2-emb-der b { display: block; font-size: .95rem; color: var(--text); }
+.v2-emb-pie { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: .8rem; color: var(--text2); }
+.v2-emb-aviso { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--st-ambar-fondo); color: var(--st-ambar); font-size: .8rem; }
+.v2-normas { display: grid; gap: 9px; }
+.v2-norma { display: grid; grid-template-columns: minmax(0, 1.6fr) 1fr auto; gap: 10px; align-items: center; font-size: .84rem; }
+.v2-norma-nombre { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-norma-nombre small { color: var(--text3); }
+.v2-norma-pista { height: 8px; border-radius: 99px; background: var(--bg-subtle); overflow: hidden; }
+.v2-norma-pista i { display: block; height: 100%; border-radius: 99px; background: var(--sinac-blue-800); }
+.v2-caso { display: flex; justify-content: space-between; gap: 6px; margin: 4px 0 14px; padding: 0; list-style: none; position: relative; }
+.v2-caso::before { content: ""; position: absolute; left: 14px; right: 14px; top: 13px; height: 2px; background: var(--border); }
+.v2-caso-paso { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1; min-width: 0; font-size: .8rem; }
+.v2-caso-paso b { color: var(--text); font-weight: 600; line-height: 1.2; }
+.v2-caso-paso small { color: var(--text3); }
+.v2-caso-num { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .75rem; background: var(--bg-card); border: 2px solid var(--border2); color: var(--text3); z-index: 1; }
+.v2-caso-hecho .v2-caso-num { background: var(--sinac-blue-800); border-color: var(--sinac-blue-800); color: #fff; }
+.v2-caso-sigue .v2-caso-num { border-color: var(--sinac-blue-800); color: var(--sinac-blue-800); }
+.v2-caso-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px 14px; margin: 0; padding-top: 12px; border-top: 1px dashed var(--border); }
+.v2-caso-datos dt { font-size: .74rem; color: var(--text3); }
+.v2-caso-datos dd { margin: 2px 0 0; font-weight: 700; color: var(--text); }
+.v2-caso-datos dd small { display: block; font-weight: 400; font-size: .74rem; color: var(--text3); }
+@media (max-width: 720px) {
+  .v2-emb-fila { grid-template-columns: 1fr; gap: 4px; }
+  .v2-emb-der { text-align: left; }
+}

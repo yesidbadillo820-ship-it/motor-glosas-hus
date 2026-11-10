@@ -116,11 +116,12 @@ def _pdf(
 ) -> Path:
     """Cada factura: {"factura", "registros": [(glosa, servicio, observación,
     valor)], y si se quiere "total", "numeros", "cortes", "partir", "radicado"}.
-    Glosa, servicio y observación son listas de líneas."""
+    Glosa, servicio y observación son listas de líneas; con `None`, ese renglón
+    del cuadro no se pinta. El valor puede ser un texto, que se pinta tal cual."""
     lz = _Lienzo()
     for f in facturas:
         registros = f["registros"]
-        total = f.get("total", sum(r[3] for r in registros))
+        total = f.get("total", sum(r[3] for r in registros if isinstance(r[3], int)))
         lz.pagina()
         lz.texto(400, 74, f"Radicado: {f.get('radicado', '202601110000001')}")
         lz.texto(430, 87, f"Fecha: {f.get('fecha', '24/10/2026')}")
@@ -150,10 +151,12 @@ def _pdf(
                 ("Glosa", glosa),
                 ("Tipo de servicio:", servicio),
                 ("Observaciones:", obs),
-                ("Valor de la glosa:", [_plata(valor)]),
+                ("Valor de la glosa:", [valor if isinstance(valor, str) else _plata(valor)]),
             ]
             campo_partido, rotulo_arriba = partir.get(n, ("", False))
             for rotulo, lineas in filas:
+                if lineas is None:
+                    continue
                 if rotulo.startswith(campo_partido) and campo_partido:
                     lz.fila_partida(rotulo, lineas, corte, rotulo_arriba)
                 else:
@@ -411,6 +414,85 @@ class TestLaLecturaDelPdf:
         objeciones = bot.objeciones_de([a, b])
         assert [(o["cxc"], o["registro"]) for o in objeciones] == [(F, 1), (F2, 1)]
 
+    def test_dos_facturas_en_un_mismo_pdf(self, tmp_path):
+        pdf = _pdf(
+            tmp_path,
+            [
+                {"factura": "HUS500001", "registros": [_ANTEPIE, _COOMBS]},
+                {
+                    "factura": "HUS500002",
+                    "registros": [_GLUCOMETRIA],
+                    "radicado": "202601110000002",
+                    "fecha": "25/10/2026",
+                },
+            ],
+        )
+        a, b = bot.leer_notificaciones([pdf])
+        assert (a["factura"], a["radicado"], len(a["registros"])) == (F, "202601110000001", 2)
+        assert (b["factura"], b["radicado"], len(b["registros"])) == (F2, "202601110000002", 1)
+        assert (a["total_glosado"], b["total_glosado"]) == (89331, 4700)
+        assert (a["fecha"].day, b["fecha"].day) == (24, 25), "cada carta trae su fecha"
+        assert bot.fecha_del_lote([a, b]) == dt.datetime(2026, 10, 25)
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            "Valor total glosado: $1",
+            "Número factura: HUS123456 es la anterior",
+            "Valor total factura: $5",
+            "Fecha: 01/01/2020 de la atención",
+            "Radicado: 999999999 anterior",
+            "Registro N° 5 no aplica",
+        ],
+    )
+    def test_una_observacion_que_parece_la_carta_no_cambia_la_notificacion(self, tmp_path, frase):
+        """Los datos de la carta sólo se buscan por fuera de los cuadros. Con
+        «Valor total glosado: $1» en una observación el bot decía que no
+        cuadraba; con «Número factura: HUS…» abría otra factura a la mitad
+        del registro."""
+        raro = (_SOPORTES, ["873432 - Radiografia de antepie"], [frase], 83788)
+        pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": [raro, _GLUCOMETRIA]}])
+        (n,) = bot.leer_notificaciones([pdf])
+        assert (n["factura"], n["radicado"]) == (F, "202601110000001")
+        assert n["fecha"] == dt.datetime(2026, 10, 24)
+        assert (n["valor_factura"], n["total_glosado"]) == (1_000_000, 88488)
+        assert n["registros"][0]["observacion"] == frase
+        assert [r["valor"] for r in n["registros"]] == [83788, 4700]
+
+    def test_el_registro_al_que_le_falta_un_dato_para_todo(self, tmp_path):
+        sin_servicio = (_SOPORTES, None, ["Se glosa."], 83788)
+        pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": [_COOMBS, sin_servicio]}])
+        with pytest.raises(ValueError, match=r"el 2, en la página 2, no trae: servicio"):
+            bot.leer_notificaciones([pdf])
+
+    def test_el_valor_que_no_es_plata_para_todo(self, tmp_path):
+        """«PENDIENTE» no vale cero: si se leyera como $0 y el total también
+        dijera $0, el registro pasaría sin su valor."""
+        raro = (_SOPORTES, ["873432 - Radiografia de antepie"], ["Se glosa."], "PENDIENTE")
+        pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": [raro], "total": 0}])
+        with pytest.raises(ValueError, match="no trae: valor"):
+            bot.leer_notificaciones([pdf])
+
+    def test_la_observacion_vacia_no_es_un_dato_que_falte(self, tmp_path):
+        vacia = (_SOPORTES, ["873432 - Radiografia de antepie"], [], 83788)
+        pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": [vacia]}])
+        notificaciones = bot.leer_notificaciones([pdf])
+        assert notificaciones[0]["registros"][0]["observacion"] == ""
+        filas, _, _ = _armar(bot.objeciones_de(notificaciones))
+        # Sin observación, el CRDOBSERV lleva lo que dice la glosa.
+        assert filas[0]["CRDOBSERV"].endswith(
+            "POSITIVA reg. 1: Soportes - Existe ausencia total, parcial o inconsistencia de "
+            "la lista$83788"
+        )
+
+    def test_el_pdf_danado_se_dice_claro(self, tmp_path):
+        """pymupdf tiene su propio error: sin cambiarlo, la pantalla contestaba
+        con un error del servidor en vez de decir qué archivo es."""
+        roto = tmp_path / "roto.pdf"
+        roto.write_bytes(b"%PDF-1.4 esto no es un pdf de verdad")
+        with pytest.raises(ValueError, match="roto.pdf no se pudo abrir"):
+            bot.leer_notificaciones([roto])
+
     def test_un_pdf_que_no_es_la_notificacion(self, tmp_path):
         doc = pymupdf.open()
         doc.new_page().insert_text((40, 60), "Cualquier otra cosa", fontsize=9)
@@ -493,7 +575,7 @@ class TestElServicio:
     @pytest.mark.parametrize(
         ("positiva", "nombre", "valor", "dgh"),
         [
-            ("129A02", "INTERNACION ADULTOS COMPLEJIDAD ALTA", 876800, "129A02H"),
+            ("903883", "GLUCOMETRIA", 4700, "903883H"),
             ("00029523-05", "SODIO CLORURO SOL INY 0.9% (SUERO FISIOLOGICO)", 3500, "29523-5"),
             ("19924520-04", "Tramadol 100mg/ml solucion oral", 3000, "19924520-4"),
         ],
@@ -502,7 +584,26 @@ class TestElServicio:
         filas, trazas, servicios = _armar([_objecion(positiva, nombre, valor)])
         assert filas[0]["SLNSERPRO"] == dgh
         assert trazas[0]["confianza"] == "ALTA" and not trazas[0]["aviso"]
-        assert f"{positiva} = {dgh}" in trazas[0]["motivos"]
+        assert trazas[0]["motivos"].endswith(f"escrito distinto ({positiva} = {dgh})")
+        assert bot.codigos_cambiados([_objecion(positiva, nombre, valor)], filas, servicios) == []
+
+    @pytest.mark.parametrize(
+        ("positiva", "nombre", "valor", "dgh"),
+        [
+            ("129A02", "INTERNACION ADULTOS COMPLEJIDAD ALTA", 876800, "129A02H"),
+            ("39202", "DERECHOS DE SALA PARA CURACIONES", 2014, "5DS002"),
+        ],
+    )
+    def test_el_cups_de_un_codigo_propio_del_hospital(self, positiva, nombre, valor, dgh):
+        """En la HUS0000575880 POSITIVA nombra «39202 - DERECHOS DE SALA PARA
+        CURACIONES» y el DGH tiene el 5DS002, con el 39202 en la columna del
+        CUPS. Es el mismo servicio, pero no es «el mismo código escrito
+        distinto»: el respaldo tiene que decirlo como es."""
+        lineas = [*_LINEAS, (F, "5DS002", "DERECHOS DE SALA DE CURACIONES", 1, 30650, "39202")]
+        filas, trazas, servicios = _armar([_objecion(positiva, nombre, valor)], lineas)
+        assert filas[0]["SLNSERPRO"] == dgh
+        assert trazas[0]["confianza"] == "ALTA" and not trazas[0]["aviso"]
+        assert trazas[0]["motivos"] == bot.MOTIVO_CODIGO_CUPS.format(positiva=positiva, dgh=dgh)
         assert bot.codigos_cambiados([_objecion(positiva, nombre, valor)], filas, servicios) == []
 
     def test_el_codigo_que_la_factura_no_tiene_se_busca_por_el_nombre_y_el_valor(self):
@@ -536,6 +637,48 @@ class TestElServicio:
         assert filas[0]["SLNSERPRO"] == "903895"
         assert trazas[0]["confianza"] != "ALTA" and trazas[0]["aviso"]
 
+    def test_el_cruce_en_confianza_media_dice_que_el_codigo_no_esta(self):
+        """El motor común deja pasar la confianza MEDIA sin aviso. Acá el código
+        de POSITIVA no está en la factura: lo que no es ALTA va a REVISAR."""
+        _, trazas, _ = _armar([_objecion("ZZ1", "SET DE ARTROSCOPIA", 1_000_000)])
+        assert (trazas[0]["cod_dgh"], trazas[0]["confianza"]) == ("FMO01699", "MEDIA")
+        assert trazas[0]["aviso"] == bot.AVISO_OTRO_CODIGO.format(positiva="ZZ1")
+        _, trazas, _ = _armar([_objecion("", "SET DE ARTROSCOPIA", 1_000_000)])
+        assert trazas[0]["confianza"] == "MEDIA"
+        assert trazas[0]["aviso"] == bot.AVISO_SIN_CODIGO_SERVICIO
+
+    _CALCIOS = [
+        (F, "19177G", "CALCIO ARTERIAL", 1, 30609, "903603"),
+        (F, "903603", "CALCIO AUTOMATIZADO", 1, 26136, "903603"),
+        (F, "FMO01699", "SET DE ARTROSCOPIA DE CADERA", 1, 8312800),
+    ]
+
+    @pytest.mark.parametrize(
+        ("nombre", "valor", "dgh"),
+        [
+            ("CALCIO AUTOMATIZADO", 26136, "903603"),
+            ("CALCIO ARTERIAL", 30609, "19177G"),
+        ],
+    )
+    def test_el_codigo_que_tienen_dos_servicios_lo_decide_el_nombre_y_va_a_revisar(
+        self, nombre, valor, dgh
+    ):
+        """En la HUS0000573099 el CALCIO ARTERIAL (19177G) tiene el mismo CUPS,
+        903603, que el CALCIO AUTOMATIZADO. El código solo no dice cuál es."""
+        filas, trazas, _ = _armar([_objecion("903603", nombre, valor)], self._CALCIOS)
+        assert filas[0]["SLNSERPRO"] == dgh
+        assert "lo tienen varios servicios de esta factura (19177G y 903603)" in trazas[0]["aviso"]
+
+    def test_el_codigo_de_dos_servicios_sin_mas_pistas_no_sale_de_esos_dos(self):
+        """Ni el nombre ni el valor dicen cuál: es uno de los dos que tienen ese
+        código, nunca otro servicio de la factura, y va a REVISAR."""
+        filas, trazas, _ = _armar(
+            [_objecion("903603", "PROTESIS DE TITANIO", 8312800)], self._CALCIOS
+        )
+        assert filas[0]["SLNSERPRO"] in {"19177G", "903603"}
+        assert "19177G y 903603" in trazas[0]["aviso"]
+        assert trazas[0]["confianza"] != "ALTA"
+
     def test_lo_que_no_cruza_se_completa_con_un_servicio_de_la_factura(self):
         """DGH-06: ninguna celda vacía, y nunca un código que la factura no
         tenga."""
@@ -546,6 +689,20 @@ class TestElServicio:
         assert trazas[0]["confianza"] == "BAJA"
         assert "lo completó el bot" in trazas[0]["aviso"]
         assert filas[0]["CROVALOBJ"] == 5_000_000, "el valor no se toca"
+
+    def test_dos_corridas_seguidas_dan_lo_mismo(self):
+        """Cada corrida empieza con los renglones del DGH sin usar. Si no, la
+        segunda (la pantalla puede armar dos veces con el mismo export leído)
+        completaba con otro servicio."""
+        lineas = [
+            (F, "FMQ0178-1", "JERINGA DESECHABLE 10 ML", 1, 4000),
+            (F, "FMQ0178-3", "JERINGA DESECHABLE 10 ML", 1, 4000),
+        ]
+        servicios = _dgh(lineas)
+        objeciones = [_objecion("ZZ9", "JERINGA DESECHABLE 10 ML", 4000)]
+        primera = bot.construir_filas(objeciones, _FECHA, servicios)
+        segunda = bot.construir_filas(objeciones, _FECHA, servicios)
+        assert primera[0]["SLNSERPRO"] == segunda[0]["SLNSERPRO"]
 
     def test_la_factura_que_no_esta_en_el_export_del_dgh(self, tmp_path):
         pdf = _pdf(tmp_path, [{"factura": "HUS599999", "registros": [_ANTEPIE]}])
@@ -657,6 +814,22 @@ def test_por_la_linea_de_comandos_cuadra_y_cumple_las_reglas(tmp_path):
     assert {"CRUCE", "REVISAR", "RESUMEN"} <= set(openpyxl.load_workbook(str(cruce)).sheetnames)
 
 
+def test_con_otro_nombre_de_salida_el_cruce_queda_al_lado(tmp_path):
+    pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": _LOTE}])
+    dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
+    salida = tmp_path / "otra" / "para_subir.xlsx"
+    assert bot.main(["--pdf", str(pdf), "--servicios-dgh", str(dgh), "--salida", str(salida)]) == 0
+    assert salida.is_file() and (tmp_path / "otra" / "CRUCE_para_subir.xlsx").is_file()
+
+
+def test_un_pdf_danado_sale_con_error_y_sin_rastro_de_python(tmp_path, caplog):
+    roto = tmp_path / "roto.pdf"
+    roto.write_bytes(b"%PDF-1.4 esto no es un pdf de verdad")
+    dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
+    assert bot.main(["--pdf", str(roto), "--servicios-dgh", str(dgh)]) == 1
+    assert "roto.pdf no se pudo abrir" in caplog.text
+
+
 def test_un_pdf_que_no_cuadra_sale_con_error_y_sin_archivos(tmp_path):
     pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": _LOTE, "total": 1}])
     dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
@@ -673,6 +846,15 @@ class TestLaPantalla:
         assert svc.detectar_entidad(b"%PDF-1.4 cualquier cosa").id == "emssanar"
         assert "positiva" in {e["id"] for e in svc.catalogo_entidades()}
         assert svc.entidad_por_id("positiva").formato == "pdf"
+
+    def test_el_pdf_danado_es_un_error_que_el_auditor_entiende(self, tmp_path):
+        """Con la entidad escogida a mano, un PDF dañado llegaba al bot y el
+        error de pymupdf salía como error del servidor."""
+        from app.services import objeciones_dgh_service as svc
+
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
+        with pytest.raises(svc.ErrorObjeciones, match="no se pudo abrir"):
+            svc.procesar(b"%PDF-1.4 esto no es un pdf de verdad", dgh, entidad_id="positiva")
 
     def test_de_punta_a_punta(self, tmp_path):
         from app.services import objeciones_dgh_service as svc

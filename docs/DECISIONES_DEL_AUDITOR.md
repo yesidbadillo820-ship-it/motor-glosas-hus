@@ -1897,6 +1897,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
       tiene en DGH, aunque el nombre sea otro (POSITIVA escribe el genérico y
       el DGH el comercial); también si es el mismo código escrito distinto
       (129A02 = 129A02H, 00029523-05 = 29523-5);
+    - si ese código lo tienen dos servicios de la factura (en la HUS0000573099
+      el CUPS 903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL), entre
+      esos dos deciden el nombre y el valor, y el renglón va a REVISAR;
     - si la factura no tiene ese código, se busca por el nombre y el valor con
       el motor común, y el aviso del lote dice qué código quedó en lugar de
       cuál; lo que no queda en confianza ALTA va a REVISAR;
@@ -3729,6 +3732,22 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **Para volver a la fase 1** basta con `MENU_CON_PESTANAS = false` en
       `static/v2/v2-base.js`.
   *(09-11-2026 · chat de ese día · `static/v2/v2-base.js`, `app/services/uso_pantallas.py`)*
+- **PN-27 · Inicio dice las cifras del mes: el embudo del dinero, las normas
+  que más se citan y el caso del mes.** Sus palabras, con dos imágenes de
+  ejemplo: «me gustaria que en el inicio salga valores y datos asi» y «algo
+  asi». Las cifras de las imágenes son de ejemplo, no del hospital.
+  → *Sin preguntar:* el Inicio de la página nueva lleva, debajo de las tarjetas:
+  1. **el embudo del dinero del mes:** facturado → glosado → respondido dentro
+     del plazo → levantado en conciliación → glosa que se sostuvo, con su
+     porcentaje y, al pie, lo que aún no tiene mesa agendada;
+  2. **las normas que más se citan** en los escritos del mes, con barras;
+  3. **el caso del mes, contado completo:** llegó → análisis → radicada →
+     mesa → en qué terminó, con la glosa, la entidad, la plata en discusión y
+     el plazo.
+  - *Lo propuso Claude* (falta que lo confirme): de dónde sale cada cifra y
+    cómo se escoge el caso del mes. Está en P-181.
+  *(10-11-2026 · chat de ese día · `app/services/inicio_del_mes.py`,
+  `static/v2/v2-inicio.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -4271,26 +4290,28 @@ aquí y pasa a su frente.
 ### OBJECIONES para DGH
 
 - **P-180 · POSITIVA: el primer cargue, y los códigos que la factura no tiene.**
-  El OBJECIONES de la HUS0000575460 (283 renglones, $30.491.254) es el primero
-  que se arma de POSITIVA. Dos cosas no están comprobadas:
+  El 10-11-2026 se armaron los dos primeros OBJECIONES de POSITIVA: el de la
+  HUS0000575460 (283 renglones, $30.491.254) y el de la HUS0000575880 (268
+  renglones, $13.107.927). Dos cosas no están comprobadas:
   - **El código de los procedimientos.** Va el del DGH (873333, 903883H,
-    129A02H…), que es el que nombra POSITIVA en su notificación. En AXA y en
-    MUNDIAL, que son SOAT, DGH solo aceptó el código SOAT en los procedimientos
-    (P-80). POSITIVA nombra CUPS y no SOAT, y por eso no se espera lo mismo; lo
-    dirá el cargue.
-  - **Cinco códigos que POSITIVA nombra y la factura no tiene en DGH.** Quedaron
+    129A02H, 5DS002…), que es el que nombra POSITIVA en su notificación, o el
+    que el export trae con ese CUPS. En AXA y en MUNDIAL, que son SOAT, DGH solo
+    aceptó el código SOAT en los procedimientos (P-80). POSITIVA nombra CUPS y
+    no SOAT, y por eso no se espera lo mismo; lo dirá el cargue.
+  - **Seis códigos que POSITIVA nombra y la factura no tiene en DGH.** Quedaron
     con el servicio de la factura que el cruce encontró por el nombre y el
-    valor:
+    valor. En cada factura van los registros y la confianza:
 
-    | POSITIVA | Quedó con | Registros | Confianza |
+    | POSITIVA | Quedó con | HUS575460 | HUS575880 |
     |---|---|---|---|
-    | M19275 GLUCOMETRIA | 903883H GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA | 53 | ALTA |
-    | 873432 Radiografía de antepié | 873333 RADIOGRAFIA DE PIE | 1 | ALTA |
-    | 931000 TERAPIA FISICA INTEGRAL SOD | 931001 TERAPIA FÍSICA INTEGRAL | 1 | ALTA |
-    | 1C1016781004101 CEFAZOLINA | 20197845-2 CEFAZOLINA VIAL X 1 G | 1 | ALTA |
-    | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO | 2 | BAJA (en REVISAR) |
+    | M19275 GLUCOMETRIA | 903883H GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA | 53, ALTA | — |
+    | 873432 Radiografía de antepié | 873333 RADIOGRAFIA DE PIE | 1, ALTA | — |
+    | 931000 TERAPIA FISICA INTEGRAL SOD | 931001 TERAPIA FÍSICA INTEGRAL | 1, ALTA | 12, MEDIA (en REVISAR) |
+    | 1C1016781004101 CEFAZOLINA | 20197845-2 CEFAZOLINA VIAL X 1 G | 1, ALTA | — |
+    | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO | 2, BAJA (en REVISAR) | 1, BAJA (en REVISAR) |
+    | 174665 CONSTILAX | 20087761-2 LACTULOSA SOBRE 66.7% X 15ML | — | 8, ALTA |
 
-  *Mientras tanto:* se sube así. Si DGH devuelve errores, se ajusta el bot con
+  *Mientras tanto:* se suben así. Si DGH devuelve errores, se ajusta el bot con
   el archivo de errores y se entrega otra vez el archivo completo (DGH-01).
   *(10-11-2026 · `bitacora/2026-11-10_1558_positiva-…` · decide Yesid, y lo
   dirá el cargue)*
@@ -5989,6 +6010,38 @@ Claude; nada está aprobado.
   *Mientras tanto:* así, porque MG-01 ya dice «vale cuando la entidad precisa el
   cobro doble». Si Yesid dice que no, se quita esa parte de
   `_RE_COBRO_DOBLE_CONCRETO`. *(10-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-181 · El Inicio: de dónde sale cada cifra del mes (PN-27).** Lo propuso
+  Claude al armar lo que pidió Yesid el 10-11-2026:
+  1. **Facturado:** la Radicación de Cuentas del DGH (la que se carga en
+     Pre-auditoría), por la fecha de recibido. Sin esa carga dice «sin dato».
+  2. **Glosado:** las glosas que llegaron en el mes, por la fecha de recepción
+     (sin ella, el día en que entraron al motor), sin devoluciones ni anuladas.
+  3. **Respondido dentro del plazo:** las respuestas radicadas en el mes, el
+     día del vencimiento o antes.
+  4. **Levantado y lo que se sostuvo:** las mesas de conciliación cerradas en
+     el mes. Lo que se sostuvo es lo que aceptó el hospital más lo ratificado,
+     con lo que quedó sin decidir, que el acta firma ratificado.
+  5. **Los porcentajes:**
+     - lo glosado, contra lo facturado;
+     - lo respondido a tiempo, contra lo glosado;
+     - lo levantado y lo que se sostuvo, contra lo que entró a esas mesas
+       (suman 100 %).
+
+     En la imagen de ejemplo, «42,0 % de lo respondido» era $ 828 M de
+     $ 1.973 M, es decir, de lo glosado; de lo respondido habría sido 51,4 %.
+  6. **Son las cifras del mes, no las de un mismo grupo de glosas:** lo que se
+     concilia en noviembre son glosas de meses anteriores.
+  7. **Lo que aún no tiene mesa:** las glosas RATIFICADAS sin una mesa en el
+     calendario de hoy en adelante. La entidad se cruza con la regla del filtro
+     de arriba: el nombre de la mesa aparece en el de la entidad de la glosa.
+  8. **Las normas:** en cuántos escritos del mes sale cada ley, decreto,
+     resolución o circular (un escrito que la cita tres veces cuenta una). El
+     año y la materia salen del catálogo de la Consulta Normativa; si el
+     catálogo tiene dos con el mismo número, va sin año.
+  9. **El caso del mes:** la glosa con más plata en discusión entre las que
+     llegaron en el mes y siguen abiertas.
+
+  *Mientras tanto:* así. *(10-11-2026 · chat de ese día · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
