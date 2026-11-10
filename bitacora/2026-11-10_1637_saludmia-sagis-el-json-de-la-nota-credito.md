@@ -97,10 +97,28 @@ salio asi»: «Error en el contenido del JSON Tipo de Nota es obligatoria».
   (menú «Rips Radicados») o una foto de «Cuentas Médica» con los servicios y
   sus números.
 
+**La numeración de SAGIS (10-11, más tarde).** Yesid pegó la pestaña «Cuentas
+Médica». SAGIS lleva los 11 servicios en una sola lista, no por grupo como el
+RIPS de DGH:
+- 1 a 4: otros servicios (catéteres y sala de observación);
+- 5 y 6: las consultas 890701 y 890466 (glosadas);
+- 7 a 11: los procedimientos. El 906913 (proteína C reactiva, glosada) es el 8.
+- Lo aceptado ya figura: $7.671 + $7.295 + $6.788 = $21.754, que es la nota.
+- Al pie salió «Error no manejado: java.lang.NullPointerException». Es de
+  SAGIS; no se sabe con qué acción.
+- Cabo suelto: en los tres intentos las consultas (1 y 2) pasaron y solo chocó
+  el procedimiento.
+- Se le mandaron dos pruebas del RIPS de la nota (solo los 3 servicios, valores
+  de la nota, tipo NC):
+  - **A:** consultas 5 y 6, procedimiento 8 (la lista de SAGIS);
+  - **B:** consultas 1 y 2, procedimiento 4 (seguido después de las consultas).
+
 #### PENDIENTE
-- El RIPS que SAGIS tiene registrado para HUS570980 («Rips Radicados») o la
-  foto de «Cuentas Médica». Con eso, armar el JSON con su numeración y, antes
-  de «Enviar», mirar que lo aceptado sea $21.754.
+- Que Yesid suba la prueba A y, si choca, la B, y diga cuál pasa.
+  - Si pasa una, anotar la regla en `docs/DECISIONES_DEL_AUDITOR.md`, con su
+    frase, y armar el bot que renumere el RIPS de la nota.
+  - Si ninguna pasa: el RIPS de «Rips Radicados».
+- Antes de «Enviar», que lo aceptado siga en $21.754.
 - Si lo toma: anotar la regla para SaludMía, porque en la respuesta de glosa va
   el RIPS completo de la factura y no el de la nota. Se anota con la frase de
   Yesid en `docs/DECISIONES_DEL_AUDITOR.md`. Si pasa con más facturas, que el
