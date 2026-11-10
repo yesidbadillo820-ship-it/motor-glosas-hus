@@ -84,3 +84,19 @@ Las tandas 1 a 5, y el informe de qué arreglar primero.
   permisos.
 - `docs/BATERIA_PRUEBA_IA_MASIVA.md` (nuevo).
 - Pruebas: `tests/test_tools/test_bateria_ia_masiva.py` (45).
+
+#### El gate del #1116 salió ROJO, y Yesid ya lo había fusionado
+
+La batería entera dio 25.711 pruebas buenas y 2 malas. Las dos eran reglas de la
+casa que los archivos nuevos no cumplían; ninguna era una falla del motor:
+- **`PROBAR_IA_500.cmd`** no tiene `pause`. Llama a `PROBAR_IA.cmd`, que sí
+  espera, igual que `PROBAR_IA_NUEVA.cmd` y `PROBAR_IA_DIFICILES.cmd`, pero no
+  estaba en la lista `CORREN_SOLOS` de la prueba. Se agregó con el mismo motivo.
+- **El generador escribía los pesos con su propia función**, y la regla del
+  repositorio es un solo sitio para eso. Ahora `pesos()` y `_con_centavos()` usan
+  `a_texto` de `tools/_dinero.py`. El archivo de los 500 casos sale idéntico
+  (`--revisar`: «Al día»).
+
+La lección para la próxima: antes de abrir el PR, correr la prueba de las reglas
+de la casa sobre los archivos nuevos (`.cmd` y lectores de pesos), no solo las
+de la batería.

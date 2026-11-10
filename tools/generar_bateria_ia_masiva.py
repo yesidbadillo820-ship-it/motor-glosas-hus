@@ -45,8 +45,11 @@ from datetime import date, timedelta
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-if str(RAIZ) not in sys.path:
-    sys.path.insert(0, str(RAIZ))
+for _ruta in (RAIZ, RAIZ / "tools"):
+    if str(_ruta) not in sys.path:
+        sys.path.insert(0, str(_ruta))
+
+from _dinero import a_texto  # noqa: E402  (el único que escribe pesos en tools/)
 
 from app.services.catalogo_glosas import CATALOGO_COMPLETO  # noqa: E402
 from app.services.festivos_colombia import dias_habiles_entre, es_habil  # noqa: E402
@@ -209,8 +212,8 @@ NO_DICE_EN_TERMINO = [  # D31
 
 
 def pesos(n: int) -> str:
-    """$ 1.234.567, como lo escriben las glosas."""
-    return "$ " + f"{int(n):,}".replace(",", ".")
+    """$ 1.234.567, como lo escriben las glosas (con el formato de `_dinero`)."""
+    return "$ " + a_texto(n).lstrip("$")
 
 
 def cien(n: float) -> int:
@@ -971,11 +974,11 @@ def valores_raros(f: Fabrica) -> dict:
     tipo, cups, nombre, fac = f.servicio(("quirurgico", "imagen", "no_quirurgico"))
     cod = CATEGORIAS[tipo]["ta"]
     obj = cien(fac * f.rng.uniform(0.1, 0.4))
-    miles = f"{obj:,}".replace(",", ".")
+    miles = a_texto(obj).lstrip("$")
     formas = [f"${obj}", f"$ {miles},00", f"${miles}", f"COP {miles}"]
     if obj >= 1_000_000:
         millones, resto = divmod(obj, 1_000_000)
-        formas.append(f"${millones}'{resto:07,}".replace(",", "."))
+        formas.append(f"${millones}'{a_texto(resto).lstrip('$').zfill(7)}")
     escrito = f.rng.choice(formas)
     glosa = (
         f"{cod} - {concepto(cod)} - SE RECONOCE LA TARIFA PACTADA - CUPS {cups} - {nombre} - "
@@ -997,7 +1000,7 @@ def valores_raros(f: Fabrica) -> dict:
 
 def _con_centavos(n: int) -> str:
     """626.400,00, como sale de una celda de Excel en pesos."""
-    return f"{int(n):,}".replace(",", ".") + ",00"
+    return a_texto(n).lstrip("$") + ",00"
 
 
 def tabla_pegada(f: Fabrica) -> dict:
