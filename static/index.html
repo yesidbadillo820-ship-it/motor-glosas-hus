@@ -16689,6 +16689,14 @@ function navReporte(id){
   sidebarTab(target, id);
 }
 function pintarRepTabbars(){
+  // 10-11-2026: dentro de la página nueva no se pintan. Ella tiene su menú y sus
+  // pestañas: Mando y Tablero son de «7 · Informes» y Glosas ADRES de «3 · Enviar».
+  // Aquí salían las tres juntas, como en la página vieja, y en Mando y Tablero
+  // repetían las pestañas de Informes.
+  if(window.EMBEBIDA && EMBEBIDA.activa){
+    document.querySelectorAll('.rep-tabbar-host').forEach(function(host){ host.innerHTML = ''; });
+    return;
+  }
   var rol = (window.USER_ROL || '').toUpperCase();
   var verMando = (rol === 'SUPER_ADMIN' || rol === 'COORDINADOR');
   var tabs = [];
@@ -27504,6 +27512,10 @@ async function loadGlosasAdres(){
 // Apenas se carga el archivo del ADRES salen las facturas a auditar. El gestor
 // hace clic en una y ahí se le desglosa por qué y qué le glosan.
 var GA_LISTA = [];
+// 10-11-2026: la lista SIN el filtro de estado, para los contadores. Contaban
+// sobre la lista ya filtrada: con «Pendientes» decía «Todas (1) · Cerradas (0)»
+// cuando eran 2 y 1.
+var GA_LISTA_TODAS = [];
 var GA_FILTRO_ESTADO = '';
 
 async function gaCargarLista(){
@@ -27511,29 +27523,40 @@ async function gaCargarLista(){
   if(!caja) return;
   caja.innerHTML = '<div style="padding:1rem;color:var(--text3)">Cargando las facturas…</div>';
   try{
-    var url = '/glosas-adres/facturas' + (GA_PAQUETE ? '?paquete_id='+GA_PAQUETE : '');
+    var base = '/glosas-adres/facturas' + (GA_PAQUETE ? '?paquete_id='+GA_PAQUETE : '');
+    var url = base;
     if(GA_FILTRO_ESTADO) url += (url.indexOf('?')>=0?'&':'?') + 'estado=' + encodeURIComponent(GA_FILTRO_ESTADO);
-    var r = await fetch(url, {headers: authH()});
-    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
-    GA_LISTA = await r.json();
+    var pedidos = [fetch(url, {headers: authH()})];
+    if(GA_FILTRO_ESTADO) pedidos.push(fetch(base, {headers: authH()}));
+    var rs = await Promise.all(pedidos);
+    if(!rs[0].ok) throw new Error(_respuestaSinExplicacion(rs[0].status));
+    GA_LISTA = await rs[0].json();
+    GA_LISTA_TODAS = !GA_FILTRO_ESTADO ? GA_LISTA : (rs[1].ok ? await rs[1].json() : GA_LISTA);
     gaPintarLista();
   }catch(e){
     caja.innerHTML = '<div style="color:#991b1b;padding:1rem">No se pudo traer la lista: '+escHtml(e.message)+'</div>';
   }
 }
 
+// Cuántas facturas hay en cada estado, sobre la lista que se le pase.
+function gaConteoEstados(lista){
+  var c = {total: (lista || []).length, 'PENDIENTE': 0, 'EN PROCESO': 0, 'CERRADA': 0};
+  (lista || []).forEach(function(f){ if(Object.prototype.hasOwnProperty.call(c, f.estado) && f.estado !== 'total') c[f.estado]++; });
+  return c;
+}
+
 function gaPintarLista(){
   var caja = document.getElementById('ga-lista');
   if(!caja) return;
-  if(!GA_LISTA.length){
+  var todas = (GA_LISTA_TODAS && GA_LISTA_TODAS.length) ? GA_LISTA_TODAS : GA_LISTA;
+  if(!todas.length){
     caja.innerHTML = '<div class="chart-card" style="padding:1.2rem;color:var(--text3)">'+
-      (GA_FILTRO_ESTADO ? 'No hay facturas en estado '+escHtml(GA_FILTRO_ESTADO)+'.'
-                        : 'Todavía no hay facturas. Cargue el archivo del ADRES con «Cargar paquete».')+'</div>';
+      'Todavía no hay facturas. Cargue el archivo del ADRES con «Cargar paquete».</div>';
     return;
   }
-  var pend = GA_LISTA.filter(function(f){ return f.estado === 'PENDIENTE'; }).length;
-  var proc = GA_LISTA.filter(function(f){ return f.estado === 'EN PROCESO'; }).length;
-  var cerr = GA_LISTA.filter(function(f){ return f.estado === 'CERRADA'; }).length;
+  // Los contadores, sobre TODAS las facturas del paquete (10-11-2026).
+  var conteo = gaConteoEstados(todas);
+  var pend = conteo['PENDIENTE'], proc = conteo['EN PROCESO'], cerr = conteo['CERRADA'];
   var totGlosas = GA_LISTA.reduce(function(a,f){ return a + f.glosas; }, 0);
   var totValor  = GA_LISTA.reduce(function(a,f){ return a + f.valor_glosado; }, 0);
 
@@ -27541,7 +27564,7 @@ function gaPintarLista(){
     '<div class="chart-hdr" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">'+
       '<span>Facturas a auditar · '+GA_LISTA.length+' · '+totGlosas+' glosas · '+fmtCOP(totValor)+'</span>'+
       '<span style="display:flex;gap:.35rem">'+
-        [['', 'Todas', GA_LISTA.length], ['PENDIENTE','Pendientes',pend],
+        [['', 'Todas', conteo.total], ['PENDIENTE','Pendientes',pend],
          ['EN PROCESO','En proceso',proc], ['CERRADA','Cerradas',cerr]].map(function(o){
           var activo = GA_FILTRO_ESTADO === o[0];
           return '<button class="btn '+(activo?'btn-primary':'btn-ghost')+'" style="font-size:.72rem;padding:.22rem .6rem" '+
@@ -27554,6 +27577,10 @@ function gaPintarLista(){
       '<th style="padding:.45rem">Factura</th><th>Paciente</th><th>Gestor</th>'+
       '<th style="text-align:right">Glosas</th><th style="text-align:right">Glosado</th>'+
       '<th>Avance</th><th>Estado</th></tr></thead><tbody>';
+  if(!GA_LISTA.length){
+    h += '<tr><td colspan="7" style="padding:1rem;color:var(--text3)">No hay facturas en estado '+escHtml(GA_FILTRO_ESTADO)+'. '+
+         'Oprima «Todas» para verlas todas.</td></tr>';
+  }
   GA_LISTA.forEach(function(f){
     var col = f.estado==='CERRADA' ? '#15803d' : (f.estado==='EN PROCESO' ? '#b45309' : 'var(--text3)');
     h += '<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="gaAbrirFactura(\''+
@@ -27588,6 +27615,7 @@ function gaAbrirFactura(numero){
 function gaVolverALista(){
   document.getElementById('ga-resultado').innerHTML = '';
   document.getElementById('ga-factura').value = '';
+  GA_FILTRO_ESTADO = '';  // «Ver todas las facturas» es todas (10-11-2026)
   gaCargarLista();
   var caja = document.getElementById('ga-lista');
   if(caja) caja.scrollIntoView({behavior:'smooth', block:'nearest'});
@@ -28013,6 +28041,17 @@ async function gaAplicarLote(causal, clasificacion){
   }
 }
 
+// Lo que glosó el ADRES en la factura, incluida la glosa total (la cifra de la
+// lista de facturas), y cuánto de eso es glosa total (10-11-2026).
+function gaValorGlosadoAdres(r){
+  r = r || {};
+  return (r.valor_glosado_adres != null) ? r.valor_glosado_adres : (r.valor_glosado || 0);
+}
+function gaNotaValorGlosado(r){
+  var totales = Number((r || {}).valor_glosas_totales || 0);
+  return totales > 0 ? 'según el ADRES · incluye ' + fmtCOP(totales) + ' de glosa total' : 'según el ADRES';
+}
+
 function gaPintar(d){
   var r = d.resumen;
   var h = '';
@@ -28041,7 +28080,9 @@ function gaPintar(d){
 
   h += '<div class="kpi-grid">'+
        '<div class="kpi"><div class="kpi-lbl">Glosas</div><div class="kpi-num">'+r.glosas+'</div><div class="kpi-sub">'+r.pendientes+' sin decidir</div></div>'+
-       '<div class="kpi"><div class="kpi-lbl">Valor glosado</div><div class="kpi-num"> ' + fmtCOP(r.valor_glosado)+'</div><div class="kpi-sub">según el ADRES</div></div>'+
+       // 10-11-2026: todo lo que glosó el ADRES, como en la lista de facturas;
+       // decía «según el ADRES» con la cifra sin la glosa total.
+       '<div class="kpi"><div class="kpi-lbl">Valor glosado</div><div class="kpi-num"> ' + fmtCOP(gaValorGlosadoAdres(r))+'</div><div class="kpi-sub">'+escHtml(gaNotaValorGlosado(r))+'</div></div>'+
        '<div class="kpi"><div class="kpi-lbl">Aceptado</div><div class="kpi-num"> ' + fmtCOP(r.valor_aceptado)+'</div><div class="kpi-sub">lo que se reconoce</div></div>'+
        '<div class="kpi"><div class="kpi-lbl">Sigue glosado</div><div class="kpi-num"> ' + fmtCOP(r.sigue_glosado_detallado)+'</div><div class="kpi-sub">en el detallado</div></div>'+
        '</div>';
