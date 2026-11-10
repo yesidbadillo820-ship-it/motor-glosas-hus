@@ -84,3 +84,32 @@ El cargue, con los comandos del LEEME, y el informe de lo subido.
   `.fileupload-buttonbar .start`); `subir_soportes_modal()` lo usa.
 - Pruebas: `tests/test_tools/test_simed_iniciar_subida_sin_letrero.py` (9).
 - Guía: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`, el botón sin letrero.
+
+#### El cargue (10-11, 12:02 a 13:13)
+
+- **El arreglo funcionó en el SIMED real.** Batería VERDE (25.596 pruebas) y
+  PR #1112 fusionado. En cada objeción el robot encontró el botón sin
+  letrero con `.fileupload-buttonbar .start`, y el portal dijo «Registro de
+  respuesta a glosa completado».
+- **Piloto:** la HUS0000561233 salió OK y dejó su pantallazo
+  `HUS561233_20261110_120336.png`.
+- **La pasada masiva y la segunda pasada:** 28 facturas quedaron enviadas.
+  La segunda pasada dio NO_PENDIENTE en las 28 y OBJECION_NO_CUADRA en 2. El
+  control del valor objetado frenó otra vez dos facturas que el DGH y el SIMED
+  reparten distinto:
+  - HUS0000563749: el DGH tiene un renglón de $122.496; en el SIMED la #1 es
+    de $15.312. Como 8 × 15.312 = 122.496, se armó el Excel «según SIMED»
+    con 8 objeciones de $15.312 y el mismo texto (lo propuso Claude, como el
+    19-10 con la 561308 y la 566084). **Comprobado:** las 8 cuadraron y
+    salió OK, con el pantallazo `HUS563749_20261110_131326.png`.
+  - HUS0000567110: el DGH tiene $34.748; la #1 del SIMED es de $17.374, la
+    mitad. Se armó su Excel con 2 objeciones de $17.374. El texto del DGH
+    cita los $34.748, que es la suma de las dos. **Comprobado:** las 2
+    cuadraron y salió OK a las 13:29, con el pantallazo
+    `HUS567110_20261110_132910.png`.
+- **Quedaron enviadas las 30 facturas, las 37 objeciones del DGH**, que en el
+  SIMED son 45 objeciones (37 + 7 de la 563749 + 1 de la 567110). Todas recibieron «Registro de respuesta a glosa
+  completado».
+- Falta que Yesid confirme con una foto que el PDF quedó en la pestaña
+  Soportes de alguna de ellas. El log dice que se pulsó «Iniciar subida»,
+  pero eso no prueba que el archivo quedó.

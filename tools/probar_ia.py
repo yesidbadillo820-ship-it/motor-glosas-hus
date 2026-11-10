@@ -79,7 +79,12 @@ CASOS_2 = RAIZ / "tools" / "bateria_ia_casos_2.json"
 # 28-10-2026 — la batería de casos SÚPER DIFÍCILES (D01…): cada caso junta dos o
 # más trampas a la vez. Se corre con `--bateria 3` (tools\PROBAR_IA_DIFICILES.cmd).
 CASOS_3 = RAIZ / "tools" / "bateria_ia_casos_3.json"
-BATERIAS = {"1": CASOS, "2": CASOS_2, "3": CASOS_3}
+# 10-11-2026 — la batería MASIVA (M001…M500): 500 glosas inventadas de todas las
+# entidades, armadas por tools/generar_bateria_ia_masiva.py (no se edita a mano).
+# Se corre con `--bateria 4` (tools\PROBAR_IA_500.cmd), mejor por tandas:
+# `--casos M001-M100`.
+CASOS_4 = RAIZ / "tools" / "bateria_ia_casos_4.json"
+BATERIAS = {"1": CASOS, "2": CASOS_2, "3": CASOS_3, "4": CASOS_4}
 CARPETA = RAIZ / "data" / "pruebas_ia"
 
 # ── Los chequeos ──────────────────────────────────────────────────────────
@@ -740,9 +745,29 @@ def cargar_casos(
         ruta = BATERIAS[str(bateria)]
     casos = json.loads(ruta.read_text(encoding="utf-8"))["casos"]
     if solo:
-        pedidos = {s.strip().upper() for s in solo if s.strip()}
+        pedidos = set()
+        for s in solo:
+            pedidos |= casos_pedidos(s)
         casos = [c for c in casos if c["id"].upper() in pedidos]
     return casos
+
+
+_RE_RANGO = re.compile(r"^([A-Z]+)(\d+)\s*-\s*(?:[A-Z]+)?(\d+)$")
+
+
+def casos_pedidos(texto: str) -> set[str]:
+    """«M001-M100» son los cien de esa tanda; «B05» es uno solo.
+
+    10-11-2026: con 500 casos no se escriben uno por uno. El número conserva
+    los ceros de la izquierda del primero (M001 … M100).
+    """
+    t = texto.strip().upper()
+    m = _RE_RANGO.match(t)
+    if not m:
+        return {t} if t else set()
+    letra, desde, hasta = m.group(1), m.group(2), m.group(3)
+    ancho = len(desde)
+    return {f"{letra}{n:0{ancho}d}" for n in range(int(desde), int(hasta) + 1)}
 
 
 def factura_de_prueba(caso_id: str, vuelta: int) -> str:
@@ -751,6 +776,10 @@ def factura_de_prueba(caso_id: str, vuelta: int) -> str:
     Distinta en cada vuelta para que el motor no la tome por un reanálisis.
     """
     numero = int(re.sub(r"\D", "", caso_id) or 0)
+    # La masiva (M001…M500) tiene su propio prefijo, HUS98: son 500 y no caben
+    # entre los números de las otras (10-11-2026).
+    if caso_id.upper().startswith("M"):
+        return f"HUS98{numero:03d}{vuelta:02d}000"
     # La batería nueva (N01…) va del 501 en adelante: no comparte factura con
     # la primera (B01…), aunque las dos se corran el mismo día.
     if caso_id.upper().startswith("N"):
@@ -1950,7 +1979,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--vueltas", type=int, default=3, help="cuántas veces se corre cada caso")
     parser.add_argument(
-        "--casos", default="", help="solo estos casos, separados por coma (B05,B18)"
+        "--casos",
+        default="",
+        help="solo estos casos, separados por coma (B05,B18), o una tanda (M001-M100)",
     )
     parser.add_argument(
         "--pausa", type=float, default=5.0, help="segundos entre un análisis y otro"
@@ -1970,7 +2001,8 @@ def main(argv: list[str] | None = None) -> int:
         choices=sorted(BATERIAS),
         default="1",
         help="1 = la primera (B01…), 2 = la nueva del 05-10-2026 (N01…), "
-        "3 = la de casos súper difíciles del 28-10-2026 (D01…)",
+        "3 = la de casos súper difíciles del 28-10-2026 (D01…), "
+        "4 = la masiva del 10-11-2026 (M001…M500)",
     )
     parser.add_argument("--documento", default="", help="escribir la batería como .md y salir")
     args = parser.parse_args(argv)
