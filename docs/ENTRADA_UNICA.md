@@ -28,6 +28,14 @@ buzón de sugerencias que ya existía. Ahí cada incidencia dice quién la arreg
 | Una persona | Alguien decide o completa: contestar, defender o aceptar, llenar la ficha. |
 | El motor (código) | Hay que cambiar el motor: se puede volver **tarea de mejora**. |
 
+Los avisos de plazo no van al buzón (P-177; Yesid, 10-11-2026: «dale, saque los avisos de
+plazo del Buzón»). Son las reglas VENCIDA, VENCE_HOY y POR_VENCER, marcadas con
+`al_buzon=False` en `entrada_unica.REGLAS`.
+- El resultado y el reporte los siguen contando (hoja CASOS).
+- Sus tarjetas llevan a Vencimientos.
+- Lo que estaba abierto se cierra al arrancar el motor, con su nota
+  (`procesos_entrada.retirar_del_buzon_lo_que_no_va`).
+
 El seguimiento va solo:
 
 - lo resuelto que vuelve a aparecer se reabre;

@@ -309,3 +309,24 @@ def test_la_pantalla_vieja_de_sugerencias_no_borra_el_seguimiento(como, base):
     lineas = nota.split("\n")
     assert lineas[0].endswith("coord@hus.test → EN_REVISION")
     assert lineas[1].endswith("admin@hus.test → RESUELTA: listo")
+
+
+def test_los_avisos_de_plazo_no_van_al_buzon_pero_subir_excel_los_cuenta(como):
+    """P-177, 10-11-2026. Yesid: «dale, saque los avisos de plazo del Buzón».
+    El resultado de «Subir Excel» y su reporte (hoja CASOS) los siguen contando.
+    El libro de prueba se recibió el 20-10-2026: desde el 06-11 sus glosas están
+    a 3 días hábiles o menos, o vencidas."""
+    plazos = {"VENCIDA", "VENCE_HOY", "POR_VENCER"}
+    c = como(GESTOR)
+    pid = _subir(c).json()["id"]
+    d = c.get(f"/entrada-unica/procesos/{pid}").json()
+    res = d["resultado"]
+    venc = res["resumen"]["vencimientos"]
+    assert sum(venc.get(k, 0) for k in ("vencidas", "vencen_hoy", "por_vencer")) > 0
+    assert not plazos & {i["regla"] for i in res["incidencias"]}
+    assert not plazos & {i["regla"] for i in como(COORD).get("/buzon?estado=").json()["items"]}
+    evento = next(e for e in d["historial"] if e["accion"] == "INCIDENCIAS")
+    assert "no van al buzón: se trabajan en Vencimientos" in evento["detalle"]
+    r = c.get(f"/entrada-unica/procesos/{pid}/reporte")
+    casos = load_workbook(BytesIO(r.content))["CASOS"]
+    assert plazos & {fila[0].value for fila in casos.iter_rows(min_row=2)}

@@ -181,3 +181,24 @@ def test_cada_estado_tiene_su_color_en_la_pagina():
 def test_lo_que_se_escribe_se_recuerda_sin_romper_si_no_hay_almacenamiento():
     cuerpo = JS[JS.index("function recordado(") : JS.index("function tag(")]
     assert cuerpo.count("try {") == 2 and cuerpo.count("catch (e)") == 2
+
+
+def test_las_cifras_de_plazo_dicen_de_donde_salen_y_llevan_a_vencimientos():
+    """10-11-2026: desde el #1109 se cuentan con la regla de Vencimientos (15 días
+    hábiles desde la recepción), no con la columna VENCE de Cartera; y desde
+    P-177 no van al buzón: las tarjetas llevan a Vencimientos."""
+    assert "la columna VENCE de la lista de Cartera" not in JS
+    assert "15 días hábiles desde la recepción de cada glosa" in JS
+    for etiqueta in ("'Vencidas'", "'Vencen hoy'", "'Margen crítico'"):
+        tarjeta = JS[JS.index("etiqueta: " + etiqueta) :]
+        tarjeta = tarjeta[: tarjeta.index("})")]
+        assert "fuente: PLAZO_FUENTE" in tarjeta and "enlace: '#/vencimientos'" in tarjeta
+
+
+def test_la_tarjeta_de_incidencias_cuenta_solo_los_casos_que_van_al_buzon():
+    """Con los plazos fuera del buzón (P-177), la tarjeta decía «2 incidencias, 136
+    casos» cuando esas dos tenían 46: contaba también los 90 de plazo."""
+    tarjeta = JS[JS.index("etiqueta: 'Incidencias'") :]
+    tarjeta = tarjeta[: tarjeta.index("})")]
+    assert "casosAlBuzon(r)" in tarjeta and "hallazgos_total" not in tarjeta
+    assert "function casosAlBuzon(r)" in JS

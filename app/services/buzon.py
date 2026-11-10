@@ -464,6 +464,36 @@ def registrar_por_factura(
     return {**cuenta, "ids": ids}
 
 
+def retirar_reglas(
+    db: Session,
+    *,
+    bot: str,
+    reglas: Iterable[str],
+    motivo: str,
+    ahora: Optional[datetime] = None,
+) -> int:
+    """Saca del buzón lo abierto de unas reglas que ya no van a él: queda
+    DESCARTADA, con la nota de por qué. No se borra nada, y lo resuelto o
+    verificado se queda como está. Devuelve cuántas cerró. No hace commit.
+
+    10-11-2026, P-177: los avisos de plazo (vencidas, vencen hoy y críticas)
+    dejaron de ir al buzón; las filas que ya estaban abiertas se cierran así."""
+    huellas = [huella(bot, r) for r in reglas]
+    if not huellas:
+        return 0
+    ahora = ahora or ahora_utc()
+    cerradas = 0
+    for fila in db.query(SugerenciaRecord).filter(
+        SugerenciaRecord.huella.in_(huellas), SugerenciaRecord.estado.in_(ABIERTOS)
+    ):
+        fila.estado = DESCARTADA
+        fila.resuelto_en = ahora
+        fila.resuelto_por = "Motor de Glosas"
+        _anotar(fila, f"[{_fecha(ahora)}] Sale del buzón: {motivo}")
+        cerradas += 1
+    return cerradas
+
+
 # ── Lo que ve y hace la coordinación ───────────────────────────────────────
 
 

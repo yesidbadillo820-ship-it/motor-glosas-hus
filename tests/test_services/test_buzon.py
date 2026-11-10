@@ -358,3 +358,65 @@ def test_la_pantalla_recibe_la_hora_con_su_zona(db):
     d = buzon.como_dict(s)
     assert d["ultima_vez"] == "2026-11-10T15:19:00+00:00"
     assert d["creado_en"] is None or d["creado_en"].endswith("+00:00")
+
+
+# ── P-177, 10-11-2026: los avisos de plazo salen del buzón ───────────────────
+# Yesid: «dale, saque los avisos de plazo del Buzón». Vencidas, vencen hoy y
+# críticas cambian cada día, no tienen una causa que arreglar y ya están en
+# Inicio y en Vencimientos.
+
+
+def test_retirar_reglas_cierra_lo_abierto_con_su_nota_y_no_toca_lo_demas(db):
+    _registrar(
+        db,
+        [
+            _h("VENCIDA", "FOMAG"),
+            _h("VENCE_HOY", "FOMAG"),
+            _h("POR_VENCER", "FOMAG"),
+            _h("GLOSA_TOTAL", "FOMAG"),
+        ],
+    )
+    filas = {f.regla: f for f in db.query(SugerenciaRecord)}
+    buzon.cambiar_estado(db, filas["VENCE_HOY"], "EN_REVISION", None, "coord@hus.test")
+    buzon.cambiar_estado(db, filas["POR_VENCER"], "RESUELTA", "Se contestaron", "coord@hus.test")
+    db.commit()
+    n = buzon.retirar_reglas(
+        db,
+        bot=BOT,
+        reglas=["VENCIDA", "VENCE_HOY", "POR_VENCER"],
+        motivo="los avisos de plazo ya no van al buzón.",
+    )
+    db.commit()
+    assert n == 2
+    assert filas["VENCIDA"].estado == "DESCARTADA" and filas["VENCE_HOY"].estado == "DESCARTADA"
+    assert filas["VENCIDA"].nota_admin.endswith(
+        "Sale del buzón: los avisos de plazo ya no van al buzón."
+    )
+    assert filas["POR_VENCER"].estado == "RESUELTA"  # lo resuelto se queda como está
+    assert filas["GLOSA_TOTAL"].estado == "ABIERTA"  # otra regla: no se toca
+    assert db.query(SugerenciaRecord).count() == 4  # no se borra nada
+    assert buzon.retirar_reglas(db, bot=BOT, reglas=["VENCIDA"], motivo="x") == 0  # una sola vez
+
+
+def test_el_arranque_cierra_los_avisos_de_plazo_que_ya_estaban(db):
+    """Lo que dejaron en el PC los libros subidos antes del 10-11 se cierra al
+    arrancar el motor, sin esperar a que se suba otro libro."""
+    from pathlib import Path
+
+    from app.services import procesos_entrada
+
+    _registrar(db, [_h("VENCIDA", "FOMAG"), _h("VALOR_NO_CUADRA", "FOMAG")])
+    assert procesos_entrada.retirar_del_buzon_lo_que_no_va(db) == 1
+    vencida = db.query(SugerenciaRecord).filter_by(regla="VENCIDA").one()
+    assert vencida.estado == "DESCARTADA" and "P-177" in vencida.nota_admin
+    assert db.query(SugerenciaRecord).filter_by(regla="VALOR_NO_CUADRA").one().estado == "ABIERTA"
+    assert procesos_entrada.retirar_del_buzon_lo_que_no_va(db) == 0
+    main = (Path(__file__).resolve().parents[2] / "app" / "main.py").read_text(encoding="utf-8")
+    assert "retirar_del_buzon_lo_que_no_va(db)" in main
+
+
+def test_solo_los_avisos_de_plazo_dejan_de_ir_al_buzon():
+    from app.services.entrada_unica import REGLAS as TODAS
+
+    fuera = sorted(r.id for r in TODAS.values() if not r.al_buzon)
+    assert fuera == ["POR_VENCER", "VENCE_HOY", "VENCIDA"]

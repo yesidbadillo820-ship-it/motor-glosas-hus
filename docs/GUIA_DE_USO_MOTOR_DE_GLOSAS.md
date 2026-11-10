@@ -787,6 +787,7 @@ administración ven los de todos.
 | **Vencidas** | Las que vencieron sin estar trabajadas en el motor. |
 | **Vencen hoy** | Las que están en su último día hábil. |
 | **Margen crítico** | Las que tienen 3 días hábiles o menos. |
+| **Vencimientos** (en esas tres tarjetas) | Lleva a Vencimientos, donde se trabajan. Los plazos se cuentan con 15 días hábiles desde la recepción, y no van al buzón (10-11-2026). |
 | **Incidencias** | Cuántos problemas encontró, agrupados por causa. |
 | **Lo que encontró** | Una fila por cada causa: la gravedad, la incidencia y quién la arregla (el archivo, una persona o el motor). Además, los casos, qué hacer y su estado en el buzón. |
 | **Por entidad: qué hay y qué sigue** | Cada entidad con sus facturas, su valor, sus plazos, su canal y cómo se le responde. |
@@ -861,6 +862,9 @@ SER del libro trae su fila:
 equipo, **una incidencia por causa** y no un aviso por cada caso. Cada una dice quién la
 arregla: el archivo, una persona o el motor (código). **Quién la ve:** coordinación y
 administración.
+
+Los avisos de plazo (vencidas, vencen hoy y críticas) no llegan aquí: se trabajan en
+Inicio y en Vencimientos. Lo decidió Yesid el 10-11-2026.
 
 ![Figura 24. El buzón, con las incidencias del libro ficticio.](guia/img/15-buzon.png)
 

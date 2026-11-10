@@ -181,6 +181,31 @@ def _trabajadas(db: Session) -> Callable[[Iterable[tuple[str, str]]], set[tuple[
     return consultar
 
 
+def _va_al_buzon(regla: str) -> bool:
+    r = REGLAS.get(regla)
+    return r.al_buzon if r is not None else True
+
+
+def retirar_del_buzon_lo_que_no_va(db: Session) -> int:
+    """Cierra en el buzón lo abierto de las reglas que ya no van a él (los avisos
+    de plazo, P-177). Lo corre el arranque del motor una vez: así, después de
+    fusionar, el buzón del PC queda limpio sin esperar a que se suba otro libro.
+    Devuelve cuántas cerró."""
+    reglas = [r.id for r in REGLAS.values() if not r.al_buzon]
+    cerradas = buzon.retirar_reglas(
+        db,
+        bot=BOT,
+        reglas=reglas,
+        motivo=(
+            "los avisos de plazo ya no van al buzón; se trabajan en Inicio y en "
+            "Vencimientos (decisión de Yesid, 10-11-2026, P-177)."
+        ),
+    )
+    if cerradas:
+        db.commit()
+    return cerradas
+
+
 def correr(proceso_id: int, contenido: bytes, hoy: Optional[date] = None) -> None:
     """La revisión completa de un proceso. Corre en un hilo, con su propia sesión."""
     from app.database import SessionLocal
@@ -222,12 +247,16 @@ def correr(proceso_id: int, contenido: bytes, hoy: Optional[date] = None) -> Non
             for f in analisis.falta:
                 _evento(db, proceso, "FALTA", f"{f['dato']}: {f['porque']}")
             proceso.paso_actual = "Llevando las incidencias al buzón…"
-            incidencias = buzon.agrupar(analisis.hallazgos, REGLAS, BOT)
+            # Los avisos de plazo no van al buzón (P-177): se siguen contando en
+            # el resultado y en el reporte (hoja CASOS).
+            al_buzon = [h for h in analisis.hallazgos if _va_al_buzon(h.regla)]
+            plazos = len(analisis.hallazgos) - len(al_buzon)
+            incidencias = buzon.agrupar(al_buzon, REGLAS, BOT)
             resultado = buzon.registrar(
                 db,
                 incidencias=incidencias,
                 bot=BOT,
-                reglas_que_corrieron=corrieron,
+                reglas_que_corrieron=[r for r in corrieron if _va_al_buzon(r)],
                 entidades_revisadas=[e["entidad"] for e in analisis.entidades],
                 proceso_id=proceso.id,
                 proceso_codigo=proceso.codigo,
@@ -238,9 +267,15 @@ def correr(proceso_id: int, contenido: bytes, hoy: Optional[date] = None) -> Non
                 db,
                 proceso,
                 "INCIDENCIAS",
-                f"Al buzón: {len(incidencias)} incidencia(s) con {len(analisis.hallazgos)} caso(s). "
-                f"Nuevas {resultado['nuevas']}, actualizadas {resultado['actualizadas']}, reabiertas "
-                f"{resultado['reabiertas']}, verificadas {resultado['verificadas']}.",
+                f"Al buzón: {len(incidencias)} incidencia(s) con {len(al_buzon)} caso(s). "
+                + (
+                    f"Los {plazos} caso(s) de plazo (vencidas, vencen hoy y críticas) no van "
+                    "al buzón: se trabajan en Vencimientos. "
+                    if plazos
+                    else ""
+                )
+                + f"Nuevas {resultado['nuevas']}, actualizadas {resultado['actualizadas']}, "
+                f"reabiertas {resultado['reabiertas']}, verificadas {resultado['verificadas']}.",
             )
             datos = analisis.como_dict()
             datos["incidencias"] = [

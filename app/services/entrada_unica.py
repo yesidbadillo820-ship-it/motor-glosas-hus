@@ -90,6 +90,11 @@ class Regla:
     categoria: str  # ARCHIVO | HUMANA | CODIGO
     gravedad: str  # ALTA | MEDIA | BAJA
     recomendacion: str
+    # ¿Lo que encuentra va al buzón? Los avisos de plazo no (P-177, 10-11-2026,
+    # Yesid: «dale, saque los avisos de plazo del Buzón»): cambian cada día, no
+    # tienen una causa que arreglar y ya están en Inicio y en Vencimientos. Se
+    # siguen contando en «Subir Excel» y en su reporte.
+    al_buzon: bool = True
 
 
 REGLAS: dict[str, Regla] = {
@@ -103,6 +108,7 @@ REGLAS: dict[str, Regla] = {
             "ALTA",
             "Contéstelas hoy. Si ya se contestaron por fuera del motor, regístrelo en la "
             "bandeja para que no vuelvan a salir.",
+            al_buzon=False,
         ),
         Regla(
             "VENCE_HOY",
@@ -111,6 +117,7 @@ REGLAS: dict[str, Regla] = {
             "HUMANA",
             "ALTA",
             "Hoy es el último día hábil: contéstelas antes de terminar la jornada.",
+            al_buzon=False,
         ),
         Regla(
             "POR_VENCER",
@@ -119,6 +126,7 @@ REGLAS: dict[str, Regla] = {
             "HUMANA",
             "MEDIA",
             "Están a pocos días hábiles del vencimiento (PN-24): priorícelas.",
+            al_buzon=False,
         ),
         Regla(
             "VENCE_FUERA_DE_REGLA",
