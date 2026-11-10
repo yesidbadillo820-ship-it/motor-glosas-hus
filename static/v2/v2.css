@@ -777,6 +777,8 @@ body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; borde
   content: '›'; position: absolute; left: -17px; top: 50%; transform: translateY(-50%);
   font-size: 1.6rem; line-height: 1; color: var(--text4);
 }
+/* La evidencia de que se subió (RF-13): son clases, no pasos; sin flechas. */
+.rd-clases .rd-paso + .rd-paso::before { content: none; }
 .rd-azul { --rd-color: var(--st-azul); }
 .rd-ambar { --rd-color: var(--st-ambar); }
 .rd-morado { --rd-color: #7c3aed; }

@@ -3915,6 +3915,86 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - **Quitar una marca no la borra:** queda quién, cuándo y por qué. Una
     factura tiene una sola marca viva a la vez.
   - **No se envía nada,** ni a la entidad ni por correo (RF-10).
+- **RF-13 · Dos apartados que funcionen; el de facturas, completo y con robots.**
+  Yesid, 09-11-2026, en la prueba y error del menú, pantalla por pantalla.
+  - Sus palabras: «yo pedi que hicieramos dos apartados funcionales uno que fuera
+    radicar entidades las glosas y otro que sea radicar los servicios».
+  - Sobre las carpetas de `\\Prime\radicacion_2026` (las de RF-03): «estas
+    carpetas contienen los soportes que se envian a las entidades como la
+    evidencias de lo que se subio y eso es lo que yo quiero que el motro me revise
+    estas rutas me diga si ya todo esta radicado si todo tiene su soporte de que
+    se subio a la plataforma».
+  - Lo que pide, en tres pasos, con sus palabras:
+    1. «el motor revisa las carpetas que ellas tienen ejemplo
+       "\\Prime\radicacion_2026\11. NOVIEMBRE 2026 - SOPORTES
+       RADICACION\ALIANZA MEDELLIN\KARIN\ENV-237885-OK-C"»;
+    2. «revisa todos los soportes que esten bien tipificados que vayan todos los
+       archivos como lo piden las EPS»;
+    3. «arme la estrutura entre a las plataformas y se radique estas facturas pero
+       usando el motor como un tercero para llevar un buen registro de todo».
+  - **Cambia RF-10 en el paso 3.** El 04-11 había dicho «El radicador a mano por
+    ahora, que el motor arme la lista». Ahora pide que el motor entre a las
+    plataformas.
+  - **Siguen valiendo las reglas de siempre:**
+    - antes de un cargue, el piloto de una factura (RF-04: la factura falsa);
+    - el robot corre solo con su orden.
+  - Sobre «Subir Excel»: «ese boton de EXCEL sigo sin entender que es lo que
+    realmente hace y que sea funcional solo lo veo que hace lo mismo que hacen
+    otros botones hay mismo».
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **ir por pasos, y probar cada uno antes del siguiente:**
+      1. ver una carpeta de envío real;
+      2. la lista de lo que pide cada EPS;
+      3. un solo lugar del menú para radicar facturas;
+      4. el primer robot, con una sola entidad y la factura falsa.
+    - **Juntar las pestañas de «Subir Excel»:** «Libro de Cartera» y
+      «Recepción» se vuelven un solo «Recibir glosas» (revisar y meter a la
+      bandeja). «Importación masiva» sale si los datos dicen que nadie la usa.
+  - *09-11-2026, más tarde, sus respuestas:*
+    - **La «C» del envío no quiere decir nada:** «la C es que aveces asi lo
+      colocan sin mas». → *Sin preguntar:* en el nombre del envío solo cuenta el
+      «OK» (RF-07). Lo que venga después («-C», «-DGH») no cambia nada.
+    - **La evidencia de que se subió:** «pantallazos, pdf y imagenes». → *Sin
+      preguntar:* un envío tiene evidencia si trae pantallazos, imágenes o un PDF
+      que no sea uno de los soportes de la factura. Cómo se reconoce cada uno se
+      decide con el listado real del envío del ejemplo.
+    - **El Excel de las entidades ya lo dio, y no se vuelve a pedir:** «ya se la
+      enviado como que donde esta o es que se le olvido que le envie un excel que
+      se llamaba radicar entidades yo creo que me pides una informacion te la doy
+      y cuatro dias despues vuelve y me la pide». Es el de RF-01 y RF-06, y está
+      cargado en la ficha (146 entidades). Antes de preguntarle algo a Yesid, se
+      busca aquí y en lo que ya está cargado.
+    - **Lo que trae ese Excel, según lo que el motor leyó:** por entidad, dónde y
+      cómo se radica (portal o correo, contacto, teléfono y cargo); y para
+      devoluciones y glosas, el medio, el manual (3 entidades) y observaciones.
+      No trae la lista de soportes que exige cada EPS para radicar.
+    - *Lo propuso Claude* (falta que lo confirme): lo que pide cada EPS se aprende
+      de lo que las radicadoras de verdad le mandan. El motor mira, por EPS, qué
+      tipos de soporte van en sus envíos con «OK», junto con la norma y los 12
+      perfiles de junio (`data/perfiles_radicacion.json`). Yesid revisa esa
+      tabla y la corrige.
+  - *10-11-2026, el paso 3 hecho.* Yesid: «dale, arranca con el 1». Lo propuso
+    Claude, con la medición del 09-11 (13.020 envíos con «OK»):
+    - **Qué hace el informe de lo radicado:**
+      - busca la evidencia en cada envío que dice «OK», con sus subcarpetas;
+      - cada factura radicada lleva el estado de su envío: CON EVIDENCIA, SIN
+        EVIDENCIA, POR ACLARAR o SOLO ERROR;
+      - la factura radicada sin carpeta de envío dice «SIN CARPETA DE ENVÍO».
+    - **Dónde se ve:**
+      - en «Radicación y plazos», con cuentas por entidad (la del DGH) y por quién
+        radicó;
+      - en el Excel, en el RESUMEN y en las hojas ENVIOS_SIN_EVIDENCIA y
+        ENVIOS_CON_ERROR.
+    - **Lo que se dio por soporte, no por evidencia, sin preguntar:** «Resultado
+      Validación», «VALIDACION-OK», «SOPORTES», «PARAFISCALES», «Formato de
+      Devolucion» y la factura de la DIAN (`fv…`).
+    - **Lo que queda «por aclarar» hasta que Yesid conteste:**
+      - el PDF con solo el número del envío;
+      - los nombres que no dicen qué son;
+      - «<número>-recibido.pdf» con un número que no es de la factura. Con el de
+        la factura, es el comprobante de recibido.
+    - **La regla** vive en `app/services/evidencia_radicacion.py`.
+  *(09-11-2026 · chat de ese día · `bitacora/2026-11-09_1615_radicar-facturas-lo-que-pidio-el-09-11.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
