@@ -53,6 +53,7 @@ class TestLaFechaQuePropone:
         guion = (
             "const Real = Date; global.Date = class extends Real {"
             " constructor(...a){ if(a.length) super(...a); else super('2026-11-11T01:30:00Z'); } };"
+            + _funcion("fechaBogota")
             + _funcion("hoyBogota")
             + "console.log(JSON.stringify([hoyBogota(), new Date().toISOString().slice(0,10)]));"
         )

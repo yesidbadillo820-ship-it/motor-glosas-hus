@@ -8851,8 +8851,8 @@ function logout(){
 async function iniciarCapaDeVida(){
   try {
     if(!TOKEN) return;
-    // Saludo: máximo una vez por día por usuario.
-    var hoy = new Date().toISOString().slice(0,10);
+    // Saludo: máximo una vez por día por usuario (el día de Bogotá).
+    var hoy = hoyBogota();
     if(localStorage.getItem('hus_saludo_dia') !== hoy){
       try {
         var rs = await fetch('/vida/saludo', {headers: authH()});
@@ -10139,7 +10139,7 @@ function cargarCasoEjemplo(){
   // Fechas de hoy y hoy-2 días para que no salga extemporánea
   var h = new Date();
   var a2 = new Date(); a2.setDate(a2.getDate() - 2);
-  var fmt = function(d){ return d.toISOString().slice(0,10); };
+  var fmt = fechaBogota;
   if($('f-rad')) $('f-rad').value = fmt(a2);
   if($('f-rec')) $('f-rec').value = fmt(h);
   toast('Caso de ejemplo cargado','Famisanar · TA0201 · $114.900 facturado vs $90.000 reconocido. Presione «Analizar con IA» para ver la defensa.','success');
@@ -11844,9 +11844,9 @@ async function restaurarVersion(glosaId, versionId){
 }
 
 async function exportarERP(){
-  var desde = prompt('Fecha desde (YYYY-MM-DD):', new Date(Date.now()-30*86400000).toISOString().slice(0,10));
+  var desde = prompt('Fecha desde (YYYY-MM-DD):', fechaBogota(new Date(Date.now()-30*86400000)));
   if(!desde) return;
-  var hasta = prompt('Fecha hasta (YYYY-MM-DD):', new Date().toISOString().slice(0,10));
+  var hasta = prompt('Fecha hasta (YYYY-MM-DD):', hoyBogota());
   if(!hasta) return;
   try{
     showLoading();
@@ -15369,7 +15369,7 @@ async function cargarVacacionesPropias(){
     if(u.vacaciones_desde && u.vacaciones_hasta){
       var desde = u.vacaciones_desde.slice(0,10);
       var hasta = u.vacaciones_hasta.slice(0,10);
-      var hoy = new Date().toISOString().slice(0,10);
+      var hoy = hoyBogota();
       var activa = (desde <= hoy && hoy <= hasta);
       box.innerHTML =
         '<div style="background:'+(activa ? 'rgba(245,158,11,.10)' : 'rgba(3,105,161,.08)')+
@@ -29751,7 +29751,7 @@ async function exportXLSX(){
     var blob=await r.blob();
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download='historial_glosas_hus_'+new Date().toISOString().slice(0,10)+'.xlsx';
+    a.download='historial_glosas_hus_'+hoyBogota()+'.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);}, 2000);
     hideLoading();
@@ -29797,7 +29797,7 @@ async function exportarFormatoDGH(){
     var blob = await r.blob();
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'glosas_dgh_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.xlsx';
+    a.download = 'glosas_dgh_' + hoyBogota().replace(/-/g,'') + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     hideLoading();
@@ -29837,11 +29837,16 @@ function histFechaBogota(v){
   return d.toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
 }
 
-// Hoy en hora de Bogotá (AAAA-MM-DD). `new Date().toISOString()` da el día en
-// UTC, que después de las 7 p. m. ya es mañana: Objeciones DGH proponía esa
-// fecha para el cargue (10-11-2026).
+// Una fecha en hora de Bogotá (AAAA-MM-DD). `toISOString()` da el día en UTC,
+// que después de las 7 p. m. ya es mañana: Objeciones DGH proponía esa fecha
+// para el cargue, y el saludo del día, las vacaciones, el caso de ejemplo y el
+// nombre de los archivos que se bajan cambiaban de día antes de tiempo
+// (10-11-2026).
+function fechaBogota(d){
+  return (d || new Date()).toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
 function hoyBogota(){
-  return new Date().toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+  return fechaBogota(new Date());
 }
 
 // Quita todos los filtros de Historial, también los de arriba (búsqueda, EPS y
@@ -29969,7 +29974,7 @@ function exportCSV(){
   });
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
-  a.download='glosas_hus_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.download='glosas_hus_'+hoyBogota()+'.csv';
   a.click();
   toast('CSV exportado','Archivo descargado','success');
 }
@@ -35880,9 +35885,8 @@ function _spotComandos(query){
       sub:'Descarga las glosas creadas este mes (max 100)',
       run:async function(){
         cerrarSpotlight();
-        var hoy = new Date();
-        var desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0,10);
-        var hasta = hoy.toISOString().slice(0,10);
+        var hasta = hoyBogota();
+        var desde = hasta.slice(0, 8) + '01';  // el 1.º del mes, en Bogotá
         toast('Buscando glosas', desde+' → '+hasta, 'info');
         try {
           var r = await fetch('/glosas/historial-paginado?fecha_desde='+desde+'&fecha_hasta='+hasta+'&per_page=100', {headers:authH()});

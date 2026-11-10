@@ -137,9 +137,21 @@ de hoy en UTC, y después de las 7 p. m. ponen la de mañana:
 No los toqué: no eran parte del pedido. Se arreglan con la misma función
 (`hoyBogota`).
 
+**Arreglados después.** Yesid: «dale, arregle los seis y siga con Radicar
+respuestas».
+- Eran diez, no seis. Al buscar con más cuidado salieron tres más del mismo defecto:
+  - la fecha «desde» de la exportación al ERP;
+  - el caso de ejemplo de Analizar, que ponía la recepción en mañana;
+  - el nombre del archivo de la importación masiva.
+- El décimo es el «desde» de «Exportar glosas del mes», en el buscador rápido. Ese
+  daba bien en Bogotá, pero se armaba igual de frágil.
+- Ahora todos usan la fecha de Bogotá: `fechaBogota` y `hoyBogota`. La importación
+  masiva es otra página y lleva la misma cuenta escrita en su sitio.
+- La fecha y hora de Pre-auditoría ya estaba bien hecha: no se tocó.
+- Una prueba nueva revisa que ninguna página del motor vuelva a tomar el día en UTC.
+
 #### PENDIENTE
 
-- **Para Yesid:** si los otros seis sitios toman también la fecha de Bogotá (arriba).
 - **En el PC, con el próximo lote real de una entidad que todavía deja la celda vacía**
   (el Dispensario, por ejemplo): el resumen debe salir en rojo con esas facturas.
 
@@ -170,6 +182,13 @@ No los toqué: no eran parte del pedido. Se arreglan con la misma función
     - `tests/test_services/test_lo_que_no_es_objecion_no_entra_en_silencio.py`: sus
       renglones de prueba llevan su servicio.
   - **Documentos:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.8).
+- **Las otras fechas, después:**
+  - `static/index.html`: `fechaBogota`, nueva. La usan el saludo del día
+    (`iniciarCapaDeVida`), el caso de ejemplo (`cargarCasoEjemplo`), `exportarERP`,
+    `cargarVacacionesPropias`, `exportXLSX`, `exportarFormatoDGH`, el CSV y
+    «Exportar glosas del mes» (`_spotComandos`).
+  - `static/importar-masiva.html`: el nombre del CSV.
+  - **Prueba nueva:** `tests/test_frontend/test_la_fecha_de_hoy_es_la_de_bogota.py`.
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el repositorio:
   `objeciones/armar_archivos.py` (los archivos ficticios), `probar_objeciones.js` y
   los archivos que bajaron.
