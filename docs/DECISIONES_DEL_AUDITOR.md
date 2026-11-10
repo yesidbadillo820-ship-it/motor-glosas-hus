@@ -1897,6 +1897,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
       tiene en DGH, aunque el nombre sea otro (POSITIVA escribe el genérico y
       el DGH el comercial); también si es el mismo código escrito distinto
       (129A02 = 129A02H, 00029523-05 = 29523-5);
+    - si ese código lo tienen dos servicios de la factura (en la HUS0000573099
+      el CUPS 903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL), entre
+      esos dos deciden el nombre y el valor, y el renglón va a REVISAR;
     - si la factura no tiene ese código, se busca por el nombre y el valor con
       el motor común, y el aviso del lote dice qué código quedó en lugar de
       cuál; lo que no queda en confianza ALTA va a REVISAR;
@@ -4271,26 +4274,28 @@ aquí y pasa a su frente.
 ### OBJECIONES para DGH
 
 - **P-180 · POSITIVA: el primer cargue, y los códigos que la factura no tiene.**
-  El OBJECIONES de la HUS0000575460 (283 renglones, $30.491.254) es el primero
-  que se arma de POSITIVA. Dos cosas no están comprobadas:
+  El 10-11-2026 se armaron los dos primeros OBJECIONES de POSITIVA: el de la
+  HUS0000575460 (283 renglones, $30.491.254) y el de la HUS0000575880 (268
+  renglones, $13.107.927). Dos cosas no están comprobadas:
   - **El código de los procedimientos.** Va el del DGH (873333, 903883H,
-    129A02H…), que es el que nombra POSITIVA en su notificación. En AXA y en
-    MUNDIAL, que son SOAT, DGH solo aceptó el código SOAT en los procedimientos
-    (P-80). POSITIVA nombra CUPS y no SOAT, y por eso no se espera lo mismo; lo
-    dirá el cargue.
-  - **Cinco códigos que POSITIVA nombra y la factura no tiene en DGH.** Quedaron
+    129A02H, 5DS002…), que es el que nombra POSITIVA en su notificación, o el
+    que el export trae con ese CUPS. En AXA y en MUNDIAL, que son SOAT, DGH solo
+    aceptó el código SOAT en los procedimientos (P-80). POSITIVA nombra CUPS y
+    no SOAT, y por eso no se espera lo mismo; lo dirá el cargue.
+  - **Seis códigos que POSITIVA nombra y la factura no tiene en DGH.** Quedaron
     con el servicio de la factura que el cruce encontró por el nombre y el
-    valor:
+    valor. En cada factura van los registros y la confianza:
 
-    | POSITIVA | Quedó con | Registros | Confianza |
+    | POSITIVA | Quedó con | HUS575460 | HUS575880 |
     |---|---|---|---|
-    | M19275 GLUCOMETRIA | 903883H GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA | 53 | ALTA |
-    | 873432 Radiografía de antepié | 873333 RADIOGRAFIA DE PIE | 1 | ALTA |
-    | 931000 TERAPIA FISICA INTEGRAL SOD | 931001 TERAPIA FÍSICA INTEGRAL | 1 | ALTA |
-    | 1C1016781004101 CEFAZOLINA | 20197845-2 CEFAZOLINA VIAL X 1 G | 1 | ALTA |
-    | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO | 2 | BAJA (en REVISAR) |
+    | M19275 GLUCOMETRIA | 903883H GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA | 53, ALTA | — |
+    | 873432 Radiografía de antepié | 873333 RADIOGRAFIA DE PIE | 1, ALTA | — |
+    | 931000 TERAPIA FISICA INTEGRAL SOD | 931001 TERAPIA FÍSICA INTEGRAL | 1, ALTA | 12, MEDIA (en REVISAR) |
+    | 1C1016781004101 CEFAZOLINA | 20197845-2 CEFAZOLINA VIAL X 1 G | 1, ALTA | — |
+    | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO | 2, BAJA (en REVISAR) | 1, BAJA (en REVISAR) |
+    | 174665 CONSTILAX | 20087761-2 LACTULOSA SOBRE 66.7% X 15ML | — | 8, ALTA |
 
-  *Mientras tanto:* se sube así. Si DGH devuelve errores, se ajusta el bot con
+  *Mientras tanto:* se suben así. Si DGH devuelve errores, se ajusta el bot con
   el archivo de errores y se entrega otra vez el archivo completo (DGH-01).
   *(10-11-2026 · `bitacora/2026-11-10_1558_positiva-…` · decide Yesid, y lo
   dirá el cargue)*
