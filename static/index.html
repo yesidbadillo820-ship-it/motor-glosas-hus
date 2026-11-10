@@ -4183,7 +4183,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <span style="color:var(--text3);font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-right:.3rem">Vistas:</span>
           <button class="vista-chip vista-active" data-vista="" onclick="aplicarVista('')" title="Todas">🗂 Todas</button>
           <button class="vista-chip" data-vista="urgentes" onclick="aplicarVista('urgentes')" title="Score urgencia ≥ 85">🔥 Urgentes</button>
-          <button class="vista-chip" data-vista="vencen_hoy" onclick="aplicarVista('vencen_hoy')" title="Vencen hoy o mañana">⏰ Vencen ≤ 24h</button>
+          <button class="vista-chip" data-vista="vencen_hoy" onclick="aplicarVista('vencen_hoy')" title="Las vencidas y las que vencen hoy o mañana (la regla de Vencimientos)">⏰ Vencidas o ≤ 24 h</button>
           <button class="vista-chip" data-vista="aprobadas" onclick="aplicarVista('aprobadas')" title="Workflow APROBADA — falta radicar">✓ Aprobadas (radicar)</button>
           <button class="vista-chip" data-vista="requieren_soportes" onclick="aplicarVista('requieren_soportes')" title="Necesitan PDFs del expediente">📄 Requieren soportes</button>
           <button class="vista-chip" data-vista="ta_sin_contrato" onclick="aplicarVista('ta_sin_contrato')" title="Tarifas + EPS sin contrato">💰 TA sin contrato</button>
@@ -9220,7 +9220,11 @@ async function initApp(){
   // Filtrar acciones soloAdmin del command palette para no-admins
   if(typeof filtrarAccionesPorRol === 'function') filtrarAccionesPorRol();
   // El saludo, lo que vence y el estado de la IA de la pantalla de Analizar.
-  if(typeof paPrepararInicio === 'function') paPrepararInicio();
+  // Dentro de la página nueva se preparan la primera vez que se abre Analizar
+  // (paInicioSiHaceFalta, en tab() y en responderGlosa): «lo que vence» pide el
+  // tablero de vencimientos entero (1,5 MB con 7.909 glosas), y no hace falta
+  // si se abrió Mis glosas, Vencimientos o Historial (10-11-2026).
+  if(!(window.EMBEBIDA && EMBEBIDA.activa) && typeof paInicioSiHaceFalta === 'function') paInicioSiHaceFalta();
   // Capa de Vida (ronda 32): saludo cálido + celebración de logros.
   if(typeof iniciarCapaDeVida === 'function') iniciarCapaDeVida();
   // Hash routing — si el usuario llega a /#importacion-masiva, abrir
@@ -9244,6 +9248,20 @@ async function initApp(){
   // Verificar si mostrar onboarding (primera vez)
   if(typeof verificarOnboarding === 'function') verificarOnboarding();
   await loadContratos();
+  // 10-11-2026: dentro de la página nueva —y desde el 30-10 (PN-20) esta página
+  // solo se usa así— no se precarga nada de su portada. Su cabecera, su menú y
+  // su tablero no se ven, y cada pantalla carga lo suyo al abrirse (tab()).
+  // Antes, la primera pantalla de esta página en la sesión arrancaba 46 pedidos
+  // a la vez, con el tablero de vencimientos tres veces (1,5 MB cada una), y
+  // «Vencimientos» tardaba de 12 a 26 s en llenarse con 7.909 glosas de
+  // prueba; cada pedido solo, medio segundo. Los indicadores de la cabecera,
+  // además, pedían las alertas (1 MB) cada 30 s mientras la página estaba
+  // abierta, para nadie.
+  if(window.EMBEBIDA && EMBEBIDA.activa){
+    setTimeout(iniciarLiveChannel, 2000);
+    setTimeout(mostrarDigestUltimaVisita, 1800);
+    return;
+  }
   loadAlertCount();
   loadDash();
   loadHist(1);
@@ -10284,6 +10302,7 @@ function tab(btn,id){
   // para no mostrar un dictamen viejo. Si no hay glosa activa, no
   // tocar para no borrar trabajo en progreso.
   if(id==='analizar'){
+    if(typeof paInicioSiHaceFalta === 'function') paInicioSiHaceFalta();
     try{
       var lr = window.lastResult || null;
       var wf = lr && (lr.workflow_state || lr.estado || '');
@@ -17934,6 +17953,24 @@ function aplicarVista(vista){
 }
 
 // ─── Sprint #6 — Banner glosas vencen en 24h ────────────────────────
+// El renglón de arriba del aviso rojo. 10-11-2026: decía «200 glosa(s) vencen
+// en las próximas 24h» con 5.149 ya vencidas: contaba la lista recortada a 200
+// y metía las vencidas como si vencieran mañana. El motor manda ahora las dos
+// cifras aparte (vencidas, vencen_hoy_o_manana), de todas las glosas.
+// Dice «Sin responder» porque cuenta solo las que falta contestar (su botón
+// abre esa vista): Vencimientos cuenta además las respondidas sin radicar, a
+// las que el plazo les sigue corriendo, y por eso su cifra es mayor.
+function _tituloAvisoPlazo(d){
+  if(d.vencidas === undefined || d.vencidas === null){
+    return 'Sin responder: ' + fmtNum(d.total) + ' glosa(s) vencidas o que vencen hoy o mañana';
+  }
+  var partes = [];
+  if(d.vencidas) partes.push(fmtNum(d.vencidas) + (d.vencidas === 1 ? ' glosa vencida' : ' glosas vencidas'));
+  var pronto = d.vencen_hoy_o_manana || 0;
+  if(pronto) partes.push(fmtNum(pronto) + (pronto === 1 ? ' vence hoy o mañana' : ' vencen hoy o mañana'));
+  return 'Sin responder: ' + partes.join(' y ');
+}
+
 async function cargarBannerVencen24h(){
   var box = document.getElementById('banner-vencen-24h');
   if(!box) return;
@@ -17950,7 +17987,7 @@ async function cargarBannerVencen24h(){
           '<div style="font-size:1.6rem">⚠</div>' +
           '<div style="flex:1;min-width:200px">' +
             '<div style="font-weight:800;font-size:.95rem">' +
-              d.total + ' glosa(s) vencen en las próximas 24h' +
+              escHtml(_tituloAvisoPlazo(d)) +
             '</div>' +
             '<div style="font-size:.78rem;margin-top:.2rem">' +
               // Dos arreglos del 25-08-2026, los dos vistos en pantalla:
@@ -18732,6 +18769,7 @@ async function responderGlosa(id){
     document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
     var panelAnalizar = document.getElementById('p-analizar');
     if(panelAnalizar) panelAnalizar.classList.add('active');
+    if(typeof paInicioSiHaceFalta === 'function') paInicioSiHaceFalta();
 
     // 2. Pre-rellenar campos
     // EPS - intenta match en el select (incluye matches parciales porque la EPS puede venir con prefijo)
@@ -21001,6 +21039,15 @@ function paPrepararInicio(){
   paVencimientos();
   paModeloEstado();
   paPintarPastillas();
+}
+
+// Una sola vez por página: al arrancar fuera de la página nueva, o la primera
+// vez que se abre «Analizar» dentro de ella (10-11-2026; ver initApp).
+var _paInicioListo = false;
+function paInicioSiHaceFalta(){
+  if(_paInicioListo) return;
+  _paInicioListo = true;
+  paPrepararInicio();
 }
 
 // Cuando aparece algo en el resultado (la espera, el dictamen, el lote), se
@@ -29938,12 +29985,21 @@ async function loadAlertas(){
 // días después del plazo.
 var VENC = {datos:null, glosas:[]};
 
+// La nota de cada nivel sale del umbral que manda el motor (`umbrales` de
+// /alertas/vencimientos). 10-11-2026: decía «2 días o menos» fijo, y desde el
+// 04-11 la crítica es a 3 (PN-24); la misma pantalla, arriba, decía «3 crítica».
 var VENC_NIVELES = [
   {k:'VENCIDA',    cls:'u-vencida',    lbl:'Vencidas',   nota:'plazo cumplido'},
-  {k:'CRITICA',    cls:'u-critica',    lbl:'Críticas',   nota:'2 días o menos'},
-  {k:'ALTA',       cls:'u-alta',       lbl:'Alerta alta',nota:'5 días o menos'},
-  {k:'PREVENTIVO', cls:'u-preventivo', lbl:'Preventivas',nota:'10 días o menos'}
+  {k:'CRITICA',    cls:'u-critica',    lbl:'Críticas',   umbral:'critica'},
+  {k:'ALTA',       cls:'u-alta',       lbl:'Alerta alta',umbral:'alta'},
+  {k:'PREVENTIVO', cls:'u-preventivo', lbl:'Preventivas',umbral:'preventivo'}
 ];
+function vencNotaDe(n, umbrales){
+  if(n.nota) return n.nota;
+  var d = umbrales && umbrales[n.umbral];
+  if(d === undefined || d === null) return '';
+  return d + (Number(d) === 1 ? ' día' : ' días') + ' o menos';
+}
 
 function vencClase(u){
   var n = VENC_NIVELES.filter(function(x){return x.k===u})[0];
@@ -32054,7 +32110,7 @@ function vencPintarCards(){
       +'<div class="vc-l">'+n.lbl+'</div>'
       +'<div class="vc-n">'+(c[n.k]||0)+'</div>'
       +'<div class="vc-v"> ' + fmtCOP(valor)+'</div>'
-      +'<div class="vc-d">'+n.nota+'</div>'
+      +'<div class="vc-d">'+escHtml(vencNotaDe(n, VENC.datos.umbrales))+'</div>'
       +'</div>';
   }).join('');
 }

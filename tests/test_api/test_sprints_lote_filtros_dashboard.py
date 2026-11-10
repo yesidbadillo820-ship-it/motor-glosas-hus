@@ -226,6 +226,20 @@ class TestVencen24h:
         r = client.get("/glosas/vencen-24h")
         assert r.json()["total"] == 0
 
+    def test_las_cifras_son_de_todas_y_las_vencidas_van_aparte(self, client, db_session):
+        """10-11-2026, prueba en vivo de la Bandeja: el aviso rojo decía «200 glosas
+        vencen en las próximas 24 h · $ 97.054.251» con 5.149 vencidas por
+        $ 2.823.670.970. Contaba la lista recortada a 200 y metía las vencidas
+        como si vencieran mañana."""
+        for n in range(203):
+            _seed_glosa(db_session, factura=f"V{n}", dias_restantes=-3, valor_objetado=1000)
+        _seed_glosa(db_session, factura="H1", dias_restantes=0, valor_objetado=50)
+        _seed_glosa(db_session, factura="M1", dias_restantes=1, valor_objetado=50)
+        d = client.get("/glosas/vencen-24h").json()
+        assert (d["total"], d["vencidas"], d["vencen_hoy_o_manana"]) == (205, 203, 2)
+        assert d["mostradas"] == 200 and len(d["glosas"]) == 200
+        assert d["valor_total_riesgo"] == 203 * 1000 + 100
+
 
 # ─── Sprint #7 — Dashboard plata recuperada ─────────────────────────
 class TestDashboardPlataRecuperada:
