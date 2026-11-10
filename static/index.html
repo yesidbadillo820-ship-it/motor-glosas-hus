@@ -27240,7 +27240,7 @@ var OBJ = { resultado: null, entidades: [] };
 async function objCargar(){
   var sel = document.getElementById('obj-entidad');
   var fecha = document.getElementById('obj-fecha');
-  if(fecha && !fecha.value) fecha.value = new Date().toISOString().slice(0,10);
+  if(fecha && !fecha.value) fecha.value = hoyBogota();  // la del cargue (G-01)
   if(!sel || OBJ.entidades.length) return;
   try{
     var r = await fetch('/objeciones-dgh/entidades', {headers: authH()});
@@ -27340,11 +27340,35 @@ function objChip(texto, color){
 
 var OBJ_COLOR = {'ALTA':'var(--c-green)','MEDIA':'var(--c-amber)','BAJA':'var(--c-red)','SIN CRUCE':'var(--c-red)'};
 
+// 10-11-2026: decía siempre «los que no cruzaron van con la celda del servicio
+// vacía», y varios bots ya la completan con un servicio de la misma factura
+// (DGH-06). Ahora cuenta las que de verdad van vacías (la columna «Sin código»
+// de la tabla por factura) y las que se completaron (las «COMPLETADO» de
+// «Para revisar»).
+function objLoQueFaltaDelServicio(d){
+  var vacias = (d.por_factura || []).reduce(function(s, f){ return s + (Number(f.sin_codigo) || 0); }, 0);
+  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO/.test(f.aviso || ''); }).length;
+  var partes = ['El archivo lleva los ' + d.objeciones + ' renglones.'];
+  if(vacias){
+    partes.push('<b style="color:var(--c-red)">' + vacias + (vacias === 1 ? ' va' : ' van')
+      + ' sin el código del servicio (SLNSERPRO)</b>: el DGH devuelve el archivo así; '
+      + (vacias === 1 ? 'complételo' : 'complételos') + ' antes de subirlo.');
+  }
+  if(completadas){
+    partes.push(completadas + (completadas === 1 ? ' se completó' : ' se completaron')
+      + ' con un servicio de la misma factura: ' + (completadas === 1 ? 'confírmelo.' : 'confírmelos.'));
+  }
+  if(vacias || completadas) partes.push('Están en «Para revisar» y en la hoja REVISAR del respaldo.');
+  else partes.push('Todos llevan su servicio.');
+  return '<div class="obj-falta-servicio" style="font-size:.72rem;color:var(--text3);margin-top:.5rem">'
+    + partes.join(' ') + '</div>';
+}
+
 function objPintar(d){
   var caja = document.getElementById('obj-resultado');
 
   var reglas = d.reglas_ok
-    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código inventado, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
+    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código del servicio inventado ni vacío, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
     : '<div style="font-size:.8rem;color:var(--c-red)"><b>Reglas incumplidas:</b><br>' + d.fallas_reglas.map(objEsc).join('<br>') + '</div>';
 
   // 06-10-2026: el servidor ya calculaba estos avisos (doble glosa, glosa por
@@ -27377,8 +27401,7 @@ function objPintar(d){
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
     + '</div>'
-    + '<div style="font-size:.72rem;color:var(--text3);margin-top:.5rem">El archivo lleva los ' + d.objeciones
-    +   ' renglones: los que no cruzaron van con la celda del servicio vacía para completarlos a mano.</div>'
+    + objLoQueFaltaDelServicio(d)
     + '</div>';
 
   // Lo que hay que mirar antes de subir
@@ -29812,6 +29835,13 @@ function histFechaBogota(v){
   var d = new Date(s);
   if(isNaN(d.getTime())) return String(v).substring(0, 10);
   return d.toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+
+// Hoy en hora de Bogotá (AAAA-MM-DD). `new Date().toISOString()` da el día en
+// UTC, que después de las 7 p. m. ya es mañana: Objeciones DGH proponía esa
+// fecha para el cargue (10-11-2026).
+function hoyBogota(){
+  return new Date().toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
 }
 
 // Quita todos los filtros de Historial, también los de arriba (búsqueda, EPS y
