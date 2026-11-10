@@ -73,9 +73,22 @@ Comprobado:
 - El `ResultadosDoker_HUS570980_…json` es la respuesta del Ministerio, no el
   RIPS. No se sube: daría otra vez el error 1.
 
+**El RIPS de la factura, subido (10-11, 4:44 p. m.).** Yesid: «subi esa y me
+salio asi»: «Error en el contenido del JSON Tipo de Nota es obligatoria».
+- Ya no reclama la secuencia: SAGIS acepta la estructura completa.
+- Pide `tipoNota`, que en el RIPS de la factura va vacío, igual que `numNota`.
+- Se le mandó una copia (`Rips_HUS570980_NC.json`) con `tipoNota: "NC"` y
+  `numNota: "NCDGH337598"`. Todo lo demás es idéntico al RIPS de la factura,
+  también los valores ($638.214).
+- **Ojo con la plata** (mandamiento 9). No se sabe si SAGIS lee los valores de
+  ese JSON como el valor de la nota.
+  - Antes de «Enviar», Yesid revisa en «Cuentas Médica» que lo aceptado salga
+    en $21.754, el valor de la nota.
+  - Si sale $638.214, no se envía.
+
 #### PENDIENTE
-- Que Yesid suba a SAGIS el `Rips_HUS570980.json` de la factura, tal cual, y
-  diga si lo toma.
+- Que Yesid suba `Rips_HUS570980_NC.json` y, antes de «Enviar», mire en
+  «Cuentas Médica» que lo aceptado sea $21.754.
 - Si lo toma: anotar la regla para SaludMía, porque en la respuesta de glosa va
   el RIPS completo de la factura y no el de la nota. Se anota con la frase de
   Yesid en `docs/DECISIONES_DEL_AUDITOR.md`. Si pasa con más facturas, que el
