@@ -68,16 +68,37 @@ incidencias que dejó el libro ficticio del 09-11.
      también para el robot de MUTUAL.
 4. **«En revisión» no dejaba quién ni cuándo.** Ahora sí, como los demás botones.
 
-**Lo que no cuadra y queda para decidir o para después:**
-- **Tres de las cinco filas son avisos de plazo**: vencidas, vencen hoy y críticas.
+**Los avisos de plazo salieron del Buzón** (decisión de Yesid el mismo día).
+- **Por qué:** eran tres de las cinco filas (vencidas, vencen hoy y críticas).
   - Cambian cada día, no tienen una causa que arreglar, y ya están en Inicio y en
     Vencimientos.
-  - Marcarlas «Resuelta» no sirve: al siguiente libro se reabren, como pasó en la
+  - Marcarlas «Resuelta» no servía: al siguiente libro se reabrían, como pasó en la
     prueba.
-  - «Volverla tarea de mejora» no tiene sentido para un plazo.
-  - Si alguien las descarta, no vuelven a salir en la vista normal, aunque mañana
-    haya 500.
-  - Lo propone Claude: sacarlas del Buzón y dejarlas en Inicio y Vencimientos.
+  - Si alguien las descartaba, no volvían a salir en la vista normal, aunque al otro
+    día hubiera 500.
+- **Lo que dijo Yesid** sobre la propuesta: «dale, saque los avisos de plazo del
+  Buzón».
+- **Ahora:**
+  - esas tres reglas no van al Buzón;
+  - «Subir Excel» las sigue contando en sus tarjetas, que ahora llevan a
+    Vencimientos, y el reporte en Excel las sigue listando en la hoja CASOS;
+  - lo que ya estaba abierto en el PC se cierra solo al arrancar el motor después de
+    fusionar, con la nota «Sale del buzón: … (decisión de Yesid, 10-11-2026,
+    P-177)». No se borra nada.
+- **De paso, en las tarjetas de «Subir Excel»:**
+  - las de plazo decían que salían de «la columna VENCE de la lista de Cartera».
+    Desde el #1109 se cuentan con 15 días hábiles desde la recepción, y ahora lo
+    dicen;
+  - la de «Incidencias» seguía sumando los casos de plazo («2 incidencias, 136
+    casos»). Ahora cuenta solo los que van al Buzón: 46.
+- **Comprobado en vivo** en la copia de prueba:
+  - al arrancar, las dos filas de plazo abiertas se cerraron solas con su nota;
+  - la descartada no se tocó;
+  - al subir el libro: Vencidas 47, Vencen hoy 11 y Margen crítico 32, cada tarjeta
+    con su enlace a Vencimientos;
+  - al Buzón solo llegaron las 2 incidencias con causa.
+
+**Lo que no cuadra y queda para decidir o para después:**
 - **El equipo no tiene cómo reportar desde el menú nuevo.** El Buzón dice «lo que
   reportó el equipo», pero el botón «Reportar un fallo» solo existe en la página vieja,
   y escondido.
@@ -91,13 +112,14 @@ incidencias que dejó el libro ficticio del 09-11.
 
 #### PENDIENTE
 
-- **Decisiones de Yesid:**
-  - si los avisos de plazo salen del Buzón;
+- **Decisiones de Yesid** (P-177; la de los avisos de plazo ya la tomó):
   - si «Sugerencias» de Administración se junta con el Buzón;
   - si se pone el botón «Reportar un fallo» en el menú nuevo;
   - si el menú muestra cuántas incidencias hay abiertas.
-- **En el PC, cuando se fusione:** abrir el Buzón y ver que la hora de cada fila sea
-  la del momento.
+- **En el PC, cuando se fusione:**
+  - abrir el Buzón y ver que la hora de cada fila sea la del momento;
+  - ver que ya no estén las filas de vencidas, vencen hoy y críticas (quedan en
+    «Descartadas», con su nota).
 
 #### LO QUE SIGUE
 
@@ -114,11 +136,33 @@ incidencias que dejó el libro ficticio del 09-11.
     - `como_dict` manda la hora con su zona.
   - `app/api/routers/sugerencias.py`: `admin_triagear_sugerencia` suma la nota con
     `buzon.anotar_cambio` en vez de reemplazarla.
-  - `app/services/procesos_entrada.py`: `_iso` en el proceso y su historial, y en el
-    reporte «Fecha (hora de Bogotá)».
+  - `app/services/procesos_entrada.py`:
+    - `_iso` en el proceso y su historial, y en el reporte «Fecha (hora de Bogotá)»;
+    - `_va_al_buzon` y `retirar_del_buzon_lo_que_no_va`, nuevas.
+  - `app/services/entrada_unica.py`: `Regla.al_buzon`, en False para VENCIDA,
+    VENCE_HOY y POR_VENCER.
+  - `app/services/buzon.py`: `retirar_reglas`, nueva.
+  - `app/main.py`: el arranque cierra lo abierto de esas reglas.
+  - `static/v2/v2-entrada.js`:
+    - las tarjetas de plazo dicen de dónde salen y llevan a Vencimientos
+      (`PLAZO_FUENTE`);
+    - la tarjeta «Incidencias» cuenta solo los casos que van al Buzón
+      (`casosAlBuzon`). Decía «2 incidencias, 136 casos» cuando esas dos tenían 46.
 - **Pruebas:**
-  - `tests/test_services/test_buzon.py`: cinco nuevas;
-  - `tests/test_api/test_entrada_unica_api.py`: dos nuevas.
+  - `tests/test_services/test_buzon.py`: ocho nuevas;
+  - `tests/test_api/test_entrada_unica_api.py`: tres nuevas;
+  - `tests/test_frontend/test_la_entrada_unica_pantalla.py`: una nueva;
+  - `tests/test_services/test_mallas_conciliacion_entidad.py`: arreglada la prueba
+    del tope de varios zip, que fallaba de vez en cuando y puso ROJA la batería del
+    cambio de los plazos.
+    - **Por qué fallaba:** medía el tope con un libro armado en otro momento que el
+      del zip. openpyxl le graba la hora al libro, y el mismo libro mide de 7.189 a
+      7.193 bytes según cuándo se arma. Tres libros de más pasaban el margen de 10
+      bytes.
+    - **Ahora** usa los mismos bytes. Comprobado 8 veces seguidas.
+    - No es de este cambio: es de las mallas de conciliación.
 - **Documentos:**
   - `docs/ENTRADA_UNICA.md`;
-  - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (4.2 Buzón y 4.23 Sugerencias).
+  - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (4.1 Subir Excel, 4.2 Buzón y 4.23
+    Sugerencias);
+  - `docs/DECISIONES_DEL_AUDITOR.md` (P-177 y, resuelta su primera pregunta, G-49).

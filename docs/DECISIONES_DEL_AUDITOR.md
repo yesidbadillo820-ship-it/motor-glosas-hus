@@ -603,6 +603,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
   dice quién la arregla (el archivo, una persona o el código), se vuelve tarea
   de mejora, y lo resuelto se verifica solo cuando un proceso posterior, con
   sus entidades, ya no lo encuentra. *(06-11-2026 · `app/services/buzon.py`)*
+  - **Los avisos de plazo no van al buzón.** Yesid, 10-11-2026, sobre P-177:
+    «dale, saque los avisos de plazo del Buzón». → *Sin preguntar:*
+    - vencidas, vencen hoy y críticas se trabajan en Inicio y en Vencimientos;
+    - «Subir Excel» y su reporte los siguen contando (hoja CASOS), y sus
+      tarjetas llevan a Vencimientos;
+    - lo que estaba abierto en el buzón se cierra solo al arrancar el motor,
+      con su nota, sin borrar nada.
+
+    *(10-11-2026 · `entrada_unica.Regla.al_buzon`,
+    `procesos_entrada.retirar_del_buzon_lo_que_no_va`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5886,6 +5896,8 @@ Claude; nada está aprobado.
      cinco filas. Cambian cada día, no tienen una causa que arreglar y ya están
      en Inicio y en Vencimientos. Si alguien los descarta, no vuelven a salir en
      la vista normal. *Lo propuso Claude:* sacarlos del Buzón.
+     → *Resuelta el 10-11-2026 (G-49):* «dale, saque los avisos de plazo del
+     Buzón».
   2. **«Sugerencias» de Administración** trabaja las mismas filas: ¿se junta con
      el Buzón?
   3. **El menú nuevo no tiene «Reportar un fallo»** (solo la página vieja, y
@@ -5895,6 +5907,19 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* sigue como está. *(10-11-2026 · prueba y error del menú ·
   decide Yesid)*
+- **P-178 · La Bandeja de glosas y sus tres pestañas viejas.** Salió en la
+  prueba en vivo del 10-11
+  (`bitacora/2026-11-10_1117_prueba-y-error-de-la-bandeja-de-glosas.md`). La
+  Bandeja nueva trabaja una glosa a la vez; las acciones por lotes viven en
+  «Mis glosas» (la vieja): generar respuestas con IA en lote, marcar
+  respondidas, «la EPS levantó o ratificó», reasignar y el CSV.
+  1. ¿Las acciones por lotes pasan a la Bandeja, y después «Mis glosas» sale?
+  2. ¿«Vencimientos» sigue como pestaña aparte o sus niveles (crítica, alerta
+     alta, preventiva) pasan a la Bandeja?
+
+  «Historial» se queda por el Formato DGH, que no está en otro lado.
+  *Mientras tanto:* las cuatro pestañas siguen como están, sin quitar nada (PN-04).
+  *(10-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

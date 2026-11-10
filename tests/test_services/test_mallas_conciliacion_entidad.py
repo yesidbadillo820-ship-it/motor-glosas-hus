@@ -1197,8 +1197,14 @@ class TestElRadicadoSoloDondeSeEscribio:
 
 class TestElTopeEsDeTodoElEnvio:
     def test_varios_zip_que_pasan_cada_uno_no_suman_sin_tope(self, monkeypatch):
-        un_zip = _zip({"a.xlsx": _malla(_levanta_todo())})
-        desinflado = len(_malla(_levanta_todo()))
+        # El tope se mide con los mismos bytes que van en el zip. openpyxl le
+        # graba al libro la hora en que se arma, y el mismo libro armado dos
+        # veces puede medir hasta 4 bytes más o menos (7.189 a 7.193 el
+        # 10-11-2026): tres de ellos pasaban el margen de 10 y la prueba fallaba
+        # de vez en cuando, en la batería completa.
+        libro = _malla(_levanta_todo())
+        un_zip = _zip({"a.xlsx": libro})
+        desinflado = len(libro)
         monkeypatch.setattr(mallas, "MAX_TOTAL_ENVIO", desinflado * 3 + 10)
         assert len(mallas.leer_mallas([(f"{i}.zip", un_zip) for i in range(3)]).decisiones) == 3
         with pytest.raises(mallas.ArchivoMuyGrande, match="de una vez"):
