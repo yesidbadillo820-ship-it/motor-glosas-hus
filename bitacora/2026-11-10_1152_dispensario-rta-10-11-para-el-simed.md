@@ -108,7 +108,7 @@ El cargue, con los comandos del LEEME, y el informe de lo subido.
     cuadraron y salió OK a las 13:29, con el pantallazo
     `HUS567110_20261110_132910.png`.
 - **Quedaron enviadas las 30 facturas, las 37 objeciones del DGH**, que en el
-  SIMED son 44 objeciones. Todas recibieron «Registro de respuesta a glosa
+  SIMED son 45 objeciones (37 + 7 de la 563749 + 1 de la 567110). Todas recibieron «Registro de respuesta a glosa
   completado».
 - Falta que Yesid confirme con una foto que el PDF quedó en la pestaña
   Soportes de alguna de ellas. El log dice que se pulsó «Iniciar subida»,
