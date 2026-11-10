@@ -1509,7 +1509,7 @@ archivos. El robot que escribe dentro de DGH es todavía un piloto.
 | Archivos | `unir-pdfs`, `pdf-a-cmd`, `comprimir-zip`, `partir-zip`, `organizar-correos` | Preparar soportes para los portales que tienen tope de tamaño o formato | Carpeta | ✅ |
 | Informes | `semaforo`, `tablero-cartera`, `informe-gerencia`, `auditar-dev-eps`, `cruzar-glosas` | Semáforo de vencimientos, tablero HTML de cartera, informe para Gerencia, auditoría de devoluciones y cruce con XML | Excel del área | 🟡 |
 | Conversores (en la nube del motor) | `savia-erp`, `vco-erp`, `emssanar-erp`, `xml-facturas`, `excel-csv` | Pasar archivos de entidades al formato del ERP | Archivo de la entidad | 🟡 |
-| Varias EPS | `tools/organizar_objeciones_*.py` (AXA, CAJACOPI, CAPITAL SALUD, Dispensario, EMSSANAR, FAMILIAR, FAMISANAR, MUNDIAL, MUTUAL, NORSALUD, SALUD TOTAL, SANITAS, SAVIA, VCO, ADRES) | El OBJECIONES para DGH de cada entidad | Archivo de la entidad y export de DGH | ✅ en su mayoría |
+| Varias EPS | `tools/organizar_objeciones_*.py` (AXA, CAJACOPI, CAPITAL SALUD, Dispensario, EMSSANAR, FAMILIAR, FAMISANAR, MUNDIAL, MUTUAL, NORSALUD, POSITIVA, SALUD TOTAL, SANITAS, SAVIA, VCO, ADRES) | El OBJECIONES para DGH de cada entidad | Archivo de la entidad y export de DGH | ✅ en su mayoría |
 
 ### 6.7 Los programas de escritorio y los agentes
 
@@ -2709,6 +2709,7 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `organizar_objeciones_mundial` | 1031 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
 | `organizar_objeciones_mutual` | 809 | organizar_objeciones_mutual.py — Objeciones de MUTUAL SER → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_norsalud` | 848 | organizar_objeciones_norsalud.py — Objeciones de UT NORSALUD (PPL) → OBJECIONES (DGH). |
+| `organizar_objeciones_positiva` | 876 | organizar_objeciones_positiva.py — Notificación de glosa de POSITIVA (PDF) → OBJECIONES (DGH). |
 | `organizar_objeciones_saludtotal` | 847 | organizar_objeciones_saludtotal.py — Arma las objeciones de SALUD TOTAL en el formato de trabajo de 16 columnas (hoja OBJECIONES), listo para el cargue masivo de recepción. |
 | `organizar_objeciones_sanitas` | 563 | organizar_objeciones_sanitas.py — Objeciones de SANITAS → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_savia` | 756 | organizar_objeciones_savia.py — Arma las objeciones de SAVIA SALUD en el formato del Dispensario (OBJECIONES). |
