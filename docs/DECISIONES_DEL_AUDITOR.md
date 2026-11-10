@@ -5907,6 +5907,19 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* sigue como está. *(10-11-2026 · prueba y error del menú ·
   decide Yesid)*
+- **P-178 · La Bandeja de glosas y sus tres pestañas viejas.** Salió en la
+  prueba en vivo del 10-11
+  (`bitacora/2026-11-10_1117_prueba-y-error-de-la-bandeja-de-glosas.md`). La
+  Bandeja nueva trabaja una glosa a la vez; las acciones por lotes viven en
+  «Mis glosas» (la vieja): generar respuestas con IA en lote, marcar
+  respondidas, «la EPS levantó o ratificó», reasignar y el CSV.
+  1. ¿Las acciones por lotes pasan a la Bandeja, y después «Mis glosas» sale?
+  2. ¿«Vencimientos» sigue como pestaña aparte o sus niveles (crítica, alerta
+     alta, preventiva) pasan a la Bandeja?
+
+  «Historial» se queda por el Formato DGH, que no está en otro lado.
+  *Mientras tanto:* las cuatro pestañas siguen como están, sin quitar nada (PN-04).
+  *(10-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
