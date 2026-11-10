@@ -5920,6 +5920,24 @@ Claude; nada está aprobado.
   «Historial» se queda por el Formato DGH, que no está en otro lado.
   *Mientras tanto:* las cuatro pestañas siguen como están, sin quitar nada (PN-04).
   *(10-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-179 · La FA2702 que nombra la otra factura, ¿es un cobro doble precisado
+  (MG-01)?** Salió en la tanda 1 de la batería masiva
+  (`bitacora/2026-11-10_1544_tanda-1-de-la-bateria-masiva-lo-que-fallo-y-los-arreglos.md`).
+  La glosa decía «EL SERVICIO … YA FUE COBRADO EN LA FACTURA HUS9775552155 DEL
+  26/08/2026, CON LA MISMA FECHA DE ATENCIÓN». El motor solo reconocía el cobro
+  doble escrito como «SE FACTURAN DOS … EL MISMO DÍA» o «FACTURADO DOS VECES».
+  Por eso a la IA no le llegaba la regla de MG-01, y en 7 de 11 casos negó la
+  duplicidad sin haber visto la otra factura y recomendó defender el 100 %.
+  - **Lo propuso Claude:** contarlo como cobro doble precisado cuando la glosa
+    nombra la otra factura (su número) o dice «en una factura anterior». Es el
+    mismo servicio dos veces, con el dato para verificarlo. Si no trae ese dato,
+    sigue siendo la «duplicidad» sin datos de MG-01, y la carga sigue siendo de la
+    entidad.
+  - Así la IA recibe la fórmula del 30-09, el motor recomienda REVISAR y el
+    escrito que lo niega queda NO LISTO.
+  *Mientras tanto:* así, porque MG-01 ya dice «vale cuando la entidad precisa el
+  cobro doble». Si Yesid dice que no, se quita esa parte de
+  `_RE_COBRO_DOBLE_CONCRETO`. *(10-11-2026 · lo propuso Claude · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

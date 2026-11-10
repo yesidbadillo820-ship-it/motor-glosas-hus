@@ -105,6 +105,15 @@ def test_los_codigos_son_del_catalogo_y_estan_en_la_glosa():
             assert codigo in c["glosa"], (c["id"], codigo)
 
 
+def _digitos(valor: object) -> str:
+    """Solo los dígitos de una cifra sin centavos: «$ 48.900» es «48900».
+
+    Era `probar_ia._cifra`, que salió de la herramienta el 10-11-2026 (el chequeo
+    del valor compara montos desde ese día). Aquí basta, porque los valores de los
+    casos se escriben siempre sin centavos."""
+    return re.sub(r"\D", "", str(valor or ""))
+
+
 def _cifras(texto: str) -> set[str]:
     """Las cifras de la glosa, como dígitos: «$ 48.900,00» y «$48900» son 48900."""
     salida = set()
@@ -116,7 +125,7 @@ def _cifras(texto: str) -> set[str]:
 
 def test_el_valor_principal_esta_escrito_en_la_glosa():
     for c in CASOS:
-        assert pia._cifra(c["valor_principal"]) in _cifras(c["glosa"]), c["id"]
+        assert _digitos(c["valor_principal"]) in _cifras(c["glosa"]), c["id"]
 
 
 def test_en_varias_causales_el_primero_es_el_mayor():
@@ -146,9 +155,9 @@ def test_la_glosa_que_supera_lo_facturado_si_lo_supera():
         facturado = int(
             re.sub(r"\D", "", re.search(r"Valor facturado: (\$ [\d.]+)", c["glosa"]).group(1)) or 0
         )
-        assert (
-            pia._cifra(c["valor_principal"]) and int(pia._cifra(c["valor_principal"])) > facturado
-        ), c["id"]
+        assert _digitos(c["valor_principal"]) and int(_digitos(c["valor_principal"])) > facturado, (
+            c["id"]
+        )
 
 
 def test_los_cups_son_del_catalogo_del_hus_con_su_nombre():

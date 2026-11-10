@@ -2,7 +2,7 @@ import io
 import os
 import base64
 import asyncio
-from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.modelos_anthropic import temperatura_si_aplica, texto_de_la_respuesta
 from app.services.anthropic_endpoint import postear_async
 import logging
 import httpx
@@ -262,6 +262,8 @@ class PdfService:
             )
             data = resp.json()
             if "content" in data and data["content"]:
-                return data["content"][0].get("text", "")
+                # 10-11-2026: todos los bloques de texto, no solo el primero
+                # (`texto_de_la_respuesta`).
+                return texto_de_la_respuesta(data)
             err = data.get("error", {}).get("message", str(data)[:400])
             raise RuntimeError(f"Anthropic OCR error: {err}")

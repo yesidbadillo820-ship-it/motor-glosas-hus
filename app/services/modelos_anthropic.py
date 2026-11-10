@@ -73,3 +73,31 @@ def temperatura_si_aplica(modelo: str, valor: float) -> dict[str, float]:
     if valor is None or not acepta_temperature(modelo):
         return {}
     return {"temperature": valor}
+
+
+def texto_de_la_respuesta(data: dict) -> str:
+    """Lo que escribió Claude: el texto de todos los bloques `text`, en orden.
+
+    **El defecto que esto corrige (10-11-2026).** En la batería masiva de la IA
+    (`tools/bateria_ia_casos_4.json`, tanda 1, código 67d2315d) se perdieron 7 de
+    100 análisis, todos con «La IA no devolvió argumentación jurídica»: 4 de las
+    6 glosas de varias causales, una tabla pegada, un artículo que no existe y
+    una tarifa de $ 15.179.100. Eran los casos que el motor le pasa a Claude por
+    complejos. En los 14 segundos intentos de esos 7 casos Claude contestó, en
+    unos 30 segundos cada vez, y el motor leyó la respuesta vacía.
+
+    La causa: el motor leía solo `content[0]["text"]`. Claude Sonnet 5 piensa
+    antes de escribir cuando el caso lo pide (pensamiento adaptativo, que viene
+    prendido si la petición no trae `thinking`), y entonces el primer bloque de
+    la respuesta es el del pensamiento: `{"type": "thinking", "thinking": ""}`,
+    que no trae «text». El escrito venía en el segundo bloque y se botaba. En los
+    casos sencillos Claude no piensa, por eso esos sí salían. Las llamadas que
+    ya leían todos los bloques (el dictamen con PDF, el forense, los agentes)
+    nunca tuvieron el problema.
+
+    Lo ilegible, o una respuesta sin bloques de texto, da "".
+    """
+    bloques = (data or {}).get("content") or []
+    return "".join(
+        str(b.get("text") or "") for b in bloques if isinstance(b, dict) and b.get("type") == "text"
+    )

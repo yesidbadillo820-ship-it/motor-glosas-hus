@@ -22,7 +22,7 @@ robusto que pdfplumber → texto plano → Claude.
 """
 
 from app.core.config import espera_maxima
-from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.modelos_anthropic import temperatura_si_aplica, texto_de_la_respuesta
 from app.services.anthropic_endpoint import postear_async
 import os
 import json
@@ -141,7 +141,7 @@ async def extraer_clausulas_desde_texto(
         logger.error(f"[CLAUSULAS] Respuesta sin content: {str(data)[:300]}")
         return []
 
-    texto_resp = data["content"][0].get("text", "")
+    texto_resp = texto_de_la_respuesta(data)
     json_text = _limpiar_json_respuesta(texto_resp)
 
     try:
@@ -276,7 +276,7 @@ async def extraer_clausulas_desde_pdf_bytes(
         logger.error(f"[CLAUSULAS-PDF] Respuesta sin content: {str(data)[:300]}")
         return [], "Anthropic devolvió respuesta vacía. Reintentá."
 
-    texto_resp = data["content"][0].get("text", "")
+    texto_resp = texto_de_la_respuesta(data)
     stop_reason = data.get("stop_reason", "")
     json_text = _limpiar_json_respuesta(texto_resp)
 
