@@ -1198,3 +1198,18 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
   .v2-emb-fila { grid-template-columns: 1fr; gap: 4px; }
   .v2-emb-der { text-align: left; }
 }
+
+/* ── Radicación y plazos: qué cuenta «en riesgo» y el VENCE de Cartera
+   (prueba en vivo del 10-11-2026). ─────────────────────────────────── */
+.pl-cuenta { margin: 12px 0 0; }
+.pl-cuenta:empty { display: none; }
+.pl-cuenta-texto { margin: 0 0 8px; font-size: .9rem; color: var(--text2); }
+.pl-cuenta-texto b { color: var(--text); }
+.pl-cuenta-nota { margin: 8px 0 0; font-size: .82rem; }
+.pl-estados { display: flex; flex-wrap: wrap; gap: 6px; }
+.pl-estado { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border2); background: var(--bg-card); color: var(--text2); font-size: .8rem; cursor: pointer; }
+.pl-estado b { color: var(--text); }
+.pl-estado:hover { background: var(--bg-hover); }
+.pl-estado[aria-pressed="true"] { background: var(--sinac-blue-700); border-color: var(--sinac-blue-700); color: #fff; }
+.pl-estado[aria-pressed="true"] b { color: #fff; }
+.pl-cartera { display: block; font-size: .72rem; color: var(--text3); white-space: nowrap; }

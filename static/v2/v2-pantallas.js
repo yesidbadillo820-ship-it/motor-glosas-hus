@@ -52,6 +52,57 @@
     return d === 0 ? 'Vence hoy' : String(d);
   }
 
+  // ── Qué cuenta «en riesgo» y hasta cuándo hay plazo (10-11-2026) ─────
+  // Salió en la prueba en vivo de esta pantalla. «Glosas en riesgo» (6.070)
+  // eran más que las «Glosas abiertas» del Inicio (5.497) y nada decía por
+  // qué: aquí corre también el plazo de las respondidas sin radicar y el de
+  // las ratificadas. Y la columna «Vence» mostraba el VENCE guardado del
+  // libro de Cartera, vacío en casi todas, que no siempre es el del plazo
+  // que cuenta la columna «Días». Ahora el motor manda `por_estado` y la
+  // fecha de su misma cuenta; el VENCE de Cartera sigue saliendo como dato.
+  function estadoDeLaFila(g) {
+    return String(g.estado || '').trim().toUpperCase() || 'SIN ESTADO';
+  }
+  function queCuentaEnRiesgo(v, elegido) {
+    var por = v.por_estado || {};
+    var estados = Object.keys(por);
+    var total = v.total_en_riesgo || 0;
+    if (!total || !estados.length) return '';
+    var umbral = (v.umbrales || {}).preventivo;
+    var plazo = umbral === undefined || umbral === null
+      ? 'están por vencer'
+      : 'tienen ' + esc(umbral) + ' días hábiles o menos para contestar';
+    var hayDeLasOtras = estados.some(function (e) {
+      return e === 'RESPONDIDA' || e === 'RATIFICADA';
+    });
+    return (
+      '<p class="pl-cuenta-texto"><b>' + V2.num(total) + (total === 1 ? ' glosa en riesgo' : ' glosas en riesgo') +
+      '</b>: las que ya vencieron o ' + plazo + '. Por estado (oprima uno para ver solo esas en la tabla):</p>' +
+      '<div class="pl-estados" role="group" aria-label="Glosas en riesgo, por estado">' +
+      estados.map(function (e) {
+        return (
+          '<button type="button" class="pl-estado" data-estado="' + esc(e) + '" aria-pressed="' + (e === elegido) + '">' +
+          esc(e.replace(/_/g, ' ')) + ' <b>' + V2.num(por[e]) + '</b></button>'
+        );
+      }).join('') +
+      '</div>' +
+      (hayDeLasOtras
+        ? '<p class="v2-tenue pl-cuenta-nota">Son más que las «Glosas abiertas» del Inicio: aquí corre también el plazo de las ' +
+          'respondidas que no se han radicado en la entidad y el de las ratificadas.</p>'
+        : '')
+    );
+  }
+  function celdaVence(g, plazoDias) {
+    var vence = V2.fechaDia(g.fecha_vencimiento);
+    var cartera = String(g.vence_cartera || '').slice(0, 10);
+    if (!cartera || cartera === String(g.fecha_vencimiento || '').slice(0, 10)) return vence;
+    var regla = plazoDias ? plazoDias + ' días hábiles desde la recepción' : 'los días hábiles desde la recepción';
+    return (
+      vence + '<small class="pl-cartera" title="El VENCE que traía el libro de Cartera. La fecha de la tabla es la del plazo que cuenta el motor: ' +
+      esc(regla) + '.">Cartera: ' + V2.fechaDia(cartera) + '</small>'
+    );
+  }
+
   function plazos(cont) {
     cont.innerHTML =
       V2.cabeza(
@@ -63,6 +114,7 @@
       '<section class="v2-caja rd" id="rd" aria-labelledby="rd-t">' + V2.cargando('Leyendo el último informe de lo radicado…') + '</section>' +
       '<h2 class="v2-seccion-titulo">Lo que vence</h2>' +
       '<div class="stat-grid" id="pl-tarjetas">' + V2.cargando() + '</div>' +
+      '<div class="pl-cuenta" id="pl-cuenta"></div>' +
       '<h2 class="v2-seccion-titulo">Glosas en riesgo</h2><div class="v2-filtros" id="pl-filtro"></div><div id="pl-tabla">' + V2.cargando() + '</div>' +
       '<h2 class="v2-seccion-titulo">Cola del robot de radicación</h2><div id="pl-cola">' + V2.cargando() + '</div>';
     radicado(cont.querySelector('#rd'));
@@ -93,11 +145,25 @@
           return '<option value="' + n[0] + '">' + n[1] + '</option>';
         }).join('') +
         '</select><input class="v2-control" id="pl-q" placeholder="Entidad, factura o responsable" aria-label="Buscar"/>';
+      var estadoElegido = '';
+      var cuenta = cont.querySelector('#pl-cuenta');
+      function pintarCuenta() {
+        cuenta.innerHTML = queCuentaEnRiesgo(v, estadoElegido);
+        cuenta.querySelectorAll('[data-estado]').forEach(function (b) {
+          b.onclick = function () {
+            var e = b.getAttribute('data-estado');
+            estadoElegido = estadoElegido === e ? '' : e;
+            pintarCuenta();
+            pintar();
+          };
+        });
+      }
       function pintar() {
         var nivel = filtro.querySelector('#pl-nivel').value;
         var q = filtro.querySelector('#pl-q').value.trim().toUpperCase();
         var filas = (v.glosas || []).filter(function (g) {
           return (!nivel || g.urgencia === nivel) &&
+            (!estadoElegido || estadoDeLaFila(g) === estadoElegido) &&
             (!q || [g.factura, g.eps, g.responsable, g.gestor].join(' ').toUpperCase().indexOf(q) > -1);
         });
         var caja = cont.querySelector('#pl-tabla');
@@ -113,7 +179,7 @@
             return (
               '<tr class="v2-fila-clic" data-glosa="' + esc(g.id) + '" tabindex="0"><td class="v2-mono">' + esc(g.factura) + '</td><td>' + esc(g.eps) +
               '</td><td>' + esc(g.codigo_glosa || '—') + '</td><td class="v2-num">' + V2.cop(g.valor_objetado) + '</td><td>' +
-              V2.etiqueta(diasQueQuedan(g.dias_restantes), tono[g.urgencia] || 'gris') + '</td><td>' + V2.fechaDia(g.fecha_vencimiento) + '</td><td>' +
+              V2.etiqueta(diasQueQuedan(g.dias_restantes), tono[g.urgencia] || 'gris') + '</td><td>' + celdaVence(g, v.plazo_dias_habiles) + '</td><td>' +
               esc(g.responsable || g.gestor || 'Sin asignar') + '</td><td>' + esc(g.estado || '') + '</td></tr>'
             );
           }).join('') +
@@ -129,6 +195,7 @@
       }
       filtro.querySelector('#pl-nivel').onchange = pintar;
       filtro.querySelector('#pl-q').oninput = pintar;
+      pintarCuenta();
       pintar();
     });
     seguro(api('/radicacion/cola?limite=50')).then(function (c) {

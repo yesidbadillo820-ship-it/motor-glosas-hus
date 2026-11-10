@@ -115,7 +115,7 @@ class TestUmbralesConfigurables:
 
 class TestGlosasQueYaNoCompiten:
     @pytest.mark.parametrize(
-        "estado", ["LEVANTADA", "ACEPTADA", "CONCILIADA", "ARCHIVADA", "RESUELTA"]
+        "estado", ["LEVANTADA", "ACEPTADA", "CONCILIADA", "ARCHIVADA", "RESUELTA", "ANULADA"]
     )
     def test_una_glosa_cerrada_no_vence(self, estado):
         assert esta_en_juego(G(estado=estado)) is False
@@ -316,3 +316,71 @@ class TestAgrupacion:
         d = Destinatarios(avisar_al_gestor=False)
         bandejas = agrupar_por_destinatario(evaluar([G(dias_restantes=1)], UMB), d)
         assert bandejas == {}
+
+
+class TestLoQueSalioEnLaPruebaDeRadicacionYPlazos:
+    """10-11-2026, prueba en vivo de «Radicación y plazos»
+    (`bitacora/2026-11-10_1608_prueba-y-error-de-radicacion-y-plazos.md`).
+    Yesid: «dale, arregle los tres»."""
+
+    def test_la_anulada_no_compite_contra_el_reloj(self):
+        """En la copia de prueba, 120 glosas ANULADAS salían como vencidas.
+        «Mi día» y el informe de gestión ya la daban por cerrada."""
+        from app.services.mi_dia import ESTADOS_CERRADOS as CERRADAS_DE_MI_DIA
+        from app.services.motor_vencimientos import ESTADOS_CERRADOS
+
+        assert "ANULADA" in ESTADOS_CERRADOS and "ANULADA" in CERRADAS_DE_MI_DIA
+        r = evaluar([G(id=1, dias_restantes=-40, estado="ANULADA")], UMB)
+        assert r.en_riesgo == [] and r.conteos["VENCIDA"] == 0
+        assert esta_en_juego(G(estado="PENDIENTE", workflow_state="ANULADA")) is False
+
+    def test_el_resumen_dice_cuantas_hay_en_cada_estado(self):
+        """«En riesgo» (6.070) eran más que las «abiertas» del Inicio (5.497) y
+        nada decía por qué: aquí corren también las respondidas sin radicar y
+        las ratificadas."""
+        r = evaluar(
+            [
+                G(id=1, dias_restantes=-3, estado="PENDIENTE"),
+                G(id=2, dias_restantes=1, estado="pendiente "),
+                G(id=3, dias_restantes=4, estado="RESPONDIDA"),
+                G(id=4, dias_restantes=9, estado="RATIFICADA"),
+                G(id=5, dias_restantes=2, estado=""),
+                G(id=6, dias_restantes=60, estado="PENDIENTE"),  # sin riesgo: no cuenta
+                G(id=7, dias_restantes=-1, estado="LEVANTADA"),  # cerrada: no cuenta
+            ],
+            UMB,
+        )
+        assert r.por_estado == {"PENDIENTE": 2, "RESPONDIDA": 1, "RATIFICADA": 1, "SIN ESTADO": 1}
+        d = r.como_dict()
+        assert d["por_estado"] == r.por_estado
+        assert sum(d["por_estado"].values()) == d["total_en_riesgo"] == 5
+
+    def test_la_fecha_de_la_fila_es_la_del_plazo_y_cartera_va_aparte(self):
+        """«Vence 02/11/2026» junto a «Vencida hace 3»: la fecha era el VENCE
+        guardado de Cartera. Ahora es la de la misma cuenta de los días, y el
+        de Cartera sigue saliendo como dato (PN-23)."""
+        from datetime import date, datetime
+
+        from app.services.vencimiento_dinamico import dias_restantes_hoy, fecha_limite
+
+        g = G(id=1, dias_restantes=None)
+        g.fecha_recepcion = datetime(2020, 1, 2)
+        g.fecha_vencimiento = datetime(2020, 1, 20)
+        fila = evaluar([g], UMB).como_dict()["glosas"][0]
+        limite = fecha_limite(date(2020, 1, 2))
+        assert fila["fecha_vencimiento"] == limite.isoformat()
+        assert dias_restantes_hoy(date(2020, 1, 2), hoy=limite) == 0
+        assert fila["vence_cartera"] == "2020-01-20"
+
+    def test_sin_fechas_queda_el_vence_de_cartera(self):
+        """Sin recepción ni radicación el plazo se cuenta con lo guardado, y
+        la fecha es la de Cartera: no se inventa otra."""
+        from datetime import datetime
+
+        g = G(id=1, dias_restantes=3)
+        g.fecha_vencimiento = datetime(2026, 8, 5)
+        fila = evaluar([g], UMB).como_dict()["glosas"][0]
+        assert fila["fecha_vencimiento"].startswith("2026-08-05")
+        assert fila["vence_cartera"] == "2026-08-05"
+        sin_nada = evaluar([G(id=2, dias_restantes=3)], UMB).como_dict()["glosas"][0]
+        assert sin_nada["fecha_vencimiento"] is None and sin_nada["vence_cartera"] is None

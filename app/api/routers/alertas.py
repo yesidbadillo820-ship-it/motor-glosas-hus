@@ -131,6 +131,7 @@ def tablero_vencimientos(
 
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
     from app.services.bandeja_glosas import en_juego
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
 
     # 30-10-2026, una sola regla con la bandeja y el Inicio (Yesid: «deben
     # salir de una sola regla»). Antes se leían todas las glosas con el plazo
@@ -153,6 +154,8 @@ def tablero_vencimientos(
             "alta": umbrales.alta,
             "critica": umbrales.critica,
         },
+        # De cuántos días hábiles es el plazo con que se calcula «Vence» (PN-24).
+        "plazo_dias_habiles": DIAS_HABILES_PARA_CONTESTAR,
         "avisos_configurados": destinatarios.hay_alguno,
         "escalamiento_configurado": destinatarios.hay_escalamiento,
         # La interfaz avisa cuando el correo no está listo, en vez de dejar al

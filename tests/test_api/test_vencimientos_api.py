@@ -257,3 +257,35 @@ class TestDatosParaLaTabla:
         assert g["estado"] == "PENDIENTE"
         assert g["fecha_vencimiento"].startswith("2026-08-05")
         assert g["urgencia"] == "ALTA"
+
+
+class TestLoQueSalioEnLaPruebaDeRadicacionYPlazos:
+    """10-11-2026: lo que la pantalla necesita para decir qué cuenta «en
+    riesgo» y hasta cuándo hay plazo."""
+
+    def test_trae_el_desglose_por_estado_y_el_plazo(self, cliente, db_session):
+        _glosa(db_session, 1, estado="PENDIENTE")
+        _glosa(db_session, 4, estado="RESPONDIDA")
+        _glosa(db_session, 4, estado="RESPONDIDA")
+        _glosa(db_session, -2, estado="ANULADA")  # no compite contra el reloj
+        d = cliente.get("/alertas/vencimientos").json()
+        assert d["por_estado"] == {"RESPONDIDA": 2, "PENDIENTE": 1}
+        assert d["total_en_riesgo"] == 3 and d["conteos"]["VENCIDA"] == 0
+        assert d["plazo_dias_habiles"] == 15
+
+    def test_la_fecha_es_la_del_plazo_y_no_el_vence_guardado(self, cliente, db_session):
+        import datetime as dt
+
+        from app.services.vencimiento_dinamico import fecha_limite
+
+        _glosa(
+            db_session,
+            None,
+            factura="HUS2",
+            fecha_recepcion=dt.datetime(2020, 1, 2),
+            fecha_vencimiento=dt.datetime(2020, 1, 20),
+        )
+        g = cliente.get("/alertas/vencimientos").json()["glosas"][0]
+        assert g["urgencia"] == "VENCIDA"
+        assert g["fecha_vencimiento"] == fecha_limite(dt.date(2020, 1, 2)).isoformat()
+        assert g["vence_cartera"] == "2020-01-20"

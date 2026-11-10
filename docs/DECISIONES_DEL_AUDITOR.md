@@ -6017,7 +6017,9 @@ Claude; nada está aprobado.
   2. **Glosado:** las glosas que llegaron en el mes, por la fecha de recepción
      (sin ella, el día en que entraron al motor), sin devoluciones ni anuladas.
   3. **Respondido dentro del plazo:** las respuestas radicadas en el mes, el
-     día del vencimiento o antes.
+     último día del plazo o antes. El plazo es el de Vencimientos: 15 días
+     hábiles desde la recepción (PN-24). Sin fecha de recepción ni de
+     radicación de la factura, se usa el VENCE guardado de Cartera.
   4. **Levantado y lo que se sostuvo:** las mesas de conciliación cerradas en
      el mes. Lo que se sostuvo es lo que aceptó el hospital más lo ratificado,
      con lo que quedó sin decidir, que el acta firma ratificado.
@@ -6042,6 +6044,14 @@ Claude; nada está aprobado.
      llegaron en el mes y siguen abiertas.
 
   *Mientras tanto:* así. *(10-11-2026 · chat de ese día · decide Yesid)*
+- **P-182 · Radicación y plazos: ¿el gestor ve lo suyo o todo el hospital?**
+  Salió en la prueba en vivo del 10-11
+  (`bitacora/2026-11-10_1608_prueba-y-error-de-radicacion-y-plazos.md`). El
+  Inicio y la bandeja le muestran al gestor lo suyo (P-149); «Lo que vence» y
+  «Glosas en riesgo» de esta pantalla, y la pestaña «Vencimientos», le
+  muestran todo el hospital. *Lo propuso Claude:* ponerle «Las mías / Todas»,
+  como en la bandeja. *Mientras tanto:* todo el hospital, como hoy.
+  *(10-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

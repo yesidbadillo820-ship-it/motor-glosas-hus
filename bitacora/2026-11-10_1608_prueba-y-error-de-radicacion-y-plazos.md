@@ -74,20 +74,82 @@ columna «Vence» no dice la fecha del plazo.
 - El gestor ve casi las mismas vencidas que administración: en la copia, casi todas
   las glosas son de su equipo.
 
+#### Arreglado el mismo día
+
+Yesid: «dale, arregle los tres y siga».
+
+1. **La glosa anulada ya no cuenta como vencida.**
+   - La regla de los vencimientos la da por cerrada, como «Mi día» y el informe de
+     gestión. Vale para esta pantalla, «Vencimientos», el Inicio y los correos de
+     aviso.
+   - En la copia, «Vencidas» pasó de 5.149 a 5.029.
+   - **Ojo, verificado después en el código:** el motor no tiene cómo poner una
+     glosa en ANULADA (no es uno de los estados que se pueden escoger, y ninguna
+     carga lo escribe). Las 120 de la copia venían de los datos ficticios. En la
+     base real puede que no haya ninguna: el arreglo queda como seguro.
+2. **La pantalla dice qué cuenta «en riesgo».** Debajo de «Lo que vence»:
+   - «5.950 glosas en riesgo: las que ya vencieron o tienen 10 días hábiles o
+     menos para contestar»;
+   - el desglose por estado: PENDIENTE 4.766, RESPONDIDA 907, REQUIERE SOPORTES
+     171, RATIFICADA 92 y RADICADA 14;
+   - por qué son más que las «Glosas abiertas» del Inicio;
+   - al oprimir un estado, la tabla muestra solo esas.
+3. **«Vence» es la fecha del plazo que cuenta el motor.**
+   - Es el último día hábil del plazo: la recepción más 15 días hábiles, con los
+     festivos. Ya no hay filas con «—» si la glosa tiene fecha de recepción.
+   - El VENCE del libro de Cartera sigue saliendo como dato (PN-23): debajo, en
+     pequeño, cuando es otra fecha («Cartera: 05/11/2026»).
+   - «Vencimientos», la pestaña vieja, muestra la misma fecha, y sus filtros de
+     fecha ya no dejan por fuera las glosas sin VENCE guardado.
+   - **De paso, en el Inicio:** el «respondido dentro del plazo» del embudo usa
+     esa misma fecha. Antes miraba el VENCE guardado, que casi nunca está.
+
+- **El punto 4** (si el gestor ve lo suyo o todo el hospital) quedó como pregunta
+  en el registro: P-182.
+- **Comprobado en vivo** en la copia de prueba, sin errores en la página.
+
+**Lo que sigue sin cuadrar, y no se tocó:** «Mis glosas», la pestaña vieja de la
+bandeja, también muestra como «Vence» el VENCE guardado de Cartera. Va con P-178,
+donde se decide si esa pestaña sigue.
+
 #### PENDIENTE
 
-- Que Yesid diga si se arreglan los tres y qué hacer con el punto 4.
+- **Que Yesid diga qué hacer con el punto 4 (P-182).**
 - **En el PC:**
   - armar el informe de lo radicado en Y:, que en la copia no se pudo;
-  - mirar cuántas glosas ANULADAS hay en la base real.
+  - mirar si hay glosas ANULADAS en la base real;
+  - abrir «Radicación y plazos» con los datos reales y mirar el desglose por
+    estado y la columna «Vence».
 
 #### LO QUE SIGUE
 
-- Los arreglos, si Yesid dice «dale».
-- El siguiente botón del menú: **5 · Facturas nuevas** (Pre-auditoría).
+- El siguiente botón del menú: **Pre-auditoría** (5 · Facturas nuevas).
 
 #### CHANGELOG
 
-- La evaluación no cambió código.
+- **La evaluación** no cambió código. **Los arreglos del mismo día:**
+  - `app/services/vencimiento_dinamico.py`: `fecha_limite` y `fecha_limite_de`,
+    nuevas (el último día hábil del plazo, con la misma cuenta de los días).
+  - `app/services/motor_vencimientos.py`:
+    - ANULADA entra a `ESTADOS_CERRADOS`;
+    - el resumen trae `por_estado`;
+    - cada fila trae `fecha_vencimiento` (la del plazo) y `vence_cartera`.
+  - `app/api/routers/alertas.py`: la respuesta trae `plazo_dias_habiles`.
+  - `app/services/inicio_del_mes.py`: «respondido dentro del plazo» usa
+    `fecha_limite_de`.
+  - `static/v2/v2-pantallas.js`: `queCuentaEnRiesgo`, `celdaVence` y
+    `estadoDeLaFila`, nuevas; el filtro por estado. `static/v2/v2.css`, sus
+    estilos.
+  - **Pruebas:**
+    - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_radicacion_y_plazos.py`,
+      nueva (13);
+    - `tests/test_services/test_vencimiento_dinamico.py`, 5 nuevas;
+    - `tests/test_services/test_motor_vencimientos.py`, 5 nuevas;
+    - `tests/test_api/test_vencimientos_api.py`, 2 nuevas;
+    - `tests/test_services/test_inicio_del_mes.py`: las del «respondido», con la
+      regla nueva.
+  - **Documentos:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.3) y
+    `docs/DECISIONES_DEL_AUDITOR.md` (P-181, punto 3; P-182, nueva).
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el repositorio:
-  `plazos/probar_plazos.js`, `vencimientos.json`, `resumen.json` y las capturas.
+  `plazos/probar_plazos.js`, `verificar_arreglos.js`, `vencimientos.json`,
+  `resumen.json` y las capturas.
