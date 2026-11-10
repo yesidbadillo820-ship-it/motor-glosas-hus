@@ -143,20 +143,79 @@ firmable, y las frases salen como las pidió Yesid.
   clave de la sala (lo propuso Claude, plan sección 7). Tampoco lleva el NIT ni
   el valor: tiene la forma del cronograma.
 
+#### Arreglado el mismo día
+
+Yesid: «dale, arregle los cuatro y siga con Radicación y plazos».
+
+1. **El renglón sin decidir se dice igual en todas partes.**
+   - «Revisar cuadre» dice ahora: «Las cifras cuadran. Ojo: 1 línea sigue sin
+     decidir ($ 48.000) y en el acta sale como ratificada (ratificado en el acta:
+     $ 53.800). Revísela antes de firmar.», con la fila, la factura y el código.
+   - «Lista para firmar» sale solo si cuadra todo y no queda nada sin decidir.
+     Sigue queriendo decir que las cifras cuadran: así lo dice la prueba de la
+     mesa («lo que sigue sin repartir se dice aparte»).
+   - «Descargar Excel optimizado» y «Acta firmable (PDF)» avisan lo mismo.
+   - La hoja REVISION del Excel ya no dice «SÍ» a secas. Dice «LAS CIFRAS
+     CUADRAN, PERO HAY 1 LÍNEA SIN DECIDIR: EN EL ACTA SALE COMO RATIFICADA», y
+     las lista.
+   - La mesa cerrada dice «Ratificado $ 53.800 · incluye $ 48.000 sin decidir»,
+     lo mismo que el acta. La abierta dice cuánto falta por decidir.
+2. **Volver a cargar el Excel del calendario ya no repite mesas.**
+   - La carga reconoce como «Ya está» la mesa del mismo día, con la misma
+     entidad y el mismo tipo (un renglón sin tipo se toma por la misma mesa).
+     Cada mesa cuenta una vez, y las quitadas tampoco vuelven.
+   - Sin «()» en el responsable, sin «G(» en las iniciales y sin el aviso rojo
+     de la hoja LISTADO.
+   - La ventana ya no promete de más: dice qué no se repite.
+3. **La guía (3.7)** dice que la casilla 1 es la hoja de trabajo, la única
+   obligatoria, y que las otras dos son opcionales. Trae los siete tipos de
+   mesa y explica lo de las líneas sin decidir.
+4. **Menores:** la ficha ya no termina en «p. m..», y la casilla dice «5 KB» y
+   no «0.0 MB».
+
+- **Comprobado en vivo** en la copia de prueba, sin errores en la página:
+  - «Revisar cuadre», el Excel optimizado y el PDF con el acta 999;
+  - la mesa cerrada;
+  - el calendario bajado y vuelto a cargar: «Nuevas 0 · Ya estaban 1», con el
+    botón de cargar apagado.
+
 #### PENDIENTE
 
-- Que Yesid diga si se arreglan los cuatro.
+- **En el PC, con una mesa real:** comprobar que la mesa cerrada y el acta dicen lo
+  mismo del ratificado. Si el área lleva el cronograma en Excel, cargarlo otra vez
+  y ver que no repite mesas.
 
 #### LO QUE SIGUE
 
-- Los arreglos, si Yesid dice «dale».
-- El siguiente botón del menú: **Radicación y plazos** (4 · Cerrar).
+- **El embudo del dinero en el Inicio**, que pidió Yesid el 10-11 con dos imágenes
+  de ejemplo; después, **Radicación y plazos** (4 · Cerrar).
 
 #### CHANGELOG
 
-- La evaluación no cambió código.
+- **La evaluación** no cambió código. **Los arreglos del mismo día:**
+  - `app/services/acta_conciliacion_excel.py`:
+    - `revisar` trae `lineas_sin_decidir`, `valor_sin_decidir`,
+      `ratificado_en_el_acta` y la lista `sin_decidir`;
+    - `cabecera_sin_decidir` y `lista_para_firmar_en_palabras`, nuevas;
+    - la hoja REVISION lista las líneas sin decidir.
+  - `app/api/routers/conciliacion.py`: «Revisar cuadre» trae la lista, y el
+    Excel optimizado y el PDF mandan la cabecera `X-Sin-Decidir`.
+  - `app/services/agenda_conciliaciones.py`: `_ya_en_calendario`, nueva (por la
+    clave o por el día, la entidad y el tipo); `_hora_de` sin «()»; la hoja
+    LISTADO no se lee.
+  - `static/index.html`: `actaxAvisoSinDecidir`, `actaxSinDecidirDeLaCabecera`,
+    `mesaRatificadoYSinDecidir` y `pesoDelArchivo`, nuevas.
+  - `static/conciliacion-calendario.js`: `conPunto`, las iniciales solo con
+    letras y el texto de la ventana de carga.
+  - **Pruebas:**
+    - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_conciliaciones.py`,
+      nueva;
+    - `tests/test_api/test_acta_excel.py`, 13 nuevas;
+    - `tests/test_services/test_calendario_de_conciliaciones.py`, 7 nuevas.
+  - **Documentos:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.7).
 - Lo que se usó para probar está en el scratchpad de la sesión, no en el
   repositorio:
   - `concil/probar_concil.js`, `nombre_descarga.js`, `revisar_cuadre.js`,
-    `trabajar_mesa.js`, `cronograma_ida_y_vuelta.js` y `ficha_y_eliminar.js`;
+    `trabajar_mesa.js`, `cronograma_ida_y_vuelta.js`, `ficha_y_eliminar.js` y
+    `verificar_arreglos.js`;
   - la hoja de trabajo ficticia `HOJA_DE_TRABAJO_FICTICIA.xlsx` y las capturas.

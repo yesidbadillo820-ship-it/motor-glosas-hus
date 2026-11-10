@@ -72,6 +72,9 @@ DIAS_SEMANA = ("LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO", "D
 
 #: Un cronograma más grande que esto no es un cronograma.
 MAX_BYTES_EXCEL = 15 * 1024 * 1024
+# La hoja con todos los datos que agrega «Bajar en Excel»; al volver a cargar
+# ese Excel no se lee como cronograma.
+HOJA_LISTADO = "LISTADO"
 #: Cuántas mesas se devuelven en una consulta del calendario (un año entero
 #: del cronograma de 2026 son 145).
 MAX_MESAS_CONSULTA = 2000
@@ -642,7 +645,10 @@ def _hora_de(texto: str) -> tuple[Optional[str], str]:
         h = 0
     if h > 23:
         return None, texto
-    resto = (texto[: m.start()] + texto[m.end() :]).strip(" -–—,")
+    resto = texto[: m.start()] + texto[m.end() :]
+    # «Bajar en Excel» escribe la hora entre paréntesis («Gestor Uno (09:30)»):
+    # sin la hora quedaban «()» en el responsable (prueba del 10-11-2026).
+    resto = re.sub(r"\s+", " ", re.sub(r"\(\s*\)", " ", resto)).strip(" -–—,")
     return f"{h:02d}:{mi:02d}", resto
 
 
@@ -738,6 +744,10 @@ def leer_cronograma(contenido: bytes) -> CronogramaLeido:
     salida = CronogramaLeido()
     vistas: Counter = Counter()
     for hoja in libro.worksheets:
+        # La hoja LISTADO la escribe «Bajar en Excel», con todos los datos: no
+        # es una hoja del cronograma, y avisaba en rojo que no tenía fechas.
+        if _normal(hoja.title) == HOJA_LISTADO:
+            continue
         salida.hojas.append(hoja.title)
         _leer_hoja(hoja, salida, vistas)
     if not salida.mesas and not salida.avisos:
@@ -885,35 +895,76 @@ def _marcar_entidades(leido: CronogramaLeido, conocidas: list[dict]) -> None:
             m.motivos.append("la entidad no está en el catálogo del motor")
 
 
+def _ya_en_calendario(db: Session, mesas: list[MesaLeida]) -> list[bool]:
+    """Qué renglones del Excel ya están en el calendario, uno por renglón.
+
+    Está si viene de un cargue anterior (la misma clave: el mismo archivo,
+    otra vez) o si el calendario ya tiene una mesa ese día, con esa entidad
+    y ese tipo: anotada a mano, o la que el propio calendario escribió en
+    «Bajar en Excel». Antes solo se miraba la clave, y volver a cargar el
+    Excel que bajó el calendario repetía las mesas anotadas a mano (prueba
+    del 10-11-2026). Un renglón sin tipo, o una mesa sin tipo, se toma por la
+    misma mesa. Cada mesa del calendario cuenta una sola vez: dos renglones
+    iguales el mismo día, con una sola mesa anotada, dejan uno nuevo. Las
+    mesas quitadas también cuentan, como siempre contaron por la clave: el
+    Excel no las devuelve al calendario.
+    """
+    if not mesas:
+        return []
+    fechas = sorted({m.fecha for m in mesas})
+    existentes = (
+        db.query(AgendaConciliacionRecord)
+        .filter(AgendaConciliacionRecord.fecha.in_(fechas))
+        .order_by(AgendaConciliacionRecord.id)
+        .all()
+    )
+    # Las vivas primero: si hay una viva y una quitada, el renglón es la viva.
+    existentes.sort(key=lambda r: (r.eliminada_en is not None, r.id))
+    por_clave = {r.clave_importacion: r for r in existentes if r.clave_importacion}
+    por_dia: dict[tuple[str, str], list[AgendaConciliacionRecord]] = {}
+    for r in existentes:
+        por_dia.setdefault((r.fecha, _normal(r.entidad)), []).append(r)
+    usadas: set[int] = set()
+    ya = [False] * len(mesas)
+    for i, m in enumerate(mesas):  # primero la clave: es la prueba más fuerte
+        r = por_clave.get(m.clave)
+        if r is not None and r.id not in usadas:
+            ya[i] = True
+            usadas.add(r.id)
+    for i, m in enumerate(mesas):
+        if ya[i]:
+            continue
+        for r in por_dia.get((m.fecha, _normal(m.entidad)), []):
+            if r.id in usadas or (m.tipo and r.tipo and m.tipo != r.tipo):
+                continue
+            ya[i] = True
+            usadas.add(r.id)
+            break
+    return ya
+
+
 def vista_previa(db: Session, contenido: bytes) -> dict:
     """Lo que se cargaría, sin cargar nada: las cuentas por tipo, lo que ya
     está en el calendario y lo dudoso, renglón por renglón."""
     leido = leer_cronograma(contenido)
     _quitar_repetidas_entre_hojas(leido)
     _marcar_entidades(leido, entidades_conocidas(db))
-    claves = [m.clave for m in leido.mesas]
-    ya = set()
-    if claves:
-        for (k,) in (
-            db.query(AgendaConciliacionRecord.clave_importacion)
-            .filter(AgendaConciliacionRecord.clave_importacion.in_(claves))
-            .all()
-        ):
-            ya.add(k)
+    ya = _ya_en_calendario(db, leido.mesas)
     por_tipo = Counter(m.tipo or "SIN" for m in leido.mesas)
     por_mes = Counter(m.fecha[:7] for m in leido.mesas)
-    nuevas = [m for m in leido.mesas if m.clave not in ya]
+    nuevas = [m for m, esta in zip(leido.mesas, ya) if not esta]
     return {
         "total": len(leido.mesas),
         "nuevas": len(nuevas),
         "ya_en_calendario": len(leido.mesas) - len(nuevas),
-        "para_revisar": sum(1 for m in leido.mesas if m.motivos),
+        # Lo que entraría marcado: lo que ya está no se vuelve a cargar.
+        "para_revisar": sum(1 for m in nuevas if m.motivos),
         "por_tipo": {NOMBRE_TIPO.get(t, "Sin tipo"): n for t, n in por_tipo.most_common()},
         "por_mes": dict(sorted(por_mes.items())),
         "hojas": leido.hojas,
         "notas": [{"anio": a, "mes": m, "texto": t} for (a, m), t in sorted(leido.notas.items())],
         "avisos": leido.avisos,
-        "mesas": [dict(m.como_dict(), ya_en_calendario=m.clave in ya) for m in leido.mesas],
+        "mesas": [dict(m.como_dict(), ya_en_calendario=esta) for m, esta in zip(leido.mesas, ya)],
     }
 
 
@@ -923,18 +974,10 @@ def confirmar_importacion(db: Session, contenido: bytes, usuario: str) -> dict:
     leido = leer_cronograma(contenido)
     _quitar_repetidas_entre_hojas(leido)
     _marcar_entidades(leido, entidades_conocidas(db))
-    claves = [m.clave for m in leido.mesas]
-    ya = set()
-    if claves:
-        ya = {
-            k
-            for (k,) in db.query(AgendaConciliacionRecord.clave_importacion)
-            .filter(AgendaConciliacionRecord.clave_importacion.in_(claves))
-            .all()
-        }
+    ya = _ya_en_calendario(db, leido.mesas)
     cargadas = 0
-    for m in leido.mesas:
-        if m.clave in ya:
+    for m, esta in zip(leido.mesas, ya):
+        if esta:
             continue
         db.add(
             AgendaConciliacionRecord(
@@ -974,7 +1017,7 @@ def confirmar_importacion(db: Session, contenido: bytes, usuario: str) -> dict:
     return {
         "cargadas": cargadas,
         "ya_estaban": len(leido.mesas) - cargadas,
-        "para_revisar": sum(1 for m in leido.mesas if m.motivos and m.clave not in ya),
+        "para_revisar": sum(1 for m, esta in zip(leido.mesas, ya) if m.motivos and not esta),
         "notas_cargadas": notas_nuevas,
         "avisos": leido.avisos,
     }
@@ -1074,7 +1117,7 @@ def exportar_excel(db: Session, anio: int) -> bytes:
             hoja.merge_cells(start_row=fila + 2, start_column=1, end_row=fila + 2, end_column=7)
             hoja.row_dimensions[fila + 2].height = 60
 
-    lista = libro.create_sheet("LISTADO")
+    lista = libro.create_sheet(HOJA_LISTADO)
     titulos = ["FECHA", "HORA INICIO", "HORA FIN", "ENTIDAD", "NIT", "TIPO", "RESPONSABLE", "MODALIDAD",
                "LUGAR", "VALOR", "ESTADO", "ACTA", "NOTAS", "PARA REVISAR", "ORIGEN"]  # fmt: skip
     lista.append(titulos)

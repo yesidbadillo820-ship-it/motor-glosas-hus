@@ -33235,11 +33235,18 @@ function armarSoltar(ev, cual){
   document.getElementById('armar-file-' + cual).files = fs;
   armarElegido(cual);
 }
+// El peso de un archivo, para leerlo de un vistazo: «5 KB», «1,2 MB». La hoja
+// de trabajo de 5 KB decía «0.0 MB» (prueba del 10-11-2026).
+function pesoDelArchivo(bytes){
+  var n = Math.max(Number(bytes) || 0, 0);
+  if(n < 1048576) return Math.max(n ? 1 : 0, Math.round(n / 1024)) + ' KB';
+  return (n / 1048576).toLocaleString('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' MB';
+}
 function armarElegido(cual){
   var f = armarArchivo(cual); if(!f) return;
   var rotulo = (cual === 'fact') ? '1 · Hoja de trabajo o acta' : '2 · Archivo de la EPS';
   document.getElementById('armar-txt-' + cual).innerHTML =
-    '<b>' + escHtml(f.name) + '</b><small>' + rotulo + ' · ' + (f.size/1048576).toFixed(1) + ' MB</small>';
+    '<b>' + escHtml(f.name) + '</b><small>' + rotulo + ' · ' + pesoDelArchivo(f.size) + '</small>';
   document.getElementById('armar-drop-' + cual).classList.add('con-archivo');
   armarEstado('','');
 }
@@ -33350,10 +33357,10 @@ function armarMallasPoner(sel){
                    : 'las mallas de la entidad: varios Excel, una carpeta o un .zip') + '</small>';
     return;
   }
-  var mb = ARMAR_MALLAS.reduce(function(s, f){ return s + f.size; }, 0) / 1048576;
+  var peso = ARMAR_MALLAS.reduce(function(s, f){ return s + f.size; }, 0);
   drop.classList.add('con-archivo');
   txt.innerHTML = '<b>' + ARMAR_MALLAS.length + ' archivo(s) de la entidad</b><small>3 · Trabajo de conciliación · '
-    + mb.toFixed(1) + ' MB' + (sel.otros ? ' · ' + sel.otros + ' archivo(s) que no son Excel (los PDF) no se suben' : '')
+    + pesoDelArchivo(peso) + (sel.otros ? ' · ' + sel.otros + ' archivo(s) que no son Excel (los PDF) no se suben' : '')
     + '</small>';
   armarEstado('','');
 }
@@ -34015,6 +34022,22 @@ async function _mesaGuardarFirmas(){
   }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); return false; }
 }
 
+// La mesa cerrada se firma con lo que nadie decidió como ratificado (la
+// fórmula del modelo): sus cifras dicen lo mismo que el acta. Antes decía
+// «Ratificado $ 5.800» y el acta, $ 53.800 (prueba del 10-11-2026).
+function mesaRatificadoYSinDecidir(r, cerrada){
+  var pendiente = Math.max(r.pendiente || 0, 0);
+  var sinDecidir = r.sin_repartir + ' renglón(es)';
+  if(!r.sin_repartir || pendiente <= 0.009) return {ratificado: fmtCOP(r.ratificado), sinDecidir: sinDecidir};
+  if(cerrada) return {
+    ratificado: fmtCOP((r.ratificado || 0) + pendiente) + '<small style="display:block;font-weight:400">incluye '
+      + fmtCOP(pendiente) + ' sin decidir</small>',
+    sinDecidir: sinDecidir + '<small style="display:block;font-weight:400">en el acta, ratificados</small>'
+  };
+  return {ratificado: fmtCOP(r.ratificado),
+    sinDecidir: sinDecidir + '<small style="display:block;font-weight:400">' + fmtCOP(pendiente) + '</small>'};
+}
+
 function mesaCifras(){
   var r = MESA.resumen;
   var c = [
@@ -34023,11 +34046,12 @@ function mesaCifras(){
   ];
   if(r.aceptado_en_tramite) c.push(['Aceptado glosa inicial', fmtCOP(r.aceptado_en_tramite)]);
   if(r.facturas_con_nota_credito) c.push(['Facturas con nota crédito', r.facturas_con_nota_credito]);
+  var rd = mesaRatificadoYSinDecidir(r, MESA.estado === 'CERRADA');
   c = c.concat([
     ['Por conciliar', fmtCOP(r.por_conciliar != null ? r.por_conciliar : r.glosado)],
     ['Acepta IPS', fmtCOP(r.acepta_ips)],
-    ['Levanta EPS', fmtCOP(r.levanta_entidad)], ['Ratificado', fmtCOP(r.ratificado)],
-    ['Sin decidir', r.sin_repartir + ' renglón(es)'],
+    ['Levanta EPS', fmtCOP(r.levanta_entidad)], ['Ratificado', rd.ratificado],
+    ['Sin decidir', rd.sinDecidir],
     ['Falta definir', r.con_aviso + ' renglón(es)']
   ]);
   if(r.valor_refacturar) c.push(['Refacturar', fmtCOP(r.valor_refacturar)]);
@@ -35162,8 +35186,7 @@ function actaxSoltar(ev){
 function actaxElegido(){
   var f = actaxArchivo(); if(!f) return;
   var txt = document.getElementById('actax-drop-txt');
-  var mb = (f.size/1048576).toFixed(1);
-  txt.innerHTML = '<b>' + escHtml(f.name) + '</b><small>' + mb + ' MB · listo</small>';
+  txt.innerHTML = '<b>' + escHtml(f.name) + '</b><small>' + pesoDelArchivo(f.size) + ' · listo</small>';
   document.getElementById('actax-drop').classList.add('con-archivo');
   actaxEstado('','');
   var res = document.getElementById('actax-resumen');
@@ -35174,6 +35197,26 @@ function actaxEstado(msg, clase){
   if(!e) return;
   e.className = 'auto-estado ' + (clase||'');
   e.innerHTML = msg;
+}
+// Lo que sigue sin decidir en el acta (prueba del 10-11-2026). El acta 999
+// decía «lista para firmar» con $ 48.000 que nadie decidió, y el acta los
+// firmaba como ratificados: la fórmula del modelo da por ratificado lo que
+// no se acepta ni se levanta. «Lista para firmar» sigue queriendo decir que
+// las cifras cuadran; esto se dice aparte, como en la mesa.
+function actaxAvisoSinDecidir(d){
+  var n = (d && d.lineas_sin_decidir) || 0;
+  if(!n) return '';
+  var txt = 'Ojo: ' + n + (n === 1 ? ' línea sigue' : ' líneas siguen') + ' sin decidir ('
+    + fmtCOP(d.valor_sin_decidir || 0) + ')';
+  if((d.ratificado_sin_decidir || 0) > 0)
+    txt += (n === 1 ? ' y en el acta sale como ratificada' : ' y en el acta salen como ratificadas')
+      + ' (ratificado en el acta: ' + fmtCOP(d.ratificado_en_el_acta || 0) + ')';
+  return txt + (n === 1 ? '. Revísela antes de firmar.' : '. Revíselas antes de firmar.');
+}
+// El mismo dato, en las descargas (cabecera X-Sin-Decidir).
+function actaxSinDecidirDeLaCabecera(r){
+  try{ return JSON.parse((r && r.headers && r.headers.get('X-Sin-Decidir')) || '{}') || {}; }
+  catch(_){ return {}; }
 }
 async function actaxRevisar(){
   var f = actaxArchivo(); if(!f){ toast('Falta el archivo','Suba primero el Excel del acta','warning'); return; }
@@ -35195,7 +35238,17 @@ async function actaxRevisar(){
         html += '<br>· fila ' + (h.fila_excel||'—') + ' ' + escHtml(h.factura||'') + ': ' + escHtml(h.problema);
       });
       if(d.hallazgos.length>8) html += '<br>· … y ' + (d.hallazgos.length-8) + ' más (hoja REVISION del Excel optimizado)';
-    } else {
+    }
+    if(d.lineas_sin_decidir){
+      html += '<br><b style="color:var(--c-amber,#b45309)">'
+        + (d.hallazgos && d.hallazgos.length ? '' : 'Las cifras cuadran. ')
+        + escHtml(actaxAvisoSinDecidir(d)) + '</b>';
+      (d.sin_decidir || []).slice(0,8).forEach(function(x){
+        html += '<br>· fila ' + (x.fila_excel||'—') + ' ' + escHtml(x.factura||'') + ' ' + escHtml(x.cod_glosa||'') + ': ' + cop(x.valor);
+      });
+      if(d.lineas_sin_decidir>8) html += '<br>· … y ' + (d.lineas_sin_decidir-8) + ' más (hoja REVISION del Excel optimizado)';
+    }
+    if(!(d.hallazgos && d.hallazgos.length) && !d.lineas_sin_decidir){
       html += '<br><b style="color:var(--c-verde,#16a34a)">El acta cuadra completa: lista para firmar.</b>';
     }
     html += '</div>';
@@ -35220,10 +35273,12 @@ async function actaxOptimizar(){
     a.download = m ? m[1] : 'ACTA_OPTIMIZADA.xlsm';
     document.body.appendChild(a); a.click(); a.remove();
     var hz = r.headers.get('X-Hallazgos') || '0';
+    var sinDecidir = actaxAvisoSinDecidir(actaxSinDecidirDeLaCabecera(r));
     actaxEstado(hz==='0'
-      ? 'Excel optimizado descargado: el acta cuadra completa.'
-      : 'Excel descargado con ' + hz + ' hallazgo(s) listados en la hoja REVISION.',
-      hz==='0' ? 'auto-ok' : '');
+      ? (sinDecidir ? 'Excel optimizado descargado: las cifras cuadran. ' + escHtml(sinDecidir)
+                    : 'Excel optimizado descargado: el acta cuadra completa.')
+      : 'Excel descargado con ' + hz + ' hallazgo(s) listados en la hoja REVISION.' + (sinDecidir ? ' ' + escHtml(sinDecidir) : ''),
+      hz==='0' && !sinDecidir ? 'auto-ok' : '');
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
   finally{ btn.textContent = t0; btn.disabled = false; }
 }
@@ -35243,9 +35298,11 @@ async function actaxPdf(){
     a.href = url; a.download = (f.name || 'ACTA').replace(/\.[^.]+$/, '') + '.pdf';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-    actaxEstado(hallazgos
+    var sinDecidir = actaxAvisoSinDecidir(actaxSinDecidirDeLaCabecera(r));
+    actaxEstado((hallazgos
       ? 'PDF del acta descargado. Ojo: el acta tiene ' + hallazgos + ' hallazgo(s) de cuadre; use «Revisar» para verlos antes de firmar.'
-      : 'PDF del acta descargado: las cifras cuadran.', hallazgos ? 'auto-error' : 'auto-ok');
+      : 'PDF del acta descargado: las cifras cuadran.') + (sinDecidir ? ' ' + escHtml(sinDecidir) : ''),
+      hallazgos ? 'auto-error' : (sinDecidir ? '' : 'auto-ok'));
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
