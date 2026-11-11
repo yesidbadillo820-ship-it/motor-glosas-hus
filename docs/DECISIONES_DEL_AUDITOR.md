@@ -6538,16 +6538,30 @@ Claude; nada está aprobado.
   robots al subir y que el botón quede para lo que se radica a mano.
   *Mientras tanto:* la cifra «a tiempo» sale vacía en el PC; no se inventa.
   *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
-- **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC.** El
-  registro de actividad del PC tiene 100 movimientos de ese botón; el
-  último, del 28-09-2026 a las 8:30 a. m. de Colombia (el motor lo guarda
-  en hora universal: 13:30:48). Es de la consulta de Yesid del 11-11. En la
-  prueba ese botón le quitaba la glosa a quien ya la tenía. *Falta saber*
-  qué movió esa vez: cuántas tenían gestor, a qué roles fueron y cuántas
-  siguen así. Se sabe con una consulta de solo lectura que cuenta, sin
-  mostrar nombres ni correos; Claude se la entregó el 11-11. *Mientras
-  tanto:* no se devuelve ninguna glosa: eso lo decide Yesid con las cifras
-  a la vista. *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
+- **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC: ¿se
+  devuelven esas 100 glosas?** Yesid corrió en el PC, el 11-11-2026, la
+  consulta de solo lectura que le entregó Claude. Lo que mostró:
+  - fue **un solo clic**, de una cuenta de administración, el 28-09-2026
+    a las 8:30 a. m. de Colombia (el motor lo guarda en hora universal:
+    13:30:48);
+  - movió **100 glosas, y las 100 ya tenían gestor**. A todas les cambió
+    el gestor: ninguna quedó con quien la tenía;
+  - **88 quedaron en 23 gestores, 8 en 2 cuentas de administración y 4
+    en un correo que hoy no tiene cuenta;**
+  - hoy **las 100 siguen como las dejó el clic** (nadie las movió
+    después), **las 100 están respondidas**, y en las 100 el nombre del
+    gestor es un correo.
+
+  *La pregunta:* ¿se devuelve cada una a quien la tenía antes? El
+  registro de actividad guarda el correo anterior de las 100. *Lo propuso
+  Claude:* sí, pero primero saber si se contestaron antes o después del
+  clic: si las contestó quien las recibió, devolverlas le quitaría ese
+  trabajo. Eso lo dice una segunda consulta de solo lectura, entregada el
+  11-11. El nombre que tenía cada glosa antes no se guardó: al
+  devolverlas iría el nombre de la cuenta de ese correo. *Mientras
+  tanto:* no se toca ninguna. En «Por gestor» esas 100 le cuentan a quien
+  las recibió por el clic. *(11-11-2026 · arreglos de «7 · Informes» ·
+  decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

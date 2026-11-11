@@ -173,6 +173,57 @@ q("8. hoy: en que estado estan esas glosas:", f"select h.estado, count(*) from {
 '@ | .\venv\Scripts\python.exe -
 ```
 
+**Lo que mostró el PC.** Yesid fusionó el PR #1135 y corrió ese comando el mismo
+11-11. Esto salió, con las glosas de verdad:
+- fue **un solo clic**, de una cuenta de administración, el 28-09-2026 a las 8:30
+  a. m. de Colombia;
+- movió **100 glosas, y las 100 ya tenían gestor**. A todas les cambió el gestor;
+- **88 quedaron en 23 gestores, 8 en 2 cuentas de administración y 4 en un correo
+  que hoy no tiene cuenta;**
+- hoy las 100 siguen como las dejó el clic, **las 100 están respondidas**, y en las
+  100 el nombre del gestor es un correo.
+
+Es lo que había dado la prueba con datos ficticios (94 de 100 ya tenían gestor),
+ahora con datos de verdad. No hay trabajo perdido: están respondidas. Lo que quedó
+mal es a nombre de quién figuran: en «Por gestor» le cuentan a quien las recibió por
+el clic, y 12 están en cuentas que no son de gestores.
+
+**La segunda consulta** (también solo lee, y tampoco muestra nombres ni correos).
+Dice si esas 100 se contestaron antes o después del clic y quién las trabajó, que es
+lo que falta para decidir si se devuelven (P-193). En PowerShell, con la sesión
+normal. Se probó aquí contra una copia con un clic ficticio.
+
+```
+cd C:\motor-glosas\repo
+@'
+import sqlite3
+from app.core.config import get_settings
+url = get_settings().database_url
+if not url.startswith("sqlite"):
+    raise SystemExit("La base no es SQLite: este comando no sirve. Mande este renglon al chat.")
+ruta = url.replace("sqlite:///", "", 1).replace("\\", "/")
+c = sqlite3.connect("file:" + ruta + "?mode=ro", uri=True)
+def q(titulo, sql):
+    try:
+        print(titulo, c.execute(sql).fetchall())
+    except Exception as e:
+        print(titulo, "NO SE PUDO:", e)
+CLIC = "2026-09-28 13:30:48"
+M = "(select registro_id gid, lower(trim(coalesce(valor_anterior,''))) antes, lower(trim(coalesce(valor_nuevo,''))) nuevo from audit_log where accion='AUTO_ASIGNAR')"
+A = f"audit_log a join {M} m on m.gid=a.registro_id where a.tabla in ('glosas','historial') and a.accion<>'AUTO_ASIGNAR'"
+QUIEN = "sum(lower(trim(coalesce(a.usuario_email,'')))=m.antes), sum(lower(trim(coalesce(a.usuario_email,'')))=m.nuevo), sum(lower(trim(coalesce(a.usuario_email,''))) not in (m.antes, m.nuevo))"
+q("1. cargadas al motor: la primera | la ultima:", f"select min(h.creado_en), max(h.creado_en) from {M} m join historial h on h.id=m.gid")
+q("2. ultima vez que se genero el escrito: antes del clic | despues | sin fecha:", f"select sum(h.dictamen_generado_en < '{CLIC}'), sum(h.dictamen_generado_en >= '{CLIC}'), sum(h.dictamen_generado_en is null) from {M} m join historial h on h.id=m.gid")
+q("3. ANTES del clic, movimientos por accion | glosas:", f"select a.accion, count(*), count(distinct a.registro_id) from {A} and a.timestamp < '{CLIC}' group by 1 order by 2 desc")
+q("4. ANTES del clic los hizo: quien las tenia | quien las recibio despues | otra persona:", f"select {QUIEN} from {A} and a.timestamp < '{CLIC}'")
+q("5. DESPUES del clic, movimientos por accion | glosas:", f"select a.accion, count(*), count(distinct a.registro_id) from {A} and a.timestamp > '{CLIC}' group by 1 order by 2 desc")
+q("6. DESPUES del clic los hizo: quien las tenia antes | quien las recibio | otra persona:", f"select {QUIEN} from {A} and a.timestamp > '{CLIC}'")
+q("7. quienes las tenian antes: personas | con cuenta activa hoy | sin cuenta hoy:", f"select count(distinct m.antes), count(distinct case when u.activo=1 then m.antes end), count(distinct case when u.id is null then m.antes end) from {M} m left join usuarios u on lower(trim(u.email))=m.antes")
+q("8. rol de quien las tenia antes | glosas | personas:", f"select coalesce(u.rol,'(sin cuenta)'), count(*), count(distinct m.antes) from {M} m left join usuarios u on lower(trim(u.email))=m.antes group by 1")
+q("9. de esas 100: entidades distintas:", f"select count(distinct h.eps) from {M} m join historial h on h.id=m.gid")
+'@ | .\venv\Scripts\python.exe -
+```
+
 #### PENDIENTE
 
 - **Que Yesid confirme lo que se hizo por recomendación de Claude** (PN-31) y decida lo
@@ -181,9 +232,11 @@ q("8. hoy: en que estado estan esas glosas:", f"select h.estado, count(*) from {
   menú, si el uso de la IA pasa a Diagnóstico y si el Formato DGH lleva 25 o 26
   columnas.
 - **P-192:** de dónde debe salir la fecha de radicado de una respuesta.
-- **P-193:** correr en el PC el comando de arriba y mandar lo que salga.
-- **La prueba real en el PC,** después de fusionar: abrir Gestión, el Mando y el
-  Tablero y comparar las cifras de noviembre.
+- **P-193:** el primer comando ya se corrió (está arriba lo que mostró). Falta correr
+  la segunda consulta y que Yesid decida si esas 100 glosas se devuelven a quien las
+  tenía. No se toca ninguna sin su orden.
+- **La prueba real en el PC:** el PR #1135 ya está fusionado. Falta actualizar el
+  motor, abrir Gestión, el Mando y el Tablero, y comparar las cifras de noviembre.
 - **P-191** (importar recepción sin correo) sigue esperando sus tres respuestas.
 
 #### LO QUE SIGUE
