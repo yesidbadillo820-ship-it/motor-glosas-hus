@@ -241,6 +241,23 @@ corchetes el NIT, el destino, el nombre y el cargo de quien firma. La evidencia
 del envío en el portal no va en la carpeta; en el PC solo se vio la de la
 572544.
 
+**El GI-33-5679 ya está en Z: (11-11, tarde).** Yesid corrió los dos pasos y
+pegó la pantalla:
+- `armar_gi_5679.py` dijo «ARMADA COMPLETA»: el oficio (Word y PDF) y los seis
+  trámites. Los seis salieron de `D:\USUARIO CARTERA\Downloads`, escogidos por
+  el nombre del archivo (`HUS0000554729.pdf`…). *Sin comprobar:* que esos PDF
+  sean el trámite de objeción de DGH; desde el chat no se pueden abrir. Se le
+  pidió mirar uno;
+- `dejar_gi_noviembre_v3.py --copiar --solo GI-33-5679-2026 --con-corchetes`
+  copió 8 archivos a `11. NOVIEMBRE\MUTUAL SER\RESPUESTA GLOSA
+  INICIAL\GI-33-5679-2026`, sin problemas, y al volver a leerlos de Z: dijo «YA
+  ESTA COMPLETO EN Z:». Creó la carpeta de la entidad, que no existía en
+  noviembre;
+- el oficio subió con los cuatro datos entre corchetes: lo ordenó él con
+  `--con-corchetes`.
+
+Con esto, de los siete consecutivos hay seis en Z:. Falta el GI-33-5678.
+
 **Para la segunda parte** quedó listo, en el chat, el llenador del control. Se
 probó sobre el `11_NOVIEMBRE.xlsx` real con un mapa de prueba: de 30.228 celdas
 cambian solo las pedidas. Sigue DS-21: no toca el original, deja `_GI.xlsx` y
@@ -252,9 +269,10 @@ ni medio de notificación sin evidencia (G-48).
 - El GI-33-5678: completar el oficio (nombre y cargo de quien firma) y
   copiarlo con `--copiar --solo GI-33-5678-2026`; o copiarlo como está, con
   `--con-corchetes`. Lo decide Yesid.
-- El GI-33-5679 de MUTUAL: que Yesid corra `armar_gi_5679.py` y pegue lo que
-  salga. Después se sube a Z: con la versión 3; el oficio sigue con cuatro
-  datos entre corchetes.
+- El GI-33-5679 de MUTUAL ya está en Z:. Falta que Yesid confirme que los seis
+  PDF de SOPORTES son los trámites de DGH, y completar el oficio: en Z: quedó
+  con cuatro datos entre corchetes y, cuando se complete, el Word y el PDF se
+  cambian allá a mano.
 - En el control de Z:: que Yesid revise las fechas de notificación de los tres
   bloques, ponga el medio que falta y mire los seis renglones de MUTUAL de
   Karen Ortiz que quedaron con «PLATAFORMA».
