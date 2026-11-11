@@ -1943,6 +1943,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   13-10-2026, cobro doble: «Sí, NO LISTO», batería 9c39ebc3)*
   - 11-11-2026, *lo propuso Claude* (P-186): si el escrito no niega nada pero
     tampoco trae la fórmula, se le pide a la IA una vez. No frena.
+  - 11-11-2026, tanda 3 de la batería masiva (*lo aplicó Claude*; no es decisión
+    nueva): el freno no veía tres formas de negar el cobro doble, y tres escritos
+    salieron LISTO (M222, M232 y M291). Ya las ve: «NO SE HA COMPROBADO NINGÚN
+    REGISTRO DE FACTURACIÓN DUPLICADA…», «NO HA SIDO PREVIAMENTE COBRADO EN OTRA
+    FACTURA» y «…YA FUÉ COBRADO… NO SE AJUSTA A LA REALIDAD» (con «FUÉ» con tilde).
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2012,6 +2017,19 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   `bitacora/2026-10-07_0927_…:60-62`; 09-10-2026: «Institucional, como
   referencia» · `bitacora/2026-10-09_1336_…:27`; 13-10-2026, batería 9c39ebc3,
   N16, N17 y N25)*
+  - 11-11-2026, tanda 3 de la batería masiva (*lo aplicó Claude*; no es decisión
+    nueva): faltaba la fila de la base de tarifas, que no mira la vigencia del
+    contrato. Con el contrato 440 terminado, la IA recibía «SIN CONTRATO PACTADO»
+    y a la vez «Valor pactado: $2.651.032 · Contrato: 440-DIGSA-DMBUG-2025», y
+    tres escritos salieron LISTO llamándola pactada (M227, M269 y M300). Ahora,
+    si el motor sabe que ningún contrato de la entidad regía ese día, esa fila se
+    cambia por la tarifa institucional, como referencia, y el auditor recibe un
+    aviso con el contrato, la cifra y qué hacer si el servicio fue anterior (poner
+    el RIPS). Si con solo la fecha de radicación lo facturado supera lo que
+    pactaba ese contrato, el motor recomienda REVISAR y muestra la cuenta en un
+    recuadro («LA TARIFA DEPENDE DE LA FECHA DEL SERVICIO: LO DECIDE EL AUDITOR»):
+    antes la concedía en el papel. Sin ninguna fecha no se tocó (P-71).
+    `bitacora/2026-11-11_1123_tanda-3-de-la-bateria-masiva-y-sus-arreglos.md`
 - **MG-07 · El silencio de la entidad no es aceptación.** Si el escrito dice qué
   pasa cuando la entidad no responde, la frase es: «DE NO HACERLO, SE ACUDIRÁ A
   LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD».
@@ -2114,6 +2132,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     del RIPS. Antes lo afirmaba con la fecha de radicación y este mismo freno
     dejaba el escrito NO LISTO. El freno ve además «APLICADA LA TARIFA… CONFORME
     AL CONTRATO X» y «EL CONTRATO ESTABLECE UN DESCUENTO DE…».
+  - 11-11-2026, tanda 3 (*lo aplicó Claude*; no es decisión nueva): el freno
+    tomaba el «NO.» de «CONTRATO NO. 12076…» por una negación y no veía la
+    afirmación. Dos escritos salieron LISTO (M202 y M224). Ya lee «NO.», «N.º»,
+    «NRO.» y «NÚM.» pegados a un número como «número», y cuenta el «Acta de
+    Negociación Tarifaria» del FOMAG como contrato.
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
 - **MG-13 · Contratos y tarifas, anclados a las carpetas del share.** Yesid
@@ -5201,6 +5224,19 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     servicio se prestó antes de que venciera el contrato, esa frase es falsa y va
     en contra del hospital. *Mientras tanto:* no se tocó. El caso del contrato
     vigente se anotó aparte, en P-185.
+  - 11-11-2026 (lo anotó Claude; tanda 3): volvió a salir en cinco escritos
+    (M239, M253, M258, M295 y M300), y en M273 lo escribió la IA: «EL CONTRATO
+    CSS009-2024 FINALIZÓ SU VIGENCIA EL 03/04/2026, FECHA ANTERIOR A LA
+    PRESTACIÓN AQUÍ FACTURADA». La única fecha era la de radicación. El freno de
+    MG-12 tampoco mira este caso: con el contrato terminado a la fecha de
+    radicación, un escrito que afirma su tarifa no se frena. *Mientras tanto:*
+    no se tocó; desde el 11-11 la IA ya no recibe la tarifa de ese contrato
+    (MG-06), y el auditor recibe el aviso de poner el RIPS.
+  - 11-11-2026 (lo anotó Claude; tanda 3): sin ninguna fecha y con el contrato ya
+    terminado, la IA recibe «NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)» y, al lado,
+    la tarifa del anexo con «Cita SIEMPRE el contrato»; si obedece, MG-12 la deja
+    NO LISTO. No se tocó: en ese caso el Dispensario contesta con su texto fijo,
+    que nombra el anexo del 440 (primer punto de esta pregunta).
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
 
@@ -6316,6 +6352,19 @@ suyas. Lo de abajo está pendiente.
   - No se tocó el otro caso, que es P-71: con el contrato ya terminado a la fecha
     de radicación, el párrafo sigue diciendo «…CUYO PLAZO CORRIÓ HASTA EL…; NO
     EXISTE TARIFA PACTADA APLICABLE AL PERÍODO».
+  - 11-11-2026, tanda 3 (lo anotó Claude): falta la otra mitad, lo que recibe la
+    IA. Con el contrato vigente a la fecha de radicación y sin RIPS, el motor le
+    sigue diciendo «Contrato vigente: X · Tarifa pactada: SOAT −15 %» y, si la
+    base tiene la tarifa del CUPS, «Cita SIEMPRE el contrato». La IA obedece y
+    el freno de MG-12 deja el escrito NO LISTO. En la tanda 3 lo afirmaron los
+    cinco escritos de la IA con contrato vigente (M202, M218, M224, M226 y
+    M290): tres quedaron NO LISTO y dos pasaron porque el freno no los vio (ya
+    los ve). Las facturas de la batería son inventadas y nunca tienen RIPS; en
+    una factura real con el RIPS en el expediente esto no pasa. **La pregunta:**
+    sin el RIPS, ¿el motor deja de darle el contrato a la IA (el escrito sale
+    LISTO, sin contrato ni tarifa, con el aviso de poner el RIPS), o se queda
+    así (NO LISTO hasta que el RIPS esté en el expediente)? *Mientras tanto:*
+    así.
 
   *Mientras tanto:* así. Si Yesid dice que no, se quita el parámetro
   `fecha_cierta` y el motor vuelve a frenarse solo.
@@ -6334,6 +6383,17 @@ suyas. Lo de abajo está pendiente.
     REVISAR y el recuadro «LO DECIDE EL AUDITOR».
   - La pregunta: ¿debe quedar NO LISTO cuando, después de pedirla, la fórmula
     sigue sin aparecer?
+  - 11-11-2026, tanda 3 (lo anotó Claude): de 16 casos de cobro doble o de
+    cantidades, 10 salieron con la fórmula; 9 de ellos, en el segundo intento que
+    pidió el motor. De los 6 sin ella, 2 quedaron NO LISTO porque niegan (M207 y
+    M235) y 4 salieron LISTO con REVISAR (M222, M232, M240 y M291). Tres de esos
+    cuatro
+    negaban el cobro doble y el freno no los veía (ya los ve, MG-01). En M222 la
+    segunda respuesta sí traía la fórmula, pero no nombraba la entidad ni el
+    valor, y el motor se quedó con la primera: cuenta los defectos, y uno es
+    menos que dos. En M240 el escrito dice «SEGÚN NUESTRO REGISTRO CORRESPONDEN A
+    DIEZ SESIONES» sin haber visto ningún registro, y el freno no lo ve. Si la
+    respuesta a esta pregunta es «NO LISTO», los dos casos quedan resueltos.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*

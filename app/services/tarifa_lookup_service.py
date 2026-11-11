@@ -850,6 +850,39 @@ def la_entidad_de_la_glosa(eps: str, texto_glosa: str) -> str:
         return eps
 
 
+def referencia_del_catalogo_oficial(
+    cups: str, *, facturado: float = 0.0, reconocido: float = 0.0
+) -> Optional[dict]:
+    """La `info_tarifa` del catálogo oficial (tarifa propia del HUS o SOAT 2026).
+
+    Es el respaldo cuando el anexo del contrato no sirve para el servicio: no
+    tiene el CUPS (`pre_lookup_tarifa`) o es de un contrato que no regía ese
+    día (`generador.tarifas.sin_la_fila_de_un_contrato_que_no_regia`). No es un
+    valor pactado: el motor lo trata como referencia (MG-06). None si el
+    catálogo tampoco tiene el CUPS.
+    """
+    from app.services.tarifas_oficiales import tarifa_a_banner_dict
+
+    ofic = tarifa_a_banner_dict(cups)
+    if not ofic:
+        return None
+    diff = abs(facturado - ofic["valor_pactado"])
+    accion = "DEFENDER_TOTAL" if diff < max(1.0, ofic["valor_pactado"] * 0.005) else "REVISAR"
+    return {
+        "encontrada": True,
+        "tarifa": ofic,
+        "valor_facturado": facturado,
+        "valor_objetado": 0.0,
+        "valor_reconocido": reconocido,
+        "valor_pactado_calc": ofic["valor_pactado"],
+        "recomendacion": {
+            "accion": accion,
+            "titulo": "Valor oficial conocido",
+            "razon": "",
+        },
+    }
+
+
 def pre_lookup_tarifa(
     db: Session,
     cod_pref: str,
@@ -900,26 +933,11 @@ def pre_lookup_tarifa(
         if info.get("encontrada"):
             return info
         # Fallback al catálogo oficial HUS/SOAT
-        from app.services.tarifas_oficiales import tarifa_a_banner_dict
-
-        ofic = tarifa_a_banner_dict(cups_pre)
-        if not ofic:
-            return None
-        diff = abs(vals_pre.get("facturado", 0.0) - ofic["valor_pactado"])
-        accion = "DEFENDER_TOTAL" if diff < max(1.0, ofic["valor_pactado"] * 0.005) else "REVISAR"
-        return {
-            "encontrada": True,
-            "tarifa": ofic,
-            "valor_facturado": vals_pre.get("facturado", 0.0),
-            "valor_objetado": 0.0,
-            "valor_reconocido": vals_pre.get("reconocido", 0.0),
-            "valor_pactado_calc": ofic["valor_pactado"],
-            "recomendacion": {
-                "accion": accion,
-                "titulo": "Valor oficial conocido",
-                "razon": "",
-            },
-        }
+        return referencia_del_catalogo_oficial(
+            cups_pre,
+            facturado=vals_pre.get("facturado", 0.0),
+            reconocido=vals_pre.get("reconocido", 0.0),
+        )
     except Exception as e:
         import logging
 

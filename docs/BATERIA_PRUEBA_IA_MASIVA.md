@@ -100,6 +100,15 @@ Para eso cada caso trae «lo_que_debe_salir». Con 500 casos no se califican tod
 - donde un chequeo marque fallas en muchos casos, se mira si la falla es de la IA o del
   chequeo, como pasó con B23 el 30-09.
 
+Dos límites que mostró la tanda 3 (11-11-2026):
+- los chequeos `no_niega_duplicidad` y el de las cantidades usan los mismos frenos del
+  motor. Lo que el freno no ve, el Excel tampoco lo marca: un «0 fallas» ahí no quiere
+  decir que ningún escrito niegue;
+- las facturas son inventadas y nunca tienen RIPS. Para el motor ninguna tiene la fecha
+  del servicio (P-45), así que en las glosas de tarifa solo se prueba el camino «sin la
+  fecha»: el contrato vigente con su cuenta, que es lo normal en una factura real con
+  el RIPS en el expediente, no pasa por esta batería.
+
 ## Lo que salió en cada tanda
 
 - **Tanda 1 (M001 a M100, 10-11-2026, código 67d2315d).** Cuatro defectos del motor y uno
@@ -143,3 +152,20 @@ Para eso cada caso trae «lo_que_debe_salir». Con 500 casos no se califican tod
 
   Está en
   `bitacora/2026-11-11_0935_tanda-2-completa-de-la-bateria-masiva-y-sus-arreglos.md`.
+- **Tanda 3 (M201 a M300, 11-11-2026, código b2d617ce): 100 análisis en 35 minutos.**
+  Ninguno vacío. Cuatro chequeos en falla en 4 casos y 5 escritos NO LISTO, ninguno
+  por falsa alarma del motor: los arreglos de la tanda 2 se sostuvieron. Pero el
+  Excel no lo vio todo. Al leer los escritos salieron ocho que quedaron LISTO y no
+  debían, por tres defectos del motor que quedaron arreglados:
+  - la tarifa de un contrato que ya no regía le llegaba a la IA como «pactada», al
+    lado de «SIN CONTRATO PACTADO» (M227, M269 y M300; MG-06);
+  - el freno del cobro doble no veía tres formas de negarlo (M222, M232 y M291;
+    MG-01). El chequeo `no_niega_duplicidad` usa ese mismo freno, y por eso el Excel
+    tampoco los marcó;
+  - el freno del contrato tomaba el «NO.» de «CONTRATO NO. 12076…» por una negación
+    (M202 y M224; MG-12).
+
+  Quedan dos preguntas para Yesid con los datos de esta tanda (P-185 y P-186) y una
+  cosa que la batería no mide: sus facturas son inventadas y nunca tienen RIPS, así
+  que el camino «con la fecha del servicio» de las glosas de tarifa no se prueba.
+  Está en `bitacora/2026-11-11_1123_tanda-3-de-la-bateria-masiva-y-sus-arreglos.md`.

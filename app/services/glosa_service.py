@@ -12755,7 +12755,7 @@ _RE_COBRO_DOBLE_CONCRETO = re.compile(
     # dos veces, con el dato para verificarlo: MG-01. Sin el número ni
     # «ANTERIOR» no cuenta (la «duplicidad» sin datos de MG-01), y tampoco la
     # definición del Manual («ya cobrados dentro de la misma u otra factura»).
-    r"|\b(?:YA\s+(?:FUE\s+|HA\s+SIDO\s+|HAB[IÍ]A\s+SIDO\s+)?(?:COBRAD|FACTURAD)[OA]S?"
+    r"|\b(?:YA\s+(?:FU[EÉ]\s+|HA\s+SIDO\s+|HAB[IÍ]A\s+SIDO\s+)?(?:COBRAD|FACTURAD)[OA]S?"
     r"|(?:COBRAD|FACTURAD)[OA]S?\s+(?:PREVIAMENTE|ANTERIORMENTE))"
     r"\s+EN\s+(?:LA\s+|OTRA\s+|UNA\s+)?FACTURA\b"
     r"(?:\s+(?:N[°ºO]?\.?\s*)?[A-Z]{0,6}[\s-]?\d{4,}|[^.]{0,40}?\bANTERIOR\b)",
@@ -12890,7 +12890,10 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
 _DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+)?DUPLICIDAD"
 _NO_HAY_PRUEBA = (
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+ENCUENTRA|SE\s+EVIDENCIA|SE\s+OBSERVA|SE\s+REGISTRA"
-    r"|SE\s+HA\s+(?:PRESENTADO|APORTADO|ALLEGADO|ADJUNTADO)"
+    r"|SE\s+HA\s+(?:PRESENTADO|APORTADO|ALLEGADO|ADJUNTADO"
+    # 11-11-2026 (tanda 3, M222): «NO SE HA COMPROBADO NINGÚN REGISTRO DE
+    # FACTURACIÓN DUPLICADA EN LA FACTURA… NI EN LA FACTURA…».
+    r"|COMPROBADO|VERIFICADO|CONSTATADO|ENCONTRADO|HALLADO|IDENTIFICADO|DETECTADO|EVIDENCIADO)"
     # 11-11-2026 (tanda 2, M148): «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA
     # DISCREPANCIA», sin sujeto y con «documentación».
     r"|SE\s+(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)[OÓ]"
@@ -12905,7 +12908,10 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"|\bEVENTOS\s+INDEPENDIENTES\b"
     # «NO HA SIDO FACTURADO ANTERIORMENTE EN OTRA FACTURA», «NO HA SIDO REFACTURADO
     # EN OTRA FACTURA» (10-11-2026, M028 y M023).
-    r"|\bNO\s+(?:HA\s+SIDO|FUE|HAB[IÍ]A\s+SIDO)\s+(?:RE)?(?:FACTURAD|COBRAD)[OA]\s+"
+    # 11-11-2026 (tanda 3, M232): «NO HA SIDO PREVIAMENTE COBRADO EN OTRA FACTURA»,
+    # con el adverbio delante del participio; y «FUÉ» con tilde (M291).
+    r"|\bNO\s+(?:HA\s+SIDO|FU[EÉ]|HAB[IÍ]A\s+SIDO)\s+(?:(?:ANTERIORMENTE|PREVIAMENTE)\s+)?"
+    r"(?:RE)?(?:FACTURAD|COBRAD)[OA]\s+"
     r"(?:(?:ANTERIORMENTE|PREVIAMENTE)\s+)?EN\s+(?:LA\s+|OTRA\s+|NINGUNA\s+OTRA\s+|UNA\s+)?FACTURA\b"
     # «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (28-10-2026).
     # La negación va al final del tramo (`niega_al_final`): lo condicionado se
@@ -12916,7 +12922,7 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
     r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS"
     # «…DE QUE EL SERVICIO YA FUE COBRADO EN LA FACTURA…» (10-11-2026, M007 y M087).
-    r"|YA\s+(?:FUE|FUERA|HA\s+SIDO|HAB[IÍ]A\s+SIDO)\s+(?:COBRAD|FACTURAD)[OA])"
+    r"|YA\s+(?:FU[EÉ]|FUERA|HA\s+SIDO|HAB[IÍ]A\s+SIDO)\s+(?:COBRAD|FACTURAD)[OA])"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
     # «LA ENTIDAD DEBE PROPORCIONAR PRUEBAS», «LA EPS NO PROBÓ», «NO HA PRESENTADO».
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
@@ -15213,6 +15219,30 @@ class GlosaService:
         # afirma la vigencia ni la tarifa del contrato (MG-12), igual que sin fecha.
         _fecha_servicio_cierta = _fecha_servicio if _rips_servicio is not None else None
         _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+        # 11-11-2026 (batería masiva, tanda 3: M227, M269 y M300) — LA FILA DEL
+        # ANEXO DE UN CONTRATO QUE NO REGÍA NO ES «LO PACTADO». La base de tarifas
+        # no mira la vigencia, y el motor le decía a la IA «SIN CONTRATO PACTADO»
+        # y a la vez «Valor pactado: $2.651.032 · Contrato: 440-DIGSA-DMBUG-2025».
+        # Va aquí, apenas se sabe la fecha y antes de cualquier uso de
+        # `info_tarifa`: de ahí para abajo todo el análisis ve la tarifa del
+        # catálogo oficial, como referencia (MG-06). El aviso sale más abajo, con
+        # las demás notas para el auditor.
+        _aviso_fila_apartada = ""
+        try:
+            from app.services.generador.tarifas import (
+                sin_la_fila_de_un_contrato_que_no_regia as _sin_fila_que_no_regia,
+            )
+
+            info_tarifa, _aviso_fila_apartada = _sin_fila_que_no_regia(
+                info_tarifa,
+                eps=str(data.eps or ""),
+                fecha_servicio=_fecha_servicio,
+                fecha_cierta=_fecha_servicio_cierta is not None,
+            )
+            if _aviso_fila_apartada:
+                logger.info(f"[TARIFA-DE-CONTRATO-QUE-NO-REGIA] {_aviso_fila_apartada}")
+        except Exception as _e_fila:  # noqa: BLE001 — sin la regla, como antes
+            logger.debug(f"[TARIFA-DE-CONTRATO-QUE-NO-REGIA] no revisada: {_e_fila}")
         # ── La base SOAT de los contratos «SOAT menos X %» (05-10-2026) ──
         # Aprobado por Yesid. La tarifa SOAT 2026 del CUPS se vuelve lo pactado
         # solo si el servicio es de 2026. Si la fecha vino del formulario (la
@@ -15698,6 +15728,8 @@ class GlosaService:
         # los renglones sean de soportes y echen de menos la factura de compra.
         _fijo_compra = None
         _correcciones_previas: list[str] = []
+        if _aviso_fila_apartada:
+            _correcciones_previas.append(_aviso_fila_apartada)
         if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
             try:
                 from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
@@ -23344,6 +23376,40 @@ class GlosaService:
                 )
         except Exception as _e_tr:
             logger.debug(f"[TARIFA-REFERENCIA] aviso no agregado: {_e_tr}")
+
+        # ── El contrato apartado daría un excedente: lo decide el auditor ──
+        # 11-11-2026 (batería masiva, tanda 3, M269 y M300). La tarifa del
+        # contrato que ya había terminado a la fecha de radicación no va al
+        # escrito (arriba, `sin_la_fila_de_un_contrato_que_no_regia`). Pero la
+        # radicación no es la fecha del servicio (P-45): si se prestó mientras
+        # el contrato regía y se facturó más de lo pactado, esa diferencia le da
+        # la razón a la entidad. Con esa fila el motor recomendaba
+        # ACEPTAR_PARCIAL; sin ella no puede recomendar defender el 100 % sin
+        # decirlo. No lo decide ni lo escribe en el papel: REVISAR y las cifras.
+        try:
+            from app.services.generador.tarifas import excedente_con_el_contrato_apartado
+
+            _aviso_excedente = excedente_con_el_contrato_apartado(info_tarifa)
+            if _aviso_excedente and modo_resp == "defender" and not _parcial:
+                from html import escape as html_escape
+
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LA TARIFA DEPENDE DE LA '
+                    "FECHA DEL SERVICIO: LO DECIDE EL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    f"{html_escape(_aviso_excedente)} El motor no recomienda defender el "
+                    "100 %.</p></div>"
+                )
+                logger.info(
+                    f"[TARIFA-DE-CONTRATO-QUE-NO-REGIA] decide el auditor: {_aviso_excedente}"
+                )
+        except Exception as _e_exc:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[TARIFA-DE-CONTRATO-QUE-NO-REGIA] aviso no agregado: {_e_exc}")
 
         # ── La partición por dosis aceptó una parte: la confirma el gestor ──
         # 20-10-2026 (novena revisión en contra). Ver `MARCA_DOSIS_SIN_CONFIRMAR`.
