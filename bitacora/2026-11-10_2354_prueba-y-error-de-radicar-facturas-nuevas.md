@@ -290,7 +290,7 @@ de arriba. El 7 (el rol de consulta) era decisión suya y quedó anotado como RF
      la carpeta que se sube. Los paquetes de antes se siguen leyendo.
 
 **Lo que no se hizo:** decir el envío de cada factura y poner primero las que están
-por pasar los 22 días. No estaban entre los ocho: quedaron como P-183.
+por pasar los 22 días. No estaban entre los ocho: quedaron como P-184.
 
 **Cómo queda la nota (la pone Claude): 8 de 10.** Ya no olvida su propio trabajo
 ni trabaja a ciegas con un informe viejo. Lo que le falta no son errores: es lo que
@@ -327,7 +327,7 @@ falta construir de RF-13.
   - cuánto tarda armar por la red del hospital.
 - **Falta que Yesid confirme** lo que propuso Claude junto a RF-14 (está en
   `docs/DECISIONES_DEL_AUDITOR.md`).
-- **P-183:** el envío de cada factura y las urgentes primero.
+- **P-184:** el envío de cada factura y las urgentes primero.
 - Siguen sin contestar las tres preguntas de los nombres de la evidencia (RF-13) y
   la P-170 (el PDF que solo trae el número de la factura).
 - Lo que falta de RF-13: la lista de lo que exige cada EPS, el robot y el paso 4.
@@ -358,7 +358,7 @@ falta construir de RF-13.
     `/armar/lista?entidad=`.
 - **La pantalla:** `static/v2/v2-radicar-facturas.js`, `static/v2/v2-base.js` (la
   marca `sinConsulta` del menú) y `static/v2/v2.css`.
-- **Documentos:** la guía (2.8 y 3.4) y el registro (RF-14 y P-183).
+- **Documentos:** la guía (2.8 y 3.4) y el registro (RF-14 y P-184).
 - **Pruebas nuevas (99):**
   - `tests/test_services/test_lo_que_salio_en_la_prueba_de_radicar_facturas.py` (39);
   - `tests/test_services/test_lo_que_salio_en_la_prueba_de_radicar_facturas_armar.py`

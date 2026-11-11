@@ -6196,10 +6196,12 @@ suyas. Lo de abajo está pendiente.
   - *Mientras tanto:* al armar el paquete se guardan los dos (el de Y: con
     «__de_Y») y la factura sale REVISAR. El informe no cambia.
   *(04-11-2026 · lo vio Claude al armar la fase 2 · decide Yesid)*
-- **P-183 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
+- **P-184 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
   Salió en la prueba en vivo del 10-11
   (`bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`).
   No estaba entre los ocho arreglos del 11-11 (RF-14), así que no se hizo.
+  (En el commit de los ocho arreglos se llamó P-183: ese número lo había
+  tomado antes el pendiente del servicio facturado en $ 0.)
   *Lo propuso Claude:*
   - que la pantalla y la lista digan de qué envío es cada factura. En Y: y en
     el DGH el trabajo va por envío, y el «OK» se le pone al envío;
