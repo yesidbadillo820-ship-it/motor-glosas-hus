@@ -6650,6 +6650,49 @@ Claude; nada está aprobado.
   no se tocó: el candado mira solo las primeras 80 tarifas cargadas después
   del escrito, de cualquier entidad, así que con un tarifario grande puede
   no avisar.
+- **P-195 · «Configuración»: lo que hay que decidir.** Salió de la prueba
+  de la pantalla en la copia con datos ficticios
+  (`bitacora/2026-11-11_1708_prueba-y-error-de-configuracion.md`, trece
+  puntos). Todo lo de abajo *lo propuso Claude*; no se cambió nada.
+  1. **Las cuentas del equipo vuelven solas.** El motor trae escrita la
+     lista de cuentas del equipo y, cada vez que arranca, crea las que no
+     encuentre: activas, con el rol de la lista y con una clave inicial que
+     se deduce del correo. En la copia se quitaron, se reinició, y volvieron
+     24 (22 de gestor y 2 de administración); con la clave inicial se entró
+     con una de cada rol. Así, la «X» no saca a nadie para siempre, y una
+     cuenta que nunca se usó sigue con esa clave. *Se propone:* que la «X»
+     deje la cuenta inactiva, que el motor no vuelva a crear lo que se
+     quitó a propósito y que la clave inicial sea al azar. *Lo que decide
+     Yesid:* cuáles cuentas se usan hoy; las demás, inactivas.
+  2. **«Borrar todo».** En la copia borró las 7.910 glosas en 0,15 s, sin
+     respaldo. Dejó la mesa de conciliación y los casos del Buzón, y las
+     glosas nuevas volvieron a numerarse desde 1: la glosa 2 nueva mostraba
+     el comentario y la nota privada de la glosa 2 borrada. *Se propone:*
+     sacarlo de la pantalla; si hace falta, que sea una herramienta del PC
+     que primero saque el respaldo.
+  3. **«Rellenar datos antiguos».** Completa de un clic, en todas las
+     glosas, el concepto, el CUPS, el servicio y el código de respuesta,
+     sacándolos del texto. Es un arreglo de una sola vez que sigue a un
+     clic, y deja un solo renglón en el registro de actividad. *Se
+     propone:* sacarlo de la pantalla.
+  4. **«Enviar alertas vencimiento».** Sin correo configurado contesta «Sin
+     glosas críticas». Cuenta con el color que se guardó al cargar la
+     glosa, no con el reloj de Vencimientos (PN-24); dice «menos de 5
+     días»; el enlace del correo no abre; trata de «tú». *Se propone:*
+     arreglarlo con el mismo reloj, o sacarlo si no se usa.
+  5. **¿Se usan?** El «Token de integración» (una llave de hasta dos años,
+     que hoy no deja rastro ni se puede anular desde la pantalla) y el
+     escritorio remoto (RustDesk). Si no, salen.
+  6. **Borrar una cuenta o cambiarle el correo deja sus glosas sin
+     dueño**, y la pantalla no tiene botón para desactivar. *Se propone:*
+     el botón, avisar cuántas glosas tiene esa persona y pedir a quién
+     pasan.
+  7. **Partir la pantalla:** «Mi cuenta» (tema, sonidos, atajos,
+     vacaciones y doble clave, para todos, también el gestor) y «Usuarios»
+     (coordinación y administración).
+  *Mientras tanto:* como está. Para saber cuánto de esto pasa en el PC, la
+  nota trae un comando que solo lee y muestra cuentas, sin nombres ni
+  correos. *(11-11-2026 · prueba y error de «Configuración» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
