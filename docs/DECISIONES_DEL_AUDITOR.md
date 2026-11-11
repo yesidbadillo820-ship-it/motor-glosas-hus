@@ -6217,6 +6217,35 @@ Claude; nada está aprobado.
      comparó con la 948.
 
   *(11-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-188 · «6 · Consultar»: cinco decisiones.** Salieron en la prueba en vivo
+  del 11-11 (`bitacora/2026-11-11_1106_prueba-y-error-de-consultar.md`), que
+  fue solo evaluación: no se cambió nada. Lo de cada una *lo propuso Claude*.
+  1. **¿A dónde va lo que se sube a mano?** «Subir paquete .zip», de
+     Soportes, y «Subir PDF del contrato», de Contratos y tarifas, guardan
+     dentro de la misma carpeta que el motor recorre para el índice de
+     soportes. En el PC es `\\Prime\radicacion_2026`. No se sabe si la
+     cuenta del motor puede escribir ahí. *Se propone:* una carpeta propia
+     del motor, fuera de `\\Prime`, que el índice también lea; o quitar el
+     botón del ZIP. *Mientras tanto:* como está, y no usar esos dos botones.
+  2. **¿Se apaga «Subir PDF del contrato»?** Manda el contrato a la IA sin
+     dar antes la cuenta, y MG-13 dice que eso va después y con la cuenta
+     exacta. *Se propone:* apagarlo hasta la fase de las cláusulas.
+     *Mientras tanto:* sigue ahí, solo para coordinación.
+  3. **¿Hay una malla más nueva que la del 28-07-2026?** La pantalla marca
+     hoy 15 de 25 contratos como vencidos, y ocho de ellos vencieron después
+     de esa fecha. Tiene que ver con P-06, P-31 y P-44. *Se propone:* pedirla
+     a Contratación y, entre tanto, que la pantalla diga de qué fecha es.
+     *Mientras tanto:* la del 28-07, como está.
+  4. **¿Cómo se llama el botón «Normatividad (Res. 2284)»?** Abre el
+     liquidador de tarifas, y la biblioteca de normas va más abajo. *Se
+     propone:* «Tarifas y normas», con dos pestañas. *Mientras tanto:* el
+     nombre de hoy (PN-20).
+  5. **¿El rol de consulta sigue viendo «Contratos y tarifas» y
+     «Soportes»?** Hoy las ve, con avisos de error y botones que no puede
+     usar. *Se propone:* que sí, pero solo lo que se lee. *Mientras tanto:*
+     como está.
+
+  *(11-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
