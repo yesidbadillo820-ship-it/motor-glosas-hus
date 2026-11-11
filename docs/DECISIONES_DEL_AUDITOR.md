@@ -3979,6 +3979,35 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/services/mando_ejecutivo.py`, `app/services/tablero.py`,
   `app/services/informe_ejecutivo.py`, `static/index.html`,
   `static/v2/v2-pantallas.js`)*
+- **PN-32 · Lo que quedó pendiente de «7 · Informes»: se arregla.** Yesid,
+  11-11-2026, con las dos consultas del clic ya corridas en el PC: «bueno
+  arregla y corrige lo pendiente y sigue con el siguiente boton y sigue con
+  el boton de analizar glosa». → *Sin preguntar:* cuando el motor escribe
+  una respuesta, anota la fecha; y cuando un robot trae el comprobante del
+  portal, la glosa queda con su fecha de radicado.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **la fecha del escrito** (P-194): la anotan el contestado automático
+      (texto fijo, glosa gemela e IA) y el texto fijo, lo aplique quien lo
+      aplique (el rescate de las 6 a. m., el lote de texto fijo, el piloto
+      automático). Un letrero («requiere soportes») no lleva fecha. Las que
+      ya estaban contestadas se quedan sin fecha: no se inventa;
+    - **un texto fijo no se desactualiza por tarifas:** el candado de
+      «escrito desactualizado» ya no frena la radicación de una
+      extemporánea o una ratificada porque se carguen tarifas de esa
+      entidad. Las demás respuestas automáticas sí piden re-análisis, como
+      ya pasaba con las hechas en Analizar;
+    - **la fecha de radicado** (P-192, una parte): la pone el motor cuando
+      el robot confirma la radicación con el número del portal, o cuando
+      una persona la verifica. Si alguien la había marcado a mano, vale
+      esa;
+    - **la corrección del clic** (P-193): la herramienta
+      `tools/corregir_clic_auto_balancear.py`. Solo lee, salvo con
+      `--piloto` o `--arreglar`. A qué gestor van las 12 lo dice Yesid, con
+      `--pasar-a`.
+  *(11-11-2026 · chat de ese día · `app/services/auto_responder_service.py`,
+  `app/services/texto_fijo_detector.py`, `app/services/dictamen_stale.py`,
+  `app/services/radicacion_eps.py`,
+  `app/services/correccion_auto_asignar.py`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6538,6 +6567,19 @@ Claude; nada está aprobado.
   robots al subir y que el botón quede para lo que se radica a mano.
   *Mientras tanto:* la cifra «a tiempo» sale vacía en el PC; no se inventa.
   *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
+  → *11-11-2026:* se hizo una parte (PN-32; lo propuso Claude y falta que lo
+  confirme). Cuando el robot de «Radicar respuestas en portales» (COOSALUD,
+  SIMED o MUTUAL) confirma la radicación con el número del portal, o una
+  persona la verifica, la glosa queda con su fecha. *Lo que falta:*
+  1. el envío por factura de MUTUAL («Subir Excel») avisa por factura, no
+     por glosa: ¿una factura «Enviada» con la foto del portal deja
+     radicadas todas sus glosas? *Lo propuso Claude:* sí, cuando quedó
+     enviada completa. *Mientras tanto:* no las marca;
+  2. lo que se sube por fuera de «Radicar respuestas en portales» (otros
+     robots, o a mano en el portal) no le avisa al motor: para eso la
+     fecha sigue saliendo de «Marcar radicada»;
+  3. las 8.019 glosas que ya están en el PC siguen sin fecha: no se
+     inventa.
 - **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC: no hay
   nada que devolver; quedan 12 glosas en cuentas que no son de gestores.**
   Yesid corrió en el PC, el 11-11-2026, las dos consultas de solo lectura
@@ -6575,6 +6617,12 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* no se toca ninguna. *(11-11-2026 · arreglos de «7 ·
   Informes» · decide Yesid)*
+  → *11-11-2026:* Yesid pidió arreglarlo (PN-32). Quedó la herramienta
+  `tools/corregir_clic_auto_balancear.py`, que corre en el PC: sin opciones
+  solo lee; con `--nombres` pone el nombre de la cuenta donde quedó el
+  correo; con `--pasar-a CORREO` pasa las 12 al gestor que él diga. Cada
+  una va primero con `--piloto` (una glosa) y después con `--arreglar`.
+  *Lo que falta:* correrla en el PC, y que diga el gestor de las 12.
 - **P-194 · El contestado automático no guarda la fecha del escrito.**
   Cuando el motor contesta una glosa solo (en lote, al importar), deja el
   escrito y el estado RESPONDIDA, pero no anota cuándo lo generó ni deja
@@ -6590,6 +6638,18 @@ Claude; nada está aprobado.
   tocó: hay que hacerlo con cuidado y con la batería completa. Las que ya
   están contestadas se quedan sin fecha: no se inventa. *Mientras tanto:*
   como está. *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
+  → *11-11-2026:* Yesid pidió arreglarlo y se hizo (PN-32). La fecha la
+  anotan los tres caminos del contestado automático y el texto fijo, lo
+  aplique quien lo aplique (también el rescate de las 6 a. m.). Volver a
+  importar una hoja decide igual que antes. Al revisarlo salió que esa
+  fecha también la usa el candado que frena la radicación cuando se cargan
+  tarifas: se le quitó el falso aviso de los textos fijos (extemporánea y
+  ratificada), que no citan tarifas. *Lo que queda por decidir:* si ese
+  candado debe frenar todas las respuestas de la entidad o solo las que
+  hablan de tarifas (hoy: todas, menos los textos fijos). Y un defecto que
+  no se tocó: el candado mira solo las primeras 80 tarifas cargadas después
+  del escrito, de cualquier entidad, así que con un tarifario grande puede
+  no avisar.
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

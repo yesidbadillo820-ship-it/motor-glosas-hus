@@ -281,3 +281,83 @@ class TestTerceroNombre:
         glosa.tercero_nombre = "DISPENSARIO MEDICO BUCARAMANGA"
         db = _StubDB([_tarifa("DISPENSARIO MEDICO DMBUG")])
         assert motivo_stale(glosa, db) is not None
+
+
+class TestPorFecha:
+    """El candado por fecha: tarifas de la entidad cargadas después del escrito.
+
+    11-11-2026 (P-194). Desde ese día el contestado automático también anota la
+    fecha del escrito, así que este candado alcanza a muchas más glosas. Antes
+    de eso se le quitó un falso aviso: un texto fijo (extemporánea o ratificada)
+    no cita ninguna tarifa, y cargar un tarifario no lo desactualiza. Sin esta
+    salvedad, cada cargue de tarifas habría frenado la radicación de todas las
+    extemporáneas y ratificadas de esa entidad."""
+
+    ANTES = datetime(2026, 4, 1, tzinfo=timezone.utc)
+
+    def test_tarifas_cargadas_despues_del_escrito_lo_dejan_desactualizado(self):
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA LA GLOSA: LA TARIFA COBRADA ES LA PACTADA.",
+            generado=self.ANTES,
+            codigo_glosa="TA0201",
+        )
+        msg = motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")]))
+        assert msg is not None and "tarifas nuevas cargadas el 28/04/2026" in msg
+
+    def test_sin_tarifas_nuevas_el_escrito_sigue_vigente(self):
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA LA GLOSA: LA TARIFA COBRADA ES LA PACTADA.",
+            generado=self.ANTES,
+            codigo_glosa="TA0201",
+        )
+        assert motivo_stale(glosa, _StubDB([])) is None
+
+    def test_tarifas_de_otra_entidad_no_lo_tocan(self):
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA LA GLOSA: LA TARIFA COBRADA ES LA PACTADA.",
+            generado=self.ANTES,
+        )
+        assert motivo_stale(glosa, _StubDB([_tarifa("OTRA ENTIDAD DISTINTA")])) is None
+
+    def test_sin_fecha_no_se_revisa_por_fecha(self):
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA LA GLOSA: LA TARIFA COBRADA ES LA PACTADA.",
+            generado=None,
+        )
+        assert motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")])) is None
+
+    def test_el_texto_fijo_de_una_extemporanea_no_se_desactualiza_por_tarifas(self):
+        glosa = _glosa(
+            dictamen=(
+                "ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA. AL HABERSE SUPERADO EL "
+                "PLAZO LEGAL DE 20 DÍAS HÁBILES, OPERA LA ACEPTACIÓN TÁCITA."
+            ),
+            generado=self.ANTES,
+            dias_radicacion_dgh=27,
+        )
+        assert motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")])) is None
+
+    def test_el_texto_fijo_de_una_ratificada_no_se_desactualiza_por_tarifas(self):
+        glosa = _glosa(
+            dictamen=(
+                "ESE HUS NO ACEPTA GLOSA RATIFICADA; SE MANTIENE LA RESPUESTA "
+                "DADA EN TRÁMITE DE LA GLOSA INICIAL."
+            ),
+            generado=self.ANTES,
+            etapa="RATIFICACION",
+        )
+        assert motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")])) is None
+
+    def test_el_texto_fijo_que_niega_el_contrato_si_se_revisa(self):
+        # La salvedad es solo para el candado por fecha. Si el escrito dice que
+        # no hay contrato y sí lo hay, sigue avisando (regla del texto).
+        glosa = _glosa(
+            dictamen=(
+                "ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA. ADEMÁS, NO EXISTE "
+                "CONTRATO PACTADO ENTRE LAS PARTES."
+            ),
+            generado=self.ANTES,
+            dias_radicacion_dgh=27,
+        )
+        msg = motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")]))
+        assert msg is not None and "NO existe contrato" in msg

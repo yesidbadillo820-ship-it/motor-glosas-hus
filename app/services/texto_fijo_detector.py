@@ -248,6 +248,14 @@ def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
 
         glosa.dictamen = clase["dictamen_html"]
         glosa.modelo_ia = clase["modelo_ia"]
+        # 11-11-2026 (P-194): la fecha del escrito. Aquí se escribía el texto
+        # fijo sin ella, y lo que va por esa fecha (Inicio, la ficha) no lo
+        # veía. Un texto fijo no se desactualiza por tarifas: eso lo cuida
+        # `dictamen_stale.motivo_stale`.
+        try:
+            glosa.dictamen_generado_en = datetime.now(_tz.utc)
+        except Exception:
+            pass
         # Ronda 38: grabar también codigo_respuesta para el export DGH.
         # RE9901 = no acepta ratificación; RE9501 = rechaza por extemporaneidad.
         try:

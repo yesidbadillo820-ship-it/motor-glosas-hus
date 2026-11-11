@@ -464,6 +464,13 @@ def confirmar_radicada(
         glosa.nota_workflow = (
             f"Radicada en el portal de {fila.eps or 'la EPS'} · radicado {fila.radicado_numero}"
         )[:500]
+        # 11-11-2026 (P-192): la fecha de radicado de la glosa. Solo la ponía
+        # el botón «Marcar radicada»; en el PC, de 8.019 glosas ninguna la
+        # tenía, y por eso Gestión no podía decir cuántas se contestaron a
+        # tiempo. Aquí el motor ya tiene la evidencia del portal. Si alguien
+        # la había marcado a mano, vale esa fecha: no se pisa.
+        if getattr(glosa, "radicado_en", None) is None:
+            glosa.radicado_en = fila.radicado_en
     db.commit()
     logger.info(
         f"[RADICACION] glosa={fila.glosa_id} RADICADA en {fila.portal} "

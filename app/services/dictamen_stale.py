@@ -224,7 +224,14 @@ def motivo_stale(glosa, db) -> Optional[str]:
             )
 
     # 3) Timestamp-based: tarifas para la EPS cargadas después del dictamen.
-    if generado:
+    #    11-11-2026 (P-194): un texto fijo (extemporánea o ratificada) no cita
+    #    ninguna tarifa, así que cargar un tarifario no lo desactualiza. Hasta
+    #    ese día casi no se notaba, porque el contestado automático no anotaba
+    #    la fecha del escrito; desde que la anota, sin esta salvedad cada
+    #    cargue de tarifas habría frenado la radicación de todas las
+    #    extemporáneas y ratificadas de esa entidad.
+    es_texto_fijo = _CANONICA_EXTEMPORANEA in texto or _CANONICA_RATIFICADA in texto
+    if generado and not es_texto_fijo:
         from app.models.db import TarifaContratadaRecord
 
         candidatos = (
