@@ -164,6 +164,16 @@ DGH. Es para esta factura, no una regla general.
   `ad*.xml`, ni validación. Los controles del comando la frenaron y no se armó
   nada. Cuando se llene, se repiten los pasos 2 a 4. Si los RIPS llegan y no
   la validan, hay que pedírselo a SISTEMAS.
+- **Por qué está así:** la carpeta solo trae
+  `Copianc09000060370002600337493.xml` y `nc09000060370002600337493.xml.txt`
+  (16:22). El `.txt` dice: «Error validando Factura en la DIAN: The client
+  certificate is not provided. Specify a client certificate in
+  ClientCredentials.»
+  - El envío a la DIAN falló porque el sistema de facturación no presentó el
+    certificado digital. Es de SISTEMAS / Facturación, no de Cartera.
+  - Se le redactó a Yesid el correo, y se le dio un comando que busca en
+    202611 otras notas con el mismo error, por si el certificado se cayó para
+    todas.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
 - El resultado de la subida masiva y de la segunda pasada (DS-16).
