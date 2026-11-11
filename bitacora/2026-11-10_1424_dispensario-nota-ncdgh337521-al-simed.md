@@ -42,10 +42,15 @@ reparo; lo dice el piloto.
   DS-23 y se le dio el comando que la renombra a `NCDGH337521\` con
   `NC_/XML_/CUV_NCDGH337521_HUS486731`.
 
+**Cargada.** El reporte `reporte_carga_simed_337521.csv` dice
+**NCDGH337521 · HUS486731 · OK**: quedó en «Facturas Conciliadas» con el
+número completo, y el PDF del share no tuvo reparos. Con eso, del acta 910
+van 5 de 6 notas. Falta la 337442 (HUS523897): el 09-11 dio TIMEOUT, y
+antes había quedado RECHAZADA con `337442` escrito en la fila 1.
+
 #### PENDIENTE
 
-- El resultado del robot en «Facturas Conciliadas».
-- **Lo de la plata, que decide Yesid.** Lo más probable, sin comprobar, es
+- **(Ya cargada; queda como nota.)** Lo de la plata, que decidió Yesid al pedir subirla. Lo más probable, sin comprobar, es
   que la 337521 reemplace a la 306287, que nunca tuvo RIPS ni CUV. Pero si la
   306287 sí quedó cargada en el SIMED con el trámite 165334, serían dos notas
   por los mismos $227.055. Pidió subirla, y se le avisó en una línea.

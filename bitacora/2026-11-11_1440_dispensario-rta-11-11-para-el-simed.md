@@ -156,9 +156,19 @@ DGH. Es para esta factura, no una regla general.
     está OK, la factura es la HUS569782 y el valor es $1.279.443;
   - cargarla con `--pantalla rta-glosa`.
 
+**Confirmado con los pantallazos: 34 de 35 (11-11, tarde).**
+- Cada factura tiene su pantallazo de cierre en `EVIDENCIA`, menos la
+  HUS0000569782, que espera su nota.
+- Ojo: el de la HUS0000568589 es `_sin_dialogo`: el portal no mostró el
+  cartel. Pero la corrida siguiente dijo que ya no estaba en pendientes, así
+  que sí quedó enviada.
+- `EVIDENCIAS_DISPENSARIO_RTA_11112026.pdf`: 34 hojas, en el orden del
+  reporte, hecho con `tools/evidencias_a_pdf.py`. Va sin carátula porque falta
+  el GI (DS-20).
+
 #### PENDIENTE
 
-- Confirmar con los pantallazos que van 34 de 35.
+- El GI del lote, para rehacer el PDF con carátula y pie (DS-21).
 - El cargue de la nota NCDGH337493. La carpeta ya existe en
   `202611\FACTURAS_NOTA\NCDGH337493`, pero el 11-11 no tenía RIPS, ni XML
   `ad*.xml`, ni validación. Los controles del comando la frenaron y no se armó
