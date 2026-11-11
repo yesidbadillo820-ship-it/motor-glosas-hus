@@ -362,13 +362,35 @@ el texto que ya se usó en VCO.
   - señala los de antes del 09-11;
   - corre `tools/buscar_gi_facturas.py` con las SIN EVIDENCIA.
 
+- **Revisión del control en el PC.**
+  - Los 806 pantallazos son del 11-11. Ninguno es de antes del 09-11, ni de
+    otras fechas, ni tiene observación.
+  - O sea que la ronda del 09-11 no se corrió en VCO: todo el paquete se
+    contestó el 11-11, con la planilla nueva.
+  - **HUS559276: SIN RASTRO.** No tiene pantallazo ni aparece en ningún
+    reporte. Era el piloto del 09-11, y no quedó en ninguna lista del 11-11,
+    porque el piloto de ese día fue la HUS567341.
+    - Error de la entrega del 11-11, que dio por hecho que el piloto del
+      09-11 ya se había corrido.
+    - Tiene 2 glosas por $297.510, las dos con RE9502, y venció el 10-11.
+    - Se le dio el comando para correrla sola (CO-15).
+  - **HUS570220: ERROR en la LISTA 3.** El bot dijo «El dropdown no ofrece el
+    código RE9502».
+    - Es 1 glosa TA2901, de $41.500, que vence el 11-11.
+    - Es como la HUS555848 del 15-09 (P-09): no se escoge otro código. Se
+      corre sola con `--log`, para ver qué códigos ofrece el portal, y decide
+      Yesid.
+- **Lección:** cuando se cambia de planilla, el piloto viejo va en las listas
+  nuevas si no consta que se corrió. Lo que lo prueba es el reporte o el
+  pantallazo.
+
 #### PENDIENTE
 
-- Que Yesid corra el bloque de revisión del control y suba la salida:
-  - qué les pasó a las 2 SIN EVIDENCIA (CO-14);
-  - que ningún pantallazo sea de antes del 09-11.
-
-  Con eso queda cerrado el GI-33-5701-2026.
+- HUS559276: que Yesid la corra sola en VCO y suba la salida.
+- HUS570220: correrla sola con `--log` y ver los códigos que ofrece el
+  portal. Con eso Yesid decide qué código lleva (P-09). Vence el 11-11.
+- Cuando cierren las dos, volver a correr el bot del GI-33-5701-2026, para
+  que entren a SOPORTES y al PDF. Debe dar 808 con evidencia.
 - La copia en Z: (P-12): falta la ruta del mes.
 - **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
   y qué se hace con el MASIVO del LOTE 03.

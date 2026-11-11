@@ -4388,6 +4388,11 @@ aquí y pasa a su frente.
   (TA2901), que quedó En Pausa. *Mientras tanto:* no escoger otro código; reportar
   la factura y los códigos que sí ofrece el portal. *(15-09-2026 ·
   `BITACORA.md:24645-24649` · decide Yesid)*
+  - *11-11-2026:* pasó también con RE9502, en la HUS570220. Es 1 glosa TA2901,
+    de $41.500, extemporánea, y vence el 11-11. El reporte dice «El dropdown no
+    ofrece el código RE9502». Los códigos que sí ofrece salen en la consola y
+    en el `--log` del bot, no en el reporte.
+    *(`bitacora/2026-11-09_1431_coosalud-paquete-…`)*
 - **P-10 · La calidad en el MASIVO cuando las médicas no han contestado.** El
   18-09 escogió «Armar YA un MASIVO de calidad TOTAL, AJUSTADO A LO QUE DICE LA
   GLOSA Y DARLES UNA RESPUESTA COHERENTE NOSOTROS». En el MASIVO del 22-09
