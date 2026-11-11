@@ -246,23 +246,63 @@ sin código porque los contesta auditoría médica. Así el Ing. sabe que el
 blanco es a propósito. Las 7 mixtas del 22-09 quedaron en DGH con el texto de
 tarifas, y no se sabe por qué (P-10).
 
+**La calidad y la cuenta hasta la recepción (11-11).** Yesid pidió los números
+de las facturas con calidad a tiempo, y se le mandaron en una tabla y en un
+Excel de 69 renglones. Después mandó 72 facturas: las 69 y las 3 extemporáneas
+que también tienen calidad. Sobre ellas dijo: «estas que le voy a enviar son
+extemporáneas por ende todas llevan respuestas extemporaneas».
+
+Mientras se armaba eso, escribió: «las unicas que no son extemporaneas son :
+HUS0000569947 HUS0000569953 HUS0000569722 HUS0000570102 / esas de calidad todas
+eran extemporaneas?».
+- Esas 4 son justo las únicas que no pasan de 20 días hábiles contando desde la
+  radicación de la BD hasta la recepción del paquete, el 09-11. Las 4 se
+  radicaron el 08-10 y dan 20 días.
+- Con esa cuenta, la calidad sí es toda extemporánea: las 69 dan de 23 a 25
+  días. Hasta la fecha de cada glosa daban de 10 a 17, y por eso habían salido
+  a tiempo.
+- Quedó en CO-04 y en P-172.
+
+Se rehízo todo con la hoja de radicación más una columna FECHA RECEPCION =
+09-11 en 799 facturas. Las 9 de antes se dejaron sin ella, para que conserven
+el texto que ya se usó en VCO.
+- **Planilla de VCO** `RESPUESTAS GLOSAS COOSALUD 11-11-2026.xlsx`:
+  - 36.628 glosas con RE9502 y 104 con RE9901 (las 4);
+  - cuadra glosa por glosa con el portal;
+  - el lector del bot no deja nada para las médicas;
+  - las 9 de antes quedaron idénticas.
+- **MASIVO** `MASIVO COOSALUD 11112026 LOTE 01/02/03.xlsx` (400, 400 y 8
+  facturas):
+  - 30.398 ítems con RE9502 y 85 con RE9901;
+  - ninguno en blanco;
+  - fecha 11/11/2026.
+
+  Se cuadró aparte contra el export y la planilla, con 0 errores.
+- Los OBJECIONES no cambian: salieron idénticos.
+- Se entregó `ENTREGA COOSALUD 11-11-2026 - 804 EXTEMPORANEAS.zip`, con:
+  - el correo de CO-30;
+  - la hoja de radicación con la recepción;
+  - el LEEME, con el piloto de VCO (HUS567341, solo calidad) y las 4
+    ventanas, para lo que siga pendiente.
+- Los MASIVO del 10-11 ya no se mandan.
+- Antes de esa última aclaración se había armado un MASIVO solo con las 72 y
+  otro con las 736 restantes. No se entregaron.
+
 #### PENDIENTE
 
-- Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
-  los reportes y cuente los pantallazos (CO-14).
-- Que las médicas contesten la calidad: 251 glosas en VCO y 255 conceptos CL
-  en DGH, de 69 facturas. Después, una segunda pasada con sus textos.
-- **P-172:** si «Fecha de cada glosa» vale siempre, y qué se hace con el
-  MASIVO del LOTE 03, que contó hasta el 09-10.
-- Que Yesid le mande al Ing. Nelson los 3 MASIVO con el correo.
+- Que Yesid corra en VCO lo que siga pendiente con la planilla del 11-11:
+  primero el piloto, después las 4 ventanas. Y que suba los reportes y cuente
+  los pantallazos (CO-14).
+- Que le mande al Ing. Nelson los 3 MASIVO del 11-11 con el correo. Si ya
+  había mandado los del 10-11, que le avise que estos los reemplazan.
+- **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
+  y qué se hace con el MASIVO del LOTE 03.
 
 #### LO QUE SIGUE
 
 - Si el Ing. devuelve errores del MASIVO: el archivo de errores, y el lote
   COMPLETO otra vez. Si hay que cambiar la FECHA DE CARGUE, se rehace
   completo.
-- Cuando contesten las médicas: la respuesta de los 255 conceptos CL, por su
-  Oid (están en el REVISAR del MASIVO).
 
 #### CHANGELOG
 
