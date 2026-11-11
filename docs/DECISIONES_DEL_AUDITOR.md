@@ -6393,10 +6393,11 @@ Claude; nada está aprobado.
      entrega a la IA. ¿Se corrige en las normas del motor? Cambia lo que
      recibe la IA: va en un cambio aparte, con la batería. *Mientras tanto:*
      como está.
-- **P-190 · «7 · Informes»: siete decisiones.** Salieron en la prueba en vivo
-  del 11-11 (`bitacora/2026-11-11_1309_prueba-y-error-de-informes.md`), con
-  datos ficticios. Lo de cada una *lo propuso Claude*. **No se tocó nada:** es
-  la evaluación. *(11-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-190 · «7 · Informes»: siete decisiones y una duda.** Salieron en la
+  prueba en vivo del 11-11
+  (`bitacora/2026-11-11_1309_prueba-y-error-de-informes.md`), con datos
+  ficticios. Lo de cada una *lo propuso Claude*. **No se tocó nada:** es la
+  evaluación. *(11-11-2026 · prueba y error del menú · decide Yesid)*
   1. **¿Se apaga «Export ERP», del Tablero?** Baja asientos contables (cuentas
      138505 y 419500) que ponen como recuperado todo lo glosado que no se ha
      aceptado, también lo pendiente. En la prueba llevó a «recuperación»
@@ -6430,6 +6431,11 @@ Claude; nada está aprobado.
   7. **¿El uso de la IA se queda en el Mando y en el Tablero, o pasa a
      Diagnóstico?** Son los costos por gestor y las «Métricas de IA», en
      dólares y en términos técnicos. *Mientras tanto:* como están.
+  8. **La duda: ¿el «Formato DGH» lleva 25 o 26 columnas?** La tarjeta de
+     Gestión y el motor dicen «26 columnas», y el archivo que baja trae 25
+     (`app/services/exportar_dgh.py` enumera 25). No es el archivo de
+     OBJECIONES, que tiene 16. Se resuelve comparándolo con un archivo de DGH.
+     *Mientras tanto:* baja las 25.
 
   *Lo que no se pregunta, porque ya está decidido:* que el Mando cuente las
   vencidas y las críticas con la regla única de Vencimientos (PN-22, PN-23 y

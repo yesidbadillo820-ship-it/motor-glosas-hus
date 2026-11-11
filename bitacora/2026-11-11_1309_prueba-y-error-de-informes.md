@@ -8,7 +8,7 @@ nada del motor.**
 
 **Cómo se probó, y su límite.**
 - En la copia de prueba, como gestor, coordinación, administración y usuario de solo
-  consulta. Por las rutas del motor (unas 90 llamadas) y en el navegador.
+  consulta. Por las rutas del motor (más de cien llamadas) y en el navegador.
 - Con datos **ficticios**: las 7.910 glosas inventadas de la copia. Para que los
   informes tuvieran qué contar se les pusieron desenlaces también inventados:
   - repartidas en once meses, con ocho gestores ficticios;
@@ -91,7 +91,7 @@ están hoy, dicen cifras que no son.**
   lo glosado. El Tablero y el informe ejecutivo dividen «lo no aceptado» entre lo
   glosado.
 - Lo mismo pasa con las pendientes: el Mando dice 560, el Tablero 3.211 y Gestión
-  («Sin contestar») 3.902. La cuenta aparte da 3.902.
+  («Sin contestar») 3.903. La cuenta aparte da 3.903.
 - Y con las vencidas: la tarjeta del Mando dice 188; la tabla «Carga por auditor» del
   mismo Mando suma 4.913; «Glosas contra el reloj», que es la cuenta de Vencimientos,
   dice 3.590.
@@ -243,9 +243,23 @@ están hoy, dicen cifras que no son.**
      se escribieron.
    - Al pie dice «Fuente: GET /informes/gestion», y en el Excel las fechas van como
      «2026-01-01».
+   - **Al imprimir no salen los filtros.** El papel trae el período, pero no dice de
+     qué entidad, gestor, causal o estado es. Y salen impresas las tarjetas de «Otros
+     informes para bajar», con sus botones.
+   - **«Otros informes para bajar»** (las seis tarjetas):
+     - al de solo consulta, «Informe de la pre-auditoría» y «Lo radicado en Y:» le
+       contestan «Se requiere rol AUDITOR o superior». Las otras cuatro sí le bajan;
+     - «Excel radicable de las glosas» y «Formato DGH» le bajan a cualquier rol las
+       glosas de todo el hospital, también al gestor;
+     - **«Formato DGH (26 columnas)» trae 25.** El motor mismo dice «26» y enumera 25.
+       **Lo que no sé:** si sobra el «26» o falta una columna. Se sabe comparándolo
+       con un archivo de DGH;
+     - sin informe armado, «Lo radicado en Y:» contesta «Use «Generar informe»», un
+       botón que no está en esta pantalla.
    - *Arreglo:* el Excel con todas las entidades; el filtro con todos los gestores; un
      solo renglón por persona; las fechas volteadas a la vista; el pie y las fechas en
-     claro.
+     claro; los filtros en lo impreso, sin las tarjetas de abajo; y a cada rol solo las
+     tarjetas que puede bajar.
 
 10. **Quién ve qué no es igual en las tres.**
     - En Gestión el gestor ve solo lo suyo. Pero el botón «Abrir el informe ejecutivo»,
@@ -305,6 +319,8 @@ están hoy, dicen cifras que no son.**
       la hora en hora universal, el correo de quien lo sacó y un «Página» sin número.
     - **En oscuro,** el bloque «Plata recuperada» del Tablero no se puede leer: letra
       clara sobre fondo blanco.
+    - **«Imprimir», del Mando,** saca solo lo que cabe en la primera pantalla: lo de
+      abajo sale cortado. Al pie dice «Generado el —», sin la fecha.
     - **Para coordinación, cada pantalla de siempre** que abre (Historial, Analizar…)
       le pide al motor ocho consultas del Mando que no tienen que ver.
     - **«Glosas contra el reloj»** baja la lista completa de glosas (1,4 megas con
@@ -368,13 +384,16 @@ if ($e.Count) { $u = $e[-1].Line; $u.Substring(0, [Math]::Min(220, $u.Length)) }
 
 - **Los doce puntos.** No se tocó nada: es la evaluación. Yesid dice cuáles se arreglan.
 - **P-190** (registro de decisiones): «Export ERP», «Auto-balancear», qué es
-  «recuperado», el informe ejecutivo, las anuladas, el Tablero y dónde va el uso de la
-  IA.
+  «recuperado», el informe ejecutivo, las anuladas, el Tablero, dónde va el uso de la
+  IA y si el «Formato DGH» lleva 25 o 26 columnas.
 - **Probar en el PC con glosas de verdad** (mandamiento 12): los dos comandos de arriba.
   Con su salida se sabe cuánto de los puntos 2, 4 y 5 está pasando allá.
 - **Los diez de Consultar** (PR #1134) ya están fusionados. Faltan las tres pruebas en
   el PC que dice su nota: subir un ZIP de soportes y ver dónde queda, buscar una
   factura real en «Soportes» y abrir la malla.
+  - Ese mismo día entraron a `motor-glosas` otros dos PR (#1132 y #1133). Después de
+    la fusión se corrió la batería local sobre las tres cosas juntas: **VERDE**, 26.966
+    pruebas pasaron, 55 se saltaron y ninguna falló.
 
 #### LO QUE SIGUE
 
