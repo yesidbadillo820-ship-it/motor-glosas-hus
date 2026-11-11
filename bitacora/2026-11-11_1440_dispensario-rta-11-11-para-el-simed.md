@@ -40,14 +40,33 @@ en el repositorio, porque trae datos reales.
   largo tiene 921 caracteres.
 - `LEEME.txt`, con los comandos.
 
+**Lo que salió en el PC (11-11, 14:44).**
+- **SOPORTES.zip** trae 35 PDF sueltos, uno por factura
+  (`HUS<n> - RTA.pdf`), que suman 786 MB. El robot los encuentra con
+  `--soportes-glosa`, porque busca cualquier PDF que tenga el número de la
+  factura. No hace falta renombrar ni armar índice.
+- **Por el tamaño se ve qué trae cada PDF.** Muy probable, sin comprobar:
+  - 25 pesan unos 32 MB: la respuesta más la Resolución 054 de 2026;
+  - las que también citan la 288 de 2025 pesan 3,6 MB más;
+  - la de la 100 de 2026 pesa 1,3 MB.
+- **3 facturas no traerían la resolución que prometen:** la HUS0000567603,
+  la HUS0000567742 y la HUS0000568592. Su texto dice «SE ANEXA COPIA DE LA
+  RESOLUCIÓN» (la 054) y su PDF pesa 0,1 MB. Si van así o se completan, lo
+  decide Yesid.
+- **Lo que se va a subir:** el robot adjunta el PDF de la factura en cada
+  una de sus objeciones, así que son unos **1.450 MB**. El piloto con la
+  HUS0000567727, que lleva un PDF de 32 MB, dice si el SIMED acepta un
+  archivo de ese tamaño y cuánto se demora.
+- **La nota de la HUS0000569782 no existe todavía:** SIN_NOTA_EN_SHARE en
+  202611 (97 carpetas) y en 202610 (1.415 carpetas). Hay que pedirla, por
+  $1.279.443 (trámite 196202 del 05-11).
+
 #### PENDIENTE
 
-- **El listado de SOPORTES.zip.** El comando solo lee. De lo que traiga
-  depende cómo se adjuntan los soportes: `--soportes-glosa`, si trae un
-  `HUS<n>.pdf` por factura, o `--indice`, si trae una carpeta por factura.
-- **La nota de la HUS0000569782.** Se le dio el comando de
-  `verificar_cuv_notas.py` que la busca en 202611 y 202610. Si no está, hay
-  que pedirla.
+- El piloto (HUS0000567727) con el PDF de 32 MB.
+- Las 3 facturas cuyo PDF no traería la resolución: decide Yesid.
+- **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
+  que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
 - El piloto con la HUS0000567727 (1 objeción, $1.700), después `--todas` y la
   segunda pasada (DS-16).
 - El GI del lote (DS-20) y la clave del SIMED (DS-17).
