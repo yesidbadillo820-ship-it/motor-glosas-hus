@@ -1897,6 +1897,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
       mantiene la respuesta de la inicial y pide la conciliación.
   *(03-11-2026 · chat de ese día ·
   `bitacora/2026-11-03_1431_respuestas-del-03-11-chicamocha-sanitas-uis-y-famisanar.md`)*
+  - *11-11-2026 (Yesid, chat):* dio la ruta donde quedan las respuestas que ya
+    tienen GI: «todo eso se le hizo gi y demas y necesito dejarlas en la ruta»
+    `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026\RESPUESTA GLOSAS (GI-GR-DEV)\11. NOVIEMBRE\<ENTIDAD>`.
+    Y el control del mes (`11_NOVIEMBRE.xlsx`) se llena «colocandole este gi a
+    las facturas que correspondan solo con las mias no mas no de los otros
+    gestores». → *Sin preguntar:* la carpeta de cada consecutivo va ahí, dentro
+    de su entidad, y en el control solo se tocan las facturas de sus
+    consecutivos.
+    - *Lo aplicó Claude, falta que lo confirme:* en los demás meses la ruta es
+      la misma, con la carpeta del mes de la respuesta. Si la entidad no tiene
+      carpeta ese mes, se propone crearla con el nombre del mes anterior. La
+      subcarpeta «RESPUESTA GLOSA INICIAL» o «GLOSA RESPUESTA RATIFICADA» se usa
+      solo si esa entidad ya la usa. En Z: solo se agrega: no se reemplaza ni se
+      borra. El control compartido no se reemplaza: se le entrega la copia
+      llena y él pasa las celdas (como en DS-21).
+    *(`bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
   04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
   renglones, 22 facturas, $87.466.639) con 62 SLNSERPRO vacíos, y el export de
