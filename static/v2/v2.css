@@ -1027,7 +1027,14 @@ body.dark { --inf-serie-1: #3b82f6; }
 .inf-como dd { margin: 0; color: var(--text2); }
 @media (max-width: 1100px) { .inf-medio { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .inf-como dl { grid-template-columns: minmax(0, 1fr); } }
-@media print { .inf-filtros, .inf-tabla-vista { display: none !important; } }
+/* 11-11-2026: lo impreso dice de qué es (los filtros no se imprimen) y no
+   trae las tarjetas de «Otros informes» ni el informe ejecutivo. */
+.inf-impreso { display: none; }
+.inf-anuladas { margin: -4px 0 14px; }
+@media print {
+  .inf-filtros, .inf-tabla-vista, .inf-no-imprimir { display: none !important; }
+  .inf-impreso { display: block; font-weight: 600; margin: 0 0 12px; }
+}
 
 /* ── Con tema de temporada, la barra de arriba es de noche: letra clara ─ */
 html[data-skin] #app > header {

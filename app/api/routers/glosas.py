@@ -1931,129 +1931,21 @@ def semaforo(
 # ─── Sprint #7 — Dashboard plata recuperada ─────────────────────────────
 @router.get("/dashboard-plata-recuperada")
 def dashboard_plata_recuperada(
-    desde: Optional[str] = None,
-    hasta: Optional[str] = None,
+    desde: Optional[date] = Query(None, description="AAAA-MM-DD"),
+    hasta: Optional[date] = Query(None, description="AAAA-MM-DD"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """Resumen de plata facturada vs aceptada vs recuperada.
+    """«Plata recuperada» del Tablero: cuánto se glosó, cuánto levantaron las
+    entidades y cuánto aceptó el hospital; por entidad, por código y por mes.
 
-    Agrupa por EPS, código y mes. Útil para mostrar a gerencia
-    cuánto plata el motor le ha hecho recuperar al hospital.
-    Filtros opcionales: ?desde=YYYY-MM-DD&hasta=YYYY-MM-DD.
-    """
+    11-11-2026: la cuenta está en `app/services/tablero.py`, con las reglas de
+    la pantalla Gestión (sin duplicadas ocultas ni anuladas, por la fecha de
+    llegada, y la efectividad en pesos). Antes traía todas las glosas enteras
+    a la memoria para sumar seis columnas."""
+    from app.services import tablero
 
-    base_q = db.query(GlosaRecord).filter(GlosaRecord.estado.notin_(["DUPLICADA_OCULTA"]))
-
-    if desde:
-        try:
-            d = datetime.fromisoformat(desde)
-            base_q = base_q.filter(GlosaRecord.creado_en >= d)
-        except ValueError:
-            raise HTTPException(400, "desde debe ser YYYY-MM-DD")
-    if hasta:
-        try:
-            # Ronda 30: 'hasta' inclusive del día completo — antes 'YYYY-MM-DD'
-            # parseaba a medianoche 00:00 y excluía todo ese día.
-            h = datetime.strptime(hasta, "%Y-%m-%d") + timedelta(days=1)
-            base_q = base_q.filter(GlosaRecord.creado_en < h)
-        except ValueError:
-            raise HTTPException(400, "hasta debe ser YYYY-MM-DD")
-
-    glosas = base_q.all()
-
-    # Agregados globales
-    total_objetado = sum(float(g.valor_objetado or 0) for g in glosas)
-    total_aceptado = sum(float(g.valor_aceptado or 0) for g in glosas)
-    total_recuperado = sum(float(g.valor_recuperado or 0) for g in glosas)
-    n_total = len(glosas)
-    n_levantadas = sum(1 for g in glosas if (g.estado or "").upper() == "LEVANTADA")
-    n_ratificadas = sum(1 for g in glosas if (g.estado or "").upper() == "RATIFICADA")
-    n_pendientes = sum(
-        1
-        for g in glosas
-        if (g.estado or "").upper()
-        not in {"LEVANTADA", "RATIFICADA", "ACEPTADA", "CONCILIADA", "ARCHIVADA"}
-    )
-
-    tasa_efectividad = (n_levantadas / max(1, n_levantadas + n_ratificadas)) * 100
-
-    # Por EPS
-    por_eps: dict[str, dict] = {}
-    for g in glosas:
-        eps_k = (g.eps or "—").upper()
-        d = por_eps.setdefault(
-            eps_k,
-            {
-                "eps": eps_k,
-                "n_glosas": 0,
-                "valor_objetado": 0.0,
-                "valor_aceptado": 0.0,
-                "valor_recuperado": 0.0,
-                "n_levantadas": 0,
-            },
-        )
-        d["n_glosas"] += 1
-        d["valor_objetado"] += float(g.valor_objetado or 0)
-        d["valor_aceptado"] += float(g.valor_aceptado or 0)
-        d["valor_recuperado"] += float(g.valor_recuperado or 0)
-        if (g.estado or "").upper() == "LEVANTADA":
-            d["n_levantadas"] += 1
-    por_eps_list = sorted(por_eps.values(), key=lambda x: -x["valor_recuperado"])[:20]
-
-    # Por código de glosa
-    por_codigo: dict[str, dict] = {}
-    for g in glosas:
-        cod = (g.codigo_glosa or "—").upper()
-        d = por_codigo.setdefault(
-            cod,
-            {
-                "codigo_glosa": cod,
-                "n_glosas": 0,
-                "valor_objetado": 0.0,
-                "valor_recuperado": 0.0,
-            },
-        )
-        d["n_glosas"] += 1
-        d["valor_objetado"] += float(g.valor_objetado or 0)
-        d["valor_recuperado"] += float(g.valor_recuperado or 0)
-    por_codigo_list = sorted(por_codigo.values(), key=lambda x: -x["valor_recuperado"])[:15]
-
-    # Por mes (últimos 12 meses)
-    por_mes: dict[str, dict] = {}
-    for g in glosas:
-        if not g.creado_en:
-            continue
-        ym = g.creado_en.strftime("%Y-%m")
-        d = por_mes.setdefault(
-            ym,
-            {
-                "mes": ym,
-                "n_glosas": 0,
-                "valor_objetado": 0.0,
-                "valor_recuperado": 0.0,
-            },
-        )
-        d["n_glosas"] += 1
-        d["valor_objetado"] += float(g.valor_objetado or 0)
-        d["valor_recuperado"] += float(g.valor_recuperado or 0)
-    por_mes_list = sorted(por_mes.values(), key=lambda x: x["mes"])[-12:]
-
-    return {
-        "totales": {
-            "n_glosas": n_total,
-            "n_levantadas": n_levantadas,
-            "n_ratificadas": n_ratificadas,
-            "n_pendientes": n_pendientes,
-            "valor_objetado": total_objetado,
-            "valor_aceptado": total_aceptado,
-            "valor_recuperado": total_recuperado,
-            "tasa_efectividad_pct": round(tasa_efectividad, 1),
-        },
-        "por_eps": por_eps_list,
-        "por_codigo": por_codigo_list,
-        "por_mes": por_mes_list,
-    }
+    return tablero.plata_recuperada(db, desde, hasta)
 
 
 @router.get("/paciente-resumen")
@@ -4528,209 +4420,70 @@ def bulk_reasignar_de_gestor(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    """Mueve TODAS las glosas (o solo las pendientes) de un gestor a
-    otro en una sola operacion. Util cuando un gestor entra a
-    vacaciones, esta inactivo o el coordinador rebalancea carga.
+    """Pasa de un gestor a otro las glosas que le faltan por contestar (o
+    todas, con `solo_pendientes` en falso), hasta `limite` por vez. Es el botón
+    «Pasar a otro» del Mando ejecutivo. Qué pasa y qué no, y por qué cambió el
+    11-11-2026: `mando_ejecutivo.pasar_de_gestor`.
 
-    Args:
-        gestor_origen: email del gestor que actualmente tiene las
-            glosas asignadas.
-        gestor_destino: email del gestor que recibira las glosas.
-        solo_pendientes: si True (default), solo mueve glosas en
-            estado RADICADA/EN_REVISION/BORRADOR. Si False, mueve
-            tambien las cerradas (rara vez util — para limpieza).
-        limite: max glosas a mover en una sola llamada (default 100,
-            max 500). Por seguridad operacional.
-
-    Solo COORDINADOR/SUPER_ADMIN.
+    Solo coordinación y administración.
     """
-    if not data.gestor_origen or not data.gestor_destino:
-        raise HTTPException(400, "Origen y destino son requeridos")
-    if data.gestor_origen.strip().lower() == data.gestor_destino.strip().lower():
-        raise HTTPException(400, "Origen y destino no pueden ser iguales")
-    limite = max(1, min(int(data.limite or 100), 500))
+    from app.services import mando_ejecutivo
 
-    q = db.query(GlosaRecord).filter(
-        (GlosaRecord.auditor_email == data.gestor_origen)
-        | (GlosaRecord.gestor_nombre == data.gestor_origen)
-    )
-    if data.solo_pendientes:
-        q = q.filter(GlosaRecord.estado.in_(["RADICADA", "EN_REVISION", "BORRADOR"]))
-    glosas = q.order_by(GlosaRecord.creado_en.asc()).limit(limite).all()
-
-    actualizadas = 0
-    valor_movido = 0.0
-    for g in glosas:
-        g.auditor_email = data.gestor_destino
-        g.gestor_nombre = data.gestor_destino
-        valor_movido += float(g.valor_objetado or 0)
-        actualizadas += 1
-        try:
-            AuditRepository(db).registrar(
-                usuario_email=current_user.email,
-                usuario_rol=current_user.rol,
-                accion="REASIGNAR_DE_GESTOR",
-                tabla="glosas",
-                registro_id=g.id,
-                valor_anterior=data.gestor_origen,
-                valor_nuevo=data.gestor_destino,
-                detalle=("solo_pendientes" if data.solo_pendientes else "todas"),
-            )
-        except Exception:
-            pass
-    db.commit()
-    return {
-        "ok": True,
-        "actualizadas": actualizadas,
-        "limite": limite,
-        "valor_movido": valor_movido,
-        "gestor_origen": data.gestor_origen,
-        "gestor_destino": data.gestor_destino,
-        "solo_pendientes": data.solo_pendientes,
-    }
+    try:
+        return mando_ejecutivo.pasar_de_gestor(
+            db,
+            current_user,
+            origen=data.gestor_origen,
+            destino=data.gestor_destino,
+            solo_sin_contestar=data.solo_pendientes,
+            limite=data.limite,
+        )
+    except mando_ejecutivo.NoSePuedePasar as e:
+        raise HTTPException(400, str(e))
+    except mando_ejecutivo.SinCuentaParaRecibir:
+        raise HTTPException(
+            404,
+            "No hay una cuenta activa con ese correo para recibir las glosas. No se movió nada.",
+        )
 
 
-class AutoAsignarInput(BaseModel):
-    glosa_ids: list[int]
-    candidatos: list[str] = []  # opcional: lista de emails candidatos
-    incluir_carga_actual: bool = True
+# ─── «Auto-balancear»: APAGADO desde el 11-11-2026 ──────────────────────────
+# Qué hacía: repartía entre todas las cuentas activas las glosas que se le
+# pasaran, la que tuviera menos carga primero. Lo llamaba un solo botón, el
+# «⚖️ Auto-balancear» del Mando ejecutivo.
+#
+# Por qué se apagó (prueba en vivo de «7 · Informes», punto 2). El botón decía
+# «Encontradas 100 glosas sin asignar» y no lo eran: tomaba las primeras 100 en
+# estado RADICADA y miraba si tenían gestor en un dato que esa lista no trae.
+# Y esta ruta no revisaba nada: le quitaba la glosa a quien la tenía. En la
+# prueba, en una copia aparte, movió 100 glosas: 94 ya tenían gestor, y 12
+# quedaron en cuentas de administración y de coordinación, porque repartía
+# entre todos los roles.
+#
+# En el PC se pulsó una vez, el 28-09-2026 (100 anotaciones AUTO_ASIGNAR en el
+# registro de actividad, visto con Yesid el 11-11). Cada anotación guarda a
+# quién se le quitó la glosa: se puede ver y deshacer.
+#
+# Yesid, 11-11-2026, sobre lo propuesto en P-190: «si algo me recomeindas
+# hazlo de la mejor manera». Lo propuesto era apagarlo. Si se quiere de vuelta,
+# se escribe de nuevo con sus pruebas: que tome solo las glosas abiertas que de
+# verdad no tienen gestor, que reparta solo entre gestores y que muestre la
+# lista antes de mover. Lo de antes está en el historial del repositorio.
+#
+# Para asignar siguen «Reasignar» en la ficha de la glosa (Bandeja), «Asignar
+# a…» con varias escogidas (Historial) y, en el Mando, pasar las glosas de un
+# gestor a otro.
+MENSAJE_AUTO_BALANCEAR_APAGADO = (
+    "«Auto-balancear» está apagado: repartía glosas que ya tenían gestor. No se "
+    "movió nada. Para asignar use «Reasignar» en la ficha de la glosa, o «Asignar "
+    "a…» en el Historial con las glosas escogidas."
+)
 
 
 @router.post("/bulk/auto-asignar")
-def bulk_auto_asignar(
-    data: AutoAsignarInput,
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
-):
-    """Distribuye N glosas equitativamente entre auditores activos
-    usando algoritmo de balanceo: el que tiene MENOS pendientes recibe
-    primero, hasta nivelar.
-
-    Args:
-        glosa_ids: glosas a repartir (max 500).
-        candidatos: si se pasa, solo se distribuye entre estos emails.
-            Si esta vacio, se usan todos los AUDITOR/COORDINADOR
-            activos del sistema.
-        incluir_carga_actual: si True (default), considera la carga
-            actual de pendientes de cada candidato como base, asi el
-            balance es real (no solo entre las nuevas). Si False, solo
-            balancea las nuevas (primer asignado = primero recibe).
-
-    Solo COORDINADOR/SUPER_ADMIN.
-    """
-    from sqlalchemy import func as _func
-
-    if not data.glosa_ids:
-        raise HTTPException(400, "Lista vacia")
-    if len(data.glosa_ids) > 500:
-        raise HTTPException(400, "Maximo 500 glosas por auto-asignar")
-
-    # Determinar candidatos: explicitos o todos los AUDITOR/COORDINADOR activos
-    from datetime import datetime, timezone as _tz
-
-    ahora_dt = datetime.now(_tz.utc)
-    if data.candidatos:
-        candidatos = [c.strip() for c in data.candidatos if c and "@" in c]
-    else:
-        users = (
-            db.query(UsuarioRecord)
-            .filter(UsuarioRecord.activo == 1)
-            .filter(UsuarioRecord.rol.in_(["AUDITOR", "COORDINADOR", "SUPER_ADMIN"]))
-            .all()
-        )
-        # Excluir usuarios actualmente en vacaciones (sin delegacion).
-        # Si tienen delegacion, el delegado entra en su lugar via _resolver.
-        candidatos = []
-        for u in users:
-            en_vacaciones = (
-                u.vacaciones_desde
-                and u.vacaciones_hasta
-                and u.vacaciones_desde <= ahora_dt <= u.vacaciones_hasta
-            )
-            if en_vacaciones:
-                continue  # se omite — su delegado (si existe) ya estara en la lista
-            candidatos.append(u.email)
-
-    # Resolver vacaciones para cada candidato (deduplica)
-    candidatos_real = []
-    seen = set()
-    for c in candidatos:
-        cr, _ = _resolver_destino_con_vacaciones(db, c)
-        if cr and cr.lower() not in seen:
-            seen.add(cr.lower())
-            candidatos_real.append(cr)
-    candidatos = candidatos_real
-
-    if not candidatos:
-        raise HTTPException(400, "Sin candidatos disponibles")
-
-    # Carga actual por candidato (pendientes asignados)
-    carga: dict[str, int] = {c: 0 for c in candidatos}
-    if data.incluir_carga_actual:
-        rows = (
-            db.query(
-                GlosaRecord.auditor_email,
-                _func.count(GlosaRecord.id),
-            )
-            .filter(GlosaRecord.auditor_email.in_(candidatos))
-            .filter(GlosaRecord.estado.in_(["RADICADA", "EN_REVISION", "BORRADOR"]))
-            .group_by(GlosaRecord.auditor_email)
-            .all()
-        )
-        for email, n in rows:
-            if email in carga:
-                carga[email] = int(n)
-
-    # Asignar usando heap de menor carga
-    import heapq
-
-    heap = [(carga[c], c) for c in candidatos]
-    heapq.heapify(heap)
-
-    asignaciones: dict[str, list[int]] = {c: [] for c in candidatos}
-    actualizadas = 0
-    no_encontradas = 0
-
-    for gid in data.glosa_ids:
-        g = GlosaRepository(db).obtener_por_id(gid)
-        if not g:
-            no_encontradas += 1
-            continue
-        carga_actual, email_destino = heapq.heappop(heap)
-        anterior = g.auditor_email or g.gestor_nombre
-        g.auditor_email = email_destino
-        g.gestor_nombre = email_destino
-        asignaciones[email_destino].append(gid)
-        actualizadas += 1
-        heapq.heappush(heap, (carga_actual + 1, email_destino))
-        try:
-            AuditRepository(db).registrar(
-                usuario_email=current_user.email,
-                usuario_rol=current_user.rol,
-                accion="AUTO_ASIGNAR",
-                tabla="glosas",
-                registro_id=gid,
-                valor_anterior=anterior,
-                valor_nuevo=email_destino,
-                detalle="round-robin balanceado",
-            )
-        except Exception:
-            pass
-    db.commit()
-
-    distribucion = [
-        {"email": k, "asignadas": len(v), "ids_sample": v[:5]} for k, v in asignaciones.items() if v
-    ]
-    distribucion.sort(key=lambda x: -x["asignadas"])
-
-    return {
-        "ok": True,
-        "actualizadas": actualizadas,
-        "no_encontradas": no_encontradas,
-        "total_solicitadas": len(data.glosa_ids),
-        "candidatos_usados": len(candidatos),
-        "distribucion": distribucion,
-    }
+def bulk_auto_asignar(current_user: UsuarioRecord = Depends(get_coordinador_o_admin)):
+    """Apagado: contesta por qué, y no cambia el gestor de ninguna glosa."""
+    raise HTTPException(status_code=409, detail=MENSAJE_AUTO_BALANCEAR_APAGADO)
 
 
 @router.post("/bulk/exportar-csv")

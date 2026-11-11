@@ -824,15 +824,28 @@ o bajar. **Quién la ve:** todos los roles.
 
 | Botón o campo | Qué hace |
 |---|---|
-| **Período** | Este mes, últimos 3 meses, este año, todo o fechas escogidas. |
-| **Entidad · Gestor · Causal (Res. 2284) · Estado** | Filtros. El estado puede ser sin contestar, contestadas o ratificadas. |
+| **Período** | Este mes, últimos 3 meses, este año, todo o fechas escogidas. Si escribe las fechas al revés, el motor las voltea y lo avisa. |
+| **Entidad · Gestor · Causal (Res. 2284) · Estado** | Filtros. El estado puede ser sin contestar, contestadas o ratificadas. En **Gestor** (solo coordinación) están todas las personas de la tabla «Por gestor», también las que el motor conoce solo por el nombre que vino en el Excel. |
 | **Restablecer filtros** | Vuelve a los filtros de entrada. |
+| **Las cuatro tarjetas** | Valor glosado, valor contestado, aceptado por el hospital y valor recuperado. Al pasar el mouse sobre una cifra dice de dónde sale. |
 | **Las secciones** | Por entidad, causales de la glosa, recibidas y contestadas por semana, y por gestor. |
 | **Ver como tabla** | Muestra la gráfica como tabla. |
 | **Cómo se cuenta cada cifra** | Explica de dónde sale cada número. |
-| **Imprimir** y **Bajar en Excel** | Sacan el informe. |
-| **Otros informes para bajar** | Más informes, cada uno con su botón **Bajar**. |
-| **Informe ejecutivo del mes** | Escoja el mes y el año, y oprima **Abrir el informe ejecutivo**. |
+| **Imprimir** | Saca la pantalla en papel o en PDF. Arriba del papel va un renglón con el período, la entidad, el gestor, la causal y el estado escogidos. |
+| **Bajar en Excel** | El mismo informe en Excel, una hoja por bloque de la pantalla. La hoja «Resumen» dice el período, los filtros, de quién son las glosas y las anuladas. Trae todas las entidades, no solo las que caben en pantalla. |
+| **Otros informes para bajar** | Más informes, cada uno con su botón **Bajar**. Al rol de solo consulta no le salen los dos que el motor no le deja bajar. |
+| **Informe ejecutivo del mes** | Escoja el mes y el año, y oprima **Abrir el informe ejecutivo**. Trae las mismas cifras de esta pantalla para ese mes. Al gestor le sale solo con sus glosas. |
+
+**Cómo se cuenta** (lo mismo en Gestión, en el Mando ejecutivo, en el Tablero y en el
+informe ejecutivo):
+
+- **El período** es la fecha en que llegó la glosa. Si la glosa no la tiene, el día en
+  que se cargó al motor.
+- **No entran** las duplicadas ocultas ni las anuladas. Las anuladas del período se
+  dicen aparte, con su número y su valor.
+- **Recuperado** es lo que la entidad levantó. **Aceptado**, lo que el hospital aceptó.
+- **Efectividad** es lo recuperado sobre lo recuperado más lo aceptado, en pesos. Si
+  todavía no hay nada decidido, sale una raya, no un porcentaje.
 
 ---
 
@@ -1268,15 +1281,57 @@ administración.
 **Quién los ve:** el Mando, coordinación y administración. El Tablero, coordinación,
 administración y consulta.
 
+Las dos pantallas cuentan igual que «Gestión» (capítulo 3.12). Si una cifra del mes
+no coincide con la de Gestión en «Este mes», es un defecto: avise.
+
 ![Figura 28. El Mando ejecutivo (datos ficticios).](guia/img/26-mando.png)
 
-| Pantalla | Qué muestra | Botones |
-|---|---|---|
-| **⚡ Mando ejecutivo** | Lo recuperado en el mes, la tasa de recuperación, las glosas de hoy, las pendientes, las críticas y las vencidas. También dónde se atasca el trabajo y la carga por auditor. | **⚖️ Auto-balancear**: reparte entre los gestores activos, por turnos, las glosas pendientes sin asignar. **🖨️ Imprimir**: el Mando en PDF (Ctrl+P). **Actualizar**, la casilla **auto-refresh** y el período (24 h, 7 días o 30 días). |
-| **📊 Tablero** | El total de glosas, el valor objetado y el recuperado, la tasa de éxito, el promedio por glosa, las pendientes y las glosas por entidad. | **Actualizar**. **📊 Informe ejecutivo**: el PDF del mes. **💼 Export ERP**: CSV contable para SIIGO o Hélisa. Los períodos. |
+**⚡ Mando ejecutivo.** Es la foto de hoy para coordinación. Se actualiza sola cada 30
+segundos mientras esté a la vista. Si no carga, lo dice arriba, en un letrero, con la
+hora de lo último que sí cargó.
 
-> **«Auto-balancear» reparte trabajo entre personas.** Úselo solo cuando coordinación
-> lo decida.
+| Parte | Qué muestra |
+|---|---|
+| **Avisos** | Cuántas glosas están vencidas, cuántas son críticas y cuántas de las que faltan por contestar no tienen gestor. |
+| **Este mes** | Glosado, recuperado, aceptado y efectividad: las mismas cifras de Gestión en «Este mes». |
+| **Hoy** | Sin contestar (como en Gestión), críticas, vencidas y abiertas (como en Inicio y en Vencimientos) y las glosas cargadas hoy. |
+| **En qué estado están las glosas abiertas** | Cuántas hay en cada estado, cuánta plata y hace cuánto llegó la más vieja. |
+| **Carga por gestor** | Por persona: sin contestar, críticas, vencidas, abiertas y valor abierto. Críticas y vencidas se cuentan como en Vencimientos, que también incluye las respondidas sin radicar y las ratificadas: por eso alguien puede tener más vencidas que abiertas. |
+| **Quién recuperó más** y **Entidades que más ratificaron** | Lo que las entidades decidieron este mes, por la fecha de la decisión. |
+| **Sin entrar al motor** | Quiénes tienen glosas sin contestar y llevan 3 días o más sin entrar. |
+| **Sin contestar desde hace 7 días o más** y **Alto valor en riesgo** | Las diez primeras de cada lista. Un clic en el renglón abre la glosa. |
+| **Lo que ha costado la IA, por persona** | En dólares, del último día, de 7 o de 30 días. |
+
+| Botón | Qué hace |
+|---|---|
+| **Pasar a otro** | Está en cada fila de «Carga por gestor». Pasa a otro gestor las glosas de esa persona que faltan por contestar. Pregunta a quién y pide confirmar. Pasa hasta 100 por vez, las más viejas primero, y dice cuántas quedan. Queda anotado en el registro de actividad. |
+| **🖨️ Imprimir** | Saca el Mando completo en papel o en PDF, con la hora de la foto. |
+| **Actualizar** | Vuelve a pedir la foto ya mismo. |
+
+> **«Pasar a otro» mueve trabajo de una persona a otra.** Úselo solo cuando
+> coordinación lo decida.
+
+**📊 Tablero.** Las cifras del mes y de todas las glosas, con gráficas.
+
+| Parte | Qué muestra |
+|---|---|
+| **Glosas contra el reloj** | Vencidas, críticas, alerta alta y preventivas, con su plata. Un clic lleva a Vencimientos. Al rol de solo consulta no le sale. |
+| **Las seis tarjetas** | Glosas del mes, glosado, recuperado, efectividad, promedio por glosa y sin contestar. |
+| **Las gráficas** | Glosas por entidad, por estado y por causal, y la línea de glosado, recuperado y aceptado por mes de llegada. |
+| **Plata recuperada** | Recuperado, glosado, aceptado y efectividad de todas las glosas, por entidad, por código y por mes. |
+| **Las glosas que llegaron en los últimos días** | Qué pasó con ellas, por entidad, por código y por causal. Se escoge 30, 90, 180 o 365 días, o 2 años. Son cuentas de lo que ya pasó: no predicen ni recomiendan. |
+| **Cuánto se levanta, por entidad y código** | De lo que cada entidad ya decidió, cuánto levantó, y si va mejor o peor que antes. |
+| **Uso de la IA** | Cuántas veces se usó, cuánto costó en dólares y cuánto tarda. Solo coordinación y administración. |
+| **Informe ejecutivo del mes** | Escoja el mes y el año, y oprima **Abrir el informe ejecutivo**: abre la hoja de ese mes en otra ventana, lista para imprimir. |
+
+**Dos botones que ya no están (11-11-2026).** Se apagaron después de probarlos:
+
+- **«Auto-balancear»** (Mando). Repartía entre los gestores glosas que ya tenían
+  gestor, y no se podía deshacer.
+- **«Export ERP»** (Tablero). Bajaba un archivo para contabilidad con cifras que no
+  coincidían con las del motor, y nadie lo había pedido.
+
+Si los necesita, dígalo: se rehacen con las reglas que usted fije.
 
 ### 4.16 Auditoría
 

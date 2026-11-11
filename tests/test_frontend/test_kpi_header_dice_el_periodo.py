@@ -53,11 +53,20 @@ class TestElDatoSigueSiendoMensual:
         # las 00:00 de Colombia del día 1 y las del mes siguiente, para que use
         # el índice de fecha. Sigue siendo el mes: con datos lo prueba
         # tests/test_repositories/test_analytics_mes.py.
+        #
+        # 11-11-2026: la cuenta pasó a `informe_gestion`, que es la de la
+        # pantalla Gestión. Sigue siendo el mes: del día 1 a hoy, por la fecha
+        # de llegada de la glosa (sin ella, por la de carga).
         i = REPO.index("    def analytics(self)")
         cuerpo = REPO[i : REPO.index("\n    def ", i + 10)]
-        assert "primero = date(hoy.year, hoy.month, 1)" in cuerpo
-        assert "GlosaRecord.creado_en >= _inicio_del_dia_en_utc(primero)" in cuerpo
-        assert "GlosaRecord.creado_en < _inicio_del_dia_en_utc(siguiente)" in cuerpo
+        assert "gestion.cifras_del_mes_de_todo_el_hospital(self.db)" in cuerpo
+        gestion = io.open("app/services/informe_gestion.py", encoding="utf-8").read()
+        j = gestion.index("def cifras_del_mes_de_todo_el_hospital(")
+        cuenta = gestion[j : gestion.index("\ndef ", j + 10)]
+        assert "desde, hasta = mes_de_colombia(hoy)" in cuenta
+        assert ".filter(cuentan(), del_periodo(desde, hasta))" in cuenta
+        k = gestion.index("def mes_de_colombia(")
+        assert "return hoy.replace(day=1), hoy" in gestion[k : gestion.index("\ndef ", k + 10)]
 
     def test_el_encabezado_lee_glosas_mes(self):
         assert "a.glosas_mes" in HTML

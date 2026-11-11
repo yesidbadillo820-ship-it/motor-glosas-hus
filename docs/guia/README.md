@@ -60,3 +60,22 @@ Ese día cambiaron las dos pestañas de «Validadores» (los diez arreglos de la
 error). Se volvió a tomar `24-validador-rips.png`, con la misma copia de prueba y los
 mismos pasos: como administración, con un RIPS ficticio (`HUS970001`) ya revisado. Trae
 el menú por etapas y la fila de pestañas.
+
+## Informes (11-11-2026)
+
+Ese día cambiaron «Gestión», el «Mando ejecutivo» y el «Tablero» (los arreglos de la
+prueba y error de «7 · Informes»). Se volvieron a tomar dos capturas, como
+administración, con el menú por etapas y la fila de pestañas:
+- `23-informes.png`, la pestaña «Gestión»;
+- `26-mando.png`, el Mando ejecutivo nuevo.
+
+Se tomaron de otra copia de prueba, más grande: 7.910 glosas ficticias, con entidades
+«ENTIDAD FICTICIA A…» y facturas `HUS00090…`. Antes de las capturas se repitió el paso
+3, y además:
+- las cuentas del equipo que el motor crea al arrancar pasaron a «Persona ficticia NN»;
+- el nombre del gestor que traían las glosas desde el Excel pasó a «Gestor del Excel
+  NN» (los «Gestor ficticio NN» ya eran cuentas de prueba);
+- se comprobó, pidiéndole al motor la foto del Mando, que ningún nombre de los que
+  salen en pantalla fuera real.
+
+El Tablero sigue sin figura: la guía lo explica con texto.

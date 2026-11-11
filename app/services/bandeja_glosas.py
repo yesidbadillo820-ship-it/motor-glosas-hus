@@ -592,6 +592,62 @@ def por_entidad(
     }
 
 
+def abiertas_y_plazos(todas) -> dict:
+    """Lo abierto y lo que corre contra el reloj de una consulta de glosas.
+
+    Es la cuenta de Inicio, sacada aparte el 11-11-2026 para que el Mando
+    ejecutivo pida la misma y no arme otra (decía «560 pendientes» y «188
+    vencidas» cuando Inicio y Vencimientos decían 3.903 y 3.590):
+    - abiertas: las que no están cerradas en «Mi día» (`_cerrada`);
+    - por vencer: las que están en juego (`en_juego`, también la respondida
+      sin radicar) de 0 a `umbral_critico()` días hábiles (las CRÍTICAS);
+    - vencidas: las de menos de 0 días.
+    `todas` ya trae quién ve qué, la entidad y las duplicadas ocultas quitadas.
+    """
+    from app.services.vencimiento_dinamico import umbral_critico
+
+    umbral = umbral_critico()
+    n_abiertas, valor_abiertas = (
+        todas.filter(~_cerrada())
+        .with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .order_by(None)
+        .one()
+    )
+    n_vencer, valor_vencer, n_vencidas, valor_vencidas, sin_plazo = 0, 0.0, 0, 0.0, 0
+    for g in todas.filter(en_juego()).options(
+        load_only(
+            GlosaRecord.id,
+            GlosaRecord.fecha_recepcion,
+            GlosaRecord.fecha_radicacion_factura,
+            GlosaRecord.dias_restantes,
+            GlosaRecord.valor_objetado,
+        )
+    ):
+        valor = float(g.valor_objetado or 0)
+        dias = _dias(g)
+        if dias is None:
+            sin_plazo += 1
+            continue
+        if dias < 0:
+            n_vencidas += 1
+            valor_vencidas += valor
+        elif dias <= umbral:
+            n_vencer += 1
+            valor_vencer += valor
+    return {
+        "abiertas": int(n_abiertas or 0),
+        "valor_abiertas": float(valor_abiertas or 0),
+        "por_vencer": n_vencer,
+        "valor_por_vencer": valor_vencer,
+        "vencidas": n_vencidas,
+        "valor_vencidas": valor_vencidas,
+        "sin_plazo": sin_plazo,
+        "umbral_dias": umbral,
+    }
+
+
 def resumen(
     db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
 ) -> dict:
@@ -615,42 +671,17 @@ def resumen(
     Tres consultas: la de los plazos, la de los veredictos y la agrupada.
     """
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
-    from app.services.vencimiento_dinamico import umbral_critico
 
     todas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     todas, alcance = _de_quien(db, usuario, todas, alcance)
     todas = _de_la_entidad(todas, entidad)
     base = todas.filter(~_cerrada())
 
-    umbral = umbral_critico()
-    n_abiertas, valor_abiertas = (
-        base.with_entities(
-            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
-        )
-        .order_by(None)
-        .one()
-    )
-    n_abiertas, valor_abiertas = int(n_abiertas or 0), float(valor_abiertas or 0)
-    n_vencer, valor_vencer, n_vencidas, valor_vencidas = 0, 0.0, 0, 0.0
-    for g in todas.filter(en_juego()).options(
-        load_only(
-            GlosaRecord.id,
-            GlosaRecord.fecha_recepcion,
-            GlosaRecord.fecha_radicacion_factura,
-            GlosaRecord.dias_restantes,
-            GlosaRecord.valor_objetado,
-        )
-    ):
-        valor = float(g.valor_objetado or 0)
-        dias = _dias(g)
-        if dias is None:
-            continue
-        if dias < 0:
-            n_vencidas += 1
-            valor_vencidas += valor
-        elif dias <= umbral:
-            n_vencer += 1
-            valor_vencer += valor
+    plazos = abiertas_y_plazos(todas)
+    umbral = plazos["umbral_dias"]
+    n_abiertas, valor_abiertas = plazos["abiertas"], plazos["valor_abiertas"]
+    n_vencer, valor_vencer = plazos["por_vencer"], plazos["valor_por_vencer"]
+    n_vencidas, valor_vencidas = plazos["vencidas"], plazos["valor_vencidas"]
 
     calificadas = {
         ver: (int(n or 0), float(v or 0))

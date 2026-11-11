@@ -529,18 +529,25 @@
   // especialidad de cada auditor ni los semáforos de días (nadie los fijó).
 
   // Los informes que ya se podían bajar (PN-04: no se quitan botones).
-  // [título, para qué sirve, cómo se pide, nombre del archivo].
+  // [título, para qué sirve, cómo se pide, nombre del archivo, quién lo ve].
+  // 11-11-2026: al rol de solo consulta no se le muestran las dos tarjetas que
+  // el motor le niega («Se requiere rol AUDITOR o superior»): veía el botón y
+  // al pulsarlo le salía el error.
+  function losQueTrabajan() { return V2.puedeEditar(); }
   var DESCARGAS = [
     ['Excel radicable de las glosas', 'Las glosas con su respuesta, en el formato radicable.',
       function () { return api('/glosas/exportar-xlsx', { blob: true }); }, 'GLOSAS_RADICABLE.xlsx'],
-    ['Formato DGH (26 columnas)', 'Las glosas respondidas y levantadas, con la estructura exacta de Dinámica Gerencial.',
+    // Decía «(26 columnas)» y el archivo trae 25. Si sobra el 26 o falta una
+    // columna se sabe comparándolo con un archivo de DGH (P-190): mientras
+    // tanto, la tarjeta dice lo que el archivo trae.
+    ['Formato DGH', 'Las glosas respondidas y levantadas, en las 25 columnas que el motor arma para Dinámica Gerencial.',
       function () { return api('/exportar/dgh', { blob: true }); }, 'FORMATO_DGH.xlsx'],
     ['Consolidado de la pre-auditoría', 'Las facturas auditadas, con causas, detalle, gestor y entidad.',
       function () { return api('/preauditoria/consolidado/export.xlsx', { blob: true }); }, 'CONSOLIDADO_PREAUDITORIA.xlsx'],
     ['Informe de la pre-auditoría', 'Resumen, por auditor, por oficio, devoluciones e historial.',
-      function () { return api('/preauditoria/estadisticas/informe.xlsx', { blob: true }); }, 'INFORME_PREAUDITORIA.xlsx'],
-    ['Lo radicado en Y:', 'El último informe de lo que hay en el servidor de radicación (se arma en la página de siempre).',
-      function () { return api('/radicacion-y/descargar', { blob: true }); }, 'RADICADO_EN_Y.xlsx'],
+      function () { return api('/preauditoria/estadisticas/informe.xlsx', { blob: true }); }, 'INFORME_PREAUDITORIA.xlsx', losQueTrabajan],
+    ['Lo radicado en Y:', 'El último informe de lo que hay en el servidor de radicación. Se arma con «Generar informe», en 3 · Enviar → Radicar respuestas en portales.',
+      function () { return api('/radicacion-y/descargar', { blob: true }); }, 'RADICADO_EN_Y.xlsx', losQueTrabajan],
     ['Calendario de conciliaciones', 'Las mesas del año, una hoja por mes, con la forma del cronograma.',
       function () { return api('/agenda-conciliaciones/exportar.xlsx?anio=' + new Date().getFullYear(), { blob: true }); },
       'CALENDARIO_CONCILIACIONES.xlsx'],
@@ -561,14 +568,19 @@
   var ESTADOS = [['sin_contestar', 'Sin contestar'], ['contestadas', 'Contestadas'], ['ratificadas', 'Ratificadas']];
   var COMO_SE_CUENTA = [
     ['Período', 'la fecha de llegada de la glosa; si no la tiene, cuándo se cargó al motor.'],
-    ['Glosado', 'la suma de lo objetado (valor_objetado).'],
-    ['Contestado', 'lo glosado en las glosas respondidas (RESPONDIDA, LEVANTADA, ACEPTADA, RATIFICADA o CONCILIADA) o marcadas radicadas.'],
+    ['Glosado', 'la suma de lo objetado en las glosas del período. No entran las duplicadas ocultas ni las anuladas.'],
+    ['Anuladas', 'van aparte, con su número y su valor: no son plata glosada.'],
+    ['Contestado', 'lo glosado en las glosas ya respondidas (respondida, levantada, aceptada, aceptada en parte, ratificada o conciliada) o marcadas como radicadas.'],
     ['A tiempo', 'de las contestadas con fecha de radicado, las que se respondieron antes de vencer, con la misma cuenta de días hábiles de Vencimientos.'],
-    ['Aceptado', 'lo que el hospital aceptó (valor_aceptado).'],
-    ['Recuperado', 'lo que la entidad levantó (valor_recuperado).'],
-    ['Efectividad', 'recuperado sobre recuperado más aceptado, en pesos.'],
+    ['Aceptado', 'lo que el hospital aceptó.'],
+    ['Recuperado', 'lo que la entidad levantó.'],
+    ['Efectividad', 'recuperado sobre recuperado más aceptado, en pesos. Sin nada decidido, no hay porcentaje.'],
+    ['Por gestor', 'una fila por persona: por su correo y, si la glosa solo trae el nombre que vino en el Excel, con la cuenta que se llama igual.'],
   ];
-  var FUENTE = 'GET /informes/gestion';
+  // Lo que sale al pasar el mouse sobre una cifra. 11-11-2026: decía
+  // «GET /informes/gestion · suma de valor_objetado», que no le dice nada a
+  // quien no programa.
+  var FUENTE = 'las glosas del período';
 
   // Los filtros se recuerdan mientras la pestaña esté abierta: cambiar la
   // entidad de arriba vuelve a pintar la pantalla y no se pierden.
@@ -658,6 +670,7 @@
       '<label class="v2-campo">Estado<select class="v2-control" id="inf-estado">' + opciones(ESTADOS, f.estado, 'Todos los estados') + '</select></label>' +
       '</div></section>' +
       '<div id="inf-cuerpo">' + V2.cargando('Contando las glosas…') + '</div>' +
+      '<div class="inf-no-imprimir">' +
       '<h2 class="v2-seccion-titulo">Otros informes para bajar</h2><div class="stat-grid" id="in-descargas"></div>' +
       '<h2 class="v2-seccion-titulo">Informe ejecutivo del mes</h2><div class="v2-filtros">' +
       '<select class="v2-control" id="in-mes" aria-label="Mes">' +
@@ -666,7 +679,10 @@
       }).join('') +
       '</select><input class="v2-control" id="in-anio" type="number" min="2024" max="2100" value="' + hoy.getFullYear() + '" aria-label="Año"/>' +
       '<button type="button" class="btn-primary" id="in-ejecutivo">Abrir el informe ejecutivo</button></div>' +
-      '<p class="v2-tenue">El informe ejecutivo cuenta lo recuperado como glosado menos aceptado; por eso sus cifras no son las mismas de arriba.</p>';
+      // 11-11-2026: aquí decía que el informe ejecutivo contaba lo recuperado
+      // «como glosado menos aceptado». Ya no: usa la cuenta de esta pantalla.
+      '<p class="v2-tenue">Una hoja para imprimir, con las mismas cifras de esta pantalla para el mes escogido' +
+      (V2.esCoordinacion() || V2.sesion.rol === 'VIEWER' ? '.' : ': solo sus glosas.') + '</p></div>';
     V2.pintarIconos(cont);
 
     // La entidad es la misma de la barra de arriba: cambiarla aquí la cambia allá.
@@ -691,6 +707,16 @@
         .then(function (d) {
           ultimo = d;
           cuerpo.classList.remove('inf-recargando');
+          // El motor las voltea y cuenta bien; antes las casillas se quedaban
+          // como se escribieron (11-11-2026).
+          if (d.fechas_volteadas && f.periodo === 'fechas') {
+            f.desde = d.desde;
+            f.hasta = d.hasta;
+            guardarFiltros(f);
+            cont.querySelector('#inf-desde').value = f.desde;
+            cont.querySelector('#inf-hasta').value = f.hasta;
+            V2.aviso('Las fechas estaban al revés: «Desde» era posterior a «Hasta». Se voltearon.', 'info', 8000);
+          }
           pintar(cont, cuerpo, d, f);
         })
         .catch(function (e) {
@@ -753,6 +779,7 @@
 
     var caja = cont.querySelector('#in-descargas');
     caja.innerHTML = DESCARGAS.map(function (d, i) {
+      if (d[4] && !d[4]()) return '';
       return (
         '<div class="stat-card v2-tarjeta v2-tono-gris"><div class="stat-card-label">' + esc(d[0]) + '</div>' +
         '<div class="v2-tarjeta-nota">' + esc(d[1]) + '</div>' +
@@ -823,8 +850,11 @@
     var t = d.totales;
     var antes = d.anterior;
     var periodoAntes = antes ? 'los ' + V2.num(diasEntre(antes.desde, antes.hasta)) + ' días anteriores' : '';
+    // 11-11-2026: por la clave de la fila, no solo por el correo. Los gestores
+    // que están por el nombre que vino en el Excel no se podían escoger (12 de
+    // 20 renglones en la prueba).
     (d.por_gestor || []).forEach(function (g) {
-      if (g.correo) gestoresVistos[g.correo] = g.gestor;
+      if (g.clave) gestoresVistos[g.clave] = g.gestor;
     });
     var selGestor = cont.querySelector('#inf-gestor');
     if (selGestor) llenarGestores(selGestor, f.gestor);
@@ -839,10 +869,15 @@
       V2.num(t.glosas) + (t.glosas === 1 ? ' glosa' : ' glosas') + ' · ' + V2.num(t.facturas) + (t.facturas === 1 ? ' factura' : ' facturas') +
       (d.alcance === 'mias' ? ' · solo las suyas' : '');
 
+    var anuladas = d.anuladas && d.anuladas.glosas
+      ? 'Aparte hay ' + V2.num(d.anuladas.glosas) + (d.anuladas.glosas === 1 ? ' glosa anulada' : ' glosas anuladas') +
+        ' en este período, por ' + V2.cop(d.anuladas.valor) + '. No ' + (d.anuladas.glosas === 1 ? 'entra' : 'entran') +
+        ' en ninguna cifra de esta pantalla.'
+      : '';
     if (!t.glosas) {
       cuerpo.innerHTML = V2.vacio(
         'No hay glosas con estos filtros',
-        'Pruebe con un período más largo o con «Restablecer filtros».'
+        (anuladas ? anuladas + ' ' : '') + 'Pruebe con un período más largo o con «Restablecer filtros».'
       );
       return;
     }
@@ -851,34 +886,37 @@
         (t.dias_habiles_promedio !== null ? ' · ' + String(t.dias_habiles_promedio).replace('.', ',') + ' días hábiles en promedio' : '')
       : 'Ninguna tiene fecha de radicado: no se pueden contar los días';
     cuerpo.innerHTML =
+      // Solo sale al imprimir: de qué es el papel (los filtros no se imprimen).
+      '<p class="inf-impreso">' + esc(filtrosEnPalabras(f, d).join(' · ')) + '</p>' +
       '<div class="stat-grid stat-grid-4 inf-tarjetas">' +
       V2.tarjeta({
         etiqueta: 'Valor glosado', icono: 'bandeja', valor: V2.cop(t.glosado), tono: 'gris',
         nota: V2.num(t.glosas) + ' glosas en ' + V2.num(t.facturas) + ' facturas',
         pie: antes ? cambio(t.glosado, antes.glosado, null, periodoAntes) : '',
-        fuente: FUENTE + ' · suma de valor_objetado',
+        fuente: FUENTE + ': la suma de lo objetado en cada una',
       }) +
       V2.tarjeta({
         etiqueta: 'Valor contestado', icono: 'enviar', valor: V2.cop(t.valor_contestado),
         nota: V2.num(t.contestadas) + ' contestadas · ' + esc(aTiempo) +
           (t.ratificadas ? '<br/>' + V2.num(t.ratificadas) + ' ratificadas por ' + V2.cop(t.valor_ratificado) : ''),
         pie: antes ? cambio(t.valor_contestado, antes.valor_contestado, true, periodoAntes) : '',
-        fuente: FUENTE + ' · glosas RESPONDIDA, LEVANTADA, ACEPTADA, RATIFICADA o CONCILIADA, o marcadas radicadas',
+        fuente: FUENTE + ': lo objetado en las ya respondidas (respondida, levantada, aceptada, aceptada en parte, ratificada o conciliada) o marcadas como radicadas',
       }) +
       V2.tarjeta({
         etiqueta: 'Aceptado por el hospital', icono: 'alerta', valor: V2.cop(t.aceptado), tono: 'ambar',
         nota: 'En ' + V2.num(t.glosas_con_aceptado) + (t.glosas_con_aceptado === 1 ? ' glosa' : ' glosas'),
         pie: antes ? cambio(t.aceptado, antes.aceptado, false, periodoAntes) : '',
-        fuente: FUENTE + ' · suma de valor_aceptado',
+        fuente: FUENTE + ': la suma de lo que el hospital aceptó',
       }) +
       V2.tarjeta({
         etiqueta: 'Valor recuperado', icono: 'ok', valor: V2.cop(t.recuperado), tono: 'verde',
         nota: 'Efectividad ' + pct(t.efectividad_pct) + ' · en ' + V2.num(t.glosas_con_recuperado) +
           (t.glosas_con_recuperado === 1 ? ' glosa' : ' glosas'),
         pie: antes ? cambio(t.recuperado, antes.recuperado, true, periodoAntes) : '',
-        fuente: FUENTE + ' · suma de valor_recuperado; efectividad = recuperado ÷ (recuperado + aceptado)',
+        fuente: FUENTE + ': la suma de lo que las entidades levantaron. Efectividad: recuperado sobre recuperado más aceptado',
       }) +
       '</div>' +
+      (anuladas ? '<p class="v2-tenue inf-nota inf-anuladas">' + esc(anuladas) + '</p>' : '') +
       '<div class="inf-medio">' +
       '<section class="v2-panel"><div class="v2-panel-cabeza"><div><h2>Por entidad</h2>' +
       '<p class="v2-sub">Lo glosado por cada entidad y en qué terminó.</p></div>' +
@@ -902,13 +940,32 @@
       '</dl></details>' +
       '<div class="v2-pie-datos"><span>Corte: ' + esc(V2.fechaHora(new Date().toISOString())) +
       (d.desde || d.hasta ? ' · del ' + esc(d.desde ? V2.fechaDia(d.desde) : 'comienzo') + ' al ' + esc(d.hasta ? V2.fechaDia(d.hasta) : 'hoy') : ' · todo lo guardado') +
-      '</span><span>Fuente: ' + FUENTE + '</span></div>';
+      '</span><span>Pase el mouse sobre una cifra para ver de dónde sale.</span></div>';
     V2.pintarIconos(cuerpo);
     porEntidad(cuerpo.querySelector('#inf-entidades'), d);
     porCausal(cuerpo.querySelector('#inf-causales'), d.por_causal);
     lineaDelTiempo(cuerpo.querySelector('#inf-linea'), d.en_el_tiempo);
     tablaDelTiempo(cuerpo.querySelector('#inf-linea-tabla'), d.en_el_tiempo);
     if (d.por_gestor) porGestor(cuerpo.querySelector('#inf-gestores'), d.por_gestor);
+  }
+
+  // Los filtros, dichos en palabras: van en lo impreso, que antes traía el
+  // período pero no de qué entidad, gestor, causal o estado era (11-11-2026).
+  function filtrosEnPalabras(f, d) {
+    function nombre(lista, valor) {
+      var o = lista.filter(function (x) { return x[0] === valor; })[0];
+      return o ? o[1] : '';
+    }
+    var partes = ['Informe de gestión'];
+    partes.push('Período: ' + (d.desde || d.hasta
+      ? 'del ' + (d.desde ? V2.fechaDia(d.desde) : 'comienzo') + ' al ' + (d.hasta ? V2.fechaDia(d.hasta) : 'hoy')
+      : 'todo lo guardado'));
+    partes.push('Entidad: ' + (V2.entidad() || 'todas'));
+    if (V2.esCoordinacion()) partes.push('Gestor: ' + (f.gestor ? gestoresVistos[f.gestor] || f.gestor : 'todos'));
+    partes.push('Causal: ' + (f.familia ? f.familia + ' · ' + nombre(CAUSALES, f.familia) : 'todas'));
+    partes.push('Estado: ' + (nombre(ESTADOS, f.estado) || 'todos'));
+    if (d.alcance === 'mias') partes.push('Solo las glosas de quien lo imprime');
+    return partes;
   }
 
   function diasEntre(desde, hasta) {

@@ -966,12 +966,12 @@ Este capítulo recorre **todas** las funcionalidades, agrupadas en 14 familias.
 | Funcionalidad | Qué hace | Estado | Respaldo |
 |---|---|---|---|
 | Informes (página nueva) | El informe de gestión: cada cifra con su fuente | 🟡 | `app/services/informe_gestion.py` (29-10-2026) |
-| Mando ejecutivo y tablero | Indicadores para el Comité de Cartera: recuperado, objetado, tasa de recuperación | 🟡 | `app/api/routers/dashboard_ejecutivo.py` |
+| Mando ejecutivo y tablero | Indicadores para el Comité de Cartera: glosado, recuperado, aceptado y efectividad, con la misma cuenta de Informes → Gestión (11-11-2026) | 🟡 | `app/services/mando_ejecutivo.py`, `app/services/tablero.py` |
 | Plata recuperada | Cuánto se glosó y en qué terminó, mes a mes y entidad por entidad | 🟡 | `app/services/plata_recuperada.py` |
 | Estadísticas | 171 consultas de analítica | 🟡 seis de ellas cuentan doble el saldo, pero ninguna pantalla las usa (auditoría 06-11) | `app/api/routers/glosas_stats.py` |
 | Gobierno de la IA | Cuánto gasta la IA, en qué y quién la usa | 🟡 solo administrador | `app/api/routers/gobierno_ia.py` |
 | Informes PDF para Gerencia y Junta | Informes ejecutivos en PDF | 🟡 | `app/api/routers/informes.py` |
-| Export al ERP contable | CSV con encabezados de SIIGO y Hélisa | 🧪 sin uso documentado | `app/api/routers/export_erp.py` |
+| Export al ERP contable | Bajaba un CSV con encabezados de SIIGO y Hélisa | ⛔ apagado el 11-11-2026: las cifras no coincidían con las del motor y nadie lo había pedido (P-190) | `app/api/routers/export_erp.py` |
 
 ### Familia L · Control: buzón, auditoría y salud del sistema
 
@@ -2306,14 +2306,14 @@ Cada fila es un archivo de `app/api/routers/`. «Rutas» es cuántas direcciones
 | `contratos` | `/contratos` | 20 | Contratos por entidad: cláusulas, tarifas, documentos del share y el contrato vigente (MG-13). *(el archivo no trae descripción; la escribió esta exposición)* |
 | `credenciales` | `/credenciales` | 4 | Vault de credenciales de plataformas EPS — endpoints (jun-2026). |
 | `cups` | `/cups` | 4 | Búsqueda en el catálogo CUPS (Ronda 50 Paso 4). |
-| `dashboard_ejecutivo` | `/dashboard-ejecutivo` | 4 | Dashboard ejecutivo live para directivos (Ronda 9). |
+| `dashboard_ejecutivo` | `/dashboard-ejecutivo` | 2 | El Mando ejecutivo (`/vivo`, una sola foto) y la plata recuperada. Hasta el 11-11-2026 eran 4 rutas: `/operacion` y `/detector-actividad` se quitaron. |
 | `diagnostico` | `/admin/diagnostico` | 3 | diagnostico.py — Status / Diagnostic page del motor (A.2 del plan UX). |
 | `diagnostico_calidad` | `/admin/diagnostico-calidad` | 1 | Diagnóstico de calidad del dictamen, servido por HTTP. |
 | `dictamen_pdf` | `/dictamen-pdf` | 1 | PDF profesional del dictamen. Genera PDF con membrete institucional HUS, tipografia premium, tabla de identificacion, secciones formateadas y hash SHA-256 de integridad. Listo para firmar/en |
 | `dos_fa` | `/2fa` | 6 | 2FA TOTP para cuentas con rol sensible. Flujo: 1. Usuario llama POST /2fa/setup → obtiene secret + QR + códigos de respaldo 2. Escanea el QR en Google Authenticator / Authy / 1Password 3. Ll |
 | `entrada_unica` | `/entrada-unica` | 13 | La entrada única (06-11-2026): subir el libro de Cartera y ver qué encontró el motor. |
 | `eventos_live` | `/eventos` | 5 | Server-Sent Events (SSE) para importación masiva y notificaciones en tiempo real. |
-| `export_erp` | `/export-erp` | 1 | Export a ERP contable (CSV con encabezados estándar SIIGO/Hélisa). |
+| `export_erp` | `/export-erp` | 1 | Export a ERP contable: apagado desde el 11-11-2026. La ruta contesta que no está disponible y por qué. |
 | `exportar` | `/exportar` | 1 | Export al formato DGH (Excel de 26 columnas canónicas). |
 | `firma` | `/firma` | 1 | Router de firma digital — R85 P1. Endpoints: POST /firma/verificar — verifica la integridad de un dictamen firmado. |
 | `glosas` | `/glosas` | 135 | El núcleo de la glosa: historial, importar recepción, analizar y re-analizar, refinar, estados, exportes y lotes. *(el archivo no trae descripción; la escribió esta exposición)* |

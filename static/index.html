@@ -1560,13 +1560,6 @@ body.dark #p-conciliacion .form-card{background:var(--bg-card)}
 .analitica-title{font-size:1.05rem;font-weight:700;color:var(--text)}
 .analitica-sub{font-size:.78rem;color:var(--text3);margin-top:2px}
 .ap-select{padding:.4rem .7rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.82rem}
-.ap-recos{display:flex;flex-direction:column;gap:.5rem;margin-bottom:1rem}
-.ap-reco{display:flex;gap:.65rem;padding:.7rem .9rem;background:var(--bg-card);border:1px solid var(--border);border-left:3px solid var(--c-teal2);border-radius:8px;font-size:.83rem;color:var(--text2);line-height:1.45}
-.ap-reco-icon{flex-shrink:0;color:var(--c-teal2)}
-.ap-reco.warn{border-left-color:#f59e0b}
-.ap-reco.warn .ap-reco-icon{color:#f59e0b}
-.ap-reco.ok{border-left-color:var(--c-green)}
-.ap-reco.ok .ap-reco-icon{color:var(--c-green)}
 .analitica-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .ap-tbl-wrap{overflow-x:auto;margin-top:.6rem}
 .ap-tbl{width:100%;font-size:.78rem;border-collapse:collapse}
@@ -2463,19 +2456,114 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     display:block;text-align:center;font-size:9pt;font-weight:700;
     padding:6px 0;border-bottom:1.5px solid #0b3d91;margin-bottom:12px;color:#0b3d91;
   }
-  /* Mando ejecutivo en modo impresion: ocultar controles efimeros */
-  body.printing-mando #mando-auto, body.printing-mando label[for*="mando-auto"]{display:none!important}
+  /* Mando ejecutivo al imprimir: sin los controles, y entero. 11-11-2026:
+     salía solo lo que cabía en la primera pantalla, porque el panel y su
+     caja de adentro tienen alto fijo con barra de desplazamiento. */
+  body.printing-mando .mando-controles{display:none!important}
   body.printing-mando .panel:not(#p-mando){display:none!important}
-  body.printing-mando #p-mando{display:flex!important}
+  body.printing-mando #p-mando{display:block!important;height:auto!important;overflow:visible!important}
+  body.printing-mando #p-mando .dash-area{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important}
+  body.printing-mando #p-mando .dash-area > *{margin-bottom:10pt}
+  body.printing-mando #p-mando .mando-rejilla{display:block!important}
+  body.printing-mando #p-mando .mando-rejilla > *{margin-bottom:8pt}
+  /* De a dos por renglón: en cuatro columnas de una hoja carta la plata no
+     cabía y se partía en dos renglones («$ 1.606.715.2» y debajo «38»). */
+  body.printing-mando #p-mando .mando-kpis{grid-template-columns:repeat(2,1fr)!important}
+  body.printing-mando #p-mando .mando-kpis .kpi-num{white-space:nowrap}
+  body.printing-mando #p-mando button.mando-fila{display:flex!important}
+  body.printing-mando #p-mando table.mando-tabla th:last-child,
+  body.printing-mando #p-mando table.mando-tabla td:last-child{display:none!important}
+  /* Las tres cajas que envuelven al panel tienen el alto de la pantalla y
+     esconden lo que no cabe: ahí se cortaba la impresión. */
+  body.printing-mando #app, body.printing-mando .main-layout, body.printing-mando .workspace{display:block!important;height:auto!important;overflow:visible!important}
   body.printing-mando .kpi{break-inside:avoid;page-break-inside:avoid}
   body.printing-mando .chart-card{break-inside:avoid;page-break-inside:avoid;margin-bottom:8pt}
   body.printing-mando .kpi-num{font-size:14pt!important}
   body.printing-mando #p-mando button{display:none!important}
   body.printing-mando #p-mando::after{
-    content:"Generado el " attr(data-print-ts) " — Motor Glosas HUS";
+    content:"Mando ejecutivo · foto del " attr(data-print-ts) " · Motor de Glosas HUS";
     display:block;text-align:right;font-size:8pt;color:#475569;margin-top:1cm
   }
 }
+
+/* ─── MANDO EJECUTIVO (11-11-2026, rehecho) ────────────────────
+   Las tarjetas de cifras crecen o se achican para que la plata quepa
+   (antes eran seis columnas fijas, y «$ 2.168.401.034» salía cortado).
+   Los colores salen del sistema de diseño; en oscuro van más claros para
+   que se lean sobre el fondo azul. */
+#p-mando,#p-dashboard{--mando-rojo:var(--sds-rose);--mando-ambar:var(--sds-amber);--mando-verde:var(--sds-success);--mando-azul:var(--sds-blue-700);
+  --mando-rojo-bg:rgba(198,40,40,.08);--mando-ambar-bg:rgba(196,69,0,.09);--mando-verde-bg:rgba(46,125,50,.09);--mando-azul-bg:rgba(21,101,192,.07)}
+body.dark #p-mando,body.dark #p-dashboard{--mando-rojo:#ff8a80;--mando-ambar:#ffb74d;--mando-verde:#81c784;--mando-azul:#90caf9;
+  --mando-rojo-bg:rgba(239,83,80,.16);--mando-ambar-bg:rgba(255,167,38,.14);--mando-verde-bg:rgba(102,187,106,.14);--mando-azul-bg:rgba(66,165,245,.14)}
+#p-mando .mando-kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+#p-mando .mando-kpis .kpi-num{font-size:clamp(1.15rem,1.55vw,1.6rem);overflow-wrap:anywhere}
+#p-mando .mando-rojo{color:var(--mando-rojo)}
+#p-mando .mando-ambar{color:var(--mando-ambar)}
+#p-mando .mando-verde{color:var(--mando-verde)}
+#p-mando .mando-azul{color:var(--mando-azul)}
+#p-mando .mando-seccion{font-size:.82rem;font-weight:700;color:var(--text);margin-top:.25rem}
+#p-mando .mando-seccion span{font-weight:400;color:var(--text2)}
+#p-mando .mando-seccion small{display:block;font-weight:400;color:var(--text3);font-size:.72rem;margin-top:.1rem}
+#p-mando .mando-rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem}
+#p-mando .mando-rejilla.con-tabla{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
+@media(max-width:1100px){#p-mando .mando-rejilla.con-tabla{grid-template-columns:minmax(0,1fr)}}
+#p-mando .mando-caja{font-size:.8rem;color:var(--text2)}
+#p-mando .mando-fila{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border)}
+#p-mando .mando-fila:last-of-type{border-bottom:0}
+#p-mando .mando-fila .izq{min-width:0;flex:1}
+#p-mando .mando-fila .izq b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-weight:600}
+#p-mando .mando-fila .izq span{display:block;font-size:.72rem;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#p-mando .mando-fila .der{text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums}
+#p-mando .mando-fila .der b{display:block;color:var(--text)}
+#p-mando .mando-fila .der span{display:block;font-size:.7rem;color:var(--text3)}
+#p-mando button.mando-fila{width:100%;background:none;border:0;border-bottom:1px solid var(--border);font:inherit;color:inherit;text-align:left;cursor:pointer}
+#p-mando button.mando-fila:hover,#p-mando button.mando-fila:focus-visible{background:var(--mando-azul-bg)}
+#p-mando .mando-vacio{color:var(--text3);text-align:center;padding:1rem}
+#p-mando .mando-nota{font-size:.72rem;color:var(--text3);margin-top:.5rem}
+#p-mando .mando-barra{height:6px;background:var(--border);border-radius:3px;margin:.2rem 0}
+#p-mando .mando-barra i{display:block;height:6px;border-radius:3px;background:var(--mando-azul)}
+#p-mando .mando-aviso{padding:.7rem 1rem;border-radius:6px;border-left:4px solid var(--mando-azul);background:var(--mando-azul-bg)}
+#p-mando .mando-aviso b{display:block;font-size:.88rem;color:var(--mando-azul)}
+#p-mando .mando-aviso span{font-size:.78rem;color:var(--text2)}
+#p-mando .mando-aviso.critica{border-left-color:var(--mando-rojo);background:var(--mando-rojo-bg)}
+#p-mando .mando-aviso.critica b{color:var(--mando-rojo)}
+#p-mando .mando-aviso.alta{border-left-color:var(--mando-ambar);background:var(--mando-ambar-bg)}
+#p-mando .mando-aviso.alta b{color:var(--mando-ambar)}
+#p-mando .mando-aviso.bien{border-left-color:var(--mando-verde);background:var(--mando-verde-bg)}
+#p-mando .mando-aviso.bien b{color:var(--mando-verde)}
+#p-mando .mando-error{padding:.8rem 1rem;border-radius:6px;border-left:4px solid var(--mando-rojo);background:var(--mando-rojo-bg);color:var(--mando-rojo);font-size:.85rem;font-weight:600}
+#p-mando table.mando-tabla{width:100%;border-collapse:collapse;font-size:.78rem}
+#p-mando table.mando-tabla thead th{background:var(--bg-subtle);font-size:.66rem;text-transform:uppercase;letter-spacing:.4px;color:var(--text3);font-weight:700;padding:.35rem .4rem;border-bottom:1px solid var(--border);text-align:right;white-space:normal}
+#p-mando table.mando-tabla th:first-child,#p-mando table.mando-tabla td:first-child{text-align:left}
+#p-mando table.mando-tabla td{padding:.4rem;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+#p-mando table.mando-tabla td.gestor{max-width:15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#p-mando table.mando-tabla button{font-size:.7rem;padding:.2rem .5rem}
+#p-mando .mando-pie{font-size:.72rem;color:var(--text3);text-align:center}
+
+/* ─── TABLERO (11-11-2026) ─────────────────────────────────────
+   Usa los mismos colores del Mando, definidos arriba para los dos. */
+#p-dashboard .tablero-nota{font-size:.72rem;color:var(--text3)}
+#p-dashboard .tab-grafica{position:relative;width:100%}
+#p-dashboard .tab-bloque{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:1rem 1.25rem}
+#p-dashboard .tab-bloque-titulo{font-weight:700;color:var(--text);font-size:.95rem}
+#p-dashboard .tab-subtitulo{font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:.3rem}
+#p-dashboard .tab-caja{background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:.7rem 1rem;text-align:left}
+#p-dashboard .tab-caja-t{font-size:.68rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+#p-dashboard .tab-caja-n{font-size:clamp(1.05rem,1.4vw,1.3rem);font-weight:800;color:var(--text);margin-top:.15rem;overflow-wrap:anywhere}
+#p-dashboard .tab-caja-s{font-size:.68rem;color:var(--text3);margin-top:.15rem}
+#p-dashboard .tab-caja.verde{background:var(--mando-verde-bg);border-color:var(--mando-verde)}
+#p-dashboard .tab-caja.verde .tab-caja-n{color:var(--mando-verde)}
+#p-dashboard .tab-caja.rojo{background:var(--mando-rojo-bg);border-color:var(--mando-rojo)}
+#p-dashboard .tab-caja.rojo .tab-caja-n{color:var(--mando-rojo)}
+#p-dashboard .tab-caja.azul{background:var(--mando-azul-bg);border-color:var(--mando-azul)}
+#p-dashboard .tab-caja.azul .tab-caja-n{color:var(--mando-azul)}
+#p-dashboard .tab-rojo{color:var(--mando-rojo)}
+#p-dashboard .tab-verde{color:var(--mando-verde)}
+#p-dashboard table.tab-tabla{width:100%;border-collapse:collapse;font-size:.76rem}
+#p-dashboard table.tab-tabla thead th{background:var(--bg-subtle);text-align:left;padding:.4rem .5rem;font-size:.68rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);white-space:normal}
+#p-dashboard table.tab-tabla td{padding:.4rem .5rem;border-bottom:1px solid var(--border);color:var(--text2)}
+#p-dashboard table.tab-tabla thead th.num,#p-dashboard table.tab-tabla td.num{text-align:right;font-variant-numeric:tabular-nums}
+#p-dashboard table.tab-tabla tr:last-child td{border-bottom:0}
 
 /* ─── ONBOARDING TOUR ──────────────────────────────────────── */
 .onb-backdrop{position:fixed;inset:0;background:rgba(11,18,32,.72);z-index:9998;display:none;backdrop-filter:blur(3px)}
@@ -3317,12 +3405,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     </div>
     <div class="hdr-right">
       <div class="hdr-kpis" id="hdr-kpis" style="display:flex;align-items:center;gap:.8rem;padding:.25rem .7rem;margin-right:.4rem;background:rgba(255,255,255,.08);border-radius:20px;font-size:.7rem;color:rgba(255,255,255,.85);font-weight:600;letter-spacing:.2px;">
-        <span id="hdr-kpi-glosas" title="Glosas registradas este mes — el contador arranca de cero cada día 1" style="display:inline-flex;align-items:center;gap:.3rem">
+        <span id="hdr-kpi-glosas" title="Glosas que llegaron este mes. El contador arranca de cero cada día 1." style="display:inline-flex;align-items:center;gap:.3rem">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.85"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           <span data-num="—">—</span>
         </span>
         <span style="opacity:.3">·</span>
-        <span id="hdr-kpi-recuperado" title="Valor recuperado este mes — también arranca de cero cada día 1" style="display:inline-flex;align-items:center;gap:.3rem">
+        <span id="hdr-kpi-recuperado" title="Lo que las entidades levantaron de las glosas que llegaron este mes. Arranca de cero cada día 1." style="display:inline-flex;align-items:center;gap:.3rem">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.85"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
           <span data-num="—">—</span>
         </span>
@@ -3887,57 +3975,64 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div class="venc-tarjeta-pie" id="venc-tarjeta-pie"></div>
         </div>
 
+        <!-- 11-11-2026: las cifras del mes son las de Informes → Gestión.
+             «Valor recuperado» y «Tasa de éxito» eran lo glosado menos lo
+             aceptado: decían 100 % sin que se hubiera recuperado un peso. -->
         <div class="kpi-grid" id="kpi-grid">
-          <div class="kpi"><div class="kpi-lbl">Total glosas</div><div class="kpi-num" id="k-total">—</div><div class="kpi-sub">procesadas en el mes</div></div>
-          <div class="kpi"><div class="kpi-lbl">Valor objetado</div><div class="kpi-num" id="k-obj">—</div><div class="kpi-sub">acumulado del mes</div></div>
-          <div class="kpi"><div class="kpi-lbl">Valor recuperado</div><div class="kpi-num" id="k-rec">—</div><div class="kpi-sub">en favor de la IPS</div></div>
-          <div class="kpi"><div class="kpi-lbl">Tasa de éxito</div><div class="kpi-num" id="k-exito">—</div><div class="kpi-sub">glosas defendidas</div></div>
-          <div class="kpi"><div class="kpi-lbl">Promedio por glosa</div><div class="kpi-num" id="k-prom">—</div><div class="kpi-sub">valor promedio</div></div>
-          <div class="kpi"><div class="kpi-lbl">Pendientes</div><div class="kpi-num" id="k-pend">—</div><div class="kpi-sub">sin resolver</div></div>
+          <div class="kpi"><div class="kpi-lbl">Glosas del mes</div><div class="kpi-num" id="k-total">—</div><div class="kpi-sub">las que llegaron este mes</div></div>
+          <div class="kpi"><div class="kpi-lbl">Glosado</div><div class="kpi-num" id="k-obj">—</div><div class="kpi-sub">en las glosas del mes</div></div>
+          <div class="kpi"><div class="kpi-lbl">Recuperado</div><div class="kpi-num" id="k-rec">—</div><div class="kpi-sub">lo que las entidades levantaron</div></div>
+          <div class="kpi"><div class="kpi-lbl">Efectividad</div><div class="kpi-num" id="k-exito">—</div><div class="kpi-sub" id="k-exito-sub">recuperado sobre lo ya decidido</div></div>
+          <div class="kpi"><div class="kpi-lbl">Promedio por glosa</div><div class="kpi-num" id="k-prom">—</div><div class="kpi-sub">glosado entre las glosas del mes</div></div>
+          <div class="kpi"><div class="kpi-lbl">Sin contestar</div><div class="kpi-num" id="k-pend">—</div><div class="kpi-sub" id="k-pend-sub">de todas las glosas</div></div>
         </div>
+        <div class="tablero-nota">Las cifras del mes son las mismas de Informes → Gestión, «Este mes»: por la fecha de llegada de cada glosa, sin las duplicadas ocultas ni las anuladas.</div>
         <div class="charts-grid">
-          <div class="chart-card"><div class="chart-hdr">Glosas por EPS</div><canvas id="ch-eps" style="max-height:220px"></canvas></div>
-          <div class="chart-card"><div class="chart-hdr">Distribución por Estado</div><canvas id="ch-estado" style="max-height:220px"></canvas></div>
-          <div class="chart-card"><div class="chart-hdr">Tipo de Glosa</div><canvas id="ch-tipo" style="max-height:220px"></canvas></div>
-          <div class="chart-card full"><div class="chart-hdr">Tendencia de Recuperación Mensual</div><canvas id="ch-trend" style="max-height:180px"></canvas></div>
+          <div class="chart-card"><div class="chart-hdr" id="ch-eps-titulo">Glosas por entidad</div><div class="tab-grafica" style="height:300px"><canvas id="ch-eps"></canvas></div></div>
+          <div class="chart-card"><div class="chart-hdr">Glosas por estado</div><div class="tab-grafica" style="height:300px"><canvas id="ch-estado"></canvas></div></div>
+          <div class="chart-card"><div class="chart-hdr">Glosas por causal (Res. 2284 de 2023)</div><div class="tab-grafica" style="height:260px"><canvas id="ch-tipo"></canvas></div></div>
+          <div class="chart-card full"><div class="chart-hdr">Glosado, recuperado y aceptado, por mes de llegada</div><div class="tab-grafica" style="height:240px"><canvas id="ch-trend"></canvas></div></div>
         </div>
+        <div class="tablero-nota">Las tres primeras gráficas cuentan todas las glosas, no solo las del mes.</div>
 
         <!-- Sprint #7: Dashboard plata recuperada (detalle gerencial) -->
-        <div id="plata-recuperada-block" style="background:var(--card-bg,#fff);border:1px solid var(--border);border-radius:8px;padding:1rem 1.25rem;margin-top:1rem;">
+        <!-- 11-11-2026: el fondo era «var(--card-bg,#fff)», y --card-bg no existe:
+             en oscuro quedaba letra clara sobre fondo blanco. -->
+        <div id="plata-recuperada-block" class="tab-bloque">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:.8rem">
             <div>
-              <div style="font-weight:700;color:#0f766e;font-size:.95rem">💰 Plata recuperada · vista gerencial</div>
-              <div style="font-size:.75rem;color:var(--text3)">Cuánto dinero le recuperó el motor al hospital, agrupado por EPS, código y mes.</div>
+              <div class="tab-bloque-titulo">Plata recuperada, de todas las glosas</div>
+              <div style="font-size:.75rem;color:var(--text3)">Cuánto se glosó, cuánto levantaron las entidades y cuánto aceptó el hospital; por entidad, por código y por mes de llegada.</div>
             </div>
             <button class="btn btn-ghost" onclick="cargarPlataRecuperada()" style="font-size:.78rem;padding:.3rem .7rem">Actualizar</button>
           </div>
           <div id="plata-recuperada-totales" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem;margin-bottom:1rem"></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem">
             <div>
-              <div style="font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:.3rem">Top EPS por valor recuperado</div>
+              <div class="tab-subtitulo">Entidades con más plata recuperada</div>
               <div id="plata-eps-tabla" style="font-size:.78rem"></div>
             </div>
             <div>
-              <div style="font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:.3rem">Top códigos de glosa</div>
+              <div class="tab-subtitulo">Códigos de glosa con más plata recuperada</div>
               <div id="plata-codigo-tabla" style="font-size:.78rem"></div>
             </div>
           </div>
           <div style="margin-top:1rem">
-            <div style="font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:.3rem">Por mes (últimos 12)</div>
+            <div class="tab-subtitulo">Por mes de llegada (los últimos 12 con glosas)</div>
             <div id="plata-mes-tabla" style="font-size:.78rem;overflow-x:auto"></div>
           </div>
         </div>
 
         <!-- R55 P4: Métricas IA — costo, latencia, cache hit -->
-        <div id="metricas-ia-block" style="background:var(--card-bg, #fff);border:1px solid var(--border);border-radius:8px;padding:1rem 1.25rem;margin-top:1rem;">
+        <div id="metricas-ia-block" class="tab-bloque">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:.8rem;">
             <div>
-              <div style="font-weight:700;color:#1e40af;font-size:.95rem;">Métricas de IA · costos y latencia</div>
-              <div style="font-size:.75rem;color:var(--text3);">Llamadas a Claude (Anthropic) — agregaciones desde la tabla ai_calls</div>
+              <div class="tab-bloque-titulo">Uso de la IA</div>
+              <div style="font-size:.75rem;color:var(--text3);">Cuántas veces se usó, cuánto costó (en dólares) y cuánto tarda en contestar.</div>
             </div>
             <div style="display:flex;gap:.4rem;align-items:center;">
-              <select id="mia-ventana" onchange="cargarMetricasIa()" style="padding:.3rem .5rem;font-size:.78rem;">
-                <option value="1">Últimas 24h</option>
+              <select id="mia-ventana" onchange="cargarMetricasIa()" aria-label="De cuánto tiempo" style="padding:.3rem .5rem;font-size:.78rem;">
+                <option value="1">Último día</option>
                 <option value="7">Última semana</option>
                 <option value="30">Último mes</option>
               </select>
@@ -3945,16 +4040,16 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             </div>
           </div>
           <div id="mia-contenido" style="font-size:.85rem;color:var(--text3);text-align:center;padding:1rem;">
-            Cargando métricas…
+            Cargando…
           </div>
         </div>
 
-        <!-- Win-rate por EPS + código (feature #7) -->
+        <!-- Cuánto se levanta, por entidad y código -->
         <div class="analitica-block" id="win-rate-block" style="margin-top:1rem">
           <div class="analitica-hdr">
             <div>
-              <div class="analitica-title">🏆 Win-rate por EPS + código</div>
-              <div class="analitica-sub">Tasa de levantamiento por combinación, con tendencia vs el periodo anterior. Ventana <span id="wr-ventana-lbl">90</span> días.</div>
+              <div class="analitica-title">Cuánto se levanta, por entidad y código</div>
+              <div class="analitica-sub">De las glosas que cada entidad ya decidió en los últimos <span id="wr-ventana-lbl">90</span> días, cuántas levantó, y si va mejor o peor que en los días anteriores.</div>
             </div>
             <div style="display:flex;gap:.5rem;align-items:center">
               <select id="wr-ventana" onchange="cargarWinRateDetalle()" class="ap-select">
@@ -3975,13 +4070,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="analitica-block">
           <div class="analitica-hdr">
             <div>
-              <div class="analitica-title">Analítica predictiva</div>
-              <div class="analitica-sub">Recomendaciones automáticas a partir de los últimos <span id="ap-ventana-lbl">180</span> días</div>
+              <div class="analitica-title">Las glosas que llegaron en los últimos <span id="ap-ventana-lbl">180</span> días <span id="ap-rango" style="font-weight:400;color:var(--text3);font-size:.8rem"></span></div>
+              <div class="analitica-sub">Qué pasó con ellas, por entidad, por código y por causal. Son cuentas de lo que ya pasó: no predicen ni recomiendan.</div>
             </div>
             <div style="display:flex;gap:.5rem;align-items:center">
-              <button class="btn btn-ghost" onclick="generarInformeEjecutivo()" title="Informe ejecutivo PDF del mes actual">📊 Informe ejecutivo</button>
-              <button class="btn btn-ghost" onclick="exportarERP()" title="CSV contable SIIGO/Hélisa">💼 Export ERP</button>
-              <select id="ap-ventana" onchange="cargarAnaliticaPredictiva()" class="ap-select">
+              <select id="ap-ventana" onchange="cargarAnaliticaPredictiva()" class="ap-select" aria-label="De cuántos días">
                 <option value="30">30 días</option>
                 <option value="90">90 días</option>
                 <option value="180" selected>180 días</option>
@@ -3991,24 +4084,38 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             </div>
           </div>
 
-          <div id="ap-recos" class="ap-recos"></div>
-
           <div class="analitica-grid">
             <div class="chart-card">
-              <div class="chart-hdr">Top EPS por valor objetado</div>
+              <div class="chart-hdr">Entidades con más glosado</div>
               <div class="ap-tbl-wrap"><table class="ap-tbl" id="ap-top-eps"></table></div>
             </div>
             <div class="chart-card">
-              <div class="chart-hdr">Tasa de éxito por código de glosa</div>
+              <div class="chart-hdr">Códigos con más glosas</div>
               <div class="ap-tbl-wrap"><table class="ap-tbl" id="ap-codigos"></table></div>
             </div>
             <div class="chart-card">
-              <div class="chart-hdr">Desempeño por tipo</div>
+              <div class="chart-hdr">Por causal (Res. 2284 de 2023)</div>
               <div class="ap-tbl-wrap"><table class="ap-tbl" id="ap-tipos"></table></div>
             </div>
             <div class="chart-card">
-              <div class="chart-hdr">Distribución por día de la semana</div>
-              <canvas id="ch-dow" style="max-height:220px"></canvas>
+              <div class="chart-hdr">Glosas por día de la semana en que llegaron</div>
+              <div class="tab-grafica" style="height:220px"><canvas id="ch-dow"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- El informe ejecutivo del mes. 11-11-2026: el mes y el año se
+             escogen aquí; antes se preguntaban con dos ventanitas del navegador. -->
+        <div class="tab-bloque">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
+            <div>
+              <div class="tab-bloque-titulo">Informe ejecutivo del mes</div>
+              <div style="font-size:.75rem;color:var(--text3)">Una hoja para imprimir, con las mismas cifras de Informes → Gestión para ese mes.</div>
+            </div>
+            <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+              <select id="tab-inf-mes" class="ap-select" aria-label="Mes del informe ejecutivo"></select>
+              <input id="tab-inf-anio" class="ap-select" type="number" min="2020" max="2100" aria-label="Año del informe ejecutivo" style="width:5.5rem"/>
+              <button class="btn btn-ghost" onclick="generarInformeEjecutivo()" title="Abre el informe de ese mes en otra ventana, listo para imprimir">Abrir el informe ejecutivo</button>
             </div>
           </div>
         </div>
@@ -4507,106 +4614,112 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       </div>
     </div>
 
-    <!-- B.1: Mando ejecutivo single-pane-of-glass (coord/admin) -->
+    <!-- Mando ejecutivo (coordinación y administración).
+         11-11-2026, rehecho después de la prueba en vivo de «7 · Informes».
+         Es una sola foto (GET /dashboard-ejecutivo/vivo), contada con las
+         reglas de Gestión, Inicio y Vencimientos: app/services/mando_ejecutivo.py.
+         Antes eran tres consultas con tres cuentas, y un «detector» que se caía
+         en el PC. El botón «Auto-balancear» se quitó: repartía glosas que ya
+         tenían gestor (P-190). -->
     <div class="panel" id="p-mando">
       <div class="dash-area" style="overflow-y:auto;padding:1rem 1.25rem">
         <div class="rep-tabbar-host" data-activo="mando"></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem">
           <div>
             <div style="font-size:1.15rem;font-weight:700;color:var(--text)">⚡ Mando ejecutivo</div>
-            <div style="font-size:.78rem;color:var(--text3)">Single-pane-of-glass · refresca cada 30s · <span id="mando-ts" style="color:var(--text2)">—</span></div>
+            <div style="font-size:.78rem;color:var(--text3)">La foto de hoy para coordinación · <span id="mando-ts" style="color:var(--text2)">cargando…</span></div>
           </div>
-          <div style="display:flex;gap:.4rem;flex-wrap:wrap">
-            <label style="display:flex;align-items:center;gap:.35rem;font-size:.75rem;color:var(--text3)"><input type="checkbox" id="mando-auto" checked style="width:auto;margin:0"> auto-refresh</label>
-            <button class="btn btn-ghost" onclick="autoBalancearCarga()" style="font-size:.8rem;background:#0d9488;color:#fff;border:0" title="Distribuir glosas pendientes sin asignar entre gestores activos (round-robin balanceado)">⚖️ Auto-balancear</button>
-            <button class="btn btn-ghost" onclick="imprimirMando()" style="font-size:.8rem" title="Imprimir/exportar PDF del Mando ejecutivo (Ctrl+P)">🖨️ Imprimir</button>
+          <div class="mando-controles" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">
+            <label for="mando-auto" style="display:flex;align-items:center;gap:.35rem;font-size:.75rem;color:var(--text3)"><input type="checkbox" id="mando-auto" checked style="width:auto;margin:0"> Se actualiza sola cada 30 segundos</label>
+            <button class="btn btn-ghost" onclick="imprimirMando()" style="font-size:.8rem" title="Imprimir el Mando o guardarlo como PDF">🖨️ Imprimir</button>
             <button class="btn btn-ghost" onclick="loadMando()" style="font-size:.8rem">Actualizar</button>
           </div>
         </div>
 
-        <!-- Alertas proactivas (banner) -->
-        <div id="mando-alertas" style="display:flex;flex-direction:column;gap:.5rem;margin-bottom:1rem"></div>
+        <!-- Si la foto no carga se dice aquí. Antes las tarjetas se quedaban
+             con una raya y la pantalla no avisaba nada. -->
+        <div id="mando-error" class="mando-error" role="alert" style="display:none"></div>
 
-        <!-- KPIs grandes -->
-        <div class="kpi-grid" style="margin-bottom:1rem">
-          <div class="kpi"><div class="kpi-lbl">Recuperado mes</div><div class="kpi-num" id="mando-rec" style="color:#16a34a">—</div><div class="kpi-sub" id="mando-rec-sub">—</div></div>
-          <div class="kpi"><div class="kpi-lbl">Tasa recuperación</div><div class="kpi-num" id="mando-tasa">—</div><div class="kpi-sub">% sobre objetado</div></div>
-          <div class="kpi"><div class="kpi-lbl">Glosas hoy</div><div class="kpi-num" id="mando-hoy">—</div><div class="kpi-sub">analizadas</div></div>
-          <div class="kpi"><div class="kpi-lbl">Pendientes</div><div class="kpi-num" id="mando-pend" style="color:#0369a1">—</div><div class="kpi-sub">sin resolver</div></div>
-          <div class="kpi"><div class="kpi-lbl">Crit. 48h</div><div class="kpi-num" id="mando-48h" style="color:#f59e0b">—</div><div class="kpi-sub">vencen pronto</div></div>
-          <div class="kpi"><div class="kpi-lbl">Vencidas</div><div class="kpi-num" id="mando-venc" style="color:#dc2626">—</div><div class="kpi-sub">fuera de plazo</div></div>
+        <div id="mando-avisos" style="display:flex;flex-direction:column;gap:.5rem"></div>
+
+        <div class="mando-seccion">Este mes <span id="mando-mes-rango"></span><small>Las mismas cifras de Informes → Gestión, «Este mes».</small></div>
+        <div class="kpi-grid mando-kpis">
+          <div class="kpi"><div class="kpi-lbl">Glosado</div><div class="kpi-num" id="mando-glosado">—</div><div class="kpi-sub" id="mando-glosado-sub">&nbsp;</div></div>
+          <div class="kpi"><div class="kpi-lbl">Recuperado</div><div class="kpi-num mando-verde" id="mando-rec">—</div><div class="kpi-sub">lo que las entidades levantaron</div></div>
+          <div class="kpi"><div class="kpi-lbl">Aceptado</div><div class="kpi-num" id="mando-acep">—</div><div class="kpi-sub">lo que el hospital aceptó</div></div>
+          <div class="kpi"><div class="kpi-lbl">Efectividad</div><div class="kpi-num" id="mando-efec">—</div><div class="kpi-sub" id="mando-efec-sub">recuperado sobre lo ya decidido</div></div>
         </div>
 
-        <!-- Panel operacional: dónde se atasca y quién lleva cuánto -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1rem;margin-bottom:1rem">
-          <div class="chart-card">
-            <div class="chart-hdr">🚧 Dónde se atasca el trabajo (glosas abiertas por estado)</div>
-            <div id="mando-cuellos" style="padding:.6rem;font-size:.8rem">—</div>
-          </div>
-          <div class="chart-card">
-            <div class="chart-hdr">🎒 Carga por auditor (abiertas · vencidas · valor)</div>
-            <div id="mando-carga" style="padding:.6rem;font-size:.8rem">—</div>
-          </div>
+        <div class="mando-seccion">Hoy<small>Sin contestar, como en Gestión. Críticas, vencidas y abiertas, como en Inicio y en Vencimientos.</small></div>
+        <div class="kpi-grid mando-kpis">
+          <div class="kpi"><div class="kpi-lbl">Sin contestar</div><div class="kpi-num mando-azul" id="mando-sin">—</div><div class="kpi-sub" id="mando-sin-sub">&nbsp;</div></div>
+          <div class="kpi"><div class="kpi-lbl">Críticas</div><div class="kpi-num mando-ambar" id="mando-crit">—</div><div class="kpi-sub" id="mando-crit-sub">&nbsp;</div></div>
+          <div class="kpi"><div class="kpi-lbl">Vencidas</div><div class="kpi-num mando-rojo" id="mando-venc">—</div><div class="kpi-sub" id="mando-venc-sub">&nbsp;</div></div>
+          <div class="kpi"><div class="kpi-lbl">Abiertas</div><div class="kpi-num" id="mando-abiertas">—</div><div class="kpi-sub" id="mando-abiertas-sub">&nbsp;</div></div>
+          <div class="kpi"><div class="kpi-lbl">Cargadas hoy</div><div class="kpi-num" id="mando-hoy">—</div><div class="kpi-sub">glosas que entraron al motor</div></div>
         </div>
 
-        <!-- Rankings lado a lado -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1rem">
+        <div class="mando-rejilla con-tabla">
           <div class="chart-card">
-            <div class="chart-hdr">🏆 Top gestores del mes (por valor recuperado)</div>
-            <div id="mando-top-gestores" style="padding:.6rem;font-size:.8rem">—</div>
+            <div class="chart-hdr">En qué estado están las glosas abiertas</div>
+            <div id="mando-estados" class="mando-caja">Cargando…</div>
           </div>
           <div class="chart-card">
-            <div class="chart-hdr">⚠️ EPS con más ratificación (revisar argumentación)</div>
-            <div id="mando-eps-ratif" style="padding:.6rem;font-size:.8rem">—</div>
+            <div class="chart-hdr">Carga por gestor</div>
+            <div id="mando-gestores" class="mando-caja">Cargando…</div>
           </div>
         </div>
 
-        <!-- Métricas IA por gestor (costos del mes) -->
-        <div style="margin-top:1rem">
+        <div class="mando-rejilla">
           <div class="chart-card">
-            <div class="chart-hdr" style="display:flex;justify-content:space-between;align-items:center">
-              <span>💸 Costo IA por gestor (últimos 30 días)</span>
-              <select id="mando-ia-ventana" onchange="loadMandoIAPorUsuario()" class="no-print" style="font-size:.7rem;padding:.15rem .4rem;width:auto">
-                <option value="1">24h</option>
-                <option value="7">7d</option>
-                <option value="30" selected>30d</option>
-              </select>
-            </div>
-            <div id="mando-ia-usuarios" style="padding:.6rem;font-size:.8rem">—</div>
+            <div class="chart-hdr">Quién recuperó más este mes</div>
+            <div id="mando-recuperaron" class="mando-caja">Cargando…</div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-hdr">Entidades que más ratificaron este mes</div>
+            <div id="mando-ratifican" class="mando-caja">Cargando…</div>
           </div>
         </div>
 
-        <!-- Vacaciones: lista de gestores ausentes (visible al ejecutivo) -->
-        <div id="mando-vacaciones-wrap" style="margin-top:1rem;display:none">
+        <div class="mando-rejilla">
           <div class="chart-card">
-            <div class="chart-hdr">🏖️ Gestores en vacaciones (activas o programadas en 7 días)</div>
-            <div id="mando-vacaciones" style="padding:.6rem;font-size:.8rem">—</div>
+            <div class="chart-hdr" id="mando-sin-entrar-titulo">Gestores con glosas sin contestar que no han entrado al motor</div>
+            <div id="mando-sin-entrar" class="mando-caja">Cargando…</div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-hdr" id="mando-viejas-titulo">Sin contestar desde hace más de una semana</div>
+            <div id="mando-viejas" class="mando-caja">Cargando…</div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-hdr" id="mando-alto-titulo">Alto valor en riesgo</div>
+            <div id="mando-alto-valor" class="mando-caja">Cargando…</div>
           </div>
         </div>
 
-        <!-- B.3: Detector de actividad inteligente -->
-        <div style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1rem">
+        <!-- Vacaciones: solo sale si hay alguien -->
+        <div id="mando-vacaciones-wrap" style="display:none">
           <div class="chart-card">
-            <div class="chart-hdr">😴 Gestores inactivos (con pendientes asignados)</div>
-            <div id="mando-inactivos" style="padding:.6rem;font-size:.8rem">—</div>
-          </div>
-          <div class="chart-card">
-            <div class="chart-hdr">⏳ Glosas estancadas (sin progreso ≥7 días)</div>
-            <div id="mando-estancadas" style="padding:.6rem;font-size:.8rem">—</div>
-          </div>
-          <div class="chart-card">
-            <div class="chart-hdr">💰 Alto valor en riesgo (>1M, vence en 48h o vencido)</div>
-            <div id="mando-alto-valor" style="padding:.6rem;font-size:.8rem">—</div>
-          </div>
-          <div class="chart-card">
-            <div class="chart-hdr">📊 Carga concentrada (top 5 con más pendientes)</div>
-            <div id="mando-carga" style="padding:.6rem;font-size:.8rem">—</div>
+            <div class="chart-hdr">Gestores en vacaciones (ahora o en los próximos 7 días)</div>
+            <div id="mando-vacaciones" class="mando-caja">—</div>
           </div>
         </div>
 
-        <div style="margin-top:1rem;font-size:.7rem;color:var(--text3);text-align:center">
-          Datos en tiempo real · Endpoint: <code>/dashboard-ejecutivo/vivo</code> ·
-          Solo COORDINADOR / SUPER_ADMIN
+        <!-- Lo que ha costado la IA, por persona -->
+        <div class="chart-card">
+          <div class="chart-hdr" style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap">
+            <span>Lo que ha costado la IA, por persona (en dólares)</span>
+            <select id="mando-ia-ventana" onchange="loadMandoIAPorUsuario()" class="no-print" aria-label="De cuántos días" style="font-size:.72rem;padding:.15rem .4rem;width:auto;text-transform:none">
+              <option value="1">Último día</option>
+              <option value="7">Últimos 7 días</option>
+              <option value="30" selected>Últimos 30 días</option>
+            </select>
+          </div>
+          <div id="mando-ia-usuarios" class="mando-caja">Cargando…</div>
+        </div>
+
+        <div class="mando-pie">
+          El mes se cuenta por la fecha de llegada de cada glosa. No entran las duplicadas ocultas ni las anuladas<span id="mando-anuladas"></span>.
+          «Quién recuperó más» y «Entidades que más ratificaron» van por la fecha en que la entidad decidió.
         </div>
       </div>
     </div>
@@ -8213,9 +8326,14 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     transform:translateY(-2px);box-shadow:var(--sh-lg);
     border-color:var(--sinac-blue-200);
   }
+  /* 11-11-2026: las cifras caben. Con seis columnas fijas y la letra en
+     2,05rem, «$ 2.168.401.034» salía cortado a «$ 2.168.401» en una pantalla
+     de 1.440 de ancho: se leía mil veces menos. Ahora van de a tres (de a
+     dos en pantallas angostas) y la letra se achica con el ancho. */
+  #p-dashboard #kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   #p-dashboard #kpi-grid .kpi-num{
-    font-family:var(--font-display);font-weight:800;font-size:2.05rem;
-    letter-spacing:-.03em;
+    font-family:var(--font-display);font-weight:800;font-size:clamp(1.2rem,1.45vw,1.9rem);
+    letter-spacing:-.03em;overflow-wrap:anywhere;
   }
   #p-dashboard #kpi-grid .kpi-lbl{
     font-size:.64rem;letter-spacing:.08em;color:var(--text3);font-weight:700;
@@ -8234,7 +8352,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     color:var(--sinac-green-700);
   }
   @media(max-width:1100px){
-    #p-dashboard #kpi-grid .kpi-num{font-size:1.7rem}
+    #p-dashboard #kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #p-dashboard #kpi-grid .kpi-num{font-size:1.4rem}
   }
 
   /* ── 1. Header: responsive del wordmark ──────────────────────────── */
@@ -10368,7 +10487,7 @@ function tab(btn,id){
   if(id==='objeciones-dgh') objCargar();
   if(id==='resumen-mes') loadResumenMes();
   if(id==='pre-auditoria') preAudCargar();
-  if(id==='mando'){ loadMando(); loadOperacion(); }
+  if(id==='mando'){ loadMando(); }
   if(id==='mi-dia') cargarMiDia();
   if(id==='plata') cargarPlata();
   if(id==='admin-sugerencias') cargarPanelSugerencias();
@@ -11898,24 +12017,9 @@ async function restaurarVersion(glosaId, versionId){
   }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
 }
 
-async function exportarERP(){
-  var desde = prompt('Fecha desde (YYYY-MM-DD):', fechaBogota(new Date(Date.now()-30*86400000)));
-  if(!desde) return;
-  var hasta = prompt('Fecha hasta (YYYY-MM-DD):', hoyBogota());
-  if(!hasta) return;
-  try{
-    showLoading();
-    var r = await fetch('/export-erp/recuperaciones?desde='+desde+'&hasta='+hasta, {headers: authH()});
-    if(!r.ok){ hideLoading(); toast('Error','No se pudo generar CSV','error'); return; }
-    var blob = await r.blob();
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'recuperaciones_'+desde+'_'+hasta+'.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-    hideLoading();
-    toast('CSV listo','Descarga iniciada','success');
-  }catch(e){ hideLoading(); toast('Error','Conexión: '+e.message,'error'); }
-}
+// 11-11-2026: aquí estaba «Export ERP». Armaba asientos contables llamando
+// «recuperado» a todo lo glosado que no se había aceptado, con cuentas que
+// Contabilidad no ha confirmado. Se apagó (P-190): app/api/routers/export_erp.py.
 
 // ─── Liquidador de tarifas (SOAT UVB + Propias HUS SMDLV) ───
 // 27-10-2026: una búsqueda a la vez (dos clics lanzaban dos consultas).
@@ -12866,72 +12970,63 @@ async function cargarMetricasIa(){
   var dias = sel ? sel.value : '1';
   var cont = document.getElementById('mia-contenido');
   if(!cont) return;
+  // Es de coordinación y de administración. A los demás no se les muestra el
+  // bloque ni se pide: pedirlo les sacaba un aviso rojo de «No tiene permiso».
+  var rolIa = (window.USER_ROL||'').toUpperCase();
+  if(rolIa && rolIa !== 'SUPER_ADMIN' && rolIa !== 'COORDINADOR'){
+    var bloqueIa = document.getElementById('metricas-ia-block');
+    if(bloqueIa) bloqueIa.style.display = 'none';
+    return;
+  }
   cont.innerHTML = '<div style="padding:.5rem;color:var(--text3);">Cargando…</div>';
   try{
     var r = await fetch('/sistema/metricas-ia?dias=' + dias, { headers: authH() });
     if(r.status === 403){
-      // Usuario sin permiso: oculta todo el bloque para no mostrar error
+      // Sin permiso: el bloque no se muestra (es de coordinación y administración).
       var blk = document.getElementById('metricas-ia-block');
       if(blk) blk.style.display = 'none';
       return;
     }
     if(!r.ok){
-      cont.innerHTML = '<div style="color:#dc2626;padding:.5rem;">Error ' + r.status + '</div>';
+      cont.innerHTML = '<div class="tab-rojo" style="padding:.5rem;">No se pudo cargar: ' + escHtml(_respuestaSinExplicacion(r.status)) + '.</div>';
       return;
     }
     var d = await r.json();
     if(d.total_calls === 0){
-      cont.innerHTML = '<div style="color:var(--text3);padding:.8rem;text-align:center;">'
-                     + 'No hay llamadas a Anthropic registradas en esta ventana.<br>'
-                     + '<span style="font-size:.72rem;">Las métricas se acumulan automáticamente con cada análisis.</span>'
-                     + '</div>';
+      cont.innerHTML = '<div style="color:var(--text3);padding:.8rem;text-align:center;">La IA no se usó en ese tiempo.</div>';
       return;
     }
-    var cost = (d.cost_usd_total || 0).toFixed(4);
-    var prom = (d.cost_usd_promedio || 0).toFixed(5);
-    var hit = (d.cache_hit_rate_pct || 0).toFixed(1);
+    // 11-11-2026: en claro. Antes decía «CALLS», «CACHE HIT» y «LATENCIA P50»,
+    // y los costos iban en dólares sin decirlo.
+    var usd = function(v, cifras){ return 'US$ ' + (Number(v)||0).toFixed(cifras).replace('.', ','); };
+    var seg = function(ms){ return ((Number(ms)||0) / 1000).toFixed(1).replace('.', ',') + ' s'; };
     var lat = d.latency_ms || {};
-    // KPI strip
-    var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;">';
-    html += _miaKpi('Llamadas', d.total_calls, '#1e40af');
-    html += _miaKpi('Costo total', '$' + cost, '#0f766e');
-    html += _miaKpi('Costo / call', '$' + prom, '#7c3aed');
-    html += _miaKpi('Cache hit', hit + '%', hit > 50 ? '#16a34a' : (hit > 20 ? '#f59e0b' : '#dc2626'));
-    html += _miaKpi('Latencia p50', (lat.p50 || 0) + ' ms', '#475569');
-    html += _miaKpi('Latencia p95', (lat.p95 || 0) + ' ms', (lat.p95 > 5000 ? '#dc2626' : '#475569'));
+    var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;">';
+    html += _miaKpi('Veces que se usó la IA', fmtNum(d.total_calls));
+    html += _miaKpi('Costo total', usd(d.cost_usd_total, 2));
+    html += _miaKpi('Costo de cada vez', usd(d.cost_usd_promedio, 4));
+    html += _miaKpi('Lo que tarda normalmente', seg(lat.p50));
+    html += _miaKpi('Lo que tardan las más lentas', seg(lat.p95));
     html += '</div>';
-    // Desglose por modelo
     if(d.por_modelo && d.por_modelo.length){
       html += '<div style="margin-top:.9rem;">';
-      html += '<div style="font-weight:700;font-size:.78rem;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:.4rem;">Desglose por modelo</div>';
-      html += '<table style="width:100%;border-collapse:collapse;font-size:.78rem;">';
-      html += '<thead><tr style="border-bottom:2px solid var(--border);color:var(--text3);">'
-            + '<th style="text-align:left;padding:.35rem .5rem;">Modelo</th>'
-            + '<th style="text-align:right;padding:.35rem .5rem;">Calls</th>'
-            + '<th style="text-align:right;padding:.35rem .5rem;">Costo USD</th>'
-            + '<th style="text-align:right;padding:.35rem .5rem;">Tokens</th>'
-            + '</tr></thead><tbody>';
+      html += '<div class="tab-subtitulo">Por modelo de IA</div>';
+      html += '<table class="tab-tabla"><thead><tr><th>Modelo</th><th class="num">Veces</th><th class="num">Costo</th></tr></thead><tbody>';
       d.por_modelo.forEach(function(m){
-        html += '<tr style="border-bottom:1px solid var(--border);">'
-              + '<td style="padding:.35rem .5rem;font-family:ui-monospace,monospace;color:#1e40af;">' + escHtml(m.modelo || '?') + '</td>'
-              + '<td style="text-align:right;padding:.35rem .5rem;font-variant-numeric:tabular-nums;">' + m.calls + '</td>'
-              + '<td style="text-align:right;padding:.35rem .5rem;font-variant-numeric:tabular-nums;font-weight:700;">$' + (m.cost_usd || 0).toFixed(4) + '</td>'
-              + '<td style="text-align:right;padding:.35rem .5rem;font-variant-numeric:tabular-nums;color:var(--text3);">' + (m.tokens_total || 0).toLocaleString() + '</td>'
-              + '</tr>';
+        html += '<tr><td><code>' + escHtml(m.modelo || 'sin nombre') + '</code></td>'
+              + '<td class="num">' + fmtNum(m.calls) + '</td>'
+              + '<td class="num"><b>' + usd(m.cost_usd, 2) + '</b></td></tr>';
       });
       html += '</tbody></table></div>';
     }
     cont.innerHTML = html;
   }catch(e){
-    cont.innerHTML = '<div style="color:#dc2626;padding:.5rem;">Conexión: ' + escHtml(e.message) + '</div>';
+    cont.innerHTML = '<div class="tab-rojo" style="padding:.5rem;">No se pudo cargar: el motor no contestó.</div>';
   }
 }
 
-function _miaKpi(label, valor, color){
-  return '<div style="background:#f8fafc;border:1px solid var(--border);border-radius:6px;padding:.6rem .7rem;">'
-       + '<div style="font-size:.7rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;">' + label + '</div>'
-       + '<div style="font-size:1.15rem;font-weight:700;color:' + color + ';margin-top:.2rem;font-variant-numeric:tabular-nums;">' + valor + '</div>'
-       + '</div>';
+function _miaKpi(label, valor){
+  return '<div class="tab-caja"><div class="tab-caja-t">' + label + '</div><div class="tab-caja-n">' + valor + '</div></div>';
 }
 
 // Auto-cargar al entrar al panel dashboard
@@ -15155,7 +15250,6 @@ var CP_ACCIONES = [
   {seccion:"Acciones", icono:"📥", titulo:"Importar recepción", hint:"Excel recepción", soloCoordinacion:true, accion:function(){EMBEBIDA.ir('/importar-recepcion')}},
   {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", accion:function(){EMBEBIDA.ir('/importar-masiva')}},
   {seccion:"Acciones", icono:"🧾", titulo:"Pre-auditoría", hint:"Consolidado de facturas", accion:function(){EMBEBIDA.ir('/preauditoria')}},
-  {seccion:"Acciones", icono:"💼", titulo:"Exportar a ERP", hint:"CSV contable", accion:function(){cerrarCommandPalette();exportarERP()}},
   {seccion:"Acciones", icono:"🌓", titulo:"Alternar modo oscuro", hint:"Light ↔ Dark", accion:function(){cerrarCommandPalette();toggleDark()}},
   {seccion:"Acciones", icono:"🎯", titulo:"Modo Focus", hint:"Ocultar UI para análisis profundo (Esc para salir)", accion:function(){cerrarCommandPalette();toggleModoFocus(true)}},
   {seccion:"Acciones", icono:"🧭", titulo:"Recorrido guiado", hint:"Un minuto por las funciones principales", accion:function(){cerrarCommandPalette();iniciarOnboarding()}},
@@ -26813,189 +26907,223 @@ function hideLoading(){
 
 // ─── DASHBOARD ────────────────────────────────────────────────────────────
 var charts={};
+// ─── TABLERO ──────────────────────────────────────────────────────────────
+// 11-11-2026, después de la prueba en vivo de «7 · Informes». Las cuentas son
+// las de la pantalla Gestión (app/services/tablero.py): «recuperado» es lo
+// que las entidades levantaron, la efectividad va sobre lo ya decidido, y no
+// entran las duplicadas ocultas ni las anuladas. Antes «recuperado» era lo
+// glosado menos lo aceptado, y la «tasa de éxito» decía 100 % sin que se
+// hubiera recuperado un peso.
+
+// Los colores de las gráficas. Una sola serie va de un solo color: quién es
+// cada barra lo dice su nombre, no el color (los estados son más de siete, y
+// con cinco colores «levantada» y «aceptada» salían del mismo verde). Con
+// varias series, tres colores que se distinguen también con daltonismo, en
+// claro y en oscuro (comprobados con el validador de la paleta).
+function _tabColores(){
+  var oscuro = document.body.classList.contains('dark');
+  return {
+    series: oscuro ? ['#3987e5', '#d95926', '#199e70'] : ['#2a78d6', '#eb6834', '#1baf7a'],
+    tinta: oscuro ? '#c3c2b7' : '#52514e',
+    rejilla: oscuro ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)'
+  };
+}
+// 62.5 → «62,5 %». Sin nada decidido no hay porcentaje: una raya.
+function _tabPct(v){
+  if(v === null || v === undefined) return '—';
+  return String(Math.round(v * 10) / 10).replace('.', ',') + ' %';
+}
+function _tabDia(iso){
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));
+  return m ? (m[3] + '/' + m[2] + '/' + m[1]) : '';
+}
+// Barras acostadas, de un solo color, con el nombre de cada una al lado.
+function _tabBarras(id, etiquetas, valores, queEs){
+  var col = _tabColores();
+  mkChart(id, 'bar', etiquetas,
+    [{label: queEs, data: valores, backgroundColor: col.series[0], borderRadius: 4, maxBarThickness: 18}],
+    {indexAxis: 'y', maintainAspectRatio: false,
+     scales: {x: {beginAtZero: true, ticks: {color: col.tinta, precision: 0}, grid: {color: col.rejilla}},
+              y: {ticks: {color: col.tinta, autoSkip: false}, grid: {display: false}}},
+     plugins: {legend: {display: false}}});
+}
+function _tabTexto(id, t){ var e = document.getElementById(id); if(e) e.textContent = t; }
+
 async function loadDash(){
   // La tarjeta de vencimientos se carga aparte y sin bloquear: si el tablero
   // de analítica falla, el aviso de lo que está por vencerse igual aparece.
   vencCargarTarjeta();
   try{
     var r=await fetch('/analytics/',{headers:authH()});
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var a=await r.json();
-    document.getElementById('k-total').textContent=fmtNum(a.glosas_mes);
-    document.getElementById('k-obj').textContent=cop(a.valor_objetado_mes);
-    document.getElementById('k-rec').textContent=cop(a.valor_recuperado_mes);
-    document.getElementById('k-exito').textContent=a.tasa_exito_pct+'%';
-    var prom=a.glosas_mes>0?a.valor_objetado_mes/a.glosas_mes:0;
-    document.getElementById('k-prom').textContent=cop(prom);
+    _tabTexto('k-total', fmtNum(a.glosas_mes));
+    _tabTexto('k-obj', cop(a.valor_objetado_mes));
+    _tabTexto('k-rec', cop(a.valor_recuperado_mes));
+    _tabTexto('k-exito', _tabPct(a.efectividad_pct));
+    _tabTexto('k-exito-sub', (a.efectividad_pct === null || a.efectividad_pct === undefined)
+      ? 'todavía no hay nada decidido este mes'
+      : 'recuperado sobre lo ya decidido');
+    _tabTexto('k-prom', cop(a.glosas_mes>0 ? a.valor_objetado_mes/a.glosas_mes : 0));
 
     var r2=await fetch('/analytics/metrics',{headers:authH()});
+    if(!r2.ok) throw new Error(_respuestaSinExplicacion(r2.status));
     var m=await r2.json();
+    var sin = m.sin_contestar || {};
+    _tabTexto('k-pend', fmtNum(sin.glosas||0));
+    _tabTexto('k-pend-sub', cop(sin.valor||0) + ' · de todas las glosas');
 
-    var pend=(m.by_estado.find(function(e){return e.estado==='PENDIENTE'||e.estado==='RESPONDIDA';})||{count:0}).count;
-    document.getElementById('k-pend').textContent=pend;
+    var eps = m.by_eps || [];
+    _tabTexto('ch-eps-titulo', (m.total_entidades||0) > eps.length
+      ? 'Glosas por entidad (las ' + eps.length + ' con más glosas, de ' + fmtNum(m.total_entidades) + ')'
+      : 'Glosas por entidad');
+    _tabBarras('ch-eps', eps.map(function(e){return e.eps}), eps.map(function(e){return e.count}), 'Glosas');
 
-    mkChart('ch-eps','bar',m.by_eps.map(function(e){return e.eps}),
-      [{label:'Glosas',data:m.by_eps.map(function(e){return e.count}),backgroundColor:'#0d9488',borderRadius:4}],
-      {scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.04)'}},x:{grid:{display:false}}},plugins:{legend:{display:false}}});
+    var est = m.by_estado || [];
+    _tabBarras('ch-estado', est.map(function(e){return e.nombre || e.estado}), est.map(function(e){return e.count}), 'Glosas');
 
-    var est=m.by_estado||[];
-    var estColors=['#15803d','#b91c1c','#b45309','#1a56db','#7c3aed'];
-    mkChart('ch-estado','doughnut',est.map(function(e){return e.estado}),
-      [{data:est.map(function(e){return e.count}),backgroundColor:estColors,borderWidth:0,hoverOffset:4}],
-      {plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:12}}}});
-
-    var tipos=m.by_tipo||[];
-    mkChart('ch-tipo','bar',tipos.map(function(t){return t.tipo}),
-      [{label:'Glosas',data:tipos.map(function(t){return t.count}),backgroundColor:'#1a56db',borderRadius:4}],
-      {indexAxis:'y',scales:{x:{beginAtZero:true,grid:{color:'rgba(0,0,0,.04)'}},y:{grid:{display:false}}},plugins:{legend:{display:false}}});
+    var tipos = m.by_tipo || [];
+    _tabBarras('ch-tipo', tipos.map(function(t){return t.tipo ? (t.tipo + ' · ' + t.nombre) : t.nombre}),
+      tipos.map(function(t){return t.count}), 'Glosas');
 
     var r3=await fetch('/analytics/tendencias?meses=6',{headers:authH()});
+    if(!r3.ok) throw new Error(_respuestaSinExplicacion(r3.status));
     var tr=await r3.json();
-    mkChart('ch-trend','line',tr.map(function(t){return t.mes}),[
-      {label:'Objetado',data:tr.map(function(t){return t.objetado}),borderColor:'#b91c1c',backgroundColor:'rgba(185,28,28,.08)',fill:true,tension:.4,pointRadius:4},
-      {label:'Recuperado',data:tr.map(function(t){return t.recuperado}),borderColor:'#15803d',backgroundColor:'rgba(21,128,61,.08)',fill:true,tension:.4,pointRadius:4}
-    ],{scales:{y:{beginAtZero:true,ticks:{callback:function(v){return cop(v)}},grid:{color:'rgba(0,0,0,.04)'}},x:{grid:{display:false}}},plugins:{legend:{position:'bottom'}}});
+    var col = _tabColores();
+    var linea = function(nombre, llave, i){
+      return {label: nombre, data: tr.map(function(t){return t[llave]}), borderColor: col.series[i],
+              backgroundColor: col.series[i], borderWidth: 2, fill: false, tension: .3, pointRadius: 4, pointHoverRadius: 6};
+    };
+    mkChart('ch-trend','line',tr.map(function(t){return t.etiqueta || t.mes}),
+      [linea('Glosado', 'objetado', 0), linea('Recuperado', 'recuperado', 1), linea('Aceptado', 'aceptado', 2)],
+      {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+       scales: {y: {beginAtZero: true, ticks: {color: col.tinta, callback: function(v){return cop(v)}}, grid: {color: col.rejilla}},
+                x: {ticks: {color: col.tinta}, grid: {display: false}}},
+       plugins: {legend: {position: 'bottom', labels: {color: col.tinta}},
+                 tooltip: {callbacks: {label: function(c){ return c.dataset.label + ': ' + cop(c.parsed.y); }}}}});
 
-    // Analítica predictiva (últimos N días)
     cargarAnaliticaPredictiva();
-
-    // Sprint #7: dashboard plata recuperada
     cargarPlataRecuperada();
-
-    // Win-rate por EPS+código (feature #7)
     cargarWinRateDetalle();
 
   } catch(e){ avisarNoCargo('el tablero', e); }
 }
 
-// ─── WIN-RATE DETALLADO POR (EPS, CÓDIGO) ──────────────────────────
+// ─── Efectividad por entidad y código ──────────────────────────────────────
+// 11-11-2026: el nombre de la entidad y el código van como texto. Antes se
+// pegaban tal cual dentro de la tabla, y un nombre escrito con signos < > se
+// ejecutaba como código en el navegador.
 async function cargarWinRateDetalle(){
   var body = document.getElementById('win-rate-body');
   if(!body) return;
   var dias = parseInt((document.getElementById('wr-ventana') || {}).value || '90', 10);
-  document.getElementById('wr-ventana-lbl').textContent = dias;
+  _tabTexto('wr-ventana-lbl', dias);
   body.innerHTML = '<span style="color:var(--text3)">Cargando…</span>';
   try{
     var r = await fetch('/analytics/win-rate-detalle?dias=' + dias, {headers: authH()});
-    if(!r.ok){ body.innerHTML = '<span style="color:#dc2626">Error ' + r.status + '</span>'; return; }
+    if(!r.ok){ body.innerHTML = '<span class="tab-rojo">No se pudo cargar: ' + escHtml(_respuestaSinExplicacion(r.status)) + '.</span>'; return; }
     var d = await r.json();
     if(!d.total_combinaciones){
-      body.innerHTML = '<span style="color:var(--text3)">Sin glosas decididas en esta ventana.</span>';
+      body.innerHTML = '<span style="color:var(--text3)">En los últimos ' + dias + ' días las entidades no han decidido ninguna glosa.</span>';
       return;
     }
-    var fmtCop = function(n){ return fmtCOP(Number(n)||0); };
-    var fmtTasa = function(t){
-      var color = t >= 75 ? '#15803d' : t >= 50 ? '#d97706' : '#b91c1c';
-      return '<b style="color:' + color + '">' + t.toFixed(1) + '%</b>';
+    var cambio = function(t){
+      if(t === null || t === undefined) return '<span style="color:var(--text3)" title="No hubo decisiones en los ' + dias + ' días anteriores">—</span>';
+      var puntos = String(Math.abs(Math.round(t * 10) / 10)).replace('.', ',') + (Math.abs(t) === 1 ? ' punto' : ' puntos');
+      if(t > 0) return '<span class="tab-verde">▲ subió ' + puntos + '</span>';
+      if(t < 0) return '<span class="tab-rojo">▼ bajó ' + puntos + '</span>';
+      return '<span style="color:var(--text3)">igual</span>';
     };
-    var fmtTend = function(t){
-      if(t === null || t === undefined) return '<span style="color:var(--text3)">—</span>';
-      if(t > 0) return '<span style="color:#15803d">▲ +' + t.toFixed(1) + 'p</span>';
-      if(t < 0) return '<span style="color:#b91c1c">▼ ' + t.toFixed(1) + 'p</span>';
-      return '<span style="color:var(--text3)">— sin cambio</span>';
-    };
-    var rows = d.items.slice(0, 30).map(function(it){
+    var filas = d.items.slice(0, 30).map(function(it){
       return '<tr>'
-        + '<td style="padding:.35rem .5rem"><b>' + it.eps + '</b></td>'
-        + '<td style="padding:.35rem .5rem"><code>' + it.codigo + '</code></td>'
-        + '<td style="padding:.35rem .5rem;text-align:right">' + it.n_total + '</td>'
-        + '<td style="padding:.35rem .5rem;text-align:right">' + it.n_levantadas + '</td>'
-        + '<td style="padding:.35rem .5rem;text-align:right">' + fmtTasa(it.tasa_levantamiento_pct) + '</td>'
-        + '<td style="padding:.35rem .5rem;text-align:right">' + fmtTend(it.tendencia_3m_pct) + '</td>'
-        + '<td style="padding:.35rem .5rem;text-align:right;color:#15803d;font-weight:600">' + fmtCop(it.valor_recuperado_total) + '</td>'
+        + '<td><b>' + escHtml(it.eps) + '</b></td>'
+        + '<td><code>' + escHtml(it.codigo) + '</code></td>'
+        + '<td class="num">' + fmtNum(it.n_total) + '</td>'
+        + '<td class="num">' + fmtNum(it.n_levantadas) + '</td>'
+        + '<td class="num"><b>' + _tabPct(it.tasa_levantamiento_pct) + '</b></td>'
+        + '<td class="num">' + cambio(it.tendencia_3m_pct) + '</td>'
+        + '<td class="num"><b>' + cop(it.valor_recuperado_total) + '</b></td>'
         + '</tr>';
     }).join('');
-    body.innerHTML = '<div style="overflow-x:auto"><table style="width:100%;font-size:.74rem;border-collapse:collapse">'
-      + '<thead><tr style="background:var(--bg-card);text-align:left;border-bottom:1px solid var(--border)">'
-      + '<th style="padding:.4rem .5rem">EPS</th>'
-      + '<th style="padding:.4rem .5rem">Código</th>'
-      + '<th style="padding:.4rem .5rem;text-align:right">N total</th>'
-      + '<th style="padding:.4rem .5rem;text-align:right">Levantadas</th>'
-      + '<th style="padding:.4rem .5rem;text-align:right">Tasa</th>'
-      + '<th style="padding:.4rem .5rem;text-align:right">Tendencia</th>'
-      + '<th style="padding:.4rem .5rem;text-align:right">Recuperado</th>'
-      + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
-      + '<div style="margin-top:.4rem;color:var(--text3);font-size:.7rem">'
-      + 'Mostrando top ' + Math.min(d.items.length, 30) + ' de ' + d.total_combinaciones + ' combinaciones, ordenadas por valor recuperado. '
-      + 'Tendencia = diferencia (en puntos) vs la ventana anterior del mismo tamaño.'
-      + '</div>';
+    body.innerHTML = '<div style="overflow-x:auto"><table class="tab-tabla">'
+      + '<thead><tr><th>Entidad</th><th>Código</th><th class="num">Decididas</th><th class="num">Levantadas</th>'
+      + '<th class="num">% levantadas</th><th class="num">Frente a los ' + dias + ' días anteriores</th><th class="num">Recuperado</th></tr></thead>'
+      + '<tbody>' + filas + '</tbody></table></div>'
+      + '<div class="tablero-nota">Se muestran ' + Math.min(d.items.length, 30) + ' de ' + fmtNum(d.total_combinaciones)
+      + ' combinaciones de entidad y código, las de más plata recuperada primero. Solo cuentan las glosas que la entidad ya decidió'
+      + ' (levantada, ratificada o aceptada), por la fecha de la decisión.</div>';
   }catch(e){
-    body.innerHTML = '<span style="color:#dc2626">Error: ' + e.message + '</span>';
+    body.innerHTML = '<span class="tab-rojo">No se pudo cargar: el motor no contestó.</span>';
   }
 }
 
-// ─── Sprint #7 — Dashboard plata recuperada ────────────────────────
+// ─── Plata recuperada ──────────────────────────────────────────────────────
 async function cargarPlataRecuperada(){
   try{
     var r = await fetch('/glosas/dashboard-plata-recuperada', {headers: authH()});
-    if(!r.ok) return;
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var d = await r.json();
     var t = d.totales || {};
-    var fmt = function(n){ return fmtCOP(n||0); };
 
+    var caja = function(clase, titulo, valor, nota){
+      return '<div class="tab-caja ' + clase + '"><div class="tab-caja-t">' + titulo + '</div>'
+        + '<div class="tab-caja-n">' + valor + '</div>'
+        + (nota ? '<div class="tab-caja-s">' + nota + '</div>' : '') + '</div>';
+    };
     var totBox = document.getElementById('plata-recuperada-totales');
     if(totBox){
-      totBox.innerHTML = ''
-        + '<div style="background:#ecfdf5;border:1px solid #10b981;border-radius:8px;padding:.7rem 1rem">'
-        +   '<div style="font-size:.68rem;font-weight:700;color:#065f46;text-transform:uppercase;letter-spacing:.06em">Recuperado</div>'
-        +   '<div style="font-size:1.3rem;font-weight:800;color:#065f46;margin-top:.15rem">' + fmt(t.valor_recuperado) + '</div>'
-        + '</div>'
-        + '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.7rem 1rem">'
-        +   '<div style="font-size:.68rem;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.06em">Objetado total</div>'
-        +   '<div style="font-size:1.3rem;font-weight:800;color:#92400e;margin-top:.15rem">' + fmt(t.valor_objetado) + '</div>'
-        + '</div>'
-        + '<div style="background:#fee2e2;border:1px solid #dc2626;border-radius:8px;padding:.7rem 1rem">'
-        +   '<div style="font-size:.68rem;font-weight:700;color:#991b1b;text-transform:uppercase;letter-spacing:.06em">Aceptado (perdido)</div>'
-        +   '<div style="font-size:1.3rem;font-weight:800;color:#991b1b;margin-top:.15rem">' + fmt(t.valor_aceptado) + '</div>'
-        + '</div>'
-        + '<div style="background:#dbeafe;border:1px solid #2563eb;border-radius:8px;padding:.7rem 1rem">'
-        +   '<div style="font-size:.68rem;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.06em">Tasa efectividad</div>'
-        +   '<div style="font-size:1.3rem;font-weight:800;color:#1e3a8a;margin-top:.15rem">' + (t.tasa_efectividad_pct||0) + '%</div>'
-        +   '<div style="font-size:.65rem;color:var(--text3);margin-top:.15rem">' + (t.n_levantadas||0) + ' levantadas / ' + ((t.n_levantadas||0)+(t.n_ratificadas||0)) + ' decididas</div>'
-        + '</div>';
+      totBox.innerHTML = caja('verde', 'Recuperado', cop(t.valor_recuperado||0), 'lo que las entidades levantaron')
+        + caja('', 'Glosado', cop(t.valor_objetado||0), fmtNum(t.n_glosas||0) + ' glosas')
+        + caja('rojo', 'Aceptado', cop(t.valor_aceptado||0), 'lo que el hospital aceptó')
+        + caja('azul', 'Efectividad', _tabPct(t.efectividad_pct),
+            (t.efectividad_pct === null || t.efectividad_pct === undefined)
+              ? 'todavía no hay nada decidido'
+              : 'recuperado sobre lo ya decidido');
     }
 
-    var renderTabla = function(rows, cols){
-      if(!rows || !rows.length) return '<div style="color:var(--text3);padding:.5rem">Sin datos.</div>';
-      var head = '<tr style="border-bottom:1px solid var(--border)">' +
-        cols.map(function(c){ return '<th style="text-align:'+(c.align||'left')+';padding:.4rem .5rem;font-size:.7rem;font-weight:700;color:var(--text3);text-transform:uppercase">'+c.label+'</th>'; }).join('') +
-        '</tr>';
-      var body = rows.map(function(r){
-        return '<tr style="border-bottom:1px solid rgba(0,0,0,.04)">' +
-          cols.map(function(c){
-            var v = r[c.key];
-            var disp = c.fmt ? c.fmt(v) : (v == null ? '—' : v);
-            return '<td style="padding:.4rem .5rem;text-align:'+(c.align||'left')+'">'+disp+'</td>';
-          }).join('') + '</tr>';
-      }).join('');
-      return '<table style="width:100%;border-collapse:collapse"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>';
+    // Cada celda va como texto: el nombre de una entidad no es código.
+    var tabla = function(filas, columnas, total, que){
+      if(!filas || !filas.length) return '<div style="color:var(--text3);padding:.5rem">No hay glosas para mostrar.</div>';
+      return '<table class="tab-tabla"><thead><tr>'
+        + columnas.map(function(c){ return '<th' + (c.num ? ' class="num"' : '') + '>' + c.titulo + '</th>'; }).join('')
+        + '</tr></thead><tbody>'
+        + filas.map(function(f){
+            return '<tr>' + columnas.map(function(c){
+              var v = f[c.llave];
+              var texto = c.plata ? cop(v||0) : (c.num ? fmtNum(v||0) : escHtml(v == null ? '—' : String(v)));
+              return '<td' + (c.num ? ' class="num"' : '') + '>' + texto + '</td>';
+            }).join('') + '</tr>';
+          }).join('')
+        + '</tbody></table>'
+        + (total > filas.length ? '<div class="tablero-nota">Se muestran ' + filas.length + ' de ' + fmtNum(total) + ' ' + que + ', las de más plata recuperada primero.</div>' : '');
     };
 
     var elEps = document.getElementById('plata-eps-tabla');
     if(elEps){
-      elEps.innerHTML = renderTabla(d.por_eps || [], [
-        {key:'eps', label:'EPS'},
-        {key:'n_glosas', label:'Glosas', align:'right'},
-        {key:'valor_recuperado', label:'Recuperado', align:'right', fmt:fmt},
-        {key:'n_levantadas', label:'Levant.', align:'right'},
-      ]);
+      elEps.innerHTML = tabla(d.por_eps || [], [
+        {llave:'eps', titulo:'Entidad'},
+        {llave:'n_glosas', titulo:'Glosas', num:true},
+        {llave:'valor_recuperado', titulo:'Recuperado', num:true, plata:true},
+        {llave:'n_levantadas', titulo:'Levantadas', num:true},
+      ], d.total_entidades||0, 'entidades');
     }
     var elCod = document.getElementById('plata-codigo-tabla');
     if(elCod){
-      elCod.innerHTML = renderTabla(d.por_codigo || [], [
-        {key:'codigo_glosa', label:'Código'},
-        {key:'n_glosas', label:'Glosas', align:'right'},
-        {key:'valor_objetado', label:'Objetado', align:'right', fmt:fmt},
-        {key:'valor_recuperado', label:'Recuperado', align:'right', fmt:fmt},
-      ]);
+      elCod.innerHTML = tabla(d.por_codigo || [], [
+        {llave:'codigo_glosa', titulo:'Código'},
+        {llave:'n_glosas', titulo:'Glosas', num:true},
+        {llave:'valor_objetado', titulo:'Glosado', num:true, plata:true},
+        {llave:'valor_recuperado', titulo:'Recuperado', num:true, plata:true},
+      ], d.total_codigos||0, 'códigos');
     }
     var elMes = document.getElementById('plata-mes-tabla');
     if(elMes){
-      elMes.innerHTML = renderTabla(d.por_mes || [], [
-        {key:'mes', label:'Mes'},
-        {key:'n_glosas', label:'Glosas', align:'right'},
-        {key:'valor_objetado', label:'Objetado', align:'right', fmt:fmt},
-        {key:'valor_recuperado', label:'Recuperado', align:'right', fmt:fmt},
-      ]);
+      elMes.innerHTML = tabla(d.por_mes || [], [
+        {llave:'etiqueta', titulo:'Mes de llegada'},
+        {llave:'n_glosas', titulo:'Glosas', num:true},
+        {llave:'valor_objetado', titulo:'Glosado', num:true, plata:true},
+        {llave:'valor_recuperado', titulo:'Recuperado', num:true, plata:true},
+      ], 0, '');
     }
   }catch(e){ avisarNoCargo('la plata recuperada', e); }
 }
@@ -29039,206 +29167,308 @@ async function loadResumenMes(){
   } catch(e){ avisarNoCargo('el resumen del mes', e); }
 }
 
-// ─── B.1: Mando ejecutivo (single-pane-of-glass) ─────────────────────────
+// ─── Mando ejecutivo ──────────────────────────────────────────────────────
+// 11-11-2026, rehecho después de la prueba en vivo de «7 · Informes». Es una
+// sola foto (GET /dashboard-ejecutivo/vivo): el mes con la cuenta de Gestión;
+// lo abierto, lo crítico y lo vencido con la de Inicio y Vencimientos. Antes
+// eran tres consultas con tres cuentas, y la del «detector» se caía en el PC
+// sin que la pantalla avisara: las tarjetas se quedaban con una raya.
 var MANDO_TIMER = null;
-async function loadOperacion(){
-  var cu = document.getElementById('mando-cuellos');
-  var ca = document.getElementById('mando-carga');
-  if(!cu || !ca) return;
-  try{
-    var r = await fetch('/dashboard-ejecutivo/operacion', {headers: authH()});
-    if(!r.ok){ cu.textContent = 'Error ' + r.status; return; }
-    var d = await r.json();
-    var cop = function(v){ return fmtCOP(v||0); };
+var MANDO_FOTO = null;   // la última foto buena, para saber de qué hora es lo que se ve
+var MANDO_FALLANDO = false;   // para no repetir el aviso cada 30 segundos mientras siga sin cargar
 
-    if(!d.cuellos_por_estado.length){
-      cu.innerHTML = '<span style="color:var(--text3)">No hay glosas abiertas.</span>';
-    } else {
-      var max = d.cuellos_por_estado[0].valor || 1;
-      cu.innerHTML = d.cuellos_por_estado.map(function(c){
-        var pct = Math.max(4, Math.round(100 * c.valor / max));
-        var viejo = c.mas_vieja_dias >= 30 ? '#dc2626' : (c.mas_vieja_dias >= 15 ? '#b45309' : 'var(--text3)');
-        return '<div style="margin-bottom:.55rem">'
-          + '<div style="display:flex;justify-content:space-between;gap:.5rem">'
-          +   '<b>' + escHtml(c.estado) + '</b>'
-          +   '<span>' + c.cantidad + ' · ' + cop(c.valor) + '</span></div>'
-          + '<div style="height:6px;background:var(--border);border-radius:3px;margin:.2rem 0"><div style="height:6px;width:' + pct + '%;background:#0369a1;border-radius:3px"></div></div>'
-          + '<div style="font-size:.72rem;color:' + viejo + '">la más vieja lleva ' + c.mas_vieja_dias + ' día(s) sin cerrarse</div>'
-          + '</div>';
-      }).join('');
-    }
-
-    var totalSin = d.sin_asignar || 0;
-    ca.innerHTML = (totalSin ? '<div style="color:#b45309;margin-bottom:.4rem"><b>' + totalSin + ' glosa(s) sin asignar</b> — use «Auto-balancear» arriba.</div>' : '')
-      + (d.carga_por_auditor.length
-          ? d.carga_por_auditor.map(function(a){
-              return '<div style="display:flex;justify-content:space-between;gap:.5rem;padding:.25rem 0;border-bottom:1px solid var(--border)">'
-                + '<span>' + escHtml(a.auditor) + '</span>'
-                + '<span>' + a.abiertas + ' abiertas'
-                + (a.vencidas ? ' · <b style="color:#dc2626">' + a.vencidas + ' vencidas</b>' : '')
-                + ' · ' + cop(a.valor) + '</span></div>';
-            }).join('')
-          : '<span style="color:var(--text3)">Sin carga abierta.</span>');
-  }catch(e){ cu.textContent = 'Conexión: ' + e.message; }
+function _mandoPct(v){
+  // 42.1 → «42,1 %». Sin nada decidido no hay porcentaje: una raya, no 0 ni 100.
+  if(v === null || v === undefined) return '—';
+  return String(Math.round(v * 10) / 10).replace('.', ',') + ' %';
+}
+function _mandoGlosas(n){ return fmtNum(n||0) + (n === 1 ? ' glosa' : ' glosas'); }
+function _mandoDia(iso){
+  // «2026-11-01» → «01/11/2026». Sin pasar por Date: con una fecha sola el
+  // navegador la toma a medianoche de Londres y en Colombia sale el día anterior.
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));
+  return m ? (m[3] + '/' + m[2] + '/' + m[1]) : '';
+}
+function _mandoHora(iso){
+  var d = new Date(iso);
+  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit'});
+}
+function _mandoTexto(id, t){ var e = document.getElementById(id); if(e) e.textContent = t; }
+function _mandoHtml(id, h){ var e = document.getElementById(id); if(e) e.innerHTML = h; }
+function _mandoVacio(t){ return '<div class="mando-vacio">' + escHtml(t) + '</div>'; }
+function _mandoMas(total, vistos, que){
+  return total > vistos
+    ? '<div class="mando-nota">Se muestran ' + fmtNum(vistos) + ' de ' + fmtNum(total) + ' ' + escHtml(que) + '.</div>'
+    : '';
+}
+function _mandoError(texto){
+  var caja = document.getElementById('mando-error');
+  if(!caja) return;
+  caja.textContent = texto || '';
+  caja.style.display = texto ? '' : 'none';
+}
+function _mandoNoCargo(porQue){
+  // Lo que se ve abajo puede ser viejo: se dice de qué hora es.
+  var viejo = MANDO_FOTO
+    ? ' Lo que se ve abajo es de las ' + _mandoHora(MANDO_FOTO.cuando) + '.'
+    : ' Todavía no hay nada que mostrar.';
+  _mandoError('No se pudo cargar el Mando: ' + porQue + '.' + viejo + ' Pulse «Actualizar» para intentarlo otra vez.');
+  _mandoTexto('mando-ts', MANDO_FOTO ? ('sin actualizar desde las ' + _mandoHora(MANDO_FOTO.cuando)) : 'no cargó');
 }
 
 async function loadMando(){
-  var box = document.getElementById('p-mando');
-  if(!box) return;
+  if(!document.getElementById('p-mando')) return;
+  var d;
   try{
     var r = await fetch('/dashboard-ejecutivo/vivo', {headers: authH()});
+    if(r.status === 401) return;   // la sesión venció: la página ya manda a ingresar
     if(r.status === 403){
-      box.querySelector('.dash-area').innerHTML =
-        '<div style="text-align:center;padding:3rem;color:#b45309">'+
-        '<div style="font-size:2rem;margin-bottom:.5rem">🔒</div>'+
-        'Este panel es solo para COORDINADOR / SUPER_ADMIN</div>';
+      _mandoError('Esta pantalla es de coordinación y de administración.');
+      _mandoTexto('mando-ts', 'sin permiso');
       return;
     }
-    if(!r.ok){ console.error('mando HTTP', r.status); return; }
-    var d = await r.json();
-
-    document.getElementById('mando-ts').textContent =
-      'actualizado ' + new Date(d.timestamp || Date.now()).toLocaleTimeString('es-CO');
-
-    document.getElementById('mando-rec').textContent = cop(d.valor_recuperado_mes||0);
-    document.getElementById('mando-rec-sub').textContent =
-      'de ' + cop(d.valor_objetado_mes||0) + ' objetados';
-    document.getElementById('mando-tasa').textContent = (d.tasa_recuperacion_pct||0).toFixed(1)+'%';
-    document.getElementById('mando-hoy').textContent = fmtNum(d.glosas_analizadas_hoy||0);
-    document.getElementById('mando-pend').textContent = fmtNum(d.glosas_pendientes||0);
-    document.getElementById('mando-48h').textContent = fmtNum(d.glosas_criticas_48h||0);
-    document.getElementById('mando-venc').textContent = fmtNum(d.glosas_vencidas||0);
-
-    // Alertas proactivas
-    var alertasBox = document.getElementById('mando-alertas');
-    var alertas = d.alertas_proactivas || [];
-    if(!alertas.length){
-      alertasBox.innerHTML =
-        '<div style="background:rgba(16,185,129,.08);border-left:4px solid #10b981;padding:.65rem .9rem;border-radius:6px;font-size:.82rem;color:var(--text2)">'+
-        '✅ Todo en orden. No hay alertas críticas en este momento.'+
-        '</div>';
-    } else {
-      alertasBox.innerHTML = alertas.map(function(a){
-        var color = {critica:'#dc2626',alta:'#f59e0b',media:'#0369a1',info:'#16a34a'}[a.severidad] || '#475569';
-        var bg = {critica:'rgba(220,38,38,.08)',alta:'rgba(245,158,11,.08)',media:'rgba(3,105,161,.08)',info:'rgba(22,163,74,.08)'}[a.severidad] || 'rgba(71,85,105,.08)';
-        return '<div style="background:'+bg+';border-left:4px solid '+color+';padding:.7rem 1rem;border-radius:6px">'+
-          '<div style="font-weight:700;color:'+color+';font-size:.88rem">'+escHtml(a.titulo)+'</div>'+
-          '<div style="color:var(--text2);font-size:.78rem;margin-top:.2rem">'+escHtml(a.cuerpo)+'</div>'+
-        '</div>';
-      }).join('');
+    if(!r.ok){
+      // El letrero se queda en la pantalla; el aviso sale una vez, no cada 30 segundos.
+      if(!MANDO_FALLANDO){ avisarNoCargo('el Mando ejecutivo', _respuestaSinExplicacion(r.status)); }
+      MANDO_FALLANDO = true;
+      _mandoNoCargo(_respuestaSinExplicacion(r.status));
+      return;
     }
-
-    // Top gestores
-    var rg = d.ranking_auditores || [];
-    document.getElementById('mando-top-gestores').innerHTML = rg.length
-      ? rg.map(function(g,i){
-          var medal = ['🥇','🥈','🥉'][i] || '·';
-          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border);gap:.6rem">'+
-            '<div style="display:flex;align-items:center;gap:.5rem;min-width:0">'+
-              '<span style="font-size:1rem;flex-shrink:0">'+medal+'</span>'+
-              '<span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(g.email||'—')+'</span>'+
-            '</div>'+
-            '<div style="text-align:right;flex-shrink:0">'+
-              '<div style="color:#16a34a;font-weight:700;font-variant-numeric:tabular-nums">'+cop(g.valor_recuperado||0)+'</div>'+
-              '<div style="font-size:.7rem;color:var(--text3)">'+g.glosas_respondidas+' glosas · '+(g.pct_exito||0).toFixed(1)+'% éxito</div>'+
-            '</div>'+
-          '</div>';
-        }).join('')
-      : '<div style="color:var(--text3);font-size:.78rem;text-align:center;padding:1rem">Sin datos del mes</div>';
-
-    // EPS ratificación
-    var re = d.ranking_eps_ratificacion || [];
-    document.getElementById('mando-eps-ratif').innerHTML = re.length
-      ? re.map(function(e){
-          var color = e.ratif_pct >= 50 ? '#dc2626' : (e.ratif_pct >= 30 ? '#f59e0b' : '#475569');
-          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border);gap:.6rem">'+
-            '<div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(e.eps)+'</div>'+
-            '<div style="text-align:right">'+
-              '<div style="color:'+color+';font-weight:700;font-variant-numeric:tabular-nums">'+(e.ratif_pct||0).toFixed(1)+'%</div>'+
-              '<div style="font-size:.7rem;color:var(--text3)">'+e.ratificadas+'/'+e.cantidad+' ratificadas</div>'+
-            '</div>'+
-          '</div>';
-        }).join('')
-      : '<div style="color:var(--text3);font-size:.78rem;text-align:center;padding:1rem">Sin decisiones de EPS este mes</div>';
-
-    // Badge en sidebar: mostrar count de alertas críticas + altas
-    var critCount = alertas.filter(function(a){
-      return a.severidad === 'critica' || a.severidad === 'alta';
-    }).length;
-    var badge = document.getElementById('mando-badge');
-    if(badge){
-      if(critCount > 0){ badge.textContent = String(critCount); badge.style.display = 'inline-flex'; }
-      else { badge.style.display = 'none'; }
-    }
-
-    // B.3: cargar detector de actividad en paralelo
-    loadMandoDetector(critCount);
-    // Cargar lista de gestores en vacaciones
-    loadMandoVacaciones();
-    // Métricas IA por usuario
-    loadMandoIAPorUsuario();
-
-  } catch(e){ avisarNoCargo('el tablero de mando', e); }
+    d = await r.json();
+  }catch(e){
+    if(!MANDO_FALLANDO){ avisarNoCargo('el Mando ejecutivo', e); }
+    MANDO_FALLANDO = true;
+    _mandoNoCargo('el motor no contestó');
+    return;
+  }
+  MANDO_FALLANDO = false;
+  MANDO_FOTO = d;
+  _mandoError('');
+  try{
+    pintarMando(d);
+  }catch(e){
+    avisarNoCargo('el Mando ejecutivo', e);
+    _mandoError('El Mando cargó, pero no se pudo pintar completo. Mande esta pantalla al chat.');
+  }
+  loadMandoVacaciones();
+  loadMandoIAPorUsuario();
 }
+
+function pintarMando(d){
+  _mandoTexto('mando-ts', 'actualizado a las ' + _mandoHora(d.cuando));
+  var panel = document.getElementById('p-mando');
+  if(panel) panel.setAttribute('data-print-ts', fmtFecha(d.cuando));
+
+  // ── El mes: la cuenta de Gestión ─────────────────────────────────────
+  var m = d.mes || {};
+  _mandoTexto('mando-mes-rango', m.desde ? '(del ' + _mandoDia(m.desde) + ' al ' + _mandoDia(m.hasta) + ')' : '');
+  _mandoTexto('mando-glosado', cop(m.glosado||0));
+  _mandoTexto('mando-glosado-sub', _mandoGlosas(m.glosas||0) + ' que llegaron este mes');
+  _mandoTexto('mando-rec', cop(m.recuperado||0));
+  _mandoTexto('mando-acep', cop(m.aceptado||0));
+  _mandoTexto('mando-efec', _mandoPct(m.efectividad_pct));
+  _mandoTexto('mando-efec-sub', (m.efectividad_pct === null || m.efectividad_pct === undefined)
+    ? 'todavía no hay nada decidido este mes'
+    : 'recuperado sobre lo ya decidido');
+  _mandoTexto('mando-anuladas', m.anuladas ? ' (' + _mandoGlosas(m.anuladas) + ' de este mes)' : '');
+
+  // ── Hoy: Gestión, Inicio y Vencimientos ──────────────────────────────
+  var p = d.plazos || {}, s = d.sin_contestar || {};
+  _mandoTexto('mando-sin', fmtNum(s.glosas||0));
+  _mandoTexto('mando-sin-sub', cop(s.valor||0));
+  _mandoTexto('mando-crit', fmtNum(p.por_vencer||0));
+  _mandoTexto('mando-crit-sub', 'a ' + (p.umbral_dias||3) + ' días hábiles o menos · ' + cop(p.valor_por_vencer||0));
+  _mandoTexto('mando-venc', fmtNum(p.vencidas||0));
+  _mandoTexto('mando-venc-sub', 'pasó el plazo · ' + cop(p.valor_vencidas||0));
+  _mandoTexto('mando-abiertas', fmtNum(p.abiertas||0));
+  _mandoTexto('mando-abiertas-sub', cop(p.valor_abiertas||0));
+  _mandoTexto('mando-hoy', fmtNum(d.cargadas_hoy||0));
+
+  // ── Avisos: cuántas y dónde verlas ───────────────────────────────────
+  var avisos = d.avisos || [];
+  _mandoHtml('mando-avisos', avisos.length
+    ? avisos.map(function(a){
+        return '<div class="mando-aviso ' + (a.nivel === 'critica' || a.nivel === 'alta' ? a.nivel : '') + '">'
+          + '<b>' + escHtml(a.titulo) + '</b><span>' + escHtml(a.texto) + '</span></div>';
+      }).join('')
+    : '<div class="mando-aviso bien"><b>Sin vencidas ni críticas</b><span>Ninguna glosa está vencida ni a punto de vencer, y todas las que faltan por contestar tienen gestor.</span></div>');
+  var urgentes = avisos.filter(function(a){ return a.nivel === 'critica' || a.nivel === 'alta'; }).length;
+  var badge = document.getElementById('mando-badge');
+  if(badge){
+    badge.textContent = String(urgentes);
+    badge.style.display = urgentes ? 'inline-flex' : 'none';
+  }
+
+  // ── En qué estado están las abiertas ─────────────────────────────────
+  var estados = d.por_estado || [];
+  var mayor = estados.reduce(function(a, e){ return Math.max(a, e.valor||0); }, 0) || 1;
+  _mandoHtml('mando-estados', estados.length
+    ? estados.map(function(e){
+        var ancho = Math.max(3, Math.round(100 * (e.valor||0) / mayor));
+        return '<div style="margin-bottom:.6rem">'
+          + '<div style="display:flex;justify-content:space-between;gap:.5rem"><b style="color:var(--text)">' + escHtml(e.nombre) + '</b>'
+          + '<span>' + _mandoGlosas(e.glosas) + ' · ' + cop(e.valor||0) + '</span></div>'
+          + '<div class="mando-barra"><i style="width:' + ancho + '%"></i></div>'
+          + (e.mas_vieja_dias === null || e.mas_vieja_dias === undefined ? ''
+              : '<div class="mando-nota" style="margin-top:0">la más vieja llegó hace ' + fmtNum(e.mas_vieja_dias) + (e.mas_vieja_dias === 1 ? ' día' : ' días') + '</div>')
+          + '</div>';
+      }).join('')
+    : _mandoVacio('No hay glosas abiertas.'));
+
+  // ── Carga por gestor ─────────────────────────────────────────────────
+  var gestores = d.por_gestor || [], sg = d.sin_gestor || {};
+  var filas = gestores.map(function(g){
+    return '<tr><td class="gestor" title="' + escHtml(g.gestor) + '">' + escHtml(g.gestor) + '</td>'
+      + '<td>' + fmtNum(g.sin_contestar) + '</td>'
+      + '<td' + (g.criticas ? ' class="mando-ambar"' : '') + '>' + fmtNum(g.criticas) + '</td>'
+      + '<td' + (g.vencidas ? ' class="mando-rojo"' : '') + '>' + fmtNum(g.vencidas) + '</td>'
+      + '<td>' + fmtNum(g.abiertas) + '</td>'
+      + '<td>' + cop(g.valor||0) + '</td>'
+      + '<td>' + (g.sin_contestar > 0
+          ? '<button class="btn btn-ghost" data-mando-pasar="' + escHtml(g.clave) + '" data-mando-nombre="' + escHtml(g.gestor) + '" data-mando-cuantas="' + g.sin_contestar + '" title="Pasar a otro gestor las glosas de esta persona que faltan por contestar">Pasar a otro</button>'
+          : '') + '</td></tr>';
+  }).join('');
+  _mandoHtml('mando-gestores',
+    (sg.sin_contestar
+      ? '<div class="mando-aviso" style="margin-bottom:.6rem"><b>' + _mandoGlosas(sg.sin_contestar) + ' sin contestar no ' + (sg.sin_contestar === 1 ? 'tiene' : 'tienen') + ' gestor</b>'
+        + '<span>Se asignan con «Reasignar», en la ficha de la glosa, o con «Asignar a…» en el Historial.</span></div>'
+      : '')
+    + (gestores.length
+      ? '<div style="overflow-x:auto"><table class="mando-tabla"><thead><tr><th>Gestor</th><th>Sin contestar</th><th>Críticas</th><th>Vencidas</th><th>Abiertas</th><th>Valor abierto</th><th></th></tr></thead><tbody>'
+        + filas + '</tbody></table></div>'
+        + _mandoMas(d.total_gestores||0, gestores.length, 'gestores')
+        // Dos cuentas distintas en la misma fila: sin esta nota, «31 vencidas
+        // de 30 abiertas» parece un error.
+        + '<div class="mando-nota">Críticas y vencidas se cuentan como en Vencimientos: también entran las respondidas que no se han radicado ante la entidad y las ratificadas. Por eso una persona puede tener más vencidas que abiertas.</div>'
+      : _mandoVacio('Ningún gestor tiene glosas abiertas.')));
+
+  // ── Lo que las entidades decidieron este mes ─────────────────────────
+  var dec = d.decisiones_del_mes || {};
+  var rec = dec.recuperaron || [];
+  _mandoHtml('mando-recuperaron', rec.length
+    ? rec.map(function(g){
+        return '<div class="mando-fila"><div class="izq"><b>' + escHtml(g.gestor) + '</b>'
+          + '<span>' + fmtNum(g.levantadas) + ' levantadas de ' + fmtNum(g.decisiones) + ' decididas</span></div>'
+          + '<div class="der"><b class="mando-verde">' + cop(g.recuperado||0) + '</b></div></div>';
+      }).join('')
+    : _mandoVacio(dec.decisiones
+        ? 'Este mes las entidades no han levantado ninguna glosa con valor.'
+        : 'Este mes las entidades no han decidido ninguna glosa.'));
+  var rat = dec.ratifican || [];
+  _mandoHtml('mando-ratifican', rat.length
+    ? rat.map(function(e){
+        return '<div class="mando-fila"><div class="izq"><b>' + escHtml(e.entidad) + '</b>'
+          + '<span>' + fmtNum(e.ratificadas) + ' ratificadas de ' + fmtNum(e.decisiones) + ' decididas</span></div>'
+          + '<div class="der"><b>' + _mandoPct(e.ratificadas_pct) + '</b></div></div>';
+      }).join('')
+      + '<div class="mando-nota">Solo las entidades con ' + fmtNum(dec.minimo_de_decisiones||5) + ' decisiones o más este mes.</div>'
+    : _mandoVacio(dec.decisiones
+        ? 'Ninguna entidad con ' + fmtNum(dec.minimo_de_decisiones||5) + ' decisiones o más ratificó este mes.'
+        : 'Este mes las entidades no han decidido ninguna glosa.'));
+
+  // ── Quiénes no han entrado al motor ──────────────────────────────────
+  var se = d.sin_entrar || [];
+  _mandoTexto('mando-sin-entrar-titulo', 'Con glosas sin contestar y sin entrar al motor hace ' + fmtNum(d.dias_sin_entrar||3) + ' días o más');
+  _mandoHtml('mando-sin-entrar', se.length
+    ? se.map(function(g){
+        var hace = (g.dias_sin_entrar === null || g.dias_sin_entrar === undefined)
+          ? 'nunca ha entrado'
+          : 'hace ' + fmtNum(g.dias_sin_entrar) + (g.dias_sin_entrar === 1 ? ' día' : ' días');
+        return '<div class="mando-fila"><div class="izq"><b>' + escHtml(g.gestor) + '</b>'
+          + '<span>' + _mandoGlosas(g.sin_contestar) + ' sin contestar</span></div>'
+          + '<div class="der"><b>' + hace + '</b>' + (g.ultima_vez ? '<span>última vez: ' + _mandoDia(g.ultima_vez) + '</span>' : '') + '</div></div>';
+      }).join('') + _mandoMas(d.total_sin_entrar||0, se.length, 'personas')
+    : _mandoVacio('Todos los que tienen glosas sin contestar han entrado en los últimos ' + fmtNum(d.dias_sin_entrar||3) + ' días.'));
+
+  // ── Las que llevan días sin contestar ────────────────────────────────
+  var filaGlosa = function(g, derecha, abajo){
+    // La factura va primero: si el renglón no cabe, lo que se corta es el
+    // final del nombre de la entidad, no el número de la factura.
+    var factura = escHtml(g.factura || 'sin factura'), entidad = escHtml(g.entidad);
+    return '<button type="button" class="mando-fila" data-mando-glosa="' + Number(g.id) + '" title="Abrir la glosa · ' + factura + ' · ' + entidad + '">'
+      + '<div class="izq"><b>' + factura + ' · ' + entidad + '</b>'
+      + '<span>' + escHtml(g.codigo || 'sin código') + ' · ' + escHtml(g.gestor || 'sin gestor') + '</span></div>'
+      + '<div class="der"><b>' + derecha + '</b><span>' + abajo + '</span></div></button>';
+  };
+  var viejas = d.viejas || [];
+  _mandoTexto('mando-viejas-titulo', 'Sin contestar desde hace ' + fmtNum(d.dias_de_vieja||7) + ' días o más');
+  _mandoHtml('mando-viejas', viejas.length
+    ? viejas.map(function(g){
+        return filaGlosa(g, 'hace ' + fmtNum(g.hace_dias) + ' días', cop(g.valor||0));
+      }).join('') + _mandoMas(d.total_viejas||0, viejas.length, 'glosas, las más viejas primero')
+    : _mandoVacio('Ninguna glosa lleva ' + fmtNum(d.dias_de_vieja||7) + ' días o más sin contestar.'));
+
+  // ── Alto valor en riesgo ─────────────────────────────────────────────
+  var alto = d.alto_valor || [];
+  _mandoTexto('mando-alto-titulo', 'Alto valor en riesgo: de ' + cop(d.valor_alto||0) + ' o más, críticas o vencidas');
+  _mandoHtml('mando-alto-valor', alto.length
+    ? alto.map(function(g){
+        var dh = g.dias_habiles;
+        var plazo = dh < 0
+          ? '<span class="mando-rojo">vencida hace ' + fmtNum(-dh) + (dh === -1 ? ' día hábil' : ' días hábiles') + '</span>'
+          : (dh === 0 ? '<span class="mando-ambar">vence hoy</span>'
+            : '<span class="mando-ambar">' + (dh === 1 ? 'queda 1 día hábil' : 'quedan ' + fmtNum(dh) + ' días hábiles') + '</span>');
+        return filaGlosa(g, cop(g.valor||0), plazo);
+      }).join('') + _mandoMas(d.total_alto_valor||0, alto.length, 'glosas, las de más valor primero')
+    : _mandoVacio('Ninguna glosa de ' + cop(d.valor_alto||0) + ' o más está crítica ni vencida.'));
+}
+
+// Los clics del Mando van por aquí, no con el nombre pegado dentro de un
+// onclick: un gestor llamado con comillas rompía el botón.
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('#p-mando [data-mando-glosa], #p-mando [data-mando-pasar]') : null;
+  if(!b) return;
+  if(b.hasAttribute('data-mando-glosa')){
+    if(typeof responderGlosa === 'function') responderGlosa(Number(b.getAttribute('data-mando-glosa')));
+    return;
+  }
+  reasignarDeGestor(b.getAttribute('data-mando-pasar'), b.getAttribute('data-mando-nombre'), Number(b.getAttribute('data-mando-cuantas')));
+});
 
 async function loadMandoIAPorUsuario(){
   var sel = document.getElementById('mando-ia-ventana');
   var box = document.getElementById('mando-ia-usuarios');
   if(!box) return;
   var dias = sel ? parseInt(sel.value, 10) : 30;
+  var cuanto = dias === 1 ? 'el último día' : 'los últimos ' + dias + ' días';
+  var usd = function(v){ return 'US$ ' + (Number(v)||0).toFixed(2).replace('.', ','); };
   try{
     var r = await fetch('/sistema/metricas-ia/por-usuario?dias='+dias, {headers:authH()});
-    if(r.status === 403){
-      box.innerHTML = '<div style="color:#b45309;font-size:.78rem;text-align:center;padding:1rem">Solo COORDINADOR / SUPER_ADMIN</div>';
-      return;
-    }
-    if(!r.ok){ box.innerHTML = '<div style="color:var(--text3);font-size:.78rem">Sin datos disponibles</div>'; return; }
+    if(r.status === 403){ box.innerHTML = _mandoVacio('Esto lo ven coordinación y administración.'); return; }
+    if(!r.ok){ box.innerHTML = _mandoVacio('No se pudo cargar lo que ha costado la IA (' + _respuestaSinExplicacion(r.status) + ').'); return; }
     var d = await r.json();
     var ranking = d.ranking || [];
-    if(!ranking.length){
-      box.innerHTML = '<div style="color:var(--text3);font-size:.78rem;text-align:center;padding:1rem">Sin actividad IA en los últimos '+dias+' días</div>';
-      return;
-    }
-    var totalCost = ranking.reduce(function(a,r){return a + (r.cost_usd||0);}, 0);
-    var totalCalls = ranking.reduce(function(a,r){return a + (r.calls||0);}, 0);
-    var totalTokens = ranking.reduce(function(a,r){return a + (r.tokens_total||0);}, 0);
+    if(!ranking.length){ box.innerHTML = _mandoVacio('Nadie usó la IA en ' + cuanto + '.'); return; }
+    var total = ranking.reduce(function(a, u){ return a + (u.cost_usd||0); }, 0);
+    var usos = ranking.reduce(function(a, u){ return a + (u.calls||0); }, 0);
     box.innerHTML =
-      '<div style="display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:2px solid var(--border);font-size:.72rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.4px">'+
-        '<span>Total: '+ranking.length+' gestores</span>'+
-        '<span>$'+totalCost.toFixed(2)+' · '+fmtNum(totalCalls)+' calls · '+(totalTokens/1000).toFixed(1)+'K tokens</span>'+
-      '</div>'+
-      ranking.slice(0, 10).map(function(u, i){
-        var pctCost = totalCost ? (u.cost_usd / totalCost * 100) : 0;
-        var color = u.cost_usd > 1.0 ? '#dc2626' : (u.cost_usd > 0.30 ? '#f59e0b' : '#475569');
-        return '<div style="display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border);gap:.5rem;align-items:center">'+
-          '<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">'+
-            '<span style="font-weight:600">'+escHtml((u.user_email||'—').split('@')[0])+'</span>'+
-            '<div style="font-size:.7rem;color:var(--text3)">'+u.calls+' calls · '+(u.tokens_total/1000).toFixed(1)+'K tokens · ~'+u.latency_ms_promedio+'ms</div>'+
-          '</div>'+
-          '<div style="text-align:right;flex-shrink:0;min-width:90px">'+
-            '<div style="color:'+color+';font-weight:700;font-variant-numeric:tabular-nums">$'+u.cost_usd.toFixed(4)+'</div>'+
-            '<div style="font-size:.65rem;color:var(--text3)">'+pctCost.toFixed(1)+'% del total</div>'+
-          '</div>'+
-        '</div>';
-      }).join('') +
-      (ranking.length > 10 ? '<div style="font-size:.7rem;color:var(--text3);text-align:center;padding:.4rem">+'+(ranking.length-10)+' más</div>' : '');
-  }catch(e){ avisarNoCargo('el uso de IA por usuario', e); }
+      '<div class="mando-fila"><div class="izq"><b>En total, ' + fmtNum(ranking.length) + (ranking.length === 1 ? ' persona' : ' personas') + '</b>'
+      + '<span>' + fmtNum(usos) + ' veces que se usó la IA en ' + cuanto + '</span></div>'
+      + '<div class="der"><b>' + usd(total) + '</b></div></div>'
+      + ranking.slice(0, 10).map(function(u){
+          var parte = total ? Math.round((u.cost_usd||0) / total * 100) : 0;
+          return '<div class="mando-fila"><div class="izq"><b>' + escHtml((u.user_email||'—').split('@')[0]) + '</b>'
+            + '<span>' + fmtNum(u.calls||0) + ((u.calls||0) === 1 ? ' vez' : ' veces') + '</span></div>'
+            + '<div class="der"><b>' + usd(u.cost_usd) + '</b><span>' + parte + ' % del total</span></div></div>';
+        }).join('')
+      + _mandoMas(ranking.length, Math.min(10, ranking.length), 'personas');
+  }catch(e){
+    avisarNoCargo('el uso de IA por usuario', e);
+    box.innerHTML = _mandoVacio('No se pudo cargar lo que ha costado la IA: el motor no contestó.');
+  }
 }
 
-// Imprimir Mando ejecutivo. Aprovecha @media print global para ocultar
-// sidebar/header/botones. Marca body con print-mando para customizaciones
-// adicionales (numeros mas grandes, ocultar auto-refresh checkbox, etc).
+// «Imprimir»: sale el Mando completo, con la hora de la foto. Antes salía
+// solo lo que cabía en la primera pantalla y el pie decía «Generado el —».
 function imprimirMando(){
   document.body.classList.add('printing-mando');
-  var p = document.getElementById('p-mando');
-  if(p) p.setAttribute('data-print-ts', fmtFecha());
-  setTimeout(function(){
-    window.print();
-    setTimeout(function(){
-      document.body.classList.remove('printing-mando');
-      if(p) p.removeAttribute('data-print-ts');
-    }, 800);
-  }, 80);
+  var limpiar = function(){
+    document.body.classList.remove('printing-mando');
+    window.removeEventListener('afterprint', limpiar);
+  };
+  window.addEventListener('afterprint', limpiar);
+  setTimeout(function(){ window.print(); }, 80);
+  setTimeout(limpiar, 60000);   // por si el navegador no avisa que terminó
 }
 
 async function loadMandoVacaciones(){
@@ -29255,121 +29485,16 @@ async function loadMandoVacaciones(){
     if(wrap) wrap.style.display = 'block';
     if(!box) return;
     box.innerHTML = lista.map(function(u){
-      var color = u.activa_ahora ? '#f59e0b' : '#0369a1';
-      var bg = u.activa_ahora ? 'rgba(245,158,11,.08)' : 'rgba(3,105,161,.06)';
-      var d1 = (u.vacaciones_desde||'').slice(0,10);
-      var d2 = (u.vacaciones_hasta||'').slice(0,10);
-      return '<div style="background:'+bg+';border-left:3px solid '+color+
-        ';padding:.5rem .8rem;margin-bottom:.4rem;border-radius:4px">'+
-        '<div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap">'+
-          '<div style="font-weight:600">'+escHtml(u.nombre || u.email)+
-            (u.activa_ahora ? ' <span style="background:'+color+';color:#fff;padding:1px 6px;border-radius:8px;font-size:.65rem;margin-left:.25rem">EN VACACIONES</span>' : '')+
-          '</div>'+
-          '<div style="color:var(--text3);font-size:.78rem">'+d1+' → '+d2+'</div>'+
-        '</div>'+
-        (u.delega_a_email ? '<div style="font-size:.72rem;color:var(--text3);margin-top:.2rem">→ delega a <code>'+escHtml(u.delega_a_email)+'</code></div>' : '')+
-        (u.motivo ? '<div style="font-size:.72rem;color:var(--text3);font-style:italic">"'+escHtml(u.motivo)+'"</div>' : '')+
-      '</div>';
+      return '<div class="mando-fila"><div class="izq"><b>' + escHtml(u.nombre || u.email) + (u.activa_ahora ? ' · en vacaciones' : '') + '</b>'
+        + '<span>' + (u.delega_a_email ? 'Lo suyo pasa a ' + escHtml(u.delega_a_email) : 'Sin nadie que reciba lo suyo')
+        + (u.motivo ? ' · ' + escHtml(u.motivo) : '') + '</span></div>'
+        + '<div class="der"><b>' + _mandoDia(u.vacaciones_desde) + ' a ' + _mandoDia(u.vacaciones_hasta) + '</b></div></div>';
     }).join('');
   } catch(e){ avisarNoCargo('las vacaciones del equipo', e); }
 }
 
-async function loadMandoDetector(critFromAlertas){
-  try{
-    var r = await fetch('/dashboard-ejecutivo/detector-actividad', {headers:authH()});
-    if(!r.ok) return;
-    var d = await r.json();
-
-    // Gestores inactivos
-    var inact = d.gestores_inactivos || [];
-    document.getElementById('mando-inactivos').innerHTML = inact.length
-      ? inact.map(function(g){
-          var dias = g.dias_sin_actividad >= 999 ? '∞' : g.dias_sin_actividad;
-          var color = g.pendientes >= 5 ? '#dc2626' : (g.pendientes >= 2 ? '#f59e0b' : '#475569');
-          var emailFull = g.email_full || g.email;
-          return '<div style="display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border);align-items:center;gap:.5rem">'+
-            '<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">'+
-              '<span style="font-weight:600">'+escHtml(g.email||'—')+'</span>'+
-              '<div style="font-size:.7rem;color:var(--text3)">'+g.pendientes+' pendientes · '+cop(g.valor_en_juego)+'</div>'+
-            '</div>'+
-            '<div style="text-align:right;flex-shrink:0">'+
-              '<div style="color:'+color+';font-weight:700">'+dias+'d</div>'+
-              '<div style="font-size:.65rem;color:var(--text3)">sin actividad</div>'+
-            '</div>'+
-            (g.pendientes > 0 ? '<button class="btn btn-sm" style="background:#0369a1;color:#fff;border:0;font-size:.7rem;padding:.25rem .5rem" title="Reasignar las '+g.pendientes+' pendientes a otro gestor" onclick="reasignarDeGestor(\''+escJs(emailFull)+'\','+g.pendientes+')">→</button>' : '')+
-          '</div>';
-        }).join('')
-      : '<div style="color:#16a34a;font-size:.78rem;text-align:center;padding:1rem">✅ Todos los gestores activos</div>';
-
-    // Glosas estancadas
-    var est = d.glosas_estancadas || [];
-    document.getElementById('mando-estancadas').innerHTML = est.length
-      ? est.slice(0,8).map(function(g){
-          return '<div style="display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border);gap:.5rem;cursor:pointer" onclick="responderGlosa('+g.id+')">'+
-            '<div style="overflow:hidden;min-width:0">'+
-              '<div style="font-weight:600;font-size:.78rem">'+escHtml(g.eps||'—')+' · '+escHtml(g.factura||'—')+'</div>'+
-              '<div style="font-size:.7rem;color:var(--text3)">'+escHtml(g.codigo||'—')+' · '+(g.auditor||'sin asignar')+'</div>'+
-            '</div>'+
-            '<div style="text-align:right;flex-shrink:0">'+
-              '<div style="color:#f59e0b;font-weight:700">'+(g.dias_sin_progreso||0)+'d</div>'+
-              '<div style="font-size:.65rem;color:var(--text3)">'+cop(g.valor||0)+'</div>'+
-            '</div>'+
-          '</div>';
-        }).join('') + (est.length > 8 ? '<div style="font-size:.7rem;color:var(--text3);text-align:center;padding:.4rem">+'+(est.length-8)+' más</div>' : '')
-      : '<div style="color:#16a34a;font-size:.78rem;text-align:center;padding:1rem">✅ Sin estancadas</div>';
-
-    // Alto valor en riesgo
-    var av = d.alto_valor_riesgo || [];
-    document.getElementById('mando-alto-valor').innerHTML = av.length
-      ? av.slice(0,8).map(function(g){
-          var hr = g.horas_restantes;
-          var hrTxt = hr === null || hr === undefined ? '—' : (hr < 0 ? Math.abs(hr)+'h vencida' : hr+'h restantes');
-          var hrColor = hr === null || hr === undefined ? '#475569' : (hr < 0 ? '#dc2626' : (hr < 24 ? '#f59e0b' : '#0369a1'));
-          return '<div style="display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border);gap:.5rem;cursor:pointer" onclick="responderGlosa('+g.id+')">'+
-            '<div style="overflow:hidden;min-width:0">'+
-              '<div style="font-weight:600;font-size:.78rem">'+escHtml(g.eps||'—')+' · '+escHtml(g.factura||'—')+'</div>'+
-              '<div style="font-size:.7rem;color:var(--text3)">'+escHtml(g.codigo||'—')+' · '+(g.auditor||'sin asignar')+'</div>'+
-            '</div>'+
-            '<div style="text-align:right;flex-shrink:0">'+
-              '<div style="color:#dc2626;font-weight:700">'+cop(g.valor||0)+'</div>'+
-              '<div style="font-size:.65rem;color:'+hrColor+'">'+hrTxt+'</div>'+
-            '</div>'+
-          '</div>';
-        }).join('') + (av.length > 8 ? '<div style="font-size:.7rem;color:var(--text3);text-align:center;padding:.4rem">+'+(av.length-8)+' más</div>' : '')
-      : '<div style="color:#16a34a;font-size:.78rem;text-align:center;padding:1rem">✅ Sin alto valor en riesgo</div>';
-
-    // Carga concentrada
-    var carga = d.carga_concentrada_top || [];
-    document.getElementById('mando-carga').innerHTML = carga.length
-      ? carga.map(function(g,i){
-          var medal = ['🥇','🥈','🥉','4°','5°'][i] || (i+1)+'°';
-          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--border);gap:.5rem">'+
-            '<div style="display:flex;align-items:center;gap:.4rem;min-width:0">'+
-              '<span style="flex-shrink:0">'+medal+'</span>'+
-              '<span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(g.email||'—')+'</span>'+
-            '</div>'+
-            '<div style="text-align:right;flex-shrink:0">'+
-              '<div style="font-weight:700">'+g.pendientes+' glosas</div>'+
-              '<div style="font-size:.65rem;color:var(--text3)">'+cop(g.valor_en_juego||0)+'</div>'+
-            '</div>'+
-          '</div>';
-        }).join('')
-      : '<div style="color:var(--text3);font-size:.78rem;text-align:center;padding:1rem">Sin pendientes asignados</div>';
-
-    // Actualizar badge global combinando alertas + detector
-    var sev = d.severidad_global || 'ok';
-    var detectorCount = (d.totales||{}).gestores_inactivos + (d.totales||{}).alto_valor_riesgo;
-    var totalCrit = (critFromAlertas||0) + (sev === 'critica' ? detectorCount : 0);
-    if(totalCrit > 0){
-      var badge = document.getElementById('mando-badge');
-      if(badge){ badge.textContent = String(totalCrit); badge.style.display = 'inline-flex'; }
-    }
-  } catch(e){ avisarNoCargo('el detector de riesgos', e); }
-}
-
-// ─── Reasignar pendientes desde gestor inactivo ──────────────────────────
-async function reasignarDeGestor(emailOrigen, totalPend){
-  // Cargar lista de candidatos activos
+// ─── Pasar a otro gestor lo que una persona tiene sin contestar ──────────
+async function reasignarDeGestor(clave, nombre, cuantas){
   var users = [];
   try{
     var ru = await fetch('/usuarios/asignables', {headers: authH()});
@@ -29378,97 +29503,50 @@ async function reasignarDeGestor(emailOrigen, totalPend){
         var rol = (u.rol||'').toUpperCase();
         return ['AUDITOR','COORDINADOR','SUPER_ADMIN'].indexOf(rol) >= 0
             && (u.activo === 1 || u.activo === true)
-            && (u.email||'').toLowerCase() !== (emailOrigen||'').toLowerCase();
+            && (u.email||'').toLowerCase() !== (clave||'').toLowerCase();
       });
     }
   }catch(e){}
   if(!users.length){
-    toast('Sin candidatos','No hay otros gestores activos','warning');
+    toast('No hay a quién pasarlas','No hay otra cuenta activa que pueda recibir glosas','warning');
     return;
   }
   var lista = users.map(function(u, i){
-    return (i+1) + '. ' + (u.nombre || u.email) + ' (' + u.email + ' · ' + (u.rol||'AUDITOR') + ')';
+    return (i+1) + '. ' + (u.nombre || u.email) + ' (' + u.email + ')';
   }).join('\n');
   var sel = prompt(
-    '🔄 Reasignar las ' + totalPend + ' pendientes de\n'+
-    emailOrigen + '\n\na:\n\n' + lista +
-    '\n\nEscribí el NÚMERO o el email exacto:'
+    'Pasar a otro gestor las ' + cuantas + ' glosa(s) sin contestar de ' + (nombre || clave) + '.\n\n'
+    + lista + '\n\nEscriba el NÚMERO del gestor (1-' + users.length + '):'
   );
   if(!sel) return;
-  var emailDestino = '';
-  if(/^\d+$/.test(sel.trim())){
-    var idx = parseInt(sel,10) - 1;
-    if(idx < 0 || idx >= users.length){ toast('Inválido','Fuera de rango','warning'); return; }
-    emailDestino = users[idx].email;
-  } else {
-    emailDestino = sel.trim();
-  }
-  if(!emailDestino || emailDestino.indexOf('@') === -1){
-    toast('Email inválido','Formato no reconocido','warning');
+  var idx = /^\d+$/.test(sel.trim()) ? parseInt(sel, 10) - 1 : -1;
+  if(idx < 0 || idx >= users.length){
+    toast('Ese número no está en la lista','Escriba un número del 1 al ' + users.length,'warning');
     return;
   }
-  if(!confirm('¿Mover las pendientes de\n  '+emailOrigen+'\na\n  '+emailDestino+' ?\n\n(Hasta 100 a la vez. Repetí si hay más.)')) return;
+  var destino = users[idx];
+  if(!confirm('¿Pasar las glosas sin contestar de ' + (nombre || clave) + ' a ' + (destino.nombre || destino.email) + '?\n\n'
+      + 'Se pasan hasta 100 por vez, las más viejas primero. Si quedan más, repita.')) return;
   try{
     var r = await fetch('/glosas/bulk/reasignar-de-gestor', {
       method:'POST',
       headers:{'Content-Type':'application/json',...authH()},
-      body: JSON.stringify({
-        gestor_origen: emailOrigen,
-        gestor_destino: emailDestino,
-        solo_pendientes: true,
-        limite: 100,
-      }),
+      body: JSON.stringify({gestor_origen: clave, gestor_destino: destino.email, solo_pendientes: true, limite: 100}),
     });
     var d = {};
     try { d = await r.json(); } catch(_){}
     if(!r.ok){
-      toast('Error', d.detail || (_respuestaSinExplicacion(r.status)), 'error');
+      toast('No se pasaron', d.detail || _respuestaSinExplicacion(r.status), 'error');
       return;
     }
-    toast('Reasignadas',
-      d.actualizadas+' glosas movidas · '+cop(d.valor_movido||0)+' transferidos',
-      'success');
+    toast(d.actualizadas ? 'Pasadas' : 'No había qué pasar',
+      d.actualizadas
+        ? fmtNum(d.actualizadas) + (d.actualizadas === 1 ? ' glosa pasó' : ' glosas pasaron') + ' a ' + (destino.nombre || destino.email) + ' · ' + cop(d.valor_movido||0)
+          + (d.quedan ? ' · a ' + (nombre || clave) + ' le quedan ' + fmtNum(d.quedan) + ' sin contestar: repita para pasar más' : '')
+        : 'Esa persona ya no tiene glosas sin contestar',
+      d.actualizadas ? 'success' : 'info');
     loadMando();
-  }catch(e){ toast('Error de red', String(e), 'error'); }
-}
-
-// ─── Auto-balancear glosas SIN ASIGNAR entre gestores activos ────────────
-async function autoBalancearCarga(){
-  // Buscar glosas pendientes sin asignar
-  if(!confirm('⚖️ Auto-balancear distribuye las glosas PENDIENTES SIN ASIGNAR entre gestores activos usando algoritmo de menor carga.\n\n¿Continuar?')) return;
-
-  toast('Buscando','Glosas pendientes sin asignar…','info');
-  try{
-    // Listar pendientes sin auditor_email
-    var r = await fetch('/glosas/historial-paginado?estado=RADICADA&per_page=100', {headers:authH()});
-    if(!r.ok){ toast('Error',_respuestaSinExplicacion(r.status),'error'); return; }
-    var d = await r.json();
-    var sinAsignar = (d.items||[]).filter(function(g){
-      return !g.gestor_nombre || g.gestor_nombre.trim() === '';
-    });
-    if(!sinAsignar.length){
-      toast('Nada que balancear','Todas las pendientes ya tienen gestor','info');
-      return;
-    }
-    if(!confirm('Encontradas '+sinAsignar.length+' glosas sin asignar.\n\n¿Distribuir entre todos los gestores activos?')) return;
-
-    var ids = sinAsignar.map(function(g){return g.id;});
-    var rx = await fetch('/glosas/bulk/auto-asignar', {
-      method:'POST',
-      headers:{'Content-Type':'application/json',...authH()},
-      body: JSON.stringify({glosa_ids: ids, incluir_carga_actual: true}),
-    });
-    var dx = {};
-    try { dx = await rx.json(); } catch(_){}
-    if(!rx.ok){ toast('Error', dx.detail || 'Falló', 'error'); return; }
-
-    var distLines = (dx.distribucion||[]).map(function(x){
-      return '· '+x.email+': '+x.asignadas+' glosas';
-    }).join('\n');
-    alert('✅ '+dx.actualizadas+' glosas distribuidas:\n\n'+distLines);
-    toast('Balanceo OK', dx.actualizadas+' glosas asignadas a '+dx.candidatos_usados+' gestores', 'success');
-    loadMando();
-  }catch(e){ toast('Error', String(e), 'error'); }
+  }catch(e){ toast('No se pasaron', 'El motor no contestó. Revise la conexión e intente otra vez.', 'error'); }
 }
 
 function startMandoAutoRefresh(){
@@ -29476,24 +29554,24 @@ function startMandoAutoRefresh(){
   MANDO_TIMER = setInterval(function(){
     var auto = document.getElementById('mando-auto');
     var visible = document.getElementById('p-mando');
-    if(auto && auto.checked && visible && visible.classList.contains('active')){
+    if(auto && auto.checked && visible && visible.classList.contains('active') && !document.hidden){
       loadMando();
     }
   }, 30000);
 }
 
-// Mostrar boton del sidebar solo a coordinador/super_admin
+// El botón del menú de la página de siempre, solo para coordinación y
+// administración. 11-11-2026: ya no se pide el Mando al abrir cualquier otra
+// pantalla (eran ocho consultas que no tenían que ver); se pide al entrar a
+// él, y de ahí en adelante cada 30 segundos mientras esté a la vista.
 (function(){
   var check = function(){
     var btn = document.getElementById('sn-mando');
     if(!btn) return;
     var rol = (window.USER_ROL||'').toUpperCase();
-    btn.style.display = (rol === 'SUPER_ADMIN' || rol === 'COORDINADOR') ? '' : 'none';
-    if(rol === 'SUPER_ADMIN' || rol === 'COORDINADOR'){
-      // Pre-cargar metrica para que el badge aparezca aunque el panel no este abierto
-      setTimeout(loadMando, 1500);
-      startMandoAutoRefresh();
-    }
+    var puede = (rol === 'SUPER_ADMIN' || rol === 'COORDINADOR');
+    btn.style.display = puede ? '' : 'none';
+    if(puede) startMandoAutoRefresh();
     // Pintar la tab-bar consolidada de reportes (respeta visibilidad de Mando)
     if(typeof pintarRepTabbars === 'function') pintarRepTabbars();
   };
@@ -29609,113 +29687,128 @@ async function triagearSugerencia(id, nuevoEstado){
   }catch(e){ toast('Error', e.message, 'error'); }
 }
 
+// ─── Informe ejecutivo del mes ─────────────────────────────────────────────
+// 11-11-2026: el mes y el año se escogen en la pantalla. Antes se preguntaban
+// con dos ventanitas del navegador («Mes (1-12):»), y con el mes en letras
+// contestaba «No se pudo generar», sin decir por qué.
+var _TAB_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function _tabPrepararInforme(){
+  var mes = document.getElementById('tab-inf-mes'), anio = document.getElementById('tab-inf-anio');
+  if(!mes || !anio || mes.options.length) return;
+  var hoy = hoyBogota();   // AAAA-MM-DD, con la fecha de Colombia
+  mes.innerHTML = _TAB_MESES.map(function(m, i){ return '<option value="' + (i+1) + '">' + m + '</option>'; }).join('');
+  mes.value = String(parseInt(hoy.slice(5,7), 10));
+  anio.value = hoy.slice(0,4);
+}
 async function generarInformeEjecutivo(){
-  var now = new Date();
-  var year = prompt('Año del informe:', now.getFullYear());
-  if(!year) return;
-  var month = prompt('Mes (1-12):', now.getMonth()+1);
-  if(!month) return;
+  _tabPrepararInforme();
+  var mes = (document.getElementById('tab-inf-mes')||{}).value;
+  var anio = (document.getElementById('tab-inf-anio')||{}).value;
+  // La ventana se abre con el clic. Si se abre después de esperar al motor,
+  // el navegador la toma por publicidad y la bloquea.
+  var w = window.open('', '_blank', 'width=980,height=820');
   try{
-    var r = await fetch('/informes/ejecutivo-mensual?year='+year+'&month='+month, {headers: authH()});
-    if(!r.ok){ toast('Error','No se pudo generar','error'); return; }
+    var r = await fetch('/informes/ejecutivo-mensual?year=' + encodeURIComponent(anio) + '&month=' + encodeURIComponent(mes), {headers: authH()});
+    if(!r.ok){
+      var d = {}; try{ d = await r.json(); }catch(_){}
+      if(w) w.close();
+      toast('No se abrió el informe', (typeof d.detail === 'string' && d.detail) || _respuestaSinExplicacion(r.status), 'error');
+      return;
+    }
     var html = await r.text();
-    var w = window.open('', '_blank', 'width=980,height=820');
+    if(!w){
+      toast('El navegador bloqueó la ventana', 'Permita las ventanas emergentes de esta página y vuelva a pulsar el botón.', 'warning');
+      return;
+    }
     w.document.write(html); w.document.close();
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+  }catch(e){
+    if(w) w.close();
+    toast('No se abrió el informe', 'El motor no contestó. Revise la conexión e intente otra vez.', 'error');
+  }
 }
 
+// ─── Los últimos días, en cifras ───────────────────────────────────────────
+// Se llamaba «Analítica predictiva» y traía «recomendaciones automáticas»
+// («Priorizar gestor senior», «Mantener flujo actual»). No predice: cuenta lo
+// que pasó con las glosas que llegaron en esos días. Y ya no aconseja: nadie
+// escribió esos consejos (11-11-2026).
 async function cargarAnaliticaPredictiva(){
+  _tabPrepararInforme();
   var sel = document.getElementById('ap-ventana');
   var ventana = sel ? sel.value : 180;
-  var lbl = document.getElementById('ap-ventana-lbl');
-  if(lbl) lbl.textContent = ventana;
+  _tabTexto('ap-ventana-lbl', ventana);
   try{
     var r = await fetch('/glosas/analitica-predictiva?ventana_dias=' + ventana, {headers: authH()});
-    if(!r.ok) return;
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var d = await r.json();
-    renderAPRecos(d.recomendaciones || []);
-    renderAPTopEps(d.top_eps || []);
-    renderAPCodigos(d.por_codigo || []);
+    _tabTexto('ap-rango', d.desde ? '(del ' + _tabDia(d.desde) + ' al ' + _tabDia(d.hasta) + ')' : '');
+    renderAPTopEps(d.top_eps || [], d.total_entidades || 0);
+    renderAPCodigos(d.por_codigo || [], d.total_codigos || 0);
     renderAPTipos(d.por_tipo || []);
     var dow = d.por_dia_semana || {labels:[], counts:[]};
-    mkChart('ch-dow','bar', dow.labels, [{
-      label:'Glosas', data:dow.counts, backgroundColor:'#0d9488', borderRadius:4
-    }], {scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.04)'}},x:{grid:{display:false}}},plugins:{legend:{display:false}}});
-  }catch(e){ avisarNoCargo('la analítica predictiva', e); }
+    var col = _tabColores();
+    mkChart('ch-dow','bar', dow.labels,
+      [{label:'Glosas', data:dow.counts, backgroundColor:col.series[0], borderRadius:4, maxBarThickness:28}],
+      {maintainAspectRatio:false,
+       scales:{y:{beginAtZero:true,ticks:{color:col.tinta,precision:0},grid:{color:col.rejilla}},x:{ticks:{color:col.tinta},grid:{display:false}}},
+       plugins:{legend:{display:false}}});
+  }catch(e){ avisarNoCargo('las cifras de los últimos días', e); }
 }
 
-function _apPctClass(p){
-  if(p >= 70) return 'ok';
-  if(p >= 40) return 'mid';
-  return 'low';
+var _AP_VACIO = '<tr><td style="color:var(--text3)">No llegaron glosas en esos días.</td></tr>';
+function _apNota(total, vistos, que){
+  return total > vistos
+    ? '<caption style="caption-side:bottom;text-align:left" class="tablero-nota">Se muestran ' + vistos + ' de ' + fmtNum(total) + ' ' + que + '.</caption>'
+    : '';
+}
+// La efectividad, con su barra. Sin nada decidido no hay barra ni porcentaje.
+function _apEfectividad(p){
+  if(p === null || p === undefined) return '<span style="color:var(--text3)" title="Todavía no hay nada decidido">—</span>';
+  return '<span class="ap-pct">' + _tabPct(p) + '</span>'
+    + '<div class="ap-bar"><div class="ap-bar-fill" style="width:' + Math.max(0, Math.min(100, p)) + '%"></div></div>';
 }
 
-function renderAPRecos(recos){
-  var box = document.getElementById('ap-recos');
-  if(!recos.length){
-    box.innerHTML = '<div class="ap-reco ok"><span class="ap-reco-icon">✓</span><span>Sin alertas. El flujo de glosas opera con normalidad.</span></div>';
-    return;
-  }
-  box.innerHTML = recos.map(function(texto){
-    var cls = 'ap-reco';
-    var icon = 'ℹ';
-    var lower = texto.toLowerCase();
-    if(lower.indexOf('baja tasa') > -1 || lower.indexOf('reforzar') > -1 || lower.indexOf('sin datos') > -1){
-      cls += ' warn'; icon = '!';
-    } else if(lower.indexOf('excelente') > -1 || lower.indexOf('mantener') > -1){
-      cls += ' ok'; icon = '✓';
-    }
-    return '<div class="' + cls + '"><span class="ap-reco-icon">' + icon + '</span><span>' + escHtml(texto) + '</span></div>';
-  }).join('');
-}
-
-function renderAPTopEps(rows){
+function renderAPTopEps(rows, total){
   var t = document.getElementById('ap-top-eps');
-  if(!rows.length){ t.innerHTML = '<tr><td style="color:var(--text3)">Sin datos en la ventana seleccionada</td></tr>'; return; }
-  var head = '<thead><tr><th>EPS</th><th class="num">Glosas</th><th class="num">Objetado</th><th class="num">Éxito</th></tr></thead>';
-  var body = '<tbody>' + rows.map(function(r){
-    var cls = _apPctClass(r.tasa_exito);
-    return '<tr>' +
-      '<td>' + escHtml(r.eps) + '</td>' +
-      '<td class="num">' + r.glosas + '</td>' +
-      '<td class="num">' + cop(r.objetado) + '</td>' +
-      '<td class="num"><span class="ap-pct ' + cls + '">' + r.tasa_exito + '%</span></td>' +
-    '</tr>';
-  }).join('') + '</tbody>';
-  t.innerHTML = head + body;
+  if(!t) return;
+  if(!rows.length){ t.innerHTML = _AP_VACIO; return; }
+  t.innerHTML = _apNota(total, rows.length, 'entidades, las de más glosado primero')
+    + '<thead><tr><th>Entidad</th><th class="num">Glosas</th><th class="num">Glosado</th><th class="num">Recuperado</th><th style="min-width:110px">Efectividad</th></tr></thead>'
+    + '<tbody>' + rows.map(function(r){
+        return '<tr><td>' + escHtml(r.eps) + '</td>'
+          + '<td class="num">' + fmtNum(r.glosas) + '</td>'
+          + '<td class="num">' + cop(r.objetado) + '</td>'
+          + '<td class="num">' + cop(r.recuperado) + '</td>'
+          + '<td>' + _apEfectividad(r.efectividad_pct) + '</td></tr>';
+      }).join('') + '</tbody>';
 }
 
-function renderAPCodigos(rows){
+function renderAPCodigos(rows, total){
   var t = document.getElementById('ap-codigos');
-  if(!rows.length){ t.innerHTML = '<tr><td style="color:var(--text3)">Sin datos</td></tr>'; return; }
-  var head = '<thead><tr><th>Código</th><th class="num">Glosas</th><th style="min-width:120px">Tasa de éxito</th></tr></thead>';
-  var body = '<tbody>' + rows.map(function(r){
-    var cls = _apPctClass(r.tasa_exito);
-    return '<tr>' +
-      '<td class="mono">' + escHtml(r.codigo) + '</td>' +
-      '<td class="num">' + r.glosas + '</td>' +
-      '<td><span class="ap-pct ' + cls + '">' + r.tasa_exito + '%</span>' +
-        '<div class="ap-bar"><div class="ap-bar-fill ' + (cls==='ok'?'':cls) + '" style="width:' + Math.min(100, r.tasa_exito) + '%"></div></div>' +
-      '</td>' +
-    '</tr>';
-  }).join('') + '</tbody>';
-  t.innerHTML = head + body;
+  if(!t) return;
+  if(!rows.length){ t.innerHTML = _AP_VACIO; return; }
+  t.innerHTML = _apNota(total, rows.length, 'códigos, los de más glosas primero')
+    + '<thead><tr><th>Código</th><th class="num">Glosas</th><th class="num">Recuperado</th><th style="min-width:110px">Efectividad</th></tr></thead>'
+    + '<tbody>' + rows.map(function(r){
+        return '<tr><td class="mono">' + escHtml(r.codigo) + '</td>'
+          + '<td class="num">' + fmtNum(r.glosas) + '</td>'
+          + '<td class="num">' + cop(r.recuperado) + '</td>'
+          + '<td>' + _apEfectividad(r.efectividad_pct) + '</td></tr>';
+      }).join('') + '</tbody>';
 }
 
 function renderAPTipos(rows){
   var t = document.getElementById('ap-tipos');
-  if(!rows.length){ t.innerHTML = '<tr><td style="color:var(--text3)">Sin datos</td></tr>'; return; }
-  var head = '<thead><tr><th>Tipo</th><th class="num">Glosas</th><th class="num">Recuperado</th><th class="num">Éxito</th></tr></thead>';
-  var body = '<tbody>' + rows.map(function(r){
-    var cls = _apPctClass(r.tasa_exito);
-    return '<tr>' +
-      '<td>' + escHtml(r.tipo) + '</td>' +
-      '<td class="num">' + r.glosas + '</td>' +
-      '<td class="num">' + cop(r.recuperado) + '</td>' +
-      '<td class="num"><span class="ap-pct ' + cls + '">' + r.tasa_exito + '%</span></td>' +
-    '</tr>';
-  }).join('') + '</tbody>';
-  t.innerHTML = head + body;
+  if(!t) return;
+  if(!rows.length){ t.innerHTML = _AP_VACIO; return; }
+  t.innerHTML = '<thead><tr><th>Causal</th><th class="num">Glosas</th><th class="num">Glosado</th><th class="num">Recuperado</th><th style="min-width:110px">Efectividad</th></tr></thead>'
+    + '<tbody>' + rows.map(function(r){
+        return '<tr><td>' + escHtml(r.tipo ? (r.tipo + ' · ' + r.nombre) : r.nombre) + '</td>'
+          + '<td class="num">' + fmtNum(r.glosas) + '</td>'
+          + '<td class="num">' + cop(r.objetado) + '</td>'
+          + '<td class="num">' + cop(r.recuperado) + '</td>'
+          + '<td>' + _apEfectividad(r.efectividad_pct) + '</td></tr>';
+      }).join('') + '</tbody>';
 }
 
 function mkChart(id,type,labels,datasets,opts){
@@ -32554,18 +32647,21 @@ function vencPintarTarjetaInicio(){
   if(!total){ t.style.display='none'; return; }
   t.style.display='';
   var c=VENC.datos.conteos||{};
+  // 11-11-2026: la plata de cada nivel ya viene sumada del motor. Antes la
+  // tarjeta bajaba la lista entera de glosas (1,4 megas) para sumar aquí.
+  var plata=VENC.datos.valor_por_urgencia;
   document.getElementById('venc-tarjeta-cards').innerHTML = VENC_NIVELES.map(function(n){
-    var glosas = VENC.glosas.filter(function(g){return g.urgencia===n.k});
-    var valor = glosas.reduce(function(a,g){return a+(Number(g.valor_objetado)||0)},0);
+    var valor = plata ? (Number(plata[n.k])||0)
+      : VENC.glosas.filter(function(g){return g.urgencia===n.k}).reduce(function(a,g){return a+(Number(g.valor_objetado)||0)},0);
     return '<div class="venc-card '+n.cls+'">'
       +'<div class="vc-l">'+n.lbl+'</div>'
-      +'<div class="vc-n">'+(c[n.k]||0)+'</div>'
+      +'<div class="vc-n">'+fmtNum(c[n.k]||0)+'</div>'
       +'<div class="vc-v"> ' + fmtCOP(valor)+'</div>'
       +'</div>';
   }).join('');
   var pie=document.getElementById('venc-tarjeta-pie');
-  var txt=total+' glosa'+(total===1?'':'s')+' en riesgo · '+fmtCOP(VENC.datos.valor_en_riesgo||0)+' comprometidos';
-  if(VENC.datos.sin_plazo) txt+=' · '+VENC.datos.sin_plazo+' sin fecha de vencimiento cargada';
+  var txt=fmtNum(total)+' glosa'+(total===1?'':'s')+' en riesgo · '+fmtCOP(VENC.datos.valor_en_riesgo||0)+' comprometidos';
+  if(VENC.datos.sin_plazo) txt+=' · '+fmtNum(VENC.datos.sin_plazo)+' sin fecha de vencimiento cargada';
   pie.textContent=txt;
   var badge=document.getElementById('venc-badge-side');
   if(badge){
@@ -32579,11 +32675,17 @@ function vencPintarTarjetaInicio(){
 // usuario no tiene permiso o falla la consulta, la tarjeta no aparece y el
 // resto del tablero sigue igual.
 async function vencCargarTarjeta(){
+  // El rol de solo consulta no ve el mapa de vencimientos: para él la tarjeta
+  // no aparece. Ni siquiera se pide: al pedirla, la página le sacaba un aviso
+  // rojo de «No tiene permiso» por algo que él no pidió (11-11-2026).
+  if((window.USER_ROL||'').toUpperCase()==='VIEWER') return;
   try{
-    var r=await fetch('/alertas/vencimientos',{headers:authH()});
+    // Solo las cifras: la tarjeta pinta cuatro números (11-11-2026).
+    var r=await fetch('/alertas/vencimientos?solo_cifras=1',{headers:authH()});
+    if(r.status===403) return;
     if(!r.ok){ avisarNoCargo('la tarjeta de glosas por vencerse', _respuestaSinExplicacion(r.status)); return; }
     VENC.datos=await r.json();
-    VENC.glosas=VENC.datos.glosas||[];
+    VENC.glosas=[];
     vencPintarTarjetaInicio();
   }catch(e){ avisarNoCargo('la tarjeta de glosas por vencerse', e); }
 }
@@ -32838,7 +32940,7 @@ function aplicarRestriccionesRol(){
     CP_ACCIONES = CP_ACCIONES.filter(function(a){
       // Items "soloAdmin" solo para SUPER_ADMIN
       if(a.soloAdmin) return false;  // AUDITOR nunca los ve
-      // Permitir siempre acciones sin tab (Importar, Export ERP, etc.)
+      // Permitir siempre acciones sin tab (Importar, etc.)
       if(a.accion && !a.tab) return true;
       // Si tiene tab, permitir solo las del whitelist
       return a.tab ? !!AUDITOR_TABS_PERMITIDAS[a.tab] : true;
@@ -36446,20 +36548,8 @@ function _spotComandos(query){
     });
   }
 
-  // "auto-balancear" / "rebalancear" — disparar el balance desde Spotlight
-  if(/^(?:auto[\s-]*balancear|rebalancear|balancear\s+carga)$/i.test(q)){
-    var rolBal = (window.USER_ROL||'').toUpperCase();
-    if(rolBal === 'SUPER_ADMIN' || rolBal === 'COORDINADOR'){
-      out.push({
-        icon:'⚖️', label:'Auto-balancear glosas pendientes sin asignar',
-        sub:'Distribuye con algoritmo de menor carga',
-        run:function(){
-          cerrarSpotlight();
-          if(typeof autoBalancearCarga === 'function') autoBalancearCarga();
-        }
-      });
-    }
-  }
+  // 11-11-2026: aquí estaba el comando «auto-balancear». Se quitó con el
+  // botón del Mando: repartía glosas que ya tenían gestor (P-190).
 
   // "nueva glosa" / "analizar" — atajo al panel analizar
   if(/^(?:nueva\s+glosa|analizar|analiza|nueva)$/i.test(q)){
@@ -36563,8 +36653,7 @@ function renderSpotlightResults(query){
       '<span class="spot-kbd">> dashboard</span> ir a panel · '+
       '<span class="spot-kbd">#123</span> abrir glosa por ID<br>'+
       '<span class="spot-kbd">factura:HUS487</span> · '+
-      '<span class="spot-kbd">exportar mes</span> · '+
-      '<span class="spot-kbd">auto-balancear</span><br>'+
+      '<span class="spot-kbd">exportar mes</span><br>'+
       '<span class="spot-kbd">asignar 12,15 a juan@hus.gov.co</span><br>'+
       '<span class="spot-kbd">tema oscuro</span> · '+
       '<span class="spot-kbd">salir</span> · '+

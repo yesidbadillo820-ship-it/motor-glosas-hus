@@ -40,14 +40,16 @@ PANTALLAS_DE_PLATA = [
     ("loadDash", "el tablero"),
     ("loadDashCobranza", "el tablero de cobranza"),
     ("loadResumenMes", "el resumen del mes"),
-    ("loadMando", "el tablero de mando"),
+    # 11-11-2026: el Mando es una sola foto. `loadMandoDetector` ya no existe:
+    # lo que mostraba (y lo que se le caía en el PC) viene en `loadMando`.
+    ("loadMando", "el Mando ejecutivo"),
     ("loadMandoIAPorUsuario", "el uso de IA por usuario"),
     ("loadMandoVacaciones", "las vacaciones del equipo"),
-    ("loadMandoDetector", "el detector de riesgos"),
     ("loadGlosasAdres", "las glosas de ADRES"),
     ("loadContratos", "los contratos"),
     ("cargarPlataRecuperada", "la plata recuperada"),
-    ("cargarAnaliticaPredictiva", "la analítica predictiva"),
+    # 11-11-2026: dejó de llamarse «analítica predictiva» (no predice).
+    ("cargarAnaliticaPredictiva", "las cifras de los últimos días"),
     ("cargarComentarios", "los comentarios del expediente"),
 ]
 
