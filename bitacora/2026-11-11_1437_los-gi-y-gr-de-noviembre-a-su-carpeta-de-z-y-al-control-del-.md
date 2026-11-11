@@ -192,6 +192,29 @@ modificada a las 15:26. Se comparó con la de las 14:50:
 - Sus 390 de COOSALUD de octubre quedaron con fecha 29/10/2026 y PLATAFORMA,
   sin GI. El número lo da él (CO-31).
 
+**El GI-33-5678, otra vez (11-11, tarde).** Yesid corrió `--copiar --solo
+GI-33-5678-2026` sin completar el Word. El programa no copió: «EL OFICIO TIENE
+DATOS SIN LLENAR». Se le dieron los dos caminos: copiarlo como está, con
+`--con-corchetes`, o escribir el nombre y el cargo en el Word, rehacer el PDF y
+correr la misma línea. El nombre y el cargo de quien firma los GI siguen sin
+estar en ningún registro.
+
+**Consulta: ¿le hizo GI a la HUS0000561939 (FAMISANAR)?** No, según lo que se
+puede ver desde el chat:
+- en el control de octubre de Z: (copia de las 15:26) está en la fila 1080 de
+  INICIAL, a nombre de KAREN ORTIZ: entregada el 26/10/2026, objeción DGH
+  196379, $8.643.973, vence el 04/11/2026, glosa mixta, profesional LEIDY
+  SANGUINO. El consecutivo, la fecha y el medio están vacíos;
+- no está en el GI-33-5665 ni en el GI-33-5678, que son sus dos de FAMISANAR
+  (se miró la lista de la bitácora y los trámites de SOPORTES de su PC);
+- no aparece en la bitácora de ningún chat;
+- de las 53 de FAMISANAR entregadas el 26/10, solo dos siguen sin GI: esta y la
+  HUS0000567316 (fila 1086, $1.242.792, vence el 05/11/2026). Las dos son
+  mixtas, de Karen Ortiz y con Leidy Sanguino.
+
+Desde el chat no se ve DGH ni el correo: no se sabe si la objeción 196379 ya
+tiene trámite de respuesta.
+
 **Para la segunda parte** quedó listo, en el chat, el llenador del control. Se
 probó sobre el `11_NOVIEMBRE.xlsx` real con un mapa de prueba: de 30.228 celdas
 cambian solo las pedidas. Sigue DS-21: no toca el original, deja `_GI.xlsx` y
