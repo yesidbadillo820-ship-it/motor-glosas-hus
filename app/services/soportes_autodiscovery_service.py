@@ -362,6 +362,48 @@ def raiz_de_soportes() -> str:
     )
 
 
+def carpeta_de_lo_subido() -> str:
+    """Dónde guarda el motor lo que se le sube a mano. NUNCA en la del hospital.
+
+    11-11-2026, prueba y error de «Soportes». El 20-08 se arregló que el .zip
+    cayera donde el índice busca, haciendo que la subida usara la misma carpeta
+    del índice. En el PC esa carpeta es el servidor de radicación (la que dice
+    `config/soportes_root.txt`), así que la pantalla quedó escribiendo en la
+    carpeta oficial: en la raíz, o dentro del mes y la entidad que se escribiera
+    en «Subcarpeta». Yesid listó el servidor ese día y la cuenta del motor sí
+    puede escribir allá.
+
+    La cura de entonces sigue valiendo —lo subido tiene que aparecer al
+    buscar—, pero por el otro lado: lo subido va a la carpeta PROPIA del motor
+    y el índice lee las dos (`SoportesIndexer.raices_extra`).
+
+    Orden:
+      1. `SOPORTES_LOCAL_ROOT` — la carpeta del motor. Los dos arranques del PC
+         la ponen siempre (la carpeta `data/soportes` del repositorio).
+      2. Si la carpeta de soportes la escogió el hospital
+         (`config/soportes_root.txt`) y esa variable no está: `data/soportes`
+         del repositorio, la misma de los arranques. Ahí no llega el
+         autodespliegue (está fuera de git).
+      3. Sin ese archivo, como antes: la misma carpeta que se indexa. Es el
+         modo de un solo sitio, que es del motor.
+    """
+    propia = (os.getenv("SOPORTES_LOCAL_ROOT") or "").strip().strip('"')
+    if propia:
+        return propia
+    if _raiz_configurada():
+        return str(Path(__file__).resolve().parents[2] / "data" / "soportes")
+    return raiz_de_soportes()
+
+
+def _misma_carpeta(a: str, b: str) -> bool:
+    """True si las dos rutas nombran la misma carpeta (sin tocar el disco)."""
+
+    def limpia(ruta: str) -> str:
+        return os.path.normcase(os.path.normpath(str(ruta or "").strip())).rstrip("\\/")
+
+    return limpia(a) == limpia(b)
+
+
 class SoportesIndexer:
     """Indexador on-demand del share de soportes.
 
@@ -385,8 +427,16 @@ class SoportesIndexer:
         #      así que cambiar el .cmd no servía de nada hasta reiniciar el
         #      vigilante entero. Leyendo el archivo acá, el motor toma la
         #      carpeta correcta arranque como arranque. 18-08-2026.
+        # 11-11-2026: además de la carpeta del hospital se lee la PROPIA del
+        # motor, que es a donde va lo que se sube a mano
+        # (`carpeta_de_lo_subido`). Solo cuando es otra carpeta, y solo cuando
+        # la raíz no la pasó quien llama (pruebas y programas de consola).
+        self.raices_extra: list[Path] = []
         if raiz is None:
             raiz = raiz_de_soportes()
+            subido = carpeta_de_lo_subido()
+            if subido and not _misma_carpeta(subido, raiz):
+                self.raices_extra = [Path(subido)]
         self.raiz = Path(raiz)
         # Crear si no existe — el agente puede subir antes del primer
         # rebuild. Sin esto el indexador reporta "raíz no existe" aunque
@@ -409,11 +459,66 @@ class SoportesIndexer:
         self._carpetas_saltadas: int = 0
         self._cargado_de_disco: bool = False
         self._cargar_de_disco()
+        self._releer_lo_subido()
 
     def _esta_caliente(self) -> bool:
         if not self._indice:
             return False
         return (time.time() - self._construido_en) < self.ttl_segundos
+
+    def _raiz_de(self, archivo: Path) -> Path:
+        """La carpeta de la que cuelga ese archivo: la del hospital o la propia
+        del motor. De ahí salen el mes, la entidad y el envío. Se compara como
+        texto para no gastar nada por archivo (son cientos de miles)."""
+        if self.raices_extra:
+            ruta = str(archivo)
+            for extra in self.raices_extra:
+                base = str(extra)
+                if ruta.startswith(base) and ruta[len(base) : len(base) + 1] in ("", "/", "\\"):
+                    return extra
+        return self.raiz
+
+    def _recorrido(self):
+        """Las carpetas del hospital y, después, las de lo subido a mano. La del
+        motor es local y pequeña; si no existe todavía, no se recorre."""
+        yield from self._recorrer_con_contenido(self.raiz)
+        for extra in self.raices_extra:
+            try:
+                existe = extra.is_dir()
+            except OSError:
+                existe = False
+            if existe:
+                yield from self._recorrer_con_contenido(extra)
+
+    def _releer_lo_subido(self) -> int:
+        """Al arrancar con el índice guardado, pone al día lo de la carpeta del
+        motor. Devuelve cuántos archivos entraron.
+
+        11-11-2026. Lo que se sube por la pantalla queda a la vista sin rehacer
+        el índice (`indexar_subidos`), pero solo en memoria: el índice guardado
+        en disco es el del último recorrido. El motor se reinicia varias veces
+        al día por el autodespliegue, y al volver cargaba ese archivo: lo subido
+        desde entonces desaparecía del buscador hasta la madrugada. La carpeta
+        del motor es local y pequeña; se lista aquí, que no viaja a la red.
+
+        Solo si hay un índice cargado: sin él, el primer recorrido las encuentra.
+        """
+        if not self._cargado_de_disco or not self.raices_extra:
+            return 0
+        hallados: list[Path] = []
+        for extra in self.raices_extra:
+            try:
+                for carpeta, _subcarpetas, nombres in os.walk(extra):
+                    hallados.extend(Path(carpeta) / n for n in nombres if not n.endswith(".tmp"))
+            except OSError as e:
+                logger.warning(f"[SOPORTES] No se pudo listar la carpeta de lo subido: {e}")
+        entraron = self.indexar_subidos(hallados)
+        if entraron:
+            logger.info(
+                f"[SOPORTES] {entraron} archivo(s) subidos por la pantalla desde el último "
+                "recorrido: ya están a la vista."
+            )
+        return entraron
 
     def construido_hace(self) -> Optional[float]:
         """Segundos desde el último recorrido de verdad. `None` si nunca hubo.
@@ -474,7 +579,8 @@ class SoportesIndexer:
             if datos.get("version_metadatos") != VERSION_METADATOS:
                 for filas in indice.values():
                     for e in filas:
-                        meta = _extraer_metadata_path(Path(e.ruta), self.raiz)
+                        ruta_e = Path(e.ruta)
+                        meta = _extraer_metadata_path(ruta_e, self._raiz_de(ruta_e))
                         e.mes, e.anio, e.eps = meta.get("mes"), meta.get("anio"), meta.get("eps")
                         e.env = meta.get("env", e.env)
             # 28-10-2026: lo que se guardó como «otro» antes de que el indexador
@@ -638,7 +744,7 @@ class SoportesIndexer:
         nombre = archivo.name
         clas = _clasificar_archivo(nombre)
         tipo_cod, tipo_desc = clas if clas else ("OTRO", "otro")
-        meta = _extraer_metadata_path(archivo, self.raiz)
+        meta = _extraer_metadata_path(archivo, self._raiz_de(archivo))
         try:
             st = st if st is not None else archivo.stat()
             # Si el archivo es <1KB, redondeamos hacia arriba para que
@@ -703,11 +809,11 @@ class SoportesIndexer:
             self._ultimo_error = None
 
             if not self.raiz.exists():
-                self._ultimo_error = f"Raíz no existe: {self.raiz}"
+                self._ultimo_error = f"El motor no alcanza la carpeta de soportes: {self.raiz}"
                 logger.warning(self._ultimo_error)
                 return self.stats()
             if not self.raiz.is_dir():
-                self._ultimo_error = f"Raíz no es directorio: {self.raiz}"
+                self._ultimo_error = f"La ruta de soportes no es una carpeta: {self.raiz}"
                 logger.warning(self._ultimo_error)
                 return self.stats()
 
@@ -722,7 +828,7 @@ class SoportesIndexer:
             # lo caro cuando la carpeta está al otro lado de la red.
             cache_por_carpeta = self._entradas_por_carpeta()
 
-            for carpeta, archivos_de_la_carpeta, firma in self._recorrer_con_contenido(self.raiz):
+            for carpeta, archivos_de_la_carpeta, firma in self._recorrido():
                 clave = str(carpeta)
                 if firma is not None:
                     nuevas_firmas[clave] = firma
@@ -813,6 +919,38 @@ class SoportesIndexer:
             self._construyendo = False
             self._lock.release()
 
+    def indexar_subidos(self, archivos: list[Path]) -> int:
+        """Deja a la vista del buscador unos archivos recién subidos, sin
+        recorrer nada. Devuelve cuántos entraron.
+
+        11-11-2026. Lo que se subía por la pantalla no aparecía al buscar hasta
+        que alguien rehacía el índice, y rehacerlo es volver a listar el
+        servidor entero. Aquí solo se anotan esos archivos: la próxima
+        reconstrucción los vuelve a encontrar por su cuenta en la carpeta del
+        motor (`raices_extra`), así que no se guarda nada en disco.
+
+        Solo entran los que traen la factura en el nombre, que es como el
+        índice reconoce de quién es un soporte. Un archivo que ya estaba en el
+        índice (misma ruta) no se repite.
+        """
+        entraron = 0
+        for archivo in archivos:
+            m = _RE_FACTURA.search(archivo.name)
+            if not m:
+                continue
+            factura_raw = m.group(1).upper()
+            factura_norm = normalizar_factura(factura_raw)
+            if not factura_norm:
+                continue
+            ruta = str(archivo)
+            filas = self._indice.setdefault(factura_norm, [])
+            if any(e.ruta == ruta for e in filas):
+                continue
+            filas.append(self._construir_entry(archivo, factura_raw, factura_norm))
+            self._archivos_indexados += 1
+            entraron += 1
+        return entraron
+
     # Cuándo se avisó por última vez que una consulta del hilo del motor
     # encontró el índice frío (para no llenar el registro con el mismo aviso).
     _ultimo_aviso_en_el_motor: float = 0.0
@@ -894,6 +1032,11 @@ class SoportesIndexer:
         return {
             "raiz": str(self.raiz),
             "raiz_existe": self.raiz.exists() if self.raiz else False,
+            # A dónde va lo que se sube a mano: la carpeta propia del motor, o
+            # la misma de arriba cuando no hay otra (`carpeta_de_lo_subido`).
+            "carpeta_de_lo_subido": str(self.raices_extra[0])
+            if self.raices_extra
+            else str(self.raiz),
             "facturas_indexadas": len(self._indice),
             "archivos_escaneados": self._archivos_escaneados,
             "archivos_indexados": self._archivos_indexados,

@@ -27,6 +27,7 @@ from typing import Any
 
 from openpyxl import load_workbook
 
+from app.core.logging_utils import logger
 from app.utils.moneda import parse_valor_cop
 
 
@@ -1039,6 +1040,9 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
     try:
         wb = load_workbook(BytesIO(contenido), data_only=True, read_only=True)
     except Exception as e:
+        # 11-11-2026. Decía «BadZipFile: File is not a zip file»: un .xlsx es
+        # un ZIP por dentro, y eso el auditor no tiene por qué saberlo.
+        logger.warning(f"[TARIFAS] No abrió el Excel '{filename}': {type(e).__name__}: {e}")
         return {
             "eps": None,
             "contrato": None,
@@ -1046,7 +1050,10 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
             "vigencia_hasta": None,
             "filas": [],
             "hojas_detectadas": [],
-            "errores": [f"No se pudo abrir el archivo: {type(e).__name__}: {e}"],
+            "errores": [
+                "No se pudo abrir el archivo: no es un Excel (.xlsx) de verdad o está dañado. "
+                "Ábralo en Excel, guárdelo de nuevo como .xlsx y vuelva a importarlo."
+            ],
         }
 
     meta_global = {
@@ -1100,7 +1107,10 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
                     nuevas = []
                 filas_total.extend(nuevas)
             except Exception as e:
-                errores.append(f"Hoja '{sheet_name}': {type(e).__name__}: {e}")
+                logger.warning(
+                    f"[TARIFAS] Excel '{filename}', hoja '{sheet_name}': {type(e).__name__}: {e}"
+                )
+                errores.append(f"La hoja «{sheet_name}» no se pudo leer y se dejó por fuera.")
                 continue
     finally:
         try:

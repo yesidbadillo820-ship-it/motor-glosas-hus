@@ -26,6 +26,39 @@ _FECHA = Query(
     "Decide con qué resolución se responde.",
 )
 
+# 11-11-2026 (prueba y error de la Malla). El párrafo de «Defensa» decía
+# siempre que la resolución «le fue comunicada a su entidad por correo el 10 de
+# marzo de 2026». Desde el 03-11 el motor tiene la lista de quiénes recibieron
+# ese correo, y 12 de los 21 pagadores de la malla no están. La pantalla pide
+# ahora la entidad; sin ella, el párrafo no afirma el correo.
+_EPS = Query(
+    None,
+    max_length=200,
+    description="Entidad a la que se le contesta. De ella depende si el párrafo dice "
+    "que la resolución se le comunicó por correo.",
+)
+
+
+def _con_la_entidad(codigo: str, fecha: str | None, eps: str | None) -> dict:
+    """El párrafo y si afirma el correo, para esa entidad, con el porqué."""
+    res = svc.resolucion_vigente(fecha)
+    entidad = (eps or "").strip()
+    if not entidad:
+        por_que_no = "sin_entidad"
+    elif res.get("numero") != svc.RES_100_2026["numero"]:
+        por_que_no = "otra_resolucion"
+    elif not svc.se_le_comunico(entidad, res):
+        por_que_no = "no_es_destinataria"
+    else:
+        por_que_no = ""
+    return {
+        "defensa": svc.defensa_para(codigo, fecha, eps=entidad),
+        "entidad": entidad,
+        "comunicada": not por_que_no,
+        "por_que_no": por_que_no,
+        "fecha_del_correo": svc.NOTIFICACION["fecha_texto"],
+    }
+
 
 @router.get("")
 def resumen_maos(
@@ -40,12 +73,15 @@ def resumen_maos(
 def buscar_maos(
     q: str = Query(..., min_length=2, description="Código FMO o parte de la descripción"),
     fecha: str | None = _FECHA,
+    eps: str | None = _EPS,
+    limite: int = Query(20, ge=1, le=2000, description="Cuántos resultados devolver"),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """Busca por código o por descripción.
 
     Por descripción porque es lo normal: la glosa de la EPS dice «tornillo
-    cortical 3.5», no «FMO00482».
+    cortical 3.5», no «FMO00482». `total` dice cuántos coinciden; `resultados`
+    trae los primeros `limite`.
     """
     res = svc.resolucion_vigente(fecha)
     exacto = svc.buscar(q, fecha)
@@ -55,20 +91,22 @@ def buscar_maos(
             "por": "codigo",
             "resolucion": res["numero"],
             "resultados": [exacto],
-            "defensa": svc.defensa_para(exacto["codigo"], fecha),
+            "total": 1,
+            **_con_la_entidad(exacto["codigo"], fecha, eps),
         }
-    coincidencias = svc.buscar_por_texto(q, fecha=fecha)
+    todas = svc.coincidencias_por_texto(q, fecha=fecha)
     return {
-        "encontrado": bool(coincidencias),
+        "encontrado": bool(todas),
         "por": "descripcion",
         "resolucion": res["numero"],
-        "resultados": coincidencias,
+        "resultados": todas[:limite],
+        "total": len(todas),
         "defensa": None,
         "mensaje": (
             ""
-            if coincidencias
-            else f"Ningún material del Anexo 09 de la {res['numero']} coincide con '{q}'. "
-            "Probá con menos palabras o con el código FMO."
+            if todas
+            else f"Ningún material del Anexo 09 de la {res['numero']} coincide con «{q}». "
+            "Pruebe con menos palabras o con el código FMO."
         ),
     }
 
@@ -124,21 +162,26 @@ def comparar_maos(
 def defensa_maos(
     codigo: str,
     fecha: str | None = _FECHA,
+    eps: str | None = _EPS,
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """El párrafo listo para el dictamen, con el precio y su respaldo legal."""
-    texto = svc.defensa_para(codigo, fecha)
+    """El párrafo listo para el dictamen, con el precio y su respaldo legal.
+
+    Con `eps`, el párrafo dice que la resolución se le comunicó por correo solo
+    si esa entidad está entre los destinatarios. Sin `eps` no lo afirma.
+    """
     res = svc.resolucion_vigente(fecha)
-    if texto is None:
+    salida = _con_la_entidad(codigo, fecha, eps)
+    if salida["defensa"] is None:
         raise HTTPException(
             404,
-            f"El código '{codigo}' no está en el Anexo 09 de la {res['numero']}. "
-            "Verificá el código: si es material de osteosíntesis que no figura en el "
+            f"El código «{codigo}» no está en el Anexo 09 de la {res['numero']}. "
+            "Verifique el código: si es material de osteosíntesis que no figura en el "
             "anexo, el precio lo fija el parágrafo del artículo primero "
             "(P.V. = Costo / (1 – 0.20)), no la defensa por tarifa listada.",
         )
     return {
         "codigo": svc.normalizar_codigo(codigo),
-        "defensa": texto,
         "ficha": svc.buscar(codigo, fecha),
+        **salida,
     }

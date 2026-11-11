@@ -256,11 +256,13 @@
       'margin-top:16px;padding:10px 16px;background:var(--sds-blue-600,#2563eb);' +
       'color:white;border:none;border-radius:8px;cursor:pointer;font-weight:600;' +
       "font-family:Inter,sans-serif;font-size:.85rem";
-    btn.textContent = 'Ver texto completo en Consulta Normativa →';
+    btn.textContent = 'Ver el texto en Normas →';
     btn.addEventListener('click', function () {
       cerrarDrawerNorma();
-      const nav = document.querySelector('.sn-item[onclick*="consulta-normativa"]');
-      if (nav) nav.click();
+      // 11-11-2026: la biblioteca tiene su propio panel («Normas»), y se llega
+      // con la norma ya buscada, no a una pantalla en blanco.
+      if (typeof window.irAPanel === 'function') window.irAPanel('normas');
+      if (typeof window.cnEjemplo === 'function') window.cnEjemplo(cita);
     });
     body.appendChild(btn);
 

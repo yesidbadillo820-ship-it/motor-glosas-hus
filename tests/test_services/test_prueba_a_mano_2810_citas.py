@@ -373,10 +373,15 @@ class TestLaFichaDeLa030:
         assert any(i["tipo"] == "ATRIBUCION_FALSA" and "030" in i["cita"] for i in issues)
 
     def test_catalogo_de_validar_citas_y_consulta_normativa(self):
-        from app.api.routers.consulta_normativa import CATALOGO_NORMAS
+        from app.services.biblioteca_normas import buscar
         from app.services.normativa import NORMAS_VIGENTES
 
         assert "formal" not in NORMAS_VIGENTES["CIRCULAR 030/2013"]["resumen"].lower()
-        ficha = next(n for n in CATALOGO_NORMAS if n["clave"] == "CIRCULAR 030 DE 2013 MINSALUD")
-        assert "formal" not in ficha["titulo"].lower()
-        assert not any("formal" in k.lower() for k in ficha["keywords"])
+        # 11-11-2026 (P-119): la biblioteca de la pantalla lee la misma ficha
+        # que el escrito; lo que muestra de la 030 tampoco dice «formales».
+        ficha = buscar("circular 030 de 2013")["resultados"][0]
+        assert "030" in ficha["norma"]
+        visto = " ".join(
+            ficha[c] for c in ("titulo", "de_que_trata", "texto", "aplicacion", "notas")
+        ).lower()
+        assert "errores formales" not in visto and "subsanables" not in visto

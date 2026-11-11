@@ -1,21 +1,22 @@
-"""Endpoints para auto-descubrimiento de soportes en el share de radicación.
+"""Los soportes que se radicaron con cada factura: el índice y sus rutas.
 
-Flujo:
-  GET  /soportes-auto/healthz                  → estado público para monitor
-  GET  /soportes-auto/stats                    → estado detallado (auth)
-  GET  /soportes-auto/factura/{numero}         → soportes detectados (auth + audit PHI)
-  POST /soportes-auto/reindex                  → rebuild manual (auditor+)
-  POST /soportes-auto/upload-bulk              → jump-box agent: subir lote de archivos (auditor+)
-  GET  /soportes-auto/manifest                 → jump-box agent: estado del mirror local
+  GET  /soportes-auto/healthz          → sin sesión: solo si está bien o con problemas
+  GET  /soportes-auto/stats            → el estado completo del índice (con sesión)
+  GET  /soportes-auto/factura/{numero} → los soportes de una factura (deja registro)
+  GET  /soportes-auto/buscar           → por factura, envío, entidad o nombre de archivo
+  GET  /soportes-auto/archivo          → abre UN soporte (deja registro)
+  POST /soportes-auto/reindex          → volver a armar el índice (gestor o superior)
+  POST /soportes-auto/upload-zip       → subir un .zip de soportes (gestor o superior)
+  POST /soportes-auto/upload-bulk, GET /manifest, GET /facturas-objetivo
+                                       → del agente que copiaba el servidor al motor
 
-Cada `GET /factura/{numero}` registra acceso PHI en audit_log con
-acción `LISTAR_SOPORTES_FACTURA` — obligatorio para auditoría de
-historias clínicas.
+Cada consulta de los soportes de una factura queda en el registro de auditoría:
+saber qué historias clínicas existen de un paciente ya es dato reservado.
 
-Los endpoints de jump-box solo aplican cuando el motor no tiene mount
-CIFS directo y depende de un agente externo que lee el share desde
-una PC Windows y empuja los archivos. Path traversal está bloqueado
-por validación estricta antes de escribir a disco.
+DÓNDE SE ESCRIBE (11-11-2026). El motor LEE los soportes de la carpeta del
+hospital (`raiz_de_soportes`) y solo ESCRIBE en la suya (`carpeta_de_lo_subido`).
+Lo que se sube por aquí —el .zip de la pantalla y los lotes del agente— nunca va
+al servidor de radicación. El índice lee las dos carpetas.
 """
 
 from __future__ import annotations
@@ -51,32 +52,34 @@ _UMBRAL_BUILD_OBSOLETO_SEG = 25 * 3600  # 25 horas (1 ciclo + margen)
 
 @router.get("/healthz")
 def healthz():
-    """Health check público — no requiere auth, para monitor externo.
+    """Sin sesión: solo si el índice de soportes está bien o con problemas.
 
-    Retorna:
-      200 + {status: "ok", ...}        → indexador caliente y raíz accesible
-      503 + {status: "degraded", ...}  → mount caído, build obsoleto o error
+    11-11-2026 (prueba y error de «Soportes»). Esta dirección contesta sin
+    haber entrado, y el motor se ve desde afuera por el túnel. Le decía a
+    cualquiera la ruta del servidor de radicación del hospital y cuántas
+    facturas y archivos tiene el índice. Ahora dice el estado y el motivo, sin
+    rutas ni cuentas; el detalle está en `/soportes-auto/stats`, que sí pide
+    sesión.
+
+      200 + {status: "ok"}                → el índice está armado y al día
+      503 + {status: "degraded", ...}     → no alcanza la carpeta, o está viejo
     """
     s = get_indexer().stats()
     razones = []
     if not s["raiz_existe"]:
-        razones.append(f"raiz_no_accesible:{s['raiz']}")
+        razones.append("carpeta_no_accesible")
     if s["ultimo_error"]:
-        razones.append(f"error:{s['ultimo_error']}")
+        razones.append("error_al_armar_el_indice")
     if s["construido_en_epoch"] == 0:
         razones.append("indice_nunca_construido")
     elif (
         s["construido_hace_seg"] is not None
         and s["construido_hace_seg"] > _UMBRAL_BUILD_OBSOLETO_SEG
     ):
-        razones.append(f"build_obsoleto:{s['construido_hace_seg'] / 3600:.1f}h")
+        razones.append(f"indice_viejo:{s['construido_hace_seg'] / 3600:.1f}h")
 
     body = {
         "status": "ok" if not razones else "degraded",
-        "facturas_indexadas": s["facturas_indexadas"],
-        "archivos_indexados": s["archivos_indexados"],
-        "construido_hace_seg": s["construido_hace_seg"],
-        "raiz": s["raiz"],
         "razones_degradacion": razones,
     }
     if razones:
@@ -150,6 +153,8 @@ def descargar_soporte(
     factura: str,
     nombre: str,
     request: Request,
+    env: Optional[str] = None,
+    mes: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -171,7 +176,20 @@ def descargar_soporte(
 
     indexer = get_indexer()
     soportes = indexer.lookup(factura)
-    coincide = next((s for s in soportes if s.get("nombre_archivo") == nombre), None)
+    # 11-11-2026: una factura que se radicó en dos envíos trae dos archivos con
+    # el mismo nombre. Con el envío (y el mes) se abre el que se pidió; sin
+    # ellos, el primero, como antes. La ruta sigue sin venir de afuera: se
+    # escoge entre lo que el índice ya conoce de esa factura.
+    del_nombre = [s for s in soportes if s.get("nombre_archivo") == nombre]
+    exactos = [
+        s
+        for s in del_nombre
+        if (env is None or (s.get("env") or "") == env)
+        and (mes is None or (s.get("mes") or "") == mes)
+    ]
+    coincide = (exactos or ([] if (env is not None or mes is not None) else del_nombre) or [None])[
+        0
+    ]
     if coincide is None:
         detalle = "Ese archivo no está en el índice de soportes de esa factura."
         try:
@@ -345,31 +363,23 @@ _MAX_ARCHIVOS_POR_LOTE = 50
 
 
 def _local_root() -> Path:
-    """Raíz donde el motor guarda los archivos empujados por el agente.
+    """La carpeta donde el motor guarda lo que se le sube a mano.
 
-    Modo jump-box: el agente sube por HTTP, el motor escribe acá y el
-    indexador lee de acá (SOPORTES_ROOT == SOPORTES_LOCAL_ROOT).
+    20-08-2026. Acá se resolvía la carpeta por cuenta propia, en un ORDEN
+    DISTINTO al del indexador, y los PDF del .zip quedaban en una carpeta que
+    el índice nunca recorría. Se arregló haciendo que las dos cosas usaran la
+    misma carpeta.
 
-    Default `/tmp/motor-soportes`: existe siempre en Linux, es writable
-    en Render Free, y es ephemeral (se borra en cada redeploy — pero
-    el agente re-sincroniza en cada pasada cada 30 min, así que es
-    aceptable).
+    11-11-2026. Esa misma carpeta, en el PC, es el servidor de radicación del
+    hospital: la pantalla quedó escribiendo en la carpeta oficial. Ahora lo
+    subido va a la carpeta PROPIA del motor y el índice lee las dos. La regla
+    sigue en UN solo sitio, el servicio
+    (`soportes_autodiscovery_service.carpeta_de_lo_subido`); aquí no se
+    resuelve nada a mano.
     """
-    # 20-08-2026. Acá se resolvía la carpeta por cuenta propia, en un ORDEN
-    # DISTINTO al del indexador. El indexador mira primero
-    # `config/soportes_root.txt` —la carpeta que escogió el hospital,
-    # «\\Prime\radicacion_2026»— y esto ni siquiera leía ese archivo.
-    #
-    # Resultado: el auditor subía un .zip de soportes, el motor decía «subido»,
-    # y los PDFs quedaban en una carpeta que el índice NUNCA recorre. Después
-    # buscaba la factura, no aparecía, y no había forma de saber por qué: el
-    # archivo estaba, pero en otro lado.
-    #
-    # Ahora la carpeta la resuelve UNA sola función, la misma que usa el
-    # indexador. Si mañana cambia el criterio, cambia para los dos a la vez.
-    from app.services.soportes_autodiscovery_service import raiz_de_soportes
+    from app.services.soportes_autodiscovery_service import carpeta_de_lo_subido
 
-    p = Path(raiz_de_soportes())
+    p = Path(carpeta_de_lo_subido())
     # Crear si no existe (idempotente). Sin esto el primer upload
     # falla con FileNotFoundError.
     try:
@@ -612,15 +622,65 @@ async def upload_bulk(
 #   <FACTURA_HUS>/<archivo1.pdf>
 #   <FACTURA_HUS>/<archivo2.pdf>
 #   <FACTURA_HUS_2>/<...>
-# El servidor extrae preservando la estructura (factura/archivo) bajo
-# SOPORTES_LOCAL_ROOT/<periodo opcional>/<factura>/<archivo>. Cada
-# archivo pasa por las mismas validaciones que upload-bulk:
-# extension permitida, tamaño individual y total, y path traversal
-# bloqueado. Util para casos donde el gestor tiene un paquete ya
-# armado y no quiere subirlo archivo por archivo.
+# El servidor extrae preservando la estructura (factura/archivo) bajo la
+# carpeta propia del motor (`_local_root`). Cada archivo pasa por las mismas
+# validaciones que upload-bulk: extension permitida, tamaño individual y
+# total, y path traversal bloqueado.
 _MAX_BYTES_ZIP = 250 * 1024 * 1024  # 250 MB el .zip comprimido
 _MAX_BYTES_DESCOMPRIMIDO = 800 * 1024 * 1024  # 800 MB descomprimido (anti-bomb)
 _MAX_ARCHIVOS_EN_ZIP = 500
+
+# 11-11-2026 (prueba y error de «Soportes»). Los rechazos salían en pantalla
+# como «extension_no_permitida» y «path_invalido». La clave se conserva para
+# quien la lea desde un programa; a la persona se le dice `por_que`.
+_POR_QUE_NO = {
+    "path_invalido": "la ruta que trae dentro del ZIP no es válida",
+    "extension_no_permitida": "ese tipo de archivo no se guarda: solo PDF, JSON, XML, TXT y CSV",
+    "demasiado_grande": "pesa más de 50 MB",
+    "demasiado_grande_real": "pesa más de 50 MB",
+    "lote_excede_total": "el ZIP pasa de 800 MB al descomprimirlo",
+    "sin_factura": "ni el archivo ni su carpeta dicen de qué factura es (HUS y el número)",
+}
+
+
+def _rechazo(rel: str, motivo: str) -> dict:
+    clave = motivo.split(":")[0]
+    return {
+        "rel": rel[:200],
+        "motivo": motivo,
+        "por_que": _POR_QUE_NO.get(clave, "no se pudo guardar en el disco del motor"),
+    }
+
+
+def _con_la_factura_en_el_nombre(rel: str) -> Optional[str]:
+    """La ruta del archivo dentro del ZIP, con la factura en el NOMBRE.
+
+    El índice reconoce de qué factura es un soporte por el nombre del archivo
+    (`FEV_900006037_HUS487233.pdf`). La propia pantalla recomendaba armar el
+    ZIP como `FACTURA_HUS487233/FEV.pdf`: así el motor decía «guardado» y el
+    archivo no aparecía nunca al buscar, porque el número estaba solo en la
+    carpeta. Si el nombre no lo trae y una carpeta sí, se le agrega:
+    `FACTURA_HUS487233/FEV_HUS487233.pdf`. Si no lo trae nadie, `None`.
+    """
+    from app.services.soportes_autodiscovery_service import _RE_FACTURA
+
+    partes = [x for x in rel.replace("\\", "/").split("/") if x]
+    if not partes:
+        return None
+    nombre = partes[-1]
+    if _RE_FACTURA.search(nombre):
+        return rel
+    for carpeta in reversed(partes[:-1]):
+        m = _RE_FACTURA.search(carpeta)
+        if m:
+            tallo, punto, extension = nombre.rpartition(".")
+            nuevo = (
+                f"{tallo}_{m.group(1).upper()}.{extension}"
+                if punto
+                else f"{nombre}_{m.group(1).upper()}"
+            )
+            return "/".join(partes[:-1] + [nuevo])
+    return None
 
 
 @router.post("/upload-zip")
@@ -631,43 +691,38 @@ async def upload_zip(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    """Sube un .zip con soportes y los extrae bajo SOPORTES_LOCAL_ROOT.
+    """Sube un .zip con soportes y los guarda en la carpeta propia del motor.
 
     Args:
         file: archivo .zip (max 250 MB comprimido, 800 MB descomprimido).
-        subcarpeta: prefijo opcional bajo SOPORTES_LOCAL_ROOT donde
-            extraer (ej. "ABRIL 2026 - SOPORTES RADICACION/COMPENSAR").
-            Si se omite, extrae directamente en la raiz.
-
-    Estructura recomendada del zip:
-        FACTURA_HUS487233/
-            FEV_documento1.pdf
-            HC_historia.pdf
-        FACTURA_HUS123456/
-            ...
+        subcarpeta: carpetas opcionales donde dejarlo, DENTRO de la carpeta
+            del motor (ej. "ABRIL 2026 - SOPORTES RADICACION/COMPENSAR": de
+            ahí saca el índice el mes y la entidad).
 
     Validaciones:
         - Solo extension .zip aceptada en `file`.
         - Anti-zip-bomb: limite de bytes descomprimido total y por archivo.
         - Cada archivo extraido pasa por _safe_join + _EXT_PERMITIDAS.
         - Max 500 archivos dentro del zip.
+        - Cada archivo tiene que decir de qué factura es, en su nombre o en
+          su carpeta (`_con_la_factura_en_el_nombre`).
 
-    Tras la extraccion NO dispara reindex automatico — el cliente debe
-    llamar /soportes-auto/reindex cuando termine.
+    Lo guardado queda a la vista del buscador de una vez
+    (`SoportesIndexer.indexar_subidos`): no hace falta rehacer el índice.
     """
     import zipfile
     import io
 
     nombre_zip = (file.filename or "").lower()
     if not nombre_zip.endswith(".zip"):
-        raise HTTPException(400, "El archivo debe ser .zip")
+        raise HTTPException(400, "El archivo tiene que ser un .zip.")
 
     # Leer en memoria con tope
     blob = await file.read(_MAX_BYTES_ZIP + 1)
     if len(blob) > _MAX_BYTES_ZIP:
-        raise HTTPException(400, f"ZIP excede {_MAX_BYTES_ZIP // (1024 * 1024)} MB")
+        raise HTTPException(400, f"El ZIP pasa de {_MAX_BYTES_ZIP // (1024 * 1024)} MB.")
     if len(blob) < 22:
-        raise HTTPException(400, "ZIP vacio o corrupto")
+        raise HTTPException(400, "El ZIP está vacío o dañado.")
 
     raiz = _local_root()
     raiz.mkdir(parents=True, exist_ok=True)
@@ -676,8 +731,11 @@ async def upload_zip(
     if subcarpeta:
         prefijo = _safe_join(raiz, subcarpeta)
         if prefijo is None:
-            raise HTTPException(400, "subcarpeta invalida")
-        prefijo.mkdir(parents=True, exist_ok=True)
+            raise HTTPException(
+                400,
+                "La subcarpeta no es válida: escriba solo nombres de carpeta, "
+                "por ejemplo «ABRIL 2026 - SOPORTES RADICACION/COMPENSAR».",
+            )
     else:
         prefijo = raiz
 
@@ -687,46 +745,74 @@ async def upload_zip(
         "rechazados": [],
         "bytes_escritos": 0,
         "subcarpeta": subcarpeta or "",
+        # A cuáles se les agregó la factura al nombre, y de qué facturas quedó algo.
+        "renombrados": [],
+        "facturas": [],
+        "a_la_vista": 0,
     }
     total_descomprimido = 0
 
     try:
         zf = zipfile.ZipFile(io.BytesIO(blob))
     except zipfile.BadZipFile:
-        raise HTTPException(400, "ZIP corrupto o no valido")
+        raise HTTPException(400, "Ese archivo no es un ZIP, o está dañado.")
 
     miembros = [m for m in zf.infolist() if not m.is_dir()]
+    if not miembros:
+        raise HTTPException(400, "El ZIP no trae ningún archivo.")
     if len(miembros) > _MAX_ARCHIVOS_EN_ZIP:
-        raise HTTPException(400, f"Max {_MAX_ARCHIVOS_EN_ZIP} archivos por ZIP")
+        raise HTTPException(
+            400,
+            f"El ZIP trae {len(miembros)} archivos y el tope es {_MAX_ARCHIVOS_EN_ZIP}. "
+            "Pártalo en varios.",
+        )
+
+    from app.services.soportes_autodiscovery_service import _RE_FACTURA
+
+    if subcarpeta:
+        prefijo.mkdir(parents=True, exist_ok=True)
+    quedaron: list[Path] = []
+    facturas: set[str] = set()
 
     for info in miembros:
         rel = info.filename
         # Anti-zip-slip: rel no debe escapar
-        destino = _safe_join(prefijo, rel)
-        if destino is None:
-            resumen["rechazados"].append({"rel": rel[:200], "motivo": "path_invalido"})
+        if _safe_join(prefijo, rel) is None:
+            resumen["rechazados"].append(_rechazo(rel, "path_invalido"))
             continue
         # Solo extensiones permitidas
-        if destino.suffix.lower() not in _EXT_PERMITIDAS:
-            resumen["rechazados"].append({"rel": rel[:200], "motivo": "extension_no_permitida"})
+        if Path(rel).suffix.lower() not in _EXT_PERMITIDAS:
+            resumen["rechazados"].append(_rechazo(rel, "extension_no_permitida"))
+            continue
+        con_factura = _con_la_factura_en_el_nombre(rel)
+        if con_factura is None:
+            resumen["rechazados"].append(_rechazo(rel, "sin_factura"))
+            continue
+        destino = _safe_join(prefijo, con_factura)
+        if destino is None:
+            resumen["rechazados"].append(_rechazo(rel, "path_invalido"))
             continue
         # Tamaño descomprimido por archivo
         if info.file_size > _MAX_BYTES_POR_ARCHIVO:
-            resumen["rechazados"].append({"rel": rel[:200], "motivo": "demasiado_grande"})
+            resumen["rechazados"].append(_rechazo(rel, "demasiado_grande"))
             continue
         if total_descomprimido + info.file_size > _MAX_BYTES_DESCOMPRIMIDO:
-            resumen["rechazados"].append({"rel": rel[:200], "motivo": "lote_excede_total"})
+            resumen["rechazados"].append(_rechazo(rel, "lote_excede_total"))
             continue
+        m = _RE_FACTURA.search(destino.name)
         # Skip si ya existe con mismo tamaño
         if destino.exists() and destino.stat().st_size == info.file_size:
             resumen["ignorados_iguales"] += 1
             total_descomprimido += info.file_size
+            quedaron.append(destino)
+            if m:
+                facturas.add(m.group(1).upper())
             continue
         try:
             with zf.open(info) as src:
                 contenido = src.read(_MAX_BYTES_POR_ARCHIVO + 1)
             if len(contenido) > _MAX_BYTES_POR_ARCHIVO:
-                resumen["rechazados"].append({"rel": rel[:200], "motivo": "demasiado_grande_real"})
+                resumen["rechazados"].append(_rechazo(rel, "demasiado_grande_real"))
                 continue
             destino.parent.mkdir(parents=True, exist_ok=True)
             tmp = destino.with_suffix(destino.suffix + ".tmp")
@@ -735,8 +821,13 @@ async def upload_zip(
             resumen["guardados"] += 1
             resumen["bytes_escritos"] += len(contenido)
             total_descomprimido += len(contenido)
+            quedaron.append(destino)
+            if m:
+                facturas.add(m.group(1).upper())
+            if con_factura != rel:
+                resumen["renombrados"].append({"rel": rel[:200], "quedo": destino.name[:200]})
         except Exception as e:
-            resumen["rechazados"].append({"rel": rel[:200], "motivo": f"io:{str(e)[:60]}"})
+            resumen["rechazados"].append(_rechazo(rel, f"io:{str(e)[:60]}"))
         finally:
             try:
                 del contenido
@@ -747,6 +838,15 @@ async def upload_zip(
         zf.close()
     except Exception:
         pass
+
+    resumen["facturas"] = sorted(facturas)
+    # Lo guardado queda a la vista del buscador sin recorrer nada.
+    try:
+        resumen["a_la_vista"] = get_indexer().indexar_subidos(quedaron)
+    except Exception as e:  # noqa: BLE001 — el archivo ya quedó; el índice lo toma al rehacerse
+        import logging as _l
+
+        _l.getLogger("motor_glosas").warning(f"[SOPORTES] lo subido no entró al índice: {e}")
 
     # Audit
     try:

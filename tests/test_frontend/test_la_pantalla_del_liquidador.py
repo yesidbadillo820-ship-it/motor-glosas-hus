@@ -70,7 +70,13 @@ def test_la_uvb_sale_del_servidor():
 
 def test_la_biblioteca_escapa_lo_que_pinta():
     assert "escHtml(n.nombre)" in NORMAS and "escHtml(n.titulo" in NORMAS
-    assert "escHtml(e.message)" in NORMAS and "escHtml(e.message)" in CN
+    # 11-11-2026: los fallos ya no muestran `e.message` («Failed to fetch»): van
+    # por `quePasoConElPedido` y los pinta `_cnAviso`, que escapa lo que recibe.
+    for cuerpo in (NORMAS, CN):
+        assert "_cnAviso('es-error', quePasoConElPedido(e))" in cuerpo
+        assert "e.message" not in cuerpo
+    aviso = HTML[HTML.index("function _cnAviso(") :][:260]
+    assert "escHtml(texto)" in aviso
 
 
 def test_sin_los_bloques_que_nunca_llegan():

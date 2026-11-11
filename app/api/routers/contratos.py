@@ -14,18 +14,53 @@ from app.models.schemas import ContratoInput
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.audit_repository import AuditRepository
 from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
-from app.models.db import UsuarioRecord, ContratoRecord, ClausulaContrato
+from app.models.db import (
+    ROL_AUDITOR,
+    ROL_COORDINADOR,
+    ROL_SUPER_ADMIN,
+    ClausulaContrato,
+    ContratoRecord,
+    UsuarioRecord,
+)
 from app.core.rate_limit import limiter
 
 logger = logging.getLogger("motor_glosas")
 
 router = APIRouter(prefix="/contratos", tags=["contratos"])
 
-# Carpeta donde se guardan los PDFs de contratos. En Fly se monta el
-# volumen persistente en /data; en dev cae a /tmp/contratos.
-CONTRATOS_PDF_ROOT = os.getenv("CONTRATOS_PDF_ROOT") or os.path.join(
-    os.getenv("SOPORTES_ROOT", "/data"), "contratos"
+
+def carpeta_de_los_pdf() -> str:
+    """Dónde guarda el motor el PDF de un contrato que se le sube.
+
+    11-11-2026 (prueba y error de «Contratos y tarifas»). Salía de
+    `SOPORTES_ROOT`, que en el PC es el servidor de radicación del hospital:
+    Yesid listó ese día el servidor y ahí estaba la carpeta `contratos`, del
+    24-08-2026. Ahora va al lado de la carpeta propia del motor
+    (`carpeta_de_lo_subido`): en el PC, `data/contratos` del repositorio. Los
+    PDF que ya se subieron siguen donde están: cada contrato guarda su ruta
+    completa (`pdf_path`).
+    """
+    from pathlib import Path
+
+    from app.services.soportes_autodiscovery_service import carpeta_de_lo_subido
+
+    propia = (os.getenv("CONTRATOS_PDF_ROOT") or "").strip()
+    return propia or str(Path(carpeta_de_lo_subido()).parent / "contratos")
+
+
+# 11-11-2026. MG-13 (26-10-2026): la IA para las cláusulas va después, solo
+# sobre los contratos que coordinación confirmó, y antes se le da la cuenta
+# exacta. El botón viejo seguía mandando cualquier PDF a la IA sin avisar.
+# Queda apagado; se enciende con CONTRATOS_CLAUSULAS_IA=1 cuando llegue esa fase.
+MENSAJE_CLAUSULAS_APAGADAS = (
+    "La lectura de cláusulas con IA está apagada. Va después: solo sobre los contratos "
+    "que coordinación confirmó en la tarjeta del servidor, y con la cuenta de lo que "
+    "cuesta antes de enviar nada. Las cláusulas que ya estaban cargadas se siguen usando."
 )
+
+
+def clausulas_con_ia_encendidas() -> bool:
+    return (os.getenv("CONTRATOS_CLAUSULAS_IA") or "").strip().lower() in {"1", "true", "si", "sí"}
 
 
 @router.get("/", response_model=List[dict])
@@ -33,10 +68,25 @@ def listar_contratos(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """Retorna todos los contratos registrados en el HUS."""
+    """Los contratos cargados en el motor, con lo que dice la malla de cada uno.
+
+    11-11-2026. La pantalla los titulaba «Contratos vigentes» y ocho de ellos
+    estaban vencidos según la malla de la pestaña de al lado. Que un texto esté
+    cargado no dice si el contrato rige: eso lo dice la malla, y va en `malla`.
+    """
+    from app.services import malla_contractual
+
     repo = ContratoRepository(db)
     contratos = repo.listar()
-    return [{"eps": c.eps, "detalles": c.detalles} for c in contratos]
+    hoy = date.today()
+    return [
+        {
+            "eps": c.eps,
+            "detalles": c.detalles,
+            "malla": malla_contractual.lo_que_dice_de(c.eps or "", hoy),
+        }
+        for c in contratos
+    ]
 
 
 @router.post("/upsert")
@@ -214,19 +264,27 @@ def exportar_contratos_csv(
 def contratos_del_share(
     volver_a_leer: bool = False,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """Los documentos de contratos del servidor de cartera, por pagador, con lo
     que el motor propone como contrato y tarifario vigentes y lo que ya
     confirmó el coordinador (MG-13). Del share solo lee nombres y fechas: no
-    abre ningún archivo."""
+    abre ningún archivo.
+
+    11-11-2026. Al usuario de solo consulta la pantalla le abría con un aviso
+    rojo («Se requiere rol AUDITOR o superior»). Es solo leer, igual que la
+    malla: la ve cualquier usuario que haya entrado. Lo que no puede es mandar
+    a recorrer el servidor otra vez (`volver_a_leer`): eso sigue siendo del
+    gestor para arriba.
+    """
     from app.services import contratos_share
 
     confirmados = contratos_share.confirmados_por_pagador(db)
+    forzar = volver_a_leer and current_user.rol in (ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR)
     # Sin una conexión tomada mientras se lee el share: si \\Prime está lento,
     # varias pantallas esperando así agotan las conexiones del motor.
     db.close()
-    share = dict(contratos_share.recorrer_con_memoria(forzar=volver_a_leer))
+    share = dict(contratos_share.recorrer_con_memoria(forzar=forzar))
     share["pagadores"] = [
         {**p, "confirmados": confirmados.get(p["pagador"], [])} for p in share.get("pagadores", [])
     ]
@@ -641,6 +699,8 @@ async def subir_pdf_contrato(
 
     Devuelve cantidad de cláusulas extraídas + ruta donde quedó el PDF.
     """
+    if not clausulas_con_ia_encendidas():
+        raise HTTPException(status_code=409, detail=MENSAJE_CLAUSULAS_APAGADAS)
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Solo se aceptan archivos PDF")
 
@@ -658,9 +718,10 @@ async def subir_pdf_contrato(
         raise HTTPException(status_code=413, detail="PDF mayor a 30MB no soportado")
 
     # Guardar el PDF en disco (sobreescribe el vigente)
-    os.makedirs(CONTRATOS_PDF_ROOT, exist_ok=True)
+    carpeta_pdf = carpeta_de_los_pdf()
+    os.makedirs(carpeta_pdf, exist_ok=True)
     eps_safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in eps)[:80]
-    pdf_path = os.path.join(CONTRATOS_PDF_ROOT, f"{eps_safe}.pdf")
+    pdf_path = os.path.join(carpeta_pdf, f"{eps_safe}.pdf")
     with open(pdf_path, "wb") as f:
         f.write(contenido)
 
@@ -985,15 +1046,15 @@ def _normalizar_nit(valor: Optional[str], campo: str) -> Optional[str]:
     if not _NIT_CHARS_VALIDOS.match(limpio):
         raise HTTPException(
             status_code=400,
-            detail=f"{campo} contiene caracteres inválidos: '{valor}'. "
-            "Use solo dígitos, puntos y guión (ej: 900.006.037-4).",
+            detail=f"El «{campo}» trae algo que no va en un NIT: «{valor}». "
+            "Escríbalo solo con números, puntos y guion (por ejemplo, 900.006.037-4).",
         )
     digitos = limpio.replace(".", "").replace("-", "")
     if not digitos.isdigit() or not (6 <= len(digitos) <= 13):
         raise HTTPException(
             status_code=400,
-            detail=f"{campo} no parece un NIT colombiano válido: '{valor}' "
-            "(se esperan 6-12 dígitos + dígito de verificación opcional).",
+            detail=f"El «{campo}» no parece un NIT: «{valor}». "
+            "Un NIT tiene de 6 a 12 números, más el dígito de verificación.",
         )
     return limpio
 
@@ -1010,7 +1071,7 @@ def _parsear_fecha_iso(valor: Optional[str], campo: str) -> Optional[datetime]:
     except ValueError:
         raise HTTPException(
             status_code=400,
-            detail=f"{campo} debe ser fecha ISO YYYY-MM-DD (recibido: '{valor}').",
+            detail=f"No se entendió la «{campo}»: «{valor}». Escójala en el calendario.",
         )
     return datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
 
@@ -1077,20 +1138,20 @@ def anexos_sugeridos(
 def obtener_metadatos_contrato(
     eps: str,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """Devuelve los metadatos enriquecidos del contrato de la EPS.
 
-    Lectura abierta a AUDITOR+ para que vean los datos auditables
-    (contrato, NITs, SECOP, plazo, anexos) al analizar glosas. 404 si la
-    EPS no tiene ContratoRecord — el front lo interpreta como "contrato
-    nuevo" y muestra el formulario vacío.
+    Lectura abierta a cualquier usuario que haya entrado (desde el 11-11-2026
+    también el de solo consulta: son los mismos datos que salen en el escrito).
+    404 si la EPS no tiene ContratoRecord — el front lo interpreta como
+    "contrato nuevo" y muestra el formulario vacío.
     """
     contrato = _buscar_contrato(db, eps)
     if not contrato:
         raise HTTPException(
             status_code=404,
-            detail=f"No existe contrato registrado para EPS '{eps}'.",
+            detail=f"«{eps}» todavía no tiene los datos del contrato cargados.",
         )
     logger.info(f"[CONTRATO-META] consulta eps={contrato.eps} usuario={current_user.email}")
     return _serializar_metadatos(contrato)
@@ -1120,35 +1181,38 @@ def actualizar_metadatos_contrato(
     """
     eps_norm = (eps or "").upper().strip()
     if not eps_norm:
-        raise HTTPException(status_code=400, detail="EPS vacía")
+        raise HTTPException(status_code=400, detail="Falta la entidad.")
 
     # ── Validar/normalizar TODO antes de tocar la fila ──
-    nit_eps = _normalizar_nit(body.nit_eps, "nit_eps")
-    nit_ips = _normalizar_nit(body.nit_ips, "nit_ips")
+    # 11-11-2026. Los avisos nombraban el dato como se llama por dentro
+    # («nit_eps contiene caracteres inválidos», «fecha ISO YYYY-MM-DD»). Van
+    # con el nombre de la casilla de la pantalla.
+    nit_eps = _normalizar_nit(body.nit_eps, "NIT EPS")
+    nit_ips = _normalizar_nit(body.nit_ips, "NIT IPS")
 
     secop_url = _texto_o_none(body.secop_url, 500)
     if secop_url and not secop_url.lower().startswith("https://"):
         raise HTTPException(
             status_code=400,
-            detail="secop_url debe comenzar con https:// "
-            f"(recibido: '{secop_url[:80]}'). Copie la URL del proceso desde SECOP II.",
+            detail="La dirección del proceso en SECOP II debe empezar con https:// "
+            f"(llegó «{secop_url[:80]}»). Cópiela de la página de SECOP II.",
         )
 
-    fecha_suscripcion = _parsear_fecha_iso(body.fecha_suscripcion, "fecha_suscripcion")
-    fecha_inicio = _parsear_fecha_iso(body.fecha_inicio, "fecha_inicio")
-    fecha_fin = _parsear_fecha_iso(body.fecha_fin, "fecha_fin")
+    fecha_suscripcion = _parsear_fecha_iso(body.fecha_suscripcion, "Fecha de suscripción")
+    fecha_inicio = _parsear_fecha_iso(body.fecha_inicio, "Inicio de ejecución")
+    fecha_fin = _parsear_fecha_iso(body.fecha_fin, "Fin de ejecución")
     if fecha_inicio and fecha_fin and fecha_inicio > fecha_fin:
         raise HTTPException(
             status_code=400,
-            detail=f"fecha_inicio ({body.fecha_inicio}) no puede ser posterior a "
-            f"fecha_fin ({body.fecha_fin}).",
+            detail=f"Las fechas están al revés: el inicio de ejecución ({fecha_inicio:%d-%m-%Y}) "
+            f"es posterior al fin ({fecha_fin:%d-%m-%Y}).",
         )
 
     objeto = (body.objeto_contractual or "").strip() or None
     if objeto and len(objeto) > 5000:
         raise HTTPException(
             status_code=400,
-            detail=f"objeto_contractual supera el máximo de 5000 caracteres ({len(objeto)}).",
+            detail=f"El objeto contractual es muy largo: tiene {len(objeto)} letras y caben 5.000.",
         )
 
     anexos_json: Optional[str] = None
