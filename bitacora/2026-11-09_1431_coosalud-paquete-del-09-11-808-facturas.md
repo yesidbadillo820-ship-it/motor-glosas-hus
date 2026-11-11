@@ -287,14 +287,16 @@ el texto que ya se usó en VCO.
 - Los MASIVO del 10-11 ya no se mandan.
 - Antes de esa última aclaración se había armado un MASIVO solo con las 72 y
   otro con las 736 restantes. No se entregaron.
+- Yesid descomprimió el zip en la carpeta, y los 6 archivos llegaron con el
+  mismo tamaño. El mismo 11-11 dijo: «ya le envié los masivos al ing». Con
+  eso queda hecho lo de DGH: los OBJECIONES se subieron el 09-11 y los 3
+  MASIVO del 11-11 ya los tiene el Ing. Nelson.
 
 #### PENDIENTE
 
 - Que Yesid corra en VCO lo que siga pendiente con la planilla del 11-11:
   primero el piloto, después las 4 ventanas. Y que suba los reportes y cuente
   los pantallazos (CO-14).
-- Que le mande al Ing. Nelson los 3 MASIVO del 11-11 con el correo. Si ya
-  había mandado los del 10-11, que le avise que estos los reemplazan.
 - **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
   y qué se hace con el MASIVO del LOTE 03.
 
