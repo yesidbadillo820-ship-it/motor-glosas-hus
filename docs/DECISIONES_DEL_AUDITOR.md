@@ -6132,6 +6132,33 @@ Claude; nada está aprobado.
   muestran todo el hospital. *Lo propuso Claude:* ponerle «Las mías / Todas»,
   como en la bandeja. *Mientras tanto:* todo el hospital, como hoy.
   *(10-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-185 · Validadores: qué es la pestaña «RIPS», quién la ve y dónde va cada
+  herramienta.** Salió en la prueba en vivo del 11-11
+  (`bitacora/2026-11-11_0917_prueba-y-error-de-validadores.md`), que fue solo
+  evaluación. Son cinco preguntas, y todas *las propuso Claude*:
+  1. **¿La pestaña «RIPS» se vuelve un validador de RIPS de verdad?** Hoy
+     corre las reglas de la pre-auditoría antes de facturar, no revisa la
+     estructura, y dice «Se puede radicar» de un RIPS que el Ministerio
+     rechaza. Se propone sumarle la revisión de estructura que ya existe
+     (`tools/validar_json_rips.py`), el cruce con el XML de la factura y un
+     selector de entidad, para que corran la tarifa y el contrato.
+  2. **¿Lo que se revisa a mano cuenta en las cifras de la Pre-auditoría?**
+     Hoy cada prueba desde esta pantalla suma en «RIPS (últimos 90 días)» y
+     en «riesgo sin resolver». Se propone contarlo aparte de lo que mande el
+     sistema de facturación.
+  3. **¿Se reordenan las dos pestañas?** Se propone dejar en «RIPS» la
+     revisión y el buscador de autorizaciones (que trabaja con RIPS), y en
+     «ADRES» el validador del ADRES, una sola vez.
+  4. **¿El usuario de solo consulta sigue viendo Validadores?** Hoy la ve y
+     la mitad le contesta «Se requiere rol AUDITOR o superior». Se propone
+     quitársela del menú, como en RF-14.
+  5. **¿Se le quita «En prueba» al validador del ADRES?** La bitácora del
+     18-08-2026 anota que Yesid lo probó con tres facturas reales.
+
+  *Mientras tanto:* todo sigue como está. Lo que no necesita decisión (el
+  letrero del veredicto, los avisos en claro, el FURIPS vacío, el Excel
+  lento, las autorizaciones) se arregla cuando Yesid dé la orden.
+  *(11-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
