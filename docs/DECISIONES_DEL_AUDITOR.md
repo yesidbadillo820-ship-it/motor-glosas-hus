@@ -4087,6 +4087,37 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **La regla** vive en `app/services/evidencia_radicacion.py`.
   *(09-11-2026 · chat de ese día · `bitacora/2026-11-09_1615_radicar-facturas-lo-que-pidio-el-09-11.md`)*
 
+- **RF-14 · «Radicar facturas nuevas» no es para el rol de consulta.** En la
+  prueba y error de esa pantalla (10-11-2026) salieron ocho cosas que no
+  cuadraban, cada una con su arreglo propuesto. La séptima se le preguntó
+  aparte, porque es de permisos: «¿el usuario de solo consulta debe ver esta
+  pantalla? Propongo quitársela del menú y corregir la guía». Yesid,
+  11-11-2026: «Sigue con todos los arreglos». → *Sin preguntar:* el rol de
+  consulta no tiene «Radicar facturas nuevas» en el menú. Si llega por la
+  dirección, la pantalla le dice que es de trabajo, sin botones.
+  - **Cambia PN-26 solo en esto:** «cada quien ve las mismas pantallas que
+    antes» sigue valiendo, menos esta pantalla para consulta.
+  - **Lo propuso Claude** (va con los ocho arreglos; falta que lo confirme):
+    - **no se arma dos veces:** la factura con paquete armado, de hoy o de otro
+      día, no se arma otra vez; la que el radicador marcó radicada, tampoco.
+      Para cuando Facturación corrige algo hay una casilla, «volver a armar»,
+      que nunca toca las marcadas;
+    - **los 22 días hábiles se cuentan al día en que se mira o se arma,** no al
+      día del informe. Si el informe no es de hoy, la pantalla lo avisa;
+    - **un solo nombre por entidad:** el de la ficha para el NIT de la factura
+      (el del XML; sin él, el del DGH). Nunca se juntan dos entidades por el
+      parecido del nombre. Lo armado antes, en la carpeta del nombre viejo, se
+      sigue viendo;
+    - **un solo armado a la vez:** al que llega segundo se le dice quién está
+      armando y para qué entidad. La lista se baja por entidad;
+    - **lo que el motor anota de cada paquete** va en
+      `<fecha>\_MOTOR_NO_SUBIR`, fuera de la carpeta que el radicador sube;
+    - **la lista del día** trae todos los paquetes de esa carpeta, y «Qué
+      mirar», solo lo que hay que mirar.
+  *(11-11-2026 · chat de ese día · `app/services/radicar_facturas.py`,
+  `armar_paquete.py` y `radicar_marcas.py`;
+  `bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -6139,3 +6170,15 @@ suyas. Lo de abajo está pendiente.
   - *Mientras tanto:* al armar el paquete se guardan los dos (el de Y: con
     «__de_Y») y la factura sale REVISAR. El informe no cambia.
   *(04-11-2026 · lo vio Claude al armar la fase 2 · decide Yesid)*
+- **P-183 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
+  Salió en la prueba en vivo del 10-11
+  (`bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`).
+  No estaba entre los ocho arreglos del 11-11 (RF-14), así que no se hizo.
+  *Lo propuso Claude:*
+  - que la pantalla y la lista digan de qué envío es cada factura. En Y: y en
+    el DGH el trabajo va por envío, y el «OK» se le pone al envío;
+  - que las LISTAS a 2 o 3 días de pasar los 22 días hábiles salgan primero y
+    en amarillo.
+
+  *Mientras tanto:* por número de factura, como hoy.
+  *(11-11-2026 · prueba y error del menú · decide Yesid)*

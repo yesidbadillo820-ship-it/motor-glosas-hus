@@ -262,6 +262,8 @@ def _ve(renglon: str, rol: str) -> bool:
         return False
     if rol == "AUDITOR":
         return "gestor: true" in renglon or "todos: true" in renglon
+    if "sinConsulta: true" in renglon and rol == "VIEWER":
+        return False
     return True
 
 
@@ -269,15 +271,22 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
     """Antes del 09-11-2026 eran 12 arriba (11 sin «Importar recepción», que es de
     coordinación) y en «Más herramientas» 24 para administración, 22 para
     coordinación, 17 para el gestor y 20 para consulta. Por etapas son las
-    mismas: ni una más ni una menos para nadie."""
+    mismas: ni una más ni una menos para nadie.
+
+    11-11-2026 (RF-14, Yesid: «Sigue con todos los arreglos»): consulta tiene
+    una menos, «Radicar facturas nuevas». Es una pantalla de trabajo: le salía
+    en el menú y adentro, «No se pudo cargar. Se requiere rol AUDITOR o
+    superior»."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 34, "SUPER_ADMIN": 36, "VIEWER": 31}, cuantas
-    regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:420]
+    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 34, "SUPER_ADMIN": 36, "VIEWER": 30}, cuantas
+    regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
+    assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
+    assert [p for p, r in _renglones().items() if "sinConsulta: true" in r] == ["radicar-facturas"]
     # Las que todos ven son las del menú de arriba de antes (PN-19, PN-20).
     todos = {p for p, r in _renglones().items() if "todos: true" in r}
     assert todos == {
@@ -376,7 +385,7 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
         "AUDITOR": (16, 2),
         "COORDINADOR": (17, 6),
         "SUPER_ADMIN": (17, 8),
-        "VIEWER": (16, 4),
+        "VIEWER": (15, 4),  # sin «Radicar facturas nuevas» (RF-14)
     }, cabezas_por_rol
 
 

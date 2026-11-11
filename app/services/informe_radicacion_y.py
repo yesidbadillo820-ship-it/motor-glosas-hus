@@ -1348,6 +1348,8 @@ def _expedida_sin_y(
         "factura": f"HUS{clave}",
         "estado": f"{ESTADO_RADICADA} (sin carpeta en Y:)" if radicada else ESTADO_SIN_LLEGAR,
         "entidad": entidad or "(sin entidad en el XML)",
+        "entidad_dgh": (d.get("entidad") or "") if d else "",
+        "nit_dgh": (d.get("nit") or "") if d else "",
         **campos,
         "dias_desde_factura": dias,
         "veredicto": "; ".join(partes),
@@ -1678,6 +1680,9 @@ def armar_informe(
                 "meses": "; ".join(meses),
                 "entidad_carpeta": entidad_carpeta,
                 "entidad_dgh": d["entidad"] if d else "",
+                # 11-11-2026: el NIT del tercero en el DGH, para darle un solo
+                # nombre a cada entidad en «Radicar facturas nuevas».
+                "nit_dgh": (d.get("nit") or "") if d else "",
                 "entidad": (
                     d["entidad"] if d and d["entidad"] else (entidad_carpeta or "(sin entidad)")
                 ),

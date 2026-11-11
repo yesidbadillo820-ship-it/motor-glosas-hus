@@ -6,9 +6,15 @@ Datos inventados: los del informe de Y: (`pendientes`).
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app.database import Base
 from app.models.db import UsuarioRecord
 from app.services import radicar_facturas as rf
 from tests.test_services.test_informe_radicacion_y import (  # noqa: F401 — fixtures
@@ -22,8 +28,21 @@ def cliente(request, tmp_path, monkeypatch):
     destino = tmp_path / "revisar.json"
     rf.guardar(request.getfixturevalue("pendientes"), destino)
     monkeypatch.setattr(rf, "ruta", lambda: destino)
+    # 11-11-2026: el paso 1 cuenta los días hábiles a hoy y mira las marcas del
+    # radicador y los paquetes armados. «Hoy» es el día de los datos inventados;
+    # la base y la carpeta de los paquetes, unas de la prueba y vacías.
+    monkeypatch.setattr(rf, "hoy", lambda: date(2026, 11, 4))
+    monkeypatch.setenv("RADICACION_PAQUETES_ROOT", str(tmp_path / "RADICACION"))
+    eng = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(eng)
+    sesion = sessionmaker(bind=eng)()
     from app.api.deps import get_usuario_actual
+    from app.database import get_db
     from app.main import app
+
+    app.dependency_overrides[get_db] = lambda: sesion
 
     def como(rol: str):
         u = UsuarioRecord(id=1, email="auditor@hus.gov.co", nombre="A", rol=rol, activo=1)
@@ -32,6 +51,7 @@ def cliente(request, tmp_path, monkeypatch):
 
     yield como
     app.dependency_overrides.clear()
+    sesion.close()
 
 
 def test_las_entidades_y_los_meses(cliente):

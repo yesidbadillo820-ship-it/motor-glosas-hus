@@ -26,9 +26,29 @@ Reglas duras:
   paquetes. Si esa carpeta queda dentro de Y:, de net22 o de Z:, no se arma nada.
 - Los nombres que vienen dentro de un ZIP se toman sin su ruta: un nombre como
   `..\\..\\x` no se sale de la carpeta de la factura.
-- Se puede retomar: una factura que ya tiene su carpeta armada (con su
-  `_ARMADO.json`) no se vuelve a armar.
+- Se puede retomar: una factura que ya tiene su paquete armado no se vuelve a
+  armar.
 - Nada se envía: el radicador radica a mano (RF-10).
+
+Lo que salió en la prueba y error del 10-11-2026 (Yesid, 11-11: «Sigue con
+todos los arreglos»):
+- Una factura con paquete armado, de hoy o de otro día, no se arma otra vez; la
+  que el radicador ya marcó radicada, tampoco. Antes el paso 2 solo miraba la
+  carpeta de hoy y al otro día armaba las mismas facturas en otra carpeta: el
+  que trabajara con la carpeta del día radicaba dos veces. Para cuando
+  Facturación corrigió algo está «volver a armar» (`de_nuevo`).
+- Solo se arma la que está LISTA HOY: los 22 días hábiles se cuentan al día del
+  armado, no al del informe (`rf.al_dia`).
+- Lo que el motor anota de cada paquete ya no queda dentro de la carpeta de la
+  factura (`_ARMADO.json`), que es la que el radicador sube: va en
+  `<fecha>\\_MOTOR_NO_SUBIR\\<factura>.json`. Los paquetes armados antes se
+  siguen leyendo donde están.
+- La lista del día trae TODOS los paquetes de esa carpeta, no solo los del
+  último armado: armar dos meses el mismo día ya no deja la lista con uno solo.
+  «Qué mirar» lleva solo lo que hay que mirar.
+- Hay un solo armado a la vez para todo el motor. Al que llega segundo se le
+  dice quién está armando y para qué entidad (`Ocupado`); antes veía el avance
+  y el resultado del otro como si fueran suyos.
 
 El piloto (RF-04 y RF-10): una factura falsa, HUS9999999, de COOSALUD, armada
 con el mismo código en `…\\RADICACION\\PILOTO\\COOSALUD\\<fecha>`, con un LEAME
@@ -53,11 +73,17 @@ from typing import Callable, Iterable, Optional
 
 from app.services import net22_facturas as n22
 from app.services import radicar_facturas as rf
+from app.services.informe_radicacion_y import _es, clave_factura
 
 logger = logging.getLogger("motor_glosas.armar_paquete")
 
 RUTA_DEFECTO = r"D:\USUARIO CARTERA\Documents\SIIFA\RADICACION"
+#: El manifiesto viejo, dentro de la carpeta de la factura (hasta el 10-11-2026).
 MANIFIESTO = "_ARMADO.json"
+#: Donde van desde el 11-11-2026: al lado de las carpetas de las facturas.
+CARPETA_DEL_MOTOR = "_MOTOR_NO_SUBIR"
+PREFIJO_LISTA = "LISTA_PARA_RADICAR_"
+_RE_DIA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TOPE_BYTES_FACTURA = 500 * 1024 * 1024
 FACTURA_PILOTO = "HUS9999999"
 ENTIDAD_PILOTO = "COOSALUD"
@@ -216,29 +242,296 @@ def _nombre_libre(carpeta: Path, nombre: str) -> Path:
     return candidato
 
 
-def armar_factura(fila: dict, destino_dia: Path, raiz_net22: str, cache: dict) -> dict:
+# ── Lo que el motor anota de cada paquete (su manifiesto) ─────────────────
+
+
+def _ruta_manifiesto(dia: Path, nombre: str) -> Path:
+    return dia / CARPETA_DEL_MOTOR / f"{nombre}.json"
+
+
+def _leer_json(ruta: Path) -> Optional[dict]:
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return datos if isinstance(datos, dict) else None
+
+
+def leer_manifiesto(dia: Path, nombre: str) -> Optional[dict]:
+    """Lo anotado del paquete `nombre` de esa carpeta de día, o None si no está
+    armado. Un paquete está armado si tiene su carpeta y su manifiesto: el de
+    `_MOTOR_NO_SUBIR` o, en los armados hasta el 10-11-2026, el `_ARMADO.json`
+    de adentro de la carpeta."""
+    if not (dia / nombre).is_dir():
+        return None
+    return _leer_json(_ruta_manifiesto(dia, nombre)) or _leer_json(dia / nombre / MANIFIESTO)
+
+
+#: Lo ya leído de cada carpeta de día: {ruta: (firma, nombres, claves)}. Una
+#: carpeta de un día que ya pasó casi nunca cambia, y con meses de trabajo son
+#: miles: sin esto, cada vez que se abre el paso 1 habría que listarlas todas.
+_DIAS_LEIDOS: dict[str, tuple[tuple[int, int], list[str], frozenset[str]]] = {}
+_DIAS_LOCK = threading.Lock()
+#: Una carpeta tocada hace menos de esto no se guarda: el reloj de Windows
+#: avanza de a 15 ms y dos cambios seguidos pueden quedar con la misma hora.
+_RECIEN = 3.0
+
+
+def _firma_del_dia(dia: Path) -> Optional[tuple[int, int]]:
+    try:
+        suya = dia.stat().st_mtime_ns
+    except OSError:
+        return None
+    try:
+        del_motor = (dia / CARPETA_DEL_MOTOR).stat().st_mtime_ns
+    except OSError:
+        del_motor = 0
+    return suya, del_motor
+
+
+def _listar_armados(dia: Path) -> list[str]:
+    carpetas: set[str] = set()
+    try:
+        with os.scandir(dia) as it:
+            for e in it:
+                if (
+                    e.is_dir(follow_symlinks=False)
+                    and e.name != CARPETA_DEL_MOTOR
+                    and not e.name.endswith(".armando")
+                ):
+                    carpetas.add(e.name)
+    except OSError:
+        return []
+    nuevos: set[str] = set()
+    try:
+        with os.scandir(dia / CARPETA_DEL_MOTOR) as it:
+            nuevos = {e.name[:-5] for e in it if e.name.endswith(".json")}
+    except OSError:
+        pass
+    viejos = {n for n in carpetas - nuevos if (dia / n / MANIFIESTO).is_file()}
+    return sorted((carpetas & nuevos) | viejos)
+
+
+def _armados_del_dia(dia: Path) -> tuple[list[str], frozenset[str]]:
+    """Las carpetas de factura armadas de ese día y las claves de sus facturas,
+    sin abrir ningún archivo (solo los nombres): así el paso 1 puede preguntar
+    por miles de facturas. Si la carpeta no cambió desde la última vez, no se
+    vuelve a listar."""
+    firma = _firma_del_dia(dia)
+    if firma is None:
+        return [], frozenset()
+    llave = str(dia)
+    with _DIAS_LOCK:
+        guardado = _DIAS_LEIDOS.get(llave)
+    if guardado and guardado[0] == firma:
+        return guardado[1], guardado[2]
+    nombres = _listar_armados(dia)
+    claves = frozenset(c for c in (clave_factura(n) for n in nombres) if c)
+    if time.time() - max(firma) / 1e9 > _RECIEN and _firma_del_dia(dia) == firma:
+        with _DIAS_LOCK:
+            _DIAS_LEIDOS[llave] = (firma, nombres, claves)
+    return nombres, claves
+
+
+def _nombres_armados(dia: Path) -> list[str]:
+    return _armados_del_dia(dia)[0]
+
+
+def clave_carpeta(nombre: str) -> str:
+    """Para comparar el nombre de una entidad con el de su carpeta de paquetes."""
+    return rf._clave(sanitizar(nombre))
+
+
+class Paquetes:
+    """Las carpetas de los paquetes armados, leídas una sola vez por consulta.
+
+    `alias`: los nombres viejos de cada entidad (el de la carpeta de Y: o el del
+    DGH, con los que se armó antes del 11-11-2026): `{nombre viejo: nombre de
+    hoy}`. Con ellos se encuentra lo que quedó armado en la carpeta del nombre
+    viejo. Nunca se mira la carpeta PILOTO (RF-04)."""
+
+    def __init__(self, base: Optional[Path] = None, alias: Optional[dict] = None):
+        self.base = base or carpeta_paquetes()
+        self._viejos: dict[str, set[str]] = {}
+        for viejo, unico in (alias or {}).items():
+            self._viejos.setdefault(rf._clave(unico), set()).add(clave_carpeta(viejo))
+        self._indice: Optional[dict[str, list[Path]]] = None
+
+    def _carpetas(self) -> dict[str, list[Path]]:
+        if self._indice is None:
+            self._indice = {}
+            try:
+                with os.scandir(self.base) as it:
+                    nombres = sorted(e.name for e in it if e.is_dir())
+            except OSError:
+                nombres = []
+            for nombre in nombres:
+                if nombre.upper() != "PILOTO":
+                    self._indice.setdefault(clave_carpeta(nombre), []).append(self.base / nombre)
+        return self._indice
+
+    def carpetas_de(self, entidad: str) -> list[Path]:
+        """Las carpetas de esa entidad: primero la de su nombre de hoy."""
+        if not (entidad or "").strip() or sanitizar(entidad).upper() == "PILOTO":
+            return []
+        propia = self.base / sanitizar(entidad)
+        buscadas = [clave_carpeta(entidad), *sorted(self._viejos.get(rf._clave(entidad), ()))]
+        salida: list[Path] = []
+        for clave in dict.fromkeys(buscadas):
+            for carpeta in self._carpetas().get(clave, []):
+                if carpeta not in salida:
+                    salida.append(carpeta)
+        return sorted(salida, key=lambda c: (c != propia, c.name))
+
+    def dias_de(self, entidad: str) -> list[Path]:
+        """Las carpetas de fecha de esa entidad, de la más vieja a la más nueva."""
+        dias: list[Path] = []
+        for carpeta in self.carpetas_de(entidad):
+            try:
+                with os.scandir(carpeta) as it:
+                    dias += [carpeta / e.name for e in it if _RE_DIA.match(e.name) and e.is_dir()]
+            except OSError:
+                continue
+        return sorted(dias, key=lambda d: (d.name, str(d)))
+
+    def armadas(self, entidad: str) -> dict[str, str]:
+        """{clave de la factura: fecha de su último armado}, mirando solo los
+        nombres de las carpetas. Para el paso 1 y para no armar dos veces."""
+        salida: dict[str, str] = {}
+        for dia in self.dias_de(entidad):
+            salida.update(dict.fromkeys(_armados_del_dia(dia)[1], dia.name))
+        return salida
+
+    def paquetes_armados(self, entidad: str) -> list[dict]:
+        """Los paquetes armados de esa entidad, uno por factura: si una factura
+        se armó dos veces (en dos días), el más nuevo."""
+        por_clave: dict[str, dict] = {}
+        for dia in self.dias_de(entidad):
+            for m in paquetes_del_dia(dia):
+                clave = clave_factura(m["factura"])
+                if not clave:
+                    continue
+                por_clave[clave] = {
+                    "factura": m["factura"],
+                    "clave": clave,
+                    "valor": m.get("valor"),
+                    "f_factura": str(m.get("f_factura") or "")[:10] or None,
+                    "armado": dia.name,
+                    "paquete": f"{dia.name}\\{m['_nombre']}",
+                    # La carpeta de la entidad donde está (puede ser la del nombre viejo).
+                    "carpeta_entidad": dia.parent.name,
+                    "estado_paquete": str(m.get("estado") or ARMADA),
+                    "n_archivos": len(m.get("archivos") or []),
+                    "revisar": para_revisar(m),
+                }
+        return list(por_clave.values())
+
+    def lista_de(self, entidad: str) -> Optional[Path]:
+        """La lista para el radicador más nueva de esa entidad, leída de su
+        carpeta (10-11-2026): antes se bajaba «la del último armado» de todo el
+        motor, que podía ser la de otra entidad, y se perdía al reiniciar."""
+        for dia in reversed(self.dias_de(entidad)):
+            try:
+                listas = sorted(
+                    p
+                    for p in dia.glob(f"{PREFIJO_LISTA}*.xlsx")
+                    if p.is_file() and not p.name.endswith(".tmp.xlsx")
+                )
+            except OSError:
+                continue
+            if listas:
+                return listas[-1]
+        return None
+
+
+def carpetas_de(
+    entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
+) -> list[Path]:
+    return Paquetes(base, alias).carpetas_de(entidad)
+
+
+def armadas(
+    entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
+) -> dict[str, str]:
+    return Paquetes(base, alias).armadas(entidad)
+
+
+def paquetes_del_dia(dia: Path) -> list[dict]:
+    """Lo anotado de cada paquete de esa carpeta de día, por orden de factura."""
+    salida = []
+    for nombre in _nombres_armados(dia):
+        m = leer_manifiesto(dia, nombre)
+        if m is None:
+            continue
+        salida.append(
+            m
+            | {
+                "factura": str(m.get("factura") or nombre),
+                "carpeta": str(dia / nombre),
+                "_dia": dia.name,
+                "_nombre": nombre,
+            }
+        )
+    return salida
+
+
+def para_revisar(manifiesto: dict) -> list[str]:
+    """Lo que hay que mirar de un paquete antes de radicarlo: lo que faltó y
+    las notas que dicen «REVISAR». Lo demás (lo que no se copió de Y: porque el
+    ZIP ya lo trae) es lo normal y no va aquí."""
+    return [str(x) for x in manifiesto.get("faltantes") or []] + [
+        str(x) for x in manifiesto.get("notas") or [] if str(x).startswith(REVISAR)
+    ]
+
+
+def paquetes_armados(
+    entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
+) -> list[dict]:
+    """Los paquetes que el paso 2 dejó armados para esa entidad, uno por factura.
+    No lee la carpeta PILOTO: la factura falsa nunca se radica (RF-04)."""
+    return Paquetes(base, alias).paquetes_armados(entidad)
+
+
+def lista_de(
+    entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
+) -> Optional[Path]:
+    return Paquetes(base, alias).lista_de(entidad)
+
+
+def _quitar_paquete(dia: Path, nombre: str) -> None:
+    """Borra un paquete de la carpeta de los paquetes, para armarlo otra vez."""
+    carpeta = dia / nombre
+    if carpeta.exists():
+        shutil.rmtree(carpeta)
+    _ruta_manifiesto(dia, nombre).unlink(missing_ok=True)
+
+
+def armar_factura(
+    fila: dict, destino_dia: Path, raiz_net22: str, cache: dict, de_nuevo: bool = False
+) -> dict:
     """Arma la carpeta de una factura. Devuelve qué se copió, de dónde y qué
-    faltó. No toca nada fuera de `destino_dia`."""
+    faltó. No toca nada fuera de `destino_dia`. Con `de_nuevo`, la que ya
+    estaba armada en esa carpeta se arma otra vez."""
     factura = str(fila.get("factura") or "")
     nombre = sanitizar(factura, "SIN_NUMERO")
     final = destino_dia / nombre
     base = {
         "factura": factura,
         "entidad": fila.get("entidad", ""),
+        "mes": fila.get("mes", ""),
         "valor": fila.get("valor"),
         "f_factura": fila.get("f_factura"),
         "carpeta": str(final),
     }
-    if (final / MANIFIESTO).is_file():
-        try:
-            previo = json.loads((final / MANIFIESTO).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            previo = {}
+    previo = None if de_nuevo else leer_manifiesto(destino_dia, nombre)
+    if previo is not None:
         return base | {
             "estado": YA_ESTABA,
+            "estado_paquete": str(previo.get("estado") or ARMADA),
             "archivos": previo.get("archivos", []),
             "faltantes": previo.get("faltantes", []),
             "notas": previo.get("notas", []),
+            "omitidos": previo.get("omitidos", []),
         }
     temporal = destino_dia / f"{nombre}.armando"
     if temporal.exists():
@@ -247,6 +540,7 @@ def armar_factura(fila: dict, destino_dia: Path, raiz_net22: str, cache: dict) -
     archivos: list[dict] = []
     faltantes: list[str] = []
     notas: list[str] = []
+    omitidos: list[dict] = []
     total = 0
     tipos_del_zip: set[str] = set()
 
@@ -270,7 +564,11 @@ def armar_factura(fila: dict, destino_dia: Path, raiz_net22: str, cache: dict) -
                         continue
                     destino = temporal / sanitizar(nombre_zip, "archivo")
                     if destino.exists():
-                        notas.append(f"{nombre_zip}: el ZIP lo trae dos veces; quedó uno")
+                        motivo = "el ZIP lo trae dos veces; quedó uno"
+                        notas.append(f"{nombre_zip}: {motivo}")
+                        omitidos.append(
+                            {"nombre": nombre_zip, "origen": "ZIP de net22", "motivo": motivo}
+                        )
                         continue
                     with z.open(info) as origen, open(destino, "wb") as salida:
                         shutil.copyfileobj(origen, salida)
@@ -288,15 +586,17 @@ def armar_factura(fila: dict, destino_dia: Path, raiz_net22: str, cache: dict) -
             continue
         sufijo = p.suffix.lower()
         if sufijo in _ELECTRONICOS and sufijo in tipos_del_zip:
-            notas.append(
-                f"{p.name} (Y:): no se copió; el ZIP de net22 ya trae lo de la DIAN, el RIPS y el CUV"
-            )
+            motivo = "no se copió; el ZIP de net22 ya trae lo de la DIAN, el RIPS y el CUV"
+            notas.append(f"{p.name} (Y:): {motivo}")
+            omitidos.append({"nombre": p.name, "origen": "Y:", "motivo": motivo})
             continue
         destino = temporal / sanitizar(p.name, "archivo")
         try:
             if destino.exists():
                 if p.stat().st_size == destino.stat().st_size and _huella(p) == _huella(destino):
-                    notas.append(f"{p.name} (Y:): igual al del ZIP de net22; quedó uno")
+                    motivo = "igual al del ZIP de net22; quedó uno"
+                    notas.append(f"{p.name} (Y:): {motivo}")
+                    omitidos.append({"nombre": p.name, "origen": "Y:", "motivo": motivo})
                     continue
                 destino = _nombre_libre(temporal, destino.name)
                 notas.append(
@@ -321,13 +621,19 @@ def armar_factura(fila: dict, destino_dia: Path, raiz_net22: str, cache: dict) -
         "archivos": archivos,
         "faltantes": faltantes,
         "notas": notas,
+        "omitidos": omitidos,
     }
-    (temporal / MANIFIESTO).write_text(
+    # Primero la carpeta completa y después lo anotado: si se corta en la mitad,
+    # la carpeta queda sin su anotación y la próxima vez se arma de nuevo.
+    _quitar_paquete(destino_dia, nombre)
+    temporal.rename(final)
+    anotado = _ruta_manifiesto(destino_dia, nombre)
+    anotado.parent.mkdir(parents=True, exist_ok=True)
+    provisional = anotado.with_suffix(".tmp")
+    provisional.write_text(
         json.dumps(manifiesto, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
     )
-    if final.exists():
-        shutil.rmtree(final)  # quedó a medias de una corrida cortada
-    temporal.rename(final)
+    provisional.replace(anotado)
     return manifiesto
 
 
@@ -339,16 +645,29 @@ def escribir_lista(
     generado_en: Optional[str] = None,
     piloto: bool = False,
 ) -> Path:
-    """La lista para el radicador (RF-10: «que el motor arme la lista»)."""
+    """La lista para el radicador (RF-10: «que el motor arme la lista»).
+
+    `resultados` son los paquetes de esa carpeta de día (lo anotado de cada
+    uno). Con `mes` vacío el título no nombra un mes: la carpeta puede tener
+    paquetes de varios, y cada fila dice el suyo.
+
+    10-11-2026: «Qué mirar» lleva solo lo que hay que mirar. Antes traía, en
+    TODAS las facturas, tres renglones de «no se copió; el ZIP de net22 ya trae
+    lo de la DIAN…», que es lo normal, y el aviso de verdad quedaba en la mitad.
+    Eso ahora va en la hoja ARCHIVOS, archivo por archivo."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
 
-    nombre = f"LISTA_PARA_RADICAR_{sanitizar(entidad)}_{destino_dia.name}.xlsx".replace(" ", "_")
+    nombre = f"{PREFIJO_LISTA}{sanitizar(entidad)}_{destino_dia.name}.xlsx".replace(" ", "_")
     ruta = destino_dia / nombre
     libro = Workbook()
     hoja = libro.active
     hoja.title = "LISTA"
-    titulo = f"Lista para radicar · {entidad} · {rf.mes_texto(mes)} · armada el {destino_dia.name}"
+    titulo = (
+        f"Lista para radicar · {entidad}"
+        + (f" · {rf.mes_texto(mes)}" if mes else "")
+        + f" · armada el {destino_dia.name}"
+    )
     if piloto:
         titulo = "PILOTO — FACTURA FALSA, NO SE RADICA · " + titulo
     hoja.append([titulo])
@@ -357,7 +676,8 @@ def escribir_lista(
         [
             "Cada carpeta lleva lo del ZIP de net22 (la factura, el documento de la DIAN, el RIPS "
             "y el CUV) y los soportes de Y:. Las filas con REVISAR tienen algo que mirar antes de "
-            "radicar. El radicador sube cada carpeta a la entidad, a mano (RF-10)."
+            "radicar: «Qué mirar» dice qué. El radicador sube cada carpeta a la entidad, a mano "
+            "(RF-10)."
         ]
     )
     cab = [
@@ -371,6 +691,7 @@ def escribir_lista(
         "De Y:",
         "Qué mirar",
         "Carpeta",
+        "Mes",
     ]
     hoja.append(cab)
     for c in hoja[3]:
@@ -378,37 +699,70 @@ def escribir_lista(
         c.fill = PatternFill("solid", fgColor="1F4E79")
     for i, r in enumerate(resultados, 1):
         arch = r.get("archivos", [])
+        mirar = [x.removeprefix(f"{REVISAR}:").strip() for x in para_revisar(r)]
+        # El estado es el del paquete, no el de este armado: el que ya estaba
+        # armado y tenía algo que mirar sigue diciendo REVISAR.
+        estado = r.get("estado_paquete") or r.get("estado") or ARMADA
+        if mirar or estado == YA_ESTABA:
+            estado = REVISAR if mirar else ARMADA
         hoja.append(
             [
                 i,
                 r.get("factura"),
-                r.get("estado"),
+                estado,
                 r.get("valor"),
                 r.get("f_factura"),
                 len(arch),
                 sum(1 for a in arch if a.get("origen") == "ZIP de net22"),
                 sum(1 for a in arch if a.get("origen") == "Y:"),
-                "; ".join(list(r.get("faltantes", [])) + list(r.get("notas", []))),
+                "; ".join(mirar),
                 Path(r.get("carpeta", "")).name,
+                rf.mes_texto(r["mes"]) if r.get("mes") else "",
             ]
         )
-        if r.get("estado") == REVISAR:
+        if estado == REVISAR:
             hoja.cell(row=hoja.max_row, column=3).fill = PatternFill("solid", fgColor="FDE9D9")
-    for col, ancho in zip("ABCDEFGHIJ", (5, 16, 18, 14, 14, 9, 14, 9, 70, 18)):
+    for col, ancho in zip("ABCDEFGHIJK", (5, 16, 12, 14, 14, 9, 14, 9, 70, 18, 18)):
         hoja.column_dimensions[col].width = ancho
     for fila in hoja.iter_rows(min_row=4):
         fila[8].alignment = Alignment(wrap_text=True, vertical="top")
     detalle = libro.create_sheet("ARCHIVOS")
-    detalle.append(["Factura", "Archivo", "De dónde salió", "Tamaño (bytes)"])
+    detalle.append(["Factura", "Archivo", "De dónde salió", "Tamaño (bytes)", "Qué pasó"])
     for r in resultados:
         for a in r.get("archivos", []):
-            detalle.append([r.get("factura"), a.get("nombre"), a.get("origen"), a.get("bytes")])
+            detalle.append(
+                [r.get("factura"), a.get("nombre"), a.get("origen"), a.get("bytes"), "Copiado"]
+            )
+        omitidos = r.get("omitidos")
+        if omitidos is None:
+            # Un paquete armado antes del 11-11-2026: sus notas, tal como quedaron.
+            omitidos = [
+                {"nombre": "", "origen": "", "motivo": str(n)}
+                for n in r.get("notas") or []
+                if not str(n).startswith(REVISAR)
+            ]
+        for o in omitidos:
+            detalle.append(
+                [
+                    r.get("factura"),
+                    o.get("nombre") or None,
+                    o.get("origen") or None,
+                    None,
+                    "No va en la carpeta: " + str(o.get("motivo") or ""),
+                ]
+            )
+    for col, ancho in zip("ABCDE", (16, 46, 16, 14, 80)):
+        detalle.column_dimensions[col].width = ancho
     leame = libro.create_sheet("LEAME")
     for linea in (
-        "Qué es: la lista de los paquetes que armó el Motor de Glosas para radicar facturas (paso 2 de «Radicar facturas»).",
+        "Qué es: la lista de los paquetes que armó el Motor de Glosas para radicar facturas (paso 2 de «Radicar facturas nuevas»).",
         f"De dónde sale: las facturas LISTAS del informe de Y: del {generado_en or '—'}; de cada una, lo del ZIP de net22 "
         "(pdf\\AAAA\\MM\\DD\\HUS…) y sus soportes de Y:. No se renombró nada.",
-        "Cómo se usa: el radicador sube cada carpeta a la entidad, a mano (RF-10). Lo que diga REVISAR se mira antes.",
+        f"Qué trae: todos los paquetes de la carpeta del {destino_dia.name}, así se hayan armado en varias tandas.",
+        "Cómo se usa: el radicador sube cada carpeta a la entidad, a mano (RF-10). Lo que diga REVISAR se mira antes: "
+        "la columna «Qué mirar» dice qué.",
+        "La hoja ARCHIVOS dice, archivo por archivo, qué quedó en cada carpeta y de dónde salió, y qué no se copió y por qué.",
+        f"La carpeta «{CARPETA_DEL_MOTOR}» es del Motor de Glosas (ahí anota qué armó): no se sube a ninguna entidad.",
         "Nada de esto se envió a ninguna entidad.",
     ) + (("ESTO ES UN PILOTO CON UNA FACTURA FALSA (RF-04): NO SE RADICA.",) if piloto else ()):
         leame.append([linea])
@@ -429,6 +783,11 @@ def _raiz_net22() -> str:
         return ""
 
 
+def nombre_de(quien: str) -> str:
+    """«Fulano» o «fulano@…»: como se le nombra a otro en la pantalla."""
+    return (quien or "").strip() or "otra persona"
+
+
 def armar(
     entidad: str,
     mes: str,
@@ -437,8 +796,16 @@ def armar(
     destino: Optional[Path] = None,
     raiz_net22: Optional[str] = None,
     contenido: Optional[dict] = None,
+    marcadas: Iterable[str] = (),
+    de_nuevo: bool = False,
 ) -> dict:
-    """Arma los paquetes de las facturas LISTAS de una entidad y un mes."""
+    """Arma los paquetes de las facturas LISTAS de una entidad y un mes que
+    todavía no tienen paquete.
+
+    `marcadas`: las claves de las facturas que el radicador ya marcó radicadas;
+    esas no se arman nunca (primero se quita la marca). `de_nuevo`: arma otra
+    vez las que ya tienen paquete, en la carpeta de hoy; es para cuando
+    Facturación corrigió algo."""
     if not (entidad or "").strip() or not (mes or "").strip():
         raise ValueError("Escoja una entidad y un mes en el paso 1 para armar su paquete.")
     contenido = contenido if contenido is not None else rf.leer()
@@ -446,41 +813,85 @@ def armar(
         raise RuntimeError(
             "Todavía no hay un informe de Y:. Actualícelo en «Radicación y plazos» y vuelva."
         )
+    hoy = hoy or rf.hoy()
+    alias = contenido.get("alias") or {}
+    entidad = rf.nombre_unico(entidad, contenido)
     clave = rf._clave(entidad)
-    filas = [
+    memo: dict = {}
+    listas = [
         f
-        for f in contenido.get("filas", [])
+        for f in (
+            rf.al_dia(x, hoy, memo)
+            for x in contenido.get("filas", [])
+            if rf._clave(x.get("entidad", "")) == clave and x.get("mes") == mes
+        )
         if f.get("estado") == rf.LISTA
-        and rf._clave(f.get("entidad", "")) == clave
-        and f.get("mes") == mes
     ]
-    hoy = hoy or date.today()
     raiz_net22 = _raiz_net22() if raiz_net22 is None else raiz_net22
     base = destino or carpeta_paquetes()
     destino_seguro(base, _raices_de_origen(raiz_net22))
     destino_dia = base / sanitizar(entidad) / hoy.isoformat()
-    if not filas:
-        return {
-            "entidad": entidad,
-            "mes": mes,
-            "facturas": 0,
-            "armadas": 0,
-            "ya_estaban": 0,
-            "revisar": 0,
-            "carpeta": str(destino_dia),
-            "lista": None,
-            "mensaje": "No hay facturas LISTAS de esa entidad en ese mes: no se armó nada.",
-        }
+    marcadas = set(marcadas)
+    con_paquete = armadas(entidad, base, alias)
+    por_armar: list[dict] = []
+    ya_tenian = radicadas = 0
+    for f in listas:
+        c = clave_factura(f.get("factura"))
+        if c and c in marcadas:
+            radicadas += 1
+        elif c and c in con_paquete and not de_nuevo:
+            ya_tenian += 1
+        else:
+            por_armar.append(f)
+    resultado = {
+        "entidad": entidad,
+        "mes": mes,
+        "facturas": len(listas),
+        "armadas": 0,
+        "ya_estaban": ya_tenian,
+        "marcadas": radicadas,
+        "revisar": 0,
+        "sin_zip": 0,
+        "carpeta": str(destino_dia),
+        "lista": None,
+        "mensaje": "",
+    }
+    if not por_armar:
+        if not listas:
+            resultado["mensaje"] = (
+                "No hay facturas LISTAS de esa entidad en ese mes: no se armó nada."
+            )
+        else:
+            partes = []
+            if ya_tenian:
+                partes.append(
+                    f"{_es(ya_tenian)} ya {'tiene' if ya_tenian == 1 else 'tienen'} "
+                    "su paquete armado"
+                )
+            if radicadas:
+                partes.append(
+                    f"{_es(radicadas)} ya "
+                    + (
+                        "está marcada como radicada"
+                        if radicadas == 1
+                        else "están marcadas como radicadas"
+                    )
+                )
+            cuantas = "la LISTA" if len(listas) == 1 else f"las {_es(len(listas))} LISTAS"
+            resultado["mensaje"] = (
+                f"No se armó nada nuevo: de {cuantas}, " + " y ".join(partes) + "."
+            )
+        return resultado
     destino_dia.mkdir(parents=True, exist_ok=True)
     cache: dict = {}
-    resultados = []
-    for i, f in enumerate(filas, 1):
-        avance(f"Armando {i} de {len(filas)}: {f.get('factura')}…")
+    hechos = []
+    for i, f in enumerate(por_armar, 1):
+        avance(f"Armando {i} de {len(por_armar)}: {f.get('factura')}…")
         try:
-            resultados.append(armar_factura(f, destino_dia, raiz_net22, cache))
+            hechos.append(armar_factura(f, destino_dia, raiz_net22, cache, de_nuevo))
         except OSError as e:
             logger.exception("[ARMAR] %s", f.get("factura"))
-            resultados.append(
+            hechos.append(
                 {
                     "factura": f.get("factura"),
                     "estado": REVISAR,
@@ -491,23 +902,23 @@ def armar(
                 }
             )
     avance("Escribiendo la lista para el radicador…")
-    lista = escribir_lista(destino_dia, entidad, mes, resultados, contenido.get("generado_en"))
-    return {
-        "entidad": entidad,
-        "mes": mes,
-        "facturas": len(resultados),
-        "armadas": sum(1 for r in resultados if r["estado"] in (ARMADA, REVISAR)),
-        "ya_estaban": sum(1 for r in resultados if r["estado"] == YA_ESTABA),
-        "revisar": sum(1 for r in resultados if r["estado"] == REVISAR),
-        "sin_zip": sum(
+    del_dia = paquetes_del_dia(destino_dia)
+    # La que no se pudo armar no quedó en la carpeta, pero tiene que salir en la lista.
+    del_dia += [h for h in hechos if not h.get("carpeta")]
+    lista = escribir_lista(destino_dia, entidad, "", del_dia, contenido.get("generado_en"))
+    resultado.update(
+        armadas=sum(1 for h in hechos if h["estado"] in (ARMADA, REVISAR)),
+        # Ya armada hoy en esta carpeta por otra tanda que corría a la vez.
+        ya_estaban=ya_tenian + sum(1 for h in hechos if h["estado"] == YA_ESTABA),
+        revisar=sum(1 for p in del_dia if para_revisar(p)),
+        sin_zip=sum(
             1
-            for r in resultados
-            if any(str(x).startswith("no se encontró el ZIP") for x in r.get("faltantes", []))
+            for h in hechos
+            if any(str(x).startswith("no se encontró el ZIP") for x in h.get("faltantes", []))
         ),
-        "carpeta": str(destino_dia),
-        "lista": str(lista),
-        "mensaje": "",
-    }
+        lista=str(lista),
+    )
+    return resultado
 
 
 # ── El piloto con la factura falsa (RF-04) ─────────────────────────────────
@@ -524,7 +935,7 @@ def armar_piloto(destino: Optional[Path] = None, hoy: Optional[date] = None) -> 
     carpeta temporal y se borran al terminar; el paquete queda en
     `…\\RADICACION\\PILOTO\\COOSALUD\\<fecha>`, con un LEAME que dice que es
     falsa. Se vuelve a armar cada vez."""
-    hoy = hoy or date.today()
+    hoy = hoy or rf.hoy()
     base = destino or carpeta_paquetes()
     destino_seguro(base, _raices_de_origen(""))
     destino_dia = base / "PILOTO" / ENTIDAD_PILOTO / hoy.isoformat()
@@ -569,7 +980,7 @@ def armar_piloto(destino: Optional[Path] = None, hoy: Optional[date] = None) -> 
             "archivos": de_y,
         }
         destino_dia.mkdir(parents=True, exist_ok=True)
-        resultado = armar_factura(fila, destino_dia, str(raiz), {})
+        resultado = armar_factura(fila, destino_dia, str(raiz), {}, de_nuevo=True)
     (destino_dia / "LEAME_PILOTO.txt").write_text(
         "PILOTO — FACTURA FALSA (RF-04).\r\n"
         f"La factura {FACTURA_PILOTO} de {ENTIDAD_PILOTO} no existe: el motor la inventó para "
@@ -596,6 +1007,11 @@ def armar_piloto(destino: Optional[Path] = None, hoy: Optional[date] = None) -> 
 
 
 # ── El armado en segundo plano, con su avance (mandamiento 6) ────────────
+# Hay un solo armado a la vez para todo el motor: dos copiando de la red al
+# tiempo se estorban. 10-11-2026: al que llegaba segundo, pidiendo otra entidad,
+# el motor le contestaba con el armado del primero, sin decirle que el suyo no
+# había arrancado. Ahora se le dice (`Ocupado`), y cada armado lleva de quién es
+# y para qué entidad y mes.
 
 _LOCK = threading.Lock()
 _ESTADO: dict = {
@@ -606,7 +1022,13 @@ _ESTADO: dict = {
     "inicio": None,
     "fin": None,
     "quien": None,
+    "entidad": None,
+    "mes": None,
 }
+
+
+class Ocupado(RuntimeError):
+    """Ya hay un armado corriendo, de otra entidad o de otro mes."""
 
 
 def estado_actual() -> dict:
@@ -619,10 +1041,10 @@ def _avance(texto: str) -> None:
         _ESTADO["avance"] = texto
 
 
-def _trabajar(entidad: str, mes: str) -> None:
+def _trabajar(entidad: str, mes: str, marcadas: frozenset, de_nuevo: bool) -> None:
     t0 = time.time()
     try:
-        resultado = armar(entidad, mes, _avance)
+        resultado = armar(entidad, mes, _avance, marcadas=marcadas, de_nuevo=de_nuevo)
         with _LOCK:
             _ESTADO.update(
                 estado="LISTO",
@@ -641,11 +1063,33 @@ def _trabajar(entidad: str, mes: str) -> None:
             )
 
 
-def iniciar(entidad: str, mes: str, quien: str) -> dict:
-    """Arranca el armado en segundo plano, si no hay otro corriendo."""
+def iniciar(
+    entidad: str,
+    mes: str,
+    quien: str,
+    marcadas: Iterable[str] = (),
+    de_nuevo: bool = False,
+) -> dict:
+    """Arranca el armado en segundo plano. Si ya corre el de esa misma entidad
+    y ese mes, devuelve cómo va (un doble clic no arranca dos). Si corre el de
+    otra entidad o de otro mes, no arranca y lo dice (`Ocupado`)."""
     with _LOCK:
         if _ESTADO["estado"] == "ARMANDO":
-            return dict(_ESTADO)
+            mismo = (
+                rf._clave(_ESTADO.get("entidad") or "") == rf._clave(entidad)
+                and _ESTADO.get("mes") == mes
+            )
+            if mismo:
+                return dict(_ESTADO)
+            desde = str(_ESTADO.get("inicio") or "")[11:16]
+            raise Ocupado(
+                f"Ahora mismo se está armando el paquete de {_ESTADO.get('entidad')} "
+                f"({rf.mes_texto(_ESTADO.get('mes') or '')}), que pidió "
+                f"{nombre_de(_ESTADO.get('quien'))}"
+                + (f" a las {desde}" if desde else "")
+                + f". El de {entidad} no arrancó: espere a que ese termine y vuelva a "
+                "oprimir el botón."
+            )
         _ESTADO.update(
             estado="ARMANDO",
             avance="Empezando…",
@@ -657,17 +1101,7 @@ def iniciar(entidad: str, mes: str, quien: str) -> dict:
             entidad=entidad,
             mes=mes,
         )
-    threading.Thread(target=_trabajar, args=(entidad, mes), daemon=True).start()
+    threading.Thread(
+        target=_trabajar, args=(entidad, mes, frozenset(marcadas), de_nuevo), daemon=True
+    ).start()
     return estado_actual()
-
-
-def ultima_lista() -> Optional[Path]:
-    """La lista del último armado, si sigue en su sitio (para bajarla)."""
-    r = (estado_actual().get("resultado") or {}).get("lista")
-    if not r:
-        return None
-    p = Path(r)
-    base = carpeta_paquetes()
-    if p.is_file() and _norm(p).startswith(_norm(base) + "/"):
-        return p
-    return None

@@ -11,7 +11,11 @@ import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app.database import Base
 from app.models.db import UsuarioRecord
 from app.services import armar_paquete as ap
 from app.services import radicar_facturas as rf
@@ -45,8 +49,18 @@ def cliente(tmp_path, monkeypatch):
     monkeypatch.setattr(ap, "_raices_de_origen", lambda raiz: [str(net22)])
     monkeypatch.setattr(rf, "leer", lambda origen=None: contenido)
     ap._ESTADO.update(estado="LIBRE", avance="", resultado=None, error=None)
+    # 11-11-2026: antes de armar se miran las marcas del radicador (lo marcado
+    # no se arma): la base de la prueba, en memoria.
+    eng = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(eng)
+    sesion = sessionmaker(bind=eng)()
     from app.api.deps import get_usuario_actual
+    from app.database import get_db
     from app.main import app
+
+    app.dependency_overrides[get_db] = lambda: sesion
 
     def como(rol: str):
         u = UsuarioRecord(id=1, email="auditor@hus.gov.co", nombre="A", rol=rol, activo=1)
@@ -55,6 +69,8 @@ def cliente(tmp_path, monkeypatch):
 
     yield como, destino
     app.dependency_overrides.clear()
+    sesion.close()
+    ap._ESTADO.update(estado="LIBRE", avance="", resultado=None, error=None)
 
 
 def _esperar(c) -> dict:
@@ -75,9 +91,11 @@ def test_arma_en_segundo_plano_y_se_baja_la_lista(cliente):
     assert e["estado"] == "LISTO", e
     assert e["resultado"]["facturas"] == 1 and e["resultado"]["armadas"] == 1
     assert (destino / "COOSALUD").is_dir()
-    lista = c.get("/radicar-facturas/armar/lista")
+    # 11-11-2026: la lista se baja por entidad (antes, «la del último armado»).
+    lista = c.get("/radicar-facturas/armar/lista", params={"entidad": "COOSALUD"})
     assert lista.status_code == 200
     assert lista.content[:2] == b"PK"  # un .xlsx
+    assert "LISTA_PARA_RADICAR_COOSALUD_" in lista.headers["content-disposition"]
 
 
 def test_sin_entidad_o_con_el_mes_mal_escrito_no_pasa(cliente):

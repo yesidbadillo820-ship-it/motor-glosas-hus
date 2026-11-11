@@ -815,6 +815,17 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .rf-canal dt { font-weight: 600; color: var(--text2); }
 .rf-canal dd { margin: 0; overflow-wrap: anywhere; }
 .rf-acciones { align-items: center; margin-top: 4px; }
+/* 11-11-2026: el aviso amarillo (informe viejo, otra persona armando), la
+   casilla de «volver a armar», lo que quiere decir LISTA y el buscador. */
+.rf-aviso {
+  background: var(--st-ambar-fondo); color: var(--st-ambar); border: 1px solid var(--st-ambar-borde);
+  border-radius: var(--r); padding: 9px 12px; margin: 0 0 10px; font-size: .9rem; line-height: 1.45;
+}
+.rf-aviso a { color: inherit; font-weight: 600; }
+.rf-casilla { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .9rem; cursor: pointer; }
+.rf-casilla input { width: 16px; height: 16px; flex: none; }
+.rf-leyenda { margin: -4px 0 12px; font-size: .84rem; line-height: 1.45; }
+#rf-buscar { min-width: 250px; flex: 1 1 250px; max-width: 340px; }
 @media (max-width: 760px) {
   .rf-pasos { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .rf-pasos .rd-paso + .rd-paso::before { content: none; }
