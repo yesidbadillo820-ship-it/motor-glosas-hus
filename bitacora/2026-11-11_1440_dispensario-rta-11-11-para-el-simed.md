@@ -159,8 +159,11 @@ DGH. Es para esta factura, no una regla general.
 #### PENDIENTE
 
 - Confirmar con los pantallazos que van 34 de 35.
-- El cargue de la nota NCDGH337493. Si el share todavía no la tiene,
-  esperar a que Facturación la valide.
+- El cargue de la nota NCDGH337493. La carpeta ya existe en
+  `202611\FACTURAS_NOTA\NCDGH337493`, pero el 11-11 no tenía RIPS, ni XML
+  `ad*.xml`, ni validación. Los controles del comando la frenaron y no se armó
+  nada. Cuando se llene, se repiten los pasos 2 a 4. Si los RIPS llegan y no
+  la validan, hay que pedírselo a SISTEMAS.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
 - El resultado de la subida masiva y de la segunda pasada (DS-16).
