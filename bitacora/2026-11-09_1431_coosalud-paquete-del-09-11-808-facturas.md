@@ -342,12 +342,33 @@ el texto que ya se usó en VCO.
     del zip, 0 celdas distintas en las 808 filas. Con solo la planilla, el
     bot también arma la carpeta.
   - El script está en `gi_5701_pc/`, en la carpeta de trabajo de la sesión.
+- **Resultado en el PC (11-11, noche).**
+  - El Excel salió con 808 facturas y 36.732 glosas, sin ningún «OJO, no
+    esta»: el PC tenía todos los archivos.
+  - El bot del GI le puso el GI-33-5701-2026 a las 808. Quedaron 806 con
+    evidencia, con fecha y PLATAFORMA, y 2 SIN EVIDENCIA.
+  - En `D:\USUARIO CARTERA\Documents\GI-33-5701-2026\` hay 806 pantallazos
+    en SOPORTES y el PDF, «OK: 806 paginas». Ninguna factura quedó marcada
+    para revisar.
+  - Recorrió `D:\USUARIO CARTERA\Documents` y las dos carpetas de los robots
+    en el repo: 2.836 facturas de COOSALUD con pantallazo y 1.300 del
+    Dispensario.
+- Ojo con un caso que el bot no avisa. Toma el primer pantallazo desde la
+  fecha de la glosa. Si una factura de este paquete se hubiera cerrado
+  también en un paquete anterior, después de esa fecha, el bot tomaría ese
+  pantallazo viejo. Se comprobó con un caso armado a propósito. Por eso se le
+  dio un segundo bloque, que lee el control y:
+  - cuenta los pantallazos por fecha;
+  - señala los de antes del 09-11;
+  - corre `tools/buscar_gi_facturas.py` con las SIN EVIDENCIA.
 
 #### PENDIENTE
 
-- Que Yesid corra el bloque del GI-33-5701-2026 y suba la salida. Debe dar
-  808 con evidencia y «OK: 808 paginas». Si sale alguna SIN EVIDENCIA,
-  revisar con el `_GI_CONTROL.xlsx` y los reportes `_1111` (CO-14).
+- Que Yesid corra el bloque de revisión del control y suba la salida:
+  - qué les pasó a las 2 SIN EVIDENCIA (CO-14);
+  - que ningún pantallazo sea de antes del 09-11.
+
+  Con eso queda cerrado el GI-33-5701-2026.
 - La copia en Z: (P-12): falta la ruta del mes.
 - **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
   y qué se hace con el MASIVO del LOTE 03.
