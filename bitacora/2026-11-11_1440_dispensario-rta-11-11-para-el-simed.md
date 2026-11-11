@@ -114,10 +114,20 @@ mismo comando.
   médica en una sola respuesta lo decide Yesid. Quedó la propuesta en la hoja
   «PARA DECIDIR HUS569782». Además, sin nota crédito no se puede enviar.
 
+**Las 5 «según SIMED» (11-11, hasta las 16:22).** Corrieron en una sola
+línea: primero el piloto y, si salía OK, `--todas`.
+- La HUS0000567603 salió OK a las 16:22, con su pantallazo.
+- La HUS0000567759 ya estaba enviada desde el piloto.
+- La HUS0000568589, la HUS0000569605 y la HUS0000569771 dieron
+  NO_PENDIENTE: ya estaban enviadas antes de esa corrida. Muy probable, sin
+  comprobar: las envió una corrida anterior del mismo comando, cuyo
+  `rep_simed.csv` quedó pisado.
+- Se le dio a Yesid el comando que revisa, factura por factura, qué tiene
+  pantallazo de cierre en `EVIDENCIA` (DS-19).
+
 #### PENDIENTE
 
-- Correr las 5 «según SIMED»: piloto con la HUS0000567759 y después
-  `--todas` con ese Excel.
+- Confirmar con los pantallazos que van 34 de 35.
 - HUS0000569782: que Yesid decida el texto único, y que exista su nota.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
