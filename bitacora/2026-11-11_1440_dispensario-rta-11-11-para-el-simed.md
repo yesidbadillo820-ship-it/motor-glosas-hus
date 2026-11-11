@@ -61,16 +61,30 @@ en el repositorio, porque trae datos reales.
   202611 (97 carpetas) y en 202610 (1.415 carpetas). Hay que pedirla, por
   $1.279.443 (trámite 196202 del 05-11).
 
+**El piloto (11-11, 14:57): OK.** La HUS0000567727 (1 objeción, $1.700) subió
+con su PDF de 32 MB:
+- el robot pulsó «Iniciar subida» por la clase `start`;
+- unos 21 segundos después el portal dijo «Registro de respuesta a glosa
+  completado»;
+- el pantallazo quedó en `EVIDENCIA\HUS567727_20261111_145746.png`;
+- la corrida tardó 0,9 minutos, con el ingreso al portal incluido.
+
+Falta mirar en la pestaña Soportes que el PDF quedó.
+
+Se le dio la subida masiva y la segunda pasada. Para las 3 facturas sin la
+resolución hay una línea opcional que pasa su PDF a `SOPORTES\EN_ESPERA`. Así
+el robot las deja en SIN_SOPORTES sin tocarlas, y se suben después con el
+mismo comando.
+
 #### PENDIENTE
 
-- El piloto (HUS0000567727) con el PDF de 32 MB.
 - Las 3 facturas cuyo PDF no traería la resolución: decide Yesid.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
-- El piloto con la HUS0000567727 (1 objeción, $1.700), después `--todas` y la
-  segunda pasada (DS-16).
+- El resultado de la subida masiva y de la segunda pasada (DS-16).
 - El GI del lote (DS-20) y la clave del SIMED (DS-17).
 
 #### LO QUE SIGUE
 
-- Con el listado del zip, dar el comando del piloto con los soportes.
+- Con los reportes de la subida masiva: rematar lo que no quede enviado y
+  cargar la nota de la HUS0000569782 cuando exista.
