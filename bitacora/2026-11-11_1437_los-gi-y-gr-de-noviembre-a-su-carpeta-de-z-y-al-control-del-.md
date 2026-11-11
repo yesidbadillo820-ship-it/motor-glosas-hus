@@ -68,7 +68,23 @@ correo (OT-10).
 - dos carpetas de la misma entidad, el consecutivo ya puesto en otro sitio y una
   ruta demasiado larga se avisan y no se adivinan.
 
-No se ha corrido en el PC real: falta el piloto de Yesid (mandamiento 12).
+**El piloto en el PC real (11-11, tarde).** Yesid lo corrió y pegó la pantalla.
+Revisó 31.707 carpetas y no copió nada.
+- Encontró 6 de los 7. El GI-33-5679 (MUTUAL) no está como carpeta.
+- De 5 hay copias distintas en el PC: GI-33-5663, 5664 y 5665, GR-33-2275 y
+  GR-33-2276. La propuesta, por ser la más nueva, es la de
+  `D:\USUARIO CARTERA\Documents\RESPUESTAS GLOSAS 03-11-2026\11. NOVIEMBRE\<ENTIDAD>\…`.
+- El GI-33-5678 tiene una sola copia: el ZIP del 06-11 descomprimido en
+  Descargas. Su Word todavía dice «[Nombre de quien firma] [Cargo]».
+- El programa leyó de Z: que las entidades guardan dentro de «RESPUESTA GLOSA
+  INICIAL» y «RESPUESTA GLOSA RATIFICADA», y ahí propone dejar cada
+  consecutivo. Para MUTUAL SER propone `MUTUAL SER\RESPUESTA GLOSA INICIAL`.
+- En el PC no había ningún `.zip` de respuestas: solo carpetas.
+- En el PC hay carpetas de 23 consecutivos del gestor 33. Falta ver en el plan
+  si alguno más es de noviembre.
+- **No se le dijo que copiara todavía.** Desde el chat no se ve qué archivos
+  trae cada copia: eso está en `PLAN E INVENTARIO.txt`, que viene en el ZIP. El
+  programa no saca de Z: lo que ya copió, así que primero se mira.
 
 **Para la segunda parte** quedó listo, en el chat, el llenador del control. Se
 probó sobre el `11_NOVIEMBRE.xlsx` real con un mapa de prueba: de 30.228 celdas
@@ -78,7 +94,8 @@ ni medio de notificación sin evidencia (G-48).
 
 #### PENDIENTE
 
-- Que Yesid corra el piloto y suba `PARA SUBIR AL CHAT.zip`. Con eso se sabe en
+- Que Yesid suba `PARA SUBIR AL CHAT.zip` (el piloto ya corrió). Con eso se
+  confirma cuál copia va de los cinco del 03-11 y se sabe en
   cuál control están las 49 facturas y se saca la lista de las 30 de Chicamocha
   (de los nombres de SOPORTES).
 - Llenar el control con el consecutivo, solo en esas facturas, y devolverle la
@@ -87,6 +104,8 @@ ni medio de notificación sin evidencia (G-48).
 - La fecha y el medio de notificación de cada consecutivo: solo con el
   comprobante del envío.
 - El GI-33-5679 de MUTUAL: saber si ya se terminó y se envió.
+- El GI-33-5678 de FAMISANAR: en su carpeta está el Word sin quien firma. Yesid
+  dice si el que envió fue otro archivo, para dejarlo ahí antes de copiar.
 - Las 808 de COOSALUD del 11-11 no tienen GI: es el trabajo nuevo, y el número lo
   da Yesid (CO-31).
 - Lo de la batería masiva sigue como estaba: falta la tanda 4 y las respuestas a
@@ -94,7 +113,7 @@ ni medio de notificación sin evidencia (G-48).
 
 #### LO QUE SIGUE
 
-1. Piloto en el PC (no copia nada) y subir el ZIP.
+1. Subir el ZIP del piloto.
 2. Revisar el plan. Si está bien, la misma línea con `--copiar` (y
    `--la-mas-nueva` si las propuestas son las buenas).
 3. Llenar el control y entregarle la copia.
