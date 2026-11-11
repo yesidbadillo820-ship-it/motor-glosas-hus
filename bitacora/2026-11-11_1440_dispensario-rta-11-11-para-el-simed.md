@@ -76,9 +76,24 @@ resolución hay una línea opcional que pasa su PDF a `SOPORTES\EN_ESPERA`. Así
 el robot las deja en SIN_SOPORTES sin tocarlas, y se suben después con el
 mismo comando.
 
+**La subida masiva y la segunda pasada (11-11, hasta las 15:31).**
+- Primera pasada:
+  - 26 OK;
+  - 1 NO_PENDIENTE (el piloto);
+  - 3 SIN_SOPORTES (las 3 sin la resolución, apartadas en `EN_ESPERA`);
+  - 5 OBJECION_NO_CUADRA.
+- Segunda pasada: 27 NO_PENDIENTE, 3 SIN_SOPORTES y 5 OBJECION_NO_CUADRA,
+  en 1,9 minutos.
+- Las 3 sin la resolución: Yesid decidió «que vayan así, sin esperar la
+  resolución». Vale para este lote. Se le dio la línea que devuelve los PDF a
+  `SOPORTES` y una tercera pasada.
+- Las 5 que no cuadran: el SIMED reparte el valor objetado distinto que el
+  DGH, como el 10-11. Se le pidió el detalle del reporte y los pantallazos
+  `objetado_no_cuadra`, para armar su Excel «según SIMED».
+
 #### PENDIENTE
 
-- Las 3 facturas cuyo PDF no traería la resolución: decide Yesid.
+- Las 5 OBJECION_NO_CUADRA: su Excel según el SIMED.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
 - El resultado de la subida masiva y de la segunda pasada (DS-16).
