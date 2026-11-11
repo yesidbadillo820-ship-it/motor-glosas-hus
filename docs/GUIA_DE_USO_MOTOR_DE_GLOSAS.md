@@ -285,11 +285,15 @@ El detalle está en el capítulo 3.7.
    y tarda varios minutos. Puede seguir trabajando mientras tanto.
 2. En **Radicar facturas nuevas** (5 · Facturas nuevas):
    - **Paso 1:** escoja la entidad y el mes, y vea qué facturas están LISTAS o NO
-     LISTAS, con el porqué.
-   - **Paso 2:** arme el paquete de las LISTAS. La primera vez, haga el piloto con la
-     factura falsa de COOSALUD.
+     LISTAS, con el porqué. Las que ya tienen paquete o ya se marcaron radicadas
+     salen aparte.
+   - **Paso 2:** arme el paquete de las LISTAS que faltan. La primera vez, haga el
+     piloto con la factura falsa de COOSALUD.
    - **Paso 3:** radique a mano, por el canal de la entidad, y marque lo que ya subió,
      con la fecha y el número de radicado.
+
+   Si el informe del paso 1 no es de hoy, la pantalla lo avisa en amarillo: actualícelo
+   antes de armar.
 
 **Nada de esta pantalla se envía a una entidad.** El detalle está en los capítulos 3.3 y
 3.4.
@@ -444,19 +448,43 @@ los roles.
 nuevo dice que son las facturas nuevas, los servicios, y no las respuestas a glosas.
 **Para qué sirve:** radicar las facturas ante cada entidad, como lo pide la Res. 2284
 de 2023, en un solo flujo de cuatro pasos. **Nada de esta pantalla se envía a una
-entidad.** **Quién la ve:** todos los roles.
+entidad.** **Quién la ve:** gestor, coordinación y administración. Es una pantalla de
+trabajo: el rol de consulta no la tiene en el menú.
 
 ![Figura 8. Radicar facturas nuevas: los cuatro pasos. La foto es de antes del cambio de nombre.](guia/img/17-radicar-facturas.png)
 
 | Paso | Qué se hace | Botones |
 |---|---|---|
-| **1. Revisar** | Escoja la entidad y el mes: cada factura sale LISTA o NO LISTA, con el porqué. Las facturas salen del último informe de lo radicado en Y:. | Filtros de entidad, mes y «LISTAS y NO LISTAS / Solo las LISTAS / Solo las NO LISTAS» |
-| **2. Armar paquete** | Arma una carpeta por cada factura LISTA, con lo del ZIP de net22 y los soportes de Y:, en `D:\USUARIO CARTERA\Documents\SIIFA\RADICACION\<ENTIDAD>\<fecha>`. Trabaja por detrás y va diciendo cómo va. | El botón de armar, la lista para el radicador y **Piloto con la factura falsa (COOSALUD)**, que arma una factura falsa en la carpeta PILOTO para medir el paso; esa no se radica |
-| **3. Radicar** | El radicador radica a mano, por el canal que dice la ficha de la entidad, y marca aquí lo que ya subió. | Marcar como radicada, con la fecha, el número de radicado y una nota. **Quitar la marca** no la borra. |
+| **1. Revisar** | Escoja la entidad y el mes: cada factura sale LISTA o NO LISTA, con el porqué. La que ya tiene paquete sale **ARMADA** y la que el radicador ya marcó, **RADICADA SEGÚN EL RADICADOR**: ninguna de las dos se arma otra vez. Las facturas salen del último informe de lo radicado en Y:, con los días hábiles contados a hoy. | Los filtros de entidad, de mes y de «Ver». **Buscar una factura por su número**. **Bajar a Excel**: baja todas las de lo escogido, sin el tope de 3.000 de la pantalla. |
+| **2. Armar paquete** | Arma una carpeta por cada factura LISTA que todavía no tiene paquete, con lo del ZIP de net22 y los soportes de Y:, en `D:\USUARIO CARTERA\Documents\SIIFA\RADICACION\<ENTIDAD>\<fecha>`. Trabaja por detrás y va diciendo cómo va. Se arma uno a la vez: si otra persona está armando, la pantalla dice quién y para qué entidad. | El botón de armar. **Volver a armar**: una casilla que arma otra vez las que ya tienen paquete, en la carpeta de hoy, para cuando Facturación corrigió algo. La lista para el radicador. **Piloto con la factura falsa (COOSALUD)**, que arma una factura falsa en la carpeta PILOTO para medir el paso; esa no se radica. |
+| **3. Radicar** | El radicador radica a mano, por el canal que dice la ficha de la entidad, y marca aquí lo que ya subió. | Marcar como radicada, con la fecha, el número de radicado y una nota; si son más de 500, la pantalla las marca de a 500. **Bajar la lista para el radicador**: la más nueva de esa entidad. **Quitar la marca** no la borra. |
 | **4. Seguimiento** | Todavía no está. Mientras llega, el recorrido de cada factura está en «Radicación y plazos». | — |
 
-> La marca del paso 3 sale **«según el radicador»** hasta que el informe de Y: vea la
-> factura radicada.
+**Lo que conviene saber:**
+
+- **LISTA quiere decir** que la factura:
+  - está en la carpeta de Facturación de Y:;
+  - trae el XML, el RIPS y el CUV;
+  - sus nombres cumplen el Anexo Técnico 2;
+  - y no han pasado 22 días hábiles desde su fecha.
+
+  El motor no mira los soportes médicos ni lo que pide cada entidad.
+- **Si el informe de Y: no es de hoy,** un aviso amarillo dice de cuándo es. Los días
+  hábiles sí se cuentan a hoy, pero lo que Facturación dejó en Y: o lo que se radicó
+  después de ese día no sale. Actualice el informe en «Radicación y plazos» antes de
+  armar.
+- **Cada entidad sale una sola vez,** con el nombre de su NIT en la ficha de
+  entidades. La carpeta de Y: y el DGH pueden nombrarla distinto: el motor las junta
+  por el NIT de la factura, nunca por el parecido del nombre.
+- **En la carpeta de cada día quedan:**
+  - una carpeta por factura, solo con sus soportes: es la que se sube;
+  - la lista, `LISTA_PARA_RADICAR_<ENTIDAD>_<fecha>.xlsx`, con todos los paquetes de
+    ese día. La columna «Qué mirar» trae solo lo que hay que revisar antes de
+    radicar;
+  - la carpeta `_MOTOR_NO_SUBIR`, donde el motor anota lo que armó. Esa no se sube a
+    ninguna entidad.
+- **La marca del paso 3** sale «según el radicador» hasta que el informe de Y: vea la
+  factura radicada.
 
 ### 3.5 Analizar glosa
 

@@ -29,8 +29,9 @@ def test_el_menu_la_abre_en_facturas_nuevas():
     son las respuestas a glosas («Radicar respuestas…», en «3 · Enviar»)."""
     menu = V2_BASE[V2_BASE.index("var MENU = [") :]
     menu = menu[: menu.index("];")]
+    # 11-11-2026 (RF-14): `sinConsulta`, porque el rol de consulta no la puede usar.
     assert (
-        "{ id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas', ico: 'enviar', todos: true, propia: true, prueba: true }"
+        "{ id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas', ico: 'enviar', todos: true, sinConsulta: true, propia: true, prueba: true }"
         in menu
     )
     assert menu.index("id: 'preauditoria'") < menu.index("id: 'radicar-facturas'")
@@ -58,7 +59,8 @@ def test_el_paso_2_arma_con_sus_rutas_y_tiene_el_piloto():
     for ruta in (
         "'/radicar-facturas/armar'",
         "'/radicar-facturas/armar/estado'",
-        "'/radicar-facturas/armar/lista'",
+        # 11-11-2026: la lista se baja por entidad.
+        "'/radicar-facturas/armar/lista?entidad='",
         "'/radicar-facturas/piloto'",
     ):
         assert ruta in PANTALLA, ruta
@@ -102,8 +104,12 @@ const REVISAR = {
   const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => salida.errores.push(String(e.message)));
-  await page.route('**/radicar-facturas/opciones', (ruta) => ruta.fulfill({ json: OPCIONES }));
-  await page.route('**/radicar-facturas/revisar**', (ruta) => ruta.fulfill({ json: REVISAR }));
+  await page.route('**/radicar-facturas/opciones**', (ruta) => ruta.fulfill({ json: OPCIONES }));
+  // 11-11-2026: «Ver» lo filtra el motor (antes, la pantalla, sobre lo ya recortado).
+  await page.route('**/radicar-facturas/revisar**', (ruta) => {
+    const ver = new URL(ruta.request().url()).searchParams.get('ver') || '';
+    ruta.fulfill({ json: Object.assign({}, REVISAR, { filas: REVISAR.filas.filter((f) => !ver || f.estado === ver) }) });
+  });
   let armado = false;
   const LISTO = {
     estado: 'LISTO', avance: 'Listo en 3 s', resultado: {
@@ -139,7 +145,10 @@ const REVISAR = {
   salida.motivos = await page.$$eval('#rf-lista tbody tr td:nth-child(6)', (xs) => xs.map((x) => x.textContent.trim()));
   salida.tarjetas = await page.$$eval('#rf-lista .stat-card-label', (xs) => xs.map((x) => x.textContent.trim()));
   await page.selectOption('#rf-ver', 'LISTA');
+  await page.waitForFunction(() => document.querySelectorAll('#rf-lista tbody tr').length === 1, null, { timeout: 15000 });
   salida.solo_listas = await page.$$eval('#rf-lista tbody tr', (xs) => xs.length);
+  await page.selectOption('#rf-ver', '');
+  await page.waitForFunction(() => document.querySelectorAll('#rf-lista tbody tr').length === 3, null, { timeout: 15000 });
   // Paso 2: sin entidad ni mes no hay botón de armar; con ellos, sí.
   salida.sin_elegir = await page.$('#rf-armar-btn') === null;
   await page.selectOption('#rf-entidad', 'NUEVA EPS');
@@ -170,12 +179,17 @@ def test_en_el_navegador_revisar_muestra_lista_y_no_lista_con_el_porque(motor_de
     assert s["url"].endswith("#/radicar-facturas")
     assert s["pasos"] == ["Revisar", "Armar paquete", "Radicar", "Seguimiento"]
     assert s["paso_actual"] == "Revisar"
-    assert s["opciones_entidad"][1] == "NUEVA EPS · 3 (1 listas)"
+    assert s["opciones_entidad"][1] == "NUEVA EPS · 3 (1 lista por armar)"
     assert s["estados"] == ["LISTA", "NO LISTA", "NO LISTA"]
     assert s["motivos"][0] == "Completa y a tiempo"
     assert "DE56" in s["motivos"][1]
     assert s["motivos"][2].startswith("LE FALTA UN SOPORTE MÉDICO")
-    assert s["tarjetas"] == ["Por radicar", "LISTAS", "NO LISTAS"]
+    assert s["tarjetas"] == [
+        "Por radicar",
+        "LISTAS por armar",
+        "Ya armadas o radicadas",
+        "NO LISTAS",
+    ]
     assert s["solo_listas"] == 1
     # Paso 2.
     assert s["sin_elegir"] is True
@@ -256,7 +270,7 @@ function vista(marcada) {
   page.on('dialog', (d) => { salida.dialogo_nativo = d.message(); d.dismiss(); });
   let marcada = false;
   async function rutas(pg) {
-    await pg.route('**/radicar-facturas/opciones', (ruta) => ruta.fulfill({ json: OPCIONES }));
+    await pg.route('**/radicar-facturas/opciones**', (ruta) => ruta.fulfill({ json: OPCIONES }));
     await pg.route('**/radicar-facturas/revisar**', (ruta) => ruta.fulfill({ json: REVISAR }));
     await pg.route('**/radicar-facturas/armar/estado', (ruta) => ruta.fulfill({ json: { estado: 'LIBRE', avance: '' } }));
     await pg.route((u) => u.pathname === '/radicar-facturas/radicar', (ruta) => {

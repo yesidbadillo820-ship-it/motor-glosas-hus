@@ -3,7 +3,8 @@
 **Lo que pidió Yesid el 10-11-2026:** «dale, arregle los nueve y siga con Radicar
 facturas nuevas». Los nueve eran los de Pre-auditoría, que van en el PR #1128. Lo que
 sigue en el menú es Radicar facturas nuevas (5 · Facturas nuevas), el duodécimo botón
-de la prueba y error. **Esta nota es solo la evaluación: no se cambió nada del motor.**
+de la prueba y error. **Lo que sigue es la evaluación del 10-11, hecha sin cambiar
+nada del motor. Los arreglos, del 11-11, están al final («Arreglado el 11-11-2026»).**
 
 **Cómo se probó, y su límite.**
 - En la copia de prueba, como administración, como gestor y como usuario de solo
@@ -230,18 +231,111 @@ página, y cada paso dice qué hace y qué no. Pierde por tres cosas:
   sola entidad y la factura falsa;
 - el paso 4, Seguimiento.
 
+### Arreglado el 11-11-2026
+
+**Lo que pidió Yesid el 11-11-2026:** «Sigue con todos los arreglos». Son los ocho
+de arriba. El 7 (el rol de consulta) era decisión suya y quedó anotado como RF-14.
+
+**Los ocho, como quedaron:**
+1. **Lo ya trabajado no vuelve a salir «LISTA», y no se arma dos veces.**
+   - En el paso 1, la factura con paquete sale «ARMADA · Paquete del dd/mm» y la que
+     el radicador marcó, «RADICADA SEGÚN EL RADICADOR · el dd/mm · N° …».
+   - Las tarjetas son cuatro: «Por radicar», «LISTAS por armar», «Ya armadas o
+     radicadas» y «NO LISTAS». Las cuatro suman el total.
+   - El paso 2 arma solo las que no tienen paquete, de hoy o de otro día. Las
+     marcadas radicadas no se arman nunca. Cuando no queda nada, el botón se apaga:
+     «No hay facturas LISTAS por armar de …».
+   - Hay una casilla, «Volver a armar también las que ya tienen paquete», para
+     cuando Facturación corrigió algo. Las arma en la carpeta de hoy.
+2. **Los días hábiles se cuentan a hoy, y el informe viejo se avisa.**
+   - Cada vez que se abre la pantalla o se arma, los días hábiles se cuentan a ese
+     día. La que ya pasó de 22 sale NO LISTA y no se arma.
+   - Si el informe no es de hoy, sale un aviso amarillo: «El informe de Y: es de
+     hace N días…». La pregunta de antes de armar también lo dice.
+3. **El armado dice de quién es, y la lista se baja por entidad.**
+   - El resultado dice la entidad, el mes, quién lo pidió y a qué hora terminó. Solo
+     sale con esa entidad escogida.
+   - Sigue habiendo un solo armado a la vez. Al que llega segundo se le dice: «Ahora
+     mismo se está armando el paquete de … que pidió … El de … no arrancó».
+   - La lista se baja por entidad, con su nombre
+     (`LISTA_PARA_RADICAR_<ENTIDAD>_<fecha>.xlsx`). También se puede bajar desde el
+     paso 3, así el motor se haya reiniciado.
+4. **Cada entidad sale una sola vez.**
+   - El nombre es el de la ficha de entidades para el NIT de la factura. Sin NIT, el
+     del DGH; al final, el de la carpeta de Y:.
+   - Nunca se juntan dos entidades por el parecido del nombre.
+   - Lo que se armó antes, en la carpeta del nombre viejo, se sigue viendo.
+   - **Vale desde el próximo informe de Y:.** El que está guardado en el PC conserva
+     los nombres de antes.
+5. **Los dos topes ya tienen salida.**
+   - Un buscador por número de factura, que busca en todas y no solo en las 3.000
+     que se ven.
+   - «Bajar a Excel», con todas las de lo escogido y una hoja LÉAME.
+   - Al marcar más de 500, la pantalla las manda de a 500.
+6. **La lista del radicador.**
+   - «Qué mirar» trae solo lo que hay que mirar. Lo normal («no se copió; el ZIP ya
+     lo trae») pasó a la hoja ARCHIVOS, archivo por archivo.
+   - Trae todos los paquetes de la carpeta del día, así se armen en varias tandas.
+   - La que ya estaba armada conserva su «REVISAR».
+7. **El rol de consulta** ya no la tiene en el menú (RF-14). Si llega por la
+   dirección, la pantalla le dice que es de trabajo, sin botones. La guía (3.4) quedó
+   corregida.
+8. **Los menores:**
+   - las cuentas del selector son las de lo escogido;
+   - el singular de la pregunta;
+   - la carpeta de verdad en la pregunta y en el paso 2;
+   - los miles con punto;
+   - debajo de las tarjetas dice qué quiere decir «LISTA»;
+   - lo que el motor anota de cada paquete va en `<fecha>\_MOTOR_NO_SUBIR`, fuera de
+     la carpeta que se sube. Los paquetes de antes se siguen leyendo.
+
+**Lo que no se hizo:** decir el envío de cada factura y poner primero las que están
+por pasar los 22 días. No estaban entre los ocho: quedaron como P-184.
+
+**Cómo queda la nota (la pone Claude): 8 de 10.** Ya no olvida su propio trabajo
+ni trabaja a ciegas con un informe viejo. Lo que le falta no son errores: es lo que
+falta construir de RF-13.
+
+**Cómo se comprobó:**
+- **Batería local VERDE:** 26.416 pruebas pasan y 55 se saltan, sobre la rama con
+  la base ya traída (11-11-2026). Va en el **PR #1129**, en borrador. El #1128 ya
+  estaba fusionado, así que este es un PR nuevo.
+- **99 pruebas nuevas.** Corridas contra el código de antes, 96 no pasan. De las
+  otras tres, dos vigilan cosas que ya estaban bien y una revisa la guía.
+- **En vivo, en la copia de prueba, con las carpetas ficticias:**
+  - las tres formas del nombre de COOSALUD (la carpeta, el DGH y el NIT) quedaron
+    como una sola entidad, con 8 facturas;
+  - se armó, se marcó una y se armó «otro día»: «No se armó nada nuevo: de las 3
+    LISTAS, 2 ya tienen su paquete armado y 1 ya está marcada como radicada»;
+  - dos pedidos a la vez: uno arrancó y al otro se le dijo quién estaba armando;
+  - con el informe puesto dos semanas atrás: el aviso amarillo, y la factura que ya
+    llevaba 24 días hábiles salió NO LISTA;
+  - el rol de consulta: fuera del menú, y por la dirección ve el aviso;
+  - sin errores en la página en ningún paso.
+- **Con volumen ficticio** (6.000 facturas por radicar, 1.500 paquetes):
+  - el paso 1 contesta en 0,15 s y encuentra una factura que no estaba entre las
+    3.000 a la vista;
+  - se marcaron las 1.500 desde la pantalla, en tres tandas de 500, en medio
+    segundo;
+  - con 36.000 paquetes armados de 60 entidades, el paso 1 contesta en 0,7 s la
+    primera vez (recién arrancado el motor) y entre 0,2 y 0,3 s después. Medido
+    otra vez el 11-11, antes de abrir el PR: la nota decía «menos de 0,2 s», que
+    era solo la lectura de los paquetes, sin lo demás del paso.
+- **Lo que no se pudo comprobar:** con las carpetas reales de Y: y net22 del PC.
+
 #### PENDIENTE
 
-- **Yesid dice cuáles de los ocho se arreglan.**
-- **Decisión de Yesid (punto 7):** si el usuario de solo consulta ve esta pantalla.
-- **Para mirar en el PC:**
-  - el selector de entidades de «Radicar facturas nuevas»: si una misma entidad sale
-    dos veces, con el nombre corto y con el largo (punto 4);
-  - cuántas facturas por radicar tiene la entidad más grande en un mes: si pasa de
-    3.000, el punto 5 ya estorba;
-  - cuánto tarda armar un paquete de verdad, por la red.
+- **Probar en el PC, con un informe de Y: nuevo:**
+  - que cada entidad salga una sola vez en el selector;
+  - armar el paquete de una entidad pequeña y mirar la carpeta del día: las carpetas
+    de las facturas, la lista y `_MOTOR_NO_SUBIR`;
+  - cuánto tarda armar por la red del hospital.
+- **Falta que Yesid confirme** lo que propuso Claude junto a RF-14 (está en
+  `docs/DECISIONES_DEL_AUDITOR.md`).
+- **P-184:** el envío de cada factura y las urgentes primero.
 - Siguen sin contestar las tres preguntas de los nombres de la evidencia (RF-13) y
   la P-170 (el PDF que solo trae el número de la factura).
+- Lo que falta de RF-13: la lista de lo que exige cada EPS, el robot y el paso 4.
 
 #### LO QUE SIGUE
 
@@ -251,8 +345,35 @@ página, y cada paso dice qué hace y qué no. Pierde por tres cosas:
 
 #### CHANGELOG
 
-- Sin cambios de código: es la evaluación.
-- De paso salió un arreglo de las pruebas de Pre-auditoría, que va en el PR #1128:
-  dos pruebas viejas de la pantalla (`tests/test_frontend/test_vista_previa_del_envio.py`)
-  no conocían la función nueva que refresca las tarjetas. La batería completa dio
-  ROJO por una de ellas y, ya corregidas, VERDE (26.148 pruebas).
+- **El motor:**
+  - `app/services/radicar_facturas.py`: un solo nombre por entidad
+    (`_un_solo_nombre`, `nombre_unico`), los días hábiles a hoy (`al_dia`), los
+    cuatro grupos del paso 1 (`filas_vivas`), las cuentas de lo escogido
+    (`opciones`), `ver` y `buscar` antes del tope (`revisar`) y el Excel (`excel`).
+  - `app/services/armar_paquete.py`: no arma lo que ya tiene paquete ni lo marcado
+    (`armar`, con `marcadas` y `de_nuevo`); lo anotado va en `_MOTOR_NO_SUBIR`; la
+    lista se arma con todos los paquetes del día; `Ocupado` cuando otro está
+    armando; la lista por entidad (`lista_de`); las carpetas de días pasados no se
+    vuelven a listar (`Paquetes`).
+  - `app/services/radicar_marcas.py`: lo ya trabajado de cada factura (`trabajo`,
+    `marcadas`) y la lista de la entidad en el paso 3.
+  - `app/services/informe_radicacion_y.py`: cada fila lleva el NIT que trae el DGH.
+  - `app/api/routers/radicar_facturas.py`: `/opciones` y `/revisar` con lo escogido,
+    `ver` y `buscar`; `/revisar/excel`; `/armar` contesta 409 si otro está armando;
+    `/armar/lista?entidad=`.
+- **La pantalla:** `static/v2/v2-radicar-facturas.js`, `static/v2/v2-base.js` (la
+  marca `sinConsulta` del menú) y `static/v2/v2.css`.
+- **Documentos:** la guía (2.8 y 3.4) y el registro (RF-14 y P-184).
+- **Pruebas nuevas (99):**
+  - `tests/test_services/test_lo_que_salio_en_la_prueba_de_radicar_facturas.py` (39);
+  - `tests/test_services/test_lo_que_salio_en_la_prueba_de_radicar_facturas_armar.py`
+    (35);
+  - `tests/test_api/test_lo_que_salio_en_la_prueba_de_radicar_facturas_api.py` (17);
+  - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_radicar_facturas.py` (8).
+- **Pruebas de antes que se ajustaron** (cambiaron a propósito): las de
+  `test_radicar_facturas*`, `test_armar_paquete*` y `test_una_sola_pagina.py`
+  (consulta ve una pantalla menos).
+- De paso, del PR #1128: dos pruebas viejas de la pantalla de Pre-auditoría
+  (`tests/test_frontend/test_vista_previa_del_envio.py`) no conocían la función nueva
+  que refresca las tarjetas. La batería completa dio ROJO por una de ellas y, ya
+  corregidas, VERDE (26.148 pruebas).

@@ -33,6 +33,14 @@ def datos_recorrido(request):
     return request.getfixturevalue("recorrido")
 
 
+@pytest.fixture(autouse=True)
+def el_dia_del_informe(monkeypatch):
+    """11-11-2026: el paso 1 cuenta los días hábiles a HOY, no al día del
+    informe. Los datos inventados son del 04-11-2026: ese es «hoy» aquí, para
+    que la prueba no cambie de resultado con el calendario."""
+    monkeypatch.setattr(rf, "hoy", lambda: date(2026, 11, 4))
+
+
 def _fila(datos, numero):
     return next(f for f in rf.filas_por_radicar(datos) if f["factura"] == numero)
 
@@ -109,6 +117,9 @@ class TestLoQueVeLaPantalla:
         assert r["totales"] == {
             "facturas": 3,
             "listas": 1,
+            # 11-11-2026: lo que ya tiene paquete o marca se cuenta aparte.
+            "armadas": 0,
+            "marcadas": 0,
             "no_listas": 2,
             # 910003 no está en el DGH: sin valor.
             "valor": 300_000.0,

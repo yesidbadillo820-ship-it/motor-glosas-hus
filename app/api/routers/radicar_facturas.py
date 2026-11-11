@@ -8,6 +8,11 @@ responde. Sin rutas del disco de las fuentes ni datos de pacientes.
 Paso 2, Armar paquete: `app/services/armar_paquete.py`.
 Paso 3, Radicar: el radicador radica a mano y marca aquí lo que ya subió
 (`app/services/radicar_marcas.py`). Nada se envía.
+
+11-11-2026 (Yesid: «Sigue con todos los arreglos», los ocho de la prueba y
+error del 10-11): el paso 1 sabe lo que ya se armó o se marcó y cuenta los días
+hábiles a hoy; se puede buscar una factura y bajar la tabla a Excel; el armado
+dice de quién es y la lista se baja por entidad.
 """
 
 from __future__ import annotations
@@ -16,7 +21,7 @@ from datetime import date
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
@@ -45,6 +50,13 @@ class MesOut(BaseModel):
 class OpcionesOut(BaseModel):
     hay_informe: bool
     generado_en: Optional[str] = None
+    #: Cuántos días tiene el informe: 0 si es de hoy.
+    informe_dias: Optional[int] = None
+    #: La carpeta donde se arman los paquetes en este equipo (la de RF-10 u otra).
+    carpeta_paquetes: str = ""
+    #: Lo escogido, con el nombre de hoy de la entidad.
+    entidad: str = ""
+    mes: str = ""
     entidades: list[EntidadOut]
     meses: list[MesOut]
 
@@ -62,11 +74,20 @@ class FacturaOut(BaseModel):
     dias_desde_factura: Optional[int] = None
     codigos: str = ""
     falta_en_net22: str = ""
+    #: «lista» (falta armarla), «armada», «marcada» (radicada según el radicador) o «no_lista».
+    grupo: str = "no_lista"
+    #: La fecha de su paquete armado, si lo tiene.
+    armado: Optional[str] = None
+    marca_fecha: Optional[str] = None
+    marca_radicado: str = ""
 
 
 class TotalesOut(BaseModel):
     facturas: int
+    #: Completas, a tiempo y sin paquete: las que faltan por armar.
     listas: int
+    armadas: int = 0
+    marcadas: int = 0
     no_listas: int
     valor: float
     valor_listas: float
@@ -75,11 +96,18 @@ class TotalesOut(BaseModel):
 class RevisarOut(BaseModel):
     hay_informe: bool
     generado_en: Optional[str] = None
+    informe_dias: Optional[int] = None
     entidad: str
     mes: str
     totales: TotalesOut
     filas: list[FacturaOut]
+    #: Cuántas hay con lo que se pidió ver y buscar (salen `filas`, hasta el tope).
+    encontradas: int = 0
     recortadas: int
+
+
+_MES = r"^(|\d{4}-\d{2}|sin-mes)$"
+_VER = r"^(|LISTA|ARMADA|NO LISTA)$"
 
 
 @router.get(
@@ -87,8 +115,31 @@ class RevisarOut(BaseModel):
     response_model=OpcionesOut,
     summary="Las entidades y los meses con facturas por radicar",
 )
-def opciones(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
-    return svc.opciones(svc.leer())
+def opciones(
+    entidad: str = Query("", max_length=200),
+    mes: str = Query("", pattern=_MES),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Las cuentas son las de lo escogido: con una entidad, cada mes dice las
+    facturas de esa entidad; con un mes, cada entidad dice las de ese mes."""
+    contenido = svc.leer()
+    return svc.opciones(contenido, entidad, mes, trabajo=radicar_marcas.trabajo(db, contenido)) | {
+        "carpeta_paquetes": str(armar_paquete.carpeta_paquetes())
+    }
+
+
+def _revisado(db: Session, entidad: str, mes: str, ver: str, buscar: str, tope: Optional[int]):
+    contenido = svc.leer()
+    return svc.revisar(
+        contenido,
+        entidad,
+        mes,
+        tope,
+        ver,
+        buscar,
+        trabajo=radicar_marcas.trabajo(db, contenido, entidad),
+    )
 
 
 @router.get(
@@ -98,10 +149,36 @@ def opciones(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
 )
 def revisar(
     entidad: str = Query("", max_length=200),
-    mes: str = Query("", pattern=r"^(|\d{4}-\d{2}|sin-mes)$"),
+    mes: str = Query("", pattern=_MES),
+    ver: str = Query("", pattern=_VER),
+    buscar: str = Query("", max_length=40),
+    db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    return svc.revisar(svc.leer(), entidad, mes)
+    """Como están HOY: los días hábiles contados a hoy, y sabiendo cuáles ya
+    tienen paquete armado o marca de radicada. `ver` y `buscar` se aplican antes
+    de cortar en 3.000."""
+    return _revisado(db, entidad, mes, ver, buscar, svc.TOPE_FILAS)
+
+
+@router.get("/revisar/excel", summary="Paso 1: lo que está a la vista, en Excel y sin tope")
+def revisar_excel(
+    entidad: str = Query("", max_length=200),
+    mes: str = Query("", pattern=_MES),
+    ver: str = Query("", pattern=_VER),
+    buscar: str = Query("", max_length=40),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    revisado = _revisado(db, entidad, mes, ver, buscar, None)
+    if not revisado["hay_informe"]:
+        raise HTTPException(404, "Todavía no hay un informe de Y:: no hay nada que bajar.")
+    nombre = svc.nombre_del_excel(revisado["entidad"], revisado["mes"])
+    return Response(
+        svc.excel(revisado, ver, buscar),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
 
 
 # ── Paso 2: armar el paquete (04-11-2026, RF-10 y RF-09) ───────────────────
@@ -110,6 +187,8 @@ def revisar(
 class ArmarIn(BaseModel):
     entidad: str = Field(..., min_length=1, max_length=200)
     mes: str = Field(..., pattern=r"^(\d{4}-\d{2}|sin-mes)$")
+    #: Volver a armar también las que ya tienen paquete (Facturación corrigió algo).
+    de_nuevo: bool = False
 
 
 class ResultadoArmadoOut(BaseModel):
@@ -117,7 +196,10 @@ class ResultadoArmadoOut(BaseModel):
     mes: str
     facturas: int
     armadas: int
+    #: Ya tenían paquete, de hoy o de otro día: no se repiten.
     ya_estaban: int
+    #: Ya marcadas radicadas por el radicador: no se arman.
+    marcadas: int = 0
     revisar: int = 0
     sin_zip: int = 0
     carpeta: str
@@ -133,6 +215,8 @@ class EstadoArmadoOut(BaseModel):
     fin: Optional[str] = None
     entidad: Optional[str] = None
     mes: Optional[str] = None
+    #: Quién lo pidió (para que el que llega después sepa de quién es).
+    quien: Optional[str] = None
     resultado: Optional[ResultadoArmadoOut] = None
 
 
@@ -150,13 +234,27 @@ class PilotoOut(BaseModel):
     response_model=EstadoArmadoOut,
     summary="Paso 2: armar el paquete de las LISTAS de una entidad y un mes",
 )
-def armar(datos: ArmarIn, current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
+def armar(
+    datos: ArmarIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
     """Una carpeta por factura en la carpeta de los paquetes (RF-10). Solo lee
     Y: y net22; no envía nada. Corre en segundo plano: la pantalla pregunta
-    cómo va con /armar/estado."""
-    return armar_paquete.iniciar(
-        datos.entidad, datos.mes, current_user.email or current_user.nombre or "?"
-    )
+    cómo va con /armar/estado.
+
+    No arma la que ya tiene paquete ni la que el radicador ya marcó radicada.
+    Si ya corre el armado de otra entidad, contesta 409 y dice de quién es."""
+    try:
+        return armar_paquete.iniciar(
+            datos.entidad,
+            datos.mes,
+            current_user.nombre or current_user.email or "?",
+            radicar_marcas.marcadas(db, svc.leer(), datos.entidad, datos.mes),
+            datos.de_nuevo,
+        )
+    except armar_paquete.Ocupado as e:
+        raise HTTPException(409, str(e)) from e
 
 
 @router.get("/armar/estado", response_model=EstadoArmadoOut, summary="Cómo va el armado")
@@ -164,11 +262,21 @@ def armar_estado(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
     return armar_paquete.estado_actual()
 
 
-@router.get("/armar/lista", summary="La lista para el radicador del último armado (Excel)")
-def armar_lista(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
-    ruta = armar_paquete.ultima_lista()
+@router.get("/armar/lista", summary="La lista para el radicador más nueva de una entidad (Excel)")
+def armar_lista(
+    entidad: str = Query(..., min_length=1, max_length=200),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Se lee de la carpeta de la entidad, no de «el último armado» del motor:
+    así no baja la de otra entidad ni se pierde cuando el motor se reinicia."""
+    contenido = svc.leer()
+    ruta = armar_paquete.lista_de(
+        svc.nombre_unico(entidad, contenido), alias=(contenido or {}).get("alias")
+    )
     if ruta is None:
-        raise HTTPException(404, "Todavía no se ha armado ningún paquete en esta sesión del motor.")
+        raise HTTPException(
+            404, f"Todavía no hay una lista de {entidad}: arme su paquete en el paso 2."
+        )
     return FileResponse(
         str(ruta),
         filename=ruta.name,
@@ -229,6 +337,11 @@ class PaqueteOut(BaseModel):
     informe: InformeFacturaOut
 
 
+class ListaOut(BaseModel):
+    nombre: str
+    fecha: str
+
+
 class TotalesRadicarOut(BaseModel):
     paquetes: int
     por_radicar: int
@@ -245,6 +358,9 @@ class RadicarOut(BaseModel):
     hay_informe: bool
     informe_generado_en: Optional[str] = None
     informe_confirma: bool
+    informe_dias: Optional[int] = None
+    #: La lista para el radicador más nueva de la entidad, si ya se armó algo.
+    lista: Optional[ListaOut] = None
     totales: TotalesRadicarOut
     filas: list[PaqueteOut]
     recortadas: int

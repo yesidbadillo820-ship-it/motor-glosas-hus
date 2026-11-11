@@ -759,7 +759,10 @@
   //     AUDITOR_TABS_PERMITIDAS de static/index.html, y una prueba vigila que
   //     coincidan;
   //   · sin marca: todos menos el gestor;
-  //   · `enExpediente`: coordinación las abre desde «Expediente» (PN-16).
+  //   · `enExpediente`: coordinación las abre desde «Expediente» (PN-16);
+  //   · `sinConsulta`: una pantalla de trabajo, que el rol de consulta no puede
+  //     usar. 11-11-2026 (RF-14): a consulta le salía «Radicar facturas nuevas»
+  //     en el menú y adentro, «No se pudo cargar».
   // `propia`: es pantalla de esta página y no va al marco de la de siempre.
   // `href`: se abre en su página (solo la pre-auditoría, PN-13).
   // `prueba`: lleva la etiqueta «En prueba» (está hecha, pero no se ha probado
@@ -790,7 +793,7 @@
     { id: 'plazos', g: 'cerrar', t: 'Radicación y plazos', ico: 'reloj', todos: true, propia: true },
     { id: 'preauditoria', g: 'facturas', t: 'Pre-auditoría', ico: 'preauditoria', todos: true, propia: true, href: '/preauditoria' },
     // Antes «Radicar facturas» (RF-10): las facturas nuevas, los servicios.
-    { id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas', ico: 'enviar', todos: true, propia: true, prueba: true },
+    { id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas', ico: 'enviar', todos: true, sinConsulta: true, propia: true, prueba: true },
     { id: 'validador', g: 'facturas', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true, prueba: true },
     { id: 'validador-adres', g: 'facturas', t: 'Validador ADRES', ico: 'insignia', gestor: true, prueba: true },
     { id: 'consulta-normativa', g: 'consultar', t: 'Normatividad (Res. 2284)', ico: 'normas', todos: true, prueba: true },
@@ -832,6 +835,7 @@
     if (h.quien === 'coord') return coord;
     if (h.enExpediente && coord) return false;
     if (sesion.rol === 'AUDITOR') return !!(h.gestor || h.todos);
+    if (h.sinConsulta && sesion.rol === 'VIEWER') return false;
     return true;
   }
   V2.veLaHerramienta = veLaHerramienta;
