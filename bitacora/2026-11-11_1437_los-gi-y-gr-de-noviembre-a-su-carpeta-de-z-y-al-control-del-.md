@@ -215,6 +215,32 @@ puede ver desde el chat:
 Desde el chat no se ve DGH ni el correo: no se sabe si la objeción 196379 ya
 tiene trámite de respuesta.
 
+**La carpeta del GI-33-5679 de MUTUAL (11-11, tarde).** Yesid pidió: «necesito
+sacar la carpeta de mutual del GI-5679 para subirlo a la carpeta de los GI».
+Los archivos están en su PC, así que se le entregó `armar_gi_5679.py` (en el
+chat, no en el repositorio):
+- arma `D:\USUARIO CARTERA\Documents\GI-33-5679-2026\` con el oficio (el Word
+  y el PDF que están sueltos en Descargas) y, en SOPORTES, el trámite de
+  objeción de DGH de cada una de las seis facturas, con el nombre corto
+  (`HUS554729.pdf`). El trámite es el mismo PDF que se le da al robot de MUTUAL
+  en «Carpeta con los PDF de soporte» (`docs/CONTEXTO_MUTUAL_SER.md`);
+- si el trámite de una factura está en varias carpetas, toma el de la carpeta
+  que trae más de las seis; si no hay cómo saber, no escoge;
+- no reemplaza nada, no toca los archivos de donde copia y no sube nada a Z:.
+  La subida se hace después con `dejar_gi_noviembre_v3.py --copiar --solo
+  GI-33-5679-2026`;
+- deja `ARMADO GI-33-5679.txt`, que dice además cómo firman los oficios en Word
+  del 03-11 y cómo guardó MUTUAL SER el otro gestor en octubre (solo lee Z:).
+
+Se probó con carpetas de ensayo, en cinco situaciones, y de punta a punta con
+la subida: la carpeta llega a `11. NOVIEMBRE\MUTUAL SER\RESPUESTA GLOSA
+INICIAL\GI-33-5679-2026`. No ha corrido en el PC real.
+
+Lo que sigue sin resolver del oficio: el Word de Descargas (06-11) tiene entre
+corchetes el NIT, el destino, el nombre y el cargo de quien firma. La evidencia
+del envío en el portal no va en la carpeta; en el PC solo se vio la de la
+572544.
+
 **Para la segunda parte** quedó listo, en el chat, el llenador del control. Se
 probó sobre el `11_NOVIEMBRE.xlsx` real con un mapa de prueba: de 30.228 celdas
 cambian solo las pedidas. Sigue DS-21: no toca el original, deja `_GI.xlsx` y
@@ -226,9 +252,9 @@ ni medio de notificación sin evidencia (G-48).
 - El GI-33-5678: completar el oficio (nombre y cargo de quien firma) y
   copiarlo con `--copiar --solo GI-33-5678-2026`; o copiarlo como está, con
   `--con-corchetes`. Lo decide Yesid.
-- El GI-33-5679 de MUTUAL: sigue en borrador y sin carpeta. Cuando esté, va en
-  `D:\USUARIO CARTERA\Documents\GI-33-5679-2026\` y el programa crea
-  `MUTUAL SER\RESPUESTA GLOSA INICIAL` en noviembre, como en octubre.
+- El GI-33-5679 de MUTUAL: que Yesid corra `armar_gi_5679.py` y pegue lo que
+  salga. Después se sube a Z: con la versión 3; el oficio sigue con cuatro
+  datos entre corchetes.
 - En el control de Z:: que Yesid revise las fechas de notificación de los tres
   bloques, ponga el medio que falta y mire los seis renglones de MUTUAL de
   Karen Ortiz que quedaron con «PLATAFORMA».
