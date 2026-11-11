@@ -297,6 +297,9 @@ un validador completo del RIPS.
   siempre por carpeta.
 
 **Cómo se comprobó:**
+- **La batería completa del motor quedó VERDE:** 26.680 pruebas pasaron y 55 se
+  saltaron, en 11 min 45 s, ya con lo último de la base adentro. Va en el **PR
+  #1131**, en borrador.
 - **143 pruebas nuevas.** Para comprobar que vigilan algo, se deshizo un arreglo a
   la vez en una copia (16 arreglos): las 16 veces falló la prueba que le toca.
 - **En vivo, en la copia de prueba, con los mismos archivos ficticios de la
