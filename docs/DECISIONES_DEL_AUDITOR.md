@@ -6393,6 +6393,47 @@ Claude; nada está aprobado.
      entrega a la IA. ¿Se corrige en las normas del motor? Cambia lo que
      recibe la IA: va en un cambio aparte, con la batería. *Mientras tanto:*
      como está.
+- **P-190 · «7 · Informes»: siete decisiones.** Salieron en la prueba en vivo
+  del 11-11 (`bitacora/2026-11-11_1309_prueba-y-error-de-informes.md`), con
+  datos ficticios. Lo de cada una *lo propuso Claude*. **No se tocó nada:** es
+  la evaluación. *(11-11-2026 · prueba y error del menú · decide Yesid)*
+  1. **¿Se apaga «Export ERP», del Tablero?** Baja asientos contables (cuentas
+     138505 y 419500) que ponen como recuperado todo lo glosado que no se ha
+     aceptado, también lo pendiente. En la prueba llevó a «recuperación»
+     $ 2.158.237.151 cuando lo recuperado eran $ 950.000.000. No hay registro
+     de quién dio esas cuentas, y dice ser para «SIIGO/Hélisa». *Propuesta:*
+     apagarlo hasta que Contabilidad diga si lo quiere y cómo. *Mientras
+     tanto:* el botón sigue (PN-04); ese archivo no se le carga a nadie.
+  2. **¿Se apaga «Auto-balancear», del Mando?** En una copia aparte movió 100
+     glosas: 94 ya tenían gestor, 12 quedaron en cuentas de administración y
+     de coordinación, y a todas les cambió el nombre del gestor por un correo.
+     *Propuesta:* apagarlo ya; si se quiere, rehacerlo para que tome solo las
+     que no tienen gestor y reparta solo entre gestores. *Mientras tanto:* el
+     botón sigue (PN-04); no usarlo.
+  3. **¿«Recuperado» es lo que la entidad levantó, en todas las pantallas?**
+     Gestión ya cuenta así. El Tablero y el informe ejecutivo cuentan glosado
+     menos aceptado, y por eso dicen «Tasa de éxito 100 %» con glosas que nadie
+     ha contestado. *Propuesta:* una sola cuenta, la de Gestión, y el informe
+     ejecutivo rehecho sobre esas cifras. *Mientras tanto:* las cifras que
+     valen son las de Gestión.
+  4. **¿Las glosas anuladas cuentan como glosado?** Hoy sí, en las tres
+     pantallas. *Propuesta:* que vayan aparte, con su número. *Mientras
+     tanto:* cuentan.
+  5. **¿Quién puede sacar el informe ejecutivo, y con qué membrete?** Hoy lo
+     saca cualquier rol, también el gestor y el de solo consulta, y trae todo
+     el hospital. Sale con el encabezado del hospital y el correo de quien lo
+     sacó. *Mientras tanto:* como está.
+  6. **¿El Tablero se queda, corregido, o sale del menú?** Lo que tiene de
+     propio son la efectividad por entidad y código y la plata por mes; lo
+     demás ya está en Gestión, en Inicio y en Vencimientos. *Mientras tanto:*
+     se queda.
+  7. **¿El uso de la IA se queda en el Mando y en el Tablero, o pasa a
+     Diagnóstico?** Son los costos por gestor y las «Métricas de IA», en
+     dólares y en términos técnicos. *Mientras tanto:* como están.
+
+  *Lo que no se pregunta, porque ya está decidido:* que el Mando cuente las
+  vencidas y las críticas con la regla única de Vencimientos (PN-22, PN-23 y
+  PN-24). Hoy usa otra: «Crit. 48h», en horas, y solo tres estados.
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
