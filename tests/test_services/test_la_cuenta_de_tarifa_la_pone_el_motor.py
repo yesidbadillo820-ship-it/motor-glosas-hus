@@ -362,7 +362,22 @@ class _SinExpediente:
         return {}
 
 
-async def _motor(monkeypatch, glosa: str, eps: str, escrito: str, info_tarifa=None, few_shots=None):
+async def _motor(
+    monkeypatch,
+    glosa: str,
+    eps: str,
+    escrito: str,
+    info_tarifa=None,
+    few_shots=None,
+    fecha_del_rips="2026-09-15",
+):
+    """El motor completo, con la IA de mentira.
+
+    11-11-2026: la fecha del servicio va en el RIPS del expediente
+    (`fecha_del_rips`), que es de donde sale (P-45, Yesid, 28-10-2026: la de
+    radicación no vale como fecha del servicio). Con `None` solo queda la de
+    radicación del formulario.
+    """
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
     import app.services.glosa_service as gs
@@ -374,7 +389,9 @@ async def _motor(monkeypatch, glosa: str, eps: str, escrito: str, info_tarifa=No
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    from tests.test_services.rips_de_prueba import rips_de
+
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips_de(fecha_del_rips))
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     recibido: list[str] = []
 

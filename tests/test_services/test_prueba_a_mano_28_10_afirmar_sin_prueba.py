@@ -307,7 +307,10 @@ class TestCaso6SinLaFechaDelServicio:
         assert "EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO" in r.dictamen
         # El recuadro dice qué frase y qué hacer.
         assert "EL VALOR PACTADO EN EL CONTRATO S-13-1-03-1-04958 ES $254.500" in r.dictamen
-        assert "escriba la fecha del servicio en el formulario" in r.dictamen
+        # 11-11-2026: el formulario no tiene casilla para la fecha del servicio
+        # (sale del RIPS; P-45), así que el recuadro ya no manda a escribirla ahí.
+        assert "escriba la fecha del servicio en el formulario" not in r.dictamen
+        assert "revise que el RIPS de la factura esté en el expediente" in r.dictamen
 
     def test_con_el_segundo_intento_limpio_no_queda_no_listo_por_esto(self, monkeypatch):
         r, recibido = _motor(

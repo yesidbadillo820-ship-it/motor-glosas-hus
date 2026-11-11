@@ -125,3 +125,21 @@ Para eso cada caso trae «lo_que_debe_salir». Con 500 casos no se califican tod
 
   Hay que volver a correrla completa. Está en
   `bitacora/2026-11-10_1715_tanda-2-de-la-bateria-masiva-a-medias-y-sus-arreglos.md`.
+- **Tanda 2 completa (M101 a M200, 11-11-2026, código a4afc97e): 100 análisis en 33
+  minutos.** Ninguno vacío. Doce chequeos en falla en 10 casos (en la tanda 1 fueron 35
+  en 26) y 8 escritos NO LISTO, de los cuales cinco eran falsas alarmas del motor. Lo
+  que quedó arreglado:
+  - el motor se frenaba a sí mismo en las glosas de tarifa: su párrafo afirmaba el
+    contrato vigente con la fecha de radicación y su propio freno lo dejaba NO LISTO
+    (P-185);
+  - la definición legal de la historia clínica se tomaba por una afirmación sobre el
+    paciente;
+  - «[DELAY]», del nombre oficial del servicio, se tomaba por casilla sin llenar;
+  - el freno de cantidades no veía dos formas de negar, y al escrito sin la fórmula
+    nadie se la pedía (P-186);
+  - el escrito callaba el $ 0 aunque la IA recibió el dato (P-183);
+  - tres frases que el motor le inducía a la IA: «CUPS alternativo», «código de otro
+    sistema» y «la entidad pagadora afiliado».
+
+  Está en
+  `bitacora/2026-11-11_0935_tanda-2-completa-de-la-bateria-masiva-y-sus-arreglos.md`.

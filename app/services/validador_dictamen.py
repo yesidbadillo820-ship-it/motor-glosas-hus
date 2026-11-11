@@ -304,6 +304,13 @@ def check_placeholders(texto: str) -> dict:
     peso = 7
     # Detectar [ALGO] que no sea parte de cita legal común
     placeholders = re.findall(r"\[[A-Z_]{3,}\]", texto)
+    # 11-11-2026 (batería masiva, tanda 2, M150): el corchete del nombre oficial de
+    # un servicio («… COLGAJO [DELAY]», «… DE MEMBRANA [ECMO]») no es un placeholder.
+    if placeholders:
+        from app.utils.marcas_sin_llenar import marcas_sin_llenar
+
+        _reales = set(marcas_sin_llenar(texto))
+        placeholders = [p for p in placeholders if p in _reales]
     dollar_ph = re.findall(r"\$\s*\[[A-Z_]+\]", texto)
     todos = placeholders + dollar_ph
     aprobado = len(todos) == 0
