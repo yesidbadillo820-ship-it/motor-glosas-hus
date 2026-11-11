@@ -153,14 +153,17 @@ def test_el_resultado_de_la_carga_queda_a_la_vista():
             "var document={getElementById:function(i){ return el[i]; }};",
             "async function api(){ return %s; }" % json.dumps(respuesta),
             "async function cargarOficios(){} async function cargarConsolidado(){}",
+            # Desde el 10-11-2026 la carga también pide refrescar las tarjetas de arriba.
+            "var arriba=0; function refrescarArriba(){ arriba++; }",
             # Como la de verdad: vuelve a pintar la ventana, con un env-msg nuevo.
             "async function abrirOficio(){ el['env-msg']={innerHTML:''}; }",
             _fuente_de("commitEnvio"),
-            "commitEnvio(1).then(function(){ console.log(JSON.stringify(el['env-msg'].innerHTML)); });",
+            "commitEnvio(1).then(function(){ console.log(JSON.stringify([el['env-msg'].innerHTML, arriba])); });",
         ]
     )
-    salida = _correr(guion)
+    salida, arriba = _correr(guion)
     assert "Cargado" in salida and "ya lleva 3 devoluciones" in salida
+    assert arriba == 1, "la carga del envío debe pedir una vez que se refresquen las tarjetas"
 
 
 def test_quitar_una_factura_dice_el_estado_en_que_queda():
@@ -176,10 +179,15 @@ def test_quitar_una_factura_dice_el_estado_en_que_queda():
             "function confirm(){ return true; } function alert(t){ avisos.push(t); }",
             "async function api(){ return %s; }" % json.dumps(respuesta),
             "async function cargarOficios(){} async function cargarConsolidado(){}",
+            "function refrescarArriba(){}",
             "async function abrirOficio(){}",
             _fuente_de("quitarFactura"),
-            "quitarFactura(1, 2, 'HUS1').then(function(){ console.log(JSON.stringify(avisos[0])); });",
+            "quitarFactura(1, 2, 'HUS1').then(function(){ console.log(JSON.stringify(avisos)); });",
         ]
     )
-    salida = _correr(guion)
+    avisos = _correr(guion)
+    # Un solo aviso: si a la función le faltara algo, el `catch` sacaría un
+    # segundo aviso con el error y esta prueba no lo vería (pasó el 10-11-2026).
+    assert len(avisos) == 1, avisos
+    salida = avisos[0]
     assert "radicada tras subsanar" in salida and "devuelto" not in salida
