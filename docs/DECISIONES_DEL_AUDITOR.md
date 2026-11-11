@@ -6693,6 +6693,40 @@ Claude; nada está aprobado.
   *Mientras tanto:* como está. Para saber cuánto de esto pasa en el PC, la
   nota trae un comando que solo lee y muestra cuentas, sin nombres ni
   correos. *(11-11-2026 · prueba y error de «Configuración» · decide Yesid)*
+- **P-196 · «Analizar glosa»: lo que hay que decidir.** Salió de la prueba
+  a fondo de la pantalla, en la copia con datos ficticios y sin IA
+  (`bitacora/2026-11-11_1734_prueba-y-error-de-analizar-glosa-a-fondo.md`,
+  quince puntos). Todo lo de abajo *lo propuso Claude*; no se cambió nada.
+  1. **«⚡ Preparar el día».** Contesta en bloque las ratificadas y las
+     extemporáneas con una regla que no es la de «Analizar»: cuenta los
+     días sin festivos cuando la glosa no trae los de la hoja de Cartera
+     (contestó como extemporánea una de 19 días hábiles), pone RE9501 y no
+     RE9502 (CO-04), no muestra las fechas, contesta glosas ya cerradas y
+     no deja rastro (333 glosas cambiadas en la copia y ningún renglón en
+     el registro de actividad). *Se propone:* apagarlo mientras se corrige.
+     *Lo que decide Yesid:* si se apaga, y qué se hace con lo que ya haya
+     contestado en el PC (la nota trae el comando para contarlo).
+  2. **¿Cuándo cuenta una glosa como contestada?** Hoy, apenas se analiza:
+     queda RESPONDIDA aunque falte un soporte y aunque nadie pulse «Marcar
+     respondida».
+  3. **De quién es la glosa que un gestor analiza a mano.** Hoy queda sin
+     gestor: no le sale en «Mis glosas» ni le cuenta en Gestión. *Se
+     propone:* que quede a nombre de quien la analizó.
+  4. **«Copiar texto» se lleva los avisos internos** («NO RADICAR
+     TODAVÍA», «por dónde la tumbaría la entidad»). *Se propone:* que
+     copie solo el escrito. *Lo que decide Yesid:* si el PDF que se baja de
+     la bandeja, que lleva la nota «Verificar antes de radicar ante la
+     EPS», se le manda a la entidad.
+  5. **Quién aprueba una plantilla «Gold».** Hoy la guarda cualquier
+     gestor, de cualquier escrito, y queda con plata recuperada que nadie
+     recuperó. *Se propone:* coordinación.
+  6. **¿Se quita «Pegar el correo de la entidad»?** Deja el texto sin el
+     valor; pegar el correo en la caja funciona mejor.
+  7. **La prueba con IA** de 3 glosas reales en el PC, grabadas con
+     `tools/grabar_caso_real.py --salida` (viene del 10-11). Cuesta 3
+     análisis; cuánto es cada uno lo dice el comando de la nota.
+  *Mientras tanto:* como está. *(11-11-2026 · prueba y error de «Analizar
+  glosa» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
