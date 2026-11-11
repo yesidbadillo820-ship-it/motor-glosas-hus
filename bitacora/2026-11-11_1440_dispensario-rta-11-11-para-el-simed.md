@@ -91,9 +91,34 @@ mismo comando.
   DGH, como el 10-11. Se le pidió el detalle del reporte y los pantallazos
   `objetado_no_cuadra`, para armar su Excel «según SIMED».
 
+**Tercera pasada y las que no cuadran (11-11, 15:34 a 15:37).**
+- Con los 3 PDF devueltos, la HUS0000567742 y la HUS0000568592 salieron.
+- La HUS0000567603 se sumó a las que no cuadran.
+- Con los pantallazos del robot se leyó la grilla del SIMED de las 6. Las
+  sumas cuadran al peso con el DGH:
+
+| Factura | DGH | SIMED |
+|---|---|---|
+| HUS0000567603 | #1 $53.688 y #2 $52.056 | 4 × $13.422 y 2 × $26.028 |
+| HUS0000567759 | #1 $3.400 | 2 × $1.700 |
+| HUS0000568589 | #3 $250.811 y #4 $34.211 (hemocultivos, mismo texto) | #3 y #4 de $142.511 cada una |
+| HUS0000569771 | igual que la 568589 | igual |
+| HUS0000569605 | #7 $507.420 (PIN 1,0 MM) | #7 $170.280 y #9 $337.140; la #8 sigue igual |
+| HUS0000569782 | #1 $426.481 y #2 $1.705.924 (acepta $1.279.443), las dos CL | **una sola** de $2.132.405 |
+
+- Para las 5 primeras se armó `RESPUESTAS_DISPENSARIO_RTA_11112026_SEGUN_SIMED.xlsx`
+  (27 filas, con CONTROL). Cada objeción del SIMED lleva el texto de la del
+  DGH de la que sale su valor, como el 10-11 con la 563749 y la 567110 (lo
+  propuso Claude; ese día salió OK).
+- **La HUS0000569782 no va en ese Excel.** Juntar los dos textos de auditoría
+  médica en una sola respuesta lo decide Yesid. Quedó la propuesta en la hoja
+  «PARA DECIDIR HUS569782». Además, sin nota crédito no se puede enviar.
+
 #### PENDIENTE
 
-- Las 5 OBJECION_NO_CUADRA: su Excel según el SIMED.
+- Correr las 5 «según SIMED»: piloto con la HUS0000567759 y después
+  `--todas` con ese Excel.
+- HUS0000569782: que Yesid decida el texto único, y que exista su nota.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
 - El resultado de la subida masiva y de la segunda pasada (DS-16).
