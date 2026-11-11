@@ -136,10 +136,31 @@ DGH. Es para esta factura, no una regla general.
 - Como todavía no hay nota crédito, el robot la contesta y la deja en
   FALTA_NC. La nota se carga cuando exista, con `--pantalla rta-glosa`.
 
+**La HUS0000569782 contestada y su nota (11-11, 16:26).**
+- El robot contestó la objeción con $1.279.443 aceptados y quedó en FALTA_NC,
+  como se esperaba: «El valor reportado por el CUV ante el Ministerio de
+  Salud 0.00, no corresponde al valor aceptado 1279443.00». Una segunda
+  corrida dio SIN_PENDIENTES, porque ya estaba contestada. No pasó nada.
+- Yesid subió el PDF del CRRP `HUS569782 - NC277163.pdf`. Dice:
+  - NOTA Crédito N° 277163, que es el número interno;
+  - **Nota Electrónica 337493**, la real (DS-25);
+  - factura HUS0000569782, por $1.279.443, del 11-11-2026;
+  - «SE REALIZA NC SEGÚN TRAMITE DE OBJECION 196202 DE 05/11/2026».
+
+  Cuadra con lo aceptado.
+- Se le dieron los comandos, cada uno con su control:
+  - buscar la carpeta NCDGH337493 en 202611 y 202610 del share;
+  - ver su factura, valor y CUV;
+  - armar `NOTAS\NCDGH337493\` con los nombres NCDGH (DS-23, 10-11), con el
+    PDF del CRRP y, si no lo halla, el del share. Solo la arma si el CUV
+    está OK, la factura es la HUS569782 y el valor es $1.279.443;
+  - cargarla con `--pantalla rta-glosa`.
+
 #### PENDIENTE
 
 - Confirmar con los pantallazos que van 34 de 35.
-- La nota crédito de la HUS0000569782 ($1.279.443): pedirla y cargarla.
+- El cargue de la nota NCDGH337493. Si el share todavía no la tiene,
+  esperar a que Facturación la valide.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
 - El resultado de la subida masiva y de la segunda pasada (DS-16).
