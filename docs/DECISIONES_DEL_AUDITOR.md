@@ -6538,30 +6538,58 @@ Claude; nada está aprobado.
   robots al subir y que el botón quede para lo que se radica a mano.
   *Mientras tanto:* la cifra «a tiempo» sale vacía en el PC; no se inventa.
   *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
-- **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC: ¿se
-  devuelven esas 100 glosas?** Yesid corrió en el PC, el 11-11-2026, la
-  consulta de solo lectura que le entregó Claude. Lo que mostró:
+- **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC: no hay
+  nada que devolver; quedan 12 glosas en cuentas que no son de gestores.**
+  Yesid corrió en el PC, el 11-11-2026, las dos consultas de solo lectura
+  que le entregó Claude. Lo que mostraron:
   - fue **un solo clic**, de una cuenta de administración, el 28-09-2026
     a las 8:30 a. m. de Colombia (el motor lo guarda en hora universal:
     13:30:48);
-  - movió **100 glosas, y las 100 ya tenían gestor**. A todas les cambió
-    el gestor: ninguna quedó con quien la tenía;
-  - **88 quedaron en 23 gestores, 8 en 2 cuentas de administración y 4
-    en un correo que hoy no tiene cuenta;**
-  - hoy **las 100 siguen como las dejó el clic** (nadie las movió
-    después), **las 100 están respondidas**, y en las 100 el nombre del
-    gestor es un correo.
+  - las 100 glosas son **de una sola entidad** y se habían cargado
+    juntas, de una sola vez, el 17-09-2026 a las 10:19 a. m.;
+  - antes del clic **las 100 estaban a nombre de una sola cuenta, de
+    administración**. El clic las repartió: **88 en 23 gestores, 8 en 2
+    cuentas de administración y 4 en un correo que hoy no tiene cuenta;**
+  - **nadie las ha trabajado a mano**, ni antes ni después del clic: no
+    tienen ningún movimiento de personas, y el motor no guarda la fecha
+    del escrito de ninguna. Hoy las 100 están respondidas y siguen como
+    las dejó el clic;
+  - en las 100, donde va el nombre del gestor quedó un correo.
 
-  *La pregunta:* ¿se devuelve cada una a quien la tenía antes? El
-  registro de actividad guarda el correo anterior de las 100. *Lo propuso
-  Claude:* sí, pero primero saber si se contestaron antes o después del
-  clic: si las contestó quien las recibió, devolverlas le quitaría ese
-  trabajo. Eso lo dice una segunda consulta de solo lectura, entregada el
-  11-11. El nombre que tenía cada glosa antes no se guardó: al
-  devolverlas iría el nombre de la cuenta de ese correo. *Mientras
-  tanto:* no se toca ninguna. En «Por gestor» esas 100 le cuentan a quien
-  las recibió por el clic. *(11-11-2026 · arreglos de «7 · Informes» ·
-  decide Yesid)*
+  **No era lo que se temía.** El clic no le quitó glosas a gestores que
+  las estuvieran trabajando: repartió un lote que estaba entero en una
+  cuenta de administración. Devolverlas sería volver a ponerlas en esa
+  cuenta. *Lo propuso Claude:* no devolver ninguna. (Con la primera
+  consulta había propuesto devolverlas; la segunda lo corrigió.) *Lo que
+  no se sabe:* si las contestó el motor solo al cargarlas o si ya venían
+  contestadas en el archivo; para esto no cambia nada. *Lo que queda por
+  decidir:*
+  1. **¿A qué gestor van las 12 que no quedaron en gestores** (8 en dos
+     cuentas de administración y 4 en un correo sin cuenta)? En «Por
+     gestor» le cuentan a esas cuentas. Se cambian en el Historial, con
+     «Asignar a…», o las cambia Claude, con una glosa de prueba primero.
+  2. **¿Se corrige el nombre del gestor en las 100?** Quedó un correo
+     donde va el nombre. En Informes no se nota en las que tienen cuenta,
+     porque allá la persona se busca por el correo; sale en lo que muestra
+     ese campo tal cual.
+
+  *Mientras tanto:* no se toca ninguna. *(11-11-2026 · arreglos de «7 ·
+  Informes» · decide Yesid)*
+- **P-194 · El contestado automático no guarda la fecha del escrito.**
+  Cuando el motor contesta una glosa solo (en lote, al importar), deja el
+  escrito y el estado RESPONDIDA, pero no anota cuándo lo generó ni deja
+  un movimiento por glosa en el registro de actividad
+  (`app/services/auto_responder_service.py`). Salió al revisar P-193: en
+  el PC, 100 glosas respondidas, ninguna con fecha de escrito ni
+  movimientos. Sin esa fecha, lo de Inicio que va por la fecha del escrito
+  (las normas más citadas y el caso del mes) no las ve, y el aviso de
+  «escrito desactualizado» solo las revisa por el texto. *Lo propuso
+  Claude:* que el contestado automático anote la fecha. *Por qué se
+  pregunta:* cambia lo que muestran Inicio y esos avisos, y al volver a
+  importar una hoja el motor usa esa fecha para saber si una glosa ya se
+  tocó: hay que hacerlo con cuidado y con la batería completa. Las que ya
+  están contestadas se quedan sin fecha: no se inventa. *Mientras tanto:*
+  como está. *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

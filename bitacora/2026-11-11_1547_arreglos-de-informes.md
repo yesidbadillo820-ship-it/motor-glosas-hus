@@ -224,6 +224,32 @@ q("9. de esas 100: entidades distintas:", f"select count(distinct h.eps) from {M
 '@ | .\venv\Scripts\python.exe -
 ```
 
+**Lo que mostró la segunda consulta** (Yesid la corrió el mismo 11-11):
+- las 100 glosas son **de una sola entidad** y se habían cargado juntas, de una sola
+  vez, el 17-09-2026 a las 10:19 a. m.;
+- antes del clic **las 100 estaban a nombre de una sola cuenta, de administración**;
+- **nadie las ha trabajado a mano**, ni antes ni después del clic: no tienen ningún
+  movimiento de personas, y el motor no guarda la fecha del escrito de ninguna.
+
+**No era lo que se temía.** El clic no le quitó glosas a gestores que las estuvieran
+trabajando: repartió un lote que estaba entero en una cuenta de administración.
+Devolverlas sería volver a ponerlas en esa cuenta. Con la primera consulta Claude
+había propuesto devolverlas; la segunda lo corrigió: **no se devuelve ninguna.**
+
+Lo que sí quedó mal de ese clic:
+- **12 glosas no quedaron en gestores:** 8 en dos cuentas de administración y 4 en un
+  correo que hoy no tiene cuenta. En «Por gestor» le cuentan a esas cuentas;
+- en las 100, donde va el nombre del gestor quedó un correo.
+
+Lo que no se sabe: si las contestó el motor solo al cargarlas o si ya venían
+contestadas en el archivo. Para esta decisión no cambia nada.
+
+**De paso salió otro defecto** (P-194): cuando el motor contesta una glosa solo, no
+anota la fecha en que generó el escrito ni deja un movimiento por glosa. Por eso esas
+100 no tienen fecha. No se tocó: arreglarlo cambia lo que muestran Inicio y los
+avisos de «escrito desactualizado», y toca la parte que decide, al volver a importar
+una hoja, si una glosa ya se trabajó.
+
 #### PENDIENTE
 
 - **Que Yesid confirme lo que se hizo por recomendación de Claude** (PN-31) y decida lo
@@ -232,9 +258,11 @@ q("9. de esas 100: entidades distintas:", f"select count(distinct h.eps) from {M
   menú, si el uso de la IA pasa a Diagnóstico y si el Formato DGH lleva 25 o 26
   columnas.
 - **P-192:** de dónde debe salir la fecha de radicado de una respuesta.
-- **P-193:** el primer comando ya se corrió (está arriba lo que mostró). Falta correr
-  la segunda consulta y que Yesid decida si esas 100 glosas se devuelven a quien las
-  tenía. No se toca ninguna sin su orden.
+- **P-193:** las dos consultas ya se corrieron (arriba está lo que mostraron). No se
+  devuelve ninguna glosa. Falta que Yesid diga a qué gestor van las 12 que no
+  quedaron en gestores y si se corrige el nombre en las 100. No se toca ninguna sin
+  su orden.
+- **P-194:** si el contestado automático debe anotar la fecha del escrito.
 - **La prueba real en el PC:** el PR #1135 ya está fusionado. Falta actualizar el
   motor, abrir Gestión, el Mando y el Tablero, y comparar las cifras de noviembre.
 - **P-191** (importar recepción sin correo) sigue esperando sus tres respuestas.
