@@ -297,14 +297,14 @@ def test_sin_acceso_al_share_lo_dice(tmp_path):
 def test_la_ruta_contesta_y_guarda_unos_minutos(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from app.api.deps import get_auditor_o_superior
+    from app.api.deps import get_usuario_actual
     from app.main import app
     from app.models.db import UsuarioRecord
 
     raiz = _arbol(tmp_path, {"FOMAG/CONTRATO FOMAG.pdf": 2025})
     monkeypatch.setenv("CONTRATOS_SHARE_ROOT", str(raiz))
     cs.olvidar_lo_leido()
-    app.dependency_overrides[get_auditor_o_superior] = lambda: UsuarioRecord(
+    app.dependency_overrides[get_usuario_actual] = lambda: UsuarioRecord(
         id=1, email="a@hus.gov.co", rol="COORDINADOR", activo=1
     )
     try:
@@ -318,6 +318,36 @@ def test_la_ruta_contesta_y_guarda_unos_minutos(tmp_path, monkeypatch):
         assert _de(cliente.get("/contratos/share?volver_a_leer=true").json(), "FOMAG")["total"] == 2
     finally:
         app.dependency_overrides.clear()
+
+
+def test_el_de_solo_consulta_la_lee_pero_no_manda_a_recorrer_el_servidor(tmp_path, monkeypatch):
+    """11-11-2026 (prueba y error de «Contratos y tarifas»). Al usuario de solo
+    consulta la pantalla le abría con un aviso rojo («Se requiere rol AUDITOR o
+    superior»). Leer la tarjeta es solo leer; lo que no puede es mandar a
+    recorrer otra vez el servidor de archivos."""
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_usuario_actual
+    from app.main import app
+    from app.models.db import UsuarioRecord
+
+    raiz = _arbol(tmp_path, {"FOMAG/CONTRATO FOMAG.pdf": 2025})
+    monkeypatch.setenv("CONTRATOS_SHARE_ROOT", str(raiz))
+    cs.olvidar_lo_leido()
+    app.dependency_overrides[get_usuario_actual] = lambda: UsuarioRecord(
+        id=9, email="consulta@hus.gov.co", rol="VIEWER", activo=1
+    )
+    try:
+        cliente = TestClient(app)
+        r = cliente.get("/contratos/share")
+        assert r.status_code == 200, r.text
+        assert _de(r.json(), "FOMAG")["total"] == 1
+        _arbol(tmp_path, {"FOMAG/TARIFAS FOMAG.xlsx": 2026})
+        # Aunque lo pida, para él no se vuelve a leer: sigue viendo lo guardado.
+        assert _de(cliente.get("/contratos/share?volver_a_leer=true").json(), "FOMAG")["total"] == 1
+    finally:
+        app.dependency_overrides.clear()
+        cs.olvidar_lo_leido()
 
 
 @pytest.fixture

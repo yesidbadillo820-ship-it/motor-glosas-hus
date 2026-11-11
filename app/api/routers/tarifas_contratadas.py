@@ -15,7 +15,7 @@ import io
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_coordinador_o_admin, get_usuario_actual
@@ -88,10 +88,17 @@ def listar_tarifas(
     cups: Optional[str] = Query(None, description="Filtrar por código CUPS exacto"),
     solo_activas: bool = Query(True),
     limite: int = Query(200, ge=1, le=2000),
+    response: Response = None,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """Lista tarifas contratadas con filtros."""
+    """Lista tarifas contratadas con filtros.
+
+    11-11-2026. La lista viene recortada a `limite` y nadie lo decía: con
+    22.002 tarifas cargadas la pantalla mostraba 500 como si fueran todas. El
+    encabezado `X-Total-Count` lleva cuántas coinciden de verdad, para que la
+    pantalla diga «500 de 22.002». El cuerpo sigue siendo la misma lista.
+    """
     q = db.query(TarifaContratadaRecord)
     if solo_activas:
         q = q.filter(TarifaContratadaRecord.activa == 1)
@@ -99,6 +106,8 @@ def listar_tarifas(
         q = q.filter(TarifaContratadaRecord.eps.ilike(f"%{eps.strip()}%"))
     if cups:
         q = q.filter(TarifaContratadaRecord.codigo_cups == cups.strip())
+    if response is not None:
+        response.headers["X-Total-Count"] = str(q.count())
     registros = (
         q.order_by(TarifaContratadaRecord.eps, TarifaContratadaRecord.codigo_cups)
         .limit(limite)
@@ -183,10 +192,10 @@ async def importar_csv(
     Upsert: si ya existe (eps + cups + contrato) → actualiza; si no → crea.
     """
     if not archivo.filename.lower().endswith((".csv", ".txt")):
-        raise HTTPException(400, "Solo se aceptan archivos .csv o .txt")
+        raise HTTPException(400, "Ese archivo no es un CSV: se recibe .csv o .txt.")
     contenido = await archivo.read()
     if len(contenido) > 5_000_000:
-        raise HTTPException(413, "Archivo demasiado grande (>5 MB)")
+        raise HTTPException(413, "El CSV pesa más de 5 MB. Pártalo en dos archivos.")
 
     # Auto-detectar encoding: utf-8-sig (con BOM), utf-8, latin-1
     texto = None
@@ -207,7 +216,7 @@ async def importar_csv(
 
     reader = csv.DictReader(io.StringIO(texto), delimiter=sep)
     if not reader.fieldnames:
-        raise HTTPException(400, "CSV vacío o sin encabezados")
+        raise HTTPException(400, "El CSV está vacío o no trae la fila de títulos.")
 
     # Mapa de nombres de columna → campo interno (case-insensitive)
     alias_map = {
@@ -233,8 +242,8 @@ async def importar_csv(
     if "cups" not in col_map or "valor" not in col_map:
         raise HTTPException(
             400,
-            f"El CSV debe tener al menos las columnas 'cups' y 'valor'. "
-            f"Encabezados detectados: {list(headers_norm.keys())}",
+            "El CSV debe traer al menos las columnas «cups» y «valor». "
+            f"Las que trae: {', '.join(headers_norm.keys()) or 'ninguna'}.",
         )
     if "eps" not in col_map and not eps_default:
         raise HTTPException(
@@ -257,14 +266,20 @@ async def importar_csv(
             valor_raw = fila.get(col_map["valor"]) or ""
             valor = _normalizar_valor(valor_raw)
             if valor <= 0:
-                errores.append(f"Fila {idx}: valor inválido '{valor_raw}' para CUPS {cups_val}")
+                errores.append(
+                    f"Fila {idx}: el valor «{valor_raw}» del CUPS {cups_val} no es una cifra "
+                    "mayor que cero. No se cargó."
+                )
                 continue
 
             eps_val = (
                 (fila.get(col_map["eps"]) if "eps" in col_map else "") or eps_default or ""
             ).strip()
             if not eps_val:
-                errores.append(f"Fila {idx}: EPS vacía y sin eps_default")
+                errores.append(
+                    f"Fila {idx}: no dice la EPS y la casilla «{_CASILLA_EPS_CSV}» está vacía. "
+                    "No se cargó."
+                )
                 continue
             eps_del_archivo.add(eps_val)
 
@@ -293,6 +308,16 @@ async def importar_csv(
                 if "vigencia_hasta" in col_map
                 else None
             )
+            # 11-11-2026. El Excel ya rechazaba la vigencia al revés; el CSV la
+            # guardaba (desde el 31-12 hasta el 01-01), y esa tarifa no aplica
+            # nunca: el liquidador la marcaba después, cuando ya estaba cargada.
+            if vig_desde and vig_hasta and vig_hasta < vig_desde:
+                errores.append(
+                    f"Fila {idx}: la vigencia del CUPS {cups_val} está al revés "
+                    f"(termina el {vig_hasta:%d-%m-%Y}, antes de empezar el "
+                    f"{vig_desde:%d-%m-%Y}). No se cargó."
+                )
+                continue
 
             # Upsert: buscar tarifa existente con (eps, cups, contrato)
             existente = (
@@ -325,7 +350,8 @@ async def importar_csv(
                 db.add(TarifaContratadaRecord(**campos))
                 creadas += 1
         except Exception as e:
-            errores.append(f"Fila {idx}: {type(e).__name__}: {e}")
+            logger.warning(f"[TARIFAS] CSV '{fuente}', fila {idx}: {type(e).__name__}: {e}")
+            errores.append(f"Fila {idx}: no se pudo leer. No se cargó.")
             continue
 
     try:
@@ -411,22 +437,25 @@ async def importar_excel(
     base no lo acepta, quedan las que había.
     """
     if not archivo.filename.lower().endswith((".xlsx", ".xlsm")):
-        raise HTTPException(400, "Solo se aceptan archivos .xlsx")
+        raise HTTPException(400, "Ese archivo no es un Excel: se recibe .xlsx.")
     contenido = await archivo.read()
     if len(contenido) > 20_000_000:
-        raise HTTPException(413, "Archivo demasiado grande (>20 MB)")
+        raise HTTPException(413, "El Excel pesa más de 20 MB. Deje solo las hojas de tarifas.")
 
     resultado = parsear_excel_tarifas(contenido, archivo.filename or "")
     if not resultado["filas"]:
         hojas_info = ", ".join(resultado.get("hojas_detectadas", [])) or "ninguna"
+        # Si el archivo ni siquiera abrió, eso es lo único que hay que decir.
+        if resultado["errores"] and not resultado.get("hojas_detectadas"):
+            raise HTTPException(400, " ".join(resultado["errores"][:2]))
         err_info = ""
         if resultado["errores"]:
-            err_info = f" Errores: {'; '.join(resultado['errores'][:2])}"
+            err_info = f" Además: {'; '.join(resultado['errores'][:2])}"
         raise HTTPException(
             400,
-            f"No se detectaron tarifas en el Excel. Hojas reconocidas: {hojas_info}. "
-            f"Verifica que las columnas incluyan CUPS y un campo de valor "
-            f"(PRECIO DE REFERENCIA, TARIFA UNITARIA, CODIGO DEL PRESTADOR, etc.).{err_info}",
+            f"El motor no encontró tarifas en el Excel. Hojas que reconoció: {hojas_info}. "
+            "Verifique que las columnas incluyan el CUPS y una de valor "
+            f"(PRECIO DE REFERENCIA, TARIFA UNITARIA, CODIGO DEL PRESTADOR…).{err_info}",
         )
 
     eps_val = eps_override or resultado.get("eps") or ""
@@ -521,7 +550,11 @@ async def importar_excel(
                 db.add(TarifaContratadaRecord(**campos))
                 creadas += 1
         except Exception as e:
-            errores.append(f"CUPS {fila.get('codigo_cups')}: {type(e).__name__}: {e}")
+            logger.warning(
+                f"[TARIFAS] Excel '{fuente}', CUPS {fila.get('codigo_cups')}: "
+                f"{type(e).__name__}: {e}"
+            )
+            errores.append(f"CUPS {fila.get('codigo_cups')}: no se pudo leer. No se cargó.")
             continue
 
     try:
@@ -585,10 +618,10 @@ def eliminar_tarifa(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    """Soft-delete: marca tarifa como activa=0 (no borra el registro)."""
+    """Archiva la tarifa: deja de usarse (activa=0), pero no se borra."""
     r = db.query(TarifaContratadaRecord).filter(TarifaContratadaRecord.id == tarifa_id).first()
     if not r:
-        raise HTTPException(404, "Tarifa no encontrada")
+        raise HTTPException(404, "Esa tarifa ya no existe.")
     r.activa = 0
     db.commit()
     AuditRepository(db).registrar(

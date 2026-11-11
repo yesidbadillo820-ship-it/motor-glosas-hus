@@ -3821,6 +3821,54 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       si nada de lo subido es un RIPS.
   *(11-11-2026 · chat de ese día · `app/services/validador_rips.py`,
   `app/services/validador_adres_service.py`, `static/v2/v2-validadores.js`)*
+- **PN-29 · «6 · Consultar»: los diez arreglos de la prueba.** En la prueba y
+  error de ese grupo (11-11-2026) salieron diez cosas que no cuadraban, cada
+  una con su arreglo, y cinco decisiones (P-188). Yesid, 11-11-2026, con la
+  salida de los dos comandos del PC: «dale, arregle los diez y siga con
+  Informes». → *Sin preguntar:* se hicieron los diez como se propusieron.
+  - **Lo que mostraron sus comandos** (es un hecho, no una decisión):
+    - en la raíz de `\\Prime\radicacion_2026` están las carpetas `contratos`
+      (24-08-2026), `soportes_mesa` (08-09-2026) y `recepcion` (03-11-2026).
+      Las tres las crea el motor: su cuenta sí puede escribir en ese servidor.
+      No hay carpetas `FACTURA_HUS…`;
+    - en «MALLAS DE CONTRATACION» el archivo más nuevo es del 06-03-2026. En
+      el servidor no hay una malla posterior a la del 28-07-2026 que tiene el
+      motor.
+  - **Lo propuso Claude** (va con los diez arreglos; falta que lo confirme):
+    - **lo que se sube por la pantalla no se guarda en el servidor del
+      hospital.** El ZIP de soportes va a la carpeta propia del motor
+      (`C:\motor-glosas\repo\data\soportes`). El índice lee las dos, y lo
+      subido aparece al buscar de una vez, también después de un reinicio;
+    - **«Subir PDF del contrato» queda apagado.** Mandaba el contrato a la IA
+      sin dar antes la cuenta. Se enciende cuando llegue la fase de las
+      cláusulas de MG-13. Las cláusulas ya cargadas se siguen usando;
+    - **la malla dice de qué fecha es** y aparta los contratos que vencieron
+      después de esa fecha («confirme con Contratación si hubo prórroga»).
+      Las tarjetas se llaman «Contratos cargados en el motor» y cada una dice
+      lo que la malla sabe de ese pagador;
+    - **el buscador de material de osteosíntesis** muestra el juego, dice
+      cuántos hay, y pide la entidad antes de armar el párrafo: solo a las
+      destinatarias del correo del 10-03-2026 se les dice que la resolución
+      se les comunicó (la lista se verificó el 03-11-2026 con el PDF del
+      correo que subió Yesid);
+    - **la biblioteca de normas busca en las normas que usa el escrito**
+      (P-119, primer camino). La lista de 132 sin verificar se retiró;
+    - **el botón se llama «Tarifas y normas»,** con las pestañas «Liquidador
+      de tarifas» y «Normas». **Cambia PN-20 solo en ese nombre.** Todos los
+      roles tienen una pantalla más, «Normas»: el gestor 29, coordinación
+      35, administración 37 y consulta 29 (**cambia la cuenta de PN-26 y
+      PN-28**). No es una pantalla nueva: es la biblioteca que iba al fondo;
+    - **el rol de consulta sigue viendo «Contratos y tarifas» y «Soportes»,**
+      pero solo lo que se lee: sin los botones de guardar, cargar, archivar,
+      rehacer el índice ni subir. Y puede buscar normas;
+    - **la dirección que contesta sin sesión** (`/soportes-auto/healthz`) dice
+      si el índice está bien o no, sin rutas ni cuentas;
+    - **los menores:** la tabla de tarifas dice «Se muestran 500 de 22.002»;
+      el CSV no carga una vigencia al revés; los avisos nombran la casilla de
+      la pantalla; el saludo de Analizar ya no sale sobre otras pantallas.
+  *(11-11-2026 · chat de ese día · `app/services/soportes_autodiscovery_service.py`,
+  `app/services/biblioteca_normas.py`, `app/services/malla_contractual.py`,
+  `app/api/routers/maos.py`, `static/index.html`, `static/v2/v2-base.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -3869,6 +3917,16 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   título de una hoja sin CUPS (primero «abre un renglón», después leyendo la
   estructura de la página), y cambiaba en su sitio la frase de ubicación de la
   IA. Desde ese mismo día valen «Solo lo seguro» y «Frenar, no corregir».
+- El botón «Normatividad (Res. 2284)» del menú (PN-20), con la biblioteca de
+  normas al fondo del liquidador: desde el 11-11-2026 es «Tarifas y normas»,
+  con dos pestañas (PN-29, lo propuso Claude).
+- «Subir paquete .zip» guardando en la misma carpeta del índice de soportes
+  (20-08-2026), que en el PC es el servidor de radicación: desde el
+  11-11-2026 va a la carpeta propia del motor y el índice lee las dos (PN-29).
+- «Subir PDF del contrato (extracción IA de cláusulas)», en «Contratos y
+  tarifas»: apagado desde el 11-11-2026 (PN-29; MG-13 dice que va después).
+- La lista de 132 normas de la biblioteca (`CATALOGO_NORMAS`): retirada el
+  11-11-2026 (PN-29; era P-119).
 
 ---
 
@@ -5865,6 +5923,11 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *Mientras tanto:* se deja, con el aviso, y con los títulos del Art. 56 y del
   Art. 57 de la Ley 1438 corregidos al texto oficial. *(27-10-2026 · lo propuso
   Claude · decide Yesid)*
+  → *11-11-2026:* se hizo lo primero, con los diez arreglos de «Consultar»
+  (PN-29; lo propuso Claude y falta que lo confirme). La biblioteca busca en
+  las normas del escrito (151 normas, 51 artículos con texto) y la lista se
+  retiró. De sus 132 entradas, 87 no tienen par en esas normas: lo que falte
+  se pide en P-189.
 - **P-120 · Cuál manda para lo pactado en el liquidador.** Hoy sale de la tabla
   de tarifas contratadas, la que se carga por Excel. No mira la malla ni el
   contrato confirmado del share (MG-13 · 3). Si las fuentes no dicen lo mismo,
@@ -6218,34 +6281,54 @@ Claude; nada está aprobado.
 
   *(11-11-2026 · prueba y error del menú · decide Yesid)*
 - **P-188 · «6 · Consultar»: cinco decisiones.** Salieron en la prueba en vivo
-  del 11-11 (`bitacora/2026-11-11_1106_prueba-y-error-de-consultar.md`), que
-  fue solo evaluación: no se cambió nada. Lo de cada una *lo propuso Claude*.
-  1. **¿A dónde va lo que se sube a mano?** «Subir paquete .zip», de
-     Soportes, y «Subir PDF del contrato», de Contratos y tarifas, guardan
-     dentro de la misma carpeta que el motor recorre para el índice de
-     soportes. En el PC es `\\Prime\radicacion_2026`. No se sabe si la
-     cuenta del motor puede escribir ahí. *Se propone:* una carpeta propia
-     del motor, fuera de `\\Prime`, que el índice también lea; o quitar el
-     botón del ZIP. *Mientras tanto:* como está, y no usar esos dos botones.
-  2. **¿Se apaga «Subir PDF del contrato»?** Manda el contrato a la IA sin
-     dar antes la cuenta, y MG-13 dice que eso va después y con la cuenta
-     exacta. *Se propone:* apagarlo hasta la fase de las cláusulas.
-     *Mientras tanto:* sigue ahí, solo para coordinación.
-  3. **¿Hay una malla más nueva que la del 28-07-2026?** La pantalla marca
-     hoy 15 de 25 contratos como vencidos, y ocho de ellos vencieron después
-     de esa fecha. Tiene que ver con P-06, P-31 y P-44. *Se propone:* pedirla
-     a Contratación y, entre tanto, que la pantalla diga de qué fecha es.
-     *Mientras tanto:* la del 28-07, como está.
-  4. **¿Cómo se llama el botón «Normatividad (Res. 2284)»?** Abre el
-     liquidador de tarifas, y la biblioteca de normas va más abajo. *Se
-     propone:* «Tarifas y normas», con dos pestañas. *Mientras tanto:* el
-     nombre de hoy (PN-20).
+  del 11-11 (`bitacora/2026-11-11_1106_prueba-y-error-de-consultar.md`). Lo de
+  cada una *lo propuso Claude*. Ese mismo día Yesid dijo «dale, arregle los
+  diez y siga con Informes» y se aplicó lo propuesto en cuatro (PN-29). **Falta
+  que confirme esas cuatro, y sigue abierta la 3.**
+  1. **¿A dónde va lo que se sube a mano?** *Se hizo:* el ZIP de soportes va a
+     la carpeta propia del motor, fuera de `\\Prime`, y el índice lee las dos.
+     La otra salida era quitar el botón del ZIP.
+  2. **¿Se apaga «Subir PDF del contrato»?** *Se hizo:* apagado hasta la fase
+     de las cláusulas.
+  3. **¿Hay una malla más nueva que la del 28-07-2026?** Su comando mostró que
+     en el servidor no: el archivo más nuevo de «MALLAS DE CONTRATACION» es
+     del 06-03-2026. La pantalla ya dice de qué fecha es la malla y aparta los
+     ocho contratos que vencieron después. **Sigue abierto:** pedirle a
+     Contratación la malla nueva. Tiene que ver con P-06, P-31 y P-44.
+     *Mientras tanto:* la del 28-07.
+  4. **¿Cómo se llama el botón «Normatividad (Res. 2284)»?** *Se hizo:*
+     «Tarifas y normas», con dos pestañas.
   5. **¿El rol de consulta sigue viendo «Contratos y tarifas» y
-     «Soportes»?** Hoy las ve, con avisos de error y botones que no puede
-     usar. *Se propone:* que sí, pero solo lo que se lee. *Mientras tanto:*
-     como está.
+     «Soportes»?** *Se hizo:* sí, pero solo lo que se lee.
 
   *(11-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-189 · «6 · Consultar»: tres cosas que se vieron al arreglar y no se
+  tocaron.** *(11-11-2026 · lo anotó Claude · decide Yesid)*
+  1. **Las otras carpetas del motor dentro del servidor de radicación.**
+     `soportes_mesa` (los soportes de las mesas de conciliación), `recepcion`
+     (los resúmenes de «Importar recepción») y `contratos` (los PDF de
+     contratos subidos desde el 24-08) están en la raíz de
+     `\\Prime\radicacion_2026` y ya tienen archivos. Yesid dijo el 04-11 que
+     `recepcion` y `soportes_mesa` «son de manejo interno» (RF-11). Lo que no
+     se ha decidido es si se quedan en ese servidor o se pasan a la carpeta del
+     motor, como se hizo con el ZIP de soportes; habría que mover lo que ya
+     hay. No es urgente: funcionan. *Mientras tanto:* se quedan donde están y
+     esas dos pantallas siguen escribiendo ahí.
+  2. **Las 87 entradas de la lista retirada que no están en las normas del
+     escrito.** Son normas que nunca se verificaron (por ejemplo, una «Res.
+     2284 de 2024» de historia clínica electrónica) y las tarjetas de los
+     códigos de glosa y de respuesta, que no son normas. ¿Hay alguna que haga
+     falta en la biblioteca? Se verifica contra la fuente y se carga.
+     *Mientras tanto:* no salen.
+  3. **El «ámbito» viejo de unas diez sentencias.** El 24-08-2026 se
+     verificaron contra la relatoría de la Corte y se les corrigió el título,
+     la regla y a qué aplican, pero les quedó el «ámbito» de antes. La T-385
+     de 2023 dice todavía «Defensa de prestadores frente a EPS» y es un caso
+     de nacionalidad de una niña. La biblioteca ya no lo muestra. Ese dato lo
+     usan también «las normas que más se citan» de Inicio y lo que se le
+     entrega a la IA. ¿Se corrige en las normas del motor? Cambia lo que
+     recibe la IA: va en un cambio aparte, con la batería. *Mientras tanto:*
+     como está.
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

@@ -54,7 +54,10 @@ def test_se_leen_todos_los_botones():
     assert "Radicar facturas nuevas" in textos and "Radicar respuestas por entidad" in textos
     assert "Subir Excel" in textos and "Buzón" in textos
     assert "Administración" in textos and "En prueba" in textos
-    assert len(botones) == 40, len(botones)  # 38 pantallas y los dos grupos plegados
+    # 39 pantallas y los dos grupos plegados. La 39 es «Normas» (11-11-2026):
+    # la biblioteca salió del liquidador y es pestaña de «Tarifas y normas».
+    assert len(botones) == 41, len(botones)
+    assert "Normas" in textos and "Liquidador de tarifas" in textos
     assert 'data-icono="' not in HTML[HTML.index('<nav class="sn-lista"') :][:900], (
         "el menú ya no va escrito a mano en v2.html"
     )

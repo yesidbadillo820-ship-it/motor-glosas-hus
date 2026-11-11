@@ -227,7 +227,9 @@ def test_el_menu_va_por_etapas():
         ],
         "cerrar": ["conciliacion", "plazos"],
         "facturas": ["preauditoria", "radicar-facturas", "validador", "validador-adres"],
-        "consultar": ["consulta-normativa", "contratos", "malla", "soportes"],
+        # «normas» desde el 11-11-2026: la biblioteca salió del liquidador y es
+        # la segunda pestaña de «Tarifas y normas» (P-188).
+        "consultar": ["consulta-normativa", "normas", "contratos", "malla", "soportes"],
         "informes": ["informes", "mando", "dashboard"],
         "admin": [
             "usuarios",
@@ -280,13 +282,18 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
 
     11-11-2026 (PN-28, Yesid: «dale, arregle los diez y siga con Consultar»):
     y dos menos, las dos pestañas de «Validadores». Le pasaba lo mismo después
-    de escoger los archivos."""
+    de escoger los archivos.
+
+    11-11-2026 (PN-29, Yesid: «dale, arregle los diez y siga con Informes»):
+    todos tienen una más, «Normas». No es una pantalla nueva: es la biblioteca
+    que estaba al fondo de «Normatividad (Res. 2284)», ahora como pestaña de
+    «Tarifas y normas»."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 34, "SUPER_ADMIN": 36, "VIEWER": 28}, cuantas
+    assert cuantas == {"AUDITOR": 29, "COORDINADOR": 35, "SUPER_ADMIN": 37, "VIEWER": 29}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
@@ -308,6 +315,7 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
         "objeciones-dgh",
         "preauditoria",
         "consulta-normativa",
+        "normas",
         "informes",
     }, todos
     # Glosas ADRES y Normatividad las ve el gestor (AUDITOR_TABS_PERMITIDAS, PN-20).
@@ -351,10 +359,16 @@ def test_las_repetidas_van_juntas_en_pestanas():
         ["bandeja", "mis-glosas", "vencimientos", "historial"],
         ["radicar", "radicar-entidades", "automatizacion"],
         ["validador", "validador-adres"],
+        ["consulta-normativa", "normas"],
         ["contratos", "malla"],
         ["informes", "mando", "dashboard"],
     ]
-    assert {f[2] for f in familias} == {"", "Radicar respuestas a glosas", "Validadores"}
+    assert {f[2] for f in familias} == {
+        "",
+        "Radicar respuestas a glosas",
+        "Validadores",
+        "Tarifas y normas",
+    }
     renglones = _renglones()
     vistas: set[str] = set()
     for ids, pestanas, _ in familias:

@@ -93,9 +93,9 @@ def contrato_vigente(
             # Que no haya contrato ese día no es un fallo de búsqueda: es un
             # hecho que cambia la defensa. Se dice, con lo que sí existe.
             "mensaje": (
-                f"Ningún contrato de '{pagador}' regía el {dia.isoformat()}."
+                f"Según la malla, ningún contrato de «{pagador}» regía el {dia:%d-%m-%Y}."
                 if todos
-                else f"'{pagador}' no aparece en la malla contractual."
+                else f"«{pagador}» no aparece en la malla contractual."
             ),
             "otros_contratos": [c.como_dict() for c in todos],
         }

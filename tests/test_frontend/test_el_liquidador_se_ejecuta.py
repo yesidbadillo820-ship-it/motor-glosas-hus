@@ -1225,13 +1225,13 @@ class TestLoQueSeLeeDelHtml:
         medir = medir[: medir.index("\n}\n")]
         assert "liquidarTarifa(" in medir and "#liq-resultados" in medir
 
-    def test_el_enlace_a_la_biblioteca_esta_en_el_titular_y_no_se_borra(self):
+    def test_el_titular_ya_no_lleva_el_enlace_a_la_biblioteca(self):
+        """El enlace se puso el 27-10 porque la biblioteca quedaba al fondo de
+        la pantalla. Desde el 11-11-2026 la biblioteca es la pestaña «Normas»:
+        un enlace a un campo que ya no está en este panel no llevaría a nada."""
         hero = PANEL[: PANEL.index('<div class="liq-cuerpo">')]
-        m = re.search(r'<a href="#cn-pregunta"[^>]*>([^<]+)</a>', hero)
-        assert m and m.group(1).strip() == "Ir a la biblioteca de normas", hero
-        # No vive dentro de lo que reemplaza la ficha al cargar.
-        texto = re.search(r'<div id="liq-entrada-texto"[^>]*>.*?</div>', hero, re.S).group(0)
-        assert "cn-pregunta" not in texto
+        assert "cn-pregunta" not in hero
+        assert "liqIrA(" not in hero
 
     def test_datos_clave_y_la_entrada_larga_van_plegados(self):
         assert '<details id="liq-datos-clave"' in PANEL

@@ -714,6 +714,76 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
     )
 
 
+def vencio_despues_de_la_malla(c: Contrato) -> bool:
+    """El contrato terminó después de la fecha del documento.
+
+    La malla no sabe de prórrogas ni de otrosíes firmados después de ella. De
+    un contrato así solo se puede decir «venció según la malla»: si hubo
+    prórroga lo sabe Contratación, no el motor.
+    """
+    return c.hasta is not None and c.hasta > FECHA_MALLA
+
+
+def _dia(d: date) -> str:
+    return f"{d:%d-%m-%Y}"
+
+
+def lo_que_dice_de(pagador: str, hoy: date) -> dict[str, Any]:
+    """Qué dice la malla de un pagador, hoy, en una línea para la pantalla.
+
+    11-11-2026. Las tarjetas de «Contratos vigentes» traían como vigentes a
+    ocho pagadores que la malla, en la pestaña de al lado, daba por vencidos.
+    Con esto cada tarjeta dice lo que la malla sabe de ella.
+
+    `estado`: «vigente», «vencido», «por_confirmar» (venció después de la
+    fecha de la malla), «no_empieza» o «no_esta».
+    """
+    todos = contratos_de(pagador)
+    if not todos:
+        return {
+            "estado": "no_esta",
+            "numero": "",
+            "hasta": None,
+            "texto": "no aparece en la malla",
+        }
+    c = vigente(pagador, hoy)
+    if c is not None:
+        if c.hasta is None:
+            texto = "rige, sin fecha de terminación"
+        else:
+            texto = f"rige hasta el {_dia(c.hasta)}"
+            if c.hasta_agotar_recurso:
+                texto += ", o hasta agotar el recurso"
+        estado = "vigente"
+    else:
+        # Los del pagador más específico (la Policía tiene dos contratos); de
+        # esos, el que terminó de último.
+        del_mismo = [x for x in todos if x.pagador == todos[0].pagador]
+        futuros = [x for x in del_mismo if x.desde > hoy]
+        pasados = [x for x in del_mismo if x.hasta is not None and x.hasta < hoy]
+        if pasados:
+            c = max(pasados, key=lambda x: x.hasta)
+            if vencio_despues_de_la_malla(c):
+                estado = "por_confirmar"
+                texto = (
+                    f"venció el {_dia(c.hasta)}, después de la fecha de la malla: "
+                    "confirme con Contratación si hubo prórroga"
+                )
+            else:
+                estado = "vencido"
+                texto = f"venció el {_dia(c.hasta)}"
+        else:
+            c = min(futuros, key=lambda x: x.desde)
+            estado = "no_empieza"
+            texto = f"empieza el {_dia(c.desde)}"
+    return {
+        "estado": estado,
+        "numero": c.numero,
+        "hasta": c.hasta.isoformat() if c.hasta else None,
+        "texto": texto,
+    }
+
+
 def estado_vigencia(hoy: date, dias_aviso: int = DIAS_AVISO_VENCIMIENTO) -> dict[str, Any]:
     """Qué está vencido, qué se acaba pronto y qué sigue vigente.
 
@@ -733,11 +803,25 @@ def estado_vigencia(hoy: date, dias_aviso: int = DIAS_AVISO_VENCIMIENTO) -> dict
             vigentes.append(c)
     vencidos.sort(key=lambda x: x[1])
     por_vencer.sort(key=lambda x: x[1])
+    # 11-11-2026 (prueba y error de la Malla). La pantalla decía «revisada el
+    # <hoy>» y daba por vencidos, sin más, 15 de 25 contratos. Ocho habían
+    # vencido DESPUÉS del 28-07: la malla no tiene cómo saber si se prorrogaron.
+    # Se marca cada uno, y se dice cuántos días tiene la malla.
+    despues = [c for c, _d in vencidos if vencio_despues_de_la_malla(c)]
     return {
         "fecha_malla": FECHA_MALLA.isoformat(),
+        "dias_de_la_malla": (hoy - FECHA_MALLA).days,
         "evaluado_en": hoy.isoformat(),
         "dias_aviso": dias_aviso,
-        "vencidos": [{**c.como_dict(), "dias": d} for c, d in vencidos],
+        "vencidos_despues_de_la_malla": len(despues),
+        "vencidos": [
+            {
+                **c.como_dict(),
+                "dias": d,
+                "vencio_despues_de_la_malla": vencio_despues_de_la_malla(c),
+            }
+            for c, d in vencidos
+        ],
         "por_vencer": [{**c.como_dict(), "dias": d} for c, d in por_vencer],
         "vigentes": [c.como_dict() for c in vigentes],
         "indeterminados": [c.como_dict() for c in indeterminados],

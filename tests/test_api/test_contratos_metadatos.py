@@ -231,14 +231,20 @@ class TestActualizarMetadatos:
         payload = dict(PAYLOAD_COMPLETO, fecha_inicio="2026-08-01", fecha_fin="2025-07-30")
         r = client.put("/contratos/DIGSA SANTANDER/metadatos", json=payload)
         assert r.status_code == 400
-        assert "fecha_inicio" in r.json()["detail"]
-        assert "fecha_fin" in r.json()["detail"]
+        # 11-11-2026: el aviso nombra las casillas de la pantalla y escribe las
+        # fechas como el resto de la página, no «fecha_inicio (2026-08-01)».
+        detalle = r.json()["detail"]
+        assert "al revés" in detalle
+        assert "01-08-2026" in detalle and "30-07-2025" in detalle
+        assert "fecha_inicio" not in detalle and "fecha_fin" not in detalle
 
     def test_fecha_invalida_400(self, client):
         payload = dict(PAYLOAD_COMPLETO, fecha_inicio="31/07/2025")
         r = client.put("/contratos/DIGSA SANTANDER/metadatos", json=payload)
         assert r.status_code == 400
-        assert "YYYY-MM-DD" in r.json()["detail"]
+        detalle = r.json()["detail"]
+        assert "Inicio de ejecución" in detalle and "31/07/2025" in detalle
+        assert "YYYY" not in detalle and "ISO" not in detalle
 
     def test_fechas_vacias_quedan_null(self, client, db_session):
         payload = dict(PAYLOAD_COMPLETO, fecha_suscripcion="", fecha_inicio="", fecha_fin="")
@@ -276,13 +282,15 @@ class TestActualizarMetadatos:
         payload = dict(PAYLOAD_COMPLETO, nit_ips="NIT-ABC-900")
         r = client.put("/contratos/DIGSA SANTANDER/metadatos", json=payload)
         assert r.status_code == 400
-        assert "nit_ips" in r.json()["detail"]
+        # 11-11-2026: con el nombre de la casilla, no el del dato por dentro.
+        assert "NIT IPS" in r.json()["detail"]
+        assert "nit_ips" not in r.json()["detail"]
 
     def test_objeto_contractual_max_5000_400(self, client):
         payload = dict(PAYLOAD_COMPLETO, objeto_contractual="x" * 5001)
         r = client.put("/contratos/DIGSA SANTANDER/metadatos", json=payload)
         assert r.status_code == 400
-        assert "5000" in r.json()["detail"]
+        assert "5.000" in r.json()["detail"] and "5001" in r.json()["detail"]
 
     def test_roundtrip_anexos(self, client):
         anexos = [

@@ -354,11 +354,14 @@ def comparar_actos(codigo: str) -> dict[str, Any] | None:
     }
 
 
-def buscar_por_texto(texto: str, limite: int = 20, fecha: Any = None) -> list[dict[str, Any]]:
-    """Busca por descripción cuando el auditor no tiene el código a mano.
+def coincidencias_por_texto(texto: str, fecha: Any = None) -> list[dict[str, Any]]:
+    """TODOS los materiales cuya descripción trae esas palabras, del más barato
+    al más caro.
 
-    Es lo normal: la glosa de la EPS dice «tornillo cortical 3.5», no
-    «FMO00482».
+    11-11-2026. `buscar_por_texto` cortaba en 20 sin decirlo: «tornillo
+    cortical 3.5» tiene 24, y los cuatro más caros no se veían. Cada resultado
+    trae su `grupo` y su `seccion` (el juego al que pertenece), que es lo que
+    distingue a dos materiales con la misma descripción y distinto precio.
     """
     palabras = [p for p in (texto or "").upper().split() if len(p) > 2]
     if not palabras:
@@ -368,8 +371,18 @@ def buscar_por_texto(texto: str, limite: int = 20, fecha: Any = None) -> list[di
         desc = f["descripcion"].upper()
         if all(p in desc for p in palabras):
             salida.append({"codigo": cod, **f})
-    salida.sort(key=lambda x: x["precio"])
-    return salida[:limite]
+    salida.sort(key=lambda x: (x["precio"], x["codigo"]))
+    return salida
+
+
+def buscar_por_texto(texto: str, limite: int = 20, fecha: Any = None) -> list[dict[str, Any]]:
+    """Busca por descripción cuando el auditor no tiene el código a mano.
+
+    Es lo normal: la glosa de la EPS dice «tornillo cortical 3.5», no
+    «FMO00482». Devuelve los primeros `limite`; cuántos hay en total lo dice
+    `coincidencias_por_texto`.
+    """
+    return coincidencias_por_texto(texto, fecha)[:limite]
 
 
 def codigos_en(texto: str) -> list[str]:

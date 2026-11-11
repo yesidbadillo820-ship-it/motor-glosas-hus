@@ -198,6 +198,7 @@
     clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     filtro: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
     mas: '<path d="M12 5v14M5 12h14"/>',
+    libro: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h6"/>',
     reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     izquierda: '<path d="m15 18-6-6 6-6"/>',
     derecha: '<path d="m9 18 6-6-6-6"/>',
@@ -806,7 +807,11 @@
     // son para el rol de consulta, que no valida archivos (PN-28).
     { id: 'validador', g: 'facturas', t: 'Validador RIPS', ico: 'validador', gestor: true, sinConsulta: true, propia: true, prueba: true },
     { id: 'validador-adres', g: 'facturas', t: 'Validador ADRES', ico: 'insignia', gestor: true, sinConsulta: true, propia: true, prueba: true },
-    { id: 'consulta-normativa', g: 'consultar', t: 'Normatividad (Res. 2284)', ico: 'normas', todos: true, prueba: true },
+    // 11-11-2026 (P-188): se llamaba «Normatividad (Res. 2284)» y lo primero
+    // que abría era el liquidador de tarifas. Ahora son dos pestañas de
+    // «Tarifas y normas»: el liquidador y la biblioteca de normas.
+    { id: 'consulta-normativa', g: 'consultar', t: 'Liquidador de tarifas', ico: 'normas', todos: true, prueba: true },
+    { id: 'normas', g: 'consultar', t: 'Normas', ico: 'libro', todos: true, prueba: true },
     { id: 'contratos', g: 'consultar', t: 'Contratos y tarifas', ico: 'contratos', gestor: true, prueba: true },
     { id: 'malla', g: 'consultar', t: 'Malla contractual', ico: 'malla', gestor: true, prueba: true },
     { id: 'soportes', g: 'consultar', t: 'Soportes', ico: 'clip', gestor: true },
@@ -876,6 +881,7 @@
       pestanas: ['Robots en portales', 'Por entidad', 'Centro de robots'],
     },
     { t: 'Validadores', ids: ['validador', 'validador-adres'], pestanas: ['RIPS', 'ADRES (FURIPS)'] },
+    { t: 'Tarifas y normas', ids: ['consulta-normativa', 'normas'], pestanas: ['Liquidador de tarifas', 'Normas'] },
     { ids: ['contratos', 'malla'], pestanas: ['Contratos y tarifas', 'Malla contractual'] },
     { ids: ['informes', 'mando', 'dashboard'], pestanas: ['Gestión', 'Mando ejecutivo', 'Tablero'] },
   ];

@@ -107,6 +107,14 @@ SERVICIO_PROPIO = {
     ("POST", "/push/enviar"),
 }
 
+# Cajón 4 (11-11-2026) — una consulta que viaja por POST porque lleva la
+# pregunta en el cuerpo, y que NO modifica nada: ni siquiera recibe la base de
+# datos (la prueba de abajo lo comprueba). La biblioteca de normas le contestaba
+# «Error 403» al usuario de solo consulta, que justamente está para leer.
+SOLO_CONSULTA = {
+    ("POST", "/consulta-normativa"),
+}
+
 # Cajón 3 — la regla depende del dato, no solo del rol: «la glosa es de
 # otro auditor», «el comentario es tuyo», «el lote lo creaste vos». Eso no
 # se puede resolver en la puerta.
@@ -174,6 +182,8 @@ class TestLaMatrizEstaCompleta:
                 continue
             if (metodo, path) in SERVICIO_PROPIO or (metodo, path) in CHEQUEO_INTERNO:
                 continue
+            if (metodo, path) in SOLO_CONSULTA:
+                continue
             if "get_usuario_actual" not in deps:
                 continue  # pública: la vigila test_e00_seguridad
             huerfanas.append(f"{metodo} {path}")
@@ -189,8 +199,21 @@ class TestLaMatrizEstaCompleta:
         """Una lista con rutas que ya no existen deja de ser una decisión y
         pasa a ser un permiso olvidado."""
         vivas = {(m, p) for m, p, _, _ in _rutas_que_mutan()}
-        fantasmas = (SERVICIO_PROPIO | CHEQUEO_INTERNO) - vivas
+        fantasmas = (SERVICIO_PROPIO | CHEQUEO_INTERNO | SOLO_CONSULTA) - vivas
         assert not fantasmas, f"Rutas listadas que ya no existen: {sorted(fantasmas)}"
+
+    def test_lo_que_dice_ser_solo_consulta_no_puede_escribir(self):
+        """El cajón 4 no puede ser la puerta de atrás: una ruta que dice que
+        solo consulta no recibe la base de datos, así que no tiene con qué
+        guardar nada. Y exige haber entrado."""
+        for metodo, path, deps, ruta in _rutas_que_mutan():
+            if (metodo, path) not in SOLO_CONSULTA:
+                continue
+            # La sesión sí lee la base (para saber quién es); la ruta misma no
+            # la pide: no hay un `db` entre lo que recibe.
+            recibe = inspect.signature(ruta.endpoint).parameters
+            assert "db" not in recibe, f"{metodo} {path} recibe la base de datos"
+            assert "get_usuario_actual" in deps, f"{metodo} {path} no pide sesión"
 
     def test_el_chequeo_interno_existe_de_verdad(self):
         """El cajón 3 no puede ser la puerta de atrás: si una ruta dice que
@@ -220,7 +243,7 @@ class TestLaMatrizEstaCompleta:
         """
         total = con_rol = 0
         for metodo, path, deps, _ in _rutas_que_mutan():
-            if (metodo, path) in SERVICIO_PROPIO:
+            if (metodo, path) in SERVICIO_PROPIO or (metodo, path) in SOLO_CONSULTA:
                 continue
             total += 1
             if deps & GUARDIAS_DE_ROL:

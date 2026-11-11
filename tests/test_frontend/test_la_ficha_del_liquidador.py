@@ -45,7 +45,6 @@ class TestLaEstructura:
             'id="liq-incluye"',
             'id="liq-preguntas"',
             'id="liq-fuentes"',
-            'id="cn-pregunta"',
         ]
         posiciones = [PANEL.index(x) for x in orden]
         assert posiciones == sorted(posiciones)
@@ -54,9 +53,15 @@ class TestLaEstructura:
         for sid in ("liq-topes", "liq-uvb-uvt", "liq-errores", "liq-incluye", "liq-preguntas"):
             assert f'<details id="{sid}"' in PANEL
 
-    def test_la_biblioteca_sigue_abajo(self):
-        assert "Biblioteca de normas" in PANEL
-        assert 'id="cn-resultados" aria-live="polite"' in PANEL
+    def test_la_biblioteca_tiene_su_propio_panel(self):
+        """11-11-2026 (P-188). Era el último cuadro del liquidador: quien
+        buscaba una norma bajaba toda la pantalla. Ahora es la pestaña
+        «Normas», con su panel; el del liquidador ya no la trae."""
+        liquidador = PANEL[: PANEL.index('<div class="panel" id="p-normas">')]
+        normas = PANEL[PANEL.index('<div class="panel" id="p-normas">') :]
+        assert "cn-pregunta" not in liquidador and "cn-resultados" not in liquidador
+        assert 'id="cn-pregunta"' in normas
+        assert 'id="cn-resultados" aria-live="polite"' in normas
 
 
 class TestNingunaCifraEscritaAMano:

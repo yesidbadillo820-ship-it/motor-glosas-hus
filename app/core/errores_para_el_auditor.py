@@ -38,6 +38,13 @@ NOMBRE_DEL_CAMPO = {
     "tono": "Tono",
     "observacion_tecnico": "Observación",
     "glosa_ids": "Glosas escogidas",
+    # 11-11-2026: las casillas de «Tarifas y normas» y de la malla.
+    "pct": "% contractual",
+    "q": "Lo que se busca",
+    "anio": "Año",
+    "pregunta": "Pregunta",
+    "fecha": "Fecha",
+    "pagador": "Pagador",
 }
 
 _RESPALDO = "El motor no aceptó los datos enviados. Revise los campos y vuelva a intentar."
@@ -49,6 +56,13 @@ def _nombre(loc: Any) -> str:
     if not campo:
         return "un dato"
     return NOMBRE_DEL_CAMPO.get(campo, campo.replace("_", " "))
+
+
+def _sin_decimales_de_sobra(valor: Any) -> str:
+    """200.0 → «200». El tope de un porcentaje no se escribe «200.0»."""
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    return str(valor)
 
 
 def texto_de_validacion(errores: list[dict]) -> str:
@@ -75,6 +89,14 @@ def texto_de_validacion(errores: list[dict]) -> str:
         elif tipo == "value_error":
             # Los que escribimos nosotros ya van en español.
             partes.append(re.sub(r"^Value error,\s*", "", str(err.get("msg") or "")).strip())
+        # 11-11-2026. Un porcentaje de 5.000 en el liquidador contestaba
+        # «Revise «pct»»: ni decía qué casilla ni cuál era el tope.
+        elif tipo in ("greater_than_equal", "greater_than"):
+            tope = _sin_decimales_de_sobra(ctx.get("ge", ctx.get("gt", "?")))
+            partes.append(f"«{campo}» es muy bajo: lo mínimo es {tope}.")
+        elif tipo in ("less_than_equal", "less_than"):
+            tope = _sin_decimales_de_sobra(ctx.get("le", ctx.get("lt", "?")))
+            partes.append(f"«{campo}» es muy alto: lo máximo es {tope}.")
         else:
             partes.append(f"Revise «{campo}».")
     return " ".join(dict.fromkeys(p for p in partes if p)) or _RESPALDO

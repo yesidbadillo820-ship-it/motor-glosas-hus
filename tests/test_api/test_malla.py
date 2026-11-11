@@ -56,7 +56,9 @@ class TestContratoVigenteAUnaFecha:
     def test_famisanar_no_cubre_marzo_de_2026(self, cliente):
         d = cliente.get("/malla/vigente?pagador=FAMISANAR&fecha=2026-03-20").json()
         assert d["hay_contrato"] is False
-        assert "2026-03-20" in d["mensaje"]
+        # La fecha, como la escribe el resto de la página (11-11-2026).
+        assert "20-03-2026" in d["mensaje"]
+        assert d["fecha"] == "2026-03-20"
         # Y dice cuáles sí existen, para que el auditor sepa qué está pasando.
         assert d["otros_contratos"]
 

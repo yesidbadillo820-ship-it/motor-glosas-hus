@@ -1021,6 +1021,7 @@ body.dark tbody tr:hover{background-color:rgba(125,211,252,.08)}
 }
 /* Paneles verticales (sin sidebar lateral) usan column-layout. */
 .panel.active#p-consulta-normativa,
+.panel.active#p-normas,
 .panel.active#p-multi-concepto,
 .panel.active#p-detector-masa,
 .panel.active#p-simulador,
@@ -1757,6 +1758,10 @@ tbody tr:hover{background:var(--bg)}
 .ctr-meta-head .field{margin:0;min-width:240px;flex:0 1 320px}
 .ctr-meta-banner{display:flex;gap:.55rem;align-items:flex-start;margin:.7rem 1.25rem .95rem;padding:.65rem .85rem;background:var(--sinac-blue-50);border:1px solid var(--sinac-blue-100);border-left:3px solid var(--sinac-blue-700);border-radius:8px;font-size:.78rem;color:var(--sinac-blue-900);line-height:1.5}
 .ctr-meta-banner .ico{font-size:.95rem;line-height:1.2;font-weight:800;color:var(--sinac-blue-700)}
+.ctr-cargados-nota{margin:.1rem 0 .7rem;font-size:.82rem;color:var(--text2);line-height:1.5}
+.contrato-malla{margin-top:.5rem;padding-top:.45rem;border-top:1px dashed var(--border);font-size:.78rem;color:var(--text2);line-height:1.45}
+.ctr-meta-lectura input:disabled,.ctr-meta-lectura textarea:disabled{background:var(--sds-n-50,#f8fafc);color:var(--text);opacity:1;cursor:default}
+.ctr-meta-lectura .ctr-meta-chip button,.ctr-meta-lectura .cm-anexo-del,.ctr-meta-lectura #cm-modalidad-input,.ctr-meta-lectura .ctr-meta-hint{display:none}
 .ctr-meta-estado{margin:0 1.25rem .9rem;padding:.6rem .85rem;border-radius:8px;font-size:.8rem;line-height:1.45}
 .ctr-meta-estado.nuevo{background:var(--sinac-green-50);border:1px solid var(--sinac-green-200);border-left:3px solid var(--sinac-green-700);color:var(--sinac-green-800)}
 .ctr-meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:.85rem 1rem;padding:0 1.25rem}
@@ -1893,8 +1898,20 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 /* ── Material de osteosíntesis ──────────────────────────────────────── */
 .maos-buscador{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:.9rem 1rem;display:flex;flex-direction:column;gap:.4rem}
 .maos-lbl{font-size:.86rem;font-weight:650}
-.maos-fila{display:flex;gap:.5rem;flex-wrap:wrap}
-.maos-fila input{flex:1;min-width:220px;padding:.45rem .6rem;border:1px solid var(--border);border-radius:var(--r);background:transparent;color:inherit;font-size:.86rem}
+/* 11-11-2026: los campos van en un renglón. La página les pone width:100% a
+   todos los <input>, y con eso cada uno ocupaba un renglón entero (la fecha,
+   de lado a lado) y el botón quedaba debajo. */
+.maos-fila{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.maos-fila input,.maos-fila select{flex:1 1 220px;width:auto;min-width:0;padding:.45rem .6rem;border:1px solid var(--border);border-radius:var(--r);background:transparent;color:inherit;font-size:.86rem}
+.maos-fila input[type=date]{flex:0 0 auto}
+.maos-fila .btn{flex:none}
+.maos-juego{color:var(--text2);font-size:.78rem;line-height:1.35}
+.maos-juego small{display:block;color:var(--text3)}
+.maos-cuantos{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.5rem;font-size:.82rem;color:var(--text2)}
+.maos-error{padding:.6rem .8rem;margin-top:.5rem;border-radius:var(--r);border-left:3px solid var(--sds-danger-600,#dc2626);background:var(--sds-danger-50,#fef2f2);color:var(--sds-danger-700,#991b1b);font-size:.84rem}
+.maos-defensa-nota{font-size:.78rem;color:var(--text2);margin:0 0 .5rem;line-height:1.45}
+.malla-dia-r{margin-top:.5rem;padding:.65rem .8rem;border-radius:var(--r);border-left:3px solid var(--m-color,var(--border));background:color-mix(in srgb,var(--m-color,var(--border)) 8%,transparent);font-size:.84rem;line-height:1.5}
+.malla-dia-r b{font-weight:650}
 .maos-nota{color:var(--text3);font-size:.74rem}
 .maos-cargando,.maos-nada{padding:.7rem 0;color:var(--text3);font-size:.84rem}
 .maos-tbl{margin-top:.6rem}
@@ -1951,6 +1968,7 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .m-amarillo{--m-color:var(--c-amarillo,#d97706)}
 .m-verde{--m-color:var(--c-verde,#16a34a)}
 .m-gris{--m-color:var(--text3)}
+.m-naranja{--m-color:var(--sds-warning-700,#b45309)}
 
 /* ── Centro de Automatización ───────────────────────────────────────── */
 .auto-area{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.25rem;flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth}
@@ -2537,7 +2555,66 @@ body.focus-mode .focus-exit:hover{background:var(--c-navy2)}
    estructura que mostró Yesid. Sin colores escritos en los elementos: todo con
    las variables de la página (que body.dark redefine) y .sds-estado. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* ── Soportes (11-11-2026): con los colores y espacios del sistema ── */
+#p-soportes .sop-cuerpo{padding:var(--sds-sp-6,24px) var(--sds-sp-8,32px);max-width:1100px;margin:0 auto}
+#p-soportes .sop-cabeza{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sds-sp-4,16px);flex-wrap:wrap;margin-bottom:var(--sds-sp-3,12px)}
+#p-soportes .sop-cabeza h3{margin:0}
+#p-soportes .sop-nota{font-size:.8rem;color:var(--text3);line-height:1.5;margin:.25rem 0 .8rem;max-width:820px}
+#p-soportes .sop-botones{display:flex;gap:var(--sds-sp-2,8px);flex-wrap:wrap}
+#p-soportes .sop-fila{display:flex;gap:var(--sds-sp-2,8px);align-items:flex-end;flex-wrap:wrap}
+#p-soportes .sop-campo{margin:0;flex:1;min-width:240px}
+#p-soportes .sop-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sds-sp-3,12px);align-items:flex-end}
+#p-soportes .sop-estado{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--sds-sp-3,12px)}
+#p-soportes .sop-dato{border:1px solid var(--border);border-radius:var(--sds-radius-md,8px);background:var(--bg-subtle);padding:.7rem 1rem}
+#p-soportes .sop-dato small{display:block;font-size:.68rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em}
+#p-soportes .sop-dato b{display:block;font-size:1.25rem;color:var(--text);margin-top:.15rem;font-variant-numeric:tabular-nums}
+#p-soportes .sop-dato .sds-estado{margin-top:.3rem}
+#p-soportes .sop-dato span.sop-ruta{display:block;font-size:.68rem;color:var(--text3);margin-top:.3rem;word-break:break-all}
+#p-soportes .sop-ancho{grid-column:1/-1}
+#p-soportes .sop-aviso{border-left:3px solid var(--sds-revisar,#b45309);background:var(--sds-revisar-bg,var(--bg-subtle));border-radius:var(--sds-radius-md,8px);padding:.7rem .9rem;color:var(--text);font-size:.84rem;line-height:1.5}
+#p-soportes .sop-aviso.es-error{border-left-color:var(--sds-contradicho,#b91c1c);background:var(--sds-contradicho-bg,var(--bg-subtle))}
+#p-soportes .sop-aviso.es-bien{border-left-color:var(--sds-probado,#15803d);background:var(--sds-probado-bg,var(--bg-subtle))}
+#p-soportes .sop-resultados{margin-top:var(--sds-sp-4,16px)}
+#p-soportes .sop-envio{margin:var(--sds-sp-4,16px) 0 var(--sds-sp-2,8px);font-size:.82rem;color:var(--text2)}
+#p-soportes .sop-envio b{color:var(--text)}
+#p-soportes .sop-envio code{font-size:.68rem;color:var(--text3);word-break:break-all}
+#p-soportes .sop-tabla{overflow-x:auto;border:1px solid var(--border);border-radius:var(--sds-radius-md,8px);background:var(--bg-card)}
+#p-soportes .sop-tabla table{width:100%;border-collapse:collapse;font-size:.8rem;color:var(--text)}
+#p-soportes .sop-tabla th,#p-soportes .sop-tabla td{padding:.45rem .7rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+#p-soportes .sop-tabla thead th{background:var(--bg-subtle);font-size:.68rem;color:var(--text3);text-transform:uppercase;letter-spacing:.03em}
+#p-soportes .sop-tabla td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#p-soportes .sop-tipo{font-family:var(--font-mono);font-size:.68rem;font-weight:700;color:var(--text2);border:1px solid var(--border);border-radius:10px;padding:1px 8px;white-space:nowrap}
+#p-soportes .sop-barra{background:var(--border);height:6px;border-radius:3px;overflow:hidden}
+#p-soportes .sop-barra > div{background:var(--sds-blue-600,#2563eb);height:100%;width:0%;transition:width .2s ease}
+#p-soportes .sop-lista{margin:.4rem 0 0;padding-left:1.1rem;font-size:.8rem;line-height:1.5}
 #p-consulta-normativa .liq-cuerpo{padding:var(--sds-sp-6,24px) var(--sds-sp-8,32px);max-width:1100px;margin:0 auto}
+/* La pestaña «Normas» (11-11-2026) */
+#p-normas .cn-cuerpo{padding:var(--sds-sp-6,24px) var(--sds-sp-8,32px);max-width:1100px;margin:0 auto}
+#p-normas .cn-botones{display:flex;gap:var(--sds-sp-2,8px);flex-wrap:wrap;margin-bottom:var(--sds-sp-3,12px)}
+#p-normas .cn-ejemplos{display:flex;gap:var(--sds-sp-2,8px);flex-wrap:wrap;align-items:center;font-size:.75rem;color:var(--text3)}
+#p-normas #cn-resultados{margin-top:var(--sds-sp-5,20px)}
+#p-normas .cn-cuenta{font-size:.85rem;color:var(--text2);margin:0 0 var(--sds-sp-3,12px)}
+#p-normas .cn-aviso{border-left:3px solid var(--sds-info-600,#2563eb);background:var(--bg-subtle);border-radius:var(--r);padding:.6rem .8rem;margin:0 0 var(--sds-sp-3,12px);font-size:.82rem;color:var(--text);line-height:1.5}
+#p-normas .cn-aviso.es-ojo{border-left-color:var(--sds-revisar,#d97706)}
+#p-normas .cn-aviso.es-error{border-left-color:var(--sds-danger-600,#dc2626)}
+#p-normas .cn-pie{font-size:.75rem;color:var(--text3);margin-top:var(--sds-sp-3,12px);line-height:1.5}
+#p-normas .cn-norma{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--sds-sp-4,16px);margin-bottom:var(--sds-sp-3,12px)}
+#p-normas .cn-norma-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sds-sp-3,12px);flex-wrap:wrap}
+#p-normas .cn-norma-nombre{font-weight:700;font-size:.95rem;color:var(--text)}
+#p-normas .cn-norma-titulo{font-size:.85rem;color:var(--text2);margin-top:.15rem}
+#p-normas .cn-norma-trata{font-size:.75rem;color:var(--text3);margin-top:.15rem}
+#p-normas .cn-rotulo{display:block;font-size:.68rem;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin:var(--sds-sp-3,12px) 0 .2rem}
+#p-normas .cn-texto{font-size:.85rem;line-height:1.6;color:var(--text);background:var(--bg-subtle);border-left:3px solid var(--c-teal2);border-radius:var(--r);padding:.6rem .8rem;white-space:pre-wrap;overflow-wrap:anywhere}
+#p-normas .cn-texto.es-resumen{border-left-color:var(--border2,var(--border))}
+#p-normas .cn-sirve{font-size:.83rem;line-height:1.55;color:var(--text);white-space:pre-wrap}
+#p-normas .cn-fuente{font-size:.72rem;color:var(--text3);margin-top:var(--sds-sp-2,8px)}
+#p-normas .cn-grupo{font-size:.9rem;font-weight:700;margin:var(--sds-sp-4,16px) 0 var(--sds-sp-2,8px);color:var(--text)}
+#p-normas .cn-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:var(--sds-sp-2,8px)}
+#p-normas .cn-lista button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:.6rem .75rem;cursor:pointer}
+#p-normas .cn-lista button:hover,#p-normas .cn-lista button:focus-visible{border-color:var(--c-teal2);outline:none}
+#p-normas .cn-lista b{font-size:.84rem}
+#p-normas .cn-lista small{display:block;font-size:.74rem;color:var(--text3);margin-top:.15rem;line-height:1.35}
+#p-normas [hidden]{display:none !important}
 #p-consulta-normativa .liq-seccion{margin-bottom:var(--sds-sp-4,16px)}
 #p-consulta-normativa .liq-h2{font-size:1.05rem;font-weight:700;color:var(--text);margin:0 0 var(--sds-sp-3,12px);letter-spacing:-.01em}
 #p-consulta-normativa .liq-entrada p{font-size:.88rem;color:var(--text2);line-height:1.55;max-width:820px;margin:.35rem 0}
@@ -4832,24 +4909,44 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="malla-head">
           <div>
             <h2 class="malla-titulo">Malla contractual</h2>
-            <p class="malla-sub" id="malla-sub">Qué contrato rige con cada pagador y hasta cuándo.</p>
+            <p class="malla-sub" id="malla-sub">Qué contrato tiene cada pagador y hasta cuándo, según la malla de Contratación.</p>
           </div>
           <div class="malla-buscar">
             <svg class="i i-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="malla-q" placeholder="Buscar pagador, contrato o tarifa…" oninput="mallaBuscarEnVivo()">
+            <input id="malla-q" aria-label="Buscar en la malla" placeholder="Buscar pagador, contrato o tarifa…" oninput="mallaBuscarEnVivo()">
           </div>
         </div>
+        <!-- 11-11-2026: el motor ya sabía contestar qué contrato regía un día
+             dado (es lo que usa el escrito de una glosa); la pantalla no lo ofrecía. -->
         <div class="maos-buscador">
-          <label class="maos-lbl">Material de osteosíntesis — precio institucional</label>
+          <label class="maos-lbl" for="malla-dia-pagador">¿Qué contrato regía el día de la atención?</label>
+          <div class="maos-fila">
+            <select id="malla-dia-pagador" aria-label="Pagador"><option value="">— Escoja el pagador —</option></select>
+            <input id="malla-dia-fecha" type="date" aria-label="Fecha de la atención" title="Fecha de la atención"
+                   style="flex:0 0 auto;min-width:150px" onkeydown="if(event.key==='Enter') mallaQueRegia()">
+            <button class="btn btn-primary btn-sm" onclick="mallaQueRegia()">Consultar</button>
+          </div>
+          <div id="malla-dia-resultado" aria-live="polite"></div>
+        </div>
+        <div class="maos-buscador">
+          <label class="maos-lbl" for="maos-q">Material de osteosíntesis: precio institucional</label>
           <div class="maos-fila">
             <input id="maos-q" placeholder="Código FMO o descripción: tornillo cortical 3.5"
                    onkeydown="if(event.key==='Enter') maosBuscar()">
-            <input id="maos-fecha" type="date" title="Fecha del servicio o de la factura"
+            <input id="maos-fecha" type="date" aria-label="Fecha del servicio o de la factura" title="Fecha del servicio o de la factura"
                    style="flex:0 0 auto;min-width:150px" onchange="maosBuscar()">
             <button class="btn btn-primary btn-sm" onclick="maosBuscar()">Buscar</button>
           </div>
+          <!-- El párrafo de defensa depende de a quién se le contesta: solo a
+               los destinatarios del correo del 10-03-2026 se les puede decir
+               que la resolución se les comunicó. -->
+          <div class="maos-fila">
+            <input id="maos-eps" list="maos-eps-lista" autocomplete="off" aria-label="Entidad a la que se le contesta"
+                   placeholder="Entidad a la que se le contesta (hace falta para armar el párrafo)">
+            <datalist id="maos-eps-lista"></datalist>
+          </div>
           <small class="maos-nota" id="maos-nota">Anexo 09 de la resolución vigente. La fecha decide cuál: la Resolución 100 de 2026 derogó a la 194 de 2025 el 6 de marzo.</small>
-          <div id="maos-resultado"></div>
+          <div id="maos-resultado" aria-live="polite"></div>
         </div>
         <div class="malla-cards" id="malla-cards"></div>
         <div id="malla-listas"><div class="malla-vacio">Cargando…</div></div>
@@ -5047,7 +5144,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <div class="ctr-meta-title">📁 Contratos y tarifas del share</div>
               <div class="ctr-share-sub">Lo que hay en <b>\\Prime\servidor_cartera_glosas\…\7. CONTRATOS Y MINUTAS</b>, por EPS. El motor propone el contrato, los otrosíes y el tarifario vigentes; hasta que coordinación los confirma, no entran al dictamen. Solo se leen los nombres: no se abre ningún archivo.</div>
             </div>
-            <button type="button" class="btn-sm ghost" id="ctr-share-releer" onclick="shareCargar(true)">Volver a leer el share</button>
+            <button type="button" class="btn-sm ghost" id="ctr-share-releer" data-no-consulta="1" onclick="shareCargar(true)">Volver a leer el share</button>
           </div>
           <div class="ctr-share-estado" id="ctr-share-estado">Cargando…</div>
           <div class="ctr-share-aviso" id="ctr-share-aviso" hidden></div>
@@ -5061,18 +5158,18 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
              (auditoría 10-jun-2026). -->
         <div class="card-doc ctr-meta-card">
           <div class="ctr-meta-head">
-            <div class="ctr-meta-title">📋 Metadatos del contrato <span class="badge-ia">PARA DICTÁMENES IA</span></div>
+            <div class="ctr-meta-title">Datos del contrato que cita el escrito</div>
             <div class="field">
               <label for="ctr-meta-eps">EPS / Entidad pagadora</label>
               <select id="ctr-meta-eps" onchange="ctrMetaCargar()">
-                <option value="">— Seleccione EPS —</option>
+                <option value="">— Escoja la entidad —</option>
               </select>
             </div>
           </div>
           <div class="ctr-meta-banner">
             <span class="ico">ℹ</span>
-            <span>Estos datos se inyectan al prompt de la IA cuando analiza glosas de esta EPS —
-            el dictamen citará número de contrato, NITs y proceso SECOP automáticamente.</span>
+            <span>El motor usa estos datos al escribir la respuesta de una glosa de esta entidad:
+            el número del contrato, los NIT y el proceso SECOP. <span id="ctr-meta-quien"></span></span>
           </div>
           <div class="ctr-meta-estado nuevo" id="ctr-meta-estado" style="display:none"></div>
           <div id="ctr-meta-form" style="display:none">
@@ -5122,32 +5219,40 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <div class="field span-2">
                 <label for="cm-objeto">Objeto contractual</label>
                 <textarea id="cm-objeto" rows="4" maxlength="5000" placeholder="Ej: Prestación de servicios integrales de salud a los usuarios del Subsistema de Salud de las Fuerzas Militares adscritos al DMBUG..."></textarea>
-                <div class="ctr-meta-hint">Máx 5000 caracteres — la IA cita los primeros 400 en el dictamen.</div>
+                <div class="ctr-meta-hint">Hasta 5.000 letras. El escrito cita las primeras 400.</div>
               </div>
               <div class="field span-2">
                 <label for="cm-modalidad-input">Modalidades tarifarias pactadas</label>
                 <div class="ctr-meta-chips" id="cm-modalidades" onclick="document.getElementById('cm-modalidad-input').focus()">
                   <input id="cm-modalidad-input" onkeydown="ctrMetaChipKey(event)" placeholder="Escriba y presione Enter (ej: TARIFA PROPIA ESE, SOAT UVB)"/>
                 </div>
-                <div class="ctr-meta-hint">Enter o coma agrega · × quita · Backspace borra la última.</div>
+                <div class="ctr-meta-hint">Enter o coma agrega · × quita · la tecla de borrar quita la última.</div>
               </div>
               <div class="field span-2">
                 <label>Anexos integrales del contrato</label>
                 <div id="cm-anexos"></div>
-                <div style="display:flex;gap:.5rem;margin-top:.45rem;flex-wrap:wrap">
-                  <button type="button" class="btn-sm ghost" onclick="ctrMetaAgregarAnexo('','')">+ Agregar anexo</button>
-                  <button type="button" class="btn-sm ghost" onclick="ctrMetaCargarSugeridos()">⤓ Cargar anexos comunes</button>
+                <!-- El permiso va en el de afuera: aplicarPermisosDelMenu() le
+                     pone y le quita el display, y borraría el flex de adentro. -->
+                <div data-solo-coordinacion="1">
+                  <div style="display:flex;gap:.5rem;margin-top:.45rem;flex-wrap:wrap">
+                    <button type="button" class="btn-sm ghost" onclick="ctrMetaAgregarAnexo('','')">+ Agregar anexo</button>
+                    <button type="button" class="btn-sm ghost" onclick="ctrMetaCargarSugeridos()">Cargar los anexos comunes</button>
+                  </div>
                 </div>
               </div>
             </div>
             <div class="ctr-meta-footer">
               <span class="ctr-meta-pdfinfo" id="cm-pdf-info"></span>
-              <button type="button" class="btn-guardar-meta" id="cm-btn-guardar" onclick="ctrMetaGuardar()">💾 Guardar metadatos</button>
+              <button type="button" class="btn-guardar-meta" id="cm-btn-guardar" data-solo-coordinacion="1" onclick="ctrMetaGuardar()">Guardar los datos</button>
             </div>
           </div>
         </div>
 
-        <div class="section-title">Contratos vigentes <span id="n-contratos">0</span></div>
+        <!-- 11-11-2026: se llamaba «Contratos vigentes» y traía ocho pagadores que
+             la malla, en la pestaña de al lado, da por vencidos. Son los textos
+             que el motor tiene guardados; si rige o no, lo dice la malla. -->
+        <div class="section-title">Contratos cargados en el motor <span id="n-contratos">0</span></div>
+        <p class="ctr-cargados-nota" id="ctr-cargados-nota">El texto que el motor tiene guardado de cada entidad. Si el contrato rige hoy lo dice la malla, y va debajo de cada uno.</p>
         <div class="contratos-grid" id="contratos-grid"></div>
 
     <!-- TARIFAS: dentro de la misma pantalla desde el 26-10-2026 (MG-13).
@@ -5167,13 +5272,14 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         </div>
 
         <!-- Bloque de carga Excel (Famisanar 3 hojas) -->
-        <div class="form-card" style="margin-bottom:1rem;border:2px solid #0ea5e9;">
-          <h3 style="display:flex;align-items:center;gap:.5rem;">📊 Subir Excel de tarifas <span style="background:#0ea5e9;color:#fff;font-size:.68rem;padding:.1rem .45rem;border-radius:4px;">RECOMENDADO</span></h3>
+        <p class="ctr-cargados-nota" id="tar-solo-coordinacion" hidden>Las tarifas las carga y las archiva coordinación. Aquí puede buscarlas.</p>
+        <div class="form-card" style="margin-bottom:1rem;" data-solo-coordinacion="1">
+          <h3>Subir el Excel de tarifas</h3>
           <p style="font-size:.82rem;color:var(--text3);margin-bottom:.8rem;line-height:1.5;">
             Suba directo el Excel que envía la EPS (tipo Famisanar) con 3 hojas:
             <b>Anexo 3</b> (Servicios CUPS con SOAT ± %), <b>Anexo 3.1</b> (Medicamentos valor fijo)
             y <b>Anexo 3.2</b> (Suministros con IVA).
-            El sistema auto-detecta EPS, contrato y vigencia desde el encabezado.
+            El motor lee del encabezado la entidad, el contrato y la vigencia.
           </p>
           <div class="field">
             <label for="tar-xlsx-eps-override">EPS (opcional, solo si el Excel no la trae clara)</label>
@@ -5207,73 +5313,52 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div style="background:#fef3c7;border-left:3px solid #d97706;padding:.7rem .9rem;border-radius:6px;margin-top:.8rem;display:flex;gap:.7rem;align-items:flex-start;">
             <input type="checkbox" id="tar-xlsx-reemplazar" style="margin-top:.25rem;flex-shrink:0;width:16px;height:16px;cursor:pointer;"/>
             <label for="tar-xlsx-reemplazar" style="flex:1;cursor:pointer;font-size:.82rem;line-height:1.45;color:#7c2d12;text-transform:none;letter-spacing:0;font-weight:400;margin:0;">
-              <span style="font-weight:600;display:block;margin-bottom:.15rem;">🗑️ Reemplazar tarifas existentes de esta EPS</span>
+              <span style="font-weight:600;display:block;margin-bottom:.15rem;">Reemplazar las tarifas que ya tiene esta entidad</span>
               <span style="font-size:.75rem;color:#92400e;">
-                Borra todas las tarifas actuales de la EPS antes de cargar el Excel nuevo.
-                Útil para renovaciones de contrato o si se subió mal antes.
-                <b>Acción irreversible.</b>
+                Borra todas las tarifas actuales de la entidad antes de cargar el Excel nuevo.
+                Sirve cuando se renueva el contrato o cuando el anterior se subió mal.
+                <b>No se puede deshacer.</b>
               </span>
             </label>
           </div>
           <div class="btn-row">
-            <button class="btn btn-primary" onclick="subirTarifasExcel()">📊 Importar Excel</button>
+            <button class="btn btn-primary" onclick="subirTarifasExcel()">Importar el Excel</button>
           </div>
           <div id="tar-xlsx-result" style="margin-top:.8rem;"></div>
         </div>
 
-        <!-- Bloque de carga PDF del CONTRATO (cláusulas literales) -->
-        <div class="form-card" style="margin-bottom:1rem;border:2px solid #8b5cf6;">
-          <h3 style="display:flex;align-items:center;gap:.5rem;">
-            <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" style="color:#8b5cf6;flex-shrink:0;">
-              <path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zM11.5 9.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z"/>
-            </svg>
-            Subir PDF del contrato (extracción IA de cláusulas)
-            <span style="background:#8b5cf6;color:#fff;font-size:.68rem;padding:.1rem .45rem;border-radius:4px;">NUEVO</span>
-          </h3>
+        <!-- Las cláusulas del contrato (11-11-2026). Aquí estaba «Subir PDF del
+             contrato (extracción IA de cláusulas)»: mandaba el contrato completo a
+             la IA sin dar antes la cuenta, y MG-13 (26-10-2026) dice que eso va
+             después, solo sobre los contratos confirmados y con la cuenta exacta.
+             Queda apagado en el servidor (CONTRATOS_CLAUSULAS_IA). Lo ya cargado
+             se sigue viendo y usando. -->
+        <div class="form-card" style="margin-bottom:1rem;">
+          <h3>Cláusulas del contrato</h3>
           <p style="font-size:.82rem;color:var(--text3);margin-bottom:.8rem;line-height:1.5;">
-            Sube el PDF del contrato firmado con la EPS. Claude lee el documento, extrae las
-            <b>cláusulas literales</b> (tarifas, soportes, autorizaciones, cobertura, facturación) y
-            las inyecta como contexto al generar dictámenes.
-            El resultado: el motor cita textualmente la cláusula contractual al objetar — defensa <b>inatacable</b>
-            porque la EPS firmó el documento que se cita.
+            Las cláusulas que el motor ya tiene de cada contrato y que cita al responder.
+            Leer un contrato nuevo con IA está apagado: va después, solo sobre los contratos que
+            coordinación confirme arriba, y con la cuenta de lo que cuesta antes de enviar nada.
           </p>
           <div class="field">
-            <label for="ctr-pdf-eps">EPS (debe existir en Contratos)</label>
-            <select id="ctr-pdf-eps">
-              <option value="">— Seleccione EPS —</option>
+            <label for="ctr-pdf-eps">Entidad</label>
+            <select id="ctr-pdf-eps" onchange="cargarClausulasContrato()">
+              <option value="">— Escoja la entidad —</option>
             </select>
           </div>
-          <div class="field">
-            <label for="ctr-pdf-file">Archivo PDF del contrato (máx 30 MB)</label>
-            <input type="file" id="ctr-pdf-file" accept=".pdf"/>
-          </div>
-          <div style="background:#ede9fe;border-left:3px solid #8b5cf6;padding:.7rem .9rem;border-radius:6px;margin-top:.8rem;font-size:.78rem;line-height:1.45;color:#5b21b6;">
-            <b>ℹ️ Cómo funciona:</b><br>
-            • Se sube SOLO el contrato vigente (subir uno nuevo reemplaza el anterior y sus cláusulas).<br>
-            • Claude tarda 30-60 segundos en analizar contratos de 30-50 páginas.<br>
-            • El PDF debe tener texto seleccionable (no escaneado puro). Si es escaneado, OCR primero.<br>
-            • Costo: ~$0.10-0.30 USD por contrato (one-time).
-          </div>
           <div class="btn-row">
-            <button class="btn btn-primary" onclick="subirContratoPDF()" id="btn-subir-contrato-pdf">
-              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" style="flex-shrink:0;">
-                <path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zM11.5 9.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z"/>
-              </svg>
-              Subir y extraer cláusulas
-            </button>
-            <button class="btn-sm ghost" onclick="cargarClausulasContrato()" id="btn-ver-clausulas">📑 Ver cláusulas existentes</button>
+            <button class="btn-sm ghost" onclick="cargarClausulasContrato()" id="btn-ver-clausulas">Ver las cláusulas cargadas</button>
           </div>
-          <div id="ctr-pdf-result" style="margin-top:.8rem;"></div>
           <div id="ctr-clausulas-list" style="margin-top:.8rem;"></div>
         </div>
 
         <!-- Bloque de carga CSV (alternativo) -->
-        <details class="form-card" style="margin-bottom:1rem;">
-          <summary style="cursor:pointer;font-weight:600;">📤 Opción alternativa: subir CSV manual</summary>
+        <details class="form-card" style="margin-bottom:1rem;" data-solo-coordinacion="1">
+          <summary style="cursor:pointer;font-weight:600;">Otra forma: subir un CSV</summary>
           <p style="font-size:.82rem;color:var(--text3);margin:.8rem 0;">
             Columnas: <code>eps, cups, descripcion, valor, contrato, modalidad,
             vigencia_desde, vigencia_hasta</code>. Separador tab, coma o punto-y-coma.
-            Todas las filas se guardan como <code>VALOR_FIJO</code>.
+            Todas las filas se guardan como valor fijo en pesos.
           </p>
           <div class="field">
             <label for="tar-eps-default">EPS por defecto (si el CSV no trae columna eps)</label>
@@ -5284,8 +5369,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <input type="file" id="tar-file" accept=".csv,.txt"/>
           </div>
           <div class="btn-row">
-            <button class="btn btn-primary" onclick="subirTarifasCSV()">📤 Importar CSV</button>
-            <a href="/static/plantilla_tarifas.csv" download class="btn btn-ghost" style="text-decoration:none;">📋 Plantilla CSV</a>
+            <button class="btn btn-primary" onclick="subirTarifasCSV()">Importar el CSV</button>
+            <a href="/static/plantilla_tarifas.csv" download class="btn btn-ghost" style="text-decoration:none;">Bajar la plantilla</a>
           </div>
           <div id="tar-import-result" style="margin-top:.8rem;"></div>
         </details>
@@ -5307,7 +5392,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <th>Contrato</th><th>Fuente</th><th>Acciones</th>
             </tr></thead>
             <tbody id="tar-body">
-              <tr class="empty-row"><td colspan="9">Sin tarifas cargadas. Suba un Excel o CSV arriba.</td></tr>
+              <tr class="empty-row"><td colspan="9">Todavía no hay tarifas cargadas.</td></tr>
             </tbody>
           </table>
         </div>
@@ -5840,7 +5925,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <div style="flex:1 1 auto;overflow-y:auto;overflow-x:hidden;width:100%;min-height:0;">
         <div class="panel-hero">
           <div class="panel-hero-inner">
-            <span class="panel-hero-tag">Liquidador + biblioteca legal</span>
+            <span class="panel-hero-tag">Liquidador de tarifas</span>
             <h1>Liquidador de tarifas SOAT y tarifas propias del HUS</h1>
             <section id="liq-entrada" class="liq-entrada" aria-label="De dónde salen las tarifas">
               <!-- 27-10-2026 (revisión): la calculadora tiene que verse al entrar. Lo de
@@ -5850,9 +5935,6 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 Liquide en línea las tarifas del Manual SOAT (en UVB) y las tarifas propias del HUS, por el
                 CUPS de la factura, el código SOAT o el nombre del procedimiento.
               </div>
-              <p class="liq-saltos">
-                <a href="#cn-pregunta" onclick="return liqIrA(event, 'cn-pregunta')">Ir a la biblioteca de normas</a>
-              </p>
               <div id="liq-ficha-estado" class="liq-ficha-estado" hidden></div>
               <details id="liq-de-donde" class="liq-de-donde">
                 <summary>De dónde salen las tarifas, cuándo se verificaron y qué rige si hay contrato</summary>
@@ -5979,35 +6061,50 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div id="liq-fuentes-cuerpo"><span class="skeleton skeleton-line" aria-hidden="true"></span><span class="skeleton skeleton-line short" aria-hidden="true"></span></div>
         </section>
 
-        <!-- 12. Biblioteca de normas (sin cambios de fondo) -->
-        <h2 class="liq-h2" style="margin-top:1.5rem">Biblioteca de normas</h2>
-        <div class="form-card">
-          <h3>Buscar en la biblioteca</h3>
+        </div>
+      </div>
+    </div>
 
-          <div class="field">
-            <label for="cn-pregunta">Pregunta</label>
-            <textarea id="cn-pregunta" rows="3" placeholder="Ej: ¿cuál es el plazo para formular una glosa? / ¿qué dice el Art. 57 de la Ley 1438? / ¿qué norma regula la historia clínica?"></textarea>
-          </div>
-
-          <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;">
-            <button class="btn-primary" onclick="consultarNormativa()">Consultar</button>
-            <button class="btn-secondary" onclick="listarNormas()">Ver todas las normas indexadas</button>
-          </div>
-
-          <div style="margin-top:1rem;">
-            <div style="font-size:.75rem;color:var(--text3);margin-bottom:.5rem;">Ejemplos rápidos:</div>
-            <div style="display:flex;gap:.4rem;flex-wrap:wrap;">
-              <button class="etapa-btn" onclick="document.getElementById('cn-pregunta').value='¿Cuál es el plazo del Art. 57 de la Ley 1438?';consultarNormativa()">Plazos Art. 57</button>
-              <button class="etapa-btn" onclick="document.getElementById('cn-pregunta').value='¿Qué dice la Resolución 2284 de 2023?';consultarNormativa()">Res. 2284/2023</button>
-              <button class="etapa-btn" onclick="document.getElementById('cn-pregunta').value='¿Qué norma regula la historia clínica?';consultarNormativa()">Historia clínica</button>
-              <button class="etapa-btn" onclick="document.getElementById('cn-pregunta').value='¿Cuándo aplica la Circular 030 de 2013?';consultarNormativa()">Circular 030/2013</button>
-              <button class="etapa-btn" onclick="document.getElementById('cn-pregunta').value='¿Qué régimen regula la atención de PPL?';consultarNormativa()">Régimen PPL</button>
-              <button class="etapa-btn" onclick="document.getElementById('cn-pregunta').value='Autonomía médica en Colombia';consultarNormativa()">Autonomía médica</button>
+    <!-- NORMAS (11-11-2026, P-119). Era el último cuadro de «Normatividad (Res.
+         2284)», debajo del liquidador: quien buscaba una norma tenía que bajar
+         toda la pantalla, y quien quería liquidar no la buscaba en
+         «Normatividad». Ahora son dos pestañas de «Tarifas y normas». Busca en
+         las mismas normas que usa el escrito de una glosa
+         (app/services/biblioteca_normas.py), no en la lista sin verificar. -->
+    <div class="panel" id="p-normas">
+      <div style="flex:1 1 auto;overflow-y:auto;overflow-x:hidden;width:100%;min-height:0;">
+        <div class="panel-hero">
+          <div class="panel-hero-inner">
+            <span class="panel-hero-tag">Normas</span>
+            <h1>Las normas que usa el motor al contestar una glosa</h1>
+            <div class="panel-hero-sub" id="cn-que-es">
+              Escriba una pregunta, el número de una norma o un tema. Sale el texto del artículo cuando el
+              motor lo tiene, para qué sirve al contestar una glosa y si la norma sigue vigente.
             </div>
           </div>
         </div>
-
-        <div id="cn-resultados" aria-live="polite" style="margin-top:1.5rem;"></div>
+        <div class="cn-cuerpo">
+          <div class="form-card">
+            <div class="field">
+              <label for="cn-pregunta">Pregunta, norma o tema</label>
+              <textarea id="cn-pregunta" rows="2" maxlength="600" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();consultarNormativa();}"
+                placeholder="Ej: plazo para responder una glosa · art. 57 de la Ley 1438 · resolución 2284 · historia clínica"></textarea>
+            </div>
+            <div class="cn-botones">
+              <button class="btn btn-primary" id="cn-buscar" type="button" onclick="consultarNormativa()">Buscar</button>
+              <button class="btn btn-ghost" type="button" onclick="listarNormas()">Ver todas las normas</button>
+            </div>
+            <div class="cn-ejemplos" aria-label="Ejemplos">
+              <span>Ejemplos:</span>
+              <button class="etapa-btn" type="button" onclick="cnEjemplo('¿Cuál es el plazo para responder una glosa?')">Plazo para responder</button>
+              <button class="etapa-btn" type="button" onclick="cnEjemplo('Art. 57 de la Ley 1438')">Art. 57 Ley 1438</button>
+              <button class="etapa-btn" type="button" onclick="cnEjemplo('Resolución 2284 de 2023')">Res. 2284 de 2023</button>
+              <button class="etapa-btn" type="button" onclick="cnEjemplo('historia clínica')">Historia clínica</button>
+              <button class="etapa-btn" type="button" onclick="cnEjemplo('urgencias sin autorización')">Urgencias sin autorización</button>
+              <button class="etapa-btn" type="button" onclick="cnEjemplo('intereses de mora por no pago')">Intereses de mora</button>
+            </div>
+          </div>
+          <div id="cn-resultados" aria-live="polite"></div>
         </div>
       </div>
     </div>
@@ -6118,111 +6215,89 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
     <!-- ─── SOPORTES (anclar servidor de archivos) ─── -->
     <div class="panel" id="p-soportes">
+      <!-- 11-11-2026 (prueba y error de «Soportes»). La pantalla hablaba de cuando
+           el motor estaba en la nube («corre en Render», «Plan B — Jump-box»), con
+           palabras de sistemas («Raíz accesible», «Último build», «scheduler»), y
+           «Subir .zip» guardaba dentro del servidor de radicación. Ahora dice lo
+           que es: el motor LEE los soportes del servidor y solo escribe en su
+           propia carpeta. -->
       <div style="flex:1 1 auto;overflow-y:auto;overflow-x:hidden;width:100%;min-height:0;">
         <div class="panel-hero">
           <div class="panel-hero-inner">
-            <span class="panel-hero-tag">Servidor de archivos</span>
-            <h1>Soportes — Indexador del servidor de radicación</h1>
+            <span class="panel-hero-tag">Soportes radicados</span>
+            <h1>Soportes de las facturas</h1>
             <div class="panel-hero-sub">
-              📁 Anclar el servidor de archivos del HUS (<code>\\Prime\radicacion_2026</code>) para que el motor
-              detecte automáticamente los PDFs de cada factura (FEV, HEV, RIPS, etc.) al responder glosas.
-              Estructura real: <code>{N}. {MES} {AÑO} - SOPORTES RADICACION / {EPS} / {radicador} / ENV-xxx / HUS{factura} / FEV_900006037_HUS{factura}.pdf</code>.
+              Los PDF y los archivos que se radicaron con cada factura, como están en el servidor de
+              radicación. El motor los lee de ahí para responder las glosas; aquí se buscan y se abren.
+              El motor no cambia nada en ese servidor.
             </div>
           </div>
         </div>
-        <div style="padding:1.5rem 2rem;max-width:1100px;margin:0 auto">
+        <div class="sop-cuerpo">
 
-          <!-- Estado del indexador -->
+          <!-- El índice -->
           <div class="form-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:.8rem">
+            <div class="sop-cabeza">
               <div>
-                <h3 style="margin:0">📊 Estado del indexador</h3>
-                <p style="font-size:.75rem;color:var(--text3);margin-top:.25rem">Reconstruye el índice de soportes en disco. El scheduler corre cada 24h a las 2 AM.</p>
+                <h3>Índice de soportes</h3>
+                <p class="sop-nota">La lista que el motor arma de lo que hay en el servidor, para encontrar rápido los soportes de cada factura. Se vuelve a armar sola cada madrugada.</p>
               </div>
-              <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-                <button class="btn-secondary" onclick="cargarSoportesEstado()">Actualizar</button>
-                <button class="btn-primary" onclick="reindexarSoportes()">🔄 Reindexar ahora</button>
+              <div class="sop-botones">
+                <button type="button" class="btn btn-secondary" onclick="cargarSoportesEstado()">Actualizar</button>
+                <button type="button" class="btn btn-primary" id="sop-reindexar" data-no-consulta="1" onclick="reindexarSoportes()">Volver a armar el índice</button>
               </div>
             </div>
-            <div id="soportes-estado" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem"></div>
+            <div id="soportes-estado" class="sop-estado" aria-live="polite"></div>
           </div>
 
-          <!-- Buscador por factura -->
+          <!-- Buscar -->
           <div class="form-card">
-            <h3>🔎 Buscar soportes por factura</h3>
-            <p style="font-size:.78rem;color:var(--text3);margin-bottom:.8rem">
-              Pegue el número de factura (<code>HUS487175</code>, <code>HUS0000487175</code> o solo <code>487175</code>) — se normaliza por la parte numérica.
+            <h3>Buscar soportes</h3>
+            <p class="sop-nota">
+              Por el número de la factura (<code>HUS487175</code>, <code>HUS0000487175</code> o solo <code>487175</code>),
+              por el envío (<code>ENV-189840</code>) o por el nombre de la entidad.
             </p>
-            <div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">
-              <div class="field" style="margin:0;flex:1;min-width:240px">
-                <label for="soportes-q" style="font-size:.7rem">Número de factura</label>
+            <div class="sop-fila">
+              <div class="field sop-campo">
+                <label for="soportes-q">Factura, envío o entidad</label>
                 <input id="soportes-q" type="text" placeholder="Ej: HUS0000487175" onkeydown="if(event.key==='Enter')buscarSoportesFactura()" />
               </div>
-              <button class="btn-primary" onclick="buscarSoportesFactura()">Buscar</button>
+              <button type="button" class="btn btn-primary" id="sop-buscar" onclick="buscarSoportesFactura()">Buscar</button>
             </div>
-            <div id="soportes-resultados" style="margin-top:1rem"></div>
+            <div id="soportes-resultados" class="sop-resultados" aria-live="polite"></div>
           </div>
 
-          <!-- F3: Subir ZIP de soportes -->
-          <div class="form-card" style="border:2px dashed #0ea5e9;background:rgba(14,165,233,.04)">
-            <h3 style="color:#0369a1">📦 Subir paquete .zip de soportes</h3>
-            <p style="font-size:.78rem;color:var(--text3);margin-bottom:.8rem">
-              Si el jump-box no está conectado o necesita anexar soportes a mano, puede subir un .zip con la estructura:
-              <code>FACTURA_HUS487233/FEV.pdf</code>, <code>FACTURA_HUS487233/HC.pdf</code>, etc.
-              Max 250 MB comprimido / 800 MB descomprimido / 500 archivos. Solo .pdf .json .xml .txt .csv.
+          <!-- Subir un ZIP: va a la carpeta del motor, no al servidor -->
+          <div class="form-card" id="sop-subir" data-no-consulta="1">
+            <h3>Subir un .zip de soportes</h3>
+            <p class="sop-nota">
+              Para anexar soportes que no están en el servidor de radicación. Quedan guardados en la carpeta
+              del motor, <b>no en el servidor</b>, y aparecen al buscar de una vez.
+              Cada archivo tiene que decir de qué factura es: en su nombre
+              (<code>FEV_900006037_HUS487233.pdf</code>) o en su carpeta (<code>HUS487233/historia.pdf</code>).
+              Solo PDF, JSON, XML, TXT y CSV. Hasta 250 MB y 500 archivos por ZIP.
             </p>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;align-items:flex-end">
+            <div class="sop-dos">
               <div class="field" style="margin:0">
-                <label for="zip-file" style="font-size:.7rem">Archivo .zip</label>
+                <label for="zip-file">Archivo .zip</label>
                 <input id="zip-file" type="file" accept=".zip" />
               </div>
               <div class="field" style="margin:0">
-                <label for="zip-subcarpeta" style="font-size:.7rem">Subcarpeta (opcional)</label>
-                <input id="zip-subcarpeta" type="text" placeholder="Ej: ABRIL 2026 - SOPORTES/COMPENSAR" />
+                <label for="zip-subcarpeta">Mes y entidad (opcional)</label>
+                <input id="zip-subcarpeta" type="text" placeholder="Ej: ABRIL 2026 - SOPORTES RADICACION/COMPENSAR" />
               </div>
             </div>
-            <div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap">
-              <button class="btn-primary" onclick="subirSoportesZip()">⬆️ Subir y extraer</button>
-              <button class="btn-ghost" onclick="document.getElementById('zip-file').value='';document.getElementById('zip-subcarpeta').value='';document.getElementById('zip-resumen').innerHTML='';" style="font-size:.78rem">Limpiar</button>
+            <div class="sop-botones" style="margin-top:.8rem">
+              <button type="button" class="btn btn-primary" id="sop-subir-btn" onclick="subirSoportesZip()">Subir el ZIP</button>
+              <button type="button" class="btn btn-ghost" onclick="document.getElementById('zip-file').value='';document.getElementById('zip-subcarpeta').value='';document.getElementById('zip-resumen').innerHTML='';">Limpiar</button>
             </div>
             <div id="zip-progress" style="margin-top:.8rem;display:none">
-              <div style="font-size:.75rem;color:var(--text2);margin-bottom:.3rem">
+              <div class="sop-nota" style="margin-bottom:.3rem">
                 <span id="zip-progress-pct">0%</span> · <span id="zip-progress-name">—</span>
               </div>
-              <div style="background:#e2e8f0;height:6px;border-radius:3px;overflow:hidden">
-                <div id="zip-progress-bar" style="background:#0ea5e9;height:100%;width:0%;transition:width .2s ease"></div>
-              </div>
+              <div class="sop-barra"><div id="zip-progress-bar"></div></div>
             </div>
-            <div id="zip-resumen" style="margin-top:.8rem"></div>
-          </div>
-
-          <!-- Cómo conectar el servidor -->
-          <div class="form-card" style="border:2px dashed #f59e0b;background:#fffbeb">
-            <h3 style="color:#92400e">🔌 Cómo conectar su servidor de archivos</h3>
-            <p style="font-size:.8rem;color:var(--text2);margin-bottom:.8rem">
-              El motor corre en Render (cloud). Su servidor <code>\\Prime\radicacion_2026</code> está en la red local del HUS. Hay dos formas de conectarlos:
-            </p>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.8rem">
-              <div style="background:#fff;border:1px solid #f59e0b;border-radius:8px;padding:1rem">
-                <div style="font-size:.85rem;font-weight:700;color:#92400e;margin-bottom:.4rem">Plan A — Mount CIFS directo</div>
-                <p style="font-size:.75rem;color:var(--text2);line-height:1.5">
-                  Infra del HUS expone <code>\\Prime</code> a Render vía VPN/túnel y se monta como <code>/mnt/radicacion_2026</code>. El motor lee el share en tiempo real.
-                </p>
-                <p style="font-size:.7rem;color:var(--text3);margin-top:.5rem">
-                  Variable: <code>SOPORTES_ROOT=/mnt/radicacion_2026</code>
-                </p>
-              </div>
-              <div style="background:#fff;border:2px solid #10b981;border-radius:8px;padding:1rem">
-                <div style="font-size:.85rem;font-weight:700;color:#065f46;margin-bottom:.4rem">Plan B — Jump-box agent ⭐ recomendado</div>
-                <p style="font-size:.75rem;color:var(--text2);line-height:1.5">
-                  Una PC del HUS con acceso a <code>Y:\</code> corre <code>tools/jumpbox_sync.py</code> y empuja los archivos al motor por HTTP cada N minutos.
-                </p>
-                <p style="font-size:.7rem;color:var(--text3);margin-top:.5rem">
-                  Variables: <code>MOTOR_URL</code>, <code>MOTOR_TOKEN</code>, <code>SHARE_ROOT=Y:\</code>
-                </p>
-                <button class="btn-secondary btn-sm" style="margin-top:.5rem;font-size:.72rem" onclick="window.open('https://github.com/yesidbadillo820-ship-it/motor-glosas-hus/blob/motor-glosas/tools/README_jumpbox.md','_blank')">📖 Setup paso a paso</button>
-              </div>
-            </div>
+            <div id="zip-resumen" style="margin-top:.8rem" aria-live="polite"></div>
           </div>
 
         </div>
@@ -8492,6 +8567,9 @@ function fmtNumCentavos(v){return (window.SDS_FMT && window.SDS_FMT.numCentavos 
 // la recursión tumba la pantalla entera en vez de degradarse.
 function fmtFecha(v){if(window.SDS_FMT) return window.SDS_FMT.fecha(v); if(!v) return '—'; var d=new Date(v); return isNaN(d.getTime())?'—':d.toLocaleString('es-CO');}
 function fmtFechaCorta(v){if(window.SDS_FMT) return window.SDS_FMT.fechaCorta(v); if(!v) return '—'; var d=new Date(v); return isNaN(d.getTime())?'—':d.toLocaleDateString('es-CO');}
+// «2026-07-28» → «28-07-2026», sin pasar por Date: new Date('2026-07-28') es la
+// medianoche de Londres, que en Colombia todavía es el 27.
+function fmtDia(iso){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? (m[3] + '-' + m[2] + '-' + m[1]) : (iso ? String(iso) : '—'); }
 function authH(){return {'Authorization':'Bearer '+TOKEN}}
 function H(obj){return Object.assign({'Authorization':'Bearer '+TOKEN},obj||{})}
 
@@ -8854,9 +8932,20 @@ function logout(){
 // Consume /vida/saludo (saludo cálido + resumen del día) y /vida/celebraciones
 // (victorias recientes) y las muestra como toasts. El saludo se muestra una
 // vez por día para no cansar.
+// 11-11-2026 (prueba y error de «Consultar»). Dentro de la página nueva, el
+// saludo salía sobre la primera pantalla de siempre que se abriera —el
+// liquidador, los contratos, los soportes— y se quedaba nueve segundos encima
+// de sus botones. Es el saludo de Analizar: ahí espera hasta que se abra.
+function _saludoVaAqui(){
+  if(!(window.EMBEBIDA && EMBEBIDA.activa)) return true;
+  var abierto = document.querySelector('.panel.active');
+  return !!(abierto && abierto.id === 'p-analizar');
+}
 async function iniciarCapaDeVida(){
   try {
     if(!TOKEN) return;
+    if(!_saludoVaAqui()){ window._saludoPendiente = true; return; }
+    window._saludoPendiente = false;
     // Saludo: máximo una vez por día por usuario (el día de Bogotá).
     var hoy = hoyBogota();
     if(localStorage.getItem('hus_saludo_dia') !== hoy){
@@ -8865,13 +8954,16 @@ async function iniciarCapaDeVida(){
         if(rs.ok){
           var s = await rs.json();
           var partes = [];
-          if(s.nuevas_hoy) partes.push(s.nuevas_hoy + ' glosa(s) nueva(s) hoy');
-          // 04-11-2026: las vencidas, aparte y primero (PN-23).
-          if(s.vencidas) partes.push('🚨 ' + s.vencidas + (s.vencidas === 1 ? ' vencida' : ' vencidas'));
-          if(s.por_vencer) partes.push('⏰ ' + s.por_vencer + ' por vencer');
+          if(s.nuevas_hoy) partes.push(fmtNum(s.nuevas_hoy) + (s.nuevas_hoy === 1 ? ' glosa nueva hoy' : ' glosas nuevas hoy'));
+          // 04-11-2026: las vencidas, aparte y primero (PN-23). Con el punto
+          // de miles: «5040 vencidas» se leía mal (11-11-2026).
+          if(s.vencidas) partes.push('🚨 ' + fmtNum(s.vencidas) + (s.vencidas === 1 ? ' vencida' : ' vencidas'));
+          if(s.por_vencer) partes.push('⏰ ' + fmtNum(s.por_vencer) + ' por vencer');
           if(s.recuperado_semana) partes.push('💰 ' + fmtCOP(Number(s.recuperado_semana)) + ' recuperados esta semana');
           if(s.racha_dias >= 3) partes.push('🔥 racha de ' + s.racha_dias + ' días');
           var cuerpo = partes.length ? partes.join(' · ') : (s.mensaje_pendientes || s.frase);
+          // Mientras llegaba la respuesta pudo abrirse otra pantalla.
+          if(!_saludoVaAqui()){ window._saludoPendiente = true; return; }
           if(typeof toast === 'function'){
             toast(s.saludo + ', ' + s.nombre + ' 👋', cuerpo, 'info', {duracion: 9000});
           }
@@ -8884,6 +8976,7 @@ async function iniciarCapaDeVida(){
       var rc = await fetch('/vida/celebraciones', {headers: authH()});
       if(rc.ok){
         var c = await rc.json();
+        if(!_saludoVaAqui()){ window._saludoPendiente = true; return; }
         (c.eventos || []).slice(0,3).forEach(function(ev, i){
           setTimeout(function(){
             if(typeof toast === 'function') toast('¡Un logro! 🎉', ev.mensaje, 'success', {duracion: 8000});
@@ -10268,6 +10361,8 @@ function tab(btn,id){
     }
     window.scrollTo({top: 0, behavior: 'smooth'});
   }
+  // El saludo del día, si quedó esperando a que se abriera Analizar.
+  if(id==='analizar' && window._saludoPendiente && typeof iniciarCapaDeVida === 'function') iniciarCapaDeVida();
   if(id==='dashboard') loadDash();
   if(id==='glosas-adres') loadGlosasAdres();
   if(id==='objeciones-dgh') objCargar();
@@ -10290,6 +10385,8 @@ function tab(btn,id){
   if(id==='conciliacion'){ mesaListar(); if(window.CalendarioConciliacion) CalendarioConciliacion.mostrar(); }
   // 27-10-2026: la ficha del liquidador (datos clave, frecuentes, topes, fuentes).
   if(id==='consulta-normativa') liqFichaCargar();
+  // 11-11-2026: la biblioteca de normas, en su panel. Se llega listo para escribir.
+  if(id==='normas'){ var _cn = document.getElementById('cn-pregunta'); if(_cn) setTimeout(function(){ try{ _cn.focus({preventScroll: true}); }catch(_){ } }, 60); }
   if(id==='audit') loadAudit(1);
   if(id==='mis-glosas'){ loadMisGlosas(); cargarPresetsMisGlosas(); }
   if(id==='gold') cargarPlantillasGold();
@@ -10377,32 +10474,59 @@ async function purgarGlosa(papelera_id){
 }
 
 // ─── TARIFAS CONTRATADAS (admin) ──────────────────────────────────────────
+// 11-11-2026 (prueba y error de «Contratos y tarifas»): con 22.002 tarifas la
+// tabla mostraba 500 sin decirlo; «✕ Archivar» le salía a todo el mundo y el
+// servidor solo se lo deja a coordinación; y los errores decían «Error 500».
+var TAR_TOPE = 500;
 async function cargarTarifas(){
   var body = document.getElementById('tar-body');
   var stats = document.getElementById('tar-stats');
   if(!body) return;
-  var epsFiltro = (document.getElementById('tar-filtro-eps') || {}).value || '';
-  var cupsFiltro = (document.getElementById('tar-filtro-cups') || {}).value || '';
+  var aviso = document.getElementById('tar-solo-coordinacion');
+  var deCoordinacion = typeof esDeCoordinacion === 'function' && esDeCoordinacion();
+  if(aviso) aviso.hidden = deCoordinacion;
+  var epsFiltro = ((document.getElementById('tar-filtro-eps') || {}).value || '').trim();
+  var cupsFiltro = ((document.getElementById('tar-filtro-cups') || {}).value || '').trim();
+  var conFiltro = !!(epsFiltro || cupsFiltro);
   var qs = [];
-  if(epsFiltro.trim()) qs.push('eps=' + encodeURIComponent(epsFiltro.trim()));
-  if(cupsFiltro.trim()) qs.push('cups=' + encodeURIComponent(cupsFiltro.trim()));
-  qs.push('limite=500');
+  if(epsFiltro) qs.push('eps=' + encodeURIComponent(epsFiltro));
+  if(cupsFiltro) qs.push('cups=' + encodeURIComponent(cupsFiltro));
+  qs.push('limite=' + TAR_TOPE);
   body.innerHTML = '<tr class="empty-row"><td colspan="9">Cargando…</td></tr>';
   try{
-    // Stats globales
+    var total = null, porEps = [];
     var rs = await fetch('/tarifas-contratadas/stats', {headers: authH()});
     if(rs.ok){
       var s = await rs.json();
-      var porEps = (s.por_eps || []).slice(0, 5).map(function(x){ return escHtml(x.eps) + ': ' + x.cantidad; }).join(' · ');
-      if(stats) stats.innerHTML = '📊 <b>' + (s.total_activas || 0) + '</b> tarifas activas' +
-        (porEps ? ' · Top EPS: ' + porEps : '');
+      total = s.total_activas || 0;
+      porEps = s.por_eps || [];
     }
     var r = await fetch('/tarifas-contratadas?' + qs.join('&'), {headers: authH()});
-    if(r.status === 401){ alert('Sesión expirada'); return; }
-    if(!r.ok){ body.innerHTML = '<tr><td colspan="9" style="color:#991b1b">Error '+r.status+'</td></tr>'; return; }
+    if(!r.ok){
+      var mal = await r.json().catch(function(){ return {}; });
+      if(stats) stats.textContent = '';
+      body.innerHTML = '<tr><td colspan="9" style="color:#991b1b">' + escHtml(quePasoConElPedido(null, r.status, mal.detail)) + '</td></tr>';
+      return;
+    }
     var data = await r.json();
+    // Cuántas coinciden de verdad: la lista viene recortada a TAR_TOPE.
+    var coinciden = parseInt(r.headers.get('X-Total-Count') || '', 10);
+    if(isNaN(coinciden)) coinciden = data.length;
+    if(stats){
+      var partes = [];
+      if(total != null) partes.push('<b>' + fmtNum(total) + '</b> ' + (total === 1 ? 'tarifa cargada' : 'tarifas cargadas'));
+      var lasMas = porEps.slice(0, 5).map(function(x){ return escHtml(x.eps) + ': ' + fmtNum(x.cantidad); }).join(' · ');
+      if(lasMas) partes.push(lasMas);
+      if(coinciden > data.length){
+        partes.push('<b>Se muestran ' + fmtNum(data.length) + ' de ' + fmtNum(coinciden) + '</b>' +
+          (conFiltro ? ' que coinciden' : '') + ': filtre por entidad o por código para ver las demás.');
+      } else if(conFiltro){
+        partes.push(fmtNum(coinciden) + (coinciden === 1 ? ' coincide' : ' coinciden') + ' con el filtro');
+      }
+      stats.innerHTML = partes.join(' · ');
+    }
     if(!data.length){
-      body.innerHTML = '<tr class="empty-row"><td colspan="9">Sin tarifas que coincidan con los filtros.</td></tr>';
+      body.innerHTML = '<tr class="empty-row"><td colspan="9">' + (conFiltro ? 'Ninguna tarifa coincide con el filtro.' : 'Todavía no hay tarifas cargadas.') + '</td></tr>';
       return;
     }
     body.innerHTML = data.map(function(t){
@@ -10427,15 +10551,16 @@ async function cargarTarifas(){
         '<td>' + escHtml(t.modalidad || '—') + '</td>' +
         '<td>' + escHtml(t.contrato_numero || '—') + '</td>' +
         '<td style="font-size:.72rem;color:var(--text3);">' + escHtml(t.fuente_archivo || '—') + '</td>' +
-        '<td class="cell-center"><button class="btn-sm" style="color:#b91c1c" onclick="eliminarTarifa(' + t.id + ')">✕ Archivar</button></td>' +
+        '<td class="cell-center">' + (deCoordinacion ? '<button class="btn-sm" style="color:#b91c1c" onclick="eliminarTarifa(' + t.id + ')">Archivar</button>' : '') + '</td>' +
       '</tr>';
     }).join('');
   }catch(e){
-    body.innerHTML = '<tr><td colspan="9" style="color:#991b1b">'+ escHtml(e.message) +'</td></tr>';
+    if(stats) stats.textContent = '';
+    body.innerHTML = '<tr><td colspan="9" style="color:#991b1b">' + escHtml(quePasoConElPedido(e)) + '</td></tr>';
   }
 }
 
-// ─── PDF de contrato → extracción de cláusulas con Claude ───────────
+// ─── Las cláusulas de cada contrato (la lectura con IA está apagada, 11-11-2026) ───
 async function poblarSelectEpsContratos(){
   var sel = document.getElementById('ctr-pdf-eps');
   if(!sel) return;
@@ -10444,88 +10569,12 @@ async function poblarSelectEpsContratos(){
     if(!r.ok) return;
     var contratos = await r.json();
     var seleccionada = sel.value;
-    sel.innerHTML = '<option value="">— Seleccione EPS —</option>' +
+    sel.innerHTML = '<option value="">— Escoja la entidad —</option>' +
       (contratos || []).map(function(c){
         return '<option value="' + escHtml(c.eps) + '">' + escHtml(c.eps) + '</option>';
       }).join('');
     if(seleccionada) sel.value = seleccionada;
   }catch(e){}
-}
-
-async function subirContratoPDF(){
-  var sel = document.getElementById('ctr-pdf-eps');
-  var input = document.getElementById('ctr-pdf-file');
-  var resultDiv = document.getElementById('ctr-pdf-result');
-  var btn = document.getElementById('btn-subir-contrato-pdf');
-  if(!sel || !sel.value){
-    toast('Sin EPS', 'Seleccione la EPS antes de subir el PDF', 'warning');
-    return;
-  }
-  if(!input || !input.files || !input.files.length){
-    toast('Sin archivo', 'Seleccione un PDF primero', 'warning');
-    return;
-  }
-  var eps = sel.value;
-  var file = input.files[0];
-  if(file.size > 30 * 1024 * 1024){
-    toast('PDF muy grande', 'El archivo supera 30 MB', 'error');
-    return;
-  }
-  if(btn){ btn.disabled = true; btn.dataset.origLabel = btn.innerHTML; btn.innerHTML = '⏳ Analizando con Claude (30-60s)...'; }
-  if(resultDiv){
-    resultDiv.innerHTML = '<div style="background:#fef3c7;border-left:3px solid #d97706;padding:.7rem .9rem;border-radius:6px;font-size:.8rem;color:#7c2d12;">⏳ Subiendo PDF y extrayendo cláusulas con Claude... Esto puede tardar 30-60 segundos.</div>';
-  }
-  try{
-    var fd = new FormData();
-    fd.append('file', file);
-    var r = await fetch('/contratos/' + encodeURIComponent(eps) + '/pdf', {
-      method: 'POST',
-      headers: authH(),
-      body: fd,
-    });
-    var data = await r.json();
-    if(!r.ok){
-      if(resultDiv){
-        resultDiv.innerHTML = '<div style="background:#fee2e2;border-left:3px solid #b91c1c;padding:.7rem .9rem;border-radius:6px;font-size:.85rem;color:#991b1b;">❌ ' + escHtml(data.detail || ('El servidor respondió con error ' + r.status)) + '</div>';
-      }
-      toast('Error subiendo PDF', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
-      return;
-    }
-    if(resultDiv){
-      var n = data.clausulas_extraidas || 0;
-      var diag = escHtml(data.diagnostico || '');
-      if(n > 0){
-        resultDiv.innerHTML =
-          '<div style="background:#dcfce7;border-left:3px solid #16a34a;padding:.8rem 1rem;border-radius:6px;font-size:.85rem;color:#14532d;line-height:1.55;">' +
-            '<b>✅ Contrato procesado correctamente</b><br>' +
-            '• PDF guardado: ' + (data.pdf_kb || 0) + ' KB<br>' +
-            '• Cláusulas detectadas: <b>' + n + '</b><br>' +
-            '<span style="font-size:.75rem;color:#365314;">A partir de ahora el motor citará estas cláusulas literales al objetar glosas de ' + escHtml(eps) + '.</span>' +
-          '</div>';
-      } else {
-        resultDiv.innerHTML =
-          '<div style="background:#fef3c7;border-left:3px solid #d97706;padding:.8rem 1rem;border-radius:6px;font-size:.85rem;color:#78350f;line-height:1.55;">' +
-            '<b>⚠️ PDF subido pero NO se extrajeron cláusulas</b><br>' +
-            '• PDF guardado: ' + (data.pdf_kb || 0) + ' KB<br>' +
-            '• Cláusulas detectadas: <b>0</b><br>' +
-            (diag ? '<span style="display:block;margin-top:.4rem;padding:.5rem .65rem;background:rgba(255,255,255,.7);border-radius:4px;font-size:.75rem;color:#7c2d12;line-height:1.5;"><b>Diagnóstico:</b> ' + diag + '</span>' : '') +
-          '</div>';
-      }
-    }
-    var msgToast = (data.clausulas_extraidas || 0) > 0
-      ? (data.clausulas_extraidas + ' cláusulas extraídas para ' + eps)
-      : '0 cláusulas — ver diagnóstico abajo';
-    toast('Contrato procesado', msgToast, (data.clausulas_extraidas || 0) > 0 ? 'success' : 'warning');
-    cargarClausulasContrato();
-  }catch(e){
-    if(resultDiv){
-      resultDiv.innerHTML = '<div style="background:#fee2e2;border-left:3px solid #b91c1c;padding:.7rem .9rem;border-radius:6px;font-size:.85rem;color:#991b1b;">❌ Error de red: ' + escHtml(String(e)) + '</div>';
-    }
-    toast('Error de red', String(e), 'error');
-  }finally{
-    if(btn){ btn.disabled = false; if(btn.dataset.origLabel) btn.innerHTML = btn.dataset.origLabel; }
-    if(input) input.value = '';
-  }
 }
 
 async function cargarClausulasContrato(){
@@ -10536,12 +10585,12 @@ async function cargarClausulasContrato(){
   try{
     var r = await fetch('/contratos/' + encodeURIComponent(eps) + '/clausulas', {headers: authH()});
     if(!r.ok){
-      listDiv.innerHTML = '<div style="font-size:.8rem;color:#991b1b;">No se pudieron cargar las cláusulas (HTTP ' + r.status + ').</div>';
+      listDiv.innerHTML = '<div style="font-size:.8rem;color:#991b1b;">' + escHtml(quePasoConElPedido(null, r.status)) + '</div>';
       return;
     }
     var data = await r.json();
     if(!data.total_clausulas){
-      listDiv.innerHTML = '<div style="font-size:.8rem;color:var(--text3);padding:.5rem;">Sin cláusulas extraídas para ' + escHtml(eps) + '. Suba el PDF para empezar.</div>';
+      listDiv.innerHTML = '<div style="font-size:.8rem;color:var(--text3);padding:.5rem;">El motor no tiene cláusulas cargadas de ' + escHtml(eps) + '.</div>';
       return;
     }
     var TEMAS = {TA:'💰 Tarifas', SO:'📄 Soportes', AU:'🔐 Autorizaciones', CO:'🩺 Cobertura', FA:'🧾 Facturación', NN:'📌 Generales'};
@@ -10552,8 +10601,8 @@ async function cargarClausulasContrato(){
       porTema[t].push(c);
     });
     var html = '<details style="background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:.7rem 1rem;margin-top:.6rem;" open>' +
-      '<summary style="cursor:pointer;font-weight:600;">📑 ' + data.total_clausulas + ' cláusulas extraídas de ' + escHtml(eps) + ' · subido ' +
-      (data.pdf_subido_en ? fmtFecha(data.pdf_subido_en) : 'fecha desconocida') + '</summary>';
+      '<summary style="cursor:pointer;font-weight:600;">' + fmtNum(data.total_clausulas) + ' cláusulas de ' + escHtml(eps) + ' · contrato subido el ' +
+      (data.pdf_subido_en ? fmtFecha(data.pdf_subido_en) : '(sin fecha)') + '</summary>';
     Object.keys(porTema).sort().forEach(function(t){
       html += '<div style="margin-top:.7rem;"><div style="font-weight:600;font-size:.85rem;color:#5b21b6;margin-bottom:.3rem;">' + (TEMAS[t] || t) + ' (' + porTema[t].length + ')</div>';
       porTema[t].forEach(function(c){
@@ -10569,7 +10618,7 @@ async function cargarClausulasContrato(){
     html += '</details>';
     listDiv.innerHTML = html;
   }catch(e){
-    listDiv.innerHTML = '<div style="font-size:.8rem;color:#991b1b;">Error: ' + escHtml(String(e)) + '</div>';
+    listDiv.innerHTML = '<div style="font-size:.8rem;color:#991b1b;">' + escHtml(quePasoConElPedido(e)) + '</div>';
   }
 }
 
@@ -11132,15 +11181,15 @@ async function subirTarifasExcel(){
   var reemplazar = !!(reemplazarEl && reemplazarEl.checked);
   var resultDiv = document.getElementById('tar-xlsx-result');
   if(!input || !input.files || !input.files.length){
-    toast('Sin archivo', 'Seleccione primero un archivo .xlsx', 'warning');
+    toast('Falta el archivo', 'Escoja primero el Excel (.xlsx).', 'warning');
     return;
   }
   if(reemplazar){
-    var epsConfirm = epsOverride.trim() || '(la EPS que detecte el Excel)';
+    var epsConfirm = epsOverride.trim() || 'la entidad que diga el Excel';
     if(!confirm(
-      '⚠️ ATENCIÓN: Está a punto de BORRAR todas las tarifas existentes de ' +
-      epsConfirm + ' antes de subir el archivo nuevo.\n\n' +
-      'Esta acción es IRREVERSIBLE. ¿Continuar?'
+      'Va a BORRAR todas las tarifas que hoy tiene ' +
+      epsConfirm + ' antes de cargar el archivo nuevo.\n\n' +
+      'No se puede deshacer. ¿Sigue?'
     )){
       return;
     }
@@ -11173,7 +11222,7 @@ async function subirTarifasExcel(){
     var r = await fetch(url, {method: 'POST', headers: authH(), body: fd});
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
-      if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c;padding:10px;background:#fef2f2;border-left:3px solid #dc2626;border-radius:6px;">❌ ' + escHtml(d.detail || ('Error ' + r.status)) + '</div>';
+      if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c;padding:10px;background:#fef2f2;border-left:3px solid #dc2626;border-radius:6px;">' + escHtml(quePasoConElPedido(null, r.status, d.detail)) + '</div>';
       return;
     }
     var msg = '<div style="padding:12px;background:#ecfdf5;border-left:3px solid #10b981;border-radius:6px;line-height:1.6;">';
@@ -11203,11 +11252,11 @@ async function subirTarifasExcel(){
     if(reemplazarEl) reemplazarEl.checked = false;
     cargarTarifas();
   }catch(e){
-    if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c">Error de red: ' + escHtml(e.message) + '</div>';
+    if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c">' + escHtml(quePasoConElPedido(e)) + '</div>';
   } finally {
     if(btn){
       btn.disabled = false;
-      btn.textContent = btn.dataset._origText || '📊 Importar Excel';
+      btn.textContent = btn.dataset._origText || 'Importar el Excel';
       btn.style.opacity = '';
     }
   }
@@ -11218,7 +11267,7 @@ async function subirTarifasCSV(){
   var epsDefault = (document.getElementById('tar-eps-default') || {}).value || '';
   var resultDiv = document.getElementById('tar-import-result');
   if(!input || !input.files || !input.files.length){
-    toast('Sin archivo', 'Seleccione un CSV primero', 'warning');
+    toast('Falta el archivo', 'Escoja primero el CSV.', 'warning');
     return;
   }
   // Anti-doble-click
@@ -11238,7 +11287,7 @@ async function subirTarifasCSV(){
     var r = await fetch(url, {method: 'POST', headers: authH(), body: fd});
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
-      if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c;padding:10px;background:#fef2f2;border-left:3px solid #dc2626;border-radius:6px;">❌ ' + escHtml(d.detail || ('Error ' + r.status)) + '</div>';
+      if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c;padding:10px;background:#fef2f2;border-left:3px solid #dc2626;border-radius:6px;">' + escHtml(quePasoConElPedido(null, r.status, d.detail)) + '</div>';
       return;
     }
     var msg = '<div style="padding:12px;background:#ecfdf5;border-left:3px solid #10b981;border-radius:6px;">';
@@ -11257,24 +11306,24 @@ async function subirTarifasCSV(){
     input.value = '';
     cargarTarifas();
   }catch(e){
-    if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c">Error de red: ' + escHtml(e.message) + '</div>';
+    if(resultDiv) resultDiv.innerHTML = '<div style="color:#b91c1c">' + escHtml(quePasoConElPedido(e)) + '</div>';
   } finally {
     if(btn){
       btn.disabled = false;
-      btn.textContent = btn.dataset._origText || '📤 Importar CSV';
+      btn.textContent = btn.dataset._origText || 'Importar el CSV';
       btn.style.opacity = '';
     }
   }
 }
 
 async function eliminarTarifa(id){
-  if(!confirm('¿Archivar esta tarifa? (soft-delete: queda inactiva pero no se pierde)')) return;
+  if(!confirm('¿Archivar esta tarifa?\n\nDeja de usarse, pero no se borra.')) return;
   try{
     var r = await fetch('/tarifas-contratadas/' + id, {method: 'DELETE', headers: authH()});
-    if(!r.ok){ var d = await r.json().catch(function(){return {};}); toast('Error', d.detail || 'No se pudo archivar', 'error'); return; }
-    toast('Archivada', 'Tarifa #' + id + ' quedó inactiva', 'success');
+    if(!r.ok){ var d = await r.json().catch(function(){return {};}); toast('No se archivó', quePasoConElPedido(null, r.status, d.detail), 'error'); return; }
+    toast('Archivada', 'La tarifa ya no se usa.', 'success');
     cargarTarifas();
-  }catch(e){ toast('Error', e.message, 'error'); }
+  }catch(e){ toast('No se archivó', quePasoConElPedido(e), 'error'); }
 }
 
 async function verHistorialVersiones(){
@@ -12285,15 +12334,6 @@ function _liqAvisoVigencia(aviso){
   return '<div>' + _liqEstado('parte_del_anio') + '</div><span class="liq-impreso">'
     + escHtml(_liqMayuscula(t)) + (/[.]$/.test(t) ? '' : '.') + '</span>';
 }
-function liqIrA(ev, id){
-  if(ev && ev.preventDefault) ev.preventDefault();
-  var el = document.getElementById(id);
-  if(el){
-    if(el.scrollIntoView) el.scrollIntoView({behavior: 'smooth', block: 'center'});
-    try{ el.focus({preventScroll: true}); }catch(_){ try{ el.focus(); }catch(__){} }
-  }
-  return false;
-}
 function _liqFuente(f){ return f ? '<span class="liq-fuente">Fuente: ' + escHtml(f) + '</span>' : ''; }
 function _liqPonerHtml(id, html){ var el = document.getElementById(id); if(el) el.innerHTML = html; }
 
@@ -12635,58 +12675,89 @@ function _liqPintarFicha(d){
 }
 
 async function consultarNormativa(){
-  var pregunta = (document.getElementById('cn-pregunta').value || '').trim();
-  if(!pregunta){ toast('Info','Escriba una pregunta','info'); return; }
+  var campo = document.getElementById('cn-pregunta');
   var cont = document.getElementById('cn-resultados');
-  cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Consultando biblioteca normativa…</div>';
+  var boton = document.getElementById('cn-buscar');
+  if(!campo || !cont) return;
+  var pregunta = (campo.value || '').trim();
+  if(!pregunta){ cont.innerHTML = _cnAviso('es-ojo', 'Escriba una pregunta, el número de una norma o un tema.'); campo.focus(); return; }
+  cont.innerHTML = '<p class="cn-cuenta">Buscando…</p>';
+  if(boton) boton.disabled = true;
   try{
     var r = await fetch('/consulta-normativa', {
       method: 'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
       body: JSON.stringify({pregunta: pregunta, limite: 8})
     });
-    if(r.status === 401){ cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Su sesión venció. Vuelva a entrar y repita la consulta.</div>'; return; }
-    if(!r.ok){ cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Error ' + r.status + '</div>'; return; }
-    var data = await r.json();
-
+    var data = await r.json().catch(function(){ return {}; });
+    if(!r.ok){ cont.innerHTML = _cnAviso('es-error', quePasoConElPedido(null, r.status, data.detail)); return; }
+    CN_ULTIMOS = data.resultados || [];
     var html = '';
-
-    // 27-10-2026: se quitaron los bloques «Homologación CUPS» y «Códigos CUPS
-    // encontrados»: leían campos que esta ruta nunca devuelve. Para un CUPS, el
-    // liquidador de arriba hace el puente CUPS → SOAT.
-    // La lista no está verificada norma por norma: el servidor lo avisa.
-    if(data.aviso){
-      html += '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.6rem .9rem;margin-bottom:.6rem;color:#92400e;font-size:.78rem"><b>Ojo:</b> ' + escHtml(data.aviso) + '</div>';
+    // Lo que se pidió y el motor no tiene (una norma, un artículo), dicho primero.
+    if(data.nota) html += _cnAviso('es-ojo', data.nota);
+    if(!CN_ULTIMOS.length){
+      html += '<div class="malla-vacio">El motor no tiene una norma que conteste eso. Pruebe con otras palabras, o con el número de la norma.</div>';
+    } else {
+      html += '<p class="cn-cuenta"><b>' + fmtNum(CN_ULTIMOS.length) + '</b> ' + (CN_ULTIMOS.length === 1 ? 'resultado' : 'resultados') + ', del que más contesta la pregunta al que menos.</p>';
+      html += CN_ULTIMOS.map(_cnTarjeta).join('');
     }
-
-    // Bloque de normas (resultado clásico TF-IDF)
-    if(data.resultados && data.resultados.length > 0){
-      html += '<div style="font-size:.85rem;color:var(--text3);margin:.8rem 0;"><b>' + escHtml(data.total_encontrados) + '</b> norma(s) encontrada(s) para: <i>"' + escHtml(pregunta) + '"</i></div>';
-      data.resultados.forEach(function(res){
-        var articuloStr = res.articulo ? ('Artículo ' + escHtml(res.articulo)) : '';
-        var tituloStr = escHtml(res.titulo || '');
-        var textoStr = escHtml(res.texto || '');
-        var normaStr = escHtml(res.norma || '');
-        var aplicacionStr = res.aplicacion ? '<div style="margin-top:.5rem;padding:.5rem .7rem;background:#fef3c7;border-left:3px solid #f59e0b;border-radius:4px;font-size:.8rem;"><b>Aplicación práctica:</b> ' + escHtml(res.aplicacion) + '</div>' : '';
-        html += '<div class="form-card" style="margin-bottom:.8rem;">';
-        html += '<div style="display:flex;justify-content:space-between;align-items:start;gap:1rem;margin-bottom:.4rem;">';
-        html += '<div><div style="font-weight:700;color:#1e40af;">' + normaStr + (articuloStr ? ' — ' + articuloStr : '') + '</div>';
-        html += '<div style="font-size:.85rem;color:var(--text2);margin-top:.2rem;">' + tituloStr + '</div></div>';
-        html += '</div>';
-        if(textoStr){ html += '<div style="font-size:.85rem;line-height:1.6;color:var(--text2);padding:.7rem .9rem;background:#f8fafc;border-radius:6px;border-left:3px solid #3b82f6;">' + textoStr + '</div>'; }
-        html += aplicacionStr;
-        html += '</div>';
-      });
-    }
-
-    if(!data.resultados || !data.resultados.length){
-      cont.innerHTML = html + '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intente con otros términos.</div>';
-      return;
-    }
+    if(data.aviso) html += '<p class="cn-pie">' + escHtml(data.aviso) + '</p>';
     cont.innerHTML = html;
   }catch(e){
-    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + escHtml(e.message) + '</div>';
+    cont.innerHTML = _cnAviso('es-error', quePasoConElPedido(e));
+  }finally{
+    if(boton) boton.disabled = false;
   }
+}
+
+// ─── La pestaña «Normas» (11-11-2026, P-119) ─────────────────────────────
+// Busca en las normas que usa el motor al contestar una glosa
+// (POST /consulta-normativa → app/services/biblioteca_normas.py).
+var CN_ULTIMOS = [];
+function cnEjemplo(texto){
+  var campo = document.getElementById('cn-pregunta');
+  if(campo) campo.value = texto;
+  consultarNormativa();
+}
+function _cnAviso(clase, texto){
+  return '<div class="cn-aviso ' + clase + '" role="' + (clase === 'es-error' ? 'alert' : 'status') + '">' + escHtml(texto) + '</div>';
+}
+function _cnEstado(n){
+  if(!n.estado) return '';
+  var clase = n.vigente === true ? 'es-probado' : (n.vigente === false ? 'es-contradicho' : 'es-revisar');
+  return '<span class="sds-estado ' + clase + '">' + escHtml(n.estado) + '</span>';
+}
+function _cnTarjeta(res, i){
+  var h = '<article class="cn-norma">';
+  h += '<div class="cn-norma-cab"><div>'
+    + '<div class="cn-norma-nombre">' + escHtml(res.norma || '') + (res.articulo_rotulo ? ' · ' + escHtml(res.articulo_rotulo) : '') + '</div>'
+    + (res.titulo ? '<div class="cn-norma-titulo">' + escHtml(res.titulo) + '</div>' : '')
+    + (res.de_que_trata ? '<div class="cn-norma-trata">' + escHtml(res.de_que_trata) + '</div>' : '')
+    + '</div>' + _cnEstado(res) + '</div>';
+  // Una norma que ya no rige se dice arriba, antes del texto.
+  if(res.derogada) h += _cnAviso(res.vigente === false ? 'es-error' : 'es-ojo', res.derogada);
+  if(res.texto){
+    h += '<span class="cn-rotulo">' + (res.texto_es_literal ? 'Texto del artículo' : 'Lo que el motor tiene de esta norma') + '</span>'
+      + '<div class="cn-texto' + (res.texto_es_literal ? '' : ' es-resumen') + '">' + escHtml(res.texto) + '</div>';
+  } else {
+    h += '<p class="cn-fuente">El motor no tiene cargado el texto de esta norma.</p>';
+  }
+  if(res.aplicacion) h += '<span class="cn-rotulo">Para qué sirve al contestar una glosa</span><div class="cn-sirve">' + escHtml(res.aplicacion) + '</div>';
+  if(res.notas) h += '<span class="cn-rotulo">Ojo</span><div class="cn-sirve">' + escHtml(res.notas) + '</div>';
+  var pie = [];
+  if(res.verificada) pie.push('Verificada: ' + res.verificada);
+  if(!res.articulo && res.num_articulos) pie.push('El motor tiene el texto de ' + fmtNum(res.num_articulos) + (res.num_articulos === 1 ? ' artículo' : ' artículos') + ' de esta norma');
+  if(pie.length) h += '<div class="cn-fuente">' + escHtml(pie.join(' · ')) + '.</div>';
+  if(res.texto_es_literal) h += '<div style="margin-top:.6rem"><button class="btn btn-ghost btn-sm" type="button" onclick="cnCopiar(' + i + ', this)">Copiar el texto</button></div>';
+  return h + '</article>';
+}
+function cnCopiar(i, boton){
+  var res = CN_ULTIMOS[i];
+  if(!res || !navigator.clipboard) { toast('No se pudo copiar', 'Selecciónelo a mano.', 'warning'); return; }
+  var texto = res.norma + (res.articulo_rotulo ? ', ' + res.articulo_rotulo : '') + (res.titulo ? ' (' + res.titulo + ')' : '') + ': ' + res.texto;
+  navigator.clipboard.writeText(texto).then(function(){
+    toast('Copiado', 'El texto, con el nombre de la norma y el artículo.', 'success');
+  }).catch(function(){ toast('No se pudo copiar', 'Selecciónelo a mano.', 'warning'); });
 }
 
 
@@ -12883,26 +12954,37 @@ document.addEventListener('DOMContentLoaded', function(){
 
 async function listarNormas(){
   var cont = document.getElementById('cn-resultados');
-  cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Cargando índice…</div>';
+  if(!cont) return;
+  cont.innerHTML = '<p class="cn-cuenta">Cargando la lista…</p>';
   try{
     var r = await fetch('/consulta-normativa/normas', {headers: authH()});
-    if(!r.ok){ cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Error ' + r.status + '</div>'; return; }
-    var data = await r.json();
-    var html = '<div style="font-size:.9rem;margin-bottom:.8rem;"><b>' + data.total + '</b> normas indexadas en la biblioteca:</div>';
-    html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.6rem;">';
-    data.normas.forEach(function(n){
-      var badge = n.num_articulos > 0 ? '<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:.7rem;">' + n.num_articulos + ' arts.</span>' : '';
-      html += '<div class="form-card" style="padding:.7rem .9rem;margin:0;">';
-      html += '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:start;">';
-      html += '<div style="font-weight:600;font-size:.85rem;color:#1e40af;">' + escHtml(n.nombre) + '</div>' + badge;
-      html += '</div>';
-      html += '<div style="font-size:.75rem;color:var(--text3);margin-top:.25rem;">' + escHtml(n.titulo||'') + '</div>';
+    var data = await r.json().catch(function(){ return {}; });
+    if(!r.ok){ cont.innerHTML = _cnAviso('es-error', quePasoConElPedido(null, r.status, data.detail)); return; }
+    var normas = data.normas || [];
+    if(!normas.length){ cont.innerHTML = '<div class="malla-vacio">El motor no tiene normas cargadas.</div>'; return; }
+    var html = '<p class="cn-cuenta"><b>' + fmtNum(data.total) + '</b> normas · <b>' + fmtNum(data.articulos) + '</b> artículos con su texto, de '
+      + fmtNum(data.con_articulos) + ' normas · <b>' + fmtNum(data.no_vigentes) + '</b> ya no rigen (se dejan para saber quién las derogó). Oprima una para ver lo que el motor tiene de ella.</p>';
+    var grupos = {}, orden = [];
+    normas.forEach(function(n){
+      var g = n.grupo || 'Otras';
+      if(!grupos[g]){ grupos[g] = []; orden.push(g); }
+      grupos[g].push(n);
+    });
+    orden.sort();
+    orden.forEach(function(g){
+      html += '<h3 class="cn-grupo">' + escHtml(g) + ' · ' + fmtNum(grupos[g].length) + '</h3><div class="cn-lista">';
+      grupos[g].forEach(function(n){
+        html += '<button type="button" data-norma="' + escHtml(n.nombre) + '" onclick="cnEjemplo(this.getAttribute(\'data-norma\'))">'
+          + '<b>' + escHtml(n.nombre) + '</b> ' + _cnEstado(n)
+          + '<small>' + escHtml(n.titulo || '') + (n.num_articulos ? ' · ' + fmtNum(n.num_articulos) + (n.num_articulos === 1 ? ' artículo con texto' : ' artículos con texto') : '') + '</small>'
+          + '</button>';
+      });
       html += '</div>';
     });
-    html += '</div>';
+    if(data.aviso) html += '<p class="cn-pie">' + escHtml(data.aviso) + '</p>';
     cont.innerHTML = html;
   }catch(e){
-    cont.innerHTML = '<div style="padding:1rem;color:#dc2626;">Conexión: ' + escHtml(e.message) + '</div>';
+    cont.innerHTML = _cnAviso('es-error', quePasoConElPedido(e));
   }
 }
 
@@ -15062,7 +15144,8 @@ var CP_ACCIONES = [
   {seccion:"Navegación", icono:"📑", titulo:"Plantillas", hint:"Respuestas guardadas", tab:"plantillas"},
   {seccion:"Navegación", icono:"⭐", titulo:"Plantillas Gold", hint:"Respuestas ganadoras", tab:"plantillas-gold"},
   // Herramientas
-  {seccion:"Herramientas", icono:"📚", titulo:"Consulta Normativa", hint:"Biblioteca legal", tab:"consulta-normativa"},
+  {seccion:"Herramientas", icono:"📚", titulo:"Liquidador de tarifas", hint:"Tarifas SOAT y propias del HUS", tab:"consulta-normativa"},
+  {seccion:"Herramientas", icono:"📖", titulo:"Normas", hint:"Las normas que usa el motor", accion:function(){ cerrarCommandPalette(); irAPanel('normas'); }},
   {seccion:"Herramientas", icono:"🧩", titulo:"Multi-concepto", hint:"Detectar múltiples códigos", tab:"multi-concepto"},
   {seccion:"Herramientas", icono:"🔲", titulo:"Detector en masa", hint:"Glosas duplicadas", tab:"detector-masa"},
   {seccion:"Herramientas", icono:"⏱️", titulo:"Simulador", hint:"¿Qué pasaría si…?", tab:"simulador"},
@@ -16617,6 +16700,15 @@ function aplicarPermisosDelMenu(){
   for(var k = 0; k < deAdmin.length; k++){
     deAdmin[k].style.display = esAdmin ? '' : 'none';
   }
+  // 11-11-2026 (prueba y error de «Consultar»): al usuario de solo consulta
+  // se le mostraban «Volver a armar el índice» y «Subir el ZIP», que el
+  // servidor le niega. Lo que cambia algo y no es de coordinación lleva
+  // data-no-consulta; lo que es de coordinación, data-solo-coordinacion.
+  var soloConsulta = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() === 'VIEWER';
+  var noConsulta = document.querySelectorAll('[data-no-consulta="1"]');
+  for(var n = 0; n < noConsulta.length; n++){
+    noConsulta[n].style.display = soloConsulta ? 'none' : '';
+  }
   // 29-10-2026: lo que coordinación abre desde «Expediente» sale del menú
   // (Yesid: «me llenan todo»). El gestor no tiene «Expediente»: a él no se le
   // esconde nada de esto (su «Mi día» es de las seis de todos los días, 06-10).
@@ -16644,7 +16736,13 @@ var PANEL_ALIAS = {tarifas: 'contratos'};
 function irAPanel(id){
   var destino = PANEL_ALIAS[id] || id;
   var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]');
-  if(!btn) return false;
+  if(!btn){
+    // 11-11-2026: un panel sin botón en el menú de esta página («Normas», que es
+    // pestaña de «Tarifas y normas» en la página nueva) se abre igual.
+    if(!document.getElementById || !document.getElementById('p-' + destino)) return false;
+    tab(null, id);
+    return true;
+  }
   if(destino !== id) sidebarTab(btn, id); else btn.click();
   return true;
 }
@@ -19949,11 +20047,24 @@ async function loadContratos(){
     sel.innerHTML='<option value="OTRA / SIN DEFINIR">OTRA / SIN DEFINIR</option>';
     hEps.innerHTML='<option value="">Todas las EPS</option>';
     grid.innerHTML='';
-    document.getElementById('n-contratos').textContent=data.length;
+    // 11-11-2026. «OTRA / SIN DEFINIR» no es un contrato: no va de tarjeta ni
+    // se cuenta. Y cada tarjeta dice lo que la malla sabe de ese pagador: que
+    // el texto esté cargado no quiere decir que el contrato rija.
+    var MALLA_CLASE = {vigente:'es-probado', vencido:'es-contradicho', por_confirmar:'es-revisar', no_empieza:'es-revisar', no_esta:''};
+    var tarjetas = '', cuantos = 0;
     data.forEach(function(c){
       hEps.innerHTML+='<option value="'+escHtml(c.eps)+'">'+escHtml(etiquetaEntidad(c.eps))+'</option>';
-      grid.innerHTML+='<div class="contrato-card"><div class="contrato-eps">'+escHtml(c.eps)+'</div><div class="contrato-det">'+escHtml(c.detalles)+'</div></div>';
+      if(String(c.eps || '').toUpperCase().indexOf('SIN DEFINIR') >= 0) return;
+      cuantos++;
+      var m = c.malla || null;
+      var linea = m
+        ? '<div class="contrato-malla"><span class="sds-estado ' + (MALLA_CLASE[m.estado] || '') + '">Malla</span> '
+          + escHtml(m.texto || '') + (m.numero ? ' · contrato ' + escHtml(m.numero) : '') + '</div>'
+        : '';
+      tarjetas+='<div class="contrato-card"><div class="contrato-eps">'+escHtml(etiquetaEntidad(c.eps))+'</div><div class="contrato-det">'+escHtml(c.detalles)+'</div>'+linea+'</div>';
     });
+    grid.innerHTML = tarjetas || '<div class="malla-vacio">El motor todavía no tiene contratos cargados.</div>';
+    document.getElementById('n-contratos').textContent=String(cuantos);
     // 09-09-2026 — el desplegable de Analizar NO puede limitarse a las EPS
     // con contrato. SURA, SALUD TOTAL, EMSSANAR, SAVIA y MUTUAL SER son
     // entidades reales sin contrato cargado, y sin esto solo se podían
@@ -21726,11 +21837,12 @@ async function ctrMetaInit(){
     if(r2.ok){ sinContrato = ((await r2.json()).items || []).map(function(x){ return x.eps; }); }
   }catch(e){}
   var opt = function(eps){ return '<option value="'+escHtml(eps)+'">'+escHtml(eps)+'</option>'; };
-  var html = '<option value="">— Seleccione EPS —</option>';
-  if(conContrato.length) html += '<optgroup label="Con contrato registrado">'+conContrato.map(opt).join('')+'</optgroup>';
-  if(sinContrato.length) html += '<optgroup label="Con glosas, sin contrato (se creará al guardar)">'+sinContrato.map(opt).join('')+'</optgroup>';
+  var html = '<option value="">— Escoja la entidad —</option>';
+  if(conContrato.length) html += '<optgroup label="Con contrato cargado">'+conContrato.map(opt).join('')+'</optgroup>';
+  if(sinContrato.length) html += '<optgroup label="Con glosas, sin contrato cargado">'+sinContrato.map(opt).join('')+'</optgroup>';
   sel.innerHTML = html;
   if(seleccionada){ sel.value = seleccionada; }
+  ctrMetaSoloLectura();
 }
 
 // ─── Contratos y tarifas del share (MG-13, 26-10-2026) ─────────────────────
@@ -21766,7 +21878,11 @@ async function shareCargar(forzar, intento){
   try{
     var r = await fetch('/contratos/share' + (forzar ? '?volver_a_leer=true' : ''), {headers: authH()});
     var d = await r.json().catch(function(){ return {}; });
-    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    if(!r.ok){
+      est.className = 'ctr-share-estado error';
+      est.textContent = quePasoConElPedido(null, r.status, d.detail);
+      return;
+    }
     // En un reintento con la misma lectura solo cambian el estado y el aviso:
     // rehacer la lista cerraría el «Ver los N documento(s)» que el
     // coordinador tenga abierto y le correría las EPS bajo el puntero.
@@ -21784,7 +21900,7 @@ async function shareCargar(forzar, intento){
     }
   }catch(e){
     est.className = 'ctr-share-estado error';
-    est.textContent = 'No se pudo leer el share: ' + e.message;
+    est.textContent = quePasoConElPedido(e);
   }finally{
     if(boton) boton.disabled = false;
   }
@@ -21968,26 +22084,48 @@ function ctrMetaLimpiarForm(prefillIps){
   if(info) info.textContent = '';
 }
 
+// 11-11-2026 (prueba y error de «Contratos y tarifas»). El gestor llenaba los
+// datos y, al guardar, el motor le contestaba que eso es de coordinación. Ahora
+// quien no es de coordinación los ve, pero no los puede cambiar ni guardar.
+function ctrMetaSoloLectura(){
+  var puede = typeof esDeCoordinacion === 'function' && esDeCoordinacion();
+  var quien = document.getElementById('ctr-meta-quien');
+  if(quien) quien.textContent = puede
+    ? 'Revise que estén como en el contrato firmado.'
+    : 'Los llena y los guarda coordinación; aquí se pueden consultar.';
+  var form = document.getElementById('ctr-meta-form');
+  if(!form) return puede;
+  form.classList.toggle('ctr-meta-lectura', !puede);
+  form.querySelectorAll('input, textarea').forEach(function(el){ el.disabled = !puede; });
+  return puede;
+}
+
 async function ctrMetaCargar(){
   var eps = ctrMetaVal('ctr-meta-eps');
   var form = document.getElementById('ctr-meta-form');
   var estado = document.getElementById('ctr-meta-estado');
   if(!form || !estado) return;
+  var puede = ctrMetaSoloLectura();
   if(!eps){ form.style.display = 'none'; estado.style.display = 'none'; return; }
   form.style.display = 'block';
   estado.style.display = 'none';
   try{
     var r = await fetch('/contratos/'+encodeURIComponent(eps)+'/metadatos', {headers: authH()});
     if(r.status === 404){
-      // EPS sin ContratoRecord: formulario vacío, el PUT creará la fila.
+      // Entidad sin contrato cargado: formulario vacío; al guardar se crea.
       ctrMetaLimpiarForm(true);
       estado.style.display = 'block';
-      estado.innerHTML = '🆕 <b>Contrato nuevo</b> — completa los datos y guarda.';
+      estado.innerHTML = puede
+        ? '<b>Esta entidad todavía no tiene los datos del contrato.</b> Llénelos y oprima «Guardar los datos».'
+        : '<b>Esta entidad todavía no tiene los datos del contrato.</b> Los carga coordinación.';
+      ctrMetaSoloLectura();
       return;
     }
     if(!r.ok){
       var err = await r.json().catch(function(){ return {}; });
-      toast('Error cargando metadatos', err.detail || (_respuestaSinExplicacion(r.status)), 'error');
+      form.style.display = 'none';
+      estado.style.display = 'block';
+      estado.textContent = quePasoConElPedido(null, r.status, err.detail);
       return;
     }
     var d = await r.json();
@@ -22000,11 +22138,14 @@ async function ctrMetaCargar(){
     var info = document.getElementById('cm-pdf-info');
     if(info){
       info.textContent = d.pdf_subido_en
-        ? ('PDF del contrato subido: '+new Date(d.pdf_subido_en).toLocaleDateString('es-CO'))
-        : 'Sin PDF del contrato (se sube en Contratos y tarifas → Subir PDF del contrato)';
+        ? ('El motor tiene el PDF de este contrato, subido el ' + fmtFechaCorta(d.pdf_subido_en) + '.')
+        : '';
     }
+    ctrMetaSoloLectura();
   }catch(e){
-    toast('Error de red', String(e), 'error');
+    form.style.display = 'none';
+    estado.style.display = 'block';
+    estado.textContent = quePasoConElPedido(e);
   }
 }
 
@@ -22027,7 +22168,7 @@ function ctrMetaInsertarChip(valor){
   var chip = document.createElement('span');
   chip.className = 'ctr-meta-chip';
   chip.dataset.valor = valor;
-  chip.innerHTML = escHtml(valor) + '<button type="button" title="Quitar modalidad">×</button>';
+  chip.innerHTML = escHtml(valor) + '<button type="button" title="Quitar modalidad" aria-label="Quitar ' + escHtml(valor) + '">×</button>';
   chip.querySelector('button').addEventListener('click', function(){ chip.remove(); });
   cont.insertBefore(chip, input);
 }
@@ -22067,7 +22208,7 @@ function ctrMetaAgregarAnexo(nombre, descripcion){
   row.innerHTML =
     '<input class="cm-anexo-nombre ctr-meta-mono" maxlength="120" placeholder="Anexo 1" value="'+escHtml(nombre || '')+'"/>' +
     '<input class="cm-anexo-desc" maxlength="400" placeholder="Descripción (ej: Tarifas y servicios pactados)" value="'+escHtml(descripcion || '')+'"/>' +
-    '<button type="button" class="cm-anexo-del" title="Quitar anexo">🗑</button>';
+    '<button type="button" class="cm-anexo-del" title="Quitar anexo" aria-label="Quitar anexo">×</button>';
   row.querySelector('.cm-anexo-del').addEventListener('click', function(){ row.remove(); });
   cont.appendChild(row);
 }
@@ -22076,7 +22217,7 @@ async function ctrMetaCargarSugeridos(){
   var eps = ctrMetaVal('ctr-meta-eps') || 'HUS';
   try{
     var r = await fetch('/contratos/'+encodeURIComponent(eps)+'/anexos/sugeridos', {headers: authH()});
-    if(!r.ok){ toast('Error', 'No se pudieron cargar las sugerencias (HTTP '+r.status+')', 'error'); return; }
+    if(!r.ok){ toast('No se cargaron los anexos comunes', quePasoConElPedido(null, r.status), 'error'); return; }
     var d = await r.json();
     var existentes = Array.prototype.map.call(
       document.querySelectorAll('#cm-anexos .cm-anexo-nombre'),
@@ -22089,9 +22230,9 @@ async function ctrMetaCargarSugeridos(){
         agregados++;
       }
     });
-    toast('Anexos comunes', agregados + ' sugerencias añadidas — edita o quita las que no apliquen', 'info');
+    toast('Anexos comunes', agregados + (agregados === 1 ? ' agregado' : ' agregados') + '. Edite o quite los que no apliquen.', 'info');
   }catch(e){
-    toast('Error de red', String(e), 'error');
+    toast('No se cargaron los anexos comunes', quePasoConElPedido(e), 'error');
   }
 }
 
@@ -22107,16 +22248,20 @@ function ctrMetaAnexos(){
 
 async function ctrMetaGuardar(){
   var eps = ctrMetaVal('ctr-meta-eps');
-  if(!eps){ toast('Sin EPS', 'Seleccione la EPS primero', 'warning'); return; }
-  // Validación rápida client-side (el backend revalida todo)
+  if(!eps){ toast('Falta la entidad', 'Escoja primero la entidad.', 'warning'); return; }
+  if(!(typeof esDeCoordinacion === 'function' && esDeCoordinacion())){
+    toast('Lo guarda coordinación', 'Su usuario puede consultar estos datos, pero no cambiarlos.', 'warning');
+    return;
+  }
+  // Revisión rápida en la pantalla (el motor lo vuelve a revisar todo).
   var fi = ctrMetaVal('cm-fecha-inicio'), ff = ctrMetaVal('cm-fecha-fin');
   if(fi && ff && fi > ff){
-    toast('Fechas inválidas', 'La fecha de inicio no puede ser posterior a la fecha fin', 'warning');
+    toast('Las fechas están al revés', 'El inicio de ejecución no puede ser posterior al fin.', 'warning');
     return;
   }
   var url = ctrMetaVal('cm-secop-url');
   if(url && url.toLowerCase().indexOf('https://') !== 0){
-    toast('URL inválida', 'La URL de SECOP debe empezar con https://', 'warning');
+    toast('Revise la dirección de SECOP', 'Debe empezar con https://', 'warning');
     return;
   }
   // Chip a medio escribir: agregarla para no perder lo tipeado
@@ -22136,12 +22281,11 @@ async function ctrMetaGuardar(){
     });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
-      var msg = d.detail || (_respuestaSinExplicacion(r.status));
-      if(r.status === 403) msg = 'Solo COORDINADOR o SUPER_ADMIN pueden editar metadatos';
-      toast('No se pudo guardar', msg, 'error');
+      var msg = r.status === 403 ? 'Estos datos los guarda coordinación.' : quePasoConElPedido(null, r.status, d.detail);
+      toast('No se guardó', msg, 'error');
       return;
     }
-    toast('Metadatos guardados', 'La IA citará estos datos al analizar glosas de '+eps, 'success');
+    toast('Datos guardados', 'El motor los cita desde ya en las respuestas a ' + eps + '.', 'success');
     var estado = document.getElementById('ctr-meta-estado');
     if(estado) estado.style.display = 'none';
     // Repintar con lo normalizado por el backend (NITs sin espacios, etc.)
@@ -22152,7 +22296,7 @@ async function ctrMetaGuardar(){
     ctrMetaInit();
     loadContratos();
   }catch(e){
-    toast('Error de red', String(e), 'error');
+    toast('No se guardó', quePasoConElPedido(e), 'error');
   }finally{
     if(btn) btn.disabled = false;
   }
@@ -26857,126 +27001,148 @@ async function cargarPlataRecuperada(){
 }
 
 // ─── Soportes (anclar servidor de archivos) ───────────────────────────
+// ─── SOPORTES (11-11-2026): en claro, por rol y sin escribir en el servidor ───
+// Lo que pasó con un pedido al motor, dicho para el auditor y no para sistemas.
+// Antes salía «Error: Failed to fetch», «Error 500» o «Error 403» a secas.
+function quePasoConElPedido(e, estado, detalle){
+  if(detalle && typeof detalle === 'string') return detalle;
+  if(estado === 401) return 'Su sesión venció. Vuelva a entrar y repita.';
+  if(estado === 403) return 'Su usuario no tiene permiso para esto.';
+  if(estado === 524 || estado === 504) return 'El motor tardó más de lo que aguanta la conexión (unos 100 segundos). No es que esté caído: vuelva a intentar.';
+  if(estado && typeof _servidorNoDisponible === 'function' && _servidorNoDisponible(estado)) return 'El motor está caído o reiniciándose. Espere un momento y vuelva a intentar.';
+  if(estado) return 'El motor contestó con un error (' + estado + '). Vuelva a intentar; si sigue, avise a sistemas.';
+  return 'No hubo conexión con el motor. Revise la red y vuelva a intentar.';
+}
+function _sopAviso(clase, html){
+  return '<div class="sop-aviso ' + clase + '" role="' + (clase === 'es-error' ? 'alert' : 'status') + '">' + html + '</div>';
+}
+function _sopHace(seg){
+  if(seg == null) return 'nunca';
+  if(seg < 90) return 'hace un momento';
+  if(seg < 3600) return 'hace ' + Math.round(seg / 60) + ' min';
+  if(seg < 172800) return 'hace ' + Math.round(seg / 3600) + ' h';
+  return 'hace ' + Math.round(seg / 86400) + ' días';
+}
+function _sopPuedeEscribir(){
+  return (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() !== 'VIEWER';
+}
+
 async function cargarSoportesEstado(){
   var box = document.getElementById('soportes-estado');
   if(!box) return;
-  box.innerHTML = '<div style="color:var(--text3);grid-column:1/-1">Consultando indexador…</div>';
+  if(!box.innerHTML) box.innerHTML = '<div class="sop-nota sop-ancho">Consultando el índice…</div>';
   try{
     var r = await fetch('/soportes-auto/stats', {headers: authH()});
     if(!r.ok){
-      box.innerHTML = '<div style="color:#991b1b;grid-column:1/-1">Error: ' + r.status + '</div>';
+      var mal = await r.json().catch(function(){ return {}; });
+      box.innerHTML = '<div class="sop-ancho">' + _sopAviso('es-error', escHtml(quePasoConElPedido(null, r.status, mal.detail))) + '</div>';
       return;
     }
     var s = await r.json();
-    var raizExiste = s.raiz_existe;
-    var bgEst = raizExiste ? '#ecfdf5' : '#fef2f2';
-    var fgEst = raizExiste ? '#065f46' : '#991b1b';
-    var labelEst = raizExiste ? '✓ Raíz accesible' : '✗ Raíz NO accesible';
-    var hace = s.construido_hace_seg;
-    var haceTxt = hace == null ? 'nunca'
-      : hace < 60 ? Math.round(hace) + 's'
-      : hace < 3600 ? Math.round(hace/60) + 'm'
-      : Math.round(hace/3600) + 'h';
-    // Mientras el indexador recorre el servidor, los números van subiendo y
-    // «último build» sigue en «nunca». Sin decirlo, uno no sabe si terminó.
-    var indexando = s.construyendo === true;
-    if(indexando){
-      bgEst = '#eff6ff'; fgEst = '#1e40af';
-      labelEst = '⏳ Indexando…';
-      haceTxt = 'en curso';
-    }
+    var armando = s.construyendo === true;
+    var alcanza = !!s.raiz_existe;
+    var subido = s.carpeta_de_lo_subido && s.carpeta_de_lo_subido !== s.raiz ? s.carpeta_de_lo_subido : '';
     box.innerHTML =
-        '<div style="background:' + bgEst + ';border:1px solid ' + fgEst + ';border-radius:8px;padding:.7rem 1rem">'
-      +   '<div style="font-size:.68rem;font-weight:700;color:' + fgEst + ';text-transform:uppercase;letter-spacing:.05em">Estado</div>'
-      +   '<div style="font-size:1rem;font-weight:800;color:' + fgEst + ';margin-top:.2rem">' + labelEst + '</div>'
-      +   '<div style="font-size:.7rem;color:var(--text3);margin-top:.2rem;font-family:var(--font-mono);word-break:break-all">' + escHtml(s.raiz || '') + '</div>'
-      + '</div>'
-      + '<div style="background:#dbeafe;border:1px solid #2563eb;border-radius:8px;padding:.7rem 1rem">'
-      +   '<div style="font-size:.68rem;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.05em">Facturas indexadas</div>'
-      +   '<div style="font-size:1.4rem;font-weight:800;color:#1e3a8a;margin-top:.15rem">' + fmtNum(s.facturas_indexadas || 0) + '</div>'
-      + '</div>'
-      + '<div style="background:#f3e8ff;border:1px solid #7c3aed;border-radius:8px;padding:.7rem 1rem">'
-      +   '<div style="font-size:.68rem;font-weight:700;color:#5b21b6;text-transform:uppercase;letter-spacing:.05em">Archivos indexados</div>'
-      +   '<div style="font-size:1.4rem;font-weight:800;color:#5b21b6;margin-top:.15rem">' + fmtNum(s.archivos_indexados || 0) + '</div>'
-      + '</div>'
-      + '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.7rem 1rem">'
-      +   '<div style="font-size:.68rem;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.05em">Último build</div>'
-      +   '<div style="font-size:1rem;font-weight:800;color:#92400e;margin-top:.2rem">' + (indexando ? 'en curso' : 'hace ' + haceTxt) + '</div>'
-      +   (s.ultimo_error ? '<div style="font-size:.65rem;color:#991b1b;margin-top:.2rem">Último error: ' + escHtml(s.ultimo_error) + '</div>' : '')
-      + '</div>'
-      + (indexando
-          ? '<div style="grid-column:1/-1;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:.6rem .9rem;color:#1e40af;font-size:.78rem">'
-            + 'Recorriendo el servidor de archivos. Puede tardar varios minutos la primera vez. '
-            + 'Esta pantalla se actualiza sola; no hace falta volver a dar «Reindexar».</div>'
-          : '');
-    // Mientras indexa, se vuelve a consultar solo (sin recargar la página).
-    if(indexando){
-      clearTimeout(window._soportesTimer);
-      window._soportesTimer = setTimeout(cargarSoportesEstado, 5000);
-    }else{
-      clearTimeout(window._soportesTimer);
-    }
+        '<div class="sop-dato"><small>Servidor de soportes</small>'
+      +   '<span class="sds-estado ' + (alcanza ? 'es-probado' : 'es-contradicho') + '">' + (alcanza ? 'El motor lo alcanza' : 'El motor no lo alcanza') + '</span>'
+      +   '<span class="sop-ruta">' + escHtml(s.raiz || '') + '</span></div>'
+      + '<div class="sop-dato"><small>Facturas en el índice</small><b>' + fmtNum(s.facturas_indexadas || 0) + '</b></div>'
+      + '<div class="sop-dato"><small>Archivos en el índice</small><b>' + fmtNum(s.archivos_indexados || 0) + '</b></div>'
+      + '<div class="sop-dato"><small>Última vez que se armó</small><b>' + (armando ? 'Armándose ahora…' : escHtml(_sopHace(s.construido_hace_seg))) + '</b></div>'
+      + (armando ? '<div class="sop-ancho">' + _sopAviso('', 'El motor está recorriendo el servidor. La primera vez puede tardar varios minutos. Mientras tanto se busca con el índice de antes, y esta pantalla se actualiza sola.') + '</div>' : '')
+      + (!armando && s.ultimo_error ? '<div class="sop-ancho">' + _sopAviso('es-error', 'La última vez no se pudo armar el índice: ' + escHtml(s.ultimo_error)) + '</div>' : '')
+      + (subido && _sopPuedeEscribir() ? '<div class="sop-nota sop-ancho" style="margin:0">Lo que se sube por esta pantalla se guarda en la carpeta del motor (<code>' + escHtml(subido) + '</code>), no en el servidor.</div>' : '');
+    // Mientras se arma, se vuelve a consultar solo (sin recargar la página).
+    clearTimeout(window._soportesTimer);
+    if(armando) window._soportesTimer = setTimeout(cargarSoportesEstado, 5000);
   }catch(e){
-    box.innerHTML = '<div style="color:#991b1b;grid-column:1/-1">Error: ' + escHtml(e.message) + '</div>';
+    box.innerHTML = '<div class="sop-ancho">' + _sopAviso('es-error', escHtml(quePasoConElPedido(e)) + ' <button type="button" class="btn btn-secondary" onclick="cargarSoportesEstado()">Reintentar</button>') + '</div>';
   }
 }
 
 async function reindexarSoportes(){
-  if(!confirm('¿Forzar reindexación del servidor de archivos?\n\nPuede demorar varios minutos según el volumen de archivos en disco.')) return;
-  toast('Reindexando','Escaneando el servidor de archivos…','info');
+  if(!confirm('¿Volver a armar el índice de soportes?\n\nEl motor recorre otra vez el servidor. Puede tardar varios minutos; mientras tanto se sigue buscando con el índice de antes.')) return;
+  var boton = document.getElementById('sop-reindexar');
+  if(boton) boton.disabled = true;
   try{
     var r = await fetch('/soportes-auto/reindex', {method:'POST', headers: authH()});
-    var d = await r.json();
+    var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
-      toast('Error', d.detail || 'No se pudo reindexar', 'error');
+      toast('No se pudo armar el índice', quePasoConElPedido(null, r.status, d.detail), 'error');
       return;
     }
-    // El reindexado corre en segundo plano: la respuesta llega enseguida y
-    // el avance se ve en la tarjeta de estado, que se refresca sola.
-    if(d.arrancado === false){
-      toast('Ya está indexando', d.mensaje || 'Hay una indexación en curso', 'warning');
-    }else{
-      toast('Indexación arrancada', d.mensaje || 'Mire el avance en «Estado del indexador»', 'success');
-    }
+    // Corre por detrás: la respuesta llega enseguida y el avance se ve arriba.
+    if(d.arrancado === false) toast('Ya se está armando', 'El motor ya estaba recorriendo el servidor.', 'warning');
+    else toast('Armando el índice', 'El avance se ve arriba; la pantalla se actualiza sola.', 'success');
     cargarSoportesEstado();
-  }catch(e){ toast('Error', e.message, 'error'); }
+  }catch(e){ toast('No se pudo armar el índice', quePasoConElPedido(e), 'error'); }
+  finally{ if(boton) boton.disabled = false; }
 }
 
-// F3: Subir ZIP de soportes — POST /soportes-auto/upload-zip
+// Subir un ZIP de soportes — POST /soportes-auto/upload-zip. Queda en la
+// carpeta del motor (no en el servidor) y a la vista del buscador de una vez.
+function _sopResumenDelZip(d){
+  var rech = d.rechazados || [], ren = d.renombrados || [], facturas = d.facturas || [];
+  var quedaron = (d.guardados || 0) + (d.ignorados_iguales || 0);
+  var lista = function(filas, pintar, tope){
+    return '<ul class="sop-lista">' + filas.slice(0, tope).map(pintar).join('')
+      + (filas.length > tope ? '<li>… y ' + fmtNum(filas.length - tope) + ' más</li>' : '') + '</ul>';
+  };
+  var h = '';
+  if(quedaron){
+    h += '<b>' + fmtNum(d.guardados || 0) + ' archivo(s) guardado(s)</b>'
+      + (d.ignorados_iguales ? ' · ' + fmtNum(d.ignorados_iguales) + ' ya estaban' : '')
+      + (facturas.length ? ', de ' + fmtNum(facturas.length) + ' factura(s): ' + escHtml(facturas.slice(0, 8).join(', ')) + (facturas.length > 8 ? '…' : '') : '') + '.'
+      + '<br>Quedaron en la carpeta del motor' + (d.subcarpeta ? ', en «' + escHtml(d.subcarpeta) + '»' : '') + ', y ya aparecen al buscar.';
+  }else{
+    h += '<b>No se guardó ningún archivo.</b>';
+  }
+  if(ren.length){
+    h += '<br><br>A ' + fmtNum(ren.length) + ' se le(s) agregó la factura al nombre, para que el motor sepa de quién es:'
+      + lista(ren, function(x){ return '<li>' + escHtml(x.rel) + ' → <b>' + escHtml(x.quedo) + '</b></li>'; }, 10);
+  }
+  if(rech.length){
+    h += '<br>' + (quedaron ? '' : '<br>') + '<b>' + fmtNum(rech.length) + ' no se guardaron:</b>'
+      + lista(rech, function(x){ return '<li>' + escHtml(x.rel) + ': ' + escHtml(x.por_que || x.motivo || 'no se pudo guardar') + '</li>'; }, 20);
+  }
+  return _sopAviso(quedaron ? (rech.length ? '' : 'es-bien') : 'es-error', h);
+}
+
 async function subirSoportesZip(){
   var inp = document.getElementById('zip-file');
   var subInp = document.getElementById('zip-subcarpeta');
   if(!inp || !inp.files || !inp.files.length){
-    toast('Falta archivo', 'Seleccione un .zip primero', 'warning');
+    toast('Falta el archivo', 'Escoja primero el .zip.', 'warning');
     return;
   }
   var f = inp.files[0];
   if(!/\.zip$/i.test(f.name)){
-    toast('Formato', 'Solo se permite .zip', 'warning');
+    toast('No es un ZIP', 'El archivo tiene que ser un .zip.', 'warning');
     return;
   }
   var maxBytes = 250 * 1024 * 1024;
   if(f.size > maxBytes){
-    toast('Demasiado grande', 'Máximo 250 MB. Su archivo: ' + Math.round(f.size/1024/1024) + ' MB', 'error');
+    toast('El ZIP pesa mucho', 'El tope es 250 MB y este pesa ' + Math.round(f.size/1024/1024) + ' MB. Pártalo en varios.', 'error');
     return;
   }
 
   var fd = new FormData();
   fd.append('file', f);
-  if(subInp && subInp.value.trim()){
-    fd.append('subcarpeta', subInp.value.trim());
-  }
+  if(subInp && subInp.value.trim()) fd.append('subcarpeta', subInp.value.trim());
 
   var prog = document.getElementById('zip-progress');
   var bar = document.getElementById('zip-progress-bar');
   var pct = document.getElementById('zip-progress-pct');
   var nameEl = document.getElementById('zip-progress-name');
   var resumen = document.getElementById('zip-resumen');
+  var boton = document.getElementById('sop-subir-btn');
+  if(boton) boton.disabled = true;      // un doble clic lo subía dos veces
   if(prog) prog.style.display = 'block';
-  if(nameEl) nameEl.textContent = f.name + ' · ' + Math.round(f.size/1024/1024) + ' MB';
+  if(bar) bar.style.width = '0%';
+  if(nameEl) nameEl.textContent = f.name + ' · ' + Math.max(1, Math.round(f.size/1024/1024)) + ' MB';
   if(resumen) resumen.innerHTML = '';
 
-  // XHR para tener progress real
+  // XHR para ver el avance de verdad
   await new Promise(function(resolve){
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/soportes-auto/upload-zip', true);
@@ -26986,62 +27152,30 @@ async function subirSoportesZip(){
       if(!e.lengthComputable) return;
       var p = Math.round(e.loaded * 100 / e.total);
       if(bar) bar.style.width = p + '%';
-      if(pct) pct.textContent = p + '%';
+      if(pct) pct.textContent = p < 100 ? p + '%' : 'Subido; guardando…';
     };
     xhr.onload = function(){
       var d = {};
       try { d = JSON.parse(xhr.responseText); } catch(_){}
+      if(prog) prog.style.display = 'none';
       if(xhr.status >= 200 && xhr.status < 300){
-        if(bar) bar.style.width = '100%';
-        if(pct) pct.textContent = '100% — extrayendo';
-        var rechCount = (d.rechazados || []).length;
-        var rechHtml = rechCount
-          ? '<details style="margin-top:.5rem"><summary style="cursor:pointer;color:#dc2626;font-size:.78rem">'+
-              rechCount+' rechazados (click para ver)</summary>'+
-              '<div style="font-size:.7rem;color:var(--text3);margin-top:.4rem;font-family:monospace">'+
-              (d.rechazados||[]).slice(0,20).map(function(r){
-                return escHtml(r.rel) + ' → ' + escHtml(r.motivo);
-              }).join('<br>')+
-              (rechCount > 20 ? '<br>… +'+(rechCount-20)+' mas' : '')+
-            '</div></details>'
-          : '';
-        if(resumen){
-          resumen.innerHTML =
-            '<div style="background:rgba(16,185,129,.08);border-left:4px solid #10b981;padding:.7rem 1rem;border-radius:6px;font-size:.82rem">'+
-              '<div style="font-weight:700;color:#065f46">✅ Extraccion completa</div>'+
-              '<div style="color:var(--text2);margin-top:.3rem">'+
-                '<b>'+(d.guardados||0)+'</b> guardados · '+
-                '<b>'+(d.ignorados_iguales||0)+'</b> ya existentes · '+
-                '<b>'+rechCount+'</b> rechazados · '+
-                Math.round((d.bytes_escritos||0)/1024)+' KB escritos'+
-                (d.subcarpeta ? ' · subcarpeta: <code>'+escHtml(d.subcarpeta)+'</code>' : '')+
-              '</div>'+
-              rechHtml+
-              '<div style="margin-top:.6rem">'+
-                '<button class="btn-secondary btn-sm" onclick="reindexarSoportes()" style="font-size:.72rem">🔄 Reindexar ahora</button>'+
-              '</div>'+
-            '</div>';
-        }
-        toast('ZIP procesado', (d.guardados||0) + ' archivos guardados', 'success');
+        if(resumen) resumen.innerHTML = _sopResumenDelZip(d);
+        var quedaron = (d.guardados || 0) + (d.ignorados_iguales || 0);
+        toast(quedaron ? 'ZIP guardado' : 'No se guardó nada', quedaron ? fmtNum(d.guardados || 0) + ' archivo(s) nuevos' : 'Mire abajo por qué.', quedaron ? 'success' : 'warning');
+        cargarSoportesEstado();
       } else {
-        if(resumen){
-          resumen.innerHTML =
-            '<div style="background:rgba(220,38,38,.08);border-left:4px solid #dc2626;padding:.7rem 1rem;border-radius:6px;font-size:.82rem">'+
-              '<div style="font-weight:700;color:#991b1b">❌ Error '+xhr.status+'</div>'+
-              '<div style="color:var(--text2);margin-top:.3rem">'+escHtml(d.detail || xhr.statusText || 'el servidor no explicó el error')+'</div>'+
-            '</div>';
-        }
-        toast('Error', d.detail || (_respuestaSinExplicacion(xhr.status)), 'error');
+        if(resumen) resumen.innerHTML = _sopAviso('es-error', escHtml(quePasoConElPedido(null, xhr.status, d.detail)));
       }
       resolve();
     };
     xhr.onerror = function(){
-      if(resumen) resumen.innerHTML = '<div style="color:#dc2626;font-size:.78rem">Error de red. Verifique su conexión.</div>';
-      toast('Error de red', 'No se pudo subir', 'error');
+      if(prog) prog.style.display = 'none';
+      if(resumen) resumen.innerHTML = _sopAviso('es-error', escHtml(quePasoConElPedido(null, 0)));
       resolve();
     };
     xhr.send(fd);
   });
+  if(boton) boton.disabled = false;
 }
 
 // Auto-detección de soportes al abrir una glosa.
@@ -27106,76 +27240,139 @@ function _verSoportesDetalle(factura){
   }, 200);
 }
 
+// Lo último que se mostró, para que «Abrir» no lleve rutas ni nombres en el
+// onclick (un nombre con comillas rompía el botón).
+var SOP_ULTIMOS = [];
+var _SOP_TIPOS = {
+  FEV:'Factura', FVS:'Factura', HEV:'Historia clínica', EPI:'Epicrisis', HAM:'Hoja de medicamentos',
+  HAU:'Atención de urgencias', CRC:'Recibido de cobro', OPF:'Otros procedimientos', PDE:'PDE', PDX:'PDX',
+  DQX:'Descripción quirúrgica', RAN:'Registro de anestesia', RIPS:'RIPS', CUV:'CUV', FURIPS:'FURIPS',
+  RESULTADOSMSPS:'Validación del Ministerio', AD:'XML de la factura', OTRO:'Otro'
+};
+function _sopPeso(kb){
+  var n = Number(kb) || 0;
+  if(n <= 0) return '—';
+  return n < 1024 ? fmtNum(n) + ' KB' : (n / 1024).toFixed(1).replace('.', ',') + ' MB';
+}
+function _sopCarpeta(ruta){
+  var r = String(ruta || '');
+  var corte = Math.max(r.lastIndexOf('\\'), r.lastIndexOf('/'));
+  return corte > 0 ? r.slice(0, corte) : r;
+}
+// Una factura que se radicó en dos envíos trae sus archivos por envío, no revueltos.
+function _sopTablaDeLaFactura(factura, soportes){
+  var grupos = {}, orden = [];
+  soportes.forEach(function(s){
+    var clave = [s.env || '', s.mes || '', s.anio || '', s.eps || '', _sopCarpeta(s.ruta)].join('|');
+    if(!grupos[clave]){ grupos[clave] = []; orden.push(clave); }
+    grupos[clave].push(s);
+  });
+  return orden.map(function(clave){
+    var filas = grupos[clave], uno = filas[0];
+    var donde = [uno.env ? 'Envío ' + uno.env : '', [uno.mes || '', uno.anio || ''].join(' ').trim(), uno.eps || ''].filter(Boolean).join(' · ');
+    var cab = '<div class="sop-envio"><b>' + escHtml(donde || 'Sin envío ni mes en la ruta') + '</b> · ' + fmtNum(filas.length) + ' archivo(s)'
+      + '<br><code>' + escHtml(_sopCarpeta(uno.ruta)) + '</code></div>';
+    var cuerpo = filas.map(function(s){
+      var i = SOP_ULTIMOS.push({factura: factura, nombre: s.nombre_archivo, env: s.env || '', mes: s.mes || ''}) - 1;
+      return '<tr><td><span class="sop-tipo" title="' + escHtml(_SOP_TIPOS[s.tipo_codigo] || '') + '">' + escHtml(s.tipo_codigo || '') + '</span></td>'
+        + '<td>' + escHtml(_SOP_TIPOS[s.tipo_codigo] || 'Otro') + '</td>'
+        + '<td style="overflow-wrap:anywhere">' + escHtml(s.nombre_archivo || '') + '</td>'
+        + '<td class="num">' + _sopPeso(s.tamano_kb) + '</td>'
+        + '<td><button type="button" class="btn-sm" onclick="abrirSoporte(' + i + ', this)">Abrir</button></td></tr>';
+    }).join('');
+    return cab + '<div class="sop-tabla"><table><thead><tr><th>Código</th><th>Qué es</th><th>Archivo</th><th>Peso</th><th></th></tr></thead><tbody>' + cuerpo + '</tbody></table></div>';
+  }).join('');
+}
+
+// Abre UN soporte. La ruta del disco nunca sale de aquí: se piden la factura y
+// el nombre, y el motor solo sirve lo que su índice conoce (y deja registro).
+async function abrirSoporte(i, boton){
+  var s = SOP_ULTIMOS[i];
+  if(!s) return;
+  // La pestaña se abre YA, con el clic: si se abre después de pedir el
+  // archivo, el navegador la toma por una ventana emergente y la bloquea.
+  var ventana = null;
+  try{ ventana = window.open('', '_blank'); }catch(_){}
+  if(boton) boton.disabled = true;
+  try{
+    var url = '/soportes-auto/archivo?factura=' + encodeURIComponent(s.factura) + '&nombre=' + encodeURIComponent(s.nombre)
+      + (s.env ? '&env=' + encodeURIComponent(s.env) : '') + (s.mes ? '&mes=' + encodeURIComponent(s.mes) : '');
+    var r = await fetch(url, {headers: authH()});
+    if(!r.ok){
+      var mal = await r.json().catch(function(){ return {}; });
+      throw new Error(quePasoConElPedido(null, r.status, mal.detail));
+    }
+    var enlace = URL.createObjectURL(await r.blob());
+    if(ventana) ventana.location = enlace;
+    else{
+      // Sin pestaña (el navegador la bloqueó): se baja.
+      var a = document.createElement('a');
+      a.href = enlace; a.download = s.nombre; document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(function(){ URL.revokeObjectURL(enlace); }, 60000);
+  }catch(e){
+    if(ventana) try{ ventana.close(); }catch(_){}
+    toast('No se pudo abrir', e && e.message && !/fetch/i.test(e.message) ? e.message : quePasoConElPedido(e), 'error');
+  }finally{ if(boton) boton.disabled = false; }
+}
+
 async function buscarSoportesFactura(){
   var q = (document.getElementById('soportes-q').value || '').trim();
-  if(!q){ toast('Buscar','Ingrese un número de factura','warning'); return; }
   var box = document.getElementById('soportes-resultados');
-  box.innerHTML = '<div style="color:var(--text3);padding:.8rem">Buscando…</div>';
+  if(!q){ toast('Buscar', 'Escriba la factura, el envío o la entidad.', 'warning'); return; }
+  if(q.length < 3){ box.innerHTML = _sopAviso('', 'Escriba al menos tres letras o números.'); return; }
+  var boton = document.getElementById('sop-buscar');
+  if(boton) boton.disabled = true;
+  box.innerHTML = '<div class="sop-nota">Buscando…</div>';
+  SOP_ULTIMOS = [];
   try{
-    var r = await fetch('/soportes-auto/factura/' + encodeURIComponent(q), {headers: authH()});
-    if(!r.ok){
-      var err = await r.json().catch(function(){ return {}; });
-      box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error ' + r.status + ': ' + escHtml(err.detail || '') + '</div>';
-      return;
-    }
-    var d = await r.json();
-    if(!d.total){
-      // «No encontré nada» y «todavía no he terminado de mirar» son cosas muy
-      // distintas. Mientras el indexador recorre el servidor hay que decirlo,
-      // o el auditor cree que la factura no tiene soportes.
-      if(d.construyendo){
-        box.innerHTML = '<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:.9rem 1.1rem;color:#1e40af;font-size:.85rem">'
-          + '<b>Todavía estoy indexando el servidor.</b><br>'
-          + 'Aún no aparece la factura ' + escHtml(d.factura) + ', pero el índice no está completo '
-          + '(van ' + fmtNum(d.facturas_indexadas || 0) + ' facturas). Las carpetas se recorren por orden '
-          + '(FEBRERO, MARZO, …), así que los meses recientes salen de últimos.<br>'
-          + 'Espere a que el estado de arriba deje de decir «Indexando…» y vuelva a buscar.'
-          + '</div>';
+    // ¿Es el número de una factura? («HUS487175», «HUS0000487175», «487175»)
+    var esFactura = /^(hus)?[\s-]*\d{3,}$/i.test(q);
+    var d = null;
+    if(esFactura){
+      var r = await fetch('/soportes-auto/factura/' + encodeURIComponent(q), {headers: authH()});
+      var cuerpo = await r.json().catch(function(){ return {}; });
+      if(!r.ok) throw new Error(quePasoConElPedido(null, r.status, typeof cuerpo.detail === 'string' && !/^Not Found$/i.test(cuerpo.detail) ? cuerpo.detail : ''));
+      d = cuerpo;
+      if(d.total){
+        box.innerHTML = _sopAviso('es-bien', '<b>' + fmtNum(d.total) + ' soporte(s)</b> de la factura ' + escHtml(d.factura) + '.')
+          + _sopTablaDeLaFactura(d.factura, d.soportes || []);
         return;
       }
-      box.innerHTML = '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.9rem 1.1rem;color:#92400e;font-size:.85rem">'
-        + '<b>Sin soportes para la factura ' + escHtml(d.factura) + '.</b><br>'
-        + 'Causas posibles:<br>'
-        + '• La factura aún no fue radicada (los soportes se generan al radicar).<br>'
-        + '• El número de factura no coincide con el patrón <code>HUS{dígitos}</code>.<br>'
-        + '• El servidor de archivos no está indexado (presione «🔄 Reindexar ahora»).'
-        + '</div>';
+    }
+    // Por envío, por entidad o por el nombre de un archivo (y el número suelto
+    // que no era una factura puede ser el de un envío).
+    var r2 = await fetch('/soportes-auto/buscar?q=' + encodeURIComponent(q) + '&limite=50', {headers: authH()});
+    var b = await r2.json().catch(function(){ return {}; });
+    if(!r2.ok) throw new Error(quePasoConElPedido(null, r2.status, typeof b.detail === 'string' && !/^Not Found$/i.test(b.detail) ? b.detail : ''));
+    var grupos = b.resultados || [];
+    if(grupos.length){
+      box.innerHTML = _sopAviso('es-bien', '<b>' + fmtNum(grupos.length) + ' factura(s)</b> coinciden con «' + escHtml(q) + '»'
+          + (grupos.length >= 50 ? ' (se muestran las primeras 50: afine la búsqueda)' : '') + '.')
+        + '<div class="sop-tabla" style="margin-top:.6rem"><table><thead><tr><th>Factura</th><th>Entidad</th><th>Envío</th><th>Mes</th><th>Archivos</th><th></th></tr></thead><tbody>'
+        + grupos.map(function(g){
+            var fac = String(g.factura || '');
+            return '<tr><td><b>' + escHtml(fac) + '</b></td><td>' + escHtml(g.eps || '—') + '</td><td>' + escHtml(g.env || '—') + '</td>'
+              + '<td>' + escHtml([g.mes || '', g.anio || ''].join(' ').trim() || '—') + '</td>'
+              + '<td class="num">' + fmtNum((g.archivos || []).length || g.total_archivos || 0) + '</td>'
+              + '<td><button type="button" class="btn-sm" onclick="document.getElementById(\'soportes-q\').value=\'' + fac.replace(/[^A-Za-z0-9]/g, '') + '\';buscarSoportesFactura()">Ver sus soportes</button></td></tr>';
+          }).join('')
+        + '</tbody></table></div>';
       return;
     }
-    var fmtKb = function(kb){
-      var n = Number(kb) || 0;
-      if(n <= 0) return '—';
-      if(n < 1024) return n + ' KB';
-      return (n/1024).toFixed(1) + ' MB';
-    };
-    var rows = d.soportes.map(function(s){
-      var bgTipo = {
-        'factura_electronica':'#dcfce7','historia_clinica':'#dbeafe',
-        'rips':'#f3e8ff','xml_cufe':'#fef3c7'
-      }[s.tipo] || '#f3f4f6';
-      return '<tr style="border-bottom:1px solid rgba(0,0,0,.05)">'
-        + '<td style="padding:.5rem .7rem"><span style="background:' + bgTipo + ';padding:2px 8px;border-radius:10px;font-size:.65rem;font-weight:700;font-family:var(--font-mono)">' + s.tipo_codigo + '</span></td>'
-        + '<td style="padding:.5rem .7rem;font-size:.78rem">' + escHtml(s.nombre_archivo) + '</td>'
-        + '<td style="padding:.5rem .7rem;font-size:.7rem;color:var(--text3)">' + escHtml(s.eps || '—') + '</td>'
-        + '<td style="padding:.5rem .7rem;text-align:right;font-size:.72rem;color:var(--text3)">' + fmtKb(s.tamano_kb || 0) + '</td>'
-        + '<td style="padding:.5rem .7rem;font-size:.65rem;color:var(--text3);font-family:var(--font-mono);word-break:break-all">' + escHtml(s.ruta || '') + '</td>'
-        + '</tr>';
-    }).join('');
-    box.innerHTML = '<div style="background:#ecfdf5;border:1px solid #10b981;border-radius:8px;padding:.7rem 1rem;margin-bottom:.7rem;color:#065f46;font-size:.85rem">'
-      + '<b>✓ ' + d.total + ' soporte(s) encontrado(s)</b> para la factura ' + escHtml(d.factura)
-      + ' · tipos: ' + d.tipos_detectados.join(', ')
-      + '</div>'
-      + '<div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px"><table style="width:100%;border-collapse:collapse">'
-      + '<thead><tr style="background:var(--bg-subtle)">'
-      +   '<th style="padding:.5rem .7rem;text-align:left;font-size:.65rem;color:var(--text3);text-transform:uppercase">Tipo</th>'
-      +   '<th style="padding:.5rem .7rem;text-align:left;font-size:.65rem;color:var(--text3);text-transform:uppercase">Archivo</th>'
-      +   '<th style="padding:.5rem .7rem;text-align:left;font-size:.65rem;color:var(--text3);text-transform:uppercase">EPS</th>'
-      +   '<th style="padding:.5rem .7rem;text-align:right;font-size:.65rem;color:var(--text3);text-transform:uppercase">Tamaño</th>'
-      +   '<th style="padding:.5rem .7rem;text-align:left;font-size:.65rem;color:var(--text3);text-transform:uppercase">Ruta</th>'
-      + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    // Nada. «No hay» y «todavía no he terminado de mirar» son cosas distintas.
+    var armando = d && d.construyendo;
+    box.innerHTML = armando
+      ? _sopAviso('', '<b>El motor todavía está armando el índice.</b><br>Aún no aparece «' + escHtml(q) + '», pero el índice no está completo (van '
+          + fmtNum(d.facturas_indexadas || 0) + ' facturas). Espere a que arriba deje de decir «Armándose ahora…» y vuelva a buscar.')
+      : _sopAviso('', '<b>No hay soportes para «' + escHtml(q) + '».</b><ul class="sop-lista">'
+          + '<li>Puede que la factura todavía no se haya radicado: los soportes llegan al servidor al radicar.</li>'
+          + '<li>Revise el número: va como <code>HUS</code> y los dígitos.</li>'
+          + '<li>Si se radicó hoy, el índice todavía no la tiene: se arma solo cada madrugada'
+          + (_sopPuedeEscribir() ? ', o con «Volver a armar el índice».' : '.') + '</li></ul>');
   }catch(e){
-    box.innerHTML = '<div style="color:#991b1b;padding:.8rem">Error: ' + escHtml(e.message) + '</div>';
-  }
+    box.innerHTML = _sopAviso('es-error', escHtml(e && e.message && !/fetch|NetworkError/i.test(e.message) ? e.message : quePasoConElPedido(e)));
+  }finally{ if(boton) boton.disabled = false; }
 }
 
 // ─── R300: Cobranza Live (pantalla retirada del menú a pedido del auditor;
@@ -30093,9 +30290,18 @@ function vencClase(u){
   return n ? n.cls : '';
 }
 
-// ─── Material de osteosíntesis (Anexo 09, Resolución 194 de 2025) ──────
+// ─── Material de osteosíntesis (Anexo 09 de la resolución que rija) ─────
 // La EPS objeta el valor diciendo que "no está pactado". La respuesta está en
 // un PDF de 18 páginas y 1.216 códigos que había que revisar a ojo.
+//
+// 11-11-2026 (prueba y error de la Malla):
+//  · «tornillo cortical 3.5» tiene 24 coincidencias y se veían 20, sin decirlo;
+//  · la misma descripción salía 16 veces, de $ 38.800 a $ 226.100: lo que
+//    cambia es el juego al que pertenece, y la tabla no lo mostraba;
+//  · el párrafo decía siempre «comunicada a su entidad por correo», también
+//    para las 12 entidades de la malla que no recibieron ese correo;
+//  · si el motor fallaba, la pantalla decía «Sin resultados.».
+var MAOS = {q: '', todos: false};
 
 // La fecha del servicio manda sobre la de hoy: la Resolución 100 de 2026
 // derogó el anexo de la 194 de 2025, y una factura de enero se defiende con
@@ -30105,56 +30311,120 @@ function maosFecha(){
   var v = (el && el.value || '').trim();
   return v ? '&fecha=' + encodeURIComponent(v) : '';
 }
+function maosEntidad(){
+  var el = document.getElementById('maos-eps');
+  return (el && el.value || '').trim();
+}
+function _maosError(texto){ return '<div class="maos-error" role="alert">' + escHtml(texto) + '</div>'; }
 
-async function maosBuscar(){
-  var q = (document.getElementById('maos-q') || {}).value || '';
+// Las entidades de siempre, para no tener que escribirlas completas.
+async function maosCargarEntidades(){
+  var lista = document.getElementById('maos-eps-lista');
+  if(!lista || lista.dataset.listo) return;
+  try{
+    var r = await fetch('/contratos/eps-seleccionables', {headers: authH()});
+    if(!r.ok) return;
+    var eps = await r.json();
+    lista.innerHTML = (eps || []).filter(function(n){ return n && n !== 'OTRA / SIN DEFINIR'; })
+      .map(function(n){ return '<option value="' + escHtml(etiquetaEntidad(n)) + '"></option>'; }).join('');
+    lista.dataset.listo = '1';
+  }catch(e){}
+}
+
+async function maosBuscar(verTodos){
+  var q = ((document.getElementById('maos-q') || {}).value || '').trim();
   var cont = document.getElementById('maos-resultado');
-  if(!q.trim()){ cont.innerHTML=''; return; }
+  if(!cont) return;
+  if(!q){ cont.innerHTML = ''; return; }
+  if(q.length < 2){ cont.innerHTML = _maosError('Escriba al menos dos letras, o el código FMO.'); return; }
+  MAOS.todos = verTodos === true && MAOS.q === q;
+  MAOS.q = q;
   cont.innerHTML = '<div class="maos-cargando">Buscando…</div>';
   try{
-    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q.trim()) + maosFecha(), {headers: authH()});
-    var d = await r.json();
+    var eps = maosEntidad();
+    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q) + maosFecha()
+      + (eps ? '&eps=' + encodeURIComponent(eps) : '') + (MAOS.todos ? '&limite=2000' : ''), {headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    // Un fallo del motor no es «sin resultados»: se dice que falló.
+    if(!r.ok){ cont.innerHTML = _maosError(quePasoConElPedido(null, r.status, d.detail)); return; }
     var nota = document.getElementById('maos-nota');
     if(nota && d.resolucion){
-      nota.textContent = 'Anexo 09 de la ' + d.resolucion + ' — la que rige la fecha consultada.';
+      nota.textContent = 'Anexo 09 de la ' + d.resolucion + ', la que rige la fecha consultada.';
     }
     if(!d.encontrado){
-      cont.innerHTML = '<div class="maos-nada">' + escHtml(d.mensaje || 'Sin resultados.') + '</div>';
+      cont.innerHTML = '<div class="maos-nada">' + escHtml(d.mensaje || 'Ningún material coincide.') + '</div>';
       return;
     }
-    var h = '<table class="tbl-modern maos-tbl"><thead><tr><th>Código</th><th>Descripción</th>'
-          + '<th>Precio</th><th></th></tr></thead><tbody>';
+    var h = '<div class="tbl-wrap"><table class="tbl-modern maos-tbl"><thead><tr><th>Código</th><th>Descripción</th>'
+          + '<th>Juego al que pertenece</th><th>Precio</th><th></th></tr></thead><tbody>';
     d.resultados.forEach(function(x){
       h += '<tr><td><b>' + escHtml(x.codigo) + '</b></td>'
         + '<td><small>' + escHtml(x.descripcion) + '</small></td>'
-        + '<td class="maos-precio"> ' + fmtCOP(x.precio) + '</td>'
-        + '<td><button class="btn btn-ghost btn-sm" onclick="maosDefensa(\'' + x.codigo + '\')">Defensa</button></td>'
+        + '<td class="maos-juego">' + escHtml(x.seccion || '—') + (x.grupo ? '<small>' + escHtml(x.grupo) + '</small>' : '') + '</td>'
+        + '<td class="maos-precio">' + fmtCOP(x.precio) + '</td>'
+        + '<td><button class="btn btn-ghost btn-sm" onclick="maosDefensa(\'' + _paArg(x.codigo) + '\')">Defensa</button></td>'
         + '</tr>';
     });
-    cont.innerHTML = h + '</tbody></table><div id="maos-defensa"></div>';
+    h += '</tbody></table></div>';
+    var total = typeof d.total === 'number' ? d.total : d.resultados.length;
+    if(total > d.resultados.length){
+      // Un solo <span>: .maos-cuantos es flex y separaba la negrita de la coma.
+      h += '<div class="maos-cuantos"><span><b>Se muestran ' + fmtNum(d.resultados.length) + ' de ' + fmtNum(total) + '</b>, del más barato al más caro.</span>'
+        + ' <button class="btn btn-ghost btn-sm" onclick="maosBuscar(true)">Ver los ' + fmtNum(total) + '</button></div>';
+    } else if(total > 1){
+      h += '<div class="maos-cuantos"><span>' + fmtNum(total) + ' materiales, del más barato al más caro. Si la misma descripción sale varias veces, mire el juego: el precio cambia con él.</span></div>';
+    }
     var av = (d.resultados[0] || {}).advertencia;
-    if(av) cont.innerHTML += '<div class="maos-nada">⚠ ' + escHtml(av) + '</div>';
-    if(d.defensa) maosPintarDefensa(d.defensa);
+    if(av) h += '<div class="maos-nada">' + escHtml(av) + '</div>';
+    cont.innerHTML = h + '<div id="maos-defensa"></div>';
+    if(d.por === 'codigo'){
+      if(eps && d.defensa) maosPintarDefensa(d);
+      else maosPedirEntidad();
+    }
   }catch(e){
-    cont.innerHTML = '<div class="maos-nada">No se pudo consultar: ' + escHtml(e.message) + '</div>';
+    cont.innerHTML = _maosError(quePasoConElPedido(e));
   }
 }
 
-async function maosDefensa(codigo){
-  try{
-    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo) + '?' + maosFecha().replace(/^&/,''), {headers: authH()});
-    var d = await r.json();
-    if(!r.ok){ toast('No disponible', d.detail || '', 'warning'); return; }
-    maosPintarDefensa(d.defensa);
-  }catch(e){ toast('Error', e.message, 'error'); }
+// Sin la entidad no se arma el párrafo: de ella depende lo que dice.
+function maosPedirEntidad(){
+  var cont = document.getElementById('maos-defensa');
+  if(cont) cont.innerHTML = '<div class="maos-nada">Para armar el párrafo, escriba arriba la entidad a la que se le contesta y oprima «Defensa».</div>';
 }
 
-function maosPintarDefensa(texto){
+async function maosDefensa(codigo){
+  var eps = maosEntidad();
+  if(!eps){
+    maosPedirEntidad();
+    var campo = document.getElementById('maos-eps');
+    if(campo) campo.focus();
+    toast('Falta la entidad', 'Escriba a qué entidad se le contesta: de eso depende lo que dice el párrafo.', 'warning');
+    return;
+  }
+  try{
+    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo) + '?eps=' + encodeURIComponent(eps) + maosFecha(), {headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok){ toast('No se armó el párrafo', quePasoConElPedido(null, r.status, d.detail), 'warning'); return; }
+    maosPintarDefensa(d);
+  }catch(e){ toast('No se armó el párrafo', quePasoConElPedido(e), 'error'); }
+}
+
+function maosPintarDefensa(d){
   var cont = document.getElementById('maos-defensa');
   if(!cont) return;
+  var entidad = d.entidad || '';
+  var nota;
+  if(d.comunicada){
+    nota = 'Dice que la resolución se le comunicó por correo el ' + (d.fecha_del_correo || '') + ': ' + entidad + ' está entre los destinatarios de ese correo.';
+  } else if(d.por_que_no === 'otra_resolucion'){
+    nota = 'No menciona el correo del ' + (d.fecha_del_correo || '') + ': ese correo llevó la Resolución 100 de 2026, y para la fecha consultada rige otra.';
+  } else {
+    nota = 'No dice que la resolución se le comunicó por correo: ' + entidad + ' no está entre los destinatarios del correo del ' + (d.fecha_del_correo || '') + '.';
+  }
   cont.innerHTML = '<div class="maos-defensa">'
-    + '<div class="maos-defensa-t">Párrafo para el dictamen</div>'
-    + '<p id="maos-defensa-txt">' + escHtml(texto) + '</p>'
+    + '<div class="maos-defensa-t">Párrafo para la respuesta a ' + escHtml(entidad) + '</div>'
+    + '<p class="maos-defensa-nota">' + escHtml(nota) + '</p>'
+    + '<p id="maos-defensa-txt">' + escHtml(d.defensa || '') + '</p>'
     + '<button class="btn btn-ghost btn-sm" onclick="maosCopiar()">Copiar</button>'
     + '</div>';
 }
@@ -30163,8 +30433,8 @@ function maosCopiar(){
   var el = document.getElementById('maos-defensa-txt');
   if(!el) return;
   navigator.clipboard.writeText(el.textContent).then(function(){
-    toast('Copiado', 'Péguelo en el dictamen', 'success');
-  }).catch(function(){ toast('No se pudo copiar','Seleccionalo a mano','warning'); });
+    toast('Copiado', 'Péguelo en la respuesta.', 'success');
+  }).catch(function(){ toast('No se pudo copiar', 'Selecciónelo a mano.', 'warning'); });
 }
 
 // ─── Malla contractual ─────────────────────────────────────────────────
@@ -30183,13 +30453,54 @@ async function mallaCargar(){
   var cont = document.getElementById('malla-listas');
   if(!cont) return;
   cont.innerHTML = '<div class="malla-vacio">Cargando…</div>';
+  maosCargarEntidades();
   try{
     var r = await fetch('/malla', {headers: authH()});
-    if(!r.ok){ cont.innerHTML = '<div class="malla-vacio">No se pudo cargar.</div>'; return; }
+    if(!r.ok){
+      var mal = await r.json().catch(function(){ return {}; });
+      cont.innerHTML = '<div class="malla-vacio">' + escHtml(quePasoConElPedido(null, r.status, mal.detail)) + '</div>';
+      return;
+    }
     MALLA = await r.json();
     mallaPintar();
   }catch(e){
-    cont.innerHTML = '<div class="malla-vacio">No se pudo cargar: ' + escHtml(e.message) + '</div>';
+    cont.innerHTML = '<div class="malla-vacio">' + escHtml(quePasoConElPedido(e)) + '</div>';
+  }
+}
+
+// ¿Qué contrato regía el día de la atención? Es la pregunta que hay que
+// hacerse antes de defender una glosa por tarifa, y el motor ya la contestaba
+// para el escrito (`/malla/vigente`).
+async function mallaQueRegia(){
+  var pagador = ((document.getElementById('malla-dia-pagador') || {}).value || '').trim();
+  var fecha = ((document.getElementById('malla-dia-fecha') || {}).value || '').trim();
+  var cont = document.getElementById('malla-dia-resultado');
+  if(!cont) return;
+  if(!pagador){ cont.innerHTML = '<div class="maos-nada">Escoja el pagador.</div>'; return; }
+  if(!fecha){ cont.innerHTML = '<div class="maos-nada">Escoja la fecha de la atención.</div>'; return; }
+  cont.innerHTML = '<div class="maos-cargando">Consultando…</div>';
+  try{
+    var r = await fetch('/malla/vigente?pagador=' + encodeURIComponent(pagador) + '&fecha=' + encodeURIComponent(fecha), {headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok){ cont.innerHTML = _maosError(quePasoConElPedido(null, r.status, d.detail)); return; }
+    var de = 'Malla del ' + fmtDia(MALLA && MALLA.fecha_malla) + '.';
+    if(!d.hay_contrato){
+      var otros = (d.otros_contratos || []).map(function(c){
+        return escHtml(c.numero || 'sin número') + ' (' + fmtDia(c.desde) + ' a ' + (c.hasta ? fmtDia(c.hasta) : 'sin fecha de terminación') + ')';
+      });
+      cont.innerHTML = '<div class="malla-dia-r m-rojo"><b>' + escHtml(d.mensaje || 'Ningún contrato regía ese día.') + '</b>'
+        + (otros.length ? '<br>Los que tiene en la malla: ' + otros.join(' · ') + '.' : '')
+        + '<br><small>' + escHtml(de) + ' Una prórroga firmada después no aparece aquí.</small></div>';
+      return;
+    }
+    var c = d.contrato;
+    cont.innerHTML = '<div class="malla-dia-r m-verde">El ' + fmtDia(d.fecha) + ' regía el contrato <b>' + escHtml(c.numero || 'sin número en la malla') + '</b>'
+      + ' de ' + escHtml(c.nombre_malla || c.pagador) + ': del ' + fmtDia(c.desde) + ' al ' + (c.hasta ? fmtDia(c.hasta) : 'día en que se sustituya (sin fecha de terminación)')
+      + (c.hasta_agotar_recurso ? ', o hasta agotar el recurso' : '') + '.'
+      + '<br>Tarifa: ' + escHtml(c.tarifa_texto || '—')
+      + '<br><small>' + escHtml(de) + '</small></div>';
+  }catch(e){
+    cont.innerHTML = _maosError(quePasoConElPedido(e));
   }
 }
 
@@ -30214,13 +30525,22 @@ function _mallaCoincide(c){
 function mallaPintar(){
   var d = MALLA;
   if(!d) return;
+  // 11-11-2026. Decía «revisada el <hoy>», y nadie la revisó hoy: es la fecha
+  // en que se abre la pantalla. Lo que hay que decir es de cuándo es la malla.
+  var hace = typeof d.dias_de_la_malla === 'number' ? ' (hace ' + fmtNum(d.dias_de_la_malla) + ' días)' : '';
   var sub = document.getElementById('malla-sub');
-  if(sub) sub.textContent = 'Malla oficial al ' + d.fecha_malla + ' · ' + d.total
-    + ' contratos · revisada el ' + d.evaluado_en + '.';
+  if(sub) sub.textContent = 'Según la malla de Contratación del ' + fmtDia(d.fecha_malla) + hace + ' · '
+    + d.total + ' contratos. Lo que se haya prorrogado o firmado después de esa fecha no está aquí.';
 
+  // Los que vencieron DESPUÉS de la fecha de la malla van aparte: la malla no
+  // sabe si se prorrogaron, y darlos por vencidos sin más es afirmar de más.
+  var yaVencidos = d.vencidos.filter(function(c){ return !c.vencio_despues_de_la_malla; });
+  var porConfirmar = d.vencidos.filter(function(c){ return c.vencio_despues_de_la_malla; });
   var grupos = [
-    {k:'vencidos',       t:'Vencidos',        c:'rojo',    filas:d.vencidos,
-     nota:'Una factura de hoy contra estos contratos no tiene marco que la respalde.'},
+    {k:'vencidos',       t:'Vencidos',        c:'rojo',    filas:yaVencidos,
+     nota:'Ya estaban vencidos cuando se hizo la malla. Una factura de hoy contra estos contratos no tiene marco que la respalde.'},
+    {k:'por_confirmar',  t:'Vencieron después de la malla', c:'naranja', filas:porConfirmar,
+     nota:'Terminaron después del ' + fmtDia(d.fecha_malla) + ', y la malla no sabe si se prorrogaron. Confirme con Contratación antes de darlos por vencidos.'},
     {k:'por_vencer',     t:'Se acaban pronto', c:'amarillo', filas:d.por_vencer,
      nota:'Renegociar toma semanas: el aviso es ahora, no el día que se vence.'},
     {k:'vigentes',       t:'Vigentes',        c:'verde',   filas:d.vigentes, nota:''},
@@ -30228,10 +30548,25 @@ function mallaPintar(){
      nota:'Continúan hasta que se formalice o se sustituya el contrato.'}
   ];
 
+  // El desplegable de «¿qué contrato regía…?», una sola vez.
+  var selDia = document.getElementById('malla-dia-pagador');
+  if(selDia && !selDia.dataset.listo){
+    var vistos = {};
+    var nombres = [];
+    [d.vencidos, d.por_vencer, d.vigentes, d.indeterminados].forEach(function(l){
+      (l || []).forEach(function(c){ if(c.pagador && !vistos[c.pagador]){ vistos[c.pagador] = 1; nombres.push(c.pagador); } });
+    });
+    nombres.sort();
+    selDia.innerHTML = '<option value="">— Escoja el pagador —</option>'
+      + nombres.map(function(n){ return '<option value="' + escHtml(n) + '">' + escHtml(etiquetaEntidad(n)) + '</option>'; }).join('');
+    selDia.dataset.listo = '1';
+  }
+
   var cards = document.getElementById('malla-cards');
   cards.innerHTML = grupos.map(function(g){
     var activa = MALLA_UI.filtro === g.k ? ' activa' : '';
-    var sub2 = g.k==='vencidos' ? 'ya no protegen la facturación'
+    var sub2 = g.k==='vencidos' ? 'antes de la fecha de la malla'
+             : g.k==='por_confirmar' ? 'confirme si hubo prórroga'
              : g.k==='por_vencer' ? ('en ' + d.dias_aviso + ' días o menos')
              : g.k==='vigentes' ? 'con plazo por delante' : 'sin fecha de terminación';
     return '<button class="malla-card m-' + g.c + activa + '" onclick="mallaFiltrar(\'' + g.k + '\')" '
@@ -30273,15 +30608,15 @@ function mallaLista(g, filas){
     var id = 'mf-' + g.k + '-' + i;
     var plazo = '';
     if(typeof c.dias === 'number'){
-      plazo = c.dias < 0 ? ('venció hace ' + (-c.dias) + ' días')
+      plazo = c.dias < 0 ? ('venció hace ' + fmtNum(-c.dias) + (c.dias === -1 ? ' día' : ' días'))
             : c.dias === 0 ? 'vence HOY'
-            : ('quedan ' + c.dias + ' días');
+            : ('quedan ' + fmtNum(c.dias) + (c.dias === 1 ? ' día' : ' días'));
     } else if(!c.hasta){ plazo = 'sin fecha de terminación'; }
     h += '<div class="malla-fila" onclick="mallaExpandir(\'' + id + '\')">'
       + '<div class="malla-fila-cab">'
       +   '<div class="malla-fila-quien"><b>' + escHtml(c.pagador) + '</b>'
       +     '<small>' + escHtml(c.numero || 'sin número en la malla') + '</small></div>'
-      +   '<div class="malla-fila-vig">' + escHtml(c.desde) + ' → ' + escHtml(c.hasta || '∞') + '</div>'
+      +   '<div class="malla-fila-vig">' + escHtml(fmtDia(c.desde)) + ' a ' + escHtml(c.hasta ? fmtDia(c.hasta) : 'sin fecha') + '</div>'
       +   '<span class="malla-pill m-' + g.c + '">' + escHtml(plazo || '—')
       +     (c.hasta_agotar_recurso ? ' · o al agotar recurso' : '') + '</span>'
       +   '<svg class="malla-flecha" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>'
@@ -30325,7 +30660,7 @@ async function mallaCapacidades(id){
     var caps = p.capacidades || [];
     if(!caps.length){ caja.style.display = 'none'; return; }
     caja.innerHTML = '<span>El sistema con este pagador</span>'
-      + caps.map(function(c){ return '🤖 ' + escHtml(c); }).join('<br>');
+      + caps.map(function(c){ return escHtml(c); }).join('<br>');
   }catch(e){ caja.style.display = 'none'; }
 }
 
@@ -35942,7 +36277,8 @@ function _spotComandos(query){
     'tarifas':'tarifas',
     'gold':'gold','plantillas':'gold',
     'papelera':'papelera',
-    'consulta normativa':'consulta-normativa','normativa':'consulta-normativa',
+    'consulta normativa':'normas','normativa':'normas','normas':'normas',
+    'liquidador':'consulta-normativa','liquidar':'consulta-normativa',
     'salud total':'salud-total',
     'soportes':'soportes',
     'auditor forense':'analizar','forense':'analizar',

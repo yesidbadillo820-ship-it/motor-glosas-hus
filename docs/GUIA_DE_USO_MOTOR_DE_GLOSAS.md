@@ -85,7 +85,7 @@ consulta y los informes. Cada etapa lleva su número; debajo están sus pantalla
 | **3 · Enviar** | **Objeciones DGH**. **Radicar respuestas a glosas**, con las pestañas «Robots en portales», «Por entidad» y «Centro de robots». **Glosas ADRES**. | 3.8, 4.14, 4.13, 4.12 y 3.6 |
 | **4 · Cerrar** | **Conciliaciones** (el número azul cuenta las mesas de la semana) y **Radicación y plazos**. | 3.7 y 3.3 |
 | **5 · Facturas nuevas** | **Pre-auditoría ↗**, que se abre en su propia página. **Radicar facturas nuevas**. **Validadores**, con las pestañas «RIPS» y «ADRES (FURIPS)». | 3.9, 3.4, 4.3 y 4.19 |
-| **6 · Consultar** | **Normatividad (Res. 2284)**. **Contratos y tarifas**, con la pestaña «Malla contractual». **Soportes**. | 3.11, 4.4, 4.11 y 4.20 |
+| **6 · Consultar** | **Tarifas y normas**, con las pestañas «Liquidador de tarifas» y «Normas». **Contratos y tarifas**, con la pestaña «Malla contractual». **Soportes**. | 3.11, 4.4, 4.11 y 4.20 |
 | **7 · Informes** | **Informes**, con las pestañas «Gestión», «Mando ejecutivo» (coordinación y administración) y «Tablero». | 3.12 y 4.15 |
 | **Administración** (plegado) | Configuración, Auditoría, Papelera, Expediente, Sugerencias y Diagnóstico, según el rol. | 4.5, 4.16, 4.22, 4.10, 4.23 y 4.24 |
 | **En prueba** (plegado) | Pre-auditoría antes de facturar y Salud Total. | 4.17 y 4.18 |
@@ -755,35 +755,53 @@ coordinación y administración.
 2. Oprima **Subir y procesar**.
 3. Abajo, en **Importaciones recientes**, se ve cada carga con su resultado.
 
-### 3.11 Normatividad (Res. 2284)
+### 3.11 Tarifas y normas
 
-**En el menú:** 6 · Consultar.
+**En el menú:** 6 · Consultar. Tiene dos pestañas: «Liquidador de tarifas» y «Normas».
+(Hasta el 11-11-2026 se llamaba «Normatividad (Res. 2284)» y las normas iban al fondo
+de la misma pantalla.)
 
-**Para qué sirve:** liquidar tarifas SOAT y las propias del HUS, y consultar la
-biblioteca de normas. **Quién la ve:** todos los roles.
+**Para qué sirve:** liquidar tarifas SOAT y las propias del HUS, y consultar las normas
+que el motor usa al contestar una glosa. **Quién la ve:** todos los roles.
 
-![Figura 18. Normatividad: el liquidador de tarifas.](guia/img/22-normatividad.png)
+![Figura 18. Tarifas y normas: el liquidador de tarifas.](guia/img/22-normatividad.png)
 
-**El liquidador de tarifas:**
+**Pestaña «Liquidador de tarifas»:**
 
 | Botón o campo | Qué hace |
 |---|---|
 | **Código o nombre / Grupo quirúrgico** | Cómo buscar. |
 | **Código o descripción** | Por ejemplo, 873420, 21102 o «radiografía de rodilla». |
 | **Modalidad** | SOAT + propias HUS, solo SOAT o solo propias HUS. |
-| **% contractual** | El porcentaje del contrato. |
+| **% contractual** | El porcentaje del contrato, entre -100 y 200. |
 | **Año en que se prestó el servicio** | 2026 o 2025. |
 | **🔎 Buscar y liquidar** | Hace la cuenta. |
 | **SOAT pleno · SOAT -5% · SOAT +10%** | Ajustes rápidos de la tarifa. |
 | **Tarifas más consultadas** | Un clic en un código lo liquida en la calculadora. |
 | **Las guías desplegables** | De dónde salen las tarifas y cuándo se verificaron; los datos clave de 2026 y 2025 (UVB, circulares, topes, redondeo y SMDLV); los topes de cobertura SOAT; UVB y UVT; los errores frecuentes al liquidar; qué incluye y qué no; y las preguntas frecuentes. |
 
-**La biblioteca de normas:**
-1. Escriba la **pregunta**. Por ejemplo: «¿cuál es el plazo para formular una glosa?».
-2. Oprima **Consultar**.
-3. **Ver todas las normas indexadas** muestra la lista completa.
-4. Los atajos (**Plazos art. 57**, **Res. 2284/2023**, **Historia clínica**, **Circular
-   030/2013**, **Régimen PPL** y **Autonomía médica**) abren esos temas.
+**Pestaña «Normas»:**
+
+Busca en las mismas normas que el motor usa al escribir la respuesta de una glosa. No
+es una lista aparte.
+
+1. Escriba una **pregunta**, el **número de una norma** o un **tema**. Por ejemplo:
+   «plazo para responder una glosa», «art. 57 de la Ley 1438», «resolución 2284» o
+   «historia clínica».
+2. Oprima **Buscar** (o la tecla Enter).
+3. Cada resultado trae:
+   - la norma y el artículo;
+   - la etiqueta **Vigente** o **No vigente**. Si no rige, dice quién la derogó y
+     desde cuándo;
+   - el **texto del artículo**, cuando el motor lo tiene, con el botón **Copiar el
+     texto**;
+   - **para qué sirve** ese artículo al contestar una glosa.
+4. **Ver todas las normas** muestra la lista completa, por grupos (leyes, decretos,
+   resoluciones, circulares, sentencias). Un clic en una norma la abre.
+
+> **Lo que el motor no tiene, lo dice.** Si pregunta por una norma o un artículo que no
+> está cargado, la pantalla avisa «El motor no tiene…» y no inventa el texto. Si falta
+> una norma, pídala para que se verifique y se cargue.
 
 ### 3.12 Informes
 
@@ -989,21 +1007,28 @@ números de autorización en los RIPS.
 
 **En el menú:** 6 · Consultar.
 
-**Para qué sirve:** tener al día los contratos y las tarifas de cada entidad, que el
-motor usa al escribir la respuesta. **Quién la ve:** todos los roles.
+**Para qué sirve:** ver los contratos y las tarifas de cada entidad, que el motor usa
+al escribir la respuesta. **Quién la ve:** todos los roles. **Quién cambia algo:**
+coordinación y administración. El gestor y el usuario de solo consulta ven los mismos
+datos, pero sin los botones de guardar, cargar ni archivar.
 
 | Parte | Botones y campos | Qué hace |
 |---|---|---|
-| **Contratos y tarifas del share** | **Volver a leer el share** | Lee la carpeta de contratos del servidor de cartera, por entidad. El motor propone el contrato y la tarifa vigente, y coordinación los confirma. |
-| **Metadatos del contrato** | Entidad pagadora | El número de contrato, los NIT y el proceso SECOP que el escrito cita. |
-| **Contratos vigentes** | — | Una tarjeta por contrato. |
-| **Subir Excel de tarifas** (recomendado) | Entidad (opcional), archivo Excel, número del contrato (opcional), rige desde y hasta, **Importar Excel** | Carga las tarifas pactadas. |
-| **Subir PDF del contrato** | Entidad (debe existir en contratos), **Subir y extraer cláusulas**, **Ver cláusulas existentes** | La IA saca las cláusulas del contrato. |
-| **Alternativa: CSV manual** | **Importar CSV**, **Plantilla CSV** | Carga por CSV, con su plantilla. |
-| **Buscar** | — | Busca una tarifa. |
+| **Contratos y tarifas del share** | **Volver a leer el share** (no le sale al de solo consulta) | Lee la carpeta de contratos del servidor de cartera, por entidad. El motor propone el contrato y la tarifa vigente, y coordinación los confirma. |
+| **Datos del contrato que cita el escrito** | Entidad pagadora y, para coordinación, **Guardar los datos** | El número de contrato, los NIT y el proceso SECOP que el escrito cita. |
+| **Contratos cargados en el motor** | — | Una tarjeta por entidad, con el texto que el motor tiene guardado. Debajo de cada una va lo que dice **la malla**: si rige y hasta cuándo, si venció, o «venció después de la fecha de la malla: confirme con Contratación si hubo prórroga». |
+| **Subir el Excel de tarifas** (coordinación) | Entidad (opcional), archivo Excel, número del contrato (opcional), rigen desde y hasta, **Importar el Excel** | Carga las tarifas pactadas. |
+| **Cláusulas del contrato** | Entidad y **Ver las cláusulas cargadas** | Muestra las cláusulas que el motor ya tiene de ese contrato. |
+| **Otra forma: subir un CSV** (coordinación) | **Importar el CSV** y **Bajar la plantilla** | Carga por CSV. Una fila con la vigencia al revés no se carga, y el motor dice cuál. |
+| **La tabla de tarifas** | Filtros por entidad y por código, **Buscar** y, para coordinación, **Archivar** | Muestra hasta 500. Si hay más, lo dice («Se muestran 500 de 22.002») y hay que filtrar para ver las demás. |
 
-> **Ojo con «Reemplazar tarifas existentes de esta EPS».** Si se marca al subir el
-> Excel, **borra las tarifas anteriores de esa entidad**.
+> **Ojo con «Reemplazar las tarifas que ya tiene esta entidad».** Si se marca al subir
+> el Excel, **borra las tarifas anteriores de esa entidad**.
+
+> **«Subir PDF del contrato» ya no está.** Mandaba el contrato completo a la IA para
+> sacar las cláusulas, sin decir antes cuánto costaba. Queda apagado hasta la fase de
+> las cláusulas: solo sobre los contratos que coordinación confirme, y con la cuenta
+> antes de enviar nada. Las cláusulas que ya estaban cargadas se siguen usando.
 
 ### 4.5 Configuración
 
@@ -1129,17 +1154,35 @@ coordinación y administración.
 
 **En el menú:** pestaña «Malla contractual» de «Contratos y tarifas» (6 · Consultar).
 
-**Para qué sirve:** ver de un vistazo qué contratos protegen la facturación y cuáles ya
-no. **Quién la ve:** todos los roles.
+**Para qué sirve:** ver qué contrato tiene cada pagador y hasta cuándo, según la malla
+de Contratación. **Quién la ve:** todos los roles.
+
+> **La malla tiene fecha.** Arriba dice de cuándo es («Según la malla de Contratación
+> del 28-07-2026 (hace 106 días)»). Lo que se haya prorrogado o firmado después de esa
+> fecha no está en la pantalla.
 
 | Botón o campo | Qué hace |
 |---|---|
-| **Vencidos** | Ya no protegen la facturación. Un clic muestra solo ese grupo, igual que en los demás. |
+| **¿Qué contrato regía el día de la atención?** | Escoja el pagador y la fecha, y oprima **Consultar**. Dice el contrato que regía ese día y su tarifa, o que ninguno regía. Es lo que hay que mirar antes de defender una glosa por tarifa. |
+| **Vencidos** | Ya estaban vencidos cuando se hizo la malla. Un clic muestra solo ese grupo, igual que en los demás. |
+| **Vencieron después de la malla** | Terminaron después de la fecha de la malla. **La malla no sabe si se prorrogaron:** confirme con Contratación antes de darlos por vencidos. |
 | **Se acaban pronto** | En 60 días o menos. |
 | **Vigentes** | Con plazo por delante. |
 | **Indeterminados** | Sin fecha de terminación. |
 | **Buscar pagador, contrato o tarifa…** | Busca en la malla. |
-| **Material de osteosíntesis — precio institucional** | El código FMO o la descripción, y la fecha; luego **Buscar**. |
+
+**Material de osteosíntesis: precio institucional** (en la misma pantalla):
+
+1. Escriba el **código FMO** o la **descripción** («tornillo cortical 3.5») y, si la
+   tiene, la **fecha** del servicio o de la factura. Oprima **Buscar**.
+2. La tabla trae el código, la descripción, el **juego al que pertenece** y el precio.
+   La misma descripción puede salir varias veces con precios distintos: lo que cambia
+   es el juego. Si hay más de 20, lo dice («Se muestran 20 de 24») y **Ver los 24** los
+   trae todos.
+3. Para el párrafo de la respuesta, escriba la **entidad a la que se le contesta** y
+   oprima **Defensa**. El párrafo dice que la resolución se le comunicó por correo solo
+   si esa entidad está entre los destinatarios del correo del 10 de marzo de 2026. La
+   pantalla dice cuál de los dos casos es. **Copiar** lo deja listo para pegar.
 
 ### 4.12 Automatización
 
@@ -1296,15 +1339,24 @@ Circular 022 de 2023 y cruzar cada una con sus soportes.
 
 **En el menú:** 6 · Consultar.
 
-**Para qué sirve:** el índice de los soportes del servidor de radicación, que el motor
-usa para encontrar el PDF de cada factura. **Quién la ve:** todos los roles.
+**Para qué sirve:** buscar y abrir los PDF y los archivos que se radicaron con cada
+factura. El motor los lee del servidor de radicación y **no cambia nada en ese
+servidor**. **Quién la ve:** todos los roles. El usuario de solo consulta busca y abre,
+pero no ve «Volver a armar el índice» ni «Subir un .zip».
 
 | Parte | Botones | Qué hace |
 |---|---|---|
-| **Estado del indexador** | **Actualizar** y **🔄 Reindexar ahora** | Dice cuántas facturas y archivos tiene el índice, y lo rehace. El motor lo rehace solo cada noche. |
-| **Buscar soportes por factura** | Número de factura y **Buscar** | Muestra los soportes de esa factura. |
-| **Subir paquete .zip de soportes** | Archivo .zip, subcarpeta (opcional), **⬆️ Subir y extraer** y **Limpiar** | Para anexar soportes a mano. |
-| **Cómo conectar su servidor de archivos** | **📖 Setup paso a paso** | La guía de conexión. |
+| **Índice de soportes** | **Actualizar** y **Volver a armar el índice** | Dice si el motor alcanza el servidor, cuántas facturas y archivos tiene el índice y cuándo se armó. El motor lo vuelve a armar solo cada madrugada. |
+| **Buscar soportes** | Factura, envío o entidad, y **Buscar** | Por el número de la factura (HUS487175, HUS0000487175 o 487175), por el envío (ENV-189840) o por el nombre de la entidad. Los soportes de una factura salen agrupados por envío, con el mes y la entidad, y cada archivo tiene su botón **Abrir**. |
+| **Subir un .zip de soportes** | Archivo .zip, mes y entidad (opcional), y **Subir** | Para anexar soportes a mano. Se guardan **en la carpeta del motor, no en el servidor**, y aparecen al buscar de una vez. |
+
+**Lo que dice el motor al subir un .zip:**
+
+- cuántos archivos guardó y de qué facturas;
+- a cuáles les puso el número de la factura en el nombre, porque solo venía en la
+  carpeta (`FACTURA_HUS487233/FEV.pdf` queda como `FEV_HUS487233.pdf`);
+- cuáles no guardó y por qué. Por ejemplo: «ni el archivo ni su carpeta dicen de qué
+  factura es», o «ese tipo de archivo no se guarda».
 
 ### 4.21 Importación masiva
 
