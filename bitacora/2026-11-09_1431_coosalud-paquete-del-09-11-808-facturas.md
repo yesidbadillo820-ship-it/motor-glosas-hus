@@ -292,11 +292,52 @@ el texto que ya se usó en VCO.
   eso queda hecho lo de DGH: los OBJECIONES se subieron el 09-11 y los 3
   MASIVO del 11-11 ya los tiene el Ing. Nelson.
 
+**VCO con la planilla del 11-11, y el GI-33-5701-2026 (11-11, tarde).**
+- El piloto HUS567341 salió OK: 4 glosas de calidad con RE9502, factura
+  cerrada y `HUS567341_cierre.png`.
+- La ventana 1 terminó la LISTA 4: 25 facturas en 7,9 minutos, 24 OK y 1
+  NO_EN_BOLSA (`reporte_lista4_1111.csv`).
+- Yesid dio el GI: «A ESTAS DE COOSALUD LE VAMOS A DEJAR EL GI-33-5701-2026
+  PARA QUE DE UNA VEZ APENAS TERMINEN ME HAGA LAS CARPETAS». Va para las 808
+  (CO-31).
+- Las carpetas las arma `tools/armar_gi_notificacion.py`, el bot del 28-09:
+  `D:\USUARIO CARTERA\Documents\GI-33-5701-2026\SOPORTES\` y
+  `GI-33-5701-2026.pdf`. Ese bot pide un Excel con hoja INICIAL, y estas
+  facturas no tienen consolidado de Cartera. Por eso se armó
+  `808 FACTURAS COOSALUD 09-11-2026.xlsx`, con las columnas que el bot lee:
+  - las facturas, las glosas y el código de respuesta, de la planilla del
+    11-11 (36.732 glosas: 804 facturas con RE9502 y 4 con RE9901);
+  - el valor glosado, de la cabecera de VCO: $2.839.277.702;
+  - el consecutivo del trámite y el valor objetado, del SEGUIMIENTO de DGH:
+    197350 a 198166, uno por factura, y $2.839.192.929;
+  - la radicación, de la BD de octubre;
+  - la lista del bot de VCO en que va cada una.
+
+  La hoja LEEME del Excel lo explica. Lo armó
+  `scripts_0911/gi_5701.py`, en la carpeta de trabajo de la sesión.
+  - Ojo: sumar el valor glosa por glosa daba $3.035.382.583, porque varias
+    glosas caen sobre el mismo servicio. Se usa el de la cabecera.
+- Se probó con una carpeta simulada, con 805 pantallazos y 3 sin pantallazo:
+  - 808 con el GI;
+  - 805 con fecha y PLATAFORMA, y las 3 como SIN EVIDENCIA, de primeras en el
+    control;
+  - un pantallazo de 2025 de otro paquete no se usó;
+  - la carpeta de otro GI no se tocó;
+  - PDF de 806 hojas, con carátula.
+
+  El bot y `evidencias_a_pdf.py` son los mismos de `motor-glosas`, los que
+  tiene el PC.
+- Se entregó `GI-33-5701-2026 COOSALUD 09-11-2026.zip`, con ese Excel y el
+  LEEME con el comando.
+
 #### PENDIENTE
 
-- Que Yesid corra en VCO lo que siga pendiente con la planilla del 11-11:
-  primero el piloto, después las 4 ventanas. Y que suba los reportes y cuente
-  los pantallazos (CO-14).
+- Que Yesid termine en VCO las ventanas 2, 3 y 4 con la planilla del 11-11
+  (la 1 ya terminó), y que suba los reportes y cuente los pantallazos (CO-14).
+- Apenas terminen, el bot del GI-33-5701-2026, con el comando del LEEME. Debe
+  dar 808 con evidencia y «OK: 808 paginas». Si sale alguna SIN EVIDENCIA,
+  revisar con el `_GI_CONTROL.xlsx` y los reportes `_1111`.
+- La copia en Z: (P-12): falta la ruta del mes.
 - **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
   y qué se hace con el MASIVO del LOTE 03.
 

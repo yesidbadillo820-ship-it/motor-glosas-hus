@@ -1007,6 +1007,18 @@ decida (mandamiento 9 de `CLAUDE.md`).
   sobre la carpeta de siempre borra el PDF del Dispensario del 28-09. → *Sin
   preguntar:* no correr el bot así. *(30-09 y 07-10-2026 · chat L1025 y L1031;
   `bitacora/2026-10-07_1042_…:84-99`)*
+  - *11-11-2026.* Para el paquete del 09-11 (808 facturas) dijo: «A ESTAS DE
+    COOSALUD LE VAMOS A DEJAR EL GI-33-5701-2026 PARA QUE DE UNA VEZ APENAS
+    TERMINEN ME HAGA LAS CARPETAS». Las carpetas son las del bot del GI
+    (DS-21): `GI-33-5701-2026\SOPORTES\`, con los pantallazos de cierre de VCO,
+    y `GI-33-5701-2026.pdf`.
+    - *Lo propuso Claude:* como esas facturas no tienen consolidado de Cartera,
+      el bot se corre con un Excel armado con los archivos del paquete
+      (`808 FACTURAS COOSALUD 09-11-2026.xlsx`, hoja INICIAL, con su hoja LEEME).
+
+    → *Sin preguntar:* cuando dé el GI de un paquete, dejar listo el comando de
+    las carpetas para correrlo apenas terminen las ventanas de VCO.
+    *(11-11-2026 · chat; `bitacora/2026-11-09_1431_coosalud-paquete-…`)*
 
 ### Ya no se hace (cambiado después)
 
