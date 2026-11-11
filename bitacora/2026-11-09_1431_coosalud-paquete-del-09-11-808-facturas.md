@@ -329,14 +329,25 @@ el texto que ya se usó en VCO.
   tiene el PC.
 - Se entregó `GI-33-5701-2026 COOSALUD 09-11-2026.zip`, con ese Excel y el
   LEEME con el comando.
+- Yesid avisó que terminaron las 4 ventanas. El zip no llegó al PC: dos
+  veces salió «NO ESTA EL ZIP EN DESCARGAS».
+  - Para no depender de la descarga, se le dio un bloque de PowerShell que
+    escribe un script en `%TEMP%` y arma el mismo Excel en el PC, con lo que
+    ya está en `CONSOLIDADOS COOSALUD 09-11-2026`. Usa la planilla del 11-11,
+    el SEGUIMIENTO de DGH que vino con el MASIVO del 10-11, los CONSOLIDADOS y
+    las listas. Después corre el bot del GI.
+  - Si falta alguno de esos archivos, menos la planilla, la columna queda
+    vacía y lo avisa.
+  - Se comprobó aquí, como lo escribe PowerShell en Windows: sale igual al
+    del zip, 0 celdas distintas en las 808 filas. Con solo la planilla, el
+    bot también arma la carpeta.
+  - El script está en `gi_5701_pc/`, en la carpeta de trabajo de la sesión.
 
 #### PENDIENTE
 
-- Que Yesid termine en VCO las ventanas 2, 3 y 4 con la planilla del 11-11
-  (la 1 ya terminó), y que suba los reportes y cuente los pantallazos (CO-14).
-- Apenas terminen, el bot del GI-33-5701-2026, con el comando del LEEME. Debe
-  dar 808 con evidencia y «OK: 808 paginas». Si sale alguna SIN EVIDENCIA,
-  revisar con el `_GI_CONTROL.xlsx` y los reportes `_1111`.
+- Que Yesid corra el bloque del GI-33-5701-2026 y suba la salida. Debe dar
+  808 con evidencia y «OK: 808 paginas». Si sale alguna SIN EVIDENCIA,
+  revisar con el `_GI_CONTROL.xlsx` y los reportes `_1111` (CO-14).
 - La copia en Z: (P-12): falta la ruta del mes.
 - **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
   y qué se hace con el MASIVO del LOTE 03.
