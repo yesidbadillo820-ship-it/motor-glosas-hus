@@ -16,9 +16,14 @@ se dice en claro lo que NO se revisó:
 
   1. **La estructura**, con el validador que ya existía y solo se usaba por
      consola (`tools/validar_json_rips.py`, de agosto): campos obligatorios,
-     formato de las fechas y códigos de las tablas de la Res. 2275 de 2023.
-     Con el RIPS real que entregó el sistema de facturación (HUS558039) no
-     encuentra nada, que es lo que debe pasar con un RIPS ya validado.
+     formato de las fechas y códigos de las tablas del anexo técnico de la
+     Res. 2275 de 2023. A esa resolución la derogó la Res. 948 del 14-05-2026
+     (`normativa_completa.py`, verificado el 24-08-2026), y el motor no tiene
+     los documentos técnicos de la nueva: por eso la pantalla no la nombra en
+     el título y cada resultado dice que eso no se comparó. Con el RIPS real
+     que entregó el sistema de facturación (HUS558039, del 24-08-2026, ya con
+     la 948 rigiendo) no encuentra nada, que es lo que debe pasar con un RIPS
+     ya validado.
   2. **Lo que no puede ser**: la factura que suma $ 0, los valores negativos,
      la atención con fecha posterior a hoy y el paciente que nace después de
      que lo atienden.
@@ -56,6 +61,16 @@ MOMENTO = "antes de radicar"
 # Cuántos hallazgos de estructura viajan a la pantalla. El total se dice
 # siempre; un RIPS con miles de campos vacíos no necesita los miles en pantalla.
 TOPE_HALLAZGOS = 200
+
+# 11-11-2026. La pantalla titulaba «RIPS de una factura (Res. 2275 de 2023)», y
+# el resto del motor ya dice «Res. 948/2026 (Res. 2275/2023 antes del
+# 14-05-2026)». Las tablas del validador salieron de los anexos de la 2275, y
+# nadie las ha comparado con los documentos técnicos de la 948: se dice así,
+# sin afirmar que son iguales ni que cambiaron.
+NO_SE_COMPARO_CON_LA_948 = (
+    "Lo que haya cambiado la Res. 948 de 2026, que rige desde el 14-05-2026 y derogó "
+    "la 2275 de 2023: el motor no tiene cargados sus documentos técnicos."
+)
 
 # Lo que trae el CUV (la respuesta del Ministerio) y no trae un RIPS. Los dos
 # son .json y están en la misma carpeta: es el error más fácil de cometer.
@@ -118,7 +133,7 @@ class RevisionRips(BaseModel):
     valor: float = 0.0
     veredicto: Literal["SIN_REPAROS", "CON_ADVERTENCIAS", "CON_ERRORES"] = "SIN_REPAROS"
     titulo: str = ""
-    # Estructura (Res. 2275 de 2023).
+    # Estructura (anexo técnico de la Res. 2275 de 2023; ver arriba lo de la 948).
     estructura: list[HallazgoRips] = Field(default_factory=list)
     estructura_errores: int = 0
     estructura_avisos: int = 0
@@ -403,6 +418,7 @@ def _no_revisado(rips: RipsFactura, sin_nombre: int, servicios: int, nota_ia: st
     faltan.append(
         "El cruce con el XML de la factura y con el CUV: esta pantalla todavía no los recibe."
     )
+    faltan.append(NO_SE_COMPARO_CON_LA_948)
     return faltan
 
 
@@ -452,7 +468,7 @@ async def revisar(
 
     revisado = [
         "La estructura del RIPS: campos obligatorios, formato de las fechas y códigos "
-        "de las tablas (Res. 2275 de 2023).",
+        "de las tablas, con las reglas del anexo técnico de la Res. 2275 de 2023.",
         "Lo que no puede ser: factura en $ 0, valores negativos y fechas imposibles.",
         "La cuenta: sumas, fechas del episodio y servicios repetidos por paciente"
         + (

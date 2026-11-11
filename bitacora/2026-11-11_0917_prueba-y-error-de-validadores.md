@@ -296,11 +296,30 @@ un validador completo del RIPS.
 - **El informe de autorizaciones** salía en el orden que diera el disco. Ahora va
   siempre por carpeta.
 
+**Una corrección del mismo día (salió al probar «Consultar»):**
+- La pantalla titulaba «RIPS de una factura (Res. 2275 de 2023)», y el resultado
+  decía que la estructura se revisó con esa resolución. Ese título venía de antes,
+  y en los diez arreglos se repitió en el resultado.
+- El motor tiene verificado desde el 24-08-2026 que **a la Res. 2275 de 2023 la
+  derogó la Res. 948 del 14 de mayo de 2026**. El resto del motor ya lo dice así.
+- **Cómo queda:** el título es «RIPS de una factura», sin resolución. El resultado
+  dice que la estructura se revisó «con las reglas del anexo técnico de la Res.
+  2275 de 2023» y, en «No se revisó», que no se comparó con la Res. 948 de 2026,
+  porque el motor no tiene sus documentos técnicos.
+- **Lo que se sabe y lo que no:** el RIPS real de la prueba (HUS558039) es del
+  24-08-2026, ya con la 948 rigiendo, y pasa sin errores. No se sabe si la 948
+  cambió algún campo. Quedó como tercera pregunta de P-187.
+- **Visto y no tocado:** el aviso «el RIPS no cumple la estructura de la Resolución
+  2275», de `app/services/rips_fechas_atencion.py`, que es de otro frente.
+
 **Cómo se comprobó:**
 - **La batería completa del motor quedó VERDE:** 26.680 pruebas pasaron y 55 se
   saltaron, en 11 min 45 s, ya con lo último de la base adentro. Va en el **PR
   #1131**, en borrador.
-- **143 pruebas nuevas.** Para comprobar que vigilan algo, se deshizo un arreglo a
+- **Con la corrección de la resolución se volvió a correr, y quedó VERDE:** 26.682
+  pasaron y 55 se saltaron, en 11 min 44 s. Va en el mismo PR.
+- **145 pruebas nuevas** (143 de los diez arreglos y 2 de la corrección de la
+  resolución). Para comprobar que vigilan algo, se deshizo un arreglo a
   la vez en una copia (16 arreglos): las 16 veces falló la prueba que le toca.
 - **En vivo, en la copia de prueba, con los mismos archivos ficticios de la
   evaluación:** 42 pasos en el navegador, sin un solo error en la página.
@@ -327,7 +346,8 @@ un validador completo del RIPS.
 - **Falta que Yesid confirme** lo que propuso Claude junto a PN-28 (está en
   `docs/DECISIONES_DEL_AUDITOR.md`).
 - **P-187:** si la pestaña «RIPS» cruza también con el XML y el CUV y deja escoger
-  la entidad, y cuándo se le quita «En prueba». (En la primera versión de esta
+  la entidad, cuándo se le quita «En prueba», y si la Res. 948 de 2026 cambió la
+  estructura del RIPS. (En la primera versión de esta
   nota se llamó P-185. Ese número lo tomó el mismo día otro chat, para otro
   pendiente, y este pasó al siguiente libre.)
 - **La guía en Word** (`docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.docx`) no se volvió a
@@ -376,12 +396,12 @@ un validador completo del RIPS.
     `static/preauditoria.html`.
 - **Documentos:** la guía (1.2, 4.3 y 4.19) y su imagen `24-validador-rips.png`;
   el registro (PN-28 y P-187); `docs/ARQUITECTURA_V3_PILAR2_PREAUDITORIA.md`.
-- **Pruebas nuevas (143):**
-  - `tests/test_services/test_lo_que_salio_en_la_prueba_de_validadores.py` (79);
+- **Pruebas nuevas (145, con las 2 de la corrección de la resolución):**
+  - `tests/test_services/test_lo_que_salio_en_la_prueba_de_validadores.py` (80);
   - `tests/test_api/test_lo_que_salio_en_la_prueba_de_validadores_api.py` (36);
   - `tests/test_tools/test_lo_que_salio_en_la_prueba_de_validadores_herramientas.py`
     (16);
-  - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_validadores.py` (12, tres
+  - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_validadores.py` (13, tres
     de ellas en un navegador de verdad).
 - **Prueba de antes que se ajustó a propósito:** `test_una_sola_pagina.py`
   (consulta ve dos pantallas menos y el renglón del menú).

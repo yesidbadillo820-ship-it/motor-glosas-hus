@@ -6193,7 +6193,7 @@ Claude; nada está aprobado.
   para el párrafo de tarifa sin el RIPS.) Eran cinco
   preguntas. Tres quedaron resueltas ese mismo día con los diez arreglos
   (PN-28): la del rol de consulta, la de las pestañas y la de contar aparte lo
-  revisado a mano. Quedan dos, y las dos *las propuso Claude*:
+  revisado a mano. Quedan tres, y las tres *las propuso Claude*:
   1. **¿La pestaña «RIPS» cruza también con el XML de la factura y con el
      CUV, y deja escoger la entidad?** Con eso revisaría además que el RIPS y
      la factura digan lo mismo, la tarifa y el contrato. La revisión de
@@ -6205,6 +6205,16 @@ Claude; nada está aprobado.
      anota que Yesid probó el validador del ADRES con tres facturas reales.
      Pero las dos pantallas cambiaron el 11-11. *Mientras tanto:* la marca se
      queda, hasta que las pruebe en el PC con un caso real.
+  3. **¿La Res. 948 de 2026 cambió la estructura del RIPS?** La pantalla
+     titulaba «RIPS de una factura (Res. 2275 de 2023)». El motor tiene
+     verificado desde el 24-08-2026 que a la 2275 la derogó la Res. 948 del
+     14-05-2026 (`app/services/normativa_completa.py`). Las tablas del
+     validador salieron de los anexos de la 2275, y el motor no tiene los
+     documentos técnicos de la 948 para compararlas. Lo único que se sabe:
+     el RIPS real HUS558039, del 24-08-2026, pasa sin errores. Si Yesid sube
+     esos documentos, se comparan. *Mientras tanto:* el título ya no nombra
+     una resolución, y cada resultado dice en «No se revisó» que no se
+     comparó con la 948.
 
   *(11-11-2026 · prueba y error del menú · decide Yesid)*
 

@@ -961,7 +961,7 @@ números de autorización en los RIPS.
 
 | Parte | Cómo se usa |
 |---|---|
-| **RIPS de una factura (Res. 2275 de 2023)** | Escoja el archivo JSON del RIPS (puede escoger varios) y oprima **Revisar el RIPS**. |
+| **RIPS de una factura** | Escoja el archivo JSON del RIPS (puede escoger varios) y oprima **Revisar el RIPS**. |
 | **Números de autorización en los RIPS** | Suba los RIPS, el ZIP de la carpeta o escoja la carpeta completa, y oprima **Buscar y bajar el Excel**. |
 
 **Lo que contesta la revisión del RIPS:**
@@ -974,6 +974,9 @@ números de autorización en los RIPS.
 - Y siempre, **qué se revisó y qué no**. Hoy no revisa la tarifa ni el contrato, porque
   el RIPS no dice a qué entidad se le cobra, ni cruza con el XML de la factura ni con
   el CUV.
+- La estructura se revisa con las reglas del anexo técnico de la Res. 2275 de 2023. A
+  esa resolución la derogó la Res. 948 del 14 de mayo de 2026, y el motor todavía no
+  tiene los documentos técnicos de la nueva: el resultado lo dice en «No se revisó».
 
 **Lo que conviene saber:**
 - Si escoge el CUV en vez del RIPS, la pantalla se lo dice.

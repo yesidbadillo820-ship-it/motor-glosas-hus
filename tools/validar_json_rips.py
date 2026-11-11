@@ -59,6 +59,8 @@ from typing import Any
 
 # --------------------------------------------------------------------------
 # Tablas de referencia (Resolucion 2275 de 2023 y sus anexos tecnicos)
+# 11-11-2026: a la 2275 la derogo la Resolucion 948 del 14-05-2026. Estas
+# tablas no se han comparado con los documentos tecnicos de la 948.
 # --------------------------------------------------------------------------
 
 # Modalidad de prestacion del servicio de salud.

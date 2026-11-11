@@ -72,7 +72,7 @@
     cont.innerHTML =
       V2.cabeza('Validador RIPS', SUB) +
       '<div class="vd-dos">' +
-      '<section class="v2-panel"><div class="v2-panel-cabeza"><h2>RIPS de una factura (Res. 2275 de 2023)</h2></div><div class="v2-panel-cuerpo">' +
+      '<section class="v2-panel"><div class="v2-panel-cabeza"><h2>RIPS de una factura</h2></div><div class="v2-panel-cuerpo">' +
       '<p class="v2-sub">Escoja el JSON del RIPS; puede escoger varios. El motor revisa la estructura, lo que no puede ser ' +
       '(en cero, negativo, fechas imposibles) y la cuenta, y dice qué no pudo revisar. ' +
       'Cada revisión queda anotada con su nombre en el libro de la pre-auditoría, aparte de lo que manda el sistema de facturación.</p>' +

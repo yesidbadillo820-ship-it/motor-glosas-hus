@@ -315,6 +315,32 @@ class TestLaEstructuraSiSeRevisa:
         for palabra in ("numDocumentoIdObligado", "HIS", "`", "notasClinicas"):
             assert palabra not in no + " ".join(r.revisado), palabra
 
+    async def test_no_da_por_vigente_la_resolucion_que_ya_derogaron(self, db):
+        """11-11-2026, al probar «Consultar». La pantalla titulaba «RIPS de una
+        factura (Res. 2275 de 2023)» y el resultado decía que la estructura se
+        revisó con esa resolución, a secas. El corpus verificado del motor dice
+        que la derogó la Res. 948 del 14-05-2026, y el resto del motor ya escribe
+        «Res. 948/2026 (Res. 2275/2023 antes del 14-05-2026)».
+
+        Las tablas del validador salieron de los anexos de la 2275 y nadie las ha
+        comparado con los documentos de la 948: se dice eso, ni más ni menos.
+        """
+        from app.services import normativa_completa as corpus
+
+        vieja = corpus.RESOLUCIONES["RESOLUCION 2275 DE 2023"]
+        assert vieja["vigente"] is False and vieja["derogada_desde"] == "2026-05-14"
+        assert corpus.RESOLUCIONES["RESOLUCION 948 DE 2026"]["vigente"] is True
+
+        r = await revisar(db, rips())
+        estructura = next(x for x in r.revisado if "estructura del RIPS" in x)
+        assert "con las reglas del anexo técnico de la Res. 2275 de 2023" in estructura
+        assert vr.NO_SE_COMPARO_CON_LA_948 in r.no_revisado
+        assert "Res. 948 de 2026" in vr.NO_SE_COMPARO_CON_LA_948
+        assert "derogó" in vr.NO_SE_COMPARO_CON_LA_948
+        # Y no afirma lo que no sabe: ni que la 948 cambió algo, ni que no.
+        for afirmacion in ("no cambió", "cambió la estructura", "son las mismas"):
+            assert afirmacion not in vr.NO_SE_COMPARO_CON_LA_948
+
     async def test_un_valor_que_no_se_puede_leer_dice_donde_esta(self, db):
         """Sin el texto crudo del lector («Input should be a valid number…»)."""
         u = usuario(servicios={"consultas": [consulta(), consulta(2, "890202", valor="mucho")]})

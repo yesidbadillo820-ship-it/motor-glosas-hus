@@ -53,6 +53,17 @@ def test_las_dos_pestanas_son_de_esta_pagina_y_no_son_para_consulta():
     )
 
 
+def test_la_pantalla_no_da_por_vigente_la_resolucion_2275():
+    """11-11-2026: el título decía «RIPS de una factura (Res. 2275 de 2023)». A
+    esa resolución la derogó la Res. 948 del 14-05-2026 (corpus verificado del
+    motor). La pantalla no nombra una norma en el título; lo que se revisó y con
+    qué reglas lo dice el resultado, y la guía lo explica."""
+    assert "<h2>RIPS de una factura</h2>" in PANTALLA
+    assert "2275" not in PANTALLA
+    assert "RIPS de una factura (Res. 2275" not in GUIA
+    assert "la derogó la Res. 948 del 14 de mayo de 2026" in GUIA
+
+
 def test_la_pestana_rips_ya_no_usa_la_puerta_del_sistema_de_facturacion():
     """Punto 1 y punto 9: por esa puerta el veredicto era «Se puede radicar» y
     los errores venían escritos para quien integra el sistema."""
@@ -174,7 +185,7 @@ const REVISION = {
   archivo: 'bueno.json', factura: 'HUS970001', usuarios: 1, servicios: 1, valor: 68000, veredicto: 'SIN_REPAROS',
   titulo: 'Sin reparos en lo que se pudo revisar', estructura: [], estructura_errores: 0, estructura_avisos: 0, coherencia: [],
   cuenta: { status: 'APROBADO', alertas: [], valor_en_riesgo: 0 },
-  revisado: ['La estructura del RIPS: campos obligatorios, formato de las fechas y códigos de las tablas (Res. 2275 de 2023).'],
+  revisado: ['La estructura del RIPS: campos obligatorios, formato de las fechas y códigos de las tablas, con las reglas del anexo técnico de la Res. 2275 de 2023.'],
   no_revisado: ['La tarifa y el contrato: el RIPS no dice a qué entidad se le cobra.', 'El cruce con el XML de la factura y con el CUV: esta pantalla todavía no los recibe.'],
   con_ia: false, nota_ia: '', evento_id: 1,
 };
@@ -292,7 +303,7 @@ def test_en_el_navegador_la_pestana_rips_con_lo_que_salio_en_la_prueba(motor_de_
     assert s["errores"] == []
     # Punto 7: en «RIPS», la revisión y las autorizaciones; el ADRES no.
     assert s["paneles"] == [
-        "RIPS de una factura (Res. 2275 de 2023)",
+        "RIPS de una factura",
         "Números de autorización en los RIPS",
     ]
     assert s["hayAdres"] is False and s["marcos"] == 1
