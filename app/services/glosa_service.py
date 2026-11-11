@@ -1313,6 +1313,12 @@ _RE_SIGUE_UN_COMPLEMENTO = re.compile(
     re.IGNORECASE,
 )
 _RE_ANTES_VA_UNA_SUBORDINADA = re.compile(r"\bQUE\s+$", re.IGNORECASE)
+# Las mismas palabras de `_RE_SIGUE_UN_COMPLEMENTO`, cuando son ELLAS las que van
+# pegadas a «EPS» («LA EPS DEL AFILIADO», «LA EPS A LA QUE PERTENECE»).
+_ENLACES_QUE_NO_SON_NOMBRE = frozenset(
+    "EL LA LOS LAS LO UN UNA UNOS UNAS DE DEL AL A EN CON POR PARA SIN SOBRE ANTE HASTA "
+    "DESDE ENTRE SEGUN SEGÚN QUE SU SUS Y E O U NI COMO DONDE CUYO CUYA".split()
+)
 
 
 def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
@@ -1352,6 +1358,13 @@ def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
         # elidir el sujeto. Ejemplo prod 17-jun: "LAS EPS RECONOCER LOS
         # SERVICIOS" → no sustituir, dejar el texto como está.
         if raiz_mencion in _EPS_PALABRAS_NO_NOMBRE:
+            return m.group(0)
+        # 11-11-2026 (batería masiva, M199 y dos de la tanda 1): «LA ATENCIÓN DEBE
+        # COBRARSE A LA EPS DEL AFILIADO» salía «…A LA ENTIDAD PAGADORA AFILIADO».
+        # «DEL» no es el nombre de una EPS: es la EPS de otro (la del paciente), y
+        # el cambio además le daba la vuelta a la frase. Un artículo o una
+        # preposición detrás de «EPS» nunca es un nombre.
+        if raiz_mencion in _ENLACES_QUE_NO_SON_NOMBRE:
             return m.group(0)
         # Coincide con la EPS del input → respetar.
         if raiz_mencion == raiz_input or raiz_input in nombre or raiz_mencion in eps_up:
@@ -4403,6 +4416,7 @@ def _parrafo_de_tarifa_del_motor(
     fecha_servicio,
     valor_objetado: str,
     ficha_contrato: Optional[dict] = None,
+    fecha_cierta: bool = True,
 ) -> tuple[str, object]:
     """(el párrafo, la cuenta): el párrafo de tarifa que el motor pega antes de
     la petición, con la cuenta del anexo o de la tabla SOAT cuando la tiene
@@ -4412,6 +4426,10 @@ def _parrafo_de_tarifa_del_motor(
     08-10-2026: una sola función para armarlo, porque también se pregunta en el
     segundo intento, antes de que la IA conteste: si el motor va a poner la
     cuenta, no hay por qué pedírsela a la IA (revisión del 08-10).
+
+    11-11-2026: `fecha_cierta` dice si `fecha_servicio` es de verdad la del
+    servicio (la del RIPS) o solo la del formulario. Ver
+    `_parrafo_tarifario_determinista`.
     """
     from app.services.generador.tarifas import cuenta_de_tarifa
 
@@ -4437,6 +4455,7 @@ def _parrafo_de_tarifa_del_motor(
             fecha_hecho=fecha_servicio,
             codigo=str(codigo or ""),
             cuenta=cuenta,
+            fecha_cierta=fecha_cierta,
         )
     except Exception as e:  # noqa: BLE001 — sin párrafo, el escrito sigue
         logger.debug(f"[PARRAFO-TARIFARIO] no armado: {e}")
@@ -6556,6 +6575,22 @@ def dato_del_servicio_facturado_en_cero(texto_glosa: str, valor_objetado: str = 
         "pídele a la entidad que precise sobre qué valor facturado aplica la objeción. No "
         "afirmes nada más de la factura: no la tienes a la vista.\n"
     )
+
+
+# 11-11-2026 (batería masiva, tanda 2, M116; P-183, lo propuso Claude). La IA
+# recibió el dato de arriba y el escrito no dijo el cero: discutió si el examen
+# estaba o no en el paquete. Cuando lo calla, se le pide una vez (segundo
+# intento). No frena: el aviso «LA GLOSA SUPERA EL VALOR FACTURADO» ya le sale al
+# auditor. Las mismas formas que mira la batería (`menciona` de M101 y M116).
+_RE_DICE_EL_CERO = re.compile(
+    r"\$\s*0+(?:[.,]0+)?(?![\d.,]*\d)|\bEN\s+CERO\b|\bCERO\s+PESOS\b|\bVALOR\s+(?:DE\s+)?CERO\b",
+    re.IGNORECASE,
+)
+
+
+def dice_que_se_facturo_en_cero(texto: str) -> bool:
+    """¿El escrito dice que el servicio se facturó en $ 0?"""
+    return bool(_RE_DICE_EL_CERO.search(re.sub(r"<[^>]+>", " ", texto or "")))
 
 
 # Señales de que la cifra facturada que trae el texto es el precio de UNA
@@ -8689,6 +8724,7 @@ def _parrafo_tarifario_determinista(
     fecha_hecho=None,
     codigo: str = "",
     cuenta=None,
+    fecha_cierta: bool = True,
 ) -> str:
     """El párrafo que contesta el tope contractual, armado en Python.
 
@@ -8708,6 +8744,22 @@ def _parrafo_tarifario_determinista(
     depende del tarifario y de la fecha del servicio, y el motor no siempre los
     tiene. Prometer más de lo que se puede probar es lo que hace que la entidad
     ratifique.
+
+    11-11-2026 (batería masiva, tandas 1 y 2) — EL MOTOR SE FRENABA A SÍ MISMO.
+    `fecha_hecho` es la del RIPS o, sin RIPS, la del formulario (radicación o
+    recepción), que es la que escoge el contrato. Con solo la del formulario el
+    párrafo decía «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO X A LA FECHA
+    DE PRESTACIÓN DEL SERVICIO, QUE FIJA LA TARIFA APLICABLE (…)», y el freno del
+    final (`contrato_sin_fecha`, MG-12) dejaba el escrito NO LISTO por esa frase,
+    que la IA nunca escribió: 11 de 11 escritos en tres corridas (M002, M031,
+    M043, M044, M063, M076, M122 dos veces, M124 dos veces y M162), y el recuadro
+    del mismo papel decía «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)». Yesid,
+    28-10-2026 (P-45), a «¿la fecha de radicación vale como fecha del servicio?»:
+    «no». Con `fecha_cierta=False` el párrafo no afirma ni el contrato ni su
+    tarifa, ni pone la cuenta (MG-12: «sin liquidación»): queda lo que no depende
+    de la fecha, que es exigir la cláusula del tope y pedir el desglose. No es
+    una red nueva: es el mismo párrafo, que dice menos. Con el contrato ya
+    terminado a esa fecha no cambia nada (P-71, lo decide Yesid).
     """
     from app.services.glosa_ia_prompts import FAMILIAS_DE_OBJECION
 
@@ -8753,7 +8805,12 @@ def _parrafo_tarifario_determinista(
     # contrato (pacta sunt servanda, buena fe contractual, acuerdo modificatorio):
     # el párrafo los negaba y los citaba en la misma frase.
     sin_acuerdo = False
-    if contrato_vigente is not None:
+    # Hay un contrato que cubre la fecha del formulario, pero no la del servicio,
+    # que no se tiene: no se afirma (11-11-2026, arriba).
+    calla_el_contrato = contrato_vigente is not None and not fecha_cierta
+    if calla_el_contrato:
+        pass
+    elif contrato_vigente is not None:
         partes.append(_premisa_del_contrato(eps, fecha_hecho).strip())
     elif sin_contrato and eps and _hay_contrato_en_la_malla(eps):
         # El plazo corrió (o no había empezado) pero el contrato existe: la
@@ -8804,7 +8861,7 @@ def _parrafo_tarifario_determinista(
     _texto_cuenta = (
         cuenta.texto(" ".join(partes)) if hasattr(cuenta, "texto") else str(cuenta or "")
     )
-    if contrato_vigente is None:
+    if contrato_vigente is None or calla_el_contrato:
         _texto_cuenta = ""
     if _texto_cuenta.strip():
         partes.append(_texto_cuenta.strip())
@@ -8836,7 +8893,18 @@ def _parrafo_tarifario_determinista(
                 else "EL VALOR QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA."
             )
         )
+    if len(partes) == 1:
+        return ""  # solo el encabezado: no quedó nada que decir
     return " ".join(partes)
+
+
+# El párrafo de tarifa sin la premisa del contrato: arranca con la exigencia de la
+# cláusula del tope o con la solicitud del desglose (11-11-2026).
+_RE_PARRAFO_DE_TARIFA_SIN_EL_CONTRATO = re.compile(
+    r"\s*EN\s+CUANTO\s+A\s+LA\s+OBJECI[ÓO]N\s+TARIFARIA:\s+"
+    r"(?:LA\s+ENTIDAD\s+NO\s+IDENTIFICA\s+LA\s+CL[ÁA]USULA|SE\s+SOLICITA\s+EL\s+DESGLOSE)",
+    re.IGNORECASE,
+)
 
 
 def _nota_del_parrafo_tarifario(parrafo: str) -> str:
@@ -8852,6 +8920,19 @@ def _nota_del_parrafo_tarifario(parrafo: str) -> str:
             "tarifario todavía no se ha leído)"
             + (", y la exigencia de la cláusula del tope" if "TOPE QUE ALEGA" in parrafo else "")
             + " — no redactado por la IA."
+        )
+    # 11-11-2026: sin la fecha del servicio el párrafo no nombra el contrato ni su
+    # tarifa (`_parrafo_tarifario_determinista`), y la nota no puede decir que sí.
+    if _RE_PARRAFO_DE_TARIFA_SIN_EL_CONTRATO.match(parrafo or ""):
+        return (
+            (
+                "La glosa objetaba el tope tarifario. Agregué la exigencia de la cláusula "
+                "del tope y la solicitud del desglose"
+                if "TOPE QUE ALEGA" in parrafo
+                else "Agregué la solicitud del desglose de lo objetado"
+            )
+            + ". Sin la fecha del servicio (la del RIPS) el motor no afirma qué contrato ni "
+            "qué tarifa regían — no redactado por la IA."
         )
     return (
         (
@@ -10532,20 +10613,27 @@ def orden_de_ofrecerlo_por_nombre(texto: str) -> list[str]:
     return halladas
 
 
-def anotaciones_del_prompt(texto: str) -> list[str]:
+def anotaciones_del_prompt(texto: str, textos_del_caso: str = "") -> list[str]:
     """Anotaciones del prompt y marcas sin llenar que quedaron en el escrito.
 
     «(≈55 PALABRAS)» y las marcas como «[RELEVANTE]» que el motor no supo
     llenar. «[SIC]» no cuenta: es legítimo en un escrito. La orden «por su
     nombre» copiada va aparte, como aviso (`orden_de_ofrecerlo_por_nombre`).
+
+    11-11-2026 (batería masiva, tanda 2, M150): tampoco cuenta el corchete del
+    nombre oficial de un servicio («DIFERIMIENTO DE CUALQUIER COLGAJO [DELAY]»,
+    «… DE MEMBRANA [ECMO]») ni el que viene en la glosa o en los soportes
+    (`textos_del_caso`). Ver `app/utils/marcas_sin_llenar.py`.
     """
+    from app.utils.marcas_sin_llenar import marcas_sin_llenar
+
     halladas: list[str] = []
     for m in _RE_LONGITUD_DEL_PROMPT.finditer(texto or ""):
         if m.group(0) not in halladas:
             halladas.append(m.group(0))
-    for m in _PAT_PLACEHOLDER_CRUDO.finditer(texto or ""):
-        if m.group(1).strip().upper() != "SIC" and m.group(0) not in halladas:
-            halladas.append(m.group(0))
+    for marca in marcas_sin_llenar(texto or "", textos_del_caso):
+        if marca not in halladas:
+            halladas.append(marca)
     for m in _RE_CODIGO_SIN_LLENAR.finditer(texto or ""):
         if m.group(0) not in halladas:
             halladas.append(m.group(0))
@@ -12379,7 +12467,14 @@ _RE_DEFINICION_LEGAL_DEL_DOCUMENTO = re.compile(
 
 
 def _sin_la_definicion_legal_del_documento(texto: str) -> str:
-    return _RE_DEFINICION_LEGAL_DEL_DOCUMENTO.sub(" ", texto or "")
+    # 11-11-2026 (batería masiva, tanda 2): también la definición dicha con otras
+    # palabras, la misma que aparta el revisor de citas
+    # (`extractor_folios.sin_la_definicion_de_la_historia`).
+    from app.services.extractor_folios import sin_la_definicion_de_la_historia
+
+    return sin_la_definicion_de_la_historia(
+        _RE_DEFINICION_LEGAL_DEL_DOCUMENTO.sub(" ", texto or "")
+    )
 
 
 def _familias_afirmadas_sin_respaldo(
@@ -12796,8 +12891,12 @@ _DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s
 _NO_HAY_PRUEBA = (
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+ENCUENTRA|SE\s+EVIDENCIA|SE\s+OBSERVA|SE\s+REGISTRA"
     r"|SE\s+HA\s+(?:PRESENTADO|APORTADO|ALLEGADO|ADJUNTADO)"
+    # 11-11-2026 (tanda 2, M148): «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA
+    # DISCREPANCIA», sin sujeto y con «documentación».
+    r"|SE\s+(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)[OÓ]"
     r"|(?:HA\s+)?(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)(?:[OÓA]|ADO)))\s+"
-    r"(?:NING[UÚ]N[AO]?\s+)?(?:PRUEBA|EVIDENCIA|SOPORTE|DOCUMENTO|INDICIO|REGISTRO)S?\b"
+    r"(?:NING[UÚ]N[AO]?\s+)?"
+    r"(?:PRUEBA|EVIDENCIA|SOPORTE|DOCUMENTO|DOCUMENTACI[OÓ]N|INDICIO|REGISTRO)S?\b"
 )
 _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
@@ -12984,7 +13083,19 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
-    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
+    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
+    # 11-11-2026 (batería masiva, tanda 2). Dos escritos de cantidades salieron
+    # LISTO negando la diferencia con formas que el freno del cobro doble ya veía
+    # para la duplicidad y este no:
+    # - M125: «LA SUPUESTA DIFERENCIA EN LA CANTIDAD FACTURADA NO SE CORROBORA EN
+    #   LOS SOPORTES PRESENTADOS» (la de N18-3, 13-10-2026, con «duplicidad»);
+    r"|\b(?:DIFERENCIA|DISCREPANCIA)S?\b"
+    r"(?!\s+(?:TARIFARIA|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
+    r"[^.;]{0,80}?(?P<niega_al_final>\bNO\s+SE\s+"
+    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA|CONFIRMA|VERIFICA)N?\b)"
+    # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
+    #   `sin_prueba` del 10-11-2026). Solo si la oración habla del tema.
+    rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})",
     re.IGNORECASE,
 )
 
@@ -13016,15 +13127,65 @@ def diferencia_de_cantidades(texto_glosa: str, codigo: str) -> tuple[str, str] |
     return m.group(0).strip(), contra[:160]
 
 
+def donde_niega_la_diferencia(texto: str) -> "re.Match[str] | None":
+    """Dónde niega el texto (plano) la diferencia de cantidades, o le pasa a la
+    entidad la carga de probarla; o None.
+
+    La carga y «no hay prueba de…», solo si la oración habla de la cantidad
+    (13-10-2026, R5-06). 11-11-2026: lo condicionado no niega, igual que en el
+    cobro doble (`donde_niega_la_duplicidad`, 30-09-2026): «SI NO HAY DIFERENCIA,
+    APORTARÁ EL REGISTRO» y «…Y, SI LA DIFERENCIA NO SE CONFIRMA, APORTARÁ EL
+    REGISTRO» son la otra mitad de la fórmula que se le pide a la IA.
+    """
+    texto = texto or ""
+    for m in _RE_NIEGA_LA_DIFERENCIA.finditer(texto):
+        if _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
+            continue
+        if m.group("niega_al_final") and _RE_CONDICIONAL_QUE_ABRE_LA_CLAUSULA.search(
+            texto[m.start() : m.start("niega_al_final")]
+        ):
+            continue
+        if _la_carga_habla_del_tema(texto, m):
+            return m
+    return None
+
+
 def _niega_la_diferencia(dictamen_html: str) -> bool:
     """¿El escrito (la argumentación, no los avisos) niega la diferencia de
     cantidades que precisa la entidad?"""
     from app.services.dictamen_secciones import argumentacion_html
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
-    plano = re.sub(r"<[^>]+>", " ", argumento)
-    # La carga, solo si la oración habla de la cantidad (13-10-2026, R5-06).
-    return any(_la_carga_habla_del_tema(plano, m) for m in _RE_NIEGA_LA_DIFERENCIA.finditer(plano))
+    return donde_niega_la_diferencia(re.sub(r"<[^>]+>", " ", argumento)) is not None
+
+
+# ── La fórmula del 30-09, también cuando el escrito no niega nada (11-11-2026) ──
+# Batería masiva, tandas 1 y 2. De los siete casos de cantidades, a tres se les
+# pidió el segundo intento (porque el primero negaba la diferencia) y los tres
+# salieron con la fórmula: M020, M056 y M078. A los otros cuatro no se les pidió,
+# porque no negaban con una forma conocida o no negaban nada, y ninguno la trajo:
+# M094, M125, M148 y M149 («…Y LA ENTIDAD OBJETA UN VALOR DE $ 1.481.400 POR
+# SUPUESTAS DISCREPANCIAS…», sin decir qué hará el hospital). La regla del caso ya
+# se la da a la IA (`regla_del_caso_que_decide_el_auditor`, punto 2); cuando no la
+# sigue, se le pide una vez. Solo eso: no deja el escrito NO LISTO, porque lo que
+# decidió Yesid que frena es NEGAR sin el registro (30-09, 09-10 y 13-10). Es una
+# comprobación de lo que el escrito trae, no una red: no cambia el texto.
+_RE_LA_FORMULA_DEL_AUDITOR = re.compile(
+    r"\bSI\s+SE\s+(?:CONFIRMA|COMPRUEBA|VERIFICA|ACREDITA|CONSTATA|ESTABLECE)N?\b"
+    r"|\b(?:DE|EN\s+CASO\s+DE)\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|ACREDITARSE|"
+    r"CONSTATARSE|ESTABLECERSE)\b"
+    r"|\bEN\s+CASO\s+DE\s+QUE\s+SE\s+(?:CONFIRME|COMPRUEBE|VERIFIQUE|ACREDITE|CONSTATE)\b"
+    # «RECONOCE ESE VALOR», el objetado. «RECONOCERÁ EL VALOR FACTURADO» (M094, tanda
+    # 1: «…Y, DE SER CORRECTO, RECONOCERÁ EL VALOR FACTURADO») es la fórmula al revés.
+    r"|\bRECONOCER?[ÁA]?\s+(?:(?:ESE|DICHO|TAL)\s+VALOR|EL\s+VALOR\s+(?:OBJETADO|GLOSADO))\b",
+    re.IGNORECASE,
+)
+
+
+def trae_la_formula_del_auditor(texto: str) -> bool:
+    """¿El escrito dice qué hará el hospital si se confirma lo que precisa la
+    entidad («…Y, SI SE CONFIRMA…, RECONOCE ESE VALOR»)?"""
+    return bool(_RE_LA_FORMULA_DEL_AUDITOR.search(re.sub(r"<[^>]+>", " ", texto or "")))
 
 
 def regla_del_caso_que_decide_el_auditor(texto_glosa: str, codigo: str) -> str:
@@ -16632,6 +16793,7 @@ class GlosaService:
                 system_prompt = system_prompt + "\n\n" + _regla_auditor
             # 10-11-2026 (tanda 2, M101 y M116): el servicio que la propia glosa trae
             # facturado en $ 0, también a la IA. En una defensa, como la regla de arriba.
+            _dato_en_cero = ""
             if modo_resp == "defender" and not _parcial:
                 try:
                     _dato_en_cero = dato_del_servicio_facturado_en_cero(texto_ia or "", valor_raw)
@@ -17279,6 +17441,7 @@ class GlosaService:
                                 eps=str(data.eps or ""),
                                 fecha_servicio=_fecha_servicio,
                                 valor_objetado=str(locals().get("valor_raw") or ""),
+                                fecha_cierta=_fecha_servicio_cierta is not None,
                             )[0]
                         )
                     except Exception as _e_mc:  # noqa: BLE001 — como si no la tuviera
@@ -17857,6 +18020,7 @@ class GlosaService:
                                         eps=str(data.eps or ""),
                                         fecha_servicio=_fecha_servicio,
                                         valor_objetado=str(valor_raw or ""),
+                                        fecha_cierta=_fecha_servicio_cierta is not None,
                                     )[0]
                                     or ""
                                 )
@@ -18105,6 +18269,28 @@ class GlosaService:
                         # entidad deja el escrito NO LISTO al final (decisiones del
                         # 30-09 y del 09-10), y nadie se lo pedía a la IA. Las mismas
                         # pruebas del final, con la fórmula aprobada el 30-09.
+                        # 11-11-2026 (tanda 2, M116; P-183): la IA recibió el dato
+                        # del servicio facturado en $ 0 y el escrito lo calla. Se
+                        # pide una vez; no frena. Con soportes o sin ellos: el cero
+                        # lo trae la glosa.
+                        if _dato_en_cero and not dice_que_se_facturo_en_cero(_arg):
+                            _bloq.append(
+                                {
+                                    "regla": "calla_que_se_facturo_en_cero",
+                                    "mensaje": (
+                                        "La glosa objeta plata de un servicio que ella "
+                                        "misma trae facturado en $ 0, y el escrito no lo "
+                                        "dice."
+                                    ),
+                                    "sugerencia": (
+                                        "Dilo con las dos cifras: según la propia glosa el "
+                                        "servicio figura facturado en $ 0, de modo que no "
+                                        "hay valor cobrado del cual descontar lo objetado; "
+                                        "y pídele a la entidad que precise sobre qué valor "
+                                        "facturado aplica la objeción."
+                                    ),
+                                }
+                            )
                         if not tiene_pdf and not _parcial:
                             _niega_cd = _cobro_doble_concreto(
                                 texto_ia or ""
@@ -18116,6 +18302,41 @@ class GlosaService:
                                 )
                                 and _niega_la_diferencia(_arg)
                             )
+                            # 11-11-2026 (tandas 1 y 2): sin negar nada, pero sin
+                            # la fórmula del caso. Se pide una vez; no frena.
+                            _es_cd_ff = _cobro_doble_concreto(texto_ia or "")
+                            if (
+                                not (_niega_cd or _niega_dif)
+                                and (
+                                    _es_cd_ff
+                                    or diferencia_de_cantidades(
+                                        texto_ia or "", str(codigo_det or "")
+                                    )
+                                )
+                                and not trae_la_formula_del_auditor(_arg)
+                            ):
+                                _lo_que_ff = "el doble cobro" if _es_cd_ff else "la diferencia"
+                                _bloq.append(
+                                    {
+                                        "regla": "falta_la_formula_del_caso",
+                                        "mensaje": (
+                                            "La entidad precisa "
+                                            + (
+                                                "un cobro doble"
+                                                if _es_cd_ff
+                                                else "una diferencia de cantidades"
+                                            )
+                                            + ", y el escrito no dice qué hará el hospital "
+                                            "si se confirma."
+                                        ),
+                                        "sugerencia": (
+                                            "Sin negarlo y sin decir que la entidad debe "
+                                            "probarlo, escribe que el hospital verificará el "
+                                            f"registro y que, si se confirma {_lo_que_ff}, "
+                                            "reconoce ese valor."
+                                        ),
+                                    }
+                                )
                             if _niega_cd or _niega_dif:
                                 _lo_que = "el doble cobro" if _niega_cd else "la diferencia"
                                 _bloq.append(
@@ -18941,6 +19162,8 @@ class GlosaService:
                         fecha_servicio=_fecha_servicio,
                         valor_objetado=str(locals().get("valor_raw") or ""),
                         ficha_contrato=locals().get("_ficha_vig"),
+                        # 11-11-2026 (P-45): la del formulario no es la del servicio.
+                        fecha_cierta=_fecha_servicio_cierta is not None,
                     )
                     # Se agrega de último, justo antes de armar el dictamen (ver
                     # «EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO» más abajo): la
@@ -19874,7 +20097,13 @@ class GlosaService:
         # lo vea. En los flujos con Quality Gate el post_validator además lo
         # marca GRAVE (regenera).
         try:
-            _residuales_ph = _PAT_PLACEHOLDER_CRUDO.findall(arg_limpio or "")
+            # 11-11-2026 (M150): sin el corchete del nombre oficial del servicio
+            # («[DELAY]», «[ECMO]») ni el que viene en la glosa o en los soportes.
+            from app.utils.marcas_sin_llenar import marcas_sin_llenar as _marcas_ph
+
+            _residuales_ph = _marcas_ph(
+                arg_limpio or "", f"{texto_base or ''}\n{contexto_pdf or ''}"
+            )
             if _residuales_ph:
                 logger.warning(
                     f"[PLACEHOLDERS] dictamen final con {len(_residuales_ph)} "
@@ -20578,8 +20807,14 @@ class GlosaService:
                         # el escrito y no lo quita.
                         "Sin la fecha del servicio no se sabe qué contrato ni qué tarifa "
                         "regían, y el escrito afirma la vigencia o la tarifa del "
-                        f"contrato: {_esc_sf(_detalle_sf)}. <b>Quite esas frases, o escriba "
-                        "la fecha del servicio en el formulario y vuelva a analizar.</b>"
+                        # 11-11-2026: decía «o escriba la fecha del servicio en el
+                        # formulario», y el formulario no tiene esa casilla: solo
+                        # radicación y recepción, que no valen como fecha del
+                        # servicio (P-45, Yesid, 28-10-2026). Sale del RIPS.
+                        f"contrato: {_esc_sf(_detalle_sf)}. <b>Quite esas frases, o revise "
+                        "que el RIPS de la factura esté en el expediente de radicación y "
+                        "vuelva a analizar.</b> La fecha del servicio la toma el motor de "
+                        "ese RIPS; la de radicación no sirve para esto."
                         "</p></div>"
                     )
                     _correcciones.append(
@@ -22770,7 +23005,12 @@ class GlosaService:
         # adentro, y B31-1 con «[RELEVANTE]». No se borran solas: queda NO
         # LISTO y se dice cuáles.
         try:
-            _anotaciones = anotaciones_del_prompt(_todo_el_escrito(dictamen))
+            # 11-11-2026 (M150): con la glosa y los soportes leídos, para no tomar
+            # por casilla sin llenar el corchete que viene de ahí.
+            _anotaciones = anotaciones_del_prompt(
+                _todo_el_escrito(dictamen),
+                f"{texto_base or ''}\n{contexto_pdf or ''}",
+            )
             if _anotaciones:
                 from html import escape as html_escape
 
