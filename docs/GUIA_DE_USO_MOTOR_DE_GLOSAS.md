@@ -752,8 +752,18 @@ coordinación y administración.
 ![Figura 17. Importar recepción.](guia/img/21-importar-recepcion.png)
 
 1. Escoja el **Archivo Excel de la recepción (.xlsx)**.
-2. Oprima **Subir y procesar**.
-3. Abajo, en **Importaciones recientes**, se ve cada carga con su resultado.
+2. Si no quiere que salga correo, marque **No enviar correos de esta
+   importación**. El botón pasa a decir «Subir y procesar (sin correo)».
+3. Oprima **Subir y procesar**.
+4. Abajo, en **Importaciones recientes**, se ve cada carga con su resultado.
+
+**Con correo o sin correo.** Sin la casilla, el motor manda dos correos: el
+resumen de lo que llegó, a los gestores que nombra el Excel, y al terminar la IA, el
+Excel-respuesta a cada uno. Con la casilla marcada (desde el 11-11-2026) no sale
+ninguno, a nadie, y todo lo demás se hace igual: las glosas se registran, se reparten
+y la IA las contesta. La importación queda marcada «sin correo (así se pidió)», y el
+Excel se baja de ahí mismo con **Excel-respuesta**. «Retomar la IA» de una
+importación así tampoco manda correo.
 
 ### 3.11 Tarifas y normas
 

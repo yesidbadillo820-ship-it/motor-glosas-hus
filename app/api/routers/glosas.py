@@ -6,6 +6,7 @@ from fastapi import (
     APIRouter,
     UploadFile,
     File,
+    Form,
     Depends,
     HTTPException,
     BackgroundTasks,
@@ -5921,8 +5922,16 @@ async def _procesar_recepcion_bg(
     usuario_rol: str,
     usuario_id,
     req_id: str,
+    sin_correo: bool = False,
 ) -> None:
     """Procesa el Excel de recepción FUERA del request (BackgroundTasks).
+
+    Con `sin_correo` (11-11-2026, Yesid: «quiero subir un archivo pero no
+    quiero que se envie a los gestores el correo») hace todo lo demás igual
+    —registra las glosas y la IA las contesta— y no manda ninguno de los dos
+    correos: ni el resumen ni el Excel-respuesta. La importación queda en
+    `lotes_recepcion.SIN_CORREO`, que no es LISTO: así «Retomar la IA» tampoco
+    lo manda después.
 
     El parseo de hojas CONCEPTOS del DGH puede tardar minutos; hacerlo en
     el request bloqueaba el único worker y tumbaba la app (incidente
@@ -5972,7 +5981,7 @@ async def _procesar_recepcion_bg(
                     f"total={resumen.total} nuevas={resumen.creadas} "
                     f"actualizadas={resumen.actualizadas} "
                     f"ratificadas={resumen.ratificadas} "
-                    f"extemporaneas={resumen.extemporaneas}"
+                    f"extemporaneas={resumen.extemporaneas}" + (" correo=no" if sin_correo else "")
                 ),
             )
         except Exception as e:
@@ -5985,8 +5994,10 @@ async def _procesar_recepcion_bg(
         resumen_dict = resumen.to_dict()
         resumen_dict["recepcion_import_id"] = rec_id
         resumen_dict["auto_respuesta_lanzada"] = bool(glosas_para_auto)
-        resumen_dict["excel_respuesta_programado"] = bool(glosas_todas)
+        resumen_dict["excel_respuesta_programado"] = bool(glosas_todas) and not sin_correo
         resumen_dict["glosas_en_auto_proceso"] = len(glosas_para_auto)
+        # La pantalla lo lee para decir «no se envió ningún correo: así se pidió».
+        resumen_dict["sin_correo"] = bool(sin_correo)
 
         rec = (
             db.query(ImportacionRecepcionRecord)
@@ -6003,7 +6014,12 @@ async def _procesar_recepcion_bg(
             # hay lote que la saque de LISTO, y la página decía «el correo no
             # salió» culpando a un reinicio. Queda en SIN_GLOSAS.
             if rec.estado == "PROCESANDO":
-                rec.estado = "LISTO" if glosas_todas else lotes_recepcion.SIN_GLOSAS
+                if not glosas_todas:
+                    rec.estado = lotes_recepcion.SIN_GLOSAS
+                else:
+                    # Sin correo no pasa por LISTO: LISTO quiere decir «falta
+                    # mandar el correo», y «Retomar la IA» lo mandaría.
+                    rec.estado = lotes_recepcion.SIN_CORREO if sin_correo else "LISTO"
             db.commit()
 
         # El resumen ya es mostrable al usuario (procesar_excel terminó).
@@ -6012,7 +6028,20 @@ async def _procesar_recepcion_bg(
         # Lote IA + envío del Excel-respuesta a cada gestor. Secuencial
         # dentro de este background (mantiene el event loop libre porque
         # procesar_lote_y_enviar_excel ya es async/awaitable).
-        if glosas_todas:
+        if sin_correo:
+            # Solo la IA. El lote ya está anotado con el número de esta
+            # importación (`reservar` y `anotar_glosas`, arriba).
+            if glosas_para_auto:
+                try:
+                    from app.services.auto_responder_service import procesar_lote
+
+                    await procesar_lote(glosas_para_auto)
+                except Exception as e:
+                    logger.error(
+                        f"[{req_id}] lote de la IA (sin correo) falló: {e}",
+                        exc_info=True,
+                    )
+        elif glosas_todas:
             try:
                 from app.services.auto_responder_service import (
                     procesar_lote_y_enviar_excel,
@@ -6032,16 +6061,20 @@ async def _procesar_recepcion_bg(
                 )
 
         # Broadcast resumen (best-effort).
-        try:
-            enviados = await enviar_resumen_importacion_recepcion(
-                resumen_dict,
-                db=db,
-            )
-            resumen_dict["correos_enviados"] = enviados
-        except Exception as e:
-            logger.error(f"[{req_id}] Error enviando correo resumen: {e}")
+        if sin_correo:
             resumen_dict["correos_enviados"] = 0
-            resumen_dict["email_error"] = str(e)
+            logger.info(f"[{req_id}] Importación recepción id={rec_id}: sin correo, así se pidió")
+        else:
+            try:
+                enviados = await enviar_resumen_importacion_recepcion(
+                    resumen_dict,
+                    db=db,
+                )
+                resumen_dict["correos_enviados"] = enviados
+            except Exception as e:
+                logger.error(f"[{req_id}] Error enviando correo resumen: {e}")
+                resumen_dict["correos_enviados"] = 0
+                resumen_dict["email_error"] = str(e)
         _guardar_resumen_json(rec_id, resumen_dict)
 
         try:
@@ -6095,6 +6128,7 @@ async def _procesar_recepcion_bg(
 async def importar_recepcion(
     background_tasks: BackgroundTasks,
     archivo: UploadFile = File(...),
+    sin_correo: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
@@ -6104,6 +6138,10 @@ async def importar_recepcion(
     a /importar-recepcion/{id}/status para ver el resultado. Esto evita
     que el parseo (minutos para hojas CONCEPTOS del DGH) bloquee el worker
     y tumbe la app (incidente 2026-05-19).
+
+    `sin_correo` (la casilla «No enviar correos de esta importación»,
+    11-11-2026): se registra y se contesta todo igual, pero no sale ningún
+    correo, ni ahora ni al retomar la IA. Sin la casilla, como siempre.
     """
     req_id = set_request_id()
     # Ronda 30: validar el tamaño ANTES de cargar todo a RAM. archivo.size
@@ -6182,10 +6220,12 @@ async def importar_recepcion(
         current_user.rol,
         getattr(current_user, "id", None),
         req_id,
+        bool(sin_correo),
     )
     logger.info(
         f"[{req_id}] Importación recepción id={rec_id} encolada "
         f"(archivo {len(contenido)} bytes) — procesando en background"
+        + (" — SIN correo" if sin_correo else "")
     )
 
     return {
@@ -6193,11 +6233,13 @@ async def importar_recepcion(
         "estado": "PROCESANDO",
         "procesando": True,
         "archivo_nombre": (archivo.filename or "recepcion.xlsx"),
+        "sin_correo": bool(sin_correo),
         "mensaje": (
             "Importación recibida. El Excel se está procesando en segundo "
             "plano (puede tardar varios minutos en archivos grandes). "
-            "Podés esperar acá o cerrar — el resultado queda en "
-            "'Importaciones recientes'."
+            "Puede esperar aquí o cerrar: el resultado queda en "
+            "«Importaciones recientes»."
+            + (" No se enviará ningún correo: así lo pidió." if sin_correo else "")
         ),
     }
 

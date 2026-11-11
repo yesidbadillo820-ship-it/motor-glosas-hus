@@ -3915,6 +3915,30 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(11-11-2026 · chat de ese día · `app/services/soportes_autodiscovery_service.py`,
   `app/services/biblioteca_normas.py`, `app/services/malla_contractual.py`,
   `app/api/routers/maos.py`, `static/index.html`, `static/v2/v2-base.js`)*
+- **PN-30 · «Importar recepción» se puede subir sin mandar correo.** Yesid,
+  11-11-2026, con el Excel del día ya escogido en la pantalla: «quiero subir un
+  archivo pero no quiero que se envie a los gestores el correo». Hasta ese día
+  subir era avisar: salían siempre el resumen («N glosas importadas desde
+  recepción») y, al terminar la IA, el Excel-respuesta a cada gestor. → *Sin
+  preguntar:* cuando pida subir sin correo, se usa la casilla **«No enviar
+  correos de esta importación»**, que está debajo del archivo. Sin la casilla,
+  la importación avisa como siempre: eso no cambió.
+  - **Lo propuso Claude** (va con el arreglo; falta que lo confirme, P-191):
+    - **con la casilla no sale ningún correo de esa importación, a nadie:** ni
+      a los gestores, ni a las médicas auditoras, ni a la lista general de
+      avisos. Es lo mismo que se hizo el 03-11-2026 con «Rehacer la IA (sin
+      correo)», que él pidió así: «quiero rehacer estas glosas pero que no les
+      llegue al correo a ningun gestor»;
+    - **lo demás se hace igual:** las glosas se registran, se reparten por
+      gestor y la IA las contesta. Gasta lo mismo que una importación con
+      correo;
+    - **«Retomar la IA» de esa importación tampoco manda correo** después;
+    - **queda a la vista y anotado:** en «Importaciones recientes» sale «sin
+      correo (así se pidió)», de ahí se baja el Excel-respuesta, y el registro
+      de actividad dice quién la subió así.
+  - **Lo que no tiene:** un botón para mandar ese correo más tarde (P-191).
+  *(11-11-2026 · chat de ese día · `app/api/routers/glosas.py`,
+  `app/services/lotes_recepcion.py`, `static/importar-recepcion.html`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6440,6 +6464,19 @@ Claude; nada está aprobado.
   *Lo que no se pregunta, porque ya está decidido:* que el Mando cuente las
   vencidas y las críticas con la regla única de Vencimientos (PN-22, PN-23 y
   PN-24). Hoy usa otra: «Crit. 48h», en horas, y solo tres estados.
+- **P-191 · «Importar recepción» sin correo: tres cosas por confirmar.** Salen
+  de PN-30 (11-11-2026). La casilla ya está; esto es lo que Claude supuso o
+  dejó por fuera.
+   1. **¿«Sin correo» es a nadie, o solo a los gestores?** Con la casilla
+      tampoco les llega a las médicas auditoras ni a la lista general de
+      avisos. *Mientras tanto:* a nadie.
+   2. **¿Quiere un botón para mandar ese correo más tarde?** Por ejemplo,
+      después de revisar lo que escribió la IA. Hoy no hay cómo: el Excel se
+      baja de «Importaciones recientes» y se manda a mano. *Mientras tanto:*
+      sin botón.
+   3. **¿La misma casilla en «Libro de Cartera»?** El botón «Autorizar» de esa
+      pestaña importa por el mismo camino y avisa siempre. *Mientras tanto:*
+      allá avisa siempre; para subir sin correo se usa la pestaña «Recepción».
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
