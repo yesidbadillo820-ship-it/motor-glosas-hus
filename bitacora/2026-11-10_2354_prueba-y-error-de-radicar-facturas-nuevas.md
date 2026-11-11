@@ -297,6 +297,9 @@ ni trabaja a ciegas con un informe viejo. Lo que le falta no son errores: es lo 
 falta construir de RF-13.
 
 **Cómo se comprobó:**
+- **Batería local VERDE:** 26.416 pruebas pasan y 55 se saltan, sobre la rama con
+  la base ya traída (11-11-2026). Va en el **PR #1129**, en borrador. El #1128 ya
+  estaba fusionado, así que este es un PR nuevo.
 - **99 pruebas nuevas.** Corridas contra el código de antes, 96 no pasan. De las
   otras tres, dos vigilan cosas que ya estaban bien y una revisa la guía.
 - **En vivo, en la copia de prueba, con las carpetas ficticias:**
@@ -314,8 +317,10 @@ falta construir de RF-13.
     3.000 a la vista;
   - se marcaron las 1.500 desde la pantalla, en tres tandas de 500, en medio
     segundo;
-  - con 36.000 paquetes armados de 60 entidades, el paso 1 sigue contestando en
-    menos de 0,2 s.
+  - con 36.000 paquetes armados de 60 entidades, el paso 1 contesta en 0,7 s la
+    primera vez (recién arrancado el motor) y entre 0,2 y 0,3 s después. Medido
+    otra vez el 11-11, antes de abrir el PR: la nota decía «menos de 0,2 s», que
+    era solo la lectura de los paquetes, sin lo demás del paso.
 - **Lo que no se pudo comprobar:** con las carpetas reales de Y: y net22 del PC.
 
 #### PENDIENTE
