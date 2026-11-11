@@ -275,6 +275,46 @@ _NO_TRAS_ARTICULO = (
     r"(?<!\bEL )(?<!\bUN )(?<!\bDEL )(?<!\bLOS )(?<!\bel )(?<!\bun )(?<!\bdel )(?<!\blos )"
 )
 
+# ── La definición de la historia clínica no es una lectura (11-11-2026) ──
+# Batería masiva, tanda 2 (M113, M130 y M153, tres de los cuatro escritos de
+# Claude): quedaron NO LISTO por la definición del art. 1 de la Res. 1995 de 1999
+# dicha con otras palabras:
+# - «LA HISTORIA CLÍNICA ES EL DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA
+#   EN EL QUE SE REGISTRAN LOS ACTOS MÉDICOS Y PROCEDIMIENTOS EJECUTADOS…» (M113);
+# - «…RECONOCE LA HISTORIA CLÍNICA COMO DOCUMENTO PRIVADO Y OBLIGATORIO DONDE SE
+#   REGISTRAN LOS ACTOS MÉDICOS DEL EQUIPO DE SALUD» (M130);
+# - «…ES EL DOCUMENTO QUE REGISTRA CRONOLÓGICAMENTE LOS ACTOS Y PROCEDIMIENTOS
+#   EJECUTADOS» (M153).
+# Dice qué es ese documento, no qué dice el de este paciente. `glosa_service` ya
+# apartaba la definición copiada palabra por palabra (30-09-2026); el revisor de
+# citas, ninguna. Aquí se aparta la misma idea con otra redacción, y solo ella:
+# la oración de relativo que cuelga de la palabra DOCUMENTO («…DOCUMENTO … EN EL
+# QUE SE REGISTRAN…») cuando lo registrado es lo que nombra la norma, en general
+# (las condiciones de salud, los actos, los procedimientos ejecutados). Se tapa
+# con espacios, sin correr las letras, y lo de detrás se sigue mirando: «…LOS
+# ACTOS MÉDICOS, Y EN ELLA CONSTA QUE EL PACIENTE…» sigue contando, igual que «LA
+# HISTORIA CLÍNICA REGISTRA EL DOLOR ABDOMINAL». No reescribe nada.
+_DEFINICION_DE_LA_HISTORIA = re.compile(
+    r"(?P<antes>\bDOCUMENTO\b[^.;]{0,80}?)"
+    r"\b(?:EN\s+(?:EL|LA)\s+(?:QUE|CUAL)|DONDE|QUE)\s+(?:SE\s+)?REGISTRAN?\s+"
+    r"(?:CRONOL[ÓO]GICAMENTE\s+)?"
+    r"(?:LAS\s+CONDICIONES\s+DE\s+SALUD|LOS\s+ACTOS"
+    r"|(?:LOS\s+)?(?:DEM[ÁA]S\s+)?PROCEDIMIENTOS\s+EJECUTADOS)\b",
+    re.IGNORECASE,
+)
+
+
+def sin_la_definicion_de_la_historia(texto: str) -> str:
+    """El texto, con la definición legal de la historia clínica tapada con
+    espacios (ver arriba). Lo usan el revisor de citas y el freno de
+    `glosa_service`, para que los dos vean lo mismo."""
+
+    def _tapar(m: "re.Match[str]") -> str:
+        return m.group("antes") + " " * (len(m.group(0)) - len(m.group("antes")))
+
+    return _DEFINICION_DE_LA_HISTORIA.sub(_tapar, texto or "")
+
+
 # «LA HISTORIA CLÍNICA ACREDITA…»  y  «…CONSTA EN LA HISTORIA CLÍNICA»
 _AFIRMACION_DOCUMENTAL = re.compile(
     rf"(?:{_DOC_CLINICO}[^.;]{{0,60}}?\s{_NO_TRAS_ARTICULO}{_VERBO_AFIRMA}"
@@ -682,7 +722,7 @@ def _frases_sin_respaldo(dictamen: str, evidencia: str) -> tuple[tuple[str, bool
     hallazgos: list[tuple[str, bool]] = []
     vistas: set[str] = set()
     for frase in _partir_en_frases(dictamen):
-        tapada = _sin_lo_que_dice_la_glosa(frase, evidencia)
+        tapada = sin_la_definicion_de_la_historia(_sin_lo_que_dice_la_glosa(frase, evidencia))
         clinica = _AFIRMACION_DOCUMENTAL.search(tapada)
         # 13-10-2026 (decisión de Yesid): también lo que se afirma del RIPS.
         del_rips = None if clinica else _afirmacion_del_rips(tapada)

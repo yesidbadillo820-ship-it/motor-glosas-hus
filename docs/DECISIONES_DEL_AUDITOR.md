@@ -1941,6 +1941,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   preguntar:* así en toda entidad. *(30-09-2026 · `BITACORA.md:1253-1264`;
   09-10-2026, cantidades: «REVISAR + NO LISTO» · `bitacora/2026-10-09_1336_…:24-26`;
   13-10-2026, cobro doble: «Sí, NO LISTO», batería 9c39ebc3)*
+  - 11-11-2026, *lo propuso Claude* (P-186): si el escrito no niega nada pero
+    tampoco trae la fórmula, se le pide a la IA una vez. No frena.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2107,6 +2109,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     borde lo escribió Claude al aplicarlo; las dudas están en P-71.
   - El texto fijo, la plantilla y la abstención no tienen segundo intento y siguen
     como antes (P-71).
+  - 11-11-2026, *lo propuso Claude* (P-185): el párrafo de tarifa que pega el
+    motor tampoco afirma el contrato vigente ni pone la cuenta si la fecha no sale
+    del RIPS. Antes lo afirmaba con la fecha de radicación y este mismo freno
+    dejaba el escrito NO LISTO. El freno ve además «APLICADA LA TARIFA… CONFORME
+    AL CONTRATO X» y «EL CONTRATO ESTABLECE UN DESCUENTO DE…».
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
 - **MG-13 · Contratos y tarifas, anclados a las carpetas del share.** Yesid
@@ -5151,6 +5158,14 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     encuentra vigente», o eso también es NO LISTO? *Mientras tanto:* no se frena.
   - «EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA» (sin número ni porcentaje),
     ¿cuenta como afirmar la tarifa? *Mientras tanto:* cuenta.
+  - 11-11-2026 (lo anotó Claude; tanda 2 de la batería masiva): el párrafo del
+    motor con el contrato ya terminado se arma con la fecha de radicación. En
+    cinco escritos (M128, M136, M144, M154 y M196) dice «EL CONTRATO X… CUYO PLAZO
+    CORRIÓ HASTA EL…; A LA FECHA DE PRESTACIÓN DEL SERVICIO FACTURADO NO OBRABA
+    ADICIÓN VIGENTE…, NO EXISTE TARIFA PACTADA APLICABLE AL PERÍODO». Si el
+    servicio se prestó antes de que venciera el contrato, esa frase es falsa y va
+    en contra del hospital. *Mientras tanto:* no se tocó. El caso del contrato
+    vigente se anotó aparte, en P-185.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
 
@@ -6087,6 +6102,10 @@ Claude; nada está aprobado.
   - Solo cuando el único valor facturado que trae la glosa es $ 0 (las mismas
     condiciones del aviso), en una defensa y sin «Valor aceptado». A la IA se le
     dice que no afirme nada más de la factura, porque no la tiene a la vista.
+  - 11-11-2026 (tanda 2 completa, M116): la IA recibió el dato y el escrito no
+    dijo el cero. *Lo propuso Claude:* cuando lo calla, se le pide una vez
+    (segundo intento). No deja el escrito NO LISTO.
+
   *Mientras tanto:* así. Si Yesid dice que no, se quita
   `dato_del_servicio_facturado_en_cero` y queda solo el aviso.
   *(10-11-2026 · lo propuso Claude · decide Yesid)*
@@ -6210,3 +6229,45 @@ suyas. Lo de abajo está pendiente.
 
   *Mientras tanto:* por número de factura, como hoy.
   *(11-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-185 · Sin el RIPS, el párrafo de tarifa del motor ya no nombra el contrato
+  vigente.** Salió en la tanda 2 completa de la batería masiva
+  (`bitacora/2026-11-11_0935_tanda-2-completa-de-la-bateria-masiva-y-sus-arreglos.md`).
+  El motor pega al final del escrito de tarifa un párrafo propio: «ENTRE LAS
+  PARTES SE ENCUENTRA VIGENTE EL CONTRATO X A LA FECHA DE PRESTACIÓN DEL SERVICIO,
+  QUE FIJA LA TARIFA APLICABLE (…)», y la cuenta con el anexo. Lo armaba con la
+  fecha de radicación. Su propio freno (MG-12) dejaba el escrito NO LISTO por esa
+  frase, porque la fecha de radicación no vale como fecha del servicio (P-45,
+  Yesid, 28-10: «no»). Pasó 11 de 11 veces en tres corridas, con cualquier
+  escrito de la IA.
+  - **Lo propuso Claude:** cuando la fecha del servicio no sale del RIPS, el
+    párrafo no nombra el contrato vigente ni pone la cuenta. Queda lo que no
+    depende de la fecha: «LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE
+    CONSTARÍA EL TOPE QUE ALEGA…» y «SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS
+    $ … OBJETADOS…». Con la fecha del RIPS, todo como estaba.
+  - Lo que se pierde: en una factura sin RIPS en el expediente, el escrito de
+    tarifa sale sin el contrato y sin la cuenta. Para que salgan, el RIPS tiene
+    que estar en el expediente de radicación.
+  - No se tocó el otro caso, que es P-71: con el contrato ya terminado a la fecha
+    de radicación, el párrafo sigue diciendo «…CUYO PLAZO CORRIÓ HASTA EL…; NO
+    EXISTE TARIFA PACTADA APLICABLE AL PERÍODO».
+
+  *Mientras tanto:* así. Si Yesid dice que no, se quita el parámetro
+  `fecha_cierta` y el motor vuelve a frenarse solo.
+  *(11-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-186 · El cobro doble o las cantidades sin la fórmula del 30-09: ¿NO LISTO o
+  solo REVISAR?** Salió en la misma tanda. MG-01 frena el escrito que NIEGA el
+  cobro doble o la diferencia sin el registro. Pero hay escritos que no niegan
+  nada y tampoco dicen qué hará el hospital (M149: «…LA ENTIDAD OBJETA UN VALOR
+  DE $ 1.481.400 POR SUPUESTAS DISCREPANCIAS…», y pide el levantamiento). En las
+  tandas 1 y 2 hay siete casos de cantidades: a tres se les pidió el segundo
+  intento y los tres salieron con la fórmula; a los otros cuatro no se les pidió
+  y ninguno la trajo (M094, M125, M148 y M149).
+  - **Lo propuso Claude:** si el escrito no trae la fórmula («…verificará el
+    registro y, si se confirma, reconoce ese valor»), se le pide a la IA una vez.
+    Si sigue sin ella, el escrito queda como hoy: LISTO, con la recomendación
+    REVISAR y el recuadro «LO DECIDE EL AUDITOR».
+  - La pregunta: ¿debe quedar NO LISTO cuando, después de pedirla, la fórmula
+    sigue sin aparecer?
+
+  *Mientras tanto:* solo se pide; no frena.
+  *(11-11-2026 · lo propuso Claude · decide Yesid)*

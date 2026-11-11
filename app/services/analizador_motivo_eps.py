@@ -54,9 +54,16 @@ _PAT_DESCUENTO = re.compile(
 # CUPS alternativo propuesto por la EPS (vs el facturado)
 _PAT_CUPS_ALT = re.compile(
     r"(?:SE\s+RECONOCE|TARIFA\s+SOAT)[^.]{0,80}?"
-    r"(?:C[ÓO]DIGO|CUPS)\s+(\d{4,7}[A-Z]?\d*)",
+    r"(?P<rotulo>C[ÓO]DIGO|CUPS)\s+(\d{4,7}[A-Z]?\d*)",
     re.IGNORECASE,
 )
+# 11-11-2026 (batería masiva; M057, M063, M072, M122, M124, M162 y M188). «SE
+# RECONOCE LA TARIFA SOAT MENOS 10% SEGUN EL ACUERDO DE VOLUNTADES - CUPS 937001 -
+# TERAPIA…»: el CUPS que va en su propia casilla del renglón, detrás de un guion,
+# es el del servicio glosado, no uno que la entidad proponga. El motor le
+# ordenaba a la IA refutar «el CUPS alternativo (937001)», que era el facturado, y
+# los siete escritos salieron con «LA EPS PROPONE UN CUPS ALTERNATIVO».
+_RE_VIENE_DE_OTRA_CASILLA = re.compile(r"\s[-–—]\s*$")
 
 # Soportes que la EPS dice que faltan
 # 13-10-2026 (batería 9c39ebc3, N12 con AU2302): la AUTORIZACIÓN no va aquí. El
@@ -188,12 +195,14 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
     cups_alternativo = None
     m = _PAT_CUPS_ALT.search(texto)
     if m:
-        cups_alternativo = m.group(1).strip()
+        cups_alternativo = m.group(2).strip()
         from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
 
         renglon = _servicio_del_renglon_del_concepto(texto, cups_alternativo)
         if renglon and renglon[0].upper() == cups_alternativo.upper():
             cups_alternativo = None
+        elif _RE_VIENE_DE_OTRA_CASILLA.search(texto[: m.start("rotulo")]):
+            cups_alternativo = None  # la casilla «- CUPS x -» del renglón (11-11-2026)
 
     # Soportes faltantes (todos los matches)
     soportes_faltantes = []

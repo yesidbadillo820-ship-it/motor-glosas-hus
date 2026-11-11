@@ -96,6 +96,13 @@ _SEGUN_EL = (
     r"|(?:POR|EN|BAJO|SEG[ÚU]N|CON\s+BASE\s+EN|DE\s+CONFORMIDAD\s+CON|DE\s+ACUERDO\s+CON"
     rf"|ACORDE\s+CON)\s+{_ART})"
 )
+# 11-11-2026: «LA TARIFA … CONFORME AL CONTRATO X». Más estrecho que `_SEGUN_EL`:
+# sin «POR», «EN» ni «BAJO», que con la tarifa delante dicen otras cosas («LA
+# TARIFA QUE LA ENTIDAD BUSCA EN EL CONTRATO»).
+_SEGUN_EL_CONTRATO_ESTRECHO = (
+    r"(?:CONFORME\s+AL|SEG[ÚU]N\s+EL|DE\s+ACUERDO\s+(?:CON\s+EL|AL)|DE\s+CONFORMIDAD\s+CON\s+EL"
+    r"|EN\s+VIRTUD\s+DEL|CON\s+BASE\s+EN\s+EL|ACORDE\s+(?:CON\s+EL|AL))"
+)
 # Lo que se cobró o se prestó «conforme al contrato», en participio o conjugado
 # («FACTURADO», «FACTURÓ», «SE FACTURÓ», «LIQUIDAMOS»…), y lo que el contrato rige,
 # ampara o cubre. 14-10-2026 (R3): antes solo el participio.
@@ -152,6 +159,16 @@ _AFIRMA = re.compile(
             # «CONFORME A LO PACTADO».
             r"\b(?:CONFORME\s+A|DE\s+ACUERDO\s+CON|SEG[ÚU]N|CON\s+BASE\s+EN|ATENDIENDO\s+A)"
             r"\s+LO\s+(?:PACTAD|CONVENID|CONTRATAD|ACORDAD)O\b",
+            # 11-11-2026 (batería masiva, tanda 2). Hasta ese día el párrafo de
+            # tarifa del motor disparaba este freno en toda glosa de tarifa sin la
+            # fecha del servicio (`glosa_service._parrafo_tarifario_determinista`),
+            # y tapaba dos formas con que la IA afirma la tarifa del contrato:
+            # - M162: «APLICADA LA TARIFA INSTITUCIONAL CONFORME AL CONTRATO X»;
+            rf"\bTARIFAS?\b{_HUECO_TARIFA}\b{_SEGUN_EL_CONTRATO_ESTRECHO}\s+{_CONTRATO}\b",
+            # - M122: «EL CONTRATO ESTABLECE UN DESCUENTO DE -15 %».
+            rf"\b{_CONTRATO}\b{_HUECO}\b(?:ESTABLECE|DISPONE|FIJA|PACTA|PREV[ÉE]|ESTIPULA"
+            r"|SE[ÑN]ALA|DETERMINA|CONTEMPLA)\s+(?:QUE\s+)?(?:(?:UN|UNA|EL|LA|LOS)\s+)?"
+            r"(?:DESCUENTO|PORCENTAJE)S?\b",
         )
     ),
     re.IGNORECASE,
