@@ -125,10 +125,21 @@ línea: primero el piloto y, si salía OK, `--todas`.
 - Se le dio a Yesid el comando que revisa, factura por factura, qué tiene
   pantallazo de cierre en `EVIDENCIA` (DS-19).
 
+**La HUS0000569782: Yesid aprobó el texto único (11-11).** «sí, el texto va
+como lo propuso». Va una sola objeción de $2.132.405, que acepta $1.279.443,
+con los dos textos de auditoría médica seguidos, tal cual y en el orden del
+DGH. Es para esta factura, no una regla general.
+- Se armó `RESPUESTAS_DISPENSARIO_RTA_11112026_HUS569782.xlsx`, con su
+  CONTROL.
+- El lector del robot lee: objeción 1, $2.132.405 objetados, $1.279.443
+  aceptados y 685 caracteres de texto.
+- Como todavía no hay nota crédito, el robot la contesta y la deja en
+  FALTA_NC. La nota se carga cuando exista, con `--pantalla rta-glosa`.
+
 #### PENDIENTE
 
 - Confirmar con los pantallazos que van 34 de 35.
-- HUS0000569782: que Yesid decida el texto único, y que exista su nota.
+- La nota crédito de la HUS0000569782 ($1.279.443): pedirla y cargarla.
 - **La nota de la HUS0000569782** ($1.279.443): no está en el share; hay
   que pedirla. Mientras tanto, esa factura queda en FALTA_NC.
 - El resultado de la subida masiva y de la segunda pasada (DS-16).
