@@ -2271,8 +2271,14 @@ from app.api.routers.soportes import router as soportes_auto_router
 # hospital. Por ahí suben soportes con historia clínica: auditor o superior.
 from app.api.routers.validador_adres import router as validador_adres_router
 
+# 11-11-2026: la pestaña «RIPS» de Validadores tiene su propia ruta. Revisa
+# la estructura, lo que no puede ser y la cuenta, y lo que no es un RIPS lo
+# dice en claro (app/services/validador_rips.py).
+from app.api.routers.validador_rips import router as validador_rips_router
+
 app.include_router(soportes_auto_router)
 app.include_router(validador_adres_router)
+app.include_router(validador_rips_router)
 
 from app.api.routers.diagnostico import router as diagnostico_router
 from app.api.routers.diagnostico_calidad import router as diagnostico_calidad_router

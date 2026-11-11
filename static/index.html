@@ -6294,7 +6294,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="page-head">
           <div>
             <h2 class="page-title">🧾 Validador ADRES</h2>
-            <p class="page-sub">Valida las reclamaciones FURIPS contra la Circular 022/2023 y cruza los soportes. Antes había que levantar la aplicación aparte del puerto 8010.</p>
+            <p class="page-sub">Valida las reclamaciones FURIPS contra la Circular 022/2023 y cruza los soportes.</p>
           </div>
         </div>
 
@@ -35552,7 +35552,15 @@ async function buscarAutorizacionesRips(){
       return;
     }
     await _vaGuardarBlob(r, 'INFORME_AUTORIZACIONES_RIPS.xlsx');
-    _vaMsg('va-rips-estado','Informe descargado. Se revisaron '+n+' archivo(s).','var(--success,#10b981)');
+    // 11-11-2026: el motor dice cuántos RIPS leyó de verdad y cuántos
+    // archivos no lo eran (antes se contaba lo subido, fuera RIPS o no).
+    var leidos = parseInt(r.headers.get('X-Rips-Leidos'), 10);
+    var noLeidos = parseInt(r.headers.get('X-Rips-No-Leidos'), 10) || 0;
+    _vaMsg('va-rips-estado',
+      isNaN(leidos) ? 'Informe descargado.'
+        : 'Informe descargado. ' + (leidos === 1 ? 'Se leyó' : 'Se leyeron') + ' ' + leidos + ' RIPS.' +
+          (noLeidos ? ' ' + noLeidos + (noLeidos === 1 ? ' archivo no era un RIPS: está' : ' archivos no eran un RIPS: están') + ' al final de la hoja RESUMEN.' : ''),
+      'var(--success,#10b981)');
     toast('Informe descargado','','success');
   }catch(e){
     _vaMsg('va-rips-estado','Error de conexión: '+e.message,'var(--danger,#ef4444)');
@@ -37741,8 +37749,10 @@ function preAudPintarResumen(r){
     preAudTarjeta('Riesgo sin resolver', fmtCOP(r.riesgo_sin_resolver || 0),
       'Bloqueadas que todavía no han vuelto: no sabemos qué se hizo con ellas',
       'var(--sinac-red-600,#DC2626)') +
+    // 11-11-2026: lo que una persona revisa a mano en Validadores va aparte.
     preAudTarjeta('Evaluaciones', fmtNum(r.evaluaciones || 0),
-      (pe.APROBADO || 0) + ' aprobadas · ' + (pe.ADVERTENCIA || 0) + ' con reparo · ' + (pe.BLOQUEO || 0) + ' bloqueadas', null) +
+      (pe.APROBADO || 0) + ' aprobadas · ' + (pe.ADVERTENCIA || 0) + ' con reparo · ' + (pe.BLOQUEO || 0) + ' bloqueadas' +
+      ((r.a_mano && r.a_mano.evaluaciones) ? ' · aparte, ' + fmtNum(r.a_mano.evaluaciones) + ' revisada(s) a mano en Validadores, que no cuentan en estas cifras' : ''), null) +
     preAudTarjeta('Facturas bloqueadas', fmtNum(r.facturas_bloqueadas || 0),
       'Distintas, no evaluaciones: una factura puede consultarse varias veces', null);
 }

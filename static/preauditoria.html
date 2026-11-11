@@ -1501,7 +1501,9 @@ async function cargarResumenArriba(){
   if(!rips._error){
     var pe=rips.por_estado||{};
     html+='<span style="margin-left:auto">RIPS (últimos '+esc(rips.dias)+' días): <b>'+esc(rips.evaluaciones||0)+'</b> evaluadas · <b>'+esc(pe.APROBADO||0)+'</b> aprobadas · <b>'+
-      esc(pe.ADVERTENCIA||0)+'</b> con advertencia · <b>'+esc(pe.BLOQUEO||0)+'</b> bloqueadas · riesgo sin resolver <b>'+cop(rips.riesgo_sin_resolver)+'</b></span>'+
+      esc(pe.ADVERTENCIA||0)+'</b> con advertencia · <b>'+esc(pe.BLOQUEO||0)+'</b> bloqueadas · riesgo sin resolver <b>'+cop(rips.riesgo_sin_resolver)+'</b>'+
+      // 11-11-2026: lo revisado a mano en Validadores no entra en esas cifras.
+      ((rips.a_mano&&rips.a_mano.evaluaciones) ? ' · aparte, <b>'+esc(rips.a_mano.evaluaciones)+'</b> a mano' : '')+'</span>'+
       '<a href="/#/pre-auditoria">Ver en el motor ↗</a>';
   }
   caja.innerHTML=html+'</div>';

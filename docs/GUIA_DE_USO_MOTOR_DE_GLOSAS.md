@@ -116,7 +116,7 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 | Gestor | 28 | 16 a la vista y 2 plegadas | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
 | Coordinación | 34 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
 | Administración | 36 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 31 | 16 y 4 | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico |
+| Consulta | 28 | 14 y 4 | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
 
 ![Figura 3. El menú por etapas, con «Administración» y «En prueba» abiertos, como lo ve administración.](guia/img/03-menu-etapas.png)
 
@@ -953,15 +953,37 @@ Inicio y en Vencimientos. Lo decidió Yesid el 10-11-2026.
 
 **En el menú:** pestaña «RIPS» de «Validadores» (5 · Facturas nuevas).
 
-**Para qué sirve:** revisar el RIPS de una factura y los soportes FURIPS del ADRES.
-**Quién la ve:** todos los roles.
+**Para qué sirve:** revisar el RIPS de una factura antes de radicarla, y buscar los
+números de autorización en los RIPS.
+**Quién la ve:** gestor, coordinación y administración.
 
 ![Figura 25. Validador RIPS.](guia/img/24-validador-rips.png)
 
 | Parte | Cómo se usa |
 |---|---|
-| **RIPS de una factura (Res. 2275 de 2023)** | Escoja el archivo JSON del RIPS y oprima **Revisar el RIPS**. |
-| **ADRES (FURIPS)** | Escoja los archivos y oprima **Validar**. |
+| **RIPS de una factura** | Escoja el archivo JSON del RIPS (puede escoger varios) y oprima **Revisar el RIPS**. |
+| **Números de autorización en los RIPS** | Suba los RIPS, el ZIP de la carpeta o escoja la carpeta completa, y oprima **Buscar y bajar el Excel**. |
+
+**Lo que contesta la revisión del RIPS:**
+- Una de tres cosas: **Sin reparos en lo que se pudo revisar**, **Con advertencias** o
+  **Hay que corregir antes de radicar**.
+- Debajo, lo que encontró:
+  - los errores de estructura: en qué campo, qué pasa y cómo se arregla;
+  - lo que no puede ser: la factura en $ 0, los valores negativos y las fechas futuras;
+  - los reparos de la cuenta, con la plata en riesgo.
+- Y siempre, **qué se revisó y qué no**. Hoy no revisa la tarifa ni el contrato, porque
+  el RIPS no dice a qué entidad se le cobra, ni cruza con el XML de la factura ni con
+  el CUV.
+- La estructura se revisa con las reglas del anexo técnico de la Res. 2275 de 2023. A
+  esa resolución la derogó la Res. 948 del 14 de mayo de 2026, y el motor todavía no
+  tiene los documentos técnicos de la nueva: el resultado lo dice en «No se revisó».
+
+**Lo que conviene saber:**
+- Si escoge el CUV en vez del RIPS, la pantalla se lo dice.
+- Cada revisión queda anotada con su nombre. En las cifras de la Pre-auditoría se
+  cuenta aparte de lo que manda el sistema de facturación.
+- El Excel de autorizaciones dice cuántos RIPS leyó y cuántos archivos no lo eran.
+  Esos van al final de la hoja RESUMEN.
 
 ### 4.4 Contratos y tarifas
 
@@ -1250,13 +1272,25 @@ coordinación, administración y consulta.
 
 **En el menú:** pestaña «ADRES (FURIPS)» de «Validadores» (5 · Facturas nuevas).
 
-**Para qué sirve:** validar los soportes del ADRES y buscar números de autorización.
-**Quién la ve:** todos los roles.
+**Para qué sirve:** validar las reclamaciones del ADRES (FURIPS 1 y 2) contra la
+Circular 022 de 2023 y cruzar cada una con sus soportes.
+**Quién la ve:** gestor, coordinación y administración.
 
-| Parte | Cómo se usa |
-|---|---|
-| **Validar soportes del ADRES (FURIPS 1 y 2)** | Suba los archivos o un ZIP, oprima **Validar** y después **Descargar Excel**. |
-| **Buscar números de autorización RIPS en JSON** | Suba archivos sueltos o un ZIP, o una carpeta completa con sus subcarpetas. Luego oprima **Buscar y descargar Excel**. |
+1. Suba los `FURIPS1*.txt` y `FURIPS2*.txt`, o el ZIP de la carpeta con los soportes
+   adentro (RIPS, CUV, XML de la factura, factura y epicrisis).
+2. Oprima **Validar**. La validación corre por detrás, y la pantalla va diciendo por
+   dónde va: validando, armando el Excel y listo.
+3. Oprima **Bajar el Excel del resultado**. Trae siete hojas: el resumen por factura,
+   los hallazgos con su regla, los campos del FURIPS 1, las líneas del FURIPS 2, el
+   cruce con los soportes, los soportes y la leyenda.
+
+**Lo que conviene saber:**
+- Si los FURIPS están vacíos, la pantalla lo dice: «no traen ninguna reclamación».
+- Si subió un archivo que no sirve (un Excel, por ejemplo), dice cuál no se tuvo en
+  cuenta.
+- Puede pasar a otra pantalla mientras valida. Al volver, el resultado sigue ahí.
+- El motor guarda las últimas validaciones. Si se reinicia, hay que volver a subir
+  los archivos, y la pantalla lo dice.
 
 ### 4.20 Soportes
 

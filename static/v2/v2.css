@@ -825,6 +825,29 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .rf-casilla { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .9rem; cursor: pointer; }
 .rf-casilla input { width: 16px; height: 16px; flex: none; }
 .rf-leyenda { margin: -4px 0 12px; font-size: .84rem; line-height: 1.45; }
+
+/* ── Validadores (11-11-2026): RIPS y ADRES ─────────────────────────── */
+.vd-dos { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .vd-dos { grid-template-columns: 1fr; } }
+.vd-resumen { margin: 14px 0 6px; font-size: .9rem; }
+.vd-bloque { border: 1px solid var(--border); border-radius: var(--r); margin-top: 10px; background: var(--bg-card); }
+.vd-bloque > summary { cursor: pointer; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; list-style: none; }
+.vd-bloque > summary::-webkit-details-marker { display: none; }
+.vd-bloque > summary::before { content: '▸'; color: var(--text3); font-size: .8rem; }
+.vd-bloque[open] > summary::before { content: '▾'; }
+.vd-bloque[open] > summary { border-bottom: 1px solid var(--border); }
+.vd-cuerpo { padding: 10px 12px 12px; }
+.vd-archivo { color: var(--text3); font-size: .76rem; margin-left: auto; word-break: break-all; }
+.vd-h { margin: 12px 0 6px; font-size: .95rem; font-weight: 600; }
+.vd-h:first-child { margin-top: 0; }
+.vd-hallazgos th:nth-child(1) { width: 26%; }
+.vd-hallazgos th:nth-child(2) { width: 44%; }
+.vd-error { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--st-rojo-borde); background: var(--st-rojo-fondo); color: var(--st-rojo); font-size: .9rem; }
+.vd-cuerpo .vd-error { margin-top: 0; }
+.vd-revision { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin-top: 12px; font-size: .86rem; }
+@media (max-width: 800px) { .vd-revision { grid-template-columns: 1fr; } }
+.vd-revision ul { margin: 4px 0 0; padding-left: 18px; color: var(--text2); line-height: 1.4; }
+.vd-revision li + li { margin-top: 3px; }
 #rf-buscar { min-width: 250px; flex: 1 1 250px; max-width: 340px; }
 @media (max-width: 760px) {
   .rf-pasos { grid-template-columns: minmax(0, 1fr); gap: 10px; }

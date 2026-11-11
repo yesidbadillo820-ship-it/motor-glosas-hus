@@ -267,7 +267,7 @@
 
   // ── Consultas al motor ──────────────────────────────────────────────
   // api(ruta, {method, body, blob}). body: un objeto (va como JSON) o un
-  // FormData. Con blob:true devuelve {blob, nombre} (un PDF, un Excel).
+  // FormData. Con blob:true devuelve {blob, nombre, cabecera()} (un PDF, un Excel).
   function api(url, opts) {
     opts = opts || {};
     var cabeceras = {};
@@ -302,7 +302,15 @@
         }
         if (opts.blob) {
           return r.blob().then(function (b) {
-            return { blob: b, nombre: nombreDelArchivo(r) };
+            // `cabecera(nombre)`: lo que el motor diga de la descarga en una
+            // cabecera (cuántos RIPS se leyeron, por ejemplo). '' si no vino.
+            return {
+              blob: b,
+              nombre: nombreDelArchivo(r),
+              cabecera: function (nombre) {
+                return r.headers.get(nombre) || '';
+              },
+            };
           });
         }
         if (r.status === 204) return null;
@@ -794,8 +802,10 @@
     { id: 'preauditoria', g: 'facturas', t: 'Pre-auditoría', ico: 'preauditoria', todos: true, propia: true, href: '/preauditoria' },
     // Antes «Radicar facturas» (RF-10): las facturas nuevas, los servicios.
     { id: 'radicar-facturas', g: 'facturas', t: 'Radicar facturas nuevas', ico: 'enviar', todos: true, sinConsulta: true, propia: true, prueba: true },
-    { id: 'validador', g: 'facturas', t: 'Validador RIPS', ico: 'validador', gestor: true, propia: true, prueba: true },
-    { id: 'validador-adres', g: 'facturas', t: 'Validador ADRES', ico: 'insignia', gestor: true, prueba: true },
+    // 11-11-2026: las dos son de esta página (static/v2/v2-validadores.js) y no
+    // son para el rol de consulta, que no valida archivos (PN-28).
+    { id: 'validador', g: 'facturas', t: 'Validador RIPS', ico: 'validador', gestor: true, sinConsulta: true, propia: true, prueba: true },
+    { id: 'validador-adres', g: 'facturas', t: 'Validador ADRES', ico: 'insignia', gestor: true, sinConsulta: true, propia: true, prueba: true },
     { id: 'consulta-normativa', g: 'consultar', t: 'Normatividad (Res. 2284)', ico: 'normas', todos: true, prueba: true },
     { id: 'contratos', g: 'consultar', t: 'Contratos y tarifas', ico: 'contratos', gestor: true, prueba: true },
     { id: 'malla', g: 'consultar', t: 'Malla contractual', ico: 'malla', gestor: true, prueba: true },

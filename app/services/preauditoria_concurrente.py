@@ -66,6 +66,16 @@ RESERVA_ESCRITURA_S = 0.5
 ESTADOS_QUE_PASAN = (PA_APROBADO, PA_ADVERTENCIA)
 
 
+def es_a_mano(actor: Optional[str]) -> bool:
+    """¿Esa evaluación la pidió una persona y no el sistema de facturación?
+
+    El libro guarda quién preguntó: «his» para la máquina y el correo para la
+    persona. Lo que no trae nada (filas viejas) se cuenta como de la máquina,
+    que es como se contaba.
+    """
+    return "@" in (actor or "")
+
+
 def resumen(db: Session, dias: int = 90) -> dict:
     """Las cifras del tablero de pre-auditoría.
 
@@ -94,24 +104,37 @@ def resumen(db: Session, dias: int = 90) -> dict:
     por filas. El índice `ix_pre_auditoria_estado_creado` cubre el filtro.
     """
     desde = datetime.now(timezone.utc) - timedelta(days=dias)
-    filas = (
+    todas = (
         db.query(
             PreAuditoriaEventoRecord.factura,
             PreAuditoriaEventoRecord.estado,
             PreAuditoriaEventoRecord.valor_en_riesgo,
             PreAuditoriaEventoRecord.creado_en,
+            PreAuditoriaEventoRecord.actor,
         )
         .filter(PreAuditoriaEventoRecord.creado_en >= desde)
         .order_by(PreAuditoriaEventoRecord.id.asc())
         .all()
     )
 
+    # LO REVISADO A MANO VA APARTE (11-11-2026). Una persona que prueba un
+    # RIPS desde Validadores no es el sistema de facturación consultando antes
+    # de timbrar: en la prueba, una factura ficticia bloqueada dejó «riesgo
+    # sin resolver $ 235.000» y, al revisarla otra vez ya corregida, esa plata
+    # pasó a «dinero salvado». Las cifras de gerencia cuentan solo lo que
+    # manda el sistema; lo de las personas se cuenta en `a_mano`.
+    filas = [f for f in todas if not es_a_mano(f[4])]
+    a_mano: dict[str, int] = {}
+    for _factura, estado, _riesgo, _creado, actor in todas:
+        if es_a_mano(actor):
+            a_mano[estado or ""] = a_mano.get(estado or "", 0) + 1
+
     por_estado: dict[str, int] = {}
     # Por factura: el mayor riesgo bloqueado y si después pasó.
     bloqueado: dict[str, float] = {}
     paso_despues: dict[str, bool] = {}
 
-    for factura, estado, riesgo, _creado in filas:
+    for factura, estado, riesgo, _creado, _actor in filas:
         estado = estado or ""
         por_estado[estado] = por_estado.get(estado, 0) + 1
         clave = (factura or "").strip()
@@ -135,6 +158,8 @@ def resumen(db: Session, dias: int = 90) -> dict:
         "riesgo_sin_resolver": sin_resolver,
         # El periodo va en la respuesta: «desde siempre» sería mentira.
         "dias": dias,
+        # Lo que revisaron personas, que no entra en nada de lo de arriba.
+        "a_mano": {"evaluaciones": sum(a_mano.values()), "por_estado": a_mano},
     }
 
 
@@ -225,17 +250,23 @@ async def evaluar(
     actor: str = "his",
     ahora: Optional[datetime] = None,
     omisiones: Optional[list[str]] = None,
+    momento: str = "antes de timbrar",
 ) -> RespuestaPreAuditoria:
     """Evalúa una factura antes de timbrarla y deja constancia.
 
     Las reglas duras corren en el mismo hilo a propósito: son cuentas de
     milisegundos y comparten la sesión de SQLAlchemy, que no es de hilos.
     Lo que sí es asíncrono es el único tramo que espera por la red.
+
+    `momento`: cuándo se corrige lo que salga. La pestaña de Validadores, que
+    revisa facturas ya expedidas, pasa «antes de radicar».
     """
     arranque = time.monotonic()
 
     reglas_arranque = time.monotonic()
-    alertas = correr_reglas_duras(payload, Contexto(db=db, ahora=ahora or datetime.now()))
+    alertas = correr_reglas_duras(
+        payload, Contexto(db=db, ahora=ahora or datetime.now(), momento=momento)
+    )
     duracion_reglas_ms = int((time.monotonic() - reglas_arranque) * 1000)
 
     restante = PRESUPUESTO_TOTAL_S - (time.monotonic() - arranque) - RESERVA_ESCRITURA_S

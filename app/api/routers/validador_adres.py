@@ -41,14 +41,15 @@ logger = logging.getLogger("motor_glosas")
 router = APIRouter(prefix="/validador-adres", tags=["Validador ADRES"])
 
 
-def _guardar(archivo: UploadFile, destino: Path) -> Path:
+def _guardar(archivo: UploadFile, destino: Path, con_carpetas: bool = False) -> Path:
     """Escribe la subida en disco respetando el tope de tamaño.
 
-    El nombre lo pone el cliente: se usa SOLO el último tramo para que un
-    "../../algo" no escriba fuera de la carpeta del trabajo.
+    El nombre lo pone el cliente: dónde queda lo decide
+    `vas.ruta_para_guardar`, que no deja salir de la carpeta del trabajo ni
+    pisar otro archivo con el mismo nombre.
     """
-    nombre = Path(archivo.filename or "archivo").name
-    ruta = destino / nombre
+    ruta = vas.ruta_para_guardar(destino, archivo.filename or "archivo", con_carpetas)
+    nombre = ruta.name
     limite = vas.MAX_MB_ARCHIVO * 1024 * 1024
     escrito = 0
     with open(ruta, "wb") as fh:
@@ -79,22 +80,32 @@ async def validar_soportes(
     if not archivos:
         raise HTTPException(400, "No se subió ningún archivo.")
 
-    trabajo_id, carpeta = vas.crear_trabajo()
+    trabajo_id, carpeta = vas.crear_trabajo(quien=current_user.email or "")
     guardados = 0
-    for archivo in archivos:
-        if not vas.extension_permitida(archivo.filename or ""):
-            continue
-        ruta = _guardar(archivo, carpeta)
-        if ruta.suffix.lower() == ".zip":
-            try:
-                guardados += vas.extraer_zip_seguro(ruta, carpeta)
-            except Exception as e:
-                raise HTTPException(400, f"El ZIP «{ruta.name}» no se pudo abrir: {e}") from e
-        else:
-            guardados += 1
+    descartados: list[str] = []
+    try:
+        for archivo in archivos:
+            if not vas.extension_permitida(archivo.filename or ""):
+                descartados.append(Path(archivo.filename or "archivo").name)
+                continue
+            ruta = _guardar(archivo, carpeta)
+            if ruta.suffix.lower() == ".zip":
+                try:
+                    guardados += vas.extraer_zip_seguro(ruta, carpeta)
+                except Exception as e:
+                    raise HTTPException(400, f"El ZIP «{ruta.name}» no se pudo abrir: {e}") from e
+            else:
+                guardados += 1
+    except HTTPException:
+        # Un archivo que pasa del tope o un ZIP dañado: el trabajo no arranca,
+        # así que su carpeta —con lo que ya se había guardado— no se queda.
+        shutil.rmtree(carpeta, ignore_errors=True)
+        vas.descartar_trabajo(trabajo_id)
+        raise
 
     if not guardados:
         shutil.rmtree(carpeta, ignore_errors=True)
+        vas.descartar_trabajo(trabajo_id)
         raise HTTPException(
             400,
             "Ninguno de los archivos sirve para validar. Se aceptan "
@@ -106,7 +117,12 @@ async def validar_soportes(
         f"con {guardados} archivo(s)"
     )
     tareas.add_task(vas.correr_validacion, trabajo_id, carpeta)
-    return {"trabajo_id": trabajo_id, "archivos": guardados, "estado": "EN_COLA"}
+    return {
+        "trabajo_id": trabajo_id,
+        "archivos": guardados,
+        "estado": "EN_COLA",
+        "descartados": descartados[:50],
+    }
 
 
 @router.get("/estado/{trabajo_id}", response_model=ValidacionAdresEstadoOut)
@@ -117,7 +133,7 @@ def estado_validacion(
     """Cómo va el trabajo. El navegador consulta cada pocos segundos."""
     tr = vas.estado(trabajo_id)
     if not tr:
-        raise HTTPException(404, "Esa validación ya no está disponible.")
+        raise HTTPException(404, vas.MENSAJE_YA_NO_ESTA)
     return {
         "estado": tr["estado"],
         "mensaje": tr["mensaje"],
@@ -135,12 +151,15 @@ def descargar_informe(
     """Descarga el informe de la validación en Excel."""
     tr = vas.estado(trabajo_id)
     if not tr:
-        raise HTTPException(404, "Esa validación ya no está disponible.")
+        raise HTTPException(404, vas.MENSAJE_YA_NO_ESTA)
     if tr["estado"] != "LISTO":
         raise HTTPException(409, f"La validación todavía no termina ({tr['estado']}).")
     salida = vas.generar_informe(trabajo_id)
     if not salida:
-        raise HTTPException(500, "El informe no se pudo generar.")
+        raise HTTPException(
+            409,
+            "El Excel de esa validación no está. Vuelva a subir los archivos y valide otra vez.",
+        )
     fecha = datetime.now().strftime("%Y%m%d")
     return FileResponse(
         salida,
@@ -156,42 +175,52 @@ async def buscar_autorizaciones(
 ):
     """Busca los números de autorización en los RIPS JSON y devuelve el Excel.
 
-    Acepta los JSON sueltos o el ZIP de la carpeta de facturación completa —
-    el buscador recorre todas las subcarpetas que vengan adentro.
+    Acepta los JSON sueltos, el ZIP de la carpeta de facturación o una carpeta
+    completa: si el nombre de cada archivo trae sus carpetas, se conservan, y
+    el buscador recorre todas las subcarpetas.
 
     A diferencia de la validación FURIPS, esto es rápido: se responde con el
     archivo en la misma petición, sin trabajo en segundo plano.
+
+    Si nada de lo subido es un RIPS, responde 400 diciendo qué era cada cosa.
+    Las cabeceras `X-Rips-Leidos` y `X-Rips-No-Leidos` dicen cuántos se leyeron
+    y cuántos no, para que la pantalla lo cuente.
     """
     if not archivos:
         raise HTTPException(400, "No se subió ningún archivo.")
 
-    from tools.autorizaciones_rips import procesar
-
     carpeta = Path(tempfile.mkdtemp(prefix="autoriz_rips_"))
+    # Lo subido va en su subcarpeta; el Excel, al lado. Así el buscador no se
+    # encuentra con su propio informe ni la ruta relativa lleva tramos de más.
+    subido = carpeta / "subido"
+    subido.mkdir()
     try:
         entradas = 0
         for archivo in archivos:
             nombre = Path(archivo.filename or "archivo").name
             if Path(nombre).suffix.lower() not in {".json", ".zip"}:
                 continue
-            ruta = _guardar(archivo, carpeta)
+            ruta = _guardar(archivo, subido, con_carpetas=True)
             entradas += 1
             if ruta.suffix.lower() == ".zip":
-                vas.extraer_zip_seguro(ruta, carpeta)
+                try:
+                    vas.extraer_zip_seguro(ruta, ruta.parent)
+                except Exception as e:
+                    raise HTTPException(400, f"El ZIP «{ruta.name}» no se pudo abrir: {e}") from e
                 ruta.unlink(missing_ok=True)
 
         if not entradas:
             raise HTTPException(400, "Suba los RIPS en .json o el .zip de la carpeta.")
 
         salida = carpeta / "INFORME_AUTORIZACIONES_RIPS.xlsx"
-        procesar([str(carpeta)], str(salida), log=lambda *_a, **_k: None)
-        if not salida.exists():
-            raise HTTPException(
-                400, "No se encontró ningún RIPS en JSON dentro de lo que se subió."
-            )
+        try:
+            hecho = vas.informe_de_autorizaciones(subido, salida)
+        except vas.SinRips as e:
+            raise HTTPException(400, str(e)) from e
         logger.info(
             f"[AUTORIZACIONES-RIPS] informe generado por {current_user.email} "
-            f"desde {entradas} entrada(s)"
+            f"desde {entradas} entrada(s): {hecho['leidos']} RIPS leídos, "
+            f"{len(hecho['no_leidos'])} no"
         )
         fecha = datetime.now().strftime("%Y%m%d")
         # La carpeta temporal se borra DESPUÉS de enviar el archivo (tarea de
@@ -202,6 +231,10 @@ async def buscar_autorizaciones(
             salida,
             filename=f"INFORME_AUTORIZACIONES_RIPS_{fecha}.xlsx",
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "X-Rips-Leidos": str(hecho["leidos"]),
+                "X-Rips-No-Leidos": str(len(hecho["no_leidos"])),
+            },
             background=BackgroundTask(shutil.rmtree, carpeta, ignore_errors=True),
         )
     except HTTPException:

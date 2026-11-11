@@ -3786,6 +3786,41 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     cómo se escoge el caso del mes. Está en P-181.
   *(10-11-2026 · chat de ese día · `app/services/inicio_del_mes.py`,
   `static/v2/v2-inicio.js`)*
+- **PN-28 · «Validadores» no es para el rol de consulta, y cada herramienta
+  va una sola vez.** En la prueba y error de ese botón (11-11-2026) salieron
+  diez cosas que no cuadraban, cada una con su arreglo, y cinco preguntas
+  aparte. Dos de ellas: «¿El usuario de solo consulta sigue viendo
+  Validadores? Propongo quitársela del menú, como en Radicar facturas nuevas»
+  y «¿Reordeno las dos pestañas? Propongo dejar en «RIPS» la revisión y las
+  autorizaciones, y en «ADRES» su validador, una sola vez». Yesid,
+  11-11-2026: «dale, arregle los diez y siga con Consultar». → *Sin
+  preguntar:*
+  - **el rol de consulta no tiene «Validadores» en el menú.** Si llega por la
+    dirección, la pantalla le dice que es de trabajo, sin botones. Tampoco
+    anota en el libro de la pre-auditoría;
+  - **en «RIPS» van la revisión del RIPS y el buscador de autorizaciones; en
+    «ADRES (FURIPS)», el validador del ADRES.** Las dos son pantallas de la
+    página nueva.
+  - **Cambia PN-26 solo en esto:** consulta queda con 28 pantallas (tenía 30
+    desde RF-14).
+  - **Lo propuso Claude** (va con los diez arreglos; falta que lo confirme):
+    - **el veredicto del RIPS dice lo que es:** «Sin reparos en lo que se pudo
+      revisar», «Con advertencias» o «Hay que corregir antes de radicar», y
+      siempre qué se revisó y qué no. Ya no dice «Se puede radicar»;
+    - **la estructura del RIPS se revisa** con el validador que ya existía
+      (`tools/validar_json_rips.py`). Con el RIPS real HUS558039 no encuentra
+      nada, que es lo que debe pasar con un RIPS ya validado;
+    - **la factura en $ 0 y el valor negativo se avisan;** la fecha futura y
+      el servicio anterior al nacimiento del paciente son error;
+    - **los servicios repetidos se cuentan por paciente;**
+    - **lo que revisa una persona se cuenta aparte** de lo que manda el
+      sistema de facturación, en el tablero y en la página de Pre-auditoría;
+    - **el Excel del ADRES se arma al terminar la validación,** no al bajarlo,
+      y el motor conserva la última validación de cada persona;
+    - **el FURIPS vacío es un error,** y las autorizaciones no bajan informe
+      si nada de lo subido es un RIPS.
+  *(11-11-2026 · chat de ese día · `app/services/validador_rips.py`,
+  `app/services/validador_adres_service.py`, `static/v2/v2-validadores.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6151,6 +6186,37 @@ Claude; nada está aprobado.
   muestran todo el hospital. *Lo propuso Claude:* ponerle «Las mías / Todas»,
   como en la bandeja. *Mientras tanto:* todo el hospital, como hoy.
   *(10-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-187 · Validadores: lo que falta de la pestaña «RIPS» y la marca «En
+  prueba».** Salió en la prueba en vivo del 11-11
+  (`bitacora/2026-11-11_0917_prueba-y-error-de-validadores.md`). (En la nota
+  de la evaluación se llamó P-185: ese número lo tomó el mismo día otro chat,
+  para el párrafo de tarifa sin el RIPS.) Eran cinco
+  preguntas. Tres quedaron resueltas ese mismo día con los diez arreglos
+  (PN-28): la del rol de consulta, la de las pestañas y la de contar aparte lo
+  revisado a mano. Quedan tres, y las tres *las propuso Claude*:
+  1. **¿La pestaña «RIPS» cruza también con el XML de la factura y con el
+     CUV, y deja escoger la entidad?** Con eso revisaría además que el RIPS y
+     la factura digan lo mismo, la tarifa y el contrato. La revisión de
+     estructura sí se sumó (PN-28). Esto otro no se hizo porque en el
+     repositorio no hay un XML ni un CUV reales del hospital con los cuales
+     comprobar que no dé falsas alarmas. *Mientras tanto:* cada resultado
+     dice que esas tres cosas no se revisaron.
+  2. **¿Se le quita «En prueba» a Validadores?** La bitácora del 18-08-2026
+     anota que Yesid probó el validador del ADRES con tres facturas reales.
+     Pero las dos pantallas cambiaron el 11-11. *Mientras tanto:* la marca se
+     queda, hasta que las pruebe en el PC con un caso real.
+  3. **¿La Res. 948 de 2026 cambió la estructura del RIPS?** La pantalla
+     titulaba «RIPS de una factura (Res. 2275 de 2023)». El motor tiene
+     verificado desde el 24-08-2026 que a la 2275 la derogó la Res. 948 del
+     14-05-2026 (`app/services/normativa_completa.py`). Las tablas del
+     validador salieron de los anexos de la 2275, y el motor no tiene los
+     documentos técnicos de la 948 para compararlas. Lo único que se sabe:
+     el RIPS real HUS558039, del 24-08-2026, pasa sin errores. Si Yesid sube
+     esos documentos, se comparan. *Mientras tanto:* el título ya no nombra
+     una resolución, y cada resultado dice en «No se revisó» que no se
+     comparó con la 948.
+
+  *(11-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

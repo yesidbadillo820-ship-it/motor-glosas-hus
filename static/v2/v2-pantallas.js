@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════
    /v2 — LAS DEMÁS PANTALLAS (29-10-2026, etapa 4 del plan)
 
-   Radicación y plazos, Pre-auditoría y RIPS, Validador RIPS e Informes, con
+   Radicación y plazos, Pre-auditoría y RIPS e Informes (el Validador RIPS
+   pasó a v2-validadores.js el 11-11-2026), con
    el aspecto de las maquetas y con las rutas del motor: no hay lógica de
    negocio aquí. Informes tiene su ruta propia desde el 29-10-2026
    (GET /informes/gestion, app/services/informe_gestion.py). Lo que estas pantallas no hacen todavía (auditar una
@@ -517,138 +518,8 @@
   }
 
   // ════════ Validador RIPS ════════════════════════════════════════════
-  function validador(cont) {
-    cont.innerHTML =
-      V2.cabeza(
-        'Validador RIPS',
-        'Revise un RIPS antes de radicar, con las reglas del motor, y valide las reclamaciones del ADRES (FURIPS).'
-      ) +
-      '<div class="v2-cal-lado">' +
-      '<section class="v2-panel"><div class="v2-panel-cabeza"><h2>RIPS de una factura (Res. 2275 de 2023)</h2></div><div class="v2-panel-cuerpo">' +
-      '<p class="v2-sub">Escoja el JSON del RIPS. El motor lo revisa con sus reglas y dice si se puede radicar, con advertencias o bloqueado, y por qué. ' +
-      'Queda anotado en el libro de la pre-auditoría. Un RIPS no trae notas clínicas, así que no se llama a la IA.</p>' +
-      '<label class="v2-campo">Archivo JSON del RIPS<input type="file" id="vr-archivo" accept=".json,application/json"/></label>' +
-      '<div class="v2-ventana-pie" style="justify-content:flex-start"><button type="button" class="btn-primary" id="vr-revisar">Revisar el RIPS</button></div>' +
-      '<div id="vr-resultado"></div></div></section>' +
-      '<section class="v2-panel"><div class="v2-panel-cabeza"><h2>ADRES (FURIPS)</h2></div><div class="v2-panel-cuerpo">' +
-      '<p class="v2-sub">Suba los archivos de la reclamación (.txt, .zip, .json, .xml o .pdf). La validación corre por detrás; al terminar se baja el Excel con el resultado.</p>' +
-      '<label class="v2-campo">Archivos<input type="file" id="va-archivos" multiple accept=".txt,.zip,.json,.xml,.pdf"/></label>' +
-      '<div class="v2-ventana-pie" style="justify-content:flex-start"><button type="button" class="btn-primary" id="va-validar">Validar</button></div>' +
-      '<div id="va-estado"></div></div></section></div>';
-
-    cont.querySelector('#vr-revisar').onclick = function () {
-      var boton = this;
-      var archivo = cont.querySelector('#vr-archivo').files[0];
-      var caja = cont.querySelector('#vr-resultado');
-      if (!archivo) {
-        V2.aviso('Escoja primero el JSON del RIPS.', 'error');
-        return;
-      }
-      if (archivo.size > 30 * 1024 * 1024) {
-        V2.aviso('El archivo pasa de 30 MB: no parece un RIPS de una factura.', 'error');
-        return;
-      }
-      caja.innerHTML = V2.cargando('Leyendo el RIPS…');
-      archivo.text().then(function (texto) {
-        var datos;
-        try {
-          datos = JSON.parse(texto.replace(/^﻿/, ''));
-        } catch (e) {
-          V2.error(caja, new V2.ErrorV2('El archivo no es un JSON válido.'));
-          return;
-        }
-        boton.disabled = true;
-        caja.innerHTML = V2.cargando('El motor está revisando el RIPS…');
-        api('/pre-auditoria/evaluar', { method: 'POST', body: datos })
-          .then(function (r) {
-            pintarRevision(caja, r);
-          })
-          .catch(function (e) {
-            V2.error(caja, e);
-          })
-          .then(function () {
-            boton.disabled = false;
-          });
-      });
-    };
-
-    var sondeo = null;
-    cont.querySelector('#va-validar').onclick = function () {
-      var boton = this;
-      var archivos = cont.querySelector('#va-archivos').files;
-      var caja = cont.querySelector('#va-estado');
-      if (!archivos.length) {
-        V2.aviso('Escoja primero los archivos.', 'error');
-        return;
-      }
-      var fd = new FormData();
-      for (var i = 0; i < archivos.length; i++) fd.append('archivos', archivos[i]);
-      boton.disabled = true;
-      caja.innerHTML = V2.cargando('Subiendo los archivos…');
-      api('/validador-adres/validar', { method: 'POST', body: fd })
-        .then(function (r) {
-          var id = r.trabajo_id;
-          function mirar() {
-            api('/validador-adres/estado/' + id)
-              .then(function (e) {
-                if (e.estado === 'LISTO') {
-                  boton.disabled = false;
-                  caja.innerHTML =
-                    '<p>' + V2.etiqueta('Listo', 'verde') + ' ' + esc(e.mensaje || '') + ' · ' + V2.num(e.facturas) + ' facturas.</p>' +
-                    '<button type="button" class="btn-primary" id="va-bajar">Bajar el Excel del resultado</button>';
-                  caja.querySelector('#va-bajar').onclick = function () {
-                    bajar(this, api('/validador-adres/excel/' + id, { blob: true }), 'VALIDACION_ADRES.xlsx');
-                  };
-                  return;
-                }
-                if (e.estado === 'ERROR') {
-                  boton.disabled = false;
-                  V2.error(caja, new V2.ErrorV2(e.mensaje || 'La validación falló.'));
-                  return;
-                }
-                caja.innerHTML = V2.cargando((e.mensaje || 'Validando…') + (e.total ? ' (' + (e.progreso || 0) + ' de ' + e.total + ')' : ''));
-                sondeo = setTimeout(mirar, 3000);
-              })
-              .catch(function (ex) {
-                boton.disabled = false;
-                V2.error(caja, ex);
-              });
-          }
-          mirar();
-        })
-        .catch(function (e) {
-          boton.disabled = false;
-          V2.error(caja, e);
-        });
-    };
-    // Mientras corre, la recarga por versión nueva espera (MP-14).
-    if (window.SDS_VERSION) {
-      SDS_VERSION.corriendo(function () {
-        return document.querySelector('#va-estado .v2-estado-cargando') ? 'la validación del ADRES' : '';
-      });
-    }
-    window.addEventListener('hashchange', function parar() {
-      clearTimeout(sondeo);
-      window.removeEventListener('hashchange', parar);
-    });
-  }
-
-  function pintarRevision(caja, r) {
-    var tono = { APROBADO: 'verde', ADVERTENCIA: 'ambar', BLOQUEO: 'rojo' }[r.status] || 'gris';
-    var nombre = { APROBADO: 'Se puede radicar', ADVERTENCIA: 'Con advertencias', BLOQUEO: 'Bloqueado: corregir antes de radicar' }[r.status] || r.status;
-    caja.innerHTML =
-      '<div class="v2-veredicto" style="margin-top:12px">' + V2.etiqueta(nombre, tono) +
-      ' <span class="v2-tenue">Factura ' + esc(r.factura || '—') + ' · ' + esc(r.eps || '') + ' · ' + V2.cop(r.valor_factura) + '</span></div>' +
-      (r.valor_en_riesgo ? '<p>Valor en riesgo: <b>' + V2.cop(r.valor_en_riesgo) + '</b></p>' : '') +
-      ((r.alertas || []).length
-        ? '<div class="tbl-wrap" style="margin-top:8px"><table class="v2-tabla"><thead><tr><th>Código</th><th>Qué pasa</th><th>Severidad</th><th class="v2-num">En riesgo</th></tr></thead><tbody>' +
-          r.alertas.map(function (a) {
-            return '<tr><td>' + esc(a.codigo_glosa || '') + '</td><td><b>' + esc(a.titulo || '') + '</b><div class="v2-tenue">' + esc(a.detalle || '') + '</div></td><td>' +
-              V2.etiqueta(a.severidad || '', a.severidad === 'BLOQUEO' || a.severidad === 'ALTA' ? 'rojo' : 'ambar') + '</td><td class="v2-num">' + V2.cop(a.valor_en_riesgo) + '</td></tr>';
-          }).join('') + '</tbody></table></div>'
-        : '<p class="v2-tenue">Sin alertas.</p>') +
-      ((r.omisiones || []).length ? '<p class="v2-tenue">No se revisó: ' + r.omisiones.map(esc).join('; ') + '</p>' : '');
-  }
+  // 11-11-2026: las pestañas «RIPS» y «ADRES (FURIPS)» de Validadores viven
+  // en static/v2/v2-validadores.js (los diez arreglos de la prueba y error).
 
   // ════════ Informes ══════════════════════════════════════════════════
   // 29-10-2026: con la forma de su maqueta de Stitch. Las cifras salen de
@@ -1266,6 +1137,5 @@
   }
 
   V2.pantalla('plazos', { titulo: 'Radicación y plazos', mostrar: plazos });
-  V2.pantalla('validador', { titulo: 'Validador RIPS', mostrar: validador });
   V2.pantalla('informes', { titulo: 'Informes', mostrar: informes });
 })();

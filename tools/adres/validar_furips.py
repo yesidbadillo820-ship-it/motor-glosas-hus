@@ -2767,14 +2767,24 @@ def cruzar_soportes(res: ResultadoFactura) -> None:
 # Informe Excel
 # ─────────────────────────────────────────────────────────────────────────────
 def generar_excel(
-    resultados: list[ResultadoFactura], obs_archivos: list[str], salida: Path
+    resultados: list[ResultadoFactura],
+    obs_archivos: list[str],
+    salida: Path,
+    relativo_a: Path | None = None,
 ) -> Path:
     """Escribe el informe y devuelve la ruta donde DE VERDAD quedó guardado.
 
     Si no se puede guardar en `salida` (archivo abierto en Excel, sin permiso,
     una carpeta en vez de un archivo), queda en la carpeta de respaldo: el
     trabajo de la corrida nunca se pierde por eso (ver `_guardar_con_respaldo`).
+
+    `relativo_a`: con esa carpeta, la columna CARPETA de la hoja SOPORTES sale
+    relativa a ella. La usa el validador de la página, que trabaja en una
+    carpeta temporal del motor: esa ruta al auditor no le dice nada. Sin el
+    parámetro (el bot de doble clic) sale la ruta completa, como siempre.
     """
+    from copy import copy
+
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
@@ -2809,8 +2819,40 @@ def generar_excel(
         ws.row_dimensions[1].height = 30
         return ws
 
+    # 11-11-2026 (prueba y error de Validadores, punto 4). El informe se
+    # demoraba mucho más de lo que crecía: 100 reclamaciones, 19 s; 400, 3 min
+    # 35 s; 2.000 no terminaron en 16 minutos. Dos causas, medidas con el
+    # perfilador:
+    #   · `ws.max_row` antes de cada renglón: openpyxl recorre TODAS las celdas
+    #     de la hoja para contestarlo, así que cada renglón nuevo costaba más
+    #     que el anterior. Ahora se lleva la cuenta (`_renglon`).
+    #   · el formato se armaba celda por celda (un Font y un Alignment nuevos
+    #     en cada una). Ahora la primera celda de cada combinación se viste
+    #     como siempre y las demás copian su formato (`_vestir`).
+    # El libro sale IGUAL, celda por celda: valores, colores, bordes, números.
+    _renglon: dict[str, int] = {}
+    _formatos: dict[tuple, object] = {}
+
+    def _vestir(cel, moneda, estado):
+        clave = (moneda, estado)
+        hecho = _formatos.get(clave)
+        if hecho is not None:
+            cel._style = copy(hecho)
+            return
+        cel.border = BORDE
+        cel.alignment = Alignment(vertical="top", wrap_text=True)
+        cel.font = Font(size=10)
+        if moneda:
+            cel.number_format = "#,##0"
+            cel.alignment = Alignment(vertical="top", horizontal="right")
+        if estado is not None:
+            cel.fill, cel.font = FILLS[estado], FONTS[estado]
+        _formatos[clave] = copy(cel._style)
+
     def fila(ws, valores, col_estado=None, estado=None, cols_moneda=()):
-        r = ws.max_row + 1
+        r = _renglon.get(ws.title, 1) + 1
+        _renglon[ws.title] = r
+        con_estado = col_estado if (col_estado and estado in FILLS) else None
         for j, v in enumerate(valores, 1):
             if isinstance(v, str):
                 # openpyxl rechaza caracteres de control (TXT truncados/binarios)
@@ -2822,14 +2864,14 @@ def generar_excel(
                 if v[:1] in ("=", "+", "-", "@"):
                     v = "'" + v
             cel = ws.cell(row=r, column=j, value=v)
-            cel.border = BORDE
-            cel.alignment = Alignment(vertical="top", wrap_text=True)
-            cel.font = Font(size=10)
-            if j in cols_moneda and isinstance(v, (int, float)):
-                cel.number_format = "#,##0"
-                cel.alignment = Alignment(vertical="top", horizontal="right")
-        if col_estado and estado in FILLS:
-            cel = ws.cell(row=r, column=col_estado)
+            _vestir(
+                cel,
+                j in cols_moneda and isinstance(v, (int, float)),
+                estado if j == con_estado else None,
+            )
+        if con_estado and con_estado > len(valores):
+            # La columna del estado queda más allá de los valores: solo color.
+            cel = ws.cell(row=r, column=con_estado)
             cel.fill, cel.font = FILLS[estado], FONTS[estado]
 
     # ── RESUMEN ──────────────────────────────────────────────────────────────
@@ -3130,7 +3172,7 @@ def generar_excel(
                 ws,
                 [
                     res.factura,
-                    str(res.carpeta or ""),
+                    _carpeta_para_mostrar(res.carpeta, relativo_a),
                     s["archivo"],
                     s["tipo"],
                     round(s["bytes"] / 1024, 1),
@@ -3213,6 +3255,25 @@ def generar_excel(
         fila(ws, [sec, exp])
 
     return _guardar_con_respaldo(wb, salida)
+
+
+def _carpeta_para_mostrar(carpeta: Path | None, relativo_a: Path | None) -> str:
+    """La carpeta de los soportes, como la reconoce el auditor.
+
+    Sin `relativo_a`, la ruta completa (el bot de doble clic trabaja sobre las
+    carpetas de verdad). Con él, la parte que el auditor subió: «ADRES/HUS123»
+    y no «C:\\Users\\…\\Temp\\validador_adres_web\\a1b2c3\\ADRES\\HUS123».
+    """
+    if not carpeta:
+        return ""
+    if relativo_a is None:
+        return str(carpeta)
+    try:
+        relativa = Path(carpeta).resolve().relative_to(Path(relativo_a).resolve())
+    except (ValueError, OSError):
+        return Path(carpeta).name
+    texto = relativa.as_posix()
+    return "(lo que subió)" if texto in ("", ".") else texto
 
 
 # ─────────────────────────────────────────────────────────────────────────────
