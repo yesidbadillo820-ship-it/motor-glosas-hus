@@ -121,6 +121,28 @@ mentira que primero «piensa» y después escribe.
 **No probado:** contra la IA de verdad todavía no (mandamiento 12). Lo dice la
 próxima tanda en el PC, sobre todo lo de Claude.
 
+#### El gate del #1120 salió ROJO, y ya estaba fusionado; el #1121 lo dejó VERDE
+
+El #1120 se abrió mientras la verificación completa seguía corriendo, y Yesid lo
+fusionó a los 3 minutos. La verificación terminó después y dio ROJO: 25.811
+pruebas buenas y 2 malas.
+- Las dos malas eran de `tests/test_services/test_optimizaciones_tokens.py`. Su
+  Claude de mentira contesta sin decir el tipo del bloque, y la función nueva
+  solo leía los bloques marcados como texto.
+- El motor del PC no estuvo dañado: la API de verdad siempre manda el tipo. Lo
+  rojo eran las pruebas.
+- El #1121 lo arregló: un bloque que no dice su tipo, pero trae texto, también se
+  lee. Su verificación dio VERDE: 25.823 pruebas buenas y 0 malas (`f1b6f022`,
+  que es idéntico a lo que quedó en `motor-glosas`).
+
+**Por qué se escapó.** Antes de abrir el PR se corrieron las pruebas «vecinas»,
+pero la lista de archivos que prueban la llamada a Claude se recortó a los
+primeros 8, y el que falló era el noveno.
+
+**La regla desde hoy:** el PR se abre cuando la verificación completa ya dijo
+VERDE, no antes. Yesid fusiona en minutos (pasó en el #1116, el #1120 y el
+#1121), así que avisar «no fusione todavía» no alcanza.
+
 #### PENDIENTE
 
 - Que se fusione el PR y Yesid corra las tandas 2 a 5 con el código nuevo. Al
