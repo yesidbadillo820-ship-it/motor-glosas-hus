@@ -86,6 +86,69 @@ Revisó 31.707 carpetas y no copió nada.
   trae cada copia: eso está en `PLAN E INVENTARIO.txt`, que viene en el ZIP. El
   programa no saca de Z: lo que ya copió, así que primero se mira.
 
+**El ZIP del piloto (11-11, 15:00).** Yesid subió `PARA SUBIR AL CHAT.zip`, con el
+plan y los once controles del año. Lo que mostró:
+- **Las dos copias de los cinco del 03-11.** Una está en
+  `Documents\RESPUESTAS GLOSAS 03-11-2026 - VERSION ANTERIOR 162814` (trae los
+  Word, los Excel «RESPUESTAS PARA DGH» y los MASIVO) y la otra en
+  `Documents\RESPUESTAS GLOSAS 03-11-2026`, que es la final: los trámites con
+  nombre corto en SOPORTES, el de UIS, y los Word en «TRABAJO (no va a Z)». La
+  propuesta del programa era la final.
+- **Cinco ya tienen carpeta en Z:.** En noviembre están GI-33-5663 (CLINICA
+  CHICAMOCHA), GI-33-5664 y GR-33-2275 (SANITAS), GI-33-5665 (FAMISANAR) y
+  GR-33-2276 (UIS), cada una dentro de «RESPUESTA GLOSA INICIAL» o «RESPUESTA
+  GLOSA RATIFICADA». El plan solo lista carpetas: no dice si adentro tienen
+  los archivos. Faltan en Z: el GI-33-5678 y el GI-33-5679.
+- **GI-33-5678 (FAMISANAR).** Su carpeta trae el Word, el PDF y cinco trámites.
+  El Word dice «[Nombre de quien firma] [Cargo]». El PDF es de tres minutos
+  después y desde el chat no se puede leer.
+- **GI-33-5679 (MUTUAL).** No tiene carpeta. En Descargas están el Word y el
+  PDF del 06-11; el Word tiene cuatro datos entre corchetes. En
+  `Documents\MUTUAL SER 06-11-2026\EVIDENCIA` solo la 572544 tiene el PDF de
+  cierre.
+- En el PC no hay ningún otro consecutivo del 33 con fecha de noviembre.
+
+**El control: las 49 facturas están en octubre.** Se buscaron en los once
+controles. Están en `10 OCTUBRE.xlsx`, incluidas las que se le entregaron el
+03-11; en `11 NOVIEMBRE.xlsx` no está ninguna.
+- Los valores suman lo mismo que la bitácora, consecutivo por consecutivo y en
+  total: 49 facturas, $128.721.554,98.
+- Se le entregaron `10 OCTUBRE_GI.xlsx` (la copia, con 46 celdas llenas) y
+  `10 OCTUBRE_GI_CONTROL.xlsx` (el LEAME, los renglones por consecutivo y la
+  lista celda por celda). La copia se comparó con el original: de 77.068
+  celdas cambian esas 46 y ninguna otra.
+
+| Consecutivo | Hoja y columna | Filas | A nombre de |
+|---|---|---|---|
+| GI-33-5663-2026 | INICIAL, T | 1487 a 1516 | Yesid Pérez |
+| GI-33-5664-2026 | INICIAL, T | 1077 | Yesid Pérez |
+| GI-33-5665-2026 | INICIAL, T | 1076, 1081 a 1083 | Yesid Pérez |
+| GI-33-5678-2026 | INICIAL, T | 1087 a 1091 | Karen Ortiz |
+| GI-33-5679-2026 | INICIAL, T | 1078, 1079 y 1085 | Karen Ortiz |
+| GR-33-2275-2026 | RATIFICADA, L | 82 y 83 | Yesid Pérez |
+| GR-33-2276-2026 | RATIFICADA, L | 84 | Yesid Pérez |
+
+- **No se tocaron** tres de MUTUAL (572027, 572544 y 572525, filas 945, 946 y
+  951): ya traen `GI-19-5650-2026`, del 28-10 por PLATAFORMA.
+- **Once están a nombre de Karen Ortiz** (las de FAMISANAR del 5678 y las de
+  MUTUAL). Se llenaron las ocho vacías porque el consecutivo es de Yesid. Si
+  van o no lo decide él (P-190).
+- No se puso fecha ni medio de notificación: no hay comprobante de los envíos.
+- El control de Z: es un libro compartido, con vistas de varios usuarios. No
+  se reemplaza: él pasa las celdas.
+
+**La versión 3 del programa** (`dejar_gi_noviembre_v3.py`). Cambió por lo que
+mostró el plan:
+- si la carpeta ya está en Z: y lo que tiene no es igual a la copia del PC, no
+  le agrega nada (antes agregaba lo que faltara, y podía mezclar dos
+  versiones). Con `--completar` sí agrega, sin reemplazar;
+- si el Word del oficio tiene datos entre corchetes, ese consecutivo no se
+  copia hasta que él lo ordene con `--con-corchetes`;
+- se probó además con el caso real: los nombres de carpetas y archivos del plan
+  de su PC, con Z: en cuatro estados (con la versión final, con la final y un
+  archivo más, con las carpetas vacías y con la versión anterior). En ninguno
+  se cambia algo que ya estuviera en Z:.
+
 **Para la segunda parte** quedó listo, en el chat, el llenador del control. Se
 probó sobre el `11_NOVIEMBRE.xlsx` real con un mapa de prueba: de 30.228 celdas
 cambian solo las pedidas. Sigue DS-21: no toca el original, deja `_GI.xlsx` y
@@ -94,18 +157,18 @@ ni medio de notificación sin evidencia (G-48).
 
 #### PENDIENTE
 
-- Que Yesid suba `PARA SUBIR AL CHAT.zip` (el piloto ya corrió). Con eso se
-  confirma cuál copia va de los cinco del 03-11 y se sabe en
-  cuál control están las 49 facturas y se saca la lista de las 30 de Chicamocha
-  (de los nombres de SOPORTES).
-- Llenar el control con el consecutivo, solo en esas facturas, y devolverle la
-  copia con su control celda por celda. El control de Z: lo comparten los demás
-  gestores: no se reemplaza; él pasa las celdas.
-- La fecha y el medio de notificación de cada consecutivo: solo con el
-  comprobante del envío.
-- El GI-33-5679 de MUTUAL: saber si ya se terminó y se envió.
-- El GI-33-5678 de FAMISANAR: en su carpeta está el Word sin quien firma. Yesid
-  dice si el que envió fue otro archivo, para dejarlo ahí antes de copiar.
+- Que Yesid corra la versión 3 con `--copiar --la-mas-nueva`. Con eso se sabe
+  si las cinco carpetas que ya están en Z: tienen todo, y se completan si
+  están vacías.
+- El GI-33-5678: mirar el PDF. Si está completo, copiar con
+  `--con-corchetes`; si no, cambiar primero el oficio por el que se envió.
+- El GI-33-5679 de MUTUAL: sigue en borrador y sin carpeta. Cuando esté, va en
+  `D:\USUARIO CARTERA\Documents\GI-33-5679-2026\` y el programa crea
+  `MUTUAL SER\RESPUESTA GLOSA INICIAL` en noviembre, como en octubre.
+- Pasar las 46 celdas al control de octubre de Z: y poner la fecha y el medio
+  de notificación de cada envío.
+- P-190: si llevan su GI las facturas que están a nombre de Karen Ortiz, y qué
+  pasa con las tres de MUTUAL que ya tienen `GI-19-5650-2026`.
 - Las 808 de COOSALUD del 11-11 no tienen GI: es el trabajo nuevo, y el número lo
   da Yesid (CO-31).
 - Lo de la batería masiva sigue como estaba: falta la tanda 4 y las respuestas a
@@ -113,16 +176,20 @@ ni medio de notificación sin evidencia (G-48).
 
 #### LO QUE SIGUE
 
-1. Subir el ZIP del piloto.
-2. Revisar el plan. Si está bien, la misma línea con `--copiar` (y
-   `--la-mas-nueva` si las propuestas son las buenas).
-3. Llenar el control y entregarle la copia.
-4. Si este trabajo se repite cada mes, proponerle a Yesid volver el programa un
-   bot del repositorio, con sus pruebas. Hoy vive solo en el chat.
+1. Correr la versión 3 y pegar el RESUMEN.
+2. Resolver el oficio del GI-33-5678 y copiarlo.
+3. Pasar las celdas al control de octubre.
+4. Si este trabajo se repite cada mes, proponerle a Yesid volver el programa y
+   el llenador del control un bot del repositorio, con sus pruebas. Hoy viven
+   solo en el chat.
 
 #### CHANGELOG
 
 - Sin cambios de código en el repositorio.
 - `docs/DECISIONES_DEL_AUDITOR.md`: nota del 11-11 en OT-10 con la ruta real de
   las respuestas y la regla del control («solo con las mias»).
-- Entregables en el chat, que no van al repositorio: `dejar_gi_noviembre_v2.py`.
+- Registro: P-190 (las facturas a nombre de otro gestor) y, en OT-10, dónde
+  están los renglones en el control. Los dos van marcados como de Claude.
+- Entregables en el chat, que no van al repositorio:
+  `dejar_gi_noviembre_v3.py`, `10 OCTUBRE_GI.xlsx` y
+  `10 OCTUBRE_GI_CONTROL.xlsx`.
