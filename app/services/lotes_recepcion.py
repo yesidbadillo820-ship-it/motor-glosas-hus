@@ -76,6 +76,14 @@ ESTADOS_QUE_ESPERAN_AL_GESTOR = frozenset({"REQUIERE_SOPORTES", "PENDIENTE_MANUA
 # pantalla decía «el correo no salió» culpando a un reinicio del motor.
 SIN_GLOSAS = "SIN_GLOSAS"
 
+# El estado de una importación que se subió con la casilla «No enviar correos
+# de esta importación» (11-11-2026, Yesid: «quiero subir un archivo pero no
+# quiero que se envie a los gestores el correo»). No sale ni el resumen ni el
+# Excel-respuesta. No es LISTO a propósito: LISTO quiere decir «falta mandar
+# el correo», y con él `retomar_ia` lo mandaría al terminar. Tampoco es
+# SIN_CORREO_CONFIG, que es cuando el servidor no tiene correo configurado.
+SIN_CORREO = "SIN_CORREO_A_PEDIDO"
+
 
 class ImportacionNoEncontrada(LookupError):
     """No hay importación de recepción con ese número."""
@@ -480,6 +488,8 @@ def retomar_ia(db, rec_id: int) -> dict[str, Any]:
       como lo habría hecho el lote original.
     - Si ya pasó de LISTO (el correo ya salió, o falló por su cuenta), sólo
       corre la IA: no se vuelve a mandar correo a nadie.
+    - Si se subió sin correo (`SIN_CORREO`), sólo corre la IA: nunca estuvo en
+      LISTO, así que tampoco aquí sale correo.
 
     Levanta ImportacionNoEncontrada (404) o LoteYaEnCurso (409).
     """

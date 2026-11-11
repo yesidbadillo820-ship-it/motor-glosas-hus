@@ -269,8 +269,12 @@ class TestDashboardPlataRecuperada:
         assert t["valor_recuperado"] == 800
         assert t["n_levantadas"] == 1
         assert t["n_ratificadas"] == 1
-        # 1 levantada / 2 decididas = 50%
-        assert t["tasa_efectividad_pct"] == 50.0
+        # 11-11-2026: la efectividad es una sola en todo el motor, la de
+        # Gestión: recuperado sobre lo ya decidido (recuperado más aceptado),
+        # en pesos. 800 de 1.500. Antes este bloque tenía otra cuenta (glosas
+        # levantadas sobre levantadas más ratificadas: 50 %).
+        assert t["efectividad_pct"] == 53.3
+        assert "tasa_efectividad_pct" not in t
         assert len(d["por_eps"]) >= 1
         assert len(d["por_codigo"]) >= 1
 
@@ -287,8 +291,9 @@ class TestDashboardPlataRecuperada:
         assert t["n_ratificadas"] == 0
         assert t["valor_objetado"] == 0
         assert t["valor_recuperado"] == 0
-        # Sin decisiones → tasa = 0% (NO division by zero)
-        assert t["tasa_efectividad_pct"] == 0.0
+        # Sin decisiones no hay porcentaje: va vacío. Antes decía 0 %, que se
+        # lee como «se perdió todo» (11-11-2026).
+        assert t["efectividad_pct"] is None
         assert d["por_eps"] == []
         assert d["por_codigo"] == []
         assert d["por_mes"] == []

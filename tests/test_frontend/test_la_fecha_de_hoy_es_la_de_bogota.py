@@ -85,8 +85,9 @@ def test_a_las_ocho_y_media_de_la_noche_sigue_siendo_hoy():
     [
         ("iniciarCapaDeVida", "var hoy = hoyBogota();"),
         ("cargarCasoEjemplo", "var fmt = fechaBogota;"),
-        ("exportarERP", "fechaBogota(new Date(Date.now()-30*86400000))"),
-        ("exportarERP", "prompt('Fecha hasta (YYYY-MM-DD):', hoyBogota())"),
+        # 11-11-2026: aquí estaban los dos sitios de «Export ERP», que se apagó
+        # (P-190). En su lugar entra el mes del informe ejecutivo del Tablero.
+        ("_tabPrepararInforme", "var hoy = hoyBogota();"),
         ("cargarVacacionesPropias", "var hoy = hoyBogota();"),
         ("exportXLSX", "'historial_glosas_hus_'+hoyBogota()+'.xlsx'"),
         ("exportarFormatoDGH", "'glosas_dgh_' + hoyBogota().replace(/-/g,'')"),

@@ -113,6 +113,7 @@ def obtener_config_alertas(
 @router.get("/vencimientos")
 def tablero_vencimientos(
     incluir_cerradas: bool = Query(False, description="Incluir glosas ya resueltas"),
+    solo_cifras: bool = Query(False, description="Sin la lista de glosas: solo las cuentas"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
@@ -123,6 +124,11 @@ def tablero_vencimientos(
 
     Acceso: AUDITOR o superior. El VIEWER queda fuera porque el tablero
     concentra el mapa completo de plata en riesgo del hospital.
+
+    `solo_cifras` (11-11-2026) es para la tarjeta «Glosas contra el reloj» del
+    Tablero: pinta cuatro números y bajaba la lista completa (1,4 megas con
+    7.910 glosas). Con él no viaja la lista, y de cada glosa solo se lee lo que
+    hace falta para clasificarla.
     """
     import os
 
@@ -142,13 +148,28 @@ def tablero_vencimientos(
     q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     if not incluir_cerradas:
         q = q.filter(en_juego())
+    if solo_cifras:
+        from sqlalchemy.orm import load_only
+
+        q = q.options(
+            load_only(
+                GlosaRecord.id,
+                GlosaRecord.estado,
+                GlosaRecord.workflow_state,
+                GlosaRecord.fecha_recepcion,
+                GlosaRecord.fecha_radicacion_factura,
+                GlosaRecord.dias_restantes,
+                GlosaRecord.valor_objetado,
+                GlosaRecord.auditor_email,
+            )
+        )
     resumen = evaluar(q.all())
 
     umbrales = Umbrales.desde_entorno()
     destinatarios = Destinatarios.desde_entorno()
     smtp_ok = bool((os.getenv("SMTP_USER") or "").strip() and (os.getenv("SMTP_PASSWORD") or ""))
     return {
-        **resumen.como_dict(),
+        **resumen.como_dict(con_glosas=not solo_cifras),
         "umbrales": {
             "preventivo": umbrales.preventivo,
             "alta": umbrales.alta,

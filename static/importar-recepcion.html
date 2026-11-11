@@ -93,6 +93,15 @@
     body.dark .err{background:rgba(239,68,68,.14);color:#fecaca}
     body.dark .ok{background:rgba(34,197,94,.14);color:#bbf7d0}
     .hidden{display:none}
+    /* 11-11-2026: la casilla «No enviar correos de esta importación». */
+    label.sin-correo{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;padding:10px 12px;border:1px solid var(--st-linea);border-radius:10px;font-weight:400;cursor:pointer;color:var(--st-tinta)}
+    label.sin-correo input{width:17px;height:17px;margin-top:2px;flex:none;accent-color:var(--st-azul-boton);cursor:pointer}
+    label.sin-correo b{font-weight:600}
+    label.sin-correo small{display:block;color:var(--st-tenue);font-size:.82rem;margin-top:2px;line-height:1.45}
+    label.sin-correo.marcada{border-color:#b45309;background:#fffbeb}
+    body.dark label.sin-correo.marcada{background:rgba(245,158,11,.12)}
+    .sin-correo-aviso{background:#fffbeb;color:#7c2d12;padding:12px;border-radius:8px;border-left:3px solid #d97706}
+    body.dark .sin-correo-aviso{background:rgba(245,158,11,.14);color:#fde68a}
     .spin{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top:2px solid transparent;border-radius:50%;animation:sp 1s linear infinite;margin-right:8px;vertical-align:middle}
     @keyframes sp{to{transform:rotate(360deg)}}
     @media (prefers-reduced-motion: reduce){ .spin{animation:none} }
@@ -123,6 +132,15 @@
     <div>
       <label for="file">Archivo Excel de la recepción (.xlsx)</label>
       <input id="file" type="file" accept=".xlsx,.xls" />
+      <!-- 11-11-2026. Yesid: «quiero subir un archivo pero no quiero que se
+           envie a los gestores el correo». Antes no había cómo: subir era
+           avisar. Con la casilla marcada el motor hace todo lo demás igual y
+           no manda ningún correo de esta importación, ni ahora ni después. -->
+      <label class="sin-correo" id="sin-correo-caja" for="sin-correo">
+        <input id="sin-correo" type="checkbox" />
+        <span><b>No enviar correos de esta importación</b>
+          <small>Las glosas se registran y la IA las contesta igual. No sale el aviso a los gestores ni el Excel-respuesta por correo: el Excel se descarga abajo, en «Importaciones recientes».</small></span>
+      </label>
       <div style="margin-top:14px">
         <button id="btn">Subir y procesar</button>
       </div>
@@ -133,7 +151,7 @@
         <li>Lee las hojas de recepción (INICIAL y RATIFICADA, o I y R del DGH).</li>
         <li>Registra cada glosa y no repite las que ya estaban.</li>
         <li>Marca las ratificadas y las extemporáneas, y pone el semáforo de días.</li>
-        <li>Le reparte a cada gestor lo suyo y le avisa por correo.</li>
+        <li>Le reparte a cada gestor lo suyo y le avisa por correo (si no marcó «No enviar correos de esta importación»).</li>
         <li>Debajo queda el plan: qué hacer con cada glosa, lo más urgente primero.</li>
       </ul>
     </div>
@@ -224,15 +242,33 @@ function plazoTexto(d){
   return ' · quedan ' + d + (d === 1 ? ' día hábil' : ' días hábiles');
 }
 
+// 11-11-2026: con la casilla marcada el botón lo dice, para que no haya duda
+// de qué va a pasar antes de pulsarlo.
+function sinCorreoMarcado(){
+  const c = document.getElementById('sin-correo');
+  return !!(c && c.checked);
+}
+function textoDelBoton(){
+  return sinCorreoMarcado() ? 'Subir y procesar (sin correo)' : 'Subir y procesar';
+}
+document.getElementById('sin-correo').addEventListener('change', ()=>{
+  document.getElementById('sin-correo-caja').classList.toggle('marcada', sinCorreoMarcado());
+  const b = document.getElementById('btn');
+  if(!b.disabled) b.innerHTML = textoDelBoton();
+});
+
 document.getElementById('btn').addEventListener('click', async ()=>{
   const file = document.getElementById('file').files[0];
-  if(!file){ alert('Selecciona un archivo primero'); return; }
+  if(!file){ alert('Seleccione un archivo primero'); return; }
   const btn = document.getElementById('btn');
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span>Procesando...';
 
   const fd = new FormData();
   fd.append('archivo', file);
+  // Se manda lo que estaba marcado al pulsar: si la casilla cambia después,
+  // esta importación ya salió como salió.
+  if(sinCorreoMarcado()) fd.append('sin_correo', 'true');
 
   try{
     const r = await fetch('/glosas/importar-recepcion', {
@@ -248,7 +284,7 @@ document.getElementById('btn').addEventListener('click', async ()=>{
     if(!r.ok){
       alert('Error: '+(d.detail || r.status));
       btn.disabled = false;
-      btn.innerHTML = 'Subir y procesar';
+      btn.innerHTML = textoDelBoton();
       return;
     }
     // Nuevo flujo: el server procesa en background y responde al toque
@@ -260,18 +296,22 @@ document.getElementById('btn').addEventListener('click', async ()=>{
     } else {
       mostrarResultado(d);
       btn.disabled = false;
-      btn.innerHTML = 'Subir y procesar';
+      btn.innerHTML = textoDelBoton();
     }
   }catch(e){
     alert('Error de red: '+e.message);
     btn.disabled = false;
-    btn.innerHTML = 'Subir y procesar';
+    btn.innerHTML = textoDelBoton();
   }
 });
 
 function mostrarProcesando(d){
   const res = document.getElementById('result');
   res.classList.remove('hidden');
+  // El «no se envió ningún correo» es de la importación anterior: no se deja
+  // a la vista mientras se procesa otra (11-11-2026).
+  const avisoViejo = document.getElementById('sin-correo-resultado');
+  if(avisoViejo) avisoViejo.remove();
   document.getElementById('result-title').innerHTML =
     '<span style="color:#1e40af"><span class="spin" style="border-color:#1e40af;border-top-color:transparent"></span>Procesando importación #'+d.recepcion_import_id+'…</span>';
   let box = document.getElementById('proc-box');
@@ -282,7 +322,7 @@ function mostrarProcesando(d){
     res.insertBefore(box, res.children[1] || null);
   }
   box.innerHTML = (d.mensaje || 'Procesando el Excel en segundo plano…')
-    + '<br><span style="font-size:12px;opacity:.8">Esta página se actualiza sola cuando termine. También podés cerrarla: el resultado queda en «Importaciones recientes».</span>';
+    + '<br><span style="font-size:12px;opacity:.8">Esta página se actualiza sola cuando termine. También puede cerrarla: el resultado queda en «Importaciones recientes».</span>';
 }
 
 let _pollTimer = null;
@@ -313,7 +353,7 @@ async function pollEstado(id){
         if(pb){ pb.style.cssText='background:#fee2e2;border:1px solid #dc2626;border-radius:8px;padding:14px;margin:10px 0;color:#991b1b;font-size:13px';
           pb.innerHTML = '✗ La importación falló' + (s.resumen && s.resumen.error ? ': '+s.resumen.error : '') + '. Revisá el archivo y reintentá.'; }
         document.getElementById('result-title').innerHTML='<span style="color:#991b1b">✗ Importación con error</span>';
-        btn.disabled=false; btn.innerHTML='Subir y procesar';
+        btn.disabled=false; btn.innerHTML=textoDelBoton();
         return;
       }
       if(!s.procesando && s.resumen){
@@ -321,7 +361,7 @@ async function pollEstado(id){
         const pb=document.getElementById('proc-box'); if(pb) pb.remove();
         mostrarResultado(s.resumen);
         cargarHistorial();
-        btn.disabled=false; btn.innerHTML='Subir y procesar';
+        btn.disabled=false; btn.innerHTML=textoDelBoton();
         return;
       }
       // Sigue procesando — corte de seguridad a ~10 min (200 * 3s)
@@ -329,7 +369,7 @@ async function pollEstado(id){
         clearInterval(_pollTimer); _pollTimer=null;
         const pb=document.getElementById('proc-box');
         if(pb) pb.innerHTML='Sigue procesando en segundo plano. Cuando termine aparecerá en «Importaciones recientes» con su botón de descarga.';
-        btn.disabled=false; btn.innerHTML='Subir y procesar';
+        btn.disabled=false; btn.innerHTML=textoDelBoton();
       }
     }catch(e){ /* reintenta en el próximo tick */ }
   }, 3000);
@@ -395,6 +435,18 @@ function mostrarResultado(d){
   document.getElementById('sn').textContent = sem.NEGRO || 0;
 
   document.getElementById('e-num').textContent = d.correos_enviados || 0;
+  // 11-11-2026: si se subió con «No enviar correos», el cero no es una falla.
+  // Se dice con todas las letras, y no se pinta a quién «no le llegó».
+  var cajaCorreo = document.getElementById('email-box');
+  var avisoSin = document.getElementById('sin-correo-resultado');
+  if(avisoSin) avisoSin.remove();
+  if(cajaCorreo) cajaCorreo.classList.toggle('hidden', !!d.sin_correo);
+  if(d.sin_correo && cajaCorreo){
+    cajaCorreo.insertAdjacentHTML('afterend',
+      '<div id="sin-correo-resultado" class="sin-correo-aviso" style="margin:15px 0">'
+      + '📭 <b>No se envió ningún correo: así se pidió al subir el archivo.</b> '
+      + 'Ni el aviso a los gestores ni el Excel-respuesta. El Excel se descarga con el botón de aquí o en «Importaciones recientes».</div>');
+  }
   // 20-08-2026. Cuando el archivo no trae nada nuevo, no hay a quién
   // avisarle: el «Correos enviados: 0» es correcto, pero a secas se lee como
   // una falla. Yesid reimportó varias veces mirando ese cero sin saber si era
@@ -409,6 +461,9 @@ function mostrarResultado(d){
         + 'Para comprobar que el correo funciona, use <b>Diagnóstico → 📧 Probar correo</b>.'
         + '</div>';
     }
+  } else if(d.sin_correo){
+    var cajaDet = document.getElementById('email-detalle');
+    if(cajaDet) cajaDet.innerHTML = '';
   } else {
     pintarDetalleDelCorreo(d.correo);
   }
@@ -425,7 +480,7 @@ function mostrarResultado(d){
       + '<div style="font-size:.85rem;margin-top:.25rem;opacity:.85;">'
       + 'El cerebro auditará cada glosa, generará dictamen automático para las que tienen información suficiente, y marcará como '
       + '<b>REQUIERE SOPORTES</b> las que necesiten PDFs del expediente. '
-      + 'Volvé a "Mis glosas" en unos minutos — vas a ver las respondidas listas en la pestaña <b>Respondidas</b>.'
+      + 'Vuelva a «Mis glosas» en unos minutos: las respondidas quedan en la pestaña <b>Respondidas</b>.'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -1047,7 +1102,9 @@ async function retomarIA(id, btn){
     + 'Corre en segundo plano: puede cerrar esta página.\n'
     + (im.estado === 'LISTO'
         ? 'Al terminar se manda el Excel-respuesta por correo a los gestores, como en una importación normal.'
-        : 'No se vuelve a mandar correo: el de esta importación ya se procesó antes.')
+        : (im.estado === 'SIN_CORREO_A_PEDIDO'
+            ? 'No se manda correo: esta importación se subió con «No enviar correos».'
+            : 'No se vuelve a mandar correo: el de esta importación ya se procesó antes.'))
     + (otras ? '\n\nHay ' + otras + ' más sin respuesta que la IA no toca desde aquí: esperan soportes o al gestor, están cerradas o ya las está trabajando otra importación.' : '');
   if(!confirm(msg)) return;
   const txt = btn.textContent;
@@ -1171,6 +1228,12 @@ async function cargarHistorial(){
           + ((im.sin_respuesta||0) > 0 ? ' (las que siguen sin respuesta esperan soportes o al gestor, están cerradas o ya las trabaja otra importación)' : '')
           + ', pero el motor se reinició o se cayó antes de mandar el Excel-respuesta por correo. Descárguelo con el botón «Excel-respuesta».');
       }
+      // 11-11-2026: se subió con «No enviar correos de esta importación».
+      if(e === 'SIN_CORREO_A_PEDIDO'){
+        if(im.lote_en_curso) return pill(['#dbeafe','#1e40af','IA trabajando… · sin correo'], 'La IA está contestando las glosas de esta importación. Al terminar no se manda correo: así se pidió al subir el archivo.');
+        if((im.por_retomar||0) > 0) return pill(['#fee2e2','#991b1b','✗ la IA se detuvo · sin correo'], 'El motor se reinició o se cayó mientras la IA trabajaba en esta importación: quedaron glosas sin respuesta. Use «Retomar la IA»: tampoco manda correo.');
+        return pill(['#fef3c7','#92400e','📭 sin correo (así se pidió)'], 'Esta importación se subió con «No enviar correos de esta importación»: no salió el aviso a los gestores ni el Excel-respuesta. Descárguelo con el botón «Excel-respuesta».');
+      }
       if(e === 'PROCESANDO'){
         if(im.lote_en_curso) return pill(['#dbeafe','#1e40af','leyendo el Excel…']);
         return pill(['#fee2e2','#991b1b','✗ la lectura se detuvo'], 'El motor se reinició o se cayó mientras leía el archivo. Vuelva a subir el Excel.');
@@ -1214,7 +1277,7 @@ async function cargarHistorial(){
       // Con la importación ya pasada de LISTO (correo enviado, parcial…), la
       // insignia es la del correo; si además la IA está trabajando en ella
       // (se retomó), se dice al lado (14-10-2026, revisión en contra).
-      const iaTrabaja = (im.lote_en_curso && im.estado !== 'LISTO' && im.estado !== 'PROCESANDO')
+      const iaTrabaja = (im.lote_en_curso && im.estado !== 'LISTO' && im.estado !== 'PROCESANDO' && im.estado !== 'SIN_CORREO_A_PEDIDO')
         ? ' ' + pill(['#dbeafe','#1e40af','IA trabajando…'], 'La IA está contestando las glosas que quedaron sin respuesta en esta importación. No se vuelve a mandar correo: el de esta importación ya se procesó antes.')
         : '';
       const btnIA = ((im.por_retomar||0) > 0 && !im.lote_en_curso)

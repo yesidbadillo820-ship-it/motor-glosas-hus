@@ -1,10 +1,19 @@
-"""Panel Operacional: dónde se atasca el trabajo y quién lleva cuánto.
+"""El Mando dice dónde está el trabajo abierto y quién lleva cuánto.
 
-Justificación de diseño: ya existía «Mando ejecutivo» (pantalla única con
-auto-refresh); crear otra pantalla operacional habría duplicado. Se amplió
-el Mando con las dos cosas que ninguna vista mostraba — los cuellos de
-botella por estado (con la antigüedad de lo más viejo) y la carga real por
-auditor (abiertas, vencidas y valor).
+Justificación de diseño: ya existía «Mando ejecutivo» (pantalla única que se
+actualiza sola); crear otra pantalla operacional habría duplicado. Se amplió
+el Mando con las dos cosas que ninguna vista mostraba: en qué estado están las
+glosas abiertas (con la antigüedad de la más vieja) y la carga real de cada
+gestor (abiertas, vencidas y valor).
+
+11-11-2026 (prueba en vivo de «7 · Informes»). Esto venía en una ruta aparte
+(`/dashboard-ejecutivo/operacion`) con su propia cuenta: «abierta» era todo lo
+que no estuviera en la lista de resueltas de Vencimientos, y «vencida», los
+días guardados al importar. Daba casi todo por vencido (598 de 611 a un
+gestor). Ahora viene en la foto del Mando (`/dashboard-ejecutivo/vivo`), con la
+cuenta de Inicio: abierta es lo que «Mi día» no da por cerrado, y vencida, la
+de Vencimientos. Las pruebas de la foto completa están en
+`test_mando_ejecutivo.py`.
 """
 
 from __future__ import annotations
@@ -67,7 +76,7 @@ def _cliente(db_session, rol="COORDINADOR"):
     return TestClient(app)
 
 
-class TestCuellosDeBotella:
+class TestEnQueEstadoEstanLasAbiertas:
     def test_agrupa_por_estado_con_valor_y_antiguedad(self, db_session):
         from app.main import app
 
@@ -77,20 +86,21 @@ class TestCuellosDeBotella:
         _glosa(db_session, "LEVANTADA", valor=9_000_000)  # cerrada: no cuenta
 
         with _cliente(db_session) as c:
-            d = c.get("/dashboard-ejecutivo/operacion").json()
+            d = c.get("/dashboard-ejecutivo/vivo").json()
         app.dependency_overrides.clear()
 
-        assert d["total_abiertas"] == 3
-        estados = {x["estado"]: x for x in d["cuellos_por_estado"]}
-        assert "LEVANTADA" not in estados  # lo cerrado no es cuello
-        assert estados["RADICADA"]["cantidad"] == 2
+        assert d["plazos"]["abiertas"] == 3
+        estados = {x["estado"]: x for x in d["por_estado"]}
+        assert "LEVANTADA" not in estados  # lo cerrado no es trabajo abierto
+        assert estados["RADICADA"]["glosas"] == 2
         assert estados["RADICADA"]["valor"] == 6_000_000
         assert estados["RADICADA"]["mas_vieja_dias"] >= 40
-        # Ordenado por plata atascada
-        assert d["cuellos_por_estado"][0]["estado"] == "RADICADA"
+        assert estados["RADICADA"]["nombre"] == "Radicada"
+        # Ordenado por la plata que hay en cada estado
+        assert d["por_estado"][0]["estado"] == "RADICADA"
 
 
-class TestCargaPorAuditor:
+class TestCargaPorGestor:
     def test_cuenta_abiertas_vencidas_y_valor(self, db_session):
         from app.main import app
 
@@ -100,22 +110,23 @@ class TestCargaPorAuditor:
         _glosa(db_session, "RADICADA", auditor=None)
 
         with _cliente(db_session) as c:
-            d = c.get("/dashboard-ejecutivo/operacion").json()
+            d = c.get("/dashboard-ejecutivo/vivo").json()
         app.dependency_overrides.clear()
 
-        carga = {a["auditor"]: a for a in d["carga_por_auditor"]}
+        carga = {a["clave"]: a for a in d["por_gestor"]}
         assert carga["ana@hus.gov.co"]["abiertas"] == 2
         assert carga["ana@hus.gov.co"]["vencidas"] == 1
+        assert carga["ana@hus.gov.co"]["valor"] == 2_000_000
         assert carga["luis@hus.gov.co"]["vencidas"] == 0
-        assert d["sin_asignar"] == 1
+        assert d["sin_gestor"]["abiertas"] == 1
         # Quien tiene vencidas aparece primero
-        assert d["carga_por_auditor"][0]["auditor"] == "ana@hus.gov.co"
+        assert d["por_gestor"][0]["clave"] == "ana@hus.gov.co"
 
-    def test_auditor_no_ve_el_panel(self, db_session):
+    def test_el_gestor_no_ve_el_mando(self, db_session):
         from app.main import app
 
         with _cliente(db_session, rol="AUDITOR") as c:
-            assert c.get("/dashboard-ejecutivo/operacion").status_code == 403
+            assert c.get("/dashboard-ejecutivo/vivo").status_code == 403
         app.dependency_overrides.clear()
 
 
@@ -124,8 +135,10 @@ class TestPantalla:
         html = (Path(__file__).resolve().parent.parent.parent / "static" / "index.html").read_text(
             encoding="utf-8", errors="ignore"
         )
-        assert 'id="mando-cuellos"' in html
-        assert 'id="mando-carga"' in html
-        assert "function loadOperacion" in html
-        assert "/dashboard-ejecutivo/operacion" in html
-        assert "loadOperacion();" in html  # se carga al abrir Mando
+        assert 'id="mando-estados"' in html
+        assert 'id="mando-gestores"' in html
+        assert "function pintarMando" in html
+        assert "/dashboard-ejecutivo/vivo" in html
+        # 11-11-2026: una sola foto. La consulta aparte ya no existe.
+        assert "loadOperacion" not in html
+        assert "/dashboard-ejecutivo/operacion" not in html

@@ -3915,6 +3915,70 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(11-11-2026 · chat de ese día · `app/services/soportes_autodiscovery_service.py`,
   `app/services/biblioteca_normas.py`, `app/services/malla_contractual.py`,
   `app/api/routers/maos.py`, `static/index.html`, `static/v2/v2-base.js`)*
+- **PN-30 · «Importar recepción» se puede subir sin mandar correo.** Yesid,
+  11-11-2026, con el Excel del día ya escogido en la pantalla: «quiero subir un
+  archivo pero no quiero que se envie a los gestores el correo». Hasta ese día
+  subir era avisar: salían siempre el resumen («N glosas importadas desde
+  recepción») y, al terminar la IA, el Excel-respuesta a cada gestor. → *Sin
+  preguntar:* cuando pida subir sin correo, se usa la casilla **«No enviar
+  correos de esta importación»**, que está debajo del archivo. Sin la casilla,
+  la importación avisa como siempre: eso no cambió.
+  - **Lo propuso Claude** (va con el arreglo; falta que lo confirme, P-191):
+    - **con la casilla no sale ningún correo de esa importación, a nadie:** ni
+      a los gestores, ni a las médicas auditoras, ni a la lista general de
+      avisos. Es lo mismo que se hizo el 03-11-2026 con «Rehacer la IA (sin
+      correo)», que él pidió así: «quiero rehacer estas glosas pero que no les
+      llegue al correo a ningun gestor»;
+    - **lo demás se hace igual:** las glosas se registran, se reparten por
+      gestor y la IA las contesta. Gasta lo mismo que una importación con
+      correo;
+    - **«Retomar la IA» de esa importación tampoco manda correo** después;
+    - **queda a la vista y anotado:** en «Importaciones recientes» sale «sin
+      correo (así se pidió)», de ahí se baja el Excel-respuesta, y el registro
+      de actividad dice quién la subió así.
+  - **Lo que no tiene:** un botón para mandar ese correo más tarde (P-191).
+  *(11-11-2026 · chat de ese día · `app/api/routers/glosas.py`,
+  `app/services/lotes_recepcion.py`, `static/importar-recepcion.html`)*
+- **PN-31 · «7 · Informes»: una sola cuenta en las tres pantallas, y dos
+  botones apagados.** Yesid, 11-11-2026, después de leer la evaluación de
+  «7 · Informes» (`bitacora/2026-11-11_1309_prueba-y-error-de-informes.md`):
+  «y sigue con las correciones y mejoras y si algo me recomeindas hazlo de la
+  mejor manera». → *Sin preguntar:* una cifra de Informes se cuenta como en
+  «Gestión». Si el Mando, el Tablero o el informe ejecutivo dan otra, es un
+  defecto y se arregla; no se abre otra cuenta.
+  - **Lo propuso Claude** (es lo que recomendó en cada punto de P-190; se
+    hizo así y falta que lo confirme):
+    - **«recuperado» es lo que la entidad levantó,** en Gestión, en el
+      Mando, en el Tablero, en el encabezado de la página de siempre y en
+      el informe ejecutivo. Ya no es «lo glosado menos lo aceptado»;
+    - **«efectividad» reemplaza a «tasa de éxito»:** lo recuperado sobre lo
+      recuperado más lo aceptado, en pesos. Sin nada decidido sale una
+      raya, no 0 % ni 100 %;
+    - **las anuladas van aparte,** con su número y su valor: no son plata
+      glosada. Las duplicadas ocultas tampoco cuentan;
+    - **el mes es el de llegada de la glosa** (la fecha de recepción; si no
+      la tiene, el día en que se cargó), con la fecha de Colombia;
+    - **lo abierto, lo crítico y lo vencido del Mando** salen de la misma
+      cuenta de Inicio y de Vencimientos (PN-22, PN-23 y PN-24);
+    - **«Export ERP» está apagado:** el botón no está, y el motor contesta
+      que no está disponible y por qué;
+    - **«Auto-balancear» está apagado,** igual. Queda «Pasar a otro», fila
+      por fila: pasa lo que a una persona le falta por contestar a otra
+      cuenta activa, hasta 100 por vez, y lo anota en el registro de
+      actividad;
+    - **el informe ejecutivo ve lo mismo que Gestión:** el gestor, solo sus
+      glosas; los demás roles, todas. Ya no trae consejos;
+    - **el Tablero se queda, corregido.** «Analítica predictiva» pasó a
+      «Las glosas que llegaron en los últimos días», sin «recomendaciones
+      automáticas»: nadie escribió esos consejos;
+    - **el uso de la IA se queda en el Mando y en el Tablero,** en claro y
+      en dólares. En el Tablero lo ven solo coordinación y administración.
+  - **Lo que sigue sin decidir:** lo que queda de cada punto de P-190, y
+    P-192 y P-193.
+  *(11-11-2026 · chat de ese día · `app/services/informe_gestion.py`,
+  `app/services/mando_ejecutivo.py`, `app/services/tablero.py`,
+  `app/services/informe_ejecutivo.py`, `static/index.html`,
+  `static/v2/v2-pantallas.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -3973,6 +4037,19 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   tarifas»: apagado desde el 11-11-2026 (PN-29; MG-13 dice que va después).
 - La lista de 132 normas de la biblioteca (`CATALOGO_NORMAS`): retirada el
   11-11-2026 (PN-29; era P-119).
+- «💼 Export ERP», del Tablero: apagado desde el 11-11-2026 (PN-31, lo
+  propuso Claude; P-190.1). En el PC no se había usado nunca.
+- «⚖️ Auto-balancear», del Mando: apagado desde el 11-11-2026 (PN-31, lo
+  propuso Claude; P-190.2). Para mover glosas queda «Pasar a otro».
+- «Valor recuperado» y «Tasa de éxito» como lo glosado menos lo aceptado
+  (Tablero, encabezado e informe ejecutivo): desde el 11-11-2026 vale la
+  cuenta de Gestión (PN-31).
+- «Crít. 48h» y «Pendientes» del Mando, contadas en horas y con tres
+  estados: desde el 11-11-2026 valen las cuentas de Inicio y de
+  Vencimientos (PN-22 a PN-24, PN-31).
+- Las «recomendaciones automáticas» de «Analítica predictiva» («Priorizar
+  gestor senior», «Mantener flujo actual»): retiradas el 11-11-2026
+  (PN-31). Nadie las había escrito.
 
 ---
 
@@ -6393,6 +6470,84 @@ Claude; nada está aprobado.
      entrega a la IA. ¿Se corrige en las normas del motor? Cambia lo que
      recibe la IA: va en un cambio aparte, con la batería. *Mientras tanto:*
      como está.
+- **P-190 · «7 · Informes»: lo que queda por decidir.** Salió de la prueba
+  en vivo del 11-11
+  (`bitacora/2026-11-11_1309_prueba-y-error-de-informes.md`), con datos
+  ficticios: eran siete decisiones y una duda. Ese mismo día Yesid pidió
+  seguir con los arreglos y hacer lo recomendado (PN-31), y se hizo lo que
+  Claude había propuesto en cada punto. **Falta que él lo confirme.** Esto
+  es lo que queda de cada uno. *(11-11-2026 · prueba y error del menú ·
+  decide Yesid)*
+  1. **«Export ERP», del Tablero: apagado.** Ponía como recuperado todo lo
+     glosado que no se había aceptado, también lo pendiente: en la prueba,
+     $ 2.158.237.151 cuando lo recuperado eran $ 950.000.000. No hay
+     registro de quién dio las cuentas 138505 y 419500. *Queda:* ¿lo
+     quiere Contabilidad? Si sí, con qué cuentas, con qué centro de costo y
+     para qué programa. *Mientras tanto:* apagado. En el PC no se había
+     usado: el 11-11 el registro de actividad no tenía ni una bajada.
+  2. **«Auto-balancear», del Mando: apagado.** En una copia aparte movió
+     100 glosas: 94 ya tenían gestor, 12 quedaron en cuentas de
+     administración y de coordinación, y a todas les cambió el nombre del
+     gestor por un correo. *Queda:* ¿se rehace, para que tome solo las que
+     no tienen gestor y reparta solo entre gestores? *Mientras tanto:*
+     apagado; para mover glosas está «Pasar a otro», fila por fila. Lo del
+     clic del 28-09 en el PC va en P-193.
+  3. **«Recuperado» es lo que la entidad levantó, en todas las pantallas:
+     hecho.** *Queda:* que lo confirme.
+  4. **Las anuladas van aparte, con su número: hecho.** *Queda:* que lo
+     confirme.
+  5. **¿Quién puede sacar el informe ejecutivo, y con qué membrete?** Se
+     hizo una parte: cada rol ve lo mismo que en Gestión (el gestor, solo
+     sus glosas). *Queda:* si el gestor y el de solo consulta lo pueden
+     sacar, y si sale con el encabezado del hospital o con el de SINAC.
+     *Mientras tanto:* lo saca cualquier rol, con el encabezado del
+     hospital y el correo de quien lo sacó.
+  6. **El Tablero se queda, corregido: hecho.** *Queda:* si sale del menú.
+     Lo que tiene de propio son la efectividad por entidad y código y la
+     plata por mes; lo demás está en Gestión, en Inicio y en Vencimientos.
+  7. **El uso de la IA se queda en el Mando y en el Tablero, en claro:
+     hecho.** *Queda:* si pasa a Diagnóstico.
+  8. **La duda: ¿el «Formato DGH» lleva 25 o 26 columnas?** El archivo que
+     baja trae 25 (`app/services/exportar_dgh.py` enumera 25), y la tarjeta
+     de Gestión ya dice 25. No es el archivo de OBJECIONES, que tiene 16.
+     Se resuelve comparándolo con un archivo de DGH. *Mientras tanto:* baja
+     las 25.
+- **P-191 · «Importar recepción» sin correo: tres cosas por confirmar.** Salen
+  de PN-30 (11-11-2026). La casilla ya está; esto es lo que Claude supuso o
+  dejó por fuera.
+   1. **¿«Sin correo» es a nadie, o solo a los gestores?** Con la casilla
+      tampoco les llega a las médicas auditoras ni a la lista general de
+      avisos. *Mientras tanto:* a nadie.
+   2. **¿Quiere un botón para mandar ese correo más tarde?** Por ejemplo,
+      después de revisar lo que escribió la IA. Hoy no hay cómo: el Excel se
+      baja de «Importaciones recientes» y se manda a mano. *Mientras tanto:*
+      sin botón.
+   3. **¿La misma casilla en «Libro de Cartera»?** El botón «Autorizar» de esa
+      pestaña importa por el mismo camino y avisa siempre. *Mientras tanto:*
+      allá avisa siempre; para subir sin correo se usa la pestaña «Recepción».
+- **P-192 · En el PC ninguna glosa tiene fecha de radicado.** Lo mostró la
+  consulta que Yesid corrió el 11-11-2026: de 8.019 glosas, 7.668 están
+  RESPONDIDAS y **ninguna** tiene la fecha en que la respuesta se radicó
+  ante la entidad. Sin esa fecha, Gestión no puede decir cuántas se
+  contestaron a tiempo ni en cuántos días hábiles: la tarjeta «Valor
+  contestado» dice «Ninguna tiene fecha de radicado». Esa fecha la pone hoy
+  solo el botón «Marcar radicada» de la ficha de la glosa, que pide el
+  número de radicado. Ningún robot la pone. *La pregunta:* ¿de dónde debe
+  salir? Puede ser de ese botón, de los robots cuando suben la respuesta al
+  portal, o del libro de Cartera. *Lo propuso Claude:* que la pongan los
+  robots al subir y que el botón quede para lo que se radica a mano.
+  *Mientras tanto:* la cifra «a tiempo» sale vacía en el PC; no se inventa.
+  *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
+- **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC.** El
+  registro de actividad del PC tiene 100 movimientos de ese botón; el
+  último, del 28-09-2026 a las 8:30 a. m. de Colombia (el motor lo guarda
+  en hora universal: 13:30:48). Es de la consulta de Yesid del 11-11. En la
+  prueba ese botón le quitaba la glosa a quien ya la tenía. *Falta saber*
+  qué movió esa vez: cuántas tenían gestor, a qué roles fueron y cuántas
+  siguen así. Se sabe con una consulta de solo lectura que cuenta, sin
+  mostrar nombres ni correos; Claude se la entregó el 11-11. *Mientras
+  tanto:* no se devuelve ninguna glosa: eso lo decide Yesid con las cifras
+  a la vista. *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

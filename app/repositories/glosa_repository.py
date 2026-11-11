@@ -333,204 +333,16 @@ class GlosaRepository:
         return self._query_con_filtros(**filtros).limit(5000).all()
 
     def analitica_predictiva(self, ventana_dias: int = 180) -> dict:
-        """Analítica agregada últimos N días:
-        - top EPS por valor y cantidad
-        - tasa de éxito por código de glosa
-        - tasa de éxito por tipo
-        - distribución por día de la semana
-        - recomendaciones automáticas
-        """
-        from datetime import datetime, timedelta
-        from sqlalchemy import case
+        """Lo que pasó con las glosas que llegaron en los últimos N días: por
+        entidad, por código, por familia y por día de la semana.
 
-        desde = datetime.now() - timedelta(days=ventana_dias)
+        11-11-2026: la cuenta está en `app/services/tablero.py`, con las reglas
+        de la pantalla Gestión. Lo de antes llamaba «recuperado» a lo glosado
+        menos lo aceptado y traía recomendaciones fijas («Priorizar gestor
+        senior», «Mantener flujo actual») que nadie escribió."""
+        from app.services import tablero
 
-        # Top EPS glosadoras
-        top_eps = (
-            self.db.query(
-                GlosaRecord.eps,
-                func.count(GlosaRecord.id).label("cnt"),
-                func.sum(GlosaRecord.valor_objetado).label("obj"),
-                func.sum(GlosaRecord.valor_aceptado).label("acept"),
-            )
-            .filter(GlosaRecord.creado_en >= desde)
-            .group_by(GlosaRecord.eps)
-            .order_by(func.sum(GlosaRecord.valor_objetado).desc())
-            .limit(10)
-            .all()
-        )
-        top_eps_data = []
-        for r in top_eps:
-            obj = float(r.obj or 0)
-            ace = float(r.acept or 0)
-            recuperado = obj - ace
-            exito = (recuperado / obj * 100) if obj > 0 else 0
-            top_eps_data.append(
-                {
-                    "eps": r.eps or "—",
-                    "glosas": int(r.cnt or 0),
-                    "objetado": obj,
-                    "aceptado": ace,
-                    "recuperado": recuperado,
-                    "tasa_exito": round(exito, 1),
-                }
-            )
-
-        # Tasa de éxito por código de glosa (top 15 por volumen)
-        por_codigo = (
-            self.db.query(
-                GlosaRecord.codigo_glosa,
-                func.count(GlosaRecord.id).label("cnt"),
-                func.sum(GlosaRecord.valor_objetado).label("obj"),
-                func.sum(GlosaRecord.valor_aceptado).label("acept"),
-            )
-            .filter(GlosaRecord.creado_en >= desde)
-            .filter(GlosaRecord.codigo_glosa.isnot(None))
-            .group_by(GlosaRecord.codigo_glosa)
-            .order_by(func.count(GlosaRecord.id).desc())
-            .limit(15)
-            .all()
-        )
-        codigos_data = []
-        for r in por_codigo:
-            obj = float(r.obj or 0)
-            ace = float(r.acept or 0)
-            rec = obj - ace
-            exito = (rec / obj * 100) if obj > 0 else 0
-            codigos_data.append(
-                {
-                    "codigo": r.codigo_glosa,
-                    "glosas": int(r.cnt or 0),
-                    "objetado": obj,
-                    "recuperado": rec,
-                    "tasa_exito": round(exito, 1),
-                }
-            )
-
-        # Éxito por tipo (prefijo 2 letras)
-        tipo_case = case(
-            (GlosaRecord.codigo_glosa.like("TA%"), "TARIFAS"),
-            (GlosaRecord.codigo_glosa.like("SO%"), "SOPORTES"),
-            (GlosaRecord.codigo_glosa.like("AU%"), "AUTORIZACIÓN"),
-            (GlosaRecord.codigo_glosa.like("CO%"), "COBERTURA"),
-            (GlosaRecord.codigo_glosa.like("PE%"), "PERTINENCIA"),
-            (GlosaRecord.codigo_glosa.like("FA%"), "FACTURACIÓN"),
-            (GlosaRecord.codigo_glosa.like("IN%"), "INSUMOS"),
-            (GlosaRecord.codigo_glosa.like("ME%"), "MEDICAMENTOS"),
-            (GlosaRecord.codigo_glosa.like("CL%"), "CLÍNICO"),
-            else_="OTROS",
-        )
-        por_tipo = (
-            self.db.query(
-                tipo_case.label("tipo"),
-                func.count(GlosaRecord.id).label("cnt"),
-                func.sum(GlosaRecord.valor_objetado).label("obj"),
-                func.sum(GlosaRecord.valor_aceptado).label("acept"),
-            )
-            .filter(GlosaRecord.creado_en >= desde)
-            .group_by(tipo_case)
-            .all()
-        )
-        tipos_data = []
-        for r in por_tipo:
-            obj = float(r.obj or 0)
-            ace = float(r.acept or 0)
-            rec = obj - ace
-            exito = (rec / obj * 100) if obj > 0 else 0
-            tipos_data.append(
-                {
-                    "tipo": r.tipo,
-                    "glosas": int(r.cnt or 0),
-                    "objetado": obj,
-                    "recuperado": rec,
-                    "tasa_exito": round(exito, 1),
-                }
-            )
-        tipos_data.sort(key=lambda x: x["objetado"], reverse=True)
-
-        # Totales de la ventana
-        totales_q = (
-            self.db.query(
-                func.count(GlosaRecord.id),
-                func.sum(GlosaRecord.valor_objetado),
-                func.sum(GlosaRecord.valor_aceptado),
-            )
-            .filter(GlosaRecord.creado_en >= desde)
-            .first()
-        )
-        total_cnt = int(totales_q[0] or 0)
-        total_obj = float(totales_q[1] or 0)
-        total_ace = float(totales_q[2] or 0)
-        total_rec = total_obj - total_ace
-        tasa_global = round((total_rec / total_obj * 100) if total_obj > 0 else 0, 1)
-
-        # Recomendaciones automáticas (simples)
-        recomendaciones = []
-        if top_eps_data:
-            peor = min(top_eps_data, key=lambda x: x["tasa_exito"])
-            if peor["tasa_exito"] < 50 and peor["glosas"] >= 3:
-                recomendaciones.append(
-                    f"Baja tasa de éxito con {peor['eps']} ({peor['tasa_exito']}%). "
-                    "Revisar plantillas y contrato vigente."
-                )
-            mayor = top_eps_data[0]
-            recomendaciones.append(
-                f"{mayor['eps']} concentra ${mayor['objetado']:,.0f} objetados "
-                f"({mayor['glosas']} glosas). Priorizar gestor senior."
-            )
-        if codigos_data:
-            codigo_critico = min(
-                [c for c in codigos_data if c["glosas"] >= 3] or codigos_data,
-                key=lambda x: x["tasa_exito"],
-            )
-            if codigo_critico["tasa_exito"] < 50:
-                recomendaciones.append(
-                    f"Código {codigo_critico['codigo']}: tasa {codigo_critico['tasa_exito']}% "
-                    f"en {codigo_critico['glosas']} casos. Reforzar argumentación."
-                )
-        if tipos_data:
-            mejor_tipo = max(tipos_data, key=lambda x: x["tasa_exito"])
-            if mejor_tipo["tasa_exito"] > 70 and mejor_tipo["glosas"] >= 3:
-                recomendaciones.append(
-                    f"Tipo {mejor_tipo['tipo']}: excelente tasa ({mejor_tipo['tasa_exito']}%). "
-                    "Mantener flujo actual."
-                )
-        if total_cnt == 0:
-            recomendaciones.append(
-                "Sin datos suficientes en la ventana seleccionada. "
-                "Amplía el rango o importa más glosas."
-            )
-
-        # Distribución día de la semana (0=lunes). SQLite y PostgreSQL
-        # no comparten función — iteramos en Python sobre las fechas.
-        dias_labels = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
-        dias_counts = [0] * 7
-        try:
-            fechas = (
-                self.db.query(GlosaRecord.creado_en).filter(GlosaRecord.creado_en >= desde).all()
-            )
-            for (f,) in fechas:
-                if f:
-                    # Python weekday: 0=Monday, 6=Sunday — coincide con dias_labels
-                    dias_counts[f.weekday()] += 1
-        except Exception:  # nosec - mejor zeros que romper el endpoint
-            pass
-
-        return {
-            "ventana_dias": ventana_dias,
-            "totales": {
-                "glosas": total_cnt,
-                "objetado": total_obj,
-                "aceptado": total_ace,
-                "recuperado": total_rec,
-                "tasa_exito": tasa_global,
-            },
-            "top_eps": top_eps_data,
-            "por_codigo": codigos_data,
-            "por_tipo": tipos_data,
-            "por_dia_semana": {"labels": dias_labels, "counts": dias_counts},
-            "recomendaciones": recomendaciones,
-        }
+        return tablero.ultimos_dias(self.db, ventana_dias)
 
     def obtener_por_id(self, glosa_id: int) -> Optional[GlosaRecord]:
         return self.db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
@@ -569,141 +381,46 @@ class GlosaRepository:
         )
 
     def analytics(self) -> AnalyticsResult:
-        from datetime import date
+        """Las cifras del mes del encabezado y del Tablero.
 
-        from app.core.tz import ahora_bogota
+        Es el mes de Colombia y va por rango, para que la base use los índices
+        de fecha: lo pide cada pantalla abierta cada 30 s (24-10-2026).
 
-        # 24-10-2026, inventario con evidencia: el mes se filtraba con
-        # extract(year/month) sobre creado_en. Con la función sobre la columna
-        # el índice de fecha no sirve, y cada pantalla abierta recorría todas
-        # las glosas cada 30 s. Ahora es un rango, que sí usa el índice, y es
-        # el mes de Colombia: una glosa de las 8 p. m. del último día ya no
-        # cuenta para el mes siguiente (creado_en se guarda en hora universal).
-        hoy = ahora_bogota().date()
-        primero = date(hoy.year, hoy.month, 1)
-        siguiente = date(hoy.year + (hoy.month == 12), hoy.month % 12 + 1, 1)
+        11-11-2026 (prueba en vivo de «7 · Informes»): la cuenta es la de la
+        pantalla Gestión (`informe_gestion.cifras_del_mes_de_todo_el_hospital`).
+        Antes «valor recuperado» era lo glosado menos lo aceptado, también de
+        las glosas que nadie había contestado, y la «tasa de éxito» daba 100 %
+        sin que se hubiera recuperado un peso. Además sumaba las duplicadas
+        ocultas y las anuladas, y el mes era el de la carga al motor: ahora es
+        el de la llegada de la glosa (sin ella, el de la carga)."""
+        from app.services import informe_gestion as gestion
 
-        stats = (
-            self.db.query(
-                func.count(GlosaRecord.id),
-                func.sum(GlosaRecord.valor_objetado),
-                func.sum(GlosaRecord.valor_aceptado),
-            )
-            .filter(
-                GlosaRecord.creado_en >= _inicio_del_dia_en_utc(primero),
-                GlosaRecord.creado_en < _inicio_del_dia_en_utc(siguiente),
-            )
-            .first()
-        )
-
-        total = stats[0] or 0
-        v_objetado = float(stats[1] or 0)
-        v_aceptado = float(stats[2] or 0)
-        v_recuperado = v_objetado - v_aceptado
-
+        c = gestion.cifras_del_mes_de_todo_el_hospital(self.db)
         return AnalyticsResult(
-            glosas_mes=total,
-            valor_objetado_mes=v_objetado,
-            valor_recuperado_mes=v_recuperado,
-            tasa_exito_pct=round((v_recuperado / v_objetado * 100) if v_objetado > 0 else 0, 1),
+            glosas_mes=c["glosas"],
+            valor_objetado_mes=c["glosado"],
+            valor_recuperado_mes=c["recuperado"],
+            valor_aceptado_mes=c["aceptado"],
+            efectividad_pct=c["efectividad_pct"],
+            tasa_exito_pct=c["efectividad_pct"] or 0.0,
         )
 
     def metrics(self) -> dict:
-        by_eps = (
-            self.db.query(
-                GlosaRecord.eps,
-                func.count(GlosaRecord.id),
-                func.sum(GlosaRecord.valor_objetado),
-                func.sum(GlosaRecord.valor_aceptado),
-            )
-            .group_by(GlosaRecord.eps)
-            .all()
-        )
+        """Todas las glosas por entidad, por estado y por familia
+        (`tablero.reparto`, 11-11-2026): sin las duplicadas ocultas ni las
+        anuladas, con el nombre de cada familia del catálogo de la Res. 2284 y
+        con las que faltan por contestar."""
+        from app.services import tablero
 
-        by_estado = (
-            self.db.query(
-                GlosaRecord.estado,
-                func.count(GlosaRecord.id),
-            )
-            .group_by(GlosaRecord.estado)
-            .all()
-        )
-
-        # Métricas por tipo de glosa (basado en prefijo del código)
-        from sqlalchemy import case
-
-        tipo_cases = case(
-            (GlosaRecord.codigo_glosa.like("TA%"), "TARIFA"),
-            (GlosaRecord.codigo_glosa.like("SO%"), "SOPORTES"),
-            (GlosaRecord.codigo_glosa.like("AU%"), "AUTORIZACION"),
-            (GlosaRecord.codigo_glosa.like("CO%"), "COBERTURA"),
-            (GlosaRecord.codigo_glosa.like("PE%"), "PERTINENCIA"),
-            (GlosaRecord.codigo_glosa.like("FA%"), "FACTURACION"),
-            (GlosaRecord.codigo_glosa.like("IN%"), "INSUMOS"),
-            (GlosaRecord.codigo_glosa.like("ME%"), "MEDICAMENTOS"),
-            else_="OTROS",
-        )
-
-        by_tipo = (
-            self.db.query(
-                tipo_cases.label("tipo"),
-                func.count(GlosaRecord.id),
-                func.sum(GlosaRecord.valor_objetado),
-            )
-            .group_by(tipo_cases)
-            .all()
-        )
-
-        return {
-            "by_eps": [
-                {"eps": r[0], "count": r[1], "obj": float(r[2] or 0), "acept": float(r[3] or 0)}
-                for r in by_eps
-            ],
-            "by_estado": [{"estado": r[0], "count": r[1]} for r in by_estado],
-            "by_tipo": [{"tipo": r[0], "count": r[1], "obj": float(r[2] or 0)} for r in by_tipo],
-        }
+        return tablero.reparto(self.db)
 
     def tendencias_mensuales(self, meses: int = 6) -> list:
-        """Obtiene tendencias de los últimos N meses"""
-        from datetime import datetime, timedelta
+        """Lo glosado y lo recuperado de los últimos N meses, por el mes de
+        Colombia en que llegó cada glosa (`tablero.por_mes`, 11-11-2026).
+        «Recuperado» es lo que las entidades levantaron."""
+        from app.services import tablero
 
-        from app.core.tz import TZ_BOGOTA, a_utc
-
-        desde = datetime.now() - timedelta(days=meses * 30)
-
-        # Revisión en contra del 24-10-2026: el mes es el de Colombia, como en
-        # la tarjeta del mes (analytics). Con extract() sobre creado_en, que se
-        # guarda en hora universal, una glosa de las 10 p. m. del último día
-        # caía en el mes siguiente y la gráfica no cuadraba con la tarjeta. Se
-        # agrupa aquí y no en la base para que sirva igual en SQLite y en
-        # PostgreSQL; son tres columnas de los últimos meses.
-        filas = (
-            self.db.query(
-                GlosaRecord.creado_en, GlosaRecord.valor_objetado, GlosaRecord.valor_aceptado
-            )
-            .filter(GlosaRecord.creado_en >= desde)
-            .all()
-        )
-        por_mes: dict[str, list[float]] = {}
-        for creado, obj, acept in filas:
-            if creado is None:
-                continue
-            mes = a_utc(creado).astimezone(TZ_BOGOTA).strftime("%Y-%m")
-            suma = por_mes.setdefault(mes, [0, 0.0, 0.0])
-            suma[0] += 1
-            suma[1] += float(obj or 0)
-            suma[2] += float(acept or 0)
-
-        return [
-            {
-                "mes": mes,
-                "count": n,
-                "objetado": obj,
-                "aceptado": acept,
-                "recuperado": obj - acept,
-            }
-            for mes, (n, obj, acept) in sorted(por_mes.items())
-        ]
+        return tablero.por_mes(self.db, meses)
 
     def top_glosas(self, limit: int = 10) -> list:
         """Top glosas por valor objetado"""

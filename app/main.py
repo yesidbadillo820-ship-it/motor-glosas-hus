@@ -139,6 +139,7 @@ def _sembrar_contratos_default(db, *, force_reseed: bool = False) -> None:
 # para que ambos mecanismos converjan sin duplicados.
 _INDICES_HISTORIAL = [
     ("ix_historial_creado_en", "creado_en"),
+    ("ix_historial_fecha_recepcion", "fecha_recepcion"),
     ("ix_historial_factura", "factura"),
     ("ix_historial_workflow_state", "workflow_state"),
     ("ix_historial_numero_radicado", "numero_radicado"),
