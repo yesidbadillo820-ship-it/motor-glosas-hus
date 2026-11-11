@@ -741,6 +741,29 @@ decida (mandamiento 9 de `CLAUDE.md`).
         09-10, que fue propuesta de Claude. Con esta regla habría contado
         hasta cada glosa, como el v1. Si ya se cargó, no se toca (G-29).
         Si no, lo decide él.
+      - *11-11-2026:* para este mismo paquete lo cambió y se contó hasta la
+        recepción (el punto siguiente).
+    - **11-11-2026: el paquete del 09-11, contado hasta la recepción.** Con la
+      lista de las 72 facturas que tienen calidad, Yesid dijo: «estas que le
+      voy a enviar son extemporáneas por ende todas llevan respuestas
+      extemporaneas». Y enseguida: «las unicas que no son extemporaneas son :
+      HUS0000569947 HUS0000569953 HUS0000569722 HUS0000570102».
+      - *Lo dedujo Claude, y cuadra con los datos:* esas 4 son justo las
+        únicas que no pasan de 20 días hábiles si se cuenta desde la
+        radicación del hospital (la BD) hasta la recepción del paquete, el
+        09-11-2026. Las 4 se radicaron el 08-10 y dan 20 días; las otras 804
+        dan de 22 a 387. Es la opción de 804 extemporáneas que no escogió el
+        09-11.
+      - Con eso se rehicieron la planilla de VCO y el MASIVO: 804 facturas con
+        RE9502, calidad incluida, y esas 4 con RE9901. No queda calidad para
+        las médicas.
+      - *Lo propuso Claude:* las 9 que ya eran extemporáneas el 09-11
+        conservan el texto contado hasta cada glosa, que es el que ya se usó
+        en VCO. Las demás dicen los días hasta el 09-11 (de 22 a 25).
+
+      → *Sin preguntar:* en el paquete del 09-11, la recepción es el
+      09-11-2026. Si vale para los paquetes siguientes está en P-172.
+      *(11-11-2026 · chat; `bitacora/2026-11-09_1431_coosalud-paquete-…`)*
     - **Ya no:** el primer MASIVO del 19-10 contó hasta la fecha de cada glosa
       en VCO, «porque la BD no trae la recepción». Eso lo propuso Claude, y la
       revisión en contra lo corrigió el mismo día, porque la recepción del
@@ -4410,6 +4433,11 @@ aquí y pasa a su frente.
   contar hasta la fecha de cada glosa («Fecha de cada glosa», CO-04). Falta
   que diga si vale siempre, y qué hacer con el MASIVO del LOTE 03, que contó
   hasta el 09-10.
+  *11-11-2026:* para ese mismo paquete lo cambió. Con su lista de las 4 que
+  no son extemporáneas, la cuenta quedó hasta la recepción del 09-11 (CO-04).
+  Sigue abierto:
+  - si para los paquetes siguientes se cuenta así;
+  - qué se hace con el MASIVO del LOTE 03.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.

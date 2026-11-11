@@ -166,29 +166,143 @@ ES PARA QUE ME LO ENTREGUE TODO PERO TODO COMPLETO». Quedó en G-27.
   lista de nombres del motor común (`_cruce_dgh.py`). Se probó con el archivo
   real: lo reconoce y lo entrega con SLNSERPRO_SERVICIO.
 
+**Los OBJECIONES de las 808 (09-11, noche).** Yesid bajó de DGH el
+`DGReportcoosalud.xlsx` (38 MB) y corrió el `--buscar`: salieron 808 de 808
+facturas, en 39.674 renglones.
+- 804 salieron del DGReportcoosalud del 09-11, 3 del DGReport2025coosalud y 1
+  (la HUS423676) del SERVICIOS FACTURADOS COOSALUD DGH. Cada factura sale de
+  una sola base, y las 9 que están en dos bases vienen iguales en las dos.
+- El consolidado sacó 3 lotes, los tres en VERDE con la base:
+  - LOTE 01: 300 facturas, 17.628 renglones, $1.402.818.603;
+  - LOTE 02: 300 facturas, 9.488 renglones, $813.439.015;
+  - LOTE 03: 208 facturas, 7.586 renglones, $622.935.311.
+- Van los 34.702 servicios glosados, y NO_INCLUIDOS = 0. La calidad va: 260
+  renglones CL de 72 facturas.
+- Se cuadró aparte, factura por factura, contra el portal y la base: 0 errores.
+- COOSALUD glosó $2.839.277.702 y se objetan $2.839.192.929. Los $84.773 de
+  diferencia son, en 6 facturas, la cuota moderadora del servicio glosado, que
+  DGH no deja objetar (hoja VALOR_AJUSTADO).
+- COMPLETADOS: 63 renglones de 11 facturas. El más raro es el de la HUS560886:
+  el portal dice «SEROALBUMINA HUMANA IODADA», y en DGH es la albúmina humana
+  al 20 %. Las dos tienen 9 renglones de $615.400 y 6 de $307.700.
+- El LOTE 01 de 9 facturas queda reemplazado: el nuevo LOTE 01 trae esas 9 con
+  los mismos 1.476 renglones. Por si ya lo había subido, se armó también un
+  LOTE 01 sin las 9 (291 facturas, VERDE), en una carpeta aparte.
+- Los consolidados salieron idénticos a los de la planilla de VCO, que no
+  cambia.
+- Todo se entregó en `ENTREGA COMPLETA COOSALUD 09-11-2026 (808 FACTURAS).zip`,
+  con los dos LEEME al día.
+- En el PC, el verificador volvió a dar VERDE en los 3 lotes, con las mismas
+  cifras.
+- **Ojo para las próximas entregas:** al bajarlo del chat, el zip perdió los
+  paréntesis y quedó «ENTREGA COMPLETA COOSALUD 09-11-2026 808 FACTURAS.zip».
+  Por eso falló el primer comando, que llevaba el nombre exacto. El comando
+  para descomprimir tiene que buscar el zip por partes del nombre
+  (`-Filter "*COOSALUD*808*.zip"`), y es mejor no ponerle paréntesis al
+  nombre.
+
+**El MASIVO para el Ing. Nelson (10-11).** Yesid subió los 3 OBJECIONES a DGH
+y mandó el export de SEGUIMIENTO (`Document.xlsx`):
+- trae la hoja `CRRPSEGUIMIENTORECEPCIONOBJECIO`, con las 34 columnas y el
+  `ListadoConceptos.Oid`;
+- son 30.483 conceptos de las 808 facturas, todos «Confirmado», con fecha
+  09-11.
+
+DGH tiene exactamente lo que se subió:
+- las mismas 14.408 combinaciones de factura, concepto y servicio, con el
+  mismo valor ($2.839.192.929);
+- juntó en un solo concepto los renglones repetidos del mismo servicio, y por
+eso los 34.702 renglones quedaron en 30.483.
+
+`respuesta_tramites_dgh.py` armó el MASIVO con:
+- la misma hoja de radicación de la BD de Cartera;
+- `--fecha-cargue 10/11/2026`, el día en que se le manda al Ing., como en los
+  MASIVO anteriores.
+
+Salieron 3 archivos, `MASIVO COOSALUD 10112026 LOTE 01/02/03.xlsx`, con
+400, 400 y 8 facturas:
+- RE9502 en los 1.237 conceptos de las 9 extemporáneas (10 de calidad);
+- RE9901 en 28.991;
+- en blanco los 255 de CALIDAD a tiempo, de 69 facturas (CO-29), que quedan en
+  el REVISAR con su Oid.
+
+Se cuadró aparte, concepto por concepto, contra el export y la planilla de VCO:
+- cada Oid está una sola vez y las 34 columnas van tal cual;
+- los textos de RE9901 y RE9502 son los mismos de VCO;
+- la fecha y el valor aceptado 0 están en todos.
+
+La única diferencia: 162 conceptos de la HUS569778 traen Observaciones de más
+de 32.767 caracteres, y quedan cortados en el tope de Excel, como ya avisa el
+bot.
+
+Se entregó `MASIVO COOSALUD 10112026.zip`, con:
+- los 3 MASIVO y el REVISAR;
+- el SEGUIMIENTO como respaldo;
+- el LEEME;
+- el correo de CO-30.
+
+Al correo se le agregó una línea, que propuso Claude: los 255 ítems CL van
+sin código porque los contesta auditoría médica. Así el Ing. sabe que el
+blanco es a propósito. Las 7 mixtas del 22-09 quedaron en DGH con el texto de
+tarifas, y no se sabe por qué (P-10).
+
+**La calidad y la cuenta hasta la recepción (11-11).** Yesid pidió los números
+de las facturas con calidad a tiempo, y se le mandaron en una tabla y en un
+Excel de 69 renglones. Después mandó 72 facturas: las 69 y las 3 extemporáneas
+que también tienen calidad. Sobre ellas dijo: «estas que le voy a enviar son
+extemporáneas por ende todas llevan respuestas extemporaneas».
+
+Mientras se armaba eso, escribió: «las unicas que no son extemporaneas son :
+HUS0000569947 HUS0000569953 HUS0000569722 HUS0000570102 / esas de calidad todas
+eran extemporaneas?».
+- Esas 4 son justo las únicas que no pasan de 20 días hábiles contando desde la
+  radicación de la BD hasta la recepción del paquete, el 09-11. Las 4 se
+  radicaron el 08-10 y dan 20 días.
+- Con esa cuenta, la calidad sí es toda extemporánea: las 69 dan de 23 a 25
+  días. Hasta la fecha de cada glosa daban de 10 a 17, y por eso habían salido
+  a tiempo.
+- Quedó en CO-04 y en P-172.
+
+Se rehízo todo con la hoja de radicación más una columna FECHA RECEPCION =
+09-11 en 799 facturas. Las 9 de antes se dejaron sin ella, para que conserven
+el texto que ya se usó en VCO.
+- **Planilla de VCO** `RESPUESTAS GLOSAS COOSALUD 11-11-2026.xlsx`:
+  - 36.628 glosas con RE9502 y 104 con RE9901 (las 4);
+  - cuadra glosa por glosa con el portal;
+  - el lector del bot no deja nada para las médicas;
+  - las 9 de antes quedaron idénticas.
+- **MASIVO** `MASIVO COOSALUD 11112026 LOTE 01/02/03.xlsx` (400, 400 y 8
+  facturas):
+  - 30.398 ítems con RE9502 y 85 con RE9901;
+  - ninguno en blanco;
+  - fecha 11/11/2026.
+
+  Se cuadró aparte contra el export y la planilla, con 0 errores.
+- Los OBJECIONES no cambian: salieron idénticos.
+- Se entregó `ENTREGA COOSALUD 11-11-2026 - 804 EXTEMPORANEAS.zip`, con:
+  - el correo de CO-30;
+  - la hoja de radicación con la recepción;
+  - el LEEME, con el piloto de VCO (HUS567341, solo calidad) y las 4
+    ventanas, para lo que siga pendiente.
+- Los MASIVO del 10-11 ya no se mandan.
+- Antes de esa última aclaración se había armado un MASIVO solo con las 72 y
+  otro con las 736 restantes. No se entregaron.
+
 #### PENDIENTE
 
-- Que Yesid corra VCO: paso 0 de soportes, piloto y 4 ventanas. Y que suba
-  los reportes y cuente los pantallazos (CO-14).
-- Que las médicas contesten la calidad. Después, una segunda pasada con sus
-  textos.
-- **P-172:** si «Fecha de cada glosa» vale siempre, y qué se hace con el
-  MASIVO del LOTE 03, que contó hasta el 09-10.
-- La base de DGH de las 799 que faltan: bajar de DGH el reporte SERVICIOS
-  FACTURADOS de COOSALUD (el mismo del DGReport del 15-09, con
-  SLNSERPRO_SERVICIO), con las facturas del 03-09 al 02-10-2026. Después hay
-  que volver a correr el `--buscar`. Con ella salen los OBJECIONES de los 3
-  lotes.
+- Que Yesid corra en VCO lo que siga pendiente con la planilla del 11-11:
+  primero el piloto, después las 4 ventanas. Y que suba los reportes y cuente
+  los pantallazos (CO-14).
+- Que le mande al Ing. Nelson los 3 MASIVO del 11-11 con el correo. Si ya
+  había mandado los del 10-11, que le avise que estos los reemplazan.
+- **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
+  y qué se hace con el MASIVO del LOTE 03.
 
 #### LO QUE SIGUE
 
-- Apenas llegue la base de DGH de las 799: correr el consolidado con
-  `--servicios`, la misma hoja de radicación y `--omitir-facturas` con las 9 del
-  LOTE 01 (si ya se subió). Entregar los LOTE 02 a 04 en VERDE, en la carpeta
-  CONSOLIDADOS COOSALUD 09-11-2026.
-- Después del cargue en DGH, con el SEGUIMIENTO: el MASIVO para el Ing.
-  Nelson. Las 9 extemporáneas van con RE9502 y la calidad a tiempo sin
-  respuesta (CO-29).
+- Si el Ing. devuelve errores del MASIVO: el archivo de errores, y el lote
+  COMPLETO otra vez. Si hay que cambiar la FECHA DE CARGUE, se rehace
+  completo.
 
 #### CHANGELOG
 
