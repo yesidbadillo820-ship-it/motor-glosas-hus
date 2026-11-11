@@ -276,17 +276,25 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
     11-11-2026 (RF-14, Yesid: «Sigue con todos los arreglos»): consulta tiene
     una menos, «Radicar facturas nuevas». Es una pantalla de trabajo: le salía
     en el menú y adentro, «No se pudo cargar. Se requiere rol AUDITOR o
-    superior»."""
+    superior».
+
+    11-11-2026 (PN-28, Yesid: «dale, arregle los diez y siga con Consultar»):
+    y dos menos, las dos pestañas de «Validadores». Le pasaba lo mismo después
+    de escoger los archivos."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 34, "SUPER_ADMIN": 36, "VIEWER": 30}, cuantas
+    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 34, "SUPER_ADMIN": 36, "VIEWER": 28}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
-    assert [p for p, r in _renglones().items() if "sinConsulta: true" in r] == ["radicar-facturas"]
+    assert [p for p, r in _renglones().items() if "sinConsulta: true" in r] == [
+        "radicar-facturas",
+        "validador",
+        "validador-adres",
+    ]
     # Las que todos ven son las del menú de arriba de antes (PN-19, PN-20).
     todos = {p for p, r in _renglones().items() if "todos: true" in r}
     assert todos == {
@@ -310,8 +318,10 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
     # «Importar recepción» es de coordinación, como en la de siempre.
     assert "quien: 'coord', propia: true" in _renglones()["importar-recepcion"]
     assert "if (id === 'importar-recepcion') return V2.esCoordinacion();" in MARCOS
-    # El Validador RIPS es de esta página: no va al marco de la de siempre.
-    assert "gestor: true, propia: true" in _renglones()["validador"]
+    # Los dos validadores son de esta página: no van al marco de la de siempre
+    # (el del ADRES, desde el 11-11-2026; static/v2/v2-validadores.js).
+    for validador in ("validador", "validador-adres"):
+        assert "gestor: true, sinConsulta: true, propia: true" in _renglones()[validador]
 
 
 def _familias() -> list[tuple[list[str], list[str], str]]:
@@ -385,7 +395,7 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
         "AUDITOR": (16, 2),
         "COORDINADOR": (17, 6),
         "SUPER_ADMIN": (17, 8),
-        "VIEWER": (15, 4),  # sin «Radicar facturas nuevas» (RF-14)
+        "VIEWER": (14, 4),  # sin «Radicar facturas nuevas» (RF-14) ni «Validadores» (PN-28)
     }, cabezas_por_rol
 
 

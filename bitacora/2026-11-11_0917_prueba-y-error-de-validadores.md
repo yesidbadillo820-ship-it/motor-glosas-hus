@@ -2,8 +2,9 @@
 
 **Lo que pidió Yesid el 11-11-2026:** «dale, siga con Validadores». Es el botón
 número trece de la prueba y error del menú (5 · Facturas nuevas), con sus dos
-pestañas: «RIPS» y «ADRES (FURIPS)». **Esto es solo la evaluación: no se cambió
-nada del motor.** Los arreglos van después, con su orden.
+pestañas: «RIPS» y «ADRES (FURIPS)». **Lo que sigue es la evaluación, hecha sin
+cambiar nada del motor. Los arreglos, del mismo día, están al final («Arreglado el
+11-11-2026»).**
 
 **Cómo se probó, y su límite.**
 - En la copia de prueba, como gestor, coordinación, administración y usuario de solo
@@ -82,7 +83,7 @@ nada del motor.** Los arreglos van después, con su orden.
    - **Arreglo:**
      - que el veredicto diga lo que es: «Sin reparos en lo que se pudo revisar», y
        debajo, en claro, qué no se revisó y en cuántos servicios;
-     - *(decide Yesid, P-185)* sumarle a la pestaña la revisión de estructura que
+     - *(decide Yesid, P-187)* sumarle a la pestaña la revisión de estructura que
        ya existe, el cruce con el XML de la factura y un selector de entidad. Con
        eso sí sería un validador de RIPS.
 2. **Dos pacientes en la misma factura salen como «doble facturación».** Un RIPS
@@ -100,7 +101,7 @@ nada del motor.** Los arreglos van después, con su orden.
    - El usuario de solo consulta también anota, aunque no puede ver el libro.
    - **No se pudo comprobar** si el sistema de facturación ya le manda facturas al
      motor. Si no, esas cifras son solo lo que se revisa a mano aquí.
-   - *Arreglo:* apagar el botón al primer clic. *(Decide Yesid, P-185)* que lo
+   - *Arreglo:* apagar el botón al primer clic. *(Decide Yesid, P-187)* que lo
      revisado a mano se cuente aparte de lo que manda el sistema de facturación.
 4. **El Excel del ADRES se demora mucho con paquetes grandes, y se arma al bajarlo.**
    - **Medido con reclamaciones ficticias:**
@@ -148,14 +149,14 @@ nada del motor.** Los arreglos van después, con su orden.
    - La pestaña «RIPS» trae un cuadro del ADRES. Es lo mismo de la pestaña ADRES,
      pero pierde el resultado al cambiar de pantalla; la otra lo conserva.
    - La pestaña «ADRES» trae el buscador de autorizaciones, que trabaja con RIPS.
-   - *Arreglo (decide Yesid, P-185):* en «RIPS», lo de los RIPS (la revisión y las
+   - *Arreglo (decide Yesid, P-187):* en «RIPS», lo de los RIPS (la revisión y las
      autorizaciones); en «ADRES», el validador del ADRES, una sola vez.
 8. **El usuario de solo consulta ve la pantalla, y la mitad no le funciona.**
    - Revisar un RIPS: sí puede, y queda anotado.
    - Validar el ADRES o buscar autorizaciones: después de escoger los archivos le
      sale «Se requiere rol AUDITOR o superior».
    - La guía dice «Quién la ve: todos los roles» (4.3 y 4.19).
-   - *Arreglo (decide Yesid, P-185):* es de permisos, como RF-14. Se propone
+   - *Arreglo (decide Yesid, P-187):* es de permisos, como RF-14. Se propone
      quitársela del menú.
 9. **Los avisos de error están escritos para programadores.**
    - Al escoger el CUV en vez del RIPS: «No hay nada que evaluar: el cuerpo no trae
@@ -205,21 +206,129 @@ nada del motor.** Los arreglos van después, con su orden.
 - **Los archivos del sistema de facturación** con marca al inicio (BOM) o con
   tildes en otra codificación se leyeron sin problema.
 
+### Arreglado el 11-11-2026
+
+**Lo que pidió Yesid:** «dale, arregle los diez y siga con Consultar».
+
+1. **El veredicto del RIPS dice lo que es, y la estructura sí se revisa.**
+   - Ya no dice «Se puede radicar». Dice «Sin reparos en lo que se pudo revisar»,
+     «Con advertencias» o «Hay que corregir antes de radicar», y debajo, siempre,
+     **qué se revisó y qué no**.
+   - La estructura se revisa con el validador que ya existía: el RIPS de la prueba
+     sale con sus nueve errores, cada uno con el sitio («Usuario 1 · consulta 1 ·
+     codPrestador»), qué pasa y cómo se arregla.
+   - **Se comprobó con el caso real que hay:** el RIPS que entregó el sistema de
+     facturación (HUS558039) sale sin ningún error, como debe ser.
+   - La factura en $ 0 y el valor negativo se avisan. La fecha futura y el servicio
+     anterior al nacimiento del paciente son error.
+   - Cuando el motor no conoce el nombre de un código, lo dice: «El sexo, la edad y
+     la vía en 2 de los 3 servicios…».
+2. **Los repetidos se cuentan por paciente.** Dos pacientes con la misma consulta
+   el mismo día ya no salen como doble facturación; el mismo paciente dos veces, sí.
+3. **Lo revisado a mano ya no cambia las cifras de la Pre-auditoría.**
+   - Lo que revisa una persona se cuenta aparte: «RIPS (últimos 90 días): … · aparte,
+     41 a mano».
+   - El botón se apaga con el primer clic.
+   - El usuario de solo consulta ya no puede anotar.
+4. **El Excel del ADRES sale igual y sin la demora.**
+
+   | Reclamaciones | Antes | Ahora |
+   |---|---|---|
+   | 100 | 19 s | 2 s |
+   | 200 | 1 min 2 s | 4 s |
+   | 2.000 | no terminó en 16 minutos | 39 s |
+
+   - El libro es el mismo, celda por celda: se comparó con el de antes en siete
+     paquetes ficticios (valores, colores, bordes y formato de los números).
+   - Se arma cuando termina la validación, y la pantalla lo dice: «Armando el Excel
+     de 2.000 factura(s)…». Bajarlo es inmediato.
+   - El arreglo le sirve también al bot de doble clic (`VALIDAR_FURIPS.cmd`).
+   - **Lo que sigue igual:** el Excel se arma en memoria. Con 2.000 reclamaciones
+     ficticias ocupó cerca de 1 GB mientras se armaba.
+5. **El FURIPS vacío se dice.** «Los FURIPS que subió no traen ninguna
+   reclamación: están vacíos…», sin botón de Excel.
+6. **Las autorizaciones ya no dicen que todo está bien sin haber leído nada.**
+   - Si nada de lo subido es un RIPS, no baja ningún Excel y la pantalla dice qué
+     era: «“CUV_HUS970022.json” no es un RIPS: parece el CUV…».
+   - Si hay RIPS y otros archivos: «Se leyeron 2 RIPS. 1 archivo no era un RIPS:
+     está al final de la hoja RESUMEN».
+   - Dos archivos que se llaman igual ya no se pisan: de la carpeta completa cada
+     uno viaja con su subcarpeta, y el Excel la muestra.
+7. **Cada herramienta está una sola vez.** En «RIPS», la revisión y el buscador de
+   autorizaciones. En «ADRES (FURIPS)», su validador. Las dos pestañas son ya de la
+   página nueva.
+8. **El usuario de solo consulta ya no tiene Validadores en el menú** (PN-28). Si
+   llega por la dirección, la pantalla le dice que es de trabajo.
+9. **Los avisos de error van en claro.** Por ejemplo:
+   - «“cuv.json” no es el RIPS: parece el CUV (la respuesta del Ministerio). Escoja
+     el JSON del RIPS»;
+   - «Al RIPS le falta el número de la factura (numFactura)»;
+   - «El RIPS trae 20.001 consultas de un mismo usuario y el tope es 20.000…». Ese
+     aviso pesaba 13 MB y ahora pesa 122 letras;
+   - los reparos dicen «se corrige antes de radicar».
+10. **Menores:**
+    - la validación más reciente de cada persona se conserva, aunque los demás
+      validen veinte veces;
+    - al cambiar de pantalla y volver, lo último que se revisó o validó sigue ahí;
+    - la pantalla dice qué archivos no se tuvieron en cuenta;
+    - el Excel muestra la carpeta como la subió el auditor («ADRES/HUS980001»);
+    - se pueden revisar varios RIPS de una vez (hasta 50);
+    - cada resultado dice si se usó la IA;
+    - sin entidad ya no salen dos puntos seguidos, y se quitó lo del «puerto 8010».
+
+**Lo que NO se hizo, y por qué:**
+- **El cruce con el XML de la factura y con el CUV, y escoger la entidad** (para la
+  tarifa y el contrato). En el repositorio no hay un XML ni un CUV reales del
+  hospital con los cuales comprobar que no dé falsas alarmas. Cada resultado dice
+  que esas tres cosas no se revisaron. Sigue en P-187.
+- **Quitar la marca «En prueba».** Las dos pantallas cambiaron hoy: la marca se
+  queda hasta que Yesid las pruebe en el PC. Sigue en P-187.
+
+**Cómo queda la nota (la pone Claude): 8 de 10.** Ya no promete lo que no revisa,
+y lo que no sirve lo dice en claro. Le falta el cruce con el XML y el CUV para ser
+un validador completo del RIPS.
+
+**De paso se encontró y se corrigió:**
+- **La tabla de pantallas por rol de la guía** decía que consulta tenía 31. Desde
+  RF-14 tenía 30, y con este cambio queda en 28.
+- **El ZIP que se sube** podía dejar un archivo en la carpeta de al lado si su
+  nombre empezaba igual. Ya no.
+- **El informe de autorizaciones** salía en el orden que diera el disco. Ahora va
+  siempre por carpeta.
+
+**Cómo se comprobó:**
+- **143 pruebas nuevas.** Para comprobar que vigilan algo, se deshizo un arreglo a
+  la vez en una copia (16 arreglos): las 16 veces falló la prueba que le toca.
+- **En vivo, en la copia de prueba, con los mismos archivos ficticios de la
+  evaluación:** 42 pasos en el navegador, sin un solo error en la página.
+  - Como gestor, las dos pestañas completas; como consulta, el menú y las dos
+    direcciones.
+  - La página de siempre (su validador del ADRES y sus autorizaciones) y la página
+    de Pre-auditoría.
+  - Con volumen: 2.000 reclamaciones ficticias desde la pantalla, listas en 38 s.
+  - Veintidós validaciones de otra persona: la del gestor siguió ahí, con su Excel.
+- **Lo que no se pudo comprobar:**
+  - con un paquete real del ADRES y sus PDF;
+  - por el túnel;
+  - con las claves de la IA;
+  - cuánta memoria tiene el PC para un paquete muy grande.
+- Al terminar, la copia quedó como estaba (se borraron 44 revisiones ficticias).
+
 #### PENDIENTE
 
-- **Los arreglos, cuando Yesid dé la orden.** Los puntos 2, 4, 5, 6, 9 y los
-  menores no necesitan decisión. Del 1 y del 3, la parte que no necesita decisión
-  es el letrero del veredicto y el doble clic.
-- **Lo que decide Yesid (P-185 del registro):**
-  - si la pestaña «RIPS» se vuelve un validador de verdad (estructura, cruce con el
-    XML y entidad) o solo se le corrige el letrero;
-  - si lo que se revisa a mano cuenta en las cifras de la Pre-auditoría;
-  - si las herramientas se reordenan entre las dos pestañas;
-  - si el usuario de solo consulta sigue viendo Validadores;
-  - si al ADRES se le quita la marca «En prueba»: la bitácora del 18-08 anota la
-    prueba con tres facturas reales.
-- **Probar en el PC con un RIPS y un paquete del ADRES reales,** con sus PDF: aquí
-  el cruce con los soportes no se pudo ejercitar.
+- **Probar en el PC, con un caso real:**
+  - revisar el RIPS de una factura ya radicada: debe salir sin errores de
+    estructura;
+  - validar un paquete del ADRES con sus PDF y comparar el Excel con uno de antes;
+  - buscar autorizaciones escogiendo una carpeta completa.
+- **Falta que Yesid confirme** lo que propuso Claude junto a PN-28 (está en
+  `docs/DECISIONES_DEL_AUDITOR.md`).
+- **P-187:** si la pestaña «RIPS» cruza también con el XML y el CUV y deja escoger
+  la entidad, y cuándo se le quita «En prueba». (En la primera versión de esta
+  nota se llamó P-185. Ese número lo tomó el mismo día otro chat, para otro
+  pendiente, y este pasó al siguiente libre.)
+- **La guía en Word** (`docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.docx`) no se volvió a
+  generar: tiene los capítulos de antes. La guía en `.md` sí está al día.
 
 #### LO QUE SIGUE
 
@@ -229,5 +338,47 @@ nada del motor.** Los arreglos van después, con su orden.
 
 #### CHANGELOG
 
-- Sin cambios de código: es solo la evaluación.
-- `docs/DECISIONES_DEL_AUDITOR.md`: el pendiente P-185.
+- **El motor:**
+  - `app/services/validador_rips.py` (nuevo): leer el archivo (`leer`), la
+    estructura (`revisar_estructura`, `donde_esta`), lo que no puede ser
+    (`revisar_coherencia`) y todo junto (`revisar`). Devuelve `RevisionRips`.
+  - `app/api/routers/validador_rips.py` (nuevo): `POST /validador-rips/revisar`,
+    para gestor o superior. Montada en `app/main.py`.
+  - `app/services/preauditoria_concurrente.py`: `es_a_mano`, `resumen` con
+    `a_mano`, y `evaluar(..., momento=)`.
+  - `app/services/preauditoria_reglas_duras.py`: `Contexto.momento`, los
+    repetidos por `ItemFactura.usuario`, y `texto_del_item`.
+  - `app/services/preauditoria_contrato.py` y `preauditoria_rips.py`: cada línea
+    lleva a su paciente cuando la factura trae varios.
+  - `app/api/routers/pre_auditoria.py`: las personas, de gestor para arriba; los
+    errores, sin lo que se mandó.
+  - `app/services/validador_adres_service.py`: el FURIPS vacío, el Excel al
+    terminar (`ESTADO_ARMANDO`), `_los_que_sobran`, `ruta_para_guardar`,
+    `informe_de_autorizaciones` (`SinRips`), `descartar_trabajo` y el ZIP.
+  - `app/api/routers/validador_adres.py`: `descartados`, quién validó, la carpeta
+    que no se queda si la subida se rechaza, y las cabeceras `X-Rips-Leidos` y
+    `X-Rips-No-Leidos`.
+- **Las herramientas:**
+  - `tools/adres/validar_furips.py`: `generar_excel` lleva la cuenta del renglón y
+    reutiliza el formato; `relativo_a`.
+  - `tools/autorizaciones_rips.py`: `analizar`, `informe_de`, `parece_cuv`, los
+    motivos en claro, `relativo_a` y las subcarpetas en orden.
+  - `tools/validar_json_rips.py`: los textos de los hallazgos, con sus tildes.
+- **La pantalla:**
+  - `static/v2/v2-validadores.js` (nuevo): las dos pestañas. Sale de
+    `static/v2/v2-pantallas.js`.
+  - `static/v2/v2-base.js`: `sinConsulta` y `propia` en los dos renglones del menú;
+    `api(..., {blob})` devuelve también `cabecera()`.
+  - `static/v2/v2.css`, `static/v2.html`, `static/index.html` y
+    `static/preauditoria.html`.
+- **Documentos:** la guía (1.2, 4.3 y 4.19) y su imagen `24-validador-rips.png`;
+  el registro (PN-28 y P-187); `docs/ARQUITECTURA_V3_PILAR2_PREAUDITORIA.md`.
+- **Pruebas nuevas (143):**
+  - `tests/test_services/test_lo_que_salio_en_la_prueba_de_validadores.py` (79);
+  - `tests/test_api/test_lo_que_salio_en_la_prueba_de_validadores_api.py` (36);
+  - `tests/test_tools/test_lo_que_salio_en_la_prueba_de_validadores_herramientas.py`
+    (16);
+  - `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_validadores.py` (12, tres
+    de ellas en un navegador de verdad).
+- **Prueba de antes que se ajustó a propósito:** `test_una_sola_pagina.py`
+  (consulta ve dos pantallas menos y el renglón del menú).

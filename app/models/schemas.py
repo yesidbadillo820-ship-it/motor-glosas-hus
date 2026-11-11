@@ -569,6 +569,9 @@ class ValidacionAdresIniciadaOut(BaseModel):
     trabajo_id: str
     archivos: int
     estado: str = "EN_COLA"
+    # Los que se subieron y no se tuvieron en cuenta, por su extensión
+    # (11-11-2026): antes se descartaban sin avisar.
+    descartados: list[str] = []
 
 
 class ContratoOut(BaseModel):

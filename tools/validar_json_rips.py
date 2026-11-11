@@ -64,10 +64,10 @@ from typing import Any
 # Modalidad de prestacion del servicio de salud.
 MODALIDAD_GRUPO_SERVICIO = {
     "01": "Intramural",
-    "02": "Extramural - unidad movil",
+    "02": "Extramural - unidad móvil",
     "03": "Extramural - domiciliaria",
     "04": "Extramural - jornada de salud",
-    "05": "Extramural - atencion prehospitalaria o transporte asistencial",
+    "05": "Extramural - atención prehospitalaria o transporte asistencial",
     "06": "Telemedicina interactiva",
     "07": "Telemedicina no interactiva",
     "08": "Telemedicina telexperticia",
@@ -76,22 +76,22 @@ MODALIDAD_GRUPO_SERVICIO = {
 
 GRUPO_SERVICIOS = {
     "01": "Consulta externa",
-    "02": "Apoyo diagnostico y complementacion terapeutica",
-    "03": "Internacion",
-    "04": "Quirurgico",
-    "05": "Atencion inmediata",
+    "02": "Apoyo diagnóstico y complementación terapéutica",
+    "03": "Internación",
+    "04": "Quirúrgico",
+    "05": "Atención inmediata",
 }
 
 CONCEPTO_RECAUDO = {
     "01": "Copago",
     "02": "Cuota moderadora",
-    "03": "Cuota de recuperacion",
+    "03": "Cuota de recuperación",
     "04": "Pagos compartidos en planes voluntarios de salud",
     "05": "No aplica",
 }
 
 TIPO_DIAGNOSTICO_PRINCIPAL = {
-    "01": "Impresion diagnostica",
+    "01": "Impresión diagnóstica",
     "02": "Confirmado nuevo",
     "03": "Confirmado repetido",
 }
@@ -409,8 +409,8 @@ def revisar_codigos(servicio: dict, ubicacion: str) -> list[Hallazgo]:
                 Hallazgo(
                     "ERROR",
                     f"{ubicacion}.{campo}",
-                    f"El codigo '{valor}' no existe en la tabla de referencia.",
-                    f"Valores validos: {opciones}.",
+                    f"El código '{valor}' no existe en la tabla de referencia.",
+                    f"Valores válidos: {opciones}.",
                 )
             )
     return hallazgos
@@ -423,7 +423,7 @@ def revisar_servicio(tipo: str, servicio: dict, ubicacion: str) -> list[Hallazgo
             solucion = ""
             if campo == "modalidadGrupoServicioTecSal":
                 solucion = (
-                    "Para una atencion presencial en la sede va '01' (Intramural); "
+                    "Para una atención presencial en la sede va '01' (Intramural); "
                     "si fue por telemedicina interactiva, '06'."
                 )
             elif campo == "grupoServicios":
@@ -432,7 +432,7 @@ def revisar_servicio(tipo: str, servicio: dict, ubicacion: str) -> list[Hallazgo
                 Hallazgo(
                     "ERROR",
                     f"{ubicacion}.{campo}",
-                    "Campo obligatorio que viene vacio (null). "
+                    "Campo obligatorio que viene vacío (null). "
                     "El Ministerio lo rechaza con 'Dato requerido'.",
                     solucion,
                 )
@@ -449,9 +449,9 @@ def revisar_servicio(tipo: str, servicio: dict, ubicacion: str) -> list[Hallazgo
             Hallazgo(
                 "ERROR",
                 f"{ubicacion}.codPrestador",
-                f"El codigo tiene {len(cod.strip())} caracteres y en el RIPS debe tener "
+                f"El código tiene {len(cod.strip())} caracteres y en el RIPS debe tener "
                 f"{LARGO_COD_PRESTADOR_RIPS}.",
-                "Es el codigo de habilitacion de la SEDE: municipio (5) + prestador (5) + "
+                "Es el código de habilitación de la SEDE: municipio (5) + prestador (5) + "
                 "sede (2). Se consulta en REPS con el NIT.",
             )
         )
@@ -491,7 +491,7 @@ def revisar_estructura(data: dict) -> list[Hallazgo]:
             Hallazgo(
                 "ERROR",
                 "numNota",
-                f"Viene un numero de nota ('{num_nota}') pero 'tipoNota' esta vacio. "
+                f"Viene un número de nota ('{num_nota}') pero 'tipoNota' está vacío. "
                 "En una factura de venta los dos campos van en null.",
                 'Dejar "tipoNota": null y "numNota": null.',
             )
@@ -502,8 +502,8 @@ def revisar_estructura(data: dict) -> list[Hallazgo]:
                 Hallazgo(
                     "ERROR",
                     "tipoNota",
-                    f"El tipo de nota '{tipo_nota}' no es valido.",
-                    f"Valores validos: {', '.join(sorted(TIPOS_NOTA))}.",
+                    f"El tipo de nota '{tipo_nota}' no es válido.",
+                    f"Valores válidos: {', '.join(sorted(TIPOS_NOTA))}.",
                 )
             )
         if _falta(num_nota):
@@ -511,13 +511,13 @@ def revisar_estructura(data: dict) -> list[Hallazgo]:
                 Hallazgo(
                     "ERROR",
                     "numNota",
-                    f"Se informo tipoNota '{tipo_nota}' pero no el numero de la nota.",
+                    f"Se informó tipoNota '{tipo_nota}' pero no el número de la nota.",
                 )
             )
 
     usuarios = data.get("usuarios")
     if not isinstance(usuarios, list) or not usuarios:
-        hallazgos.append(Hallazgo("ERROR", "usuarios", "El JSON no trae ningun usuario."))
+        hallazgos.append(Hallazgo("ERROR", "usuarios", "El JSON no trae ningún usuario."))
         return hallazgos
 
     for i, usuario in enumerate(usuarios):
@@ -528,7 +528,7 @@ def revisar_estructura(data: dict) -> list[Hallazgo]:
                     Hallazgo(
                         "ERROR",
                         f"{ubic_u}.{campo}",
-                        "Campo obligatorio del usuario que viene vacio (null).",
+                        "Campo obligatorio del usuario que viene vacío (null).",
                     )
                 )
         hallazgos.extend(revisar_fecha("fechaNacimiento", usuario.get("fechaNacimiento"), ubic_u))
@@ -539,7 +539,7 @@ def revisar_estructura(data: dict) -> list[Hallazgo]:
                 Hallazgo(
                     "ERROR",
                     f"{ubic_u}.servicios",
-                    "El usuario no tiene ningun servicio registrado.",
+                    "El usuario no tiene ningún servicio registrado.",
                 )
             )
             continue

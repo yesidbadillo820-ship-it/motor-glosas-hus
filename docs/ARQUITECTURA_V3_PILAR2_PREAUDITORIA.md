@@ -41,7 +41,7 @@ un **JSON** con el dictamen. Una sola llamada, sincrónica:
 
 ```
 POST /pre-auditoria/evaluar
-Header: X-Agente-Token: <token de máquina>     (o sesión de auditor)
+Header: X-Agente-Token: <token de máquina>     (o la sesión de gestor, coordinación o administración)
 ```
 
 **Latencia.** El facturador tolera hasta **15 segundos**. Nosotros nos
@@ -146,6 +146,15 @@ Lo que NO se cuenta: una bloqueada que nunca volvió. No sabemos si la
 corrigieron, si la timbraron igual o si la dejaron quieta. Esa plata va
 aparte, en **riesgo sin resolver**. Inflar la primera cifra con la segunda
 sería la forma más rápida de que nadie vuelva a creerle al tablero.
+
+**Lo que revisa una persona va aparte (11-11-2026).** Las cifras de arriba
+cuentan solo lo que manda el sistema de facturación. Una evaluación pedida
+por una persona —desde la pestaña «RIPS» de Validadores, o con su sesión por
+esta misma ruta— queda en el libro con su correo y se cuenta en `a_mano`
+(`preauditoria_concurrente.es_a_mano`). En la prueba de ese día, una factura
+ficticia bloqueada dejó «riesgo sin resolver $ 235.000» y, al revisarla otra
+vez, esa plata pasó a «dinero salvado». El rol de consulta ya no puede pedir
+evaluaciones: no anota.
 
 ## 6. Lo que este pilar NO hace
 
