@@ -149,6 +149,49 @@ mostró el plan:
   archivo más, con las carpetas vacías y con la versión anterior). En ninguno
   se cambia algo que ya estuviera en Z:.
 
+**La versión 3 en el PC real (11-11, 15:30).** Yesid la corrió con `--copiar
+--la-mas-nueva`, pegó la pantalla y subió el ZIP. **No copió nada y en Z: no
+cambió nada** (lo dice el registro `COPIA 11-11-2026 153002.txt`).
+
+| Consecutivo | Lo que dijo | Qué significa |
+|---|---|---|
+| GI-33-5663 (Chicamocha) | YA ESTA COMPLETO EN Z: | Los 32 archivos de Z: son iguales a los del PC |
+| GI-33-5664, GI-33-5665, GR-33-2275, GR-33-2276 | REVISE LOS AVISOS | No falta ningún archivo. En cada una, el PDF del oficio que está en Z: no es el mismo del PC; lo demás es igual |
+| GI-33-5678 (FAMISANAR) | EL OFICIO TIENE DATOS SIN LLENAR | No se copió: el Word dice «[Nombre de quien firma] [Cargo]» |
+| GI-33-5679 (MUTUAL) | NO ESTA EN EL PC | Sigue en borrador y sin carpeta |
+
+- *Es deducción de Claude, sin comprobar:* en Z: están los oficios que Yesid
+  firmó o cambió después. El de la GR-33-2275 no cambió en el PC desde la
+  versión anterior y aun así el de Z: es otro, así que no es una versión vieja
+  del chat. El programa no los tocó.
+- Defecto del programa que se vio: la pantalla dice «REVISE LOS AVISOS» pero no
+  muestra los avisos; hay que abrir el plan. Si se vuelve un bot, el resumen
+  debe decir cuál archivo no coincide.
+
+**El control de Z:, a las 15:26.** El ZIP trajo otra copia de `10 OCTUBRE.xlsx`,
+modificada a las 15:26. Se comparó con la de las 14:50:
+- **Las 46 celdas del consecutivo ya están en Z:**, las mismas de la lista,
+  incluidas las ocho que están a nombre de Karen Ortiz. Las tres de MUTUAL con
+  `GI-19-5650-2026` siguen igual.
+- **Las fechas de notificación no las puso Claude.** En 41 de las 46 quedó la
+  misma fecha de vencimiento del renglón. Tres bloques no cuadran con lo que
+  hay anotado:
+  - Chicamocha (30): 21/10/2026, que es anterior a la fecha de entrega del
+    mismo renglón (03/11/2026) y al día en que se armó el GI (03-11);
+  - GI-33-5678: 05/11/2026 por CORREO; los archivos del oficio son del 06-11;
+  - GI-33-5679: 03/11/2026 por PLATAFORMA; según la nota de MUTUAL del 06-11,
+    la 555612 se envió el 05-11, la 554729 el 06-11 y la 569939 no se había
+    enviado.
+
+  No hay comprobantes en el chat, así que no se sabe la fecha real (G-48). Se
+  le dijo en una frase; lo decide él.
+- Falta el medio en 35 renglones (Chicamocha, GI-33-5664 y GI-33-5665).
+- En seis renglones de MUTUAL de Karen Ortiz que no son de sus consecutivos
+  (filas 1084, 1286, 1318 y 1336 a 1338) apareció «PLATAFORMA», sin GI ni
+  fecha. Puede ser un arrastre del filtro o lo pudo poner ella: no se sabe.
+- Sus 390 de COOSALUD de octubre quedaron con fecha 29/10/2026 y PLATAFORMA,
+  sin GI. El número lo da él (CO-31).
+
 **Para la segunda parte** quedó listo, en el chat, el llenador del control. Se
 probó sobre el `11_NOVIEMBRE.xlsx` real con un mapa de prueba: de 30.228 celdas
 cambian solo las pedidas. Sigue DS-21: no toca el original, deja `_GI.xlsx` y
@@ -157,31 +200,29 @@ ni medio de notificación sin evidencia (G-48).
 
 #### PENDIENTE
 
-- Que Yesid corra la versión 3 con `--copiar --la-mas-nueva`. Con eso se sabe
-  si las cinco carpetas que ya están en Z: tienen todo, y se completan si
-  están vacías.
-- El GI-33-5678: mirar el PDF. Si está completo, copiar con
-  `--con-corchetes`; si no, cambiar primero el oficio por el que se envió.
+- El GI-33-5678: completar el oficio (nombre y cargo de quien firma) y
+  copiarlo con `--copiar --solo GI-33-5678-2026`; o copiarlo como está, con
+  `--con-corchetes`. Lo decide Yesid.
 - El GI-33-5679 de MUTUAL: sigue en borrador y sin carpeta. Cuando esté, va en
   `D:\USUARIO CARTERA\Documents\GI-33-5679-2026\` y el programa crea
   `MUTUAL SER\RESPUESTA GLOSA INICIAL` en noviembre, como en octubre.
-- Pasar las 46 celdas al control de octubre de Z: y poner la fecha y el medio
-  de notificación de cada envío.
-- P-190: si llevan su GI las facturas que están a nombre de Karen Ortiz, y qué
-  pasa con las tres de MUTUAL que ya tienen `GI-19-5650-2026`.
-- Las 808 de COOSALUD del 11-11 no tienen GI: es el trabajo nuevo, y el número lo
+- En el control de Z:: que Yesid revise las fechas de notificación de los tres
+  bloques, ponga el medio que falta y mire los seis renglones de MUTUAL de
+  Karen Ortiz que quedaron con «PLATAFORMA».
+- P-190: qué pasa con las tres de MUTUAL que ya tenían `GI-19-5650-2026`.
+- Las 390 de COOSALUD de octubre y las 808 del 11-11 no tienen GI: el número lo
   da Yesid (CO-31).
 - Lo de la batería masiva sigue como estaba: falta la tanda 4 y las respuestas a
   P-185, P-186 y P-71.
 
 #### LO QUE SIGUE
 
-1. Correr la versión 3 y pegar el RESUMEN.
-2. Resolver el oficio del GI-33-5678 y copiarlo.
-3. Pasar las celdas al control de octubre.
-4. Si este trabajo se repite cada mes, proponerle a Yesid volver el programa y
-   el llenador del control un bot del repositorio, con sus pruebas. Hoy viven
-   solo en el chat.
+1. Resolver el oficio del GI-33-5678 y copiarlo a Z:.
+2. Terminar el GI-33-5679 y copiarlo.
+3. Si este trabajo se repite cada mes, proponerle a Yesid volver el programa y
+   el llenador del control un bot del repositorio, con sus pruebas, y con el
+   resumen de pantalla diciendo qué archivo no coincide. Hoy viven solo en el
+   chat.
 
 #### CHANGELOG
 

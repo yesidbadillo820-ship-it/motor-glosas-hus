@@ -5017,6 +5017,10 @@ aquí y pasa a su frente.
     llenaron las ocho que tenían la celda vacía. En la lista van aparte, con
     «A NOMBRE DE KAREN ORTIZ». Él pasa las celdas al control de Z: y decide si
     esas van.
+  - *11-11-2026, 15:26 (lo vio Claude en la copia del control que trajo el
+    programa; él no lo dijo en el chat):* las ocho celdas ya están llenas en
+    el control de Z:, igual que las otras 38. Queda por decir qué pasa con las
+    tres que ya traían `GI-19-5650-2026`.
 
   *(11-11-2026 · lo vio Claude al llenar el control · decide Yesid ·
   `bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
