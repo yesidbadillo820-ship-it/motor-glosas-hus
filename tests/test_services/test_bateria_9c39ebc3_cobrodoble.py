@@ -212,12 +212,16 @@ def _motor(
     respuestas: list[str],
     valor_aceptado: str = "0",
     eps: str = "NUEVA EPS",
+    info_tarifa=None,
+    fecha_del_rips=None,
     **campos,
 ):
     """El motor completo; la IA, falsa. Devuelve (resultado, [(system, user)]).
 
     `eps` y `campos` (los demás datos del formulario, como `fecha_radicacion`) son
     del 10-11-2026, para las pruebas de punta a punta de la batería masiva.
+    `info_tarifa` (la fila de tarifa que arma el router) y `fecha_del_rips` (la
+    fecha del servicio, que sale del RIPS: P-45) son del 11-11-2026, tanda 3.
     """
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
@@ -231,7 +235,9 @@ def _motor(
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    from tests.test_services.rips_de_prueba import rips_de
+
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips_de(fecha_del_rips))
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     recibido: list[tuple[str, str]] = []
     pendientes = list(respuestas)
@@ -258,7 +264,9 @@ def _motor(
         numero_factura="HUS0000999918",
         **campos,
     )
-    r = asyncio.run(gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={}))
+    r = asyncio.run(
+        gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={}, info_tarifa=info_tarifa)
+    )
     return r, recibido
 
 

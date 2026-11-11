@@ -242,6 +242,190 @@ def _fila_del_contrato_que_regia(info_tarifa: dict, tarifa: dict, eps: str, fech
     return _es_del_contrato_vigente(tarifa, eps, fecha_servicio)
 
 
+def _el_contrato_que_no_regia(eps: str, fecha_servicio) -> dict | None:
+    """El contrato de la entidad que el motor sabe que no regía ese día, o None.
+
+    Lo mismo que decide el BLOQUE 1 del prompt (`glosa_ia_prompts`): con fecha, la
+    malla conoce al pagador y ningún contrato suyo cubría ese día
+    (`_contrato_que_no_regia`): el que terminó antes o el que empezó después.
+    None si un contrato cubría el día, si la malla no conoce al pagador o si la
+    malla no se puede leer: ahí todo sigue como estaba.
+
+    Sin ninguna fecha tampoco se aparta nada. Ahí el Dispensario contesta con su
+    texto fijo, que nombra el anexo del contrato 440 (`_dmbug_cubierto_por_el_
+    contrato`: «sin fecha del servicio se deja pasar el texto»), y su protección
+    «pide menos de lo que ya le pagaron» necesita la fila del anexo. Qué hacer
+    sin ninguna fecha es la pregunta P-71, que decide Yesid.
+    """
+    dia = _una_fecha(fecha_servicio)
+    if dia is None:
+        return None
+    try:
+        from app.services.glosa_ia_prompts import _contrato_que_no_regia
+
+        return _contrato_que_no_regia(eps, dia)
+    except Exception:  # noqa: BLE001 — sin la malla no se aparta nada
+        return None
+
+
+def sin_la_fila_de_un_contrato_que_no_regia(
+    info_tarifa: dict | None, *, eps: str = "", fecha_servicio=None, fecha_cierta: bool = True
+) -> tuple[dict | None, str]:
+    """`info_tarifa` sin la fila del anexo de un contrato que no regía, y el aviso.
+
+    11-11-2026 (batería masiva, tanda 3: M227, M269 y M300). La base de tarifas
+    no filtra por vigencia (ver el encabezado de este módulo). Con el contrato
+    440 del Dispensario terminado el 30-07-2026 y una glosa radicada el
+    31-08-2026, el motor le decía a la IA «Contrato vigente: SIN CONTRATO
+    PACTADO» y, tres renglones más abajo, «Valor pactado: $2.651.032» y «BLOQUE
+    EXTRA: TARIFA ESPECÍFICA DEL CUPS (autoritativa)… Contrato: 440-DIGSA-DMBUG-
+    2025… Cita SIEMPRE el contrato». El escrito salió LISTO con «EL VALOR PACTADO
+    EN EL CONTRATO 440-DIGSA-DMBUG-2025 ES DE $2.651.032». En M269 y M300 el
+    bloque «EXCEDENTE FACTURADO» sacó además la cuenta con esa tarifa y la IA
+    escribió «EL EXCEDENTE RECONOCIDO ES $992.892, POR LO QUE SOLO ESE MONTO ES
+    LEGÍTIMO», con la recomendación ACEPTAR_PARCIAL.
+
+    Ya estaba decidido (MG-06: con el contrato vencido la tarifa nunca se llama
+    «pactada», y lo que la IA recibe del contrato sigue las condiciones del
+    BLOQUE 1; DS-09: el Dispensario desde el 31-07-2026). Faltaba aplicarlo a la
+    fila de la base. Cuando el motor sabe que ningún contrato de la entidad
+    regía ese día (`_el_contrato_que_no_regia`), la fila del anexo se cambia por la
+    tarifa del catálogo oficial, que el motor ya trata como referencia y no como
+    pactada; si el catálogo no tiene el CUPS, queda como «tarifa no encontrada».
+    Es el mismo camino de cuando el anexo no tiene el CUPS.
+
+    No es una red: no toca el escrito. Cambia el dato que recibe la IA.
+
+    Devuelve `(info_tarifa, aviso)`. Si no hay nada que apartar, la misma
+    `info_tarifa` y el aviso vacío. `fecha_cierta` es si la fecha salió del
+    RIPS (P-45): con solo la de radicación, el aviso le dice al auditor cómo
+    conseguir la tarifa del contrato si el servicio fue anterior. Lo que se
+    apartó viaja en `fila_apartada`: con ello `excedente_con_el_contrato_
+    apartado` le avisa al auditor si, de haber regido el contrato, se facturó
+    de más (eso lo decide él, no el motor).
+    """
+    if not isinstance(info_tarifa, dict) or not info_tarifa.get("encontrada"):
+        return info_tarifa, ""
+    tarifa = info_tarifa.get("tarifa") or {}
+    if not isinstance(tarifa, dict) or _es_del_catalogo_oficial(tarifa):
+        return info_tarifa, ""
+    fuera = _el_contrato_que_no_regia(eps, fecha_servicio)
+    if not fuera:
+        return info_tarifa, ""
+    motivo = f"{fuera['vinculo']} {'terminó' if fuera['termino'] else 'empezó'} el {fuera['fecha']}"
+
+    def _numero(clave: str) -> float:
+        try:
+            return float(info_tarifa.get(clave) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    # Lo facturado supuesto (igual a lo objetado) no se lleva: no se leyó.
+    facturado = 0.0 if info_tarifa.get("facturado_asumido") else _numero("valor_facturado")
+    reconocido = _numero("valor_reconocido")
+    de_referencia = None
+    try:
+        from app.services.tarifa_lookup_service import referencia_del_catalogo_oficial
+
+        for codigo in (tarifa.get("codigo_cups"), tarifa.get("codigo_ips")):
+            codigo = str(codigo or "").strip()
+            if codigo:
+                de_referencia = referencia_del_catalogo_oficial(
+                    codigo, facturado=facturado, reconocido=reconocido
+                )
+            if de_referencia:
+                break
+    except Exception:  # noqa: BLE001 — sin el catálogo, «tarifa no encontrada»
+        de_referencia = None
+    nueva = de_referencia or {
+        "encontrada": False,
+        "tarifa": None,
+        "valor_facturado": facturado,
+        "valor_reconocido": reconocido,
+        "valor_pactado_calc": 0.0,
+        "recomendacion": None,
+    }
+    nueva["valor_objetado"] = info_tarifa.get("valor_objetado", 0.0)
+    contrato = str(tarifa.get("contrato_numero") or "").strip()
+    nueva["fila_apartada"] = {
+        "contrato_numero": contrato,
+        "valor_pactado": _pactado(info_tarifa),
+        "motivo": motivo,
+        # Para el aviso de plata (`excedente_con_el_contrato_apartado`).
+        "termino": bool(fuera["termino"]),
+        "fecha_cierta": bool(fecha_cierta),
+    }
+
+    del_anexo = f"del anexo del contrato {contrato}" if contrato else "del anexo cargado"
+    cifra = f" ({_pesos(_pactado(info_tarifa))})" if _pactado(info_tarifa) > 0 else ""
+    aviso = f"La tarifa {del_anexo}{cifra} no se usó como pactada: {motivo}"
+    dia = _una_fecha(fecha_servicio)
+    if fecha_cierta:
+        aviso += f" y el servicio es del {dia.strftime('%d/%m/%Y')} (fecha del RIPS)."
+    else:
+        aviso += (
+            f" y la única fecha que hay es la del formulario ({dia.strftime('%d/%m/%Y')}, "
+            "radicación o recepción), que no es la del servicio. Si el servicio se prestó "
+            "mientras el contrato regía, revise que el RIPS de la factura esté en el "
+            "expediente de radicación y vuelva a analizar: con esa fecha el motor sí usa "
+            "la tarifa del contrato."
+        )
+    if de_referencia:
+        fuente = str((de_referencia.get("tarifa") or {}).get("fuente_archivo") or "").upper()
+        cual = "la tarifa institucional del HUS" if "HUS" in fuente else "la tarifa SOAT 2026"
+        aviso += f" El motor siguió con {cual}, como referencia y no como pactada."
+    return nueva, aviso
+
+
+def excedente_con_el_contrato_apartado(info_tarifa: dict | None) -> str:
+    """El aviso de plata cuando la tarifa del contrato apartado daría un excedente.
+
+    11-11-2026 (tanda 3, M269 y M300). Con la fila del contrato vencido el motor
+    recomendaba ACEPTAR_PARCIAL: lo facturado ($ 10.925.600) supera lo que
+    pactaba ese contrato ($ 9.932.708). Al apartar la fila esa recomendación
+    desaparece, y con solo la fecha de radicación no se sabe si el servicio se
+    prestó mientras el contrato regía. Callarlo sería decidir por el auditor que
+    se defiende el 100 %.
+
+    Devuelve el texto del aviso, o vacío si no hay nada que decidir:
+    - sin fila apartada, o con la fecha del servicio cierta (la del RIPS): si el
+      servicio es posterior al contrato, su tarifa no aplica;
+    - si el contrato empezó después de la fecha del formulario: el servicio, que
+      es anterior a la radicación, tampoco pudo caer en él;
+    - sin lo facturado leído de la glosa o del PDF (lo supuesto no llega aquí:
+      `sin_la_fila_de_un_contrato_que_no_regia` lo deja en cero);
+    - con varias unidades y sin saber si lo facturado es de una: no se compara
+      el total del renglón con la tarifa de una unidad;
+    - si lo facturado no supera lo que pactaba el contrato.
+    """
+    if not isinstance(info_tarifa, dict):
+        return ""
+    apartada = info_tarifa.get("fila_apartada")
+    if not isinstance(apartada, dict):
+        return ""
+    if apartada.get("fecha_cierta") or not apartada.get("termino"):
+        return ""
+    try:
+        pactado = float(apartada.get("valor_pactado") or 0)
+        facturado = float(info_tarifa.get("valor_facturado") or 0)
+        unidades = int(info_tarifa.get("unidades") or 0)
+    except (TypeError, ValueError):
+        return ""
+    if pactado <= 0 or facturado <= pactado:
+        return ""
+    if unidades > 1 and not info_tarifa.get("facturado_es_unitario"):
+        return ""
+    return (
+        f"El escrito no usa la tarifa del anexo porque {apartada.get('motivo')}, antes de "
+        "la fecha del formulario. Pero esa fecha es la de radicación o recepción, no la del "
+        "servicio. Si el servicio se prestó mientras ese contrato regía, lo pactado era "
+        f"{_pesos(pactado)} y se facturaron {_pesos(facturado)}: la diferencia, "
+        f"{_pesos(facturado - pactado)}, le daría la razón a la entidad. Revise que el RIPS "
+        "de la factura esté en el expediente de radicación y vuelva a analizar, o decida "
+        "cuánto se defiende; si acepta una parte, escríbala en «Valor aceptado»."
+    )
+
+
 def revision_del_contrato_soat(info_tarifa: dict, *, eps: str = "", fecha_servicio=None) -> str:
     """Por qué la fila «SOAT ± X %» no sirve para la cuenta, o vacío si sirve.
 

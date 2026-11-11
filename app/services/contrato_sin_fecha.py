@@ -58,9 +58,13 @@ import unicodedata
 from functools import lru_cache
 
 # El contrato y sus nombres. «CONTRACTUAL» va aparte (abajo): no es el contrato.
+# 11-11-2026 (batería masiva, tanda 3, M224): con el FOMAG lo pactado está en el
+# «Acta de Negociación Tarifaria No. 012» (así la nombra la ficha del motor), y «EL
+# ACTA DE NEGOCIACIÓN TARIFARIA NO. 012 ESTABLECE UN DESCUENTO DEL 20%» salió LISTO.
 _CONTRATO = (
     r"(?:CONTRATOS?|ACUERDOS?\s+DE\s+VOLUNTADES|CONVENIOS?"
-    r"|V[ÍI]NCULOS?\s+CONTRACTUAL(?:ES)?|OTROS[ÍI](?:ES)?)"
+    r"|V[ÍI]NCULOS?\s+CONTRACTUAL(?:ES)?|OTROS[ÍI](?:ES)?"
+    r"|ACTAS?\s+DE\s+NEGOCIACI[ÓO]N(?:\s+TARIFARIA)?)"
 )
 # Lo que no puede quedar entre el contrato y lo que se afirma de él: otra cosa que
 # puede estar «vigente» (la UVB, la norma, la resolución, el salario mínimo), una
@@ -550,6 +554,21 @@ def _tapar_comillas(texto: str) -> str:
     return _ENTRE_COMILLAS.sub(lambda m: " " * len(m.group(0)), texto)
 
 
+# 11-11-2026 (batería masiva, tanda 3, M224). «EL CONTRATO NO. 12076-359-2025
+# ESTABLECE UN DESCUENTO…» no se veía: ese «NO.» es la abreviatura de «número», y
+# el detector lo tomaba por la negación («EL CONTRATO NO ESTÁ VIGENTE»), que no
+# deja pasar de ahí. Lo mismo «N.º 0525», por el punto. Así escriben el número las
+# fichas del propio motor («CONTRATO No. 12076-359-2025»). Antes de buscar, la
+# abreviatura que va pegada a un número queda «Nº», con el mismo largo.
+_ABREVIATURA_DE_NUMERO = re.compile(
+    r"\bN(?:O|RO|[ÚU]M)\.(?=\s*[º°]?\s*\d)|\bN\.\s?[º°](?=\s*\d)", re.IGNORECASE
+)
+
+
+def _sin_la_abreviatura_de_numero(texto: str) -> str:
+    return _ABREVIATURA_DE_NUMERO.sub(lambda m: "Nº".ljust(len(m.group(0))), texto)
+
+
 def _no_lo_afirma(oracion: str, m: "re.Match[str]", eps: str = "") -> bool:
     antes = oracion[: m.start()]
     if _CONDICIONAL.search(oracion) or _INDETERMINADO.search(antes):
@@ -629,7 +648,7 @@ def afirmaciones_del_contrato(texto: str, eps: str = "") -> list[str]:
     if not texto:
         return []
     frases: list[str] = []
-    for oracion in _oraciones(_tapar_comillas(texto)):
+    for oracion in _oraciones(_sin_la_abreviatura_de_numero(_tapar_comillas(texto))):
         for m in _AFIRMA.finditer(oracion):
             if _no_lo_afirma(oracion, m, eps or ""):
                 continue
