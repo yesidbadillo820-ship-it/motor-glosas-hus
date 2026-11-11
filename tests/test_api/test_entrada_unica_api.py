@@ -273,3 +273,60 @@ def test_la_ocupacion_cuenta_los_procesos_en_curso(como):
     r = como(GESTOR).get("/sistema/ocupacion")
     assert r.status_code == 200
     assert r.json()["procesos_entrada_en_curso"] == 0
+
+
+# ── Lo que salió en la prueba en vivo del Buzón (10-11-2026) ─────────────────
+
+
+def test_las_horas_llegan_con_su_zona_para_que_el_pc_no_las_corra(como):
+    """SQLite devuelve la hora UTC sin zona y el navegador la tomaba por la de
+    Bogotá: el historial de «Subir Excel» y el buzón salían 5 horas corridos."""
+    pid = _subir(como(GESTOR)).json()["id"]
+    d = como(GESTOR).get(f"/entrada-unica/procesos/{pid}").json()
+    assert d["creado_en"].endswith("+00:00") and d["terminado_en"].endswith("+00:00")
+    assert d["historial"] and all(e["en"].endswith("+00:00") for e in d["historial"])
+    items = como(COORD).get("/buzon").json()["items"]
+    assert items and all(i["ultima_vez"].endswith("+00:00") for i in items)
+    r = como(GESTOR).get(f"/entrada-unica/procesos/{pid}/reporte")
+    datos = {row[0].value: row[1].value for row in load_workbook(BytesIO(r.content))["RESUMEN"]}
+    assert "Fecha (hora de Bogotá)" in datos
+
+
+def test_la_pantalla_vieja_de_sugerencias_no_borra_el_seguimiento(como, base):
+    """La misma fila la trabajan el buzón y «Sugerencias» de Administración.
+    Hasta el 10-11-2026, resolver desde ahí con la nota «listo» dejaba solo
+    «listo»: se perdía quién la resolvió, cuándo se reabrió y cuándo se verificó."""
+    _subir(como(GESTOR))
+    coord = como(COORD)
+    item = coord.get("/buzon").json()["items"][0]
+    coord.put(f"/buzon/{item['id']}", json={"estado": "EN_REVISION", "nota": ""})
+    admin = _usuario("SUPER_ADMIN", "admin@hus.test")
+    r = como(admin).put(
+        f"/admin/sugerencias/{item['id']}", json={"estado": "RESUELTA", "nota_admin": "listo"}
+    )
+    assert r.status_code == 200
+    nota = como(COORD).get(f"/buzon/{item['id']}").json()["nota_admin"]
+    lineas = nota.split("\n")
+    assert lineas[0].endswith("coord@hus.test → EN_REVISION")
+    assert lineas[1].endswith("admin@hus.test → RESUELTA: listo")
+
+
+def test_los_avisos_de_plazo_no_van_al_buzon_pero_subir_excel_los_cuenta(como):
+    """P-177, 10-11-2026. Yesid: «dale, saque los avisos de plazo del Buzón».
+    El resultado de «Subir Excel» y su reporte (hoja CASOS) los siguen contando.
+    El libro de prueba se recibió el 20-10-2026: desde el 06-11 sus glosas están
+    a 3 días hábiles o menos, o vencidas."""
+    plazos = {"VENCIDA", "VENCE_HOY", "POR_VENCER"}
+    c = como(GESTOR)
+    pid = _subir(c).json()["id"]
+    d = c.get(f"/entrada-unica/procesos/{pid}").json()
+    res = d["resultado"]
+    venc = res["resumen"]["vencimientos"]
+    assert sum(venc.get(k, 0) for k in ("vencidas", "vencen_hoy", "por_vencer")) > 0
+    assert not plazos & {i["regla"] for i in res["incidencias"]}
+    assert not plazos & {i["regla"] for i in como(COORD).get("/buzon?estado=").json()["items"]}
+    evento = next(e for e in d["historial"] if e["accion"] == "INCIDENCIAS")
+    assert "no van al buzón: se trabajan en Vencimientos" in evento["detalle"]
+    r = c.get(f"/entrada-unica/procesos/{pid}/reporte")
+    casos = load_workbook(BytesIO(r.content))["CASOS"]
+    assert plazos & {fila[0].value for fila in casos.iter_rows(min_row=2)}

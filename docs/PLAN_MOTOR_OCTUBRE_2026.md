@@ -789,6 +789,8 @@ y la repetición: el papel sale igual. Sin IA.
   4. Se inventan nombres de soporte (EPICRISIS_… cuando el real es EPI_…);
      se puede comprobar contra el inventario del expediente.
   5. La «Nota: Generado con asistencia de IA» sale en escritos de texto fijo.
+     **Resuelto el 10-11-2026:** sin IA, la nota y el sello dicen «Texto fijo
+     del área, sin IA» (`app/services/nota_del_pie.py`).
   6. El auditor forense arma el mapa aunque el escrito sea texto fijo.
   7. La ficha del contrato se contradice cuando la entidad está sin
      identificar (468334).

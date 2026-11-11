@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -39,7 +40,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from app.core.tz import ahora_utc
+from app.core.tz import TZ_BOGOTA, a_utc, ahora_utc
 from app.models.db import SugerenciaRecord
 
 TIPO_INCIDENCIA = "INCIDENCIA"
@@ -157,7 +158,53 @@ def _anotar(fila: SugerenciaRecord, texto: str) -> None:
 
 
 def _fecha(d: datetime) -> str:
-    return d.strftime("%d/%m/%Y %H:%M")
+    """La hora del seguimiento, en la de Bogotá. Hasta el 10-11-2026 se escribía
+    la UTC: lo que se marcó a las 10:19 a. m. decía «15:19»."""
+    return a_utc(d).astimezone(TZ_BOGOTA).strftime("%d/%m/%Y %H:%M")
+
+
+def _iso(d: Optional[datetime]) -> Optional[str]:
+    """Para la pantalla, con su zona. La base (SQLite) devuelve la hora UTC sin
+    zona, y el navegador la tomaba por hora local: en el PC, 5 horas corrida
+    (el mismo arreglo del 24-10-2026 en la línea de tiempo)."""
+    return a_utc(d).isoformat() if d else None
+
+
+def anotar_cambio(
+    fila: SugerenciaRecord,
+    usuario_email: str,
+    estado: str,
+    nota: Optional[str],
+    ahora: Optional[datetime] = None,
+) -> None:
+    """Deja en el seguimiento quién cambió el estado, cuándo y su nota, si la hay.
+    Lo usan el buzón y la pantalla vieja de «Sugerencias»: la misma fila, la misma
+    forma, y nunca se borra lo anterior."""
+    nota = (nota or "").strip()
+    _anotar(
+        fila,
+        f"[{_fecha(ahora or ahora_utc())}] {usuario_email} → {estado}"
+        + (f": {nota}" if nota else ""),
+    )
+
+
+_SIGUE_DESCARTADA = "Sigue apareciendo aunque está descartada"
+
+
+def _anotar_sigue_descartada(fila: SugerenciaRecord, donde: str, ahora: datetime) -> None:
+    """Lo descartado no se reabre, pero el seguimiento dice que sigue saliendo
+    (lo prometen la ventana de «Descartar» y la cabeza de este módulo, y hasta
+    el 10-11-2026 no lo hacía). Un solo renglón, que se pone al día en cada
+    corrida, para que el seguimiento no se llene de lo mismo."""
+    lineas = (fila.nota_admin or "").rstrip().split("\n")
+    veces = 1
+    if lineas and _SIGUE_DESCARTADA in lineas[-1]:
+        m = re.search(r": (\d+) ve[zc]", lineas[-1])
+        veces = (int(m.group(1)) if m else 1) + 1
+        lineas.pop()
+        fila.nota_admin = "\n".join(lineas).strip()
+    cuantas = "1 vez" if veces == 1 else f"{veces} veces"
+    _anotar(fila, f"[{_fecha(ahora)}] {_SIGUE_DESCARTADA}: {cuantas}, la última en {donde}.")
 
 
 def registrar(
@@ -238,6 +285,7 @@ def registrar(
                 )
                 cuenta["reabiertas"] += 1
             elif fila.estado == DESCARTADA:
+                _anotar_sigue_descartada(fila, f"el proceso {proceso_codigo}", ahora)
                 cuenta["siguen_descartadas"] += 1
             else:
                 cuenta["actualizadas"] += 1
@@ -396,6 +444,9 @@ def registrar_por_factura(
                 fila.verificado_en = None
                 _anotar(fila, f"[{_fecha(ahora)}] Volvió a aparecer en {donde}: se reabrió.")
                 cuenta["reabiertas"] += 1
+            elif fila.estado == DESCARTADA:
+                _anotar_sigue_descartada(fila, donde, ahora)
+                cuenta["actualizadas"] += 1
             else:
                 cuenta["actualizadas"] += 1
         elif not ocurrencias and fila.estado != DESCARTADA:
@@ -413,6 +464,36 @@ def registrar_por_factura(
     return {**cuenta, "ids": ids}
 
 
+def retirar_reglas(
+    db: Session,
+    *,
+    bot: str,
+    reglas: Iterable[str],
+    motivo: str,
+    ahora: Optional[datetime] = None,
+) -> int:
+    """Saca del buzón lo abierto de unas reglas que ya no van a él: queda
+    DESCARTADA, con la nota de por qué. No se borra nada, y lo resuelto o
+    verificado se queda como está. Devuelve cuántas cerró. No hace commit.
+
+    10-11-2026, P-177: los avisos de plazo (vencidas, vencen hoy y críticas)
+    dejaron de ir al buzón; las filas que ya estaban abiertas se cierran así."""
+    huellas = [huella(bot, r) for r in reglas]
+    if not huellas:
+        return 0
+    ahora = ahora or ahora_utc()
+    cerradas = 0
+    for fila in db.query(SugerenciaRecord).filter(
+        SugerenciaRecord.huella.in_(huellas), SugerenciaRecord.estado.in_(ABIERTOS)
+    ):
+        fila.estado = DESCARTADA
+        fila.resuelto_en = ahora
+        fila.resuelto_por = "Motor de Glosas"
+        _anotar(fila, f"[{_fecha(ahora)}] Sale del buzón: {motivo}")
+        cerradas += 1
+    return cerradas
+
+
 # ── Lo que ve y hace la coordinación ───────────────────────────────────────
 
 
@@ -425,8 +506,8 @@ def como_dict(s: SugerenciaRecord, con_detalle: bool = False) -> dict[str, Any]:
         detalle = {**detalle, "ocurrencias": detalle.get("ocurrencias", [])[:20]}
     return {
         "id": s.id,
-        "creado_en": s.creado_en.isoformat() if s.creado_en else None,
-        "ultima_vez": s.ultima_vez.isoformat() if s.ultima_vez else None,
+        "creado_en": _iso(s.creado_en),
+        "ultima_vez": _iso(s.ultima_vez),
         "tipo": s.tipo,
         "origen": s.origen or "HUMANO",
         "titulo": s.titulo,
@@ -446,9 +527,9 @@ def como_dict(s: SugerenciaRecord, con_detalle: bool = False) -> dict[str, Any]:
         "autor_email": s.autor_email,
         "autor_nombre": s.autor_nombre,
         "nota_admin": s.nota_admin,
-        "resuelto_en": s.resuelto_en.isoformat() if s.resuelto_en else None,
+        "resuelto_en": _iso(s.resuelto_en),
         "resuelto_por": s.resuelto_por,
-        "verificado_en": s.verificado_en.isoformat() if s.verificado_en else None,
+        "verificado_en": _iso(s.verificado_en),
         "detalle": detalle,
     }
 
@@ -537,8 +618,9 @@ def cambiar_estado(
         fila.resuelto_por = usuario_email
     if estado == VERIFICADA:
         fila.verificado_en = ahora
-    if nota:
-        _anotar(fila, f"[{_fecha(ahora)}] {usuario_email} → {estado}: {nota}")
+    # Siempre queda quién y cuándo, también sin nota («En revisión»): hasta el
+    # 10-11-2026 ese botón no dejaba rastro.
+    anotar_cambio(fila, usuario_email, estado, nota, ahora)
 
 
 def convertir_en_tarea(

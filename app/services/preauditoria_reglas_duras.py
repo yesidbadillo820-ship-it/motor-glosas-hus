@@ -128,6 +128,13 @@ def _texto_del_item(item: ItemFactura) -> str:
         return ""
 
 
+def texto_del_item(item: ItemFactura) -> str:
+    """El nombre con el que las reglas leen una línea, o «» si el motor no lo
+    tiene. Lo usa la pestaña de Validadores para decir en cuántos servicios
+    las reglas de sexo, edad y vía no pudieron opinar."""
+    return _texto_del_item(item)
+
+
 def _pesos(valor: float) -> str:
     return "$" + f"{int(round(valor)):,}".replace(",", ".")
 
@@ -138,6 +145,11 @@ class Contexto:
 
     db: Optional[Session] = None
     ahora: Optional[datetime] = None
+    # Cuándo se puede corregir lo que la regla encuentra. Al sistema de
+    # facturación se le habla «antes de timbrar»; a quien revisa un RIPS desde
+    # la pestaña de Validadores, con la factura ya expedida, «antes de
+    # radicar» (11-11-2026: los reparos le hablaban al facturador, no a Cartera).
+    momento: str = "antes de timbrar"
 
 
 Regla = Callable[[PayloadFactura, Contexto], list[Alerta]]
@@ -304,7 +316,7 @@ def regla_cruce_genero(payload: PayloadFactura, ctx: Contexto) -> list[Alerta]:
                     f"{item.etiqueta()} es un procedimiento propio del sexo {legible} "
                     f"y el paciente está registrado como {paciente}. O el sexo está mal "
                     "digitado o la línea no corresponde a esta atención; en ambos casos "
-                    "es un error de facturación que se corrige antes de timbrar."
+                    f"es un error de facturación que se corrige {ctx.momento}."
                 ),
                 severidad="BLOQUEO",
                 regla="cruce_genero",
@@ -498,7 +510,7 @@ def regla_vias_quirurgicas(payload: PayloadFactura, ctx: Contexto) -> list[Alert
                     + "; ".join(f"{i.etiqueta()} {_pesos(i.total_efectivo())}" for i in items)
                     + (
                         ". En un embarazo múltiple puede ser correcto: si es el caso, "
-                        "la epicrisis debe dejarlo explícito antes de timbrar."
+                        f"la epicrisis debe dejarlo explícito {ctx.momento}."
                         if es_parto
                         else ". Un mismo acto quirúrgico se hace por una sola vía; "
                         "facturar las dos es cobrar dos veces el mismo procedimiento."
@@ -616,16 +628,27 @@ _TIPOS_QUE_SE_REPITEN = {"MEDICAMENTO", "DISPOSITIVO", "ESTANCIA"}
 
 
 def regla_doble_facturacion(payload: PayloadFactura, ctx: Contexto) -> list[Alerta]:
-    """Mismo CUPS, misma fecha, dos veces en la misma factura."""
-    vistos: dict[tuple[str, str], list[ItemFactura]] = {}
+    """Mismo CUPS, misma fecha, dos veces en la misma factura — y al mismo
+    paciente.
+
+    11-11-2026: una factura con dos pacientes, cada uno con su consulta el
+    mismo día, salía como «el mismo servicio aparece más de una vez», con
+    plata en riesgo. Cuando el RIPS trae varios usuarios, cada línea lleva el
+    suyo (`ItemFactura.usuario`) y los repetidos se cuentan por paciente.
+    """
+    vistos: dict[tuple[str, str, str], list[ItemFactura]] = {}
     for item in payload.items:
         if not item.cups or tipo_de(item) in _TIPOS_QUE_SE_REPITEN:
             continue
-        clave = (item.cups, item.fecha.strftime("%Y-%m-%d") if item.fecha else "")
+        clave = (
+            item.usuario,
+            item.cups,
+            item.fecha.strftime("%Y-%m-%d") if item.fecha else "",
+        )
         vistos.setdefault(clave, []).append(item)
 
     alertas: list[Alerta] = []
-    for (cups, fecha), items in vistos.items():
+    for (_usuario, cups, fecha), items in vistos.items():
         if len(items) < 2:
             continue
         repetido = round(sum(i.total_efectivo() for i in items[1:]), 2)
@@ -676,7 +699,7 @@ def regla_contrato_vigente(payload: PayloadFactura, ctx: Contexto) -> list[Alert
             detalle=(
                 f"En la malla de contratación no aparece contrato con {payload.eps} "
                 f"vigente el {dia.strftime('%d/%m/%Y')}. Verificar con el área de "
-                "contratación antes de timbrar: sin marco contractual la EPS objeta "
+                f"contratación {ctx.momento}: sin marco contractual la EPS objeta "
                 "el valor completo y la defensa queda sin piso."
             ),
             severidad="ADVERTENCIA",
@@ -723,7 +746,7 @@ def regla_uci_sin_soporte(payload: PayloadFactura, ctx: Contexto) -> list[Alerta
             "(APACHE II / SOFA, soporte vasopresor, ventilación mecánica, falla "
             "multiorgánica). Es exactamente lo que la EPS objeta como «ingreso a UCI "
             "injustificado»: conviene que el intensivista deje escrito el criterio "
-            "antes de timbrar."
+            f"{ctx.momento}."
         )
     en_riesgo = round(sum(i.total_efectivo() for i in items_uci), 2)
     return [

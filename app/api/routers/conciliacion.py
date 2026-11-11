@@ -2047,6 +2047,7 @@ async def acta_excel_revisar(
         # Los primeros hallazgos alcanzan para saber por dónde empezar;
         # el detalle completo va en la hoja REVISION del Excel optimizado.
         "hallazgos": resumen["hallazgos"][:60],
+        "sin_decidir": resumen["sin_decidir"][:60],
     }
 
 
@@ -2119,6 +2120,8 @@ async def acta_excel_optimizar(
             "Content-Disposition": f'attachment; filename="{base}_OPTIMIZADA.{ext}"',
             "X-Hallazgos": str(len(resumen["hallazgos"])),
             "X-Lista-Para-Firmar": "1" if resumen["lista_para_firmar"] else "0",
+            # Lo que sigue sin decidir: el acta lo firma ratificado (10-11-2026).
+            "X-Sin-Decidir": acta_x.cabecera_sin_decidir(resumen),
         },
     )
 
@@ -2183,6 +2186,7 @@ async def acta_excel_pdf(
         headers={
             "Content-Disposition": f'attachment; filename="{base}.pdf"',
             "X-Hallazgos": str(len(resumen["hallazgos"])),
+            "X-Sin-Decidir": acta_x.cabecera_sin_decidir(resumen),
         },
     )
 

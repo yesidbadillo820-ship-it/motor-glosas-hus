@@ -53,3 +53,10 @@ con la misma copia de prueba y los mismos pasos:
 pantalla es igual, y la guía lo dice en su encabezado. Lo que falta es volver a tomarlas
 con el menú nuevo. En las pantallas que tienen pestañas (la bandeja, Informes, Subir
 Excel…) también va a salir la fila de pestañas de arriba.
+
+## Validadores (11-11-2026)
+
+Ese día cambiaron las dos pestañas de «Validadores» (los diez arreglos de la prueba y
+error). Se volvió a tomar `24-validador-rips.png`, con la misma copia de prueba y los
+mismos pasos: como administración, con un RIPS ficticio (`HUS970001`) ya revisado. Trae
+el menú por etapas y la fila de pestañas.

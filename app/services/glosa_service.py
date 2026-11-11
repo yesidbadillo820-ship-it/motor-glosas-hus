@@ -1,5 +1,5 @@
 from app.core.config import espera_maxima
-from app.services.modelos_anthropic import temperatura_si_aplica
+from app.services.modelos_anthropic import temperatura_si_aplica, texto_de_la_respuesta
 from app.services.anthropic_endpoint import postear_async, ruta_de_claude
 import os
 import re
@@ -22,6 +22,7 @@ from app.services.analizador_motivo_eps import porcentaje_pactado as _porcentaje
 from app.services.auditor_forense import sin_mapa_con_texto
 from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
+from app.services import nota_del_pie
 from app.services import uvb as _uvb
 from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
 from app.services.pagador_normalizer import nombre_visible as _nombre_visible
@@ -30,6 +31,7 @@ from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
 from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
 from app.utils.parsers_glosa import sin_lo_cobrado_ni_lo_pactado as _sin_lo_cobrado_ni_lo_pactado
+from app.utils.tabla_pegada import filas_de_la_tabla_pegada
 
 
 class IANoDisponibleError(RuntimeError):
@@ -1311,6 +1313,12 @@ _RE_SIGUE_UN_COMPLEMENTO = re.compile(
     re.IGNORECASE,
 )
 _RE_ANTES_VA_UNA_SUBORDINADA = re.compile(r"\bQUE\s+$", re.IGNORECASE)
+# Las mismas palabras de `_RE_SIGUE_UN_COMPLEMENTO`, cuando son ELLAS las que van
+# pegadas a «EPS» («LA EPS DEL AFILIADO», «LA EPS A LA QUE PERTENECE»).
+_ENLACES_QUE_NO_SON_NOMBRE = frozenset(
+    "EL LA LOS LAS LO UN UNA UNOS UNAS DE DEL AL A EN CON POR PARA SIN SOBRE ANTE HASTA "
+    "DESDE ENTRE SEGUN SEGÚN QUE SU SUS Y E O U NI COMO DONDE CUYO CUYA".split()
+)
 
 
 def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
@@ -1350,6 +1358,13 @@ def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
         # elidir el sujeto. Ejemplo prod 17-jun: "LAS EPS RECONOCER LOS
         # SERVICIOS" → no sustituir, dejar el texto como está.
         if raiz_mencion in _EPS_PALABRAS_NO_NOMBRE:
+            return m.group(0)
+        # 11-11-2026 (batería masiva, M199 y dos de la tanda 1): «LA ATENCIÓN DEBE
+        # COBRARSE A LA EPS DEL AFILIADO» salía «…A LA ENTIDAD PAGADORA AFILIADO».
+        # «DEL» no es el nombre de una EPS: es la EPS de otro (la del paciente), y
+        # el cambio además le daba la vuelta a la frase. Un artículo o una
+        # preposición detrás de «EPS» nunca es un nombre.
+        if raiz_mencion in _ENLACES_QUE_NO_SON_NOMBRE:
             return m.group(0)
         # Coincide con la EPS del input → respetar.
         if raiz_mencion == raiz_input or raiz_input in nombre or raiz_mencion in eps_up:
@@ -3819,6 +3834,8 @@ _ETIQUETAS_DE_PACIENTE_VACIO = frozenset(
         "NOMBRE SI APARECE",
         "PACIENTE IDENTIFICADO EN EXPEDIENTE",
         "PACIENTE IDENTIFICADO EN EL EXPEDIENTE",
+        # El que pone el camino de la plantilla (10-11-2026).
+        "N/A (PLANTILLA)",
     }
 )
 
@@ -3830,6 +3847,29 @@ def _paciente_honesto(pac) -> str:
     if llave in _ETIQUETAS_DE_PACIENTE_VACIO or llave.startswith("PACIENTE IDENTIFICADO EN"):
         return PACIENTE_SIN_IDENTIFICAR
     return p
+
+
+def es_paciente_de_relleno(pac) -> bool:
+    """«N/A», «NO IDENTIFICADO», «PACIENTE NO IDENTIFICADO EN LOS SOPORTES», vacío…:
+    lo que el motor pone cuando no sabe quién es el paciente. No es un nombre."""
+    return _paciente_honesto(pac) == PACIENTE_SIN_IDENTIFICAR
+
+
+def paciente_a_guardar(del_analisis, de_la_glosa):
+    """El paciente que queda en una glosa ya guardada cuando se vuelve a analizar.
+
+    10-11-2026 (Yesid: «dale, arregle … lo del paciente»). Analizar le ponía el
+    paciente del análisis, y cuando el análisis no lo sabe ese dato es un relleno:
+    el texto fijo dice «N/A» y la IA, «PACIENTE NO IDENTIFICADO EN LOS SOPORTES».
+    Con datos ficticios, una glosa con «JUAN FICTICIO PRUEBA» quedaba así. Ahora un
+    relleno no pisa el nombre que traía la glosa; un nombre de verdad del análisis
+    se sigue guardando, como antes.
+    """
+    if not str(del_analisis or "").strip():
+        return de_la_glosa
+    if es_paciente_de_relleno(del_analisis) and not es_paciente_de_relleno(de_la_glosa):
+        return de_la_glosa
+    return del_analisis
 
 
 # Las marcas que el propio motor deja en el texto cuando decide que el
@@ -4376,6 +4416,7 @@ def _parrafo_de_tarifa_del_motor(
     fecha_servicio,
     valor_objetado: str,
     ficha_contrato: Optional[dict] = None,
+    fecha_cierta: bool = True,
 ) -> tuple[str, object]:
     """(el párrafo, la cuenta): el párrafo de tarifa que el motor pega antes de
     la petición, con la cuenta del anexo o de la tabla SOAT cuando la tiene
@@ -4385,6 +4426,10 @@ def _parrafo_de_tarifa_del_motor(
     08-10-2026: una sola función para armarlo, porque también se pregunta en el
     segundo intento, antes de que la IA conteste: si el motor va a poner la
     cuenta, no hay por qué pedírsela a la IA (revisión del 08-10).
+
+    11-11-2026: `fecha_cierta` dice si `fecha_servicio` es de verdad la del
+    servicio (la del RIPS) o solo la del formulario. Ver
+    `_parrafo_tarifario_determinista`.
     """
     from app.services.generador.tarifas import cuenta_de_tarifa
 
@@ -4410,6 +4455,7 @@ def _parrafo_de_tarifa_del_motor(
             fecha_hecho=fecha_servicio,
             codigo=str(codigo or ""),
             cuenta=cuenta,
+            fecha_cierta=fecha_cierta,
         )
     except Exception as e:  # noqa: BLE001 — sin párrafo, el escrito sigue
         logger.debug(f"[PARRAFO-TARIFARIO] no armado: {e}")
@@ -6474,6 +6520,79 @@ def _excede_lo_facturado(facturado: float, objetado: float) -> bool:
     return f > 0 and o > f and (o - f) > (f * _MARGEN_EXCESO_FACTURADO)
 
 
+# 10-11-2026 (batería masiva, tanda 1, M086 y M097): «Valor facturado: $ 0 -
+# Valor objetado: $ 47.800». Para `_monto_por_etiqueta` una cifra de un dígito no
+# es un monto, y el 0.0 de `_facturado_y_objetado` quiere decir «el texto no lo
+# trae»: el aviso de la glosa más grande que lo facturado no salía justo cuando
+# la entidad objeta un servicio que se cobró en cero.
+_RE_FACTURADO_EN_CERO = re.compile(
+    r"(?:" + "|".join(_ETIQUETAS_FACTURADO) + r")[:\s]*\$?\s*0(?:[.,]0{1,2})?(?![\d.,]*\d)",
+    re.IGNORECASE,
+)
+
+
+def _objeta_lo_que_se_facturo_en_cero(texto_glosa: str, objetado: float) -> bool:
+    """¿La glosa dice que el servicio se facturó en $ 0 y aun así objeta plata?
+
+    Es el otro caso de `_excede_lo_facturado`: cualquier cifra objetada pasa lo
+    facturado. Solo cuenta si el texto lo dice con la etiqueta del facturado; un
+    facturado que el texto no trae no es un cero.
+    """
+    try:
+        o = float(objetado or 0)
+    except (TypeError, ValueError):
+        return False
+    return o > 0 and bool(_RE_FACTURADO_EN_CERO.search(texto_glosa or ""))
+
+
+def dato_del_servicio_facturado_en_cero(texto_glosa: str, valor_objetado: str = "") -> str:
+    """El dato que recibe la IA cuando la glosa objeta plata de un servicio que
+    ella misma registra facturado en $ 0, o "".
+
+    10-11-2026 (batería masiva, tanda 2, M101 y M116; lo propuso Claude, P-183).
+    El aviso «LA GLOSA SUPERA EL VALOR FACTURADO» ya le salía al auditor, pero a
+    la IA nadie le decía ese dato, y los dos escritos discutieron si el servicio
+    estaba o no en el paquete sin mencionar el cero. Es un dato de la propia
+    glosa: se le pasa con las dos cifras, en las mismas condiciones del aviso.
+    """
+    from app.utils.moneda import parse_valor_cop
+
+    texto = texto_glosa or ""
+    facturado, objetado_del_texto = _facturado_y_objetado(texto)
+    try:
+        objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
+    except Exception:  # noqa: BLE001
+        objetado = 0.0
+    objetado = objetado or objetado_del_texto
+    if facturado or not _objeta_lo_que_se_facturo_en_cero(texto, objetado):
+        return ""
+    cifra = "$ " + f"{objetado:,.0f}".replace(",", ".")
+    return (
+        "═══ LA GLOSA OBJETA PLATA DE UN SERVICIO QUE ELLA MISMA TRAE FACTURADO EN $ 0 ═══\n"
+        f"El texto de la glosa dice que el servicio se facturó en $ 0 y objeta {cifra}.\n"
+        "DILO EN EL ESCRITO, con las dos cifras: según la propia glosa el servicio figura "
+        f"facturado en $ 0, de modo que no hay valor cobrado del cual descontar {cifra}; y "
+        "pídele a la entidad que precise sobre qué valor facturado aplica la objeción. No "
+        "afirmes nada más de la factura: no la tienes a la vista.\n"
+    )
+
+
+# 11-11-2026 (batería masiva, tanda 2, M116; P-183, lo propuso Claude). La IA
+# recibió el dato de arriba y el escrito no dijo el cero: discutió si el examen
+# estaba o no en el paquete. Cuando lo calla, se le pide una vez (segundo
+# intento). No frena: el aviso «LA GLOSA SUPERA EL VALOR FACTURADO» ya le sale al
+# auditor. Las mismas formas que mira la batería (`menciona` de M101 y M116).
+_RE_DICE_EL_CERO = re.compile(
+    r"\$\s*0+(?:[.,]0+)?(?![\d.,]*\d)|\bEN\s+CERO\b|\bCERO\s+PESOS\b|\bVALOR\s+(?:DE\s+)?CERO\b",
+    re.IGNORECASE,
+)
+
+
+def dice_que_se_facturo_en_cero(texto: str) -> bool:
+    """¿El escrito dice que el servicio se facturó en $ 0?"""
+    return bool(_RE_DICE_EL_CERO.search(re.sub(r"<[^>]+>", " ", texto or "")))
+
+
 # Señales de que la cifra facturada que trae el texto es el precio de UNA
 # unidad, y de que sí hay un total. (15-09-2026, lote de la factura
 # HUS0000549506: la entidad escribió «VALOR UNITARIO FACTURADO POR IPS $1.000»
@@ -6493,16 +6612,32 @@ _RE_FACTURADO_TOTAL = re.compile(
 )
 
 
+# 10-11-2026 (batería masiva, tanda 2, M128). La glosa decía «EL VALOR UNITARIO
+# FACTURADO NO CORRESPONDE AL MANUAL TARIFARIO… - Valor facturado: $ 254.500 -
+# Valor objetado: $ 397.000». «Unitario facturado» va ahí sin ninguna cifra: es
+# la queja de la entidad. La cifra viene aparte, con el rótulo «Valor facturado»
+# a secas. El motor creyó que lo único facturado era un precio unitario, no
+# comparó, y no salió el aviso de que la glosa supera lo facturado.
+_RE_FACTURADO_A_SECAS_CON_SU_CIFRA = re.compile(
+    r"\bVALOR\s+(?:BRUTO\s+)?FACTURAD[OA]" + _MONTO_COP, re.IGNORECASE
+)
+
+
 def _el_facturado_es_de_una_sola_unidad(texto: str) -> bool:
     """¿Lo único que declara el texto como facturado es el precio unitario?
 
     Si es así, NO se puede comparar contra el valor objetado, que viene por el
     total de las unidades. Sin el total no hay cuenta que hacer, y la regla del
     proyecto es que sin evidencia no se afirma nada.
+
+    No es lo único si el texto trae además un «valor facturado» a secas con su
+    cifra (10-11-2026): ese sí se compara.
     """
     if not texto:
         return False
-    return bool(_RE_FACTURADO_UNITARIO.search(texto)) and not _RE_FACTURADO_TOTAL.search(texto)
+    if not _RE_FACTURADO_UNITARIO.search(texto) or _RE_FACTURADO_TOTAL.search(texto):
+        return False
+    return not _RE_FACTURADO_A_SECAS_CON_SU_CIFRA.search(texto)
 
 
 # Lo reconocido es de una unidad cuando la glosa lo dice: «VALOR UNITARIO
@@ -8589,6 +8724,7 @@ def _parrafo_tarifario_determinista(
     fecha_hecho=None,
     codigo: str = "",
     cuenta=None,
+    fecha_cierta: bool = True,
 ) -> str:
     """El párrafo que contesta el tope contractual, armado en Python.
 
@@ -8608,6 +8744,22 @@ def _parrafo_tarifario_determinista(
     depende del tarifario y de la fecha del servicio, y el motor no siempre los
     tiene. Prometer más de lo que se puede probar es lo que hace que la entidad
     ratifique.
+
+    11-11-2026 (batería masiva, tandas 1 y 2) — EL MOTOR SE FRENABA A SÍ MISMO.
+    `fecha_hecho` es la del RIPS o, sin RIPS, la del formulario (radicación o
+    recepción), que es la que escoge el contrato. Con solo la del formulario el
+    párrafo decía «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO X A LA FECHA
+    DE PRESTACIÓN DEL SERVICIO, QUE FIJA LA TARIFA APLICABLE (…)», y el freno del
+    final (`contrato_sin_fecha`, MG-12) dejaba el escrito NO LISTO por esa frase,
+    que la IA nunca escribió: 11 de 11 escritos en tres corridas (M002, M031,
+    M043, M044, M063, M076, M122 dos veces, M124 dos veces y M162), y el recuadro
+    del mismo papel decía «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)». Yesid,
+    28-10-2026 (P-45), a «¿la fecha de radicación vale como fecha del servicio?»:
+    «no». Con `fecha_cierta=False` el párrafo no afirma ni el contrato ni su
+    tarifa, ni pone la cuenta (MG-12: «sin liquidación»): queda lo que no depende
+    de la fecha, que es exigir la cláusula del tope y pedir el desglose. No es
+    una red nueva: es el mismo párrafo, que dice menos. Con el contrato ya
+    terminado a esa fecha no cambia nada (P-71, lo decide Yesid).
     """
     from app.services.glosa_ia_prompts import FAMILIAS_DE_OBJECION
 
@@ -8653,7 +8805,12 @@ def _parrafo_tarifario_determinista(
     # contrato (pacta sunt servanda, buena fe contractual, acuerdo modificatorio):
     # el párrafo los negaba y los citaba en la misma frase.
     sin_acuerdo = False
-    if contrato_vigente is not None:
+    # Hay un contrato que cubre la fecha del formulario, pero no la del servicio,
+    # que no se tiene: no se afirma (11-11-2026, arriba).
+    calla_el_contrato = contrato_vigente is not None and not fecha_cierta
+    if calla_el_contrato:
+        pass
+    elif contrato_vigente is not None:
         partes.append(_premisa_del_contrato(eps, fecha_hecho).strip())
     elif sin_contrato and eps and _hay_contrato_en_la_malla(eps):
         # El plazo corrió (o no había empezado) pero el contrato existe: la
@@ -8704,7 +8861,7 @@ def _parrafo_tarifario_determinista(
     _texto_cuenta = (
         cuenta.texto(" ".join(partes)) if hasattr(cuenta, "texto") else str(cuenta or "")
     )
-    if contrato_vigente is None:
+    if contrato_vigente is None or calla_el_contrato:
         _texto_cuenta = ""
     if _texto_cuenta.strip():
         partes.append(_texto_cuenta.strip())
@@ -8736,7 +8893,18 @@ def _parrafo_tarifario_determinista(
                 else "EL VALOR QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA."
             )
         )
+    if len(partes) == 1:
+        return ""  # solo el encabezado: no quedó nada que decir
     return " ".join(partes)
+
+
+# El párrafo de tarifa sin la premisa del contrato: arranca con la exigencia de la
+# cláusula del tope o con la solicitud del desglose (11-11-2026).
+_RE_PARRAFO_DE_TARIFA_SIN_EL_CONTRATO = re.compile(
+    r"\s*EN\s+CUANTO\s+A\s+LA\s+OBJECI[ÓO]N\s+TARIFARIA:\s+"
+    r"(?:LA\s+ENTIDAD\s+NO\s+IDENTIFICA\s+LA\s+CL[ÁA]USULA|SE\s+SOLICITA\s+EL\s+DESGLOSE)",
+    re.IGNORECASE,
+)
 
 
 def _nota_del_parrafo_tarifario(parrafo: str) -> str:
@@ -8752,6 +8920,19 @@ def _nota_del_parrafo_tarifario(parrafo: str) -> str:
             "tarifario todavía no se ha leído)"
             + (", y la exigencia de la cláusula del tope" if "TOPE QUE ALEGA" in parrafo else "")
             + " — no redactado por la IA."
+        )
+    # 11-11-2026: sin la fecha del servicio el párrafo no nombra el contrato ni su
+    # tarifa (`_parrafo_tarifario_determinista`), y la nota no puede decir que sí.
+    if _RE_PARRAFO_DE_TARIFA_SIN_EL_CONTRATO.match(parrafo or ""):
+        return (
+            (
+                "La glosa objetaba el tope tarifario. Agregué la exigencia de la cláusula "
+                "del tope y la solicitud del desglose"
+                if "TOPE QUE ALEGA" in parrafo
+                else "Agregué la solicitud del desglose de lo objetado"
+            )
+            + ". Sin la fecha del servicio (la del RIPS) el motor no afirma qué contrato ni "
+            "qué tarifa regían — no redactado por la IA."
         )
     return (
         (
@@ -10432,20 +10613,27 @@ def orden_de_ofrecerlo_por_nombre(texto: str) -> list[str]:
     return halladas
 
 
-def anotaciones_del_prompt(texto: str) -> list[str]:
+def anotaciones_del_prompt(texto: str, textos_del_caso: str = "") -> list[str]:
     """Anotaciones del prompt y marcas sin llenar que quedaron en el escrito.
 
     «(≈55 PALABRAS)» y las marcas como «[RELEVANTE]» que el motor no supo
     llenar. «[SIC]» no cuenta: es legítimo en un escrito. La orden «por su
     nombre» copiada va aparte, como aviso (`orden_de_ofrecerlo_por_nombre`).
+
+    11-11-2026 (batería masiva, tanda 2, M150): tampoco cuenta el corchete del
+    nombre oficial de un servicio («DIFERIMIENTO DE CUALQUIER COLGAJO [DELAY]»,
+    «… DE MEMBRANA [ECMO]») ni el que viene en la glosa o en los soportes
+    (`textos_del_caso`). Ver `app/utils/marcas_sin_llenar.py`.
     """
+    from app.utils.marcas_sin_llenar import marcas_sin_llenar
+
     halladas: list[str] = []
     for m in _RE_LONGITUD_DEL_PROMPT.finditer(texto or ""):
         if m.group(0) not in halladas:
             halladas.append(m.group(0))
-    for m in _PAT_PLACEHOLDER_CRUDO.finditer(texto or ""):
-        if m.group(1).strip().upper() != "SIC" and m.group(0) not in halladas:
-            halladas.append(m.group(0))
+    for marca in marcas_sin_llenar(texto or "", textos_del_caso):
+        if marca not in halladas:
+            halladas.append(marca)
     for m in _RE_CODIGO_SIN_LLENAR.finditer(texto or ""):
         if m.group(0) not in halladas:
             halladas.append(m.group(0))
@@ -12279,7 +12467,14 @@ _RE_DEFINICION_LEGAL_DEL_DOCUMENTO = re.compile(
 
 
 def _sin_la_definicion_legal_del_documento(texto: str) -> str:
-    return _RE_DEFINICION_LEGAL_DEL_DOCUMENTO.sub(" ", texto or "")
+    # 11-11-2026 (batería masiva, tanda 2): también la definición dicha con otras
+    # palabras, la misma que aparta el revisor de citas
+    # (`extractor_folios.sin_la_definicion_de_la_historia`).
+    from app.services.extractor_folios import sin_la_definicion_de_la_historia
+
+    return sin_la_definicion_de_la_historia(
+        _RE_DEFINICION_LEGAL_DEL_DOCUMENTO.sub(" ", texto or "")
+    )
 
 
 def _familias_afirmadas_sin_respaldo(
@@ -12552,17 +12747,35 @@ _SENALES_MISMO_ITEM = (
 _RE_COBRO_DOBLE_CONCRETO = re.compile(
     r"\bSE\s+(?:FACTURA|COBRA)(?:N|RON)?\s+(?:DOS|2)\b[^.]{0,160}?"
     r"(?:MISM[OA]\s+(?:D[IÍ]A|HORA|FECHA)|UN\s+SOLO|S[OÓ]LO\s+(?:HAY\s+|EXISTE\s+)?UN)"
-    r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b",
+    r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b"
+    # 10-11-2026 (batería masiva, tanda 1: 7 de los 11 casos de «la plata que
+    # decide el auditor»; antes D17 el 28-10). La FA2702 que nombra la otra
+    # factura: «YA FUE COBRADO EN LA FACTURA HUS9775552155 DEL 26/08/2026, CON LA
+    # MISMA FECHA DE ATENCIÓN», o «EN UNA FACTURA ANTERIOR». Es el mismo servicio
+    # dos veces, con el dato para verificarlo: MG-01. Sin el número ni
+    # «ANTERIOR» no cuenta (la «duplicidad» sin datos de MG-01), y tampoco la
+    # definición del Manual («ya cobrados dentro de la misma u otra factura»).
+    r"|\b(?:YA\s+(?:FUE\s+|HA\s+SIDO\s+|HAB[IÍ]A\s+SIDO\s+)?(?:COBRAD|FACTURAD)[OA]S?"
+    r"|(?:COBRAD|FACTURAD)[OA]S?\s+(?:PREVIAMENTE|ANTERIORMENTE))"
+    r"\s+EN\s+(?:LA\s+|OTRA\s+|UNA\s+)?FACTURA\b"
+    r"(?:\s+(?:N[°ºO]?\.?\s*)?[A-Z]{0,6}[\s-]?\d{4,}|[^.]{0,40}?\bANTERIOR\b)",
     re.IGNORECASE,
 )
 # Quien glosa, y pasarle a él la carga de la prueba. Lo usan el freno del cobro
 # doble y el de la diferencia de cantidades (`_RE_NIEGA_LA_DIFERENCIA`, que lo
 # trae desde el 13-10-2026, batería 9c39ebc3, N19-3).
 _QUIEN_GLOSA = r"(?:EPS|ENTIDAD(?:\s+PAGADORA|\s+RESPONSABLE\s+DEL?\s+PAGO)?|AUDITOR[IÍ]A)"
+# 10-11-2026 (batería masiva, tanda 2, M125): «LA ENTIDAD NO HA PROPORCIONADO
+# PRUEBAS QUE CONFIRMEN ESE DESVIACIÓN» salió LISTO. Los verbos eran cinco; ahora
+# están también proporcionar, acreditar, allegar, adjuntar, suministrar y anexar.
+_VERBOS_DE_PROBAR = (
+    "SUSTENT|PRESENT|PROB|DEMOSTR|APORT|PROPORCION|ACREDIT|ALLEG|ADJUNT|SUMINISTR|ANEX"
+)
 _LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA = (
-    rf"\b{_QUIEN_GLOSA}\s+(?:DEBE\s+(?:PROBAR|DEMOSTRAR|(?:PROPORCIONAR|APORTAR)\s+PRUEBAS?)"
-    r"|NO\s+HA\s+(?:SUSTENTADO|PRESENTADO|PROBADO|DEMOSTRADO|APORTADO)"
-    r"|NO\s+(?:SUSTENT|PRESENT|PROB|DEMOSTR|APORT)[OÓ]\b)"
+    rf"\b{_QUIEN_GLOSA}\s+(?:DEBE\s+(?:PROBAR|DEMOSTRAR|ACREDITAR"
+    r"|(?:PROPORCIONAR|APORTAR|ALLEGAR|PRESENTAR|SUMINISTRAR)\s+(?:LAS?\s+)?PRUEBAS?)"
+    rf"|NO\s+HA\s+(?:{_VERBOS_DE_PROBAR})ADO"
+    rf"|NO\s+(?:{_VERBOS_DE_PROBAR})[OÓ]\b)"
     rf"|\bSIN\s+QUE\s+LA\s+{_QUIEN_GLOSA}\s+(?:PRESENTE|APORTE|DEMUESTRE|PRUEBE|SUSTENTE)\b"
 )
 # «LA CARGA DE LA PRUEBA (DE LA DISCREPANCIA / DE LA DUPLICIDAD) RECAE EN LA EPS».
@@ -12595,28 +12808,46 @@ _RE_EL_COBRO_DOBLE_O_LA_CANTIDAD = re.compile(
     r"(?!\s+(?:TARIFARIA|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
     r"|\bCANTIDAD(?:ES)?\b|\bUNIDADES\b(?!\s+DE\s+VALOR)"
     r"|\bD[ÍI]AS\s+(?:DE\s+(?:ESTANCIA|INTERNACI|HOSPITALIZACI|OBSERVACI)|FACTURADOS|COBRADOS)"
-    r"|\b(?:PRIMER|SEGUNDO|TERCER|CUARTO|QUINTO)\s+D[ÍI]A\b|\bEGRESO\b",
+    r"|\b(?:PRIMER|SEGUNDO|TERCER|CUARTO|QUINTO)\s+D[ÍI]A\b|\bEGRESO\b"
+    # 10-11-2026 (batería masiva, tanda 1): el cobro doble que nombra la otra
+    # factura se discute con estas palabras, no con «duplicidad».
+    r"|\bCOBRO\s+(?:PREVIO|ANTERIOR)\b|\bFACTURACI[OÓ]N\s+(?:PREVIA|ANTERIOR)\b"
+    r"|\bREGISTRO\s+PREVIO\b|\b(?:FACTURAD|COBRAD)[OA]S?\s+(?:ANTERIORMENTE|PREVIAMENTE)\b"
+    r"|\bOTRA\s+FACTURA\b|\bFACTURA\s+ANTERIOR\b"
+    # 10-11-2026 (tanda 2, M125): otras palabras para la diferencia de cantidades.
+    r"|\bDESVIACI[OÓ]N\b|\bDESFASE\b|\bSOBRE(?:COBRO|FACTURACI[OÓ]N)\b",
     re.IGNORECASE,
 )
 # El fin de la oración: el punto y coma, o el punto seguido de espacio y algo que
 # no sea una cifra («ART. 57» y «$ 52.000» no cortan la oración).
-_RE_FIN_DE_ORACION = re.compile(r";|\.(?=\s+\D|\s*$)")
+#
+# 10-11-2026: se llamaba `_RE_FIN_DE_ORACION`, igual que la regla de `_oraciones`
+# (más arriba, la del descuento pactado), que también corta en los dos puntos.
+# Como Python se queda con la última, `_oraciones` usaba esta sin saberlo y no
+# cortaba en los dos puntos. Cada una con su nombre.
+_RE_FIN_DE_LA_ORACION_DE_LA_CARGA = re.compile(r";|\.(?=\s+\D|\s*$)")
 
 
 def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
     """¿La coincidencia de `_RE_NIEGA_DUPLICIDAD` o de `_RE_NIEGA_LA_DIFERENCIA`
     cuenta? Las piezas de la carga de la prueba, solo si su oración habla del
     cobro doble o de la cantidad (revisión del 13-10-2026, R5-06); las demás,
-    siempre."""
-    if m.group("recae") is not None:
-        if not re.search(r"\b(?:DEL?|QUE|EL|LA|LOS|LAS)\b", m.group("lo_que_se_prueba") or ""):
+    siempre. Lo mismo la pieza «no hay prueba de…» (`sin_prueba`, 10-11-2026)."""
+    grupos = m.groupdict()
+    if grupos.get("recae") is not None:
+        if not re.search(r"\b(?:DEL?|QUE|EL|LA|LOS|LAS)\b", grupos.get("lo_que_se_prueba") or ""):
             return True  # «LA CARGA DE LA PRUEBA RECAE EN LA EPS», a secas
-    elif m.group("carga") is None:
+    elif grupos.get("carga") is None and grupos.get("sin_prueba") is None:
         return True
     desde = max(
-        (f.end() for f in _RE_FIN_DE_ORACION.finditer(texto) if f.end() <= m.start()), default=0
+        (
+            f.end()
+            for f in _RE_FIN_DE_LA_ORACION_DE_LA_CARGA.finditer(texto)
+            if f.end() <= m.start()
+        ),
+        default=0,
     )
-    hasta = _RE_FIN_DE_ORACION.search(texto, m.end())
+    hasta = _RE_FIN_DE_LA_ORACION_DE_LA_CARGA.search(texto, m.end())
     oracion = texto[desde : hasta.start() if hasta else len(texto)]
     return bool(_RE_EL_COBRO_DOBLE_O_LA_CANTIDAD.search(oracion))
 
@@ -12640,10 +12871,42 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
 # SE) y «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (lo que no se
 # corrobora es la facturación de dos, no «la duplicidad»). Es el mismo detector:
 # solo reconoce también esas dos formas.
+#
+# 10-11-2026 (batería masiva, tanda 1; MG-01). La glosa FA2702 que nombra la otra
+# factura («YA FUE COBRADO EN LA FACTURA HUS97…») ya cuenta como cobro doble
+# precisado, y los siete escritos de la tanda lo negaron. El detector solo vio
+# tres (M007, M023 y M028). Los otros cuatro salieron LISTO con:
+# - M001: «NO EXISTE PRUEBA DE QUE EL MISMO PROCEDIMIENTO HAYA SIDO FACTURADO
+#   ANTERIORMENTE» y «SIN INDICIO DE DUPLICIDAD»;
+# - M012: «NO EXISTE PRUEBA DE COBRO PREVIO EN LA FACTURA…»;
+# - M087: «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EL SERVICIO YA FUE COBRADO EN LA
+#   FACTURA… NO SE AJUSTA A LA REALIDAD PORQUE NO SE HA PRESENTADO PRUEBA…»;
+# - M096: «LA ENTIDAD NO ADJUNTA PRUEBA DOCUMENTAL DE FACTURACIÓN PREVIA…».
+# Es el mismo detector, que reconoce también esas formas: «no existe doble
+# facturación», «no ha sido facturado en otra factura», el molde «la afirmación de
+# la auditoría de que… ya fue cobrado… no se ajusta», y «no hay / no adjunta / sin
+# prueba, indicio o registro…» cuando la oración habla del cobro doble
+# (`sin_prueba`, que pasa por `_la_carga_habla_del_tema`). Solo marca.
 _DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+)?DUPLICIDAD"
+_NO_HAY_PRUEBA = (
+    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+ENCUENTRA|SE\s+EVIDENCIA|SE\s+OBSERVA|SE\s+REGISTRA"
+    r"|SE\s+HA\s+(?:PRESENTADO|APORTADO|ALLEGADO|ADJUNTADO)"
+    # 11-11-2026 (tanda 2, M148): «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA
+    # DISCREPANCIA», sin sujeto y con «documentación».
+    r"|SE\s+(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)[OÓ]"
+    r"|(?:HA\s+)?(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)(?:[OÓA]|ADO)))\s+"
+    r"(?:NING[UÚ]N[AO]?\s+)?"
+    r"(?:PRUEBA|EVIDENCIA|SOPORTE|DOCUMENTO|DOCUMENTACI[OÓ]N|INDICIO|REGISTRO)S?\b"
+)
 _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
-    r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
+    r"(?:NINGUNA\s+|NING[UÚ]N\s+)?"
+    r"(?:DUPLICIDAD|DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)"
+    r"|\bEVENTOS\s+INDEPENDIENTES\b"
+    # «NO HA SIDO FACTURADO ANTERIORMENTE EN OTRA FACTURA», «NO HA SIDO REFACTURADO
+    # EN OTRA FACTURA» (10-11-2026, M028 y M023).
+    r"|\bNO\s+(?:HA\s+SIDO|FUE|HAB[IÍ]A\s+SIDO)\s+(?:RE)?(?:FACTURAD|COBRAD)[OA]\s+"
+    r"(?:(?:ANTERIORMENTE|PREVIAMENTE)\s+)?EN\s+(?:LA\s+|OTRA\s+|NINGUNA\s+OTRA\s+|UNA\s+)?FACTURA\b"
     # «LA SUPUESTA FACTURACIÓN DE DOS CONSULTAS… NO SE CORROBORA» (28-10-2026).
     # La negación va al final del tramo (`niega_al_final`): lo condicionado se
     # mira delante de ella, no delante del comienzo (`donde_niega_la_duplicidad`).
@@ -12651,11 +12914,17 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"DE\s+(?:DOS|2)\b[^.;]{0,160}?(?P<niega_al_final>\bNO\s+SE\s+"
     r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)\b)"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
-    r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
+    r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS"
+    # «…DE QUE EL SERVICIO YA FUE COBRADO EN LA FACTURA…» (10-11-2026, M007 y M087).
+    r"|YA\s+(?:FUE|FUERA|HA\s+SIDO|HAB[IÍ]A\s+SIDO)\s+(?:COBRAD|FACTURAD)[OA])"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
     # «LA ENTIDAD DEBE PROPORCIONAR PRUEBAS», «LA EPS NO PROBÓ», «NO HA PRESENTADO».
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
+    # «NO EXISTE PRUEBA DE COBRO PREVIO», «SIN INDICIO DE DUPLICIDAD», «NO ADJUNTA
+    # PRUEBA DOCUMENTAL DE FACTURACIÓN PREVIA» (10-11-2026). También solo si la
+    # oración habla del tema.
+    rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})"
     # «LA CARGA DE LA PRUEBA (DE LA SUPUESTA DUPLICIDAD) RECAE EN LA EPS».
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
     # «PERO NO PRESENTÓ NINGÚN SOPORTE QUE DEMUESTRE LA DUPLICIDAD» (sin sujeto).
@@ -12814,7 +13083,19 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
-    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
+    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
+    # 11-11-2026 (batería masiva, tanda 2). Dos escritos de cantidades salieron
+    # LISTO negando la diferencia con formas que el freno del cobro doble ya veía
+    # para la duplicidad y este no:
+    # - M125: «LA SUPUESTA DIFERENCIA EN LA CANTIDAD FACTURADA NO SE CORROBORA EN
+    #   LOS SOPORTES PRESENTADOS» (la de N18-3, 13-10-2026, con «duplicidad»);
+    r"|\b(?:DIFERENCIA|DISCREPANCIA)S?\b"
+    r"(?!\s+(?:TARIFARIA|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
+    r"[^.;]{0,80}?(?P<niega_al_final>\bNO\s+SE\s+"
+    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA|CONFIRMA|VERIFICA)N?\b)"
+    # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
+    #   `sin_prueba` del 10-11-2026). Solo si la oración habla del tema.
+    rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})",
     re.IGNORECASE,
 )
 
@@ -12846,15 +13127,65 @@ def diferencia_de_cantidades(texto_glosa: str, codigo: str) -> tuple[str, str] |
     return m.group(0).strip(), contra[:160]
 
 
+def donde_niega_la_diferencia(texto: str) -> "re.Match[str] | None":
+    """Dónde niega el texto (plano) la diferencia de cantidades, o le pasa a la
+    entidad la carga de probarla; o None.
+
+    La carga y «no hay prueba de…», solo si la oración habla de la cantidad
+    (13-10-2026, R5-06). 11-11-2026: lo condicionado no niega, igual que en el
+    cobro doble (`donde_niega_la_duplicidad`, 30-09-2026): «SI NO HAY DIFERENCIA,
+    APORTARÁ EL REGISTRO» y «…Y, SI LA DIFERENCIA NO SE CONFIRMA, APORTARÁ EL
+    REGISTRO» son la otra mitad de la fórmula que se le pide a la IA.
+    """
+    texto = texto or ""
+    for m in _RE_NIEGA_LA_DIFERENCIA.finditer(texto):
+        if _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
+            continue
+        if m.group("niega_al_final") and _RE_CONDICIONAL_QUE_ABRE_LA_CLAUSULA.search(
+            texto[m.start() : m.start("niega_al_final")]
+        ):
+            continue
+        if _la_carga_habla_del_tema(texto, m):
+            return m
+    return None
+
+
 def _niega_la_diferencia(dictamen_html: str) -> bool:
     """¿El escrito (la argumentación, no los avisos) niega la diferencia de
     cantidades que precisa la entidad?"""
     from app.services.dictamen_secciones import argumentacion_html
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
-    plano = re.sub(r"<[^>]+>", " ", argumento)
-    # La carga, solo si la oración habla de la cantidad (13-10-2026, R5-06).
-    return any(_la_carga_habla_del_tema(plano, m) for m in _RE_NIEGA_LA_DIFERENCIA.finditer(plano))
+    return donde_niega_la_diferencia(re.sub(r"<[^>]+>", " ", argumento)) is not None
+
+
+# ── La fórmula del 30-09, también cuando el escrito no niega nada (11-11-2026) ──
+# Batería masiva, tandas 1 y 2. De los siete casos de cantidades, a tres se les
+# pidió el segundo intento (porque el primero negaba la diferencia) y los tres
+# salieron con la fórmula: M020, M056 y M078. A los otros cuatro no se les pidió,
+# porque no negaban con una forma conocida o no negaban nada, y ninguno la trajo:
+# M094, M125, M148 y M149 («…Y LA ENTIDAD OBJETA UN VALOR DE $ 1.481.400 POR
+# SUPUESTAS DISCREPANCIAS…», sin decir qué hará el hospital). La regla del caso ya
+# se la da a la IA (`regla_del_caso_que_decide_el_auditor`, punto 2); cuando no la
+# sigue, se le pide una vez. Solo eso: no deja el escrito NO LISTO, porque lo que
+# decidió Yesid que frena es NEGAR sin el registro (30-09, 09-10 y 13-10). Es una
+# comprobación de lo que el escrito trae, no una red: no cambia el texto.
+_RE_LA_FORMULA_DEL_AUDITOR = re.compile(
+    r"\bSI\s+SE\s+(?:CONFIRMA|COMPRUEBA|VERIFICA|ACREDITA|CONSTATA|ESTABLECE)N?\b"
+    r"|\b(?:DE|EN\s+CASO\s+DE)\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|ACREDITARSE|"
+    r"CONSTATARSE|ESTABLECERSE)\b"
+    r"|\bEN\s+CASO\s+DE\s+QUE\s+SE\s+(?:CONFIRME|COMPRUEBE|VERIFIQUE|ACREDITE|CONSTATE)\b"
+    # «RECONOCE ESE VALOR», el objetado. «RECONOCERÁ EL VALOR FACTURADO» (M094, tanda
+    # 1: «…Y, DE SER CORRECTO, RECONOCERÁ EL VALOR FACTURADO») es la fórmula al revés.
+    r"|\bRECONOCER?[ÁA]?\s+(?:(?:ESE|DICHO|TAL)\s+VALOR|EL\s+VALOR\s+(?:OBJETADO|GLOSADO))\b",
+    re.IGNORECASE,
+)
+
+
+def trae_la_formula_del_auditor(texto: str) -> bool:
+    """¿El escrito dice qué hará el hospital si se confirma lo que precisa la
+    entidad («…Y, SI SE CONFIRMA…, RECONOCE ESE VALOR»)?"""
+    return bool(_RE_LA_FORMULA_DEL_AUDITOR.search(re.sub(r"<[^>]+>", " ", texto or "")))
 
 
 def regla_del_caso_que_decide_el_auditor(texto_glosa: str, codigo: str) -> str:
@@ -13310,8 +13641,13 @@ def codigos_de_glosa(texto: str) -> list[str]:
 
     Aparte del servicio desde el 28-09-2026: la ruta de análisis también lo
     necesita, para escoger qué soportes del expediente lee la IA.
+
+    10-11-2026 (batería masiva, tanda 1, M036, M040 y M051): faltaba SA, el
+    seguimiento a los acuerdos de voluntades de la Res. 2284/2023 (SA5401,
+    SA5502…), que el catálogo del motor sí tiene. Las tres glosas SA salieron con
+    el código «N/A» y sin escrito propio.
     """
-    encontrados = re.findall(r"\b(?:TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX|DE)\d{2,4}\b", texto or "")
+    encontrados = re.findall(r"\b(?:TA|SO|AU|CO|CL|PE|FA|SA|SE|IN|ME|EX|DE)\d{2,4}\b", texto or "")
     vistos: list[str] = []
     for c in encontrados:
         if c not in vistos:
@@ -16455,6 +16791,18 @@ class GlosaService:
             # arriba, antes del system prompt).
             if _regla_auditor:
                 system_prompt = system_prompt + "\n\n" + _regla_auditor
+            # 10-11-2026 (tanda 2, M101 y M116): el servicio que la propia glosa trae
+            # facturado en $ 0, también a la IA. En una defensa, como la regla de arriba.
+            _dato_en_cero = ""
+            if modo_resp == "defender" and not _parcial:
+                try:
+                    _dato_en_cero = dato_del_servicio_facturado_en_cero(texto_ia or "", valor_raw)
+                except Exception as _e_cero:
+                    _dato_en_cero = ""
+                    logger.debug(f"[FACTURADO-EN-CERO] dato no calculado: {_e_cero}")
+                if _dato_en_cero:
+                    system_prompt = system_prompt + "\n\n" + _dato_en_cero
+                    logger.info(f"[FACTURADO-EN-CERO] {codigo_det}: la IA recibe el dato")
             # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): el hecho que la
             # IA no puede negar sin la historia clínica, en el mismo lugar.
             # 14-10-2026 (revisión en contra, R-08): y sin la «REGLA ESTRATÉGICA» de
@@ -17093,6 +17441,7 @@ class GlosaService:
                                 eps=str(data.eps or ""),
                                 fecha_servicio=_fecha_servicio,
                                 valor_objetado=str(locals().get("valor_raw") or ""),
+                                fecha_cierta=_fecha_servicio_cierta is not None,
                             )[0]
                         )
                     except Exception as _e_mc:  # noqa: BLE001 — como si no la tuviera
@@ -17671,6 +18020,7 @@ class GlosaService:
                                         eps=str(data.eps or ""),
                                         fecha_servicio=_fecha_servicio,
                                         valor_objetado=str(valor_raw or ""),
+                                        fecha_cierta=_fecha_servicio_cierta is not None,
                                     )[0]
                                     or ""
                                 )
@@ -17919,6 +18269,28 @@ class GlosaService:
                         # entidad deja el escrito NO LISTO al final (decisiones del
                         # 30-09 y del 09-10), y nadie se lo pedía a la IA. Las mismas
                         # pruebas del final, con la fórmula aprobada el 30-09.
+                        # 11-11-2026 (tanda 2, M116; P-183): la IA recibió el dato
+                        # del servicio facturado en $ 0 y el escrito lo calla. Se
+                        # pide una vez; no frena. Con soportes o sin ellos: el cero
+                        # lo trae la glosa.
+                        if _dato_en_cero and not dice_que_se_facturo_en_cero(_arg):
+                            _bloq.append(
+                                {
+                                    "regla": "calla_que_se_facturo_en_cero",
+                                    "mensaje": (
+                                        "La glosa objeta plata de un servicio que ella "
+                                        "misma trae facturado en $ 0, y el escrito no lo "
+                                        "dice."
+                                    ),
+                                    "sugerencia": (
+                                        "Dilo con las dos cifras: según la propia glosa el "
+                                        "servicio figura facturado en $ 0, de modo que no "
+                                        "hay valor cobrado del cual descontar lo objetado; "
+                                        "y pídele a la entidad que precise sobre qué valor "
+                                        "facturado aplica la objeción."
+                                    ),
+                                }
+                            )
                         if not tiene_pdf and not _parcial:
                             _niega_cd = _cobro_doble_concreto(
                                 texto_ia or ""
@@ -17930,6 +18302,41 @@ class GlosaService:
                                 )
                                 and _niega_la_diferencia(_arg)
                             )
+                            # 11-11-2026 (tandas 1 y 2): sin negar nada, pero sin
+                            # la fórmula del caso. Se pide una vez; no frena.
+                            _es_cd_ff = _cobro_doble_concreto(texto_ia or "")
+                            if (
+                                not (_niega_cd or _niega_dif)
+                                and (
+                                    _es_cd_ff
+                                    or diferencia_de_cantidades(
+                                        texto_ia or "", str(codigo_det or "")
+                                    )
+                                )
+                                and not trae_la_formula_del_auditor(_arg)
+                            ):
+                                _lo_que_ff = "el doble cobro" if _es_cd_ff else "la diferencia"
+                                _bloq.append(
+                                    {
+                                        "regla": "falta_la_formula_del_caso",
+                                        "mensaje": (
+                                            "La entidad precisa "
+                                            + (
+                                                "un cobro doble"
+                                                if _es_cd_ff
+                                                else "una diferencia de cantidades"
+                                            )
+                                            + ", y el escrito no dice qué hará el hospital "
+                                            "si se confirma."
+                                        ),
+                                        "sugerencia": (
+                                            "Sin negarlo y sin decir que la entidad debe "
+                                            "probarlo, escribe que el hospital verificará el "
+                                            f"registro y que, si se confirma {_lo_que_ff}, "
+                                            "reconoce ese valor."
+                                        ),
+                                    }
+                                )
                             if _niega_cd or _niega_dif:
                                 _lo_que = "el doble cobro" if _niega_cd else "la diferencia"
                                 _bloq.append(
@@ -18755,6 +19162,8 @@ class GlosaService:
                         fecha_servicio=_fecha_servicio,
                         valor_objetado=str(locals().get("valor_raw") or ""),
                         ficha_contrato=locals().get("_ficha_vig"),
+                        # 11-11-2026 (P-45): la del formulario no es la del servicio.
+                        fecha_cierta=_fecha_servicio_cierta is not None,
                     )
                     # Se agrega de último, justo antes de armar el dictamen (ver
                     # «EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO» más abajo): la
@@ -19688,7 +20097,13 @@ class GlosaService:
         # lo vea. En los flujos con Quality Gate el post_validator además lo
         # marca GRAVE (regenera).
         try:
-            _residuales_ph = _PAT_PLACEHOLDER_CRUDO.findall(arg_limpio or "")
+            # 11-11-2026 (M150): sin el corchete del nombre oficial del servicio
+            # («[DELAY]», «[ECMO]») ni el que viene en la glosa o en los soportes.
+            from app.utils.marcas_sin_llenar import marcas_sin_llenar as _marcas_ph
+
+            _residuales_ph = _marcas_ph(
+                arg_limpio or "", f"{texto_base or ''}\n{contexto_pdf or ''}"
+            )
             if _residuales_ph:
                 logger.warning(
                     f"[PLACEHOLDERS] dictamen final con {len(_residuales_ph)} "
@@ -19758,6 +20173,8 @@ class GlosaService:
                 contrato=contrato_ia if contrato_ia else None,
                 tarifa=tarifa_ia if tarifa_ia else None,
                 adjuntos=self._documentos_adjuntos(contexto_pdf),
+                # 10-11-2026: la nota del pie dice de dónde salió el escrito.
+                modelo_ia=modelo_usado,
             )
 
         # ── Ronda 19 (Bug BB) + Ronda 20 (Bug EE): el banner de alerta de
@@ -20390,8 +20807,14 @@ class GlosaService:
                         # el escrito y no lo quita.
                         "Sin la fecha del servicio no se sabe qué contrato ni qué tarifa "
                         "regían, y el escrito afirma la vigencia o la tarifa del "
-                        f"contrato: {_esc_sf(_detalle_sf)}. <b>Quite esas frases, o escriba "
-                        "la fecha del servicio en el formulario y vuelva a analizar.</b>"
+                        # 11-11-2026: decía «o escriba la fecha del servicio en el
+                        # formulario», y el formulario no tiene esa casilla: solo
+                        # radicación y recepción, que no valen como fecha del
+                        # servicio (P-45, Yesid, 28-10-2026). Sale del RIPS.
+                        f"contrato: {_esc_sf(_detalle_sf)}. <b>Quite esas frases, o revise "
+                        "que el RIPS de la factura esté en el expediente de radicación y "
+                        "vuelva a analizar.</b> La fecha del servicio la toma el motor de "
+                        "ese RIPS; la de radicación no sirve para esto."
                         "</p></div>"
                     )
                     _correcciones.append(
@@ -21141,8 +21564,14 @@ class GlosaService:
             try:
                 from app.services.validador_dictamen import pide_el_levantamiento as _pide_fin
 
+                # 10-11-2026: el texto de la abstención no pide el levantamiento a
+                # propósito («pedir el levantamiento es una defensa de fondo, y aquí
+                # no hay fondo», 01-09-2026). Este freno es para el escrito de la IA:
+                # a la abstención la dejaba NO LISTO con la orden de agregarle la
+                # petición que no debe llevar.
                 if (
                     modo_resp == "defender"
+                    and str(locals().get("modelo_usado") or "") != "abstencion"
                     and str(locals().get("arg_ia") or "").strip()
                     and not _pide_fin(
                         _sin_la_voz_del_motor(dictamen), bool(locals().get("es_ratificacion"))
@@ -22055,7 +22484,10 @@ class GlosaService:
             # dejó vacío, lo que diga el texto de la glosa.
             if not _obj_ar:
                 _obj_ar = _obj_texto_ar
-            if _excede_lo_facturado(_fact_ar, _obj_ar):
+            # 10-11-2026: también si el servicio se facturó en $ 0.
+            if _excede_lo_facturado(_fact_ar, _obj_ar) or (
+                not _fact_ar and _objeta_lo_que_se_facturo_en_cero(texto_base or "", _obj_ar)
+            ):
                 _exceso_ar = _obj_ar - _fact_ar
                 _f_obj = f"${_obj_ar:,.0f}".replace(",", ".")
                 _f_fac = f"${_fact_ar:,.0f}".replace(",", ".")
@@ -22573,7 +23005,12 @@ class GlosaService:
         # adentro, y B31-1 con «[RELEVANTE]». No se borran solas: queda NO
         # LISTO y se dice cuáles.
         try:
-            _anotaciones = anotaciones_del_prompt(_todo_el_escrito(dictamen))
+            # 11-11-2026 (M150): con la glosa y los soportes leídos, para no tomar
+            # por casilla sin llenar el corchete que viene de ahí.
+            _anotaciones = anotaciones_del_prompt(
+                _todo_el_escrito(dictamen),
+                f"{texto_base or ''}\n{contexto_pdf or ''}",
+            )
             if _anotaciones:
                 from html import escape as html_escape
 
@@ -23495,6 +23932,13 @@ class GlosaService:
         """
         if not texto:
             return "$ 0.00"
+        # 10-11-2026 (batería masiva, tanda 2, M136; D11 del 28-10): la tabla
+        # pegada de Excel cuyo encabezado dice cuál columna es lo glosado. Va
+        # antes que todo: sin esto se tomaba la primera cifra de la fila, que es
+        # lo facturado. Manda la primera fila, la del código principal.
+        _filas_de_la_tabla = filas_de_la_tabla_pegada(texto)
+        if _filas_de_la_tabla:
+            return _en_pesos_colombianos(_filas_de_la_tabla[0]["glosado"])
         t = texto.replace("'", ".")  # 1'500.000 → 1.500.000
         # 27-10-2026 (GL-6763): lo cobrado y lo pactado que rotula la entidad no
         # son lo objetado. Sin otra cifra, lo objetado queda sin leer.
@@ -23546,13 +23990,15 @@ class GlosaService:
         # Se agregan las formas reales: glosado, no conciliado, no aceptado,
         # rechazado, y las abreviaturas «VR» y «VLR» que aparecen en los
         # archivos de las entidades.
+        # 10-11-2026 (batería masiva, M143): «Valor objetado: COP 1.660.900» se leía
+        # como $ 0.00, porque «COP» iba entre el rótulo y la cifra.
         for _p_lab in (
-            r"\btotal\s+objetado[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
-            r"\btotal\s+glosad[oa][:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
-            r"\b(?:valor|vr|vlr)\.?\s+objetado[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
-            r"\b(?:valor|vr|vlr)\.?\s+glosad[oa][:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
-            r"\b(?:valor|vr|vlr)\.?\s+no\s+(?:conciliado|aceptado)[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
-            r"\b(?:valor|vr|vlr)\.?\s+rechazado[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            r"\btotal\s+objetado[:\s]*(?:COP\b\s*)?\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            r"\btotal\s+glosad[oa][:\s]*(?:COP\b\s*)?\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            r"\b(?:valor|vr|vlr)\.?\s+objetado[:\s]*(?:COP\b\s*)?\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            r"\b(?:valor|vr|vlr)\.?\s+glosad[oa][:\s]*(?:COP\b\s*)?\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            r"\b(?:valor|vr|vlr)\.?\s+no\s+(?:conciliado|aceptado)[:\s]*(?:COP\b\s*)?\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            r"\b(?:valor|vr|vlr)\.?\s+rechazado[:\s]*(?:COP\b\s*)?\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
         ):
             _hits = re.findall(_p_lab, t, re.IGNORECASE)
             if _hits:
@@ -24112,6 +24558,7 @@ class GlosaService:
         contrato: Optional[str] = None,
         tarifa: Optional[str] = None,
         adjuntos: Optional[list[str]] = None,
+        modelo_ia: Optional[str] = None,
     ) -> str:
         # Incidente 04-08-2026 (segunda parte): con la IA caída el motor
         # armaba la carátula completa —tabla, sello, cierre— con la
@@ -24392,7 +24839,7 @@ class GlosaService:
         {bloque_metadatos}
 
         <div style="margin-top:15px;padding:12px;background:#fef2f2;border-radius:8px;font-size:10px;color:#991b1b;">
-            <b>Nota:</b> Generado con asistencia de IA. Verificar antes de radicar ante la EPS.
+            <b>Nota:</b> {nota_del_pie.texto(modelo_ia)}
         </div>"""
 
     async def validar_pre_radicacion(
@@ -24692,8 +25139,7 @@ class GlosaService:
             "MARCO LEGAL: RESOLUCIÓN 2284",
             "PRESTADOR_NIT",  # JSON de metadatos embebido
             '"CODIGO_GLOSA"',
-            "Nota: Generado con asistencia",
-            "Nota: Generado con IA",
+            *nota_del_pie.INICIOS,
             "RESUMEN DE VALORES",
             "FUNDAMENTO NORMATIVO",  # por si quedó un header viejo
         )
@@ -25320,7 +25766,12 @@ class GlosaService:
         # trunca en dictámenes multi-norma o argumentación detallada
         # (caso real MEDIMÁS 26-jun: "Por lo expuesto y con base en"
         # truncado sin cierre).
-        max_tokens_anthropic = 3000
+        # 10-11-2026 (batería masiva, tanda 1): 8000 y no 3000. Claude Sonnet 5
+        # piensa antes de escribir en los casos complejos, y lo que piensa
+        # cuenta dentro de este tope: con 3000 el escrito podía no alcanzar a
+        # salir. Es un techo, no un gasto: si no piensa, escribe lo mismo que
+        # antes. Lo mismo que ya usan el OCR y las cláusulas del contrato.
+        max_tokens_anthropic = 8000
         retry_length_usado_anthropic = False
         for intento in range(3):
             try:
@@ -25348,14 +25799,29 @@ class GlosaService:
                     )
                     data = resp.json()
                     if "content" in data and data["content"]:
-                        content_text = data["content"][0].get("text", "")
+                        # 10-11-2026: todos los bloques de texto. El primero
+                        # puede ser el del pensamiento, sin texto, y así se
+                        # perdían los casos complejos (`texto_de_la_respuesta`).
+                        content_text = texto_de_la_respuesta(data)
                         stop_reason = data.get("stop_reason", "")
+                        # Claude se negó a contestar: lo que alcanzó a escribir
+                        # no es un escrito. Que conteste el siguiente proveedor.
+                        if stop_reason == "refusal":
+                            raise RuntimeError("Claude no quiso contestar (stop_reason=refusal)")
                         # Bug V: retry-por-truncamiento si stop_reason=max_tokens
-                        # o el texto no cierra con signo terminal.
+                        # o el texto no cierra con signo terminal. Desde el
+                        # 10-11-2026 también si el tope se fue entero en pensar
+                        # y no quedó texto.
+                        # Solo si queda un intento para repetir: en el último, el
+                        # `continue` se salía del ciclo y la respuesta se perdía con un
+                        # error de red que no hubo.
                         if (
-                            content_text
-                            and not retry_length_usado_anthropic
-                            and (stop_reason == "max_tokens" or not _termina_completo(content_text))
+                            not retry_length_usado_anthropic
+                            and intento < 2
+                            and (
+                                stop_reason == "max_tokens"
+                                or (content_text and not _termina_completo(content_text))
+                            )
                         ):
                             retry_length_usado_anthropic = True
                             nuevo_max = max_tokens_anthropic * 2
@@ -25375,6 +25841,15 @@ class GlosaService:
                             latencia_ms,
                         )
                         _olvidar_anthropic_sin_red()
+                        # 10-11-2026: una respuesta sin texto no es un escrito.
+                        # Devolverla dejaba el análisis en «La IA no devolvió
+                        # argumentación jurídica» y la guardaba en el caché; con
+                        # el error, la cadena sigue con el siguiente proveedor.
+                        if not content_text.strip():
+                            raise RuntimeError(
+                                "Claude contestó sin texto "
+                                f"(stop_reason={stop_reason or 'sin dato'})"
+                            )
                         return content_text, f"anthropic/{_modelo_efectivo}"
                     err = data.get("error", {}).get("message", str(data)[:300])
                     status = resp.status_code
@@ -25754,14 +26229,17 @@ class GlosaService:
                     respuesta, modelo = cached[0], cached[1]
                 else:
                     respuesta, modelo = cached, "cache"
-                if _sirve(modelo):
+                # 10-11-2026: una respuesta vacía no se sirve. Antes de ese día
+                # las de Claude que solo traían el pensamiento se guardaban como
+                # `("", "anthropic/…")`, hasta 30 días en la tabla.
+                if _sirve(modelo) and str(respuesta or "").strip():
                     logger.info(f"Cache MEM: {len(respuesta)} chars [{modelo}]")
                     return respuesta, modelo
 
             # 2) Caché persistente en BD (si hay sesión global disponible)
             # Ronda 30: query SQLAlchemy sync fuera del event loop.
             cached_db = await asyncio.to_thread(_buscar_cache_ia_db, clave_cache)
-            if cached_db is not None and _sirve(cached_db[1]):
+            if cached_db is not None and _sirve(cached_db[1]) and str(cached_db[0] or "").strip():
                 respuesta, modelo = cached_db
                 async with _CACHE_IA_LOCK:
                     _CACHE_IA[clave_cache] = (respuesta, modelo)  # rellenar caché memoria
@@ -25874,9 +26352,12 @@ class GlosaService:
                 _clave_guardar = clave_cache
                 if nombre != "anthropic" and modelo_override and _claude_va_primero:
                     _clave_guardar = _clave_de(_SIN_CLAUDE + _pref_clave.para_la_clave())
-                async with _CACHE_IA_LOCK:
-                    _CACHE_IA[_clave_guardar] = (content, modelo)
-                await asyncio.to_thread(_guardar_cache_ia_db, _clave_guardar, content, modelo)
+                # Una respuesta vacía no se guarda (10-11-2026): se devuelve, y el
+                # que llama decide el segundo intento, pero no queda para la próxima.
+                if str(content or "").strip():
+                    async with _CACHE_IA_LOCK:
+                        _CACHE_IA[_clave_guardar] = (content, modelo)
+                    await asyncio.to_thread(_guardar_cache_ia_db, _clave_guardar, content, modelo)
                 return content, modelo
             except Exception as e:
                 ultimo_error = e

@@ -187,6 +187,30 @@ class TestElResumen:
         assert lote["canal"]["modo"] == "CORREO"
 
 
+class TestElLoteTraeTodasLasCalificadasListo:
+    """10-11-2026 (Yesid: «dale, arregle los cuatro»). El detalle trae las primeras
+    500 glosas por vencimiento, y lo LISTO de más abajo no entraba al paquete ni al
+    libro: en la copia de prueba, 18 en el resumen y 10 en el paquete."""
+
+    def test_lo_listo_pasa_del_tope(self, db, monkeypatch):
+        monkeypatch.setattr(re_, "TOPE_DEL_LOTE", 1)
+        lote = re_.lote(db, COORD, "FAMISANAR", "todas")
+        assert [g["id"] for g in lote["glosas"]] == [2]  # la tabla, con el tope
+        assert [g["id"] for g in lote["listas"]] == [1]  # la LISTO, aunque no quepa
+
+    def test_lo_que_ya_esta_en_el_libro_no_va(self, db):
+        lote = re_.lote(db, COORD, "COOSALUD", "todas")
+        assert [g["id"] for g in lote["glosas"]] == [3]  # la 4 está cerrada
+        assert lote["glosas"][0]["en_el_libro"] == "PENDIENTE"
+        assert lote["listas"] == []
+
+    def test_el_resumen_y_el_detalle_cuentan_lo_mismo(self, db, monkeypatch):
+        monkeypatch.setattr(re_, "TOPE_DEL_LOTE", 1)
+        r = {e["entidad"]: e for e in re_.resumen(db, COORD, "todas")}
+        fam = next(v for k, v in r.items() if "FAMISANAR" in k.upper())
+        assert fam["listas"] == len(re_.lote(db, COORD, "FAMISANAR", "todas")["listas"]) == 1
+
+
 def test_la_api_dice_lo_mismo_y_pide_sesion(db):
     from fastapi.testclient import TestClient
 

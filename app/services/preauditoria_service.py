@@ -42,6 +42,7 @@ from app.models.db import (
     RadicacionCuentaRecord,
 )
 from app.services.egreso_rips_service import NOTA_SIN_MEMORIA, egresos_de
+from app.services.festivos_colombia import es_festivo
 
 # OJO: acá abajo vive PLAZO_DIAS_HABILES = 3 (los días para AUDITAR un
 # oficio). El de radicar es otro plazo y entra con su apellido.
@@ -132,8 +133,8 @@ def _facturas_de_otra_entidad(src: list) -> list[str]:
     return [r.factura for r in vigentes if not es_adres(r.nit, r.entidad)]
 
 
-# Plazo para auditar un oficio: 3 días hábiles (lunes a viernes),
-# contados a partir del día siguiente al recibo.
+# Plazo para auditar un oficio: 3 días hábiles (de lunes a viernes y sin
+# festivos, PA-02), contados a partir del día siguiente al recibo.
 PLAZO_DIAS_HABILES = 3
 
 # resultado_actual
@@ -159,7 +160,25 @@ PREFIJO_CONSECUTIVO = "DEV-PRE-AUD"
 
 
 def _es_habil(d: date) -> bool:
-    return d.weekday() < 5  # lunes=0 ... viernes=4
+    """Hábil = de lunes a viernes y que no sea festivo (PA-02, 10-11-2026).
+
+    Hasta ese día el semáforo solo se saltaba sábados y domingos, y el resto
+    del motor sí contaba los festivos (los plazos de las glosas y los 12 días
+    de Facturación de esta misma página). Un oficio recibido el viernes
+    30-10-2026 salía VENCIDO el jueves 5-11, que con el festivo del lunes 2
+    era su tercer día hábil. Yesid, al ver la prueba: «dale, arregle los
+    nueve».
+
+    El calendario es el del motor (`festivos_colombia`), que solo aplica de
+    1984 a 2200: un oficio con el año mal digitado no puede tumbar la lista,
+    así que fuera de ese rango se cuenta de lunes a viernes.
+    """
+    if d.weekday() >= 5:  # sábado y domingo
+        return False
+    try:
+        return not es_festivo(d)
+    except ValueError:
+        return True
 
 
 def _sumar_dias_habiles(desde: date, n: int) -> date:
@@ -373,6 +392,19 @@ _ALIAS_DGREPORT = {
     "numero_fe": {"CUFE", "NUMERO FE", "NUMERO DE FE", "NUMERO FACTURA ELECTRONICA"},
 }
 
+# Lo que solo trae el Formato Facturación Electrónica. La columna de la factura
+# no alcanza para reconocerlo: «CxC.Factura» es también la del reporte de
+# Radicación de Cuentas, y los dos bajan del DGH con el mismo nombre de archivo.
+# En la prueba del 10-11-2026 se subió el de Radicación en la caja 2: entró sin
+# aviso y TODAS sus facturas quedaron «con factura electrónica», lo que apaga
+# la regla de que sin ella solo se devuelve.
+_PROPIAS_DEL_FORMATO_FE = frozenset({"fecha_correo", "numero_fe"})
+
+# Con qué nombre deja el importador del consolidado histórico las filas que
+# escribe (`tools/preauditoria_importar_consolidado.py`). Esas entran sin CUFE
+# y sin fecha de correo, y están bien: el consolidado decía «CORREO F.E.: SI».
+MARCA_IMPORTACION_HISTORICA = "importacion-historica-excel"
+
 
 def _mapear_columnas(fila_encabezado, alias: dict) -> dict:
     mapa = {}
@@ -487,14 +519,19 @@ def _es_fila_de_encabezado(factura: str) -> bool:
     return _normalizar_encabezado(factura) in _FACTURA_NO_ES_FACTURA
 
 
-def _hallar_encabezado(ws, alias: dict, requeridos: set, max_filas: int = 15):
+def _hallar_encabezado(
+    ws, alias: dict, requeridos: set, max_filas: int = 15, alguno: frozenset = frozenset()
+):
     """Busca la fila de encabezados (primeras `max_filas`) y devuelve
-    (numero_fila, mapa) o (None, None) si no aparece."""
+    (numero_fila, mapa) o (None, None) si no aparece.
+
+    Con `alguno`, la fila debe traer además por lo menos una de esas columnas.
+    """
     for numero_fila, fila in enumerate(ws.iter_rows(values_only=True), start=1):
         if numero_fila > max_filas:
             break
         mapa = _mapear_columnas(fila, alias)
-        if requeridos <= set(mapa):
+        if requeridos <= set(mapa) and (not alguno or alguno & set(mapa)):
             return numero_fila, mapa
     return None, None
 
@@ -607,16 +644,46 @@ def parsear_excel_radicacion(contenido: bytes) -> dict:
     return {"facturas": list(por_factura.values()), "advertencias": advertencias, "leidas": leidas}
 
 
+def _encabezados_de(ws, numero_fila: int, tope: int = 8) -> str:
+    """Los primeros encabezados de esa fila, para decir qué trae el archivo."""
+    for n, fila in enumerate(ws.iter_rows(values_only=True), start=1):
+        if n == numero_fila:
+            nombres = [str(c).strip() for c in fila if c is not None and str(c).strip()]
+            return ", ".join(nombres[:tope]) + ("…" if len(nombres) > tope else "")
+        if n > numero_fila:
+            break
+    return ""
+
+
 def parsear_excel_dgreport(contenido: bytes) -> dict:
-    """Lee el Excel de DGREPORT. Devuelve una fila por factura (con correo F.E.)."""
+    """Lee el Formato Facturación Electrónica (DGReport).
+
+    Devuelve una fila por factura (con correo F.E.). Solo lee una hoja que
+    traiga, además de la factura, la fecha del correo o el CUFE: una hoja que
+    solo tenga la columna de la factura no es este formato, y el motor no
+    marca nada con ella (ver `_PROPIAS_DEL_FORMATO_FE`).
+    """
     wb = _abrir_libro(contenido)
     por_factura: dict[str, dict] = {}
     advertencias: list[str] = []
     leidas = 0
+    # La primera hoja que tiene columna de factura pero ninguna del formato:
+    # sirve para decir con nombre propio qué archivo llegó.
+    no_es_el_formato: Optional[tuple] = None
 
     for ws in wb.worksheets:
-        fila_hdr, mapa = _hallar_encabezado(ws, _ALIAS_DGREPORT, {"factura"})
+        fila_hdr, mapa = _hallar_encabezado(
+            ws, _ALIAS_DGREPORT, {"factura"}, alguno=_PROPIAS_DEL_FORMATO_FE
+        )
         if mapa is None:
+            if no_es_el_formato is None:
+                fila_sola, solo_factura = _hallar_encabezado(ws, _ALIAS_DGREPORT, {"factura"})
+                if solo_factura is not None:
+                    es_radicacion = (
+                        _hallar_encabezado(ws, _ALIAS_RADICACION, {"factura", "envio"})[1]
+                        is not None
+                    )
+                    no_es_el_formato = (es_radicacion, _encabezados_de(ws, fila_sola))
             continue
         for numero_fila, fila in enumerate(ws.iter_rows(values_only=True), start=1):
             if numero_fila <= fila_hdr:
@@ -645,11 +712,73 @@ def parsear_excel_dgreport(contenido: bytes) -> dict:
 
     wb.close()
     if not por_factura:
-        advertencias.append(
-            "No se encontraron facturas: revise que el archivo sea el DGReport "
-            "(columna 'NUMERO DE FACTURA')."
-        )
+        if no_es_el_formato and no_es_el_formato[0]:
+            advertencias.append(
+                "Ese archivo es el reporte de Radicación de Cuentas: va en la caja 1. "
+                "Aquí va el Formato Facturación Electrónica, que trae la fecha del correo "
+                "y el CUFE. No se cambió nada."
+            )
+        elif no_es_el_formato:
+            advertencias.append(
+                "Ese archivo no es el Formato Facturación Electrónica: trae la columna de la "
+                "factura, pero no la fecha del correo («FECHA DE ENVIO CORREO») ni el CUFE. "
+                f"Encabezados que trae: {no_es_el_formato[1] or 'ninguno'}. No se cambió nada."
+            )
+        else:
+            advertencias.append(
+                "No se encontraron facturas: revise que el archivo sea el Formato Facturación "
+                "Electrónica (columnas «NUMERO DE FACTURA» y «FECHA DE ENVIO CORREO» o «CUFE»)."
+            )
     return {"facturas": list(por_factura.values()), "advertencias": advertencias, "leidas": leidas}
+
+
+def fe_sin_soporte(db: Session, tope: int = 5) -> dict:
+    """Facturas que figuran «con factura electrónica» sin CUFE y sin fecha de correo.
+
+    Es la huella que deja un archivo que no era el Formato F.E. subido en la
+    caja 2 (antes del 10-11-2026 el motor lo recibía): el reporte de
+    Radicación no trae ninguno de los dos datos. No cuentan las del
+    consolidado histórico, que entraron así a propósito.
+
+    Solo informa: quién las subió, con qué archivo y cuándo. Qué hacer con
+    ellas lo decide coordinación.
+    """
+    sin_dato = sa_func.coalesce(DgReportRecord.numero_fe, "") == ""
+    filtro = (
+        sin_dato,
+        DgReportRecord.fecha_correo.is_(None),
+        sa_func.coalesce(DgReportRecord.importado_por, "") != MARCA_IMPORTACION_HISTORICA,
+    )
+    total = db.query(sa_func.count(DgReportRecord.id)).filter(*filtro).scalar() or 0
+    if not total:
+        return {"total": 0, "archivos": []}
+    cuantas = sa_func.count(DgReportRecord.id)
+    grupos = (
+        db.query(
+            DgReportRecord.fuente_archivo,
+            DgReportRecord.importado_por,
+            cuantas,
+            sa_func.max(DgReportRecord.actualizado_en),
+            sa_func.max(DgReportRecord.importado_en),
+        )
+        .filter(*filtro)
+        .group_by(DgReportRecord.fuente_archivo, DgReportRecord.importado_por)
+        .order_by(cuantas.desc())
+        .limit(tope)
+        .all()
+    )
+    return {
+        "total": int(total),
+        "archivos": [
+            {
+                "archivo": archivo or "",
+                "quien": quien or "",
+                "facturas": int(n),
+                "cuando": actualizado or importado,
+            }
+            for archivo, quien, n, actualizado, importado in grupos
+        ],
+    }
 
 
 # ==================================================================
@@ -1164,6 +1293,83 @@ def tuvo_facturas(db: Session, oficio_id: int) -> bool:
         db.query(FacturaEventoRecord.id).filter(FacturaEventoRecord.oficio_id == oficio_id).first()
         is not None
     )
+
+
+def oficio_completado(total: int, pendientes: int, tuvo: bool) -> bool:
+    """La única regla de «COMPLETADO»: al oficio no le queda nada pendiente.
+
+    Vale también para el que se quedó SIN facturas porque todas siguieron su
+    camino (`tuvo`, ver `tuvo_facturas`). Uno recién registrado, sin envíos,
+    no está completado: su plazo sigue corriendo.
+
+    Hasta el 10-11-2026 había dos reglas: la ficha y la lista de oficios
+    usaban esta, y las estadísticas (y las tarjetas de arriba) contaban el
+    oficio vacío por su fecha. En la prueba, el mismo oficio salía COMPLETADO
+    en la pestaña y VENCIDO arriba.
+    """
+    return pendientes == 0 and (total > 0 or tuvo)
+
+
+# SQLite no deja pasar más de 999 valores en un IN: se trocea.
+_TOPE_IN = 900
+
+
+def conteos_por_oficio(db: Session, oficio_ids: Optional[list[int]] = None) -> dict[int, dict]:
+    """Por oficio, cuántas facturas tiene hoy y cuántas de ellas siguen pendientes.
+
+    Una consulta agrupada, nunca una por oficio. Con `oficio_ids` (hasta 900)
+    mira solo esos; sin ella, o con más, todos.
+    """
+    consulta = db.query(
+        FacturaPreauditoriaRecord.oficio_actual_id,
+        FacturaPreauditoriaRecord.resultado_actual,
+        sa_func.count(FacturaPreauditoriaRecord.id),
+    ).filter(FacturaPreauditoriaRecord.oficio_actual_id.isnot(None))
+    if oficio_ids is not None and len(oficio_ids) <= _TOPE_IN:
+        consulta = consulta.filter(FacturaPreauditoriaRecord.oficio_actual_id.in_(oficio_ids))
+    salida: dict[int, dict] = {}
+    for oficio_id, resultado, n in consulta.group_by(
+        FacturaPreauditoriaRecord.oficio_actual_id, FacturaPreauditoriaRecord.resultado_actual
+    ):
+        c = salida.setdefault(oficio_id, {"total": 0, "pendientes": 0})
+        c["total"] += n
+        if resultado == RESULTADO_PENDIENTE:
+            c["pendientes"] += n
+    return salida
+
+
+def oficios_con_historia(db: Session, oficio_ids: list[int]) -> set[int]:
+    """De esos oficios, los que llegaron a tener facturas alguna vez.
+
+    Es `tuvo_facturas` para muchos a la vez.
+    """
+    salida: set[int] = set()
+    for i in range(0, len(oficio_ids), _TOPE_IN):
+        bloque = oficio_ids[i : i + _TOPE_IN]
+        salida.update(
+            oficio_id
+            for (oficio_id,) in db.query(FacturaEventoRecord.oficio_id)
+            .filter(FacturaEventoRecord.oficio_id.in_(bloque))
+            .distinct()
+        )
+    return salida
+
+
+def semaforos_de_oficios(db: Session, oficios: list, hoy: Optional[date] = None) -> dict[int, dict]:
+    """El semáforo de cada oficio, con la regla de la ficha, en tres consultas.
+
+    Lo usan el filtro por semáforo de la lista de oficios y las estadísticas:
+    así los dos cuentan lo mismo, y ninguno recorre los oficios uno por uno.
+    """
+    conteos = conteos_por_oficio(db, [o.id for o in oficios])
+    vacios = [o.id for o in oficios if not conteos.get(o.id, {}).get("total")]
+    con_historia = oficios_con_historia(db, vacios) if vacios else set()
+    salida: dict[int, dict] = {}
+    for o in oficios:
+        c = conteos.get(o.id) or {"total": 0, "pendientes": 0}
+        completado = oficio_completado(c["total"], c["pendientes"], o.id in con_historia)
+        salida[o.id] = calcular_semaforo(o.fecha_recibido, hoy=hoy, completado=completado)
+    return salida
 
 
 def faltantes_por_envio(db: Session, oficio_id: int, facturas: list) -> dict:
@@ -1714,9 +1920,13 @@ def puede_revertir(
     if es_coordinacion:
         return True, ""
     if factura_row.oficio_devolucion_id:
+        # Ni coordinación la deshace de una (ver `auditar_factura`): primero
+        # se elimina ese oficio de devolución. El aviso lo dice así, para que
+        # el gestor sepa qué pedir.
         return False, (
             f"{factura_row.factura} ya salió en un oficio de devolución entregado: "
-            "solo coordinación o administración puede deshacer esa auditoría."
+            "para deshacer esa auditoría, coordinación o administración debe eliminar "
+            "primero ese oficio (pestaña «Oficios de devolución»)."
         )
     mia = (factura_row.auditor or "").strip().casefold() == (usuario or "").strip().casefold()
     if not mia:
@@ -1902,10 +2112,23 @@ def auditar_factura(
     if resultado == RESULTADO_PENDIENTE:
         # Revertir una auditoría (no si ya salió en un oficio de devolución PDF).
         if canon.oficio_devolucion_id:
+            # El aviso dice en cuál salió y cómo se deshace: antes solo decía
+            # «no se puede revertir» y dejaba a coordinación sin saber qué
+            # hacer (prueba del 10-11-2026).
+            dev = db.get(OficioDevolucionRecord, canon.oficio_devolucion_id)
+            cual = (
+                f"el oficio de devolución {dev.consecutivo}" if dev else "un oficio de devolución"
+            )
             return {
                 "ok": False,
                 "codigo": 409,
-                "mensaje": "Esta factura ya salió en un oficio de devolución; no se puede revertir.",
+                "mensaje": (
+                    f"La factura {canon.factura} ya salió en {cual}: no se puede revertir "
+                    "mientras ese oficio exista. Si hay que deshacerla, coordinación o "
+                    "administración elimina primero ese oficio en la pestaña «Oficios de "
+                    "devolución»; la factura queda devuelta y libre, y ahí sí se puede dejar "
+                    "pendiente."
+                ),
             }
         if canon.resultado_actual == RESULTADO_DEVUELTA and canon.num_devoluciones > 0:
             canon.num_devoluciones -= 1

@@ -919,6 +919,11 @@ def consultar_factura(
             # Solo los renglones que cuentan: el mismo ítem con varias causales
             # sale varias veces y su plata es una sola.
             "valor_glosado": sum((g.valor_glosado or 0) for g in glosas if g.cuenta_valor),
+            # 10-11-2026: todo lo que glosó el ADRES en la factura, incluidas las
+            # glosas totales: la misma cifra de la lista de facturas
+            # (`listar_facturas`). La tarjeta decía «según el ADRES» con la cifra
+            # sin la glosa total ($ 578.400 contra $ 590.400 en la lista).
+            "valor_glosado_adres": sum((g.valor_glosado or 0) for g in todas if g.cuenta_valor),
             "valor_aceptado": aceptado_consolidado(glosas, cerrada=cerrada),
             "valor_reclamado": sum((g.valor_reclamado or 0) for g in glosas if g.cuenta_valor),
             "items_detallado": len(items),

@@ -336,6 +336,7 @@
           conFiltro ? 'Revise el número de la factura o quite los filtros.' : 'Cuando lleguen glosas, salen aquí.'
         ) +
         '</div>';
+      if (filtros.q && filtros.pestana !== 'todas') buscarEnTodas(cont, caja);
       return;
     }
     var paginas = Math.max(1, Math.ceil(d.total / d.por_pagina));
@@ -396,6 +397,40 @@
         caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
       };
     });
+  }
+
+  // Lo buscado no está en la pestaña abierta: se mira en todas y se dice dónde
+  // está. 10-11-2026: un paciente con su glosa «Levantada» daba, en «Abiertas»,
+  // «Nada con esos filtros. Revise el número de la factura», y la glosa existía.
+  function buscarEnTodas(cont, caja) {
+    var mio = pedidoLista;
+    api(
+      '/bandeja-glosas?alcance=' + filtros.alcance + '&vista=todas&pagina=1&por_pagina=5' +
+        (filtros.causal ? '&causal=' + filtros.causal : '') +
+        (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
+        '&q=' + encodeURIComponent(filtros.q)
+    )
+      .then(function (d) {
+        if (mio !== pedidoLista || !d.total) return; // ya se pidió otra cosa, o no está
+        var g = d.items[0];
+        var estado = g && g.estado ? String(g.estado).toLowerCase().replace(/_/g, ' ') : '';
+        var pista =
+          d.total === 1
+            ? 'Está en «Todas»: la glosa de la factura <b>' + esc(g.factura || '#' + g.id) + '</b>' + (estado ? ' quedó <b>' + esc(estado) + '</b>.' : '.')
+            : 'Hay ' + V2.num(d.total) + ' en «Todas».';
+        caja.innerHTML =
+          '<div class="v2-panel">' +
+          V2.vacio('No está en «' + pestanaDe(filtros.pestana).t + '»', pista) +
+          '<p class="bj-en-otra"><button type="button" class="btn-primary btn-sm" id="bj-ver-en-todas">Ver en «Todas»</button></p>' +
+          '</div>';
+        caja.querySelector('#bj-ver-en-todas').onclick = function () {
+          aplicarPestana('todas');
+          pintarPestanas(cont, cifras);
+          pintarCalificar(cont);
+          cargarLista(cont);
+        };
+      })
+      .catch(function () {});
   }
 
   // El CSV para Excel: sin el nombre del paciente; un texto que empieza con

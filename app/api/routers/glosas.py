@@ -205,10 +205,11 @@ def _limpiar_observacion(dictamen_html: str) -> str:
                 break
 
     # Cortar ANTES de la nota al pie de IA o del resumen de valores
+    from app.services import nota_del_pie
+
     for cierre in (
-        "Nota: Generado con asistencia",
+        *nota_del_pie.INICIOS,
         "Nota: Este documento constituye",
-        "Nota: Generado con IA",
         "RESUMEN DE VALORES",
         "Valor objetado Valor aceptado",
     ):
@@ -1861,10 +1862,18 @@ def glosas_vencen_24h(
     rows = [g for _, g in con_dias[:200]]
     dias_de = {g.id: d for d, g in con_dias}
 
-    valor_total_riesgo = sum(float(g.valor_objetado or 0) for g in rows)
+    # 10-11-2026: las cifras son de TODAS, no de las 200 que se listan. El aviso
+    # decía «200 glosas vencen en las próximas 24 h · $ 97.054.251» con 5.149
+    # vencidas por $ 2.823.670.970: contaba la lista recortada, y metía las ya
+    # vencidas como si vencieran mañana. Ahora van aparte.
+    vencidas = sum(1 for d, _ in con_dias if d < 0)
+    valor_total_riesgo = sum(float(g.valor_objetado or 0) for _, g in con_dias)
 
     return {
-        "total": len(rows),
+        "total": len(con_dias),
+        "vencidas": vencidas,
+        "vencen_hoy_o_manana": len(con_dias) - vencidas,
+        "mostradas": len(rows),
         "valor_total_riesgo": valor_total_riesgo,
         "glosas": [
             {

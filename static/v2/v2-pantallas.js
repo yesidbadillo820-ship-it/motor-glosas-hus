@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════
    /v2 — LAS DEMÁS PANTALLAS (29-10-2026, etapa 4 del plan)
 
-   Radicación y plazos, Pre-auditoría y RIPS, Validador RIPS e Informes, con
+   Radicación y plazos, Pre-auditoría y RIPS e Informes (el Validador RIPS
+   pasó a v2-validadores.js el 11-11-2026), con
    el aspecto de las maquetas y con las rutas del motor: no hay lógica de
    negocio aquí. Informes tiene su ruta propia desde el 29-10-2026
    (GET /informes/gestion, app/services/informe_gestion.py). Lo que estas pantallas no hacen todavía (auditar una
@@ -52,6 +53,57 @@
     return d === 0 ? 'Vence hoy' : String(d);
   }
 
+  // ── Qué cuenta «en riesgo» y hasta cuándo hay plazo (10-11-2026) ─────
+  // Salió en la prueba en vivo de esta pantalla. «Glosas en riesgo» (6.070)
+  // eran más que las «Glosas abiertas» del Inicio (5.497) y nada decía por
+  // qué: aquí corre también el plazo de las respondidas sin radicar y el de
+  // las ratificadas. Y la columna «Vence» mostraba el VENCE guardado del
+  // libro de Cartera, vacío en casi todas, que no siempre es el del plazo
+  // que cuenta la columna «Días». Ahora el motor manda `por_estado` y la
+  // fecha de su misma cuenta; el VENCE de Cartera sigue saliendo como dato.
+  function estadoDeLaFila(g) {
+    return String(g.estado || '').trim().toUpperCase() || 'SIN ESTADO';
+  }
+  function queCuentaEnRiesgo(v, elegido) {
+    var por = v.por_estado || {};
+    var estados = Object.keys(por);
+    var total = v.total_en_riesgo || 0;
+    if (!total || !estados.length) return '';
+    var umbral = (v.umbrales || {}).preventivo;
+    var plazo = umbral === undefined || umbral === null
+      ? 'están por vencer'
+      : 'tienen ' + esc(umbral) + ' días hábiles o menos para contestar';
+    var hayDeLasOtras = estados.some(function (e) {
+      return e === 'RESPONDIDA' || e === 'RATIFICADA';
+    });
+    return (
+      '<p class="pl-cuenta-texto"><b>' + V2.num(total) + (total === 1 ? ' glosa en riesgo' : ' glosas en riesgo') +
+      '</b>: las que ya vencieron o ' + plazo + '. Por estado (oprima uno para ver solo esas en la tabla):</p>' +
+      '<div class="pl-estados" role="group" aria-label="Glosas en riesgo, por estado">' +
+      estados.map(function (e) {
+        return (
+          '<button type="button" class="pl-estado" data-estado="' + esc(e) + '" aria-pressed="' + (e === elegido) + '">' +
+          esc(e.replace(/_/g, ' ')) + ' <b>' + V2.num(por[e]) + '</b></button>'
+        );
+      }).join('') +
+      '</div>' +
+      (hayDeLasOtras
+        ? '<p class="v2-tenue pl-cuenta-nota">Son más que las «Glosas abiertas» del Inicio: aquí corre también el plazo de las ' +
+          'respondidas que no se han radicado en la entidad y el de las ratificadas.</p>'
+        : '')
+    );
+  }
+  function celdaVence(g, plazoDias) {
+    var vence = V2.fechaDia(g.fecha_vencimiento);
+    var cartera = String(g.vence_cartera || '').slice(0, 10);
+    if (!cartera || cartera === String(g.fecha_vencimiento || '').slice(0, 10)) return vence;
+    var regla = plazoDias ? plazoDias + ' días hábiles desde la recepción' : 'los días hábiles desde la recepción';
+    return (
+      vence + '<small class="pl-cartera" title="El VENCE que traía el libro de Cartera. La fecha de la tabla es la del plazo que cuenta el motor: ' +
+      esc(regla) + '.">Cartera: ' + V2.fechaDia(cartera) + '</small>'
+    );
+  }
+
   function plazos(cont) {
     cont.innerHTML =
       V2.cabeza(
@@ -63,6 +115,7 @@
       '<section class="v2-caja rd" id="rd" aria-labelledby="rd-t">' + V2.cargando('Leyendo el último informe de lo radicado…') + '</section>' +
       '<h2 class="v2-seccion-titulo">Lo que vence</h2>' +
       '<div class="stat-grid" id="pl-tarjetas">' + V2.cargando() + '</div>' +
+      '<div class="pl-cuenta" id="pl-cuenta"></div>' +
       '<h2 class="v2-seccion-titulo">Glosas en riesgo</h2><div class="v2-filtros" id="pl-filtro"></div><div id="pl-tabla">' + V2.cargando() + '</div>' +
       '<h2 class="v2-seccion-titulo">Cola del robot de radicación</h2><div id="pl-cola">' + V2.cargando() + '</div>';
     radicado(cont.querySelector('#rd'));
@@ -93,11 +146,25 @@
           return '<option value="' + n[0] + '">' + n[1] + '</option>';
         }).join('') +
         '</select><input class="v2-control" id="pl-q" placeholder="Entidad, factura o responsable" aria-label="Buscar"/>';
+      var estadoElegido = '';
+      var cuenta = cont.querySelector('#pl-cuenta');
+      function pintarCuenta() {
+        cuenta.innerHTML = queCuentaEnRiesgo(v, estadoElegido);
+        cuenta.querySelectorAll('[data-estado]').forEach(function (b) {
+          b.onclick = function () {
+            var e = b.getAttribute('data-estado');
+            estadoElegido = estadoElegido === e ? '' : e;
+            pintarCuenta();
+            pintar();
+          };
+        });
+      }
       function pintar() {
         var nivel = filtro.querySelector('#pl-nivel').value;
         var q = filtro.querySelector('#pl-q').value.trim().toUpperCase();
         var filas = (v.glosas || []).filter(function (g) {
           return (!nivel || g.urgencia === nivel) &&
+            (!estadoElegido || estadoDeLaFila(g) === estadoElegido) &&
             (!q || [g.factura, g.eps, g.responsable, g.gestor].join(' ').toUpperCase().indexOf(q) > -1);
         });
         var caja = cont.querySelector('#pl-tabla');
@@ -113,7 +180,7 @@
             return (
               '<tr class="v2-fila-clic" data-glosa="' + esc(g.id) + '" tabindex="0"><td class="v2-mono">' + esc(g.factura) + '</td><td>' + esc(g.eps) +
               '</td><td>' + esc(g.codigo_glosa || '—') + '</td><td class="v2-num">' + V2.cop(g.valor_objetado) + '</td><td>' +
-              V2.etiqueta(diasQueQuedan(g.dias_restantes), tono[g.urgencia] || 'gris') + '</td><td>' + V2.fechaDia(g.fecha_vencimiento) + '</td><td>' +
+              V2.etiqueta(diasQueQuedan(g.dias_restantes), tono[g.urgencia] || 'gris') + '</td><td>' + celdaVence(g, v.plazo_dias_habiles) + '</td><td>' +
               esc(g.responsable || g.gestor || 'Sin asignar') + '</td><td>' + esc(g.estado || '') + '</td></tr>'
             );
           }).join('') +
@@ -129,6 +196,7 @@
       }
       filtro.querySelector('#pl-nivel').onchange = pintar;
       filtro.querySelector('#pl-q').oninput = pintar;
+      pintarCuenta();
       pintar();
     });
     seguro(api('/radicacion/cola?limite=50')).then(function (c) {
@@ -273,6 +341,7 @@
         );
       }).join('') +
       '</ol>' +
+      evidenciaDeLoRadicado(d.evidencia) +
       '<div class="rd-dos">' +
       '<div class="rd-bloque"><h3>La calidad de lo radicado</h3>' +
       '<p>' + frase(q.con_problema, 'con soportes mal nombrados o sin el XML, el RIPS o el CUV en Y:') + '</p>' +
@@ -299,6 +368,47 @@
       }).join('') +
       '</div><div id="rd-tabla"></div></div>'
     );
+  }
+  // 09-11-2026, Yesid (RF-13): «me diga si ya todo esta radicado si todo tiene
+  // su soporte de que se subio a la plataforma». La evidencia son «pantallazos,
+  // pdf y imagenes». Cuenta envíos que dicen «OK», no facturas: la evidencia va
+  // una vez por envío (informe_radicacion_y.py, `_envios_por_evidencia`; la
+  // regla, en evidencia_radicacion.py). Sin rutas ni facturas: van en el Excel.
+  function evidenciaDeLoRadicado(x) {
+    var cab = '<div class="rd-bloque rd-pendiente"><h3>La evidencia de que se subió</h3>';
+    if (!x) {
+      return cab + '<p class="v2-tenue">Este informe se armó antes de que el motor buscara la evidencia: presione «Actualizar el informe».</p></div>';
+    }
+    if (!x.revisada) {
+      return cab + '<p class="v2-tenue">En este informe no se revisaron las carpetas: la evidencia no se buscó.</p></div>';
+    }
+    var n = x.envios_con_ok;
+    var pasos = [
+      ['Con evidencia', x.con_evidencia, 'pantallazo, certificado, acta o correo', 'azul'],
+      ['Sin nada', x.sin_evidencia, pctDe(x.sin_evidencia, n) + ' de los envíos con «OK»', 'rojo'],
+      ['Por aclarar', x.por_aclarar, 'traen un archivo que no dice qué es', 'ambar'],
+      ['Solo con ERROR', x.solo_error, 'puede que la carga haya fallado', 'morado'],
+    ];
+    function tabla(filas, titulo) {
+      if (!filas || !filas.length) return '';
+      return '<div class="tbl-wrap" style="max-height:300px"><table class="v2-tabla v2-tabla-densa"><thead><tr><th>' + titulo + '</th>' +
+        '<th class="v2-num">Sin nada</th><th class="v2-num">Por aclarar</th><th class="v2-num">Solo ERROR</th></tr></thead><tbody>' +
+        filas.map(function (e) {
+          return '<tr><td>' + esc(e.nombre) + '</td><td class="v2-num">' + V2.num(e.sin_evidencia) + '</td><td class="v2-num">' +
+            V2.num(e.por_aclarar) + '</td><td class="v2-num">' + V2.num(e.solo_error) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return cab +
+      '<p><b>' + V2.num(n) + '</b> envíos dicen «OK». De ellos, ' + pctDe(x.con_evidencia, n) + ' traen la evidencia de que se subieron.</p>' +
+      '<ol class="rd-camino rd-clases" aria-label="La evidencia de que se subió">' +
+      pasos.map(function (p) {
+        return '<li class="rd-paso rd-' + p[3] + '"><span class="rd-paso-k">' + p[0] + '</span><b class="rd-paso-n">' + V2.num(p[1]) + '</b><small>' + p[2] + '</small></li>';
+      }).join('') + '</ol>' +
+      tabla(x.por_entidad, 'Entidad (envíos sin evidencia clara)') +
+      tabla(x.por_quien, 'Quién radicó') +
+      '<p class="v2-tenue">' + (x.con_error_adentro === 1 ? 'Un envío tiene' : V2.num(x.con_error_adentro) + ' envíos tienen') + ' algún pantallazo de ERROR adentro. ' +
+      'Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf) no cuenta como evidencia. ' +
+      'Envío por envío, con su carpeta y el archivo que decide, en las hojas ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR del Excel.</p></div>';
   }
   // 04-11-2026, Yesid (RF-01): «unifica el recorrido completo de la factura
   // (expedida, en Y:, radicada, glosada/devuelta/ratificada)». Las facturas
@@ -408,138 +518,8 @@
   }
 
   // ════════ Validador RIPS ════════════════════════════════════════════
-  function validador(cont) {
-    cont.innerHTML =
-      V2.cabeza(
-        'Validador RIPS',
-        'Revise un RIPS antes de radicar, con las reglas del motor, y valide las reclamaciones del ADRES (FURIPS).'
-      ) +
-      '<div class="v2-cal-lado">' +
-      '<section class="v2-panel"><div class="v2-panel-cabeza"><h2>RIPS de una factura (Res. 2275 de 2023)</h2></div><div class="v2-panel-cuerpo">' +
-      '<p class="v2-sub">Escoja el JSON del RIPS. El motor lo revisa con sus reglas y dice si se puede radicar, con advertencias o bloqueado, y por qué. ' +
-      'Queda anotado en el libro de la pre-auditoría. Un RIPS no trae notas clínicas, así que no se llama a la IA.</p>' +
-      '<label class="v2-campo">Archivo JSON del RIPS<input type="file" id="vr-archivo" accept=".json,application/json"/></label>' +
-      '<div class="v2-ventana-pie" style="justify-content:flex-start"><button type="button" class="btn-primary" id="vr-revisar">Revisar el RIPS</button></div>' +
-      '<div id="vr-resultado"></div></div></section>' +
-      '<section class="v2-panel"><div class="v2-panel-cabeza"><h2>ADRES (FURIPS)</h2></div><div class="v2-panel-cuerpo">' +
-      '<p class="v2-sub">Suba los archivos de la reclamación (.txt, .zip, .json, .xml o .pdf). La validación corre por detrás; al terminar se baja el Excel con el resultado.</p>' +
-      '<label class="v2-campo">Archivos<input type="file" id="va-archivos" multiple accept=".txt,.zip,.json,.xml,.pdf"/></label>' +
-      '<div class="v2-ventana-pie" style="justify-content:flex-start"><button type="button" class="btn-primary" id="va-validar">Validar</button></div>' +
-      '<div id="va-estado"></div></div></section></div>';
-
-    cont.querySelector('#vr-revisar').onclick = function () {
-      var boton = this;
-      var archivo = cont.querySelector('#vr-archivo').files[0];
-      var caja = cont.querySelector('#vr-resultado');
-      if (!archivo) {
-        V2.aviso('Escoja primero el JSON del RIPS.', 'error');
-        return;
-      }
-      if (archivo.size > 30 * 1024 * 1024) {
-        V2.aviso('El archivo pasa de 30 MB: no parece un RIPS de una factura.', 'error');
-        return;
-      }
-      caja.innerHTML = V2.cargando('Leyendo el RIPS…');
-      archivo.text().then(function (texto) {
-        var datos;
-        try {
-          datos = JSON.parse(texto.replace(/^﻿/, ''));
-        } catch (e) {
-          V2.error(caja, new V2.ErrorV2('El archivo no es un JSON válido.'));
-          return;
-        }
-        boton.disabled = true;
-        caja.innerHTML = V2.cargando('El motor está revisando el RIPS…');
-        api('/pre-auditoria/evaluar', { method: 'POST', body: datos })
-          .then(function (r) {
-            pintarRevision(caja, r);
-          })
-          .catch(function (e) {
-            V2.error(caja, e);
-          })
-          .then(function () {
-            boton.disabled = false;
-          });
-      });
-    };
-
-    var sondeo = null;
-    cont.querySelector('#va-validar').onclick = function () {
-      var boton = this;
-      var archivos = cont.querySelector('#va-archivos').files;
-      var caja = cont.querySelector('#va-estado');
-      if (!archivos.length) {
-        V2.aviso('Escoja primero los archivos.', 'error');
-        return;
-      }
-      var fd = new FormData();
-      for (var i = 0; i < archivos.length; i++) fd.append('archivos', archivos[i]);
-      boton.disabled = true;
-      caja.innerHTML = V2.cargando('Subiendo los archivos…');
-      api('/validador-adres/validar', { method: 'POST', body: fd })
-        .then(function (r) {
-          var id = r.trabajo_id;
-          function mirar() {
-            api('/validador-adres/estado/' + id)
-              .then(function (e) {
-                if (e.estado === 'LISTO') {
-                  boton.disabled = false;
-                  caja.innerHTML =
-                    '<p>' + V2.etiqueta('Listo', 'verde') + ' ' + esc(e.mensaje || '') + ' · ' + V2.num(e.facturas) + ' facturas.</p>' +
-                    '<button type="button" class="btn-primary" id="va-bajar">Bajar el Excel del resultado</button>';
-                  caja.querySelector('#va-bajar').onclick = function () {
-                    bajar(this, api('/validador-adres/excel/' + id, { blob: true }), 'VALIDACION_ADRES.xlsx');
-                  };
-                  return;
-                }
-                if (e.estado === 'ERROR') {
-                  boton.disabled = false;
-                  V2.error(caja, new V2.ErrorV2(e.mensaje || 'La validación falló.'));
-                  return;
-                }
-                caja.innerHTML = V2.cargando((e.mensaje || 'Validando…') + (e.total ? ' (' + (e.progreso || 0) + ' de ' + e.total + ')' : ''));
-                sondeo = setTimeout(mirar, 3000);
-              })
-              .catch(function (ex) {
-                boton.disabled = false;
-                V2.error(caja, ex);
-              });
-          }
-          mirar();
-        })
-        .catch(function (e) {
-          boton.disabled = false;
-          V2.error(caja, e);
-        });
-    };
-    // Mientras corre, la recarga por versión nueva espera (MP-14).
-    if (window.SDS_VERSION) {
-      SDS_VERSION.corriendo(function () {
-        return document.querySelector('#va-estado .v2-estado-cargando') ? 'la validación del ADRES' : '';
-      });
-    }
-    window.addEventListener('hashchange', function parar() {
-      clearTimeout(sondeo);
-      window.removeEventListener('hashchange', parar);
-    });
-  }
-
-  function pintarRevision(caja, r) {
-    var tono = { APROBADO: 'verde', ADVERTENCIA: 'ambar', BLOQUEO: 'rojo' }[r.status] || 'gris';
-    var nombre = { APROBADO: 'Se puede radicar', ADVERTENCIA: 'Con advertencias', BLOQUEO: 'Bloqueado: corregir antes de radicar' }[r.status] || r.status;
-    caja.innerHTML =
-      '<div class="v2-veredicto" style="margin-top:12px">' + V2.etiqueta(nombre, tono) +
-      ' <span class="v2-tenue">Factura ' + esc(r.factura || '—') + ' · ' + esc(r.eps || '') + ' · ' + V2.cop(r.valor_factura) + '</span></div>' +
-      (r.valor_en_riesgo ? '<p>Valor en riesgo: <b>' + V2.cop(r.valor_en_riesgo) + '</b></p>' : '') +
-      ((r.alertas || []).length
-        ? '<div class="tbl-wrap" style="margin-top:8px"><table class="v2-tabla"><thead><tr><th>Código</th><th>Qué pasa</th><th>Severidad</th><th class="v2-num">En riesgo</th></tr></thead><tbody>' +
-          r.alertas.map(function (a) {
-            return '<tr><td>' + esc(a.codigo_glosa || '') + '</td><td><b>' + esc(a.titulo || '') + '</b><div class="v2-tenue">' + esc(a.detalle || '') + '</div></td><td>' +
-              V2.etiqueta(a.severidad || '', a.severidad === 'BLOQUEO' || a.severidad === 'ALTA' ? 'rojo' : 'ambar') + '</td><td class="v2-num">' + V2.cop(a.valor_en_riesgo) + '</td></tr>';
-          }).join('') + '</tbody></table></div>'
-        : '<p class="v2-tenue">Sin alertas.</p>') +
-      ((r.omisiones || []).length ? '<p class="v2-tenue">No se revisó: ' + r.omisiones.map(esc).join('; ') + '</p>' : '');
-  }
+  // 11-11-2026: las pestañas «RIPS» y «ADRES (FURIPS)» de Validadores viven
+  // en static/v2/v2-validadores.js (los diez arreglos de la prueba y error).
 
   // ════════ Informes ══════════════════════════════════════════════════
   // 29-10-2026: con la forma de su maqueta de Stitch. Las cifras salen de
@@ -1157,6 +1137,5 @@
   }
 
   V2.pantalla('plazos', { titulo: 'Radicación y plazos', mostrar: plazos });
-  V2.pantalla('validador', { titulo: 'Validador RIPS', mostrar: validador });
   V2.pantalla('informes', { titulo: 'Informes', mostrar: informes });
 })();

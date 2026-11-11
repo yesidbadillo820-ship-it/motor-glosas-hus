@@ -516,7 +516,11 @@ async def _analizar(monkeypatch, eps, glosa, escrito, fecha=None, info_tarifa=No
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    # 11-11-2026: `fecha` es la del servicio, y esa sale del RIPS del expediente
+    # (P-45, Yesid, 28-10-2026: la de radicación no vale como fecha del servicio).
+    from tests.test_services.rips_de_prueba import rips_de
+
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips_de(fecha))
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     llamadas: list[tuple[str, str]] = []
 

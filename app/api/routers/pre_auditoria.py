@@ -60,10 +60,22 @@ def quien_pregunta(
             raise HTTPException(401, "Token de agente inválido.")
         return "his"
 
-    from app.api.deps import get_usuario_actual
+    from app.api.deps import get_auditor_o_superior, get_usuario_actual
 
-    usuario: UsuarioRecord = get_usuario_actual(token=token, db=db)
+    # Una evaluación queda escrita en el libro: quien solo consulta no anota
+    # (11-11-2026; antes cualquier sesión podía, también la de solo consulta).
+    usuario: UsuarioRecord = get_auditor_o_superior(get_usuario_actual(token=token, db=db))
     return usuario.email
+
+
+def _errores_sin_volcado(e: ValidationError) -> list[dict]:
+    """Los tres primeros errores, SIN lo que se mandó.
+
+    Pydantic mete en cada error el valor que falló (`input`). Con un RIPS que
+    pasa del tope ese valor es la lista completa de servicios: la respuesta de
+    error pesaba 13 MB (medido el 11-11-2026 con un RIPS de 15 MB).
+    """
+    return e.errors(include_input=False, include_url=False)[:3]
 
 
 def _leer_cuerpo(cuerpo: dict) -> tuple[PayloadFactura, list[str]]:
@@ -80,7 +92,7 @@ def _leer_cuerpo(cuerpo: dict) -> tuple[PayloadFactura, list[str]]:
         try:
             rips = RipsFactura.model_validate(cuerpo)
         except ValidationError as e:
-            raise HTTPException(422, f"El RIPS no se pudo leer: {e.errors()[:3]}") from e
+            raise HTTPException(422, f"El RIPS no se pudo leer: {_errores_sin_volcado(e)}") from e
         try:
             return traducir(rips)
         except ValidationError as e:
@@ -99,7 +111,7 @@ def _leer_cuerpo(cuerpo: dict) -> tuple[PayloadFactura, list[str]]:
     try:
         payload = PayloadFactura.model_validate(cuerpo)
     except ValidationError as e:
-        raise HTTPException(422, f"La factura no se pudo leer: {e.errors()[:3]}") from e
+        raise HTTPException(422, f"La factura no se pudo leer: {_errores_sin_volcado(e)}") from e
     if not payload.items and not payload.factura:
         raise HTTPException(
             422,

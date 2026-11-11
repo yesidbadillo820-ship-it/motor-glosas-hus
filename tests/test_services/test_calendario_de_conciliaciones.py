@@ -428,3 +428,76 @@ def test_el_excel_que_se_baja_se_vuelve_a_leer_igual(db):
     leido = svc.leer_cronograma(svc.exportar_excel(db, 2026))
     del_4 = sorted((m.entidad, m.tipo) for m in leido.mesas if m.fecha == "2026-11-04")
     assert del_4 == [("COOSALUD", "CARTERA"), ("SANITAS", "SOAT")]
+
+
+# ── El Excel que bajó el calendario, cargado otra vez (prueba del 10-11-2026) ──
+#
+# En la copia de prueba se bajó el calendario con «Bajar en Excel» y se cargó
+# ese mismo archivo: la vista previa dijo «Nuevas 1 · Ya estaban 0», la mesa
+# anotada a mano quedó dos veces, la copia salió con el responsable «Gestor
+# ficticio ()» y avisó en rojo de la hoja LISTADO. Yesid: «dale, arregle los
+# cuatro».
+
+
+def test_la_hora_entre_parentesis_no_deja_parentesis_en_el_responsable():
+    entidad, tipo, responsable, hora, motivos = svc.partir_renglon(
+        "NUEVA EPS - Glosas - Gestor Uno (09:30)"
+    )
+    assert (entidad, tipo, responsable, hora) == ("NUEVA EPS", "GLOSAS", "Gestor Uno", "09:30")
+    assert motivos == []
+
+
+def test_volver_a_cargar_el_excel_que_bajo_el_calendario_no_repite_mesas(db):
+    _mesa(db, fecha="2026-11-12", entidad="ENTIDAD FICTICIA C", tipo=None, hora_inicio="09:00")
+    _mesa(db, fecha="2026-11-04", entidad="SANITAS", tipo="SOAT", responsable="Gestora Dos")
+    contenido = svc.exportar_excel(db, 2026)
+    previa = svc.vista_previa(db, contenido)
+    assert previa["total"] == 2
+    assert previa["nuevas"] == 0 and previa["ya_en_calendario"] == 2
+    assert previa["para_revisar"] == 0, "lo que ya está no se vuelve a cargar marcado"
+    assert all(m["ya_en_calendario"] for m in previa["mesas"])
+    assert previa["avisos"] == [], "la hoja LISTADO es del motor: no se avisa de ella"
+    hecho = svc.confirmar_importacion(db, contenido, "Gestor de prueba")
+    assert hecho["cargadas"] == 0 and hecho["ya_estaban"] == 2
+    assert db.query(AgendaConciliacionRecord).count() == 2
+
+
+def test_la_misma_entidad_con_otro_tipo_ese_dia_es_otra_mesa(db):
+    _mesa(db, fecha="2026-11-10", entidad="NUEVA EPS", tipo="GLOSAS")
+    libro = cronograma(
+        2026, 11, {10: ["NUEVA EPS - GLOSAS - GESTOR UNO", "NUEVA EPS - CARTERA - GESTOR UNO"]}
+    )
+    previa = svc.vista_previa(db, bytes_de(libro))
+    assert previa["nuevas"] == 1 and previa["ya_en_calendario"] == 1
+    nueva = [m for m in previa["mesas"] if not m["ya_en_calendario"]]
+    assert [m["tipo"] for m in nueva] == ["CARTERA"]
+
+
+def test_un_renglon_sin_tipo_es_la_mesa_anotada_ese_dia(db):
+    _mesa(db, fecha="2026-11-10", entidad="NUEVA EPS", tipo="GLOSAS")
+    libro = cronograma(2026, 11, {10: ["NUEVA EPS - GESTOR UNO"]})
+    assert svc.vista_previa(db, bytes_de(libro))["ya_en_calendario"] == 1
+
+
+def test_cada_mesa_anotada_cuenta_una_sola_vez(db):
+    """Dos renglones iguales el mismo día y una sola mesa anotada: uno es nuevo."""
+    _mesa(db, fecha="2026-11-10", entidad="NUEVA EPS", tipo="GLOSAS")
+    libro = cronograma(
+        2026, 11, {10: ["NUEVA EPS - GLOSAS - GESTOR UNO", "NUEVA EPS - GLOSAS - GESTOR UNO"]}
+    )
+    hecho = svc.confirmar_importacion(db, bytes_de(libro), "G")
+    assert hecho["cargadas"] == 1 and hecho["ya_estaban"] == 1
+    assert db.query(AgendaConciliacionRecord).filter_by(fecha="2026-11-10").count() == 2
+
+
+def test_una_mesa_quitada_tampoco_vuelve_con_el_excel(db):
+    m = _mesa(db, fecha="2026-11-10", entidad="NUEVA EPS", tipo="GLOSAS")
+    svc.quitar(db, m["id"], "G")
+    libro = cronograma(2026, 11, {10: ["NUEVA EPS - GLOSAS - GESTOR UNO"]})
+    assert svc.confirmar_importacion(db, bytes_de(libro), "G")["cargadas"] == 0
+
+
+def test_otro_dia_es_otra_mesa(db):
+    _mesa(db, fecha="2026-11-10", entidad="NUEVA EPS", tipo="GLOSAS")
+    libro = cronograma(2026, 11, {11: ["NUEVA EPS - GLOSAS - GESTOR UNO"]})
+    assert svc.confirmar_importacion(db, bytes_de(libro), "G")["cargadas"] == 1

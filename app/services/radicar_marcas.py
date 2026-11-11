@@ -26,9 +26,7 @@ Nada se envía: ni a la entidad ni por correo (RF-10).
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -52,7 +50,6 @@ SOLO_INFORME = "RADICADA SEGÚN EL INFORME"
 TOPE_POR_MARCA = 500
 #: Las filas que salen en la pantalla.
 TOPE_FILAS = 3000
-_RE_DIA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _PRIMERA_FECHA = date(2020, 1, 1)
 _ORDEN = {POR_RADICAR: 0, MARCADA: 1, SOLO_INFORME: 2, CONFIRMADA: 3}
 
@@ -77,54 +74,18 @@ def carpeta_de(entidad: str, base: Optional[Path] = None) -> Path:
     return (base or ap.carpeta_paquetes()) / ap.sanitizar(entidad)
 
 
-def paquetes_armados(entidad: str, base: Optional[Path] = None) -> list[dict]:
+def paquetes_armados(
+    entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
+) -> list[dict]:
     """Los paquetes que el paso 2 dejó armados para esa entidad, uno por factura:
     si una factura se armó dos veces (en dos días), el más nuevo.
 
-    Lee el `_ARMADO.json` de cada carpeta `<ENTIDAD>\\<fecha>\\HUS…`. No lee la
-    carpeta PILOTO: la factura falsa nunca se radica (RF-04)."""
-    if not (entidad or "").strip() or ap.sanitizar(entidad).upper() == "PILOTO":
-        return []
-    raiz = carpeta_de(entidad, base)
-    try:
-        dias = sorted(
-            (d for d in raiz.iterdir() if d.is_dir() and _RE_DIA.match(d.name)),
-            key=lambda d: d.name,
-        )
-    except OSError:
-        return []
-    por_clave: dict[str, dict] = {}
-    for dia in dias:
-        try:
-            carpetas = sorted(c for c in dia.iterdir() if c.is_dir())
-        except OSError:
-            continue
-        for c in carpetas:
-            if c.name.endswith(".armando"):
-                continue  # quedó a medias: el paso 2 la vuelve a armar
-            manifiesto = c / ap.MANIFIESTO
-            try:
-                m = json.loads(manifiesto.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            clave = clave_factura(m.get("factura") or c.name)
-            if not clave:
-                continue
-            revisar = [str(x) for x in m.get("faltantes") or []] + [
-                str(x) for x in m.get("notas") or [] if str(x).startswith(ap.REVISAR)
-            ]
-            por_clave[clave] = {
-                "factura": str(m.get("factura") or c.name),
-                "clave": clave,
-                "valor": m.get("valor"),
-                "f_factura": str(m.get("f_factura") or "")[:10] or None,
-                "armado": dia.name,
-                "paquete": f"{dia.name}\\{c.name}",
-                "estado_paquete": str(m.get("estado") or ap.ARMADA),
-                "n_archivos": len(m.get("archivos") or []),
-                "revisar": revisar,
-            }
-    return list(por_clave.values())
+    Los lee `armar_paquete.paquetes_armados`: lo anotado de cada paquete, esté en
+    `_MOTOR_NO_SUBIR` o, en los armados hasta el 10-11-2026, en el `_ARMADO.json`
+    de adentro de la carpeta. No lee la carpeta PILOTO: la factura falsa nunca
+    se radica (RF-04). `alias`: los nombres viejos de la entidad, para encontrar
+    lo que se armó en la carpeta de otro nombre."""
+    return ap.paquetes_armados(entidad, base, alias)
 
 
 def _en_trozos(xs: list[str], n: int = 500) -> Iterable[list[str]]:
@@ -145,6 +106,60 @@ def marcas_vivas(db, claves: Iterable[str]) -> dict[str, Marca]:
         ):
             salida[m.clave] = m
     return salida
+
+
+def trabajo(
+    db, contenido: Optional[dict], entidad: str = "", base: Optional[Path] = None
+) -> dict[str, dict]:
+    """Lo que ya se trabajó de las facturas que el informe tiene por radicar
+    (10-11-2026, lo que no cuadra 1): por la clave de la factura, la fecha de su
+    paquete armado y su marca de radicada, si las tiene.
+
+    Con esto el paso 1 deja de mostrar como «LISTA» lo que ya se armó o ya se
+    marcó, y el paso 2 no lo arma otra vez. De los paquetes solo se miran los
+    nombres de las carpetas, y las marcas se traen de a 500: sirve con miles de
+    facturas. `entidad` vacía: las de todas las entidades."""
+    if not contenido:
+        return {}
+    alias = contenido.get("alias") or {}
+    entidad = rf.nombre_unico(entidad, contenido) if (entidad or "").strip() else ""
+    suya = rf._clave(entidad) if entidad else ""
+    claves: set[str] = set()
+    entidades: dict[str, str] = {}
+    for f in contenido.get("filas", []):
+        e = str(f.get("entidad") or "")
+        if suya and rf._clave(e) != suya:
+            continue
+        entidades.setdefault(rf._clave(e), e)
+        clave = clave_factura(f.get("factura"))
+        if clave:
+            claves.add(clave)
+    salida: dict[str, dict] = {}
+    paquetes = ap.Paquetes(base, alias)  # la carpeta de los paquetes se lista una sola vez
+    for e in entidades.values():
+        for clave, fecha in paquetes.armadas(e).items():
+            if clave in claves:
+                salida.setdefault(clave, {})["armado"] = fecha
+    for clave, m in marcas_vivas(db, claves).items():
+        salida.setdefault(clave, {})["marca"] = {
+            "fecha": m.fecha_radicacion.isoformat() if m.fecha_radicacion else None,
+            "radicado": m.radicado or "",
+        }
+    return salida
+
+
+def marcadas(db, contenido: Optional[dict], entidad: str, mes: str) -> set[str]:
+    """Las claves de las facturas de esa entidad y ese mes que el radicador ya
+    marcó radicadas: el paso 2 no las arma."""
+    if not contenido:
+        return set()
+    suya = rf._clave(rf.nombre_unico(entidad, contenido))
+    claves = {
+        clave_factura(f.get("factura"))
+        for f in contenido.get("filas", [])
+        if rf._clave(str(f.get("entidad") or "")) == suya and f.get("mes") == mes
+    }
+    return set(marcas_vivas(db, (c for c in claves if c)))
 
 
 def _marca_dict(m: Marca) -> dict:
@@ -185,7 +200,13 @@ def vista(
     darlo, el último; `{}`, ninguno)."""
     if contenido is None:
         contenido = rf.leer()
-    paquetes = paquetes_armados(entidad, base)
+    alias = (contenido or {}).get("alias") or {}
+    entidad = rf.nombre_unico(entidad, contenido)
+    carpetas = ap.Paquetes(base, alias)
+    paquetes = carpetas.paquetes_armados(entidad)
+    lista = carpetas.lista_de(entidad) if paquetes else None
+    # Donde están de verdad: la del nombre de hoy o, si solo hay esa, la del viejo.
+    suyas = carpetas.carpetas_de(entidad)
     marcas = marcas_vivas(db, (p["clave"] for p in paquetes)) if paquetes else {}
     por_radicar = {clave_factura(f.get("factura")) for f in (contenido or {}).get("filas", [])}
     filas = []
@@ -205,12 +226,17 @@ def vista(
     sin_marca = [f for f in filas if f["situacion"] == POR_RADICAR]
     return {
         "entidad": entidad,
-        "carpeta": str(carpeta_de(entidad, base)) if (entidad or "").strip() else "",
+        "carpeta": (
+            str(suyas[0] if suyas else carpeta_de(entidad, base)) if (entidad or "").strip() else ""
+        ),
         "canal": radicacion_entidades.canal_de_radicacion(entidad),
         "hay_informe": bool(contenido),
         "informe_generado_en": (contenido or {}).get("generado_en"),
         # Un informe anterior a este paso no guardaba las radicadas: no confirma nada.
         "informe_confirma": bool(contenido and "radicadas" in contenido),
+        "informe_dias": rf.dias_del_informe(contenido),
+        # La lista para el radicador más nueva de esta entidad (se baja de su carpeta).
+        "lista": {"nombre": lista.name, "fecha": lista.parent.name} if lista else None,
         "totales": {
             "paquetes": len(filas),
             "por_radicar": cuenta[POR_RADICAR],
@@ -234,10 +260,13 @@ def marcar(
     quien: str = "",
     hoy: Optional[date] = None,
     base: Optional[Path] = None,
+    contenido: Optional[dict] = None,
 ) -> dict:
     """Marca como radicadas las facturas elegidas. Devuelve cuáles se marcaron,
     cuáles ya tenían marca y cuáles no se pudieron marcar, con el porqué."""
-    hoy = hoy or date.today()
+    hoy = hoy or rf.hoy()
+    if contenido is None:
+        contenido = rf.leer()
     if not (entidad or "").strip():
         raise MarcaInvalida("Escoja la entidad en el paso 1.")
     if not facturas:
@@ -250,7 +279,9 @@ def marcar(
         )
     if fecha_radicacion < _PRIMERA_FECHA:
         raise MarcaInvalida(f"La fecha de radicación ({fecha_radicacion:%d/%m/%Y}) no es válida.")
-    armados = {p["clave"]: p for p in paquetes_armados(entidad, base)}
+    alias = (contenido or {}).get("alias") or {}
+    entidad = rf.nombre_unico(entidad, contenido)
+    armados = {p["clave"]: p for p in paquetes_armados(entidad, base, alias)}
     pedidas: dict[str, str] = {}
     rechazadas: list[dict] = []
     for f in facturas:
@@ -297,7 +328,10 @@ def marcar(
                 factura=p["factura"],
                 clave=clave,
                 entidad=entidad.strip()[:300],
-                paquete=f"{ap.sanitizar(entidad)}\\{p['paquete']}"[:300],
+                # Donde está de verdad: puede ser la carpeta del nombre viejo de la entidad.
+                paquete=f"{p.get('carpeta_entidad') or ap.sanitizar(entidad)}\\{p['paquete']}"[
+                    :300
+                ],
                 fecha_radicacion=fecha_radicacion,
                 radicado=(radicado or "").strip()[:120] or None,
                 observacion=(observacion or "").strip()[:500] or None,

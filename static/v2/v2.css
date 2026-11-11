@@ -626,6 +626,8 @@ body.dark .bj-pestana-morado .bj-cifra { color: #c4b5fd; }
 
 .bj-lista { overflow: hidden; }
 .bj-lista-cabeza { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px; background: var(--bg-subtle); font-size: .86rem; color: var(--text2); }
+/* 10-11-2026: lo buscado está en otra pestaña (buscarEnTodas). */
+.bj-en-otra { text-align: center; margin: 0 0 16px; }
 .bj-fila {
   display: grid; gap: 4px; padding: 10px 14px; border-top: 1px solid var(--border); text-decoration: none; color: var(--text);
   border-left: 3px solid transparent;
@@ -777,6 +779,8 @@ body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; borde
   content: '›'; position: absolute; left: -17px; top: 50%; transform: translateY(-50%);
   font-size: 1.6rem; line-height: 1; color: var(--text4);
 }
+/* La evidencia de que se subió (RF-13): son clases, no pasos; sin flechas. */
+.rd-clases .rd-paso + .rd-paso::before { content: none; }
 .rd-azul { --rd-color: var(--st-azul); }
 .rd-ambar { --rd-color: var(--st-ambar); }
 .rd-morado { --rd-color: #7c3aed; }
@@ -811,6 +815,40 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .rf-canal dt { font-weight: 600; color: var(--text2); }
 .rf-canal dd { margin: 0; overflow-wrap: anywhere; }
 .rf-acciones { align-items: center; margin-top: 4px; }
+/* 11-11-2026: el aviso amarillo (informe viejo, otra persona armando), la
+   casilla de «volver a armar», lo que quiere decir LISTA y el buscador. */
+.rf-aviso {
+  background: var(--st-ambar-fondo); color: var(--st-ambar); border: 1px solid var(--st-ambar-borde);
+  border-radius: var(--r); padding: 9px 12px; margin: 0 0 10px; font-size: .9rem; line-height: 1.45;
+}
+.rf-aviso a { color: inherit; font-weight: 600; }
+.rf-casilla { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .9rem; cursor: pointer; }
+.rf-casilla input { width: 16px; height: 16px; flex: none; }
+.rf-leyenda { margin: -4px 0 12px; font-size: .84rem; line-height: 1.45; }
+
+/* ── Validadores (11-11-2026): RIPS y ADRES ─────────────────────────── */
+.vd-dos { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .vd-dos { grid-template-columns: 1fr; } }
+.vd-resumen { margin: 14px 0 6px; font-size: .9rem; }
+.vd-bloque { border: 1px solid var(--border); border-radius: var(--r); margin-top: 10px; background: var(--bg-card); }
+.vd-bloque > summary { cursor: pointer; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; list-style: none; }
+.vd-bloque > summary::-webkit-details-marker { display: none; }
+.vd-bloque > summary::before { content: '▸'; color: var(--text3); font-size: .8rem; }
+.vd-bloque[open] > summary::before { content: '▾'; }
+.vd-bloque[open] > summary { border-bottom: 1px solid var(--border); }
+.vd-cuerpo { padding: 10px 12px 12px; }
+.vd-archivo { color: var(--text3); font-size: .76rem; margin-left: auto; word-break: break-all; }
+.vd-h { margin: 12px 0 6px; font-size: .95rem; font-weight: 600; }
+.vd-h:first-child { margin-top: 0; }
+.vd-hallazgos th:nth-child(1) { width: 26%; }
+.vd-hallazgos th:nth-child(2) { width: 44%; }
+.vd-error { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--st-rojo-borde); background: var(--st-rojo-fondo); color: var(--st-rojo); font-size: .9rem; }
+.vd-cuerpo .vd-error { margin-top: 0; }
+.vd-revision { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin-top: 12px; font-size: .86rem; }
+@media (max-width: 800px) { .vd-revision { grid-template-columns: 1fr; } }
+.vd-revision ul { margin: 4px 0 0; padding-left: 18px; color: var(--text2); line-height: 1.4; }
+.vd-revision li + li { margin-top: 3px; }
+#rf-buscar { min-width: 250px; flex: 1 1 250px; max-width: 340px; }
 @media (max-width: 760px) {
   .rf-pasos { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .rf-pasos .rd-paso + .rd-paso::before { content: none; }
@@ -1150,3 +1188,62 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .eu-check > span { flex: 1 1 auto; min-width: 0; }
 .eu-nowrap { white-space: nowrap; }
 .eu-autorizo { padding: 8px 10px; border: 1px solid var(--st-ambar-borde); background: var(--st-ambar-fondo); border-radius: var(--r); color: var(--text); }
+
+/* ── Las cifras del mes en Inicio (Yesid, 10-11-2026: «me gustaria que en el
+   inicio salga valores y datos asi»): el embudo del dinero, las normas que
+   más se citan y el caso del mes. Colores de la paleta de siempre. ───────── */
+.v2-emb { display: grid; gap: 10px; padding: 4px 0 2px; }
+.v2-emb-fila { display: grid; grid-template-columns: minmax(150px, 1.1fr) 3fr minmax(84px, .6fr); gap: 14px; align-items: center; }
+.v2-emb-nombre b { display: block; font-weight: 600; font-size: .9rem; color: var(--text); }
+.v2-emb-nombre small, .v2-emb-der small { display: block; font-size: .74rem; color: var(--text3); }
+.v2-emb-pista { display: flex; align-items: center; height: 28px; border-radius: 8px; background: var(--bg-subtle); overflow: hidden; }
+.v2-emb-barra { flex: none; display: flex; align-items: center; height: 100%; padding: 0 10px; border-radius: 8px; color: #fff; font-weight: 700; font-size: .8rem; white-space: nowrap; box-sizing: border-box; }
+.v2-emb-barra:empty { padding: 0; }
+.v2-emb-fuera { padding-left: 8px; font-weight: 700; font-size: .8rem; color: var(--text2); white-space: nowrap; }
+.v2-emb-facturado { background: var(--sinac-blue-800); }
+.v2-emb-glosado { background: var(--sinac-blue-600); }
+.v2-emb-respondido { background: var(--sinac-blue-400); }
+.v2-emb-levantado { background: var(--sinac-green-700); }
+.v2-emb-sostenido { background: var(--st-rojo); }
+.v2-emb-sin-dato { width: 100%; justify-content: center; color: var(--text3); font-weight: 500; background: repeating-linear-gradient(45deg, var(--bg-subtle), var(--bg-subtle) 8px, var(--bg-hover) 8px, var(--bg-hover) 16px); }
+.v2-emb-der { text-align: right; }
+.v2-emb-der b { display: block; font-size: .95rem; color: var(--text); }
+.v2-emb-pie { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: .8rem; color: var(--text2); }
+.v2-emb-aviso { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--st-ambar-fondo); color: var(--st-ambar); font-size: .8rem; }
+.v2-normas { display: grid; gap: 9px; }
+.v2-norma { display: grid; grid-template-columns: minmax(0, 1.6fr) 1fr auto; gap: 10px; align-items: center; font-size: .84rem; }
+.v2-norma-nombre { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-norma-nombre small { color: var(--text3); }
+.v2-norma-pista { height: 8px; border-radius: 99px; background: var(--bg-subtle); overflow: hidden; }
+.v2-norma-pista i { display: block; height: 100%; border-radius: 99px; background: var(--sinac-blue-800); }
+.v2-caso { display: flex; justify-content: space-between; gap: 6px; margin: 4px 0 14px; padding: 0; list-style: none; position: relative; }
+.v2-caso::before { content: ""; position: absolute; left: 14px; right: 14px; top: 13px; height: 2px; background: var(--border); }
+.v2-caso-paso { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1; min-width: 0; font-size: .8rem; }
+.v2-caso-paso b { color: var(--text); font-weight: 600; line-height: 1.2; }
+.v2-caso-paso small { color: var(--text3); }
+.v2-caso-num { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .75rem; background: var(--bg-card); border: 2px solid var(--border2); color: var(--text3); z-index: 1; }
+.v2-caso-hecho .v2-caso-num { background: var(--sinac-blue-800); border-color: var(--sinac-blue-800); color: #fff; }
+.v2-caso-sigue .v2-caso-num { border-color: var(--sinac-blue-800); color: var(--sinac-blue-800); }
+.v2-caso-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px 14px; margin: 0; padding-top: 12px; border-top: 1px dashed var(--border); }
+.v2-caso-datos dt { font-size: .74rem; color: var(--text3); }
+.v2-caso-datos dd { margin: 2px 0 0; font-weight: 700; color: var(--text); }
+.v2-caso-datos dd small { display: block; font-weight: 400; font-size: .74rem; color: var(--text3); }
+@media (max-width: 720px) {
+  .v2-emb-fila { grid-template-columns: 1fr; gap: 4px; }
+  .v2-emb-der { text-align: left; }
+}
+
+/* ── Radicación y plazos: qué cuenta «en riesgo» y el VENCE de Cartera
+   (prueba en vivo del 10-11-2026). ─────────────────────────────────── */
+.pl-cuenta { margin: 12px 0 0; }
+.pl-cuenta:empty { display: none; }
+.pl-cuenta-texto { margin: 0 0 8px; font-size: .9rem; color: var(--text2); }
+.pl-cuenta-texto b { color: var(--text); }
+.pl-cuenta-nota { margin: 8px 0 0; font-size: .82rem; }
+.pl-estados { display: flex; flex-wrap: wrap; gap: 6px; }
+.pl-estado { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border2); background: var(--bg-card); color: var(--text2); font-size: .8rem; cursor: pointer; }
+.pl-estado b { color: var(--text); }
+.pl-estado:hover { background: var(--bg-hover); }
+.pl-estado[aria-pressed="true"] { background: var(--sinac-blue-700); border-color: var(--sinac-blue-700); color: #fff; }
+.pl-estado[aria-pressed="true"] b { color: #fff; }
+.pl-cartera { display: block; font-size: .72rem; color: var(--text3); white-space: nowrap; }

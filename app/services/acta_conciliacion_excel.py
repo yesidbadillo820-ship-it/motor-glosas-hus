@@ -34,6 +34,7 @@ resultado, hoja REVISION, indicadores), nunca sobreescribe una decisión.
 from __future__ import annotations
 
 import io
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -611,6 +612,10 @@ def revisar(acta: Acta) -> dict[str, Any]:
     # Lo que la fórmula del modelo 2026 muestra ratificado en renglones que
     # nadie decidió: en el resumen va como pendiente, no como ratificado.
     ratificado_sin_decidir = 0.0
+    # Los renglones que nadie decidió, con lo que entró a la mesa. La pantalla
+    # los dice aparte: el acta los firma como ratificados (prueba del 10-11-2026,
+    # el acta 999 decía «lista para firmar» con $ 48.000 sin decidir).
+    sin_decidir: list[dict[str, Any]] = []
     facturas: dict[str, float] = {}
     valor_por_factura: dict[str, float] = {}
     conciliadas = pendientes = 0
@@ -663,6 +668,16 @@ def revisar(acta: Acta) -> dict[str, Any]:
         if ln.sin_decidir:
             pendientes += 1
             ratificado_sin_decidir += ln.ratificado
+            if ln.por_conciliar > _TOL:
+                sin_decidir.append(
+                    {
+                        "fila_excel": ln.fila_excel,
+                        "factura": ln.factura,
+                        "cod_glosa": ln.cod_glosa,
+                        "valor": round(ln.por_conciliar, 2),
+                        "sale_ratificado": round(ln.ratificado, 2),
+                    }
+                )
             continue
         if ln.repartido > _TOL and not ln.texto_conciliacion.strip():
             h(ln, "conciliada sin texto", "tiene valores de mesa pero no dice qué se acordó")
@@ -735,8 +750,43 @@ def revisar(acta: Acta) -> dict[str, Any]:
             0.0,
         ),
         "hallazgos": hallazgos,
+        # «Lista para firmar» quiere decir que el acta CUADRA. Lo que sigue
+        # sin decidir se dice aparte, con lo que el acta muestra de verdad.
         "lista_para_firmar": not hallazgos,
+        "lineas_sin_decidir": len(sin_decidir),
+        "valor_sin_decidir": round(sum(x["valor"] for x in sin_decidir), 2),
+        "ratificado_en_el_acta": round(tot["ratificado"], 2),
+        "sin_decidir": sin_decidir,
     }
+
+
+def lista_para_firmar_en_palabras(resumen: dict[str, Any]) -> str:
+    """«¿Lista para firmar?» en la hoja REVISION. Con renglones sin decidir
+    no dice «SÍ» a secas: las cifras cuadran, pero el acta los firma como
+    ratificados (prueba del 10-11-2026)."""
+    if not resumen["lista_para_firmar"]:
+        return "NO: tiene hallazgos"
+    n = resumen["lineas_sin_decidir"]
+    if not n:
+        return "SÍ"
+    lineas = "1 LÍNEA SIN DECIDIR" if n == 1 else f"{n} LÍNEAS SIN DECIDIR"
+    if resumen["ratificado_sin_decidir"] > _TOL:
+        sale = "SALE COMO RATIFICADA" if n == 1 else "SALEN COMO RATIFICADAS"
+        return f"LAS CIFRAS CUADRAN, PERO HAY {lineas}: EN EL ACTA {sale}"
+    return f"LAS CIFRAS CUADRAN, PERO HAY {lineas}"
+
+
+def cabecera_sin_decidir(resumen: dict[str, Any]) -> str:
+    """Lo que sigue sin decidir, para la cabecera `X-Sin-Decidir` de las
+    descargas: la pantalla lo avisa igual que en «Revisar cuadre»."""
+    return json.dumps(
+        {
+            "lineas_sin_decidir": resumen["lineas_sin_decidir"],
+            "valor_sin_decidir": resumen["valor_sin_decidir"],
+            "ratificado_sin_decidir": round(resumen["ratificado_sin_decidir"], 2),
+            "ratificado_en_el_acta": resumen["ratificado_en_el_acta"],
+        }
+    )
 
 
 # ─── Que Excel no tenga nada que «reparar» ───────────────────────────────
@@ -868,7 +918,9 @@ def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, 
             "(renglones sin decidir: la fórmula del modelo los da por ratificados)",
             resumen["ratificado_sin_decidir"],
         ),
-        ("¿Lista para firmar?", "SÍ" if resumen["lista_para_firmar"] else "NO"),
+        ("Líneas sin decidir", resumen["lineas_sin_decidir"]),
+        ("Ratificado que muestra el acta", resumen["ratificado_en_el_acta"]),
+        ("¿Lista para firmar?", lista_para_firmar_en_palabras(resumen)),
     ]
     for i, (et, v) in enumerate(filas_resumen, start=3):
         rev.cell(row=i, column=1, value=et).font = Font(bold=True)
@@ -889,7 +941,32 @@ def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, 
             rev.cell(row=i, column=3, value=hz["problema"])
             rev.cell(row=i, column=4, value=hz["detalle"])
     else:
-        rev.cell(row=base + 2, column=1, value="Ninguno: el acta cuadra completa.")
+        rev.cell(
+            row=base + 2,
+            column=1,
+            value="Ninguno: las cifras cuadran."
+            if resumen["sin_decidir"]
+            else "Ninguno: el acta cuadra completa.",
+        )
+    # Lo que nadie decidió, renglón por renglón: el acta lo firma ratificado.
+    if resumen["sin_decidir"]:
+        fila = base + 3 + max(len(resumen["hallazgos"]), 1)
+        rev.cell(
+            row=fila,
+            column=1,
+            value="LÍNEAS SIN DECIDIR (en el acta salen como ratificadas: decídalas antes de firmar)",
+        ).font = Font(bold=True)
+        for j, et in enumerate(
+            ("Fila en la hoja ACTA", "Factura", "Código de glosa", "Por conciliar"), start=1
+        ):
+            c = rev.cell(row=fila + 1, column=j, value=et)
+            c.font = Font(bold=True)
+            c.fill = PatternFill("solid", fgColor="FFF2CC")
+        for i, x in enumerate(resumen["sin_decidir"], start=fila + 2):
+            rev.cell(row=i, column=1, value=x["fila_excel"])
+            rev.cell(row=i, column=2, value=x["factura"])
+            rev.cell(row=i, column=3, value=x["cod_glosa"])
+            rev.cell(row=i, column=4, value=x["valor"])
     rev.column_dimensions["A"].width = 24
     rev.column_dimensions["B"].width = 18
     rev.column_dimensions["C"].width = 34

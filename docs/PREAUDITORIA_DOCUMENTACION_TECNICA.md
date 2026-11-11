@@ -151,7 +151,7 @@ BLOQUEADA_LIMITE`.
 
 | Función | Qué hace / cómo / por qué |
 |---|---|
-| `_es_habil(d)` | `weekday()<5` (lunes–viernes). Base del plazo. **Supuesto documentado: no descuenta festivos colombianos** (pendiente §15). |
+| `_es_habil(d)` | Lunes a viernes y que no sea festivo (`festivos_colombia`). Base del plazo. Desde el 10-11-2026 descuenta los festivos colombianos (PA-02); fuera de 1984–2200 cuenta solo de lunes a viernes, para que un año mal digitado no tumbe la lista. |
 | `_sumar_dias_habiles(desde,n)` | n-ésimo día hábil DESPUÉS de `desde`. Calcula la fecha límite. |
 | `_dias_habiles_entre(a,b)` | Días hábiles inclusive. Calcula restantes. |
 | `calcular_semaforo(fecha_recibido, hoy=None, completado=False)` | Devuelve `{estado, fecha_limite, dias_habiles_restantes, dias_vencido}`. Estados: `COMPLETADO` (todo auditado), `VENCIDO` (hoy>límite), `VERDE` (≥3 restantes), `AMARILLO` (2, penúltimo día), `ROJO` (1, último). Convierte el recibido a fecha LOCAL Bogotá antes de contar. Verificado con casos: recibido lunes 20-jul → límite jueves 23; recibido viernes 24-jul → límite miércoles 29 (el fin de semana no cuenta). |
@@ -165,7 +165,9 @@ BLOQUEADA_LIMITE`.
 | `_misma_fecha(a,b)` | Compara solo la parte DÍA. Evita que el upsert marque "actualizada" toda la fuente por diferencias de zona horaria naive/aware (hallazgo de la revisión adversarial). |
 | `_hallar_encabezado(ws, alias, requeridos)` | Busca la fila de encabezados en las primeras 15 filas de cada hoja. |
 | `parsear_excel_radicacion(bytes)` | Lee RADICACIÓN DE CUENTAS. Devuelve **una fila por factura**: descarta estados `Anulado*` (42 en el archivo real); si una factura tiene varias radicaciones válidas (re-radicación, 12 casos reales) conserva la de **mayor F_RECIBIDO**; recorta ENTIDAD; reporta `advertencias` y `leidas`. |
-| `parsear_excel_dgreport(bytes)` | Lee el Formato Facturación Electrónica (DGReport): una fila por factura (`correo_fe="SI"`, fecha de correo, CUFE). Deduplica dentro del archivo. |
+| `parsear_excel_dgreport(bytes)` | Lee el Formato Facturación Electrónica (DGReport): una fila por factura (`correo_fe="SI"`, fecha de correo, CUFE). Deduplica dentro del archivo. Desde el 10-11-2026 solo lee una hoja que traiga, además de la factura, la fecha del correo o el CUFE: el reporte de Radicación subido en esta caja ya no entra (antes dejaba todas sus facturas «con factura electrónica»). |
+| `fe_sin_soporte(db)` | Cuenta las filas de la fuente F.E. que entraron sin CUFE y sin fecha de correo (sin las del consolidado histórico), con el archivo, quién y cuándo. Solo informa: es el aviso de la pestaña Fuentes para coordinación. |
+| `oficio_completado`, `semaforos_de_oficios` | La única regla de «COMPLETADO» y el semáforo de muchos oficios en tres consultas. Los usan la ficha, la lista y las estadísticas, para que cuenten lo mismo. |
 | `upsert_radicacion(db, filas, archivo, usuario)` | Upsert por factura contra `preaud_fuente_radicacion`. **En bloque**: pre-carga las existentes con `IN` troceado de a 900 (36k filas pasaron de 19s a 3,4s). Detecta cambio campo a campo (fechas con `_misma_fecha`) → reporta `{nuevas, actualizadas, sin_cambio}`. Blindado contra factura repetida en el mismo lote (agrega al índice tras `db.add`). |
 | `upsert_dgreport(...)` | Igual, por factura, contra `preaud_fuente_dgreport`. |
 | `datos_fuente(db, factura)` | Resuelve `{envio,f_recibido,f_factura,valor,nit,entidad,correo_fe}` desde las fuentes (correo = SI si está en dgreport, NO si no). Es el corazón del **auto-sync**. |
@@ -396,10 +398,10 @@ SUPER_ADMIN/COORDINADOR (un AUDITOR recibe **403**; hay prueba de ello).
 |---|---|
 | POST `/fuentes/radicacion` | Sube Excel Radicación. Valida extensión `.xlsx/.xlsm`, tamaño ≤30 MB (400), parseable (400), ≥1 factura válida (422). Devuelve `{tipo, filas_leidas, facturas_validas, nuevas, actualizadas, sin_cambio, advertencias[≤50]}`. |
 | POST `/fuentes/dgreport` | Igual para el Formato F.E. |
-| GET `/fuentes/resumen` | `{radicacion_facturas, radicacion_envios, dgreport_facturas}`. |
+| GET `/fuentes/resumen` | `{radicacion_facturas, radicacion_envios, dgreport_facturas}`, el último archivo de cada fuente y, para coordinación y administración, `dgreport_sin_soporte` con sus `dgreport_sin_soporte_archivos`. |
 | GET `/fuentes/radicacion` | Consulta paginada de la fuente (filtros `q` factura/entidad/NIT, `envio`; `page/per_page≤200`). |
 | POST `/oficios` | Crea oficio. Radicado a mayúsculas; duplicado → 409; fecha "AAAA-MM-DDTHH:MM" hora Bogotá → UTC (400 si inválida). |
-| GET `/oficios` | Lista con semáforo, conteos, `envios_escritos`, `recepcionado_por`, `auditores[]`. Filtros `q`, `estado` (del semáforo, filtrado en memoria), paginación. |
+| GET `/oficios` | Lista con semáforo, conteos, `envios_escritos`, `recepcionado_por`, `auditores[]`. Filtros `q`, `estado` (del semáforo, que se calcula para todos en tres consultas), paginación en la base: la ficha se arma solo para los oficios de la página. |
 | GET `/oficios/{id}` | Detalle + facturas (404). |
 | DELETE `/oficios/{id}` | **Solo admin/coordinador.** Elimina con salvaguardas (§3); 404/409. |
 | POST `/oficios/eliminar-masivo` | **Solo admin/coordinador.** `{ids:[1..100]}` → `{eliminados[], rechazados[{id,motivo}]}` — los bloqueados no frenan al resto. |
@@ -681,8 +683,8 @@ integración directa: el usuario exporta y sube.
 
 ## 15. PENDIENTES / MEJORAS PREVISTAS / ERRORES CONOCIDOS
 
-1. **Festivos colombianos en el semáforo**: hoy solo excluye sábado/domingo.
-   Mejora prevista: tabla/set de festivos inyectable en `_es_habil`.
+1. **Festivos colombianos en el semáforo**: hecho el 10-11-2026 (PA-02). El
+   semáforo cuenta con el calendario del motor (`festivos_colombia`).
 2. **Ventana del DGReport** (§13.5): riesgo operativo documentado; mejora
    posible: guardar fecha del último correo y avisar cobertura de la ventana.
 3. **Cargar el histórico** del CONSOLIDADO_PRE_AUDITORIA_2026.xlsx para que

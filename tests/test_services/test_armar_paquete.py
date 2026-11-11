@@ -112,9 +112,11 @@ class TestUnaFactura:
                 f"RIPS_CUV_{NIT}_HUS571114.json",
                 f"HEV_{NIT}_HUS571114.pdf",
                 f"EPI_{NIT}_HUS571114.pdf",
-                "_ARMADO.json",
             ]
         )
+        # 11-11-2026: lo que el motor anota del paquete ya no va dentro de la
+        # carpeta que el radicador sube (antes, `_ARMADO.json`), sino al lado.
+        assert (dia / ap.CARPETA_DEL_MOTOR / "HUS571114.json").is_file()
         assert r["estado"] == "ARMADA"
         assert {a["origen"] for a in r["archivos"]} == {"ZIP de net22", "Y:"}
         assert any("HUS571114.json" in n and "no se copió" in n for n in r["notas"])
@@ -204,7 +206,11 @@ class TestElLote:
             contenido=contenido,
         )
         dia = entorno["destino"] / "COOSALUD" / "2026-11-04"
-        assert sorted(p.name for p in dia.iterdir() if p.is_dir()) == ["HUS571114", "HUS571117"]
+        assert sorted(p.name for p in dia.iterdir() if p.is_dir()) == [
+            "HUS571114",
+            "HUS571117",
+            ap.CARPETA_DEL_MOTOR,
+        ]
         assert (r["facturas"], r["armadas"], r["ya_estaban"], r["sin_zip"]) == (2, 2, 0, 0)
         assert any("Armando 1 de 2" in a for a in avisos)
         libro = load_workbook(r["lista"], read_only=True)

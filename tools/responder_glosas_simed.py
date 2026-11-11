@@ -1458,6 +1458,31 @@ def _cerrar_popup_forzado(page: Page) -> None:
         pass
 
 
+# «Iniciar subida», de la forma de antes a la de ahora. El 09-11-2026 el
+# cargador de soportes del SIMED mostró ese botón sin letrero: un cuadrito azul
+# con title «Iniciar subida» y la clase «btn btn-primary start» (volcado de
+# Yesid, HUS523897). Con el letrero solamente, este robot ya había avisado el
+# 19-10 «Sin botón 'Iniciar subida' visible» en las 4 objeciones de la
+# HUS564583, y no se supo si los PDF subieron. El robot de las notas lo pulsa
+# con `.fileupload-buttonbar .start` desde ese día (5 notas del acta 910).
+SELECTORES_INICIAR_SUBIDA = (
+    "button:has-text('Iniciar subida'), a:has-text('Iniciar subida')",
+    "button[title='Iniciar subida']:not([disabled])",
+    "button.start:not([disabled])",
+    ".fileupload-buttonbar .start",
+)
+
+
+def boton_iniciar_subida(page: Page, ctx):
+    """El primer «Iniciar subida» visible, con o sin letrero; None si no hay."""
+    for selector in SELECTORES_INICIAR_SUBIDA:
+        boton = _buscar_en_frames(page, ctx, selector)
+        if boton is not None:
+            logger.info(f"  «Iniciar subida»: {selector}")
+            return boton
+    return None
+
+
 def subir_soportes_modal(ctx, page: Page, archivos: list[Path]) -> None:
     """Tab 'Soportes' del modal: sube los archivos SÓLO si la objeción aún no
     tiene soportes (no re-sube ni duplica los ya cargados)."""
@@ -1487,10 +1512,7 @@ def subir_soportes_modal(ctx, page: Page, archivos: list[Path]) -> None:
     file_input.set_input_files([str(p) for p in archivos])
     page.wait_for_timeout(1000)
 
-    # 'Iniciar subida'.
-    btn_iniciar = _buscar_en_frames(
-        page, ctx, "button:has-text('Iniciar subida'), a:has-text('Iniciar subida')"
-    )
+    btn_iniciar = boton_iniciar_subida(page, ctx)
     if btn_iniciar is not None:
         try:
             btn_iniciar.click(timeout=5000)

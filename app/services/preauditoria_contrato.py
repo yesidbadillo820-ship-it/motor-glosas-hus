@@ -166,6 +166,10 @@ class ItemFactura(BaseModel):
     valor_total: float = 0.0
     fecha: Optional[datetime] = None
     via: str = Field(default="", max_length=40)  # ABIERTA / LAPAROSCOPICA / ...
+    # De qué paciente es la línea, cuando la factura trae varios (11-11-2026).
+    # Vacío con un solo paciente. Lo usa la regla de servicios repetidos: dos
+    # pacientes con la misma consulta el mismo día no son doble facturación.
+    usuario: str = Field(default="", max_length=40)
 
     @field_validator("fecha", mode="before")
     @classmethod

@@ -322,7 +322,9 @@ portal revisa el CUV. Si no le cuadra, abre su PDF «RESULTADO DE ERRORES».
 mostró el segundo piloto del acta 910, el 09-11-2026: con `337442` en la fila,
 el PDF y el XML quedaron «Activo», pero al Confirmar el portal rechazó el CUV:
 «El Numero de la NC no corresponde con el reportado ante el Ministerio -
-HUS523897». El robot saca el número completo del XML de la nota (`cbc:ID`); los
+HUS523897». Comprobado ese mismo día con la 337388 (HUS523847): con
+`NCDGH337388` el robot la dejó en «Registro completado». El robot saca el
+número completo del XML de la nota (`cbc:ID`); los
 archivos de la carpeta no se tocan, se suben copias con ese nombre.
 
 Lo que hace el robot desde ese día:

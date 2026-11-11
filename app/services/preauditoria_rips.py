@@ -372,7 +372,9 @@ def _diagnosticos_de(objeto: Any) -> list[str]:
     return codigos
 
 
-def _items_de(servicios: RipsServicios) -> list[ItemFactura]:
+def _items_de(servicios: RipsServicios, usuario: str = "") -> list[ItemFactura]:
+    """Las líneas de un usuario. `usuario` las marca cuando la factura trae
+    varios pacientes, para no confundir los servicios de uno con los de otro."""
     items: list[ItemFactura] = []
 
     for c in servicios.consultas:
@@ -385,6 +387,7 @@ def _items_de(servicios: RipsServicios) -> list[ItemFactura]:
                 valor_unitario=float(c.vrServicio or 0.0),
                 valor_total=float(c.vrServicio or 0.0),
                 fecha=c.fechaInicioAtencion,
+                usuario=usuario,
             )
         )
 
@@ -398,6 +401,7 @@ def _items_de(servicios: RipsServicios) -> list[ItemFactura]:
                 valor_unitario=float(p.vrServicio or 0.0),
                 valor_total=float(p.vrServicio or 0.0),
                 fecha=p.fechaInicioAtencion,
+                usuario=usuario,
             )
         )
 
@@ -414,6 +418,7 @@ def _items_de(servicios: RipsServicios) -> list[ItemFactura]:
                 valor_unitario=unitario,
                 valor_total=total,
                 fecha=m.fechaDispensAdmon,
+                usuario=usuario,
             )
         )
 
@@ -430,6 +435,7 @@ def _items_de(servicios: RipsServicios) -> list[ItemFactura]:
                 valor_unitario=unitario,
                 valor_total=total,
                 fecha=o.fechaSuministroTecnologia,
+                usuario=usuario,
             )
         )
     return items
@@ -534,8 +540,17 @@ def traducir(rips: RipsFactura) -> tuple[PayloadFactura, list[str]]:
     # las tarifas, los duplicados y las fechas son de la factura entera.
     items: list[ItemFactura] = []
     servicios_fusionados = RipsServicios()
-    for u in rips.usuarios:
-        items.extend(_items_de(u.servicios))
+    varios = len(rips.usuarios) > 1
+    for n, u in enumerate(rips.usuarios, 1):
+        # Con un solo paciente la marca va vacía: nada cambia. Con varios, el
+        # documento (o el orden, si no lo trae) distingue las líneas de cada uno.
+        marca = ""
+        if varios:
+            marca = (
+                f"{u.tipoDocumentoIdentificacion}{u.numDocumentoIdentificacion}".strip()
+                or f"usuario {n}"
+            )[:40]
+        items.extend(_items_de(u.servicios, marca))
         servicios_fusionados.consultas += u.servicios.consultas
         servicios_fusionados.procedimientos += u.servicios.procedimientos
         servicios_fusionados.urgencias += u.servicios.urgencias

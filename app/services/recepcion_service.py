@@ -45,12 +45,13 @@ from app.services.glosa_service import (
     TEXTO_RATIFICADA,
     generar_texto_extemporanea,
 )
+from app.services.vencimiento_dinamico import dias_restantes_hoy
 
 
-# ─── Parámetros de semáforo (días hábiles restantes) ─────────────────────────
-SEMAFORO_VERDE_MIN = 11  # >10 días
-SEMAFORO_AMARILLO_MIN = 5  # 5-10 días
-# <5 días → ROJO; <=0 → NEGRO
+# ─── El semáforo: la regla única de vencimiento (10-11-2026) ─────────────────
+# NEGRO = vencida, ROJO = crítica, AMARILLO = alta o preventiva, VERDE = a
+# tiempo. Son los niveles de Vencimientos (`motor_vencimientos.clasificar`),
+# contados con los 15 días hábiles desde la recepción (PN-24). Ver `_semaforo`.
 
 
 # ─── Mapeo de columnas del Excel -> campo interno ────────────────────────────
@@ -790,14 +791,25 @@ def _dias_habiles(desde: datetime, hasta: datetime) -> int:
     return dias
 
 
-def _semaforo(dias_restantes: int) -> str:
-    if dias_restantes <= 0:
-        return "NEGRO"
-    if dias_restantes < SEMAFORO_AMARILLO_MIN:
-        return "ROJO"
-    if dias_restantes < SEMAFORO_VERDE_MIN:
-        return "AMARILLO"
-    return "VERDE"
+def _semaforo(dias_plazo: Optional[int]) -> str:
+    """El color de la glosa con la regla única de vencimiento (PN-22, PN-24).
+
+    `dias_plazo` son los días hábiles que le quedan del plazo de 15
+    (`vencimiento_dinamico.dias_restantes_hoy`): negativo es vencida, 0 es el
+    último día. El nivel lo pone `motor_vencimientos.clasificar`, el mismo de
+    Vencimientos, Inicio y la bandeja.
+
+    Hasta el 10-11-2026 se contaba hasta el VENCE de Cartera (13 días hábiles),
+    la que vencía hoy salía NEGRA y el rojo era «menos de 5 días»: con el mismo
+    libro, aquí salían 81 vencidas y en Vencimientos 22."""
+    from app.services.motor_vencimientos import Urgencia, clasificar
+
+    return {
+        Urgencia.VENCIDA: "NEGRO",
+        Urgencia.CRITICA: "ROJO",
+        Urgencia.ALTA: "AMARILLO",
+        Urgencia.PREVENTIVO: "AMARILLO",
+    }.get(clasificar(dias_plazo), "VERDE")
 
 
 # Mapa de palabras clave del nombre de glosa → prefijo canónico (Res. 2284/2023).
@@ -1546,9 +1558,13 @@ class RecepcionService:
                         and not skip_extemporaneidad
                     )
 
-                # Semáforo: días hábiles restantes hasta VENCE
+                # Los días hábiles hasta el VENCE de Cartera se guardan como
+                # antes (los leen varias pantallas). El semáforo, en cambio, va
+                # con la regla única (10-11-2026, PN-22 y PN-24): 15 días hábiles
+                # desde la recepción, los mismos de Vencimientos.
                 dias_restantes = _dias_habiles(hoy, fecha_vence) if fecha_vence > hoy else 0
-                semaforo = _semaforo(dias_restantes)
+                dias_plazo = dias_restantes_hoy(fecha_rec, hoy)
+                semaforo = _semaforo(dias_plazo)
 
                 # Ratificación: la hoja entera puede ser de ratificaciones (nombre
                 # "RATIFICADA") o bien detectarse fila a fila en RADICADO/REFERENCIA.
@@ -1778,6 +1794,9 @@ class RecepcionService:
                         "eps": eps_canonica,
                         "valor": valor,
                         "vence": fecha_vence.strftime("%d/%m/%Y"),
+                        # Lo que queda del plazo de 15 días hábiles (negativo:
+                        # vencida hace esos días). El VENCE es el de Cartera.
+                        "dias_plazo": dias_plazo,
                         "fecha_entrega": fecha_entrega.strftime("%d/%m/%Y")
                         if fecha_entrega
                         else "N/A",

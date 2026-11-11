@@ -28,6 +28,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.models.db import Base, FacturaAdresRecord, GlosaRecord, RadicacionCuentaRecord
+from app.services import evidencia_radicacion as ev
 from app.services import informe_radicacion_y as inf
 from app.services.soportes_autodiscovery_service import SoportesIndexer
 
@@ -430,6 +431,8 @@ class TestElInforme:
             "POR_QUIEN",
             "POR_MES",
             "SOPORTES_MAL_NOMBRADOS",
+            "ENVIOS_SIN_EVIDENCIA",  # 09-11-2026 (RF-13): la evidencia de que se subió
+            "ENVIOS_CON_ERROR",
             "PARA_REVISAR",
             "NORMA_Y_FUENTES",
         ]
@@ -1970,3 +1973,168 @@ class TestElRecorridoConNet22:
     def test_sin_net22_la_pantalla_lo_dice(self, servidor, db):
         r = inf.para_la_pantalla(_informe(servidor, db))["recorrido"]
         assert r["leida"] is False and r["motivo"]
+
+
+# ── La evidencia de que se subió (09-11-2026, RF-13) ───────────────────────
+#
+# Yesid, 09-11-2026: que el motor diga «si todo tiene su soporte de que se subio
+# a la plataforma»; la evidencia son «pantallazos, pdf y imagenes». Las carpetas
+# copian la forma del listado real que mandó ese día (ALIANZA MEDELLIN\KARIN\
+# ENV-237885-OK-C: el certificado suelto en el envío, la factura en su
+# subcarpeta) y los nombres que salieron en la medición de febrero a noviembre.
+NOV = "11. NOVIEMBRE 2026 - SOPORTES RADICACION"
+
+
+@pytest.fixture
+def envios(tmp_path, db_vacia):
+    rutas = []
+    # 1. El ejemplo de Yesid: el certificado de la plataforma, suelto en el envío.
+    e = f"{NOV}/ALIANZA MEDELLIN/KARIN/ENV-237885-OK-C"
+    rutas += [f"{e}/Certificado_Carga_Soporte_20261105161338782_900006037.pdf"]
+    rutas += [f"{e}/HUS920001/{c}_900006037_HUS920001.pdf" for c in ("FEV", "HEV", "EPI", "CRC")]
+    rutas += [f"{e}/HUS920001/HUS920001.zip"]
+    # 2. SOAT con los soportes sin el nombre de la norma y nada más.
+    e = f"{NOV}/AXA SOAT/LAURA/ENV-237900-OK"
+    rutas += [
+        f"{e}/HUS920002/{n}"
+        for n in ("FURIPS.pdf", "HISTORIA CLINICA.pdf", "FACTURA.pdf", "OTROS.pdf", "HUS920002.xml")
+    ]
+    # 3. Solo un pantallazo de error.
+    e = f"{NOV}/FOMAG/KARIN/ENV-237910-OK-C"
+    rutas += [f"{e}/ERROR-1-CUV FALSE.png", f"{e}/HUS920003/FEV_900006037_HUS920003.pdf"]
+    # 4. Un error y después el cargue bueno.
+    e = f"{NOV}/FOMAG/KARIN/ENV-237911-OK-C"
+    rutas += [f"{e}/ERROR-2.png", f"{e}/Captura de pantalla 2026-11-06 101010.png"]
+    rutas += [f"{e}/HUS920004/FEV_900006037_HUS920004.pdf"]
+    # 5. Un PDF con solo el número del envío: por aclarar.
+    e = f"{NOV}/NUEVA EPS/KARIN/ENV-237920-OK"
+    rutas += [f"{e}/237920.pdf", f"{e}/HUS920005/FEV_900006037_HUS920005.pdf"]
+    # 6. En la carpeta de Facturación, sin «OK»: pendiente, no se le pide evidencia.
+    rutas += [f"{NOV}/1. COMPARTIDA/COOSALUD/ENV-237930/HUS920006/FEV_900006037_HUS920006.pdf"]
+    # 7. Radicada en la carpeta de la entidad, sin carpeta de envío (FAMISANAR va por fecha).
+    rutas += [f"{NOV}/FAMISANAR/KARIN/04-11-2026/HUS920007/FEV_900006037_HUS920007.pdf"]
+    return tmp_path, rutas, db_vacia
+
+
+class TestLaEvidenciaDeQueSeSubio:
+    def test_cada_factura_radicada_dice_si_hay_evidencia(self, envios):
+        tmp, rutas, db = envios
+        datos = _mini(tmp, rutas, db)
+        f = _fila(datos, "HUS920001")
+        assert f["evidencia"] == ev.CON_EVIDENCIA
+        assert f["evidencia_archivo"] == (
+            "Certificado_Carga_Soporte_20261105161338782_900006037.pdf"
+        )
+        assert f["envio_carpeta"] == "ENV-237885-OK-C"
+        assert _fila(datos, "HUS920002")["evidencia"] == ev.SIN_EVIDENCIA
+        assert _fila(datos, "HUS920003")["evidencia"] == ev.SOLO_ERROR
+        assert _fila(datos, "HUS920004")["evidencia"] == ev.CON_EVIDENCIA
+        assert _fila(datos, "HUS920005")["evidencia"] == ev.POR_ACLARAR
+        assert _fila(datos, "HUS920006")["evidencia"] == ""  # pendiente
+        assert _fila(datos, "HUS920007")["evidencia"] == ev.SIN_CARPETA_DE_ENVIO
+
+    def test_los_envios_con_ok_sin_evidencia_y_con_error(self, envios):
+        tmp, rutas, db = envios
+        datos = _mini(tmp, rutas, db)
+        sin = {x["envio"]: x for x in datos["envios_sin_evidencia"]}
+        assert set(sin) == {"ENV-237900-OK", "ENV-237910-OK-C", "ENV-237920-OK"}
+        assert sin["ENV-237900-OK"]["soportes_sin_norma"] == 4
+        assert sin["ENV-237900-OK"]["quien"] == "LAURA"
+        assert sin["ENV-237900-OK"]["lista_facturas"] == "HUS920002"
+        assert sin["ENV-237920-OK"]["dudosos"] == "237920.pdf"
+        assert {x["envio"] for x in datos["envios_con_error"]} == {
+            "ENV-237910-OK-C",
+            "ENV-237911-OK-C",
+        }
+        e = datos["resumen"]["evidencia"]
+        assert (e["envios_con_ok"], e["con_evidencia"], e["sin_evidencia"]) == (5, 2, 1)
+        assert (e["por_aclarar"], e["solo_error"], e["con_error_adentro"]) == (1, 1, 2)
+
+    def test_sin_revisar_las_carpetas_no_se_inventa(self, envios):
+        tmp, rutas, db = envios
+        raiz = tmp / "radicacion_2026"
+        for r in rutas:
+            _archivo(raiz, r)
+        idx = SoportesIndexer(raiz=str(raiz))
+        idx.rebuild()
+        datos = inf.armar_informe(db, list(idx.todas_las_entradas()), str(raiz), idx.stats(), False)
+        assert _fila(datos, "HUS920001")["evidencia"] == ev.NO_SE_REVISO
+        assert datos["resumen"]["evidencia"]["revisada"] is False
+        assert datos["envios_sin_evidencia"] == []
+
+    def test_la_entidad_del_envio_sale_del_dgh(self, envios):
+        """«POLICIA» y «PONAL» son la misma entidad: el envío lleva la del DGH."""
+        tmp, rutas, db = envios
+        rutas = rutas + [
+            f"{NOV}/PONAL/ANA/ENV-237940-OK/HUS920008/FEV_900006037_HUS920008.pdf",
+        ]
+        db.add(
+            RadicacionCuentaRecord(
+                factura="HUS0000920008",
+                envio="237940",
+                valor=10_000.0,
+                f_factura=datetime(2026, 11, 2),
+                f_recibido=datetime(2026, 11, 4),
+                entidad="POLICIA NACIONAL - DISAN",
+            )
+        )
+        db.commit()
+        datos = _mini(tmp, rutas, db)
+        x = next(e for e in datos["envios_sin_evidencia"] if e["envio"] == "ENV-237940-OK")
+        assert x["entidad"] == "POLICIA NACIONAL - DISAN" and x["valor"] == 10_000.0
+
+    def test_el_excel_trae_la_evidencia(self, envios):
+        tmp, rutas, db = envios
+        datos = _mini(tmp, rutas, db)
+        ruta = tmp / "informe.xlsx"
+        inf.escribir_excel(datos, ruta)
+        titulo, enc, cuerpo = _hoja(ruta, "ENVIOS_SIN_EVIDENCIA")
+        assert "3 de 5" in titulo
+        assert {r[enc.index("Envío")] for r in cuerpo} == {
+            "ENV-237900-OK",
+            "ENV-237910-OK-C",
+            "ENV-237920-OK",
+        }
+        _t, enc, cuerpo = _hoja(ruta, "ENVIOS_CON_ERROR")
+        assert len(cuerpo) == 2
+        _t, enc, cuerpo = _hoja(ruta, "RADICADAS")
+        fila = next(r for r in cuerpo if r[0] == "HUS920001")
+        assert fila[enc.index("Evidencia de que se subió")] == ev.CON_EVIDENCIA
+        textos = [
+            str(c)
+            for r in load_workbook(ruta, read_only=True)["RESUMEN"].iter_rows(values_only=True)
+            for c in r
+            if c
+        ]
+        assert any("LA EVIDENCIA DE QUE SE SUBIÓ" in t for t in textos)
+
+    def test_el_mismo_destacado_de_los_22_dias(self, envios):
+        """La columna de la evidencia corrió una a la derecha la de los 22 días:
+        el rojo de «SÍ» sigue en la suya."""
+        tmp, rutas, db = envios
+        datos = _mini(tmp, rutas, db)
+        ruta = tmp / "informe.xlsx"
+        inf.escribir_excel(datos, ruta)
+        ws = load_workbook(ruta)["RADICADAS"]
+        enc = [c.value for c in ws[2]]
+        letra = chr(ord("A") + enc.index("¿Después de 22 días?"))
+        rangos = [str(rango.sqref) for rango in ws.conditional_formatting]
+        assert any(r.startswith(f"{letra}3:") for r in rangos)
+
+    def test_la_pantalla_solo_trae_cuentas(self, envios):
+        tmp, rutas, db = envios
+        p = inf.para_la_pantalla(_mini(tmp, rutas, db))["evidencia"]
+        assert p["revisada"] is True and p["envios_con_ok"] == 5
+        assert p["sin_evidencia"] == 1 and p["por_aclarar"] == 1 and p["solo_error"] == 1
+        nombres = {e["nombre"] for e in p["por_quien"]}
+        assert nombres == {"KARIN", "LAURA"}
+        # Ni rutas ni facturas en la pantalla: van en el Excel.
+        texto = str(p)
+        assert "HUS92" not in texto and "SOPORTES RADICACION" not in texto
+
+    def test_el_servidor_de_siempre(self, servidor, db):
+        """ENV-231356-OK-C-DGH trae el «231356.pdf» con el número del envío: por
+        aclarar hasta que Yesid diga qué es."""
+        datos = _informe(servidor, db)
+        assert _fila(datos, "HUS900001")["evidencia"] == ev.POR_ACLARAR
+        assert _fila(datos, "HUS900004")["evidencia"] == ev.SIN_EVIDENCIA

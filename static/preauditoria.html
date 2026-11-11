@@ -169,7 +169,7 @@
 <section class="vista on" id="v-fuentes">
   <div class="card">
     <h2>Alimentar las fuentes</h2>
-    <p class="sub">Sube periódicamente los dos reportes de Dinámica Gerencial. El sistema los usa como
+    <p class="sub">Suba periódicamente los dos reportes de Dinámica Gerencial. El sistema los usa como
       base para armar el consolidado. Al re-subir un archivo corregido, los datos se actualizan solos
       (no se duplican) y el consolidado lo refleja automáticamente.</p>
     <div class="src-box">
@@ -191,6 +191,7 @@
     </div>
     <div class="kpis" id="src-resumen" style="margin-top:12px"></div>
     <p class="leyenda" id="src-ultimo"></p>
+    <div id="src-aviso"></div>
   </div>
 
   <div class="card">
@@ -229,7 +230,8 @@
     </div>
     <div id="of-firma"></div>
     <div id="of-msg"></div>
-    <p class="leyenda">El plazo para auditar es de <b>3 días hábiles</b> desde el día siguiente al recibo.
+    <p class="leyenda">El plazo para auditar es de <b>3 días hábiles</b> desde el día siguiente al recibo,
+      sin contar sábados, domingos ni festivos.
       Semáforo: <span class="sem sem-VERDE">VERDE</span> <span class="sem sem-AMARILLO">AMARILLO</span>
       <span class="sem sem-ROJO">ROJO</span> <span class="sem sem-VENCIDO">VENCIDO</span></p>
   </div>
@@ -273,7 +275,7 @@
       <label class="campo">Auditor <input id="fc-aud" oninput="debounce(cargarConsolidado)"></label>
       <label class="campo" style="flex-direction:row;align-items:center;gap:6px;">
         <input type="checkbox" id="fc-rein" onchange="cargarConsolidado()" style="min-width:auto"> Solo con devoluciones</label>
-      <button class="btn btn-borde btn-chico" onclick="exportarConsolidado()">⬇ Exportar Excel</button>
+      <button class="btn btn-borde btn-chico" onclick="exportarConsolidado(this)">⬇ Exportar Excel</button>
     </div>
     <div class="tbl-scroll"><table>
       <thead><tr><th>Factura</th><th>Envío</th><th>Entidad</th><th>Valor</th><th>Correo F.E.</th>
@@ -298,7 +300,7 @@
 <!-- ============ ESTADÍSTICAS ============ -->
 <section class="vista" id="v-stats">
   <div class="card">
-    <h2>Estadísticas <button class="btn btn-borde btn-chico" onclick="descargarInforme()" title="Excel con resumen, por auditor, por oficio, devoluciones y el historial completo">⬇ Informe de gestión (Excel)</button></h2>
+    <h2>Estadísticas <button class="btn btn-borde btn-chico" onclick="descargarInforme(this)" title="Excel con resumen, por auditor, por oficio, devoluciones y el historial completo">⬇ Informe de gestión (Excel)</button></h2>
     <div class="kpis" id="st-kpis"></div>
   </div>
 
@@ -383,7 +385,7 @@
 
 <script>
 var TOKEN = localStorage.getItem('hus_token') || '';
-if (!TOKEN) { alert('Debes iniciar sesión primero'); location.href = '/'; }
+if (!TOKEN) { alert('Debe iniciar sesión primero'); location.href = '/'; }
 document.getElementById('hd-user').textContent = localStorage.getItem('hus_user') || '';
 var USER_ROL = (localStorage.getItem('hus_rol') || '').toUpperCase();
 var ES_ADMIN = (USER_ROL === 'SUPER_ADMIN' || USER_ROL === 'COORDINADOR');
@@ -411,8 +413,13 @@ function avisoFirma(){
     '</div>';
 }
 function puedeRevertir(f){
-  if(ES_ADMIN || f.resultado === 'PENDIENTE') return true;
-  return esMia(f) && !f.oficio_devolucion_id;
+  if(f.resultado === 'PENDIENTE') return true;
+  // La que ya salió en un oficio de devolución no la deshace nadie de una,
+  // tampoco coordinación: el motor exige eliminar antes ese oficio. Antes a
+  // coordinación le salía el botón prendido y el motor contestaba «no se
+  // puede revertir», sin decir cómo (prueba del 10-11-2026).
+  if(f.oficio_devolucion_id) return false;
+  return ES_ADMIN || esMia(f);
 }
 // La autorización real la impone el servidor; esto solo muestra/oculta botones.
 document.addEventListener('DOMContentLoaded', function(){
@@ -489,7 +496,31 @@ function formatearMotivo(t){
 // escribía "$ 1.234.567" y el portal "$1.234.567" para la misma cifra.
 function cop(v){ return window.SDS_FMT ? window.SDS_FMT.cop(v) : ('$ '+Math.round(v||0).toLocaleString('es-CO')); }
 function fBog(iso){ if(!iso) return '—'; var d=new Date(iso); return d.toLocaleDateString('es-CO',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}); }
-function fDia(iso){ if(!iso) return '—'; return new Date(iso).toLocaleDateString('es-CO',{day:'2-digit',month:'2-digit',year:'numeric'}); }
+// Una fecha de calendario («2026-10-01», o con la hora pero sin zona) se pinta
+// tal como viene. `new Date('2026-10-01')` la toma como la medianoche de
+// Londres, que en Colombia todavía es el día anterior: la lista de las que
+// Facturación no ha enviado mostraba «30/09/2026» para una factura del 1 de
+// octubre (prueba del 10-11-2026). Los días hábiles, que cuenta el motor, sí
+// salían bien.
+function fDia(iso){
+  if(!iso) return '—';
+  var m=/^(\d{4})-(\d{2})-(\d{2})(?:$|T[\d:.]+$)/.exec(String(iso));
+  if(m) return m[3]+'/'+m[2]+'/'+m[1];
+  return new Date(iso).toLocaleDateString('es-CO',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+// ── Los refrescos no se pisan ni hacen esperar (10-11-2026) ─────────────
+// Cada lista se pide muchas veces: después de auditar, de cargar un envío…
+// Si dos pedidos de la misma lista van en camino, solo se pinta el último:
+// así una respuesta vieja que llega tarde no tapa a la nueva.
+var _turnos = {};
+function pedirTurno(lista){ _turnos[lista] = (_turnos[lista]||0) + 1; return _turnos[lista]; }
+function esMiTurno(lista, n){ return _turnos[lista] === n; }
+// Las tarjetas de arriba se vuelven a leer después de lo que las cambia.
+// Antes se leían una sola vez, al abrir la página: se auditaba toda la tarde
+// y arriba seguían las cifras de la mañana. Se espera un momento por si
+// vienen varios cambios seguidos, y se piden una sola vez.
+var _arribaEspera = null;
+function refrescarArriba(){ clearTimeout(_arribaEspera); _arribaEspera = setTimeout(cargarResumenArriba, 500); }
 var _deb=null; function debounce(fn){ clearTimeout(_deb); _deb=setTimeout(fn,350); }
 function cerrarModal(id){ document.getElementById(id).classList.remove('on'); }
 function abrirModal(id){ document.getElementById(id).classList.add('on'); }
@@ -532,7 +563,7 @@ async function subirFuente(tipo, inputId){
     var d=await api('/preauditoria/fuentes/'+tipo, {method:'POST', body:fd});
     var h='<div class="aviso aviso-ok">Leídas '+d.filas_leidas+' · <b>'+d.nuevas+'</b> nuevas · '+d.actualizadas+' actualizadas · '+d.sin_cambio+' sin cambio</div>';
     (d.advertencias||[]).slice(0,5).forEach(function(a){ h+='<div class="aviso aviso-warn">'+esc(a)+'</div>'; });
-    msg.innerHTML=h; cargarResumenFuentes();
+    msg.innerHTML=h; cargarResumenFuentes(); refrescarArriba();
     if(tipo==='radicacion') cargarPendientesFacturacion();
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
@@ -551,7 +582,22 @@ async function cargarResumenFuentes(){
     document.getElementById('src-ultimo').innerHTML=
       ult('Último archivo de Radicación', d.radicacion_ultimo_archivo, d.radicacion_ultimo_cargue)+
       ult('Último archivo de Facturación Electrónica', d.dgreport_ultimo_archivo, d.dgreport_ultimo_cargue);
+    document.getElementById('src-aviso').innerHTML=avisoFeSinSoporte(d);
   }catch(e){}
+}
+// Facturas que figuran «con factura electrónica» sin CUFE y sin fecha de
+// correo: es lo que deja un archivo que no era el Formato F.E. subido en la
+// caja 2 (hasta el 10-11-2026 el motor lo recibía). El motor solo se lo
+// cuenta a coordinación y administración; a los demás les llega 0.
+function avisoFeSinSoporte(d){
+  if(!d || !d.dgreport_sin_soporte) return '';
+  var de=(d.dgreport_sin_soporte_archivos||[]).map(function(a){
+    return '«'+esc(a.archivo||'sin nombre')+'» ('+a.facturas+(a.quien?', lo subió '+esc(a.quien):'')+(a.cuando?', el '+fBog(a.cuando):'')+')';
+  }).join('; ');
+  return '<div class="aviso aviso-warn">⚠️ <b>'+d.dgreport_sin_soporte+'</b> factura(s) figuran con factura electrónica, '+
+    'pero entraron sin CUFE y sin fecha de correo'+(de?': '+de:'')+'. Si ese archivo no era el Formato Facturación '+
+    'Electrónica, se subió en la caja equivocada, y esas facturas pueden estar saliendo con «Correo F.E.: SI» sin tenerlo. '+
+    'Antes de seguir radicándolas, mande esta pantalla al chat.</div>';
 }
 // 23-09-2026: alerta de los 12 días hábiles que tiene Facturación para
 // entregar la factura a Pre-auditoría. Sale de la fuente Radicación: son las
@@ -608,7 +654,7 @@ async function ejecutarLimpiar(){
       '(oficios '+(b.oficios_recepcion||0)+', facturas '+(b.facturas||0)+', eventos '+(b.eventos||0)+
       ', envíos '+(b.envios_cargados||0)+', oficios de devolución '+(b.oficios_devolucion||0)+
       (fuentes?(', fuentes '+((b.fuente_radicacion||0)+(b.fuente_facturacion_electronica||0))):'')+'). La página queda lista para empezar.</div>';
-    cargarResumenFuentes(); cargarOficios();
+    cargarResumenFuentes(); cargarOficios(); cargarPendientesFacturacion(); refrescarArriba();
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
 
@@ -620,6 +666,7 @@ async function crearOficio(){
     var o=await api('/preauditoria/oficios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero_radicado:rad,fecha_recibido:fec})});
     msg.innerHTML='<div class="aviso aviso-ok">Oficio <b>'+esc(o.numero_radicado)+'</b> registrado. Ahora escriba los números de envío.</div>';
     document.getElementById('of-radicado').value='';
+    refrescarArriba();
     await cargarOficios(); abrirOficio(o.id);
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
@@ -628,8 +675,10 @@ async function cargarOficios(page){
   var q=document.getElementById('fo-q').value.trim(), est=document.getElementById('fo-estado').value;
   if(q) url+='&q='+encodeURIComponent(q); if(est) url+='&estado='+est;
   var cols = ES_ADMIN ? 12 : 11;
+  var mio = pedirTurno('oficios');
   cargandoTabla('tb-oficios', cols);
-  try{ var d=await api(url); var tb=document.getElementById('tb-oficios');
+  try{ var d=await api(url); if(!esMiTurno('oficios', mio)) return;
+    var tb=document.getElementById('tb-oficios');
     if(!d.items.length){ tb.innerHTML='<tr><td colspan="'+cols+'" style="text-align:center;color:var(--gris)">Sin oficios</td></tr>'; }
     else tb.innerHTML=d.items.map(function(o){
       // Si el envío no dejó todas sus facturas aquí se muestra "quedaron/traía"
@@ -664,7 +713,7 @@ async function cargarOficios(page){
         '</div></td></tr>';
     }).join('');
     pager(document.getElementById('pg-oficios'),d,'cargarOficios');
-  }catch(e){ errorTabla('tb-oficios', cols, e); }
+  }catch(e){ if(esMiTurno('oficios', mio)) errorTabla('tb-oficios', cols, e); }
 }
 // Corregir el número de un oficio mal digitado (caso real: quedó
 // FHUS-AS-101190-26, con un uno en vez de la I). El número va copiado en las
@@ -688,9 +737,18 @@ async function corregirOficio(id, actual){
 // auditar una de sus facturas (si no, la ventana se queda con datos viejos y
 // tocaba recargar la página para ver el cambio).
 var OFICIO_ABIERTO = null;
+// El oficio que está dibujado en la ventana: si se vuelve a pintar el mismo
+// (pasa después de auditar cada factura), la lista de facturas se queda donde
+// iba. Antes volvía arriba, y en un oficio de 24 facturas había que bajar otra
+// vez a buscar la siguiente (prueba del 10-11-2026).
+var _oficioPintado = null;
 async function abrirOficio(id){
   OFICIO_ABIERTO = id;
+  var mio = pedirTurno('oficio');
   try{ var o=await api('/preauditoria/oficios/'+id);
+    if(!esMiTurno('oficio', mio)) return;
+    var lista=document.querySelector('#mo-cuerpo .tbl-scroll');
+    var iba=(_oficioPintado===id && lista && document.getElementById('m-oficio').classList.contains('on')) ? lista.scrollTop : 0;
     document.getElementById('mo-titulo').textContent='Oficio '+o.numero_radicado;
     var filas=(o.facturas||[]).map(function(f){
       return '<tr><td class="mono">'+esc(f.factura)+'</td><td>'+esc(f.envio||'—')+'</td><td>'+cop(f.valor)+'</td>'+
@@ -766,8 +824,11 @@ async function abrirOficio(id){
         (o.devueltas && !o.devueltas_sin_oficio?'<p class="leyenda">Las '+o.devueltas+' factura(s) devuelta(s) de este oficio <b>ya salieron</b> en un oficio de devolución. Una factura no se repite en dos oficios: la entidad recibiría el mismo cobro dos veces. Si necesita rehacerlo, elimine el oficio anterior desde la pestaña <b>Oficios de devolución</b>.</p>':'')+
         '</div>'
         : '<p class="leyenda">Aún no ha cargado envíos en este oficio.</p>');
+    _oficioPintado = id;
+    var nueva=document.querySelector('#mo-cuerpo .tbl-scroll');
+    if(nueva && iba) nueva.scrollTop = iba;
     abrirModal('m-oficio');
-  }catch(e){ alert(e.message); }
+  }catch(e){ if(esMiTurno('oficio', mio)) alert(e.message); }
 }
 async function previewEnvio(id){
   var env=document.getElementById('env-num').value.trim(), msg=document.getElementById('env-msg');
@@ -844,6 +905,7 @@ async function commitEnvio(id){
     (d.advertencias||[]).forEach(function(a){ h+='<div class="aviso aviso-warn">'+esc(a)+'</div>'; });
     msg.innerHTML=h;
     document.getElementById('env-num').value='';
+    refrescarArriba();
     await Promise.all([cargarOficios(), cargarConsolidado()]);
     // abrirOficio vuelve a pintar la ventana con un env-msg vacío: sin esto el
     // auditor nunca veía el resultado de la carga ni sus alertas (revisión
@@ -861,6 +923,7 @@ async function eliminarEnvio(oficioId, envio){
     var d=await api('/preauditoria/oficios/'+oficioId+'/envios/'+encodeURIComponent(envio),{method:'DELETE'});
     alert('Envío '+d.envio+' eliminado ('+d.facturas_borradas+' factura(s) borradas'+
       (d.subsanaciones_revertidas?', '+d.subsanaciones_revertidas+' subsanación(es) revertida(s)':'')+').');
+    refrescarArriba();
     await Promise.all([cargarOficios(), cargarConsolidado()]);
     abrirOficio(oficioId);
   }catch(e){ alert(e.message); }
@@ -873,6 +936,7 @@ async function quitarFactura(oficioId, facturaId, factura){
     // devuelta: el aviso dice el estado real que devuelve el servidor.
     var nota=!d.reingreso_revertido?'':(d.estado_en_palabras?' (volvió a quedar '+d.estado_en_palabras+', como estaba antes de este oficio)':' (volvió al estado que tenía antes de este oficio)');
     alert('Factura '+d.factura+' quitada del oficio'+nota+'.');
+    refrescarArriba();
     await Promise.all([cargarOficios(), cargarConsolidado()]);
     abrirOficio(oficioId);
   }catch(e){ alert(e.message); }
@@ -881,6 +945,7 @@ async function eliminarOficio(id, radicado){
   if(!confirm('¿Eliminar el oficio '+radicado+'? Se borran sus facturas pendientes y se liberan sus envíos. Esta acción no se puede deshacer.')) return;
   try{ var d=await api('/preauditoria/oficios/'+id, {method:'DELETE'});
     alert('Oficio '+d.radicado+' eliminado ('+d.facturas_borradas+' facturas, '+d.envios_liberados+' envíos liberados'+(d.subsanaciones_revertidas?', '+d.subsanaciones_revertidas+' subsanaciones revertidas':'')+').');
+    refrescarArriba();
     await Promise.all([cargarOficios(), cargarConsolidado()]);
   }catch(e){ alert(e.message); }
 }
@@ -892,7 +957,8 @@ async function eliminarSeleccionados(){
       headers:{'Content-Type':'application/json'}, body: JSON.stringify({ids:ids})});
     var msg='Eliminados: '+d.eliminados.length;
     if(d.rechazados.length) msg += '\nNo eliminados:\n'+d.rechazados.map(function(r){return ' - id '+r.id+': '+r.motivo;}).join('\n');
-    alert(msg); await Promise.all([cargarOficios(), cargarConsolidado()]);
+    alert(msg); refrescarArriba();
+    await Promise.all([cargarOficios(), cargarConsolidado()]);
   }catch(e){ alert(e.message); }
 }
 var _devOficioId = null;
@@ -915,7 +981,7 @@ async function confirmarGenerarDev(){
   try{ var d=await api('/preauditoria/oficios/'+_devOficioId+'/oficio-devolucion',
       {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({consecutivo:consec})});
     cerrarModal('m-gendev');
-    alert('Oficio generado: '+d.consecutivo+' ('+d.total_facturas+' facturas)');
+    alert('Oficio generado: '+d.consecutivo+' ('+(d.total_facturas==1?'1 factura':d.total_facturas+' facturas')+')');
     verPdf(d.pdf_url); cerrarModal('m-oficio');
     await Promise.all([cargarDevoluciones(), cargarOficios(), cargarConsolidado()]);
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
@@ -930,8 +996,10 @@ async function cargarConsolidado(page){
   if(v('fc-envio')) url+='&envio='+encodeURIComponent(v('fc-envio'));
   if(v('fc-aud')) url+='&auditor='+encodeURIComponent(v('fc-aud'));
   if(document.getElementById('fc-rein').checked) url+='&solo_reincidentes=true';
+  var mio = pedirTurno('consolidado');
   cargandoTabla('tb-consolidado', 11);
-  try{ var d=await api(url); var tb=document.getElementById('tb-consolidado');
+  try{ var d=await api(url); if(!esMiTurno('consolidado', mio)) return;
+    var tb=document.getElementById('tb-consolidado');
     if(!d.items.length){ tb.innerHTML='<tr><td colspan="11" style="text-align:center;color:var(--gris)">Sin facturas</td></tr>'; }
     else tb.innerHTML=d.items.map(function(f){
       return '<tr><td class="mono"><a href="javascript:verHist(\''+esc(f.factura)+'\')">'+esc(f.factura)+'</a></td>'+
@@ -944,10 +1012,10 @@ async function cargarConsolidado(page){
         '</div></td></tr>';
     }).join('');
     pager(document.getElementById('pg-consolidado'),d,'cargarConsolidado');
-  }catch(e){ errorTabla('tb-consolidado', 11, e); }
+  }catch(e){ if(esMiTurno('consolidado', mio)) errorTabla('tb-consolidado', 11, e); }
 }
-function exportarConsolidado(){ verPdf('/preauditoria/consolidado/export.xlsx', true); }
-function descargarInforme(){ verPdf('/preauditoria/estadisticas/informe.xlsx', true); }
+function exportarConsolidado(boton){ return descargarExcel(boton, '/preauditoria/consolidado/export.xlsx'); }
+function descargarInforme(boton){ return descargarExcel(boton, '/preauditoria/estadisticas/informe.xlsx'); }
 
 // Excepción al tope de 3 devoluciones (solo coordinación/admin). Sube el cupo
 // de ESA factura en uno, con motivo obligatorio que queda en el historial.
@@ -1022,7 +1090,7 @@ async function abrirAuditar(id){
         ((limite && ES_ADMIN)?'<button class="btn btn-borde" style="border-color:var(--rojo);color:var(--rojo)" title="Excepción: autorizar una devolución más allá del tope (queda en el historial)" onclick="autorizarDevolucionExtra('+f.id+')">➕ Autorizar devolución extra</button>':'')+
         // Revertir una auditoría YA DECIDIDA es solo de coordinación/admin:
         // cambia lo que ya se reportó. El backend lo exige igual (403).
-        '<button class="btn btn-borde" '+(puedeRevertir(f)?'':'disabled title="'+(f.oficio_devolucion_id?'Esta factura ya salió en un oficio de devolución entregado: solo coordinación o administración puede deshacerla':'La auditó '+esc(f.auditor||'otra persona')+': solo esa persona o coordinación puede deshacerla')+'"')+' onclick="auditar('+f.id+',\'PENDIENTE\')">Dejar pendiente</button></div>';
+        '<button class="btn btn-borde" '+(puedeRevertir(f)?'':'disabled title="'+(f.oficio_devolucion_id?'Ya salió en un oficio de devolución: para deshacerla, coordinación o administración elimina primero ese oficio en la pestaña Oficios de devolución':'La auditó '+esc(f.auditor||'otra persona')+': solo esa persona o coordinación puede deshacerla')+'"')+' onclick="auditar('+f.id+',\'PENDIENTE\')">Dejar pendiente</button></div>';
     cargarAtencion(f.id);
   }catch(e){ document.getElementById('ma-cuerpo').innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
@@ -1100,6 +1168,7 @@ async function auditar(id,resultado){
   // El único recuadro viaja como observación Y como motivo: al radicar queda
   // de observación; al devolver es además el texto que imprime el oficio.
   var texto = ((document.getElementById('au-obs')||{}).value || '').trim() || null;
+  var guardo = false;
   try{
     await api('/preauditoria/facturas/'+id+'/auditar',{method:'PATCH',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
@@ -1107,21 +1176,27 @@ async function auditar(id,resultado){
         motivo_devolucion: texto,
         observaciones: texto
       })});
+    guardo = true;
     if(msg) msg.innerHTML = '<div class="aviso aviso-ok">Guardado.</div>';
     cerrarModal('m-auditar');
-    var tareas = [cargarConsolidado(), cargarOficios()];
-    // Si se auditó desde la ventana del oficio, esa ventana también se
-    // refresca: así se ven al instante los contadores (Pend/OK/Dev) y se
-    // habilita el botón del oficio de devolución cuando ya hay devueltas.
-    if(document.getElementById('m-oficio').classList.contains('on') && OFICIO_ABIERTO){
-      tareas.push(abrirOficio(OFICIO_ABIERTO));
-    }
-    await Promise.all(tareas);
   }catch(e){
     if(msg) msg.innerHTML = '<div class="aviso aviso-err">'+esc(e.message)+'</div>';
     else alert(e.message);
     botones.forEach(function(b){ b.disabled = b.dataset.bloqueado === '1'; });
   }finally{ _auditando = false; }
+  if(!guardo) return;
+  // Lo guardado ya quedó guardado: las listas se ponen al día por su cuenta,
+  // sin hacer esperar. Antes el candado de arriba (`_auditando`) seguía
+  // puesto hasta que llegaban todas, y con muchos oficios —la lista tardaba
+  // 1,7 s— el clic en la factura siguiente se perdía sin ningún aviso
+  // (prueba del 10-11-2026).
+  cargarConsolidado(); cargarOficios(); refrescarArriba();
+  // Si se auditó desde la ventana del oficio, esa ventana también se
+  // refresca: así se ven al instante los contadores (Pend/OK/Dev) y se
+  // habilita el botón del oficio de devolución cuando ya hay devueltas.
+  if(document.getElementById('m-oficio').classList.contains('on') && OFICIO_ABIERTO){
+    abrirOficio(OFICIO_ABIERTO);
+  }
 }
 async function verHist(numero){
   try{ var d=await api('/preauditoria/facturas/'+encodeURIComponent(numero)+'/historial');
@@ -1227,14 +1302,42 @@ function motivoDescarga(codigo, detalle){
   if(codigo>=500) return 'El motor falló armando el documento (error '+codigo+'). Mande esta pantalla al chat.';
   return 'No se pudo descargar (error '+codigo+').';
 }
+// Con qué nombre se guarda lo que se descarga: el que pide quien llama; si
+// no, el que manda el motor; y si tampoco, uno fijo. Antes la pantalla no
+// miraba el del motor, y el consolidado y el informe de gestión bajaban los
+// dos como «CONSOLIDADO_PRE_AUDITORIA.xlsx» (prueba del 10-11-2026).
+function nombreDeLaDescarga(cabecera, nombre){
+  if(nombre) return nombre;
+  var m=/filename\*=(?:UTF-8'')?([^;]+)/i.exec(cabecera||'') || /filename="?([^";]+)"?/i.exec(cabecera||'');
+  if(m){
+    var crudo=m[1].trim().replace(/^"|"$/g,'');
+    try{ return decodeURIComponent(crudo) || 'CONSOLIDADO_PRE_AUDITORIA.xlsx'; }catch(e){ return crudo; }
+  }
+  return 'CONSOLIDADO_PRE_AUDITORIA.xlsx';
+}
 async function verPdf(url,descargar,nombre){
   try{ var r=await fetch(url,{headers:authH()});
     if(!r.ok){ var det=''; try{ det=(await r.json()).detail||''; }catch(e2){} throw new Error(motivoDescarga(r.status, det)); }
     var b=await r.blob();
     var u=URL.createObjectURL(b);
-    if(descargar){ var a=document.createElement('a'); a.href=u; a.download=nombre||'CONSOLIDADO_PRE_AUDITORIA.xlsx'; a.click(); }
+    if(descargar){ var a=document.createElement('a'); a.href=u; a.download=nombreDeLaDescarga(r.headers.get('Content-Disposition'), nombre); a.click(); }
     else window.open(u,'_blank');
   }catch(e){ alert(e.message); }
+}
+// Armar un Excel tarda: con el consolidado completo, cerca de medio minuto.
+// Mientras tanto el botón lo dice y no deja oprimir otra vez. Antes quedaba
+// igual, y cada clic de más ponía al motor a armar otro Excel (10-11-2026).
+var _armando = {};
+async function descargarExcel(boton, url){
+  if(_armando[url]) return;
+  _armando[url] = true;
+  var como = boton ? boton.innerHTML : '';
+  if(boton){ boton.disabled = true; boton.innerHTML = '⏳ Armando el Excel… puede tardar'; }
+  try{ await verPdf(url, true); }
+  finally{
+    _armando[url] = false;
+    if(boton){ boton.disabled = false; boton.innerHTML = como; }
+  }
 }
 function descargarAdres(id, radicado){
   var nombre='ADRES_'+String(radicado||id).replace(/[^A-Za-z0-9_-]+/g,'_')+'.xlsx';
@@ -1371,11 +1474,13 @@ async function cargarResumenArriba(){
     return '<div class="pa-t '+clase+'" title="'+esc(fuente||'')+'"><span class="et">'+et+'</span><span class="v">'+v+'</span>'+
       (pl?'<span class="pl">'+pl+'</span>':'')+(nota?'<small>'+nota+'</small>':'')+'</div>';
   }
+  var mio = pedirTurno('arriba');
   var r = await Promise.all([
     api('/preauditoria/estadisticas').catch(function(e){ return {_error:e}; }),
     api('/preauditoria/fuentes/pendientes-facturacion?page=1&per_page=1').catch(function(e){ return {_error:e}; }),
     api('/pre-auditoria/resumen').catch(function(e){ return {_error:e}; })
   ]);
+  if(!esMiTurno('arriba', mio)) return;
   var e=r[0], p=r[1], rips=r[2];
   if(e._error){ caja.innerHTML='<div class="aviso aviso-err">No se pudieron leer las cifras: '+esc(e._error.message)+'</div>'; return; }
   var auditadas=(e.radicar||0)+(e.devueltas||0);
@@ -1384,8 +1489,8 @@ async function cargarResumenArriba(){
     t('pa-ambar', 'PENDIENTES DE AUDITAR', esc(e.pendientes), '', e.pendientes?'Esperan a su auditor':'Nada pendiente', 'GET /preauditoria/estadisticas')+
     t('pa-verde', 'LISTAS PARA RADICAR', esc(e.radicar), '', 'Auditadas sin observaciones', 'GET /preauditoria/estadisticas')+
     t('pa-rojo', 'DEVUELTAS', esc(e.devueltas), '', Math.round((e.tasa_devolucion||0)*100)+' % de las '+auditadas+' auditadas', 'GET /preauditoria/estadisticas · devueltas sobre auditadas')+
-    (p._error ? t('pa-gris','SIN RADICAR POR FACTURACIÓN','—','',esc(p._error.message),'')
-      : t(p.vencidas?'pa-rojo':'pa-gris', 'SIN RADICAR POR FACTURACIÓN', esc(p.total), p.vencidas?cop(p.valor_vencido):'',
+    (p._error ? t('pa-gris','SIN ENVIAR POR FACTURACIÓN','—','',esc(p._error.message),'')
+      : t(p.vencidas?'pa-rojo':'pa-gris', 'SIN ENVIAR POR FACTURACIÓN', esc(p.total), p.vencidas?cop(p.valor_vencido):'',
           p.vencidas ? p.vencidas+' pasan de 12 días hábiles' : 'Ninguna pasa de 12 días hábiles', 'GET /preauditoria/fuentes/pendientes-facturacion · alerta de 12 días hábiles'))+
     '</div>';
   var s=e.semaforo_oficios||{};
@@ -1396,7 +1501,9 @@ async function cargarResumenArriba(){
   if(!rips._error){
     var pe=rips.por_estado||{};
     html+='<span style="margin-left:auto">RIPS (últimos '+esc(rips.dias)+' días): <b>'+esc(rips.evaluaciones||0)+'</b> evaluadas · <b>'+esc(pe.APROBADO||0)+'</b> aprobadas · <b>'+
-      esc(pe.ADVERTENCIA||0)+'</b> con advertencia · <b>'+esc(pe.BLOQUEO||0)+'</b> bloqueadas · riesgo sin resolver <b>'+cop(rips.riesgo_sin_resolver)+'</b></span>'+
+      esc(pe.ADVERTENCIA||0)+'</b> con advertencia · <b>'+esc(pe.BLOQUEO||0)+'</b> bloqueadas · riesgo sin resolver <b>'+cop(rips.riesgo_sin_resolver)+'</b>'+
+      // 11-11-2026: lo revisado a mano en Validadores no entra en esas cifras.
+      ((rips.a_mano&&rips.a_mano.evaluaciones) ? ' · aparte, <b>'+esc(rips.a_mano.evaluaciones)+'</b> a mano' : '')+'</span>'+
       '<a href="/#/pre-auditoria">Ver en el motor ↗</a>';
   }
   caja.innerHTML=html+'</div>';

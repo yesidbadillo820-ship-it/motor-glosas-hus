@@ -218,7 +218,9 @@ def _oficio_dict(db: Session, o: OficioRecepcionRecord, con_facturas: bool = Fal
     # aquí y reingresadas en otro oficio): antes esos quedaban en rojo para
     # siempre, como si nadie los hubiera auditado. La consulta extra solo
     # ocurre en los oficios vacíos.
-    completado = pendientes == 0 and (bool(facturas) or svc.tuvo_facturas(db, o.id))
+    completado = svc.oficio_completado(
+        len(facturas), pendientes, tuvo=(not facturas) and svc.tuvo_facturas(db, o.id)
+    )
     envios = (
         db.query(EnvioCargadoRecord)
         .filter(EnvioCargadoRecord.oficio_id == o.id)
@@ -344,7 +346,7 @@ async def subir_dgreport(
     try:
         parsed = svc.parsear_excel_dgreport(contenido)
     except Exception:
-        raise HTTPException(400, "No se pudo leer el Excel de DGReport.")
+        raise HTTPException(400, "No se pudo leer el Excel del Formato Facturación Electrónica.")
     facturas = parsed["facturas"]
     if not facturas:
         raise HTTPException(422, "; ".join(parsed["advertencias"]) or "Sin facturas válidas.")
@@ -377,6 +379,15 @@ def resumen_fuentes(
     n_dg = db.query(sa_func.count(DgReportRecord.id)).scalar() or 0
     rad = _ultimo_cargue(db, RadicacionCuentaRecord)
     dgr = _ultimo_cargue(db, DgReportRecord)
+    # Solo para coordinación y administración: las facturas que figuran «con
+    # factura electrónica» sin CUFE y sin fecha de correo, que es lo que deja
+    # un archivo equivocado subido en la caja 2. Es un recorrido de la fuente
+    # completa, así que no se le hace a quien no va a ver el aviso.
+    sin_soporte = (
+        svc.fe_sin_soporte(db)
+        if _es_admin_o_coordinador(current_user)
+        else {"total": 0, "archivos": []}
+    )
     return {
         "radicacion_facturas": n_rad,
         "radicacion_envios": n_envios,
@@ -388,6 +399,10 @@ def resumen_fuentes(
         "radicacion_ultimo_cargue": rad[1],
         "dgreport_ultimo_archivo": dgr[0],
         "dgreport_ultimo_cargue": dgr[1],
+        "dgreport_sin_soporte": sin_soporte["total"],
+        "dgreport_sin_soporte_archivos": [
+            {**a, "cuando": _fecha_iso(a["cuando"])} for a in sin_soporte["archivos"]
+        ],
     }
 
 
@@ -488,10 +503,24 @@ def crear_oficio(
         .first()
     )
     if existe:
-        raise HTTPException(409, f"El oficio {radicado} ya está registrado (id {existe.id})")
+        raise HTTPException(
+            409,
+            f"El oficio {radicado} ya está registrado: búsquelo en la lista de abajo para abrirlo.",
+        )
+    recibido = _parsear_fecha_local(body.fecha_recibido)
+    # Un año o un mes mal digitado dejaba el oficio «VERDE · 93d» y, como la
+    # fecha no se puede corregir después, tocaba eliminarlo y registrarlo otra
+    # vez (prueba del 10-11-2026). Hoy mismo a cualquier hora sí vale.
+    dia = recibido.astimezone(TZ_BOGOTA).date()
+    if dia > datetime.now(TZ_BOGOTA).date():
+        raise HTTPException(
+            400,
+            f"La fecha de recibido ({dia.strftime('%d/%m/%Y')}) es futura: revise el día, "
+            "el mes y el año.",
+        )
     o = OficioRecepcionRecord(
         numero_radicado=radicado,
-        fecha_recibido=_parsear_fecha_local(body.fecha_recibido),
+        fecha_recibido=recibido,
         observaciones=(body.observaciones or "").strip() or None,
         creado_por=_nombre_auditor(current_user),
     )
@@ -510,17 +539,35 @@ def listar_oficios(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
+    """La lista de oficios, de a una página.
+
+    10-11-2026, prueba con volumen: para mostrar 20 oficios se armaba la ficha
+    de TODOS, cuatro consultas por cada uno. Con 1.500 oficios eran 1,7 s por
+    pedido, y la pantalla lo repite después de cada factura auditada. Ahora la
+    ficha se arma solo para los de la página. El semáforo no está guardado, se
+    calcula: para filtrar por él se calcula el de todos en tres consultas
+    (`semaforos_de_oficios`), con la misma regla de la ficha.
+    """
     consulta = db.query(OficioRecepcionRecord)
     if q:
         consulta = consulta.filter(OficioRecepcionRecord.numero_radicado.ilike(f"%{q.strip()}%"))
-    oficios = consulta.order_by(OficioRecepcionRecord.fecha_recibido.desc()).all()
-    items = [_oficio_dict(db, o) for o in oficios]
-    if estado:
-        items = [i for i in items if i["semaforo"]["estado"] == estado.strip().upper()]
-    total = len(items)
+    # El más reciente primero; con la misma fecha, el último que se registró.
+    consulta = consulta.order_by(
+        OficioRecepcionRecord.fecha_recibido.desc(), OficioRecepcionRecord.id.desc()
+    )
     inicio = (page - 1) * per_page
+    if estado:
+        buscado = estado.strip().upper()
+        todos = consulta.all()
+        semaforos = svc.semaforos_de_oficios(db, todos)
+        del_estado = [o for o in todos if semaforos[o.id]["estado"] == buscado]
+        total = len(del_estado)
+        pagina = del_estado[inicio : inicio + per_page]
+    else:
+        total = consulta.count()
+        pagina = consulta.offset(inicio).limit(per_page).all()
     return {
-        "items": items[inicio : inicio + per_page],
+        "items": [_oficio_dict(db, o) for o in pagina],
         "total": total,
         "page": page,
         "per_page": per_page,
@@ -1678,54 +1725,58 @@ def estadisticas(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    facturas = db.query(FacturaPreauditoriaRecord).all()
-    total = len(facturas)
-    radicar = sum(1 for f in facturas if f.resultado_actual == svc.RESULTADO_RADICAR)
-    devueltas = sum(1 for f in facturas if f.resultado_actual == svc.RESULTADO_DEVUELTA)
-    pendientes = total - radicar - devueltas
-    auditadas = radicar + devueltas
-    subsanadas = sum(1 for f in facturas if f.estado == svc.ESTADO_SUBSANADA)
-    nuevamente = sum(1 for f in facturas if f.estado == svc.ESTADO_NUEV_DEVUELTA)
+    """Las cifras de la pestaña Estadísticas y de las tarjetas de arriba.
 
-    # valores desde la fuente: un JOIN (evita IN masivo con miles de binds).
-    valores = {
-        fac: (val or 0)
-        for fac, val in db.query(
-            FacturaPreauditoriaRecord.factura, RadicacionCuentaRecord.valor
-        ).outerjoin(
+    Desde el 10-11-2026 las tarjetas la piden después de cada cosa que las
+    cambia (auditar, cargar un envío…), así que tiene que ser liviana: una
+    sola consulta trae de cada factura lo que se cuenta —sin armar el objeto
+    completo, que con 36.000 facturas costaba un segundo— y el semáforo de los
+    oficios sale de `semaforos_de_oficios`, con la regla de la ficha.
+    """
+    filas = (
+        db.query(
+            FacturaPreauditoriaRecord.factura,
+            FacturaPreauditoriaRecord.resultado_actual,
+            FacturaPreauditoriaRecord.estado,
+            FacturaPreauditoriaRecord.auditor,
+            FacturaPreauditoriaRecord.num_devoluciones,
+            RadicacionCuentaRecord.valor,
+            RadicacionCuentaRecord.entidad,
+        )
+        .outerjoin(
             RadicacionCuentaRecord,
             RadicacionCuentaRecord.factura == FacturaPreauditoriaRecord.factura,
         )
-    }
-
+        .order_by(FacturaPreauditoriaRecord.id)
+        .all()
+    )
+    total = len(filas)
+    radicar = devueltas = subsanadas = nuevamente = 0
+    valor_total = 0.0
     por_auditor: dict[str, dict] = {}
-    for f in facturas:
-        if not f.auditor:
-            continue
-        a = por_auditor.setdefault(
-            f.auditor,
-            {"auditor": f.auditor, "auditadas": 0, "radicar": 0, "devueltas": 0, "valor": 0.0},
-        )
-        a["auditadas"] += 1
-        a["valor"] += valores.get(f.factura, 0)
-        if f.resultado_actual == svc.RESULTADO_RADICAR:
-            a["radicar"] += 1
-        elif f.resultado_actual == svc.RESULTADO_DEVUELTA:
-            a["devueltas"] += 1
-
-    # Por entidad (top 10 por nº de facturas), con desglose de resultado.
     entidades: dict[str, dict] = {}
-    ent_por_factura = {
-        fac: (ent or "SIN ENTIDAD")
-        for fac, ent in db.query(
-            FacturaPreauditoriaRecord.factura, RadicacionCuentaRecord.entidad
-        ).outerjoin(
-            RadicacionCuentaRecord,
-            RadicacionCuentaRecord.factura == FacturaPreauditoriaRecord.factura,
-        )
-    }
-    for f in facturas:
-        ent = ent_por_factura.get(f.factura, "SIN ENTIDAD")
+    con_devoluciones: list[dict] = []
+    en_limite: list[dict] = []
+    for factura, resultado, estado, auditor, num_devoluciones, valor, entidad in filas:
+        valor = valor or 0
+        valor_total += valor
+        es_radicar = resultado == svc.RESULTADO_RADICAR
+        es_devuelta = resultado == svc.RESULTADO_DEVUELTA
+        radicar += es_radicar
+        devueltas += es_devuelta
+        subsanadas += estado == svc.ESTADO_SUBSANADA
+        nuevamente += estado == svc.ESTADO_NUEV_DEVUELTA
+        if auditor:
+            a = por_auditor.setdefault(
+                auditor,
+                {"auditor": auditor, "auditadas": 0, "radicar": 0, "devueltas": 0, "valor": 0.0},
+            )
+            a["auditadas"] += 1
+            a["valor"] += valor
+            a["radicar"] += es_radicar
+            a["devueltas"] += es_devuelta
+        # Por entidad (top 10 por nº de facturas), con desglose de resultado.
+        ent = entidad or "SIN ENTIDAD"
         e = entidades.setdefault(
             ent,
             {
@@ -1738,51 +1789,29 @@ def estadisticas(
             },
         )
         e["facturas"] += 1
-        e["valor"] += valores.get(f.factura, 0)
-        if f.resultado_actual == svc.RESULTADO_RADICAR:
+        e["valor"] += valor
+        if es_radicar:
             e["radicar"] += 1
-        elif f.resultado_actual == svc.RESULTADO_DEVUELTA:
+        elif es_devuelta:
             e["devueltas"] += 1
         else:
             e["pendientes"] += 1
+        veces = num_devoluciones or 0
+        if veces >= 2:
+            con_devoluciones.append({"factura": factura, "veces_devuelta": veces})
+        if veces >= svc.MAX_DEVOLUCIONES:
+            en_limite.append({"factura": factura, "veces_devuelta": veces})
+    pendientes = total - radicar - devueltas
+    auditadas = radicar + devueltas
     por_entidad = sorted(entidades.values(), key=lambda e: e["facturas"], reverse=True)[:10]
+    reincidentes = sorted(con_devoluciones, key=lambda r: r["veces_devuelta"], reverse=True)
 
-    reincidentes = sorted(
-        (
-            {"factura": f.factura, "veces_devuelta": f.num_devoluciones}
-            for f in facturas
-            if f.num_devoluciones >= 2
-        ),
-        key=lambda r: r["veces_devuelta"],
-        reverse=True,
-    )
-    en_limite = [
-        {"factura": f.factura, "veces_devuelta": f.num_devoluciones}
-        for f in facturas
-        if f.num_devoluciones >= svc.MAX_DEVOLUCIONES
-    ]
-
-    # Conteos por oficio en UNA query agrupada (evita N+1 por oficio).
+    # El semáforo de los oficios, con la misma regla de la pestaña «Oficios y
+    # envíos»: antes aquí el oficio que se quedó sin facturas contaba por su
+    # fecha, y el mismo oficio salía COMPLETADO allá y VENCIDO acá.
     oficios = db.query(OficioRecepcionRecord).all()
-    totales = dict(
-        db.query(
-            FacturaPreauditoriaRecord.oficio_actual_id,
-            sa_func.count(FacturaPreauditoriaRecord.id),
-        ).group_by(FacturaPreauditoriaRecord.oficio_actual_id)
-    )
-    pend = dict(
-        db.query(
-            FacturaPreauditoriaRecord.oficio_actual_id,
-            sa_func.count(FacturaPreauditoriaRecord.id),
-        )
-        .filter(FacturaPreauditoriaRecord.resultado_actual == svc.RESULTADO_PENDIENTE)
-        .group_by(FacturaPreauditoriaRecord.oficio_actual_id)
-    )
     conteo_semaforo = {"VERDE": 0, "AMARILLO": 0, "ROJO": 0, "VENCIDO": 0, "COMPLETADO": 0}
-    for o in oficios:
-        n_tot = totales.get(o.id, 0)
-        completado = n_tot > 0 and pend.get(o.id, 0) == 0
-        s = svc.calcular_semaforo(o.fecha_recibido, completado=completado)
+    for s in svc.semaforos_de_oficios(db, oficios).values():
         conteo_semaforo[s["estado"]] = conteo_semaforo.get(s["estado"], 0) + 1
 
     return {
@@ -1794,7 +1823,7 @@ def estadisticas(
         "subsanadas": subsanadas,
         "nuevamente_devueltas": nuevamente,
         "tasa_devolucion": round(devueltas / auditadas, 4) if auditadas else 0,
-        "valor_total": sum(valores.values()),
+        "valor_total": valor_total,
         "por_auditor": sorted(por_auditor.values(), key=lambda a: a["auditadas"], reverse=True),
         "por_entidad": por_entidad,
         "reincidentes": reincidentes[:50],

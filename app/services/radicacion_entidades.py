@@ -309,31 +309,46 @@ TOPE_DEL_LOTE = 500
 
 
 def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
-    """Las glosas abiertas de una entidad, la que vence primero arriba."""
+    """Las glosas abiertas de una entidad, la que vence primero arriba.
+
+    `glosas` trae las primeras TOPE_DEL_LOTE, para la tabla. `listas` trae TODAS
+    las calificadas LISTO que no están en el libro, aunque pasen del tope: de ahí
+    salen el paquete de PDF y «Mandar al libro». 10-11-2026: con más de 500
+    glosas abiertas, lo LISTO de más abajo se quedaba por fuera (en la copia de
+    prueba, 18 en el resumen y 10 en el paquete).
+    """
+    from app.services import veredicto_guardado
     from app.services.bandeja_glosas import _de_la_entidad
 
     q, _ = _abiertas(db, usuario, alcance)
-    glosas = (
+    por_vencimiento = (
+        GlosaRecord.fecha_vencimiento.is_(None),
+        GlosaRecord.fecha_vencimiento,
+    )
+    glosas = _de_la_entidad(q, entidad).order_by(*por_vencimiento).limit(TOPE_DEL_LOTE).all()
+    calificadas = (
         _de_la_entidad(q, entidad)
-        .order_by(GlosaRecord.fecha_vencimiento.is_(None), GlosaRecord.fecha_vencimiento)
-        .limit(TOPE_DEL_LOTE)
+        .filter(GlosaRecord.veredicto_radicar == veredicto_guardado.LISTO)
+        .order_by(*por_vencimiento)
         .all()
     )
-    libro = _libro(db, [g.id for g in glosas])
+    libro = _libro(db, sorted({g.id for g in glosas} | {g.id for g in calificadas}))
+
+    def _fila(g) -> dict[str, Any]:
+        return {
+            "id": g.id,
+            "factura": g.factura,
+            "codigo": g.codigo_glosa,
+            "valor": float(g.valor_objetado or 0),
+            "vence": _iso(g.fecha_vencimiento),
+            "veredicto": g.veredicto_radicar,
+            "en_el_libro": libro.get(g.id),
+        }
+
     return {
         "entidad": entidad,
         "canal": canal_de(entidad),
         "tope": TOPE_DEL_LOTE,
-        "glosas": [
-            {
-                "id": g.id,
-                "factura": g.factura,
-                "codigo": g.codigo_glosa,
-                "valor": float(g.valor_objetado or 0),
-                "vence": _iso(g.fecha_vencimiento),
-                "veredicto": g.veredicto_radicar,
-                "en_el_libro": libro.get(g.id),
-            }
-            for g in glosas
-        ],
+        "glosas": [_fila(g) for g in glosas],
+        "listas": [_fila(g) for g in calificadas if not libro.get(g.id)],
     }

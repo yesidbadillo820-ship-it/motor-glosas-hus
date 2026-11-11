@@ -15,6 +15,7 @@ from app.auth import create_access_token, get_password_hash
 from app.database import SessionLocal, engine
 from app.main import app
 from app.models.db import Base, UsoPantallaRecord, UsuarioRecord
+from app.services import uso_pantallas
 
 CORREOS = {
     "AUDITOR": "uso.gestor@ejemplo.test",
@@ -24,9 +25,13 @@ CORREOS = {
 
 
 @pytest.fixture
-def cliente():
+def cliente(monkeypatch):
+    # La tanda se escribe por minuto (10-11-2026): aquí, solo cuando la prueba
+    # lo pide, para que no dependa del reloj.
+    monkeypatch.setattr(uso_pantallas, "VOLCAR_CADA_SEGUNDOS", 10**9)
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
+    uso_pantallas.volcar(db)  # lo que haya quedado en memoria de otra prueba
     db.query(UsoPantallaRecord).delete()
     for rol, correo in CORREOS.items():
         db.query(UsuarioRecord).filter(UsuarioRecord.email == correo).delete()
@@ -45,6 +50,7 @@ def cliente():
     with TestClient(app) as c:
         yield c
     db = SessionLocal()
+    uso_pantallas.volcar(db)
     db.query(UsoPantallaRecord).delete()
     db.query(UsuarioRecord).filter(UsuarioRecord.email.in_(list(CORREOS.values()))).delete(
         synchronize_session=False
@@ -67,8 +73,26 @@ def test_el_gestor_anota_y_queda_su_rol_no_su_nombre(cliente):
     assert r.status_code == 204
     db = SessionLocal()
     try:
+        # 10-11-2026: se suma en memoria; la base se escribe por tandas.
+        assert db.query(UsoPantallaRecord).count() == 0
+        assert uso_pantallas.volcar(db) == 1
         f = db.query(UsoPantallaRecord).one()
         assert (f.pantalla, f.rol, f.veces) == ("mis-glosas", "AUDITOR", 1)
+    finally:
+        db.close()
+
+
+def test_muchas_aperturas_se_escriben_solas_despues_de_contestar(cliente, monkeypatch):
+    """Al juntar `VOLCAR_DESDE` aperturas, la tanda se escribe sola, después de
+    contestar la petición: la página nunca espera a la base."""
+    monkeypatch.setattr(uso_pantallas, "VOLCAR_DESDE", 3)
+    for _ in range(3):
+        r = cliente.post("/uso/pantalla", json={"pantalla": "bandeja"}, headers=_con("AUDITOR"))
+        assert r.status_code == 204
+    db = SessionLocal()
+    try:
+        f = db.query(UsoPantallaRecord).one()
+        assert (f.pantalla, f.rol, f.veces) == ("bandeja", "AUDITOR", 3)
     finally:
         db.close()
 

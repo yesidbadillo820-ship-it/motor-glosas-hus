@@ -206,8 +206,19 @@ class _SinExpediente:
         return {}
 
 
-def _motor(monkeypatch, glosa: str, respuestas: list[str], valor_aceptado: str = "0"):
-    """El motor completo; la IA, falsa. Devuelve (resultado, [(system, user)])."""
+def _motor(
+    monkeypatch,
+    glosa: str,
+    respuestas: list[str],
+    valor_aceptado: str = "0",
+    eps: str = "NUEVA EPS",
+    **campos,
+):
+    """El motor completo; la IA, falsa. Devuelve (resultado, [(system, user)]).
+
+    `eps` y `campos` (los demás datos del formulario, como `fecha_radicacion`) son
+    del 10-11-2026, para las pruebas de punta a punta de la batería masiva.
+    """
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
     import app.services.glosa_service as gs
@@ -240,11 +251,12 @@ def _motor(monkeypatch, glosa: str, respuestas: list[str], valor_aceptado: str =
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
     monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
     data = GlosaInput(
-        eps="NUEVA EPS",
+        eps=eps,
         etapa="RESPUESTA A GLOSA",
         tabla_excel=glosa,
         valor_aceptado=valor_aceptado,
         numero_factura="HUS0000999918",
+        **campos,
     )
     r = asyncio.run(gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={}))
     return r, recibido

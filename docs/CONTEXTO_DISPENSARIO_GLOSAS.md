@@ -108,7 +108,11 @@ Bot Playwright que recorre las objeciones una por una en el portal SIMED:
        sanitizado **y lee lo que quedó**: si el portal lo cortó, no confirma
        (TEXTO_CORTADO). Un texto de más de 4.000 caracteres tampoco se
        escribe.
-     - Tab "Soportes": sube el PDF de soporte + archivos del share.
+     - Tab "Soportes": sube el PDF de soporte + archivos del share. El
+       botón «Iniciar subida» se busca por su letrero y, si no lo tiene, por
+       su title y por la clase `start`. El 09-11-2026 el SIMED lo mostró sin
+       letrero (un cuadrito azul), y el 19-10 el robot había avisado «Sin
+       botón 'Iniciar subida' visible». El log dice con cuál lo encontró.
      - Click "Confirmar" del modal. Si la objeción acepta valor, compara el
        "Vl Aceptado" de la grilla con el Excel.
    - Click "Confirmar" del form principal.

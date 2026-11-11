@@ -962,7 +962,12 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
 # «Valor objetado», y sin ese límite salía escrita como nombre del servicio.
 _RENGLON_DEL_CONCEPTO = re.compile(
     r"\bCUPS\s*:?\s*(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})\s+[-–—]\s+"
-    r"(?P<descripcion>(?:(?!\s[-–—]\s)[^\n]){3,200}?)\s+[-–—]\s+VALOR\s+OBJETADO\b",
+    # 11-11-2026 (batería masiva): también «… - Valor facturado: $ X - Valor
+    # objetado: $ Y», que es como lo escribe quien pega los dos valores (450 de los
+    # 500 casos de la batería 4, B17 de la 1). Sin leerlo, el motor no sabía cuál
+    # era el servicio del renglón y tomaba su CUPS por «el alternativo que propone
+    # la EPS» (`analizador_motivo_eps`).
+    r"(?P<descripcion>(?:(?!\s[-–—]\s)[^\n]){3,200}?)\s+[-–—]\s+VALOR\s+(?:OBJETADO|FACTURADO)\b",
     re.IGNORECASE,
 )
 

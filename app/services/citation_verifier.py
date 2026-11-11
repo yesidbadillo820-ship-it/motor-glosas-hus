@@ -2464,6 +2464,38 @@ _FORMA_CUM = re.compile(r"^\d{4,9}-\d{1,3}$")
 _FORMA_CUPS = re.compile(r"^[0-9A-Z]{6}(?:[A-Z]\d{0,2}|-\d{2})?$", re.IGNORECASE)
 
 
+# Los números que una glosa trae con su nombre y que la IA a veces llama «CUPS».
+_NUMERO_CON_NOMBRE = (
+    ("la", r"RESOLUCI[ÓO]N", "Resolución"),
+    ("el", r"DECRETO", "Decreto"),
+    ("la", r"LEY", "Ley"),
+    ("la", r"CIRCULAR", "Circular"),
+    ("el", r"ACUERDO", "Acuerdo"),
+    ("la", r"AUTORIZACI[ÓO]N", "autorización"),
+    ("la", r"FACTURA", "factura"),
+    ("el", r"CONTRATO", "contrato"),
+    ("el", r"RADICADO", "radicado"),
+    ("la", r"ORDEN", "orden"),
+)
+
+
+def _lo_que_es_en_la_glosa(numero: str, glosa: Optional[str]) -> str:
+    """«la Resolución 2641 de 2024», «la autorización 15695699»: cómo llama la glosa
+    a ese número, o "" si no lo trae con un nombre conocido. No adivina."""
+    if not numero or not glosa:
+        return ""
+    for articulo, patron, nombre in _NUMERO_CON_NOMBRE:
+        m = re.search(
+            rf"\b{patron}\s+(?:N(?:[°ºO]|RO|[UÚ]M(?:ERO)?)?\.?\s*)?{re.escape(numero)}\b"
+            r"(?:\s+DE(?:L)?\s+((?:19|20)\d{2}))?",
+            glosa,
+            re.IGNORECASE,
+        )
+        if m:
+            return f"{articulo} {nombre} {numero}" + (f" de {m.group(1)}" if m.group(1) else "")
+    return ""
+
+
 def _verificar_cups(texto: str, issues: list[dict], evidencia: Optional[str] = None) -> None:
     """Marca los CUPS que el dictamen cita y no existen en el catálogo.
 
@@ -2514,7 +2546,42 @@ def _verificar_cups(texto: str, issues: list[dict], evidencia: Optional[str] = N
         elif _FORMA_CUM.match(cups):
             etiqueta = "CUM (medicamento)"
         elif not _FORMA_CUPS.match(cups):
-            etiqueta = "codigo de otro sistema"
+            # 11-11-2026 (batería masiva; nueve escritos de la tanda 1 y dos de la
+            # 2). La etiqueta era «codigo de otro sistema» y el segundo intento le
+            # mandaba a la IA escribirla. Salió «PROCEDIMIENTO FACTURADO CON CÓDIGO
+            # DE OTRO SISTEMA 2641» (M134: el 2641 es la Resolución 2641 de 2024
+            # que nombra la glosa) y «LA AUTORIZACIÓN N.º 15695699… ESE CÓDIGO DE
+            # OTRO SISTEMA» (M193). El motor no sabe de qué sistema es: ya no
+            # inventa un nombre. Si la glosa dice qué es ese número, lo dice; si
+            # no, manda quitarle la palabra CUPS.
+            lo_que_es = _lo_que_es_en_la_glosa(cups, evidencia)
+            issues.append(
+                {
+                    "tipo": "CODIGO_NO_ES_CUPS",
+                    "severidad": "ALTA",
+                    "cita": f"CUPS {cups}",
+                    "detalle": (
+                        f"El dictamen llama CUPS al número {cups}, que no es un CUPS"
+                        + (
+                            f": en la glosa es {lo_que_es}"
+                            if lo_que_es
+                            else " (un CUPS tiene seis caracteres)"
+                        )
+                        + ". La EPS cruza los CUPS contra su sistema, no lo encuentra y "
+                        "ratifica la glosa completa."
+                    ),
+                    "sugerencia": (
+                        "Quite la palabra CUPS de ese número"
+                        + (
+                            f" y llámelo por lo que es: {lo_que_es}."
+                            if lo_que_es
+                            else ". Si no sabe qué es, no lo escriba: no le ponga un nombre "
+                            "que la glosa no trae."
+                        )
+                    ),
+                }
+            )
+            continue
         if etiqueta:
             issues.append(
                 {

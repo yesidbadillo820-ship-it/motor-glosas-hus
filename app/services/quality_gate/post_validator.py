@@ -60,7 +60,8 @@ _PAT_CONTRATO_EN_DICTAMEN = re.compile(
 # [VALOR REAL] ... LA GLOSA [CODIGO]". El patrón exige MAYÚSCULAS sostenidas
 # dentro de los corchetes para NO confundir con corchetes legítimos tipo
 # "[sic]" ni con anotaciones del sistema que llevan puntuación interna.
-_PAT_PLACEHOLDER_CRUDO = re.compile(r"\[[A-ZÁÉÍÓÚÑ_ ]{3,}\]")
+# 11-11-2026: el patrón vive en `app/utils/marcas_sin_llenar.py`, que además
+# aparta el corchete del nombre oficial de un servicio («[DELAY]», «[ECMO]»).
 
 
 @dataclass
@@ -450,15 +451,23 @@ def check_contrato_de_otra_eps(texto_dictamen: str, eps: str | None) -> PostChec
     return PostCheckResult(ok=True, severidad="INFO", razon="sin contratos de otras EPS")
 
 
-def check_sin_placeholders_crudos(texto_dictamen: str) -> PostCheckResult:
+def check_sin_placeholders_crudos(
+    texto_dictamen: str, textos_del_caso: str = ""
+) -> PostCheckResult:
     """Detecta placeholders crudos tipo [ENTIDAD] / [VALOR REAL] / [CODIGO].
 
     Ronda 2 (12-jun-2026): un dictamen ENTREGADO conservaba los corchetes de
     la plantilla sin rellenar. Es defecto GRAVE — se radica texto roto.
+
+    11-11-2026 (batería masiva, tanda 2, M150): no cuenta el corchete del nombre
+    oficial de un servicio («… COLGAJO [DELAY]», «… DE MEMBRANA [ECMO]») ni el
+    que viene en la glosa (`textos_del_caso`). Ver `app/utils/marcas_sin_llenar.py`.
     """
     if not texto_dictamen:
         return PostCheckResult(ok=True, severidad="INFO", razon="texto vacío")
-    encontrados = _PAT_PLACEHOLDER_CRUDO.findall(texto_dictamen)
+    from app.utils.marcas_sin_llenar import marcas_sin_llenar
+
+    encontrados = marcas_sin_llenar(texto_dictamen, textos_del_caso)
     if encontrados:
         muestra = ", ".join(encontrados[:3])
         return PostCheckResult(
@@ -875,7 +884,7 @@ def post_validar_dictamen(
         checks["contrato_otra_eps"] = check_contrato_de_otra_eps(texto, eps)
 
         # 10. Placeholders crudos [ENTIDAD]/[VALOR REAL]/[CODIGO] → GRAVE.
-        checks["placeholders_crudos"] = check_sin_placeholders_crudos(texto)
+        checks["placeholders_crudos"] = check_sin_placeholders_crudos(texto, texto_glosa_input)
 
         # 11. Datos clínicos del caso ignorados → WARN (score, no bloquea).
         checks["datos_clinicos"] = check_datos_clinicos_usados(

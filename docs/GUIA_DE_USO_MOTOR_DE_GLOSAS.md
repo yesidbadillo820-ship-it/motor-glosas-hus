@@ -116,7 +116,7 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 | Gestor | 28 | 16 a la vista y 2 plegadas | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
 | Coordinación | 34 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
 | Administración | 36 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 31 | 16 y 4 | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico |
+| Consulta | 28 | 14 y 4 | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
 
 ![Figura 3. El menú por etapas, con «Administración» y «En prueba» abiertos, como lo ve administración.](guia/img/03-menu-etapas.png)
 
@@ -285,11 +285,15 @@ El detalle está en el capítulo 3.7.
    y tarda varios minutos. Puede seguir trabajando mientras tanto.
 2. En **Radicar facturas nuevas** (5 · Facturas nuevas):
    - **Paso 1:** escoja la entidad y el mes, y vea qué facturas están LISTAS o NO
-     LISTAS, con el porqué.
-   - **Paso 2:** arme el paquete de las LISTAS. La primera vez, haga el piloto con la
-     factura falsa de COOSALUD.
+     LISTAS, con el porqué. Las que ya tienen paquete o ya se marcaron radicadas
+     salen aparte.
+   - **Paso 2:** arme el paquete de las LISTAS que faltan. La primera vez, haga el
+     piloto con la factura falsa de COOSALUD.
    - **Paso 3:** radique a mano, por el canal de la entidad, y marque lo que ya subió,
      con la fecha y el número de radicado.
+
+   Si el informe del paso 1 no es de hoy, la pantalla lo avisa en amarillo: actualícelo
+   antes de armar.
 
 **Nada de esta pantalla se envía a una entidad.** El detalle está en los capítulos 3.3 y
 3.4.
@@ -324,6 +328,17 @@ coordinación y consulta ven lo de todos.
 | **‹ ›** | Pasan de página en la tabla. |
 | **Una fila de la tabla** | Abre esa glosa en la bandeja. |
 
+**Las cifras del mes**, debajo de las tarjetas (las pidió Yesid el 10-11-2026). Son de
+todo el hospital, o de la entidad escogida arriba; no de cada gestor.
+- **El embudo del dinero:** facturado, glosado, respondido dentro del plazo,
+  levantado en conciliación y la glosa que se sostuvo, cada uno con su porcentaje.
+  Al pie dice lo que aún no tiene mesa agendada. Lo que el motor no tiene dice «sin
+  dato»; por ejemplo, lo facturado, mientras no se cargue la Radicación de Cuentas del
+  DGH en Pre-auditoría.
+- **Las normas que más se citan** en los escritos del mes.
+- **El caso del mes, contado completo:** la glosa con más plata en discusión entre las
+  que llegaron este mes, paso por paso. Su número la abre en la bandeja.
+
 Más abajo están **«Mesas de esta semana»**, **«Validaciones pendientes»** (los escritos
 NO LISTO) y **«Valor glosado por entidad»**. **Si pasa el ratón por una cifra, dice de
 dónde sale.**
@@ -348,7 +363,7 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 | **Las mías / Todas** | Solo las glosas a su nombre, o las de todos. |
 | **Todas las causales** | Filtra por la familia del código: FA facturación, TA tarifas, SO soportes, AU autorización, CO cobertura, CL calidad o pertinencia, SA seguimiento de acuerdos. |
 | **Entidad** | Filtra por entidad. |
-| **Factura, radicado o paciente** | Busca en la lista. |
+| **Factura, radicado o paciente** | Busca en la lista. Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
 | **Calificar sin IA** (en la pestaña «Sin calificar») | Califica en lote las glosas que ya tienen escrito: el motor revisa sus marcas y sus citas de normas. Los folios contra los PDF solo se revisan al analizar. |
 
 **Cada glosa de la lista** muestra:
@@ -414,13 +429,18 @@ los roles.
 | **Vencimientos** | Abre la pantalla de vencimientos, con todos sus filtros (4.8). |
 | **Radicar por entidad** | Abre «Radicar respuestas por entidad» (4.13). |
 | **Armar el informe** | Recorre las carpetas de Y: y cruza lo radicado con las glosas, ratificaciones y devoluciones. **Tarda varios minutos**, y se puede seguir trabajando mientras tanto. |
-| **Lo que vence** | Cuatro grupos: **Vencidas** (con el plazo cumplido), **Críticas** (hasta 3 días hábiles), **Altas** (hasta 5) y **Preventivas** (hasta 10). Además, el **valor en riesgo** y las glosas **sin plazo**, que no tienen fecha para contar. |
-| **Glosas en riesgo** | La lista, con el filtro por nivel y la búsqueda por entidad, factura o responsable. |
+| **Lo que vence** | Cuatro grupos: **Vencidas** (con el plazo cumplido), **Críticas** (hasta 3 días hábiles), **Altas** (hasta 5) y **Preventivas** (hasta 10). Además, el **valor en riesgo** y las glosas **sin plazo**, que no tienen fecha para contar. Debajo dice cuántas glosas hay en riesgo y las reparte **por estado**; al oprimir un estado, la tabla muestra solo esas. |
+| **Glosas en riesgo** | La lista, con el filtro por nivel y la búsqueda por entidad, factura o responsable. La columna **Vence** es el último día del plazo que cuenta el motor. Si el libro de Cartera traía otra fecha, sale debajo, en pequeño: «Cartera: …». |
 | **Cola del robot de radicación** | Lo que el robot de radicación tiene pendiente en los portales. |
 
 > **El plazo que cuenta el motor:** 15 días hábiles para contestar, en todas las
 > entidades, con los festivos de Colombia. Las críticas son las que tienen 3 días
 > hábiles o menos.
+>
+> **Por qué «en riesgo» son más que las «Glosas abiertas» del Inicio:** aquí corre
+> también el plazo de las respondidas que no se han radicado en la entidad y el de las
+> ratificadas. Las que ya se cerraron no cuentan: levantadas, aceptadas, conciliadas,
+> archivadas y anuladas.
 
 ### 3.4 Radicar facturas nuevas
 
@@ -428,19 +448,43 @@ los roles.
 nuevo dice que son las facturas nuevas, los servicios, y no las respuestas a glosas.
 **Para qué sirve:** radicar las facturas ante cada entidad, como lo pide la Res. 2284
 de 2023, en un solo flujo de cuatro pasos. **Nada de esta pantalla se envía a una
-entidad.** **Quién la ve:** todos los roles.
+entidad.** **Quién la ve:** gestor, coordinación y administración. Es una pantalla de
+trabajo: el rol de consulta no la tiene en el menú.
 
 ![Figura 8. Radicar facturas nuevas: los cuatro pasos. La foto es de antes del cambio de nombre.](guia/img/17-radicar-facturas.png)
 
 | Paso | Qué se hace | Botones |
 |---|---|---|
-| **1. Revisar** | Escoja la entidad y el mes: cada factura sale LISTA o NO LISTA, con el porqué. Las facturas salen del último informe de lo radicado en Y:. | Filtros de entidad, mes y «LISTAS y NO LISTAS / Solo las LISTAS / Solo las NO LISTAS» |
-| **2. Armar paquete** | Arma una carpeta por cada factura LISTA, con lo del ZIP de net22 y los soportes de Y:, en `D:\USUARIO CARTERA\Documents\SIIFA\RADICACION\<ENTIDAD>\<fecha>`. Trabaja por detrás y va diciendo cómo va. | El botón de armar, la lista para el radicador y **Piloto con la factura falsa (COOSALUD)**, que arma una factura falsa en la carpeta PILOTO para medir el paso; esa no se radica |
-| **3. Radicar** | El radicador radica a mano, por el canal que dice la ficha de la entidad, y marca aquí lo que ya subió. | Marcar como radicada, con la fecha, el número de radicado y una nota. **Quitar la marca** no la borra. |
+| **1. Revisar** | Escoja la entidad y el mes: cada factura sale LISTA o NO LISTA, con el porqué. La que ya tiene paquete sale **ARMADA** y la que el radicador ya marcó, **RADICADA SEGÚN EL RADICADOR**: ninguna de las dos se arma otra vez. Las facturas salen del último informe de lo radicado en Y:, con los días hábiles contados a hoy. | Los filtros de entidad, de mes y de «Ver». **Buscar una factura por su número**. **Bajar a Excel**: baja todas las de lo escogido, sin el tope de 3.000 de la pantalla. |
+| **2. Armar paquete** | Arma una carpeta por cada factura LISTA que todavía no tiene paquete, con lo del ZIP de net22 y los soportes de Y:, en `D:\USUARIO CARTERA\Documents\SIIFA\RADICACION\<ENTIDAD>\<fecha>`. Trabaja por detrás y va diciendo cómo va. Se arma uno a la vez: si otra persona está armando, la pantalla dice quién y para qué entidad. | El botón de armar. **Volver a armar**: una casilla que arma otra vez las que ya tienen paquete, en la carpeta de hoy, para cuando Facturación corrigió algo. La lista para el radicador. **Piloto con la factura falsa (COOSALUD)**, que arma una factura falsa en la carpeta PILOTO para medir el paso; esa no se radica. |
+| **3. Radicar** | El radicador radica a mano, por el canal que dice la ficha de la entidad, y marca aquí lo que ya subió. | Marcar como radicada, con la fecha, el número de radicado y una nota; si son más de 500, la pantalla las marca de a 500. **Bajar la lista para el radicador**: la más nueva de esa entidad. **Quitar la marca** no la borra. |
 | **4. Seguimiento** | Todavía no está. Mientras llega, el recorrido de cada factura está en «Radicación y plazos». | — |
 
-> La marca del paso 3 sale **«según el radicador»** hasta que el informe de Y: vea la
-> factura radicada.
+**Lo que conviene saber:**
+
+- **LISTA quiere decir** que la factura:
+  - está en la carpeta de Facturación de Y:;
+  - trae el XML, el RIPS y el CUV;
+  - sus nombres cumplen el Anexo Técnico 2;
+  - y no han pasado 22 días hábiles desde su fecha.
+
+  El motor no mira los soportes médicos ni lo que pide cada entidad.
+- **Si el informe de Y: no es de hoy,** un aviso amarillo dice de cuándo es. Los días
+  hábiles sí se cuentan a hoy, pero lo que Facturación dejó en Y: o lo que se radicó
+  después de ese día no sale. Actualice el informe en «Radicación y plazos» antes de
+  armar.
+- **Cada entidad sale una sola vez,** con el nombre de su NIT en la ficha de
+  entidades. La carpeta de Y: y el DGH pueden nombrarla distinto: el motor las junta
+  por el NIT de la factura, nunca por el parecido del nombre.
+- **En la carpeta de cada día quedan:**
+  - una carpeta por factura, solo con sus soportes: es la que se sube;
+  - la lista, `LISTA_PARA_RADICAR_<ENTIDAD>_<fecha>.xlsx`, con todos los paquetes de
+    ese día. La columna «Qué mirar» trae solo lo que hay que revisar antes de
+    radicar;
+  - la carpeta `_MOTOR_NO_SUBIR`, donde el motor anota lo que armó. Esa no se sube a
+    ninguna entidad.
+- **La marca del paso 3** sale «según el radicador» hasta que el informe de Y: vea la
+  factura radicada.
 
 ### 3.5 Analizar glosa
 
@@ -560,13 +604,14 @@ ve:** todos los roles.
 
 | Botón o elemento | Qué hace |
 |---|---|
-| **⚡ Mando · 📊 Tablero · 📄 Glosas ADRES** | Las tres pestañas de este grupo. |
 | **El selector de paquete** | Escoge el paquete cargado. |
 | **Cargar paquete** | Sube el reporte del ADRES. |
 | **Número de factura** y **Buscar** | Trae las glosas de esa factura. |
-| **Ver todas las facturas** | Vuelve a la lista. |
+| **Ver todas las facturas** | Vuelve a la lista entera, sin filtro de estado. |
 | **⬇ Exportar Excel** | Baja el paquete completo: la Hoja1 de siempre, con las 26 columnas de la macro, y encima el informe por causal, por área, por gestor y factura por factura. |
 | **📦 PDF de todas (ZIP)** | Un PDF de evidencia por factura, todos en un ZIP. |
+| **Todas · Pendientes · En proceso · Cerradas** | Filtran la lista. Cada uno dice cuántas facturas del paquete hay en ese estado, con o sin filtro. |
+| **Valor glosado** (al abrir una factura) | Todo lo que glosó el ADRES en la factura, la misma cifra de la lista. Si trae glosa total, dice cuánto es: esa parte no se responde renglón por renglón. |
 
 ### 3.7 Conciliaciones
 
@@ -582,11 +627,11 @@ ve:** todos los roles.
 
 | Botón | Qué hace |
 |---|---|
-| **Cargar el cronograma de Excel** | Sube el cronograma de mesas. |
+| **Cargar el cronograma de Excel** | Sube el cronograma de mesas. Primero muestra lo que cargaría. No repite las mesas que ya están en el calendario (el mismo día, la misma entidad y el mismo tipo), aunque el archivo sea el que bajó **Bajar en Excel**. |
 | **Bajar en Excel** | Baja el calendario. |
 | **‹ Hoy ›** | Mueve el calendario. |
 | **Mes · Semana · Lista** | Cambia la vista. |
-| **Entidad**, **tipo** (Glosas, SOAT, Cartera, Devoluciones, Covid) y **Responsable** | Filtran las mesas. |
+| **Entidad**, **tipo** (Glosas, SOAT, Cartera, Devoluciones, Covid, Circular 030 y Otro) y **Responsable** | Filtran las mesas. |
 | **Ficha de la mesa** | Abre los datos de una mesa: fecha, hora, enlace, responsable y acta. |
 | **+ Agendar mesa** | Crea una mesa nueva. |
 | **Notas del mes** y **Guardar la nota** | Anotaciones del mes. |
@@ -594,12 +639,16 @@ ve:** todos los roles.
 **Armar el acta (antes de la mesa):**
 1. Llene **NIT de la entidad**, **razón social**, **número de acta**, **periodo** y
    **fecha de conciliación**.
-2. Suba los Excel de los radicados:
-   - **Escoger carpeta** toma la carpeta con las carpetas de cada radicado, y sube
-     solo los Excel;
-   - **Escoger archivos** acepta varios Excel o un .zip.
-3. **Ver qué sale** muestra el resultado antes de bajarlo.
-4. **Armar y descargar acta** la baja.
+2. En la **casilla 1** suba la **hoja de trabajo** que manda el ingeniero, o un acta
+   ya empezada. Es la única obligatoria.
+3. Las otras dos casillas son opcionales:
+   - **casilla 2:** el archivo de la EPS, si mandó su propio consolidado;
+   - **casilla 3:** las mallas de la entidad, si mandó su trabajo de conciliación ya
+     hecho. **Escoger carpeta** toma la carpeta con las carpetas de cada radicado y
+     sube solo los Excel; **Escoger archivos** acepta varios Excel o un .zip.
+4. **Ver qué sale** muestra el resultado antes de bajarlo.
+5. **Armar y descargar acta** la baja. Con mallas en la casilla 3 se usa **Abrir
+   mesa en pantalla**: la mesa abre ya llena y de ahí se baja el acta.
 
 **La mesa de conciliación:**
 
@@ -610,13 +659,16 @@ ve:** todos los roles.
 | **Actualizar** | Recarga la lista. |
 | **Mesas eliminadas** | Las mesas que se quitaron de la lista, para recuperarlas. |
 
+En una mesa cerrada, **Ratificado** dice lo mismo que el acta: incluye lo que quedó
+sin decidir, que el acta firma como ratificado.
+
 **El acta de la mesa (Excel):**
 
 | Botón | Qué hace |
 |---|---|
-| **Revisar cuadre** | Comprueba que los totales del acta cuadren. |
-| **Descargar Excel optimizado** | Baja el acta en Excel. |
-| **Acta firmable (PDF)** | Baja el acta para firmar, en PDF. |
+| **Revisar cuadre** | Comprueba que los totales del acta cuadren y dice, fila por fila, lo que no cuadra. También avisa las líneas que siguen **sin decidir**: el acta las firma como ratificadas, porque la fórmula del modelo da por ratificado lo que no se acepta ni se levanta. «Lista para firmar» sale solo cuando cuadra todo y no queda nada sin decidir. |
+| **Descargar Excel optimizado** | Baja el acta en Excel, con el resultado de cada línea y la hoja REVISION (los hallazgos y las líneas sin decidir). |
+| **Acta firmable (PDF)** | Baja el acta para firmar, en PDF. Si quedan líneas sin decidir, lo avisa. |
 
 > **Firmar el acta es de una persona.** El motor arma el documento; lo que se acepta en
 > la mesa lo deciden las partes.
@@ -637,12 +689,16 @@ todos los roles.
 2. **2. Servicios facturados del DGH:** suba el export con la factura y los servicios.
    **Sin él no hay cruce.**
 3. **Entidad:** déjela en «Reconocerla sola» o escójala.
-4. **Fecha de la objeción.**
+4. **Fecha de la objeción.** Propone la de hoy, que es la del cargue.
 5. Oprima **Armar el archivo**. El botón se activa cuando están los archivos.
 6. Salen **dos archivos**:
    - **OBJECIONES_ENTIDAD_FECHA.xlsx**, el que se sube a DGH, con 16 columnas;
    - **CRUCE_ENTIDAD_FECHA.xlsx**, el respaldo, con la hoja **REVISAR**. Ahí queda lo
      que no cruzó, lo de confianza baja o media y lo que tiene alerta.
+7. Debajo de los botones dice cuántos renglones van **sin el código del servicio** y
+   cuántos se completaron con un servicio de la misma factura. Los dos están en
+   «Para revisar». Los que van sin código hay que completarlos antes de subir el
+   archivo.
 
 **Las reglas fijas del área, que el motor aplica y comprueba en cada archivo:**
 
@@ -650,7 +706,7 @@ todos los roles.
 |---|---|
 | **CTNCENCOS vacía** | Siempre, sin excepción. |
 | **CROTIPOBJ por factura** | 0 si la factura es solo administrativa, 1 si es solo médica (CL) y 2 si es mixta. |
-| **SLNSERPRO: nada inventado y ninguna celda vacía** | El código sale de la fuente; en el ADRES, del código SOAT que nombra la glosa. Lo que no cruza se completa con un servicio de esa misma factura y queda marcado en REVISAR. |
+| **SLNSERPRO: nada inventado y ninguna celda vacía** | El código sale de la fuente; en el ADRES, del código SOAT que nombra la glosa. Lo que no cruza se completa con un servicio de esa misma factura y queda marcado en REVISAR, en las entidades cuyo bot ya lo hace (DGH-06). Si una celda queda vacía, el resumen lo dice en rojo, con sus facturas: el DGH devuelve el archivo así. |
 | **El código de glosa, limpio** | Por ejemplo, `TA0801`. |
 | **El 100 % de los renglones** | No se borran filas ni se cambian valores. Tampoco se toca lo que el auditor ya llenó. |
 
@@ -670,12 +726,20 @@ todos; la usa el equipo de pre-auditoría.
 
 | Elemento | Qué hace |
 |---|---|
-| **Las tarjetas** | Facturas en la pre-auditoría, pendientes de auditar, listas para radicar, devueltas y sin radicar por facturación. |
-| **El semáforo de los oficios** | Cuenta 3 días hábiles: verde, amarillo, rojo, vencidos y completados. |
+| **Las tarjetas** | Facturas en la pre-auditoría, pendientes de auditar, listas para radicar, devueltas y sin enviar por Facturación. Se actualizan solas después de subir una fuente, cargar un envío o auditar una factura. |
+| **El semáforo de los oficios** | Cuenta 3 días hábiles desde el día siguiente al recibo, sin sábados, domingos ni festivos: verde, amarillo, rojo, vencidos y completados. Un oficio queda completado cuando no le queda nada pendiente. |
 | **Las pestañas** | **Fuentes**, **Oficios y envíos**, **Consolidado**, **Oficios de devolución** y **Estadísticas**. |
-| **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. |
-| **Facturas que Facturación aún no ha enviado** | Las que pasaron los 12 días hábiles sin llegar a la pre-auditoría. |
+| **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. Cada caja recibe solo su reporte: si se sube el otro, lo dice y no cambia nada. |
+| **Facturas que Facturación aún no ha enviado** | Las que ya se generaron y no han llegado a ningún oficio. En rojo, las que pasaron los 12 días hábiles. |
+| **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. |
+| **Dejar pendiente** | Deshace una auditoría. Si la factura ya salió en un oficio de devolución, coordinación o administración elimina primero ese oficio en la pestaña **Oficios de devolución**. |
 | **Cerrar sesión** | Sale de la cuenta. |
+
+**Si en Fuentes sale un aviso amarillo** de facturas «con factura electrónica» que
+entraron sin CUFE y sin fecha de correo (solo lo ven coordinación y administración):
+puede ser que alguna vez se haya subido en la caja 2 un archivo que no era el Formato
+Facturación Electrónica. El aviso dice con qué archivo entraron, quién lo subió y
+cuándo. Antes de seguir radicando esas facturas, mande la pantalla al chat.
 
 ### 3.10 Importar recepción
 
@@ -787,6 +851,7 @@ administración ven los de todos.
 | **Vencidas** | Las que vencieron sin estar trabajadas en el motor. |
 | **Vencen hoy** | Las que están en su último día hábil. |
 | **Margen crítico** | Las que tienen 3 días hábiles o menos. |
+| **Vencimientos** (en esas tres tarjetas) | Lleva a Vencimientos, donde se trabajan. Los plazos se cuentan con 15 días hábiles desde la recepción, y no van al buzón (10-11-2026). |
 | **Incidencias** | Cuántos problemas encontró, agrupados por causa. |
 | **Lo que encontró** | Una fila por cada causa: la gravedad, la incidencia y quién la arregla (el archivo, una persona o el motor). Además, los casos, qué hacer y su estado en el buzón. |
 | **Por entidad: qué hay y qué sigue** | Cada entidad con sus facturas, su valor, sus plazos, su canal y cómo se le responde. |
@@ -862,6 +927,9 @@ equipo, **una incidencia por causa** y no un aviso por cada caso. Cada una dice 
 arregla: el archivo, una persona o el motor (código). **Quién la ve:** coordinación y
 administración.
 
+Los avisos de plazo (vencidas, vencen hoy y críticas) no llegan aquí: se trabajan en
+Inicio y en Vencimientos. Lo decidió Yesid el 10-11-2026.
+
 ![Figura 24. El buzón, con las incidencias del libro ficticio.](guia/img/15-buzon.png)
 
 | Botón o filtro | Qué hace |
@@ -873,10 +941,10 @@ administración.
 | **De dónde viene** | De bots y de personas, solo de los bots o solo del equipo. |
 | **Solo tareas de mejora** | Muestra solo las que se volvieron tarea de mejora. |
 | **Ver los casos y su evidencia** | Abre cada caso de esa incidencia, con su evidencia. |
-| **En revisión** | Marca que alguien la está mirando. |
+| **En revisión** | Marca que alguien la está mirando. Queda en el seguimiento quién y a qué hora. |
 | **Resuelta…** | La cierra. Pide qué se hizo; si el problema vuelve a aparecer, se reabre sola. |
 | **Volverla tarea de mejora…** | Pide qué hay que cambiar en el motor. La tarea sigue el mismo camino: resuelta y verificada. |
-| **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, queda anotado. |
+| **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, no se reabre: un renglón del seguimiento dice cuántas veces volvió a salir y en qué proceso. |
 
 > Una incidencia que se queda sin casos, porque el problema ya no aparece, **queda
 > verificada sola**.
@@ -885,15 +953,37 @@ administración.
 
 **En el menú:** pestaña «RIPS» de «Validadores» (5 · Facturas nuevas).
 
-**Para qué sirve:** revisar el RIPS de una factura y los soportes FURIPS del ADRES.
-**Quién la ve:** todos los roles.
+**Para qué sirve:** revisar el RIPS de una factura antes de radicarla, y buscar los
+números de autorización en los RIPS.
+**Quién la ve:** gestor, coordinación y administración.
 
 ![Figura 25. Validador RIPS.](guia/img/24-validador-rips.png)
 
 | Parte | Cómo se usa |
 |---|---|
-| **RIPS de una factura (Res. 2275 de 2023)** | Escoja el archivo JSON del RIPS y oprima **Revisar el RIPS**. |
-| **ADRES (FURIPS)** | Escoja los archivos y oprima **Validar**. |
+| **RIPS de una factura** | Escoja el archivo JSON del RIPS (puede escoger varios) y oprima **Revisar el RIPS**. |
+| **Números de autorización en los RIPS** | Suba los RIPS, el ZIP de la carpeta o escoja la carpeta completa, y oprima **Buscar y bajar el Excel**. |
+
+**Lo que contesta la revisión del RIPS:**
+- Una de tres cosas: **Sin reparos en lo que se pudo revisar**, **Con advertencias** o
+  **Hay que corregir antes de radicar**.
+- Debajo, lo que encontró:
+  - los errores de estructura: en qué campo, qué pasa y cómo se arregla;
+  - lo que no puede ser: la factura en $ 0, los valores negativos y las fechas futuras;
+  - los reparos de la cuenta, con la plata en riesgo.
+- Y siempre, **qué se revisó y qué no**. Hoy no revisa la tarifa ni el contrato, porque
+  el RIPS no dice a qué entidad se le cobra, ni cruza con el XML de la factura ni con
+  el CUV.
+- La estructura se revisa con las reglas del anexo técnico de la Res. 2275 de 2023. A
+  esa resolución la derogó la Res. 948 del 14 de mayo de 2026, y el motor todavía no
+  tiene los documentos técnicos de la nueva: el resultado lo dice en «No se revisó».
+
+**Lo que conviene saber:**
+- Si escoge el CUV en vez del RIPS, la pantalla se lo dice.
+- Cada revisión queda anotada con su nombre. En las cifras de la Pre-auditoría se
+  cuenta aparte de lo que manda el sistema de facturación.
+- El Excel de autorizaciones dice cuántos RIPS leyó y cuántos archivos no lo eran.
+  Esos van al final de la hoja RESUMEN.
 
 ### 4.4 Contratos y tarifas
 
@@ -955,7 +1045,7 @@ ve:** todos los roles.
 | **＋ Guardar** | Guarda la combinación de filtros como un atajo propio. |
 | **🗂 Todas** | Sin vista rápida. |
 | **🔥 Urgentes** | Las de urgencia 85 o más. |
-| **⏰ Vencen ≤ 24h** | Las que vencen hoy o mañana. |
+| **⏰ Vencidas o ≤ 24 h** | Las vencidas y las que vencen hoy o mañana. |
 | **✓ Aprobadas (radicar)** | Aprobadas que falta radicar. |
 | **📄 Requieren soportes** | Las que necesitan PDF del expediente. |
 | **💰 TA sin contrato** | Glosas de tarifas de entidades sin contrato. |
@@ -967,6 +1057,12 @@ ve:** todos los roles.
 
 > **¿No le salen glosas?** Pídale a administración que revise el **nombre** de su
 > usuario: tiene que coincidir con la columna GESTOR del Excel de recepción.
+
+> **El aviso rojo de arriba** cuenta las glosas **sin responder**: cuántas ya
+> están vencidas y cuántas vencen hoy o mañana, con su valor. Desde el
+> 10-11-2026 cuenta todas, y no solo las primeras 200. Vencimientos (4.8) da una
+> cifra mayor, porque cuenta además las respondidas sin radicar: a esas el plazo
+> les sigue corriendo hasta que se radican.
 
 ### 4.7 Historial
 
@@ -999,6 +1095,10 @@ todos los roles.
 | **Actualizar** | Vuelve a consultar. |
 | **Simular notificaciones** | Muestra los avisos que saldrían, sin mandarlos. |
 | **Limpiar** | Quita los filtros. |
+
+Cada tarjeta (vencidas, críticas, alerta alta, preventivas) dice su umbral en días
+hábiles. Lo toma del motor, el mismo que sale arriba: «3 días o menos» para las
+críticas desde el 04-11-2026 (PN-24).
 
 ### 4.9 Mi día y Mi desempeño
 
@@ -1072,7 +1172,7 @@ una factura.
 
 **En el menú:** pestaña «Por entidad» de «Radicar respuestas a glosas» (3 · Enviar).
 Antes se llamaba «Radicación ante entidades». Son las respuestas a glosas, no las
-facturas nuevas. **Para qué sirve:** ver, por entidad, lo que está listo para radicar, lo que vence
+facturas nuevas. **Para qué sirve:** ver, por entidad, lo calificado LISTO, lo que vence
 primero y por dónde se radica: un portal con robot, un portal que hace una persona o
 el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
 
@@ -1080,14 +1180,18 @@ el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
 |---|---|
 | **Radicación y plazos** | Abre esa pantalla (3.3). |
 | **Abrir** (en cada entidad) | Abre el detalle de esa entidad. |
+| **Bajar el paquete de las calificadas LISTO** | Los PDF radicables de todas las calificadas LISTO que no están en el libro, en ZIP de a 50. |
+| **Mandar las calificadas LISTO al libro** | Solo coordinación, y solo si la entidad tiene robot o portal con persona. |
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
-del libro. «Listas» es el veredicto guardado en la bandeja.
+del libro. **«Calificadas LISTO»** es el veredicto guardado en la bandeja. No es lo mismo
+que **«Respondidas sin radicar»** de «Robots en portales»: el libro de radicación solo
+recibe las que ya están RESPONDIDAS.
 
 ### 4.14 Radicar respuestas en portales
 
 **En el menú:** «Radicar respuestas a glosas» (3 · Enviar), pestaña «Robots en
-portales». Antes se llamaba «Radicar en portales». **Para qué sirve:** subir las respuestas listas a los portales de COOSALUD, SIMED
+portales». Antes se llamaba «Radicar en portales». **Para qué sirve:** subir las respondidas sin radicar a los portales de COOSALUD, SIMED
 (Dispensario) y MUTUAL SER con su robot, y llevar el libro de lo que se subió. **Quién
 la ve:** todos los roles. Lanzar un robot es de gestor, coordinación y
 administración.
@@ -1168,13 +1272,25 @@ coordinación, administración y consulta.
 
 **En el menú:** pestaña «ADRES (FURIPS)» de «Validadores» (5 · Facturas nuevas).
 
-**Para qué sirve:** validar los soportes del ADRES y buscar números de autorización.
-**Quién la ve:** todos los roles.
+**Para qué sirve:** validar las reclamaciones del ADRES (FURIPS 1 y 2) contra la
+Circular 022 de 2023 y cruzar cada una con sus soportes.
+**Quién la ve:** gestor, coordinación y administración.
 
-| Parte | Cómo se usa |
-|---|---|
-| **Validar soportes del ADRES (FURIPS 1 y 2)** | Suba los archivos o un ZIP, oprima **Validar** y después **Descargar Excel**. |
-| **Buscar números de autorización RIPS en JSON** | Suba archivos sueltos o un ZIP, o una carpeta completa con sus subcarpetas. Luego oprima **Buscar y descargar Excel**. |
+1. Suba los `FURIPS1*.txt` y `FURIPS2*.txt`, o el ZIP de la carpeta con los soportes
+   adentro (RIPS, CUV, XML de la factura, factura y epicrisis).
+2. Oprima **Validar**. La validación corre por detrás, y la pantalla va diciendo por
+   dónde va: validando, armando el Excel y listo.
+3. Oprima **Bajar el Excel del resultado**. Trae siete hojas: el resumen por factura,
+   los hallazgos con su regla, los campos del FURIPS 1, las líneas del FURIPS 2, el
+   cruce con los soportes, los soportes y la leyenda.
+
+**Lo que conviene saber:**
+- Si los FURIPS están vacíos, la pantalla lo dice: «no traen ninguna reclamación».
+- Si subió un archivo que no sirve (un Excel, por ejemplo), dice cuál no se tuvo en
+  cuenta.
+- Puede pasar a otra pantalla mientras valida. Al volver, el resultado sigue ahí.
+- El motor guarda las últimas validaciones. Si se reinicia, hay que volver a subir
+  los archivos, y la pantalla lo dice.
 
 ### 4.20 Soportes
 
@@ -1231,6 +1347,10 @@ eliminó y la fecha. **Quién la ve:** todos los roles.
 
 **Para qué sirve:** las sugerencias y los reportes del equipo sobre el motor. **Quién
 la ve:** administración.
+
+Ojo: aquí también salen las incidencias de los bots, porque son las mismas filas del
+Buzón (4.2). La nota que se escriba aquí se suma a su seguimiento, con el nombre y la
+hora; no lo borra.
 
 | Filtro | Opciones |
 |---|---|

@@ -44,7 +44,7 @@ Reglas duras:
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from typing import Any, Optional
 
@@ -82,7 +82,9 @@ def dias_restantes_hoy(fecha_base: Any, hoy: Optional[date] = None) -> Optional[
         return None
     from app.services.extemporaneidad_texto import _cargar_feriados
 
-    hoy = hoy or date.today()
+    # `hoy` puede llegar con hora (la recepción pasa `datetime.now()`): sin
+    # esto, comparar fecha con fecha y hora tumbaba la fila (10-11-2026).
+    hoy = _a_fecha(hoy) or date.today()
     if hoy <= base:
         return DIAS_HABILES_PARA_CONTESTAR
     consumidos = _consumidos(base, hoy, tuple(_cargar_feriados()))
@@ -115,6 +117,50 @@ def _consumidos(base: date, hoy: date, feriados: tuple[str, ...]) -> int:
     from app.services.extemporaneidad_texto import _dias_habiles
 
     return _dias_habiles(base, hoy, feriados)
+
+
+def fecha_limite(fecha_base: Any) -> Optional[date]:
+    """El último día hábil del plazo para contestar: el día en que
+    `dias_restantes_hoy` da 0. None sin fecha base (no se inventa).
+
+    10-11-2026 (prueba en vivo de «Radicación y plazos»). La columna «Vence»
+    mostraba el VENCE guardado del libro de Cartera, que casi nunca está y no
+    siempre es el del plazo que cuenta el motor: una glosa decía «Vence
+    02/11/2026» y «Vencida hace 3», que da el 5 de noviembre. Esta es la fecha
+    de la misma cuenta de los días (PN-24: 15 días hábiles desde la recepción,
+    sin sábados, domingos ni festivos).
+    """
+    base = _a_fecha(fecha_base)
+    if base is None:
+        return None
+    from app.services.extemporaneidad_texto import _cargar_feriados
+
+    return _limite(base, tuple(_cargar_feriados()))
+
+
+@lru_cache(maxsize=8192)
+def _limite(base: date, feriados: tuple[str, ...]) -> date:
+    """El día hábil número `DIAS_HABILES_PARA_CONTESTAR` después de la fecha
+    base, contado como `extemporaneidad_texto._dias_habiles` (el día de la
+    fecha base no cuenta). Con memoria, como `_consumidos`: muchas glosas
+    comparten la fecha."""
+    festivos = frozenset(feriados)
+    d, faltan = base, DIAS_HABILES_PARA_CONTESTAR
+    while faltan > 0:
+        d += timedelta(days=1)
+        if d.weekday() < 5 and d.strftime("%Y-%m-%d") not in festivos:
+            faltan -= 1
+    return d
+
+
+def fecha_limite_de(glosa: Any) -> Optional[date]:
+    """Hasta cuándo hay plazo para contestar una glosa, con la misma fecha
+    base de `dias_restantes_de`: la recepción y, sin ella, la radicación de la
+    factura. None sin ninguna de las dos."""
+    base = getattr(glosa, "fecha_recepcion", None) or getattr(
+        glosa, "fecha_radicacion_factura", None
+    )
+    return fecha_limite(base)
 
 
 def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:

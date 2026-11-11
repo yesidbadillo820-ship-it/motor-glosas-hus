@@ -2261,6 +2261,9 @@ body.dark .chip-estado{background:rgba(29,78,216,.2);color:#93c5fd;border-color:
 
 /* Botón compacto para tabla */
 .btn-sm{padding:.4rem .85rem;font-size:.74rem;font-weight:600;border:none;border-radius:6px;cursor:pointer;font-family:var(--font);transition:all .15s var(--ease);background:var(--c-teal2);color:#fff;display:inline-flex;align-items:center;gap:.35rem}
+/* 10-11-2026: un botón apagado se ve apagado. Solo .btn-primary lo tenía, y «Radicar más…»
+   (btn-ghost btn-sm, que .btn-sm pinta de azul lleno) se veía igual que uno prendido. */
+.btn:disabled,.btn-sm:disabled,.btn-ghost:disabled{opacity:.55;cursor:not-allowed;filter:none;box-shadow:none;transform:none}
 .btn-sm:hover{background:var(--c-teal);box-shadow:0 2px 6px rgba(2,132,199,.25)}
 .btn-sm.ghost{background:transparent;color:var(--text2);border:1px solid var(--border2)}
 .btn-sm.ghost:hover{border-color:var(--c-teal2);color:var(--c-teal2);background:var(--c-teal-light)}
@@ -4183,7 +4186,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <span style="color:var(--text3);font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-right:.3rem">Vistas:</span>
           <button class="vista-chip vista-active" data-vista="" onclick="aplicarVista('')" title="Todas">🗂 Todas</button>
           <button class="vista-chip" data-vista="urgentes" onclick="aplicarVista('urgentes')" title="Score urgencia ≥ 85">🔥 Urgentes</button>
-          <button class="vista-chip" data-vista="vencen_hoy" onclick="aplicarVista('vencen_hoy')" title="Vencen hoy o mañana">⏰ Vencen ≤ 24h</button>
+          <button class="vista-chip" data-vista="vencen_hoy" onclick="aplicarVista('vencen_hoy')" title="Las vencidas y las que vencen hoy o mañana (la regla de Vencimientos)">⏰ Vencidas o ≤ 24 h</button>
           <button class="vista-chip" data-vista="aprobadas" onclick="aplicarVista('aprobadas')" title="Workflow APROBADA — falta radicar">✓ Aprobadas (radicar)</button>
           <button class="vista-chip" data-vista="requieren_soportes" onclick="aplicarVista('requieren_soportes')" title="Necesitan PDFs del expediente">📄 Requieren soportes</button>
           <button class="vista-chip" data-vista="ta_sin_contrato" onclick="aplicarVista('ta_sin_contrato')" title="Tarifas + EPS sin contrato">💰 TA sin contrato</button>
@@ -4267,7 +4270,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
             <div>
               <label for="obj-file-entidad" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
-              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, FAMILIAR, AXA COLPATRIA (SOAT), ADRES o el acta del portal VCO). Se reconoce solo. Los PDF son de EMSSANAR o la liquidación SOAT de SEGUROS MUNDIAL: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, FAMILIAR, AXA COLPATRIA (SOAT), ADRES o el acta del portal VCO). Se reconoce solo. Los PDF son de EMSSANAR, la liquidación SOAT de SEGUROS MUNDIAL o la notificación de glosa de POSITIVA: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
               <input type="file" id="obj-file-entidad" accept=".xlsx,.xlsm,.pdf" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
               <div id="obj-cuantos" style="font-size:.72rem;color:var(--text3);margin-top:.3rem"></div>
             </div>
@@ -4907,7 +4910,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="auto-head">
           <div>
             <h2 class="auto-titulo">Radicar en los portales</h2>
-            <p class="auto-sub">Las respuestas listas se mandan al libro de radicación, o se sube el Excel de respuestas, y el robot del PC del HUS las sube al portal de la EPS, guardando el comprobante. Siempre primero una factura de piloto.</p>
+            <p class="auto-sub">Las respondidas sin radicar se mandan al libro de radicación, o se sube el Excel de respuestas, y el robot del PC del HUS las sube al portal de la EPS, guardando el comprobante. Siempre primero una factura de piloto.</p>
           </div>
           <div style="display:flex;gap:.4rem;flex-wrap:wrap">
             <button class="btn btn-ghost btn-sm" onclick="radicarCargar()">⟳ Actualizar</button>
@@ -4921,7 +4924,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="exp-sec" id="rad-excel-sec">📤 Subir Excel de respuestas al portal</div>
         <div class="malla-sub" style="max-width:980px;margin:0 0 .4rem">Si las respuestas ya están en un Excel —el mismo que se le pasa al robot de COOSALUD o al del SIMED del Dispensario—, súbalo aquí: el robot del PC del HUS las carga en el portal, factura por factura, y deja el pantallazo de cada una. Primero una factura de piloto.</div>
         <div id="rad-excel" class="rad-portales"><div class="auto-vacio">Cargando…</div></div>
-        <div class="exp-sec">📋 Respuestas listas para radicar</div>
+        <!-- 10-11-2026 (Yesid: «nombres distintos»): «Respondidas sin radicar» aquí y
+             «Calificadas LISTO» en «Por entidad». No son lo mismo. -->
+        <div class="exp-sec">📋 Respondidas sin radicar</div>
+        <div class="malla-sub" style="max-width:980px;margin:0 0 .4rem">Las glosas RESPONDIDAS, con su escrito, que todavía no están en el libro. No es lo mismo que «Calificadas LISTO» de «Por entidad»: al mandarlas al libro, los escudos revisan otra vez cada escrito.</div>
         <div class="rad-aviso">⚠ Mande al libro solo lo que <b>no</b> haya radicado ya a mano en el portal: radicar dos veces le hace daño al hospital ante la EPS. Si ya la radicó, ábrala y use «Marcar radicada».</div>
         <div id="rad-listas"><div class="auto-vacio">Cargando…</div></div>
         <div id="rad-resultado"></div>
@@ -6288,7 +6294,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="page-head">
           <div>
             <h2 class="page-title">🧾 Validador ADRES</h2>
-            <p class="page-sub">Valida las reclamaciones FURIPS contra la Circular 022/2023 y cruza los soportes. Antes había que levantar la aplicación aparte del puerto 8010.</p>
+            <p class="page-sub">Valida las reclamaciones FURIPS contra la Circular 022/2023 y cruza los soportes.</p>
           </div>
         </div>
 
@@ -8851,8 +8857,8 @@ function logout(){
 async function iniciarCapaDeVida(){
   try {
     if(!TOKEN) return;
-    // Saludo: máximo una vez por día por usuario.
-    var hoy = new Date().toISOString().slice(0,10);
+    // Saludo: máximo una vez por día por usuario (el día de Bogotá).
+    var hoy = hoyBogota();
     if(localStorage.getItem('hus_saludo_dia') !== hoy){
       try {
         var rs = await fetch('/vida/saludo', {headers: authH()});
@@ -9220,7 +9226,11 @@ async function initApp(){
   // Filtrar acciones soloAdmin del command palette para no-admins
   if(typeof filtrarAccionesPorRol === 'function') filtrarAccionesPorRol();
   // El saludo, lo que vence y el estado de la IA de la pantalla de Analizar.
-  if(typeof paPrepararInicio === 'function') paPrepararInicio();
+  // Dentro de la página nueva se preparan la primera vez que se abre Analizar
+  // (paInicioSiHaceFalta, en tab() y en responderGlosa): «lo que vence» pide el
+  // tablero de vencimientos entero (1,5 MB con 7.909 glosas), y no hace falta
+  // si se abrió Mis glosas, Vencimientos o Historial (10-11-2026).
+  if(!(window.EMBEBIDA && EMBEBIDA.activa) && typeof paInicioSiHaceFalta === 'function') paInicioSiHaceFalta();
   // Capa de Vida (ronda 32): saludo cálido + celebración de logros.
   if(typeof iniciarCapaDeVida === 'function') iniciarCapaDeVida();
   // Hash routing — si el usuario llega a /#importacion-masiva, abrir
@@ -9244,6 +9254,20 @@ async function initApp(){
   // Verificar si mostrar onboarding (primera vez)
   if(typeof verificarOnboarding === 'function') verificarOnboarding();
   await loadContratos();
+  // 10-11-2026: dentro de la página nueva —y desde el 30-10 (PN-20) esta página
+  // solo se usa así— no se precarga nada de su portada. Su cabecera, su menú y
+  // su tablero no se ven, y cada pantalla carga lo suyo al abrirse (tab()).
+  // Antes, la primera pantalla de esta página en la sesión arrancaba 46 pedidos
+  // a la vez, con el tablero de vencimientos tres veces (1,5 MB cada una), y
+  // «Vencimientos» tardaba de 12 a 26 s en llenarse con 7.909 glosas de
+  // prueba; cada pedido solo, medio segundo. Los indicadores de la cabecera,
+  // además, pedían las alertas (1 MB) cada 30 s mientras la página estaba
+  // abierta, para nadie.
+  if(window.EMBEBIDA && EMBEBIDA.activa){
+    setTimeout(iniciarLiveChannel, 2000);
+    setTimeout(mostrarDigestUltimaVisita, 1800);
+    return;
+  }
   loadAlertCount();
   loadDash();
   loadHist(1);
@@ -10121,7 +10145,7 @@ function cargarCasoEjemplo(){
   // Fechas de hoy y hoy-2 días para que no salga extemporánea
   var h = new Date();
   var a2 = new Date(); a2.setDate(a2.getDate() - 2);
-  var fmt = function(d){ return d.toISOString().slice(0,10); };
+  var fmt = fechaBogota;
   if($('f-rad')) $('f-rad').value = fmt(a2);
   if($('f-rec')) $('f-rec').value = fmt(h);
   toast('Caso de ejemplo cargado','Famisanar · TA0201 · $114.900 facturado vs $90.000 reconocido. Presione «Analizar con IA» para ver la defensa.','success');
@@ -10284,6 +10308,7 @@ function tab(btn,id){
   // para no mostrar un dictamen viejo. Si no hay glosa activa, no
   // tocar para no borrar trabajo en progreso.
   if(id==='analizar'){
+    if(typeof paInicioSiHaceFalta === 'function') paInicioSiHaceFalta();
     try{
       var lr = window.lastResult || null;
       var wf = lr && (lr.workflow_state || lr.estado || '');
@@ -11825,9 +11850,9 @@ async function restaurarVersion(glosaId, versionId){
 }
 
 async function exportarERP(){
-  var desde = prompt('Fecha desde (YYYY-MM-DD):', new Date(Date.now()-30*86400000).toISOString().slice(0,10));
+  var desde = prompt('Fecha desde (YYYY-MM-DD):', fechaBogota(new Date(Date.now()-30*86400000)));
   if(!desde) return;
-  var hasta = prompt('Fecha hasta (YYYY-MM-DD):', new Date().toISOString().slice(0,10));
+  var hasta = prompt('Fecha hasta (YYYY-MM-DD):', hoyBogota());
   if(!hasta) return;
   try{
     showLoading();
@@ -15350,7 +15375,7 @@ async function cargarVacacionesPropias(){
     if(u.vacaciones_desde && u.vacaciones_hasta){
       var desde = u.vacaciones_desde.slice(0,10);
       var hasta = u.vacaciones_hasta.slice(0,10);
-      var hoy = new Date().toISOString().slice(0,10);
+      var hoy = hoyBogota();
       var activa = (desde <= hoy && hoy <= hasta);
       box.innerHTML =
         '<div style="background:'+(activa ? 'rgba(245,158,11,.10)' : 'rgba(3,105,161,.08)')+
@@ -16664,6 +16689,14 @@ function navReporte(id){
   sidebarTab(target, id);
 }
 function pintarRepTabbars(){
+  // 10-11-2026: dentro de la página nueva no se pintan. Ella tiene su menú y sus
+  // pestañas: Mando y Tablero son de «7 · Informes» y Glosas ADRES de «3 · Enviar».
+  // Aquí salían las tres juntas, como en la página vieja, y en Mando y Tablero
+  // repetían las pestañas de Informes.
+  if(window.EMBEBIDA && EMBEBIDA.activa){
+    document.querySelectorAll('.rep-tabbar-host').forEach(function(host){ host.innerHTML = ''; });
+    return;
+  }
   var rol = (window.USER_ROL || '').toUpperCase();
   var verMando = (rol === 'SUPER_ADMIN' || rol === 'COORDINADOR');
   var tabs = [];
@@ -17934,6 +17967,24 @@ function aplicarVista(vista){
 }
 
 // ─── Sprint #6 — Banner glosas vencen en 24h ────────────────────────
+// El renglón de arriba del aviso rojo. 10-11-2026: decía «200 glosa(s) vencen
+// en las próximas 24h» con 5.149 ya vencidas: contaba la lista recortada a 200
+// y metía las vencidas como si vencieran mañana. El motor manda ahora las dos
+// cifras aparte (vencidas, vencen_hoy_o_manana), de todas las glosas.
+// Dice «Sin responder» porque cuenta solo las que falta contestar (su botón
+// abre esa vista): Vencimientos cuenta además las respondidas sin radicar, a
+// las que el plazo les sigue corriendo, y por eso su cifra es mayor.
+function _tituloAvisoPlazo(d){
+  if(d.vencidas === undefined || d.vencidas === null){
+    return 'Sin responder: ' + fmtNum(d.total) + ' glosa(s) vencidas o que vencen hoy o mañana';
+  }
+  var partes = [];
+  if(d.vencidas) partes.push(fmtNum(d.vencidas) + (d.vencidas === 1 ? ' glosa vencida' : ' glosas vencidas'));
+  var pronto = d.vencen_hoy_o_manana || 0;
+  if(pronto) partes.push(fmtNum(pronto) + (pronto === 1 ? ' vence hoy o mañana' : ' vencen hoy o mañana'));
+  return 'Sin responder: ' + partes.join(' y ');
+}
+
 async function cargarBannerVencen24h(){
   var box = document.getElementById('banner-vencen-24h');
   if(!box) return;
@@ -17950,7 +18001,7 @@ async function cargarBannerVencen24h(){
           '<div style="font-size:1.6rem">⚠</div>' +
           '<div style="flex:1;min-width:200px">' +
             '<div style="font-weight:800;font-size:.95rem">' +
-              d.total + ' glosa(s) vencen en las próximas 24h' +
+              escHtml(_tituloAvisoPlazo(d)) +
             '</div>' +
             '<div style="font-size:.78rem;margin-top:.2rem">' +
               // Dos arreglos del 25-08-2026, los dos vistos en pantalla:
@@ -18732,6 +18783,7 @@ async function responderGlosa(id){
     document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
     var panelAnalizar = document.getElementById('p-analizar');
     if(panelAnalizar) panelAnalizar.classList.add('active');
+    if(typeof paInicioSiHaceFalta === 'function') paInicioSiHaceFalta();
 
     // 2. Pre-rellenar campos
     // EPS - intenta match en el select (incluye matches parciales porque la EPS puede venir con prefijo)
@@ -21001,6 +21053,15 @@ function paPrepararInicio(){
   paVencimientos();
   paModeloEstado();
   paPintarPastillas();
+}
+
+// Una sola vez por página: al arrancar fuera de la página nueva, o la primera
+// vez que se abre «Analizar» dentro de ella (10-11-2026; ver initApp).
+var _paInicioListo = false;
+function paInicioSiHaceFalta(){
+  if(_paInicioListo) return;
+  _paInicioListo = true;
+  paPrepararInicio();
 }
 
 // Cuando aparece algo en el resultado (la espera, el dictamen, el lote), se
@@ -24460,7 +24521,10 @@ function renderResult(d){
     +'<circle cx="24" cy="24" r="16.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2.5 3"/>'
     +'<path d="M16 24.5l5.5 5.5L32 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
     +'</svg>'
-    +'<div class="doc-sello-txt">Generado con IA y revisado por el control de calidad<br/>SINAC SC SAS</div>'
+    // 10-11-2026: el sello decía «Generado con IA» también en el texto fijo
+    // del área, la plantilla y la abstención (la nota del pie, igual).
+    +'<div class="doc-sello-txt">'+(_dictamenLoEscribioLaIA(d) ? 'Generado con IA' : 'Texto fijo del área, sin IA,')
+    +' y revisado por el control de calidad<br/>SINAC SC SAS</div>'
     +'</div>'
     +'</div>'
     +'</div>';
@@ -26333,6 +26397,8 @@ function _extraerArgumentoLimpio(dictamenHtml){
   var cierres = [
     'Nota: Generado con asistencia',
     'Nota: Generado con IA',
+    // La nota del escrito sin IA (10-11-2026, app/services/nota_del_pie.py).
+    'Nota: Texto fijo del área',
     'Nota: Este documento constituye',
     'RESUMEN DE VALORES',
     'Valor objetado Valor aceptado',
@@ -27188,7 +27254,7 @@ var OBJ = { resultado: null, entidades: [] };
 async function objCargar(){
   var sel = document.getElementById('obj-entidad');
   var fecha = document.getElementById('obj-fecha');
-  if(fecha && !fecha.value) fecha.value = new Date().toISOString().slice(0,10);
+  if(fecha && !fecha.value) fecha.value = hoyBogota();  // la del cargue (G-01)
   if(!sel || OBJ.entidades.length) return;
   try{
     var r = await fetch('/objeciones-dgh/entidades', {headers: authH()});
@@ -27288,11 +27354,35 @@ function objChip(texto, color){
 
 var OBJ_COLOR = {'ALTA':'var(--c-green)','MEDIA':'var(--c-amber)','BAJA':'var(--c-red)','SIN CRUCE':'var(--c-red)'};
 
+// 10-11-2026: decía siempre «los que no cruzaron van con la celda del servicio
+// vacía», y varios bots ya la completan con un servicio de la misma factura
+// (DGH-06). Ahora cuenta las que de verdad van vacías (la columna «Sin código»
+// de la tabla por factura) y las que se completaron (las «COMPLETADO» de
+// «Para revisar»).
+function objLoQueFaltaDelServicio(d){
+  var vacias = (d.por_factura || []).reduce(function(s, f){ return s + (Number(f.sin_codigo) || 0); }, 0);
+  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO/.test(f.aviso || ''); }).length;
+  var partes = ['El archivo lleva los ' + d.objeciones + ' renglones.'];
+  if(vacias){
+    partes.push('<b style="color:var(--c-red)">' + vacias + (vacias === 1 ? ' va' : ' van')
+      + ' sin el código del servicio (SLNSERPRO)</b>: el DGH devuelve el archivo así; '
+      + (vacias === 1 ? 'complételo' : 'complételos') + ' antes de subirlo.');
+  }
+  if(completadas){
+    partes.push(completadas + (completadas === 1 ? ' se completó' : ' se completaron')
+      + ' con un servicio de la misma factura: ' + (completadas === 1 ? 'confírmelo.' : 'confírmelos.'));
+  }
+  if(vacias || completadas) partes.push('Están en «Para revisar» y en la hoja REVISAR del respaldo.');
+  else partes.push('Todos llevan su servicio.');
+  return '<div class="obj-falta-servicio" style="font-size:.72rem;color:var(--text3);margin-top:.5rem">'
+    + partes.join(' ') + '</div>';
+}
+
 function objPintar(d){
   var caja = document.getElementById('obj-resultado');
 
   var reglas = d.reglas_ok
-    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código inventado, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
+    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código del servicio inventado ni vacío, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
     : '<div style="font-size:.8rem;color:var(--c-red)"><b>Reglas incumplidas:</b><br>' + d.fallas_reglas.map(objEsc).join('<br>') + '</div>';
 
   // 06-10-2026: el servidor ya calculaba estos avisos (doble glosa, glosa por
@@ -27325,8 +27415,7 @@ function objPintar(d){
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
     + '</div>'
-    + '<div style="font-size:.72rem;color:var(--text3);margin-top:.5rem">El archivo lleva los ' + d.objeciones
-    +   ' renglones: los que no cruzaron van con la celda del servicio vacía para completarlos a mano.</div>'
+    + objLoQueFaltaDelServicio(d)
     + '</div>';
 
   // Lo que hay que mirar antes de subir
@@ -27423,6 +27512,10 @@ async function loadGlosasAdres(){
 // Apenas se carga el archivo del ADRES salen las facturas a auditar. El gestor
 // hace clic en una y ahí se le desglosa por qué y qué le glosan.
 var GA_LISTA = [];
+// 10-11-2026: la lista SIN el filtro de estado, para los contadores. Contaban
+// sobre la lista ya filtrada: con «Pendientes» decía «Todas (1) · Cerradas (0)»
+// cuando eran 2 y 1.
+var GA_LISTA_TODAS = [];
 var GA_FILTRO_ESTADO = '';
 
 async function gaCargarLista(){
@@ -27430,29 +27523,40 @@ async function gaCargarLista(){
   if(!caja) return;
   caja.innerHTML = '<div style="padding:1rem;color:var(--text3)">Cargando las facturas…</div>';
   try{
-    var url = '/glosas-adres/facturas' + (GA_PAQUETE ? '?paquete_id='+GA_PAQUETE : '');
+    var base = '/glosas-adres/facturas' + (GA_PAQUETE ? '?paquete_id='+GA_PAQUETE : '');
+    var url = base;
     if(GA_FILTRO_ESTADO) url += (url.indexOf('?')>=0?'&':'?') + 'estado=' + encodeURIComponent(GA_FILTRO_ESTADO);
-    var r = await fetch(url, {headers: authH()});
-    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
-    GA_LISTA = await r.json();
+    var pedidos = [fetch(url, {headers: authH()})];
+    if(GA_FILTRO_ESTADO) pedidos.push(fetch(base, {headers: authH()}));
+    var rs = await Promise.all(pedidos);
+    if(!rs[0].ok) throw new Error(_respuestaSinExplicacion(rs[0].status));
+    GA_LISTA = await rs[0].json();
+    GA_LISTA_TODAS = !GA_FILTRO_ESTADO ? GA_LISTA : (rs[1].ok ? await rs[1].json() : GA_LISTA);
     gaPintarLista();
   }catch(e){
     caja.innerHTML = '<div style="color:#991b1b;padding:1rem">No se pudo traer la lista: '+escHtml(e.message)+'</div>';
   }
 }
 
+// Cuántas facturas hay en cada estado, sobre la lista que se le pase.
+function gaConteoEstados(lista){
+  var c = {total: (lista || []).length, 'PENDIENTE': 0, 'EN PROCESO': 0, 'CERRADA': 0};
+  (lista || []).forEach(function(f){ if(Object.prototype.hasOwnProperty.call(c, f.estado) && f.estado !== 'total') c[f.estado]++; });
+  return c;
+}
+
 function gaPintarLista(){
   var caja = document.getElementById('ga-lista');
   if(!caja) return;
-  if(!GA_LISTA.length){
+  var todas = (GA_LISTA_TODAS && GA_LISTA_TODAS.length) ? GA_LISTA_TODAS : GA_LISTA;
+  if(!todas.length){
     caja.innerHTML = '<div class="chart-card" style="padding:1.2rem;color:var(--text3)">'+
-      (GA_FILTRO_ESTADO ? 'No hay facturas en estado '+escHtml(GA_FILTRO_ESTADO)+'.'
-                        : 'Todavía no hay facturas. Cargue el archivo del ADRES con «Cargar paquete».')+'</div>';
+      'Todavía no hay facturas. Cargue el archivo del ADRES con «Cargar paquete».</div>';
     return;
   }
-  var pend = GA_LISTA.filter(function(f){ return f.estado === 'PENDIENTE'; }).length;
-  var proc = GA_LISTA.filter(function(f){ return f.estado === 'EN PROCESO'; }).length;
-  var cerr = GA_LISTA.filter(function(f){ return f.estado === 'CERRADA'; }).length;
+  // Los contadores, sobre TODAS las facturas del paquete (10-11-2026).
+  var conteo = gaConteoEstados(todas);
+  var pend = conteo['PENDIENTE'], proc = conteo['EN PROCESO'], cerr = conteo['CERRADA'];
   var totGlosas = GA_LISTA.reduce(function(a,f){ return a + f.glosas; }, 0);
   var totValor  = GA_LISTA.reduce(function(a,f){ return a + f.valor_glosado; }, 0);
 
@@ -27460,7 +27564,7 @@ function gaPintarLista(){
     '<div class="chart-hdr" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">'+
       '<span>Facturas a auditar · '+GA_LISTA.length+' · '+totGlosas+' glosas · '+fmtCOP(totValor)+'</span>'+
       '<span style="display:flex;gap:.35rem">'+
-        [['', 'Todas', GA_LISTA.length], ['PENDIENTE','Pendientes',pend],
+        [['', 'Todas', conteo.total], ['PENDIENTE','Pendientes',pend],
          ['EN PROCESO','En proceso',proc], ['CERRADA','Cerradas',cerr]].map(function(o){
           var activo = GA_FILTRO_ESTADO === o[0];
           return '<button class="btn '+(activo?'btn-primary':'btn-ghost')+'" style="font-size:.72rem;padding:.22rem .6rem" '+
@@ -27473,6 +27577,10 @@ function gaPintarLista(){
       '<th style="padding:.45rem">Factura</th><th>Paciente</th><th>Gestor</th>'+
       '<th style="text-align:right">Glosas</th><th style="text-align:right">Glosado</th>'+
       '<th>Avance</th><th>Estado</th></tr></thead><tbody>';
+  if(!GA_LISTA.length){
+    h += '<tr><td colspan="7" style="padding:1rem;color:var(--text3)">No hay facturas en estado '+escHtml(GA_FILTRO_ESTADO)+'. '+
+         'Oprima «Todas» para verlas todas.</td></tr>';
+  }
   GA_LISTA.forEach(function(f){
     var col = f.estado==='CERRADA' ? '#15803d' : (f.estado==='EN PROCESO' ? '#b45309' : 'var(--text3)');
     h += '<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="gaAbrirFactura(\''+
@@ -27507,6 +27615,7 @@ function gaAbrirFactura(numero){
 function gaVolverALista(){
   document.getElementById('ga-resultado').innerHTML = '';
   document.getElementById('ga-factura').value = '';
+  GA_FILTRO_ESTADO = '';  // «Ver todas las facturas» es todas (10-11-2026)
   gaCargarLista();
   var caja = document.getElementById('ga-lista');
   if(caja) caja.scrollIntoView({behavior:'smooth', block:'nearest'});
@@ -27932,6 +28041,17 @@ async function gaAplicarLote(causal, clasificacion){
   }
 }
 
+// Lo que glosó el ADRES en la factura, incluida la glosa total (la cifra de la
+// lista de facturas), y cuánto de eso es glosa total (10-11-2026).
+function gaValorGlosadoAdres(r){
+  r = r || {};
+  return (r.valor_glosado_adres != null) ? r.valor_glosado_adres : (r.valor_glosado || 0);
+}
+function gaNotaValorGlosado(r){
+  var totales = Number((r || {}).valor_glosas_totales || 0);
+  return totales > 0 ? 'según el ADRES · incluye ' + fmtCOP(totales) + ' de glosa total' : 'según el ADRES';
+}
+
 function gaPintar(d){
   var r = d.resumen;
   var h = '';
@@ -27960,7 +28080,9 @@ function gaPintar(d){
 
   h += '<div class="kpi-grid">'+
        '<div class="kpi"><div class="kpi-lbl">Glosas</div><div class="kpi-num">'+r.glosas+'</div><div class="kpi-sub">'+r.pendientes+' sin decidir</div></div>'+
-       '<div class="kpi"><div class="kpi-lbl">Valor glosado</div><div class="kpi-num"> ' + fmtCOP(r.valor_glosado)+'</div><div class="kpi-sub">según el ADRES</div></div>'+
+       // 10-11-2026: todo lo que glosó el ADRES, como en la lista de facturas;
+       // decía «según el ADRES» con la cifra sin la glosa total.
+       '<div class="kpi"><div class="kpi-lbl">Valor glosado</div><div class="kpi-num"> ' + fmtCOP(gaValorGlosadoAdres(r))+'</div><div class="kpi-sub">'+escHtml(gaNotaValorGlosado(r))+'</div></div>'+
        '<div class="kpi"><div class="kpi-lbl">Aceptado</div><div class="kpi-num"> ' + fmtCOP(r.valor_aceptado)+'</div><div class="kpi-sub">lo que se reconoce</div></div>'+
        '<div class="kpi"><div class="kpi-lbl">Sigue glosado</div><div class="kpi-num"> ' + fmtCOP(r.sigue_glosado_detallado)+'</div><div class="kpi-sub">en el detallado</div></div>'+
        '</div>';
@@ -29676,7 +29798,7 @@ async function exportXLSX(){
     var blob=await r.blob();
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download='historial_glosas_hus_'+new Date().toISOString().slice(0,10)+'.xlsx';
+    a.download='historial_glosas_hus_'+hoyBogota()+'.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);}, 2000);
     hideLoading();
@@ -29722,7 +29844,7 @@ async function exportarFormatoDGH(){
     var blob = await r.blob();
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'glosas_dgh_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.xlsx';
+    a.download = 'glosas_dgh_' + hoyBogota().replace(/-/g,'') + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     hideLoading();
@@ -29760,6 +29882,18 @@ function histFechaBogota(v){
   var d = new Date(s);
   if(isNaN(d.getTime())) return String(v).substring(0, 10);
   return d.toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+
+// Una fecha en hora de Bogotá (AAAA-MM-DD). `toISOString()` da el día en UTC,
+// que después de las 7 p. m. ya es mañana: Objeciones DGH proponía esa fecha
+// para el cargue, y el saludo del día, las vacaciones, el caso de ejemplo y el
+// nombre de los archivos que se bajan cambiaban de día antes de tiempo
+// (10-11-2026).
+function fechaBogota(d){
+  return (d || new Date()).toLocaleDateString('en-CA', {timeZone: 'America/Bogota'});
+}
+function hoyBogota(){
+  return fechaBogota(new Date());
 }
 
 // Quita todos los filtros de Historial, también los de arriba (búsqueda, EPS y
@@ -29887,7 +30021,7 @@ function exportCSV(){
   });
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
-  a.download='glosas_hus_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.download='glosas_hus_'+hoyBogota()+'.csv';
   a.click();
   toast('CSV exportado','Archivo descargado','success');
 }
@@ -29938,12 +30072,21 @@ async function loadAlertas(){
 // días después del plazo.
 var VENC = {datos:null, glosas:[]};
 
+// La nota de cada nivel sale del umbral que manda el motor (`umbrales` de
+// /alertas/vencimientos). 10-11-2026: decía «2 días o menos» fijo, y desde el
+// 04-11 la crítica es a 3 (PN-24); la misma pantalla, arriba, decía «3 crítica».
 var VENC_NIVELES = [
   {k:'VENCIDA',    cls:'u-vencida',    lbl:'Vencidas',   nota:'plazo cumplido'},
-  {k:'CRITICA',    cls:'u-critica',    lbl:'Críticas',   nota:'2 días o menos'},
-  {k:'ALTA',       cls:'u-alta',       lbl:'Alerta alta',nota:'5 días o menos'},
-  {k:'PREVENTIVO', cls:'u-preventivo', lbl:'Preventivas',nota:'10 días o menos'}
+  {k:'CRITICA',    cls:'u-critica',    lbl:'Críticas',   umbral:'critica'},
+  {k:'ALTA',       cls:'u-alta',       lbl:'Alerta alta',umbral:'alta'},
+  {k:'PREVENTIVO', cls:'u-preventivo', lbl:'Preventivas',umbral:'preventivo'}
 ];
+function vencNotaDe(n, umbrales){
+  if(n.nota) return n.nota;
+  var d = umbrales && umbrales[n.umbral];
+  if(d === undefined || d === null) return '';
+  return d + (Number(d) === 1 ? ' día' : ' días') + ' o menos';
+}
 
 function vencClase(u){
   var n = VENC_NIVELES.filter(function(x){return x.k===u})[0];
@@ -31331,7 +31474,7 @@ function radicarPintar(){
     return '<div class="rad-card" style="--rad-c:' + p.color + '">'
       + '<h4>' + escHtml(p.nombre) + '</h4>'
       + '<div class="rad-nums">'
-      +   '<div><b>' + listas + '</b><span>listas</span></div>'
+      +   '<div title="RESPONDIDAS, con su escrito, que todavía no están en el libro"><b>' + listas + '</b><span>respondidas sin radicar</span></div>'
       +   '<div><b>' + c.pendientes + '</b><span>en el libro</span></div>'
       +   '<div><b>' + c.radicadas + '</b><span>radicadas</span></div>'
       +   '<div><b style="color:' + (c.atoradas ? '#dc2626' : 'inherit') + '">' + c.atoradas + '</b><span>por mirar</span></div>'
@@ -31356,7 +31499,7 @@ function radicarPintar(){
   var otros = Object.keys(porPortal).filter(function(k){ return !RAD_PORTALES.some(function(p){ return p.id === k; }); });
   html += '<div class="rad-card" style="--rad-c:#94a3b8"><h4>Portales que hace una persona</h4>'
     + '<div class="porque">FOMAG, NUEVA EPS y DGH piden captcha o token: no hay robot que lo haga solo. Si se mandan al libro, quedan «a mano» para que una persona las radique y lo confirme.</div>'
-    + '<div class="porque">' + (otros.length ? otros.map(function(k){ return escHtml(k) + ': <b>' + porPortal[k] + '</b> lista(s)'; }).join(' · ') : 'Ninguna lista de esos portales.') + '</div>'
+    + '<div class="porque">' + (otros.length ? otros.map(function(k){ return escHtml(k) + ': <b>' + porPortal[k] + '</b> respondida(s) sin radicar'; }).join(' · ') : 'Ninguna respondida sin radicar de esos portales.') + '</div>'
     + '</div>';
   document.getElementById('rad-portales').innerHTML = html;
   radicarPintarExcel();
@@ -31700,7 +31843,7 @@ function radicarPintarListas(){
     var porque = !res.respondidas
       ? 'Hoy ninguna glosa está en estado RESPONDIDA, que es lo que el robot radica: una respuesta con su dictamen, marcada como RESPONDIDA y todavía sin radicar.'
       : 'De las ' + res.respondidas + ' glosas en estado RESPONDIDA, ' + (res.ya_en_libro || 0) + ' ya están en el libro y ' + (res.sin_dictamen || 0) + ' no tienen dictamen.';
-    cont.innerHTML = '<div class="auto-vacio">No hay respuestas listas para mandar al libro. ' + escHtml(porque)
+    cont.innerHTML = '<div class="auto-vacio">No hay respondidas sin radicar para mandar al libro. ' + escHtml(porque)
       + '<br>Si las respuestas están en un Excel, súbalo arriba, en <a href="#" onclick="radicarIrAlExcel();return false">«📤 Subir Excel de respuestas al portal»</a>.</div>';
     return;
   }
@@ -31749,6 +31892,16 @@ function radicarContar(){
   var el = document.getElementById('rad-n-sel'); if(el) el.textContent = n;
 }
 
+// 10-11-2026: decía siempre «Siguiente paso: Radicar 1 de piloto», también cuando
+// los escudos rechazaron todas y no entró ninguna al libro.
+function radicarSiguientePaso(d){
+  d = d || {};
+  if((d.encoladas || 0) > 0) return 'Siguiente paso: «▶ Radicar 1 de piloto» en el portal que corresponda.';
+  if((d.humano_requerido || 0) > 0) return 'Siguiente paso: una persona las radica en el portal y lo confirma en «📮 Ver el libro completo».';
+  if((d.ya_estaban || 0) > 0 && !(d.rechazadas || []).length) return 'No entró ninguna nueva: ya estaban en el libro.';
+  return 'No entró ninguna al libro: corrija en la bandeja lo que dice cada motivo y vuelva a mandarlas.';
+}
+
 async function radicarMandarAlLibro(){
   var ids = Array.from(document.querySelectorAll('#rad-listas .rad-sel:checked')).map(function(c){ return Number(c.value); });
   if(!ids.length){ toast('Libro de radicación', 'Marque primero las respuestas que quiere mandar.', 'warning'); return; }
@@ -31769,7 +31922,7 @@ async function radicarMandarAlLibro(){
       + (rech.length ? '<table class="rad-tabla" style="margin-top:.4rem"><thead><tr><th>Factura</th><th>Por qué no</th></tr></thead><tbody>'
           + rech.map(function(x){ var g = porId[x.glosa_id] || {}; return '<tr><td>' + escHtml(g.factura || ('#' + x.glosa_id)) + '</td><td style="white-space:normal">' + escHtml(x.motivo || '') + '</td></tr>'; }).join('')
           + '</tbody></table>' : '')
-      + '<small>Siguiente paso: «▶ Radicar 1 de piloto» en el portal que corresponda.</small></div>';
+      + '<small>' + escHtml(radicarSiguientePaso(d)) + '</small></div>';
     radicarCargar();
   }catch(e){ res.innerHTML = '<span class="auto-error">Conexión: ' + escHtml(e.message) + '</span>'; }
 }
@@ -32054,7 +32207,7 @@ function vencPintarCards(){
       +'<div class="vc-l">'+n.lbl+'</div>'
       +'<div class="vc-n">'+(c[n.k]||0)+'</div>'
       +'<div class="vc-v"> ' + fmtCOP(valor)+'</div>'
-      +'<div class="vc-d">'+n.nota+'</div>'
+      +'<div class="vc-d">'+escHtml(vencNotaDe(n, VENC.datos.umbrales))+'</div>'
       +'</div>';
   }).join('');
 }
@@ -33082,11 +33235,18 @@ function armarSoltar(ev, cual){
   document.getElementById('armar-file-' + cual).files = fs;
   armarElegido(cual);
 }
+// El peso de un archivo, para leerlo de un vistazo: «5 KB», «1,2 MB». La hoja
+// de trabajo de 5 KB decía «0.0 MB» (prueba del 10-11-2026).
+function pesoDelArchivo(bytes){
+  var n = Math.max(Number(bytes) || 0, 0);
+  if(n < 1048576) return Math.max(n ? 1 : 0, Math.round(n / 1024)) + ' KB';
+  return (n / 1048576).toLocaleString('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' MB';
+}
 function armarElegido(cual){
   var f = armarArchivo(cual); if(!f) return;
   var rotulo = (cual === 'fact') ? '1 · Hoja de trabajo o acta' : '2 · Archivo de la EPS';
   document.getElementById('armar-txt-' + cual).innerHTML =
-    '<b>' + escHtml(f.name) + '</b><small>' + rotulo + ' · ' + (f.size/1048576).toFixed(1) + ' MB</small>';
+    '<b>' + escHtml(f.name) + '</b><small>' + rotulo + ' · ' + pesoDelArchivo(f.size) + '</small>';
   document.getElementById('armar-drop-' + cual).classList.add('con-archivo');
   armarEstado('','');
 }
@@ -33197,10 +33357,10 @@ function armarMallasPoner(sel){
                    : 'las mallas de la entidad: varios Excel, una carpeta o un .zip') + '</small>';
     return;
   }
-  var mb = ARMAR_MALLAS.reduce(function(s, f){ return s + f.size; }, 0) / 1048576;
+  var peso = ARMAR_MALLAS.reduce(function(s, f){ return s + f.size; }, 0);
   drop.classList.add('con-archivo');
   txt.innerHTML = '<b>' + ARMAR_MALLAS.length + ' archivo(s) de la entidad</b><small>3 · Trabajo de conciliación · '
-    + mb.toFixed(1) + ' MB' + (sel.otros ? ' · ' + sel.otros + ' archivo(s) que no son Excel (los PDF) no se suben' : '')
+    + pesoDelArchivo(peso) + (sel.otros ? ' · ' + sel.otros + ' archivo(s) que no son Excel (los PDF) no se suben' : '')
     + '</small>';
   armarEstado('','');
 }
@@ -33862,6 +34022,22 @@ async function _mesaGuardarFirmas(){
   }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); return false; }
 }
 
+// La mesa cerrada se firma con lo que nadie decidió como ratificado (la
+// fórmula del modelo): sus cifras dicen lo mismo que el acta. Antes decía
+// «Ratificado $ 5.800» y el acta, $ 53.800 (prueba del 10-11-2026).
+function mesaRatificadoYSinDecidir(r, cerrada){
+  var pendiente = Math.max(r.pendiente || 0, 0);
+  var sinDecidir = r.sin_repartir + ' renglón(es)';
+  if(!r.sin_repartir || pendiente <= 0.009) return {ratificado: fmtCOP(r.ratificado), sinDecidir: sinDecidir};
+  if(cerrada) return {
+    ratificado: fmtCOP((r.ratificado || 0) + pendiente) + '<small style="display:block;font-weight:400">incluye '
+      + fmtCOP(pendiente) + ' sin decidir</small>',
+    sinDecidir: sinDecidir + '<small style="display:block;font-weight:400">en el acta, ratificados</small>'
+  };
+  return {ratificado: fmtCOP(r.ratificado),
+    sinDecidir: sinDecidir + '<small style="display:block;font-weight:400">' + fmtCOP(pendiente) + '</small>'};
+}
+
 function mesaCifras(){
   var r = MESA.resumen;
   var c = [
@@ -33870,11 +34046,12 @@ function mesaCifras(){
   ];
   if(r.aceptado_en_tramite) c.push(['Aceptado glosa inicial', fmtCOP(r.aceptado_en_tramite)]);
   if(r.facturas_con_nota_credito) c.push(['Facturas con nota crédito', r.facturas_con_nota_credito]);
+  var rd = mesaRatificadoYSinDecidir(r, MESA.estado === 'CERRADA');
   c = c.concat([
     ['Por conciliar', fmtCOP(r.por_conciliar != null ? r.por_conciliar : r.glosado)],
     ['Acepta IPS', fmtCOP(r.acepta_ips)],
-    ['Levanta EPS', fmtCOP(r.levanta_entidad)], ['Ratificado', fmtCOP(r.ratificado)],
-    ['Sin decidir', r.sin_repartir + ' renglón(es)'],
+    ['Levanta EPS', fmtCOP(r.levanta_entidad)], ['Ratificado', rd.ratificado],
+    ['Sin decidir', rd.sinDecidir],
     ['Falta definir', r.con_aviso + ' renglón(es)']
   ]);
   if(r.valor_refacturar) c.push(['Refacturar', fmtCOP(r.valor_refacturar)]);
@@ -35009,8 +35186,7 @@ function actaxSoltar(ev){
 function actaxElegido(){
   var f = actaxArchivo(); if(!f) return;
   var txt = document.getElementById('actax-drop-txt');
-  var mb = (f.size/1048576).toFixed(1);
-  txt.innerHTML = '<b>' + escHtml(f.name) + '</b><small>' + mb + ' MB · listo</small>';
+  txt.innerHTML = '<b>' + escHtml(f.name) + '</b><small>' + pesoDelArchivo(f.size) + ' · listo</small>';
   document.getElementById('actax-drop').classList.add('con-archivo');
   actaxEstado('','');
   var res = document.getElementById('actax-resumen');
@@ -35021,6 +35197,26 @@ function actaxEstado(msg, clase){
   if(!e) return;
   e.className = 'auto-estado ' + (clase||'');
   e.innerHTML = msg;
+}
+// Lo que sigue sin decidir en el acta (prueba del 10-11-2026). El acta 999
+// decía «lista para firmar» con $ 48.000 que nadie decidió, y el acta los
+// firmaba como ratificados: la fórmula del modelo da por ratificado lo que
+// no se acepta ni se levanta. «Lista para firmar» sigue queriendo decir que
+// las cifras cuadran; esto se dice aparte, como en la mesa.
+function actaxAvisoSinDecidir(d){
+  var n = (d && d.lineas_sin_decidir) || 0;
+  if(!n) return '';
+  var txt = 'Ojo: ' + n + (n === 1 ? ' línea sigue' : ' líneas siguen') + ' sin decidir ('
+    + fmtCOP(d.valor_sin_decidir || 0) + ')';
+  if((d.ratificado_sin_decidir || 0) > 0)
+    txt += (n === 1 ? ' y en el acta sale como ratificada' : ' y en el acta salen como ratificadas')
+      + ' (ratificado en el acta: ' + fmtCOP(d.ratificado_en_el_acta || 0) + ')';
+  return txt + (n === 1 ? '. Revísela antes de firmar.' : '. Revíselas antes de firmar.');
+}
+// El mismo dato, en las descargas (cabecera X-Sin-Decidir).
+function actaxSinDecidirDeLaCabecera(r){
+  try{ return JSON.parse((r && r.headers && r.headers.get('X-Sin-Decidir')) || '{}') || {}; }
+  catch(_){ return {}; }
 }
 async function actaxRevisar(){
   var f = actaxArchivo(); if(!f){ toast('Falta el archivo','Suba primero el Excel del acta','warning'); return; }
@@ -35042,7 +35238,17 @@ async function actaxRevisar(){
         html += '<br>· fila ' + (h.fila_excel||'—') + ' ' + escHtml(h.factura||'') + ': ' + escHtml(h.problema);
       });
       if(d.hallazgos.length>8) html += '<br>· … y ' + (d.hallazgos.length-8) + ' más (hoja REVISION del Excel optimizado)';
-    } else {
+    }
+    if(d.lineas_sin_decidir){
+      html += '<br><b style="color:var(--c-amber,#b45309)">'
+        + (d.hallazgos && d.hallazgos.length ? '' : 'Las cifras cuadran. ')
+        + escHtml(actaxAvisoSinDecidir(d)) + '</b>';
+      (d.sin_decidir || []).slice(0,8).forEach(function(x){
+        html += '<br>· fila ' + (x.fila_excel||'—') + ' ' + escHtml(x.factura||'') + ' ' + escHtml(x.cod_glosa||'') + ': ' + cop(x.valor);
+      });
+      if(d.lineas_sin_decidir>8) html += '<br>· … y ' + (d.lineas_sin_decidir-8) + ' más (hoja REVISION del Excel optimizado)';
+    }
+    if(!(d.hallazgos && d.hallazgos.length) && !d.lineas_sin_decidir){
       html += '<br><b style="color:var(--c-verde,#16a34a)">El acta cuadra completa: lista para firmar.</b>';
     }
     html += '</div>';
@@ -35067,10 +35273,12 @@ async function actaxOptimizar(){
     a.download = m ? m[1] : 'ACTA_OPTIMIZADA.xlsm';
     document.body.appendChild(a); a.click(); a.remove();
     var hz = r.headers.get('X-Hallazgos') || '0';
+    var sinDecidir = actaxAvisoSinDecidir(actaxSinDecidirDeLaCabecera(r));
     actaxEstado(hz==='0'
-      ? 'Excel optimizado descargado: el acta cuadra completa.'
-      : 'Excel descargado con ' + hz + ' hallazgo(s) listados en la hoja REVISION.',
-      hz==='0' ? 'auto-ok' : '');
+      ? (sinDecidir ? 'Excel optimizado descargado: las cifras cuadran. ' + escHtml(sinDecidir)
+                    : 'Excel optimizado descargado: el acta cuadra completa.')
+      : 'Excel descargado con ' + hz + ' hallazgo(s) listados en la hoja REVISION.' + (sinDecidir ? ' ' + escHtml(sinDecidir) : ''),
+      hz==='0' && !sinDecidir ? 'auto-ok' : '');
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
   finally{ btn.textContent = t0; btn.disabled = false; }
 }
@@ -35090,9 +35298,11 @@ async function actaxPdf(){
     a.href = url; a.download = (f.name || 'ACTA').replace(/\.[^.]+$/, '') + '.pdf';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-    actaxEstado(hallazgos
+    var sinDecidir = actaxAvisoSinDecidir(actaxSinDecidirDeLaCabecera(r));
+    actaxEstado((hallazgos
       ? 'PDF del acta descargado. Ojo: el acta tiene ' + hallazgos + ' hallazgo(s) de cuadre; use «Revisar» para verlos antes de firmar.'
-      : 'PDF del acta descargado: las cifras cuadran.', hallazgos ? 'auto-error' : 'auto-ok');
+      : 'PDF del acta descargado: las cifras cuadran.') + (sinDecidir ? ' ' + escHtml(sinDecidir) : ''),
+      hallazgos ? 'auto-error' : (sinDecidir ? '' : 'auto-ok'));
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
@@ -35342,7 +35552,15 @@ async function buscarAutorizacionesRips(){
       return;
     }
     await _vaGuardarBlob(r, 'INFORME_AUTORIZACIONES_RIPS.xlsx');
-    _vaMsg('va-rips-estado','Informe descargado. Se revisaron '+n+' archivo(s).','var(--success,#10b981)');
+    // 11-11-2026: el motor dice cuántos RIPS leyó de verdad y cuántos
+    // archivos no lo eran (antes se contaba lo subido, fuera RIPS o no).
+    var leidos = parseInt(r.headers.get('X-Rips-Leidos'), 10);
+    var noLeidos = parseInt(r.headers.get('X-Rips-No-Leidos'), 10) || 0;
+    _vaMsg('va-rips-estado',
+      isNaN(leidos) ? 'Informe descargado.'
+        : 'Informe descargado. ' + (leidos === 1 ? 'Se leyó' : 'Se leyeron') + ' ' + leidos + ' RIPS.' +
+          (noLeidos ? ' ' + noLeidos + (noLeidos === 1 ? ' archivo no era un RIPS: está' : ' archivos no eran un RIPS: están') + ' al final de la hoja RESUMEN.' : ''),
+      'var(--success,#10b981)');
     toast('Informe descargado','','success');
   }catch(e){
     _vaMsg('va-rips-estado','Error de conexión: '+e.message,'var(--danger,#ef4444)');
@@ -35789,9 +36007,8 @@ function _spotComandos(query){
       sub:'Descarga las glosas creadas este mes (max 100)',
       run:async function(){
         cerrarSpotlight();
-        var hoy = new Date();
-        var desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0,10);
-        var hasta = hoy.toISOString().slice(0,10);
+        var hasta = hoyBogota();
+        var desde = hasta.slice(0, 8) + '01';  // el 1.º del mes, en Bogotá
         toast('Buscando glosas', desde+' → '+hasta, 'info');
         try {
           var r = await fetch('/glosas/historial-paginado?fecha_desde='+desde+'&fecha_hasta='+hasta+'&per_page=100', {headers:authH()});
@@ -37532,8 +37749,10 @@ function preAudPintarResumen(r){
     preAudTarjeta('Riesgo sin resolver', fmtCOP(r.riesgo_sin_resolver || 0),
       'Bloqueadas que todavía no han vuelto: no sabemos qué se hizo con ellas',
       'var(--sinac-red-600,#DC2626)') +
+    // 11-11-2026: lo que una persona revisa a mano en Validadores va aparte.
     preAudTarjeta('Evaluaciones', fmtNum(r.evaluaciones || 0),
-      (pe.APROBADO || 0) + ' aprobadas · ' + (pe.ADVERTENCIA || 0) + ' con reparo · ' + (pe.BLOQUEO || 0) + ' bloqueadas', null) +
+      (pe.APROBADO || 0) + ' aprobadas · ' + (pe.ADVERTENCIA || 0) + ' con reparo · ' + (pe.BLOQUEO || 0) + ' bloqueadas' +
+      ((r.a_mano && r.a_mano.evaluaciones) ? ' · aparte, ' + fmtNum(r.a_mano.evaluaciones) + ' revisada(s) a mano en Validadores, que no cuentan en estas cifras' : ''), null) +
     preAudTarjeta('Facturas bloqueadas', fmtNum(r.facturas_bloqueadas || 0),
       'Distintas, no evaluaciones: una factura puede consultarse varias veces', null);
 }

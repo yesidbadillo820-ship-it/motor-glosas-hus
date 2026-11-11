@@ -461,6 +461,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   las pruebas las hace él mismo en el chat. Si un trabajo de verdad lo
   necesitara, primero lo propone con su costo (G-24) y espera la orden.
   *(29-10-2026 · chat de ese día)*
+  - **Lo repitió el 10-11-2026:** «no trabaje con agentes hagalo todo desde aca».
+    Ese día Claude lanzó 14 agentes para calificar la tanda 1 de la batería
+    masiva y revisar sus arreglos, porque la sesión venía en un modo que los
+    pide («ultracode»), sin haber releído esta decisión. Yesid los mandó a
+    parar.
+    - *Lo anotó Claude:* esta decisión manda sobre cualquier modo de la sesión
+      que pida agentes. Avisar el costo no basta: sin la orden de Yesid no se
+      lanzan.
 - **G-39 · Tres chats, y la nota en la bitácora antes de borrar cada uno.**
   Tenía 25 chats del proyecto abiertos: «hay una opción de poder unificar todo
   esto para borrar todo y que solo nos queden máximo 3 chats y sin tanto ruido
@@ -603,6 +611,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
   dice quién la arregla (el archivo, una persona o el código), se vuelve tarea
   de mejora, y lo resuelto se verifica solo cuando un proceso posterior, con
   sus entidades, ya no lo encuentra. *(06-11-2026 · `app/services/buzon.py`)*
+  - **Los avisos de plazo no van al buzón.** Yesid, 10-11-2026, sobre P-177:
+    «dale, saque los avisos de plazo del Buzón». → *Sin preguntar:*
+    - vencidas, vencen hoy y críticas se trabajan en Inicio y en Vencimientos;
+    - «Subir Excel» y su reporte los siguen contando (hoja CASOS), y sus
+      tarjetas llevan a Vencimientos;
+    - lo que estaba abierto en el buzón se cierra solo al arrancar el motor,
+      con su nota, sin borrar nada.
+
+    *(10-11-2026 · `entrada_unica.Regla.al_buzon`,
+    `procesos_entrada.retirar_del_buzon_lo_que_no_va`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1055,8 +1073,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
   un servicio de la misma factura, marcado en REVISAR: «no puede ir ninguna celda
   de SLNSERPRO vacía, por eso le envié los archivos necesarios para analizar la
   glosa y colocar el servicio». Ya lo cumplen los bots del ADRES (el de la base),
-  COOSALUD, NORSALUD, FAMILIAR, AXA, SEGUROS MUNDIAL y FAMISANAR (desde el
-  04-11-2026, OT-11). Todavía dejan la celda en blanco los de MUTUAL, SALUD
+  COOSALUD, NORSALUD, FAMILIAR, AXA, SEGUROS MUNDIAL, FAMISANAR (desde el
+  04-11-2026, OT-11) y POSITIVA (desde el 10-11-2026, OT-12). Todavía dejan la
+  celda en blanco los de MUTUAL, SALUD
   TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
@@ -1146,7 +1165,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
   correr (CO-25). → *Sin preguntar:* decir en una línea si el trámite queda para
   después. *(09-10-2026 · chat L3213)*
 - **DGH-16 · Pantalla «Objeciones DGH».** Está bien que no procese a ciegas un
-  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 15).
+  archivo que no reconoce. Una entidad nueva recibe su propio bot (hoy son 16).
   Si una entidad cambió los nombres de las columnas, se agregan los nuevos sin
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
@@ -1874,6 +1893,34 @@ fue precisando. Lo propio de cada entidad está en su frente.
     "CRUCE_FAMISANAR_<ddmmaaaa>.xlsx"`. Si él dice que llenó celdas a mano, sin
     `--recruzar`: solo se llenan las vacías y lo que no cuadra va a REVISAR.
     *(04-11-2026 · chat, pregunta con opciones)*
+- **OT-12 · POSITIVA (ARL): la notificación de glosa en PDF.** El 10-11-2026
+  Yesid mandó `ESTADO_DE_GLOSA_INICIAL_2_1.pdf` y el export de servicios del
+  DGH: «necesito armar el de obecciones de la entidad positiva». POSITIVA no
+  manda Excel: manda la «Notificación de glosa» en PDF, con un cuadro por cada
+  glosa («Registro N° 1», «2»…). Cada cuadro trae el código de glosa ya de
+  seis (SO4201, TA0801…), el servicio con su código y su nombre, la observación
+  y el valor. No había bot, y el botón tomaba el PDF como de EMSSANAR (DGH-16).
+  - *Lo propuso Claude, falta que lo confirme:*
+    - el servicio va con el código que nombra POSITIVA cuando la factura lo
+      tiene en DGH, aunque el nombre sea otro (POSITIVA escribe el genérico y
+      el DGH el comercial); también si es el mismo código escrito distinto
+      (129A02 = 129A02H, 00029523-05 = 29523-5);
+    - si ese código lo tienen dos servicios de la factura (en la HUS0000573099
+      el CUPS 903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL), entre
+      esos dos deciden el nombre y el valor, y el renglón va a REVISAR;
+    - si la factura no tiene ese código, se busca por el nombre y el valor con
+      el motor común, y el aviso del lote dice qué código quedó en lugar de
+      cuál; lo que no queda en confianza ALTA va a REVISAR;
+    - el CRDOBSERV lleva «POSITIVA reg. N», el número del registro en el PDF,
+      para ubicarlo en el portal de POSITIVA al responder;
+    - los archivos llevan en el nombre la fecha de la notificación (DGH-11) y
+      adentro la del cargue (G-01).
+  - → *Sin preguntar:* el botón «Objeciones DGH», o `py
+    tools\organizar_objeciones_positiva.py --pdf "<PDF de la notificación>"
+    --servicios-dgh "<SERVICIOS_FACTURADOS_DGH>" --fecha AAAA-MM-DD`, que deja
+    `OBJECIONES_POSITIVA_<ddmmaaaa>.xlsx` y `CRUCE_POSITIVA_<ddmmaaaa>.xlsx` en
+    la carpeta del PDF. Lo que falta por saber está en P-180.
+    *(10-11-2026 · chat de ese día)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -1894,6 +1941,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   preguntar:* así en toda entidad. *(30-09-2026 · `BITACORA.md:1253-1264`;
   09-10-2026, cantidades: «REVISAR + NO LISTO» · `bitacora/2026-10-09_1336_…:24-26`;
   13-10-2026, cobro doble: «Sí, NO LISTO», batería 9c39ebc3)*
+  - 11-11-2026, *lo propuso Claude* (P-186): si el escrito no niega nada pero
+    tampoco trae la fórmula, se le pide a la IA una vez. No frena.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2060,6 +2109,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     borde lo escribió Claude al aplicarlo; las dudas están en P-71.
   - El texto fijo, la plantilla y la abstención no tienen segundo intento y siguen
     como antes (P-71).
+  - 11-11-2026, *lo propuso Claude* (P-185): el párrafo de tarifa que pega el
+    motor tampoco afirma el contrato vigente ni pone la cuenta si la fecha no sale
+    del RIPS. Antes lo afirmaba con la fecha de radicación y este mismo freno
+    dejaba el escrito NO LISTO. El freno ve además «APLICADA LA TARIFA… CONFORME
+    AL CONTRATO X» y «EL CONTRATO ESTABLECE UN DESCUENTO DE…».
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
 - **MG-13 · Contratos y tarifas, anclados a las carpetas del share.** Yesid
@@ -3253,7 +3307,7 @@ preguntarle a los PDF (MP-09).
 
   Cómo se construyó va en la bitácora del frente.
 
-### 5.9 Pre-auditoría SINAC: oficio de devolución
+### 5.9 Pre-auditoría SINAC: oficio de devolución y semáforo
 
 - **PA-01 · El oficio de devolución imprime la observación completa.** Yesid
   mostró la factura auditada con cinco observaciones separadas con «//» y el
@@ -3268,6 +3322,29 @@ preguntarle a los PDF (MP-09).
     - solo se recorta una factura cuyas observaciones juntas pasan de 20.000
       letras (unas once hojas, medido con texto en mayúsculas), y el oficio lo
       dice.
+
+- **PA-02 · El semáforo de los 3 días hábiles cuenta los festivos.** En la
+  prueba y error de la Pre-auditoría (10-11-2026) salió que el plazo para
+  auditar un oficio solo se saltaba sábados y domingos: un oficio recibido el
+  viernes 30-10 salía VENCIDO el jueves 5-11, que con el festivo del lunes 2
+  era su tercer día hábil. Se le preguntó aparte, porque cambia cómo se cuenta
+  el plazo, y contestó: «dale, arregle los nueve». → *Sin preguntar:* los 3
+  días hábiles se cuentan sin sábados, domingos ni festivos, con el mismo
+  calendario del resto del motor. *(10-11-2026 · chat de ese día;
+  `app/services/preauditoria_service.py`, `_es_habil`;
+  `bitacora/2026-11-10_1724_prueba-y-error-de-pre-auditoria.md`)*
+  - **Lo propuso Claude** (van con los nueve arreglos; falta que lo confirme):
+    - la caja 2 de «Fuentes» solo recibe un Excel que traiga la fecha del
+      correo o el CUFE. Si llega el reporte de Radicación, lo dice y no cambia
+      nada;
+    - si ya hay facturas «con factura electrónica» que entraron sin CUFE y sin
+      fecha de correo, «Fuentes» se lo avisa a coordinación y a administración.
+      El motor solo avisa: no las quita. Las del consolidado histórico no
+      cuentan;
+    - un oficio que se quedó sin facturas porque todas siguieron su camino
+      cuenta como COMPLETADO en la pestaña, en las estadísticas y en las
+      tarjetas;
+    - la fecha de recibido de un oficio no puede ser de un día futuro.
 
 ### 5.10 Página nueva (`/v2`)
 
@@ -3596,6 +3673,19 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       las trae. La barra de la izquierda dice «N vencidas» si las hay.
       *09-11-2026:* ya no. El número rojo cuenta las que vencen en 3 días
       hábiles o menos, y las vencidas van en el aviso del botón (PN-26).
+  - *10-11-2026, aplicado sin preguntar en las pantallas que faltaban.* Yesid:
+    «dale, sigue con el 2».
+    - **Inicio:** la tabla «Lo que vence primero» decía «0 días» en toda
+      vencida. Ahora dice «Vencida hace N días» y «Vence hoy», como la bandeja.
+    - **Subir Excel:** el mismo libro daba 66 vencidas en «Libro de Cartera», 81
+      en «Recepción» y 22 en Vencimientos. Ahora las dos pestañas cuentan con la
+      regla única: 15 días hábiles desde la recepción (PN-24) y los niveles de
+      Vencimientos. El semáforo de «Recepción» queda así: negro vencida, rojo 3
+      días o menos, amarillo de 4 a 10, verde más de 10.
+    - **El VENCE de Cartera** se sigue mostrando como dato en cada glosa, y se
+      sigue guardando como antes. *Lo propuso Claude:* la regla
+      VENCE_FUERA_DE_REGLA sigue avisando cuando no cuadra con lo de siempre, y
+      sin fecha de recepción se cuenta con el VENCE de Cartera, y se dice.
   *(04-11-2026 · chat de ese día · `app/services/vencimiento_dinamico.py`, `app/services/bandeja_glosas.py`)*
 - **PN-24 · 15 días hábiles para contestar, en todas las entidades, y la
   crítica a 3 días.** Resuelve P-95.
@@ -3680,6 +3770,57 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **Para volver a la fase 1** basta con `MENU_CON_PESTANAS = false` en
       `static/v2/v2-base.js`.
   *(09-11-2026 · chat de ese día · `static/v2/v2-base.js`, `app/services/uso_pantallas.py`)*
+- **PN-27 · Inicio dice las cifras del mes: el embudo del dinero, las normas
+  que más se citan y el caso del mes.** Sus palabras, con dos imágenes de
+  ejemplo: «me gustaria que en el inicio salga valores y datos asi» y «algo
+  asi». Las cifras de las imágenes son de ejemplo, no del hospital.
+  → *Sin preguntar:* el Inicio de la página nueva lleva, debajo de las tarjetas:
+  1. **el embudo del dinero del mes:** facturado → glosado → respondido dentro
+     del plazo → levantado en conciliación → glosa que se sostuvo, con su
+     porcentaje y, al pie, lo que aún no tiene mesa agendada;
+  2. **las normas que más se citan** en los escritos del mes, con barras;
+  3. **el caso del mes, contado completo:** llegó → análisis → radicada →
+     mesa → en qué terminó, con la glosa, la entidad, la plata en discusión y
+     el plazo.
+  - *Lo propuso Claude* (falta que lo confirme): de dónde sale cada cifra y
+    cómo se escoge el caso del mes. Está en P-181.
+  *(10-11-2026 · chat de ese día · `app/services/inicio_del_mes.py`,
+  `static/v2/v2-inicio.js`)*
+- **PN-28 · «Validadores» no es para el rol de consulta, y cada herramienta
+  va una sola vez.** En la prueba y error de ese botón (11-11-2026) salieron
+  diez cosas que no cuadraban, cada una con su arreglo, y cinco preguntas
+  aparte. Dos de ellas: «¿El usuario de solo consulta sigue viendo
+  Validadores? Propongo quitársela del menú, como en Radicar facturas nuevas»
+  y «¿Reordeno las dos pestañas? Propongo dejar en «RIPS» la revisión y las
+  autorizaciones, y en «ADRES» su validador, una sola vez». Yesid,
+  11-11-2026: «dale, arregle los diez y siga con Consultar». → *Sin
+  preguntar:*
+  - **el rol de consulta no tiene «Validadores» en el menú.** Si llega por la
+    dirección, la pantalla le dice que es de trabajo, sin botones. Tampoco
+    anota en el libro de la pre-auditoría;
+  - **en «RIPS» van la revisión del RIPS y el buscador de autorizaciones; en
+    «ADRES (FURIPS)», el validador del ADRES.** Las dos son pantallas de la
+    página nueva.
+  - **Cambia PN-26 solo en esto:** consulta queda con 28 pantallas (tenía 30
+    desde RF-14).
+  - **Lo propuso Claude** (va con los diez arreglos; falta que lo confirme):
+    - **el veredicto del RIPS dice lo que es:** «Sin reparos en lo que se pudo
+      revisar», «Con advertencias» o «Hay que corregir antes de radicar», y
+      siempre qué se revisó y qué no. Ya no dice «Se puede radicar»;
+    - **la estructura del RIPS se revisa** con el validador que ya existía
+      (`tools/validar_json_rips.py`). Con el RIPS real HUS558039 no encuentra
+      nada, que es lo que debe pasar con un RIPS ya validado;
+    - **la factura en $ 0 y el valor negativo se avisan;** la fecha futura y
+      el servicio anterior al nacimiento del paciente son error;
+    - **los servicios repetidos se cuentan por paciente;**
+    - **lo que revisa una persona se cuenta aparte** de lo que manda el
+      sistema de facturación, en el tablero y en la página de Pre-auditoría;
+    - **el Excel del ADRES se arma al terminar la validación,** no al bajarlo,
+      y el motor conserva la última validación de cada persona;
+    - **el FURIPS vacío es un error,** y las autorizaciones no bajan informe
+      si nada de lo subido es un RIPS.
+  *(11-11-2026 · chat de ese día · `app/services/validador_rips.py`,
+  `app/services/validador_adres_service.py`, `static/v2/v2-validadores.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -3915,6 +4056,117 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - **Quitar una marca no la borra:** queda quién, cuándo y por qué. Una
     factura tiene una sola marca viva a la vez.
   - **No se envía nada,** ni a la entidad ni por correo (RF-10).
+- **RF-13 · Dos apartados que funcionen; el de facturas, completo y con robots.**
+  Yesid, 09-11-2026, en la prueba y error del menú, pantalla por pantalla.
+  - Sus palabras: «yo pedi que hicieramos dos apartados funcionales uno que fuera
+    radicar entidades las glosas y otro que sea radicar los servicios».
+  - Sobre las carpetas de `\\Prime\radicacion_2026` (las de RF-03): «estas
+    carpetas contienen los soportes que se envian a las entidades como la
+    evidencias de lo que se subio y eso es lo que yo quiero que el motro me revise
+    estas rutas me diga si ya todo esta radicado si todo tiene su soporte de que
+    se subio a la plataforma».
+  - Lo que pide, en tres pasos, con sus palabras:
+    1. «el motor revisa las carpetas que ellas tienen ejemplo
+       "\\Prime\radicacion_2026\11. NOVIEMBRE 2026 - SOPORTES
+       RADICACION\ALIANZA MEDELLIN\KARIN\ENV-237885-OK-C"»;
+    2. «revisa todos los soportes que esten bien tipificados que vayan todos los
+       archivos como lo piden las EPS»;
+    3. «arme la estrutura entre a las plataformas y se radique estas facturas pero
+       usando el motor como un tercero para llevar un buen registro de todo».
+  - **Cambia RF-10 en el paso 3.** El 04-11 había dicho «El radicador a mano por
+    ahora, que el motor arme la lista». Ahora pide que el motor entre a las
+    plataformas.
+  - **Siguen valiendo las reglas de siempre:**
+    - antes de un cargue, el piloto de una factura (RF-04: la factura falsa);
+    - el robot corre solo con su orden.
+  - Sobre «Subir Excel»: «ese boton de EXCEL sigo sin entender que es lo que
+    realmente hace y que sea funcional solo lo veo que hace lo mismo que hacen
+    otros botones hay mismo».
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **ir por pasos, y probar cada uno antes del siguiente:**
+      1. ver una carpeta de envío real;
+      2. la lista de lo que pide cada EPS;
+      3. un solo lugar del menú para radicar facturas;
+      4. el primer robot, con una sola entidad y la factura falsa.
+    - **Juntar las pestañas de «Subir Excel»:** «Libro de Cartera» y
+      «Recepción» se vuelven un solo «Recibir glosas» (revisar y meter a la
+      bandeja). «Importación masiva» sale si los datos dicen que nadie la usa.
+  - *09-11-2026, más tarde, sus respuestas:*
+    - **La «C» del envío no quiere decir nada:** «la C es que aveces asi lo
+      colocan sin mas». → *Sin preguntar:* en el nombre del envío solo cuenta el
+      «OK» (RF-07). Lo que venga después («-C», «-DGH») no cambia nada.
+    - **La evidencia de que se subió:** «pantallazos, pdf y imagenes». → *Sin
+      preguntar:* un envío tiene evidencia si trae pantallazos, imágenes o un PDF
+      que no sea uno de los soportes de la factura. Cómo se reconoce cada uno se
+      decide con el listado real del envío del ejemplo.
+    - **El Excel de las entidades ya lo dio, y no se vuelve a pedir:** «ya se la
+      enviado como que donde esta o es que se le olvido que le envie un excel que
+      se llamaba radicar entidades yo creo que me pides una informacion te la doy
+      y cuatro dias despues vuelve y me la pide». Es el de RF-01 y RF-06, y está
+      cargado en la ficha (146 entidades). Antes de preguntarle algo a Yesid, se
+      busca aquí y en lo que ya está cargado.
+    - **Lo que trae ese Excel, según lo que el motor leyó:** por entidad, dónde y
+      cómo se radica (portal o correo, contacto, teléfono y cargo); y para
+      devoluciones y glosas, el medio, el manual (3 entidades) y observaciones.
+      No trae la lista de soportes que exige cada EPS para radicar.
+    - *Lo propuso Claude* (falta que lo confirme): lo que pide cada EPS se aprende
+      de lo que las radicadoras de verdad le mandan. El motor mira, por EPS, qué
+      tipos de soporte van en sus envíos con «OK», junto con la norma y los 12
+      perfiles de junio (`data/perfiles_radicacion.json`). Yesid revisa esa
+      tabla y la corrige.
+  - *10-11-2026, el paso 3 hecho.* Yesid: «dale, arranca con el 1». Lo propuso
+    Claude, con la medición del 09-11 (13.020 envíos con «OK»):
+    - **Qué hace el informe de lo radicado:**
+      - busca la evidencia en cada envío que dice «OK», con sus subcarpetas;
+      - cada factura radicada lleva el estado de su envío: CON EVIDENCIA, SIN
+        EVIDENCIA, POR ACLARAR o SOLO ERROR;
+      - la factura radicada sin carpeta de envío dice «SIN CARPETA DE ENVÍO».
+    - **Dónde se ve:**
+      - en «Radicación y plazos», con cuentas por entidad (la del DGH) y por quién
+        radicó;
+      - en el Excel, en el RESUMEN y en las hojas ENVIOS_SIN_EVIDENCIA y
+        ENVIOS_CON_ERROR.
+    - **Lo que se dio por soporte, no por evidencia, sin preguntar:** «Resultado
+      Validación», «VALIDACION-OK», «SOPORTES», «PARAFISCALES», «Formato de
+      Devolucion» y la factura de la DIAN (`fv…`).
+    - **Lo que queda «por aclarar» hasta que Yesid conteste:**
+      - el PDF con solo el número del envío;
+      - los nombres que no dicen qué son;
+      - «<número>-recibido.pdf» con un número que no es de la factura. Con el de
+        la factura, es el comprobante de recibido.
+    - **La regla** vive en `app/services/evidencia_radicacion.py`.
+  *(09-11-2026 · chat de ese día · `bitacora/2026-11-09_1615_radicar-facturas-lo-que-pidio-el-09-11.md`)*
+
+- **RF-14 · «Radicar facturas nuevas» no es para el rol de consulta.** En la
+  prueba y error de esa pantalla (10-11-2026) salieron ocho cosas que no
+  cuadraban, cada una con su arreglo propuesto. La séptima se le preguntó
+  aparte, porque es de permisos: «¿el usuario de solo consulta debe ver esta
+  pantalla? Propongo quitársela del menú y corregir la guía». Yesid,
+  11-11-2026: «Sigue con todos los arreglos». → *Sin preguntar:* el rol de
+  consulta no tiene «Radicar facturas nuevas» en el menú. Si llega por la
+  dirección, la pantalla le dice que es de trabajo, sin botones.
+  - **Cambia PN-26 solo en esto:** «cada quien ve las mismas pantallas que
+    antes» sigue valiendo, menos esta pantalla para consulta.
+  - **Lo propuso Claude** (va con los ocho arreglos; falta que lo confirme):
+    - **no se arma dos veces:** la factura con paquete armado, de hoy o de otro
+      día, no se arma otra vez; la que el radicador marcó radicada, tampoco.
+      Para cuando Facturación corrige algo hay una casilla, «volver a armar»,
+      que nunca toca las marcadas;
+    - **los 22 días hábiles se cuentan al día en que se mira o se arma,** no al
+      día del informe. Si el informe no es de hoy, la pantalla lo avisa;
+    - **un solo nombre por entidad:** el de la ficha para el NIT de la factura
+      (el del XML; sin él, el del DGH). Nunca se juntan dos entidades por el
+      parecido del nombre. Lo armado antes, en la carpeta del nombre viejo, se
+      sigue viendo;
+    - **un solo armado a la vez:** al que llega segundo se le dice quién está
+      armando y para qué entidad. La lista se baja por entidad;
+    - **lo que el motor anota de cada paquete** va en
+      `<fecha>\_MOTOR_NO_SUBIR`, fuera de la carpeta que el radicador sube;
+    - **la lista del día** trae todos los paquetes de esa carpeta, y «Qué
+      mirar», solo lo que hay que mirar.
+  *(11-11-2026 · chat de ese día · `app/services/radicar_facturas.py`,
+  `armar_paquete.py` y `radicar_marcas.py`;
+  `bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -3930,7 +4182,7 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - líneas 182 y 219: lotes de 499 (CO-27);
   - líneas 60 y 220: «actualizar BITACORA.md» (G-33).
 - `docs/OBJECIONES_DGH_WEB.md:60` y `:76-78`: la celda vacía (DGH-06). Además
-  lista 10 entidades, y hoy son 14.
+  lista 11 entidades, y hoy son 16.
 - `tools/README_respuesta_tramites_dgh_adres.md:65-70`: el sobrante (AD-08).
 - `docs/GLOSAS_ADRES_WEB.md:112-113`: dice que solo un SUPER ADMIN reasigna la
   4506 (AD-13).
@@ -4140,6 +4392,33 @@ aquí y pasa a su frente.
     renumeró a P-172 sin cambiarle el texto.
 
 ### OBJECIONES para DGH
+
+- **P-180 · POSITIVA: el primer cargue, y los códigos que la factura no tiene.**
+  El 10-11-2026 se armaron los dos primeros OBJECIONES de POSITIVA: el de la
+  HUS0000575460 (283 renglones, $30.491.254) y el de la HUS0000575880 (268
+  renglones, $13.107.927). Dos cosas no están comprobadas:
+  - **El código de los procedimientos.** Va el del DGH (873333, 903883H,
+    129A02H, 5DS002…), que es el que nombra POSITIVA en su notificación, o el
+    que el export trae con ese CUPS. En AXA y en MUNDIAL, que son SOAT, DGH solo
+    aceptó el código SOAT en los procedimientos (P-80). POSITIVA nombra CUPS y
+    no SOAT, y por eso no se espera lo mismo; lo dirá el cargue.
+  - **Seis códigos que POSITIVA nombra y la factura no tiene en DGH.** Quedaron
+    con el servicio de la factura que el cruce encontró por el nombre y el
+    valor. En cada factura van los registros y la confianza:
+
+    | POSITIVA | Quedó con | HUS575460 | HUS575880 |
+    |---|---|---|---|
+    | M19275 GLUCOMETRIA | 903883H GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA | 53, ALTA | — |
+    | 873432 Radiografía de antepié | 873333 RADIOGRAFIA DE PIE | 1, ALTA | — |
+    | 931000 TERAPIA FISICA INTEGRAL SOD | 931001 TERAPIA FÍSICA INTEGRAL | 1, ALTA | 12, MEDIA (en REVISAR) |
+    | 1C1016781004101 CEFAZOLINA | 20197845-2 CEFAZOLINA VIAL X 1 G | 1, ALTA | — |
+    | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO | 2, BAJA (en REVISAR) | 1, BAJA (en REVISAR) |
+    | 174665 CONSTILAX | 20087761-2 LACTULOSA SOBRE 66.7% X 15ML | — | 8, ALTA |
+
+  *Mientras tanto:* se suben así. Si DGH devuelve errores, se ajusta el bot con
+  el archivo de errores y se entrega otra vez el archivo completo (DGH-01).
+  *(10-11-2026 · `bitacora/2026-11-10_1558_positiva-…` · decide Yesid, y lo
+  dirá el cargue)*
 
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
@@ -4914,6 +5193,14 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     encuentra vigente», o eso también es NO LISTO? *Mientras tanto:* no se frena.
   - «EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA» (sin número ni porcentaje),
     ¿cuenta como afirmar la tarifa? *Mientras tanto:* cuenta.
+  - 11-11-2026 (lo anotó Claude; tanda 2 de la batería masiva): el párrafo del
+    motor con el contrato ya terminado se arma con la fecha de radicación. En
+    cinco escritos (M128, M136, M144, M154 y M196) dice «EL CONTRATO X… CUYO PLAZO
+    CORRIÓ HASTA EL…; A LA FECHA DE PRESTACIÓN DEL SERVICIO FACTURADO NO OBRABA
+    ADICIÓN VIGENTE…, NO EXISTE TARIFA PACTADA APLICABLE AL PERÍODO». Si el
+    servicio se prestó antes de que venciera el contrato, esa frase es falsa y va
+    en contra del hospital. *Mientras tanto:* no se tocó. El caso del contrato
+    vigente se anotó aparte, en P-185.
 
   *(14-10-2026 · revisión en contra de MG-12 · decide Yesid)*
 
@@ -5787,6 +6074,149 @@ Claude; nada está aprobado.
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
   tanto:* el gestor las sigue viendo en su menú. *(29-10-2026 · chat · decide
   Yesid)*
+- **P-177 · El Buzón: qué entra y con qué pantalla se trabaja.** Salió en la
+  prueba en vivo del 10-11 (`bitacora/2026-11-10_1030_prueba-y-error-del-buzon.md`).
+  1. **Los avisos de plazo** (vencidas, vencen hoy, críticas) son tres de sus
+     cinco filas. Cambian cada día, no tienen una causa que arreglar y ya están
+     en Inicio y en Vencimientos. Si alguien los descarta, no vuelven a salir en
+     la vista normal. *Lo propuso Claude:* sacarlos del Buzón.
+     → *Resuelta el 10-11-2026 (G-49):* «dale, saque los avisos de plazo del
+     Buzón».
+  2. **«Sugerencias» de Administración** trabaja las mismas filas: ¿se junta con
+     el Buzón?
+  3. **El menú nuevo no tiene «Reportar un fallo»** (solo la página vieja, y
+     escondido): ¿se pone, y que llegue al Buzón?
+  4. **¿El menú dice cuántas incidencias hay abiertas?** La ruta existe y nadie
+     la usa.
+
+  *Mientras tanto:* sigue como está. *(10-11-2026 · prueba y error del menú ·
+  decide Yesid)*
+- **P-178 · La Bandeja de glosas y sus tres pestañas viejas.** Salió en la
+  prueba en vivo del 10-11
+  (`bitacora/2026-11-10_1117_prueba-y-error-de-la-bandeja-de-glosas.md`). La
+  Bandeja nueva trabaja una glosa a la vez; las acciones por lotes viven en
+  «Mis glosas» (la vieja): generar respuestas con IA en lote, marcar
+  respondidas, «la EPS levantó o ratificó», reasignar y el CSV.
+  1. ¿Las acciones por lotes pasan a la Bandeja, y después «Mis glosas» sale?
+  2. ¿«Vencimientos» sigue como pestaña aparte o sus niveles (crítica, alerta
+     alta, preventiva) pasan a la Bandeja?
+
+  «Historial» se queda por el Formato DGH, que no está en otro lado.
+  *Mientras tanto:* las cuatro pestañas siguen como están, sin quitar nada (PN-04).
+  *(10-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-179 · La FA2702 que nombra la otra factura, ¿es un cobro doble precisado
+  (MG-01)?** Salió en la tanda 1 de la batería masiva
+  (`bitacora/2026-11-10_1544_tanda-1-de-la-bateria-masiva-lo-que-fallo-y-los-arreglos.md`).
+  La glosa decía «EL SERVICIO … YA FUE COBRADO EN LA FACTURA HUS9775552155 DEL
+  26/08/2026, CON LA MISMA FECHA DE ATENCIÓN». El motor solo reconocía el cobro
+  doble escrito como «SE FACTURAN DOS … EL MISMO DÍA» o «FACTURADO DOS VECES».
+  Por eso a la IA no le llegaba la regla de MG-01, y en 7 de 11 casos negó la
+  duplicidad sin haber visto la otra factura y recomendó defender el 100 %.
+  - **Lo propuso Claude:** contarlo como cobro doble precisado cuando la glosa
+    nombra la otra factura (su número) o dice «en una factura anterior». Es el
+    mismo servicio dos veces, con el dato para verificarlo. Si no trae ese dato,
+    sigue siendo la «duplicidad» sin datos de MG-01, y la carga sigue siendo de la
+    entidad.
+  - Así la IA recibe la fórmula del 30-09, el motor recomienda REVISAR y el
+    escrito que lo niega queda NO LISTO.
+  *Mientras tanto:* así, porque MG-01 ya dice «vale cuando la entidad precisa el
+  cobro doble». Si Yesid dice que no, se quita esa parte de
+  `_RE_COBRO_DOBLE_CONCRETO`. *(10-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-183 · El servicio facturado en $ 0: ¿el escrito lo dice?** Salió en la
+  tanda 2 de la batería masiva
+  (`bitacora/2026-11-10_1715_tanda-2-de-la-bateria-masiva-a-medias-y-sus-arreglos.md`).
+  La glosa objeta plata de un servicio que ella misma trae facturado en $ 0:
+  «Valor facturado: $ 0 - Valor objetado: $ 181.100». El aviso «LA GLOSA SUPERA
+  EL VALOR FACTURADO» ya le salía al auditor, pero a la IA nadie le decía ese
+  dato. Los dos escritos (M101 y M116) discutieron si el servicio estaba en el
+  paquete, sin haber visto lo pactado, y no mencionaron el cero.
+  - **Lo propuso Claude:** pasarle el dato a la IA con las dos cifras. Así el
+    escrito dice que, según la propia glosa, el servicio figura facturado en
+    $ 0, que no hay valor cobrado del cual descontar lo objetado, y le pide a la
+    entidad que precise sobre qué valor facturado aplica la objeción.
+  - Solo cuando el único valor facturado que trae la glosa es $ 0 (las mismas
+    condiciones del aviso), en una defensa y sin «Valor aceptado». A la IA se le
+    dice que no afirme nada más de la factura, porque no la tiene a la vista.
+  - 11-11-2026 (tanda 2 completa, M116): la IA recibió el dato y el escrito no
+    dijo el cero. *Lo propuso Claude:* cuando lo calla, se le pide una vez
+    (segundo intento). No deja el escrito NO LISTO.
+
+  *Mientras tanto:* así. Si Yesid dice que no, se quita
+  `dato_del_servicio_facturado_en_cero` y queda solo el aviso.
+  *(10-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-181 · El Inicio: de dónde sale cada cifra del mes (PN-27).** Lo propuso
+  Claude al armar lo que pidió Yesid el 10-11-2026:
+  1. **Facturado:** la Radicación de Cuentas del DGH (la que se carga en
+     Pre-auditoría), por la fecha de recibido. Sin esa carga dice «sin dato».
+  2. **Glosado:** las glosas que llegaron en el mes, por la fecha de recepción
+     (sin ella, el día en que entraron al motor), sin devoluciones ni anuladas.
+  3. **Respondido dentro del plazo:** las respuestas radicadas en el mes, el
+     último día del plazo o antes. El plazo es el de Vencimientos: 15 días
+     hábiles desde la recepción (PN-24). Sin fecha de recepción ni de
+     radicación de la factura, se usa el VENCE guardado de Cartera.
+  4. **Levantado y lo que se sostuvo:** las mesas de conciliación cerradas en
+     el mes. Lo que se sostuvo es lo que aceptó el hospital más lo ratificado,
+     con lo que quedó sin decidir, que el acta firma ratificado.
+  5. **Los porcentajes:**
+     - lo glosado, contra lo facturado;
+     - lo respondido a tiempo, contra lo glosado;
+     - lo levantado y lo que se sostuvo, contra lo que entró a esas mesas
+       (suman 100 %).
+
+     En la imagen de ejemplo, «42,0 % de lo respondido» era $ 828 M de
+     $ 1.973 M, es decir, de lo glosado; de lo respondido habría sido 51,4 %.
+  6. **Son las cifras del mes, no las de un mismo grupo de glosas:** lo que se
+     concilia en noviembre son glosas de meses anteriores.
+  7. **Lo que aún no tiene mesa:** las glosas RATIFICADAS sin una mesa en el
+     calendario de hoy en adelante. La entidad se cruza con la regla del filtro
+     de arriba: el nombre de la mesa aparece en el de la entidad de la glosa.
+  8. **Las normas:** en cuántos escritos del mes sale cada ley, decreto,
+     resolución o circular (un escrito que la cita tres veces cuenta una). El
+     año y la materia salen del catálogo de la Consulta Normativa; si el
+     catálogo tiene dos con el mismo número, va sin año.
+  9. **El caso del mes:** la glosa con más plata en discusión entre las que
+     llegaron en el mes y siguen abiertas.
+
+  *Mientras tanto:* así. *(10-11-2026 · chat de ese día · decide Yesid)*
+- **P-182 · Radicación y plazos: ¿el gestor ve lo suyo o todo el hospital?**
+  Salió en la prueba en vivo del 10-11
+  (`bitacora/2026-11-10_1608_prueba-y-error-de-radicacion-y-plazos.md`). El
+  Inicio y la bandeja le muestran al gestor lo suyo (P-149); «Lo que vence» y
+  «Glosas en riesgo» de esta pantalla, y la pestaña «Vencimientos», le
+  muestran todo el hospital. *Lo propuso Claude:* ponerle «Las mías / Todas»,
+  como en la bandeja. *Mientras tanto:* todo el hospital, como hoy.
+  *(10-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-187 · Validadores: lo que falta de la pestaña «RIPS» y la marca «En
+  prueba».** Salió en la prueba en vivo del 11-11
+  (`bitacora/2026-11-11_0917_prueba-y-error-de-validadores.md`). (En la nota
+  de la evaluación se llamó P-185: ese número lo tomó el mismo día otro chat,
+  para el párrafo de tarifa sin el RIPS.) Eran cinco
+  preguntas. Tres quedaron resueltas ese mismo día con los diez arreglos
+  (PN-28): la del rol de consulta, la de las pestañas y la de contar aparte lo
+  revisado a mano. Quedan tres, y las tres *las propuso Claude*:
+  1. **¿La pestaña «RIPS» cruza también con el XML de la factura y con el
+     CUV, y deja escoger la entidad?** Con eso revisaría además que el RIPS y
+     la factura digan lo mismo, la tarifa y el contrato. La revisión de
+     estructura sí se sumó (PN-28). Esto otro no se hizo porque en el
+     repositorio no hay un XML ni un CUV reales del hospital con los cuales
+     comprobar que no dé falsas alarmas. *Mientras tanto:* cada resultado
+     dice que esas tres cosas no se revisaron.
+  2. **¿Se le quita «En prueba» a Validadores?** La bitácora del 18-08-2026
+     anota que Yesid probó el validador del ADRES con tres facturas reales.
+     Pero las dos pantallas cambiaron el 11-11. *Mientras tanto:* la marca se
+     queda, hasta que las pruebe en el PC con un caso real.
+  3. **¿La Res. 948 de 2026 cambió la estructura del RIPS?** La pantalla
+     titulaba «RIPS de una factura (Res. 2275 de 2023)». El motor tiene
+     verificado desde el 24-08-2026 que a la 2275 la derogó la Res. 948 del
+     14-05-2026 (`app/services/normativa_completa.py`). Las tablas del
+     validador salieron de los anexos de la 2275, y el motor no tiene los
+     documentos técnicos de la 948 para compararlas. Lo único que se sabe:
+     el RIPS real HUS558039, del 24-08-2026, pasa sin errores. Si Yesid sube
+     esos documentos, se comparan. *Mientras tanto:* el título ya no nombra
+     una resolución, y cada resultado dice en «No se revisó» que no se
+     comparó con la 948.
+
+  *(11-11-2026 · prueba y error del menú · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
@@ -5851,3 +6281,59 @@ suyas. Lo de abajo está pendiente.
   - *Mientras tanto:* al armar el paquete se guardan los dos (el de Y: con
     «__de_Y») y la factura sale REVISAR. El informe no cambia.
   *(04-11-2026 · lo vio Claude al armar la fase 2 · decide Yesid)*
+- **P-184 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
+  Salió en la prueba en vivo del 10-11
+  (`bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`).
+  No estaba entre los ocho arreglos del 11-11 (RF-14), así que no se hizo.
+  (En el commit de los ocho arreglos se llamó P-183: ese número lo había
+  tomado antes el pendiente del servicio facturado en $ 0.)
+  *Lo propuso Claude:*
+  - que la pantalla y la lista digan de qué envío es cada factura. En Y: y en
+    el DGH el trabajo va por envío, y el «OK» se le pone al envío;
+  - que las LISTAS a 2 o 3 días de pasar los 22 días hábiles salgan primero y
+    en amarillo.
+
+  *Mientras tanto:* por número de factura, como hoy.
+  *(11-11-2026 · prueba y error del menú · decide Yesid)*
+- **P-185 · Sin el RIPS, el párrafo de tarifa del motor ya no nombra el contrato
+  vigente.** Salió en la tanda 2 completa de la batería masiva
+  (`bitacora/2026-11-11_0935_tanda-2-completa-de-la-bateria-masiva-y-sus-arreglos.md`).
+  El motor pega al final del escrito de tarifa un párrafo propio: «ENTRE LAS
+  PARTES SE ENCUENTRA VIGENTE EL CONTRATO X A LA FECHA DE PRESTACIÓN DEL SERVICIO,
+  QUE FIJA LA TARIFA APLICABLE (…)», y la cuenta con el anexo. Lo armaba con la
+  fecha de radicación. Su propio freno (MG-12) dejaba el escrito NO LISTO por esa
+  frase, porque la fecha de radicación no vale como fecha del servicio (P-45,
+  Yesid, 28-10: «no»). Pasó 11 de 11 veces en tres corridas, con cualquier
+  escrito de la IA.
+  - **Lo propuso Claude:** cuando la fecha del servicio no sale del RIPS, el
+    párrafo no nombra el contrato vigente ni pone la cuenta. Queda lo que no
+    depende de la fecha: «LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE
+    CONSTARÍA EL TOPE QUE ALEGA…» y «SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS
+    $ … OBJETADOS…». Con la fecha del RIPS, todo como estaba.
+  - Lo que se pierde: en una factura sin RIPS en el expediente, el escrito de
+    tarifa sale sin el contrato y sin la cuenta. Para que salgan, el RIPS tiene
+    que estar en el expediente de radicación.
+  - No se tocó el otro caso, que es P-71: con el contrato ya terminado a la fecha
+    de radicación, el párrafo sigue diciendo «…CUYO PLAZO CORRIÓ HASTA EL…; NO
+    EXISTE TARIFA PACTADA APLICABLE AL PERÍODO».
+
+  *Mientras tanto:* así. Si Yesid dice que no, se quita el parámetro
+  `fecha_cierta` y el motor vuelve a frenarse solo.
+  *(11-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-186 · El cobro doble o las cantidades sin la fórmula del 30-09: ¿NO LISTO o
+  solo REVISAR?** Salió en la misma tanda. MG-01 frena el escrito que NIEGA el
+  cobro doble o la diferencia sin el registro. Pero hay escritos que no niegan
+  nada y tampoco dicen qué hará el hospital (M149: «…LA ENTIDAD OBJETA UN VALOR
+  DE $ 1.481.400 POR SUPUESTAS DISCREPANCIAS…», y pide el levantamiento). En las
+  tandas 1 y 2 hay siete casos de cantidades: a tres se les pidió el segundo
+  intento y los tres salieron con la fórmula; a los otros cuatro no se les pidió
+  y ninguno la trajo (M094, M125, M148 y M149).
+  - **Lo propuso Claude:** si el escrito no trae la fórmula («…verificará el
+    registro y, si se confirma, reconoce ese valor»), se le pide a la IA una vez.
+    Si sigue sin ella, el escrito queda como hoy: LISTO, con la recomendación
+    REVISAR y el recuadro «LO DECIDE EL AUDITOR».
+  - La pregunta: ¿debe quedar NO LISTO cuando, después de pedirla, la fórmula
+    sigue sin aparecer?
+
+  *Mientras tanto:* solo se pide; no frena.
+  *(11-11-2026 · lo propuso Claude · decide Yesid)*

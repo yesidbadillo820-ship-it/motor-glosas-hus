@@ -266,7 +266,14 @@ class TestLaAlertaDeVencimientosNoSeContradice:
         )
 
     def test_la_advertencia_sigue_en_pie(self):
-        """El arreglo no podía dejar al gestor sin el aviso."""
+        """El arreglo no podía dejar al gestor sin el aviso.
+
+        10-11-2026: el renglón de arriba ya no dice «vencen en las próximas
+        24h» (contaba las vencidas como si vencieran mañana y cortaba en 200):
+        dice cuántas están vencidas y cuántas vencen hoy o mañana."""
         t = _leer("index.html")
-        assert "vencen en las próximas 24h" in t
+        assert "escHtml(_tituloAvisoPlazo(d))" in t
+        assert "vencen hoy o mañana" in t and "glosas vencidas" in t
+        assert "'Sin responder: '" in t  # dice qué cuenta: Vencimientos suma además las respondidas
+        assert "vencen en las próximas 24h" not in t
         assert "Valor en riesgo" in t

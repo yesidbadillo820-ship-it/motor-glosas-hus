@@ -1163,6 +1163,22 @@ async def lifespan(app: FastAPI):
                 pass
             logger.warning(f"MIGRACIÓN usuarios {col_name}: {e}")
 
+    # 10-11-2026, P-177 (Yesid: «dale, saque los avisos de plazo del Buzón»):
+    # lo abierto de esas reglas se cierra una vez, con su nota, para que el
+    # buzón del PC quede limpio sin esperar a que se suba otro libro.
+    try:
+        from app.services.procesos_entrada import retirar_del_buzon_lo_que_no_va
+
+        _cerradas = retirar_del_buzon_lo_que_no_va(db)
+        if _cerradas:
+            logger.info(f"[buzón] {_cerradas} aviso(s) de plazo salieron del buzón (P-177).")
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"[buzón] No se pudieron sacar los avisos de plazo: {e}")
+
     db.close()
 
     db = SessionLocal()
@@ -2115,6 +2131,7 @@ from app.api.routers.sistema import router as sistema_router
 from app.api.routers.autopilot import router as autopilot_router
 from app.api.routers.radicacion import router as radicacion_router
 from app.api.routers.informe_radicacion_y import router as informe_radicacion_y_router
+from app.api.routers.inicio_del_mes import router as inicio_del_mes_router
 from app.api.routers.radicar_facturas import router as radicar_facturas_router
 from app.api.routers.pre_auditoria import router as pre_auditoria_router
 from app.api.routers.auditor_forense import router as auditor_forense_router
@@ -2192,6 +2209,7 @@ app.include_router(sistema_router)
 app.include_router(autopilot_router)
 app.include_router(radicacion_router)
 app.include_router(informe_radicacion_y_router)  # 08-10-2026: lo radicado en Y:
+app.include_router(inicio_del_mes_router)  # 10-11-2026: el embudo del dinero en Inicio
 app.include_router(radicar_facturas_router)  # 04-11-2026: Radicar facturas, RF-10
 app.include_router(pre_auditoria_router)
 # control_center_router: stub removido
@@ -2253,8 +2271,14 @@ from app.api.routers.soportes import router as soportes_auto_router
 # hospital. Por ahí suben soportes con historia clínica: auditor o superior.
 from app.api.routers.validador_adres import router as validador_adres_router
 
+# 11-11-2026: la pestaña «RIPS» de Validadores tiene su propia ruta. Revisa
+# la estructura, lo que no puede ser y la cuenta, y lo que no es un RIPS lo
+# dice en claro (app/services/validador_rips.py).
+from app.api.routers.validador_rips import router as validador_rips_router
+
 app.include_router(soportes_auto_router)
 app.include_router(validador_adres_router)
+app.include_router(validador_rips_router)
 
 from app.api.routers.diagnostico import router as diagnostico_router
 from app.api.routers.diagnostico_calidad import router as diagnostico_calidad_router

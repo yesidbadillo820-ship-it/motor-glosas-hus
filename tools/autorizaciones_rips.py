@@ -50,7 +50,10 @@ def _resolver_entradas(entradas):
     rutas = []
     for e in entradas:
         if os.path.isdir(e):
-            for raiz, _dirs, archivos in os.walk(e):
+            for raiz, dirs, archivos in os.walk(e):
+                # En orden: sin esto las subcarpetas salían como las diera el
+                # disco, y el mismo paquete daba el informe en otro orden.
+                dirs.sort()
                 for a in sorted(archivos):
                     if a.lower().endswith(".json"):
                         rutas.append(os.path.join(raiz, a))
@@ -88,14 +91,35 @@ def _primero(registro, campos):
     return ""
 
 
-def analizar_archivo(ruta, log=print):
-    """Lee un RIPS JSON. Devuelve (resumen_dict, [fila_detalle, ...])."""
+# Lo que trae el CUV (la respuesta del Ministerio) y no trae un RIPS. Los dos
+# son .json y viven en la misma carpeta: escoger el uno por el otro es el
+# error más fácil de cometer (prueba del 11-11-2026).
+CLAVES_DEL_CUV = ("CodigoUnicoValidacion", "ResultState", "ProcesoId", "ResultadosValidacion")
+
+
+def parece_cuv(datos):
+    """¿Ese JSON es el CUV y no el RIPS?"""
+    return isinstance(datos, dict) and any(c in datos for c in CLAVES_DEL_CUV)
+
+
+def analizar_archivo(ruta, log=print, relativo_a=None):
+    """Lee un RIPS JSON. Devuelve (resumen_dict, [fila_detalle, ...]).
+
+    `relativo_a`: con esa carpeta, la columna RUTA del informe sale relativa a
+    ella (la usa la página, que trabaja en una carpeta temporal del motor).
+    """
     try:
-        with open(ruta, encoding="utf-8-sig") as f:
-            datos = json.load(f)
-    except Exception:
-        with open(ruta, encoding="latin-1") as f:
-            datos = json.load(f)
+        try:
+            with open(ruta, encoding="utf-8-sig") as f:
+                datos = json.load(f)
+        except UnicodeDecodeError:
+            with open(ruta, encoding="latin-1") as f:
+                datos = json.load(f)
+    except ValueError:
+        # Antes salía el texto de Python: «Expecting value: line 1 column 1».
+        raise ValueError("no es un JSON, o está dañado") from None
+    if parece_cuv(datos) and "usuarios" not in datos:
+        raise ValueError("no es un RIPS: parece el CUV (la respuesta del Ministerio)")
     if not isinstance(datos, dict) or "usuarios" not in datos:
         raise ValueError("no tiene la estructura de un RIPS JSON (falta 'usuarios')")
 
@@ -160,7 +184,7 @@ def analizar_archivo(ruta, log=print):
 
     resumen = dict(
         archivo=os.path.basename(ruta),
-        ruta=os.path.abspath(ruta),
+        ruta=_ruta_para_mostrar(ruta, relativo_a),
         factura=factura,
         nit=nit,
         servicios=len(filas),
@@ -173,7 +197,24 @@ def analizar_archivo(ruta, log=print):
     return resumen, filas
 
 
-def procesar(entradas, salida, log=print):
+def _ruta_para_mostrar(ruta, relativo_a=None):
+    """La ruta del archivo como la reconoce el auditor."""
+    if relativo_a is None:
+        return os.path.abspath(ruta)
+    try:
+        return os.path.relpath(os.path.abspath(ruta), os.path.abspath(relativo_a)).replace(
+            "\\", "/"
+        )
+    except ValueError:  # otra unidad de disco, en Windows
+        return os.path.basename(ruta)
+
+
+def analizar(entradas, log=print, relativo_a=None):
+    """Lee todo lo que entre. Devuelve (resumenes, detalle, ilegibles).
+
+    `ilegibles` es la lista de (archivo, motivo) de lo que no era un RIPS o no
+    se pudo leer. Un archivo malo no tumba el lote.
+    """
     rutas = _resolver_entradas(entradas)
     if not rutas:
         raise ValueError("No se encontraron archivos .json en la entrada.")
@@ -182,7 +223,7 @@ def procesar(entradas, salida, log=print):
     for ruta in rutas:
         log("Leyendo %s…" % os.path.basename(ruta))
         try:
-            resumen, filas = analizar_archivo(ruta, log=log)
+            resumen, filas = analizar_archivo(ruta, log=log, relativo_a=relativo_a)
         except Exception as e:
             log("  [!] %s: %s" % (os.path.basename(ruta), e))
             ilegibles.append((os.path.basename(ruta), str(e)))
@@ -190,6 +231,16 @@ def procesar(entradas, salida, log=print):
         log("  %s" % resumen["veredicto"])
         resumenes.append(resumen)
         detalle.extend(filas)
+    return resumenes, detalle, ilegibles
+
+
+def informe_de(resumenes, detalle, ilegibles, salida):
+    """Escribe el Excel con lo que devolvió `analizar`."""
+    return _escribir_informe(resumenes, detalle, ilegibles, salida)
+
+
+def procesar(entradas, salida, log=print, relativo_a=None):
+    resumenes, detalle, ilegibles = analizar(entradas, log=log, relativo_a=relativo_a)
 
     if not resumenes and not ilegibles:
         raise ValueError("Ningún archivo se pudo leer.")
@@ -367,7 +418,16 @@ def _escribir_informe(resumenes, detalle, ilegibles, salida):
         ws3.cell(i, 11).font = ROJO if f["estado"] == "OTRO_NUMERO" else NARANJA
         i += 1
     if i == 2:
-        ws3.cell(2, 1, "Sin hallazgos: todos los servicios traen su autorización y coinciden.")
+        # Con cero servicios leídos no se puede decir «todos traen su
+        # autorización»: antes lo decía aunque lo subido fuera el CUV y no un
+        # RIPS (prueba del 11-11-2026, punto 6).
+        ws3.cell(
+            2,
+            1,
+            "Sin hallazgos: todos los servicios traen su autorización y coinciden."
+            if detalle
+            else "No se leyó ningún servicio: mire la hoja RESUMEN.",
+        )
     ws3.auto_filter.ref = "A1:K%d" % max(2, i - 1)
 
     os.makedirs(os.path.dirname(os.path.abspath(salida)) or ".", exist_ok=True)

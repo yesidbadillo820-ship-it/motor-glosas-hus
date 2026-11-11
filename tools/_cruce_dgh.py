@@ -910,6 +910,11 @@ def verificar_reglas(
        archivo de la entidad entraba como objeción en diez bots, con «TOTAL»
        por factura, y las filas sin factura entraban vacías en FAMISANAR,
        SAVIA y SALUD TOTAL. Ninguna regla lo veía.
+    5. Ningún `SLNSERPRO` vacío: el DGH devuelve el archivo con esa celda en
+       blanco (DGH-06). Se agregó el 10-11-2026: la pantalla de Objeciones DGH
+       decía «✓ Reglas verificadas» con renglones sin servicio. Esto solo
+       revisa: no completa nada. Qué bots ya completan la celda está en DGH-06
+       de docs/DECISIONES_DEL_AUDITOR.md.
 
     Cada renglón es un dict con: factura, slnserpro, ctncencos, crotipobj y
     codigo_glosa. Puede traer además `grupos` (los grupos TA/CL/FA… que el
@@ -936,11 +941,25 @@ def verificar_reglas(
             "FACTURA vacía o combinada con la de arriba)."
         )
 
+    sin_servicio = [r for r in renglones if not str(r.get("slnserpro") or "").strip()]
+    if sin_servicio:
+        facturas = sorted(
+            {str(r.get("factura") or "").strip() or "sin número" for r in sin_servicio}
+        )
+        muestra = ", ".join(facturas[:5]) + (
+            f" y {len(facturas) - 5} más" if len(facturas) > 5 else ""
+        )
+        fallas.append(
+            f"SLNSERPRO: {len(sin_servicio)} renglón(es) sin el código del servicio "
+            f"(facturas {muestra}). El DGH devuelve el archivo con esa celda vacía: "
+            "complételos con la hoja REVISAR del respaldo antes de subirlo."
+        )
+
     if servicios_dgh is not None:
         inventados = []
         for r in renglones:
-            cod = r.get("slnserpro")
-            if not cod:
+            cod = str(r.get("slnserpro") or "").strip()
+            if not cod:  # la celda vacía es la regla 5, no un código inventado
                 continue
             lineas = servicios_dgh.get(r.get("factura", ""), [])
             if not any(variantes_codigo(cod) & linea.codigos for linea in lineas):
@@ -978,8 +997,8 @@ def verificar_reglas(
                 avisar(f"  ✗ REGLA INCUMPLIDA — {f}")
         else:
             avisar(
-                "  ✓ Reglas verificadas: CTNCENCOS vacía, ningún SLNSERPRO inventado, "
-                "CROTIPOBJ correcto y todo renglón con su número de factura."
+                "  ✓ Reglas verificadas: CTNCENCOS vacía, ningún SLNSERPRO inventado ni "
+                "vacío, CROTIPOBJ correcto y todo renglón con su número de factura."
             )
     return fallas
 
