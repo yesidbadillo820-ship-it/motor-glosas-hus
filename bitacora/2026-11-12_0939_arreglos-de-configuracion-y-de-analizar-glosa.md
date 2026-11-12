@@ -11,8 +11,8 @@ nota.
 - En vivo, en una copia con datos **ficticios** (7.910 glosas y 76 cuentas
   inventadas), como administración, coordinación, gestor y consulta. Sin IA: no se
   gastó nada.
-- **La batería completa del motor: VERDE**, con 27.461 pruebas y las 297 del juego
-  dorado, en 11 minutos y 43 segundos. La primera vez salió en ROJO (abajo).
+- **La batería completa del motor: VERDE**, con 27.524 pruebas y las 297 del juego
+  dorado, en 12 minutos. La primera vez salió en ROJO (abajo).
 - **Falta probarlo en el PC**, con los datos de verdad (mandamiento 12). Al final
   está el comando.
 
@@ -158,6 +158,11 @@ hasta arreglar la causa de cada una y repetirla entera.
 
 La lección es la del mandamiento 12: la suma se había probado con una glosa inventada
 y pasaba; la glosa de verdad mostró que estaba mal.
+
+Después se repitió dos veces, y las dos salieron en VERDE:
+- con los arreglos solos: 27.461 pruebas;
+- ya juntos con lo que otro chat fusionó ese mismo día (los PR #1137 y #1138):
+  27.524 pruebas. Esa es la que cuenta, porque es lo que se sube.
 
 #### Lo que mostró el PC, y lo que falta saber
 
