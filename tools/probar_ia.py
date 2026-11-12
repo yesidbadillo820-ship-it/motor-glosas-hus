@@ -45,9 +45,16 @@ nuevo (hasta 3 horas, su techo de siempre). Si la corrida para a medias, el
 Excel lo dice arriba del Resumen («CORRIDA A MEDIAS: N de M»), con el motivo y
 los casos que no corrieron.
 
-Costo: usa la IA que tenga configurada el motor (hoy Groq, capa gratuita con
-límite por minuto). La batería completa son unos 96 análisis, cada uno con 1 a
-4 llamadas; con la pausa entre casos, calcule entre 30 y 90 minutos.
+Costo: la batería NO gasta en IA de pago (12-11-2026, G-24). Corre solo con
+Groq, que es la capa gratuita con límite por minuto: antes de cargar el motor
+deja vacías, en este proceso nada más, las claves de Anthropic y de Gemini. El
+motor de la página manda a Claude los casos «complejos» (3 o más códigos, valor
+objetado desde $ 10 millones, texto muy largo o una palabra crítica), y la
+batería hacía lo mismo sin avisarlo: del 9 al 12 de noviembre la consola de
+Anthropic marcó USD 38,38. Con `--con-ia-de-pago` vuelve a correr como la
+página; antes de empezar dice cuántos casos irían a Claude y cuánto costaría.
+La batería completa son unos 96 análisis, cada uno con 1 a 4 llamadas; con la
+pausa entre casos, calcule entre 30 y 90 minutos.
 """
 
 from __future__ import annotations
@@ -93,6 +100,170 @@ CASOS_4 = RAIZ / "tools" / "bateria_ia_casos_4.json"
 CASOS_5 = RAIZ / "tools" / "bateria_ia_casos_5.json"
 BATERIAS = {"1": CASOS, "2": CASOS_2, "3": CASOS_3, "4": CASOS_4, "5": CASOS_5}
 CARPETA = RAIZ / "data" / "pruebas_ia"
+
+# ── 12-11-2026 (G-24): LA BATERÍA NO GASTA EN IA DE PAGO SIN UNA ORDEN ────
+# Yesid mostró la consola de Anthropic: USD 38,38 en 30 días, casi todo entre
+# el 9 y el 12 de noviembre (USD 27,40 el 11), los días de las tandas de la
+# batería masiva. La página de verdad explicaba USD 12,99 (127 llamadas en
+# `ai_calls`); lo demás no estaba en la base del motor, porque la batería
+# trabaja sobre una copia. La causa: el motor, aunque el principal sea Groq,
+# manda a Claude Sonnet los casos «complejos» (`routing_complejidad`), y la
+# batería corría con las mismas claves de la página. Con cada comando se dio el
+# tiempo y nunca el costo, y Yesid había dicho el 30-09 que no le metía un peso
+# más a Gemini ni a Anthropic hasta que el motor funcionara al 100 % (G-24).
+#
+# Ahora, sin `--con-ia-de-pago`, estas variables quedan vacías en ESTE proceso
+# antes de que el motor se cargue. Sin clave no hay llamada que se pueda cobrar,
+# y el `.env` y el motor de la página no se tocan.
+CLAVES_DE_PAGO = (
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "GEMINI_API_KEY_DICTAMEN",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+)
+# Cuenta gruesa del 12-11-2026, en dólares por caso que va a Claude y por
+# vuelta. El piso sale del promedio que guarda el motor (USD 0,10 por llamada,
+# 3 a 4 llamadas por análisis); el techo, de repartir lo que marcó la consola y
+# no estaba en la base del motor (unos USD 25) entre los análisis de las tandas
+# 1 a 4 en los que entró Claude (27). No es una tarifa: es para avisar antes.
+COSTO_POR_CASO_A_CLAUDE_USD = (0.30, 1.00)
+_IA_DE_PAGO = {"prendida": False}
+
+
+def apagar_ia_de_pago(entorno: Any = None) -> list[str]:
+    """Deja vacías las claves de los proveedores de pago. Devuelve las que tenían valor.
+
+    Vacías y no borradas: el motor lee su `.env` con pydantic, y ahí una
+    variable del entorno —también una vacía— le gana al archivo. Si se borrara,
+    la clave volvería a salir del `.env`.
+    """
+    entorno = os.environ if entorno is None else entorno
+    tenian = [c for c in CLAVES_DE_PAGO if str(entorno.get(c) or "").strip()]
+    for clave in CLAVES_DE_PAGO:
+        entorno[clave] = ""
+    return tenian
+
+
+def proveedores_de_pago_prendidos(servicio: Any) -> list[str]:
+    """Los proveedores de pago que el servicio del motor todavía puede llamar."""
+    prendidos = []
+    if str(getattr(servicio, "anthropic_key", "") or "").strip():
+        prendidos.append("Anthropic")
+    if getattr(servicio, "gemini", None) is not None:
+        prendidos.append("Gemini")
+    return prendidos
+
+
+def casos_para_claude(casos: list[dict]) -> list[tuple[str, str]] | None:
+    """Los casos que el motor mandaría a Claude por «complejos», con el motivo.
+
+    Usa la regla del propio motor (`routing_complejidad`) con el valor y los
+    códigos que el motor lee de la glosa; no la repite. Solo se llama con el
+    motor ya apuntando a la copia. Es un techo: el caso que el motor contesta
+    con texto fijo no llega a ninguna IA. Devuelve None si no se pudo contar:
+    no se inventa un número.
+    """
+    try:
+        from app.api.routers.analizar import get_glosa_service
+        from app.services import reglas_casos_fno
+        from app.services.auto_pilot_decision import _parse_valor
+        from app.services.routing_complejidad import detectar_complejidad_critica
+
+        lector = get_glosa_service()
+        van: list[tuple[str, str]] = []
+        for caso in casos:
+            texto = reglas_casos_fno.limpiar_ruido_glosa(str(caso.get("glosa") or "").upper())
+            valor = lector._extraer_valor(texto)
+            try:
+                pesos = int(_parse_valor(valor)) if valor else 0
+            except (TypeError, ValueError):
+                pesos = 0
+            juicio = detectar_complejidad_critica(
+                valor=pesos,
+                num_pdfs=0,
+                num_codigos=len(lector._extraer_codigos_glosa(texto) or []),
+                texto_glosa=texto,
+                contexto_pdf="",
+            )
+            if juicio.es_complejo:
+                van.append((caso["id"], "; ".join(juicio.motivos)))
+        return van
+    except Exception:  # noqa: BLE001 — contar no puede tumbar la batería
+        return None
+
+
+def aviso_de_la_ia_de_pago(
+    prendida: bool,
+    para_claude: list[tuple[str, str]] | None,
+    vueltas: int = 1,
+    ensayo: bool = False,
+) -> list[str]:
+    """Lo que se dice antes de correr: si se gasta, en cuántos casos y cuánto."""
+    if para_claude is None:
+        cuantos = "No se pudo contar cuántos casos manda el motor a Claude."
+        costo = ""
+    elif not para_claude:
+        cuantos = "Ninguno de estos casos lo manda el motor a Claude."
+        costo = ""
+    else:
+        ids = ", ".join(i for i, _ in para_claude)
+        cuantos = (
+            f"Hasta {len(para_claude)} de estos casos el motor los manda a Claude Sonnet por "
+            f"«complejos» (3 o más códigos, valor objetado desde $ 10 millones, texto muy largo "
+            f"o una palabra crítica): {ids}."
+        )
+        piso, techo = (len(para_claude) * vueltas * c for c in COSTO_POR_CASO_A_CLAUDE_USD)
+        costo = (
+            f"Cuenta gruesa: de USD {piso:.2f} a USD {techo:.2f}"
+            f" ({len(para_claude)} casos × {vueltas} vuelta(s))."
+        )
+    if ensayo:
+        # El ensayo no llama a ninguna IA: solo se dice qué pasaría de verdad.
+        if not para_claude:
+            de_verdad = ""
+        elif prendida:
+            de_verdad = " En la corrida de verdad se cobran: va con --con-ia-de-pago."
+        else:
+            de_verdad = " En la corrida de verdad los escribe Groq, salvo con --con-ia-de-pago."
+        return ["ENSAYO: no se gasta en ninguna IA.", cuantos + de_verdad]
+    if prendida:
+        return [
+            "OJO: IA DE PAGO PRENDIDA (--con-ia-de-pago). Esta corrida gasta en Anthropic.",
+            cuantos,
+            *([costo] if costo else []),
+            "Además, si Groq falla, Claude entra de respaldo y también se cobra.",
+        ]
+    return [
+        "IA de pago: APAGADA (G-24). La batería no llama a Anthropic ni a Gemini: "
+        "escriben Groq o el texto fijo del motor.",
+        cuantos + (" Aquí los escribe Groq." if para_claude else ""),
+        *(
+            ["Para correrlos como en la página, con Claude: --con-ia-de-pago. " + costo]
+            if costo
+            else []
+        ),
+    ]
+
+
+def renglon_de_la_ia_de_pago(
+    prendida: bool, para_claude: list[tuple[str, str]] | None, ensayo: bool = False
+) -> str:
+    """El renglón del Excel: con qué IA se corrió y qué casos habrían ido a Claude."""
+    if para_claude is None:
+        cola = "No se pudo contar cuántos casos manda el motor a Claude."
+    elif not para_claude:
+        cola = "El motor no manda a Claude ninguno de estos casos."
+    else:
+        ids = ", ".join(i for i, _ in para_claude)
+        cola = f"El motor manda a Claude hasta {len(para_claude)} casos ({ids})" + (
+            "." if prendida or ensayo else "; aquí los escribió Groq."
+        )
+    if ensayo:
+        return "IA de pago: no se usó ninguna IA (ensayo). " + cola
+    if prendida:
+        return "IA de pago: PRENDIDA (--con-ia-de-pago). " + cola
+    return "IA de pago: apagada (la batería no llamó a Anthropic ni a Gemini). " + cola
+
 
 # ── Los chequeos ──────────────────────────────────────────────────────────
 # nombre: (tipo de falla, qué quiere decir que falle). Cada uno revisa el
@@ -1920,6 +2091,16 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
     finally:
         db.close()
     servicio = get_glosa_service()
+    # 12-11-2026 (G-24): sin la orden expresa, el servicio no puede quedar con
+    # un proveedor de pago a la mano. Si quedó, no se corre nada.
+    if not _IA_DE_PAGO["prendida"]:
+        quedaron = proveedores_de_pago_prendidos(servicio)
+        if quedaron:
+            raise SystemExit(
+                "No se pudo apagar la IA de pago ("
+                + " y ".join(quedaron)
+                + " siguen con clave): no se corre nada."
+            )
 
     async def analizar(caso: dict, factura: str) -> dict:
         desde, desde_avisos = len(llamadas), len(avisos)
@@ -2123,6 +2304,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--listar", action="store_true", help="mostrar los casos y salir")
     parser.add_argument(
+        "--con-ia-de-pago",
+        dest="con_ia_de_pago",
+        action="store_true",
+        help="deja que el motor llame a Anthropic y a Gemini, como en la página (cuesta plata). "
+        "Sin esto la batería corre solo con Groq (G-24)",
+    )
+    parser.add_argument(
         "--bateria",
         choices=sorted(BATERIAS),
         default="1",
@@ -2152,10 +2340,33 @@ def main(argv: list[str] | None = None) -> int:
         print("No hay casos con esos códigos.")
         return 2
 
+    # 12-11-2026 (G-24): sin `--con-ia-de-pago`, las claves de los proveedores
+    # de pago quedan vacías ANTES de que el motor se cargue. Al salir, el
+    # entorno vuelve a como estaba (aquí el proceso termina; en las pruebas no).
+    prendida = bool(getattr(args, "con_ia_de_pago", False))
+    como_estaban = {clave: os.environ.get(clave) for clave in CLAVES_DE_PAGO}
+    _IA_DE_PAGO["prendida"] = prendida
+    if not prendida:
+        apagar_ia_de_pago()
+    try:
+        return _correr_la_bateria(args, casos, prendida)
+    finally:
+        _IA_DE_PAGO["prendida"] = False
+        for clave, valor in como_estaban.items():
+            if valor is None:
+                os.environ.pop(clave, None)
+            else:
+                os.environ[clave] = valor
+
+
+def _correr_la_bateria(args: argparse.Namespace, casos: list[dict], ia_de_pago: bool) -> int:
+    """La corrida: lo que hacía `main` después de leer los casos."""
     nombre = (
         args.corrida
         + ("_b" + args.bateria if args.bateria != "1" else "")
         + ("_ensayo" if args.ensayo else "")
+        # Con IA de pago va aparte: no se mezclan escritos de Claude con los de Groq.
+        + ("_pago" if ia_de_pago else "")
     )
     codigo = sello_del_codigo(RAIZ)
     del_dia = nombre
@@ -2204,6 +2415,8 @@ def main(argv: list[str] | None = None) -> int:
     # con la huella de lo que no está commiteado (BAT-R3).
     commit = commit_del_motor(RAIZ)
     parada: dict = {}
+    # Los casos que el motor manda a Claude; se cuentan con el motor ya cargado.
+    para_claude: list[tuple[str, str]] | None = None
     # El candado va desde antes de copiar la base hasta que deja de correr.
     candado = ExitStack()
     if not ya_estaba_completa:
@@ -2216,6 +2429,10 @@ def main(argv: list[str] | None = None) -> int:
 
         else:
             analizar = _preparar_motor(carpeta, args.ensayo, print)
+            # El motor ya apunta a la copia: se puede usar su regla para contar.
+            para_claude = casos_para_claude(casos)
+            aviso_ia = aviso_de_la_ia_de_pago(ia_de_pago, para_claude, args.vueltas, args.ensayo)
+            print("\n".join(aviso_ia) + "\n")
         inicio = time.monotonic()
         try:
             filas = asyncio.run(
@@ -2277,6 +2494,12 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "Banderas del motor: "
         + " · ".join(f"{b}={os.environ.get(b, '') or '(sin poner)'}" for b in BANDERAS_DEL_MOTOR),
+        # 12-11-2026 (G-24). Si todo estaba hecho no se cargó el motor y no se contó.
+        *(
+            []
+            if ya_estaba_completa
+            else [renglon_de_la_ia_de_pago(ia_de_pago, para_claude, args.ensayo)]
+        ),
         *retomada,
         *[r for r in [resumen_de_los_reintentos(filas)] if r],
         "Quién escribió: " + "; ".join(f"{m} ×{n}" for m, n in modelos.most_common()),

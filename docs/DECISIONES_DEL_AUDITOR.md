@@ -337,6 +337,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
   peso más a Gemini ni a Anthropic hasta que el motor funcione al 100 %. → *Sin
   preguntar:* dar el tiempo estimado junto al comando, y no proponer gastos en IA
   de pago. *(24-09 y 30-09-2026 · `CLAUDE.md:64-66`; `BITACORA.md:1569-1573`)*
+  - *12-11-2026, lo aplicó Claude.* Esta regla se incumplió con las baterías de
+    prueba de la IA: con cada comando se dio el tiempo y nunca el costo, y las
+    baterías gastaron en Anthropic (P-200). Desde ese día la batería
+    (`tools/probar_ia.py`) no llama a Anthropic ni a Gemini si no se le pone
+    `--con-ia-de-pago`, y con esa orden dice antes cuántos casos van a Claude y
+    cuánto costaría. **Con un comando que gaste en IA de pago se da la cuenta en
+    dólares, además del tiempo.**
 
 ### 1.4 Cómo se trabaja y se entrega
 
@@ -6189,6 +6196,36 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   No cuenta el mapa que arma Groq con el texto, que no es evidencia de folios.
   *(28-10-2026 · lo propuso Claude · confirma Yesid)*
   → *Resuelta el 28-10-2026: MG-16 (Yesid la delegó en Claude).*
+- **P-200 · Las baterías de prueba de la IA gastaron en Anthropic: ¿alguna
+  puede usar IA de pago?** El 12-11 Yesid preguntó si el uso de Sonnet era
+  «reciente o antiguo» y mostró la consola de Anthropic.
+  - **Lo que dice la consola (visto en su pantalla):** USD 38,38 en 30 días,
+    todo en Claude Sonnet 5. USD 27,40 el 11-11, unos 8 el 10-11 y entre 1 y 2
+    el 9 y el 12 (días en hora UTC; salvo el del 11, se leyeron de la altura de
+    las barras). Antes del 9-11, casi nada. Saldo ese día: USD 173,47.
+  - **Lo que explica la base del motor:** USD 12,99 en 127 llamadas, que son
+    de la página de verdad (es el punto 7 de P-199).
+  - **Lo demás, unos USD 25, no está en la base del motor.** *Lo dedujo
+    Claude, sin poder comprobarlo del todo:* son las baterías, que trabajan
+    sobre una copia de la base. En los Excel de las tandas 1 a 4, Sonnet
+    escribió 17 análisis y en otros 10 de la tanda 1 se le llamó y contestó
+    vacío.
+  - **Por qué gastaban:** aunque el principal sea Groq, el motor manda a Claude
+    los casos «complejos» (3 o más códigos de glosa, valor objetado desde $ 10
+    millones, texto muy largo o una palabra crítica; regla de junio,
+    `app/services/routing_complejidad.py`). Con esa regla van a Claude 4 casos
+    de la tanda 2 y 6 de la tanda 3, y es lo que salió en el PC.
+  - **Lo que hizo Claude (G-24):** la batería ya no usa IA de pago si no se le
+    ordena. A esos casos los escribe Groq, y el Excel dice cuáles son.
+  - **Lo que decide Yesid:** si alguna batería se corre con
+    `--con-ia-de-pago`, para ver cómo contesta Claude esos casos, que es lo
+    que hace la página. La cuenta gruesa es de USD 0,30 a USD 1 por caso y por
+    vuelta: de la batería «al límite» van 8 casos; de las tandas 4 y 5 de la
+    masiva, 8 y 6.
+  - Si la página debe seguir mandando a Claude los casos complejos es el
+    punto 7 de P-199, no esta pregunta.
+  *Mientras tanto:* las baterías, sin IA de pago; la página, como está.
+  *(12-11-2026 · consola de Anthropic y Excel de las tandas · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

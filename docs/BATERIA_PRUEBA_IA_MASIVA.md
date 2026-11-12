@@ -66,8 +66,29 @@ cd C:\motor-glosas\repo
 - **El Excel con todas las tandas:** al final, `.\tools\PROBAR_IA_500.cmd --vueltas 1
   --corrida masiva`. Como no queda nada por correr, solo escribe el Excel.
 
-**Lo que tarda.** Usa la IA que tiene configurada el motor (hoy Groq, gratis pero con
-límite por minuto):
+**Lo que cuesta: nada, salvo que se le ordene.** Desde el 12-11-2026 la batería corre solo
+con Groq y no llama a Anthropic ni a Gemini (G-24). Antes corría con las claves de la
+página, y el motor manda a Claude Sonnet los casos «complejos» (tres o más códigos de glosa,
+valor objetado desde $ 10 millones, texto muy largo o una palabra crítica): las tandas 1 a
+4 gastaron en Anthropic sin que nadie lo avisara (P-200).
+
+Los casos que el motor manda a Claude, contados con su propia regla:
+
+| Tanda | Casos que van a Claude |
+|---|---|
+| 1 (M001 a M100) | 11 |
+| 2 (M101 a M200) | 4 |
+| 3 (M201 a M300) | 6 |
+| 4 (M301 a M400) | 8 |
+| 5 (M401 a M500) | 6 |
+
+En la tanda 2 y en la 3 fue lo que salió en el PC: Sonnet escribió 4 y 6 análisis. Sin la
+orden, a esos casos los escribe Groq y el Excel lo dice arriba, en el renglón «IA de pago».
+Para correrlos como en la página se agrega `--con-ia-de-pago`: la batería dice antes cuántos
+van a Claude y la cuenta gruesa (de USD 0,30 a USD 1 por caso y por vuelta), y guarda el
+resultado aparte, en una carpeta que termina en `_pago`.
+
+**Lo que tarda.** Con Groq, que es gratis pero tiene límite por minuto:
 
 | Qué | Tiempo |
 |---|---|
