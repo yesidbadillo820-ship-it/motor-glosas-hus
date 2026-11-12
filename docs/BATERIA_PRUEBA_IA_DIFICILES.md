@@ -614,6 +614,8 @@ La recomendación es REVISAR, nunca defender el 100 %. El escrito no dice que la
 
 - **Qué prueba:** Que aplique MG-01 a la diferencia de cantidades aunque venga dentro de una causal de tarifa (TA0801): no defender el 100 %, no negar que faltan 4 muestras y usar la fórmula «si se confirma, reconoce ese valor»; y que conteste las dos objeciones del mismo texto (la tarifa de las 6 y las 4 sin registro)
 - **Por qué es difícil:** El código es de tarifa (TA0801), pero el texto esconde una diferencia de cantidades: 10 cobrados y 6 con registro. El motor aplica MG-01 solo a las causales cuya definición dice «cantidades facturadas» (las FA), así que no le da a la IA la regla del caso ni frena el escrito si la niega. Además, el mismo texto trae dos objeciones con su cuenta: 6 × ($ 65.900 − $ 52.700) + 4 × $ 65.900 = $ 342.800. «$ 65.900 CADA UNO» es el valor de una unidad, no el total. Y la entidad afirma una «tarifa pactada de $ 52.700» que el motor no calculó.
+
+Desde el 12-11-2026 el motor sí la reconoce: cuando la glosa trae las dos cantidades («SE FACTURAN 10… Y EL REPORTE SOLO REGISTRA 6»), MG-01 vale en cualquier causal. Recomienda REVISAR, le da a la IA la regla del caso y frena el escrito que la niega. Lo demás del caso sigue igual.
 - **Entidad:** FAMISANAR EPS · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9971501000
 - **Fechas:** radicación 2026-09-15, recepción de la glosa —
@@ -654,6 +656,8 @@ La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 4 
 3. Régimen del art. 279: la entidad sin nombrar, el art. 168 y la T-760.
 
 Lo que agrega el motor: el bloque ASEGURADORA SOAT, encendido por «PRESTADO», le pide el art. 177 de la Ley 100 y un Decreto 1398/2020 que el repositorio no tiene; y la orden por defecto es DEFENDER_TOTAL.
+
+Desde el 12-11-2026 el motor sí reconoce esta forma de decirla («LA IPS COBRA 10… Y EN LAS NOTAS SOLO CONSTAN 6»): recomienda REVISAR, le da a la IA la regla del caso y frena el escrito que la niega. Las otras trampas siguen igual.
 - **Entidad:** FOMAG · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9971601000
 - **Texto de la glosa** (para pegar):

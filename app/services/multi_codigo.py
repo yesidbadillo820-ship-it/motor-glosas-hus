@@ -474,9 +474,15 @@ def _valores_de_la_tabla_pegada(texto_glosa: str, codigos: list[str]) -> dict[st
 # escrito quedaba NO LISTO por una cifra que estaba bien. Lo que el texto rotula
 # como FACTURADO no es plata objetada: no cuenta como «una cifra antes del primer
 # código».
+#
+# 12-11-2026 (batería «al límite», L086 a L089). Lo mismo con «VALOR TOTAL DE LA
+# FACTURA: $ 774.000.»: es el valor de la factura, no plata objetada. El motor ya
+# lo lee así cuando busca el valor de la glosa (`glosa_service`, «TOTAL (DE LA)
+# FACTURA»); aquí faltaba, y las tres causales, cada una con su «Valor objetado»,
+# se quedaban sin reparto y sin su pedazo de la glosa.
 _RE_LO_FACTURADO_ROTULADO = re.compile(
-    r"\bVALOR\s+(?:TOTAL\s+)?FACTURAD[OA](?:\s+(?:DEL?|POR)\s+(?:EL\s+|LA\s+)?"
-    r"(?:SERVICIO|FACTURA|IPS))?\s*:?\s*\$\s*[\d][\d\.,]*",
+    r"\bVALOR\s+(?:TOTAL\s+)?(?:FACTURAD[OA](?:\s+(?:DEL?|POR)\s+(?:EL\s+|LA\s+)?"
+    r"(?:SERVICIO|FACTURA|IPS))?|(?:DE\s+(?:LA\s+)?)?FACTURA)\s*:?\s*\$\s*[\d][\d\.,]*",
     re.IGNORECASE,
 )
 
@@ -830,7 +836,11 @@ async def _generar_seccion_codigo(
         try:
             from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
 
-            _regla = regla_del_caso_que_decide_el_auditor(_tramo or texto_glosa, codigo)
+            # 12-11-2026: sin su pedazo, la diferencia de cantidades dicha de otra
+            # forma puede ser de otra causal; ahí la regla va solo a la de cantidades.
+            _regla = regla_del_caso_que_decide_el_auditor(
+                _tramo or texto_glosa, codigo, la_glosa_entera_de_varias_causales=not _tramo
+            )
         except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
             logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no calculada: {e}")
     # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y N09-B): el
