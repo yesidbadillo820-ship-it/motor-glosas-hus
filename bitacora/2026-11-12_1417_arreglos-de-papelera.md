@@ -36,9 +36,14 @@ La prueba del botón siguiente, «Expediente», va en su propia nota.
   dictámenes). No toca nada de la papelera. Se juntaron los dos en una fusión de
   ensayo, aparte: encajan sin chocar, el registro unido no repite números, y ahí
   pasaron el formato y 798 pruebas (las del #1145, las de la papelera y el juego
-  dorado). Lo que se subió es lo que la batería probó. La batería completa sobre la
-  unión con el #1145 se lanza aparte al subir; el resultado queda en el comentario
-  del PR.
+  dorado). Lo que se subió es lo que la batería probó.
+- **La batería completa sobre la unión con el #1145 también dio VERDE:** 28.137
+  pruebas pasaron y 55 se saltaron, en 11 min 37 s; el juego dorado, 297 de 297. Las
+  69 de más son las del #1145.
+- **Yesid fusionó el PR #1146 a las 3:22 p. m.**, dos minutos después de abierto. Lo
+  que quedó en la rama principal es, archivo por archivo, lo mismo que probó esa
+  segunda batería (se comprobó). El CI de GitHub murió sin correr, en los dos
+  intentos; quedó dicho en el comentario del PR.
 - **Falta probarlo en el PC**, con los datos de verdad (mandamiento 12).
 
 #### Los diez puntos
