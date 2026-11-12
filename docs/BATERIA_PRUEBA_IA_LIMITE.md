@@ -63,12 +63,14 @@ sin administrador:
 
 ```powershell
 cd C:\motor-glosas\repo
-.\tools\PROBAR_IA_LIMITE.cmd --ensayo
+.\tools\PROBAR_IA_LIMITE.cmd --ensayo --vueltas 1
 .\tools\PROBAR_IA_LIMITE.cmd --vueltas 1 --corrida limite
 ```
 
 - **La primera línea** es el ensayo: no llama a la IA y solo comprueba que todo corre.
-  Tarda uno o dos minutos.
+  Con una vuelta tarda de 10 a 15 minutos (cuenta estimada). Sin `--vueltas 1` corre
+  cada caso tres veces: el 12-11-2026 fueron 300 análisis y 32 minutos en el PC. Esta
+  guía decía «uno o dos minutos», y estaba mal.
 - **La segunda** corre los 100 casos una vez.
 - **Para repetir solo los que fallen**, con tres vueltas:
   `.\tools\PROBAR_IA_LIMITE.cmd --casos L012-L022 --vueltas 3 --corrida limite3`.
