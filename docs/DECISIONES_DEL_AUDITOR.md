@@ -4219,6 +4219,13 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       `tools/glosas_sin_reusar_numeros.py` (mirar, ensayo sobre una
       copia y aplicar con copia de seguridad), **cuando Yesid lo
       corra**: el motor no lo hace solo.
+      - *Se corre con el motor abierto* (12-11, por la tarde; lo
+        propuso Claude). La primera versión pedía «motor cerrado» y
+        se había probado solo con el motor apagado: con el motor
+        guardando, su ensayo no terminaba. En el PC al motor lo
+        revive su vigilante. Ahora el paso 3 le pregunta al motor si
+        hay gente trabajando —si la hay, no hace nada— y pide
+        escribir CONVERTIR. Los tres pasos se corren de a uno.
   - **Lo que no se tocó**, porque lo decide Yesid (P-201): si una glosa
     ya radicada o con decisión se puede borrar o solo se avisa (hoy se
     avisa); si «Borrar para siempre» es solo de administración (hoy,
@@ -4227,7 +4234,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/services/glosas_sin_reusar_numeros.py`,
   `tools/glosas_sin_reusar_numeros.py`, `app/api/routers/papelera.py`,
   `app/api/routers/glosas.py`, `app/models/db.py`, `static/index.html`,
-  `static/v2/v2-bandeja.js`, `static/v2/v2-base.js`)*
+  `static/v2/v2-bandeja.js`, `static/v2/v2-base.js`;
+  `bitacora/2026-11-12_1600_la-herramienta-del-numero-de-las-glosas-con-el-motor-abierto.md`)*
 
 ### Ya no se hace (cambiado después)
 
