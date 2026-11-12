@@ -24,13 +24,21 @@ La prueba del botón siguiente, «Expediente», va en su propia nota.
   otros dos fallan 89 de 108. Las 19 que pasan son cosas que ya estaban bien.
 - En vivo, en la copia con datos **ficticios**, como administración, coordinación,
   gestor y consulta, por las rutas del motor y en el navegador a 1366.
-- La batería completa del motor (`bash scripts/verificar.sh`) dio **VERDE**: 28.058
-  pruebas pasaron y 55 se saltaron, en 11 min 44 s. El juego dorado, 297 de 297.
-  Corrió sobre la rama principal ya con el PR #1143 de otro chat, que entró mientras
-  tanto. Son las 27.751 de antes, las 157 nuevas de este arreglo y las 150 del #1143.
+- La batería completa del motor (`bash scripts/verificar.sh`) dio **VERDE**: 28.068
+  pruebas pasaron y 55 se saltaron, en 11 min 46 s. El juego dorado, 297 de 297.
+  Corrió sobre la rama principal ya con los PR #1143 y #1144 de otros chats, que
+  entraron mientras tanto. Son las 27.751 de antes, las 157 nuevas de este arreglo,
+  las 150 del #1143 y las 10 del #1144.
 - **La primera corrida dio ROJO**, por 4 pruebas viejas de la lista de la papelera
   que la llaman por dentro, sin pasar por la ruta: el cambio les pedía un dato de
   más. Se corrigió el cambio, no las pruebas, y se corrió todo otra vez.
+- **Mientras corría esa batería entró otro PR, el #1145** (otro chat: el motor de los
+  dictámenes). No toca nada de la papelera. Se juntaron los dos en una fusión de
+  ensayo, aparte: encajan sin chocar, el registro unido no repite números, y ahí
+  pasaron el formato y 798 pruebas (las del #1145, las de la papelera y el juego
+  dorado). Lo que se subió es lo que la batería probó. La batería completa sobre la
+  unión con el #1145 se lanza aparte al subir; el resultado queda en el comentario
+  del PR.
 - **Falta probarlo en el PC**, con los datos de verdad (mandamiento 12).
 
 #### Los diez puntos
