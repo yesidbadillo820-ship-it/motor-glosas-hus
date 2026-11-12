@@ -24,7 +24,13 @@ La prueba del botón siguiente, «Expediente», va en su propia nota.
   otros dos fallan 89 de 108. Las 19 que pasan son cosas que ya estaban bien.
 - En vivo, en la copia con datos **ficticios**, como administración, coordinación,
   gestor y consulta, por las rutas del motor y en el navegador a 1366.
-- La batería completa del motor: va al final de esta nota.
+- La batería completa del motor (`bash scripts/verificar.sh`) dio **VERDE**: 28.058
+  pruebas pasaron y 55 se saltaron, en 11 min 44 s. El juego dorado, 297 de 297.
+  Corrió sobre la rama principal ya con el PR #1143 de otro chat, que entró mientras
+  tanto. Son las 27.751 de antes, las 157 nuevas de este arreglo y las 150 del #1143.
+- **La primera corrida dio ROJO**, por 4 pruebas viejas de la lista de la papelera
+  que la llaman por dentro, sin pasar por la ruta: el cambio les pedía un dato de
+  más. Se corrigió el cambio, no las pruebas, y se corrió todo otra vez.
 - **Falta probarlo en el PC**, con los datos de verdad (mandamiento 12).
 
 #### Los diez puntos
