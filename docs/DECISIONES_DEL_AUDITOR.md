@@ -1725,6 +1725,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `\\Prime\radicacion_2026\<mes> - SOPORTES RADICACION\ADRES\`. → *Sin
   preguntar:* usar estas rutas y las de G-10. *(23-09 y 08-10-2026 ·
   `BITACORA.md:4543-4564`)*
+  - **La ruta completa la dio Yesid el 12-11-2026**, al pedir los detallados
+    del paquete 31112: «\\Prime\servidor_cartera_glosas\SERVIDOR
+    GLOSAS\F\COMPARTIDA_GLOSAS\1-INFORMACION GESTORES\00.00PROYECTO ADRES
+    ADRES\2026\7.PAQUETE 31112-  Septiembre 18» (con dos espacios después del
+    guion). El tramo del medio ya no hay que buscarlo.
+  - *Lo vio Claude en el listado del PC, ese día:* en `1.NOTIFICACION ADRES`
+    están el `ReporteGlosasReclamPJ_PAQUETE …` original del ADRES, el
+    `ReporteReclamacionesPersonasJuridicas_PAQUETE …` (la cifra oficial por
+    factura) y las `INCONSISTENCIAS`. La copia del reporte que está en
+    `SOPORTES` (hoja `GLOSA`) no trae lo que el ADRES aprobó: para los
+    detallados se usa la de `1.NOTIFICACION ADRES`. *(12-11-2026 ·
+    `bitacora/2026-11-12_1443_adres-31112-detallados-de-las-37-facturas.md`)*
 
 ### 5.5 Otras entidades
 

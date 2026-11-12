@@ -1021,3 +1021,295 @@ class TestCorridaCompleta:
         items = [i for b in aj.leer_bloques(idx, est) for i in b.items]
         assert len(items) == 2
         assert sum(i.vr_ent for i in items) == 132800
+
+
+# ─── El documento que sale tiene que cuadrar solo (paquete 31112, 12-11-2026) ─
+
+
+class TestDocumentoQueCuadra:
+    """Lo que vio el auditor en el ADRES 31112 (HUS462319 y HUS465452).
+
+    El ADRES registra cada servicio redondeado a la centena: el cirujano de
+    $346.565 lo reclama por $346.500. El bot bajaba el renglón del desglose y el
+    subtotal, pero la cirugía —el renglón numerado que se suma— se quedaba en
+    $3.057.065: los renglones numerados sumaban $65 más que el subtotal impreso.
+    Además el subtotal decía 13 ítems donde había 10 numerados, la numeración
+    quedaba salteada al quitar lo aprobado (2, 3, 6, 9, 47…) y el VR UNIT no
+    seguía al VR ENT ajustado (1 x $346.565 = $346.500).
+    """
+
+    # (consecutivo o None si es desglose, código, nombre, cantidad, unitario)
+    RENGLONES = [
+        (1, "FMO001124", "TENDON TIBIAL POSTERIOR", 2, 2687500),
+        (2, "18235", "RECONSTRUCCION DE LIGAMENTO CRUZADO POSTERIOR", 1, 3057065),
+        (None, "39013", "SERVICIOS PROFESIONALES DEL CIRUJANO", 1, 346565),
+        (None, "39113", "SERVICIOS PROFESIONALES DEL ANESTESIOLOGO", 1, 830700),
+        (None, "39126", "SERVICIOS PROFESIONALES DE AYUDANTIA", 1, 372800),
+        (None, "39217", "DERECHOS DE SALA DE CIRUGIA", 1, 1507000),
+        (3, "QX0067", "VENDA DE ALGODON 6 X 5 YARDAS", 2, 7370),
+        (4, "19304", "CUADRO HEMATICO O HEMOGRAMA", 3, 34300),
+        (5, "21102", "BRAZO PIERNA RODILLA FEMUR HOMBRO OMOPLATO", 1, 90400),
+    ]
+
+    def _hoja(self, renglones=None, valor_encabezado=None):
+        renglones = renglones or self.RENGLONES
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Sheet"
+        _poner(ws, 1, (6, 26), "FACTURA ELECTRONICA DE VENTA")
+        _poner(ws, 1, (27, 49), "HUS462319")
+        fila = 5
+        etiquetas = {
+            "codigo": "CÓDIGO",
+            "nombre": "NOMBRE",
+            "cantidad": "CANT",
+            "vr_unit": "VR UNIT",
+            "vr_pac": "VR PAC",
+            "vr_ent": "VR ENT",
+        }
+        for campo, span in HDR.items():
+            _poner(ws, fila, span, etiquetas[campo])
+        fila += 1
+        _poner(ws, fila, (2, 67), "PROCEDIMIENTOS TERAPEUTICOS QUIRURGICOS")
+        subtotal = 0.0
+        numerados = 0
+        for consecutivo, codigo, nombre, cant, unit in renglones:
+            fila += 1
+            valor = float(cant * unit)
+            if codigo == "18235" and valor_encabezado is not None:
+                valor = float(valor_encabezado)
+            if consecutivo is not None:
+                _poner(ws, fila, ITEM["consecutivo"], consecutivo)
+                numerados += 1
+                subtotal += valor
+            _poner(ws, fila, ITEM["codigo"], codigo)
+            _poner(ws, fila, ITEM["nombre"], nombre)
+            _poner(ws, fila, ITEM["cantidad"], float(cant))
+            _poner(ws, fila, ITEM["vr_unit"], float(unit))
+            _poner(ws, fila, ITEM["vr_pac"], 0.0)
+            _poner(ws, fila, ITEM["vr_ent"], valor)
+        fila += 2
+        _poner(ws, fila, TOT_ETIQUETA, "VALOR SUBTOTAL DE SERVICIOS PRESTADOS")
+        _poner(ws, fila, TOT_CANT, numerados)
+        _poner(ws, fila, TOT_VALOR, subtotal)
+        _poner(ws, fila + 1, TOT_ETIQUETA, "VALOR TOTAL ORDEN DE SERVICIO")
+        _poner(ws, fila + 1, TOT_VALOR, subtotal)
+        _poner(ws, fila + 2, (6, 10), "TOTAL:")
+        _poner(ws, fila + 2, (11, 66), aj.numero_a_letras(subtotal))
+        return wb, ws
+
+    @staticmethod
+    def _glosa(codigo, desc, cant, recl, apr, glo, tipo="Procedimientos"):
+        return aj.FilaGlosa(
+            factura="HUS462319",
+            codigo=codigo,
+            descripcion=desc,
+            tipo_elemento=tipo,
+            cant_reclamada=cant,
+            valor_reclamado=recl,
+            valor_aprobado=apr,
+            valor_glosado=glo,
+        )
+
+    def _reporte(self):
+        g = self._glosa
+        return [
+            g("FMO001124", "Tendon tibial posterior", 2, 5375000, 0, 5375000),
+            # El ADRES pone la cirugía en $0 y el valor en sus componentes…
+            g("18235", "Reconstruccion de ligamento cruzado posterior", 0, 0, 0, 0),
+            # …redondeados a la centena: $346.565 → $346.500.
+            g("39013", "Servicios profesionales del cirujano", 1, 346500, 0, 346500),
+            g("39113", "Servicios profesionales del anestesiologo", 1, 830700, 0, 830700),
+            g("39126", "Servicios profesionales de ayudantia", 1, 372800, 0, 372800),
+            g("39217", "Derechos de sala de cirugia", 1, 1507000, 0, 1507000),
+            g("QX0067", "Venda de algodon 6 x 5 yardas", 2, 14740, 14740, 0),
+            # Glosa de tarifa: el ADRES paga 3 x $34.233 y glosa $200.
+            g("19304", "Cuadro hematico o hemograma", 3, 102900, 102700, 200),
+            g("21102", "Brazo pierna rodilla femur hombro omoplato", 1, 90400, 0, 90400),
+        ]
+
+    def _correr(self, *, renumerar=True, renglones=None, valor_encabezado=None):
+        """Procesa la factura, borra lo quitado y la vuelve a leer como la ve el auditor."""
+        wb, ws = self._hoja(renglones, valor_encabezado)
+        idx = aj.IndiceHoja(ws)
+        fac = aj.segmentar_facturas(idx)[0]
+        res, filas = aj.procesar_factura(
+            idx, fac, self._reporte(), hoja="Sheet", renumerar=renumerar
+        )
+        aj.eliminar_filas(ws, filas)
+        idx2 = aj.IndiceHoja(ws)
+        fac2 = aj.segmentar_facturas(idx2)[0]
+        est2 = aj.detectar_estructura(idx2, fac2)
+        items = [i for b in aj.leer_bloques(idx2, est2) for i in b.items]
+        numeros = [
+            c.valor for c in idx2.celdas(est2.fila_subtotal) if isinstance(c.valor, (int, float))
+        ]
+        return res, items, numeros
+
+    def test_el_procedimiento_baja_con_su_desglose(self):
+        res, items, numeros = self._correr()
+        cirugia = next(i for i in items if i.codigo == "18235")
+        assert cirugia.vr_ent == 3057000  # 346.500 + 830.700 + 372.800 + 1.507.000
+        assert numeros[-1] == res.subtotal_despues == 5375000 + 3057000 + 200 + 90400
+        detalle = next(d for d in res.detalle if d.codigo == "18235")
+        assert detalle.accion == aj.ACCION_ENCABEZADO
+        assert detalle.vr_ent_nuevo == 3057000
+
+    def test_los_renglones_numerados_suman_el_subtotal_impreso(self):
+        _, items, numeros = self._correr()
+        assert sum(i.vr_ent for i in items if not i.desglose) == numeros[-1]
+
+    def test_la_cantidad_de_items_cuenta_los_renglones_numerados(self):
+        _, items, numeros = self._correr()
+        numerados = [i for i in items if not i.desglose]
+        assert len(numerados) == 4  # la venda aprobada se fue
+        assert numeros[-2] == 4
+
+    def test_la_numeracion_queda_corrida(self):
+        _, items, _ = self._correr()
+        consecutivos = [i.celda_consecutivo.valor for i in items if not i.desglose]
+        assert consecutivos == [1, 2, 3, 4]
+
+    def test_conservar_numeracion(self):
+        _, items, _ = self._correr(renumerar=False)
+        consecutivos = [i.celda_consecutivo.valor for i in items if not i.desglose]
+        assert consecutivos == [1, 2, 4, 5]
+
+    def test_el_unitario_sigue_a_la_tarifa_del_adres_cuando_es_redondeo(self):
+        _, items, _ = self._correr()
+        cirujano = next(i for i in items if i.codigo == "39013")
+        assert (cirujano.cantidad, cirujano.vr_unit, cirujano.vr_ent) == (1, 346500, 346500)
+        cirugia = next(i for i in items if i.codigo == "18235")
+        assert cirugia.vr_unit == 3057000
+
+    def test_el_unitario_no_se_inventa_si_la_tarifa_no_es_exacta(self):
+        """3 x $34.300 con $200 glosados daría una tarifa de $66,67, que no existe."""
+        _, items, _ = self._correr()
+        hemograma = next(i for i in items if i.codigo == "19304")
+        assert (hemograma.cantidad, hemograma.vr_unit, hemograma.vr_ent) == (3, 34300, 200)
+
+    def test_si_la_cirugia_no_es_la_suma_de_su_desglose_no_se_toca(self):
+        """Sin esa igualdad no se sabe cuánto bajarle: se deja y se avisa."""
+        res, items, _ = self._correr(valor_encabezado=3100000)
+        cirugia = next(i for i in items if i.codigo == "18235")
+        assert cirugia.vr_ent == 3100000
+        detalle = next(d for d in res.detalle if d.codigo == "18235")
+        assert "REVISAR" in detalle.observacion
+
+
+class TestVerificadorConCirugias:
+    """`verificar_detallado_ajustado.py` sobre el caso de la cirugía (31112).
+
+    El verificador no conocía las cirugías que quedan de ENCABEZADO: a la del
+    ADRES 31112 le descontaba del reporte un valor que el ADRES nunca glosó (la
+    tiene en $0) y contaba los ítems con la regla vieja. Con el bot de antes ya
+    daba 11 fallas falsas sobre las 37 facturas reales.
+    """
+
+    def _archivos(self, tmp_path):
+        caso = TestDocumentoQueCuadra()
+        wb, _ = caso._hoja()
+        detallado = tmp_path / "detallado.xlsx"
+        wb.save(detallado)
+        wbg = openpyxl.Workbook()
+        wsg = wbg.active
+        for _ in range(6):
+            wsg.append([])
+        wsg.append(
+            [
+                "Código Habilitación",
+                "Número Radicación",
+                "Número Factura",
+                "Número Paquete",
+                "Cantidad Reclamado",
+                "Valor Reclamado",
+                "Cantidad Aprobada",
+                "Valor Aprobado",
+                "Valor Glosado",
+                "Tip- Num Doc Victima",
+                "Consecutivo Item",
+                "Tipo Elemento",
+                "Cod Elemento",
+                "Descripción Elemento",
+                "Descripción Glosa",
+                "Descripción Anotación",
+            ]
+        )
+        for g in caso._reporte():
+            wsg.append(
+                [
+                    "680010079201",
+                    "14455260",
+                    "HUS462319",
+                    "31112",
+                    g.cant_reclamada,
+                    g.valor_reclamado,
+                    0,
+                    g.valor_aprobado,
+                    g.valor_glosado,
+                    "CC-1",
+                    "",
+                    g.tipo_elemento,
+                    g.codigo,
+                    g.descripcion,
+                    "",
+                    "",
+                ]
+            )
+        reporte = tmp_path / "ReporteGlosasReclamPJ_PAQUETE 31112.xlsx"
+        wbg.save(reporte)
+        consolidado = tmp_path / "consolidado.txt"
+        consolidado.write_text("HUS462319\n", encoding="utf-8")
+        salida = tmp_path / "ajustado.xlsx"
+        bitacora = tmp_path / "bitacora.csv"
+        argumentos = [
+            "--consolidado",
+            str(consolidado),
+            "--detallado",
+            str(detallado),
+            "--reporte-glosas",
+            str(reporte),
+            "--salida",
+            str(salida),
+            "--reporte-csv",
+            str(bitacora),
+        ]
+        assert aj.main(argumentos) == 0
+        return salida, detallado, consolidado, reporte, bitacora
+
+    def _verificar(self, salida, detallado, consolidado, reporte, bitacora):
+        import verificar_detallado_ajustado as ver
+
+        return ver.main(
+            [
+                "--ajustado",
+                str(salida),
+                "--original",
+                str(detallado),
+                "--consolidado",
+                str(consolidado),
+                "--reporte-glosas",
+                str(reporte),
+                "--bitacora",
+                str(bitacora),
+            ]
+        )
+
+    def test_la_salida_del_bot_pasa_el_verificador(self, tmp_path, capsys):
+        assert self._verificar(*self._archivos(tmp_path)) == 0
+        assert "SIN FALLAS" in capsys.readouterr().out
+
+    def test_el_verificador_ve_un_conteo_mal_escrito(self, tmp_path, capsys):
+        salida, *resto = self._archivos(tmp_path)
+        wb = openpyxl.load_workbook(salida)
+        ws = wb.worksheets[0]
+        fila = next(
+            c.row
+            for f in ws.iter_rows()
+            for c in f
+            if str(c.value or "").startswith("VALOR SUBTOTAL")
+        )
+        ws.cell(row=fila, column=TOT_CANT[0]).value = 7
+        wb.save(salida)
+        assert self._verificar(salida, *resto) == 1
+        assert "dice 7 ítems y quedaron 4 numerados" in capsys.readouterr().out
