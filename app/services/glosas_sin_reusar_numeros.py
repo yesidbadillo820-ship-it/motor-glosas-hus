@@ -28,6 +28,24 @@ de verdad. Se hace a mano, cuando Yesid lo ordene, con tres pasos que él ve:
 Las bases nuevas (y las de las pruebas) ya nacen sin reusar números: el modelo
 lo declara (`sqlite_autoincrement` en `GlosaRecord`).
 
+CON EL MOTOR ABIERTO (12-11-2026, por la tarde). La primera versión se probó
+solo con el motor apagado y pedía «motor cerrado». En el PC eso casi no existe:
+al motor lo revive su vigilante. Probada con el motor escribiendo, la copia no
+terminaba nunca y no decía nada. Por eso ahora:
+
+  - la copia es de UN SOLO PASO, de una foto fija de la base (ver `_copiar`);
+  - la base entera se revisa ANTES de tomarla, no adentro: mientras está
+    tomada el motor no puede guardar, y ese rato tiene que ser corto;
+  - lo que se sabe de la tabla se lee con la base YA TOMADA, para que nada
+    cambie entre leerlo y usarlo;
+  - si no se convirtió, la copia de seguridad no se deja tirada en el disco;
+  - al terminar, el diario de la base queda en cero, y se dice cuánto creció
+    la base: la tabla se escribe entera de nuevo.
+
+El motor guarda esperando hasta 30 segundos a que la base se desocupe
+(`busy_timeout` en `app/database.py`). `Resultado.segundos_ocupada` dice cuánto
+la tuvo tomada la conversión: el ensayo lo mide antes de hacerlo de verdad.
+
 LO QUE ESTA PIEZA NO SABE COPIAR, Y POR ESO SE NIEGA. Arma la tabla nueva con
 lo que la base dice de cada columna (nombre, tipo, si es obligatoria y su valor
 por defecto) y vuelve a crear los índices tal como están guardados. Si la tabla
@@ -44,7 +62,9 @@ import hashlib
 import re
 import shutil
 import sqlite3
+import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -72,6 +92,8 @@ _NO_SE_COPIAR = (
     (r"\)\s*STRICT\b", "la opción STRICT"),
 )
 MB = 1024 * 1024
+#: Cada cuántos segundos dice que sigue vivo algo largo y de un solo golpe.
+CADA_CUANTO_AVISA = 10.0
 
 Avisar = Callable[[str], None]
 
@@ -116,6 +138,14 @@ class Resultado:
     numero_mas_alto: int = 0
     siguiente: int = 0
     segundos: float = 0.0
+    #: Cuánto tuvo tomada la base: en ese rato el motor espera para guardar.
+    segundos_ocupada: float = 0.0
+    #: Cuánto creció la base en el disco. La tabla se escribe entera de nuevo y
+    #: el espacio de la vieja queda libre ADENTRO: se vuelve a usar, no se devuelve.
+    crece_mb: float = 0.0
+    #: Lo que quedó en el diario de la base (el archivo `-wal`) sin poder pasarse,
+    #: porque alguien estaba leyendo. Se borra solo cuando el motor se reinicia.
+    diario_mb: float = 0.0
     copia: Optional[str] = None
 
 
@@ -157,6 +187,29 @@ def _hay(con: sqlite3.Connection, tabla: str) -> bool:
         ).fetchone()
         is not None
     )
+
+
+@contextmanager
+def _diciendo_que_sigue(avisar: Avisar, que: str, detalle: str = ""):
+    """Mientras dura algo largo y de un solo golpe, dice cada tanto cuánto lleva.
+
+    Copiar la base o revisarla entera son una sola orden que en el PC tarda
+    minutos. Una pantalla muda parece una pantalla colgada.
+    """
+    termino = threading.Event()
+    empezo = time.time()
+
+    def _latido() -> None:
+        while not termino.wait(CADA_CUANTO_AVISA):
+            avisar(f"    sigue {que}… van {int(time.time() - empezo)} s{detalle}")
+
+    hilo = threading.Thread(target=_latido, name="sigue-vivo", daemon=True)
+    hilo.start()
+    try:
+        yield
+    finally:
+        termino.set()
+        hilo.join(timeout=5)
 
 
 def _sql_de(con: sqlite3.Connection, tabla: str = TABLA) -> str:
@@ -348,7 +401,7 @@ def convertir(con: sqlite3.Connection, avisar: Avisar = print) -> Resultado:
     se deshace y la base queda como estaba. Antes de confirmar comprueba que
     los renglones son los mismos (cuántos y su contenido entero), que las
     columnas y los índices quedaron iguales, que no se rompió ninguna llave y
-    que la base entera está sana.
+    que la tabla nueva está sana. La base entera se revisa antes de empezar.
     """
     empezo = time.time()
     if ya_no_reusa(con):
@@ -364,20 +417,44 @@ def convertir(con: sqlite3.Connection, avisar: Avisar = print) -> Resultado:
     if mal:
         raise NoSePuede("No se convierte, porque: " + " ".join(mal))
 
-    columnas = _columnas(con)
-    nombres = [c["name"] for c in columnas]
-    forma, indices, disparadores = _forma(con), _indices(con), _disparadores(con)
-    marca = marca_mas_alta(con)
+    # La base entera se revisa ANTES de tomarla, y no adentro. Con la base
+    # tomada el motor no puede guardar; revisar 870 MB tarda más que los 30
+    # segundos que el motor espera, y a quien guardara en ese rato le saldría
+    # un error. Aquí solo se lee: el motor sigue trabajando.
+    avisar("  Revisando la base entera (puede tardar unos minutos)…")
+    with _diciendo_que_sigue(avisar, "revisando"):
+        sana = [f[0] for f in con.execute("PRAGMA integrity_check")]
+    if sana != ["ok"]:
+        raise NoSePuede(
+            "La base no está sana, y así no se convierte. La revisión dijo: "
+            + "; ".join(map(str, sana[:3]))
+        )
+
     con.execute("PRAGMA foreign_keys = OFF")  # fuera de la transacción: adentro no vale
     try:
         con.execute("BEGIN IMMEDIATE")
     except sqlite3.OperationalError as e:
         con.execute("PRAGMA foreign_keys = ON")
         raise NoSePuede(
-            "La base está ocupada: alguien la está usando. Cierre el motor (o espere a "
-            "que nadie esté trabajando) y vuelva a correr la herramienta."
+            "La base está ocupada: el motor está guardando algo. Espere a un rato "
+            "quieto y vuelva a correr la herramienta."
         ) from e
+    tomada = time.time()
     try:
+        # Desde aquí nadie más escribe en la base. Lo que se sabe de la tabla se
+        # lee AHORA, y no antes de tomarla: si el motor le agregara una columna
+        # entre leer y tomar (lo hace al arrancar con una versión nueva), la
+        # tabla rehecha saldría sin esa columna y ninguna comprobación lo vería,
+        # porque todas comparan contra la lista vieja.
+        if ya_no_reusa(con):
+            raise NoSePuede("La tabla ya la convirtió otra corrida. No se cambió nada.")
+        mal = impedimentos(con)
+        if mal:
+            raise NoSePuede("No se convierte, porque: " + " ".join(mal))
+        columnas = _columnas(con)
+        nombres = [c["name"] for c in columnas]
+        forma, indices, disparadores = _forma(con), _indices(con), _disparadores(con)
+        marca = marca_mas_alta(con)
         rotas_antes = _llaves_rotas(con)
         avisar("  Leyendo las glosas…")
         antes = _huella(con, TABLA, nombres)
@@ -415,11 +492,17 @@ def convertir(con: sqlite3.Connection, avisar: Avisar = print) -> Resultado:
             raise NoSePuede("Las glosas no quedaron iguales. No se cambió nada.")
         if _llaves_rotas(con) != rotas_antes:
             raise NoSePuede("Alguna llave entre tablas quedó rota. No se cambió nada.")
-        avisar("  Revisando la base entera (puede tardar un minuto)…")
-        sana = [f[0] for f in con.execute("PRAGMA integrity_check")]
+        # Adentro se revisa solo lo que se rehízo: la tabla y sus índices. La
+        # base entera ya se revisó antes de tomarla.
+        sana = [f[0] for f in con.execute(f'PRAGMA integrity_check("{TABLA}")')]
         if sana != ["ok"]:
-            raise NoSePuede("La revisión de la base no dio «ok»: " + "; ".join(map(str, sana[:3])))
+            raise NoSePuede(
+                "La tabla nueva no pasó la revisión: "
+                + "; ".join(map(str, sana[:3]))
+                + ". No se cambió nada."
+            )
         con.execute("COMMIT")
+        ocupada = time.time() - tomada
     except BaseException:
         con.execute("ROLLBACK")
         raise
@@ -431,6 +514,7 @@ def convertir(con: sqlite3.Connection, avisar: Avisar = print) -> Resultado:
         numero_mas_alto=mas_alto,
         siguiente=_siguiente(con),
         segundos=round(time.time() - empezo, 1),
+        segundos_ocupada=round(ocupada, 1),
     )
 
 
@@ -438,22 +522,90 @@ def convertir(con: sqlite3.Connection, avisar: Avisar = print) -> Resultado:
 
 
 def _copiar(ruta: Path, destino: Path, avisar: Avisar) -> None:
-    """Una copia entera y coherente de la base, aunque el motor esté abierto."""
+    """Una copia entera y coherente de la base, aunque el motor esté escribiendo.
+
+    DE UN SOLO PASO. Hasta el 12-11-2026 iba por pasos de 5.000 páginas, para
+    ir diciendo el porcentaje. Pero SQLite vuelve a empezar la copia cada vez
+    que otro programa escribe en la base entre un paso y el siguiente: con el
+    motor trabajando no terminaba nunca, y sin decir nada (se probó ese día: 60
+    segundos dando vueltas en el 27 %). De un solo paso la copia sale de una
+    foto fija de la base, el motor sigue guardando mientras tanto, y no hay
+    paso siguiente en el que volver a empezar. Así saca también el motor su
+    respaldo de cada noche (`backup_sqlite.crear_backup`).
+
+    Como de un solo paso no hay porcentaje, mientras copia dice cada tanto
+    cuánto lleva: una pantalla muda parece una pantalla colgada.
+    """
     origen = _abrir(ruta, solo_leer=True, espera=30.0)
     copia = sqlite3.connect(str(destino))
-    visto = {"pct": -1}
-
-    def _avance(_estado: int, faltan: int, total: int) -> None:
-        pct = int(100 * (total - faltan) / total) if total else 100
-        if pct >= visto["pct"] + 10 or pct == 100:
-            visto["pct"] = pct
-            avisar(f"    copiando… {pct} %")
-
+    pesa = f"{Path(ruta).stat().st_size / MB:,.0f}".replace(",", ".")
     try:
-        origen.backup(copia, pages=5000, progress=_avance)
+        with _diciendo_que_sigue(avisar, "copiando", f" (la base pesa {pesa} MB)"):
+            origen.backup(copia, pages=-1)
     finally:
         copia.close()
         origen.close()
+    avisar("    copiando… 100 %")
+
+
+def _borrar_copia(copia: Path) -> None:
+    """La copia y lo que SQLite deja a su lado.
+
+    Si una corrida se corta a la mitad queda, junto a la copia, su diario. Con
+    solo borrar la copia, la siguiente —que se llama igual— se encontraría ese
+    diario viejo y SQLite trataría de «deshacer» con él la copia nueva.
+    """
+    for cola in ("", "-journal", "-wal", "-shm"):
+        sobra = Path(str(copia) + cola)
+        if sobra.exists():
+            sobra.unlink()
+
+
+def _quedo_convertida(ruta: Path) -> bool:
+    """Si la base ya no reusa números. Si no se puede saber, dice que sí."""
+    try:
+        con = _abrir(ruta, solo_leer=True)
+        try:
+            return ya_no_reusa(con)
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001 — ante la duda, la copia de seguridad se queda
+        return True
+
+
+def _pesa(ruta: Path) -> int:
+    """Lo que ocupa la base en el disco, contando su diario."""
+    total = 0
+    for cola in ("", "-wal"):
+        try:
+            total += Path(str(ruta) + cola).stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def _vaciar_diario(con: sqlite3.Connection) -> None:
+    """Pasa a la base lo que quedó en su diario y deja el diario en cero.
+
+    La conversión escribe la tabla entera de nuevo, y eso queda primero en el
+    diario (el archivo `-wal`): cientos de MB al lado de la base, en un disco
+    que anda justo. El motor lo iría pasando a la base, pero el archivo no se
+    achica solo. Si en ese momento alguien está leyendo, SQLite pasa lo que
+    puede y lo demás lo termina el motor.
+    """
+    try:
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    except sqlite3.Error:
+        pass
+
+
+def _terminar(con: sqlite3.Connection, ruta: Path, pesaba: int, resultado: Resultado) -> None:
+    """Después de convertir: el diario en cero, y cuánto creció la base."""
+    if not resultado.hecho:
+        return
+    _vaciar_diario(con)
+    resultado.crece_mb = round(max(0, _pesa(ruta) - pesaba) / MB, 1)
+    resultado.diario_mb = round(max(0, _pesa(ruta) - Path(ruta).stat().st_size) / MB, 1)
 
 
 def _que_quepa(ruta: Path, carpeta: Path) -> None:
@@ -472,27 +624,43 @@ def ensayar(ruta: Path, avisar: Avisar = print, carpeta: Optional[Path] = None) 
     carpeta = Path(carpeta) if carpeta else ruta.parent
     _que_quepa(ruta, carpeta)
     copia = carpeta / f"{ruta.stem}.ensayo-no-reusar-numeros{ruta.suffix or '.db'}"
-    if copia.exists():
-        copia.unlink()
+    _borrar_copia(copia)  # la de un ensayo que se cortó, con su diario
     try:
         avisar(f"  Copiando la base a {copia} …")
         _copiar(ruta, copia, avisar)
+        pesaba = _pesa(copia)
         con = _abrir(copia)
         try:
-            return convertir(con, avisar)
+            resultado = convertir(con, avisar)
+            _terminar(con, copia, pesaba, resultado)
+            return resultado
         finally:
             con.close()
     finally:
-        for sobra in (copia, Path(str(copia) + "-journal"), Path(str(copia) + "-wal")):
-            if sobra.exists():
-                sobra.unlink()
+        _borrar_copia(copia)
 
 
-def aplicar(ruta: Path, avisar: Avisar = print, carpeta: Optional[Path] = None) -> Resultado:
-    """Convierte la base de verdad. Antes deja una copia de seguridad entera."""
+def aplicar(
+    ruta: Path,
+    avisar: Avisar = print,
+    carpeta: Optional[Path] = None,
+    *,
+    antes_de_convertir: Optional[Callable[[], None]] = None,
+    espera: float = 5.0,
+) -> Resultado:
+    """Convierte la base de verdad. Antes deja una copia de seguridad entera.
+
+    `antes_de_convertir` se llama con la copia ya hecha y justo antes de tomar
+    la base: la herramienta le vuelve a preguntar ahí al motor si sigue quieto,
+    porque copiar 870 MB tarda y en ese rato pudo entrar alguien a trabajar. Si
+    lanza `NoSePuede`, no se convierte.
+
+    Si la base no llegó a convertirse, la copia de seguridad se borra: la base
+    quedó como estaba, y son cientos de MB en un disco que anda justo.
+    """
     ruta = Path(ruta)
     carpeta = Path(carpeta) if carpeta else ruta.parent
-    con = _abrir(ruta)
+    con = _abrir(ruta, espera=espera)
     try:
         if ya_no_reusa(con):
             return convertir(con, avisar)
@@ -505,11 +673,20 @@ def aplicar(ruta: Path, avisar: Avisar = print, carpeta: Optional[Path] = None) 
     sello = datetime.now().strftime("%Y%m%d-%H%M%S")
     copia = carpeta / f"{ruta.stem}.antes-de-no-reusar-numeros-{sello}{ruta.suffix or '.db'}"
     avisar(f"  Copia de seguridad en {copia} …")
-    _copiar(ruta, copia, avisar)
-    con = _abrir(ruta)
     try:
-        resultado = convertir(con, avisar)
-    finally:
-        con.close()
+        _copiar(ruta, copia, avisar)
+        if antes_de_convertir is not None:
+            antes_de_convertir()
+        pesaba = _pesa(ruta)
+        con = _abrir(ruta, espera=espera)
+        try:
+            resultado = convertir(con, avisar)
+            _terminar(con, ruta, pesaba, resultado)
+        finally:
+            con.close()
+    except BaseException:
+        if not _quedo_convertida(ruta):
+            _borrar_copia(copia)
+        raise
     resultado.copia = str(copia)
     return resultado

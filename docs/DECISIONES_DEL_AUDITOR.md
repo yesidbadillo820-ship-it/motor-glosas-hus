@@ -4219,6 +4219,13 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       `tools/glosas_sin_reusar_numeros.py` (mirar, ensayo sobre una
       copia y aplicar con copia de seguridad), **cuando Yesid lo
       corra**: el motor no lo hace solo.
+      - *Se corre con el motor abierto* (12-11, por la tarde; lo
+        propuso Claude). La primera versión pedía «motor cerrado» y
+        se había probado solo con el motor apagado: con el motor
+        guardando, su ensayo no terminaba. En el PC al motor lo
+        revive su vigilante. Ahora el paso 3 le pregunta al motor si
+        hay gente trabajando —si la hay, no hace nada— y pide
+        escribir CONVERTIR. Los tres pasos se corren de a uno.
   - **Lo que no se tocó**, porque lo decide Yesid (P-201): si una glosa
     ya radicada o con decisión se puede borrar o solo se avisa (hoy se
     avisa); si «Borrar para siempre» es solo de administración (hoy,
@@ -4227,7 +4234,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/services/glosas_sin_reusar_numeros.py`,
   `tools/glosas_sin_reusar_numeros.py`, `app/api/routers/papelera.py`,
   `app/api/routers/glosas.py`, `app/models/db.py`, `static/index.html`,
-  `static/v2/v2-bandeja.js`, `static/v2/v2-base.js`)*
+  `static/v2/v2-bandeja.js`, `static/v2/v2-base.js`;
+  `bitacora/2026-11-12_1600_la-herramienta-del-numero-de-las-glosas-con-el-motor-abierto.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7255,6 +7263,27 @@ Claude; nada está aprobado.
   *Mientras tanto:* como está. En el PC «Expediente» se abrió una vez en
   cuatro días. *(12-11-2026 · prueba y error de «Expediente» · decide
   Yesid)*
+- **P-204 · El motor para otras IPS: lo que hay que decidir.** Yesid,
+  12-11-2026 (4:22 p. m.): «y tambien quisiera ver una version global
+  no solo para la ese hus si no por si quisiera venderla a otras IPS
+  como quedaria». **No se construyó nada:** se le contestó con lo que
+  hay. El plan de SINAC OS ya lo traía (hito H7, «una institución
+  nueva queda instalada en una jornada»: 13 tareas y 26 jornadas), y
+  hoy el motor es de un solo hospital: ninguna de sus 64 tablas separa
+  los datos por institución, y el nombre del HUS está escrito a mano en
+  127 de sus 363 archivos. Falta que decida:
+  1. **Cómo se vendería** (lo propuso Claude): una instalación por
+     IPS, una sola plataforma para todas por internet, o las dos. Las
+     dos empiezan por sacar el nombre del hospital del código a una
+     ficha de la institución.
+  2. **De quién es el programa y si se puede vender.** Se hizo para el
+     HUS: eso lo dice el contrato, no el código.
+  3. **Los datos de los pacientes** (Ley 1581 de 2012), si queda por
+     internet.
+  4. **El nombre** con que se vendería.
+  *Mientras tanto:* no se toca nada. *(12-11-2026 · chat de ese día ·
+  `bitacora/2026-11-12_1627_el-motor-para-otras-ips-que-hay-y-que-falta.md`
+  · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

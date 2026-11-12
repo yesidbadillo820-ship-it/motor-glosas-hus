@@ -36,9 +36,14 @@ La prueba del botón siguiente, «Expediente», va en su propia nota.
   dictámenes). No toca nada de la papelera. Se juntaron los dos en una fusión de
   ensayo, aparte: encajan sin chocar, el registro unido no repite números, y ahí
   pasaron el formato y 798 pruebas (las del #1145, las de la papelera y el juego
-  dorado). Lo que se subió es lo que la batería probó. La batería completa sobre la
-  unión con el #1145 se lanza aparte al subir; el resultado queda en el comentario
-  del PR.
+  dorado). Lo que se subió es lo que la batería probó.
+- **La batería completa sobre la unión con el #1145 también dio VERDE:** 28.137
+  pruebas pasaron y 55 se saltaron, en 11 min 37 s; el juego dorado, 297 de 297. Las
+  69 de más son las del #1145.
+- **Yesid fusionó el PR #1146 a las 3:22 p. m.**, dos minutos después de abierto. Lo
+  que quedó en la rama principal es, archivo por archivo, lo mismo que probó esa
+  segunda batería (se comprobó). El CI de GitHub murió sin correr, en los dos
+  intentos; quedó dicho en el comentario del PR.
 - **Falta probarlo en el PC**, con los datos de verdad (mandamiento 12).
 
 #### Los diez puntos
@@ -93,22 +98,40 @@ La prueba del botón siguiente, «Expediente», va en su propia nota.
 - **Las bases nuevas** ya nacen sin reusar números (lo declara el modelo).
 - **La del PC ya existe, y no se toca sola.** Hay que rehacer la tabla de las glosas,
   y eso no lo hace el motor al arrancar: se hace a mano, con una herramienta
-  (`tools/glosas_sin_reusar_numeros.py`) que tiene tres pasos.
+  (`tools/glosas_sin_reusar_numeros.py`) que tiene tres pasos. **Se corren de a uno,
+  leyendo lo que dice cada uno antes de seguir. No se pegan los tres juntos.**
+
+Paso 1, mirar. Solo lee: dice cómo está la tabla y si se puede convertir.
 
 ```
 cd C:\motor-glosas\repo
-
-:: 1) Mirar: solo lee. Dice como esta la tabla y si se puede convertir.
 .\venv\Scripts\python.exe tools\glosas_sin_reusar_numeros.py
+```
 
-:: 2) Ensayo: hace todo sobre una COPIA y la revisa. La base no se toca.
+Paso 2, ensayo. Hace todo sobre una **copia** y la revisa. La base no se toca.
+
+```
+cd C:\motor-glosas\repo
 .\venv\Scripts\python.exe tools\glosas_sin_reusar_numeros.py --ensayo
+```
 
-:: 3) De verdad: deja una copia de seguridad y convierte la base.
-::    Con el motor CERRADO y sin nadie trabajando.
+Paso 3, de verdad. Solo si el ensayo dijo «EL ENSAYO SALIÓ BIEN». Deja una copia de
+seguridad y convierte la base. No hace falta cerrar el motor: la herramienta le
+pregunta si hay gente trabajando, y antes de empezar pide escribir CONVERTIR.
+
+```
+cd C:\motor-glosas\repo
 .\venv\Scripts\python.exe tools\glosas_sin_reusar_numeros.py --aplicar
 ```
 
+- **Esta parte se rehízo ese mismo día por la tarde**, ya fusionado el PR #1146. La
+  primera versión se había probado solo con el motor apagado, y pedía «motor
+  cerrado»; con el motor escribiendo, el ensayo no terminaba. Está contado en la nota
+  `2026-11-12_1600_la-herramienta-del-numero-de-las-glosas-con-el-motor-abierto.md`.
+  Los pasos de arriba son los de ahora.
+- En la primera versión de esta nota los tres pasos iban en un solo bloque, con
+  renglones «::», que PowerShell no entiende. Pegarlo entero habría corrido también
+  el paso 3. Por eso ahora van separados.
 - Se corre en PowerShell, con la sesión normal del auditor. **No** como administrador.
 - El ensayo y la de verdad necesitan libre en el disco lo que pesa la base (unos
   870 MB). Si no cabe, la herramienta lo dice y no empieza; se le puede dar otra
@@ -136,7 +159,8 @@ cd C:\motor-glosas\repo
 - **Probarlo en el PC** (mandamiento 12): eliminar una glosa de poco peso desde la
   bandeja, mirar la papelera, buscarla y restaurarla.
 - **Correr la herramienta del número de las glosas**, en ese orden: mirar, ensayo y
-  aplicar. Mientras no se corra, el PC sigue como estaba: no se daña nada.
+  aplicar. Mientras no se corra, el PC sigue como estaba: no se daña nada. **Con la
+  versión de la tarde**, no con la del PR #1146 (ver la nota de las 16:00).
 - **P-201**, lo que decide Yesid: si las glosas ya radicadas o con decisión no se dejan
   eliminar; si «Borrar para siempre» es solo de administración; y el plazo de 30 días.
 - **El Word de la guía de uso** sigue atrás desde el 10-11. La guía en texto está al
