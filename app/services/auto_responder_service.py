@@ -128,6 +128,28 @@ _SEMAFORO = asyncio.Semaphore(_MAX_CONCURRENCIA)
 _BG_TASKS: set[asyncio.Task] = set()
 
 
+def _anotar_la_fecha_del_escrito(glosa) -> None:
+    """Deja en la glosa cuándo escribió el motor esta respuesta.
+
+    11-11-2026 (P-194). Este camino dejaba el escrito y el estado, pero no
+    la fecha: en el PC, 100 glosas RESPONDIDAS por el motor no tenían
+    ninguna. Sin ella, lo de Inicio que va por la fecha del escrito (las
+    normas más citadas, el caso del mes) no las veía, y el aviso de
+    «escrito desactualizado» no las podía revisar por fecha. La ruta de
+    «Analizar» ya la anotaba."""
+    from datetime import datetime, timezone
+
+    glosa.dictamen_generado_en = datetime.now(timezone.utc)
+
+
+def _quitar_la_fecha_del_escrito(glosa) -> None:
+    """Un letrero («requiere soportes», «pendiente de análisis manual») no
+    es un escrito. Si la glosa traía la fecha de uno anterior (pasa al
+    rehacer), se le quita: el motor no puede decir que hay un escrito de
+    ese día."""
+    glosa.dictamen_generado_en = None
+
+
 def _texto_glosa_para_ia(db, glosa) -> str:
     """Texto de la glosa que la IA debe LEER para responder.
 
@@ -286,6 +308,7 @@ async def procesar_glosa_id(glosa_id: int, rehacer: bool = False) -> dict:
             )
             g.estado = "REQUIERE_SOPORTES"
             g.modelo_ia = "detector_pre_ia"
+            _quitar_la_fecha_del_escrito(g)
             db.commit()
             return {
                 "glosa_id": glosa_id,
@@ -311,6 +334,7 @@ async def procesar_glosa_id(glosa_id: int, rehacer: bool = False) -> dict:
                 g.dictamen = tf["dictamen_html"]
                 g.estado = tf.get("estado_sugerido") or "RESPONDIDA"
                 g.modelo_ia = tf["modelo_ia"]
+                _anotar_la_fecha_del_escrito(g)
                 db.commit()
                 logger.info(
                     f"[auto-responder] glosa={glosa_id} resuelta por texto fijo "
@@ -359,6 +383,7 @@ async def procesar_glosa_id(glosa_id: int, rehacer: bool = False) -> dict:
                 g.modelo_ia = f"cache_gemela/{gemelo['glosa_id']}"
                 g.estado = "RESPONDIDA"
                 g.workflow_state = "BORRADOR"
+                _anotar_la_fecha_del_escrito(g)
                 db.commit()
                 logger.info(
                     f"[auto-responder] glosa={glosa_id} reusa dictamen de glosa "
@@ -406,6 +431,7 @@ async def procesar_glosa_id(glosa_id: int, rehacer: bool = False) -> dict:
                     )
                     g.estado = "PENDIENTE_MANUAL"
                     g.modelo_ia = f"skip/IA_SOLO_COMPLEJAS/{d.complejidad}"
+                    _quitar_la_fecha_del_escrito(g)
                     db.commit()
                     logger.info(
                         f"[auto-responder] glosa={glosa_id} salteada por "
@@ -524,6 +550,7 @@ async def _ejecutar_ia_y_persistir(db, glosa, texto: str | None = None) -> dict:
         glosa.codigo_glosa = resultado.codigo_glosa
     glosa.estado = "RESPONDIDA"
     glosa.workflow_state = "BORRADOR"  # gestor revisa antes de radicar
+    _anotar_la_fecha_del_escrito(glosa)
     db.commit()
 
     return {

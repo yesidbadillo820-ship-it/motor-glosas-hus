@@ -397,10 +397,22 @@ class GlosaHistorialItem(BaseModel):
 
 
 class AnalyticsResult(BaseModel):
+    """Las cifras del mes del encabezado y del Tablero.
+
+    11-11-2026: `valor_recuperado_mes` es lo que las entidades levantaron (antes
+    era lo glosado menos lo aceptado, y una glosa sin contestar contaba como
+    recuperada). La cuenta es la de la pantalla Gestión."""
+
     glosas_mes: int
     valor_objetado_mes: float
     valor_recuperado_mes: float
-    tasa_exito_pct: float
+    valor_aceptado_mes: float = 0.0
+    # Recuperado sobre lo ya decidido (recuperado más aceptado), en pesos. Sin
+    # nada decidido no hay porcentaje: va vacío, no 0 ni 100.
+    efectividad_pct: Optional[float] = None
+    # El nombre de antes. Lleva la efectividad, o 0 si no la hay, para quien
+    # todavía lo lea; la pantalla usa `efectividad_pct`.
+    tasa_exito_pct: float = 0.0
 
 
 class TokenResponse(BaseModel):

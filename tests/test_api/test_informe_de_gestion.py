@@ -115,14 +115,17 @@ def test_las_cifras_salen_de_los_campos_de_la_glosa(como, db_session):
     )
     _glosa(db_session, factura="F2", valor_objetado=50000, estado="ACEPTADA", valor_aceptado=50000)
     _glosa(db_session, factura="F3", valor_objetado=300000, estado="RATIFICADA")
-    # Se quitó: ni se contestó ni cuenta como contestada.
+    # Se anuló: no es plata glosada. 11-11-2026 (prueba en vivo de Informes,
+    # P-190): hasta ese día contaba en «glosas» y en «glosado» (5 y 720 000).
+    # Ahora va aparte, con su número y su valor.
     _glosa(db_session, factura="F4", valor_objetado=70000, estado="ANULADA")
     # La duplicada oculta no cuenta para nada.
     _glosa(db_session, factura="F5", valor_objetado=999999, estado="DUPLICADA_OCULTA")
     d = como(COORDINACION).get("/informes/gestion").json()
     t = d["totales"]
-    assert t["glosas"] == 5 and t["facturas"] == 4
-    assert t["glosado"] == 720000
+    assert t["glosas"] == 4 and t["facturas"] == 3
+    assert t["glosado"] == 650000
+    assert d["anuladas"] == {"glosas": 1, "valor": 70000}
     assert t["contestadas"] == 3 and t["valor_contestado"] == 550000
     assert t["aceptado"] == 100000 and t["glosas_con_aceptado"] == 2
     assert t["recuperado"] == 150000 and t["glosas_con_recuperado"] == 1
@@ -379,3 +382,236 @@ def test_el_informe_cuesta_lo_mismo_con_3_que_con_30_glosas(como, db_session):
         return len(consultas)
 
     assert contar(3) == contar(30)
+
+
+# ── 11-11-2026: lo que salió en la prueba en vivo de «7 · Informes» ───────
+# Punto 9 de esa evaluación (lo que le faltaba a Gestión) y lo que Gestión
+# ahora les presta a las otras pantallas: una sola cuenta.
+
+
+def test_las_fechas_al_reves_se_voltean_y_se_avisa(como, db_session):
+    """Antes las volteaba y contaba bien, pero no lo decía: las casillas se
+    quedaban como se escribieron."""
+    _glosa(db_session, factura="F1")
+    c = como(COORDINACION)
+    al_reves = c.get("/informes/gestion?desde=2026-09-30&hasta=2026-09-01").json()
+    assert al_reves["fechas_volteadas"] is True
+    assert (al_reves["desde"], al_reves["hasta"]) == ("2026-09-01", "2026-09-30")
+    assert (
+        c.get("/informes/gestion?desde=2026-09-01&hasta=2026-09-30").json()["fechas_volteadas"]
+        is False
+    )
+    assert c.get("/informes/gestion").json()["fechas_volteadas"] is False
+
+
+def test_la_parcialmente_aceptada_ya_esta_contestada(como, db_session):
+    """En el PC hay una glosa en ese estado, con su decisión, y el informe la
+    contaba «sin contestar» (Vencimientos ya la daba por resuelta)."""
+    _glosa(db_session, factura="F1", estado="PARCIALMENTE_ACEPTADA", valor_aceptado=40000)
+    c = como(COORDINACION)
+    assert c.get("/informes/gestion").json()["totales"]["contestadas"] == 1
+    assert c.get("/informes/gestion?estado=sin_contestar").json()["totales"]["glosas"] == 0
+    assert c.get("/informes/gestion?estado=contestadas").json()["totales"]["glosas"] == 1
+
+
+def test_cada_persona_sale_una_vez_en_por_gestor(como, db_session):
+    """La misma persona salía dos veces: una por el correo con que se le
+    asignó y otra por el nombre que vino en el Excel de Cartera («Gestor de
+    prueba» con 881 glosas y otra vez con 50)."""
+    _glosa(db_session, factura="F1", valor_objetado=100)
+    _glosa(
+        db_session, factura="F2", valor_objetado=20, auditor_email=None, gestor_nombre="GESTOR UNO"
+    )
+    _glosa(
+        db_session, factura="F3", valor_objetado=3, auditor_email="", gestor_nombre="  gestor uno "
+    )
+    _glosa(
+        db_session, factura="F4", valor_objetado=7, auditor_email=None, gestor_nombre="Sin Cuenta"
+    )
+    filas = como(COORDINACION).get("/informes/gestion").json()["por_gestor"]
+    por_nombre = {f["gestor"]: f for f in filas}
+    assert sorted(por_nombre) == ["Gestor Uno", "Sin Cuenta"]
+    uno = por_nombre["Gestor Uno"]
+    assert (uno["glosas"], uno["glosado"]) == (3, 123)
+    assert uno["correo"] == GESTOR["email"] and uno["clave"] == GESTOR["email"]
+    # El que solo está por el nombre del Excel también tiene con qué filtrarse.
+    assert por_nombre["Sin Cuenta"]["correo"] is None
+    assert por_nombre["Sin Cuenta"]["clave"] == "sin cuenta"
+
+
+def test_el_filtro_de_gestor_trae_lo_mismo_que_su_fila(como, db_session):
+    """El filtro solo ofrecía a los que tienen correo (8 de 20 renglones)."""
+    _glosa(db_session, factura="F1")
+    _glosa(db_session, factura="F2", auditor_email=None, gestor_nombre="GESTOR UNO")
+    _glosa(db_session, factura="F3", auditor_email=None, gestor_nombre="Sin Cuenta")
+    _glosa(db_session, factura="F4", auditor_email=OTRO["email"], gestor_nombre="Gestora Dos")
+    c = como(COORDINACION)
+    for fila in c.get("/informes/gestion").json()["por_gestor"]:
+        filtrado = c.get("/informes/gestion", params={"gestor": fila["clave"]}).json()
+        assert filtrado["totales"]["glosas"] == fila["glosas"], fila["gestor"]
+        assert [f["clave"] for f in filtrado["por_gestor"]] == [fila["clave"]]
+
+
+def test_dos_cuentas_con_el_mismo_nombre_no_se_adivinan(como, db_session):
+    db_session.add(
+        UsuarioRecord(
+            id=30, email="otro.uno@hus.gov.co", nombre="Gestor Uno", rol="AUDITOR", activo=1
+        )
+    )
+    db_session.commit()
+    _glosa(db_session, factura="F1", auditor_email=None, gestor_nombre="Gestor Uno")
+    (fila,) = como(COORDINACION).get("/informes/gestion").json()["por_gestor"]
+    # Queda por el nombre: no se le carga a ninguna de las dos cuentas.
+    assert fila["correo"] is None and fila["clave"] == "gestor uno"
+
+
+def test_el_excel_trae_todas_las_entidades_y_dice_de_que_es(como, db_session):
+    """La pantalla decía «Se ven las 8 con más glosado de 27. El Excel las trae
+    todas», y el Excel traía las mismas ocho. Y no decía con qué filtros se
+    había sacado."""
+    from openpyxl import load_workbook
+
+    for k in range(10):
+        _glosa(db_session, factura=f"F{k}", eps=f"ENTIDAD {k}", valor_objetado=1000 * (k + 1))
+    _glosa(db_session, factura="FA", eps="ENTIDAD 1", valor_objetado=70000, estado="ANULADA")
+    r = como(COORDINACION).get(
+        "/informes/gestion.xlsx?desde=2026-09-01&hasta=2026-09-30&familia=TA&estado=sin_contestar"
+    )
+    assert r.status_code == 200
+    libro = load_workbook(BytesIO(r.content))
+    entidades = [f[0] for f in libro["Por entidad"].iter_rows(min_row=2, values_only=True)]
+    assert len(entidades) == 10
+    resumen = {f[0]: f[1] for f in libro["Resumen"].iter_rows(min_row=2, values_only=True)}
+    assert resumen["Período (por la fecha de llegada de la glosa)"] == "01/09/2026 a 30/09/2026"
+    assert resumen["Entidad"] == "Todas" and resumen["Gestor"] == "Todos"
+    assert resumen["Causal"] == "TA · Tarifas" and resumen["Estado"] == "Sin contestar"
+    assert resumen["Lo que ve"] == "Todas"
+    assert resumen["Glosas"] == 10
+    como_se_cuenta = [f[0] for f in libro["Cómo se cuenta"].iter_rows(min_row=2, values_only=True)]
+    assert "Anuladas" in como_se_cuenta and "Por gestor" in como_se_cuenta
+
+
+def test_el_excel_dice_las_anuladas_aparte(como, db_session):
+    from openpyxl import load_workbook
+
+    _glosa(db_session, factura="F1", valor_objetado=1000)
+    _glosa(db_session, factura="F2", valor_objetado=70000, estado="ANULADA")
+    r = como(COORDINACION).get("/informes/gestion.xlsx")
+    resumen = {
+        f[0]: f[1]
+        for f in load_workbook(BytesIO(r.content))["Resumen"].iter_rows(min_row=2, values_only=True)
+    }
+    assert resumen["Glosado"] == 1000
+    assert resumen["Anuladas (van aparte: no entran en lo de arriba)"] == 1
+    assert resumen["Valor de las anuladas"] == 70000
+
+
+def test_el_excel_del_gestor_dice_que_son_solo_las_suyas(como, db_session):
+    from openpyxl import load_workbook
+
+    _glosa(db_session, factura="F1")
+    r = como(GESTOR).get("/informes/gestion.xlsx")
+    resumen = {
+        f[0]: f[1]
+        for f in load_workbook(BytesIO(r.content))["Resumen"].iter_rows(min_row=2, values_only=True)
+    }
+    assert resumen["Lo que ve"] == "Solo las glosas de quien lo bajó"
+
+
+def test_la_cuenta_que_se_presta_es_la_misma_de_la_pantalla(como, db_session):
+    """El Mando, el Tablero, el encabezado y el informe ejecutivo no suman por
+    su lado: piden estas funciones. Aquí se comprueba que den lo de la pantalla."""
+    from datetime import date
+
+    from app.services import informe_gestion as gestion
+
+    _glosa(db_session, factura="F1", valor_objetado=100, fecha_recepcion=_dia("2026-09-10"))
+    _glosa(
+        db_session,
+        factura="F2",
+        valor_objetado=200,
+        fecha_recepcion=_dia("2026-09-12"),
+        estado="LEVANTADA",
+        valor_recuperado=150,
+        valor_aceptado=50,
+    )
+    _glosa(db_session, factura="F3", valor_objetado=9, fecha_recepcion=_dia("2026-08-30"))
+    _glosa(
+        db_session,
+        factura="F4",
+        valor_objetado=70,
+        fecha_recepcion=_dia("2026-09-12"),
+        estado="ANULADA",
+    )
+    _glosa(
+        db_session,
+        factura="F5",
+        valor_objetado=999,
+        fecha_recepcion=_dia("2026-09-12"),
+        estado="DUPLICADA_OCULTA",
+    )
+    pantalla = como(COORDINACION).get("/informes/gestion?desde=2026-09-01&hasta=2026-09-30").json()
+    coordinacion = UsuarioRecord(**COORDINACION)
+    prestada = gestion.cifras_del_periodo(
+        db_session, coordinacion, date(2026, 9, 1), date(2026, 9, 30)
+    )
+    assert prestada["totales"] == pantalla["totales"]
+    assert prestada["anuladas"] == pantalla["anuladas"] == {"glosas": 1, "valor": 70}
+
+    del_mes = gestion.cifras_del_mes_de_todo_el_hospital(db_session, hoy=date(2026, 9, 30))
+    t = pantalla["totales"]
+    assert (del_mes["glosas"], del_mes["glosado"]) == (t["glosas"], t["glosado"]) == (2, 300)
+    assert (
+        (del_mes["recuperado"], del_mes["aceptado"])
+        == (t["recuperado"], t["aceptado"])
+        == (150, 50)
+    )
+    assert del_mes["efectividad_pct"] == t["efectividad_pct"] == 75.0
+
+    meses = gestion.por_mes(db_session, coordinacion, meses=3, hasta=date(2026, 9, 30))
+    assert [(m["mes"], m["glosas"], m["glosado"]) for m in meses] == [
+        ("2026-07", 0, 0.0),
+        ("2026-08", 1, 9.0),
+        ("2026-09", 2, 300.0),
+    ]
+    assert meses[-1]["etiqueta"] == "sep 2026" and meses[-1]["recuperado"] == 150
+
+
+def test_el_mes_de_colombia_va_del_dia_uno_a_hoy():
+    from datetime import date
+
+    from app.services import informe_gestion as gestion
+
+    assert gestion.mes_de_colombia(date(2026, 11, 11)) == (date(2026, 11, 1), date(2026, 11, 11))
+    assert gestion.mes_de_colombia(date(2026, 1, 1)) == (date(2026, 1, 1), date(2026, 1, 1))
+
+
+def test_sin_contestar_es_una_sola_regla_en_la_consulta_y_fila_por_fila(como, db_session):
+    """La pantalla filtra con la condición de la base y el Mando cuenta fila
+    por fila: tienen que decir lo mismo de cada glosa."""
+    from app.services import informe_gestion as gestion
+
+    casos = [
+        dict(estado="PENDIENTE", workflow_state="RADICADA"),
+        dict(estado="REQUIERE_SOPORTES"),
+        dict(estado=None, workflow_state=None),
+        dict(estado="RESPONDIDA"),
+        dict(estado="PENDIENTE", workflow_state="RESPONDIDA"),
+        dict(estado="RADICADA", radicado_en=_dia("2026-09-03")),
+        dict(estado="LEVANTADA"),
+        dict(estado="PARCIALMENTE_ACEPTADA"),
+        dict(estado="RATIFICADA"),
+        dict(estado="ANULADA"),
+        dict(estado="ARCHIVADA"),
+    ]
+    for n, caso in enumerate(casos):
+        _glosa(db_session, factura=f"F{n}", **caso)
+    segun_la_base = {
+        f for (f,) in db_session.query(GlosaRecord.factura).filter(gestion.sin_contestar()).all()
+    }
+    fila_por_fila = {
+        g.factura
+        for g in db_session.query(GlosaRecord).all()
+        if gestion.esta_sin_contestar(g.estado, g.workflow_state, g.radicado_en)
+    }
+    assert segun_la_base == fila_por_fila == {"F0", "F1", "F2"}

@@ -161,6 +161,9 @@ class GlosaRecord(Base):
         # tablas pre-existentes los crea el lifespan (CREATE INDEX IF NOT
         # EXISTS sobre _INDICES_HISTORIAL en app/main.py).
         Index("ix_historial_creado_en", "creado_en"),
+        # 11-11-2026: el mes de las cuentas (Gestión, Mando, Tablero y el
+        # encabezado, que lo pide cada 30 s) va por la fecha de llegada.
+        Index("ix_historial_fecha_recepcion", "fecha_recepcion"),
         Index("ix_historial_factura", "factura"),
         Index("ix_historial_workflow_state", "workflow_state"),
         # 24-10-2026, inventario con evidencia. El seguimiento del lote masivo

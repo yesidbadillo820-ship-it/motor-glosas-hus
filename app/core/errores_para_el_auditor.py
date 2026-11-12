@@ -45,14 +45,25 @@ NOMBRE_DEL_CAMPO = {
     "pregunta": "Pregunta",
     "fecha": "Fecha",
     "pagador": "Pagador",
+    # 11-11-2026: el año y el mes del informe ejecutivo, y las ventanas de
+    # los informes. «month» y «year» salían así, en inglés.
+    "year": "Año",
+    "month": "Mes",
+    "meses": "Meses",
+    "dias": "Días",
 }
 
 _RESPALDO = "El motor no aceptó los datos enviados. Revise los campos y vuelva a intentar."
 
 
-def _nombre(loc: Any) -> str:
+def _campo(loc: Any) -> str:
+    """El nombre del campo tal como lo conoce el motor («valor_objetado»)."""
     partes = [p for p in (loc or ()) if p not in ("body", "query", "path", "header", "form")]
-    campo = next((str(p) for p in reversed(partes) if not isinstance(p, int)), "")
+    return next((str(p) for p in reversed(partes) if not isinstance(p, int)), "")
+
+
+def _nombre(loc: Any) -> str:
+    campo = _campo(loc)
     if not campo:
         return "un dato"
     return NOMBRE_DEL_CAMPO.get(campo, campo.replace("_", " "))
@@ -83,7 +94,15 @@ def texto_de_validacion(errores: list[dict]) -> str:
         elif tipo == "too_long":
             partes.append(f"«{campo}» trae demasiados: máximo {ctx.get('max_length', '?')}.")
         elif tipo in ("float_parsing", "int_parsing", "decimal_parsing", "float_type", "int_type"):
-            partes.append(f"«{campo}» debe ser un número (en pesos, sin puntos de miles).")
+            # 11-11-2026: «en pesos» solo en lo que es plata. Con el mes del
+            # informe ejecutivo escrito en letras contestaba «Month debe ser un
+            # número (en pesos, sin puntos de miles)».
+            pista = (
+                " (en pesos, sin puntos de miles)"
+                if _campo(err.get("loc")).startswith("valor")
+                else ""
+            )
+            partes.append(f"«{campo}» debe ser un número{pista}.")
         elif tipo in ("date_parsing", "date_from_datetime_parsing", "datetime_parsing"):
             partes.append(f"«{campo}» debe ser una fecha (AAAA-MM-DD).")
         elif tipo == "value_error":

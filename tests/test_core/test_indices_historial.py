@@ -23,6 +23,9 @@ INDICES_ESPERADOS = {
     "ix_historial_workflow_state": ["workflow_state"],
     # 24-10-2026: el seguimiento del lote masivo busca por radicado cada 2 s.
     "ix_historial_numero_radicado": ["numero_radicado"],
+    # 11-11-2026: el mes de las cuentas va por la fecha de llegada de la glosa,
+    # y el encabezado lo pide cada 30 s.
+    "ix_historial_fecha_recepcion": ["fecha_recepcion"],
 }
 
 

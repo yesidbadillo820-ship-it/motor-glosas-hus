@@ -272,15 +272,29 @@ class ResumenVencimientos:
         )
         return dict(cuenta.most_common())
 
-    def como_dict(self) -> dict:
+    @property
+    def valor_por_urgencia(self) -> dict[str, float]:
+        """Cuánta plata hay en cada nivel. Con esto la tarjeta «Glosas contra
+        el reloj» no tiene que bajar la lista entera para sumar (11-11-2026)."""
+        valores = {n.value: 0.0 for n in Urgencia if n is not Urgencia.SIN_RIESGO}
+        for g in self.en_riesgo:
+            try:
+                valores[g.urgencia.value] += float(getattr(g.glosa, "valor_objetado", 0) or 0)
+            except (TypeError, ValueError, KeyError):
+                continue
+        return {nivel: round(valor) for nivel, valor in valores.items()}
+
+    def como_dict(self, con_glosas: bool = True) -> dict:
+        """`con_glosas` en falso: solo las cifras, sin la lista."""
         return {
             "conteos": self.conteos,
+            "valor_por_urgencia": self.valor_por_urgencia,
             "por_estado": self.por_estado,
             "total_en_riesgo": len(self.en_riesgo),
             "valor_en_riesgo": round(self.valor_en_riesgo),
             "sin_plazo": self.sin_plazo,
             "total_evaluadas": self.total_evaluadas,
-            "glosas": [g.como_dict() for g in self.en_riesgo],
+            "glosas": [g.como_dict() for g in self.en_riesgo] if con_glosas else [],
         }
 
 
