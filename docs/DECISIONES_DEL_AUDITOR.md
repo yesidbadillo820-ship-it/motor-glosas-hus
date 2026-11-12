@@ -6946,6 +6946,28 @@ Claude; nada está aprobado.
   ver el registro de verdad del PC y si las copias de seguridad se están
   haciendo. *(12-11-2026 · prueba y error de «Auditoría» · decide
   Yesid)*
+  → *12-11-2026, lo que mostró el PC*
+  (`bitacora/2026-11-12_1116_lo-que-mostro-el-pc-del-registro-de-auditoria.md`):
+  - el registro tiene 5.553 renglones, del 04-08 al 12-11. Con la lista
+    de acciones de la pantalla se encuentran 62, el 1 %;
+  - 3.850 de los 5.553 son una sola cosa: la constancia del contrato que
+    el motor deja en cada análisis. *Se propone* (se suma al punto 3) que
+    la pantalla abra con lo que hicieron las personas;
+  - la hora sale mal en todos; la fecha, solo en 3;
+  - la copia de seguridad de verdad sí se hace: 3 en la carpeta del motor
+    y 39 en la de destino, la última de ese día a las 3:00 a. m.;
+  - la Papelera está vacía: en 30 días nadie borró una glosa con el
+    botón. De antes no se sabe, porque el motor vacía cada noche lo que
+    pasa de 30 días y no lo anota;
+  - 6.133 glosas tienen conceptos (166.467 renglones) y 3.258, versiones
+    del escrito: es lo que se pierde si una se borra;
+  - se corrigen tres cosas de la nota: «ELIMINAR» sí tiene 1 renglón en
+    el PC (la cuenta borrada el 28-09); el corte de la descarga a los
+    50.000 renglones queda lejos; y en el PC no hay cuentas de consulta
+    ni de coordinación, así que el punto 8 hoy no le pasa a nadie;
+  - con esos datos la nota baja de 5 a 4, y los arreglos se ordenan así:
+    filtros, hora, palabras claras, anotar los borrados, la descarga y,
+    al final, «Backup». *Lo propuso Claude; decide Yesid.*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
