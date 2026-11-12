@@ -99,7 +99,9 @@ cd C:\motor-glosas\repo
   y restaurando: 101 vueltas, ninguna falló, y la más lenta tardó 0,55 s.
 - En esa copia la base **no creció** al convertir: ya tenía 5 MB libres adentro, y la
   tabla de las glosas ocupa 3,4 MB. En el PC lo dirá el paso 2.
-- La batería completa del motor: va al final de esta nota.
+- La batería completa del motor (`bash scripts/verificar.sh`) dio **VERDE**: 28.191
+  pruebas pasaron y 55 se saltaron, en 11 min 34 s. El juego dorado, 297 de 297. Son
+  las 28.137 de la rama principal y las 54 nuevas.
 - **Falta el PC** (mandamiento 12). La base de verdad pesa unos 870 MB y aquí fue de
   210: cuánto tarda allá, y cuánto tendría ocupada la base, lo dice el paso 2.
 
