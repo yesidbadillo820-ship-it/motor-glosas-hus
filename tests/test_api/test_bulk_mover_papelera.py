@@ -104,6 +104,8 @@ class TestBulkMoverPapelera:
             "/glosas/bulk-mover-papelera",
             json={
                 "glosa_ids": ids + [99999],
+                # 12-11-2026 (PN-35): la razón es obligatoria también en lote.
+                "motivo": "Importadas por error",
             },
         )
         d = r.json()

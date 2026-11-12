@@ -10,9 +10,11 @@ permisos para mirar»):
     Eso ya no es mirar: revive o destruye registros, y se queda donde estaba.
 """
 
-import json
-from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -25,6 +27,25 @@ router = APIRouter(prefix="/papelera", tags=["papelera"])
 # 12-11-2026: lo que la papelera guarda, devuelve y anota vive en
 # `app/services/papelera.py`. Estos nombres se dejan aquí porque ya se usaban.
 MENSAJE_NO_SE_PUDO_RESTAURAR = servicio.MENSAJE_NO_SE_PUDO_RESTAURAR
+
+
+class RenglonDeLaPapelera(BaseModel):
+    """Un renglón de la lista. No lleva el nombre del paciente (12-11-2026)."""
+
+    id: int
+    glosa_id_original: Optional[int] = None
+    eliminado_por: Optional[str] = None
+    eliminado_por_nombre: str = ""
+    eliminado_en: Optional[str] = None
+    cuando: str = ""
+    motivo: Optional[str] = None
+    dias_restantes_restaurar: int = 0
+    eps: Optional[str] = None
+    factura: Optional[str] = None
+    codigo_glosa: Optional[str] = None
+    valor_objetado: Optional[float] = None
+    estado: Optional[str] = None
+    ya_hay_otra: int = 0
 
 
 def _glosa_a_dict(g: GlosaRecord) -> dict:
@@ -78,13 +99,16 @@ def buscar_papelera(
 
     Devuelve lista de coincidencias con metadata.
 
-    Solo COORDINADOR/ADMIN.
+    12-11-2026: `eliminado_por` busca por una parte del correo, sin importar
+    mayúsculas. Antes exigía el correo completo y escrito igual.
     """
     q = db.query(GlosaEliminadaRecord)
     if glosa_id_original is not None:
         q = q.filter(GlosaEliminadaRecord.glosa_id_original == int(glosa_id_original))
-    if eliminado_por:
-        q = q.filter(GlosaEliminadaRecord.eliminado_por == eliminado_por)
+    if eliminado_por and eliminado_por.strip():
+        q = q.filter(
+            GlosaEliminadaRecord.eliminado_por.icontains(eliminado_por.strip(), autoescape=True)
+        )
 
     items = q.order_by(GlosaEliminadaRecord.eliminado_en.desc()).limit(100).all()
 
@@ -175,60 +199,53 @@ def stats_papelera(
     }
 
 
-@router.get("/")
+@router.get("/", response_model=list[RenglonDeLaPapelera])
 def listar(
+    buscar: str = "",
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    # Va al final y con valor por defecto: esta función también se llama
+    # directo, sin pasar por la ruta (`listar(db=…, current_user=…)`).
+    response: Response = None,  # type: ignore[assignment]
 ):
-    """Lista glosas eliminadas que aún pueden restaurarse (< 30 días)."""
-    ahora = _ahora_utc()
-    corte = ahora - timedelta(days=30)
-    q = (
-        db.query(GlosaEliminadaRecord)
-        .filter(GlosaEliminadaRecord.eliminado_en >= corte)
-        .order_by(GlosaEliminadaRecord.eliminado_en.desc())
-    )
-    items = []
-    for r in q.limit(500).all():
-        try:
-            snap = json.loads(r.snapshot_json)
-        except Exception:
-            snap = {}
-        eliminado_en = _normalizar_tz(r.eliminado_en)
-        if eliminado_en is not None:
-            dias_restantes = 30 - (ahora - eliminado_en).days
-        else:
-            dias_restantes = 30
-        items.append(
-            {
-                "id": r.id,
-                "glosa_id_original": r.glosa_id_original,
-                "eliminado_por": r.eliminado_por,
-                "eliminado_en": eliminado_en.isoformat() if eliminado_en else None,
-                "motivo": r.motivo,
-                "dias_restantes_restaurar": max(0, dias_restantes),
-                "eps": snap.get("eps"),
-                "factura": snap.get("factura"),
-                "codigo_glosa": snap.get("codigo_glosa"),
-                "valor_objetado": snap.get("valor_objetado"),
-                "paciente": snap.get("paciente"),
-            }
-        )
-    return items
+    """Las glosas eliminadas que todavía se pueden restaurar (30 días), lo más
+    nuevo primero.
+
+    12-11-2026 (prueba y error de «Papelera»): trae la razón, la hora de
+    Bogotá, el nombre de quien la borró, el estado que tenía y si la factura
+    ya tiene otra glosa en la bandeja; con `buscar` filtra por factura,
+    entidad, código, razón o quien la borró; y ya no manda el paciente.
+
+    La respuesta sigue siendo la lista. Cuántas hay en total va en la cabecera
+    `X-Total`, y hasta cuántas manda de una vez, en `X-Tope`.
+    """
+    d = servicio.listar(db, buscar)
+    if response is not None:
+        response.headers["X-Total"] = str(d["total"])
+        response.headers["X-Tope"] = str(d["tope"])
+    return d["items"]
 
 
 @router.post("/{papelera_id}/restaurar")
 def restaurar(
     papelera_id: int,
+    aun_asi: bool = False,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
     """Devuelve la glosa con lo que colgaba de ella (conceptos, versiones del
-    escrito, comentarios y conciliación), con su mismo número si está libre."""
+    escrito, comentarios y conciliación), con su mismo número si está libre.
+
+    Si en la bandeja ya hay una glosa de esa factura, con el mismo código y de
+    la misma entidad, contesta 409 con el aviso y no restaura. Con
+    `aun_asi=true` restaura de todos modos, y queda anotado.
+    """
     try:
-        return servicio.restaurar(db, papelera_id, current_user)
+        return servicio.restaurar(db, papelera_id, current_user, aun_asi=aun_asi)
     except servicio.NoEsta:
         raise HTTPException(404, "Registro de papelera no encontrado")
+    except servicio.YaHayOtra as e:
+        raise HTTPException(409, str(e))
     except servicio.NoSePudo as e:
         raise HTTPException(500, str(e))
 

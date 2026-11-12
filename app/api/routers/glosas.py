@@ -3784,6 +3784,41 @@ def auditar_glosa(
     return auditar_dictamen(glosa, db)
 
 
+class AntesDeEliminar(BaseModel):
+    """Lo que la pantalla le muestra a quien va a eliminar una glosa."""
+
+    glosa_id: int
+    factura: str = ""
+    entidad: str = ""
+    codigo_glosa: str = ""
+    valor_objetado: float = 0.0
+    estado: str = ""
+    avisos: list[str] = []
+    dias_para_restaurar: int = 30
+    largo_minimo_del_motivo: int = 3
+
+
+@router.get("/{glosa_id}/antes-de-eliminar", response_model=AntesDeEliminar)
+def antes_de_eliminar(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """La pregunta de «¿eliminar esta glosa?», la misma para todas las pantallas.
+
+    12-11-2026 (prueba y error de «Papelera»): desde «Historial» la pregunta
+    nombraba el número interno y nada más. Dice cuál glosa es (factura,
+    entidad y valor) y avisa si la respuesta ya se radicó, si la entidad ya
+    decidió, si está en conciliación o si tiene nota crédito. No borra nada.
+    """
+    from app.services import papelera
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(status_code=404, detail="Glosa no encontrada")
+    return papelera.antes_de_borrar(db, glosa)
+
+
 @router.delete("/{glosa_id}")
 def eliminar_glosa(
     glosa_id: int,
@@ -3792,7 +3827,11 @@ def eliminar_glosa(
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
     """Elimina una glosa del historial. Se mueve a la papelera (restaurable
-    por 30 días) antes de borrarla de la tabla principal."""
+    por 30 días) antes de borrarla de la tabla principal.
+
+    12-11-2026: `motivo` es obligatorio (al menos 3 letras). Sin él contesta
+    422 y no borra.
+    """
     from app.services import papelera
 
     repo = GlosaRepository(db)
@@ -3804,6 +3843,8 @@ def eliminar_glosa(
     # copia no se puede guardar, la glosa NO se borra: antes se iba igual.
     try:
         pap_id = papelera.borrar_glosa(db, glosa, current_user, motivo or "")
+    except papelera.FaltaElMotivo as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except papelera.NoSePudo as e:
         raise HTTPException(status_code=500, detail=str(e))
     logger.info(f"Glosa eliminada ID={glosa_id} por {current_user.email} (papelera #{pap_id})")
@@ -7735,6 +7776,15 @@ def bulk_mover_papelera(
     """
     from app.services import papelera
 
+    # 12-11-2026: la razón es obligatoria también en lote (antes se ponía sola
+    # «Bulk delete»). El ensayo (`dry_run`) no borra y no la pide.
+    motivo = ""
+    if not data.dry_run:
+        try:
+            motivo = papelera.motivo_en_limpio(data.motivo)
+        except papelera.FaltaElMotivo as e:
+            raise HTTPException(status_code=422, detail=str(e))
+
     repo = GlosaRepository(db)
     movidas = 0
     no_encontradas = []
@@ -7752,9 +7802,7 @@ def bulk_mover_papelera(
         # renglón del registro y borrado juntos); la que falle no arrastra a
         # las que ya salieron bien.
         try:
-            papelera.borrar_glosa(
-                db, g, current_user, (data.motivo or "Bulk delete")[:300], en_lote=True
-            )
+            papelera.borrar_glosa(db, g, current_user, motivo, en_lote=True)
             movidas += 1
         except Exception as e:
             fallidas.append({"id": gid, "error": str(e)[:200]})

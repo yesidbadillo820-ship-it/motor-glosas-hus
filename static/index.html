@@ -1427,6 +1427,43 @@ body.dark #p-conciliacion .form-card{background:var(--bg-card)}
 .audit-pager{margin-top:1rem;display:flex;justify-content:center;align-items:center;gap:.5rem}
 .audit-pager:empty{display:none}
 
+/* ─── PAPELERA, y la pregunta de «¿eliminar esta glosa?» ───────
+   12-11-2026 (PN-35): la lista dice por qué se borró y deja buscar. La
+   pregunta de borrar es una sola para «Historial» y «Mis glosas»: dice cuál
+   glosa es, avisa lo que hay que saber y pide la razón. */
+.pap-barra{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:0 0 .8rem}
+.pap-buscar{flex:0 1 27rem;min-width:14rem;padding:.48rem .7rem;font-size:.82rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);color:var(--text)}
+.pap-resumen{flex:1 1 12rem;font-size:.8rem;color:var(--text2)}
+.pap-actualizar{margin-left:auto}
+.pap-tabla{table-layout:fixed;width:100%}
+.pap-tabla th:nth-child(1){width:17%}
+.pap-tabla th:nth-child(2){width:17%}
+.pap-tabla th:nth-child(3){width:10%}
+.pap-tabla th:nth-child(4){width:16%}
+.pap-tabla th:nth-child(6){width:9%}
+.pap-tabla th:nth-child(7){width:15%}
+.pap-tabla td{vertical-align:top;overflow-wrap:anywhere}
+.pap-tabla small{display:block;font-size:.7rem;color:var(--text3);margin-top:.15rem}
+.pap-tabla .chip{margin-top:.2rem;white-space:nowrap}
+.pap-acciones{display:flex;gap:.35rem;justify-content:center;flex-wrap:wrap}
+.pap-para-siempre{color:#b91c1c}
+.pap-aviso td{text-align:center;padding:2rem 1rem;color:var(--text2);font-size:.85rem}
+.pap-aviso.es-error td{color:#b91c1c}
+.elim-fondo{position:fixed;inset:0;background:rgba(11,18,32,.72);z-index:9999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.elim-caja{width:520px;max-width:94vw;max-height:92vh;overflow:auto;padding:1.5rem 1.7rem}
+.elim-caja h3{margin:0 0 .3rem;font-size:1.05rem;color:var(--text)}
+.elim-cual{margin:0 0 .9rem;font-size:.86rem;color:var(--text2)}
+.elim-cual b{color:var(--text)}
+.elim-avisos{margin:0 0 .9rem;padding:.7rem .9rem .7rem 2rem;border:1px solid var(--sds-amber,#d97706);border-radius:8px;background:var(--sds-amber-bg,#fffbeb);color:var(--text);font-size:.82rem}
+.elim-avisos li+li{margin-top:.25rem}
+.elim-nota{margin:0 0 .9rem;font-size:.8rem;color:var(--text2)}
+.elim-caja label{display:block;font-size:.72rem;font-weight:700;color:var(--text3);margin-bottom:.25rem}
+.elim-caja textarea{width:100%;padding:.55rem .7rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;font-family:inherit;background:var(--bg-card);color:var(--text);resize:vertical}
+.elim-error{min-height:1.1rem;margin:.35rem 0 0;font-size:.78rem;color:#b91c1c}
+.elim-botones{display:flex;justify-content:flex-end;gap:.5rem;margin-top:.9rem}
+.elim-eliminar{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.elim-eliminar:disabled{opacity:.6;cursor:progress}
+
 /* ─── SALUD TOTAL ──────────────────────────── */
 .st-area{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap:1.5rem;align-items:start;width:100%}
 .st-upload-col,.st-result-col{min-width:0}
@@ -3661,7 +3698,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <svg class="i i-md" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span class="sn-item-label">Plantillas Gold</span>
         </button>
-        <button class="sn-item" data-tip="Papelera" onclick="sidebarTab(this,'papelera')">
+        <!-- 12-11-2026 (PN-35): consulta veía el botón y adentro el motor le
+             contestaba que no tiene permiso. El gestor sí la mira. -->
+        <button class="sn-item" data-no-consulta="1" data-tip="Papelera" onclick="sidebarTab(this,'papelera')">
           <svg class="i i-md" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           <span class="sn-item-label">Papelera</span>
         </button>
@@ -6009,24 +6048,32 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     </div>
 
     <!-- PAPELERA -->
+    <!-- 12-11-2026 (PN-35): rehecha después de la prueba y error de «Papelera».
+         Dice por qué se borró cada glosa, quién y a qué hora (de Bogotá); deja
+         buscar; cuenta cuántas hay; y «Purgar» se llama «Borrar para siempre».
+         La columna decía «EPS» y ahí salen también aseguradoras y el ADRES. -->
     <div class="panel" id="p-papelera">
       <div class="page-pad">
         <div class="page-head">
           <div>
             <h2 class="page-title">🗑️ Papelera</h2>
-            <p class="page-sub">Glosas eliminadas — restaurables dentro de 30 días</p>
+            <p class="page-sub">Las glosas que se eliminaron. Se pueden restaurar durante 30 días. Después el motor las borra para siempre, cada noche, y deja anotado en «Auditoría» cuál era y quién la había eliminado.</p>
           </div>
-          <button class="btn-sm ghost" onclick="cargarPapelera()">Actualizar</button>
+        </div>
+        <div class="pap-barra">
+          <input type="search" id="pap-buscar" class="pap-buscar" placeholder="Buscar por factura, entidad, código, razón o quien la eliminó" oninput="papBuscarPronto()" aria-label="Buscar en la papelera" autocomplete="off" maxlength="100"/>
+          <span id="pap-resumen" class="pap-resumen" role="status" aria-live="polite"></span>
+          <button class="btn-sm ghost pap-actualizar" id="pap-btn-actualizar" onclick="cargarPapelera()">Actualizar</button>
         </div>
         <div class="tbl-modern">
-          <table>
+          <table class="pap-tabla">
             <thead><tr>
-              <th>EPS</th><th>Factura</th><th>Código</th>
-              <th class="num">Valor</th><th>Eliminado por</th>
-              <th>Fecha</th><th class="cell-center">Restante</th>
+              <th>Entidad</th><th>Factura</th>
+              <th class="num">Valor</th><th>Quién y cuándo</th>
+              <th>Por qué</th><th class="cell-center">Le quedan</th>
               <th class="cell-center">Acciones</th>
             </tr></thead>
-            <tbody id="papelera-body"><tr><td colspan="8" style="text-align:center;color:var(--text3);padding:2rem">Cargando…</td></tr></tbody>
+            <tbody id="papelera-body"><tr class="pap-aviso"><td colspan="7">Cargando…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -10712,49 +10759,140 @@ function tab(btn,id){
   }
 }
 
+// ─── PAPELERA ────────────────────────────────────────────────────────────
+// 12-11-2026 (PN-35), de la prueba y error de «Papelera». Lo que se vio:
+//  · la lista no decía por qué se borró cada glosa, ni la hora, ni dejaba
+//    buscar: con 300 glosas tocaba bajar por la lista;
+//  · «¿Restaurar esta glosa…?» y «PURGAR permanentemente esta glosa?» no
+//    decían cuál era;
+//  · restaurar podía dejar dos glosas de la misma factura, sin avisar;
+//  · «Purgar» no dice lo que hace: ahora es «Borrar para siempre».
+var PAP = { filas: {}, pedido: 0, reloj: null };
+
+function papBuscarPronto(){
+  clearTimeout(PAP.reloj);
+  PAP.reloj = setTimeout(cargarPapelera, 350);
+}
+
+function _papAviso(texto, esError){
+  return '<tr class="pap-aviso' + (esError ? ' es-error' : '') + '"><td colspan="7">' + escHtml(texto) + '</td></tr>';
+}
+
+// Por qué el motor dijo que no, en palabras.
+function _papPorQueNo(estado, detalle){
+  if(estado === 401) return 'La sesión se venció. Vuelva a entrar.';
+  if(estado === 403) return 'Su cuenta no tiene permiso para esto. La papelera la miran los gestores, coordinación y administración; restaurar y borrar para siempre es de coordinación y administración.';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  return 'El motor no pudo contestar (error ' + estado + '). Vuelva a intentarlo; si sigue, avise a quien administra el motor.';
+}
+
+// «la glosa de la factura HUS… (ENTIDAD, $ 125.000)»: nunca el número interno.
+function _papCual(p){
+  var partes = [];
+  if(p.eps) partes.push(p.eps);
+  partes.push(fmtCOP(Number(p.valor_objetado || 0)));
+  return 'la glosa de la factura ' + (p.factura || 'sin número') + ' (' + partes.join(', ') + ')';
+}
+
+function _papResumen(mostradas, total, texto){
+  if(!total) return texto ? 'Nada en la papelera con «' + texto + '».' : 'La papelera está vacía.';
+  var hay = total === 1 ? '1 glosa' : fmtNum(total) + ' glosas';
+  var base = texto ? hay + ' con «' + texto + '»' : hay + ' en la papelera';
+  if(mostradas < total) base += '. Se muestran las ' + fmtNum(mostradas) + ' más recientes: use el buscador para llegar a las demás';
+  return base + '.';
+}
+
+function _papFila(p){
+  var quedan = Number(p.dias_restantes_restaurar || 0);
+  var dias = quedan === 1 ? '1 día' : quedan + ' días';
+  var badge = quedan > 7
+    ? '<span class="chip chip-verde">' + dias + '</span>'
+    : quedan > 0
+      ? '<span class="chip chip-amarillo">' + dias + '</span>'
+      : '<span class="chip chip-negro" title="El motor la borra esta noche">Hoy</span>';
+  var quien = p.eliminado_por_nombre || p.eliminado_por || 'No quedó anotado';
+  var otra = p.ya_hay_otra
+    ? '<br><span class="chip chip-amarillo" title="En la bandeja ya hay una glosa de esta factura, con el mismo código y de la misma entidad">Ya hay otra en la bandeja</span>'
+    : '';
+  return '<tr>' +
+    '<td>' + escHtml(p.eps || '—') + '</td>' +
+    '<td><span class="mono">' + escHtml(p.factura || '—') + '</span>' +
+      '<small>' + escHtml(p.codigo_glosa || 'sin código') + (p.estado ? ' · estaba ' + escHtml(String(p.estado).toLowerCase().replace(/_/g, ' ')) : '') + '</small>' + otra + '</td>' +
+    '<td class="num">' + fmtCOP(Number(p.valor_objetado || 0)) + '</td>' +
+    '<td title="' + escHtml(p.eliminado_por || '') + '">' + escHtml(quien) + '<small>' + escHtml(p.cuando || '—') + '</small></td>' +
+    '<td>' + (p.motivo ? escHtml(p.motivo) : '<span style="color:var(--text3)">No se anotó</span>') + '</td>' +
+    '<td class="cell-center">' + badge + '</td>' +
+    '<td class="cell-center">' +
+      (esDeCoordinacion()
+        ? '<div class="pap-acciones"><button class="btn-sm" onclick="restaurarGlosa(' + p.id + ')">Restaurar</button>' +
+          '<button class="btn-sm ghost pap-para-siempre" onclick="purgarGlosa(' + p.id + ')" title="La saca de la papelera: ya no se podrá restaurar">Borrar para siempre</button></div>'
+        : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar o borrar para siempre es de coordinación y administración">solo lectura</span>') +
+    '</td></tr>';
+}
+
 async function cargarPapelera(){
   var body = document.getElementById('papelera-body');
   if(!body) return;
-  body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:2rem">Cargando…</td></tr>';
+  var caja = document.getElementById('pap-buscar');
+  var texto = caja ? caja.value.trim() : '';
+  var resumen = document.getElementById('pap-resumen');
+  var boton = document.getElementById('pap-btn-actualizar');
+  var pedido = ++PAP.pedido;
+  if(boton) boton.disabled = true;
+  body.innerHTML = _papAviso('Cargando…');
   try{
-    var r = await fetch('/papelera/', {headers: authH()});
+    var cola = texto ? '?buscar=' + encodeURIComponent(texto) : '';
+    var r = await fetch('/papelera/' + cola, {headers: authH()});
+    if(pedido !== PAP.pedido) return;  // llegó tarde: ya se pidió otra cosa
     if(!r.ok){
-      if(r.status === 403){ body.innerHTML = '<tr><td colspan="8" style="color:#b45309;padding:2rem;text-align:center">Su usuario no tiene permiso para ver la papelera (se requiere rol AUDITOR o superior)</td></tr>'; }
-      else { body.innerHTML = '<tr><td colspan="8" style="color:#b91c1c;padding:2rem;text-align:center">Error ' + r.status + '</td></tr>'; }
+      var mal = await r.json().catch(function(){ return {}; });
+      if(resumen) resumen.textContent = '';
+      body.innerHTML = _papAviso(_papPorQueNo(r.status, mal.detail), true);
       return;
     }
     var d = await r.json();
-    if(!d.length){ body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:2rem">Papelera vacía</td></tr>'; return; }
-    body.innerHTML = d.map(function(p){
-      var fecha = p.eliminado_en ? new Date(p.eliminado_en).toLocaleDateString('es-CO') : '—';
-      var badge = p.dias_restantes_restaurar > 7
-        ? '<span class="chip chip-verde">'+p.dias_restantes_restaurar+' días</span>'
-        : p.dias_restantes_restaurar > 0
-          ? '<span class="chip chip-amarillo">'+p.dias_restantes_restaurar+' días</span>'
-          : '<span class="chip chip-negro">Expirado</span>';
-      return '<tr>' +
-        '<td>'+escHtml(p.eps||'—')+'</td>' +
-        '<td class="mono">'+escHtml(p.factura||'—')+'</td>' +
-        '<td><span class="chip chip-estado">'+escHtml(p.codigo_glosa||'—')+'</span></td>' +
-        '<td class="num">'+cop(p.valor_objetado||0)+'</td>' +
-        '<td>'+escHtml(p.eliminado_por||'—')+'</td>' +
-        '<td>'+fecha+'</td>' +
-        '<td class="cell-center">'+badge+'</td>' +
-        '<td class="cell-center">' +
-          (esDeCoordinacion()
-            ? '<button class="btn-sm" onclick="restaurarGlosa('+p.id+')">Restaurar</button> ' +
-              '<button class="btn-sm ghost" style="color:#b91c1c" onclick="purgarGlosa('+p.id+')">Purgar</button>'
-            : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar o purgar es de coordinación">solo lectura</span>') +
-        '</td></tr>';
-    }).join('');
-  }catch(e){ body.innerHTML = '<tr><td colspan="8" style="color:#b91c1c;padding:2rem;text-align:center">'+escHtml(e.message)+'</td></tr>'; }
+    if(pedido !== PAP.pedido) return;
+    var total = parseInt(r.headers.get('X-Total'), 10);
+    if(isNaN(total)) total = d.length;
+    PAP.filas = {};
+    d.forEach(function(p){ PAP.filas[p.id] = p; });
+    if(resumen) resumen.textContent = _papResumen(d.length, total, texto);
+    body.innerHTML = d.length
+      ? d.map(_papFila).join('')
+      : _papAviso(texto ? 'Nada en la papelera con «' + texto + '». Pruebe con otra parte de la factura o de la entidad.' : 'La papelera está vacía: no hay glosas eliminadas en los últimos 30 días.');
+  }catch(e){
+    if(pedido !== PAP.pedido) return;
+    if(resumen) resumen.textContent = '';
+    body.innerHTML = _papAviso('No se pudo hablar con el motor (' + e.message + '). Revise la conexión y pulse «Actualizar».', true);
+  }finally{
+    if(boton && pedido === PAP.pedido) boton.disabled = false;
+  }
 }
 
 async function restaurarGlosa(papelera_id){
-  if(!confirm('¿Restaurar esta glosa desde la papelera?')) return;
+  var p = PAP.filas[papelera_id] || {};
+  var pregunta = '¿Restaurar ' + _papCual(p) + '?\n\nVuelve a la bandeja con sus conceptos, su escrito, sus comentarios y su conciliación.';
+  if(p.ya_hay_otra){
+    pregunta = 'OJO: en la bandeja ya hay ' + (p.ya_hay_otra === 1 ? 'una glosa' : p.ya_hay_otra + ' glosas') +
+      ' de esa factura, con el mismo código y de la misma entidad. Si restaura esta, quedan ' + (p.ya_hay_otra + 1) + '.\n\n' + pregunta;
+  }
+  if(!confirm(pregunta)) return;
+  await _papRestaurar(papelera_id, !!p.ya_hay_otra);
+}
+
+async function _papRestaurar(papelera_id, aunAsi){
   try{
-    var r = await fetch('/papelera/'+papelera_id+'/restaurar', {method:'POST', headers: authH()});
-    var d = await r.json();
+    var cola = aunAsi ? '?aun_asi=true' : '';
+    var r = await fetch('/papelera/' + papelera_id + '/restaurar' + cola, {method:'POST', headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.status === 409 && !aunAsi){
+      // La factura se volvió a cargar después de abrir esta lista.
+      if(confirm((d.detail || 'En la bandeja ya hay otra glosa de esa factura.') + '\n\n¿Restaurarla de todos modos?')){
+        return _papRestaurar(papelera_id, true);
+      }
+      cargarPapelera();
+      return;
+    }
     if(r.ok){
       // 12-11-2026: dice qué volvió. Antes solo «Nueva ID: 7913».
       var cuantos = 0;
@@ -10765,17 +10903,23 @@ async function restaurarGlosa(papelera_id){
         'success');
       cargarPapelera();
     }
-    else { toast('No se restauró', d.detail||'No se pudo restaurar. Sigue en la papelera.','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    else { toast('No se restauró', _papPorQueNo(r.status, d.detail) + ' Sigue en la papelera.', 'error'); }
+  }catch(e){ toast('No se restauró', 'No se pudo hablar con el motor: ' + e.message, 'error'); }
 }
 
+// Antes «Purgar». El nombre de la función se deja: la llaman los botones.
 async function purgarGlosa(papelera_id){
-  if(!confirm('⚠️ PURGAR permanentemente esta glosa? No se podrá restaurar jamás.')) return;
+  var p = PAP.filas[papelera_id] || {};
+  if(!confirm('BORRAR PARA SIEMPRE ' + _papCual(p) + '.\n\nSale de la papelera y ya no se podrá restaurar. Queda anotado en «Auditoría» quién la borró.\n\n¿Seguro?')) return;
   try{
     var r = await fetch('/papelera/'+papelera_id, {method:'DELETE', headers: authH()});
-    if(r.ok){ toast('Purgada','Eliminada definitivamente','success'); cargarPapelera(); }
-    else { toast('Error','No se pudo purgar','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    if(r.ok){ toast('Borrada para siempre', 'La glosa de la factura ' + (p.factura || 'sin número') + ' ya no está en la papelera.', 'success'); cargarPapelera(); }
+    else {
+      var d = await r.json().catch(function(){ return {}; });
+      toast('No se borró', r.status === 404 ? 'Ese renglón ya no estaba en la papelera.' : _papPorQueNo(r.status, d.detail), 'error');
+      cargarPapelera();
+    }
+  }catch(e){ toast('No se borró', 'No se pudo hablar con el motor: ' + e.message, 'error'); }
 }
 
 // ─── TARIFAS CONTRATADAS (admin) ──────────────────────────────────────────
@@ -18970,23 +19114,116 @@ async function _reasignarGlosa(glosaId, nuevoEmail){
   }catch(e){ toast('Error','Conexión: ' + e.message, 'error'); }
 }
 
-// Ronda 43: eliminar glosa (mueve a papelera, restaurable 30d)
-async function eliminarGlosaUI(glosaId, factura){
-  var motivo = prompt(
-    '🗑 ELIMINAR glosa #' + glosaId + (factura ? ' (factura ' + factura + ')' : '') + '\n\n' +
-    'Se mueve a la PAPELERA, no se borra definitivamente. Puede restaurarla en 30 días desde el panel Papelera.\n\n' +
-    'Escriba una razón (recomendado):'
-  );
-  if(motivo === null) return; // cancel
+// ─── LA PREGUNTA DE «¿ELIMINAR ESTA GLOSA?» ──────────────────────────────
+// 12-11-2026 (PN-35), de la prueba y error de «Papelera». El menú «⋯ →
+// Eliminar» de «Mis glosas» preguntaba con una ventanita del navegador:
+// nombraba el número interno, la razón era «recomendada» y no avisaba nada.
+// Ahora la pregunta es una sola para toda la página: el motor dice cuál glosa
+// es y qué hay que saber antes (/glosas/{id}/antes-de-eliminar: si la
+// respuesta ya se radicó, si la entidad ya decidió, si está en conciliación o
+// si tiene nota crédito), y la razón es obligatoria. La bandeja nueva hace la
+// misma pregunta con la misma ruta (static/v2/v2-bandeja.js).
+function _elimCerrar(){
+  var caja = document.getElementById('elim-fondo');
+  if(caja && caja.parentNode) caja.parentNode.removeChild(caja);
+  document.removeEventListener('keydown', _elimTecla);
+}
+function _elimTecla(ev){ if(ev.key === 'Escape') _elimCerrar(); }
+
+// Abre la papelera con la factura ya escrita en el buscador.
+function irALaPapelera(factura){
+  var caja = document.getElementById('pap-buscar');
+  if(caja) caja.value = factura || '';
+  sidebarTab(document.querySelector('.sn-item[onclick*="papelera"]'), 'papelera');
+}
+
+function _elimPorQueNo(estado, detalle){
+  if(estado === 401) return 'La sesión se venció. Vuelva a entrar.';
+  if(estado === 403) return 'Eliminar glosas es de coordinación y administración.';
+  if(estado === 404) return 'Esa glosa ya no está: puede que otra persona la haya eliminado.';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  return 'El motor no pudo contestar (error ' + estado + '). Vuelva a intentarlo.';
+}
+
+async function pedirEliminarGlosa(glosaId, alTerminar){
+  var d;
   try{
-    var url = '/glosas/' + glosaId + (motivo ? ('?motivo=' + encodeURIComponent(motivo)) : '');
-    var r = await fetch(url, {method:'DELETE', headers: authH()});
-    var d = await r.json();
-    if(!r.ok){ toast('No se pudo eliminar', d.detail || ('Error ' + r.status), 'error'); return; }
-    toast('✓ Movida a papelera', 'Glosa #' + glosaId + ' se puede restaurar desde el panel Papelera', 'success');
+    var r = await fetch('/glosas/' + glosaId + '/antes-de-eliminar', {headers: authH()});
+    d = await r.json().catch(function(){ return {}; });
+    if(!r.ok){ toast('No se puede eliminar', _elimPorQueNo(r.status, d.detail), 'error'); return; }
+  }catch(e){ toast('No se puede eliminar', 'No se pudo hablar con el motor: ' + e.message, 'error'); return; }
+  _elimCerrar();
+  var minimo = d.largo_minimo_del_motivo || 3;
+  var dias = d.dias_para_restaurar || 30;
+  var fondo = document.createElement('div');
+  fondo.id = 'elim-fondo';
+  fondo.className = 'elim-fondo';
+  fondo.setAttribute('role', 'dialog');
+  fondo.setAttribute('aria-modal', 'true');
+  fondo.setAttribute('aria-labelledby', 'elim-titulo');
+  fondo.innerHTML =
+    '<div class="card-premium elim-caja">' +
+      '<h3 id="elim-titulo">Eliminar la glosa</h3>' +
+      '<p class="elim-cual">Factura <b>' + escHtml(d.factura || 'sin número') + '</b>' +
+        (d.entidad ? ' · ' + escHtml(d.entidad) : '') +
+        (d.codigo_glosa ? ' · código ' + escHtml(d.codigo_glosa) : '') +
+        ' · <b>' + fmtCOP(Number(d.valor_objetado || 0)) + '</b></p>' +
+      ((d.avisos || []).length
+        ? '<ul class="elim-avisos" id="elim-avisos">' + d.avisos.map(function(a){ return '<li>' + escHtml(a) + '</li>'; }).join('') + '</ul>'
+        : '') +
+      '<p class="elim-nota">Pasa a la papelera con todo lo suyo (conceptos, escrito, comentarios y conciliación). Se puede restaurar durante ' + dias + ' días; después se borra para siempre.</p>' +
+      '<label for="elim-motivo">¿Por qué se elimina? (obligatorio)</label>' +
+      '<textarea id="elim-motivo" rows="2" maxlength="300" placeholder="Ej.: se cargó dos veces el mismo Excel"></textarea>' +
+      '<p class="elim-error" id="elim-error" role="alert"></p>' +
+      '<div class="elim-botones">' +
+        '<button type="button" class="btn btn-ghost" id="elim-cancelar">Cancelar</button>' +
+        '<button type="button" class="btn elim-eliminar" id="elim-si">Eliminar</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(fondo);
+  document.addEventListener('keydown', _elimTecla);
+  var campo = document.getElementById('elim-motivo');
+  var error = document.getElementById('elim-error');
+  var si = document.getElementById('elim-si');
+  document.getElementById('elim-cancelar').onclick = _elimCerrar;
+  fondo.addEventListener('mousedown', function(ev){ if(ev.target === fondo) _elimCerrar(); });
+  si.onclick = async function(){
+    var motivo = campo.value.replace(/\s+/g, ' ').trim();
+    if(motivo.length < minimo){
+      error.textContent = 'Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».';
+      campo.focus();
+      return;
+    }
+    si.disabled = true; si.textContent = 'Eliminando…'; error.textContent = '';
+    try{
+      var cola = '?motivo=' + encodeURIComponent(motivo);
+      var r2 = await fetch('/glosas/' + glosaId + cola, {method:'DELETE', headers: authH()});
+      var d2 = await r2.json().catch(function(){ return {}; });
+      if(!r2.ok){
+        error.textContent = _elimPorQueNo(r2.status, d2.detail);
+        si.disabled = false; si.textContent = 'Eliminar';
+        return;
+      }
+      _elimCerrar();
+      toast('Glosa eliminada',
+        'La de la factura ' + (d.factura || 'sin número') + ' quedó en la papelera. Se puede restaurar durante ' + dias + ' días.',
+        'success',
+        {undo: function(){ irALaPapelera(d.factura); }, undoLabel: 'Ir a la papelera'});
+      if(typeof alTerminar === 'function') alTerminar();
+    }catch(e){
+      error.textContent = 'No se pudo hablar con el motor: ' + e.message;
+      si.disabled = false; si.textContent = 'Eliminar';
+    }
+  };
+  setTimeout(function(){ campo.focus(); }, 60);
+}
+
+// El menú «⋯ → Eliminar» de «Mis glosas» (solo coordinación y administración).
+async function eliminarGlosaUI(glosaId, factura){
+  return pedirEliminarGlosa(glosaId, function(){
     if(typeof loadMisGlosas === 'function') loadMisGlosas();
     if(typeof refrescarBadgeNotif === 'function') refrescarBadgeNotif();
-  }catch(e){ toast('Error','Conexión: ' + e.message, 'error'); }
+  });
 }
 
 async function verGlosa(id){
@@ -34081,33 +34318,12 @@ async function aplicarRefinar(){
 }
 
 // ─── ELIMINAR GLOSA ──────────────────────────────────────────────────────
+// 12-11-2026 (PN-35): esta era la «X» de «Historial», que preguntaba «¿Enviar
+// glosa #7913 a la papelera?» con el número interno y sin razón. Hoy ningún
+// botón de la página la llama. Se deja con la misma pregunta de todos los
+// sitios, por si vuelve a usarse.
 async function eliminarGlosa(id){
-  if(!confirm('¿Enviar glosa #'+id+' a la papelera?'))return;
-  try{
-    var r=await fetch('/glosas/'+id,{method:'DELETE',headers:authH()});
-    if(r.ok){
-      // Recargar historial
-      loadHist(1);
-      // Toast con opción de deshacer (8 seg)
-      toast(
-        'Glosa #'+id+' movida a papelera',
-        'Se puede recuperar desde el módulo Papelera',
-        'success',
-        {
-          undo: async function(){
-            try{
-              // Intentar restaurar desde papelera — necesita el ID de papelera
-              // Por ahora, guiamos al usuario a la papelera
-              sidebarTab(document.querySelector('.sn-item[onclick*=\'papelera\']'),'papelera');
-              toast('Papelera abierta','Busque su glosa y haga clic en «Restaurar»','info');
-            }catch(e){ toast('Error','No se pudo restaurar: '+e.message,'error'); }
-          },
-          undoLabel: 'Ir a papelera',
-        }
-      );
-    }
-    else{var d=await r.json();toast('Error',d.detail||'Error','error');}
-  }catch(e){toast('Error',e.message,'error');}
+  return pedirEliminarGlosa(id, function(){ loadHist(1); });
 }
 
 // ─── DECISIÓN EPS ─────────────────────────────────────────────────────────
