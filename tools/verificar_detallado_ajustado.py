@@ -69,9 +69,13 @@ def ajustes_conocidos(bitacora: Path) -> dict[str, float]:
                 out[fac] = out.get(fac, 0.0) - ent
             elif row["ACCION"] in ("CONSERVADO", "AJUSTADO") and glo > ent + 1:
                 out[fac] = out.get(fac, 0.0) + (glo - ent)
-            if "no suma al total" in (row.get("OBSERVACION") or ""):
+            if "no suma al total" in (row.get("OBSERVACION") or "") and (
+                row["ACCION"] != aj.ACCION_ENCABEZADO
+            ):
                 # El reporte glosa el renglón principal Y su desglose; la
-                # factura solo cobra el principal.
+                # factura solo cobra el principal. La cirugía que quedó de
+                # ENCABEZADO no entra aquí: el ADRES la tiene en $0 (glosa sus
+                # componentes), así que no hay nada que descontarle al reporte.
                 out[fac] = out.get(fac, 0.0) + float(row["VR_ENT_NUEVO"] or 0)
     return out
 
@@ -167,10 +171,15 @@ def verificar(
             continue
 
         suma = 0.0
-        n_items = 0
+        # El subtotal dice cuántos renglones NUMERADOS quedaron (los que traen
+        # consecutivo además del código); el desglose de una cirugía no cuenta,
+        # salvo el que aparezca antes de cualquier renglón numerado.
+        n_numerados = 0
+        vio_numerado = False
+        col_nombre = dict(cabeceras).get("nombre", (2, 2))[0]
         # Renglones que la bitácora declara que NO suman (desglose cuyo renglón
         # principal sigue en la factura): se descuentan de lo que debe cuadrar.
-        no_suma, n_no_suma = no_suman.get(fac, (0.0, 0))
+        no_suma, _ = no_suman.get(fac, (0.0, 0))
         for f in range(hdr + 1, sub):
             b = filas.get(f, [])
             if not b:
@@ -180,21 +189,31 @@ def verificar(
             )
             cant = aj._parse_valor(campos["cantidad"].valor) if "cantidad" in campos else 0
             ent = aj._parse_valor(campos["vr_ent"].valor) if "vr_ent" in campos else 0
+            unit = aj._parse_valor(campos["vr_unit"].valor) if "vr_unit" in campos else 0
             if cant > 0 and ent > 0:
                 # Los renglones de desglose (sin consecutivo) no vuelven a
                 # sumar cuando el renglón que los encabeza sigue en la factura.
                 suma += ent
-                n_items += 1
+            if cant > 0 and (ent > 0 or unit > 0):
+                # Mismo criterio de renglón que el ajustador (`leer_bloques`).
+                izquierda = [v for _, c1, v, _ in b if c1 < col_nombre and str(v).strip()]
+                if len(izquierda) >= 2:
+                    n_numerados += 1
+                    vio_numerado = True
+                elif not vio_numerado:
+                    n_numerados += 1
 
         suma -= no_suma
-        n_items -= n_no_suma
         nums = [v for _, _, v, _ in filas.get(sub, []) if isinstance(v, (int, float))]
         if not nums or abs(nums[-1] - suma) > 1:
             fallas.append(
                 f"{fac}: subtotal {nums[-1] if nums else '?'} != suma de ítems {suma:.0f}"
             )
-        if len(nums) > 1 and nums[-2] != n_items:
-            fallas.append(f"{fac}: la fila de subtotal dice {nums[-2]} ítems y quedaron {n_items}")
+        if len(nums) > 1 and nums[-2] != n_numerados:
+            fallas.append(
+                f"{fac}: la fila de subtotal dice {nums[-2]} ítems y quedaron "
+                f"{n_numerados} numerados"
+            )
 
         # Lo que DEBE quedar = glosado de los ítems del reporte,
         #   - menos las glosas que no tienen ítem en el detallado,
