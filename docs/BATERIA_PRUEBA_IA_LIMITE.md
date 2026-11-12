@@ -84,6 +84,33 @@ cd C:\motor-glosas\repo
 archivos dentro de `C:\motor-glosas\repo`. Si un archivo del repositorio cambia, la batería
 para, para no mezclar dos códigos. Desde el 12-11-2026 el Excel dice cuáles archivos eran.
 
+### Cuánto cuesta: nada, salvo que se le ordene
+
+Desde el 12-11-2026 la batería **no gasta en IA de pago** (G-24). Corre solo con Groq: antes
+de cargar el motor deja vacías, en su proceso, las claves de Anthropic y de Gemini. El `.env`
+y el motor de la página no se tocan.
+
+Hacía falta porque el motor de la página manda a Claude Sonnet los casos «complejos», aunque
+el principal sea Groq: tres o más códigos de glosa, valor objetado desde $ 10 millones, texto
+muy largo o una palabra crítica (trasplante, tutela, recobro…). La batería corría con las
+mismas claves y gastaba sin avisar: del 9 al 12 de noviembre la consola de Anthropic marcó
+USD 38,38 (P-200).
+
+De esta batería, el motor manda a Claude **8 casos**: L068, L086 a L089 y L092 a L094 (los de
+tres causales). Sin la orden los escribe Groq, y el Excel lo dice arriba, en el renglón
+«IA de pago».
+
+Para ver cómo los contesta Claude, que es lo que hace la página, se corren aparte y **cuesta
+plata**. La cuenta gruesa es de USD 0,30 a USD 1 por caso: de USD 2,40 a USD 8 los ocho.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L068,L086-L089,L092-L094 --vueltas 1 --corrida limite --con-ia-de-pago
+```
+
+Antes de empezar, la batería dice cuántos casos van a Claude y la cuenta. El resultado queda
+en una carpeta que termina en `_pago`, para no mezclar los escritos de Claude con los de Groq.
+
 **Dónde queda el resultado.** En `C:\motor-glosas\repo\data\pruebas_ia\limite_b5\`, un
 Excel `BATERIA_IA_limite_b5.xlsx`. Solo lleva casos inventados: se puede mandar tal cual.
 
