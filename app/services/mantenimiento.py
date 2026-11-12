@@ -124,32 +124,14 @@ def purgar_papelera_caducada(
 ) -> dict:
     """Purga DEFINITIVAMENTE de glosas_eliminadas las que pasaron los 30
     días de ventana de restauración (regla de negocio R52 prev).
-    """
-    from app.models.db import GlosaEliminadaRecord
 
-    corte = ahora_utc() - timedelta(days=max(1, int(dias)))
-    total_antes = db.query(GlosaEliminadaRecord).count()
-    q = db.query(GlosaEliminadaRecord).filter(
-        GlosaEliminadaRecord.eliminado_en < corte,
-    )
-    obsoletas = q.count()
-    purgadas = 0
-    if not dry_run and obsoletas:
-        q.delete(synchronize_session=False)
-        db.commit()
-        purgadas = obsoletas
-    stats = {
-        "total_antes": total_antes,
-        "obsoletas": obsoletas,
-        "purgadas": purgadas,
-        "dias_corte": dias,
-        "dry_run": bool(dry_run),
-    }
-    logger.info(
-        f"[MANTENIMIENTO] purga papelera: total_antes={total_antes} "
-        f"obsoletas={obsoletas} purgadas={purgadas} dry_run={dry_run}"
-    )
-    return stats
+    12-11-2026: deja un renglón por glosa en el registro de actividad, a nombre
+    del motor (`app/services/papelera.py`). Antes las sacaba sin anotar, y de
+    una glosa borrada no quedaba ni quién la borró.
+    """
+    from app.services import papelera
+
+    return papelera.purgar_caducadas(db, dias=dias, dry_run=dry_run)
 
 
 def ejecutar_mantenimiento_completo(db: Session, dry_run: bool = False) -> dict:

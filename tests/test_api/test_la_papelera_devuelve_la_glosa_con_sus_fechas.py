@@ -174,7 +174,10 @@ class TestSiNoSePuedeElAvisoNoMuestraLaGlosa:
         g = _glosa(db_session, radicado_en=CUANDO)
         pid = _a_la_papelera(db_session, g)
         # La lista de antes: sin la fecha de radicado, la base rechaza el texto.
-        monkeypatch.setattr(papelera, "_campos_de_fecha", lambda: ("creado_en",))
+        # (Desde el 12-11 la regla vive en el servicio; la ruta solo la llama.)
+        from app.services import papelera as servicio
+
+        monkeypatch.setattr(servicio, "campos_de_fecha_de_la_glosa", lambda: ("creado_en",))
 
         r = cliente.post(f"/papelera/{pid}/restaurar")
 

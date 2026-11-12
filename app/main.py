@@ -1081,6 +1081,25 @@ async def lifespan(app: FastAPI):
             pass
         logger.warning(f"MIGRACIÓN mesa_conciliacion_lineas glosa_id: {e}")
 
+    # 12-11-2026 — LA PAPELERA GUARDA LO QUE CUELGA DE LA GLOSA.
+    # Al borrar una glosa la base borra con ella sus conceptos, las versiones
+    # del escrito, los comentarios y su conciliación; la papelera guardaba solo
+    # la glosa, y al restaurar volvía sin nada de eso. Las copias de antes
+    # quedan en NULL, que es la verdad: de ellas no se guardó.
+    try:
+        if _tiene_tabla("glosas_eliminadas") and not _tiene_columna(
+            "glosas_eliminadas", "colgaba_json"
+        ):
+            logger.warning("MIGRACIÓN: Agregando columna 'colgaba_json' a glosas_eliminadas")
+            db.execute(text("ALTER TABLE glosas_eliminadas ADD COLUMN colgaba_json TEXT"))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN glosas_eliminadas colgaba_json: {e}")
+
     # El acta 2026 (06-10-2026): aceptado en trámite, abogado, valor a
     # refacturar y las firmas. La lista vive junto a los modelos.
     from app.models.db import COLUMNAS_NUEVAS_MESA

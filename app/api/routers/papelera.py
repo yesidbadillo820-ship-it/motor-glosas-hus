@@ -14,56 +14,27 @@ import json
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import Date, DateTime, inspect
 
-from app.core.logging_utils import logger
 from app.database import get_db
 from app.models.db import GlosaEliminadaRecord, GlosaRecord, UsuarioRecord
 from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
-from app.repositories.audit_repository import AuditRepository
+from app.services import papelera as servicio
 
 router = APIRouter(prefix="/papelera", tags=["papelera"])
+
+# 12-11-2026: lo que la papelera guarda, devuelve y anota vive en
+# `app/services/papelera.py`. Estos nombres se dejan aquí porque ya se usaban.
+MENSAJE_NO_SE_PUDO_RESTAURAR = servicio.MENSAJE_NO_SE_PUDO_RESTAURAR
 
 
 def _glosa_a_dict(g: GlosaRecord) -> dict:
     """Dump de todos los campos del GlosaRecord a dict (para JSON)."""
-    out = {}
-    for col in inspect(g).mapper.column_attrs:
-        val = getattr(g, col.key)
-        if isinstance(val, datetime):
-            val = val.isoformat()
-        out[col.key] = val
-    return out
-
-
-# 12-11-2026. Lo que ve quien restaura cuando el motor no puede. Antes salía el
-# error crudo de la base, con la orden SQL y todos los datos de la glosa
-# (paciente incluido) dentro de un aviso de la pantalla.
-MENSAJE_NO_SE_PUDO_RESTAURAR = (
-    "No se pudo restaurar la glosa. Sigue guardada en la papelera: no se perdió. "
-    "Avise a quien administra el motor; el motivo quedó en su registro."
-)
+    return servicio.glosa_a_dict(g)
 
 
 def _campos_de_fecha() -> tuple[str, ...]:
-    """Los campos de la glosa que son fecha, leídos del modelo.
-
-    12-11-2026 (prueba y error de «Auditoría»). La lista estaba escrita a mano
-    con siete campos, y la glosa ya tiene doce: quedaron por fuera la fecha del
-    escrito, la de radicado, la del veredicto, la de la nota crédito y la de la
-    objeción. La papelera guarda las fechas como texto, y una fecha que volvía
-    como texto tumbaba «Restaurar» con un error de la base. En la copia de
-    prueba pasaba con 3.496 de 7.912 glosas: todas las que ya tenían escrito o
-    estaban marcadas como radicadas, que son las que más duele perder.
-
-    Leída del modelo, la lista no vuelve a quedarse atrás cuando la glosa gane
-    otra fecha.
-    """
-    return tuple(
-        atributo.key
-        for atributo in inspect(GlosaRecord).column_attrs
-        if isinstance(atributo.columns[0].type, (Date, DateTime))
-    )
+    """Los campos de la glosa que son fecha, leídos del modelo (12-11-2026)."""
+    return servicio.campos_de_fecha_de_la_glosa()
 
 
 def _ahora_utc() -> datetime:
@@ -252,50 +223,14 @@ def restaurar(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    r = db.query(GlosaEliminadaRecord).filter(GlosaEliminadaRecord.id == papelera_id).first()
-    if not r:
+    """Devuelve la glosa con lo que colgaba de ella (conceptos, versiones del
+    escrito, comentarios y conciliación), con su mismo número si está libre."""
+    try:
+        return servicio.restaurar(db, papelera_id, current_user)
+    except servicio.NoEsta:
         raise HTTPException(404, "Registro de papelera no encontrado")
-    try:
-        snap = json.loads(r.snapshot_json)
-    except Exception:
-        raise HTTPException(500, "Snapshot corrupto")
-
-    # Convertir ISO strings de vuelta a datetime — TZ-aware UTC para que
-    # SQLAlchemy las acepte en columnas DateTime(timezone=True) sin lanzar
-    # 'TypeError: can't subtract offset-naive and offset-aware'.
-    for campo in _campos_de_fecha():
-        if isinstance(snap.get(campo), str):
-            try:
-                snap[campo] = _normalizar_tz(datetime.fromisoformat(snap[campo]))
-            except Exception:
-                snap[campo] = None
-
-    snap.pop("id", None)  # dejar que el autoincrement asigne uno nuevo
-    try:
-        nueva = GlosaRecord(**{k: v for k, v in snap.items() if hasattr(GlosaRecord, k)})
-        db.add(nueva)
-        db.delete(r)
-        db.commit()
-        db.refresh(nueva)
-    except Exception as e:
-        db.rollback()
-        # El detalle técnico va al registro del motor, sin los datos de la
-        # glosa: `e.orig` es el error de la base, sin la orden ni sus valores.
-        logger.error(
-            f"[PAPELERA] No se pudo restaurar el renglón #{papelera_id}: "
-            f"{type(e).__name__}: {str(getattr(e, 'orig', None) or e)[:300]}"
-        )
-        raise HTTPException(500, MENSAJE_NO_SE_PUDO_RESTAURAR)
-
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="RESTAURAR_GLOSA",
-        tabla="historial",
-        registro_id=nueva.id,
-        detalle=f"Restaurada desde papelera #{papelera_id}",
-    )
-    return {"message": "Glosa restaurada", "nuevo_id": nueva.id}
+    except servicio.NoSePudo as e:
+        raise HTTPException(500, str(e))
 
 
 @router.delete("/{papelera_id}")
@@ -304,31 +239,19 @@ def purgar(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    """Elimina DEFINITIVAMENTE el registro de la papelera."""
-    r = db.query(GlosaEliminadaRecord).filter(GlosaEliminadaRecord.id == papelera_id).first()
-    if not r:
+    """Elimina DEFINITIVAMENTE el registro de la papelera. Queda anotado con
+    la factura y con quién había borrado la glosa."""
+    try:
+        servicio.purgar(db, papelera_id, current_user)
+    except servicio.NoEsta:
         raise HTTPException(404, "No encontrado")
-    db.delete(r)
-    db.commit()
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="PURGAR_PAPELERA",
-        tabla="glosas_eliminadas",
-        registro_id=papelera_id,
-    )
     return {"message": "Purgado definitivamente"}
 
 
 def mover_a_papelera(db: Session, glosa: GlosaRecord, eliminado_por: str, motivo: str = "") -> int:
-    """Helper: mueve una glosa a la papelera antes de eliminarla del histórico."""
-    snap = json.dumps(_glosa_a_dict(glosa), ensure_ascii=False, default=str)
-    reg = GlosaEliminadaRecord(
-        glosa_id_original=glosa.id,
-        snapshot_json=snap,
-        eliminado_por=eliminado_por,
-        motivo=motivo[:300] if motivo else None,
-    )
-    db.add(reg)
-    db.flush()
-    return reg.id
+    """Deja en la papelera la copia de la glosa y de lo que cuelga de ella.
+
+    No borra la glosa ni anota nada: para borrar de verdad está
+    `app.services.papelera.borrar_glosa`, que hace las tres cosas juntas.
+    """
+    return servicio.guardar_copia(db, glosa, eliminado_por=eliminado_por, motivo=motivo).id

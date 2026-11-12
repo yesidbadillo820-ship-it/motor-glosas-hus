@@ -298,13 +298,17 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
 
     Ese mismo día todos ganan una, «Mi cuenta»: el tema, los atajos, las
     vacaciones y la doble clave, que son de cada persona y estaban dentro de
-    «Usuarios», pantalla que el gestor y consulta no tienen."""
+    «Usuarios», pantalla que el gestor y consulta no tienen.
+
+    Y consulta pierde otra, «Auditoría» (PN-34): el motor nunca le dejó leer
+    el registro, así que el botón le abría una tabla vacía y dos avisos de
+    error."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 29}, cuantas
+    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 28}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
@@ -428,8 +432,9 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
         "COORDINADOR": (17, 6),
         "SUPER_ADMIN": (17, 8),
         # Sin «Radicar facturas nuevas» (RF-14), sin «Validadores» (PN-28) y,
-        # desde el 12-11-2026, sin «Analizar glosa» (PN-33).
-        "VIEWER": (13, 5),
+        # desde el 12-11-2026, sin «Analizar glosa» (PN-33) ni «Auditoría»
+        # (PN-34), que estaba entre las plegadas.
+        "VIEWER": (13, 4),
     }, cabezas_por_rol
 
 
