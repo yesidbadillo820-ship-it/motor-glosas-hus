@@ -48,6 +48,12 @@ nada del motor.** Ese mismo día Yesid fusionó el PR #1139, con los arreglos de
    herramientas y los robots. No se comprobó.
 6. **Descargas anotadas: 4 en total.** Dos informes ejecutivos, un Excel y un Formato
    DGH.
+7. **La base crece rápido.** No es de «Auditoría», pero salió en la misma consulta.
+   - El 06-11 la copia de seguridad pesaba 764 MB (nota de ese día). Hoy pesa 868 MB:
+     unos 17 MB más por día.
+   - En la carpeta de destino hay 39 copias y la tarea guarda hasta 60. Si todas
+     pesaran como la de hoy serían 52 GB; las viejas pesan menos.
+   - No se sabe qué es lo que crece ni cuánto espacio le queda a ese disco: no se miró.
 
 **Lo que le corrige a la nota de la evaluación.**
 - **Punto 1.** Decía que «ELIMINAR» siempre contesta «Sin registros». En el PC muestra
@@ -118,6 +124,8 @@ print("3. las 15 pantallas que mas se abren:", c.execute("select pantalla, sum(v
 - **La Papelera pierde lo que cuelga de la glosa** (conceptos y versiones del escrito):
   sigue sin arreglar. Es lo primero de su ronda.
 - **A quién pertenecen los 4 correos sin cuenta** del registro: no se comprobó.
+- **Qué hace crecer la base** (unos 17 MB por día) y cuánto espacio le queda al disco
+  de las copias de seguridad. Se puede ver con un comando que solo lee.
 - **El otro comando del 12-11** (las 2.931 respondidas sin gestor y las 1.919
   extemporáneas) se corre cuando el motor del PC se haya actualizado. Está en la nota
   de los arreglos.
