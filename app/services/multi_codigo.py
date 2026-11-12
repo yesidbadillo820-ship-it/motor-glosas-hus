@@ -133,6 +133,13 @@ def construir_encabezado_html(
     )
 
 
+#: Lo que dice el aviso de un código que quedó sin contestar. Es también la
+#: marca con que el motor deja el escrito NO LISTO (`marcas_de_bloqueo`) y la
+#: glosa en revisión (`analizar._persistir_y_responder`): una sola frase, para
+#: que el aviso y los frenos no se separen.
+FRASE_DE_CODIGO_SIN_CONTESTAR = "no pudieron procesarse automáticamente"
+
+
 def construir_nota_fallidos_html(codigos_fallidos: list[str]) -> str:
     """Nota visible cuando uno o más códigos adicionales no pudieron
     procesarse (excepción, QG sin dictamen). El gestor debe responderlos
@@ -143,9 +150,14 @@ def construir_nota_fallidos_html(codigos_fallidos: list[str]) -> str:
     return (
         '<div style="margin-top:12px;padding:12px;background:#fef3c7;'
         'border:2px solid #f59e0b;border-radius:8px;font-size:11px;color:#78350f;">'
-        f"⚠ <b>ATENCIÓN:</b> Los códigos {lista} no pudieron procesarse "
-        "automáticamente — responder manualmente.</div>"
+        f"⚠ <b>ATENCIÓN:</b> Los códigos {lista} {FRASE_DE_CODIGO_SIN_CONTESTAR} "
+        "— responder manualmente.</div>"
     )
+
+
+def quedo_un_codigo_sin_contestar(dictamen_html) -> bool:
+    """¿El escrito trae el aviso de `construir_nota_fallidos_html`?"""
+    return FRASE_DE_CODIGO_SIN_CONTESTAR in str(dictamen_html or "")
 
 
 def _nota_revision_qg_html(score: int) -> str:

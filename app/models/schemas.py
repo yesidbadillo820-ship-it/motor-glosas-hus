@@ -221,6 +221,20 @@ class SoportesCitados(BaseModel):
     citas: list[SoporteCitado] = Field(default_factory=list)
 
 
+class EscritoParaCopiarEntrada(BaseModel):
+    """El dictamen que está en pantalla, tal como lo pintó la página."""
+
+    dictamen_html: str = Field(default="", max_length=3_000_000)
+
+
+class EscritoParaCopiar(BaseModel):
+    """El escrito en texto, sin los avisos que son para el gestor (12-11-2026)."""
+
+    texto: str
+    # True cuando al dictamen se le quitó algo que no es para la entidad.
+    se_quitaron_avisos: bool = False
+
+
 class GlosaResult(BaseModel):
     tipo: str
     resumen: str

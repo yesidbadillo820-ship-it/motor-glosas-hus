@@ -221,10 +221,12 @@ async function medirCapas(page) {
       return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight;
     };
     const texto = zona.textContent || '';
+    // 12-11-2026: «Guardar como Gold» salió de esta lista. Aquí se entra como
+    // gestor, y desde ese día la plantilla Gold la guarda coordinación (PN-33).
     const piezas = [
       'LO QUE USTED VA A AUDITAR', 'LOS SOPORTES DE ESTA GLOSA', 'INDICADOR DE RIESGO',
       'Desglose de confianza', 'PILOTO AUTOMÁTICO', 'Auditor Forense', 'Validar', 'Refinar con IA',
-      'Versiones', 'Guardar como Gold', 'Nueva glosa', 'Imprimir / PDF radicable', 'Copiar texto',
+      'Versiones', 'Nueva glosa', 'Imprimir / PDF radicable', 'Copiar texto',
     ];
     // «Marcar respondida» depende del veredicto (decisión de Yesid, 06-10):
     // con el escrito «NO LISTO PARA RADICAR» no se ofrece.

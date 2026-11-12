@@ -797,6 +797,13 @@ def _color_semaforo(sem: str) -> str:
 async def enviar_alertas_vencimiento_masivo(db) -> dict:
     """Envía correo broadcast con glosas próximas a vencer o vencidas.
 
+    SIN USO DESDE EL 12-11-2026. Lo llamaba una sola ruta, la del botón
+    «Enviar alertas vencimiento» de Configuración, que quedó apagada
+    (`admin.MENSAJE_ALERTAS_APAGADAS`): escoge por el color guardado y no por el
+    reloj de Vencimientos, dice «menos de 5 días», el enlace del correo no abre
+    y trata de «tú». No se vuelve a conectar sin arreglar eso primero; los
+    avisos de plazo vigentes son los de `motor_vencimientos`.
+
     Contenido:
     - Glosas ROJO (<5 días)
     - Glosas VENCIDAS (0 o negativo)

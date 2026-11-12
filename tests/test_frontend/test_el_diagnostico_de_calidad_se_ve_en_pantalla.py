@@ -90,13 +90,21 @@ def test_el_panel_del_diagnostico_es_solo_para_super_admin():
         "El panel del diagnóstico no nace oculto: un auditor sin rol lo vería "
         "durante el instante previo a que el JavaScript lo esconda."
     )
-    # …y solo lo destapa el rol SUPER_ADMIN.
-    cuerpo = _funcion("loadUsuarios", pagina)
+    # …y solo lo destapa el rol SUPER_ADMIN. Desde el 12-11-2026 la tarjeta
+    # está en «Diagnóstico» (antes, en «Usuarios») y la destapa esta función,
+    # que `cargarDiagnostico` llama al abrir la pantalla.
+    cuerpo = _funcion("diagMostrarLoDeAdministracion", pagina)
     assert "admin-diagnostico-card" in cuerpo, (
         "Nadie muestra el panel del diagnóstico: quedaría oculto para todos."
     )
+    assert "var esAdmin = USER_ROL === 'SUPER_ADMIN';" in cuerpo
     linea = next(ln for ln in cuerpo.splitlines() if "diagCard.style.display" in ln)
-    assert "SUPER_ADMIN" in linea, (
+    assert "esAdmin" in linea, (
         "El panel se muestra sin comprobar el rol. La ruta es solo de "
         "SUPER_ADMIN: cualquier otro vería un botón que siempre da error."
     )
+    assert "diagMostrarLoDeAdministracion();" in _funcion("cargarDiagnostico", pagina)
+    # Y vive dentro de la pantalla de Diagnóstico.
+    diagnostico = pagina[pagina.index('<div class="panel" id="p-diagnostico">') :]
+    diagnostico = diagnostico[: diagnostico.index('<div class="panel" id="', 30)]
+    assert 'id="admin-diagnostico-card"' in diagnostico

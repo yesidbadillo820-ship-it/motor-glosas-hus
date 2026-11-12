@@ -1293,7 +1293,11 @@ async function contexto(nav, extra, vista) {
   await ctx.route('**/sistema/version', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(estado.version) }));
   await ctx.addInitScript((extra) => {
     window.SDS_VERSION_TIEMPOS = Object.assign({ cada: 1000, confirmar: 300, tic: 250, pausa: 1500, aviso: 1500, foco: 0 }, extra || {});
-    try { localStorage.setItem('_festivo_override', 'off'); localStorage.setItem('onboarding_visto', '1'); } catch (e) {}
+    // 12-11-2026: `hus_onboarding_visto` es la llave que de verdad mira la página.
+    // Con la otra sola, el recorrido guiado arrancaba 1,2 s después de entrar, y
+    // con el equipo cargado salía después del «Saltar» de `entrar` y tapaba
+    // «Analizar» (pasó en la batería de ese día, en dos casos).
+    try { localStorage.setItem('_festivo_override', 'off'); localStorage.setItem('onboarding_visto', '1'); localStorage.setItem('hus_onboarding_visto', '1'); } catch (e) {}
   }, extra || {});
   return { ctx, estado };
 }

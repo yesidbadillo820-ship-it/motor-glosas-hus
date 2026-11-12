@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
+from app.services.codigo_de_respuesta import guardado_o_del_texto_fijo
 from app.models.db import (
     RAD_EN_PORTAL_SIN_CONFIRMAR,
     RAD_ESTADOS_VIVOS,
@@ -415,7 +416,10 @@ def reclamar_una(
         "codigo_glosa": glosa.codigo_glosa,
         # El código de respuesta que el portal pide al cerrar (RE9901, RE9502…).
         # Sin él, el bot tendría que adivinarlo y el portal registraría otro.
-        "codigo_respuesta": getattr(glosa, "codigo_respuesta", "") or "",
+        # 12-11-2026: la importación deja el texto fijo de la extemporánea y de
+        # la ratificada sin código guardado (1.919 extemporáneas en el PC). El
+        # de esos dos textos se lee del escrito: RE9502 y RE9901 (CO-04).
+        "codigo_respuesta": guardado_o_del_texto_fijo(glosa),
         "valor_objetado": glosa.valor_objetado,
         "dictamen": glosa.dictamen,
     }

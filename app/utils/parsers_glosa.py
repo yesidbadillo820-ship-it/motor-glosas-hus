@@ -1177,6 +1177,25 @@ def _extraer_cups_servicio(
                     return True
         return False
 
+    # 12-11-2026 (prueba y error de «Analizar», punto 15): «Factura 991012»
+    # salía como «CUPS 991012». Un número de factura sin el prefijo HUS pasaba
+    # todos los filtros. Si el propio texto dice que ese número es la factura
+    # o el radicado, no es un procedimiento.
+    _PALABRA_DE_FACTURA = re.compile(
+        r"(?:factura|fact\.?|fv|radicado|radicaci[oó]n)"
+        r"(?:\s+(?:de\s+venta|electr[oó]nica))?"
+        r"\s*(?:n[uú]mero|nro\.?|no\.?|n[°º])?\s*[:#\-]?\s*$",
+        re.IGNORECASE,
+    )
+
+    def _lo_llaman_factura(token: str) -> bool:
+        """¿El texto presenta ese número como una factura o un radicado?"""
+        cuerpo = texto_glosa or ""
+        for m in re.finditer(re.escape(token), cuerpo):
+            if _PALABRA_DE_FACTURA.search(cuerpo[max(0, m.start() - 40) : m.start()]):
+                return True
+        return False
+
     def _es_cups_valido(token: str, minimo_de_digitos: int = 4) -> bool:
         if not token or GLOSA_CODES.match(token):
             return False
@@ -1186,6 +1205,9 @@ def _extraer_cups_servicio(
             return False
         # (0') el propio texto lo presenta como plata ("valor glosado 100000")
         if _lo_llaman_plata(token):
+            return False
+        # (0'') o como la factura o el radicado («Factura 991012»)
+        if _lo_llaman_factura(token):
             return False
         # (a) fecha "2026-04" / "2026-04-15" y (c) año suelto 19xx/20xx
         if FECHA_COMO_CUPS.match(tu) or ANIO_COMO_CUPS.match(tu):

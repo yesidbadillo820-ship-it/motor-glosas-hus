@@ -4030,6 +4030,72 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/services/texto_fijo_detector.py`, `app/services/dictamen_stale.py`,
   `app/services/radicacion_eps.py`,
   `app/services/correccion_auto_asignar.py`)*
+- **PN-33 · «Configuración» y «Analizar glosa»: se arregla todo lo que
+  salió en las dos pruebas.** Yesid, 12-11-2026, con las dos notas y las
+  dos consultas del PC ya corridas: «dale, arregle todos y siga con el
+  siguiente botón». → *Sin preguntar:* los trece puntos de «Configuración»
+  (P-195) y los quince de «Analizar glosa» (P-196) se corrigen como se
+  propuso.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **las cuentas no se borran, se desactivan.** La «X» pasó a
+      «Desactivar»: dice cuántas glosas tiene la persona y cuántas sin
+      contestar, y pregunta a qué gestor se le pasan. Coordinación puede
+      desactivar y activar, menos las cuentas de administración. Nadie
+      desactiva la propia;
+    - **las cuentas del equipo ya no vuelven solas.** El motor las crea
+      solo en una base nueva, y con una clave al azar: para que la persona
+      entre, administración le pone una con «Clave»;
+    - **una sola regla de clave:** 8, con una letra y un número, la ponga
+      quien la ponga. El rol se escoge al crear la cuenta;
+    - **al cambiarle el correo a una cuenta, sus glosas pasan al correo
+      nuevo;**
+    - **las vacaciones se delegan solo en un gestor activo**, y no se
+      anotan periodos que ya pasaron;
+    - **«Configuración» son dos pestañas:** «Mi cuenta» (todos) y
+      «Usuarios» (coordinación y administración). Lo de administración
+      pasó a «Diagnóstico»;
+    - **apagados y fuera de la pantalla:** «Borrar todo», «Rellenar datos
+      antiguos» y «Enviar alertas vencimiento» (en el PC, los dos últimos
+      nunca se usaron, y el primero no desde el 09-09);
+    - **la llave de larga duración** queda anotada en el registro de
+      actividad y no se genera para una cuenta de administración;
+    - **«Preparar el día» no se apagó: se corrigió.** Usa la regla de
+      «Analizar» (festivos, RE9502 en la extemporánea, fechas en el
+      escrito cuando la glosa las trae), no toca glosas cerradas ni
+      radicadas, deja un renglón por glosa y primero dice a cuántas. Solo
+      lo ven coordinación y administración;
+    - **la extemporánea sale con RE9502** (CO-04) en el Formato DGH y en
+      lo que recibe el robot, aunque no tenga el código guardado: se lee
+      del escrito. No se tocó ninguna glosa guardada;
+    - **los festivos de 2027 y 2028** de la lista vieja estaban mal (seis
+      de 2027); se cambiaron por los calculados;
+    - **la glosa que analiza un gestor queda a su nombre**, si no tenía
+      gestor;
+    - **«Copiar texto» y las descargas en texto llevan solo el escrito;**
+    - **el valor aceptado va en números** («5mil» y «cinco mil» se
+      preguntan) y no se reciben fechas de después de hoy;
+    - **una glosa con un código sin contestar queda «en revisión»**, no
+      «respondida». Guardar la suma de sus causales se probó y se quitó
+      ese mismo día: no sirve para las glosas de verdad (P-199.9);
+    - **las plantillas Gold las guarda coordinación**, con la plata
+      recuperada que tenga anotada la glosa, y no se repiten;
+    - **«Pegar el correo de la entidad» se quedó** (PN-04) y ahora deja
+      el correo completo en la caja;
+    - **el usuario de consulta ya no ve «Analizar glosa»;**
+    - **el aviso de la última visita** cuenta con el reloj de
+      Vencimientos y ya no se cae.
+  - **Lo que no se tocó**, y por qué: el resultado en modo oscuro sigue
+    en papel claro (lo aprobó Yesid el 06-10-2026; la nota lo había
+    marcado como defecto por error); las cuatro preguntas por glosa
+    (decisión del 10-09); y «Preguntarle a los PDF», que ya decía por qué
+    no contestaba.
+  *(12-11-2026 · chat de ese día · `app/services/cuentas.py`,
+  `app/api/routers/usuarios.py`, `app/api/routers/admin.py`,
+  `app/main.py`, `app/api/routers/analizar.py`,
+  `app/services/texto_fijo_detector.py`,
+  `app/services/codigo_de_respuesta.py`,
+  `app/services/desde_la_ultima_visita.py`, `static/index.html`,
+  `static/v2/v2-base.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6736,6 +6802,12 @@ Claude; nada está aprobado.
   *Mientras tanto:* como está. Para saber cuánto de esto pasa en el PC, la
   nota trae un comando que solo lee y muestra cuentas, sin nombres ni
   correos. *(11-11-2026 · prueba y error de «Configuración» · decide Yesid)*
+  → *12-11-2026:* Yesid pidió arreglarlo todo y se hizo (PN-33). Lo que
+  mostró el PC ese día: 27 cuentas, todas activas; 6 de gestor que nunca
+  han cambiado la clave que les pusieron; ninguna con doble clave; una
+  cuenta borrada el 28-09, que dejó 4 glosas sin dueño; «Borrar todo»
+  usado 5 veces, la última el 09-09; «Rellenar datos antiguos» y «Enviar
+  alertas», nunca. Lo que queda por decidir está en P-199.
 - **P-196 · «Analizar glosa»: lo que hay que decidir.** Salió de la prueba
   a fondo de la pantalla, en la copia con datos ficticios y sin IA
   (`bitacora/2026-11-11_1734_prueba-y-error-de-analizar-glosa-a-fondo.md`,
@@ -6770,6 +6842,110 @@ Claude; nada está aprobado.
      análisis; cuánto es cada uno lo dice el comando de la nota.
   *Mientras tanto:* como está. *(11-11-2026 · prueba y error de «Analizar
   glosa» · decide Yesid)*
+  → *12-11-2026:* Yesid pidió arreglarlo todo y se hizo (PN-33).
+  «Preparar el día» se corrigió en vez de apagarse, y «Pegar el correo»
+  se quedó, corregido. Lo que mostró el PC ese día: «Preparar el día»
+  nunca ha contestado nada allá; 1.919 extemporáneas sin código guardado
+  y 16 con RE9502; 2.931 respondidas sin gestor ($ 919.695.646); 65
+  plantillas Gold; «Refinar», nunca usado. Siguen abiertas la 2 y la 7, y
+  lo nuevo está en P-199.
+- **P-199 · Lo que quedó por decidir después de los arreglos del
+  12-11.** Todo lo de abajo *lo propuso Claude*; no se cambió nada de
+  esto.
+  1. **Las 6 cuentas de gestor que nunca han cambiado la clave que les
+     pusieron.** Si la clave es todavía la inicial de antes, se deduce
+     del correo. *Se propone:* a las que se usan, ponerles una clave
+     nueva con «Clave»; las que no, «Desactivar». Cuáles son lo dice la
+     pantalla «Usuarios»; Claude no las ve.
+  2. **Las 2.931 glosas respondidas sin gestor.** La consulta decía
+     «analizadas a mano», y eso no es seguro: el dato que se miró también
+     lo llenan otros caminos del motor. El comando del 12-11 dice qué
+     son. *Lo que decide Yesid:* si se le pasan a alguien.
+  3. **Las 1.919 extemporáneas sin código guardado.** El Formato DGH y
+     el robot ya les ponen RE9502. *Lo que decide Yesid:* si además se
+     guarda el código en cada glosa (sería una herramienta con piloto).
+     Ojo: un código guardado le dice al motor que una persona ya decidió
+     esa glosa.
+  4. **¿La «FECHA DOCUMENTO DGH» del Excel de recepción es el día en que
+     se notificó la glosa?** Si lo es, el escrito de la extemporánea que
+     pone la importación puede decir las dos fechas; hoy dice solo los
+     días.
+  5. **La nota «Verificar antes de radicar ante la EPS»** sigue en el PDF
+     radicable y en el Excel radicable. Si esos dos se le mandan a la
+     entidad, se quita (viene de P-196.4).
+  6. **La llave de larga duración y el escritorio remoto: ¿se usan?** En
+     el PC nadie tiene anotado el escritorio remoto. Siguen ahí (PN-04).
+  7. **En 30 días, 126 llamadas a la IA de pago (US$ 12,83).** G-24 dice
+     que no se gasta en IA de pago hasta que el motor funcione al 100 %.
+     Pueden ser las baterías que Yesid ordenó; no se comprobó.
+  8. **El Word de la guía de uso** está atrás desde el 10-11: la guía en
+     texto sí está al día.
+  9. **Qué valor se guarda cuando una glosa pegada a mano trae varias
+     causales, cada una con su valor, y no dice el total.** La propuesta
+     del 11-11 era guardar la suma, y estaba mal: las causales de un
+     mismo servicio se pisan. En una glosa de verdad de COOSALUD
+     (GL-4966) el renglón vale $ 157.659 y trae tres causales de
+     $ 157.659, $ 40.659 y $ 157.659; la suma habría guardado $ 355.977.
+     Lo frenó la batería y se quitó. *Hoy:* se guarda el valor que lee
+     el motor (el total si viene escrito; si no, el primero o el mayor).
+     *Lo que decide Yesid:* si así está bien, o si en ese caso el motor
+     debe preguntarle el valor al gestor.
+  *Mientras tanto:* como está. *(12-11-2026 · arreglos de «Configuración»
+  y «Analizar glosa» · decide Yesid)*
+- **P-198 · «Auditoría» (el registro de actividad): lo que hay que
+  decidir.** Salió de la prueba de la pantalla, en la copia con datos
+  ficticios (`bitacora/2026-11-12_0959_prueba-y-error-de-auditoria.md`,
+  doce puntos, 5 de 10). Todo lo de abajo *lo propuso Claude*; de esa
+  pantalla no se cambió nada.
+  1. **Borrar una glosa no queda anotado,** ni una ni varias de un golpe.
+     Quién y cuándo quedan en la Papelera mientras la glosa siga ahí; la
+     purga se anota sin decir la factura. *Se propone:* anotar cada
+     borrado con factura, entidad, valor y motivo.
+  2. **La hora sale cinco horas adelantada** (hora universal). Lo hecho de
+     7 de la noche a medianoche sale con la fecha del día siguiente. *Se
+     propone:* la hora de Bogotá, como se hizo en el Buzón el 10-11.
+  3. **Los filtros casi no encuentran nada.** La lista ofrece 5 acciones
+     y el motor anota 73; ofrece 3 tablas y hay 21; lo de las glosas se
+     anota con dos nombres («glosas» e «historial»); el usuario hay que
+     escribirlo con el correo exacto; no hay filtro por fecha ni por
+     factura. *Se propone:* listas con lo que de verdad hay anotado, en
+     palabras claras, y buscar por fecha, por factura y por una parte del
+     nombre.
+  4. **El archivo que se descarga** no trae lo mismo que la pantalla, se
+     corta en 50.000 renglones sin avisar y viene separado por comas. *Se
+     propone:* un Excel de verdad, con los mismos filtros de la pantalla y
+     que diga cuántos renglones van del total. Cómo lo abre Excel hoy no
+     se pudo ver.
+  5. **«💾 Backup».** Dice «backup completo» y lleva 7 de las 64 tablas,
+     con el registro de solo 90 días. Nada en el motor sabe volver a
+     cargarlo. Bajarlo no queda anotado, y lleva todas las glosas con
+     paciente. La copia de seguridad de verdad es la diaria (06-11). *Lo
+     que decide Yesid:* si alguien lo usa. Si no, sale de la pantalla
+     (PN-04: mientras no lo diga, se queda); si se queda, se le cambia el
+     nombre y se anota cada descarga.
+  6. **¿Se anota quién entra al motor,** y los intentos fallidos? Hoy no.
+  7. **El nombre del botón.** «Auditoría» se confunde con la auditoría de
+     cuentas médicas. *Se propone:* «Registro de actividad».
+  8. **El botón del archivo nombra la Ley 1581 de 2012.** Si esa descarga
+     cumple o no con la ley no lo decide un botón. *Se propone:* que diga
+     qué hace y no nombre la ley.
+  9. Lo demás (el usuario de consulta ve el botón y adentro solo hay
+     errores; la pantalla está en clave y no cabe a 1366; menores) se
+     arregla con lo anterior, si Yesid lo ordena.
+  **De la Papelera,** que es el botón que sigue:
+  - *Ya se arregló,* sin que estuviera en la lista: «Restaurar» fallaba
+    en las glosas con fecha de escrito, de radicado o de veredicto (3.496
+    de 7.912 en la copia), y el aviso de error mostraba los datos de la
+    glosa. Es la red de seguridad; si Yesid no lo quería en esta tanda,
+    se devuelve.
+  - *Falta, y lo decide Yesid:* al borrar una glosa se van para siempre
+    sus renglones de conceptos, las versiones del escrito, los
+    comentarios y su conciliación; la Papelera guarda solo la glosa. *Se
+    propone:* que la Papelera guarde también eso y lo devuelva.
+  *Mientras tanto:* como está. La nota trae un comando que solo lee, para
+  ver el registro de verdad del PC y si las copias de seguridad se están
+  haciendo. *(12-11-2026 · prueba y error de «Auditoría» · decide
+  Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

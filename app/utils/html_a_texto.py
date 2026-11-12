@@ -27,6 +27,7 @@ __all__ = [
     "tabla_a_filas",
     "extraer_tabla_cabecera",
     "quitar_cuadros_de_trabajo",
+    "escrito_para_la_entidad",
 ]
 
 PAT_TABLE = re.compile(r"<table[^>]*>.*?</table>", re.IGNORECASE | re.DOTALL)
@@ -359,3 +360,26 @@ def dictamen_a_texto_plano(contenido) -> str:
     texto = re.sub(r" ?\n ?", "\n", texto)
     texto = re.sub(r"\n{3,}", "\n\n", texto)
     return texto.strip()
+
+
+def escrito_para_la_entidad(html: str) -> str:
+    """El escrito en texto, como se le puede pegar a la entidad (12-11-2026).
+
+    Prueba y error de «Analizar glosa», punto 2. «Copiar texto» se llevaba al
+    portapapeles todo lo que el dictamen muestra en pantalla: detrás del
+    escrito iban «⛔ NO RADICAR TODAVÍA… este documento argumenta, pero no
+    prueba», «⚠ ANTES DE RADICAR, LÉALO COMO EL AUDITOR DE LA ENTIDAD», con
+    los flancos por los que la entidad lo tumbaría, y la nota «Verificar antes
+    de radicar ante la EPS». Ese botón es para pegar la respuesta en el portal.
+
+    Es la misma limpieza del PDF y del Excel radicables
+    (`quitar_cuadros_de_trabajo`), más la nota del pie, que es un aviso para el
+    gestor. Los renglones se conservan.
+    """
+    if not html:
+        return ""
+    from app.services import nota_del_pie
+
+    limpio = nota_del_pie.quitar(quitar_cuadros_de_trabajo(str(html)))
+    texto = nota_del_pie.quitar(dictamen_a_texto_plano(limpio))
+    return re.sub(r"\n{3,}", "\n\n", texto).strip()

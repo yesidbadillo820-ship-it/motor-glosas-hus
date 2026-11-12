@@ -352,9 +352,10 @@ class TestAuditLogIntocable:
             "/admin/reset-datos",
             json={"confirmar": "CONFIRMAR-BORRADO-TOTAL", "borrar_audit_log": True},
         )
-        assert r.status_code == 200
-        assert r.json()["registros_borrados"]["audit_log"] == 0
-        assert "audit_log" in r.json()["preservado"]
+        # 12-11-2026: «Borrar todo» quedó apagado. Ya no borra ni el registro
+        # de actividad ni nada (tests/test_api/test_configuracion_lo_peligroso.py).
+        assert r.status_code == 409
+        assert "apagado" in r.json()["detail"]
         assert db_session.query(AuditLogRecord).count() >= 1
 
 

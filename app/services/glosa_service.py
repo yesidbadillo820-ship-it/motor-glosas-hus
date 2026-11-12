@@ -481,41 +481,40 @@ FERIADOS_CO = [
     "2026-11-16",
     "2026-12-08",
     "2026-12-25",
-    # 2027 (Ley 1393/2010 - puentes psicológicos automáticos)
+    # 2027 (calculados con `festivos_colombia`; la lista vieja tenía seis mal)
     "2027-01-01",
     "2027-01-11",
     "2027-03-22",
-    "2027-04-01",
-    "2027-04-02",
+    "2027-03-25",
+    "2027-03-26",
     "2027-05-01",
-    "2027-05-17",
+    "2027-05-10",
+    "2027-05-31",
     "2027-06-07",
-    "2027-06-14",
-    "2027-06-28",
+    "2027-07-05",
     "2027-07-20",
     "2027-08-07",
     "2027-08-16",
-    "2027-10-11",
+    "2027-10-18",
     "2027-11-01",
     "2027-11-15",
     "2027-12-08",
     "2027-12-25",
-    # 2028 (estimados - verificar publicado)
+    # 2028 (calculados con `festivos_colombia`)
     "2028-01-01",
     "2028-01-10",
     "2028-03-20",
     "2028-04-13",
     "2028-04-14",
     "2028-05-01",
-    "2028-05-15",
-    "2028-06-05",
-    "2028-06-12",
+    "2028-05-29",
+    "2028-06-19",
     "2028-06-26",
+    "2028-07-03",
     "2028-07-20",
     "2028-08-07",
-    "2028-08-14",
-    "2028-10-09",
-    "2028-10-30",
+    "2028-08-21",
+    "2028-10-16",
     "2028-11-06",
     "2028-11-13",
     "2028-12-08",
@@ -15493,7 +15492,17 @@ class GlosaService:
             try:
                 from app.services.multi_codigo import tramo_del_codigo, valores_por_codigo
 
-                _propio = valores_por_codigo(texto_base, codigos_detectados).get(codigo_det)
+                _por_codigo = valores_por_codigo(texto_base, codigos_detectados)
+                _propio = _por_codigo.get(codigo_det)
+                # 12-11-2026 — EL VALOR DE LA GLOSA NO ES LA SUMA DE SUS CAUSALES.
+                # Ese día se probó sumarlas (en una glosa escrita a mano con dos
+                # montos se guardaba solo uno) y la batería lo frenó con una
+                # glosa de verdad: en la GL-4966 de COOSALUD el renglón vale
+                # $ 157.659 y trae tres causales sobre el mismo servicio
+                # ($ 157.659, $ 40.659 y $ 157.659); la suma habría guardado
+                # $ 355.977. Las causales de un mismo servicio se pisan. Qué
+                # guardar cuando la glosa no dice su total lo decide el auditor
+                # (P-199.9); mientras tanto se guarda lo que lee `_extraer_valor`.
                 if _propio and _propio != valor_raw:
                     logger.info(
                         f"[VALOR-POR-CODIGO] {codigo_det}: {_propio} (la glosa entera: "
@@ -25244,7 +25253,14 @@ class GlosaService:
             "'Argumento:', 'Relación de soportes', 'Trazabilidad', ni ningún JSON."
         )
         if not self.groq and not self.anthropic_key:
-            return txt  # sin IA disponible → devolver original
+            # 12-11-2026 (prueba y error de «Analizar glosa», punto 4). Aquí se
+            # devolvía el mismo texto, y la ruta lo guardaba como refinado: una
+            # versión nueva y «REFINAR_IA» en el registro de actividad, con la
+            # instrucción del gestor, sin haber cambiado una letra.
+            raise IANoDisponibleError(
+                "La IA no está configurada en este servidor (faltan GROQ_API_KEY y "
+                "ANTHROPIC_API_KEY). No se refinó ni se guardó nada: avise a administración."
+            )
 
         # Usa _llamar_ia para respetar PRIMARY_AI (Groq o Anthropic).
         # Fix #9: refinamiento por instrucción del auditor = tarea corta →

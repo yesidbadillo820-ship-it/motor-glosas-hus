@@ -414,6 +414,31 @@ class TestLaColaNoTransportaClaves:
         prohibidas = {"usuario", "user", "password", "clave", "contrasena", "token"}
         assert not (prohibidas & set(fila.keys())), "la cola está transportando credenciales"
 
+    def test_el_bot_recibe_RE9502_de_la_extemporanea_que_dejo_la_importacion(
+        self, cliente, db_session
+    ):
+        """12-11-2026, caso real del PC: 1.919 extemporáneas con el texto fijo de
+        la importación y el código de respuesta vacío. El robot recibía "" y
+        tenía que adivinar. El de ese texto fijo es RE9502 (CO-04)."""
+        from app.services.recepcion_service import _dictamen_extemporanea
+
+        g = _glosa(
+            db_session,
+            dictamen=_dictamen_extemporanea("COOSALUD EPS-S", "HUS900001", 34),
+            modelo_ia="importacion_recepcion",
+            dias_radicacion_dgh=34,
+        )
+        assert g.codigo_respuesta is None
+        cliente.post("/radicacion/encolar", json={"glosa_ids": [g.id]})
+        fila = svc.reclamar_una(db_session, "COOSALUD", equipo="PC-PRUEBA")
+        assert fila is not None and fila["codigo_respuesta"] == "RE9502"
+
+    def test_el_codigo_guardado_es_el_que_recibe_el_bot(self, cliente, db_session):
+        g = _glosa(db_session, codigo_respuesta="RE9901")
+        cliente.post("/radicacion/encolar", json={"glosa_ids": [g.id]})
+        fila = svc.reclamar_una(db_session, "COOSALUD", equipo="PC-PRUEBA")
+        assert fila is not None and fila["codigo_respuesta"] == "RE9901"
+
     def test_el_bot_lee_las_claves_del_entorno_del_pc(self):
         fuente = (_TOOLS / "radicar_glosas_coosalud.py").read_text(encoding="utf-8")
         assert "cargar_credenciales" in fuente

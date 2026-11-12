@@ -239,11 +239,17 @@ class TestAplicar:
         aplicar_texto_fijo_si_corresponde(g)
         assert g.codigo_respuesta == "RE9901"
 
-    def test_extemporanea_asigna_codigo_respuesta_RE9501(self):
+    def test_extemporanea_asigna_codigo_respuesta_RE9502(self):
+        """La extemporánea de una GLOSA va con RE9502 (CO-04, decisión de Yesid:
+        «DEBEN IR TODAS CON LA RESPUESTA RE9502 EL CODIGO DE EXTEMPORANEDAD»).
+
+        Hasta el 12-11-2026 este detector ponía RE9501, que en el catálogo del
+        motor es el de la DEVOLUCIÓN extemporánea. «Analizar» ya ponía RE9502:
+        el mismo caso salía con un código distinto según por dónde entrara."""
         g = _mock_glosa(dias_radicacion_dgh=25)
         g.codigo_respuesta = ""
         aplicar_texto_fijo_si_corresponde(g)
-        assert g.codigo_respuesta == "RE9501"
+        assert g.codigo_respuesta == "RE9502"
 
     def test_codigo_respuesta_existente_se_respeta(self):
         """Si el auditor ya puso un código manualmente, no lo sobreescribimos."""

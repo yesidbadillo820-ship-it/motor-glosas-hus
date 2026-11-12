@@ -80,19 +80,21 @@ def _no_aplicar_extemporaneidad(glosa) -> bool:
 
 
 def _dias_habiles(desde: datetime, hasta: datetime) -> int:
-    """Días hábiles entre dos fechas (lun-vie, sin festivos)."""
-    if not desde or not hasta or hasta <= desde:
-        return 0
-    dias = 0
-    cur = desde.date() if hasattr(desde, "date") else desde
-    fin = hasta.date() if hasattr(hasta, "date") else hasta
-    from datetime import timedelta as _td
+    """Días hábiles entre dos fechas: de lunes a viernes y SIN festivos.
 
-    while cur < fin:
-        cur = cur + _td(days=1)
-        if cur.weekday() < 5:  # 0-4 = lun-vie
-            dias += 1
-    return dias
+    12-11-2026 (prueba y error de «Analizar glosa»): contaba de lunes a viernes
+    y nada más. Una glosa radicada el viernes 09-10-2026 y recibida el lunes
+    09-11 tiene 19 días hábiles (el 12-10 y el 02-11 son festivos); aquí daba
+    21, y el lote la contestaba como extemporánea. «Analizar» y la recepción
+    ya quitaban los festivos: ahora las tres cuentan igual, con el calendario
+    calculado (`festivos_colombia`)."""
+    if not desde or not hasta:
+        return 0
+    from app.services.festivos_colombia import dias_habiles_entre
+
+    ini = desde.date() if hasattr(desde, "date") else desde
+    fin = hasta.date() if hasattr(hasta, "date") else hasta
+    return dias_habiles_entre(ini, fin)
 
 
 def _dias_extemporaneidad(glosa) -> int:
@@ -141,13 +143,36 @@ def _dictamen_html_ratificada(eps: str, factura: str, info: str = "") -> str:
     """.strip()
 
 
-def _dictamen_html_extemporanea(eps: str, factura: str, dias: int) -> str:
-    """HTML envuelto del generar_texto_extemporanea(dias)."""
+def _fechas_del_computo(glosa, dias: int) -> tuple[str, str]:
+    """Las dos fechas con las que se prueba el plazo, o ("", "") si no se pueden dar.
+
+    Un plazo se prueba con sus dos extremos (26-08-2026, GL-130): la
+    radicación de la factura y la fecha en que llegó la glosa. Solo se escriben
+    cuando la glosa tiene las dos y la cuenta entre ellas da exactamente los
+    días que dice el escrito. Si no cuadran, va el número solo: mejor eso que
+    un escrito que se contradice o que le afirma a la entidad una fecha de
+    notificación que el motor no tiene."""
+    fr = getattr(glosa, "fecha_radicacion_factura", None)
+    fg = getattr(glosa, "fecha_recepcion", None)
+    if not fr or not fg:
+        return "", ""
+    try:
+        if _dias_habiles(fr, fg) != int(dias):
+            return "", ""
+        return fr.strftime("%Y-%m-%d"), fg.strftime("%Y-%m-%d")
+    except Exception:
+        return "", ""
+
+
+def _dictamen_html_extemporanea(
+    eps: str, factura: str, dias: int, fecha_radicacion: str = "", fecha_glosa: str = ""
+) -> str:
+    """HTML envuelto del generar_texto_extemporanea(dias, fechas)."""
     from app.services.glosa_service import generar_texto_extemporanea
 
     eps_s = (eps or "—").strip()
     fac_s = (factura or "—").strip()
-    texto = generar_texto_extemporanea(dias)
+    texto = generar_texto_extemporanea(dias, fecha_radicacion, fecha_glosa)
     return f"""
     <div style="background:#fef3c7;border-left:4px solid #d97706;padding:20px;margin:15px 0;border-radius:8px;">
         <h4 style="color:#92400e;margin:0 0 10px 0;">GLOSA EXTEMPORÁNEA — {dias} DÍAS HÁBILES</h4>
@@ -157,9 +182,6 @@ def _dictamen_html_extemporanea(eps: str, factura: str, dias: int) -> str:
         <p style="font-size:13px;line-height:1.8;color:#78350f;white-space:pre-wrap;">{texto}</p>
     </div>
     """.strip()
-
-
-# ─── API principal ─────────────────────────────────────────────────────────
 
 
 def clasificar_texto_fijo(glosa) -> Optional[dict]:
@@ -208,7 +230,9 @@ def clasificar_texto_fijo(glosa) -> Optional[dict]:
     if es_ext:
         return {
             "tipo": "EXTEMPORANEA",
-            "dictamen_html": _dictamen_html_extemporanea(eps, factura, dias),
+            "dictamen_html": _dictamen_html_extemporanea(
+                eps, factura, dias, *_fechas_del_computo(glosa, dias)
+            ),
             "estado_sugerido": "EXTEMPORANEA",
             "modelo_ia": "pre-analisis/texto_fijo/EXTEMPORANEA",
             "razon": f"Glosa radicada {dias} días hábiles después de DGH (límite {DIAS_HABILES_LIMITE}).",
@@ -216,6 +240,67 @@ def clasificar_texto_fijo(glosa) -> Optional[dict]:
         }
 
     return None
+
+
+#: El código de respuesta de cada texto fijo. La extemporánea de una GLOSA es
+#: RE9502 (decisión de Yesid, CO-04: «DEBEN IR TODAS CON LA RESPUESTA RE9502 EL
+#: CODIGO DE EXTEMPORANEDAD»). RE9501 es el de la DEVOLUCIÓN extemporánea
+#: (`catalogo_glosas`), y es el que este detector ponía hasta el 12-11-2026.
+CODIGO_DEL_TEXTO_FIJO = {"RATIFICADA": "RE9901", "EXTEMPORANEA": "RE9502"}
+
+#: Los códigos que pone el propio texto fijo. Si la glosa trae uno de estos y
+#: cambia de tipo (era extemporánea y la entidad la ratificó), el código cambia
+#: con el texto. Un código distinto lo puso una persona: no se pisa.
+_CODIGOS_PROPIOS = frozenset({"RE9501", "RE9502", "RE9901"})
+
+#: Glosas que ya no se contestan: la entidad ya decidió, se anuló o es la copia
+#: oculta de otra. El lote les escribía una respuesta de extemporánea y las
+#: pasaba a «respondida» (prueba del 11-11-2026 con una levantada, una anulada
+#: y una duplicada oculta).
+ESTADOS_QUE_NO_SE_CONTESTAN = frozenset(
+    {
+        "LEVANTADA",
+        "ACEPTADA",
+        "PARCIALMENTE_ACEPTADA",
+        "CONCILIADA",
+        "ANULADA",
+        "ARCHIVADA",
+        "DUPLICADA_OCULTA",
+    }
+)
+
+
+def motivo_para_no_tocarla(glosa) -> str:
+    """Por qué el texto fijo NO se le pone a esta glosa, o "" si se puede.
+
+    No mira si le corresponde un texto fijo (eso es `clasificar_texto_fijo`):
+    mira si la glosa todavía se puede contestar y si lo que tiene escrito se
+    puede cambiar."""
+    estado = (getattr(glosa, "estado", "") or "").strip().upper()
+    if estado in ESTADOS_QUE_NO_SE_CONTESTAN:
+        return f"está {estado.replace('_', ' ').lower()}"
+    if getattr(glosa, "radicado_en", None) is not None:
+        return "la respuesta ya se radicó ante la entidad"
+    return ""
+
+
+def lo_que_haria(glosa) -> Optional[dict]:
+    """La clasificación que se le aplicaría HOY a la glosa, o None. No cambia nada.
+
+    Es la misma decisión de `aplicar_texto_fijo_si_corresponde`, para poder
+    decir a cuáles se les va a poner el texto antes de ponérselo."""
+    clase = clasificar_texto_fijo(glosa)
+    if clase is None or motivo_para_no_tocarla(glosa):
+        return None
+    dictamen_actual = (getattr(glosa, "dictamen", "") or "").strip()
+    modelo_actual = (getattr(glosa, "modelo_ia", "") or "").lower()
+    # Un escrito que no es texto fijo (lo hizo la IA o una persona) no se pisa.
+    if dictamen_actual and "texto_fijo" not in modelo_actual:
+        return None
+    # El mismo texto fijo ya puesto: no se vuelve a escribir.
+    if dictamen_actual and "texto_fijo" in modelo_actual and clase["tipo"].lower() in modelo_actual:
+        return None
+    return clase
 
 
 def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
@@ -226,48 +311,31 @@ def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
     que el marcador modelo_ia indique que viene de un texto fijo anterior y
     ahora el caso cambió — p. ej. antes era EXTEMPORANEA y la EPS ratificó,
     ahora debe volverse RATIFICADA).
+
+    12-11-2026: no toca una glosa que ya no se contesta
+    (`motivo_para_no_tocarla`), pone RE9502 a la extemporánea, cambia el código
+    cuando cambia el tipo y no anota una decisión de la entidad que la entidad
+    no tomó.
     """
-    clase = clasificar_texto_fijo(glosa)
+    clase = lo_que_haria(glosa)
     if clase is None:
         return None
 
-    dictamen_actual = (getattr(glosa, "dictamen", "") or "").strip()
-    modelo_actual = (getattr(glosa, "modelo_ia", "") or "").lower()
-
-    # Si ya tiene dictamen y NO es un texto fijo previo, respetamos lo existente.
-    if dictamen_actual and "texto_fijo" not in modelo_actual:
-        return None
-
-    # Si el texto fijo previo era del mismo tipo, idempotente — no reescribir.
-    if dictamen_actual and "texto_fijo" in modelo_actual and clase["tipo"].lower() in modelo_actual:
-        return None
-
-    # Aplicar
     try:
         from datetime import datetime, timezone as _tz
 
         glosa.dictamen = clase["dictamen_html"]
         glosa.modelo_ia = clase["modelo_ia"]
-        # 11-11-2026 (P-194): la fecha del escrito. Aquí se escribía el texto
-        # fijo sin ella, y lo que va por esa fecha (Inicio, la ficha) no lo
-        # veía. Un texto fijo no se desactualiza por tarifas: eso lo cuida
-        # `dictamen_stale.motivo_stale`.
         try:
             glosa.dictamen_generado_en = datetime.now(_tz.utc)
         except Exception:
             pass
-        # Ronda 38: grabar también codigo_respuesta para el export DGH.
-        # RE9901 = no acepta ratificación; RE9501 = rechaza por extemporaneidad.
         try:
-            codigo_resp_existente = (getattr(glosa, "codigo_respuesta", "") or "").strip()
-            if not codigo_resp_existente:
-                if clase["tipo"] == "RATIFICADA":
-                    glosa.codigo_respuesta = "RE9901"
-                elif clase["tipo"] == "EXTEMPORANEA":
-                    glosa.codigo_respuesta = "RE9501"
+            codigo_guardado = (getattr(glosa, "codigo_respuesta", "") or "").strip().upper()
+            if not codigo_guardado or codigo_guardado in _CODIGOS_PROPIOS:
+                glosa.codigo_respuesta = CODIGO_DEL_TEXTO_FIJO[clase["tipo"]]
         except Exception:
             pass
-        # Solo actualizamos estado si está vacío o si es una transición válida
         estado_actual = (getattr(glosa, "estado", "") or "").upper()
         if not estado_actual or estado_actual in (
             "PENDIENTE",
@@ -276,45 +344,28 @@ def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
             "BORRADOR",
         ):
             glosa.estado = clase["estado_sugerido"]
-            # 14-09-2026. Acá también hay que sellar el veredicto en
-            # `decision_eps`, no solo en `estado`: media plataforma lee un
-            # campo y media el otro (la plata recuperada, el tablero de
-            # gerencia, el ranking de gestores y el modelo que predice
-            # ratificaciones leen `decision_eps`). Este detector escribía
-            # `estado` y la fecha, pero no el veredicto — y así dejó 30 glosas
-            # RATIFICADAS por $88.177.921 que ninguna de esas pantallas veía.
-            # Solo sella los cuatro veredictos finales: EXTEMPORANEA y las
-            # demás etapas del trámite pasan de largo, que es lo correcto.
+        # La decisión de la entidad solo se anota cuando la entidad decidió:
+        # ratificar es una decisión suya; glosar fuera de término no. Antes se
+        # le ponía a la extemporánea, como «fecha de decisión de la entidad»,
+        # la fecha del clic.
+        if clase["tipo"] == "RATIFICADA":
             try:
                 from app.repositories.glosa_repository import sellar_veredicto_eps
 
-                sellar_veredicto_eps(glosa, clase["estado_sugerido"])
+                sellar_veredicto_eps(glosa, "RATIFICADA")
             except Exception:
                 pass
-        # ⚡ Ronda 21+34 (fix): marcar workflow_state como RESPONDIDA para que
-        # salga de la bandeja de pendientes. Las RATIFICADAS y EXTEMPORÁNEAS
-        # no necesitan que el auditor haga click en "Responder" — el texto
-        # canónico ya está aplicado y es un caso mecánico.
         wf_actual = (getattr(glosa, "workflow_state", "") or "").upper()
         if wf_actual not in ("RESPONDIDA", "CONCILIADA", "LEVANTADA"):
             try:
                 glosa.workflow_state = "RESPONDIDA"
             except Exception:
                 pass
-        # Timestamp de decisión si aún no está
-        try:
-            if getattr(glosa, "fecha_decision_eps", None) is None:
-                glosa.fecha_decision_eps = datetime.now(_tz.utc)
-        except Exception:
-            pass
-        # Nota trazable para auditoría
         try:
             if not (getattr(glosa, "nota_workflow", "") or "").strip():
                 glosa.nota_workflow = f"Respondida automáticamente: texto fijo {clase['tipo']}"
         except Exception:
             pass
     except Exception:
-        # No bloqueamos flujos — si el objeto no permite asignación, devolvemos
-        # la clasificación igual para que el llamador decida.
         pass
     return clase

@@ -1127,6 +1127,23 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .users-table-wrap th{background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3);text-transform:uppercase}
 .users-table-wrap td{font-size:.8rem}
 .btn-danger-sm{background:#fef2f2;color:var(--c-red);border:1px solid #fecaca;padding:.3rem .6rem;border-radius:var(--r);font-size:.7rem;cursor:pointer}
+/* 12-11-2026 — la lista de cuentas: buscador, inactivas y cuadro de diálogo. */
+.cu-herramientas{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;justify-content:flex-end}
+.cu-herramientas input[type="search"]{padding:.4rem .7rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);color:var(--text);font-size:.8rem;min-width:220px}
+.cu-casilla{display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;color:var(--text2);cursor:pointer;white-space:nowrap}
+.cu-estado{display:inline-block;padding:.15rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700}
+.cu-estado.activa{background:var(--sds-success-bg,#ecfdf5);color:var(--sds-success,#047857)}
+.cu-estado.inactiva{background:var(--bg-subtle);color:var(--text3)}
+.cu-fila-inactiva td{color:var(--text3)}
+.cu-debe{display:block;font-size:.68rem;color:#b45309;margin-top:.15rem}
+.cu-velo{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:1.2rem}
+.cu-caja{background:var(--bg-card);color:var(--text);border:1px solid var(--border);border-radius:12px;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:1.2rem 1.4rem;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.cu-caja h3{margin:0 0 .6rem;font-size:1rem}
+.cu-caja p{font-size:.82rem;line-height:1.5;color:var(--text2);margin:0 0 .7rem}
+.cu-caja label{display:block;font-size:.72rem;font-weight:600;color:var(--text3);margin:.6rem 0 .25rem}
+.cu-caja input,.cu-caja select{width:100%;padding:.5rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-card);color:var(--text);font-size:.85rem}
+.cu-error{color:#b91c1c;font-size:.8rem;margin:.6rem 0 0;min-height:1.1em}
+.cu-botones{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem}
 .btn-warn-sm{background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:.3rem .6rem;border-radius:var(--r);font-size:.7rem;cursor:pointer}
 
 /* ─── MODAL ───────────────────────────── */
@@ -3375,7 +3392,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"/>
     </div>
     <div class="login-field" id="login-totp-field" style="display:none">
-      <label for="login-totp">🔐 Código 2FA (6 dígitos)</label>
+      <label for="login-totp">🔐 Código de su celular (6 cifras)</label>
       <input type="text" id="login-totp" placeholder="000 000" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')doLogin()"/>
       <small style="font-size:.7rem;color:var(--text3);margin-top:3px;display:block">Abra su aplicación (Google Authenticator / Authy) y escriba el código</small>
     </div>
@@ -3597,6 +3614,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M14 2H6A2 2 0 0 0 4 4V20A2 2 0 0 0 6 22H18A2 2 0 0 0 20 20V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
           <span class="sn-item-label">Contratos y tarifas</span>
         </button>
+        <button class="sn-item" data-tip="Mi cuenta" onclick="sidebarTab(this,'mi-cuenta')">
+          <svg class="i i-md" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span class="sn-item-label">Mi cuenta</span>
+        </button>
         <button class="sn-item" data-solo-coordinacion="1" data-tip="Usuarios" onclick="sidebarTab(this,'usuarios')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M17 21V19A4 4 0 0 0 13 15H5A4 4 0 0 0 1 19V21"/><circle cx="9" cy="7" r="4"/><path d="M23 21V19A4 4 0 0 0 20 15.13"/><path d="M16 3.13A4 4 0 0 1 16 11"/></svg>
           <span class="sn-item-label">Usuarios</span>
@@ -3777,7 +3798,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               </button>
               <button type="button" role="menuitem" onclick="paMenuCerrar(); paPegarCorreoEPS();">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>
-                <span>Pegar el correo de la entidad<small>Saca la entidad, la factura y el radicado</small></span>
+                <span>Pegar el correo de la entidad<small>Saca la entidad, la factura y el radicado. Sin IA</small></span>
               </button>
               <button type="button" role="menuitem" onclick="paMenuCerrar(); paAbrirCampo('cups-buscador-input');">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -3841,10 +3862,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
           <div class="pa-accesos" id="pa-accesos">
             <button type="button" class="pa-acceso" onclick="sidebarTab(document.querySelector('.sn-item[onclick*=\'mis-glosas\']'),'mis-glosas')" title="Las glosas asignadas a usted">📋 Mis glosas</button>
-            <button type="button" class="pa-acceso" onclick="prepararElDia()" title="Aplica el texto fijo y marca respondidas las ratificadas y extemporáneas en un clic">⚡ Preparar el día</button>
+            <button type="button" class="pa-acceso" data-solo-coordinacion="1" onclick="prepararElDia()" title="Pone el texto fijo a las ratificadas y a las extemporáneas que lo esperan. Antes de hacerlo dice a cuántas.">⚡ Preparar el día</button>
             <button type="button" class="pa-acceso" onclick="verBorradoresAutoPilot()" title="Bandeja de salida del piloto automático: lo que el motor dejó esperando su aprobación. Nada sale sin su clic.">📤 Borradores del piloto automático</button>
             <button type="button" class="pa-acceso" onclick="verBandejaEsperaEPS()" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
-            <button type="button" class="pa-acceso" onclick="EMBEBIDA.ir('/importar-recepcion')" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
+            <button type="button" class="pa-acceso" data-solo-coordinacion="1" onclick="EMBEBIDA.ir('/importar-recepcion')" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
           </div>
 
           <div id="pa-form-clasico" hidden>
@@ -5515,20 +5536,25 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     </div><!-- /p-contratos (contratos y tarifas) -->
 
     <!-- USUARIOS -->
-    <div class="panel" id="p-usuarios">
+    <!-- MI CUENTA (12-11-2026, PN-33). Lo que es de cada persona: el tema, los
+         sonidos, los atajos de texto, las vacaciones y la doble clave. Antes
+         estaba dentro de «Usuarios», que el gestor y el usuario de consulta no
+         tienen en el menú: quien más necesita anotar unas vacaciones no tenía
+         dónde. -->
+    <div class="panel" id="p-mi-cuenta">
       <div class="usuarios-area">
         <div class="usuarios-form-col">
           <div class="form-card">
-            <h3>🎨 Tema festivo <span>UI</span></h3>
+            <h3>🎨 Tema <span>de temporada</span></h3>
             <p style="font-size:.78rem;color:var(--text3);margin-bottom:.7rem">
-              Por defecto el sistema detecta fechas especiales automáticamente.
-              Puede forzar un tema (ej. día de la madre) para capacitaciones o demos.
-              La selección queda guardada en este navegador.
+              El motor cambia solo de tema en las fechas especiales. Aquí puede
+              escoger otro o quitarlo. Lo que escoja queda guardado en este
+              navegador y no cambia el de nadie más.
             </p>
             <div class="field">
-              <label for="selector-festivo">Seleccionar tema</label>
+              <label for="selector-festivo">Tema</label>
               <select id="selector-festivo" onchange="cambiarTemaFestivo(this.value)" style="width:100%;padding:.5rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-card);color:var(--text);font-size:.85rem;">
-                <option value="">Auto (detectar por fecha real)</option>
+                <option value="">Automático (según la fecha)</option>
                 <option value="lanzamiento">🚀 Lanzamiento / Capacitación</option>
                 <option value="madre">💐 Día de la Madre</option>
                 <option value="padre">👔 Día del Padre</option>
@@ -5542,123 +5568,101 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="off">✕ Desactivar tema</option>
               </select>
             </div>
-            <div style="font-size:.72rem;color:var(--text3);margin-top:.4rem">
-              Tip: para una demo rápida puede usar la URL con <code>?festivo=madre</code>.
-            </div>
             <hr style="border:none;border-top:1px solid var(--border);margin:.8rem 0"/>
-            <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.82rem">
-              <input type="checkbox" id="toggle-sonidos" onchange="toggleSonidos(this.checked)"/>
-              <span>🔊 Sonidos de notificaciones</span>
+            <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem">
+              <input type="checkbox" id="toggle-sonidos" onchange="toggleSonidos(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
+              <span>🔊 Sonidos de aviso</span>
             </label>
-            <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem;padding-left:1.7rem">Tonos sintéticos cortos al completar un análisis o guardar cambios. Se guarda por navegador.</div>
+            <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Un tono corto cuando termina un análisis o se guarda un cambio. También queda guardado en este navegador.</div>
           </div>
           <div class="form-card">
-            <h3>Snippets / Atajos de texto <span>productividad</span></h3>
+            <h3>Atajos <span>de texto</span></h3>
             <p style="font-size:.78rem;color:var(--text3);margin-bottom:.7rem;line-height:1.5">
-              Configure sus atajos de texto. Escriba <code>/ratif</code> + Tab/Espacio en cualquier textarea
-              y se expande a su plantilla. Ahorra unos 30 s por dictamen.
+              Guarde las frases que escribe a menudo. En cualquier caja de texto,
+              escriba el atajo (por ejemplo <code>/ratif</code>) y la tecla Tab o
+              Espacio: el atajo se cambia por la frase completa.
             </p>
-            <button class="btn-primary" onclick="abrirGestorSnippets()" style="font-size:.85rem">Gestionar mis snippets</button>
+            <button class="btn btn-primary" onclick="abrirGestorSnippets()">Ver y editar mis atajos</button>
           </div>
-
+        </div>
+        <div class="usuarios-list-col">
           <div class="form-card" id="vacaciones-card">
-            <h3>🏖️ Vacaciones / Licencia <span>Delegación temporal</span></h3>
+            <h3>🏖️ Vacaciones <span>o licencia</span></h3>
             <p style="font-size:.78rem;color:var(--text3);margin-bottom:.7rem">
-              Si se va de vacaciones o de licencia, configure el rango y opcionalmente
-              un colega que reciba TUS asignaciones automáticas durante ese periodo.
-              Cuando vuelvas, limpiá el periodo y la cosa vuelve a la normalidad.
+              Anote de qué fecha a qué fecha no va a estar. Si escoge un gestor,
+              las glosas que el motor le asigne a usted en esos días le llegan a
+              esa persona. Cuando vuelva, pulse «Quitar el periodo».
             </p>
             <div id="vacaciones-estado" style="font-size:.8rem;color:var(--text2);margin-bottom:.8rem"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
               <div class="field"><label for="vac-desde">Desde</label><input type="date" id="vac-desde"/></div>
               <div class="field"><label for="vac-hasta">Hasta</label><input type="date" id="vac-hasta"/></div>
             </div>
-            <div class="field"><label for="vac-delega">Delegar a (email opcional)</label><input type="email" id="vac-delega" placeholder="colega@hus.gov.co"/></div>
-            <div class="field"><label for="vac-motivo">Motivo (opcional)</label><input type="text" id="vac-motivo" placeholder="Vacaciones programadas"/></div>
+            <div class="field">
+              <label for="vac-delega">Quién recibe sus glosas (un gestor activo; opcional)</label>
+              <select id="vac-delega" style="width:100%;padding:.5rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-card);color:var(--text);font-size:.85rem;">
+                <option value="">Nadie: se quedan a mi nombre</option>
+              </select>
+            </div>
+            <div class="field"><label for="vac-motivo">Motivo (opcional)</label><input type="text" id="vac-motivo" maxlength="200" placeholder="Vacaciones programadas"/></div>
             <div style="display:flex;gap:.5rem">
               <button class="btn btn-primary" onclick="guardarVacaciones()">Guardar</button>
-              <button class="btn btn-ghost" onclick="limpiarVacaciones()">🧹 Limpiar</button>
+              <button class="btn btn-ghost" onclick="limpiarVacaciones()">Quitar el periodo</button>
             </div>
           </div>
           <div class="form-card">
-            <h3>🔐 Mi seguridad <span>2FA</span></h3>
+            <h3>🔐 Doble clave <span>con el celular</span></h3>
             <div id="dos-fa-estado" style="font-size:.8rem;color:var(--text2);margin-bottom:.8rem">Cargando…</div>
-            <div id="dos-fa-acciones" style="display:flex;flex-direction:column;gap:.5rem"></div>
+            <div id="dos-fa-acciones" style="display:flex;flex-direction:column;align-items:flex-start;gap:.5rem"></div>
             <div id="dos-fa-qr-box" style="display:none;margin-top:.8rem;text-align:center;background:var(--bg-subtle);padding:1rem;border-radius:8px">
-              <img id="dos-fa-qr" alt="QR 2FA" style="max-width:200px;display:block;margin:0 auto;background:white;padding:8px;border-radius:6px"/>
-              <p style="font-size:.72rem;color:var(--text3);margin:.5rem 0">Escanea con Google Authenticator, Authy o 1Password</p>
+              <img id="dos-fa-qr" alt="Cuadro para leer con el celular" style="max-width:200px;display:block;margin:0 auto;background:white;padding:8px;border-radius:6px"/>
+              <p style="font-size:.72rem;color:var(--text3);margin:.5rem 0">Abra en su celular la aplicación de códigos (Google Authenticator, Authy o 1Password) y lea este cuadro con la cámara</p>
               <input type="text" id="dos-fa-codigo" placeholder="Código de 6 dígitos" maxlength="6" style="padding:.45rem .7rem;font-size:.9rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-card);color:var(--text);width:120px;text-align:center;letter-spacing:4px"/>
               <button class="btn btn-primary btn-sm" onclick="activar2FA()" style="margin-left:.5rem">Activar</button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- USUARIOS: las cuentas. La ven coordinación y administración; crear,
+         cambiar el rol o la clave y editar son solo de administración. -->
+    <div class="panel" id="p-usuarios">
+      <div class="usuarios-area">
+        <div class="usuarios-form-col" data-solo-admin="1">
           <div class="form-card">
-            <h3>Crear Usuario <span>Nuevo</span></h3>
-            <div class="field"><label for="u-nombre">Nombre completo</label><input type="text" id="u-nombre"/></div>
-            <div class="field"><label for="u-email">Correo electrónico</label><input type="email" id="u-email"/></div>
-            <div class="field"><label for="u-pass">Contraseña (mín. 6 caracteres)</label><input type="password" id="u-pass"/></div>
-            <button class="btn btn-primary" onclick="crearUsuario()">Crear Usuario</button>
-          </div>
-
-          <div id="admin-token-card" class="form-card" style="display:none;border:1px solid #bae6fd;background:#f0f9ff">
-            <h3 style="color:#0369a1">🔑 Token de integración <span style="color:#0284c7">Jump-box soportes</span></h3>
-            <p style="font-size:.76rem;color:#0c4a6e;line-height:1.55;margin-bottom:.7rem">
-              Genera un token de <b>larga duración</b> (hasta 2 años) para una cuenta de
-              servicio con rol <b>AUDITOR o superior</b>. Se pega en la variable
-              <code>MOTOR_TOKEN</code> del jump-box (<code>tools/jumpbox_sync.py</code>)
-              para que sincronice los soportes 24/7 sin que el token expire cada 8 horas.
-            </p>
-            <div class="field"><label for="tok-email">Email cuenta de servicio</label><input type="email" id="tok-email" placeholder="jumpbox.hus@sinacsc.com"/></div>
-            <div class="field"><label for="tok-dias">Días de validez (máx 730)</label><input type="number" id="tok-dias" value="365" min="1" max="730"/></div>
-            <button class="btn btn-primary" style="background:#0284c7" onclick="generarTokenIntegracion()">Generar token</button>
-            <div id="tok-resultado" style="margin-top:.8rem;display:none">
-              <label for="tok-valor" style="font-size:.72rem;color:#0c4a6e;font-weight:600;display:block;margin-bottom:.25rem">Token (cópialo, se muestra una sola vez):</label>
-              <textarea id="tok-valor" readonly rows="4" style="width:100%;font-family:monospace;font-size:.68rem;border:1px solid #7dd3fc;border-radius:6px;padding:.5rem;background:#fff;color:#0c4a6e;resize:vertical"></textarea>
-              <button class="btn-sm" style="background:#0284c7;margin-top:.4rem" onclick="copiarTokenIntegracion()">📋 Copiar token</button>
+            <h3>Crear <span>una cuenta</span></h3>
+            <div class="field"><label for="u-nombre">Nombre completo</label><input type="text" id="u-nombre" maxlength="120"/></div>
+            <div class="field"><label for="u-email">Correo</label><input type="email" id="u-email" maxlength="200" autocomplete="off"/></div>
+            <div class="field">
+              <label for="u-rol">Rol</label>
+              <select id="u-rol" style="width:100%;padding:.5rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-card);color:var(--text);font-size:.85rem;">
+                <option value="AUDITOR" selected>Gestor</option>
+                <option value="COORDINADOR">Coordinación</option>
+                <option value="SUPER_ADMIN">Administración</option>
+                <option value="VIEWER">Consulta (solo mira)</option>
+              </select>
             </div>
-          </div>
-
-          <div id="admin-diagnostico-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #c7d2fe;background:#eef2ff">
-            <h3 style="color:#3730a3">📊 Por qué la confianza no sube <span style="color:#4f46e5">Solo SUPER_ADMIN</span></h3>
-            <p style="font-size:.78rem;color:#312e81;line-height:1.55;margin-bottom:.85rem">
-              Los números reales de esta base de datos, no supuestos: cuántas glosas
-              quedaron sin entidad identificada, si el catálogo de tarifas pactadas
-              está cargado, cuántas glosas tienen ya el veredicto de la EPS —de ahí
-              salen el precedente interno y los ejemplos que recibe la IA— y qué
-              confianza promedio da cada modelo. <b>Solo lee. No cambia nada.</b>
+            <div class="field"><label for="u-pass">Clave para el primer ingreso</label><input type="password" id="u-pass" autocomplete="new-password"/></div>
+            <p style="font-size:.72rem;color:var(--text3);margin:-.3rem 0 .7rem;line-height:1.45">
+              Mínimo 8, con al menos una letra y un número. La persona tendrá
+              que cambiarla por una propia al entrar.
             </p>
-            <button class="btn btn-primary" style="background:#4f46e5" onclick="cargarDiagnosticoCalidad()">Ver el diagnóstico</button>
-            <div id="diag-calidad-salida" style="margin-top:.9rem"></div>
-          </div>
-
-          <div id="admin-reset-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #fecaca;background:#fff5f5">
-            <h3 style="color:#991b1b">Zona peligrosa <span style="color:#dc2626">Solo SUPER_ADMIN</span></h3>
-            <p style="font-size:.78rem;color:#7f1d1d;line-height:1.55;margin-bottom:.85rem">
-              Borra <b>Tablero, Historial, Alertas y Conciliaciones</b> de todos los usuarios. Se preservan usuarios, contratos y plantillas.<br>
-              Esta acción <b>no se puede deshacer</b>.
-            </p>
-            <div id="admin-stats" style="font-size:.75rem;color:#78350f;background:#fef3c7;padding:.6rem .8rem;border-radius:6px;margin-bottom:.75rem;display:none"></div>
-
-            <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.65rem">
-              <button class="btn-sm ghost" style="border-color:#fecaca;color:#b91c1c" onclick="cargarEstadisticasAdmin()">Ver conteos</button>
-              <button class="btn-sm" style="background:#ca8a04" onclick="enviarAlertasVencimiento()">Enviar alertas vencimiento</button>
-              <button class="btn-sm" style="background:#0284c7" onclick="backfillHistorial()">Rellenar datos antiguos</button>
-              <button class="btn-sm" style="background:#dc2626" onclick="resetDatos()">Borrar todo</button>
-            </div>
-            <p style="font-size:.7rem;color:#7f1d1d;line-height:1.4;margin:0">
-              <b>Rellenar datos antiguos</b>: completa CUPS, servicio, concepto y
-              código de respuesta en glosas creadas antes del último deploy.
-              No modifica dictámenes ni valores.
-            </p>
+            <button class="btn btn-primary" onclick="crearUsuario()">Crear la cuenta</button>
           </div>
         </div>
         <div class="usuarios-list-col">
           <div class="users-table-wrap">
             <div class="users-table-hdr">
-              <h3>Usuarios registrados</h3>
-              <button onclick="loadUsuarios()">Actualizar</button>
+              <h3>Cuentas <span id="cu-cuantas" style="font-weight:500;color:var(--text3);font-size:.8rem"></span></h3>
+              <div class="cu-herramientas">
+                <input type="search" id="cu-buscar" placeholder="Buscar por nombre o correo…" aria-label="Buscar una cuenta" oninput="cuentasPintar()"/>
+                <label class="cu-casilla"><input type="checkbox" id="cu-inactivas" onchange="cuentasPintar()"/> <span id="cu-inactivas-texto">Ver también las inactivas</span></label>
+                <button onclick="loadUsuarios()">Actualizar</button>
+              </div>
             </div>
             <table>
-              <thead><tr><th>#</th><th>Nombre</th><th>Email</th><th>Rol</th><th>Activo</th><th>Acciones</th></tr></thead>
+              <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
               <tbody id="usuarios-body"></tbody>
             </table>
           </div>
@@ -6560,6 +6564,54 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div id="diag-lentitud" style="margin-bottom:1rem;"></div>
         <div id="diag-uso" style="margin-bottom:1rem;"></div>
         <div id="diag-secciones"></div>
+
+        <!-- 12-11-2026 (PN-33). Lo que en «Configuración» era solo de
+             administración: la revisión de la base, los conteos y la llave del
+             programa de soportes. Nacen ocultas; las destapa
+             `diagMostrarLoDeAdministracion`, solo para administración. -->
+        <div id="admin-diagnostico-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #c7d2fe;background:#eef2ff">
+          <h3 style="color:#3730a3">📊 Por qué la confianza no sube <span style="color:#4f46e5">solo administración</span></h3>
+          <p style="font-size:.78rem;color:#312e81;line-height:1.55;margin-bottom:.85rem">
+            Los números reales de esta base de datos, no supuestos: cuántas glosas
+            quedaron sin entidad identificada, si el catálogo de tarifas pactadas
+            está cargado, cuántas glosas tienen ya el veredicto de la EPS —de ahí
+            salen el precedente interno y los ejemplos que recibe la IA— y qué
+            confianza promedio da cada modelo. <b>Solo lee. No cambia nada.</b>
+          </p>
+          <button class="btn btn-primary" style="background:#4f46e5" onclick="cargarDiagnosticoCalidad()">Ver el diagnóstico</button>
+          <div id="diag-calidad-salida" style="margin-top:.9rem"></div>
+        </div>
+
+        <div id="admin-reset-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid var(--border)">
+          <h3>Cuánto hay guardado <span>solo administración</span></h3>
+          <p style="font-size:.78rem;color:var(--text2);line-height:1.55;margin-bottom:.75rem">
+            Cuántas cuentas, glosas, conciliaciones y renglones del registro de
+            actividad tiene la base. <b>Solo lee.</b>
+          </p>
+          <div id="admin-stats" style="font-size:.78rem;color:var(--text);background:var(--bg-subtle);padding:.6rem .8rem;border-radius:6px;margin-bottom:.75rem;display:none"></div>
+          <button class="btn-sm ghost" onclick="cargarEstadisticasAdmin()">Ver los conteos</button>
+        </div>
+
+        <div id="admin-token-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #bae6fd;background:#f0f9ff">
+          <h3 style="color:#0369a1">🔑 Llave para el programa de soportes <span style="color:#0284c7">solo administración</span></h3>
+          <p style="font-size:.76rem;color:#0c4a6e;line-height:1.55;margin-bottom:.7rem">
+            Es una llave de <b>larga duración</b> (hasta 2 años) para el programa
+            que sube los soportes al motor sin que nadie tenga que entrar cada 8
+            horas. Entra al motor <b>como la cuenta que usted escoja y sin
+            clave</b>: úsela solo con una cuenta de gestor creada para ese
+            programa. No se genera para cuentas de administración. Para anularla,
+            desactive esa cuenta en Configuración → Usuarios. Queda anotado en el
+            registro de actividad quién la generó.
+          </p>
+          <div class="field"><label for="tok-email">Correo de la cuenta del programa</label><input type="email" id="tok-email" autocomplete="off"/></div>
+          <div class="field"><label for="tok-dias">Días que vale (de 1 a 730)</label><input type="number" id="tok-dias" value="365" min="1" max="730"/></div>
+          <button class="btn btn-primary" style="background:#0284c7" onclick="generarTokenIntegracion()">Generar la llave</button>
+          <div id="tok-resultado" style="margin-top:.8rem;display:none">
+            <label for="tok-valor" style="font-size:.72rem;color:#0c4a6e;font-weight:600;display:block;margin-bottom:.25rem">La llave (cópiela ahora: no se vuelve a mostrar):</label>
+            <textarea id="tok-valor" readonly rows="4" style="width:100%;font-family:monospace;font-size:.68rem;border:1px solid #7dd3fc;border-radius:6px;padding:.5rem;background:#fff;color:#0c4a6e;resize:vertical"></textarea>
+            <button class="btn-sm" style="background:#0284c7;margin-top:.4rem" onclick="copiarTokenIntegracion()">📋 Copiar la llave</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -6679,9 +6731,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <div style="display:flex;gap:.5rem">
         <button class="btn-sm" style="background:#2563eb;color:#fff;border:0;" onclick="imprimirDictamenModal()" title="Imprimir o descargar PDF del dictamen">📄 PDF</button>
         <button class="btn-sm ghost" onclick="descargarDictamenMd()" title="Descargar dictamen como archivo Markdown (.md) para edición externa">📝 .MD</button>
-        <button class="btn-sm ghost" onclick="copiarDictamenModal()" title="Copiar texto del dictamen al portapapeles">📋 Copiar</button>
+        <button class="btn-sm ghost" onclick="copiarDictamenModal()" title="Copia solo el escrito, sin los avisos internos">📋 Copiar</button>
         <button class="btn-sm ghost" onclick="verHistorialVersiones()" title="Historial de versiones del dictamen">📜 Versiones</button>
-        <button class="btn-sm ghost" onclick="guardarComoPlantillaGold()" title="Guardar este argumento como plantilla ganadora">⭐ Gold</button>
+        <button class="btn-sm ghost" data-solo-coordinacion="1" onclick="guardarComoPlantillaGold()" title="Guardar este escrito como plantilla Gold: la IA lo usará como ejemplo para este código y esta entidad">⭐ Gold</button>
         <button class="btn-sm ghost" onclick="toggleRefinarPanel()" title="Refinar con IA">🧠 Refinar</button>
         <button class="btn-sm ghost" onclick="toggleReanalizarPanel()" title="Re-correr análisis cambiando modo o tono (no duplica la glosa)">🔄 Reanalizar</button>
         <button class="btn-sm ghost" onclick="verMetricasIaGlosa()" title="Ver calls IA atribuidos a esta glosa (solo coordinador/admin)">📊 Métricas IA</button>
@@ -9006,7 +9058,7 @@ async function doLogin(){
       if(r.headers.get('X-2FA-Required') === 'true' || (d.detail||'').indexOf('2FA') > -1){
         var field = document.getElementById('login-totp-field');
         if(field){ field.style.display='block'; document.getElementById('login-totp').focus(); }
-        err.textContent = totp ? 'Código 2FA inválido' : 'Ingrese el código de 6 dígitos de su aplicación de autenticación';
+        err.textContent = totp ? 'Ese código no sirve. Escriba el que muestra su celular en este momento.' : 'Escriba el código de 6 cifras que muestra la aplicación de su celular.';
       } else {
         err.textContent=d.detail||'Credenciales incorrectas';
       }
@@ -9060,6 +9112,29 @@ function _saludoVaAqui(){
   var abierto = document.querySelector('.panel.active');
   return !!(abierto && abierto.id === 'p-analizar');
 }
+// Puro, salvo la memoria del navegador. De los logros que manda el motor,
+// los que esta persona todavía no ha visto; los deja anotados como vistos. Una
+// glosa levantada se anota por su factura (el motor la manda dos días); la
+// racha y el hito, por día.
+function _claveDelLogro(ev, dia){
+  if(ev && ev.tipo === 'levantada') return 'levantada|' + (ev.factura || '') + '|' + (ev.valor || 0);
+  return String((ev && ev.tipo) || 'logro') + '|' + dia;
+}
+function _logrosSinVer(eventos, dia){
+  var vistos = [];
+  try { vistos = JSON.parse(localStorage.getItem('hus_logros_vistos') || '[]'); } catch(e){ vistos = []; }
+  if(!Array.isArray(vistos)) vistos = [];
+  var nuevos = [];
+  (eventos || []).forEach(function(ev){
+    var clave = _claveDelLogro(ev, dia);
+    if(vistos.indexOf(clave) > -1) return;
+    vistos.push(clave);
+    nuevos.push(ev);
+  });
+  // Con las últimas 60 basta: el motor solo manda lo de los últimos dos días.
+  try { localStorage.setItem('hus_logros_vistos', JSON.stringify(vistos.slice(-60))); } catch(e){}
+  return nuevos;
+}
 async function iniciarCapaDeVida(){
   try {
     if(!TOKEN) return;
@@ -9076,8 +9151,12 @@ async function iniciarCapaDeVida(){
           if(s.nuevas_hoy) partes.push(fmtNum(s.nuevas_hoy) + (s.nuevas_hoy === 1 ? ' glosa nueva hoy' : ' glosas nuevas hoy'));
           // 04-11-2026: las vencidas, aparte y primero (PN-23). Con el punto
           // de miles: «5040 vencidas» se leía mal (11-11-2026).
-          if(s.vencidas) partes.push('🚨 ' + fmtNum(s.vencidas) + (s.vencidas === 1 ? ' vencida' : ' vencidas'));
-          if(s.por_vencer) partes.push('⏰ ' + fmtNum(s.por_vencer) + ' por vencer');
+          // 12-11-2026: el saludo cuenta las glosas de quien entra, y la línea
+          // de arriba de «Analizar», las de todo el hospital. Decían «151 por
+          // vencer» y «153 vencen en 3 días o menos» al mismo tiempo, sin decir
+          // de quién era cada cuenta. Ahora cada una lo dice.
+          if(s.vencidas) partes.push('🚨 ' + fmtNum(s.vencidas) + (s.vencidas === 1 ? ' suya vencida' : ' suyas vencidas'));
+          if(s.por_vencer) partes.push('⏰ ' + fmtNum(s.por_vencer) + (s.por_vencer === 1 ? ' suya por vencer' : ' suyas por vencer'));
           if(s.recuperado_semana) partes.push('💰 ' + fmtCOP(Number(s.recuperado_semana)) + ' recuperados esta semana');
           if(s.racha_dias >= 3) partes.push('🔥 racha de ' + s.racha_dias + ' días');
           var cuerpo = partes.length ? partes.join(' · ') : (s.mensaje_pendientes || s.frase);
@@ -9091,12 +9170,15 @@ async function iniciarCapaDeVida(){
       } catch(e){}
     }
     // Celebraciones: victorias recientes, escalonadas para que se disfruten.
+    // 12-11-2026 (prueba y error de «Analizar», punto 13): salían otra vez en
+    // cada entrada a la pantalla, tres avisos en menos de un minuto mientras
+    // se trabajaba. Ahora cada logro sale una sola vez (`_logrosSinVer`).
     try {
       var rc = await fetch('/vida/celebraciones', {headers: authH()});
       if(rc.ok){
         var c = await rc.json();
         if(!_saludoVaAqui()){ window._saludoPendiente = true; return; }
-        (c.eventos || []).slice(0,3).forEach(function(ev, i){
+        _logrosSinVer(c.eventos || [], hoy).slice(0,3).forEach(function(ev, i){
           setTimeout(function(){
             if(typeof toast === 'function') toast('¡Un logro! 🎉', ev.mensaje, 'success', {duracion: 8000});
           }, 1500 + i*2600);
@@ -9655,14 +9737,17 @@ async function mostrarDigestUltimaVisita(){
     var qs = lastVisit ? ('?desde=' + encodeURIComponent(lastVisit)) : '';
     var r = await fetch('/usuarios/yo/digest' + qs, {headers:authH()});
     if(!r.ok){
-      // marcar nueva visita y salir
-      localStorage.setItem('hus_ultima_visita', new Date().toISOString());
+      // 12-11-2026: si el motor no contestó, la visita NO se da por vista: la
+      // próxima vez el aviso cubre también este rato. Antes se marcaba y lo
+      // que había pasado se perdía sin que nadie lo viera.
+      console.warn('digest', r.status);
       return;
     }
     var d = await r.json();
     var t = d.totales || {};
+    var umbral = Number(d.umbral_dias || 3);
     var totalActividad = (t.nuevas_asignaciones||0) + (t.decisiones_eps||0) +
-                         (t.proximas_a_vencer_24h||0) + (t.mias_vencidas||0);
+                         (t.criticas||0) + (t.vencidas||0);
     if(totalActividad === 0){
       localStorage.setItem('hus_ultima_visita', new Date().toISOString());
       return;
@@ -9674,23 +9759,31 @@ async function mostrarDigestUltimaVisita(){
     var bg = d.severidad === 'critica' ? 'rgba(220,38,38,.06)'
            : d.severidad === 'alta' ? 'rgba(245,158,11,.08)'
            : 'rgba(3,105,161,.06)';
-    var titulo = d.severidad === 'critica' ? '⚠️ Atención requerida'
-               : d.severidad === 'alta' ? '🟡 Alertas pendientes'
-               : '👋 Bienvenido de vuelta';
+    var titulo = d.severidad === 'critica' ? '⚠️ Tiene glosas vencidas'
+               : d.severidad === 'alta' ? '🟡 Tiene glosas por vencer'
+               : '👋 Novedades desde su última visita';
+    // 12-11-2026: la cuenta es la de Vencimientos (días hábiles, PN-24) y se
+    // le habla de «usted». Antes: «tuyas VENCIDAS», «tuyas vencen en 24h».
+    var _n = function(n, uno, varios){ return fmtNum(n) + ' ' + (Number(n) === 1 ? uno : varios); };
     var lineas = [];
-    if(t.mias_vencidas){
-      lineas.push('<b style="color:#dc2626">'+t.mias_vencidas+' tuyas VENCIDAS</b> sin responder');
+    if(t.vencidas){
+      lineas.push('<b style="color:#dc2626">'+_n(t.vencidas, 'glosa suya está vencida', 'glosas suyas están vencidas')+'</b> y sin radicar');
     }
-    if(t.proximas_a_vencer_24h){
-      lineas.push('<b style="color:#f59e0b">'+t.proximas_a_vencer_24h+' tuyas vencen en 24h</b>');
+    if(t.criticas){
+      lineas.push('<b style="color:#b45309">'+_n(t.criticas, 'glosa suya vence', 'glosas suyas vencen')+' en '+umbral+' días hábiles o menos</b>');
     }
     if(t.nuevas_asignaciones){
-      lineas.push(t.nuevas_asignaciones+' asignaciones nuevas');
+      lineas.push(_n(t.nuevas_asignaciones, 'asignación nueva', 'asignaciones nuevas'));
     }
     if(t.decisiones_eps){
       var lev = (d.decisiones_eps||[]).filter(function(x){return x.decision==='LEVANTADA';}).length;
       var rat = (d.decisiones_eps||[]).filter(function(x){return x.decision==='RATIFICADA';}).length;
-      lineas.push(t.decisiones_eps+' decisiones EPS ('+lev+' LEV / '+rat+' RAT)');
+      // Se dice cuántas levantaron y cuántas ratificaron solo si hubo alguna.
+      var cuales = [];
+      if(lev) cuales.push(_n(lev, 'levantada', 'levantadas'));
+      if(rat) cuales.push(_n(rat, 'ratificada', 'ratificadas'));
+      lineas.push(_n(t.decisiones_eps, 'decisión de las entidades', 'decisiones de las entidades')
+        + ' en sus glosas' + (cuales.length ? ' (' + cuales.join(' y ') + ')' : ''));
     }
     var banner = document.createElement('div');
     banner.id = 'digest-banner';
@@ -9701,13 +9794,13 @@ async function mostrarDigestUltimaVisita(){
         '<button onclick="document.getElementById(\'digest-banner\').remove()" style="background:transparent;border:0;color:var(--text3);cursor:pointer;font-size:1.1rem;line-height:1">×</button>'+
       '</div>'+
       '<div style="font-size:.78rem;color:var(--text2);line-height:1.7">'+
-        'Desde su última visita ('+(lastVisit ? fmtFecha(lastVisit) : 'hace 24h')+'):<br>'+
+        'Desde su última visita ('+(lastVisit ? fmtFecha(lastVisit) : 'hace 24 horas')+'):<br>'+
         '<ul style="margin:.4rem 0 .4rem 1.2rem;padding:0">'+
           lineas.map(function(l){return '<li>'+l+'</li>';}).join('')+
         '</ul>'+
       '</div>'+
       '<div style="display:flex;gap:.4rem;margin-top:.6rem">'+
-        ((t.mias_vencidas || t.proximas_a_vencer_24h)
+        ((t.vencidas || t.criticas)
           ? '<button class="btn btn-sm" style="background:'+color+';color:#fff;border:0;font-size:.75rem;padding:.3rem .6rem" onclick="document.getElementById(\'digest-banner\').remove();sidebarTab(document.querySelector(\'.sn-item[data-tip=\\\'Mis glosas\\\']\'),\'mis-glosas\')">Ver mis glosas →</button>'
           : '')+
         '<button class="btn btn-sm" style="background:transparent;border:1px solid var(--border);color:var(--text2);font-size:.75rem;padding:.3rem .6rem" onclick="document.getElementById(\'digest-banner\').remove()">Cerrar</button>'+
@@ -9723,8 +9816,8 @@ async function mostrarDigestUltimaVisita(){
     // Marcar nueva visita
     localStorage.setItem('hus_ultima_visita', new Date().toISOString());
   }catch(e){
+    // Sin conexión tampoco se da por vista la visita (ver arriba).
     console.warn('digest', e);
-    localStorage.setItem('hus_ultima_visita', new Date().toISOString());
   }
 }
 
@@ -9895,7 +9988,7 @@ async function verBorradoresAutoPilot(){
       // a esta bandeja con la nota "ERROR_OCR: ..." — se marca en rojo para
       // que el gestor sepa que NO tiene dictamen y debe re-analizarla.
       var esErrorOcr = ((g.nota_workflow||'').indexOf('ERROR_OCR') === 0);
-      var badgeOcr = esErrorOcr ? ' <span title="'+String(g.nota_workflow||'').replace(/"/g,'&quot;')+'" style="background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;padding:.1rem .4rem;font-size:.68rem;font-weight:800">⛔ ERROR_OCR</span>' : '';
+      var badgeOcr = esErrorOcr ? ' <span title="'+String(g.nota_workflow||'').replace(/"/g,'&quot;')+'" style="background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;padding:.1rem .4rem;font-size:.68rem;font-weight:800">⛔ PDF sin leer</span>' : '';
       return '<tr>'+
         '<td style="padding:.45rem .6rem">'+(g.factura||'—')+badgeOcr+'</td>'+
         '<td style="padding:.45rem .6rem">'+(g.eps||'—')+'</td>'+
@@ -9909,7 +10002,7 @@ async function verBorradoresAutoPilot(){
         '<h3 style="margin:0;font-size:1rem;color:#9a3412">📤 Bandeja de salida: borradores del piloto automático ('+(d.total||0)+')</h3>'+
         '<button onclick="document.getElementById(\'ap-borradores-overlay\').remove()" style="border:0;background:none;font-size:1.2rem;cursor:pointer">✕</button>'+
       '</div>'+
-      '<p style="font-size:.78rem;color:#64748b;margin:.2rem 0 .8rem">La máquina las dejó en <b>PENDIENTE_APROBACION_HUMANA</b>. Nada sale de aquí sin su clic; cada liberación queda a su nombre en la bitácora.</p>'+
+      '<p style="font-size:.78rem;color:#64748b;margin:.2rem 0 .8rem">El piloto automático las dejó <b>pendientes de que una persona las apruebe</b>. Nada sale de aquí sin su clic; cada liberación queda a su nombre en el registro.</p>'+
       ((d.total||0) === 0
         ? '<p style="font-size:.85rem;color:#334155">No hay borradores en espera.</p>'
         : '<table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="text-align:left;color:#64748b"><th style="padding:.45rem .6rem">Factura</th><th style="padding:.45rem .6rem">Entidad</th><th style="padding:.45rem .6rem">Glosa</th><th style="padding:.45rem .6rem;text-align:right">Valor</th><th></th></tr></thead><tbody>'+filas+'</tbody></table>')+
@@ -9919,7 +10012,7 @@ async function verBorradoresAutoPilot(){
 }
 
 async function liberarBorradorAutoPilot(glosaId){
-  if(!confirm('✓ Liberar borrador\n\nEsta glosa saldrá de la bandeja del piloto automático y quedará RESPONDIDA a su nombre (queda registrado en la bitácora).\n\n¿Confirma la liberación?')) return;
+  if(!confirm('✓ Liberar borrador\n\nEsta glosa saldrá de la bandeja del piloto automático y quedará RESPONDIDA a su nombre (queda anotado en el registro).\n\n¿Confirma la liberación?')) return;
   try{
     var r = await fetch('/autopilot/liberar/'+glosaId, {method:'POST', headers: authH()});
     var d = await r.json();
@@ -9932,25 +10025,57 @@ async function liberarBorradorAutoPilot(glosaId){
 // ─── Preparar el día (Ronda 37) — master action del coordinador ─────────
 // Un solo click que aplica texto fijo a RATIFICADAS/EXTEMPORÁNEAS, las marca
 // como RESPONDIDAS, y refresca la UI. Idempotente.
+// 12-11-2026 (prueba y error de «Analizar glosa»): primero el ENSAYO —el motor
+// dice a cuántas se lo haría, sin cambiar nada— y con esas cuentas se pide la
+// confirmación. Antes confirmaba a ciegas y en la copia cambió 333 glosas.
 async function prepararElDia(){
-  if(!confirm('⚡ Preparar el día\n\nEsto aplicará automáticamente:\n  1. Texto fijo a las RATIFICADAS/EXTEMPORÁNEAS pendientes\n  2. Las marcará como RESPONDIDAS para que salgan de la bandeja\n\nEs idempotente — puede ejecutarlo varias veces sin problema.\n\n¿Continuar?')) return;
+  var ens;
   try{
-    showLoading && showLoading();
+    showLoading && showLoading('Contando a cuáles se les pondría el texto fijo…');
+    var r0 = await fetch('/autopilot/preparar-dia?ensayo=true', {method:'POST', headers: authH()});
+    ens = await r0.json().catch(function(){ return {}; });
+    hideLoading && hideLoading();
+    if(!r0.ok || ens.error){
+      toast('No se pudo contar', ens.detail || ens.error || _respuestaSinExplicacion(r0.status), 'error');
+      return;
+    }
+  }catch(e){
+    hideLoading && hideLoading();
+    toast('Sin conexión', 'No se cambió nada: ' + (e.message || 'el motor no contestó'), 'error');
+    return;
+  }
+  var a0 = ens.aplicar_texto_fijo || {};
+  var porPoner = a0.aplicadas || 0, porMarcar = ens.marcadas_respondidas || 0, cerradas = a0.cerradas_que_no_se_tocan || 0;
+  if(!porPoner && !porMarcar){
+    toast('No hay nada que preparar',
+      'Ninguna glosa ratificada o extemporánea está esperando el texto fijo.'
+      + (cerradas ? ' Hay ' + fmtNum(cerradas) + ' ya cerradas o radicadas: no se tocan.' : ''), 'info');
+    return;
+  }
+  var msg = '⚡ Preparar el día\n\n'
+    + 'Se le pondría el texto fijo a ' + fmtNum(porPoner) + ' glosa(s): '
+    + fmtNum(a0.ratificadas || 0) + ' ratificada(s) y ' + fmtNum(a0.extemporaneas || 0) + ' extemporánea(s).\n'
+    + (porMarcar ? 'Se marcarían respondidas ' + fmtNum(porMarcar) + ' que ya lo tienen.\n' : '')
+    + (cerradas ? 'No se tocan ' + fmtNum(cerradas) + ' que ya están cerradas o radicadas.\n' : '')
+    + '\nCada cambio queda en el registro de actividad, a su nombre.\n\n¿Continuar?';
+  if(!confirm(msg)) return;
+  try{
+    showLoading && showLoading('Poniendo el texto fijo…');
     var r = await fetch('/autopilot/preparar-dia', {method:'POST', headers: authH()});
-    var d = await r.json();
+    var d = await r.json().catch(function(){ return {}; });
     hideLoading && hideLoading();
     if(!r.ok || d.error){
-      toast('Error', d.error || (_respuestaSinExplicacion(r.status)), 'error');
+      toast('Error', d.detail || d.error || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     var aplicar = d.aplicar_texto_fijo || {};
-    var detalle = '<b>⚡ Preparación del día completada</b><br><br>'
-      + '<b>Texto fijo aplicado</b>: ' + (aplicar.aplicadas||0) + ' glosa(s)<br>'
-      + '&nbsp;&nbsp;• RATIFICADAS detectadas: ' + (aplicar.ratificadas_detectadas||0) + '<br>'
-      + '&nbsp;&nbsp;• EXTEMPORÁNEAS detectadas: ' + (aplicar.extemporaneas_detectadas||0) + '<br>'
-      + '&nbsp;&nbsp;• Ya aplicadas previamente (skip): ' + (aplicar.skip_por_idempotencia||0) + '<br>'
-      + '<b>Marcadas como RESPONDIDAS</b>: ' + (d.marcadas_respondidas||0) + '<br><br>'
-      + '<i>' + (d.resumen_humano || '') + '</i>';
+    var detalle = '<b>⚡ Día preparado</b><br><br>'
+      + '<b>Texto fijo puesto</b>: ' + fmtNum(aplicar.aplicadas||0) + ' glosa(s)<br>'
+      + '&nbsp;&nbsp;• Ratificadas: ' + fmtNum(aplicar.ratificadas||0) + '<br>'
+      + '&nbsp;&nbsp;• Extemporáneas: ' + fmtNum(aplicar.extemporaneas||0) + '<br>'
+      + '<b>Marcadas respondidas</b> (ya lo tenían): ' + fmtNum(d.marcadas_respondidas||0) + '<br>'
+      + (aplicar.cerradas_que_no_se_tocan ? 'No se tocaron ' + fmtNum(aplicar.cerradas_que_no_se_tocan) + ' ya cerradas o radicadas.<br>' : '')
+      + '<br><i>Cada cambio quedó en el registro de actividad.</i>';
     // Banner verde con resultado
     var banner = document.createElement('div');
     banner.style.cssText = 'position:fixed;top:70px;right:20px;max-width:440px;background:#ecfdf5;border:2px solid #6ee7b7;border-radius:12px;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.2);z-index:3000;color:#065f46;font-size:13px;line-height:1.6;';
@@ -9968,10 +10093,10 @@ async function prepararElDia(){
     if(panelHist && panelHist.classList.contains('active') && typeof loadHist === 'function'){
       loadHist(window.histPage || 1);
     }
-    toast('✓ Día preparado', (d.marcadas_respondidas||0) + ' glosa(s) cerradas automáticamente', 'success');
+    toast('✓ Día preparado', fmtNum((aplicar.aplicadas||0) + (d.marcadas_respondidas||0)) + ' glosa(s) contestadas con el texto fijo', 'success');
   }catch(e){
     hideLoading && hideLoading();
-    toast('Error de red', e.message || 'fallo', 'error');
+    toast('Sin conexión', 'No se sabe si alcanzó a cambiar algo: vuelva a pulsar y mire la cuenta. ' + (e.message || ''), 'error');
   }
 }
 
@@ -10038,8 +10163,8 @@ document.addEventListener('keydown', function(e){
       e.preventDefault();
     }
   } else if(e.key === 'v' || e.key === 'V'){
-    // Vacaciones / Usuarios
-    sidebarTab(document.querySelector('.sn-item[data-tip="Usuarios"]'), 'usuarios');
+    // Vacaciones: desde el 12-11-2026 están en «Mi cuenta».
+    sidebarTab(document.querySelector('.sn-item[data-tip="Mi cuenta"]'), 'mi-cuenta');
     e.preventDefault();
   } else if(e.key === 'r' || e.key === 'R'){
     // Refrescar el panel activo
@@ -10500,7 +10625,9 @@ function tab(btn,id){
   if(id==='inteligencia') intelCargar();
   if(id==='gobierno-ia') gobCargar();
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
-  if(id==='usuarios'){ loadUsuarios(); cargarVacacionesPropias(); }
+  if(id==='usuarios'){ loadUsuarios(); }
+  // 12-11-2026: «Mi cuenta», lo que es de cada persona.
+  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); }
   if(id==='conciliacion'){ mesaListar(); if(window.CalendarioConciliacion) CalendarioConciliacion.mostrar(); }
   // 27-10-2026: la ficha del liquidador (datos clave, frecuentes, topes, fuentes).
   if(id==='consulta-normativa') liqFichaCargar();
@@ -10510,7 +10637,6 @@ function tab(btn,id){
   if(id==='mis-glosas'){ loadMisGlosas(); cargarPresetsMisGlosas(); }
   if(id==='gold') cargarPlantillasGold();
   if(id==='mi-desempeno') cargarMiDesempeno();
-  if(id==='usuarios') cargar2FAEstado();
   if(id==='papelera') cargarPapelera();
   if(id==='contratos'){
     ctrMetaInit(); shareCargar(false); cargarTarifas(); poblarSelectEpsContratos();
@@ -15545,6 +15671,21 @@ async function cargarVacacionesPropias(){
     var r = await fetch('/usuarios/yo', {headers:authH()});
     if(!r.ok) return;
     var u = await r.json();
+    // 12-11-2026: quien recibe se escoge de la lista de gestores activos (el
+    // motor ya no deja delegar en coordinación, administración ni consulta).
+    var lista = document.getElementById('vac-delega');
+    if(lista && lista.tagName === 'SELECT'){
+      var gestores = await _gestoresActivos();
+      var yo = String(u.email || '').toLowerCase();
+      lista.innerHTML = '<option value="">Nadie: se quedan a mi nombre</option>'
+        + gestores.filter(function(g){ return String(g.email || '').toLowerCase() !== yo; })
+            .map(function(g){ return '<option value="' + escHtml(String(g.email || '').toLowerCase()) + '">' + escHtml(g.nombre || g.email) + '</option>'; }).join('');
+      // Si lo guardado ya no es un gestor activo, se muestra para que se vea y se cambie.
+      var guardado = String(u.delega_a_email || '').toLowerCase();
+      if(guardado && !Array.prototype.some.call(lista.options, function(o){ return o.value === guardado; })){
+        lista.insertAdjacentHTML('beforeend', '<option value="' + escHtml(guardado) + '">' + escHtml(guardado) + ' (ya no es un gestor activo)</option>');
+      }
+    }
     var dInp = document.getElementById('vac-desde');
     var hInp = document.getElementById('vac-hasta');
     var delInp = document.getElementById('vac-delega');
@@ -15559,10 +15700,10 @@ async function cargarVacacionesPropias(){
         ';border-left:4px solid '+(activa ? '#f59e0b' : '#0369a1')+
         ';padding:.6rem .9rem;border-radius:6px">'+
           (activa
-            ? '<b style="color:#92400e">🏖️ Vacaciones activas ahora</b>'
-            : '<b style="color:#0c4a6e">📅 Vacaciones programadas</b>')+
-          '<div style="font-size:.78rem;margin-top:.25rem">'+desde+' → '+hasta+
-          (u.delega_a_email ? ' · delega a <code>'+escHtml(u.delega_a_email)+'</code>' : ' · sin delegado')+
+            ? '<b style="color:#92400e">🏖️ Está en vacaciones</b>'
+            : (hasta < hoy ? '<b style="color:var(--text3)">Ese periodo ya pasó: puede quitarlo</b>' : '<b style="color:#0c4a6e">📅 Vacaciones anotadas</b>'))+
+          '<div style="font-size:.78rem;margin-top:.25rem">Del '+fmtDia(desde)+' al '+fmtDia(hasta)+
+          (u.delega_a_email ? ' · sus glosas le llegan a <b>'+escHtml(u.delega_a_email)+'</b>' : ' · sin nadie que reciba sus glosas')+
           (u.vacaciones_motivo ? '<br><i>'+escHtml(u.vacaciones_motivo)+'</i>' : '')+
           '</div>'+
         '</div>';
@@ -15571,7 +15712,7 @@ async function cargarVacacionesPropias(){
       if(delInp) delInp.value = u.delega_a_email || '';
       if(motInp) motInp.value = u.vacaciones_motivo || '';
     } else {
-      box.innerHTML = '<div style="color:var(--text3);font-size:.8rem">Sin vacaciones configuradas. Su cuenta funciona normalmente.</div>';
+      box.innerHTML = '<div style="color:var(--text3);font-size:.8rem">No tiene vacaciones anotadas.</div>';
       if(dInp) dInp.value = '';
       if(hInp) hInp.value = '';
       if(delInp) delInp.value = '';
@@ -15586,11 +15727,11 @@ async function guardarVacaciones(){
   var delega = ((document.getElementById('vac-delega')||{}).value || '').trim();
   var motivo = ((document.getElementById('vac-motivo')||{}).value || '').trim();
   if(!desde || !hasta){
-    toast('Faltan fechas','Ingrese desde y hasta','warning');
+    toast('Faltan las fechas','Escoja desde cuándo y hasta cuándo.','warning');
     return;
   }
   if(desde >= hasta){
-    toast('Fechas invalidas','Desde debe ser anterior a hasta','warning');
+    toast('Revise las fechas','La fecha «Desde» tiene que ser anterior a la fecha «Hasta».','warning');
     return;
   }
   try{
@@ -15601,24 +15742,24 @@ async function guardarVacaciones(){
     });
     var d = {};
     try { d = await r.json(); } catch(_){}
-    if(!r.ok){ toast('Error', d.detail || _respuestaSinExplicacion(r.status), 'error'); return; }
-    toast('Guardado', 'Vacaciones configuradas', 'success');
+    if(!r.ok){ toast('No se guardó', (typeof d.detail === 'string' && d.detail) || _respuestaSinExplicacion(r.status), 'error'); return; }
+    toast('Guardado', delega ? 'Sus vacaciones quedaron anotadas. Sus glosas de esos días le llegan a ' + delega + '.' : 'Sus vacaciones quedaron anotadas.', 'success');
     cargarVacacionesPropias();
-  }catch(e){ toast('Error de red', String(e), 'error'); }
+  }catch(e){ toast('No se guardó', 'No hubo conexión con el motor.', 'error'); }
 }
 
 async function limpiarVacaciones(){
-  if(!confirm('¿Borrar el periodo de vacaciones? Su cuenta volverá a recibir asignaciones normalmente.')) return;
+  if(!confirm('¿Quitar el periodo de vacaciones? Las glosas que el motor le asigne volverán a llegarle a usted.')) return;
   try{
     var r = await fetch('/usuarios/yo/vacaciones', {
       method:'POST',
       headers:{'Content-Type':'application/json',...authH()},
       body: JSON.stringify({clear: true}),
     });
-    if(!r.ok){ toast('Error',_respuestaSinExplicacion(r.status),'error'); return; }
-    toast('Limpiado', 'Vacaciones borradas', 'success');
+    if(!r.ok){ toast('No se quitó',_respuestaSinExplicacion(r.status),'error'); return; }
+    toast('Listo', 'Ya no tiene vacaciones anotadas.', 'success');
     cargarVacacionesPropias();
-  }catch(e){ toast('Error de red', String(e), 'error'); }
+  }catch(e){ toast('No se quitó', 'No hubo conexión con el motor.', 'error'); }
 }
 
 async function cargar2FAEstado(){
@@ -15630,17 +15771,19 @@ async function cargar2FAEstado(){
     if(!r.ok) return;
     var d = await r.json();
     if(d.activo){
-      box.innerHTML = '<span style="color:var(--c-green);font-weight:600">✓ 2FA activo</span> : su cuenta está protegida con un código de 6 dígitos.';
-      acc.innerHTML = '<button class="btn btn-ghost btn-sm" onclick="desactivar2FA()">Desactivar 2FA</button>';
+      box.innerHTML = '<span style="color:var(--c-green);font-weight:600">✓ La doble clave está activa.</span> Al entrar, el motor le pide su clave y un código de 6 cifras de su celular.';
+      acc.innerHTML = '<button class="btn btn-ghost btn-sm" onclick="desactivar2FA()">Quitar la doble clave</button>';
     } else if(d.configurado){
-      box.innerHTML = '<span style="color:#b45309">⚠️ 2FA configurado pero no activo</span> — Completa la activación escaneando el QR.';
-      acc.innerHTML = '<button class="btn btn-primary btn-sm" onclick="mostrarQR2FA()">Mostrar QR y activar</button>';
+      box.innerHTML = '<span style="color:#b45309">⚠️ Empezó a activarla y no terminó.</span> Falta leer el cuadro con el celular y escribir el código.';
+      acc.innerHTML = '<button class="btn btn-primary btn-sm" onclick="mostrarQR2FA()">Mostrar el cuadro y terminar</button>';
     } else {
+      // 12-11-2026: decía «SUPER_ADMIN sin 2FA». El motor la recomienda para
+      // administración, pero no obliga a nadie: se dice así.
       var msg = d.obligatorio_rol
-        ? '<span style="color:#b91c1c;font-weight:600">⚠️ SUPER_ADMIN sin 2FA.</span> Por seguridad institucional se recomienda activarlo.'
-        : 'Active la verificación en dos pasos: protege su cuenta con un código adicional en cada ingreso.';
+        ? '<span style="color:#b91c1c;font-weight:600">⚠️ Su cuenta es de administración y no tiene doble clave.</span> Se recomienda activarla: con esta cuenta se crean y se cambian las demás.'
+        : 'Con la doble clave, para entrar hace falta su clave y, además, un código de 6 cifras que le da una aplicación en su celular. Así nadie entra solo con su clave.';
       box.innerHTML = msg;
-      acc.innerHTML = '<button class="btn btn-primary btn-sm" onclick="setup2FA()">Configurar 2FA</button>';
+      acc.innerHTML = '<button class="btn btn-primary btn-sm" onclick="setup2FA()">Activar la doble clave</button>';
     }
   }catch(e){ console.error('2FA estado:', e); }
 }
@@ -15649,7 +15792,7 @@ async function setup2FA(){
   try{
     var r = await fetch('/2fa/setup', {method:'POST', headers: authH()});
     var d = await r.json();
-    if(!r.ok){ toast('Error', d.detail||'No se pudo iniciar','error'); return; }
+    if(!r.ok){ toast('No se pudo empezar', d.detail||'El motor no pudo preparar la doble clave.','error'); return; }
     mostrarQR2FA();
   }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
 }
@@ -15667,12 +15810,12 @@ function mostrarQR2FA(){
   fetch('/2fa/qr', {headers: authH()})
     .then(r => r.ok ? r.blob() : Promise.reject())
     .then(blob => { img.src = URL.createObjectURL(blob); box.style.display='block'; document.getElementById('dos-fa-codigo').focus(); })
-    .catch(() => toast('Error','No se pudo cargar el QR','error'));
+    .catch(() => toast('No se pudo mostrar','El motor no entregó el cuadro para leer con el celular. Vuelva a intentarlo.','error'));
 }
 
 async function activar2FA(){
   var codigo = (document.getElementById('dos-fa-codigo').value||'').replace(/\s/g,'');
-  if(codigo.length !== 6){ toast('Código inválido','Debe ser de 6 dígitos','warning'); return; }
+  if(codigo.length !== 6){ toast('Revise el código','Son 6 cifras, las que muestra la aplicación de su celular.','warning'); return; }
   try{
     var r = await fetch('/2fa/activar', {
       method:'POST', headers:{...authH(),'Content-Type':'application/json'},
@@ -15680,15 +15823,15 @@ async function activar2FA(){
     });
     var d = await r.json();
     if(r.ok){
-      toast('2FA activado','Su cuenta está protegida ✓','success');
+      toast('Doble clave activada','Desde ahora el motor le pide el código del celular al entrar.','success');
       document.getElementById('dos-fa-qr-box').style.display='none';
       cargar2FAEstado();
-    } else { toast('Error', d.detail||'Código inválido','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    } else { toast('No se activó', d.detail||'Ese código no sirve. Escriba el que muestra el celular en este momento.','error'); }
+  }catch(e){ toast('No se activó','No hubo conexión con el motor.','error'); }
 }
 
 async function desactivar2FA(){
-  var codigo = prompt('Escriba su código actual de 6 dígitos para desactivar la verificación en dos pasos:');
+  var codigo = prompt('Para quitar la doble clave, escriba el código de 6 cifras que muestra su celular en este momento:');
   if(!codigo || codigo.length !== 6) return;
   try{
     var r = await fetch('/2fa/desactivar', {
@@ -15696,9 +15839,9 @@ async function desactivar2FA(){
       body: JSON.stringify({codigo: codigo})
     });
     var d = await r.json();
-    if(r.ok){ toast('2FA desactivado','—','success'); cargar2FAEstado(); }
-    else { toast('Error', d.detail||'Código inválido','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    if(r.ok){ toast('Doble clave quitada','Su cuenta vuelve a entrar solo con la clave.','success'); cargar2FAEstado(); }
+    else { toast('No se quitó', d.detail||'Ese código no sirve.','error'); }
+  }catch(e){ toast('No se quitó','No hubo conexión con el motor.','error'); }
 }
 
 async function cargarMiDesempeno(){
@@ -19126,7 +19269,7 @@ async function responderGlosa(id){
             + '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'
             + '<button class="btn-sm btn-primary" onclick="reanalizarConIA(' + g.id + ')" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="refinarDictamenPrevio(' + g.id + ')" title="Pídale a la IA que ajuste tono, agregue una norma, acorte, etc. — sin re-analizar todo">✨ Refinar</button>')
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()">Copiar texto</button>')
+            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>')
             + '</div>'
             + '</div>'
             + '<div id="dictamen-previo-body" style="background:' + bgBody + ';border:1px solid ' + borderBody + ';border-radius:8px;padding:1.1rem;font-size:.85rem;line-height:1.55;' + (pareceHtml ? '' : 'white-space:pre-wrap;') + 'max-height:60vh;overflow-y:auto;color:var(--text)">'
@@ -19406,12 +19549,8 @@ async function refinarDictamenPrevio(glosaId){
 function copiarDictamenActual(){
   var body = document.getElementById('dictamen-previo-body') || document.getElementById('res-dictamen-body');
   if(!body) return;
-  var txt = body.innerText || body.textContent || '';
-  navigator.clipboard.writeText(txt).then(function(){
-    if(typeof toast === 'function') toast('Copiado', 'Texto del dictamen copiado al portapapeles', 'success');
-  }).catch(function(){
-    alert('No se pudo copiar — usa Ctrl+C manual');
-  });
+  // 12-11-2026: solo el escrito, sin los avisos internos (copiarEscritoLimpio).
+  return copiarEscritoLimpio(body.innerHTML, null);
 }
 
 // ─── FORM ─────────────────────────────────────────────────────────────────
@@ -21076,18 +21215,22 @@ function paVencimientosHTML(d){
   var u = d.umbrales || {};
   var vencidas = c.VENCIDA || 0, criticas = c.CRITICA || 0, pronto = (c.ALTA || 0) + (c.PREVENTIVO || 0);
   var ver = ' · <button type="button" onclick="paVerVencimientos()">Ver</button>';
-  function n(k, uno, varios){ return '<b>' + k + '</b> ' + (k === 1 ? uno : varios); }
+  // Con punto de miles («3.600», no «3600»), como el saludo.
+  function n(k, uno, varios){ return '<b>' + (typeof fmtNum === 'function' ? fmtNum(k) : k) + '</b> ' + (k === 1 ? uno : varios); }
+  // 12-11-2026: es la cuenta de todo el hospital (la de la pantalla
+  // «Vencimientos», a la que lleva «Ver»), y lo dice: el saludo cuenta solo
+  // las de quien entra y las dos cifras parecían contradecirse.
   if(vencidas > 0){
-    return { clase:'pa-vence-rojo', html:'🔴 ' + n(vencidas, 'glosa con el plazo ya vencido', 'glosas con el plazo ya vencido')
+    return { clase:'pa-vence-rojo', html:'🔴 En el hospital: ' + n(vencidas, 'glosa con el plazo ya vencido', 'glosas con el plazo ya vencido')
       + (criticas > 0 ? ' · ' + n(criticas, 'vence', 'vencen') + ' en ' + (u.critica || 2) + ' días o menos' : '') + ver };
   }
   if(criticas > 0){
-    return { clase:'pa-vence-rojo', html:'⏰ ' + n(criticas, 'glosa vence', 'glosas vencen') + ' en ' + (u.critica || 2) + ' días o menos' + ver };
+    return { clase:'pa-vence-rojo', html:'⏰ En el hospital: ' + n(criticas, 'glosa vence', 'glosas vencen') + ' en ' + (u.critica || 2) + ' días o menos' + ver };
   }
   if(pronto > 0){
-    return { clase:'pa-vence-ambar', html:'⏰ ' + n(pronto, 'glosa vence', 'glosas vencen') + ' en los próximos ' + (u.preventivo || 10) + ' días' + ver };
+    return { clase:'pa-vence-ambar', html:'⏰ En el hospital: ' + n(pronto, 'glosa vence', 'glosas vencen') + ' en los próximos ' + (u.preventivo || 10) + ' días' + ver };
   }
-  return { clase:'pa-vence-bien', html:'✓ Ninguna glosa por vencer' };
+  return { clase:'pa-vence-bien', html:'✓ Ninguna glosa por vencer en el hospital' };
 }
 
 async function paVencimientos(){
@@ -21095,7 +21238,8 @@ async function paVencimientos(){
   if(!caja) return;
   var datos = null;
   try{
-    var r = await fetch('/alertas/vencimientos', {headers: authH()});
+    // `solo_cifras`: la línea pinta tres números; sin él bajaba la lista entera.
+    var r = await fetch('/alertas/vencimientos?solo_cifras=true', {headers: authH()});
     // Quien no puede ver el tablero de vencimientos (lector) no ve la línea.
     if(r.status === 401 || r.status === 403){ caja.hidden = true; return; }
     if(r.ok) datos = await r.json();
@@ -23799,7 +23943,20 @@ function renderUsoPantallas(d){
   caja.innerHTML = h;
 }
 
+// Las tres tarjetas que eran de «Configuración» (12-11-2026): nacen ocultas y
+// solo las ve administración, que es a quien el motor le contesta esas rutas.
+function diagMostrarLoDeAdministracion(){
+  var esAdmin = USER_ROL === 'SUPER_ADMIN';
+  var diagCard = document.getElementById('admin-diagnostico-card');
+  if(diagCard) diagCard.style.display = esAdmin ? 'block' : 'none';
+  var conteos = document.getElementById('admin-reset-card');
+  if(conteos) conteos.style.display = esAdmin ? 'block' : 'none';
+  var llave = document.getElementById('admin-token-card');
+  if(llave) llave.style.display = esAdmin ? 'block' : 'none';
+}
+
 async function cargarDiagnostico(){
+  diagMostrarLoDeAdministracion();
   var resumen = document.getElementById('diag-resumen');
   var secciones = document.getElementById('diag-secciones');
   if(!resumen || !secciones) return;
@@ -24824,7 +24981,7 @@ function renderResult(d){
     +   (_cuantosVer ? '<span class="res-veredicto-cuantos">'+_cuantosVer+'</span>' : '')
     +   '<span class="res-veredicto-acciones">'
     +     '<button class="btn btn-primary btn-pdf-radicable" onclick="imprimirDictamen()">🖨 Imprimir / PDF radicable</button>'
-    +     '<button class="btn btn-ghost" onclick="copiarDictamen(event)">Copiar texto</button>'
+    +     '<button class="btn btn-ghost" onclick="copiarDictamen(event)" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>'
     +     respondida
     +     '<button class="btn btn-ghost" onclick="nuevaGlosa()">Nueva glosa</button>'
     +   '</span>'
@@ -24848,7 +25005,9 @@ function renderResult(d){
     +'<button class="btn btn-ghost" onclick="validarPreRadicacion()">🛡️ Validar</button>'
     +'<button class="btn btn-ghost" onclick="toggleRefinarInline()">🧠 Refinar con IA</button>'
     +'<button class="btn btn-ghost" onclick="verHistorialVersiones()">📜 Versiones</button>'
-    +'<button class="btn btn-ghost" onclick="guardarComoPlantillaGoldInline()">⭐ Guardar como Gold</button>'
+    // 12-11-2026: las plantillas Gold las guarda coordinación (punto 11 de la
+    // prueba de «Analizar»): el gestor ya no ve el botón.
+    +((USER_ROL==='SUPER_ADMIN'||USER_ROL==='COORDINADOR') ? '<button class="btn btn-ghost" onclick="guardarComoPlantillaGoldInline()" title="La IA la usará como ejemplo para este código y esta entidad">⭐ Guardar como Gold</button>' : '')
     +'</div>'
     +'<div id="validar-result" class="validar-result" style="display:none"></div>'
     + panelRefinar;
@@ -25396,15 +25555,28 @@ function renderValidacion(d){
     normHtml;
 }
 
+// 12-11-2026: una sola función para los dos botones (el de «Herramientas» del
+// resultado y el del detalle de la glosa). El motor ya no anota como
+// «recuperado» lo que nadie ha recuperado, ni deja guardar dos veces la misma.
 async function guardarComoPlantillaGoldInline(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Primero analiza una glosa','warning'); return; }
-  if(!confirm('¿Guardar este argumento como plantilla GOLD? Se usará como ejemplo para mejorar futuras respuestas del mismo código/EPS.')) return;
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa', 'Primero analice o abra una glosa.', 'warning'); return; }
+  if(!confirm('¿Guardar este escrito como plantilla Gold?\n\nLa IA lo usará como ejemplo en las próximas respuestas de este código y esta entidad. Guárdelo solo si es un escrito que ganó o que usted daría por bueno.')) return;
   try{
     var r = await fetch('/plantillas-gold/desde-glosa/' + CURRENT_GLOSA_ID, {method:'POST', headers: authH()});
-    var d = await r.json();
-    if(r.ok){ toast('Guardada','Plantilla gold creada ⭐','success'); }
-    else { toast('Error', d.detail || 'No se pudo guardar','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.ok){
+      var plata = Number(d.valor_recuperado || 0) > 0
+        ? ' Lleva anotados ' + fmtCOP(Number(d.valor_recuperado)) + ' recuperados.'
+        : ' No lleva plata recuperada: esta glosa todavía no tiene anotado lo que levantó la entidad.';
+      toast('Guardada', 'Quedó como plantilla Gold.' + plata, 'success');
+    }else if(r.status === 409){
+      toast('Ya estaba guardada', d.detail || 'Esta glosa ya es una plantilla Gold.', 'warning');
+    }else if(r.status === 403){
+      toast('No se guardó', 'Las plantillas Gold las guarda coordinación.', 'warning');
+    }else{
+      toast('No se guardó', d.detail || 'El motor no pudo guardar la plantilla.', 'error');
+    }
+  }catch(e){ toast('No se guardó', 'No hubo conexión con el motor. Vuelva a intentarlo.', 'error'); }
 }
 
 function nuevaGlosa(){
@@ -26361,7 +26533,7 @@ async function abrirGestorSnippets(){
     modal.onclick = function(e){ if(e.target === modal) modal.remove(); };
     modal.innerHTML = '<div style="background:var(--bg-card);border-radius:12px;width:min(640px,100%);max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.3)">'+
       '<div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">'+
-        '<div><div style="font-weight:700;font-size:1rem">Snippets / Abreviaciones</div><div style="font-size:.72rem;color:var(--text3)">Escriba <code>/atajo</code> + Tab/Espacio en cualquier textarea para expandir</div></div>'+
+        '<div><div style="font-weight:700;font-size:1rem">Mis atajos de texto</div><div style="font-size:.72rem;color:var(--text3)">En cualquier caja de texto, escriba <code>/atajo</code> y la tecla Tab o Espacio: se cambia por la frase.</div></div>'+
         '<button class="btn btn-ghost" onclick="document.getElementById(\'snip-modal\').remove()" style="font-size:1.1rem;padding:0 .55rem">×</button>'+
       '</div>'+
       '<div id="snip-list" style="flex:1;overflow-y:auto;padding:1rem 1.25rem"></div>'+
@@ -26372,7 +26544,7 @@ async function abrirGestorSnippets(){
         '</div>'+
         '<textarea id="snip-content" placeholder="Texto que se expande al escribir el atajo..." rows="3" style="width:100%;font-size:.78rem;margin-bottom:.4rem"></textarea>'+
         '<div style="display:flex;gap:.4rem;justify-content:flex-end">'+
-          '<button class="btn btn-primary" onclick="_guardarSnippetNuevo()" style="font-size:.78rem">Crear snippet</button>'+
+          '<button class="btn btn-primary" onclick="_guardarSnippetNuevo()" style="font-size:.78rem">Guardar el atajo</button>'+
         '</div>'+
       '</div>'+
     '</div>';
@@ -26414,7 +26586,7 @@ async function _guardarSnippetNuevo(){
   var contenido = (document.getElementById('snip-content')||{}).value || '';
   var desc = (document.getElementById('snip-desc')||{}).value || '';
   if(!atajo.trim() || !contenido.trim()){
-    toast('Faltan datos','Atajo y contenido son requeridos','warning');
+    toast('Faltan datos','Escriba el atajo y la frase por la que se cambia.','warning');
     return;
   }
   try{
@@ -26424,17 +26596,17 @@ async function _guardarSnippetNuevo(){
     });
     var d = {};
     try{ d = await r.json(); }catch(_){}
-    if(!r.ok){ toast('Error', d.detail || 'Falló', 'error'); return; }
+    if(!r.ok){ toast('No se guardó', d.detail || 'El motor no pudo guardar el atajo.', 'error'); return; }
     document.getElementById('snip-atajo').value = '';
     document.getElementById('snip-content').value = '';
     document.getElementById('snip-desc').value = '';
-    toast('Snippet creado', d.atajo, 'success');
+    toast('Atajo guardado', d.atajo, 'success');
     await _renderListaSnippets();
   }catch(e){ toast('Error de red', String(e), 'error'); }
 }
 
 async function _borrarSnippet(id){
-  if(!confirm('¿Borrar este snippet?')) return;
+  if(!confirm('¿Borrar este atajo?')) return;
   try{
     var r = await fetch('/snippets/'+id, {method:'DELETE', headers:authH()});
     if(!r.ok){ toast('Error','No se pudo borrar','error'); return; }
@@ -26584,16 +26756,57 @@ if(document.readyState === 'loading'){
   setTimeout(_draftInit, 1000);
 }
 
+// ─── «COPIAR TEXTO» COPIA SOLO EL ESCRITO (12-11-2026) ──────────────────
+//
+// Prueba y error de «Analizar glosa», punto 2. Los tres botones de copiar se
+// llevaban al portapapeles todo lo que el dictamen muestra: detrás del escrito
+// iban «⛔ NO RADICAR TODAVÍA… este documento argumenta, pero no prueba»,
+// «⚠ ANTES DE RADICAR, LÉALO COMO EL AUDITOR DE LA ENTIDAD», con los flancos
+// por los que la entidad lo tumbaría, y la nota «Verificar antes de radicar».
+// Con ese botón el gestor pega la respuesta en el portal de la entidad.
+//
+// La limpieza la hace el servidor, con el mismo limpiador del PDF y del Excel
+// radicables: se le manda el dictamen que está pintado (lo que la persona está
+// leyendo) y devuelve el texto. Si el servidor no contesta no se copia nada:
+// copiar el texto sin limpiar es justo lo que se quiso quitar.
+async function copiarEscritoLimpio(dictamenHtml, btn){
+  var html = String(dictamenHtml || '');
+  if(!html.trim()){
+    toast('No hay texto para copiar', 'Esta glosa todavía no tiene un escrito.', 'warning');
+    return false;
+  }
+  var d = null;
+  try{
+    var r = await fetch('/analizar/escrito-para-copiar', {
+      method: 'POST',
+      headers: {...authH(), 'Content-Type': 'application/json'},
+      body: JSON.stringify({dictamen_html: html}),
+    });
+    if(r.ok) d = await r.json();
+  }catch(_){ d = null; }
+  if(!d || !String(d.texto || '').trim()){
+    toast('No se copió', 'El motor no pudo preparar el texto limpio. Vuelva a intentarlo; '
+      + 'si sigue igual, descargue el PDF radicable.', 'error');
+    return false;
+  }
+  try{
+    await navigator.clipboard.writeText(d.texto);
+  }catch(_){
+    toast('No se copió', 'Su navegador no dejó copiar. Vuelva a pulsar el botón o descargue el PDF radicable.', 'error');
+    return false;
+  }
+  var detalle = d.se_quitaron_avisos
+    ? 'Quedó copiado solo el escrito: los avisos internos no se copian.'
+    : 'El escrito quedó copiado.';
+  if(btn && typeof exitoBoton === 'function') exitoBoton(btn, '¡Copiado!');
+  toast('Copiado', detalle, 'success');
+  return true;
+}
+
 function copiarDictamen(event){
   if(!lastResult) return;
-  var tmp=document.createElement('div');tmp.innerHTML=lastResult.dictamen;
   var btn = event && event.target ? event.target : null;
-  navigator.clipboard.writeText(tmp.innerText).then(function(){
-    if(btn) exitoBoton(btn, '¡Copiado!');
-    else toast('Copiado','Texto copiado al portapapeles','success');
-  }).catch(function(){
-    toast('Error','No se pudo copiar','error');
-  });
+  return copiarEscritoLimpio(lastResult.dictamen, btn);
 }
 
 function _extraerArgumentoLimpio(dictamenHtml){
@@ -32909,6 +33122,10 @@ var AUDITOR_TABS_PERMITIDAS = {
   // cuando en realidad el permiso del servidor ya lo tenían: las rutas de
   // responder, cambiar estado y contestar en lote piden AUDITOR o superior.
   'glosas-adres': true,
+  // 12-11-2026 (PN-33) — «Mi cuenta» es de cada persona: el tema, los atajos,
+  // las vacaciones y la doble clave. Estaban dentro de «Usuarios», que el
+  // gestor no ve.
+  'mi-cuenta': true,
 };
 function aplicarRestriccionesRol(){
   if(USER_ROL !== 'AUDITOR') return;
@@ -33037,50 +33254,191 @@ function filtrarAccionesPorRol(){
   }
 }
 
-async function loadUsuarios(){
-  // Mostrar la zona peligrosa solo si es SUPER_ADMIN
-  var resetCard = document.getElementById('admin-reset-card');
-  if(resetCard) resetCard.style.display = (USER_ROL === 'SUPER_ADMIN') ? 'block' : 'none';
-  // Token de integración: solo SUPER_ADMIN
-  var tokCard = document.getElementById('admin-token-card');
-  if(tokCard) tokCard.style.display = (USER_ROL === 'SUPER_ADMIN') ? 'block' : 'none';
-  // Diagnóstico de calidad: solo SUPER_ADMIN
-  var diagCard = document.getElementById('admin-diagnostico-card');
-  if(diagCard) diagCard.style.display = (USER_ROL === 'SUPER_ADMIN') ? 'block' : 'none';
+// ─── LAS CUENTAS (12-11-2026, PN-33) ─────────────────────────────────────
+// Prueba y error de «Configuración»: la lista eran 106 renglones seguidos, sin
+// buscar; «Rol» pedía ESCRIBIR el rol en inglés y en mayúsculas; «Editar» no
+// abría si el nombre tenía comillas (el nombre iba pegado dentro del botón);
+// a coordinación le salían botones que el motor le negaba; y la «X» borraba la
+// cuenta sin decir cuántas glosas tenía. Ahora: buscador, inactivas aparte,
+// el rol se escoge de una lista con los nombres del menú, cada botón lleva solo
+// el número de la cuenta, cada rol ve lo que puede usar, y la «X» es
+// «Desactivar», que dice cuántas glosas tiene y a quién se le pasan.
+var CUENTAS = [];
+var NOMBRE_DEL_ROL = {AUDITOR: 'Gestor', COORDINADOR: 'Coordinación', SUPER_ADMIN: 'Administración', VIEWER: 'Consulta'};
 
+function nombreDelRol(rol){
+  return NOMBRE_DEL_ROL[String(rol || '').toUpperCase()] || String(rol || 'Gestor');
+}
+
+function _cuentaDe(id){
+  for(var k = 0; k < CUENTAS.length; k++){ if(Number(CUENTAS[k].id) === Number(id)) return CUENTAS[k]; }
+  return null;
+}
+
+// Puro. Las cuentas que se ven con lo escrito en el buscador y la casilla.
+function cuentasFiltradas(cuentas, texto, conInactivas){
+  var q = String(texto || '').trim().toLowerCase();
+  return (cuentas || []).filter(function(u){
+    if(!conInactivas && Number(u.activo) !== 1) return false;
+    if(!q) return true;
+    return (String(u.nombre || '') + ' ' + String(u.email || '') + ' ' + nombreDelRol(u.rol)).toLowerCase().indexOf(q) > -1;
+  });
+}
+
+// Puro. Los botones de una cuenta, según quién mira. Administración: todo.
+// Coordinación: activar y desactivar, menos las cuentas de administración
+// (es lo que el motor le deja). Nadie se desactiva a sí mismo.
+function cuentaBotones(u, miRol, miCorreo){
+  var admin = miRol === 'SUPER_ADMIN';
+  var esYo = String(u.email || '').toLowerCase() === String(miCorreo || '').toLowerCase();
+  var esDeAdmin = String(u.rol || '').toUpperCase() === 'SUPER_ADMIN';
+  var b = [];
+  if(admin){ b.push(['editar', 'Editar']); b.push(['rol', 'Rol']); b.push(['clave', 'Clave']); }
+  if(!esYo && (admin || !esDeAdmin)){
+    b.push(Number(u.activo) === 1 ? ['desactivar', 'Desactivar'] : ['activar', 'Activar']);
+  }
+  return b;
+}
+
+function cuentaFila(u, miRol, miCorreo){
+  var activa = Number(u.activo) === 1;
+  var botones = cuentaBotones(u, miRol, miCorreo).map(function(b){
+    var clase = b[0] === 'desactivar' ? 'btn-danger-sm' : 'btn-warn-sm';
+    return '<button type="button" class="' + clase + '" data-cuenta="' + Number(u.id) + '" data-que="' + b[0] + '">' + b[1] + '</button>';
+  }).join(' ');
+  // RustDesk: si la cuenta tiene el número anotado (lo ve coordinación y administración).
+  var remoto = '';
+  if(u.rustdesk_id){
+    remoto = '<button type="button" class="btn-sm" data-cuenta="' + Number(u.id) + '" data-que="remoto" title="'
+      + escHtml((u.rustdesk_etiqueta || 'Equipo') + ' · número ' + u.rustdesk_id)
+      + '" style="font-size:.7rem;background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">🖥️ Conectar</button> ';
+  }
+  return '<tr class="' + (activa ? '' : 'cu-fila-inactiva') + '">'
+    + '<td>' + escHtml(u.nombre || '—') + '</td>'
+    + '<td>' + escHtml(u.email || '—') + '</td>'
+    + '<td><span class="rol-badge ' + (ROL_COLORS[u.rol] || 'rol-viewer') + '">' + escHtml(nombreDelRol(u.rol)) + '</span></td>'
+    + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span></td>'
+    + '<td style="white-space:nowrap">' + remoto + (botones || '<span style="color:var(--text3);font-size:.75rem">—</span>') + '</td></tr>';
+}
+
+function cuentasPintar(){
+  var tbody = document.getElementById('usuarios-body');
+  if(!tbody) return;
+  var texto = (document.getElementById('cu-buscar') || {}).value || '';
+  var conInactivas = !!(document.getElementById('cu-inactivas') || {}).checked;
+  var inactivas = CUENTAS.filter(function(u){ return Number(u.activo) !== 1; }).length;
+  var casilla = document.getElementById('cu-inactivas-texto');
+  if(casilla) casilla.textContent = 'Ver también las inactivas (' + inactivas + ')';
+  var cuantas = document.getElementById('cu-cuantas');
+  if(cuantas) cuantas.textContent = '· ' + (CUENTAS.length - inactivas) + ' activas';
+  var ver = cuentasFiltradas(CUENTAS, texto, conInactivas);
+  if(!ver.length){
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:1.2rem">'
+      + (CUENTAS.length ? 'Ninguna cuenta coincide con lo que buscó.' : 'Todavía no hay cuentas.') + '</td></tr>';
+    return;
+  }
+  tbody.innerHTML = ver.map(function(u){ return cuentaFila(u, USER_ROL, window._miCorreo || ''); }).join('');
+}
+
+async function loadUsuarios(){
   var tbody=document.getElementById('usuarios-body');
-  tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text3)">Cargando…</td></tr>';
+  if(!tbody) return;
+  tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3)">Cargando…</td></tr>';
+  if(!tbody._conClics){
+    // Un solo oyente para todos los botones de la lista: el botón dice de qué
+    // cuenta es (su número) y qué se quiere hacer.
+    tbody._conClics = true;
+    tbody.addEventListener('click', function(ev){
+      var b = ev.target && ev.target.closest ? ev.target.closest('button[data-cuenta]') : null;
+      if(b) cuentaAccion(b.getAttribute('data-que'), Number(b.getAttribute('data-cuenta')));
+    });
+  }
   try{
+    if(!window._miCorreo){
+      try{
+        var yo = await fetch('/usuarios/yo', {headers:authH()});
+        if(yo.ok) window._miCorreo = ((await yo.json()).email || '').toLowerCase();
+      }catch(_){}
+    }
     var r=await fetch('/usuarios/',{headers:authH()});
-    if(!r.ok){tbody.innerHTML='<tr><td colspan="6" style="color:var(--c-red)">Error cargando usuarios</td></tr>';return;}
-    var data=await r.json();
-    if(!data.length){
-      tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text3)">No hay usuarios registrados</td></tr>';
+    if(!r.ok){
+      tbody.innerHTML='<tr><td colspan="5" style="color:var(--c-red)">'
+        + (r.status === 403 ? 'Esta lista es de coordinación y de administración.' : 'No se pudo traer la lista de cuentas. Pulse «Actualizar».') + '</td></tr>';
       return;
     }
-    var isAdmin = USER_ROL === 'SUPER_ADMIN';
-    tbody.innerHTML=data.map(function(u){
-      var rolBadge='<span class="rol-badge '+(ROL_COLORS[u.rol]||'rol-viewer')+'">'+(u.rol||'AUDITOR')+'</span>';
-      var activo=u.activo===1?'<span style="color:var(--c-green)">✓</span>':'<span style="color:var(--c-red)">✕</span>';
-      var btnEditar = isAdmin ? '<button class="btn-warn-sm" onclick="editarUsuario('+u.id+',\''+escJs(u.nombre)+'\',\''+escJs(u.email)+'\')">Editar</button> ' : '';
-      // RustDesk: si el usuario tiene rustdesk_id configurado, mostrar
-      // boton "🖥️ Conectar" (solo visible para SUPER_ADMIN/COORDINADOR
-      // — el endpoint backend valida permisos tambien)
-      var btnRustdesk = '';
-      if(u.rustdesk_id && (USER_ROL === 'SUPER_ADMIN' || USER_ROL === 'COORDINADOR')){
-        var label = u.rustdesk_etiqueta ? escHtml(u.rustdesk_etiqueta) : 'PC';
-        btnRustdesk = '<button class="btn-sm" onclick="conectarRustdesk('+u.id+')" title="'+label+' · ID '+escHtml(u.rustdesk_id)+'" style="font-size:.7rem;background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">🖥️ Conectar</button> ';
-      }
-      return '<tr><td>'+u.id+'</td><td>'+escHtml(u.nombre)+'</td><td>'+escHtml(u.email)+'</td><td>'+rolBadge+'</td><td>'+activo+'</td>'
-        +'<td style="white-space:nowrap">'
-        +btnRustdesk
-        +btnEditar
-        +'<button class="btn-warn-sm" onclick="cambiarRol('+u.id+',\''+escJs(u.rol||'AUDITOR')+'\')">Rol</button> '
-        +'<button class="btn-warn-sm" onclick="cambiarPass('+u.id+',\''+escJs(u.email)+'\')">Pass</button> '
-        +'<button class="btn-danger-sm" onclick="eliminarUsuario('+u.id+',\''+escJs(u.email)+'\')">X</button>'
-        +'</td></tr>';
-    }).join('');
-  }catch(e){tbody.innerHTML='<tr><td colspan="6" style="color:var(--c-red)">Error: '+e.message+'</td></tr>';}
+    CUENTAS = await r.json();
+    cuentasPintar();
+  }catch(e){
+    tbody.innerHTML='<tr><td colspan="5" style="color:var(--c-red)">No hubo conexión con el motor. Pulse «Actualizar».</td></tr>';
+  }
+}
+
+function cuentaAccion(que, id){
+  if(que === 'editar') return editarUsuario(id);
+  if(que === 'rol') return cambiarRol(id);
+  if(que === 'clave') return cambiarPass(id);
+  if(que === 'desactivar') return desactivarUsuario(id);
+  if(que === 'activar') return activarUsuario(id);
+  if(que === 'remoto') return conectarRustdesk(id);
+}
+
+// Un cuadro de diálogo sencillo: título, lo de adentro y dos botones. `alAceptar`
+// recibe la caja y devuelve un texto si algo no está bien (se muestra y no
+// cierra) o nada si salió bien.
+function cuentaDialogo(titulo, cuerpoHtml, textoBoton, alAceptar){
+  var viejo = document.getElementById('cu-dialogo');
+  if(viejo && viejo.parentNode) viejo.parentNode.removeChild(viejo);
+  var velo = document.createElement('div');
+  velo.id = 'cu-dialogo';
+  velo.className = 'cu-velo';
+  velo.setAttribute('role', 'dialog');
+  velo.setAttribute('aria-modal', 'true');
+  velo.setAttribute('aria-label', titulo);
+  velo.innerHTML = '<form class="cu-caja"><h3>' + escHtml(titulo) + '</h3>' + cuerpoHtml
+    + '<div class="cu-error" role="alert"></div>'
+    + '<div class="cu-botones"><button type="button" class="btn btn-ghost" data-cerrar="1">Cancelar</button>'
+    + '<button type="submit" class="btn btn-primary">' + escHtml(textoBoton) + '</button></div></form>';
+  var cerrar = function(){ if(velo.parentNode) velo.parentNode.removeChild(velo); document.removeEventListener('keydown', conEsc); };
+  var conEsc = function(ev){ if(ev.key === 'Escape') cerrar(); };
+  document.addEventListener('keydown', conEsc);
+  velo.addEventListener('click', function(ev){
+    if(ev.target === velo || (ev.target.getAttribute && ev.target.getAttribute('data-cerrar'))) cerrar();
+  });
+  var caja = velo.querySelector('form');
+  caja.addEventListener('submit', async function(ev){
+    ev.preventDefault();
+    var boton = caja.querySelector('button[type="submit"]');
+    var error = caja.querySelector('.cu-error');
+    boton.disabled = true; error.textContent = '';
+    var falla = null;
+    try{ falla = await alAceptar(caja); }catch(e){ falla = 'No hubo conexión con el motor. No se cambió nada.'; }
+    boton.disabled = false;
+    if(falla){ error.textContent = falla; return; }
+    cerrar();
+  });
+  document.body.appendChild(velo);
+  var primero = caja.querySelector('input,select');
+  if(primero) setTimeout(function(){ try{ primero.focus(); }catch(_){ } }, 40);
+  return velo;
+}
+
+// Lo que el motor contesta cuando no deja: su texto, o uno en claro.
+async function _cuentaPedir(url, opciones){
+  var r = await fetch(url, opciones);
+  var d = await r.json().catch(function(){ return {}; });
+  if(r.ok) return {ok: true, d: d};
+  var detalle = typeof d.detail === 'string' ? d.detail : '';
+  if(r.status === 403) detalle = 'Esto solo lo puede hacer administración.';
+  return {ok: false, d: d, falla: detalle || 'El motor no pudo hacer el cambio. No se cambió nada.'};
+}
+
+// Los gestores activos, para escoger a quién se le pasa algo.
+async function _gestoresActivos(){
+  try{
+    var r = await fetch('/usuarios/asignables', {headers: authH()});
+    if(!r.ok) return [];
+    return (await r.json()).filter(function(u){ return String(u.rol || '').toUpperCase() === 'AUDITOR'; });
+  }catch(_){ return []; }
 }
 
 // ─── RustDesk: acceso remoto a PCs de los gestores ─────────────────
@@ -33153,79 +33511,99 @@ async function configurarMiRustdesk(){
   }
 }
 
-async function cambiarRol(id,rolActual){
-  var nuevo=prompt('Rol actual: '+rolActual+'\nNuevo rol (SUPER_ADMIN/COORDINADOR/AUDITOR/VIEWER):');
-  if(!nuevo)return;
-  try{
-    var r=await fetch('/usuarios/'+id+'/rol',{method:'PATCH',headers:{...authH(),'Content-Type':'application/json'},body:JSON.stringify({rol:nuevo.toUpperCase()})});
-    var d=await r.json().catch(function(){return{};});
-    toast(r.ok?'Rol actualizado':'Error',d.message||d.detail||('El servidor respondió '+r.status),r.ok?'success':'error');
-    if(r.ok)loadUsuarios();
-  }catch(e){ toast('Sin conexión','El rol NO se cambió: '+e.message,'error'); }
+function cambiarRol(id){
+  var u = _cuentaDe(id);
+  if(!u) return;
+  var esYo = String(u.email || '').toLowerCase() === String(window._miCorreo || '').toLowerCase();
+  var opciones = ['AUDITOR', 'COORDINADOR', 'SUPER_ADMIN', 'VIEWER'].map(function(r){
+    return '<option value="' + r + '"' + (String(u.rol || 'AUDITOR').toUpperCase() === r ? ' selected' : '') + '>' + nombreDelRol(r) + '</option>';
+  }).join('');
+  cuentaDialogo('Cambiar el rol de ' + (u.nombre || u.email),
+    '<p>Hoy es <b>' + escHtml(nombreDelRol(u.rol)) + '</b>. El rol decide qué pantallas ve y qué puede hacer.</p>'
+    + (esYo ? '<p style="color:#b45309"><b>Es su propia cuenta.</b> Si se quita el rol de administración, deja de ver esta pantalla y no podrá devolvérselo usted mismo: lo tendrá que hacer otra persona de administración.</p>' : '')
+    + '<label for="cu-rol">Rol nuevo</label><select id="cu-rol">' + opciones + '</select>',
+    'Cambiar el rol',
+    async function(caja){
+      var nuevo = caja.querySelector('#cu-rol').value;
+      if(nuevo === String(u.rol || '').toUpperCase()) return 'Ese es el rol que ya tiene.';
+      var r = await _cuentaPedir('/usuarios/'+id+'/rol', {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify({rol: nuevo})});
+      if(!r.ok) return 'El rol NO se cambió. ' + String(r.falla || '').replace(' No se cambió nada.', '');
+      toast('Rol cambiado', (u.nombre || u.email) + ' ahora es ' + nombreDelRol(nuevo) + '.', 'success');
+      loadUsuarios();
+    });
 }
 
-async function editarUsuario(id, nombreActual, emailActual){
-  var nuevoNombre = prompt('Nombre del usuario:\n(debe coincidir con la columna GESTOR del Excel de recepción)', nombreActual);
-  if(nuevoNombre === null) return;
-  var nuevoEmail = prompt('Correo electrónico del usuario:', emailActual);
-  if(nuevoEmail === null) return;
-  nuevoNombre = nuevoNombre.trim();
-  nuevoEmail = nuevoEmail.trim().toLowerCase();
-  if(!nuevoNombre){ toast('Error','El nombre no puede estar vacío','error'); return; }
-  if(!nuevoEmail || nuevoEmail.indexOf('@') < 0){ toast('Error','Email inválido','error'); return; }
-  // Si nada cambió, no llamamos al endpoint
-  if(nuevoNombre === nombreActual && nuevoEmail === emailActual.toLowerCase()){
-    toast('Sin cambios','No se modificó ningún dato','success');
-    return;
-  }
-  var body = {};
-  if(nuevoNombre !== nombreActual) body.nombre = nuevoNombre;
-  if(nuevoEmail !== emailActual.toLowerCase()) body.email = nuevoEmail;
-  try{
-    var r = await fetch('/usuarios/' + id, {
-      method:'PATCH',
-      headers:{...authH(),'Content-Type':'application/json'},
-      body: JSON.stringify(body),
-    });
-    var d = await r.json();
-    if(r.ok){
-      toast('Usuario actualizado', 'Nombre y correo guardados correctamente', 'success');
+function editarUsuario(id){
+  var u = _cuentaDe(id);
+  if(!u) return;
+  cuentaDialogo('Editar la cuenta',
+    '<label for="cu-nombre">Nombre</label><input id="cu-nombre" type="text" maxlength="120"/>'
+    + '<p style="margin-top:.3rem;font-size:.74rem">Debe ir igual a como sale en la columna GESTOR del Excel de recepción: por ese nombre le llegan sus glosas.</p>'
+    + '<label for="cu-correo">Correo</label><input id="cu-correo" type="email" maxlength="200" autocomplete="off"/>'
+    + '<p style="margin-top:.3rem;font-size:.74rem">Si cambia el correo, las glosas que estén a nombre del correo de antes pasan al nuevo.</p>',
+    'Guardar',
+    async function(caja){
+      var nombre = caja.querySelector('#cu-nombre').value.trim();
+      var correo = caja.querySelector('#cu-correo').value.trim().toLowerCase();
+      if(!nombre) return 'Falta el nombre.';
+      if(!correo) return 'Falta el correo.';
+      var cuerpo = {};
+      if(nombre !== (u.nombre || '')) cuerpo.nombre = nombre;
+      if(correo !== String(u.email || '').toLowerCase()) cuerpo.email = correo;
+      if(!Object.keys(cuerpo).length) return 'No cambió nada.';
+      var r = await _cuentaPedir('/usuarios/'+id, {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify(cuerpo)});
+      if(!r.ok) return r.falla;
+      var movidas = Number(r.d.glosas_movidas || 0);
+      toast('Cuenta actualizada', movidas ? (movidas + (movidas === 1 ? ' glosa pasó' : ' glosas pasaron') + ' al correo nuevo.') : 'Los datos quedaron guardados.', 'success');
       loadUsuarios();
-    } else {
-      toast('Error', d.detail || 'No se pudo actualizar', 'error');
-    }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    });
+  // Los valores se ponen aparte, no dentro del HTML: un nombre con comillas no rompe nada.
+  var caja = document.getElementById('cu-dialogo');
+  if(caja){ caja.querySelector('#cu-nombre').value = u.nombre || ''; caja.querySelector('#cu-correo').value = u.email || ''; }
+}
+
+// La misma regla del motor (app/services/cuentas.py), para avisar antes de pedir.
+function loQueLeFaltaALaClave(clave){
+  clave = String(clave || '');
+  if(clave.length < 8) return 'La clave debe tener al menos 8 letras o números.';
+  if(!(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(clave) && /\d/.test(clave))) return 'La clave debe llevar al menos una letra y un número.';
+  return '';
 }
 
 async function crearUsuario(){
   var nombre=document.getElementById('u-nombre').value.trim();
   var email=document.getElementById('u-email').value.trim();
   var pass=document.getElementById('u-pass').value;
-  if(!nombre||!email||!pass){toast('Error','Complete todos los campos','error');return;}
-  if(pass.length<6){toast('Error','La contraseña debe tener mínimo 6 caracteres','error');return;}
+  var rol=(document.getElementById('u-rol')||{}).value || 'AUDITOR';
+  if(!nombre||!email||!pass){toast('Faltan datos','Escriba el nombre, el correo y la clave.','warning');return;}
+  var falta = loQueLeFaltaALaClave(pass);
+  if(falta){toast('Esa clave no sirve',falta,'warning');return;}
   try{
-    var r=await fetch('/usuarios/',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+TOKEN},body:JSON.stringify({nombre:nombre,email:email,password:pass})});
-    var d=await r.json();
-    if(r.ok){toast('Éxito',d.message||'Usuario creado','success');document.getElementById('u-nombre').value='';document.getElementById('u-email').value='';document.getElementById('u-pass').value='';loadUsuarios();}
-    else{toast('Error',d.detail||'Error creando usuario','error');}
-  }catch(e){toast('Error',e.message,'error');}
+    var r = await _cuentaPedir('/usuarios/', {method:'POST',headers:{...authH(),'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre,email:email,password:pass,rol:rol})});
+    if(!r.ok){toast('No se creó la cuenta', r.falla, 'error');return;}
+    toast('Cuenta creada', nombre + ' quedó como ' + nombreDelRol(rol) + '. Tendrá que cambiar la clave al entrar.', 'success');
+    document.getElementById('u-nombre').value='';document.getElementById('u-email').value='';document.getElementById('u-pass').value='';
+    loadUsuarios();
+  }catch(e){toast('No se creó la cuenta','No hubo conexión con el motor.','error');}
 }
 
 async function generarTokenIntegracion(){
   var email=(document.getElementById('tok-email').value||'').trim();
-  var dias=parseInt(document.getElementById('tok-dias').value)||365;
-  if(!email){toast('Falta email','Indique el email de la cuenta de servicio','warning');return;}
+  var dias=parseInt(document.getElementById('tok-dias').value)||0;
+  if(!email){toast('Falta el correo','Escriba el correo de la cuenta del programa.','warning');return;}
+  if(dias < 1){toast('Faltan los días','Los días que vale la llave van de 1 a 730.','warning');return;}
+  if(!confirm('Va a generar una llave que entra al motor como ' + email + ', sin clave, durante ' + dias + ' días.\n\nQueda anotado en el registro de actividad que usted la generó. ¿Continuar?')) return;
   try{
     var fd=new FormData();
     fd.append('email',email);
     fd.append('dias',dias);
     var r=await fetch('/auth/token-integracion',{method:'POST',headers:{'Authorization':'Bearer '+TOKEN},body:fd});
-    var d=await r.json();
-    if(!r.ok){toast('Error',d.detail||'No se pudo generar el token','error');return;}
+    var d=await r.json().catch(function(){ return {}; });
+    if(!r.ok){toast('No se generó la llave',(typeof d.detail === 'string' && d.detail)||'El motor no pudo generarla.','error');return;}
     document.getElementById('tok-valor').value=d.access_token;
     document.getElementById('tok-resultado').style.display='block';
-    toast('Token generado','Válido '+d.expira_en_dias+' días · rol '+d.rol+'. Cópialo ahora.','success');
-  }catch(e){toast('Error',e.message,'error');}
+    toast('Llave generada','Vale ' + d.expira_en_dias + ' días. ' + (d.aviso ? d.aviso + ' ' : '') + 'Cópiela ahora: no se vuelve a mostrar.', d.aviso ? 'warning' : 'success');
+  }catch(e){toast('No se generó la llave','No hubo conexión con el motor.','error');}
 }
 
 function copiarTokenIntegracion(){
@@ -33233,31 +33611,82 @@ function copiarTokenIntegracion(){
   ta.select();
   try{
     navigator.clipboard.writeText(ta.value);
-    toast('Copiado','Token en el portapapeles. Péguelo en MOTOR_TOKEN del jump-box.','success');
+    toast('Copiada','La llave quedó copiada. Péguela en el programa que sube los soportes.','success');
   }catch(e){
     document.execCommand('copy');
-    toast('Copiado','Token en el portapapeles','success');
+    toast('Copiada','La llave quedó copiada.','success');
   }
 }
 
-async function cambiarPass(id,email){
-  var np=prompt('Nueva contraseña para '+email+':');
-  if(!np||np.length<6){toast('Error','Mínimo 6 caracteres','error');return;}
-  try{
-    var r=await fetch('/usuarios/'+id+'/password',{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer '+TOKEN},body:JSON.stringify({nueva_password:np})});
-    if(r.ok){toast('Éxito','Contraseña actualizada','success');}
-    else{var d=await r.json();toast('Error',d.detail||'Error','error');}
-  }catch(e){toast('Error',e.message,'error');}
+function cambiarPass(id){
+  var u = _cuentaDe(id);
+  if(!u) return;
+  cuentaDialogo('Poner una clave nueva',
+    '<p>Para <b>' + escHtml(u.nombre || u.email) + '</b>. Es solo para que pueda entrar: el motor le pedirá cambiarla por una propia apenas entre.</p>'
+    + '<label for="cu-clave">Clave nueva (mínimo 8, con una letra y un número)</label><input id="cu-clave" type="password" autocomplete="new-password"/>',
+    'Poner la clave',
+    async function(caja){
+      var clave = caja.querySelector('#cu-clave').value;
+      var falta = loQueLeFaltaALaClave(clave);
+      if(falta) return falta;
+      var r = await _cuentaPedir('/usuarios/'+id+'/password', {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify({nueva_password: clave})});
+      if(!r.ok) return r.falla;
+      toast('Clave cambiada', (u.nombre || u.email) + ' tendrá que poner una propia al entrar.', 'success');
+    });
 }
 
-async function eliminarUsuario(id,email){
-  if(!confirm('¿Eliminar usuario '+email+'?'))return;
+// «Desactivar» es lo que antes hacía la «X», sin borrar: la cuenta no puede
+// entrar, y sus glosas siguen teniendo dueño. Primero dice cuántas tiene.
+async function desactivarUsuario(id){
+  var u = _cuentaDe(id);
+  if(!u) return;
+  var g = null, gestores = [];
   try{
-    var r=await fetch('/usuarios/'+id,{method:'DELETE',headers:authH()});
-    if(r.ok){toast('Éxito','Usuario eliminado','success');loadUsuarios();}
-    else{var d=await r.json();toast('Error',d.detail||'Error','error');}
-  }catch(e){toast('Error',e.message,'error');}
+    var r0 = await fetch('/usuarios/'+id+'/glosas', {headers: authH()});
+    if(r0.ok) g = await r0.json();
+  }catch(_){}
+  if(!g){ toast('No se pudo consultar', 'El motor no dijo cuántas glosas tiene esa cuenta. No se cambió nada.', 'error'); return; }
+  if(g.sin_contestar > 0) gestores = (await _gestoresActivos()).filter(function(x){ return Number(x.id) !== Number(id); });
+  var cuerpo = '<p><b>' + escHtml(u.nombre || u.email) + '</b> ya no podrá entrar al motor. La cuenta no se borra: lo que hizo sigue a su nombre.</p>';
+  if(g.total === 0){
+    cuerpo += '<p>No tiene glosas a su nombre.</p>';
+  }else{
+    cuerpo += '<p>Tiene <b>' + fmtNum(g.total) + '</b> ' + (g.total === 1 ? 'glosa' : 'glosas') + ' a su nombre, y <b>'
+      + fmtNum(g.sin_contestar) + '</b> sin contestar' + (g.sin_contestar ? ' (' + fmtCOP(g.valor_sin_contestar) + ')' : '') + '.</p>';
+  }
+  if(g.sin_contestar > 0){
+    cuerpo += '<label for="cu-pasar">¿A quién le pasan las que faltan por contestar?</label><select id="cu-pasar">'
+      + '<option value="">A nadie: se quedan a su nombre</option>'
+      + gestores.map(function(x){ return '<option value="' + escHtml(x.email) + '">' + escHtml(x.nombre || x.email) + '</option>'; }).join('')
+      + '</select><p style="margin-top:.3rem;font-size:.74rem">Las que ya contestó se quedan a su nombre.</p>';
+  }
+  cuentaDialogo('Desactivar la cuenta', cuerpo, 'Desactivar', async function(caja){
+    var sel = caja.querySelector('#cu-pasar');
+    var cuerpoPedido = {activo: false};
+    if(sel && sel.value) cuerpoPedido.pasar_a = sel.value;
+    var r = await _cuentaPedir('/usuarios/'+id+'/activar', {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify(cuerpoPedido)});
+    if(!r.ok) return r.falla;
+    var detalle = r.d.pasadas ? (fmtNum(r.d.pasadas) + (r.d.pasadas === 1 ? ' glosa pasó' : ' glosas pasaron') + ' a ' + r.d.pasadas_a + '.')
+      : (r.d.le_quedan_sin_contestar ? ('Le quedan ' + fmtNum(r.d.le_quedan_sin_contestar) + ' sin contestar a su nombre: páselas desde el Mando ejecutivo.') : 'No quedó ninguna glosa sin contestar a su nombre.');
+    toast('Cuenta desactivada', detalle, r.d.le_quedan_sin_contestar ? 'warning' : 'success');
+    loadUsuarios();
+  });
 }
+
+async function activarUsuario(id){
+  var u = _cuentaDe(id);
+  if(!u) return;
+  if(!confirm('¿Activar otra vez la cuenta de ' + (u.nombre || u.email) + '? Podrá volver a entrar con su clave.')) return;
+  try{
+    var r = await _cuentaPedir('/usuarios/'+id+'/activar', {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify({activo: true})});
+    if(!r.ok){ toast('No se activó', r.falla, 'error'); return; }
+    toast('Cuenta activada', (u.nombre || u.email) + ' puede volver a entrar.', 'success');
+    loadUsuarios();
+  }catch(e){ toast('No se activó', 'No hubo conexión con el motor.', 'error'); }
+}
+
+// La «X» de antes. Ya no borra: desactiva (el motor tampoco borra desde el 12-11-2026).
+function eliminarUsuario(id){ return desactivarUsuario(id); }
 
 // ─── MODAL DICTAMEN ──────────────────────────────────────────────────────
 var CURRENT_GLOSA_ID = null;
@@ -33312,12 +33741,8 @@ function imprimirDictamenModal(){
 function copiarDictamenModal(){
   var body = document.getElementById('modal-body');
   if(!body) return;
-  try{
-    navigator.clipboard.writeText(body.innerText || body.textContent || '');
-    toast('Copiado','El dictamen quedó copiado','success');
-  }catch(_){
-    toast('Error','Su navegador no dejó copiar','warning');
-  }
+  // 12-11-2026: solo el escrito, sin los avisos internos (copiarEscritoLimpio).
+  return copiarEscritoLimpio(body.innerHTML, null);
 }
 
 function toggleRefinarPanel(){
@@ -33506,7 +33931,7 @@ async function cargarPlantillasGold(){
     if(!r.ok){ grid.innerHTML = '<div style="grid-column:1/-1;color:#ef4444;text-align:center;padding:2rem">Error ' + r.status + '</div>'; return; }
     var data = await r.json();
     if(!data.length){
-      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--text3);padding:3rem 1rem">Aún no hay plantillas gold.<br/><span style="font-size:.75rem">Cuando una glosa gane, pulsa el botón <b>⭐ Gold</b> en el modal del dictamen para guardar su argumento como plantilla reutilizable.</span></div>';
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--text3);padding:3rem 1rem">Todavía no hay plantillas Gold.<br/><span style="font-size:.75rem">Cuando una glosa gane, coordinación puede guardar su escrito como ejemplo con el botón <b>⭐ Gold</b> del detalle de la glosa.</span></div>';
       return;
     }
     grid.innerHTML = data.map(function(p){
@@ -33557,18 +33982,8 @@ async function eliminarGold(id){
   }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
 }
 
-async function guardarComoPlantillaGold(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
-  if(!confirm('¿Guardar el argumento de esta glosa como plantilla GOLD? Se usará como ejemplo para mejorar futuras respuestas del mismo código/EPS.')) return;
-  try{
-    var r = await fetch('/plantillas-gold/desde-glosa/' + CURRENT_GLOSA_ID, {
-      method: 'POST',
-      headers: authH()
-    });
-    var d = await r.json();
-    if(r.ok){ toast('Guardada','Plantilla gold creada ⭐','success'); }
-    else { toast('Error', d.detail || 'No se pudo guardar','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+function guardarComoPlantillaGold(){
+  return guardarComoPlantillaGoldInline();
 }
 
 async function aplicarRefinar(){
@@ -36177,19 +36592,19 @@ async function cargarEstadisticasAdmin(){
     var r = await fetch('/admin/estadisticas', {headers: authH()});
     if(!r.ok){
       var e = await r.json().catch(function(){return{}});
-      toast('Error', e.detail || 'No se pudieron cargar los conteos', 'error');
+      toast('No se pudo contar', e.detail || 'El motor no entregó los conteos.', 'error');
       return;
     }
     var d = await r.json();
     var box = document.getElementById('admin-stats');
     box.style.display = 'block';
     box.innerHTML =
-      '<b>Estado actual:</b><br>' +
-      'Usuarios: ' + d.usuarios + ' · ' +
-      'Historial (glosas): ' + d.historial + ' · ' +
-      'Conciliaciones: ' + d.conciliaciones + ' · ' +
-      'Audit log: ' + d.audit_log;
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+      '<b>Hoy hay guardado:</b><br>' +
+      'Cuentas: ' + fmtNum(d.usuarios) + ' · ' +
+      'Glosas: ' + fmtNum(d.historial) + ' · ' +
+      'Conciliaciones: ' + fmtNum(d.conciliaciones) + ' · ' +
+      'Renglones del registro de actividad: ' + fmtNum(d.audit_log);
+  }catch(e){ toast('No se pudo contar','No hubo conexión con el motor.','error'); }
 }
 
 // ─── SPOTLIGHT SEARCH (Cmd+K / Ctrl+K) ─────────────────────────────────────
@@ -36375,6 +36790,7 @@ function _spotComandos(query){
     'adres':'glosas-adres','glosas adres':'glosas-adres','paquete':'glosas-adres',
     'auditoria':'audit','auditoría':'audit','audit log':'audit',
     'usuarios':'usuarios','equipo':'usuarios',
+    'mi cuenta':'mi-cuenta','vacaciones':'mi-cuenta','doble clave':'mi-cuenta','atajos':'mi-cuenta',
     'contratos':'contratos',
     'tarifas':'tarifas',
     'gold':'gold','plantillas':'gold',
@@ -36923,107 +37339,11 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 
 
-async function enviarAlertasVencimiento(){
-  if(!confirm('Se enviará un correo con las glosas críticas (rojas y vencidas) a TODOS los gestores configurados en ALERTAS_EMAIL.\n\n¿Continuar?')) return;
-  showLoading('Enviando alertas por correo…');
-  try{
-    var r = await fetch('/admin/enviar-alertas-vencimiento', {
-      method: 'POST', headers: {...authH(), 'Content-Type': 'application/json'}
-    });
-    var d = await r.json();
-    hideLoading();
-    if(r.ok){
-      if(d.glosas_alertadas === 0){
-        toast('Sin glosas críticas','No hay glosas en ROJO ni vencidas actualmente.','success');
-      } else {
-        toast('Alertas enviadas',
-          (d.correos_enviados||0) + ' correos · ' +
-          (d.rojas||0) + ' rojas · ' +
-          (d.vencidas||0) + ' vencidas',
-          'success');
-      }
-    } else {
-      toast('Error', d.detail || 'No se pudo enviar', 'error');
-    }
-  }catch(e){ hideLoading(); toast('Error','Conexión: '+e.message,'error'); }
-}
-
-async function backfillHistorial(){
-  if(!confirm('Va a recorrer TODAS las glosas existentes y completar los campos vacíos (CUPS, servicio, concepto, código respuesta).\n\nNo borra ni modifica valores monetarios ni dictámenes existentes.\n\n¿Continuar?')) return;
-  showLoading('Rellenando datos antiguos…');
-  try{
-    var r = await fetch('/admin/backfill-historial', {
-      method: 'POST',
-      headers: {...authH(), 'Content-Type': 'application/json'},
-    });
-    var d = await r.json();
-    hideLoading();
-    if(r.ok){
-      toast('Backfill completado',
-        'Glosas actualizadas: ' + (d.glosas_actualizadas||0) +
-        ' de ' + (d.glosas_con_campos_nulos||0) + ' con campos nulos',
-        'success');
-      if(typeof loadHist === 'function') loadHist(1);
-      cargarEstadisticasAdmin();
-    } else {
-      toast('Error', d.detail || 'No se pudo completar el backfill', 'error');
-    }
-  }catch(e){
-    hideLoading();
-    toast('Error','Conexión: '+e.message,'error');
-  }
-}
-
-async function resetDatos(){
-  var msg1 = 'Vas a BORRAR:\n' +
-             '  · Historial (todas las glosas)\n' +
-             '  · Conciliaciones\n' +
-             '  · Tablero y alertas quedarán vacíos\n\n' +
-             'Se conservarán: usuarios, contratos y plantillas.\n\n' +
-             'Esta acción NO se puede deshacer.\n\n' +
-             '¿Continuar?';
-  if(!confirm(msg1)) return;
-
-  var phrase = prompt('Para confirmar, escribe exactamente:\n\nCONFIRMAR-BORRADO-TOTAL');
-  if(phrase !== 'CONFIRMAR-BORRADO-TOTAL'){
-    toast('Cancelado', 'La frase de confirmación no coincide. Operación abortada.', 'error');
-    return;
-  }
-
-  showLoading('Borrando datos…');
-  try{
-    var r = await fetch('/admin/reset-datos', {
-      method: 'POST',
-      headers: {...authH(), 'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        confirmar: 'CONFIRMAR-BORRADO-TOTAL',
-        borrar_historial: true,
-        borrar_conciliaciones: true,
-        borrar_audit_log: false,
-      }),
-    });
-    var d = await r.json();
-    hideLoading();
-    if(r.ok){
-      var b = d.registros_borrados || {};
-      toast('Datos borrados',
-        'Historial: ' + (b.historial||0) + ' · Conciliaciones: ' + (b.conciliaciones||0),
-        'success');
-      // Refrescar todo lo que depende de estos datos
-      if(typeof loadDash === 'function') loadDash();
-      if(typeof loadHist === 'function') loadHist(1);
-      if(typeof loadAlertCount === 'function') loadAlertCount();
-      if(typeof loadMisGlosas === 'function') loadMisGlosas();
-      if(typeof mesaListar === 'function') mesaListar();
-      cargarEstadisticasAdmin();
-    } else {
-      toast('Error', d.detail || 'No se pudo completar el borrado', 'error');
-    }
-  }catch(e){
-    hideLoading();
-    toast('Error','Conexión: '+e.message,'error');
-  }
-}
+// 12-11-2026 (PN-33): aquí estaban «Enviar alertas vencimiento», «Rellenar
+// datos antiguos» y «Borrar todo», los tres botones de la «Zona peligrosa» de
+// Configuración. Se quitaron de la pantalla y sus rutas quedaron apagadas
+// (app/api/routers/admin.py dice por qué cada una). Los avisos de plazo están
+// en la pantalla Vencimientos.
 
 // ═══════════════════════════════════════════════════════════════
 //  PANEL ANALIZAR · PREMIUM REDESIGN (mayo 2026)
@@ -37111,7 +37431,11 @@ function paRenderPreview(d){
   const detec = document.getElementById('pa-prev-detec');
   const filas = [];
   // 19-10-2026: la entidad ya no va aquí; está en la pastilla de la caja.
-  filas.push(paPrevRow('Código de glosa', d.codigo || '', !d.codigo));
+  // 12-11-2026: con varias causales se muestran todas, no solo la primera.
+  var _losCodigos = (d.codigos && d.codigos.length > 1) ? d.codigos : null;
+  filas.push(_losCodigos
+    ? paPrevRow('Códigos de glosa (' + _losCodigos.length + ')', _losCodigos.join(', '), false)
+    : paPrevRow('Código de glosa', d.codigo || '', !d.codigo));
   if(d.concepto){
     filas.push(paPrevRow('Concepto', (d.concepto.length > 80 ? d.concepto.slice(0,80)+'…' : d.concepto), false));
   }
@@ -37189,57 +37513,74 @@ function paPrevRow(label, value, empty){
 }
 
 // ─── PEGAR CORREO DE EPS ─────────────────────────────────────────
+// 12-11-2026 (prueba y error de «Analizar», punto 9). Esta opción dejaba el
+// texto peor que pegarlo en la caja: cambiaba el correo por un renglón armado
+// («ta0201 - se glosa valor de…»), en minúsculas y sin el valor, y la ventana
+// decía «La IA va a extraer…» sin usar IA. Ahora el correo queda COMPLETO en
+// la caja, tal como llegó, y de él se sacan solo la entidad, la factura y el
+// radicado. Si el correo ya está pegado en la caja, se lee de ahí.
 async function paPegarCorreoEPS(){
-  const texto = prompt('Pegue aquí el correo completo de la EPS (o el texto crudo de la glosa). La IA va a extraer EPS, código, valor, factura, radicado y motivo:');
-  if(!texto || texto.trim().length < 10) return;
+  const caja = document.getElementById('f-glosa');
+  let texto = caja ? String(caja.value || '') : '';
+  const yaEstabaEnLaCaja = texto.trim().length >= 20;
+  if(!yaEstabaEnLaCaja){
+    texto = prompt('Pegue aquí el correo completo de la entidad.\n\n'
+      + 'El motor saca la entidad, la factura y el radicado, y deja el correo completo '
+      + 'en la caja para analizarlo. No usa IA.') || '';
+    if(texto.trim().length < 20){
+      if(texto.trim()) toast('Texto muy corto', 'Pegue el correo completo de la entidad.', 'warning');
+      return;
+    }
+  }
+  let d = null;
   try{
     const r = await fetch('/analizar/extraer-correo', {
       method:'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
       body: JSON.stringify({texto_correo: texto}),
     });
-    if(!r.ok){
-      toast('Error', 'No se pudo procesar el correo', 'error');
-      return;
-    }
-    const d = await r.json();
-    if(!d.detectado){
-      toast('Aviso', 'El correo no tiene patrones reconocibles. Llénelo a mano.', 'warning');
-      return;
-    }
+    if(r.ok) d = await r.json();
+  }catch(_){ d = null; }
+  if(!yaEstabaEnLaCaja && caja){
     // El correo es otra glosa pegada: no hereda las fechas, el valor, los PDF
     // ni la glosa abierta de la anterior (19-10, la revisión en contra).
-    if(window._glosa_id_actual || (d.texto_glosa_sugerido && paEsOtraGlosa(_paVal('f-glosa'), d.texto_glosa_sugerido, 'insertFromPaste'))){
+    if(window._glosa_id_actual || paEsOtraGlosa(_paVal('f-glosa'), texto, 'insertFromPaste')){
       paOlvidarLaGlosaAnterior();
     }
-    // Autocompletar form
-    if(d.eps){
-      const epsSel = document.getElementById('eps-sel');
-      if(epsSel){
-        const opt = Array.from(epsSel.options).find(o => o.value.toUpperCase() === d.eps.toUpperCase());
-        if(opt) epsSel.value = opt.value;
+    caja.value = texto;
+  }
+  const sacado = [];
+  if(d && d.eps){
+    const epsSel = document.getElementById('eps-sel');
+    if(epsSel){
+      const opt = Array.from(epsSel.options).find(o => o.value.toUpperCase() === d.eps.toUpperCase());
+      if(opt){
+        epsSel.value = opt.value;
+        // 19-10-2026: los campos ya no están a la vista; lo leído sale en las pastillas.
+        epsSel.removeAttribute('data-reconocida');
+        sacado.push('la entidad (' + opt.value + ')');
       }
     }
-    if(d.numero_factura){
-      const fF = document.getElementById('f-factura'); if(fF) fF.value = d.numero_factura;
-    }
-    if(d.numero_radicado){
-      const fR = document.getElementById('f-radicado'); if(fR) fR.value = d.numero_radicado;
-    }
-    if(d.texto_glosa_sugerido){
-      const fG = document.getElementById('f-glosa');
-      if(fG){
-        fG.value = d.texto_glosa_sugerido;
-        paPreviewLive();
-      }
-    }
-    // 19-10-2026: los campos ya no están a la vista; lo leído sale en las pastillas.
-    if(d.eps){ const epsSel2 = document.getElementById('eps-sel'); if(epsSel2) epsSel2.removeAttribute('data-reconocida'); }
-    if(d.numero_factura && typeof buscarConceptosFactura === 'function') buscarConceptosFactura(d.numero_factura);
-    if(typeof paPintarPastillas === 'function') paPintarPastillas();
-    toast('OK', 'Campos extraídos del correo. Verifique antes de analizar.', 'success');
-  }catch(e){
-    toast('Error', 'Error: ' + e.message, 'error');
+  }
+  if(d && d.numero_factura){
+    const fF = document.getElementById('f-factura');
+    if(fF){ fF.value = d.numero_factura; sacado.push('la factura (' + d.numero_factura + ')'); }
+  }
+  if(d && d.numero_radicado){
+    const fR = document.getElementById('f-radicado');
+    if(fR){ fR.value = d.numero_radicado; sacado.push('el radicado (' + d.numero_radicado + ')'); }
+  }
+  if(typeof paPreviewLive === 'function') paPreviewLive();
+  if(d && d.numero_factura && typeof buscarConceptosFactura === 'function') buscarConceptosFactura(d.numero_factura);
+  if(typeof paPintarPastillas === 'function') paPintarPastillas();
+  const dondeQuedo = yaEstabaEnLaCaja ? 'El texto de la caja no se cambió.' : 'El correo completo quedó en la caja.';
+  if(!d){
+    toast('No se pudo leer el correo', 'El motor no contestó. ' + dondeQuedo + ' Complete la entidad y la factura a mano.', 'error');
+  }else if(!sacado.length){
+    toast('No se encontró nada en el correo', 'El motor no halló la entidad, la factura ni el radicado. '
+      + dondeQuedo + ' Complételos a mano.', 'warning');
+  }else{
+    toast('Leído del correo', 'Se sacó ' + sacado.join(', ') + '. ' + dondeQuedo + ' Revíselo antes de analizar.', 'success');
   }
 }
 
@@ -37452,7 +37793,7 @@ function _paNav(id){
 
 const PA_CMD_ACCIONES = [
   {nombre:'Nueva glosa', desc:'Limpiar formulario y empezar nueva', accion: () => { _paNav('analizar'); paLimpiarFormulario(); }, hint:'N'},
-  {nombre:'Pegar correo de EPS', desc:'Extraer campos desde correo crudo', accion: () => paPegarCorreoEPS(), hint:'P'},
+  {nombre:'Pegar el correo de la entidad', desc:'Saca la entidad, la factura y el radicado; el correo queda completo en la caja', accion: () => paPegarCorreoEPS(), hint:'P'},
   {nombre:'Dictar por voz', desc:'Iniciar dictado de la glosa', accion: () => paToggleVoz(), hint:'V'},
   {nombre:'Mis glosas', desc:'Ver historial de glosas asignadas', accion: () => _paNav('mis-glosas'), hint:'M'},
   {nombre:'Historial', desc:'Todas las glosas analizadas', accion: () => _paNav('historial'), hint:'H'},
@@ -37799,7 +38140,7 @@ function paAbrirModalAtajos(){
           '<div class="pa-sc-section-title">Analizar glosa</div>'+
           paScRow('Nueva glosa', ['Ctrl','Shift','N'])+
           paScRow('Disparar análisis', ['Ctrl','Enter'])+
-          paScRow('Pegar correo EPS', ['Ctrl','Shift','V'])+
+          paScRow('Pegar el correo de la entidad', ['Ctrl','Shift','V'])+
           paScRow('Dictar por voz', ['Ctrl','Shift','M'])+
           '<div class="pa-sc-section-title">Navegación</div>'+
           paScRow('Ir a Mis glosas', ['G','M'])+

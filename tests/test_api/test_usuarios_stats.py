@@ -98,8 +98,14 @@ class TestUsuariosStats:
         assert d["activos"] == 3
         # bob inactivo
         assert d["inactivos"] == 1
-        # alice tiene 2FA
-        assert d["con_2fa"] == 1
+        # 12-11-2026: alice solo tiene el código guardado; no la ha activado.
+        # Antes contaba como «con doble clave» (prueba y error de
+        # «Configuración», punto 13).
+        assert d["con_2fa"] == 0
+        alice = db_session.query(UsuarioRecord).filter_by(email="alice@x").one()
+        alice.totp_activo = 1
+        db_session.commit()
+        assert client.get("/usuarios/stats").json()["con_2fa"] == 1
         # carol sin nombre
         assert d["sin_nombre"] == 1
 

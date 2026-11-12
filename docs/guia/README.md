@@ -79,3 +79,21 @@ Se tomaron de otra copia de prueba, más grande: 7.910 glosas ficticias, con ent
   salen en pantalla fuera real.
 
 El Tablero sigue sin figura: la guía lo explica con texto.
+
+## Configuración (12-11-2026)
+
+Ese día «Configuración» se partió en dos pestañas (los arreglos de la prueba y error;
+PN-33). Se tomaron dos capturas, como administración, con el menú por etapas y la
+fila de pestañas, de la copia grande de datos ficticios:
+- `27-configuracion.png`, ahora la pestaña «Usuarios» (reemplaza a la de antes);
+- `30-mi-cuenta.png`, la pestaña «Mi cuenta» (nueva).
+
+Antes de tomarlas se comprobó en la base de prueba que todos los correos fueran
+`@ejemplo.test` y los nombres, «Gestor ficticio NN», «Cuenta ficticia NN» o «Persona
+ficticia NN». Ya no hizo falta el paso 3 para las cuentas: desde ese día el motor no
+vuelve a crear las cuentas del equipo al arrancar sobre una base que ya tiene
+usuarios.
+
+Las figuras de «Analizar glosa» (`07`, `08` y `10`) no se volvieron a tomar: lo que
+cambió ahí son textos y qué botones ve cada rol, y la guía lo dice.
+

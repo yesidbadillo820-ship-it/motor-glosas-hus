@@ -1197,7 +1197,10 @@ async def lifespan(app: FastAPI):
         # CORRECCIÓN: contraseña desde variable de entorno, sin hardcodear.
         # Si ADMIN_PASSWORD no está configurada, usamos un fallback aleatorio
         # distinto en cada arranque → obliga al operador a configurar la env.
-        if db.query(UsuarioRecord).count() == 0:
+        # 12-11-2026: si la base no tenía ninguna cuenta, es nueva. Solo en una
+        # base nueva se siembran las cuentas del equipo (ver más abajo).
+        _la_base_es_nueva = db.query(UsuarioRecord).count() == 0
+        if _la_base_es_nueva:
             from app.core.config import _UNCONFIGURED_ADMIN_PASSWORD
             import secrets as _secrets
 
@@ -1270,8 +1273,8 @@ async def lifespan(app: FastAPI):
                     "en la base de datos."
                 )
 
-        # Sembrar usuarios corporativos de gestores de glosas
-        # Contraseña inicial: ADMIN_PASSWORD (cambiar en primer login)
+        # Sembrar usuarios corporativos de gestores de glosas (solo en una base
+        # nueva; ver «LA SIEMBRA» más abajo).
         # El 'nombre' debe coincidir con la columna GESTOR del Excel de recepción
         # para que cada gestor vea sus asignaciones (matching ILIKE).
         USUARIOS_CORPORATIVOS = [
@@ -1303,34 +1306,50 @@ async def lifespan(app: FastAPI):
             # Pedido 03-08-2026: ELIAS con todos los permisos de admin.
             ("glosashus15@sinacsc.com", "SUPER_ADMIN", "ELIAS CARVAJAL"),
         ]
-        # POLÍTICA DE PASSWORD INICIAL: cada usuario corporativo recibe como
-        # contraseña el prefijo de su correo (ej. glosashus04@sinacsc.com →
-        # password "glosashus04"). El usuario debe cambiarla en el primer login.
+        # LA SIEMBRA, DESDE EL 12-11-2026 (prueba y error de «Configuración»,
+        # punto 1; reglas en app/services/cuentas.py):
+        #
+        # · Las cuentas del equipo que falten se crean SOLO en una base nueva
+        #   (o con FORCE_RESEED_USERS=1). Antes se creaban en cada arranque: la
+        #   que alguien borraba en la pantalla, o a la que le cambiaban el
+        #   correo, reaparecía sola en el siguiente reinicio, activa.
+        # · La clave inicial es al azar y no la conoce nadie. Antes era el
+        #   prefijo del correo: quien supiera cómo son los correos podía entrar
+        #   por una cuenta que nunca se hubiera usado. Para que la persona
+        #   entre, administración le pone una clave en Configuración → «Clave»,
+        #   y el motor le pide cambiarla al entrar.
+        from app.services import cuentas as _cuentas
+
         force_reseed = os.getenv("FORCE_RESEED_USERS", "").lower() in ("1", "true", "yes")
         force_reset_pwd = os.getenv("FORCE_RESET_PASSWORDS", "").lower() in ("1", "true", "yes")
+        _sembrar = _cuentas.se_siembra(la_base_es_nueva=_la_base_es_nueva, forzado=force_reseed)
         for email, rol, nombre in USUARIOS_CORPORATIVOS:
-            password_inicial = email.split("@")[0]  # prefijo
             existente = db.query(UsuarioRecord).filter(UsuarioRecord.email == email).first()
             if not existente:
+                if not _sembrar:
+                    # Alguien la quitó o le cambió el correo: no vuelve sola.
+                    continue
                 db.add(
                     UsuarioRecord(
                         nombre=nombre,
                         email=email,
-                        password_hash=get_password_hash(password_inicial),
+                        password_hash=get_password_hash(_cuentas.clave_al_azar()),
                         rol=rol,
                         activo=1,
                         must_change_password=1,  # obligado a cambiar en primer login
                     )
                 )
                 logger.warning(
-                    f"Usuario sembrado: {email} ({rol}) nombre={nombre} password=<prefijo>"
+                    f"Usuario sembrado: {email} ({rol}), con una clave al azar. "
+                    "Administración le pone una en Configuración."
                 )
             # Si el usuario YA existe, la base de datos es la fuente de verdad:
             # NO sobrescribimos nombre/rol/password. Los cambios hechos por un
             # SUPER_ADMIN desde la UI deben persistir a través de redeploys.
             # Toggles de re-sincronización masiva:
             #   FORCE_RESEED_USERS=1 → resincroniza nombre y rol
-            #   FORCE_RESET_PASSWORDS=1 → resetea password al prefijo + must_change=1
+            #   FORCE_RESET_PASSWORDS=1 → deja la clave al azar + must_change=1
+            #   (administración le pone una a cada cuenta desde la pantalla)
             elif force_reseed or force_reset_pwd:
                 cambios = []
                 if force_reseed and existente.rol != rol:
@@ -1340,9 +1359,9 @@ async def lifespan(app: FastAPI):
                     cambios.append(f"nombre '{existente.nombre}'->'{nombre}'")
                     existente.nombre = nombre
                 if force_reset_pwd:
-                    existente.password_hash = get_password_hash(password_inicial)
+                    existente.password_hash = get_password_hash(_cuentas.clave_al_azar())
                     existente.must_change_password = 1
-                    cambios.append("password reset a prefijo email + must_change=1")
+                    cambios.append("clave al azar + must_change=1")
                 if cambios:
                     logger.warning(f"[FORCE_RESEED] {email}: {', '.join(cambios)}")
 

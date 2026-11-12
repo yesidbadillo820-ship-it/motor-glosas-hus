@@ -790,7 +790,9 @@
     { id: 'mis-glosas', g: 'responder', t: 'Mis glosas', ico: 'lista', gestor: true },
     { id: 'vencimientos', g: 'responder', t: 'Vencimientos', ico: 'alerta', gestor: true },
     { id: 'historial', g: 'responder', t: 'Historial', ico: 'archivo', gestor: true },
-    { id: 'analizar', g: 'responder', t: 'Analizar glosa', ico: 'analizar', todos: true },
+    // 12-11-2026: no es para consulta. La pantalla le abría completa, con un
+    // aviso rojo de permiso al entrar, y el motor le negaba el análisis.
+    { id: 'analizar', g: 'responder', t: 'Analizar glosa', ico: 'analizar', todos: true, sinConsulta: true },
     { id: 'objeciones-dgh', g: 'enviar', t: 'Objeciones DGH', ico: 'objeciones', todos: true },
     // Antes «Radicación ante entidades» y «Radicar en portales». Las dos llevan
     // a la entidad las RESPUESTAS a glosas, no facturas nuevas: el nombre lo dice.
@@ -818,7 +820,13 @@
     { id: 'informes', g: 'informes', t: 'Informes', ico: 'informes', todos: true, propia: true, prueba: true },
     { id: 'mando', g: 'informes', t: 'Mando ejecutivo', ico: 'tacometro', quien: 'coord', prueba: true },
     { id: 'dashboard', g: 'informes', t: 'Tablero', ico: 'torta' },
-    { id: 'usuarios', g: 'admin', t: 'Configuración', ico: 'configuracion', quien: 'coord' },
+    // 12-11-2026 (PN-33): «Configuración» son dos pestañas. «Mi cuenta» es de
+    // cada quien (el tema, los sonidos, los atajos, las vacaciones y la doble
+    // clave) y la ven todos; «Usuarios», las cuentas, sigue siendo de
+    // coordinación y administración. Antes lo personal estaba dentro de
+    // «Usuarios», que el gestor no tenía en el menú.
+    { id: 'mi-cuenta', g: 'admin', t: 'Mi cuenta', ico: 'configuracion', todos: true },
+    { id: 'usuarios', g: 'admin', t: 'Usuarios', ico: 'usuario', quien: 'coord' },
     { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo' },
     { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true },
     { id: 'expediente', g: 'admin', t: 'Expediente', ico: 'buscar', quien: 'coord' },
@@ -884,6 +892,7 @@
     { t: 'Tarifas y normas', ids: ['consulta-normativa', 'normas'], pestanas: ['Liquidador de tarifas', 'Normas'] },
     { ids: ['contratos', 'malla'], pestanas: ['Contratos y tarifas', 'Malla contractual'] },
     { ids: ['informes', 'mando', 'dashboard'], pestanas: ['Gestión', 'Mando ejecutivo', 'Tablero'] },
+    { t: 'Configuración', ids: ['mi-cuenta', 'usuarios'], pestanas: ['Mi cuenta', 'Usuarios'] },
   ];
   V2.FAMILIAS = FAMILIAS;
   function familiaDe(id) {

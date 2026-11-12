@@ -165,5 +165,12 @@ class TestLaCortinaDiceLaVerdad:
         assert "clearInterval(loadInterval)" in cuerpo
 
     def test_las_llamadas_con_mensaje_siguen_ahi(self, html):
-        for mensaje in ("Borrando datos…", "Enviando alertas por correo…", "Analizando con IA…"):
+        # 12-11-2026: «Borrando datos…» y «Enviando alertas por correo…» eran de
+        # dos botones que se apagaron ese día (PN-33). Quedan las de «Preparar el
+        # día» y la del análisis.
+        for mensaje in (
+            "Contando a cuáles se les pondría el texto fijo…",
+            "Poniendo el texto fijo…",
+            "Analizando con IA…",
+        ):
             assert f"showLoading('{mensaje}')" in html, mensaje

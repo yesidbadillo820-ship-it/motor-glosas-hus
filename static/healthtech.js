@@ -132,7 +132,7 @@
       '<div class="ht-card-eps">' + _esc(b.eps || '—') + ' · <span class="ht-dato">' + _esc(b.codigo_glosa || '—') + '</span></div>' +
       '<div class="ht-card-fila" style="justify-content:flex-start;gap:.35rem">' +
         _badgeConfianza(b.confianza) + _badgeModelo(b.modelo_utilizado || b.modelo_ia) +
-        (esOcr ? '<span class="ht-badge ht-badge-ocr" title="' + _esc(b.nota_workflow || '') + '">⛔ ERROR_OCR</span>' : '') +
+        (esOcr ? '<span class="ht-badge ht-badge-ocr" title="' + _esc(b.nota_workflow || '') + '">⛔ PDF sin leer</span>' : '') +
       '</div>' +
       HT.barraVencimiento(b.dias_restantes) +
       '</div>';
@@ -165,7 +165,7 @@
     ov.innerHTML =
       '<div class="ht-kb-head">' +
         '<div>' +
-          '<h3 style="margin:0;font-size:1rem;color:var(--text)">📤 Borradores del Auto-Pilot — tablero</h3>' +
+          '<h3 style="margin:0;font-size:1rem;color:var(--text)">📤 Borradores del piloto automático</h3>' +
           '<p style="margin:.15rem 0 0;font-size:.74rem;color:var(--text3)">La máquina propone; nada sale sin su clic. Toque una tarjeta para revisarla en pantalla dividida.</p>' +
         '</div>' +
         '<div style="display:flex;gap:.5rem">' +
@@ -174,9 +174,9 @@
         '</div>' +
       '</div>' +
       '<div class="ht-kb-cols" id="ht-kb-cols">' +
-        _columna('ht-col-cuarentena', '🟡 En cuarentena', _skel([64, 64, 64]), '…') +
-        _columna('ht-col-ocr', '⛔ Detenidas por OCR', _skel([64]), '…') +
-        _columna('ht-col-liberadas', '✅ Liberadas recientes', _skel([52, 52]), '…') +
+        _columna('ht-col-cuarentena', '🟡 Esperan su revisión', _skel([64, 64, 64]), '…') +
+        _columna('ht-col-ocr', '⛔ No se pudo leer el PDF', _skel([64]), '…') +
+        _columna('ht-col-liberadas', '✅ Liberadas hace poco', _skel([52, 52]), '…') +
       '</div>';
     document.body.appendChild(ov);
 
@@ -191,9 +191,9 @@
       var ocr = todos.filter(function (b) { return ((b.nota_workflow || '').indexOf('ERROR_OCR') === 0); });
       var normales = todos.filter(function (b) { return ocr.indexOf(b) === -1; });
       _pintarColumna('ht-col-cuarentena', normales.map(_tarjetaBorrador),
-        'No hay borradores en espera. El worker deja aquí lo que pasa sus reglas.');
+        'No hay borradores en espera. Aquí llegan las glosas que el piloto automático contestó y que pasaron sus reglas.');
       _pintarColumna('ht-col-ocr', ocr.map(_tarjetaBorrador),
-        'Ninguna glosa detenida por cortes del OCR. Buena señal.');
+        'Ninguna glosa detenida porque no se pudo leer su PDF.');
     }).catch(function (e) {
       _pintarError('ht-col-cuarentena', 'No se pudo consultar la bandeja (' + e.message + ').');
       _pintarError('ht-col-ocr', 'Sin datos (' + e.message + ').');
@@ -327,7 +327,7 @@
           '<dt>Factura</dt><dd class="ht-dato">' + _esc(g.factura || '—') + '</dd>' +
           '<dt>Valor objetado</dt><dd class="ht-num" style="font-weight:800">' + _cop(g.valor_objetado || 0) + '</dd>' +
           '<dt>Estado</dt><dd>' + _esc(g.workflow_state || g.estado || '—') +
-            (esOcr ? ' <span class="ht-badge ht-badge-ocr">⛔ ERROR_OCR</span>' : '') + '</dd>' +
+            (esOcr ? ' <span class="ht-badge ht-badge-ocr">⛔ PDF sin leer</span>' : '') + '</dd>' +
           '<dt>Vencimiento</dt><dd>' + HT.barraVencimiento(g.dias_restantes) + '</dd>' +
         '</dl>' +
         '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0 .8rem">' +
@@ -341,7 +341,7 @@
         (g.dictamen
           ? '<div class="ht-dictamen">' + g.dictamen + '</div>'
           : '<div class="ht-estado">Esta glosa no tiene dictamen todavía' +
-            (esOcr ? ' — quedó detenida por un corte del OCR. Re-analícela cuando la red esté estable.' : '.') +
+            (esOcr ? ' — quedó detenida porque no se pudo leer su PDF. Vuelva a analizarla cuando la red esté estable.' : '.') +
             '</div>');
 
       if (acciones) {

@@ -31,7 +31,8 @@ class TestFraseAnimo:
 class TestCelebraciones:
     def test_levantada_gran_valor_muestra_monto(self):
         msg = copy_calido.celebrar_levantada("COMPENSAR", 6_400_000)
-        assert "COMPENSAR" in msg and "6,400,000" in msg
+        # 12-11-2026: con punto de miles, como en el resto del motor.
+        assert "COMPENSAR" in msg and "$ 6.400.000" in msg and "6,400,000" not in msg
 
     def test_levantada_valor_bajo_sin_monto(self):
         msg = copy_calido.celebrar_levantada("FAMISANAR", 50_000)
@@ -45,3 +46,15 @@ class TestCelebraciones:
     def test_hito_recuperado(self):
         assert copy_calido.celebrar_hito_recuperado(5_000_000) is None
         assert copy_calido.celebrar_hito_recuperado(120_000_000) is not None
+
+    def test_la_plata_va_con_punto_de_miles_y_se_habla_de_usted(self):
+        assert "$ 100.000.000" in copy_calido.celebrar_hito_recuperado(120_000_000)
+        todo = " ".join(
+            [
+                *copy_calido._FRASES_ANIMO,
+                copy_calido.celebrar_racha(8),
+                copy_calido.celebrar_hito_recuperado(120_000_000),
+            ]
+        )
+        for tuteo in ("Llevás", "Superaste", "Tu trabajo", "de tu lado"):
+            assert tuteo not in todo, tuteo

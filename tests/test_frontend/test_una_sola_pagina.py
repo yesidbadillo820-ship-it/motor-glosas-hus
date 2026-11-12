@@ -231,7 +231,10 @@ def test_el_menu_va_por_etapas():
         # la segunda pestaña de «Tarifas y normas» (P-188).
         "consultar": ["consulta-normativa", "normas", "contratos", "malla", "soportes"],
         "informes": ["informes", "mando", "dashboard"],
+        # «mi-cuenta» desde el 12-11-2026 (PN-33): lo personal salió de
+        # «Usuarios» y es la primera pestaña de «Configuración».
         "admin": [
+            "mi-cuenta",
             "usuarios",
             "audit",
             "papelera",
@@ -287,17 +290,26 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
     11-11-2026 (PN-29, Yesid: «dale, arregle los diez y siga con Informes»):
     todos tienen una más, «Normas». No es una pantalla nueva: es la biblioteca
     que estaba al fondo de «Normatividad (Res. 2284)», ahora como pestaña de
-    «Tarifas y normas»."""
+    «Tarifas y normas».
+
+    12-11-2026 (PN-33, Yesid: «dale, arregle todos y siga con el siguiente
+    botón»): consulta tiene una menos, «Analizar glosa». La pantalla le abría
+    completa, con un aviso rojo de permiso, y el motor le negaba el análisis.
+
+    Ese mismo día todos ganan una, «Mi cuenta»: el tema, los atajos, las
+    vacaciones y la doble clave, que son de cada persona y estaban dentro de
+    «Usuarios», pantalla que el gestor y consulta no tienen."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 29, "COORDINADOR": 35, "SUPER_ADMIN": 37, "VIEWER": 29}, cuantas
+    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 29}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
     assert [p for p, r in _renglones().items() if "sinConsulta: true" in r] == [
+        "analizar",
         "radicar-facturas",
         "validador",
         "validador-adres",
@@ -317,6 +329,7 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
         "consulta-normativa",
         "normas",
         "informes",
+        "mi-cuenta",
     }, todos
     # Glosas ADRES y Normatividad las ve el gestor (AUDITOR_TABS_PERMITIDAS, PN-20).
     permitidas = CLASICA[CLASICA.index("var AUDITOR_TABS_PERMITIDAS = {") :]
@@ -362,12 +375,15 @@ def test_las_repetidas_van_juntas_en_pestanas():
         ["consulta-normativa", "normas"],
         ["contratos", "malla"],
         ["informes", "mando", "dashboard"],
+        # 12-11-2026 (PN-33): «Configuración» = «Mi cuenta» + «Usuarios».
+        ["mi-cuenta", "usuarios"],
     ]
     assert {f[2] for f in familias} == {
         "",
         "Radicar respuestas a glosas",
         "Validadores",
         "Tarifas y normas",
+        "Configuración",
     }
     renglones = _renglones()
     vistas: set[str] = set()
@@ -405,11 +421,15 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
             p for p in en_el_menu if re.search(r"g: '(\w+)'", renglones[p]).group(1) in plegadas
         }
         cabezas_por_rol[rol] = (len(en_el_menu) - len(abajo), len(abajo))
+    # 12-11-2026 (PN-33): el gestor y consulta ganan «Configuración» (su «Mi
+    # cuenta») entre las plegadas. Coordinación y administración ya la tenían.
     assert cabezas_por_rol == {
-        "AUDITOR": (16, 2),
+        "AUDITOR": (16, 3),
         "COORDINADOR": (17, 6),
         "SUPER_ADMIN": (17, 8),
-        "VIEWER": (14, 4),  # sin «Radicar facturas nuevas» (RF-14) ni «Validadores» (PN-28)
+        # Sin «Radicar facturas nuevas» (RF-14), sin «Validadores» (PN-28) y,
+        # desde el 12-11-2026, sin «Analizar glosa» (PN-33).
+        "VIEWER": (13, 5),
     }, cabezas_por_rol
 
 

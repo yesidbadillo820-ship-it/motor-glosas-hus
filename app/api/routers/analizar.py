@@ -25,7 +25,13 @@ from app.core.logging_utils import logger, set_request_id
 from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.models.schemas import GlosaGuardadaSinFactura, GlosaInput, GlosaResult
+from app.models.schemas import (
+    EscritoParaCopiar,
+    EscritoParaCopiarEntrada,
+    GlosaGuardadaSinFactura,
+    GlosaInput,
+    GlosaResult,
+)
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.glosa_repository import GlosaRepository
 from app.services.glosa_ia_prompts import get_contrato
@@ -661,6 +667,14 @@ def _aviso_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool =
     )
 
 
+def aviso_de_lo_subido_que_no_se_leyo(nombre: str, motivo: str) -> str:
+    """Lo que se le dice al gestor de un archivo que subió y el motor no leyó."""
+    return (
+        f"No se leyó «{nombre}», que usted subió: {motivo}. El escrito salió sin ese "
+        "archivo: súbalo bien y vuelva a analizar si lo necesita."
+    )
+
+
 def _lo_que_vio_el_forense(
     contexto: str,
     avisos: list[str],
@@ -1011,6 +1025,7 @@ async def _extraer_pdfs(
     req_id: str,
     capturar_raw: bool = False,
     huellas: Optional[dict[str, str]] = None,
+    no_leidos: Optional[list[tuple[str, str]]] = None,
 ) -> tuple[str, int, Optional[list[tuple[str, bytes]]]]:
     """Extrae texto de los PDFs adjuntos (con OCR Claude opcional).
 
@@ -1037,11 +1052,21 @@ async def _extraer_pdfs(
     procesados = 0
     raw_acumulado: list[tuple[str, bytes]] = [] if capturar_raw else None
 
-    for archivo in archivos:
+    def _no_se_leyo(nombre: str, motivo: str) -> None:
+        if no_leidos is not None:
+            no_leidos.append((nombre or "sin nombre", motivo))
+
+    for n_archivo, archivo in enumerate(archivos):
         if procesados >= MAX_ARCHIVOS:
             logger.warning(
                 f"[{req_id}] Máximo {MAX_ARCHIVOS} archivos alcanzado, ignorando restantes"
             )
+            for sobrante in archivos[n_archivo:]:
+                if sobrante.filename:
+                    _no_se_leyo(
+                        sobrante.filename,
+                        f"se leen máximo {MAX_ARCHIVOS} archivos por análisis",
+                    )
             break
         if not archivo.filename:
             continue
@@ -1049,9 +1074,11 @@ async def _extraer_pdfs(
             contenido = await archivo.read()
             if contenido[:4] != b"%PDF":
                 logger.warning(f"[{req_id}] Archivo ignorado (no es PDF): {archivo.filename}")
+                _no_se_leyo(archivo.filename, "está vacío" if not contenido else "no es un PDF")
                 continue
             if len(contenido) > MAX_BYTES_PDF:
                 logger.warning(f"[{req_id}] PDF muy grande: {archivo.filename}")
+                _no_se_leyo(archivo.filename, f"pesa más de {MAX_BYTES_PDF // 1_000_000} MB")
                 continue
             if raw_acumulado is not None:
                 raw_acumulado.append((archivo.filename, contenido))
@@ -1080,6 +1107,7 @@ async def _extraer_pdfs(
             raise
         except Exception as e:
             logger.warning(f"[{req_id}] Error extrayendo PDF {archivo.filename}: {e}")
+            _no_se_leyo(archivo.filename, "no se pudo abrir")
 
     if procesados:
         logger.info(
@@ -1568,6 +1596,57 @@ def _lo_aceptado_que_se_pide(modo: str, valor_aceptado, parcial) -> float:
     if modo == "aceptar_parcial" and (_parcial > 0 or val_ac <= 0):
         return _parcial
     return val_ac
+
+
+# 12-11-2026 (prueba y error de «Analizar glosa», punto 6). El campo «Valor
+# aceptado» se leía con manga ancha: «5mil» quedaba en $ 5, «1e4» en $ 14,
+# «-5000» en menos $ 5.000 guardados y «0,5» en 50 centavos, con la glosa
+# «parcialmente aceptada». Es plata que el hospital acepta: o es un número
+# claro, o se pregunta.
+_NADA_ACEPTADO = frozenset({"", "0", "no", "n/a", "na", "nada", "ninguno", "ninguna", "cero"})
+_NUMERO_CLARO = re.compile(r"^\$?\s*(?:\d{1,3}(?:[.,\s]\d{3})+|\d+)(?:[.,]\d{1,2})?$")
+
+
+def valor_aceptado_que_no_se_entiende(valor_aceptado) -> Optional[str]:
+    """El porqué, en palabras para el gestor, o None si lo escrito es claro.
+
+    Es claro: vacío, «0», «no» (no se acepta nada) o un número de cero para
+    arriba, con o sin puntos de miles («5000», «5.000», «$ 5.000», «5.000,50»).
+    """
+    crudo = str(valor_aceptado if valor_aceptado is not None else "").strip()
+    if crudo.lower() in _NADA_ACEPTADO:
+        return None
+    if not _NUMERO_CLARO.match(crudo):
+        return (
+            f"El valor aceptado «{crudo[:40]}» no es un número claro. Escríbalo solo con "
+            "números, por ejemplo 5000 o 5.000. Si no se acepta nada, deje 0."
+        )
+    valor = parse_valor_cop(crudo)
+    if 0 < valor < 1:
+        return (
+            f"El valor aceptado «{crudo[:40]}» es menos de un peso. Escriba el valor "
+            "completo, por ejemplo 5000. Si no se acepta nada, deje 0."
+        )
+    return None
+
+
+def fecha_que_esta_en_el_futuro(fecha_radicacion, fecha_recepcion, hoy=None) -> Optional[str]:
+    """El porqué, o None. 12-11-2026 (punto 7): con el año mal digitado
+    (10-01-2027 y 20-03-2027) el motor contestaba una «extemporánea»."""
+    if hoy is None:
+        from app.core.tz import ahora_bogota
+
+        hoy = ahora_bogota().date()
+    for nombre, fecha in (
+        ("de radicación de la factura", fecha_radicacion),
+        ("de recepción de la glosa", fecha_recepcion),
+    ):
+        if fecha is not None and fecha > hoy:
+            return (
+                f"La fecha {nombre} ({fecha.strftime('%d/%m/%Y')}) está en el futuro: hoy es "
+                f"{hoy.strftime('%d/%m/%Y')}. Revise el día, el mes y el año."
+            )
+    return None
 
 
 # Los textos con que se niega la plata que no se adivina (MP-08). Son los
@@ -2204,10 +2283,38 @@ async def _persistir_y_responder(
         db.rollback()
         logger.warning(f"[{req_id}] [VEREDICTO] no se guardó: {_e_ver}")
 
+    # 12-11-2026 (prueba y error de «Analizar glosa», punto 3). Lo que un gestor
+    # analizaba a mano quedaba guardado sin gestor: no le salía en «Mis glosas»,
+    # no le contaba en Gestión y el Mando la mostraba «sin gestor». Si la glosa
+    # no tiene gestor y quien la analiza es un gestor, queda a su nombre. La de
+    # coordinación o administración sigue sin gestor, para repartirla (las
+    # glosas van en gestores: P-193).
+    if (
+        (getattr(current_user, "rol", "") or "").strip().upper() == "AUDITOR"
+        and not (glosa.auditor_email or "").strip()
+        and not (glosa.gestor_nombre or "").strip()
+    ):
+        glosa.auditor_email = current_user.email
+        glosa.gestor_nombre = (getattr(current_user, "nombre", "") or "").strip() or (
+            current_user.email
+        )
+        try:
+            db.commit()
+        except Exception as _e_ges:
+            db.rollback()
+            logger.warning(f"[{req_id}] [GESTOR] no se anotó quién la analizó: {_e_ges}")
+
+    # 12-11-2026 (punto 5). Con dos códigos y la IA caída, el segundo quedó sin
+    # contestar y la glosa salió RESPONDIDA. El escrito ya lo avisa
+    # (`multi_codigo.construir_nota_fallidos_html`): con ese aviso la glosa queda
+    # en revisión, que es sin contestar, hasta que alguien responda lo que falta.
+    from app.services.multi_codigo import quedo_un_codigo_sin_contestar
+
+    _a_medias = quedo_un_codigo_sin_contestar(dictamen_final)
     if estado == "RADICADA" and not _veredicto_de_la_eps(glosa) and not _nota_credito_de(glosa):
         glosa_repo.actualizar_estado(
             glosa.id,
-            "RESPONDIDA",
+            "EN_REVISION" if _a_medias else "RESPONDIDA",
             responsable=current_user.email,
         )
 
@@ -3449,6 +3556,14 @@ async def _analizar_impl(
         logger.error(f"[{req_id}] Validación fallida: {e}")
         raise HTTPException(status_code=422, detail=_mensaje_de_validacion(e))
 
+    # Lo que escribió el gestor y no se entiende no se adivina: se le dice.
+    _no_se_entiende = valor_aceptado_que_no_se_entiende(
+        valor_aceptado
+    ) or fecha_que_esta_en_el_futuro(data.fecha_radicacion, data.fecha_recepcion)
+    if _no_se_entiende:
+        _publicar_progreso(_tid, "error", {"detalle": _no_se_entiende})
+        raise HTTPException(status_code=422, detail=_no_se_entiende)
+
     # Pre-validación INCONDICIONAL del texto de glosa (corre aunque
     # QUALITY_GATE_ENABLED esté OFF). Bloquea entradas basura tipo "Se glosa
     # por falta de cobertura" antes de gastar un call de IA y antes de
@@ -3529,11 +3644,16 @@ async def _analizar_impl(
         # La huella de los bytes de cada PDF subido: el mismo archivo en el
         # servidor no se vuelve a pagar por OCR (tercera revisión, MP-04).
         _huellas_de_lo_subido: dict[str, str] = {}
+        # 12-11-2026 (prueba y error de «Analizar glosa», punto 8): un Word con
+        # nombre de PDF, un PDF vacío, el que pasa de 15 MB y el número 11 se
+        # ignoraban sin decir nada. Ahora salen en «Revisado», con el motivo.
+        _subidos_que_no_se_leyeron: list[tuple[str, str]] = []
         contexto_pdf, archivos_procesados, pdfs_raw = await _extraer_pdfs(
             archivos,
             req_id,
             capturar_raw=_capturar_raw,
             huellas=_huellas_de_lo_subido,
+            no_leidos=_subidos_que_no_se_leyeron,
         )
         _publicar_progreso(
             _tid,
@@ -3800,6 +3920,10 @@ async def _analizar_impl(
         )
         if _avisos_forense:
             resultado.correcciones = _avisos_forense + list(resultado.correcciones or [])
+        if _subidos_que_no_se_leyeron:
+            resultado.correcciones = [
+                aviso_de_lo_subido_que_no_se_leyo(n, m) for n, m in _subidos_que_no_se_leyeron
+            ] + list(resultado.correcciones or [])
         # La evidencia de la tarifa, como dato para la pantalla. Va aquí y no
         # dentro del dictamen: el escrito que se radica no lleva cuadros de
         # trabajo interno, y la pantalla necesita el dato para pintar la tabla.
@@ -4043,6 +4167,9 @@ async def preview_glosa(
     return {
         "detectado": True,
         "codigo": codigo,
+        # 12-11-2026: todos los códigos del texto, en orden. Con dos causales el
+        # recuadro mostraba solo la primera mientras se escribía.
+        "codigos": codigos_de_glosa(texto_upper) or ([codigo] if codigo else []),
         "prefijo": prefijo,
         "concepto": concepto,
         "valor_objetado": valores.get("objetado", 0) or 0,
@@ -4070,6 +4197,49 @@ async def preview_glosa(
     }
 
 
+@router.post("/analizar/escrito-para-copiar", response_model=EscritoParaCopiar)
+def escrito_para_copiar(
+    datos: EscritoParaCopiarEntrada,
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El escrito que está en pantalla, en texto y sin los avisos internos.
+
+    12-11-2026 (prueba y error de «Analizar», punto 2). «Copiar texto» copiaba
+    todo lo que muestra el dictamen: detrás del escrito iban «NO RADICAR
+    TODAVÍA», «LÉALO COMO EL AUDITOR DE LA ENTIDAD» y la nota del pie. Es el
+    botón con que el gestor pega la respuesta en el portal de la entidad.
+
+    Recibe el dictamen que la página tiene pintado (no lo busca en la base,
+    para copiar lo que la persona está leyendo) y lo limpia con el mismo
+    limpiador del PDF y del Excel radicables. No guarda nada.
+    """
+    from app.utils.html_a_texto import dictamen_a_texto_plano, escrito_para_la_entidad
+
+    html = datos.dictamen_html or ""
+    texto = escrito_para_la_entidad(html)
+    return EscritoParaCopiar(
+        texto=texto,
+        se_quitaron_avisos=len(texto) < len(dictamen_a_texto_plano(html)),
+    )
+
+
+# 12-11-2026 (prueba y error de «Analizar», punto 9). El número de la factura y
+# el del radicado tienen que traer al menos una cifra: con «el área de
+# facturación» la factura salía «CION», y con «radicado ante la entidad», nada.
+# Al radicado «GLS-2026-00123» se le quitaba el «GLS-».
+_NUMERO_DEL_CORREO = r"((?=[A-Z0-9\-]*\d)[A-Z0-9][A-Z0-9\-]{3,24})"
+_ANTES_DEL_NUMERO = r"\.?\s*(?:(?:N[UÚ]MERO|NRO|NO|N[°º])\.?\s*)?[:#\-]?\s*"
+_FACTURA_DEL_CORREO = re.compile(
+    r"\b(?:FACTURA|FACT|FV)\b(?:\s+(?:DE\s+VENTA|ELECTR[OÓ]NICA))?"
+    + _ANTES_DEL_NUMERO
+    + _NUMERO_DEL_CORREO
+)
+_RADICADO_GLS = re.compile(r"\b(GLS-[A-Z0-9\-]{4,24})")
+_RADICADO_DEL_CORREO = re.compile(
+    r"\bRADIC(?:AD[OA]|ACI[OÓ]N)?\b" + _ANTES_DEL_NUMERO + _NUMERO_DEL_CORREO
+)
+
+
 @router.post("/analizar/extraer-correo")
 async def extraer_de_correo(
     request: Request,
@@ -4088,10 +4258,8 @@ async def extraer_de_correo(
 
     texto_upper = raw.upper()
 
-    factura_match = re.search(
-        r"(?:FACTURA|FACT|FV[-\s]?)\s*[:\-]?\s*([A-Z0-9\-]{4,20})", texto_upper
-    )
-    radicado_match = re.search(r"(?:RADIC|GLS[-\s]?)\s*[:\-]?\s*([A-Z0-9\-]{4,20})", texto_upper)
+    factura_match = _FACTURA_DEL_CORREO.search(texto_upper)
+    radicado_match = _RADICADO_GLS.search(texto_upper) or _RADICADO_DEL_CORREO.search(texto_upper)
     fecha_match = re.search(r"\b(\d{1,2}[\-/]\d{1,2}[\-/]\d{2,4})\b", raw)
 
     eps_detectada = ""

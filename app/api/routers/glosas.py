@@ -40,7 +40,7 @@ from app.models.db import (
     ROL_VIEWER,
 )
 from app.utils.moneda import parse_valor_cop
-from app.utils.html_a_texto import dictamen_a_texto_plano
+from app.utils.html_a_texto import dictamen_a_texto_plano, quitar_cuadros_de_trabajo
 
 router = APIRouter(prefix="/glosas", tags=["glosas"])
 
@@ -1572,6 +1572,18 @@ async def generar_lote(
     return resumen
 
 
+def _mismo_texto(argumento: str, dictamen_html: str) -> bool:
+    """¿El argumento «refinado» ya estaba, tal cual, en el escrito?"""
+
+    def plano(t: str) -> str:
+        from html import unescape
+
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", unescape(t or ""))).strip().upper()
+
+    nuevo = plano(argumento)
+    return bool(nuevo) and nuevo in plano(dictamen_html)
+
+
 @router.post("/{glosa_id}/refinar")
 async def refinar_dictamen_endpoint(
     glosa_id: int,
@@ -1618,12 +1630,31 @@ async def refinar_dictamen_endpoint(
         gemini_api_key=cfg.gemini_api_key,
         gemini_model=cfg.gemini_model,
     )
-    nuevo_argumento = await service.refinar_dictamen(
-        dictamen_actual_html=glosa.dictamen,
-        mensaje_usuario=data.mensaje,
-        eps=glosa.eps or "",
-        codigo=glosa.codigo_glosa or "",
-    )
+    # 12-11-2026 (prueba y error de «Analizar glosa», punto 4): si la IA no
+    # contesta, o devuelve el mismo texto, se dice y no se guarda nada. Antes
+    # quedaban una versión «REFINAR» y un «REFINAR_IA» en el registro de
+    # actividad sin que el escrito hubiera cambiado.
+    from app.services.glosa_service import IANoDisponibleError
+
+    try:
+        nuevo_argumento = await service.refinar_dictamen(
+            dictamen_actual_html=glosa.dictamen,
+            mensaje_usuario=data.mensaje,
+            eps=glosa.eps or "",
+            codigo=glosa.codigo_glosa or "",
+        )
+    except IANoDisponibleError as e:
+        raise HTTPException(503, e.mensaje)
+    if not (nuevo_argumento or "").strip():
+        raise HTTPException(
+            502, "La IA no devolvió ningún texto. No se guardó nada: inténtelo otra vez."
+        )
+    if _mismo_texto(nuevo_argumento, glosa.dictamen):
+        raise HTTPException(
+            409,
+            "La IA devolvió el mismo texto: no cambió nada y no se guardó. Diga con otras "
+            "palabras qué quiere cambiar, o edite el escrito a mano.",
+        )
 
     # Reemplazar el bloque de argumento dentro del HTML existente
     import re as _re
@@ -7287,7 +7318,12 @@ def descargar_dictamen_txt(
     if not glosa.dictamen:
         raise HTTPException(400, "La glosa no tiene dictamen generado")
 
-    html = glosa.dictamen
+    # 12-11-2026: sin los recuadros ni los avisos que son para el gestor («NO
+    # RADICAR TODAVÍA», «LÉALO COMO EL AUDITOR DE LA ENTIDAD», la nota del pie).
+    # Esta descarga se pega en portales y en correos.
+    from app.services import nota_del_pie
+
+    html = nota_del_pie.quitar(quitar_cuadros_de_trabajo(glosa.dictamen))
     # Reemplazos para preservar estructura visual
     txt = re.sub(r"</p>", "\n\n", html, flags=re.IGNORECASE)
     txt = re.sub(r"</h[1-6]>", "\n\n", txt, flags=re.IGNORECASE)
@@ -7534,7 +7570,12 @@ def descargar_dictamen_markdown(
     if not glosa.dictamen:
         raise HTTPException(400, "Esta glosa aún no tiene dictamen generado")
 
-    html = glosa.dictamen
+    # 12-11-2026: el centro documental ofrece este archivo «para pegar en
+    # portales que piden texto». Va sin los recuadros ni los avisos que son para
+    # el gestor, como el PDF radicable, y sin la nota del pie.
+    from app.services import nota_del_pie
+
+    html = nota_del_pie.quitar(quitar_cuadros_de_trabajo(glosa.dictamen))
     # 1) headers
     md = re.sub(r"<h1[^>]*>(.*?)</h1>", r"# \1\n", html, flags=re.IGNORECASE | re.DOTALL)
     md = re.sub(r"<h2[^>]*>(.*?)</h2>", r"## \1\n", md, flags=re.IGNORECASE | re.DOTALL)
