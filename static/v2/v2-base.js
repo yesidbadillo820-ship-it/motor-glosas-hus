@@ -831,7 +831,10 @@
     // el motor deja leer el registro. A consulta le salía en el menú y adentro
     // solo había errores.
     { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo', quien: 'coord' },
-    { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true },
+    // 12-11-2026 (PN-35): el gestor la mira (31-08: «que los gestores tengan
+    // permisos para mirar»). Consulta no: el motor no lo deja, y adentro solo
+    // le salía «no tiene permiso».
+    { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true, sinConsulta: true },
     { id: 'expediente', g: 'admin', t: 'Expediente', ico: 'buscar', quien: 'coord' },
     { id: 'admin-sugerencias', g: 'admin', t: 'Sugerencias', ico: 'idea', quien: 'admin' },
     { id: 'diagnostico', g: 'admin', t: 'Diagnóstico', ico: 'llave', quien: 'admin' },

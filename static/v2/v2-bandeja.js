@@ -1003,25 +1003,50 @@
       });
   }
 
+  // 12-11-2026 (PN-35, prueba y error de «Papelera»): la misma pregunta que
+  // en la página de siempre. El motor dice cuál glosa es y qué hay que saber
+  // antes (si la respuesta ya se radicó, si la entidad ya decidió, si está en
+  // conciliación o si tiene nota crédito), y la razón es obligatoria: antes
+  // era «recomendada».
   function eliminar(cont, f) {
-    formulario(
-      'Eliminar la glosa',
-      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> pasa a la <b>papelera</b>: no se borra del todo y se puede restaurar durante 30 días.</p>' +
-        '<label class="v2-campo">Razón (recomendada)<input name="motivo" maxlength="300"/></label>',
-      'Eliminar',
-      function (form) {
-        var motivo = form.motivo.value.trim();
-        return api('/glosas/' + f.id + (motivo ? '?motivo=' + encodeURIComponent(motivo) : ''), { method: 'DELETE' }).then(function () {
-          V2.aviso('La glosa quedó en la papelera.', 'ok');
-          elegida = null;
-          fijarDireccion();
-          cont.querySelector('#bj-ficha').innerHTML = '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Glosa eliminada', 'Está en la papelera de la página de siempre.') + '</div>';
-          cargarCifras(cont);
-          cargarLista(cont);
-        });
-      },
-      true
-    );
+    api('/glosas/' + f.id + '/antes-de-eliminar')
+      .then(function (d) {
+        var minimo = d.largo_minimo_del_motivo || 3;
+        var dias = d.dias_para_restaurar || 30;
+        var avisos = (d.avisos || []).length
+          ? '<div class="v2-error" id="bj-elim-avisos"><b>Antes de eliminarla:</b><ul class="fx-motivos">' +
+            d.avisos.map(function (a) { return '<li>' + icono('alerta') + '<span>' + esc(a) + '</span></li>'; }).join('') + '</ul></div>'
+          : '';
+        formulario(
+          'Eliminar la glosa',
+          '<p>Factura <b>' + esc(d.factura || f.caso.factura || 'sin número') + '</b>' +
+            (d.entidad ? ' · ' + esc(d.entidad) : '') +
+            (d.codigo_glosa ? ' · código ' + esc(d.codigo_glosa) : '') +
+            ' · <b>' + V2.cop(d.valor_objetado) + '</b></p>' +
+            avisos +
+            '<p>Pasa a la <b>papelera</b> con todo lo suyo (conceptos, escrito, comentarios y conciliación). Se puede restaurar durante ' + dias + ' días; después se borra para siempre.</p>' +
+            '<label class="v2-campo">¿Por qué se elimina? (obligatorio)<input name="motivo" required minlength="' + minimo + '" maxlength="300" autocomplete="off" placeholder="Ej.: se cargó dos veces el mismo Excel"/></label>',
+          'Eliminar',
+          function (form) {
+            var motivo = form.motivo.value.replace(/\s+/g, ' ').trim();
+            if (motivo.length < minimo) {
+              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».');
+            }
+            return api('/glosas/' + f.id + '?motivo=' + encodeURIComponent(motivo), { method: 'DELETE' }).then(function () {
+              V2.aviso('La glosa quedó en la papelera. Se puede restaurar durante ' + dias + ' días.', 'ok');
+              elegida = null;
+              fijarDireccion();
+              cont.querySelector('#bj-ficha').innerHTML = '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Glosa eliminada', 'Está en «Papelera», en el grupo Administración del menú.') + '</div>';
+              cargarCifras(cont);
+              cargarLista(cont);
+            });
+          },
+          true
+        );
+      })
+      .catch(function (e) {
+        V2.aviso('No se puede eliminar: ' + ((e && e.message) || e), 'error');
+      });
   }
 
   // ── Los soportes: primero lo que la glosa necesita (PN-05) ──────────

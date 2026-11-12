@@ -4173,6 +4173,44 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/api/routers/papelera.py`, `app/api/routers/glosas.py`,
   `app/services/mantenimiento.py`, `static/index.html`,
   `static/v2/v2-base.js`)*
+- **PN-35 · «Papelera»: se arreglan los diez puntos de la prueba.** Yesid,
+  12-11-2026 (1:24 p. m.), con la evaluación y la lista de lo que había
+  que decidir (P-201) a la vista: «dale, arregle todos y siga con el
+  siguiente botón». → *Sin preguntar:* los diez puntos se corrigen como
+  los propuso la nota de la prueba.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **una sola pregunta para eliminar**, en la bandeja nueva y en «Mis
+      glosas»: dice la factura, la entidad y el valor, y **la razón es
+      obligatoria** por cualquier camino, también en lote;
+    - **avisa y no impide** cuando la respuesta ya se radicó, la entidad
+      ya decidió, la glosa está en conciliación o tiene nota crédito;
+    - **«ya se radicó» es la constancia de radicación** (`radicado_en`),
+      no el estado «RADICADA», que es como nace la glosa al recibirla;
+    - **restaurar avisa si la factura ya tiene otra glosa** con el mismo
+      código y de la misma entidad. Se restaura solo si se confirma, y
+      queda anotado;
+    - **«Purgar» se llama «Borrar para siempre»**, y las dos preguntas
+      de la Papelera dicen la factura y el valor;
+    - **la lista dice por qué, quién y a qué hora** (de Bogotá), tiene
+      buscador y cuenta cuántas hay. La columna «EPS» es «Entidad», y
+      ya no viaja el nombre del paciente;
+    - **el usuario de consulta no ve el botón.** El gestor sí (31-08:
+      «que los gestores tengan permisos para mirar»);
+    - **la pantalla dice que a los 30 días se borra para siempre;**
+    - **el número de una glosa borrada no lo toma otra.** Las bases
+      nuevas ya nacen así. La del PC se convierte con
+      `tools/glosas_sin_reusar_numeros.py` (mirar, ensayo sobre una
+      copia y aplicar con copia de seguridad), **cuando Yesid lo
+      corra**: el motor no lo hace solo.
+  - **Lo que no se tocó**, porque lo decide Yesid (P-201): si una glosa
+    ya radicada o con decisión se puede borrar o solo se avisa (hoy se
+    avisa); si «Borrar para siempre» es solo de administración (hoy,
+    también de coordinación); y si 30 días es el plazo.
+  *(12-11-2026 · chat de ese día · `app/services/papelera.py`,
+  `app/services/glosas_sin_reusar_numeros.py`,
+  `tools/glosas_sin_reusar_numeros.py`, `app/api/routers/papelera.py`,
+  `app/api/routers/glosas.py`, `app/models/db.py`, `static/index.html`,
+  `static/v2/v2-bandeja.js`, `static/v2/v2-base.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7143,6 +7181,63 @@ Claude; nada está aprobado.
     gastaron en Anthropic…», y los dos PR se fusionaron con 13 minutos de
     diferencia (#1140 a las 12:49 y #1141 a las 13:02). Se renumeró la
     más nueva, sin cambiarle el texto.
+  → *12-11-2026, más tarde:* Yesid pidió arreglarlo todo y se hizo
+  (PN-35). **Cómo quedó cada punto:** el 1 (avisa antes de restaurar), el
+  2 (una sola pregunta, con la razón obligatoria; a las ya radicadas o
+  decididas **se les avisa y se dejan borrar**), el 3 («Borrar para
+  siempre», con la factura; sigue siendo de coordinación y de
+  administración), el 4 (herramienta lista: **falta que Yesid la corra
+  en el PC**), el 5 (sigue en 30 días; la pantalla lo dice claro) y el 6
+  (arreglado). **Siguen abiertas y las decide él:** si las radicadas o
+  decididas no se dejan borrar; si «Borrar para siempre» es solo de
+  administración; y el plazo de 30 días.
+  - *Dos correcciones a la nota de la prueba:* (a) decía que desde
+    «Historial» se borraba con una «X»: esa función está en la página
+    pero ningún botón la llama; el segundo sitio de verdad es el menú
+    «⋯ → Eliminar» de «Mis glosas». (b) Decía «se borraron radicadas»
+    mirando el estado «RADICADA», que es como nace la glosa al
+    recibirla. Lo que cuenta como «ya se radicó» es la constancia de
+    radicación; con esa también se borraban sin preguntar.
+
+- **P-203 · «Expediente»: lo que hay que decidir.** Salió de la prueba de
+  la pantalla, en la copia con datos ficticios
+  (`bitacora/2026-11-12_1417_prueba-y-error-de-expediente.md`, diez
+  puntos, 5 de 10). Todo lo de abajo *lo propuso Claude*; no se cambió
+  nada de esto.
+  1. **«Inteligencia» no carga desde el 19-08-2026.** Un cambio de ese
+     día le quitó dos piezas por accidente y se queda en «Barriendo la
+     operación…». Devolverlas es fácil, pero la pantalla cuenta las
+     vencidas con la regla vieja: en la copia dijo 4.728 vencidas y la
+     Bandeja, 2.347. *Lo que decide Yesid:* si se revive con la regla
+     única de vencimientos, o si se quita el botón (nadie la ha visto
+     en tres meses).
+  2. **Quién ve el expediente.** El botón es de coordinación y de
+     administración, pero el gestor y el de consulta lo abren desde
+     «📜 Timeline», en la ventana de una glosa, y ven quién hizo qué,
+     desde qué equipo y lo que costó la IA: lo que «Auditoría» solo
+     muestra a coordinación. *Lo que decide Yesid:* si el gestor ve el
+     expediente completo, uno recortado o ninguno.
+  3. **«Ver toda la factura» no muestra nada** (se pinta y se borra
+     sola). *Se propone:* arreglarlo.
+  4. **La caja de buscar mezcla el número interno con la factura** y
+     trae máximo 10 sin avisar. *Se propone:* buscar por factura, y que
+     el número interno sea una opción aparte.
+  5. **Una glosa eliminada sale como «no existe».** *Se propone:* decir
+     que está en la papelera.
+  6. **Está escrito en clave** («GLOSA #7913», «PAGADOR», «AI CALL»,
+     «detalle técnico» en crudo). *Se propone:* las mismas palabras de
+     «Auditoría».
+  7. **Sin constancia, afirma «contrato vigente al…» con la fecha de
+     radicación, la de recepción o la de hoy** (leído en el código; en
+     la copia no se pudo ver). Va contra P-45. *Se propone:* decir de
+     qué fecha es, o no afirmarlo.
+  8. Lo demás (no hay cómo volver al expediente desde «Mi día» y las
+     otras; el paciente y la lista de soportes viajan sin mostrarse;
+     errores sin explicación; un «vos») se arregla con lo anterior, si
+     Yesid lo ordena.
+  *Mientras tanto:* como está. En el PC «Expediente» se abrió una vez en
+  cuatro días. *(12-11-2026 · prueba y error de «Expediente» · decide
+  Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

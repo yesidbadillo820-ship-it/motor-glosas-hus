@@ -116,7 +116,7 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 | Gestor | 30 | 16 a la vista y 3 plegadas | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
 | Coordinación | 36 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
 | Administración | 38 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 28 | 13 y 4 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
+| Consulta | 27 | 13 y 3 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
 
 Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
 vacaciones y su doble clave): es la primera pestaña de «Configuración».
@@ -406,7 +406,7 @@ Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
 | **Agregar la nota crédito** (o **Editar la nota crédito**) | Anota la nota crédito cuando se aceptó una parte. | Gestor, coordinación y administración, si hay valor aceptado |
 | **Mesa de conciliación ↗** | Abre la pantalla de conciliaciones. | Todos |
 | **Reasignar** | Le pasa la glosa a otro gestor. | Coordinación y administración |
-| **Eliminar (a la papelera)** | La manda a la papelera, de donde coordinación puede restaurarla. | Coordinación y administración |
+| **Eliminar (a la papelera)** | La manda a la papelera, de donde coordinación puede restaurarla. Antes dice cuál glosa es, avisa lo que hay que saber (si ya se radicó, si la entidad ya decidió…) y pide la razón, que es obligatoria (4.22). | Coordinación y administración |
 
 **Más abajo, la ficha trae:**
 
@@ -1125,6 +1125,7 @@ ve:** todos los roles.
 | **📥 Importar recepción** | Sube el Excel del DGH para crear glosas. |
 | **🔄 Recargar** y **Actualizar** | Vuelven a cargar la lista. |
 | **Ver todas (admin)** | Coordinación y administración ven las de todos. |
+| **⋯ → Eliminar** (en cada renglón) | Solo coordinación y administración. Manda la glosa a la papelera. Hace la misma pregunta que la bandeja: dice cuál es, avisa lo que hay que saber y pide la razón, que es obligatoria (4.22). |
 
 > **¿No le salen glosas?** Pídale a administración que revise el **nombre** de su
 > usuario: tiene que coincidir con la columna GESTOR del Excel de recepción.
@@ -1487,20 +1488,41 @@ el motor procese cada una. **Quién la ve:** todos los roles.
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** las glosas que se eliminaron, con su código, su valor, quién la
-eliminó y la fecha. **Quién la ve:** todos los roles.
-- **Restaurar** y **Purgar** son de coordinación y administración. **Purgar** la borra
-  del todo.
-- Los demás roles ven la papelera **solo para leer**.
-- **Actualizar** recarga la lista.
+**Para qué sirve:** las glosas que se eliminaron. De cada una dice la entidad, la
+factura, el código, el estado que tenía, el valor, **quién la eliminó y a qué hora**
+(hora de Bogotá), **por qué** y cuántos días le quedan. **Quién la ve:** gestor,
+coordinación y administración. El usuario de consulta no la tiene en el menú.
+
+| Botón o campo | Qué hace |
+|---|---|
+| **Buscar** | Por una parte de la factura, de la entidad, del código, de la razón o de quien la eliminó. No importan las tildes ni las mayúsculas. Al lado dice cuántas hay. |
+| **Restaurar** | Devuelve la glosa a la bandeja. La pregunta dice cuál es: factura, entidad y valor. Solo coordinación y administración. |
+| **Borrar para siempre** (antes «Purgar») | La saca de la papelera: ya no se puede restaurar. Queda anotado en «Auditoría». Solo coordinación y administración. |
+| **Actualizar** | Recarga la lista. |
+
+- El gestor ve la papelera **solo para leer**.
 - **Qué vuelve al restaurar** (desde el 12-11-2026): la glosa y lo que colgaba de ella,
   que son sus conceptos, las versiones del escrito, los comentarios y su conciliación.
   Vuelve con su mismo número, si nadie lo tomó. Las glosas borradas antes de esa fecha
   vuelven sin eso: de ellas no se guardó.
-- **A los 30 días** el motor la saca de la papelera para siempre. Queda anotado en
-  «Auditoría», con la factura y con quién la había borrado.
+- **Si la factura ya tiene otra glosa en la bandeja**, con el mismo código y de la
+  misma entidad (pasa cuando la factura se volvió a cargar), el renglón dice «Ya hay
+  otra en la bandeja» y al restaurar el motor avisa que quedarían dos. Se restaura
+  solo si se confirma, y queda anotado.
+- **A los 30 días** el motor la saca de la papelera para siempre, cada noche. Queda
+  anotado en «Auditoría», con la factura y con quién la había borrado.
 - Borrar una glosa también queda anotado en «Auditoría». Si el motor no puede guardar
   la copia en la papelera, no la borra.
+
+**Cómo se elimina una glosa** (coordinación y administración): desde la ficha de la
+bandeja, en «Más acciones → Eliminar (a la papelera)», o desde «Mis glosas», en el
+menú «⋯ → Eliminar». En los dos sitios la pregunta es la misma:
+
+- dice cuál glosa es: la factura, la entidad, el código y el valor;
+- **avisa** si la respuesta ya se radicó ante la entidad, si la entidad ya decidió, si
+  está en conciliación o si tiene nota crédito. Avisa, no impide: se puede eliminar;
+- **pide la razón, y es obligatoria** (al menos 3 letras). Queda en la papelera y en
+  «Auditoría».
 
 ### 4.23 Sugerencias
 
