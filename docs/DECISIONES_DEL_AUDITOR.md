@@ -2002,8 +2002,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     FACTURA» y «…YA FUÉ COBRADO… NO SE AJUSTA A LA REALIDAD» (con «FUÉ» con tilde).
   - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva): la
     entidad precisó el cobro doble o la diferencia con otras palabras, el motor no
-    lo reconoció y 15 escritos salieron LISTO sin la regla (L001 a L011 y L086 a
-    L089). Ya los reconoce:
+    lo reconoció y 15 escritos salieron sin la regla (L001 a L011 y L086 a L089):
+    11 quedaron LISTO y a 4 los frenó otra regla. Ya los reconoce:
     - el cobro doble: «YA FUE RECONOCIDO Y PAGADO EN LA CUENTA HUS97…» y «SE
       PRESENTA EN ESTA FACTURA Y EN LA HUS97…» (con el número; es P-179), «CARGADO
       A LAS 11:10 Y OTRA VEZ A LAS 11:17» y «APARECE EN LOS RENGLONES 6 Y 17»;
@@ -2017,6 +2017,23 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     Si Yesid no quiere MG-01 dentro de una glosa de tarifa, se quita esa parte de
     `diferencia_de_cantidades`. Detalle:
     `bitacora/2026-11-12_1335_bateria-al-limite-el-cobro-doble-y-las-cantidades-dichos-de-.md`.
+  - 12-11-2026, segunda corrida de esos 16 casos, ya con el arreglo (*lo aplicó
+    Claude*; no es decisión nueva). Los 15 salieron con REVISAR y 10 con la
+    fórmula, pero 4 siguieron LISTO y mal (L002, L008, L086 y L089). Lo que era
+    del motor quedó arreglado:
+    - los frenos ven cuatro formas más de negar: «SIN QUE EXISTAN INCONSISTENCIAS
+      EN LAS CANTIDADES», «LA SUPUESTA DIFERENCIA NO ESTÁ FUNDAMENTADA», «NO HA
+      RECIBIDO NINGÚN DOCUMENTO QUE CONFIRME…» y «…SIN PRESENTAR SOPORTE
+      DOCUMENTAL»;
+    - el segundo intento («si lo niega, se le pide una vez») también en la sección
+      de cada causal adicional, no solo en el código principal;
+    - con varias causales, el freno mira la sección de la causal que trae la
+      diferencia, y no el escrito entero;
+    - en una causal que no es de cantidades, «la afirmación de que… no se ajusta»
+      solo cuenta si habla de una cantidad: discutir la tarifa no es negar la
+      cantidad. En la causal de cantidades no cambia nada.
+
+    Lo que no es del motor sino de P-186 (el escrito sin la fórmula) sigue igual.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -7280,6 +7297,14 @@ suyas. Lo de abajo está pendiente.
     porque el motor no reconocía ese cobro doble. Ya lo reconoce: a esos casos se
     les pide la fórmula una vez y, si no llega, salen LISTO con REVISAR. Falta ver
     en el PC qué escribe la IA con la regla.
+  - 12-11-2026, segunda corrida, ya con la regla (lo anotó Claude): de 15 casos,
+    10 trajeron la fórmula y 5 no (L002, L008, L009, L086 y L089). **Los cinco
+    sin la fórmula son los cinco malos:** cuatro niegan o le cargan la prueba a
+    la entidad con formas que el freno no veía (ya las ve), y el L002 no niega
+    con palabras ni dice qué hará el hospital («SE RECHAZA LA OBJECIÓN DE LA
+    EPS»): ese sale LISTO con REVISAR, y solo lo frenaría la respuesta «NO LISTO»
+    a esta pregunta. En el L001 y el L003, que la primera vez no la traían, la
+    IA sí la escribió.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*

@@ -12838,6 +12838,11 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
             return True  # «LA CARGA DE LA PRUEBA RECAE EN LA EPS», a secas
     elif grupos.get("carga") is None and grupos.get("sin_prueba") is None:
         return True
+    return bool(_RE_EL_COBRO_DOBLE_O_LA_CANTIDAD.search(_la_oracion_de(texto, m)))
+
+
+def _la_oracion_de(texto: str, m: "re.Match[str]") -> str:
+    """La oración de `texto` donde cae la coincidencia `m`."""
     desde = max(
         (
             f.end()
@@ -12847,8 +12852,7 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
         default=0,
     )
     hasta = _RE_FIN_DE_LA_ORACION_DE_LA_CARGA.search(texto, m.end())
-    oracion = texto[desde : hasta.start() if hasta else len(texto)]
-    return bool(_RE_EL_COBRO_DOBLE_O_LA_CANTIDAD.search(oracion))
+    return texto[desde : hasta.start() if hasta else len(texto)]
 
 
 # 09-10-2026 (batería 71cab92a, N18 ×3): el encabezado de Groq le impone a la
@@ -12894,7 +12898,12 @@ _LA_AFIRMACION_DE_QUE = (
     r"(?:AFIRMACI[OÓ]N|ALEGACI[OÓ]N)(?:\s+DE\s+LA\s+(?:AUDITOR[IÍ]A|ENTIDAD|EPS))?\s+DE\s+QUE\b"
 )
 _NO_HAY_PRUEBA = (
-    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+ENCUENTRA|SE\s+EVIDENCIA|SE\s+OBSERVA|SE\s+REGISTRA"
+    # 12-11-2026 (batería «al límite», segunda corrida): «LA EPS ALEGÓ UNA DIFERENCIA
+    # DE CANTIDAD… SIN PRESENTAR SOPORTE DOCUMENTAL» (L009) y «EL HOSPITAL NO HA
+    # RECIBIDO NINGÚN DOCUMENTO QUE CONFIRME LA SUPUESTA SOBREFACTURACIÓN» (L089).
+    r"\b(?:SIN(?:\s+(?:PRESENTAR|APORTAR|ALLEGAR|ADJUNTAR|ANEXAR|ACOMPA[NÑ]AR))?"
+    r"|NO\s+(?:EXISTE|HAY|SE\s+ENCUENTRA|SE\s+EVIDENCIA|SE\s+OBSERVA|SE\s+REGISTRA"
+    r"|(?:HA\s+)?RECIBI(?:DO|[OÓ])"
     r"|SE\s+HA\s+(?:PRESENTADO|APORTADO|ALLEGADO|ADJUNTADO"
     # 11-11-2026 (tanda 3, M222): «NO SE HA COMPROBADO NINGÚN REGISTRO DE
     # FACTURACIÓN DUPLICADA EN LA FACTURA… NI EN LA FACTURA…».
@@ -13006,7 +13015,7 @@ _RE_CONDICIONAL_QUE_ABRE_LA_CLAUSULA = re.compile(
 # entidad precisó el cobro doble con otras palabras y el motor no lo reconoció:
 # sin la regla del caso, los cuatro escritos salieron LISTO negándolo o
 # concediéndolo («EL RESULTADO ÚNICO EN EL SISTEMA DEMUESTRA UNA ÚNICA
-# PRESTACIÓN»), y dos recomendaron defender el 100 %. Son las mismas dos ideas
+# PRESTACIÓN»), y uno recomendó defender el 100 %. Son las mismas dos ideas
 # de siempre, con el dato para verificarlas:
 # - el servicio ya salió en otra cuenta, que la entidad nombra con su número:
 #   «YA FUE RECONOCIDO Y PAGADO EN LA CUENTA HUS97…» (pagado, cancelado o girado,
@@ -13145,11 +13154,20 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"\bNO\s+(?:PRESENTA|EXISTE|HAY|SE\s+(?:PRESENTA|EVIDENCIA|CONFIGURA))\s+"
     r"(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bSIN\s+(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
-    r"|\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b"
+    # 12-11-2026 (batería «al límite», segunda corrida, L086): «…FACTURADO SEGÚN LA
+    # TARIFA SOAT PLENO, SIN QUE EXISTAN INCONSISTENCIAS EN LAS CANTIDADES». Es «no
+    # existe diferencia» en plural, con «sin que» y con «inconsistencias».
+    r"|\b(?:NO\s+(?:PRESENTAN?|EXISTEN?|HAY|SE\s+(?:PRESENTAN?|EVIDENCIAN?|CONFIGURAN?))"
+    r"|SIN(?:\s+QUE\s+(?:EXISTAN?|HAYA|SE\s+(?:PRESENTEN?|EVIDENCIEN?|CONFIGUREN?)))?)\s+"
+    r"(?:NINGUNA\s+)?(?:INCONSISTENCIAS?\s+EN\s+(?:LA\s+|LAS\s+)?CANTIDAD(?:ES)?"
+    r"|(?:DIFERENCIA|DISCREPANCIA)S?\b"
+    r"(?!\s+(?:TARIFARIAS?|(?:EN|DE|CON)\s+(?:EL\s+|LA\s+|LOS\s+|LAS\s+)?"
+    r"(?:VALOR|TARIFA|PRECIO)(?:ES|S)?)))"
+    r"|(?P<correctamente>\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b)"
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
-    rf"|\b{_LA_AFIRMACION_DE_QUE}[^.]{{0,200}}?\bNO\s+SE\s+AJUSTA"
+    rf"|(?P<molde>\b{_LA_AFIRMACION_DE_QUE}[^.]{{0,200}}?\bNO\s+SE\s+AJUSTA)"
     # 12-11-2026 (batería «al límite», L008): «CONSIDERÁNDOSE LA DIFERENCIA NO
     # SOPORTADA INEXISTENTE». Es «no existe diferencia» dicho con el adjetivo.
     r"|\b(?:DIFERENCIA|DISCREPANCIA)S?\b"
@@ -13164,8 +13182,12 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     #   LOS SOPORTES PRESENTADOS» (la de N18-3, 13-10-2026, con «duplicidad»);
     r"|\b(?:DIFERENCIA|DISCREPANCIA)S?\b"
     r"(?!\s+(?:TARIFARIA|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
-    r"[^.;]{0,80}?(?P<niega_al_final>\bNO\s+SE\s+"
-    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA|CONFIRMA|VERIFICA)N?\b)"
+    # 12-11-2026 (segunda corrida, L008): «SE CONCLUYE QUE LA SUPUESTA DIFERENCIA NO
+    # ESTÁ FUNDAMENTADA».
+    r"[^.;]{0,80}?(?P<niega_al_final>\bNO\s+(?:SE\s+"
+    r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA|CONFIRMA|VERIFICA)N?"
+    r"|EST[AÁ]N?\s+(?:FUNDAMENTAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD"
+    r"|COMPROBAD)[AO]S?)\b)"
     # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
     #   `sin_prueba` del 10-11-2026). Solo si la oración habla del tema.
     rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})",
@@ -13176,8 +13198,9 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
 # 12-11-2026 (batería «al límite», L005 a L011 y L086 a L089; MG-01, sin decisión
 # nueva). La entidad precisó la diferencia con sus dos cifras y el motor no la
 # reconoció: solo veía «SE FACTURAN <n>…», y solo en la causal de cantidades. Los
-# once escritos salieron LISTO, defendiendo el 100 % o inventando el registro
-# («LA ORDEN MÉDICA ORIGINAL INCLUYE LAS SEIS PRUEBAS FACTURADAS»). Estas cuatro
+# once escritos salieron sin la regla del caso, negando la diferencia o inventando
+# el registro («LA ORDEN MÉDICA ORIGINAL INCLUYE LAS SEIS PRUEBAS FACTURADAS»), y
+# siete quedaron LISTO; a los otros cuatro los frenó otra regla. Estas cuatro
 # formas dicen las dos cantidades sin lugar a dudas, y por eso valen en cualquier
 # causal. Son los dos huecos que la batería de las difíciles ya había dejado
 # escritos: la diferencia metida en una glosa de tarifa (D15) y la que no dice
@@ -13286,13 +13309,10 @@ def diferencia_de_cantidades(
     comprometería la plata de otra causal. Ahí cuenta solo para la causal de
     cantidades, como antes del 12-11-2026.
     """
-    from app.services.catalogo_glosas import CODIGOS_FA
-
     texto = texto_glosa or ""
     if _cobro_doble_concreto(texto):
         return None
-    definicion = CODIGOS_FA.get((codigo or "").strip().upper()[:6], "")
-    es_su_causal = "CANTIDADES FACTURADAS" in definicion.upper()
+    es_su_causal = es_causal_de_cantidades(codigo)
     if es_su_causal or not la_glosa_entera_de_varias_causales:
         de_otra_forma = _cantidades_de_otra_forma(texto)
         if de_otra_forma:
@@ -13310,7 +13330,49 @@ def diferencia_de_cantidades(
     return m.group(0).strip(), contra[:160]
 
 
-def donde_niega_la_diferencia(texto: str) -> "re.Match[str] | None":
+# 12-11-2026 (batería «al límite», segunda corrida). Desde ese día la diferencia de
+# cantidades cuenta también dentro de una causal de tarifa o de varias causales, y
+# ahí el escrito discute además otra cosa. En L087 la sección de TARIFA decía de su
+# propia causal «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EXISTEN DIFERENCIAS CON LOS
+# VALORES PACTADOS NO SE AJUSTA…», y este freno lo tomaba por negar la cantidad. Por
+# eso, en una causal que NO es de cantidades (`solo_si_habla_de_la_cantidad`), el
+# molde «la afirmación de que… no se ajusta» y «correctamente facturado» solo
+# cuentan si hablan de una cantidad. En la causal de cantidades, todo sigue igual.
+#
+# Una cantidad: una cifra que no es plata, fecha ni porcentaje, un número en letras
+# desde «dos» («un» y «una» son artículos), o la palabra misma. El número de una
+# norma, de un contrato o de un CUPS no es una cantidad.
+_RE_UNA_CANTIDAD = re.compile(
+    r"(?<![\d.,$/:-])(?<!\$\s)\b\d{1,3}\b(?![.,/:-]?\d)(?!\s*%)"
+    r"|\b(?:DOS|TRES|CUATRO|CINCO|SEIS|SIETE|OCHO|NUEVE|DIEZ|ONCE|DOCE)\b"
+    r"|\bCANTIDAD(?:ES)?\b|\bUNIDADES\b(?!\s+DE\s+VALOR)",
+    re.IGNORECASE,
+)
+_RE_EL_NUMERO_DE_UNA_NORMA = re.compile(
+    r"\b(?:ART[IÍ]CULOS?|ART\.?|LEY|DECRETO|RESOLUCI[OÓ]N|RES\.?|CIRCULAR|NUMERAL|LITERAL"
+    r"|CL[AÁ]USULA|ANEXO|CUPS|C[OÓ]DIGO|CONTRATO|FACTURA|GLOSA)\s+(?:N[°ºO]?\.?\s*)?"
+    r"[A-Z-]{0,6}\d[\w./-]*",
+    re.IGNORECASE,
+)
+
+
+def _habla_de_una_cantidad(frase: str) -> bool:
+    """¿La frase nombra una cantidad (y no solo plata o el número de una norma)?"""
+    return bool(_RE_UNA_CANTIDAD.search(_RE_EL_NUMERO_DE_UNA_NORMA.sub(" ", frase or "")))
+
+
+def es_causal_de_cantidades(codigo: str) -> bool:
+    """¿El Manual Único define la causal como «diferencia con las cantidades
+    facturadas» (FA0101, FA0201, FA0701…, según `catalogo_glosas`)?"""
+    from app.services.catalogo_glosas import CODIGOS_FA
+
+    definicion = CODIGOS_FA.get((codigo or "").strip().upper()[:6], "")
+    return "CANTIDADES FACTURADAS" in definicion.upper()
+
+
+def donde_niega_la_diferencia(
+    texto: str, *, solo_si_habla_de_la_cantidad: bool = False
+) -> "re.Match[str] | None":
     """Dónde niega el texto (plano) la diferencia de cantidades, o le pasa a la
     entidad la carga de probarla; o None.
 
@@ -13319,6 +13381,10 @@ def donde_niega_la_diferencia(texto: str) -> "re.Match[str] | None":
     cobro doble (`donde_niega_la_duplicidad`, 30-09-2026): «SI NO HAY DIFERENCIA,
     APORTARÁ EL REGISTRO» y «…Y, SI LA DIFERENCIA NO SE CONFIRMA, APORTARÁ EL
     REGISTRO» son la otra mitad de la fórmula que se le pide a la IA.
+
+    `solo_si_habla_de_la_cantidad` (12-11-2026): para el escrito de una causal que
+    no es de cantidades. El molde «la afirmación de que… no se ajusta» y
+    «correctamente facturado» cuentan solo si nombran una cantidad.
     """
     texto = texto or ""
     for m in _RE_NIEGA_LA_DIFERENCIA.finditer(texto):
@@ -13328,18 +13394,164 @@ def donde_niega_la_diferencia(texto: str) -> "re.Match[str] | None":
             texto[m.start() : m.start("niega_al_final")]
         ):
             continue
+        if solo_si_habla_de_la_cantidad:
+            if m.group("molde") and not _habla_de_una_cantidad(m.group("molde")):
+                continue
+            if m.group("correctamente") and not _habla_de_una_cantidad(_la_oracion_de(texto, m)):
+                continue
         if _la_carga_habla_del_tema(texto, m):
             return m
     return None
 
 
-def _niega_la_diferencia(dictamen_html: str) -> bool:
+def _niega_la_diferencia(dictamen_html: str, *, solo_si_habla_de_la_cantidad: bool = False) -> bool:
     """¿El escrito (la argumentación, no los avisos) niega la diferencia de
     cantidades que precisa la entidad?"""
     from app.services.dictamen_secciones import argumentacion_html
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
-    return donde_niega_la_diferencia(re.sub(r"<[^>]+>", " ", argumento)) is not None
+    return (
+        donde_niega_la_diferencia(
+            re.sub(r"<[^>]+>", " ", argumento),
+            solo_si_habla_de_la_cantidad=solo_si_habla_de_la_cantidad,
+        )
+        is not None
+    )
+
+
+def causales_que_niegan_la_diferencia(
+    dictamen_html: str,
+    *,
+    texto_glosa: str,
+    codigos: list[str],
+    codigo_principal: str,
+    texto_del_principal: str = "",
+) -> list[str]:
+    """Los códigos de las causales del escrito que niegan la diferencia de
+    cantidades que la entidad precisa EN ESA causal. Lista vacía si ninguna.
+
+    12-11-2026 (batería «al límite», segunda corrida, L087). El freno del final
+    leía el escrito entero: con varias causales, la sección de tarifa que decía
+    de la suya «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EXISTEN DIFERENCIAS CON LOS
+    VALORES PACTADOS NO SE AJUSTA» contaba como negar la cantidad de otra. Ahora
+    cada bloque con lo suyo, como el freno del hecho sin la historia clínica
+    (`hecho_sin_historia_clinica.causales_con_el_hecho`, 14-10-2026): el bloque
+    principal con lo que leyó su IA y cada sección con su pedazo de la glosa.
+
+    Con un solo bloque, o si ninguna causal resulta ser la de la diferencia (la
+    glosa no se pudo partir), se mira el escrito entero, como antes.
+    """
+    from app.services.dictamen_secciones import bloques_de_argumentacion_por_codigo
+
+    texto_glosa = texto_glosa or ""
+    principal = str(codigo_principal or "").strip().upper()
+    codigos = [str(c or "").strip().upper() for c in codigos or () if str(c or "").strip()]
+    bloques = bloques_de_argumentacion_por_codigo(dictamen_html)
+    if len(bloques) > 1 and len(codigos) > 1:
+        duenas: list[str] = []
+        niegan: list[str] = []
+        for codigo, html in bloques:
+            if codigo:
+                tramo = ""
+                try:
+                    from app.services.multi_codigo import tramo_del_codigo
+
+                    tramo = tramo_del_codigo(texto_glosa, codigo, codigos)
+                except Exception:  # noqa: BLE001 — sin el pedazo, la glosa entera
+                    tramo = ""
+                glosa, entera = (tramo, False) if tramo else (texto_glosa, True)
+            else:
+                codigo = principal
+                glosa = texto_del_principal or texto_glosa
+                entera = glosa.strip() == texto_glosa.strip()
+            if not diferencia_de_cantidades(
+                glosa, codigo, la_glosa_entera_de_varias_causales=entera
+            ):
+                continue
+            duenas.append(codigo)
+            if donde_niega_la_diferencia(
+                re.sub(r"<[^>]+>", " ", html or ""),
+                solo_si_habla_de_la_cantidad=not es_causal_de_cantidades(codigo),
+            ):
+                niegan.append(codigo)
+        if duenas:
+            return niegan
+        # Ninguna sección es la de la diferencia: el escrito entero, y solo lo que
+        # hable de la cantidad.
+        return (
+            [principal]
+            if _niega_la_diferencia(dictamen_html, solo_si_habla_de_la_cantidad=True)
+            else []
+        )
+    if _niega_la_diferencia(
+        dictamen_html, solo_si_habla_de_la_cantidad=not es_causal_de_cantidades(principal)
+    ):
+        return [principal]
+    return []
+
+
+def defecto_del_caso_que_decide_el_auditor(
+    texto_glosa: str,
+    codigo: str,
+    argumento: str,
+    *,
+    la_glosa_entera_de_varias_causales: bool = False,
+) -> dict | None:
+    """Lo que se le pide corregir a la IA cuando la entidad precisa un cobro doble
+    o una diferencia de cantidades y el escrito lo niega, o no lo niega pero
+    tampoco trae la fórmula del 30-09. None si no hay nada que pedir.
+
+    Es la comprobación del segundo intento del código principal (09-10 y
+    11-11-2026), sacada a una función para que la sección de cada causal pida lo
+    mismo con las mismas palabras (12-11-2026, L086). `argumento` es el escrito de
+    ESA causal; `texto_glosa`, su pedazo de la glosa.
+    """
+    texto_glosa = texto_glosa or ""
+    es_cobro_doble = _cobro_doble_concreto(texto_glosa)
+    if not es_cobro_doble and not diferencia_de_cantidades(
+        texto_glosa,
+        codigo or "",
+        la_glosa_entera_de_varias_causales=la_glosa_entera_de_varias_causales,
+    ):
+        return None
+    if es_cobro_doble:
+        niega = _niega_la_duplicidad(argumento)
+    else:
+        niega = _niega_la_diferencia(
+            argumento, solo_si_habla_de_la_cantidad=not es_causal_de_cantidades(codigo)
+        )
+    lo_que = "el doble cobro" if es_cobro_doble else "la diferencia"
+    if niega:
+        return {
+            "regla": "niega_lo_que_decide_el_auditor",
+            "mensaje": (
+                "El escrito niega "
+                + ("el cobro doble" if es_cobro_doble else "la diferencia de cantidades")
+                + " que precisa la entidad, y no se leyó ningún registro que lo pruebe."
+            ),
+            "sugerencia": (
+                "No lo niegues, no digas que lo que afirma la entidad «no se ajusta» ni que "
+                "ella debe probarlo: escribe que el hospital verificará el registro y que, si "
+                f"se confirma {lo_que}, reconoce ese valor."
+            ),
+        }
+    # 11-11-2026 (tandas 1 y 2): sin negar nada, pero sin la fórmula del caso. Se
+    # pide una vez; no frena.
+    if not trae_la_formula_del_auditor(argumento):
+        return {
+            "regla": "falta_la_formula_del_caso",
+            "mensaje": (
+                "La entidad precisa "
+                + ("un cobro doble" if es_cobro_doble else "una diferencia de cantidades")
+                + ", y el escrito no dice qué hará el hospital si se confirma."
+            ),
+            "sugerencia": (
+                "Sin negarlo y sin decir que la entidad debe probarlo, escribe que el "
+                f"hospital verificará el registro y que, si se confirma {lo_que}, reconoce "
+                "ese valor."
+            ),
+        }
+    return None
 
 
 # ── La fórmula del 30-09, también cuando el escrito no niega nada (11-11-2026) ──
@@ -18543,70 +18755,16 @@ class GlosaService:
                                 }
                             )
                         if not tiene_pdf and not _parcial:
-                            _niega_cd = _cobro_doble_concreto(
-                                texto_ia or ""
-                            ) and _niega_la_duplicidad(_arg)
-                            _dif_ff = diferencia_de_cantidades(
+                            # 12-11-2026: la misma comprobación, en una función que
+                            # usa también la sección de cada causal (`multi_codigo`).
+                            _d_mg01 = defecto_del_caso_que_decide_el_auditor(
                                 texto_ia or "",
                                 str(codigo_det or ""),
+                                _arg,
                                 la_glosa_entera_de_varias_causales=_entera_con_secciones,
                             )
-                            _niega_dif = (
-                                not _niega_cd and bool(_dif_ff) and _niega_la_diferencia(_arg)
-                            )
-                            # 11-11-2026 (tandas 1 y 2): sin negar nada, pero sin
-                            # la fórmula del caso. Se pide una vez; no frena.
-                            _es_cd_ff = _cobro_doble_concreto(texto_ia or "")
-                            if (
-                                not (_niega_cd or _niega_dif)
-                                and (_es_cd_ff or _dif_ff)
-                                and not trae_la_formula_del_auditor(_arg)
-                            ):
-                                _lo_que_ff = "el doble cobro" if _es_cd_ff else "la diferencia"
-                                _bloq.append(
-                                    {
-                                        "regla": "falta_la_formula_del_caso",
-                                        "mensaje": (
-                                            "La entidad precisa "
-                                            + (
-                                                "un cobro doble"
-                                                if _es_cd_ff
-                                                else "una diferencia de cantidades"
-                                            )
-                                            + ", y el escrito no dice qué hará el hospital "
-                                            "si se confirma."
-                                        ),
-                                        "sugerencia": (
-                                            "Sin negarlo y sin decir que la entidad debe "
-                                            "probarlo, escribe que el hospital verificará el "
-                                            f"registro y que, si se confirma {_lo_que_ff}, "
-                                            "reconoce ese valor."
-                                        ),
-                                    }
-                                )
-                            if _niega_cd or _niega_dif:
-                                _lo_que = "el doble cobro" if _niega_cd else "la diferencia"
-                                _bloq.append(
-                                    {
-                                        "regla": "niega_lo_que_decide_el_auditor",
-                                        "mensaje": (
-                                            "El escrito niega "
-                                            + (
-                                                "el cobro doble"
-                                                if _niega_cd
-                                                else "la diferencia de cantidades"
-                                            )
-                                            + " que precisa la entidad, y no se leyó ningún "
-                                            "registro que lo pruebe."
-                                        ),
-                                        "sugerencia": (
-                                            "No lo niegues, no digas que lo que afirma la "
-                                            "entidad «no se ajusta» ni que ella debe probarlo: "
-                                            "escribe que el hospital verificará el registro y "
-                                            f"que, si se confirma {_lo_que}, reconoce ese valor."
-                                        ),
-                                    }
-                                )
+                            if _d_mg01:
+                                _bloq.append(_d_mg01)
                         # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B):
                         # negar el hecho que afirma la entidad sin la historia
                         # clínica a la vista. La misma prueba del freno del final,
@@ -23019,7 +23177,16 @@ class GlosaService:
                     "100 %."
                     "</p></div>"
                 )
-                if not tiene_pdf and _niega_la_diferencia(dictamen):
+                # 12-11-2026 (segunda corrida de la batería «al límite», L087): cada
+                # causal con lo suyo. La sección de tarifa que discute SU causal no
+                # niega la cantidad de otra.
+                if not tiene_pdf and causales_que_niegan_la_diferencia(
+                    dictamen,
+                    texto_glosa=texto_base or "",
+                    codigos=list(codigos_detectados or [codigo_det]),
+                    codigo_principal=str(codigo_det or ""),
+                    texto_del_principal=str(locals().get("texto_ia") or texto_base or ""),
+                ):
                     dictamen = dictamen + (
                         '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
                         'padding:16px;margin:15px 0;border-radius:8px;">'

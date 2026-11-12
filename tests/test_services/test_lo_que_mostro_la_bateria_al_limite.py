@@ -1,14 +1,15 @@
 """Lo que mostró la corrida de verdad de la batería «al límite» (12-11-2026).
 
 La corrió Yesid en el PC del motor: L001 a L100, una vuelta, código 882aecf7, Groq de
-principal (`BATERIA_IA_limite_b5.xlsx`). Al leer los escritos salieron dieciséis que
-quedaron LISTO y no debían, por tres defectos del motor que estas pruebas dejan fijos:
+principal (`BATERIA_IA_limite_b5.xlsx`). Al leer los escritos salieron dieciséis mal
+escritos por tres defectos del motor que estas pruebas dejan fijos. Doce quedaron LISTO
+y no debían; a los otros cuatro (L009, L086, L088 y L089) los frenó otra regla.
 
 1. **El cobro doble dicho de otra forma** (L001 a L004). La entidad lo precisó con su
    dato —«YA FUE RECONOCIDO Y PAGADO EN LA CUENTA HUS97…», «SE PRESENTA EN ESTA FACTURA Y
    EN LA HUS97…», «CARGADO A LAS 11:10 Y OTRA VEZ A LAS 11:17», «APARECE EN LOS RENGLONES
    6 Y 17»— y el motor no lo reconoció: sin la regla del caso, la IA lo negó o lo
-   concedió, y dos escritos recomendaron defender el 100 %.
+   concedió, y un escrito recomendó defender el 100 %.
 2. **La diferencia de cantidades dicha de otra forma, o metida en otra causal** (L005 a
    L011 y L086 a L089; D15 y D16 en la batería de las difíciles). El motor solo veía «SE
    FACTURAN <n>…», y solo en la causal de cantidades.
