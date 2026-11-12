@@ -33,6 +33,12 @@ de la Papelera) ahora es **P-201**. Las preguntas son las mismas.
 - La prueba del registro vuelve a pasar sobre el árbol fusionado.
 - Hay una prueba nueva que fija cuál es P-200 y cuál es P-201, para que nadie lo
   devuelva sin darse cuenta.
+- La batería completa (`bash scripts/verificar.sh`) se corrió sobre la rama principal
+  ya con los dos PR juntos y con este arreglo: **VERDE**, 27.751 pruebas pasaron y 55
+  se saltaron, en 12 min 14 s. El juego dorado, 297 de 297. Son las 27.730 del #1141,
+  las 20 que trajo el #1140 y la nueva de aquí.
+- **No toca al motor del PC:** es un número en un documento y una prueba. El PC recibe
+  el #1141 igual.
 
 #### PENDIENTE
 
