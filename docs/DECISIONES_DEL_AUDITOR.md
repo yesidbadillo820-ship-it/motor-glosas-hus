@@ -1897,6 +1897,28 @@ fue precisando. Lo propio de cada entidad está en su frente.
       mantiene la respuesta de la inicial y pide la conciliación.
   *(03-11-2026 · chat de ese día ·
   `bitacora/2026-11-03_1431_respuestas-del-03-11-chicamocha-sanitas-uis-y-famisanar.md`)*
+  - *11-11-2026 (Yesid, chat):* dio la ruta donde quedan las respuestas que ya
+    tienen GI: «todo eso se le hizo gi y demas y necesito dejarlas en la ruta»
+    `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026\RESPUESTA GLOSAS (GI-GR-DEV)\11. NOVIEMBRE\<ENTIDAD>`.
+    Y el control del mes (`11_NOVIEMBRE.xlsx`) se llena «colocandole este gi a
+    las facturas que correspondan solo con las mias no mas no de los otros
+    gestores». → *Sin preguntar:* la carpeta de cada consecutivo va ahí, dentro
+    de su entidad, y en el control solo se tocan las facturas de sus
+    consecutivos.
+    - *Lo aplicó Claude, falta que lo confirme:* en los demás meses la ruta es
+      la misma, con la carpeta del mes de la respuesta. Si la entidad no tiene
+      carpeta ese mes, se propone crearla con el nombre del mes anterior. La
+      subcarpeta «RESPUESTA GLOSA INICIAL» o «GLOSA RESPUESTA RATIFICADA» se usa
+      solo si esa entidad ya la usa. En Z: solo se agrega: no se reemplaza ni se
+      borra. El control compartido no se reemplaza: se le entrega la copia
+      llena y él pasa las celdas (como en DS-21).
+    - *Lo vio Claude en los once controles del año (11-11):* las 49 facturas
+      de sus siete consecutivos de noviembre están en `10 OCTUBRE.xlsx`, hojas
+      INICIAL y RATIFICADA, incluidas las que se le entregaron el 03-11. En
+      `11 NOVIEMBRE.xlsx` no está ninguna. El consecutivo va en la columna T de
+      INICIAL y en la L de RATIFICADA. Una celda que ya trae algo no se cambia
+      (P-197).
+    *(`bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
   04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
   renglones, 22 facturas, $87.466.639) con 62 SLNSERPRO vacíos, y el export de
@@ -5089,6 +5111,27 @@ aquí y pasa a su frente.
   - *Mientras tanto:* el GI-33-5679-2026 lleva el destino entre corchetes.
 
   *(06-11-2026 · lo vio Claude al armar el GI · decide Yesid)*
+- **P-197 · El control del mes: ¿llevan el GI de Yesid las facturas que él
+  respondió y que están a nombre de otro gestor?** (En la rama de este chat se
+  llamó P-190 hasta el 12-11-2026: otro chat tomó ese número para «7 ·
+  Informes» y ya estaba fusionado.) El 11-11 pidió llenar el
+  control «solo con las mias no mas no de los otros gestores» (OT-10). En el
+  control de octubre, 11 de las 49 facturas de sus consecutivos de noviembre
+  están a nombre de KAREN ORTIZ: las cinco de FAMISANAR del GI-33-5678 y las
+  seis de MUTUAL SER del GI-33-5679.
+  - Tres de las de MUTUAL (572027, 572544 y 572525) ya traen
+    `GI-19-5650-2026`, con fecha 28-10 y medio PLATAFORMA. Esas no se tocaron.
+  - *Mientras tanto (lo aplicó Claude):* en la copia que se le entregó se
+    llenaron las ocho que tenían la celda vacía. En la lista van aparte, con
+    «A NOMBRE DE KAREN ORTIZ». Él pasa las celdas al control de Z: y decide si
+    esas van.
+  - *11-11-2026, 15:26 (lo vio Claude en la copia del control que trajo el
+    programa; él no lo dijo en el chat):* las ocho celdas ya están llenas en
+    el control de Z:, igual que las otras 38. Queda por decir qué pasa con las
+    tres que ya traían `GI-19-5650-2026`.
+
+  *(11-11-2026 · lo vio Claude al llenar el control · decide Yesid ·
+  `bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
 - **P-176 · MUTUAL SER: DGH y el portal no tienen las mismas glosas.** En el
   portal, cada servicio de la 572027, la 572544 y la 572525 trae dos glosas: la AU,
   por el total del servicio, y la TA, por la tarifa. En DGH, Cartera registró una

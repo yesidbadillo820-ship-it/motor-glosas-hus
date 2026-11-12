@@ -108,6 +108,9 @@ Dos límites que mostró la tanda 3 (11-11-2026):
   del servicio (P-45), así que en las glosas de tarifa solo se prueba el camino «sin la
   fecha»: el contrato vigente con su cuenta, que es lo normal en una factura real con
   el RIPS en el expediente, no pasa por esta batería.
+  Desde el 12-11-2026 ese camino lo prueba la batería «al límite»
+  (`docs/BATERIA_PRUEBA_IA_LIMITE.md`), que le simula al motor un RIPS con la fecha del
+  servicio.
 
 ## Lo que salió en cada tanda
 
@@ -169,3 +172,9 @@ Dos límites que mostró la tanda 3 (11-11-2026):
   cosa que la batería no mide: sus facturas son inventadas y nunca tienen RIPS, así
   que el camino «con la fecha del servicio» de las glosas de tarifa no se prueba.
   Está en `bitacora/2026-11-11_1123_tanda-3-de-la-bateria-masiva-y-sus-arreglos.md`.
+- **Tanda 4 (M301 a M400, 12-11-2026, código e4e010f2): quedó a medias, 6 de 100.**
+  Los 6 que corrieron (M301 a M306) salieron sin ninguna falla y ninguno NO LISTO.
+  La batería paró a los 9 minutos porque en el repositorio del PC había archivos
+  distintos a los de GitHub y volvieron a cambiar en plena corrida, con el mismo
+  commit. El Excel no decía cuáles archivos eran; desde ese día sí lo dice, al
+  arrancar y al parar. Hay que volver a correrla.
