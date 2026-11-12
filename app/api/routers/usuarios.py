@@ -8,6 +8,7 @@ from app.models.db import UsuarioRecord, ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_A
 from app.auth import get_password_hash
 from app.api.deps import get_usuario_actual, get_admin, get_coordinador_o_admin
 from app.repositories.audit_repository import AuditRepository
+from app.services import cuentas
 
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
 
@@ -16,6 +17,9 @@ class UsuarioCreate(BaseModel):
     nombre: str
     email: str
     password: str
+    # 12-11-2026: el rol se escoge al crear (antes siempre nacía como gestor y
+    # había que cambiarlo después). Sin él, gestor.
+    rol: Optional[str] = None
 
 
 class UsuarioUpdate(BaseModel):
@@ -29,6 +33,24 @@ class PasswordChange(BaseModel):
 
 class RolChange(BaseModel):
     rol: str
+
+
+class ActivarCambio(BaseModel):
+    """Lo que manda el botón «Desactivar / Activar». Sin nada, cambia el estado."""
+
+    activo: Optional[bool] = None
+    # Al desactivar: el correo de quien recibe las glosas que le faltan por
+    # contestar. Sin él, se quedan a su nombre.
+    pasar_a: Optional[str] = None
+
+
+class GlosasDeLaCuenta(BaseModel):
+    usuario_id: int
+    email: str
+    activo: bool
+    total: int
+    sin_contestar: int
+    valor_sin_contestar: float
 
 
 ROLES_VALIDOS = {ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR, ROL_VIEWER}
@@ -146,160 +168,35 @@ def heatmap_actividad(
     }
 
 
-@router.get("/yo/digest")
+class DesdeLaUltimaVisita(BaseModel):
+    """Lo que la página pinta en el aviso de abajo a la derecha al entrar."""
+
+    desde: str
+    hasta: str
+    severidad: str
+    # A cuántos días hábiles del vencimiento una glosa es crítica (PN-24).
+    umbral_dias: int
+    totales: dict[str, int]
+    nuevas_asignaciones: list[dict]
+    decisiones_eps: list[dict]
+
+
+@router.get("/yo/digest", response_model=DesdeLaUltimaVisita)
 def digest_desde_ultima_visita(
     desde: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """Smart digest: que paso desde la ultima visita del usuario.
+    """Qué pasó desde la última visita de quien entra: asignaciones nuevas,
+    decisiones de las entidades y lo que corre contra el reloj en sus glosas.
 
-    Args:
-        desde: ISO timestamp UTC. Si no se pasa, usa "hace 24 horas".
-
-    Returns:
-        Resumen estructurado con asignaciones, decisiones, vencimientos
-        y comentarios que afectan al usuario logueado.
+    `desde`: la última visita, en ISO y hora universal; sin ella, 24 horas.
+    La cuenta vive en `app/services/desde_la_ultima_visita.py` (12-11-2026:
+    antes estaba aquí, con una regla de vencimiento propia, y se caía).
     """
-    from datetime import datetime, timedelta, timezone as _tz
-    from app.models.db import GlosaRecord, AuditLogRecord
+    from app.services import desde_la_ultima_visita
 
-    if desde:
-        try:
-            cursor = datetime.fromisoformat(desde.replace("Z", "+00:00"))
-            if cursor.tzinfo is None:
-                cursor = cursor.replace(tzinfo=_tz.utc)
-        except Exception:
-            cursor = datetime.now(_tz.utc) - timedelta(hours=24)
-    else:
-        cursor = datetime.now(_tz.utc) - timedelta(hours=24)
-
-    ahora = datetime.now(_tz.utc)
-    en_24h = ahora + timedelta(hours=24)
-    miEmail = current_user.email.lower()
-
-    # 1. Asignaciones nuevas dirigidas a mi (audit_log con BULK_ASIGNAR/ASIGNAR/AUTO_ASIGNAR)
-    nuevas_asignaciones = (
-        db.query(AuditLogRecord)
-        .filter(AuditLogRecord.timestamp > cursor)
-        .filter(AuditLogRecord.accion.in_(["ASIGNAR", "BULK_ASIGNAR", "AUTO_ASIGNAR"]))
-        .filter(AuditLogRecord.valor_nuevo.ilike(f"%{miEmail}%"))
-        .order_by(AuditLogRecord.timestamp.desc())
-        .limit(50)
-        .all()
-    )
-
-    # 2. Decisiones EPS sobre mis glosas
-    decisiones_eps = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.fecha_decision_eps.isnot(None))
-        .filter(GlosaRecord.fecha_decision_eps > cursor)
-        .filter(
-            (GlosaRecord.auditor_email == current_user.email)
-            | (GlosaRecord.gestor_nombre == current_user.email)
-        )
-        .order_by(GlosaRecord.fecha_decision_eps.desc())
-        .limit(30)
-        .all()
-    )
-
-    # 3. Mis glosas que vencen en las proximas 24h
-    proximas_a_vencer = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.estado.in_(["RADICADA", "EN_REVISION", "BORRADOR"]))
-        .filter(GlosaRecord.fecha_vencimiento.isnot(None))
-        .filter(GlosaRecord.fecha_vencimiento <= en_24h)
-        .filter(GlosaRecord.fecha_vencimiento >= ahora)
-        .filter(
-            (GlosaRecord.auditor_email == current_user.email)
-            | (GlosaRecord.gestor_nombre == current_user.email)
-        )
-        .order_by(GlosaRecord.fecha_vencimiento.asc())
-        .limit(20)
-        .all()
-    )
-
-    # 4. Mis glosas YA VENCIDAS sin responder (urgente!)
-    mias_vencidas = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.estado.in_(["RADICADA", "EN_REVISION", "BORRADOR"]))
-        .filter(GlosaRecord.fecha_vencimiento.isnot(None))
-        .filter(GlosaRecord.fecha_vencimiento < ahora)
-        .filter(
-            (GlosaRecord.auditor_email == current_user.email)
-            | (GlosaRecord.gestor_nombre == current_user.email)
-        )
-        .order_by(GlosaRecord.fecha_vencimiento.asc())
-        .limit(10)
-        .all()
-    )
-
-    # Severidad global del digest
-    severidad = "ok"
-    if mias_vencidas:
-        severidad = "critica"
-    elif len(proximas_a_vencer) >= 5:
-        severidad = "alta"
-    elif nuevas_asignaciones:
-        severidad = "info"
-
-    return {
-        "desde": cursor.isoformat(),
-        "hasta": ahora.isoformat(),
-        "severidad": severidad,
-        "totales": {
-            "nuevas_asignaciones": len(nuevas_asignaciones),
-            "decisiones_eps": len(decisiones_eps),
-            "proximas_a_vencer_24h": len(proximas_a_vencer),
-            "mias_vencidas": len(mias_vencidas),
-        },
-        "nuevas_asignaciones": [
-            {
-                "registro_id": a.registro_id,
-                "timestamp": a.timestamp.isoformat() if a.timestamp else None,
-                "asignado_por": (a.usuario_email or "").split("@")[0],
-                "accion": a.accion,
-            }
-            for a in nuevas_asignaciones[:10]
-        ],
-        "decisiones_eps": [
-            {
-                "id": g.id,
-                "factura": g.factura,
-                "eps": g.eps,
-                "decision": g.decision_eps,
-                "fecha": g.fecha_decision_eps.isoformat() if g.fecha_decision_eps else None,
-                "valor_recuperado": float(g.valor_recuperado or 0),
-                "valor_objetado": float(g.valor_objetado or 0),
-            }
-            for g in decisiones_eps[:10]
-        ],
-        "proximas_a_vencer_24h": [
-            {
-                "id": g.id,
-                "factura": g.factura,
-                "eps": g.eps,
-                "valor_objetado": float(g.valor_objetado or 0),
-                "vencimiento": g.fecha_vencimiento.isoformat() if g.fecha_vencimiento else None,
-                "horas_restantes": int((g.fecha_vencimiento - ahora).total_seconds() // 3600)
-                if g.fecha_vencimiento
-                else None,
-            }
-            for g in proximas_a_vencer
-        ],
-        "mias_vencidas": [
-            {
-                "id": g.id,
-                "factura": g.factura,
-                "eps": g.eps,
-                "valor_objetado": float(g.valor_objetado or 0),
-                "vencida_hace_horas": int((ahora - g.fecha_vencimiento).total_seconds() // 3600)
-                if g.fecha_vencimiento
-                else None,
-            }
-            for g in mias_vencidas
-        ],
-    }
+    return desde_la_ultima_visita.resumen(db, current_user, desde)
 
 
 @router.post("/yo/vacaciones")
@@ -325,7 +222,6 @@ def configurar_vacaciones_propias(
         - delega_a_email debe existir como usuario activo del sistema.
         - hasta no puede ser más de 90 días en el futuro (sanity).
     """
-    from datetime import datetime, timedelta, timezone as _tz
     from app.repositories.audit_repository import AuditRepository
 
     if (
@@ -354,37 +250,19 @@ def configurar_vacaciones_propias(
             pass
         return {"ok": True, "vacaciones": None}
 
-    def _parse_dt(s: str):
-        s = (s or "").strip()
-        if not s:
-            return None
-        # Soporta "YYYY-MM-DD" o ISO completo
-        if "T" not in s and len(s) == 10:
-            s += "T00:00:00"
-        try:
-            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=_tz.utc)
-            return dt
-        except Exception:
-            raise HTTPException(400, f"Fecha invalida: {s}")
-
-    desde = _parse_dt(payload.get("desde"))
-    hasta = _parse_dt(payload.get("hasta"))
-    if not desde or not hasta:
-        raise HTTPException(400, "desde y hasta son requeridos")
-    if desde >= hasta:
-        raise HTTPException(400, "desde debe ser anterior a hasta")
-    if hasta > datetime.now(_tz.utc) + timedelta(days=90):
-        raise HTTPException(400, "hasta no puede ser mas de 90 dias en el futuro")
-
-    delega = (payload.get("delega_a_email") or "").strip().lower()
-    if delega:
-        if delega == current_user.email.lower():
-            raise HTTPException(400, "No te podes delegar a vos mismo")
-        u_dest = db.query(UsuarioRecord).filter(UsuarioRecord.email.ilike(delega)).first()
-        if not u_dest or not (u_dest.activo or 0):
-            raise HTTPException(400, f"Usuario delega_a_email no existe o no esta activo: {delega}")
+    # 12-11-2026: las reglas están en `cuentas.vacaciones_en_regla` (quien
+    # recibe tiene que ser un gestor activo, y el periodo no puede haber pasado).
+    try:
+        desde, hasta, delega = cuentas.vacaciones_en_regla(
+            db,
+            current_user,
+            desde=payload.get("desde"),
+            hasta=payload.get("hasta"),
+            delega_a=payload.get("delega_a_email"),
+        )
+    except cuentas.NoSePuede as e:
+        raise HTTPException(400, str(e))
+    delega = delega or ""
 
     motivo = (payload.get("motivo") or "").strip()[:200]
 
@@ -475,16 +353,21 @@ def actualizar_rustdesk_propio(
     Payload: {rustdesk_id: "123456789", rustdesk_etiqueta: "PC HUS"}
     Para borrar: payload con strings vacíos.
     """
-    rid = (payload.get("rustdesk_id") or "").strip()
+    # 12-11-2026: el programa muestra el número con espacios («123 456 789»);
+    # escrito así se rechazaba con un mensaje en técnico. Se guarda sin ellos.
+    rid = "".join((payload.get("rustdesk_id") or "").split())
     etiqueta = (payload.get("rustdesk_etiqueta") or "").strip()
 
-    # Validación: RustDesk IDs son numéricos de 9 dígitos típicamente,
-    # pero permitimos hasta 40 chars por flexibilidad (instalaciones
-    # custom con relay propio pueden tener IDs alfanuméricos).
+    # Los números de RustDesk son de 9 cifras; se dejan hasta 40 letras o
+    # números por si la instalación usa los suyos.
     if rid and not (rid.replace("-", "").replace("_", "").isalnum() and len(rid) <= 40):
-        raise HTTPException(400, "rustdesk_id inválido (solo alfanuméricos, máx 40 chars)")
+        raise HTTPException(
+            400,
+            "Ese número de escritorio remoto no sirve: lleva solo números o letras (hasta 40). "
+            "Cópielo como aparece en RustDesk.",
+        )
     if etiqueta and len(etiqueta) > 120:
-        raise HTTPException(400, "rustdesk_etiqueta máx 120 chars")
+        raise HTTPException(400, "El nombre del equipo es muy largo: caben 120 letras.")
 
     user = db.query(UsuarioRecord).filter(UsuarioRecord.id == current_user.id).first()
     if not user:
@@ -3669,7 +3552,9 @@ def stats_usuarios(
     for u in todos:
         rol = u.rol or "(SIN_ROL)"
         por_rol[rol] = por_rol.get(rol, 0) + 1
-        if u.totp_secret:
+        # 12-11-2026: cuenta a quien la ACTIVÓ. Antes contaba a quien tenía el
+        # código guardado, también si solo había empezado a configurarla.
+        if getattr(u, "totp_activo", 0) == 1:
             con_2fa += 1
         if not u.nombre:
             sin_nombre += 1
@@ -3712,8 +3597,8 @@ def _garantizar_al_menos_un_super_admin_activo(db: Session, excluir_id: int = No
     if q.count() == 0:
         raise HTTPException(
             status_code=400,
-            detail="No se puede dejar el sistema sin SUPER_ADMIN activo. "
-            "Asigna este rol a otro usuario antes de proceder.",
+            detail="No se puede dejar el motor sin una cuenta de administración activa. "
+            "Déle ese rol a otra cuenta primero.",
         )
 
 
@@ -3723,25 +3608,38 @@ def crear_usuario(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),
 ):
-    """Crea un nuevo usuario (solo SUPER_ADMIN)."""
-    email = data.email.strip().lower()
-    if not email or "@" not in email:
-        raise HTTPException(status_code=400, detail="Email inválido")
-    if len(data.password) < 6:
-        raise HTTPException(status_code=400, detail="La contraseña debe tener mínimo 6 caracteres")
-    if not data.nombre.strip():
-        raise HTTPException(status_code=400, detail="El nombre es requerido")
+    """Crea una cuenta (solo administración). Las reglas del nombre, el correo,
+    la clave y el rol están en `app/services/cuentas.py`.
+
+    La persona tiene que cambiar la clave al entrar: la que pone administración
+    es solo para el primer ingreso.
+    """
+    try:
+        email = cuentas.correo_en_regla(data.email)
+        nombre = cuentas.nombre_en_regla(data.nombre)
+        rol = cuentas.rol_en_regla(data.rol) if (data.rol or "").strip() else ROL_AUDITOR
+    except cuentas.NoSePuede as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    falta = cuentas.lo_que_le_falta_a_la_clave(data.password)
+    if falta:
+        raise HTTPException(status_code=400, detail=falta)
 
     existe = db.query(UsuarioRecord).filter(UsuarioRecord.email == email).first()
     if existe:
-        raise HTTPException(status_code=400, detail="Ya existe un usuario con ese email")
+        raise HTTPException(
+            status_code=400,
+            detail="Ya hay una cuenta con ese correo"
+            + ("" if existe.activo == 1 else " (está inactiva: actívela en la lista)")
+            + ".",
+        )
 
     usuario = UsuarioRecord(
-        nombre=data.nombre.strip(),
+        nombre=nombre,
         email=email,
         password_hash=get_password_hash(data.password),
-        rol=ROL_AUDITOR,
+        rol=rol,
         activo=1,
+        must_change_password=1,
     )
     db.add(usuario)
     db.commit()
@@ -3753,14 +3651,15 @@ def crear_usuario(
         accion="CREAR",
         tabla="usuarios",
         registro_id=usuario.id,
-        detalle=f"Usuario creado: {email} con rol {ROL_AUDITOR}",
+        detalle=f"Usuario creado: {email} con rol {rol}",
     )
 
     return {
         "id": usuario.id,
         "nombre": usuario.nombre,
         "email": usuario.email,
-        "message": "Usuario creado exitosamente",
+        "rol": usuario.rol,
+        "message": "Cuenta creada. La persona tendrá que cambiar la clave al entrar.",
     }
 
 
@@ -3771,41 +3670,41 @@ def editar_usuario(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),
 ):
-    """Edita nombre y/o email de un usuario (solo SUPER_ADMIN).
+    """Cambia el nombre o el correo de una cuenta (solo administración).
 
-    Al menos uno de los dos campos debe venir en el body. El email
-    se normaliza a minúsculas y se valida unicidad.
+    12-11-2026: al cambiar el correo, las glosas que estaban a nombre del
+    correo viejo pasan al nuevo (`cuentas.mover_el_correo`). Antes se quedaban
+    a nombre de un correo que ya no era de nadie: en la prueba, 953 glosas.
     """
     usuario = db.query(UsuarioRecord).filter(UsuarioRecord.id == usuario_id).first()
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
     cambios = []
-    if data.nombre is not None:
-        nuevo_nombre = data.nombre.strip()
-        if not nuevo_nombre:
-            raise HTTPException(status_code=400, detail="El nombre no puede estar vacío")
-        if nuevo_nombre != usuario.nombre:
-            cambios.append(("nombre", usuario.nombre, nuevo_nombre))
-            usuario.nombre = nuevo_nombre
+    movido = {"glosas": 0, "delegaciones": 0}
+    try:
+        if data.nombre is not None:
+            nuevo_nombre = cuentas.nombre_en_regla(data.nombre)
+            if nuevo_nombre != usuario.nombre:
+                cambios.append(("nombre", usuario.nombre, nuevo_nombre))
+                usuario.nombre = nuevo_nombre
 
-    if data.email is not None:
-        nuevo_email = data.email.strip().lower()
-        if not nuevo_email or "@" not in nuevo_email:
-            raise HTTPException(status_code=400, detail="Email inválido")
-        if nuevo_email != usuario.email:
-            ya_existe = (
-                db.query(UsuarioRecord)
-                .filter(
-                    UsuarioRecord.email == nuevo_email,
-                    UsuarioRecord.id != usuario_id,
+        if data.email is not None:
+            nuevo_email = cuentas.correo_en_regla(data.email)
+            if nuevo_email != usuario.email:
+                ya_existe = (
+                    db.query(UsuarioRecord)
+                    .filter(UsuarioRecord.email == nuevo_email, UsuarioRecord.id != usuario_id)
+                    .first()
                 )
-                .first()
-            )
-            if ya_existe:
-                raise HTTPException(status_code=400, detail="Ya existe un usuario con ese email")
-            cambios.append(("email", usuario.email, nuevo_email))
-            usuario.email = nuevo_email
+                if ya_existe:
+                    raise HTTPException(status_code=400, detail="Ya hay una cuenta con ese correo.")
+                cambios.append(("email", usuario.email, nuevo_email))
+                movido = cuentas.mover_el_correo(db, usuario.email, nuevo_email)
+                usuario.email = nuevo_email
+    except cuentas.NoSePuede as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
 
     if not cambios:
         return {
@@ -3819,6 +3718,9 @@ def editar_usuario(
     db.refresh(usuario)
 
     for campo, anterior, nuevo in cambios:
+        detalle = f"{campo.capitalize()} cambiado de '{anterior}' a '{nuevo}'"
+        if campo == "email":
+            detalle += f" · {movido['glosas']} glosa(s) pasaron al correo nuevo"
         AuditRepository(db).registrar(
             usuario_email=current_user.email,
             usuario_rol=current_user.rol,
@@ -3828,7 +3730,7 @@ def editar_usuario(
             campo=campo,
             valor_anterior=anterior,
             valor_nuevo=nuevo,
-            detalle=f"{campo.capitalize()} cambiado de '{anterior}' a '{nuevo}'",
+            detalle=detalle,
         )
 
     return {
@@ -3838,6 +3740,7 @@ def editar_usuario(
         "email": usuario.email,
         "rol": usuario.rol,
         "activo": usuario.activo,
+        "glosas_movidas": movido["glosas"],
     }
 
 
@@ -3854,9 +3757,13 @@ def cambiar_password(
     autenticado podía sobreescribir el password de otro (incluido el
     SUPER_ADMIN) y tomar la cuenta. El auto-servicio legítimo vive en
     POST /auth/cambiar-password, que exige la contraseña actual.
+
+    12-11-2026: la clave que pone administración cumple la misma regla que la
+    que escoge la persona (8, con letra y número). Antes bastaban 6 letras.
     """
-    if len(data.nueva_password) < 6:
-        raise HTTPException(status_code=400, detail="La contraseña debe tener mínimo 6 caracteres")
+    falta = cuentas.lo_que_le_falta_a_la_clave(data.nueva_password)
+    if falta:
+        raise HTTPException(status_code=400, detail=falta)
 
     usuario = db.query(UsuarioRecord).filter(UsuarioRecord.id == usuario_id).first()
     if not usuario:
@@ -3878,7 +3785,10 @@ def cambiar_password(
         campo="password",
         detalle=f"Contraseña cambiada para usuario {usuario.email}",
     )
-    return {"message": "Contraseña actualizada exitosamente"}
+    return {
+        "message": "Clave cambiada. La persona tendrá que poner una propia al entrar.",
+        "debe_cambiarla": True,
+    }
 
 
 @router.patch("/{usuario_id}/rol")
@@ -3889,11 +3799,10 @@ def cambiar_rol(
     current_user: UsuarioRecord = Depends(get_admin),
 ):
     """Cambia el rol de un usuario (solo SUPER_ADMIN)."""
-    nuevo_rol = data.rol.upper()
-    if nuevo_rol not in ROLES_VALIDOS:
-        raise HTTPException(
-            status_code=400, detail=f"Rol inválido. Use: {', '.join(ROLES_VALIDOS)}"
-        )
+    try:
+        nuevo_rol = cuentas.rol_en_regla(data.rol)
+    except cuentas.NoSePuede as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     usuario = db.query(UsuarioRecord).filter(UsuarioRecord.id == usuario_id).first()
     if not usuario:
@@ -3918,75 +3827,83 @@ def cambiar_rol(
         valor_nuevo=nuevo_rol,
         detalle=f"Rol cambiado de {anterior} a {nuevo_rol} para {usuario.email}",
     )
-    return {"message": "Rol actualizado", "nuevo_rol": nuevo_rol}
+    return {
+        "message": "Rol cambiado a " + cuentas.NOMBRE_DEL_ROL[nuevo_rol] + ".",
+        "nuevo_rol": nuevo_rol,
+    }
+
+
+@router.get("/{usuario_id}/glosas", response_model=GlosasDeLaCuenta)
+def glosas_de_la_cuenta(
+    usuario_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Cuántas glosas tiene esa cuenta a su nombre y cuántas le faltan por
+    contestar. La pantalla lo pregunta antes de desactivarla, para decir a
+    quién se le pasan (12-11-2026). Solo lee."""
+    usuario = db.query(UsuarioRecord).filter(UsuarioRecord.id == usuario_id).first()
+    if not usuario:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    return GlosasDeLaCuenta(
+        usuario_id=usuario.id,
+        email=usuario.email or "",
+        activo=usuario.activo == 1,
+        **cuentas.glosas_de(db, usuario),
+    )
+
+
+def _desactivar_o_activar(
+    db: Session, quien: UsuarioRecord, usuario: UsuarioRecord, activo: bool, pasar_a: Optional[str]
+) -> dict:
+    try:
+        if activo:
+            cambio = cuentas.activar(db, quien, usuario)
+        else:
+            cambio = cuentas.desactivar(db, quien, usuario, pasar_a=pasar_a)
+    except cuentas.NoSePuede as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"message": "Cuenta activada" if activo else "Cuenta desactivada", **cambio}
 
 
 @router.patch("/{usuario_id}/activar")
 def activar_desactivar(
     usuario_id: int,
+    data: Optional[ActivarCambio] = None,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    """Activa o desactiva un usuario."""
+    """Activa o desactiva una cuenta. Sin `activo` en el cuerpo, le cambia el
+    estado que tenga. Al desactivar se puede decir a quién le pasan las glosas
+    que le faltan por contestar (`pasar_a`). Reglas: `cuentas.desactivar`."""
     usuario = db.query(UsuarioRecord).filter(UsuarioRecord.id == usuario_id).first()
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
-
-    anterior = usuario.activo
-    # Si se va a desactivar a un SUPER_ADMIN, validar que quede al menos otro activo
-    if anterior == 1 and usuario.rol == ROL_SUPER_ADMIN:
-        _garantizar_al_menos_un_super_admin_activo(db, excluir_id=usuario_id)
-
-    usuario.activo = 0 if anterior == 1 else 1
-    db.commit()
-
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="ACTUALIZAR",
-        tabla="usuarios",
-        registro_id=usuario_id,
-        campo="activo",
-        valor_anterior=str(anterior),
-        valor_nuevo=str(usuario.activo),
-        detalle=f"Usuario {'activado' if usuario.activo else 'desactivado'}: {usuario.email}",
+    quiere = data.activo if (data and data.activo is not None) else usuario.activo != 1
+    return _desactivar_o_activar(
+        db, current_user, usuario, bool(quiere), data.pasar_a if data else None
     )
-    return {
-        "message": f"Usuario {'activado' if usuario.activo else 'desactivado'}",
-        "activo": usuario.activo,
-    }
 
 
 @router.delete("/{usuario_id}")
 def eliminar_usuario(
     usuario_id: int,
+    pasar_a: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),
 ):
-    """Elimina un usuario (solo SUPER_ADMIN)."""
-    if usuario_id == current_user.id:
-        raise HTTPException(
-            status_code=400, detail="No puedes eliminar tu propio usuario mientras estás activo"
-        )
+    """Retira una cuenta: la deja INACTIVA, no la borra (solo administración).
 
+    12-11-2026 (prueba y error de «Configuración», puntos 1 y 3). Borrarla
+    dejaba sus glosas a nombre de una cuenta que ya no existía —en la prueba,
+    949, y 486 sin contestar—, y si era del equipo, el arranque la volvía a
+    crear. Inactiva no puede entrar, sus glosas siguen teniendo dueño y lo que
+    hizo sigue a su nombre en el registro de actividad.
+    """
     usuario = db.query(UsuarioRecord).filter(UsuarioRecord.id == usuario_id).first()
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
-
-    # Si es el último SUPER_ADMIN activo, no permitir su eliminación
-    if usuario.rol == ROL_SUPER_ADMIN and usuario.activo == 1:
-        _garantizar_al_menos_un_super_admin_activo(db, excluir_id=usuario_id)
-
-    email = usuario.email
-    db.delete(usuario)
-    db.commit()
-
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="ELIMINAR",
-        tabla="usuarios",
-        registro_id=usuario_id,
-        detalle=f"Usuario eliminado: {email}",
-    )
-    return {"message": f"Usuario {usuario_id} eliminado"}
+    resultado = _desactivar_o_activar(db, current_user, usuario, False, pasar_a)
+    resultado["message"] = "La cuenta quedó inactiva. No se borra: sus glosas siguen a su nombre."
+    return resultado

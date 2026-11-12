@@ -189,7 +189,7 @@ def check_codigo_glosa(codigo: str) -> tuple[PreCheckResult, str, str]:
                 ok=True,  # NO bloquea — modo texto libre
                 razon="Sin código de glosa — la IA clasificará la familia desde el texto",
                 sugerencia=(
-                    "Si conoces el código, agrégalo al inicio (ej. 'TA0102 - ...') "
+                    "Si conoce el código, agréguelo al inicio (por ejemplo, «TA0102 - …») "
                     "para que el dictamen use la plantilla exacta de su familia."
                 ),
             ),
@@ -218,7 +218,7 @@ def check_eps(eps: str) -> tuple[PreCheckResult, str]:
             PreCheckResult(
                 ok=False,
                 razon="Falta la EPS / Entidad Pagadora",
-                sugerencia="Selecciona la EPS del dropdown",
+                sugerencia="Escoja la entidad en la lista",
             ),
             "",
         )
@@ -244,7 +244,7 @@ def check_valor_monetario(valor: str | int | float | None) -> tuple[PreCheckResu
                 ok=True,  # NO bloquea — solo sugiere
                 razon="Sin valor objetado parseable (opcional)",
                 sugerencia=(
-                    "Si la glosa tiene un valor específico, agrégalo "
+                    "Si la glosa tiene un valor específico, agréguelo "
                     "(ej. '$500.000') para precisar el dictamen."
                 ),
             ),
@@ -356,9 +356,14 @@ def check_texto_glosa(texto: str, codigo_presente: bool = False) -> PreCheckResu
     if len(t) < 20:
         return PreCheckResult(
             ok=False,
-            razon=f"Texto de glosa muy corto ({len(t)} chars, mínimo 20)",
+            # 12-11-2026: decía «(0 chars, mínimo 20)» e «Incluye al menos…».
+            razon=(
+                f"El texto de la glosa es muy corto: tiene {len(t)} letras y se "
+                "necesitan al menos 20"
+            ),
             sugerencia=(
-                "Incluye al menos el código y un motivo, ej. 'TA0102 - Medicamento fuera del PBS'."
+                "Pegue al menos el código y el motivo; por ejemplo: "
+                "«TA0102 - Medicamento fuera del PBS»."
             ),
         )
     # Si hay código válido (TA0102, SO0501, ...) ya sabemos que es una glosa
@@ -370,7 +375,7 @@ def check_texto_glosa(texto: str, codigo_presente: bool = False) -> PreCheckResu
         return PreCheckResult(
             ok=False,
             razon="El texto no parece una glosa (no menciona código, factura, paciente, medicamento, día, UCI…)",
-            sugerencia="Verifica que estés pegando el texto de la glosa de la EPS y no otra cosa",
+            sugerencia="Revise que esté pegando el texto de la glosa de la entidad y no otra cosa",
         )
     return PreCheckResult(ok=True)
 

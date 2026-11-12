@@ -390,8 +390,10 @@ class TestEnElCodigo:
 
     def test_lo_que_vence_sigue_a_la_vista(self, panel):
         assert 'id="pa-vence"' in panel
+        # 12-11-2026: pide solo las cifras (`?solo_cifras=true`); antes bajaba la
+        # lista entera para pintar tres números.
         assert (
-            "fetch('/alertas/vencimientos'"
+            "fetch('/alertas/vencimientos"
             in HTML.split("async function paVencimientos(){", 1)[1].split("\n}\n", 1)[0]
         )
 

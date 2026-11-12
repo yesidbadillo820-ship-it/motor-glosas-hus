@@ -17,6 +17,7 @@ que se le manda a la EPS.
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 CON_IA = "Generado con asistencia de IA. Verificar antes de radicar ante la EPS."
@@ -48,3 +49,28 @@ def sin_ia(modelo_ia: Optional[str]) -> bool:
 def texto(modelo_ia: Optional[str]) -> str:
     """La nota que corresponde al camino que escribió el escrito."""
     return SIN_IA if sin_ia(modelo_ia) else CON_IA
+
+
+# ── Quitarla de lo que se le entrega a la entidad (12-11-2026) ──────────────
+#
+# Prueba y error de «Analizar glosa», punto 2: «Copiar texto» y las descargas
+# en texto se llevaban la nota («Verificar antes de radicar ante la EPS») junto
+# con el escrito. La nota va en un recuadro propio, uno por causal.
+_LO_QUE_DICE = r"(?:Generado\s+con\s+(?:asistencia\s+de\s+)?IA|Texto\s+fijo\s+del\s+[áa]rea)"
+_RECUADRO = re.compile(
+    r"<div\b[^>]*>\s*(?:<(?:b|strong)>)?\s*Nota:\s*(?:</(?:b|strong)>)?\s*"
+    + _LO_QUE_DICE
+    + r"[^<]*</div\s*>",
+    re.IGNORECASE,
+)
+_RENGLON = re.compile(
+    r"^[ \t]*(?:\*\*)?Nota:(?:\*\*)?[ \t]*" + _LO_QUE_DICE + r"[^\n]*(?:\n|$)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def quitar(escrito: str) -> str:
+    """El escrito sin la nota del pie, venga en HTML o ya en texto plano."""
+    if not escrito:
+        return escrito or ""
+    return _RENGLON.sub("", _RECUADRO.sub("", escrito))

@@ -8,7 +8,6 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
 
 from app.database import get_db
 from app.models.db import (
@@ -170,94 +169,38 @@ def migracion_emergencia(
     }
 
 
-# Frase de confirmación obligatoria en el body
-CONFIRMACION_REQUERIDA = "CONFIRMAR-BORRADO-TOTAL"
-
-
-class ResetDatosRequest(BaseModel):
-    confirmar: str  # debe ser exactamente CONFIRMACION_REQUERIDA
-    borrar_historial: bool = True
-    borrar_conciliaciones: bool = True
-    # E00: el campo se conserva por compatibilidad con clientes existentes,
-    # pero ya NO borra nada. El audit_log es la única fuente legal de quién
-    # hizo qué: un endpoint que lo destruye deja al hospital sin cómo
-    # sostener su propia trazabilidad ante una auditoría o la SuperSalud.
-    # Depurarlo, si algún día hace falta, es una tarea de retención con
-    # respaldo previo, no un efecto colateral de limpiar datos de prueba.
-    borrar_audit_log: bool = False
+# ─── «Borrar todo»: APAGADO desde el 12-11-2026 ─────────────────────────────
+# Qué hacía: borraba todas las glosas y las conciliaciones de un clic (dos
+# confirmaciones, ningún respaldo). Lo llamaba el botón rojo «Borrar todo» de la
+# «Zona peligrosa» de Configuración.
+#
+# Por qué se apagó (prueba y error de «Configuración», punto 2):
+# - en la prueba, en una copia aparte, borró 7.910 glosas en 0,15 segundos;
+# - no borraba todo lo que decía y dejaba cosas colgando: la mesa de
+#   conciliación, los casos del Buzón (de glosas que ya no existían), las glosas
+#   del ADRES, los procesos de «Subir Excel» y la lista de correos enviados;
+# - la numeración volvía a empezar: la glosa 2 nueva, que era otra factura,
+#   mostraba como suyos el comentario y la nota privada de la glosa 2 de antes.
+#
+# El botón venía de cuando se limpiaban datos de prueba. En el PC se usó cinco
+# veces, la última el 09-09-2026 (visto con Yesid el 12-11), antes de la carga
+# de verdad del 17-09. Hoy esa base es el trabajo del área.
+#
+# Yesid, 12-11-2026: «dale, arregle todos y siga con el siguiente botón». Lo
+# propuesto era sacarlo de la pantalla. Si alguna vez hay que vaciar la base, se
+# hace en el PC, con un respaldo antes. Lo de antes está en el historial del
+# repositorio.
+MENSAJE_BORRAR_TODO_APAGADO = (
+    "«Borrar todo» está apagado: borraba todas las glosas de un clic y sin "
+    "respaldo. No se borró nada. Si de verdad hay que vaciar la base, se hace en "
+    "el PC del motor, sacando primero una copia."
+)
 
 
 @router.post("/reset-datos")
-def reset_datos(
-    data: ResetDatosRequest,
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_admin),
-):
-    """Borra datos transaccionales del sistema dejando intactos:
-    - Usuarios
-    - Contratos
-    - Plantillas
-
-    Solo SUPER_ADMIN. Requiere confirmación explícita en el body.
-    """
-    if data.confirmar != CONFIRMACION_REQUERIDA:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Para confirmar el borrado debes enviar el campo 'confirmar' con "
-                f"el valor exacto: {CONFIRMACION_REQUERIDA}"
-            ),
-        )
-
-    resumen = {"historial": 0, "conciliaciones": 0, "audit_log": 0}
-
-    try:
-        if data.borrar_conciliaciones:
-            # Primero conciliaciones (referencian historial por FK)
-            resumen["conciliaciones"] = db.query(ConciliacionRecord).delete(
-                synchronize_session=False
-            )
-
-        if data.borrar_historial:
-            resumen["historial"] = db.query(GlosaRecord).delete(synchronize_session=False)
-
-        db.commit()
-
-        # Registrar la acción en audit_log ANTES de borrarlo (si aplica)
-        AuditRepository(db).registrar(
-            usuario_email=current_user.email,
-            usuario_rol=current_user.rol,
-            accion="RESET_DATOS",
-            tabla="multiple",
-            detalle=(
-                f"Borrado: historial={resumen['historial']}, "
-                f"conciliaciones={resumen['conciliaciones']}, "
-                f"audit_log_solicitado={data.borrar_audit_log}"
-            ),
-        )
-
-        # El audit_log NO se borra nunca desde acá (E00): resumen["audit_log"]
-        # queda en 0 y la respuesta lo declara entre lo preservado.
-
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=f"Error al ejecutar el borrado: {str(e)}",
-        )
-
-    return {
-        "message": "Datos transaccionales eliminados correctamente",
-        "registros_borrados": resumen,
-        "preservado": ["usuarios", "contratos", "plantillas", "audit_log"],
-        "ejecutado_por": current_user.email,
-        "nota_audit_log": (
-            "El registro de auditoría es la fuente legal de trazabilidad y no se "
-            "borra desde este endpoint, aunque se solicite."
-        )
-        if data.borrar_audit_log
-        else None,
-    }
+def reset_datos(current_user: UsuarioRecord = Depends(get_admin)):
+    """Apagado: contesta por qué, y no borra nada."""
+    raise HTTPException(status_code=409, detail=MENSAJE_BORRAR_TODO_APAGADO)
 
 
 @router.get("/estadisticas")
@@ -392,112 +335,64 @@ def consumo_tokens_hoy(
     }
 
 
+# ─── «Enviar alertas vencimiento»: APAGADO desde el 12-11-2026 ──────────────
+# Qué hacía: mandaba un correo, igual para toda la lista, con las glosas
+# «rojas» y «vencidas» de todos los gestores. Lo llamaba un botón de la «Zona
+# peligrosa» de Configuración.
+#
+# Por qué se apagó (prueba y error de «Configuración», punto 4):
+# - no usaba el reloj de Vencimientos. Escogía por un color («prioridad») que se
+#   guarda el día que se carga la glosa y nadie vuelve a tocar: una glosa que
+#   entró con tiempo y se venció después no salía, y una que entró en rojo
+#   salía siempre, aunque ya estuviera contestada. En el PC, de las 2.426
+#   guardadas en rojo o negro, 2.260 ya estaban respondidas (12-11-2026);
+# - sin correo configurado contestaba en verde «Sin glosas críticas»;
+# - decía «menos de 5 días» (la regla es 3 días hábiles, PN-24), el enlace del
+#   correo no abría y trataba de «tú».
+#
+# En el PC nunca se usó (ningún renglón ENVIAR_ALERTAS en el registro de
+# actividad, visto con Yesid el 12-11-2026). Los avisos de plazo que sí cuentan
+# con el reloj único son los de la pantalla Vencimientos
+# (`/alertas/vencimientos/notificar`, `motor_vencimientos`).
+MENSAJE_ALERTAS_APAGADAS = (
+    "Este envío está apagado: escogía las glosas con una regla vieja y no con el "
+    "reloj de Vencimientos. No se envió ningún correo. Los avisos de plazo están "
+    "en la pantalla Vencimientos («Simular notificaciones»)."
+)
+
+
 @router.post("/enviar-alertas-vencimiento")
-async def enviar_alertas_vencimiento(
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_admin),
-):
-    """Dispara el envío de correos masivos con glosas próximas a vencer
-    o vencidas a todos los gestores configurados en ALERTAS_EMAIL.
-    Solo SUPER_ADMIN."""
-    from app.services.email_service import enviar_alertas_vencimiento_masivo
+def enviar_alertas_vencimiento(current_user: UsuarioRecord = Depends(get_admin)):
+    """Apagado: contesta por qué, y no envía ningún correo."""
+    raise HTTPException(status_code=409, detail=MENSAJE_ALERTAS_APAGADAS)
 
-    try:
-        resumen = await enviar_alertas_vencimiento_masivo(db)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error: {e}")
 
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="ENVIAR_ALERTAS",
-        tabla="historial",
-        detalle=f"Destinatarios={resumen.get('destinatarios', 0)} Enviados={resumen.get('correos_enviados', 0)} Glosas={resumen.get('glosas_alertadas', 0)}",
-    )
-    return resumen
+# ─── «Rellenar datos antiguos»: APAGADO desde el 12-11-2026 ─────────────────
+# Qué hacía: a las glosas con el concepto, el CUPS, el servicio o el código de
+# respuesta vacíos se los completaba; el CUPS y el servicio, buscándolos en el
+# texto, y el código de respuesta, con el primer «RE» y cuatro cifras que
+# encontrara en el escrito.
+#
+# Por qué se apagó (punto 5 de la misma prueba). Era un arreglo de una sola
+# vez, de cuando se agregaron esos campos, y seguía a un clic. Lo que escribía
+# lo deducía de un texto, sin que nadie lo confirmara, y en el registro quedaba
+# un solo renglón para todas: no se sabía a cuáles les había cambiado qué. En
+# la copia de prueba tocó 7.704 glosas de 7.903. Además, un código de respuesta
+# guardado le dice al motor que una persona ya decidió esa glosa
+# (`decision_ya_tomada`): rellenarlo en bloque la sacaba del contestado
+# automático.
+#
+# En el PC nunca se usó (ningún renglón BACKFILL_HISTORIAL, 12-11-2026).
+MENSAJE_RELLENAR_APAGADO = (
+    "«Rellenar datos antiguos» está apagado: era un arreglo de una sola vez y "
+    "escribía en todas las glosas códigos deducidos del texto. No se cambió nada."
+)
 
 
 @router.post("/backfill-historial")
-def backfill_historial(
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_admin),
-):
-    """Rellena los campos nuevos (cups_servicio, servicio_descripcion,
-    concepto_glosa, codigo_respuesta, texto_glosa_original) en glosas
-    antiguas que fueron creadas antes de que existieran esas columnas.
-
-    Solo toca glosas con al menos UN campo nuevo vacío. No modifica el
-    dictamen ni los valores monetarios. Solo SUPER_ADMIN.
-    """
-    import re
-    from app.main import _concepto_glosa, _extraer_cups_servicio
-
-    # Query: glosas con al menos un campo nuevo en NULL
-    glosas = (
-        db.query(GlosaRecord)
-        .filter(
-            (GlosaRecord.concepto_glosa.is_(None))
-            | (GlosaRecord.codigo_respuesta.is_(None))
-            | (GlosaRecord.cups_servicio.is_(None))
-            | (GlosaRecord.servicio_descripcion.is_(None))
-        )
-        .all()
-    )
-
-    actualizadas = 0
-    for g in glosas:
-        cambios = False
-
-        # 1. Concepto por código (siempre derivable si hay código)
-        if not g.concepto_glosa and g.codigo_glosa:
-            g.concepto_glosa = _concepto_glosa(g.codigo_glosa)
-            cambios = True
-
-        # 2. CUPS y servicio desde el texto_glosa_original o desde el dictamen
-        if not g.cups_servicio or not g.servicio_descripcion:
-            fuente = g.texto_glosa_original or ""
-            if not fuente and g.dictamen:
-                # Del dictamen HTML quitamos tags y tomamos texto
-                fuente = re.sub(r"<[^>]+>", " ", g.dictamen)
-            cups, servicio = _extraer_cups_servicio(fuente, "")
-            if not g.cups_servicio and cups:
-                g.cups_servicio = cups
-                cambios = True
-            if not g.servicio_descripcion and servicio:
-                g.servicio_descripcion = servicio[:400]
-                cambios = True
-
-        # 3. Código de respuesta: extraer del dictamen (ej. "RE9901") o de un
-        #    tipo guardado ("RESPUESTA RE9901")
-        if not g.codigo_respuesta and g.dictamen:
-            m = re.search(r"\bRE\d{4}\b", g.dictamen)
-            if m:
-                g.codigo_respuesta = m.group(0)
-                cambios = True
-
-        if cambios:
-            actualizadas += 1
-
-    try:
-        db.commit()
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error al guardar backfill: {e}")
-
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="BACKFILL_HISTORIAL",
-        tabla="historial",
-        detalle=f"Glosas actualizadas: {actualizadas} de {len(glosas)} con campos nulos",
-    )
-
-    return {
-        "message": "Backfill completado",
-        "glosas_con_campos_nulos": len(glosas),
-        "glosas_actualizadas": actualizadas,
-        "ejecutado_por": current_user.email,
-    }
+def backfill_historial(current_user: UsuarioRecord = Depends(get_admin)):
+    """Apagado: contesta por qué, y no cambia ninguna glosa."""
+    raise HTTPException(status_code=409, detail=MENSAJE_RELLENAR_APAGADO)
 
 
 @router.get("/ai-cache/stats")

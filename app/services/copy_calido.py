@@ -33,10 +33,10 @@ def saludo_por_hora(hora_bogota: int) -> str:
 _FRASES_ANIMO = (
     "Cada glosa bien respondida es plata que vuelve al hospital.",
     "Vamos con toda: hoy es un buen día para levantar glosas.",
-    "Tu trabajo defiende la cartera de la ESE, factura por factura.",
+    "Su trabajo defiende la cartera de la ESE, factura por factura.",
     "Un dictamen sólido hoy es un pago asegurado mañana.",
     "Paso a paso: cada respuesta cuenta.",
-    "El contrato y los soportes están de tu lado. A por ellas.",
+    "El contrato y los soportes están de su lado. A por ellas.",
     "Que las EPS no se queden con lo que es del hospital.",
 )
 
@@ -47,11 +47,17 @@ def frase_animo(indice: int) -> str:
 
 
 # ── Celebraciones (según el hito) ────────────────────────────────────────
+def _pesos(valor: float) -> str:
+    """«$ 10.620.000», como en el resto del motor. 12-11-2026: estos avisos
+    escribían «$10,620,000», con comas (prueba y error de «Analizar», punto 13)."""
+    return "$ " + f"{float(valor or 0):,.0f}".replace(",", ".")
+
+
 def celebrar_levantada(eps: str, valor: float) -> str:
     """Mensaje cuando una glosa se levanta (la IPS gana)."""
     eps = (eps or "la EPS").strip() or "la EPS"
     if valor and valor >= 1_000_000:
-        return f"🎉 ¡Levantada la glosa de {eps} por ${valor:,.0f}! Excelente defensa."
+        return f"🎉 ¡Levantada la glosa de {eps} por {_pesos(valor)}! Excelente defensa."
     return f"✅ ¡Glosa de {eps} levantada! Un pago más asegurado."
 
 
@@ -60,7 +66,7 @@ def celebrar_racha(dias: int) -> str | None:
     if dias >= 15:
         return f"🔥 ¡Racha de {dias} días respondiendo glosas! Imparable."
     if dias >= 7:
-        return f"💪 Llevás {dias} días seguidos al pie del cañón. ¡Grande!"
+        return f"💪 Lleva {dias} días seguidos al pie del cañón. ¡Grande!"
     if dias >= 3:
         return f"👏 {dias} días de racha. Se siente el ritmo."
     return None
@@ -71,7 +77,7 @@ def celebrar_hito_recuperado(total: float) -> str | None:
     hitos = (1_000_000_000, 500_000_000, 100_000_000, 50_000_000, 10_000_000)
     for h in hitos:
         if total >= h:
-            return f"🏆 ¡Superaste los ${h:,.0f} defendidos! Tremendo trabajo."
+            return f"🏆 ¡Superó los {_pesos(h)} defendidos! Tremendo trabajo."
     return None
 
 

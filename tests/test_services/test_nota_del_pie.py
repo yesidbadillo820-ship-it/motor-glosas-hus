@@ -146,7 +146,7 @@ class TestLoQueSeEntregaCortaLaNota:
         from sqlalchemy.orm import sessionmaker
         from sqlalchemy.pool import StaticPool
 
-        from app.api.deps import get_auditor_o_superior
+        from app.api.deps import get_coordinador_o_admin
         from app.database import Base, get_db
         from app.main import app
         from app.models.db import GlosaRecord, PlantillaGoldRecord, UsuarioRecord
@@ -172,7 +172,8 @@ class TestLoQueSeEntregaCortaLaNota:
         db.add(g)
         db.commit()
         app.dependency_overrides[get_db] = lambda: db
-        app.dependency_overrides[get_auditor_o_superior] = lambda: usuario
+        # 12-11-2026: las plantillas Gold las guarda coordinación.
+        app.dependency_overrides[get_coordinador_o_admin] = lambda: usuario
         try:
             r = TestClient(app).post(f"/plantillas-gold/desde-glosa/{g.id}")
             assert r.status_code == 200, r.text

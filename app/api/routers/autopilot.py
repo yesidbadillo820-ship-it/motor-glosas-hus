@@ -151,8 +151,63 @@ def previsualizar_texto_fijo(
     return {"glosa_id": glosa_id, "aplica": True, **clase}
 
 
+def _marcar_respondidas_las_de_texto_fijo(
+    db: Session, *, quien: str, rol: str, ensayo: bool
+) -> list[int]:
+    """Pasa a RESPONDIDA las glosas que ya tienen el texto fijo puesto y seguían
+    como pendientes en el flujo. Devuelve las que cambió (o cambiaría).
+
+    12-11-2026 (prueba y error de «Analizar glosa»):
+    - no toca las que ya no se contestan (levantada, aceptada, anulada,
+      duplicada oculta, ya radicada): antes las devolvía a «respondida»;
+    - no anota «fecha de decisión de la entidad»: ponía la fecha del clic, y
+      contestar una glosa no es una decisión de la entidad;
+    - deja un renglón por glosa en el registro de actividad.
+    No hace el commit: lo hace quien la llama."""
+    from app.services.texto_fijo_batch import anotar_en_el_registro
+    from app.services.texto_fijo_detector import motivo_para_no_tocarla
+
+    candidatas = (
+        db.query(GlosaRecord)
+        .filter(GlosaRecord.modelo_ia.ilike("%texto_fijo%"))
+        .filter(~GlosaRecord.workflow_state.in_(["RESPONDIDA", "CONCILIADA", "LEVANTADA"]))
+        .all()
+    )
+    cambiadas: list[int] = []
+    for g in candidatas:
+        if motivo_para_no_tocarla(g):
+            continue
+        cambiadas.append(g.id)
+        if ensayo:
+            continue
+        antes = g.workflow_state
+        g.workflow_state = "RESPONDIDA"
+        if not (g.nota_workflow or "").strip():
+            m = (g.modelo_ia or "").lower()
+            tipo = (
+                "RATIFICADA"
+                if "ratificada" in m
+                else ("EXTEMPORANEA" if "extemporanea" in m else "")
+            )
+            g.nota_workflow = f"Respondida automáticamente: texto fijo {tipo}".strip()
+        anotar_en_el_registro(
+            db,
+            g.id,
+            quien=quien,
+            rol=rol,
+            campo="workflow_state",
+            antes=antes,
+            despues="RESPONDIDA",
+            detalle="Ya tenía el texto fijo: se marcó respondida en lote",
+        )
+    return cambiadas
+
+
 @router.post("/preparar-dia")
 def preparar_dia(
+    ensayo: bool = Query(
+        False, description="Si True, dice a cuántas se lo haría y no cambia nada."
+    ),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
@@ -167,63 +222,62 @@ def preparar_dia(
       3. Contabilizar el impacto total.
 
     Idempotente. Seguro correrlo muchas veces al día.
+
+    12-11-2026: con `ensayo=true` solo cuenta (la pantalla lo muestra antes de
+    pedir la confirmación). El texto fijo sale con la misma regla de
+    «Analizar» (días hábiles con festivos, RE9502 en la extemporánea, las dos
+    fechas en el escrito), no toca glosas que ya no se contestan y cada cambio
+    queda en el registro de actividad a nombre de quien pulsó.
     """
     from datetime import datetime, timezone as _tz
     from app.services.texto_fijo_batch import retro_aplicar
 
+    quien, rol = current_user.email, current_user.rol
+
     # Paso 1: aplicar texto fijo al backlog
-    stats_aplicar = retro_aplicar(db, dry_run=False, ventana_dias=365)
+    stats_aplicar = retro_aplicar(db, dry_run=ensayo, ventana_dias=365, quien=quien, rol=rol)
 
     # Paso 2: marcar respondidas las que tienen texto fijo pero están pendientes
-    q = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.modelo_ia.ilike("%texto_fijo%"))
-        .filter(~GlosaRecord.workflow_state.in_(["RESPONDIDA", "CONCILIADA", "LEVANTADA"]))
-    )
-    candidatas = q.all()
-    marcadas_respondidas = 0
-    for g in candidatas:
-        try:
-            g.workflow_state = "RESPONDIDA"
-            if not g.fecha_decision_eps:
-                g.fecha_decision_eps = datetime.now(_tz.utc)
-            if not (g.nota_workflow or "").strip():
-                m = (g.modelo_ia or "").lower()
-                tipo = (
-                    "RATIFICADA"
-                    if "ratificada" in m
-                    else ("EXTEMPORANEA" if "extemporanea" in m else "texto_fijo")
-                )
-                g.nota_workflow = f"Respondida automáticamente: texto fijo {tipo}"
-            marcadas_respondidas += 1
-        except Exception:
-            pass
-
     try:
-        db.commit()
+        marcadas = _marcar_respondidas_las_de_texto_fijo(db, quien=quien, rol=rol, ensayo=ensayo)
+        if not ensayo:
+            db.commit()
     except Exception as e:
         db.rollback()
         return {
             "error": str(e)[:200],
             "aplicar_texto_fijo": stats_aplicar,
-            "marcadas_respondidas": marcadas_respondidas,
+            "marcadas_respondidas": 0,
         }
+    marcadas_respondidas = len(marcadas)
+    se_aplica = stats_aplicar.get("se_aplicaria" if ensayo else "aplicadas", 0)
 
     return {
         "ok": True,
+        "ensayo": bool(ensayo),
         "timestamp": datetime.now(_tz.utc).isoformat(),
         "aplicar_texto_fijo": {
             "total_analizadas": stats_aplicar.get("total_analizadas", 0),
-            "aplicadas": stats_aplicar.get("aplicadas", 0),
+            "aplicadas": se_aplica,
+            "ratificadas": stats_aplicar.get("se_aplicaria_ratificada", 0),
+            "extemporaneas": stats_aplicar.get("se_aplicaria_extemporanea", 0),
             "ratificadas_detectadas": stats_aplicar.get("aplicarian_ratificada", 0),
             "extemporaneas_detectadas": stats_aplicar.get("aplicarian_extemporanea", 0),
             "skip_por_idempotencia": stats_aplicar.get("skip_por_idempotencia", 0),
+            "cerradas_que_no_se_tocan": stats_aplicar.get("cerradas_que_no_se_tocan", 0),
         },
         "marcadas_respondidas": marcadas_respondidas,
         "resumen_humano": (
-            f"Se aplicó texto fijo a {stats_aplicar.get('aplicadas', 0)} glosa(s). "
-            f"Se marcaron como RESPONDIDAS {marcadas_respondidas} que ya tenían el texto. "
-            f"El equipo puede empezar el día sin tocar casos mecánicos."
+            (
+                f"Se le pondría el texto fijo a {se_aplica} glosa(s) y se marcarían "
+                f"respondidas {marcadas_respondidas} que ya lo tienen. No se cambió nada."
+            )
+            if ensayo
+            else (
+                f"Se aplicó texto fijo a {se_aplica} glosa(s). "
+                f"Se marcaron como RESPONDIDAS {marcadas_respondidas} que ya tenían el texto. "
+                f"Cada cambio quedó en el registro de actividad."
+            )
         ),
     }
 
@@ -241,43 +295,22 @@ def marcar_respondidas_texto_fijo(
 
     Idempotente — corrida múltiples veces no duplica nada.
     """
-    from datetime import datetime, timezone as _tz
-
-    q = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.modelo_ia.ilike("%texto_fijo%"))
-        .filter(~GlosaRecord.workflow_state.in_(["RESPONDIDA", "CONCILIADA", "LEVANTADA"]))
-    )
-    candidatas = q.all()
     stats = {
         "dry_run": bool(dry_run),
-        "total_candidatas": len(candidatas),
+        "total_candidatas": 0,
         "marcadas": 0,
         "errores": 0,
         "ids": [],
     }
-    if dry_run:
-        stats["ids"] = [g.id for g in candidatas[:200]]
-        return stats
-    for g in candidatas:
-        try:
-            g.workflow_state = "RESPONDIDA"
-            if not g.fecha_decision_eps:
-                g.fecha_decision_eps = datetime.now(_tz.utc)
-            if not (g.nota_workflow or "").strip():
-                tipo = ""
-                m = (g.modelo_ia or "").lower()
-                if "ratificada" in m:
-                    tipo = "RATIFICADA"
-                elif "extemporanea" in m:
-                    tipo = "EXTEMPORANEA"
-                g.nota_workflow = f"Respondida automáticamente: texto fijo {tipo}".strip()
-            stats["marcadas"] += 1
-            stats["ids"].append(g.id)
-        except Exception:
-            stats["errores"] += 1
     try:
-        db.commit()
+        ids = _marcar_respondidas_las_de_texto_fijo(
+            db, quien=current_user.email, rol=current_user.rol, ensayo=dry_run
+        )
+        stats["total_candidatas"] = len(ids)
+        stats["ids"] = ids[:200] if dry_run else ids
+        if not dry_run:
+            db.commit()
+            stats["marcadas"] = len(ids)
     except Exception as e:
         db.rollback()
         return {"error": str(e)[:200], **stats}
@@ -411,7 +444,14 @@ def batch_texto_fijo(
     correr primero con dry_run=true para revisar los conteos, y luego
     con dry_run=false para ejecutar.
     """
-    return retro_aplicar(db, dry_run=dry_run, limite=limite, ventana_dias=ventana_dias)
+    return retro_aplicar(
+        db,
+        dry_run=dry_run,
+        limite=limite,
+        ventana_dias=ventana_dias,
+        quien=current_user.email,
+        rol=current_user.rol,
+    )
 
 
 @router.post("/texto-fijo/{glosa_id}/aplicar")

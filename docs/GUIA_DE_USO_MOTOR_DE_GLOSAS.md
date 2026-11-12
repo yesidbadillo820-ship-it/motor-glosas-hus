@@ -87,7 +87,7 @@ consulta y los informes. Cada etapa lleva su número; debajo están sus pantalla
 | **5 · Facturas nuevas** | **Pre-auditoría ↗**, que se abre en su propia página. **Radicar facturas nuevas**. **Validadores**, con las pestañas «RIPS» y «ADRES (FURIPS)». | 3.9, 3.4, 4.3 y 4.19 |
 | **6 · Consultar** | **Tarifas y normas**, con las pestañas «Liquidador de tarifas» y «Normas». **Contratos y tarifas**, con la pestaña «Malla contractual». **Soportes**. | 3.11, 4.4, 4.11 y 4.20 |
 | **7 · Informes** | **Informes**, con las pestañas «Gestión», «Mando ejecutivo» (coordinación y administración) y «Tablero». | 3.12 y 4.15 |
-| **Administración** (plegado) | Configuración, Auditoría, Papelera, Expediente, Sugerencias y Diagnóstico, según el rol. | 4.5, 4.16, 4.22, 4.10, 4.23 y 4.24 |
+| **Administración** (plegado) | **Configuración**, con las pestañas «Mi cuenta» (todos) y «Usuarios» (coordinación y administración). Auditoría, Papelera, Expediente, Sugerencias y Diagnóstico, según el rol. | 4.5, 4.16, 4.22, 4.10, 4.23 y 4.24 |
 | **En prueba** (plegado) | Pre-auditoría antes de facturar y Salud Total. | 4.17 y 4.18 |
 
 **Las pestañas.** Las pantallas que son lo mismo con otro filtro, o que hacen el mismo
@@ -113,10 +113,13 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 
 | Rol | Pantallas | Entradas del menú | Las que no ve |
 |---|---|---|---|
-| Gestor | 28 | 16 a la vista y 2 plegadas | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
-| Coordinación | 34 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
-| Administración | 36 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 28 | 14 y 4 | Importar recepción, Buzón, Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
+| Gestor | 30 | 16 a la vista y 3 plegadas | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
+| Coordinación | 36 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
+| Administración | 38 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
+| Consulta | 29 | 13 y 5 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
+
+Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
+vacaciones y su doble clave): es la primera pestaña de «Configuración».
 
 ![Figura 3. El menú por etapas, con «Administración» y «En prueba» abiertos, como lo ve administración.](guia/img/03-menu-etapas.png)
 
@@ -212,7 +215,8 @@ El detalle está en el capítulo 4.1.
    - el correo de la entidad;
    - buscar un CUPS.
 4. Revise las **pastillas** de debajo: factura, fechas, etapa, valor aceptado y tono.
-   Haga clic en una para cambiarla.
+   Haga clic en una para cambiarla. El valor aceptado va en números (5000 o 5.000), y
+   las fechas no pueden ser de después de hoy.
 5. Oprima la **flecha naranja**, o Ctrl+Enter.
 6. **Si falta un dato, el motor pregunta antes de escribir:** por ejemplo, la factura,
    las fechas o la etapa. Puede darlo o seguir sin él.
@@ -225,7 +229,8 @@ El detalle está en el capítulo 4.1.
    la lista de los puntos por los que la entidad lo tumbaría.
 9. Si está bien:
    - **Imprimir / PDF radicable**;
-   - **Copiar texto**;
+   - **Copiar texto**: copia solo el escrito, sin los avisos internos, para pegarlo
+     en el portal de la entidad;
    - **Marcar respondida**.
 
    Si no, corríjalo o vuelva a pedirlo.
@@ -492,8 +497,11 @@ trabajo: el rol de consulta no la tiene en el menú.
 
 **Para qué sirve:** escribir la respuesta técnico-jurídica a una glosa, con el
 contrato, la tarifa, la norma y el soporte, y saber si se puede radicar. **Quién la
-ve:** todos los roles. Escribir y guardar es de gestor, coordinación y
-administración.
+ve:** gestor, coordinación y administración. El usuario de consulta no la tiene en el
+menú (desde el 12-11-2026): no puede analizar.
+
+**La glosa que analiza un gestor queda a su nombre**, si no tenía gestor. Le sale en
+«Mis glosas» y le cuenta en Informes.
 
 ![Figura 9. Analizar glosa: el recuadro para pegar la glosa.](guia/img/07-analizar.png)
 
@@ -515,7 +523,7 @@ administración.
 | **Subir soportes en PDF** | Hasta 10 archivos, de 15 MB cada uno. |
 | **Preguntarle a los PDF** | Pregunta dónde dice algo en los soportes: el archivo, la página y la fecha. |
 | **Foto de la glosa** | El motor transcribe el texto de la imagen. |
-| **Pegar el correo de la entidad** | Saca la entidad, la factura y el radicado del correo. |
+| **Pegar el correo de la entidad** | Saca la entidad, la factura y el radicado, y deja el correo completo en el recuadro para analizarlo. No usa IA. Si el correo ya está pegado en el recuadro, lo lee de ahí. |
 | **Buscar un CUPS por su nombre** | Por ejemplo, «hemograma» o «TAC cráneo». |
 | **Que el motor me pregunte dato por dato** | Una guía que pide los datos uno a uno. |
 | **Ver todos los campos** | Muestra el formulario completo (tabla de abajo). |
@@ -546,11 +554,11 @@ o la etapa, sale una pregunta con opciones. Por ejemplo:
 | **Texto de la glosa** (obligatorio) | Lo que dice la entidad. |
 | **EPS / entidad pagadora** | La entidad que glosa. |
 | **N° factura** | Enciende los soportes: con ella, el motor busca los PDF en el servidor. |
-| **F. radicación** y **F. recepción** | Las fechas que deciden si la glosa llegó a tiempo. |
+| **F. radicación** y **F. recepción** | Las fechas que deciden si la glosa llegó a tiempo. No pueden ser de después de hoy: el motor lo avisa y no analiza. |
 | **N° radicado** | El radicado de la glosa. |
-| **Valor aceptado** | Lo que el hospital acepta; si es 0, se defiende todo. |
+| **Valor aceptado** | Lo que el hospital acepta, en números (5000 o 5.000); si es 0, se defiende todo. Si lo escrito no es un número claro («5mil», «cinco mil»), el motor lo pregunta y no guarda nada. |
 | **CUPS** | Búsqueda por descripción. |
-| **Soportes PDF** | Hasta 10, de 15 MB cada uno. **Quitar todos los PDF** los saca. |
+| **Soportes PDF** | Hasta 10, de 15 MB cada uno. **Quitar todos los PDF** los saca. Si alguno no se pudo leer (no es un PDF, está vacío, pesa de más o es el número 11), el resultado lo dice en «Revise», con el motivo. |
 | **Etapa: Inicial, Ratificación o Respuesta** | En qué momento va la glosa. |
 | **Tono: Conciliador, Neutral o Firme** | Conciliador busca el levantamiento en la etapa inicial. Neutral es estrictamente técnico-jurídico. Firme es para la ratificación o la segunda respuesta. |
 | **Cerrar** | Vuelve al recuadro sencillo. |
@@ -565,28 +573,28 @@ o la etapa, sale una pregunta con opciones. Por ejemplo:
 | **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. |
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
 | **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
-| **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. |
+| **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
 | **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. |
-| **Revise** | Avisos, por ejemplo cuando ya hay otra glosa guardada con el mismo texto. |
+| **Revise** | Avisos: por ejemplo, cuando ya hay otra glosa guardada con el mismo texto, o los PDF que usted subió y no se leyeron. |
 
 | Botón del resultado | Qué hace |
 |---|---|
 | **Imprimir / PDF radicable** | Saca el escrito en PDF, listo para radicar. |
-| **Copiar texto** | Copia el escrito. |
+| **Copiar texto** | Copia solo el escrito, para pegarlo en el portal de la entidad. Los avisos internos («No radicar todavía», «Léalo como el auditor de la entidad») y la nota del pie no se copian. |
 | **Marcar respondida** | Pasa la glosa a respondidas en «Mis glosas». El dictamen ya quedó guardado. |
 | **Nueva glosa** | Deja el recuadro listo para la siguiente. |
 | **Por qué este veredicto** | Explica por qué salió LISTO o NO LISTO. |
-| **Herramientas**, **Ver desglose** y **Ver detalle** | Abren más información del análisis. |
+| **Herramientas**, **Ver desglose** y **Ver detalle** | Abren más información del análisis. En «Herramientas», **Refinar con IA** dice si la IA no está disponible, y entonces no guarda nada; **⭐ Guardar como Gold** es de coordinación y administración. |
 
 **Los atajos del pie de la pantalla:**
 
 | Atajo | Qué hace |
 |---|---|
 | **📋 Mis glosas** | Las glosas asignadas a usted (4.6). |
-| **⚡ Preparar el día** | Aplica el texto fijo y marca respondidas las ratificadas y las extemporáneas en un clic. |
+| **⚡ Preparar el día** (coordinación y administración) | Les pone el texto fijo a las ratificadas y a las extemporáneas que no están contestadas, con el mismo texto y el mismo código de «Analizar». Primero dice a cuántas se lo pondría y pide confirmar. Cada cambio queda en el registro de actividad. |
 | **📤 Borradores del piloto automático** | Lo que el piloto automático dejó esperando su aprobación. Nada sale sin su clic. |
 | **📮 En espera de EPS** | El libro de radicación: lo que ya se subió al portal de la entidad con su comprobante, y lo que quedó atorado esperando que usted mire el portal. |
-| **📥 Importar Excel masivo** | Sube un Excel con muchas glosas, y el motor procesa cada una. |
+| **📥 Importar Excel masivo** (coordinación y administración) | Sube un Excel con muchas glosas, y el motor procesa cada una. |
 
 > **El escrito siempre se revisa.** En la última medición calificada a mano, del 28-10-2026,
 > el 18 % de los escritos se podía radicar sin tocar. El veredicto ayuda, pero no
@@ -1055,28 +1063,43 @@ datos, pero sin los botones de guardar, cargar ni archivar.
 
 ### 4.5 Configuración
 
-**En el menú:** Administración (plegado).
+**En el menú:** Administración (plegado). Tiene dos pestañas.
 
-**Para qué sirve:** lo personal de cada cuenta y la administración de usuarios.
-**Quién la ve:** coordinación y administración. Dos partes son solo de administración.
+**Para qué sirve:** «Mi cuenta» es lo personal de cada quien; «Usuarios» son las
+cuentas del motor. **Quién la ve:** «Mi cuenta», todos los roles. «Usuarios»,
+coordinación y administración.
 
-![Figura 26. Configuración (con usuarios ficticios).](guia/img/27-configuracion.png)
+![Figura 26. Configuración → Mi cuenta.](guia/img/30-mi-cuenta.png)
+
+**Mi cuenta:**
 
 | Parte | Botones y campos | Qué hace |
 |---|---|---|
-| **Tema festivo** | Seleccionar tema; **✕ Desactivar tema**; Sonidos de notificaciones | Escoge o apaga el tema de temporada en este navegador. «Auto» lo decide por la fecha. |
-| **Snippets / atajos de texto** | **Gestionar mis snippets** | Sus atajos: por ejemplo, escribir `/ratif` y Tab en un recuadro de texto lo cambia por su plantilla. |
-| **Vacaciones / licencia** | Desde, hasta, delegar a (correo, opcional), motivo; **Guardar** y **🧹 Limpiar** | Mientras está fuera, sus asignaciones automáticas van al colega que escoja. |
-| **Mi seguridad (2FA)** | **Configurar 2FA** | Activa la doble verificación con una aplicación del celular. |
-| **Crear usuario nuevo** | Nombre completo, correo y lo demás; **Crear Usuario** | Crea una cuenta. |
-| **Token de integración** | **Generar token** | La llave para la conexión de los soportes. |
-| **Por qué la confianza no sube** (solo administración) | **Ver el diagnóstico** | Explica por qué el motor califica con poca confianza. |
-| **Zona peligrosa** (solo administración) | **Ver conteos**, **Enviar alertas vencimiento**, **Rellenar datos antiguos**, **Borrar todo** | Operaciones delicadas (aviso abajo). |
-| **Usuarios registrados** | **Actualizar**; en cada usuario: **Editar**, **Rol**, **Pass** (le pone una clave nueva; solo administración, y al entrar la persona debe cambiarla) y **X** (elimina la cuenta) | Administra las cuentas. |
+| **Tema de temporada** | La lista de temas; **✕ Desactivar tema**; **Sonidos de aviso** | Escoge o quita el tema de temporada y los sonidos. Queda guardado en ese navegador y no cambia el de nadie más. |
+| **Atajos de texto** | **Ver y editar mis atajos** | Sus frases de siempre: por ejemplo, escribir `/ratif` y Tab en una caja de texto lo cambia por la frase completa. |
+| **Vacaciones o licencia** | Desde, hasta, quién recibe sus glosas (un gestor activo; opcional) y motivo; **Guardar** y **Quitar el periodo** | Mientras no está, las glosas que el motor le asigne le llegan al gestor que escoja. No recibe periodos que ya pasaron. |
+| **Doble clave** | **Activar la doble clave** | Al entrar, además de la clave, el motor pide un código de 6 cifras de una aplicación del celular. Se recomienda para administración. |
 
-> **«Borrar todo» no se puede deshacer.** Borra el historial con todas las glosas, las
-> conciliaciones, el tablero y las alertas de todos los usuarios. Solo conserva
-> usuarios, contratos y plantillas. No se usa sin la orden expresa de administración.
+![Figura 27. Configuración → Usuarios (con cuentas ficticias).](guia/img/27-configuracion.png)
+
+**Usuarios:**
+
+| Parte | Botones y campos | Qué hace |
+|---|---|---|
+| **Crear una cuenta** (solo administración) | Nombre, correo, rol y clave para el primer ingreso; **Crear la cuenta** | Crea la cuenta con el rol que se escoja: Gestor, Coordinación, Administración o Consulta. La clave lleva mínimo 8, con una letra y un número, y la persona la cambia al entrar. |
+| **Cuentas** | El buscador; **Ver también las inactivas**; **Actualizar** | La lista de cuentas, con su rol y si está activa. Busca por nombre, correo o rol. |
+| En cada cuenta (administración) | **Editar**, **Rol** y **Clave** | **Editar** cambia el nombre o el correo; si cambia el correo, las glosas pasan al correo nuevo. **Rol** se escoge de una lista. **Clave** pone una clave nueva, que la persona debe cambiar al entrar. |
+| En cada cuenta (coordinación y administración) | **Desactivar** o **Activar** | **Desactivar** le quita la entrada al motor. Antes dice cuántas glosas tiene esa persona y cuántas sin contestar, y pregunta a qué gestor se le pasan. Coordinación no puede desactivar cuentas de administración, y nadie la propia. |
+
+> **Las cuentas no se borran: se desactivan.** Una cuenta inactiva no puede entrar,
+> pero sus glosas siguen teniendo dueño y lo que hizo sigue a su nombre en el registro
+> de actividad. Se ve marcando «Ver también las inactivas» y se puede volver a
+> activar.
+
+> **Lo que ya no está aquí** (desde el 12-11-2026). «Borrar todo», «Rellenar datos
+> antiguos» y «Enviar alertas vencimiento» se quitaron de la pantalla y quedaron
+> apagados. La llave del programa de soportes, los conteos y «Por qué la confianza no
+> sube» pasaron a «Diagnóstico» (4.24).
 
 ### 4.6 Mis glosas
 
@@ -1215,7 +1238,7 @@ de Contratación. **Quién la ve:** todos los roles.
 consola. **Quién la ve:** todos los roles. Lanzar un bot es de gestor, coordinación y
 administración.
 
-![Figura 27. El Centro de Automatización.](guia/img/25-automatizacion.png)
+![Figura 28. El Centro de Automatización.](guia/img/25-automatizacion.png)
 
 | Botón | Qué hace |
 |---|---|
@@ -1284,7 +1307,7 @@ administración y consulta.
 Las dos pantallas cuentan igual que «Gestión» (capítulo 3.12). Si una cifra del mes
 no coincide con la de Gestión en «Este mes», es un defecto: avise.
 
-![Figura 28. El Mando ejecutivo (datos ficticios).](guia/img/26-mando.png)
+![Figura 29. El Mando ejecutivo (datos ficticios).](guia/img/26-mando.png)
 
 **⚡ Mando ejecutivo.** Es la foto de hoy para coordinación. Se actualiza sola cada 30
 segundos mientras esté a la vista. Si no carga, lo dice arriba, en un letrero, con la
@@ -1433,7 +1456,7 @@ el motor procese cada una. **Quién la ve:** todos los roles.
 > Funciona, pero **no hay constancia de uso con un lote real grande**. Empiece con
 > pocas filas.
 
-![Figura 29. Importación masiva.](guia/img/29-importacion-masiva.png)
+![Figura 30. Importación masiva.](guia/img/29-importacion-masiva.png)
 
 | Botón o campo | Qué hace |
 |---|---|
@@ -1500,6 +1523,14 @@ Trae una tarjeta por pieza, en verde, amarillo o rojo:
 | **📧 Probar correo** | Manda un correo de prueba. |
 | **📬 Correos enviados** | Los correos que salieron. |
 | **Ver detalles técnicos** | El detalle de cada tarjeta. |
+
+Al final de la pantalla hay tres tarjetas que antes estaban en «Configuración»:
+
+| Tarjeta | Qué hace |
+|---|---|
+| **Por qué la confianza no sube** | Explica, con los números de la base, por qué el motor califica con poca confianza. Solo lee. |
+| **Cuánto hay guardado** | **Ver los conteos**: cuántas cuentas, glosas, conciliaciones y renglones del registro de actividad hay. Solo lee. |
+| **Llave para el programa de soportes** | Genera una llave de larga duración (hasta 730 días) para el programa que sube los soportes. Entra al motor como la cuenta que se escoja y sin clave: se usa con una cuenta de gestor creada para eso, nunca con una de administración. Queda anotado en el registro de actividad quién la generó. Para anularla, se desactiva esa cuenta. |
 
 ---
 

@@ -67,6 +67,9 @@ DESPLEGABLES = {
     "reasignarGlosaUI",
     "reasignarDeGestor",
     "cargarDatosSpotlight",
+    # 12-11-2026: los gestores activos, para escoger quién recibe las glosas
+    # de quien sale de vacaciones o de la cuenta que se desactiva.
+    "_gestoresActivos",
 }
 
 
@@ -94,8 +97,9 @@ class TestLosDesplegablesPidenLoSuyo:
             f"sobran {sorted(quienes - DESPLEGABLES)}"
         )
 
-    def test_son_exactamente_cinco_sitios(self):
-        assert len(_lineas_que_piden("/usuarios/asignables")) == 5
+    def test_son_exactamente_seis_sitios(self):
+        """Cinco hasta el 12-11-2026; el sexto es `_gestoresActivos`."""
+        assert len(_lineas_que_piden("/usuarios/asignables")) == 6
 
 
 class TestNoSeRompioLoQueYaFuncionaba:

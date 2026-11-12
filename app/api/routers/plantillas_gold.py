@@ -15,11 +15,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_coordinador_o_admin, get_usuario_actual, get_auditor_o_superior
+from app.api.deps import get_coordinador_o_admin, get_usuario_actual
 from app.core.tz import ahora_utc
 from app.database import get_db
 from app.models.db import GlosaRecord, PlantillaGoldRecord, UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
+from app.utils.html_a_texto import quitar_cuadros_de_trabajo
 
 router = APIRouter(prefix="/plantillas-gold", tags=["plantillas-gold"])
 
@@ -80,9 +81,12 @@ def listar(
 def crear(
     data: PlantillaGoldInput,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    """Guarda una respuesta exitosa como plantilla gold."""
+    """Guarda una respuesta exitosa como plantilla gold.
+
+    12-11-2026: solo coordinación y administración (ver `crear_desde_glosa`).
+    """
     if len(data.argumento.strip()) < 50:
         raise HTTPException(400, "El argumento debe tener al menos 50 caracteres")
 
@@ -117,21 +121,46 @@ def crear(
 def crear_desde_glosa(
     glosa_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    """Crea una plantilla gold a partir de una glosa que fue LEVANTADA o
-    ACEPTADA por la EPS. Extrae el argumento del dictamen automáticamente."""
+    """Guarda como plantilla Gold el escrito de una glosa.
+
+    12-11-2026 (prueba y error de «Analizar», punto 11). Las plantillas Gold
+    son los ejemplos que la IA imita para ese código y esa entidad. En la
+    prueba, un gestor guardó como Gold un texto fijo que la pantalla marcaba
+    «NO RADICAR TODAVÍA»: quedó activa, con «$ 25.000 recuperados» que nadie
+    había recuperado, y al guardarla otra vez quedó repetida. Desde hoy:
+
+    - la guarda coordinación o administración;
+    - la plata recuperada es la que quedó anotada en la glosa cuando la
+      entidad decidió (`valor_recuperado`), no lo objetado menos lo aceptado;
+    - la misma glosa, o el mismo escrito, no se guarda dos veces.
+    """
     g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
     if not g:
         raise HTTPException(404, "Glosa no encontrada")
     if not g.dictamen:
         raise HTTPException(400, "La glosa no tiene dictamen generado")
 
-    # Extraer argumento limpio del HTML
+    ya = (
+        db.query(PlantillaGoldRecord)
+        .filter(PlantillaGoldRecord.glosa_origen_id == g.id)
+        .filter(PlantillaGoldRecord.activa == 1)
+        .first()
+    )
+    if ya:
+        raise HTTPException(
+            409,
+            f"Esta glosa ya está guardada como plantilla Gold (la #{ya.id}). "
+            "No se guardó otra vez.",
+        )
+
+    # Extraer argumento limpio del HTML, sin los recuadros que son para el
+    # auditor («RELACIÓN DE SOPORTES — POR VERIFICAR», los avisos del freno).
     import re as _re
     from html import unescape
 
-    txt = _re.sub(r"<[^>]+>", " ", g.dictamen)
+    txt = _re.sub(r"<[^>]+>", " ", quitar_cuadros_de_trabajo(g.dictamen))
     txt = _re.sub(r"\s+", " ", unescape(txt)).strip()
     for marker in ("ARGUMENTACIÓN JURÍDICA", "RESPUESTA A GLOSA"):
         if marker in txt and len(txt.split(marker, 1)[0]) < 500:
@@ -146,17 +175,34 @@ def crear_desde_glosa(
     if len(txt) < 80:
         raise HTTPException(400, "No se pudo extraer un argumento suficientemente largo")
 
+    eps = (g.eps or "").upper().strip()
+    codigo = (g.codigo_glosa or "").upper().strip()
+    igual = (
+        db.query(PlantillaGoldRecord)
+        .filter(PlantillaGoldRecord.eps == eps)
+        .filter(PlantillaGoldRecord.codigo_glosa == codigo)
+        .filter(PlantillaGoldRecord.activa == 1)
+        .filter(PlantillaGoldRecord.argumento == txt)
+        .first()
+    )
+    if igual:
+        raise HTTPException(
+            409,
+            f"Ya hay una plantilla Gold con este mismo escrito para {codigo or 'este código'} "
+            f"y {eps or 'esta entidad'} (la #{igual.id}). No se guardó otra vez.",
+        )
+
     titulo = f"{g.codigo_glosa or '—'} · {g.eps or '—'}"
-    valor_recuperado = (g.valor_objetado or 0) - (g.valor_aceptado or 0)
+    valor_recuperado = max(0.0, float(g.valor_recuperado or 0))
 
     rec = PlantillaGoldRecord(
-        eps=(g.eps or "").upper().strip(),
-        codigo_glosa=(g.codigo_glosa or "").upper().strip(),
+        eps=eps,
+        codigo_glosa=codigo,
         tipo=None,
         titulo=titulo[:200],
         argumento=txt,
         glosa_origen_id=g.id,
-        valor_recuperado=float(valor_recuperado),
+        valor_recuperado=valor_recuperado,
         creado_por=current_user.email,
         activa=1,
     )
@@ -164,15 +210,24 @@ def crear_desde_glosa(
     db.commit()
     db.refresh(rec)
 
+    plata = (
+        f"${valor_recuperado:,.0f} recuperados"
+        if valor_recuperado > 0
+        else "sin plata recuperada anotada"
+    )
     AuditRepository(db).registrar(
         usuario_email=current_user.email,
         usuario_rol=current_user.rol,
         accion="PLANTILLA_GOLD_CREAR",
         tabla="plantillas_gold",
         registro_id=rec.id,
-        detalle=f"desde glosa #{glosa_id} · ${valor_recuperado:,.0f} recuperados",
+        detalle=f"desde glosa #{glosa_id} · {plata}",
     )
-    return {"id": rec.id, "message": "Plantilla gold creada desde glosa"}
+    return {
+        "id": rec.id,
+        "message": "Plantilla gold creada desde glosa",
+        "valor_recuperado": valor_recuperado,
+    }
 
 
 @router.patch("/{plantilla_id}")

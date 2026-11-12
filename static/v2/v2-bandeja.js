@@ -149,7 +149,8 @@
         'Escoja una glosa: a la derecha sale el caso, lo que dice el motor del escrito, los soportes que la glosa necesita ' +
           'y todo lo que se puede hacer con ella.',
         '<button type="button" class="btn-secondary" id="bj-csv">' + icono('descargar') + 'Bajar la lista</button>' +
-          '<a class="btn-primary" href="#/analizar">' + icono('mas') + 'Analizar una glosa nueva</a>'
+          // 12-11-2026: consulta solo mira; «Analizar glosa» no está en su menú.
+          (V2.puedeEditar() ? '<a class="btn-primary" href="#/analizar">' + icono('mas') + 'Analizar una glosa nueva</a>' : '')
       ) +
       '<div class="bj-pestanas" role="tablist" aria-label="Qué glosas ver" id="bj-pestanas"></div>' +
       '<div class="bj-calificar oculto" id="bj-calificar"></div>' +

@@ -68,6 +68,14 @@ MOTIVO_CIFRA_SOAT_CAMBIADA = (
 
 MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
+    # 12-11-2026 (prueba y error de «Analizar glosa», punto 5). Con dos códigos
+    # y la IA caída, el segundo quedó sin contestar y el escrito salió LISTO.
+    # La frase es la del aviso (`multi_codigo.FRASE_DE_CODIGO_SIN_CONTESTAR`,
+    # en mayúsculas porque así se busca); una prueba cuida que no se separen.
+    (
+        "NO PUDIERON PROCESARSE AUTOMÁTICAMENTE",
+        "Un código de la glosa quedó sin contestar: respóndalo antes de radicar",
+    ),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
     # 06-10-2026 (GL-4964). Ver `factura_de_otra_fila`.
     ("LA FILA PEGADA ES DE OTRA FACTURA", "La glosa pegada es de otra factura"),

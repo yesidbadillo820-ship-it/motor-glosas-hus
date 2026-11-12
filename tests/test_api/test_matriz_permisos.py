@@ -113,6 +113,11 @@ SERVICIO_PROPIO = {
 # «Error 403» al usuario de solo consulta, que justamente está para leer.
 SOLO_CONSULTA = {
     ("POST", "/consulta-normativa"),
+    # 12-11-2026 — «Copiar texto»: la página manda el dictamen que tiene
+    # pintado y recibe el escrito en texto, sin los avisos internos. No busca
+    # ni guarda nada. La usa también consulta, que ya podía copiar el escrito
+    # desde el detalle de la glosa (y se llevaba los avisos).
+    ("POST", "/analizar/escrito-para-copiar"),
 }
 
 # Cajón 3 — la regla depende del dato, no solo del rol: «la glosa es de

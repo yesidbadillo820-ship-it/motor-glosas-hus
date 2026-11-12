@@ -14,8 +14,9 @@ import json
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import inspect
+from sqlalchemy import Date, DateTime, inspect
 
+from app.core.logging_utils import logger
 from app.database import get_db
 from app.models.db import GlosaEliminadaRecord, GlosaRecord, UsuarioRecord
 from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
@@ -33,6 +34,36 @@ def _glosa_a_dict(g: GlosaRecord) -> dict:
             val = val.isoformat()
         out[col.key] = val
     return out
+
+
+# 12-11-2026. Lo que ve quien restaura cuando el motor no puede. Antes salía el
+# error crudo de la base, con la orden SQL y todos los datos de la glosa
+# (paciente incluido) dentro de un aviso de la pantalla.
+MENSAJE_NO_SE_PUDO_RESTAURAR = (
+    "No se pudo restaurar la glosa. Sigue guardada en la papelera: no se perdió. "
+    "Avise a quien administra el motor; el motivo quedó en su registro."
+)
+
+
+def _campos_de_fecha() -> tuple[str, ...]:
+    """Los campos de la glosa que son fecha, leídos del modelo.
+
+    12-11-2026 (prueba y error de «Auditoría»). La lista estaba escrita a mano
+    con siete campos, y la glosa ya tiene doce: quedaron por fuera la fecha del
+    escrito, la de radicado, la del veredicto, la de la nota crédito y la de la
+    objeción. La papelera guarda las fechas como texto, y una fecha que volvía
+    como texto tumbaba «Restaurar» con un error de la base. En la copia de
+    prueba pasaba con 3.496 de 7.912 glosas: todas las que ya tenían escrito o
+    estaban marcadas como radicadas, que son las que más duele perder.
+
+    Leída del modelo, la lista no vuelve a quedarse atrás cuando la glosa gane
+    otra fecha.
+    """
+    return tuple(
+        atributo.key
+        for atributo in inspect(GlosaRecord).column_attrs
+        if isinstance(atributo.columns[0].type, (Date, DateTime))
+    )
 
 
 def _ahora_utc() -> datetime:
@@ -232,15 +263,7 @@ def restaurar(
     # Convertir ISO strings de vuelta a datetime — TZ-aware UTC para que
     # SQLAlchemy las acepte en columnas DateTime(timezone=True) sin lanzar
     # 'TypeError: can't subtract offset-naive and offset-aware'.
-    for campo in (
-        "creado_en",
-        "fecha_recepcion",
-        "fecha_entrega",
-        "fecha_vencimiento",
-        "fecha_radicacion_factura",
-        "fecha_documento_dgh",
-        "fecha_decision_eps",
-    ):
+    for campo in _campos_de_fecha():
         if isinstance(snap.get(campo), str):
             try:
                 snap[campo] = _normalizar_tz(datetime.fromisoformat(snap[campo]))
@@ -256,7 +279,13 @@ def restaurar(
         db.refresh(nueva)
     except Exception as e:
         db.rollback()
-        raise HTTPException(500, f"Error restaurando: {e}")
+        # El detalle técnico va al registro del motor, sin los datos de la
+        # glosa: `e.orig` es el error de la base, sin la orden ni sus valores.
+        logger.error(
+            f"[PAPELERA] No se pudo restaurar el renglón #{papelera_id}: "
+            f"{type(e).__name__}: {str(getattr(e, 'orig', None) or e)[:300]}"
+        )
+        raise HTTPException(500, MENSAJE_NO_SE_PUDO_RESTAURAR)
 
     AuditRepository(db).registrar(
         usuario_email=current_user.email,

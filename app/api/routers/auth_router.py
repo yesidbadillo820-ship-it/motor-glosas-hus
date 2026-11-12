@@ -79,31 +79,16 @@ async def login_for_access_token(
     }
 
 
-_PASSWORDS_DEBILES = {
-    "admin",
-    "admin123",
-    "password",
-    "123456",
-    "hus2026",
-    "12345678",
-    "qwerty",
-    "abc123",
-    "contraseña",
-}
-
-
 def _validar_password_fuerte(password: str) -> Optional[str]:
-    """Retorna un mensaje de error si el password es débil, o None si es válido."""
-    if len(password) < 8:
-        return "El password debe tener al menos 8 caracteres"
-    if password.lower() in _PASSWORDS_DEBILES:
-        return "El password es demasiado común. Usa uno más complejo"
-    # Requisitos mínimos: al menos 1 letra + 1 número
-    tiene_letra = any(c.isalpha() for c in password)
-    tiene_digito = any(c.isdigit() for c in password)
-    if not (tiene_letra and tiene_digito):
-        return "El password debe contener al menos 1 letra y 1 número"
-    return None
+    """Por qué no sirve esa clave, o None si sirve.
+
+    12-11-2026: la regla es una sola y está en `cuentas.lo_que_le_falta_a_la_clave`.
+    Antes eran dos: esta (8, con letra y número) y la de la clave que ponía
+    administración (6 letras cualesquiera).
+    """
+    from app.services import cuentas
+
+    return cuentas.lo_que_le_falta_a_la_clave(password)
 
 
 @router.post("/auth/cambiar-password")
@@ -182,6 +167,10 @@ def logout(
     }
 
 
+#: Hasta cuántos días vale una llave de integración.
+DIAS_MAXIMOS_DE_LA_LLAVE = 730
+
+
 @router.post("/auth/token-integracion")
 def emitir_token_integracion(
     request: Request,
@@ -201,9 +190,11 @@ def emitir_token_integracion(
 
     Seguridad:
       • Solo SUPER_ADMIN puede emitirlo.
-      • El usuario destino debe existir, estar ACTIVO y tener rol AUDITOR o
-        superior (el endpoint /soportes-auto/upload-bulk exige auditor+).
-      • Se audita en log con email del admin que lo emitió.
+      • La cuenta destino debe existir, estar ACTIVA y ser de gestor o de
+        coordinación (el endpoint /soportes-auto/upload-bulk exige auditor+).
+        Desde el 12-11-2026 no se emite para una cuenta de administración.
+      • Queda en el registro de actividad (LLAVE_DE_INTEGRACION): quién la
+        generó, para qué cuenta y por cuántos días.
       • Para revocar: desactivar la cuenta de servicio en el panel Usuarios
         (get_usuario_actual valida `activo` en cada request).
     """
@@ -212,18 +203,34 @@ def emitir_token_integracion(
 
     destino = db.query(UsuarioRecord).filter(UsuarioRecord.email == email_norm).first()
     if not destino:
-        raise HTTPException(404, f"No existe usuario con email {email_norm!r}")
+        raise HTTPException(404, f"No hay ninguna cuenta con el correo {email_norm}.")
     if not destino.activo:
-        raise HTTPException(400, "La cuenta de servicio está desactivada")
-    if destino.rol not in ("SUPER_ADMIN", "COORDINADOR", "AUDITOR"):
+        raise HTTPException(400, "Esa cuenta está inactiva: no se le genera una llave.")
+    # 12-11-2026 (prueba y error de «Configuración», punto 6). La llave entra al
+    # motor como esa cuenta, sin clave y hasta por dos años: no se genera para
+    # una cuenta de administración. En la prueba se generó una para otro
+    # administrador, y en el registro de actividad no quedó nada.
+    if destino.rol == "SUPER_ADMIN":
         raise HTTPException(
             400,
-            f"La cuenta debe tener rol AUDITOR o superior para subir soportes "
-            f"(rol actual: {destino.rol}).",
+            "No se genera una llave para una cuenta de administración: entraría al motor "
+            "sin clave. Use una cuenta de gestor creada solo para ese programa.",
+        )
+    if destino.rol not in ("COORDINADOR", "AUDITOR"):
+        raise HTTPException(
+            400,
+            "La cuenta debe ser de gestor o de coordinación (rol AUDITOR o COORDINADOR) "
+            f"para poder subir soportes. Hoy es {destino.rol}.",
         )
 
-    # Límite duro de 2 años para no emitir tokens eternos.
-    dias = max(1, min(int(dias or 365), 730))
+    try:
+        pedidos = int(dias)
+    except (TypeError, ValueError):
+        pedidos = 0
+    if pedidos < 1:
+        raise HTTPException(400, f"Los días de validez van de 1 a {DIAS_MAXIMOS_DE_LA_LLAVE}.")
+    # Límite duro de 2 años para no emitir tokens eternos; si se pidió más, se dice.
+    dias = min(pedidos, DIAS_MAXIMOS_DE_LA_LLAVE)
     token = create_access_token(
         data={"sub": destino.email},
         expires_delta=timedelta(days=dias),
@@ -232,16 +239,35 @@ def emitir_token_integracion(
         f"[AUTH-TOKEN-INTEGRACION] Token de {dias}d emitido por {admin.email} "
         f"para cuenta de servicio {destino.email} (rol={destino.rol}) | ip={ip}"
     )
+    # Queda en el registro de actividad: quién la generó, para qué cuenta y por
+    # cuánto. La llave misma no se guarda en ninguna parte.
+    from app.repositories.audit_repository import AuditRepository
+
+    AuditRepository(db).registrar(
+        usuario_email=admin.email,
+        usuario_rol=admin.rol,
+        accion="LLAVE_DE_INTEGRACION",
+        tabla="usuarios",
+        registro_id=destino.id,
+        detalle=f"Llave de {dias} días para {destino.email} (rol {destino.rol})",
+    )
     return {
         "access_token": token,
         "token_type": "bearer",
         "email": destino.email,
         "rol": destino.rol,
         "expira_en_dias": dias,
+        "dias_pedidos": pedidos,
+        "aviso": (
+            f"Pidió {pedidos} días y el tope es {DIAS_MAXIMOS_DE_LA_LLAVE}: la llave quedó "
+            f"de {dias} días."
+            if pedidos > dias
+            else ""
+        ),
         "uso": (
-            "Pega este token en la variable MOTOR_TOKEN del jump-box "
-            "(tools/jumpbox_sync.py). Para revocarlo, desactiva la cuenta "
-            "de servicio en el panel Usuarios."
+            "Pegue esta llave en el programa que sincroniza los soportes (la variable "
+            "MOTOR_TOKEN de tools/jumpbox_sync.py). Para anularla, desactive esa cuenta en "
+            "Configuración → Usuarios."
         ),
     }
 

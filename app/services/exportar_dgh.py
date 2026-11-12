@@ -391,11 +391,21 @@ def codigo_respuesta_efectivo(
     c = (getattr(glosa, "codigo_respuesta", "") or "").strip().upper()
     if c:
         return c
+    # 12-11-2026: la importación de la recepción escribe el texto fijo de la
+    # extemporánea y no guarda el código. En el PC había 1.919 así, y este
+    # Excel les ponía RE9901. La extemporánea va con RE9502 (CO-04), y eso se
+    # lee del propio escrito. De cualquier otro escrito no se saca código: lo
+    # que va aquí sin código guardado sigue siendo RE9901 (DGH-18, P-07).
+    from app.services.codigo_de_respuesta import del_texto_fijo
+
+    del_escrito = del_texto_fijo(getattr(glosa, "dictamen", None))
+    if del_escrito:
+        return del_escrito
     modelo = (getattr(glosa, "modelo_ia", "") or "").lower()
     if "texto_fijo/ratificada" in modelo:
         return "RE9901"
     if "texto_fijo/extemporanea" in modelo:
-        return "RE9501"  # glosa extemporánea → no acepta
+        return "RE9502"  # glosa extemporánea → RE9502 (CO-04); RE9501 es de devolución
     # Default defensa
     return "RE9901"
 

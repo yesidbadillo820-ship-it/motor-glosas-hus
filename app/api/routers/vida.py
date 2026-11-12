@@ -214,22 +214,30 @@ async def ocr_imagen(
     mime = (archivo.content_type or "").lower()
     if mime not in _TIPOS_IMG_OK:
         raise HTTPException(
-            400, f"Tipo no soportado: {mime or 'desconocido'}. Usá PNG/JPG/WEBP/HEIC."
+            400,
+            f"Ese archivo no es una foto que el motor pueda leer ({mime or 'tipo desconocido'}). "
+            "Suba la imagen en PNG, JPG, WEBP o HEIC.",
         )
     if archivo.size is not None and archivo.size > _MAX_IMG_BYTES:
-        raise HTTPException(400, "La imagen supera 7 MB.")
+        raise HTTPException(
+            400, "La imagen pesa más de 7 MB. Tómela con menos resolución o recórtela."
+        )
     contenido = await archivo.read()
     if not contenido:
-        raise HTTPException(400, "Imagen vacía.")
+        raise HTTPException(400, "La imagen está vacía.")
     if len(contenido) > _MAX_IMG_BYTES:
-        raise HTTPException(400, "La imagen supera 7 MB.")
+        raise HTTPException(
+            400, "La imagen pesa más de 7 MB. Tómela con menos resolución o recórtela."
+        )
 
     from app.core.config import get_settings
 
     cfg = get_settings()
     if not (cfg.gemini_api_key or "").strip():
         raise HTTPException(
-            503, "OCR de imagen no disponible (falta GEMINI_API_KEY en el servidor)."
+            503,
+            "El motor no puede leer fotos: le falta la clave de la IA que las transcribe "
+            "(GEMINI_API_KEY). Avise a administración o pegue el texto de la glosa.",
         )
 
     from app.services.gemini_service import GeminiService
