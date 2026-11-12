@@ -827,7 +827,10 @@
     // «Usuarios», que el gestor no tenía en el menú.
     { id: 'mi-cuenta', g: 'admin', t: 'Mi cuenta', ico: 'configuracion', todos: true },
     { id: 'usuarios', g: 'admin', t: 'Usuarios', ico: 'usuario', quien: 'coord' },
-    { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo' },
+    // 12-11-2026 (PN-34): solo coordinación y administración, que son los que
+    // el motor deja leer el registro. A consulta le salía en el menú y adentro
+    // solo había errores.
+    { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo', quien: 'coord' },
     { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true },
     { id: 'expediente', g: 'admin', t: 'Expediente', ico: 'buscar', quien: 'coord' },
     { id: 'admin-sugerencias', g: 'admin', t: 'Sugerencias', ico: 'idea', quien: 'admin' },

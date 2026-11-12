@@ -4096,6 +4096,47 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/services/codigo_de_respuesta.py`,
   `app/services/desde_la_ultima_visita.py`, `static/index.html`,
   `static/v2/v2-base.js`)*
+- **PN-34 · «Auditoría» y la Papelera: se arregla lo que salió en la
+  prueba.** Yesid, 12-11-2026, con la nota de la prueba, lo que mostró el
+  PC y el orden propuesto: «dale, arregle todos y siga con el siguiente
+  botón». → *Sin preguntar:* los puntos de «Auditoría» (P-198) se
+  corrigen en ese orden, y con ellos el defecto de la Papelera que
+  seguía abierto.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **la pantalla abre con «Cambios y acciones».** Las constancias del
+      contrato que el motor deja en cada análisis (3.850 de 5.553 en el
+      PC), lo de los robots y quién miró documentos se ven con «Qué
+      mostrar»;
+    - **las listas de filtros salen de lo que hay anotado**, con cuántos
+      renglones tiene cada cosa; «glosas» e «historial» van juntos como
+      «Glosa»; «Quién» busca por una parte del nombre o del correo; hay
+      «Factura», «Desde» y «Hasta», en días de Bogotá;
+    - **la hora es la de Bogotá**, en pantalla y en la descarga;
+    - **la descarga es un Excel** con los mismos filtros de la pantalla.
+      Dice cuántos renglones lleva de cuántos, y queda anotada;
+    - **roles, acciones y tablas van en palabras**, con la factura y la
+      entidad al lado;
+    - **solo coordinación y administración ven el botón.** Consulta lo
+      veía y adentro solo había errores;
+    - **«💾 Backup» pasó a «Descargar datos (JSON)»**, solo para
+      administración. Dice que no es la copia de seguridad y queda
+      anotada;
+    - **borrar una glosa queda anotado**, con la factura, el valor y el
+      motivo; lo mismo restaurarla, purgarla y lo que el motor saca de
+      la Papelera a los 30 días;
+    - **la Papelera guarda lo que cuelga de la glosa** (conceptos,
+      versiones del escrito, comentarios y conciliación) y lo devuelve
+      al restaurar, con el mismo número si está libre. Si la copia no se
+      puede guardar, la glosa no se borra;
+    - **el botón de la descarga ya no nombra la Ley 1581 de 2012.**
+  - **Lo que no se tocó**, porque lo decide Yesid: el nombre del botón
+    («Auditoría»), si «Descargar datos (JSON)» se queda y si se anota
+    quién entra al motor (P-198).
+  *(12-11-2026 · chat de ese día · `app/services/registro_actividad.py`,
+  `app/services/papelera.py`, `app/api/routers/audit.py`,
+  `app/api/routers/papelera.py`, `app/api/routers/glosas.py`,
+  `app/services/mantenimiento.py`, `static/index.html`,
+  `static/v2/v2-base.js`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6968,6 +7009,43 @@ Claude; nada está aprobado.
   - con esos datos la nota baja de 5 a 4, y los arreglos se ordenan así:
     filtros, hora, palabras claras, anotar los borrados, la descarga y,
     al final, «Backup». *Lo propuso Claude; decide Yesid.*
+  → *12-11-2026, más tarde:* Yesid pidió arreglarlo todo y se hizo
+  (PN-34). **Siguen abiertas y las decide él:** la 5 (si «Descargar
+  datos (JSON)» se queda; mientras tanto se quedó, con otro nombre y solo
+  para administración), la 6 (anotar quién entra al motor) y la 7 (el
+  nombre del botón). De la Papelera: lo que faltaba se arregló, y lo que
+  salió en su prueba está en P-200.
+
+- **P-200 · «Papelera»: lo que hay que decidir.** Salió de la prueba de
+  la pantalla, en la copia con datos ficticios y ya con los arreglos del
+  12-11 (`bitacora/2026-11-12_1203_prueba-y-error-de-papelera.md`, diez
+  puntos, 6 de 10). Todo lo de abajo *lo propuso Claude*; no se cambió
+  nada de esto.
+  1. **Restaurar puede dejar dos glosas de la misma factura,** si la
+     factura se volvió a cargar. *Se propone:* que el motor lo mire
+     antes y lo diga.
+  2. **Se puede borrar cualquier glosa,** también una radicada o
+     conciliada, y desde «Historial» sin dar razón. *Se propone:* la
+     misma pregunta en los dos sitios, con la factura y la razón
+     obligatoria, y un aviso si ya se radicó. *Lo que decide Yesid:* si a
+     esas solo se les avisa o no se dejan borrar.
+  3. **«Purgar» está a un clic,** y cualquier cuenta de coordinación
+     puede borrar y purgar. *Se propone:* llamarlo «Borrar para siempre»
+     y que la pregunta diga la factura. *Lo que decide Yesid:* si es
+     solo de administración.
+  4. **El número de una glosa borrada lo puede tomar otra,** y lo que
+     nombraba a la vieja por el número queda apuntando a la nueva. *Se
+     propone:* que la base no reuse números. Es un cambio delicado en la
+     tabla de las glosas, con copia de seguridad y piloto. *Lo decide
+     Yesid.*
+  5. **¿30 días es el plazo que quiere?** Después el motor la saca para
+     siempre cada noche. Las copias de seguridad guardan 60 días.
+  6. Lo demás (consulta ve el botón; la lista no muestra el motivo ni
+     deja buscar; el paciente viaja sin mostrarse; menores) se arregla
+     con lo anterior, si Yesid lo ordena.
+  *Mientras tanto:* como está. En el PC la Papelera está vacía y en
+  cuatro días se abrió una vez. *(12-11-2026 · prueba y error de
+  «Papelera» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

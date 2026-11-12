@@ -1392,9 +1392,40 @@ body.dark #p-conciliacion .form-card{background:var(--bg-card)}
 .resultado-badge-sin_acuerdo{background:#fee2e2;color:#991b1b}
 .resultado-badge-pendiente{background:#f3f4f6;color:#6b7280}
 
-/* ─── AUDITORÍA ───────────────────────────── */
+/* ─── AUDITORÍA (registro de actividad) ───────
+   12-11-2026 (PN-34): cabe a 1366 sin deslizar de lado. Cinco columnas; lo
+   largo (antes, después, el detalle entero, el equipo) sale al hacer clic. */
 .audit-area{padding:1.5rem}
-.audit-toolbar{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.audit-cabeza h2{margin:0;font-size:1.05rem;color:var(--text)}
+.audit-cabeza p{margin:.25rem 0 1rem;font-size:.8rem;color:var(--text2)}
+.audit-toolbar{display:flex;align-items:flex-end;gap:.6rem;flex-wrap:wrap}
+.audit-toolbar label{display:flex;flex-direction:column;gap:.2rem;font-size:.68rem;font-weight:600;color:var(--text3)}
+.audit-toolbar select,.audit-toolbar input{width:auto;max-width:15rem;padding:.42rem .6rem;font-size:.78rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);color:var(--text)}
+.audit-toolbar input[type="search"]{width:10.5rem}
+.audit-acciones{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.9rem 0 .6rem}
+.audit-resumen{flex:1 1 14rem;font-size:.8rem;color:var(--text2)}
+.audit-tabla-caja{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg-card)}
+.audit-tabla{width:100%;border-collapse:collapse;table-layout:fixed}
+.audit-tabla th{padding:.6rem .7rem;text-align:left;background:var(--bg);font-size:.68rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.03em}
+.audit-tabla th:nth-child(1){width:7.4rem}
+.audit-tabla th:nth-child(2){width:19%}
+.audit-tabla th:nth-child(3){width:22%}
+.audit-tabla th:nth-child(4){width:18%}
+.audit-tabla td{padding:.55rem .7rem;font-size:.8rem;color:var(--text);vertical-align:top;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.audit-tabla small{display:block;font-size:.7rem;color:var(--text3);margin-top:.1rem}
+.audit-fila{cursor:pointer}
+.audit-fila:hover td,.audit-fila:focus-visible td{background:var(--bg-subtle)}
+.audit-fila:focus-visible{outline:2px solid var(--sds-blue-500,#3b82f6);outline-offset:-2px}
+.audit-fila[aria-expanded="true"] td{background:var(--bg-subtle)}
+.audit-mas td{background:var(--bg-subtle);border-top:0;padding-top:0}
+.audit-mas dl{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:.3rem .8rem;margin:0;font-size:.78rem}
+.audit-mas dt{color:var(--text3);font-weight:600}
+.audit-mas dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.audit-aviso td{text-align:center;padding:2rem 1rem;color:var(--text2);font-size:.85rem}
+.audit-aviso.es-error td{color:#b91c1c}
+.audit-chip{display:inline-block;margin-left:.35rem;padding:.05rem .4rem;border-radius:5px;font-size:.66rem;font-weight:700;background:var(--bg-subtle);color:var(--text3);vertical-align:middle}
+.audit-pager{margin-top:1rem;display:flex;justify-content:center;align-items:center;gap:.5rem}
+.audit-pager:empty{display:none}
 
 /* ─── SALUD TOTAL ──────────────────────────── */
 .st-area{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap:1.5rem;align-items:start;width:100%}
@@ -1416,7 +1447,6 @@ body.dark #p-conciliacion .form-card{background:var(--bg-card)}
 .st-stats .stat-mini{flex:1 1 150px;min-width:0}
 .btn-row{display:flex;gap:.5rem;margin-top:1rem}
 .btn-row .btn{flex:1}
-.audit-toolbar select,.audit-toolbar input{width:auto;padding:.45rem .7rem;font-size:.78rem}
 
 /* ─── ROLES ─────────────────────────────────── */
 .rol-badge{display:inline-block;padding:.2rem .6rem;border-radius:5px;font-size:.72rem;font-weight:700}
@@ -3666,7 +3696,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <svg class="i i-md" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span class="sn-item-label">Resumen del mes</span>
         </button>
-        <button class="sn-item" data-tip="Auditoría" onclick="sidebarTab(this,'audit')">
+        <button class="sn-item" data-solo-coordinacion="1" data-tip="Auditoría" onclick="sidebarTab(this,'audit')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 22S20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z"/><path d="M9 12L11 14L15 10"/></svg>
           <span class="sn-item-label">Auditoría</span>
         </button>
@@ -6004,33 +6034,54 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
     <!-- AUDITORÍA -->
     <div class="panel" id="p-audit">
+      <!-- 12-11-2026 (PN-34): rehecha después de la prueba y error de «Auditoría».
+           Las listas salen de lo que de verdad hay anotado (GET /audit/filtros),
+           la lista y la descarga filtran con la misma regla
+           (app/services/registro_actividad.py) y la hora ya viene en la de Bogotá.
+           El botón del menú se sigue llamando «Auditoría»: cambiarle el nombre lo
+           decide Yesid (P-198). -->
       <div class="audit-area">
-        <div class="audit-toolbar">
-          <select id="audit-accion" onchange="loadAudit(1)">
-            <option value="">Todas las acciones</option>
-            <option value="CREAR">CREAR</option>
-            <option value="ACTUALIZAR">ACTUALIZAR</option>
-            <option value="ELIMINAR">ELIMINAR</option>
-            <option value="DECISION_EPS">DECISION EPS</option>
-            <option value="ASIGNAR">ASIGNAR</option>
-          </select>
-          <select id="audit-tabla" onchange="loadAudit(1)">
-            <option value="">Todas las tablas</option>
-            <option value="glosas">glosas</option>
-            <option value="usuarios">usuarios</option>
-            <option value="conciliaciones">conciliaciones</option>
-          </select>
-          <input type="text" id="audit-usuario" placeholder="Filtrar por usuario…" oninput="debounceAudit()"/>
-          <button class="btn btn-ghost" onclick="loadAudit(1)" style="margin-left:auto">Actualizar</button>
-          <!-- R62 P1+P2: descargas para auditoría regulatoria -->
-          <button class="btn btn-ghost" onclick="descargarAuditCsv()" title="Descargar audit log filtrado en CSV (Habeas Data, Ley 1581/2012)" style="font-size:.78rem;">📥 CSV</button>
-          <button class="btn btn-ghost" onclick="descargarBackupDb()" title="Descargar backup completo de la BD en JSON (solo SUPER_ADMIN)" style="font-size:.78rem;">💾 Backup</button>
+        <div class="audit-cabeza">
+          <h2>Registro de actividad</h2>
+          <p>Quién hizo qué y cuándo en el motor. La hora es la de Bogotá. <span id="audit-alcance"></span></p>
         </div>
-        <table style="margin-top:1rem;width:100%;border-collapse:collapse;background:var(--bg-card);border:1px solid var(--border);border-radius:10px;overflow:hidden">
-          <thead><tr><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Fecha</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Usuario</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Rol</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Acción</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Tabla</th><th style="padding:.75rem;text-align:center;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">ID</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Campo</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Antes</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Después</th><th style="padding:.75rem;text-align:left;background:var(--bg);font-size:.7rem;font-weight:700;color:var(--text3)">Detalle</th></tr></thead>
-          <tbody id="audit-body"></tbody>
-        </table>
-        <div class="pager" id="audit-pager" style="margin-top:1rem;display:flex;justify-content:center;gap:.5rem"></div>
+        <div class="audit-toolbar" role="search" aria-label="Filtros del registro de actividad">
+          <label>Qué mostrar
+            <select id="audit-clase" onchange="auditCambioDeClase()"><option value="cambios">Cambios y acciones</option></select>
+          </label>
+          <label>Qué hizo
+            <select id="audit-accion" onchange="loadAudit(1)"><option value="">Todo</option></select>
+          </label>
+          <label>Sobre qué
+            <select id="audit-tabla" onchange="loadAudit(1)"><option value="">Todo</option></select>
+          </label>
+          <label>Quién
+            <input type="search" id="audit-usuario" placeholder="Nombre o correo" autocomplete="off" oninput="debounceAudit()"/>
+          </label>
+          <label>Factura
+            <input type="search" id="audit-factura" placeholder="HUS…" autocomplete="off" oninput="debounceAudit()"/>
+          </label>
+          <label>Desde
+            <input type="date" id="audit-desde" onchange="loadAudit(1)"/>
+          </label>
+          <label>Hasta
+            <input type="date" id="audit-hasta" onchange="loadAudit(1)"/>
+          </label>
+          <button class="btn btn-ghost" type="button" onclick="auditQuitarFiltros()">Quitar filtros</button>
+        </div>
+        <div class="audit-acciones">
+          <span id="audit-resumen" class="audit-resumen" aria-live="polite"></span>
+          <button class="btn btn-ghost" type="button" id="audit-btn-actualizar" onclick="loadAudit(AUDIT.pagina)">Actualizar</button>
+          <button class="btn btn-ghost" type="button" id="audit-btn-excel" onclick="descargarAuditExcel()" title="Descarga en Excel lo que está filtrado en pantalla">Descargar en Excel</button>
+          <button class="btn btn-ghost" type="button" id="audit-btn-datos" data-solo-admin="1" onclick="descargarDatosDelMotor()" title="Glosas, contratos, cuentas y el registro de 90 días en un archivo. No es la copia de seguridad.">Descargar datos (JSON)</button>
+        </div>
+        <div class="audit-tabla-caja">
+          <table class="audit-tabla">
+            <thead><tr><th>Fecha y hora</th><th>Quién</th><th>Qué hizo</th><th>Sobre qué</th><th>Detalle</th></tr></thead>
+            <tbody id="audit-body"></tbody>
+          </table>
+        </div>
+        <div class="pager audit-pager" id="audit-pager"></div>
       </div>
     </div>
 
@@ -10704,8 +10755,17 @@ async function restaurarGlosa(papelera_id){
   try{
     var r = await fetch('/papelera/'+papelera_id+'/restaurar', {method:'POST', headers: authH()});
     var d = await r.json();
-    if(r.ok){ toast('Restaurada','Nueva ID: '+d.nuevo_id,'success'); cargarPapelera(); }
-    else { toast('Error', d.detail||'No se pudo restaurar','error'); }
+    if(r.ok){
+      // 12-11-2026: dice qué volvió. Antes solo «Nueva ID: 7913».
+      var cuantos = 0;
+      Object.keys(d.volvieron || {}).forEach(function(t){ cuantos += d.volvieron[t]; });
+      toast('Glosa restaurada',
+        (d.mismo_numero ? 'Volvió con su mismo número (' + d.nuevo_id + ')' : 'Volvió con el número ' + d.nuevo_id)
+        + (cuantos ? ' y con lo que colgaba de ella: ' + fmtNum(cuantos) + (cuantos === 1 ? ' renglón' : ' renglones') + ' entre conceptos, versiones del escrito, comentarios y conciliación.' : '.'),
+        'success');
+      cargarPapelera();
+    }
+    else { toast('No se restauró', d.detail||'No se pudo restaurar. Sigue en la papelera.','error'); }
   }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
 }
 
@@ -36158,80 +36218,276 @@ async function actaxPdf(){
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
-// ─── AUDIT LOG ─────────────────────────────────────────────────────────────
+// ─── REGISTRO DE ACTIVIDAD («Auditoría») ──────────────────────────────────
+// 12-11-2026 (PN-34), después de la prueba y error. Lo que se vio:
+//   · con la lista de acciones de antes se encontraban 62 de los 5.553
+//     renglones del PC; la de tablas dejaba por fuera lo guardado como
+//     «historial»; y el usuario había que escribirlo con el correo exacto;
+//   · la descarga filtraba con otra regla y no traía lo mismo que la pantalla;
+//   · la hora salía en la universal, cinco horas adelante;
+//   · al usuario de consulta le salía «Cannot read properties of undefined».
+// Ahora las listas salen de lo que hay anotado (GET /audit/filtros) y la lista
+// y la descarga mandan los mismos filtros (app/services/registro_actividad.py).
+var AUDIT = {pagina: 1, opciones: null, pedido: 0, total: 0};
 var auditDebounce;
 function debounceAudit(){clearTimeout(auditDebounce);auditDebounce=setTimeout(function(){loadAudit(1);},350);}
 
-// R62 P1: descargar audit log filtrado como CSV
-async function descargarAuditCsv(){
-  var accion = document.getElementById('audit-accion').value || '';
-  var tabla = document.getElementById('audit-tabla').value || '';
-  var usuario = document.getElementById('audit-usuario').value || '';
-  var qs = [];
-  if(accion) qs.push('accion=' + encodeURIComponent(accion));
-  if(tabla) qs.push('tabla=' + encodeURIComponent(tabla));
-  if(usuario) qs.push('usuario=' + encodeURIComponent(usuario));
-  var url = '/audit/export.csv' + (qs.length ? '?' + qs.join('&') : '');
-  try{
-    var r = await fetch(url, { headers: authH() });
-    if(r.status === 403){ toast('Permiso','Solo coordinador/admin','warning'); return; }
-    if(!r.ok){ toast('Error', _respuestaSinExplicacion(r.status), 'error'); return; }
-    var blob = await r.blob();
-    var dispo = r.headers.get('content-disposition') || '';
-    var m = dispo.match(/filename="([^"]+)"/);
-    var fname = m ? m[1] : 'audit-log.csv';
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = fname;
-    document.body.appendChild(a); a.click(); a.remove();
-    toast('Descargado', fname, 'success');
-  } catch(e){ toast('Error', e.message, 'error'); }
+function _auditValor(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; }
+
+// Los filtros puestos. Los usan la lista y la descarga: una sola lectura.
+function _auditFiltros(){
+  return {
+    clase: _auditValor('audit-clase') || 'cambios',
+    accion: _auditValor('audit-accion'),
+    tabla: _auditValor('audit-tabla'),
+    usuario: _auditValor('audit-usuario'),
+    factura: _auditValor('audit-factura'),
+    desde: _auditValor('audit-desde'),
+    hasta: _auditValor('audit-hasta')
+  };
+}
+function _auditEnLaDireccion(f){
+  return Object.keys(f).filter(function(k){ return f[k]; }).map(function(k){ return k + '=' + encodeURIComponent(f[k]); }).join('&');
 }
 
-// R62 P2: descargar backup completo de BD (solo SUPER_ADMIN)
-async function descargarBackupDb(){
-  if(!confirm('¿Descargar backup completo de la BD?\n\nIncluye: glosas, contratos, usuarios (sin passwords), audit log 90 días, conciliaciones, plantillas Gold.\n\nGenerar backup puede tomar varios segundos en BDs grandes.')){
-    return;
-  }
-  toast('Generando…', 'Preparando backup', 'info');
+// Lo que el motor contesta cuando no deja, en claro.
+async function _auditPorQueNo(r){
+  if(r.status === 403) return 'Esta pantalla es de coordinación y de administración. Su usuario no tiene ese permiso.';
+  var d = await r.json().catch(function(){ return {}; });
+  if(typeof d.detail === 'string' && d.detail) return d.detail;
+  return 'El motor no pudo contestar (' + r.status + '). No es su conexión: avise a quien administra el motor.';
+}
+function _auditAviso(texto, esError, extraHtml){
+  var body = document.getElementById('audit-body');
+  if(body) body.innerHTML = '<tr class="audit-aviso' + (esError ? ' es-error' : '') + '"><td colspan="5">' + escHtml(texto) + (extraHtml || '') + '</td></tr>';
+  var pg = document.getElementById('audit-pager'); if(pg) pg.innerHTML = '';
+}
+
+// Las listas de «Qué mostrar», «Qué hizo» y «Sobre qué», con lo que de verdad hay.
+async function _auditOpciones(){
+  if(AUDIT.opciones) return AUDIT.opciones;
+  var d = null;
   try{
-    var r = await fetch('/admin/backup-db.json', { headers: authH() });
-    if(r.status === 403){ toast('Permiso','Solo SUPER_ADMIN puede generar backup','warning'); return; }
-    if(!r.ok){ toast('Error', _respuestaSinExplicacion(r.status), 'error'); return; }
-    var blob = await r.blob();
-    var dispo = r.headers.get('content-disposition') || '';
-    var m = dispo.match(/filename="([^"]+)"/);
-    var fname = m ? m[1] : 'backup-hus.json';
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = fname;
-    document.body.appendChild(a); a.click(); a.remove();
-    toast('Descargado', fname + ' (' + (blob.size/1024).toFixed(0) + ' KB)', 'success');
-  } catch(e){ toast('Error', e.message, 'error'); }
+    var r = await fetch('/audit/filtros', {headers: authH()});
+    if(r.status === 401){ logout(); return null; }
+    if(!r.ok) return null;  // la lista dirá por qué: pide con el mismo permiso
+    d = await r.json();
+  }catch(e){ return null; }
+  AUDIT.opciones = d;
+  var clase = document.getElementById('audit-clase');
+  if(clase){
+    var escogida = clase.value || 'cambios';
+    clase.innerHTML = (d.clases || []).map(function(c){
+      return '<option value="' + escHtml(c.valor) + '">' + escHtml(c.nombre) + ' (' + fmtNum(c.renglones) + ')</option>';
+    }).join('');
+    clase.value = escogida;
+  }
+  var tabla = document.getElementById('audit-tabla');
+  if(tabla){
+    tabla.innerHTML = '<option value="">Todo</option>' + (d.tablas || []).map(function(t){
+      return '<option value="' + escHtml(t.valor) + '">' + escHtml(t.nombre) + ' (' + fmtNum(t.renglones) + ')</option>';
+    }).join('');
+  }
+  _auditPintarAcciones();
+  var alcance = document.getElementById('audit-alcance');
+  if(alcance) alcance.textContent = d.total ? 'Hay ' + fmtNum(d.total) + ' renglones, del ' + String(d.desde || '').slice(0, 10) + ' al ' + String(d.hasta || '').slice(0, 10) + '.' : 'Todavía no hay nada anotado.';
+  return d;
+}
+// «Qué hizo» ofrece solo las acciones de la clase escogida.
+function _auditPintarAcciones(){
+  var sel = document.getElementById('audit-accion');
+  if(!sel || !AUDIT.opciones) return;
+  var clase = _auditValor('audit-clase') || 'cambios';
+  var antes = sel.value;
+  var juntas = {};
+  (AUDIT.opciones.acciones || []).forEach(function(a){
+    if(clase !== 'todo' && a.clase !== clase) return;
+    if(!juntas[a.valor]) juntas[a.valor] = {valor: a.valor, nombre: a.nombre, renglones: 0};
+    juntas[a.valor].renglones += a.renglones;
+  });
+  var lista = Object.keys(juntas).map(function(k){ return juntas[k]; }).sort(function(a, b){ return a.nombre.localeCompare(b.nombre, 'es'); });
+  sel.innerHTML = '<option value="">Todo</option>' + lista.map(function(a){
+    return '<option value="' + escHtml(a.valor) + '">' + escHtml(a.nombre) + ' (' + fmtNum(a.renglones) + ')</option>';
+  }).join('');
+  sel.value = juntas[antes] ? antes : '';
+}
+function auditCambioDeClase(){ _auditPintarAcciones(); loadAudit(1); }
+function auditQuitarFiltros(){
+  ['audit-accion', 'audit-tabla', 'audit-usuario', 'audit-factura', 'audit-desde', 'audit-hasta'].forEach(function(id){
+    var e = document.getElementById(id); if(e) e.value = '';
+  });
+  var clase = document.getElementById('audit-clase'); if(clase) clase.value = 'cambios';
+  _auditPintarAcciones();
+  loadAudit(1);
+}
+function auditVerTodo(){
+  var clase = document.getElementById('audit-clase'); if(clase) clase.value = 'todo';
+  _auditPintarAcciones();
+  loadAudit(1);
+}
+
+function _auditCorto(texto, largo){
+  var t = String(texto || '').replace(/\s+/g, ' ').trim();
+  return t.length > largo ? t.slice(0, largo - 1) + '…' : t;
+}
+function _auditFila(a){
+  var cuando = String(a.cuando || '—').split(' ');
+  var quien = a.usuario_nombre || a.usuario_email || '—';
+  var correo = a.usuario_nombre ? a.usuario_email : '';
+  var sobre = a.sobre_que || '—';
+  var deQue = [a.factura, a.entidad].filter(Boolean).join(' · ');
+  if(!deQue && a.registro_id != null && !a.factura) deQue = 'n.º ' + a.registro_id;
+  var cambio = '';
+  if(a.valor_anterior || a.valor_nuevo){
+    cambio = (a.campo ? a.campo + ': ' : '') + _auditCorto(a.valor_anterior || '—', 40) + ' → ' + _auditCorto(a.valor_nuevo || '—', 40);
+  } else if(a.campo){
+    cambio = a.campo;
+  }
+  var detalle = _auditCorto(a.detalle_en_claro, 150);
+  var clase = _auditValor('audit-clase') === 'todo' && a.clase !== 'cambios' && AUDIT.opciones
+    ? ((AUDIT.opciones.clases || []).filter(function(c){ return c.valor === a.clase; })[0] || {}).nombre : '';
+  var mas = [
+    ['Campo', a.campo], ['Antes', a.valor_anterior], ['Después', a.valor_nuevo], ['Detalle', a.detalle_en_claro],
+    ['Equipo (IP)', a.ip], ['Acción (código)', a.accion], ['Número interno', a.registro_id != null ? String(a.registro_id) : '']
+  ].filter(function(p){ return p[1]; }).map(function(p){ return '<dt>' + p[0] + '</dt><dd>' + escHtml(p[1]) + '</dd>'; }).join('');
+  return '<tr class="audit-fila" tabindex="0" role="button" aria-expanded="false" data-audit="' + a.id + '" title="Clic para ver todo el renglón">'
+    + '<td>' + escHtml(cuando[0] || '—') + '<small>' + escHtml(cuando[1] || '') + '</small></td>'
+    + '<td>' + escHtml(quien) + '<small>' + escHtml([correo, a.rol].filter(Boolean).join(' · ')) + '</small></td>'
+    + '<td>' + escHtml(a.que_hizo || '—') + (clase ? '<span class="audit-chip">' + escHtml(clase) + '</span>' : '') + '</td>'
+    + '<td>' + escHtml(sobre) + (deQue ? '<small>' + escHtml(deQue) + '</small>' : '') + '</td>'
+    + '<td>' + (cambio ? escHtml(cambio) : '') + (detalle ? (cambio ? '<small>' + escHtml(detalle) + '</small>' : escHtml(detalle)) : (cambio ? '' : '—')) + '</td>'
+    + '</tr>'
+    + '<tr class="audit-mas" id="audit-mas-' + a.id + '" hidden><td colspan="5"><dl>' + (mas || '<dt>Detalle</dt><dd>Este renglón no trae nada más.</dd>') + '</dl></td></tr>';
+}
+function _auditAbrir(fila){
+  var mas = document.getElementById('audit-mas-' + fila.getAttribute('data-audit'));
+  if(!mas) return;
+  var abierto = fila.getAttribute('aria-expanded') === 'true';
+  fila.setAttribute('aria-expanded', abierto ? 'false' : 'true');
+  mas.hidden = abierto;
+}
+function _auditEscuchar(){
+  var body = document.getElementById('audit-body');
+  if(!body || body._auditListo) return;
+  body._auditListo = true;
+  body.addEventListener('click', function(ev){
+    var fila = ev.target.closest ? ev.target.closest('tr.audit-fila') : null;
+    if(fila) _auditAbrir(fila);
+  });
+  body.addEventListener('keydown', function(ev){
+    if(ev.key !== 'Enter' && ev.key !== ' ') return;
+    var fila = ev.target.closest ? ev.target.closest('tr.audit-fila') : null;
+    if(fila){ ev.preventDefault(); _auditAbrir(fila); }
+  });
 }
 
 async function loadAudit(page){
-  var accion=document.getElementById('audit-accion').value;
-  var tabla=document.getElementById('audit-tabla').value;
-  var usuario=document.getElementById('audit-usuario').value;
-  var url='/audit/?page='+page+'&per_page=50';
-  if(accion)url+='&accion='+encodeURIComponent(accion);
-  if(tabla)url+='&tabla='+encodeURIComponent(tabla);
-  if(usuario)url+='&usuario_email='+encodeURIComponent(usuario);
+  var body = document.getElementById('audit-body');
+  if(!body) return;
+  _auditEscuchar();
+  var pedido = ++AUDIT.pedido;
+  var resumen = document.getElementById('audit-resumen');
+  var boton = document.getElementById('audit-btn-actualizar');
+  if(resumen) resumen.textContent = 'Cargando…';
+  if(boton) boton.disabled = true;
+  if(!body.children.length) _auditAviso('Cargando…', false);
   try{
-  var r=await fetch(url,{headers:authH()});
-  if(r.status===401){logout();return;}
-  var d=await r.json();
-  var body=document.getElementById('audit-body');
-  if(!d.items.length){body.innerHTML='<tr><td colspan="10" style="text-align:center;padding:2rem">Sin registros</td></tr>';return;}
-  body.innerHTML=d.items.map(function(a){
-    var ts=a.timestamp?a.timestamp.substring(0,19).replace('T',' '):'—';
-    return '<tr><td style="white-space:nowrap;font-size:.75rem">'+ts+'</td><td style="font-size:.8rem">'+escHtml(a.usuario_email||'—')+'</td><td><span class="rol-badge '+(ROL_COLORS[a.usuario_rol]||'rol-viewer')+'">'+escHtml(a.usuario_rol||'?')+'</span></td><td><code style="font-size:.72rem">'+escHtml(a.accion||'')+'</code></td><td>'+escHtml(a.tabla||'')+'</td><td style="text-align:center">'+(a.registro_id||'—')+'</td><td style="font-size:.75rem">'+escHtml(a.campo||'—')+'</td><td style="font-size:.72rem;max-width:100px;overflow:hidden;text-overflow:ellipsis">'+escHtml(a.valor_anterior||'—')+'</td><td style="font-size:.72rem;max-width:100px;overflow:hidden;text-overflow:ellipsis">'+escHtml(a.valor_nuevo||'—')+'</td><td style="font-size:.72rem;color:var(--text3)">'+escHtml(a.detalle||'')+'</td></tr>';
-  }).join('');
-  var pg=document.getElementById('audit-pager');
-  pg.innerHTML=d.pages>1?'<button class="btn btn-ghost" '+(d.page<=1?'disabled':'')+' onclick="loadAudit('+(d.page-1)+')">← Anterior</button><span style="padding:.5rem">Página '+d.page+' de '+d.pages+'</span><button class="btn btn-ghost" '+(d.page>=d.pages?'disabled':'')+' onclick="loadAudit('+(d.page+1)+')">Siguiente →</button>':'';
+    if(!AUDIT.opciones) await _auditOpciones();
+    var f = _auditFiltros();
+    var consulta = _auditEnLaDireccion(f);
+    var r = await fetch('/audit/?page=' + (page || 1) + '&per_page=50' + (consulta ? '&' + consulta : ''), {headers: authH()});
+    if(pedido !== AUDIT.pedido) return;  // llegó tarde: ya se pidió otra cosa
+    if(r.status === 401){ logout(); return; }
+    if(!r.ok){
+      if(resumen) resumen.textContent = '';
+      _auditAviso(await _auditPorQueNo(r), true);
+      return;
+    }
+    var d = await r.json();
+    AUDIT.pagina = d.page; AUDIT.total = d.total;
+    if(!d.items.length){
+      var enTodo = d.total_en_todo ? '<br><button class="btn btn-ghost" type="button" style="margin-top:.7rem" onclick="auditVerTodo()">Buscar en «Todo»: hay ' + fmtNum(d.total_en_todo) + '</button>' : '';
+      if(resumen) resumen.textContent = 'Ningún renglón';
+      _auditAviso(d.total_en_todo ? 'No hay renglones con esos filtros en «' + ((document.getElementById('audit-clase').selectedOptions[0] || {}).textContent || '').replace(/ \(.*$/, '') + '».' : 'No hay renglones con esos filtros.', false, enTodo);
+      return;
+    }
+    body.innerHTML = d.items.map(_auditFila).join('');
+    if(resumen) resumen.textContent = fmtNum(d.total) + (d.total === 1 ? ' renglón' : ' renglones') + (d.pages > 1 ? ' · página ' + d.page + ' de ' + fmtNum(d.pages) : '');
+    var pg = document.getElementById('audit-pager');
+    pg.innerHTML = d.pages > 1
+      ? '<button class="btn btn-ghost" type="button" ' + (d.page <= 1 ? 'disabled' : '') + ' onclick="loadAudit(' + (d.page - 1) + ')">← Anterior</button>'
+        + '<span>Página ' + d.page + ' de ' + fmtNum(d.pages) + '</span>'
+        + '<button class="btn btn-ghost" type="button" ' + (d.page >= d.pages ? 'disabled' : '') + ' onclick="loadAudit(' + (d.page + 1) + ')">Siguiente →</button>'
+      : '';
+  }catch(e){
+    if(pedido !== AUDIT.pedido) return;
+    if(resumen) resumen.textContent = '';
+    _auditAviso('No hubo conexión con el motor. Revise la red y pulse «Actualizar».', true);
+  }finally{
+    if(pedido === AUDIT.pedido && boton) boton.disabled = false;
+  }
+}
 
-  }catch(e){ toast('Sin conexión','No se pudo cargar la auditoría: '+e.message,'error'); }}
+function _auditBajar(blob, nombre){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+function _auditNombreDe(r, porDefecto){
+  var m = (r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/);
+  return m ? m[1] : porDefecto;
+}
+
+// Lo que está filtrado en pantalla, en Excel. Mismos filtros de la lista.
+async function descargarAuditExcel(){
+  var boton = document.getElementById('audit-btn-excel');
+  if(boton) boton.disabled = true;
+  toast('Preparando el Excel…', 'Con los filtros que están puestos', 'info');
+  try{
+    var consulta = _auditEnLaDireccion(_auditFiltros());
+    var cola = consulta ? '?' + consulta : '';
+    var r = await fetch('/audit/export.xlsx' + cola, {headers: authH()});
+    if(r.status === 401){ logout(); return; }
+    if(!r.ok){ toast('No se descargó', await _auditPorQueNo(r), 'error'); return; }
+    var van = parseInt(r.headers.get('x-renglones') || '0', 10);
+    var total = parseInt(r.headers.get('x-total') || '0', 10);
+    var nombre = _auditNombreDe(r, 'registro-de-actividad.xlsx');
+    _auditBajar(await r.blob(), nombre);
+    if(total > van) toast('Descargado, pero no completo', 'El archivo lleva los ' + fmtNum(van) + ' renglones más nuevos de ' + fmtNum(total) + '. Para los demás, descargue por fechas.', 'warning');
+    else toast('Descargado', fmtNum(van) + (van === 1 ? ' renglón' : ' renglones') + ' · ' + nombre, 'success');
+  }catch(e){
+    toast('No se descargó', 'No hubo conexión con el motor.', 'error');
+  }finally{
+    if(boton) boton.disabled = false;
+  }
+}
+
+// Los datos del motor en un archivo JSON (solo administración). No es la
+// copia de seguridad: esa la saca el motor cada noche. Si este botón se queda
+// o se va lo decide Yesid (P-198).
+async function descargarDatosDelMotor(){
+  if(!confirm('Va a descargar los datos del motor en un archivo JSON:\n\n· las glosas, con paciente y escrito;\n· contratos, tarifas y plantillas Gold;\n· las cuentas, sin claves;\n· conciliaciones y el registro de los últimos 90 días.\n\nNo es la copia de seguridad: esa la saca el motor cada noche. Este archivo no se puede volver a cargar en el motor.\n\nLa descarga queda anotada en el registro. ¿Descargar?')) return;
+  var boton = document.getElementById('audit-btn-datos');
+  if(boton) boton.disabled = true;
+  toast('Preparando el archivo…', 'Puede tardar unos segundos', 'info');
+  try{
+    var r = await fetch('/admin/backup-db.json', {headers: authH()});
+    if(r.status === 401){ logout(); return; }
+    if(r.status === 403){ toast('No tiene permiso', 'Esta descarga es solo de administración.', 'warning'); return; }
+    if(!r.ok){ toast('No se descargó', await _auditPorQueNo(r), 'error'); return; }
+    var blob = await r.blob();
+    var nombre = _auditNombreDe(r, 'datos-del-motor.json');
+    _auditBajar(blob, nombre);
+    toast('Descargado', nombre + ' (' + fmtNum(blob.size / 1048576) + ' MB)', 'success');
+    loadAudit(1);
+  }catch(e){
+    toast('No se descargó', 'No hubo conexión con el motor.', 'error');
+  }finally{
+    if(boton) boton.disabled = false;
+  }
+}
 
 // ─── INIT ─────────────────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded',function(){

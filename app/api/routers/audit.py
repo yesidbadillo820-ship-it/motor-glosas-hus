@@ -1,52 +1,144 @@
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+"""El registro de actividad (la pantalla «Auditoría»).
+
+12-11-2026 (PN-34): la lista y las dos descargas filtran con la misma regla,
+que vive en `app/services/registro_actividad.py`. Aquí solo se recibe, se
+valida y se responde. Todas las rutas son de coordinación y administración.
+"""
+
 from typing import Optional
 
-from app.database import get_db
-from app.models.db import UsuarioRecord
-from app.repositories.audit_repository import AuditRepository
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
 from app.api.deps import get_coordinador_o_admin
+from app.database import get_db
+from app.models.db import AuditLogRecord, UsuarioRecord
+from app.repositories.audit_repository import AuditRepository
+from app.services import registro_actividad
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
 
-@router.get("/")
+class RenglonDelRegistro(BaseModel):
+    id: int
+    timestamp: Optional[str] = None
+    cuando: str
+    usuario_email: Optional[str] = None
+    usuario_nombre: str = ""
+    usuario_rol: Optional[str] = None
+    rol: str
+    accion: Optional[str] = None
+    que_hizo: str
+    clase: str
+    tabla: Optional[str] = None
+    sobre_que: str
+    registro_id: Optional[int] = None
+    factura: str = ""
+    entidad: str = ""
+    campo: Optional[str] = None
+    valor_anterior: Optional[str] = None
+    valor_nuevo: Optional[str] = None
+    detalle: Optional[str] = None
+    detalle_en_claro: str = ""
+    ip: Optional[str] = None
+
+
+class PaginaDelRegistro(BaseModel):
+    items: list[RenglonDelRegistro]
+    total: int
+    page: int
+    per_page: int
+    pages: int
+    #: Los filtros puestos, en palabras.
+    filtros: str
+    #: Si no salió nada en la clase escogida: cuántos hay mirando todo.
+    total_en_todo: Optional[int] = None
+
+
+class OpcionDelRegistro(BaseModel):
+    valor: str
+    nombre: str
+    renglones: int
+    clase: Optional[str] = None
+
+
+class LoQueHayEnElRegistro(BaseModel):
+    clases: list[OpcionDelRegistro]
+    acciones: list[OpcionDelRegistro]
+    tablas: list[OpcionDelRegistro]
+    total: int
+    desde: Optional[str] = None
+    hasta: Optional[str] = None
+    tope_de_descarga: int
+
+
+def _filtros(
+    clase: Optional[str],
+    accion: Optional[str],
+    tabla: Optional[str],
+    usuario: Optional[str],
+    factura: Optional[str],
+    desde: Optional[str],
+    hasta: Optional[str],
+) -> registro_actividad.Filtros:
+    try:
+        return registro_actividad.leer(
+            clase=clase,
+            accion=accion,
+            tabla=tabla,
+            usuario=usuario,
+            factura=factura,
+            desde=desde,
+            hasta=hasta,
+        )
+    except registro_actividad.FiltroQueNoCuadra as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+def _anotar_la_descarga(db: Session, quien: UsuarioRecord, que: str, detalle: str) -> None:
+    """Bajar el registro también es algo que alguien hizo: queda anotado."""
+    AuditRepository(db).registrar(
+        usuario_email=quien.email,
+        usuario_rol=quien.rol,
+        accion="DESCARGAR_REGISTRO",
+        tabla="audit_log",
+        campo=que,
+        detalle=detalle,
+    )
+
+
+@router.get("/", response_model=PaginaDelRegistro)
 def listar_audit_log(
     page: int = Query(1, ge=1),
-    per_page: int = Query(50, ge=1, le=200),
-    usuario_email: Optional[str] = None,
+    per_page: int = Query(
+        registro_actividad.POR_PAGINA, ge=1, le=registro_actividad.POR_PAGINA_MAXIMO
+    ),
+    clase: Optional[str] = Query(
+        None, description="cambios, consultas, constancias, robots o todo"
+    ),
     accion: Optional[str] = None,
     tabla: Optional[str] = None,
+    usuario: Optional[str] = Query(None, description="Una parte del nombre o del correo"),
+    usuario_email: Optional[str] = Query(None, description="Nombre de antes de «usuario»"),
+    factura: Optional[str] = None,
+    desde: Optional[str] = Query(None, description="AAAA-MM-DD, día de Bogotá"),
+    hasta: Optional[str] = Query(None, description="AAAA-MM-DD, día de Bogotá (incluido)"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    repo = AuditRepository(db)
-    resultado = repo.listar(
-        page=page, per_page=per_page, usuario_email=usuario_email, accion=accion, tabla=tabla
-    )
-    return {
-        "items": [
-            {
-                "id": r.id,
-                "timestamp": r.timestamp.isoformat() if r.timestamp else None,
-                "usuario_email": r.usuario_email,
-                "usuario_rol": r.usuario_rol,
-                "accion": r.accion,
-                "tabla": r.tabla,
-                "registro_id": r.registro_id,
-                "campo": r.campo,
-                "valor_anterior": r.valor_anterior,
-                "valor_nuevo": r.valor_nuevo,
-                "detalle": r.detalle,
-                "ip": r.ip,
-            }
-            for r in resultado["items"]
-        ],
-        "total": resultado["total"],
-        "page": resultado["page"],
-        "per_page": resultado["per_page"],
-        "pages": resultado["pages"],
-    }
+    f = _filtros(clase, accion, tabla, usuario or usuario_email, factura, desde, hasta)
+    return registro_actividad.pagina(db, f, page=page, per_page=per_page)
+
+
+@router.get("/filtros", response_model=LoQueHayEnElRegistro)
+def filtros_del_registro(
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Lo que la pantalla ofrece en sus listas: lo que de verdad hay anotado,
+    con su nombre en claro y cuántos renglones tiene."""
+    return registro_actividad.lo_que_hay(db)
 
 
 @router.get("/glosa/{glosa_id}")
@@ -55,7 +147,17 @@ def historial_cambios_glosa(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
-    logs = AuditRepository(db).por_registro("glosas", glosa_id)
+    # 12-11-2026: lo de las glosas se anota como «glosas» o como «historial»;
+    # mirando solo el primero se perdía la mayor parte.
+    logs = (
+        db.query(AuditLogRecord)
+        .filter(
+            AuditLogRecord.tabla.in_(registro_actividad.TABLAS_DE_GLOSAS),
+            AuditLogRecord.registro_id == glosa_id,
+        )
+        .order_by(AuditLogRecord.timestamp.desc(), AuditLogRecord.id.desc())
+        .all()
+    )
     return [
         {
             "id": r.id,
@@ -361,6 +463,44 @@ def stats_audit_log(
     }
 
 
+@router.get("/export.xlsx")
+def exportar_audit_excel(
+    clase: Optional[str] = None,
+    accion: Optional[str] = None,
+    tabla: Optional[str] = None,
+    usuario: Optional[str] = None,
+    factura: Optional[str] = None,
+    desde: Optional[str] = None,
+    hasta: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Lo que está en pantalla, en Excel (12-11-2026).
+
+    Mismos filtros de la lista. Si hay más renglones que el tope, el archivo
+    lleva los más nuevos y lo dice arriba; los encabezados `X-Renglones` y
+    `X-Total` le dejan a la pantalla avisarlo también.
+    """
+    from fastapi.responses import Response
+
+    f = _filtros(clase, accion, tabla, usuario, factura, desde, hasta)
+    contenido, van, total = registro_actividad.a_excel(db, f, quien=current_user.email)
+    _anotar_la_descarga(
+        db, current_user, "Excel", f"{van} de {total} renglones. Filtros: {f.en_palabras()}"
+    )
+    nombre = registro_actividad.nombre_del_archivo("xlsx")
+    return Response(
+        content=contenido,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "X-Renglones": str(van),
+            "X-Total": str(total),
+            "Access-Control-Expose-Headers": "Content-Disposition, X-Renglones, X-Total",
+        },
+    )
+
+
 @router.get("/export.csv")
 def exportar_audit_csv(
     desde: Optional[str] = Query(None, description="ISO date YYYY-MM-DD"),
@@ -368,47 +508,36 @@ def exportar_audit_csv(
     accion: Optional[str] = None,
     tabla: Optional[str] = None,
     usuario: Optional[str] = None,
+    clase: Optional[str] = None,
+    factura: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
     """R62 P1: descarga el audit log como CSV con filtros opcionales.
 
-    Útil para auditorías regulatorias (Ley 1581/2012 Habeas Data,
-    Res. 1995/1999 Historia Clínica) que exigen export en formato
-    plano. StreamingResponse para no cargar todo en memoria en
-    exports grandes.
+    12-11-2026: filtra con la misma regla de la lista. Antes buscaba la acción
+    y el usuario «que contengan», y la pantalla, «que sean iguales»: con el
+    mismo filtro la pantalla decía «Sin registros» y el archivo traía 20
+    renglones. La pantalla ya no usa esta ruta (descarga en Excel); se deja
+    para quien la llame directo, con las mismas columnas de siempre.
     """
     import csv
     import io
-    from datetime import datetime, timezone
 
     from fastapi.responses import StreamingResponse
 
-    from app.models.db import AuditLogRecord
-
-    q = db.query(AuditLogRecord)
-    if accion:
-        q = q.filter(AuditLogRecord.accion.ilike(f"%{accion}%"))
-    if tabla:
-        q = q.filter(AuditLogRecord.tabla == tabla)
-    if usuario:
-        q = q.filter(AuditLogRecord.usuario_email.ilike(f"%{usuario}%"))
-    if desde:
-        try:
-            dt = datetime.strptime(desde, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            q = q.filter(AuditLogRecord.timestamp >= dt)
-        except ValueError:
-            pass
-    if hasta:
-        try:
-            dt = datetime.strptime(hasta, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            q = q.filter(AuditLogRecord.timestamp <= dt)
-        except ValueError:
-            pass
-
-    # Hard-cap de 50_000 filas — más que eso debería ir por extracción
-    # directa de BD, no por endpoint web.
-    q = q.order_by(AuditLogRecord.timestamp.desc()).limit(50_000)
+    f = _filtros(clase, accion, tabla, usuario, factura, desde, hasta)
+    q = registro_actividad.consulta(db, f)
+    total = q.count()
+    # Hard-cap: más que eso debería ir por extracción directa de BD.
+    filas = (
+        q.order_by(AuditLogRecord.timestamp.desc(), AuditLogRecord.id.desc())
+        .limit(registro_actividad.TOPE_DE_DESCARGA)
+        .all()
+    )
+    _anotar_la_descarga(
+        db, current_user, "CSV", f"{len(filas)} de {total} renglones. Filtros: {f.en_palabras()}"
+    )
 
     def _generar_csv():
         buffer = io.StringIO()
@@ -432,7 +561,7 @@ def exportar_audit_csv(
         yield buffer.getvalue()
         buffer.seek(0)
         buffer.truncate(0)
-        for r in q.all():
+        for r in filas:
             writer.writerow(
                 [
                     r.id,
@@ -453,9 +582,12 @@ def exportar_audit_csv(
             buffer.seek(0)
             buffer.truncate(0)
 
-    fname = f"audit-log-{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
     return StreamingResponse(
         _generar_csv(),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{registro_actividad.nombre_del_archivo("csv")}"',
+            "X-Renglones": str(len(filas)),
+            "X-Total": str(total),
+        },
     )

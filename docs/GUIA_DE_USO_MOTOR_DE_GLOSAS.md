@@ -116,7 +116,7 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 | Gestor | 30 | 16 a la vista y 3 plegadas | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
 | Coordinación | 36 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
 | Administración | 38 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 29 | 13 y 5 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
+| Consulta | 28 | 13 y 4 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
 
 Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
 vacaciones y su doble clave): es la primera pestaña de «Configuración».
@@ -1360,17 +1360,30 @@ Si los necesita, dígalo: se rehacen con las reglas que usted fije.
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** ver quién hizo qué en el motor. **Quién la ve:** coordinación,
-administración y consulta.
+**Para qué sirve:** es el **registro de actividad** del motor: quién hizo qué y cuándo.
+No es la auditoría de cuentas médicas. **Quién la ve:** coordinación y administración.
+
+La hora es la de Bogotá. Cada renglón dice quién fue y con qué rol, qué hizo, sobre qué
+(con la factura, si es de una glosa) y un resumen. Con un clic en el renglón sale todo:
+el valor de antes y el de después, el detalle completo y desde qué equipo se hizo.
 
 | Botón o filtro | Qué hace |
 |---|---|
-| **Las acciones** | Crear, actualizar, eliminar o decisión de la EPS. |
-| **Las tablas** | Glosas, usuarios o conciliaciones. |
-| **Filtrar por usuario…** | Busca por usuario. |
+| **Qué mostrar** | «Cambios y acciones», que es como abre; «Quién miró documentos»; «Constancias de contrato», la que el motor deja en cada análisis; «Robots»; o «Todo». |
+| **Qué hizo** y **Sobre qué** | Listas con lo que de verdad hay anotado, y cuántos renglones tiene cada una. |
+| **Quién** | Una parte del nombre o del correo. |
+| **Factura** | Lo que se le hizo a esa factura, también si la glosa ya se borró. |
+| **Desde** y **Hasta** | Días de Bogotá. |
+| **Quitar filtros** | Vuelve a la vista de entrada. |
 | **Actualizar** | Recarga. |
-| **📥 CSV** | Baja el registro filtrado (Habeas Data, Ley 1581 de 2012). |
-| **💾 Backup** | Copia completa de la base en JSON. Solo administración. |
+| **Descargar en Excel** | Baja lo mismo que está filtrado en pantalla. Si son más de 50.000 renglones lleva los más nuevos, y lo dice. |
+| **Descargar datos (JSON)** | Solo administración. Glosas, contratos, cuentas (sin claves) y el registro de 90 días. **No es la copia de seguridad:** esa la saca el motor cada noche, y este archivo no se puede volver a cargar. |
+
+- Si con un filtro no sale nada en «Cambios y acciones», la pantalla dice cuántos
+  renglones hay en «Todo» y deja ir a verlos.
+- Queda anotado, entre otras cosas: borrar, restaurar o purgar una glosa, con su
+  factura; los cambios de las cuentas; cada descarga de este registro; y lo que el
+  motor saca de la papelera a los 30 días.
 
 ### 4.17 Pre-auditoría antes de facturar
 
@@ -1480,6 +1493,14 @@ eliminó y la fecha. **Quién la ve:** todos los roles.
   del todo.
 - Los demás roles ven la papelera **solo para leer**.
 - **Actualizar** recarga la lista.
+- **Qué vuelve al restaurar** (desde el 12-11-2026): la glosa y lo que colgaba de ella,
+  que son sus conceptos, las versiones del escrito, los comentarios y su conciliación.
+  Vuelve con su mismo número, si nadie lo tomó. Las glosas borradas antes de esa fecha
+  vuelven sin eso: de ellas no se guardó.
+- **A los 30 días** el motor la saca de la papelera para siempre. Queda anotado en
+  «Auditoría», con la factura y con quién la había borrado.
+- Borrar una glosa también queda anotado en «Auditoría». Si el motor no puede guardar
+  la copia en la papelera, no la borra.
 
 ### 4.23 Sugerencias
 

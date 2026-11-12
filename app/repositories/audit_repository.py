@@ -5,6 +5,17 @@ from sqlalchemy import desc
 from app.models.db import AuditLogRecord
 
 
+def ip_de_quien_pide() -> Optional[str]:
+    """La IP de la petición en curso, o nada si no hay petición (un robot, el
+    mantenimiento de la noche). E00: «quién hizo qué» incluye «desde dónde»."""
+    try:
+        from app.core.logging_utils import client_ip_var
+
+        return client_ip_var.get() or None
+    except Exception:
+        return None
+
+
 class AuditRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -26,12 +37,7 @@ class AuditRepository:
         # hacía), se toma la del request en curso. Así "quién hizo qué"
         # incluye "desde dónde" sin tocar cada llamada.
         if not ip:
-            try:
-                from app.core.logging_utils import client_ip_var
-
-                ip = client_ip_var.get() or None
-            except Exception:
-                ip = None
+            ip = ip_de_quien_pide()
         try:
             log = AuditLogRecord(
                 usuario_email=usuario_email,
@@ -48,8 +54,20 @@ class AuditRepository:
             self.db.add(log)
             self.db.commit()
             return log
-        except Exception:
+        except Exception as e:
             self.db.rollback()
+            # 12-11-2026: si anotar fallaba, nadie se enteraba. No se detiene
+            # lo que la persona estaba haciendo, pero queda dicho en el
+            # registro del motor qué fue lo que no se pudo anotar.
+            try:
+                from app.core.logging_utils import logger
+
+                logger.warning(
+                    f"[REGISTRO] no se pudo anotar {accion} sobre {tabla} "
+                    f"(registro {registro_id}) de {usuario_email}: {type(e).__name__}: {e}"
+                )
+            except Exception:
+                pass
             return None
 
     def listar(self, page=1, per_page=50, usuario_email=None, accion=None, tabla=None) -> dict:

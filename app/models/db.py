@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Text,
 )
+from sqlalchemy.orm import deferred
 from sqlalchemy.sql import func, text
 from app.database import Base
 
@@ -271,6 +272,11 @@ class GlosaEliminadaRecord(Base):
     id = Column(Integer, primary_key=True, index=True)
     glosa_id_original = Column(Integer, index=True)
     snapshot_json = Column(Text, nullable=False)  # dump JSON del GlosaRecord
+    # 12-11-2026: lo que la base borra junto con la glosa (conceptos, versiones
+    # del escrito, comentarios, conciliación y sus adjuntos), para devolverlo al
+    # restaurar. Puede pesar: solo se lee cuando se restaura (`deferred`), no al
+    # listar la papelera. La arma y la lee `app/services/papelera.py`.
+    colgaba_json = deferred(Column(Text, nullable=True))
     eliminado_por = Column(String(200))
     eliminado_en = Column(DateTime(timezone=True), server_default=func.now())
     motivo = Column(String(300))

@@ -3793,20 +3793,19 @@ def eliminar_glosa(
 ):
     """Elimina una glosa del historial. Se mueve a la papelera (restaurable
     por 30 días) antes de borrarla de la tabla principal."""
+    from app.services import papelera
+
     repo = GlosaRepository(db)
     glosa = repo.obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(status_code=404, detail="Glosa no encontrada")
-    # Mover a papelera (soft-delete con snapshot)
+    # 12-11-2026: la copia (con sus conceptos, versiones del escrito y
+    # comentarios), el renglón del registro y el borrado van juntos. Si la
+    # copia no se puede guardar, la glosa NO se borra: antes se iba igual.
     try:
-        from app.api.routers.papelera import mover_a_papelera
-
-        pap_id = mover_a_papelera(db, glosa, eliminado_por=current_user.email, motivo=motivo or "")
-    except Exception as e:
-        logger.warning(f"No se pudo mover a papelera: {e}")
-        pap_id = None
-    db.delete(glosa)
-    db.commit()
+        pap_id = papelera.borrar_glosa(db, glosa, current_user, motivo or "")
+    except papelera.NoSePudo as e:
+        raise HTTPException(status_code=500, detail=str(e))
     logger.info(f"Glosa eliminada ID={glosa_id} por {current_user.email} (papelera #{pap_id})")
     return {
         "message": f"Glosa {glosa_id} eliminada",
@@ -7734,6 +7733,8 @@ def bulk_mover_papelera(
     TTL 30 días) y se borra de historial. Si una glosa no existe,
     se reporta en no_encontradas pero el batch continúa.
     """
+    from app.services import papelera
+
     repo = GlosaRepository(db)
     movidas = 0
     no_encontradas = []
@@ -7747,22 +7748,18 @@ def bulk_mover_papelera(
         if data.dry_run:
             movidas += 1
             continue
+        # 12-11-2026: cada glosa se borra completa o no se borra (copia,
+        # renglón del registro y borrado juntos); la que falle no arrastra a
+        # las que ya salieron bien.
         try:
-            from app.api.routers.papelera import mover_a_papelera
-
-            mover_a_papelera(
-                db,
-                g,
-                eliminado_por=current_user.email,
-                motivo=(data.motivo or "Bulk delete")[:300],
+            papelera.borrar_glosa(
+                db, g, current_user, (data.motivo or "Bulk delete")[:300], en_lote=True
             )
-            db.delete(g)
             movidas += 1
         except Exception as e:
             fallidas.append({"id": gid, "error": str(e)[:200]})
 
     if not data.dry_run:
-        db.commit()
         logger.info(
             f"[BULK-PAPELERA] {movidas} glosas movidas a papelera por "
             f"{current_user.email} | {len(fallidas)} fallidas"

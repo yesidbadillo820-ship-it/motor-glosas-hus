@@ -5235,8 +5235,27 @@ def descargar_backup_db(
         for p in db.query(PlantillaGoldRecord).filter(PlantillaGoldRecord.activa == 1).all()
     ]
 
-    fname = f"backup-hus-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}.json"
+    # Con la fecha de Bogotá y sin la palabra «backup»: no es la copia de seguridad.
+    from app.core.tz import ahora_bogota
+
+    fname = f"datos-del-motor-{ahora_bogota().strftime('%Y%m%d-%H%M')}.json"
     payload = json.dumps(backup, ensure_ascii=False, default=str).encode("utf-8")
+    # 12-11-2026: este archivo lleva todas las glosas, con paciente y escrito,
+    # y bajarlo no dejaba rastro. No es la copia de seguridad (esa es la diaria
+    # de `backup_sqlite`): son 7 tablas y nada en el motor lo vuelve a cargar.
+    from app.repositories.audit_repository import AuditRepository
+
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="DESCARGAR_DATOS",
+        tabla="varias",
+        detalle=(
+            f"glosas={len(backup['glosas'])} · cuentas={len(backup['usuarios'])} · "
+            f"contratos={len(backup['contratos'])} · registro de 90 días="
+            f"{len(backup['audit_log_90d'])} · {len(payload) / 1048576:.1f} MB"
+        ),
+    )
     return Response(
         content=payload,
         media_type="application/json",
