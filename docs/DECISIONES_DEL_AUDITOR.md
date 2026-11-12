@@ -7303,6 +7303,31 @@ Claude; nada está aprobado.
   *Mientras tanto:* no se toca nada. *(12-11-2026 · chat de ese día ·
   `bitacora/2026-11-12_1627_el-motor-para-otras-ips-que-hay-y-que-falta.md`
   · decide Yesid)*
+- **P-205 · «Sugerencias»: lo que hay que decidir.** Salió de la prueba de
+  la pantalla, en la copia con datos ficticios
+  (`bitacora/2026-11-12_1727_prueba-y-error-de-sugerencias.md`, nueve
+  puntos, 5 de 10). Todo lo de abajo *lo propuso Claude*; no se cambió
+  nada.
+  1. **¿Se junta con el Buzón?** Ya estaba preguntado (P-177.2). La
+     prueba le puso datos: «Sugerencias» trabaja las mismas filas, pero
+     deja cerrar sin nota lo que el Buzón no deja, mezcla los avisos de
+     los bots con lo que reporta la gente y cuenta mal por eso. El Buzón
+     ya muestra lo mismo con «Solo del equipo», y lo ve coordinación.
+     *Se propone:* que el botón «Sugerencias» abra el Buzón en «Solo del
+     equipo». No se quita ningún botón (PN-04).
+  2. **«Cancelar» no cancela:** en la ventanita de «Resuelta» o
+     «Descartar», el reporte se cierra igual. *Se propone:* arreglarlo.
+  3. **La hora sale 5 horas corrida.** *Se propone:* arreglarlo.
+  4. **Quien reporta no vuelve a saber nada.** *Se propone:* una lista
+     «Mis reportes» con el estado y la nota de cada uno.
+  5. **El bombillo no está en las pantallas nuevas.** Ya estaba
+     preguntado (P-177.3). *Se propone:* ponerlo arriba, en todas.
+  6. Lo demás (está en clave y con el correo; deja guardar reportes sin
+     título o enormes; trae 200 sin decir si hay más) se arregla con lo
+     anterior, si Yesid lo ordena.
+  Si se junta con el Buzón (punto 1), los puntos 2 y 3 y casi todo el 6
+  desaparecen sin tocarlos. *Mientras tanto:* como está. *(12-11-2026 ·
+  prueba y error de «Sugerencias» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

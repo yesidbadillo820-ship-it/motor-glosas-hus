@@ -53,7 +53,9 @@ corregido en esa nota y en su comando para el PC. La conclusión no cambia.
   contrato sin constancia con una entidad real: en la copia las entidades son
   ficticias y ninguna está en la malla. Ese texto se probó corriendo la pantalla con
   datos armados a propósito.
-- La batería completa se anota abajo, en el CHANGELOG.
+- **La batería completa del motor** (`bash scripts/verificar.sh`) dio **VERDE**: 28.277
+  pruebas pasaron y 55 se saltaron, en 11 min 52 s. Son las 28.191 de la rama
+  principal y las 86 nuevas.
 
 **Lo que se vio y no se tocó.**
 - **El asistente del chat** recibe el expediente completo, con el nombre del paciente.
