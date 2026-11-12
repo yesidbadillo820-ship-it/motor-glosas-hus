@@ -44,10 +44,11 @@ def test_expediente_los_abre():
         ("mi-desempeno", "Mi desempeño"),
         ("inteligencia", "Inteligencia"),
     ):
-        assert (
-            f"sidebarTab(document.getElementById('sn-expediente'),'{pantalla}')\">{nombre}</button>"
-            in panel
-        ), pantalla
+        # Desde el 12-11-2026 (PN-36) pasan por `expIrA`, que además les pone
+        # arriba el «Volver al expediente».
+        assert f"expIrA('{pantalla}')\">{nombre}</button>" in panel, pantalla
+    funcion = HTML[HTML.index("function expIrA(id){") :][:400]
+    assert "sidebarTab(document.getElementById('sn-expediente'), id)" in funcion
 
 
 def test_venga_de_donde_venga_el_menu_marca_expediente():

@@ -4236,6 +4236,45 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/api/routers/glosas.py`, `app/models/db.py`, `static/index.html`,
   `static/v2/v2-bandeja.js`, `static/v2/v2-base.js`;
   `bitacora/2026-11-12_1600_la-herramienta-del-numero-de-las-glosas-con-el-motor-abierto.md`)*
+- **PN-36 · «Expediente»: se arreglan los diez puntos de la prueba.** Yesid,
+  12-11-2026 (4:39 p. m.), con la evaluación y la lista de lo que había
+  que decidir (P-203) a la vista: «dale, arregle todos y siga con el
+  siguiente botón». → *Sin preguntar:* los diez puntos se corrigen como
+  los propuso la nota de la prueba.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **«Inteligencia» se revive, y cuenta lo vencido con la regla
+      única** (PN-22 y PN-24): dice lo mismo que Inicio, la Bandeja y
+      «Vencimientos». La nota proponía eso o quitar el botón; no se
+      quitó nada (PN-04);
+    - **el gestor y el de consulta ven el expediente recortado**: sin
+      el equipo desde el que se hizo cada cosa, sin lo que costó la IA
+      y sin quién miró los documentos. Yesid no escogió entre completo,
+      recortado o ninguno: se dejó el de en medio, que no le quita el
+      botón a nadie, y sigue preguntado en P-203;
+    - **el botón «📜 Timeline» se llama «📜 Línea de tiempo»;**
+    - **la caja busca por factura.** El número interno de la glosa va
+      aparte, dice cuántas facturas hay aunque muestre 20, y tiene
+      botón «Buscar»;
+    - **una glosa eliminada se anuncia**: quién la eliminó, cuándo y
+      por qué, con el botón para ir a la Papelera;
+    - **«Ver toda la factura» se queda en pantalla**, con un botón por
+      glosa, y el número de la factura se compara entero;
+    - **en claro:** «Factura», «Entidad», «Responsable» (por su nombre)
+      y «N.º interno» al final; la línea de tiempo usa las palabras de
+      «Auditoría»;
+    - **sin constancia no se afirma «vigente»:** se dice con qué fecha
+      se miró la malla y que no es la del servicio (P-45);
+    - **«← Volver al expediente»** en «Mi día», «Mi desempeño» e
+      «Inteligencia», y el menú marca dónde se está;
+    - **a la pantalla ya no viajan** el nombre del paciente ni la lista
+      de soportes.
+  *(12-11-2026 · chat de ese día · `app/services/expediente.py`,
+  `app/services/centro_inteligencia.py`,
+  `app/services/bandeja_glosas.py`, `app/services/papelera.py`,
+  `app/api/routers/glosas.py`,
+  `static/index.html`, `static/v2/v2-base.js`,
+  `static/v2/v2-embebidas.js`;
+  `bitacora/2026-11-12_1724_arreglos-de-expediente.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7224,45 +7263,25 @@ Claude; nada está aprobado.
     recibirla. Lo que cuenta como «ya se radicó» es la constancia de
     radicación; con esa también se borraban sin preguntar.
 
-- **P-203 · «Expediente»: lo que hay que decidir.** Salió de la prueba de
-  la pantalla, en la copia con datos ficticios
+- **P-203 · «Expediente»: lo que queda por decidir.** Salió de la prueba
+  de la pantalla, en la copia con datos ficticios
   (`bitacora/2026-11-12_1417_prueba-y-error-de-expediente.md`, diez
-  puntos, 5 de 10). Todo lo de abajo *lo propuso Claude*; no se cambió
-  nada de esto.
-  1. **«Inteligencia» no carga desde el 19-08-2026.** Un cambio de ese
-     día le quitó dos piezas por accidente y se queda en «Barriendo la
-     operación…». Devolverlas es fácil, pero la pantalla cuenta las
-     vencidas con la regla vieja: en la copia dijo 4.728 vencidas y la
-     Bandeja, 2.347. *Lo que decide Yesid:* si se revive con la regla
-     única de vencimientos, o si se quita el botón (nadie la ha visto
-     en tres meses).
-  2. **Quién ve el expediente.** El botón es de coordinación y de
-     administración, pero el gestor y el de consulta lo abren desde
-     «📜 Timeline», en la ventana de una glosa, y ven quién hizo qué,
-     desde qué equipo y lo que costó la IA: lo que «Auditoría» solo
-     muestra a coordinación. *Lo que decide Yesid:* si el gestor ve el
-     expediente completo, uno recortado o ninguno.
-  3. **«Ver toda la factura» no muestra nada** (se pinta y se borra
-     sola). *Se propone:* arreglarlo.
-  4. **La caja de buscar mezcla el número interno con la factura** y
-     trae máximo 10 sin avisar. *Se propone:* buscar por factura, y que
-     el número interno sea una opción aparte.
-  5. **Una glosa eliminada sale como «no existe».** *Se propone:* decir
-     que está en la papelera.
-  6. **Está escrito en clave** («GLOSA #7913», «PAGADOR», «AI CALL»,
-     «detalle técnico» en crudo). *Se propone:* las mismas palabras de
-     «Auditoría».
-  7. **Sin constancia, afirma «contrato vigente al…» con la fecha de
-     radicación, la de recepción o la de hoy** (leído en el código; en
-     la copia no se pudo ver). Va contra P-45. *Se propone:* decir de
-     qué fecha es, o no afirmarlo.
-  8. Lo demás (no hay cómo volver al expediente desde «Mi día» y las
-     otras; el paciente y la lista de soportes viajan sin mostrarse;
-     errores sin explicación; un «vos») se arregla con lo anterior, si
-     Yesid lo ordena.
-  *Mientras tanto:* como está. En el PC «Expediente» se abrió una vez en
-  cuatro días. *(12-11-2026 · prueba y error de «Expediente» · decide
-  Yesid)*
+  puntos, 5 de 10). Yesid ordenó arreglarlos el 12-11 (PN-36) y se
+  arreglaron los diez. Queda una cosa que él no ha escogido:
+  1. **Qué ve el gestor del expediente.** El botón del menú es de
+     coordinación y de administración. El gestor y el de consulta lo
+     abren con «📜 Línea de tiempo», en la ventana de una glosa. Antes
+     veían todo; desde el 12-11 lo ven **recortado**: sin el equipo
+     desde el que se hizo cada cosa, sin lo que costó la IA y sin quién
+     miró los documentos (*lo propuso Claude*). *Lo que decide Yesid:*
+     si se queda así, si lo ven completo o si no lo abren.
+  - **Una cifra de la nota estaba mal medida** (la midió Claude). Decía
+    que la Bandeja contaba 2.347 vencidas ($ 1.804.480.466). Eso era la
+    pestaña «Abiertas» con el filtro de vencidas. La pestaña «Vencidas»
+    de la Bandeja dice **3.417 ($ 2.319.747.945)**, lo mismo que Inicio.
+    «Inteligencia» decía 4.728; ahora dice 3.417.
+  *Mientras tanto:* recortado. *(12-11-2026 · prueba y error de
+  «Expediente» · decide Yesid)*
 - **P-204 · El motor para otras IPS: lo que hay que decidir.** Yesid,
   12-11-2026 (4:22 p. m.): «y tambien quisiera ver una version global
   no solo para la ese hus si no por si quisiera venderla a otras IPS
