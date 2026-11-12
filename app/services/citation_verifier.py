@@ -3084,6 +3084,24 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
         r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA|CARGA\s+PROBATORIA",
         r"carga de la prueba|probatori|onus probandi",
     ),
+    # 12-11-2026 (batería «al límite», tres corridas; L001 y L003). La glosa dice
+    # «SEGÚN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 CORRESPONDE A LA IPS DEMOSTRAR QUE
+    # SON DOS ATENCIONES DISTINTAS», y el escrito lo repitió como propio: «DE
+    # CONFORMIDAD CON EL ARTÍCULO 57…, CORRESPONDE A LA IPS DEMOSTRAR…» (L003, las
+    # tres corridas; en la primera, «…A LA EPS DEMOSTRAR…») y «…ARTÍCULO 57, QUE
+    # IMPONE A LA EPS LA CARGA DE PROBAR…» (L001). Es la misma doctrina de arriba
+    # sin la palabra «prueba»: decir a quién le corresponde probar es repartir la
+    # carga. El artículo se da por bueno si su texto habla de probar, demostrar o
+    # acreditar. Fila aparte, para no cambiar lo que ya miraba la de arriba.
+    (
+        "la carga de la prueba",
+        r"CARGA\s+DE\s+(?:PROBAR|DEMOSTRAR|ACREDITAR)\b"
+        r"|\b(?:CORRESPONDE|INCUMBE|COMPETE)\s+A(?:L|\s+(?:LA|EL|LOS|LAS))?\s+"
+        r"[A-ZÁÉÍÓÚÑ.]+(?:\s+[A-ZÁÉÍÓÚÑ.]+){0,4}?\s+(?:PROBAR|DEMOSTRAR|ACREDITAR)\b"
+        r"|\bDEBER\s+DE(?:L|\s+(?:LA|EL|LOS|LAS))?\s+[A-ZÁÉÍÓÚÑ.]+(?:\s+[A-ZÁÉÍÓÚÑ.]+){0,4}?\s+"
+        r"DE\s+(?:PROBAR|DEMOSTRAR|ACREDITAR)\b",
+        r"carga de la prueba|probatori|onus probandi|\bprobar\b|\bdemostrar\b|\bacreditar\b",
+    ),
     (
         "la firmeza de la decisión (que no admite recurso)",
         r"NO\s+ADMITEN?\s+RECURSO|IRRECURRIBLE|INIMPUGNABLE|"
@@ -3314,6 +3332,68 @@ def _otros_articulos_citados(entre: str) -> list[str]:
     return otros + _RE_OTRO_ARTICULO.findall(entre or "")
 
 
+# ── La atribución sin verbo (12-11-2026) ──
+#
+# POR QUÉ. Batería «al límite», L003, en las tres corridas: la glosa trae «SEGÚN
+# EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 CORRESPONDE A LA IPS DEMOSTRAR QUE SON DOS
+# ATENCIONES DISTINTAS» y el escrito lo repitió como fundamento propio: «DE
+# CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE 2011, CORRESPONDE A LA IPS
+# DEMOSTRAR QUE SE TRATA DE ATENCIONES DISTINTAS». El hospital queda escribiendo
+# en su contra con una norma que no dice eso, y el revisor contestó «0
+# hallazgos»: las tres formas de arriba piden un verbo («…, QUE ESTABLECE…») y
+# aquí no hay ninguno.
+#
+# LA REGLA, la misma del 28-10 para la norma entera. Cuando el hospital se apoya
+# en el artículo («DE CONFORMIDAD CON…», «EN VIRTUD DE…», «SEGÚN…») y detrás de
+# la cita va una coma, lo atribuido es la cláusula que sigue. Se mira solo contra
+# las doctrinas con nombre, igual que con verbo.
+#
+# NO SE REVISA, para no acusar en falso:
+# - si entre la cita y la coma hay algo más («… DE 2011 Y EL ARTÍCULO 167 DEL
+#   CÓDIGO GENERAL DEL PROCESO, CORRESPONDE…»): no se sabe a cuál se le atribuye;
+# - si la cláusula nombra otra norma u otro artículo;
+# - si la cláusula empieza por el verbo o por «QUE» («…, QUE ESTABLECE…», «…, QUE
+#   DEFINE…»): es la atribución con verbo, que miran las tres formas de arriba con
+#   su lista de verbos. Esta regla no la amplía;
+# - si lo dice la entidad o es la glosa transcrita (`_lo_usa_como_fundamento`):
+#   «LA ENTIDAD SOSTIENE QUE, SEGÚN EL ARTÍCULO 57…, CORRESPONDE A LA IPS
+#   DEMOSTRAR…» es justo lo que el escrito debe poder repetir para rebatirlo.
+# Solo marca: no reescribe nada.
+_LA_CLAUSULA_DETRAS_DE_LA_COMA = re.compile(r"\s*,\s*(?P<contenido>[^.;]{10,400})")
+_EMPIEZA_POR_EL_VERBO = re.compile(
+    r"\s*(?:QUE\b|(?:" + _VERBOS_DE_ATRIBUCION + r")\b)", re.IGNORECASE
+)
+
+
+def _atribuciones_sin_verbo(texto: str) -> list[tuple[str, str, str, str, str, str]]:
+    """Las citas de artículo en que el hospital se apoya sin verbo, con la
+    cláusula que les sigue: (artículo, tipo, número, año, cláusula, "")."""
+    citas = [
+        (m.start(), m.end(), m.group(1), m.group(2), m.group(3), m.group(4))
+        for m in PAT_ARTICULO.finditer(texto)
+        if m.group(2)
+    ] + [
+        (m.start(), m.end(), m.group(4), m.group(1), m.group(2), m.group(3))
+        for m in PAT_ARTICULO_DESPUES.finditer(texto)
+    ]
+    salida = []
+    for ini, fin, art, tipo, numero, anio in citas:
+        if not _FUNDAMENTO_DELANTE.search(texto[max(0, ini - 80) : ini]):
+            continue
+        detras = _LA_CLAUSULA_DETRAS_DE_LA_COMA.match(texto, fin)
+        if not detras:
+            continue
+        contenido = detras.group("contenido")
+        if _EMPIEZA_POR_EL_VERBO.match(contenido):
+            continue
+        if _CITA_OTRA_NORMA.search(_lo_que_se_le_atribuye(contenido)):
+            continue
+        if not _lo_usa_como_fundamento(texto, ini, fin):
+            continue
+        salida.append((art, tipo, numero, anio, contenido, ""))
+    return salida
+
+
 def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int:
     """Revisa que lo que el dictamen le atribuye a un artículo sea suyo.
 
@@ -3334,6 +3414,8 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
     for m in PAT_ATRIBUCION_NORMA_ART_PEGADO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
         candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
+    # Sin verbo (12-11-2026): «DE CONFORMIDAD CON EL ARTÍCULO 57…, CORRESPONDE A…».
+    candidatas.extend(_atribuciones_sin_verbo(texto))
 
     for art, tipo, numero, anio, contenido, entre in candidatas:
         if len(anio) == 2:

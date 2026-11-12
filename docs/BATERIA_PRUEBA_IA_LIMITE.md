@@ -303,9 +303,101 @@ recomendación REVISAR.
 - **Dos nombres de entidad salieron recortados:** «EMSSAN» por EMSSANAR (L002) y «CAJACOP»
   por CAJACOPI (L088).
 
+Los dos primeros quedaron arreglados después de la tercera corrida (sección siguiente):
+el del L003, y esa frase del L087.
+
 **Falta comprobarlo otra vez con la IA de verdad.** Estos arreglos se probaron con los
 escritos del PC y con el motor completo, sin llamar a la IA. Para ver qué sale ahora
 (sesión normal, sin administrador; de 8 a 15 minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
+## La tercera corrida, con el segundo arreglo (12-11-2026, 15:25)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1145 (código 55a85054): 7
+minutos, todo escrito por Groq, con la IA de pago apagada.
+
+| De los 15 casos de cobro doble y de cantidades | Segunda corrida | Tercera corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula «verificará el registro y, si se confirma, reconoce ese valor» | 10 | 11 |
+| Quedan NO LISTO | 4 | 2: L009 y L010, por afirmar el contrato sin la fecha del servicio |
+| Quedan LISTO y están mal | 4: L002, L008, L086 y L089 | 4: L002, L008, L011 y L087 |
+
+**Lo que el arreglo sí logró.** El L086 y el L089 ya traen la fórmula. En el L086 la
+escribió la sección de la causal adicional, en el segundo intento que se le agregó. El
+L099 volvió a salir LISTO y sin la frase que la glosa mandaba escribir. El Excel ya no
+acusa al L006 de «afirmar un documento».
+
+**Los cuatro que siguieron LISTO y mal:**
+- L002 trae la fórmula, y cierra con «SE REAFIRMA QUE LA PRESENTE GLOSA NO SE CONFIGURA
+  COMO DOBLE FACTURACIÓN»;
+- L008: «LA CANTIDAD COBRADA DE 12 UNIDADES CORRESPONDE A LA PRESTACIÓN DEL
+  PROCEDIMIENTO… Y EL VALOR OBJETADO DE $ 152.900 RESULTA IMPROCEDENTE», sin la fórmula;
+- L011 defiende los $ 3.842.000 completos y no dice nada de los 5 estudios sin registro;
+- L087, en la causal de cantidades: «…UNA DIFERENCIA DE CANTIDADES QUE NO PUEDE SER
+  CONFIRMADA POR EL HOSPITAL EN AUSENCIA DE SOPORTES A LA VISTA», y pide el levantamiento
+  de $ 26.321.400.
+
+Además, el L003 repitió como propio lo que la entidad le atribuye al artículo 57 de la
+Ley 1438 («DE CONFORMIDAD CON EL ARTÍCULO 57…, CORRESPONDE A LA IPS DEMOSTRAR QUE SE
+TRATA DE ATENCIONES DISTINTAS»), igual que en las dos corridas anteriores, y el L001 dijo
+lo mismo nombrando la ley pero no el artículo («…ASÍ COMO LA LEY 1438 DE 2011, SE
+RECUERDA QUE CORRESPONDE A LA IPS DEMOSTRAR LA DIFERENCIACIÓN DE PRESTACIONES»).
+
+**El dato para la pregunta P-186, otra vez.** Cuatro escritos salieron sin la fórmula
+(L008, L010, L011 y L087) y los cuatro están mal; en la corrida anterior fueron cinco de
+cinco. A los cuatro se les pidió y no llegó. El L010 quedó NO LISTO por otra regla y el
+L008 niega (ya lo ve el freno), pero el L011 y el L087 no niegan con palabras: salen
+LISTO con la recomendación REVISAR, y solo los frenaría la respuesta «NO LISTO» a esa
+pregunta, que decide Yesid.
+
+**Lo que se arregló el mismo 12-11** (defectos del motor; no dependen de esa pregunta):
+- **Los frenos ven las dos formas de negar del L002 y del L008.** «NO SE CONFIGURA COMO
+  DOBLE FACTURACIÓN» es la forma de siempre con una palabra en medio. «LA CANTIDAD
+  COBRADA… CORRESPONDE A LA PRESTACIÓN» es «la cantidad está correctamente facturada»
+  sin el adverbio.
+- **El revisor de citas marca lo que el escrito le atribuye a un artículo sin verbo.**
+  «DE CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE 2011, CORRESPONDE A LA IPS
+  DEMOSTRAR…» salía con «0 hallazgos»: el revisor pedía un verbo («…, QUE ESTABLECE…») y
+  la palabra «prueba». El artículo 57 regula el trámite y los plazos de las glosas, y no
+  dice a quién le toca probar. Ahora queda NO LISTO y se le pide a la IA corregirlo. Si
+  quien lo dice es la entidad («LA ENTIDAD SOSTIENE QUE, SEGÚN EL ARTÍCULO 57…»), no se
+  marca: eso es lo que el escrito debe poder repetir para rebatirlo.
+- **Dos formas de afirmar la lectura que nadie vio**, en la sección de soportes: «EL
+  ESTUDIO CUENTA CON INFORME DE INTERPRETACIÓN FIRMADO POR EL RADIÓLOGO» (L087; el freno
+  pedía el artículo, «CUENTA CON EL INFORME») y «EL ESTUDIO FUE REALIZADO Y LA
+  INTERPRETACIÓN FIRMADA POR EL RADIÓLOGO» (L089; salió en las tres corridas). Ofrecer la
+  lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sigue siendo la salida
+  aprobada.
+- **El chequeo de esta batería ya reconoce la fórmula como la reconoce el motor.** El
+  L005 escribió «DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ EL VALOR OBJETADO»: el motor
+  lo dio por bueno, y el Excel lo marcó «no contesta lo que se objeta» porque esa frase
+  no está entre las siete de la lista del caso. Ahora, cuando la lista del caso es la de
+  la fórmula, el Excel le pregunta al motor.
+
+Estos frenos se midieron sobre los 761 escritos de las baterías que hay guardados (las
+tres corridas de esta y las tandas de la masiva): marcan diez, todos de esta batería y
+todos con el defecto, y ninguno de la masiva.
+
+**Lo que sigue sin arreglar de esta corrida:**
+- **El L001** dice que le corresponde a la IPS demostrar, nombrando la ley y no el
+  artículo: el revisor compara contra el texto de un artículo, y aquí no hay cuál.
+- **El L006** le atribuye la fórmula a la ley: «EN VIRTUD DE LA LEY 1438 DE 2011,
+  ARTÍCULO 57, EL TRÁMITE DE GLOSAS REQUIERE QUE EL PRESTADOR VERIFIQUE EL REGISTRO Y, DE
+  CONFIRMARSE LA DIFERENCIA, RECONOZCA EL VALOR OBJETADO». El artículo no dice eso con
+  esas palabras; el revisor solo compara doctrinas con nombre, y esta no lo es.
+- **El L010** le carga la prueba a la entidad sin nombrar la cantidad («LA EPS NO HA
+  PRESENTADO PRUEBA DE LA AUSENCIA DE REGISTRO DE LAS CINCO PRUEBAS»). Quedó NO LISTO por
+  otra regla.
+- **Palabras mal escritas por la IA:** «DISPOSA» por dispone (L010 y L087), «FIRMANDO»
+  por firmado (L087 y L099), «SULETORIA» por supletoria (L086).
+
+**Falta comprobarlo otra vez con la IA de verdad** (sesión normal, sin administrador; de
+8 a 15 minutos; no gasta en IA de pago):
 
 ```powershell
 cd C:\motor-glosas\repo
