@@ -447,7 +447,16 @@ _LO_PODRIA_DECIR_LA_ENTIDAD = re.compile(
     # sigue al «DADO QUE» es la razón de la entidad («…Y SOLO SE ADJUNTA UNA NOTA DE
     # EVOLUCIÓN», b1009 N18-3).
     r"|\bENTIDAD\s+PAGADORA\s+OBJETA\s+\$\s*[\d.,]+\s*,?\s*"
-    r"(?:DADO\s+QUE|PORQUE|YA\s+QUE|PUESTO\s+QUE|POR\s+CUANTO)\b",
+    r"(?:DADO\s+QUE|PORQUE|YA\s+QUE|PUESTO\s+QUE|POR\s+CUANTO)\b"
+    # 12-11-2026 (batería «al límite», segunda corrida, L006): «DADO QUE LA ENTIDAD
+    # ALEGÓ QUE LA ORDEN MÉDICA INDICA CUATRO PRUEBAS Y QUE EN LA FACTURA SE REGISTRAN
+    # SEIS, PERO EL HOSPITAL VERIFICARÁ…» salió FALLA, y es el escrito repitiendo lo
+    # que dice la entidad. El motor no lo marcó, y con razón. Vale con la misma
+    # condición de siempre (`_lo_dice_la_entidad`): en la misma cláusula, sin una
+    # coma de por medio y sin que vuelva a hablar el hospital.
+    r"|\b(?:ENTIDAD|EPS|ERP|AUDITOR[IÍ]A|ASEGURADORA)(?:\s+[A-ZÁÉÍÓÚÑ]+){0,2}\s+"
+    r"(?:ALEG[AOÓ]|SOSTIENE|SOSTUVO|AFIRM[AOÓ]|ARGUMENT[AOÓ]|SE[ÑN]AL[AOÓ]|ADUCE|ADUJO"
+    r"|INDIC[AOÓ]|MANIFIESTA|MANIFEST[OÓ])\s+QUE\b",
     re.IGNORECASE,
 )
 
