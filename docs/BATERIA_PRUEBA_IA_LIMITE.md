@@ -378,6 +378,12 @@ pregunta, que decide Yesid.
   lo dio por bueno, y el Excel lo marcó «no contesta lo que se objeta» porque esa frase
   no está entre las siete de la lista del caso. Ahora, cuando la lista del caso es la de
   la fórmula, el Excel le pregunta al motor.
+- **El corrector de palabras mal escritas ya llega a la sección de cada causal
+  adicional.** «LA TARIFA APLICABLE ES LA SULETORIA SOAT PLENO» (L086, sección de
+  tarifa) salió así, y esa errata está en la lista fija del motor desde el 28-10: el
+  corrector solo se aplicaba al código principal. Lo corregido se le muestra al
+  auditor con el código de la sección. A la lista entró «DISPOSA» por dispone, que
+  salió en tres escritos (L001, L010 y L087).
 
 Estos frenos se midieron sobre los 761 escritos de las baterías que hay guardados (las
 tres corridas de esta y las tandas de la masiva): marcan diez, todos de esta batería y
@@ -393,8 +399,8 @@ todos con el defecto, y ninguno de la masiva.
 - **El L010** le carga la prueba a la entidad sin nombrar la cantidad («LA EPS NO HA
   PRESENTADO PRUEBA DE LA AUSENCIA DE REGISTRO DE LAS CINCO PRUEBAS»). Quedó NO LISTO por
   otra regla.
-- **Palabras mal escritas por la IA:** «DISPOSA» por dispone (L010 y L087), «FIRMANDO»
-  por firmado (L087 y L099), «SULETORIA» por supletoria (L086).
+- **«FIRMANDO POR EL RADIÓLOGO»** (L087 y L099), por firmado o firmada. No se corrige
+  sola: hay que escoger la palabra según de qué se hable, y el corrector no escoge.
 
 **Falta comprobarlo otra vez con la IA de verdad** (sesión normal, sin administrador; de
 8 a 15 minutos; no gasta en IA de pago):

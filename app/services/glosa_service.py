@@ -20672,6 +20672,9 @@ class GlosaService:
         if _aplica_mc:
             _mc_adicionales = codigos_detectados[1 : _mc.MAX_CODIGOS_DICTAMEN]
             _mc_excedentes = codigos_detectados[_mc.MAX_CODIGOS_DICTAMEN :]
+            # 12-11-2026: lo que el motor corrige en cada sección (las palabras mal
+            # escritas) también se le muestra al auditor.
+            _corregido_en_las_secciones: list[str] = []
             try:
                 _mc_secciones, _mc_fallidos = await _mc.generar_secciones_adicionales(
                     servicio=self,
@@ -20709,7 +20712,11 @@ class GlosaService:
                         ]
                         if k
                     },
+                    correcciones=_corregido_en_las_secciones,
                 )
+                if _corregido_en_las_secciones:
+                    _correcciones_previas = list(locals().get("_correcciones_previas") or [])
+                    _correcciones_previas += _corregido_en_las_secciones
                 dictamen = (
                     _mc.construir_encabezado_html(codigos_detectados, no_procesados=_mc_excedentes)
                     + dictamen

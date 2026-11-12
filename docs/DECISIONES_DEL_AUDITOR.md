@@ -2450,6 +2450,14 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **P-137:** el corrector se queda con la lista fija de erratas que no dejan
     duda. Salieron las dos que escogían la palabra: «DISCUERNE» y «SUJETIVA AL…».
     Lo corregido sigue en «lo que el motor corrigió».
+    - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva):
+      el corrector solo se aplicaba al código principal, y «LA SULETORIA SOAT
+      PLENO», que está en la lista desde el 28-10, salió en la sección de tarifa
+      del L086. Ya se aplica también a la sección de cada causal adicional, y lo
+      corregido se anota con el código de la sección. A la lista entró «DISPOSA»
+      por «DISPONE» (L001, L010 y L087). No es el caso de «DISCUERNE»: aquí no
+      hay otro verbo posible. «FIRMANDO POR EL RADIÓLOGO» no entró: puede ser
+      «FIRMADO» o «FIRMADA», y el corrector no escoge.
   - **P-138:** de la SO-G01 se quitan la frase «… EN FOLIO/SECCIÓN DISTINTA A LA
     REVISADA» y la sentencia «CSJ — SC-1990 DE 2024». La SO-G09, que se funda en
     esa sentencia, no se sirve. Ningún ejemplo que las traiga se sirve, venga de

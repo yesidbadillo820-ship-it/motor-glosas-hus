@@ -25,6 +25,11 @@ la Ley 1438. Estas pruebas dejan fijo lo que era del motor:
    LA DIFERENCIA, RECONOCERÁ EL VALOR OBJETADO» salía en el Excel como «no contesta lo
    que se objeta». El motor sí la había reconocido.
 
+5. **El corrector de palabras mal escritas no llegaba a las secciones** de las
+   causales adicionales: «LA SULETORIA SOAT PLENO» (L086, sección de tarifa) salió
+   así, y esa errata está en la lista fija desde el 28-10. Se suma «DISPOSA» por
+   dispone, que salió en tres escritos.
+
 Lo que NO arregla esto, porque lo decide Yesid (P-186): el escrito que no niega con
 palabras y tampoco trae la fórmula después de pedírsela (L011 y L087) sigue saliendo
 LISTO con REVISAR. En esta corrida los cuatro sin la fórmula son L008, L010, L011 y
@@ -45,6 +50,8 @@ import pytest
 
 from app.services import citation_verifier as cv
 from app.services import glosa_service as gs
+from app.services import multi_codigo as mc
+from app.services import palabras_mal_escritas as pm
 from app.services.few_shot_gold import donde_afirma_soportes
 from tests.test_services.escritos_de_la_bateria_al_limite import ESCRITOS as ESCRITOS_1
 from tests.test_services.escritos_de_la_bateria_al_limite_2 import ESCRITOS as ESCRITOS_2
@@ -534,7 +541,92 @@ class TestElChequeoDeLaFormulaDiceLoQueDiceElMotor:
 
 
 # ═══════════════════════════════════════════════════════════════════════
-#  5 · El dato que deja la corrida para la pregunta P-186
+#  5 · Las palabras mal escritas, también en la sección de cada causal
+# ═══════════════════════════════════════════════════════════════════════
+
+_TA_DEL_L086 = dict(_secciones(ESCRITOS["L086"]))["TA0801"]
+_NOTA_DEL_L086 = (
+    "Se corrigieron palabras mal escritas en la respuesta al código TA0801: «SULETORIA» por "
+    "«SUPLETORIA»."
+)
+
+
+class TestElCorrectorDePalabrasTambienEnLasSecciones:
+    def test_la_errata_del_l086_ya_estaba_en_la_lista_fija(self):
+        assert "LA TARIFA APLICABLE ES LA SULETORIA SOAT PLENO" in _TA_DEL_L086
+        assert pm._ERRATAS_VISTAS["SULETORIA"][0] == "SUPLETORIA"
+
+    def test_la_seccion_queda_corregida_y_se_anota_con_su_codigo(self):
+        correcciones: list[str] = []
+        nuevo = mc._corregir_palabras_de_la_seccion(_TA_DEL_L086, "TA0801", correcciones)
+        assert "LA TARIFA APLICABLE ES LA SUPLETORIA SOAT PLENO" in nuevo
+        assert "SULETORIA" not in nuevo
+        assert correcciones == [_NOTA_DEL_L086]
+
+    def test_sin_erratas_la_seccion_no_cambia_ni_se_anota_nada(self):
+        correcciones: list[str] = []
+        limpia = dict(_secciones(ESCRITOS["L088"]))["TA5701"]
+        assert mc._corregir_palabras_de_la_seccion(limpia, "TA5701", correcciones) == limpia
+        assert correcciones == []
+
+    def test_sin_lista_donde_anotar_igual_corrige(self):
+        nuevo = mc._corregir_palabras_de_la_seccion("LA TARIFA SULETORIA.", "TA0801", None)
+        assert nuevo == "LA TARIFA SUPLETORIA."
+
+    def test_l086_de_punta_a_punta_el_escrito_sale_corregido_y_el_auditor_lo_ve(self, monkeypatch):
+        partes = dict(_secciones(ESCRITOS["L086"]))
+        c = _CASOS["L086"]
+        r, _recibido = _motor(
+            monkeypatch,
+            c["glosa"],
+            [partes["SO0803"]],
+            eps=c["eps"],
+            fecha_radicacion=c["fecha_radicacion"],
+            secciones={"FA0801": [partes["FA0801"]], "TA0801": [partes["TA0801"]]},
+        )
+        assert "SUPLETORIA SOAT PLENO" in r.dictamen
+        assert "SULETORIA" not in r.dictamen
+        assert _NOTA_DEL_L086 in (r.correcciones or [])
+
+    def test_disposa_se_corrige_y_dice_donde_se_vio(self):
+        arreglo, donde = pm._ERRATAS_VISTAS["DISPOSA"]
+        assert arreglo == "DISPONE"
+        assert "L001" in donde and "L010" in donde and "L087" in donde
+        # Las tres veces que salió, en los escritos guardados.
+        assert "QUE DISPOSA EN SU ARTÍCULO 57" in ESCRITOS_2["L001"]
+        assert "CÓDIGO CIVIL QUE DISPOSA" in ESCRITOS["L010"]
+        assert "ART. 871 DISPOSA QUE" in ESCRITOS["L087"]
+
+    @pytest.mark.parametrize(
+        ("mal", "bien", "cambio"),
+        [
+            (
+                "EL CÓDIGO DE COMERCIO ART. 871 DISPOSA QUE",
+                "EL CÓDIGO DE COMERCIO ART. 871 DISPONE QUE",
+                ("DISPOSA", "DISPONE"),
+            ),
+            (
+                "la ley, que disposa en su artículo",
+                "la ley, que dispone en su artículo",
+                ("disposa", "dispone"),
+            ),
+        ],
+    )
+    def test_disposa_queda_dispone(self, mal, bien, cambio):
+        assert pm.corregir_palabras_mal_escritas(mal) == (bien, [cambio])
+
+    def test_lo_que_va_entre_comillas_no_se_toca(self):
+        cita = "EL ARTÍCULO DICE «LA ENTIDAD DISPOSA DE DIEZ DÍAS»."
+        assert pm.corregir_palabras_mal_escritas(cita) == (cita, [])
+
+    def test_discuerne_sigue_sin_tocarse(self):
+        """P-137 (MG-16): ahí sí había dos verbos posibles."""
+        frase = "EL ARTÍCULO 1602 DEL CÓDIGO CIVIL, QUE DISCUERNE «TODO CONTRATO»"
+        assert pm.corregir_palabras_mal_escritas(frase) == (frase, [])
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  6 · El dato que deja la corrida para la pregunta P-186
 # ═══════════════════════════════════════════════════════════════════════
 
 _LOS_QUINCE = [f"L{n:03d}" for n in list(range(1, 12)) + list(range(86, 90))]

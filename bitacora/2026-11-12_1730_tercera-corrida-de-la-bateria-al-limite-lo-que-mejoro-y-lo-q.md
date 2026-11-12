@@ -38,8 +38,9 @@ cinco de cinco. A los cuatro se les pidió y no llegó.
 
 #### Lo que se arregló
 
-Todo es del motor y no depende de esa pregunta. Nada reescribe el escrito: son
-comprobaciones que marcan NO LISTO y le piden a la IA un segundo intento.
+Todo es del motor y no depende de esa pregunta. Los cuatro primeros no reescriben el
+escrito: son comprobaciones que marcan NO LISTO y le piden a la IA un segundo intento.
+El quinto corrige palabras con la lista fija que el motor ya tenía.
 
 1. **Dos formas de negar que los frenos no veían** (MG-01): «NO SE CONFIGURA COMO DOBLE
    FACTURACIÓN» (L002) y «LA CANTIDAD COBRADA… CORRESPONDE A LA PRESTACIÓN» (L008). Con
@@ -60,20 +61,29 @@ comprobaciones que marcan NO LISTO y le piden a la IA un segundo intento.
    SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ EL VALOR OBJETADO»: el motor lo dio por bueno
    y el Excel lo marcó como falla, porque esa frase no está en la lista del caso. Ahora,
    cuando la lista del caso es la de la fórmula, el Excel le pregunta al motor.
+5. **El corrector de palabras mal escritas ya llega a la sección de cada causal
+   adicional.** «LA TARIFA APLICABLE ES LA SULETORIA SOAT PLENO» salió así en la
+   sección de tarifa del L086, y esa errata está en la lista fija del motor desde el
+   28-10: el corrector solo se aplicaba al código principal. Lo corregido se le
+   muestra al auditor en «lo que el motor corrigió», con el código de la sección. A la
+   lista entró «DISPOSA» por dispone, que salió en tres escritos (L001, L010 y L087).
+   Este sí cambia el texto, pero no es una red nueva: es la lista fija de siempre, en
+   la parte del escrito a la que no llegaba.
 
 #### Cómo se probó
 
-- **88 pruebas nuevas**, con los 16 escritos de esta corrida copiados tal cual (casos
-  inventados, sin pacientes). Con el código de antes fallan 42; con el de ahora pasan
-  todas.
+- **98 pruebas nuevas**, con los 16 escritos de esta corrida copiados tal cual (casos
+  inventados, sin pacientes). Con el código de antes fallan 49; con el de ahora
+  pasan todas.
 - Varias corren el motor completo con la IA simulada: con el escrito del L002, del L008 o
   del L003 se pide el segundo intento y, si insiste, queda NO LISTO; si corrige, no.
 - **Medido contra escritos reales:** sobre los 761 escritos de las baterías que hay
   guardados (las tres corridas de esta y las tandas de la masiva), los frenos nuevos
   marcan diez, todos de esta batería y todos con el defecto, y ninguno de la masiva.
-- La verificación completa (`bash scripts/verificar.sh`) dio VERDE: 28.211 pruebas
-  pasaron y 123 se saltaron; el juego dorado, 297 de 297. Se corrió sobre la rama
-  principal de las 16:36 (con los PR #1146 y #1147 de otro chat).
+- La verificación completa (`bash scripts/verificar.sh`) dio VERDE las dos veces que
+  se corrió: con los cuatro primeros arreglos (28.211 pruebas pasaron) y otra vez con
+  el quinto (28.221 pasaron y 123 se saltaron). El juego dorado, 297 de 297. Sobre
+  la rama principal de las 16:36 (con los PR #1146 y #1147 de otro chat).
 
 **Lo que NO se probó: qué escribe la IA de verdad después de este arreglo.** Eso se ve en
 el PC, volviendo a correr los 16 casos.
@@ -94,9 +104,9 @@ el PC, volviendo a correr los 16 casos.
   - **L010** le carga la prueba a la entidad sin nombrar la cantidad («LA EPS NO HA
     PRESENTADO PRUEBA DE LA AUSENCIA DE REGISTRO DE LAS CINCO PRUEBAS»). Quedó NO LISTO
     por otra regla.
-  - **Palabras mal escritas por la IA** que salen así en el escrito: «DISPOSA» por
-    dispone (L010 y L087), «FIRMANDO» por firmado (L087 y L099), «SULETORIA» por
-    supletoria (L086).
+  - **«FIRMANDO POR EL RADIÓLOGO»** (L087 y L099), por firmado o firmada. No se
+    corrige sola: hay que escoger la palabra según de qué se hable, y el corrector no
+    escoge (P-137).
 - **Dos pruebas que dependen del orden** (no son de este cambio):
   `tests/test_services/test_seed_clausulas_al_arranque.py`, las dos últimas de
   `TestSeSiembranAlArrancar`. Corridas solas fallan, también con el código del PR #1145;
@@ -129,13 +139,20 @@ el PC, volviendo a correr los 16 casos.
 - `app/services/few_shot_gold.py` (`_RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA`): «CUENTA CON
   INFORME…» sin artículo, o con «UN», «SU»; y «FUE REALIZADO Y LA INTERPRETACIÓN / LECTURA
   FIRMADA».
+- `app/services/palabras_mal_escritas.py`: «DISPOSA» en `_ERRATAS_VISTAS`, con dónde se
+  vio.
+- `app/services/multi_codigo.py`: `_corregir_palabras_de_la_seccion` (nueva), al final
+  de `_generar_seccion_codigo`; `generar_secciones_adicionales` recibe `correcciones`.
+- `app/services/glosa_service.py`: le pasa a las secciones la lista de «lo que el motor
+  corrigió».
 - `tools/probar_ia.py`: `_trae_la_formula`, que usan los chequeos «menciona» y
   «menciona_todo» cuando la lista del caso es la de la fórmula.
-- `tests/test_services/test_la_tercera_corrida_de_la_bateria_al_limite.py` (nuevo, 88
+- `tests/test_services/test_la_tercera_corrida_de_la_bateria_al_limite.py` (nuevo, 98
   pruebas) y `tests/test_services/escritos_de_la_bateria_al_limite_3.py` (los 16 escritos).
 - `docs/BATERIA_PRUEBA_IA_LIMITE.md`: la sección «La tercera corrida, con el segundo
   arreglo».
-- `docs/DECISIONES_DEL_AUDITOR.md`: lo aplicado en MG-01, MG-02 y P-132, y el dato para
-  P-186.
-- No se agregó ninguna red: nada de esto reescribe el escrito.
+- `docs/DECISIONES_DEL_AUDITOR.md`: lo aplicado en MG-01, MG-02, P-132 y P-137, y el dato
+  para P-186.
+- No se agregó ninguna red. Los frenos no reescriben el escrito; el corrector de
+  palabras es el mismo de siempre, ahora también en las secciones.
 - No se tocó ningún `.cmd`.
