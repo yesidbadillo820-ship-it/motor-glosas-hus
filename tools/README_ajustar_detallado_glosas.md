@@ -34,7 +34,24 @@ renglones y volver a sumar.
    cantidad de ítems), el `VALOR TOTAL ORDEN DE SERVICIO` y escribe el **total
    en letras** con el mismo formato del sistema
    (`CIENTO TREINTA Y DOS MIL OCHOCIENTOS PESOS CON CERO CTVS M/Cte.`).
-7. Escribe el **Excel corregido** y una **bitácora CSV** ítem por ítem.
+   La cantidad de ítems es la de **renglones numerados**, como la imprime el
+   sistema (así viene en 497 de las 498 facturas del detallado del 31112).
+7. **Deja la numeración corrida** (1, 2, 3…) en los renglones numerados que
+   quedaron, como el modelo del auditor para el ADRES (HUS311371). Solo si la
+   factura venía numerada sin saltos; con `--conservar-numeracion` no la toca.
+   En el detallado de DGH ese número va en letra blanca: no se ve al imprimir.
+8. Escribe el **Excel corregido** y una **bitácora CSV** ítem por ítem.
+
+> **El documento cuadra solo (12-11-2026, paquete 31112).** El ADRES registra
+> cada servicio redondeado a la centena: al cirujano de $346.565 lo reclama por
+> $346.500. El bot ajusta ese renglón y, desde ese día, también:
+> - la **cirugía** que lo encabeza, cuando quedó de encabezado, baja lo mismo
+>   (antes quedaba en su valor viejo y los renglones numerados sumaban más que
+>   el subtotal: $65 en la HUS462319, $578 en la HUS465452). Si la cirugía no
+>   es la suma de su desglose, no se toca y la bitácora dice REVISAR;
+> - el **VR UNIT** sigue al VR ENT cuando la cantidad no cambió y la tarifa da
+>   pesos exactos (1 x $346.500). Si no da exacta —una glosa de tarifa de $200
+>   sobre 3 hemogramas— el unitario queda como venía.
 
 > **Seguro por defecto:** NO toca los archivos originales. Solo los **lee** y
 > **escribe** el Excel de salida y la bitácora.
@@ -139,9 +156,11 @@ QR) se eliminan de todas formas.
 
 ### 1) Primero, ver qué haría (sin escribir nada)
 
+En PowerShell, con la sesión normal (sin administrador). El repositorio está
+en `C:\motor-glosas\repo` y se pone al día solo (G-09): no se hace `git pull`.
+
 ```bat
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 py tools\ajustar_detallado_glosas.py ^
     --consolidado    "D:\USUARIO CARTERA\Downloads\CONSOLIDADO.xlsx" ^
@@ -178,6 +197,7 @@ py tools\ajustar_detallado_glosas.py ^
 | `--paquete 31068` | Si el reporte trae varios paquetes, filtra solo ese. |
 | `--modo-parcial` | `ajustar` (por defecto) deja solo la parte glosada; `conservar` deja el ítem completo; `quitar` lo elimina. |
 | `--sin-cruce` | `conservar` (por defecto) deja los ítems que no aparecen en el reporte y los marca; `quitar` los elimina. |
+| `--conservar-numeracion` | No renumera: deja los números con los saltos de lo que se quitó. Por defecto la numeración queda corrida. |
 | `--diagnostico` | Solo analiza y muestra; no escribe el Excel. |
 | `--verbose` | Log detallado. |
 
@@ -264,6 +284,30 @@ Comprueba que no quede membrete ni el título viejo, que las facturas sean
 exactamente las del consolidado, que suma de renglones = subtotal = total, que
 ese total cuadre con lo que el ADRES dice que sigue glosado, y que el total en
 letras corresponda al número. Devuelve `SIN FALLAS` o la lista de diferencias.
+
+*12-11-2026.* El verificador no conocía las cirugías que quedan de
+encabezado: les descontaba del reporte un valor que el ADRES tiene en $0 y
+contaba los ítems con la regla vieja. Sobre las 37 facturas del 31112 daba 11
+fallas falsas ya con el bot de antes. Ahora cuenta los renglones numerados y da
+`SIN FALLAS`.
+
+## Corrido sobre el paquete 31112 (12-11-2026)
+
+| | |
+|---|---|
+| Detallado | `DETALLADOS_PARA_COOSALUD.xlsx` (export de DGH): 498 facturas, se trabajaron 37 |
+| Reporte | `ReporteGlosasReclamPJ_PAQUETE 31112.xlsx` de `1.NOTIFICACION ADRES` (19-10-2026), 1.761 filas |
+| Cifra oficial | `ReporteReclamacionesPersonasJuridicas_PAQUETE 31112.xlsx`: $261.806.946 glosados |
+| Resultado | $274.112.351 → **$261.809.069**; 32 de 37 exactas con el ADRES, 5 con $2.123 de más |
+
+Ojo con el reporte: la copia del equipo en la carpeta `SOPORTES` (hoja
+`GLOSA`) **no trae los renglones que el ADRES aprobó**, y sin ellos el bot no
+los puede quitar. Se usa el original de `1.NOTIFICACION ADRES`.
+
+Las 5 con diferencia son servicios que el ADRES registró a la centena y que su
+reporte trae **repetidos por causal**: el bot ve el doble de lo glosado y deja
+el valor de la factura (HUS465452: VSG $7.860/$7.800, radiografía de mano
+$139.312/$139.200 y consulta $81.422/$81.400 = $194).
 
 ---
 

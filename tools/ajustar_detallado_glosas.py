@@ -361,6 +361,10 @@ class ItemDetallado:
     # solapamiento de rangos combinados, no por índice de columna).
     celda_cantidad: Celda | None = None
     celda_vr_ent: Celda | None = None
+    # El número del renglón (solo los numerados) y su valor unitario: se
+    # reescriben al renumerar y cuando el ajuste es solo de tarifa (31112).
+    celda_consecutivo: Celda | None = None
+    celda_vr_unit: Celda | None = None
 
 
 @dataclass
@@ -893,6 +897,8 @@ def leer_bloques(idx: IndiceHoja, est: EstructuraFactura) -> list[Bloque]:
                     desglose=len(a_la_izquierda) < 2,
                     celda_cantidad=campos.get("cantidad"),
                     celda_vr_ent=campos.get("vr_ent"),
+                    celda_consecutivo=a_la_izquierda[0] if len(a_la_izquierda) >= 2 else None,
+                    celda_vr_unit=campos.get("vr_unit"),
                 )
             )
             fila = fila_fin + 1
@@ -1266,6 +1272,55 @@ def decidir(
 # ─── 5) Edición de la hoja ───────────────────────────────────────────────────
 
 
+def _tarifa_exacta(valor: float, cantidad: float) -> int | None:
+    """La tarifa por unidad que da `valor` entre `cantidad`, si es de pesos exactos.
+
+    Sirve para el VR UNIT de un renglón al que solo le cambió el valor: el
+    ADRES registra 1 x $346.500 donde la factura dice 1 x $346.565. Si la
+    división no da pesos exactos (3 unidades por $200 de una glosa de tarifa),
+    esa tarifa no existe y no se imprime: devuelve None.
+    """
+    if cantidad <= 0 or valor <= 0:
+        return None
+    unidad = valor / cantidad
+    return int(round(unidad)) if abs(unidad - round(unidad)) < 0.005 else None
+
+
+def _poner_tarifa(idx: IndiceHoja, item: ItemDetallado, valor: float, cantidad: float) -> None:
+    """Deja el VR UNIT de acuerdo con el VR ENT nuevo, si es seguro hacerlo.
+
+    Solo cuando la cantidad no cambió, el paciente no pagó parte (VR PAC en
+    cero) y el unitario impreso ya cuadraba con el valor original. En los demás
+    casos el unitario se deja como venía.
+    """
+    if item.celda_vr_unit is None or cantidad != item.cantidad or item.vr_pac:
+        return
+    if abs(item.vr_unit * item.cantidad - item.vr_ent) > 0.5 * item.cantidad + 0.01:
+        return
+    tarifa = _tarifa_exacta(valor, cantidad)
+    if tarifa is not None and tarifa != item.vr_unit:
+        idx.escribir(item.celda_vr_unit, tarifa)
+
+
+def _renumerar(idx: IndiceHoja, todos: list[ItemDetallado], vivos: list[ItemDetallado]) -> bool:
+    """Numeración corrida 1, 2, 3… en los renglones numerados que quedaron.
+
+    Es el formato del modelo del auditor para el ADRES (HUS311371, 31-08-2026):
+    al quitar lo aprobado la numeración no puede quedar salteada. Solo se toca
+    si la factura venía numerada 1..N sin saltos (`todos`, antes de quitar
+    nada); si no, se deja como venía y devuelve False.
+    """
+    if any(i.celda_consecutivo is None for i in todos):
+        return False
+    originales = [_parse_valor(i.celda_consecutivo.valor) for i in todos]
+    if originales != [float(n) for n in range(1, len(todos) + 1)]:
+        return False
+    for n, item in enumerate(vivos, start=1):
+        if _parse_valor(item.celda_consecutivo.valor) != n:
+            idx.escribir(item.celda_consecutivo, n)
+    return True
+
+
 def eliminar_filas(ws, filas: set[int]) -> int:
     """Borra filas de una hoja re-indexándolas en sitio.
 
@@ -1398,11 +1453,17 @@ def procesar_factura(
     modo_parcial: str = "ajustar",
     sin_cruce: str = "conservar",
     aplicar: bool = True,
+    renumerar: bool = True,
 ) -> tuple[ResultadoHoja, set[int]]:
     """Poda los ítems ya aprobados de UNA factura y recalcula sus totales.
 
     Devuelve el resultado y las filas que hay que borrar de la hoja (el borrado
     se hace de una sola vez al final, para no re-indexar la hoja 300 veces).
+
+    El documento que sale cuadra solo (12-11-2026, ADRES 31112): los renglones
+    numerados suman el subtotal impreso, el subtotal dice cuántos son, la
+    numeración queda corrida (salvo `renumerar=False`) y el VR UNIT sigue al
+    VR ENT cuando el ajuste es solo de tarifa.
     """
     res = ResultadoHoja(hoja=hoja, factura=fac.factura, estado="AJUSTADA")
     est = detectar_estructura(idx, fac)
@@ -1468,7 +1529,10 @@ def procesar_factura(
 
     a_borrar: set[int] = set()
     subtotal = 0.0
-    vivos_factura = 0
+    # Lo que queda de cada renglón y su línea de la bitácora: el encabezado de
+    # una cirugía se ajusta al final, cuando ya se sabe qué quedó de su desglose.
+    valor_final: dict[int, float] = {}
+    detalle_de: dict[int, ResultadoItem] = {}
 
     for bloque in bloques:
         vivos = 0
@@ -1505,6 +1569,8 @@ def procesar_factura(
                 )
             )
             sobrevive[id(item)] = accion != "QUITADO"
+            valor_final[id(item)] = valor
+            detalle_de[id(item)] = res.detalle[-1]
 
             if accion == "QUITADO":
                 res.items_quitados += 1
@@ -1529,7 +1595,6 @@ def procesar_factura(
                     -1
                 ].observacion += " | no suma al total: su renglón principal sigue en la factura"
             else:
-                vivos_factura += 1
                 subtotal += valor
             if accion == "AJUSTADO":
                 res.items_ajustados += 1
@@ -1538,6 +1603,7 @@ def procesar_factura(
                         idx.escribir(item.celda_cantidad, cant)
                     if item.celda_vr_ent is not None:
                         idx.escribir(item.celda_vr_ent, valor)
+                    _poner_tarifa(idx, item, valor, cant)
             elif accion == "SIN_CRUCE":
                 res.items_sin_cruce += 1
             else:
@@ -1548,14 +1614,56 @@ def procesar_factura(
         if bloque.fila_titulo is not None and bloque.items and vivos == 0:
             a_borrar.update(range(bloque.fila_titulo, bloque.fila_fin + 1))
 
+    # La cirugía que quedó de ENCABEZADO baja con su desglose. Si un renglón del
+    # desglose bajó (el ADRES lo registró a la centena, o aprobó una parte), el
+    # procedimiento impreso arriba tiene que bajar lo mismo: si no, los renglones
+    # numerados suman más que el subtotal (HUS462319: $65; HUS465452: $578).
+    hijos_de: dict[int, list[ItemDetallado]] = {}
+    for item in items:
+        padre = padre_de.get(id(item))
+        if item.desglose and padre is not None:
+            hijos_de.setdefault(id(padre), []).append(item)
+    for padre in items:
+        if id(padre) not in rescatados:
+            continue
+        hijos = hijos_de.get(id(padre), [])
+        ahora = sum(valor_final[id(h)] for h in hijos if sobrevive.get(id(h)))
+        if abs(ahora - padre.vr_ent) <= TOLERANCIA_PESOS:
+            continue
+        detalle = detalle_de[id(padre)]
+        antes = sum(h.vr_ent for h in hijos)
+        if abs(antes - padre.vr_ent) > TOLERANCIA_PESOS:
+            detalle.observacion += (
+                f" | REVISAR: el procedimiento (${padre.vr_ent:,.0f}) no es la suma de su "
+                f"desglose (${antes:,.0f}); se deja como venía"
+            )
+            continue
+        detalle.vr_ent_nuevo = ahora
+        detalle.observacion += f" | baja con su desglose: de ${padre.vr_ent:,.0f} a ${ahora:,.0f}"
+        if aplicar:
+            if padre.celda_vr_ent is not None:
+                idx.escribir(padre.celda_vr_ent, ahora)
+            _poner_tarifa(idx, padre, ahora, padre.cantidad)
+
     res.subtotal_despues = subtotal
     if not aplicar:
         return res, set()
 
+    # El subtotal dice cuántos renglones NUMERADOS tiene la factura (así viene
+    # en 497 de 498 facturas del detallado del 31112). El desglose no cuenta,
+    # aunque sea él el que suma cuando la cirugía quedó de encabezado.
+    numerados = [i for i in items if not i.desglose]
+    numerados_vivos = [i for i in numerados if sobrevive.get(id(i))]
+    sueltos = sum(
+        1 for i in items if i.desglose and padre_de.get(id(i)) is None and sobrevive.get(id(i))
+    )
+    if renumerar and not _renumerar(idx, numerados, numerados_vivos):
+        logger.debug("%s: la numeración no venía corrida; se deja como está", fac.factura)
+
     celda = fac.celda_titulo
     if _norm(celda.texto).startswith(TITULO_ORIGINAL):
         idx.escribir(celda, TITULO_NUEVO)
-    recalcular_totales(idx, fac, est, subtotal, vivos_factura)
+    recalcular_totales(idx, fac, est, subtotal, len(numerados_vivos) + sueltos)
     return res, a_borrar
 
 
@@ -1571,6 +1679,7 @@ def procesar_libro(
     sin_cruce: str = "conservar",
     aplicar: bool = True,
     salida: Path | None = None,
+    renumerar: bool = True,
 ) -> list[ResultadoHoja]:
     wb = _abrir_libro(ruta_detallado)
     quiero = {normalizar_factura(f) for f in facturas}
@@ -1631,6 +1740,7 @@ def procesar_libro(
                 modo_parcial=modo_parcial,
                 sin_cruce=sin_cruce,
                 aplicar=aplicar,
+                renumerar=renumerar,
             )
             resultados.append(res)
             a_borrar.update(filas)
@@ -1897,6 +2007,12 @@ def construir_parser() -> argparse.ArgumentParser:
         "de glosas. Por defecto se conservan y se marcan para revisión.",
     )
     p.add_argument(
+        "--conservar-numeracion",
+        action="store_true",
+        help="No renumerar. Por defecto, al quitar lo aprobado la numeración queda "
+        "corrida (1, 2, 3…), como en el modelo del auditor para el ADRES.",
+    )
+    p.add_argument(
         "--diagnostico",
         action="store_true",
         help="Solo analiza y muestra qué haría; no escribe el Excel de salida.",
@@ -1973,6 +2089,7 @@ def main(argv: list[str] | None = None) -> int:
                 sin_cruce=args.sin_cruce,
                 aplicar=not args.diagnostico,
                 salida=salida,
+                renumerar=not args.conservar_numeracion,
             )
         )
         if salida and salida.exists():
