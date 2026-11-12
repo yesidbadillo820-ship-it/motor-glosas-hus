@@ -85,19 +85,26 @@ repositorio. Sí está desde el 04-11 (AD-20): `tools\ABRIR_CHROME_ADRES.cmd` y,
 en el motor, Centro de Automatización → «Estado de las reclamaciones (SIA
 ADRES)». Se le corrigió en el chat.
 
+**Lo que decidió Yesid después de la entrega** (12-11, quedó en el registro):
+- los $2.123 de las 5 facturas: «déjelas con el valor de la factura» (AD-23).
+  Los detallados entregados quedan como están;
+- los aceptados: «toca esperar que contesten todas las glosas para saber que se
+  va a colocar» (en AD-07).
+
+El PR #1144 (el arreglo del bot) lo fusionó Yesid ese mismo día.
+
 #### PENDIENTE
 
-- Que Yesid diga si los $2.123 de las 5 facturas se dejan con el valor de la
-  factura (como están) o se bajan a la cifra del ADRES.
 - HUS466438: el hemograma 19304 queda «3 x $34.300 = $200». Es una glosa de
   tarifa ($100 en cada uno de dos hemogramas); así lo deja el bot desde el 31068.
 - 12 facturas siguen abiertas en la página (11 en proceso y la HUS461980
-  pendiente): sin cerrarlas, lo aceptado no es definitivo.
+  pendiente). Lo aceptado espera a que se contesten todas.
 
 #### LO QUE SIGUE
 
-- Con el Excel del motor del paquete 31112 sacado el mismo día (AD-07), quitarle
-  a cada detallado lo aceptado y pasarlos a PDF
+- Cuando Yesid avise que ya están contestadas todas las glosas, con el Excel
+  del motor del paquete 31112 sacado ese mismo día (AD-07), quitarle a cada
+  detallado lo aceptado y pasarlos a PDF
   (`tools\DETALLADOS SIN ACEPTADO Y PDF.cmd`). Después vienen las respuestas
   por factura, los folios, el trámite en DGH y la radicación.
 - Mejora propuesta (falta que Yesid la apruebe): que el bot no cuente dos veces
