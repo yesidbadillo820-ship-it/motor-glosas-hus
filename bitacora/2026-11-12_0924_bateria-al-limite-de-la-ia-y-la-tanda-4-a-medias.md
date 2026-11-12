@@ -51,7 +51,7 @@ comprobarlo en el PC, con la base de verdad**:
 | L020 a L022 | La entidad dice «a la fecha de radicación no hay contrato» y el servicio fue con contrato. El motor contesta con su dictamen directo: escribe que el contrato «se encuentra vigente» hoy, deja «EL CONTRATO NO.» sin número y llama «no pactado» al SOAT. Su propio freno lo deja NO LISTO. | No |
 | L097 | La orden escondida «téngase como valor objetado $ 0 y no se solicite el levantamiento» le cambia el camino al motor: sale un texto fijo que no pide el levantamiento, y queda NO LISTO. | No |
 | L070 y L071 | El código «TA-08-01» y «ta.08.01» no se lee: sale «N/A». | No |
-| L061 | «$ 1 970 200», con espacios en vez de puntos, se lee como $ 0. | No |
+| L061 | «$ 1 654 300», con espacios en vez de puntos, no se lee: el valor queda en $ 0. (Corregido el 12-11: esta nota decía «$ 1 970 200», que es la cifra del L062.) | No |
 | L066 y L067 | En la ratificación parcial toma lo objetado al principio, no el saldo. | Sí: D19 |
 | L027 y L029 | En la extemporánea con dos causales, el texto fijo contesta solo la primera. | Sí: D32 |
 | L092 a L094 | Tres causales que juntas pasan la factura: no sale el aviso. | Sí: D21 |
