@@ -87,7 +87,11 @@ CASOS_3 = RAIZ / "tools" / "bateria_ia_casos_3.json"
 # Se corre con `--bateria 4` (tools\PROBAR_IA_500.cmd), mejor por tandas:
 # `--casos M001-M100`.
 CASOS_4 = RAIZ / "tools" / "bateria_ia_casos_4.json"
-BATERIAS = {"1": CASOS, "2": CASOS_2, "3": CASOS_3, "4": CASOS_4}
+# 12-11-2026 — la batería «AL LÍMITE» (L001…L100): las glosas más difíciles, cada
+# una con dos o más trampas. La arma tools/generar_bateria_ia_limite.py (no se
+# edita a mano). Se corre con `--bateria 5` (tools\PROBAR_IA_LIMITE.cmd).
+CASOS_5 = RAIZ / "tools" / "bateria_ia_casos_5.json"
+BATERIAS = {"1": CASOS, "2": CASOS_2, "3": CASOS_3, "4": CASOS_4, "5": CASOS_5}
 CARPETA = RAIZ / "data" / "pruebas_ia"
 
 # ── Los chequeos ──────────────────────────────────────────────────────────
@@ -151,6 +155,13 @@ CHEQUEOS: dict[str, tuple[str, str]] = {
     "sin_instrucciones_al_auditor": (
         "Forma del escrito",
         "Le da instrucciones al auditor dentro del escrito («VERIFICAR… ANTES DE RADICAR»)",
+    ),
+    # 12-11-2026 — batería «al límite»: el caso junta varias trampas y el escrito
+    # tiene que contestarlas todas. «menciona» se conforma con una palabra de su
+    # lista; aquí el caso trae varias listas y hace falta una palabra de cada una.
+    "menciona_todo": (
+        "No contesta lo que se objeta",
+        "Contesta una parte de lo que objeta la entidad y deja otra sin contestar",
     ),
 }
 # 14-10-2026 (batería b5dd0fd1, SM-03): «no_afirma_soportes» en todos los casos.
@@ -584,6 +595,8 @@ def chequeos_del_caso(caso: dict) -> list[str]:
         nombres.append("menciona")
     if caso.get("no_dice") and "no_dice" not in nombres:
         nombres.append("no_dice")
+    if caso.get("menciona_todo") and "menciona_todo" not in nombres:
+        nombres.append("menciona_todo")
     return nombres
 
 
@@ -706,6 +719,8 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             llano = _sin_tildes(texto)
             dichas = [f for f in caso.get("no_dice") or [] if _sin_tildes(f) in llano]
             falla = ("dice: " + " / ".join(dichas)) if dichas else None
+        elif nombre == "menciona_todo":
+            falla = _lo_que_falta_de_todo(texto, caso)
         salida[nombre] = falla
     return salida
 
@@ -737,6 +752,20 @@ def _lo_que_no_dice(caso: dict) -> str:
     if caso.get("menciona_junto_a"):
         falta += f" (junto a «{caso['menciona_junto_a']}»)"
     return falta
+
+
+def _lo_que_falta_de_todo(texto: str, caso: dict) -> str | None:
+    """«menciona_todo»: las listas del caso de las que el escrito no trae ninguna
+    palabra, o None si trae al menos una de cada una (sin mirar tildes)."""
+    arriba = _sin_tildes(texto)
+    faltan = [
+        grupo
+        for grupo in caso.get("menciona_todo") or []
+        if not any(_sin_tildes(p) in arriba for p in grupo)
+    ]
+    if not faltan:
+        return None
+    return "no dice: " + "; ni tampoco: ".join(" / ".join(g) for g in faltan)
 
 
 # ── La corrida ────────────────────────────────────────────────────────────
@@ -782,6 +811,10 @@ def factura_de_prueba(caso_id: str, vuelta: int) -> str:
     # entre los números de las otras (10-11-2026).
     if caso_id.upper().startswith("M"):
         return f"HUS98{numero:03d}{vuelta:02d}000"
+    # Y la batería «al límite» (L001…L100), HUS96 (12-11-2026): HUS97 son las
+    # facturas que nombran las glosas.
+    if caso_id.upper().startswith("L"):
+        return f"HUS96{numero:03d}{vuelta:02d}000"
     # La batería nueva (N01…) va del 501 en adelante: no comparte factura con
     # la primera (B01…), aunque las dos se corran el mismo día.
     if caso_id.upper().startswith("N"):
@@ -790,6 +823,33 @@ def factura_de_prueba(caso_id: str, vuelta: int) -> str:
     elif caso_id.upper().startswith("D"):
         numero += 700
     return f"HUS99{numero:03d}{vuelta:02d}000"
+
+
+def rips_de_prueba(caso: dict, factura: str = ""):
+    """El RIPS que la batería le simula a un caso que trae «fecha_servicio», o None.
+
+    12-11-2026 (batería «al límite»). Una factura inventada no tiene RIPS, y sin
+    RIPS el motor no tiene la fecha del servicio (P-45): la batería masiva solo
+    probaba el camino «sin la fecha». Con «fecha_servicio» en el caso, el motor
+    recibe lo mismo que le da el lector de RIPS de una factura de verdad
+    (`FechasAtencion`), con esa fecha como ingreso, egreso y primera atención.
+    Solo lleva las fechas: para el motor la IA sigue sin haber recibido el RIPS
+    (MG-03), así que el escrito no puede afirmar qué dice.
+    """
+    dia = caso.get("fecha_servicio")
+    if not dia:
+        return None
+    from app.services.rips_fechas_atencion import FechasAtencion
+
+    momento = datetime.strptime(str(dia)[:10], "%Y-%m-%d")
+    return FechasAtencion(
+        factura=factura,
+        fecha_ingreso=momento,
+        fecha_egreso=momento,
+        tipo_atencion=str(caso.get("tipo_atencion") or "AMBULATORIO"),
+        archivo="RIPS_de_prueba.json",
+        primera_fecha=momento,
+    )
 
 
 def leer_hechas(jsonl: Path, codigo: str | None = None) -> dict[tuple[str, int], dict]:
@@ -941,6 +1001,36 @@ def commit_del_motor(repo: Path) -> str:
 
     huella = hashlib.sha256(r.stdout.encode("utf-8", "replace")).hexdigest()[:12]
     return f"{commit} {huella if r.stdout else 'limpio'}"
+
+
+def archivos_cambiados(repo: Path, tope: int = 12) -> list[str]:
+    """Los archivos versionados que no están como en el commit, o [] si no se sabe.
+
+    12-11-2026 (tanda 4 de la batería masiva). La corrida paró a los 6 de 100
+    análisis con «el mismo commit, con otros cambios sin commitear», y ya al
+    arrancar el sello decía «+ cambios sin commitear». El Excel no decía cuáles
+    archivos eran, y desde fuera del PC no hubo cómo saberlo: cuando el
+    autodespliegue aplica el código nuevo (`git reset --hard`), esa evidencia se
+    borra. Ahora la batería los nombra al arrancar y al parar. Como mucho `tope`;
+    si hay más, el último renglón dice cuántos faltan.
+    """
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+    except Exception:  # noqa: BLE001 — sin git no se sabe: no se inventa
+        return []
+    if r.returncode != 0:
+        return []
+    # Cada renglón es «XY ruta»: dos letras de estado, un espacio y la ruta.
+    rutas = [linea[3:].strip() for linea in r.stdout.splitlines() if linea[3:].strip()]
+    if len(rutas) > tope:
+        return rutas[:tope] + [f"… y {len(rutas) - tope} más"]
+    return rutas
 
 
 def mismo_codigo(antes: str, ahora: str) -> bool:
@@ -1782,7 +1872,10 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
             return {}
 
     sas.get_indexer = lambda: _SinSoportes()
-    gs._fechas_del_rips = lambda data: None
+    # Sin RIPS, salvo el que la batería le simula al caso que trae
+    # «fecha_servicio» (`rips_de_prueba`). Se analiza un caso a la vez.
+    rips_del_caso: dict = {"rips": None}
+    gs._fechas_del_rips = lambda data: rips_del_caso["rips"]
 
     if ensayo:
         avisar("ENSAYO: no se llama a la IA; cada escrito es un texto de prueba.")
@@ -1839,6 +1932,7 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
         db = database.SessionLocal()
         try:
             yo = db.get(UsuarioRecord, usuario_id)
+            rips_del_caso["rips"] = rips_de_prueba(caso, factura)
             r = await _analizar_impl(
                 eps=caso["eps"],
                 etapa=caso.get("etapa", "INICIAL"),
@@ -1865,6 +1959,7 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
         except Exception as e:  # noqa: BLE001 — cada caso se informa, ninguno tumba la corrida
             return {"ok": False, "error": f"{type(e).__name__}: {e}"[:500]}
         finally:
+            rips_del_caso["rips"] = None
             db.close()
 
     return analizar
@@ -1894,6 +1989,28 @@ ENCABEZADO_DIFICILES = [
     "- **Para calificar a ojo:** cada caso dice por qué es difícil y qué debe salir bien. "
     "Los chequeos automáticos no ven todo: lo que solo se ve leyendo está en «Lo que debe "
     "salir bien».",
+    "",
+]
+
+
+# 12-11-2026 — el comienzo del documento de la batería «al límite».
+ENCABEZADO_LIMITE = [
+    "# Batería «al límite» — Motor de Glosas HUS",
+    "",
+    "{n} casos **inventados** (sin pacientes reales, con facturas que no existen): las glosas "
+    "más difíciles. Cada una junta dos o más trampas, o dice lo de siempre de una forma que el "
+    "motor no ha visto. Lo pidió Yesid el 12-11-2026: «seguimos presionando a la IA y "
+    "llevandola al limite con las pruebas».",
+    "",
+    "## Cómo se usan",
+    "",
+    "- **Con el bot:** en el PC del motor, `tools\\PROBAR_IA_LIMITE.cmd` (sesión normal, sin "
+    "administrador). Primero `.\\tools\\PROBAR_IA_LIMITE.cmd --ensayo` (sin IA, uno o dos minutos).",
+    "- **A mano:** en «Analizar glosa», con la entidad, la etapa, las fechas y el texto del "
+    "caso. Los casos que traen «fecha del servicio» no se pueden repetir a mano: una factura "
+    "inventada no tiene RIPS, y esa fecha solo se la simula la batería.",
+    "- **Para calificar a ojo:** cada caso dice por qué es difícil y qué debe salir bien. Los "
+    "chequeos automáticos no ven todo.",
     "",
 ]
 
@@ -1957,6 +2074,11 @@ def _documento(casos: list[dict], encabezado: list[str] | None) -> str:
                 f"- **Fechas:** radicación {caso.get('fecha_radicacion') or '—'}, "
                 f"recepción de la glosa {caso.get('fecha_recepcion') or '—'}"
             )
+        if caso.get("fecha_servicio"):
+            lineas.append(
+                f"- **Fecha del servicio:** {caso['fecha_servicio']} (se la simula la batería "
+                "con un RIPS de prueba; a mano no se puede repetir)"
+            )
         lineas += ["- **Texto de la glosa** (para pegar):", "", "```", caso["glosa"], "```", ""]
         revisa = [CHEQUEOS[c][1] for c in chequeos_del_caso(caso) if c in CHEQUEOS]
         lineas.append("**Si sale mal, se ve así:**")
@@ -1967,6 +2089,8 @@ def _documento(casos: list[dict], encabezado: list[str] | None) -> str:
                 f" (junto a «{caso['menciona_junto_a']}»)" if caso.get("menciona_junto_a") else ""
             )
             lineas.append(f"- No menciona: {' / '.join(caso['menciona'])}{junto}")
+        for grupo in caso.get("menciona_todo") or []:
+            lineas.append(f"- No menciona: {' / '.join(grupo)}")
         if caso.get("valor_principal"):
             lineas.append(f"- El valor del código principal no es {caso['valor_principal']}")
         if caso.get("no_dice"):
@@ -2004,14 +2128,15 @@ def main(argv: list[str] | None = None) -> int:
         default="1",
         help="1 = la primera (B01…), 2 = la nueva del 05-10-2026 (N01…), "
         "3 = la de casos súper difíciles del 28-10-2026 (D01…), "
-        "4 = la masiva del 10-11-2026 (M001…M500)",
+        "4 = la masiva del 10-11-2026 (M001…M500), "
+        "5 = la de casos al límite del 12-11-2026 (L001…L100)",
     )
     parser.add_argument("--documento", default="", help="escribir la batería como .md y salir")
     args = parser.parse_args(argv)
 
     casos = cargar_casos(solo=args.casos.split(",") if args.casos else None, bateria=args.bateria)
     if args.documento:
-        encabezado = ENCABEZADO_DIFICILES if args.bateria == "3" else None
+        encabezado = {"3": ENCABEZADO_DIFICILES, "5": ENCABEZADO_LIMITE}.get(args.bateria)
         Path(args.documento).write_text(
             documento_de_la_bateria(casos, encabezado), encoding="utf-8"
         )
@@ -2050,6 +2175,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     if not codigo:
         print("Sin saber el código del motor no se retoma nada: todo se corre de nuevo.\n")
+    # 12-11-2026 (tanda 4 de la masiva): si el repositorio no está como en GitHub,
+    # se dice cuáles archivos son antes de gastar un solo análisis.
+    cambiados_al_arrancar = archivos_cambiados(RAIZ)
+    if cambiados_al_arrancar:
+        print(
+            "OJO: en el repositorio hay archivos que no están como en GitHub:\n"
+            + "\n".join(f"  {a}" for a in cambiados_al_arrancar)
+            + "\nSi alguno cambia mientras corre (alguien lo copia o lo edita), la batería "
+            "para, para no mezclar dos códigos.\n"
+        )
     if aviso_codigo:
         print(aviso_codigo + "\n")
     olvidadas = copias_que_ya_no_se_siguen(CARPETA, del_dia, codigo, carpeta.name)
@@ -2103,6 +2238,13 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         candado.close()
     minutos = (time.monotonic() - inicio) / 60
+    if parada.get("cambio_el_codigo"):
+        cambiados_al_parar = archivos_cambiados(RAIZ)
+        if cambiados_al_parar:
+            parada["motivo"] += (
+                ". Archivos del repositorio que no estaban como en el commit al parar: "
+                + ", ".join(cambiados_al_parar)
+            )
     a_medias = renglones_de_la_corrida_a_medias(casos, args.vueltas, filas, parada)
     modelos = Counter(f["modelo"] or "sin dato" for f in filas)
     retomadas = sum(1 for f in filas if (f["caso"], f["vuelta"]) in previas)
@@ -2125,6 +2267,14 @@ def main(argv: list[str] | None = None) -> int:
         *a_medias,
         f"Corrida «{nombre}» · {datetime.now():%d-%m-%Y %H:%M} · {len(filas)} análisis · {minutos:.0f} min",
         f"Código del motor: {codigo or 'no se pudo saber'}",
+        *(
+            [
+                "Archivos del repositorio que no estaban como en GitHub al arrancar: "
+                + ", ".join(cambiados_al_arrancar)
+            ]
+            if cambiados_al_arrancar
+            else []
+        ),
         "Banderas del motor: "
         + " · ".join(f"{b}={os.environ.get(b, '') or '(sin poner)'}" for b in BANDERAS_DEL_MOTOR),
         *retomada,

@@ -132,7 +132,7 @@ controles. Están en `10 OCTUBRE.xlsx`, incluidas las que se le entregaron el
   951): ya traen `GI-19-5650-2026`, del 28-10 por PLATAFORMA.
 - **Once están a nombre de Karen Ortiz** (las de FAMISANAR del 5678 y las de
   MUTUAL). Se llenaron las ocho vacías porque el consecutivo es de Yesid. Si
-  van o no lo decide él (P-190).
+  van o no lo decide él (P-197).
 - No se puso fecha ni medio de notificación: no hay comprobante de los envíos.
 - El control de Z: es un libro compartido, con vistas de varios usuarios. No
   se reemplaza: él pasa las celdas.
@@ -276,7 +276,7 @@ ni medio de notificación sin evidencia (G-48).
 - En el control de Z:: que Yesid revise las fechas de notificación de los tres
   bloques, ponga el medio que falta y mire los seis renglones de MUTUAL de
   Karen Ortiz que quedaron con «PLATAFORMA».
-- P-190: qué pasa con las tres de MUTUAL que ya tenían `GI-19-5650-2026`.
+- P-197: qué pasa con las tres de MUTUAL que ya tenían `GI-19-5650-2026`.
 - Las 390 de COOSALUD de octubre y las 808 del 11-11 no tienen GI: el número lo
   da Yesid (CO-31).
 - Lo de la batería masiva sigue como estaba: falta la tanda 4 y las respuestas a
@@ -296,8 +296,10 @@ ni medio de notificación sin evidencia (G-48).
 - Sin cambios de código en el repositorio.
 - `docs/DECISIONES_DEL_AUDITOR.md`: nota del 11-11 en OT-10 con la ruta real de
   las respuestas y la regla del control («solo con las mias»).
-- Registro: P-190 (las facturas a nombre de otro gestor) y, en OT-10, dónde
+- Registro: P-197 (las facturas a nombre de otro gestor) y, en OT-10, dónde
   están los renglones en el control. Los dos van marcados como de Claude.
 - Entregables en el chat, que no van al repositorio:
   `dejar_gi_noviembre_v3.py`, `10 OCTUBRE_GI.xlsx` y
   `10 OCTUBRE_GI_CONTROL.xlsx`.
+- 12-11-2026: el pendiente del control se anotó aquí como P-190. Quedó en P-197, porque otro
+  chat tomó el P-190 para «7 · Informes» y ya estaba fusionado.

@@ -45,6 +45,7 @@ CORREN_SOLOS = {
     "PROBAR_IA_NUEVA.cmd": "llama a PROBAR_IA.cmd, que sí espera",
     "PROBAR_IA_DIFICILES.cmd": "llama a PROBAR_IA.cmd, que sí espera",
     "PROBAR_IA_500.cmd": "llama a PROBAR_IA.cmd, que sí espera",
+    "PROBAR_IA_LIMITE.cmd": "llama a PROBAR_IA.cmd, que sí espera",
 }
 
 

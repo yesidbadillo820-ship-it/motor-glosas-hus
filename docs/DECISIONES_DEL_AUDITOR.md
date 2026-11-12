@@ -1917,7 +1917,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
       INICIAL y RATIFICADA, incluidas las que se le entregaron el 03-11. En
       `11 NOVIEMBRE.xlsx` no está ninguna. El consecutivo va en la columna T de
       INICIAL y en la L de RATIFICADA. Una celda que ya trae algo no se cambia
-      (P-190).
+      (P-197).
     *(`bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
   04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
@@ -5111,8 +5111,10 @@ aquí y pasa a su frente.
   - *Mientras tanto:* el GI-33-5679-2026 lleva el destino entre corchetes.
 
   *(06-11-2026 · lo vio Claude al armar el GI · decide Yesid)*
-- **P-190 · El control del mes: ¿llevan el GI de Yesid las facturas que él
-  respondió y que están a nombre de otro gestor?** El 11-11 pidió llenar el
+- **P-197 · El control del mes: ¿llevan el GI de Yesid las facturas que él
+  respondió y que están a nombre de otro gestor?** (En la rama de este chat se
+  llamó P-190 hasta el 12-11-2026: otro chat tomó ese número para «7 ·
+  Informes» y ya estaba fusionado.) El 11-11 pidió llenar el
   control «solo con las mias no mas no de los otros gestores» (OT-10). En el
   control de octubre, 11 de las 49 facturas de sus consecutivos de noviembre
   están a nombre de KAREN ORTIZ: las cinco de FAMISANAR del GI-33-5678 y las
