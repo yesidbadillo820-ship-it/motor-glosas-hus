@@ -120,7 +120,7 @@ renglones 6 y 7 del otro comando de ese día, que está pendiente de correr.
 
 #### PENDIENTE
 
-- **P-200** (registro de decisiones), lo que decide Yesid:
+- **P-201** (registro de decisiones; nació como P-200), lo que decide Yesid:
   - si se arreglan los diez puntos;
   - si una glosa radicada o con decisión se puede borrar, o solo se avisa;
   - si la razón del borrado es obligatoria;

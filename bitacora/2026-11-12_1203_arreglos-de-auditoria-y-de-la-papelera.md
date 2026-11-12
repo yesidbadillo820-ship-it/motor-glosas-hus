@@ -134,7 +134,8 @@ Yesid mandó ese mismo día el conteo. El motor cuenta desde el 09-11.
   administración, filtrar por una factura y bajar el Excel.
 - **P-198**, lo que decide Yesid: el nombre del botón, si «Descargar datos (JSON)» se
   queda y si se anota quién entra al motor.
-- **Lo que quedó de la Papelera** está en su nota de prueba y en P-200.
+- **Lo que quedó de la Papelera** está en su nota de prueba y en P-201 (nació como
+  P-200; el número chocó con el de otro chat y se cambió ese mismo día).
 - **Otras partes del motor todavía miran solo «glosas»** al leer el registro: son
   cuentas viejas que ninguna pantalla usa. No se tocaron.
 - **El Word de la guía de uso** sigue atrás desde el 10-11. La guía en texto está al
@@ -142,7 +143,7 @@ Yesid mandó ese mismo día el conteo. El motor cuenta desde el 09-11.
 
 #### LO QUE SIGUE
 
-- Lo que Yesid ordene de la prueba de «Papelera» (P-200).
+- Lo que Yesid ordene de la prueba de «Papelera» (P-201).
 - Después: Expediente, Sugerencias y Diagnóstico, y los dos de «En prueba».
 
 #### CHANGELOG
@@ -161,7 +162,7 @@ Yesid mandó ese mismo día el conteo. El motor cuenta desde el 09-11.
 - **Pantallas:** `static/index.html` (el panel de «Auditoría» y el aviso de
   «Restaurar») y `static/v2/v2-base.js` (quién ve «Auditoría»).
 - **Guía y registro:** `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (1.2, 4.16 y 4.22) y
-  `docs/DECISIONES_DEL_AUDITOR.md` (PN-34, P-198 y P-200).
+  `docs/DECISIONES_DEL_AUDITOR.md` (PN-34, P-198 y P-201).
 - **Pruebas nuevas:**
   `tests/test_services/test_el_registro_de_actividad_una_sola_regla.py` (85),
   `tests/test_api/test_auditoria_la_lista_y_la_descarga_dicen_lo_mismo.py` (57),
