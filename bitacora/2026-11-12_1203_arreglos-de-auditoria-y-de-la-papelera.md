@@ -16,7 +16,9 @@ quién entra al motor.
   de los otros dos fallan 80 de 95. Las 15 que pasan son permisos que ya estaban bien.
 - En vivo, en la copia con datos **ficticios**, como administración, coordinación,
   gestor y consulta, por las rutas del motor y en el navegador a 1366.
-- La batería completa del motor: va al final de esta nota.
+- La batería completa del motor (`bash scripts/verificar.sh`) dio **VERDE**: 27.730
+  pruebas pasaron y 55 se saltaron, en 11 min 57 s. El juego dorado, 297 de 297. Son
+  206 pruebas más que en la batería anterior (27.524): las nuevas de este arreglo.
 - **Falta probarlo en el PC**, con los datos de verdad (mandamiento 12).
 
 #### «Auditoría», punto por punto
