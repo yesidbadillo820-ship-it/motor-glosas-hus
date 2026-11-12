@@ -7051,9 +7051,9 @@ Claude; nada está aprobado.
   datos (JSON)» se queda; mientras tanto se quedó, con otro nombre y solo
   para administración), la 6 (anotar quién entra al motor) y la 7 (el
   nombre del botón). De la Papelera: lo que faltaba se arregló, y lo que
-  salió en su prueba está en P-200.
+  salió en su prueba está en P-201.
 
-- **P-200 · «Papelera»: lo que hay que decidir.** Salió de la prueba de
+- **P-201 · «Papelera»: lo que hay que decidir.** Salió de la prueba de
   la pantalla, en la copia con datos ficticios y ya con los arreglos del
   12-11 (`bitacora/2026-11-12_1203_prueba-y-error-de-papelera.md`, diez
   puntos, 6 de 10). Todo lo de abajo *lo propuso Claude*; no se cambió
@@ -7083,6 +7083,11 @@ Claude; nada está aprobado.
   *Mientras tanto:* como está. En el PC la Papelera está vacía y en
   cuatro días se abrió una vez. *(12-11-2026 · prueba y error de
   «Papelera» · decide Yesid)*
+  - *12-11-2026:* nació como P-200 y ese mismo día pasó a P-201. Otro
+    chat había anotado como P-200 «Las baterías de prueba de la IA
+    gastaron en Anthropic…», y los dos PR se fusionaron con 13 minutos de
+    diferencia (#1140 a las 12:49 y #1141 a las 13:02). Se renumeró la
+    más nueva, sin cambiarle el texto.
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

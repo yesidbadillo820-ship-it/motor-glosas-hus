@@ -91,3 +91,17 @@ def test_las_tres_p_repetidas_quedaron_con_numero_propio():
         assert "(P-172)" in (RAIZ / doc).read_text(encoding="utf-8"), doc
     for doc in ("tools/bateria_ia_casos_3.json", "docs/BATERIA_PRUEBA_IA_DIFICILES.md"):
         assert "cuál manda es la P-173" in (RAIZ / doc).read_text(encoding="utf-8"), doc
+
+
+def test_el_p_200_de_la_papelera_es_ahora_p_201():
+    """12-11-2026: dos PR que se fusionaron con 13 minutos de diferencia (#1140 y
+    #1141) anotaron P-200, cada uno con su pregunta. Ninguno de los dos chats lo
+    pudo ver antes: cada rama tenía un solo P-200. La primera conserva el número;
+    la de «Papelera», que es la más nueva, pasó a P-201, y su cita la sigue."""
+    texto = REGISTRO.read_text(encoding="utf-8")
+    assert texto.count("- **P-200 ·") == 1
+    assert "- **P-200 · Las baterías de prueba de la IA" in texto
+    assert "- **P-201 · «Papelera»: lo que hay que decidir." in texto
+    assert "nació como P-200 y ese mismo día pasó a P-201" in texto
+    # La cita que era de la renumerada (está en la entrada de «Auditoría», P-198).
+    assert "salió en su prueba está en P-201." in texto
