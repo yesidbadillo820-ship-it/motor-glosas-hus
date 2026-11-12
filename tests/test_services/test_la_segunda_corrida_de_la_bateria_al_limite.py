@@ -326,9 +326,10 @@ _SIN_NEGAR_Y_SIN_FORMULA = (
 )
 
 
-def _la_seccion(monkeypatch, caso: str, codigo: str, respuestas: list[str]):
+def _la_seccion(monkeypatch, caso: str, codigo: str, respuestas: list[str], **otro_caso):
     """La sección de una causal adicional, con el motor de verdad y la IA de mentira:
-    (el HTML de la sección, [(system, user)] de cada llamada)."""
+    (el HTML de la sección, [(system, user)] de cada llamada). `otro_caso` cambia la
+    glosa, los códigos o el código principal del caso de la batería."""
     import app.services.soportes_autodiscovery_service as sas
     from app.services.quality_gate.orchestrator import QualityGateResult
 
@@ -344,14 +345,14 @@ def _la_seccion(monkeypatch, caso: str, codigo: str, respuestas: list[str]):
         return QualityGateResult(estado="APROBADO", dictamen_final=texto, score_final=90)
 
     monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
-    c = _CASOS[caso]
+    c = {**_CASOS[caso], **otro_caso}
     html = asyncio.run(
         mc._generar_seccion_codigo(
             servicio=None,
             codigo=codigo,
             codigo_principal=c["codigo_principal"],
             todos_los_codigos=c["codigos"],
-            texto_glosa=_glosa(caso),
+            texto_glosa=rcf.limpiar_ruido_glosa(c["glosa"].upper()),
             eps=c["eps"],
             valor_objetado=c["valor_principal"],
             contexto_pdf="",
@@ -413,6 +414,50 @@ class TestElSegundoIntentoDeLaSeccion:
         _html, pedidos = _la_seccion(monkeypatch, "L086", "TA0801", [tarifa])
         assert "LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES" not in pedidos[0][0]
         assert all("reconoce ese valor" not in usuario for _sistema, usuario in pedidos[1:])
+
+    # ── El cobro doble en una glosa de dos causales ──
+
+    _DOS_CAUSALES = (
+        "SO0803 - AUSENCIA EN SOPORTES DE LECTURA - NO SE ADJUNTA LA LECTURA DEL ESTUDIO "
+        "FIRMADA POR EL RADIOLOGO - CUPS 882307 - ECOGRAFIA DOPPLER - VALOR OBJETADO: $ {so}. "
+        "FA2702 - SERVICIOS YA COBRADOS EN OTRA FACTURA - ESTE SERVICIO YA FUE RECONOCIDO Y "
+        "PAGADO EN LA CUENTA HUS9737354373 - CUPS 901326 - LEISHMANIA EXAMEN DIRECTO - VALOR "
+        "OBJETADO: $ 42.600"
+    )
+    _SIN_FORMULA = (
+        "ESE HUS NO ACEPTA LA GLOSA POR VALOR OBJETADO DE $ 42.600. LA RESOLUCIÓN 2284 DE 2023 "
+        "REGULA EL TRÁMITE DE LAS GLOSAS. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+
+    def _de_dos(self, monkeypatch, codigo: str, valor_del_soporte: str):
+        return _la_seccion(
+            monkeypatch,
+            "L002",
+            codigo,
+            [self._SIN_FORMULA],
+            glosa=self._DOS_CAUSALES.format(so=valor_del_soporte),
+            codigos=["SO0803", "FA2702"],
+            codigo_principal="SO0803" if codigo == "FA2702" else "FA2702",
+        )
+
+    def test_a_la_seccion_del_cobro_doble_se_le_pide_la_formula(self, monkeypatch):
+        _html, pedidos = self._de_dos(monkeypatch, "FA2702", "270.000")
+        assert len(pedidos) == 2
+        assert "La entidad precisa un cobro doble" in pedidos[1][1]
+
+    def test_a_la_seccion_de_soportes_no_se_le_pide_nada(self, monkeypatch):
+        _html, pedidos = self._de_dos(monkeypatch, "SO0803", "270.000")
+        assert len(pedidos) == 1
+
+    def test_si_la_glosa_no_se_pudo_partir_no_se_le_insiste_a_la_otra_causal(self, monkeypatch):
+        """Con los dos valores iguales el motor no sabe qué pedazo es de cada causal y
+        la regla del cobro doble llega a las dos secciones (como siempre). Lo que no se
+        hace es insistirle a la de soportes con un segundo intento."""
+        glosa = rcf.limpiar_ruido_glosa(self._DOS_CAUSALES.format(so="42.600"))
+        assert mc.tramo_del_codigo(glosa, "SO0803", ["SO0803", "FA2702"]) == ""
+        _html, pedidos = self._de_dos(monkeypatch, "SO0803", "42.600")
+        assert "LA ENTIDAD PRECISA UN COBRO DOBLE" in pedidos[0][0]
+        assert len(pedidos) == 1
 
 
 class TestElEscritoDeTresCausalesDePuntaAPunta:

@@ -1179,8 +1179,15 @@ async def _generar_seccion_codigo(
     # se cambia si la nueva queda mejor (deja de negar, o trae la fórmula) y no
     # afirma un soporte ni niega el hecho de esta causal. Si insiste en negar, el
     # freno del final la deja NO LISTO. Como en el principal, solo sin soportes
-    # leídos.
-    if _regla and not (contexto_pdf or "").strip():
+    # leídos. Y solo cuando la regla es de ESTA causal: con su pedazo de la glosa,
+    # o sin él si es la causal de cantidades. Si la glosa no se pudo partir, el
+    # cobro doble puede ser de otra causal, y a esta no se le insiste.
+    _la_regla_es_de_esta_causal = bool(_tramo)
+    if _regla and not _tramo:
+        from app.services.glosa_service import _cobro_doble_concreto
+
+        _la_regla_es_de_esta_causal = not _cobro_doble_concreto(texto_glosa)
+    if _regla and _la_regla_es_de_esta_causal and not (contexto_pdf or "").strip():
         from app.services.glosa_service import defecto_del_caso_que_decide_el_auditor
         from app.services.validador_dictamen import construir_instruccion_retry
 

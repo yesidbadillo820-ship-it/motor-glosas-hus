@@ -59,7 +59,9 @@ Todo esto es del motor y no depende de esa pregunta. Es MG-01, sin decisión nue
 2. **La sección de una causal adicional ya tiene segundo intento.** En el L086 la sección
    de cantidades recibió la regla del caso, negó la diferencia, y nadie le pidió
    corregirlo. Al código principal sí se le pide desde octubre. Ahora a la sección se le
-   pide una vez, con las mismas palabras, y solo se cambia si la nueva queda mejor.
+   pide una vez, con las mismas palabras, y solo se cambia si la nueva queda mejor. Si
+   la glosa no se pudo partir por causal, a la sección de otra causal no se le insiste
+   con la fórmula del cobro doble.
 3. **Cada causal con lo suyo.** El freno de cantidades leía el escrito entero. En el L087
    la sección de tarifa decía de su propia causal «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE
    EXISTEN DIFERENCIAS CON LOS VALORES PACTADOS NO SE AJUSTA», y eso contaba como negar la
@@ -74,13 +76,15 @@ Todo esto es del motor y no depende de esa pregunta. Es MG-01, sin decisión nue
 
 #### Cómo se probó
 
-- **66 pruebas nuevas**, con diez escritos de esta corrida copiados tal cual (casos
-  inventados, sin pacientes). Con el código de antes fallan 45; con el de ahora pasan
+- **69 pruebas nuevas**, con diez escritos de esta corrida copiados tal cual (casos
+  inventados, sin pacientes). Con el código de antes fallan 46; con el de ahora pasan
   todas. Tres de ellas corren el L086 con el motor completo: el código principal y las
   dos secciones, cada una con su respuesta.
 - Las 1.162 pruebas que ya había de estos temas siguen pasando: lo que decidió Yesid para
   la causal de cantidades (09-10 y 13-10) no cambió.
-- La verificación completa (`bash scripts/verificar.sh`) va en el comentario del PR.
+- La verificación completa (`bash scripts/verificar.sh`) va en el comentario del PR. Se
+  corrió ya junto con el PR #1144 de otro chat (frente ADRES), que se fusionó mientras
+  tanto: los dos tocan el registro de decisiones, en partes distintas.
 
 **Lo que NO se probó: qué escribe la IA de verdad después de este arreglo.** Eso se ve en
 el PC, volviendo a correr los 16 casos.
@@ -134,7 +138,7 @@ el PC, volviendo a correr los 16 casos.
 - `app/services/multi_codigo.py`: el segundo intento de MG-01 en `_generar_seccion_codigo`.
 - `tools/probar_ia.py`: `_LO_PODRIA_DECIR_LA_ENTIDAD` reconoce «LA ENTIDAD ALEGÓ / SOSTIENE /
   AFIRMA… QUE», con la misma condición de siempre (en la misma cláusula).
-- `tests/test_services/test_la_segunda_corrida_de_la_bateria_al_limite.py` (nuevo, 66
+- `tests/test_services/test_la_segunda_corrida_de_la_bateria_al_limite.py` (nuevo, 69
   pruebas) y `tests/test_services/escritos_de_la_bateria_al_limite_2.py` (diez escritos).
 - `tests/test_services/test_bateria_9c39ebc3_cobrodoble.py`: el ayudante `_motor` acepta
   `secciones`, para probar de punta a punta un escrito de varias causales.
