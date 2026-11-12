@@ -3979,6 +3979,35 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/services/mando_ejecutivo.py`, `app/services/tablero.py`,
   `app/services/informe_ejecutivo.py`, `static/index.html`,
   `static/v2/v2-pantallas.js`)*
+- **PN-32 · Lo que quedó pendiente de «7 · Informes»: se arregla.** Yesid,
+  11-11-2026, con las dos consultas del clic ya corridas en el PC: «bueno
+  arregla y corrige lo pendiente y sigue con el siguiente boton y sigue con
+  el boton de analizar glosa». → *Sin preguntar:* cuando el motor escribe
+  una respuesta, anota la fecha; y cuando un robot trae el comprobante del
+  portal, la glosa queda con su fecha de radicado.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **la fecha del escrito** (P-194): la anotan el contestado automático
+      (texto fijo, glosa gemela e IA) y el texto fijo, lo aplique quien lo
+      aplique (el rescate de las 6 a. m., el lote de texto fijo, el piloto
+      automático). Un letrero («requiere soportes») no lleva fecha. Las que
+      ya estaban contestadas se quedan sin fecha: no se inventa;
+    - **un texto fijo no se desactualiza por tarifas:** el candado de
+      «escrito desactualizado» ya no frena la radicación de una
+      extemporánea o una ratificada porque se carguen tarifas de esa
+      entidad. Las demás respuestas automáticas sí piden re-análisis, como
+      ya pasaba con las hechas en Analizar;
+    - **la fecha de radicado** (P-192, una parte): la pone el motor cuando
+      el robot confirma la radicación con el número del portal, o cuando
+      una persona la verifica. Si alguien la había marcado a mano, vale
+      esa;
+    - **la corrección del clic** (P-193): la herramienta
+      `tools/corregir_clic_auto_balancear.py`. Solo lee, salvo con
+      `--piloto` o `--arreglar`. A qué gestor van las 12 lo dice Yesid, con
+      `--pasar-a`.
+  *(11-11-2026 · chat de ese día · `app/services/auto_responder_service.py`,
+  `app/services/texto_fijo_detector.py`, `app/services/dictamen_stale.py`,
+  `app/services/radicacion_eps.py`,
+  `app/services/correccion_auto_asignar.py`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6538,16 +6567,166 @@ Claude; nada está aprobado.
   robots al subir y que el botón quede para lo que se radica a mano.
   *Mientras tanto:* la cifra «a tiempo» sale vacía en el PC; no se inventa.
   *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
-- **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC.** El
-  registro de actividad del PC tiene 100 movimientos de ese botón; el
-  último, del 28-09-2026 a las 8:30 a. m. de Colombia (el motor lo guarda
-  en hora universal: 13:30:48). Es de la consulta de Yesid del 11-11. En la
-  prueba ese botón le quitaba la glosa a quien ya la tenía. *Falta saber*
-  qué movió esa vez: cuántas tenían gestor, a qué roles fueron y cuántas
-  siguen así. Se sabe con una consulta de solo lectura que cuenta, sin
-  mostrar nombres ni correos; Claude se la entregó el 11-11. *Mientras
-  tanto:* no se devuelve ninguna glosa: eso lo decide Yesid con las cifras
-  a la vista. *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
+  → *11-11-2026:* se hizo una parte (PN-32; lo propuso Claude y falta que lo
+  confirme). Cuando el robot de «Radicar respuestas en portales» (COOSALUD,
+  SIMED o MUTUAL) confirma la radicación con el número del portal, o una
+  persona la verifica, la glosa queda con su fecha. *Lo que falta:*
+  1. el envío por factura de MUTUAL («Subir Excel») avisa por factura, no
+     por glosa: ¿una factura «Enviada» con la foto del portal deja
+     radicadas todas sus glosas? *Lo propuso Claude:* sí, cuando quedó
+     enviada completa. *Mientras tanto:* no las marca;
+  2. lo que se sube por fuera de «Radicar respuestas en portales» (otros
+     robots, o a mano en el portal) no le avisa al motor: para eso la
+     fecha sigue saliendo de «Marcar radicada»;
+  3. las 8.019 glosas que ya están en el PC siguen sin fecha: no se
+     inventa.
+- **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC: no hay
+  nada que devolver; quedan 12 glosas en cuentas que no son de gestores.**
+  Yesid corrió en el PC, el 11-11-2026, las dos consultas de solo lectura
+  que le entregó Claude. Lo que mostraron:
+  - fue **un solo clic**, de una cuenta de administración, el 28-09-2026
+    a las 8:30 a. m. de Colombia (el motor lo guarda en hora universal:
+    13:30:48);
+  - las 100 glosas son **de una sola entidad** y se habían cargado
+    juntas, de una sola vez, el 17-09-2026 a las 10:19 a. m.;
+  - antes del clic **las 100 estaban a nombre de una sola cuenta, de
+    administración**. El clic las repartió: **88 en 23 gestores, 8 en 2
+    cuentas de administración y 4 en un correo que hoy no tiene cuenta;**
+  - **nadie las ha trabajado a mano**, ni antes ni después del clic: no
+    tienen ningún movimiento de personas, y el motor no guarda la fecha
+    del escrito de ninguna. Hoy las 100 están respondidas y siguen como
+    las dejó el clic;
+  - en las 100, donde va el nombre del gestor quedó un correo.
+
+  **No era lo que se temía.** El clic no le quitó glosas a gestores que
+  las estuvieran trabajando: repartió un lote que estaba entero en una
+  cuenta de administración. Devolverlas sería volver a ponerlas en esa
+  cuenta. *Lo propuso Claude:* no devolver ninguna. (Con la primera
+  consulta había propuesto devolverlas; la segunda lo corrigió.) *Lo que
+  no se sabe:* si las contestó el motor solo al cargarlas o si ya venían
+  contestadas en el archivo; para esto no cambia nada. *Lo que queda por
+  decidir:*
+  1. **¿A qué gestor van las 12 que no quedaron en gestores** (8 en dos
+     cuentas de administración y 4 en un correo sin cuenta)? En «Por
+     gestor» le cuentan a esas cuentas. Se cambian en el Historial, con
+     «Asignar a…», o las cambia Claude, con una glosa de prueba primero.
+  2. **¿Se corrige el nombre del gestor en las 100?** Quedó un correo
+     donde va el nombre. En Informes no se nota en las que tienen cuenta,
+     porque allá la persona se busca por el correo; sale en lo que muestra
+     ese campo tal cual.
+
+  *Mientras tanto:* no se toca ninguna. *(11-11-2026 · arreglos de «7 ·
+  Informes» · decide Yesid)*
+  → *11-11-2026:* Yesid pidió arreglarlo (PN-32). Quedó la herramienta
+  `tools/corregir_clic_auto_balancear.py`, que corre en el PC: sin opciones
+  solo lee; con `--nombres` pone el nombre de la cuenta donde quedó el
+  correo; con `--pasar-a CORREO` pasa las 12 al gestor que él diga. Cada
+  una va primero con `--piloto` (una glosa) y después con `--arreglar`.
+  *Lo que falta:* correrla en el PC, y que diga el gestor de las 12.
+- **P-194 · El contestado automático no guarda la fecha del escrito.**
+  Cuando el motor contesta una glosa solo (en lote, al importar), deja el
+  escrito y el estado RESPONDIDA, pero no anota cuándo lo generó ni deja
+  un movimiento por glosa en el registro de actividad
+  (`app/services/auto_responder_service.py`). Salió al revisar P-193: en
+  el PC, 100 glosas respondidas, ninguna con fecha de escrito ni
+  movimientos. Sin esa fecha, lo de Inicio que va por la fecha del escrito
+  (las normas más citadas y el caso del mes) no las ve, y el aviso de
+  «escrito desactualizado» solo las revisa por el texto. *Lo propuso
+  Claude:* que el contestado automático anote la fecha. *Por qué se
+  pregunta:* cambia lo que muestran Inicio y esos avisos, y al volver a
+  importar una hoja el motor usa esa fecha para saber si una glosa ya se
+  tocó: hay que hacerlo con cuidado y con la batería completa. Las que ya
+  están contestadas se quedan sin fecha: no se inventa. *Mientras tanto:*
+  como está. *(11-11-2026 · arreglos de «7 · Informes» · decide Yesid)*
+  → *11-11-2026:* Yesid pidió arreglarlo y se hizo (PN-32). La fecha la
+  anotan los tres caminos del contestado automático y el texto fijo, lo
+  aplique quien lo aplique (también el rescate de las 6 a. m.). Volver a
+  importar una hoja decide igual que antes. Al revisarlo salió que esa
+  fecha también la usa el candado que frena la radicación cuando se cargan
+  tarifas: se le quitó el falso aviso de los textos fijos (extemporánea y
+  ratificada), que no citan tarifas. *Lo que queda por decidir:* si ese
+  candado debe frenar todas las respuestas de la entidad o solo las que
+  hablan de tarifas (hoy: todas, menos los textos fijos). Y un defecto que
+  no se tocó: el candado mira solo las primeras 80 tarifas cargadas después
+  del escrito, de cualquier entidad, así que con un tarifario grande puede
+  no avisar.
+- **P-195 · «Configuración»: lo que hay que decidir.** Salió de la prueba
+  de la pantalla en la copia con datos ficticios
+  (`bitacora/2026-11-11_1708_prueba-y-error-de-configuracion.md`, trece
+  puntos). Todo lo de abajo *lo propuso Claude*; no se cambió nada.
+  1. **Las cuentas del equipo vuelven solas.** El motor trae escrita la
+     lista de cuentas del equipo y, cada vez que arranca, crea las que no
+     encuentre: activas, con el rol de la lista y con una clave inicial que
+     se deduce del correo. En la copia se quitaron, se reinició, y volvieron
+     24 (22 de gestor y 2 de administración); con la clave inicial se entró
+     con una de cada rol. Así, la «X» no saca a nadie para siempre, y una
+     cuenta que nunca se usó sigue con esa clave. *Se propone:* que la «X»
+     deje la cuenta inactiva, que el motor no vuelva a crear lo que se
+     quitó a propósito y que la clave inicial sea al azar. *Lo que decide
+     Yesid:* cuáles cuentas se usan hoy; las demás, inactivas.
+  2. **«Borrar todo».** En la copia borró las 7.910 glosas en 0,15 s, sin
+     respaldo. Dejó la mesa de conciliación y los casos del Buzón, y las
+     glosas nuevas volvieron a numerarse desde 1: la glosa 2 nueva mostraba
+     el comentario y la nota privada de la glosa 2 borrada. *Se propone:*
+     sacarlo de la pantalla; si hace falta, que sea una herramienta del PC
+     que primero saque el respaldo.
+  3. **«Rellenar datos antiguos».** Completa de un clic, en todas las
+     glosas, el concepto, el CUPS, el servicio y el código de respuesta,
+     sacándolos del texto. Es un arreglo de una sola vez que sigue a un
+     clic, y deja un solo renglón en el registro de actividad. *Se
+     propone:* sacarlo de la pantalla.
+  4. **«Enviar alertas vencimiento».** Sin correo configurado contesta «Sin
+     glosas críticas». Cuenta con el color que se guardó al cargar la
+     glosa, no con el reloj de Vencimientos (PN-24); dice «menos de 5
+     días»; el enlace del correo no abre; trata de «tú». *Se propone:*
+     arreglarlo con el mismo reloj, o sacarlo si no se usa.
+  5. **¿Se usan?** El «Token de integración» (una llave de hasta dos años,
+     que hoy no deja rastro ni se puede anular desde la pantalla) y el
+     escritorio remoto (RustDesk). Si no, salen.
+  6. **Borrar una cuenta o cambiarle el correo deja sus glosas sin
+     dueño**, y la pantalla no tiene botón para desactivar. *Se propone:*
+     el botón, avisar cuántas glosas tiene esa persona y pedir a quién
+     pasan.
+  7. **Partir la pantalla:** «Mi cuenta» (tema, sonidos, atajos,
+     vacaciones y doble clave, para todos, también el gestor) y «Usuarios»
+     (coordinación y administración).
+  *Mientras tanto:* como está. Para saber cuánto de esto pasa en el PC, la
+  nota trae un comando que solo lee y muestra cuentas, sin nombres ni
+  correos. *(11-11-2026 · prueba y error de «Configuración» · decide Yesid)*
+- **P-196 · «Analizar glosa»: lo que hay que decidir.** Salió de la prueba
+  a fondo de la pantalla, en la copia con datos ficticios y sin IA
+  (`bitacora/2026-11-11_1734_prueba-y-error-de-analizar-glosa-a-fondo.md`,
+  quince puntos). Todo lo de abajo *lo propuso Claude*; no se cambió nada.
+  1. **«⚡ Preparar el día».** Contesta en bloque las ratificadas y las
+     extemporáneas con una regla que no es la de «Analizar»: cuenta los
+     días sin festivos cuando la glosa no trae los de la hoja de Cartera
+     (contestó como extemporánea una de 19 días hábiles), pone RE9501 y no
+     RE9502 (CO-04), no muestra las fechas, contesta glosas ya cerradas y
+     no deja rastro (333 glosas cambiadas en la copia y ningún renglón en
+     el registro de actividad). *Se propone:* apagarlo mientras se corrige.
+     *Lo que decide Yesid:* si se apaga, y qué se hace con lo que ya haya
+     contestado en el PC (la nota trae el comando para contarlo).
+  2. **¿Cuándo cuenta una glosa como contestada?** Hoy, apenas se analiza:
+     queda RESPONDIDA aunque falte un soporte y aunque nadie pulse «Marcar
+     respondida».
+  3. **De quién es la glosa que un gestor analiza a mano.** Hoy queda sin
+     gestor: no le sale en «Mis glosas» ni le cuenta en Gestión. *Se
+     propone:* que quede a nombre de quien la analizó.
+  4. **«Copiar texto» se lleva los avisos internos** («NO RADICAR
+     TODAVÍA», «por dónde la tumbaría la entidad»). *Se propone:* que
+     copie solo el escrito. *Lo que decide Yesid:* si el PDF que se baja de
+     la bandeja, que lleva la nota «Verificar antes de radicar ante la
+     EPS», se le manda a la entidad.
+  5. **Quién aprueba una plantilla «Gold».** Hoy la guarda cualquier
+     gestor, de cualquier escrito, y queda con plata recuperada que nadie
+     recuperó. *Se propone:* coordinación.
+  6. **¿Se quita «Pegar el correo de la entidad»?** Deja el texto sin el
+     valor; pegar el correo en la caja funciona mejor.
+  7. **La prueba con IA** de 3 glosas reales en el PC, grabadas con
+     `tools/grabar_caso_real.py --salida` (viene del 10-11). Cuesta 3
+     análisis; cuánto es cada uno lo dice el comando de la nota.
+  *Mientras tanto:* como está. *(11-11-2026 · prueba y error de «Analizar
+  glosa» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

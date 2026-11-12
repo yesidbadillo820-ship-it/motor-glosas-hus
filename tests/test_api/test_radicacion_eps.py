@@ -289,6 +289,86 @@ class TestElRelojSeDetiene:
 
 
 # ══════════════════════════════════════════════════════════════════════════
+#  4b) La fecha de radicado de la glosa (P-192, 11-11-2026)
+# ══════════════════════════════════════════════════════════════════════════
+
+
+class TestLaFechaDeRadicado:
+    """CASO REAL. En el PC, el 11-11-2026, de 8.019 glosas ninguna tenía fecha
+    de radicado: solo la ponía el botón «Marcar radicada». Sin ella, Gestión no
+    puede decir cuántas se contestaron a tiempo. Cuando el robot trae el
+    comprobante del portal el motor ya sabe que se radicó: la anota ahí."""
+
+    def _radicar(self, cliente, db_session, **kw):
+        g = _glosa(db_session, **kw)
+        cliente.post("/radicacion/encolar", json={"glosa_ids": [g.id]})
+        fila = db_session.query(RadicacionEpsRecord).filter_by(glosa_id=g.id).one()
+        return g, fila
+
+    def test_al_confirmar_el_robot_la_glosa_queda_con_su_fecha(self, cliente, db_session):
+        g, fila = self._radicar(cliente, db_session)
+        assert g.radicado_en is None
+        svc.confirmar_radicada(db_session, fila.id, "COO-123")
+        db_session.refresh(g)
+        db_session.refresh(fila)
+        assert g.radicado_en is not None and g.radicado_en == fila.radicado_en
+
+    def test_no_pisa_la_fecha_que_alguien_marco_a_mano(self, cliente, db_session):
+        from datetime import datetime, timezone
+
+        a_mano = datetime(2026, 10, 1, 15, 0, tzinfo=timezone.utc)
+        g, fila = self._radicar(cliente, db_session)
+        g.radicado_en = a_mano
+        db_session.commit()
+        svc.confirmar_radicada(db_session, fila.id, "COO-123")
+        db_session.refresh(g)
+        assert g.radicado_en.replace(tzinfo=timezone.utc) == a_mano
+
+    def test_la_que_una_persona_verifica_en_el_portal_tambien_queda_con_fecha(
+        self, cliente, db_session
+    ):
+        g, fila = self._radicar(cliente, db_session)
+        svc.marcar_en_portal(db_session, fila.id)
+        svc.marcar_fallida(db_session, fila.id, "corte")
+        r = cliente.post(
+            f"/radicacion/{fila.id}/verificar",
+            json={"quedo_radicada": True, "radicado_numero": "COO-777"},
+        )
+        assert r.status_code == 200
+        db_session.refresh(g)
+        assert g.radicado_en is not None
+
+    def test_si_no_quedo_radicada_no_se_inventa_la_fecha(self, cliente, db_session):
+        g, fila = self._radicar(cliente, db_session)
+        svc.marcar_en_portal(db_session, fila.id)
+        svc.marcar_fallida(db_session, fila.id, "corte")
+        r = cliente.post(f"/radicacion/{fila.id}/verificar", json={"quedo_radicada": False})
+        assert r.status_code == 200
+        db_session.refresh(g)
+        assert g.radicado_en is None
+        # Y un comprobante sin número tampoco la pone.
+        assert svc.confirmar_radicada(db_session, fila.id, " ")["estado"] == "sin_radicado"
+        db_session.refresh(g)
+        assert g.radicado_en is None
+
+    def test_gestion_ya_la_cuenta_entre_las_contestadas_con_fecha(self, cliente, db_session):
+        from datetime import datetime, timedelta, timezone
+
+        from app.models.db import UsuarioRecord
+        from app.services import informe_gestion as gestion
+
+        # Gestión cuenta los días desde que llegó la glosa: necesita esa fecha.
+        llego = datetime.now(timezone.utc) - timedelta(days=5)
+        g, fila = self._radicar(cliente, db_session, fecha_recepcion=llego)
+        coordinacion = UsuarioRecord(email="coord@hus.gov.co", rol="COORDINADOR", activo=1)
+        antes = gestion.informe(db_session, coordinacion)["totales"]
+        svc.confirmar_radicada(db_session, fila.id, "COO-123")
+        despues = gestion.informe(db_session, coordinacion)["totales"]
+        assert antes["contestadas_con_fecha"] == 0
+        assert despues["contestadas_con_fecha"] == 1
+
+
+# ══════════════════════════════════════════════════════════════════════════
 #  5) El piloto de 1 factura
 # ══════════════════════════════════════════════════════════════════════════
 
