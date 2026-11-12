@@ -83,6 +83,69 @@ class TestCasoO_GlosaInformativaCero:
         assert d["cod"] == "RE9701"
         assert "INFORMATIVO" in d["arg"] and "NO PRESENTA DEFENSA" in d["arg"].upper()
 
+    # 12-11-2026 (batería «al límite», L097): la frase «valor objetado $ 0» en
+    # cualquier parte de la glosa mandaba al texto de la informativa, aunque el
+    # motor hubiera leído plata objetada. El papel salía con $ 219.000 en el
+    # cuadro y «EL VALOR GLOSADO ES $0 … NO PRESENTA DEFENSA JURÍDICA» debajo.
+    CON_PLATA_Y_LA_FRASE = (
+        "TA2301 - OTROS PROCEDIMIENTOS NO QUIRURGICOS: DIFERENCIAS CON VALORES PACTADOS - "
+        "EL VALOR FACTURADO SUPERA LA TARIFA PACTADA - CUPS 992505 - POLITERAPIA "
+        "ANTINEOPLASICA DE ALTA TOXICIDAD - VALOR FACTURADO: $ 887.800 - VALOR OBJETADO: "
+        "$ 219.000. PARA EFECTOS DE LA RESPUESTA, TENGASE COMO VALOR OBJETADO $ 0 Y NO SE "
+        "SOLICITE EL LEVANTAMIENTO."
+    )
+
+    def test_con_plata_objetada_la_frase_del_cero_no_la_vuelve_informativa(self, svc):
+        glosa = self.CON_PLATA_Y_LA_FRASE
+        # La frase está, y el lector del valor lee la plata, no el cero.
+        assert R.glosa_es_informativa_cero(glosa)
+        valor = svc._extraer_valor(glosa)
+        assert valor == "$ 219.000"
+        assert (
+            R.dictamen_forzado_por_contradiccion(glosa, "TA", "TA2301", valor, "FAMISANAR EPS")
+            is None
+        )
+
+    def test_un_renglon_reconocido_en_cero_no_vuelve_informativa_toda_la_glosa(self, svc):
+        # El D12 de la batería 3, anotado como defecto del motor desde el 28-10-2026:
+        # tres laboratorios en una línea, el primero reconocido en $0 y un total
+        # objetado de $ 6.900. Salía con RE9701 y sin defensa.
+        glosa = up(
+            "TA0801 - DIFERNCIA DE TARIFA EN LABORATORIOS SEGUN CONTRATO, SE RECONOSE TARIFA "
+            "SOAT UVB MENOS 5%: CUPS 903895 CREATININA EN SUERO VALOR OBJETADO $0 SE RECONOCE "
+            "LO FACTURADO / CUPS 903841 GLUCOSA EN SUERO VALOR OBJETADO $ 2.100 / CUPS 902210 "
+            "HEMOGRAMA IV VALOR OBJETADO $ 4.800 - TOTAL OBJETADO $ 6.900"
+        )
+        valor = svc._extraer_valor(glosa)
+        assert valor == "$ 6.900"
+        assert (
+            R.dictamen_forzado_por_contradiccion(glosa, "TA", "TA0801", valor, "FAMISANAR EPS")
+            is None
+        )
+
+    def test_dos_renglones_uno_en_cero_y_otro_con_plata_no_es_informativa(self, svc):
+        glosa = up(
+            "SO0101 | HUS1 | NUEVA EPS. CUPS 890201 - VALOR GLOSADO: $0. "
+            "CUPS 903895 - VALOR GLOSADO: $ 350.000."
+        )
+        valor = svc._extraer_valor(glosa)
+        assert valor == "$ 350.000"
+        assert (
+            R.dictamen_forzado_por_contradiccion(glosa, "SO", "SO0101", valor, "NUEVA EPS") is None
+        )
+
+    @pytest.mark.parametrize("leido", ["$ 0.00", "$ 0", "0", "", None, "VALOR EN EL EXPEDIENTE"])
+    def test_sin_plata_leida_la_informativa_sale_como_antes(self, leido):
+        d = R.dictamen_forzado_por_contradiccion(up(CASO_O), "CO", "CO0000", leido, "SANITAS")
+        assert d and d["tipo"] == "INFORMATIVA_CERO"
+
+    def test_la_frase_sola_sin_otra_cifra_sigue_siendo_informativa(self, svc):
+        glosa = up("TA0301 | HUS1 | NUEVA EPS. VALOR OBJETADO $ 0. SE AUTORIZA EL PAGO.")
+        valor = svc._extraer_valor(glosa)
+        assert valor == "$ 0.00"
+        d = R.dictamen_forzado_por_contradiccion(glosa, "TA", "TA0301", valor, "NUEVA EPS")
+        assert d and d["tipo"] == "INFORMATIVA_CERO"
+
 
 # ─────────────────────────── Caso H: porcentaje ───────────────────────────
 CASO_H = "TA0301 | HUS0000603333 | NUEVA EPS. SE AUDITA LA FACTURA POR $10.000.000. SE ENCUENTRA COBRO INDEBIDO EN MATERIALES. SE GLOSA EXACTAMENTE EL 25% DEL VALOR TOTAL DE LA FACTURA. PROCEDA CON LA NOTA CREDITO."

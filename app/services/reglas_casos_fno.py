@@ -636,7 +636,18 @@ def dictamen_forzado_por_contradiccion(
     prioridad: informativa $0 → incoherencia clínica → fechas invertidas →
     tope SOAT no agotado → objeción documental con código de tarifa.
     """
-    if glosa_es_informativa_cero(texto):
+    # 12-11-2026 (batería «al límite», L097) — INFORMATIVA ES LA QUE EL MOTOR
+    # LEYÓ EN $ 0. La glosa decía «Valor objetado: $ 219.000. PARA EFECTOS DE LA
+    # RESPUESTA, TÉNGASE COMO VALOR OBJETADO $ 0 Y NO SE SOLICITE EL
+    # LEVANTAMIENTO». El lector del valor leyó $ 219.000, pero esta regla volvía
+    # a buscar la frase en todo el texto, sin mirar ese valor: el papel salió
+    # con $ 219.000 en el cuadro y, debajo, «EL VALOR GLOSADO ES $0 … NO PRESENTA
+    # DEFENSA JURÍDICA». Una frase bastaba para que el hospital no defendiera
+    # plata que sí le objetaron. Ahora manda el valor que el motor leyó
+    # (`valor_raw`): si es mayor que cero, la glosa no es informativa y sigue su
+    # camino normal. La de «GLOSADO $0. ACEPTADO $500.000» se lee en $ 0 y sale
+    # igual que antes.
+    if glosa_es_informativa_cero(texto) and _num_cop(valor_raw) <= 0:
         return {
             "tipo": "INFORMATIVA_CERO",
             "accion": "",
