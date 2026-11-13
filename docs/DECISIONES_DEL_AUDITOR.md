@@ -4515,6 +4515,29 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `static/v2/v2-entrada.js`, `static/v2/v2-base.js`,
   `static/v2/v2-embebidas.js`, `static/v2.html`, `static/index.html`;
   `bitacora/2026-11-13_0948_arreglos-de-sugerencias.md`)*
+- **PN-38 · «Analizar glosa» con escritos de IA de verdad: lo que le
+  llega a la entidad.** Yesid, el 13-11-2026: «luego a darle full con el
+  boton de ANALIZAR GLOSA que es lo mas nos interesa para finalizar
+  semana». Se pasaron por la pantalla los 16 escritos reales de la
+  quinta corrida de la batería «al límite», con una IA de mentira que
+  los devolvía tal cual (no se gastó nada). Salieron dos cosas:
+  - **Los recuadros «… LO DECIDE EL AUDITOR» salían del hospital.**
+    Llegaban al PDF radicable, al Excel radicable, al texto del Formato
+    DGH y a «Copiar texto», debajo de la firma del hospital: «esa cifra
+    le da la razón a la entidad en parte… El motor no recomienda
+    defender el 100 %». El limpiador los quitaba título por título, y
+    desde el 08-10 se agregaron cuatro sin anotarlos. Ahora sale la
+    familia entera; en pantalla se siguen viendo. *No es decisión
+    nueva:* es la regla del 21-09 («los cuadros que son para el auditor
+    y no para la entidad»), que se había quedado corta.
+  - **Un escrito NO LISTO se bajaba como «radicable» sin decir nada.**
+    Ahora el PDF pregunta antes, con el motivo («el PDF le sirve para
+    revisarlo, no para radicarlo»), y «Copiar texto» lo dice en el
+    aviso. Con un escrito listo, nada cambia. *Lo propuso Claude;* falta
+    que Yesid lo confirme. Si se bloquea del todo es P-210.
+  *(13-11-2026 · chat de ese día · `app/utils/html_a_texto.py`,
+  `static/index.html`;
+  `bitacora/2026-11-13_1156_analizar-glosa-con-escritos-reales-de-ia.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7680,6 +7703,28 @@ Claude; nada está aprobado.
   *Mientras tanto:* el texto sigue igual y se sigue recortando, pero la
   pantalla ya lo avisa: «a N respuesta(s) se les recortó el final».
   *(13-11-2026 · prueba y error de «Salud Total» · decide Yesid)*
+- **P-210 · «Analizar glosa»: el PDF de un escrito NO LISTO, y los
+  papeles que ya salieron con los recuadros del auditor.** Salió de la
+  prueba con escritos reales de IA (PN-38,
+  `bitacora/2026-11-13_1156_analizar-glosa-con-escritos-reales-de-ia.md`).
+  1. **¿El PDF de un escrito NO LISTO se bloquea, o lleva una marca de
+     borrador?** Desde el 06-10 un escrito así no deja «Marcar
+     respondida», pero su PDF salía igual que uno listo: el encabezado y
+     la firma del hospital, y adentro la frase por la que el motor lo
+     frenó. Hoy pregunta antes y avisa (PN-38). *Lo propone Claude:*
+     dejarlo así, porque el freno a veces se equivoca y el auditor puede
+     necesitar el papel; o, si lo prefiere, que el PDF diga arriba
+     «BORRADOR — NO LISTO PARA RADICAR».
+  2. **Los papeles que ya salieron.** Desde el 09-10-2026 (el de la ARL
+     desde el 14-10 y el de la fecha del servicio desde el 11-11) el PDF,
+     el Excel radicable, el texto del Formato DGH y lo copiado de una
+     glosa con esos recuadros los llevaban. El motor no anota cuándo se
+     baja un PDF, así que no se sabe cuántos se radicaron así. El comando
+     de la nota dice cuántas glosas guardadas los traen y cuántas tienen
+     radicado. *Lo que decide Yesid:* si se revisan esas respuestas con
+     la entidad, por ejemplo en la conciliación.
+  *Mientras tanto:* como quedó en PN-38. *(13-11-2026 · prueba de
+  «Analizar glosa» con escritos reales · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

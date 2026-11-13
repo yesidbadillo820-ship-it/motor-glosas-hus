@@ -612,14 +612,14 @@ o la etapa, sale una pregunta con opciones. Por ejemplo:
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
 | **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
-| **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. |
+| **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. Y los recuadros amarillos **«… LO DECIDE EL AUDITOR»** (un cobro doble, una diferencia de cantidades, una tarifa que le da la razón a la entidad): son para usted. Se ven en pantalla, pero no salen en el PDF, ni en el Excel, ni en el Formato DGH, ni en lo que se copia. |
 | **Revise** | Avisos: por ejemplo, cuando ya hay otra glosa guardada con el mismo texto, o los PDF que usted subió y no se leyeron. |
 
 | Botón del resultado | Qué hace |
 |---|---|
-| **Imprimir / PDF radicable** | Saca el escrito en PDF, listo para radicar. |
-| **Copiar texto** | Copia solo el escrito, para pegarlo en el portal de la entidad. Los avisos internos («No radicar todavía», «Léalo como el auditor de la entidad») y la nota del pie no se copian. |
-| **Marcar respondida** | Pasa la glosa a respondidas en «Mis glosas». El dictamen ya quedó guardado. |
+| **Imprimir / PDF radicable** | Saca el escrito en PDF, listo para radicar. Si el escrito está **NO LISTO**, antes pregunta, con el motivo: el PDF sirve para revisarlo, no para radicarlo. |
+| **Copiar texto** | Copia solo el escrito, para pegarlo en el portal de la entidad. Los avisos internos («No radicar todavía», «Léalo como el auditor de la entidad», los recuadros «… LO DECIDE EL AUDITOR») y la nota del pie no se copian. Si el escrito está **NO LISTO**, lo copia igual y el aviso lo dice. |
+| **Marcar respondida** | Pasa la glosa a respondidas en «Mis glosas». El dictamen ya quedó guardado. Con el escrito NO LISTO no sale (decisión del 06-10-2026). |
 | **Nueva glosa** | Deja el recuadro listo para la siguiente. |
 | **Por qué este veredicto** | Explica por qué salió LISTO o NO LISTO. |
 | **Herramientas**, **Ver desglose** y **Ver detalle** | Abren más información del análisis. En «Herramientas», **Refinar con IA** dice si la IA no está disponible, y entonces no guarda nada; **⭐ Guardar como Gold** es de coordinación y administración. |

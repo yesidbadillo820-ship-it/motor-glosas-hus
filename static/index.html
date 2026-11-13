@@ -19181,7 +19181,9 @@ function mostrarConfettiBurst(){
 }
 
 // PDF radicable: documento formal de la respuesta para subir al portal de la EPS.
-async function descargarPdfRespuesta(id){
+// 13-11-2026: `opciones.noListo` cuando el escrito está «NO LISTO PARA RADICAR»
+// (lo manda imprimirDictamen): el aviso no dice «radicable».
+async function descargarPdfRespuesta(id, opciones){
   try{
     var r = await fetch('/glosas/' + id + '/dictamen.pdf', {headers: authH()});
     if(!r.ok){
@@ -19197,7 +19199,12 @@ async function descargarPdfRespuesta(id){
     a.download = (m && m[1]) || ('respuesta_glosa_' + id + '.pdf');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
-    toast('PDF listo', 'Respuesta radicable descargada', 'success');
+    if(opciones && opciones.noListo){
+      toast('PDF descargado', 'Es para revisarlo: el escrito está NO LISTO PARA RADICAR. '
+        + 'Arréglelo antes de radicar.', 'warning');
+    } else {
+      toast('PDF listo', 'Respuesta radicable descargada', 'success');
+    }
   }catch(e){ toast('Error', 'Conexión: ' + e.message, 'error'); }
 }
 
@@ -27322,7 +27329,9 @@ if(document.readyState === 'loading'){
 // radicables: se le manda el dictamen que está pintado (lo que la persona está
 // leyendo) y devuelve el texto. Si el servidor no contesta no se copia nada:
 // copiar el texto sin limpiar es justo lo que se quiso quitar.
-async function copiarEscritoLimpio(dictamenHtml, btn){
+// 13-11-2026: `opciones.noListo` cuando el escrito está «NO LISTO PARA RADICAR»:
+// se copia igual (puede servir para corregirlo), pero el aviso lo dice.
+async function copiarEscritoLimpio(dictamenHtml, btn, opciones){
   var html = String(dictamenHtml || '');
   if(!html.trim()){
     toast('No hay texto para copiar', 'Esta glosa todavía no tiene un escrito.', 'warning');
@@ -27352,6 +27361,11 @@ async function copiarEscritoLimpio(dictamenHtml, btn){
     ? 'Quedó copiado solo el escrito: los avisos internos no se copian.'
     : 'El escrito quedó copiado.';
   if(btn && typeof exitoBoton === 'function') exitoBoton(btn, '¡Copiado!');
+  if(opciones && opciones.noListo){
+    toast('Copiado, pero NO LISTO', 'El escrito está NO LISTO PARA RADICAR: arréglelo antes '
+      + 'de pegarlo en el portal de la entidad.', 'warning');
+    return true;
+  }
   toast('Copiado', detalle, 'success');
   return true;
 }
@@ -27359,7 +27373,7 @@ async function copiarEscritoLimpio(dictamenHtml, btn){
 function copiarDictamen(event){
   if(!lastResult) return;
   var btn = event && event.target ? event.target : null;
-  return copiarEscritoLimpio(lastResult.dictamen, btn);
+  return copiarEscritoLimpio(lastResult.dictamen, btn, {noListo: !!lastResult.bloqueado_para_radicar});
 }
 
 function _extraerArgumentoLimpio(dictamenHtml){
@@ -27500,7 +27514,19 @@ function imprimirDictamen(){
   // Desde acá el botón la usa. Un solo generador: lo que se arregle en él
   // llega a todas partes, que es lo que no pasaba con tres.
   if (lastResult.glosa_id) {
-    descargarPdfRespuesta(lastResult.glosa_id);
+    // 13-11-2026 (prueba y error de «Analizar» con escritos reales de IA). Con el
+    // escrito «NO LISTO PARA RADICAR», este botón verde bajaba el PDF sin decir
+    // nada y avisaba «PDF listo — Respuesta radicable descargada». El papel no
+    // dice que no está listo: sale con la firma del hospital. Se pregunta antes,
+    // y el aviso dice para qué sirve. Si se bloquea del todo o el PDF lleva una
+    // marca de borrador, lo decide Yesid (P-210).
+    if (lastResult.bloqueado_para_radicar) {
+      var _porQueNoListo = (lastResult.motivos_bloqueo || []).slice(0, 3);
+      if (!confirm('Este escrito está NO LISTO PARA RADICAR'
+          + (_porQueNoListo.length ? ':\n• ' + _porQueNoListo.join('\n• ') : '.')
+          + '\n\nEl PDF le sirve para revisarlo, no para radicarlo. ¿Bajarlo de todas formas?')) return;
+    }
+    descargarPdfRespuesta(lastResult.glosa_id, {noListo: !!lastResult.bloqueado_para_radicar});
     return;
   }
   // Sin glosa guardada no hay qué pedirle al servidor. Antes de la Fase 1 esto
