@@ -587,6 +587,32 @@ def _nombres_de(db: Session, correos: Iterable[Any]) -> dict[str, str]:
     }
 
 
+def _fila_de(
+    reg: GlosaEliminadaRecord, copia: dict[str, Any], nombre: str, ahora: datetime
+) -> dict[str, Any]:
+    """Un renglón de la papelera, como lo muestra la pantalla. Sin el paciente."""
+    eliminado_en = a_utc(reg.eliminado_en)
+    quedan = (
+        DIAS_PARA_RESTAURAR - (ahora - eliminado_en).days if eliminado_en else DIAS_PARA_RESTAURAR
+    )
+    return {
+        "id": reg.id,
+        "glosa_id_original": reg.glosa_id_original,
+        "eliminado_por": reg.eliminado_por,
+        "eliminado_por_nombre": nombre,
+        "eliminado_en": eliminado_en.isoformat() if eliminado_en else None,
+        "cuando": cuando_en_bogota(reg.eliminado_en),
+        "motivo": reg.motivo,
+        "dias_restantes_restaurar": max(0, quedan),
+        "eps": copia.get("eps"),
+        "factura": copia.get("factura"),
+        "codigo_glosa": copia.get("codigo_glosa"),
+        "valor_objetado": copia.get("valor_objetado"),
+        "estado": copia.get("estado"),
+        "ya_hay_otra": 0,
+    }
+
+
 def listar(db: Session, buscar: str = "") -> dict[str, Any]:
     """Lo que hay en la papelera y todavía se puede restaurar, lo más nuevo primero.
 
@@ -631,30 +657,7 @@ def listar(db: Session, buscar: str = "") -> dict[str, Any]:
             )
         ):
             continue
-        eliminado_en = a_utc(r.eliminado_en)
-        quedan = (
-            DIAS_PARA_RESTAURAR - (ahora - eliminado_en).days
-            if eliminado_en
-            else DIAS_PARA_RESTAURAR
-        )
-        filas.append(
-            {
-                "id": r.id,
-                "glosa_id_original": r.glosa_id_original,
-                "eliminado_por": r.eliminado_por,
-                "eliminado_por_nombre": nombre,
-                "eliminado_en": eliminado_en.isoformat() if eliminado_en else None,
-                "cuando": cuando_en_bogota(r.eliminado_en),
-                "motivo": r.motivo,
-                "dias_restantes_restaurar": max(0, quedan),
-                "eps": copia.get("eps"),
-                "factura": copia.get("factura"),
-                "codigo_glosa": copia.get("codigo_glosa"),
-                "valor_objetado": copia.get("valor_objetado"),
-                "estado": copia.get("estado"),
-                "ya_hay_otra": 0,
-            }
-        )
+        filas.append(_fila_de(r, copia, nombre, ahora))
         llaves.append(_llave_de(copia.get("factura"), copia.get("codigo_glosa"), copia.get("eps")))
     if texto:
         total = len(filas)
@@ -663,6 +666,44 @@ def listar(db: Session, buscar: str = "") -> dict[str, Any]:
     for fila, llave in zip(filas, llaves):
         fila["ya_hay_otra"] = ya_estan.get(llave, 0) if llave else 0
     return {"items": filas, "total": total, "tope": TOPE_DE_LA_LISTA}
+
+
+def donde_esta(
+    db: Session, *, glosa_id: Optional[int] = None, factura: str = "", exacta: bool = False
+) -> list[dict[str, Any]]:
+    """Las glosas de la papelera con ese número de glosa o de esa factura.
+
+    12-11-2026 (PN-36): «Expediente» decía «no existe» de una glosa que estaba
+    en la papelera. Devuelve los renglones de `listar`, lo más nuevo primero y
+    sin repetir. Con `exacta` la factura tiene que ser esa; si no, basta con
+    que la contenga. Solo lo que todavía se puede restaurar.
+    """
+    ahora = ahora_utc()
+    corte = ahora - timedelta(days=DIAS_PARA_RESTAURAR)
+    vigentes = db.query(GlosaEliminadaRecord).filter(GlosaEliminadaRecord.eliminado_en >= corte)
+    encontrados: dict[int, dict[str, Any]] = {}
+    buscada = _para_buscar(" ".join(str(factura or "").split()))
+    if buscada:
+        for fila in listar(db, buscar=buscada)["items"]:
+            de_la_fila = _para_buscar(" ".join(str(fila.get("factura") or "").split()))
+            if (de_la_fila == buscada) if exacta else (buscada in de_la_fila):
+                encontrados[fila["id"]] = fila
+    if glosa_id is not None:
+        reg = (
+            vigentes.filter(GlosaEliminadaRecord.glosa_id_original == glosa_id)
+            .order_by(GlosaEliminadaRecord.eliminado_en.desc(), GlosaEliminadaRecord.id.desc())
+            .first()
+        )
+        if reg is not None and reg.id not in encontrados:
+            nombre = _nombres_de(db, [reg.eliminado_por]).get(
+                str(reg.eliminado_por or "").strip().lower(), ""
+            )
+            encontrados[reg.id] = _fila_de(reg, _copia_de(reg), nombre, ahora)
+    return sorted(
+        encontrados.values(),
+        key=lambda fila: (fila.get("eliminado_en") or "", fila["id"]),
+        reverse=True,
+    )
 
 
 # ─── Sacar de la papelera para siempre ─────────────────────────────────────

@@ -408,7 +408,11 @@ def test_las_repetidas_van_juntas_en_pestanas():
     pestanas = V2_BASE[V2_BASE.index("function pintarPestanas") :][:1400]
     assert "visiblesDe(f)" in pestanas and "if (visibles.length < 2" in pestanas
     marcar = V2_BASE[V2_BASE.index("function marcarEnElMenu") :][:700]
-    assert "var enElMenu = cabezaDe(id);" in marcar and "pintarPestanas(id);" in marcar
+    assert "var enElMenu = cabezaDe(id);" in marcar
+    # 12-11-2026 (PN-36): «Mi día», «Mi desempeño» e «Inteligencia», cuando
+    # coordinación las abre desde «Expediente», llevan las pestañas de
+    # «Expediente» (ninguna) y no las de «Inicio». Las demás, las suyas.
+    assert "pintarPestanas(desdeExpediente ? 'expediente' : id);" in marcar
     assert 'id="v2-pestanas"' in V2_HTML
 
 

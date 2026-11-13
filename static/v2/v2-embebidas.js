@@ -211,6 +211,10 @@
       V2.vacio('Esta pantalla no está en su menú', 'Pídale a coordinación el permiso si la necesita.');
   }
   function puedeVer(id) {
+    // 12-11-2026 (PN-36): las tres que coordinación abre desde «Expediente»
+    // (PN-16) no están en su menú, pero son suyas. Al recargar la página en una
+    // de ellas decía «Esta pantalla no está en su menú».
+    if (V2.seAbreDesdeExpediente && V2.seAbreDesdeExpediente(id)) return true;
     var h = V2.pantallaDelMenu ? V2.pantallaDelMenu(id) : null;
     if (h && V2.veLaHerramienta) return V2.veLaHerramienta(h);
     if (id === 'importar-recepcion') return V2.esCoordinacion(); // como en el menú

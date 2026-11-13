@@ -1188,14 +1188,27 @@ administración las abren desde «Expediente».
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** ver todo lo que ha pasado con una glosa en una sola pantalla: quién
-es, con qué contrato se defiende, qué ha pasado y qué soportes hay. **Quién la ve:**
-coordinación y administración.
+**Para qué sirve:** ver todo lo de una glosa en una sola pantalla: de qué factura es,
+con qué contrato se defiende, sus documentos y lo que ha pasado con ella. **Quién la
+ve:** coordinación y administración, desde el menú. El gestor y consulta la abren con
+el botón **📜 Línea de tiempo** de la ventana de una glosa, y ven lo mismo menos tres
+cosas: desde qué equipo se hizo cada cosa, lo que costó cada llamada a la IA y quién
+miró los documentos (eso es de «Auditoría»).
 
 | Botón o campo | Qué hace |
 |---|---|
-| **ID de glosa o factura** | Busca el expediente. |
-| **Mi día · Mi desempeño · Inteligencia** | Abren esas pantallas. |
+| **Número de la factura** y **Buscar** | Busca por factura: el número completo o una parte (mínimo dos letras o números), con o sin «HUS» y los ceros. Si hay varias facturas, las lista con su entidad, cuántas glosas tienen y cuánto suman; muestra las 20 más recientes y dice cuántas hay en total. Si lo escrito es además el número interno de una glosa, la ofrece aparte. |
+| **El aviso 🗑** | Si la glosa que se busca fue eliminada, lo dice: quién la eliminó, cuándo, por qué y cuántos días quedan para restaurarla. Trae el botón **Ir a la papelera** (no para consulta). |
+| **✏ Abrir en Analizar** | Lleva esa glosa a «Analizar glosa». No le sale a consulta. |
+| **📄 Ver toda la factura** | Junta arriba todas las glosas de esa factura, con sus totales y un botón por glosa. Al tocar una, su expediente se abre debajo y el resumen de la factura se queda. |
+| **El renglón ⚖️ Contrato** | Lo que dijo la verificación del contrato al analizar. Si la glosa todavía no se ha analizado, dice qué contrato regía según la malla **y con qué fecha se miró** (la de radicación de la factura, la de recepción de la glosa o la de hoy): no es la fecha del servicio. |
+| **Centro documental** | El PDF radicable, el escrito en texto y el paquete de evidencia, cada uno con **Abrir**. |
+| **Línea de tiempo** | Lo que ha pasado con la glosa, de lo más reciente a lo más viejo, con las mismas palabras de «Auditoría» y el nombre de quien lo hizo. **Más datos** abre el detalle de ese renglón. Los botones de arriba (Cambios, Escrito, Constancias del contrato, Comentarios, IA…) dejan solo lo de esa clase. |
+| **Mi día · Mi desempeño · Inteligencia** | Abren esas pantallas con «Expediente» marcado en el menú. Arriba traen **← Volver al expediente**, que regresa a lo que estaba abierto. |
+
+> **«Inteligencia» volvió a cargar el 12-11-2026.** Estuvo caída desde el 19-08. Cuenta
+> las vencidas y las que están por vencer con la misma regla de Inicio, la Bandeja y
+> «Vencimientos»: da los mismos números.
 
 ### 4.11 Malla contractual
 

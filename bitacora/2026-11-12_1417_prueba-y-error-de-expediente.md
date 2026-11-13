@@ -63,12 +63,16 @@ desempeño» e «Inteligencia», que para coordinación salieron del menú.
      verla, y carga. Pero cuenta las vencidas con la regla vieja (los días guardados),
      no con la regla única de vencimientos (PN-22 y PN-24):
 
-     | En la misma copia, el mismo día | «Inteligencia» | Bandeja |
+     | En la misma copia, el mismo día | «Inteligencia» | Bandeja e Inicio |
      |---|---|---|
-     | Vencidas sin cerrar | 4.728 ($ 3.420.196.436) | 2.347 ($ 1.804.480.466) |
+     | Vencidas sin cerrar | 4.728 ($ 3.420.196.436) | 3.417 ($ 2.319.747.945) |
      | Por vencer | 96 (en 5 días) | 186 |
 
      Dice más vencidas (4.728) que glosas abiertas hay en la Bandeja (3.787).
+   - **Corregido el 12-11 por la tarde.** Aquí decía que la Bandeja contaba 2.347
+     ($ 1.804.480.466). Estaba mal medido: eso es la pestaña «Abiertas» con el
+     filtro de vencidas. La pestaña «Vencidas» de la Bandeja dice 3.417, lo mismo
+     que Inicio. La conclusión no cambia: «Inteligencia» contaba por su lado.
    - Por eso **no se dejó revivida:** habría vuelto una segunda cuenta de vencidas.
    *Se propone:* devolverle las dos piezas **y** ponerla a contar con la regla única.
    *Lo que decide Yesid:* si se revive así o si se quita el botón; en tres meses nadie
@@ -178,8 +182,8 @@ try:
     for a in dx["acciones"]:
         print("   - prioridad %s | cantidad %s | valor %s | boton: %s" % (a["prioridad"], a["cantidad"], int(a["valor_en_juego"] or 0), a["etiqueta_boton"]))
     u = db.query(UsuarioRecord).filter(UsuarioRecord.rol == "SUPER_ADMIN").first()
-    v = bandeja_glosas.lista(db, u, alcance="todas", vista="abiertas", vencidas=True, por_pagina=5)
-    p = bandeja_glosas.lista(db, u, alcance="todas", vista="abiertas", vence=True, por_pagina=5)
+    v = bandeja_glosas.lista(db, u, alcance="todas", vista="todas", vencidas=True, por_pagina=5)
+    p = bandeja_glosas.lista(db, u, alcance="todas", vista="todas", vence=True, por_pagina=5)
     print("9. la Bandeja cuenta | vencidas: %s (valor %s) | por vencer: %s (valor %s)" % (v["total"], int(v.get("valor_total") or 0), p["total"], int(p.get("valor_total") or 0)))
 finally:
     db.close()
@@ -188,10 +192,10 @@ finally:
 
 #### PENDIENTE
 
-- **P-203** (registro de decisiones), lo que decide Yesid:
-  - si «Inteligencia» se revive con la regla única de vencimientos, o se quita;
-  - si el gestor ve el expediente completo, uno recortado o ninguno;
-  - si se arreglan los demás puntos.
+- **Yesid ordenó los arreglos el 12-11 (4:39 p. m.)** y se hicieron los diez: van en
+  `2026-11-12_1724_arreglos-de-expediente.md`.
+- **P-203** (registro de decisiones), lo único que queda por decidir: si el gestor ve
+  el expediente recortado (como quedó), completo o ninguno.
 - **Correr en el PC el comando de arriba** y pegar la salida.
 
 #### LO QUE SIGUE

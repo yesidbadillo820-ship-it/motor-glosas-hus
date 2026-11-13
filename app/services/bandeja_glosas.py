@@ -592,7 +592,7 @@ def por_entidad(
     }
 
 
-def abiertas_y_plazos(todas) -> dict:
+def abiertas_y_plazos(todas, con_ids: int = 0) -> dict:
     """Lo abierto y lo que corre contra el reloj de una consulta de glosas.
 
     Es la cuenta de Inicio, sacada aparte el 11-11-2026 para que el Mando
@@ -603,6 +603,12 @@ def abiertas_y_plazos(todas) -> dict:
       sin radicar) de 0 a `umbral_critico()` días hábiles (las CRÍTICAS);
     - vencidas: las de menos de 0 días.
     `todas` ya trae quién ve qué, la entidad y las duplicadas ocultas quitadas.
+
+    12-11-2026: «Inteligencia» contaba las vencidas por su lado, con los días
+    guardados, y decía 4.728 donde esta cuenta dice 3.417. Ahora pide esta. Con
+    `con_ids` devuelve además cuáles son las primeras de cada grupo
+    (`ids_vencidas`, de la más atrasada a la menos; `ids_por_vencer`, de la que
+    vence antes a la que vence después), para no volver a escribir la regla.
     """
     from app.services.vencimiento_dinamico import umbral_critico
 
@@ -616,6 +622,8 @@ def abiertas_y_plazos(todas) -> dict:
         .one()
     )
     n_vencer, valor_vencer, n_vencidas, valor_vencidas, sin_plazo = 0, 0.0, 0, 0.0, 0
+    las_vencidas: list[tuple[int, int]] = []
+    las_por_vencer: list[tuple[int, int]] = []
     for g in todas.filter(en_juego()).options(
         load_only(
             GlosaRecord.id,
@@ -633,10 +641,23 @@ def abiertas_y_plazos(todas) -> dict:
         if dias < 0:
             n_vencidas += 1
             valor_vencidas += valor
+            if con_ids:
+                las_vencidas.append((dias, g.id))
         elif dias <= umbral:
             n_vencer += 1
             valor_vencer += valor
+            if con_ids:
+                las_por_vencer.append((dias, g.id))
+    cuales = (
+        {
+            "ids_vencidas": [i for _, i in sorted(las_vencidas)[:con_ids]],
+            "ids_por_vencer": [i for _, i in sorted(las_por_vencer)[:con_ids]],
+        }
+        if con_ids
+        else {}
+    )
     return {
+        **cuales,
         "abiertas": int(n_abiertas or 0),
         "valor_abiertas": float(valor_abiertas or 0),
         "por_vencer": n_vencer,
