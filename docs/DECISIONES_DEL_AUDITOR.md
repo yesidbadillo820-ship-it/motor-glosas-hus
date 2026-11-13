@@ -7754,6 +7754,38 @@ Claude; nada está aprobado.
      la entidad, por ejemplo en la conciliación.
   *Mientras tanto:* como quedó en PN-38. *(13-11-2026 · prueba de
   «Analizar glosa» con escritos reales · decide Yesid)*
+- **P-211 · Tarifarios del share: el mismo CUPS con varios precios, y las
+  resoluciones de 2022 a 2025.** Salió al pasar por el lector de tarifas
+  del motor las muestras reales que Yesid subió el 27-10-2026
+  (`MUESTRAS_27_10.zip`: «TARIFAS ESE HUS 2025» de COOSALUD y de PPL, el
+  anexo de ASMET y «RESOLUCIONES CONSOLIDADAS HUS»). Es lo que falta para la
+  pieza 3 de MG-13: que el tarifario que confirme coordinación entre solo.
+  1. **El motor deja por fuera uno de cada cuatro CUPS.** Si el archivo trae
+     dos precios para el mismo CUPS, no carga ninguno y avisa «lo decide el
+     auditor»: 735 de 3.696 en COOSALUD y 737 en PPL. En COOSALUD son 738
+     con precios distintos:
+     - 359 tienen un precio en la hoja SOAT y otro en INSTITUCIONALES.
+       ¿Cuál rige: la tarifa institucional del HUS o la SOAT con el
+       descuento pactado?
+     - 320 tienen varios homólogos SOAT, cada uno con su precio: el 010901
+       vale $777.793 con el SOAT 1252 y $2.004.429 con el 38525.
+     - 59 tienen varios códigos propios del HUS.
+     *Lo propone Claude:* en los dos últimos casos, buscar el precio por el
+     código con que se facturó (el homólogo SOAT o el propio del HUS), cuando
+     la glosa o la factura lo traigan. Para el primero hace falta la regla de
+     Yesid o de coordinación. Va con P-120 (cuál manda en el liquidador).
+     *Para decidir:* en 341 de esos 359 la tarifa institucional es menor que
+     la SOAT con el descuento, en 3 es mayor y en 15 hay de los dos. Solo 10
+     de esas tarifas institucionales están en «RESOLUCIONES CONSOLIDADAS
+     HUS» (9 con la resolución más nueva del CUPS).
+  2. **«RESOLUCIONES CONSOLIDADAS HUS» trae ocho hojas, de 2018 a 2025, y el
+     lector solo reconoce cuatro.** Las de 2022 a 2025 llaman la columna del
+     valor «VALOR RESOLUCIÓN», no «TARIFA 2025»: se pierden 1.249 renglones,
+     795 de ellos de 2025. Además, 102 CUPS salen en resoluciones de años
+     distintos con precios distintos. ¿Rige siempre la más nueva?
+  *Mientras tanto:* nada cambia. Esos CUPS siguen sin cargarse y el dictamen
+  no pone un precio que el archivo no deja claro. *(13-11-2026 · «empieza
+  con todo» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

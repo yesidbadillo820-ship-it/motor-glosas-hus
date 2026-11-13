@@ -1311,6 +1311,10 @@ class RecepcionService:
                     next(filas)
                 except StopIteration:
                     break
+            # 13-11-2026: los avisos nombran la fila del Excel. El export del
+            # DGH trae un título encima del encabezado, y la cuenta empezaba
+            # siempre en 2: la primera glosa (fila 3) salía como «fila 2».
+            primera_fila = fila_header + 1
 
             hoja_es_ratificada = (
                 "RATIFIC" in (nombre_hoja or "").upper() or nombre_hoja.strip().upper() == "R"
@@ -1329,6 +1333,7 @@ class RecepcionService:
                     hoja_es_ratificada=hoja_es_ratificada,
                     nombre_hoja=nombre_hoja,
                     encabezados_sin_valor=encabezados_sin_valor,
+                    primera_fila=primera_fila,
                 )
             else:  # CONCEPTOS
                 logger.info(
@@ -1340,6 +1345,7 @@ class RecepcionService:
                     indices=indices,
                     resumen=resumen,
                     nombre_hoja=nombre_hoja,
+                    primera_fila=primera_fila,
                 )
             total_procesadas += 1
 
@@ -1456,8 +1462,14 @@ class RecepcionService:
         hoja_es_ratificada: bool,
         nombre_hoja: str,
         encabezados_sin_valor: list[str] | None = None,
+        primera_fila: int = 2,
     ):
-        """Procesa las filas de una hoja individual."""
+        """Procesa las filas de una hoja individual.
+
+        ``primera_fila`` es el número que tiene en el Excel la primera fila de
+        datos (la que sigue al encabezado), para que los avisos la nombren
+        como el auditor la ve en el archivo.
+        """
         # 24-10-2026: la hoja se acepta con que traiga FACTURA y VENCE, y la
         # columna del valor solo se reconoce si se llama «VALOR GLOSA» o
         # «VALOR». Con «VALOR GLOSA INICIAL», «VR GLOSA» o «VALOR OBJETADO»
@@ -1469,7 +1481,7 @@ class RecepcionService:
         en_cero = 0  # glosas de esta hoja que quedaron en $0
         conservaron = 0  # ya guardadas con su valor, que el archivo no cambia
         pos_aviso_hoja = len(resumen.errores)
-        for num_fila, fila in enumerate(filas, start=2):
+        for num_fila, fila in enumerate(filas, start=primera_fila):
             if all(c is None or str(c).strip() == "" for c in fila):
                 continue
 
@@ -1860,6 +1872,7 @@ class RecepcionService:
         indices: dict,
         resumen: "ResumenImportacion",
         nombre_hoja: str,
+        primera_fila: int = 2,
     ):
         """Procesa hoja de conceptos (I/R del DGH).
 
@@ -1877,7 +1890,7 @@ class RecepcionService:
         _padre_cache: dict = {}
         _logged_facturas: set = set()
 
-        for num_fila, fila in enumerate(filas, start=2):
+        for num_fila, fila in enumerate(filas, start=primera_fila):
             if all(c is None or str(c).strip() == "" for c in fila):
                 continue
 

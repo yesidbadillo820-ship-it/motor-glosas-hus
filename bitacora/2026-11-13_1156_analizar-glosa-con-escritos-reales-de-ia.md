@@ -206,7 +206,9 @@ c.close()
   doble o de cantidades, y bajar su PDF. No debe traer «LO DECIDE EL AUDITOR».
 - **Lo de la mañana ya está fusionado (#1156).** Al principio no se pudo abrir porque el
   conector de GitHub respondía 503; se abrió cuando volvió, y Yesid lo fusionó. La
-  segunda parte (el servicio de las glosas de varias causales) va en un PR aparte.
+  segunda parte (el servicio de las glosas de varias causales) fue en el #1157, que
+  Yesid también fusionó el 13-11 a la 1:45 p. m. El comando 2 sirve cuando el PC ya
+  tenga esa versión: el autodespliegue la trae solo.
 
 #### LO QUE SIGUE
 
