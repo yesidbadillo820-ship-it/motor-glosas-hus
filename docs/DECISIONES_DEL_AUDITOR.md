@@ -4656,6 +4656,13 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     subcarpeta «RESPUESTA GLOSA INICIAL» o «GLOSA RESPUESTA RATIFICADA» solo
     si la entidad ya la usa, y la carpeta de la entidad con el nombre que
     trae en otro mes cuando falta la de este.
+  - *Yesid, el mismo 13-11, al ver el bot:* «bueno la ruta Z: es mi ruta pero
+    capaz en otro pc sea diferente». → *Sin preguntar:* el bot llega a la
+    carpeta de respuestas por el nombre de red,
+    `\\Prime\servidor_cartera_glosas` (G-10: es la misma que lee el motor), y
+    si ese nombre no responde, por la Z:. En otro PC arma la carpeta en los
+    Documentos de quien lo corre. Para cuando nada de eso sirva, el formulario
+    trae «Dónde dejar la carpeta armada» y «Carpeta de respuestas en este PC».
   *(13-11-2026 · chat de ese día · `tools/carpeta_gi_gr.py`,
   `app/services/bots_hus.py`)*
 

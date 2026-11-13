@@ -12,6 +12,7 @@ Todo pasa en carpetas armadas aquí: Descargas, Documentos y la ruta de Z:.
 from __future__ import annotations
 
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -300,3 +301,131 @@ def test_un_consecutivo_mal_escrito_no_corre(pc):
             pc, "--consecutivo", "GI 5679", "--entidad", "MUTUAL SER", "--facturas", "HUS0000554729"
         )
     assert e.value.code == 2
+
+
+# ── 13-11-2026, Yesid: «la ruta Z: es mi ruta pero capaz en otro pc sea diferente» ──
+# La carpeta de respuestas se busca por su nombre de red (G-10) y, si no responde,
+# por la Z:. En otro PC, la carpeta se arma en los Documentos de quien corre el bot.
+
+
+@pytest.fixture
+def red_y_z(tmp_path, monkeypatch):
+    """Dos «carpetas compartidas» armadas aquí: la del nombre de red y la de la Z:.
+
+    La parte de adentro se acorta para no pasar el largo de ruta de Windows; la
+    real se comprueba aparte, contra la que lee el motor."""
+    red, z = tmp_path / "red", tmp_path / "zeta"
+    monkeypatch.setattr(bot, "_RESPUESTAS", os.sep + "RESP{anio}")
+    monkeypatch.setattr(
+        bot,
+        "RAICES_Z",
+        (
+            ("por el nombre de red, que sirve en cualquier PC", str(red)),
+            ("por la letra Z: de este PC", str(z)),
+        ),
+    )
+    return red / "RESP2026", z / "RESP2026"
+
+
+def _correr_sin_ruta(pc, *extra: str) -> int:
+    return bot.main(
+        [
+            "--carpeta-local", str(pc["documentos"]), "--buscar-en", str(pc["descargas"]),
+            "--mes", "11", "--anio", "2026",
+            "--consecutivo", GI, "--entidad", "MUTUAL SER", "--facturas", "HUS0000554729",
+            *extra,
+        ]
+    )  # fmt: skip
+
+
+def test_la_ruta_de_red_es_la_misma_que_lee_el_motor():
+    from app.services.respuestas_glosa_enviadas import BASE_POR_DEFECTO, FORMAS
+
+    (_, red), (_, z) = bot.RAICES_Z
+    assert red + bot._RESPUESTAS.format(anio=2026) == (
+        BASE_POR_DEFECTO + "\\2026\\" + "\\".join(FORMAS[0])
+    )
+    assert red == "\\\\Prime\\servidor_cartera_glosas"
+    assert z == "Z:"
+
+
+def test_va_primero_por_el_nombre_de_red(pc, red_y_z, capsys):
+    red, z = red_y_z
+    for raiz in (red, z):
+        (raiz / "11. NOVIEMBRE" / "MUTUAL SER").mkdir(parents=True)
+    assert _correr_sin_ruta(pc, "--copiar") == 0
+    assert (red / "11. NOVIEMBRE" / "MUTUAL SER" / GI / "SOPORTES" / "HUS554729.pdf").is_file()
+    assert not (z / "11. NOVIEMBRE" / "MUTUAL SER" / GI).exists()
+    assert "por el nombre de red, que sirve en cualquier PC" in capsys.readouterr().out
+
+
+def test_si_el_nombre_de_red_no_responde_usa_la_z(pc, red_y_z, capsys):
+    red, z = red_y_z
+    (z / "11. NOVIEMBRE" / "MUTUAL SER").mkdir(parents=True)
+    assert _correr_sin_ruta(pc, "--copiar") == 0
+    assert (z / "11. NOVIEMBRE" / "MUTUAL SER" / GI / "SOPORTES" / "HUS554729.pdf").is_file()
+    assert not red.exists()
+    assert "por la letra Z: de este PC" in capsys.readouterr().out
+
+
+def test_sin_ninguna_de_las_dos_lo_dice_y_no_crea_nada(pc, red_y_z, capsys):
+    red, z = red_y_z
+    assert _correr_sin_ruta(pc, "--copiar") == 1
+    salida = capsys.readouterr().out
+    assert "No se encontro la carpeta de respuestas de 2026" in salida
+    assert "«Carpeta de respuestas en este PC»" in salida
+    assert not red.parent.exists() and not z.parent.exists()
+
+
+def _sin_las_de_cartera(monkeypatch, base: Path) -> None:
+    monkeypatch.setattr(bot, "LOCAL_DEFECTO", base / "no-existe" / "Documents")
+    monkeypatch.setattr(
+        bot, "BUSCAR_DEFECTO", (base / "no-existe" / "Downloads", base / "no-existe" / "Documents")
+    )
+
+
+def _casa(monkeypatch, casa: Path) -> None:
+    # Path.home() lee HOME en Linux y USERPROFILE en Windows.
+    monkeypatch.setenv("HOME", str(casa))
+    monkeypatch.setenv("USERPROFILE", str(casa))
+
+
+def _correr_sin_carpetas() -> int:
+    return bot.main(
+        ["--mes", "11", "--anio", "2026",
+         "--consecutivo", GI, "--entidad", "MUTUAL SER", "--facturas", "HUS0000554729"]
+    )  # fmt: skip
+
+
+def test_en_otro_pc_arma_en_sus_documentos_con_lo_de_sus_descargas(tmp_path, monkeypatch):
+    casa = tmp_path / "casa"
+    _pdf(casa / "Downloads" / "HUS0000554729.pdf", "tramite 554729")
+    (casa / "Documents").mkdir()
+    _sin_las_de_cartera(monkeypatch, tmp_path)
+    _casa(monkeypatch, casa)
+    assert _correr_sin_carpetas() == 0
+    assert (casa / "Documents" / GI / "SOPORTES" / "HUS554729.pdf").is_file()
+
+
+def test_en_el_pc_de_cartera_sigue_con_sus_carpetas_de_siempre(tmp_path, monkeypatch):
+    cartera = tmp_path / "USUARIO CARTERA"
+    _pdf(cartera / "Downloads" / "HUS0000554729.pdf", "tramite de cartera")
+    (cartera / "Documents").mkdir()
+    casa = tmp_path / "casa"
+    _pdf(casa / "Downloads" / "HUS0000554729.pdf", "otro PDF en la casa")
+    (casa / "Documents").mkdir()
+    monkeypatch.setattr(bot, "LOCAL_DEFECTO", cartera / "Documents")
+    monkeypatch.setattr(bot, "BUSCAR_DEFECTO", (cartera / "Downloads", cartera / "Documents"))
+    _casa(monkeypatch, casa)
+    # Sin duda entre los dos PDF: la casa ni se mira.
+    assert _correr_sin_carpetas() == 0
+    copiado = cartera / "Documents" / GI / "SOPORTES" / "HUS554729.pdf"
+    assert b"tramite de cartera" in copiado.read_bytes()
+    assert not (casa / "Documents" / GI).exists()
+
+
+def test_sin_documentos_en_el_pc_pide_donde_dejarla(tmp_path, monkeypatch, capsys):
+    _sin_las_de_cartera(monkeypatch, tmp_path)
+    _casa(monkeypatch, tmp_path / "casa-vacia")
+    assert _correr_sin_carpetas() == 1
+    assert "«Dónde dejar la carpeta armada»" in capsys.readouterr().out

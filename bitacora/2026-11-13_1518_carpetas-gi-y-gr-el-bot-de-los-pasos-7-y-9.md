@@ -32,6 +32,20 @@ de Z:», en el grupo «Archivos» de los bots). Sigue las reglas de OT-10:
 
 Con «Ensayo» no escribe nada en ninguna parte: dice lo que haría.
 
+**Sin depender de la letra Z: (13-11, más tarde).** Yesid, al verlo: «bueno la ruta
+Z: es mi ruta pero capaz en otro pc sea diferente». Tenía razón, y el bot se había
+saltado G-10: en el motor, la Z: se escribe con su nombre de red,
+`\\Prime\servidor_cartera_glosas`, para que sirva en todos los PC. Ahora:
+- llega a la carpeta de respuestas por ese nombre de red, que es la misma que lee el
+  motor; si no responde, por la Z:. En el resultado dice por cuál entró;
+- en el PC de cartera arma y busca en `D:\USUARIO CARTERA\...`, como siempre; en otro
+  PC, en los Documentos y las Descargas de quien lo corre;
+- si nada de eso sirve, lo dice y no copia nada. El formulario trae dos datos
+  opcionales: «Dónde dejar la carpeta armada» y «Carpeta de respuestas en este PC».
+
+El otro bot que tiene la Z: fija es `tools/organizar_correos_glosas.py` (el de los
+correos de glosas, carpeta «03-GLOSAS ESCANEADAS 2.0»). Queda anotado abajo.
+
 **Cómo se usa en el PC.** Desde la página: Bots, grupo «Archivos». O por consola
 (PowerShell, sesión normal, sin administrador), primero con `--ensayo`:
 
@@ -42,7 +56,7 @@ py tools\carpeta_gi_gr.py --consecutivo GI-33-5679-2026 --entidad "MUTUAL SER" -
 
 Cuando lo que dice esté bien, lo mismo sin `--ensayo` y con `--copiar`.
 
-**Comprobado:** 15 pruebas, con Descargas, Documentos y la ruta de Z: armadas a
+**Comprobado:** 22 pruebas, con Descargas, Documentos y la ruta de Z: armadas a
 propósito. Cubren:
 - el trámite que no se halla;
 - dos PDF iguales o distintos para la misma factura;
@@ -53,7 +67,9 @@ propósito. Cubren:
 - la carpeta del mes que falta;
 - el control, con el original intacto;
 - el GR en la hoja RATIFICADA;
-- el consecutivo mal escrito.
+- el consecutivo mal escrito;
+- la ruta por el nombre de red, la Z: de respaldo y ninguna de las dos;
+- otro PC, con sus Documentos y Descargas; y el PC de cartera, igual que antes.
 
 **Sin comprobar con un caso real.** Va el día que el recorrido llegue al paso 7, con
 «Ensayo» primero.
@@ -64,6 +80,8 @@ propósito. Cubren:
 - Que Yesid confirme dos reglas de OT-10 que el bot aplica y que propuso Claude: la
   subcarpeta solo si la entidad ya la usa, y crear la carpeta de la entidad con el nombre
   que trae en otro mes.
+- `tools/organizar_correos_glosas.py` tiene la Z: fija en su carpeta de siempre
+  (DEFAULT_BASE). Pasarla al nombre de red, como este, cuando se trabaje ese bot.
 
 #### LO QUE SIGUE
 
@@ -75,5 +93,9 @@ propósito. Cubren:
   `SALTAR` de `tools/armar_gi_notificacion.py`.
 - `app/services/bots_hus.py`: el bot «carpeta-gi-gr» en el catálogo (grupo «Archivos»,
   corre en el PC por la cola).
-- Prueba nueva: `tests/test_tools/test_carpeta_gi_gr.py` (15).
+- Prueba nueva: `tests/test_tools/test_carpeta_gi_gr.py` (22).
 - Registro: PN-40.
+- Más tarde, sin la letra Z: fija: `RAICES_Z` (nombre de red y luego Z:),
+  `raiz_de_respuestas()` y `carpetas_de_este_pc()`. En el catálogo, los campos
+  `carpeta_local` y `raiz_z`. Una prueba compara la ruta de red con
+  `BASE_POR_DEFECTO` de `app/services/respuestas_glosa_enviadas.py`.

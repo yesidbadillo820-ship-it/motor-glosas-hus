@@ -7,7 +7,9 @@ de GR y se deja en su respectiva ruta». Las reglas son las de OT-10 en
 docs/DECISIONES_DEL_AUDITOR.md.
 
 Que hace, en este orden:
-  1. ARMA la carpeta en D:\\USUARIO CARTERA\\Documents\\<consecutivo>\\
+  1. ARMA la carpeta en Documentos\\<consecutivo>\\ (en el PC de cartera,
+     D:\\USUARIO CARTERA\\Documents; en otro PC, los Documentos de quien lo corre;
+     o donde diga --carpeta-local):
        SOPORTES\\HUS<numero>.pdf  el tramite de objecion del DGH de cada factura,
                                   con el nombre corto (OT-10)
        el oficio del GI o del GR   el Word y el PDF que se le den con --oficio
@@ -18,6 +20,10 @@ Que hace, en este orden:
      de las facturas pedidas; si no hay como saber, no escoge y lo dice.
   2. Con --copiar, la DEJA en Z: (la ruta que dio Yesid el 11-11):
        ...\\RESPUESTA GLOSAS (GI-GR-DEV)\\<mes>\\<entidad>\\[subcarpeta]\\<consecutivo>
+     A esa carpeta llega por su nombre de red, \\\\Prime\\servidor_cartera_glosas,
+     que no depende de la letra con que cada PC conecta la carpeta compartida
+     (G-10); si el nombre no responde, por la Z:. Con --raiz-z se le dice donde
+     esta en este PC.
      La subcarpeta «RESPUESTA GLOSA INICIAL» o «GLOSA RESPUESTA RATIFICADA» se
      usa solo si esa entidad ya la usa. En Z: solo se agrega: lo que ya esta no
      se reemplaza ni se borra. Al final vuelve a leer lo copiado y dice si quedo
@@ -56,11 +62,22 @@ import openpyxl
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from armar_gi_notificacion import SALTAR, normal, numero, numeros_exactos, vacia  # noqa: E402
 
+# Las carpetas del PC de cartera (G-10). En otro PC no existen, y se usan las de
+# quien corre el bot (13-11-2026, Yesid: «la ruta Z: es mi ruta pero capaz en
+# otro pc sea diferente»).
 LOCAL_DEFECTO = Path(r"D:\USUARIO CARTERA\Documents")
 BUSCAR_DEFECTO = (Path(r"D:\USUARIO CARTERA\Downloads"), Path(r"D:\USUARIO CARTERA\Documents"))
-RAIZ_Z = (
-    r"Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION"
+# La carpeta de las respuestas: primero por el nombre de red, que es igual en
+# todos los PC (G-10), y si no responde, por la Z: del PC de cartera. Es la misma
+# que lee el motor (app/services/respuestas_glosa_enviadas.py, BASE_POR_DEFECTO):
+# una prueba cuida que no se separen.
+_RESPUESTAS = (
+    r"\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION"
     r"\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\{anio}\RESPUESTA GLOSAS (GI-GR-DEV)"
+)
+RAICES_Z = (
+    ("por el nombre de red, que sirve en cualquier PC", r"\\Prime\servidor_cartera_glosas"),
+    ("por la letra Z: de este PC", "Z:"),
 )
 MESES = (
     "ENERO",
@@ -120,6 +137,33 @@ def leer_facturas(valores: list[str]) -> list[str]:
     if not nums:
         raise Problema("No se dio ninguna factura.")
     return nums
+
+
+def carpetas_de_este_pc() -> tuple[Path | None, list[Path]]:
+    """(donde se arma, donde se buscan los tramites) cuando no se dice nada.
+
+    En el PC de cartera, las de G-10, como siempre. En otro PC, los Documentos y
+    las Descargas de quien corre el bot."""
+    if LOCAL_DEFECTO.is_dir():
+        return LOCAL_DEFECTO, [p for p in BUSCAR_DEFECTO if p.is_dir()]
+    casa = Path.home()
+    documentos = casa / "Documents"
+    buscar = [p for p in (casa / "Downloads", documentos) if p.is_dir()]
+    return (documentos if documentos.is_dir() else None), buscar
+
+
+def raiz_de_respuestas(anio: int) -> tuple[Path, str]:
+    """(la carpeta RESPUESTA GLOSAS (GI-GR-DEV) del año, por donde se llego)."""
+    probadas = [(como, Path(base + _RESPUESTAS.format(anio=anio))) for como, base in RAICES_Z]
+    for como, raiz in probadas:
+        if raiz.is_dir():
+            return raiz, como
+    raise Problema(
+        f"No se encontro la carpeta de respuestas de {anio}: se busco en "
+        + " y en ".join(str(r) for _, r in probadas)
+        + ". Si en este PC la carpeta compartida tiene otra letra, escriba esa carpeta en "
+        "«Carpeta de respuestas en este PC» (--raiz-z)."
+    )
 
 
 def huella(ruta: Path) -> str:
@@ -359,7 +403,7 @@ def copiar_a_z(
     plan: dict[Path, Path], destino: Path, crear: list[Path], ensayo: bool, inf: Informe
 ) -> None:
     """Solo agrega. Lo que ya esta igual se deja; lo distinto no se reemplaza."""
-    inf.decir(f"2. EN Z: {destino}")
+    inf.decir(f"   Queda en: {destino}")
     if not plan:
         inf.problema("   No hay nada que copiar: la carpeta no tiene ni soportes ni oficio.")
         return
@@ -507,8 +551,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--responsable", default="YESID")
     ap.add_argument("--copiar", action="store_true", help="dejarla en Z:")
     ap.add_argument("--ensayo", action="store_true", help="no escribe nada: dice lo que haria")
-    ap.add_argument("--carpeta-local", type=Path, default=LOCAL_DEFECTO)
-    ap.add_argument("--raiz-z", type=Path, help="la carpeta RESPUESTA GLOSAS (GI-GR-DEV) del año")
+    ap.add_argument(
+        "--carpeta-local", type=Path, help="donde se arma; si no, en Documentos de este PC"
+    )
+    ap.add_argument(
+        "--raiz-z",
+        type=Path,
+        help="la carpeta RESPUESTA GLOSAS (GI-GR-DEV) del año, si en este PC no se halla sola",
+    )
     a = ap.parse_args(argv)
 
     consecutivo = a.consecutivo.strip().upper()
@@ -529,18 +579,38 @@ def main(argv: list[str] | None = None) -> int:
         f"{'ENSAYO: no se escribe nada. ' if a.ensayo else ''}{consecutivo} ({tipo}) de {a.entidad}"
     )
     inf.decir(f"Facturas: {len(nums)}")
-    buscar_en = a.buscar_en or list(BUSCAR_DEFECTO)
-    local, plan = armar(consecutivo, nums, buscar_en, a.oficio, a.carpeta_local, a.ensayo, inf)
+    carpeta_local, buscar_en = a.carpeta_local, list(a.buscar_en)
+    if carpeta_local is None or not buscar_en:
+        local_pc, buscar_pc = carpetas_de_este_pc()
+        carpeta_local = carpeta_local or local_pc
+        buscar_en = buscar_en or buscar_pc
+    if carpeta_local is None:
+        inf.problema(
+            "No se hallo la carpeta Documentos en este PC: escriba en «Dónde dejar la "
+            "carpeta armada» (--carpeta-local) en que carpeta armarla."
+        )
+        return 1
+    if not buscar_en:
+        inf.decir(
+            "No se hallaron Descargas ni Documentos en este PC: diga donde estan los "
+            "tramites del DGH (--buscar-en)."
+        )
+    local, plan = armar(consecutivo, nums, buscar_en, a.oficio, carpeta_local, a.ensayo, inf)
     if a.copiar:
-        raiz_z = a.raiz_z or Path(RAIZ_Z.format(anio=anio))
+        inf.decir("2. EN Z:")
         try:
+            if a.raiz_z:
+                raiz_z, como = a.raiz_z, "la que se escribio en «Carpeta de respuestas en este PC»"
+            else:
+                raiz_z, como = raiz_de_respuestas(anio)
+            inf.decir(f"   Carpeta de respuestas: {raiz_z} ({como})")
             destino, crear = ruta_en_z(raiz_z, mes, a.entidad, tipo, consecutivo, inf)
             copiar_a_z(plan, destino, crear, a.ensayo, inf)
         except Problema as e:
-            inf.problema(f"2. EN Z: {e}")
+            inf.problema(f"   {e}")
     if a.control:
         llenar_control(
-            a.control, tipo, consecutivo, nums, a.responsable, a.carpeta_local, a.ensayo, inf
+            a.control, tipo, consecutivo, nums, a.responsable, carpeta_local, a.ensayo, inf
         )
     inf.decir("")
     inf.decir("FALTA ALGO: mire los renglones de arriba." if inf.falta_algo else "LISTO.")

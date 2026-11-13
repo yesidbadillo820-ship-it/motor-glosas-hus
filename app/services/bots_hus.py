@@ -1063,6 +1063,16 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 ayuda="Si se deja vacío: Descargas y Documentos.",
             ),
             _c(
+                "carpeta_local",
+                "Dónde dejar la carpeta armada",
+                "carpeta",
+                "--carpeta-local",
+                ayuda=(
+                    "Si se deja vacío: Documentos (en el PC de cartera, "
+                    "D:\\USUARIO CARTERA\\Documents)."
+                ),
+            ),
+            _c(
                 "mes",
                 "Mes de la respuesta (1 a 12)",
                 "numero",
@@ -1082,6 +1092,17 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "texto",
                 "--responsable",
                 sugerido="YESID",
+            ),
+            _c(
+                "raiz_z",
+                "Carpeta de respuestas en este PC (RESPUESTA GLOSAS (GI-GR-DEV) del año)",
+                "carpeta",
+                "--raiz-z",
+                ayuda=(
+                    "Casi nunca hace falta: si se deja vacío, el bot la busca por el nombre de "
+                    "red (\\\\Prime\\servidor_cartera_glosas), que sirve en cualquier PC, y si "
+                    "no, por la Z:."
+                ),
             ),
             _c("copiar", "Dejarla en Z:", "casilla", "--copiar"),
             _c("ensayo", "Ensayo (solo dice lo que haría, no escribe nada)", "casilla", "--ensayo"),
