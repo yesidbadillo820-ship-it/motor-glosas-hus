@@ -1099,3 +1099,245 @@ class TestLaTarifaNoSeInventa:
         res, (cant, unit, ent) = self._factura(tmp_path, "HUS900003", 5, 5_100, 25_500)
         assert (cant, unit, ent) == (5, 0, 0)
         assert res.descontado == 25_500
+
+
+class TestElLaboratorioArterial:
+    """HUS463165 del paquete 31112 (13-11-2026).
+
+    El detallado trae `19891 SODIO` a $40.500 y `19891G SODIO ARTERIAL` a
+    $41.900. El ADRES reclama los dos como «19891 - Sodio», glosa el de $41.900
+    por mayor valor («se reconoce el valor de 40500») y el hospital acepta los
+    $1.400. El cruce por código se iba al sodio normal, que ya vale la tarifa, y
+    el bot lo daba por «ya descontado»: los $1.400 no salían de ninguna parte.
+    """
+
+    def _factura(self, tmp_path, renglones, reclamado=41_900, aceptado=1_400):
+        carpeta = tmp_path / "in"
+        escribir_detallado(
+            carpeta / "HUS463165.xlsx", "HUS463165", grupos=[("LABORATORIOS", renglones)]
+        )
+        macro = escribir_macro(
+            tmp_path / "macro.xlsx",
+            [
+                fila_macro(
+                    "HUS463165",
+                    "19891",
+                    "Sodio",
+                    cant=1,
+                    reclamado=reclamado,
+                    glosado=reclamado,
+                    aceptado=aceptado,
+                    glosa="4308- La reclamación presenta mayor valor en ayuda diagnostica",
+                    observacion="SE ACEPTA",
+                )
+            ],
+        )
+        salida = tmp_path / "out"
+        res = _correr(carpeta, macro, salida)[0]
+        ws = openpyxl.load_workbook(salida / "HUS463165.xlsx")["Sheet"]
+        valores = {}
+        for fila in ws.iter_rows():
+            for c in fila:
+                if c.column == ITEM["nombre"][0] and isinstance(c.value, str):
+                    valores[c.value] = ws.cell(row=c.row, column=ITEM["vr_ent"][0]).value
+        return res, valores
+
+    def test_lo_aceptado_sale_del_arterial_que_trae_el_valor_reclamado(self, tmp_path):
+        res, valores = self._factura(
+            tmp_path,
+            [("19891", "SODIO", 1, 40_500), ("19891G", "SODIO ARTERIAL", 1, 41_900)],
+        )
+        assert valores["SODIO ARTERIAL"] == 40_500
+        assert valores["SODIO"] == 40_500
+        assert res.descontado == 1_400 == res.aceptado_macro
+        assert [d.cruce for d in res.descuentos] == ["codigo-variante"]
+        assert not any("ya venía" in a for a in res.sin_cruzar)
+
+    def test_sin_el_arterial_el_renglon_ya_descontado_se_sigue_respetando(self, tmp_path):
+        res, valores = self._factura(tmp_path, [("19891", "SODIO", 1, 40_500)])
+        assert valores["SODIO"] == 40_500
+        assert res.descontado == 0
+        assert any("ya venía" in a for a in res.sin_cruzar)
+
+    def test_si_dos_variantes_traen_el_mismo_valor_no_se_adivina(self, tmp_path):
+        res, valores = self._factura(
+            tmp_path,
+            [
+                ("19891", "SODIO", 1, 40_500),
+                ("19891G", "SODIO ARTERIAL", 1, 41_900),
+                ("19891V", "SODIO VENOSO", 1, 41_900),
+            ],
+        )
+        assert valores["SODIO ARTERIAL"] == valores["SODIO VENOSO"] == 41_900
+        assert res.descontado == 0
+
+    def test_cuando_el_codigo_ya_trae_el_valor_no_se_mueve(self, tmp_path):
+        res, valores = self._factura(
+            tmp_path,
+            [("19891", "SODIO", 1, 41_900), ("19891G", "SODIO ARTERIAL", 1, 41_900)],
+        )
+        assert valores["SODIO"] == 40_500
+        assert valores["SODIO ARTERIAL"] == 41_900
+        assert [d.cruce for d in res.descuentos] == ["codigo"]
+
+    @pytest.mark.parametrize(
+        ("detallado", "reporte", "esperado"),
+        [
+            ("19891G", "19891", True),
+            ("19891", "19891", False),
+            ("FMQ0891-1", "FMQ0891", False),
+            ("198910", "19891", False),
+            ("19891G", "", False),
+        ],
+    )
+    def test_que_es_una_variante(self, detallado, reporte, esperado):
+        assert des.es_variante(detallado, reporte) is esperado
+
+
+class TestLaCirugiaQueNombraElADRES:
+    """HUS462534 del paquete 31112 (13-11-2026).
+
+    Una rizotomía (1501) y dos bloqueos simpáticos (1503), todos del grupo 12:
+    cada uno con $607.800 de cirujano, $649.500 de sala y $486.800 de
+    materiales. El hospital aceptó los componentes de UNO de los bloqueos, y el
+    ADRES lo dice en la anotación. Sin leerla, el cruce por cantidad y valor se
+    los quitaba a la rizotomía, la única con una unidad de cada uno.
+    """
+
+    GRUPO_12 = (
+        ("39010", "SERVICIOS PROFESIONALES DEL CIRUJANO GRUPO 12", 607_800),
+        ("39214", "DERECHOS DE SALA DE CIRUGIA GRUPO 12", 649_500),
+        ("39304", "MATERIALES Y SUTURAS GRUPOS 10 - 11 - 12 - 13", 486_800),
+    )
+    ANOTACION = (
+        "LOS HONORARIOS MÉDICOS DE ({} - 1503 - BLOQUEOS SIMPÁTICOS POR REGIONES) NO "
+        "ESTÁNJUSTIFICADOS , E SOLICITA A LA IPS RELIQUIDAR LOS PROCEDIMIENTOS QUIRÚRGICOS"
+    )
+
+    def _cirugia(self, codigo, nombre, cant):
+        desglose = [(c, n, cant, v) for c, n, v in self.GRUPO_12]
+        return (codigo, nombre, cant, 1_744_100, desglose)
+
+    def _correr(self, tmp_path, con_anotacion=True):
+        carpeta = tmp_path / "in"
+        escribir_detallado(
+            carpeta / "HUS462534.xlsx",
+            "HUS462534",
+            grupos=[
+                (
+                    "PROCEDIMIENTOS TERAPEUTICOS QUIRURGICOS",
+                    [
+                        self._cirugia("1501", "RIZOTOMIA DE RAIZ NERVIO ESPINAL", 1),
+                        self._cirugia("1503", "BLOQUEOS SIMPATICOS POR REGIONES", 2),
+                    ],
+                )
+            ],
+        )
+        filas = []
+        for codigo, _nombre, valor in self.GRUPO_12:
+            fila = fila_macro(
+                "HUS462534",
+                codigo,
+                f"Componente {codigo}",
+                cant=1,
+                reclamado=valor,
+                glosado=valor,
+                aceptado=valor,
+                glosa="3203- Los honorarios médicos  no están justificados",
+                observacion="SE ACEPTA",
+            )
+            if con_anotacion:
+                fila[des.COL_DESC_ANOTACION] = self.ANOTACION.format(f"COMPONENTE {codigo}")
+            filas.append(fila)
+        macro = escribir_macro(tmp_path / "macro.xlsx", filas)
+        salida = tmp_path / "out"
+        res = _correr(carpeta, macro, salida)[0]
+        wb = aj._abrir_libro(salida / "HUS462534.xlsx", solo_datos=False)
+        idx = aj.IndiceHoja(wb.worksheets[0])
+        est = aj.detectar_estructura(idx, aj.segmentar_facturas(idx)[0])
+        renglones = [
+            (it.codigo, it.cantidad, it.vr_ent) for b in aj.leer_bloques(idx, est) for it in b.items
+        ]
+        return res, renglones
+
+    def test_lo_aceptado_sale_del_bloqueo_que_nombra_la_anotacion(self, tmp_path):
+        res, renglones = self._correr(tmp_path)
+        assert renglones == [
+            ("1501", 1, 1_744_100),
+            ("39010", 1, 607_800),
+            ("39214", 1, 649_500),
+            ("39304", 1, 486_800),
+            ("1503", 1, 1_744_100),
+            ("39010", 1, 607_800),
+            ("39214", 1, 649_500),
+            ("39304", 1, 486_800),
+        ]
+        assert res.subtotal_despues == 5_232_300 - 1_744_100
+        assert res.descontado == res.aceptado_macro == 1_744_100
+        assert {d.cruce for d in res.descuentos} == {
+            "procedimiento-de-la-anotacion",
+            "reflejo-en-el-procedimiento",
+        }
+
+    def test_sin_anotacion_manda_el_cruce_por_cantidad_y_valor(self, tmp_path):
+        res, renglones = self._correr(tmp_path, con_anotacion=False)
+        # La rizotomía queda en cero (el lector ya no la cuenta) y el bloqueo sigue en 2.
+        assert ("1503", 2, 3_488_200) in renglones
+        assert not any(codigo == "1501" for codigo, _cant, _valor in renglones)
+        tocados = {(d.codigo, d.vr_ent_despues) for d in res.descuentos}
+        assert ("1501", 0) in tocados
+        assert res.descontado == 1_744_100
+
+    def test_lo_repartido_entre_varios_renglones_no_se_mueve(self):
+        def renglon(codigo, vr_ent, desglose):
+            return aj.ItemDetallado(
+                fila=0,
+                filas=[0],
+                grupo="",
+                codigo=codigo,
+                nombre=codigo,
+                cantidad=1,
+                vr_unit=vr_ent,
+                vr_pac=0,
+                vr_ent=vr_ent,
+                desglose=desglose,
+            )
+
+        items = [
+            renglon("1501", 607_800, False),
+            renglon("39010", 607_800, True),
+            renglon("1503", 607_800, False),
+            renglon("39010", 607_800, True),
+        ]
+        fila = aj.FilaGlosa(
+            factura="HUS1",
+            codigo="39010",
+            descripcion="Honorarios",
+            valor_glosado=607_800,
+            anotacion=self.ANOTACION.format("HONORARIOS CIRUJANO GRUPO 12"),
+        )
+        rep = aj.ItemReporte(codigo="39010", descripcion="Honorarios", tipo="", filas=[fila])
+        pares = {1: (rep, "varios-a-uno")}
+        des.preferir_el_procedimiento_de_la_anotacion(items, pares)
+        assert pares == {1: (rep, "varios-a-uno")}
+
+    @pytest.mark.parametrize(
+        ("anotacion", "esperado"),
+        [
+            (
+                "LOS HONORARIOS MÉDICOS DE (HONORARIOS CIRUJANO GRUPO 12 - 1503 - BLOQUEOS "
+                "SIMPÁTICOS POR REGIONES) NO ESTÁNJUSTIFICADOS",
+                "1503",
+            ),
+            (
+                "MATERIAL (MATERIALES DE SUTURA Y CURACIÓN -GRUPOS 10 - 11 - 12 - 13\xa0 - 1503 "
+                "- BLOQUEOS SIMPÁTICOS POR REGIONES) NO ESTÁNJUSTIFICADOS",
+                "1503",
+            ),
+            ("La reclamación presenta mayor valor (Código 19891 - Sodio), se reconoce 40500.", ""),
+            ("MAYOR VALOR EN MATERIALES (MAGNETICO $768.300 VS MAOS $629.471)", ""),
+            ("", ""),
+        ],
+    )
+    def test_que_procedimiento_nombra_la_anotacion(self, anotacion, esperado):
+        assert des.procedimiento_de_la_anotacion(anotacion) == esperado

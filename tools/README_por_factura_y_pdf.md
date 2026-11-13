@@ -76,6 +76,11 @@ py tools\excel_a_pdf.py ^
 Por defecto (`--motor auto`) usa el Excel del equipo si lo encuentra, y si no
 LibreOffice.
 
+Fuera de Windows (Claude en la nube), LibreOffice arranca en español de
+Colombia, para que los pesos salgan «$ 999.871,00» como en el Excel del
+hospital y no «$ 999,871.00». En Windows manda la configuración del equipo.
+Lo enseñó el paquete ADRES 31112 (13-11-2026).
+
 | Opción | Para qué sirve |
 |---|---|
 | `--origen` | Carpeta(s) o archivo(s). Acepta comodines. |

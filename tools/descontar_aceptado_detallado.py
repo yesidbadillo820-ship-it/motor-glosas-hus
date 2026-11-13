@@ -42,6 +42,7 @@ import argparse
 import csv
 import glob
 import logging
+import re
 import sys
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
@@ -56,6 +57,7 @@ from ajustar_detallado_glosas import (  # noqa: E402
     _abrir_libro,
     _celdas_numericas,
     _norm,
+    _norm_codigo,
     _norm_desc,
     hoja_de_la_macro,
     _parse_valor,
@@ -80,6 +82,7 @@ COL_TIPO_ELEMENTO = 12
 COL_COD_ELEMENTO = 13
 COL_DESC_ELEMENTO = 14
 COL_DESC_GLOSA = 15
+COL_DESC_ANOTACION = 16
 COL_OBSERVACION = 19
 COL_VALOR_ACEPTADO = 23
 
@@ -192,6 +195,7 @@ def leer_aceptados(ruta: Path) -> tuple[dict[str, list[FilaGlosa]], dict[str, li
                     # Acá va el ACEPTADO, no el glosado: es lo que se descuenta.
                     valor_glosado=aceptado,
                     descripcion_glosa=str(fila[COL_DESC_GLOSA - 1] or "").strip(),
+                    anotacion=str(fila[COL_DESC_ANOTACION - 1] or "").strip(),
                 )
             )
         return salida, descartes
@@ -439,6 +443,137 @@ def emparejar_por_parecido(items, pares, huerfanos):
     return nuevos, quedan
 
 
+def es_variante(codigo_detallado: str, codigo_reporte: str) -> bool:
+    """¿El código del detallado es el del reporte con letras al final?
+
+    El laboratorio del hospital cobra con el mismo código SOAT dos servicios
+    distintos: el sodio (`19891`) y el sodio arterial (`19891G`). El ADRES
+    reclama los dos como «19891 - Sodio». Un sufijo con números o con guion
+    (`FMQ0891-1`) no cuenta: eso es otro código.
+    """
+    det, rep = _norm_codigo(codigo_detallado), _norm_codigo(codigo_reporte)
+    return bool(rep) and det != rep and det.startswith(rep) and det[len(rep) :].isalpha()
+
+
+def _reclamado_de_una_fila(rep) -> tuple[float, float] | None:
+    """(cantidad, valor) que reclama UNA fila del ítem, si todas dicen lo mismo.
+
+    Cuando el reporte repite el servicio por causal, el ítem suma las filas; lo
+    que reclama el servicio es lo de una sola.
+    """
+    vistos = {(round(f.cant_reclamada, 2), round(f.valor_reclamado, 2)) for f in rep.filas}
+    return vistos.pop() if len(vistos) == 1 else None
+
+
+def preferir_la_variante_con_su_valor(items, pares) -> None:
+    """Corrige el cruce por código cuando el valor delata al renglón equivocado.
+
+    El cruce por código une la fila «19891 - Sodio» del ADRES con el renglón
+    `19891 SODIO` del detallado, aunque la fila reclama $41.900 y ese renglón
+    vale $40.500. El que vale $41.900 es el `19891G SODIO ARTERIAL`: es el que el
+    ADRES glosó por mayor valor («se reconoce el valor de 40500») y al que el
+    hospital le aceptó los $1.400. Dejar el cruce por código le quitaba la plata
+    al renglón equivocado, o peor, como el sodio normal ya vale la tarifa, el bot
+    lo daba por «ya descontado» y no le quitaba nada a ninguno.
+
+    Se mueve el cruce solo cuando hay **un único** renglón libre con el mismo
+    código más una letra que trae exactos la cantidad y el valor que reclama la
+    fila. Si hay dos, no se adivina.
+
+    El caso que lo enseñó es la HUS463165 del paquete 31112 (13-11-2026): sodio,
+    potasio, cloruro y calcio arteriales, $5.300 que se quedaban sin descontar.
+    """
+    for i, (rep, criterio) in sorted(pares.items()):
+        if criterio != "codigo":
+            continue
+        reclamado = _reclamado_de_una_fila(rep)
+        if reclamado is None:
+            continue
+        cantidad, valor = reclamado
+        if abs(items[i].vr_ent - valor) < 1:
+            continue
+        candidatos = [
+            j
+            for j, d in enumerate(items)
+            if j not in pares
+            and es_variante(d.codigo, rep.codigo)
+            and abs(d.vr_ent - valor) < 1
+            and (not cantidad or abs((d.cantidad or 0) - cantidad) < 0.01)
+        ]
+        if len(candidatos) == 1:
+            del pares[i]
+            pares[candidatos[0]] = (rep, "codigo-variante")
+
+
+# «LOS HONORARIOS MÉDICOS DE (HONORARIOS CIRUJANO GRUPO 12 - 1503 - BLOQUEOS
+# SIMPÁTICOS POR REGIONES) NO ESTÁN JUSTIFICADOS»: el número entre guiones,
+# dentro del paréntesis, es el procedimiento del que es ese componente.
+_PROCEDIMIENTO_EN_LA_ANOTACION = re.compile(r"\([^()]*?\s-\s*(\d{3,6})\s*-\s*[^()]*\)")
+
+
+def procedimiento_de_la_anotacion(anotacion: str) -> str:
+    """El código del procedimiento que la anotación del ADRES nombra, o ""."""
+    m = _PROCEDIMIENTO_EN_LA_ANOTACION.search(anotacion or "")
+    return _norm_codigo(m.group(1)) if m else ""
+
+
+def _procedimiento_de(items, i: int) -> int | None:
+    """El renglón numerado del que cuelga el renglón de desglose `i`."""
+    if not items[i].desglose:
+        return None
+    j = i - 1
+    while j >= 0 and items[j].desglose:
+        j -= 1
+    return j if j >= 0 else None
+
+
+def _cuelga_de(items, i: int, procedimiento: str) -> bool:
+    j = _procedimiento_de(items, i)
+    return j is not None and _norm_codigo(items[j].codigo) == procedimiento
+
+
+def preferir_el_procedimiento_de_la_anotacion(items, pares) -> None:
+    """Pone lo aceptado en el componente de la cirugía que nombra el ADRES.
+
+    Los componentes de una cirugía (cirujano, sala, materiales) valen lo mismo
+    en todas las del mismo grupo. En la HUS462534 del paquete 31112
+    (13-11-2026) había una rizotomía (1501) y dos bloqueos simpáticos (1503),
+    todos del grupo 12: $607.800 de cirujano, $649.500 de sala y $486.800 de
+    materiales. El hospital aceptó los de uno de los bloqueos, y el cruce por
+    cantidad y valor se los quitó a la rizotomía, que era la única con una
+    unidad de cada uno. El total daba igual, pero el detallado mostraba quitada
+    la cirugía que no era.
+
+    El ADRES lo dice en la anotación: «(HONORARIOS CIRUJANO GRUPO 12 - 1503 -
+    BLOQUEOS SIMPÁTICOS POR REGIONES)». Si el renglón cruzado no cuelga de ese
+    procedimiento, se pasa al **único** componente libre con el mismo código
+    que sí cuelga de él y alcanza a cubrir lo aceptado. Si hay dos, no se
+    adivina.
+    """
+    for i, (rep, criterio) in sorted(pares.items()):
+        if criterio == "varios-a-uno":
+            continue  # la fila ya se repartió entre varios renglones: no se parte más
+        nombrados = {procedimiento_de_la_anotacion(f.anotacion) for f in rep.filas}
+        if len(nombrados) != 1:
+            continue
+        procedimiento = nombrados.pop()
+        codigo = _norm_codigo(rep.codigo)
+        if not procedimiento or not codigo or _cuelga_de(items, i, procedimiento):
+            continue
+        aceptado = rep.valor_glosado
+        candidatos = [
+            j
+            for j, d in enumerate(items)
+            if j not in pares
+            and _norm_codigo(d.codigo) == codigo
+            and _cuelga_de(items, j, procedimiento)
+            and d.vr_ent + 0.01 >= aceptado
+        ]
+        if len(candidatos) == 1:
+            del pares[i]
+            pares[candidatos[0]] = (rep, "procedimiento-de-la-anotacion")
+
+
 def bajar_item(idx, item, nuevo: float) -> None:
     """Le escribe al renglón su nuevo valor, por cantidad o por unitario.
 
@@ -546,6 +681,8 @@ def procesar_archivo(
 
         reporte = _agrupar(filas_macro)
         pares, huerfanos = emparejar(items, reporte)
+        preferir_la_variante_con_su_valor(items, pares)
+        preferir_el_procedimiento_de_la_anotacion(items, pares)
         if huerfanos:
             extra, huerfanos = emparejar_por_parecido(items, pares, huerfanos)
             pares.update(extra)
