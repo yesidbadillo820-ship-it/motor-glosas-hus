@@ -2091,6 +2091,30 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     El L002 no niega con una forma que el freno conozca y tampoco trae la
     fórmula: es de P-186. Detalle:
     `bitacora/2026-11-13_0915_cuarta-corrida-de-la-bateria-al-limite-la-formula-ahora-se-l.md`.
+  - 13-11-2026, quinta corrida de esos 16 casos, la primera con la oración
+    dictada (*lo aplicó Claude*; no es decisión nueva). 14 de 15 trajeron la
+    fórmula y 13 copiaron la oración tal cual. Pero 7 le pusieron al lado que
+    la entidad no probó, y 4 de esos salieron LISTO (L002, L006, L088 y L089).
+    Lo que cambió:
+    - **lo que se le pide a la IA.** El encabezado de Groq pide en todos los
+      casos un segundo párrafo de «refutación» con «2-3 razones técnicas». Sin
+      el registro a la vista, esas razones no pueden ser sino «la entidad no
+      probó». Cuando el caso trae la regla del cobro doble o de las
+      cantidades, ese párrafo pide lo que precisa la entidad, con sus cifras, y
+      la oración dictada, sin razones. En los demás casos el encabezado queda
+      igual;
+    - los frenos ven cinco formas más: «LA ALEGACIÓN DE QUE… NO CONSTITUYE
+      PRUEBA CONCRETA» (L002), «NO SE PRESENTA DOCUMENTACIÓN QUE DEMUESTRE DICHA
+      DIFERENCIA» (L089), «LA DIFERENCIA DE CANTIDADES NO HA SIDO COMPROBADA POR
+      LA EPS» (L010), «…HECHO QUE NO HA SIDO COMPROBADO» (L009) y «SE RECHAZA LA
+      IMPUGNACIÓN POR FALTA DE FUNDAMENTO» (L006; «…POR INEXISTENCIA DE
+      INCONFORMIDAD TÉCNICA», L088). De «SE RECHAZA LA IMPUGNACIÓN POR…» cuenta
+      solo lo que dice por qué se rechaza: «…POR AUSENCIA DE EPICRISIS» o «…POR
+      DIFERENCIA DE CANTIDADES» nombran lo que objetó la entidad, y así cierra
+      la IA casi todos sus escritos.
+
+    Detalle:
+    `bitacora/2026-11-13_1050_quinta-corrida-de-la-bateria-al-limite-la-oracion-dictada-fu.md`.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2119,6 +2143,12 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     PRESENTADO LA DOCUMENTACIÓN REQUERIDA». Ya la ve: el hospital, el prestador
     o la IPS que «HA PRESENTADO», «HA APORTADO», «ENTREGÓ» o «ALLEGÓ» «LA
     DOCUMENTACIÓN», «LOS SOPORTES» o «LOS DOCUMENTOS».
+  - 13-11-2026, quinta corrida (*lo aplicó Claude*; no es decisión nueva): dos
+    formas más, en la sección de soportes y sin ningún soporte a la vista: «SE
+    ENTREGÓ EL INFORME FIRMANDO POR EL RADIOLOGO» (L089) y «EL ESTUDIO DOPPLER
+    FUE REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA» (L088). «SE
+    ENTREGÓ» cuenta solo con un documento detrás: «SE ENTREGÓ EL MEDICAMENTO»
+    no habla de un soporte.
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
   el escrito no puede afirmar lo que dice: su estructura, sus campos (la
   finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
@@ -2203,6 +2233,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   lista de lo que sí puede citar, y si sigue, queda NO LISTO. → *Sin preguntar:*
   así. *(08-10-2026 · `bitacora/2026-10-08_0910_…:137-142` y
   `bitacora/2026-10-08_1343_…:57-70`)*
+  - 13-11-2026, batería «al límite», quinta corrida (*lo aplicó Claude*; no es
+    decisión nueva): en el L086 la IA copió bien el artículo 3 de la Resolución
+    1995, y el motor le metió en la mitad su frase «EL HOSPITAL PONE A
+    DISPOSICIÓN DE LA ENTIDAD EL SOPORTE ESPECÍFICO DE LA PRESTACIÓN». El
+    revisor de citas vio la cita cambiada y el escrito quedó NO LISTO por «cita
+    inventada». El párrafo que pone el motor antes de la petición ya no cae a
+    media cita: un punto dentro de una cita que sigue no es fin de oración.
 - **MG-09 · La urgencia en los regímenes del art. 279 de la Ley 100: el art. 14
   de la Ley 1751, no el art. 168.** Yesid: «La Ley Estatutaria 1751 rige para
   todos: su art. 14 dice que la urgencia no requiere autorización. El art. 168 de
@@ -2428,6 +2465,12 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     va en el pedido del segundo intento cuando ya hay otro motivo para pedirlo.
     Sola no paga una llamada más: los escritos que copian una plantilla del banco
     nunca la nombran. No deja el escrito NO LISTO.
+    - 13-11-2026, batería «al límite», quinta corrida (*lo aplicó Claude*): por
+      lo mismo, tampoco decide entre dos respuestas. En el L005 el motor pidió
+      la fórmula de MG-01, la segunda respuesta la trajo y no nombró la
+      entidad: un defecto contra otro, empate, y se quedó con la primera, sin
+      la fórmula. Ahora, después de lo que bloquea, pesa primero el defecto que
+      por sí solo paga un segundo intento.
   *(28-10-2026 · chat · `bitacora/2026-10-28_…tanda-de-la-bateria…`)*
 
 - **MG-16 · Las preguntas abiertas del motor, delegadas en Claude.** Yesid,
@@ -2502,6 +2545,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       soportes): la mayúscula que se soltó a media palabra. Solo esa forma
       exacta, que no puede ser otra palabra. Salió tres veces en los escritos
       de las baterías que hay guardados.
+    - 13-11-2026, quinta corrida (*lo aplicó Claude*; no es decisión nueva): a la
+      lista entraron «DISPOSICIONA» por «DISPONE» (L087; antes M094),
+      «COMPROVAN» por «COMPRUEBAN» (L003) y «CORRESPONEN» por «CORRESPONDEN»
+      (L009). Ninguna es una palabra del español ni deja duda de cuál era.
   - **P-138:** de la SO-G01 se quitan la frase «… EN FOLIO/SECCIÓN DISTINTA A LA
     REVISADA» y la sentencia «CSJ — SC-1990 DE 2024». La SO-G09, que se funda en
     esa sentencia, no se sirve. Ningún ejemplo que las traiga se sirve, venga de
@@ -6602,6 +6649,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     motor le pidió quitarla, la segunda respuesta salió con más defectos y el
     escrito quedó NO LISTO con ese motivo. Es la primera vez que el freno se
     prueba con la IA de verdad.
+  - 13-11-2026, quinta corrida (lo anotó Claude): el L099 salió LISTO y sin la
+    frase.
 
   *Mientras tanto:* NO LISTO.
   *(12-11-2026 · lo aplicó Claude · decide Yesid)*
@@ -6620,6 +6669,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     30-09, sin cambios.
   - **La pregunta:** ¿queda así, o va la del 30-09 tal cual también en la glosa
     de tarifa?
+  - 13-11-2026, quinta corrida (lo anotó Claude): los tres casos (L009, L010 y
+    L011) copiaron esa oración tal cual.
 
   *Mientras tanto:* así.
   *(13-11-2026 · lo aplicó Claude · decide Yesid)*
@@ -7810,6 +7861,13 @@ suyas. Lo de abajo está pendiente.
     y los 13 están mal. Desde el 13-11 la oración se le dicta a la IA ya lista
     (MG-01); falta ver en el PC cuántos quedan sin ella. Al L002 solo lo frena
     la respuesta «NO LISTO» a esta pregunta. Recomendación de Claude: NO LISTO.
+  - 13-11-2026, quinta corrida, ya con la oración dictada (lo anotó Claude): de
+    15 casos, 14 trajeron la fórmula. El único sin ella fue el L005, y por una
+    falla del motor: la segunda respuesta sí la traía, y el motor la botó
+    porque no nombraba la entidad (ya arreglado, MG-15). Con la oración
+    dictada esta pregunta pesa menos: lo que queda es el escrito que trae la
+    fórmula y, al lado, dice que la entidad no probó (MG-01). La recomendación
+    de Claude sigue siendo NO LISTO.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*
