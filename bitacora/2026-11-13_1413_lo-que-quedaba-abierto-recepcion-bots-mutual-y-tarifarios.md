@@ -60,10 +60,12 @@ Se probó aquí con una base armada. No muestra correos ni nombres.
 **4. Tarifarios del share (pieza 3 de MG-13).** Las muestras se pasaron por el
 lector que ya tiene el motor, el de «Tarifas contratadas». Lee los cuatro Excel
 sin errores de formato, pero:
-- deja por fuera uno de cada cuatro CUPS: 735 de 3.696 en COOSALUD y 737 en
-  PPL. Son los que el archivo trae con más de un precio. En COOSALUD, 359 porque
-  la hoja SOAT y la de INSTITUCIONALES no dicen lo mismo, 320 por tener varios
-  homólogos SOAT, cada uno con su precio, y 59 por varios códigos propios;
+- deja por fuera uno de cada cinco CUPS: 735 de 3.699 en COOSALUD y 737 de
+  3.725 en PPL. Son los que el archivo trae con más de un precio. En COOSALUD,
+  359 porque la hoja SOAT y la de INSTITUCIONALES no dicen lo mismo, 317 por
+  varios precios dentro de la hoja SOAT (a veces con el mismo homólogo: el
+  083809 sale dos veces con el SOAT 2265, por $2.935.879 y por $1.356.865) y 59
+  por varios precios dentro de INSTITUCIONALES;
 - de «RESOLUCIONES CONSOLIDADAS HUS» solo lee las hojas de 2018 a 2021. Las de
   2022 a 2025 llaman la columna del valor «VALOR RESOLUCIÓN», y se pierden 1.249
   renglones, 795 de ellos de 2025.
@@ -76,7 +78,33 @@ Para decidir, con los mismos archivos:
 - 102 CUPS salen en resoluciones de años distintos con precios distintos.
 
 Cuál precio rige es plata del hospital: va como P-211, con lo que propone
-Claude. No se cambió código.
+Claude.
+
+*Corregido el mismo 13-11.* La primera versión de esta nota y del registro decía
+«uno de cada cuatro», 320 homólogos y un ejemplo mal armado: el 010901 con dos
+precios. El conteo aparte le quitaba las letras al código, y así el «109A01»
+quedó sumado al 10901. Las cifras de arriba salen del lector del motor.
+
+**5. Lo que Yesid escogió (PN-39).** Contestó con un clic las cuatro preguntas:
+- **P-211, tarifarios: «El institucional del HUS».** El lector de tarifas carga
+  el precio de INSTITUCIONALES cuando la hoja SOAT dice otro, y lo avisa. Con
+  los archivos reales entran 358 CUPS más en COOSALUD (de 2.964 a 3.322) y 358 en
+  PPL (de 2.988 a 3.346). Siguen por fuera 377 y 379: los de varios precios en
+  una misma hoja y el único con dos precios institucionales (el 901221). Una
+  prueba vieja del 24-08 exigía la regla de antes y se pasó a la nueva.
+- **P-210, el PDF de un escrito NO LISTO: «Dejarlo así».** No se cambió nada.
+- **P-209, Salud Total: «Corto y sin esa frase».** El texto de extemporaneidad
+  pierde «CONFORME AL MARCO CONTRACTUAL VIGENTE,», «(CRITERIO INSTITUCIONAL
+  HUS)» y los plazos entre paréntesis, sin agregarle nada. Mide 445 letras con
+  9.999 días, así que ya no se corta y la petición llega entera. En el archivo
+  sale «SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO…» y no «SE EXIGE…»: es la
+  regla de tono que el motor ya aplica a todos los escritos.
+- **P-208, la clave de la IA: «Mostrar una huella».** «Diagnóstico» (la tarjeta
+  «Motor», el aviso de clave distinta a la del archivo y la prueba de
+  proveedores) y el aviso que ve el gestor cuando la clave falla muestran una
+  huella de 12 caracteres que no sale de la clave. Dos claves iguales dan la
+  misma huella. `PRIMARY_AI` («groq», «anthropic») no es una clave y se sigue
+  viendo tal cual.
 
 **Comando para el PC: todo lo que solo lee, en uno.** PowerShell, sesión normal,
 sin administrador. Junta los cuatro comandos de solo lectura del 13-11:
@@ -187,16 +215,18 @@ print("===== FIN =====")
 #### PENDIENTE
 
 - Que Yesid corra el comando único (A a D) y pegue la salida.
-- P-211: los precios repetidos y las resoluciones de 2022 a 2025 (con P-120).
-- Siguen las de antes: P-210, P-208, P-209, PN-37 y PN-38; P-201, P-203, P-204 y
-  P-207.
+- P-211.2: si rige siempre la resolución más nueva (102 CUPS con precios
+  distintos en años distintos); y qué hacer con los repetidos que quedan.
+- P-210.2 (los papeles que ya salieron con los recuadros) y P-208.2 (los
+  modelos de IA en «Informes»).
+- Confirmar PN-37 y PN-38; siguen P-201, P-203, P-204 y P-207.
+- MUTUAL: la 513550 (REPS o aceptar) y el renglón FA1305 de la 562049.
 
 #### LO QUE SIGUE
 
-- Con la respuesta de P-211: que el lector busque el precio por el código
-  facturado (homólogo o propio) y lea las hojas de 2022 a 2025. Después, la
-  pieza 3: el tarifario confirmado entra solo y la pantalla avisa en qué difiere
-  de lo cargado a mano.
+- Con la respuesta de P-211.2: que el lector lea las hojas de 2022 a 2025 de las
+  resoluciones. Después, la pieza 3: el tarifario confirmado entra solo y la
+  pantalla avisa en qué difiere de lo cargado a mano.
 - Con la salida del comando de MUTUAL: cerrar el estado de cada factura.
 
 #### CHANGELOG
@@ -206,6 +236,19 @@ print("===== FIN =====")
   encabezado) y cuentan desde ahí.
 - Prueba nueva: `tests/test_services/test_recepcion_dice_la_fila_real.py` (8; 6
   fallan con el código de antes).
-- Registro: P-211.
+- Registro: P-211 (corregida el mismo día) y PN-39; la respuesta anotada en
+  P-208, P-209, P-210 y P-211.
+- P-211: `tarifas_excel_parser._el_institucional` y `_resolver_repetidos(...,
+  hoja_de=...)`; `parsear_excel_tarifas` anota de qué hoja sale cada fila.
+- P-209: `salud_total_service.OBS_EXTEMPORANEA`, el texto corto; las entradas TA
+  y FA de `OBS_TA_POR_TIPO` son el mismo texto.
+- P-208: `motor_proceso.huella_corta` y `_para_mostrar` (en vez de `prefijo`);
+  `gobierno_ia` y `GlosaService.pref_clave` usan `huella_de_clave`;
+  `static/index.html` dice «huella de la clave».
+- Pruebas nuevas: `tests/test_services/test_tarifas_rige_el_institucional.py`
+  (5) y `tests/test_api/test_la_clave_de_la_ia_se_ve_como_huella.py` (5).
+  Ajustadas a las decisiones: `test_motor_duplicado.py`,
+  `test_salud_total_despues_de_la_prueba.py` y
+  `test_tarifas_positiva_no_se_leen_infladas.py`.
 - La batería completa: VERDE, con 28.953 pruebas y las 297 del juego dorado, en 12
   minutos y 54 segundos (la máquina tenía 4 núcleos).

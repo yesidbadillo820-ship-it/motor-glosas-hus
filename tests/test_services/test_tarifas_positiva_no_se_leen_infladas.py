@@ -335,9 +335,11 @@ class TestLosRepetidosQueSeContradicen:
         assert "94.399" in aviso and "777.379" in aviso
         assert "dictámenes falsos" in aviso or "dictamenes falsos" in aviso
 
-    def test_tambien_si_la_contradiccion_es_entre_hojas(self):
+    def test_si_la_contradiccion_es_entre_hojas_rige_el_institucional(self):
         """El mismo CUPS en la hoja SOAT y en la INSTITUCIONALES con valores
-        distintos: el contrato dice cuál rige, el archivo no."""
+        distintos. Hasta el 13-11-2026 no se cargaba ninguno («el contrato dice
+        cuál rige, el archivo no»). Ese día Yesid escogió «El institucional del
+        HUS» (P-211, PN-39): se carga el de INSTITUCIONALES y el aviso lo dice."""
         r = parsear_excel_tarifas(
             _excel(
                 {
@@ -349,8 +351,8 @@ class TestLosRepetidosQueSeContradicen:
                 }
             )
         )
-        assert r["filas"] == []
-        assert "048201" in r["errores"][0]
+        assert [(f["codigo_cups"], f["valor_pactado"]) for f in r["filas"]] == [("048201", 500000)]
+        assert "se cargó el institucional" in r["errores"][0]
 
     def test_repetido_con_el_MISMO_valor_se_carga_una_vez(self):
         """Repetir no es contradecirse."""

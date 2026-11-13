@@ -152,14 +152,24 @@ def test_cada_renglon_del_archivo_tiene_las_doce_columnas(entrar, tipo, fecha):
     assert r.headers["X-Filas"] == "3"
 
 
-def test_la_extemporaneidad_sale_completa_hasta_donde_cabe(entrar):
+def test_la_extemporaneidad_sale_completa_y_con_la_peticion(entrar):
+    """13-11-2026 (P-209, Yesid: «Corto y sin esa frase»): el texto corto cabe
+    entero, con la petición de levantar la glosa, y ya no dice «marco
+    contractual vigente» (con Salud Total no hay contrato)."""
     r = _descargar(entrar("AUDITOR"), "extemporanea", ANTES_DE_LA_GLOSA_Y_FUERA_DE_TERMINOS)
     for renglon in r.content.decode("cp1252").split("\n")[1:]:
         celdas = renglon.split("|")
         assert celdas[9] == "RE9502"
         observacion = celdas[11]
-        assert "20 DÍAS EPS FORMULAR; 15 DÍAS IPS RESPONDER; 10 DÍAS EPS DECIDIR" in observacion
         assert "HAN TRANSCURRIDO 50 DÍAS HÁBILES" in observacion
+        # La petición llega entera. «Se exige» sale como «se solicita
+        # respetuosamente» por la regla de tono que ya tiene el motor.
+        assert observacion.endswith(
+            "SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA TOTALIDAD DE LAS "
+            "GLOSAS. CARTERA@HUS.GOV.CO."
+        )
+        for quitado in ("MARCO CONTRACTUAL", "CRITERIO INSTITUCIONAL", "20 DÍAS EPS FORMULAR"):
+            assert quitado not in observacion
         assert len(observacion) <= servicio.OBS_MAX_CARACTERES
 
 
@@ -257,10 +267,19 @@ def test_una_fecha_mal_escrita_cuenta_como_sin_fecha(entrar):
 # ─── El recorte a 500 letras, avisado ──────────────────────────────────────
 
 
-def test_la_vista_previa_dice_a_cuantas_se_les_recorto_el_final(entrar):
-    """El texto de extemporaneidad mide más de 500 letras: se recorta, y la
-    pantalla no avisaba. Cómo acortarlo lo decide Yesid (P-209)."""
-    assert len(servicio.OBS_EXTEMPORANEA) > servicio.OBS_MAX_CARACTERES
+def test_la_extemporaneidad_ya_no_se_recorta(entrar):
+    """13-11-2026 (P-209): el texto corto cabe aun con 9.999 días."""
+    largo = servicio.OBS_EXTEMPORANEA.replace("{DIAS}", "9999")
+    assert len(largo) <= servicio.OBS_MAX_CARACTERES
+    d = _vista_previa(entrar("AUDITOR"), fecha=ANTES_DE_LA_GLOSA_Y_FUERA_DE_TERMINOS)
+    assert d["observaciones_recortadas"] == 0
+    for g in d["glosas"]:
+        assert "EL LEVANTAMIENTO DE LA TOTALIDAD DE LAS GLOSAS" in g["Observacion_IPS"]
+
+
+def test_si_un_texto_no_cabe_la_vista_previa_dice_a_cuantas_se_les_recorto(entrar, monkeypatch):
+    """El aviso sigue vivo para cualquier texto que no quepa."""
+    monkeypatch.setattr(servicio, "OBS_EXTEMPORANEA", "TEXTO LARGO. " * 50 + "{DIAS}")
     d = _vista_previa(entrar("AUDITOR"), fecha=ANTES_DE_LA_GLOSA_Y_FUERA_DE_TERMINOS)
     assert d["observaciones_recortadas"] == 3
     for g in d["glosas"]:
