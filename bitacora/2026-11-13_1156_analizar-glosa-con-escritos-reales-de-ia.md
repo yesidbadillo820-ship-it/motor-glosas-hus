@@ -63,9 +63,13 @@ mismas piezas del motor. Esta prueba miró qué hace la pantalla con el escrito.
   recuperada. En el mismo navegador sale una vez.
 - Los 16 casos no traen fecha de recepción. La pantalla dice «Términos: fechas no
   ingresadas» y deja analizar (P-207).
-- «📜 Versiones» abre el historial del escrito en otra ventana del navegador. La prueba
-  no miró esa ventana. Si no hay ninguna versión, el aviso dice «Primero analiza una
-  glosa», de «tú».
+- «📜 Versiones» abre el historial del escrito en otra ventana del navegador: cada vez
+  que se vuelve a analizar la misma glosa queda una versión, con su hora. Si no hay
+  ninguna, el aviso dice «Primero analiza una glosa», de «tú».
+- Los accesos de abajo, como gestor: «Mis glosas» lleva a su pantalla; «En espera de
+  EPS» abre el libro de radicación (en la copia, vacío), con «Actualizar» y «Cerrar»;
+  «Borradores del piloto automático» abre su panel. «Importar Excel masivo» no le sale
+  al gestor: es de coordinación y administración.
 
 **Cómo se comprobó.**
 - **25 pruebas nuevas.** 18 del limpiador y de las cuatro salidas (PDF, Excel, Formato
@@ -123,8 +127,11 @@ c.close()
 
 #### LO QUE SIGUE
 
-- Seguir con «Analizar glosa»: los accesos de abajo (Mis glosas, Borradores del piloto
-  automático, En espera de EPS, Importar Excel masivo) y la ventana de «📜 Versiones».
+- Con la decisión de Yesid sobre P-210, aplicarla (bloquear o marcar el PDF de un
+  escrito NO LISTO, o dejarlo como quedó).
+- Lo que escribe la IA lo sigue el otro chat con la batería «al límite». Cuando Yesid
+  corra la sexta corrida en el PC, sus escritos se pueden pasar otra vez por esta
+  prueba, con la IA de mentira, para ver la pantalla con lo nuevo.
 
 #### CHANGELOG
 
