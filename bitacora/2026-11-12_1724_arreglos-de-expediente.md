@@ -119,7 +119,8 @@ sobre la copia (3.417 y 186 en los dos; cada expediente, menos de 0,1 s).
 
 - **P-203:** si el gestor ve el expediente recortado (como quedó), completo o ninguno.
 - **P-201** («Papelera») sigue abierta.
-- **Correr el comando de arriba en el PC**, después de fusionar, y pegar la salida.
+- El comando de arriba ya se corrió en el PC el 13-11. Lo que mostró está en
+  `2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`.
 
 #### LO QUE SIGUE
 

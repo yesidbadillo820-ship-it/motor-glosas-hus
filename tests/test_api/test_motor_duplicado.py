@@ -165,7 +165,7 @@ class TestDosMotoresNoEsLoMismoQueUnSobrante:
         est = mp.estado_motor()
         assert est["estado"] == "error"
         assert "mismo puerto" in est["mensaje"]
-        assert "Cerrá el sobrante" in est["mensaje"]
+        assert "Cierre el sobrante" in est["mensaje"]
 
     def test_puertos_distintos_no_es_error_y_no_manda_a_cerrar_nada(self, monkeypatch):
         _procesos(monkeypatch, [_Proc(100, 1, UVICORN_TUNEL), _Proc(200, 1, UVICORN)])
@@ -179,7 +179,7 @@ class TestDosMotoresNoEsLoMismoQueUnSobrante:
         est = mp.estado_motor()
         assert "8080" in est["mensaje"]
         assert "internet" in est["mensaje"]
-        assert "NO lo cierres" in est["mensaje"]
+        assert "NO lo cierre " in est["mensaje"]
 
     def test_el_puerto_de_cada_uno_viaja_en_el_aviso(self, monkeypatch):
         _procesos(monkeypatch, [_Proc(100, 1, UVICORN_TUNEL), _Proc(200, 1, UVICORN)])

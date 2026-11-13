@@ -106,6 +106,9 @@
     var c = caja();
     if (!c) return;
     c.classList.remove('oculto');
+    // Con una pantalla de siempre a la vista, el bombillo de arriba se esconde:
+    // adentro va el suyo (13-11-2026, PN-37).
+    document.body.classList.add('v2-con-marco');
     actual = { marco: marco, id: id };
     var e = estado[marco];
     if (!e || !e.el) {
@@ -124,6 +127,7 @@
   function esconder() {
     var c = caja();
     if (c) c.classList.add('oculto');
+    document.body.classList.remove('v2-con-marco');
     actual = null;
   }
 
@@ -203,12 +207,16 @@
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   // Las pantallas: una por cada una de la página de siempre, y la recepción.
-  function sinPermiso(cont, titulo) {
+  function sinPermiso(cont, titulo, id) {
     cont.classList.remove('oculto');
     esconder();
-    cont.innerHTML =
-      V2.cabeza(titulo, '') +
-      V2.vacio('Esta pantalla no está en su menú', 'Pídale a coordinación el permiso si la necesita.');
+    // 13-11-2026 (PN-37): decía siempre «Pídale a coordinación el permiso»,
+    // también a coordinación y en las pantallas que son solo de administración.
+    var h = id && typeof id === 'object' ? id : V2.pantallaDelMenu && id ? V2.pantallaDelMenu(id) : null;
+    var deQuien = h && h.quien === 'admin' ? 'Es solo de administración.'
+      : h && h.quien === 'coord' ? 'Es de coordinación y administración.'
+      : 'Si la necesita, pídasela a coordinación.';
+    cont.innerHTML = V2.cabeza(titulo, '') + V2.vacio('Esta pantalla no está en su menú', deQuien);
   }
   function puedeVer(id) {
     // 12-11-2026 (PN-36): las tres que coordinación abre desde «Expediente»
@@ -225,7 +233,7 @@
       titulo: DE_SIEMPRE[id],
       enMarco: true,
       mostrar: function (cont, params) {
-        if (!puedeVer(id)) return sinPermiso(cont, DE_SIEMPRE[id]);
+        if (!puedeVer(id)) return sinPermiso(cont, DE_SIEMPRE[id], id);
         mostrar('clasica', id, params);
       },
     });
@@ -234,7 +242,7 @@
     titulo: 'Importar recepción',
     enMarco: true,
     mostrar: function (cont) {
-      if (!puedeVer('importar-recepcion')) return sinPermiso(cont, 'Importar recepción');
+      if (!puedeVer('importar-recepcion')) return sinPermiso(cont, 'Importar recepción', { quien: 'coord' });
       mostrar('recepcion', 'importar-recepcion');
     },
   });

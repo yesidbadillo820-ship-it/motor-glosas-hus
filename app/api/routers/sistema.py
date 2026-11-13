@@ -19,7 +19,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_coordinador_o_admin, get_usuario_actual
+from app.api.deps import get_admin, get_coordinador_o_admin, get_usuario_actual
 from app.core.tz import ahora_utc
 from app.database import get_db
 from app.models.db import (
@@ -437,16 +437,21 @@ def metricas_ia_por_usuario(
 def metricas_ia_billing_forense(
     dias: int = 30,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+    # 13-11-2026 (PN-37): solo administración, como la pantalla que lo muestra
+    # («Diagnóstico» → «Gasto de la IA»). Le contestaba también a coordinación,
+    # con los modelos y el correo de quien gastó: el proveedor y el modelo de IA
+    # solo los ve el administrador (regla del 06-10).
+    current_user: UsuarioRecord = Depends(get_admin),
 ):
-    """Breakdown forense del costo IA: identifica QUE feature/endpoint
-    consume mas $$$ con detalle de las top 20 calls mas caras y un
-    resumen agregado por modelo y por user.
-
-    Util cuando el balance de Anthropic se vacia inesperadamente y
-    queres saber donde se fue la plata.
+    """El gasto de la IA al detalle: por modelo, por proveedor, por persona y
+    las 20 llamadas más caras. Sirve cuando el saldo de Anthropic baja más de
+    lo esperado y hay que saber qué lo gastó.
     """
     from datetime import timedelta
+
+    from sqlalchemy import func
+
+    from app.core.tz import a_utc
 
     desde = ahora_utc() - timedelta(days=max(1, int(dias)))
     todas = db.query(AICallRecord).filter(AICallRecord.creado_en >= desde).all()
@@ -483,7 +488,8 @@ def metricas_ia_billing_forense(
         todas_costos.append(
             {
                 "id": c.id,
-                "creado_en": c.creado_en.isoformat() if c.creado_en else None,
+                # Con su zona: sin ella el navegador la corre 5 horas.
+                "creado_en": a_utc(c.creado_en).isoformat() if c.creado_en else None,
                 "modelo": c.modelo,
                 "user": c.user_email,
                 "glosa_id": c.glosa_id,
@@ -497,6 +503,22 @@ def metricas_ia_billing_forense(
         )
     todas_costos.sort(key=lambda x: -x["cost_usd"])
     top_calls = todas_costos[:20]
+    # «Quién», por su nombre (la pantalla mostraba un pedazo del correo). Lo que
+    # el motor hizo solo, sin nadie, se dice así.
+    correos = {str(c["user"]).lower() for c in top_calls if c["user"]}
+    nombres = (
+        {
+            str(correo).lower(): (nombre or "").strip()
+            for correo, nombre in db.query(UsuarioRecord.email, UsuarioRecord.nombre).filter(
+                func.lower(UsuarioRecord.email).in_(correos)
+            )
+        }
+        if correos
+        else {}
+    )
+    for c in top_calls:
+        correo = str(c["user"] or "").lower()
+        c["quien"] = (nombres.get(correo) or correo.split("@")[0]) if correo else "el motor, solo"
 
     # Cost total
     total_cost = sum((c.cost_usd or 0) for c in todas)
@@ -529,7 +551,11 @@ def metricas_ia_billing_forense(
         ][:15],
         "top_calls_caras": top_calls,
         "anthropic_console_url": "https://console.anthropic.com/settings/usage",
-        "tip": "Si el costo total excede tu balance esperado, revisa top_calls_caras para identificar features problematicas. PDFs nativos en Auditor Forense son los mas caros: 30-100K tokens por PDF.",
+        "tip": (
+            "Si el total es más de lo esperado, mire «Las 10 llamadas más caras»: ahí se "
+            "ve qué lo gastó. Lo más caro es leer un PDF completo: de 30.000 a 100.000 "
+            "tokens por PDF."
+        ),
     }
 
 

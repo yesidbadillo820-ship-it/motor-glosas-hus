@@ -286,6 +286,8 @@ class TestElLibroSeConsulta:
         evaluar(cliente, FACTURA_ROTA)
         usuario = UsuarioRecord(id=1, email="auditor@hus.gov.co", rol="AUDITOR", activo=1)
         app.dependency_overrides[deps.get_auditor_o_superior] = lambda: usuario
+        # 13-11-2026 (PN-37): leer el tablero lo puede cualquier sesión.
+        app.dependency_overrides[deps.get_usuario_actual] = lambda: usuario
 
         filas = cliente.get("/pre-auditoria/eventos").json()
         assert len(filas) == 1 and filas[0]["estado"] == "BLOQUEO"

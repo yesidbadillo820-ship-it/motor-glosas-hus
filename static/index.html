@@ -109,6 +109,10 @@ body.dark{
   --c-verde:#4ade80;
   --c-amber:#E65100;
   --bg:#0A1929; --bg-card:#0F2438; --bg-subtle:#132B45;
+  /* 13-11-2026 (PN-37): `--grad-card` no tenía valor para el oscuro, así que
+     las tarjetas (.form-card y las demás que lo usan) quedaban blancas con la
+     letra clara: en «Diagnóstico», «Configuración» y «Salud Total» no se leía. */
+  --grad-card:linear-gradient(180deg,#0F2438 0%,#132B45 100%);
   --border:#1F3A5F; --border2:#2D4F73;
   --text:#E3F2FD; --text2:#B0BEC5; --text3:#90A4AE; --text4:#607D8B;
   --sh:0 1px 2px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.4);
@@ -4664,19 +4668,20 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <div class="dash-area">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem">
           <div>
-            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Pre-Auditoría Concurrente</div>
-            <div style="font-size:.78rem;color:var(--text3)">Lo que el sistema del hospital nos consulta <b>antes</b> de timbrar cada factura. Cada peso corregido acá es un peso que no entra a cartera.</div>
+            <!-- 13-11-2026 (PN-37): el nombre del menú (decía «Pre-Auditoría Concurrente»). -->
+            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Pre-auditoría antes de facturar</div>
+            <div style="font-size:.78rem;color:var(--text3)">Lo que el sistema del hospital le consulta al motor <b>antes</b> de expedir cada factura, y lo que el motor le contestó. Cada peso corregido aquí es un peso que no llega a ser glosa.</div>
           </div>
           <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
             <select id="preaud-estado" onchange="preAudCargar()" style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem">
-              <option value="">Todos los dictámenes</option>
-              <option value="BLOQUEO">Solo bloqueos</option>
-              <option value="ADVERTENCIA">Solo advertencias</option>
-              <option value="APROBADO">Solo aprobados</option>
+              <option value="">Todos los resultados</option>
+              <option value="BLOQUEO">Solo las bloqueadas</option>
+              <option value="ADVERTENCIA">Solo con advertencia</option>
+              <option value="APROBADO">Solo las aprobadas</option>
             </select>
-            <input id="preaud-factura" placeholder="Buscar factura" onkeydown="if(event.key==='Enter')preAudCargar()"
-                   style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem;width:150px">
-            <button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.8rem">⟳ Actualizar</button>
+            <input id="preaud-factura" placeholder="Factura o parte del número" aria-label="Buscar por factura" onkeydown="if(event.key==='Enter')preAudCargar()"
+                   style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem;width:190px">
+            <button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.8rem" title="Busca con lo escrito y vuelve a leer las cifras">⟳ Buscar y actualizar</button>
           </div>
         </div>
 
@@ -6540,52 +6545,60 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <div class="st-area">
         <div class="st-upload-col">
           <div class="form-card">
-            <h3>Procesar Glosas <span>Salud Total EPS</span></h3>
+            <!-- 13-11-2026 (PN-37): en claro, con la fecha a la vista desde que se abre
+                 y con el aviso de lo que cuesta la IA antes de lanzarla. -->
+            <h3>Responder glosas <span>Salud Total EPS</span></h3>
             <p style="font-size:.8rem;color:var(--text3);margin-bottom:1rem;line-height:1.5">
-              Suba el TXT de la notificación (Detalle) para generar la respuesta.
-              <b>Extemporánea</b>: si pone la fecha de recepción y está fuera de
-              los 20 días, alega extemporaneidad (RE9502); si no, sale la
-              <b>respuesta de fondo</b> que radica el HUS con Salud Total (sin
-              contrato): tarifas → RE9602, soportes → RE9901.
-              <b>Analizar con IA</b> arma cada respuesta con el motor completo.
+              Suba el TXT de la notificación (el «Detalle») y el motor arma el archivo de
+              respuesta para cargar en el portal de Salud Total. Hay tres formas:
             </p>
+            <ul style="font-size:.78rem;color:var(--text3);margin:0 0 1rem 1.1rem;line-height:1.55;padding:0">
+              <li><b>Extemporánea:</b> con la fecha en que Salud Total recibió la factura, el
+                motor cuenta los días hábiles hasta la glosa. Si pasan de 20, alega
+                extemporaneidad (RE9502). Si no, o si falta la fecha, responde de fondo:
+                tarifas con RE9602 y soportes con RE9901.</li>
+              <li><b>Ratificada:</b> responde a una glosa que la entidad ratificó (RE9602).</li>
+              <li><b>Analizar con IA:</b> la IA escribe cada respuesta. Tarda varios minutos y
+                gasta cupo de la IA: el motor pregunta antes.</li>
+            </ul>
             <div class="field">
-              <label for="st-tipo-respuesta">Tipo de Respuesta</label>
+              <label for="st-tipo-respuesta">Cómo se responde</label>
               <select id="st-tipo-respuesta" onchange="cambiarTipoRespuestaST()">
-                <option value="extemporanea">Extemporánea (Auto - fuera de términos)</option>
-                <option value="ratificada">Ratificada (Responder a glosa ratificada)</option>
-                <option value="ia">Analizar con IA (Análisis completo)</option>
+                <option value="extemporanea">Extemporánea, o de fondo si está en términos</option>
+                <option value="ratificada">Ratificada</option>
+                <option value="ia">Analizar con IA</option>
               </select>
             </div>
             <div class="field" id="st-field-archivo">
-              <label for="st-file">Archivo TXT</label>
+              <label for="st-file">Archivo TXT de la notificación</label>
               <input type="file" id="st-file" accept=".txt" style="padding:.4rem .6rem;font-size:.75rem"/>
             </div>
-            <div class="field" id="st-field-fecha" style="display:none">
-              <label for="st-fecha-recepcion">Fecha de Recepción de Factura</label>
+            <div class="field" id="st-field-fecha">
+              <label for="st-fecha-recepcion">Fecha en que Salud Total recibió la factura</label>
               <input type="date" id="st-fecha-recepcion"/>
-              <p style="font-size:.7rem;color:var(--text3);margin-top:.3rem">Fecha en que la EPS recepcionó la factura (para calcular días hábiles)</p>
+              <p style="font-size:.7rem;color:var(--text3);margin-top:.3rem">Desde ese día se cuentan los días hábiles hasta la glosa. Sin esta fecha no se alega extemporaneidad.</p>
             </div>
             <div class="btn-row">
-              <button class="btn btn-ghost" onclick="previewSaludTotal()">Vista Previa</button>
-              <button class="btn btn-primary" onclick="procesarSaludTotal()">Descargar Respuesta</button>
+              <button class="btn btn-ghost" onclick="previewSaludTotal()">Vista previa</button>
+              <button class="btn btn-primary" onclick="procesarSaludTotal()">Descargar respuesta</button>
             </div>
+            <div id="st-aviso" role="status" style="display:none;margin-top:.8rem;font-size:.78rem;line-height:1.5;padding:.55rem .75rem;border-radius:8px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text)"></div>
           </div>
         </div>
         <div class="st-result-col">
           <div class="st-stats">
-            <div class="stat-mini"><div class="stat-mini-num" id="st-total">—</div><div class="stat-mini-lbl">Registros</div></div>
-            <div class="stat-mini"><div class="stat-mini-num c-red" id="st-glosado">—</div><div class="stat-mini-lbl">Total Glosado</div></div>
+            <div class="stat-mini"><div class="stat-mini-num" id="st-total">—</div><div class="stat-mini-lbl">Renglones</div></div>
+            <div class="stat-mini"><div class="stat-mini-num c-red" id="st-glosado">—</div><div class="stat-mini-lbl">Total glosado</div></div>
             <div class="stat-mini"><div class="stat-mini-num c-green" id="st-aceptado">—</div><div class="stat-mini-lbl">Aceptado</div></div>
-            <div class="stat-mini"><div class="stat-mini-num c-amber" id="st-rechazado">—</div><div class="stat-mini-lbl">Rechazado</div></div>
+            <div class="stat-mini"><div class="stat-mini-num c-amber" id="st-rechazado">—</div><div class="stat-mini-lbl">No aceptado</div></div>
           </div>
           <div class="tbl-wrap" style="max-height:400px;overflow:auto">
             <table>
               <thead><tr>
-                <th>NumeroRad</th><th>NUMREG</th><th>Servicio</th>
-                <th>Valor Glosa</th><th>Cod. Respuesta</th><th>Concepto</th>
+                <th>Radicado</th><th>N.º de registro</th><th>Servicio</th>
+                <th>Valor glosado</th><th>Código de respuesta</th><th>Observación</th>
               </tr></thead>
-              <tbody id="st-body"></tbody>
+              <tbody id="st-body"><tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">Suba el archivo y oprima «Vista previa» para ver aquí las respuestas antes de descargarlas.</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -6657,12 +6670,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="page-head">
           <div>
             <h2 class="page-title">🩺 Diagnóstico del sistema</h2>
-            <p class="page-sub">Health en vivo de todos los componentes. Útil para resolver "por qué no carga X".</p>
+            <p class="page-sub">Cómo está cada pieza del motor, en vivo. Sirve para saber por qué algo no carga.</p>
           </div>
           <div class="page-actions toolbar-inline">
             <button class="btn-sm" onclick="cargarDiagnostico()">Actualizar</button>
-            <button class="btn-sm" onclick="diagReindexarSoportes()" style="background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">Reindexar soportes</button>
-            <button class="btn-sm" onclick="cargarBillingForense()" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;">Billing forense IA</button>
+            <button class="btn-sm" onclick="diagReindexarSoportes()" style="background:#dbeafe;color:#1e40af;border-color:#bfdbfe;" title="Vuelve a armar el índice de los soportes. Pregunta antes: puede tardar varios minutos">Reindexar soportes</button>
+            <button class="btn-sm" onclick="cargarBillingForense()" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;" title="Cuánto gastó la IA en los últimos 30 días, por modelo, y las llamadas más caras">Gasto de la IA</button>
             <button class="btn-sm" onclick="cargarIAStatus()" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0;">Estado de IAs</button>
             <button class="btn-sm" onclick="cargarLentitud()" style="background:#fff7ed;color:#9a3412;border-color:#fed7aa;">⏱️ ¿Qué está lento?</button>
             <button class="btn-sm" onclick="cargarUsoPantallas()" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;" title="Cuántas veces abre cada rol cada pantalla de la página principal (se guarda; sin el nombre de nadie)">📊 ¿Qué pantallas se usan?</button>
@@ -8310,6 +8323,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
   }
 
   /* ── 3. CARD-DOC "Documento Institucional" ───────────────────────── */
+  /* 13-11-2026 (PN-37): en oscuro, las tarjetas de «Contratos y tarifas»
+     quedaban blancas con la letra clara. La del escrito (el «papel») no se toca. */
+  body.dark #p-contratos .card-doc{background:var(--bg-card)}
+  /* Lo mismo en «Importación masiva»: la caja de soltar el archivo era clara fija. */
+  body.dark #im-drop-zone{background:var(--bg-subtle) !important;border-color:var(--border2) !important}
   .card-doc{
     position:relative;
     background:var(--sinac-white);
@@ -8735,16 +8753,19 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
       <div>
         <label for="fb-desc" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Descripción *</label>
-        <textarea id="fb-desc" rows="5" placeholder="Cuéntenos los pasos para reproducirlo, qué esperaba y qué pasó realmente"
+        <textarea id="fb-desc" rows="5" maxlength="5000" placeholder="Cuéntenos qué estaba haciendo, qué esperaba y qué pasó"
           style="width:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;background:var(--bg-card);color:var(--text);margin-top:.25rem;font-family:inherit;resize:vertical"></textarea>
       </div>
 
       <div style="font-size:.7rem;color:var(--text3);font-style:italic">
-        Se enviará junto con la página actual y su sesión para ayudar a diagnosticar.
+        Se guarda con su nombre y la pantalla en la que está.
       </div>
+      <!-- 13-11-2026 (PN-37): quien reportaba no volvía a saber nada de su reporte. -->
+      <div id="fb-mios" style="display:none;max-height:38vh;overflow-y:auto;border-top:1px solid var(--border);padding-top:.6rem"></div>
     </div>
 
-    <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.2rem">
+    <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.2rem;flex-wrap:wrap">
+      <button type="button" onclick="verMisReportes()" class="btn btn-ghost" id="fb-ver-mios" style="margin-right:auto">Mis reportes</button>
       <button onclick="cerrarModalSugerencia()" class="btn btn-ghost">Cancelar</button>
       <button onclick="enviarSugerencia()" class="btn btn-primary" id="fb-enviar">Enviar</button>
     </div>
@@ -10706,6 +10727,10 @@ function tab(btn,id){
   // enlaces y atajos viejos a «tarifas» llevan a ella.
   var aTarifas = (id === 'tarifas');
   if(aTarifas) id = 'contratos';
+  // 13-11-2026 (PN-37): «Sugerencias» es ahora el Buzón con lo que reportó el
+  // equipo, en la página nueva. La pantalla de aquí dejaba cerrar un reporte sin
+  // nota (y con «Cancelar»), y mezclaba los avisos de los bots.
+  if(id === 'admin-sugerencias' && window.EMBEBIDA && EMBEBIDA.activa){ EMBEBIDA.ir('/#admin-sugerencias'); return; }
   // 12-11-2026 (PN-36): el «Volver al expediente» es de la pantalla a la que
   // se fue desde allá; al pasar a otra, se quita.
   if(window.EXP && EXP.volverEn && EXP.volverEn !== id && typeof expQuitarVolver === 'function') expQuitarVolver();
@@ -17436,6 +17461,8 @@ function abrirModalSugerencia(){
   var desc = document.getElementById('fb-desc');
   if(titulo) titulo.value = '';
   if(desc) desc.value = '';
+  var mios = document.getElementById('fb-mios');
+  if(mios){ mios.style.display = 'none'; mios.innerHTML = ''; }
   // Estilo inicial del radio BUG
   setTimeout(function(){
     var first = document.querySelector('.fb-tipo-opt');
@@ -17455,33 +17482,68 @@ async function enviarSugerencia(){
   var tipo = tipoEl ? tipoEl.value : 'OTRO';
 
   if(titulo.length < 4){
-    if(typeof toast === 'function') toast('Título corto', 'Mínimo 4 caracteres', 'warning');
+    if(typeof toast === 'function') toast('Falta el título', 'Escriba al menos 4 letras', 'warning');
     return;
   }
   if(desc.length < 10){
-    if(typeof toast === 'function') toast('Descripción corta', 'Mínimo 10 caracteres', 'warning');
+    if(typeof toast === 'function') toast('Cuente qué pasó', 'Escriba al menos 10 letras', 'warning');
     return;
   }
   if(btn){ btn.disabled = true; btn.textContent = 'Enviando…'; }
   try{
-    var pagina = window.location.pathname + window.location.hash;
+    var pagina = (window.location.pathname + window.location.hash).slice(0, 120);
+    // La glosa que tenía abierta, si la había: así quien lo atiende llega a ella.
+    var glosa = (typeof CURRENT_GLOSA_ID !== 'undefined' && CURRENT_GLOSA_ID) ? Number(CURRENT_GLOSA_ID) : null;
     var r = await fetch('/sugerencias', {
       method: 'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
-      body: JSON.stringify({tipo:tipo, titulo:titulo, descripcion:desc, pagina:pagina}),
+      body: JSON.stringify({tipo:tipo, titulo:titulo, descripcion:desc, pagina:pagina, glosa_id:glosa}),
     });
     if(r.ok){
-      if(typeof toast === 'function') toast('¡Gracias!', 'Su reporte llegó al equipo', 'success');
+      if(typeof toast === 'function') toast('Reporte enviado', 'Lo puede seguir con el bombillo, en «Mis reportes».', 'success');
       cerrarModalSugerencia();
     } else {
-      var err = await r.text();
-      if(typeof toast === 'function') toast('Error', err.slice(0, 80), 'error');
+      if(typeof toast === 'function') toast('No se envió', await _expPorQueNo(r, 'No se pudo enviar el reporte'), 'error');
     }
   }catch(e){
-    if(typeof toast === 'function') toast('Error', 'No se pudo enviar: ' + e.message, 'error');
+    if(typeof toast === 'function') toast('No se envió', 'No hay conexión con el motor: ' + e.message, 'error');
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = 'Enviar'; }
   }
+}
+// «Mis reportes» (13-11-2026, PN-37): lo que reportó quien tiene la sesión, y lo que
+// le contestaron. El motor lo manda en claro y sin correos (`GET /sugerencias/yo`).
+async function verMisReportes(){
+  var caja = document.getElementById('fb-mios');
+  if(!caja) return;
+  if(caja.style.display !== 'none'){ caja.style.display = 'none'; return; }
+  caja.style.display = 'block';
+  caja.innerHTML = '<div class="malla-vacio">Leyendo sus reportes…</div>';
+  try{
+    var r = await fetch('/sugerencias/yo', {headers: authH()});
+    if(!r.ok){ caja.innerHTML = '<div class="malla-vacio">' + escHtml(await _expPorQueNo(r, 'No se pudieron leer sus reportes')) + '</div>'; return; }
+    var d = await r.json();
+    caja.innerHTML = misReportesHtml(d);
+  }catch(e){ caja.innerHTML = '<div class="malla-vacio">No hay conexión con el motor: ' + escHtml(e.message) + '</div>'; }
+}
+function misReportesHtml(d){
+  var items = (d && d.items) || [];
+  if(!items.length) return '<div class="malla-vacio">Todavía no ha reportado nada. Lo que reporte queda aquí, con lo que le contesten.</div>';
+  var html = (d.total > items.length) ? '<div style="font-size:.74rem;color:var(--text3);margin-bottom:.4rem">Tiene ' + d.total + ' reportes. Aquí van los ' + items.length + ' más recientes.</div>' : '';
+  items.forEach(function(i){
+    var pasos = (i.seguimiento || []).map(function(s){
+      return '<li>' + (s.cuando ? '<span style="color:var(--text3)">' + escHtml(s.cuando) + '</span> · ' : '')
+        + (s.que_paso ? '<b>' + escHtml(s.que_paso) + '</b>' + (s.quien ? ' por ' + escHtml(s.quien) : '') : '')
+        + (s.nota ? (s.que_paso ? ': ' : '') + escHtml(s.nota) : '') + '</li>';
+    }).join('');
+    html += '<div style="border:1px solid var(--border);border-radius:8px;padding:.5rem .7rem;margin-bottom:.45rem">'
+      + '<div style="font-size:.72rem;color:var(--text3)"><b style="color:var(--text)">' + escHtml(i.estado_en_claro || i.estado) + '</b> · ' + (i.creado_en ? fmtFecha(i.creado_en) : '—') + '</div>'
+      + '<div style="font-weight:600;font-size:.86rem;overflow-wrap:anywhere">' + escHtml(i.titulo || '(sin título)') + '</div>'
+      + (pasos ? '<ul style="margin:.3rem 0 0;padding-left:1.1em;font-size:.78rem;overflow-wrap:anywhere">' + pasos + '</ul>'
+               : '<div style="font-size:.76rem;color:var(--text3)">Todavía no le han contestado.</div>')
+      + '</div>';
+  });
+  return html;
 }
 // Mostrar el FAB solo cuando hay sesión iniciada
 window.addEventListener('hus:auth', function(){
@@ -19119,7 +19181,9 @@ function mostrarConfettiBurst(){
 }
 
 // PDF radicable: documento formal de la respuesta para subir al portal de la EPS.
-async function descargarPdfRespuesta(id){
+// 13-11-2026: `opciones.noListo` cuando el escrito está «NO LISTO PARA RADICAR»
+// (lo manda imprimirDictamen): el aviso no dice «radicable».
+async function descargarPdfRespuesta(id, opciones){
   try{
     var r = await fetch('/glosas/' + id + '/dictamen.pdf', {headers: authH()});
     if(!r.ok){
@@ -19135,7 +19199,12 @@ async function descargarPdfRespuesta(id){
     a.download = (m && m[1]) || ('respuesta_glosa_' + id + '.pdf');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
-    toast('PDF listo', 'Respuesta radicable descargada', 'success');
+    if(opciones && opciones.noListo){
+      toast('PDF descargado', 'Es para revisarlo: el escrito está NO LISTO PARA RADICAR. '
+        + 'Arréglelo antes de radicar.', 'warning');
+    } else {
+      toast('PDF listo', 'Respuesta radicable descargada', 'success');
+    }
   }catch(e){ toast('Error', 'Conexión: ' + e.message, 'error'); }
 }
 
@@ -24121,14 +24190,16 @@ async function probarCorreo(btn){
       h += '<div style="font-size:.82rem;margin-top:.5rem;opacity:.85">Buzón: <b>'+escHtml(d.destinatario)+'</b></div>';
     }
     if(d && d.config){
-      h += '<div style="font-size:.78rem;margin-top:.5rem;font-family:monospace;opacity:.8">'
-         + Object.keys(d.config).map(function(k){ return escHtml(k)+' = '+escHtml(String(d.config[k])); }).join('<br>')
+      // Con su nombre (decía «smtp_host = …»). 13-11-2026.
+      var NOMBRES_DEL_CORREO = {smtp_host:'Servidor de correo', smtp_port:'Puerto', smtp_user:'Cuenta que envía', smtp_password:'Clave'};
+      h += '<div style="font-size:.78rem;margin-top:.5rem;opacity:.85">'
+         + Object.keys(d.config).map(function(k){ return escHtml(NOMBRES_DEL_CORREO[k] || k)+': <b>'+escHtml(String(d.config[k]))+'</b>'; }).join(' · ')
          + '</div>';
     }
     h += '</div>';
     caja.innerHTML = h;
   }catch(e){
-    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No se pudo consultar: '+escHtml(String(e))+'</div>';
+    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = '📧 Probar correo'; }
   }
@@ -24148,15 +24219,15 @@ async function verCorreosRecientes(btn){
   if(btn){ btn.disabled = true; btn.textContent = 'Consultando…'; }
   try{
     var r = await fetch('/admin/correos-recientes?limite=100', {headers: authH()});
-    var d = await r.json();
     if(!caja) return;
+    if(!r.ok){ caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">' + escHtml(await _expPorQueNo(r, 'No se pudieron leer los correos')) + '</div>'; return; }
+    var d = await r.json();
     if(!d || !d.envios || !d.envios.length){
-      caja.innerHTML = '<div style="background:#f8fafc;border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
-        + 'Todavía no hay ningún envío registrado. Los correos que salieron ANTES de hoy no aparecen: '
-        + 'el registro empezó con este cambio.</div>';
+      caja.innerHTML = '<div style="background:var(--bg-subtle);color:var(--text);border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
+        + 'Todavía no hay ningún envío anotado. El motor los anota desde el 20-08-2026.</div>';
       return;
     }
-    var h = '<div style="background:#f8fafc;border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
+    var h = '<div style="background:var(--bg-subtle);color:var(--text);border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
       + '<div style="font-weight:800;margin-bottom:.5rem">📬 Últimos '+d.total+' envíos · '
       + '<span style="color:#15803d">'+d.aceptados+' aceptados</span> · '
       + '<span style="color:#b91c1c">'+d.fallidos+' fallidos</span></div>';
@@ -24176,6 +24247,7 @@ async function verCorreosRecientes(btn){
       h += '<div style="font-weight:700;color:#b91c1c;margin:.6rem 0 .3rem">Los que fallaron al salir</div>';
       fallidos.slice(0,15).forEach(function(e){
         h += '<div style="font-size:.8rem;margin-bottom:.25rem">'
+           + (e.cuando ? '<span style="color:var(--text3)">'+escHtml(fmtFecha(e.cuando))+'</span> · ' : '')
            + '<b>'+escHtml(e.destinatario)+'</b> — '+escHtml(e.error||'sin detalle')+'</div>';
       });
     }
@@ -24185,7 +24257,7 @@ async function verCorreosRecientes(btn){
     h += '</div>';
     caja.innerHTML = h;
   }catch(e){
-    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No se pudo consultar: '+escHtml(String(e))+'</div>';
+    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = '📬 Correos enviados'; }
   }
@@ -24204,13 +24276,13 @@ async function cargarLentitud(){
     if(!r.ok){
       caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem;background:#fef2f2;'
         + 'border:1px solid #fecaca;border-radius:8px;padding:.7rem .9rem">'
-        + 'No se pudo leer (código ' + r.status + ').</div>';
+        + escHtml(await _expPorQueNo(r, 'No se pudo leer cuánto tarda el motor')) + '</div>';
       return;
     }
     var d = await r.json();
     renderLentitud(d);
   }catch(e){
-    caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem">Error: ' + escHtml(e.message) + '</div>';
+    caja.innerHTML = '<div style="color:#dc2626;font-size:.82rem">No hay conexión con el motor: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -24220,8 +24292,8 @@ async function reiniciarLentitud(){
   try{
     var r = await fetch('/admin/diagnostico/lentitud/reiniciar', { method:'POST', headers: authH() });
     if(r.ok){ toast('Listo', 'Contador en cero. Use la pantalla lenta y vuelva.', 'success'); cargarLentitud(); }
-    else toast('Error', 'No se pudo reiniciar', 'error');
-  }catch(e){ toast('Error', e.message, 'error'); }
+    else toast('No se puso en cero', await _expPorQueNo(r, 'No se pudo poner el contador en cero'), 'error');
+  }catch(e){ toast('No se puso en cero', 'No hay conexión con el motor: ' + e.message, 'error'); }
 }
 
 function renderLentitud(d){
@@ -24251,7 +24323,7 @@ function renderLentitud(d){
   } else {
     h += '<div style="overflow-x:auto;margin-top:.8rem"><table style="width:100%;border-collapse:collapse;font-size:.8rem">'
       + '<thead><tr style="text-align:left;color:var(--text3);border-bottom:1px solid var(--border)">'
-      +   '<th style="padding:.4rem .5rem">Pantalla</th>'
+      +   '<th style="padding:.4rem .5rem">Qué se le pidió al motor</th>'
       +   '<th style="padding:.4rem .5rem;text-align:right">Veces</th>'
       +   '<th style="padding:.4rem .5rem;text-align:right">Promedio</th>'
       +   '<th style="padding:.4rem .5rem;text-align:right">La peor</th>'
@@ -24265,7 +24337,7 @@ function renderLentitud(d){
         + '<td style="padding:.4rem .5rem;text-align:right">' + fmtNum(f.veces) + '</td>'
         + '<td style="padding:.4rem .5rem;text-align:right;color:' + color + ';font-weight:700">'
         +   (f.promedio_s*1000).toFixed(0) + ' ms</td>'
-        + '<td style="padding:.4rem .5rem;text-align:right">' + f.peor_s.toFixed(1) + ' s</td>'
+        + '<td style="padding:.4rem .5rem;text-align:right">' + f.peor_s.toFixed(1).replace('.', ',') + ' s</td>'
         + '<td style="padding:.4rem .5rem;text-align:right">' + (f.lentas || '—') + '</td>'
         + '</tr>';
     });
@@ -24279,7 +24351,7 @@ function renderLentitud(d){
       var hora = new Date(x.cuando*1000).toLocaleTimeString('es-CO');
       h += '<div style="font-size:.74rem;font-family:var(--font-mono);color:var(--text2);'
         + 'padding:.25rem 0;border-bottom:1px solid var(--border)">'
-        + hora + ' · <b style="color:#b91c1c">' + x.segundos.toFixed(1) + ' s</b> · '
+        + hora + ' · <b style="color:#dc2626">' + x.segundos.toFixed(1).replace('.', ',') + ' s</b> · '
         + escHtml(x.metodo) + ' ' + escHtml(x.ruta) + '</div>';
     });
     h += '</div>';
@@ -24311,12 +24383,12 @@ async function cargarUsoPantallas(dias){
     if(!r.ok){
       caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem;background:#fef2f2;'
         + 'border:1px solid #fecaca;border-radius:8px;padding:.7rem .9rem">'
-        + 'No se pudo leer (código ' + r.status + ').</div>';
+        + escHtml(await _expPorQueNo(r, 'No se pudo leer qué pantallas se usan')) + '</div>';
       return;
     }
     renderUsoPantallas(await r.json());
   }catch(e){
-    caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem">Error: ' + escHtml(e.message) + '</div>';
+    caja.innerHTML = '<div style="color:#dc2626;font-size:.82rem">No hay conexión con el motor: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -24334,6 +24406,13 @@ function _menuDeLaPaginaPrincipal(){
 function _diaDeIso(v){
   var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[3] + '/' + m[2] + '/' + m[1] : '—';
+}
+
+// Las pantallas que no están en el menú (se abren desde otra) salían con su
+// nombre interno: «inteligencia», «mi-dia».
+function _nombreDePantallaSuelta(id){
+  var t = String(id || '').replace(/-/g, ' ');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '—';
 }
 
 function renderUsoPantallas(d){
@@ -24378,7 +24457,7 @@ function renderUsoPantallas(d){
       + '</tr></thead><tbody>';
     filas.forEach(function(f){
       h += '<tr style="border-bottom:1px solid var(--border)">'
-        + '<td style="padding:.4rem .5rem">' + escHtml(nombre[f.pantalla] || f.pantalla) + '</td>'
+        + '<td style="padding:.4rem .5rem">' + escHtml(nombre[f.pantalla] || _nombreDePantallaSuelta(f.pantalla)) + '</td>'
         + '<td style="padding:.4rem .5rem;text-align:right;font-weight:700">' + fmtNum(f.total) + '</td>'
         + ROLES.map(function(r){
             var n = (f.por_rol || {})[r[0]];
@@ -24424,44 +24503,57 @@ async function cargarDiagnostico(){
   try{
     var r = await fetch('/admin/diagnostico', {headers: authH()});
     if(r.status === 403){
-      resumen.innerHTML = '<div style="background:#fef3c7;padding:.8rem 1rem;border-radius:8px;color:#7c2d12;">Solo SUPER_ADMIN/COORDINADOR puede ver este panel.</div>';
+      resumen.innerHTML = '<div style="background:rgba(217,119,6,.14);padding:.8rem 1rem;border-radius:8px;color:var(--text);">Esta pantalla es solo de administración.</div>';
       return;
     }
     if(!r.ok){
-      resumen.innerHTML = '<div style="color:#991b1b;">El servidor respondió con error '+r.status+'</div>';
+      resumen.innerHTML = '<div style="color:#dc2626;">' + escHtml(await _expPorQueNo(r, 'No se pudo revisar el motor')) + '</div>';
       return;
     }
     var data = await r.json();
+    var secs = data.secciones || {};
 
-    // Resumen global
+    // El resumen de arriba, en claro (decía «Estado global: ERROR»), y cuántas
+    // piezas hay en cada estado. 13-11-2026 (PN-37).
+    var cuenta = {ok:0, warning:0, error:0};
+    Object.keys(secs).forEach(function(k){ var e = secs[k].estado; cuenta[e === 'ok' ? 'ok' : (e === 'warning' ? 'warning' : 'error')]++; });
     var globalColor = data.estado_global === 'ok' ? '#16a34a' : (data.estado_global === 'warning' ? '#d97706' : '#dc2626');
     var globalIco = data.estado_global === 'ok' ? '✅' : (data.estado_global === 'warning' ? '⚠️' : '🚨');
-    resumen.innerHTML = '<div style="background:#fff;border:2px solid '+globalColor+';border-radius:12px;padding:1rem 1.4rem;display:flex;align-items:center;gap:1rem;">'
+    var globalTexto = data.estado_global === 'ok' ? 'Todo está bien' : (data.estado_global === 'warning' ? 'Funciona, pero hay avisos' : 'Hay algo caído o sin configurar');
+    resumen.innerHTML = '<div style="background:var(--bg-card);border:2px solid '+globalColor+';border-radius:12px;padding:1rem 1.4rem;display:flex;align-items:center;gap:1rem;">'
       + '<span style="font-size:2rem;">'+globalIco+'</span>'
       + '<div style="flex:1;">'
-      + '<div style="font-weight:700;font-size:1.05rem;color:'+globalColor+';">Estado global: '+(data.estado_global||'?').toUpperCase()+'</div>'
-      + '<div style="font-size:.74rem;color:var(--text3);">v'+escHtml(data.version||'?')+' · generado '+fmtFecha(data.generado_en)+'</div>'
+      + '<div style="font-weight:700;font-size:1.05rem;color:'+globalColor+';">'+globalTexto+'</div>'
+      + '<div style="font-size:.78rem;color:var(--text2);">'+cuenta.ok+' bien · '+cuenta.warning+' con aviso · '+cuenta.error+' en rojo</div>'
+      + '<div style="font-size:.74rem;color:var(--text3);">Versión '+escHtml(data.version||'?')+' · revisado '+fmtFecha(data.generado_en)+'</div>'
       + '</div>'
       + '</div>';
 
-    // Cada sección
-    var secs = data.secciones || {};
+    // Cada sección. Los fondos van con transparencia para que se lean en claro
+    // y en oscuro: eran pasteles fijos, y en oscuro la letra clara no se veía.
     var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.8rem;">';
     Object.keys(secs).forEach(function(k){
       var s = secs[k];
       var col = s.estado === 'ok' ? '#16a34a' : (s.estado === 'warning' ? '#d97706' : '#dc2626');
       var ico = s.estado === 'ok' ? '✅' : (s.estado === 'warning' ? '⚠️' : '🚨');
-      var bg = s.estado === 'ok' ? '#f0fdf4' : (s.estado === 'warning' ? '#fefce8' : '#fef2f2');
+      var bg = s.estado === 'ok' ? 'rgba(22,163,74,.10)' : (s.estado === 'warning' ? 'rgba(217,119,6,.13)' : 'rgba(220,38,38,.10)');
       // Overrides de label: la key del JSON puede ser histórica (ej.
       // "volumen_fly" del periodo Fly.io) pero el panel ya está corriendo
       // en self-hosted Google Cloud. Mostramos el nombre actual.
       var LABEL_OVERRIDES = {
         'motor': 'Motor (quién está atendiendo)',
-        'volumen_fly': 'Volumen de Datos',
-        'base_de_datos': 'Base de Datos',
-        'soportes_indexer': 'Soportes Indexer',
-        'lotes_importacion': 'Lotes Importación',
-        'clausulas_contratos': 'Cláusulas Contratos',
+        'version': 'Versión',
+        'configuracion': 'Archivo de configuración',
+        'volumen_fly': 'Carpeta de los soportes',
+        'base_de_datos': 'Base de datos',
+        'soportes_indexer': 'Índice de soportes',
+        'anthropic': 'Anthropic (Claude)',
+        'groq': 'Groq',
+        'gemini': 'Gemini (lee PDF escaneados)',
+        'sentry': 'Registro de errores (Sentry)',
+        'posthog': 'Medición de uso (PostHog)',
+        'lotes_importacion': 'Importaciones por lotes',
+        'clausulas_contratos': 'Cláusulas de los contratos',
       };
       var nombre = LABEL_OVERRIDES[k] || k.replace(/_/g, ' ').replace(/\b\w/g, function(c){return c.toUpperCase();});
       html += '<div style="background:'+bg+';border:1.5px solid '+col+';border-radius:10px;padding:.85rem 1rem;font-size:.83rem;">'
@@ -24469,33 +24561,25 @@ async function cargarDiagnostico(){
         +   '<span style="font-size:1.2rem;">'+ico+'</span>'
         +   '<div style="font-weight:700;color:'+col+';">'+escHtml(nombre)+'</div>'
         + '</div>'
-        + '<div style="color:var(--text2);line-height:1.45;margin-bottom:.4rem;">'+escHtml(s.mensaje||'')+'</div>';
+        + '<div style="color:var(--text);line-height:1.45;margin-bottom:.4rem;overflow-wrap:anywhere;">'+escHtml(s.mensaje||'')+'</div>';
       if(s.data && Object.keys(s.data).length){
-        html += '<details><summary style="cursor:pointer;font-size:.7rem;color:var(--text3);">Ver detalles técnicos</summary><pre style="font-size:.68rem;background:#fff;padding:.5rem;border-radius:4px;overflow-x:auto;margin-top:.3rem;">'+escHtml(JSON.stringify(s.data, null, 2))+'</pre></details>';
+        html += '<details><summary style="cursor:pointer;font-size:.7rem;color:var(--text3);">Ver detalles técnicos</summary><pre style="font-size:.68rem;background:var(--bg-subtle);color:var(--text);padding:.5rem;border-radius:4px;overflow-x:auto;margin-top:.3rem;">'+escHtml(JSON.stringify(s.data, null, 2))+'</pre></details>';
       }
       html += '</div>';
     });
     html += '</div>';
     secciones.innerHTML = html;
   }catch(e){
-    resumen.innerHTML = '<div style="color:#991b1b;">Error: '+escHtml(String(e))+'</div>';
+    resumen.innerHTML = '<div style="color:#dc2626;">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
+// 13-11-2026 (PN-37). Arrancaba sin preguntar y contestaba «Reindex OK» con las
+// cifras de antes, cuando apenas había arrancado: en el PC son más de un millón
+// de archivos. Ahora es el mismo botón de «Soportes»: pregunta, dice que tarda y
+// avisa si ya se estaba armando.
 async function diagReindexarSoportes(){
-  toast('Reindexando…', 'Escaneando volumen de soportes', 'info');
-  try{
-    var r = await fetch('/soportes-auto/reindex', {method:'POST', headers: authH()});
-    var data = await r.json();
-    if(!r.ok){
-      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
-      return;
-    }
-    toast('Reindex OK', (data.facturas_indexadas||0) + ' facturas, ' + (data.archivos_indexados||0) + ' archivos', 'success');
-    setTimeout(cargarDiagnostico, 800);
-  }catch(e){
-    toast('Error de red', String(e), 'error');
-  }
+  await reindexarSoportes(true);
 }
 
 // ─── GANADORES HISTÓRICOS (feature #3) ─────────────────────────────
@@ -26076,9 +26160,10 @@ function nuevaGlosa(){
 async function cargarIAStatus(){
   var box = document.getElementById('diag-ia-status');
   if(!box) return;
-  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Cargando estado de proveedores IA...</div>';
+  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Leyendo cómo están las IA…</div>';
   try{
     var rP = await fetch('/ia-status/proveedores', {headers:authH()});
+    if(!rP.ok){ box.innerHTML = '<div style="color:#dc2626;padding:1rem">' + escHtml(await _expPorQueNo(rP, 'No se pudo leer el estado de las IA')) + '</div>'; return; }
     var dP = await rP.json();
     var primary = dP.primary_ai;
     var chain = dP.fallback_chain || [];
@@ -26086,14 +26171,16 @@ async function cargarIAStatus(){
     // Tiles por proveedor
     var tilesHtml = (dP.proveedores||[]).map(function(p){
       var orden = chain.indexOf(p.clave);
-      var ordenLabel = orden === 0 ? 'PRIMARIO' : orden > 0 ? 'fallback #'+orden : 'sin uso';
+      // En claro (decía «PRIMARIO», «fallback #1» y «sin uso»). 13-11-2026.
+      var ordenLabel = orden === 0 ? 'Principal' : orden > 0 ? 'Respaldo '+orden
+        : !p.api_key_configurada ? 'Sin clave' : (p.clave === 'gemini' ? 'Solo lee PDF' : 'Sin uso');
       var badgeColor = !p.api_key_configurada ? '#94a3b8' :
                        orden === 0 ? '#15803d' :
                        orden === 1 ? '#0369a1' : '#64748b';
       var bgColor = !p.api_key_configurada ? 'var(--bg-subtle)' :
                     orden === 0 ? 'rgba(22,163,74,.06)' :
                     'var(--bg-card)';
-      var tipoLabel = p.tipo === 'premium' ? 'Pago' : p.tipo === 'free-tier' ? 'Free' : 'Free·rapido';
+      var tipoLabel = p.tipo === 'premium' ? 'De pago' : p.tipo === 'free-tier' ? 'Gratis' : 'Gratis y rápido';
       return '<div style="background:'+bgColor+';border:1px solid var(--border);border-left:3px solid '+badgeColor+';border-radius:8px;padding:.85rem 1rem">'+
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem;flex-wrap:wrap;gap:.4rem">'+
           '<div>'+
@@ -26101,26 +26188,27 @@ async function cargarIAStatus(){
             '<div style="font-size:.7rem;color:var(--text3)">'+escHtml(p.fortaleza)+'</div>'+
           '</div>'+
           '<div style="display:flex;gap:.3rem;flex-wrap:wrap;align-items:center">'+
-            '<span style="background:'+badgeColor+';color:#fff;font-size:.62rem;padding:2px 8px;border-radius:8px;font-weight:700;letter-spacing:.4px;text-transform:uppercase">'+ordenLabel+'</span>'+
+            '<span style="background:'+badgeColor+';color:#fff;font-size:.66rem;padding:2px 8px;border-radius:8px;font-weight:700">'+ordenLabel+'</span>'+
             '<span style="background:var(--bg-subtle);color:var(--text2);font-size:.62rem;padding:2px 8px;border-radius:8px;font-weight:600">'+tipoLabel+'</span>'+
           '</div>'+
         '</div>'+
-        '<div style="font-size:.74rem;color:var(--text2);margin-bottom:.3rem"><b>Rol:</b> '+escHtml(p.rol)+'</div>'+
+        '<div style="font-size:.74rem;color:var(--text2);margin-bottom:.3rem"><b>Para qué sirve:</b> '+escHtml(p.rol)+'</div>'+
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.4rem;font-size:.7rem;color:var(--text3);margin-top:.4rem">'+
-          '<div><b>API key:</b> '+(p.api_key_configurada ? '<code>'+escHtml(p.api_key_prefix)+'…</code>' : '<span style="color:#dc2626">no configurada</span>')+'</div>'+
+          // La clave no se muestra, ni un pedazo: solo si está. Aquí salía «undefined…».
+          '<div><b>Clave:</b> '+(p.api_key_configurada ? '<span style="color:#16a34a">configurada</span>' : '<span style="color:#dc2626">no configurada</span>')+'</div>'+
           // Groq trae modelos_cadena (12-jun-2026): primario + fallbacks
           // internos que se agotan antes de saltar a Anthropic.
           '<div style="grid-column:1/-1"><b>Modelo:</b> '+(
             (p.modelos_cadena && p.modelos_cadena.length > 1)
               ? p.modelos_cadena.map(function(m,i){
-                  return (i===0 ? 'Primario: ' : 'Fallback '+i+': ')+'<code>'+escHtml(m)+'</code>';
+                  return (i===0 ? 'Principal: ' : 'Respaldo '+i+': ')+'<code>'+escHtml(m)+'</code>';
                 }).join(' · ')
               : '<code>'+escHtml(p.modelo_actual||'?')+'</code>'
           )+'</div>'+
-          '<div style="grid-column:1/-1"><b>Rate limit:</b> '+escHtml(p.rate_limit)+'</div>'+
+          '<div style="grid-column:1/-1"><b>Límite de uso:</b> '+escHtml(p.rate_limit)+'</div>'+
         '</div>'+
         '<div style="margin-top:.5rem;text-align:right">'+
-          '<a href="'+p.console_url+'" target="_blank" style="font-size:.7rem;color:var(--c-teal2);text-decoration:none">Console del proveedor →</a>'+
+          '<a href="'+escHtml(p.console_url)+'" target="_blank" rel="noopener" style="font-size:.7rem;color:var(--c-teal2);text-decoration:none">Ir a la página del proveedor →</a>'+
         '</div>'+
       '</div>';
     }).join('');
@@ -26128,23 +26216,25 @@ async function cargarIAStatus(){
     box.innerHTML = '<div class="form-card" style="border:1px solid var(--border)">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;flex-wrap:wrap;gap:.5rem">'+
         '<div>'+
-          '<h3 style="margin:0">3 proveedores IA · roles funcionales</h3>'+
-          '<div style="font-size:.72rem;color:var(--text3)">Cadena de fallback actual: <code>'+escHtml(chain.join(' → '))+'</code></div>'+
+          '<h3 style="margin:0">Las tres IA del motor y para qué sirve cada una</h3>'+
+          '<div style="font-size:.72rem;color:var(--text3)">'+(chain.length
+            ? 'Orden en que se intentan para escribir: <code>'+escHtml(chain.join(' → '))+'</code>'
+            : '<b style="color:#dc2626">Ninguna de las que escriben tiene clave: el motor no puede redactar con IA.</b>')+'</div>'+
         '</div>'+
-        '<button class="btn btn-ghost" onclick="iaHealthCheck()" style="font-size:.74rem">Ping en vivo a los 3</button>'+
+        '<button class="btn btn-ghost" onclick="iaHealthCheck()" style="font-size:.74rem" title="Le hace una pregunta mínima a cada IA para ver si contesta. Gasta casi nada.">Probar las tres ahora</button>'+
       '</div>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.7rem">'+tilesHtml+'</div>'+
       '<div id="diag-ia-pings" style="margin-top:.85rem"></div>'+
     '</div>';
   }catch(e){
-    box.innerHTML = '<div style="color:#dc2626;padding:1rem">Error cargando IA status: '+escHtml(String(e))+'</div>';
+    box.innerHTML = '<div style="color:#dc2626;padding:1rem">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
 async function iaHealthCheck(){
   var box = document.getElementById('diag-ia-pings');
   if(!box) return;
-  box.innerHTML = '<div style="background:var(--bg-subtle);padding:.7rem .9rem;border-radius:6px;font-size:.78rem">Pingeando los 3 proveedores...</div>';
+  box.innerHTML = '<div style="background:var(--bg-subtle);padding:.7rem .9rem;border-radius:6px;font-size:.78rem">Probando las tres… puede tardar hasta 15 segundos.</div>';
   try{
     var r = await fetch('/ia-status/health-check', {headers:authH()});
     if(!r.ok){
@@ -26159,7 +26249,7 @@ async function iaHealthCheck(){
       var color = x.ok ? '#15803d' : (x.error ? '#dc2626' : '#d97706');
       var icon = x.ok ? '●' : '○';
       var msg = x.ok ?
-        '<span style="color:#15803d">OK</span> · '+escHtml(x.modelo||'?')+(x.latency_ms ? ' · '+x.latency_ms+'ms' : '') :
+        '<span style="color:#16a34a">Contestó</span> · '+escHtml(x.modelo||'?')+(x.latency_ms ? ' · en '+x.latency_ms+' ms' : '') :
         '<span style="color:#dc2626">'+escHtml(x.error||'sin respuesta')+'</span>';
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem .85rem;background:var(--bg-card);border-left:3px solid '+color+';border-radius:6px;margin-bottom:.3rem">'+
         '<div style="display:flex;align-items:center;gap:.5rem"><span style="color:'+color+';font-size:.9rem">'+icon+'</span><b>'+nombres[k]+'</b></div>'+
@@ -26177,78 +26267,89 @@ async function iaHealthCheck(){
              e.indexOf('404') >= 0 || e.indexOf('deprecat') >= 0;
     });
     var headerColor = d.todos_ok ? '#15803d' : (d.alguno_ok || esModeloRetirado ? '#d97706' : '#dc2626');
-    var headerText = d.todos_ok ? '✓ Los 3 proveedores responden' :
-                     d.alguno_ok ? '⚠ Algunos fallan, pero hay fallback' :
-                     esModeloRetirado ? '⚠ Un modelo salió del catálogo del proveedor — el motor sigue trabajando por el respaldo, pero conviene actualizar el modelo primario' :
+    var headerText = d.todos_ok ? '✓ Las tres contestan' :
+                     d.alguno_ok ? '⚠ Alguna no contesta, pero hay respaldo' :
+                     esModeloRetirado ? '⚠ Un modelo salió del catálogo del proveedor — el motor sigue trabajando por el respaldo, pero conviene actualizar el modelo principal' :
                      '✕ Ningún proveedor responde';
     box.innerHTML = '<div style="font-weight:700;color:'+headerColor+';font-size:.85rem;margin-bottom:.4rem">'+headerText+'</div>'+rows;
   }catch(e){
-    box.innerHTML = '<div style="color:#dc2626">Error: '+escHtml(String(e))+'</div>';
+    box.innerHTML = '<div style="color:#dc2626">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
-// ─── BILLING FORENSE IA (donde se va el dinero de Claude) ─────────
+// ─── GASTO DE LA IA (antes «Billing forense IA») ─────────────────
+// 13-11-2026 (PN-37): en claro («calls», «Top 10», «User», «Tip»), en dólares
+// dichos como dólares, y con lo que escribe la gente como texto.
+function _usd(n, decimales){
+  return 'US$ ' + Number(n || 0).toFixed(decimales === undefined ? 2 : decimales).replace('.', ',');
+}
+function gastoDeIaHtml(d){
+  var totalCost = d.total_cost_usd || 0;
+  var pctGlosas = totalCost ? Math.round(100 * d.cost_en_glosas / totalCost) : 0;
+  var pctSistema = totalCost ? Math.round(100 * d.cost_en_sistema / totalCost) : 0;
+
+  var modeloRows = (d.por_modelo||[]).slice(0, 6).map(function(m){
+    var pct = totalCost ? Math.round(100 * m.cost_usd / totalCost) : 0;
+    return '<tr><td><code>'+escHtml(m.modelo)+'</code></td>'+
+      '<td style="text-align:right">'+fmtNum(m.calls)+'</td>'+
+      '<td style="text-align:right">'+fmtNum(Math.round(m.tokens || 0))+'</td>'+
+      '<td style="text-align:right;font-weight:700">'+_usd(m.cost_usd, 4)+'</td>'+
+      '<td style="text-align:right;color:var(--text3)">'+pct+'%</td></tr>';
+  }).join('');
+
+  var topRows = (d.top_calls_caras||[]).slice(0, 10).map(function(c){
+    var fecha = c.creado_en ? fmtFecha(c.creado_en) : '—';
+    return '<tr><td>'+escHtml(fecha)+'</td>'+
+      '<td><code>'+escHtml(c.modelo||'?')+'</code></td>'+
+      '<td>'+(c.glosa_id ? 'n.º interno '+Number(c.glosa_id) : '<span style="color:var(--text3)">sin glosa</span>')+'</td>'+
+      '<td>'+escHtml(c.quien || '—')+'</td>'+
+      '<td style="text-align:right">'+fmtNum(Math.round(c.tokens || 0))+'</td>'+
+      '<td style="text-align:right;font-weight:700;color:'+(c.cost_usd>0.5?'#dc2626':c.cost_usd>0.1?'#d97706':'var(--text2)')+'">'+_usd(c.cost_usd, 4)+'</td></tr>';
+  }).join('');
+
+  if(!d.total_calls){
+    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+      '<div style="font-size:.82rem;color:var(--text3);margin-top:.5rem">En estos días el motor no anotó ninguna llamada a la IA.</div></div>';
+  }
+  return '<div class="form-card" style="border:1px solid var(--border)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;flex-wrap:wrap;gap:.5rem">'+
+      '<div>'+
+        '<h3 style="margin:0">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+        '<div style="font-size:.72rem;color:var(--text3)">En total: <b style="color:'+(totalCost>10?'#dc2626':totalCost>5?'#d97706':'#16a34a')+';font-size:.95rem">'+_usd(totalCost, 2)+'</b> (dólares) en '+fmtNum(d.total_calls)+' llamadas · unos '+_usd(d.cost_promedio_call, 4)+' cada una</div>'+
+      '</div>'+
+      '<a href="'+escHtml(d.anthropic_console_url||'#')+'" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="font-size:.7rem">Ver en la página de Anthropic →</a>'+
+    '</div>'+
+    '<div style="background:var(--bg-subtle);padding:.85rem;border-radius:8px;margin-bottom:.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem">'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En glosas</div><div style="font-weight:700">'+_usd(d.cost_en_glosas, 2)+' ('+pctGlosas+'%)</div></div>'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Sin glosa asociada</div><div style="font-weight:700">'+_usd(d.cost_en_sistema, 2)+' ('+pctSistema+'%)</div></div>'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Glosas distintas</div><div style="font-weight:700">'+fmtNum(d.glosas_unicas_que_consumieron||0)+'</div></div>'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Promedio por glosa</div><div style="font-weight:700">'+_usd(d.cost_en_glosas/Math.max(1,d.glosas_unicas_que_consumieron), 4)+'</div></div>'+
+    '</div>'+
+    '<h4 style="margin:.5rem 0 .35rem;font-size:.85rem">Por modelo</h4>'+
+    '<div style="overflow-x:auto"><table style="width:100%;font-size:.78rem;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
+      '<th style="padding:.3rem">Modelo</th><th style="text-align:right;padding:.3rem">Llamadas</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th><th style="text-align:right;padding:.3rem">%</th></tr></thead>'+
+      '<tbody>'+modeloRows+'</tbody></table></div>'+
+    '<h4 style="margin:1rem 0 .35rem;font-size:.85rem">Las 10 llamadas más caras</h4>'+
+    '<div style="overflow-x:auto"><table style="width:100%;font-size:.74rem;border-collapse:collapse;min-width:600px"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
+      '<th style="padding:.3rem">Cuándo</th><th style="padding:.3rem">Modelo</th><th style="padding:.3rem">Glosa</th><th style="padding:.3rem">Quién</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th></tr></thead>'+
+      '<tbody>'+topRows+'</tbody></table></div>'+
+    '<div style="background:rgba(220,38,38,.06);border-left:3px solid #dc2626;padding:.6rem .85rem;margin-top:.85rem;font-size:.78rem;color:var(--text2);line-height:1.55">'+
+      '<b>Para tener en cuenta:</b> '+escHtml(d.tip||'')+' Un «token» es más o menos tres cuartos de una palabra.</div>'+
+  '</div>';
+}
 async function cargarBillingForense(){
   var box = document.getElementById('diag-billing');
   if(!box) return;
-  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Analizando consumo IA de los últimos 30 días...</div>';
+  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Sumando lo que gastó la IA en los últimos 30 días…</div>';
   try{
     var r = await fetch('/sistema/metricas-ia/billing-forense?dias=30', {headers:authH()});
     if(!r.ok){
-      box.innerHTML = '<div style="color:#dc2626;padding:1rem">No se pudo cargar (status '+r.status+')</div>';
+      box.innerHTML = '<div style="color:#dc2626;padding:1rem">' + escHtml(await _expPorQueNo(r, 'No se pudo leer el gasto de la IA')) + '</div>';
       return;
     }
-    var d = await r.json();
-    var totalCost = d.total_cost_usd || 0;
-    var pctGlosas = totalCost ? Math.round(100 * d.cost_en_glosas / totalCost) : 0;
-    var pctSistema = totalCost ? Math.round(100 * d.cost_en_sistema / totalCost) : 0;
-
-    var modeloRows = (d.por_modelo||[]).slice(0, 6).map(function(m){
-      var pct = totalCost ? Math.round(100 * m.cost_usd / totalCost) : 0;
-      return '<tr><td><code>'+escHtml(m.modelo)+'</code></td>'+
-        '<td style="text-align:right">'+m.calls+'</td>'+
-        '<td style="text-align:right">'+(m.tokens/1000).toFixed(1)+'K</td>'+
-        '<td style="text-align:right;font-weight:700">$'+m.cost_usd.toFixed(4)+'</td>'+
-        '<td style="text-align:right;color:var(--text3)">'+pct+'%</td></tr>';
-    }).join('');
-
-    var topRows = (d.top_calls_caras||[]).slice(0, 10).map(function(c){
-      var fecha = c.creado_en ? fmtFecha(c.creado_en) : '—';
-      return '<tr><td>'+escHtml(fecha)+'</td>'+
-        '<td><code>'+escHtml(c.modelo||'?')+'</code></td>'+
-        '<td>'+(c.glosa_id ? '#'+c.glosa_id : '<span style="color:var(--text3)">sistema</span>')+'</td>'+
-        '<td>'+(c.user||'').split('@')[0]+'</td>'+
-        '<td style="text-align:right">'+(c.tokens/1000).toFixed(1)+'K</td>'+
-        '<td style="text-align:right;font-weight:700;color:'+(c.cost_usd>0.5?'#dc2626':c.cost_usd>0.1?'#d97706':'var(--text2)')+'">$'+c.cost_usd.toFixed(4)+'</td></tr>';
-    }).join('');
-
-    box.innerHTML = '<div class="form-card" style="border:1px solid var(--border)">'+
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;flex-wrap:wrap;gap:.5rem">'+
-        '<div>'+
-          '<h3 style="margin:0">Consumo IA · últimos '+d.ventana_dias+' días</h3>'+
-          '<div style="font-size:.72rem;color:var(--text3)">Total invertido: <b style="color:'+(totalCost>10?'#dc2626':totalCost>5?'#d97706':'#16a34a')+';font-size:.95rem">$'+totalCost.toFixed(4)+'</b> en '+d.total_calls+' calls (~$'+d.cost_promedio_call.toFixed(4)+'/call)</div>'+
-        '</div>'+
-        '<a href="'+d.anthropic_console_url+'" target="_blank" class="btn btn-sm btn-ghost" style="font-size:.7rem">Anthropic console →</a>'+
-      '</div>'+
-      '<div style="background:var(--bg-subtle);padding:.85rem;border-radius:8px;margin-bottom:.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem">'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En glosas</div><div style="font-weight:700">$'+d.cost_en_glosas.toFixed(2)+' ('+pctGlosas+'%)</div></div>'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En sistema</div><div style="font-weight:700">$'+d.cost_en_sistema.toFixed(2)+' ('+pctSistema+'%)</div></div>'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Glosas únicas</div><div style="font-weight:700">'+d.glosas_unicas_que_consumieron+'</div></div>'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Costo promedio</div><div style="font-weight:700">$'+(d.cost_en_glosas/Math.max(1,d.glosas_unicas_que_consumieron)).toFixed(4)+'/glosa</div></div>'+
-      '</div>'+
-      '<h4 style="margin:.5rem 0 .35rem;font-size:.85rem">Por modelo</h4>'+
-      '<table style="width:100%;font-size:.78rem;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
-        '<th style="padding:.3rem">Modelo</th><th style="text-align:right;padding:.3rem">Calls</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th><th style="text-align:right;padding:.3rem">%</th></tr></thead>'+
-        '<tbody>'+modeloRows+'</tbody></table>'+
-      '<h4 style="margin:1rem 0 .35rem;font-size:.85rem">Top 10 calls más caras</h4>'+
-      '<div style="overflow-x:auto"><table style="width:100%;font-size:.74rem;border-collapse:collapse;min-width:600px"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
-        '<th style="padding:.3rem">Cuándo</th><th style="padding:.3rem">Modelo</th><th style="padding:.3rem">Glosa</th><th style="padding:.3rem">User</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th></tr></thead>'+
-        '<tbody>'+topRows+'</tbody></table></div>'+
-      '<div style="background:rgba(220,38,38,.06);border-left:3px solid #dc2626;padding:.6rem .85rem;margin-top:.85rem;font-size:.78rem;color:var(--text2);line-height:1.55">'+
-        '<b>Tip:</b> '+escHtml(d.tip)+'</div>'+
-    '</div>';
+    box.innerHTML = gastoDeIaHtml(await r.json());
   }catch(e){
-    box.innerHTML = '<div style="color:#dc2626;padding:1rem">Error: '+escHtml(String(e))+'</div>';
+    box.innerHTML = '<div style="color:#dc2626;padding:1rem">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
@@ -27228,7 +27329,9 @@ if(document.readyState === 'loading'){
 // radicables: se le manda el dictamen que está pintado (lo que la persona está
 // leyendo) y devuelve el texto. Si el servidor no contesta no se copia nada:
 // copiar el texto sin limpiar es justo lo que se quiso quitar.
-async function copiarEscritoLimpio(dictamenHtml, btn){
+// 13-11-2026: `opciones.noListo` cuando el escrito está «NO LISTO PARA RADICAR»:
+// se copia igual (puede servir para corregirlo), pero el aviso lo dice.
+async function copiarEscritoLimpio(dictamenHtml, btn, opciones){
   var html = String(dictamenHtml || '');
   if(!html.trim()){
     toast('No hay texto para copiar', 'Esta glosa todavía no tiene un escrito.', 'warning');
@@ -27258,6 +27361,11 @@ async function copiarEscritoLimpio(dictamenHtml, btn){
     ? 'Quedó copiado solo el escrito: los avisos internos no se copian.'
     : 'El escrito quedó copiado.';
   if(btn && typeof exitoBoton === 'function') exitoBoton(btn, '¡Copiado!');
+  if(opciones && opciones.noListo){
+    toast('Copiado, pero NO LISTO', 'El escrito está NO LISTO PARA RADICAR: arréglelo antes '
+      + 'de pegarlo en el portal de la entidad.', 'warning');
+    return true;
+  }
   toast('Copiado', detalle, 'success');
   return true;
 }
@@ -27265,7 +27373,7 @@ async function copiarEscritoLimpio(dictamenHtml, btn){
 function copiarDictamen(event){
   if(!lastResult) return;
   var btn = event && event.target ? event.target : null;
-  return copiarEscritoLimpio(lastResult.dictamen, btn);
+  return copiarEscritoLimpio(lastResult.dictamen, btn, {noListo: !!lastResult.bloqueado_para_radicar});
 }
 
 function _extraerArgumentoLimpio(dictamenHtml){
@@ -27406,7 +27514,19 @@ function imprimirDictamen(){
   // Desde acá el botón la usa. Un solo generador: lo que se arregle en él
   // llega a todas partes, que es lo que no pasaba con tres.
   if (lastResult.glosa_id) {
-    descargarPdfRespuesta(lastResult.glosa_id);
+    // 13-11-2026 (prueba y error de «Analizar» con escritos reales de IA). Con el
+    // escrito «NO LISTO PARA RADICAR», este botón verde bajaba el PDF sin decir
+    // nada y avisaba «PDF listo — Respuesta radicable descargada». El papel no
+    // dice que no está listo: sale con la firma del hospital. Se pregunta antes,
+    // y el aviso dice para qué sirve. Si se bloquea del todo o el PDF lleva una
+    // marca de borrador, lo decide Yesid (P-210).
+    if (lastResult.bloqueado_para_radicar) {
+      var _porQueNoListo = (lastResult.motivos_bloqueo || []).slice(0, 3);
+      if (!confirm('Este escrito está NO LISTO PARA RADICAR'
+          + (_porQueNoListo.length ? ':\n• ' + _porQueNoListo.join('\n• ') : '.')
+          + '\n\nEl PDF le sirve para revisarlo, no para radicarlo. ¿Bajarlo de todas formas?')) return;
+    }
+    descargarPdfRespuesta(lastResult.glosa_id, {noListo: !!lastResult.bloqueado_para_radicar});
     return;
   }
   // Sin glosa guardada no hay qué pedirle al servidor. Antes de la Fase 1 esto
@@ -27860,7 +27980,8 @@ async function cargarSoportesEstado(){
   }
 }
 
-async function reindexarSoportes(){
+async function reindexarSoportes(desdeDiagnostico){
+  desdeDiagnostico = desdeDiagnostico === true;   // el botón de «Soportes» no manda nada
   if(!confirm('¿Volver a armar el índice de soportes?\n\nEl motor recorre otra vez el servidor. Puede tardar varios minutos; mientras tanto se sigue buscando con el índice de antes.')) return;
   var boton = document.getElementById('sop-reindexar');
   if(boton) boton.disabled = true;
@@ -27873,8 +27994,8 @@ async function reindexarSoportes(){
     }
     // Corre por detrás: la respuesta llega enseguida y el avance se ve arriba.
     if(d.arrancado === false) toast('Ya se está armando', 'El motor ya estaba recorriendo el servidor.', 'warning');
-    else toast('Armando el índice', 'El avance se ve arriba; la pantalla se actualiza sola.', 'success');
-    cargarSoportesEstado();
+    else toast('Armando el índice', desdeDiagnostico ? 'El avance sale en la tarjeta «Índice de soportes»: toque «Actualizar» para verlo.' : 'El avance se ve arriba; la pantalla se actualiza sola.', 'success');
+    if(desdeDiagnostico) setTimeout(cargarDiagnostico, 800); else cargarSoportesEstado();
   }catch(e){ toast('No se pudo armar el índice', quePasoConElPedido(e), 'error'); }
   finally{ if(boton) boton.disabled = false; }
 }
@@ -30361,7 +30482,10 @@ async function cargarPanelSugerencias(){
 async function triagearSugerencia(id, nuevoEstado){
   var nota = '';
   if(nuevoEstado === 'RESUELTA' || nuevoEstado === 'DESCARTADA'){
-    nota = prompt('Nota administrativa (opcional):', '') || '';
+    // 13-11-2026 (PN-37): «Cancelar» cancela. Antes devolvía vacío y el reporte
+    // se cerraba igual. Y la nota es obligatoria, como en el Buzón: lo exige el motor.
+    nota = prompt(nuevoEstado === 'RESUELTA' ? 'Qué se hizo:' : 'Por qué no hay que hacer nada:', '');
+    if(nota === null) return;
   }
   try{
     var r = await fetch('/admin/sugerencias/'+id, {
@@ -30370,12 +30494,12 @@ async function triagearSugerencia(id, nuevoEstado){
       body: JSON.stringify({estado:nuevoEstado, nota_admin:nota||null}),
     });
     if(r.ok){
-      toast('Actualizado', 'Estado: '+nuevoEstado, 'success');
+      toast('Listo', 'Quedó anotado con su nombre y la hora.', 'success');
       cargarPanelSugerencias();
     } else {
-      toast('Error', 'No se pudo actualizar', 'error');
+      toast('No se cambió', await _expPorQueNo(r, 'No se pudo cambiar el estado'), 'error');
     }
-  }catch(e){ toast('Error', e.message, 'error'); }
+  }catch(e){ toast('No se cambió', 'No hay conexión con el motor: ' + e.message, 'error'); }
 }
 
 // ─── Informe ejecutivo del mes ─────────────────────────────────────────────
@@ -37096,50 +37220,128 @@ function cambiarTipoRespuestaST(){
   // La fecha de recepción también se pide para EXTEMPORÁNEA: el plazo del
   // Art. 57 de la Ley 1438/2011 corre desde que la EPS recibe la factura,
   // así que sin esa fecha no hay cómo sustentar que la glosa llegó tarde.
+  // 13-11-2026 (PN-37): la pantalla abre en «Extemporánea» y el campo nacía
+  // oculto: solo aparecía al cambiar de tipo y volver. Ahora nace a la vista.
   fieldFecha.style.display = (tipo==='ia'||tipo==='extemporanea') ? 'block' : 'none';
+  stAviso('');
+}
+
+// El renglón de avisos de la pantalla: lo que se dice se queda a la vista (un
+// aviso de los de abajo se va solo a los segundos).
+function stAviso(html, clase){
+  var caja=document.getElementById('st-aviso');
+  if(!caja) return;
+  caja.style.display = html ? 'block' : 'none';
+  caja.style.borderColor = clase==='mal' ? '#dc2626' : (clase==='ojo' ? '#d97706' : 'var(--border)');
+  caja.innerHTML = html || '';
+}
+// Por qué el motor dijo que no, en claro. `d` es lo que contestó, ya leído.
+function stPorQueNo(r, d, queNo){
+  var detalle = d && d.detail;
+  if(detalle && typeof detalle === 'object' && !Array.isArray(detalle)) detalle = detalle.mensaje || '';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  if(r.status === 403) return queNo + ': su cuenta no tiene permiso para esto.';
+  if(r.status === 524 || r.status === 504) return queNo + ': el motor tardó más de lo que aguanta la conexión. No está caído; intente otra vez.';
+  if(r.status >= 500) return queNo + ': el motor tuvo un problema por dentro (código ' + r.status + '). Intente otra vez y, si sigue, avise.';
+  return queNo + ' (código ' + r.status + ').';
+}
+// Lo que se sube: el archivo y, si aplica, la fecha. `null` si falta el archivo.
+function stLoQueSeSube(tipo){
+  var file=document.getElementById('st-file').files[0];
+  if(!file){ toast('Falta el archivo','Escoja primero el TXT de la notificación de Salud Total.','warning'); return null; }
+  var fd=new FormData();
+  fd.append('file',file);
+  var fecha=(tipo==='ratificada') ? '' : document.getElementById('st-fecha-recepcion').value;
+  if(fecha) fd.append('fecha_recepcion',fecha);
+  return { fd: fd, file: file, fecha: fecha };
+}
+// Lo que se le dice a la persona sobre el plazo, con lo que contestó el motor.
+function stSobreElPlazo(d){
+  if(d.fecha_recepcion_posterior){
+    return ['ojo', '<b>La fecha de recepción que puso no sirve para contar el plazo:</b> es posterior a la fecha de la glosa'
+      + (d.fecha_de_la_glosa ? ' (' + escHtml(d.fecha_de_la_glosa) + ')' : '') + '. Salud Total no pudo glosar la factura antes de recibirla. '
+      + 'No se alegó extemporaneidad: se respondió de fondo. Corrija la fecha y vuelva a oprimir «Vista previa».'];
+  }
+  if(d.sin_fecha_recepcion){
+    return ['ojo', '<b>Sin la fecha de recepción no se alega extemporaneidad.</b> Se respondió de fondo. '
+      + 'Si quiere alegarla, ponga la fecha en que Salud Total recibió la factura y vuelva a oprimir «Vista previa».'];
+  }
+  return null;
+}
+function stPintarCifras(d){
+  var glosado = Number(d.total_glosado || 0), aceptado = Number(d.total_aceptado || 0);
+  document.getElementById('st-total').textContent=fmtNum(d.total_registros != null ? d.total_registros : (d.total || 0));
+  document.getElementById('st-glosado').textContent=fmtCOP(glosado);
+  document.getElementById('st-aceptado').textContent=fmtCOP(aceptado);
+  document.getElementById('st-rechazado').textContent=fmtCOP(d.total_rechazado != null ? d.total_rechazado : glosado - aceptado);
+}
+// La tabla muestra las primeras filas; el archivo las lleva todas. Se dice.
+function stNotaDeLasFilas(total, mostradas){
+  return total > mostradas
+    ? 'Aquí se ven las primeras ' + fmtNum(mostradas) + ' de ' + fmtNum(total) + '. El archivo que se descarga las lleva todas.'
+    : '';
+}
+// Salud Total admite 500 letras por observación. Si a alguna se le recortó el
+// final, se dice: el recorte se puede llevar la petición de levantar la glosa.
+function stNotaDelRecorte(d){
+  var n = Number(d.observaciones_recortadas || 0);
+  return n
+    ? ' <b>Ojo:</b> a ' + fmtNum(n) + ' respuesta(s) se les recortó el final para caber en las 500 letras que admite Salud Total. '
+      + 'Pase el ratón por la observación para leerla entera y revise que no le falte la petición.'
+    : '';
 }
 
 // OT-045. «Analizar con IA» ahora sí llama a la IA. Cada glosa pasa por el
 // mismo motor que el resto del portal, así que puede tardar: 44 glosas son
 // varios minutos. Por eso la pantalla avisa cuántas van y no se queda muda.
+// 13-11-2026 (PN-37): antes de lanzarla se avisa lo que cuesta, y lo analizado
+// queda guardado un rato en el motor: «Descargar respuesta» baja eso mismo, sin
+// volver a pasar todo por la IA.
+var ST_ANALIZADO = null;   // {archivo, tamano, fecha}: lo último que se analizó con IA
+function stEsLoAnalizado(sube){
+  return !!(ST_ANALIZADO && sube && ST_ANALIZADO.archivo === sube.file.name
+    && ST_ANALIZADO.tamano === sube.file.size && ST_ANALIZADO.fecha === sube.fecha);
+}
 async function analizarSaludTotalConIA(){
-  var file=document.getElementById('st-file').files[0];
-  if(!file){toast('Falta el archivo','Seleccione el TXT de la notificación','error');return;}
-  var fd=new FormData();
-  fd.append('file',file);
-  var fechaIA=document.getElementById('st-fecha-recepcion').value;
-  if(fechaIA) fd.append('fecha_recepcion',fechaIA);
+  var sube=stLoQueSeSube('ia');
+  if(!sube) return;
+  if(!confirm('¿Analizar con IA cada glosa de este archivo?\n\nTarda varios minutos y gasta cupo de la IA. '
+    + 'Lo que la IA no logre responder sale con la respuesta de plantilla.\n\nLo analizado queda guardado 30 minutos: «Descargar respuesta» baja eso mismo, sin volver a analizar.')) return;
 
   var cuerpo=document.getElementById('st-body');
   if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">'+
-    '<div class="st-spinner"></div>Analizando cada glosa con el motor de IA. '+
+    '<div class="st-spinner"></div>Analizando cada glosa con la IA. '+
     'Puede tardar varios minutos: no cierre esta pantalla.</td></tr>';
+  stAviso('');
   showLoading('Analizando con IA…');
   try{
-    var r=await fetch('/api/salud-total/analizar-ia',{method:'POST',headers:authH(),body:fd});
+    var r=await fetch('/api/salud-total/analizar-ia',{method:'POST',headers:authH(),body:sube.fd});
     if(r.status===401){logout();return;}
     var d=await r.json().catch(function(){return{};});
     if(!r.ok){
       hideLoading();
-      if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#b91c1c">'+
-        escHtml(d.detail||('El servidor respondió '+r.status))+'</td></tr>';
-      toast('No se pudo analizar', d.detail||'Error','error');
+      var porQue=stPorQueNo(r, d, 'No se pudo analizar');
+      if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#dc2626">'+escHtml(porQue)+'</td></tr>';
+      toast('No se pudo analizar', porQue, 'error');
       return;
     }
+    ST_ANALIZADO = { archivo: sube.file.name, tamano: sube.file.size, fecha: sube.fecha };
+    stPintarCifras(d);
     _pintarSaludTotal(d.glosas||[]);
     hideLoading();
-    if(d.por_plantilla>0){
-      toast('Análisis terminado',
-        d.analizadas_con_ia+' de '+d.total+' con IA. Las otras '+d.por_plantilla+
-        ' salieron con la respuesta por plantilla.','warning');
-    }else{
-      toast('Análisis terminado', d.analizadas_con_ia+' glosas analizadas con IA','success');
-    }
+    var nota = stNotaDeLasFilas(d.total || 0, (d.glosas||[]).length);
+    stAviso((d.por_plantilla>0
+        ? '<b>' + fmtNum(d.analizadas_con_ia) + ' de ' + fmtNum(d.total) + ' las respondió la IA.</b> Las otras ' + fmtNum(d.por_plantilla) + ' salieron con la respuesta de plantilla (van marcadas «PLANTILLA»). '
+        : '<b>La IA respondió las ' + fmtNum(d.analizadas_con_ia) + ' glosas.</b> ')
+      + 'Revise las respuestas y oprima «Descargar respuesta»: baja esto mismo. ' + nota, d.por_plantilla>0 ? 'ojo' : '');
+    toast('Análisis terminado', d.por_plantilla>0
+      ? d.analizadas_con_ia+' de '+d.total+' con IA; las otras '+d.por_plantilla+', con plantilla.'
+      : d.analizadas_con_ia+' glosas respondidas con IA.', d.por_plantilla>0 ? 'warning' : 'success');
   }catch(e){
     hideLoading();
-    if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#b91c1c">'+
-      'Sin conexión con el motor: '+escHtml(e.message)+'</td></tr>';
-    toast('Sin conexión','No se pudo analizar: '+e.message,'error');
+    if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#dc2626">'+
+      'No hay conexión con el motor: '+escHtml(e.message)+'</td></tr>';
+    toast('No se pudo analizar','No hay conexión con el motor: '+e.message,'error');
   }
 }
 
@@ -37149,14 +37351,14 @@ function _pintarSaludTotal(glosas){
   var tbody=document.getElementById('st-body');
   if(!tbody) return;
   if(!glosas.length){
-    tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">Sin glosas en el archivo.</td></tr>';
+    tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">El archivo no trae glosas.</td></tr>';
     return;
   }
   tbody.innerHTML=glosas.map(function(g){
     var marca = g.AnalizadaPorIA
-      ? '<span title="Respondida por el motor de IA" style="background:#ecfdf5;color:#047857;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">IA</span>'
+      ? '<span title="La respondió la IA" style="background:#ecfdf5;color:#047857;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">IA</span>'
       : (g.AnalizadaPorIA===false
-          ? '<span title="La IA no pudo con esta; salió por plantilla" style="background:#fffbeb;color:#b45309;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">PLANTILLA</span>'
+          ? '<span title="La IA no pudo con esta; salió con la respuesta de plantilla" style="background:#fffbeb;color:#b45309;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">PLANTILLA</span>'
           : '');
     return '<tr><td style="font-size:.75rem">'+marca+escHtml(g.NumeroRad||'')+'</td>'
       +'<td style="font-size:.75rem">'+escHtml(g.NUMREG||'')+'</td>'
@@ -37169,74 +37371,91 @@ function _pintarSaludTotal(glosas){
 
 async function previewSaludTotal(){
   var tipo=document.getElementById('st-tipo-respuesta').value;
-  var fileInput=document.getElementById('st-file');
-  var file=fileInput.files[0];
-  if(!file){toast('Seleccione un archivo TXT primero','error');return;}
   if(tipo==='ia'){ return analizarSaludTotalConIA(); }
-  var fd=new FormData();
-  fd.append('file',file);
-  fd.append('tipo_respuesta',tipo);
-  var fechaRecPrev=document.getElementById('st-fecha-recepcion').value;
-  if(fechaRecPrev) fd.append('fecha_recepcion',fechaRecPrev);
-  showLoading('Procesando...');
+  var sube=stLoQueSeSube(tipo);
+  if(!sube) return;
+  sube.fd.append('tipo_respuesta',tipo);
+  showLoading('Armando la vista previa…');
+  stAviso('');
   try{
-    var r=await fetch('/api/salud-total/preview',{method:'POST',headers:authH(),body:fd});
+    var r=await fetch('/api/salud-total/preview',{method:'POST',headers:authH(),body:sube.fd});
     if(r.status===401){logout();return;}
-    var d=await r.json();
-    if(!r.ok){hideLoading();toast(d.detail||'Error','error');return;}
-    document.getElementById('st-total').textContent=d.total_registros;
-    document.getElementById('st-glosado').textContent=fmtCOP(d.total_glosado);
-    document.getElementById('st-aceptado').textContent=fmtCOP(d.total_aceptado);
-    document.getElementById('st-rechazado').textContent=fmtCOP(d.total_rechazado);
+    var d=await r.json().catch(function(){return{};});
+    if(!r.ok){
+      hideLoading();
+      var porQue=stPorQueNo(r, d, 'No se pudo armar la vista previa');
+      stAviso(escHtml(porQue), 'mal');
+      toast('No se pudo armar la vista previa', porQue, 'error');
+      return;
+    }
+    stPintarCifras(d);
     _pintarSaludTotal(d.glosas||[]);
     hideLoading();
-    if(d.sin_fecha_recepcion){
-      // Sin fecha de recepción no se puede sustentar que la glosa llegó
-      // tarde, así que la respuesta salió argumentada de fondo.
-      toast('Sin fecha de recepción','No se alegó extemporaneidad: ingrese la fecha en que la EPS recibió la factura para contar el plazo.','error');
+    var nota = stNotaDeLasFilas(d.total_registros || 0, (d.glosas||[]).length);
+    var plazo = tipo==='extemporanea' ? stSobreElPlazo(d) : null;
+    var recorte = stNotaDelRecorte(d);
+    if(plazo){
+      // Sin fecha de recepción (o con una posterior a la glosa) no se puede
+      // sustentar que la glosa llegó tarde: la respuesta salió de fondo.
+      stAviso(plazo[1] + (nota ? ' ' + nota : '') + recorte, plazo[0]);
+      toast(d.fecha_recepcion_posterior ? 'La fecha no sirve para contar el plazo' : 'Sin fecha de recepción', 'No se alegó extemporaneidad: se respondió de fondo. El detalle quedó debajo de los botones.', 'warning');
     }else{
-      toast('Vista previa cargada','success');
+      stAviso('<b>Vista previa lista.</b> Revise las respuestas y oprima «Descargar respuesta».' + (nota ? ' ' + nota : '') + recorte, recorte ? 'ojo' : '');
+      toast('Vista previa lista', fmtNum(d.total_registros||0) + ' renglones. Revíselos antes de descargar.', 'success');
     }
-  }catch(e){hideLoading();toast('Error: '+e.message,'error');}
+  }catch(e){
+    hideLoading();
+    stAviso('No hay conexión con el motor: ' + escHtml(e.message), 'mal');
+    toast('No se pudo armar la vista previa','No hay conexión con el motor: '+e.message,'error');
+  }
 }
 
 async function procesarSaludTotal(){
   var tipo=document.getElementById('st-tipo-respuesta').value;
-  var fileInput=document.getElementById('st-file');
-  var file=fileInput.files[0];
-  var fd=new FormData();
-  fd.append('tipo_respuesta',tipo);
-  if(tipo==='ia'){
-    if(!file){toast('Seleccione un archivo TXT','error');return;}
-    var fechaRec=document.getElementById('st-fecha-recepcion').value;
-    if(!fechaRec){toast('Ingrese fecha de recepción de factura','error');return;}
-    fd.append('file',file);
-    fd.append('fecha_recepcion',fechaRec);
-  }else{
-    if(!file){toast('Seleccione un archivo','error');return;}
-    fd.append('file',file);
-    // Para extemporánea la fecha es la que sustenta el plazo. Si no está,
-    // el motor responde de fondo en vez de alegar un plazo sin evidencia.
-    var fechaRec2=document.getElementById('st-fecha-recepcion').value;
-    if(fechaRec2) fd.append('fecha_recepcion',fechaRec2);
+  var sube=stLoQueSeSube(tipo);
+  if(!sube) return;
+  sube.fd.append('tipo_respuesta',tipo);
+  if(tipo==='ia' && !stEsLoAnalizado(sube)){
+    // No se ha visto la vista previa de este archivo con esta fecha: descargar
+    // lo pasa todo por la IA. Se avisa lo que cuesta antes de lanzarlo.
+    if(!confirm('Todavía no ha visto la vista previa de este archivo.\n\nSi descarga ahora, el motor analiza con IA cada glosa: tarda varios minutos y gasta cupo de la IA. '
+      + 'Es mejor oprimir primero «Vista previa», revisar y después descargar.\n\n¿Descargar de todas formas?')) return;
   }
-  showLoading(tipo==='ia'?'Analizando con IA...':'Generando respuesta...');
+  showLoading(tipo==='ia'?'Armando el archivo con lo que escribió la IA…':'Armando el archivo de respuesta…');
   try{
-    var r=await fetch('/api/salud-total/procesar',{method:'POST',headers:authH(),body:fd});
+    var r=await fetch('/api/salud-total/procesar',{method:'POST',headers:authH(),body:sube.fd});
     if(r.status===401){logout();return;}
-    if(!r.ok){var d=await r.json();hideLoading();toast(d.detail||'Error','error');return;}
+    if(!r.ok){
+      var d=await r.json().catch(function(){return{};});
+      hideLoading();
+      var porQue=stPorQueNo(r, d, 'No se pudo armar el archivo');
+      stAviso(escHtml(porQue), 'mal');
+      toast('No se descargó', porQue, 'error');
+      return;
+    }
     var blob=await r.blob();
+    var nombre=((r.headers.get('Content-Disposition')||'').split('filename=')[1]||'RTAGLOSA.txt').replace(/"/g,'');
+    var filas=Number(r.headers.get('X-Filas')||0);
+    var deLaVista=r.headers.get('X-Analisis-De-La-Vista-Previa')==='si';
     var url=URL.createObjectURL(blob);
     var a=document.createElement('a');
     a.href=url;
-    a.download=r.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g,'')||'RTAGLOSA.txt';
+    a.download=nombre;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     hideLoading();
-    toast('Archivo descargado','success');
-  }catch(e){hideLoading();toast('Error: '+e.message,'error');}
+    if(tipo==='ia') ST_ANALIZADO = { archivo: sube.file.name, tamano: sube.file.size, fecha: sube.fecha };
+    stAviso('<b>Se descargó ' + escHtml(nombre) + '</b>' + (filas ? ', con ' + fmtNum(filas) + ' renglones' : '') + '. '
+      + (deLaVista ? 'Lleva el mismo análisis que se vio en la vista previa. ' : '')
+      + 'Es el archivo que se carga en el portal de Salud Total.');
+    toast('Archivo descargado', nombre + (filas ? ' · ' + fmtNum(filas) + ' renglones' : ''), 'success');
+  }catch(e){
+    hideLoading();
+    stAviso('No hay conexión con el motor: ' + escHtml(e.message), 'mal');
+    toast('No se descargó','No hay conexión con el motor: '+e.message,'error');
+  }
 }
 
 // ─── ADMIN: RESET DE DATOS ─────────────────────────────────────────────────
@@ -39179,15 +39398,19 @@ function preAudPintarResumen(r){
 function preAudFila(e){
   var alertas = Number(e.total_alertas || 0);
   var sinIA = String(e.cruce_clinico_estado || '').indexOf('OMITIDO') === 0;
-  return '<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="preAudVerDetalle(' + Number(e.id) + ')" title="Ver los reparos de esta evaluación">' +
-    '<td style="padding:.5rem .6rem;font-weight:600">' + escHtml(e.factura || '—') + '</td>' +
+  // 13-11-2026 (PN-37): lo que una persona revisó a mano se marca. Las cifras de
+  // arriba no lo cuentan, y en la tabla salía mezclado sin decirlo.
+  var aMano = e.a_mano ? ' <span title="La revisó una persona en Validadores: no cuenta en las cifras de arriba" style="font-weight:600;font-size:.68rem;color:var(--text3);border:1px solid var(--border);border-radius:999px;padding:0 .4rem;white-space:nowrap">a mano</span>' : '';
+  return '<tr style="border-top:1px solid var(--border);cursor:pointer" tabindex="0" onclick="preAudVerDetalle(' + Number(e.id) + ')" onkeydown="if(event.key===\'Enter\')preAudVerDetalle(' + Number(e.id) + ')" title="Ver los reparos de esta evaluación">' +
+    '<td style="padding:.5rem .6rem;font-weight:600">' + escHtml(e.factura || '—') + aMano + '</td>' +
     '<td style="padding:.5rem .6rem;color:var(--text3);font-size:.76rem;white-space:nowrap">' + escHtml(fmtFecha(e.creado_en)) + '</td>' +
     '<td style="padding:.5rem .6rem">' + preAudPill(e.estado) + '</td>' +
     '<td style="padding:.5rem .6rem;text-align:center">' + (alertas ? alertas : '—') + '</td>' +
     '<td class="num" style="padding:.5rem .6rem;text-align:right">' + fmtCOP(e.valor_en_riesgo || 0) + '</td>' +
     '<td class="num" style="padding:.5rem .6rem;text-align:right;color:var(--text3)">' + fmtCOP(e.valor_factura || 0) + '</td>' +
     '<td style="padding:.5rem .6rem;font-size:.72rem;color:var(--text3);white-space:nowrap">' +
-      (sinIA ? 'sin cruce clínico' : escHtml(e.modelo_utilizado || '—')) + '</td>' +
+      // El nombre del modelo solo le llega a administración (regla del 06-10).
+      (sinIA ? 'sin cruce clínico' : escHtml(e.modelo_utilizado || (e.con_ia ? 'con IA' : '—'))) + '</td>' +
   '</tr>';
 }
 
@@ -39195,16 +39418,23 @@ function preAudPintarTabla(lista){
   var host = document.getElementById('preaud-tabla');
   if(!host) return;
   if(!lista.length){
+    // Con un filtro puesto decía «Todavía no hay evaluaciones», y no era cierto.
     host.innerHTML = '<div class="chart-card" style="padding:1.6rem;text-align:center;color:var(--text3)">' +
-      'Todavía no hay evaluaciones. Cuando el sistema del hospital empiece a consultar antes de timbrar, cada factura aparece acá.</div>';
+      (preAudConFiltros()
+        ? 'No hay evaluaciones con esos filtros. Quite el filtro o busque con otra parte del número.'
+        : 'Todavía no hay evaluaciones. Cuando el sistema del hospital empiece a consultar antes de facturar, cada factura aparece aquí.') + '</div>';
     return;
   }
-  host.innerHTML = '<div class="chart-card" style="padding:.4rem;overflow-x:auto">' +
+  // La lista trae las más recientes: si llegó al tope, se dice.
+  var tope = lista.length >= PREAUD_TOPE
+    ? '<div style="font-size:.76rem;color:var(--text3);padding:.3rem .6rem">Aquí van las ' + fmtNum(PREAUD_TOPE) + ' más recientes. Para ver otras, busque la factura o filtre por resultado.</div>'
+    : '';
+  host.innerHTML = tope + '<div class="chart-card" style="padding:.4rem;overflow-x:auto">' +
     '<table style="width:100%;border-collapse:collapse;font-size:.82rem">' +
     '<thead><tr style="text-align:left;color:var(--text3);font-size:.74rem">' +
       '<th style="padding:.5rem .6rem">Factura</th>' +
       '<th style="padding:.5rem .6rem">Fecha</th>' +
-      '<th style="padding:.5rem .6rem">Dictamen</th>' +
+      '<th style="padding:.5rem .6rem">Resultado</th>' +
       '<th style="padding:.5rem .6rem;text-align:center">Reparos</th>' +
       '<th style="padding:.5rem .6rem;text-align:right">En riesgo</th>' +
       '<th style="padding:.5rem .6rem;text-align:right">Valor factura</th>' +
@@ -39212,10 +39442,20 @@ function preAudPintarTabla(lista){
     '</tr></thead><tbody>' + lista.map(preAudFila).join('') + '</tbody></table></div>';
 }
 
-function preAudPedir(url){
+// Cuántas filas se piden de una vez.
+var PREAUD_TOPE = 300;
+function preAudConFiltros(){
+  return !!(((document.getElementById('preaud-estado') || {}).value || '')
+    || ((document.getElementById('preaud-factura') || {}).value || '').trim());
+}
+function preAudPedir(url, queNo){
   return fetch(url, {headers: authH()}).then(function(r){
-    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
+    // El motivo, en claro (decía «el servidor respondió con error 403 sin explicación»).
+    if(!r.ok) return _expPorQueNo(r, queNo || 'No se pudo leer').then(function(m){ throw new Error(m); });
     return r.json();
+  }, function(){
+    // Sin red el navegador dice «Failed to fetch»: se dice en claro.
+    throw new Error((queNo || 'No se pudo leer') + ': no hay conexión con el motor.');
   });
 }
 
@@ -39224,28 +39464,28 @@ function preAudCargar(){
   if(host) host.innerHTML = '<div class="chart-card" style="padding:1.6rem;text-align:center;color:var(--text3)">Cargando…</div>';
   var estado = (document.getElementById('preaud-estado') || {}).value || '';
   var factura = ((document.getElementById('preaud-factura') || {}).value || '').trim();
-  var qs = '?limite=300';
+  var qs = '?limite=' + PREAUD_TOPE;
   if(estado) qs += '&estado=' + encodeURIComponent(estado);
   if(factura) qs += '&factura=' + encodeURIComponent(factura);
 
-  preAudPedir('/pre-auditoria/resumen')
+  preAudPedir('/pre-auditoria/resumen', 'No se pudieron traer las cifras')
     .then(function(r){ PREAUD.resumen = r; preAudPintarResumen(r); })
     .catch(function(e){
       var t = document.getElementById('preaud-tarjetas');
-      if(t) t.innerHTML = '<div class="chart-card" style="padding:1rem;color:var(--text3)">No se pudieron traer las cifras (' + escHtml(e.message || 'error') + ').</div>';
+      if(t) t.innerHTML = '<div class="chart-card" style="padding:1rem;color:var(--text3)">' + escHtml(e.message || 'No se pudieron traer las cifras.') + '</div>';
     });
 
-  preAudPedir('/pre-auditoria/eventos' + qs)
+  preAudPedir('/pre-auditoria/eventos' + qs, 'No se pudo leer el tablero de pre-auditoría')
     .then(function(lista){ PREAUD.eventos = lista || []; preAudPintarTabla(PREAUD.eventos); })
     .catch(function(e){
       if(host) host.innerHTML = '<div class="chart-card" style="padding:1.4rem;color:var(--text3)">' +
-        'No se pudo leer el tablero de pre-auditoría (' + escHtml(e.message || 'error') + '). ' +
+        escHtml(e.message || 'No se pudo leer el tablero de pre-auditoría.') + ' ' +
         '<button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.78rem;margin-left:.4rem">Reintentar</button></div>';
     });
 }
 
 function preAudVerDetalle(id){
-  preAudPedir('/pre-auditoria/eventos/' + id)
+  preAudPedir('/pre-auditoria/eventos/' + id, 'No se pudo abrir la evaluación')
     .then(function(e){
       var alertas = e.alertas || [];
       var cuerpo = alertas.length
@@ -39256,14 +39496,14 @@ function preAudVerDetalle(id){
                 ' <span style="font-weight:500;color:var(--text3);font-size:.75rem">' + escHtml(a.codigo_glosa || '') + '</span></div>' +
               '<div style="font-size:.78rem;color:var(--text2);margin-top:.2rem">' + escHtml(a.detalle || '') + '</div>' +
               '<div style="font-size:.72rem;color:var(--text3);margin-top:.25rem">' +
-                escHtml(a.origen === 'IA' ? 'Lo levantó la IA — lo decide el médico auditor' : 'Regla determinista') +
+                escHtml(a.origen === 'IA' ? 'Lo levantó la IA — lo decide el médico auditor' : 'Regla fija del motor') +
                 ' · en riesgo ' + fmtCOP(a.valor_en_riesgo || 0) + '</div>' +
             '</div>';
           }).join('')
         : '<div style="color:var(--text3);font-size:.82rem">Sin reparos: esta factura pasó limpia.</div>';
       preAudModal('Factura ' + escHtml(e.factura || '') + ' · ' + preAudPill(e.estado), cuerpo);
     })
-    .catch(function(e){ toast('No se pudo abrir', e.message || 'Error', 'error'); });
+    .catch(function(e){ toast('No se pudo abrir', e.message || 'No hay conexión con el motor.', 'error'); });
 }
 
 function preAudModal(titulo, cuerpo){
@@ -39271,6 +39511,11 @@ function preAudModal(titulo, cuerpo){
   if(viejo) viejo.remove();
   var d = document.createElement('div');
   d.id = 'preaud-modal';
+  d.setAttribute('role', 'dialog');
+  d.setAttribute('aria-modal', 'true');
+  // Con Esc también se cierra (solo cerraba con el botón o tocando afuera).
+  var conEsc = function(ev){ if(ev.key === 'Escape'){ d.remove(); document.removeEventListener('keydown', conEsc); } };
+  document.addEventListener('keydown', conEsc);
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center';
   d.innerHTML = '<div style="background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:1.3rem;max-width:680px;width:92%;max-height:82vh;overflow:auto">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.9rem">' +

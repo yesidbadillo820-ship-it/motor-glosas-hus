@@ -65,6 +65,8 @@ def cliente(db, monkeypatch):
     auditor = UsuarioRecord(id=1, email="auditor@hus.gov.co", rol="AUDITOR", activo=1)
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[deps.get_auditor_o_superior] = lambda: auditor
+    # 13-11-2026 (PN-37): leer el tablero lo puede cualquier sesión.
+    app.dependency_overrides[deps.get_usuario_actual] = lambda: auditor
     try:
         yield TestClient(app)
     finally:

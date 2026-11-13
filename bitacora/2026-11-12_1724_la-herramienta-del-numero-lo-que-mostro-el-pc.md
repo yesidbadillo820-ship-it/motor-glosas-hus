@@ -59,6 +59,9 @@ Get-Content data\autodeploy.log -Tail 12
   `2026-11-12_1600_la-herramienta-del-numero-de-las-glosas-con-el-motor-abierto.md`).
   El 2 nuevo dice además cuántos segundos tendría ocupada la base y cuánto crecería.
 - **El paso 3**, si el ensayo sale bien, en un rato quieto. Pide escribir CONVERTIR.
+- **13-11:** el PC ya tiene la versión nueva y los pasos 1 y 2 salieron bien con ella
+  (`2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
+  Solo falta el paso 3.
 
 #### LO QUE SIGUE
 

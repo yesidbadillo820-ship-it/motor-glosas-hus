@@ -3702,6 +3702,14 @@ la sección 7, «Página nueva».
   excel de recepcion este excel siempre traera fechas». → *Sin preguntar:* no
   se inventa una regla para las glosas sin fecha. Las fechas llegan con el
   Excel de recepción. *(29-10-2026 · chat de ese día)*
+  - 13-11-2026 (lo anotó Claude; es un dato, no una decisión): en el PC
+    hay 3.084 glosas de 9.295 sin fecha de recepción ni de radicación,
+    todas con «20 días» guardados. Sin fechas, esos días no corren: no
+    salen como vencidas ni como por vencer. De esas, 3.082 siguen en
+    juego. No llegaron por el Excel de recepción: se contestaron con
+    «Analizar glosa», y siguen entrando (649 en noviembre). Lo que falta
+    decidir quedó en P-207
+    (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
 
 Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 («listo vamos por partes»), con las fotos de `/v2` en el PC.
@@ -4455,6 +4463,110 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `static/index.html`, `static/v2/v2-base.js`,
   `static/v2/v2-embebidas.js`;
   `bitacora/2026-11-12_1724_arreglos-de-expediente.md`)*
+- **PN-37 · «Sugerencias»: se arreglan los nueve puntos de la prueba, y
+  lo que salga en los botones que faltan.** Yesid, 13-11-2026
+  (9:10 a. m.), con la evaluación y lo que había que decidir (P-205) a
+  la vista: «arregla todo lo de sugerencias y todo lo que salga en los
+  botones que hacen falta, luego a darle full con el boton de ANALIZAR
+  GLOSA». → *Sin preguntar:* los nueve puntos se corrigen como los
+  propuso la nota de la prueba. Lo que salga en «Diagnóstico»,
+  «Pre-auditoría antes de facturar» y «Salud Total» se arregla en la
+  misma tanda, sin esperar otra orden. Lo que sea decisión de una
+  persona se sigue preguntando.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **el botón «Sugerencias» abre el Buzón con lo que reportó el
+      equipo** (P-177.2): las mismas reglas, sin los avisos de los
+      bots. No se quitó ningún botón (PN-04) y el del menú sigue siendo
+      de administración; coordinación lo ve en el Buzón, con «Solo del
+      equipo»;
+    - **para resolver, descartar o verificar hay que escribir la
+      nota**, también por la ruta de la pantalla vieja, y «Cancelar» no
+      cambia nada;
+    - **el bombillo va en la barra de arriba de las pantallas nuevas**
+      (P-177.3). En las de siempre se usa el de adentro, para que no
+      salgan dos;
+    - **«Mis reportes»**, en la ventana del bombillo: cada reporte con
+      su estado y lo que le contestaron, con el nombre de quien
+      contestó y nunca con el correo. No trae los avisos de los bots
+      que quedan a nombre de quien corrió el proceso;
+    - **topes:** el título y la descripción se miden sin los espacios
+      de los bordes; la descripción, máximo 5.000 letras; la lista dice
+      cuántas hay cuando no las trae todas (200);
+    - **un reporte cerrado se puede volver a abrir**, sin borrar su
+      seguimiento;
+    - **el reporte guarda la glosa que estaba abierta**, y quien lo
+      atiende llega a ella con un enlace.
+  - **Lo que no se tocó:** el mensaje «Se requiere rol SUPER_ADMIN» es
+    de todo el motor, no de esta pantalla. Y la pantalla vieja sigue en
+    el archivo, pero ya no se llega a ella.
+  - **«Diagnóstico»** (lo propuso Claude; se hizo así):
+    - **se lee en modo oscuro.** La causa era de toda la página de
+      siempre, y se arregló ahí;
+    - **«Reindexar soportes» pregunta antes** y dice que tarda, como el
+      botón de «Soportes»;
+    - **el gasto de la IA es solo de administración**, como su pantalla
+      (regla del 06-10), y dice el nombre, no el correo;
+    - **en claro y de «usted»:** «Gasto de la IA» (antes «Billing
+      forense IA»), «Principal» y «Respaldo», «Hay algo caído o sin
+      configurar»;
+    - **«Estado de IAs» dice si la clave está**, sin mostrar nada de
+      ella;
+    - **con la dirección directa** se dice de quién es la pantalla.
+    Lo que no se tocó quedó preguntado en P-208
+    (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).
+  - **«Pre-auditoría antes de facturar»** (lo propuso Claude; se hizo
+    así):
+    - **consulta la puede leer**, porque ya la tenía en el menú y el
+      motor le decía que no. Anotar una evaluación sigue pidiendo
+      gestor o más;
+    - **la hora es la de Bogotá** y **se busca por un pedazo del
+      número**;
+    - **el modelo de IA solo le llega a administración** (regla del
+      06-10), y el correo de quien revisó a mano ya no viaja;
+    - **el título es el del menú** (decía «Pre-Auditoría Concurrente»),
+      y lo revisado a mano va marcado en la tabla.
+    (`bitacora/2026-11-13_1048_prueba-y-arreglos-de-pre-auditoria-antes-de-facturar.md`)
+  - **«Salud Total»** (lo propuso Claude; se hizo así):
+    - **el archivo de respuesta sale siempre con sus 12 columnas.** El
+      texto de extemporaneidad traía la barra que separa las columnas:
+      se cambió por punto y coma, sin tocar las palabras;
+    - **la IA avisa lo que cuesta antes de arrancar, y no se paga dos
+      veces:** lo analizado se guarda 30 minutos y «Descargar» baja eso
+      mismo;
+    - **consulta ya no la tiene en el menú:** es una pantalla de
+      trabajo y el motor no le dejaba ni la vista previa;
+    - **el campo de la fecha se ve desde que se abre**, y los avisos
+      dicen qué pasó.
+    Cómo acortar el texto de extemporaneidad quedó preguntado en P-209
+    (`bitacora/2026-11-13_1048_prueba-y-arreglos-de-salud-total.md`).
+  *(13-11-2026 · chat de ese día · `app/services/buzon.py`,
+  `app/api/routers/sugerencias.py`, `app/api/routers/buzon.py`,
+  `static/v2/v2-entrada.js`, `static/v2/v2-base.js`,
+  `static/v2/v2-embebidas.js`, `static/v2.html`, `static/index.html`;
+  `bitacora/2026-11-13_0948_arreglos-de-sugerencias.md`)*
+- **PN-38 · «Analizar glosa» con escritos de IA de verdad: lo que le
+  llega a la entidad.** Yesid, el 13-11-2026: «luego a darle full con el
+  boton de ANALIZAR GLOSA que es lo mas nos interesa para finalizar
+  semana». Se pasaron por la pantalla los 16 escritos reales de la
+  quinta corrida de la batería «al límite», con una IA de mentira que
+  los devolvía tal cual (no se gastó nada). Salieron dos cosas:
+  - **Los recuadros «… LO DECIDE EL AUDITOR» salían del hospital.**
+    Llegaban al PDF radicable, al Excel radicable, al texto del Formato
+    DGH y a «Copiar texto», debajo de la firma del hospital: «esa cifra
+    le da la razón a la entidad en parte… El motor no recomienda
+    defender el 100 %». El limpiador los quitaba título por título, y
+    desde el 08-10 se agregaron cuatro sin anotarlos. Ahora sale la
+    familia entera; en pantalla se siguen viendo. *No es decisión
+    nueva:* es la regla del 21-09 («los cuadros que son para el auditor
+    y no para la entidad»), que se había quedado corta.
+  - **Un escrito NO LISTO se bajaba como «radicable» sin decir nada.**
+    Ahora el PDF pregunta antes, con el motivo («el PDF le sirve para
+    revisarlo, no para radicarlo»), y «Copiar texto» lo dice en el
+    aviso. Con un escrito listo, nada cambia. *Lo propuso Claude;* falta
+    que Yesid lo confirme. Si se bloquea del todo es P-210.
+  *(13-11-2026 · chat de ese día · `app/utils/html_a_texto.py`,
+  `static/index.html`;
+  `bitacora/2026-11-13_1156_analizar-glosa-con-escritos-reales-de-ia.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6861,8 +6973,13 @@ Claude; nada está aprobado.
      Buzón».
   2. **«Sugerencias» de Administración** trabaja las mismas filas: ¿se junta con
      el Buzón?
+     → *Hecho el 13-11-2026 (PN-37), como lo propuso Claude:* el botón abre el
+     Buzón con lo que reportó el equipo. Yesid ordenó «arregla todo lo de
+     sugerencias»; falta que confirme que lo quería así.
   3. **El menú nuevo no tiene «Reportar un fallo»** (solo la página vieja, y
      escondido): ¿se pone, y que llegue al Buzón?
+     → *Hecho el 13-11-2026 (PN-37), como lo propuso Claude:* el bombillo va en
+     la barra de arriba, y lo reportado llega al Buzón.
   4. **¿El menú dice cuántas incidencias hay abiertas?** La ruta existe y nadie
      la usa.
 
@@ -7510,6 +7627,13 @@ Claude; nada está aprobado.
   *Mientras tanto:* no se toca nada. *(12-11-2026 · chat de ese día ·
   `bitacora/2026-11-12_1627_el-motor-para-otras-ips-que-hay-y-que-falta.md`
   · decide Yesid)*
+  - 13-11-2026 (lo anotó Claude): Yesid volvió a preguntar: «que paso
+    con lo que pedi ayer de que me dijera como se veria este motor si
+    fuera para vender y no solo enfocado en cosas del HUS». El 12-11 se
+    le había contestado solo con palabras. Se le mostró un **montaje**
+    (cuatro pantallas con una clínica inventada, en una página privada).
+    El motor no se cambió y las cuatro decisiones siguen abiertas
+    (`bitacora/2026-11-13_0917_el-motor-para-otras-ips-el-montaje-para-verlo.md`).
 - **P-205 · «Sugerencias»: lo que hay que decidir.** Salió de la prueba de
   la pantalla, en la copia con datos ficticios
   (`bitacora/2026-11-12_1727_prueba-y-error-de-sugerencias.md`, nueve
@@ -7535,6 +7659,101 @@ Claude; nada está aprobado.
   Si se junta con el Buzón (punto 1), los puntos 2 y 3 y casi todo el 6
   desaparecen sin tocarlos. *Mientras tanto:* como está. *(12-11-2026 ·
   prueba y error de «Sugerencias» · decide Yesid)*
+  → *Hecho el 13-11-2026 (PN-37):* Yesid ordenó «arregla todo lo de
+  sugerencias» y los seis puntos se hicieron como están propuestos
+  aquí. *Lo que sigue siendo de él:* confirmar que «Sugerencias» sea
+  el Buzón con lo del equipo, que el botón del menú siga siendo solo
+  de administración y el tope de 5.000 letras
+  (`bitacora/2026-11-13_0948_arreglos-de-sugerencias.md`).
+- **P-207 · Las glosas que se contestan en «Analizar» sin ninguna
+  fecha.** (Nació como P-206. Ese mismo día otro chat tomó ese número
+  para la fórmula de MG-01, en el #1151, y este pasó al siguiente
+  libre.) Salió del PC el 13-11-2026
+  (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
+  Hay 3.082 glosas contestadas con «Analizar glosa» a las que no se les
+  puso la fecha de radicación ni la de recepción (en el formulario las
+  dos son opcionales): 1.394 de septiembre, 1.039 de octubre y 649 de
+  lo que va de noviembre. Valen $ 890.241.866. Todas tienen su escrito
+  y están «RESPONDIDA», sin constancia de radicación. Sin fecha no hay
+  desde cuándo contarles el plazo: no salen como vencidas ni como por
+  vencer. De las 6.179 que sí tienen fecha y siguen en juego
+  ($ 18.033.492.203), 4.628 salen vencidas. El «20 días» que muestran
+  no es un plazo: es el número con que «Analizar» guarda una glosa sin
+  fechas. **Se respeta PN-07:** no se inventa una regla para ellas.
+  Lo que falta decidir (*lo propuso Claude*):
+  1. **De aquí en adelante:** ¿«Analizar» debe pedir la fecha de
+     recepción antes de guardar, o al menos avisar que falta? Hoy deja
+     guardar sin ninguna.
+  2. **Las 3.082 que ya están:** ¿se dejan así, o se busca ponerles su
+     fecha de recepción de verdad (por ejemplo, del Excel de
+     recepción)? No se les inventa una.
+  *Mientras tanto:* como está. *(13-11-2026 · lo que mostró el PC ·
+  decide Yesid)*
+- **P-208 · «Diagnóstico»: el pedazo de la clave que se muestra, y
+  quién ve los modelos de IA.** Salió de la prueba de «Diagnóstico»
+  (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).
+  1. **La tarjeta «Motor» muestra los primeros 10 caracteres de la
+     clave de Groq**, y en «Ver detalles técnicos» los de las tres.
+     Además, cuando una clave está mala, el aviso que ve cualquier
+     gestor al analizar dice «la que usó: gsk_…» con esos 10
+     caracteres. Se puso así a propósito el 04-08-2026, para comparar
+     la clave en uso con la del archivo. El 09-09-2026 se decidió lo
+     contrario para el registro del motor: «una credencial no se
+     publica "un poquito"». Las dos decisiones se contradicen.
+     *Lo propone Claude:* mostrar una huella (un código corto que no
+     sale de la clave) en vez del pedazo; sirve igual para ver si dos
+     claves son distintas.
+  2. **Las cuentas del gasto de la IA de «Informes»** le muestran a
+     coordinación los nombres de los modelos. La regla del 06-10 dice
+     que el proveedor y el modelo solo los ve el administrador. ¿Se
+     les quita el nombre del modelo, o coordinación sí los puede ver?
+  *Mientras tanto:* las dos cosas siguen como están. La pantalla del
+  gasto de «Diagnóstico» sí quedó solo para administración (PN-37).
+  *(13-11-2026 · prueba y error de «Diagnóstico» · decide Yesid)*
+- **P-209 · «Salud Total»: el texto de extemporaneidad no cabe, y dice
+  «marco contractual vigente».** Salió de la prueba de «Salud Total»
+  (`bitacora/2026-11-13_1048_prueba-y-arreglos-de-salud-total.md`).
+  1. **La respuesta sale sin la petición de levantar la glosa.** Salud
+     Total admite 500 letras por observación y el texto de
+     extemporaneidad mide 578. El motor lo corta en el último punto que
+     cabe: termina en «(HAN TRANSCURRIDO N DÍAS HÁBILES).» y se pierde
+     «SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD
+     DE LAS GLOSAS. CARTERA@HUS.GOV.CO.». Para las ratificadas ya hay
+     un texto corto; para las extemporáneas no.
+     *Lo propone Claude:* el mismo texto sin «(CRITERIO INSTITUCIONAL
+     HUS)» y sin «(20 DÍAS EPS FORMULAR; 15 DÍAS IPS RESPONDER; 10 DÍAS
+     EPS DECIDIR)». Queda en 482 letras y conserva la petición. El
+     texto completo de la propuesta está en la nota.
+  2. **Ese texto dice «CONFORME AL MARCO CONTRACTUAL VIGENTE».** El
+     motor tiene anotado que con Salud Total no hay contrato, y por eso
+     el texto de tarifas dice «SIN CONTRATO VIGENTE ENTRE LAS PARTES».
+     Las dos frases pueden salir en el mismo archivo. ¿Qué debe decir
+     el de extemporaneidad?
+  *Mientras tanto:* el texto sigue igual y se sigue recortando, pero la
+  pantalla ya lo avisa: «a N respuesta(s) se les recortó el final».
+  *(13-11-2026 · prueba y error de «Salud Total» · decide Yesid)*
+- **P-210 · «Analizar glosa»: el PDF de un escrito NO LISTO, y los
+  papeles que ya salieron con los recuadros del auditor.** Salió de la
+  prueba con escritos reales de IA (PN-38,
+  `bitacora/2026-11-13_1156_analizar-glosa-con-escritos-reales-de-ia.md`).
+  1. **¿El PDF de un escrito NO LISTO se bloquea, o lleva una marca de
+     borrador?** Desde el 06-10 un escrito así no deja «Marcar
+     respondida», pero su PDF salía igual que uno listo: el encabezado y
+     la firma del hospital, y adentro la frase por la que el motor lo
+     frenó. Hoy pregunta antes y avisa (PN-38). *Lo propone Claude:*
+     dejarlo así, porque el freno a veces se equivoca y el auditor puede
+     necesitar el papel; o, si lo prefiere, que el PDF diga arriba
+     «BORRADOR — NO LISTO PARA RADICAR».
+  2. **Los papeles que ya salieron.** Desde el 09-10-2026 (el de la ARL
+     desde el 14-10 y el de la fecha del servicio desde el 11-11) el PDF,
+     el Excel radicable, el texto del Formato DGH y lo copiado de una
+     glosa con esos recuadros los llevaban. El motor no anota cuándo se
+     baja un PDF, así que no se sabe cuántos se radicaron así. El comando
+     de la nota dice cuántas glosas guardadas los traen y cuántas tienen
+     radicado. *Lo que decide Yesid:* si se revisan esas respuestas con
+     la entidad, por ejemplo en la conciliación.
+  *Mientras tanto:* como quedó en PN-38. *(13-11-2026 · prueba de
+  «Analizar glosa» con escritos reales · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

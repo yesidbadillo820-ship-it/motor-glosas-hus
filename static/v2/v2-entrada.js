@@ -822,26 +822,48 @@
 
   // ── Buzón ───────────────────────────────────────────────────────────
 
-  var filtrosBuzon = { estado: 'ABIERTOS', categoria: '', gravedad: '', origen: '', tareas: false };
+  var filtrosTodo = { estado: 'ABIERTOS', categoria: '', gravedad: '', origen: '', tareas: false };
+  // 13-11-2026 (PN-37): «Sugerencias» es esta misma pantalla con lo que reportó
+  // el equipo. Antes era otra pantalla sobre las mismas filas, con otras reglas:
+  // dejaba cerrar sin nota, mezclaba los avisos de los bots y corría la hora.
+  var filtrosEquipo = { estado: 'ABIERTOS', categoria: '', gravedad: '', origen: 'HUMANO', tareas: false };
+  var enUso = filtrosTodo;
 
-  function mostrarBuzon(cont, params) {
+  function mostrarSugerencias(cont, params) {
+    mostrarBuzon(cont, params, true);
+  }
+
+  function mostrarBuzon(cont, params, soloEquipo) {
     detenerSondeo();
+    enUso = soloEquipo ? filtrosEquipo : filtrosTodo;
+    var filtrosBuzon = enUso; // lo de abajo lee y escribe los filtros de la pantalla abierta
     if (!V2.esCoordinacion()) {
-      cont.innerHTML = V2.cabeza('Buzón', '', '', 'Centro de control') +
-        V2.vacio('El buzón lo trabaja la coordinación', 'Lo que encuentra el motor en su proceso lo ve en «Subir Excel».');
+      cont.innerHTML = soloEquipo
+        ? V2.cabeza('Sugerencias', '', '', 'Centro de control') +
+          V2.vacio('Los reportes del equipo los atiende coordinación', 'Los suyos los ve con el bombillo de arriba, en «Mis reportes».')
+        : V2.cabeza('Buzón', '', '', 'Centro de control') +
+          V2.vacio('El buzón lo trabaja la coordinación', 'Lo que encuentra el motor en su proceso lo ve en «Subir Excel».');
       return;
     }
     cont.innerHTML =
-      V2.cabeza(
+      (soloEquipo
+        ? V2.cabeza(
+            'Sugerencias',
+            'Lo que reportó el equipo con el bombillo: fallos, mejoras e ideas. Para resolver o descartar un reporte se escribe ' +
+              'qué se hizo o por qué: quien lo reportó lo ve en «Mis reportes».',
+            '<a class="btn-secondary" href="#/buzon">Ver todo el buzón</a>',
+            'Centro de control'
+          )
+        : V2.cabeza(
         'Buzón',
         'Lo que encontraron los bots y lo que reportó el equipo, <b>una fila por causa raíz</b>. Cada una dice quién la arregla: ' +
           'el archivo (el dato vino mal), una persona (decide o completa) o el motor (hay que cambiar el código). Lo resuelto se ' +
           'verifica solo: si un proceso posterior ya no lo encuentra, pasa a «Verificada»; si vuelve, se reabre.',
         '<a class="btn-secondary" href="#/entrada">Subir Excel</a>',
         'Centro de control'
-      ) +
+      )) +
       '<div id="bz-cifras">' + V2.cargando('Leyendo el buzón…') + '</div>' +
-      '<section class="v2-caja eu-bloque"><div class="v2-filtros" id="bz-filtros">' +
+      '<section class="v2-caja eu-bloque"><div class="v2-filtros' + (soloEquipo ? ' bz-solo-equipo' : '') + '" id="bz-filtros">' +
       '<select class="v2-control" id="bz-estado" aria-label="Estado">' +
       [['ABIERTOS', 'Abiertas y en revisión'], ['', 'Todas'], ['RESUELTA', 'Resueltas'], ['VERIFICADA', 'Verificadas'], ['DESCARTADA', 'Descartadas']]
         .map(function (o) { return '<option value="' + o[0] + '"' + (filtrosBuzon.estado === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
@@ -868,6 +890,8 @@
   }
 
   function cargarBuzon(cont, abrirId) {
+    var filtrosBuzon = enUso;
+    var soloEquipo = enUso === filtrosEquipo;
     var lista = cont.querySelector('#bz-lista');
     lista.innerHTML = V2.cargando('Leyendo el buzón…');
     var q = '?estado=' + encodeURIComponent(abrirId ? '' : filtrosBuzon.estado) +
@@ -875,17 +899,23 @@
       '&origen=' + encodeURIComponent(filtrosBuzon.origen) + (filtrosBuzon.tareas ? '&solo_tareas=true' : '');
     api('/buzon' + q)
       .then(function (r) {
-        pintarCifras(cont, r.resumen);
+        pintarCifras(cont, r.resumen, soloEquipo);
         var items = r.items || [];
         if (!items.length) {
-          lista.innerHTML = V2.vacio('No hay nada con esos filtros', filtrosBuzon.estado === 'ABIERTOS' ? 'El buzón está al día.' : 'Pruebe con otro filtro.');
+          lista.innerHTML = soloEquipo && filtrosBuzon.estado === 'ABIERTOS'
+            ? V2.vacio('No hay reportes del equipo por atender', 'Los que ya se atendieron salen con el filtro «Todas».')
+            : V2.vacio('No hay nada con esos filtros', filtrosBuzon.estado === 'ABIERTOS' ? 'El buzón está al día.' : 'Pruebe con otro filtro.');
           return;
         }
-        lista.innerHTML = '<div class="bz-lista">' + items.map(tarjetaIncidencia).join('') + '</div>';
+        // La lista trae las primeras: si hay más, se dice (antes traía 200 y callaba).
+        var hayMas = (r.total || 0) > items.length
+          ? '<p class="v2-tenue bz-hay-mas">Hay ' + V2.num(r.total) + ' con esos filtros. Aquí van las ' + V2.num(items.length) + ' primeras: use los filtros para acercarse.</p>'
+          : '';
+        lista.innerHTML = hayMas + '<div class="bz-lista">' + items.map(tarjetaIncidencia).join('') + '</div>';
         V2.pintarIconos(lista);
         lista.querySelectorAll('[data-accion]').forEach(function (b) {
           b.onclick = function () {
-            accion(cont, Number(b.getAttribute('data-id')), b.getAttribute('data-accion'));
+            accion(cont, Number(b.getAttribute('data-id')), b.getAttribute('data-accion'), b.getAttribute('data-equipo') === '1');
           };
         });
         lista.querySelectorAll('details[data-casos]').forEach(function (det) {
@@ -910,9 +940,23 @@
       });
   }
 
-  function pintarCifras(cont, s) {
+  function pintarCifras(cont, s, soloEquipo) {
     var caja = cont.querySelector('#bz-cifras');
     if (!s) return;
+    if (soloEquipo) {
+      // Solo lo que reportó la gente: los avisos de los bots no cuentan aquí.
+      var p = s.de_personas || {};
+      caja.innerHTML =
+        '<div class="stat-grid eu-cifras">' +
+        V2.tarjeta({ etiqueta: 'Por atender', valor: V2.num(p.ABIERTA || 0), nota: 'nadie los ha tomado', icono: 'idea', tono: p.ABIERTA ? 'rojo' : 'verde' }) +
+        V2.tarjeta({ etiqueta: 'En revisión', valor: V2.num(p.EN_REVISION || 0), nota: 'alguien los está mirando', icono: 'ojo', tono: 'ambar' }) +
+        V2.tarjeta({ etiqueta: 'Resueltos', valor: V2.num((p.RESUELTA || 0) + (p.VERIFICADA || 0)), nota: 'con su nota de qué se hizo', icono: 'ok', tono: 'verde' }) +
+        V2.tarjeta({ etiqueta: 'Descartados', valor: V2.num(p.DESCARTADA || 0), nota: 'con su nota de por qué', icono: 'nota', tono: 'azul' }) +
+        V2.tarjeta({ etiqueta: 'Reportes en total', valor: V2.num(p.total || 0), nota: 'desde que existe el bombillo', icono: 'buzon', tono: 'azul' }) +
+        '</div>';
+      V2.pintarIconos(caja);
+      return;
+    }
     var c = s.abiertas_por_categoria || {};
     caja.innerHTML =
       '<div class="stat-grid eu-cifras">' +
@@ -937,16 +981,23 @@
     if (abierta && !i.es_tarea && i.origen === 'BOT') botones.push(['TAREA', 'Volverla tarea de mejora…']);
     if (i.estado === 'RESUELTA') botones.push(['VERIFICADA', 'Verificada…']);
     if (abierta) botones.push(['DESCARTADA', 'Descartar…']);
+    // Un reporte del equipo ya cerrado se puede volver a abrir (los de los bots
+    // se reabren solos si vuelven a aparecer).
+    if (!abierta && i.origen !== 'BOT') botones.push(['ABIERTA', 'Volver a abrir']);
     return (
       '<article class="bz-item bz-' + esc((i.gravedad || 'BAJA').toLowerCase()) + '" data-incidencia-id="' + i.id + '">' +
       '<div class="bz-cabeza">' +
       (i.gravedad ? tag(i.gravedad, TONO_GRAVEDAD[i.gravedad]) : '') +
-      (i.categoria ? tag(QUIEN[i.categoria] || i.categoria, TONO_CATEGORIA[i.categoria]) : tag(i.tipo || 'Del equipo', 'gris')) +
+      (i.categoria ? tag(QUIEN[i.categoria] || i.categoria, TONO_CATEGORIA[i.categoria]) : tag(NOMBRE_DEL_TIPO[i.tipo] || i.tipo || 'Del equipo', 'gris')) +
       estadoTag(i.estado) + (i.es_tarea ? tag('Tarea de mejora', 'teal') : '') +
       '<span class="v2-tenue bz-quien">' + esc(i.origen === 'BOT' ? 'Lo detectó: ' + (i.bot || 'un bot') + (i.regla ? ' · regla ' + i.regla : '') : 'Lo reportó: ' + (i.autor_nombre || i.autor_email || '')) +
       ' · ' + esc(fechaHora(i.ultima_vez || i.creado_en)) + '</span></div>' +
-      '<h3 class="bz-titulo">' + esc(i.titulo) + (i.ocurrencias > 1 ? ' <span class="v2-tenue">— ' + V2.num(i.ocurrencias) + ' casos</span>' : '') + '</h3>' +
+      '<h3 class="bz-titulo">' + esc(i.titulo || '(sin título)') + (i.ocurrencias > 1 ? ' <span class="v2-tenue">— ' + V2.num(i.ocurrencias) + ' casos</span>' : '') + '</h3>' +
       '<p class="bz-desc">' + esc(i.descripcion) + '</p>' +
+      (i.origen !== 'BOT' && (i.pagina || i.glosa_id)
+        ? '<p class="v2-tenue bz-desde">' + (i.pagina ? 'Lo reportó desde ' + esc(nombreDeLaPantalla(i.pagina)) : '') +
+          (i.glosa_id ? (i.pagina ? ' · ' : '') + '<a href="#/analizar?responder=' + Number(i.glosa_id) + '">Abrir la glosa que tenía abierta</a>' : '') + '</p>'
+        : '') +
       (i.recomendacion ? '<p class="bz-reco"><b>Qué hacer:</b> ' + esc(i.recomendacion) + '</p>' : '') +
       (entidades ? '<div class="bz-entidades">' + entidades + '</div>' : '') +
       (i.origen === 'BOT' ? '<details data-casos="' + i.id + '"><summary>Ver los casos y su evidencia</summary><div class="bz-casos">' + V2.cargando('Leyendo los casos…') + '</div></details>' : '') +
@@ -954,7 +1005,8 @@
       '<div class="bz-acciones">' +
       (i.proceso_id ? '<a class="btn-secondary" href="#/entrada?proceso=' + i.proceso_id + '">Ver el proceso</a>' : '') +
       botones.map(function (b) {
-        return '<button type="button" class="' + (b[0] === 'RESUELTA' ? 'btn-primary' : 'btn-secondary') + '" data-accion="' + b[0] + '" data-id="' + i.id + '">' + esc(b[1]) + '</button>';
+        return '<button type="button" class="' + (b[0] === 'RESUELTA' ? 'btn-primary' : 'btn-secondary') + '" data-accion="' + b[0] + '" data-id="' + i.id + '"' +
+          (i.origen !== 'BOT' ? ' data-equipo="1"' : '') + '>' + esc(b[1]) + '</button>';
       }).join('') +
       '</div></article>'
     );
@@ -983,12 +1035,12 @@
       });
   }
 
-  function accion(cont, id, que) {
+  function accion(cont, id, que, delEquipo) {
     var conNota = que === 'RESUELTA' || que === 'DESCARTADA' || que === 'VERIFICADA' || que === 'TAREA';
     if (!conNota) {
       api('/buzon/' + id, { method: 'PUT', body: { estado: que, nota: '' } })
         .then(function () {
-          V2.aviso('Quedó en revisión.', 'ok');
+          V2.aviso(que === 'ABIERTA' ? 'Quedó abierto otra vez.' : 'Quedó en revisión.', 'ok');
           cargarBuzon(cont);
           V2.actualizarInsignias && V2.actualizarInsignias();
         })
@@ -1003,6 +1055,15 @@
       VERIFICADA: ['Marcar como verificada', 'Cómo se comprobó. El motor también la verifica solo cuando un proceso ya no la encuentra.', 'Marcar verificada'],
       TAREA: ['Volverla tarea de mejora', 'Qué hay que cambiar en el motor. La tarea sigue el mismo camino: resuelta y verificada.', 'Crear la tarea'],
     }[que];
+    // Un reporte del equipo no «vuelve a aparecer solo»: lo que se escriba aquí es
+    // la respuesta para quien lo reportó (13-11-2026, PN-37).
+    if (delEquipo && que !== 'TAREA') {
+      titulos = {
+        RESUELTA: ['Marcar como resuelto', 'Qué se hizo. Quien lo reportó lo lee en «Mis reportes».', 'Marcar resuelto'],
+        DESCARTADA: ['Descartar', 'Por qué no se va a hacer. Quien lo reportó lo lee en «Mis reportes».', 'Descartar'],
+        VERIFICADA: ['Marcar como verificado', 'Cómo se comprobó que quedó bien. Quien lo reportó lo lee en «Mis reportes».', 'Marcar verificado'],
+      }[que];
+    }
     var v = V2.ventana(
       titulos[0],
       '<form class="fx-form"><label class="v2-campo">' + esc(titulos[1]) + '<textarea name="nota" maxlength="1000"' + (que === 'TAREA' ? '' : ' required minlength="4"') + '></textarea></label>' +
@@ -1033,6 +1094,144 @@
     });
   }
 
+  // De dónde se reportó: «/clasica#mis-glosas» → «Mis glosas».
+  function nombreDeLaPantalla(pagina) {
+    var id = String(pagina || '').replace(/^.*#\/?/, '').replace(/[?&].*$/, '');
+    var del = V2.pantallaDelMenu ? V2.pantallaDelMenu(id) : null;
+    if (del && del.t) return '«' + del.t + '»';
+    var deSiempre = V2.marcos && V2.marcos.DE_SIEMPRE ? V2.marcos.DE_SIEMPRE[id] : '';
+    return deSiempre ? '«' + deSiempre + '»' : 'el motor';
+  }
+
+  // ── Reportar (el bombillo) y «Mis reportes» ─────────────────────────
+  // 13-11-2026 (PN-37). El bombillo solo estaba en las pantallas de siempre: en
+  // Inicio, la Bandeja o el Buzón no había cómo reportar. Y quien reportaba no
+  // volvía a saber nada: ahora la misma ventana le muestra sus reportes y lo que
+  // le contestaron.
+  var TIPOS_DE_REPORTE = [['BUG', 'Fallo'], ['MEJORA', 'Mejora'], ['IDEA', 'Idea'], ['OTRO', 'Otro']];
+  // El tipo en claro, también en la tarjeta del Buzón (decía «BUG»).
+  var NOMBRE_DEL_TIPO = {};
+  TIPOS_DE_REPORTE.forEach(function (t) {
+    NOMBRE_DEL_TIPO[t[0]] = t[1];
+  });
+
+  function abrirReportar(verMios) {
+    var v = V2.ventana(
+      'Reportar un fallo o sugerir una mejora',
+      '<div class="rp-pestanas" role="tablist">' +
+        '<button type="button" class="rp-pestana" data-rp="nuevo" role="tab">Reportar</button>' +
+        '<button type="button" class="rp-pestana" data-rp="mios" role="tab">Mis reportes</button></div>' +
+        '<div data-rp-cuerpo></div>'
+    );
+    var cuerpo = v.cuerpo.querySelector('[data-rp-cuerpo]');
+    function elegir(cual) {
+      v.cuerpo.querySelectorAll('.rp-pestana').forEach(function (b) {
+        var activa = b.getAttribute('data-rp') === cual;
+        b.classList.toggle('activa', activa);
+        b.setAttribute('aria-selected', activa ? 'true' : 'false');
+      });
+      if (cual === 'mios') pintarMisReportes(cuerpo);
+      else pintarFormularioDeReporte(cuerpo, v, elegir);
+    }
+    v.cuerpo.querySelectorAll('.rp-pestana').forEach(function (b) {
+      b.onclick = function () {
+        elegir(b.getAttribute('data-rp'));
+      };
+    });
+    elegir(verMios ? 'mios' : 'nuevo');
+  }
+
+  function pintarFormularioDeReporte(cuerpo, v, elegir) {
+    cuerpo.innerHTML =
+      '<form class="fx-form rp-form">' +
+      '<fieldset class="rp-tipos"><legend>Qué es</legend>' +
+      TIPOS_DE_REPORTE.map(function (t, n) {
+        return '<label><input type="radio" name="tipo" value="' + t[0] + '"' + (n ? '' : ' checked') + '/> ' + esc(t[1]) + '</label>';
+      }).join('') +
+      '</fieldset>' +
+      '<label class="v2-campo">Título<input name="titulo" type="text" required minlength="4" maxlength="200" placeholder="Por ejemplo: el botón Guardar no responde"/></label>' +
+      '<label class="v2-campo">Qué pasó<textarea name="descripcion" required minlength="10" maxlength="5000" rows="5" ' +
+      'placeholder="Qué estaba haciendo, qué esperaba y qué pasó."></textarea></label>' +
+      '<p class="v2-tenue">Se guarda con su nombre y la pantalla en la que está.</p>' +
+      '<div class="v2-error oculto" role="alert"></div>' +
+      '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+      '<button type="submit" class="btn-primary">Enviar</button></div></form>';
+    var form = cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]');
+      var titulo = form.titulo.value.trim();
+      var descripcion = form.descripcion.value.trim();
+      err.classList.add('oculto');
+      if (titulo.length < 4 || descripcion.length < 10) {
+        err.textContent = titulo.length < 4 ? 'El título necesita al menos 4 letras.' : 'Cuente qué pasó con al menos 10 letras.';
+        err.classList.remove('oculto');
+        return;
+      }
+      b.disabled = true;
+      api('/sugerencias', {
+        method: 'POST',
+        body: { tipo: form.tipo.value, titulo: titulo, descripcion: descripcion, pagina: (location.pathname + location.hash).slice(0, 120) },
+      })
+        .then(function () {
+          V2.aviso('Reporte enviado. Lo puede seguir en «Mis reportes».', 'ok');
+          elegir('mios');
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+          b.disabled = false;
+        });
+    });
+    try {
+      form.titulo.focus();
+    } catch (e) {}
+  }
+
+  function pintarMisReportes(cuerpo) {
+    cuerpo.innerHTML = V2.cargando('Leyendo sus reportes…');
+    api('/sugerencias/yo')
+      .then(function (r) {
+        var items = r.items || [];
+        if (!items.length) {
+          cuerpo.innerHTML = V2.vacio('Todavía no ha reportado nada', 'Lo que reporte queda aquí, con lo que le contesten.');
+          return;
+        }
+        cuerpo.innerHTML =
+          (r.total > items.length ? '<p class="v2-tenue">Tiene ' + V2.num(r.total) + ' reportes. Aquí van los ' + V2.num(items.length) + ' más recientes.</p>' : '') +
+          '<div class="rp-lista">' +
+          items.map(function (i) {
+            var pasos = (i.seguimiento || []).map(function (s) {
+              return '<li>' + (s.cuando ? '<span class="v2-tenue">' + esc(s.cuando) + '</span> · ' : '') +
+                (s.que_paso ? '<b>' + esc(s.que_paso) + '</b>' + (s.quien ? ' por ' + esc(s.quien) : '') : '') +
+                (s.nota ? (s.que_paso ? ': ' : '') + esc(s.nota) : '') + '</li>';
+            }).join('');
+            return '<article class="rp-item"><div class="rp-item-cabeza">' + estadoTag(i.estado) +
+              '<span class="v2-tenue">' + esc(fechaHora(i.creado_en)) + '</span></div>' +
+              '<h3 class="rp-item-titulo">' + esc(i.titulo || '(sin título)') + '</h3>' +
+              '<p class="rp-item-desc">' + esc(i.descripcion) + '</p>' +
+              (pasos ? '<ul class="rp-pasos">' + pasos + '</ul>' : '<p class="v2-tenue">Todavía no le han contestado.</p>') +
+              '</article>';
+          }).join('') +
+          '</div>';
+      })
+      .catch(function (e) {
+        V2.error(cuerpo, e, function () {
+          pintarMisReportes(cuerpo);
+        });
+      });
+  }
+  V2.reportar = abrirReportar;
+  (function () {
+    var boton = document.getElementById('v2-reportar');
+    if (boton) boton.onclick = function () {
+      abrirReportar(false);
+    };
+  })();
+
   V2.pantalla('entrada', { titulo: 'Subir Excel', mostrar: mostrarEntrada });
   V2.pantalla('buzon', { titulo: 'Buzón', mostrar: mostrarBuzon });
+  V2.pantalla('admin-sugerencias', { titulo: 'Sugerencias', mostrar: mostrarSugerencias });
 })();

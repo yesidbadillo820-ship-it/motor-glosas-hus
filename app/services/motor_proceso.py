@@ -262,8 +262,8 @@ def estado_motor() -> dict:
             "estado": "error",
             "mensaje": (
                 f"Este motor NO está usando las claves del archivo .env → {detalle}. "
-                "Alguien le pasó el ambiente de antes: cerrá la ventana que lo "
-                "mantiene vivo (MotorGlosasServidor) y volvé a abrirla, o reiniciá "
+                "Alguien le pasó el ambiente de antes: cierre la ventana que lo "
+                "mantiene vivo (MotorGlosasServidor) y vuelva a abrirla, o reinicie "
                 "el motor desde cero. Hasta entonces va a seguir fallando aunque "
                 "el archivo esté bien."
             ),
@@ -284,7 +284,7 @@ def estado_motor() -> dict:
                     f"Hay {len(vivos)} motores peleando por el mismo puerto ({quienes}). "
                     "Las respuestas salen de cualquiera de ellos, y el más viejo "
                     "puede tener la clave de IA o el código anteriores: por eso una "
-                    "pantalla muestra un dato y otra muestra otro. Cerrá el sobrante "
+                    "pantalla muestra un dato y otra muestra otro. Cierre el sobrante "
                     "con doble clic en tools\\REINICIAR_MOTOR.cmd."
                 ),
                 "data": data,
@@ -300,7 +300,7 @@ def estado_motor() -> dict:
         if "8080" in puertos:
             nota = (
                 " En este equipo el del puerto 8080 es el que sirve la página por "
-                "internet (el túnel), y el 8000 es el de pruebas locales: NO lo cierres "
+                "internet (el túnel), y el 8000 es el de pruebas locales: NO lo cierre "
                 "pensando que sobra."
             )
         return {
@@ -309,7 +309,7 @@ def estado_motor() -> dict:
                 f"Hay {len(vivos)} motores distintos corriendo en este equipo ({quienes}). "
                 "No se estorban —cada uno tiene su puerto— pero son copias separadas: "
                 "cada una leyó las claves y el código cuando arrancó, así que pueden "
-                "mostrar datos distintos. Si cambiás el archivo de claves, hay que "
+                "mostrar datos distintos. Si cambia el archivo de claves, hay que "
                 "reiniciar TODAS." + nota
             ),
             "data": data,

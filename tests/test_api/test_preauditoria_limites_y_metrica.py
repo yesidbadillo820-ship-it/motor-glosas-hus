@@ -58,6 +58,8 @@ def cliente(db, monkeypatch):
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[quien_pregunta] = lambda: "his"
     app.dependency_overrides[deps.get_auditor_o_superior] = lambda: object()
+    # 13-11-2026 (PN-37): leer el tablero lo puede cualquier sesión.
+    app.dependency_overrides[deps.get_usuario_actual] = lambda: object()
     try:
         yield TestClient(app, raise_server_exceptions=False)
     finally:

@@ -11,11 +11,11 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_admin, get_usuario_actual
-from app.core.tz import ahora_utc
 from app.database import get_db
 from app.models.db import SugerenciaRecord, UsuarioRecord
 from app.services import buzon
@@ -30,12 +30,24 @@ TIPOS_FILTRABLES = TIPOS_VALIDOS | {"INCIDENCIA"}
 ESTADOS_VALIDOS = {"ABIERTA", "EN_REVISION", "RESUELTA", "DESCARTADA", "VERIFICADA"}
 
 
+#: Lo más largo que puede ser la descripción de un reporte. Hasta el 13-11-2026
+#: no tenía tope: pasó una de 300.000 letras y la pantalla la pintaba entera.
+LARGO_DE_LA_DESCRIPCION = 5000
+
+
 class SugerenciaIn(BaseModel):
     tipo: str = Field(..., description="BUG | IDEA | MEJORA | OTRO")
     titulo: str = Field(..., min_length=4, max_length=200)
-    descripcion: str = Field(..., min_length=10)
-    pagina: Optional[str] = None
+    descripcion: str = Field(..., min_length=10, max_length=LARGO_DE_LA_DESCRIPCION)
+    pagina: Optional[str] = Field(default=None, max_length=120)
     glosa_id: Optional[int] = None
+
+    @field_validator("titulo", "descripcion", mode="before")
+    @classmethod
+    def _sin_espacios_de_los_bordes(cls, v):
+        """El largo se mide sin los espacios: un título de solo espacios
+        pasaba, y el reporte quedaba sin título (13-11-2026, PN-37)."""
+        return v.strip() if isinstance(v, str) else v
 
 
 class SugerenciaTriajeIn(BaseModel):
@@ -44,9 +56,11 @@ class SugerenciaTriajeIn(BaseModel):
 
 
 def _to_dict(s: SugerenciaRecord) -> dict:
+    # 13-11-2026 (PN-37): las fechas van con su zona. Sin ella el navegador las
+    # tomaba por hora local: un reporte de las 5:41 p. m. salía «10:41 p. m.».
     return {
         "id": s.id,
-        "creado_en": s.creado_en.isoformat() if s.creado_en else None,
+        "creado_en": buzon.para_la_pantalla(s.creado_en),
         "autor_email": s.autor_email,
         "autor_nombre": s.autor_nombre,
         "autor_rol": s.autor_rol,
@@ -56,7 +70,7 @@ def _to_dict(s: SugerenciaRecord) -> dict:
         "pagina": s.pagina,
         "glosa_id": s.glosa_id,
         "estado": s.estado,
-        "resuelto_en": s.resuelto_en.isoformat() if s.resuelto_en else None,
+        "resuelto_en": buzon.para_la_pantalla(s.resuelto_en),
         "resuelto_por": s.resuelto_por,
         "nota_admin": s.nota_admin,
         # 06-11-2026: lo que traen las incidencias de los bots (app/services/buzon.py).
@@ -95,23 +109,82 @@ def crear_sugerencia(
     return _to_dict(s)
 
 
-@router.get("/sugerencias/yo")
+class PasoDelSeguimiento(BaseModel):
+    cuando: str
+    que_paso: str
+    quien: str
+    nota: str
+
+
+class MiReporte(BaseModel):
+    """Un reporte, como lo ve quien lo hizo."""
+
+    id: int
+    creado_en: Optional[str] = None
+    tipo: str
+    titulo: str
+    descripcion: str
+    estado: str
+    estado_en_claro: str
+    #: Lo que le han contestado, renglón por renglón. Sin correos (RF-02).
+    seguimiento: list[PasoDelSeguimiento]
+
+
+class MisReportes(BaseModel):
+    total: int
+    items: list[MiReporte]
+
+
+@router.get("/sugerencias/yo", response_model=MisReportes)
 def listar_mis_sugerencias(
     limit: int = 50,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """Lista las sugerencias del usuario actual (las suyas)."""
+    """Los reportes de quien pregunta, con lo que les han contestado.
+
+    13-11-2026 (PN-37): quien reportaba no volvía a saber nada. Esta ruta ya
+    existía y ninguna pantalla la usaba; ahora la usa «Mis reportes», en la
+    ventana del bombillo. El seguimiento va en claro y sin correos."""
+    # Solo lo que reportó con el bombillo: los avisos de un bot quedan a nombre de
+    # quien corrió el proceso, y esos no son «sus reportes».
+    mios = (SugerenciaRecord.autor_email == current_user.email, buzon.DE_PERSONAS)
+    total = db.query(func.count(SugerenciaRecord.id)).filter(*mios).scalar() or 0
     rows = (
         db.query(SugerenciaRecord)
-        .filter(SugerenciaRecord.autor_email == current_user.email)
-        .order_by(SugerenciaRecord.creado_en.desc())
-        .limit(int(limit))
+        .filter(*mios)
+        .order_by(SugerenciaRecord.creado_en.desc(), SugerenciaRecord.id.desc())
+        .limit(max(1, min(int(limit), 200)))
         .all()
     )
+    correos: set[str] = set()
+    for s in rows:
+        correos |= buzon.correos_del_seguimiento(s.nota_admin)
+    nombres = (
+        {
+            str(correo).lower(): (nombre or "").strip()
+            for correo, nombre in db.query(UsuarioRecord.email, UsuarioRecord.nombre).filter(
+                func.lower(UsuarioRecord.email).in_(correos)
+            )
+        }
+        if correos
+        else {}
+    )
     return {
-        "total": len(rows),
-        "items": [_to_dict(s) for s in rows],
+        "total": int(total),
+        "items": [
+            {
+                "id": s.id,
+                "creado_en": buzon.para_la_pantalla(s.creado_en),
+                "tipo": s.tipo,
+                "titulo": s.titulo,
+                "descripcion": s.descripcion,
+                "estado": s.estado,
+                "estado_en_claro": buzon.ESTADO_EN_CLARO.get(s.estado, s.estado),
+                "seguimiento": buzon.seguimiento(s.nota_admin, nombres),
+            }
+            for s in rows
+        ],
     }
 
 
@@ -213,31 +286,22 @@ def admin_triagear_sugerencia(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),
 ):
-    """Cambia estado y/o agrega nota administrativa. Solo SUPER_ADMIN."""
+    """Cambia el estado de un reporte. Solo administración.
+
+    13-11-2026 (PN-37): pasa por la MISMA regla del Buzón
+    (`buzon.cambiar_estado`): para resolver, descartar o verificar hay que
+    escribir la nota. Antes esta ruta dejaba cerrar sin nota lo que el Buzón no
+    deja, también los avisos de los bots, que son las mismas filas."""
     s = db.query(SugerenciaRecord).filter(SugerenciaRecord.id == sugerencia_id).first()
     if not s:
-        raise HTTPException(404, "Sugerencia no encontrada")
+        raise HTTPException(404, "Ese reporte no existe.")
 
     estado_nuevo = (body.estado or "").upper()
-    if estado_nuevo not in ESTADOS_VALIDOS:
-        raise HTTPException(
-            400,
-            f"estado debe ser uno de {sorted(ESTADOS_VALIDOS)}",
-        )
-
-    ahora = ahora_utc()
-    s.estado = estado_nuevo
-    # La nota se SUMA al seguimiento, con quién y cuándo, como en el buzón. Hasta
-    # el 10-11-2026 lo reemplazaba: una incidencia de un bot resuelta desde aquí
-    # con la nota «listo» perdía todo su historial (resuelta, reabierta,
-    # verificada). Es la misma fila que trabaja el buzón (app/services/buzon.py).
-    buzon.anotar_cambio(s, current_user.email, estado_nuevo, body.nota_admin, ahora)
-    if estado_nuevo in ("RESUELTA", "DESCARTADA"):
-        s.resuelto_en = ahora
-        s.resuelto_por = current_user.email
-    else:
-        s.resuelto_en = None
-        s.resuelto_por = None
+    try:
+        # La nota se SUMA al seguimiento, con quién y cuándo (10-11-2026).
+        buzon.cambiar_estado(db, s, estado_nuevo, body.nota_admin, current_user.email)
+    except buzon.CambioInvalido as e:
+        raise HTTPException(400, str(e)) from e
 
     db.commit()
     db.refresh(s)

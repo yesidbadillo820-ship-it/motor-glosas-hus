@@ -306,13 +306,16 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
 
     Y otra más, «Papelera» (PN-35, la tarde del 12-11): el motor tampoco se
     la deja mirar, y adentro solo le salía «no tiene permiso». El gestor la
-    conserva (31-08, Yesid: «que los gestores tengan permisos para mirar»)."""
+    conserva (31-08, Yesid: «que los gestores tengan permisos para mirar»).
+
+    Y «Salud Total» (PN-37, 13-11): es una pantalla de trabajo, y a consulta el
+    motor no le deja ni la vista previa."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 27}, cuantas
+    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 26}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
@@ -322,6 +325,7 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
         "validador",
         "validador-adres",
         "papelera",
+        "salud-total",
     ]
     # Las que todos ven son las del menú de arriba de antes (PN-19, PN-20).
     todos = {p for p, r in _renglones().items() if "todos: true" in r}
@@ -442,8 +446,9 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
         "SUPER_ADMIN": (17, 8),
         # Sin «Radicar facturas nuevas» (RF-14), sin «Validadores» (PN-28) y,
         # desde el 12-11-2026, sin «Analizar glosa» (PN-33), ni «Auditoría»
-        # (PN-34) ni «Papelera» (PN-35), que estaban entre las plegadas.
-        "VIEWER": (13, 3),
+        # (PN-34) ni «Papelera» (PN-35), que estaban entre las plegadas. Y
+        # desde el 13-11-2026 sin «Salud Total» (PN-37), otra de las plegadas.
+        "VIEWER": (13, 2),
     }, cabezas_por_rol
 
 

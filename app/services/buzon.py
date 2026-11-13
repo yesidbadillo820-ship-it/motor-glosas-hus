@@ -45,6 +45,10 @@ from app.models.db import SugerenciaRecord
 
 TIPO_INCIDENCIA = "INCIDENCIA"
 ORIGEN_BOT = "BOT"
+#: Lo que reporta una persona con el bombillo. En la base queda sin origen.
+ORIGEN_PERSONA = "HUMANO"
+#: Cuántas filas trae la lista de una vez. Si hay más, la pantalla lo dice.
+TOPE_DE_LA_LISTA = 200
 ABIERTA, EN_REVISION, RESUELTA, DESCARTADA, VERIFICADA = (
     "ABIERTA",
     "EN_REVISION",
@@ -57,6 +61,16 @@ ABIERTOS = (ABIERTA, EN_REVISION)
 CATEGORIAS = ("ARCHIVO", "HUMANA", "CODIGO")
 GRAVEDADES = ("ALTA", "MEDIA", "BAJA")
 _ORDEN_GRAVEDAD = {g: n for n, g in enumerate(GRAVEDADES)}
+#: «Lo reportó una persona»: sin origen, o cualquiera que no sea un bot.
+DE_PERSONAS = (SugerenciaRecord.origen.is_(None)) | (SugerenciaRecord.origen != ORIGEN_BOT)
+#: Los estados, como se le dicen a quien reportó.
+ESTADO_EN_CLARO = {
+    ABIERTA: "Abierta",
+    EN_REVISION: "En revisión",
+    RESUELTA: "Resuelta",
+    DESCARTADA: "Descartada",
+    VERIFICADA: "Verificada",
+}
 # Lo que se guarda del detalle de una incidencia: con un libro de 4.000
 # conceptos, una regla podría anotar miles. Lo que no cabe se dice (`no_cabe`).
 MAX_OCURRENCIAS_GUARDADAS = 400
@@ -186,6 +200,80 @@ def anotar_cambio(
         f"[{_fecha(ahora or ahora_utc())}] {usuario_email} → {estado}"
         + (f": {nota}" if nota else ""),
     )
+
+
+#: Un renglón del seguimiento como lo escribe `anotar_cambio`.
+_RENGLON_DEL_SEGUIMIENTO = re.compile(
+    r"^\[(?P<cuando>[^\]]+)\] (?P<quien>\S+) → (?P<estado>[A-Z_]+)(?:: (?P<nota>.*))?$"
+)
+#: Los demás renglones (los que anota un proceso): la fecha y lo que pasó.
+_RENGLON_CON_FECHA = re.compile(r"^\[(?P<cuando>[^\]]+)\]\s*(?P<resto>.*)$")
+_CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def correos_del_seguimiento(nota_admin: Optional[str]) -> set[str]:
+    """Los correos que nombra el seguimiento, en minúscula, para buscarles el
+    nombre antes de mostrárselo a quien reportó."""
+    correos: set[str] = set()
+    for renglon in (nota_admin or "").splitlines():
+        m = _RENGLON_DEL_SEGUIMIENTO.match(renglon.strip())
+        if m:
+            correos.add(m.group("quien").strip().lower())
+        else:
+            correos.update(c.lower() for c in _CORREO.findall(renglon))
+    return correos
+
+
+def seguimiento(
+    nota_admin: Optional[str], nombres: Optional[dict[str, str]] = None
+) -> list[dict[str, str]]:
+    """El seguimiento de una fila, renglón por renglón, para mostrárselo a quien
+    reportó: cuándo, qué pasó (en claro), quién por su nombre y la nota.
+
+    13-11-2026 (PN-37): quien reportaba no volvía a saber nada de su reporte.
+    `nombres` es correo → nombre; sin nombre no se muestra el correo (RF-02): se
+    dice «el equipo». Lo que no tenga la forma de `anotar_cambio` (lo que anota
+    un proceso, o «la volvió tarea de mejora») va como nota, con su fecha y con
+    el nombre en lugar del correo.
+    """
+    nombres = nombres or {}
+
+    def _quien(correo: str) -> str:
+        return nombres.get(correo.strip().lower()) or "el equipo"
+
+    pasos: list[dict[str, str]] = []
+    for renglon in (nota_admin or "").splitlines():
+        renglon = renglon.strip()
+        if not renglon:
+            continue
+        m = _RENGLON_DEL_SEGUIMIENTO.match(renglon)
+        if not m:
+            f = _RENGLON_CON_FECHA.match(renglon)
+            cuando, resto = (f.group("cuando"), f.group("resto")) if f else ("", renglon)
+            pasos.append(
+                {
+                    "cuando": cuando,
+                    "que_paso": "",
+                    "quien": "",
+                    "nota": _CORREO.sub(lambda c: _quien(c.group(0)), resto),
+                }
+            )
+            continue
+        estado = m.group("estado")
+        pasos.append(
+            {
+                "cuando": m.group("cuando"),
+                "que_paso": ESTADO_EN_CLARO.get(estado, estado.replace("_", " ").capitalize()),
+                "quien": _quien(m.group("quien")),
+                "nota": (m.group("nota") or "").strip(),
+            }
+        )
+    return pasos
+
+
+def para_la_pantalla(d: Optional[datetime]) -> Optional[str]:
+    """Una fecha con su zona, para que el navegador no la corra 5 horas (`_iso`)."""
+    return _iso(d)
 
 
 _SIGUE_DESCARTADA = "Sigue apareciendo aunque está descartada"
@@ -524,6 +612,8 @@ def como_dict(s: SugerenciaRecord, con_detalle: bool = False) -> dict[str, Any]:
         "es_tarea": bool(s.es_tarea),
         "proceso_id": s.proceso_id,
         "pagina": s.pagina,
+        # 13-11-2026 (PN-37): la glosa desde la que se reportó, si la hubo.
+        "glosa_id": s.glosa_id,
         "autor_email": s.autor_email,
         "autor_nombre": s.autor_nombre,
         "nota_admin": s.nota_admin,
@@ -534,7 +624,7 @@ def como_dict(s: SugerenciaRecord, con_detalle: bool = False) -> dict[str, Any]:
     }
 
 
-def listar(
+def _filtrada(
     db: Session,
     *,
     estado: Optional[str] = None,
@@ -542,8 +632,9 @@ def listar(
     gravedad: Optional[str] = None,
     origen: Optional[str] = None,
     solo_tareas: bool = False,
-    limite: int = 200,
-) -> list[dict[str, Any]]:
+):
+    """Las filas del buzón con esos filtros. La usan la lista y su cuenta, para
+    que digan lo mismo."""
     q = db.query(SugerenciaRecord)
     if estado == "ABIERTOS":
         q = q.filter(SugerenciaRecord.estado.in_(ABIERTOS))
@@ -555,10 +646,31 @@ def listar(
         q = q.filter(SugerenciaRecord.gravedad == gravedad)
     if origen == ORIGEN_BOT:
         q = q.filter(SugerenciaRecord.origen == ORIGEN_BOT)
-    elif origen == "HUMANO":
-        q = q.filter((SugerenciaRecord.origen.is_(None)) | (SugerenciaRecord.origen != ORIGEN_BOT))
+    elif origen == ORIGEN_PERSONA:
+        q = q.filter(DE_PERSONAS)
     if solo_tareas:
         q = q.filter(SugerenciaRecord.es_tarea == 1)
+    return q
+
+
+def listar(
+    db: Session,
+    *,
+    estado: Optional[str] = None,
+    categoria: Optional[str] = None,
+    gravedad: Optional[str] = None,
+    origen: Optional[str] = None,
+    solo_tareas: bool = False,
+    limite: int = TOPE_DE_LA_LISTA,
+) -> list[dict[str, Any]]:
+    q = _filtrada(
+        db,
+        estado=estado,
+        categoria=categoria,
+        gravedad=gravedad,
+        origen=origen,
+        solo_tareas=solo_tareas,
+    )
     filas = q.order_by(SugerenciaRecord.id.desc()).limit(max(1, min(int(limite), 500))).all()
     filas.sort(
         key=lambda s: (
@@ -568,6 +680,13 @@ def listar(
         )
     )
     return [como_dict(s) for s in filas]
+
+
+def cuantas(db: Session, **filtros: Any) -> int:
+    """Cuántas filas hay con esos filtros, aunque la lista traiga solo las
+    primeras `TOPE_DE_LA_LISTA`. Hasta el 13-11-2026 la lista traía 200 y no
+    decía si había más."""
+    return int(_filtrada(db, **filtros).count())
 
 
 def resumen(db: Session) -> dict[str, Any]:
@@ -580,6 +699,7 @@ def resumen(db: Session) -> dict[str, Any]:
         SugerenciaRecord.es_tarea,
     ).all()
     abiertas = [f for f in filas if f.estado in ABIERTOS]
+    personas = [f for f in filas if f.origen != ORIGEN_BOT]
     return {
         "total": len(filas),
         "abiertas": len(abiertas),
@@ -593,6 +713,12 @@ def resumen(db: Session) -> dict[str, Any]:
         "abiertas_de_personas": sum(1 for f in abiertas if f.origen != ORIGEN_BOT),
         "tareas_abiertas": sum(1 for f in abiertas if f.es_tarea),
         "verificadas": sum(1 for f in filas if f.estado == VERIFICADA),
+        # 13-11-2026 (PN-37): lo que reportó el equipo, aparte. La pantalla vieja
+        # de «Sugerencias» contaba aquí también los avisos de los bots.
+        "de_personas": {
+            "total": len(personas),
+            **{e: sum(1 for f in personas if f.estado == e) for e in ESTADOS},
+        },
     }
 
 
@@ -618,6 +744,10 @@ def cambiar_estado(
         fila.resuelto_por = usuario_email
     if estado == VERIFICADA:
         fila.verificado_en = ahora
+    if estado in ABIERTOS:
+        # Se volvió a abrir: ya no está resuelta (13-11-2026, PN-37).
+        fila.resuelto_en = None
+        fila.resuelto_por = None
     # Siempre queda quién y cuándo, también sin nota («En revisión»): hasta el
     # 10-11-2026 ese botón no dejaba rastro.
     anotar_cambio(fila, usuario_email, estado, nota, ahora)

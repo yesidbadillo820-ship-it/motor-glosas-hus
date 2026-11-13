@@ -193,7 +193,7 @@ def diagnostico_completo(
         n_contratos = db.query(func.count(ContratoRecord.eps)).scalar() or 0
         _db_url = os.getenv("DATABASE_URL", "")
         if _db_url.startswith("sqlite"):
-            _db_label = "SQLite local (volumen /data)"
+            _db_label = "Base propia del motor (SQLite)"
         elif "neon" in _db_url.lower():
             _db_label = "Neon Postgres"
         elif _db_url.startswith("postgres"):
@@ -204,7 +204,7 @@ def diagnostico_completo(
             "estado": "ok",
             "mensaje": (
                 f"{_db_label} conectada · {n_glosas} glosas, "
-                f"{n_usuarios} usuarios, {n_contratos} contratos"
+                f"{n_usuarios} cuentas y {n_contratos} contratos"
             ),
             "data": {
                 "tipo": _db_label,
@@ -216,7 +216,7 @@ def diagnostico_completo(
     except Exception as e:
         out["secciones"]["base_de_datos"] = {
             "estado": "error",
-            "mensaje": f"No se pudo consultar la BD: {e}",
+            "mensaje": f"No se pudo leer la base de datos: {e}",
             "data": {},
         }
 
@@ -271,7 +271,17 @@ def diagnostico_completo(
             else:
                 estado = "ok"
                 horas = ultima / 3600 if ultima else 0
-                mensaje = f"{stats['facturas_indexadas']} facturas, {stats.get('archivos_indexados', 0)} archivos, build hace {horas:.1f}h"
+                # En claro: decía «build hace 0.8h» (13-11-2026, PN-37).
+                hace = (
+                    "hace menos de una hora"
+                    if horas < 1
+                    else f"hace {horas:.1f} horas".replace(".", ",")
+                )
+                mensaje = (
+                    f"{stats['facturas_indexadas']} facturas y "
+                    f"{stats.get('archivos_indexados', 0)} archivos en el índice. "
+                    f"La última revisión del servidor fue {hace}."
+                )
         out["secciones"]["soportes_indexer"] = {
             "estado": estado,
             "mensaje": mensaje,
@@ -280,7 +290,7 @@ def diagnostico_completo(
     except Exception as e:
         out["secciones"]["soportes_indexer"] = {
             "estado": "error",
-            "mensaje": f"Indexer falló: {e}",
+            "mensaje": f"No se pudo leer el índice de soportes: {e}",
             "data": {},
         }
 
@@ -318,7 +328,7 @@ def diagnostico_completo(
                     timeout=timeout,
                 )
                 if resp.status_code == 200:
-                    return "ok", "API key OK · ping exitoso", {}
+                    return "ok", "La clave sirve y Claude contestó.", {}
                 if resp.status_code == 400:
                     err_msg = ""
                     try:
@@ -328,19 +338,38 @@ def diagnostico_completo(
                     if "credit" in err_msg.lower():
                         return (
                             "error",
-                            f"🚨 Sin créditos — recargar en console.anthropic.com/settings/billing. ({err_msg[:120]})",
+                            "La cuenta de Anthropic no tiene saldo. Se recarga en "
+                            f"console.anthropic.com/settings/billing. ({err_msg[:120]})",
                             {},
                         )
-                    return "warning", f"HTTP 400: {err_msg[:120]}", {}
+                    return (
+                        "warning",
+                        f"Anthropic no aceptó la prueba (HTTP 400): {err_msg[:120]}",
+                        {},
+                    )
                 if resp.status_code in (401, 403):
-                    return "error", f"API key inválida o revocada (HTTP {resp.status_code})", {}
+                    return (
+                        "error",
+                        f"Anthropic rechazó la clave (HTTP {resp.status_code}): está mal "
+                        "escrita o la anularon.",
+                        {},
+                    )
                 if resp.status_code == 429:
-                    return "warning", "Rate limit hit (429) — esperá 60s", {}
+                    return (
+                        "warning",
+                        "Anthropic pidió esperar: se llegó al límite de uso (HTTP 429). "
+                        "En un minuto vuelve.",
+                        {},
+                    )
                 if resp.status_code == 529:
-                    return "warning", "Anthropic overloaded (529) — temporal", {}
-                return "warning", f"HTTP {resp.status_code} inesperado", {}
+                    return "warning", "Anthropic está saturado (HTTP 529). Es temporal.", {}
+                return (
+                    "warning",
+                    f"Anthropic contestó algo inesperado (HTTP {resp.status_code}).",
+                    {},
+                )
             except Exception as e:
-                return "warning", f"No se pudo hacer ping: {e}", {}
+                return "warning", f"No se pudo probar a Anthropic: {e}", {}
 
         cache_key = f"anthropic::{huella_de_clave(anthropic_key)}"
         ping_estado, ping_msg, _ = _ping_cached(cache_key, _do_ping_anthropic)
@@ -362,7 +391,10 @@ def diagnostico_completo(
     if not groq_key:
         out["secciones"]["groq"] = {
             "estado": "warning",
-            "mensaje": "GROQ_API_KEY no configurada — sin fallback si Anthropic falla",
+            "mensaje": (
+                "Falta la clave de Groq (GROQ_API_KEY en el archivo .env). Groq es la "
+                "IA gratuita que redacta los escritos: sin ella solo queda Anthropic."
+            ),
             "data": {},
         }
     else:
@@ -382,15 +414,13 @@ def diagnostico_completo(
                 cfg.groq_model_fallback_3,
             )
         )
-        partes_cadena = [f"Primario: {cadena_groq[0]}"] + [
-            f"Fallback {i}: {m}" for i, m in enumerate(cadena_groq[1:], start=1)
+        partes_cadena = [f"Principal: {cadena_groq[0]}"] + [
+            f"Respaldo {i}: {m}" for i, m in enumerate(cadena_groq[1:], start=1)
         ]
         out["secciones"]["groq"] = {
             "estado": "ok",
-            "mensaje": (
-                f"API key configurada (fallback de Anthropic: {clave_para_log(groq_key)}) · "
-                + " · ".join(partes_cadena)
-            ),
+            # Decía «fallback de Anthropic: CONFIGURADA»: mezclaba dos cosas.
+            "mensaje": "La clave está configurada · " + " · ".join(partes_cadena),
             "data": {
                 "modelo": cfg.groq_model,
                 "modelo_fallback_1": cfg.groq_model_fallback_1,
@@ -408,9 +438,10 @@ def diagnostico_completo(
         out["secciones"]["gemini"] = {
             "estado": "warning",
             "mensaje": (
-                "GEMINI_API_KEY no configurada — sin ella el OCR de PDFs "
-                "escaneados depende 100% de Anthropic (gasta créditos de "
-                "Claude). Agrega clave en aistudio.google.com/apikey (gratis)."
+                "Falta la clave de Gemini (GEMINI_API_KEY en el archivo .env). Gemini "
+                "solo lee los PDF escaneados cuando Claude no puede: sin ella esa "
+                "lectura depende solo de Claude. La clave se saca gratis en "
+                "aistudio.google.com/apikey."
             ),
             "data": {},
         }
@@ -442,20 +473,40 @@ def diagnostico_completo(
                 if rg.status_code == 200:
                     return (
                         "ok",
-                        f"API key OK · ping {gemini_modelo} exitoso",
+                        f"La clave sirve y Gemini ({gemini_modelo}) contestó.",
+                        {},
+                    )
+                if rg.status_code == 402:
+                    # Así estaba el PC el 09-11-2026, y la tarjeta decía «Ping HTTP
+                    # 402» con el texto crudo del proveedor.
+                    return (
+                        "warning",
+                        "Gemini no tiene crédito (HTTP 402). Solo sirve para leer los PDF "
+                        "escaneados cuando Claude no puede: mientras siga así, esa lectura "
+                        "depende solo de Claude. Recargarlo es un gasto: lo decide quien administra.",
                         {},
                     )
                 if rg.status_code in (400, 401, 403):
-                    return "error", f"API key INVALIDA o sin permisos (HTTP {rg.status_code})", {}
+                    return (
+                        "error",
+                        f"Gemini rechazó la clave (HTTP {rg.status_code}): está mal escrita "
+                        "o no tiene permiso.",
+                        {},
+                    )
                 if rg.status_code == 429:
                     return (
                         "warning",
-                        "Rate limit del tier gratis hit (HTTP 429). Esperar 60s o usar Anthropic/Groq.",
+                        "Gemini pidió esperar: se llegó al límite del plan gratis (HTTP 429). "
+                        "En un minuto vuelve.",
                         {},
                     )
-                return "warning", f"Ping HTTP {rg.status_code}: {rg.text[:120]}", {}
+                return (
+                    "warning",
+                    f"Gemini contestó algo inesperado (HTTP {rg.status_code}): {rg.text[:120]}",
+                    {},
+                )
             except Exception as _eg:
-                return "warning", f"No se pudo hacer ping: {str(_eg)[:120]}", {}
+                return "warning", f"No se pudo probar a Gemini: {str(_eg)[:120]}", {}
 
         cache_key = f"gemini::{gemini_modelo}::{huella_de_clave(gemini_key)}"
         ping_estado, ping_msg, _ = _ping_cached(cache_key, _do_ping_gemini)
@@ -465,8 +516,8 @@ def diagnostico_completo(
             "data": {
                 "modelo": gemini_modelo,
                 "clave": clave_para_log(gemini_key),
-                "rol": "solo OCR de PDFs escaneados (no genera dictámenes)",
-                "free_tier_info": "15 RPM / 1500 RPD para Flash · 2 RPM / 50 RPD para Pro",
+                "rol": "solo lee los PDF escaneados (no redacta escritos)",
+                "limite_del_plan_gratis": "Flash: 15 por minuto y 1.500 por día · Pro: 2 por minuto y 50 por día",
             },
         }
 
@@ -565,7 +616,10 @@ def diagnostico_completo(
         )
         out["secciones"]["lotes_importacion"] = {
             "estado": "warning" if n_procesando > 5 else "ok",
-            "mensaje": f"{n_lotes} lotes en últimos 7 días, {n_procesando} en PROCESANDO actualmente",
+            "mensaje": (
+                f"{n_lotes} importación(es) por lotes en los últimos 7 días; "
+                f"{n_procesando} procesándose ahora."
+            ),
             "data": {"total_7d": n_lotes, "procesando_ahora": n_procesando},
         }
     except Exception as e:
@@ -582,7 +636,10 @@ def diagnostico_completo(
         )
         out["secciones"]["clausulas_contratos"] = {
             "estado": "ok" if n_clausulas > 0 else "warning",
-            "mensaje": f"{n_clausulas} cláusulas extraídas de {contratos_con_pdf} contratos con PDF subido",
+            "mensaje": (
+                f"{n_clausulas} cláusulas guardadas; {contratos_con_pdf} contrato(s) "
+                "tienen su PDF subido."
+            ),
             "data": {
                 "clausulas_total": n_clausulas,
                 "contratos_con_pdf": contratos_con_pdf,
@@ -603,10 +660,16 @@ def diagnostico_completo(
             mb_disponible = round(disponible_bytes / (1024 * 1024), 1) if disponible_bytes else 0
         except Exception:
             mb_disponible = -1
+        # En claro y en GB (decía «Volumen de datos montado en …, 11828.9 MB»).
+        libres = (
+            "Quedan " + f"{mb_disponible / 1024:.1f}".replace(".", ",") + " GB libres en ese disco."
+            if mb_disponible > 0
+            else "No se pudo medir cuánto espacio queda en ese disco."
+        )
         out["secciones"]["volumen_fly"] = {
             "estado": "ok" if existe else "error",
             "mensaje": (
-                f"Volumen de datos montado en {soportes_root}, {mb_disponible} MB disponibles"
+                f"El motor llega a la carpeta de los soportes ({soportes_root}). {libres}"
                 if existe
                 else (
                     f"No se llega a la carpeta de datos ({soportes_root}). "

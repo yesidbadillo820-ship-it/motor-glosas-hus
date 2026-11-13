@@ -27,12 +27,15 @@ from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import func
 from sqlalchemy.orm import Session, load_only
 
-from app.api.deps import get_auditor_o_superior, oauth2_scheme
+from app.api.deps import get_usuario_actual as sesion_que_lee
+from app.api.deps import oauth2_scheme
 from app.core.config import get_settings
+from app.core.tz import a_utc
 from app.database import get_db
-from app.models.db import PreAuditoriaEventoRecord, UsuarioRecord
+from app.models.db import ROL_SUPER_ADMIN, PreAuditoriaEventoRecord, UsuarioRecord
 from app.services import preauditoria_concurrente as motor
 from app.services.preauditoria_contrato import PayloadFactura, RespuestaPreAuditoria
 from app.services.preauditoria_rips import RipsFactura, es_rips, traducir
@@ -60,6 +63,8 @@ def quien_pregunta(
             raise HTTPException(401, "Token de agente inválido.")
         return "his"
 
+    # Se buscan al llamar, no al cargar el módulo (así estaba, y así lo usan las
+    # pruebas que cambian la sesión).
     from app.api.deps import get_auditor_o_superior, get_usuario_actual
 
     # Una evaluación queda escrita en el libro: quien solo consulta no anota
@@ -153,19 +158,29 @@ class EventoDTO(BaseModel):
     valor_factura: float = 0.0
     total_alertas: int = 0
     cruce_clinico_estado: str = ""
+    #: El modelo de IA, solo para administración (regla del 06-10). A los demás
+    #: les llega vacío, y `con_ia` les dice si hubo cruce con IA.
     modelo_utilizado: str = ""
+    con_ia: bool = False
     duracion_ms: int = 0
+    #: «his» (el sistema del hospital) o «persona». El correo de quien revisó a
+    #: mano no viaja a la pantalla.
     actor: str = ""
+    #: La revisó una persona en Validadores: no cuenta en las cifras de arriba.
+    a_mano: bool = False
 
 
 class DetalleEventoDTO(EventoDTO):
     alertas: list[dict] = []
 
 
-def _dto(e: PreAuditoriaEventoRecord) -> EventoDTO:
+def _dto(e: PreAuditoriaEventoRecord, ve_el_modelo: bool = False) -> EventoDTO:
+    a_mano = motor.es_a_mano(e.actor)
     return EventoDTO(
         id=e.id,
-        creado_en=e.creado_en.isoformat() if e.creado_en else None,
+        # 13-11-2026 (PN-37): con su zona. Sin ella la pantalla la corría 5 horas:
+        # una evaluación de las 10:26 a. m. salía «03:26 p. m.».
+        creado_en=a_utc(e.creado_en).isoformat() if e.creado_en else None,
         factura=e.factura or "",
         eps=e.eps or "",
         estado=e.estado or "",
@@ -174,16 +189,23 @@ def _dto(e: PreAuditoriaEventoRecord) -> EventoDTO:
         valor_factura=float(e.valor_factura or 0.0),
         total_alertas=int(e.total_alertas or 0),
         cruce_clinico_estado=e.cruce_clinico_estado or "",
-        modelo_utilizado=e.modelo_utilizado or "",
+        modelo_utilizado=(e.modelo_utilizado or "") if ve_el_modelo else "",
+        con_ia=bool(e.modelo_utilizado),
         duracion_ms=int(e.duracion_ms or 0),
-        actor=e.actor or "",
+        actor="persona" if a_mano else (e.actor or ""),
+        a_mano=a_mano,
     )
 
 
+# 13-11-2026 (PN-37). Las tres rutas de abajo SOLO LEEN, y las puede leer
+# cualquier sesión. Pedían gestor o más, pero el menú le muestra la pantalla a
+# «consulta» (y no al gestor): a consulta le salía «el servidor respondió con
+# error 403 sin explicación», dos veces. Anotar una evaluación sigue pidiendo
+# gestor o más (`quien_pregunta`).
 @router.get("/resumen", summary="Cifras del tablero de pre-auditoría")
 def resumen(
     db: Session = Depends(get_db),
-    _: UsuarioRecord = Depends(get_auditor_o_superior),
+    _: UsuarioRecord = Depends(sesion_que_lee),
 ) -> dict:
     """Cuánto se evaluó, cómo salió y cuánta plata se salvó de verdad.
 
@@ -201,7 +223,7 @@ def listar_eventos(
     estado: str = Query(default="", max_length=20),
     limite: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
-    _: UsuarioRecord = Depends(get_auditor_o_superior),
+    quien: UsuarioRecord = Depends(sesion_que_lee),
 ) -> list[EventoDTO]:
     """Lo que se ha pre-auditado, de lo más nuevo a lo más viejo."""
     # Solo las columnas que la tabla pinta. Sin esto, SQLAlchemy trae la
@@ -228,19 +250,28 @@ def listar_eventos(
             PreAuditoriaEventoRecord.actor,
         )
     )
-    if factura:
-        consulta = consulta.filter(PreAuditoriaEventoRecord.factura == factura.strip())
+    if factura.strip():
+        # Por un pedazo del número y sin importar mayúsculas: con «559077» o con
+        # «hus559077» no encontraba la HUS559077 (había que escribirla exacta).
+        # El «%» y el «_» que escriba la persona se buscan como letras.
+        busca = factura.strip().upper()
+        for especial in ("\\", "%", "_"):
+            busca = busca.replace(especial, "\\" + especial)
+        consulta = consulta.filter(
+            func.upper(PreAuditoriaEventoRecord.factura).like(f"%{busca}%", escape="\\")
+        )
     if estado:
         consulta = consulta.filter(PreAuditoriaEventoRecord.estado == estado.strip().upper())
     filas = consulta.order_by(PreAuditoriaEventoRecord.id.desc()).limit(limite).all()
-    return [_dto(f) for f in filas]
+    ve_el_modelo = getattr(quien, "rol", None) == ROL_SUPER_ADMIN
+    return [_dto(f, ve_el_modelo) for f in filas]
 
 
 @router.get("/eventos/{evento_id}", response_model=DetalleEventoDTO)
 def ver_evento(
     evento_id: int,
     db: Session = Depends(get_db),
-    _: UsuarioRecord = Depends(get_auditor_o_superior),
+    quien: UsuarioRecord = Depends(sesion_que_lee),
 ) -> DetalleEventoDTO:
     """Un evento con sus alertas, tal como se respondieron ese día."""
     fila = db.get(PreAuditoriaEventoRecord, evento_id)
@@ -250,4 +281,5 @@ def ver_evento(
         alertas = json.loads(fila.alertas or "[]")
     except Exception:
         alertas = []
-    return DetalleEventoDTO(**_dto(fila).model_dump(), alertas=alertas)
+    ve_el_modelo = getattr(quien, "rol", None) == ROL_SUPER_ADMIN
+    return DetalleEventoDTO(**_dto(fila, ve_el_modelo).model_dump(), alertas=alertas)

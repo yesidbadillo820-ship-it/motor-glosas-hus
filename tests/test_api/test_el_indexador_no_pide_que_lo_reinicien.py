@@ -113,7 +113,9 @@ class TestLasOtrasDosSituaciones:
         stats = {**REAL, "construyendo": False, "construido_hace_seg": 3600}
         s = _seccion(monkeypatch, stats)
         assert s["estado"] == "ok"
-        assert "build hace 1.0h" in s["mensaje"]
+        # 13-11-2026 (PN-37): en claro. Decía «build hace 1.0h».
+        assert "La última revisión del servidor fue hace 1,0 horas." in s["mensaje"]
+        assert "build" not in s["mensaje"]
 
 
 class TestSinIndice:

@@ -102,6 +102,17 @@ _CUADROS_DE_TRABAJO = (
     # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-02): el aviso de
     # la orden «por su nombre» copiada es para el auditor.
     "el escrito repite una orden del motor",
+    # 13-11-2026 (prueba y error de «Analizar glosa» con los escritos reales de
+    # la quinta corrida). La familia «…: LO DECIDE EL AUDITOR» sale entera, por
+    # el apellido. Arriba estaban dos («cobro doble señalado» y «la cuenta de la
+    # tarifa favorece a la entidad», 08-10); después se agregaron cuatro sin
+    # anotarlos: «DIFERENCIA DE CANTIDADES SEÑALADA» y «LO OBJETADO SUPERA LA
+    # TARIFA DE REFERENCIA» (09-10), el de la ARL «… NO SE RELACIONA CON …»
+    # (14-10) y «LA TARIFA DEPENDE DE LA FECHA DEL SERVICIO» (11-11). Llegaban al
+    # PDF radicable, al Excel, al Formato DGH y a «Copiar texto», con «esa cifra
+    # le da la razón a la entidad en parte… El motor no recomienda defender el
+    # 100 %». Un recuadro nuevo de esa familia sale solo.
+    "lo decide el auditor",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)

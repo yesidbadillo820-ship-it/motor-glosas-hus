@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 13-11-2026 · versión 1.2 · con los arreglos de las pruebas en vivo del 10 al 12 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 13-11-2026 · versión 1.2 · con los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -32,7 +32,7 @@
 
 ## Qué cambió en la versión 1.2
 
-Del 10 al 12 de noviembre de 2026 cada pantalla pasó por una prueba en vivo, y lo que
+Del 10 al 13 de noviembre de 2026 cada pantalla pasó por una prueba en vivo, y lo que
 salió se arregló. Lo que cambia para quien usa el motor está en la sección de cada
 pantalla; aquí va el resumen.
 
@@ -55,6 +55,10 @@ pantalla; aquí va el resumen.
 | **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
 | **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. | 4.13 |
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
+| **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
+| **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
+| **Pre-auditoría antes de facturar** | La hora de Bogotá; se busca por parte del número; consulta ya la puede leer; lo revisado a mano va marcado. | 4.17 |
+| **Salud Total** | El archivo de extemporaneidad sale con sus 12 columnas; la fecha se pide desde que se abre; la IA avisa lo que cuesta y no se paga dos veces. Consulta ya no la tiene. | 4.18 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
 Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
@@ -102,6 +106,7 @@ oprima **Salir**, arriba a la derecha.
 | **SINAC** | La marca del motor. |
 | **Buscar por factura, radicado o paciente…** | Busca una factura en la bandeja. Escriba el número y oprima Enter. |
 | **E.S.E. HUS · Todas las entidades** | Escoge una sola entidad: Inicio y la bandeja muestran solo las cifras de esa entidad. El motor la recuerda mientras la pestaña esté abierta. |
+| **El bombillo** | Abre «Reportar un fallo o sugerir una mejora», con la pestaña «Mis reportes» (4.23). En las pantallas de siempre va en la barra de íconos de esa pantalla. |
 | **La luna** | Cambia entre modo claro y modo oscuro. |
 | **Su nombre y su rol** | Dicen con qué cuenta entró. |
 | **Salir** | Cierra la sesión. |
@@ -149,7 +154,7 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 | Gestor | 30 | 16 a la vista y 3 plegadas | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
 | Coordinación | 36 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
 | Administración | 38 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 27 | 13 y 3 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
+| Consulta | 26 | 13 y 2 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas», «Validadores» (RIPS y ADRES) y «Salud Total». |
 
 Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
 vacaciones y su doble clave): es la primera pestaña de «Configuración».
@@ -607,14 +612,14 @@ o la etapa, sale una pregunta con opciones. Por ejemplo:
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
 | **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
-| **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. |
+| **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. Y los recuadros amarillos **«… LO DECIDE EL AUDITOR»** (un cobro doble, una diferencia de cantidades, una tarifa que le da la razón a la entidad): son para usted. Se ven en pantalla, pero no salen en el PDF, ni en el Excel, ni en el Formato DGH, ni en lo que se copia. |
 | **Revise** | Avisos: por ejemplo, cuando ya hay otra glosa guardada con el mismo texto, o los PDF que usted subió y no se leyeron. |
 
 | Botón del resultado | Qué hace |
 |---|---|
-| **Imprimir / PDF radicable** | Saca el escrito en PDF, listo para radicar. |
-| **Copiar texto** | Copia solo el escrito, para pegarlo en el portal de la entidad. Los avisos internos («No radicar todavía», «Léalo como el auditor de la entidad») y la nota del pie no se copian. |
-| **Marcar respondida** | Pasa la glosa a respondidas en «Mis glosas». El dictamen ya quedó guardado. |
+| **Imprimir / PDF radicable** | Saca el escrito en PDF, listo para radicar. Si el escrito está **NO LISTO**, antes pregunta, con el motivo: el PDF sirve para revisarlo, no para radicarlo. |
+| **Copiar texto** | Copia solo el escrito, para pegarlo en el portal de la entidad. Los avisos internos («No radicar todavía», «Léalo como el auditor de la entidad», los recuadros «… LO DECIDE EL AUDITOR») y la nota del pie no se copian. Si el escrito está **NO LISTO**, lo copia igual y el aviso lo dice. |
+| **Marcar respondida** | Pasa la glosa a respondidas en «Mis glosas». El dictamen ya quedó guardado. Con el escrito NO LISTO no sale (decisión del 06-10-2026). |
 | **Nueva glosa** | Deja el recuadro listo para la siguiente. |
 | **Por qué este veredicto** | Explica por qué salió LISTO o NO LISTO. |
 | **Herramientas**, **Ver desglose** y **Ver detalle** | Abren más información del análisis. En «Herramientas», **Refinar con IA** dice si la IA no está disponible, y entonces no guarda nada; **⭐ Guardar como Gold** es de coordinación y administración. |
@@ -1032,9 +1037,14 @@ Inicio y en Vencimientos. Lo decidió Yesid el 10-11-2026.
 | **Resuelta…** | La cierra. Pide qué se hizo; si el problema vuelve a aparecer, se reabre sola. |
 | **Volverla tarea de mejora…** | Pide qué hay que cambiar en el motor. La tarea sigue el mismo camino: resuelta y verificada. |
 | **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, no se reabre: un renglón del seguimiento dice cuántas veces volvió a salir y en qué proceso. |
+| **Volver a abrir** | Solo en los reportes del equipo ya cerrados: lo deja abierto otra vez. El seguimiento no se borra. |
+| **Abrir la glosa que tenía abierta** | En un reporte del equipo, lleva a la glosa desde la que se reportó. |
 
 > Una incidencia que se queda sin casos, porque el problema ya no aparece, **queda
 > verificada sola**.
+
+La lista trae hasta 200 filas. Si con los filtros puestos hay más, lo dice arriba:
+«Hay N con esos filtros. Aquí van las 200 primeras».
 
 ### 4.3 Validador RIPS
 
@@ -1441,28 +1451,48 @@ el valor de antes y el de después, el detalle completo y desde qué equipo se h
 
 **En el menú:** «En prueba», con la etiqueta «Experimental». Antes se llamaba
 «Pre-auditoría concurrente» y se confundía con «Pre-auditoría». **Es experimental:** existe, pero no está conectada con el sistema del hospital.
-**Para qué sirve:** revisar la factura antes de facturar. **Quién la ve:**
-coordinación, administración y consulta.
+**Para qué sirve:** ver lo que el sistema del hospital le consulta al motor antes de
+expedir cada factura, y lo que el motor le contestó. **Quién la ve:**
+coordinación, administración y consulta. Solo se lee: aquí no se cambia nada.
+
+Arriba van cuatro tarjetas: el dinero salvado (facturas bloqueadas que se corrigieron y
+volvieron a pasar), el riesgo sin resolver, las evaluaciones y las facturas bloqueadas.
 
 | Botón o filtro | Qué hace |
 |---|---|
-| **Los dictámenes** | Todos, solo bloqueos, solo advertencias o solo aprobados. |
-| **Buscar factura** | Busca. |
-| **⟳ Actualizar** | Recarga. |
+| **Los resultados** | Todos, solo las bloqueadas, solo con advertencia o solo las aprobadas. |
+| **Factura o parte del número** | Busca por un pedazo del número, sin importar mayúsculas. Se oprime Enter o «Buscar y actualizar». |
+| **⟳ Buscar y actualizar** | Busca con lo escrito y vuelve a leer las cifras. |
+| **Una fila de la tabla** | Abre los reparos de esa evaluación: qué regla los encontró y cuánto está en riesgo. Se cierra con «Cerrar», con Esc o tocando afuera. |
+
+La marca **«a mano»** en una fila quiere decir que la revisó una persona en
+«Validadores»: esas no cuentan en las cifras de arriba. La tabla trae las 300 más
+recientes; si hay más, lo dice.
 
 ### 4.18 Salud Total
 
 **En el menú:** En prueba (plegado).
 
-**Para qué sirve:** responder las glosas de Salud Total EPS que llegan en archivo TXT.
-**Quién la ve:** todos los roles.
+**Para qué sirve:** armar el archivo de respuesta a las glosas de Salud Total EPS, a
+partir del TXT de la notificación. Es el archivo que se carga en el portal de la
+entidad. **Quién la ve:** gestor, coordinación y administración.
 
-1. Escoja el **tipo de respuesta**:
-   - **Extemporánea**: automática, fuera de términos;
-   - **Ratificada**: responde a una glosa ratificada;
-   - **Analizar con IA**: análisis completo.
-2. Suba el **archivo TXT**.
-3. Oprima **Vista previa** y, si está bien, **Descargar respuesta**.
+1. Escoja **cómo se responde**:
+   - **Extemporánea, o de fondo si está en términos**: con la fecha en que Salud Total
+     recibió la factura, el motor cuenta los días hábiles hasta la glosa. Si pasan de
+     20, alega extemporaneidad (RE9502). Si no, o si falta la fecha, responde de fondo:
+     tarifas con RE9602 y soportes con RE9901;
+   - **Ratificada**: responde a una glosa que la entidad ratificó (RE9602);
+   - **Analizar con IA**: la IA escribe cada respuesta. Tarda varios minutos y gasta
+     cupo de la IA: el motor pregunta antes de empezar.
+2. Suba el **archivo TXT** de la notificación.
+3. Ponga la **fecha en que Salud Total recibió la factura** (no se pide en
+   «Ratificada»). Tiene que ser anterior a la fecha de la glosa.
+4. Oprima **Vista previa** y revise las respuestas. Debajo de los botones queda dicho
+   si no se alegó extemporaneidad y por qué, cuántas filas se ven y si a alguna
+   respuesta se le recortó el final para caber en las 500 letras que admite la entidad.
+5. Oprima **Descargar respuesta**. Con «Analizar con IA», descarga lo mismo que se vio
+   en la vista previa (el motor lo guarda 30 minutos), sin volver a analizar.
 
 ### 4.19 Validador ADRES
 
@@ -1579,43 +1609,62 @@ menú «⋯ → Eliminar». En los dos sitios la pregunta es la misma:
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** las sugerencias y los reportes del equipo sobre el motor. **Quién
-la ve:** administración.
+**Para qué sirve:** atender lo que el equipo reporta sobre el motor, y que quien
+reporta sepa qué pasó con su reporte. Son dos partes.
 
-Ojo: aquí también salen las incidencias de los bots, porque son las mismas filas del
-Buzón (4.2). La nota que se escriba aquí se suma a su seguimiento, con el nombre y la
-hora; no lo borra.
+**1. Reportar: el bombillo.** Lo tiene cualquiera que entre al motor, en la barra de
+arriba. Abre la ventana «Reportar un fallo o sugerir una mejora»:
 
-| Filtro | Opciones |
+| Parte | Cómo se usa |
 |---|---|
-| **Estado** | Abiertas, en revisión, resueltas o descartadas. |
-| **Tipo** | 🐛 error, ⚙️ mejora, 💡 idea u ✉️ otro. |
+| **Qué es** | Fallo, mejora, idea u otro. |
+| **Título** y **Qué pasó** | El título lleva al menos 4 letras y la descripción al menos 10, y máximo 5.000. Los espacios de los bordes no cuentan. |
+| **Enviar** | Guarda el reporte con su nombre, la pantalla en la que está y, si tenía una glosa abierta, cuál. |
+| **Mis reportes** | Sus reportes, del más nuevo al más viejo, con el estado de cada uno y lo que le contestaron: cuándo, quién y la nota. |
 
-**Actualizar** recarga la lista.
+**2. Atender: la pantalla «Sugerencias».** **Quién la ve:** administración, en el menú.
+Es el Buzón (4.2) con lo que reportó el equipo: las mismas reglas, sin los avisos de los
+bots. Coordinación ve lo mismo en el Buzón, con el filtro «Solo del equipo».
+
+| Botón o filtro | Qué hace |
+|---|---|
+| **Las cinco tarjetas** | Por atender, en revisión, resueltos, descartados y reportes en total. Cuentan solo lo que reportó la gente. |
+| **Estado** | Abiertas y en revisión, todas, resueltas, verificadas o descartadas. |
+| **Ver todo el buzón** | Abre el Buzón completo. |
+| **En revisión** | Marca que alguien lo está mirando. |
+| **Resuelta…** y **Descartar…** | Piden la nota: qué se hizo o por qué no se va a hacer. **Es obligatoria**, y es lo que lee quien reportó en «Mis reportes». «Cancelar» no cambia nada. |
+| **Verificada…** | En un reporte resuelto: cómo se comprobó que quedó bien. |
+| **Volver a abrir** | Deja abierto otra vez un reporte cerrado. El seguimiento no se borra. |
+| **Abrir la glosa que tenía abierta** | Lleva a la glosa desde la que se reportó. |
+
+Cada tarjeta dice quién reportó, a qué hora de Bogotá y desde qué pantalla.
 
 ### 4.24 Diagnóstico
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** ver la salud del motor. Sirve para resolver «por qué no carga X».
-**Quién la ve:** administración.
+**Para qué sirve:** ver cómo está cada pieza del motor, en vivo. Sirve para saber por
+qué algo no carga. **Quién la ve:** administración.
 
-Trae una tarjeta por pieza, en verde, amarillo o rojo:
+Arriba dice el estado general («Todo está bien», «Funciona, pero hay avisos» o «Hay
+algo caído o sin configurar») y cuántas piezas hay en cada estado. Debajo trae una
+tarjeta por pieza, en verde, amarillo o rojo:
 - el motor que está atendiendo y la versión;
-- la configuración y la base de datos;
-- el índice de soportes;
-- cada proveedor de IA (Anthropic, Groq y Gemini);
-- los lotes de importación, las cláusulas de los contratos y el volumen de datos.
+- el archivo de configuración y la base de datos;
+- el índice de soportes y la carpeta de los soportes;
+- cada IA: Anthropic (Claude), Groq y Gemini;
+- las importaciones por lotes y las cláusulas de los contratos.
 
 | Botón | Qué hace |
 |---|---|
 | **Actualizar** | Vuelve a revisar todo. |
-| **Reindexar soportes** | Rehace el índice de los soportes. |
-| **Billing forense IA** | El gasto de la IA. |
-| **Estado de IAs** | Cómo está cada proveedor de IA. |
-| **⏱️ ¿Qué está lento?** | Cuánto tarda cada pantalla. |
-| **📧 Probar correo** | Manda un correo de prueba. |
-| **📬 Correos enviados** | Los correos que salieron. |
+| **Reindexar soportes** | Vuelve a armar el índice de los soportes. **Pregunta antes**: puede tardar varios minutos, y mientras tanto se sigue buscando con el índice de antes. El avance sale en la tarjeta «Índice de soportes», con «Actualizar». |
+| **Gasto de la IA** | Lo que gastó la IA en los últimos 30 días, en dólares: el total, por modelo y las 10 llamadas más caras, con quién las hizo. |
+| **Estado de IAs** | Las tres IA del motor: para qué sirve cada una, si tiene clave, con qué modelo trabaja y en qué orden se intentan. La clave nunca se muestra. **Probar las tres ahora** le hace una pregunta mínima a cada una para ver si contesta. |
+| **⏱️ ¿Qué está lento?** | Cuánto tarda el motor en contestar cada cosa que se le pide. **Poner en cero** sirve para medir un rato concreto. No cuenta el viaje por internet. |
+| **📊 ¿Qué pantallas se usan?** | Cuántas veces abrió cada rol cada pantalla, sin el nombre de nadie. |
+| **📧 Probar correo** | Manda un correo de prueba al buzón de quien lo oprime. |
+| **📬 Correos enviados** | Los últimos envíos: cuántos aceptó el servidor de correo y cuáles fallaron, con la fecha. No dice si llegaron al buzón. |
 | **Ver detalles técnicos** | El detalle de cada tarjeta. |
 
 Al final de la pantalla hay tres tarjetas que antes estaban en «Configuración»:
