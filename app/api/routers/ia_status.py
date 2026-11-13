@@ -63,43 +63,43 @@ PROVEEDORES_INFO = {
     "anthropic": {
         "nombre": "Anthropic Claude",
         "tipo": "premium",
-        "rol": "PDF nativo, dictamenes complejos, multi-modal",
-        "fortaleza": "Razonamiento juridico fino, citas precisas, redaccion legal en español",
-        "tier": "Pago (creditos USD)",
+        "rol": "Lee los PDF, redacta los casos difíciles y responde cuando Groq falla",
+        "fortaleza": "Razonamiento jurídico fino, citas precisas y buena redacción legal",
+        "tier": "De pago (créditos en dólares)",
         "modelos_disponibles": [
             "claude-sonnet-5",
             "claude-haiku-4-5",
             "claude-opus-4-7",
         ],
-        "rate_limit": "Variable (Tier 1: 50K ITPM, Tier 2+: ilimitado)",
+        "rate_limit": "Depende del plan de la cuenta (el básico: 50.000 tokens de entrada por minuto)",
         "console_url": "https://console.anthropic.com/settings/billing",
     },
     "gemini": {
         "nombre": "Google Gemini",
         "tipo": "free-tier",
-        "rol": "SOLO OCR/lectura de PDFs escaneados (pdf_service + cadena multimodal del pdf_fallback_patch). NO genera dictamenes desde jun-2026.",
-        "fortaleza": "PDF nativo + Vision gratis — evita quemar creditos de Claude en OCR",
-        "tier": "Free tier muy generoso",
+        "rol": "Solo lee los PDF escaneados, cuando Claude no puede. No redacta escritos desde junio de 2026.",
+        "fortaleza": "Lee PDF e imágenes gratis: evita gastar créditos de Claude en eso",
+        "tier": "Plan gratis",
         # Igual que con Groq: el modelo se lee de la configuración, no se
         # escribe acá. `gemini-2.0-flash` y `gemini-1.5-*` ya fueron
         # retirados por Google y este panel los seguía ofreciendo.
         "modelos_disponibles": [get_settings().gemini_model],
-        "rate_limit": "Flash: 15 RPM / 1500 RPD · Pro: 2 RPM / 50 RPD",
+        "rate_limit": "Flash: 15 por minuto y 1.500 por día · Pro: 2 por minuto y 50 por día",
         "console_url": "https://aistudio.google.com/apikey",
     },
     "groq": {
         "nombre": "Groq",
         "tipo": "free-fast",
-        "rol": "Proveedor PRIMARIO de dictamenes (gratis y rapido). Anthropic entra para casos complejos o como fallback de calidad.",
-        "fortaleza": "Velocidad bestial (LPU dedicado): 200-400 tokens/s",
-        "tier": "Free con rate limits",
+        "rol": "Redacta los escritos (gratis y rápido). Claude entra en los casos difíciles o cuando Groq falla.",
+        "fortaleza": "Muy rápido: de 200 a 400 tokens por segundo",
+        "tier": "Gratis, con límite de uso",
         # La cadena NO se escribe acá: se lee de la configuración. Esta lista
         # estuvo dos semanas mostrando `llama-4-scout` como primario después
         # de que Groq lo retiró, porque el arreglo del 05-08 tocó config.py y
         # no este archivo. Un panel de diagnóstico que miente sobre la
         # configuración es peor que no tener panel. 19-08-2026.
         "modelos_disponibles": _cadena_groq(),
-        "rate_limit": "30 RPM en tier gratis (bucket por modelo)",
+        "rate_limit": "30 por minuto en el plan gratis (cada modelo lleva su cuenta)",
         "console_url": "https://console.groq.com/keys",
     },
 }
@@ -167,7 +167,7 @@ def _explicar_ping(e: Exception, proveedor: str) -> str:
     if "timed out" in texto.lower() or "Timeout" in texto:
         return (
             f"{proveedor} no contestó en 15 segundos. Puede ser lentitud "
-            "momentánea: vuelva a darle «Ping en vivo a los 3»."
+            "momentánea: vuelva a tocar «Probar las tres ahora»."
         )
     if "401" in texto or "403" in texto or "API key" in texto:
         return f"{proveedor} rechazó la clave. Revise la línea correspondiente del .env."
@@ -215,7 +215,7 @@ async def health_check(
     async def _ping_anthropic():
         # En Vertex no hace falta la clave de Anthropic (se usa la de Google).
         if not cfg.anthropic_api_key and ruta_de_claude() != "vertex":
-            return {"ok": False, "error": "sin API key"}
+            return {"ok": False, "error": "no tiene clave configurada"}
         import time
 
         modelo_ping = modelo_de_diagnostico("claude-haiku-4-5")
@@ -241,7 +241,7 @@ async def health_check(
 
     async def _ping_gemini():
         if not cfg.gemini_api_key:
-            return {"ok": False, "error": "sin API key"}
+            return {"ok": False, "error": "no tiene clave configurada"}
         from app.services.gemini_service import GeminiService
 
         # 20-08-2026. El ping usaba los 90 segundos por defecto del servicio.
@@ -264,7 +264,7 @@ async def health_check(
 
     async def _ping_groq():
         if not cfg.groq_api_key:
-            return {"ok": False, "error": "sin API key"}
+            return {"ok": False, "error": "no tiene clave configurada"}
         import time
 
         t0 = time.time()

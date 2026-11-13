@@ -56,6 +56,7 @@ pantalla; aquí va el resumen.
 | **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. | 4.13 |
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
 | **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
+| **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
 Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
@@ -1620,25 +1621,28 @@ Cada tarjeta dice quién reportó, a qué hora de Bogotá y desde qué pantalla.
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** ver la salud del motor. Sirve para resolver «por qué no carga X».
-**Quién la ve:** administración.
+**Para qué sirve:** ver cómo está cada pieza del motor, en vivo. Sirve para saber por
+qué algo no carga. **Quién la ve:** administración.
 
-Trae una tarjeta por pieza, en verde, amarillo o rojo:
+Arriba dice el estado general («Todo está bien», «Funciona, pero hay avisos» o «Hay
+algo caído o sin configurar») y cuántas piezas hay en cada estado. Debajo trae una
+tarjeta por pieza, en verde, amarillo o rojo:
 - el motor que está atendiendo y la versión;
-- la configuración y la base de datos;
-- el índice de soportes;
-- cada proveedor de IA (Anthropic, Groq y Gemini);
-- los lotes de importación, las cláusulas de los contratos y el volumen de datos.
+- el archivo de configuración y la base de datos;
+- el índice de soportes y la carpeta de los soportes;
+- cada IA: Anthropic (Claude), Groq y Gemini;
+- las importaciones por lotes y las cláusulas de los contratos.
 
 | Botón | Qué hace |
 |---|---|
 | **Actualizar** | Vuelve a revisar todo. |
-| **Reindexar soportes** | Rehace el índice de los soportes. |
-| **Billing forense IA** | El gasto de la IA. |
-| **Estado de IAs** | Cómo está cada proveedor de IA. |
-| **⏱️ ¿Qué está lento?** | Cuánto tarda cada pantalla. |
-| **📧 Probar correo** | Manda un correo de prueba. |
-| **📬 Correos enviados** | Los correos que salieron. |
+| **Reindexar soportes** | Vuelve a armar el índice de los soportes. **Pregunta antes**: puede tardar varios minutos, y mientras tanto se sigue buscando con el índice de antes. El avance sale en la tarjeta «Índice de soportes», con «Actualizar». |
+| **Gasto de la IA** | Lo que gastó la IA en los últimos 30 días, en dólares: el total, por modelo y las 10 llamadas más caras, con quién las hizo. |
+| **Estado de IAs** | Las tres IA del motor: para qué sirve cada una, si tiene clave, con qué modelo trabaja y en qué orden se intentan. La clave nunca se muestra. **Probar las tres ahora** le hace una pregunta mínima a cada una para ver si contesta. |
+| **⏱️ ¿Qué está lento?** | Cuánto tarda el motor en contestar cada cosa que se le pide. **Poner en cero** sirve para medir un rato concreto. No cuenta el viaje por internet. |
+| **📊 ¿Qué pantallas se usan?** | Cuántas veces abrió cada rol cada pantalla, sin el nombre de nadie. |
+| **📧 Probar correo** | Manda un correo de prueba al buzón de quien lo oprime. |
+| **📬 Correos enviados** | Los últimos envíos: cuántos aceptó el servidor de correo y cuáles fallaron, con la fecha. No dice si llegaron al buzón. |
 | **Ver detalles técnicos** | El detalle de cada tarjeta. |
 
 Al final de la pantalla hay tres tarjetas que antes estaban en «Configuración»:

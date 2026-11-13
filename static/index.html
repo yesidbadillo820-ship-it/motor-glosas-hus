@@ -109,6 +109,10 @@ body.dark{
   --c-verde:#4ade80;
   --c-amber:#E65100;
   --bg:#0A1929; --bg-card:#0F2438; --bg-subtle:#132B45;
+  /* 13-11-2026 (PN-37): `--grad-card` no tenía valor para el oscuro, así que
+     las tarjetas (.form-card y las demás que lo usan) quedaban blancas con la
+     letra clara: en «Diagnóstico», «Configuración» y «Salud Total» no se leía. */
+  --grad-card:linear-gradient(180deg,#0F2438 0%,#132B45 100%);
   --border:#1F3A5F; --border2:#2D4F73;
   --text:#E3F2FD; --text2:#B0BEC5; --text3:#90A4AE; --text4:#607D8B;
   --sh:0 1px 2px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.4);
@@ -6657,12 +6661,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="page-head">
           <div>
             <h2 class="page-title">🩺 Diagnóstico del sistema</h2>
-            <p class="page-sub">Health en vivo de todos los componentes. Útil para resolver "por qué no carga X".</p>
+            <p class="page-sub">Cómo está cada pieza del motor, en vivo. Sirve para saber por qué algo no carga.</p>
           </div>
           <div class="page-actions toolbar-inline">
             <button class="btn-sm" onclick="cargarDiagnostico()">Actualizar</button>
-            <button class="btn-sm" onclick="diagReindexarSoportes()" style="background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">Reindexar soportes</button>
-            <button class="btn-sm" onclick="cargarBillingForense()" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;">Billing forense IA</button>
+            <button class="btn-sm" onclick="diagReindexarSoportes()" style="background:#dbeafe;color:#1e40af;border-color:#bfdbfe;" title="Vuelve a armar el índice de los soportes. Pregunta antes: puede tardar varios minutos">Reindexar soportes</button>
+            <button class="btn-sm" onclick="cargarBillingForense()" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;" title="Cuánto gastó la IA en los últimos 30 días, por modelo, y las llamadas más caras">Gasto de la IA</button>
             <button class="btn-sm" onclick="cargarIAStatus()" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0;">Estado de IAs</button>
             <button class="btn-sm" onclick="cargarLentitud()" style="background:#fff7ed;color:#9a3412;border-color:#fed7aa;">⏱️ ¿Qué está lento?</button>
             <button class="btn-sm" onclick="cargarUsoPantallas()" style="background:#eef2ff;color:#3730a3;border-color:#c7d2fe;" title="Cuántas veces abre cada rol cada pantalla de la página principal (se guarda; sin el nombre de nadie)">📊 ¿Qué pantallas se usan?</button>
@@ -8310,6 +8314,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
   }
 
   /* ── 3. CARD-DOC "Documento Institucional" ───────────────────────── */
+  /* 13-11-2026 (PN-37): en oscuro, las tarjetas de «Contratos y tarifas»
+     quedaban blancas con la letra clara. La del escrito (el «papel») no se toca. */
+  body.dark #p-contratos .card-doc{background:var(--bg-card)}
+  /* Lo mismo en «Importación masiva»: la caja de soltar el archivo era clara fija. */
+  body.dark #im-drop-zone{background:var(--bg-subtle) !important;border-color:var(--border2) !important}
   .card-doc{
     position:relative;
     background:var(--sinac-white);
@@ -24165,14 +24174,16 @@ async function probarCorreo(btn){
       h += '<div style="font-size:.82rem;margin-top:.5rem;opacity:.85">Buzón: <b>'+escHtml(d.destinatario)+'</b></div>';
     }
     if(d && d.config){
-      h += '<div style="font-size:.78rem;margin-top:.5rem;font-family:monospace;opacity:.8">'
-         + Object.keys(d.config).map(function(k){ return escHtml(k)+' = '+escHtml(String(d.config[k])); }).join('<br>')
+      // Con su nombre (decía «smtp_host = …»). 13-11-2026.
+      var NOMBRES_DEL_CORREO = {smtp_host:'Servidor de correo', smtp_port:'Puerto', smtp_user:'Cuenta que envía', smtp_password:'Clave'};
+      h += '<div style="font-size:.78rem;margin-top:.5rem;opacity:.85">'
+         + Object.keys(d.config).map(function(k){ return escHtml(NOMBRES_DEL_CORREO[k] || k)+': <b>'+escHtml(String(d.config[k]))+'</b>'; }).join(' · ')
          + '</div>';
     }
     h += '</div>';
     caja.innerHTML = h;
   }catch(e){
-    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No se pudo consultar: '+escHtml(String(e))+'</div>';
+    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = '📧 Probar correo'; }
   }
@@ -24192,15 +24203,15 @@ async function verCorreosRecientes(btn){
   if(btn){ btn.disabled = true; btn.textContent = 'Consultando…'; }
   try{
     var r = await fetch('/admin/correos-recientes?limite=100', {headers: authH()});
-    var d = await r.json();
     if(!caja) return;
+    if(!r.ok){ caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">' + escHtml(await _expPorQueNo(r, 'No se pudieron leer los correos')) + '</div>'; return; }
+    var d = await r.json();
     if(!d || !d.envios || !d.envios.length){
-      caja.innerHTML = '<div style="background:#f8fafc;border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
-        + 'Todavía no hay ningún envío registrado. Los correos que salieron ANTES de hoy no aparecen: '
-        + 'el registro empezó con este cambio.</div>';
+      caja.innerHTML = '<div style="background:var(--bg-subtle);color:var(--text);border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
+        + 'Todavía no hay ningún envío anotado. El motor los anota desde el 20-08-2026.</div>';
       return;
     }
-    var h = '<div style="background:#f8fafc;border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
+    var h = '<div style="background:var(--bg-subtle);color:var(--text);border:1px solid var(--border);padding:14px 16px;border-radius:8px">'
       + '<div style="font-weight:800;margin-bottom:.5rem">📬 Últimos '+d.total+' envíos · '
       + '<span style="color:#15803d">'+d.aceptados+' aceptados</span> · '
       + '<span style="color:#b91c1c">'+d.fallidos+' fallidos</span></div>';
@@ -24220,6 +24231,7 @@ async function verCorreosRecientes(btn){
       h += '<div style="font-weight:700;color:#b91c1c;margin:.6rem 0 .3rem">Los que fallaron al salir</div>';
       fallidos.slice(0,15).forEach(function(e){
         h += '<div style="font-size:.8rem;margin-bottom:.25rem">'
+           + (e.cuando ? '<span style="color:var(--text3)">'+escHtml(fmtFecha(e.cuando))+'</span> · ' : '')
            + '<b>'+escHtml(e.destinatario)+'</b> — '+escHtml(e.error||'sin detalle')+'</div>';
       });
     }
@@ -24229,7 +24241,7 @@ async function verCorreosRecientes(btn){
     h += '</div>';
     caja.innerHTML = h;
   }catch(e){
-    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No se pudo consultar: '+escHtml(String(e))+'</div>';
+    if(caja) caja.innerHTML = '<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;border-radius:8px;color:#991b1b">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = '📬 Correos enviados'; }
   }
@@ -24248,13 +24260,13 @@ async function cargarLentitud(){
     if(!r.ok){
       caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem;background:#fef2f2;'
         + 'border:1px solid #fecaca;border-radius:8px;padding:.7rem .9rem">'
-        + 'No se pudo leer (código ' + r.status + ').</div>';
+        + escHtml(await _expPorQueNo(r, 'No se pudo leer cuánto tarda el motor')) + '</div>';
       return;
     }
     var d = await r.json();
     renderLentitud(d);
   }catch(e){
-    caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem">Error: ' + escHtml(e.message) + '</div>';
+    caja.innerHTML = '<div style="color:#dc2626;font-size:.82rem">No hay conexión con el motor: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -24264,8 +24276,8 @@ async function reiniciarLentitud(){
   try{
     var r = await fetch('/admin/diagnostico/lentitud/reiniciar', { method:'POST', headers: authH() });
     if(r.ok){ toast('Listo', 'Contador en cero. Use la pantalla lenta y vuelva.', 'success'); cargarLentitud(); }
-    else toast('Error', 'No se pudo reiniciar', 'error');
-  }catch(e){ toast('Error', e.message, 'error'); }
+    else toast('No se puso en cero', await _expPorQueNo(r, 'No se pudo poner el contador en cero'), 'error');
+  }catch(e){ toast('No se puso en cero', 'No hay conexión con el motor: ' + e.message, 'error'); }
 }
 
 function renderLentitud(d){
@@ -24295,7 +24307,7 @@ function renderLentitud(d){
   } else {
     h += '<div style="overflow-x:auto;margin-top:.8rem"><table style="width:100%;border-collapse:collapse;font-size:.8rem">'
       + '<thead><tr style="text-align:left;color:var(--text3);border-bottom:1px solid var(--border)">'
-      +   '<th style="padding:.4rem .5rem">Pantalla</th>'
+      +   '<th style="padding:.4rem .5rem">Qué se le pidió al motor</th>'
       +   '<th style="padding:.4rem .5rem;text-align:right">Veces</th>'
       +   '<th style="padding:.4rem .5rem;text-align:right">Promedio</th>'
       +   '<th style="padding:.4rem .5rem;text-align:right">La peor</th>'
@@ -24309,7 +24321,7 @@ function renderLentitud(d){
         + '<td style="padding:.4rem .5rem;text-align:right">' + fmtNum(f.veces) + '</td>'
         + '<td style="padding:.4rem .5rem;text-align:right;color:' + color + ';font-weight:700">'
         +   (f.promedio_s*1000).toFixed(0) + ' ms</td>'
-        + '<td style="padding:.4rem .5rem;text-align:right">' + f.peor_s.toFixed(1) + ' s</td>'
+        + '<td style="padding:.4rem .5rem;text-align:right">' + f.peor_s.toFixed(1).replace('.', ',') + ' s</td>'
         + '<td style="padding:.4rem .5rem;text-align:right">' + (f.lentas || '—') + '</td>'
         + '</tr>';
     });
@@ -24323,7 +24335,7 @@ function renderLentitud(d){
       var hora = new Date(x.cuando*1000).toLocaleTimeString('es-CO');
       h += '<div style="font-size:.74rem;font-family:var(--font-mono);color:var(--text2);'
         + 'padding:.25rem 0;border-bottom:1px solid var(--border)">'
-        + hora + ' · <b style="color:#b91c1c">' + x.segundos.toFixed(1) + ' s</b> · '
+        + hora + ' · <b style="color:#dc2626">' + x.segundos.toFixed(1).replace('.', ',') + ' s</b> · '
         + escHtml(x.metodo) + ' ' + escHtml(x.ruta) + '</div>';
     });
     h += '</div>';
@@ -24355,12 +24367,12 @@ async function cargarUsoPantallas(dias){
     if(!r.ok){
       caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem;background:#fef2f2;'
         + 'border:1px solid #fecaca;border-radius:8px;padding:.7rem .9rem">'
-        + 'No se pudo leer (código ' + r.status + ').</div>';
+        + escHtml(await _expPorQueNo(r, 'No se pudo leer qué pantallas se usan')) + '</div>';
       return;
     }
     renderUsoPantallas(await r.json());
   }catch(e){
-    caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem">Error: ' + escHtml(e.message) + '</div>';
+    caja.innerHTML = '<div style="color:#dc2626;font-size:.82rem">No hay conexión con el motor: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -24378,6 +24390,13 @@ function _menuDeLaPaginaPrincipal(){
 function _diaDeIso(v){
   var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[3] + '/' + m[2] + '/' + m[1] : '—';
+}
+
+// Las pantallas que no están en el menú (se abren desde otra) salían con su
+// nombre interno: «inteligencia», «mi-dia».
+function _nombreDePantallaSuelta(id){
+  var t = String(id || '').replace(/-/g, ' ');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '—';
 }
 
 function renderUsoPantallas(d){
@@ -24422,7 +24441,7 @@ function renderUsoPantallas(d){
       + '</tr></thead><tbody>';
     filas.forEach(function(f){
       h += '<tr style="border-bottom:1px solid var(--border)">'
-        + '<td style="padding:.4rem .5rem">' + escHtml(nombre[f.pantalla] || f.pantalla) + '</td>'
+        + '<td style="padding:.4rem .5rem">' + escHtml(nombre[f.pantalla] || _nombreDePantallaSuelta(f.pantalla)) + '</td>'
         + '<td style="padding:.4rem .5rem;text-align:right;font-weight:700">' + fmtNum(f.total) + '</td>'
         + ROLES.map(function(r){
             var n = (f.por_rol || {})[r[0]];
@@ -24468,44 +24487,57 @@ async function cargarDiagnostico(){
   try{
     var r = await fetch('/admin/diagnostico', {headers: authH()});
     if(r.status === 403){
-      resumen.innerHTML = '<div style="background:#fef3c7;padding:.8rem 1rem;border-radius:8px;color:#7c2d12;">Solo SUPER_ADMIN/COORDINADOR puede ver este panel.</div>';
+      resumen.innerHTML = '<div style="background:rgba(217,119,6,.14);padding:.8rem 1rem;border-radius:8px;color:var(--text);">Esta pantalla es solo de administración.</div>';
       return;
     }
     if(!r.ok){
-      resumen.innerHTML = '<div style="color:#991b1b;">El servidor respondió con error '+r.status+'</div>';
+      resumen.innerHTML = '<div style="color:#dc2626;">' + escHtml(await _expPorQueNo(r, 'No se pudo revisar el motor')) + '</div>';
       return;
     }
     var data = await r.json();
+    var secs = data.secciones || {};
 
-    // Resumen global
+    // El resumen de arriba, en claro (decía «Estado global: ERROR»), y cuántas
+    // piezas hay en cada estado. 13-11-2026 (PN-37).
+    var cuenta = {ok:0, warning:0, error:0};
+    Object.keys(secs).forEach(function(k){ var e = secs[k].estado; cuenta[e === 'ok' ? 'ok' : (e === 'warning' ? 'warning' : 'error')]++; });
     var globalColor = data.estado_global === 'ok' ? '#16a34a' : (data.estado_global === 'warning' ? '#d97706' : '#dc2626');
     var globalIco = data.estado_global === 'ok' ? '✅' : (data.estado_global === 'warning' ? '⚠️' : '🚨');
-    resumen.innerHTML = '<div style="background:#fff;border:2px solid '+globalColor+';border-radius:12px;padding:1rem 1.4rem;display:flex;align-items:center;gap:1rem;">'
+    var globalTexto = data.estado_global === 'ok' ? 'Todo está bien' : (data.estado_global === 'warning' ? 'Funciona, pero hay avisos' : 'Hay algo caído o sin configurar');
+    resumen.innerHTML = '<div style="background:var(--bg-card);border:2px solid '+globalColor+';border-radius:12px;padding:1rem 1.4rem;display:flex;align-items:center;gap:1rem;">'
       + '<span style="font-size:2rem;">'+globalIco+'</span>'
       + '<div style="flex:1;">'
-      + '<div style="font-weight:700;font-size:1.05rem;color:'+globalColor+';">Estado global: '+(data.estado_global||'?').toUpperCase()+'</div>'
-      + '<div style="font-size:.74rem;color:var(--text3);">v'+escHtml(data.version||'?')+' · generado '+fmtFecha(data.generado_en)+'</div>'
+      + '<div style="font-weight:700;font-size:1.05rem;color:'+globalColor+';">'+globalTexto+'</div>'
+      + '<div style="font-size:.78rem;color:var(--text2);">'+cuenta.ok+' bien · '+cuenta.warning+' con aviso · '+cuenta.error+' en rojo</div>'
+      + '<div style="font-size:.74rem;color:var(--text3);">Versión '+escHtml(data.version||'?')+' · revisado '+fmtFecha(data.generado_en)+'</div>'
       + '</div>'
       + '</div>';
 
-    // Cada sección
-    var secs = data.secciones || {};
+    // Cada sección. Los fondos van con transparencia para que se lean en claro
+    // y en oscuro: eran pasteles fijos, y en oscuro la letra clara no se veía.
     var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.8rem;">';
     Object.keys(secs).forEach(function(k){
       var s = secs[k];
       var col = s.estado === 'ok' ? '#16a34a' : (s.estado === 'warning' ? '#d97706' : '#dc2626');
       var ico = s.estado === 'ok' ? '✅' : (s.estado === 'warning' ? '⚠️' : '🚨');
-      var bg = s.estado === 'ok' ? '#f0fdf4' : (s.estado === 'warning' ? '#fefce8' : '#fef2f2');
+      var bg = s.estado === 'ok' ? 'rgba(22,163,74,.10)' : (s.estado === 'warning' ? 'rgba(217,119,6,.13)' : 'rgba(220,38,38,.10)');
       // Overrides de label: la key del JSON puede ser histórica (ej.
       // "volumen_fly" del periodo Fly.io) pero el panel ya está corriendo
       // en self-hosted Google Cloud. Mostramos el nombre actual.
       var LABEL_OVERRIDES = {
         'motor': 'Motor (quién está atendiendo)',
-        'volumen_fly': 'Volumen de Datos',
-        'base_de_datos': 'Base de Datos',
-        'soportes_indexer': 'Soportes Indexer',
-        'lotes_importacion': 'Lotes Importación',
-        'clausulas_contratos': 'Cláusulas Contratos',
+        'version': 'Versión',
+        'configuracion': 'Archivo de configuración',
+        'volumen_fly': 'Carpeta de los soportes',
+        'base_de_datos': 'Base de datos',
+        'soportes_indexer': 'Índice de soportes',
+        'anthropic': 'Anthropic (Claude)',
+        'groq': 'Groq',
+        'gemini': 'Gemini (lee PDF escaneados)',
+        'sentry': 'Registro de errores (Sentry)',
+        'posthog': 'Medición de uso (PostHog)',
+        'lotes_importacion': 'Importaciones por lotes',
+        'clausulas_contratos': 'Cláusulas de los contratos',
       };
       var nombre = LABEL_OVERRIDES[k] || k.replace(/_/g, ' ').replace(/\b\w/g, function(c){return c.toUpperCase();});
       html += '<div style="background:'+bg+';border:1.5px solid '+col+';border-radius:10px;padding:.85rem 1rem;font-size:.83rem;">'
@@ -24513,33 +24545,25 @@ async function cargarDiagnostico(){
         +   '<span style="font-size:1.2rem;">'+ico+'</span>'
         +   '<div style="font-weight:700;color:'+col+';">'+escHtml(nombre)+'</div>'
         + '</div>'
-        + '<div style="color:var(--text2);line-height:1.45;margin-bottom:.4rem;">'+escHtml(s.mensaje||'')+'</div>';
+        + '<div style="color:var(--text);line-height:1.45;margin-bottom:.4rem;overflow-wrap:anywhere;">'+escHtml(s.mensaje||'')+'</div>';
       if(s.data && Object.keys(s.data).length){
-        html += '<details><summary style="cursor:pointer;font-size:.7rem;color:var(--text3);">Ver detalles técnicos</summary><pre style="font-size:.68rem;background:#fff;padding:.5rem;border-radius:4px;overflow-x:auto;margin-top:.3rem;">'+escHtml(JSON.stringify(s.data, null, 2))+'</pre></details>';
+        html += '<details><summary style="cursor:pointer;font-size:.7rem;color:var(--text3);">Ver detalles técnicos</summary><pre style="font-size:.68rem;background:var(--bg-subtle);color:var(--text);padding:.5rem;border-radius:4px;overflow-x:auto;margin-top:.3rem;">'+escHtml(JSON.stringify(s.data, null, 2))+'</pre></details>';
       }
       html += '</div>';
     });
     html += '</div>';
     secciones.innerHTML = html;
   }catch(e){
-    resumen.innerHTML = '<div style="color:#991b1b;">Error: '+escHtml(String(e))+'</div>';
+    resumen.innerHTML = '<div style="color:#dc2626;">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
+// 13-11-2026 (PN-37). Arrancaba sin preguntar y contestaba «Reindex OK» con las
+// cifras de antes, cuando apenas había arrancado: en el PC son más de un millón
+// de archivos. Ahora es el mismo botón de «Soportes»: pregunta, dice que tarda y
+// avisa si ya se estaba armando.
 async function diagReindexarSoportes(){
-  toast('Reindexando…', 'Escaneando volumen de soportes', 'info');
-  try{
-    var r = await fetch('/soportes-auto/reindex', {method:'POST', headers: authH()});
-    var data = await r.json();
-    if(!r.ok){
-      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
-      return;
-    }
-    toast('Reindex OK', (data.facturas_indexadas||0) + ' facturas, ' + (data.archivos_indexados||0) + ' archivos', 'success');
-    setTimeout(cargarDiagnostico, 800);
-  }catch(e){
-    toast('Error de red', String(e), 'error');
-  }
+  await reindexarSoportes(true);
 }
 
 // ─── GANADORES HISTÓRICOS (feature #3) ─────────────────────────────
@@ -26120,9 +26144,10 @@ function nuevaGlosa(){
 async function cargarIAStatus(){
   var box = document.getElementById('diag-ia-status');
   if(!box) return;
-  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Cargando estado de proveedores IA...</div>';
+  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Leyendo cómo están las IA…</div>';
   try{
     var rP = await fetch('/ia-status/proveedores', {headers:authH()});
+    if(!rP.ok){ box.innerHTML = '<div style="color:#dc2626;padding:1rem">' + escHtml(await _expPorQueNo(rP, 'No se pudo leer el estado de las IA')) + '</div>'; return; }
     var dP = await rP.json();
     var primary = dP.primary_ai;
     var chain = dP.fallback_chain || [];
@@ -26130,14 +26155,16 @@ async function cargarIAStatus(){
     // Tiles por proveedor
     var tilesHtml = (dP.proveedores||[]).map(function(p){
       var orden = chain.indexOf(p.clave);
-      var ordenLabel = orden === 0 ? 'PRIMARIO' : orden > 0 ? 'fallback #'+orden : 'sin uso';
+      // En claro (decía «PRIMARIO», «fallback #1» y «sin uso»). 13-11-2026.
+      var ordenLabel = orden === 0 ? 'Principal' : orden > 0 ? 'Respaldo '+orden
+        : !p.api_key_configurada ? 'Sin clave' : (p.clave === 'gemini' ? 'Solo lee PDF' : 'Sin uso');
       var badgeColor = !p.api_key_configurada ? '#94a3b8' :
                        orden === 0 ? '#15803d' :
                        orden === 1 ? '#0369a1' : '#64748b';
       var bgColor = !p.api_key_configurada ? 'var(--bg-subtle)' :
                     orden === 0 ? 'rgba(22,163,74,.06)' :
                     'var(--bg-card)';
-      var tipoLabel = p.tipo === 'premium' ? 'Pago' : p.tipo === 'free-tier' ? 'Free' : 'Free·rapido';
+      var tipoLabel = p.tipo === 'premium' ? 'De pago' : p.tipo === 'free-tier' ? 'Gratis' : 'Gratis y rápido';
       return '<div style="background:'+bgColor+';border:1px solid var(--border);border-left:3px solid '+badgeColor+';border-radius:8px;padding:.85rem 1rem">'+
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem;flex-wrap:wrap;gap:.4rem">'+
           '<div>'+
@@ -26145,26 +26172,27 @@ async function cargarIAStatus(){
             '<div style="font-size:.7rem;color:var(--text3)">'+escHtml(p.fortaleza)+'</div>'+
           '</div>'+
           '<div style="display:flex;gap:.3rem;flex-wrap:wrap;align-items:center">'+
-            '<span style="background:'+badgeColor+';color:#fff;font-size:.62rem;padding:2px 8px;border-radius:8px;font-weight:700;letter-spacing:.4px;text-transform:uppercase">'+ordenLabel+'</span>'+
+            '<span style="background:'+badgeColor+';color:#fff;font-size:.66rem;padding:2px 8px;border-radius:8px;font-weight:700">'+ordenLabel+'</span>'+
             '<span style="background:var(--bg-subtle);color:var(--text2);font-size:.62rem;padding:2px 8px;border-radius:8px;font-weight:600">'+tipoLabel+'</span>'+
           '</div>'+
         '</div>'+
-        '<div style="font-size:.74rem;color:var(--text2);margin-bottom:.3rem"><b>Rol:</b> '+escHtml(p.rol)+'</div>'+
+        '<div style="font-size:.74rem;color:var(--text2);margin-bottom:.3rem"><b>Para qué sirve:</b> '+escHtml(p.rol)+'</div>'+
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.4rem;font-size:.7rem;color:var(--text3);margin-top:.4rem">'+
-          '<div><b>API key:</b> '+(p.api_key_configurada ? '<code>'+escHtml(p.api_key_prefix)+'…</code>' : '<span style="color:#dc2626">no configurada</span>')+'</div>'+
+          // La clave no se muestra, ni un pedazo: solo si está. Aquí salía «undefined…».
+          '<div><b>Clave:</b> '+(p.api_key_configurada ? '<span style="color:#16a34a">configurada</span>' : '<span style="color:#dc2626">no configurada</span>')+'</div>'+
           // Groq trae modelos_cadena (12-jun-2026): primario + fallbacks
           // internos que se agotan antes de saltar a Anthropic.
           '<div style="grid-column:1/-1"><b>Modelo:</b> '+(
             (p.modelos_cadena && p.modelos_cadena.length > 1)
               ? p.modelos_cadena.map(function(m,i){
-                  return (i===0 ? 'Primario: ' : 'Fallback '+i+': ')+'<code>'+escHtml(m)+'</code>';
+                  return (i===0 ? 'Principal: ' : 'Respaldo '+i+': ')+'<code>'+escHtml(m)+'</code>';
                 }).join(' · ')
               : '<code>'+escHtml(p.modelo_actual||'?')+'</code>'
           )+'</div>'+
-          '<div style="grid-column:1/-1"><b>Rate limit:</b> '+escHtml(p.rate_limit)+'</div>'+
+          '<div style="grid-column:1/-1"><b>Límite de uso:</b> '+escHtml(p.rate_limit)+'</div>'+
         '</div>'+
         '<div style="margin-top:.5rem;text-align:right">'+
-          '<a href="'+p.console_url+'" target="_blank" style="font-size:.7rem;color:var(--c-teal2);text-decoration:none">Console del proveedor →</a>'+
+          '<a href="'+escHtml(p.console_url)+'" target="_blank" rel="noopener" style="font-size:.7rem;color:var(--c-teal2);text-decoration:none">Ir a la página del proveedor →</a>'+
         '</div>'+
       '</div>';
     }).join('');
@@ -26172,23 +26200,25 @@ async function cargarIAStatus(){
     box.innerHTML = '<div class="form-card" style="border:1px solid var(--border)">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;flex-wrap:wrap;gap:.5rem">'+
         '<div>'+
-          '<h3 style="margin:0">3 proveedores IA · roles funcionales</h3>'+
-          '<div style="font-size:.72rem;color:var(--text3)">Cadena de fallback actual: <code>'+escHtml(chain.join(' → '))+'</code></div>'+
+          '<h3 style="margin:0">Las tres IA del motor y para qué sirve cada una</h3>'+
+          '<div style="font-size:.72rem;color:var(--text3)">'+(chain.length
+            ? 'Orden en que se intentan para escribir: <code>'+escHtml(chain.join(' → '))+'</code>'
+            : '<b style="color:#dc2626">Ninguna de las que escriben tiene clave: el motor no puede redactar con IA.</b>')+'</div>'+
         '</div>'+
-        '<button class="btn btn-ghost" onclick="iaHealthCheck()" style="font-size:.74rem">Ping en vivo a los 3</button>'+
+        '<button class="btn btn-ghost" onclick="iaHealthCheck()" style="font-size:.74rem" title="Le hace una pregunta mínima a cada IA para ver si contesta. Gasta casi nada.">Probar las tres ahora</button>'+
       '</div>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.7rem">'+tilesHtml+'</div>'+
       '<div id="diag-ia-pings" style="margin-top:.85rem"></div>'+
     '</div>';
   }catch(e){
-    box.innerHTML = '<div style="color:#dc2626;padding:1rem">Error cargando IA status: '+escHtml(String(e))+'</div>';
+    box.innerHTML = '<div style="color:#dc2626;padding:1rem">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
 async function iaHealthCheck(){
   var box = document.getElementById('diag-ia-pings');
   if(!box) return;
-  box.innerHTML = '<div style="background:var(--bg-subtle);padding:.7rem .9rem;border-radius:6px;font-size:.78rem">Pingeando los 3 proveedores...</div>';
+  box.innerHTML = '<div style="background:var(--bg-subtle);padding:.7rem .9rem;border-radius:6px;font-size:.78rem">Probando las tres… puede tardar hasta 15 segundos.</div>';
   try{
     var r = await fetch('/ia-status/health-check', {headers:authH()});
     if(!r.ok){
@@ -26203,7 +26233,7 @@ async function iaHealthCheck(){
       var color = x.ok ? '#15803d' : (x.error ? '#dc2626' : '#d97706');
       var icon = x.ok ? '●' : '○';
       var msg = x.ok ?
-        '<span style="color:#15803d">OK</span> · '+escHtml(x.modelo||'?')+(x.latency_ms ? ' · '+x.latency_ms+'ms' : '') :
+        '<span style="color:#16a34a">Contestó</span> · '+escHtml(x.modelo||'?')+(x.latency_ms ? ' · en '+x.latency_ms+' ms' : '') :
         '<span style="color:#dc2626">'+escHtml(x.error||'sin respuesta')+'</span>';
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem .85rem;background:var(--bg-card);border-left:3px solid '+color+';border-radius:6px;margin-bottom:.3rem">'+
         '<div style="display:flex;align-items:center;gap:.5rem"><span style="color:'+color+';font-size:.9rem">'+icon+'</span><b>'+nombres[k]+'</b></div>'+
@@ -26221,78 +26251,89 @@ async function iaHealthCheck(){
              e.indexOf('404') >= 0 || e.indexOf('deprecat') >= 0;
     });
     var headerColor = d.todos_ok ? '#15803d' : (d.alguno_ok || esModeloRetirado ? '#d97706' : '#dc2626');
-    var headerText = d.todos_ok ? '✓ Los 3 proveedores responden' :
-                     d.alguno_ok ? '⚠ Algunos fallan, pero hay fallback' :
-                     esModeloRetirado ? '⚠ Un modelo salió del catálogo del proveedor — el motor sigue trabajando por el respaldo, pero conviene actualizar el modelo primario' :
-                     '✕ Ningún proveedor responde';
+    var headerText = d.todos_ok ? '✓ Las tres contestan' :
+                     d.alguno_ok ? '⚠ Alguna no contesta, pero hay respaldo' :
+                     esModeloRetirado ? '⚠ Un modelo salió del catálogo del proveedor — el motor sigue trabajando por el respaldo, pero conviene actualizar el modelo principal' :
+                     '✕ Ninguna contesta';
     box.innerHTML = '<div style="font-weight:700;color:'+headerColor+';font-size:.85rem;margin-bottom:.4rem">'+headerText+'</div>'+rows;
   }catch(e){
-    box.innerHTML = '<div style="color:#dc2626">Error: '+escHtml(String(e))+'</div>';
+    box.innerHTML = '<div style="color:#dc2626">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
-// ─── BILLING FORENSE IA (donde se va el dinero de Claude) ─────────
+// ─── GASTO DE LA IA (antes «Billing forense IA») ─────────────────
+// 13-11-2026 (PN-37): en claro («calls», «Top 10», «User», «Tip»), en dólares
+// dichos como dólares, y con lo que escribe la gente como texto.
+function _usd(n, decimales){
+  return 'US$ ' + Number(n || 0).toFixed(decimales === undefined ? 2 : decimales).replace('.', ',');
+}
+function gastoDeIaHtml(d){
+  var totalCost = d.total_cost_usd || 0;
+  var pctGlosas = totalCost ? Math.round(100 * d.cost_en_glosas / totalCost) : 0;
+  var pctSistema = totalCost ? Math.round(100 * d.cost_en_sistema / totalCost) : 0;
+
+  var modeloRows = (d.por_modelo||[]).slice(0, 6).map(function(m){
+    var pct = totalCost ? Math.round(100 * m.cost_usd / totalCost) : 0;
+    return '<tr><td><code>'+escHtml(m.modelo)+'</code></td>'+
+      '<td style="text-align:right">'+fmtNum(m.calls)+'</td>'+
+      '<td style="text-align:right">'+fmtNum(Math.round(m.tokens || 0))+'</td>'+
+      '<td style="text-align:right;font-weight:700">'+_usd(m.cost_usd, 4)+'</td>'+
+      '<td style="text-align:right;color:var(--text3)">'+pct+'%</td></tr>';
+  }).join('');
+
+  var topRows = (d.top_calls_caras||[]).slice(0, 10).map(function(c){
+    var fecha = c.creado_en ? fmtFecha(c.creado_en) : '—';
+    return '<tr><td>'+escHtml(fecha)+'</td>'+
+      '<td><code>'+escHtml(c.modelo||'?')+'</code></td>'+
+      '<td>'+(c.glosa_id ? 'n.º interno '+Number(c.glosa_id) : '<span style="color:var(--text3)">sin glosa</span>')+'</td>'+
+      '<td>'+escHtml(c.quien || '—')+'</td>'+
+      '<td style="text-align:right">'+fmtNum(Math.round(c.tokens || 0))+'</td>'+
+      '<td style="text-align:right;font-weight:700;color:'+(c.cost_usd>0.5?'#dc2626':c.cost_usd>0.1?'#d97706':'var(--text2)')+'">'+_usd(c.cost_usd, 4)+'</td></tr>';
+  }).join('');
+
+  if(!d.total_calls){
+    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+      '<div style="font-size:.82rem;color:var(--text3);margin-top:.5rem">En estos días el motor no anotó ninguna llamada a la IA.</div></div>';
+  }
+  return '<div class="form-card" style="border:1px solid var(--border)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;flex-wrap:wrap;gap:.5rem">'+
+      '<div>'+
+        '<h3 style="margin:0">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+        '<div style="font-size:.72rem;color:var(--text3)">En total: <b style="color:'+(totalCost>10?'#dc2626':totalCost>5?'#d97706':'#16a34a')+';font-size:.95rem">'+_usd(totalCost, 2)+'</b> (dólares) en '+fmtNum(d.total_calls)+' llamadas · unos '+_usd(d.cost_promedio_call, 4)+' cada una</div>'+
+      '</div>'+
+      '<a href="'+escHtml(d.anthropic_console_url||'#')+'" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="font-size:.7rem">Ver en la página de Anthropic →</a>'+
+    '</div>'+
+    '<div style="background:var(--bg-subtle);padding:.85rem;border-radius:8px;margin-bottom:.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem">'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En glosas</div><div style="font-weight:700">'+_usd(d.cost_en_glosas, 2)+' ('+pctGlosas+'%)</div></div>'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Sin glosa asociada</div><div style="font-weight:700">'+_usd(d.cost_en_sistema, 2)+' ('+pctSistema+'%)</div></div>'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Glosas distintas</div><div style="font-weight:700">'+fmtNum(d.glosas_unicas_que_consumieron||0)+'</div></div>'+
+      '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Promedio por glosa</div><div style="font-weight:700">'+_usd(d.cost_en_glosas/Math.max(1,d.glosas_unicas_que_consumieron), 4)+'</div></div>'+
+    '</div>'+
+    '<h4 style="margin:.5rem 0 .35rem;font-size:.85rem">Por modelo</h4>'+
+    '<div style="overflow-x:auto"><table style="width:100%;font-size:.78rem;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
+      '<th style="padding:.3rem">Modelo</th><th style="text-align:right;padding:.3rem">Llamadas</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th><th style="text-align:right;padding:.3rem">%</th></tr></thead>'+
+      '<tbody>'+modeloRows+'</tbody></table></div>'+
+    '<h4 style="margin:1rem 0 .35rem;font-size:.85rem">Las 10 llamadas más caras</h4>'+
+    '<div style="overflow-x:auto"><table style="width:100%;font-size:.74rem;border-collapse:collapse;min-width:600px"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
+      '<th style="padding:.3rem">Cuándo</th><th style="padding:.3rem">Modelo</th><th style="padding:.3rem">Glosa</th><th style="padding:.3rem">Quién</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th></tr></thead>'+
+      '<tbody>'+topRows+'</tbody></table></div>'+
+    '<div style="background:rgba(220,38,38,.06);border-left:3px solid #dc2626;padding:.6rem .85rem;margin-top:.85rem;font-size:.78rem;color:var(--text2);line-height:1.55">'+
+      '<b>Para tener en cuenta:</b> '+escHtml(d.tip||'')+' Un «token» es más o menos tres cuartos de una palabra.</div>'+
+  '</div>';
+}
 async function cargarBillingForense(){
   var box = document.getElementById('diag-billing');
   if(!box) return;
-  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Analizando consumo IA de los últimos 30 días...</div>';
+  box.innerHTML = '<div style="color:var(--text3);padding:1rem">Sumando lo que gastó la IA en los últimos 30 días…</div>';
   try{
     var r = await fetch('/sistema/metricas-ia/billing-forense?dias=30', {headers:authH()});
     if(!r.ok){
-      box.innerHTML = '<div style="color:#dc2626;padding:1rem">No se pudo cargar (status '+r.status+')</div>';
+      box.innerHTML = '<div style="color:#dc2626;padding:1rem">' + escHtml(await _expPorQueNo(r, 'No se pudo leer el gasto de la IA')) + '</div>';
       return;
     }
-    var d = await r.json();
-    var totalCost = d.total_cost_usd || 0;
-    var pctGlosas = totalCost ? Math.round(100 * d.cost_en_glosas / totalCost) : 0;
-    var pctSistema = totalCost ? Math.round(100 * d.cost_en_sistema / totalCost) : 0;
-
-    var modeloRows = (d.por_modelo||[]).slice(0, 6).map(function(m){
-      var pct = totalCost ? Math.round(100 * m.cost_usd / totalCost) : 0;
-      return '<tr><td><code>'+escHtml(m.modelo)+'</code></td>'+
-        '<td style="text-align:right">'+m.calls+'</td>'+
-        '<td style="text-align:right">'+(m.tokens/1000).toFixed(1)+'K</td>'+
-        '<td style="text-align:right;font-weight:700">$'+m.cost_usd.toFixed(4)+'</td>'+
-        '<td style="text-align:right;color:var(--text3)">'+pct+'%</td></tr>';
-    }).join('');
-
-    var topRows = (d.top_calls_caras||[]).slice(0, 10).map(function(c){
-      var fecha = c.creado_en ? fmtFecha(c.creado_en) : '—';
-      return '<tr><td>'+escHtml(fecha)+'</td>'+
-        '<td><code>'+escHtml(c.modelo||'?')+'</code></td>'+
-        '<td>'+(c.glosa_id ? '#'+c.glosa_id : '<span style="color:var(--text3)">sistema</span>')+'</td>'+
-        '<td>'+(c.user||'').split('@')[0]+'</td>'+
-        '<td style="text-align:right">'+(c.tokens/1000).toFixed(1)+'K</td>'+
-        '<td style="text-align:right;font-weight:700;color:'+(c.cost_usd>0.5?'#dc2626':c.cost_usd>0.1?'#d97706':'var(--text2)')+'">$'+c.cost_usd.toFixed(4)+'</td></tr>';
-    }).join('');
-
-    box.innerHTML = '<div class="form-card" style="border:1px solid var(--border)">'+
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;flex-wrap:wrap;gap:.5rem">'+
-        '<div>'+
-          '<h3 style="margin:0">Consumo IA · últimos '+d.ventana_dias+' días</h3>'+
-          '<div style="font-size:.72rem;color:var(--text3)">Total invertido: <b style="color:'+(totalCost>10?'#dc2626':totalCost>5?'#d97706':'#16a34a')+';font-size:.95rem">$'+totalCost.toFixed(4)+'</b> en '+d.total_calls+' calls (~$'+d.cost_promedio_call.toFixed(4)+'/call)</div>'+
-        '</div>'+
-        '<a href="'+d.anthropic_console_url+'" target="_blank" class="btn btn-sm btn-ghost" style="font-size:.7rem">Anthropic console →</a>'+
-      '</div>'+
-      '<div style="background:var(--bg-subtle);padding:.85rem;border-radius:8px;margin-bottom:.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem">'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En glosas</div><div style="font-weight:700">$'+d.cost_en_glosas.toFixed(2)+' ('+pctGlosas+'%)</div></div>'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En sistema</div><div style="font-weight:700">$'+d.cost_en_sistema.toFixed(2)+' ('+pctSistema+'%)</div></div>'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Glosas únicas</div><div style="font-weight:700">'+d.glosas_unicas_que_consumieron+'</div></div>'+
-        '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Costo promedio</div><div style="font-weight:700">$'+(d.cost_en_glosas/Math.max(1,d.glosas_unicas_que_consumieron)).toFixed(4)+'/glosa</div></div>'+
-      '</div>'+
-      '<h4 style="margin:.5rem 0 .35rem;font-size:.85rem">Por modelo</h4>'+
-      '<table style="width:100%;font-size:.78rem;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
-        '<th style="padding:.3rem">Modelo</th><th style="text-align:right;padding:.3rem">Calls</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th><th style="text-align:right;padding:.3rem">%</th></tr></thead>'+
-        '<tbody>'+modeloRows+'</tbody></table>'+
-      '<h4 style="margin:1rem 0 .35rem;font-size:.85rem">Top 10 calls más caras</h4>'+
-      '<div style="overflow-x:auto"><table style="width:100%;font-size:.74rem;border-collapse:collapse;min-width:600px"><thead><tr style="border-bottom:1px solid var(--border);text-align:left">'+
-        '<th style="padding:.3rem">Cuándo</th><th style="padding:.3rem">Modelo</th><th style="padding:.3rem">Glosa</th><th style="padding:.3rem">User</th><th style="text-align:right;padding:.3rem">Tokens</th><th style="text-align:right;padding:.3rem">Costo</th></tr></thead>'+
-        '<tbody>'+topRows+'</tbody></table></div>'+
-      '<div style="background:rgba(220,38,38,.06);border-left:3px solid #dc2626;padding:.6rem .85rem;margin-top:.85rem;font-size:.78rem;color:var(--text2);line-height:1.55">'+
-        '<b>Tip:</b> '+escHtml(d.tip)+'</div>'+
-    '</div>';
+    box.innerHTML = gastoDeIaHtml(await r.json());
   }catch(e){
-    box.innerHTML = '<div style="color:#dc2626;padding:1rem">Error: '+escHtml(String(e))+'</div>';
+    box.innerHTML = '<div style="color:#dc2626;padding:1rem">No hay conexión con el motor: '+escHtml(e && e.message || String(e))+'</div>';
   }
 }
 
@@ -27904,7 +27945,8 @@ async function cargarSoportesEstado(){
   }
 }
 
-async function reindexarSoportes(){
+async function reindexarSoportes(desdeDiagnostico){
+  desdeDiagnostico = desdeDiagnostico === true;   // el botón de «Soportes» no manda nada
   if(!confirm('¿Volver a armar el índice de soportes?\n\nEl motor recorre otra vez el servidor. Puede tardar varios minutos; mientras tanto se sigue buscando con el índice de antes.')) return;
   var boton = document.getElementById('sop-reindexar');
   if(boton) boton.disabled = true;
@@ -27917,8 +27959,8 @@ async function reindexarSoportes(){
     }
     // Corre por detrás: la respuesta llega enseguida y el avance se ve arriba.
     if(d.arrancado === false) toast('Ya se está armando', 'El motor ya estaba recorriendo el servidor.', 'warning');
-    else toast('Armando el índice', 'El avance se ve arriba; la pantalla se actualiza sola.', 'success');
-    cargarSoportesEstado();
+    else toast('Armando el índice', desdeDiagnostico ? 'El avance sale en la tarjeta «Índice de soportes»: toque «Actualizar» para verlo.' : 'El avance se ve arriba; la pantalla se actualiza sola.', 'success');
+    if(desdeDiagnostico) setTimeout(cargarDiagnostico, 800); else cargarSoportesEstado();
   }catch(e){ toast('No se pudo armar el índice', quePasoConElPedido(e), 'error'); }
   finally{ if(boton) boton.disabled = false; }
 }

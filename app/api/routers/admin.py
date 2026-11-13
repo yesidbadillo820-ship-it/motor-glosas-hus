@@ -5449,6 +5449,7 @@ def correos_recientes(
     es otra cosa — si la dirección no existe, el rebote llega minutos después
     a la cuenta que envía y no se ve desde acá. Prometer entrega sería mentir.
     """
+    from app.core.tz import a_utc
     from app.models.db import EnvioCorreoRecord
 
     limite = max(1, min(int(limite or 100), 500))
@@ -5467,7 +5468,8 @@ def correos_recientes(
             "contexto": f.contexto,
             "aceptado": bool(f.aceptado),
             "error": f.error,
-            "cuando": f.creado_en.isoformat() if f.creado_en else None,
+            # Con su zona: sin ella el navegador la corre 5 horas (13-11-2026).
+            "cuando": a_utc(f.creado_en).isoformat() if f.creado_en else None,
         }
         for f in filas
     ]

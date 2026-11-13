@@ -4413,6 +4413,21 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - **Lo que no se tocó:** el mensaje «Se requiere rol SUPER_ADMIN» es
     de todo el motor, no de esta pantalla. Y la pantalla vieja sigue en
     el archivo, pero ya no se llega a ella.
+  - **«Diagnóstico»** (lo propuso Claude; se hizo así):
+    - **se lee en modo oscuro.** La causa era de toda la página de
+      siempre, y se arregló ahí;
+    - **«Reindexar soportes» pregunta antes** y dice que tarda, como el
+      botón de «Soportes»;
+    - **el gasto de la IA es solo de administración**, como su pantalla
+      (regla del 06-10), y dice el nombre, no el correo;
+    - **en claro y de «usted»:** «Gasto de la IA» (antes «Billing
+      forense IA»), «Principal» y «Respaldo», «Hay algo caído o sin
+      configurar»;
+    - **«Estado de IAs» dice si la clave está**, sin mostrar nada de
+      ella;
+    - **con la dirección directa** se dice de quién es la pantalla.
+    Lo que no se tocó quedó preguntado en P-208
+    (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).
   *(13-11-2026 · chat de ese día · `app/services/buzon.py`,
   `app/api/routers/sugerencias.py`, `app/api/routers/buzon.py`,
   `static/v2/v2-entrada.js`, `static/v2/v2-base.js`,
@@ -7536,6 +7551,27 @@ Claude; nada está aprobado.
      recepción)? No se les inventa una.
   *Mientras tanto:* como está. *(13-11-2026 · lo que mostró el PC ·
   decide Yesid)*
+- **P-208 · «Diagnóstico»: el pedazo de la clave que se muestra, y
+  quién ve los modelos de IA.** Salió de la prueba de «Diagnóstico»
+  (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).
+  1. **La tarjeta «Motor» muestra los primeros 10 caracteres de la
+     clave de Groq**, y en «Ver detalles técnicos» los de las tres.
+     Además, cuando una clave está mala, el aviso que ve cualquier
+     gestor al analizar dice «la que usó: gsk_…» con esos 10
+     caracteres. Se puso así a propósito el 04-08-2026, para comparar
+     la clave en uso con la del archivo. El 09-09-2026 se decidió lo
+     contrario para el registro del motor: «una credencial no se
+     publica "un poquito"». Las dos decisiones se contradicen.
+     *Lo propone Claude:* mostrar una huella (un código corto que no
+     sale de la clave) en vez del pedazo; sirve igual para ver si dos
+     claves son distintas.
+  2. **Las cuentas del gasto de la IA de «Informes»** le muestran a
+     coordinación los nombres de los modelos. La regla del 06-10 dice
+     que el proveedor y el modelo solo los ve el administrador. ¿Se
+     les quita el nombre del modelo, o coordinación sí los puede ver?
+  *Mientras tanto:* las dos cosas siguen como están. La pantalla del
+  gasto de «Diagnóstico» sí quedó solo para administración (PN-37).
+  *(13-11-2026 · prueba y error de «Diagnóstico» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
