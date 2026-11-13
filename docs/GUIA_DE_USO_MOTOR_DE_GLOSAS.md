@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 09-11-2026 · versión 1.1 · con el menú por etapas (PN-26). La versión 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 13-11-2026 · versión 1.2 · con los arreglos de las pruebas en vivo del 10 al 12 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -19,6 +19,7 @@
 
 ## Contenido
 
+- [Qué cambió en la versión 1.2](#qué-cambió-en-la-versión-12)
 - [1. Antes de empezar](#1-antes-de-empezar)
 - [2. El día a día, paso a paso](#2-el-día-a-día-paso-a-paso)
 - [3. Las pantallas del día a día, una por una](#3-las-pantallas-del-día-a-día-una-por-una)
@@ -26,6 +27,38 @@
 - [5. Las pantallas que se abren desde otras](#5-las-pantallas-que-se-abren-desde-otras)
 - [6. Preguntas frecuentes y mensajes del motor](#6-preguntas-frecuentes-y-mensajes-del-motor)
 - [7. Palabras que conviene conocer](#7-palabras-que-conviene-conocer)
+
+---
+
+## Qué cambió en la versión 1.2
+
+Del 10 al 12 de noviembre de 2026 cada pantalla pasó por una prueba en vivo, y lo que
+salió se arregló. Lo que cambia para quien usa el motor está en la sección de cada
+pantalla; aquí va el resumen.
+
+| Pantalla | Qué cambió | Dónde está |
+|---|---|---|
+| **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
+| **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
+| **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. | 3.3 y 3.4 |
+| **Analizar glosa** | Textos más claros y qué botones ve cada rol. | 3.5 |
+| **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
+| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. | 3.7 |
+| **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. | 3.8 |
+| **Pre-auditoría** | Los arreglos de la prueba en vivo, y las reglas para volver a cargar un envío (el del ADRES no tiene tope). | 3.9 |
+| **Importar recepción** | Casilla «No enviar correos de esta importación». | 3.10 |
+| **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
+| **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
+| **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
+| **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
+| **Configuración** | Ahora tiene dos pestañas: «Usuarios» y «Mi cuenta». | 4.5 |
+| **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
+| **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. | 4.13 |
+| **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
+
+**Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
+Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
+antes; lo de cada pantalla es igual.
 
 ---
 
@@ -740,6 +773,11 @@ todos; la usa el equipo de pre-auditoría.
 | **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. Cada caja recibe solo su reporte: si se sube el otro, lo dice y no cambia nada. |
 | **Facturas que Facturación aún no ha enviado** | Las que ya se generaron y no han llegado a ningún oficio. En rojo, las que pasaron los 12 días hábiles. |
 | **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. |
+| **Cargar un envío** | En **Oficios y envíos**, se escribe el número del envío y se oprime **Ver antes** para saber qué va a pasar, y luego **Cargar envío**. El resultado (cuántas entraron y las alertas) queda a la vista en la misma ventana. |
+| **Volver a cargar un envío** | Cuando la entidad devuelve un envío, se carga en el oficio nuevo con el mismo número. Un mismo envío entra en **máximo 3 oficios**, más los que coordinación autorice como excepción. **El envío del ADRES no tiene ese tope**: el ADRES devuelve el paquete completo y se vuelve a cargar cada vez, y sus facturas ya radicadas vuelven a entrar para auditarse. Si un envío trae facturas del ADRES y de otra entidad, conserva el tope, y el aviso dice cuáles son de la otra entidad. |
+| **El tope de devoluciones** | Una factura se devuelve **máximo 3 veces**, también en el ADRES. La cuarta solo con la excepción que autoriza coordinación. |
+| **Quitar una factura o un envío** | Lo hacen coordinación o administración, con la 🗑 de la factura o la ✕ del envío, cuando algo entró por error. Si la factura nació en ese oficio, se borra; si venía de un oficio anterior, vuelve al estado que tenía allá, **con su cupo de devoluciones**. El aviso dice el estado en que quedó. |
+| **Factura pendiente en otro oficio** | Si el envío trae una factura que sigue sin auditar en otro oficio, aquí no entra. Se resuelve allá (radicar o devolver) y después coordinación quita el envío de este oficio con la ✕ y se vuelve a cargar. |
 | **Dejar pendiente** | Deshace una auditoría. Si la factura ya salió en un oficio de devolución, coordinación o administración elimina primero ese oficio en la pestaña **Oficios de devolución**. |
 | **Cerrar sesión** | Sale de la cuenta. |
 
