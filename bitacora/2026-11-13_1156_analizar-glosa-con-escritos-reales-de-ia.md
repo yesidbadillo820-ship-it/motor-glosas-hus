@@ -204,8 +204,9 @@ c.close()
 - **Correr en el PC los dos comandos de arriba** y pegar la salida.
 - **Cuando esto esté fusionado y desplegado:** analizar en el PC una glosa de cobro
   doble o de cantidades, y bajar su PDF. No debe traer «LO DECIDE EL AUDITOR».
-- **El PR es el #1156**, en borrador. Al principio no se pudo abrir porque el conector
-  de GitHub respondía 503; se abrió cuando volvió.
+- **Lo de la mañana ya está fusionado (#1156).** Al principio no se pudo abrir porque el
+  conector de GitHub respondía 503; se abrió cuando volvió, y Yesid lo fusionó. La
+  segunda parte (el servicio de las glosas de varias causales) va en un PR aparte.
 
 #### LO QUE SIGUE
 
