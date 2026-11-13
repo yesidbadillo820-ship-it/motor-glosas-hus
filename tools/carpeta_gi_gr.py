@@ -305,8 +305,20 @@ def ruta_en_z(
     propias = [d for d in _subcarpetas(carpeta_mes) if normal(d.name) == clave]
     if len(propias) > 1:
         raise Problema(f"En {carpeta_mes.name} hay varias carpetas de {entidad}.")
+    parecidas = [
+        d.name
+        for d in _subcarpetas(carpeta_mes)
+        if normal(d.name) != clave and (clave in normal(d.name) or normal(d.name) in clave)
+    ]
     if propias:
         carpeta_ent = propias[0]
+    elif parecidas:
+        # «MUTUAL SER» contra «MUTUAL SER EPS»: no se crea otra casi igual.
+        raise Problema(
+            f"En {carpeta_mes.name} no hay una carpeta que se llame «{entidad}», pero hay "
+            + ", ".join(f"«{n}»" for n in parecidas)
+            + ". Si es una de esas, escriba el nombre tal cual en --entidad: no se crea otra parecida."
+        )
     else:
         # Con el nombre que ya usa esa entidad en otros meses (11-11-2026).
         de_otros = [

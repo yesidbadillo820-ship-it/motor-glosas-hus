@@ -24,6 +24,8 @@ de Z:», en el grupo «Archivos» de los bots). Sigue las reglas de OT-10:
    - Solo agrega: lo que ya está en Z: no se reemplaza ni se borra, y lo dice.
    - Al terminar vuelve a leer cada archivo y dice «YA ESTA COMPLETO EN Z:».
    - La carpeta del mes no la crea: si no está, lo dice y no copia nada.
+   - Si la entidad no tiene carpeta con ese nombre pero hay una parecida («NUEVA
+     EPS» contra «NUEVA EPS S.A.»), se detiene y la muestra: no crea otra casi igual.
 3. **Con el control del mes, llena una copia:** el consecutivo en la hoja INICIAL (GI)
    o RATIFICADA (GR), solo en sus filas y solo si la celda está vacía. El control no se
    toca; la copia queda en Documentos.
@@ -40,13 +42,14 @@ py tools\carpeta_gi_gr.py --consecutivo GI-33-5679-2026 --entidad "MUTUAL SER" -
 
 Cuando lo que dice esté bien, lo mismo sin `--ensayo` y con `--copiar`.
 
-**Comprobado:** 14 pruebas, con Descargas, Documentos y la ruta de Z: armadas a
+**Comprobado:** 15 pruebas, con Descargas, Documentos y la ruta de Z: armadas a
 propósito. Cubren:
 - el trámite que no se halla;
 - dos PDF iguales o distintos para la misma factura;
 - el ensayo, que no escribe nada;
 - la subcarpeta: se usa si la entidad ya la usa (este mes u otro) y, si no, no;
 - lo que ya está en Z:, que no se reemplaza;
+- la carpeta parecida de la entidad, que no se duplica;
 - la carpeta del mes que falta;
 - el control, con el original intacto;
 - el GR en la hoja RATIFICADA;
@@ -72,5 +75,5 @@ propósito. Cubren:
   `SALTAR` de `tools/armar_gi_notificacion.py`.
 - `app/services/bots_hus.py`: el bot «carpeta-gi-gr» en el catálogo (grupo «Archivos»,
   corre en el PC por la cola).
-- Prueba nueva: `tests/test_tools/test_carpeta_gi_gr.py` (14).
+- Prueba nueva: `tests/test_tools/test_carpeta_gi_gr.py` (15).
 - Registro: PN-40.

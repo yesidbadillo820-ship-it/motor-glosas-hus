@@ -184,6 +184,18 @@ def test_el_gr_usa_la_subcarpeta_de_ratificadas_si_la_entidad_la_uso_otro_mes(pc
     )
 
 
+def test_si_hay_una_carpeta_parecida_no_crea_otra(pc, capsys):
+    """«NUEVA EPS» contra «NUEVA EPS S.A.»: se detiene y muestra la parecida."""
+    (pc["z"] / "11. NOVIEMBRE" / "NUEVA EPS S.A.").mkdir()
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "NUEVA EPS",
+        "--facturas", "HUS0000554729", "--copiar",
+    )  # fmt: skip
+    assert codigo == 1
+    assert "pero hay «NUEVA EPS S.A.»" in capsys.readouterr().out
+    assert not (pc["z"] / "11. NOVIEMBRE" / "NUEVA EPS").exists()
+
+
 def test_en_z_solo_se_agrega_lo_distinto_no_se_reemplaza(pc, capsys):
     destino = pc["z"] / "11. NOVIEMBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL" / GI / "SOPORTES"
     viejo = _pdf(destino / "HUS554729.pdf", "lo que ya estaba en Z")
