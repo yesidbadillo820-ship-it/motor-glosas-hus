@@ -305,3 +305,34 @@ class TestConversionReal:
         )
         assert (salida / "HUS1" / "HUS1.pdf").exists()
         assert (salida / "HUS2" / "HUS2.pdf").exists()
+
+
+class TestLosPesosComoEnColombia:
+    """13-11-2026, paquete ADRES 31112: en la nube el PDF salía «$ 999,871.00»."""
+
+    def test_fuera_de_windows_libreoffice_arranca_en_espanol_de_colombia(self):
+        entorno = pdf.entorno_para_libreoffice("posix")
+        assert entorno["LANG"] == entorno["LC_ALL"] == "es_CO.UTF-8"
+        assert "PATH" in entorno  # lo demás del equipo se conserva
+
+    def test_en_windows_manda_la_configuracion_del_equipo(self):
+        assert pdf.entorno_para_libreoffice("nt") is None
+
+    @SIN_LIBREOFFICE
+    @pytest.mark.skipif(sys.platform == "win32", reason="en Windows manda el equipo")
+    def test_el_pdf_trae_los_separadores_de_colombia(self, tmp_path):
+        pdfplumber = pytest.importorskip("pdfplumber")
+        carpeta = tmp_path / "in"
+        carpeta.mkdir()
+        wb = openpyxl.Workbook()
+        celda = wb.active["A1"]
+        celda.value = 999871
+        celda.number_format = "[$$-240A] #,##0.00"
+        wb.active.column_dimensions["A"].width = 30
+        wb.save(carpeta / "HUS466438.xlsx")
+        salida = tmp_path / "pdf"
+        argv = ["--origen", str(carpeta), "--salida", str(salida), "--motor", "libreoffice"]
+        assert pdf.main(argv) == 0
+        with pdfplumber.open(salida / "HUS466438.pdf") as doc:
+            texto = doc.pages[0].extract_text()
+        assert "999.871,00" in texto

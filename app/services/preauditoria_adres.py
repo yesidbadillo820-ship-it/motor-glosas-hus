@@ -1278,6 +1278,31 @@ def _cantidad_numero(texto: str | None) -> float | None:
     return numero if math.isfinite(numero) else None
 
 
+def _revisar_milesimas(valor_aceptado: float, valor_glosado: float) -> None:
+    """La plata no tiene milésimas: «138.829» casi siempre es un punto de miles.
+
+    13-11-2026, paquete ADRES 31112, HUS466438: el gestor escribió «138.829» en
+    el valor aceptado, con el punto de miles de Colombia, y se guardaron
+    $138,83. La carta salió «POR VALOR $139» y el detallado iba a quedar con
+    centavos. La página ya lee los pesos como se escriben en Colombia; esto es
+    la red por si la cifra llega por otro lado.
+
+    Lo que es igual a lo glosado pasa, con la tolerancia del tope: es lo que
+    manda la página cuando se acepta todo, aunque el reporte traiga ruido de
+    Excel.
+    """
+    centavos = valor_aceptado * 100
+    if abs(centavos - round(centavos)) < 0.01:
+        return
+    if valor_glosado and abs(valor_aceptado - valor_glosado) <= 0.01:
+        return
+    mensaje = f"No se entiende el valor aceptado {valor_aceptado:g}: la plata no tiene milésimas."
+    milesimas = valor_aceptado * 1000
+    if abs(milesimas - round(milesimas)) < 1e-6:
+        mensaje += f" Si el punto era de miles, escriba {round(milesimas)}."
+    raise ValueError(mensaje)
+
+
 def revisar_topes_del_renglon(
     *,
     valor_glosado: float | None,
@@ -1303,6 +1328,7 @@ def revisar_topes_del_renglon(
     if valor_aceptado is not None:
         if valor_aceptado < 0:
             raise ValueError("No se puede aceptar un valor negativo.")
+        _revisar_milesimas(valor_aceptado, valor_glosado or 0)
         techo = valor_glosado or 0
         # Renglón sin plata glosada: se deja como estaba. Topar en cero
         # cambiaría lo que sale impreso en la carta y en el PDF, y eso no se

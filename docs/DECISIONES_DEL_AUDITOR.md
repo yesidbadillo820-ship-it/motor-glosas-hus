@@ -1628,6 +1628,23 @@ fue precisando. Lo propio de cada entidad está en su frente.
   AI es de respaldo. → *Sin preguntar:* si llega uno viejo, decirlo antes de
   trabajar. *(14-09 y 16-09-2026 · `BITACORA.md:8714-8718`, `:8636-8644` y
   `:6118-6123`)*
+  - **Lo aceptado se saca cuando todas las glosas del paquete estén
+    contestadas.** Yesid, 12-11-2026, con 12 de las 37 facturas del 31112
+    todavía abiertas: «los aceptados toca esperar que contesten todas las
+    glosas para saber que se va a colocar». → *Sin preguntar:* no se le
+    descuenta lo aceptado a los detallados ni se arman los PDF mientras haya
+    facturas abiertas en la página. Se espera a que él avise.
+  - **Cuando él da la orden, la factura que sigue EN PROCESO queda como
+    está.** Yesid, 13-11-2026, al subir el export del 31112 del mismo día, con
+    6 facturas todavía en proceso: «en ese excel abran unas que salgan en
+    (proceso) pero de esas van a quedar igual ya que no se va aceptar nada», y
+    después: «luego estas pasarlas a pdf». → *Sin preguntar:* a esas facturas
+    no se les descuenta nada, aunque la página tenga renglones marcados SE
+    ACEPTA (en el 31112 eran $782.563). El CUADRE dice cuánto tienen marcado.
+    *(13-11-2026 · chat de ese día;
+    `bitacora/2026-11-13_1130_adres-31112-detallados-sin-lo-aceptado-y-en-pdf.md`)*
+    - *Lo propuso Claude* (falta que lo confirme): hacer lo mismo en los
+      paquetes que vengan; él lo dijo para las 6 del 31112.
 - **AD-08 · Lo aceptado no cabe en el renglón de su servicio.** «Cargar esas tres
   objeciones en DGH ya no se puede. Cuadre el archivo con la información que
   tenemos y no me ponga problemas, deme soluciones.» Lo que sobra va primero a
@@ -1745,6 +1762,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
     `SOPORTES` (hoja `GLOSA`) no trae lo que el ADRES aprobó: para los
     detallados se usa la de `1.NOTIFICACION ADRES`. *(12-11-2026 ·
     `bitacora/2026-11-12_1443_adres-31112-detallados-de-las-37-facturas.md`)*
+- **AD-23 · Detallados del ADRES: el redondeo del ADRES no se le quita a la
+  factura.** El ADRES registra cada servicio a la centena (la consulta de
+  $81.422 la reclama por $81.400). Cuando su reporte trae ese servicio repetido
+  por causal, el detallado queda con unos pesos más que la cifra oficial del
+  ADRES: en el 31112 fueron 5 facturas y $2.123. Se le preguntó si se dejaban
+  así o se bajaban a la cifra del ADRES, y contestó: «déjelas con el valor de la
+  factura». → *Sin preguntar:* en esas diferencias de redondeo el detallado se
+  queda con el valor de la factura, y el CUADRE las muestra con su causa.
+  *(12-11-2026 · chat de ese día;
+  `bitacora/2026-11-12_1443_adres-31112-detallados-de-las-37-facturas.md`)*
+  - *Lo propuso Claude* (falta que lo confirme): hacer lo mismo en los paquetes
+    que vengan; él lo dijo para las 5 del 31112.
 
 ### 5.5 Otras entidades
 

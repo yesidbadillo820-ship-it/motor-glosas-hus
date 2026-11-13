@@ -193,6 +193,42 @@ los dos lados, para no cruzar por descarte dos servicios distintos.
 
 ---
 
+## Lo que enseñó el paquete 31112 (13-11-2026)
+
+### El laboratorio arterial tiene el mismo código
+
+El hospital cobra el sodio (`19891`, $40.500) y el sodio arterial (`19891G`,
+$41.900), y el ADRES los reclama los dos como «19891 - Sodio». En la
+**HUS463165** el ADRES glosó el arterial por mayor valor («se reconoce el valor
+de 40500») y el hospital aceptó los $1.400. El cruce por código se iba al sodio
+normal, que ya vale la tarifa, y el bot lo daba por «ya descontado»: los
+**$5.300** de sodio, potasio, cloruro y calcio no salían de ninguna parte.
+
+Ahora, si el renglón cruzado por código no trae el valor que reclama la fila, y
+hay **un único** renglón libre con el mismo código más una letra que sí lo trae,
+lo aceptado sale de ese. En la bitácora queda `CRUCE_POR = codigo-variante`.
+
+### La cirugía que nombra el ADRES
+
+Los componentes de una cirugía (cirujano, sala, materiales) valen lo mismo en
+todas las del mismo grupo. La **HUS462534** traía una rizotomía (1501) y dos
+bloqueos simpáticos (1503), todos del grupo 12. El hospital aceptó los
+componentes de **uno de los bloqueos** ($1.744.100), y el cruce por cantidad y
+valor se los quitaba a la rizotomía, la única con una unidad de cada uno. El
+total daba igual, pero el detallado mostraba quitada la cirugía que no era.
+
+El ADRES lo dice en la anotación (columna P de la macro): «(HONORARIOS CIRUJANO
+GRUPO 12 - **1503** - BLOQUEOS SIMPÁTICOS POR REGIONES)». Ahora el bot la lee: si
+el renglón cruzado no cuelga de ese procedimiento, lo aceptado pasa al
+**único** componente libre con el mismo código que sí cuelga de él. El bloqueo
+queda en 1 con sus componentes, y la rizotomía, entera. En la bitácora queda
+`CRUCE_POR = procedimiento-de-la-anotacion`.
+
+En los dos casos, si hay dos candidatos, no se adivina: se queda el cruce de
+siempre.
+
+---
+
 ## La bitácora (lo que hay que revisar)
 
 Una línea por servicio descontado, con separador `;` para que Excel la abra
