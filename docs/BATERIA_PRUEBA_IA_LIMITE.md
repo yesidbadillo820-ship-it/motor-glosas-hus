@@ -710,6 +710,90 @@ cd C:\motor-glosas\repo
 .\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
 ```
 
+## La séptima corrida, ya con el #1159 (13-11-2026, 15:03)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1159 (código 4f7fa249): 7
+minutos, todo escrito por Groq, con la IA de pago apagada.
+
+| De los 15 casos de cobro doble y de cantidades | Sexta corrida | Séptima corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula | 13 | los 15 |
+| Quedan NO LISTO | 6 | 3: L003, L009 y L010 |
+| LISTO y mal por lo que escribió la IA | 7 | 5: L002, L005, L011, L086 y L087 |
+| LISTO con un daño que le hizo el motor, y nada más | — | 2: L088 y L089 |
+| LISTO y dudoso | — | 2: L001 y L007 |
+| LISTO y bien | 2 | 3: L004, L006 y L008 |
+
+El L099 también salió LISTO y mal: «EL PRESTADOR DISPONE DE LA LECTURA DEL ESTUDIO
+FIRMANDA POR EL RADIOLOGO», sin ningún soporte a la vista.
+
+**«La entidad no probó» bajó.** De 15, lo dijeron tres: el L003 (el freno lo vio), el
+L002 («…NO HA SIDO DEMOSTRADO COMO DUPLICADO EN EL EXPEDIENTE») y el L005, en boca del
+art. 57 de la Ley 1438 («…REAFIRMANDO QUE LA ENTIDAD DEBE FUNDAR SU RECLAMO EN PRUEBAS
+CONCRETAS»).
+
+**La falla más grande fue del motor.** En 5 de los 16 escritos, todos en la sección de
+tarifa, la red que cambia el art. 177 de la Ley 100 dejó el papel dañado:
+- «…RECONOCE EL VALOR QUE CORRESPONDA A ESA DIFERENCIA., Y DE ACUERDO CON EL CÓDIGO
+  CIVIL…» (L009; «…LA TARIFA., ASÍ COMO AL PRINCIPIO DE BUENA FE…», L089): borraba la
+  oración desde el comienzo hasta la cita y dejaba el resto colgando;
+- «EN VIRTUD DE «LAS ENTIDADES PROMOTORAS DE SALUD SON LAS ENTIDADES RESPONSABLES DE
+  LA AFILIACIÓN…», EL RÉGIMEN TARIFARIO…» (L011): cambiaba la referencia y la cita de
+  la Ley 100 quedaba sola, como si fuera del régimen tarifario;
+- «EN VIRTUD DE LA EL RÉGIMEN TARIFARIO…» (L087);
+- «EN VIRTUD DEL RÉGIMEN TARIFARIO… (…), QUE RECONOCE LA OBLIGACIÓN DE LAS ENTIDADES
+  PROMOTORAS…» (L088): lo que dice el art. 177, en boca del régimen tarifario.
+
+En los 825 escritos guardados hay 23 así. La causa: a la glosa de tarifa el motor le
+entregaba el texto literal del art. 177 (la definición de qué es una EPS), la IA lo
+citaba, y la red, que en una glosa de tarifa lo quita, lo cambiaba a medias.
+
+**Lo que se arregló el 13-11, después de esta corrida:**
+- **La glosa de tarifa ya no recibe el art. 177**, como la de facturación desde el
+  14-10. El aviso de aseguradora sin contrato tampoco le ordena citarlo cuando el
+  motor lo va a quitar (así salió el M071 de la tanda 1 de la masiva, del
+  Dispensario).
+- **La red cambia la referencia junto con su cita**, con el artículo que pide lo de
+  delante: «EN VIRTUD DEL RÉGIMEN TARIFARIO… (…), Y DE ACUERDO CON EL CÓDIGO CIVIL…».
+  La oración sigue entera. Solo quita la cita que es del art. 177: la del Código Civil
+  que venga al lado se queda (antes se iba con ella).
+- **Tres frenos más:** «NO HA SIDO DEMOSTRADO COMO DUPLICADO» (MG-01), «DISPONE DE LA
+  LECTURA» y «HA CUMPLIDO CON LA OBLIGACIÓN DE PRESENTAR LOS DOCUMENTOS» (MG-02). En
+  los 825 escritos solo marcan el L002, el L099 y el L086.
+- **El contrato sin la fecha del servicio** (MG-12): «EL CONTRATO ESTABLECE LA
+  APLICACIÓN DE LA TARIFA INSTITUCIONAL PARA EL CUPS 883210» (L011). En los 825 solo
+  cambia ese.
+- **Una errata:** «GLÓSAS» (L001; antes M142).
+
+Con los arreglos, de los cinco que la IA escribió mal, tres habrían tenido segundo
+intento y, si insistía, NO LISTO (L002, L011 y L086). Los daños del motor (L009, L011,
+L087, L088 y L089) no se habrían producido: la IA no recibe el art. 177, y si lo cita de
+memoria, la red ya no deja rastro.
+
+**Lo que este arreglo no resuelve:**
+- **La carga en boca del art. 57** (L005). La oración no nombra la diferencia, y el
+  freno de la carga pide que la nombre (13-10-2026). Es lo mismo que el L006 de la
+  sexta corrida: lo resuelve P-212.
+- **El soporte exigible llamado de más** (L087, sección de soportes): «…LA EXIGENCIA DE
+  UNA "LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO" EXCEDE LOS REQUISITOS LEGALMENTE
+  ESTABLECIDOS». El freno de ese tema solo mira la causal principal, y aquí la de
+  soportes es la tercera.
+- **«EL INFORME DEL RADÓLOGO PUEDE SER ENTREGADO A SOLICITUD DE LA ENTIDAD»** (L088): se
+  parece a ofrecerlo, que es la salida aprobada. No se frena.
+- **Los dudosos:** el L001 le atribuye a la Resolución 2284 que «LA CAUSAL FA0801
+  REQUIERE QUE LA IPS DEMUESTRE QUE LAS ATENCIONES SON DISTINTAS», y el L007 que
+  «RECHAZA LA MODIFICACIÓN UNILATERAL DE VALORES SIN FUNDAMENTO». Sin artículo, el
+  revisor de citas no tiene con qué compararlas.
+
+**Falta comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
+minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
 ## Lo que no mide
 
 - **Si el argumento es bueno.** Como en las otras baterías, eso se califica leyendo.
