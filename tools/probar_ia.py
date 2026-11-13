@@ -10,7 +10,10 @@ Qué hace:
    COPIA: las glosas de prueba no quedan en la base de verdad ni en las cifras
    del mes. Si no logra apuntar a la copia, no corre nada. Cuando la corrida
    termina completa, la copia se borra (pesa lo que la base, ~0,37 GB); si se
-   corta, se deja para seguir donde quedó.
+   corta, se deja para seguir donde quedó. Desde el 13-11-2026, al arrancar se
+   borran solas las copias de las corridas cortadas con otro código, de
+   cualquier día, porque esas ya no se pueden seguir; si hay otra batería
+   corriendo, solo se avisa.
 2. Corre cada caso de `tools\\bateria_ia_casos.json` con el motor completo (el
    mismo camino de la pantalla «Analizar glosa»), N veces (3 por defecto), cada
    vez con una factura inventada distinta (HUS99…). Simula que la factura no
@@ -61,7 +64,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import glob
 import html as _html
 import json
 import logging
@@ -1295,13 +1297,21 @@ def elegir_corrida(base: Path, nombre: str, codigo: str) -> tuple[str, str]:
     return candidato, aviso
 
 
-def copias_que_ya_no_se_siguen(base: Path, nombre: str, codigo: str, actual: str) -> list[Path]:
-    """Las copias de la base de las corridas del día que quedaron a medias con
-    otro código: ese código ya no está en el PC, así que nunca se van a seguir.
+def copias_que_ya_no_se_siguen(base: Path, codigo: str, actual: str) -> list[Path]:
+    """Las copias de la base de las corridas que quedaron a medias con otro
+    código: ese código ya no está en el PC, así que nunca se van a seguir.
     Cada una pesa lo que la base (0,37 GB); el 07-10 cinco olvidadas ayudaron a
-    llenar el disco C:."""
+    llenar el disco C:.
+
+    13-11-2026: de cualquier día. Solo se miraban las corridas del día, y las tres
+    que quedaron cortadas el 12-11 (0,85 GB cada una) nadie las vio hasta que el
+    disco C: del PC del motor llegó a 4,19 GB libres. La copia de una corrida que
+    este mismo código todavía puede seguir no se nombra, sea del día que sea.
+    """
+    if not base.is_dir():
+        return []
     copias = []
-    for carpeta in sorted({base / nombre, *base.glob(f"{glob.escape(nombre)}_*")}):
+    for carpeta in sorted(p for p in base.iterdir() if p.is_dir()):
         copia = carpeta / "copia_de_la_base.db"
         if carpeta.name == actual or not copia.is_file():
             continue
@@ -1309,6 +1319,36 @@ def copias_que_ya_no_se_siguen(base: Path, nombre: str, codigo: str, actual: str
         if codigos and not (codigo and codigo in codigos):
             copias.append(copia)
     return copias
+
+
+def hay_otra_bateria_corriendo(base: Path, ahora: float | None = None) -> bool:
+    """¿Hay un candado de otra batería renovado hace menos de 15 minutos? El mismo
+    plazo con que lo cuenta el autodespliegue (`candado_de_la_corrida`)."""
+    ahora = time.time() if ahora is None else ahora
+    for candado in base.glob(f"{CANDADO_PREFIJO}*"):
+        try:
+            if ahora - candado.stat().st_mtime < CANDADO_VIGENTE:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def borrar_las_que_ya_no_se_siguen(copias: list[Path]) -> tuple[float, list[str]]:
+    """Borra cada copia con su -wal y su -shm (13-11-2026). Devuelve los MB que
+    se borraron y lo que Windows no dejó borrar, con la ruta, para hacerlo a mano.
+    Lo que la corrida alcanzó a hacer sigue en su carpeta: el diario y el Excel."""
+    megas, fallas = 0.0, []
+    for copia in copias:
+        try:
+            tamano = copia.stat().st_size
+            for archivo in (copia, *(copia.with_name(copia.name + s) for s in ("-wal", "-shm"))):
+                archivo.unlink(missing_ok=True)
+        except OSError as e:
+            fallas.append(f"{copia} ({e})")
+            continue
+        megas += tamano / 1e6
+    return megas, fallas
 
 
 Analizador = Callable[[dict, str], Awaitable[dict]]
@@ -1810,6 +1850,7 @@ def borrar_la_copia(carpeta: Path, soltar: Callable[[], None]) -> str:
 # sin borrarlo no traba nada, y el techo de 3 horas del autodespliegue sigue.
 CANDADO_PREFIJO = "EN_CURSO_"
 CANDADO_LATIDO = 60.0
+CANDADO_VIGENTE = 15 * 60.0
 
 
 @contextmanager
@@ -2435,12 +2476,29 @@ def _correr_la_bateria(args: argparse.Namespace, casos: list[dict], ia_de_pago: 
         )
     if aviso_codigo:
         print(aviso_codigo + "\n")
-    olvidadas = copias_que_ya_no_se_siguen(CARPETA, del_dia, codigo, carpeta.name)
-    if olvidadas:
+    olvidadas = copias_que_ya_no_se_siguen(CARPETA, codigo, carpeta.name)
+    # 13-11-2026: se borran solas, salvo que otra batería esté corriendo o que no se
+    # sepa el código del motor; entonces solo se avisa, como antes.
+    if olvidadas and codigo and not hay_otra_bateria_corriendo(CARPETA):
+        megas, fallas = borrar_las_que_ya_no_se_siguen(olvidadas)
+        if len(fallas) < len(olvidadas):
+            print(
+                f"Se borraron {len(olvidadas) - len(fallas)} copia(s) de la base de corridas "
+                f"que quedaron a medias con otro código ({megas:.0f} MB): ya no se podían "
+                "seguir. Lo que alcanzaron a correr sigue en su carpeta, con su Excel.\n"
+            )
+        if fallas:
+            print(
+                "No se pudieron borrar; bórrelas a mano:\n"
+                + "\n".join(f"  {f}" for f in fallas)
+                + "\n"
+            )
+    elif olvidadas:
+        por_que = "hay otra batería corriendo" if codigo else "no se sabe el código del motor"
         print(
             f"Hay {len(olvidadas)} copia(s) de la base de corridas que quedaron a medias con otro "
             f"código ({sum(c.stat().st_size for c in olvidadas) / 1e6:.0f} MB en total). "
-            "Ya no se pueden seguir; bórrelas si no las necesita:\n"
+            f"No se borran porque {por_que}; bórrelas si no las necesita:\n"
             + "\n".join(f"  {c}" for c in olvidadas)
             + "\n"
         )

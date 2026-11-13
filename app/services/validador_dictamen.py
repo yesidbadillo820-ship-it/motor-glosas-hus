@@ -481,6 +481,20 @@ _FRASES_FUGA_PROMPT_SOPORTES = [
     "FIN EVIDENCIA FORENSE",
 ]
 
+# 13-11-2026 (batería «al límite», sexta corrida, L002). El escrito decía «…Y,
+# CONFORME A LA REGLA DE ESTE CASO, EL HOSPITAL VERIFICARÁ EL REGISTRO…»: el
+# nombre que lleva la instrucción del cobro doble y de las cantidades dentro del
+# prompt (y en el encabezado de Groq desde el #1154). Es la primera vez en 809
+# escritos guardados, y salió LISTO. Igual que la fuga de arriba, pide un segundo
+# intento y no deja el escrito NO LISTO.
+_FRASES_FUGA_DEL_PROMPT_DEL_CASO = [
+    "REGLA DE ESTE CASO",
+    "MOLDE DE REFUTACIÓN",
+    "MOLDE DE REFUTACION",
+    "ORACIÓN DEL PUNTO 3",
+    "ORACION DEL PUNTO 3",
+]
+
 # Errores típicos de citación legal (incorrecto → correcto)
 _CITAS_INCORRECTAS = [
     ("ART. 1601 ", "ART. 1602 "),
@@ -885,6 +899,24 @@ def detectar_defectos_criticos(
                         "reglas anti-invención ni la ausencia de OCR: si no hay "
                         "evidencia clínica a la vista, defiende con contrato y norma "
                         "de forma natural."
+                    ),
+                }
+            )
+            break
+
+    # 4-sexies. El nombre de una instrucción del caso, copiado al escrito (13-11-2026).
+    for frase in _FRASES_FUGA_DEL_PROMPT_DEL_CASO:
+        if frase in arg_up:
+            defectos.append(
+                {
+                    "regla": "fuga_prompt_del_caso",
+                    "mensaje": (
+                        f'Se copió al escrito el nombre de una instrucción interna: "{frase}". '
+                        "No es texto radicable."
+                    ),
+                    "sugerencia": (
+                        "Escribe la oración que se te pidió tal cual, sin decir de qué "
+                        "regla, molde o punto sale: el escrito habla por el hospital."
                     ),
                 }
             )

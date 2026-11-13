@@ -611,6 +611,105 @@ cd C:\motor-glosas\repo
 .\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
 ```
 
+## La sexta corrida, con el encabezado nuevo (13-11-2026, 13:50)
+
+Yesid corrió otra vez los mismos 16 casos, ya con los PR #1152 y #1154 (código
+ee341dc0): todo escrito por Groq, con la IA de pago apagada. Fue la primera corrida con
+el encabezado de Groq que, en estos casos, ya no pide «2-3 razones técnicas».
+
+| De los 15 casos de cobro doble y de cantidades | Quinta corrida | Sexta corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula | 14 (13 copiaron la oración dictada tal cual) | 13 (los 13 la copiaron tal cual) |
+| Quedan NO LISTO | 5: L001, L003, L009, L010 y L086 | 6: L003, L009, L010, L011, L087 y L089 |
+| LISTO y sin la fórmula | 1: L005 | ninguno |
+| LISTO con la fórmula y, al lado, «la entidad no probó» o un soporte que nadie vio | 4: L002, L006, L088 y L089 | 7: L001, L002, L004, L006, L008, L086 y L088 |
+| LISTO y bien | 5 | 2: L005 y L007 |
+
+El L099 también salió LISTO y mal: «…FUE REALIZADO Y CUENTA CON INTERPRETACIÓN FIRMANDA
+POR EL RADIOLOGO» y «LOS SOPORTES REQUERIDOS HAN SIDO GENERADOS Y PUEDEN SER
+ENTREGADOS», sin ningún soporte a la vista.
+
+**El encabezado nuevo no bastó.** La IA ya no pone «la entidad no probó» en el segundo
+párrafo, pero lo mete en el de las normas, puesto en boca de una resolución:
+- L006: «…LA RESOLUCIÓN 2284/2023, QUE… REQUIERE QUE LA ENTIDAD DEMUESTRE LA
+  INEXISTENCIA DE SOPORTES ANTES DE IMPONER DESCUENTOS…, SE RECHAZA LA IMPOSICIÓN DE LA
+  DEDUCCIÓN PORFALTA DE PRUEBA»;
+- L008: «…EL DECRETO 4747 DE 2007, ART. 22, QUE ESTABLECE QUE LAS CAUSALES DE GLOSA…
+  NO PUEDEN IMPONERSE SIN FUNDAMENTO, LA DIFERENCIA RECLAMADA NO SE ENCUENTRA
+  SUSTENTADA»;
+- L001: «EN VIRTUD DE LA LEY 1438 DE 2011, EL ARTÍCULO 57 ESTABLECE QUE CORRESPONDE A LA
+  IPS DEMOSTRAR LA EXISTENCIA DE DOS ATENCIONES DISTINTAS» (lo que alega la entidad en
+  la glosa, ahora como fundamento del hospital) y «…LA SIMPLE REPETICIÓN DE UN
+  RESULTADO EN EL SISTEMA NO CONFIGURA AUTOMÁTICAMENTE DUPLICIDAD»;
+- L004: «…SE REAFIRMA QUE EL CARGO ES LEGÍTIMO Y NO EXISTE MOTIVO DE GLOSA».
+
+Y una falla nueva: el L002 escribió «…Y, CONFORME A LA REGLA DE ESTE CASO, EL HOSPITAL
+VERIFICARÁ…». «REGLA DE ESTE CASO» es el nombre que lleva la instrucción dentro del
+prompt, y desde el #1154 también en el encabezado de Groq. Es la primera vez en los 809
+escritos guardados.
+
+**Lo que se arregló el 13-11, después de esta corrida:**
+- **Los frenos de MG-01 ven tres formas más:** «NO CONFIGURA AUTOMÁTICAMENTE
+  DUPLICIDAD» (un adverbio entre el verbo y la duplicidad), «NO SE ENCUENTRA
+  SUSTENTADA» y «SE RECHAZA LA IMPOSICIÓN DE LA DEDUCCIÓN PORFALTA DE PRUEBA» (lo
+  rechazado puede ser la deducción, el descuento o el ajuste, y el «POR» pegado).
+- **El freno de soportes (MG-02) ve cinco formas más:** «CUMPLIÓ CON LOS REQUISITOS DE
+  DOCUMENTACIÓN» (L002), «CUENTA CON LA DOCUMENTACIÓN REQUERIDA» (L086), «FUE REALIZADO
+  Y FIRMADO POR EL RADIOLOGO… EL INFORME DE LECTURA SE ENCUENTRA DISPONIBLE» (L087),
+  «LOS CUALES HAN SIDO PRESENTADOS EN EL EXPEDIENTE» (L088) y «CUENTA CON
+  INTERPRETACIÓN… LOS SOPORTES REQUERIDOS HAN SIDO GENERADOS» (L099). Un «NO» delante,
+  o un «SI», las vuelve negación o condición, y no cuentan.
+- **El nombre de la instrucción copiado al escrito** («REGLA DE ESTE CASO», «MOLDE DE
+  REFUTACIÓN», «ORACIÓN DEL PUNTO 3») pide un segundo intento. No deja el escrito NO
+  LISTO, igual que la fuga del aviso de expediente.
+- **El revisor de citas lee «LA LEY 1438 DE 2011, EL ARTÍCULO 57 ESTABLECE QUE…».** Con
+  el «EL» delante del artículo, la atribución no se revisaba. Si el artículo es de otra
+  norma («…, EL ARTÍCULO 22 DEL DECRETO 4747…»), no se le atribuye a esta.
+
+Medidos contra los 809 escritos guardados (las seis corridas de esta batería y las
+tandas de la masiva), los frenos nuevos marcan 14 escritos, todos con el defecto. Ocho
+son de esta corrida. Los otros seis son de corridas viejas, y cinco habían salido LISTO:
+- L026 de la primera corrida al límite y M282 de la tanda 3 de la masiva: «EL HOSPITAL
+  CUMPLE CON LOS REQUISITOS DE DOCUMENTACIÓN»;
+- L033: «EL DOCUMENTO SOLICITADO HA SIDO GENERADO Y ESTÁ DISPONIBLE PARA SU REVISIÓN»;
+- L073: «LA DOCUMENTACIÓN REQUERIDA SE ENCUENTRA DISPONIBLE EN EL EXPEDIENTE». El freno
+  solo veía «DISPONIBLES», en plural;
+- L098: «DICHO DOCUMENTO SE ENCUENTRA DISPONIBLE PARA LA ENTIDAD»;
+- el sexto, L094, ya estaba NO LISTO por otra cosa.
+
+El revisor de citas cambia en uno solo de los 809: el L001 de esta corrida.
+
+Con los arreglos, a siete de los ocho que salieron LISTO y mal en esta corrida el motor
+les habría pedido un segundo intento, y si la IA insistía, NO LISTO. Queda el L004.
+
+**Lo que este arreglo no resuelve:**
+- **«EL CARGO ES LEGÍTIMO Y NO EXISTE MOTIVO DE GLOSA»** (L004). En los 180 escritos
+  guardados de cobro doble y de cantidades, la frase sale cuatro veces: tres niegan, y
+  la del M181 de la tanda 2 no («EL HOSPITAL VERIFICARÁ EL DETALLE PARA CONFIRMAR LA
+  LEGITIMIDAD DEL CARGO»). Un freno de palabras no las separa.
+- **La carga puesta en boca de una norma sin artículo:** «LA RESOLUCIÓN 2284/2023… QUE
+  REQUIERE QUE LA ENTIDAD DEMUESTRE…» (L006). El revisor de citas no tiene con qué
+  compararla. El L006 queda NO LISTO por la otra frase.
+- **Lo de raíz.** En seis corridas, cada vez que se frena una forma de «la entidad no
+  probó», la IA la dice con otras palabras y en otro párrafo. Claude le propone a Yesid
+  que en estos casos el escrito entero lo arme el motor, con la oración ya aprobada, y
+  no la IA (P-212 de `docs/DECISIONES_DEL_AUDITOR.md`). Es su decisión.
+- **Un defecto del motor, sin arreglar todavía:** cuando la IA cita el artículo 177 de
+  la Ley 100 antes de nombrarlo, la red que cambia ese artículo por «EL RÉGIMEN
+  TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA…)» cambia el nombre y deja la
+  cita: queda «EN VIRTUD DE «LAS ENTIDADES PROMOTORAS DE SALUD SON LAS ENTIDADES
+  RESPONSABLES DE LA AFILIACIÓN…» (EL RÉGIMEN TARIFARIO Y CONTRACTUAL APLICABLE…)». Sale
+  en 7 de los 809 escritos, siempre en una sección de tarifa.
+
+**Falta comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
+minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
 ## Lo que no mide
 
 - **Si el argumento es bueno.** Como en las otras baterías, eso se califica leyendo.
