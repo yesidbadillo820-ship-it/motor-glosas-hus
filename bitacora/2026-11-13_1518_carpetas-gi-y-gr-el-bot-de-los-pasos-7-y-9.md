@@ -103,5 +103,6 @@ propósito. Cubren:
   `carpeta_local` y `raiz_z`. Una prueba compara la ruta de red con
   `BASE_POR_DEFECTO` de `app/services/respuestas_glosa_enviadas.py`.
 - `tools/organizar_correos_glosas.py`: `BASE_RED` y `base_por_defecto()` (red, luego
-  Z:); su guía, `tools/README_organizar_correos_glosas.md`. 2 pruebas nuevas en
+  Z:), y el log dice «Carpeta donde se archiva: …»; su guía,
+  `tools/README_organizar_correos_glosas.md`. 3 pruebas nuevas en
   `tests/test_tools/test_organizar_correos_glosas.py`.

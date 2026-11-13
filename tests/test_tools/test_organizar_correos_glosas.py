@@ -9,6 +9,8 @@ glosasydevoluciones@hus.gov.co (AUDITOOL/DISPENSARIO, AXA, Salud Mía, ...).
 from __future__ import annotations
 
 import json
+import logging
+import sys
 from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
@@ -577,6 +579,22 @@ def test_la_base_va_primero_por_el_nombre_de_red_y_si_no_por_la_z(tmp_path, monk
     assert org.base_por_defecto() == red
     monkeypatch.setenv("GLOSAS_BASE", str(tmp_path / "pruebas"))
     assert org.base_por_defecto() == tmp_path / "pruebas"
+
+
+def test_la_corrida_dice_en_que_carpeta_archiva(tmp_path, monkeypatch, caplog):
+    """Así se ve en la primera corrida real si entró por el nombre de red o por la Z:."""
+    for variable in ("GLOSAS_IMAP_USER", "IMAP_USER", "GLOSAS_IMAP_PASSWORD", "IMAP_PASSWORD"):
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr(org, "setup_logging", lambda log_file=None: None)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["organizar_correos_glosas.py", "--dry-run", "--sin-pdf-correo", "--base", str(tmp_path)],
+    )
+    caplog.set_level(logging.INFO, logger="organizar_correos")
+    with pytest.raises(SystemExit):  # sin credenciales no sigue; basta lo que dijo antes
+        org.main()
+    assert f"Carpeta donde se archiva: {tmp_path}" in caplog.text
 
 
 def test_la_base_de_red_es_la_misma_carpeta_de_la_z():

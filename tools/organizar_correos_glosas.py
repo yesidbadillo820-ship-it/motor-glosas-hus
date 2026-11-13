@@ -1542,6 +1542,8 @@ def main() -> int:
     except OSError as exc:
         sys.stderr.write(f"ERROR: no pude crear la carpeta de control {control}: {exc}\n")
         return 2
+    # Para ver en el log si entró por el nombre de red o por la Z: (13-11-2026).
+    logger.info(f"Carpeta donde se archiva: {args.base}")
 
     config = cargar_config(args.config)
     navegador = None if args.sin_pdf_correo else buscar_navegador()
