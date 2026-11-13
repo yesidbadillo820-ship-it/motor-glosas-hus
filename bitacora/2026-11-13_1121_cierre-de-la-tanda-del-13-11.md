@@ -32,6 +32,8 @@ vieron de paso en las de Inicio, Informes y Expediente.
   que se sube.
 - **La segunda corrida: VERDE**, con 28.854 pruebas y las 297 del juego dorado, en 13
   minutos y medio.
+- **Al ir a subir, entró el #1153** (el robot del SIMED). Se juntó y se corrió una
+  tercera vez: **VERDE, con 28.864 pruebas**. Esa es la que cuenta.
 
 #### PENDIENTE
 
