@@ -214,9 +214,15 @@ def _motor(
     eps: str = "NUEVA EPS",
     info_tarifa=None,
     fecha_del_rips=None,
+    secciones: dict[str, list[str]] | None = None,
     **campos,
 ):
     """El motor completo; la IA, falsa. Devuelve (resultado, [(system, user)]).
+
+    `secciones` (12-11-2026, segunda corrida de la batería «al límite»): lo que
+    contesta la IA en la sección de cada causal adicional, por código y en orden;
+    la última se repite. Sin él, las secciones no se escriben, como siempre. Lo
+    que se le pidió a cada sección queda en `secciones["_pedidos"]`.
 
     `eps` y `campos` (los demás datos del formulario, como `fecha_radicacion`) son
     del 10-11-2026, para las pruebas de punta a punta de la batería masiva.
@@ -252,10 +258,20 @@ def _motor(
         )
 
     async def fake_qg(**kwargs):
-        return None
+        if secciones is None:
+            return None
+        from app.services.quality_gate.orchestrator import QualityGateResult
+
+        codigo = str(kwargs.get("codigo_glosa") or "")
+        secciones.setdefault("_pedidos", []).append((codigo, kwargs["user_prompt"]))
+        de_la_seccion = secciones[codigo]
+        texto = de_la_seccion.pop(0) if len(de_la_seccion) > 1 else de_la_seccion[0]
+        return QualityGateResult(estado="APROBADO", dictamen_final=texto, score_final=90)
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
     monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
+    if secciones is not None:
+        monkeypatch.setattr(mc, "registrar_estadistica_qg", lambda r: None)
     data = GlosaInput(
         eps=eps,
         etapa="RESPUESTA A GLOSA",

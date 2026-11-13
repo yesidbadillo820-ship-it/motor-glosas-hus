@@ -384,6 +384,37 @@ def _sanitizar_argumento(
         return texto
 
 
+def _corregir_palabras_de_la_seccion(
+    texto: str, codigo: str, correcciones: list[str] | None
+) -> str:
+    """Las palabras mal escritas de la sección de una causal adicional: el paso 10
+    de la limpieza del escrito principal (`palabras_mal_escritas`), que aquí no
+    llegaba.
+
+    12-11-2026 (batería «al límite», tercera corrida). «LA TARIFA APLICABLE ES LA
+    SULETORIA SOAT PLENO» salió así en la sección de tarifa del L086, y esa errata
+    está en la lista fija desde el 28-10: el corrector solo se aplicaba al código
+    principal. Es la misma lista, sin nada nuevo que adivinar. Lo que se cambia se
+    anota en `correcciones`, que el auditor ve en «lo que el motor corrigió», con
+    el código de la sección. Nunca tumba la sección.
+    """
+    try:
+        from app.services.palabras_mal_escritas import corregir_palabras_mal_escritas
+
+        nuevo, cambios = corregir_palabras_mal_escritas(texto or "")
+    except Exception as e:  # noqa: BLE001 — sin el corrector, el texto como venía
+        logger.debug(f"[MULTI-CODIGO] {codigo}: palabras mal escritas no revisadas: {e}")
+        return texto
+    if cambios:
+        pares = ", ".join(f"«{antes}» por «{despues}»" for antes, despues in cambios[:8])
+        if correcciones is not None:
+            correcciones.append(
+                f"Se corrigieron palabras mal escritas en la respuesta al código {codigo}: {pares}."
+            )
+        logger.info(f"[MULTI-CODIGO] {codigo}: palabras mal escritas: {pares}")
+    return nuevo
+
+
 # ── A cada código, SU valor ────────────────────────────────────────────────
 #
 # POR QUÉ (24-08-2026). El dictamen GL-206 (PPL) respondió una glosa con dos
@@ -779,8 +810,13 @@ async def _generar_seccion_codigo(
     proveedores_disponibles: set[str],
     con_regla_del_auditor: bool = False,
     fecha_hecho=None,
+    correcciones: list[str] | None = None,
 ) -> str | None:
     """Genera el HTML de la sección de UN código adicional.
+
+    `correcciones` (12-11-2026): la lista de «lo que el motor corrigió» del
+    escrito. Aquí se le anotan las palabras mal escritas que se arreglaron en
+    esta sección.
 
     `fecha_hecho` (13-10-2026, batería 9c39ebc3): la fecha del servicio con que
     se armó el código principal. Decide qué contrato regía (`get_contrato`); sin
@@ -1169,6 +1205,94 @@ async def _generar_seccion_codigo(
             except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
                 logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
 
+    # 12-11-2026 (batería «al límite», segunda corrida, L086) — MG-01, TAMBIÉN EN LA
+    # SECCIÓN. La sección de la causal de cantidades recibió la regla del caso y aun
+    # así escribió «…SIN QUE EXISTAN INCONSISTENCIAS EN LAS CANTIDADES», sin la
+    # fórmula; el escrito salió LISTO. Al código principal se le pide un segundo
+    # intento cuando niega o cuando no trae la fórmula (09-10 y 11-11-2026); a la
+    # sección no se lo pedía nadie. Es la misma comprobación, con las mismas
+    # palabras (`defecto_del_caso_que_decide_el_auditor`): se pide una vez, y solo
+    # se cambia si la nueva queda mejor (deja de negar, o trae la fórmula) y no
+    # afirma un soporte ni niega el hecho de esta causal. Si insiste en negar, el
+    # freno del final la deja NO LISTO. Como en el principal, solo sin soportes
+    # leídos. Y solo cuando la regla es de ESTA causal: con su pedazo de la glosa,
+    # o sin él si es la causal de cantidades. Si la glosa no se pudo partir, el
+    # cobro doble puede ser de otra causal, y a esta no se le insiste.
+    _la_regla_es_de_esta_causal = bool(_tramo)
+    if _regla and not _tramo:
+        from app.services.glosa_service import _cobro_doble_concreto
+
+        _la_regla_es_de_esta_causal = not _cobro_doble_concreto(texto_glosa)
+    if _regla and _la_regla_es_de_esta_causal and not (contexto_pdf or "").strip():
+        from app.services.glosa_service import defecto_del_caso_que_decide_el_auditor
+        from app.services.validador_dictamen import construir_instruccion_retry
+
+        _que_tan_grave = {"niega_lo_que_decide_el_auditor": 2, "falta_la_formula_del_caso": 1}
+
+        def _defecto_mg01(dictamen_final: str) -> dict | None:
+            return defecto_del_caso_que_decide_el_auditor(
+                _tramo or texto_glosa,
+                codigo,
+                _limpio(dictamen_final),
+                la_glosa_entera_de_varias_causales=not _tramo,
+            )
+
+        _d_mg01 = _defecto_mg01(resultado.dictamen_final)
+        if _d_mg01:
+            logger.warning(
+                f"[MULTI-CODIGO] {codigo}: {_d_mg01['regla']} en la sección — se le pide corregirlo"
+            )
+            correccion = construir_instruccion_retry([_d_mg01])
+            try:
+                segundo = await ejecutar_con_quality_gate(
+                    servicio=servicio,
+                    eps=eps,
+                    codigo_glosa=codigo,
+                    valor_objetado=_valor_sec,
+                    texto_glosa=texto_glosa,
+                    es_ratificacion=es_ratificacion,
+                    es_extemporanea=es_extemporanea,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt + correccion,
+                    glosa_id=None,
+                    proveedores_disponibles=proveedores_disponibles,
+                    clausulas_contrato=clausulas,
+                    modelo_override_forzado=_modelo_forzado,
+                    contexto_pdf=contexto_pdf or "",
+                )
+                _vale = segundo.estado != "RECHAZADO_PRE" and bool(
+                    (segundo.dictamen_final or "").strip()
+                )
+                if _vale:
+                    _d_segundo = _defecto_mg01(segundo.dictamen_final)
+                    _vale = (
+                        _que_tan_grave.get((_d_segundo or {}).get("regla"), 0)
+                        < _que_tan_grave[_d_mg01["regla"]]
+                    )
+                if _vale and _sin_soporte_alguno:
+                    from app.services.few_shot_gold import afirma_soportes
+
+                    _vale = not afirma_soportes(_limpio(segundo.dictamen_final))
+                if _vale and _hechos:
+                    from app.services.hecho_sin_historia_clinica import donde_niega_el_hecho
+
+                    _vale = not donde_niega_el_hecho(
+                        re.sub(r"<[^>]+>", " ", _limpio(segundo.dictamen_final)),
+                        _hechos,
+                        _tramo or texto_glosa,
+                        [codigo],
+                    )
+                if _vale:
+                    resultado = segundo
+                    logger.info(f"[MULTI-CODIGO] {codigo}: el segundo intento quedó mejor")
+                else:
+                    logger.warning(
+                        f"[MULTI-CODIGO] {codigo}: el segundo intento no quedó mejor; se "
+                        "queda el primero"
+                    )
+            except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
+                logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
+
     texto = _sanitizar_argumento(
         resultado.dictamen_final,
         eps=eps,
@@ -1177,6 +1301,7 @@ async def _generar_seccion_codigo(
         codigo=codigo,
         valor_objetado=_valor_sec,
     )
+    texto = _corregir_palabras_de_la_seccion(texto, codigo, correcciones)
     texto = texto.replace("\n", "<br/>").replace("*", "")
 
     nota_qg = ""
@@ -1236,8 +1361,12 @@ async def generar_secciones_adicionales(
     fecha_hecho=None,
     fecha_del_anexo=None,
     fecha_limite=None,
+    correcciones: list[str] | None = None,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
+
+    `correcciones` (12-11-2026): si se da, ahí se anota lo que el motor corrigió
+    en cada sección (las palabras mal escritas), para que el auditor lo vea.
 
     03-11-2026: la sección de un código cuyos renglones echan TODOS de menos la
     factura de compra la escribe el motor con el texto del 17-09
@@ -1278,6 +1407,7 @@ async def generar_secciones_adicionales(
                 proveedores_disponibles=proveedores_disponibles or set(),
                 con_regla_del_auditor=con_regla_del_auditor,
                 fecha_hecho=fecha_hecho,
+                correcciones=correcciones,
             )
         except Exception as e:
             logger.warning(f"[MULTI-CODIGO] {codigo}: falló la sección adicional: {e}")

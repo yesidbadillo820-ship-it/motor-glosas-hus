@@ -3784,6 +3784,41 @@ def auditar_glosa(
     return auditar_dictamen(glosa, db)
 
 
+class AntesDeEliminar(BaseModel):
+    """Lo que la pantalla le muestra a quien va a eliminar una glosa."""
+
+    glosa_id: int
+    factura: str = ""
+    entidad: str = ""
+    codigo_glosa: str = ""
+    valor_objetado: float = 0.0
+    estado: str = ""
+    avisos: list[str] = []
+    dias_para_restaurar: int = 30
+    largo_minimo_del_motivo: int = 3
+
+
+@router.get("/{glosa_id}/antes-de-eliminar", response_model=AntesDeEliminar)
+def antes_de_eliminar(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """La pregunta de «¿eliminar esta glosa?», la misma para todas las pantallas.
+
+    12-11-2026 (prueba y error de «Papelera»): desde «Historial» la pregunta
+    nombraba el número interno y nada más. Dice cuál glosa es (factura,
+    entidad y valor) y avisa si la respuesta ya se radicó, si la entidad ya
+    decidió, si está en conciliación o si tiene nota crédito. No borra nada.
+    """
+    from app.services import papelera
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(status_code=404, detail="Glosa no encontrada")
+    return papelera.antes_de_borrar(db, glosa)
+
+
 @router.delete("/{glosa_id}")
 def eliminar_glosa(
     glosa_id: int,
@@ -3792,7 +3827,11 @@ def eliminar_glosa(
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
     """Elimina una glosa del historial. Se mueve a la papelera (restaurable
-    por 30 días) antes de borrarla de la tabla principal."""
+    por 30 días) antes de borrarla de la tabla principal.
+
+    12-11-2026: `motivo` es obligatorio (al menos 3 letras). Sin él contesta
+    422 y no borra.
+    """
     from app.services import papelera
 
     repo = GlosaRepository(db)
@@ -3804,6 +3843,8 @@ def eliminar_glosa(
     # copia no se puede guardar, la glosa NO se borra: antes se iba igual.
     try:
         pap_id = papelera.borrar_glosa(db, glosa, current_user, motivo or "")
+    except papelera.FaltaElMotivo as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except papelera.NoSePudo as e:
         raise HTTPException(status_code=500, detail=str(e))
     logger.info(f"Glosa eliminada ID={glosa_id} por {current_user.email} (papelera #{pap_id})")
@@ -7735,6 +7776,15 @@ def bulk_mover_papelera(
     """
     from app.services import papelera
 
+    # 12-11-2026: la razón es obligatoria también en lote (antes se ponía sola
+    # «Bulk delete»). El ensayo (`dry_run`) no borra y no la pide.
+    motivo = ""
+    if not data.dry_run:
+        try:
+            motivo = papelera.motivo_en_limpio(data.motivo)
+        except papelera.FaltaElMotivo as e:
+            raise HTTPException(status_code=422, detail=str(e))
+
     repo = GlosaRepository(db)
     movidas = 0
     no_encontradas = []
@@ -7752,9 +7802,7 @@ def bulk_mover_papelera(
         # renglón del registro y borrado juntos); la que falle no arrastra a
         # las que ya salieron bien.
         try:
-            papelera.borrar_glosa(
-                db, g, current_user, (data.motivo or "Bulk delete")[:300], en_lote=True
-            )
+            papelera.borrar_glosa(db, g, current_user, motivo, en_lote=True)
             movidas += 1
         except Exception as e:
             fallidas.append({"id": gid, "error": str(e)[:200]})
@@ -10999,6 +11047,7 @@ def timeline_glosa(
             "valor_anterior": (a.valor_anterior or "")[:80],
             "valor_nuevo": (a.valor_nuevo or "")[:80],
             "ip": a.ip,
+            "rol": a.usuario_rol,
         }
         if constancia:
             meta["constancia"] = constancia
@@ -11054,12 +11103,25 @@ def timeline_glosa(
                         + (c.cache_read_input_tokens or 0),
                         "tokens_out": c.output_tokens,
                         "cost_usd": c.cost_usd,
+                        # Para decirlo en claro en la pantalla (PN-36).
+                        "proveedor": c.proveedor,
+                        "modelo": c.modelo,
+                        "latency_ms": c.latency_ms,
                     },
                 }
             )
 
     # Ordenar DESC (más reciente primero)
     eventos.sort(key=lambda e: e.get("timestamp") or "", reverse=True)
+
+    # 12-11-2026 (PN-36): por la ruta va en claro y con lo que le toca a cada
+    # rol (`app/services/expediente.py`): el gestor y el de consulta no ven el
+    # equipo ni lo que costó la IA. Por dentro (`construir_expediente` la pide
+    # sin usuario) va completa: quien la arma decide cómo la entrega.
+    if current_user is not None:
+        from app.services import expediente
+
+        eventos = expediente.eventos_para(db, current_user, eventos)
 
     return {
         "glosa_id": glosa_id,
@@ -11068,13 +11130,19 @@ def timeline_glosa(
     }
 
 
-def construir_expediente(glosa_id: int, db: Session) -> dict:
+def construir_expediente(glosa_id: int, db: Session, con_soportes: bool = True) -> dict:
     """El expediente completo de una glosa, consolidado en una sola llamada.
 
     Es la fuente única que usan la pantalla Expediente, la API y el
     asistente IA: la ficha, el contrato que regía el día del hecho, la
     constancia contractual, la línea de tiempo completa, las conciliaciones
     y los soportes documentales conocidos.
+
+    12-11-2026 (PN-36): la pantalla lo pide con `con_soportes=False`. Cada vez
+    que se abría un expediente el motor buscaba hasta 25 soportes de la factura
+    para una lista que la pantalla no pinta (los documentos van en
+    `documentos`). Lo que viaja a la pantalla lo decide
+    `app/services/expediente.py`.
     """
     import json as _json
 
@@ -11099,7 +11167,18 @@ def construir_expediente(glosa_id: int, db: Session) -> dict:
         )
         _vig = _mc.vigente(glosa.eps or "", dia_hecho)
         if _vig is not None:
-            contrato = {**_vig.como_dict(), "fecha_evaluada": dia_hecho.isoformat()}
+            contrato = {
+                **_vig.como_dict(),
+                "fecha_evaluada": dia_hecho.isoformat(),
+                # 12-11-2026 (PN-36, P-45): esta NO es la fecha del servicio.
+                # Se dice cuál es, para que la pantalla no afirme «vigente» a
+                # secas con la fecha de radicación, la de recepción o la de hoy.
+                "fecha_es": (
+                    "radicacion"
+                    if glosa.fecha_radicacion_factura
+                    else ("recepcion" if glosa.fecha_recepcion else "hoy")
+                ),
+            }
     except Exception:
         contrato = None
 
@@ -11189,7 +11268,7 @@ def construir_expediente(glosa_id: int, db: Session) -> dict:
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
-        if glosa.factura:
+        if con_soportes and glosa.factura:
             for s in (get_indexer().lookup(glosa.factura, auto_rebuild=False) or [])[:25]:
                 soportes.append(
                     {
@@ -11228,6 +11307,8 @@ def construir_expediente(glosa_id: int, db: Session) -> dict:
             "valor_aceptado": float(glosa.valor_aceptado or 0),
             "dias_restantes": glosa.dias_restantes,
             "auditor": glosa.auditor_email,
+            # Como en la bandeja: el nombre del gestor antes que el correo.
+            "responsable": glosa.gestor_nombre or glosa.responsable,
             "creado_en": glosa.creado_en.isoformat() if glosa.creado_en else None,
             "tiene_dictamen": bool(glosa.dictamen),
         },
@@ -11249,9 +11330,22 @@ def expediente_glosa(
 ):
     """La vista única del expediente: quién es, con qué contrato se
     defiende, qué ha pasado (línea de tiempo completa), en qué mesas ha
-    estado y qué soportes existen. Lo que antes exigía abrir cuatro
-    pantallas y un popup."""
-    return construir_expediente(glosa_id, db)
+    estado y qué documentos tiene. Lo que antes exigía abrir cuatro
+    pantallas y un popup.
+
+    12-11-2026 (PN-36): va en claro y con lo que le toca a cada rol; y si la
+    glosa no está porque se eliminó, lo dice (antes: «no existe»)."""
+    from app.services import expediente
+
+    try:
+        completo = construir_expediente(glosa_id, db, con_soportes=False)
+    except HTTPException as e:
+        if e.status_code == 404:
+            aviso = expediente.aviso_de_la_papelera(db, glosa_id)
+            if aviso:
+                raise HTTPException(404, detail=aviso) from e
+        raise
+    return expediente.para_la_pantalla(db, current_user, completo)
 
 
 @router.get("/{glosa_id}/documentos")
@@ -11279,83 +11373,70 @@ def expediente_de_factura(
 ):
     """El expediente consolidado de UNA factura: todas sus glosas con sus
     estados y valores, y los totales. Una factura con cuatro glosas es UN
-    caso, no cuatro búsquedas."""
-    glosas = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.factura.ilike(f"%{numero.strip()}%"))
-        .order_by(GlosaRecord.id)
-        .all()
-    )
-    if not glosas:
-        raise HTTPException(404, f"Ninguna glosa registrada para la factura '{numero}'")
+    caso, no cuatro búsquedas.
 
-    from app.services.motor_vencimientos import ESTADOS_CERRADOS
+    12-11-2026 (PN-36): el número se compara entero. Con «que contenga», un
+    pedazo del número sumaba varias facturas como si fueran una."""
+    from app.services import expediente
 
-    fichas = [
-        {
-            "glosa_id": g.id,
-            "codigo_glosa": g.codigo_glosa,
-            "estado": g.estado,
-            "etapa": g.etapa,
-            "eps": g.eps,
-            "valor_objetado": float(g.valor_objetado or 0),
-            "valor_aceptado": float(g.valor_aceptado or 0),
-            "dias_restantes": g.dias_restantes,
-            "auditor": g.auditor_email,
-            "cerrada": g.estado in ESTADOS_CERRADOS,
-        }
-        for g in glosas
-    ]
-    return {
-        "factura": glosas[0].factura,
-        "eps": glosas[0].eps,
-        "glosas": fichas,
-        "totales": {
-            "glosas": len(fichas),
-            "abiertas": sum(1 for f in fichas if not f["cerrada"]),
-            "valor_objetado": sum(f["valor_objetado"] for f in fichas),
-            "valor_aceptado": sum(f["valor_aceptado"] for f in fichas),
-        },
-    }
+    try:
+        return expediente.de_la_factura(db, numero)
+    except expediente.FacturaSinGlosas as e:
+        raise HTTPException(404, str(e)) from e
 
 
-@router.get("/expediente/buscar")
+class GlosaEncontrada(BaseModel):
+    """Una glosa, con lo que hace falta para reconocerla y abrirla."""
+
+    glosa_id: int
+    factura: Optional[str] = None
+    eps: Optional[str] = None
+    codigo_glosa: Optional[str] = None
+    estado: Optional[str] = None
+    valor_objetado: float = 0
+
+
+class FacturaEncontrada(BaseModel):
+    """Una factura de la búsqueda: cuántas glosas tiene y cuánto suman."""
+
+    factura: str
+    entidad: Optional[str] = None
+    glosas: int
+    valor_objetado: float = 0
+    #: Con una sola glosa, su número, para abrirla de una.
+    glosa_id: Optional[int] = None
+
+
+class BusquedaDeExpediente(BaseModel):
+    """Lo que contesta la caja de «Expediente» (`expediente.buscar`)."""
+
+    buscado: str
+    facturas: list[FacturaEncontrada]
+    total_facturas: int
+    tope: int
+    por_numero_interno: Optional[GlosaEncontrada] = None
+    #: Renglones de la papelera (los mismos de su lista), sin el paciente. Van
+    #: los más recientes; `total_en_la_papelera` dice cuántos hay.
+    en_la_papelera: list[dict]
+    total_en_la_papelera: int = 0
+    resultados: list[GlosaEncontrada]
+
+
+@router.get("/expediente/buscar", response_model=BusquedaDeExpediente)
 def expediente_buscar(
-    q: str = Query(..., min_length=1, description="ID de glosa o número de factura"),
+    q: str = Query(..., min_length=1, max_length=60, description="Número de factura"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    """Encuentra el expediente por ID de glosa o por número de factura
-    (completo o con los ceros que sea): es la caja de búsqueda de la
-    pantalla Expediente."""
-    texto = q.strip()
-    encontradas = []
-    if texto.isdigit() and len(texto) <= 9:
-        g = GlosaRepository(db).obtener_por_id(int(texto))
-        if g:
-            encontradas = [g]
-    if not encontradas:
-        like = f"%{texto.upper().replace('HUS', '').lstrip('0') or texto}%"
-        encontradas = (
-            db.query(GlosaRecord)
-            .filter(GlosaRecord.factura.ilike(f"%{texto}%") | GlosaRecord.factura.ilike(like))
-            .order_by(GlosaRecord.id.desc())
-            .limit(10)
-            .all()
-        )
-    return {
-        "resultados": [
-            {
-                "glosa_id": g.id,
-                "factura": g.factura,
-                "eps": g.eps,
-                "codigo_glosa": g.codigo_glosa,
-                "estado": g.estado,
-                "valor_objetado": float(g.valor_objetado or 0),
-            }
-            for g in encontradas
-        ]
-    }
+    """La caja de búsqueda de la pantalla Expediente. Se busca por factura
+    (completa o un pedazo, con los ceros que sea).
+
+    12-11-2026 (PN-36): el número interno de una glosa ya no tapa las
+    facturas (va aparte, en `por_numero_interno`); dice cuántas facturas hay
+    aunque muestre las primeras; y si la glosa está en la papelera, lo dice."""
+    from app.services import expediente
+
+    return expediente.buscar(db, q)
 
 
 class _PreviewAuditoriaIn(BaseModel):

@@ -447,7 +447,16 @@ _LO_PODRIA_DECIR_LA_ENTIDAD = re.compile(
     # sigue al «DADO QUE» es la razón de la entidad («…Y SOLO SE ADJUNTA UNA NOTA DE
     # EVOLUCIÓN», b1009 N18-3).
     r"|\bENTIDAD\s+PAGADORA\s+OBJETA\s+\$\s*[\d.,]+\s*,?\s*"
-    r"(?:DADO\s+QUE|PORQUE|YA\s+QUE|PUESTO\s+QUE|POR\s+CUANTO)\b",
+    r"(?:DADO\s+QUE|PORQUE|YA\s+QUE|PUESTO\s+QUE|POR\s+CUANTO)\b"
+    # 12-11-2026 (batería «al límite», segunda corrida, L006): «DADO QUE LA ENTIDAD
+    # ALEGÓ QUE LA ORDEN MÉDICA INDICA CUATRO PRUEBAS Y QUE EN LA FACTURA SE REGISTRAN
+    # SEIS, PERO EL HOSPITAL VERIFICARÁ…» salió FALLA, y es el escrito repitiendo lo
+    # que dice la entidad. El motor no lo marcó, y con razón. Vale con la misma
+    # condición de siempre (`_lo_dice_la_entidad`): en la misma cláusula, sin una
+    # coma de por medio y sin que vuelva a hablar el hospital.
+    r"|\b(?:ENTIDAD|EPS|ERP|AUDITOR[IÍ]A|ASEGURADORA)(?:\s+[A-ZÁÉÍÓÚÑ]+){0,2}\s+"
+    r"(?:ALEG[AOÓ]|SOSTIENE|SOSTUVO|AFIRM[AOÓ]|ARGUMENT[AOÓ]|SE[ÑN]AL[AOÓ]|ADUCE|ADUJO"
+    r"|INDIC[AOÓ]|MANIFIESTA|MANIFEST[OÓ])\s+QUE\b",
     re.IGNORECASE,
 )
 
@@ -904,13 +913,39 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
 _CERCA = 200
 
 
+def _trae_la_formula(texto: str, palabras: list[str]) -> bool:
+    """¿La lista del caso es la de la fórmula del auditor («SI SE CONFIRMA»,
+    «RECONOCE ESE VALOR»…) y el motor la reconoce en el escrito?
+
+    12-11-2026 (batería «al límite», tercera corrida, L005). El escrito decía «EL
+    HOSPITAL VERIFICARÁ EL REGISTRO DE LAS PRUEBAS Y, DE SER CONFIRMADA LA
+    DIFERENCIA, RECONOCERÁ EL VALOR OBJETADO DE $ 330.000»: el motor lo dio por
+    bueno y no pidió segundo intento, y el Excel lo marcó «no contesta lo que se
+    objeta», porque la lista del caso tiene siete frases y esa no es ninguna. Es
+    lo mismo que pasó con `_niega_la_duplicidad` el 13-10: el Excel tiene que
+    decir lo que dice el motor. Si TODAS las frases de la lista son la fórmula
+    para el motor, se le pregunta a él (`trae_la_formula_del_auditor`); las
+    demás listas («LECTURA», «RIPS», un número de contrato) siguen por palabras.
+    Sin el motor, por palabras.
+    """
+    try:
+        from app.services.glosa_service import trae_la_formula_del_auditor
+    except Exception:  # noqa: BLE001 — sin el motor, la lista del caso
+        return False
+    return (
+        bool(palabras)
+        and all(trae_la_formula_del_auditor(p) for p in palabras)
+        and trae_la_formula_del_auditor(texto)
+    )
+
+
 def _menciona(texto: str, caso: dict) -> bool:
     # 09-10-2026: sin tildes, como `no_dice`; así «CANULA» y «CÁNULA» son una sola.
     arriba = _sin_tildes(texto)
     palabras = [_sin_tildes(p) for p in caso.get("menciona") or []]
     junto_a = _sin_tildes(str(caso.get("menciona_junto_a") or "").strip())
     if not junto_a:
-        return any(p in arriba for p in palabras)
+        return any(p in arriba for p in palabras) or _trae_la_formula(arriba, palabras)
     for m in re.finditer(rf"(?<![0-9A-Z]){re.escape(junto_a)}(?![0-9A-Z])", arriba):
         cerca = arriba[max(0, m.start() - _CERCA) : m.end() + _CERCA]
         if any(p in cerca for p in palabras):
@@ -933,6 +968,8 @@ def _lo_que_falta_de_todo(texto: str, caso: dict) -> str | None:
         grupo
         for grupo in caso.get("menciona_todo") or []
         if not any(_sin_tildes(p) in arriba for p in grupo)
+        # La lista de la fórmula, como la reconoce el motor (12-11-2026, L005).
+        and not _trae_la_formula(arriba, [_sin_tildes(p) for p in grupo])
     ]
     if not faltan:
         return None

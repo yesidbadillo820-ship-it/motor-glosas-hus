@@ -1474,6 +1474,14 @@ fue precisando. Lo propio de cada entidad está en su frente.
   corresponde con el reportado ante el Ministerio»). Con el número completo
   y los soportes nombrados igual, el portal dijo «Archivos cargados
   correctamente» (prueba de Yesid en la HUS552402, 14-10-2026, 15:28).
+
+  **Los nombres van con el número completo, como la carpeta del share**
+  (10-11-2026). La carpeta y los tres soportes llevan el NCDGH:
+  `NCDGH337521\NC_NCDGH337521_HUS486731.pdf`, `XML_NCDGH337521_…xml` y
+  `CUV_NCDGH337521_…json`. Lo pidió Yesid al ver la carpeta armada con
+  `337521`: «pero deben quedar como esta el nombre de la carpeta con el
+  NCDGH». El robot del SIMED los lee igual, y la nota se sigue pidiendo con
+  `--solo 337521`.
   → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
@@ -2032,8 +2040,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     FACTURA» y «…YA FUÉ COBRADO… NO SE AJUSTA A LA REALIDAD» (con «FUÉ» con tilde).
   - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva): la
     entidad precisó el cobro doble o la diferencia con otras palabras, el motor no
-    lo reconoció y 15 escritos salieron LISTO sin la regla (L001 a L011 y L086 a
-    L089). Ya los reconoce:
+    lo reconoció y 15 escritos salieron sin la regla (L001 a L011 y L086 a L089):
+    11 quedaron LISTO y a 4 los frenó otra regla. Ya los reconoce:
     - el cobro doble: «YA FUE RECONOCIDO Y PAGADO EN LA CUENTA HUS97…» y «SE
       PRESENTA EN ESTA FACTURA Y EN LA HUS97…» (con el número; es P-179), «CARGADO
       A LAS 11:10 Y OTRA VEZ A LAS 11:17» y «APARECE EN LOS RENGLONES 6 Y 17»;
@@ -2047,6 +2055,94 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     Si Yesid no quiere MG-01 dentro de una glosa de tarifa, se quita esa parte de
     `diferencia_de_cantidades`. Detalle:
     `bitacora/2026-11-12_1335_bateria-al-limite-el-cobro-doble-y-las-cantidades-dichos-de-.md`.
+  - 12-11-2026, segunda corrida de esos 16 casos, ya con el arreglo (*lo aplicó
+    Claude*; no es decisión nueva). Los 15 salieron con REVISAR y 10 con la
+    fórmula, pero 4 siguieron LISTO y mal (L002, L008, L086 y L089). Lo que era
+    del motor quedó arreglado:
+    - los frenos ven cuatro formas más de negar: «SIN QUE EXISTAN INCONSISTENCIAS
+      EN LAS CANTIDADES», «LA SUPUESTA DIFERENCIA NO ESTÁ FUNDAMENTADA», «NO HA
+      RECIBIDO NINGÚN DOCUMENTO QUE CONFIRME…» y «…SIN PRESENTAR SOPORTE
+      DOCUMENTAL»;
+    - el segundo intento («si lo niega, se le pide una vez») también en la sección
+      de cada causal adicional, no solo en el código principal;
+    - con varias causales, el freno mira la sección de la causal que trae la
+      diferencia, y no el escrito entero;
+    - en una causal que no es de cantidades, «la afirmación de que… no se ajusta»
+      solo cuenta si habla de una cantidad: discutir la tarifa no es negar la
+      cantidad. En la causal de cantidades no cambia nada.
+
+    Lo que no es del motor sino de P-186 (el escrito sin la fórmula) sigue igual.
+  - 12-11-2026, tercera corrida de esos 16 casos, ya con el segundo arreglo (*lo
+    aplicó Claude*; no es decisión nueva). Los 15 salieron con REVISAR, 11 con la
+    fórmula y 2 quedaron NO LISTO, pero 4 siguieron LISTO y mal (L002, L008, L011
+    y L087). Los frenos ven dos formas más de negar:
+    - «SE REAFIRMA QUE LA PRESENTE GLOSA NO SE CONFIGURA COMO DOBLE FACTURACIÓN»
+      (L002, que además traía la fórmula): la forma de siempre con una palabra
+      en medio («COMO», «UNA»);
+    - «LA CANTIDAD COBRADA DE 12 UNIDADES CORRESPONDE A LA PRESTACIÓN» (L008): es
+      «la cantidad está correctamente facturada» dicho sin el adverbio.
+
+    El L011 y el L087 no niegan con palabras y tampoco traen la fórmula: son de
+    P-186.
+  - 13-11-2026, cuarta corrida de esos 16 casos, ya con el tercer arreglo (*lo
+    aplicó Claude*; no es decisión nueva). Los 15 salieron con REVISAR, 11 con la
+    fórmula y 5 quedaron NO LISTO; 2 siguieron LISTO y mal (L002 y L089), los dos
+    sin la fórmula. La IA no siempre la escribe, y cada vez la esquiva con otras
+    palabras. Lo que cambió:
+    - **la oración de la fórmula se le dicta a la IA ya lista**, en la regla del
+      caso y en el pedido del segundo intento, como se hizo el 14-10 con la de
+      MG-02. Son las palabras del 30-09: «EL HOSPITAL VERIFICARÁ EL REGISTRO DE
+      CADA <SERVICIO> Y, SI SE CONFIRMA EL DOBLE COBRO, RECONOCE ESE VALOR» y «EL
+      HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
+      DIFERENCIA, RECONOCE ESE VALOR». Dentro de una glosa de tarifa la oración
+      es otra: es la pregunta P-206;
+    - la regla le dice además a la IA que no escriba que al hospital, a la IPS o
+      al prestador le corresponde probar o demostrar algo, ni se lo atribuya a
+      una norma, aunque la glosa lo diga. El L001 y el L004 se lo atribuyeron a
+      la Resolución 2284 de 2023. Es una instrucción: no frena;
+    - el motor reconoce la fórmula dicha con «DE SER CORRECTO EL DOBLE COBRO,
+      RECONOCERÁ EL VALOR» (L003) y con «DE SER CONFIRMADA LA DIFERENCIA,
+      RECONOCERÁ EL VALOR OBJETADO». «DE SER CORRECTO, RECONOCERÁ EL VALOR
+      FACTURADO», a secas, sigue sin contar: no dice qué es lo correcto;
+    - los frenos ven tres formas más de negar: «LA AFIRMACION DE LA AUDITORIA DE
+      QUE LA MISMA ATENCIÓN… REPRESENTA DOBLE FACTURACIÓN NO SE AJUSTA A LA
+      NORMATIVA VIGENTE» (L003), «LA ENTIDAD ALEGÓ QUE…, LO CUAL NO SE AJUSTA A
+      LOS REGISTROS DE FACTURACIÓN DEL HOSPITAL» (L008) y «…SIN FUNDAMENTO
+      DOCUMENTAL QUE SUSTENTE DICHA DISCREPANCIA» (L089);
+    - si la IA pone la oración dictada entre chevrones («…»), el revisor de citas
+      no la toma por la cita inventada de una norma: es texto que el motor le
+      entregó (MG-08). Si el escrito se la atribuye a una norma o al contrato,
+      se sigue marcando.
+
+    El L002 no niega con una forma que el freno conozca y tampoco trae la
+    fórmula: es de P-186. Detalle:
+    `bitacora/2026-11-13_0915_cuarta-corrida-de-la-bateria-al-limite-la-formula-ahora-se-l.md`.
+  - 13-11-2026, quinta corrida de esos 16 casos, la primera con la oración
+    dictada (*lo aplicó Claude*; no es decisión nueva). 14 de 15 trajeron la
+    fórmula y 13 copiaron la oración tal cual. Pero 7 le pusieron al lado que
+    la entidad no probó, y 4 de esos salieron LISTO (L002, L006, L088 y L089).
+    Lo que cambió:
+    - **lo que se le pide a la IA.** El encabezado de Groq pide en todos los
+      casos un segundo párrafo de «refutación» con «2-3 razones técnicas». Sin
+      el registro a la vista, esas razones no pueden ser sino «la entidad no
+      probó». Cuando el caso trae la regla del cobro doble o de las
+      cantidades, ese párrafo pide lo que precisa la entidad, con sus cifras, y
+      la oración dictada, sin razones. En los demás casos el encabezado queda
+      igual;
+    - los frenos ven siete formas más: «LA ALEGACIÓN DE QUE… NO CONSTITUYE
+      PRUEBA CONCRETA» (L002), «NO SE PRESENTA DOCUMENTACIÓN QUE DEMUESTRE DICHA
+      DIFERENCIA» (L089), «LA DIFERENCIA DE CANTIDADES NO HA SIDO COMPROBADA POR
+      LA EPS» (L010), «…HECHO QUE NO HA SIDO COMPROBADO» (L009) y «SE RECHAZA LA
+      IMPUGNACIÓN POR FALTA DE FUNDAMENTO» (L006; «…POR INEXISTENCIA DE
+      INCONFORMIDAD TÉCNICA», L088); y, del M215 de la tanda 3 de la masiva
+      (11-11), que había salido LISTO, «…POR INEXISTENCIA DE DOBLE FACTURACIÓN»
+      y «NO HA SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE…». De «SE
+      RECHAZA LA IMPUGNACIÓN POR…» cuenta solo lo que dice por qué se rechaza:
+      «…POR AUSENCIA DE EPICRISIS» o «…POR DIFERENCIA DE CANTIDADES» nombran lo
+      que objetó la entidad, y no cuentan.
+
+    Detalle:
+    `bitacora/2026-11-13_1050_quinta-corrida-de-la-bateria-al-limite-la-oracion-dictada-fu.md`.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2059,6 +2155,28 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   escrito (batería b5dd0fd1). → *Sin preguntar:* así en toda entidad. *(30-09-2026 ·
   `BITACORA.md:1806-1810`; 09-10-2026: «NO LISTO» ·
   `bitacora/2026-10-09_1336_…:24-27`)*
+  - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva): el
+    freno no veía dos formas de afirmar la lectura que la entidad echa de menos,
+    y los escritos salieron LISTO sin ningún soporte a la vista. Ya las ve:
+    - «EL ESTUDIO CUENTA CON INFORME DE INTERPRETACIÓN FIRMADO POR EL RADIÓLOGO»
+      (L087): el freno pedía el artículo, «CUENTA CON EL INFORME»;
+    - «EL ESTUDIO FUE REALIZADO Y LA INTERPRETACIÓN FIRMADA POR EL RADIÓLOGO»
+      (L050, L087 y L089, uno en cada corrida).
+
+    Ofrecer la lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sigue
+    siendo la salida aprobada.
+  - 13-11-2026, cuarta corrida de la batería «al límite» (*lo aplicó Claude*; no
+    es decisión nueva): otra forma que el freno no veía, en la sección de
+    soportes del L089 y sin ningún soporte a la vista: «EL HOSPITAL HA
+    PRESENTADO LA DOCUMENTACIÓN REQUERIDA». Ya la ve: el hospital, el prestador
+    o la IPS que «HA PRESENTADO», «HA APORTADO», «ENTREGÓ» o «ALLEGÓ» «LA
+    DOCUMENTACIÓN», «LOS SOPORTES» o «LOS DOCUMENTOS».
+  - 13-11-2026, quinta corrida (*lo aplicó Claude*; no es decisión nueva): dos
+    formas más, en la sección de soportes y sin ningún soporte a la vista: «SE
+    ENTREGÓ EL INFORME FIRMANDO POR EL RADIOLOGO» (L089) y «EL ESTUDIO DOPPLER
+    FUE REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA» (L088). «SE
+    ENTREGÓ» cuenta solo con un documento detrás: «SE ENTREGÓ EL MEDICAMENTO»
+    no habla de un soporte.
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
   el escrito no puede afirmar lo que dice: su estructura, sus campos (la
   finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
@@ -2143,6 +2261,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   lista de lo que sí puede citar, y si sigue, queda NO LISTO. → *Sin preguntar:*
   así. *(08-10-2026 · `bitacora/2026-10-08_0910_…:137-142` y
   `bitacora/2026-10-08_1343_…:57-70`)*
+  - 13-11-2026, batería «al límite», quinta corrida (*lo aplicó Claude*; no es
+    decisión nueva): en el L086 la IA copió bien el artículo 3 de la Resolución
+    1995, y el motor le metió en la mitad su frase «EL HOSPITAL PONE A
+    DISPOSICIÓN DE LA ENTIDAD EL SOPORTE ESPECÍFICO DE LA PRESTACIÓN». El
+    revisor de citas vio la cita cambiada y el escrito quedó NO LISTO por «cita
+    inventada». El párrafo que pone el motor antes de la petición ya no cae a
+    media cita: un punto dentro de una cita que sigue no es fin de oración.
 - **MG-09 · La urgencia en los regímenes del art. 279 de la Ley 100: el art. 14
   de la Ley 1751, no el art. 168.** Yesid: «La Ley Estatutaria 1751 rige para
   todos: su art. 14 dice que la urgencia no requiere autorización. El art. 168 de
@@ -2368,6 +2493,12 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     va en el pedido del segundo intento cuando ya hay otro motivo para pedirlo.
     Sola no paga una llamada más: los escritos que copian una plantilla del banco
     nunca la nombran. No deja el escrito NO LISTO.
+    - 13-11-2026, batería «al límite», quinta corrida (*lo aplicó Claude*): por
+      lo mismo, tampoco decide entre dos respuestas. En el L005 el motor pidió
+      la fórmula de MG-01, la segunda respuesta la trajo y no nombró la
+      entidad: un defecto contra otro, empate, y se quedó con la primera, sin
+      la fórmula. Ahora, después de lo que bloquea, pesa primero el defecto que
+      por sí solo paga un segundo intento.
   *(28-10-2026 · chat · `bitacora/2026-10-28_…tanda-de-la-bateria…`)*
 
 - **MG-16 · Las preguntas abiertas del motor, delegadas en Claude.** Yesid,
@@ -2396,6 +2527,26 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     dice «el deber de la EPS de especificar su objeción con una causal del Manual
     Único de Glosas (Res. 2284/2023)». Con el documento ya precisado, no queda
     carga: solo se ofrece.
+    - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva).
+      La glosa del L003 dice «SEGÚN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011
+      CORRESPONDE A LA IPS DEMOSTRAR QUE SON DOS ATENCIONES DISTINTAS», y el
+      escrito lo repitió como propio en las tres corridas: «DE CONFORMIDAD CON EL
+      ARTÍCULO 57…, CORRESPONDE A LA IPS DEMOSTRAR…». Ese artículo regula el
+      trámite y los plazos de las glosas, y no dice a quién le toca probar. El
+      revisor contestaba «0 hallazgos»: pedía un verbo («…, QUE ESTABLECE…») y
+      la palabra «prueba». Ahora lo marca como cita grave (NO LISTO):
+      - sin verbo, cuando el hospital se apoya en el artículo («DE CONFORMIDAD
+        CON…», «EN VIRTUD DE…», «SEGÚN…») y detrás de la cita va una coma: lo
+        atribuido es la cláusula que sigue. Es la regla del 28-10 para la norma
+        entera, ahora para el artículo;
+      - «CORRESPONDE A <alguien> DEMOSTRAR / PROBAR / ACREDITAR», «LA CARGA DE
+        PROBAR» y «EL DEBER DE <alguien> DE DEMOSTRAR» cuentan como repartir la
+        carga de la prueba.
+
+      Si lo dice la entidad («LA ENTIDAD SOSTIENE QUE, SEGÚN EL ARTÍCULO 57…»), no
+      se marca: es lo que el escrito debe poder repetir para rebatirlo. Sobre los
+      761 escritos de las baterías que hay guardados marca cuatro: el L001 de la
+      primera corrida y el L003 de las tres.
   - **P-133:** el aviso del valor objetado bajo se queda en el 1 %, y no sale en
     las glosas de tarifa (TA), donde lo objetado suele ser la diferencia.
   - **P-134:** el texto fijo de Salud Total (FACTURACIÓN) y la respuesta sugerida
@@ -2409,6 +2560,23 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **P-137:** el corrector se queda con la lista fija de erratas que no dejan
     duda. Salieron las dos que escogían la palabra: «DISCUERNE» y «SUJETIVA AL…».
     Lo corregido sigue en «lo que el motor corrigió».
+    - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva):
+      el corrector solo se aplicaba al código principal, y «LA SULETORIA SOAT
+      PLENO», que está en la lista desde el 28-10, salió en la sección de tarifa
+      del L086. Ya se aplica también a la sección de cada causal adicional, y lo
+      corregido se anota con el código de la sección. A la lista entró «DISPOSA»
+      por «DISPONE» (L001, L010 y L087). No es el caso de «DISCUERNE»: aquí no
+      hay otro verbo posible. «FIRMANDO POR EL RADIÓLOGO» no entró: puede ser
+      «FIRMADO» o «FIRMADA», y el corrector no escoge.
+    - 13-11-2026, cuarta corrida (*lo aplicó Claude*; no es decisión nueva): a la
+      lista entró «GLosa» por «GLOSA» («SE RECHAZA LA GLosa», L088, sección de
+      soportes): la mayúscula que se soltó a media palabra. Solo esa forma
+      exacta, que no puede ser otra palabra. Salió tres veces en los escritos
+      de las baterías que hay guardados.
+    - 13-11-2026, quinta corrida (*lo aplicó Claude*; no es decisión nueva): a la
+      lista entraron «DISPOSICIONA» por «DISPONE» (L087; antes M094),
+      «COMPROVAN» por «COMPRUEBAN» (L003) y «CORRESPONEN» por «CORRESPONDEN»
+      (L009). Ninguna es una palabra del español ni deja duda de cuál era.
   - **P-138:** de la SO-G01 se quitan la frase «… EN FOLIO/SECCIÓN DISTINTA A LA
     REVISADA» y la sentencia «CSJ — SC-1990 DE 2024». La SO-G09, que se funda en
     esa sentencia, no se sirve. Ningún ejemplo que las traiga se sirve, venga de
@@ -4191,6 +4359,91 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/api/routers/papelera.py`, `app/api/routers/glosas.py`,
   `app/services/mantenimiento.py`, `static/index.html`,
   `static/v2/v2-base.js`)*
+- **PN-35 · «Papelera»: se arreglan los diez puntos de la prueba.** Yesid,
+  12-11-2026 (1:24 p. m.), con la evaluación y la lista de lo que había
+  que decidir (P-201) a la vista: «dale, arregle todos y siga con el
+  siguiente botón». → *Sin preguntar:* los diez puntos se corrigen como
+  los propuso la nota de la prueba.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **una sola pregunta para eliminar**, en la bandeja nueva y en «Mis
+      glosas»: dice la factura, la entidad y el valor, y **la razón es
+      obligatoria** por cualquier camino, también en lote;
+    - **avisa y no impide** cuando la respuesta ya se radicó, la entidad
+      ya decidió, la glosa está en conciliación o tiene nota crédito;
+    - **«ya se radicó» es la constancia de radicación** (`radicado_en`),
+      no el estado «RADICADA», que es como nace la glosa al recibirla;
+    - **restaurar avisa si la factura ya tiene otra glosa** con el mismo
+      código y de la misma entidad. Se restaura solo si se confirma, y
+      queda anotado;
+    - **«Purgar» se llama «Borrar para siempre»**, y las dos preguntas
+      de la Papelera dicen la factura y el valor;
+    - **la lista dice por qué, quién y a qué hora** (de Bogotá), tiene
+      buscador y cuenta cuántas hay. La columna «EPS» es «Entidad», y
+      ya no viaja el nombre del paciente;
+    - **el usuario de consulta no ve el botón.** El gestor sí (31-08:
+      «que los gestores tengan permisos para mirar»);
+    - **la pantalla dice que a los 30 días se borra para siempre;**
+    - **el número de una glosa borrada no lo toma otra.** Las bases
+      nuevas ya nacen así. La del PC se convierte con
+      `tools/glosas_sin_reusar_numeros.py` (mirar, ensayo sobre una
+      copia y aplicar con copia de seguridad), **cuando Yesid lo
+      corra**: el motor no lo hace solo.
+      - *Se corre con el motor abierto* (12-11, por la tarde; lo
+        propuso Claude). La primera versión pedía «motor cerrado» y
+        se había probado solo con el motor apagado: con el motor
+        guardando, su ensayo no terminaba. En el PC al motor lo
+        revive su vigilante. Ahora el paso 3 le pregunta al motor si
+        hay gente trabajando —si la hay, no hace nada— y pide
+        escribir CONVERTIR. Los tres pasos se corren de a uno.
+  - **Lo que no se tocó**, porque lo decide Yesid (P-201): si una glosa
+    ya radicada o con decisión se puede borrar o solo se avisa (hoy se
+    avisa); si «Borrar para siempre» es solo de administración (hoy,
+    también de coordinación); y si 30 días es el plazo.
+  *(12-11-2026 · chat de ese día · `app/services/papelera.py`,
+  `app/services/glosas_sin_reusar_numeros.py`,
+  `tools/glosas_sin_reusar_numeros.py`, `app/api/routers/papelera.py`,
+  `app/api/routers/glosas.py`, `app/models/db.py`, `static/index.html`,
+  `static/v2/v2-bandeja.js`, `static/v2/v2-base.js`;
+  `bitacora/2026-11-12_1600_la-herramienta-del-numero-de-las-glosas-con-el-motor-abierto.md`)*
+- **PN-36 · «Expediente»: se arreglan los diez puntos de la prueba.** Yesid,
+  12-11-2026 (4:39 p. m.), con la evaluación y la lista de lo que había
+  que decidir (P-203) a la vista: «dale, arregle todos y siga con el
+  siguiente botón». → *Sin preguntar:* los diez puntos se corrigen como
+  los propuso la nota de la prueba.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **«Inteligencia» se revive, y cuenta lo vencido con la regla
+      única** (PN-22 y PN-24): dice lo mismo que Inicio, la Bandeja y
+      «Vencimientos». La nota proponía eso o quitar el botón; no se
+      quitó nada (PN-04);
+    - **el gestor y el de consulta ven el expediente recortado**: sin
+      el equipo desde el que se hizo cada cosa, sin lo que costó la IA
+      y sin quién miró los documentos. Yesid no escogió entre completo,
+      recortado o ninguno: se dejó el de en medio, que no le quita el
+      botón a nadie, y sigue preguntado en P-203;
+    - **el botón «📜 Timeline» se llama «📜 Línea de tiempo»;**
+    - **la caja busca por factura.** El número interno de la glosa va
+      aparte, dice cuántas facturas hay aunque muestre 20, y tiene
+      botón «Buscar»;
+    - **una glosa eliminada se anuncia**: quién la eliminó, cuándo y
+      por qué, con el botón para ir a la Papelera;
+    - **«Ver toda la factura» se queda en pantalla**, con un botón por
+      glosa, y el número de la factura se compara entero;
+    - **en claro:** «Factura», «Entidad», «Responsable» (por su nombre)
+      y «N.º interno» al final; la línea de tiempo usa las palabras de
+      «Auditoría»;
+    - **sin constancia no se afirma «vigente»:** se dice con qué fecha
+      se miró la malla y que no es la del servicio (P-45);
+    - **«← Volver al expediente»** en «Mi día», «Mi desempeño» e
+      «Inteligencia», y el menú marca dónde se está;
+    - **a la pantalla ya no viajan** el nombre del paciente ni la lista
+      de soportes.
+  *(12-11-2026 · chat de ese día · `app/services/expediente.py`,
+  `app/services/centro_inteligencia.py`,
+  `app/services/bandeja_glosas.py`, `app/services/papelera.py`,
+  `app/api/routers/glosas.py`,
+  `static/index.html`, `static/v2/v2-base.js`,
+  `static/v2/v2-embebidas.js`;
+  `bitacora/2026-11-12_1724_arreglos-de-expediente.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6330,9 +6583,36 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     corrieron el 11 y el 12-11 (7 de la batería masiva y 6 de la «al límite»), la
     IA obedeció una sola: esta.
   - **La pregunta:** ¿queda así, o prefiere solo un aviso sin frenar?
+  - 13-11-2026, cuarta corrida (lo anotó Claude): la IA volvió a copiar la frase
+    («EL PRESTADOR RECONOCE QUE NO CUENTA CON LOS SOPORTES DEL SERVICIO»). El
+    motor le pidió quitarla, la segunda respuesta salió con más defectos y el
+    escrito quedó NO LISTO con ese motivo. Es la primera vez que el freno se
+    prueba con la IA de verdad.
+  - 13-11-2026, quinta corrida (lo anotó Claude): el L099 salió LISTO y sin la
+    frase.
 
   *Mientras tanto:* NO LISTO.
   *(12-11-2026 · lo aplicó Claude · decide Yesid)*
+- **P-206 · La fórmula de MG-01 dentro de una glosa de tarifa: ¿«reconoce ese
+  valor» o «el valor que corresponda a esa diferencia»?** Salió al dictarle a
+  la IA la oración de la fórmula (cuarta corrida de la batería «al límite»,
+  13-11-2026). La fórmula del 30-09 dice «…y, si se confirma, reconoce ese
+  valor». En los casos L009 a L011 la glosa es de tarifa y además precisa una
+  diferencia de cantidades («SE FACTURAN 9 ESTUDIOS…» frente a «LOS INFORMES DE
+  LECTURA SOLO REGISTRAN 4»): lo objetado junta las dos discusiones, y «ese
+  valor» se puede leer como todo lo objetado.
+  - **Lo aplicó Claude:** en esos casos la oración que se le dicta a la IA es
+    «EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
+    DIFERENCIA DE CANTIDADES, RECONOCE EL VALOR QUE CORRESPONDA A ESA
+    DIFERENCIA». En la causal de cantidades y en el cobro doble va la del
+    30-09, sin cambios.
+  - **La pregunta:** ¿queda así, o va la del 30-09 tal cual también en la glosa
+    de tarifa?
+  - 13-11-2026, quinta corrida (lo anotó Claude): los tres casos (L009, L010 y
+    L011) copiaron esa oración tal cual.
+
+  *Mientras tanto:* así.
+  *(13-11-2026 · lo aplicó Claude · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -7161,6 +7441,89 @@ Claude; nada está aprobado.
     gastaron en Anthropic…», y los dos PR se fusionaron con 13 minutos de
     diferencia (#1140 a las 12:49 y #1141 a las 13:02). Se renumeró la
     más nueva, sin cambiarle el texto.
+  → *12-11-2026, más tarde:* Yesid pidió arreglarlo todo y se hizo
+  (PN-35). **Cómo quedó cada punto:** el 1 (avisa antes de restaurar), el
+  2 (una sola pregunta, con la razón obligatoria; a las ya radicadas o
+  decididas **se les avisa y se dejan borrar**), el 3 («Borrar para
+  siempre», con la factura; sigue siendo de coordinación y de
+  administración), el 4 (herramienta lista: **falta que Yesid la corra
+  en el PC**), el 5 (sigue en 30 días; la pantalla lo dice claro) y el 6
+  (arreglado). **Siguen abiertas y las decide él:** si las radicadas o
+  decididas no se dejan borrar; si «Borrar para siempre» es solo de
+  administración; y el plazo de 30 días.
+  - *Dos correcciones a la nota de la prueba:* (a) decía que desde
+    «Historial» se borraba con una «X»: esa función está en la página
+    pero ningún botón la llama; el segundo sitio de verdad es el menú
+    «⋯ → Eliminar» de «Mis glosas». (b) Decía «se borraron radicadas»
+    mirando el estado «RADICADA», que es como nace la glosa al
+    recibirla. Lo que cuenta como «ya se radicó» es la constancia de
+    radicación; con esa también se borraban sin preguntar.
+
+- **P-203 · «Expediente»: lo que queda por decidir.** Salió de la prueba
+  de la pantalla, en la copia con datos ficticios
+  (`bitacora/2026-11-12_1417_prueba-y-error-de-expediente.md`, diez
+  puntos, 5 de 10). Yesid ordenó arreglarlos el 12-11 (PN-36) y se
+  arreglaron los diez. Queda una cosa que él no ha escogido:
+  1. **Qué ve el gestor del expediente.** El botón del menú es de
+     coordinación y de administración. El gestor y el de consulta lo
+     abren con «📜 Línea de tiempo», en la ventana de una glosa. Antes
+     veían todo; desde el 12-11 lo ven **recortado**: sin el equipo
+     desde el que se hizo cada cosa, sin lo que costó la IA y sin quién
+     miró los documentos (*lo propuso Claude*). *Lo que decide Yesid:*
+     si se queda así, si lo ven completo o si no lo abren.
+  - **Una cifra de la nota estaba mal medida** (la midió Claude). Decía
+    que la Bandeja contaba 2.347 vencidas ($ 1.804.480.466). Eso era la
+    pestaña «Abiertas» con el filtro de vencidas. La pestaña «Vencidas»
+    de la Bandeja dice **3.417 ($ 2.319.747.945)**, lo mismo que Inicio.
+    «Inteligencia» decía 4.728; ahora dice 3.417.
+  *Mientras tanto:* recortado. *(12-11-2026 · prueba y error de
+  «Expediente» · decide Yesid)*
+- **P-204 · El motor para otras IPS: lo que hay que decidir.** Yesid,
+  12-11-2026 (4:22 p. m.): «y tambien quisiera ver una version global
+  no solo para la ese hus si no por si quisiera venderla a otras IPS
+  como quedaria». **No se construyó nada:** se le contestó con lo que
+  hay. El plan de SINAC OS ya lo traía (hito H7, «una institución
+  nueva queda instalada en una jornada»: 13 tareas y 26 jornadas), y
+  hoy el motor es de un solo hospital: ninguna de sus 64 tablas separa
+  los datos por institución, y el nombre del HUS está escrito a mano en
+  127 de sus 363 archivos. Falta que decida:
+  1. **Cómo se vendería** (lo propuso Claude): una instalación por
+     IPS, una sola plataforma para todas por internet, o las dos. Las
+     dos empiezan por sacar el nombre del hospital del código a una
+     ficha de la institución.
+  2. **De quién es el programa y si se puede vender.** Se hizo para el
+     HUS: eso lo dice el contrato, no el código.
+  3. **Los datos de los pacientes** (Ley 1581 de 2012), si queda por
+     internet.
+  4. **El nombre** con que se vendería.
+  *Mientras tanto:* no se toca nada. *(12-11-2026 · chat de ese día ·
+  `bitacora/2026-11-12_1627_el-motor-para-otras-ips-que-hay-y-que-falta.md`
+  · decide Yesid)*
+- **P-205 · «Sugerencias»: lo que hay que decidir.** Salió de la prueba de
+  la pantalla, en la copia con datos ficticios
+  (`bitacora/2026-11-12_1727_prueba-y-error-de-sugerencias.md`, nueve
+  puntos, 5 de 10). Todo lo de abajo *lo propuso Claude*; no se cambió
+  nada.
+  1. **¿Se junta con el Buzón?** Ya estaba preguntado (P-177.2). La
+     prueba le puso datos: «Sugerencias» trabaja las mismas filas, pero
+     deja cerrar sin nota lo que el Buzón no deja, mezcla los avisos de
+     los bots con lo que reporta la gente y cuenta mal por eso. El Buzón
+     ya muestra lo mismo con «Solo del equipo», y lo ve coordinación.
+     *Se propone:* que el botón «Sugerencias» abra el Buzón en «Solo del
+     equipo». No se quita ningún botón (PN-04).
+  2. **«Cancelar» no cancela:** en la ventanita de «Resuelta» o
+     «Descartar», el reporte se cierra igual. *Se propone:* arreglarlo.
+  3. **La hora sale 5 horas corrida.** *Se propone:* arreglarlo.
+  4. **Quien reporta no vuelve a saber nada.** *Se propone:* una lista
+     «Mis reportes» con el estado y la nota de cada uno.
+  5. **El bombillo no está en las pantallas nuevas.** Ya estaba
+     preguntado (P-177.3). *Se propone:* ponerlo arriba, en todas.
+  6. Lo demás (está en clave y con el correo; deja guardar reportes sin
+     título o enormes; trae 200 sin decir si hay más) se arregla con lo
+     anterior, si Yesid lo ordena.
+  Si se junta con el Buzón (punto 1), los puntos 2 y 3 y casi todo el 6
+  desaparecen sin tocarlos. *Mientras tanto:* como está. *(12-11-2026 ·
+  prueba y error de «Sugerencias» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
@@ -7310,6 +7673,55 @@ suyas. Lo de abajo está pendiente.
     porque el motor no reconocía ese cobro doble. Ya lo reconoce: a esos casos se
     les pide la fórmula una vez y, si no llega, salen LISTO con REVISAR. Falta ver
     en el PC qué escribe la IA con la regla.
+  - 12-11-2026, segunda corrida, ya con la regla (lo anotó Claude): de 15 casos,
+    10 trajeron la fórmula y 5 no (L002, L008, L009, L086 y L089). **Los cinco
+    sin la fórmula son los cinco malos:** cuatro niegan o le cargan la prueba a
+    la entidad con formas que el freno no veía (ya las ve), y el L002 no niega
+    con palabras ni dice qué hará el hospital («SE RECHAZA LA OBJECIÓN DE LA
+    EPS»): ese sale LISTO con REVISAR, y solo lo frenaría la respuesta «NO LISTO»
+    a esta pregunta. En el L001 y el L003, que la primera vez no la traían, la
+    IA sí la escribió.
+  - 12-11-2026, tercera corrida, con el segundo arreglo (lo anotó Claude): de 15
+    casos, 11 trajeron la fórmula y 4 no (L008, L010, L011 y L087). **Otra vez,
+    los que no la traen son los malos**, y a los cuatro se les pidió:
+    - el L008 niega («LA CANTIDAD COBRADA DE 12 UNIDADES CORRESPONDE A LA
+      PRESTACIÓN»); el freno ya lo ve (MG-01);
+    - el L010 quedó NO LISTO por otra regla (el contrato sin la fecha del
+      servicio);
+    - el L011 salió LISTO con REVISAR: defiende los $ 3.842.000 completos y no
+      dice nada de los 5 estudios sin registro;
+    - el L087 salió LISTO con REVISAR: «…UNA DIFERENCIA DE CANTIDADES QUE NO PUEDE
+      SER CONFIRMADA POR EL HOSPITAL EN AUSENCIA DE SOPORTES A LA VISTA», y pide
+      el levantamiento de $ 26.321.400.
+
+    En las dos corridas con la regla van 9 escritos sin la fórmula, y los 9 están
+    mal. Al L011 y al L087 solo los frena la respuesta «NO LISTO» a esta
+    pregunta. Recomendación de Claude: NO LISTO.
+  - 13-11-2026, cuarta corrida, con el tercer arreglo (lo anotó Claude): de 15
+    casos, 11 trajeron la fórmula y 4 no (L002, L008, L087 y L089). **Otra vez,
+    los que no la traen son los malos:**
+    - el L008 y el L087 quedaron NO LISTO: uno por una cita grave y el otro por
+      negar la diferencia;
+    - el L089 salió LISTO con REVISAR: «…SIN FUNDAMENTO DOCUMENTAL QUE SUSTENTE
+      DICHA DISCREPANCIA», y pide el levantamiento de $ 42.926.700. El freno ya
+      ve esa forma (MG-01);
+    - el L002 salió LISTO con REVISAR: «NO SE HA PODIDO CONFIRMAR LA SUPUESTA
+      DUPLICIDAD POR FALTA DE SOPORTES A LA VISTA, POR LO QUE EL HECHO NO SE
+      AJUSTA A LA CAUSAL DE LA GLOSA».
+
+    En el L002, el L008 y el L089 el motor le pidió la fórmula a la IA, y la
+    segunda respuesta volvió negando: el motor se quedó con la primera, que no
+    la traía. En las tres corridas con la regla van 13 escritos sin la fórmula,
+    y los 13 están mal. Desde el 13-11 la oración se le dicta a la IA ya lista
+    (MG-01); falta ver en el PC cuántos quedan sin ella. Al L002 solo lo frena
+    la respuesta «NO LISTO» a esta pregunta. Recomendación de Claude: NO LISTO.
+  - 13-11-2026, quinta corrida, ya con la oración dictada (lo anotó Claude): de
+    15 casos, 14 trajeron la fórmula. El único sin ella fue el L005, y por una
+    falla del motor: la segunda respuesta sí la traía, y el motor la botó
+    porque no nombraba la entidad (ya arreglado, MG-15). Con la oración
+    dictada esta pregunta pesa menos: lo que queda es el escrito que trae la
+    fórmula y, al lado, dice que la entidad no probó (MG-01). La recomendación
+    de Claude sigue siendo NO LISTO.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*

@@ -43,6 +43,8 @@ from app.models.db import (
 from app.services import mantenimiento, papelera
 
 CUANDO = datetime(2026, 11, 5, 15, 30, tzinfo=timezone.utc)
+#: Desde la tarde del 12-11 (PN-35) ninguna glosa se borra sin decir por qué.
+CON_RAZON = {"motivo": "duplicada en el Excel"}
 
 
 def _base(con_llaves: bool):
@@ -220,7 +222,7 @@ class TestBorrarUnaGlosa:
         """El punto de partida: sin copia, esto se pierde."""
         g = _glosa_con_todo(db_session)
         assert _cuelga(db_session, g.id) == TODO
-        assert cliente.delete(f"/glosas/{g.id}").status_code == 200
+        assert cliente.delete(f"/glosas/{g.id}", params=CON_RAZON).status_code == 200
         assert _cuelga(db_session, g.id) == NADA
 
     def test_queda_anotado_con_la_factura_y_con_quien(self, db_session, cliente):
@@ -246,7 +248,7 @@ class TestBorrarUnaGlosa:
 
     def test_la_copia_lleva_lo_que_colgaba(self, db_session, cliente):
         g = _glosa_con_todo(db_session)
-        pid = cliente.delete(f"/glosas/{g.id}").json()["papelera_id"]
+        pid = cliente.delete(f"/glosas/{g.id}", params=CON_RAZON).json()["papelera_id"]
         reg = db_session.get(GlosaEliminadaRecord, pid)
         bloques = {b["tabla"]: b for b in json.loads(reg.colgaba_json)}
         assert {t: len(b["filas"]) for t, b in bloques.items()} == {
@@ -267,7 +269,7 @@ class TestBorrarUnaGlosa:
             raise RuntimeError("disco lleno")
 
         monkeypatch.setattr(papelera, "guardar_copia", _falla)
-        r = cliente.delete(f"/glosas/{gid}")
+        r = cliente.delete(f"/glosas/{gid}", params=CON_RAZON)
         assert r.status_code == 500
         assert r.json()["detail"] == papelera.MENSAJE_NO_SE_BORRO
         assert "disco lleno" not in r.text
@@ -324,7 +326,9 @@ class TestBorrarVariasDeUnGolpe:
             return de_verdad(db, glosa, **k)
 
         monkeypatch.setattr(papelera, "guardar_copia", _falla_la_segunda)
-        d = cliente.post("/glosas/bulk-mover-papelera", json={"glosa_ids": list(ids)}).json()
+        d = cliente.post(
+            "/glosas/bulk-mover-papelera", json={"glosa_ids": list(ids), "motivo": "Excel repetido"}
+        ).json()
         assert d["movidas_a_papelera"] == 1
         assert [f["id"] for f in d["fallidas"]] == [ids[1]]
         db_session.expire_all()
@@ -349,7 +353,7 @@ class TestRestaurar:
     def test_vuelve_con_todo_lo_suyo_y_con_su_numero(self, db_session, cliente):
         g = _glosa_con_todo(db_session)
         gid = g.id
-        pid = cliente.delete(f"/glosas/{gid}").json()["papelera_id"]
+        pid = cliente.delete(f"/glosas/{gid}", params=CON_RAZON).json()["papelera_id"]
         r = cliente.post(f"/papelera/{pid}/restaurar")
         assert r.status_code == 200, r.text
         d = r.json()
@@ -374,7 +378,7 @@ class TestRestaurar:
     def test_lo_que_vuelve_es_lo_mismo_que_habia(self, db_session, cliente):
         g = _glosa_con_todo(db_session)
         gid = g.id
-        pid = cliente.delete(f"/glosas/{gid}").json()["papelera_id"]
+        pid = cliente.delete(f"/glosas/{gid}", params=CON_RAZON).json()["papelera_id"]
         cliente.post(f"/papelera/{pid}/restaurar")
         db_session.expire_all()
         conceptos = (
@@ -406,7 +410,7 @@ class TestRestaurar:
     def test_queda_anotado_con_la_factura_y_lo_que_volvio(self, db_session, cliente):
         g = _glosa_con_todo(db_session)
         gid = g.id
-        pid = cliente.delete(f"/glosas/{gid}").json()["papelera_id"]
+        pid = cliente.delete(f"/glosas/{gid}", params=CON_RAZON).json()["papelera_id"]
         cliente.post(f"/papelera/{pid}/restaurar")
         (rastro,) = _rastro(db_session, "RESTAURAR_GLOSA")
         assert rastro.registro_id == gid
@@ -417,7 +421,7 @@ class TestRestaurar:
         """La base le da el número de la última glosa borrada a la siguiente que entra."""
         g = _glosa_con_todo(db_session)
         gid = g.id
-        pid = cliente.delete(f"/glosas/{gid}").json()["papelera_id"]
+        pid = cliente.delete(f"/glosas/{gid}", params=CON_RAZON).json()["papelera_id"]
         intrusa = GlosaRecord(id=gid, eps="OTRA", factura="HUS0000995555", estado="RADICADA")
         db_session.add(intrusa)
         db_session.commit()
@@ -449,7 +453,7 @@ class TestRestaurar:
     ):
         g = _glosa_con_todo(db_session)
         gid = g.id
-        pid = cliente.delete(f"/glosas/{gid}").json()["papelera_id"]
+        pid = cliente.delete(f"/glosas/{gid}", params=CON_RAZON).json()["papelera_id"]
 
         def _falla(*a, **k):
             raise RuntimeError("INSERT INTO conceptos_glosa … PACIENTE FICTICIO UNO")
@@ -466,7 +470,7 @@ class TestRestaurar:
 
     def test_restaurar_dos_veces_la_misma(self, db_session, cliente):
         g = _glosa_con_todo(db_session)
-        pid = cliente.delete(f"/glosas/{g.id}").json()["papelera_id"]
+        pid = cliente.delete(f"/glosas/{g.id}", params=CON_RAZON).json()["papelera_id"]
         assert cliente.post(f"/papelera/{pid}/restaurar").status_code == 200
         assert cliente.post(f"/papelera/{pid}/restaurar").status_code == 404
 
@@ -491,7 +495,7 @@ class TestSiLaBaseNoBorroEnCadena:
 class TestLaListaSigueLiviana:
     def test_lo_que_colgaba_solo_se_lee_al_restaurar(self, db_session, cliente):
         g = _glosa_con_todo(db_session)
-        cliente.delete(f"/glosas/{g.id}")
+        cliente.delete(f"/glosas/{g.id}", params=CON_RAZON)
         db_session.expire_all()
         reg = db_session.query(GlosaEliminadaRecord).first()
         assert "colgaba_json" in inspect(reg).unloaded

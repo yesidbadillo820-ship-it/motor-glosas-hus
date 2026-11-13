@@ -888,6 +888,73 @@ def _oracion_de(texto: str, ini: int, fin: int) -> str:
     return texto[desde:hasta]
 
 
+# ── La oración que el motor dicta, si la IA la pone entre chevrones (13-11-2026) ──
+#
+# MG-08: «entre comillas, solo lo que el motor le entrega a la IA». Desde el 13-11
+# el motor le entrega la oración de la fórmula de MG-01, lista para copiar
+# (`glosa_service.oracion_de_la_formula`), y le pide escribirla sin comillas. Si
+# la IA se las pone con chevrones, esto la tomaba por la cita inventada de una
+# norma, y el pedido del segundo intento decía «Quita esa cita. No repitas ese
+# texto, ni entre comillas ni sin ellas»: justo la oración que el escrito tiene
+# que llevar. No es la cita de una norma: es lo que dice el hospital, con las
+# palabras que el motor le dio.
+#
+# Vale solo la oración completa y sola dentro de los chevrones, y solo si su
+# oración no se la atribuye a nada: «EL ARTÍCULO 57 ESTABLECE QUE «EL HOSPITAL
+# VERIFICARÁ…»» y «…» (ART. 57 DE LA LEY 1438) se siguen revisando, porque
+# ninguna norma dice eso. Una prueba la compara con la que dicta el motor.
+_ES_LA_ORACION_QUE_DICTA_EL_MOTOR = re.compile(
+    r"^\s*EL\s+HOSPITAL\s+VERIFICAR[ÁA]\s+EL\s+REGISTRO\s+"
+    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO)\s+Y,\s+SI\s+SE\s+CONFIRMA\s+"
+    r"(?:EL\s+DOBLE\s+COBRO|LA\s+DIFERENCIA(?:\s+DE\s+CANTIDADES)?),\s+RECONOCE\s+"
+    r"(?:ESE\s+VALOR|EL\s+VALOR\s+QUE\s+CORRESPONDA\s+A\s+ESA\s+DIFERENCIA)\s*\.?\s*$",
+    re.IGNORECASE,
+)
+# Lo que hace de una frase entre comillas la cita de una fuente: que su oración
+# nombre una norma, el contrato o una cláusula, o traiga el verbo con que se cita.
+_SE_LA_ATRIBUYE_A_ALGO = re.compile(
+    r"\b(?:ARTS?\.|(?:ART[ÍI]CULOS?|LEY(?:ES)?|DECRETOS?|RESOLUCI[ÓO]N(?:ES)?|CIRCULAR(?:ES)?"
+    r"|ACUERDOS?|CL[ÁA]USULAS?|CONTRATOS?|MANUAL(?:ES)?|ANEXOS?|SENTENCIAS?|C[ÓO]DIGOS?"
+    r"|CONSTITUCI[ÓO]N|NORMA(?:S|TIVA|TIVAS|TIVIDAD)?|DISPOSICI[ÓO]N(?:ES)?|REGLAMENTOS?"
+    r"|ESTATUTOS?|JURISPRUDENCIA"
+    r"|ESTABLECEN?|DISPONEN?|SE[ÑN]ALAN?|CONSAGRAN?|REZAN?|INDICAN?|PRECEPT[ÚU]AN?|RECUERDAN?"
+    r"|PREV[ÉE]N?|CONTEMPLAN?|ORDENAN?|DETERMINAN?|ESTIPULAN?|PACTAN?|REAFIRMAN?|PRESCRIBEN?"
+    r"|TEXTUALMENTE|LITERALMENTE|LEE)\b)",
+    re.IGNORECASE,
+)
+
+
+def _es_la_oracion_dictada_sin_atribuir(texto: str, ini: int, fin: int, contenido: str) -> bool:
+    """¿Lo que va entre los chevrones [ini, fin) es la oración de la fórmula que
+    dicta el motor, y su oración no se la atribuye a ninguna fuente?"""
+    if not _ES_LA_ORACION_QUE_DICTA_EL_MOTOR.match(contenido):
+        return False
+    desde = 0
+    for m in _FIN_DE_ORACION.finditer(texto):
+        if m.end() > ini:
+            break
+        desde = m.end()
+    resto = texto[fin:]
+    if contenido.rstrip().endswith("."):
+        # La oración cerró adentro de las comillas: detrás solo cuenta la
+        # referencia pegada entre paréntesis, «…» (ART. 57 DE LA LEY 1438).
+        pegado = re.match(r"\s*\([^)]{0,200}\)", resto)
+        despues = pegado.group(0) if pegado else ""
+    else:
+        m = _FIN_DE_ORACION.search(resto)
+        despues = resto[: m.start()] if m else resto
+    return not _SE_LA_ATRIBUYE_A_ALGO.search(texto[desde:ini] + " " + despues)
+
+
+def _citas_entre_chevrones(texto: str) -> list[str]:
+    """Lo que va entre chevrones, menos la oración que el propio motor dicta."""
+    return [
+        m.group(1)
+        for m in PAT_CITA_LITERAL.finditer(texto)
+        if not _es_la_oracion_dictada_sin_atribuir(texto, m.start(), m.end(), m.group(1))
+    ]
+
+
 def _como_fecha(valor):
     """Una fecha (date) a partir de date, datetime o «aaaa-mm-dd»; None si no."""
     from datetime import date, datetime
@@ -3084,6 +3151,24 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
         r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA|CARGA\s+PROBATORIA",
         r"carga de la prueba|probatori|onus probandi",
     ),
+    # 12-11-2026 (batería «al límite», tres corridas; L001 y L003). La glosa dice
+    # «SEGÚN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 CORRESPONDE A LA IPS DEMOSTRAR QUE
+    # SON DOS ATENCIONES DISTINTAS», y el escrito lo repitió como propio: «DE
+    # CONFORMIDAD CON EL ARTÍCULO 57…, CORRESPONDE A LA IPS DEMOSTRAR…» (L003, las
+    # tres corridas; en la primera, «…A LA EPS DEMOSTRAR…») y «…ARTÍCULO 57, QUE
+    # IMPONE A LA EPS LA CARGA DE PROBAR…» (L001). Es la misma doctrina de arriba
+    # sin la palabra «prueba»: decir a quién le corresponde probar es repartir la
+    # carga. El artículo se da por bueno si su texto habla de probar, demostrar o
+    # acreditar. Fila aparte, para no cambiar lo que ya miraba la de arriba.
+    (
+        "la carga de la prueba",
+        r"CARGA\s+DE\s+(?:PROBAR|DEMOSTRAR|ACREDITAR)\b"
+        r"|\b(?:CORRESPONDE|INCUMBE|COMPETE)\s+A(?:L|\s+(?:LA|EL|LOS|LAS))?\s+"
+        r"[A-ZÁÉÍÓÚÑ.]+(?:\s+[A-ZÁÉÍÓÚÑ.]+){0,4}?\s+(?:PROBAR|DEMOSTRAR|ACREDITAR)\b"
+        r"|\bDEBER\s+DE(?:L|\s+(?:LA|EL|LOS|LAS))?\s+[A-ZÁÉÍÓÚÑ.]+(?:\s+[A-ZÁÉÍÓÚÑ.]+){0,4}?\s+"
+        r"DE\s+(?:PROBAR|DEMOSTRAR|ACREDITAR)\b",
+        r"carga de la prueba|probatori|onus probandi|\bprobar\b|\bdemostrar\b|\bacreditar\b",
+    ),
     (
         "la firmeza de la decisión (que no admite recurso)",
         r"NO\s+ADMITEN?\s+RECURSO|IRRECURRIBLE|INIMPUGNABLE|"
@@ -3314,6 +3399,68 @@ def _otros_articulos_citados(entre: str) -> list[str]:
     return otros + _RE_OTRO_ARTICULO.findall(entre or "")
 
 
+# ── La atribución sin verbo (12-11-2026) ──
+#
+# POR QUÉ. Batería «al límite», L003, en las tres corridas: la glosa trae «SEGÚN
+# EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 CORRESPONDE A LA IPS DEMOSTRAR QUE SON DOS
+# ATENCIONES DISTINTAS» y el escrito lo repitió como fundamento propio: «DE
+# CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE 2011, CORRESPONDE A LA IPS
+# DEMOSTRAR QUE SE TRATA DE ATENCIONES DISTINTAS». El hospital queda escribiendo
+# en su contra con una norma que no dice eso, y el revisor contestó «0
+# hallazgos»: las tres formas de arriba piden un verbo («…, QUE ESTABLECE…») y
+# aquí no hay ninguno.
+#
+# LA REGLA, la misma del 28-10 para la norma entera. Cuando el hospital se apoya
+# en el artículo («DE CONFORMIDAD CON…», «EN VIRTUD DE…», «SEGÚN…») y detrás de
+# la cita va una coma, lo atribuido es la cláusula que sigue. Se mira solo contra
+# las doctrinas con nombre, igual que con verbo.
+#
+# NO SE REVISA, para no acusar en falso:
+# - si entre la cita y la coma hay algo más («… DE 2011 Y EL ARTÍCULO 167 DEL
+#   CÓDIGO GENERAL DEL PROCESO, CORRESPONDE…»): no se sabe a cuál se le atribuye;
+# - si la cláusula nombra otra norma u otro artículo;
+# - si la cláusula empieza por el verbo o por «QUE» («…, QUE ESTABLECE…», «…, QUE
+#   DEFINE…»): es la atribución con verbo, que miran las tres formas de arriba con
+#   su lista de verbos. Esta regla no la amplía;
+# - si lo dice la entidad o es la glosa transcrita (`_lo_usa_como_fundamento`):
+#   «LA ENTIDAD SOSTIENE QUE, SEGÚN EL ARTÍCULO 57…, CORRESPONDE A LA IPS
+#   DEMOSTRAR…» es justo lo que el escrito debe poder repetir para rebatirlo.
+# Solo marca: no reescribe nada.
+_LA_CLAUSULA_DETRAS_DE_LA_COMA = re.compile(r"\s*,\s*(?P<contenido>[^.;]{10,400})")
+_EMPIEZA_POR_EL_VERBO = re.compile(
+    r"\s*(?:QUE\b|(?:" + _VERBOS_DE_ATRIBUCION + r")\b)", re.IGNORECASE
+)
+
+
+def _atribuciones_sin_verbo(texto: str) -> list[tuple[str, str, str, str, str, str]]:
+    """Las citas de artículo en que el hospital se apoya sin verbo, con la
+    cláusula que les sigue: (artículo, tipo, número, año, cláusula, "")."""
+    citas = [
+        (m.start(), m.end(), m.group(1), m.group(2), m.group(3), m.group(4))
+        for m in PAT_ARTICULO.finditer(texto)
+        if m.group(2)
+    ] + [
+        (m.start(), m.end(), m.group(4), m.group(1), m.group(2), m.group(3))
+        for m in PAT_ARTICULO_DESPUES.finditer(texto)
+    ]
+    salida = []
+    for ini, fin, art, tipo, numero, anio in citas:
+        if not _FUNDAMENTO_DELANTE.search(texto[max(0, ini - 80) : ini]):
+            continue
+        detras = _LA_CLAUSULA_DETRAS_DE_LA_COMA.match(texto, fin)
+        if not detras:
+            continue
+        contenido = detras.group("contenido")
+        if _EMPIEZA_POR_EL_VERBO.match(contenido):
+            continue
+        if _CITA_OTRA_NORMA.search(_lo_que_se_le_atribuye(contenido)):
+            continue
+        if not _lo_usa_como_fundamento(texto, ini, fin):
+            continue
+        salida.append((art, tipo, numero, anio, contenido, ""))
+    return salida
+
+
 def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int:
     """Revisa que lo que el dictamen le atribuye a un artículo sea suyo.
 
@@ -3334,6 +3481,8 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
     for m in PAT_ATRIBUCION_NORMA_ART_PEGADO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
         candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
+    # Sin verbo (12-11-2026): «DE CONFORMIDAD CON EL ARTÍCULO 57…, CORRESPONDE A…».
+    candidatas.extend(_atribuciones_sin_verbo(texto))
 
     for art, tipo, numero, anio, contenido, entre in candidatas:
         if len(anio) == 2:
@@ -4160,7 +4309,7 @@ def verificar_citas(
     # dobles/simples cuando van atribuidas a una norma o cláusula
     # (ESTABLECE/DISPONE/...). Ambas se contrastan contra el mismo
     # corpus (normas + cláusulas reales del contrato en BD).
-    citas_literales = PAT_CITA_LITERAL.findall(texto)
+    citas_literales = _citas_entre_chevrones(texto)
     citas_literales += PAT_CITA_ATRIBUIDA.findall(texto)
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales

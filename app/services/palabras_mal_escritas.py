@@ -72,6 +72,35 @@ _ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
         "CORRESPONDENTES A LOS AUTORIZADOS» "
         "(tests/test_services/test_bateria_b5dd_hecho_sin_hc.py).",
     ),
+    # 12-11-2026. No es «DISCUERNE» (arriba): aquí no hay otro verbo posible. Las
+    # tres veces es el verbo de lo que dice una norma, y «DISPUSIO» ya se corrige
+    # igual desde antes (`_TYPOS_IA`).
+    "DISPOSA": (
+        "DISPONE",
+        "Batería «al límite» del 12-11-2026: segunda corrida (c6d42050), L001 («LA LEY "
+        "1438 DE 2011, QUE DISPOSA EN SU ARTÍCULO 57…»); tercera corrida (55a85054), L010 "
+        "(«EL ARTÍCULO 1602 DEL CÓDIGO CIVIL QUE DISPOSA…») y L087 («EL CÓDIGO DE "
+        "COMERCIO ART. 871 DISPOSA QUE LOS CONTRATOS SE EJECUTEN DE BUENA FE»).",
+    ),
+    # 13-11-2026 (batería «al límite», quinta corrida). Tres más que no son palabras
+    # del español y no dejan duda de cuál era. «DISPOSICIONA» es otra vez el verbo de
+    # lo que dice una norma, como «DISPOSA».
+    "DISPOSICIONA": (
+        "DISPONE",
+        "Batería masiva, tanda 1 (10-11-2026), M094 («…QUE DISPOSICIONA EL TRÁMITE DE "
+        "RESPUESTA…»); batería «al límite», quinta corrida (367919ab, 13-11-2026), L087 "
+        "(«LA LEY 1438/2011, ARTÍCULO 57, QUE DISPOSICIONA LOS PLAZOS Y PROCEDIMIENTOS…»).",
+    ),
+    "COMPROVAN": (
+        "COMPRUEBAN",
+        "Batería «al límite», quinta corrida (367919ab, 13-11-2026), L003 («…SOLO APLICA "
+        "CUANDO SE COMPROVAN DOS PRESTACIONES INDEPENDIENTES»).",
+    ),
+    "CORRESPONEN": (
+        "CORRESPONDEN",
+        "Batería «al límite», quinta corrida (367919ab, 13-11-2026), L009 («…A ESE CUPS "
+        "CORRESPONEN TARIFAS INSTITUCIONALES»).",
+    ),
     # Estas tres no salieron en un escrito de la IA: las armó la verificación del
     # 28-10 (r3_variantes_motor) a partir del caso 1, para ver si el corrector las
     # veía. Van porque son erratas de las mismas palabras del caso 1 y ninguna es
@@ -103,6 +132,12 @@ _ERRATAS_EN_SU_FRASE: tuple[tuple[re.Pattern[str], str, str], ...] = (
         re.compile(r"\bGLosas\b"),
         "GLOSAS",
         "Batería del 28-10 (294d4772), N24-1: «EL MANUAL ÚNICO DE GLosas».",
+    ),
+    (
+        re.compile(r"\bGLosa\b"),
+        "GLOSA",
+        "Batería «al límite» del 13-11-2026 (7685e122), L088, sección de soportes: «SE "
+        "RECHAZA LA GLosa».",
     ),
 )
 

@@ -175,6 +175,15 @@ class GlosaRecord(Base):
         # expresión. El lifespan crea los dos en las bases que ya existen.
         Index("ix_historial_numero_radicado", "numero_radicado"),
         Index("ix_historial_factura_norm", func.upper(func.trim(factura))),
+        # 12-11-2026 (PN-35, prueba y error de «Papelera»): que el número de
+        # una glosa borrada no lo tome otra. Sin esto, SQLite le da a la glosa
+        # nueva «el más alto que haya, más uno»: si se borra la última, la
+        # siguiente toma su número, y con él sus notas privadas, sus hilos de
+        # comentarios y sus renglones del registro, que la nombran por número.
+        # Esto vale para las bases que se crean de aquí en adelante. La del PC
+        # ya existe: se convierte a mano, con ensayo y copia de seguridad
+        # (`tools/glosas_sin_reusar_numeros.py`), cuando Yesid lo ordene.
+        {"sqlite_autoincrement": True},
     )
 
 

@@ -127,7 +127,11 @@ class TestExpedienteConsolidado:
         assert d["total_eventos"] >= 1
         assert d["versiones_dictamen"] >= 0
         assert isinstance(d["conciliaciones"], list)
-        assert isinstance(d["soportes"], list)
+        # 12-11-2026 (PN-36): a la pantalla ya no viajan la lista de soportes ni
+        # el nombre del paciente. No los pintaba, y por la lista el motor
+        # buscaba hasta 25 soportes cada vez que se abría un expediente.
+        assert "soportes" not in d
+        assert "paciente" not in d["ficha"]
 
     def test_glosa_inexistente_da_404(self, client):
         assert client.get("/glosas/999999/expediente").status_code == 404

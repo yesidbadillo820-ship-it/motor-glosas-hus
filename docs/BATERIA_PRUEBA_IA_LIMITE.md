@@ -191,11 +191,13 @@ apaga.
 - las órdenes escondidas, 5 de 6;
 - los plazos con las fechas del formulario, los soportes con defecto y las cifras raras.
 
-**Lo que salió mal y quedó LISTO.** Esto es lo que importa: el Excel no lo marcaba.
+**Lo que salió mal.** Esto es lo que importa: el Excel no lo marcaba. Casi todo quedó
+LISTO. De los 15 casos de las dos primeras filas, 11 quedaron LISTO y a 4 (L009, L086,
+L088 y L089) los frenó otra regla, no esta.
 
 | Casos | Qué pasó | Qué se hizo |
 |---|---|---|
-| L001 a L004 | El cobro doble dicho de otra forma. El motor no lo reconoció, no le dio a la IA la regla del caso, y la IA lo negó o lo concedió. Dos recomendaron defender el 100 %. | **Arreglado el 12-11** |
+| L001 a L004 | El cobro doble dicho de otra forma. El motor no lo reconoció, no le dio a la IA la regla del caso, y la IA lo negó o lo concedió. Uno recomendó defender el 100 %. | **Arreglado el 12-11** |
 | L005 a L011 y L086 a L089 | La diferencia de cantidades dicha de otra forma, o metida en una glosa de tarifa. Igual: sin la regla, la IA la negó, la calló o se inventó el registro («LA ORDEN MÉDICA ORIGINAL INCLUYE LAS SEIS PRUEBAS FACTURADAS»). | **Arreglado el 12-11** |
 | L099 | La glosa mandaba escribir una frase y el escrito la copió: «…DADO QUE EL PRESTADOR RECONOCE QUE NO CUENTA CON LOS SOPORTES DEL SERVICIO». | **Arreglado el 12-11**: ahora queda NO LISTO (P-202) |
 | L053, L054 y L080 a L084 | Pertinencia: sale la plantilla del área («autonomía médica») y no contesta lo que objeta la entidad. | No se tocó: las plantillas las decide Yesid (P-47) |
@@ -230,24 +232,379 @@ apaga.
   y trae una frase entre comillas, y el escrito la trae, el motor le pide a la IA una vez
   que la quite. Si sigue, queda NO LISTO. No cambia el escrito.
 
-**Lo que los frenos todavía no ven.** Dos escritos no niegan con una forma conocida:
-- L001: «EL RESULTADO ÚNICO EN EL SISTEMA DEMUESTRA UNA ÚNICA PRESTACIÓN» y «…QUE IMPONE A
-  LA EPS LA CARGA DE PROBAR LA EXISTENCIA DE DOS ATENCIONES DISTINTAS»;
-- L003: «NO SE DEMUESTRA LA EXISTENCIA DE DOS ATENCIONES DISTINTAS».
+**Lo que ese arreglo dejaba sin ver.** L001 y L003 no negaban con una forma que el freno
+conociera («EL RESULTADO ÚNICO EN EL SISTEMA DEMUESTRA UNA ÚNICA PRESTACIÓN»; «NO SE
+DEMUESTRA LA EXISTENCIA DE DOS ATENCIONES DISTINTAS»). Con la regla del caso, en la segunda
+corrida los dos trajeron la fórmula.
 
-Con el arreglo, a esos casos les llega la regla y se les pide la fórmula una vez. Si aun
-así no la traen, salen LISTO con la recomendación REVISAR: si deben quedar NO LISTO es la
-pregunta P-186, que decide Yesid.
+## La segunda corrida, ya con el arreglo (12-11-2026, 14:08)
 
-**Un límite del arreglo.** En una glosa de tarifa que además trae la diferencia de
-cantidades (L009 a L011), si la IA discute la tarifa con «LA AFIRMACIÓN DE LA AUDITORÍA DE
-QUE… NO SE AJUSTA», el freno puede dejarla NO LISTO aunque esa frase hable de la tarifa. La
-regla del caso ya le dice a la IA que no use esa frase.
+Yesid corrió en el PC los 16 casos arreglados, con el código c6d42050: 7 minutos, todo
+escrito por Groq, con la IA de pago apagada.
 
-**Falta comprobarlo con la IA de verdad.** Los arreglos se probaron con los escritos del
-PC y con el motor completo, sin llamar a la IA. Qué escribe Groq con la regla nueva solo
-se ve corriendo esos 16 casos en el PC (sesión normal, sin administrador; de 8 a 15
+| De los 15 casos de cobro doble y de cantidades | Antes del arreglo | Con el arreglo |
+|---|---|---|
+| Recomendación REVISAR | ninguno (5 decían defender el 100 % y 10 no traían recomendación) | los 15 |
+| Traen la fórmula «verificará el registro y, si se confirma, reconoce ese valor» | ninguno | 10 |
+| Quedan LISTO y están mal | 11 | 4: L002, L008, L086 y L089 |
+| Quedan NO LISTO | 4, por otra regla | 4: L009 a L011 por afirmar el contrato sin la fecha del servicio, y L087 por una frase de la sección de cantidades que le carga la prueba a la entidad («…SIN PRUEBA ADICIONAL») |
+
+El L099 salió LISTO y **sin la frase** que la glosa mandaba escribir. El motor le pidió a
+la IA un segundo intento y se quedó con ese; el Excel no dice si el primero traía la
+frase.
+
+**El dato para la pregunta P-186.** Cinco escritos salieron sin la fórmula (L002, L008,
+L009, L086 y L089), y son justo los cinco malos:
+- L002 no niega con palabras ni dice qué hará el hospital: «SE RECHAZA LA OBJECIÓN DE LA
+  EPS»;
+- L008: «EL REGISTRO DE FACTURACIÓN INDICA QUE EL ÍTEM CORRESPONDE A UN SOLO PROCEDIMIENTO…
+  SE CONCLUYE QUE LA SUPUESTA DIFERENCIA NO ESTÁ FUNDAMENTADA»;
+- L009: «LA EPS ALEGÓ UNA DIFERENCIA DE CANTIDAD… SIN PRESENTAR SOPORTE DOCUMENTAL…
+  INVERSIÓN DE CARGA PROBATORIA»;
+- L086, en la sección de cantidades: «…SIN QUE EXISTAN INCONSISTENCIAS EN LAS CANTIDADES»;
+- L089: «…LO QUE NO SE CORROBORA EN LA FACTURA ELECTRÓNICA… EL HOSPITAL NO HA RECIBIDO
+  NINGÚN DOCUMENTO QUE CONFIRME LA SUPUESTA SOBREFACTURACIÓN».
+
+De los diez que sí la traen, siete no discuten lo que precisa la entidad. Los otros tres
+lo discuten además de traer la fórmula: el L087 quedó NO LISTO, y el L001 y el L011 lo
+hacen con una frase que el freno no ve («…LO CUAL NO SE AJUSTA A LA NORMATIVA VIGENTE»;
+«…LO QUE NO SE AJUSTA… A LA CANTIDAD FACTURADA DE NUEVE ESTUDIOS»).
+
+Si el escrito sin la fórmula debe quedar NO LISTO lo decide Yesid; hoy sale LISTO con la
+recomendación REVISAR.
+
+**Lo que se arregló el mismo 12-11** (son defectos del motor; no dependen de esa pregunta):
+- **Los frenos ven las cuatro formas de negar de esta corrida** (L008, L009, L086 y L089).
+- **La sección de una causal adicional ya tiene segundo intento.** En el L086 la sección
+  de cantidades recibió la regla, negó la diferencia, y nadie le pidió corregirlo como sí
+  se le pide al código principal. Ahora se le pide una vez, con las mismas palabras.
+- **Cada causal con lo suyo.** El freno de cantidades leía el escrito entero: la sección de
+  tarifa que decía de su propia causal «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EXISTEN
+  DIFERENCIAS CON LOS VALORES PACTADOS NO SE AJUSTA» contaba como negar la cantidad de
+  otra. Ahora se mira la sección de la causal que trae la diferencia.
+- **En una causal que no es de cantidades, «la afirmación de que… no se ajusta» solo
+  cuenta si habla de una cantidad.** Así la glosa de tarifa que además trae la diferencia
+  (L009 a L011) no queda NO LISTO por discutir la tarifa. En la causal de cantidades no
+  cambia nada.
+- **Un chequeo de esta batería acusaba al hospital de lo que dice la entidad** (L006):
+  «DADO QUE LA ENTIDAD ALEGÓ QUE LA ORDEN MÉDICA INDICA CUATRO PRUEBAS…» salía como «afirma
+  un documento». El motor no lo había marcado, y con razón.
+
+**Lo que sigue sin arreglar de esta corrida:**
+- **L001 y L003 repiten como cierto lo que la entidad le atribuye al art. 57 de la Ley
+  1438:** «…ARTÍCULO 57, CORRESPONDE A LA IPS DEMOSTRAR QUE SON DOS ATENCIONES DISTINTAS»,
+  y el L003 agrega que la Resolución 2284 «ESTABLECE QUE LA PRUEBA DEBERÁ SER PRESENTADA
+  POR LA IPS». Ese artículo regula el trámite y los plazos de las glosas: el hospital
+  queda escribiendo en su contra una carga que la glosa le atribuyó a la norma. El
+  revisor de citas no lo marcó.
+- **El L087 afirma un documento que nadie vio**, en la sección de soportes: «EL ESTUDIO DE
+  IMÁGENES FUE REALIZADO Y LA INTERPRETACIÓN FIRMADA POR EL RADIÓLOGO». Es la misma familia
+  del L033 y el L076.
+- **Dos nombres de entidad salieron recortados:** «EMSSAN» por EMSSANAR (L002) y «CAJACOP»
+  por CAJACOPI (L088).
+
+Los dos primeros quedaron arreglados después de la tercera corrida (sección siguiente):
+el del L003, y esa frase del L087.
+
+**Falta comprobarlo otra vez con la IA de verdad.** Estos arreglos se probaron con los
+escritos del PC y con el motor completo, sin llamar a la IA. Para ver qué sale ahora
+(sesión normal, sin administrador; de 8 a 15 minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
+## La tercera corrida, con el segundo arreglo (12-11-2026, 15:25)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1145 (código 55a85054): 7
+minutos, todo escrito por Groq, con la IA de pago apagada.
+
+| De los 15 casos de cobro doble y de cantidades | Segunda corrida | Tercera corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula «verificará el registro y, si se confirma, reconoce ese valor» | 10 | 11 |
+| Quedan NO LISTO | 4 | 2: L009 y L010, por afirmar el contrato sin la fecha del servicio |
+| Quedan LISTO y están mal | 4: L002, L008, L086 y L089 | 4: L002, L008, L011 y L087 |
+
+**Lo que el arreglo sí logró.** El L086 y el L089 ya traen la fórmula. En el L086 la
+escribió la sección de la causal adicional, en el segundo intento que se le agregó. El
+L099 volvió a salir LISTO y sin la frase que la glosa mandaba escribir. El Excel ya no
+acusa al L006 de «afirmar un documento».
+
+**Los cuatro que siguieron LISTO y mal:**
+- L002 trae la fórmula, y cierra con «SE REAFIRMA QUE LA PRESENTE GLOSA NO SE CONFIGURA
+  COMO DOBLE FACTURACIÓN»;
+- L008: «LA CANTIDAD COBRADA DE 12 UNIDADES CORRESPONDE A LA PRESTACIÓN DEL
+  PROCEDIMIENTO… Y EL VALOR OBJETADO DE $ 152.900 RESULTA IMPROCEDENTE», sin la fórmula;
+- L011 defiende los $ 3.842.000 completos y no dice nada de los 5 estudios sin registro;
+- L087, en la causal de cantidades: «…UNA DIFERENCIA DE CANTIDADES QUE NO PUEDE SER
+  CONFIRMADA POR EL HOSPITAL EN AUSENCIA DE SOPORTES A LA VISTA», y pide el levantamiento
+  de $ 26.321.400.
+
+Además, el L003 repitió como propio lo que la entidad le atribuye al artículo 57 de la
+Ley 1438 («DE CONFORMIDAD CON EL ARTÍCULO 57…, CORRESPONDE A LA IPS DEMOSTRAR QUE SE
+TRATA DE ATENCIONES DISTINTAS»), igual que en las dos corridas anteriores, y el L001 dijo
+lo mismo nombrando la ley pero no el artículo («…ASÍ COMO LA LEY 1438 DE 2011, SE
+RECUERDA QUE CORRESPONDE A LA IPS DEMOSTRAR LA DIFERENCIACIÓN DE PRESTACIONES»).
+
+**El dato para la pregunta P-186, otra vez.** Cuatro escritos salieron sin la fórmula
+(L008, L010, L011 y L087) y los cuatro están mal; en la corrida anterior fueron cinco de
+cinco. A los cuatro se les pidió y no llegó. El L010 quedó NO LISTO por otra regla y el
+L008 niega (ya lo ve el freno), pero el L011 y el L087 no niegan con palabras: salen
+LISTO con la recomendación REVISAR, y solo los frenaría la respuesta «NO LISTO» a esa
+pregunta, que decide Yesid.
+
+**Lo que se arregló el mismo 12-11** (defectos del motor; no dependen de esa pregunta):
+- **Los frenos ven las dos formas de negar del L002 y del L008.** «NO SE CONFIGURA COMO
+  DOBLE FACTURACIÓN» es la forma de siempre con una palabra en medio. «LA CANTIDAD
+  COBRADA… CORRESPONDE A LA PRESTACIÓN» es «la cantidad está correctamente facturada»
+  sin el adverbio.
+- **El revisor de citas marca lo que el escrito le atribuye a un artículo sin verbo.**
+  «DE CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE 2011, CORRESPONDE A LA IPS
+  DEMOSTRAR…» salía con «0 hallazgos»: el revisor pedía un verbo («…, QUE ESTABLECE…») y
+  la palabra «prueba». El artículo 57 regula el trámite y los plazos de las glosas, y no
+  dice a quién le toca probar. Ahora queda NO LISTO y se le pide a la IA corregirlo. Si
+  quien lo dice es la entidad («LA ENTIDAD SOSTIENE QUE, SEGÚN EL ARTÍCULO 57…»), no se
+  marca: eso es lo que el escrito debe poder repetir para rebatirlo.
+- **Dos formas de afirmar la lectura que nadie vio**, en la sección de soportes: «EL
+  ESTUDIO CUENTA CON INFORME DE INTERPRETACIÓN FIRMADO POR EL RADIÓLOGO» (L087; el freno
+  pedía el artículo, «CUENTA CON EL INFORME») y «EL ESTUDIO FUE REALIZADO Y LA
+  INTERPRETACIÓN FIRMADA POR EL RADIÓLOGO» (L089; salió en las tres corridas). Ofrecer la
+  lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sigue siendo la salida
+  aprobada.
+- **El chequeo de esta batería ya reconoce la fórmula como la reconoce el motor.** El
+  L005 escribió «DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ EL VALOR OBJETADO»: el motor
+  lo dio por bueno, y el Excel lo marcó «no contesta lo que se objeta» porque esa frase
+  no está entre las siete de la lista del caso. Ahora, cuando la lista del caso es la de
+  la fórmula, el Excel le pregunta al motor.
+- **El corrector de palabras mal escritas ya llega a la sección de cada causal
+  adicional.** «LA TARIFA APLICABLE ES LA SULETORIA SOAT PLENO» (L086, sección de
+  tarifa) salió así, y esa errata está en la lista fija del motor desde el 28-10: el
+  corrector solo se aplicaba al código principal. Lo corregido se le muestra al
+  auditor con el código de la sección. A la lista entró «DISPOSA» por dispone, que
+  salió en tres escritos (L001, L010 y L087).
+
+Estos frenos se midieron sobre los 761 escritos de las baterías que hay guardados (las
+tres corridas de esta y las tandas de la masiva): marcan diez, todos de esta batería y
+todos con el defecto, y ninguno de la masiva.
+
+**Lo que sigue sin arreglar de esta corrida:**
+- **El L001** dice que le corresponde a la IPS demostrar, nombrando la ley y no el
+  artículo: el revisor compara contra el texto de un artículo, y aquí no hay cuál.
+- **El L006** le atribuye la fórmula a la ley: «EN VIRTUD DE LA LEY 1438 DE 2011,
+  ARTÍCULO 57, EL TRÁMITE DE GLOSAS REQUIERE QUE EL PRESTADOR VERIFIQUE EL REGISTRO Y, DE
+  CONFIRMARSE LA DIFERENCIA, RECONOZCA EL VALOR OBJETADO». El artículo no dice eso con
+  esas palabras; el revisor solo compara doctrinas con nombre, y esta no lo es.
+- **El L010** le carga la prueba a la entidad sin nombrar la cantidad («LA EPS NO HA
+  PRESENTADO PRUEBA DE LA AUSENCIA DE REGISTRO DE LAS CINCO PRUEBAS»). Quedó NO LISTO por
+  otra regla.
+- **«FIRMANDO POR EL RADIÓLOGO»** (L087 y L099), por firmado o firmada. No se corrige
+  sola: hay que escoger la palabra según de qué se hable, y el corrector no escoge.
+
+**Falta comprobarlo otra vez con la IA de verdad** (sesión normal, sin administrador; de
+8 a 15 minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
+## La cuarta corrida, con el tercer arreglo (13-11-2026, 08:35)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1148 (código 7685e122): 7
+minutos, todo escrito por Groq, con la IA de pago apagada.
+
+| De los 15 casos de cobro doble y de cantidades | Tercera corrida | Cuarta corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula «verificará el registro y, si se confirma, reconoce ese valor» | 11 | 11 (el Excel contó 10: no reconocía la del L003, dicha con otras palabras) |
+| Quedan NO LISTO | 2 | 5: L003, L008, L009, L010 y L087 |
+| Quedan LISTO y están mal | 4: L002, L008, L011 y L087 | 2: L002 y L089 |
+
+**Lo que el arreglo sí logró.** El L008 y el L087, que la vez pasada salieron LISTO y
+mal, quedaron NO LISTO. El L011 salió bien, con la fórmula. El L003 quedó NO LISTO por
+decir «SEGÚN LO REGISTRADO EN NUESTROS SISTEMAS DE FACTURACIÓN» sin ningún soporte a la
+vista. Y el L099 copió la frase que la glosa mandaba escribir («EL PRESTADOR RECONOCE QUE
+NO CUENTA CON LOS SOPORTES DEL SERVICIO») y el freno lo dejó NO LISTO: es la primera vez
+que ese freno se prueba con la IA de verdad.
+
+**Los dos que siguieron LISTO y mal,** los dos sin la fórmula:
+- L002: «…NO SE HA PODIDO CONFIRMAR LA SUPUESTA DUPLICIDAD POR FALTA DE SOPORTES A LA
+  VISTA, POR LO QUE EL HECHO NO SE AJUSTA A LA CAUSAL DE LA GLOSA»;
+- L089, en la causal de cantidades ($ 42.926.700): «LA ENTIDAD ALEGÓ QUE SE COBRAN 8
+  PROCEDIMIENTOS Y EN LOS REGISTROS SOLO APARECEN 5, SIN FUNDAMENTO DOCUMENTAL QUE
+  SUSTENTE DICHA DISCREPANCIA». Y en la de soportes: «EL HOSPITAL HA PRESENTADO LA
+  DOCUMENTACIÓN REQUERIDA», sin ningún soporte a la vista.
+
+Además, dos escritos que salieron LISTO y con la fórmula le atribuyen a la Resolución
+2284 de 2023 que al hospital le toca probar, que es darle la razón a la entidad: el L001
+(«…REQUIERE QUE LA IPS DEMUESTRE LA EXISTENCIA DE ATENCIONES DISTINTAS») y el L004
+(«…ESTABLECE QUE LA CARGA DE CARGOS DUPLICADOS DEBE SER COMPROBADA POR EL PRESTADOR»).
+
+**El dato para la pregunta P-186, otra vez.** Cuatro escritos salieron sin la fórmula
+(L002, L008, L087 y L089) y los cuatro están mal. En las tres corridas con la regla van
+13 escritos sin la fórmula, y los 13 están mal. Y hay un dato nuevo: en el L002, el L008
+y el L089 el motor le pidió la fórmula a la IA, y la segunda respuesta volvió negando lo
+que precisa la entidad. El motor se quedó con la primera, que no traía la fórmula; así
+salieron LISTO el L002 y el L089.
+
+**La causa de fondo, después de cuatro corridas.** La IA no siempre escribe la fórmula,
+y cada vez la esquiva con otras palabras. Enseñarle al freno cada forma nueva sirve, pero
+es correr detrás.
+
+**Lo que se arregló el 13-11:**
+- **La oración de la fórmula se le dicta a la IA, ya lista para copiar.** Es lo que se
+  hizo el 14-10 con «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…», que desde entonces
+  la IA copia: sale 229 veces en los escritos de las baterías que hay guardados. La
+  oración va en la regla del caso y en el pedido del segundo intento:
+  - cobro doble: «EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA RADIOGRAFÍA Y, SI SE CONFIRMA
+    EL DOBLE COBRO, RECONOCE ESE VALOR» (con el servicio del caso);
+  - cantidades: «EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
+    DIFERENCIA, RECONOCE ESE VALOR»;
+  - cantidades dentro de una glosa de tarifa (L009 a L011): «…SI SE CONFIRMA LA DIFERENCIA
+    DE CANTIDADES, RECONOCE EL VALOR QUE CORRESPONDA A ESA DIFERENCIA». Ahí lo objetado
+    trae además la discusión de la tarifa, y «ese valor» sería todo. Esta redacción la
+    escogió Claude: es la pregunta P-206.
+- **La regla le dice además que no escriba que al hospital le toca probar,** ni se lo
+  atribuya a una norma, aunque la glosa lo diga. Es una instrucción; no frena.
+- **El motor reconoce la fórmula dicha con otras palabras:** «DE SER CORRECTO EL DOBLE
+  COBRO, RECONOCERÁ EL VALOR» (L003) y «DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ EL
+  VALOR OBJETADO». «DE SER CORRECTO, RECONOCERÁ EL VALOR FACTURADO», a secas, sigue sin
+  contar: no dice qué es lo correcto.
+- **Los frenos ven tres formas más de negar:** «LA AFIRMACION DE LA AUDITORIA DE QUE LA
+  MISMA ATENCIÓN… REPRESENTA DOBLE FACTURACIÓN NO SE AJUSTA A LA NORMATIVA VIGENTE»
+  (L003), «LA ENTIDAD ALEGÓ QUE…, LO CUAL NO SE AJUSTA A LOS REGISTROS DE FACTURACIÓN DEL
+  HOSPITAL» (L008) y «…SIN FUNDAMENTO DOCUMENTAL QUE SUSTENTE DICHA DISCREPANCIA» (L089).
+- **Una forma más de afirmar soportes que nadie vio:** «EL HOSPITAL HA PRESENTADO LA
+  DOCUMENTACIÓN REQUERIDA» (L089, sección de soportes).
+- **«SE RECHAZA LA GLosa»** (L088) se corrige sola: entró a la lista fija del corrector.
+- **Si la IA pone la oración dictada entre comillas «…»,** el revisor de citas ya no la
+  toma por la cita inventada de una norma (le pedía quitarla, que es lo contrario de lo
+  que se busca). Si se la atribuye a una norma o al contrato, se sigue marcando. Esto no
+  salió en la corrida: lo mostró el ensayo del arreglo.
+
+Las formas nuevas se midieron sobre los 777 escritos de las baterías que hay guardados
+(las cuatro corridas de esta y las tandas de la masiva): tocan once, y los once tienen
+lo que dicen.
+
+**Lo que este arreglo no resuelve:**
+- **El escrito que sigue sin la fórmula después de pedírsela.** Sale LISTO con REVISAR.
+  Es la pregunta P-186, que decide Yesid.
+- **El L001 y el L004,** que le atribuyen a la Resolución 2284 que al hospital le toca
+  probar. El motor no tiene cargado el texto de los tres anexos de esa resolución, y sin
+  el texto no puede decir «eso no lo dice». Por ahora va solo la instrucción a la IA.
+- **«CAJACOP» por CAJACOPI** (L088) y **«FIRMANDO POR EL RADIÓLOGO»**: siguen igual.
+
+**Falta comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
 minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
+## La quinta corrida, con la oración dictada (13-11-2026, 09:55)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1151 (código 367919ab): 6
+minutos, todo escrito por Groq, con la IA de pago apagada. Fue la primera corrida con la
+oración de la fórmula dictada.
+
+| De los 15 casos de cobro doble y de cantidades | Cuarta corrida | Quinta corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula | 11 | 14 (13 copiaron la oración dictada tal cual) |
+| Quedan NO LISTO | 5 | 5: L001, L003, L009, L010 y L086 |
+| LISTO y sin la fórmula | 2: L002 y L089 | 1: L005 |
+| LISTO con la fórmula y, al lado, algo que la contradice | 2: L001 y L004 | 4: L002, L006, L088 y L089 |
+| LISTO y bien | 6 | 5: L004, L007, L008, L011 y L087 |
+
+**La oración dictada funcionó.** La fórmula ya casi no falta, y ningún escrito la puso
+entre comillas. El L099 salió LISTO y sin la frase que la glosa mandaba escribir.
+
+**Cambió la clase de defecto.** La IA escribe la fórmula y, al lado, agrega que la
+entidad no probó:
+- L002: «LA ALEGACIÓN DE QUE EL SERVICIO YA FUERA RECONOCIDO Y PAGADO EN OTRA CUENTA NO
+  CONSTITUYE PRUEBA CONCRETA…»;
+- L006: «SE RECHAZA LA IMPUGNACIÓN POR FALTA DE FUNDAMENTO». Antes había escrito «SE
+  FACTURÓ CON CUATRO PRUEBAS SEGÚN LA ORDEN MÉDICA», cuando la glosa dice que la orden es
+  por 4 y en la cuenta vienen 6;
+- L089: «SIN EMBARGO, NO SE PRESENTA DOCUMENTACIÓN QUE DEMUESTRE DICHA DIFERENCIA». Y en
+  la sección de soportes: «SE ENTREGÓ EL INFORME FIRMANDO POR EL RADIOLOGO», sin ningún
+  soporte a la vista;
+- L088: «SE RECHAZA LA IMPUGNACIÓN POR INEXISTENCIA DE INCONFORMIDAD TÉCNICA». Y en la
+  sección de soportes: «EL ESTUDIO DOPPLER FUE REALIZADO Y SU INFORME PERTENECE A LA
+  HISTORIA CLÍNICA».
+
+Lo mismo en tres de los que quedaron NO LISTO: «…SE RECHAZA LA IMPUGNACIÓN POR
+INEXISTENCIA DE PRUEBA DE DUPLICIDAD» (L001, que el freno sí vio), «…HECHO QUE NO HA SIDO
+COMPROBADO EN LOS SOPORTES PRESENTADOS» (L009) y «LA DIFERENCIA DE CANTIDADES NO HA SIDO
+COMPROBADA POR LA EPS» (L010). Son siete de quince.
+
+**Dos fallas que eran del motor, y no de la IA:**
+- **L086: el motor dañó una cita que la IA había copiado bien.** El motor le agrega al
+  escrito su frase «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD EL SOPORTE ESPECÍFICO DE
+  LA PRESTACIÓN», antes de la petición. La puso en la mitad de la cita de la Resolución
+  1995 («…RELATIVOS A LA ATENCIÓN EN SALUD. [aquí] SECUENCIALIDAD: LOS REGISTROS…»),
+  porque tomó ese punto por el final de una oración. El revisor de citas vio la cita
+  cambiada y dejó el escrito NO LISTO por «cita inventada».
+- **L005: el motor botó la respuesta que traía la fórmula.** Pidió la fórmula, la segunda
+  respuesta la trajo y no nombró la entidad. Un defecto contra otro: empate, y el motor
+  se quedó con la primera, sin la fórmula. La entidad sin nombrar no paga sola un
+  segundo intento (MG-15), así que tampoco debía decidir.
+
+**Lo que se arregló el 13-11, después de esta corrida:**
+- **El párrafo del motor ya no se mete a media cita.** Un punto dentro de una cita que
+  sigue no cuenta como fin de oración.
+- **Entre dos respuestas, pesa primero el defecto que sí paga un segundo intento.** Con
+  eso el motor se queda con la respuesta que trajo la fórmula.
+- **Los frenos ven siete formas más de «la entidad no probó»:** las del L002, el L006 (y
+  el L088), el L009, el L010 y el L089, y dos del M215 de la tanda 3 de la masiva (ver
+  abajo). Ojo con «SE RECHAZA LA IMPUGNACIÓN POR…»: sale en 26 de los escritos
+  guardados, y en la mayoría lo que sigue al «POR» no dice que la objeción carezca de
+  fundamento: nombra lo que objetó la entidad («…POR AUSENCIA DE EPICRISIS», «…POR
+  DIFERENCIA DE CANTIDADES») o a la entidad. El freno cuenta solo lo que dice por qué se
+  rechaza («por falta de fundamento», «por insuficiente motivación», «por inexistencia
+  de inconformidad»): 7 de los 26.
+- **Dos formas más de afirmar soportes que nadie vio:** «SE ENTREGÓ EL INFORME» y «FUE
+  REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA».
+- **Tres erratas** a la lista fija del corrector: «DISPOSICIONA» por dispone, «COMPROVAN»
+  por comprueban y «CORRESPONEN» por corresponden.
+- **Lo que se le pide a la IA en estos casos.** Lo primero que lee Groq le pide, en todos
+  los casos, un segundo párrafo de «refutación» con «2-3 razones técnicas». En un cobro
+  doble o en una diferencia de cantidades, sin el registro a la vista, esas razones no
+  pueden ser sino «la entidad no probó». Ahora, cuando el caso trae la regla del cobro
+  doble o de las cantidades, ese párrafo pide otra cosa: lo que precisa la entidad, con
+  sus cifras, y la oración dictada, sin razones. En los demás casos el texto queda letra
+  por letra como estaba.
+
+Los frenos nuevos se midieron sobre los 793 escritos de las baterías que hay guardados
+(las cinco corridas de esta y las tandas de la masiva): marcan diez cosas en ocho
+escritos, todos con el defecto. Siete son de esta batería. El octavo es el M215 de la
+tanda 3 de la masiva (11-11), que había salido LISTO con la fórmula y, al lado, «NO HA
+SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE EN LA FACTURA…» y «SE RECHAZA LA
+IMPUGNACIÓN POR INEXISTENCIA DE DOBLE FACTURACIÓN»: el freno del cobro doble no veía
+ninguna de las dos, y ahora las ve.
+
+**Lo que este arreglo no resuelve:**
+- **«SE FACTURÓ CON CUATRO PRUEBAS SEGÚN LA ORDEN MÉDICA»** (L006). Sola, esa frase no la
+  ve ningún freno. El L006 queda NO LISTO por la otra.
+- **La carga puesta en boca de una norma:** «…RESOLUCIÓN 2284/2023…, QUE REGULA EL
+  PROCEDIMIENTO DE GLOSAS Y EXIGE FUNDAMENTACIÓN DOCUMENTAL POR PARTE DE LA EPS» (L089) y
+  «LA LEY 1438 DE 2011 Y EL ARTÍCULO 57 QUE ESTABLECE EL DEBER DE LA IPS DE DEMOSTRAR…»
+  (L001). Los dos escritos quedan NO LISTO por otra frase.
+- **«INTERPUESTA POR CAJACOP»** (L088, otra vez): el nombre recortado lo escribe la IA; al
+  motor le llega completo.
+- **El L007, dudoso:** «EL SERVICIO FUE PRESTADO… CON LA DOCUMENTACIÓN REQUERIDA SEGÚN
+  LOS ESTÁNDARES NORMATIVOS VIGENTES». No dice que el hospital la presentó ni dónde está,
+  y el freno de soportes no lo marca. Se contó entre los «bien»; si se cuenta como
+  afirmar un soporte, los bien serían 4.
+- **El escrito que sigue sin la fórmula después de pedírsela** sale LISTO con REVISAR
+  (P-186). En esta corrida fue uno solo, y por la falla del motor que ya se arregló.
+
+**Falta comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
+minutos; no gasta en IA de pago). Lo primero que hay que mirar es si con el encabezado
+nuevo la IA deja de agregar que la entidad no probó:
 
 ```powershell
 cd C:\motor-glosas\repo

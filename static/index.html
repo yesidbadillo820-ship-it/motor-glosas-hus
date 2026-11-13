@@ -1427,6 +1427,43 @@ body.dark #p-conciliacion .form-card{background:var(--bg-card)}
 .audit-pager{margin-top:1rem;display:flex;justify-content:center;align-items:center;gap:.5rem}
 .audit-pager:empty{display:none}
 
+/* ─── PAPELERA, y la pregunta de «¿eliminar esta glosa?» ───────
+   12-11-2026 (PN-35): la lista dice por qué se borró y deja buscar. La
+   pregunta de borrar es una sola para «Historial» y «Mis glosas»: dice cuál
+   glosa es, avisa lo que hay que saber y pide la razón. */
+.pap-barra{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:0 0 .8rem}
+.pap-buscar{flex:0 1 27rem;min-width:14rem;padding:.48rem .7rem;font-size:.82rem;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);color:var(--text)}
+.pap-resumen{flex:1 1 12rem;font-size:.8rem;color:var(--text2)}
+.pap-actualizar{margin-left:auto}
+.pap-tabla{table-layout:fixed;width:100%}
+.pap-tabla th:nth-child(1){width:17%}
+.pap-tabla th:nth-child(2){width:17%}
+.pap-tabla th:nth-child(3){width:10%}
+.pap-tabla th:nth-child(4){width:16%}
+.pap-tabla th:nth-child(6){width:9%}
+.pap-tabla th:nth-child(7){width:15%}
+.pap-tabla td{vertical-align:top;overflow-wrap:anywhere}
+.pap-tabla small{display:block;font-size:.7rem;color:var(--text3);margin-top:.15rem}
+.pap-tabla .chip{margin-top:.2rem;white-space:nowrap}
+.pap-acciones{display:flex;gap:.35rem;justify-content:center;flex-wrap:wrap}
+.pap-para-siempre{color:#b91c1c}
+.pap-aviso td{text-align:center;padding:2rem 1rem;color:var(--text2);font-size:.85rem}
+.pap-aviso.es-error td{color:#b91c1c}
+.elim-fondo{position:fixed;inset:0;background:rgba(11,18,32,.72);z-index:9999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.elim-caja{width:520px;max-width:94vw;max-height:92vh;overflow:auto;padding:1.5rem 1.7rem}
+.elim-caja h3{margin:0 0 .3rem;font-size:1.05rem;color:var(--text)}
+.elim-cual{margin:0 0 .9rem;font-size:.86rem;color:var(--text2)}
+.elim-cual b{color:var(--text)}
+.elim-avisos{margin:0 0 .9rem;padding:.7rem .9rem .7rem 2rem;border:1px solid var(--sds-amber,#d97706);border-radius:8px;background:var(--sds-amber-bg,#fffbeb);color:var(--text);font-size:.82rem}
+.elim-avisos li+li{margin-top:.25rem}
+.elim-nota{margin:0 0 .9rem;font-size:.8rem;color:var(--text2)}
+.elim-caja label{display:block;font-size:.72rem;font-weight:700;color:var(--text3);margin-bottom:.25rem}
+.elim-caja textarea{width:100%;padding:.55rem .7rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;font-family:inherit;background:var(--bg-card);color:var(--text);resize:vertical}
+.elim-error{min-height:1.1rem;margin:.35rem 0 0;font-size:.78rem;color:#b91c1c}
+.elim-botones{display:flex;justify-content:flex-end;gap:.5rem;margin-top:.9rem}
+.elim-eliminar{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.elim-eliminar:disabled{opacity:.6;cursor:progress}
+
 /* ─── SALUD TOTAL ──────────────────────────── */
 .st-area{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap:1.5rem;align-items:start;width:100%}
 .st-upload-col,.st-result-col{min-width:0}
@@ -2237,6 +2274,19 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .exp-res{display:flex;flex-direction:column;gap:.4rem;max-width:980px}
 .exp-res button{text-align:left;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:.55rem .85rem;font:inherit;font-size:.84rem;color:inherit;cursor:pointer}
 .exp-res button:hover{border-color:var(--c-teal2)}
+/* 12-11-2026 (PN-36): la búsqueda dice cuántas hay, la glosa eliminada se avisa,
+   y los datos de cada renglón van en una lista, no en crudo. */
+.exp-buscar{min-width:340px;padding-right:.3rem}
+.exp-cuantas{font-size:.8rem;color:var(--text2);max-width:980px;line-height:1.45}
+.exp-papelera{border:1px solid var(--border);border-left:4px solid #b45309;border-radius:var(--r);background:var(--bg-card);max-width:980px;font-size:.85rem;padding:.6rem .9rem;line-height:1.55;margin-bottom:.45rem}
+.exp-papelera .btn{margin-left:.35rem}
+.exp-volver{margin:0 0 .5rem}
+.exp-mas{margin-top:.3rem;font-size:.76rem;color:var(--text2)}
+.exp-mas summary{cursor:pointer;color:var(--text3)}
+.exp-mas dl{display:grid;grid-template-columns:max-content 1fr;gap:.15rem .7rem;margin:.35rem 0 0}
+.exp-mas dt{color:var(--text3)}
+.exp-mas dd{margin:0;overflow-wrap:anywhere}
+#exp-resultados .auto-chip.activo{border-color:var(--c-teal2);font-weight:700}
 .venc-area{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.25rem;flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth}
 .venc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
 .venc-title{margin:0;font-size:1.25rem;font-weight:700;color:var(--text);letter-spacing:-.01em}
@@ -3661,7 +3711,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <svg class="i i-md" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span class="sn-item-label">Plantillas Gold</span>
         </button>
-        <button class="sn-item" data-tip="Papelera" onclick="sidebarTab(this,'papelera')">
+        <!-- 12-11-2026 (PN-35): consulta veía el botón y adentro el motor le
+             contestaba que no tiene permiso. El gestor sí la mira. -->
+        <button class="sn-item" data-no-consulta="1" data-tip="Papelera" onclick="sidebarTab(this,'papelera')">
           <svg class="i i-md" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           <span class="sn-item-label">Papelera</span>
         </button>
@@ -5048,23 +5100,25 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="malla-head">
           <div>
             <h2 class="malla-titulo">Expediente</h2>
-            <p class="malla-sub">Quién es, con qué contrato se defiende, qué ha pasado y qué soportes hay — sin abrir cuatro pantallas.</p>
+            <p class="malla-sub">Todo lo de una glosa en una sola pantalla: de qué factura es, con qué contrato se defiende, sus documentos y lo que ha pasado con ella.</p>
             <!-- 29-10-2026: lo que salió del menú (Yesid: «unificarlos en el boton
                  que dice EXPEDIENTE»). Se abre con «Expediente» marcado en el menú. -->
             <div class="exp-otras" role="group" aria-label="También desde el expediente">
               <span>También desde aquí:</span>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="sidebarTab(document.getElementById('sn-expediente'),'mi-dia')">Mi día</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="sidebarTab(document.getElementById('sn-expediente'),'mi-desempeno')">Mi desempeño</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="sidebarTab(document.getElementById('sn-expediente'),'inteligencia')">Inteligencia</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="expIrA('mi-dia')">Mi día</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="expIrA('mi-desempeno')">Mi desempeño</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="expIrA('inteligencia')">Inteligencia</button>
             </div>
           </div>
-          <div class="malla-buscar">
+          <!-- 12-11-2026 (PN-36): se busca por factura, y con botón (antes solo con Enter). -->
+          <div class="malla-buscar exp-buscar">
             <svg class="i i-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="exp-q" placeholder="ID de glosa o factura HUS000…" onkeydown="if(event.key==='Enter') expBuscar()">
+            <input id="exp-q" aria-label="Número de la factura" placeholder="Número de la factura (HUS000…)" onkeydown="if(event.key==='Enter') expBuscar()">
+            <button type="button" class="btn btn-primary btn-sm" id="exp-btn-buscar" onclick="expBuscar()">Buscar</button>
           </div>
         </div>
         <div id="exp-resultados"></div>
-        <div id="exp-cuerpo"><div class="malla-vacio">Busque por ID de glosa o número de factura para abrir el expediente.</div></div>
+        <div id="exp-cuerpo"><div class="malla-vacio">Escriba el número de la factura, o una parte, y dele a «Buscar».</div></div>
       </div>
     </div>
 
@@ -6009,24 +6063,32 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     </div>
 
     <!-- PAPELERA -->
+    <!-- 12-11-2026 (PN-35): rehecha después de la prueba y error de «Papelera».
+         Dice por qué se borró cada glosa, quién y a qué hora (de Bogotá); deja
+         buscar; cuenta cuántas hay; y «Purgar» se llama «Borrar para siempre».
+         La columna decía «EPS» y ahí salen también aseguradoras y el ADRES. -->
     <div class="panel" id="p-papelera">
       <div class="page-pad">
         <div class="page-head">
           <div>
             <h2 class="page-title">🗑️ Papelera</h2>
-            <p class="page-sub">Glosas eliminadas — restaurables dentro de 30 días</p>
+            <p class="page-sub">Las glosas que se eliminaron. Se pueden restaurar durante 30 días. Después el motor las borra para siempre, cada noche, y deja anotado en «Auditoría» cuál era y quién la había eliminado.</p>
           </div>
-          <button class="btn-sm ghost" onclick="cargarPapelera()">Actualizar</button>
+        </div>
+        <div class="pap-barra">
+          <input type="search" id="pap-buscar" class="pap-buscar" placeholder="Buscar por factura, entidad, código, razón o quien la eliminó" oninput="papBuscarPronto()" aria-label="Buscar en la papelera" autocomplete="off" maxlength="100"/>
+          <span id="pap-resumen" class="pap-resumen" role="status" aria-live="polite"></span>
+          <button class="btn-sm ghost pap-actualizar" id="pap-btn-actualizar" onclick="cargarPapelera()">Actualizar</button>
         </div>
         <div class="tbl-modern">
-          <table>
+          <table class="pap-tabla">
             <thead><tr>
-              <th>EPS</th><th>Factura</th><th>Código</th>
-              <th class="num">Valor</th><th>Eliminado por</th>
-              <th>Fecha</th><th class="cell-center">Restante</th>
+              <th>Entidad</th><th>Factura</th>
+              <th class="num">Valor</th><th>Quién y cuándo</th>
+              <th>Por qué</th><th class="cell-center">Le quedan</th>
               <th class="cell-center">Acciones</th>
             </tr></thead>
-            <tbody id="papelera-body"><tr><td colspan="8" style="text-align:center;color:var(--text3);padding:2rem">Cargando…</td></tr></tbody>
+            <tbody id="papelera-body"><tr class="pap-aviso"><td colspan="7">Cargando…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -6789,7 +6851,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <button class="btn-sm ghost" onclick="toggleReanalizarPanel()" title="Re-correr análisis cambiando modo o tono (no duplica la glosa)">🔄 Reanalizar</button>
         <button class="btn-sm ghost" onclick="verMetricasIaGlosa()" title="Ver calls IA atribuidos a esta glosa (solo coordinador/admin)">📊 Métricas IA</button>
         <button class="btn-sm ghost" onclick="clonarGlosaActual()" title="Crear nueva glosa BORRADOR con los datos descriptivos de esta (mismo paciente, factura, EPS)">📋 Clonar</button>
-        <button class="btn-sm ghost" onclick="verTimelineGlosa()" title="Cronología consolidada de eventos: creación, versiones, audit, comentarios, calls IA">📜 Timeline</button>
+        <button class="btn-sm ghost" onclick="verTimelineGlosa()" title="Todo lo que ha pasado con esta glosa: cuándo entró, los escritos, los cambios, los comentarios y las llamadas a la IA">📜 Línea de tiempo</button>
         <button class="btn-sm ghost" onclick="validarDictamen()" title="Checklist pre-radicación">✅ Validar</button>
         <button class="modal-close" onclick="cerrarModal()">✕</button>
       </div>
@@ -10644,6 +10706,9 @@ function tab(btn,id){
   // enlaces y atajos viejos a «tarifas» llevan a ella.
   var aTarifas = (id === 'tarifas');
   if(aTarifas) id = 'contratos';
+  // 12-11-2026 (PN-36): el «Volver al expediente» es de la pantalla a la que
+  // se fue desde allá; al pasar a otra, se quita.
+  if(window.EXP && EXP.volverEn && EXP.volverEn !== id && typeof expQuitarVolver === 'function') expQuitarVolver();
   document.querySelectorAll('.nb').forEach(function(b){b.classList.remove('active')});
   document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active')});
   if(btn) btn.classList.add('active');
@@ -10712,49 +10777,140 @@ function tab(btn,id){
   }
 }
 
+// ─── PAPELERA ────────────────────────────────────────────────────────────
+// 12-11-2026 (PN-35), de la prueba y error de «Papelera». Lo que se vio:
+//  · la lista no decía por qué se borró cada glosa, ni la hora, ni dejaba
+//    buscar: con 300 glosas tocaba bajar por la lista;
+//  · «¿Restaurar esta glosa…?» y «PURGAR permanentemente esta glosa?» no
+//    decían cuál era;
+//  · restaurar podía dejar dos glosas de la misma factura, sin avisar;
+//  · «Purgar» no dice lo que hace: ahora es «Borrar para siempre».
+var PAP = { filas: {}, pedido: 0, reloj: null };
+
+function papBuscarPronto(){
+  clearTimeout(PAP.reloj);
+  PAP.reloj = setTimeout(cargarPapelera, 350);
+}
+
+function _papAviso(texto, esError){
+  return '<tr class="pap-aviso' + (esError ? ' es-error' : '') + '"><td colspan="7">' + escHtml(texto) + '</td></tr>';
+}
+
+// Por qué el motor dijo que no, en palabras.
+function _papPorQueNo(estado, detalle){
+  if(estado === 401) return 'La sesión se venció. Vuelva a entrar.';
+  if(estado === 403) return 'Su cuenta no tiene permiso para esto. La papelera la miran los gestores, coordinación y administración; restaurar y borrar para siempre es de coordinación y administración.';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  return 'El motor no pudo contestar (error ' + estado + '). Vuelva a intentarlo; si sigue, avise a quien administra el motor.';
+}
+
+// «la glosa de la factura HUS… (ENTIDAD, $ 125.000)»: nunca el número interno.
+function _papCual(p){
+  var partes = [];
+  if(p.eps) partes.push(p.eps);
+  partes.push(fmtCOP(Number(p.valor_objetado || 0)));
+  return 'la glosa de la factura ' + (p.factura || 'sin número') + ' (' + partes.join(', ') + ')';
+}
+
+function _papResumen(mostradas, total, texto){
+  if(!total) return texto ? 'Nada en la papelera con «' + texto + '».' : 'La papelera está vacía.';
+  var hay = total === 1 ? '1 glosa' : fmtNum(total) + ' glosas';
+  var base = texto ? hay + ' con «' + texto + '»' : hay + ' en la papelera';
+  if(mostradas < total) base += '. Se muestran las ' + fmtNum(mostradas) + ' más recientes: use el buscador para llegar a las demás';
+  return base + '.';
+}
+
+function _papFila(p){
+  var quedan = Number(p.dias_restantes_restaurar || 0);
+  var dias = quedan === 1 ? '1 día' : quedan + ' días';
+  var badge = quedan > 7
+    ? '<span class="chip chip-verde">' + dias + '</span>'
+    : quedan > 0
+      ? '<span class="chip chip-amarillo">' + dias + '</span>'
+      : '<span class="chip chip-negro" title="El motor la borra esta noche">Hoy</span>';
+  var quien = p.eliminado_por_nombre || p.eliminado_por || 'No quedó anotado';
+  var otra = p.ya_hay_otra
+    ? '<br><span class="chip chip-amarillo" title="En la bandeja ya hay una glosa de esta factura, con el mismo código y de la misma entidad">Ya hay otra en la bandeja</span>'
+    : '';
+  return '<tr>' +
+    '<td>' + escHtml(p.eps || '—') + '</td>' +
+    '<td><span class="mono">' + escHtml(p.factura || '—') + '</span>' +
+      '<small>' + escHtml(p.codigo_glosa || 'sin código') + (p.estado ? ' · estaba ' + escHtml(String(p.estado).toLowerCase().replace(/_/g, ' ')) : '') + '</small>' + otra + '</td>' +
+    '<td class="num">' + fmtCOP(Number(p.valor_objetado || 0)) + '</td>' +
+    '<td title="' + escHtml(p.eliminado_por || '') + '">' + escHtml(quien) + '<small>' + escHtml(p.cuando || '—') + '</small></td>' +
+    '<td>' + (p.motivo ? escHtml(p.motivo) : '<span style="color:var(--text3)">No se anotó</span>') + '</td>' +
+    '<td class="cell-center">' + badge + '</td>' +
+    '<td class="cell-center">' +
+      (esDeCoordinacion()
+        ? '<div class="pap-acciones"><button class="btn-sm" onclick="restaurarGlosa(' + p.id + ')">Restaurar</button>' +
+          '<button class="btn-sm ghost pap-para-siempre" onclick="purgarGlosa(' + p.id + ')" title="La saca de la papelera: ya no se podrá restaurar">Borrar para siempre</button></div>'
+        : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar o borrar para siempre es de coordinación y administración">solo lectura</span>') +
+    '</td></tr>';
+}
+
 async function cargarPapelera(){
   var body = document.getElementById('papelera-body');
   if(!body) return;
-  body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:2rem">Cargando…</td></tr>';
+  var caja = document.getElementById('pap-buscar');
+  var texto = caja ? caja.value.trim() : '';
+  var resumen = document.getElementById('pap-resumen');
+  var boton = document.getElementById('pap-btn-actualizar');
+  var pedido = ++PAP.pedido;
+  if(boton) boton.disabled = true;
+  body.innerHTML = _papAviso('Cargando…');
   try{
-    var r = await fetch('/papelera/', {headers: authH()});
+    var cola = texto ? '?buscar=' + encodeURIComponent(texto) : '';
+    var r = await fetch('/papelera/' + cola, {headers: authH()});
+    if(pedido !== PAP.pedido) return;  // llegó tarde: ya se pidió otra cosa
     if(!r.ok){
-      if(r.status === 403){ body.innerHTML = '<tr><td colspan="8" style="color:#b45309;padding:2rem;text-align:center">Su usuario no tiene permiso para ver la papelera (se requiere rol AUDITOR o superior)</td></tr>'; }
-      else { body.innerHTML = '<tr><td colspan="8" style="color:#b91c1c;padding:2rem;text-align:center">Error ' + r.status + '</td></tr>'; }
+      var mal = await r.json().catch(function(){ return {}; });
+      if(resumen) resumen.textContent = '';
+      body.innerHTML = _papAviso(_papPorQueNo(r.status, mal.detail), true);
       return;
     }
     var d = await r.json();
-    if(!d.length){ body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:2rem">Papelera vacía</td></tr>'; return; }
-    body.innerHTML = d.map(function(p){
-      var fecha = p.eliminado_en ? new Date(p.eliminado_en).toLocaleDateString('es-CO') : '—';
-      var badge = p.dias_restantes_restaurar > 7
-        ? '<span class="chip chip-verde">'+p.dias_restantes_restaurar+' días</span>'
-        : p.dias_restantes_restaurar > 0
-          ? '<span class="chip chip-amarillo">'+p.dias_restantes_restaurar+' días</span>'
-          : '<span class="chip chip-negro">Expirado</span>';
-      return '<tr>' +
-        '<td>'+escHtml(p.eps||'—')+'</td>' +
-        '<td class="mono">'+escHtml(p.factura||'—')+'</td>' +
-        '<td><span class="chip chip-estado">'+escHtml(p.codigo_glosa||'—')+'</span></td>' +
-        '<td class="num">'+cop(p.valor_objetado||0)+'</td>' +
-        '<td>'+escHtml(p.eliminado_por||'—')+'</td>' +
-        '<td>'+fecha+'</td>' +
-        '<td class="cell-center">'+badge+'</td>' +
-        '<td class="cell-center">' +
-          (esDeCoordinacion()
-            ? '<button class="btn-sm" onclick="restaurarGlosa('+p.id+')">Restaurar</button> ' +
-              '<button class="btn-sm ghost" style="color:#b91c1c" onclick="purgarGlosa('+p.id+')">Purgar</button>'
-            : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar o purgar es de coordinación">solo lectura</span>') +
-        '</td></tr>';
-    }).join('');
-  }catch(e){ body.innerHTML = '<tr><td colspan="8" style="color:#b91c1c;padding:2rem;text-align:center">'+escHtml(e.message)+'</td></tr>'; }
+    if(pedido !== PAP.pedido) return;
+    var total = parseInt(r.headers.get('X-Total'), 10);
+    if(isNaN(total)) total = d.length;
+    PAP.filas = {};
+    d.forEach(function(p){ PAP.filas[p.id] = p; });
+    if(resumen) resumen.textContent = _papResumen(d.length, total, texto);
+    body.innerHTML = d.length
+      ? d.map(_papFila).join('')
+      : _papAviso(texto ? 'Nada en la papelera con «' + texto + '». Pruebe con otra parte de la factura o de la entidad.' : 'La papelera está vacía: no hay glosas eliminadas en los últimos 30 días.');
+  }catch(e){
+    if(pedido !== PAP.pedido) return;
+    if(resumen) resumen.textContent = '';
+    body.innerHTML = _papAviso('No se pudo hablar con el motor (' + e.message + '). Revise la conexión y pulse «Actualizar».', true);
+  }finally{
+    if(boton && pedido === PAP.pedido) boton.disabled = false;
+  }
 }
 
 async function restaurarGlosa(papelera_id){
-  if(!confirm('¿Restaurar esta glosa desde la papelera?')) return;
+  var p = PAP.filas[papelera_id] || {};
+  var pregunta = '¿Restaurar ' + _papCual(p) + '?\n\nVuelve a la bandeja con sus conceptos, su escrito, sus comentarios y su conciliación.';
+  if(p.ya_hay_otra){
+    pregunta = 'OJO: en la bandeja ya hay ' + (p.ya_hay_otra === 1 ? 'una glosa' : p.ya_hay_otra + ' glosas') +
+      ' de esa factura, con el mismo código y de la misma entidad. Si restaura esta, quedan ' + (p.ya_hay_otra + 1) + '.\n\n' + pregunta;
+  }
+  if(!confirm(pregunta)) return;
+  await _papRestaurar(papelera_id, !!p.ya_hay_otra);
+}
+
+async function _papRestaurar(papelera_id, aunAsi){
   try{
-    var r = await fetch('/papelera/'+papelera_id+'/restaurar', {method:'POST', headers: authH()});
-    var d = await r.json();
+    var cola = aunAsi ? '?aun_asi=true' : '';
+    var r = await fetch('/papelera/' + papelera_id + '/restaurar' + cola, {method:'POST', headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.status === 409 && !aunAsi){
+      // La factura se volvió a cargar después de abrir esta lista.
+      if(confirm((d.detail || 'En la bandeja ya hay otra glosa de esa factura.') + '\n\n¿Restaurarla de todos modos?')){
+        return _papRestaurar(papelera_id, true);
+      }
+      cargarPapelera();
+      return;
+    }
     if(r.ok){
       // 12-11-2026: dice qué volvió. Antes solo «Nueva ID: 7913».
       var cuantos = 0;
@@ -10765,17 +10921,23 @@ async function restaurarGlosa(papelera_id){
         'success');
       cargarPapelera();
     }
-    else { toast('No se restauró', d.detail||'No se pudo restaurar. Sigue en la papelera.','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    else { toast('No se restauró', _papPorQueNo(r.status, d.detail) + ' Sigue en la papelera.', 'error'); }
+  }catch(e){ toast('No se restauró', 'No se pudo hablar con el motor: ' + e.message, 'error'); }
 }
 
+// Antes «Purgar». El nombre de la función se deja: la llaman los botones.
 async function purgarGlosa(papelera_id){
-  if(!confirm('⚠️ PURGAR permanentemente esta glosa? No se podrá restaurar jamás.')) return;
+  var p = PAP.filas[papelera_id] || {};
+  if(!confirm('BORRAR PARA SIEMPRE ' + _papCual(p) + '.\n\nSale de la papelera y ya no se podrá restaurar. Queda anotado en «Auditoría» quién la borró.\n\n¿Seguro?')) return;
   try{
     var r = await fetch('/papelera/'+papelera_id, {method:'DELETE', headers: authH()});
-    if(r.ok){ toast('Purgada','Eliminada definitivamente','success'); cargarPapelera(); }
-    else { toast('Error','No se pudo purgar','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
+    if(r.ok){ toast('Borrada para siempre', 'La glosa de la factura ' + (p.factura || 'sin número') + ' ya no está en la papelera.', 'success'); cargarPapelera(); }
+    else {
+      var d = await r.json().catch(function(){ return {}; });
+      toast('No se borró', r.status === 404 ? 'Ese renglón ya no estaba en la papelera.' : _papPorQueNo(r.status, d.detail), 'error');
+      cargarPapelera();
+    }
+  }catch(e){ toast('No se borró', 'No se pudo hablar con el motor: ' + e.message, 'error'); }
 }
 
 // ─── TARIFAS CONTRATADAS (admin) ──────────────────────────────────────────
@@ -11802,6 +11964,13 @@ function expAbrirDesdeGob(id){
   expAbrir(id);
 }
 
+// 12-11-2026 (PN-36): estas dos piezas se las llevó por accidente el cambio
+// del 19-08-2026 que quitó el «Constructor de Agentes». Sin ellas la pantalla
+// se quedaba en «Barriendo la operación…», con el error «INTEL is not defined»,
+// y ni le preguntaba al motor.
+var INTEL = {datos: null};
+function intelColor(p){ return p === 1 ? '#dc2626' : (p === 2 ? '#b45309' : '#475569'); }
+
 function intelBadgeAplicar(d){
   var b = document.getElementById('intel-badge-side');
   if(!b) return;
@@ -11816,11 +11985,11 @@ async function intelCargar(forzar){
   if(cuerpo) cuerpo.innerHTML = '<div class="malla-vacio">Barriendo la operación…</div>';
   try{
     var r = await fetch('/inteligencia/diagnostico', {headers: authH()});
-    if(!r.ok){ if(cuerpo) cuerpo.innerHTML = '<div class="malla-vacio">El servidor respondió con error ' + r.status + '</div>'; return; }
+    if(!r.ok){ if(cuerpo) cuerpo.innerHTML = _expVacio(escHtml(await _expPorQueNo(r, 'No se pudo armar la lista de hoy'))); return; }
     INTEL.datos = await r.json();
     intelBadgeAplicar(INTEL.datos);
     intelPintar();
-  }catch(e){ if(cuerpo) cuerpo.innerHTML = '<div class="malla-vacio">Conexión: ' + escHtml(e.message) + '</div>'; }
+  }catch(e){ if(cuerpo) cuerpo.innerHTML = _expVacio('No hay conexión con el motor: ' + escHtml(e.message)); }
 }
 
 // Solo el badge, para el arranque: si el panel está abierto, repinta.
@@ -11903,54 +12072,171 @@ function expNombreTipo(t){
   return String(t||'').replace(/^AUDIT_/,'').replace(/_/g,' ');
 }
 function expGrupoTipo(t){
+  // Solo si el motor no dijo el grupo (una página abierta de antes).
   if(t === 'AI_CALL') return 'ia';
-  if((t||'').indexOf('AUDIT_') === 0) return 'auditoria';
-  if((t||'').indexOf('VERSION_') === 0) return 'dictamen';
+  if((t||'').indexOf('VERSION_') === 0) return 'escrito';
   if((t||'').indexOf('COMENTARIO') === 0) return 'comentarios';
-  return 'estado';
+  return 'cambios';
 }
 
-var EXP = {datos: null, filtro: ''};
+var EXP = {datos: null, filtro: '', volverEn: null, pedido: 0};
 
+// Por qué no contestó el motor, dicho en claro (12-11-2026, PN-36). Antes decía
+// «El servidor respondió con error 500», sin explicar.
+async function _expPorQueNo(r, queNo){
+  var detalle = '';
+  try{ var j = await r.json(); detalle = j && j.detail; }catch(e){}
+  if(detalle && typeof detalle === 'object' && !Array.isArray(detalle)) detalle = detalle.mensaje || '';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  if(r.status === 401) return queNo + ': la sesión terminó. Vuelva a entrar.';
+  if(r.status === 403) return queNo + ': su cuenta no tiene permiso para esto.';
+  if(r.status === 404) return queNo + ': no se encontró.';
+  if(r.status === 422) return queNo + ': falta un dato, o no tiene la forma que se espera.';
+  if(r.status === 524 || r.status === 504) return queNo + ': el motor tardó más de lo que aguanta la conexión. No está caído; intente otra vez.';
+  if(r.status >= 500) return queNo + ': el motor tuvo un problema por dentro (código ' + r.status + '). Intente otra vez y, si sigue, avise.';
+  return queNo + ' (código ' + r.status + ').';
+}
+function _expVacio(texto){ return '<div class="malla-vacio">' + texto + '</div>'; }
+function _expNumero(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+// Una glosa eliminada no «no existe»: está en la papelera (PN-36). Dice quién
+// la eliminó, cuándo y por qué. El botón solo se le ofrece a quien ve la Papelera.
+function _expEnLaPapelera(copias){
+  if(!copias || !copias.length) return '';
+  var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
+  var html = '';
+  copias.forEach(function(c){
+    var quien = c.eliminado_por_nombre || c.eliminado_por || 'alguien';
+    html += '<div class="exp-papelera">🗑 La glosa de la factura <b>' + escHtml(c.factura || 'sin número') + '</b>'
+      + (c.codigo_glosa ? ' (' + escHtml(c.codigo_glosa) + ')' : '')
+      + ' está en la papelera: la eliminó ' + escHtml(quien) + ' el ' + escHtml(c.cuando || '—')
+      + (c.motivo ? ', «' + escHtml(c.motivo) + '»' : '') + '. Le quedan '
+      + escHtml(String(c.dias_restantes_restaurar)) + ' día(s) para restaurarla.'
+      + (rol !== 'VIEWER' && typeof irALaPapelera === 'function'
+          ? ' <button type="button" class="btn btn-ghost btn-sm" onclick="irALaPapelera(\'' + escHtml(c.factura || '') + '\')">Ir a la papelera</button>'
+          : '')
+      + '</div>';
+  });
+  return html;
+}
+
+// «Mi día», «Mi desempeño» e «Inteligencia» se abren desde aquí (PN-16). Desde el
+// 12-11-2026 (PN-36) llevan arriba un «Volver al expediente»: la única vuelta
+// era el menú.
+function expIrA(id){
+  expQuitarVolver();
+  sidebarTab(document.getElementById('sn-expediente'), id);
+  var panel = document.getElementById('p-' + id);
+  if(!panel) return;
+  var factura = (EXP.datos && EXP.datos.ficha && EXP.datos.ficha.factura) || '';
+  var barra = document.createElement('div');
+  barra.id = 'exp-volver';
+  barra.className = 'exp-volver';
+  barra.innerHTML = '<button type="button" class="btn btn-ghost btn-sm" onclick="expVolver()">← Volver al expediente'
+    + (factura ? ' de la factura ' + escHtml(factura) : '') + '</button>';
+  // Va DENTRO del área de la pantalla: el panel reparte a lo ancho, y puesta
+  // como hija suya la barra quedaba al lado y corría todo a la derecha.
+  var area = panel.firstElementChild || panel;
+  area.insertBefore(barra, area.firstChild);
+  EXP.volverEn = id;
+}
+function expQuitarVolver(){
+  var barra = document.getElementById('exp-volver');
+  if(barra && barra.parentNode) barra.parentNode.removeChild(barra);
+  EXP.volverEn = null;
+}
+function expVolver(){
+  expQuitarVolver();
+  sidebarTab(document.getElementById('sn-expediente'), 'expediente');
+}
+
+// La caja busca por FACTURA (12-11-2026, PN-36). Antes mezclaba el número interno
+// de la glosa con la factura: con «700» abría la glosa 700 y escondía las 19
+// facturas que tienen «700». Ahora el número interno va aparte, se dice cuántas
+// facturas hay aunque se muestren las primeras, y lo que estaba abierto de otra
+// búsqueda no se queda debajo.
 async function expBuscar(){
   var q = (document.getElementById('exp-q').value || '').trim();
-  if(q.length < 2){ toast('Buscar','Escriba un ID de glosa o un número de factura','warning'); return; }
+  if(q.length < 2){ toast('Buscar','Escriba al menos dos letras o números de la factura','warning'); return; }
   var res = document.getElementById('exp-resultados');
-  res.innerHTML = '<div class="malla-vacio">Buscando…</div>';
+  var mio = ++EXP.pedido;
+  res.innerHTML = _expVacio('Buscando…');
+  EXP.datos = null;
+  document.getElementById('exp-cuerpo').innerHTML = '';
   try{
     var r = await fetch('/glosas/expediente/buscar?q=' + encodeURIComponent(q), {headers: authH()});
-    if(!r.ok){ res.innerHTML = '<div class="malla-vacio">El servidor respondió con error ' + r.status + '</div>'; return; }
+    if(mio !== EXP.pedido) return;
+    if(!r.ok){ res.innerHTML = _expVacio(escHtml(await _expPorQueNo(r, 'No se pudo buscar'))); return; }
     var d = await r.json();
-    if(!d.resultados.length){ res.innerHTML = '<div class="malla-vacio">Nada con «' + escHtml(q) + '». Pruebe con el número completo de la factura.</div>'; return; }
-    if(d.resultados.length === 1){ res.innerHTML = ''; expAbrir(d.resultados[0].glosa_id); return; }
-    // Varias glosas de la MISMA factura = un solo caso: se muestra el
-    // consolidado de la factura con sus glosas como fichas de un clic.
-    var facturas = {};
-    d.resultados.forEach(function(g){ if(g.factura) facturas[g.factura] = 1; });
-    if(Object.keys(facturas).length === 1){ expFactura(Object.keys(facturas)[0]); return; }
-    var html = '<div class="exp-res">';
-    d.resultados.forEach(function(g){
-      html += '<button onclick="expAbrir(' + g.glosa_id + ')"><b>#' + g.glosa_id + '</b> · '
-            + escHtml(g.factura || 'sin factura') + ' · ' + escHtml(g.eps || '') + ' · '
-            + escHtml(g.codigo_glosa || '') + ' · ' + escHtml(g.estado || '')
-            + ' · ' + fmtCOP(Math.round(g.valor_objetado||0)) + '</button>';
-    });
-    res.innerHTML = html + '</div>';
-  }catch(e){ res.innerHTML = '<div class="malla-vacio">Conexión: ' + escHtml(e.message) + '</div>'; }
+    var facturas = d.facturas || [], interno = d.por_numero_interno, papelera = _expEnLaPapelera(d.en_la_papelera);
+    // Con un pedazo corto del número puede haber muchas eliminadas: se nombran
+    // las más recientes y se dice cuántas más hay.
+    var masEnPapelera = (d.total_en_la_papelera || 0) - (d.en_la_papelera || []).length;
+    if(papelera && masEnPapelera > 0){
+      papelera += '<div class="exp-cuantas">Y ' + _expNumero(masEnPapelera) + ' más en la papelera con «' + escHtml(q) + '».</div>';
+    }
+    if(!facturas.length && !interno){
+      res.innerHTML = papelera || _expVacio('No hay ninguna factura con «' + escHtml(q) + '». Revise el número; puede escribir solo una parte.');
+      return;
+    }
+    // Una sola cosa que mostrar: se abre de una.
+    if(!papelera && !interno && facturas.length === 1 && d.total_facturas === 1){
+      res.innerHTML = '';
+      if(facturas[0].glosa_id) expAbrir(facturas[0].glosa_id); else expFactura(facturas[0].factura);
+      return;
+    }
+    if(!papelera && interno && !facturas.length){ res.innerHTML = ''; expAbrir(interno.glosa_id); return; }
+    var html = papelera;
+    if(facturas.length){
+      html += '<div class="exp-cuantas">' + (d.total_facturas > facturas.length
+          ? 'Hay ' + _expNumero(d.total_facturas) + ' facturas con «' + escHtml(q) + '». Aquí van las ' + facturas.length + ' más recientes: escriba más del número para acercarse.'
+          : (d.total_facturas === 1 ? 'Una factura' : _expNumero(d.total_facturas) + ' facturas') + ' con «' + escHtml(q) + '».')
+        + '</div><div class="exp-res">';
+      facturas.forEach(function(f){
+        html += '<button type="button" onclick="' + (f.glosa_id ? 'expAbrir(' + f.glosa_id + ')' : 'expFactura(\'' + escHtml(f.factura) + '\')') + '">'
+          + '<b>' + escHtml(f.factura) + '</b> · ' + escHtml(f.entidad || 'sin entidad') + ' · '
+          + (f.glosas === 1 ? '1 glosa' : f.glosas + ' glosas') + ' · ' + fmtCOP(Math.round(f.valor_objetado||0)) + '</button>';
+      });
+      html += '</div>';
+    }
+    if(interno){
+      html += '<div class="exp-cuantas">' + (facturas.length ? 'Aparte, hay' : 'Hay') + ' una glosa con el número interno ' + interno.glosa_id + ':</div>'
+        + '<div class="exp-res"><button type="button" onclick="expAbrir(' + interno.glosa_id + ')"><b>' + escHtml(interno.factura || 'sin factura') + '</b> · '
+        + escHtml(interno.eps || 'sin entidad') + ' · ' + escHtml(interno.codigo_glosa || 'sin código')
+        + ' · ' + fmtCOP(Math.round(interno.valor_objetado||0)) + '</button></div>';
+    }
+    res.innerHTML = html;
+  }catch(e){ if(mio === EXP.pedido) res.innerHTML = _expVacio('No hay conexión con el motor: ' + escHtml(e.message)); }
 }
 
-async function expAbrir(glosaId){
+// `deLaFactura`: viene de «Ver toda la factura», y el resumen de la factura se
+// queda arriba. Antes esta función lo borraba apenas se pintaba (PN-36).
+async function expAbrir(glosaId, deLaFactura){
   var cuerpo = document.getElementById('exp-cuerpo');
-  document.getElementById('exp-resultados').innerHTML = '';
-  cuerpo.innerHTML = '<div class="malla-vacio">Abriendo expediente…</div>';
+  if(!deLaFactura) document.getElementById('exp-resultados').innerHTML = '';
+  cuerpo.innerHTML = _expVacio('Abriendo el expediente…');
+  var mio = ++EXP.pedido;
   try{
     var r = await fetch('/glosas/' + glosaId + '/expediente', {headers: authH()});
-    if(r.status === 404){ cuerpo.innerHTML = '<div class="malla-vacio">No existe la glosa #' + glosaId + '.</div>'; return; }
-    if(!r.ok){ cuerpo.innerHTML = '<div class="malla-vacio">El servidor respondió con error ' + r.status + '</div>'; return; }
+    if(mio !== EXP.pedido) return;
+    if(r.status === 404){
+      var aviso = null;
+      try{ aviso = (await r.json()).detail; }catch(e){}
+      EXP.datos = null;
+      cuerpo.innerHTML = (aviso && aviso.en_la_papelera)
+        ? _expEnLaPapelera([aviso.en_la_papelera])
+        : _expVacio('No hay ninguna glosa con el número interno ' + escHtml(String(glosaId)) + '.');
+      return;
+    }
+    if(!r.ok){ EXP.datos = null; cuerpo.innerHTML = _expVacio(escHtml(await _expPorQueNo(r, 'No se pudo abrir el expediente'))); return; }
     EXP.datos = await r.json();
     EXP.filtro = '';
     expPintar();
-  }catch(e){ cuerpo.innerHTML = '<div class="malla-vacio">Conexión: ' + escHtml(e.message) + '</div>'; }
+    // En el resumen de la factura, cuál de sus glosas es la que está abierta abajo.
+    document.querySelectorAll('#exp-resultados [data-glosa]').forEach(function(b){
+      b.classList.toggle('activo', String(b.getAttribute('data-glosa')) === String(glosaId));
+    });
+  }catch(e){ if(mio === EXP.pedido) cuerpo.innerHTML = _expVacio('No hay conexión con el motor: ' + escHtml(e.message)); }
 }
 
 function expFiltrar(g){ EXP.filtro = (EXP.filtro === g) ? '' : g; expPintar(); }
@@ -11958,29 +12244,31 @@ function expFiltrar(g){ EXP.filtro = (EXP.filtro === g) ? '' : g; expPintar(); }
 // El expediente de la FACTURA: todas sus glosas como un solo caso.
 async function expFactura(numero){
   var res = document.getElementById('exp-resultados');
-  res.innerHTML = '<div class="malla-vacio">Consolidando la factura…</div>';
+  var mio = ++EXP.pedido;
+  res.innerHTML = _expVacio('Juntando las glosas de la factura…');
   try{
     var r = await fetch('/glosas/expediente/factura?numero=' + encodeURIComponent(numero), {headers: authH()});
-    if(!r.ok){ res.innerHTML = '<div class="malla-vacio">El servidor respondió con error ' + r.status + '</div>'; return; }
+    if(mio !== EXP.pedido) return;
+    if(!r.ok){ res.innerHTML = _expVacio(escHtml(await _expPorQueNo(r, 'No se pudo juntar la factura'))); return; }
     var d = await r.json();
     var cop = function(v){ return fmtCOP(v||0); };
-    var html = '<div class="exp-ficha" style="margin-bottom:.5rem">'
+    var html = '<div class="exp-sec">Toda la factura</div>'
+      + '<div class="exp-ficha" style="margin-bottom:.5rem">'
       + '<div class="exp-dato"><b>Factura</b><span>' + escHtml(d.factura) + '</span></div>'
-      + '<div class="exp-dato"><b>Pagador</b><span>' + escHtml(d.eps||'—') + '</span></div>'
-      + '<div class="exp-dato"><b>Glosas</b><span>' + d.totales.glosas + ' (' + d.totales.abiertas + ' abiertas)</span></div>'
+      + '<div class="exp-dato"><b>Entidad</b><span>' + escHtml(d.eps||'—') + '</span></div>'
+      + '<div class="exp-dato"><b>Glosas</b><span>' + d.totales.glosas + ' (' + d.totales.abiertas + (d.totales.abiertas === 1 ? ' abierta)' : ' abiertas)') + '</span></div>'
       + '<div class="exp-dato"><b>Objetado</b><span>' + cop(d.totales.valor_objetado) + '</span></div>'
       + '<div class="exp-dato"><b>Aceptado</b><span>' + cop(d.totales.valor_aceptado) + '</span></div>'
       + '</div>'
       + '<div class="exp-chips" style="margin-bottom:.4rem">';
-    d.glosas.forEach(function(g){
-      html += '<button class="auto-chip" onclick="expAbrir(' + g.glosa_id + ')">'
-        + '#' + g.glosa_id + ' · ' + escHtml(g.codigo_glosa||'') + ' · ' + escHtml(g.estado||'')
-        + ' · ' + cop(g.valor_objetado) + (g.cerrada ? ' ✓' : '') + '</button>';
+    d.glosas.forEach(function(g, i){
+      html += '<button type="button" class="auto-chip" data-glosa="' + g.glosa_id + '" onclick="expAbrir(' + g.glosa_id + ', true)" title="Abrir abajo el expediente de esta glosa">'
+        + 'Glosa ' + (i + 1) + ' · ' + escHtml(g.codigo_glosa||'sin código') + ' · ' + escHtml(g.estado||'') + ' · ' + cop(g.valor_objetado) + (g.cerrada ? ' ✓' : '') + '</button>';
     });
-    html += '</div>';
+    html += '</div>' + _expEnLaPapelera(d.en_la_papelera);
     res.innerHTML = html;
-    expAbrir(d.glosas[0].glosa_id);
-  }catch(e){ res.innerHTML = '<div class="malla-vacio">Conexión: ' + escHtml(e.message) + '</div>'; }
+    expAbrir(d.glosas[0].glosa_id, true);
+  }catch(e){ if(mio === EXP.pedido) res.innerHTML = _expVacio('No hay conexión con el motor: ' + escHtml(e.message)); }
 }
 
 // Descarga autenticada de un documento del expediente (los <a> planos no
@@ -12000,28 +12288,31 @@ function expPintar(){
   var d = EXP.datos; if(!d) return;
   var f = d.ficha;
   var cop = function(v){ return fmtCOP(v||0); };
+  var soloConsulta = (typeof localStorage !== 'undefined' && (localStorage.getItem('hus_rol')||'').toUpperCase() === 'VIEWER');
   var html = '';
 
-  // La ficha: quién es este expediente
+  // La ficha, en claro (PN-36): primero la factura; «Entidad» y «Responsable»
+  // con su nombre; el número interno de la glosa va al final, con su nombre.
   html += '<div class="exp-ficha">'
-    + '<div class="exp-dato"><b>Glosa</b><span>#' + d.glosa_id + ' · ' + escHtml(f.codigo_glosa||'—') + '</span></div>'
     + '<div class="exp-dato"><b>Factura</b><span>' + escHtml(f.factura||'—') + '</span></div>'
-    + '<div class="exp-dato"><b>Pagador</b><span>' + escHtml(f.eps||'—') + '</span></div>'
-    + '<div class="exp-dato"><b>Estado</b><span>' + escHtml(f.estado||'—') + ' · ' + escHtml(f.etapa||'') + '</span></div>'
+    + '<div class="exp-dato"><b>Entidad</b><span>' + escHtml(f.eps||'—') + '</span></div>'
+    + '<div class="exp-dato"><b>Código de la glosa</b><span>' + escHtml(f.codigo_glosa||'—') + '</span></div>'
+    + '<div class="exp-dato"><b>Estado</b><span>' + escHtml(f.estado||'—') + (f.etapa ? ' · ' + escHtml(f.etapa) : '') + '</span></div>'
     + '<div class="exp-dato"><b>Objetado</b><span>' + cop(f.valor_objetado) + '</span></div>'
     + '<div class="exp-dato"><b>Aceptado</b><span>' + cop(f.valor_aceptado) + '</span></div>'
-    + '<div class="exp-dato"><b>Auditor</b><span>' + escHtml(f.auditor||'—') + '</span></div>'
-    + '<div class="exp-dato"><b>Versiones del dictamen</b><span>' + d.versiones_dictamen + '</span></div>'
+    + '<div class="exp-dato"><b>Responsable</b><span>' + escHtml(f.responsable||f.auditor||'Sin asignar') + '</span></div>'
+    + '<div class="exp-dato"><b>Versiones del escrito</b><span>' + d.versiones_dictamen + '</span></div>'
+    + '<div class="exp-dato"><b>N.º interno</b><span>' + d.glosa_id + '</span></div>'
     + '</div>'
     // Acciones directas: del expediente al trabajo, sin buscar de nuevo.
     + '<div class="exp-chips">'
-    + '<button class="btn btn-primary btn-sm" onclick="abrirGlosaDesdeAsistente(' + d.glosa_id + ')">✏ Abrir en Analizar</button>'
+    + (soloConsulta ? '' : '<button class="btn btn-primary btn-sm" onclick="abrirGlosaDesdeAsistente(' + d.glosa_id + ')">✏ Abrir en Analizar</button>')
     + (d.ficha.factura ? '<button class="btn btn-ghost btn-sm" onclick="expFactura(\'' + escHtml(d.ficha.factura) + '\')">📄 Ver toda la factura</button>' : '')
     + '</div>';
 
   // El contrato que rige, con el color del veredicto registrado
   var c = d.constancia_contractual, ct = d.contrato;
-  var vcolor = '#94a3b8', vtxt = 'Sin verificación contractual registrada todavía: analizá la glosa y quedará acá.';
+  var vcolor = '#94a3b8', vtxt = 'Todavía no hay constancia del contrato: queda aquí cuando la glosa se analice.';
   if(c && c.veredicto){
     vcolor = c.veredicto === 'VIGENTE' ? '#16a34a' : (c.veredicto === 'SIN_CONTRATO_VIGENTE' ? '#b45309' : '#dc2626');
     vtxt = escHtml(c.resumen || c.veredicto);
@@ -12029,8 +12320,14 @@ function expPintar(){
     if(c.fecha_es_del_rips === true) vtxt += ' <em>(fecha de ingreso tomada del RIPS del expediente, no del formulario)</em>';
     else if(c.fecha_es_del_formulario === false) vtxt += ' <em>(fecha tomada del día del análisis, no del formulario)</em>';
   } else if(ct){
-    vcolor = '#16a34a';
-    vtxt = 'Contrato ' + escHtml(ct.numero || 'sin número') + ' vigente al ' + escHtml(ct.fecha_evaluada||'') + ' (factor ' + (ct.factor!=null?ct.factor:1) + ').';
+    // Sin constancia NO se afirma «vigente» a secas (PN-36, P-45: la radicación
+    // no es la fecha del servicio). Se dice con qué fecha se miró la malla, y
+    // sin el verde del veredicto.
+    var deCual = ct.fecha_es === 'radicacion' ? 'la fecha de radicación de la factura'
+               : (ct.fecha_es === 'recepcion' ? 'la fecha en que se recibió la glosa' : 'la fecha de hoy');
+    vtxt = 'Todavía no hay constancia del contrato (queda cuando la glosa se analice). Según la malla, el contrato '
+         + escHtml(ct.numero || 'sin número') + ' regía el ' + escHtml(String(ct.fecha_evaluada||'').split('-').reverse().join('/'))
+         + ', que es ' + deCual + ' y <b>no la del servicio</b> (factor ' + (ct.factor!=null?ct.factor:1) + ').';
   }
   html += '<div class="exp-contrato" style="--exp-c:' + vcolor + '"><b>⚖️ Contrato:</b> ' + vtxt + '</div>';
 
@@ -12076,32 +12373,33 @@ function expPintar(){
     });
   }
 
-  // La línea de tiempo, con filtros de un clic
-  var grupos = [['','Todos'],['ia','IA'],['auditoria','Auditoría'],['dictamen','Dictamen'],['comentarios','Comentarios'],['estado','Estado']];
-  html += '<div class="exp-sec">Línea de tiempo · ' + d.total_eventos + ' evento(s)</div>';
+  // La línea de tiempo, con filtros de un clic. El motor manda cada renglón en
+  // claro (qué pasó, quién por su nombre y sus datos): app/services/expediente.py.
+  var grupos = [['','Todos']].concat((d.grupos || []).map(function(g){ return [g.id, g.nombre]; }));
+  html += '<div class="exp-sec">Línea de tiempo · ' + d.total_eventos + (d.total_eventos === 1 ? ' renglón' : ' renglones') + '</div>';
   html += '<div class="exp-chips">';
   grupos.forEach(function(g){
-    html += '<button class="auto-chip' + (EXP.filtro === g[0] ? ' activo' : '') + '" onclick="expFiltrar(\'' + g[0] + '\')">' + g[1] + '</button>';
+    html += '<button class="auto-chip' + (EXP.filtro === g[0] ? ' activo' : '') + '" onclick="expFiltrar(\'' + g[0] + '\')">' + escHtml(g[1]) + '</button>';
   });
   html += '</div><div class="exp-tl">';
   var visibles = 0;
   d.timeline.forEach(function(e){
-    if(EXP.filtro && expGrupoTipo(e.tipo) !== EXP.filtro) return;
+    if(EXP.filtro && (e.grupo || expGrupoTipo(e.tipo)) !== EXP.filtro) return;
     visibles++;
     var color = expColorTipo(e);
     var fecha = e.timestamp ? fmtFecha(e.timestamp) : '—';
     html += '<div class="exp-ev" style="--exp-c:' + color + ';border-left:4px solid ' + color + '">'
-      + '<div class="exp-ev-tipo" style="color:' + color + '">' + expIconoTipo(e.tipo) + ' ' + escHtml(expNombreTipo(e.tipo)) + '</div>'
-      + '<div class="exp-ev-meta">' + escHtml(e.actor||'—') + ' · ' + fecha + '</div>'
+      + '<div class="exp-ev-tipo" style="color:' + color + '">' + expIconoTipo(e.tipo) + ' ' + escHtml(e.que_paso || expNombreTipo(e.tipo)) + '</div>'
+      + '<div class="exp-ev-meta">' + escHtml(e.quien || e.actor || '—') + ' · ' + fecha + '</div>'
       + (e.detalle ? '<div class="exp-ev-det">' + escHtml(e.detalle) + '</div>' : '');
-    if(e.metadata && Object.keys(e.metadata).length > 0){
-      html += '<details style="margin-top:.3rem;font-size:.72rem;color:var(--text3);cursor:pointer"><summary>detalle técnico</summary>'
-            + '<pre style="background:var(--bg-2,rgba(148,163,184,.12));padding:6px;border-radius:4px;overflow-x:auto;font-size:.68rem">'
-            + escHtml(JSON.stringify(e.metadata, null, 2)) + '</pre></details>';
+    if(e.datos && e.datos.length){
+      html += '<details class="exp-mas"><summary>Más datos</summary><dl>';
+      e.datos.forEach(function(x){ html += '<dt>' + escHtml(x.nombre) + '</dt><dd>' + escHtml(x.valor) + '</dd>'; });
+      html += '</dl></details>';
     }
     html += '</div>';
   });
-  if(!visibles) html += '<div class="malla-vacio">Sin eventos de ese tipo.</div>';
+  if(!visibles) html += '<div class="malla-vacio">No hay renglones de esa clase.</div>';
   html += '</div>';
 
   document.getElementById('exp-cuerpo').innerHTML = html;
@@ -12115,6 +12413,9 @@ function verTimelineGlosa(){
   if(typeof cerrarModal === 'function'){ try{ cerrarModal(); }catch(_e){} }
   var btn = document.getElementById('sn-expediente');
   if(btn){ sidebarTab(btn, 'expediente'); }
+  // Lo que hubiera escrito en la caja era de otra búsqueda: no es de esta glosa.
+  var caja = document.getElementById('exp-q');
+  if(caja) caja.value = '';
   expAbrir(id);
 }
 
@@ -18970,23 +19271,116 @@ async function _reasignarGlosa(glosaId, nuevoEmail){
   }catch(e){ toast('Error','Conexión: ' + e.message, 'error'); }
 }
 
-// Ronda 43: eliminar glosa (mueve a papelera, restaurable 30d)
-async function eliminarGlosaUI(glosaId, factura){
-  var motivo = prompt(
-    '🗑 ELIMINAR glosa #' + glosaId + (factura ? ' (factura ' + factura + ')' : '') + '\n\n' +
-    'Se mueve a la PAPELERA, no se borra definitivamente. Puede restaurarla en 30 días desde el panel Papelera.\n\n' +
-    'Escriba una razón (recomendado):'
-  );
-  if(motivo === null) return; // cancel
+// ─── LA PREGUNTA DE «¿ELIMINAR ESTA GLOSA?» ──────────────────────────────
+// 12-11-2026 (PN-35), de la prueba y error de «Papelera». El menú «⋯ →
+// Eliminar» de «Mis glosas» preguntaba con una ventanita del navegador:
+// nombraba el número interno, la razón era «recomendada» y no avisaba nada.
+// Ahora la pregunta es una sola para toda la página: el motor dice cuál glosa
+// es y qué hay que saber antes (/glosas/{id}/antes-de-eliminar: si la
+// respuesta ya se radicó, si la entidad ya decidió, si está en conciliación o
+// si tiene nota crédito), y la razón es obligatoria. La bandeja nueva hace la
+// misma pregunta con la misma ruta (static/v2/v2-bandeja.js).
+function _elimCerrar(){
+  var caja = document.getElementById('elim-fondo');
+  if(caja && caja.parentNode) caja.parentNode.removeChild(caja);
+  document.removeEventListener('keydown', _elimTecla);
+}
+function _elimTecla(ev){ if(ev.key === 'Escape') _elimCerrar(); }
+
+// Abre la papelera con la factura ya escrita en el buscador.
+function irALaPapelera(factura){
+  var caja = document.getElementById('pap-buscar');
+  if(caja) caja.value = factura || '';
+  sidebarTab(document.querySelector('.sn-item[onclick*="papelera"]'), 'papelera');
+}
+
+function _elimPorQueNo(estado, detalle){
+  if(estado === 401) return 'La sesión se venció. Vuelva a entrar.';
+  if(estado === 403) return 'Eliminar glosas es de coordinación y administración.';
+  if(estado === 404) return 'Esa glosa ya no está: puede que otra persona la haya eliminado.';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  return 'El motor no pudo contestar (error ' + estado + '). Vuelva a intentarlo.';
+}
+
+async function pedirEliminarGlosa(glosaId, alTerminar){
+  var d;
   try{
-    var url = '/glosas/' + glosaId + (motivo ? ('?motivo=' + encodeURIComponent(motivo)) : '');
-    var r = await fetch(url, {method:'DELETE', headers: authH()});
-    var d = await r.json();
-    if(!r.ok){ toast('No se pudo eliminar', d.detail || ('Error ' + r.status), 'error'); return; }
-    toast('✓ Movida a papelera', 'Glosa #' + glosaId + ' se puede restaurar desde el panel Papelera', 'success');
+    var r = await fetch('/glosas/' + glosaId + '/antes-de-eliminar', {headers: authH()});
+    d = await r.json().catch(function(){ return {}; });
+    if(!r.ok){ toast('No se puede eliminar', _elimPorQueNo(r.status, d.detail), 'error'); return; }
+  }catch(e){ toast('No se puede eliminar', 'No se pudo hablar con el motor: ' + e.message, 'error'); return; }
+  _elimCerrar();
+  var minimo = d.largo_minimo_del_motivo || 3;
+  var dias = d.dias_para_restaurar || 30;
+  var fondo = document.createElement('div');
+  fondo.id = 'elim-fondo';
+  fondo.className = 'elim-fondo';
+  fondo.setAttribute('role', 'dialog');
+  fondo.setAttribute('aria-modal', 'true');
+  fondo.setAttribute('aria-labelledby', 'elim-titulo');
+  fondo.innerHTML =
+    '<div class="card-premium elim-caja">' +
+      '<h3 id="elim-titulo">Eliminar la glosa</h3>' +
+      '<p class="elim-cual">Factura <b>' + escHtml(d.factura || 'sin número') + '</b>' +
+        (d.entidad ? ' · ' + escHtml(d.entidad) : '') +
+        (d.codigo_glosa ? ' · código ' + escHtml(d.codigo_glosa) : '') +
+        ' · <b>' + fmtCOP(Number(d.valor_objetado || 0)) + '</b></p>' +
+      ((d.avisos || []).length
+        ? '<ul class="elim-avisos" id="elim-avisos">' + d.avisos.map(function(a){ return '<li>' + escHtml(a) + '</li>'; }).join('') + '</ul>'
+        : '') +
+      '<p class="elim-nota">Pasa a la papelera con todo lo suyo (conceptos, escrito, comentarios y conciliación). Se puede restaurar durante ' + dias + ' días; después se borra para siempre.</p>' +
+      '<label for="elim-motivo">¿Por qué se elimina? (obligatorio)</label>' +
+      '<textarea id="elim-motivo" rows="2" maxlength="300" placeholder="Ej.: se cargó dos veces el mismo Excel"></textarea>' +
+      '<p class="elim-error" id="elim-error" role="alert"></p>' +
+      '<div class="elim-botones">' +
+        '<button type="button" class="btn btn-ghost" id="elim-cancelar">Cancelar</button>' +
+        '<button type="button" class="btn elim-eliminar" id="elim-si">Eliminar</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(fondo);
+  document.addEventListener('keydown', _elimTecla);
+  var campo = document.getElementById('elim-motivo');
+  var error = document.getElementById('elim-error');
+  var si = document.getElementById('elim-si');
+  document.getElementById('elim-cancelar').onclick = _elimCerrar;
+  fondo.addEventListener('mousedown', function(ev){ if(ev.target === fondo) _elimCerrar(); });
+  si.onclick = async function(){
+    var motivo = campo.value.replace(/\s+/g, ' ').trim();
+    if(motivo.length < minimo){
+      error.textContent = 'Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».';
+      campo.focus();
+      return;
+    }
+    si.disabled = true; si.textContent = 'Eliminando…'; error.textContent = '';
+    try{
+      var cola = '?motivo=' + encodeURIComponent(motivo);
+      var r2 = await fetch('/glosas/' + glosaId + cola, {method:'DELETE', headers: authH()});
+      var d2 = await r2.json().catch(function(){ return {}; });
+      if(!r2.ok){
+        error.textContent = _elimPorQueNo(r2.status, d2.detail);
+        si.disabled = false; si.textContent = 'Eliminar';
+        return;
+      }
+      _elimCerrar();
+      toast('Glosa eliminada',
+        'La de la factura ' + (d.factura || 'sin número') + ' quedó en la papelera. Se puede restaurar durante ' + dias + ' días.',
+        'success',
+        {undo: function(){ irALaPapelera(d.factura); }, undoLabel: 'Ir a la papelera'});
+      if(typeof alTerminar === 'function') alTerminar();
+    }catch(e){
+      error.textContent = 'No se pudo hablar con el motor: ' + e.message;
+      si.disabled = false; si.textContent = 'Eliminar';
+    }
+  };
+  setTimeout(function(){ campo.focus(); }, 60);
+}
+
+// El menú «⋯ → Eliminar» de «Mis glosas» (solo coordinación y administración).
+async function eliminarGlosaUI(glosaId, factura){
+  return pedirEliminarGlosa(glosaId, function(){
     if(typeof loadMisGlosas === 'function') loadMisGlosas();
     if(typeof refrescarBadgeNotif === 'function') refrescarBadgeNotif();
-  }catch(e){ toast('Error','Conexión: ' + e.message, 'error'); }
+  });
 }
 
 async function verGlosa(id){
@@ -19179,6 +19573,11 @@ async function responderGlosa(id){
     var panelAnalizar = document.getElementById('p-analizar');
     if(panelAnalizar) panelAnalizar.classList.add('active');
     if(typeof paInicioSiHaceFalta === 'function') paInicioSiHaceFalta();
+    // 12-11-2026 (PN-36): aquí se cambia de pantalla a mano, sin pasar por
+    // tab(), y la página nueva no se enteraba: desde «Expediente», «Abrir en
+    // Analizar» mostraba Analizar con el menú todavía marcando «Expediente».
+    if(window.EXP && EXP.volverEn && typeof expQuitarVolver === 'function') expQuitarVolver();
+    if(window.EMBEBIDA && EMBEBIDA.activa) EMBEBIDA.avisar('pantalla', {id: 'analizar'});
 
     // 2. Pre-rellenar campos
     // EPS - intenta match en el select (incluye matches parciales porque la EPS puede venir con prefijo)
@@ -34100,33 +34499,12 @@ async function aplicarRefinar(){
 }
 
 // ─── ELIMINAR GLOSA ──────────────────────────────────────────────────────
+// 12-11-2026 (PN-35): esta era la «X» de «Historial», que preguntaba «¿Enviar
+// glosa #7913 a la papelera?» con el número interno y sin razón. Hoy ningún
+// botón de la página la llama. Se deja con la misma pregunta de todos los
+// sitios, por si vuelve a usarse.
 async function eliminarGlosa(id){
-  if(!confirm('¿Enviar glosa #'+id+' a la papelera?'))return;
-  try{
-    var r=await fetch('/glosas/'+id,{method:'DELETE',headers:authH()});
-    if(r.ok){
-      // Recargar historial
-      loadHist(1);
-      // Toast con opción de deshacer (8 seg)
-      toast(
-        'Glosa #'+id+' movida a papelera',
-        'Se puede recuperar desde el módulo Papelera',
-        'success',
-        {
-          undo: async function(){
-            try{
-              // Intentar restaurar desde papelera — necesita el ID de papelera
-              // Por ahora, guiamos al usuario a la papelera
-              sidebarTab(document.querySelector('.sn-item[onclick*=\'papelera\']'),'papelera');
-              toast('Papelera abierta','Busque su glosa y haga clic en «Restaurar»','info');
-            }catch(e){ toast('Error','No se pudo restaurar: '+e.message,'error'); }
-          },
-          undoLabel: 'Ir a papelera',
-        }
-      );
-    }
-    else{var d=await r.json();toast('Error',d.detail||'Error','error');}
-  }catch(e){toast('Error',e.message,'error');}
+  return pedirEliminarGlosa(id, function(){ loadHist(1); });
 }
 
 // ─── DECISIÓN EPS ─────────────────────────────────────────────────────────

@@ -59,45 +59,62 @@ def _cop(v: float) -> str:
     return "$" + f"{v:,.0f}".replace(",", ".")
 
 
+def _miles(n: int) -> str:
+    """3417 → «3.417», como lo escribe Inicio."""
+    return f"{int(n):,}".replace(",", ".")
+
+
 # ─── Las fuentes, cada una protegida ─────────────────────────────────────
 
 
 def _vencimientos(db) -> list[dict]:
-    from app.repositories.glosa_repository import GlosaRepository
+    """Lo vencido y lo que está por vencer, con LA regla de vencimientos.
 
+    12-11-2026 (PN-36, prueba y error de «Expediente»). Esto contaba por su
+    lado: pedía `alertas_proximas` y miraba los días guardados, con su propio
+    plazo de «5 días». En la copia de prueba decía 4.728 vencidas cuando Inicio,
+    la Bandeja y Vencimientos decían 3.417: más vencidas que glosas abiertas
+    (3.787). Ahora pide la misma cuenta que ellas (`bandeja_glosas.abiertas_y_plazos`),
+    con su mismo umbral de «críticas» y en días hábiles (PN-22, PN-24).
+    """
+    from app.models.db import GlosaRecord
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import bandeja_glosas
+
+    todas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    plazos = bandeja_glosas.abiertas_y_plazos(todas, con_ids=10)
+    umbral = plazos["umbral_dias"]
     acciones = []
-    alertas = GlosaRepository(db).alertas_proximas(dias_limite=5)
-    vencidas = [g for g in alertas if (g.dias_restantes or 0) <= 0]
-    por_vencer = [g for g in alertas if (g.dias_restantes or 0) > 0]
-    if vencidas:
-        valor = sum(float(g.valor_objetado or 0) for g in vencidas)
+    if plazos["vencidas"]:
+        valor = float(plazos["valor_vencidas"] or 0)
         acciones.append(
             _accion(
                 1,
                 "🔴",
-                f"{len(vencidas)} glosa(s) YA VENCIDAS sin cerrar",
+                f"{_miles(plazos['vencidas'])} glosa(s) YA VENCIDAS sin cerrar",
                 f"Hay {_cop(valor)} en riesgo de perderse por término: la EPS puede "
                 "ratificar de oficio lo no respondido a tiempo.",
                 "vencimientos",
                 "Ir a Vencimientos",
-                cantidad=len(vencidas),
+                cantidad=plazos["vencidas"],
                 valor=valor,
-                ids=[g.id for g in vencidas],
+                ids=plazos["ids_vencidas"],
             )
         )
-    if por_vencer:
-        valor = sum(float(g.valor_objetado or 0) for g in por_vencer)
+    if plazos["por_vencer"]:
+        valor = float(plazos["valor_por_vencer"] or 0)
+        cuando = "hoy" if umbral <= 0 else f"en {umbral} día(s) hábil(es) o menos"
         acciones.append(
             _accion(
                 2,
                 "🟠",
-                f"{len(por_vencer)} glosa(s) vencen en 5 días o menos",
-                f"{_cop(valor)} que todavía se salvan si se responden esta semana.",
+                f"{_miles(plazos['por_vencer'])} glosa(s) vencen {cuando}",
+                f"{_cop(valor)} que todavía se salvan si se responden a tiempo.",
                 "vencimientos",
                 "Ir a Vencimientos",
-                cantidad=len(por_vencer),
+                cantidad=plazos["por_vencer"],
                 valor=valor,
-                ids=[g.id for g in por_vencer],
+                ids=plazos["ids_por_vencer"],
             )
         )
     return acciones

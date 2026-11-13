@@ -302,13 +302,17 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
 
     Y consulta pierde otra, «Auditoría» (PN-34): el motor nunca le dejó leer
     el registro, así que el botón le abría una tabla vacía y dos avisos de
-    error."""
+    error.
+
+    Y otra más, «Papelera» (PN-35, la tarde del 12-11): el motor tampoco se
+    la deja mirar, y adentro solo le salía «no tiene permiso». El gestor la
+    conserva (31-08, Yesid: «que los gestores tengan permisos para mirar»)."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 28}, cuantas
+    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 27}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
@@ -317,6 +321,7 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
         "radicar-facturas",
         "validador",
         "validador-adres",
+        "papelera",
     ]
     # Las que todos ven son las del menú de arriba de antes (PN-19, PN-20).
     todos = {p for p, r in _renglones().items() if "todos: true" in r}
@@ -403,7 +408,11 @@ def test_las_repetidas_van_juntas_en_pestanas():
     pestanas = V2_BASE[V2_BASE.index("function pintarPestanas") :][:1400]
     assert "visiblesDe(f)" in pestanas and "if (visibles.length < 2" in pestanas
     marcar = V2_BASE[V2_BASE.index("function marcarEnElMenu") :][:700]
-    assert "var enElMenu = cabezaDe(id);" in marcar and "pintarPestanas(id);" in marcar
+    assert "var enElMenu = cabezaDe(id);" in marcar
+    # 12-11-2026 (PN-36): «Mi día», «Mi desempeño» e «Inteligencia», cuando
+    # coordinación las abre desde «Expediente», llevan las pestañas de
+    # «Expediente» (ninguna) y no las de «Inicio». Las demás, las suyas.
+    assert "pintarPestanas(desdeExpediente ? 'expediente' : id);" in marcar
     assert 'id="v2-pestanas"' in V2_HTML
 
 
@@ -432,9 +441,9 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
         "COORDINADOR": (17, 6),
         "SUPER_ADMIN": (17, 8),
         # Sin «Radicar facturas nuevas» (RF-14), sin «Validadores» (PN-28) y,
-        # desde el 12-11-2026, sin «Analizar glosa» (PN-33) ni «Auditoría»
-        # (PN-34), que estaba entre las plegadas.
-        "VIEWER": (13, 4),
+        # desde el 12-11-2026, sin «Analizar glosa» (PN-33), ni «Auditoría»
+        # (PN-34) ni «Papelera» (PN-35), que estaban entre las plegadas.
+        "VIEWER": (13, 3),
     }, cabezas_por_rol
 
 

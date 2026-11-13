@@ -831,7 +831,10 @@
     // el motor deja leer el registro. A consulta le salía en el menú y adentro
     // solo había errores.
     { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo', quien: 'coord' },
-    { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true },
+    // 12-11-2026 (PN-35): el gestor la mira (31-08: «que los gestores tengan
+    // permisos para mirar»). Consulta no: el motor no lo deja, y adentro solo
+    // le salía «no tiene permiso».
+    { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true, sinConsulta: true },
     { id: 'expediente', g: 'admin', t: 'Expediente', ico: 'buscar', quien: 'coord' },
     { id: 'admin-sugerencias', g: 'admin', t: 'Sugerencias', ico: 'idea', quien: 'admin' },
     { id: 'diagnostico', g: 'admin', t: 'Diagnóstico', ico: 'llave', quien: 'admin' },
@@ -1050,9 +1053,22 @@
   // La pantalla abierta, marcada en el menú: si es pestaña de una familia
   // (fase 2), se marca la entrada de la familia. Si está en un grupo plegado,
   // el grupo se abre para que se vea cuál es (sin cambiar lo que quedó guardado).
+  // PN-16 (29-10-2026): «Mi día», «Mi desempeño» e «Inteligencia» los abre
+  // coordinación desde «Expediente»; no están en su menú.
+  function seAbreDesdeExpediente(id) {
+    if (!V2.esCoordinacion()) return false;
+    var h = V2.pantallaDelMenu(id);
+    return id === 'inteligencia' || !!(h && h.enExpediente);
+  }
+  V2.seAbreDesdeExpediente = seAbreDesdeExpediente;
   function marcarEnElMenu(id) {
     var enElMenu = cabezaDe(id);
-    pintarPestanas(id);
+    // 12-11-2026 (PN-36): con una de esas tres abierta, el menú deja marcado
+    // «Expediente», que es de donde vienen y a donde vuelven. Antes quedaba
+    // marcado «Inicio» (con «Mi día» y «Mi desempeño») o nada («Inteligencia»).
+    var desdeExpediente = seAbreDesdeExpediente(id);
+    if (desdeExpediente) enElMenu = 'expediente';
+    pintarPestanas(desdeExpediente ? 'expediente' : id);
     document.querySelectorAll('#sidebar-nav .sn-item[data-pantalla]').forEach(function (a) {
       var activo = a.getAttribute('data-pantalla') === enElMenu;
       a.classList.toggle('active', activo);

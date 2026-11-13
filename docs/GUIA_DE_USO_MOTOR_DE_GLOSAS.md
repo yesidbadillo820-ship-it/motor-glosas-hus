@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 09-11-2026 · versión 1.1 · con el menú por etapas (PN-26). La versión 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 13-11-2026 · versión 1.2 · con los arreglos de las pruebas en vivo del 10 al 12 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -19,6 +19,7 @@
 
 ## Contenido
 
+- [Qué cambió en la versión 1.2](#qué-cambió-en-la-versión-12)
 - [1. Antes de empezar](#1-antes-de-empezar)
 - [2. El día a día, paso a paso](#2-el-día-a-día-paso-a-paso)
 - [3. Las pantallas del día a día, una por una](#3-las-pantallas-del-día-a-día-una-por-una)
@@ -26,6 +27,38 @@
 - [5. Las pantallas que se abren desde otras](#5-las-pantallas-que-se-abren-desde-otras)
 - [6. Preguntas frecuentes y mensajes del motor](#6-preguntas-frecuentes-y-mensajes-del-motor)
 - [7. Palabras que conviene conocer](#7-palabras-que-conviene-conocer)
+
+---
+
+## Qué cambió en la versión 1.2
+
+Del 10 al 12 de noviembre de 2026 cada pantalla pasó por una prueba en vivo, y lo que
+salió se arregló. Lo que cambia para quien usa el motor está en la sección de cada
+pantalla; aquí va el resumen.
+
+| Pantalla | Qué cambió | Dónde está |
+|---|---|---|
+| **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
+| **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
+| **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. | 3.3 y 3.4 |
+| **Analizar glosa** | Textos más claros y qué botones ve cada rol. | 3.5 |
+| **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
+| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. | 3.7 |
+| **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. | 3.8 |
+| **Pre-auditoría** | Los arreglos de la prueba en vivo, y las reglas para volver a cargar un envío (el del ADRES no tiene tope). | 3.9 |
+| **Importar recepción** | Casilla «No enviar correos de esta importación». | 3.10 |
+| **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
+| **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
+| **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
+| **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
+| **Configuración** | Ahora tiene dos pestañas: «Usuarios» y «Mi cuenta». | 4.5 |
+| **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
+| **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. | 4.13 |
+| **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
+
+**Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
+Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
+antes; lo de cada pantalla es igual.
 
 ---
 
@@ -116,7 +149,7 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 | Gestor | 30 | 16 a la vista y 3 plegadas | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
 | Coordinación | 36 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
 | Administración | 38 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 28 | 13 y 4 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
+| Consulta | 27 | 13 y 3 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
 
 Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
 vacaciones y su doble clave): es la primera pestaña de «Configuración».
@@ -406,7 +439,7 @@ Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
 | **Agregar la nota crédito** (o **Editar la nota crédito**) | Anota la nota crédito cuando se aceptó una parte. | Gestor, coordinación y administración, si hay valor aceptado |
 | **Mesa de conciliación ↗** | Abre la pantalla de conciliaciones. | Todos |
 | **Reasignar** | Le pasa la glosa a otro gestor. | Coordinación y administración |
-| **Eliminar (a la papelera)** | La manda a la papelera, de donde coordinación puede restaurarla. | Coordinación y administración |
+| **Eliminar (a la papelera)** | La manda a la papelera, de donde coordinación puede restaurarla. Antes dice cuál glosa es, avisa lo que hay que saber (si ya se radicó, si la entidad ya decidió…) y pide la razón, que es obligatoria (4.22). | Coordinación y administración |
 
 **Más abajo, la ficha trae:**
 
@@ -740,6 +773,11 @@ todos; la usa el equipo de pre-auditoría.
 | **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. Cada caja recibe solo su reporte: si se sube el otro, lo dice y no cambia nada. |
 | **Facturas que Facturación aún no ha enviado** | Las que ya se generaron y no han llegado a ningún oficio. En rojo, las que pasaron los 12 días hábiles. |
 | **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. |
+| **Cargar un envío** | En **Oficios y envíos**, se escribe el número del envío y se oprime **Ver antes** para saber qué va a pasar, y luego **Cargar envío**. El resultado (cuántas entraron y las alertas) queda a la vista en la misma ventana. |
+| **Volver a cargar un envío** | Cuando la entidad devuelve un envío, se carga en el oficio nuevo con el mismo número. Un mismo envío entra en **máximo 3 oficios**, más los que coordinación autorice como excepción. **El envío del ADRES no tiene ese tope**: el ADRES devuelve el paquete completo y se vuelve a cargar cada vez, y sus facturas ya radicadas vuelven a entrar para auditarse. Si un envío trae facturas del ADRES y de otra entidad, conserva el tope, y el aviso dice cuáles son de la otra entidad. |
+| **El tope de devoluciones** | Una factura se devuelve **máximo 3 veces**, también en el ADRES. La cuarta solo con la excepción que autoriza coordinación. |
+| **Quitar una factura o un envío** | Lo hacen coordinación o administración, con la 🗑 de la factura o la ✕ del envío, cuando algo entró por error. Si la factura nació en ese oficio, se borra; si venía de un oficio anterior, vuelve al estado que tenía allá, **con su cupo de devoluciones**. El aviso dice el estado en que quedó. |
+| **Factura pendiente en otro oficio** | Si el envío trae una factura que sigue sin auditar en otro oficio, aquí no entra. Se resuelve allá (radicar o devolver) y después coordinación quita el envío de este oficio con la ✕ y se vuelve a cargar. |
 | **Dejar pendiente** | Deshace una auditoría. Si la factura ya salió en un oficio de devolución, coordinación o administración elimina primero ese oficio en la pestaña **Oficios de devolución**. |
 | **Cerrar sesión** | Sale de la cuenta. |
 
@@ -1125,6 +1163,7 @@ ve:** todos los roles.
 | **📥 Importar recepción** | Sube el Excel del DGH para crear glosas. |
 | **🔄 Recargar** y **Actualizar** | Vuelven a cargar la lista. |
 | **Ver todas (admin)** | Coordinación y administración ven las de todos. |
+| **⋯ → Eliminar** (en cada renglón) | Solo coordinación y administración. Manda la glosa a la papelera. Hace la misma pregunta que la bandeja: dice cuál es, avisa lo que hay que saber y pide la razón, que es obligatoria (4.22). |
 
 > **¿No le salen glosas?** Pídale a administración que revise el **nombre** de su
 > usuario: tiene que coincidir con la columna GESTOR del Excel de recepción.
@@ -1187,14 +1226,27 @@ administración las abren desde «Expediente».
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** ver todo lo que ha pasado con una glosa en una sola pantalla: quién
-es, con qué contrato se defiende, qué ha pasado y qué soportes hay. **Quién la ve:**
-coordinación y administración.
+**Para qué sirve:** ver todo lo de una glosa en una sola pantalla: de qué factura es,
+con qué contrato se defiende, sus documentos y lo que ha pasado con ella. **Quién la
+ve:** coordinación y administración, desde el menú. El gestor y consulta la abren con
+el botón **📜 Línea de tiempo** de la ventana de una glosa, y ven lo mismo menos tres
+cosas: desde qué equipo se hizo cada cosa, lo que costó cada llamada a la IA y quién
+miró los documentos (eso es de «Auditoría»).
 
 | Botón o campo | Qué hace |
 |---|---|
-| **ID de glosa o factura** | Busca el expediente. |
-| **Mi día · Mi desempeño · Inteligencia** | Abren esas pantallas. |
+| **Número de la factura** y **Buscar** | Busca por factura: el número completo o una parte (mínimo dos letras o números), con o sin «HUS» y los ceros. Si hay varias facturas, las lista con su entidad, cuántas glosas tienen y cuánto suman; muestra las 20 más recientes y dice cuántas hay en total. Si lo escrito es además el número interno de una glosa, la ofrece aparte. |
+| **El aviso 🗑** | Si la glosa que se busca fue eliminada, lo dice: quién la eliminó, cuándo, por qué y cuántos días quedan para restaurarla. Trae el botón **Ir a la papelera** (no para consulta). |
+| **✏ Abrir en Analizar** | Lleva esa glosa a «Analizar glosa». No le sale a consulta. |
+| **📄 Ver toda la factura** | Junta arriba todas las glosas de esa factura, con sus totales y un botón por glosa. Al tocar una, su expediente se abre debajo y el resumen de la factura se queda. |
+| **El renglón ⚖️ Contrato** | Lo que dijo la verificación del contrato al analizar. Si la glosa todavía no se ha analizado, dice qué contrato regía según la malla **y con qué fecha se miró** (la de radicación de la factura, la de recepción de la glosa o la de hoy): no es la fecha del servicio. |
+| **Centro documental** | El PDF radicable, el escrito en texto y el paquete de evidencia, cada uno con **Abrir**. |
+| **Línea de tiempo** | Lo que ha pasado con la glosa, de lo más reciente a lo más viejo, con las mismas palabras de «Auditoría» y el nombre de quien lo hizo. **Más datos** abre el detalle de ese renglón. Los botones de arriba (Cambios, Escrito, Constancias del contrato, Comentarios, IA…) dejan solo lo de esa clase. |
+| **Mi día · Mi desempeño · Inteligencia** | Abren esas pantallas con «Expediente» marcado en el menú. Arriba traen **← Volver al expediente**, que regresa a lo que estaba abierto. |
+
+> **«Inteligencia» volvió a cargar el 12-11-2026.** Estuvo caída desde el 19-08. Cuenta
+> las vencidas y las que están por vencer con la misma regla de Inicio, la Bandeja y
+> «Vencimientos»: da los mismos números.
 
 ### 4.11 Malla contractual
 
@@ -1487,20 +1539,41 @@ el motor procese cada una. **Quién la ve:** todos los roles.
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** las glosas que se eliminaron, con su código, su valor, quién la
-eliminó y la fecha. **Quién la ve:** todos los roles.
-- **Restaurar** y **Purgar** son de coordinación y administración. **Purgar** la borra
-  del todo.
-- Los demás roles ven la papelera **solo para leer**.
-- **Actualizar** recarga la lista.
+**Para qué sirve:** las glosas que se eliminaron. De cada una dice la entidad, la
+factura, el código, el estado que tenía, el valor, **quién la eliminó y a qué hora**
+(hora de Bogotá), **por qué** y cuántos días le quedan. **Quién la ve:** gestor,
+coordinación y administración. El usuario de consulta no la tiene en el menú.
+
+| Botón o campo | Qué hace |
+|---|---|
+| **Buscar** | Por una parte de la factura, de la entidad, del código, de la razón o de quien la eliminó. No importan las tildes ni las mayúsculas. Al lado dice cuántas hay. |
+| **Restaurar** | Devuelve la glosa a la bandeja. La pregunta dice cuál es: factura, entidad y valor. Solo coordinación y administración. |
+| **Borrar para siempre** (antes «Purgar») | La saca de la papelera: ya no se puede restaurar. Queda anotado en «Auditoría». Solo coordinación y administración. |
+| **Actualizar** | Recarga la lista. |
+
+- El gestor ve la papelera **solo para leer**.
 - **Qué vuelve al restaurar** (desde el 12-11-2026): la glosa y lo que colgaba de ella,
   que son sus conceptos, las versiones del escrito, los comentarios y su conciliación.
   Vuelve con su mismo número, si nadie lo tomó. Las glosas borradas antes de esa fecha
   vuelven sin eso: de ellas no se guardó.
-- **A los 30 días** el motor la saca de la papelera para siempre. Queda anotado en
-  «Auditoría», con la factura y con quién la había borrado.
+- **Si la factura ya tiene otra glosa en la bandeja**, con el mismo código y de la
+  misma entidad (pasa cuando la factura se volvió a cargar), el renglón dice «Ya hay
+  otra en la bandeja» y al restaurar el motor avisa que quedarían dos. Se restaura
+  solo si se confirma, y queda anotado.
+- **A los 30 días** el motor la saca de la papelera para siempre, cada noche. Queda
+  anotado en «Auditoría», con la factura y con quién la había borrado.
 - Borrar una glosa también queda anotado en «Auditoría». Si el motor no puede guardar
   la copia en la papelera, no la borra.
+
+**Cómo se elimina una glosa** (coordinación y administración): desde la ficha de la
+bandeja, en «Más acciones → Eliminar (a la papelera)», o desde «Mis glosas», en el
+menú «⋯ → Eliminar». En los dos sitios la pregunta es la misma:
+
+- dice cuál glosa es: la factura, la entidad, el código y el valor;
+- **avisa** si la respuesta ya se radicó ante la entidad, si la entidad ya decidió, si
+  está en conciliación o si tiene nota crédito. Avisa, no impide: se puede eliminar;
+- **pide la razón, y es obligatoria** (al menos 3 letras). Queda en la papelera y en
+  «Auditoría».
 
 ### 4.23 Sugerencias
 
