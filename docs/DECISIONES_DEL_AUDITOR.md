@@ -209,10 +209,18 @@ decida (mandamiento 9 de `CLAUDE.md`).
     `D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt`.
   - `Y:` = `\\Prime\radicacion_2026`, con una carpeta por mes, como
     `Y:\8. AGOSTO 2026 - SOPORTES RADICACION`. Hay meses que se llaman distinto:
-    `Y:\9.SEPTIEMBRE - SOPORTES RADICACION` y
-    `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`. La de octubre es
+    `Y:\9.SEPTIEMBRE 2026 - SOPORTES RADICACION` (sin espacio después del «9.»)
+    y `Y:\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`. La de octubre es
     `Y:\10. OCTUBRE 2026 - SOPORTES RADICACION` (listado del PC, 27-10-2026: ahí
-    estaba la HUS0000565194 del lote del Dispensario del 26-10).
+    estaba la HUS0000565194 del lote del Dispensario del 26-10), y la de
+    noviembre, `Y:\11. NOVIEMBRE 2026 - SOPORTES RADICACION`.
+    *(13-11-2026: así venían septiembre y noviembre en la lista de carpetas que
+    pasó Yesid para sacar 34 facturas de COOSALUD, y las dos abrieron en la
+    corrida del PC. Hasta ese día aquí decía `Y:\9.SEPTIEMBRE - SOPORTES
+    RADICACION`, sin «2026», y esa salió «NO accesible». Que le hayan cambiado el
+    nombre es lo más probable, sin comprobar: el 08-10 el listado del servidor
+    la mostraba sin año.
+    `bitacora/2026-11-13_1433_coosalud-facturas-radicadas-por-regimen.md`)*
   - `Z:` = `\\Prime\servidor_cartera_glosas`. Las notificaciones están en
     `Z:\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\1-INFORMACION GESTORES\01. NOTIFICACION GLOSAS Y DEVOLUCIONES\2026`.
   - Las del Dispensario están en DS-18, y las del ADRES en AD-22.
