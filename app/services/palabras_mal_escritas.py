@@ -139,6 +139,15 @@ _ERRATAS_EN_SU_FRASE: tuple[tuple[re.Pattern[str], str, str], ...] = (
         "Batería «al límite» del 13-11-2026 (7685e122), L088, sección de soportes: «SE "
         "RECHAZA LA GLosa».",
     ),
+    # 13-11-2026 (séptima corrida). La tilde de más no va en la lista de palabras:
+    # esa se busca sin tildes, y sin la tilde la palabra está bien escrita.
+    (
+        re.compile(r"\bGLÓSAS\b"),
+        "GLOSAS",
+        "Batería masiva, tanda 2 (11-11-2026, a4afc97e), M142, y batería «al límite», "
+        "séptima corrida (4f7fa249, 13-11-2026), L001: «MANUAL ÚNICO DE DEVOLUCIONES, "
+        "GLÓSAS Y RESPUESTAS».",
+    ),
 )
 
 _LETRAS = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ"

@@ -79,8 +79,13 @@ _DOC_DEL_CASO = (
 # habla de una orden médica, ni «…POR EL REGISTRO SANITARIO» de un registro
 # clínico, ni «…POR LOS DOCUMENTOS CONTRACTUALES» de un soporte del caso
 # (13-10-2026).
+# 13-11-2026 (batería «al límite», séptima corrida, L099): también la lectura y la
+# interpretación del estudio. «EL PRESTADOR DISPONE DE LA LECTURA DEL ESTUDIO
+# FIRMANDA POR EL RADIOLOGO» salió LISTO sin ningún soporte a la vista: el freno
+# veía «DISPONE DEL INFORME» y no «DE LA LECTURA», que es lo que pide la causal SO0803.
 _DOC_ENTERO_DEL_CASO = (
     r"(?:HISTORIAS?|EPICRISIS|EXPEDIENTES?|FOLIOS?|NOTAS?|HOJAS?|DESCRIPCI[ÓO]N|INFORMES?"
+    r"|LECTURAS?|INTERPRETACI[ÓO]N(?:ES)?"
     r"|REGISTROS?(?!\s+SANITARIO)|[ÓO]RDEN(?:ES)?|RESULTADOS?|RIPS"
     r"|(?:SOPORTES?|DOCUMENTOS?)(?!\s+(?:CONTRACTUAL|PRECONTRACTUAL|DEL\s+CONTRATO|NORMATIV"
     r"|LEGAL|JUR[ÍI]DIC|TARIFARI)))\b"
@@ -214,7 +219,12 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"\bSE\s+ENCUENTRAN?\s+DISPONIBLES?\b"
     # - «SE REAFIRMA QUE EL HOSPITAL CUMPLIÓ CON LOS REQUISITOS DE DOCUMENTACIÓN» (L002).
     r"|CUMPL(?:I[ÓO]|E|EN)\s+CON\s+(?:(?:LOS|TODOS\s+LOS)\s+)?REQUISITOS\s+"
-    r"(?:DE\s+(?:LA\s+)?)?(?:DOCUMENTACI[ÓO]N|SOPORTES?|DOCUMENTALES)\b)",
+    r"(?:DE\s+(?:LA\s+)?)?(?:DOCUMENTACI[ÓO]N|SOPORTES?|DOCUMENTALES)\b"
+    # 13-11-2026 (séptima corrida, L086, sección de soportes): «DADO QUE EL HOSPITAL
+    # HA CUMPLIDO CON LA OBLIGACIÓN DE PRESENTAR LOS DOCUMENTOS REQUERIDOS».
+    r"|CUMPL(?:I[ÓO]|E|EN|IDO)\s+CON\s+(?:LA\s+|EL\s+|SU\s+)?(?:OBLIGACI[ÓO]N|DEBER|CARGA)\s+DE\s+"
+    r"(?:PRESENTAR|APORTAR|ALLEGAR|ENTREGAR|RADICAR|REMITIR|ADJUNTAR|ANEXAR)\s+"
+    r"(?:LA|LOS|TODA\s+LA|TODOS\s+LOS)\s+(?:DOCUMENTACI[ÓO]N|SOPORTES|DOCUMENTOS)\b)",
     re.IGNORECASE,
 )
 # Lo que niega o lo que pide la entidad no es afirmarlo: «LOS SOPORTES NO SE

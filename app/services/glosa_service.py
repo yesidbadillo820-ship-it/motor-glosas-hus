@@ -3276,18 +3276,86 @@ def _neutralizar_art_177_relleno(
     # Esa definición de EPS es de la Ley 100: el motor le atribuía al Código
     # Civil una cita que no es suya. Cuando la oración trae la cita textual, se
     # quita la oración entera.
+    # 13-11-2026 (batería «al límite», séptima corrida, código 4f7fa249). En 5 de
+    # los 16 escritos esta red dejó el papel dañado, y en los 825 escritos
+    # guardados hay 23 así:
+    # - «EN VIRTUD DEL ART. 177… «LAS ENTIDADES PROMOTORAS…», Y DE ACUERDO CON EL
+    #   CÓDIGO CIVIL…»: la oración se borraba desde el comienzo hasta la cita y
+    #   quedaba «…ESA DIFERENCIA., Y DE ACUERDO CON…» (L009; 11 escritos);
+    # - la cita ANTES de la referencia, «EN VIRTUD DE «LAS ENTIDADES PROMOTORAS…»,
+    #   ARTÍCULO 177…»: se cambiaba la referencia y la cita de la Ley 100 quedaba
+    #   sola, como si fuera del régimen tarifario (L011; 8 escritos);
+    # - «EN VIRTUD DE LA ART. 177…» quedaba «DE LA EL RÉGIMEN» (L087; 2);
+    # - «…ART. 177…, QUE RECONOCE LA OBLIGACIÓN DE LAS ENTIDADES PROMOTORAS…»: lo
+    #   que dice el art. 177, puesto en boca del régimen tarifario (L088; 2).
+    # Ahora la referencia y su cita (o su paráfrasis) se cambian juntas por el
+    # régimen, con el artículo que pide lo de delante («DEL», «AL», «EL»), y la
+    # oración sigue. Solo cuenta la cita que es del art. 177 (la que habla de las
+    # entidades promotoras o de la afiliación). La oración «EL ARTÍCULO 177…
+    # DISPONE QUE «…».» se sigue quitando entera (GL-4958), y la referencia sin
+    # cita se sigue cambiando, ahora con su artículo.
+    _ante_177 = r"(?P<ante>\b(?:DE\s+LA|DE\s+EL|DEL|DE|A\s+LA|AL|A|LA|EL)\s+)?"
+    _ref_177 = (
+        r"(?:ART[ÍI]?CULO?S?|ARTS?\.?)\s*177"
+        r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*\d{4}|\s+DE\s+\d{4})?"
+    )
+    _cita_177 = (
+        r"(?:«[^»]{0,800}?(?:ENTIDADES\s+PROMOTORAS|AFILIACI)[^»]{0,800}»"
+        r"|“[^”]{0,800}?(?:ENTIDADES\s+PROMOTORAS|AFILIACI)[^”]{0,800}”)"
+    )
+    _lo_que_dice_el_177 = (
+        r"\s*,\s*QUE\s+(?:RECONOCE|ESTABLECE|DEFINE|DISPONE|SE[ÑN]ALA|CONSAGRA|IMPONE"
+        r"|GARANTIZA|REGULA)\b[^.;,]{0,200}?(?:ENTIDADES\s+PROMOTORAS|\bEPS\b|AFILIACI"
+        r"|PLAN\s+DE\s+BENEFICIOS)[^.;,]{0,160}"
+    )
+    pat_177_con_su_cita = re.compile(
+        _ante_177
+        + r"(?:"
+        + _ref_177
+        + r"\s*,?\s*"
+        + _cita_177
+        + r"|"
+        + _cita_177
+        + r"\s*,?\s*(?P<par>\()?\s*(?:EL\s+|LA\s+)?"
+        + _ref_177
+        + r"\s*(?(par)\))"
+        + r"|"
+        + _ref_177
+        + _lo_que_dice_el_177
+        + r")",
+        re.IGNORECASE,
+    )
+    pat_177_solo = re.compile(_ante_177 + _ref_177, re.IGNORECASE)
+
+    def _el_regimen(m: "re.Match[str]") -> str:
+        ante = re.sub(r"\s+", " ", (m.group("ante") or "").strip().upper())
+        regimen = (
+            "RÉGIMEN TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — "
+            "ART. 1602 C.C. Y ART. 871 C.CO.)"
+        )
+        if ante in ("DE LA", "DE EL", "DEL", "DE"):
+            return "DEL " + regimen
+        if ante in ("A LA", "AL", "A"):
+            return "AL " + regimen
+        return "EL " + regimen
+
+    nuevo, n_con_su_cita = pat_177_con_su_cita.subn(_el_regimen, nuevo)
+    n += n_con_su_cita
+    # 13-11-2026: la oración se quita entera solo si la cita es la del art. 177. Con
+    # cualquier cita se llevaba también la de otra norma que viniera detrás («SEGÚN
+    # EL ART. 177… Y EL CÓDIGO CIVIL, «TODO CONTRATO…», SE SOLICITA…» quedaba «, SE
+    # SOLICITA…»).
     pat_art177_con_cita = re.compile(
-        r"(?:(?<=[.>])|^)[^.<>«»“”]*?" + pat_art177_bare.pattern + r"[^.<>«»“”]{0,160}?"
-        r"(?:«[^»]{1,800}»|“[^”]{1,800}”)\s*\.?",
+        r"(?:(?<=[.>])|^)[^.<>«»“”]*?"
+        + pat_art177_bare.pattern
+        + r"[^.<>«»“”]{0,160}?"
+        + _cita_177
+        + r"\s*\.?",
         re.IGNORECASE,
     )
     nuevo, n_con_cita = pat_art177_con_cita.subn("", nuevo)
     n += n_con_cita
-    nuevo, n_bare = pat_art177_bare.subn(
-        "EL RÉGIMEN TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — "
-        "ART. 1602 C.C. Y ART. 871 C.CO.)",
-        nuevo,
-    )
+    nuevo, n_bare = pat_177_solo.subn(_el_regimen, nuevo)
     n += n_bare
     # 14-10-2026 (batería b5dd0fd1, N06-E). Las tres limpiezas corrían sobre todo el
     # dictamen aunque no se hubiera quitado ningún art. 177: N06-3 citó la cláusula
@@ -13080,7 +13148,12 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"|\bNO\s+(?:HA\s+SIDO|FUE|EST[AÁ]|SE\s+HA)\s+(?:DEMOSTRAD|PROBAD|ACREDITAD|COMPROBAD"
     r"|SUSTENTAD|CORROBORAD)O\s+QUE\s+(?:SE\s+HAYA|HAYA\s+SIDO|SE\s+HUBIERA|HUBIERA\s+SIDO"
     r"|FUERA|FUE)\s+(?:(?:ANTERIORMENTE|PREVIAMENTE|YA)\s+)?"
-    r"(?:(?:RE)?(?:COBRAD|FACTURAD)|PAGAD|RECONOCID)[OA]",
+    r"(?:(?:RE)?(?:COBRAD|FACTURAD)|PAGAD|RECONOCID)[OA]"
+    # 13-11-2026 (séptima corrida, L002): «…DADO QUE EL SERVICIO… NO HA SIDO DEMOSTRADO
+    # COMO DUPLICADO EN EL EXPEDIENTE». La misma forma, con «COMO» en lugar de «QUE».
+    r"|\bNO\s+(?:HA\s+SIDO|FUE|EST[AÁ]|SE\s+HA)\s+(?:DEMOSTRAD|PROBAD|ACREDITAD|COMPROBAD"
+    r"|SUSTENTAD|CORROBORAD)[OA]\s+COMO\s+(?:DUPLICAD[OA]|REPETID[OA]"
+    r"|DOBLE\s+(?:COBRO|FACTURACI[OÓ]N)|COBRO\s+DOBLE)\b",
     re.IGNORECASE,
 )
 # Lo condicionado no niega: «SI NO HAY DUPLICIDAD, ANEXARÁ EL REGISTRO» es la
@@ -17249,37 +17322,47 @@ class GlosaService:
                     "Usar el nombre EXACTO de la entidad en la respuesta\n"
                     f'   ("{nombre_real}"), no genéricos como "LA ENTIDAD PAGADORA".\n'
                 )
+                # 14-10-2026 (R-08 de la revisión en contra). La orden de citar el
+                # art. 177 solo va si la red del art. 177
+                # (`_neutralizar_art_177_relleno`) no lo borra del escrito: en una
+                # glosa de tarifa lo borra, y quedaba como única orden algo que el
+                # motor quita. 13-11-2026 (séptima corrida de la batería «al
+                # límite»): también sin contrato. Ahí se le ordenaba siempre, y el
+                # M071 de la tanda 1 de la masiva (TA5701 del Dispensario) quedó con
+                # el rastro de la red: «…AL CATÁLOGO INSTITUCIONAL., Y DE CONFORMIDAD
+                # CON EL CÓDIGO CIVIL…». A la ARL su marco de riesgos laborales le
+                # llega siempre.
+                _sonda_177 = "CONFORME AL ARTÍCULO 177 DE LA LEY 100 DE 1993."
+                _el_177_se_queda = (
+                    _neutralizar_art_177_relleno(_sonda_177, texto_base, codigo_det) == _sonda_177
+                )
                 if _sin_contrato_de_verdad:
+                    _puntos_sin = [
+                        "Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
+                        "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n",
+                        "Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
+                        "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n",
+                        *(
+                            [_punto_3.split(". ", 1)[1]]
+                            if (_es_arl_caso or _el_177_se_queda)
+                            else []
+                        ),
+                        "NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
+                        "   exige consentimiento mutuo para modificar tarifas.\n",
+                        _punto_5,
+                        _punto_6,
+                    ]
                     hint_aseguradora = (
                         "\n\n═══════════════════════════════════════════════════════\n"
                         "⚠ ALERTA CRÍTICA: ASEGURADORA SOAT / ARL / PÓLIZA SIN CONTRATO\n"
                         f"Entidad detectada: {nombre_real}\n"
                         "═══════════════════════════════════════════════════════\n"
                         "Esta entidad paga bajo MANUAL TARIFARIO SOAT VIGENTE. DEBES:\n"
-                        "1. Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
-                        "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n"
-                        "2. Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
-                        "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n"
-                        f"{_punto_3}"
-                        "4. NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
-                        "   exige consentimiento mutuo para modificar tarifas.\n"
-                        f"5. {_punto_5}"
-                        f"6. {_punto_6}"
-                        "═══════════════════════════════════════════════════════"
+                        + "".join(f"{_i}. {_p}" for _i, _p in enumerate(_puntos_sin, start=1))
+                        + "═══════════════════════════════════════════════════════"
                     )
                 else:
-                    # 14-10-2026 (R-08 de la revisión en contra). Con contrato, la
-                    # orden de citar el art. 177 solo va si la red del art. 177
-                    # (`_neutralizar_art_177_relleno`) no lo borra del escrito: en
-                    # una glosa de tarifa lo borra, y quedaba como única orden
-                    # algo que el motor quita. Y los puntos van numerados desde 1
-                    # (antes «3, 5, 6»). A la ARL su marco de riesgos laborales
-                    # le llega siempre.
-                    _sonda_177 = "CONFORME AL ARTÍCULO 177 DE LA LEY 100 DE 1993."
-                    _el_177_se_queda = (
-                        _neutralizar_art_177_relleno(_sonda_177, texto_base, codigo_det)
-                        == _sonda_177
-                    )
+                    # Los puntos van numerados desde 1 (antes «3, 5, 6»).
                     _puntos_con = (
                         [_punto_3.split(". ", 1)[1]] if (_es_arl_caso or _el_177_se_queda) else []
                     ) + [_punto_5, _punto_6]
