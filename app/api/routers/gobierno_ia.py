@@ -19,6 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_coordinador_o_admin
+from app.core.logging_utils import huella_de_clave
 from app.database import get_db
 from app.models.db import AICallRecord, UsuarioRecord
 
@@ -161,10 +162,11 @@ async def probar_proveedores(
         ("groq", cfg.groq_api_key, lambda: svc._llamar_groq_con_retry(sistema, usuario)),
         ("anthropic", cfg.anthropic_api_key, lambda: svc._llamar_anthropic(sistema, usuario)),
     ):
-        # El prefijo de la clave probada (10 caracteres, no revela nada) es
-        # lo que permite comparar contra el log de arranque: si no coinciden,
-        # hay otro motor vivo respondiendo con la clave anterior.
-        pref = (clave or "")[:10]
+        # La huella de la clave probada permite ver si es la misma que usa el
+        # otro motor: si no coinciden, hay otro motor vivo respondiendo con la
+        # clave anterior. 13-11-2026 (P-208, Yesid: «Mostrar una huella»):
+        # antes eran sus 10 primeros caracteres.
+        pref = huella_de_clave(clave) if clave else ""
         if not clave:
             proveedores.append(
                 {

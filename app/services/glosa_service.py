@@ -27,7 +27,7 @@ from app.services import uvb as _uvb
 from app.services.pagador_normalizer import nombra_otra_unidad as _nombra_otra_unidad
 from app.services.pagador_normalizer import nombre_visible as _nombre_visible
 from app.models.schemas import GlosaInput, GlosaResult, SoportesCitados
-from app.core.logging_utils import logger
+from app.core.logging_utils import huella_de_clave, logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
 from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
 from app.utils.parsers_glosa import sin_lo_cobrado_ni_lo_pactado as _sin_lo_cobrado_ni_lo_pactado
@@ -197,16 +197,17 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
     if fallos:
         partes = []
         for item in fallos:
-            # (proveedor, error) o (proveedor, error, prefijo_de_clave)
+            # (proveedor, error) o (proveedor, error, huella_de_la_clave)
             nombre, err = item[0], item[1]
             pref = item[2] if len(item) > 2 else ""
             causa = _causa_corta(err)
             # Incidente 04-08-2026: con DOS motores vivos, el que respondía
             # tenía la clave anterior. Decir cuál clave se usó convierte un
             # misterio ("pero si ya la cambié") en un dato comparable con el
-            # log de arranque y con el panel de Diagnóstico.
+            # panel de Diagnóstico. 13-11-2026 (P-208): va la huella, no un
+            # pedazo de la clave.
             if pref and "clave" in causa:
-                causa = f"{causa} (la que usó: {pref}…)"
+                causa = f"{causa} (huella de la clave que usó: {pref})"
             partes.append(f"{nombre.upper()}: {causa}")
         detalle = " · ".join(partes)
         return (
@@ -15808,12 +15809,13 @@ class GlosaService:
         _timeout = httpx.Timeout(connect=10.0, read=90.0, write=30.0, pool=5.0)
         self.groq = AsyncGroq(api_key=groq_api_key, timeout=_timeout) if groq_api_key else None
         self.anthropic_key = anthropic_api_key or os.getenv("ANTHROPIC_API_KEY", "")
-        # Prefijo (10 caracteres) de la clave que ESTE servicio va a usar.
-        # Identifica sin revelar y viaja al aviso de error cuando el
-        # proveedor rechaza la clave — ver _mensaje_ia_caida.
+        # La huella de la clave que ESTE servicio va a usar. Viaja al aviso de
+        # error cuando el proveedor rechaza la clave — ver _mensaje_ia_caida.
+        # 13-11-2026 (P-208, Yesid: «Mostrar una huella»): antes eran sus 10
+        # primeros caracteres, y ese aviso lo ve cualquier gestor.
         self.pref_clave = {
-            "groq": (groq_api_key or "")[:10],
-            "anthropic": (self.anthropic_key or "")[:10],
+            "groq": huella_de_clave(groq_api_key) if groq_api_key else "",
+            "anthropic": huella_de_clave(self.anthropic_key) if self.anthropic_key else "",
         }
         # Jun-2026 (decisión Yesid): la cadena de DICTÁMENES queda en SOLO
         # Groq (primario, gratis/rápido) + Anthropic (calidad / casos
