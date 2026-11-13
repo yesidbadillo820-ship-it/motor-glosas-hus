@@ -23,6 +23,9 @@ lado, agrega que la entidad no probó. Y aparecieron dos fallas que eran del mot
    HA SIDO COMPROBADA POR LA EPS» (L010), «…HECHO QUE NO HA SIDO COMPROBADO» (L009), «LA
    ALEGACIÓN DE QUE… NO CONSTITUYE PRUEBA CONCRETA» (L002) y «SE RECHAZA LA IMPUGNACIÓN
    POR FALTA DE FUNDAMENTO» (L006; «…POR INEXISTENCIA DE INCONFORMIDAD TÉCNICA», L088).
+   Al medirlos contra los escritos guardados salió uno más, el M215 de la tanda 3 de la
+   masiva (11-11), que había salido LISTO: «…POR INEXISTENCIA DE DOBLE FACTURACIÓN» y «NO
+   HA SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE…».
 4. **Dos formas de afirmar soportes que nadie vio** (MG-02): «SE ENTREGÓ EL INFORME»
    (L089) y «EL ESTUDIO… FUE REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA»
    (L088).
@@ -68,6 +71,19 @@ _MOTIVO_CANTIDADES = (
 _MOTIVO_COBRO_DOBLE = "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe"
 _MOTIVO_SOPORTES = "Dice que aportó soportes pero no señala ninguno"
 _LOS_QUINCE = [f"L{n:03d}" for n in list(range(1, 12)) + list(range(86, 90))]
+# El escrito M215 de la tanda 3 de la batería masiva (11-11-2026, código b2d617ce),
+# tal cual salió en `BATERIA_IA_masiva_b4_b2d617ce.xlsx`: un caso inventado, sin
+# pacientes (`tools/bateria_ia_casos_4.json`).
+_M215_DE_LA_TANDA_3 = (
+    "ESE HUS NO ACEPTA LA GLOSA FA2702 POR CONCEPTO DE DOBLE FACTURACIÓN, DADO QUE EL SERVICIO "
+    "TROPONINA T CUANTITATIVA CON CUPS 903439, FACTURADO EN LA FACTURA HUS9821501000 POR UN "
+    "VALOR OBJETADO DE $ 109.100, NO HA SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE EN LA "
+    "FACTURA HUS9748381679 DEL 01/07/2026. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA PRESTACIÓN "
+    "Y, EN CASO DE CONFIRMARSE DUPLICIDAD, RECONOCERÁ EL VALOR CORRESPONDIENTE. EN VIRTUD DE LA "
+    "RESOLUCIÓN 2284/2023 DEL MINISTERIO DE SALUD, QUE REGULA EL PROCEDIMIENTO DE GLOSAS, Y DE "
+    "CONFORMIDAD CON EL DECRETO 4747/2007 Y LA LEY 1438/2011, SE RECHAZA LA IMPUGNACIÓN POR "
+    "INEXISTENCIA DE DOBLE FACTURACIÓN. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+)
 _EL_PARRAFO_DEL_MOTOR = (
     "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD EL SOPORTE ESPECÍFICO DE LA PRESTACIÓN."
 )
@@ -310,7 +326,7 @@ class TestLaEntidadNoProboDichoDeOtrasFormas:
     @pytest.mark.parametrize(
         "frase",
         [
-            # Solo nombran lo que objeta la entidad: así cierra la IA casi todo.
+            # Solo nombran lo que objeta la entidad: así cierra la IA muchos escritos.
             "SE RECHAZA LA OBJECIÓN POR DIFERENCIA DE CANTIDADES.",
             "SE RECHAZA LA IMPUGNACIÓN POR AUSENCIA DE EPICRISIS.",
             "SE RECHAZA LA IMPUGNACIÓN POR AUSENCIA DE ORDEN MÉDICA.",
@@ -371,6 +387,41 @@ class TestLaEntidadNoProboDichoDeOtrasFormas:
         ],
     )
     def test_no_niega_el_cobro_doble(self, frase):
+        assert gs.donde_niega_la_duplicidad(frase) is None, frase
+
+    def test_m215_de_la_tanda_3_salio_listo_y_ya_se_ve(self):
+        """Batería masiva, tanda 3 (11-11-2026, código b2d617ce): traía la fórmula y, al
+        lado, las dos formas. Salió LISTO; se vio al medir estos frenos contra los
+        escritos guardados."""
+        assert gs.trae_la_formula_del_auditor(_M215_DE_LA_TANDA_3)
+        m = gs.donde_niega_la_duplicidad(_M215_DE_LA_TANDA_3)
+        assert m and m.group(0) == "NO HA SIDO DEMOSTRADO QUE SE HAYA COBRADO"
+        resto = _M215_DE_LA_TANDA_3[m.end() :]
+        m2 = gs.donde_niega_la_duplicidad(resto)
+        assert m2 and m2.group(0) == "INEXISTENCIA DE DOBLE FACTURACIÓN"
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            "SE RECHAZA LA IMPUGNACIÓN POR INEXISTENCIA DE DOBLE FACTURACIÓN.",
+            "POR INEXISTENCIA DE LA SUPUESTA DOBLE FACTURACIÓN.",
+            "INEXISTENCIA DE COBRO DOBLE.",
+            "NO SE HA DEMOSTRADO QUE HAYA SIDO PAGADO EN OTRA CUENTA.",
+            "NO HA SIDO PROBADO QUE SE HAYA FACTURADO PREVIAMENTE EN LA FACTURA HUS97.",
+        ],
+    )
+    def test_las_formas_del_m215(self, frase):
+        assert gs.donde_niega_la_duplicidad(frase), frase
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            "SI NO HA SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTES, EL HOSPITAL APORTARÁ EL REGISTRO.",
+            "NO HA SIDO DEMOSTRADO QUE EL PACIENTE ESTUVIERA AFILIADO.",
+            "SE RECHAZA LA IMPUGNACIÓN POR INEXISTENCIA DE AUTORIZACIÓN REQUERIDA.",
+        ],
+    )
+    def test_lo_que_se_parece_y_no_niega_el_cobro_doble(self, frase):
         assert gs.donde_niega_la_duplicidad(frase) is None, frase
 
     def test_l002_de_punta_a_punta_queda_no_listo(self, monkeypatch):
