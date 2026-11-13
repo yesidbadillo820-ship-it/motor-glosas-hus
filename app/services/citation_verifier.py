@@ -888,6 +888,73 @@ def _oracion_de(texto: str, ini: int, fin: int) -> str:
     return texto[desde:hasta]
 
 
+# ── La oración que el motor dicta, si la IA la pone entre chevrones (13-11-2026) ──
+#
+# MG-08: «entre comillas, solo lo que el motor le entrega a la IA». Desde el 13-11
+# el motor le entrega la oración de la fórmula de MG-01, lista para copiar
+# (`glosa_service.oracion_de_la_formula`), y le pide escribirla sin comillas. Si
+# la IA se las pone con chevrones, esto la tomaba por la cita inventada de una
+# norma, y el pedido del segundo intento decía «Quita esa cita. No repitas ese
+# texto, ni entre comillas ni sin ellas»: justo la oración que el escrito tiene
+# que llevar. No es la cita de una norma: es lo que dice el hospital, con las
+# palabras que el motor le dio.
+#
+# Vale solo la oración completa y sola dentro de los chevrones, y solo si su
+# oración no se la atribuye a nada: «EL ARTÍCULO 57 ESTABLECE QUE «EL HOSPITAL
+# VERIFICARÁ…»» y «…» (ART. 57 DE LA LEY 1438) se siguen revisando, porque
+# ninguna norma dice eso. Una prueba la compara con la que dicta el motor.
+_ES_LA_ORACION_QUE_DICTA_EL_MOTOR = re.compile(
+    r"^\s*EL\s+HOSPITAL\s+VERIFICAR[ÁA]\s+EL\s+REGISTRO\s+"
+    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO)\s+Y,\s+SI\s+SE\s+CONFIRMA\s+"
+    r"(?:EL\s+DOBLE\s+COBRO|LA\s+DIFERENCIA(?:\s+DE\s+CANTIDADES)?),\s+RECONOCE\s+"
+    r"(?:ESE\s+VALOR|EL\s+VALOR\s+QUE\s+CORRESPONDA\s+A\s+ESA\s+DIFERENCIA)\s*\.?\s*$",
+    re.IGNORECASE,
+)
+# Lo que hace de una frase entre comillas la cita de una fuente: que su oración
+# nombre una norma, el contrato o una cláusula, o traiga el verbo con que se cita.
+_SE_LA_ATRIBUYE_A_ALGO = re.compile(
+    r"\b(?:ARTS?\.|(?:ART[ÍI]CULOS?|LEY(?:ES)?|DECRETOS?|RESOLUCI[ÓO]N(?:ES)?|CIRCULAR(?:ES)?"
+    r"|ACUERDOS?|CL[ÁA]USULAS?|CONTRATOS?|MANUAL(?:ES)?|ANEXOS?|SENTENCIAS?|C[ÓO]DIGOS?"
+    r"|CONSTITUCI[ÓO]N|NORMA(?:S|TIVA|TIVAS|TIVIDAD)?|DISPOSICI[ÓO]N(?:ES)?|REGLAMENTOS?"
+    r"|ESTATUTOS?|JURISPRUDENCIA"
+    r"|ESTABLECEN?|DISPONEN?|SE[ÑN]ALAN?|CONSAGRAN?|REZAN?|INDICAN?|PRECEPT[ÚU]AN?|RECUERDAN?"
+    r"|PREV[ÉE]N?|CONTEMPLAN?|ORDENAN?|DETERMINAN?|ESTIPULAN?|PACTAN?|REAFIRMAN?|PRESCRIBEN?"
+    r"|TEXTUALMENTE|LITERALMENTE|LEE)\b)",
+    re.IGNORECASE,
+)
+
+
+def _es_la_oracion_dictada_sin_atribuir(texto: str, ini: int, fin: int, contenido: str) -> bool:
+    """¿Lo que va entre los chevrones [ini, fin) es la oración de la fórmula que
+    dicta el motor, y su oración no se la atribuye a ninguna fuente?"""
+    if not _ES_LA_ORACION_QUE_DICTA_EL_MOTOR.match(contenido):
+        return False
+    desde = 0
+    for m in _FIN_DE_ORACION.finditer(texto):
+        if m.end() > ini:
+            break
+        desde = m.end()
+    resto = texto[fin:]
+    if contenido.rstrip().endswith("."):
+        # La oración cerró adentro de las comillas: detrás solo cuenta la
+        # referencia pegada entre paréntesis, «…» (ART. 57 DE LA LEY 1438).
+        pegado = re.match(r"\s*\([^)]{0,200}\)", resto)
+        despues = pegado.group(0) if pegado else ""
+    else:
+        m = _FIN_DE_ORACION.search(resto)
+        despues = resto[: m.start()] if m else resto
+    return not _SE_LA_ATRIBUYE_A_ALGO.search(texto[desde:ini] + " " + despues)
+
+
+def _citas_entre_chevrones(texto: str) -> list[str]:
+    """Lo que va entre chevrones, menos la oración que el propio motor dicta."""
+    return [
+        m.group(1)
+        for m in PAT_CITA_LITERAL.finditer(texto)
+        if not _es_la_oracion_dictada_sin_atribuir(texto, m.start(), m.end(), m.group(1))
+    ]
+
+
 def _como_fecha(valor):
     """Una fecha (date) a partir de date, datetime o «aaaa-mm-dd»; None si no."""
     from datetime import date, datetime
@@ -4242,7 +4309,7 @@ def verificar_citas(
     # dobles/simples cuando van atribuidas a una norma o cláusula
     # (ESTABLECE/DISPONE/...). Ambas se contrastan contra el mismo
     # corpus (normas + cláusulas reales del contrato en BD).
-    citas_literales = PAT_CITA_LITERAL.findall(texto)
+    citas_literales = _citas_entre_chevrones(texto)
     citas_literales += PAT_CITA_ATRIBUIDA.findall(texto)
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales

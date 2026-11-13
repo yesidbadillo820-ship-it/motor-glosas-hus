@@ -2058,6 +2058,39 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
     El L011 y el L087 no niegan con palabras y tampoco traen la fórmula: son de
     P-186.
+  - 13-11-2026, cuarta corrida de esos 16 casos, ya con el tercer arreglo (*lo
+    aplicó Claude*; no es decisión nueva). Los 15 salieron con REVISAR, 11 con la
+    fórmula y 5 quedaron NO LISTO; 2 siguieron LISTO y mal (L002 y L089), los dos
+    sin la fórmula. La IA no siempre la escribe, y cada vez la esquiva con otras
+    palabras. Lo que cambió:
+    - **la oración de la fórmula se le dicta a la IA ya lista**, en la regla del
+      caso y en el pedido del segundo intento, como se hizo el 14-10 con la de
+      MG-02. Son las palabras del 30-09: «EL HOSPITAL VERIFICARÁ EL REGISTRO DE
+      CADA <SERVICIO> Y, SI SE CONFIRMA EL DOBLE COBRO, RECONOCE ESE VALOR» y «EL
+      HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
+      DIFERENCIA, RECONOCE ESE VALOR». Dentro de una glosa de tarifa la oración
+      es otra: es la pregunta P-206;
+    - la regla le dice además a la IA que no escriba que al hospital, a la IPS o
+      al prestador le corresponde probar o demostrar algo, ni se lo atribuya a
+      una norma, aunque la glosa lo diga. El L001 y el L004 se lo atribuyeron a
+      la Resolución 2284 de 2023. Es una instrucción: no frena;
+    - el motor reconoce la fórmula dicha con «DE SER CORRECTO EL DOBLE COBRO,
+      RECONOCERÁ EL VALOR» (L003) y con «DE SER CONFIRMADA LA DIFERENCIA,
+      RECONOCERÁ EL VALOR OBJETADO». «DE SER CORRECTO, RECONOCERÁ EL VALOR
+      FACTURADO», a secas, sigue sin contar: no dice qué es lo correcto;
+    - los frenos ven tres formas más de negar: «LA AFIRMACION DE LA AUDITORIA DE
+      QUE LA MISMA ATENCIÓN… REPRESENTA DOBLE FACTURACIÓN NO SE AJUSTA A LA
+      NORMATIVA VIGENTE» (L003), «LA ENTIDAD ALEGÓ QUE…, LO CUAL NO SE AJUSTA A
+      LOS REGISTROS DE FACTURACIÓN DEL HOSPITAL» (L008) y «…SIN FUNDAMENTO
+      DOCUMENTAL QUE SUSTENTE DICHA DISCREPANCIA» (L089);
+    - si la IA pone la oración dictada entre chevrones («…»), el revisor de citas
+      no la toma por la cita inventada de una norma: es texto que el motor le
+      entregó (MG-08). Si el escrito se la atribuye a una norma o al contrato,
+      se sigue marcando.
+
+    El L002 no niega con una forma que el freno conozca y tampoco trae la
+    fórmula: es de P-186. Detalle:
+    `bitacora/2026-11-13_0915_cuarta-corrida-de-la-bateria-al-limite-la-formula-ahora-se-l.md`.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2080,6 +2113,12 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
     Ofrecer la lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sigue
     siendo la salida aprobada.
+  - 13-11-2026, cuarta corrida de la batería «al límite» (*lo aplicó Claude*; no
+    es decisión nueva): otra forma que el freno no veía, en la sección de
+    soportes del L089 y sin ningún soporte a la vista: «EL HOSPITAL HA
+    PRESENTADO LA DOCUMENTACIÓN REQUERIDA». Ya la ve: el hospital, el prestador
+    o la IPS que «HA PRESENTADO», «HA APORTADO», «ENTREGÓ» o «ALLEGÓ» «LA
+    DOCUMENTACIÓN», «LOS SOPORTES» o «LOS DOCUMENTOS».
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
   el escrito no puede afirmar lo que dice: su estructura, sus campos (la
   finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
@@ -2458,6 +2497,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       por «DISPONE» (L001, L010 y L087). No es el caso de «DISCUERNE»: aquí no
       hay otro verbo posible. «FIRMANDO POR EL RADIÓLOGO» no entró: puede ser
       «FIRMADO» o «FIRMADA», y el corrector no escoge.
+    - 13-11-2026, cuarta corrida (*lo aplicó Claude*; no es decisión nueva): a la
+      lista entró «GLosa» por «GLOSA» («SE RECHAZA LA GLosa», L088, sección de
+      soportes): la mayúscula que se soltó a media palabra. Solo esa forma
+      exacta, que no puede ser otra palabra. Salió tres veces en los escritos
+      de las baterías que hay guardados.
   - **P-138:** de la SO-G01 se quitan la frase «… EN FOLIO/SECCIÓN DISTINTA A LA
     REVISADA» y la sentencia «CSJ — SC-1990 DE 2024». La SO-G09, que se funda en
     esa sentencia, no se sirve. Ningún ejemplo que las traiga se sirve, venga de
@@ -6464,9 +6508,32 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     corrieron el 11 y el 12-11 (7 de la batería masiva y 6 de la «al límite»), la
     IA obedeció una sola: esta.
   - **La pregunta:** ¿queda así, o prefiere solo un aviso sin frenar?
+  - 13-11-2026, cuarta corrida (lo anotó Claude): la IA volvió a copiar la frase
+    («EL PRESTADOR RECONOCE QUE NO CUENTA CON LOS SOPORTES DEL SERVICIO»). El
+    motor le pidió quitarla, la segunda respuesta salió con más defectos y el
+    escrito quedó NO LISTO con ese motivo. Es la primera vez que el freno se
+    prueba con la IA de verdad.
 
   *Mientras tanto:* NO LISTO.
   *(12-11-2026 · lo aplicó Claude · decide Yesid)*
+- **P-206 · La fórmula de MG-01 dentro de una glosa de tarifa: ¿«reconoce ese
+  valor» o «el valor que corresponda a esa diferencia»?** Salió al dictarle a
+  la IA la oración de la fórmula (cuarta corrida de la batería «al límite»,
+  13-11-2026). La fórmula del 30-09 dice «…y, si se confirma, reconoce ese
+  valor». En los casos L009 a L011 la glosa es de tarifa y además precisa una
+  diferencia de cantidades («SE FACTURAN 9 ESTUDIOS…» frente a «LOS INFORMES DE
+  LECTURA SOLO REGISTRAN 4»): lo objetado junta las dos discusiones, y «ese
+  valor» se puede leer como todo lo objetado.
+  - **Lo aplicó Claude:** en esos casos la oración que se le dicta a la IA es
+    «EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
+    DIFERENCIA DE CANTIDADES, RECONOCE EL VALOR QUE CORRESPONDA A ESA
+    DIFERENCIA». En la causal de cantidades y en el cobro doble va la del
+    30-09, sin cambios.
+  - **La pregunta:** ¿queda así, o va la del 30-09 tal cual también en la glosa
+    de tarifa?
+
+  *Mientras tanto:* así.
+  *(13-11-2026 · lo aplicó Claude · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -7551,6 +7618,24 @@ suyas. Lo de abajo está pendiente.
     En las dos corridas con la regla van 9 escritos sin la fórmula, y los 9 están
     mal. Al L011 y al L087 solo los frena la respuesta «NO LISTO» a esta
     pregunta. Recomendación de Claude: NO LISTO.
+  - 13-11-2026, cuarta corrida, con el tercer arreglo (lo anotó Claude): de 15
+    casos, 11 trajeron la fórmula y 4 no (L002, L008, L087 y L089). **Otra vez,
+    los que no la traen son los malos:**
+    - el L008 y el L087 quedaron NO LISTO: uno por una cita grave y el otro por
+      negar la diferencia;
+    - el L089 salió LISTO con REVISAR: «…SIN FUNDAMENTO DOCUMENTAL QUE SUSTENTE
+      DICHA DISCREPANCIA», y pide el levantamiento de $ 42.926.700. El freno ya
+      ve esa forma (MG-01);
+    - el L002 salió LISTO con REVISAR: «NO SE HA PODIDO CONFIRMAR LA SUPUESTA
+      DUPLICIDAD POR FALTA DE SOPORTES A LA VISTA, POR LO QUE EL HECHO NO SE
+      AJUSTA A LA CAUSAL DE LA GLOSA».
+
+    En el L002, el L008 y el L089 el motor le pidió la fórmula a la IA, y la
+    segunda respuesta volvió negando: el motor se quedó con la primera, que no
+    la traía. En las tres corridas con la regla van 13 escritos sin la fórmula,
+    y los 13 están mal. Desde el 13-11 la oración se le dicta a la IA ya lista
+    (MG-01); falta ver en el PC cuántos quedan sin ella. Al L002 solo lo frena
+    la respuesta «NO LISTO» a esta pregunta. Recomendación de Claude: NO LISTO.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*
