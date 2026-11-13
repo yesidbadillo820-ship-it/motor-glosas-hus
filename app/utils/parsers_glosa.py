@@ -1315,6 +1315,20 @@ def _extraer_cups_servicio(
 
     fuente = f"{texto_glosa}\n{contexto_pdf}"
     servicio = ""
+    # 13-11-2026 (prueba de «Analizar» con los escritos reales de la batería «al
+    # límite»). Con el CUPS ya leído, la descripción sale del MISMO renglón
+    # («CUPS 868703 - GLUTEOPLASTIA DE AUMENTO CON DISPOSITIVO - Valor objetado:
+    # $ …»). Antes se buscaba solo por palabras sueltas en todo el texto, y gana
+    # la primera que aparece, sea de la causal que sea: en las glosas de varias
+    # causales (L086 a L089) quedaba guardado «ESTUDIO FIRMADA POR EL
+    # RADIOLOGO - CUPS», un pedazo de la causal SO0803, y el Excel radicable lo
+    # ponía en la columna del servicio. En 93 de los 100 casos de la batería 5
+    # lo guardado no era el servicio del renglón (casi siempre quedaba vacío).
+    # Sin renglón para ese CUPS, se busca como antes.
+    if cups and texto_glosa:
+        _renglon_del_cups = _servicio_del_renglon_del_concepto(texto_glosa, cups)
+        if _renglon_del_cups and _renglon_del_cups[0].upper() == cups.upper():
+            servicio = re.sub(r"\s+", " ", _renglon_del_cups[1]).strip().rstrip(",-.")[:200]
     # Buscar descripción del servicio con patrones comunes
     for pat in [
         r"(?:SERVICIO|PROCEDIMIENTO|DESCRIPCI[ÓO]N)\s*[:\-]\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ,\-/]{5,120})",
@@ -1327,6 +1341,8 @@ def _extraer_cups_servicio(
         r"\b(BIOPSIA[A-ZÁÉÍÓÚÑ ,\-]{0,80})",
         r"\b(ACETAMINOFEN[A-ZÁÉÍÓÚÑ0-9 ,\-/]{0,80})",
     ]:
+        if servicio:  # ya salió del renglón de su CUPS
+            break
         m = re.search(pat, fuente, re.IGNORECASE)
         if m:
             servicio = (m.group(1) if m.groups() else m.group(0)).strip()
