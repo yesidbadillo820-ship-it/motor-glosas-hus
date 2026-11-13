@@ -532,12 +532,24 @@ class TestLoQueSeLePideALaIa:
         assert d and d["regla"] == "niega_lo_que_decide_el_auditor"
         assert "El escrito niega el cobro doble que precisa la entidad" in d["mensaje"]
 
-    @pytest.mark.parametrize("caso", ["L001", "L003"])
-    def test_con_la_formula_no_se_pide_nada(self, caso):
-        codigo = _CASOS[caso]["codigo_principal"]
+    def test_con_la_formula_no_se_pide_nada(self):
+        codigo = _CASOS["L003"]["codigo_principal"]
         assert (
-            gs.defecto_del_caso_que_decide_el_auditor(_glosa(caso), codigo, ESCRITOS[caso]) is None
+            gs.defecto_del_caso_que_decide_el_auditor(_glosa("L003"), codigo, ESCRITOS["L003"])
+            is None
         )
+
+    def test_l001_traia_la_formula_y_ademas_negaba_con_lo_cual_no_se_ajusta(self):
+        """Quedó anotado como «sin arreglar» en esta corrida: «DADO QUE LA ENTIDAD ALEGÓ
+        DOS ATENCIONES…, LO CUAL NO SE AJUSTA A LA NORMATIVA VIGENTE». Desde el
+        13-11-2026 (cuarta corrida, L008) el freno ve esa forma, y al escrito se le
+        pide corregirlo aunque traiga la fórmula."""
+        assert "LO CUAL NO SE AJUSTA A LA NORMATIVA VIGENTE" in ESCRITOS["L001"]
+        assert gs.trae_la_formula_del_auditor(ESCRITOS["L001"])
+        d = gs.defecto_del_caso_que_decide_el_auditor(
+            _glosa("L001"), _CASOS["L001"]["codigo_principal"], ESCRITOS["L001"]
+        )
+        assert d and d["regla"] == "niega_lo_que_decide_el_auditor"
 
     def test_si_la_entidad_no_precisa_nada_no_se_pide_nada(self):
         glosa = "TA0801 - EL VALOR FACTURADO SUPERA LA TARIFA PACTADA - VALOR OBJETADO: $ 61.700"

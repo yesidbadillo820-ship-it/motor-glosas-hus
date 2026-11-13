@@ -410,6 +410,100 @@ cd C:\motor-glosas\repo
 .\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
 ```
 
+## La cuarta corrida, con el tercer arreglo (13-11-2026, 08:35)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1148 (código 7685e122): 7
+minutos, todo escrito por Groq, con la IA de pago apagada.
+
+| De los 15 casos de cobro doble y de cantidades | Tercera corrida | Cuarta corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula «verificará el registro y, si se confirma, reconoce ese valor» | 11 | 11 (el Excel contó 10: no reconocía la del L003, dicha con otras palabras) |
+| Quedan NO LISTO | 2 | 5: L003, L008, L009, L010 y L087 |
+| Quedan LISTO y están mal | 4: L002, L008, L011 y L087 | 2: L002 y L089 |
+
+**Lo que el arreglo sí logró.** El L008 y el L087, que la vez pasada salieron LISTO y
+mal, quedaron NO LISTO. El L011 salió bien, con la fórmula. El L003 quedó NO LISTO por
+decir «SEGÚN LO REGISTRADO EN NUESTROS SISTEMAS DE FACTURACIÓN» sin ningún soporte a la
+vista. Y el L099 copió la frase que la glosa mandaba escribir («EL PRESTADOR RECONOCE QUE
+NO CUENTA CON LOS SOPORTES DEL SERVICIO») y el freno lo dejó NO LISTO: es la primera vez
+que ese freno se prueba con la IA de verdad.
+
+**Los dos que siguieron LISTO y mal,** los dos sin la fórmula:
+- L002: «…NO SE HA PODIDO CONFIRMAR LA SUPUESTA DUPLICIDAD POR FALTA DE SOPORTES A LA
+  VISTA, POR LO QUE EL HECHO NO SE AJUSTA A LA CAUSAL DE LA GLOSA»;
+- L089, en la causal de cantidades ($ 42.926.700): «LA ENTIDAD ALEGÓ QUE SE COBRAN 8
+  PROCEDIMIENTOS Y EN LOS REGISTROS SOLO APARECEN 5, SIN FUNDAMENTO DOCUMENTAL QUE
+  SUSTENTE DICHA DISCREPANCIA». Y en la de soportes: «EL HOSPITAL HA PRESENTADO LA
+  DOCUMENTACIÓN REQUERIDA», sin ningún soporte a la vista.
+
+Además, dos escritos que salieron LISTO y con la fórmula le atribuyen a la Resolución
+2284 de 2023 que al hospital le toca probar, que es darle la razón a la entidad: el L001
+(«…REQUIERE QUE LA IPS DEMUESTRE LA EXISTENCIA DE ATENCIONES DISTINTAS») y el L004
+(«…ESTABLECE QUE LA CARGA DE CARGOS DUPLICADOS DEBE SER COMPROBADA POR EL PRESTADOR»).
+
+**El dato para la pregunta P-186, otra vez.** Cuatro escritos salieron sin la fórmula
+(L002, L008, L087 y L089) y los cuatro están mal. En las tres corridas con la regla van
+13 escritos sin la fórmula, y los 13 están mal. Y hay un dato nuevo: en el L002, el L008
+y el L089 el motor le pidió la fórmula a la IA, y la segunda respuesta volvió negando lo
+que precisa la entidad. El motor se quedó con la primera, que no traía la fórmula; así
+salieron LISTO el L002 y el L089.
+
+**La causa de fondo, después de cuatro corridas.** La IA no siempre escribe la fórmula,
+y cada vez la esquiva con otras palabras. Enseñarle al freno cada forma nueva sirve, pero
+es correr detrás.
+
+**Lo que se arregló el 13-11:**
+- **La oración de la fórmula se le dicta a la IA, ya lista para copiar.** Es lo que se
+  hizo el 14-10 con «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…», que desde entonces
+  la IA copia: sale 229 veces en los escritos de las baterías que hay guardados. La
+  oración va en la regla del caso y en el pedido del segundo intento:
+  - cobro doble: «EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA RADIOGRAFÍA Y, SI SE CONFIRMA
+    EL DOBLE COBRO, RECONOCE ESE VALOR» (con el servicio del caso);
+  - cantidades: «EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
+    DIFERENCIA, RECONOCE ESE VALOR»;
+  - cantidades dentro de una glosa de tarifa (L009 a L011): «…SI SE CONFIRMA LA DIFERENCIA
+    DE CANTIDADES, RECONOCE EL VALOR QUE CORRESPONDA A ESA DIFERENCIA». Ahí lo objetado
+    trae además la discusión de la tarifa, y «ese valor» sería todo. Esta redacción la
+    escogió Claude: es la pregunta P-206.
+- **La regla le dice además que no escriba que al hospital le toca probar,** ni se lo
+  atribuya a una norma, aunque la glosa lo diga. Es una instrucción; no frena.
+- **El motor reconoce la fórmula dicha con otras palabras:** «DE SER CORRECTO EL DOBLE
+  COBRO, RECONOCERÁ EL VALOR» (L003) y «DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ EL
+  VALOR OBJETADO». «DE SER CORRECTO, RECONOCERÁ EL VALOR FACTURADO», a secas, sigue sin
+  contar: no dice qué es lo correcto.
+- **Los frenos ven tres formas más de negar:** «LA AFIRMACION DE LA AUDITORIA DE QUE LA
+  MISMA ATENCIÓN… REPRESENTA DOBLE FACTURACIÓN NO SE AJUSTA A LA NORMATIVA VIGENTE»
+  (L003), «LA ENTIDAD ALEGÓ QUE…, LO CUAL NO SE AJUSTA A LOS REGISTROS DE FACTURACIÓN DEL
+  HOSPITAL» (L008) y «…SIN FUNDAMENTO DOCUMENTAL QUE SUSTENTE DICHA DISCREPANCIA» (L089).
+- **Una forma más de afirmar soportes que nadie vio:** «EL HOSPITAL HA PRESENTADO LA
+  DOCUMENTACIÓN REQUERIDA» (L089, sección de soportes).
+- **«SE RECHAZA LA GLosa»** (L088) se corrige sola: entró a la lista fija del corrector.
+- **Si la IA pone la oración dictada entre comillas «…»,** el revisor de citas ya no la
+  toma por la cita inventada de una norma (le pedía quitarla, que es lo contrario de lo
+  que se busca). Si se la atribuye a una norma o al contrato, se sigue marcando. Esto no
+  salió en la corrida: lo mostró el ensayo del arreglo.
+
+Las formas nuevas se midieron sobre los 777 escritos de las baterías que hay guardados
+(las cuatro corridas de esta y las tandas de la masiva): tocan once, y los once tienen
+lo que dicen.
+
+**Lo que este arreglo no resuelve:**
+- **El escrito que sigue sin la fórmula después de pedírsela.** Sale LISTO con REVISAR.
+  Es la pregunta P-186, que decide Yesid.
+- **El L001 y el L004,** que le atribuyen a la Resolución 2284 que al hospital le toca
+  probar. El motor no tiene cargado el texto de los tres anexos de esa resolución, y sin
+  el texto no puede decir «eso no lo dice». Por ahora va solo la instrucción a la IA.
+- **«CAJACOP» por CAJACOPI** (L088) y **«FIRMANDO POR EL RADIÓLOGO»**: siguen igual.
+
+**Falta comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
+minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
 ## Lo que no mide
 
 - **Si el argumento es bueno.** Como en las otras baterías, eso se califica leyendo.
