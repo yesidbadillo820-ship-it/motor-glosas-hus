@@ -244,6 +244,7 @@ def _pintar_tabla(datos: dict | None = None) -> dict:
             "gaPuedeRepartirArea",
             "gaCeldaArea",
             "gaCeldaCentro",
+            "paPesosParaElCampo",  # la casilla del valor aceptado (13-11-2026)
             "gaCeldaAceptado",
             # 21-08-2026: `gaPintar` ahora llama al aviso de causales repetidas
             # y a la barra de filtro. Sin traerlas, este banco de pruebas

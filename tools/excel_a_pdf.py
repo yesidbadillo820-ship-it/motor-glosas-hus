@@ -40,6 +40,7 @@ import argparse
 import contextlib
 import csv
 import logging
+import os
 import shutil
 import subprocess
 import tempfile
@@ -157,6 +158,20 @@ def hay_excel() -> bool:
     return True
 
 
+def entorno_para_libreoffice(sistema: str = os.name) -> dict[str, str] | None:
+    """Las variables con que se abre LibreOffice: los pesos como en Colombia.
+
+    El formato de las celdas del detallado deja los separadores al idioma del
+    equipo. En Linux (Claude en la nube) LibreOffice arranca en inglés y el PDF
+    salía con «$ 999,871.00» en vez de «$ 999.871,00» (13-11-2026, paquete
+    ADRES 31112). En Windows se deja la configuración del equipo, que en el PC
+    de cartera ya es la de Colombia.
+    """
+    if sistema == "nt":
+        return None
+    return {**os.environ, "LANG": "es_CO.UTF-8", "LC_ALL": "es_CO.UTF-8"}
+
+
 def convertir_con_libreoffice(
     pendientes: list[Conversion], binario: str, lote: int = 25, tiempo_limite: int = 600
 ) -> None:
@@ -199,6 +214,7 @@ def convertir_con_libreoffice(
                         errors="replace",
                         timeout=tiempo_limite,
                         check=False,
+                        env=entorno_para_libreoffice(),
                     )
                 except subprocess.TimeoutExpired:
                     for c in tanda:
