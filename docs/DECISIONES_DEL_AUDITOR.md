@@ -257,6 +257,19 @@ decida (mandamiento 9 de `CLAUDE.md`).
     antes de algo delicado (`motorglosas-antes-fusion-….db`) no se cuentan
     entre las 3 ni se borran solas, y se guardan en
     `D:\motor-glosas\copias_especiales`.
+  - **La caché de Chrome no se tocó el 13-11.** Con C: en 4,19 GB libres se le
+    propuso limpiar las copias que dejó la batería, los temporales de más de 7
+    días, la caché de Chrome, la de npm y la papelera de C:. Contestó: «el
+    chrome no lo vamos a tocar de resto tocar todo». Las copias y los
+    temporales liberaron 2,70 GB (quedó en 8,72 GB). *(13-11-2026 · chat de ese
+    día · `bitacora/2026-11-13_1424_disco-c-del-13-11-y-las-copias-de-la-bateria-que-se-borran-s.md`)*
+  - **Lo aplicó Claude** (13-11-2026; falta que lo confirme): la batería de
+    prueba de la IA borra sola, al arrancar, las copias de la base de las
+    corridas cortadas con otro código, de cualquier día, porque esas ya no se
+    pueden seguir. Si hay otra batería corriendo, o no se sabe el código del
+    motor, solo avisa. Es la tercera vez que se juntaban en C: (07-10, 20-10 y
+    13-11). La copia de una corrida cortada que el mismo código todavía puede
+    seguir no se toca.
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
@@ -2154,6 +2167,24 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
     Detalle:
     `bitacora/2026-11-13_1050_quinta-corrida-de-la-bateria-al-limite-la-oracion-dictada-fu.md`.
+  - 13-11-2026, sexta corrida de esos 16 casos, la primera con el encabezado
+    nuevo de Groq (*lo aplicó Claude*; no es decisión nueva). 13 de 15 trajeron
+    la fórmula, los 13 con la oración dictada tal cual. La IA dejó de poner «la
+    entidad no probó» en el segundo párrafo, pero lo metió en el de las normas,
+    en boca de una resolución, y 7 de 15 salieron LISTO así. Lo que cambió:
+    - los frenos ven tres formas más: «…NO CONFIGURA AUTOMÁTICAMENTE
+      DUPLICIDAD» (L001), «SE RECHAZA LA IMPOSICIÓN DE LA DEDUCCIÓN PORFALTA DE
+      PRUEBA» (L006) y «LA DIFERENCIA RECLAMADA NO SE ENCUENTRA SUSTENTADA»
+      (L008). Medidas contra los 809 escritos guardados, solo marcan esos tres;
+    - el L002 copió el nombre de la instrucción: «…Y, CONFORME A LA REGLA DE
+      ESTE CASO, EL HOSPITAL VERIFICARÁ…». Ese nombre («REGLA DE ESTE CASO»,
+      «MOLDE DE REFUTACIÓN», «ORACIÓN DEL PUNTO 3») pide un segundo intento y no
+      deja el escrito NO LISTO, como la fuga del aviso de expediente.
+
+    Quedó sin freno «SE REAFIRMA QUE EL CARGO ES LEGÍTIMO Y NO EXISTE MOTIVO DE
+    GLOSA» (L004): en los 180 escritos guardados de estos casos sale cuatro
+    veces, y una no niega. Lo de raíz es de P-212. Detalle:
+    `bitacora/2026-11-13_1424_sexta-corrida-de-la-bateria-al-limite-la-entidad-no-probo-en.md`.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2188,6 +2219,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     FUE REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA» (L088). «SE
     ENTREGÓ» cuenta solo con un documento detrás: «SE ENTREGÓ EL MEDICAMENTO»
     no habla de un soporte.
+  - 13-11-2026, sexta corrida (*lo aplicó Claude*; no es decisión nueva): cinco
+    formas más, sin ningún soporte a la vista: «CUMPLIÓ CON LOS REQUISITOS DE
+    DOCUMENTACIÓN» (L002), «CUENTA CON LA DOCUMENTACIÓN REQUERIDA» (L086), «FUE
+    REALIZADO Y FIRMADO POR EL RADIOLOGO… EL INFORME DE LECTURA SE ENCUENTRA
+    DISPONIBLE» (L087), «…LOS CUALES HAN SIDO PRESENTADOS EN EL EXPEDIENTE»
+    (L088) y «CUENTA CON INTERPRETACIÓN… LOS SOPORTES REQUERIDOS HAN SIDO
+    GENERADOS» (L099). Un «NO» o un «SI» delante las vuelve negación o
+    condición. Medidas contra los 809 escritos guardados, salieron cinco más de
+    corridas viejas que habían salido LISTO (L026, L033, L073 y L098 de la
+    primera corrida al límite; M282 de la tanda 3 de la masiva), y ninguna que
+    no afirmara.
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
   el escrito no puede afirmar lo que dice: su estructura, sus campos (la
   finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
@@ -6078,6 +6120,12 @@ mismo 28-10, porque en `motor-glosas` el P-130 ya era la primera pregunta de MP-
   que el texto oficial no tiene deja siempre NO LISTO, o solo avisa cuando el
   resto del argumento se sostiene? *Mientras tanto:* NO LISTO, como toda cita
   grave desde el 08-09. *(28-10-2026 · lo propuso Claude · decide Yesid)*
+  - 13-11-2026, sexta corrida de la batería «al límite» (lo anotó Claude): el
+    revisor no leía la atribución con «EL» delante del artículo, y salió LISTO
+    «EN VIRTUD DE LA LEY 1438 DE 2011, EL ARTÍCULO 57 ESTABLECE QUE CORRESPONDE
+    A LA IPS DEMOSTRAR LA EXISTENCIA DE DOS ATENCIONES DISTINTAS» (L001; es lo
+    que alegaba la entidad en la glosa, tomado como fundamento del hospital).
+    Ya la lee. Medido contra los 809 escritos guardados, solo cambia ese.
   - Desde la segunda verificación del 28-10, la 030 con «errores formales» o
     «subsanable» se marca en cualquier forma de citarla, también sin verbo («EN
     APLICACIÓN DE LA CIRCULAR 030/2013, LOS ERRORES FORMALES… SON SUBSANABLES»,
@@ -6760,6 +6808,40 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* así.
   *(13-11-2026 · lo aplicó Claude · decide Yesid)*
+- **P-212 · En el cobro doble y en las cantidades, ¿el escrito lo arma el motor
+  entero?** Salió de la sexta corrida de la batería «al límite» (13-11-2026).
+  Con la oración de la fórmula dictada, casi todos los escritos la traen (13 de
+  15). Pero al lado la IA sigue diciendo que la entidad no probó o que el cargo
+  es legítimo, cada vez con otras palabras: en la quinta corrida salieron 4 LISTO
+  así, y en la sexta 7, ahora metido en el párrafo de las normas («LA RESOLUCIÓN
+  2284/2023… REQUIERE QUE LA ENTIDAD DEMUESTRE…»). Cada corrida se frenan las
+  formas nuevas y aparecen otras (MG-01).
+  - **Lo propone Claude:** cuando la entidad precisa el cobro doble o la
+    diferencia con sus cifras, la IA no redacta esa parte: el motor la arma con
+    lo de siempre (el encabezado, lo que precisa la entidad copiado de la glosa,
+    la fórmula del 30-09 y la petición). Con el L006 de esa corrida quedaría así:
+
+    «ESE HUS NO ACEPTA LA GLOSA FA0801 POR CONCEPTO DE DIFERENCIA EN CANTIDADES,
+    INTERPUESTA POR SAVIA, RESPECTO DEL SERVICIO TOXOPLASMA GONDII ANTICUERPOS IG
+    M AUTOMATIZADO, CUPS 906129, POR VALOR OBJETADO DE $ 216.800, EN LA FACTURA
+    HUS9600601000. LA ENTIDAD SEÑALA QUE LA ORDEN MÉDICA ES POR 4 PRUEBAS Y EN LA
+    CUENTA VIENEN 6. EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE
+    CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR. POR LO EXPUESTO, SE SOLICITA EL
+    LEVANTAMIENTO DE LA GLOSA.»
+
+    En una glosa de varias causales, solo la sección del cobro doble o de las
+    cantidades iría así; las demás las sigue escribiendo la IA. La
+    recomendación sigue siendo REVISAR.
+  - **Las preguntas:**
+    1. ¿Se arma así, o la IA sigue redactando con la oración dictada y los
+       frenos?
+    2. Si se arma así, ¿lleva una oración de normas? Por ejemplo, una fija que
+       no le atribuya nada a nadie: «LO ANTERIOR, CONFORME AL TRÁMITE DE GLOSAS
+       DE LA RESOLUCIÓN 2284 DE 2023.» Claude recomienda esa, con el texto que
+       usted apruebe.
+
+  *Mientras tanto:* la IA sigue redactando, con la oración dictada y los
+  frenos. *(13-11-2026 · lo propuso Claude · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

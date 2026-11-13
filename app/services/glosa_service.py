@@ -12987,7 +12987,11 @@ _NO_HAY_PRUEBA = (
     r"|FUNDAMENTOS?\s+DOCUMENTAL(?:ES)?)\b"
 )
 _RE_NIEGA_DUPLICIDAD = re.compile(
-    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
+    # 13-11-2026 (sexta corrida, L001): «LA SIMPLE REPETICIÓN DE UN RESULTADO EN EL
+    # SISTEMA NO CONFIGURA AUTOMÁTICAMENTE DUPLICIDAD DE FACTURACIÓN», con un adverbio
+    # entre el verbo y la duplicidad. Detrás de «SIN» no se admite.
+    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA)"
+    r"(?:\s+\w+MENTE)?)\s+"
     r"(?:NINGUNA\s+|NING[UÚ]N\s+)?"
     r"(?:DUPLICIDAD|DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)"
     # 12-11-2026 (batería «al límite», tercera corrida, L002): el escrito traía la
@@ -13057,7 +13061,10 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     # «LA SUPUESTA DUPLICIDAD NO SE CORROBORA / NO ESTÁ PROBADA».
     r"|\bDUPLICIDAD(?:\s+(?:ALEGADA|RECLAMADA|SE[NÑ]ALADA|INVOCADA|OBJETADA))?\s+NO\s+"
     r"(?:SE\s+(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)"
-    r"|(?:EST[AÁ]|FUE|HA\s+SIDO|QUED[OÓ])\s+(?:PROBADA|DEMOSTRADA|ACREDITADA|CORROBORADA))\b"
+    # «…NO SE ENCUENTRA PROBADA» (13-11-2026, la forma de la sexta corrida, L008, que
+    # el freno de las cantidades no veía).
+    r"|(?:EST[AÁ]|SE\s+ENCUENTRA|FUE|HA\s+SIDO|QUED[OÓ])\s+"
+    r"(?:PROBADA|DEMOSTRADA|ACREDITADA|CORROBORADA))\b"
     # «INEXISTENCIA DE PRUEBA DE DUPLICIDAD», «AUSENCIA DE SOPORTE QUE DEMUESTRE LA…».
     r"|\b(?:INEXISTENCIA|AUSENCIA|FALTA|CARENCIA)\s+DE\s+(?:PRUEBA|SOPORTE|EVIDENCIA)S?\s+"
     r"(?:QUE\s+(?:DEMUESTRE|PRUEBE|ACREDITE)\s+|DE\s+)"
@@ -13302,7 +13309,9 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # 13-11-2026 (quinta corrida, L010): «…Y LA DIFERENCIA DE CANTIDADES NO HA SIDO
     # COMPROBADA POR LA EPS». Solo iba con «no está»; el freno del cobro doble ya
     # traía «no fue», «no ha sido» y «no quedó».
-    r"|(?:EST[AÁ]N?|HAN?\s+SIDO|FU[EÉ]|FUERON|QUED[OÓ]|QUEDARON)\s+"
+    # 13-11-2026 (sexta corrida, L008): «LA DIFERENCIA RECLAMADA NO SE ENCUENTRA
+    # SUSTENTADA». Es «no está sustentada» con otro verbo.
+    r"|(?:EST[AÁ]N?|SE\s+ENCUENTRAN?|HAN?\s+SIDO|FU[EÉ]|FUERON|QUED[OÓ]|QUEDARON)\s+"
     r"(?:FUNDAMENTAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD"
     r"|COMPROBAD)[AO]S?)\b)"
     # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
@@ -13316,8 +13325,12 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # objeta la entidad (así cierra la IA 26 escritos de las baterías), y no
     # entran: aquí va solo lo que dice POR QUÉ se rechaza. En una causal que no es
     # de cantidades, solo si la oración habla de una cantidad.
-    r"|(?P<rechazo>\bSE\s+RECHAZA\s+(?:LA\s+|EST[AE]\s+|DICH[AO]\s+)?"
-    r"(?:IMPUGNACI[OÓ]N|OBJECI[OÓ]N|GLOSA|RECLAMACI[OÓ]N)\b[^.;,]{0,40}?\bPOR\s+"
+    # 13-11-2026 (sexta corrida, L006): «SE RECHAZA LA IMPOSICIÓN DE LA DEDUCCIÓN
+    # PORFALTA DE PRUEBA». Lo rechazado puede ser también la deducción, el descuento
+    # o el ajuste, y la IA pegó «POR» a la palabra siguiente.
+    r"|(?P<rechazo>\bSE\s+RECHAZA\s+(?:LA\s+|EL\s+|EST[AE]\s+|DICH[AO]\s+)?"
+    r"(?:IMPUGNACI[OÓ]N|OBJECI[OÓ]N|GLOSA|RECLAMACI[OÓ]N|IMPOSICI[OÓ]N|DEDUCCI[OÓ]N"
+    r"|DESCUENTO|AJUSTE)\b[^.;,]{0,40}?\bPOR\s*"
     r"(?:(?:FALTA|AUSENCIA|CARENCIA|INEXISTENCIA|INSUFICIENCIA)\s+DE\s+"
     r"(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|EVIDENCIA|RESPALDO)S?\b"
     r"|INSUFICIENTE\s+(?:MOTIVACI[OÓ]N|FUNDAMENTO|SUSTENTO|PRUEBA)\b"

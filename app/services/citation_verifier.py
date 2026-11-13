@@ -3298,10 +3298,16 @@ PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
 # de arriba no la cubrían, así que la atribución falsa de ese dictamen pasó
 # derecho hasta el papel. Es la tercera vez en el día que un patrón demasiado
 # estrecho deja pasar un defecto que la defensa ya sabía detectar.
+# 13-11-2026 (batería «al límite», sexta corrida, L001): también con el artículo
+# «EL» delante: «EN VIRTUD DE LA LEY 1438 DE 2011, EL ARTÍCULO 57 ESTABLECE QUE
+# CORRESPONDE A LA IPS DEMOSTRAR LA EXISTENCIA DE DOS ATENCIONES DISTINTAS» salió
+# LISTO. Medido contra los 809 escritos guardados, solo cambia ese. Si el artículo
+# es de otra norma («…, EL ARTÍCULO 22 DEL DECRETO 4747…»), no se le atribuye a esta.
 PAT_ATRIBUCION_NORMA_ART_PEGADO = re.compile(
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
-    r"[,\s]+(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})"
+    r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})"
+    r"(?!\s*,?\s*(?:DE|DEL)\s+(?:LA\s+|EL\s+)?(?:" + _NORMAS_CITABLES + r")\b)"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
     r"([^.;]{10,400})",
