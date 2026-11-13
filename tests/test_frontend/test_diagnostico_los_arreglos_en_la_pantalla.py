@@ -422,7 +422,10 @@ def test_la_prueba_de_las_ia_dice_que_gasta_casi_nada_y_habla_en_claro():
     assert "Gasta casi nada." in cargar
     probar = _funcion("iaHealthCheck")
     assert "Probando las tres… puede tardar hasta 15 segundos." in probar
-    for en_claro in ("✓ Las tres contestan", "✕ Ninguna contesta", "pero hay respaldo"):
+    # «✕ Ningún proveedor responde» se queda como estaba: ya era claro y lo
+    # vigila tests/test_services/test_modelo_groq_vigente.py (la alarma de
+    # verdad, que no debe perderse al distinguir el modelo retirado).
+    for en_claro in ("✓ Las tres contestan", "✕ Ningún proveedor responde", "pero hay respaldo"):
         assert en_claro in probar, en_claro
     for en_clave in ("Pingeando", "proveedores responden", "hay fallback", ">OK<"):
         assert en_clave not in probar, en_clave
