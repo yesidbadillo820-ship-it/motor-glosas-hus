@@ -140,3 +140,5 @@ c.close()
 - Registro: PN-38 y P-210.
 - Ajustada: `tests/test_services/test_un_solo_generador_de_documento.py`
   (`test_el_boton_llama_al_servidor` acepta el segundo dato de la llamada).
+- **La batería completa, segunda corrida: VERDE**, con 28.898 pruebas y las 297 del
+  juego dorado, en 13 minutos y medio. Ya junta con el #1154 del otro chat.
