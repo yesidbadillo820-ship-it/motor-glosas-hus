@@ -237,4 +237,6 @@ c.close()
   `_extraer_cups_servicio()` toma la descripción del renglón de su CUPS
   (`_servicio_del_renglon_del_concepto`) y, sin renglón, busca como antes. Pruebas
   nuevas: `tests/test_utils/test_el_servicio_sale_del_renglon_del_cups.py` (11) y
-  `tests/test_api/test_preview_dice_el_servicio_de_su_renglon.py` (2).
+  `tests/test_api/test_preview_dice_el_servicio_de_su_renglon.py` (2). **La batería
+  completa: VERDE**, con 28.945 pruebas y las 297 del juego dorado, en 13 minutos, ya
+  junta con el #1155 y el #1156.
