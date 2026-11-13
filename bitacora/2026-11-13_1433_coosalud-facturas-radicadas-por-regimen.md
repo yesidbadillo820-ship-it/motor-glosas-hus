@@ -49,14 +49,35 @@ el pegado del bloque en PowerShell. **Falta el caso real:** la corrida en el PC.
   «EC36E4D56E0E». La de Radicación Digital trae 2024 y 2025 y puede hacer
   demorar la búsqueda.
 
+**La corrida real (13-11, en el PC):**
+- Aparecieron **las 34**: 33 subsidiadas y 1 contributiva (HUS0000563536).
+  Ninguna quedó sin régimen ni sin encontrar.
+- **La carpeta de septiembre se llama «9.SEPTIEMBRE 2026 - SOPORTES
+  RADICACION».** La que no lleva «2026» salió «NO accesible». Es un hecho
+  comprobado: G-10 y la lista del bot de régimen están desactualizadas.
+- «A4B50F7CA328» y «EC36E4D56E0E» salieron «NO accesible»: o no son carpetas,
+  o no se dejan leer.
+- En «Radicacion Digital - Carpeta 2» hay una carpeta dañada:
+  `…\2025\01. ENERO\EMSSANAR\LILIANA\ENV-205101 ESTA EN DEVOLUCION\ENV-205101-OK`
+  («El archivo o directorio está dañado o es ilegible»).
+- **28 de las 34 facturas están dos veces en radicación,** en septiembre y en
+  octubre. Septiembre dio 84 hallazgos (28 × 3: la carpeta IMG, el RIPS y el
+  CUV); octubre, 102 (34 × 3).
+  - Se copiaron las dos: la de septiembre con su nombre y la de octubre con
+    «(2)».
+  - Yesid preguntó por qué salieron repetidas. Se le explicó y se le dio un
+    segundo comando que solo lee (`comparar_repetidas.py`): dice, factura por
+    factura, si las dos copias son iguales en contenido y de qué envío salió
+    cada una.
+  - Cuál copia se deja lo decide él.
+
 #### PENDIENTE
 
-- Que Yesid corra el comando y pegue la salida. Con eso se confirma cuántas
-  facturas aparecieron y de qué régimen, y cuál de los dos nombres de
-  septiembre existe.
-- Si el de septiembre es con «2026», corregir G-10 y la lista
-  `RUTAS_RADICACION_DEFECTO` de `tools/clasificar_regimen_coosalud.py`, y
-  agregarle noviembre, en el siguiente cambio de código.
+- Que Yesid corra la comparación de las repetidas y decida cuál copia se
+  deja: la de septiembre o la de octubre.
+- Corregir G-10 y la lista `RUTAS_RADICACION_DEFECTO` de
+  `tools/clasificar_regimen_coosalud.py`: «9.SEPTIEMBRE 2026 - SOPORTES
+  RADICACION» y agregarle noviembre. Va en el siguiente cambio de código.
 
 #### LO QUE SIGUE
 
