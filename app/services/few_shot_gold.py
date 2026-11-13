@@ -166,15 +166,26 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # RADIÓLOGO», sin ningún documento a la vista, y salía LISTO. Ofrecerla («EL
     # HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA LECTURA DEL ESTUDIO FIRMADA…»)
     # sigue siendo la salida aprobada y no entra: no lleva «FUE REALIZADO Y».
-    r"|FUE(?:RON)?\s+(?:\w+MENTE\s+)?REALIZAD[OA]S?\s+Y\s+(?:LA|SU)\s+"
-    r"(?:INTERPRETACI[ÓO]N|LECTURA)\s+(?:FUE\s+)?FIRMAD[OA]"
+    # 13-11-2026 (quinta corrida, L088, sección de soportes): «…DADO QUE EL ESTUDIO
+    # DOPPLER FUE REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA». La misma
+    # afirmación, con «informe» y con «pertenece a».
+    r"|FUE(?:RON)?\s+(?:\w+MENTE\s+)?REALIZAD[OA]S?\s+Y\s+(?:LA|SU|EL)\s+"
+    r"(?:INTERPRETACI[ÓO]N|LECTURA|INFORME|REPORTE|RESULTADO)\s+"
+    r"(?:(?:FUE\s+)?FIRMAD[OA]|PERTENECE\s+A|(?:HACE|FORMA)\s+PARTE\s+DE"
+    r"|(?:REPOSA|OBRA|CONSTA)\s+EN)"
     # 13-11-2026 (cuarta corrida, L089, sección de soportes): «…Y EL HOSPITAL HA
     # PRESENTADO LA DOCUMENTACIÓN REQUERIDA SEGÚN LO ESTABLECIDO EN LA NORMATIVA».
     # Es «SE APORTARON» (abajo) con sujeto: quien lo dice de sí mismo es el hospital.
     r"|(?:HOSPITAL|HUS|PRESTADOR|IPS)\s+(?:YA\s+)?(?:HA\s+(?:PRESENTADO|APORTADO|ENTREGADO"
     r"|REMITIDO|ALLEGADO|RADICADO)|PRESENT[ÓO]|APORT[ÓO]|ENTREG[ÓO]|ALLEG[ÓO])\s+"
     r"(?:LA|LOS|TODA\s+LA|TODOS\s+LOS)\s+(?:DOCUMENTACI[ÓO]N|SOPORTES|DOCUMENTOS)\b"
-    r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b)",
+    r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b"
+    # 13-11-2026 (quinta corrida, L089, sección de soportes): «…Y SE ENTREGÓ EL
+    # INFORME FIRMANDO POR EL RADIOLOGO», sin ningún soporte a la vista. Solo con
+    # un documento del caso detrás: «SE ENTREGÓ EL MEDICAMENTO» no habla de un
+    # soporte.
+    r"|SE\s+(?:ENTREG[ÓO]|ENTREGARON|REMITI[ÓO]|REMITIERON|APORT[ÓO]|ALLEG[ÓO]|ADJUNT[ÓO]"
+    rf"|ANEX[ÓO]|RADIC[ÓO])\s+(?:EL|LA|LOS|LAS)\s+{_DOC_ENTERO_DEL_CASO})",
     re.IGNORECASE,
 )
 # Lo que niega o lo que pide la entidad no es afirmarlo: «LOS SOPORTES NO SE

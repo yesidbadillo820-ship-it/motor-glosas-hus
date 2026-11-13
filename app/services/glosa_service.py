@@ -8945,6 +8945,14 @@ def _nota_del_parrafo_tarifario(parrafo: str) -> str:
     )
 
 
+# Los defectos del escrito que por sí solos no pagan un segundo intento: el
+# largo (el reintento rara vez lo mejora) y la entidad sin nombrar (MG-15,
+# 28-10-2026: los escritos que copian la plantilla del banco nunca la nombran).
+# 13-11-2026: tampoco deciden entre dos respuestas cuando la otra tiene un
+# defecto que sí lo paga (`_peso`, en `GlosaService.analizar`).
+_NO_PAGAN_UN_SEGUNDO_INTENTO = ("demasiado_largo", "entidad_no_mencionada")
+
+
 def _antes_de_la_peticion(argumento: str, parrafo: str) -> str:
     """El párrafo del motor, justo antes de la oración de la petición.
 
@@ -8977,11 +8985,20 @@ def _antes_de_la_peticion(argumento: str, parrafo: str) -> str:
         + list(_RE_PUNTO_ANTES_DE_NUMERAL.finditer(texto, 0, m.start())),
         key=lambda x: x.start(),
     )
+    citas = _citas_del_escrito(texto)
     for fin in finales:
         # «2.» de una lista numerada no cierra la oración: abre la siguiente. Es
         # número de lista solo si viene después de otra oración o al comienzo;
         # el «12.» de «CONFORME AL ARTÍCULO 12. SE SOLICITA…» sí la cierra.
         if _RE_NUMERAL_DE_LISTA.search(texto, max(0, fin.start() - 8), fin.end()):
+            continue
+        # 13-11-2026 (batería «al límite», quinta corrida, L086). El punto a media
+        # cita no cierra la oración del escrito: el texto de un artículo trae
+        # varios («…RELATIVOS A LA ATENCIÓN EN SALUD. SECUENCIALIDAD: LOS
+        # REGISTROS…»). El párrafo del motor quedó ahí, dentro de la cita de la
+        # Resolución 1995, y el revisor de citas la marcó como inventada: el
+        # escrito salió NO LISTO por una cita que la IA había copiado bien.
+        if _a_media_cita(texto, fin.end(), citas):
             continue
         # Si la oración cierra dentro de una cita o un paréntesis, el párrafo
         # va después del cierre, no dentro de la cita.
@@ -9000,6 +9017,26 @@ def _antes_de_la_peticion(argumento: str, parrafo: str) -> str:
         # antes de «ESE HUS NO ACEPTA…». Va al final.
         return (texto.rstrip() + " " + parrafo.strip()).strip()
     return (texto[:inicio].rstrip() + " " + parrafo.strip() + " " + texto[inicio:].lstrip()).strip()
+
+
+def _citas_del_escrito(texto: str) -> list[tuple[int, int]]:
+    """(dónde abre, dónde cierra) cada cita entre comillas del escrito, con su
+    pareja. Sin el emparejador, ninguna: el párrafo se pone como antes."""
+    try:
+        from app.services.citation_verifier import comillas_de
+
+        return [(c.inicio, c.fin - 1) for c in comillas_de(texto)]
+    except Exception:  # noqa: BLE001 — sin las citas, como antes del 13-11-2026
+        return []
+
+
+def _a_media_cita(texto: str, posicion: int, citas: list[tuple[int, int]]) -> bool:
+    """¿`posicion` cae dentro de una cita que sigue con más texto? El punto que
+    cierra la cita («….»») no cuenta: ahí el párrafo va después de la comilla."""
+    for abre, cierra in citas:
+        if abre < posicion <= cierra and texto[posicion:cierra].strip(" \t\n»\"”’'"):
+            return True
+    return False
 
 
 _RE_PUNTO_ANTES_DE_NUMERAL = re.compile(r"(?<![\d.])\.(?=\s+\d{1,2}\.\s)")
@@ -12908,12 +12945,22 @@ _LA_AFIRMACION_DE_QUE = (
 # FACTURARON 12 PRUEBAS EN CONTRASTE CON 11 AUDITADAS…, LO CUAL NO SE AJUSTA A LOS
 # REGISTROS DE FACTURACIÓN DEL HOSPITAL». Es lo que la regla del caso le prohíbe a
 # la IA («que lo que afirma la entidad "no se ajusta"»). Lo usan los dos frenos.
+# 13-11-2026 (quinta corrida, L009): «LA ENTIDAD SOSTIENE QUE SE FACTURARON 12
+# ESTUDIOS Y SOLO SE REGISTRAN 7, HECHO QUE NO HA SIDO COMPROBADO EN LOS SOPORTES
+# PRESENTADOS». La misma sintaxis, con «hecho que no ha sido comprobado».
 _LO_QUE_ALEGA_NO_SE_AJUSTA = (
     r"\b(?:ENTIDAD|EPS|AUDITOR[IÍ]A|ASEGURADORA)\b[^.;]{0,60}?"
     r"\b(?:ALEG[AOÓ]|AFIRM[AOÓ]|SOSTIENE|SOSTUVO|SE[NÑ]AL[AOÓ]|INDIC[AOÓ]|MANIFIESTA"
     r"|MANIFEST[OÓ]|ADUCE|ADUJO|ARGUMENT[AOÓ]|RECLAM[AOÓ])\b"
-    r"[^.;]{0,220}?\bLO\s+(?:CUAL|QUE)\s+NO\s+SE\s+AJUSTA\b"
+    r"[^.;]{0,220}?\b(?:LO\s+(?:CUAL|QUE)\s+NO\s+SE\s+AJUSTA"
+    r"|HECHO\s+QUE\s+NO\s+(?:HA\s+SIDO|FU[EÉ]|EST[AÁ]|SE\s+ENCUENTRA)\s+"
+    r"(?:COMPROBAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD)O)\b"
 )
+# 13-11-2026 (quinta corrida, L002): el molde «la afirmación de que… no se ajusta»
+# salió como «LA ALEGACIÓN DE QUE EL SERVICIO YA FUERA RECONOCIDO Y PAGADO EN OTRA
+# CUENTA NO CONSTITUYE PRUEBA CONCRETA…». Decirle a la entidad que lo suyo no es
+# prueba es decir que no probó (13-10-2026). Lo usan los dos frenos.
+_NO_SE_AJUSTA = r"\bNO\s+(?:SE\s+AJUSTA|CONSTITUYE\s+(?:UNA\s+)?PRUEBA)"
 _NO_HAY_PRUEBA = (
     # 12-11-2026 (batería «al límite», segunda corrida): «LA EPS ALEGÓ UNA DIFERENCIA
     # DE CANTIDAD… SIN PRESENTAR SOPORTE DOCUMENTAL» (L009) y «EL HOSPITAL NO HA
@@ -12927,7 +12974,9 @@ _NO_HAY_PRUEBA = (
     r"|COMPROBADO|VERIFICADO|CONSTATADO|ENCONTRADO|HALLADO|IDENTIFICADO|DETECTADO|EVIDENCIADO)"
     # 11-11-2026 (tanda 2, M148): «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA
     # DISCREPANCIA», sin sujeto y con «documentación».
-    r"|SE\s+(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)[OÓ]"
+    # 13-11-2026 (quinta corrida, L089): «SIN EMBARGO, NO SE PRESENTA DOCUMENTACIÓN
+    # QUE DEMUESTRE DICHA DIFERENCIA». El «se» solo iba con el pretérito.
+    r"|SE\s+(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)(?:[OÓA]N?|ARON)"
     r"|(?:HA\s+)?(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)(?:[OÓA]|ADO)))\s+"
     r"(?:NING[UÚ]N[AO]?\s+)?"
     # 13-11-2026 (cuarta corrida, L089): «…SOLO APARECEN 5, SIN FUNDAMENTO DOCUMENTAL
@@ -12983,7 +13032,7 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     # NORMATIVA VIGENTE». El molde no tenía las palabras de siempre del cobro doble.
     r"|\bDOBLE\s+(?:FACTURACI[OÓ]N|COBRO)\b|\bCOBRO\s+DOBLE\b"
     r"|\bLA\s+MISMA\s+ATENCI[OÓ]N\b)"
-    r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
+    rf"[^.]{{0,200}}?{_NO_SE_AJUSTA}"
     # «LA ENTIDAD ALEGÓ…, LO CUAL NO SE AJUSTA» (13-11-2026). Solo si la oración
     # habla del cobro doble (`_la_carga_habla_del_tema`).
     rf"|(?P<lo_cual>{_LO_QUE_ALEGA_NO_SE_AJUSTA})"
@@ -13216,7 +13265,7 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
-    rf"|(?P<molde>\b{_LA_AFIRMACION_DE_QUE}[^.]{{0,200}}?\bNO\s+SE\s+AJUSTA"
+    rf"|(?P<molde>\b{_LA_AFIRMACION_DE_QUE}[^.]{{0,200}}?{_NO_SE_AJUSTA}"
     # «LA ENTIDAD ALEGÓ QUE…, LO CUAL NO SE AJUSTA» (13-11-2026, L008): el mismo
     # molde con otra sintaxis, y con sus mismas reglas.
     rf"|{_LO_QUE_ALEGA_NO_SE_AJUSTA})"
@@ -13238,11 +13287,30 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # ESTÁ FUNDAMENTADA».
     r"[^.;]{0,80}?(?P<niega_al_final>\bNO\s+(?:SE\s+"
     r"(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA|CONFIRMA|VERIFICA)N?"
-    r"|EST[AÁ]N?\s+(?:FUNDAMENTAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD"
+    # 13-11-2026 (quinta corrida, L010): «…Y LA DIFERENCIA DE CANTIDADES NO HA SIDO
+    # COMPROBADA POR LA EPS». Solo iba con «no está»; el freno del cobro doble ya
+    # traía «no fue», «no ha sido» y «no quedó».
+    r"|(?:EST[AÁ]N?|HAN?\s+SIDO|FU[EÉ]|FUERON|QUED[OÓ]|QUEDARON)\s+"
+    r"(?:FUNDAMENTAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD"
     r"|COMPROBAD)[AO]S?)\b)"
     # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
     #   `sin_prueba` del 10-11-2026). Solo si la oración habla del tema.
-    rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})",
+    rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})"
+    # 13-11-2026 (quinta corrida, L006 y L088). Los dos traían la fórmula, y al lado:
+    # «SE RECHAZA LA IMPUGNACIÓN POR FALTA DE FUNDAMENTO» y «…POR INEXISTENCIA DE
+    # INCONFORMIDAD TÉCNICA». No se puede decir que se va a verificar y, a la vez,
+    # que lo objetado no tiene fundamento. Ojo: «SE RECHAZA LA IMPUGNACIÓN POR
+    # AUSENCIA DE EPICRISIS» o «…POR DIFERENCIA DE CANTIDADES» solo nombran lo que
+    # objeta la entidad (así cierra la IA 26 escritos de las baterías), y no
+    # entran: aquí va solo lo que dice POR QUÉ se rechaza. En una causal que no es
+    # de cantidades, solo si la oración habla de una cantidad.
+    r"|(?P<rechazo>\bSE\s+RECHAZA\s+(?:LA\s+|EST[AE]\s+|DICH[AO]\s+)?"
+    r"(?:IMPUGNACI[OÓ]N|OBJECI[OÓ]N|GLOSA|RECLAMACI[OÓ]N)\b[^.;,]{0,40}?\bPOR\s+"
+    r"(?:(?:FALTA|AUSENCIA|CARENCIA|INEXISTENCIA|INSUFICIENCIA)\s+DE\s+"
+    r"(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|EVIDENCIA|RESPALDO)S?\b"
+    r"|INSUFICIENTE\s+(?:MOTIVACI[OÓ]N|FUNDAMENTO|SUSTENTO|PRUEBA)\b"
+    r"|CARECER\s+DE\s+(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|RESPALDO)S?\b"
+    r"|INEXISTENCIA\s+DE\s+(?:INCONFORMIDAD|INCONSISTENCIA|IRREGULARIDAD)(?:ES)?\b))",
     re.IGNORECASE,
 )
 
@@ -13449,7 +13517,9 @@ def donde_niega_la_diferencia(
         if solo_si_habla_de_la_cantidad:
             if m.group("molde") and not _habla_de_una_cantidad(m.group("molde")):
                 continue
-            if m.group("correctamente") and not _habla_de_una_cantidad(_la_oracion_de(texto, m)):
+            if (m.group("correctamente") or m.group("rechazo")) and not _habla_de_una_cantidad(
+                _la_oracion_de(texto, m)
+            ):
                 continue
         if _la_carga_habla_del_tema(texto, m):
             return m
@@ -13721,6 +13791,62 @@ def _como_va_la_formula(oracion: str) -> str:
     )
 
 
+# Los títulos con que empieza la regla de MG-01. Por ellos sabe el encabezado de
+# Groq que el caso la trae (`encabezado_de_groq_para_el_caso`).
+TITULO_DE_LA_REGLA_DEL_COBRO_DOBLE = "═══ LA ENTIDAD PRECISA UN COBRO DOBLE ═══"
+TITULO_DE_LA_REGLA_DE_LAS_CANTIDADES = "═══ LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES ═══"
+
+# ── El segundo párrafo que pide el encabezado de Groq, en los casos de MG-01 ──
+#
+# 13-11-2026 (batería «al límite», quinta corrida, 367919ab). Con la oración de la
+# fórmula dictada, 13 de 15 escritos la copiaron tal cual. Y siete le pusieron al
+# lado que la entidad no probó, cada uno con otras palabras: «NO SE PRESENTA
+# DOCUMENTACIÓN QUE DEMUESTRE DICHA DIFERENCIA» (L089), «LA DIFERENCIA DE CANTIDADES
+# NO HA SIDO COMPROBADA POR LA EPS» (L010), «SE RECHAZA LA IMPUGNACIÓN POR FALTA DE
+# FUNDAMENTO» (L006), «…NO CONSTITUYE PRUEBA CONCRETA» (L002)…
+#
+# El encabezado le pide a la IA, en todos los casos, «P2 REFUTACION: inicia con 'LA
+# AFIRMACION DE LA AUDITORIA DE QUE… NO SE AJUSTA A...' + 2-3 razones tecnicas», y
+# solo después aclara que la regla del caso manda. Sin el registro a la vista, las
+# «razones técnicas» contra un cobro doble o una diferencia de cantidades no pueden
+# ser sino esas. En estos casos el encabezado pide otra cosa: lo que precisa la
+# entidad y la oración dictada, sin razones.
+#
+# Es un dato del caso (lo que se le pide a la IA), no una red: el motor no toca el
+# escrito. En los demás casos el encabezado queda letra por letra como estaba.
+_P2_DE_GROQ_CON_EL_MOLDE = (
+    "   P2 REFUTACION (60-100 palabras): inicia con 'LA AFIRMACION DE LA AUDITORIA DE "
+    "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas. "
+)
+_P2_DE_GROQ_CON_LA_REGLA_DE_MG01 = (
+    "   P2 LO QUE PRECISA LA ENTIDAD (40-80 palabras): este caso trae la 'REGLA DE ESTE "
+    "CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' (cobro doble o diferencia de cantidades). "
+    "Aqui NO se refuta y NO van razones tecnicas: di que precisa la entidad, con sus "
+    "cifras, y copia la oracion del punto 3 de esa regla. No escribas que la entidad no "
+    "probo, que no presento documentos o que su objecion no tiene fundamento, ni lo "
+    "pongas en boca de una norma. Lo demas que objete la entidad (la tarifa, un soporte) "
+    "si se rebate, con 2-3 razones tecnicas. "
+)
+
+
+def trae_la_regla_de_mg01(*textos: str) -> bool:
+    """¿Alguno de los textos (lo que recibe la IA) trae la regla del cobro doble o de
+    la diferencia de cantidades?"""
+    return any(
+        TITULO_DE_LA_REGLA_DEL_COBRO_DOBLE in (x or "")
+        or TITULO_DE_LA_REGLA_DE_LAS_CANTIDADES in (x or "")
+        for x in textos
+    )
+
+
+def encabezado_de_groq_para_el_caso(encabezado: str, system: str, user: str) -> str:
+    """El encabezado de Groq para este caso: el de siempre, o con el segundo párrafo
+    de MG-01 si el caso trae la regla del cobro doble o de las cantidades."""
+    if not trae_la_regla_de_mg01(system, user):
+        return encabezado
+    return encabezado.replace(_P2_DE_GROQ_CON_EL_MOLDE, _P2_DE_GROQ_CON_LA_REGLA_DE_MG01)
+
+
 def regla_del_caso_que_decide_el_auditor(
     texto_glosa: str, codigo: str, *, la_glosa_entera_de_varias_causales: bool = False
 ) -> str:
@@ -13746,7 +13872,7 @@ def regla_del_caso_que_decide_el_auditor(
         # 13-10-2026 (EF-7): el sustantivo del renglón, no «estudio» fijo.
         cada = "cada " + _lo_que_se_cobro_dos_veces(texto_glosa or "")
         return (
-            "═══ LA ENTIDAD PRECISA UN COBRO DOBLE ═══\n"
+            f"{TITULO_DE_LA_REGLA_DEL_COBRO_DOBLE}\n"
             "Señala el mismo servicio dos veces, el mismo día o a la misma hora, o con "
             "un solo informe. Si es cierto, defenderlo es pedir plata que no se debe; si "
             f"no lo es, lo prueba el registro de {cada}. Eso lo decide el auditor.\n"
@@ -13769,7 +13895,7 @@ def regla_del_caso_que_decide_el_auditor(
         return ""
     facturado, contra = dif
     return (
-        "═══ LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES ═══\n"
+        f"{TITULO_DE_LA_REGLA_DE_LAS_CANTIDADES}\n"
         f"La entidad precisa: «{facturado}» frente a «{contra}». Si es cierta, el "
         "hospital cobró de más; si no lo es, lo prueba el registro del servicio. Eso lo "
         "decide el auditor.\n"
@@ -19235,8 +19361,7 @@ class GlosaService:
                     # segundo intento (los escritos que copian la plantilla del banco
                     # nunca la nombran); va en el pedido cuando hay otro motivo.
                     _solo_largo = bool(_defectos) and all(
-                        _d.get("regla") in ("demasiado_largo", "entidad_no_mencionada")
-                        for _d in _defectos
+                        _d.get("regla") in _NO_PAGAN_UN_SEGUNDO_INTENTO for _d in _defectos
                     )
                     if _solo_largo:
                         logger.info(
@@ -19279,10 +19404,23 @@ class GlosaService:
                         # y le ganaba a una con una cita mala; el análisis se caía.
                         _SIN_ESCRITO = ("vacio", "sin_argumento", "argumento_vacio")
 
-                        def _peso(_ds: list[dict]) -> tuple[int, int, int]:
+                        # 13-11-2026 (batería «al límite», quinta corrida, L005). Entre
+                        # lo que bloquea y la cuenta de todos, pesan los defectos que
+                        # por sí solos pagan un segundo intento. El motor pidió la
+                        # fórmula de MG-01, la segunda respuesta la trajo y no nombró
+                        # la entidad: uno contra uno, empate, y se quedó con la
+                        # primera, sin la fórmula. La entidad sin nombrar y el largo
+                        # no pagan solos un segundo intento (MG-15): tampoco pueden
+                        # botar la respuesta que arregló lo que se pidió.
+                        def _peso(_ds: list[dict]) -> tuple[int, int, int, int]:
                             return (
                                 sum(1 for _d in _ds if _d.get("regla") in _SIN_ESCRITO),
                                 sum(1 for _d in _ds if _bloquea(_d)),
+                                sum(
+                                    1
+                                    for _d in _ds
+                                    if _d.get("regla") not in _NO_PAGAN_UN_SEGUNDO_INTENTO
+                                ),
                                 len(_ds),
                             )
 
@@ -26116,7 +26254,10 @@ class GlosaService:
             "6. SALIDA EN XML estricto: <paciente>, <servicio>, <contrato>, <tarifa>, "
             "<normas_clave>, <argumento>. NADA fuera de tags.\n\n"
         )
-        system_reforzado = _ANTI_COPIA_PREFIX + system
+        # 13-11-2026: con la regla de MG-01, el segundo párrafo no pide razones.
+        system_reforzado = (
+            encabezado_de_groq_para_el_caso(_ANTI_COPIA_PREFIX, system, user) + system
+        )
 
         modelos = self._modelos_groq()
         for idx, modelo in enumerate(modelos):
