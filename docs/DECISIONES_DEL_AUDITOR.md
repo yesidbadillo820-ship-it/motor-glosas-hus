@@ -3572,6 +3572,12 @@ la sección 7, «Página nueva».
   excel de recepcion este excel siempre traera fechas». → *Sin preguntar:* no
   se inventa una regla para las glosas sin fecha. Las fechas llegan con el
   Excel de recepción. *(29-10-2026 · chat de ese día)*
+  - 13-11-2026 (lo anotó Claude; es un dato, no una decisión): en el PC
+    hay 3.084 glosas de 9.295 sin fecha de recepción ni de radicación,
+    todas con «20 días» guardados. Sin fechas, esos días no corren: no
+    salen como vencidas ni como por vencer. Falta ver cuántas siguen
+    abiertas
+    (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
 
 Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 («listo vamos por partes»), con las fotos de `/v2` en el PC.
