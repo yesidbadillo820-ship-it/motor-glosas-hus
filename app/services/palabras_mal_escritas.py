@@ -96,6 +96,15 @@ _ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
         "Batería «al límite», quinta corrida (367919ab, 13-11-2026), L003 («…SOLO APLICA "
         "CUANDO SE COMPROVAN DOS PRESTACIONES INDEPENDIENTES»).",
     ),
+    # 13-11-2026 (octava corrida). La misma frase, con otra errata del mismo verbo.
+    # «COMPROBE» no va: sin la tilde que se le quita para buscar, es «COMPROBÉ».
+    "COMPROBEN": (
+        "COMPRUEBEN",
+        "Batería «al límite», primera corrida (882aecf7, 12-11-2026), L003 («…LA CAUSAL "
+        "FA2702 SOLO ES APLICABLE CUANDO SE COMPROBEN DUPLICIDADES REALES»), y octava "
+        "corrida (62486ea4, 13-11-2026), L086 («…COMO VÁLIDA SOLO CUANDO SE COMPROBEN "
+        "DISCREPANCIAS REALES»).",
+    ),
     "CORRESPONEN": (
         "CORRESPONDEN",
         "Batería «al límite», quinta corrida (367919ab, 13-11-2026), L009 («…A ESE CUPS "

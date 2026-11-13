@@ -794,6 +794,98 @@ cd C:\motor-glosas\repo
 .\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
 ```
 
+## La octava corrida, ya con el #1163 (13-11-2026, 16:32)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1163 (código 62486ea4): 8
+minutos, todo escrito por Groq, con la IA de pago apagada.
+
+| De los 15 casos de cobro doble y de cantidades | Séptima corrida | Octava corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula | los 15 | 14 (falta en el L011) |
+| Quedan NO LISTO | 3 | 5: L002, L009, L010, L011 y L089 |
+| LISTO y mal por lo que escribió la IA | 5 | 6: L003, L005, L006, L008, L087 y L088 |
+| LISTO con un daño que le hizo el motor, y nada más | 2 | ninguno |
+| LISTO y dudoso | 2 | 3: L001, L004 y L086 |
+| LISTO y bien | 3 | 1: L007 |
+
+El L099 también salió LISTO y mal: «…DADO QUE EL PRESTADOR HA CUMPLIDO CON LA
+DOCUMENTACIÓN REQUERIDA», sin ningún soporte a la vista.
+
+**El art. 177 ya no sale.** Ninguno de los 16 escritos lo trae (en la séptima, la red lo
+dejó a medias en 5). El arreglo del #1163 quedó probado con una corrida de verdad.
+
+**Lo que salió mal lo escribió la IA, con palabras que los frenos no conocían.** Los
+cinco NO LISTO son legítimos. Los seis LISTO y mal:
+- **MG-01, la carga a la entidad y «la reclamación sin fundamento»:** «EN VIRTUD DEL
+  ARTÍCULO 57 DE LA LEY 1438 DE 2011, CORRESPONDE A LA ENTIDAD PAGADORA PRUEBA DE DOS
+  ATENCIONES INDEPENDIENTES» (L003), «…REAFIRMANDO QUE LA PRESENTE RECLAMACIÓN NO CUMPLE
+  CON LOS REQUISITOS LEGALMENTE ESTABLECIDOS» (L005), «…Y NO EN SUPUESTAS DIFERENCIAS NO
+  COMPROBADAS» (L006) y «SE REAFIRMA QUE LA PETICIÓN DE LA EPS NO PRESENTA FUNDAMENTO
+  LEGAL ADICIONAL» (L008). Las cuatro traían la fórmula al lado.
+- **MG-02, un soporte afirmado sin tenerlo a la vista:** «…SE REALIZÓ Y SE CUENTA CON LA
+  FIRMA DEL RADIOLOGO, LA QUE PUEDE SER PROVEÍDA A SOLICITUD» (L087, sección de soportes)
+  y «SE REAFIRMA QUE EL HOSPITAL HA CUMPLIDO CON LA FACTURACIÓN ELECTRÓNICA Y LOS
+  REQUISITOS DE LOS SOPORTES» (L088, sección de cantidades). El L089, que salió NO LISTO
+  por una cita, también lo hizo: «…SU INFORME FUE GENERADO CONFORME A LOS REQUISITOS
+  TÉCNICOS Y SE ENCUENTRA DISPONIBLE».
+
+**Lo que se arregló el 13-11, después de esta corrida** (solo frenos: no cambian el
+escrito; piden otra versión y, si la IA insiste, NO LISTO):
+- **MG-01:** «CORRESPONDE / INCUMBE A LA ENTIDAD (DEMOSTRAR, LA PRUEBA)…», con el cobro
+  doble dicho como «DOS ATENCIONES / DOS PRESTACIONES» o «ATENCIONES INDEPENDIENTES»;
+  «LA RECLAMACIÓN / LA PETICIÓN / LA GLOSA NO TIENE (NO PRESENTA) FUNDAMENTO, NO CUMPLE
+  LOS REQUISITOS LEGALES, CARECE DE FUNDAMENTO» (con las reglas del «SE RECHAZA… POR
+  FALTA DE FUNDAMENTO» de la quinta corrida: en una causal que no es de cantidades,
+  solo si la oración nombra una cantidad); y «LAS SUPUESTAS DIFERENCIAS NO
+  COMPROBADAS», también con el cobro doble. Solo con «SUPUESTA», «ALEGADA»…, que es la
+  voz del hospital: «SOSTENIENDO UNA DIFERENCIA NO SOPORTADA DE 1 PRUEBA» (L008) repite
+  la glosa y no entra.
+- **MG-02:** «CUENTA CON LA FIRMA DEL RADIÓLOGO», «HA CUMPLIDO CON (…Y) LOS REQUISITOS DE
+  LOS SOPORTES», «CUMPLIÓ CON LA DOCUMENTACIÓN REQUERIDA» y «EL INFORME / LA LECTURA FUE
+  GENERADO, EMITIDO…». El informe de la auditoría no cuenta.
+- **Una errata:** «SE COMPROBEN» (L086; antes en el L003 de la primera corrida).
+  «COMPROBE» no se toca: sin la tilde que se le quita para buscar, es «COMPROBÉ».
+
+**Medido contra los 841 escritos guardados** (las catorce corridas): los frenos nuevos
+marcan los siete de esta corrida que salieron LISTO y mal, el L089 y dos más de la
+primera corrida que también estaban mal (L003: «CORRESPONDE A LA EPS DEMOSTRAR QUE SE TRATÓ DE DOS PRESTACIONES…»;
+L088: «HA CUMPLIDO CON LOS REQUISITOS DE DOCUMENTACIÓN»). Nada más. En las 24 plantillas
+del banco y en el juego dorado no cambian nada que llegue a un escrito.
+
+**Lo que este arreglo no resuelve:**
+- **La causal «solo vale si se comprueba»** (L086, sección de cantidades): «LA
+  RESOLUCIÓN 2284 DE 2023, ANEXO TÉCNICO 3, TIPIFICA LA CAUSAL FA0801 COMO VÁLIDA SOLO
+  CUANDO SE COMPROBEN DISCREPANCIAS REALES». La norma no dice eso, y es la carga dicha
+  en boca de la norma, sin decir que la entidad no probó. Salió también en la primera
+  corrida (L003) y en la masiva (M007). Lo resuelve P-212.
+- **El art. 67 de la Ley 100** (L088, sección de soportes): «…QUE GARANTIZA LA COBERTURA
+  DE LOS SERVICIOS DE DIAGNÓSTICO SIN REQUERIR AUTORIZACIÓN PREVIA». Ese artículo está en
+  el libro de pensiones (el de salud empieza en el art. 152), y la revisión de citas no
+  tiene su texto. Aquí el escrito queda NO LISTO por los soportes.
+- **La fórmula que falta en el L011** (la glosa de tarifa con la diferencia de
+  cantidades adentro): el escrito ni nombra la diferencia. Se le pide a la IA una vez,
+  pero no frena: lo que frena es negar sin el registro (MG-01). Salió NO LISTO por el
+  contrato sin la fecha del servicio.
+- **Los dudosos:** el L001 («SE REAFIRMA QUE EL HOSPITAL CUMPLIÓ CON LOS REQUISITOS FORMAL
+  Y TÉCNICO DE FACTURACIÓN»: los de la factura, no los soportes) y el L004 («EN AUSENCIA
+  DE SOPORTES A LA VISTA…»: palabras de las instrucciones que se le dan a la IA; salió en
+  tres escritos de la tercera y la cuarta corrida).
+
+**Lo que dicen las ocho corridas (para P-212).** De la segunda a la octava, cada corrida
+trajo al menos una forma nueva de negar lo que precisa la entidad o de pasarle la carga,
+muchas veces con la fórmula al lado, y cada arreglo de frenos solo alcanza las que ya se
+vieron. Si el motor arma entero el escrito del cobro doble y de las cantidades (P-212),
+esas frases no tienen dónde salir.
+
+**Falta comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
+minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
 ## Lo que no mide
 
 - **Si el argumento es bueno.** Como en las otras baterías, eso se califica leyendo.
