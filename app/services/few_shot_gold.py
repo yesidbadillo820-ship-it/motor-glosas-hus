@@ -154,7 +154,14 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"|CUENTA\s+CON\s+(?:(?:EL|LA|LOS|LAS|UN|UNA|SU|SUS)\s+)?(?:HISTORIA\s+CL[ÍI]NICA"
     r"|EPICRISIS|NOTAS?\s+DE"
     r"|HOJA\s+DE|DESCRIPCI[ÓO]N\s+QUIR|INFORME|[ÓO]RDEN(?:ES)?\s+M[ÉE]DICA|RESULTADOS?\s+DE"
-    r"|LECTURA|RIPS|DOCUMENTOS?\s+(?:REQUERIDOS|SOPORTE|DEL\s+CASO))"
+    r"|LECTURA|RIPS|DOCUMENTOS?\s+(?:REQUERIDOS|SOPORTE|DEL\s+CASO)"
+    # 13-11-2026 (sexta corrida de la batería «al límite»): «…FUE REALIZADO Y CUENTA
+    # CON INTERPRETACIÓN FIRMANDA POR EL RADIOLOGO» (L099) y «EL HOSPITAL CUENTA CON
+    # LA DOCUMENTACIÓN REQUERIDA QUE AVALA LA PRESTACIÓN» (L086, sección FA). Solo la
+    # documentación del caso: «…CON LA DOCUMENTACIÓN CONTRACTUAL» no entra.
+    r"|INTERPRETACI[ÓO]N"
+    r"|DOCUMENTACI[ÓO]N\s+(?:REQUERIDA|SOPORTE|COMPLETA|NECESARIA|PERTINENTE|EXIGIDA"
+    r"|CL[ÍI]NICA))"
     # 28-10-2026 (batería del 28-10, N24-1 y N24-3, calificados no radicables; Yesid:
     # «dale, haz la tanda de la batería»): «EL HOSPITAL DISPONE DEL INFORME» y
     # «DISPONE DE LA DOCUMENTACIÓN REQUERIDA EN SUS SISTEMAS» salían LISTO sin
@@ -185,7 +192,29 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # un documento del caso detrás: «SE ENTREGÓ EL MEDICAMENTO» no habla de un
     # soporte.
     r"|SE\s+(?:ENTREG[ÓO]|ENTREGARON|REMITI[ÓO]|REMITIERON|APORT[ÓO]|ALLEG[ÓO]|ADJUNT[ÓO]"
-    rf"|ANEX[ÓO]|RADIC[ÓO])\s+(?:EL|LA|LOS|LAS)\s+{_DOC_ENTERO_DEL_CASO})",
+    rf"|ANEX[ÓO]|RADIC[ÓO])\s+(?:EL|LA|LOS|LAS)\s+{_DOC_ENTERO_DEL_CASO}"
+    # 13-11-2026 (sexta corrida de la batería «al límite»). Cinco formas más de decir,
+    # sin ningún soporte a la vista, que el documento está:
+    # - «LOS SOPORTES REQUERIDOS DEBEN SER LOS DEFINIDOS POR EL MANUAL ÚNICO, LOS
+    #   CUALES HAN SIDO PRESENTADOS EN EL EXPEDIENTE» (L088, sección de soportes);
+    r"|(?:HAN?|HAB[ÍI]AN?)\s+SIDO\s+(?:PRESENTAD|APORTAD|ALLEGAD|RADICAD|ENTREGAD|REMITID"
+    r"|INCORPORAD|ADJUNTAD|ANEXAD)[OA]S?\s+(?:EN|CON|AL?)\s+(?:EL\s+|LA\s+)?"
+    r"(?:EXPEDIENTE|RADICACI[ÓO]N)\b"
+    # - «SE REAFIRMA QUE LOS SOPORTES REQUERIDOS HAN SIDO GENERADOS Y PUEDEN SER
+    #   ENTREGADOS» (L099). Un «NO» en medio lo vuelve una negación;
+    r"|\b(?:SOPORTES?|DOCUMENTOS?|DOCUMENTACI[ÓO]N|REGISTROS?)\s+(?:(?!NO\b)\w+\s+){0,2}?"
+    r"(?:HAN?|HAB[ÍI]AN?)\s+SIDO\s+(?:GENERAD|ELABORAD|EXPEDID|EMITID|PRODUCID"
+    r"|DILIGENCIAD)[OA]S?\b"
+    # - «EL ESTUDIO FUE REALIZADO Y FIRMADO POR EL RADIOLOGO RESPONSABLE, Y EL INFORME
+    #   DE LECTURA SE ENCUENTRA DISPONIBLE» (L087, sección de soportes): las dos
+    #   mitades. Ofrecerlo («EL HOSPITAL PONE A DISPOSICIÓN…») no entra;
+    r"|FUE(?:RON)?\s+(?:\w+MENTE\s+)?REALIZAD[OA]S?\s+Y\s+FIRMAD[OA]S?\s+POR\b"
+    r"|\b(?:INFORME|LECTURA|INTERPRETACI[ÓO]N|REPORTE|EPICRISIS|HISTORIA\s+CL[ÍI]NICA"
+    r"|SOPORTES?|DOCUMENTOS?|DOCUMENTACI[ÓO]N)\b(?:(?!\b(?:NO|SIN|NI|SI)\b)[^.;]){0,30}?"
+    r"\bSE\s+ENCUENTRAN?\s+DISPONIBLES?\b"
+    # - «SE REAFIRMA QUE EL HOSPITAL CUMPLIÓ CON LOS REQUISITOS DE DOCUMENTACIÓN» (L002).
+    r"|CUMPL(?:I[ÓO]|E|EN)\s+CON\s+(?:(?:LOS|TODOS\s+LOS)\s+)?REQUISITOS\s+"
+    r"(?:DE\s+(?:LA\s+)?)?(?:DOCUMENTACI[ÓO]N|SOPORTES?|DOCUMENTALES)\b)",
     re.IGNORECASE,
 )
 # Lo que niega o lo que pide la entidad no es afirmarlo: «LOS SOPORTES NO SE
