@@ -1634,6 +1634,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
     glosas para saber que se va a colocar». → *Sin preguntar:* no se le
     descuenta lo aceptado a los detallados ni se arman los PDF mientras haya
     facturas abiertas en la página. Se espera a que él avise.
+  - **Cuando él da la orden, la factura que sigue EN PROCESO queda como
+    está.** Yesid, 13-11-2026, al subir el export del 31112 del mismo día, con
+    6 facturas todavía en proceso: «en ese excel abran unas que salgan en
+    (proceso) pero de esas van a quedar igual ya que no se va aceptar nada», y
+    después: «luego estas pasarlas a pdf». → *Sin preguntar:* a esas facturas
+    no se les descuenta nada, aunque la página tenga renglones marcados SE
+    ACEPTA (en el 31112 eran $782.563). El CUADRE dice cuánto tienen marcado.
+    *(13-11-2026 · chat de ese día;
+    `bitacora/2026-11-13_1130_adres-31112-detallados-sin-lo-aceptado-y-en-pdf.md`)*
+    - *Lo propuso Claude* (falta que lo confirme): hacer lo mismo en los
+      paquetes que vengan; él lo dijo para las 6 del 31112.
 - **AD-08 · Lo aceptado no cabe en el renglón de su servicio.** «Cargar esas tres
   objeciones en DGH ya no se puede. Cuadre el archivo con la información que
   tenemos y no me ponga problemas, deme soluciones.» Lo que sobra va primero a
