@@ -116,14 +116,97 @@ c.close()
 - Una glosa que se contesta en el portal con lo copiado no queda con radicado: el número
   real de las que salieron puede ser mayor que el de la columna «con radicado».
 
+#### Segunda parte: las glosas de varias causales
+
+Yesid, después de abrir el PR: «sigue y abre el pr». Faltaban de verdad las glosas de
+varias causales (L086 a L089: FA, TA y SO juntas), que son de las más comunes.
+
+- **Cómo se probó.** El motor le pide a la IA cada causal por separado y le dice el
+  código. La IA de mentira ahora devuelve la parte de esa causal, como la IA de verdad.
+  Antes devolvía el escrito completo a cada pedido; por eso sus veredictos de la mañana
+  no se usaron.
+- **Lo que está bien.** El resultado trae las tres partes, y «Copiar texto» y el PDF las
+  llevan completas, sin los recuadros del auditor. L089 (NO LISTO) pregunta antes del
+  PDF con sus dos motivos.
+- **Los veredictos frente a la quinta corrida.** L086 sigue NO LISTO y L087 sigue LISTO.
+  **L088 y L089 pasan de «LISTO con una contradicción» a NO LISTO**: «Dice que aportó
+  soportes pero no señala ninguno» y «Niega la diferencia de cantidades que precisa la
+  entidad sin un registro que lo pruebe». Es lo que buscaban los arreglos del otro chat
+  (#1152): les sirve de prueba.
+- **Lo que no cuadraba, y cómo quedó: el servicio se leía de otra causal.**
+  - En «Lo que el motor leyó en la glosa», las cuatro decían «Servicio: ESTUDIO FIRMADA
+    POR EL RADIOLOGO - CUPS», un pedazo de la causal SO0803. Y eso **quedaba guardado**
+    en la glosa. El Excel radicable lo pone en la columna del servicio, y el Formato DGH
+    lo usa cuando la glosa no trae sus renglones. El escrito y el PDF sí decían bien el
+    servicio: esos lo leen por otro lado.
+  - La causa: el CUPS se leía bien, pero la descripción se buscaba aparte, por palabras
+    sueltas («CONSULTA», «ESTUDIO», «CIRUGÍA») en todo el texto, y ganaba la primera.
+    En 93 de los 100 casos de la batería 5 lo guardado no era el servicio del renglón:
+    casi siempre quedaba vacío, a veces con «- Valor obje…» pegado y a veces recortado.
+  - Ahora, cuando el CUPS tiene su renglón («CUPS 868703 - GLUTEOPLASTIA DE AUMENTO CON
+    DISPOSITIVO - Valor objetado: $ …»), la descripción sale de ese mismo renglón. Si no
+    lo tiene, se busca como antes. En vivo, L089 quedó con «GLUTEOPLASTIA DE AUMENTO CON
+    DISPOSITIVO».
+  - Las glosas que ya están guardadas mal se corrigen solas cuando se vuelven a
+    analizar. El comando 2 de abajo dice cuántas son.
+- **Un susto que era mío.** Salieron filas repetidas, y era la copia de la base:
+  quedaron los archivos de trabajo de SQLite de la corrida anterior. Con una copia
+  limpia, analizar L087 dos veces deja una sola glosa, con dos versiones del escrito. El
+  motor no duplica.
+- **13 pruebas nuevas.** Contra el código de antes fallan 11; las otras 2 vigilan lo que
+  ya estaba bien.
+
+**Comando 2, para ver en el PC (solo lee), después de desplegar.** PowerShell, sesión
+normal, sin ser administrador. Pasa el lector nuevo por el texto de cada glosa guardada
+y dice en cuántas lo guardado no es el servicio del renglón. Muestra solo nombres de
+servicios, sin pacientes ni facturas. Se probó aquí sobre la copia.
+
+```
+cd C:\motor-glosas\repo
+@'
+import sqlite3
+from collections import Counter
+from app.core.config import get_settings
+from app.utils.parsers_glosa import _extraer_cups_servicio
+url = get_settings().database_url
+if not url.startswith("sqlite"):
+    raise SystemExit("La base no es SQLite: este comando no sirve. Mande este renglon al chat.")
+c = sqlite3.connect("file:" + url.replace("sqlite:///", "", 1).replace("\\", "/") + "?mode=ro", uri=True)
+filas = c.execute("select servicio_descripcion, texto_glosa_original from historial where coalesce(texto_glosa_original,'') <> ''").fetchall()
+cuenta = Counter()
+ejemplos = []
+for guardado, texto in filas:
+    _cups, nuevo = _extraer_cups_servicio(texto, "")
+    guardado = (guardado or "").strip()
+    if not nuevo or nuevo == guardado:
+        cuenta["igual o sin renglon"] += 1
+    elif not guardado:
+        cuenta["guardado vacio, el renglon dice el servicio"] += 1
+    else:
+        cuenta["guardado distinto al del renglon"] += 1
+        if len(ejemplos) < 3:
+            ejemplos.append((guardado[:50], nuevo[:50]))
+print("1. glosas con texto revisadas:", len(filas))
+print("2. como quedan:", dict(cuenta))
+print("3. ejemplos (guardado -> el renglon dice):", ejemplos)
+c.close()
+'@ | .\venv\Scripts\python.exe -
+```
+
+- Si dice «NO SE PUDO» o falla al importar, el motor del PC todavía no tiene el arreglo:
+  primero el autodespliegue.
+- Arreglar las que ya están guardadas sería una herramienta con piloto. Lo decide Yesid
+  cuando vea los números.
+
 #### PENDIENTE
 
 - **Lo que decide Yesid:** P-210 (1 y 2) y confirmar lo que *propuso Claude* en PN-38.
-- **Correr en el PC el comando de arriba** y pegar la salida.
+- **Correr en el PC los dos comandos de arriba** y pegar la salida.
 - **Cuando esto esté fusionado y desplegado:** analizar en el PC una glosa de cobro
   doble o de cantidades, y bajar su PDF. No debe traer «LO DECIDE EL AUDITOR».
-- **El PR de la tanda del 13-11** no se pudo abrir: el conector de GitHub de la sesión
-  respondía 503. La rama está subida.
+- **Lo de la mañana ya está fusionado (#1156).** Al principio no se pudo abrir porque el
+  conector de GitHub respondía 503; se abrió cuando volvió, y Yesid lo fusionó. La
+  segunda parte (el servicio de las glosas de varias causales) va en un PR aparte.
 
 #### LO QUE SIGUE
 
@@ -150,3 +233,10 @@ c.close()
   (`test_el_boton_llama_al_servidor` acepta el segundo dato de la llamada).
 - **La batería completa, segunda corrida: VERDE**, con 28.898 pruebas y las 297 del
   juego dorado, en 13 minutos y medio. Ya junta con el #1154 del otro chat.
+- **Segunda parte (varias causales):** `app/utils/parsers_glosa.py`,
+  `_extraer_cups_servicio()` toma la descripción del renglón de su CUPS
+  (`_servicio_del_renglon_del_concepto`) y, sin renglón, busca como antes. Pruebas
+  nuevas: `tests/test_utils/test_el_servicio_sale_del_renglon_del_cups.py` (11) y
+  `tests/test_api/test_preview_dice_el_servicio_de_su_renglon.py` (2). **La batería
+  completa: VERDE**, con 28.945 pruebas y las 297 del juego dorado, en 13 minutos, ya
+  junta con el #1155 y el #1156.
