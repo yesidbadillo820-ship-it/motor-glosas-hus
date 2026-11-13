@@ -1169,6 +1169,29 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .bz-casos { margin-top: 8px; }
 .bz-nota { white-space: pre-wrap; font-family: var(--font-mono); font-size: .78rem; background: var(--bg-subtle); padding: 8px; border-radius: var(--r-sm); margin: 6px 0 0; }
 .bz-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+/* 13-11-2026 (PN-37): «Sugerencias» es el Buzón con lo que reportó el equipo. Los
+   filtros que solo valen para los avisos de los bots no se muestran ahí. */
+.bz-solo-equipo #bz-categoria, .bz-solo-equipo #bz-gravedad, .bz-solo-equipo #bz-origen, .bz-solo-equipo .eu-check { display: none; }
+.bz-desc { overflow-wrap: anywhere; white-space: pre-wrap; }
+.bz-titulo { overflow-wrap: anywhere; }
+.bz-desde { margin: 4px 0 0; font-size: .82rem; }
+.bz-hay-mas { margin: 0 0 8px; font-size: .86rem; }
+/* El bombillo de la barra de arriba y su ventana («Reportar» y «Mis reportes»). En
+   las pantallas de siempre no se muestra: adentro ya va el suyo. */
+body.v2-con-marco #v2-reportar { display: none; }
+.rp-pestanas { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.rp-pestana { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px; font: inherit; font-weight: 600; color: var(--text2); cursor: pointer; }
+.rp-pestana.activa { color: var(--st-azul); border-bottom-color: var(--st-azul); }
+.rp-pestana:focus-visible { outline: 2px solid var(--st-azul); outline-offset: 2px; }
+.rp-tipos { border: 0; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.rp-tipos legend { padding: 0; margin-bottom: 4px; font-size: .82rem; font-weight: 600; color: var(--text2); }
+.rp-tipos label { display: inline-flex; align-items: center; gap: 5px; font-size: .9rem; cursor: pointer; }
+.rp-lista { display: grid; gap: 10px; max-height: 60vh; overflow-y: auto; }
+.rp-item { border: 1px solid var(--border); border-radius: var(--radius, 10px); padding: 10px 12px; background: var(--bg-card); }
+.rp-item-cabeza { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .82rem; }
+.rp-item-titulo { margin: 6px 0 2px; font-size: .95rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.rp-item-desc { margin: 0; font-size: .86rem; color: var(--text2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow-y: auto; }
+.rp-pasos { margin: 8px 0 0; padding-left: 1.1em; font-size: .86rem; display: grid; gap: 3px; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   .eu-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eu-pasos .rd-paso + .rd-paso::before { content: none; }

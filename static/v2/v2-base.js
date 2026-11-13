@@ -836,7 +836,8 @@
     // le salía «no tiene permiso».
     { id: 'papelera', g: 'admin', t: 'Papelera', ico: 'papelera', gestor: true, sinConsulta: true },
     { id: 'expediente', g: 'admin', t: 'Expediente', ico: 'buscar', quien: 'coord' },
-    { id: 'admin-sugerencias', g: 'admin', t: 'Sugerencias', ico: 'idea', quien: 'admin' },
+    // 13-11-2026 (PN-37): es el Buzón con lo que reportó el equipo (v2-entrada.js).
+    { id: 'admin-sugerencias', g: 'admin', t: 'Sugerencias', ico: 'idea', quien: 'admin', propia: true },
     { id: 'diagnostico', g: 'admin', t: 'Diagnóstico', ico: 'llave', quien: 'admin' },
     // Antes «Pre-auditoría concurrente»: se confundía con «Pre-auditoría».
     { id: 'pre-auditoria', g: 'prueba', t: 'Pre-auditoría antes de facturar', ico: 'pulso', experimental: true },

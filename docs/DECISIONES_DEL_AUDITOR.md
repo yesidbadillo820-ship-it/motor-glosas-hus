@@ -4333,6 +4333,47 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `static/index.html`, `static/v2/v2-base.js`,
   `static/v2/v2-embebidas.js`;
   `bitacora/2026-11-12_1724_arreglos-de-expediente.md`)*
+- **PN-37 · «Sugerencias»: se arreglan los nueve puntos de la prueba, y
+  lo que salga en los botones que faltan.** Yesid, 13-11-2026
+  (9:10 a. m.), con la evaluación y lo que había que decidir (P-205) a
+  la vista: «arregla todo lo de sugerencias y todo lo que salga en los
+  botones que hacen falta, luego a darle full con el boton de ANALIZAR
+  GLOSA». → *Sin preguntar:* los nueve puntos se corrigen como los
+  propuso la nota de la prueba. Lo que salga en «Diagnóstico»,
+  «Pre-auditoría antes de facturar» y «Salud Total» se arregla en la
+  misma tanda, sin esperar otra orden. Lo que sea decisión de una
+  persona se sigue preguntando.
+  - **Lo propuso Claude** (se hizo así; falta que lo confirme):
+    - **el botón «Sugerencias» abre el Buzón con lo que reportó el
+      equipo** (P-177.2): las mismas reglas, sin los avisos de los
+      bots. No se quitó ningún botón (PN-04) y el del menú sigue siendo
+      de administración; coordinación lo ve en el Buzón, con «Solo del
+      equipo»;
+    - **para resolver, descartar o verificar hay que escribir la
+      nota**, también por la ruta de la pantalla vieja, y «Cancelar» no
+      cambia nada;
+    - **el bombillo va en la barra de arriba de las pantallas nuevas**
+      (P-177.3). En las de siempre se usa el de adentro, para que no
+      salgan dos;
+    - **«Mis reportes»**, en la ventana del bombillo: cada reporte con
+      su estado y lo que le contestaron, con el nombre de quien
+      contestó y nunca con el correo. No trae los avisos de los bots
+      que quedan a nombre de quien corrió el proceso;
+    - **topes:** el título y la descripción se miden sin los espacios
+      de los bordes; la descripción, máximo 5.000 letras; la lista dice
+      cuántas hay cuando no las trae todas (200);
+    - **un reporte cerrado se puede volver a abrir**, sin borrar su
+      seguimiento;
+    - **el reporte guarda la glosa que estaba abierta**, y quien lo
+      atiende llega a ella con un enlace.
+  - **Lo que no se tocó:** el mensaje «Se requiere rol SUPER_ADMIN» es
+    de todo el motor, no de esta pantalla. Y la pantalla vieja sigue en
+    el archivo, pero ya no se llega a ella.
+  *(13-11-2026 · chat de ese día · `app/services/buzon.py`,
+  `app/api/routers/sugerencias.py`, `app/api/routers/buzon.py`,
+  `static/v2/v2-entrada.js`, `static/v2/v2-base.js`,
+  `static/v2/v2-embebidas.js`, `static/v2.html`, `static/index.html`;
+  `bitacora/2026-11-13_0948_arreglos-de-sugerencias.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6712,8 +6753,13 @@ Claude; nada está aprobado.
      Buzón».
   2. **«Sugerencias» de Administración** trabaja las mismas filas: ¿se junta con
      el Buzón?
+     → *Hecho el 13-11-2026 (PN-37), como lo propuso Claude:* el botón abre el
+     Buzón con lo que reportó el equipo. Yesid ordenó «arregla todo lo de
+     sugerencias»; falta que confirme que lo quería así.
   3. **El menú nuevo no tiene «Reportar un fallo»** (solo la página vieja, y
      escondido): ¿se pone, y que llegue al Buzón?
+     → *Hecho el 13-11-2026 (PN-37), como lo propuso Claude:* el bombillo va en
+     la barra de arriba, y lo reportado llega al Buzón.
   4. **¿El menú dice cuántas incidencias hay abiertas?** La ruta existe y nadie
      la usa.
 
@@ -7393,6 +7439,12 @@ Claude; nada está aprobado.
   Si se junta con el Buzón (punto 1), los puntos 2 y 3 y casi todo el 6
   desaparecen sin tocarlos. *Mientras tanto:* como está. *(12-11-2026 ·
   prueba y error de «Sugerencias» · decide Yesid)*
+  → *Hecho el 13-11-2026 (PN-37):* Yesid ordenó «arregla todo lo de
+  sugerencias» y los seis puntos se hicieron como están propuestos
+  aquí. *Lo que sigue siendo de él:* confirmar que «Sugerencias» sea
+  el Buzón con lo del equipo, que el botón del menú siga siendo solo
+  de administración y el tope de 5.000 letras
+  (`bitacora/2026-11-13_0948_arreglos-de-sugerencias.md`).
 - **P-206 · Las glosas que se contestan en «Analizar» sin ninguna
   fecha.** Salió del PC el 13-11-2026
   (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).

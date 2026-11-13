@@ -106,6 +106,9 @@
     var c = caja();
     if (!c) return;
     c.classList.remove('oculto');
+    // Con una pantalla de siempre a la vista, el bombillo de arriba se esconde:
+    // adentro va el suyo (13-11-2026, PN-37).
+    document.body.classList.add('v2-con-marco');
     actual = { marco: marco, id: id };
     var e = estado[marco];
     if (!e || !e.el) {
@@ -124,6 +127,7 @@
   function esconder() {
     var c = caja();
     if (c) c.classList.add('oculto');
+    document.body.classList.remove('v2-con-marco');
     actual = null;
   }
 

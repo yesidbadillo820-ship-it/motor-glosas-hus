@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 13-11-2026 · versión 1.2 · con los arreglos de las pruebas en vivo del 10 al 12 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 13-11-2026 · versión 1.2 · con los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -32,7 +32,7 @@
 
 ## Qué cambió en la versión 1.2
 
-Del 10 al 12 de noviembre de 2026 cada pantalla pasó por una prueba en vivo, y lo que
+Del 10 al 13 de noviembre de 2026 cada pantalla pasó por una prueba en vivo, y lo que
 salió se arregló. Lo que cambia para quien usa el motor está en la sección de cada
 pantalla; aquí va el resumen.
 
@@ -55,6 +55,7 @@ pantalla; aquí va el resumen.
 | **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
 | **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. | 4.13 |
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
+| **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
 Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
@@ -102,6 +103,7 @@ oprima **Salir**, arriba a la derecha.
 | **SINAC** | La marca del motor. |
 | **Buscar por factura, radicado o paciente…** | Busca una factura en la bandeja. Escriba el número y oprima Enter. |
 | **E.S.E. HUS · Todas las entidades** | Escoge una sola entidad: Inicio y la bandeja muestran solo las cifras de esa entidad. El motor la recuerda mientras la pestaña esté abierta. |
+| **El bombillo** | Abre «Reportar un fallo o sugerir una mejora», con la pestaña «Mis reportes» (4.23). En las pantallas de siempre va en la barra de íconos de esa pantalla. |
 | **La luna** | Cambia entre modo claro y modo oscuro. |
 | **Su nombre y su rol** | Dicen con qué cuenta entró. |
 | **Salir** | Cierra la sesión. |
@@ -1032,9 +1034,14 @@ Inicio y en Vencimientos. Lo decidió Yesid el 10-11-2026.
 | **Resuelta…** | La cierra. Pide qué se hizo; si el problema vuelve a aparecer, se reabre sola. |
 | **Volverla tarea de mejora…** | Pide qué hay que cambiar en el motor. La tarea sigue el mismo camino: resuelta y verificada. |
 | **Descartar…** | Pide por qué no hay que hacer nada. Si sigue apareciendo, no se reabre: un renglón del seguimiento dice cuántas veces volvió a salir y en qué proceso. |
+| **Volver a abrir** | Solo en los reportes del equipo ya cerrados: lo deja abierto otra vez. El seguimiento no se borra. |
+| **Abrir la glosa que tenía abierta** | En un reporte del equipo, lleva a la glosa desde la que se reportó. |
 
 > Una incidencia que se queda sin casos, porque el problema ya no aparece, **queda
 > verificada sola**.
+
+La lista trae hasta 200 filas. Si con los filtros puestos hay más, lo dice arriba:
+«Hay N con esos filtros. Aquí van las 200 primeras».
 
 ### 4.3 Validador RIPS
 
@@ -1579,19 +1586,35 @@ menú «⋯ → Eliminar». En los dos sitios la pregunta es la misma:
 
 **En el menú:** Administración (plegado).
 
-**Para qué sirve:** las sugerencias y los reportes del equipo sobre el motor. **Quién
-la ve:** administración.
+**Para qué sirve:** atender lo que el equipo reporta sobre el motor, y que quien
+reporta sepa qué pasó con su reporte. Son dos partes.
 
-Ojo: aquí también salen las incidencias de los bots, porque son las mismas filas del
-Buzón (4.2). La nota que se escriba aquí se suma a su seguimiento, con el nombre y la
-hora; no lo borra.
+**1. Reportar: el bombillo.** Lo tiene cualquiera que entre al motor, en la barra de
+arriba. Abre la ventana «Reportar un fallo o sugerir una mejora»:
 
-| Filtro | Opciones |
+| Parte | Cómo se usa |
 |---|---|
-| **Estado** | Abiertas, en revisión, resueltas o descartadas. |
-| **Tipo** | 🐛 error, ⚙️ mejora, 💡 idea u ✉️ otro. |
+| **Qué es** | Fallo, mejora, idea u otro. |
+| **Título** y **Qué pasó** | El título lleva al menos 4 letras y la descripción al menos 10, y máximo 5.000. Los espacios de los bordes no cuentan. |
+| **Enviar** | Guarda el reporte con su nombre, la pantalla en la que está y, si tenía una glosa abierta, cuál. |
+| **Mis reportes** | Sus reportes, del más nuevo al más viejo, con el estado de cada uno y lo que le contestaron: cuándo, quién y la nota. |
 
-**Actualizar** recarga la lista.
+**2. Atender: la pantalla «Sugerencias».** **Quién la ve:** administración, en el menú.
+Es el Buzón (4.2) con lo que reportó el equipo: las mismas reglas, sin los avisos de los
+bots. Coordinación ve lo mismo en el Buzón, con el filtro «Solo del equipo».
+
+| Botón o filtro | Qué hace |
+|---|---|
+| **Las cinco tarjetas** | Por atender, en revisión, resueltos, descartados y reportes en total. Cuentan solo lo que reportó la gente. |
+| **Estado** | Abiertas y en revisión, todas, resueltas, verificadas o descartadas. |
+| **Ver todo el buzón** | Abre el Buzón completo. |
+| **En revisión** | Marca que alguien lo está mirando. |
+| **Resuelta…** y **Descartar…** | Piden la nota: qué se hizo o por qué no se va a hacer. **Es obligatoria**, y es lo que lee quien reportó en «Mis reportes». «Cancelar» no cambia nada. |
+| **Verificada…** | En un reporte resuelto: cómo se comprobó que quedó bien. |
+| **Volver a abrir** | Deja abierto otra vez un reporte cerrado. El seguimiento no se borra. |
+| **Abrir la glosa que tenía abierta** | Lleva a la glosa desde la que se reportó. |
+
+Cada tarjeta dice quién reportó, a qué hora de Bogotá y desde qué pantalla.
 
 ### 4.24 Diagnóstico
 

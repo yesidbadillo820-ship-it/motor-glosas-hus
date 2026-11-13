@@ -51,16 +51,20 @@ def ver_buzon(
     db: Session = Depends(get_db),
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
+    filtros = {
+        "estado": (estado or "").upper() or None,
+        "categoria": (categoria or "").upper() or None,
+        "gravedad": (gravedad or "").upper() or None,
+        "origen": (origen or "").upper() or None,
+        "solo_tareas": solo_tareas,
+    }
     return {
         "resumen": buzon.resumen(db),
-        "items": buzon.listar(
-            db,
-            estado=(estado or "").upper() or None,
-            categoria=(categoria or "").upper() or None,
-            gravedad=(gravedad or "").upper() or None,
-            origen=(origen or "").upper() or None,
-            solo_tareas=solo_tareas,
-        ),
+        "items": buzon.listar(db, **filtros),
+        # 13-11-2026 (PN-37): cuántas hay con esos filtros, aunque la lista
+        # traiga las primeras `tope`. Antes traía 200 sin decir si había más.
+        "total": buzon.cuantas(db, **filtros),
+        "tope": buzon.TOPE_DE_LA_LISTA,
     }
 
 

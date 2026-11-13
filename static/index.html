@@ -8735,16 +8735,19 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
       <div>
         <label for="fb-desc" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Descripción *</label>
-        <textarea id="fb-desc" rows="5" placeholder="Cuéntenos los pasos para reproducirlo, qué esperaba y qué pasó realmente"
+        <textarea id="fb-desc" rows="5" maxlength="5000" placeholder="Cuéntenos qué estaba haciendo, qué esperaba y qué pasó"
           style="width:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;background:var(--bg-card);color:var(--text);margin-top:.25rem;font-family:inherit;resize:vertical"></textarea>
       </div>
 
       <div style="font-size:.7rem;color:var(--text3);font-style:italic">
-        Se enviará junto con la página actual y su sesión para ayudar a diagnosticar.
+        Se guarda con su nombre y la pantalla en la que está.
       </div>
+      <!-- 13-11-2026 (PN-37): quien reportaba no volvía a saber nada de su reporte. -->
+      <div id="fb-mios" style="display:none;max-height:38vh;overflow-y:auto;border-top:1px solid var(--border);padding-top:.6rem"></div>
     </div>
 
-    <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.2rem">
+    <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.2rem;flex-wrap:wrap">
+      <button type="button" onclick="verMisReportes()" class="btn btn-ghost" id="fb-ver-mios" style="margin-right:auto">Mis reportes</button>
       <button onclick="cerrarModalSugerencia()" class="btn btn-ghost">Cancelar</button>
       <button onclick="enviarSugerencia()" class="btn btn-primary" id="fb-enviar">Enviar</button>
     </div>
@@ -10706,6 +10709,10 @@ function tab(btn,id){
   // enlaces y atajos viejos a «tarifas» llevan a ella.
   var aTarifas = (id === 'tarifas');
   if(aTarifas) id = 'contratos';
+  // 13-11-2026 (PN-37): «Sugerencias» es ahora el Buzón con lo que reportó el
+  // equipo, en la página nueva. La pantalla de aquí dejaba cerrar un reporte sin
+  // nota (y con «Cancelar»), y mezclaba los avisos de los bots.
+  if(id === 'admin-sugerencias' && window.EMBEBIDA && EMBEBIDA.activa){ EMBEBIDA.ir('/#admin-sugerencias'); return; }
   // 12-11-2026 (PN-36): el «Volver al expediente» es de la pantalla a la que
   // se fue desde allá; al pasar a otra, se quita.
   if(window.EXP && EXP.volverEn && EXP.volverEn !== id && typeof expQuitarVolver === 'function') expQuitarVolver();
@@ -17436,6 +17443,8 @@ function abrirModalSugerencia(){
   var desc = document.getElementById('fb-desc');
   if(titulo) titulo.value = '';
   if(desc) desc.value = '';
+  var mios = document.getElementById('fb-mios');
+  if(mios){ mios.style.display = 'none'; mios.innerHTML = ''; }
   // Estilo inicial del radio BUG
   setTimeout(function(){
     var first = document.querySelector('.fb-tipo-opt');
@@ -17455,33 +17464,68 @@ async function enviarSugerencia(){
   var tipo = tipoEl ? tipoEl.value : 'OTRO';
 
   if(titulo.length < 4){
-    if(typeof toast === 'function') toast('Título corto', 'Mínimo 4 caracteres', 'warning');
+    if(typeof toast === 'function') toast('Falta el título', 'Escriba al menos 4 letras', 'warning');
     return;
   }
   if(desc.length < 10){
-    if(typeof toast === 'function') toast('Descripción corta', 'Mínimo 10 caracteres', 'warning');
+    if(typeof toast === 'function') toast('Cuente qué pasó', 'Escriba al menos 10 letras', 'warning');
     return;
   }
   if(btn){ btn.disabled = true; btn.textContent = 'Enviando…'; }
   try{
-    var pagina = window.location.pathname + window.location.hash;
+    var pagina = (window.location.pathname + window.location.hash).slice(0, 120);
+    // La glosa que tenía abierta, si la había: así quien lo atiende llega a ella.
+    var glosa = (typeof CURRENT_GLOSA_ID !== 'undefined' && CURRENT_GLOSA_ID) ? Number(CURRENT_GLOSA_ID) : null;
     var r = await fetch('/sugerencias', {
       method: 'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
-      body: JSON.stringify({tipo:tipo, titulo:titulo, descripcion:desc, pagina:pagina}),
+      body: JSON.stringify({tipo:tipo, titulo:titulo, descripcion:desc, pagina:pagina, glosa_id:glosa}),
     });
     if(r.ok){
-      if(typeof toast === 'function') toast('¡Gracias!', 'Su reporte llegó al equipo', 'success');
+      if(typeof toast === 'function') toast('Reporte enviado', 'Lo puede seguir con el bombillo, en «Mis reportes».', 'success');
       cerrarModalSugerencia();
     } else {
-      var err = await r.text();
-      if(typeof toast === 'function') toast('Error', err.slice(0, 80), 'error');
+      if(typeof toast === 'function') toast('No se envió', await _expPorQueNo(r, 'No se pudo enviar el reporte'), 'error');
     }
   }catch(e){
-    if(typeof toast === 'function') toast('Error', 'No se pudo enviar: ' + e.message, 'error');
+    if(typeof toast === 'function') toast('No se envió', 'No hay conexión con el motor: ' + e.message, 'error');
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = 'Enviar'; }
   }
+}
+// «Mis reportes» (13-11-2026, PN-37): lo que reportó quien tiene la sesión, y lo que
+// le contestaron. El motor lo manda en claro y sin correos (`GET /sugerencias/yo`).
+async function verMisReportes(){
+  var caja = document.getElementById('fb-mios');
+  if(!caja) return;
+  if(caja.style.display !== 'none'){ caja.style.display = 'none'; return; }
+  caja.style.display = 'block';
+  caja.innerHTML = '<div class="malla-vacio">Leyendo sus reportes…</div>';
+  try{
+    var r = await fetch('/sugerencias/yo', {headers: authH()});
+    if(!r.ok){ caja.innerHTML = '<div class="malla-vacio">' + escHtml(await _expPorQueNo(r, 'No se pudieron leer sus reportes')) + '</div>'; return; }
+    var d = await r.json();
+    caja.innerHTML = misReportesHtml(d);
+  }catch(e){ caja.innerHTML = '<div class="malla-vacio">No hay conexión con el motor: ' + escHtml(e.message) + '</div>'; }
+}
+function misReportesHtml(d){
+  var items = (d && d.items) || [];
+  if(!items.length) return '<div class="malla-vacio">Todavía no ha reportado nada. Lo que reporte queda aquí, con lo que le contesten.</div>';
+  var html = (d.total > items.length) ? '<div style="font-size:.74rem;color:var(--text3);margin-bottom:.4rem">Tiene ' + d.total + ' reportes. Aquí van los ' + items.length + ' más recientes.</div>' : '';
+  items.forEach(function(i){
+    var pasos = (i.seguimiento || []).map(function(s){
+      return '<li>' + (s.cuando ? '<span style="color:var(--text3)">' + escHtml(s.cuando) + '</span> · ' : '')
+        + (s.que_paso ? '<b>' + escHtml(s.que_paso) + '</b>' + (s.quien ? ' por ' + escHtml(s.quien) : '') : '')
+        + (s.nota ? (s.que_paso ? ': ' : '') + escHtml(s.nota) : '') + '</li>';
+    }).join('');
+    html += '<div style="border:1px solid var(--border);border-radius:8px;padding:.5rem .7rem;margin-bottom:.45rem">'
+      + '<div style="font-size:.72rem;color:var(--text3)"><b style="color:var(--text)">' + escHtml(i.estado_en_claro || i.estado) + '</b> · ' + (i.creado_en ? fmtFecha(i.creado_en) : '—') + '</div>'
+      + '<div style="font-weight:600;font-size:.86rem;overflow-wrap:anywhere">' + escHtml(i.titulo || '(sin título)') + '</div>'
+      + (pasos ? '<ul style="margin:.3rem 0 0;padding-left:1.1em;font-size:.78rem;overflow-wrap:anywhere">' + pasos + '</ul>'
+               : '<div style="font-size:.76rem;color:var(--text3)">Todavía no le han contestado.</div>')
+      + '</div>';
+  });
+  return html;
 }
 // Mostrar el FAB solo cuando hay sesión iniciada
 window.addEventListener('hus:auth', function(){
@@ -30342,7 +30386,10 @@ async function cargarPanelSugerencias(){
 async function triagearSugerencia(id, nuevoEstado){
   var nota = '';
   if(nuevoEstado === 'RESUELTA' || nuevoEstado === 'DESCARTADA'){
-    nota = prompt('Nota administrativa (opcional):', '') || '';
+    // 13-11-2026 (PN-37): «Cancelar» cancela. Antes devolvía vacío y el reporte
+    // se cerraba igual. Y la nota es obligatoria, como en el Buzón: lo exige el motor.
+    nota = prompt(nuevoEstado === 'RESUELTA' ? 'Qué se hizo:' : 'Por qué no hay que hacer nada:', '');
+    if(nota === null) return;
   }
   try{
     var r = await fetch('/admin/sugerencias/'+id, {
@@ -30351,12 +30398,12 @@ async function triagearSugerencia(id, nuevoEstado){
       body: JSON.stringify({estado:nuevoEstado, nota_admin:nota||null}),
     });
     if(r.ok){
-      toast('Actualizado', 'Estado: '+nuevoEstado, 'success');
+      toast('Listo', 'Quedó anotado con su nombre y la hora.', 'success');
       cargarPanelSugerencias();
     } else {
-      toast('Error', 'No se pudo actualizar', 'error');
+      toast('No se cambió', await _expPorQueNo(r, 'No se pudo cambiar el estado'), 'error');
     }
-  }catch(e){ toast('Error', e.message, 'error'); }
+  }catch(e){ toast('No se cambió', 'No hay conexión con el motor: ' + e.message, 'error'); }
 }
 
 // ─── Informe ejecutivo del mes ─────────────────────────────────────────────
