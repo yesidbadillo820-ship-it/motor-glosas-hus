@@ -7361,6 +7361,13 @@ Claude; nada está aprobado.
   *Mientras tanto:* no se toca nada. *(12-11-2026 · chat de ese día ·
   `bitacora/2026-11-12_1627_el-motor-para-otras-ips-que-hay-y-que-falta.md`
   · decide Yesid)*
+  - 13-11-2026 (lo anotó Claude): Yesid volvió a preguntar: «que paso
+    con lo que pedi ayer de que me dijera como se veria este motor si
+    fuera para vender y no solo enfocado en cosas del HUS». El 12-11 se
+    le había contestado solo con palabras. Se le mostró un **montaje**
+    (cuatro pantallas con una clínica inventada, en una página privada).
+    El motor no se cambió y las cuatro decisiones siguen abiertas
+    (`bitacora/2026-11-13_0917_el-motor-para-otras-ips-el-montaje-para-verlo.md`).
 - **P-205 · «Sugerencias»: lo que hay que decidir.** Salió de la prueba de
   la pantalla, en la copia con datos ficticios
   (`bitacora/2026-11-12_1727_prueba-y-error-de-sugerencias.md`, nueve
