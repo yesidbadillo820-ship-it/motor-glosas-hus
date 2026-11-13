@@ -143,9 +143,18 @@ def sanitizar(s: str) -> str:
       - y CUALQUIER otro signo ( [ ] , ; . - / ' " ( ) : etc.) se reemplaza
         por un espacio (colapsando espacios múltiples).
     Resultado: sólo [A-Za-z0-9] y espacios simples, empezando por letra/número.
+
+    Antes que nada se quitan los códigos de control que Excel guarda escritos
+    («_x000D_» es el retorno de carro, «_x000A_» el salto…): openpyxl los lee
+    literales, y sin esto quedaba «x000D» en medio de la respuesta. Así se
+    subieron al SIMED 65 de las 68 respuestas del lote del 11-11-2026 («…COMO
+    SOPORTE x000D NOTA CONFORME…»), y el SIMED no deja corregir una respuesta
+    ya enviada. Es la misma limpieza que ya hacían el robot de SIIFA y el de
+    los trámites de DGH.
     """
     if not s:
         return ""
+    s = re.sub(r"_x[0-9a-f]{4}_", " ", s, flags=re.IGNORECASE)
     base = unicodedata.normalize("NFKD", s)
     sin_tildes = "".join(c for c in base if not unicodedata.combining(c))
     solo_alfanum = re.sub(r"[^A-Za-z0-9]+", " ", sin_tildes)
