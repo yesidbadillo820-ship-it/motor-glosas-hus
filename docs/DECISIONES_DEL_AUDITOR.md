@@ -3622,7 +3622,7 @@ la sección 7, «Página nueva».
     salen como vencidas ni como por vencer. De esas, 3.082 siguen en
     juego. No llegaron por el Excel de recepción: se contestaron con
     «Analizar glosa», y siguen entrando (649 en noviembre). Lo que falta
-    decidir quedó en P-206
+    decidir quedó en P-207
     (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
 
 Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
@@ -7512,8 +7512,10 @@ Claude; nada está aprobado.
   el Buzón con lo del equipo, que el botón del menú siga siendo solo
   de administración y el tope de 5.000 letras
   (`bitacora/2026-11-13_0948_arreglos-de-sugerencias.md`).
-- **P-206 · Las glosas que se contestan en «Analizar» sin ninguna
-  fecha.** Salió del PC el 13-11-2026
+- **P-207 · Las glosas que se contestan en «Analizar» sin ninguna
+  fecha.** (Nació como P-206. Ese mismo día otro chat tomó ese número
+  para la fórmula de MG-01, en el #1151, y este pasó al siguiente
+  libre.) Salió del PC el 13-11-2026
   (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
   Hay 3.082 glosas contestadas con «Analizar glosa» a las que no se les
   puso la fecha de radicación ni la de recepción (en el formulario las

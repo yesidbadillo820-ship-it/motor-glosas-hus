@@ -145,7 +145,7 @@ Lo que dice ese cuadro:
   tiene esa constancia (es lo mismo de P-192).
 
 Se respeta PN-07: no se inventó ninguna regla ni se tocó nada. Lo que falta decidir
-quedó en P-206 del registro.
+quedó en P-207 del registro (nació como P-206; ese número lo tomó otro chat).
 
 **El paso 3 se negó, como debía.** Yesid lo corrió a las 8:50 a. m. y la herramienta
 contestó: «NO SE HIZO. Hay gente trabajando en el motor: alguien hizo algo hace 0 s».
@@ -161,7 +161,7 @@ No tocó la base.
 
 - **El paso 3 de la herramienta** (`--aplicar`): volver a correrlo en un rato quieto
   (el almuerzo, el final de la tarde). Después, el paso 1 tiene que decir «YA ESTÁ».
-- **P-206:** si «Analizar» debe pedir la fecha de recepción, y qué se hace con las
+- **P-207:** si «Analizar» debe pedir la fecha de recepción, y qué se hace con las
   3.082 que ya están sin fecha.
 - **Abrir un expediente en la pantalla** y decir si el primero tarda.
 - Lo que decide Yesid y sigue abierto: P-203 (qué ve el gestor del expediente), P-205
