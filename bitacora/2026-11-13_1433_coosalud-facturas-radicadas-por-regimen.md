@@ -133,12 +133,20 @@ HUS0000563350 y HUS0000566256. El detalle quedó en
 - **Comprobado aquí:** el caso de los nombres mal escritos, el del PDE de más,
   uno al que le falta un archivo (no lo toca), un archivo bloqueado a la mitad
   (la segunda corrida termina), una corrida de más y el pegado en PowerShell.
-  **Falta la corrida real.**
+- **La corrida real (13-11, 15:22, en el PC):** Yesid la corrió, y con eso
+  escogió la copia de octubre de las dos.
+  - HUS0000563350: por la huella, `HUS63350.pdf` y `HUS63350.xml` de
+    septiembre son el mismo archivo que `HUS563350.pdf` y `HUS563350.xml` de
+    octubre. Solo cambiaba el nombre.
+  - HUS0000566256: se quedó la de octubre, con el PDE (2.501 KB).
+  - «Copias con «(2)» que quedan en la carpeta: ninguna». **Queda una sola
+    copia de cada una de las 34 facturas** (33 subsidiadas y 1 contributiva).
+  - Lo apartado está en `COOSALUD FACTURAS RADICADAS 13-11-2026 - COPIAS
+    REPETIDAS (SE PUEDEN BORRAR)`, con su `LEAME.txt`. Yesid la puede borrar
+    cuando quiera.
 
 #### PENDIENTE
 
-- Que Yesid diga si se deja la copia de octubre de las 2 distintas
-  (HUS0000563350 y HUS0000566256) y, si sí, que corra `dejar_la_de_octubre.py`.
 - Avisar en radicación (lo decide Yesid) que, en la carpeta de septiembre de
   `\\Prime`, la HUS0000563350 tiene dos archivos con el número mal escrito.
 - **Lo que no cuadra:** `tools/asistente_conciliacion_dispensario.py` llama al
@@ -148,8 +156,9 @@ HUS0000563350 y HUS0000566256. El detalle quedó en
 
 #### LO QUE SIGUE
 
-- Con la salida de `dejar_la_de_octubre.py`: confirmar que no queda ninguna
-  «(2)» y que la carpeta de al lado se puede borrar.
+- Nada más en este frente. Si se vuelven a sacar facturas de radicación,
+  avisar desde el principio que una factura puede estar en dos meses (el mismo
+  envío guardado en septiembre y en octubre), para que no sorprendan las «(2)».
 
 #### CHANGELOG
 
