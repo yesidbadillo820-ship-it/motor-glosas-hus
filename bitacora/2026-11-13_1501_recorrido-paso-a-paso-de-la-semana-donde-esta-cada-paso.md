@@ -21,13 +21,14 @@ Pre-auditoría y Glosas ADRES quedan por fuera, como él dijo.
 | 4 | La entidad glosa o devuelve | «Subir Excel» (recepción del DGH y Libro de Cartera), Buzón y Bandeja | Probado; el 13-11, la fila real en los avisos | P-112 |
 | 5 | Hacemos la respuesta | «Analizar glosa» | Probado a fondo, del 10 al 13-11 | P-207, P-210.2 y P-114; confirmar PN-38 |
 | 6 | Radicamos la respuesta con sus soportes | «Objeciones DGH», «Radicar respuestas a glosas» (robots) y «Salud Total» | Probado | P-111; MUTUAL: 513550 y 562049 |
-| 7 | Carpeta GI en su ruta | **No hay botón** (ver abajo) | **Hueco** | Volverlo un bot del motor |
+| 7 | Carpeta GI en su ruta | Bot «Carpeta del GI o del GR, a su ruta de Z:» (13-11) | Probado con carpetas armadas; falta un caso real | El primer uso, con «Ensayo» y piloto |
 | 8 | Respuesta de ratificación | «Analizar glosa», con el texto de ratificada | Visto en las pruebas de «Analizar» | — |
-| 9 | Carpeta GR en su ruta | **No hay botón** | **Hueco** | Lo mismo que el 7 |
+| 9 | Carpeta GR en su ruta | El mismo bot, con el GR | Igual que el 7 | Igual que el 7 |
 | 10 | Correo de conciliación: fecha y link | «Conciliaciones»: la agenda guarda fecha, hora y enlace de la reunión | Probado | Se llena a mano desde el correo |
 | 11 | Hoja de trabajo de la mesa | «Conciliaciones»: mesa, hoja de trabajo y acta | Probado | P-113 y P-110 |
 
-**Lo que hay hoy para los pasos 7 y 9.**
+**Lo que había para los pasos 7 y 9** (antes del bot, que se armó el mismo 13-11 a
+pedido de Yesid: nota `2026-11-13_1518_…`).
 - `tools/armar_gi_notificacion.py` pone el GI en el consolidado del mes y arma la
   carpeta con los pantallazos, pero solo para Dispensario y COOSALUD, solo GI (no GR)
   y sin dejarla en Z:.
@@ -47,8 +48,8 @@ Pre-auditoría y Glosas ADRES quedan por fuera, como él dijo.
 
 #### PENDIENTE
 
-- Que Yesid diga si el bot de las carpetas GI y GR se hace ya o el día que el
-  recorrido llegue al paso 7, con un caso real.
+- El bot de las carpetas GI y GR (Yesid escogió «Ya, antes del lunes», PN-40): su
+  primer uso real, con «Ensayo» y piloto, el día del paso 7.
 - Las preguntas abiertas que tocan el recorrido: P-112 (paso 4); P-207, P-210.2 y
   P-114 (paso 5); P-111 (paso 6); P-113 y P-110 (paso 11). Y confirmar PN-37 y PN-38.
 

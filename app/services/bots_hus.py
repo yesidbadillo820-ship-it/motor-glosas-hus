@@ -1005,6 +1005,90 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         grupo="Archivos",
     ),
     _b(
+        id="carpeta-gi-gr",
+        nombre="Carpeta del GI o del GR, a su ruta de Z:",
+        sistema="CARTERA",
+        que_hace=(
+            "Arma la carpeta de un GI o un GR: SOPORTES con el trámite de DGH de cada "
+            "factura (con el nombre corto) y el oficio. Si se pide, la deja en su ruta de "
+            "Z: sin reemplazar nada y llena una copia del control del mes (OT-10)."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/carpeta_gi_gr.py",
+        comando_pc="py tools/carpeta_gi_gr.py",
+        riesgo=(
+            "Escribe en Z: solo con «Dejarla en Z:», y solo agrega: lo que ya está no se "
+            "reemplaza. Córralo primero con «Ensayo» y mire lo que dice."
+        ),
+        campos=(
+            _c(
+                "consecutivo",
+                "Consecutivo (GI-33-5679-2026 o GR-19-2236-2026)",
+                "texto",
+                "--consecutivo",
+                obligatorio=True,
+            ),
+            _c(
+                "entidad",
+                "Entidad, como se llama su carpeta en Z:",
+                "texto",
+                "--entidad",
+                obligatorio=True,
+                ayuda="Por ejemplo, MUTUAL SER.",
+            ),
+            _c(
+                "facturas",
+                "Facturas",
+                "texto",
+                "--facturas",
+                obligatorio=True,
+                varios="juntos",
+                ayuda="Una por renglón: HUS0000554729.",
+            ),
+            _c(
+                "oficio",
+                "Oficio del GI o del GR (el Word y el PDF)",
+                "archivo",
+                "--oficio",
+                varios="repetir",
+                ayuda="Uno por renglón.",
+            ),
+            _c(
+                "buscar_en",
+                "Dónde están los trámites del DGH",
+                "carpeta",
+                "--buscar-en",
+                varios="repetir",
+                ayuda="Si se deja vacío: Descargas y Documentos.",
+            ),
+            _c(
+                "mes",
+                "Mes de la respuesta (1 a 12)",
+                "numero",
+                "--mes",
+                ayuda="Si se deja vacío, el de hoy.",
+            ),
+            _c(
+                "control",
+                "Control del mes, para llenar una copia",
+                "archivo",
+                "--control",
+                ayuda="El original no se toca: la copia queda en Documentos.",
+            ),
+            _c(
+                "responsable",
+                "Responsable en el control",
+                "texto",
+                "--responsable",
+                sugerido="YESID",
+            ),
+            _c("copiar", "Dejarla en Z:", "casilla", "--copiar"),
+            _c("ensayo", "Ensayo (solo dice lo que haría, no escribe nada)", "casilla", "--ensayo"),
+        ),
+        grupo="Archivos",
+    ),
+    _b(
         id="comprimir-zip",
         nombre="Comprimir a ZIP",
         sistema="PDF",

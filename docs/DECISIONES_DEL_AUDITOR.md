@@ -4659,6 +4659,23 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/services/salud_total_service.py`, `app/services/motor_proceso.py`,
   `app/api/routers/gobierno_ia.py`, `app/services/glosa_service.py`,
   `static/index.html`)*
+- **PN-40 · Las carpetas GI y GR: un bot del motor (pasos 7 y 9 del
+  recorrido).** Yesid, el 13-11-2026, pidió para la semana siguiente ir paso
+  a paso, con «alistamos la carpeta GI que contenga y la dejamos en la ruta
+  correspondiente» y «se arma la carpeta de GR y se deja en su respectiva
+  ruta». Al preguntarle cuándo se armaba el bot, escogió «Ya, antes del
+  lunes». → *Sin preguntar:* `tools/carpeta_gi_gr.py` («Carpeta del GI o del
+  GR, a su ruta de Z:», grupo «Archivos» de los bots) sigue OT-10: SOPORTES
+  con el trámite del DGH de cada factura (`HUS<n>.pdf`), el oficio, la copia
+  a Z: que solo agrega y se vuelve a leer, y una copia del control llena
+  (DS-21). La carpeta del mes no la crea. El primer uso real va con «Ensayo»
+  y con piloto, el día que el recorrido llegue al paso 7.
+  - *Lo aplica el bot y sigue sin confirmar (OT-10, lo propuso Claude):* la
+    subcarpeta «RESPUESTA GLOSA INICIAL» o «GLOSA RESPUESTA RATIFICADA» solo
+    si la entidad ya la usa, y la carpeta de la entidad con el nombre que
+    trae en otro mes cuando falta la de este.
+  *(13-11-2026 · chat de ese día · `tools/carpeta_gi_gr.py`,
+  `app/services/bots_hus.py`)*
 
 ### Ya no se hace (cambiado después)
 
