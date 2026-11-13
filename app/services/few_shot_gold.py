@@ -147,7 +147,12 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # EXPEDIENTE» (N24-1, sin segundo intento porque nada la veía).
     # Solo documentos clínicos: «CUENTA CON EL REGISTRO SANITARIO INVIMA» o «CON
     # EL SOPORTE CONTRACTUAL» no hablan de un soporte del caso (revisión del 09-10).
-    r"|CUENTA\s+CON\s+(?:EL|LA|LOS|LAS)\s+(?:HISTORIA\s+CL[ÍI]NICA|EPICRISIS|NOTAS?\s+DE"
+    # 12-11-2026 (batería «al límite», tercera corrida, L087): «EL ESTUDIO CUENTA CON
+    # INFORME DE INTERPRETACIÓN FIRMANDO POR EL RADIOLOGO, EL CUAL PUEDE SER
+    # ENTREGADO A SOLICITUD» salió LISTO sin ningún soporte a la vista: el artículo
+    # era obligatorio. Ahora es opcional, y vale también «UN», «UNA», «SU» y «SUS».
+    r"|CUENTA\s+CON\s+(?:(?:EL|LA|LOS|LAS|UN|UNA|SU|SUS)\s+)?(?:HISTORIA\s+CL[ÍI]NICA"
+    r"|EPICRISIS|NOTAS?\s+DE"
     r"|HOJA\s+DE|DESCRIPCI[ÓO]N\s+QUIR|INFORME|[ÓO]RDEN(?:ES)?\s+M[ÉE]DICA|RESULTADOS?\s+DE"
     r"|LECTURA|RIPS|DOCUMENTOS?\s+(?:REQUERIDOS|SOPORTE|DEL\s+CASO))"
     # 28-10-2026 (batería del 28-10, N24-1 y N24-3, calificados no radicables; Yesid:
@@ -155,6 +160,14 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # «DISPONE DE LA DOCUMENTACIÓN REQUERIDA EN SUS SISTEMAS» salían LISTO sin
     # ningún soporte a la vista. «LA NORMA DISPONE QUE…» no lleva «DE» y no cuenta.
     rf"|DISPONE\s+DE(?:L|\s+(?:EL|LA|LOS|LAS))?\s+(?:{_DOC_ENTERO_DEL_CASO}|DOCUMENTACI[ÓO]N)"
+    # 12-11-2026 (batería «al límite», las tres corridas: L050, L087 y L089). A la
+    # glosa «NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIÓLOGO» la IA
+    # contesta «…DADO QUE EL ESTUDIO FUE REALIZADO Y LA INTERPRETACIÓN FIRMADA POR EL
+    # RADIÓLOGO», sin ningún documento a la vista, y salía LISTO. Ofrecerla («EL
+    # HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA LECTURA DEL ESTUDIO FIRMADA…»)
+    # sigue siendo la salida aprobada y no entra: no lleva «FUE REALIZADO Y».
+    r"|FUE(?:RON)?\s+(?:\w+MENTE\s+)?REALIZAD[OA]S?\s+Y\s+(?:LA|SU)\s+"
+    r"(?:INTERPRETACI[ÓO]N|LECTURA)\s+(?:FUE\s+)?FIRMAD[OA]"
     r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b)",
     re.IGNORECASE,
 )

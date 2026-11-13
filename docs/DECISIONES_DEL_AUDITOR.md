@@ -2046,6 +2046,18 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       cantidad. En la causal de cantidades no cambia nada.
 
     Lo que no es del motor sino de P-186 (el escrito sin la fórmula) sigue igual.
+  - 12-11-2026, tercera corrida de esos 16 casos, ya con el segundo arreglo (*lo
+    aplicó Claude*; no es decisión nueva). Los 15 salieron con REVISAR, 11 con la
+    fórmula y 2 quedaron NO LISTO, pero 4 siguieron LISTO y mal (L002, L008, L011
+    y L087). Los frenos ven dos formas más de negar:
+    - «SE REAFIRMA QUE LA PRESENTE GLOSA NO SE CONFIGURA COMO DOBLE FACTURACIÓN»
+      (L002, que además traía la fórmula): la forma de siempre con una palabra
+      en medio («COMO», «UNA»);
+    - «LA CANTIDAD COBRADA DE 12 UNIDADES CORRESPONDE A LA PRESTACIÓN» (L008): es
+      «la cantidad está correctamente facturada» dicho sin el adverbio.
+
+    El L011 y el L087 no niegan con palabras y tampoco traen la fórmula: son de
+    P-186.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2058,6 +2070,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   escrito (batería b5dd0fd1). → *Sin preguntar:* así en toda entidad. *(30-09-2026 ·
   `BITACORA.md:1806-1810`; 09-10-2026: «NO LISTO» ·
   `bitacora/2026-10-09_1336_…:24-27`)*
+  - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva): el
+    freno no veía dos formas de afirmar la lectura que la entidad echa de menos,
+    y los escritos salieron LISTO sin ningún soporte a la vista. Ya las ve:
+    - «EL ESTUDIO CUENTA CON INFORME DE INTERPRETACIÓN FIRMADO POR EL RADIÓLOGO»
+      (L087): el freno pedía el artículo, «CUENTA CON EL INFORME»;
+    - «EL ESTUDIO FUE REALIZADO Y LA INTERPRETACIÓN FIRMADA POR EL RADIÓLOGO»
+      (L050, L087 y L089, uno en cada corrida).
+
+    Ofrecer la lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sigue
+    siendo la salida aprobada.
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
   el escrito no puede afirmar lo que dice: su estructura, sus campos (la
   finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
@@ -2395,6 +2417,26 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     dice «el deber de la EPS de especificar su objeción con una causal del Manual
     Único de Glosas (Res. 2284/2023)». Con el documento ya precisado, no queda
     carga: solo se ofrece.
+    - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva).
+      La glosa del L003 dice «SEGÚN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011
+      CORRESPONDE A LA IPS DEMOSTRAR QUE SON DOS ATENCIONES DISTINTAS», y el
+      escrito lo repitió como propio en las tres corridas: «DE CONFORMIDAD CON EL
+      ARTÍCULO 57…, CORRESPONDE A LA IPS DEMOSTRAR…». Ese artículo regula el
+      trámite y los plazos de las glosas, y no dice a quién le toca probar. El
+      revisor contestaba «0 hallazgos»: pedía un verbo («…, QUE ESTABLECE…») y
+      la palabra «prueba». Ahora lo marca como cita grave (NO LISTO):
+      - sin verbo, cuando el hospital se apoya en el artículo («DE CONFORMIDAD
+        CON…», «EN VIRTUD DE…», «SEGÚN…») y detrás de la cita va una coma: lo
+        atribuido es la cláusula que sigue. Es la regla del 28-10 para la norma
+        entera, ahora para el artículo;
+      - «CORRESPONDE A <alguien> DEMOSTRAR / PROBAR / ACREDITAR», «LA CARGA DE
+        PROBAR» y «EL DEBER DE <alguien> DE DEMOSTRAR» cuentan como repartir la
+        carga de la prueba.
+
+      Si lo dice la entidad («LA ENTIDAD SOSTIENE QUE, SEGÚN EL ARTÍCULO 57…»), no
+      se marca: es lo que el escrito debe poder repetir para rebatirlo. Sobre los
+      761 escritos de las baterías que hay guardados marca cuatro: el L001 de la
+      primera corrida y el L003 de las tres.
   - **P-133:** el aviso del valor objetado bajo se queda en el 1 %, y no sale en
     las glosas de tarifa (TA), donde lo objetado suele ser la diferencia.
   - **P-134:** el texto fijo de Salud Total (FACTURACIÓN) y la respuesta sugerida
@@ -2408,6 +2450,14 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - **P-137:** el corrector se queda con la lista fija de erratas que no dejan
     duda. Salieron las dos que escogían la palabra: «DISCUERNE» y «SUJETIVA AL…».
     Lo corregido sigue en «lo que el motor corrigió».
+    - 12-11-2026, batería «al límite» (*lo aplicó Claude*; no es decisión nueva):
+      el corrector solo se aplicaba al código principal, y «LA SULETORIA SOAT
+      PLENO», que está en la lista desde el 28-10, salió en la sección de tarifa
+      del L086. Ya se aplica también a la sección de cada causal adicional, y lo
+      corregido se anota con el código de la sección. A la lista entró «DISPOSA»
+      por «DISPONE» (L001, L010 y L087). No es el caso de «DISCUERNE»: aquí no
+      hay otro verbo posible. «FIRMANDO POR EL RADIÓLOGO» no entró: puede ser
+      «FIRMADO» o «FIRMADA», y el corrector no escoge.
   - **P-138:** de la SO-G01 se quitan la frase «… EN FOLIO/SECCIÓN DISTINTA A LA
     REVISADA» y la sentencia «CSJ — SC-1990 DE 2024». La SO-G09, que se funda en
     esa sentencia, no se sirve. Ningún ejemplo que las traiga se sirve, venga de
@@ -7441,6 +7491,22 @@ suyas. Lo de abajo está pendiente.
     EPS»): ese sale LISTO con REVISAR, y solo lo frenaría la respuesta «NO LISTO»
     a esta pregunta. En el L001 y el L003, que la primera vez no la traían, la
     IA sí la escribió.
+  - 12-11-2026, tercera corrida, con el segundo arreglo (lo anotó Claude): de 15
+    casos, 11 trajeron la fórmula y 4 no (L008, L010, L011 y L087). **Otra vez,
+    los que no la traen son los malos**, y a los cuatro se les pidió:
+    - el L008 niega («LA CANTIDAD COBRADA DE 12 UNIDADES CORRESPONDE A LA
+      PRESTACIÓN»); el freno ya lo ve (MG-01);
+    - el L010 quedó NO LISTO por otra regla (el contrato sin la fecha del
+      servicio);
+    - el L011 salió LISTO con REVISAR: defiende los $ 3.842.000 completos y no
+      dice nada de los 5 estudios sin registro;
+    - el L087 salió LISTO con REVISAR: «…UNA DIFERENCIA DE CANTIDADES QUE NO PUEDE
+      SER CONFIRMADA POR EL HOSPITAL EN AUSENCIA DE SOPORTES A LA VISTA», y pide
+      el levantamiento de $ 26.321.400.
+
+    En las dos corridas con la regla van 9 escritos sin la fórmula, y los 9 están
+    mal. Al L011 y al L087 solo los frena la respuesta «NO LISTO» a esta
+    pregunta. Recomendación de Claude: NO LISTO.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*

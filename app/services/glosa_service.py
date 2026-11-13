@@ -12919,6 +12919,13 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
     r"(?:NINGUNA\s+|NING[UÚ]N\s+)?"
     r"(?:DUPLICIDAD|DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)"
+    # 12-11-2026 (batería «al límite», tercera corrida, L002): el escrito traía la
+    # fórmula y cerraba con «SE REAFIRMA QUE LA PRESENTE GLOSA NO SE CONFIGURA COMO
+    # DOBLE FACTURACIÓN». Es la forma de arriba con una palabra en medio («COMO»,
+    # «UNA»). Detrás de «SIN» no se admite: «SIN UNA DUPLICIDAD COMPROBADA» no niega.
+    r"|\bNO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA)\s+"
+    r"(?:COMO\s+(?:UNA?\s+)?|UNA?\s+)"
+    r"(?:DUPLICIDAD|DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)"
     r"|\bEVENTOS\s+INDEPENDIENTES\b"
     # «NO HA SIDO FACTURADO ANTERIORMENTE EN OTRA FACTURA», «NO HA SIDO REFACTURADO
     # EN OTRA FACTURA» (10-11-2026, M028 y M023).
@@ -13164,6 +13171,19 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"(?!\s+(?:TARIFARIAS?|(?:EN|DE|CON)\s+(?:EL\s+|LA\s+|LOS\s+|LAS\s+)?"
     r"(?:VALOR|TARIFA|PRECIO)(?:ES|S)?)))"
     r"|(?P<correctamente>\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b)"
+    # 12-11-2026 (batería «al límite», tercera corrida, L008): «LA CANTIDAD COBRADA DE
+    # 12 UNIDADES CORRESPONDE A LA PRESTACIÓN DEL PROCEDIMIENTO… Y EL VALOR OBJETADO
+    # RESULTA IMPROCEDENTE» salió LISTO. Es «la cantidad está correctamente
+    # facturada» (lo que la regla del caso le prohíbe a la IA) dicho sin el
+    # adverbio: afirma, sin ningún registro, que lo cobrado es lo que se prestó.
+    # «…VERIFICARÁ QUE LA CANTIDAD COBRADA CORRESPONDA A…» (subjuntivo) no entra, y
+    # lo condicionado («SI LA CANTIDAD COBRADA CORRESPONDE A…») tampoco. Entre la
+    # cantidad y el verbo no cabe una coma: «…POR CONCEPTO DE DIFERENCIA EN
+    # CANTIDADES FACTURADAS, DADO QUE EL VALOR CORRESPONDE A…» es otra oración.
+    r"|\bCANTIDAD(?:ES)?\s+(?:COBRAD|FACTURAD|CARGAD|RELACIONAD)AS?\b[^.;,]{0,60}?"
+    r"\bCORRESPONDEN?\s+(?:\w+MENTE\s+)?A\s+(?:LA\s+PRESTACI[OÓ]N\b"
+    r"|LO\s+(?:\w+MENTE\s+)?(?:PRESTADO|REALIZADO|EJECUTADO|SUMINISTRADO)\b"
+    r"|L[AO]S\s+(?:\w+\s+){1,3}?(?:\w+MENTE\s+)?(?:PRESTAD|REALIZAD|EJECUTAD|SUMINISTRAD)[AO]S\b)"
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
@@ -20652,6 +20672,9 @@ class GlosaService:
         if _aplica_mc:
             _mc_adicionales = codigos_detectados[1 : _mc.MAX_CODIGOS_DICTAMEN]
             _mc_excedentes = codigos_detectados[_mc.MAX_CODIGOS_DICTAMEN :]
+            # 12-11-2026: lo que el motor corrige en cada sección (las palabras mal
+            # escritas) también se le muestra al auditor.
+            _corregido_en_las_secciones: list[str] = []
             try:
                 _mc_secciones, _mc_fallidos = await _mc.generar_secciones_adicionales(
                     servicio=self,
@@ -20689,7 +20712,11 @@ class GlosaService:
                         ]
                         if k
                     },
+                    correcciones=_corregido_en_las_secciones,
                 )
+                if _corregido_en_las_secciones:
+                    _correcciones_previas = list(locals().get("_correcciones_previas") or [])
+                    _correcciones_previas += _corregido_en_las_secciones
                 dictamen = (
                     _mc.construir_encabezado_html(codigos_detectados, no_procesados=_mc_excedentes)
                     + dictamen
