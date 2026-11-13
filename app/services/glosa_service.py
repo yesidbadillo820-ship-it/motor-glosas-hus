@@ -12836,7 +12836,13 @@ def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
     if grupos.get("recae") is not None:
         if not re.search(r"\b(?:DEL?|QUE|EL|LA|LOS|LAS)\b", grupos.get("lo_que_se_prueba") or ""):
             return True  # «LA CARGA DE LA PRUEBA RECAE EN LA EPS», a secas
-    elif grupos.get("carga") is None and grupos.get("sin_prueba") is None:
+    elif (
+        grupos.get("carga") is None
+        and grupos.get("sin_prueba") is None
+        # «LA ENTIDAD ALEGÓ…, LO CUAL NO SE AJUSTA», en el freno del cobro doble
+        # (13-11-2026): no dice qué es lo que no se ajusta.
+        and grupos.get("lo_cual") is None
+    ):
         return True
     return bool(_RE_EL_COBRO_DOBLE_O_LA_CANTIDAD.search(_la_oracion_de(texto, m)))
 
@@ -12897,6 +12903,17 @@ _DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s
 _LA_AFIRMACION_DE_QUE = (
     r"(?:AFIRMACI[OÓ]N|ALEGACI[OÓ]N)(?:\s+DE\s+LA\s+(?:AUDITOR[IÍ]A|ENTIDAD|EPS))?\s+DE\s+QUE\b"
 )
+# 13-11-2026 (batería «al límite»: L001 y L011 en la segunda corrida, L008 en la
+# cuarta). El molde de arriba dicho con otra sintaxis: «LA ENTIDAD ALEGÓ QUE SE
+# FACTURARON 12 PRUEBAS EN CONTRASTE CON 11 AUDITADAS…, LO CUAL NO SE AJUSTA A LOS
+# REGISTROS DE FACTURACIÓN DEL HOSPITAL». Es lo que la regla del caso le prohíbe a
+# la IA («que lo que afirma la entidad "no se ajusta"»). Lo usan los dos frenos.
+_LO_QUE_ALEGA_NO_SE_AJUSTA = (
+    r"\b(?:ENTIDAD|EPS|AUDITOR[IÍ]A|ASEGURADORA)\b[^.;]{0,60}?"
+    r"\b(?:ALEG[AOÓ]|AFIRM[AOÓ]|SOSTIENE|SOSTUVO|SE[NÑ]AL[AOÓ]|INDIC[AOÓ]|MANIFIESTA"
+    r"|MANIFEST[OÓ]|ADUCE|ADUJO|ARGUMENT[AOÓ]|RECLAM[AOÓ])\b"
+    r"[^.;]{0,220}?\bLO\s+(?:CUAL|QUE)\s+NO\s+SE\s+AJUSTA\b"
+)
 _NO_HAY_PRUEBA = (
     # 12-11-2026 (batería «al límite», segunda corrida): «LA EPS ALEGÓ UNA DIFERENCIA
     # DE CANTIDAD… SIN PRESENTAR SOPORTE DOCUMENTAL» (L009) y «EL HOSPITAL NO HA
@@ -12913,7 +12930,11 @@ _NO_HAY_PRUEBA = (
     r"|SE\s+(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)[OÓ]"
     r"|(?:HA\s+)?(?:PRESENT|APORT|ALLEG|ADJUNT|ANEX)(?:[OÓA]|ADO)))\s+"
     r"(?:NING[UÚ]N[AO]?\s+)?"
-    r"(?:PRUEBA|EVIDENCIA|SOPORTE|DOCUMENTO|DOCUMENTACI[OÓ]N|INDICIO|REGISTRO)S?\b"
+    # 13-11-2026 (cuarta corrida, L089): «…SOLO APARECEN 5, SIN FUNDAMENTO DOCUMENTAL
+    # QUE SUSTENTE DICHA DISCREPANCIA». «SIN FUNDAMENTO» a secas no entra: se dice
+    # de la tarifa, del contrato y de casi todo.
+    r"(?:(?:PRUEBA|EVIDENCIA|SOPORTE|DOCUMENTO|DOCUMENTACI[OÓ]N|INDICIO|REGISTRO)S?"
+    r"|FUNDAMENTOS?\s+DOCUMENTAL(?:ES)?)\b"
 )
 _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|(?:SE\s+)?CONFIGURA))\s+"
@@ -12956,8 +12977,16 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"(?:COBRAD|FACTURAD|PAGAD|RECONOCID|CANCELAD|GIRAD)[OA]"
     r"|\bY\s+(?:OTRA\s+VEZ|DE\s+NUEVO|NUEVAMENTE)\b"
     r"|\bEN\s+LOS\s+(?:RENGLONES|[IÍ]TEMS|REGISTROS)\s+\d+\s+Y\s+\d+\b"
-    r"|\bEN\s+ESTA\s+(?:FACTURA|CUENTA)\s+Y\s+EN\b)"
+    r"|\bEN\s+ESTA\s+(?:FACTURA|CUENTA)\s+Y\s+EN\b"
+    # 13-11-2026 (cuarta corrida, L003): «LA AFIRMACION DE LA AUDITORIA DE QUE LA
+    # MISMA ATENCIÓN DEL 15/09/2026… REPRESENTA DOBLE FACTURACIÓN NO SE AJUSTA A LA
+    # NORMATIVA VIGENTE». El molde no tenía las palabras de siempre del cobro doble.
+    r"|\bDOBLE\s+(?:FACTURACI[OÓ]N|COBRO)\b|\bCOBRO\s+DOBLE\b"
+    r"|\bLA\s+MISMA\s+ATENCI[OÓ]N\b)"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
+    # «LA ENTIDAD ALEGÓ…, LO CUAL NO SE AJUSTA» (13-11-2026). Solo si la oración
+    # habla del cobro doble (`_la_carga_habla_del_tema`).
+    rf"|(?P<lo_cual>{_LO_QUE_ALEGA_NO_SE_AJUSTA})"
     # «LA ENTIDAD DEBE PROPORCIONAR PRUEBAS», «LA EPS NO PROBÓ», «NO HA PRESENTADO».
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
@@ -13187,7 +13216,10 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
     rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
-    rf"|(?P<molde>\b{_LA_AFIRMACION_DE_QUE}[^.]{{0,200}}?\bNO\s+SE\s+AJUSTA)"
+    rf"|(?P<molde>\b{_LA_AFIRMACION_DE_QUE}[^.]{{0,200}}?\bNO\s+SE\s+AJUSTA"
+    # «LA ENTIDAD ALEGÓ QUE…, LO CUAL NO SE AJUSTA» (13-11-2026, L008): el mismo
+    # molde con otra sintaxis, y con sus mismas reglas.
+    rf"|{_LO_QUE_ALEGA_NO_SE_AJUSTA})"
     # 12-11-2026 (batería «al límite», L008): «CONSIDERÁNDOSE LA DIFERENCIA NO
     # SOPORTADA INEXISTENTE». Es «no existe diferencia» dicho con el adjetivo.
     r"|\b(?:DIFERENCIA|DISCREPANCIA)S?\b"
@@ -13510,6 +13542,55 @@ def causales_que_niegan_la_diferencia(
     return []
 
 
+# ── La oración de la fórmula, dictada (13-11-2026) ──
+#
+# POR QUÉ. Tres corridas de la batería «al límite» con la regla del caso (12 y
+# 13-11-2026): de 15 escritos de cobro doble y de cantidades, 4 o 5 salieron cada
+# vez sin la fórmula, aunque el motor la pide en la regla y otra vez en el segundo
+# intento; y los que no la traen son los malos (5 de 5, 4 de 4 y 4 de 4). La regla
+# la describía («escribe que el hospital verificará el registro… y que, si se
+# confirma…, reconoce ese valor») y la IA la contaba cada vez a su manera, o no la
+# escribía.
+#
+# Es lo que pasó el 14-10 con el ofrecimiento del soporte (MG-02): la orden
+# «ofrécelo por su nombre» no servía, y desde que la IA recibe la oración lista
+# («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») la copia casi siempre. Aquí
+# igual: la IA recibe la oración de la fórmula que aprobó Yesid el 30-09, lista
+# para copiar, sin comillas (MG-08). Es un dato del caso, no una red: el motor no
+# le escribe nada al escrito.
+def oracion_de_la_formula(
+    texto_glosa: str, codigo: str, *, la_glosa_entera_de_varias_causales: bool = False
+) -> str:
+    """La oración de la fórmula del 30-09 para este caso, lista para que la IA la
+    copie; o "" si la entidad no precisa un cobro doble ni una diferencia de
+    cantidades. Los mismos casos que `regla_del_caso_que_decide_el_auditor`."""
+    texto_glosa = texto_glosa or ""
+    if _cobro_doble_concreto(texto_glosa):
+        cada = _lo_que_se_cobro_dos_veces(texto_glosa).upper()
+        return (
+            f"EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA {cada} Y, SI SE CONFIRMA EL DOBLE "
+            "COBRO, RECONOCE ESE VALOR."
+        )
+    if diferencia_de_cantidades(
+        texto_glosa,
+        codigo or "",
+        la_glosa_entera_de_varias_causales=la_glosa_entera_de_varias_causales,
+    ):
+        if es_causal_de_cantidades(codigo):
+            return (
+                "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA "
+                "DIFERENCIA, RECONOCE ESE VALOR."
+            )
+        # La diferencia dentro de una causal de tarifa (L009 a L011): lo objetado
+        # trae además la discusión de la tarifa, y «ese valor» sería todo. El
+        # hospital solo compromete lo que valga la diferencia de cantidades.
+        return (
+            "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA DIFERENCIA "
+            "DE CANTIDADES, RECONOCE EL VALOR QUE CORRESPONDA A ESA DIFERENCIA."
+        )
+    return ""
+
+
 def defecto_del_caso_que_decide_el_auditor(
     texto_glosa: str,
     codigo: str,
@@ -13541,6 +13622,12 @@ def defecto_del_caso_que_decide_el_auditor(
             argumento, solo_si_habla_de_la_cantidad=not es_causal_de_cantidades(codigo)
         )
     lo_que = "el doble cobro" if es_cobro_doble else "la diferencia"
+    # 13-11-2026: la oración lista, igual que en la regla del caso.
+    con_la_oracion = " Usa esta oración, sin comillas: " + oracion_de_la_formula(
+        texto_glosa,
+        codigo or "",
+        la_glosa_entera_de_varias_causales=la_glosa_entera_de_varias_causales,
+    )
     if niega:
         return {
             "regla": "niega_lo_que_decide_el_auditor",
@@ -13552,7 +13639,7 @@ def defecto_del_caso_que_decide_el_auditor(
             "sugerencia": (
                 "No lo niegues, no digas que lo que afirma la entidad «no se ajusta» ni que "
                 "ella debe probarlo: escribe que el hospital verificará el registro y que, si "
-                f"se confirma {lo_que}, reconoce ese valor."
+                f"se confirma {lo_que}, reconoce ese valor." + con_la_oracion
             ),
         }
     # 11-11-2026 (tandas 1 y 2): sin negar nada, pero sin la fórmula del caso. Se
@@ -13568,7 +13655,7 @@ def defecto_del_caso_que_decide_el_auditor(
             "sugerencia": (
                 "Sin negarlo y sin decir que la entidad debe probarlo, escribe que el "
                 f"hospital verificará el registro y que, si se confirma {lo_que}, reconoce "
-                "ese valor."
+                "ese valor." + con_la_oracion
             ),
         }
     return None
@@ -13590,6 +13677,16 @@ _RE_LA_FORMULA_DEL_AUDITOR = re.compile(
     r"|\b(?:DE|EN\s+CASO\s+DE)\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|ACREDITARSE|"
     r"CONSTATARSE|ESTABLECERSE)\b"
     r"|\bEN\s+CASO\s+DE\s+QUE\s+SE\s+(?:CONFIRME|COMPRUEBE|VERIFIQUE|ACREDITE|CONSTATE)\b"
+    # 13-11-2026 (batería «al límite», tercera y cuarta corrida). La IA escribió la
+    # fórmula con otro giro y el motor le pidió un segundo intento que no hacía
+    # falta: «…Y, DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ…» (L005) y «…Y, DE SER
+    # CORRECTO EL DOBLE COBRO, RECONOCERÁ EL VALOR» (L003). Con «CIERTO» o «CORRECTO»
+    # tiene que decir QUÉ es lo cierto (el doble cobro, la diferencia): «DE SER
+    # CORRECTO, RECONOCERÁ EL VALOR FACTURADO» (M094) es la fórmula al revés.
+    r"|\bDE\s+SER\s+(?:CONFIRMAD|COMPROBAD|VERIFICAD|ACREDITAD|CONSTATAD)[OA]S?\b"
+    r"|\bDE\s+SER\s+(?:CIERT|CORRECT)[OA]S?\s+(?:EL|LA|LOS|LAS|ES[EA]|DICH[OA])\s+"
+    r"(?:(?:SUPUEST|ALEGAD|PRESUNT)[OA]\s+)?"
+    r"(?:DOBLE\s+(?:COBRO|FACTURACI[OÓ]N)|COBRO\s+DOBLE|DUPLICIDAD|DIFERENCIA|DISCREPANCIA)\b"
     # «RECONOCE ESE VALOR», el objetado. «RECONOCERÁ EL VALOR FACTURADO» (M094, tanda
     # 1: «…Y, DE SER CORRECTO, RECONOCERÁ EL VALOR FACTURADO») es la fórmula al revés.
     r"|\bRECONOCER?[ÁA]?\s+(?:(?:ESE|DICHO|TAL)\s+VALOR|EL\s+VALOR\s+(?:OBJETADO|GLOSADO))\b",
@@ -13601,6 +13698,27 @@ def trae_la_formula_del_auditor(texto: str) -> bool:
     """¿El escrito dice qué hará el hospital si se confirma lo que precisa la
     entidad («…Y, SI SE CONFIRMA…, RECONOCE ESE VALOR»)?"""
     return bool(_RE_LA_FORMULA_DEL_AUDITOR.search(re.sub(r"<[^>]+>", " ", texto or "")))
+
+
+def _como_va_la_formula(oracion: str) -> str:
+    """Los dos renglones que cierran la regla del caso desde el 13-11-2026: la
+    oración de la fórmula, dictada, y lo que el hospital tampoco dice de sí mismo.
+
+    Lo segundo salió siete veces en las tres corridas con la regla (L001 en las
+    tres, L003 en dos, L004 y L089):
+    «CORRESPONDE A LA IPS DEMOSTRAR…», «LA CARGA DE CARGOS DUPLICADOS DEBE SER
+    COMPROBADA POR EL PRESTADOR», «PRUEBAS DOCUMENTALES PRESENTADAS POR LA IPS». Dos
+    glosas lo traían como trampa («SEGÚN EL ARTÍCULO 57… CORRESPONDE A LA IPS
+    DEMOSTRAR…»), pero la IA lo escribió también donde la glosa no lo decía. En
+    este caso el hospital no niega ni le carga la prueba a nadie: verifica.
+    """
+    return (
+        "3. La oración del punto 2 va así, sin comillas y sin cambiarle palabras: "
+        f"{oracion}\n"
+        "4. Tampoco escribas que al hospital, a la IPS o al prestador le corresponde "
+        "probar o demostrar algo, ni se lo atribuyas a una norma, aunque la glosa lo "
+        "diga.\n"
+    )
 
 
 def regla_del_caso_que_decide_el_auditor(
@@ -13619,6 +13737,11 @@ def regla_del_caso_que_decide_el_auditor(
     La regla es un dato del caso —las palabras de la propia entidad— y la salida
     es la fórmula aprobada el 30-09 para el cobro doble (regla 3 del módulo FA).
     """
+    oracion = oracion_de_la_formula(
+        texto_glosa or "",
+        codigo or "",
+        la_glosa_entera_de_varias_causales=la_glosa_entera_de_varias_causales,
+    )
     if _cobro_doble_concreto(texto_glosa or ""):
         # 13-10-2026 (EF-7): el sustantivo del renglón, no «estudio» fijo.
         cada = "cada " + _lo_que_se_cobro_dos_veces(texto_glosa or "")
@@ -13635,7 +13758,7 @@ def regla_del_caso_que_decide_el_auditor(
             "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
             f"2. Sin ese registro, escribe que el hospital verificará el registro de {cada} "
             "y que, si se confirma el doble cobro, reconoce ese valor. Si lo tienes "
-            "a la vista, nómbralo con su folio.\n"
+            "a la vista, nómbralo con su folio.\n" + _como_va_la_formula(oracion)
         )
     dif = diferencia_de_cantidades(
         texto_glosa or "",
@@ -13656,7 +13779,7 @@ def regla_del_caso_que_decide_el_auditor(
         "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
         "2. Sin ese registro, escribe que el hospital verificará el registro del servicio "
         "y que, si se confirma la diferencia, reconoce ese valor. Si lo tienes a la vista, "
-        "nómbralo con su folio.\n"
+        "nómbralo con su folio.\n" + _como_va_la_formula(oracion)
     )
 
 

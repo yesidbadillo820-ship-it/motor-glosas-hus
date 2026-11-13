@@ -114,6 +114,12 @@ _ERRATAS_EN_SU_FRASE: tuple[tuple[re.Pattern[str], str, str], ...] = (
         "GLOSAS",
         "Batería del 28-10 (294d4772), N24-1: «EL MANUAL ÚNICO DE GLosas».",
     ),
+    (
+        re.compile(r"\bGLosa\b"),
+        "GLOSA",
+        "Batería «al límite» del 13-11-2026 (7685e122), L088, sección de soportes: «SE "
+        "RECHAZA LA GLosa».",
+    ),
 )
 
 _LETRAS = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ"

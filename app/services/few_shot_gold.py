@@ -168,6 +168,12 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # sigue siendo la salida aprobada y no entra: no lleva «FUE REALIZADO Y».
     r"|FUE(?:RON)?\s+(?:\w+MENTE\s+)?REALIZAD[OA]S?\s+Y\s+(?:LA|SU)\s+"
     r"(?:INTERPRETACI[ÓO]N|LECTURA)\s+(?:FUE\s+)?FIRMAD[OA]"
+    # 13-11-2026 (cuarta corrida, L089, sección de soportes): «…Y EL HOSPITAL HA
+    # PRESENTADO LA DOCUMENTACIÓN REQUERIDA SEGÚN LO ESTABLECIDO EN LA NORMATIVA».
+    # Es «SE APORTARON» (abajo) con sujeto: quien lo dice de sí mismo es el hospital.
+    r"|(?:HOSPITAL|HUS|PRESTADOR|IPS)\s+(?:YA\s+)?(?:HA\s+(?:PRESENTADO|APORTADO|ENTREGADO"
+    r"|REMITIDO|ALLEGADO|RADICADO)|PRESENT[ÓO]|APORT[ÓO]|ENTREG[ÓO]|ALLEG[ÓO])\s+"
+    r"(?:LA|LOS|TODA\s+LA|TODOS\s+LOS)\s+(?:DOCUMENTACI[ÓO]N|SOPORTES|DOCUMENTOS)\b"
     r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b)",
     re.IGNORECASE,
 )
