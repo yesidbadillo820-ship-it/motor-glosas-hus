@@ -56,9 +56,11 @@ mismas piezas del motor. Esta prueba miró qué hace la pantalla con el escrito.
   y no se ofrezca «Marcar respondida». Es la pregunta abierta P-196.2. Con un escrito
   NO LISTO choca más: la pantalla dice que no está lista y la base dice que está
   respondida. Vencimientos sí la sigue contando, así que el plazo no se pierde de vista.
-- Después de cada análisis sale «¡Un logro! … ¡Superó los $ 50.000.000 defendidos!
-  Tremendo trabajo», también con un escrito NO LISTO. Salió en las tres pruebas en el
-  navegador; cada una fue en un navegador nuevo, y en el mismo navegador sale una vez.
+- Al analizar salió «¡Un logro! … ¡Superó los $ 50.000.000 defendidos! Tremendo
+  trabajo», también con un escrito NO LISTO. No celebra el análisis: suma lo que el
+  gestor recuperó en 30 días con glosas ganadas (`vida.py`, `celebraciones`), y solo
+  coincidió en el tiempo. Lo raro es la palabra: dice «defendidos» y cuenta plata
+  recuperada. En el mismo navegador sale una vez.
 - Los 16 casos no traen fecha de recepción. La pantalla dice «Términos: fechas no
   ingresadas» y deja analizar (P-207).
 - «📜 Versiones» abre el historial del escrito en otra ventana del navegador. La prueba
@@ -122,8 +124,7 @@ c.close()
 #### LO QUE SIGUE
 
 - Seguir con «Analizar glosa»: los accesos de abajo (Mis glosas, Borradores del piloto
-  automático, En espera de EPS, Importar Excel masivo), la ventana de «📜 Versiones» y
-  el aviso del logro, que celebra un escrito NO LISTO.
+  automático, En espera de EPS, Importar Excel masivo) y la ventana de «📜 Versiones».
 
 #### CHANGELOG
 
