@@ -276,6 +276,30 @@ class TestClasificacionYFechas:
 
 
 class TestSoportesRadicacion:
+    def test_las_rutas_por_defecto_traen_los_meses_como_se_llaman_hoy(self):
+        """13-11-2026, corrida real en el PC con la lista de carpetas de Yesid:
+        septiembre se llama «9.SEPTIEMBRE 2026 - SOPORTES RADICACION» (la de sin
+        «2026», que tenía esta lista, salió «NO accesible») y faltaba noviembre."""
+        base = "\\\\PRIME\\RADICACION_2026\\"
+        rutas = [r.upper() for r in cr.RUTAS_RADICACION_DEFECTO]
+        assert base + "9.SEPTIEMBRE 2026 - SOPORTES RADICACION" in rutas
+        assert base + "9.SEPTIEMBRE - SOPORTES RADICACION" not in rutas
+        assert base + "11. NOVIEMBRE 2026 - SOPORTES RADICACION" in rutas
+        del_mes = [r for r in rutas if r.startswith(base) and "SOPORTES RADICACION" in r]
+        for mes in (
+            "FEBRERO",
+            "MARZO",
+            "ABRIL",
+            "MAYO",
+            "JUNIO",
+            "JULIO",
+            "AGOSTO",
+            "SEPTIEMBRE",
+            "OCTUBRE",
+            "NOVIEMBRE",
+        ):
+            assert any(mes in r for r in del_mes), f"falta la carpeta de {mes}"
+
     def test_busca_y_copia_soportes(self, tmp_path):
         r1, r2 = _armar_radicacion(tmp_path)
         destino = _correr(
