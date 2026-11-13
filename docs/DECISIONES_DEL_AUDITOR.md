@@ -257,6 +257,19 @@ decida (mandamiento 9 de `CLAUDE.md`).
     antes de algo delicado (`motorglosas-antes-fusion-….db`) no se cuentan
     entre las 3 ni se borran solas, y se guardan en
     `D:\motor-glosas\copias_especiales`.
+  - **La caché de Chrome no se tocó el 13-11.** Con C: en 4,19 GB libres se le
+    propuso limpiar las copias que dejó la batería, los temporales de más de 7
+    días, la caché de Chrome, la de npm y la papelera de C:. Contestó: «el
+    chrome no lo vamos a tocar de resto tocar todo». Las copias y los
+    temporales liberaron 2,70 GB (quedó en 8,72 GB). *(13-11-2026 · chat de ese
+    día · `bitacora/2026-11-13_1424_disco-c-del-13-11-y-las-copias-de-la-bateria-que-se-borran-s.md`)*
+  - **Lo aplicó Claude** (13-11-2026; falta que lo confirme): la batería de
+    prueba de la IA borra sola, al arrancar, las copias de la base de las
+    corridas cortadas con otro código, de cualquier día, porque esas ya no se
+    pueden seguir. Si hay otra batería corriendo, o no se sabe el código del
+    motor, solo avisa. Es la tercera vez que se juntaban en C: (07-10, 20-10 y
+    13-11). La copia de una corrida cortada que el mismo código todavía puede
+    seguir no se toca.
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·

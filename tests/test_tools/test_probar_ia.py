@@ -916,31 +916,109 @@ def test_al_cortar_el_excel_solo_trae_los_casos_pedidos(tmp_path, monkeypatch):
     assert "B01" not in casos
 
 
-def test_avisa_de_todas_las_copias_que_ya_no_se_pueden_seguir(tmp_path, monkeypatch, capsys):
-    """Tres códigos el mismo día: la copia de la corrida del medio, que quedó a
-    medias, también se nombra (cada una pesa lo que la base)."""
+def _corrida_cortada(base: Path, carpeta: str, sello: str) -> Path:
+    """Una corrida que quedó a medias: un análisis escrito con `sello` y su copia."""
     import json
 
-    for carpeta, sello in (("20261007", "aaaaaaa1 x"), ("20261007_bbbbbbb2", "bbbbbbb2 x")):
-        (tmp_path / carpeta).mkdir()
-        fila = json.loads(_fila_de_antes("B01", 1))
-        fila["codigo"] = sello
-        (tmp_path / carpeta / "resultados.jsonl").write_text(
-            json.dumps(fila, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
-        (tmp_path / carpeta / "copia_de_la_base.db").write_bytes(b"x" * 1000)
-    copias = pia.copias_que_ya_no_se_siguen(tmp_path, "20261007", "ccccccc3 x", "20261007_ccccccc3")
-    assert [c.parent.name for c in copias] == ["20261007", "20261007_bbbbbbb2"]
-    # La de una corrida que este mismo código todavía puede seguir no se nombra.
-    assert pia.copias_que_ya_no_se_siguen(tmp_path, "20261007", "bbbbbbb2 x", "x") == [
-        tmp_path / "20261007" / "copia_de_la_base.db"
+    (base / carpeta).mkdir()
+    fila = json.loads(_fila_de_antes("B01", 1))
+    fila["codigo"] = sello
+    (base / carpeta / "resultados.jsonl").write_text(
+        json.dumps(fila, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    copia = base / carpeta / "copia_de_la_base.db"
+    copia.write_bytes(b"x" * 1000)
+    return copia
+
+
+def test_nombra_todas_las_copias_que_ya_no_se_pueden_seguir(tmp_path):
+    """Tres códigos el mismo día: la copia de la corrida del medio, que quedó a
+    medias, también se nombra (cada una pesa lo que la base). Y desde el 13-11, las
+    de cualquier día: las tres del 12-11 nadie las vio."""
+    _corrida_cortada(tmp_path, "20261007", "aaaaaaa1 x")
+    _corrida_cortada(tmp_path, "20261007_bbbbbbb2", "bbbbbbb2 x")
+    _corrida_cortada(tmp_path, "20261006_b5", "ddddddd4 x")
+    copias = pia.copias_que_ya_no_se_siguen(tmp_path, "ccccccc3 x", "20261007_ccccccc3")
+    assert [c.parent.name for c in copias] == ["20261006_b5", "20261007", "20261007_bbbbbbb2"]
+    # La de una corrida que este mismo código todavía puede seguir no se nombra,
+    # sea del día que sea.
+    assert pia.copias_que_ya_no_se_siguen(tmp_path, "bbbbbbb2 x", "x") == [
+        tmp_path / "20261006_b5" / "copia_de_la_base.db",
+        tmp_path / "20261007" / "copia_de_la_base.db",
     ]
+    assert pia.copias_que_ya_no_se_siguen(tmp_path / "no_existe", "bbbbbbb2 x", "x") == []
+
+
+def test_al_arrancar_borra_las_copias_que_ya_no_se_pueden_seguir(tmp_path, monkeypatch, capsys):
+    """13-11-2026 (disco C: del PC del motor con 4,19 GB libres): se borran solas,
+    con su -wal y su -shm. Lo que alcanzaron a correr se queda."""
+    vieja = _corrida_cortada(tmp_path, "20261006_b5", "ddddddd4 x")
+    vieja.with_name("copia_de_la_base.db-wal").write_bytes(b"w")
+    vieja.with_name("copia_de_la_base.db-shm").write_bytes(b"s")
+    del_dia = _corrida_cortada(tmp_path, "20261007", "aaaaaaa1 x")
+    misma = _corrida_cortada(tmp_path, "20261005", "ccccccc3 x")
     monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: "ccccccc3 x")
     _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _falso_motor([]))
     assert pia.main(_argv()) == 0
     salida = capsys.readouterr().out
-    assert "Hay 2 copia(s) de la base" in salida
-    assert str(tmp_path / "20261007_bbbbbbb2" / "copia_de_la_base.db") in salida
+    assert "Se borraron 2 copia(s) de la base" in salida
+    assert not vieja.exists() and not del_dia.exists()
+    assert not vieja.with_name("copia_de_la_base.db-wal").exists()
+    assert not vieja.with_name("copia_de_la_base.db-shm").exists()
+    assert (tmp_path / "20261006_b5" / "resultados.jsonl").is_file()
+    # La que este código todavía puede seguir, no.
+    assert misma.is_file()
+
+
+def test_con_otra_bateria_corriendo_solo_avisa(tmp_path, monkeypatch, capsys):
+    vieja = _corrida_cortada(tmp_path, "20261006_b5", "ddddddd4 x")
+    (tmp_path / f"{pia.CANDADO_PREFIJO}4321.txt").write_text("corriendo", encoding="utf-8")
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: "ccccccc3 x")
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _falso_motor([]))
+    assert pia.main(_argv()) == 0
+    salida = capsys.readouterr().out
+    assert "Hay 1 copia(s) de la base" in salida
+    assert "No se borran porque hay otra batería corriendo" in salida
+    assert str(vieja) in salida
+    assert vieja.is_file()
+
+
+def test_sin_saber_el_codigo_solo_avisa(tmp_path, monkeypatch, capsys):
+    vieja = _corrida_cortada(tmp_path, "20261006_b5", "ddddddd4 x")
+    monkeypatch.setattr(pia, "sello_del_codigo", lambda repo: "")
+    _motor_que_crea_su_carpeta(tmp_path, monkeypatch, _falso_motor([]))
+    assert pia.main(_argv()) == 0
+    assert "No se borran porque no se sabe el código del motor" in capsys.readouterr().out
+    assert vieja.is_file()
+
+
+def test_el_candado_de_hace_mas_de_15_minutos_no_cuenta(tmp_path):
+    import os
+    import time
+
+    candado = tmp_path / f"{pia.CANDADO_PREFIJO}99.txt"
+    candado.write_text("x", encoding="utf-8")
+    assert pia.hay_otra_bateria_corriendo(tmp_path)
+    hace_20_minutos = time.time() - 20 * 60
+    os.utime(candado, (hace_20_minutos, hace_20_minutos))
+    assert not pia.hay_otra_bateria_corriendo(tmp_path)
+    assert not pia.hay_otra_bateria_corriendo(tmp_path / "no_existe")
+
+
+def test_lo_que_windows_no_deja_borrar_se_dice_con_la_ruta(tmp_path, monkeypatch):
+    copia = _corrida_cortada(tmp_path, "20261006_b5", "ddddddd4 x")
+    real = Path.unlink
+
+    def _en_uso(self, missing_ok=False):
+        if self == copia:
+            raise PermissionError("en uso")
+        return real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", _en_uso)
+    megas, fallas = pia.borrar_las_que_ya_no_se_siguen([copia])
+    assert megas == 0
+    assert len(fallas) == 1 and str(copia) in fallas[0] and "en uso" in fallas[0]
+    assert copia.is_file()
 
 
 # ── 08-10-2026, tarde: el Excel dice qué pasó con el segundo intento ──────
