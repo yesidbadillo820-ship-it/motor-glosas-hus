@@ -1,0 +1,290 @@
+"""La carpeta de un GI o un GR, armada y dejada en su ruta de Z: (pasos 7 y 9).
+
+Yesid, 13-11-2026: «alistamos la carpeta GI que contenga y la dejamos en la ruta
+correspondiente» y «se arma la carpeta de GR y se deja en su respectiva ruta».
+Hasta ese día no había botón: `armar_gi_notificacion.py` arma solo GI de
+Dispensario y COOSALUD y no lo deja en Z:, y lo del 11-11 (GI-33-5679 de MUTUAL)
+quedó en un programa del chat. Las reglas son las de OT-10.
+
+Todo pasa en carpetas armadas aquí: Descargas, Documentos y la ruta de Z:.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from pathlib import Path
+
+import openpyxl
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+import carpeta_gi_gr as bot  # noqa: E402
+
+GI = "GI-33-5679-2026"
+GR = "GR-19-2236-2026"
+
+
+def _pdf(ruta: Path, contenido: str) -> Path:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_bytes(b"%PDF-1.4\n" + contenido.encode() + b"\n%%EOF\n")
+    return ruta
+
+
+def _huella(ruta: Path) -> str:
+    return hashlib.sha256(ruta.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def pc(tmp_path):
+    """Descargas con los trámites del DGH, Documentos vacío y la ruta de Z:."""
+    descargas = tmp_path / "Downloads"
+    documentos = tmp_path / "Documents"
+    documentos.mkdir()
+    _pdf(descargas / "HUS0000554729.pdf", "tramite 554729")
+    _pdf(descargas / "HUS0000555612.pdf", "tramite 555612")
+    oficio = descargas / f"{GI}.docx"
+    oficio.write_bytes(b"PK oficio de prueba")
+    z = tmp_path / "Z" / "RESPUESTA GLOSAS (GI-GR-DEV)"
+    (z / "10. OCTUBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL").mkdir(parents=True)
+    (z / "10. OCTUBRE" / "SANITAS" / "GLOSA RESPUESTA RATIFICADA").mkdir(parents=True)
+    (z / "11. NOVIEMBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL").mkdir(parents=True)
+    (z / "11. NOVIEMBRE" / "FAMISANAR").mkdir(parents=True)
+    return {"descargas": descargas, "documentos": documentos, "z": z, "oficio": oficio}
+
+
+def _correr(pc, *extra: str) -> int:
+    return bot.main(
+        [
+            "--carpeta-local",
+            str(pc["documentos"]),
+            "--buscar-en",
+            str(pc["descargas"]),
+            "--raiz-z",
+            str(pc["z"]),
+            "--mes",
+            "11",
+            *extra,
+        ]
+    )
+
+
+def test_arma_soportes_con_el_nombre_corto_y_el_oficio(pc):
+    codigo = _correr(
+        pc,
+        "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "HUS0000555612",
+        "--oficio", str(pc["oficio"]),
+    )  # fmt: skip
+    carpeta = pc["documentos"] / GI
+    assert codigo == 0
+    assert sorted(p.name for p in (carpeta / "SOPORTES").iterdir()) == [
+        "HUS554729.pdf",
+        "HUS555612.pdf",
+    ]
+    assert (carpeta / f"{GI}.docx").is_file()
+    armado = (carpeta / f"ARMADO {GI}.txt").read_text(encoding="utf-8-sig")
+    assert "HUS554729.pdf: de " in armado and "LISTO." in armado
+
+
+def test_el_tramite_que_no_se_halla_se_dice_y_sale_con_1(pc, capsys):
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER", "--facturas", "HUS0000569939"
+    )
+    assert codigo == 1
+    assert "HUS569939.pdf: NO SE HALLO el tramite del DGH" in capsys.readouterr().out
+
+
+def test_dos_pdf_iguales_no_son_duda(pc):
+    _pdf(pc["descargas"] / "otra" / "HUS554729.pdf", "tramite 554729")
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER", "--facturas", "HUS0000554729"
+    )
+    assert codigo == 0
+
+
+def test_dos_pdf_distintos_manda_la_carpeta_que_trae_mas_facturas(pc):
+    # Descargas se queda solo con la 555612: así la del lote trae más facturas.
+    (pc["descargas"] / "HUS0000554729.pdf").unlink()
+    lote = pc["descargas"] / "lote"
+    _pdf(lote / "HUS0000554729.pdf", "tramite 554729 version del lote")
+    _pdf(lote / "HUS0000555612.pdf", "tramite 555612")
+    _pdf(pc["descargas"] / "suelto" / "HUS0000554729.pdf", "otra version suelta")
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "HUS0000555612",
+        "--buscar-en", str(lote), "--buscar-en", str(pc["descargas"] / "suelto"),
+    )  # fmt: skip
+    assert codigo == 0
+    copiado = pc["documentos"] / GI / "SOPORTES" / "HUS554729.pdf"
+    assert b"version del lote" in copiado.read_bytes()
+
+
+def test_si_no_hay_como_saber_no_escoge(pc, capsys):
+    _pdf(pc["descargas"] / "a" / "HUS0000569939.pdf", "una")
+    _pdf(pc["descargas"] / "b" / "HUS0000569939.pdf", "otra")
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER", "--facturas", "HUS0000569939"
+    )
+    assert codigo == 1
+    assert "NO SE ESCOGIO, hay 2 PDF distintos" in capsys.readouterr().out
+    assert not (pc["documentos"] / GI / "SOPORTES" / "HUS569939.pdf").exists()
+
+
+def test_el_ensayo_no_escribe_nada(pc):
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "--copiar", "--ensayo",
+    )  # fmt: skip
+    assert codigo == 0
+    assert not (pc["documentos"] / GI).exists()
+    assert not list(
+        (pc["z"] / "11. NOVIEMBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL").iterdir()
+    )
+
+
+def test_copiar_deja_el_gi_en_la_subcarpeta_que_la_entidad_ya_usa(pc, capsys):
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "mutual ser",
+        "--facturas", "HUS0000554729", "HUS0000555612",
+        "--oficio", str(pc["oficio"]), "--copiar",
+    )  # fmt: skip
+    destino = pc["z"] / "11. NOVIEMBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL" / GI
+    assert codigo == 0
+    assert sorted(p.name for p in (destino / "SOPORTES").iterdir()) == [
+        "HUS554729.pdf",
+        "HUS555612.pdf",
+    ]
+    assert (destino / f"{GI}.docx").is_file()
+    assert not (destino / f"ARMADO {GI}.txt").exists()
+    assert "YA ESTA COMPLETO EN Z:" in capsys.readouterr().out
+
+
+def test_sin_subcarpeta_si_la_entidad_no_la_usa(pc):
+    codigo = _correr(
+        pc, "--consecutivo", "GI-33-5678-2026", "--entidad", "FAMISANAR",
+        "--facturas", "HUS0000554729", "--copiar",
+    )  # fmt: skip
+    assert codigo == 0
+    assert (pc["z"] / "11. NOVIEMBRE" / "FAMISANAR" / "GI-33-5678-2026" / "SOPORTES").is_dir()
+
+
+def test_el_gr_usa_la_subcarpeta_de_ratificadas_si_la_entidad_la_uso_otro_mes(pc, capsys):
+    _pdf(pc["descargas"] / "HUS0000552338.pdf", "tramite 552338")
+    codigo = _correr(
+        pc, "--consecutivo", GR, "--entidad", "SANITAS", "--facturas", "HUS552338", "--copiar"
+    )
+    destino = pc["z"] / "11. NOVIEMBRE" / "SANITAS" / "GLOSA RESPUESTA RATIFICADA" / GR
+    assert codigo == 0
+    assert (destino / "SOPORTES" / "HUS552338.pdf").is_file()
+    assert (
+        "La entidad no tiene carpeta en 11. NOVIEMBRE: se crea «SANITAS»" in capsys.readouterr().out
+    )
+
+
+def test_en_z_solo_se_agrega_lo_distinto_no_se_reemplaza(pc, capsys):
+    destino = pc["z"] / "11. NOVIEMBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL" / GI / "SOPORTES"
+    viejo = _pdf(destino / "HUS554729.pdf", "lo que ya estaba en Z")
+    antes = _huella(viejo)
+    codigo = _correr(
+        pc,
+        "--consecutivo",
+        GI,
+        "--entidad",
+        "MUTUAL SER",
+        "--facturas",
+        "HUS0000554729",
+        "--copiar",
+    )
+    assert codigo == 1
+    assert _huella(viejo) == antes
+    assert "YA EXISTE DISTINTO en Z:; no se reemplazo" in capsys.readouterr().out
+
+
+def test_sin_la_carpeta_del_mes_no_la_inventa(pc, capsys):
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "--copiar", "--mes", "12",
+    )  # fmt: skip
+    assert codigo == 1
+    assert "no esta la carpeta de DICIEMBRE" in capsys.readouterr().out
+    assert not any("DICIEMBRE" in p.name for p in pc["z"].iterdir())
+
+
+def _control(ruta: Path) -> Path:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "INICIAL"
+    encabezado = ["RESPONSABLE", "EMPRESA", "NUMERO DE FACTURA"] + [f"C{i}" for i in range(4, 20)]
+    encabezado.append("CONSECUTIVO GI")  # columna T
+    ws.append(encabezado)
+    for resp, fac, cons in [
+        ("YESID", "HUS0000554729", None),
+        ("YESID", "HUS0000555612", "GI-33-5000-2026"),
+        ("KAREN ORTIZ", "HUS0000569939", None),
+        ("YESID", "HUS0000999999", None),
+    ]:
+        ws.append([resp, "MUTUAL SER", fac] + [None] * 16 + [cons])
+    r = wb.create_sheet("RATIFICADA")
+    r.append(
+        ["RESPONSABLE", "EMPRESA", "NUMERO DE FACTURA"]
+        + [f"C{i}" for i in range(4, 12)]
+        + ["CONSECUTIVO GR"]
+    )
+    r.append(["YESID", "SANITAS", "HUS0000552338"] + [None] * 8 + [None])
+    wb.save(ruta)
+    return ruta
+
+
+def test_el_control_se_llena_en_una_copia_y_solo_lo_suyo(pc, capsys):
+    control = _control(pc["documentos"] / "10 OCTUBRE.xlsx")
+    antes = _huella(control)
+    _pdf(pc["descargas"] / "HUS0000569939.pdf", "tramite 569939")
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "HUS0000555612", "HUS0000569939",
+        "--control", str(control),
+    )  # fmt: skip
+    salida = capsys.readouterr().out
+    assert codigo == 0
+    assert _huella(control) == antes
+    copia = openpyxl.load_workbook(pc["documentos"] / f"10 OCTUBRE_{GI}.xlsx")["INICIAL"]
+    gi = {copia.cell(r, 3).value: copia.cell(r, 20).value for r in range(2, 6)}
+    assert gi == {
+        "HUS0000554729": GI,
+        "HUS0000555612": "GI-33-5000-2026",
+        "HUS0000569939": None,
+        "HUS0000999999": None,
+    }
+    assert "1 fila(s) llenadas" in salida
+    assert "1 ya tenian algo en el consecutivo" in salida
+    assert "1 son de otro responsable" in salida
+
+
+def test_el_gr_va_en_la_hoja_ratificada(pc):
+    control = _control(pc["documentos"] / "10 OCTUBRE.xlsx")
+    _pdf(pc["descargas"] / "HUS0000552338.pdf", "tramite 552338")
+    codigo = _correr(
+        pc,
+        "--consecutivo",
+        GR,
+        "--entidad",
+        "SANITAS",
+        "--facturas",
+        "HUS552338",
+        "--control",
+        str(control),
+    )
+    assert codigo == 0
+    copia = openpyxl.load_workbook(pc["documentos"] / f"10 OCTUBRE_{GR}.xlsx")["RATIFICADA"]
+    assert copia.cell(2, 12).value == GR
+
+
+def test_un_consecutivo_mal_escrito_no_corre(pc):
+    with pytest.raises(SystemExit) as e:
+        _correr(
+            pc, "--consecutivo", "GI 5679", "--entidad", "MUTUAL SER", "--facturas", "HUS0000554729"
+        )
+    assert e.value.code == 2
