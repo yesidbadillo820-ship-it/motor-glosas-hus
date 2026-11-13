@@ -1064,6 +1064,8 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
     }
     filas_total: list[dict] = []
     hojas_detectadas: list[str] = []
+    # De qué hoja salió cada fila (por su id): la regla de P-211 la necesita.
+    hoja_de: dict[int, str] = {}
 
     try:
         sheet_names = wb.sheetnames
@@ -1105,6 +1107,8 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
                     nuevas = _parsear_simple_fijo(rows, hdr_idx, headers, sheet_name)
                 else:
                     nuevas = []
+                for fila in nuevas:
+                    hoja_de[id(fila)] = sheet_name
                 filas_total.extend(nuevas)
             except Exception as e:
                 logger.warning(
@@ -1118,7 +1122,9 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
         except Exception:
             pass
 
-    filas_total = _resolver_repetidos(filas_total, errores, meta_global.get("eps") or "")
+    filas_total = _resolver_repetidos(
+        filas_total, errores, meta_global.get("eps") or "", hoja_de=hoja_de
+    )
 
     return {
         "eps": meta_global["eps"],
@@ -1196,7 +1202,31 @@ def _el_que_cuadra_con_lo_pactado(
         return None, ""
 
 
-def _resolver_repetidos(filas: list[dict], errores: list[str], eps: str = "") -> list[dict]:
+def _el_institucional(grupo: list[dict], hoja_de: dict[int, str]) -> dict | None:
+    """El precio de la hoja INSTITUCIONALES, si el otro sale de la hoja SOAT.
+
+    13-11-2026, P-211. Yesid escogió «El institucional del HUS»: cuando un
+    tarifario trae para el mismo CUPS un precio en la hoja SOAT y otro en la
+    de INSTITUCIONALES, rige el institucional. En el de COOSALUD eran 359 CUPS
+    que no se cargaban.
+
+    Solo resuelve ese choque. Si la hoja de INSTITUCIONALES trae varios precios
+    para el CUPS, o el otro precio sale de una hoja que no es la SOAT, no hay
+    regla que diga cuál rige y el código se sigue dejando por fuera.
+    """
+    hojas = [_normalizar_texto(hoja_de.get(id(f), "")) for f in grupo]
+    institucionales = [f for f, h in zip(grupo, hojas) if "INSTITUCIONAL" in h]
+    otras = [h for h in hojas if "INSTITUCIONAL" not in h]
+    if not institucionales or not otras or not all("SOAT" in h for h in otras):
+        return None
+    if len({f["valor_pactado"] for f in institucionales}) != 1:
+        return None
+    return institucionales[0]
+
+
+def _resolver_repetidos(
+    filas: list[dict], errores: list[str], eps: str = "", hoja_de: dict[int, str] | None = None
+) -> list[dict]:
     """Un mismo código con DOS valores distintos no se carga: se omite y se avisa.
 
     POR QUÉ (24-08-2026, el Excel de POSITIVA). El mismo CUPS aparecía varias
@@ -1223,10 +1253,18 @@ def _resolver_repetidos(filas: list[dict], errores: list[str], eps: str = "") ->
     limpias: list[dict] = []
     conflictos: list[str] = []
     resueltos: list[str] = []
+    por_institucional = 0
     for codigo, grupo in por_codigo.items():
         valores = sorted({f["valor_pactado"] for f in grupo})
         if len(valores) == 1:
             limpias.append(grupo[0])
+            continue
+        # 13-11-2026, P-211: la hoja SOAT dice un precio y la de
+        # INSTITUCIONALES otro → rige el institucional (decisión de Yesid).
+        institucional = _el_institucional(grupo, hoja_de or {})
+        if institucional is not None:
+            limpias.append(institucional)
+            por_institucional += 1
             continue
         # 26-08-2026, decisión del área: «¿cuál queda? el que mejor se ajuste a
         # las tarifas pactadas». Se intenta resolverlo con la fórmula del
@@ -1239,6 +1277,14 @@ def _resolver_repetidos(filas: list[dict], errores: list[str], eps: str = "") ->
         pintados = " / ".join(f"${v:,.0f}".replace(",", ".") for v in valores)
         conflictos.append(f"{codigo}: {pintados}")
 
+    if por_institucional:
+        uno = por_institucional == 1
+        errores.append(
+            f"{por_institucional} {'código traía' if uno else 'códigos traían'} un precio en "
+            f"la hoja SOAT y otro en la de INSTITUCIONALES: se cargó el institucional (regla "
+            f"del 13-11-2026: cuando las dos hojas no coinciden, rige la tarifa institucional "
+            f"del HUS)."
+        )
     if resueltos:
         MOSTRAR = 25
         errores.append(

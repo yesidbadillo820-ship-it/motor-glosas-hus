@@ -4609,6 +4609,30 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(13-11-2026 · chat de ese día · `app/utils/html_a_texto.py`,
   `static/index.html`;
   `bitacora/2026-11-13_1156_analizar-glosa-con-escritos-reales-de-ia.md`)*
+- **PN-39 · Lo que Yesid escogió el 13-11-2026 sobre P-208, P-209, P-210
+  y P-211.** Contestó con un clic las cuatro preguntas que se le dejaron
+  después de «empieza con todo»:
+  1. **P-211, tarifarios:** «El institucional del HUS». Si un tarifario
+     trae para el mismo CUPS un precio en la hoja SOAT y otro en la de
+     INSTITUCIONALES, rige el institucional. → *Sin preguntar:* el lector
+     de tarifas lo carga y lo avisa. Si INSTITUCIONALES trae varios precios
+     para el CUPS, o el otro sale de una hoja que no es la SOAT, sigue por
+     fuera. En COOSALUD y PPL entran 358 CUPS más.
+  2. **P-210, el PDF de un escrito NO LISTO:** «Dejarlo así». Pregunta
+     antes de bajarse y avisa que es para revisar, como quedó en PN-38.
+  3. **P-209, Salud Total:** «Corto y sin esa frase». El texto de
+     extemporaneidad pierde «CONFORME AL MARCO CONTRACTUAL VIGENTE,»,
+     «(CRITERIO INSTITUCIONAL HUS)» y los plazos entre paréntesis, sin
+     agregarle nada: cabe entero en las 500 letras y conserva la petición
+     de levantar la glosa.
+  4. **P-208, la clave de la IA:** «Mostrar una huella». «Diagnóstico» y
+     el aviso que ve el gestor cuando la clave falla muestran un código
+     corto que no sale de la clave, en vez de sus 10 primeros caracteres.
+     `PRIMARY_AI` no es una clave y se sigue viendo tal cual.
+  *(13-11-2026 · chat de ese día · `app/services/tarifas_excel_parser.py`,
+  `app/services/salud_total_service.py`, `app/services/motor_proceso.py`,
+  `app/api/routers/gobierno_ia.py`, `app/services/glosa_service.py`,
+  `static/index.html`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7792,6 +7816,8 @@ Claude; nada está aprobado.
   *Mientras tanto:* las dos cosas siguen como están. La pantalla del
   gasto de «Diagnóstico» sí quedó solo para administración (PN-37).
   *(13-11-2026 · prueba y error de «Diagnóstico» · decide Yesid)*
+  → *13-11-2026:* para el punto 1, Yesid escogió «Mostrar una huella»
+  (PN-39). El punto 2, los modelos de IA en «Informes», sigue abierto.
 - **P-209 · «Salud Total»: el texto de extemporaneidad no cabe, y dice
   «marco contractual vigente».** Salió de la prueba de «Salud Total»
   (`bitacora/2026-11-13_1048_prueba-y-arreglos-de-salud-total.md`).
@@ -7814,6 +7840,7 @@ Claude; nada está aprobado.
   *Mientras tanto:* el texto sigue igual y se sigue recortando, pero la
   pantalla ya lo avisa: «a N respuesta(s) se les recortó el final».
   *(13-11-2026 · prueba y error de «Salud Total» · decide Yesid)*
+  → *13-11-2026:* Yesid escogió «Corto y sin esa frase» (PN-39).
 - **P-210 · «Analizar glosa»: el PDF de un escrito NO LISTO, y los
   papeles que ya salieron con los recuadros del auditor.** Salió de la
   prueba con escritos reales de IA (PN-38,
@@ -7836,38 +7863,46 @@ Claude; nada está aprobado.
      la entidad, por ejemplo en la conciliación.
   *Mientras tanto:* como quedó en PN-38. *(13-11-2026 · prueba de
   «Analizar glosa» con escritos reales · decide Yesid)*
+  → *13-11-2026:* para el punto 1, Yesid escogió «Dejarlo así» (PN-39).
+  El punto 2, los papeles que ya salieron, sigue abierto.
 - **P-211 · Tarifarios del share: el mismo CUPS con varios precios, y las
   resoluciones de 2022 a 2025.** Salió al pasar por el lector de tarifas
   del motor las muestras reales que Yesid subió el 27-10-2026
   (`MUESTRAS_27_10.zip`: «TARIFAS ESE HUS 2025» de COOSALUD y de PPL, el
   anexo de ASMET y «RESOLUCIONES CONSOLIDADAS HUS»). Es lo que falta para la
   pieza 3 de MG-13: que el tarifario que confirme coordinación entre solo.
-  1. **El motor deja por fuera uno de cada cuatro CUPS.** Si el archivo trae
+  1. **El motor deja por fuera uno de cada cinco CUPS.** Si el archivo trae
      dos precios para el mismo CUPS, no carga ninguno y avisa «lo decide el
-     auditor»: 735 de 3.696 en COOSALUD y 737 en PPL. En COOSALUD son 738
-     con precios distintos:
-     - 359 tienen un precio en la hoja SOAT y otro en INSTITUCIONALES.
-       ¿Cuál rige: la tarifa institucional del HUS o la SOAT con el
-       descuento pactado?
-     - 320 tienen varios homólogos SOAT, cada uno con su precio: el 010901
-       vale $777.793 con el SOAT 1252 y $2.004.429 con el 38525.
-     - 59 tienen varios códigos propios del HUS.
-     *Lo propone Claude:* en los dos últimos casos, buscar el precio por el
-     código con que se facturó (el homólogo SOAT o el propio del HUS), cuando
-     la glosa o la factura lo traigan. Para el primero hace falta la regla de
-     Yesid o de coordinación. Va con P-120 (cuál manda en el liquidador).
+     auditor»: 735 de 3.699 en COOSALUD y 737 de 3.725 en PPL. En COOSALUD:
+     - 359 tienen un precio en la hoja SOAT y otro en INSTITUCIONALES (358
+       con un solo precio institucional). ¿Cuál rige: la tarifa institucional
+       del HUS o la SOAT con el descuento pactado?
+     - 317 tienen varios precios dentro de la hoja SOAT, a veces con el mismo
+       homólogo: el 083809 sale dos veces con el SOAT 2265, por $2.935.879 y
+       por $1.356.865.
+     - 59 tienen varios precios dentro de INSTITUCIONALES.
+     *Lo propone Claude:* cuando los precios vienen con homólogos o códigos
+     propios distintos, buscar el precio por el código con que se facturó, si
+     la glosa o la factura lo traen. Cuando el mismo código trae dos precios,
+     no hay cómo saber cuál rige. Va con P-120 (cuál manda en el liquidador).
      *Para decidir:* en 341 de esos 359 la tarifa institucional es menor que
      la SOAT con el descuento, en 3 es mayor y en 15 hay de los dos. Solo 10
      de esas tarifas institucionales están en «RESOLUCIONES CONSOLIDADAS
      HUS» (9 con la resolución más nueva del CUPS).
+     *Corregido el mismo 13-11:* la primera versión decía «uno de cada
+     cuatro», 738 y 320, con un ejemplo mal armado (el 010901 sumado con el
+     109A01). Las cifras de arriba salen del lector del motor.
+     → *13-11-2026:* Yesid escogió «El institucional del HUS» (PN-39). Desde
+     ese día el lector carga el precio de INSTITUCIONALES en esos 358; los
+     demás repetidos siguen por fuera.
   2. **«RESOLUCIONES CONSOLIDADAS HUS» trae ocho hojas, de 2018 a 2025, y el
      lector solo reconoce cuatro.** Las de 2022 a 2025 llaman la columna del
      valor «VALOR RESOLUCIÓN», no «TARIFA 2025»: se pierden 1.249 renglones,
      795 de ellos de 2025. Además, 102 CUPS salen en resoluciones de años
      distintos con precios distintos. ¿Rige siempre la más nueva?
-  *Mientras tanto:* nada cambia. Esos CUPS siguen sin cargarse y el dictamen
-  no pone un precio que el archivo no deja claro. *(13-11-2026 · «empieza
-  con todo» · decide Yesid)*
+  *Mientras tanto:* los repetidos que quedan siguen sin cargarse y el
+  dictamen no pone un precio que el archivo no deja claro; el punto 2 sigue
+  abierto. *(13-11-2026 · «empieza con todo» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

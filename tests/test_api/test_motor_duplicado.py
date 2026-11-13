@@ -28,6 +28,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.logging_utils import huella_de_clave
 from app.database import Base, get_db
 from app.models.db import ROL_SUPER_ADMIN, UsuarioRecord
 from app.services import motor_proceso as mp
@@ -208,8 +209,11 @@ class TestElAmbienteViejoQueTapaLaClaveNueva:
         d = mp.claves_desajustadas(str(env))
         assert len(d) == 1
         assert d[0]["clave"] == "GROQ_API_KEY"
-        assert d[0]["en_uso"] == "gsk_5CxaRq"
-        assert d[0]["en_el_archivo"] == "gsk_vn06EE"
+        # 13-11-2026 (P-208, Yesid: «Mostrar una huella»): la huella de cada
+        # clave, no sus 10 primeros caracteres. Sigue diciendo que son distintas.
+        assert d[0]["en_uso"] == huella_de_clave("gsk_5CxaRqvieja")
+        assert d[0]["en_el_archivo"] == huella_de_clave("gsk_vn06EEnueva")
+        assert d[0]["en_uso"] != d[0]["en_el_archivo"]
 
     def test_si_coinciden_no_dice_nada(self, tmp_path, monkeypatch):
         env = tmp_path / ".env"
@@ -294,14 +298,14 @@ class TestEstadoDelMotor:
         assert "REINICIAR_MOTOR.cmd" in est["mensaje"]
         assert len(est["data"]["motores"]) == 2
 
-    def test_la_clave_viaja_recortada_nunca_completa(self, monkeypatch):
+    def test_la_clave_viaja_como_huella_nunca_completa_ni_en_pedazo(self, monkeypatch):
         from app.core.config import get_settings
 
         cfg = get_settings()
         monkeypatch.setattr(cfg, "groq_api_key", "gsk_" + "S" * 60, raising=False)
         claves = mp.claves_en_uso()
-        assert claves["groq"] == "gsk_SSSSSS"
-        assert len(claves["groq"]) == 10
+        assert claves["groq"] == huella_de_clave("gsk_" + "S" * 60)
+        assert "gsk_" not in claves["groq"] and "SSSS" not in claves["groq"]
 
 
 # ─── El panel de Diagnóstico lo muestra primero ───────────────────────────
@@ -361,17 +365,19 @@ class TestDiagnostico:
 class TestElAvisoDiceQueClaveUso:
     """«Pero si ya la cambié» — el aviso tiene que permitir comprobarlo."""
 
-    def test_la_causa_de_clave_lleva_el_prefijo(self):
+    def test_la_causa_de_clave_lleva_la_huella(self):
         from app.services.glosa_service import _mensaje_ia_caida
 
+        h_groq = huella_de_clave("gsk_5CxaRqvieja")
+        h_anth = huella_de_clave("sk-ant-api-de-prueba")
         fallos = [
-            ("groq", Exception("Error code: 401 - invalid_api_key"), "gsk_5CxaRq"),
-            ("anthropic", Exception("connection reset"), "sk-ant-api"),
+            ("groq", Exception("Error code: 401 - invalid_api_key"), h_groq),
+            ("anthropic", Exception("connection reset"), h_anth),
         ]
         m = _mensaje_ia_caida(fallos[-1][1], fallos)
-        assert "GROQ: su clave está inválida o vencida (la que usó: gsk_5CxaRq…)" in m
-        # La causa que no es de clave no se ensucia con el prefijo
-        assert "sk-ant-api" not in m
+        assert f"GROQ: su clave está inválida o vencida (huella de la clave que usó: {h_groq})" in m
+        # La causa que no es de clave no se ensucia con la huella
+        assert h_anth not in m
 
     def test_las_tuplas_de_dos_siguen_sirviendo(self):
         """Compatibilidad con las llamadas anteriores (sin prefijo)."""
@@ -380,12 +386,13 @@ class TestElAvisoDiceQueClaveUso:
         m = _mensaje_ia_caida(Exception("x"), [("groq", Exception("429 rate limit"))])
         assert "GROQ: está en límite de uso" in m
 
-    def test_el_servicio_guarda_el_prefijo_de_cada_clave(self):
+    def test_el_servicio_guarda_la_huella_de_cada_clave(self):
         from app.services.glosa_service import GlosaService
 
         svc = GlosaService(groq_api_key="gsk_ABCDEFGHIJKLM", anthropic_api_key="sk-ant-XYZ")
-        assert svc.pref_clave["groq"] == "gsk_ABCDEF"
-        assert svc.pref_clave["anthropic"] == "sk-ant-XYZ"[:10]
+        assert svc.pref_clave["groq"] == huella_de_clave("gsk_ABCDEFGHIJKLM")
+        assert svc.pref_clave["anthropic"] == huella_de_clave("sk-ant-XYZ")
+        assert "gsk_" not in svc.pref_clave["groq"] and "sk-ant" not in svc.pref_clave["anthropic"]
 
 
 def _claves_de_prueba(monkeypatch, groq="gsk_PROBADA123456", anthropic="sk-ant-PRUEBA"):
@@ -426,7 +433,7 @@ class TestProbarProveedoresAvisaDelDuplicado:
         _claves_de_prueba(monkeypatch, anthropic="")
         d = cliente.get("/gobierno-ia/probar-proveedores").json()
         groq = next(p for p in d["proveedores"] if p["proveedor"] == "groq")
-        assert groq["clave_probada"] == "gsk_PROBAD"
+        assert groq["clave_probada"] == huella_de_clave("gsk_PROBADA123456")
         anth = next(p for p in d["proveedores"] if p["proveedor"] == "anthropic")
         assert anth["estado"] == "SIN CLAVE"
         assert anth["clave_probada"] == ""

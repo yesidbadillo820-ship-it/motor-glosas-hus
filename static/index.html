@@ -11920,9 +11920,11 @@ async function gobProbar(){
     d.proveedores.forEach(function(p){
       var ic = p.estado === 'OK' ? '✓' : (p.estado === 'FALLA' ? '✗' : '—');
       var c = p.estado === 'OK' ? '#16a34a' : (p.estado === 'FALLA' ? '#dc2626' : '#b45309');
-      // La clave probada (10 caracteres) se muestra para poder compararla
-      // con la del log de arranque: si no coinciden, hay otro motor vivo.
-      var clave = p.clave_probada ? ' <span style="opacity:.6">· clave ' + escHtml(p.clave_probada) + '…</span>' : '';
+      // La huella de la clave probada se muestra para poder compararla con
+      // la del otro motor: si no coinciden, hay otro motor vivo con otra
+      // clave. 13-11-2026 (P-208, Yesid: «Mostrar una huella»): antes eran
+      // sus 10 primeros caracteres.
+      var clave = p.clave_probada ? ' <span style="opacity:.6">· huella de la clave ' + escHtml(p.clave_probada) + '</span>' : '';
       html += '<div class="porque"><b style="color:' + c + '">' + ic + ' ' + escHtml(p.proveedor.toUpperCase()) + '</b>'
         + (p.es_principal ? ' <em>(principal)</em>' : '') + ' — ' + escHtml(p.detalle) + clave + '</div>';
     });

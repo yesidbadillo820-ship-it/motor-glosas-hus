@@ -35,6 +35,8 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 
+from app.core.logging_utils import huella_de_clave
+
 # Un proceso cuenta como "motor" si sirve ESTA aplicación con un servidor
 # ASGI. Un pytest o un script que importe app.main NO cuenta: no atiende
 # el puerto.
@@ -69,25 +71,35 @@ def puerto_de(cmdline) -> str:
     return ""
 
 
-def prefijo(valor: str | None) -> str:
-    """Los primeros 10 caracteres de una clave: identifican sin revelar.
+def huella_corta(valor: str | None) -> str:
+    """La huella de una clave: dice si dos claves son la misma sin mostrar nada.
 
-    Es el mismo trozo que ya muestran el log de arranque y el Diagnóstico,
-    justamente para poder compararlos de un vistazo.
+    13-11-2026 (P-208; Yesid escogió «Mostrar una huella»). Antes eran los
+    primeros 10 caracteres de la clave, para compararla con el log de
+    arranque. Desde el 09-09 el log ya no muestra ni un pedazo («una
+    credencial no se publica "un poquito"»). La huella sirve para lo mismo:
+    dos claves iguales dan la misma huella, y de la huella no se saca la clave.
     """
     valor = (valor or "").strip()
-    return valor[:10] if valor else ""
+    return huella_de_clave(valor) if valor else ""
+
+
+def _para_mostrar(nombre: str, valor: str | None) -> str:
+    """`PRIMARY_AI` no es una clave («groq», «anthropic»): va tal cual."""
+    if nombre == "PRIMARY_AI":
+        return (valor or "").strip()
+    return huella_corta(valor)
 
 
 def claves_en_uso() -> dict:
-    """Prefijo de las claves que este proceso tiene cargadas AHORA."""
+    """La huella de las claves que este proceso tiene cargadas AHORA."""
     from app.core.config import get_settings
 
     cfg = get_settings()
     return {
-        "groq": prefijo(cfg.groq_api_key),
-        "anthropic": prefijo(cfg.anthropic_api_key),
-        "gemini": prefijo(cfg.gemini_api_key),
+        "groq": huella_corta(cfg.groq_api_key),
+        "anthropic": huella_corta(cfg.anthropic_api_key),
+        "gemini": huella_corta(cfg.gemini_api_key),
         "principal": (cfg.primary_ai or "").lower(),
     }
 
@@ -146,8 +158,8 @@ def claves_desajustadas(ruta_env: str = ".env") -> list:
             desajustes.append(
                 {
                     "clave": nombre,
-                    "en_uso": prefijo(del_ambiente),
-                    "en_el_archivo": prefijo(del_archivo),
+                    "en_uso": _para_mostrar(nombre, del_ambiente),
+                    "en_el_archivo": _para_mostrar(nombre, del_archivo),
                 }
             )
     return desajustes
@@ -255,7 +267,12 @@ def estado_motor() -> dict:
     # trabaja con otra, y las dos mitades parecen correctas por separado.
     if desajustes:
         detalle = " · ".join(
-            f"{d['clave']}: está usando {d['en_uso']}… pero el archivo dice {d['en_el_archivo']}…"
+            f"{d['clave']}: está usando «{d['en_uso']}», pero el archivo dice «{d['en_el_archivo']}»"
+            if d["clave"] == "PRIMARY_AI"
+            else (
+                f"{d['clave']}: la que está usando tiene la huella {d['en_uso']} "
+                f"y la del archivo, la huella {d['en_el_archivo']}"
+            )
             for d in desajustes
         )
         return {
