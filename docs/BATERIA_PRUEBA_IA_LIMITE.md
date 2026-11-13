@@ -558,12 +558,14 @@ COMPROBADA POR LA EPS» (L010). Son siete de quince.
   sigue no cuenta como fin de oración.
 - **Entre dos respuestas, pesa primero el defecto que sí paga un segundo intento.** Con
   eso el motor se queda con la respuesta que trajo la fórmula.
-- **Los frenos ven cinco formas más de «la entidad no probó»:** las del L002, el L006 (y
-  el L088), el L009, el L010 y el L089. Ojo con «SE RECHAZA LA IMPUGNACIÓN POR…»: así
-  cierra la IA casi todos sus escritos, y lo que sigue al «POR» casi siempre es solo lo
-  que objetó la entidad («…POR AUSENCIA DE EPICRISIS», «…POR DIFERENCIA DE CANTIDADES»).
-  El freno cuenta solo lo que dice por qué se rechaza: «por falta de fundamento», «por
-  insuficiente motivación», «por inexistencia de inconformidad».
+- **Los frenos ven siete formas más de «la entidad no probó»:** las del L002, el L006 (y
+  el L088), el L009, el L010 y el L089, y dos del M215 de la tanda 3 de la masiva (ver
+  abajo). Ojo con «SE RECHAZA LA IMPUGNACIÓN POR…»: sale en 26 de los escritos
+  guardados, y en la mayoría lo que sigue al «POR» no dice que la objeción carezca de
+  fundamento: nombra lo que objetó la entidad («…POR AUSENCIA DE EPICRISIS», «…POR
+  DIFERENCIA DE CANTIDADES») o a la entidad. El freno cuenta solo lo que dice por qué se
+  rechaza («por falta de fundamento», «por insuficiente motivación», «por inexistencia
+  de inconformidad»): 7 de los 26.
 - **Dos formas más de afirmar soportes que nadie vio:** «SE ENTREGÓ EL INFORME» y «FUE
   REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA».
 - **Tres erratas** a la lista fija del corrector: «DISPOSICIONA» por dispone, «COMPROVAN»
@@ -577,8 +579,12 @@ COMPROBADA POR LA EPS» (L010). Son siete de quince.
   por letra como estaba.
 
 Los frenos nuevos se midieron sobre los 793 escritos de las baterías que hay guardados
-(las cinco corridas de esta y las tandas de la masiva): marcan nueve cosas en siete
-escritos, todos de esta batería y todos con el defecto.
+(las cinco corridas de esta y las tandas de la masiva): marcan diez cosas en ocho
+escritos, todos con el defecto. Siete son de esta batería. El octavo es el M215 de la
+tanda 3 de la masiva (11-11), que había salido LISTO con la fórmula y, al lado, «NO HA
+SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE EN LA FACTURA…» y «SE RECHAZA LA
+IMPUGNACIÓN POR INEXISTENCIA DE DOBLE FACTURACIÓN»: el freno del cobro doble no veía
+ninguna de las dos, y ahora las ve.
 
 **Lo que este arreglo no resuelve:**
 - **«SE FACTURÓ CON CUATRO PRUEBAS SEGÚN LA ORDEN MÉDICA»** (L006). Sola, esa frase no la
@@ -589,6 +595,10 @@ escritos, todos de esta batería y todos con el defecto.
   (L001). Los dos escritos quedan NO LISTO por otra frase.
 - **«INTERPUESTA POR CAJACOP»** (L088, otra vez): el nombre recortado lo escribe la IA; al
   motor le llega completo.
+- **El L007, dudoso:** «EL SERVICIO FUE PRESTADO… CON LA DOCUMENTACIÓN REQUERIDA SEGÚN
+  LOS ESTÁNDARES NORMATIVOS VIGENTES». No dice que el hospital la presentó ni dónde está,
+  y el freno de soportes no lo marca. Se contó entre los «bien»; si se cuenta como
+  afirmar un soporte, los bien serían 4.
 - **El escrito que sigue sin la fórmula después de pedírsela** sale LISTO con REVISAR
   (P-186). En esta corrida fue uno solo, y por la falla del motor que ya se arregló.
 

@@ -36,10 +36,6 @@ fórmula dictada.
   INFORME FIRMANDO POR EL RADIOLOGO» (L089) y «EL ESTUDIO DOPPLER FUE REALIZADO Y SU
   INFORME PERTENECE A LA HISTORIA CLÍNICA» (L088).
 
-**Corrección a lo que se le dijo a Yesid en el chat al recibir el Excel:** se le dijo que
-los LISTO y mal eran 4 (L002, L005, L006 y L089). Leyendo los escritos completos son 5:
-también el L088.
-
 #### Dos fallas que eran del motor, y no de la IA
 
 1. **L086: el motor dañó una cita que la IA había copiado bien.** El motor le agrega al
@@ -62,14 +58,18 @@ también el L088.
 2. **Entre dos respuestas, pesa primero el defecto que sí paga un segundo intento.** Con
    eso el motor se queda con la respuesta que trajo la fórmula. Lo que bloquea sigue
    pesando antes: si la segunda respuesta trae la fórmula y además niega, no gana.
-3. **Los frenos ven cinco formas más de «la entidad no probó»** (MG-01): las del L002,
-   el L006 (y el L088), el L009, el L010 y el L089. Ojo con «SE RECHAZA LA IMPUGNACIÓN
-   POR…»: así cierra la IA casi todos sus escritos (26 veces en los guardados), y lo que
-   sigue al «POR» casi siempre es solo lo que objetó la entidad («…POR AUSENCIA DE
-   EPICRISIS», «…POR DIFERENCIA DE CANTIDADES»). El freno cuenta solo lo que dice por qué
-   se rechaza: «por falta de fundamento», «por insuficiente motivación», «por
-   inexistencia de inconformidad». En una causal de tarifa, solo si la oración habla de
-   una cantidad.
+3. **Los frenos ven siete formas más de «la entidad no probó»** (MG-01): las del L002,
+   el L006 (y el L088), el L009, el L010 y el L089; y dos del M215 de la tanda 3 de la
+   masiva (11-11), que había salido LISTO con la fórmula y, al lado, «NO HA SIDO
+   DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE EN LA FACTURA…» y «SE RECHAZA LA
+   IMPUGNACIÓN POR INEXISTENCIA DE DOBLE FACTURACIÓN». Se vio al medir estos frenos
+   contra los escritos guardados. Ojo con «SE RECHAZA LA IMPUGNACIÓN POR…»: sale en 26
+   de los escritos guardados, y en la mayoría lo que sigue al «POR» no dice que la
+   objeción carezca de fundamento: nombra lo que objetó la entidad («…POR AUSENCIA DE
+   EPICRISIS», «…POR DIFERENCIA DE CANTIDADES») o a la entidad. El freno cuenta solo lo
+   que dice por qué se rechaza («por falta de fundamento», «por insuficiente
+   motivación», «por inexistencia de inconformidad»): 7 de los 26. En una causal de
+   tarifa, solo si la oración habla de una cantidad.
 4. **Dos formas más de afirmar soportes que nadie vio** (MG-02): «SE ENTREGÓ EL INFORME»
    y «FUE REALIZADO Y SU INFORME PERTENECE A LA HISTORIA CLÍNICA». «SE ENTREGÓ EL
    MEDICAMENTO» no cuenta: tiene que seguir un documento.
@@ -88,23 +88,27 @@ No se agregó ninguna red. El 1 y el 2 corrigen cómo el motor arma y escoge; el
 son comprobaciones que marcan NO LISTO o piden el segundo intento; el 5 es la lista fija
 de siempre; el 6 es un dato que recibe la IA.
 
-Con el arreglo, los escritos del L002, el L006, el L088 y el L089 quedan NO LISTO; el del
-L005 sale con la fórmula; y el del L086 ya no queda NO LISTO por la cita.
+Con el arreglo, los escritos del L002, el L006, el L088 y el L089 quedan NO LISTO, y
+también el M215; el del L005 sale con la fórmula; y el del L086 ya no queda NO LISTO por
+la cita.
 
 #### Cómo se probó
 
-- **111 pruebas nuevas**, con los 16 escritos de esta corrida copiados tal cual (casos
-  inventados, sin pacientes). Con el código de antes fallan 65; con el de ahora pasan
-  todas.
+- **120 pruebas nuevas**, con los 16 escritos de esta corrida copiados tal cual, y el
+  M215 de la tanda 3 (casos inventados, sin pacientes). Con el código de antes fallan
+  71; con el de ahora pasan todas.
 - Varias corren el motor completo con la IA simulada: los del L002, el L006, el L088 y el
   L089 quedan NO LISTO; el del L005 sale con la fórmula; los que salieron bien (L004,
   L007, L008 y L087) siguen sin freno.
 - **Medido contra escritos reales:** sobre los 793 escritos de las baterías que hay
   guardados (las cinco corridas de esta y las tandas de la masiva), los frenos nuevos
-  marcan nueve cosas en siete escritos, todos de esta batería y todos con el defecto.
-- La verificación completa (`bash scripts/verificar.sh`) dio VERDE: 28.552 pruebas
-  pasaron y 123 se saltaron. El juego dorado, 297 de 297. Sobre la rama principal del
-  13-11 a las 09:37 (código 367919ab).
+  marcan diez cosas en ocho escritos, todos con el defecto: siete de esta batería y el
+  M215 de la tanda 3.
+- La verificación completa (`bash scripts/verificar.sh`) dio VERDE las tres veces que se
+  corrió, con el juego dorado en 297 de 297: con lo que fue en el PR #1152 (28.552
+  pruebas pasaron y 123 se saltaron, sobre el código 367919ab), con el ajuste del M215
+  (28.561) y otra vez con ese ajuste sobre la rama principal de las 11:07, que ya traía
+  el PR #1153 de otro chat (28.571).
 
 **Lo que NO se probó: qué escribe la IA de verdad con el encabezado nuevo.** Eso se ve en
 el PC, volviendo a correr los 16 casos.
@@ -131,6 +135,10 @@ el PC, volviendo a correr los 16 casos.
     «EN VIRTUD DE LA LEY 1438 DE 2011…, EL HOSPITAL VERIFICARÁ EL REGISTRO…».
   - **«INTERPUESTA POR CAJACOP»** (L088, otra vez). Se revisó: al motor le llega
     «CAJACOPI» completo; lo recorta la IA.
+  - **El L007, dudoso:** «EL SERVICIO FUE PRESTADO… CON LA DOCUMENTACIÓN REQUERIDA
+    SEGÚN LOS ESTÁNDARES NORMATIVOS VIGENTES». No dice que el hospital la presentó ni
+    dónde está, y el freno de soportes no lo marca. Se contó entre los «bien»; si se
+    cuenta como afirmar un soporte, los bien serían 4.
   - **Restos de otras correcciones del motor:** «…DE LA TARIFA., EN EL CÓDIGO CIVIL…»
     (L087) y «EN VIRTUD DE «LAS ENTIDADES PROMOTORAS DE SALUD SON…» (EL RÉGIMEN TARIFARIO
     Y CONTRACTUAL APLICABLE…)» (L086, sección de tarifa).
@@ -143,7 +151,9 @@ el PC, volviendo a correr los 16 casos.
 
 #### LO QUE SIGUE
 
-1. Fusionar el PR de este cambio **cuando no haya una batería corriendo en el PC**.
+1. Fusionar el PR de este cambio **cuando no haya una batería corriendo en el PC**. El
+   #1152 ya se fusionó (11:06); el ajuste del M215 y las correcciones de esta nota van
+   en el PR siguiente.
 2. En el PC, sesión normal, sin administrador (de 8 a 15 minutos; no gasta en IA de pago):
    `cd C:\motor-glosas\repo`, después `.\tools\autodeploy_motor_local.cmd YA` y después
    `.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite`
@@ -164,6 +174,8 @@ el PC, volviendo a correr los 16 casos.
   - `_NO_SE_AJUSTA` (nueva), en el molde de los dos frenos: «NO CONSTITUYE PRUEBA»;
   - `_RE_NIEGA_LA_DIFERENCIA`: «NO HA SIDO / NO FUE / NO QUEDÓ COMPROBADA…», y el grupo
     `rechazo` («SE RECHAZA LA IMPUGNACIÓN POR FALTA DE FUNDAMENTO…»);
+  - `_RE_NIEGA_DUPLICIDAD`: «INEXISTENCIA DE DOBLE FACTURACIÓN / DOBLE COBRO» y «NO HA
+    SIDO DEMOSTRADO QUE SE HAYA COBRADO / FACTURADO / PAGADO…» (M215);
   - `encabezado_de_groq_para_el_caso`, `trae_la_regla_de_mg01` y los dos títulos de la
     regla (nuevos): con la regla de MG-01, el segundo párrafo del encabezado de Groq es
     otro. `_llamar_groq_con_retry` arma el encabezado con esa función.
@@ -172,7 +184,7 @@ el PC, volviendo a correr los 16 casos.
   PARTE DE…».
 - `app/services/palabras_mal_escritas.py`: «DISPOSICIONA», «COMPROVAN» y «CORRESPONEN» en
   `_ERRATAS_VISTAS`, con dónde se vieron.
-- `tests/test_services/test_la_quinta_corrida_de_la_bateria_al_limite.py` (nuevo, 111
+- `tests/test_services/test_la_quinta_corrida_de_la_bateria_al_limite.py` (nuevo, 120
   pruebas) y `tests/test_services/escritos_de_la_bateria_al_limite_5.py` (los 16 escritos).
 - `docs/BATERIA_PRUEBA_IA_LIMITE.md`: la sección «La quinta corrida, con la oración
   dictada».
