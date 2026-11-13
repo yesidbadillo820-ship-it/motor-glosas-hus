@@ -84,6 +84,10 @@ DEFAULT_BASE = (
     r"Z:\SERVIDOR GLOSAS\F\RECEPCIÓN DE GLOSAS (NO ELIMINAR CARPETA)"
     r"\03-GLOSAS ESCANEADAS 2.0 (NO ELIMINAR CARPETA )"
 )
+# La misma carpeta por el nombre de red de la Z: (G-10), que responde aunque el PC
+# o la tarea programada no tengan la Z: conectada. Se prueba primero (13-11-2026,
+# Yesid: «la ruta Z: es mi ruta pero capaz en otro pc sea diferente»).
+BASE_RED = r"\\Prime\servidor_cartera_glosas" + DEFAULT_BASE.removeprefix("Z:")
 DEFAULT_CONTROL = "00-CONTROL AUTOMATICO"
 DEFAULT_CARPETA_IMAP = "INBOX"
 DEFAULT_DIAS = 3
@@ -1306,8 +1310,15 @@ def procesar_mensaje(
 
 def base_por_defecto() -> Path:
     """La variable GLOSAS_BASE permite apuntar a una carpeta de pruebas
-    (ej. D:\\PRUEBAS MAIL) sin tocar código; vacía = servidor de glosas."""
-    return Path(os.environ.get("GLOSAS_BASE", "").strip() or DEFAULT_BASE)
+    (ej. D:\\PRUEBAS MAIL) sin tocar código; vacía = servidor de glosas, primero
+    por su nombre de red y, si no responde, por la Z: (G-10)."""
+    propia = os.environ.get("GLOSAS_BASE", "").strip()
+    if propia:
+        return Path(propia)
+    for base in (BASE_RED, DEFAULT_BASE):
+        if Path(base).is_dir():
+            return Path(base)
+    return Path(DEFAULT_BASE)
 
 
 def _parsear_fecha(valor: str) -> datetime:
@@ -1463,7 +1474,8 @@ def main() -> int:
         default=base_por_defecto(),
         help=(
             "Carpeta raíz donde archivar. Prioridad: este flag > variable de "
-            f"entorno GLOSAS_BASE > servidor ({DEFAULT_BASE})"
+            f"entorno GLOSAS_BASE > servidor, por su nombre de red ({BASE_RED}) "
+            f"o por la Z: ({DEFAULT_BASE})"
         ),
     )
     parser.add_argument(
@@ -1514,7 +1526,8 @@ def main() -> int:
         # nunca crear silenciosamente un árbol Z:\... fantasma en el disco local
         sys.stderr.write(
             f"ERROR: la carpeta base no existe: {args.base}\n"
-            "¿Está mapeada la unidad Z:? Para probar sin ella: --base C:\\pruebas --dry-run\n"
+            "No se encontró ni por el nombre de red (\\\\Prime\\servidor_cartera_glosas) "
+            "ni por la unidad Z:. Para probar sin ellas: --base C:\\pruebas --dry-run\n"
         )
         return 2
 
@@ -1529,6 +1542,8 @@ def main() -> int:
     except OSError as exc:
         sys.stderr.write(f"ERROR: no pude crear la carpeta de control {control}: {exc}\n")
         return 2
+    # Para ver en el log si entró por el nombre de red o por la Z: (13-11-2026).
+    logger.info(f"Carpeta donde se archiva: {args.base}")
 
     config = cargar_config(args.config)
     navegador = None if args.sin_pdf_correo else buscar_navegador()

@@ -100,7 +100,7 @@ py organizar_correos_glosas.py --config organizar_correos_glosas_config.ejemplo.
 
 | Argumento | Default | Descripción |
 |---|---|---|
-| `--base` | `Z:\SERVIDOR GLOSAS\...\03-GLOSAS ESCANEADAS 2.0 (NO ELIMINAR CARPETA )` | Carpeta raíz donde se archiva |
+| `--base` | `\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\...\03-GLOSAS ESCANEADAS 2.0 (NO ELIMINAR CARPETA )`; si ese nombre no responde, la misma carpeta por `Z:` | Carpeta raíz donde se archiva |
 | `--control` | `<base>\00-CONTROL AUTOMATICO` | Carpeta de estado, registro CSV y logs |
 | `--config` | (defaults internos) | JSON de entidades/categorías/plantillas |
 | `--carpeta-imap` | `INBOX` | Carpeta IMAP a leer |
@@ -174,9 +174,10 @@ Para una corrida manual en cualquier momento: doble clic a
 `organizar_correos_glosas.bat`.
 
 > Las unidades mapeadas (`Z:`) a veces no existen para tareas programadas "al
-> iniciar sesión no interactiva". Si el log muestra que no encuentra `Z:`,
-> cambia `--base` por la ruta UNC directa (`\\servidor\recurso\SERVIDOR
-> GLOSAS\...`) en el `.bat`.
+> iniciar sesión no interactiva". Por eso, desde el 13-11-2026, el bot busca
+> primero la carpeta por su nombre de red (`\\Prime\servidor_cartera_glosas\...`,
+> G-10) y solo si no responde usa `Z:`. Si ninguna de las dos sirve en ese PC,
+> se le da la carpeta con `--base` o con la variable `GLOSAS_BASE`.
 
 ## Re-ejecución segura
 
@@ -193,7 +194,7 @@ Para una corrida manual en cualquier momento: doble clic a
 |---|---|---|
 | `ERROR: faltan credenciales IMAP` | Variables sin configurar | `setx GLOSAS_IMAP_USER ...` y `setx GLOSAS_IMAP_PASSWORD ...`, reabrir consola |
 | `login IMAP rechazado` | Se usó la clave normal, no la de aplicación | Generar contraseña de aplicación (ver arriba) |
-| `no pude crear la carpeta de control` | Unidad `Z:` no mapeada en esa sesión | Mapear `Z:` o usar ruta UNC en `--base` |
+| `no pude crear la carpeta de control` | Ni `\\Prime\servidor_cartera_glosas` ni `Z:` responden en esa sesión | Revisar la red o dar la carpeta con `--base` |
 | Todo cae en `0-REVISAR` | Asuntos con formato nuevo | Agregar patrones en `--config` |
 | Entidad = dominio (ej. `SINACSC.COM`) | Remitente sin regla | Agregar bloque en `entidades` del config |
 | El PDF del correo se ve plano/sin logos | No hay Edge/Chrome; usó reportlab | Instalar Edge/Chrome o definir `ORGANIZADOR_NAVEGADOR` con la ruta al .exe |
