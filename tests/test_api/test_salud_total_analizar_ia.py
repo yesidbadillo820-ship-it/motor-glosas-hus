@@ -96,6 +96,18 @@ class _IAFalsa:
         return _ResultadoFalso(self.dictamen)
 
 
+@pytest.fixture(autouse=True)
+def _sin_analisis_guardados():
+    """13-11-2026 (PN-37): el motor guarda un rato el análisis con IA de la
+    vista previa, para que «Descargar» no lo vuelva a pagar. Cada prueba arranca
+    sin nada guardado."""
+    from app.api.routers import salud_total
+
+    salud_total._analisis_ia.clear()
+    yield
+    salud_total._analisis_ia.clear()
+
+
 @pytest.fixture
 def db_session():
     engine = create_engine(

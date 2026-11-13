@@ -4428,6 +4428,31 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - **con la dirección directa** se dice de quién es la pantalla.
     Lo que no se tocó quedó preguntado en P-208
     (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).
+  - **«Pre-auditoría antes de facturar»** (lo propuso Claude; se hizo
+    así):
+    - **consulta la puede leer**, porque ya la tenía en el menú y el
+      motor le decía que no. Anotar una evaluación sigue pidiendo
+      gestor o más;
+    - **la hora es la de Bogotá** y **se busca por un pedazo del
+      número**;
+    - **el modelo de IA solo le llega a administración** (regla del
+      06-10), y el correo de quien revisó a mano ya no viaja;
+    - **el título es el del menú** (decía «Pre-Auditoría Concurrente»),
+      y lo revisado a mano va marcado en la tabla.
+    (`bitacora/2026-11-13_1048_prueba-y-arreglos-de-pre-auditoria-antes-de-facturar.md`)
+  - **«Salud Total»** (lo propuso Claude; se hizo así):
+    - **el archivo de respuesta sale siempre con sus 12 columnas.** El
+      texto de extemporaneidad traía la barra que separa las columnas:
+      se cambió por punto y coma, sin tocar las palabras;
+    - **la IA avisa lo que cuesta antes de arrancar, y no se paga dos
+      veces:** lo analizado se guarda 30 minutos y «Descargar» baja eso
+      mismo;
+    - **consulta ya no la tiene en el menú:** es una pantalla de
+      trabajo y el motor no le dejaba ni la vista previa;
+    - **el campo de la fecha se ve desde que se abre**, y los avisos
+      dicen qué pasó.
+    Cómo acortar el texto de extemporaneidad quedó preguntado en P-209
+    (`bitacora/2026-11-13_1048_prueba-y-arreglos-de-salud-total.md`).
   *(13-11-2026 · chat de ese día · `app/services/buzon.py`,
   `app/api/routers/sugerencias.py`, `app/api/routers/buzon.py`,
   `static/v2/v2-entrada.js`, `static/v2/v2-base.js`,
@@ -7572,6 +7597,28 @@ Claude; nada está aprobado.
   *Mientras tanto:* las dos cosas siguen como están. La pantalla del
   gasto de «Diagnóstico» sí quedó solo para administración (PN-37).
   *(13-11-2026 · prueba y error de «Diagnóstico» · decide Yesid)*
+- **P-209 · «Salud Total»: el texto de extemporaneidad no cabe, y dice
+  «marco contractual vigente».** Salió de la prueba de «Salud Total»
+  (`bitacora/2026-11-13_1048_prueba-y-arreglos-de-salud-total.md`).
+  1. **La respuesta sale sin la petición de levantar la glosa.** Salud
+     Total admite 500 letras por observación y el texto de
+     extemporaneidad mide 578. El motor lo corta en el último punto que
+     cabe: termina en «(HAN TRANSCURRIDO N DÍAS HÁBILES).» y se pierde
+     «SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD
+     DE LAS GLOSAS. CARTERA@HUS.GOV.CO.». Para las ratificadas ya hay
+     un texto corto; para las extemporáneas no.
+     *Lo propone Claude:* el mismo texto sin «(CRITERIO INSTITUCIONAL
+     HUS)» y sin «(20 DÍAS EPS FORMULAR; 15 DÍAS IPS RESPONDER; 10 DÍAS
+     EPS DECIDIR)». Queda en 482 letras y conserva la petición. El
+     texto completo de la propuesta está en la nota.
+  2. **Ese texto dice «CONFORME AL MARCO CONTRACTUAL VIGENTE».** El
+     motor tiene anotado que con Salud Total no hay contrato, y por eso
+     el texto de tarifas dice «SIN CONTRATO VIGENTE ENTRE LAS PARTES».
+     Las dos frases pueden salir en el mismo archivo. ¿Qué debe decir
+     el de extemporaneidad?
+  *Mientras tanto:* el texto sigue igual y se sigue recortando, pero la
+  pantalla ya lo avisa: «a N respuesta(s) se les recortó el final».
+  *(13-11-2026 · prueba y error de «Salud Total» · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

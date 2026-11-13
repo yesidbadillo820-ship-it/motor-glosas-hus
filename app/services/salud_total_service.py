@@ -55,7 +55,11 @@ def _detectar_tipo_motivo(descripcion_motivo: str, motv_glosa: str) -> str:
     return "FACTURACION"
 
 
-OBS_EXTEMPORANEA = "ESE HUS RECHAZA LA GLOSA COMO EXTEMPORÁNEA E IMPROCEDENTE. CONFORME AL MARCO CONTRACTUAL VIGENTE, EL PLAZO APLICABLE PARA QUE LA EPS FORMULE GLOSAS ES DE 20 DÍAS HÁBILES DESDE LA RECEPCIÓN DE LA FACTURA (CRITERIO INSTITUCIONAL HUS). CONFORME AL ART. 57 LEY 1438/2011 OPERACIONALIZADO POR EL MANUAL ÚNICO RES. 2284/2023 (20 DÍAS EPS FORMULAR | 15 DÍAS IPS RESPONDER | 10 DÍAS EPS DECIDIR), LA GLOSA ES EXTEMPORÁNEA AL HABERSE SUPERADO ESTE PLAZO (HAN TRANSCURRIDO {DIAS} DÍAS HÁBILES). SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD DE LAS GLOSAS. CARTERA@HUS.GOV.CO."
+# 13-11-2026 (PN-37): este texto y los dos de OBS_TA_POR_TIPO llevaban «20 DÍAS
+# EPS FORMULAR | 15 DÍAS IPS RESPONDER | 10 DÍAS EPS DECIDIR». La barra «|» es
+# la que separa las columnas del archivo de respuesta: cada renglón extemporáneo
+# salía con 14 columnas en vez de 12, y la observación llegaba cortada.
+OBS_EXTEMPORANEA = "ESE HUS RECHAZA LA GLOSA COMO EXTEMPORÁNEA E IMPROCEDENTE. CONFORME AL MARCO CONTRACTUAL VIGENTE, EL PLAZO APLICABLE PARA QUE LA EPS FORMULE GLOSAS ES DE 20 DÍAS HÁBILES DESDE LA RECEPCIÓN DE LA FACTURA (CRITERIO INSTITUCIONAL HUS). CONFORME AL ART. 57 LEY 1438/2011 OPERACIONALIZADO POR EL MANUAL ÚNICO RES. 2284/2023 (20 DÍAS EPS FORMULAR; 15 DÍAS IPS RESPONDER; 10 DÍAS EPS DECIDIR), LA GLOSA ES EXTEMPORÁNEA AL HABERSE SUPERADO ESTE PLAZO (HAN TRANSCURRIDO {DIAS} DÍAS HÁBILES). SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD DE LAS GLOSAS. CARTERA@HUS.GOV.CO."
 
 # Version COMPACTA del texto de ratificadas para Salud Total (≤500 chars).
 # El texto canonico completo (TEXTO_RATIFICADA, 883 chars) se usa en PDF y
@@ -81,8 +85,8 @@ OBS_RATIFICADA = (
 )
 
 OBS_TA_POR_TIPO = {
-    "TA": "ESE HUS RECHAZA LA GLOSA COMO EXTEMPORÁNEA E IMPROCEDENTE. CONFORME AL MARCO CONTRACTUAL VIGENTE, EL PLAZO APLICABLE PARA QUE LA EPS FORMULE GLOSAS ES DE 20 DÍAS HÁBILES DESDE LA RECEPCIÓN DE LA FACTURA (CRITERIO INSTITUCIONAL HUS). CONFORME AL ART. 57 LEY 1438/2011 OPERACIONALIZADO POR EL MANUAL ÚNICO RES. 2284/2023 (20 DÍAS EPS FORMULAR | 15 DÍAS IPS RESPONDER | 10 DÍAS EPS DECIDIR), LA GLOSA ES EXTEMPORÁNEA AL HABERSE SUPERADO ESTE PLAZO (HAN TRANSCURRIDO {DIAS} DÍAS HÁBILES). SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD DE LAS GLOSAS. CARTERA@HUS.GOV.CO.",
-    "FA": "ESE HUS RECHAZA LA GLOSA COMO EXTEMPORÁNEA E IMPROCEDENTE. CONFORME AL MARCO CONTRACTUAL VIGENTE, EL PLAZO APLICABLE PARA QUE LA EPS FORMULE GLOSAS ES DE 20 DÍAS HÁBILES DESDE LA RECEPCIÓN DE LA FACTURA (CRITERIO INSTITUCIONAL HUS). CONFORME AL ART. 57 LEY 1438/2011 OPERACIONALIZADO POR EL MANUAL ÚNICO RES. 2284/2023 (20 DÍAS EPS FORMULAR | 15 DÍAS IPS RESPONDER | 10 DÍAS EPS DECIDIR), LA GLOSA ES EXTEMPORÁNEA AL HABERSE SUPERADO ESTE PLAZO (HAN TRANSCURRIDO {DIAS} DÍAS HÁBILES). SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD DE LAS GLOSAS. CARTERA@HUS.GOV.CO.",
+    "TA": "ESE HUS RECHAZA LA GLOSA COMO EXTEMPORÁNEA E IMPROCEDENTE. CONFORME AL MARCO CONTRACTUAL VIGENTE, EL PLAZO APLICABLE PARA QUE LA EPS FORMULE GLOSAS ES DE 20 DÍAS HÁBILES DESDE LA RECEPCIÓN DE LA FACTURA (CRITERIO INSTITUCIONAL HUS). CONFORME AL ART. 57 LEY 1438/2011 OPERACIONALIZADO POR EL MANUAL ÚNICO RES. 2284/2023 (20 DÍAS EPS FORMULAR; 15 DÍAS IPS RESPONDER; 10 DÍAS EPS DECIDIR), LA GLOSA ES EXTEMPORÁNEA AL HABERSE SUPERADO ESTE PLAZO (HAN TRANSCURRIDO {DIAS} DÍAS HÁBILES). SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD DE LAS GLOSAS. CARTERA@HUS.GOV.CO.",
+    "FA": "ESE HUS RECHAZA LA GLOSA COMO EXTEMPORÁNEA E IMPROCEDENTE. CONFORME AL MARCO CONTRACTUAL VIGENTE, EL PLAZO APLICABLE PARA QUE LA EPS FORMULE GLOSAS ES DE 20 DÍAS HÁBILES DESDE LA RECEPCIÓN DE LA FACTURA (CRITERIO INSTITUCIONAL HUS). CONFORME AL ART. 57 LEY 1438/2011 OPERACIONALIZADO POR EL MANUAL ÚNICO RES. 2284/2023 (20 DÍAS EPS FORMULAR; 15 DÍAS IPS RESPONDER; 10 DÍAS EPS DECIDIR), LA GLOSA ES EXTEMPORÁNEA AL HABERSE SUPERADO ESTE PLAZO (HAN TRANSCURRIDO {DIAS} DÍAS HÁBILES). SE EXIGE EL LEVANTAMIENTO INMEDIATO Y DEFINITIVO DE LA TOTALIDAD DE LAS GLOSAS. CARTERA@HUS.GOV.CO.",
     "IN": "ESE HUS RECHAZA LA GLOSA COMO IMPROCEDENTE. NO SE EVIDENCIA INCUMPLIMIENTO DEL CONTRATO O LA NORMATIVA VIGENTE. SE REQUIERE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA. CUALQUIER INFORMACIÓN AL CORREO ELECTRÓNICO INSTITUCIONAL: CARTERA@HUS.GOV.CO.",
     "AU": "ESE HUS RECHAZA LA GLOSA COMO IMPROCEDENTE. NO SE EVIDENCIA AUTORIZACIÓN DEFICIENTE O INSUFICIENTE. SE REQUIERE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA. CUALQUIER INFORMACIÓN AL CORREO ELECTRÓNICO INSTITUCIONAL: CARTERA@HUS.GOV.CO.",
     "NA": "ESE HUS RECHAZA LA GLOSA COMO IMPROCEDENTE. NO SE EVIDENCIA NO AFILIACIÓN O PROBLEMAS DE AFILIACIÓN. SE REQUIERE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA. CUALQUIER INFORMACIÓN AL CORREO ELECTRÓNICO INSTITUCIONAL: CARTERA@HUS.GOV.CO.",
@@ -435,7 +439,11 @@ class GlosaSaludTotal:
         # Límite OBLIGATORIO 500 caracteres para Observacion IPS (Salud Total).
         # Recortamos de forma inteligente: buscamos último punto antes del límite
         # para que el texto cierre correctamente.
-        if len(observacion) > OBS_MAX_CARACTERES:
+        # 13-11-2026 (PN-37): cuando se recorta, se dice. El texto de
+        # extemporaneidad mide 578 letras: el recorte le quita el final, que es
+        # donde pide el levantamiento, y la pantalla no avisaba nada.
+        recortada = len(observacion) > OBS_MAX_CARACTERES
+        if recortada:
             recorte = observacion[:OBS_MAX_CARACTERES]
             ultimo_punto = max(recorte.rfind(". "), recorte.rfind(".\n"))
             if ultimo_punto > OBS_MAX_CARACTERES * 0.7:
@@ -458,6 +466,11 @@ class GlosaSaludTotal:
             "Observacion_IPS": observacion,
             "TipoRespuesta": self.tipo_respuesta,
             "DiasTranscurridos": dias,
+            # La fecha en que la entidad radicó la glosa (día/mes/año). No va al
+            # archivo: es para que la pantalla explique el plazo.
+            "FechaGlosa": self.fecha_rad.strftime("%d/%m/%Y") if self.fecha_rad else "",
+            # La observación no cabía en lo que admite la entidad y se recortó.
+            "ObservacionRecortada": recortada,
             # Para que la pantalla avise: sin este dato no se puede alegar
             # extemporaneidad, y la respuesta salió argumentada de fondo.
             "SinFechaRecepcion": self.sin_fecha_recepcion,
@@ -541,13 +554,21 @@ def _pesos(valor: Any) -> str:
     return str(int(n)) if n == int(n) else f"{n:.2f}"
 
 
+#: Lo que separa las columnas del archivo de respuesta.
+SEPARADOR_DEL_ARCHIVO = "|"
+
+
 def _una_linea(texto: Any) -> str:
-    """Aplana el texto a una sola línea.
+    """Aplana el texto a una sola línea, y sin el separador del archivo.
 
     Un salto de línea dentro de la Observación parte la fila en dos y la
-    entidad recibe un archivo con más filas que glosas.
+    entidad recibe un archivo con más filas que glosas. Y una barra «|»
+    parte la casilla en dos: el renglón sale con más columnas que el
+    encabezado (pasó con el texto de extemporaneidad; 13-11-2026). Lo
+    escriba una plantilla o la IA, la barra sale como «/».
     """
-    return " ".join(str(texto or "").split())
+    texto = "" if texto is None else str(texto)
+    return " ".join(texto.replace(SEPARADOR_DEL_ARCHIVO, "/").split())
 
 
 def generar_txt_respuesta(respuestas: List[Dict[str, Any]]) -> str:
@@ -558,18 +579,18 @@ def generar_txt_respuesta(respuestas: List[Dict[str, Any]]) -> str:
     lineas = [header]
 
     for r in respuestas:
-        linea = "|".join(
+        linea = SEPARADOR_DEL_ARCHIVO.join(
             [
-                str(r.get("NumeroRad", "")),
-                str(r.get("PrefijoFac", "")),
-                str(r.get("NumeroFac", "")),
-                str(r.get("NUMREG", "")),
+                _una_linea(r.get("NumeroRad", "")),
+                _una_linea(r.get("PrefijoFac", "")),
+                _una_linea(r.get("NumeroFac", "")),
+                _una_linea(r.get("NUMREG", "")),
                 _una_linea(r.get("NombreServicio", "")),
                 _pesos(r.get("ValorGlosaTotalxServ", "")),
-                str(r.get("CodMotvGlosaGeneral", "")),
-                str(r.get("CodMotvGlosaEspc", "")),
+                _una_linea(r.get("CodMotvGlosaGeneral", "")),
+                _una_linea(r.get("CodMotvGlosaEspc", "")),
                 _pesos(r.get("ValorAceptadoIPS", "")),
-                str(r.get("Codigo_Respuesta_a_glosas", "")),
+                _una_linea(r.get("Codigo_Respuesta_a_glosas", "")),
                 _una_linea(r.get("ConceptoRespuesta", "")),
                 _una_linea(r.get("Observacion_IPS", "")),
             ]

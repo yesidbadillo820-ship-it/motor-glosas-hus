@@ -57,6 +57,8 @@ pantalla; aquí va el resumen.
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
 | **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
 | **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
+| **Pre-auditoría antes de facturar** | La hora de Bogotá; se busca por parte del número; consulta ya la puede leer; lo revisado a mano va marcado. | 4.17 |
+| **Salud Total** | El archivo de extemporaneidad sale con sus 12 columnas; la fecha se pide desde que se abre; la IA avisa lo que cuesta y no se paga dos veces. Consulta ya no la tiene. | 4.18 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
 Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
@@ -152,7 +154,7 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 | Gestor | 30 | 16 a la vista y 3 plegadas | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
 | Coordinación | 36 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
 | Administración | 38 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 27 | 13 y 3 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas» y «Validadores» (RIPS y ADRES). |
+| Consulta | 26 | 13 y 2 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas», «Validadores» (RIPS y ADRES) y «Salud Total». |
 
 Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
 vacaciones y su doble clave): es la primera pestaña de «Configuración».
@@ -1449,28 +1451,48 @@ el valor de antes y el de después, el detalle completo y desde qué equipo se h
 
 **En el menú:** «En prueba», con la etiqueta «Experimental». Antes se llamaba
 «Pre-auditoría concurrente» y se confundía con «Pre-auditoría». **Es experimental:** existe, pero no está conectada con el sistema del hospital.
-**Para qué sirve:** revisar la factura antes de facturar. **Quién la ve:**
-coordinación, administración y consulta.
+**Para qué sirve:** ver lo que el sistema del hospital le consulta al motor antes de
+expedir cada factura, y lo que el motor le contestó. **Quién la ve:**
+coordinación, administración y consulta. Solo se lee: aquí no se cambia nada.
+
+Arriba van cuatro tarjetas: el dinero salvado (facturas bloqueadas que se corrigieron y
+volvieron a pasar), el riesgo sin resolver, las evaluaciones y las facturas bloqueadas.
 
 | Botón o filtro | Qué hace |
 |---|---|
-| **Los dictámenes** | Todos, solo bloqueos, solo advertencias o solo aprobados. |
-| **Buscar factura** | Busca. |
-| **⟳ Actualizar** | Recarga. |
+| **Los resultados** | Todos, solo las bloqueadas, solo con advertencia o solo las aprobadas. |
+| **Factura o parte del número** | Busca por un pedazo del número, sin importar mayúsculas. Se oprime Enter o «Buscar y actualizar». |
+| **⟳ Buscar y actualizar** | Busca con lo escrito y vuelve a leer las cifras. |
+| **Una fila de la tabla** | Abre los reparos de esa evaluación: qué regla los encontró y cuánto está en riesgo. Se cierra con «Cerrar», con Esc o tocando afuera. |
+
+La marca **«a mano»** en una fila quiere decir que la revisó una persona en
+«Validadores»: esas no cuentan en las cifras de arriba. La tabla trae las 300 más
+recientes; si hay más, lo dice.
 
 ### 4.18 Salud Total
 
 **En el menú:** En prueba (plegado).
 
-**Para qué sirve:** responder las glosas de Salud Total EPS que llegan en archivo TXT.
-**Quién la ve:** todos los roles.
+**Para qué sirve:** armar el archivo de respuesta a las glosas de Salud Total EPS, a
+partir del TXT de la notificación. Es el archivo que se carga en el portal de la
+entidad. **Quién la ve:** gestor, coordinación y administración.
 
-1. Escoja el **tipo de respuesta**:
-   - **Extemporánea**: automática, fuera de términos;
-   - **Ratificada**: responde a una glosa ratificada;
-   - **Analizar con IA**: análisis completo.
-2. Suba el **archivo TXT**.
-3. Oprima **Vista previa** y, si está bien, **Descargar respuesta**.
+1. Escoja **cómo se responde**:
+   - **Extemporánea, o de fondo si está en términos**: con la fecha en que Salud Total
+     recibió la factura, el motor cuenta los días hábiles hasta la glosa. Si pasan de
+     20, alega extemporaneidad (RE9502). Si no, o si falta la fecha, responde de fondo:
+     tarifas con RE9602 y soportes con RE9901;
+   - **Ratificada**: responde a una glosa que la entidad ratificó (RE9602);
+   - **Analizar con IA**: la IA escribe cada respuesta. Tarda varios minutos y gasta
+     cupo de la IA: el motor pregunta antes de empezar.
+2. Suba el **archivo TXT** de la notificación.
+3. Ponga la **fecha en que Salud Total recibió la factura** (no se pide en
+   «Ratificada»). Tiene que ser anterior a la fecha de la glosa.
+4. Oprima **Vista previa** y revise las respuestas. Debajo de los botones queda dicho
+   si no se alegó extemporaneidad y por qué, cuántas filas se ven y si a alguna
+   respuesta se le recortó el final para caber en las 500 letras que admite la entidad.
+5. Oprima **Descargar respuesta**. Con «Analizar con IA», descarga lo mismo que se vio
+   en la vista previa (el motor lo guarda 30 minutos), sin volver a analizar.
 
 ### 4.19 Validador ADRES
 

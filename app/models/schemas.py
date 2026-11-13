@@ -576,6 +576,13 @@ class SaludTotalPreviewOut(BaseModel):
     # Avisa que no hay con qué contar el plazo del Art. 57 de la Ley
     # 1438/2011: sin fecha de recepción no se alega extemporaneidad.
     sin_fecha_recepcion: bool = False
+    # 13-11-2026 (PN-37): la fecha de recepción que se puso es posterior a la de
+    # la glosa, así que no sirve para contar el plazo; y la fecha de la glosa
+    # (día/mes/año), para decírselo a la persona.
+    fecha_recepcion_posterior: bool = False
+    fecha_de_la_glosa: Optional[str] = None
+    # A cuántas respuestas se les recortó el final para caber en las 500 letras.
+    observaciones_recortadas: int = 0
     glosas: list[SaludTotalGlosaOut] = Field(default_factory=list)
 
 

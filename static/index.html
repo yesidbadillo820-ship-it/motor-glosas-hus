@@ -4668,19 +4668,20 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <div class="dash-area">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem">
           <div>
-            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Pre-Auditoría Concurrente</div>
-            <div style="font-size:.78rem;color:var(--text3)">Lo que el sistema del hospital nos consulta <b>antes</b> de timbrar cada factura. Cada peso corregido acá es un peso que no entra a cartera.</div>
+            <!-- 13-11-2026 (PN-37): el nombre del menú (decía «Pre-Auditoría Concurrente»). -->
+            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Pre-auditoría antes de facturar</div>
+            <div style="font-size:.78rem;color:var(--text3)">Lo que el sistema del hospital le consulta al motor <b>antes</b> de expedir cada factura, y lo que el motor le contestó. Cada peso corregido aquí es un peso que no llega a ser glosa.</div>
           </div>
           <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
             <select id="preaud-estado" onchange="preAudCargar()" style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem">
-              <option value="">Todos los dictámenes</option>
-              <option value="BLOQUEO">Solo bloqueos</option>
-              <option value="ADVERTENCIA">Solo advertencias</option>
-              <option value="APROBADO">Solo aprobados</option>
+              <option value="">Todos los resultados</option>
+              <option value="BLOQUEO">Solo las bloqueadas</option>
+              <option value="ADVERTENCIA">Solo con advertencia</option>
+              <option value="APROBADO">Solo las aprobadas</option>
             </select>
-            <input id="preaud-factura" placeholder="Buscar factura" onkeydown="if(event.key==='Enter')preAudCargar()"
-                   style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem;width:150px">
-            <button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.8rem">⟳ Actualizar</button>
+            <input id="preaud-factura" placeholder="Factura o parte del número" aria-label="Buscar por factura" onkeydown="if(event.key==='Enter')preAudCargar()"
+                   style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem;width:190px">
+            <button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.8rem" title="Busca con lo escrito y vuelve a leer las cifras">⟳ Buscar y actualizar</button>
           </div>
         </div>
 
@@ -6544,52 +6545,60 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <div class="st-area">
         <div class="st-upload-col">
           <div class="form-card">
-            <h3>Procesar Glosas <span>Salud Total EPS</span></h3>
+            <!-- 13-11-2026 (PN-37): en claro, con la fecha a la vista desde que se abre
+                 y con el aviso de lo que cuesta la IA antes de lanzarla. -->
+            <h3>Responder glosas <span>Salud Total EPS</span></h3>
             <p style="font-size:.8rem;color:var(--text3);margin-bottom:1rem;line-height:1.5">
-              Suba el TXT de la notificación (Detalle) para generar la respuesta.
-              <b>Extemporánea</b>: si pone la fecha de recepción y está fuera de
-              los 20 días, alega extemporaneidad (RE9502); si no, sale la
-              <b>respuesta de fondo</b> que radica el HUS con Salud Total (sin
-              contrato): tarifas → RE9602, soportes → RE9901.
-              <b>Analizar con IA</b> arma cada respuesta con el motor completo.
+              Suba el TXT de la notificación (el «Detalle») y el motor arma el archivo de
+              respuesta para cargar en el portal de Salud Total. Hay tres formas:
             </p>
+            <ul style="font-size:.78rem;color:var(--text3);margin:0 0 1rem 1.1rem;line-height:1.55;padding:0">
+              <li><b>Extemporánea:</b> con la fecha en que Salud Total recibió la factura, el
+                motor cuenta los días hábiles hasta la glosa. Si pasan de 20, alega
+                extemporaneidad (RE9502). Si no, o si falta la fecha, responde de fondo:
+                tarifas con RE9602 y soportes con RE9901.</li>
+              <li><b>Ratificada:</b> responde a una glosa que la entidad ratificó (RE9602).</li>
+              <li><b>Analizar con IA:</b> la IA escribe cada respuesta. Tarda varios minutos y
+                gasta cupo de la IA: el motor pregunta antes.</li>
+            </ul>
             <div class="field">
-              <label for="st-tipo-respuesta">Tipo de Respuesta</label>
+              <label for="st-tipo-respuesta">Cómo se responde</label>
               <select id="st-tipo-respuesta" onchange="cambiarTipoRespuestaST()">
-                <option value="extemporanea">Extemporánea (Auto - fuera de términos)</option>
-                <option value="ratificada">Ratificada (Responder a glosa ratificada)</option>
-                <option value="ia">Analizar con IA (Análisis completo)</option>
+                <option value="extemporanea">Extemporánea, o de fondo si está en términos</option>
+                <option value="ratificada">Ratificada</option>
+                <option value="ia">Analizar con IA</option>
               </select>
             </div>
             <div class="field" id="st-field-archivo">
-              <label for="st-file">Archivo TXT</label>
+              <label for="st-file">Archivo TXT de la notificación</label>
               <input type="file" id="st-file" accept=".txt" style="padding:.4rem .6rem;font-size:.75rem"/>
             </div>
-            <div class="field" id="st-field-fecha" style="display:none">
-              <label for="st-fecha-recepcion">Fecha de Recepción de Factura</label>
+            <div class="field" id="st-field-fecha">
+              <label for="st-fecha-recepcion">Fecha en que Salud Total recibió la factura</label>
               <input type="date" id="st-fecha-recepcion"/>
-              <p style="font-size:.7rem;color:var(--text3);margin-top:.3rem">Fecha en que la EPS recepcionó la factura (para calcular días hábiles)</p>
+              <p style="font-size:.7rem;color:var(--text3);margin-top:.3rem">Desde ese día se cuentan los días hábiles hasta la glosa. Sin esta fecha no se alega extemporaneidad.</p>
             </div>
             <div class="btn-row">
-              <button class="btn btn-ghost" onclick="previewSaludTotal()">Vista Previa</button>
-              <button class="btn btn-primary" onclick="procesarSaludTotal()">Descargar Respuesta</button>
+              <button class="btn btn-ghost" onclick="previewSaludTotal()">Vista previa</button>
+              <button class="btn btn-primary" onclick="procesarSaludTotal()">Descargar respuesta</button>
             </div>
+            <div id="st-aviso" role="status" style="display:none;margin-top:.8rem;font-size:.78rem;line-height:1.5;padding:.55rem .75rem;border-radius:8px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text)"></div>
           </div>
         </div>
         <div class="st-result-col">
           <div class="st-stats">
-            <div class="stat-mini"><div class="stat-mini-num" id="st-total">—</div><div class="stat-mini-lbl">Registros</div></div>
-            <div class="stat-mini"><div class="stat-mini-num c-red" id="st-glosado">—</div><div class="stat-mini-lbl">Total Glosado</div></div>
+            <div class="stat-mini"><div class="stat-mini-num" id="st-total">—</div><div class="stat-mini-lbl">Renglones</div></div>
+            <div class="stat-mini"><div class="stat-mini-num c-red" id="st-glosado">—</div><div class="stat-mini-lbl">Total glosado</div></div>
             <div class="stat-mini"><div class="stat-mini-num c-green" id="st-aceptado">—</div><div class="stat-mini-lbl">Aceptado</div></div>
-            <div class="stat-mini"><div class="stat-mini-num c-amber" id="st-rechazado">—</div><div class="stat-mini-lbl">Rechazado</div></div>
+            <div class="stat-mini"><div class="stat-mini-num c-amber" id="st-rechazado">—</div><div class="stat-mini-lbl">No aceptado</div></div>
           </div>
           <div class="tbl-wrap" style="max-height:400px;overflow:auto">
             <table>
               <thead><tr>
-                <th>NumeroRad</th><th>NUMREG</th><th>Servicio</th>
-                <th>Valor Glosa</th><th>Cod. Respuesta</th><th>Concepto</th>
+                <th>Radicado</th><th>N.º de registro</th><th>Servicio</th>
+                <th>Valor glosado</th><th>Código de respuesta</th><th>Observación</th>
               </tr></thead>
-              <tbody id="st-body"></tbody>
+              <tbody id="st-body"><tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">Suba el archivo y oprima «Vista previa» para ver aquí las respuestas antes de descargarlas.</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -37166,50 +37175,128 @@ function cambiarTipoRespuestaST(){
   // La fecha de recepción también se pide para EXTEMPORÁNEA: el plazo del
   // Art. 57 de la Ley 1438/2011 corre desde que la EPS recibe la factura,
   // así que sin esa fecha no hay cómo sustentar que la glosa llegó tarde.
+  // 13-11-2026 (PN-37): la pantalla abre en «Extemporánea» y el campo nacía
+  // oculto: solo aparecía al cambiar de tipo y volver. Ahora nace a la vista.
   fieldFecha.style.display = (tipo==='ia'||tipo==='extemporanea') ? 'block' : 'none';
+  stAviso('');
+}
+
+// El renglón de avisos de la pantalla: lo que se dice se queda a la vista (un
+// aviso de los de abajo se va solo a los segundos).
+function stAviso(html, clase){
+  var caja=document.getElementById('st-aviso');
+  if(!caja) return;
+  caja.style.display = html ? 'block' : 'none';
+  caja.style.borderColor = clase==='mal' ? '#dc2626' : (clase==='ojo' ? '#d97706' : 'var(--border)');
+  caja.innerHTML = html || '';
+}
+// Por qué el motor dijo que no, en claro. `d` es lo que contestó, ya leído.
+function stPorQueNo(r, d, queNo){
+  var detalle = d && d.detail;
+  if(detalle && typeof detalle === 'object' && !Array.isArray(detalle)) detalle = detalle.mensaje || '';
+  if(typeof detalle === 'string' && detalle) return detalle;
+  if(r.status === 403) return queNo + ': su cuenta no tiene permiso para esto.';
+  if(r.status === 524 || r.status === 504) return queNo + ': el motor tardó más de lo que aguanta la conexión. No está caído; intente otra vez.';
+  if(r.status >= 500) return queNo + ': el motor tuvo un problema por dentro (código ' + r.status + '). Intente otra vez y, si sigue, avise.';
+  return queNo + ' (código ' + r.status + ').';
+}
+// Lo que se sube: el archivo y, si aplica, la fecha. `null` si falta el archivo.
+function stLoQueSeSube(tipo){
+  var file=document.getElementById('st-file').files[0];
+  if(!file){ toast('Falta el archivo','Escoja primero el TXT de la notificación de Salud Total.','warning'); return null; }
+  var fd=new FormData();
+  fd.append('file',file);
+  var fecha=(tipo==='ratificada') ? '' : document.getElementById('st-fecha-recepcion').value;
+  if(fecha) fd.append('fecha_recepcion',fecha);
+  return { fd: fd, file: file, fecha: fecha };
+}
+// Lo que se le dice a la persona sobre el plazo, con lo que contestó el motor.
+function stSobreElPlazo(d){
+  if(d.fecha_recepcion_posterior){
+    return ['ojo', '<b>La fecha de recepción que puso no sirve para contar el plazo:</b> es posterior a la fecha de la glosa'
+      + (d.fecha_de_la_glosa ? ' (' + escHtml(d.fecha_de_la_glosa) + ')' : '') + '. Salud Total no pudo glosar la factura antes de recibirla. '
+      + 'No se alegó extemporaneidad: se respondió de fondo. Corrija la fecha y vuelva a oprimir «Vista previa».'];
+  }
+  if(d.sin_fecha_recepcion){
+    return ['ojo', '<b>Sin la fecha de recepción no se alega extemporaneidad.</b> Se respondió de fondo. '
+      + 'Si quiere alegarla, ponga la fecha en que Salud Total recibió la factura y vuelva a oprimir «Vista previa».'];
+  }
+  return null;
+}
+function stPintarCifras(d){
+  var glosado = Number(d.total_glosado || 0), aceptado = Number(d.total_aceptado || 0);
+  document.getElementById('st-total').textContent=fmtNum(d.total_registros != null ? d.total_registros : (d.total || 0));
+  document.getElementById('st-glosado').textContent=fmtCOP(glosado);
+  document.getElementById('st-aceptado').textContent=fmtCOP(aceptado);
+  document.getElementById('st-rechazado').textContent=fmtCOP(d.total_rechazado != null ? d.total_rechazado : glosado - aceptado);
+}
+// La tabla muestra las primeras filas; el archivo las lleva todas. Se dice.
+function stNotaDeLasFilas(total, mostradas){
+  return total > mostradas
+    ? 'Aquí se ven las primeras ' + fmtNum(mostradas) + ' de ' + fmtNum(total) + '. El archivo que se descarga las lleva todas.'
+    : '';
+}
+// Salud Total admite 500 letras por observación. Si a alguna se le recortó el
+// final, se dice: el recorte se puede llevar la petición de levantar la glosa.
+function stNotaDelRecorte(d){
+  var n = Number(d.observaciones_recortadas || 0);
+  return n
+    ? ' <b>Ojo:</b> a ' + fmtNum(n) + ' respuesta(s) se les recortó el final para caber en las 500 letras que admite Salud Total. '
+      + 'Pase el ratón por la observación para leerla entera y revise que no le falte la petición.'
+    : '';
 }
 
 // OT-045. «Analizar con IA» ahora sí llama a la IA. Cada glosa pasa por el
 // mismo motor que el resto del portal, así que puede tardar: 44 glosas son
 // varios minutos. Por eso la pantalla avisa cuántas van y no se queda muda.
+// 13-11-2026 (PN-37): antes de lanzarla se avisa lo que cuesta, y lo analizado
+// queda guardado un rato en el motor: «Descargar respuesta» baja eso mismo, sin
+// volver a pasar todo por la IA.
+var ST_ANALIZADO = null;   // {archivo, tamano, fecha}: lo último que se analizó con IA
+function stEsLoAnalizado(sube){
+  return !!(ST_ANALIZADO && sube && ST_ANALIZADO.archivo === sube.file.name
+    && ST_ANALIZADO.tamano === sube.file.size && ST_ANALIZADO.fecha === sube.fecha);
+}
 async function analizarSaludTotalConIA(){
-  var file=document.getElementById('st-file').files[0];
-  if(!file){toast('Falta el archivo','Seleccione el TXT de la notificación','error');return;}
-  var fd=new FormData();
-  fd.append('file',file);
-  var fechaIA=document.getElementById('st-fecha-recepcion').value;
-  if(fechaIA) fd.append('fecha_recepcion',fechaIA);
+  var sube=stLoQueSeSube('ia');
+  if(!sube) return;
+  if(!confirm('¿Analizar con IA cada glosa de este archivo?\n\nTarda varios minutos y gasta cupo de la IA. '
+    + 'Lo que la IA no logre responder sale con la respuesta de plantilla.\n\nLo analizado queda guardado 30 minutos: «Descargar respuesta» baja eso mismo, sin volver a analizar.')) return;
 
   var cuerpo=document.getElementById('st-body');
   if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">'+
-    '<div class="st-spinner"></div>Analizando cada glosa con el motor de IA. '+
+    '<div class="st-spinner"></div>Analizando cada glosa con la IA. '+
     'Puede tardar varios minutos: no cierre esta pantalla.</td></tr>';
+  stAviso('');
   showLoading('Analizando con IA…');
   try{
-    var r=await fetch('/api/salud-total/analizar-ia',{method:'POST',headers:authH(),body:fd});
+    var r=await fetch('/api/salud-total/analizar-ia',{method:'POST',headers:authH(),body:sube.fd});
     if(r.status===401){logout();return;}
     var d=await r.json().catch(function(){return{};});
     if(!r.ok){
       hideLoading();
-      if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#b91c1c">'+
-        escHtml(d.detail||('El servidor respondió '+r.status))+'</td></tr>';
-      toast('No se pudo analizar', d.detail||'Error','error');
+      var porQue=stPorQueNo(r, d, 'No se pudo analizar');
+      if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#dc2626">'+escHtml(porQue)+'</td></tr>';
+      toast('No se pudo analizar', porQue, 'error');
       return;
     }
+    ST_ANALIZADO = { archivo: sube.file.name, tamano: sube.file.size, fecha: sube.fecha };
+    stPintarCifras(d);
     _pintarSaludTotal(d.glosas||[]);
     hideLoading();
-    if(d.por_plantilla>0){
-      toast('Análisis terminado',
-        d.analizadas_con_ia+' de '+d.total+' con IA. Las otras '+d.por_plantilla+
-        ' salieron con la respuesta por plantilla.','warning');
-    }else{
-      toast('Análisis terminado', d.analizadas_con_ia+' glosas analizadas con IA','success');
-    }
+    var nota = stNotaDeLasFilas(d.total || 0, (d.glosas||[]).length);
+    stAviso((d.por_plantilla>0
+        ? '<b>' + fmtNum(d.analizadas_con_ia) + ' de ' + fmtNum(d.total) + ' las respondió la IA.</b> Las otras ' + fmtNum(d.por_plantilla) + ' salieron con la respuesta de plantilla (van marcadas «PLANTILLA»). '
+        : '<b>La IA respondió las ' + fmtNum(d.analizadas_con_ia) + ' glosas.</b> ')
+      + 'Revise las respuestas y oprima «Descargar respuesta»: baja esto mismo. ' + nota, d.por_plantilla>0 ? 'ojo' : '');
+    toast('Análisis terminado', d.por_plantilla>0
+      ? d.analizadas_con_ia+' de '+d.total+' con IA; las otras '+d.por_plantilla+', con plantilla.'
+      : d.analizadas_con_ia+' glosas respondidas con IA.', d.por_plantilla>0 ? 'warning' : 'success');
   }catch(e){
     hideLoading();
-    if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#b91c1c">'+
-      'Sin conexión con el motor: '+escHtml(e.message)+'</td></tr>';
-    toast('Sin conexión','No se pudo analizar: '+e.message,'error');
+    if(cuerpo) cuerpo.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:#dc2626">'+
+      'No hay conexión con el motor: '+escHtml(e.message)+'</td></tr>';
+    toast('No se pudo analizar','No hay conexión con el motor: '+e.message,'error');
   }
 }
 
@@ -37219,14 +37306,14 @@ function _pintarSaludTotal(glosas){
   var tbody=document.getElementById('st-body');
   if(!tbody) return;
   if(!glosas.length){
-    tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">Sin glosas en el archivo.</td></tr>';
+    tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3)">El archivo no trae glosas.</td></tr>';
     return;
   }
   tbody.innerHTML=glosas.map(function(g){
     var marca = g.AnalizadaPorIA
-      ? '<span title="Respondida por el motor de IA" style="background:#ecfdf5;color:#047857;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">IA</span>'
+      ? '<span title="La respondió la IA" style="background:#ecfdf5;color:#047857;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">IA</span>'
       : (g.AnalizadaPorIA===false
-          ? '<span title="La IA no pudo con esta; salió por plantilla" style="background:#fffbeb;color:#b45309;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">PLANTILLA</span>'
+          ? '<span title="La IA no pudo con esta; salió con la respuesta de plantilla" style="background:#fffbeb;color:#b45309;font-size:.62rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:.3rem">PLANTILLA</span>'
           : '');
     return '<tr><td style="font-size:.75rem">'+marca+escHtml(g.NumeroRad||'')+'</td>'
       +'<td style="font-size:.75rem">'+escHtml(g.NUMREG||'')+'</td>'
@@ -37239,74 +37326,91 @@ function _pintarSaludTotal(glosas){
 
 async function previewSaludTotal(){
   var tipo=document.getElementById('st-tipo-respuesta').value;
-  var fileInput=document.getElementById('st-file');
-  var file=fileInput.files[0];
-  if(!file){toast('Seleccione un archivo TXT primero','error');return;}
   if(tipo==='ia'){ return analizarSaludTotalConIA(); }
-  var fd=new FormData();
-  fd.append('file',file);
-  fd.append('tipo_respuesta',tipo);
-  var fechaRecPrev=document.getElementById('st-fecha-recepcion').value;
-  if(fechaRecPrev) fd.append('fecha_recepcion',fechaRecPrev);
-  showLoading('Procesando...');
+  var sube=stLoQueSeSube(tipo);
+  if(!sube) return;
+  sube.fd.append('tipo_respuesta',tipo);
+  showLoading('Armando la vista previa…');
+  stAviso('');
   try{
-    var r=await fetch('/api/salud-total/preview',{method:'POST',headers:authH(),body:fd});
+    var r=await fetch('/api/salud-total/preview',{method:'POST',headers:authH(),body:sube.fd});
     if(r.status===401){logout();return;}
-    var d=await r.json();
-    if(!r.ok){hideLoading();toast(d.detail||'Error','error');return;}
-    document.getElementById('st-total').textContent=d.total_registros;
-    document.getElementById('st-glosado').textContent=fmtCOP(d.total_glosado);
-    document.getElementById('st-aceptado').textContent=fmtCOP(d.total_aceptado);
-    document.getElementById('st-rechazado').textContent=fmtCOP(d.total_rechazado);
+    var d=await r.json().catch(function(){return{};});
+    if(!r.ok){
+      hideLoading();
+      var porQue=stPorQueNo(r, d, 'No se pudo armar la vista previa');
+      stAviso(escHtml(porQue), 'mal');
+      toast('No se pudo armar la vista previa', porQue, 'error');
+      return;
+    }
+    stPintarCifras(d);
     _pintarSaludTotal(d.glosas||[]);
     hideLoading();
-    if(d.sin_fecha_recepcion){
-      // Sin fecha de recepción no se puede sustentar que la glosa llegó
-      // tarde, así que la respuesta salió argumentada de fondo.
-      toast('Sin fecha de recepción','No se alegó extemporaneidad: ingrese la fecha en que la EPS recibió la factura para contar el plazo.','error');
+    var nota = stNotaDeLasFilas(d.total_registros || 0, (d.glosas||[]).length);
+    var plazo = tipo==='extemporanea' ? stSobreElPlazo(d) : null;
+    var recorte = stNotaDelRecorte(d);
+    if(plazo){
+      // Sin fecha de recepción (o con una posterior a la glosa) no se puede
+      // sustentar que la glosa llegó tarde: la respuesta salió de fondo.
+      stAviso(plazo[1] + (nota ? ' ' + nota : '') + recorte, plazo[0]);
+      toast(d.fecha_recepcion_posterior ? 'La fecha no sirve para contar el plazo' : 'Sin fecha de recepción', 'No se alegó extemporaneidad: se respondió de fondo. El detalle quedó debajo de los botones.', 'warning');
     }else{
-      toast('Vista previa cargada','success');
+      stAviso('<b>Vista previa lista.</b> Revise las respuestas y oprima «Descargar respuesta».' + (nota ? ' ' + nota : '') + recorte, recorte ? 'ojo' : '');
+      toast('Vista previa lista', fmtNum(d.total_registros||0) + ' renglones. Revíselos antes de descargar.', 'success');
     }
-  }catch(e){hideLoading();toast('Error: '+e.message,'error');}
+  }catch(e){
+    hideLoading();
+    stAviso('No hay conexión con el motor: ' + escHtml(e.message), 'mal');
+    toast('No se pudo armar la vista previa','No hay conexión con el motor: '+e.message,'error');
+  }
 }
 
 async function procesarSaludTotal(){
   var tipo=document.getElementById('st-tipo-respuesta').value;
-  var fileInput=document.getElementById('st-file');
-  var file=fileInput.files[0];
-  var fd=new FormData();
-  fd.append('tipo_respuesta',tipo);
-  if(tipo==='ia'){
-    if(!file){toast('Seleccione un archivo TXT','error');return;}
-    var fechaRec=document.getElementById('st-fecha-recepcion').value;
-    if(!fechaRec){toast('Ingrese fecha de recepción de factura','error');return;}
-    fd.append('file',file);
-    fd.append('fecha_recepcion',fechaRec);
-  }else{
-    if(!file){toast('Seleccione un archivo','error');return;}
-    fd.append('file',file);
-    // Para extemporánea la fecha es la que sustenta el plazo. Si no está,
-    // el motor responde de fondo en vez de alegar un plazo sin evidencia.
-    var fechaRec2=document.getElementById('st-fecha-recepcion').value;
-    if(fechaRec2) fd.append('fecha_recepcion',fechaRec2);
+  var sube=stLoQueSeSube(tipo);
+  if(!sube) return;
+  sube.fd.append('tipo_respuesta',tipo);
+  if(tipo==='ia' && !stEsLoAnalizado(sube)){
+    // No se ha visto la vista previa de este archivo con esta fecha: descargar
+    // lo pasa todo por la IA. Se avisa lo que cuesta antes de lanzarlo.
+    if(!confirm('Todavía no ha visto la vista previa de este archivo.\n\nSi descarga ahora, el motor analiza con IA cada glosa: tarda varios minutos y gasta cupo de la IA. '
+      + 'Es mejor oprimir primero «Vista previa», revisar y después descargar.\n\n¿Descargar de todas formas?')) return;
   }
-  showLoading(tipo==='ia'?'Analizando con IA...':'Generando respuesta...');
+  showLoading(tipo==='ia'?'Armando el archivo con lo que escribió la IA…':'Armando el archivo de respuesta…');
   try{
-    var r=await fetch('/api/salud-total/procesar',{method:'POST',headers:authH(),body:fd});
+    var r=await fetch('/api/salud-total/procesar',{method:'POST',headers:authH(),body:sube.fd});
     if(r.status===401){logout();return;}
-    if(!r.ok){var d=await r.json();hideLoading();toast(d.detail||'Error','error');return;}
+    if(!r.ok){
+      var d=await r.json().catch(function(){return{};});
+      hideLoading();
+      var porQue=stPorQueNo(r, d, 'No se pudo armar el archivo');
+      stAviso(escHtml(porQue), 'mal');
+      toast('No se descargó', porQue, 'error');
+      return;
+    }
     var blob=await r.blob();
+    var nombre=((r.headers.get('Content-Disposition')||'').split('filename=')[1]||'RTAGLOSA.txt').replace(/"/g,'');
+    var filas=Number(r.headers.get('X-Filas')||0);
+    var deLaVista=r.headers.get('X-Analisis-De-La-Vista-Previa')==='si';
     var url=URL.createObjectURL(blob);
     var a=document.createElement('a');
     a.href=url;
-    a.download=r.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g,'')||'RTAGLOSA.txt';
+    a.download=nombre;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     hideLoading();
-    toast('Archivo descargado','success');
-  }catch(e){hideLoading();toast('Error: '+e.message,'error');}
+    if(tipo==='ia') ST_ANALIZADO = { archivo: sube.file.name, tamano: sube.file.size, fecha: sube.fecha };
+    stAviso('<b>Se descargó ' + escHtml(nombre) + '</b>' + (filas ? ', con ' + fmtNum(filas) + ' renglones' : '') + '. '
+      + (deLaVista ? 'Lleva el mismo análisis que se vio en la vista previa. ' : '')
+      + 'Es el archivo que se carga en el portal de Salud Total.');
+    toast('Archivo descargado', nombre + (filas ? ' · ' + fmtNum(filas) + ' renglones' : ''), 'success');
+  }catch(e){
+    hideLoading();
+    stAviso('No hay conexión con el motor: ' + escHtml(e.message), 'mal');
+    toast('No se descargó','No hay conexión con el motor: '+e.message,'error');
+  }
 }
 
 // ─── ADMIN: RESET DE DATOS ─────────────────────────────────────────────────
@@ -39249,15 +39353,19 @@ function preAudPintarResumen(r){
 function preAudFila(e){
   var alertas = Number(e.total_alertas || 0);
   var sinIA = String(e.cruce_clinico_estado || '').indexOf('OMITIDO') === 0;
-  return '<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="preAudVerDetalle(' + Number(e.id) + ')" title="Ver los reparos de esta evaluación">' +
-    '<td style="padding:.5rem .6rem;font-weight:600">' + escHtml(e.factura || '—') + '</td>' +
+  // 13-11-2026 (PN-37): lo que una persona revisó a mano se marca. Las cifras de
+  // arriba no lo cuentan, y en la tabla salía mezclado sin decirlo.
+  var aMano = e.a_mano ? ' <span title="La revisó una persona en Validadores: no cuenta en las cifras de arriba" style="font-weight:600;font-size:.68rem;color:var(--text3);border:1px solid var(--border);border-radius:999px;padding:0 .4rem;white-space:nowrap">a mano</span>' : '';
+  return '<tr style="border-top:1px solid var(--border);cursor:pointer" tabindex="0" onclick="preAudVerDetalle(' + Number(e.id) + ')" onkeydown="if(event.key===\'Enter\')preAudVerDetalle(' + Number(e.id) + ')" title="Ver los reparos de esta evaluación">' +
+    '<td style="padding:.5rem .6rem;font-weight:600">' + escHtml(e.factura || '—') + aMano + '</td>' +
     '<td style="padding:.5rem .6rem;color:var(--text3);font-size:.76rem;white-space:nowrap">' + escHtml(fmtFecha(e.creado_en)) + '</td>' +
     '<td style="padding:.5rem .6rem">' + preAudPill(e.estado) + '</td>' +
     '<td style="padding:.5rem .6rem;text-align:center">' + (alertas ? alertas : '—') + '</td>' +
     '<td class="num" style="padding:.5rem .6rem;text-align:right">' + fmtCOP(e.valor_en_riesgo || 0) + '</td>' +
     '<td class="num" style="padding:.5rem .6rem;text-align:right;color:var(--text3)">' + fmtCOP(e.valor_factura || 0) + '</td>' +
     '<td style="padding:.5rem .6rem;font-size:.72rem;color:var(--text3);white-space:nowrap">' +
-      (sinIA ? 'sin cruce clínico' : escHtml(e.modelo_utilizado || '—')) + '</td>' +
+      // El nombre del modelo solo le llega a administración (regla del 06-10).
+      (sinIA ? 'sin cruce clínico' : escHtml(e.modelo_utilizado || (e.con_ia ? 'con IA' : '—'))) + '</td>' +
   '</tr>';
 }
 
@@ -39265,16 +39373,23 @@ function preAudPintarTabla(lista){
   var host = document.getElementById('preaud-tabla');
   if(!host) return;
   if(!lista.length){
+    // Con un filtro puesto decía «Todavía no hay evaluaciones», y no era cierto.
     host.innerHTML = '<div class="chart-card" style="padding:1.6rem;text-align:center;color:var(--text3)">' +
-      'Todavía no hay evaluaciones. Cuando el sistema del hospital empiece a consultar antes de timbrar, cada factura aparece acá.</div>';
+      (preAudConFiltros()
+        ? 'No hay evaluaciones con esos filtros. Quite el filtro o busque con otra parte del número.'
+        : 'Todavía no hay evaluaciones. Cuando el sistema del hospital empiece a consultar antes de facturar, cada factura aparece aquí.') + '</div>';
     return;
   }
-  host.innerHTML = '<div class="chart-card" style="padding:.4rem;overflow-x:auto">' +
+  // La lista trae las más recientes: si llegó al tope, se dice.
+  var tope = lista.length >= PREAUD_TOPE
+    ? '<div style="font-size:.76rem;color:var(--text3);padding:.3rem .6rem">Aquí van las ' + fmtNum(PREAUD_TOPE) + ' más recientes. Para ver otras, busque la factura o filtre por resultado.</div>'
+    : '';
+  host.innerHTML = tope + '<div class="chart-card" style="padding:.4rem;overflow-x:auto">' +
     '<table style="width:100%;border-collapse:collapse;font-size:.82rem">' +
     '<thead><tr style="text-align:left;color:var(--text3);font-size:.74rem">' +
       '<th style="padding:.5rem .6rem">Factura</th>' +
       '<th style="padding:.5rem .6rem">Fecha</th>' +
-      '<th style="padding:.5rem .6rem">Dictamen</th>' +
+      '<th style="padding:.5rem .6rem">Resultado</th>' +
       '<th style="padding:.5rem .6rem;text-align:center">Reparos</th>' +
       '<th style="padding:.5rem .6rem;text-align:right">En riesgo</th>' +
       '<th style="padding:.5rem .6rem;text-align:right">Valor factura</th>' +
@@ -39282,10 +39397,20 @@ function preAudPintarTabla(lista){
     '</tr></thead><tbody>' + lista.map(preAudFila).join('') + '</tbody></table></div>';
 }
 
-function preAudPedir(url){
+// Cuántas filas se piden de una vez.
+var PREAUD_TOPE = 300;
+function preAudConFiltros(){
+  return !!(((document.getElementById('preaud-estado') || {}).value || '')
+    || ((document.getElementById('preaud-factura') || {}).value || '').trim());
+}
+function preAudPedir(url, queNo){
   return fetch(url, {headers: authH()}).then(function(r){
-    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
+    // El motivo, en claro (decía «el servidor respondió con error 403 sin explicación»).
+    if(!r.ok) return _expPorQueNo(r, queNo || 'No se pudo leer').then(function(m){ throw new Error(m); });
     return r.json();
+  }, function(){
+    // Sin red el navegador dice «Failed to fetch»: se dice en claro.
+    throw new Error((queNo || 'No se pudo leer') + ': no hay conexión con el motor.');
   });
 }
 
@@ -39294,28 +39419,28 @@ function preAudCargar(){
   if(host) host.innerHTML = '<div class="chart-card" style="padding:1.6rem;text-align:center;color:var(--text3)">Cargando…</div>';
   var estado = (document.getElementById('preaud-estado') || {}).value || '';
   var factura = ((document.getElementById('preaud-factura') || {}).value || '').trim();
-  var qs = '?limite=300';
+  var qs = '?limite=' + PREAUD_TOPE;
   if(estado) qs += '&estado=' + encodeURIComponent(estado);
   if(factura) qs += '&factura=' + encodeURIComponent(factura);
 
-  preAudPedir('/pre-auditoria/resumen')
+  preAudPedir('/pre-auditoria/resumen', 'No se pudieron traer las cifras')
     .then(function(r){ PREAUD.resumen = r; preAudPintarResumen(r); })
     .catch(function(e){
       var t = document.getElementById('preaud-tarjetas');
-      if(t) t.innerHTML = '<div class="chart-card" style="padding:1rem;color:var(--text3)">No se pudieron traer las cifras (' + escHtml(e.message || 'error') + ').</div>';
+      if(t) t.innerHTML = '<div class="chart-card" style="padding:1rem;color:var(--text3)">' + escHtml(e.message || 'No se pudieron traer las cifras.') + '</div>';
     });
 
-  preAudPedir('/pre-auditoria/eventos' + qs)
+  preAudPedir('/pre-auditoria/eventos' + qs, 'No se pudo leer el tablero de pre-auditoría')
     .then(function(lista){ PREAUD.eventos = lista || []; preAudPintarTabla(PREAUD.eventos); })
     .catch(function(e){
       if(host) host.innerHTML = '<div class="chart-card" style="padding:1.4rem;color:var(--text3)">' +
-        'No se pudo leer el tablero de pre-auditoría (' + escHtml(e.message || 'error') + '). ' +
+        escHtml(e.message || 'No se pudo leer el tablero de pre-auditoría.') + ' ' +
         '<button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.78rem;margin-left:.4rem">Reintentar</button></div>';
     });
 }
 
 function preAudVerDetalle(id){
-  preAudPedir('/pre-auditoria/eventos/' + id)
+  preAudPedir('/pre-auditoria/eventos/' + id, 'No se pudo abrir la evaluación')
     .then(function(e){
       var alertas = e.alertas || [];
       var cuerpo = alertas.length
@@ -39326,14 +39451,14 @@ function preAudVerDetalle(id){
                 ' <span style="font-weight:500;color:var(--text3);font-size:.75rem">' + escHtml(a.codigo_glosa || '') + '</span></div>' +
               '<div style="font-size:.78rem;color:var(--text2);margin-top:.2rem">' + escHtml(a.detalle || '') + '</div>' +
               '<div style="font-size:.72rem;color:var(--text3);margin-top:.25rem">' +
-                escHtml(a.origen === 'IA' ? 'Lo levantó la IA — lo decide el médico auditor' : 'Regla determinista') +
+                escHtml(a.origen === 'IA' ? 'Lo levantó la IA — lo decide el médico auditor' : 'Regla fija del motor') +
                 ' · en riesgo ' + fmtCOP(a.valor_en_riesgo || 0) + '</div>' +
             '</div>';
           }).join('')
         : '<div style="color:var(--text3);font-size:.82rem">Sin reparos: esta factura pasó limpia.</div>';
       preAudModal('Factura ' + escHtml(e.factura || '') + ' · ' + preAudPill(e.estado), cuerpo);
     })
-    .catch(function(e){ toast('No se pudo abrir', e.message || 'Error', 'error'); });
+    .catch(function(e){ toast('No se pudo abrir', e.message || 'No hay conexión con el motor.', 'error'); });
 }
 
 function preAudModal(titulo, cuerpo){
@@ -39341,6 +39466,11 @@ function preAudModal(titulo, cuerpo){
   if(viejo) viejo.remove();
   var d = document.createElement('div');
   d.id = 'preaud-modal';
+  d.setAttribute('role', 'dialog');
+  d.setAttribute('aria-modal', 'true');
+  // Con Esc también se cierra (solo cerraba con el botón o tocando afuera).
+  var conEsc = function(ev){ if(ev.key === 'Escape'){ d.remove(); document.removeEventListener('keydown', conEsc); } };
+  document.addEventListener('keydown', conEsc);
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center';
   d.innerHTML = '<div style="background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:1.3rem;max-width:680px;width:92%;max-height:82vh;overflow:auto">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.9rem">' +
