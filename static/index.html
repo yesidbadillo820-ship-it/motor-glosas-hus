@@ -29021,9 +29021,15 @@ function gaCeldaAceptado(g, d){
   var deMas = (glosado > 0 && valor > glosado + 0.01);
   var borde = deMas ? '#991b1b' : (valor>0 ? 'var(--border)' : '#f59e0b');
   return '<div style="display:flex;flex-direction:column;gap:.2rem">'+
-    '<input id="ga-val-'+g.id+'" type="number" min="0" step="1" value="'+valor+'"'+
+    // De texto, no numérica: el campo numérico del navegador lee «138.829» como
+    // 138,829 y no deja pasar «1.200.000» (13-11-2026, ADRES 31112).
+    // El techo (max) queda como dato: lo hacen cumplir gaValorAceptado y el
+    // servidor.
+    '<input id="ga-val-'+g.id+'" type="text" inputmode="decimal" value="'+
+      escHtml(paPesosParaElCampo(valor))+'"'+
       (glosado > 0 ? ' max="'+glosado+'"' : '')+
-      ' onchange="gaValorAceptado('+g.id+',this.value)" title="Valor aceptado"'+
+      ' onchange="gaValorAceptado('+g.id+',this.value)"'+
+      ' title="Valor aceptado, en pesos: 138829 o 138.829"'+
       ' style="width:100%;text-align:right;font-size:.74rem;padding:.25rem;border-radius:6px;'+
       'border:1px solid '+borde+';background:var(--bg-card);color:var(--text)">'+
     '<input id="ga-cant-'+g.id+'" value="'+escHtml(cant)+'" placeholder="cant."'+
@@ -29054,17 +29060,30 @@ async function gaMotivoDelError(r){
 }
 
 async function gaValorAceptado(id, valor){
-  var n = parseFloat(valor);
-  if(isNaN(n) || n < 0) n = 0;
+  // 13-11-2026 (ADRES 31112, HUS466438): la casilla era numérica y se leía con
+  // parseFloat. El gestor escribió «138.829», con el punto de miles de
+  // Colombia, y se guardaron $138,83: la carta salió «POR VALOR $139». Y
+  // «1.200.000» el navegador ni lo dejaba pasar, y se guardaba en cero. Ahora
+  // se lee como en «Analizar glosa» (paLeerPesos). Vacía es cero; lo que no se
+  // deja leer sin dudas no se guarda, porque es plata.
+  var g = gaGlosaDe(id);
+  var campo = document.getElementById('ga-val-'+id);
+  var escrito = String(valor === null || valor === undefined ? '' : valor).trim();
+  var n = escrito === '' ? 0 : paLeerPesos(escrito);
+  if(n === null){
+    toast('No se entiende esa cifra',
+          '«'+escrito+'» no se deja leer sin dudas. Escriba los pesos con o sin '+
+          'puntos de miles: 138829 o 138.829.', 'error');
+    if(campo) campo.value = paPesosParaElCampo(g ? g.valor_aceptado : 0);
+    return;
+  }
   // 15-09-2026: se avisa ANTES de mandarlo. El servidor también lo rechaza,
   // pero el gestor merece verlo en el momento en que lo escribe.
-  var g = gaGlosaDe(id);
   var glosado = g ? Number(g.valor_glosado || 0) : 0;
   if(glosado > 0 && n > glosado + 0.01){
     toast('No se puede aceptar esa plata',
           'El ADRES solo le glosó '+fmtCOP(glosado)+' en este renglón.', 'error');
-    var campo = document.getElementById('ga-val-'+id);
-    if(campo) campo.value = (g.valor_aceptado || 0);
+    if(campo) campo.value = paPesosParaElCampo(g.valor_aceptado);
     return;
   }
   try{

@@ -420,6 +420,21 @@ class TestValorAceptado:
         )
         assert una["valor_aceptado"] == pytest.approx(30000)
 
+    def test_el_punto_de_miles_no_se_guarda_como_centavos(self, client, paquete):
+        """13-11-2026, ADRES 31112, HUS466438: «138.829» se guardó como $138,83."""
+        g = client.get("/glosas-adres/factura/HUS0000352890").json()["glosas"][0]
+        r = client.post(
+            f"/glosas-adres/glosa/{g['id']}",
+            json={"decision": "SE ACEPTA", "valor_aceptado": 37.6},
+        )
+        assert r.status_code == 200, r.text  # con centavos sí se puede
+        r = client.post(f"/glosas-adres/glosa/{g['id']}", json={"valor_aceptado": 37.601})
+        assert r.status_code == 400
+        assert "milésimas" in r.json()["detail"]
+        assert "37601" in r.json()["detail"]
+        g = client.get("/glosas-adres/factura/HUS0000352890").json()["glosas"][0]
+        assert g["valor_aceptado"] == pytest.approx(37.6)  # lo rechazado no se escribió
+
     def test_se_puede_volver_a_cero_al_cambiar_de_decision(self, client, paquete):
         g = client.get("/glosas-adres/factura/HUS0000352890").json()["glosas"][0]
         client.post(

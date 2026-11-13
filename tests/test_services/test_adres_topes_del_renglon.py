@@ -152,3 +152,32 @@ class TestCuantosItemsHayEnDiscusion:
     def test_cero_cuando_no_hay_nada_cargado(self):
         assert cantidad_en_discusion(None, None) == 0
         assert cantidad_en_discusion(0, 0) == 0
+
+
+class TestLaPlataNoTieneMilesimas:
+    """13-11-2026, paquete ADRES 31112, HUS466438.
+
+    El gestor escribió «138.829» en el valor aceptado —el punto de miles de
+    Colombia— y se guardaron $138,83: la carta salió «POR VALOR $139».
+    """
+
+    def test_el_punto_de_miles_se_rechaza_y_dice_que_escribir(self):
+        with pytest.raises(ValueError) as e:
+            revisar_topes_del_renglon(valor_glosado=768300, valor_aceptado=138.829)
+        texto = str(e.value)
+        assert "milésimas" in texto
+        assert "escriba 138829" in texto
+
+    def test_los_centavos_si_se_pueden(self):
+        revisar_topes_del_renglon(valor_glosado=768300, valor_aceptado=512.4)
+        revisar_topes_del_renglon(valor_glosado=768300, valor_aceptado=1698.83)
+
+    def test_aceptar_todo_lo_glosado_pasa_aunque_traiga_milesimas(self):
+        """Es lo que manda la página al marcar SE ACEPTA: el glosado tal cual."""
+        revisar_topes_del_renglon(valor_glosado=100.605, valor_aceptado=100.605)
+
+    def test_con_cuatro_decimales_no_se_inventa_la_cifra(self):
+        with pytest.raises(ValueError) as e:
+            revisar_topes_del_renglon(valor_glosado=768300, valor_aceptado=12.3456)
+        assert "milésimas" in str(e.value)
+        assert "escriba" not in str(e.value)
