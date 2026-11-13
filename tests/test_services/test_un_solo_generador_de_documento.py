@@ -241,7 +241,10 @@ class TestElBotonUsaElGeneradorDelServidor:
 
     def test_el_boton_llama_al_servidor(self, pagina):
         cuerpo = self._cuerpo(pagina)
-        assert "descargarPdfRespuesta(lastResult.glosa_id)" in cuerpo
+        # 13-11-2026: la llamada lleva además `{noListo: …}`, para el aviso de un
+        # escrito NO LISTO. Lo que se vigila sigue igual: el PDF de esta glosa se le
+        # pide al servidor.
+        assert re.search(r"descargarPdfRespuesta\(lastResult\.glosa_id\s*[,)]", cuerpo)
 
     def test_y_lo_hace_antes_de_abrir_ninguna_ventana(self, pagina):
         cuerpo = self._cuerpo(pagina)

@@ -61,7 +61,9 @@ mismas piezas del motor. Esta prueba miró qué hace la pantalla con el escrito.
   navegador; cada una fue en un navegador nuevo, y en el mismo navegador sale una vez.
 - Los 16 casos no traen fecha de recepción. La pantalla dice «Términos: fechas no
   ingresadas» y deja analizar (P-207).
-- «📜 Versiones» no mostró nada en la prueba. No se averiguó por qué.
+- «📜 Versiones» abre el historial del escrito en otra ventana del navegador. La prueba
+  no miró esa ventana. Si no hay ninguna versión, el aviso dice «Primero analiza una
+  glosa», de «tú».
 
 **Cómo se comprobó.**
 - **25 pruebas nuevas.** 18 del limpiador y de las cuatro salidas (PDF, Excel, Formato
@@ -73,7 +75,10 @@ mismas piezas del motor. Esta prueba miró qué hace la pantalla con el escrito.
   el motor. Si mañana aparece uno nuevo, sale del papel sin acordarse de nada.
 - **En vivo**, con la IA de mentira: L011 (lo copiado y el PDF ya sin los recuadros) y
   L001 (la pregunta antes del PDF y el aviso al copiar).
-- **La batería completa:** el resultado va abajo, en el CHANGELOG.
+- **La batería completa:** la primera corrida salió en ROJO, con 1 falla de 28.898. Una
+  prueba vieja exigía el texto exacto de la llamada al PDF del servidor, y la llamada
+  ahora lleva un segundo dato. Se ajustó la prueba: sigue exigiendo que el PDF de esa
+  glosa se le pida al servidor. El resultado de la segunda corrida va en el CHANGELOG.
 
 **Para ver en el PC (solo lee).** PowerShell, sesión normal, sin ser administrador. Dice
 cuántas glosas guardadas traen alguno de los cuatro recuadros, por mes, y cuántas tienen
@@ -116,9 +121,9 @@ c.close()
 
 #### LO QUE SIGUE
 
-- Seguir con «Analizar glosa»: «📜 Versiones», los accesos de abajo (Mis glosas,
-  Borradores del piloto automático, En espera de EPS, Importar Excel masivo) y el aviso
-  del logro, que celebra un escrito NO LISTO.
+- Seguir con «Analizar glosa»: los accesos de abajo (Mis glosas, Borradores del piloto
+  automático, En espera de EPS, Importar Excel masivo), la ventana de «📜 Versiones» y
+  el aviso del logro, que celebra un escrito NO LISTO.
 
 #### CHANGELOG
 
@@ -133,3 +138,5 @@ c.close()
   `tests/test_services/test_lo_decide_el_auditor_no_sale_del_hospital.py` (18) y
   `tests/test_frontend/test_analizar_el_pdf_de_un_escrito_no_listo.py` (7).
 - Registro: PN-38 y P-210.
+- Ajustada: `tests/test_services/test_un_solo_generador_de_documento.py`
+  (`test_el_boton_llama_al_servidor` acepta el segundo dato de la llamada).
