@@ -104,7 +104,7 @@ def q(sql, *a):
         return c.execute(sql, a).fetchall()
     except Exception as e:
         return "NO SE PUDO: %s" % e
-print("===== A. RECUADROS «LO DECIDE EL AUDITOR» EN LAS GLOSAS GUARDADAS =====")
+print("===== A. RECUADROS LO DECIDE EL AUDITOR EN LAS GLOSAS GUARDADAS =====")
 FAMILIA = {"A1. diferencia de cantidades": "DIFERENCIA DE CANTIDADES SE", "A2. supera la tarifa de referencia": "SUPERA LA TARIFA DE REFERENCIA", "A3. la tarifa depende de la fecha del servicio": "DEPENDE DE LA FECHA DEL SERVICIO", "A4. ARL, no se relaciona con": "NO SE RELACIONA CON"}
 ALGUNO = " or ".join("dictamen like '%" + t + "%'" for t in FAMILIA.values())
 for nombre, t in FAMILIA.items():
