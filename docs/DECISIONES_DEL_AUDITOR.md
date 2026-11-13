@@ -7774,11 +7774,15 @@ Claude; nada está aprobado.
      código con que se facturó (el homólogo SOAT o el propio del HUS), cuando
      la glosa o la factura lo traigan. Para el primero hace falta la regla de
      Yesid o de coordinación. Va con P-120 (cuál manda en el liquidador).
+     *Para decidir:* en 341 de esos 359 la tarifa institucional es menor que
+     la SOAT con el descuento, en 3 es mayor y en 15 hay de los dos. Solo 10
+     de esas tarifas institucionales están en «RESOLUCIONES CONSOLIDADAS
+     HUS» (9 con la resolución más nueva del CUPS).
   2. **«RESOLUCIONES CONSOLIDADAS HUS» trae ocho hojas, de 2018 a 2025, y el
      lector solo reconoce cuatro.** Las de 2022 a 2025 llaman la columna del
      valor «VALOR RESOLUCIÓN», no «TARIFA 2025»: se pierden 1.249 renglones,
-     795 de ellos de 2025. Además, un mismo CUPS sale en resoluciones de
-     años distintos. ¿Rige siempre la más nueva?
+     795 de ellos de 2025. Además, 102 CUPS salen en resoluciones de años
+     distintos con precios distintos. ¿Rige siempre la más nueva?
   *Mientras tanto:* nada cambia. Esos CUPS siguen sin cargarse y el dictamen
   no pone un precio que el archivo no deja claro. *(13-11-2026 · «empieza
   con todo» · decide Yesid)*

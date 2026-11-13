@@ -68,29 +68,77 @@ sin errores de formato, pero:
   2022 a 2025 llaman la columna del valor «VALOR RESOLUCIÓN», y se pierden 1.249
   renglones, 795 de ellos de 2025.
 
+Para decidir, con los mismos archivos:
+- en 341 de los 359 CUPS con un precio en cada hoja, el institucional es menor que
+  el SOAT; en 3 es mayor, y en 15 hay de los dos;
+- solo 10 de esos precios institucionales están en «RESOLUCIONES CONSOLIDADAS
+  HUS», 9 de ellos con la resolución más nueva del CUPS;
+- 102 CUPS salen en resoluciones de años distintos con precios distintos.
+
 Cuál precio rige es plata del hospital: va como P-211, con lo que propone
 Claude. No se cambió código.
 
-**Comando para el PC (MUTUAL).** PowerShell, sesión normal, sin administrador.
-Solo lee la base y el disco D:.
+**Comando para el PC: todo lo que solo lee, en uno.** PowerShell, sesión normal,
+sin administrador. Junta los cuatro comandos de solo lectura del 13-11:
+- A: los recuadros «LO DECIDE EL AUDITOR» (nota de las 11:56);
+- B: el servicio mal leído. Solo sirve con la versión del #1157 en el PC, y si no
+  la tiene lo dice;
+- C: MUTUAL SER, el nuevo;
+- D: la pre-auditoría antes de facturar (nota de las 10:48).
+
+Cada parte se protege sola: si una falla, las demás siguen. Solo lee la base y el
+disco D:. Se probó aquí con una base armada.
 
 ```
 cd C:\motor-glosas\repo
 @'
-import glob, os, re, sqlite3
+import glob, inspect, os, re, sqlite3
+from collections import Counter
 from app.core.config import get_settings
 url = get_settings().database_url
 if not url.startswith("sqlite"):
     raise SystemExit("La base no es SQLite: este comando no sirve. Mande este renglon al chat.")
 c = sqlite3.connect("file:" + url.replace("sqlite:///", "", 1).replace("\\", "/") + "?mode=ro", uri=True)
-NUMS = ["554729", "555612", "569939", "572027", "572544", "572525", "562049", "513550"]
-CLAVES = re.compile(r"envi|error|confirm|nota de ajuste|bloque|habilit|cierre|vencid", re.I)
 def q(sql, *a):
     try:
         return c.execute(sql, a).fetchall()
     except Exception as e:
         return "NO SE PUDO: %s" % e
-print("1. ENVIOS QUE EL MOTOR TIENE ANOTADOS (factura | estado | enviada | foto en el motor | sin nota de ajuste | autorizada | explicacion):")
+print("===== A. RECUADROS «LO DECIDE EL AUDITOR» EN LAS GLOSAS GUARDADAS =====")
+FAMILIA = {"A1. diferencia de cantidades": "DIFERENCIA DE CANTIDADES SE", "A2. supera la tarifa de referencia": "SUPERA LA TARIFA DE REFERENCIA", "A3. la tarifa depende de la fecha del servicio": "DEPENDE DE LA FECHA DEL SERVICIO", "A4. ARL, no se relaciona con": "NO SE RELACIONA CON"}
+ALGUNO = " or ".join("dictamen like '%" + t + "%'" for t in FAMILIA.values())
+for nombre, t in FAMILIA.items():
+    print(nombre + " (mes, glosas, con radicado):", q("select substr(creado_en,1,7), count(*), sum(radicado_en is not null) from historial where dictamen like '%LO DECIDE EL AUDITOR%' and dictamen like ? group by 1 order by 1", "%" + t + "%"))
+print("A5. glosas con alguno | con radicado | valor objetado:", q("select count(*), sum(radicado_en is not null), round(sum(valor_objetado)) from historial where dictamen like '%LO DECIDE EL AUDITOR%' and (" + ALGUNO + ")"))
+print("A6. de esas, por estado:", q("select estado, count(*) from historial where dictamen like '%LO DECIDE EL AUDITOR%' and (" + ALGUNO + ") group by 1 order by 2 desc"))
+print("===== B. SERVICIO LEIDO DEL RENGLON DE SU CUPS (version del #1157) =====")
+try:
+    from app.utils.parsers_glosa import _extraer_cups_servicio
+    if "_renglon_del_cups" not in inspect.getsource(_extraer_cups_servicio):
+        print("B0. el PC todavia NO tiene la version del #1157: esta parte no sirve aun")
+    else:
+        filas = q("select servicio_descripcion, texto_glosa_original from historial where coalesce(texto_glosa_original,'') <> ''")
+        cuenta, ejemplos = Counter(), []
+        for guardado, texto in (filas if isinstance(filas, list) else []):
+            _cups, nuevo = _extraer_cups_servicio(texto, "")
+            guardado = (guardado or "").strip()
+            if not nuevo or nuevo == guardado:
+                cuenta["igual o sin renglon"] += 1
+            elif not guardado:
+                cuenta["guardado vacio, el renglon dice el servicio"] += 1
+            else:
+                cuenta["guardado distinto al del renglon"] += 1
+                if len(ejemplos) < 3:
+                    ejemplos.append((guardado[:50], nuevo[:50]))
+        print("B1. glosas con texto revisadas:", len(filas) if isinstance(filas, list) else filas)
+        print("B2. como quedan:", dict(cuenta))
+        print("B3. ejemplos (guardado -> el renglon dice):", ejemplos)
+except Exception as e:
+    print("B. NO SE PUDO:", e)
+print("===== C. MUTUAL SER, FACTURA POR FACTURA =====")
+NUMS = ["554729", "555612", "569939", "572027", "572544", "572525", "562049", "513550"]
+CLAVES = re.compile(r"envi|error|confirm|nota de ajuste|bloque|habilit|cierre|vencid", re.I)
+print("C1. envios anotados en el motor (factura | estado | enviada | foto en el motor | sin nota de ajuste | autorizada | explicacion):")
 for n in NUMS:
     r = q("select factura, estado, enviada_en, evidencia_archivo, sin_nota_de_ajuste, autorizado_en, explicacion from envios_factura where factura like ?", "%" + n)
     if isinstance(r, str) or not r:
@@ -98,7 +146,7 @@ for n in NUMS:
         continue
     for f, est, env, evi, sinnota, aut, exp in r:
         print("  ", f, "|", est, "|", (env or "-")[:16], "|", "si" if evi else "no", "|", "si" if sinnota else "no", "|", "si" if aut else "no", "|", re.sub(r"\s+", " ", exp or "")[:90])
-print("2. CORRIDAS DEL ROBOT DE MUTUAL (trabajo | estado | pedido | termino | facturas | error):")
+print("C2. corridas del robot de MUTUAL desde el 04-11 (trabajo | estado | pedido | termino | facturas | error):")
 r = q("select id, estado, creado_en, terminado_en, parametros, error, registro from trabajos_bot where lower(bot_id) like '%mutual%' and creado_en >= '2026-11-04' order by id")
 if isinstance(r, str):
     print("  ", r)
@@ -109,15 +157,11 @@ else:
         for linea in (reg or "").splitlines():
             if any(x in linea for x in NUMS) and CLAVES.search(linea):
                 print("        dijo:", re.sub(r"\s+", " ", linea).strip()[:150])
-print("3. GLOSAS EN EL MOTOR (factura | glosas | estados | valor objetado):")
+print("C3. glosas en el motor (factura | glosas | estados | valor objetado):")
 for n in NUMS:
     r = q("select count(*), group_concat(distinct estado), coalesce(sum(valor_objetado),0) from historial where factura like ?", "%" + n)
-    if isinstance(r, str):
-        print("   HUS..." + n, "|", r)
-    else:
-        k, est, val = r[0]
-        print("   HUS..." + n, "|", k, "|", est or "-", "|", int(val or 0))
-print("4. FOTOS Y PDF DEL ROBOT EN EL DISCO (factura | archivos):")
+    print("   HUS..." + n, "|", r if isinstance(r, str) else "%s | %s | %s" % (r[0][0], r[0][1] or "-", int(r[0][2] or 0)))
+print("C4. fotos y PDF del robot en el disco (factura | archivos):")
 raices = glob.glob(r"D:\USUARIO CARTERA\Documents\MUTUAL SER*") + [r"D:\USUARIO CARTERA\Documents\EVIDENCIA_MUTUALSER", r"C:\motor-glosas\repo\EVIDENCIA_MUTUALSER", r"C:\motor-glosas\EVIDENCIA_MUTUALSER"]
 archivos = []
 for raiz in raices:
@@ -128,14 +172,21 @@ print("   carpetas revisadas:", len([x for x in raices if os.path.isdir(x)]), "|
 for n in NUMS:
     suyos = sorted(a for a in archivos if n in os.path.basename(a))
     vistos = ["%s (%s)" % (os.path.basename(a), os.path.basename(os.path.dirname(os.path.dirname(a))) or "-") for a in suyos[:6]]
-    print("   HUS..." + n, "|", "; ".join(vistos) if vistos else "ninguno", "| y %d mas" % (len(suyos) - 6) if len(suyos) > 6 else "")
+    print("   HUS..." + n, "|", "; ".join(vistos) if vistos else "ninguno", ("| y %d mas" % (len(suyos) - 6)) if len(suyos) > 6 else "")
+print("===== D. PRE-AUDITORIA ANTES DE FACTURAR =====")
+print("D1. evaluaciones en total | del sistema del hospital | a mano:", q("select count(*), sum(case when coalesce(actor,'') not like '%@%' then 1 else 0 end), sum(case when actor like '%@%' then 1 else 0 end) from pre_auditoria_eventos"))
+print("D2. por resultado (resultado, cuantas):", q("select estado, count(*) from pre_auditoria_eventos group by 1 order by 2 desc"))
+print("D3. la primera y la ultima fecha:", q("select min(creado_en), max(creado_en) from pre_auditoria_eventos"))
+print("D4. con cruce clinico de IA | sin el:", q("select sum(case when coalesce(modelo_utilizado,'') <> '' then 1 else 0 end), sum(case when coalesce(modelo_utilizado,'') = '' then 1 else 0 end) from pre_auditoria_eventos"))
+print("D5. veces que se abrio cada pantalla, por rol:", q("select pantalla, rol, sum(veces) from uso_pantallas where pantalla in ('pre-auditoria','salud-total','diagnostico') group by 1,2 order by 1,2"))
 c.close()
+print("===== FIN =====")
 '@ | .\venv\Scripts\python.exe -
 ```
 
 #### PENDIENTE
 
-- Que Yesid corra el comando de MUTUAL y pegue la salida.
+- Que Yesid corra el comando único (A a D) y pegue la salida.
 - P-211: los precios repetidos y las resoluciones de 2022 a 2025 (con P-120).
 - Siguen las de antes: P-210, P-208, P-209, PN-37 y PN-38; P-201, P-203, P-204 y
   P-207.
@@ -156,3 +207,5 @@ c.close()
 - Prueba nueva: `tests/test_services/test_recepcion_dice_la_fila_real.py` (8; 6
   fallan con el código de antes).
 - Registro: P-211.
+- La batería completa: VERDE, con 28.953 pruebas y las 297 del juego dorado, en 12
+  minutos y 54 segundos (la máquina tenía 4 núcleos).
