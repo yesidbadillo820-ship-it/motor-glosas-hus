@@ -2111,15 +2111,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       cantidades, ese párrafo pide lo que precisa la entidad, con sus cifras, y
       la oración dictada, sin razones. En los demás casos el encabezado queda
       igual;
-    - los frenos ven cinco formas más: «LA ALEGACIÓN DE QUE… NO CONSTITUYE
+    - los frenos ven siete formas más: «LA ALEGACIÓN DE QUE… NO CONSTITUYE
       PRUEBA CONCRETA» (L002), «NO SE PRESENTA DOCUMENTACIÓN QUE DEMUESTRE DICHA
       DIFERENCIA» (L089), «LA DIFERENCIA DE CANTIDADES NO HA SIDO COMPROBADA POR
       LA EPS» (L010), «…HECHO QUE NO HA SIDO COMPROBADO» (L009) y «SE RECHAZA LA
       IMPUGNACIÓN POR FALTA DE FUNDAMENTO» (L006; «…POR INEXISTENCIA DE
-      INCONFORMIDAD TÉCNICA», L088). De «SE RECHAZA LA IMPUGNACIÓN POR…» cuenta
-      solo lo que dice por qué se rechaza: «…POR AUSENCIA DE EPICRISIS» o «…POR
-      DIFERENCIA DE CANTIDADES» nombran lo que objetó la entidad, y así cierra
-      la IA casi todos sus escritos.
+      INCONFORMIDAD TÉCNICA», L088); y, del M215 de la tanda 3 de la masiva
+      (11-11), que había salido LISTO, «…POR INEXISTENCIA DE DOBLE FACTURACIÓN»
+      y «NO HA SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE…». De «SE
+      RECHAZA LA IMPUGNACIÓN POR…» cuenta solo lo que dice por qué se rechaza:
+      «…POR AUSENCIA DE EPICRISIS» o «…POR DIFERENCIA DE CANTIDADES» nombran lo
+      que objetó la entidad, y no cuentan.
 
     Detalle:
     `bitacora/2026-11-13_1050_quinta-corrida-de-la-bateria-al-limite-la-oracion-dictada-fu.md`.

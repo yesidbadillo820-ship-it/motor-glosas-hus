@@ -13061,7 +13061,18 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"|\b(?:INEXISTENCIA|AUSENCIA|FALTA|CARENCIA)\s+DE\s+(?:PRUEBA|SOPORTE|EVIDENCIA)S?\s+"
     r"(?:QUE\s+(?:DEMUESTRE|PRUEBE|ACREDITE)\s+|DE\s+)"
     rf"{_DUPLICIDAD_NOMBRADA}"
-    rf"|\bINEXISTENCIA\s+DE\s+{_DUPLICIDAD_NOMBRADA}",
+    rf"|\bINEXISTENCIA\s+DE\s+{_DUPLICIDAD_NOMBRADA}"
+    # 13-11-2026 (al medir los frenos de la quinta corrida contra los escritos
+    # guardados: M215 de la tanda 3, del 11-11, salió LISTO). Traía la fórmula y, al
+    # lado, «SE RECHAZA LA IMPUGNACIÓN POR INEXISTENCIA DE DOBLE FACTURACIÓN» y «NO HA
+    # SIDO DEMOSTRADO QUE SE HAYA COBRADO ANTERIORMENTE EN LA FACTURA HUS97…». Son
+    # «inexistencia de duplicidad» y «no ha probado la duplicidad» con otras palabras.
+    r"|\bINEXISTENCIA\s+DE\s+(?:(?:LA|UN|UNA)\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+)?"
+    r"(?:DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)"
+    r"|\bNO\s+(?:HA\s+SIDO|FUE|EST[AÁ]|SE\s+HA)\s+(?:DEMOSTRAD|PROBAD|ACREDITAD|COMPROBAD"
+    r"|SUSTENTAD|CORROBORAD)O\s+QUE\s+(?:SE\s+HAYA|HAYA\s+SIDO|SE\s+HUBIERA|HUBIERA\s+SIDO"
+    r"|FUERA|FUE)\s+(?:(?:ANTERIORMENTE|PREVIAMENTE|YA)\s+)?"
+    r"(?:(?:RE)?(?:COBRAD|FACTURAD)|PAGAD|RECONOCID)[OA]",
     re.IGNORECASE,
 )
 # Lo condicionado no niega: «SI NO HAY DUPLICIDAD, ANEXARÁ EL REGISTRO» es la
