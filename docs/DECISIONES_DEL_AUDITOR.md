@@ -3575,8 +3575,10 @@ la sección 7, «Página nueva».
   - 13-11-2026 (lo anotó Claude; es un dato, no una decisión): en el PC
     hay 3.084 glosas de 9.295 sin fecha de recepción ni de radicación,
     todas con «20 días» guardados. Sin fechas, esos días no corren: no
-    salen como vencidas ni como por vencer. Falta ver cuántas siguen
-    abiertas
+    salen como vencidas ni como por vencer. De esas, 3.082 siguen en
+    juego. No llegaron por el Excel de recepción: se contestaron con
+    «Analizar glosa», y siguen entrando (649 en noviembre). Lo que falta
+    decidir quedó en P-206
     (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
 
 Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
@@ -7384,6 +7386,28 @@ Claude; nada está aprobado.
   Si se junta con el Buzón (punto 1), los puntos 2 y 3 y casi todo el 6
   desaparecen sin tocarlos. *Mientras tanto:* como está. *(12-11-2026 ·
   prueba y error de «Sugerencias» · decide Yesid)*
+- **P-206 · Las glosas que se contestan en «Analizar» sin ninguna
+  fecha.** Salió del PC el 13-11-2026
+  (`bitacora/2026-11-13_0842_lo-que-mostro-el-pc-con-expediente-desplegado-y-la-herramien.md`).
+  Hay 3.082 glosas contestadas con «Analizar glosa» a las que no se les
+  puso la fecha de radicación ni la de recepción (en el formulario las
+  dos son opcionales): 1.394 de septiembre, 1.039 de octubre y 649 de
+  lo que va de noviembre. Valen $ 890.241.866. Todas tienen su escrito
+  y están «RESPONDIDA», sin constancia de radicación. Sin fecha no hay
+  desde cuándo contarles el plazo: no salen como vencidas ni como por
+  vencer. De las 6.179 que sí tienen fecha y siguen en juego
+  ($ 18.033.492.203), 4.628 salen vencidas. El «20 días» que muestran
+  no es un plazo: es el número con que «Analizar» guarda una glosa sin
+  fechas. **Se respeta PN-07:** no se inventa una regla para ellas.
+  Lo que falta decidir (*lo propuso Claude*):
+  1. **De aquí en adelante:** ¿«Analizar» debe pedir la fecha de
+     recepción antes de guardar, o al menos avisar que falta? Hoy deja
+     guardar sin ninguna.
+  2. **Las 3.082 que ya están:** ¿se dejan así, o se busca ponerles su
+     fecha de recepción de verdad (por ejemplo, del Excel de
+     recepción)? No se les inventa una.
+  *Mientras tanto:* como está. *(13-11-2026 · lo que mostró el PC ·
+  decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

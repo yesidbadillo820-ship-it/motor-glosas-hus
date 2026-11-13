@@ -108,11 +108,61 @@ finally:
 '@ | .\venv\Scripts\python.exe -
 ```
 
+**Después (8:50 a. m.): las glosas sin fecha, ya medidas.** Yesid corrió el comando
+de arriba y pegó la salida.
+
+| Qué | Lo que mostró el PC |
+|---|---|
+| Glosas sin ninguna fecha | 3.084 ($ 891.849.866) |
+| De esas, todavía en juego | 3.082 ($ 890.241.866) |
+| Días que tienen guardados | 20, las 3.082 |
+| Mes en que entraron al motor | septiembre 1.394, octubre 1.039, noviembre 649 |
+| Estado | «RESPONDIDA» las 3.082 |
+| Con el escrito hecho | las 3.082 |
+| Pasaron por la IA | las 3.082 |
+| Con consecutivo del DGH o técnico de recepción | ninguna |
+| Con otra fecha (vencimiento, objeción, documento, entrega) | ninguna |
+| Glosas con fecha y en juego, para comparar | 6.179 ($ 18.033.492.203) |
+| La cuenta de Inicio | 6.786 abiertas, 4.628 vencidas, 296 por vencer |
+
+Lo que dice ese cuadro:
+- **No son glosas olvidadas.** Las 3.082 están contestadas: todas tienen su escrito.
+- **Se contestaron con «Analizar glosa», no llegaron por el Excel de recepción.** Todas
+  pasaron por la IA, y ninguna trae lo que deja ese Excel (consecutivo del DGH, técnico
+  que recepcionó).
+- **No tienen fecha porque en «Analizar» las dos fechas son opcionales** y se dejaron
+  vacías. *Leído en el código:* «Analizar» guarda la fecha de recepción solo si viene
+  en el formulario.
+- **El «20» no es un plazo.** *Leído en el código:* cuando no hay fechas, «Analizar»
+  guarda 20 menos 0. Es el tope de los 20 días hábiles que tiene la entidad para
+  glosar, no lo que le queda al hospital para contestar.
+- **Siguen entrando:** 649 en lo que va de noviembre, después de la decisión del 29-10.
+- **El efecto:** el motor las tiene como «respondida, sin constancia de radicación», o
+  sea, todavía en juego. De las 6.179 que tienen fecha y siguen en juego, 4.628 salen
+  vencidas. Estas 3.082 no pueden salir, porque no hay desde cuándo contar. Si alguna
+  se contestó y nunca se radicó, ninguna pantalla lo va a avisar.
+- **Lo que no se sabe:** cuántas de las 3.082 ya se radicaron de verdad. El motor no
+  tiene esa constancia (es lo mismo de P-192).
+
+Se respeta PN-07: no se inventó ninguna regla ni se tocó nada. Lo que falta decidir
+quedó en P-206 del registro.
+
+**El paso 3 se negó, como debía.** Yesid lo corrió a las 8:50 a. m. y la herramienta
+contestó: «NO SE HIZO. Hay gente trabajando en el motor: alguien hizo algo hace 0 s».
+No tocó la base.
+- *Leído en el código:* el motor cuenta como trabajo lo que pide una persona (abrir
+  una pantalla, buscar, guardar). No cuenta lo que la página se pregunta sola: una
+  pestaña abierta y quieta no estorba. Hace falta minuto y medio seguido sin que nadie
+  toque nada.
+- A las 8:50 de un día de trabajo es difícil que pase. Al mediodía o al final de la
+  tarde es más fácil.
+
 #### PENDIENTE
 
-- **El paso 3 de la herramienta** (`--aplicar`), cuando Yesid lo decida, en un rato
-  quieto. Después, el paso 1 tiene que decir «YA ESTÁ».
-- **Correr el comando de arriba** y pegar la salida.
+- **El paso 3 de la herramienta** (`--aplicar`): volver a correrlo en un rato quieto
+  (el almuerzo, el final de la tarde). Después, el paso 1 tiene que decir «YA ESTÁ».
+- **P-206:** si «Analizar» debe pedir la fecha de recepción, y qué se hace con las
+  3.082 que ya están sin fecha.
 - **Abrir un expediente en la pantalla** y decir si el primero tarda.
 - Lo que decide Yesid y sigue abierto: P-203 (qué ve el gestor del expediente), P-205
   y P-177.2 («Sugerencias» y el Buzón) y P-201 («Papelera»).
