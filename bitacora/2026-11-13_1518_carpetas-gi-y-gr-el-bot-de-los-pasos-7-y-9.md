@@ -43,8 +43,11 @@ saltado G-10: en el motor, la Z: se escribe con su nombre de red,
 - si nada de eso sirve, lo dice y no copia nada. El formulario trae dos datos
   opcionales: «Dónde dejar la carpeta armada» y «Carpeta de respuestas en este PC».
 
-El otro bot que tiene la Z: fija es `tools/organizar_correos_glosas.py` (el de los
-correos de glosas, carpeta «03-GLOSAS ESCANEADAS 2.0»). Queda anotado abajo.
+El otro bot que tenía la Z: fija como carpeta de siempre era
+`tools/organizar_correos_glosas.py` (el de los correos de glosas, carpeta «03-GLOSAS
+ESCANEADAS 2.0»). Su propia guía ya avisaba que una tarea programada a veces no ve la
+Z:. Se arregló igual: primero por el nombre de red y, si no responde, por la Z:. Con
+`--base` o `GLOSAS_BASE` se le sigue dando otra carpeta.
 
 **Cómo se usa en el PC.** Desde la página: Bots, grupo «Archivos». O por consola
 (PowerShell, sesión normal, sin administrador), primero con `--ensayo`:
@@ -80,8 +83,8 @@ propósito. Cubren:
 - Que Yesid confirme dos reglas de OT-10 que el bot aplica y que propuso Claude: la
   subcarpeta solo si la entidad ya la usa, y crear la carpeta de la entidad con el nombre
   que trae en otro mes.
-- `tools/organizar_correos_glosas.py` tiene la Z: fija en su carpeta de siempre
-  (DEFAULT_BASE). Pasarla al nombre de red, como este, cuando se trabaje ese bot.
+- La primera corrida real de los dos bots dice por dónde entró a la carpeta: mirar
+  que diga «por el nombre de red».
 
 #### LO QUE SIGUE
 
@@ -99,3 +102,6 @@ propósito. Cubren:
   `raiz_de_respuestas()` y `carpetas_de_este_pc()`. En el catálogo, los campos
   `carpeta_local` y `raiz_z`. Una prueba compara la ruta de red con
   `BASE_POR_DEFECTO` de `app/services/respuestas_glosa_enviadas.py`.
+- `tools/organizar_correos_glosas.py`: `BASE_RED` y `base_por_defecto()` (red, luego
+  Z:); su guía, `tools/README_organizar_correos_glosas.md`. 2 pruebas nuevas en
+  `tests/test_tools/test_organizar_correos_glosas.py`.

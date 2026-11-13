@@ -562,6 +562,31 @@ def test_base_por_defecto_respeta_variable_de_entorno(monkeypatch):
     assert org.base_por_defecto() == Path(org.DEFAULT_BASE)
 
 
+def test_la_base_va_primero_por_el_nombre_de_red_y_si_no_por_la_z(tmp_path, monkeypatch):
+    """13-11-2026, Yesid: «la ruta Z: es mi ruta pero capaz en otro pc sea diferente».
+
+    Una tarea programada o un PC sin la Z: conectada no ven la carpeta por la Z:;
+    por su nombre de red (G-10), sí."""
+    red, z = tmp_path / "red", tmp_path / "zeta"
+    monkeypatch.delenv("GLOSAS_BASE", raising=False)
+    monkeypatch.setattr(org, "BASE_RED", str(red))
+    monkeypatch.setattr(org, "DEFAULT_BASE", str(z))
+    z.mkdir()
+    assert org.base_por_defecto() == z
+    red.mkdir()
+    assert org.base_por_defecto() == red
+    monkeypatch.setenv("GLOSAS_BASE", str(tmp_path / "pruebas"))
+    assert org.base_por_defecto() == tmp_path / "pruebas"
+
+
+def test_la_base_de_red_es_la_misma_carpeta_de_la_z():
+    assert org.DEFAULT_BASE.startswith("Z:\\SERVIDOR GLOSAS\\")
+    assert org.BASE_RED == (
+        "\\\\Prime\\servidor_cartera_glosas\\SERVIDOR GLOSAS\\F\\RECEPCIÓN DE GLOSAS (NO ELIMINAR "
+        "CARPETA)\\03-GLOSAS ESCANEADAS 2.0 (NO ELIMINAR CARPETA )"
+    )
+
+
 # ─── Determinación de categoría por CONTENIDO (glosas y/o devoluciones) ──────
 
 

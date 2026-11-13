@@ -4663,6 +4663,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     si ese nombre no responde, por la Z:. En otro PC arma la carpeta en los
     Documentos de quien lo corre. Para cuando nada de eso sirva, el formulario
     trae «Dónde dejar la carpeta armada» y «Carpeta de respuestas en este PC».
+    Lo mismo se hizo en `tools/organizar_correos_glosas.py`, el otro bot que
+    tenía la Z: fija como carpeta de siempre.
   *(13-11-2026 · chat de ese día · `tools/carpeta_gi_gr.py`,
   `app/services/bots_hus.py`)*
 
