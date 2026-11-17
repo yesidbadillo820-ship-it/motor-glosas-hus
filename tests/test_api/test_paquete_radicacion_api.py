@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 import zipfile
-from datetime import date
+from datetime import date, datetime, timezone
 from io import BytesIO
 
 import pytest
@@ -293,3 +293,131 @@ def test_quien_solo_consulta_no_prepara_ni_baja(servidor, paquetes):
     finally:
         app.dependency_overrides.clear()
     assert not paquetes.exists()
+
+
+# ── La marca del radicador en «Radicación y plazos» (17-11-2026, recorrido) ──
+#
+# Al recorrer la cadena con una factura de prueba: se marcó radicada en el paso
+# 3 de «Radicar facturas nuevas» y «Radicación y plazos» la siguió mostrando
+# como «lista para radicar», sin decir que ya estaba marcada. El informe no la
+# ve radicada hasta que el DGH la reciba; la marca sí se sabe, y ahora se dice.
+
+ASISTENTE = "/radicacion-y/asistente"
+LA_MARCA = {
+    "fecha_radicacion": "2026-11-04",
+    "radicado": "RAD-2026-0001",
+    "marcada_por": "La radicadora",
+}
+
+
+@pytest.fixture
+def marcada(servidor):
+    """La 920002 (MUTUAL SER, lista para radicar), marcada radicada en el paso 3."""
+    db = servidor["db"]
+    marca = RadicacionFacturaMarcaRecord(
+        factura="HUS920002",
+        clave="920002",
+        entidad="MUTUAL SER",
+        fecha_radicacion=date(2026, 11, 4),
+        radicado="RAD-2026-0001",
+        marcada_por="La radicadora",
+    )
+    db.add(marca)
+    db.commit()
+    yield marca
+    db.delete(marca)
+    db.commit()
+
+
+def _hallazgo(cliente, codigo: str) -> dict:
+    datos = cliente.get(ASISTENTE).json()
+    assert datos["hay"]
+    return next(h for g in datos["grupos"] for h in g["hallazgos"] if h["codigo"] == codigo)
+
+
+def test_sin_marcas_la_lista_no_dice_nada_de_mas(cliente):
+    assert _hallazgo(cliente, "LISTA")["ya_marcadas"] == 0
+
+
+def test_la_lista_dice_cuantas_marco_ya_el_radicador(cliente, servidor):
+    antes = _hallazgo(cliente, "LISTA")
+    db = servidor["db"]
+    marca = RadicacionFacturaMarcaRecord(
+        factura="HUS920002",
+        clave="920002",
+        entidad="MUTUAL SER",
+        fecha_radicacion=date(2026, 11, 4),
+    )
+    db.add(marca)
+    db.commit()
+    try:
+        despues = _hallazgo(cliente, "LISTA")
+    finally:
+        db.delete(marca)
+        db.commit()
+    assert despues["ya_marcadas"] == 1
+    # La cifra y la frase son las del informe: él todavía no la ve radicada.
+    assert (despues["facturas"], despues["frase"]) == (antes["facturas"], antes["frase"])
+
+
+def test_cada_factura_de_la_lista_trae_su_marca(cliente, marcada):
+    d = cliente.get(f"{ASISTENTE}/facturas", params={"hallazgo": "LISTA"}).json()
+    por = {f["factura"]: f["marca"] for f in d["filas"]}
+    assert por["HUS920002"] == LA_MARCA
+    assert len(por) > 1 and all(m is None for n, m in por.items() if n != "HUS920002")
+
+
+def test_el_detalle_de_la_factura_dice_que_ya_se_marco(cliente, marcada):
+    assert cliente.get(f"{ASISTENTE}/factura/920002").json()["marca"] == LA_MARCA
+    assert cliente.get(f"{ASISTENTE}/factura/HUS0000920002").json()["marca"] == LA_MARCA
+    assert cliente.get(f"{ASISTENTE}/factura/920004").json()["marca"] is None
+
+
+def test_una_marca_quitada_ya_no_se_dice(cliente, servidor, marcada):
+    marcada.quitada_en = datetime.now(timezone.utc)
+    servidor["db"].commit()
+    assert _hallazgo(cliente, "LISTA")["ya_marcadas"] == 0
+    assert cliente.get(f"{ASISTENTE}/factura/920002").json()["marca"] is None
+    d = cliente.get(f"{ASISTENTE}/facturas", params={"hallazgo": "LISTA"}).json()
+    assert all(f["marca"] is None for f in d["filas"])
+
+
+def test_solo_se_cuenta_en_lo_que_falta_por_radicar(servidor):
+    """La 920010 ya está radicada para el informe: su marca no suma en ninguna
+    lista. Y con miles de marcas se pregunta de a 500."""
+    origen = servidor["destino"]
+    assert asi.marcadas_por_lista({"920002", "920010"}, origen) == {"LISTA": 1}
+    assert asi.marcadas_por_lista(set(), origen) == {}
+    assert asi.marcadas_por_lista({"999999", ""}, origen) == {}
+    muchas = {str(n) for n in range(800000, 801300)} | {"920002", "920004"}
+    assert asi.marcadas_por_lista(muchas, origen) == {"LISTA": 2}
+    assert asi.LISTA in asi.SIN_RADICAR and asi.RADICADA_TARDE not in asi.SIN_RADICAR
+
+
+def test_las_claves_vivas_no_traen_las_quitadas(servidor):
+    from app.services import radicar_marcas
+
+    db = servidor["db"]
+    viva = RadicacionFacturaMarcaRecord(
+        factura="HUS920004", clave="920004", entidad="NUEVA EPS", fecha_radicacion=date(2026, 11, 4)
+    )
+    quitada = RadicacionFacturaMarcaRecord(
+        factura="HUS920006",
+        clave="920006",
+        entidad="SUMIMEDICAL",
+        fecha_radicacion=date(2026, 11, 4),
+        quitada_en=datetime.now(timezone.utc),
+    )
+    db.add_all([viva, quitada])
+    db.commit()
+    try:
+        assert radicar_marcas.claves_vivas(db) == {"920004"}
+        assert radicar_marcas.en_claro(viva) == {
+            "fecha_radicacion": "2026-11-04",
+            "radicado": "",
+            "marcada_por": "",
+        }
+    finally:
+        db.delete(viva)
+        db.delete(quitada)
+        db.commit()

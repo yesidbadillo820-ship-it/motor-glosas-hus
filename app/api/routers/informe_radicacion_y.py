@@ -96,6 +96,9 @@ class HallazgoOut(BaseModel):
     que_hacer: str
     donde_se_busco: str
     desglose: list[DesgloseOut]
+    #: De esas, las que el radicador ya marcó radicadas en el paso 3 de «Radicar
+    #: facturas nuevas» y el informe todavía no ve (solo en lo que falta por radicar).
+    ya_marcadas: int = 0
 
 
 class GrupoOut(BaseModel):
@@ -121,6 +124,15 @@ class AsistenteOut(DelInformeOut):
     grupos: list[GrupoOut]
 
 
+class MarcaDelRadicadorOut(BaseModel):
+    """La marca del paso 3 de «Radicar facturas nuevas»: la palabra del
+    radicador, hasta que el informe de Y: vea la factura radicada."""
+
+    fecha_radicacion: Optional[str] = None
+    radicado: str = ""
+    marcada_por: str = ""
+
+
 class FilaOut(BaseModel):
     factura: str
     entidad: str
@@ -135,6 +147,7 @@ class FilaOut(BaseModel):
     estado_texto: str
     dias: Optional[int] = None
     que_tiene: str
+    marca: Optional[MarcaDelRadicadorOut] = None
 
 
 class OpcionOut(BaseModel):
@@ -300,6 +313,7 @@ class DetalleOut(BaseModel):
     pdf_mirados: bool
     pdf_sin_reconocer: int
     avisos: list[str]
+    marca: Optional[MarcaDelRadicadorOut] = None
 
 
 _HALLAZGO = "^(" + "|".join(asistente.CATALOGO) + ")$"
@@ -322,11 +336,32 @@ def _filtros(
     response_model=AsistenteOut,
     summary="Lo que hay que resolver, según el último informe",
 )
-def asistente_hallazgos(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
+def asistente_hallazgos(
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
     """Cada cosa que el informe encontró, en una frase, con cuántas facturas
     son, por qué importa, qué se puede hacer y dónde se buscó. Primero lo que
-    se puede resolver."""
-    return asistente.hallazgos()
+    se puede resolver.
+
+    En lo que falta por radicar dice cuántas marcó ya el radicador (17-11-2026):
+    el informe no las ve radicadas hasta que el DGH las reciba."""
+    datos = asistente.hallazgos()
+    if datos.get("hay"):
+        marcadas = asistente.marcadas_por_lista(radicar_marcas.claves_vivas(db))
+        for grupo in datos["grupos"] if marcadas else ():
+            for h in grupo["hallazgos"]:
+                h["ya_marcadas"] = marcadas.get(h["codigo"], 0)
+    return datos
+
+
+def _con_su_marca(db: Session, filas: list[dict]) -> None:
+    """A cada factura de la lista, la marca del radicador si la tiene. Una
+    consulta por cada 500 facturas, no una por factura."""
+    claves = {svc.clave_factura(f.get("factura")): f for f in filas}
+    claves.pop("", None)
+    for clave, marca in radicar_marcas.marcas_vivas(db, claves).items():
+        claves[clave]["marca"] = radicar_marcas.en_claro(marca)
 
 
 @router.get(
@@ -339,9 +374,13 @@ def asistente_facturas(
     filtros: asistente.Filtros = Depends(_filtros),
     pagina: int = Query(1, ge=1, le=100000),
     tam: int = Query(asistente.TAM_PAGINA, ge=1, le=asistente.TOPE_PAGINA),
+    db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    return asistente.facturas(hallazgo, filtros, pagina, tam)
+    datos = asistente.facturas(hallazgo, filtros, pagina, tam)
+    if hallazgo in asistente.SIN_RADICAR:
+        _con_su_marca(db, datos.get("filas") or [])
+    return datos
 
 
 @router.get("/asistente/facturas/excel", summary="Ese mismo listado, en Excel")
@@ -373,14 +412,20 @@ def asistente_factura(
         description="Abrir también los PDF que el nombre no deja reconocer, para ver el "
         "título de su primera página. Tarda más: cada PDF viaja por la red.",
     ),
+    db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Cómo se llama cada archivo, cómo se debería llamar, dónde está y por qué
     quedó marcado; qué falta y dónde se buscó. Solo lee."""
     try:
-        return asistente.detalle(numero, mirar_pdf=mirar_pdf)
+        datos = asistente.detalle(numero, mirar_pdf=mirar_pdf)
     except ValueError as e:
         raise HTTPException(422, str(e))
+    clave = svc.clave_factura(numero)
+    marca = radicar_marcas.marcas_vivas(db, [clave]).get(clave) if clave else None
+    if marca is not None:
+        datos["marca"] = radicar_marcas.en_claro(marca)
+    return datos
 
 
 # ── «Preparar paquete de radicación» (17-11-2026, RF-17) ────────────────────

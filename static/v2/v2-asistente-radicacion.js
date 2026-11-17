@@ -164,6 +164,20 @@
       return '<p class="ar-aviso ar-aviso-ambar">' + esc(t) + '</p>';
     }).join('');
   }
+  // 17-11-2026 (recorrido, paso 3): lo que el radicador ya marcó radicado en
+  // «Radicar facturas nuevas» sigue en estas listas hasta que el informe de Y:
+  // lo vea. Se dice, para que nadie lo radique dos veces.
+  function yaMarcadasHtml(n) {
+    if (!n) return '';
+    return '<p class="ar-ya-marcadas">' + V2.icono('ok') + '<span>De esas, <b>' + V2.num(n) + '</b> ' +
+      (n === 1 ? 'ya la marcó el radicador como radicada' : 'ya las marcó el radicador como radicadas') +
+      ' en «Radicar facturas nuevas». ' + (n === 1 ? 'Sigue' : 'Siguen') + ' aquí hasta que el informe de Y: ' +
+      (n === 1 ? 'la' : 'las') + ' vea.</span></p>';
+  }
+  function marcaTexto(m) {
+    return 'Radicada según el radicador' + (m.fecha_radicacion ? ' el ' + V2.fechaDia(m.fecha_radicacion) : '') +
+      (m.radicado ? ' · N° ' + m.radicado : '');
+  }
   function hallazgoHtml(h, grupo) {
     var acciones =
       '<button type="button" class="btn-primary btn-sm" data-ver="' + esc(h.codigo) + '">' + V2.icono('lista') + 'Ver las facturas</button>' +
@@ -179,7 +193,7 @@
     return (
       '<li class="ar-item ar-' + esc(grupo) + '"><div class="ar-item-texto">' +
       '<p class="ar-frase">' + esc(h.frase) + (h.valor ? ' <span class="v2-plata ar-valor">' + V2.cop(h.valor) + '</span>' : '') + '</p>' +
-      '<p class="ar-que-hacer">' + esc(h.que_hacer) + '</p>' + desglose +
+      '<p class="ar-que-hacer">' + esc(h.que_hacer) + '</p>' + yaMarcadasHtml(h.ya_marcadas) + desglose +
       '<details class="ar-mas"><summary>Qué pasa y dónde se buscó</summary><p>' + esc(h.que_pasa) + '</p>' +
       '<p class="v2-tenue">Dónde se buscó: ' + esc(h.donde_se_busco) + '.</p></details></div>' +
       '<div class="ar-acciones">' + acciones + '</div></li>'
@@ -436,7 +450,8 @@
           '<tr><td class="ar-casilla"><input type="checkbox" data-marcar="' + esc(x.factura) + '"' + (e.marcadas[x.factura] ? ' checked' : '') +
           ' aria-label="Marcar la factura ' + esc(x.factura) + '"/></td>' +
           '<td class="v2-mono">' + esc(x.factura) + (x.f_factura ? '<small class="ar-debajo">' + V2.fechaDia(x.f_factura) + '</small>' : '') + '</td>' +
-          '<td>' + esc(x.entidad) + '<small class="ar-debajo">' + esc(debajo) + '</small></td>' +
+          '<td>' + esc(x.entidad) + '<small class="ar-debajo">' + esc(debajo) + '</small>' +
+          (x.marca ? '<small class="ar-debajo ar-marca-fila">' + esc(marcaTexto(x.marca)) + '</small>' : '') + '</td>' +
           '<td class="ar-mes">' + esc(x.mes_texto) + '</td>' +
           '<td class="v2-num">' + (x.dias === null ? '—' : V2.etiqueta(V2.num(x.dias), x.dias > 22 ? 'rojo' : x.dias > 15 ? 'ambar' : 'gris')) + '</td>' +
           '<td class="v2-num">' + (x.valor === null ? '—' : V2.cop(x.valor)) + '</td>' +
@@ -598,6 +613,12 @@
         (i.f_radicacion ? ' · radicada el ' + V2.fechaDia(i.f_radicacion) : '') + '</p>' +
         (i.hallazgos.length ? '<p class="ar-chips">' + i.hallazgos.map(function (h) { return V2.etiqueta(h.corto, TONO_DEL_GRUPO[h.grupo]); }).join(' ') + '</p>' : '')
       : '<p class="ar-resumen v2-tenue">Esta factura no está en el último informe: se muestra lo que hay hoy en Y: con su número.</p>';
+    if (d.marca) {
+      resumen += '<p class="ar-ya-marcadas" id="ar-marca">' + V2.icono('ok') + '<span><b>' + esc(marcaTexto(d.marca)) + '</b>' +
+        (d.marca.marcada_por ? ' · la marcó ' + esc(d.marca.marcada_por) : '') + '. ' +
+        (i && i.f_radicacion ? 'El informe de Y: ya la ve radicada.' : 'El informe de Y: todavía no la ve radicada: no la radique otra vez.') +
+        '</span></p>';
+    }
     var cuentas = [
       [c.validados, 'validado', 'validados', 'verde'], [c.con_observacion, 'con observación', 'con observación', 'ambar'],
       [c.mal_nombrados, 'mal nombrado', 'mal nombrados', 'rojo'], [c.duplicados, 'repetido', 'repetidos', 'morado'],

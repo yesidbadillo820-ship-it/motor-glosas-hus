@@ -13782,6 +13782,14 @@ document.addEventListener('keydown', function(e){
   }
 });
 
+// Puro, para poderlo probar sin navegador: de las glosas guardadas con esa
+// factura, las que no son la que está abierta (17-11-2026).
+function paOtrasGlosasDeLaFactura(duplicados, abierta){
+  return (duplicados || []).filter(function(d){
+    return !abierta || String(d.id) !== String(abierta);
+  });
+}
+
 // ─── AUTOCOMPLETE FACTURA CON DETECCIÓN DE MULTI-CONCEPTOS ───────
 var _factura_debounce = null;
 function buscarConceptosFactura(numero){
@@ -13906,9 +13914,14 @@ function buscarConceptosFactura(numero){
       // "conceptos detectados" del Excel sin que sea duplicado real.
       // Aquí prependemos un banner naranja si hay glosa ya creada.
       try{
-        var rd = await fetch('/glosas/duplicados?factura=' + encodeURIComponent(numero) + '&limite=3', { headers: authH() });
+        var rd = await fetch('/glosas/duplicados?factura=' + encodeURIComponent(numero) + '&limite=4', { headers: authH() });
         if(rd.ok){
           var dd = await rd.json();
+          // 17-11-2026 (recorrido, paso 5): con una glosa abierta desde la
+          // bandeja, la «coincidencia» era ella misma, y el aviso mandaba a
+          // revisar una duplicada que no existe. Solo cuentan las OTRAS.
+          dd.duplicados = paOtrasGlosasDeLaFactura(dd.duplicados, window._glosa_id_actual);
+          dd.total = dd.duplicados.length;
           if(dd.total > 0){
             var dup = dd.duplicados[0];
             var fechaCreado = dup.creado_en ? new Date(dup.creado_en).toLocaleDateString('es-CO') : '—';
