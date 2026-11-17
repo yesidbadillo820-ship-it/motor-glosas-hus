@@ -105,7 +105,7 @@ from unir_soportes_adres import (  # noqa: E402
 logger = logging.getLogger("expedientes_adres")
 
 # Para saber, en la pantalla, que el PC ya tiene esta versión (G-09).
-VERSION = "17-11-2026-E"
+VERSION = "17-11-2026-F"
 
 # Las carpetas del paquete, con el nombre que dio Yesid el 17-11-2026. Si en
 # otro paquete cambia el número de adelante («3. SOPORTES»), igual se hallan.
@@ -941,6 +941,8 @@ class Expediente:
     armado_factura: bool = False
     sacados: list[tuple[Path, Path]] = field(default_factory=list)  # (estaba, quedó guardado)
     limpia: bool = False  # en su carpeta quedaron solo los finales
+    anulada: str = ""  # la factura que esta reemplaza, según la hoja de anuladas
+    sin_nota: bool = False  # su folio de factura va sin la nota crédito de la anulada
     detallado: Path | None = None  # el PDF aparte que entra al folio de la factura
     detallado_visto: Path | None = None  # el PDF aparte que se reconoció como vigente
     detallado_pegado: bool = False  # el vigente es el que la factura ya trae adentro
@@ -1050,6 +1052,7 @@ class Paquete:
     facturas_xml: Path | None
     detallados: Path | None
     cuadre: Path | None = None
+    anuladas: Path | None = None  # el Excel con la factura anulada de cada factura nueva
     respuestas: Path | None = None  # si hay carpeta de respuestas, cada folio lleva la suya
     expedientes: dict[str, Expediente] = field(default_factory=dict)
     sin_asociar: list[tuple[Path, str]] = field(default_factory=list)
@@ -1310,6 +1313,82 @@ def leer_cuadre(ruta: Path) -> dict[str, float]:
         return esperado
     finally:
         libro.close()
+
+
+# Dónde deja el área el reporte con la hoja de anuladas, dentro del paquete.
+CARPETA_DE_ANULADAS = "SOPORTES"
+PATRON_DE_ANULADAS = "ReporteGlosasReclamPJ*.xlsx"
+
+
+def leer_anuladas(ruta: Path) -> dict[str, str]:
+    """Factura nueva → la factura anulada que reemplaza.
+
+    Es la hoja «NUEVA - ANTIU» que el área deja en el `ReporteGlosasReclamPJ…`
+    de la carpeta `SOPORTES` del paquete: «Número Factura nueva» contra
+    «ANTIGUA FACTURA ANULADA». Con ella se sabe de cuál factura tiene que ser la
+    nota crédito de cada folio. Se busca en todas las hojas la que traiga esas
+    dos columnas; los números vienen con ceros («HUS0000464163»). Si el libro no
+    la trae, devuelve un diccionario vacío.
+    """
+    import openpyxl
+
+    libro = openpyxl.load_workbook(io.BytesIO(leer(ruta)), read_only=True, data_only=True)
+    try:
+        for hoja in libro.worksheets:
+            filas = hoja.iter_rows(values_only=True)
+            columnas: tuple[int, int] | None = None
+            for _ in range(15):  # el encabezado está en los primeros renglones
+                fila = next(filas, None)
+                if fila is None:
+                    break
+                titulos = [_norm(c) for c in fila]
+                de_factura = [
+                    (i, c)
+                    for i, c in enumerate(titulos)
+                    if "FACTURA" in c and "DIFERENCIA" not in c
+                ]
+                nuevas = [i for i, c in de_factura if "NUEVA" in c]
+                anuladas = [i for i, c in de_factura if "ANULADA" in c or "ANTIGUA" in c]
+                if nuevas and anuladas:
+                    columnas = (nuevas[0], anuladas[0])
+                    break
+            if columnas is None:
+                continue
+            mapa: dict[str, str] = {}
+            for fila in filas:
+                if len(fila) <= max(columnas):
+                    continue
+                nueva = _RE_HUS.search(str(fila[columnas[0]] or "").upper())
+                anulada = _RE_HUS.search(str(fila[columnas[1]] or "").upper())
+                if nueva and anulada:
+                    mapa[f"HUS{nueva.group(1)}"] = f"HUS{anulada.group(1)}"
+            if mapa:
+                return mapa
+        return {}
+    finally:
+        libro.close()
+
+
+def hallar_anuladas(soportes: Path, dada: Path | None) -> tuple[Path | None, dict[str, str]]:
+    """El Excel de las anuladas y lo que dice. Si no lo dieron, el de `SOPORTES` del paquete."""
+    candidatos = [dada] if dada is not None else []
+    vieja = soportes.parent / CARPETA_DE_ANULADAS
+    if dada is None and vieja.is_dir() and vieja != soportes:
+        candidatos = sorted(p for p in vieja.glob(PATRON_DE_ANULADAS) if not p.name.startswith("~"))
+    for candidato in candidatos:
+        try:
+            mapa = leer_anuladas(candidato)
+        except Exception as e:  # noqa: BLE001 - sin la hoja se sigue, y se avisa
+            logger.warning("OJO: no se pudo leer %s (%s); se sigue sin él.", candidato, e)
+            continue
+        if mapa:
+            return candidato, mapa
+        if dada is not None:
+            logger.warning(
+                "OJO: %s no trae la hoja de la factura nueva contra la anulada; se sigue sin ella.",
+                candidato.name,
+            )
+    return None, {}
 
 
 # ─── Qué es cada archivo de la carpeta del gestor ────────────────────────────
@@ -1977,12 +2056,26 @@ def _extras_de_la_factura(
                 extras.append((clave, fuente, fuente.datos))
             elif clase == CLASE_NOTA and del_gestor is not None and de_otra <= del_gestor[2]:
                 fuente.uso = f"es la nota que ya trae {del_gestor[0].nombre}: no se repite"
+            elif clase == CLASE_NOTA and exp.anulada and de_otra == {exp.anulada}:
+                # La hoja de anuladas dice que sí es la de esta factura (HUS464163, 17-11-2026).
+                extras.append((clave, fuente, fuente.datos))
+                exp.nota_(
+                    f"{fuente.nombre} es la nota crédito de su factura anulada ({exp.anulada}): "
+                    "va al final del folio de la factura"
+                )
             elif clase == CLASE_NOTA and del_gestor is not None:
                 otras, suyas = ", ".join(sorted(de_otra)), ", ".join(sorted(del_gestor[2]))
                 fuente.uso = f"no entra: es de la {otras} y el folio del gestor trae la de {suyas}"
                 exp.aviso(
                     f"{fuente.nombre} es una nota crédito de la {otras}, y el folio que armó el "
                     f"gestor trae la de la {suyas or 'esta factura'}: no entró"
+                )
+            elif clase == CLASE_NOTA and exp.anulada:
+                otras = ", ".join(sorted(de_otra))
+                fuente.uso = f"no entra: es de la {otras} y la anulada de esta es la {exp.anulada}"
+                exp.aviso(
+                    f"{fuente.nombre} es una nota crédito de la {otras}, y la factura anulada de "
+                    f"esta es la {exp.anulada}: no entró"
                 )
             else:
                 otras = ", ".join(sorted(de_otra))
@@ -2048,6 +2141,16 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
 
     ya = set(datos.huellas) | (set(det_datos.huellas) if det_datos else set())
     del_gestor = _notas_del_gestor(exp, ruta)
+    ajena: tuple[Fuente, int, set[str]] | None = None
+    if (
+        del_gestor is not None
+        and exp.anulada
+        and del_gestor[2]
+        and exp.anulada not in del_gestor[2]
+    ):
+        # La nota que trae el folio es de OTRA factura anulada: no es la de esta. Pasó de
+        # verdad: la HUS462372 traía la nota de la anulada de la HUS461861 (17-11-2026).
+        ajena, del_gestor = del_gestor, None
     if del_gestor is not None:
         folio, desde, nombradas = del_gestor
         hermanas = nombradas & exp.del_paquete
@@ -2061,6 +2164,8 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
         piezas.append(Pieza(folio.ruta, desde, folio.datos.paginas, "NOTAS"))
         ya |= set(folio.datos.huellas[desde - 1 :])
         de_cual = f", que nombra la {', '.join(sorted(nombradas))}" if nombradas else ""
+        if exp.anulada and exp.anulada in nombradas:
+            de_cual += " (es su factura anulada, según la hoja de anuladas)"
         exp.nota_(
             f"la nota crédito sale del folio que armó el gestor ({folio.nombre}, páginas "
             f"{rangos(list(range(desde, folio.datos.paginas + 1)))}){de_cual}"
@@ -2072,6 +2177,29 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
         ya |= set(sus_datos.huellas)
         piezas.append(Pieza(fuente.ruta, 1, sus_datos.paginas, clave))
         fuente.uso = "entra al folio de la factura"
+    # Con la hoja de anuladas se sabe de cuál factura tiene que ser la nota crédito.
+    trae_nota = any(p.etiqueta == "NOTAS" for p in piezas)
+    if ajena is not None:
+        # Una nota de otra factura no entra («No incorporar soportes de una factura a otra»):
+        # el folio va con la suya si está suelta en la carpeta, y si no, sin nota.
+        dicho = (
+            f"la nota crédito que traía {ajena[0].nombre} es de la "
+            f"{', '.join(sorted(ajena[2]))}, y la factura anulada de esta es la {exp.anulada}"
+        )
+        if trae_nota:
+            exp.aviso(f"{dicho}: en el folio va la suya")
+        else:
+            exp.sin_nota = True
+            exp.aviso(
+                f"{dicho}: no entró, y el folio de la factura va sin nota crédito. Si aparece la "
+                "suya, déjela en la carpeta de la factura y corra otra vez"
+            )
+    elif exp.anulada and not trae_nota:
+        exp.sin_nota = True
+        exp.aviso(
+            f"no trae la nota crédito de su factura anulada ({exp.anulada}): el folio de la "
+            "factura va sin ella"
+        )
     explicacion = " + ".join(dict.fromkeys(p.etiqueta for p in piezas))
 
     # ¿Ya hay un PDF que trae exactamente eso? Entonces se copia igual, sin rearmar.
@@ -2111,6 +2239,11 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
             local.uso = (
                 "folio que armó el gestor: de aquí sale la nota crédito; lo demás se arma de "
                 "nuevo, con el detallado vigente"
+            )
+        elif ajena is not None and local is ajena[0]:
+            local.uso = (
+                f"trae la nota crédito de la {', '.join(sorted(ajena[2]))}, que no es la de su "
+                f"factura anulada ({exp.anulada}): se arma de nuevo, sin ella"
             )
         elif local.datos.huellas == datos.huellas:
             local.uso = "es la misma factura de la carpeta de facturas"
@@ -2453,6 +2586,7 @@ def inventariar(
     respuestas: Path | None = None,
     notas: Path | None = None,
     cuadre: Path | None = None,
+    anuladas: Path | None = None,
 ) -> tuple[Paquete, Mirador]:
     """Recorre las carpetas, mira cada archivo y decide el plan de cada factura."""
     paquete = Paquete(soportes, facturas_xml, detallados, respuestas=respuestas)
@@ -2491,6 +2625,11 @@ def inventariar(
             logger.warning("OJO: no se pudo leer el CUADRE %s (%s); se sigue sin él.", cuadre, e)
     else:
         logger.info("CUADRE     : (no hay) — sin él no se sabe cuál detallado es el vigente")
+    paquete.anuladas, de_anuladas = hallar_anuladas(soportes, anuladas)
+    if paquete.anuladas is not None:
+        logger.info("Anuladas   : %s (%d facturas)", paquete.anuladas, len(de_anuladas))
+    else:
+        logger.info("Anuladas   : (no hay) — no se comprueba de cuál factura es cada nota crédito")
 
     for numero, archivos in de_detallados.items():
         if any(a.suffix.lower() in (".pdf", *_EXCEL) for a in archivos):
@@ -2533,6 +2672,7 @@ def inventariar(
     for n, (numero, exp) in enumerate(sorted(paquete.expedientes.items()), start=1):
         logger.info("  [%d/%d] %s %s", n, total, numero, exp.responsable)
         exp.del_paquete = frozenset(paquete.conocidas - {numero})
+        exp.anulada = de_anuladas.get(numero, "")
         try:
             _planear(exp, paquete, mirador, esperado.get(numero))
         except Exception as e:  # noqa: BLE001 - una factura mala no tumba el lote
@@ -3748,6 +3888,10 @@ def resumen(paquete: Paquete) -> list[tuple[str, object]]:
             cuantas(lambda e: bool(_un_solo_folio(e))),
         ),
         ("Sin la respuesta a glosa adentro", cuantas(lambda e: not _trae_respuesta(e))),
+        (
+            "Sin la nota crédito de su factura anulada (folio de la factura)",
+            cuantas(lambda e: e.sin_nota),
+        ),
         ("Archivos que no son de ninguna factura (hoja SIN ASOCIAR)", len(paquete.sin_asociar)),
         (
             "Facturas que solo están en la carpeta de facturas (no se trabajaron)",
@@ -3798,6 +3942,7 @@ def escribir_control(zona: Zona, paquete: Paquete, aplicado: bool) -> Path | Non
     agregar(hoja, ["Facturas y XML", str(paquete.facturas_xml or "(no se encontró)")])
     agregar(hoja, ["Detallados", str(paquete.detallados or "(no se encontró)")])
     agregar(hoja, ["CUADRE de los detallados", str(paquete.cuadre or "(no hay)")])
+    agregar(hoja, ["Hoja de facturas anuladas", str(paquete.anuladas or "(no hay)")])
     agregar(hoja, ["", ""])
     for texto, valor in resumen(paquete):
         agregar(hoja, [texto, valor])
@@ -3949,6 +4094,7 @@ def escribir_inventario(zona: Zona, paquete: Paquete, aplicado: bool) -> None:
         "facturas_xml": str(paquete.facturas_xml or ""),
         "detallados": str(paquete.detallados or ""),
         "cuadre": str(paquete.cuadre or ""),
+        "anuladas": str(paquete.anuladas or ""),
         "resumen": [[t, v] for t, v in resumen(paquete)],
         "expedientes": [
             {
@@ -3966,6 +4112,7 @@ def escribir_inventario(zona: Zona, paquete: Paquete, aplicado: bool) -> None:
                 "detallado": str(e.detallado or ""),
                 "detallado_pegado_en_la_factura": e.detallado_pegado,
                 "total_esperado": e.esperado,
+                "factura_anulada": e.anulada,
                 "fuentes": [de_fuente(f) for f in e.fuentes],
                 "de_otras_carpetas": [de_fuente(f) for f in e.externas],
                 "plan_soportes": de_plan(e.plan_clinico),
@@ -4008,6 +4155,7 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
         f"  Facturas   : {paquete.facturas_xml or '(no se encontró)'}",
         f"  Detallados : {paquete.detallados or '(no se encontró)'}",
         f"  CUADRE     : {paquete.cuadre or '(no hay)'}",
+        f"  Anuladas   : {paquete.anuladas or '(no hay hoja de facturas anuladas)'}",
         f"  Respuestas : {paquete.respuestas or '(no hay carpeta de respuestas a glosa)'}",
         "",
         "LAS CUENTAS" + ("" if aplicado else "  (SIMULACIÓN: en esta corrida no se armó nada)"),
@@ -4179,6 +4327,14 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--notas", type=Path, help="Carpeta con las notas crédito en PDF.")
     p.add_argument("--cuadre", type=Path, help="El CUADRE_SIN_ACEPTADO, si no está en DETALLADOS.")
     p.add_argument(
+        "--anuladas",
+        type=Path,
+        help=(
+            "El Excel con la factura anulada de cada factura nueva (hoja «NUEVA - ANTIU»), si no "
+            "es el ReporteGlosasReclamPJ de la carpeta SOPORTES del paquete."
+        ),
+    )
+    p.add_argument(
         "--salida", type=Path, required=True, help="Carpeta de resultados, fuera del paquete."
     )
     p.add_argument(
@@ -4242,6 +4398,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError(f"No existe la carpeta de {nombre}: {carpeta}")
         if args.cuadre is not None and not args.cuadre.is_file():
             raise ValueError(f"No existe el archivo de --cuadre: {args.cuadre}")
+        if args.anuladas is not None and not args.anuladas.is_file():
+            raise ValueError(f"No existe el archivo de --anuladas: {args.anuladas}")
         if args.publicar and not args.aplicar:
             raise ValueError("--publicar va con --aplicar: solo se pasa lo armado y comprobado.")
         if args.limpiar and not args.publicar:
@@ -4273,7 +4431,14 @@ def main(argv: list[str] | None = None) -> int:
     zona = Zona(args.salida)
     logger.info("Mirando cada archivo, solo para leer. En el servidor puede tardar varios minutos.")
     paquete, mirador = inventariar(
-        Path(soportes), facturas, detallados, zona, respuestas, args.notas, args.cuadre
+        Path(soportes),
+        facturas,
+        detallados,
+        zona,
+        respuestas,
+        args.notas,
+        args.cuadre,
+        args.anuladas,
     )
 
     a_armar: set[str] | None = None

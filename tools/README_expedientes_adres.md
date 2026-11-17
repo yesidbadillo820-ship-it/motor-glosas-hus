@@ -98,7 +98,7 @@ REM    de cada factura y saca de ahí lo demás (lo guarda; no lo borra).
 ```
 
 La primera línea de la pantalla dice `Expedientes del ADRES · versión
-17-11-2026-E`. Si dice otra, el PC todavía no tiene esta versión: se corre
+17-11-2026-F`. Si dice otra, el PC todavía no tiene esta versión: se corre
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal).
 
 Al terminar, la pantalla trae:
@@ -127,6 +127,7 @@ abrir los que no cambiaron.
 | `--respuestas` | La carpeta de las respuestas a glosa, si no es `RTA_ADRES_EVIDENCIAS` |
 | `--notas` | Carpeta con las notas crédito en PDF |
 | `--cuadre` | El `CUADRE_SIN_ACEPTADO`, si no está dentro de `DETALLADOS` |
+| `--anuladas` | El Excel con la hoja de facturas anuladas, si no es el `ReporteGlosasReclamPJ…` de la carpeta `SOPORTES` del paquete |
 | `--prefijo` | El código del prestador, si los archivos no lo traen en el nombre |
 
 Se puede correr las veces que haga falta, y se puede cortar: lo ya mirado y lo
@@ -315,6 +316,26 @@ Lo que frena la factura:
 
 Lo que solo avisa: una nota suelta que no es la que el gestor dejó en su folio.
 No entra. Si la nota suelta es la misma del folio, no se repite.
+
+**De cuál factura tiene que ser la nota: la hoja de anuladas** (versión
+`17-11-2026-F`). El área deja en la carpeta `SOPORTES` del paquete (no en
+`4. SOPORTES`) el `ReporteGlosasReclamPJ_PAQUETE ….xlsx`, con una hoja
+«NUEVA - ANTIU»: cada factura nueva con la factura anulada que reemplaza. El
+bot la busca solo; si está en otro sitio, se le da con `--anuladas`. La
+pantalla dice al comienzo si la encontró («Anuladas   : …»). Con ella:
+
+| La nota crédito… | Qué pasa |
+|---|---|
+| del folio del gestor es la de su anulada | Entra, y las observaciones lo dicen |
+| del folio del gestor es de otra anulada | **No entra.** Si la suya está suelta en la carpeta, va la suya; si no, el folio va sin nota y se avisa. El folio viejo queda en la carpeta de lo anterior |
+| suelta en la carpeta es la de su anulada | Entra al final del folio, aunque el gestor no la haya metido en su folio |
+| suelta es de otra factura | No entra, y se avisa. Ya no deja la factura pendiente |
+| no está en ninguna parte | El folio va sin ella. Se avisa y se cuenta en «Sin la nota crédito de su factura anulada» |
+
+Lo mostró el cruce del 17-11-2026 en el 31112: en 31 facturas la nota del
+folio era la de su anulada; la HUS464163 tenía la suya suelta y quedaba
+pendiente; la HUS462372 llevaba la de la anulada de la HUS461861; y tres folios
+no traían nota. Sin la hoja, todo sigue como antes.
 
 **Una hoja de otra factura dentro de la factura.** Se mira hoja por hoja. Si el
 PDF de la factura trae una hoja que nombra otra factura de este paquete y no
@@ -516,7 +537,7 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 
 ## Pruebas
 
-`tests/test_tools/test_expedientes_adres.py` (179 pruebas). Arman paquetes de
+`tests/test_tools/test_expedientes_adres.py` (189 pruebas). Arman paquetes de
 mentiras con la misma forma de los de verdad y comprueban cada estado, el
 orden, lo repetido, la hoja del paciente equivocado, el detallado pegado, el
 XML, la segunda corrida, lo que pasa cuando algo falla y que los originales no

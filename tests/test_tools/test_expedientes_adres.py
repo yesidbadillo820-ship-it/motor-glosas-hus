@@ -3019,3 +3019,207 @@ class TestElFolioQueElBotYaArmoSeReconoce:
         assert fila["Estado final"] == "COMPLETO"
         assert folio.read_bytes() == como_quedo
         assert paq.huella() == despues  # no se armó ni se guardó nada otra vez
+
+
+class TestLaNotaCreditoDeLaFacturaAnulada:
+    """La hoja «NUEVA - ANTIU» del `ReporteGlosasReclamPJ…` de la carpeta `SOPORTES`
+    del paquete dice qué factura anulada reemplaza cada factura nueva. Con ella
+    se sabe de cuál tiene que ser la nota crédito del folio de la factura. Lo
+    mostró el cruce del 17-11-2026 en el paquete 31112: la HUS464163 tenía su
+    nota suelta y quedaba pendiente; la HUS462372 llevaba la nota de la anulada
+    de otra factura; tres folios no traían nota."""
+
+    @staticmethod
+    def _hoja(paq: PaqueteDePrueba, pares: dict[str, str], carpeta: Path | None = None) -> Path:
+        """El reporte como lo deja el área: primero la hoja GLOSA, después la de anuladas."""
+        carpeta = carpeta or paq.raiz / "SOPORTES"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        libro = openpyxl.Workbook()
+        glosa = libro.active
+        glosa.title = "GLOSA"
+        glosa.append(["Número Factura", "Código Glosa", "Valor Glosa"])
+        glosa.append(["HUS0000999999", "1010", 1000])
+        hoja = libro.create_sheet("NUEVA - ANTIU")
+        hoja.append(
+            [
+                "Número Factura nueva",
+                "ALOR FACT",
+                "ANTIGUA FACTURA ANULADA",
+                "VALOR FACT",
+                "DIFERENCIA ENTRE LA NUEVA FACTURA Y LA ANTIGUA FACTURA",
+                "APLICAR NOTAS CREDITOS DIFERENCIAS",
+            ]
+        )
+        for nueva, vieja in pares.items():
+            hoja.append(
+                [
+                    nueva.replace("HUS", "HUS0000"),
+                    604200,
+                    vieja.replace("HUS", "HUS0000"),
+                    604200,
+                    0,
+                ]
+            )
+        ruta = carpeta / "ReporteGlosasReclamPJ_PAQUETE 99999.xlsx"
+        libro.save(ruta)
+        return ruta
+
+    @staticmethod
+    def _carpeta(paq: PaqueteDePrueba, factura: str, vieja: str = "", nota: bool = True) -> Path:
+        carpeta = con_sueltos(paq, factura)
+        folio_factura_del_gestor(
+            carpeta / f"{NIT}_{factura}_FACTURA.pdf", factura, vieja or "HUS300000", con_nota=nota
+        )
+        xml(carpeta / f"{NIT}_{factura}_FACTURA.xml", factura, cufe=cufe_de(factura))
+        return carpeta
+
+    @staticmethod
+    def _notas_del_folio(ruta: Path) -> set[str]:
+        """Las facturas que nombran las hojas de nota crédito del folio."""
+        datos = ex.mirar_pdf(ruta)
+        desde, hasta = datos.partes().get("NOTAS", (0, -1))
+        return (
+            {f for pagina in datos.facturas[desde - 1 : hasta] for f in pagina} if desde else set()
+        )
+
+    def test_la_hoja_se_lee_con_los_ceros_y_en_la_hoja_que_la_trae(self, paq, tmp_path):
+        ruta = self._hoja(paq, {"HUS464163": "HUS258036", "HUS462372": "HUS325617"})
+        assert ex.leer_anuladas(ruta) == {"HUS464163": "HUS258036", "HUS462372": "HUS325617"}
+        # El reporte original del ADRES no trae esa hoja: no da nada.
+        libro = openpyxl.Workbook()
+        libro.active.append(["Número Factura", "Código Glosa"])
+        libro.active.append(["HUS0000464163", "1010"])
+        libro.save(tmp_path / "original.xlsx")
+        assert ex.leer_anuladas(tmp_path / "original.xlsx") == {}
+
+    def test_la_nota_suelta_de_su_anulada_entra_al_folio(self, paq):
+        """HUS464163: sin la hoja quedaba pendiente; con ella, su nota entra."""
+        carpeta = self._carpeta(paq, "HUS100300", nota=False)
+        _pdf(carpeta / "265326.pdf", [hoja_nota("HUS300300", "265326")])
+        paq.correr("--aplicar")
+        assert paq.control()["HUS100300"]["Estado final"] == "PENDIENTE"
+
+        self._hoja(paq, {"HUS100300": "HUS300300"})
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        fila = paq.control()["HUS100300"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert (
+            "265326.pdf es la nota crédito de su factura anulada (HUS300300)"
+            in (fila["Observaciones"])
+        )
+        folio = carpeta / f"{NIT}_HUS100300_FACTURA.pdf"
+        assert self._notas_del_folio(folio) == {"HUS300300"}
+        assert not (carpeta / "265326.pdf").exists()  # ya está adentro: salió con la limpieza
+
+    def test_la_nota_del_folio_que_es_de_otra_anulada_no_entra(self, paq):
+        """HUS462372: su folio traía la nota de la anulada de OTRA factura."""
+        carpeta = self._carpeta(paq, "HUS100310", vieja="HUS300399")
+        self._hoja(paq, {"HUS100310": "HUS300310"})
+        paq.correr("--aplicar", "--publicar")
+        fila = paq.control()["HUS100310"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert (
+            "es de la HUS300399, y la factura anulada de esta es la HUS300310: no entró, y el "
+            "folio de la factura va sin nota crédito" in fila["Observaciones"]
+        )
+        folio = carpeta / f"{NIT}_HUS100310_FACTURA.pdf"
+        assert self._notas_del_folio(folio) == set()  # la nota ajena ya no está adentro
+        guardado = ex.carpeta_de_lo_anterior(paq.soportes) / "CAROLINA" / "HUS100310"
+        assert self._notas_del_folio(guardado / folio.name) == {"HUS300399"}  # no se perdió
+        hoja = openpyxl.load_workbook(paq.salida / ex.NOMBRE_CONTROL)["RESUMEN"]
+        cuentas = {f[0]: f[1] for f in hoja.iter_rows(values_only=True)}
+        assert cuentas["Sin la nota crédito de su factura anulada (folio de la factura)"] == 1
+
+        # Aparece la suya, suelta en la carpeta: entra, y la ajena sigue por fuera.
+        _pdf(carpeta / "265999.pdf", [hoja_nota("HUS300310", "265999")])
+        paq.correr("--aplicar", "--publicar")
+        assert paq.control()["HUS100310"]["Estado final"] == "COMPLETO"
+        assert self._notas_del_folio(folio) == {"HUS300310"}
+
+    def test_si_la_suya_esta_suelta_va_la_suya_y_no_la_ajena(self, paq):
+        carpeta = self._carpeta(paq, "HUS100315", vieja="HUS300398")
+        _pdf(carpeta / "265315.pdf", [hoja_nota("HUS300315", "265315")])
+        self._hoja(paq, {"HUS100315": "HUS300315"})
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100315"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert (
+            "es de la HUS300398, y la factura anulada de esta es la HUS300315: en el folio va la suya"
+            in (fila["Observaciones"])
+        )
+        assert self._notas_del_folio(paq.final("CAROLINA", "HUS100315", "FACTURA.pdf")) == {
+            "HUS300315"
+        }
+
+    def test_sin_nota_se_avisa_y_se_cuenta(self, paq):
+        """HUS465452, HUS465590 y HUS465872: el gestor no dejó la nota."""
+        self._carpeta(paq, "HUS100320", nota=False)
+        self._hoja(paq, {"HUS100320": "HUS300320"})
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100320"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["Resultado de la validación"] == "OK, CON AVISOS"
+        assert "no trae la nota crédito de su factura anulada (HUS300320)" in fila["Observaciones"]
+        hoja = openpyxl.load_workbook(paq.salida / ex.NOMBRE_CONTROL)["RESUMEN"]
+        cuentas = {f[0]: f[1] for f in hoja.iter_rows(values_only=True)}
+        assert cuentas["Sin la nota crédito de su factura anulada (folio de la factura)"] == 1
+
+    def test_la_nota_del_folio_que_si_es_la_de_su_anulada_lo_dice(self, paq):
+        self._carpeta(paq, "HUS100330", vieja="HUS300330")
+        self._hoja(paq, {"HUS100330": "HUS300330"})
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100330"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert "(es su factura anulada, según la hoja de anuladas)" in fila["Observaciones"]
+        assert "no trae la nota crédito" not in (fila["Observaciones"] or "")
+
+    def test_una_nota_suelta_de_otra_factura_ya_no_frena_si_se_sabe_la_anulada(self, paq):
+        """Sin la hoja no se sabía si era de esta: quedaba pendiente. Con ella se sabe que no."""
+        carpeta = self._carpeta(paq, "HUS100340", nota=False)
+        _pdf(carpeta / "CRRPNota.pdf", [hoja_nota("HUS300349", "999")])
+        self._hoja(paq, {"HUS100340": "HUS300340"})
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100340"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert (
+            "CRRPNota.pdf es una nota crédito de la HUS300349, y la factura anulada de esta es "
+            "la HUS300340: no entró" in fila["Observaciones"]
+        )
+        assert self._notas_del_folio(paq.final("CAROLINA", "HUS100340", "FACTURA.pdf")) == set()
+
+    def test_el_reporte_se_halla_solo_y_tambien_se_puede_dar(self, paq, tmp_path):
+        self._carpeta(paq, "HUS100350", nota=False)
+        self._hoja(paq, {"HUS100350": "HUS300350"})
+        paq.correr("--aplicar")
+        leeme = (paq.salida / ex.NOMBRE_LEEME).read_text(encoding="utf-8")
+        assert "Anuladas   : " in leeme and "ReporteGlosasReclamPJ_PAQUETE 99999.xlsx" in leeme
+        crudo = json.loads((paq.salida / ex.NOMBRE_INVENTARIO).read_text(encoding="utf-8"))
+        assert crudo["anuladas"].endswith("ReporteGlosasReclamPJ_PAQUETE 99999.xlsx")
+        assert paq.inventario()["HUS100350"]["factura_anulada"] == "HUS300350"
+
+        aparte = self._hoja(paq, {"HUS100350": "HUS300351"}, tmp_path / "APARTE")
+        paq.correr("--aplicar", "--anuladas", str(aparte))
+        assert "(HUS300351)" in paq.control()["HUS100350"]["Observaciones"]
+        assert paq.correr("--anuladas", str(tmp_path / "no existe.xlsx")) == 2
+
+    def test_con_la_hoja_lo_ya_publicado_y_correcto_no_se_toca(self, paq):
+        """Las 31 del 31112 cuya nota sí es la de su anulada: ya están publicadas y
+        limpias, y con la hoja no se arma ni se mueve nada."""
+        carpeta = self._carpeta(paq, "HUS100370", vieja="HUS300370")
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        assert len(list(carpeta.iterdir())) == 3
+        self._hoja(paq, {"HUS100370": "HUS300370"})
+        antes = paq.huella()
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        fila = paq.control()["HUS100370"]
+        assert fila["Estado inicial"] == ex.ESTADO_COMPLETO
+        assert fila["Estado final"] == "COMPLETO"
+        assert paq.huella() == antes
+
+    def test_sin_la_hoja_todo_sigue_como_antes(self, paq):
+        self._carpeta(paq, "HUS100360", nota=False)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100360"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert "nota crédito de su factura anulada" not in (fila["Observaciones"] or "")
+        assert "Anuladas   : (no hay" in (paq.salida / ex.NOMBRE_LEEME).read_text("utf-8")
