@@ -1905,6 +1905,19 @@ fue precisando. Lo propio de cada entidad está en su frente.
     idéntico al del original se da por buena si es la misma **pieza por
     pieza** (lo que dibuja, sus imágenes y letras, su tamaño, su grupo y sus
     notas). Queda anotado en las observaciones de la factura.
+  - *Lo propuso Claude* (17-11, por el cruce con la hoja «NUEVA - ANTIU» del
+    `SOPORTES\ReporteGlosasReclamPJ_PAQUETE 31112.xlsx`, que hizo el equipo):
+    la nota crédito del folio de la factura tiene que ser la de su factura
+    anulada según esa hoja. La de otra anulada no entra y el folio va sin ella
+    (HUS462372 traía la de la anulada de la HUS461861); la suya suelta en la
+    carpeta sí entra (HUS464163); y el folio sin nota se avisa (HUS465452,
+    HUS465590, HUS465872). Falta que Yesid diga si esas cuatro van sin nota o
+    hay que conseguirlas.
+  - **La nota crédito de otra factura se le quita al folio.** Preguntado por la
+    HUS462372 (folio ya publicado con la nota de la HUS312780, que según su
+    hoja es la anulada de la HUS461861), Yesid escogió el 17-11-2026: «Quitarle
+    la nota ajena». El folio se arma de nuevo sin ella, y el que tenía queda en
+    `4. SOPORTES - ANTERIOR <fecha>`.
   - *Dicho por Yesid, sin resolver* (17-11): «aca coloco el facoste en el
     mismo de la factura», con la foto de un `…_FACTURA.pdf` de la versión B
     que traía adentro la factura de Precimec. Se entendió como un reclamo y
