@@ -55,13 +55,25 @@ sale con «REVISAR» y dice qué. La lista del día para el radicador también l
 
 **Cómo se comprobó.**
 
-- 85 pruebas nuevas: 53 del trabajo en sí, 14 de lo que la pantalla le pide al motor y
+- 89 pruebas nuevas: 57 del trabajo en sí, 14 de lo que la pantalla le pide al motor y
   18 en un navegador de verdad contra el motor de verdad, con carpetas inventadas.
 - Entre ellas: los originales quedan idénticos (se comparan uno por uno antes y
   después), lo incompleto no sale completo ni con comprimido, y un archivo abierto en
   Excel no tumba el trabajo.
+- **Medido con el tamaño real** (125.373 facturas y 146 entidades, repitiendo lo que
+  calcula el informe de un servidor inventado): guardar el detalle al final del informe
+  tarda unos 10 segundos y ocupa 64 MB; la primera pantalla, 0,2 s; cada lista, menos
+  de medio segundo; el Excel de una lista de 40.000 facturas, 8 s. No se midió el
+  recorrido de Y: ni el informe mismo, que ya corrían antes en el PC.
+- **Revisión en contra, hecha por Claude solo.** Salieron tres ajustes:
+  - un paquete tocado a mano se nota también si le cambiaron un archivo por dentro
+    sin cambiarle el peso, o si le crearon una subcarpeta (antes se habría vuelto a
+    armar encima); lo que deja Windows en cualquier carpeta (`Thumbs.db`) no cuenta;
+  - si la preparación se corta, ya no queda «preparando» para siempre;
+  - se comprobó que el motor lee bien el número de la factura dentro del documento
+    adjunto de la DIAN (con la factura metida en CDATA o escapada).
 - **Sin comprobar con lo real:** el contenedor no ve Y: ni la carpeta de los paquetes
-  del PC. Falta la primera factura de verdad.
+  del PC. Falta la primera factura de verdad, con su XML de verdad.
 
 #### PENDIENTE
 
@@ -78,6 +90,12 @@ sale con «REVISAR» y dice qué. La lista del día para el radicador también l
   se deja por fuera y que PARA REVISAR lleve comprimido.
 - El Word de la guía de uso no se volvió a armar: lo cambian varios chats a la vez y
   choca. La figura 7 sigue siendo de la pantalla de antes.
+- **Los flujos de varios agentes.** El 17-11 Yesid encendió en este chat el modo de
+  varios agentes y pasó la guía de flujos, después de decir «van dos horas y media y
+  no hemos ni salido del primer paso». El sistema de permisos del chat no dejó lanzar
+  el flujo, y Claude siguió solo. G-38 («sin agentes ni flujos») sigue igual en el
+  registro: no hubo una frase suya que lo cambie. Si los quiere, hay que permitir la
+  herramienta «Workflow» en la configuración del chat.
 
 #### LO QUE SIGUE
 
@@ -89,7 +107,8 @@ sale con «REVISAR» y dice qué. La lista del día para el radicador también l
 
 - `app/services/paquete_radicacion.py` (nuevo): `preparar_factura`, `preparar`,
   `iniciar` / `estado_actual` (segundo plano), `ubicar`, `informe_del_lote`,
-  `todo_del_lote`, `regla_de`, `aplicar_regla`, `corregir_nombres`, `hacer_zip`.
+  `todo_del_lote`, `regla_de`, `aplicar_regla`, `corregir_nombres`, `hacer_zip`,
+  `_tocado_a_mano`.
 - `app/data/instructivos_radicacion.json` (nuevo): las reglas de nueve entidades.
 - `app/services/armar_paquete.py`: cada archivo anotado dice de dónde salió (`de`);
   `anotar` (lo que cambió «Preparar paquete» y cómo salió la validación); `TURNO` y

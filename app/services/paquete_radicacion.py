@@ -229,7 +229,7 @@ def aplicar_regla(carpeta: Path, clave: str, regla: Optional[dict], del_zip: Ite
     quien = f"Instructivo de {regla['entidad']}"
     if regla.get("extensiones_en_minuscula"):
         for p in sorted(carpeta.iterdir()):
-            if not p.is_file() or p.suffix == p.suffix.lower():
+            if not p.is_file() or inf.es_del_sistema(p.name) or p.suffix == p.suffix.lower():
                 continue
             nuevo = p.stem + p.suffix.lower()
             if _renombrar(carpeta, p.name, nuevo):
@@ -518,17 +518,38 @@ def paquete_de(clave: str, entidad: str, paquetes: ap.Paquetes) -> Optional[tupl
     return None
 
 
-def _tocado_a_mano(carpeta: Path, manifiesto: dict) -> bool:
+def _tocado_a_mano(carpeta: Path, manifiesto: dict, anotado_en: Optional[float] = None) -> bool:
     """¿La carpeta del paquete tiene algo distinto de lo que el motor anotó?
-    Un archivo de más, de menos, con otro nombre o con otro peso."""
+    Un archivo de más, de menos, con otro nombre o con otro peso; una
+    subcarpeta; o un archivo guardado después de la última vez que el motor
+    anotó el paquete (`anotado_en`: alguien lo cambió por dentro sin cambiarle
+    el peso). Ante la duda, sí: un paquete tocado no se vuelve a armar solo.
+    Lo que Windows deja en cualquier carpeta (Thumbs.db) no cuenta."""
     anotado = {str(a.get("nombre")): a.get("bytes") for a in manifiesto.get("archivos") or []}
+    real: dict[str, int] = {}
     try:
-        real = {p.name: p.stat().st_size for p in carpeta.iterdir() if p.is_file()}
+        for p in carpeta.iterdir():
+            if p.is_dir():
+                return True
+            if inf.es_del_sistema(p.name):
+                continue
+            datos = p.stat()
+            if anotado_en is not None and datos.st_mtime > anotado_en + 2:
+                return True
+            real[p.name] = datos.st_size
     except OSError:
         return True
     if set(anotado) != set(real):
         return True
     return any(peso is not None and peso != real[n] for n, peso in anotado.items())
+
+
+def _anotado_en(dia: Path, nombre: str) -> Optional[float]:
+    """Cuándo escribió el motor por última vez lo anotado de ese paquete."""
+    try:
+        return ap._ruta_manifiesto(dia, nombre).stat().st_mtime
+    except OSError:
+        return None
 
 
 def _por_que_no_va(d: dict) -> str:
@@ -640,7 +661,9 @@ def preparar_factura(
     paquetes = paquetes or ap.Paquetes(base_destino)
     previo = None if de_nuevo else paquete_de(clave, entidad, paquetes)
     anotado = ap.leer_manifiesto(*previo) if previo else None
-    a_mano = bool(previo and anotado and _tocado_a_mano(previo[0] / previo[1], anotado))
+    a_mano = bool(
+        previo and anotado and _tocado_a_mano(previo[0] / previo[1], anotado, _anotado_en(*previo))
+    )
     if not a_mano and not en_y["documentos"]:
         return _no_se_preparo(
             base,
@@ -1030,6 +1053,17 @@ def _trabajar(claves: list[str], quien: str, marcadas: frozenset, de_nuevo: bool
         logger.exception("[PAQUETE] falló")
         with _LOCK:
             _ESTADO.update(estado="ERROR", avance="", error=str(e), fin=_ahora())
+    finally:
+        # Pase lo que pase, no queda «preparando» para siempre: mientras diga
+        # eso, nadie puede preparar otro paquete ni armar en el paso 2.
+        with _LOCK:
+            if _ESTADO["estado"] == "PREPARANDO":
+                _ESTADO.update(
+                    estado="ERROR",
+                    avance="",
+                    error="La preparación se cortó antes de terminar. Vuelva a intentarlo.",
+                    fin=_ahora(),
+                )
 
 
 def iniciar(

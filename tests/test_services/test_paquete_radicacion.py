@@ -645,6 +645,50 @@ class TestVolverAPreparar:
         assert "1 documento repetido." in r["pendiente"]
 
 
+class TestCuandoUnPaqueteEstaTocadoAMano:
+    """Un paquete tocado no se vuelve a armar solo: se perdería lo que alguien
+    le hizo. Ante la duda, está tocado."""
+
+    def _listo(self, servidor, tmp_path):
+        r = preparar(servidor, tmp_path, "920004")
+        carpeta = Path(r["carpeta"])
+        anotado = ap.leer_manifiesto(carpeta.parent, carpeta.name)
+        cuando = pr._anotado_en(carpeta.parent, carpeta.name)
+        assert pr._tocado_a_mano(carpeta, anotado, cuando) is False
+        return carpeta, anotado, cuando
+
+    def test_un_archivo_cambiado_por_dentro_sin_cambiarle_el_peso(self, servidor, tmp_path):
+        import os
+
+        carpeta, anotado, cuando = self._listo(servidor, tmp_path)
+        historia = carpeta / "HEV_900006037_HUS920004.pdf"
+        historia.write_text("historia de la 920004"[::-1], encoding="utf-8")  # el mismo peso
+        os.utime(historia, (cuando + 60, cuando + 60))
+        assert pr._tocado_a_mano(carpeta, anotado, cuando) is True
+        r = preparar(servidor, tmp_path, "920004")
+        assert r["como"] == pr.REVISADO_COMO_ESTABA
+        assert historia.read_text(encoding="utf-8") == "historia de la 920004"[::-1]
+
+    def test_una_subcarpeta_que_alguien_creo(self, servidor, tmp_path):
+        carpeta, anotado, cuando = self._listo(servidor, tmp_path)
+        poner(carpeta, "lo que falta/nota.txt", "pedir el CUV")
+        assert pr._tocado_a_mano(carpeta, anotado, cuando) is True
+        r = preparar(servidor, tmp_path, "920004")
+        assert r["como"] == pr.REVISADO_COMO_ESTABA
+        assert (carpeta / "lo que falta" / "nota.txt").is_file()
+
+    def test_lo_que_deja_windows_no_cuenta_como_un_cambio(self, servidor, tmp_path):
+        import os
+
+        carpeta, anotado, cuando = self._listo(servidor, tmp_path)
+        poner(carpeta, "Thumbs.db", "miniaturas")
+        os.utime(carpeta / "Thumbs.db", (cuando + 60, cuando + 60))
+        assert pr._tocado_a_mano(carpeta, anotado, cuando) is False
+        r = preparar(servidor, tmp_path, "920004")
+        assert r["como"] == pr.ARMADO_DE_Y
+        assert "Thumbs.db" not in [d["nombre"] for d in r["documentos"]]
+
+
 class TestLoAnotadoParaElPaso3:
     """El paquete queda en la misma carpeta del paso 2 de «Radicar facturas
     nuevas», y el paso 3 lo muestra con lo que le quedó pendiente."""
@@ -901,6 +945,19 @@ class TestEnSegundoPlano:
         pr.iniciar(["920001"], "la radicadora")
         e = self._esperar("ERROR")
         assert "queda dentro de una carpeta de origen" in e["error"]
+        assert pr.ocupado() == ""
+
+    def test_si_el_trabajo_se_corta_no_queda_preparando_para_siempre(self, monkeypatch):
+        """Mientras diga «preparando», nadie puede preparar ni armar en el paso 2."""
+
+        def cortado(*a):
+            raise SystemExit(1)
+
+        monkeypatch.setattr(pr, "preparar", cortado)
+        monkeypatch.setattr(threading, "excepthook", lambda _a: None)
+        pr.iniciar(["920001"], "la radicadora")
+        e = self._esperar("ERROR")
+        assert "se cortó antes de terminar" in e["error"]
         assert pr.ocupado() == ""
 
     def test_pide_al_menos_una_y_tiene_tope(self):
