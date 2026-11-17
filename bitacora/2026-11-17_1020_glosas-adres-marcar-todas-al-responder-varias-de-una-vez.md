@@ -45,6 +45,18 @@ lado distinto, según lo largo del nombre.
   - Mayús + clic marca el tramo completo.
 - **Falta el caso real:** que Yesid lo use con su factura de 128 glosas.
 
+**La primera batería salió ROJO, por una prueba de otra pantalla:**
+- La que falló fue
+  `test_lo_que_salio_en_la_prueba_de_radicar_facturas.py::test_en_el_navegador_los_pasos_1_y_2…`,
+  de «Radicar facturas nuevas», una pantalla que este cambio no toca.
+- La causa sale del registro: después de escoger «Ver: ARMADA», la prueba
+  esperaba que la tabla tuviera 2 renglones, pero ya los tenía de la búsqueda
+  anterior. Con la máquina ocupada leyó el pedido viejo, «…&buscar=96», sin
+  «ver».
+- Ahora espera a que llegue el pedido con «ver=ARMADA».
+- Pasa sola y con la máquina ocupada. **La falla no se pudo repetir a
+  voluntad:** la causa es la que muestra el registro.
+
 #### PENDIENTE
 
 - El caso real: la ventana con la factura de la causal 4010.
@@ -67,3 +79,5 @@ lado distinto, según lo largo del nombre.
 - `tests/test_frontend/test_responder_varias_glosas_en_pantalla.py`: 14 pruebas
   nuevas. El buscador de funciones ahora también encuentra las `async`.
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.6) y `.docx`.
+- `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_radicar_facturas.py`:
+  la espera del pedido con «ver=ARMADA» antes de leerlo.
