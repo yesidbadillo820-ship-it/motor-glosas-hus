@@ -58,9 +58,19 @@ La causa no está comprobada. Hay dos explicaciones posibles:
 - el reloj del PC va unos segundos adelante del de SIIFA;
 - SIIFA compara contra la hora de Colombia sin tener en cuenta la «Z».
 
-Si el piloto vuelve a fallar antes del mediodía, es la segunda, y se carga
-después de las 12:30. El arreglo de fondo en el bot se hace cuando se sepa
-cuál de las dos es.
+**Se comprobó:** con la fecha escrita (17-11, 12:00 UTC) el piloto volvió a
+fallar a las 10:49, y el reloj del PC estaba bien. SIIFA ve «12:00» como
+posterior a las 10:49 de Colombia. La validación es nueva, porque hasta el
+03-11 las cargas sin fecha entraban.
+
+Además, el auditor corrió el cargue completo sin que el piloto saliera bien.
+Lo paró con Ctrl+C después de 17 errores, sin que se subiera nada.
+
+**Arreglo del bot** (`siifa_client.fecha_respuesta_iso`): la fecha de hoy va a
+las 05:00 UTC, que es la medianoche de Colombia. Así queda en el pasado y en
+el mismo día, lea SIIFA la hora como UTC o como hora de Colombia. Las fechas
+pasadas siguen a las 12:00 UTC, como siempre. Ya no hace falta cargar «antes
+de las 7 de la noche».
 
 **El auditor pidió también** saber qué glosas ya respondidas ratificó la EPS,
 para mandar la subsanación. Se le dieron los comandos para bajar el informe
@@ -77,3 +87,13 @@ completo de cada IPS y pasarlo por `siifa_estado_tramite.py
 
 #### LO QUE SIGUE
 - Con la verificación del cargue, sumar estas 1.016 al informe de cargues.
+
+#### CHANGELOG
+- `tools/siifa_client.py`: nueva `fecha_respuesta_iso(dia, hoy=None)` y la
+  constante `COLOMBIA` (UTC-5 fijo, sin depender de `tzdata`). `_ahora_iso()`
+  manda hoy a las `T05:00:00Z`, ya no la hora UTC del momento.
+- `tools/responder_glosas_siifa.py`: `_fecha_iso()` usa
+  `fecha_respuesta_iso()`.
+- `tests/test_tools/test_responder_glosas_siifa.py`: 5 pruebas: fecha pasada,
+  fecha de hoy, fecha futura, archivo sin fecha y la fecha del Excel.
+- `docs/CONTEXTO_SIIFA.md`: la nueva validación de SIIFA.

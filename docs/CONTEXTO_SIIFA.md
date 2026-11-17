@@ -170,6 +170,16 @@ Las validaciones automáticas del `PUT .../Respuesta` que hay que respetar:
   **activo** y pertenecer al grupo **RESPUESTA**.
 - `fechaRespuesta` debe ser **posterior** a la fecha de formulación de la
   glosa (no se puede responder "antes" de que la EPS la formuló).
+- `fechaRespuesta` **no puede ser posterior a la fecha actual** («La fecha de
+  respuesta no puede ser superior a la fecha actual»).
+  - Esta validación apareció entre el 03-11 y el 17-11-2026.
+  - El 17-11, a las 10:49 de la mañana, SIIFA rechazó dos fechas que hasta
+    entonces pasaban: la hora UTC del momento y «hoy a las 12:00 UTC». Todo
+    indica que compara contra la hora de Colombia sin tener en cuenta la «Z».
+  - Por eso el bot (`siifa_client.fecha_respuesta_iso`) manda la fecha de hoy
+    a las **05:00 UTC**, que es la medianoche de Colombia. Las fechas pasadas
+    van a las 12:00 UTC, como siempre.
+  - Ya no hay que cargar «antes de las 7 de la noche».
 
 ## 4) Plazos del trámite de glosa en SIIFA (Res. 1962/2025 y Ley 1438/2011, Art. 57)
 
