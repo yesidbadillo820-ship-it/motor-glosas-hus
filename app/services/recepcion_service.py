@@ -1757,6 +1757,15 @@ class RecepcionService:
                             # el valor que la glosa ya tenía guardado.
                             if sin_valor and k == "valor_objetado":
                                 continue
+                            # 17-11-2026 (recorrido, paso 8). Ojo antes de
+                            # «arreglar» esto: la hoja de ratificadas no trae
+                            # cuándo se radicó la factura, y ese vacío BORRA la
+                            # fecha guardada. Se probó conservarla y se quitó:
+                            # la fecha de recepción pasa a ser la de la
+                            # ratificación, y «Re-analizar» contaba los días
+                            # entre las dos y escribía RE9502 (extemporánea) en
+                            # una glosa que había llegado a tiempo. Qué fechas
+                            # debe guardar una ratificación va con P-93.
                             setattr(existente, k, v)
                         if sin_valor:
                             valor = float(existente.valor_objetado or 0)

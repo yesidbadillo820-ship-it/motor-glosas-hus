@@ -628,6 +628,36 @@ def hallazgos(origen: Optional[Path] = None) -> dict:
     return {"hay": True, "grupos": grupos, "facturas_del_informe": total} | _del_informe(meta)
 
 
+#: Las listas de lo que el informe todavía tiene sin radicar. En ellas importa
+#: saber cuáles marcó ya el radicador en el paso 3 de «Radicar facturas nuevas»:
+#: el informe no las ve radicadas hasta que el DGH las reciba (17-11-2026).
+SIN_RADICAR = frozenset({LISTA, PENDIENTE_INCOMPLETA, PENDIENTE_VENCIDA, PENDIENTE_SIN_FECHA})
+
+
+def marcadas_por_lista(claves: Iterable[str], origen: Optional[Path] = None) -> dict[str, int]:
+    """De esas facturas (por su clave), cuántas hay en cada lista de lo que
+    falta por radicar. Se pregunta de a 500, para que sirva con miles."""
+    claves = sorted({str(c) for c in claves if c})
+    if not claves:
+        return {}
+    con = _abrir(origen)
+    if con is None:
+        return {}
+    cuenta: dict[str, int] = {}
+    codigos = sorted(SIN_RADICAR)
+    with closing(con):
+        for i in range(0, len(claves), 500):
+            trozo = claves[i : i + 500]
+            for r in con.execute(
+                "SELECT codigo, COUNT(*) AS n FROM hallazgo WHERE codigo IN "
+                f"({','.join('?' * len(codigos))}) AND clave IN ({','.join('?' * len(trozo))}) "
+                "GROUP BY codigo",
+                [*codigos, *trozo],
+            ):
+                cuenta[r["codigo"]] = cuenta.get(r["codigo"], 0) + r["n"]
+    return cuenta
+
+
 @dataclass(frozen=True)
 class Filtros:
     """Lo que se puede escoger en la lista de un hallazgo."""

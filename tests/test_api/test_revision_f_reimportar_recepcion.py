@@ -54,7 +54,13 @@ def _plano(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip().upper()
 
 
-def _excel(valor=35136, fecha_rec="08/09/2026", hoja="INICIAL", fecha_dgh="08/09/2026"):
+def _excel(
+    valor=35136,
+    fecha_rec="08/09/2026",
+    hoja="INICIAL",
+    fecha_dgh="08/09/2026",
+    fecha_rad="28/08/2026",
+):
     wb = Workbook()
     h1 = wb.active
     h1.title = hoja
@@ -63,7 +69,7 @@ def _excel(valor=35136, fecha_rec="08/09/2026", hoja="INICIAL", fecha_dgh="08/09
         [
             "YESID PEREZ",
             "16/09/2026",
-            "28/08/2026",
+            fecha_rad,
             fecha_dgh,
             fecha_rec,
             "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD",
@@ -711,3 +717,63 @@ def test_la_pantalla_avisa_la_glosa_sin_hoja_anotada(client, db_session, llamada
     assert "guardado $35.136 · el archivo trae $35.137" in html, html
     assert "Se pasaron a RATIFICADA" not in html
     assert "1 glosa ya estaba contestada." in html
+
+
+# ── 17-11-2026: una glosa ratificada no sale extemporánea al re-analizarla ───
+#
+# Recorrido paso a paso, paso 8. Se pasó una factura de prueba por toda la
+# cadena: radicada, glosada a tiempo, contestada y luego ratificada. La hoja de
+# ratificadas del libro de Cartera no trae la fecha en que se radicó la factura,
+# y al pasar a RATIFICADA (P-93) esa fecha se borra de la glosa.
+#
+# Se probó conservarla, y NO se hizo: la fecha de recepción pasa a ser la de la
+# ratificación, y «Re-analizar» cuenta los días hábiles entre las dos. Con la
+# de radicación guardada escribía RE9502 («glosa no procede, aceptación
+# tácita») en una glosa que había llegado a tiempo. Qué fechas debe guardar una
+# ratificación lo decide Yesid, con P-93. Estas pruebas cuidan que nadie lo
+# «arregle» sin mirar la extemporaneidad.
+
+
+def _contestada_y_luego_ratificada(client, db_session):  # noqa: F811
+    """La glosa llega a los 7 días hábiles de radicada la factura (28-08 →
+    08-09), se defiende, y la ratificación llega el 20-10: a más de 20 días
+    hábiles de la radicación. La fila de la ratificación no trae esa fecha."""
+    _importar(db_session)
+    _reanalizar(client, _la_glosa(db_session))
+    antes = _la_glosa(db_session)
+    assert antes.fecha_radicacion_factura is not None
+    assert "EXTEMPOR" not in _plano(antes.dictamen)
+    _importar(db_session, hoja="R", fecha_rec="20/10/2026", fecha_dgh="20/10/2026", fecha_rad=None)
+    return _la_glosa(db_session)
+
+
+def test_la_ratificada_no_guarda_fechas_que_den_una_extemporaneidad_falsa(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+    from app.services.recepcion_service import _dias_habiles
+
+    g = _contestada_y_luego_ratificada(client, db_session)
+    assert g.estado == "RATIFICADA"  # P-93: se hace como antes
+    # La pareja de fechas guardada no puede medir el plazo de la glosa inicial:
+    # o falta la de radicación, o entre las dos no pasan los 20 días hábiles.
+    if g.fecha_radicacion_factura is not None:
+        dias = _dias_habiles(g.fecha_radicacion_factura, g.fecha_recepcion)
+        assert dias <= DIAS_HABILES_LIMITE_EXTEMPORANEA, dias
+
+
+def test_re_analizar_la_ratificada_no_escribe_extemporaneidad(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    g = _contestada_y_luego_ratificada(client, db_session)
+
+    _reanalizar(client, g)
+
+    despues = _la_glosa(db_session)
+    assert despues.codigo_respuesta != "RE9502", despues.codigo_respuesta
+    papel = _plano(despues.dictamen)
+    assert "EXTEMPOR" not in papel and "ACEPTACIÓN TÁCITA" not in papel
