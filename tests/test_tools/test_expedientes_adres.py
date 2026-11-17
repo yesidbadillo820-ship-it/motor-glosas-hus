@@ -1677,3 +1677,537 @@ class TestLaRespuestaDeRtaAdresEvidencias:
         (tmp_path / "RESPUESTAS A GLOSA").mkdir()
         assert ex.buscar_carpeta(tmp_path, ex.CARPETA_RESPUESTAS).name == "RESPUESTAS A GLOSA"
         assert ex.buscar_carpeta(paq.soportes, ex.CARPETA_RESPUESTAS) is None
+
+
+# ─── El piloto de verdad del 17-11-2026 ──────────────────────────────────────
+
+GRUPO_RGB = "<</S/Transparency/CS/DeviceRGB/I true>>"
+
+
+def con_transparencias(ruta: Path, paginas: list[str], grupo: str = GRUPO_RGB) -> Path:
+    """Un PDF como los de verdad: figuras transparentes (un logo, un sello) y,
+    en cada página, el `/Group` que dice en qué colores se mezclan."""
+    doc = fitz.open()
+    for n, texto in enumerate(paginas):
+        pagina = doc.new_page()
+        y = 72
+        for linea in texto.split("\n"):
+            pagina.insert_text((60, y), linea, fontsize=7)
+            y += 12
+        for i in range(8):
+            caja = fitz.Rect(60 + i * 40, 300 + i * 20 + n * 15, 300 + i * 40, 480 + i * 20)
+            pagina.draw_rect(
+                caja,
+                color=(0.1 * (i % 5), 0.7, 0.3),
+                fill=(0.9 - 0.08 * i, 0.3, 0.2 * (i % 4)),
+                fill_opacity=0.4 + 0.05 * i,
+            )
+        if grupo:
+            doc.xref_set_key(pagina.xref, "Group", grupo)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(ruta)
+    doc.close()
+    return ruta
+
+
+def grupo_de(ruta: Path, pagina: int) -> tuple[str, str]:
+    doc = fitz.open(ruta)
+    try:
+        return doc.xref_get_key(doc.page_xref(pagina), "Group")
+    finally:
+        doc.close()
+
+
+class TestLasPaginasConTransparencias:
+    """El piloto del 17-11-2026 en el PC de cartera armó tres facturas y ninguna
+    pasó la comprobación: «las páginas del folio no son las de los originales».
+    Al copiar una página no se copiaba su `/Group`, y una página con un logo
+    transparente quedaba dibujada apenas distinta. El bot frenó y no dejó nada;
+    lo que faltaba era copiar ese dato para que la página quede IGUAL."""
+
+    def _factura_con_logo(self, paq: PaqueteDePrueba, factura: str) -> Path:
+        con_sueltos(paq, factura)
+        cufe = cufe_de(factura)
+        return con_transparencias(
+            paq.facturas / f"{NIT}_{factura}_FACTURA.pdf",
+            [hoja_factura(factura, cufe), hoja_dian(factura, cufe)],
+        )
+
+    def test_la_factura_con_logo_transparente_queda_igual_a_la_original(self, paq):
+        original = self._factura_con_logo(paq, "HUS100120")
+        antes = paq.huella()
+        paq.correr("--aplicar")
+        assert paq.huella() == antes
+        fila = paq.control()["HUS100120"]
+        assert fila["Estado final"] == "COMPLETO"
+        final = paq.final("CAROLINA", "HUS100120", "FACTURA.pdf")
+        # La factura, el detallado y la representación gráfica: la 1 y la 3 son
+        # del mismo PDF, copiado en dos tramos, y las dos conservan su grupo.
+        assert grupo_de(final, 0) == ("dict", GRUPO_RGB)
+        assert grupo_de(final, 2) == ("dict", GRUPO_RGB)
+        de_antes, de_ahora = ex.mirar_pdf(original).huellas, ex.mirar_pdf(final).huellas
+        assert [de_ahora[0], de_ahora[2]] == de_antes
+
+    def test_sin_el_grupo_la_comprobacion_frena_y_dice_cuales_paginas(self, paq, monkeypatch):
+        """Lo que pasó en el PC: así se sabe que la comprobación sí lo nota."""
+        self._factura_con_logo(paq, "HUS100121")
+        monkeypatch.setattr(ex, "copiar_grupos", lambda *a, **k: None)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100121"]
+        assert fila["Estado final"] == "PENDIENTE"
+        motivo = fila["Motivo por el que quedó pendiente"]
+        assert "no son las de los originales" in motivo
+        assert "páginas 1, 3" in motivo
+        assert f"{NIT}_HUS100121_FACTURA.pdf" in motivo
+        assert "dicen lo mismo, pero no se ven igual" in motivo
+        assert not list(paq.salida.rglob("*.pdf"))
+        assert not list(paq.salida.rglob("*.xml"))
+
+    def test_el_soporte_con_transparencias_entra_igual_al_folio_de_soportes(self, paq):
+        carpeta = con_sueltos(paq, "HUS100122")
+        original = con_transparencias(carpeta / "3 AYUDAS DIAGNOSTICAS.pdf", hojas("lab", 2))
+        paq.correr("--aplicar")
+        assert paq.control()["HUS100122"]["Estado final"] == "COMPLETO"
+        final = paq.final("CAROLINA", "HUS100122", "EPICRIS.pdf")
+        datos = ex.mirar_pdf(final)
+        assert datos.portada == [
+            ["1.HISTORIA CLINICA", 2],
+            ["2.AYUDAS DIAGNOSTICAS", 7],
+            ["3.OTROS", 9],
+        ]
+        assert datos.huellas[6:8] == ex.mirar_pdf(original).huellas
+        assert grupo_de(final, 6) == ("dict", GRUPO_RGB)
+        assert grupo_de(final, 1)[0] == "null"  # la que no lo traía sigue sin él
+
+    def test_el_grupo_con_perfil_de_color_se_copia_con_su_perfil_y_una_sola_vez(self, tmp_path):
+        """El grupo puede apuntar a un perfil de color que comparten las páginas."""
+        perfil = b"perfil de color de mentiras " * 20
+        origen = fitz.open()
+        for n in range(2):
+            origen.new_page().insert_text((60, 72), f"hoja {n} con perfil de color")
+        flujo = origen.get_new_xref()
+        origen.update_object(flujo, "<</N 3/Alternate/DeviceRGB>>")
+        origen.update_stream(flujo, perfil)
+        colores = origen.get_new_xref()
+        origen.update_object(colores, f"[/ICCBased {flujo} 0 R]")
+        grupo = origen.get_new_xref()
+        origen.update_object(grupo, f"<</Type/Group/S/Transparency/CS {colores} 0 R>>")
+        for n in range(2):
+            origen.xref_set_key(origen.page_xref(n), "Group", f"{grupo} 0 R")
+        destino = fitz.open()
+        destino.new_page()  # la portada: lo copiado no empieza en la primera página
+        destino.insert_pdf(origen)
+        ex.copiar_grupos(origen, destino, 0, 1, 1, {})
+        destino.save(tmp_path / "copia.pdf", garbage=3, deflate=True)
+        destino.close()
+        origen.close()
+
+        copia = fitz.open(tmp_path / "copia.pdf")
+        assert copia.xref_get_key(copia.page_xref(0), "Group")[0] == "null"
+        suyos = [copia.xref_get_key(copia.page_xref(n), "Group") for n in (1, 2)]
+        assert suyos[0] == suyos[1] and suyos[0][0] == "xref"
+        del_grupo = copia.xref_object(int(suyos[0][1].split()[0]), compressed=True)
+        assert "/S/Transparency" in del_grupo
+        de_colores = copia.xref_object(int(del_grupo.split("/CS ")[1].split()[0]), compressed=True)
+        assert de_colores.startswith("[/ICCBased ")
+        del_perfil = int(de_colores.split()[1])
+        assert copia.xref_stream(del_perfil) == perfil
+        assert "/N 3" in copia.xref_object(del_perfil, compressed=True)
+        copia.close()
+
+    def test_un_grupo_demasiado_enredado_no_tumba_el_armado(self, tmp_path):
+        """Si no se puede copiar, se sigue: la comprobación dirá si hacía falta."""
+        origen = fitz.open()
+        origen.new_page().insert_text((60, 72), "hoja")
+        anterior = "/DeviceRGB"
+        for _ in range(12):  # una cadena de objetos más honda de lo que se acepta
+            nuevo = origen.get_new_xref()
+            origen.update_object(nuevo, f"[{anterior}]")
+            anterior = f"{nuevo} 0 R"
+        origen.xref_set_key(origen.page_xref(0), "Group", f"<</S/Transparency/CS {anterior}>>")
+        destino = fitz.open()
+        destino.insert_pdf(origen)
+        ex.copiar_grupos(origen, destino, 0, 0, 0, {})
+        assert destino.xref_get_key(destino.page_xref(0), "Group")[0] == "null"
+        destino.close()
+        origen.close()
+
+
+# ─── El XML que no es el de la factura ───────────────────────────────────────
+
+HOSPITAL = ("E.S.E. HOSPITAL DE MENTIRAS", "900111222")
+PROVEEDOR = ("PROVEEDOR DE MENTIRAS S.A.S.", "800333444")
+
+
+def xml_dian(
+    ruta: Path,
+    numero: str,
+    raiz: str = "Invoice",
+    emisor: tuple[str, str] = HOSPITAL,
+    referida: str = "",
+    escapado: bool = False,
+    sobre: bool = True,
+) -> Path:
+    """El XML con la forma del de la DIAN: el sobre (`AttachedDocument`) con quien
+    lo expide, y adentro el documento (factura o nota), embebido o escapado."""
+    import html
+
+    nombre, nit = emisor
+    de_quien = (
+        f"<cac:PartyTaxScheme><cbc:RegistrationName>{nombre}</cbc:RegistrationName>"
+        f'<cbc:CompanyID schemeID="4" schemeName="31">{nit}</cbc:CompanyID></cac:PartyTaxScheme>'
+    )
+    referencia = (
+        "<cac:BillingReference><cac:InvoiceDocumentReference>"
+        f"<cbc:ID>{referida}</cbc:ID></cac:InvoiceDocumentReference></cac:BillingReference>"
+        if referida
+        else ""
+    )
+    documento = (
+        f'<{raiz} xmlns="urn:oasis"><ext:UBLExtensions><cbc:ID>la firma</cbc:ID>'
+        f"</ext:UBLExtensions><cbc:ID>{numero}</cbc:ID>"
+        f'<cbc:UUID schemeName="CUFE-SHA384">{cufe_de(numero)}</cbc:UUID>{referencia}'
+        f"<cac:AccountingSupplierParty><cac:Party>{de_quien}</cac:Party>"
+        "</cac:AccountingSupplierParty>"
+        f'<cac:Person><cbc:ID schemeID="CC">{PACIENTE}</cbc:ID></cac:Person>'
+        f'<cbc:PayableAmount currencyID="COP">604200.00</cbc:PayableAmount></{raiz}>'
+    )
+    if sobre:
+        adentro = html.escape(documento, quote=False) if escapado else f"<![CDATA[{documento}]]>"
+        documento = (
+            "<AttachedDocument><cbc:DocumentType>Contenedor de Factura Electrónica"
+            f"</cbc:DocumentType><cbc:ParentDocumentID>{numero}</cbc:ParentDocumentID>"
+            f"<cac:SenderParty>{de_quien}</cac:SenderParty><cac:Attachment>"
+            f"<cac:ExternalReference><cbc:Description>{adentro}</cbc:Description>"
+            "</cac:ExternalReference></cac:Attachment></AttachedDocument>"
+        )
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text('<?xml version="1.0" encoding="utf-8"?>' + documento, encoding="utf-8")
+    return ruta
+
+
+DIAN = ("Unidad Especial DIAN de mentiras", "800197268")
+PAGADOR = ("ADMINISTRADORA DE MENTIRAS", "901000111")
+
+
+def respuesta_xml(
+    ruta: Path,
+    numero: str,
+    sobre: str,
+    emisor: tuple[str, str] = DIAN,
+    dice: str = "Documento validado por la DIAN",
+    con_sobre: bool = False,
+) -> Path:
+    """Una respuesta (`ApplicationResponse`): la validación de la DIAN o un acuse
+    de recibo. Nombra la factura sobre la que es, pero no es la factura."""
+    nombre, nit = emisor
+    de_quien = (
+        f"<cac:SenderParty><cac:PartyTaxScheme><cbc:RegistrationName>{nombre}"
+        f'</cbc:RegistrationName><cbc:CompanyID schemeID="4">{nit}</cbc:CompanyID>'
+        "</cac:PartyTaxScheme></cac:SenderParty>"
+    )
+    documento = (
+        '<ApplicationResponse xmlns="urn:oasis"><ext:UBLExtensions><cbc:ID>la firma</cbc:ID>'
+        "</ext:UBLExtensions><cbc:UBLVersionID>UBL 2.1</cbc:UBLVersionID>"
+        f"<cbc:ID>{numero}</cbc:ID>{de_quien}<cac:DocumentResponse><cac:Response>"
+        f"<cbc:ResponseCode>02</cbc:ResponseCode><cbc:Description>{dice}</cbc:Description>"
+        f"</cac:Response><cac:DocumentReference><cbc:ID>{sobre}</cbc:ID>"
+        f'<cbc:UUID schemeName="CUFE-SHA384">{cufe_de(sobre)}</cbc:UUID>'
+        "</cac:DocumentReference></cac:DocumentResponse></ApplicationResponse>"
+    )
+    if con_sobre:
+        documento = (
+            f"<AttachedDocument><cbc:ParentDocumentID>{numero}</cbc:ParentDocumentID>"
+            f"{de_quien}<cac:Attachment><cac:ExternalReference><cbc:Description>"
+            f"<![CDATA[{documento}]]></cbc:Description></cac:ExternalReference>"
+            "</cac:Attachment></AttachedDocument>"
+        )
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text('<?xml version="1.0" encoding="utf-8"?>' + documento, encoding="utf-8")
+    return ruta
+
+
+class TestElXmlQueNoEsElDeLaFactura:
+    """La simulación de verdad del 17-11-2026 dejó 5 facturas pendientes con «el
+    XML … dice ser de PR…»: en la carpeta había un segundo XML que no era el de
+    la factura. No todos son un error, y de cada uno se dice qué es."""
+
+    def _con_xml(self, paq: PaqueteDePrueba, factura: str) -> Path:
+        con_sueltos(paq, factura)
+        return xml_dian(paq.facturas / f"{NIT}_{factura}_FACTURA.xml", factura)
+
+    def test_el_xml_dice_que_documento_es_y_quien_lo_expide(self, tmp_path):
+        de_factura = ex.mirar_xml(xml_dian(tmp_path / "f.xml", "HUS100130"))
+        assert (de_factura.tipo, de_factura.factura) == (ex.XML_FACTURA, "HUS100130")
+        assert (de_factura.emisor, de_factura.nit_emisor) == HOSPITAL
+        assert (de_factura.cufe, de_factura.paciente, de_factura.total) == (
+            cufe_de("HUS100130"),
+            PACIENTE,
+            604200.0,
+        )
+        nota = ex.mirar_xml(
+            xml_dian(tmp_path / "n.xml", "NC332660", "CreditNote", referida="HUS100130")
+        )
+        assert (nota.tipo, nota.factura, nota.referida) == (
+            ex.XML_NOTA_CREDITO,
+            "NC332660",
+            "HUS100130",
+        )
+        assert ex.describir_xml(nota) == (
+            "la nota crédito NC332660 (sobre la factura HUS100130), de E.S.E. HOSPITAL DE "
+            "MENTIRAS (NIT 900111222)"
+        )
+        debito = ex.mirar_xml(
+            xml_dian(tmp_path / "d.xml", "ND17", "DebitNote", referida="HUS100130")
+        )
+        assert (debito.tipo, debito.referida) == (ex.XML_NOTA_DEBITO, "HUS100130")
+
+    def test_el_documento_escapado_o_sin_sobre_se_lee_igual(self, tmp_path):
+        escapado = ex.mirar_xml(
+            xml_dian(
+                tmp_path / "e.xml", "NC332661", "CreditNote", referida="HUS100131", escapado=True
+            )
+        )
+        assert (escapado.tipo, escapado.referida) == (ex.XML_NOTA_CREDITO, "HUS100131")
+        assert escapado.cufe == cufe_de("NC332661")
+        solo = ex.mirar_xml(xml_dian(tmp_path / "s.xml", "PR5512", emisor=PROVEEDOR, sobre=False))
+        # Sin el sobre, el número es el primer ID después de la firma.
+        assert (solo.tipo, solo.factura) == (ex.XML_FACTURA, "PR5512")
+        assert (solo.emisor, solo.nit_emisor) == PROVEEDOR
+
+    def test_el_nit_con_el_digito_de_verificacion_pegado_es_el_mismo(self):
+        assert ex._mismo_nit("900111222", "9001112224")
+        assert ex._mismo_nit("900111222", "900111222")
+        assert not ex._mismo_nit("900111222", "800333444")
+        assert not ex._mismo_nit("900111222", "")
+
+    def test_la_factura_de_un_proveedor_no_frena_y_no_se_copia(self, paq):
+        """El gestor deja de soporte la factura del proveedor, con su XML."""
+        propio = self._con_xml(paq, "HUS100132")
+        xml_dian(paq.facturas / f"{NIT}_HUS100132_PROVEEDOR.xml", "PR5512", emisor=PROVEEDOR)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100132"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["Resultado de la validación"] == "OK, CON AVISOS"
+        assert (
+            "la factura PR5512, de PROVEEDOR DE MENTIRAS S.A.S. (NIT 800333444)"
+            in fila["Observaciones"]
+        )
+        copiados = list(paq.salida.rglob("*.xml"))
+        assert [c.read_bytes() for c in copiados] == [propio.read_bytes()]
+        usos = {f["archivo"]: f["uso"] for f in paq.inventario()["HUS100132"]["de_otras_carpetas"]}
+        assert "no se copia" in usos[f"{NIT}_HUS100132_PROVEEDOR.xml"]
+
+    def test_el_xml_ajeno_en_la_carpeta_del_gestor_dice_lo_mismo_en_la_hoja_de_archivos(self, paq):
+        self._con_xml(paq, "HUS100133")
+        xml_dian(
+            paq.soportes / "CAROLINA" / "HUS100133" / "factura material.xml",
+            "PR5513",
+            emisor=PROVEEDOR,
+        )
+        paq.correr()
+        fila = paq.control()["HUS100133"]
+        assert fila["Estado final"] == "LISTA PARA ARMAR"
+        usos = {f["archivo"]: f["uso"] for f in paq.inventario()["HUS100133"]["fuentes"]}
+        assert "la factura PR5513, de PROVEEDOR DE MENTIRAS" in usos["factura material.xml"]
+
+    def test_otra_factura_del_mismo_hospital_si_frena(self, paq):
+        self._con_xml(paq, "HUS100134")
+        xml_dian(paq.facturas / f"{NIT}_HUS100134_OTRA.xml", "HUS777777")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100134"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert fila["Estado inicial"] == ex.ESTADO_INCOMPLETO
+        assert (
+            "es la factura HUS777777, de E.S.E. HOSPITAL DE MENTIRAS"
+            in fila["Motivo por el que quedó pendiente"]
+        )
+        assert not list(paq.salida.rglob("*.xml"))
+
+    def test_un_xml_que_no_dice_quien_lo_expide_frena(self, paq):
+        """Sin el NIT no se puede saber que es de otra empresa: no se supone."""
+        self._con_xml(paq, "HUS100135")
+        xml(paq.facturas / f"{NIT}_HUS100135_RARO.xml", "PR5514")
+        paq.correr()
+        fila = paq.control()["HUS100135"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "es el documento PR5514" in fila["Motivo por el que quedó pendiente"]
+
+    def test_la_nota_credito_de_la_factura_no_frena_y_se_avisa_si_falta_su_pdf(self, paq):
+        self._con_xml(paq, "HUS100136")
+        xml_dian(
+            paq.facturas / f"{NIT}_HUS100136_NC.xml", "NC332662", "CreditNote", referida="HUS100136"
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100136"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert (
+            "el XML de la nota crédito NC332662 (sobre la factura HUS100136)"
+            in fila["Observaciones"]
+        )
+        assert "pero no su PDF" in fila["Observaciones"]
+        assert len(list(paq.salida.rglob("*.xml"))) == 1
+
+    def test_con_el_pdf_de_la_nota_el_folio_la_lleva_y_no_se_avisa(self, paq):
+        self._con_xml(paq, "HUS100137")
+        xml_dian(
+            paq.facturas / f"{NIT}_HUS100137_NC.xml", "NC332663", "CreditNote", referida="HUS100137"
+        )
+        _pdf(
+            paq.facturas / f"{NIT}_HUS100137_NC.pdf",
+            ["NOTA CREDITO NC332663 sobre la factura HUS100137, por el valor aceptado " * 2],
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100137"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert "pero no su PDF" not in fila["Observaciones"]
+        paginas = textos(paq.final("CAROLINA", "HUS100137", "FACTURA.pdf"))
+        assert paginas[-1].startswith("NOTA CREDITO NC332663")
+
+    def test_la_nota_credito_de_otra_factura_si_frena(self, paq):
+        self._con_xml(paq, "HUS100138")
+        xml_dian(
+            paq.facturas / f"{NIT}_HUS100138_NC.xml", "NC332664", "CreditNote", referida="HUS999999"
+        )
+        paq.correr()
+        fila = paq.control()["HUS100138"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert (
+            "la nota crédito NC332664 (sobre la factura HUS999999)"
+            in fila["Motivo por el que quedó pendiente"]
+        )
+
+    def test_la_respuesta_que_nombra_la_factura_no_pasa_por_el_xml_de_la_factura(self, paq):
+        """La validación de la DIAN nombra la factura, pero no es la factura."""
+        con_sueltos(paq, "HUS100143")
+        respuesta_xml(paq.facturas / f"{NIT}_HUS100143_FACTURA.xml", "27712345", "HUS100143")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100143"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert fila["¿Está el XML?"] == "NO"
+        assert fila["Motivo por el que quedó pendiente"] == "no está el XML de la factura"
+        assert (
+            "el documento de respuesta 27712345 («Documento validado por la DIAN», sobre la "
+            "factura HUS100143)" in fila["Observaciones"]
+        )
+        assert not list(paq.salida.rglob("*.xml"))
+
+    def test_el_acuse_de_recibo_de_la_factura_no_frena(self, paq):
+        propio = self._con_xml(paq, "HUS100144")
+        respuesta_xml(
+            paq.facturas / f"{NIT}_HUS100144_ACUSE.xml",
+            "PR8801",
+            "HUS100144",
+            PAGADOR,
+            "Acuse de recibo de Factura Electrónica de Venta",
+            con_sobre=True,
+        )
+        paq.cuadre()  # con el CUADRE no queda ningún aviso: el acuse no es uno
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100144"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["Resultado de la validación"] == "OK"
+        assert (
+            "el documento de respuesta PR8801 («Acuse de recibo de Factura Electrónica de "
+            "Venta», sobre la factura HUS100144), de ADMINISTRADORA DE MENTIRAS"
+            in fila["Observaciones"]
+        )
+        assert [c.read_bytes() for c in paq.salida.rglob("*.xml")] == [propio.read_bytes()]
+
+    def test_la_respuesta_sobre_otra_factura_del_hospital_si_frena(self, paq):
+        self._con_xml(paq, "HUS100145")
+        respuesta_xml(
+            paq.facturas / f"{NIT}_HUS100145_ACUSE.xml",
+            "PR8802",
+            "HUS999999",
+            PAGADOR,
+            con_sobre=True,
+        )
+        paq.correr()
+        fila = paq.control()["HUS100145"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "no es de esta factura" in fila["Motivo por el que quedó pendiente"]
+        assert "sobre la factura HUS999999" in fila["Motivo por el que quedó pendiente"]
+
+    def test_si_solo_esta_el_xml_ajeno_la_factura_queda_pendiente(self, paq):
+        con_sueltos(paq, "HUS100139")
+        xml_dian(paq.facturas / f"{NIT}_HUS100139_FACTURA.xml", "PR5515", emisor=PROVEEDOR)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100139"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert fila["¿Está el XML?"] == "NO"
+        motivo = fila["Motivo por el que quedó pendiente"]
+        assert "no está el XML de la factura" in motivo
+        assert "es la factura PR5515, de PROVEEDOR DE MENTIRAS" in motivo
+        assert not list(paq.salida.rglob("*.xml"))
+
+
+class TestLoQueNoEntraNoSeCalla:
+    def test_un_pdf_desconocido_en_la_carpeta_de_facturas_se_avisa(self, paq):
+        con_sueltos(paq, "HUS100140")
+        _pdf(
+            paq.facturas / f"{NIT}_HUS100140_PR5512.pdf",
+            ["FACTURA ELECTRONICA DE VENTA PR5512 del proveedor del material " * 2],
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100140"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert (
+            f"{NIT}_HUS100140_PR5512.pdf está en la carpeta de facturas y no entró"
+            in fila["Observaciones"]
+        )
+        assert "dice «factura electrónica de venta»" in fila["Observaciones"]
+        assert "PR5512" not in " ".join(textos(paq.final("CAROLINA", "HUS100140", "FACTURA.pdf")))
+
+    def test_la_poliza_no_se_avisa_porque_siempre_esta(self, paq):
+        con_sueltos(paq, "HUS100141")
+        _pdf(paq.facturas / f"{NIT}_HUS100141_INFOPOL.pdf", ["INFORMACION DE LA POLIZA SOAT " * 3])
+        paq.correr()
+        assert "INFOPOL" not in paq.control()["HUS100141"]["Observaciones"]
+
+    def test_la_nota_credito_que_nombra_otra_factura_no_entra_al_folio(self, paq):
+        con_sueltos(paq, "HUS100142")
+        _pdf(
+            paq.facturas / f"{NIT}_HUS100142_NC.pdf",
+            ["NOTA CREDITO NC332665 sobre la factura HUS999999, por el valor aceptado " * 2],
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100142"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "nombra otra factura (HUS999999)" in fila["Motivo por el que quedó pendiente"]
+        assert not list(paq.salida.rglob("*.pdf"))
+
+
+class TestLaPantallaYLasCuentas:
+    def test_la_pantalla_trae_el_numero_primero_y_lo_pendiente_con_su_motivo(self, paq, capsys):
+        """En el PC el número quedaba en el renglón de abajo, y para saber por qué
+        quedó pendiente una factura había que abrir el Excel."""
+        con_sueltos(paq, "HUS100150")
+        paq.origen("HUS100151")  # sin carpeta de soportes: queda pendiente
+        _pdf(paq.facturas / f"{NIT}_HUS100150_PR5512.pdf", ["un papel que nadie reconoce " * 4])
+        paq.correr()
+        pantalla = capsys.readouterr().out.splitlines()
+        assert "     2  Facturas encontradas" in pantalla
+        assert "     1  Pendientes de revisión" in pantalla
+        cuentas = [r for r in pantalla if r.startswith("  ") and r[2:6].strip().isdigit()]
+        assert cuentas and all(not r.rstrip()[-1].isdigit() for r in cuentas if "#" not in r)
+        donde = pantalla.index("  PENDIENTES, CON SU MOTIVO")
+        assert pantalla[donde + 1].strip() == "HUS100151 (sin responsable)"
+        assert "no tiene carpeta de soportes" in pantalla[donde + 2]
+        avisos = pantalla.index("  AVISOS (no frenan la factura; mírelos en el control)")
+        assert "no entró a ningún folio" in " ".join(pantalla[avisos:])
+        assert "en: HUS100150" in " ".join(pantalla[avisos:])
+
+    def test_las_cuentas_dicen_cuantas_traian_la_portada_vieja(self, paq):
+        con_sueltos(paq, "HUS100152")
+        paq.origen("HUS100153")
+        folio_del_gestor(
+            paq.carpeta("CAROLINA", "HUS100153-OK") / f"{NIT}_HUS100153_EPICRIS.pdf",
+            [["2 HISTORIA CLINICA", 2], ["6 OTROS", 6]],
+            hojas("historia", 4) + hojas("otros", 2),
+        )
+        paq.correr()
+        cuentas = dict(ex.resumen(ex.inventariar(paq.soportes, paq.facturas, paq.detallados)[0]))
+        assert cuentas["Necesitan la portada nueva en el folio de soportes"] == 2
+        assert cuentas["    de esas, traían la portada vieja (se les cambia por la nueva)"] == 1
+        assert cuentas["Necesitan unir sus soportes"] == 1
