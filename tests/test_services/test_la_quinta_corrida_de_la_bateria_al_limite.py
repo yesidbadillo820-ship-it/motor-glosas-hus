@@ -679,7 +679,11 @@ class TestLoQueDejaLaQuintaCorrida:
             assert "«EL HOSPITAL VERIFICARÁ" not in ESCRITOS[caso]
             assert "“EL HOSPITAL VERIFICARÁ" not in ESCRITOS[caso]
 
-    @pytest.mark.parametrize("caso", ["L004", "L007", "L008"])
+    # El L007 ya no: le atribuye a la Resolución 2284 «…Y RECHAZA LA MODIFICACIÓN
+    # UNILATERAL DE VALORES SIN FUNDAMENTO», que su texto no dice, y desde la décima
+    # corrida (17-11-2026) queda NO LISTO por la cita
+    # (test_la_decima_corrida_de_la_bateria_al_limite.py).
+    @pytest.mark.parametrize("caso", ["L004", "L008"])
     def test_los_que_salieron_bien_siguen_sin_freno(self, monkeypatch, caso):
         r, _recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
         assert not r.bloqueado_para_radicar

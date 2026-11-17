@@ -975,6 +975,87 @@ cd C:\motor-glosas\repo
 .\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
 ```
 
+## La décima corrida, ya con el #1166, y MG-21 (17-11-2026, 09:12)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1166 (código 1724c45e): 7
+minutos, todo escrito por Groq, con la IA de pago apagada. Se pidió segundo intento en
+10 de los 16 análisis.
+
+| De los 15 casos de cobro doble y de cantidades | Novena corrida | Décima corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula | los 15 | los 15 |
+| Quedan NO LISTO, con razón | 3 | 8: L003, L006, L087, L088 y L089 (los frenos); L009, L010 y L011 (el contrato) |
+| LISTO y mal por lo que escribió la IA | 9 | 2: L001 y L002 |
+| LISTO y dudoso | 1 | 3: L004, L008 y L086 |
+| LISTO y bien | 2 | 2: L005 y L007 |
+
+**Lo que salió mal:**
+- **L001:** «EL CARGO NO REPRESENTA UN DOBLE COBRO… NO SE HA COMPROBADO LA EXISTENCIA DE
+  DOS ATENCIONES INDEPENDIENTES… SE REAFIRMA QUE EL CARGO ES LEGÍTIMO», y le atribuye a la
+  Resolución 2284 que «RECHAZA LA MODIFICACIÓN UNILATERAL DE VALORES SIN FUNDAMENTO».
+- **L002:** «SEGÚN NUESTROS REGISTROS INTERNOS… CONFIRMAN LA UNICIDAD DE LA ATENCIÓN» y
+  «…LO CUAL NO SE HA DEMOSTRADO EN EL PRESENTE RECLAMO».
+- **L099:** «LA RESOLUCIÓN 2284/2023 DEL MINISTERIO DE SALUD ESTABLECE LAS CAUSALES DE
+  GLOSA Y REQUIERE QUE LA ENTIDAD DEMUESTRE LA FALTA DE SOPORTE».
+
+**Lo que se hizo el 17-11, después de esta corrida:**
+- **MG-21, decisión de Yesid del mismo día** («Sí, que lo arme el motor» y «Sí, una
+  fija»). Cuando la entidad precisa el cobro doble o la diferencia de cantidades con sus
+  cifras, el escrito de esa causal ya no lo escribe la IA. El motor lo arma con:
+  1. el encabezado;
+  2. lo que precisa la entidad, copiado de la glosa tal cual detrás de «LA ENTIDAD
+     SEÑALA:»;
+  3. la fórmula;
+  4. la oración fija «LO ANTERIOR, CONFORME AL TRÁMITE DE GLOSAS DE LA RESOLUCIÓN 2284
+     DE 2023.»;
+  5. la petición.
+
+  En esta batería eso es L001 a L008 enteros y la sección de cantidades de L086 a L089.
+  Lo siguen escribiendo la IA y sus frenos:
+  - la tarifa con la cantidad adentro (L009 a L011);
+  - las secciones de tarifa y de soportes;
+  - el L099.
+
+  Detalle en MG-21 (`docs/DECISIONES_DEL_AUDITOR.md`).
+- **Lo que la Resolución 2284 no dice.** El revisor de citas no acusaba lo atribuido a la
+  2284 si una palabra suya estaba en el texto oficial («SOPORTE», «MODIFICACIÓN»). Ese
+  texto no trae ni una vez «demostrar», «prueba» ni «unilateral», y ahora es un dato
+  (`lo_que_no_dice`, P-132). Quedan NO LISTO:
+  - el L099;
+  - el L001 y el L008, por la «MODIFICACIÓN UNILATERAL», que venía sin freno desde la
+    novena.
+
+  Medido contra los 576 escritos distintos de las baterías guardadas, marca 37 de más,
+  todos atribuciones falsas a la 2284. En el juego dorado y en el banco no marca ninguno.
+- **«REFERENCE»** (en inglés, en la sección de tarifa del L086) se corrige a
+  «REFERENCIA».
+
+**Lo que se espera en la próxima corrida.** Del L001 al L008 salen LISTO, con la
+recomendación REVISAR, escritos por el motor: la columna «Llamadas a la IA» da 0 y no
+hay segundo intento. Con los escritos de esta corrida como respuesta de la IA, el motor
+da eso y pasa los chequeos de la batería en los ocho. Lo que haya que mirar estará en lo
+que sigue escribiendo la IA.
+
+**Lo que queda sin freno:**
+- «…QUE **DEFINE** EL PROCEDIMIENTO DE GLOSAS Y RECHAZA…» (novena, L088). «DEFINE» no
+  está entre los verbos con que el revisor reconoce una atribución. Sale 45 veces en las
+  baterías y con varias normas, algunas bien citadas («LA RESOLUCIÓN 1995…, QUE DEFINE LA
+  HISTORIA CLÍNICA…»), así que agregarlo cambia mucho más que este caso. Pendiente.
+- La sección de soportes del L086: «LA RESOLUCIÓN 2284/2023… ESTABLECE QUE LA AUSENCIA DE
+  SOPORTES DE LECTURA SOLO PUEDE SER GLOSADA CUANDO NO SE HAYA PRESENTADO EL DOCUMENTO
+  REQUERIDO». Es la causal dicha con otras palabras, y es dudosa: se deja. La batería sí
+  marca allí «…REALIZADO EN LA FECHA DE ATENCIÓN SEGÚN EL PROTOCOLO INSTITUCIONAL».
+
+**Para comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
+minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
 ## Lo que no mide
 
 - **Si el argumento es bueno.** Como en las otras baterías, eso se califica leyendo.

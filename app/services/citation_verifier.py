@@ -3761,6 +3761,29 @@ def _lo_que_la_norma_no_dice(atribuido: str, no_dice: list) -> list[str]:
     return []
 
 
+def _el_pedazo_que_no_dice(atribuido: str, raices: list[str]) -> str:
+    """El pedazo de lo atribuido que trae las raíces: es el que cita el aviso.
+
+    17-11-2026 (la 2284 con «lo_que_no_dice»): «LOS CRITERIOS DE GLOSA Y RECHAZA LA
+    SUPRESIÓN DE SERVICIOS SIN PRUEBA DE DUPLICIDAD» (prueba a mano del 28-10, caso 3)
+    se marca por «prueba», y el aviso no debe citar «LOS CRITERIOS DE GLOSA», que la
+    2284 sí trata. Se parte en cada «Y» con la regla de `_se_juzga_sola`: la cola que no
+    es otra cosa atribuida va con su núcleo. Si las raíces no caben en un pedazo, va
+    todo lo atribuido. Solo cambia lo que se cita, no lo que se marca.
+    """
+    nucleos, inicio = [], 0
+    for m in _PEDAZOS_DE_LO_ATRIBUIDO.finditer(atribuido):
+        if 0 < m.start() and m.end() < len(atribuido) and _se_juzga_sola(atribuido[m.end() :]):
+            nucleos.append(atribuido[inicio : m.start()])
+            inicio = m.end()
+    nucleos.append(atribuido[inicio:])
+    for nucleo in nucleos:
+        nucleo = nucleo.strip(" ,:")
+        if nucleo and _lo_que_la_norma_no_dice(nucleo, [raices]):
+            return nucleo
+    return atribuido
+
+
 def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict) -> int:
     """Revisa que lo que el escrito le atribuye a una norma entera esté en ella.
 
@@ -3809,7 +3832,8 @@ def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict
         a_la = "a la" if articulo == "la" else "al"
         raices = _lo_que_la_norma_no_dice(atribuido, no_dice)
         if raices:
-            firma = (clave, _normalizar(atribuido))
+            citado = _el_pedazo_que_no_dice(atribuido, raices)
+            firma = (clave, _normalizar(citado))
             if firma not in vistas:
                 vistas.add(firma)
                 temas = "; ".join(materias.get("temas") or []) or "otras materias"
@@ -3819,8 +3843,8 @@ def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict
                         "severidad": "ALTA",
                         "cita": f"{tipo_llano} {numero}/{anio}",
                         "detalle": (
-                            f"El escrito le atribuye {a_la} {nombre} «{atribuido[:180]}"
-                            f"{'...' if len(atribuido) > 180 else ''}», y su texto oficial no "
+                            f"El escrito le atribuye {a_la} {nombre} «{citado[:180]}"
+                            f"{'...' if len(citado) > 180 else ''}», y su texto oficial no "
                             "trae ni una vez una palabra que empiece por "
                             f"«{'» ni por «'.join(raices)}». "
                             f"{articulo.capitalize()} {nombre} trata de: {temas}. Radicado así, "

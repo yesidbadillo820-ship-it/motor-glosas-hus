@@ -309,7 +309,11 @@ class TestLoQueDejaLaNovenaCorrida:
             c for c in _LOS_QUINCE if not gs.trae_la_formula_del_auditor(_de_cantidades(c))
         ] == []
 
-    @pytest.mark.parametrize("caso", ["L002", "L006", "L008"])
+    # El L008 ya no: le atribuye a la Resolución 2284 «…Y RECHAZA LA MODIFICACIÓN
+    # UNILATERAL DE VALORES», que su texto no dice, y desde la décima corrida
+    # (17-11-2026) queda NO LISTO por la cita
+    # (test_la_decima_corrida_de_la_bateria_al_limite.py).
+    @pytest.mark.parametrize("caso", ["L002", "L006"])
     def test_los_que_salieron_bien_o_dudosos_siguen_sin_freno(self, monkeypatch, caso):
         r, _recibido = _de_punta_a_punta(monkeypatch, caso)
         assert not r.bloqueado_para_radicar
@@ -323,15 +327,33 @@ class TestLoQueDejaLaNovenaCorrida:
         assert "EL PAGO DEL VALOR OBJETADO" in ESCRITOS["L008"]
         assert gs.donde_niega_la_diferencia(ESCRITOS["L008"]) is None
 
-    def test_lo_que_sigue_sin_freno_la_2284_que_rechaza_la_modificacion_unilateral(self):
+    def test_la_2284_que_rechaza_la_modificacion_unilateral_ya_se_marca(self):
         """Cinco de los 16 escritos le atribuyen a la Resolución 2284 que «RECHAZA LA
         MODIFICACIÓN UNILATERAL DE VALORES» (L007, L008, L087, L088 y L089; la séptima,
-        L007, también). Esa frase no está en el motor: la arma la IA. El revisor de citas
-        no la lee como atribución. Solo el L008 sale LISTO con ella."""
+        L007, también). Esa frase no está en el motor: la arma la IA. Desde la décima
+        corrida (17-11-2026) el texto oficial de la 2284 tiene el dato de lo que no dice
+        («unilateral», `app/data/materias_de_las_normas.json`, P-132), y el revisor de
+        citas la marca como atribución falsa. El L088 no: dice «QUE DEFINE EL
+        PROCEDIMIENTO… Y RECHAZA…», y «DEFINE» no está entre los verbos con que el
+        revisor reconoce una atribución (pendiente; ese escrito queda NO LISTO por los
+        soportes)."""
+        from app.services.citation_verifier import verificar_citas
+
         con_ella = sorted(
             c for c, t in ESCRITOS.items() if "MODIFICACIÓN UNILATERAL DE VALORES" in t
         )
         assert con_ella == ["L007", "L008", "L087", "L088", "L089"]
+        marcados = sorted(
+            c
+            for c in con_ella
+            if any(
+                i["tipo"] == "ATRIBUCION_FALSA"
+                and i["severidad"] == "ALTA"
+                and "RECHAZA LA MODIFICACIÓN UNILATERAL" in i["detalle"]
+                for i in verificar_citas(ESCRITOS[c], eps="")["issues"]
+            )
+        )
+        assert marcados == ["L007", "L008", "L087", "L089"]
 
     def test_lo_que_sigue_sin_freno_l088_la_carga_en_boca_del_4747(self):
         """En la sección de cantidades del L088: «…DEL DECRETO 4747 DE 2007, QUE ESTABLECE
