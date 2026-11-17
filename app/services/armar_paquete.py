@@ -5,10 +5,11 @@ Técnico 2», en `D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\<ENTIDAD>\\
 y «El radicador a mano por ahora, que el motor arme la lista».
 
 Qué lleva la carpeta de cada factura LISTA (RF-09, el listado de Yesid del
-04-11):
-- lo del ZIP de la factura en net22 (`pdf\\AAAA\\MM\\DD\\HUS…\\HUS….zip`): el
-  documento de la DIAN (`ad….xml`), la factura en PDF, el RIPS y el CUV
-  (`RIPS_…`, `RIPS_CUV_…`) y, si lo trae, el PDX. Con los nombres que les pone
+04-11; desde el 17-11-2026 el ZIP se busca primero en Y:, ver más abajo):
+- lo del ZIP de la factura: el que está en su carpeta de Y: o, si ahí no está,
+  el de net22 (`pdf\\AAAA\\MM\\DD\\HUS…\\HUS….zip`). Trae el documento de la
+  DIAN (`ad….xml`), la factura en PDF, el RIPS y el CUV (`RIPS_…`,
+  `RIPS_CUV_…`) y, si lo trae, el PDX. Con los nombres que les pone
   Facturación: no se renombra nada;
 - los soportes de la factura en Y: (HEV, EPI…). Solo se arman las LISTAS, y una
   factura con un nombre que no cumple el Anexo Técnico 2 no está LISTA (paso 1).
@@ -50,9 +51,23 @@ todos los arreglos»):
   dice quién está armando y para qué entidad (`Ocupado`); antes veía el avance
   y el resultado del otro como si fueran suyos.
 
-El piloto (RF-04 y RF-10): una factura falsa, HUS9999999, de COOSALUD, armada
-con el mismo código en `…\\RADICACION\\PILOTO\\COOSALUD\\<fecha>`, con un LEAME
-que dice que es falsa. Nunca va a una entidad.
+17-11-2026, el primer recorrido con las carpetas de verdad. Yesid reescribió
+la tarjeta del paso 2: «Una carpeta por factura LISTA, con lo del ZIP de:
+("\\\\Prime\\radicacion_2026\\10. OCTUBRE 2026 - SOPORTES RADICACION" …) y los
+soportes de: (las mismas carpetas de mes) en D:\\USUARIO
+CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION\\<ENTIDAD>\\<fecha>. Primero, los
+pilotos con la facturas falsas de todas las entidades». Con eso:
+- **El ZIP de la factura sale primero de su carpeta de Y:** (el envío del
+  ejemplo, ENV-237885, trae `HUS576677.zip` al lado de los soportes). Solo si
+  ahí no está se busca el de net22 (RF-09), y lo anotado dice de dónde salió.
+  Un ZIP de Y: cifrado o dañado no se abre: queda tal cual, con «REVISAR».
+- **La carpeta de los paquetes** es la que él escribió (`RUTA_DEFECTO`). La de
+  RF-10 (`…\\SIIFA\\RADICACION`) no tenía ningún paquete de verdad.
+- **Los pilotos son de todas las entidades** de la ficha (RADICAR FACTURAS
+  ENTIDADES): una factura falsa por entidad, `HUS99…`, cada una en
+  `<ENTIDAD>\\<fecha>`, armada con el mismo código. Lo anotado de cada una
+  dice `piloto`, y así sale en la lista y en el paso 3. Ninguna va a una
+  entidad (RF-04).
 """
 
 from __future__ import annotations
@@ -77,22 +92,33 @@ from app.services.informe_radicacion_y import _es, clave_factura
 
 logger = logging.getLogger("motor_glosas.armar_paquete")
 
-RUTA_DEFECTO = r"D:\USUARIO CARTERA\Documents\SIIFA\RADICACION"
+#: La que escribió Yesid el 17-11-2026 en la tarjeta del paso 2.
+RUTA_DEFECTO = r"D:\USUARIO CARTERA\Documents\PRUEBAS PILOTOS\RADICACION"
+#: La de RF-10 (04-11-2026), hasta el 17-11. Nunca tuvo un paquete de verdad.
+RUTA_RF10 = r"D:\USUARIO CARTERA\Documents\SIIFA\RADICACION"
 #: El manifiesto viejo, dentro de la carpeta de la factura (hasta el 10-11-2026).
 MANIFIESTO = "_ARMADO.json"
 #: Donde van desde el 11-11-2026: al lado de las carpetas de las facturas.
 CARPETA_DEL_MOTOR = "_MOTOR_NO_SUBIR"
 PREFIJO_LISTA = "LISTA_PARA_RADICAR_"
+#: Cuántas letras del nombre de la entidad van en el nombre de la lista.
+TOPE_NOMBRE_EN_LA_LISTA = 45
 _RE_DIA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TOPE_BYTES_FACTURA = 500 * 1024 * 1024
-FACTURA_PILOTO = "HUS9999999"
-ENTIDAD_PILOTO = "COOSALUD"
+#: Las facturas falsas de los pilotos: «HUS99» y cinco números, uno por entidad.
+#: Las de verdad van por las 570.000: ninguna empieza así.
+PREFIJO_PILOTO = "HUS99"
 NIT_HUS = "900006037"
 ARMADA = "ARMADA"
 YA_ESTABA = "YA ESTABA ARMADA"
 REVISAR = "REVISAR"
+#: Como sale en la lista la fila de una factura falsa.
+PILOTO = "PILOTO"
 _INVALIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _ADICIONALES = "archivosadicionales.zip"
+ZIP_DE_Y = "ZIP de Y:"
+ZIP_DE_NET22 = "ZIP de net22"
+SUELTO_DE_Y = "Y:"
 _ARCHIVOS_DEL_SISTEMA = {"thumbs.db", "desktop.ini", ".ds_store"}
 # Lo electrónico: si el ZIP de net22 ya lo trae, la copia de Y: no se copia.
 _ELECTRONICOS = {".xml", ".json"}
@@ -100,7 +126,7 @@ _ELECTRONICOS = {".xml", ".json"}
 
 def carpeta_paquetes() -> Path:
     """Dónde se arman los paquetes: `RADICACION_PAQUETES_ROOT`, si no
-    `config/radicacion_paquetes_root.txt`, si no la de RF-10."""
+    `config/radicacion_paquetes_root.txt`, si no la del 17-11-2026."""
     otra = (os.getenv("RADICACION_PAQUETES_ROOT") or "").strip()
     if otra:
         return Path(otra)
@@ -114,6 +140,20 @@ def carpeta_paquetes() -> Path:
     except OSError:
         pass
     return Path(RUTA_DEFECTO)
+
+
+def carpeta_de_soportes() -> str:
+    """La carpeta de los soportes radicados (Y:), como la tiene este equipo: la
+    del índice de soportes (`config/soportes_root.txt`). De sus carpetas de mes
+    salen el ZIP y los soportes de cada factura. «» si no se sabe."""
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        # `.raiz`, no `.stats()`: esto se pide cada vez que se abre la pantalla, y
+        # `stats()` le pregunta a la red si la carpeta existe.
+        return str(get_indexer().raiz or "")
+    except Exception:  # noqa: BLE001 — sin índice, la pantalla lo dice en palabras
+        return ""
 
 
 def sanitizar(nombre: str, defecto: str = "SIN_ENTIDAD") -> str:
@@ -348,7 +388,9 @@ class Paquetes:
     `alias`: los nombres viejos de cada entidad (el de la carpeta de Y: o el del
     DGH, con los que se armó antes del 11-11-2026): `{nombre viejo: nombre de
     hoy}`. Con ellos se encuentra lo que quedó armado en la carpeta del nombre
-    viejo. Nunca se mira la carpeta PILOTO (RF-04)."""
+    viejo. Nunca se mira la carpeta PILOTO, la del piloto único de antes del
+    17-11-2026. Los pilotos de ahora están en la carpeta de cada entidad, y
+    lo anotado de cada uno dice `piloto`: así salen marcados en el paso 3."""
 
     def __init__(self, base: Optional[Path] = None, alias: Optional[dict] = None):
         self.base = base or carpeta_paquetes()
@@ -423,6 +465,8 @@ class Paquetes:
                     "estado_paquete": str(m.get("estado") or ARMADA),
                     "n_archivos": len(m.get("archivos") or []),
                     "revisar": para_revisar(m),
+                    # La factura falsa de un piloto (17-11-2026): no se sube a nadie.
+                    "piloto": es_piloto(m),
                 }
         return list(por_clave.values())
 
@@ -488,7 +532,8 @@ def paquetes_armados(
     entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
 ) -> list[dict]:
     """Los paquetes que el paso 2 dejó armados para esa entidad, uno por factura.
-    No lee la carpeta PILOTO: la factura falsa nunca se radica (RF-04)."""
+    El de la factura falsa trae `piloto`: se puede marcar para medir el paso,
+    pero nunca se sube a una entidad (RF-04)."""
     return Paquetes(base, alias).paquetes_armados(entidad)
 
 
@@ -506,12 +551,26 @@ def _quitar_paquete(dia: Path, nombre: str) -> None:
     _ruta_manifiesto(dia, nombre).unlink(missing_ok=True)
 
 
+def _zips_de_y(fila: dict) -> list[Path]:
+    """Los comprimidos de la factura que están en su carpeta de Y: (17-11-2026).
+    El `ArchivosAdicionales.zip` de net22 no es uno de ellos."""
+    salida = [
+        Path(r)
+        for r in fila.get("archivos") or []
+        if str(r).lower().endswith(".zip") and Path(r).name.lower() != _ADICIONALES
+    ]
+    return sorted(salida, key=lambda z: z.name.lower())
+
+
 def armar_factura(
     fila: dict, destino_dia: Path, raiz_net22: str, cache: dict, de_nuevo: bool = False
 ) -> dict:
     """Arma la carpeta de una factura. Devuelve qué se copió, de dónde y qué
     faltó. No toca nada fuera de `destino_dia`. Con `de_nuevo`, la que ya
-    estaba armada en esa carpeta se arma otra vez."""
+    estaba armada en esa carpeta se arma otra vez.
+
+    El ZIP de la factura se toma de su carpeta de Y: y, si ahí no está, de
+    net22 (17-11-2026)."""
     factura = str(fila.get("factura") or "")
     nombre = sanitizar(factura, "SIN_NUMERO")
     final = destino_dia / nombre
@@ -523,6 +582,8 @@ def armar_factura(
         "f_factura": fila.get("f_factura"),
         "carpeta": str(final),
     }
+    if fila.get("piloto"):
+        base["piloto"] = True
     previo = None if de_nuevo else leer_manifiesto(destino_dia, nombre)
     if previo is not None:
         return base | {
@@ -544,18 +605,17 @@ def armar_factura(
     total = 0
     tipos_del_zip: set[str] = set()
 
-    zip_ruta = buscar_zip_net22(raiz_net22, factura, [fila.get("f_factura")], cache)
-    if zip_ruta is None:
-        faltantes.append(
-            "no se encontró el ZIP de la factura en net22\\pdf: la factura, el RIPS y el CUV "
-            "salen solo de lo que haya en Y:"
-        )
-    else:
+    def sacar(zip_ruta: Path, origen: str) -> str:
+        """Saca lo de un ZIP a la carpeta de la factura. Devuelve «» si se pudo,
+        o por qué no se abrió. Nunca un archivo tapa a otro."""
+        nonlocal total
         try:
             with zipfile.ZipFile(zip_ruta) as z:
-                for info in z.infolist():
-                    if info.is_dir():
-                        continue
+                miembros = [i for i in z.infolist() if not i.is_dir()]
+                if any(i.flag_bits & 0x1 for i in miembros):
+                    return "está cifrado"
+                vistos: set[str] = set()
+                for info in miembros:
                     nombre_zip = os.path.basename(info.filename.replace("\\", "/"))
                     if not nombre_zip or nombre_zip.lower() in _ARCHIVOS_DEL_SISTEMA:
                         continue
@@ -563,45 +623,99 @@ def armar_factura(
                         faltantes.append(f"{nombre_zip}: pasa el tope de 500 MB por factura")
                         continue
                     destino = temporal / sanitizar(nombre_zip, "archivo")
-                    if destino.exists():
+                    if destino.name.lower() in vistos:
                         motivo = "el ZIP lo trae dos veces; quedó uno"
                         notas.append(f"{nombre_zip}: {motivo}")
-                        omitidos.append(
-                            {"nombre": nombre_zip, "origen": "ZIP de net22", "motivo": motivo}
-                        )
+                        omitidos.append({"nombre": nombre_zip, "origen": origen, "motivo": motivo})
                         continue
-                    with z.open(info) as origen, open(destino, "wb") as salida:
-                        shutil.copyfileobj(origen, salida)
+                    vistos.add(destino.name.lower())
+                    if destino.exists():
+                        # Lo dejó otro ZIP de la misma factura: se comparan.
+                        provisional = temporal / f"{destino.name}.sacando"
+                        with z.open(info) as entrada, open(provisional, "wb") as salida:
+                            shutil.copyfileobj(entrada, salida)
+                        if provisional.stat().st_size == destino.stat().st_size and _huella(
+                            provisional
+                        ) == _huella(destino):
+                            provisional.unlink()
+                            motivo = "igual al de otro ZIP de la factura; quedó uno"
+                            notas.append(f"{nombre_zip} ({zip_ruta.name}): {motivo}")
+                            omitidos.append(
+                                {"nombre": nombre_zip, "origen": origen, "motivo": motivo}
+                            )
+                            continue
+                        libre = _nombre_libre(temporal, destino.name)
+                        provisional.rename(libre)
+                        notas.append(
+                            f"{REVISAR}: {nombre_zip} viene en dos ZIP de la factura con "
+                            f"distinto contenido; el de {zip_ruta.name} quedó como {libre.name}"
+                        )
+                        destino = libre
+                    else:
+                        with z.open(info) as entrada, open(destino, "wb") as salida:
+                            shutil.copyfileobj(entrada, salida)
                     total += info.file_size
                     tipos_del_zip.add(Path(nombre_zip).suffix.lower())
                     archivos.append(
-                        {"nombre": destino.name, "origen": "ZIP de net22", "bytes": info.file_size}
+                        {"nombre": destino.name, "origen": origen, "bytes": info.file_size}
                     )
-        except (OSError, zipfile.BadZipFile) as e:
-            faltantes.append(f"el ZIP de net22 no se pudo leer ({e})")
+        except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, ValueError) as e:
+            return f"no se pudo leer ({e})"
+        return ""
 
+    # 1. El ZIP que está en la carpeta de la factura en Y:.
+    abiertos: set[str] = set()
+    sin_abrir: dict[str, str] = {}
+    for z_y in _zips_de_y(fila):
+        problema = sacar(z_y, ZIP_DE_Y)
+        if problema:
+            sin_abrir[str(z_y)] = problema
+        else:
+            abiertos.add(str(z_y))
+    # 2. Si en Y: no estaba (o no se pudo abrir), el de net22.
+    zip_ruta = None
+    if not abiertos:
+        zip_ruta = buscar_zip_net22(raiz_net22, factura, [fila.get("f_factura")], cache)
+        if zip_ruta is None:
+            faltantes.append(
+                "no se encontró el ZIP de la factura, ni en su carpeta de Y: ni en net22\\pdf: "
+                "la factura, el RIPS y el CUV salen solo de lo que haya suelto en Y:"
+            )
+        else:
+            problema = sacar(zip_ruta, ZIP_DE_NET22)
+            if problema:
+                faltantes.append(f"el ZIP de net22 {problema}")
+    zip_origen = "Y:" if abiertos else ("net22" if zip_ruta else None)
+    del_zip = "ZIP de Y:" if abiertos else "ZIP de net22"
+
+    # 3. Lo suelto de la carpeta de la factura en Y:.
     for ruta in fila.get("archivos") or []:
         p = Path(ruta)
+        if str(ruta) in abiertos:
+            continue  # ya se sacó lo de adentro
         if p.name.lower() in _ARCHIVOS_DEL_SISTEMA or p.name.startswith("~$"):
             continue
         sufijo = p.suffix.lower()
-        if sufijo in _ELECTRONICOS and sufijo in tipos_del_zip:
+        # Solo con el ZIP de net22 (04-11-2026): manda la copia del sistema de
+        # Facturación. Con el ZIP de Y:, lo suelto se compara por su nombre.
+        if zip_origen == "net22" and sufijo in _ELECTRONICOS and sufijo in tipos_del_zip:
             motivo = "no se copió; el ZIP de net22 ya trae lo de la DIAN, el RIPS y el CUV"
             notas.append(f"{p.name} (Y:): {motivo}")
-            omitidos.append({"nombre": p.name, "origen": "Y:", "motivo": motivo})
+            omitidos.append({"nombre": p.name, "origen": SUELTO_DE_Y, "motivo": motivo})
             continue
         destino = temporal / sanitizar(p.name, "archivo")
         try:
             if destino.exists():
                 if p.stat().st_size == destino.stat().st_size and _huella(p) == _huella(destino):
-                    motivo = "igual al del ZIP de net22; quedó uno"
+                    motivo = f"igual al del {del_zip}; quedó uno"
                     notas.append(f"{p.name} (Y:): {motivo}")
-                    omitidos.append({"nombre": p.name, "origen": "Y:", "motivo": motivo})
+                    omitidos.append({"nombre": p.name, "origen": SUELTO_DE_Y, "motivo": motivo})
                     continue
                 destino = _nombre_libre(temporal, destino.name)
                 notas.append(
-                    f"{REVISAR}: {p.name} viene en el ZIP de net22 y en Y: con distinto "
-                    f"contenido; el de Y: quedó como {destino.name}"
+                    f"{REVISAR}: {p.name} viene en el {del_zip} y "
+                    + ("suelto " if abiertos else "")
+                    + f"en Y: con distinto contenido; el de Y: quedó como {destino.name}"
                 )
             tamano = p.stat().st_size
             if total + tamano > TOPE_BYTES_FACTURA:
@@ -609,7 +723,12 @@ def armar_factura(
                 continue
             shutil.copy2(p, destino)
             total += tamano
-            archivos.append({"nombre": destino.name, "origen": "Y:", "bytes": tamano})
+            archivos.append({"nombre": destino.name, "origen": SUELTO_DE_Y, "bytes": tamano})
+            if str(ruta) in sin_abrir:
+                notas.append(
+                    f"{REVISAR}: {p.name} (Y:) {sin_abrir[str(ruta)]}: quedó tal cual, "
+                    "sin sacar lo de adentro"
+                )
         except OSError as e:
             faltantes.append(f"{p.name}: no se pudo copiar de Y: ({e.strerror or e})")
 
@@ -617,7 +736,10 @@ def armar_factura(
     manifiesto = base | {
         "estado": estado,
         "armado_en": datetime.now().isoformat(timespec="seconds"),
+        # De dónde salió el ZIP: «Y:», «net22» o None (no se encontró).
+        "zip_origen": zip_origen,
         "zip_net22": zip_ruta.name if zip_ruta else None,
+        "zips_de_y": sorted(Path(z).name for z in abiertos),
         "archivos": archivos,
         "faltantes": faltantes,
         "notas": notas,
@@ -635,6 +757,18 @@ def armar_factura(
     )
     provisional.replace(anotado)
     return manifiesto
+
+
+def _de_donde_el_zip(manifiesto: dict) -> str:
+    """«Y:», «net22» o «» (no se encontró). En los paquetes armados antes del
+    17-11-2026 no quedó anotado: se saca de sus archivos."""
+    origen = manifiesto.get("zip_origen")
+    if origen:
+        return str(origen)
+    origenes = {a.get("origen") for a in manifiesto.get("archivos") or []}
+    if ZIP_DE_Y in origenes:
+        return "Y:"
+    return "net22" if ZIP_DE_NET22 in origenes else ""
 
 
 def escribir_lista(
@@ -658,7 +792,11 @@ def escribir_lista(
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
 
-    nombre = f"{PREFIJO_LISTA}{sanitizar(entidad)}_{destino_dia.name}.xlsx".replace(" ", "_")
+    # El nombre de la entidad, recortado: con los más largos de la ficha (79
+    # letras) y la carpeta del 17-11-2026, la ruta completa pasaba de las 260
+    # letras que Windows acepta y la lista no se podía guardar.
+    corto = sanitizar(sanitizar(entidad)[:TOPE_NOMBRE_EN_LA_LISTA])
+    nombre = f"{PREFIJO_LISTA}{corto}_{destino_dia.name}.xlsx".replace(" ", "_")
     ruta = destino_dia / nombre
     libro = Workbook()
     hoja = libro.active
@@ -674,10 +812,12 @@ def escribir_lista(
     hoja["A1"].font = Font(bold=True, size=13, color="B91C1C" if piloto else "1F2937")
     hoja.append(
         [
-            "Cada carpeta lleva lo del ZIP de net22 (la factura, el documento de la DIAN, el RIPS "
-            "y el CUV) y los soportes de Y:. Las filas con REVISAR tienen algo que mirar antes de "
-            "radicar: «Qué mirar» dice qué. El radicador sube cada carpeta a la entidad, a mano "
-            "(RF-10)."
+            "Cada carpeta lleva lo del ZIP de la factura (la factura, el documento de la DIAN, el "
+            "RIPS y el CUV) y sus soportes de Y:. El ZIP se toma de la carpeta de la factura en Y: "
+            "y, si ahí no está, de net22: «El ZIP salió de» dice de dónde. Las filas con REVISAR "
+            "tienen algo que mirar antes de radicar: «Qué mirar» dice qué. El radicador sube cada "
+            "carpeta a la entidad, a mano (RF-10). Las filas PILOTO son facturas falsas: no se "
+            "suben a ninguna entidad."
         ]
     )
     cab = [
@@ -687,11 +827,12 @@ def escribir_lista(
         "Valor",
         "Fecha de la factura",
         "Archivos",
-        "Del ZIP de net22",
-        "De Y:",
+        "Del ZIP",
+        "Sueltos de Y:",
         "Qué mirar",
         "Carpeta",
         "Mes",
+        "El ZIP salió de",
     ]
     hoja.append(cab)
     for c in hoja[3]:
@@ -705,6 +846,10 @@ def escribir_lista(
         estado = r.get("estado_paquete") or r.get("estado") or ARMADA
         if mirar or estado == YA_ESTABA:
             estado = REVISAR if mirar else ARMADA
+        falsa = es_piloto(r)
+        if falsa:
+            estado = PILOTO
+            mirar = ["FACTURA FALSA DEL PILOTO: no se sube a ninguna entidad (RF-04)", *mirar]
         hoja.append(
             [
                 i,
@@ -713,16 +858,19 @@ def escribir_lista(
                 r.get("valor"),
                 r.get("f_factura"),
                 len(arch),
-                sum(1 for a in arch if a.get("origen") == "ZIP de net22"),
-                sum(1 for a in arch if a.get("origen") == "Y:"),
+                sum(1 for a in arch if a.get("origen") in (ZIP_DE_Y, ZIP_DE_NET22)),
+                sum(1 for a in arch if a.get("origen") == SUELTO_DE_Y),
                 "; ".join(mirar),
                 Path(r.get("carpeta", "")).name,
                 rf.mes_texto(r["mes"]) if r.get("mes") else "",
+                _de_donde_el_zip(r),
             ]
         )
         if estado == REVISAR:
             hoja.cell(row=hoja.max_row, column=3).fill = PatternFill("solid", fgColor="FDE9D9")
-    for col, ancho in zip("ABCDEFGHIJK", (5, 16, 12, 14, 14, 9, 14, 9, 70, 18, 18)):
+        elif falsa:
+            hoja.cell(row=hoja.max_row, column=3).fill = PatternFill("solid", fgColor="FEE2E2")
+    for col, ancho in zip("ABCDEFGHIJKL", (5, 16, 12, 14, 14, 9, 10, 13, 70, 18, 18, 16)):
         hoja.column_dimensions[col].width = ancho
     for fila in hoja.iter_rows(min_row=4):
         fila[8].alignment = Alignment(wrap_text=True, vertical="top")
@@ -756,14 +904,17 @@ def escribir_lista(
     leame = libro.create_sheet("LEAME")
     for linea in (
         "Qué es: la lista de los paquetes que armó el Motor de Glosas para radicar facturas (paso 2 de «Radicar facturas nuevas»).",
-        f"De dónde sale: las facturas LISTAS del informe de Y: del {generado_en or '—'}; de cada una, lo del ZIP de net22 "
-        "(pdf\\AAAA\\MM\\DD\\HUS…) y sus soportes de Y:. No se renombró nada.",
+        f"De dónde sale: las facturas LISTAS del informe de Y: del {generado_en or '—'}; de cada una, lo del ZIP que "
+        "está en su carpeta de Y: (o, si ahí no está, el de net22: pdf\\AAAA\\MM\\DD\\HUS…) y sus soportes de Y:. "
+        "No se renombró nada.",
         f"Qué trae: todos los paquetes de la carpeta del {destino_dia.name}, así se hayan armado en varias tandas.",
         "Cómo se usa: el radicador sube cada carpeta a la entidad, a mano (RF-10). Lo que diga REVISAR se mira antes: "
         "la columna «Qué mirar» dice qué.",
         "La hoja ARCHIVOS dice, archivo por archivo, qué quedó en cada carpeta y de dónde salió, y qué no se copió y por qué.",
         f"La carpeta «{CARPETA_DEL_MOTOR}» es del Motor de Glosas (ahí anota qué armó): no se sube a ninguna entidad.",
         "Nada de esto se envió a ninguna entidad.",
+        "Las filas que dicen PILOTO son facturas falsas que el motor inventó para medir el paso (RF-04): "
+        "no se suben a ninguna entidad.",
     ) + (("ESTO ES UN PILOTO CON UNA FACTURA FALSA (RF-04): NO SE RADICA.",) if piloto else ()):
         leame.append([linea])
     leame.column_dimensions["A"].width = 140
@@ -921,88 +1072,165 @@ def armar(
     return resultado
 
 
-# ── El piloto con la factura falsa (RF-04) ─────────────────────────────────
+# ── Los pilotos con las facturas falsas (RF-04; 17-11-2026: de todas) ─────
+# Yesid, 04-11-2026: «Hagamos el piloto de radicación con una falsa […] nos
+# servirá para medir bien el flujo». Y el 17-11-2026, al reescribir la tarjeta
+# del paso 2: «Primero, los pilotos con la facturas falsas de todas las
+# entidades». Hasta ese día había un solo piloto, el de COOSALUD, en una carpeta
+# aparte (`PILOTO`) que el paso 3 no miraba: no servía para medir el paso 3.
 
 
 def _pdf_falso(texto: str) -> bytes:
     return f"%PDF-1.4\n% {texto}\n% PILOTO: factura falsa, no se radica (RF-04)\n%%EOF\n".encode()
 
 
-def armar_piloto(destino: Optional[Path] = None, hoy: Optional[date] = None) -> dict:
-    """Una factura falsa de COOSALUD, armada con el mismo código del paso 2.
+def entidades_de_la_ficha() -> list[str]:
+    """Todas las entidades de la ficha (RADICAR FACTURAS ENTIDADES), una vez
+    cada una: dos filas que darían la misma carpeta son una sola."""
+    from app.services.radicacion_entidades import _ficha
 
-    Las fuentes falsas (una carpeta de Y: y el ZIP de net22) se crean en una
-    carpeta temporal y se borran al terminar; el paquete queda en
-    `…\\RADICACION\\PILOTO\\COOSALUD\\<fecha>`, con un LEAME que dice que es
-    falsa. Se vuelve a armar cada vez."""
+    vistas: dict[str, str] = {}
+    for fila in _ficha():
+        nombre = re.sub(r"\s+", " ", str(fila.get("nombre") or "")).strip()
+        if nombre:
+            vistas.setdefault(clave_carpeta(nombre), nombre)
+    return sorted(vistas.values(), key=lambda n: n.upper())
+
+
+def numeros_de_piloto(entidades: Iterable[str]) -> dict[str, str]:
+    """La factura falsa de cada entidad: «HUS99» y cinco números que salen de
+    su nombre, así que no cambian de un día a otro ni al agregar entidades.
+    Cada entidad tiene la suya: una marca de radicada es por factura."""
+    usados: set[int] = set()
+    salida: dict[str, str] = {}
+    for entidad in sorted(set(entidades), key=lambda e: (clave_carpeta(e), e)):
+        n = int(hashlib.sha1(clave_carpeta(entidad).encode("utf-8")).hexdigest(), 16) % 100000
+        while n in usados:
+            n = (n + 1) % 100000
+        usados.add(n)
+        salida[entidad] = f"{PREFIJO_PILOTO}{n:05d}"
+    return salida
+
+
+def es_piloto(manifiesto: Optional[dict]) -> bool:
+    """¿Lo anotado es de una factura falsa?"""
+    return bool((manifiesto or {}).get("piloto"))
+
+
+def _fuentes_falsas(tmp: Path, factura: str, entidad: str) -> list[str]:
+    """La carpeta de Y: de una factura falsa, con la forma de un envío de verdad
+    (el de ENV-237885): sus soportes sueltos y su ZIP al lado."""
+    y = tmp / "Y" / "1. COMPARTIDA" / sanitizar(entidad) / "ENV-000000" / factura
+    y.mkdir(parents=True)
+    rutas = []
+    for codigo, texto in (("HEV", "Resumen de atención"), ("EPI", "Epicrisis")):
+        p = y / f"{codigo}_{NIT_HUS}_{factura}.pdf"
+        p.write_bytes(_pdf_falso(f"{texto} (PILOTO)"))
+        rutas.append(str(p))
+    numero = clave_factura(factura) or "0"
+    comprimido = y / f"{factura}.zip"
+    with zipfile.ZipFile(comprimido, "w") as z:
+        z.writestr(
+            f"ad0{NIT_HUS}00026{int(numero):08d}.xml",
+            "<AttachedDocument><!-- PILOTO: factura falsa, no se radica --></AttachedDocument>",
+        )
+        z.writestr(f"{factura}.pdf", _pdf_falso("Factura PILOTO"))
+        z.writestr(f"PDX_{NIT_HUS}_{factura}.pdf", _pdf_falso("PDX (PILOTO)"))
+        z.writestr(
+            f"RIPS_{NIT_HUS}_{factura}.json", json.dumps({"numFactura": factura, "piloto": True})
+        )
+        z.writestr(
+            f"RIPS_CUV_{NIT_HUS}_{factura}.json",
+            json.dumps({"ResultState": True, "piloto": True}),
+        )
+    rutas.append(str(comprimido))
+    return rutas
+
+
+def _leame_del_piloto(factura: str, entidad: str) -> str:
+    return (
+        "PILOTO — FACTURA FALSA (RF-04).\r\n"
+        f"La factura {factura} de {entidad} no existe: el motor la inventó para medir los "
+        "pasos 2 y 3 de «Radicar facturas nuevas» (armar el paquete y marcarlo).\r\n"
+        "No se radica ante ninguna entidad, ni por portal ni por correo.\r\n"
+        "En la lista y en el paso 3 sale con la palabra PILOTO.\r\n"
+    )
+
+
+def armar_pilotos(
+    destino: Optional[Path] = None,
+    hoy: Optional[date] = None,
+    entidades: Optional[Iterable[str]] = None,
+    avance: Callable[[str], None] = lambda _t: None,
+) -> dict:
+    """Una factura falsa por entidad, armada con el mismo código del paso 2, en
+    `<carpeta de los paquetes>\\<ENTIDAD>\\<fecha>`.
+
+    `entidades`: sin darlas, todas las de la ficha. Las fuentes falsas (la
+    carpeta de Y: de cada factura, con su ZIP) se crean en una carpeta temporal
+    y se borran al terminar. Se vuelven a armar cada vez. Lo que ya haya en la
+    carpeta de ese día (paquetes de verdad) no se toca, y la lista del día sale
+    con todo: los de verdad y, con la palabra PILOTO, el falso."""
     hoy = hoy or rf.hoy()
     base = destino or carpeta_paquetes()
     destino_seguro(base, _raices_de_origen(""))
-    destino_dia = base / "PILOTO" / ENTIDAD_PILOTO / hoy.isoformat()
-    previa = destino_dia / FACTURA_PILOTO
-    if previa.exists() and _norm(previa).startswith(_norm(base / "PILOTO") + "/"):
-        shutil.rmtree(previa)
-    with tempfile.TemporaryDirectory(prefix="piloto_radicacion_") as tmp:
-        y = Path(tmp, "Y", "1. COMPARTIDA", ENTIDAD_PILOTO, "ENV-000000", FACTURA_PILOTO)
-        y.mkdir(parents=True)
-        de_y = []
-        for codigo, texto in (("HEV", "Resumen de atención"), ("EPI", "Epicrisis")):
-            p = y / f"{codigo}_{NIT_HUS}_{FACTURA_PILOTO}.pdf"
-            p.write_bytes(_pdf_falso(f"{texto} (PILOTO)"))
-            de_y.append(str(p))
-        raiz = Path(tmp, "net22")
-        carpeta = raiz / "pdf" / f"{hoy:%Y}" / f"{hoy:%m}" / f"{hoy:%d}" / FACTURA_PILOTO
-        carpeta.mkdir(parents=True)
-        with zipfile.ZipFile(carpeta / f"{FACTURA_PILOTO}.zip", "w") as z:
-            z.writestr(
-                f"ad0{NIT_HUS}0002699999999.xml",
-                "<AttachedDocument><!-- PILOTO: factura falsa, no se radica --></AttachedDocument>",
-            )
-            z.writestr(f"{FACTURA_PILOTO}.pdf", _pdf_falso("Factura PILOTO"))
-            z.writestr(f"PDX_{NIT_HUS}_{FACTURA_PILOTO}.pdf", _pdf_falso("PDX (PILOTO)"))
-            z.writestr(
-                f"RIPS_{NIT_HUS}_{FACTURA_PILOTO}.json",
-                json.dumps({"numFactura": FACTURA_PILOTO, "piloto": True}),
-            )
-            z.writestr(
-                f"RIPS_CUV_{NIT_HUS}_{FACTURA_PILOTO}.json",
-                json.dumps({"ResultState": True, "piloto": True}),
-            )
-        with zipfile.ZipFile(carpeta / "ArchivosAdicionales.zip", "w"):
-            pass
-        fila = {
-            "factura": FACTURA_PILOTO,
-            "entidad": ENTIDAD_PILOTO,
-            "mes": hoy.strftime("%Y-%m"),
-            "estado": rf.LISTA,
-            "valor": 1000.0,
-            "f_factura": hoy.isoformat(),
-            "archivos": de_y,
-        }
-        destino_dia.mkdir(parents=True, exist_ok=True)
-        resultado = armar_factura(fila, destino_dia, str(raiz), {}, de_nuevo=True)
-    (destino_dia / "LEAME_PILOTO.txt").write_text(
-        "PILOTO — FACTURA FALSA (RF-04).\r\n"
-        f"La factura {FACTURA_PILOTO} de {ENTIDAD_PILOTO} no existe: el motor la inventó para "
-        "medir el paso 2 de «Radicar facturas» (armar el paquete).\r\n"
-        "No se radica ante ninguna entidad, ni por portal ni por correo.\r\n",
-        encoding="utf-8",
-    )
-    lista = escribir_lista(
-        destino_dia,
-        ENTIDAD_PILOTO,
-        fila["mes"],
-        [resultado],
-        datetime.now().isoformat(),
-        piloto=True,
-    )
+    nombres = list(entidades) if entidades is not None else entidades_de_la_ficha()
+    numeros = numeros_de_piloto(nombres)
+    hechos: list[dict] = []
+    fallidas: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix="pilotos_radicacion_") as tmp:
+        for i, entidad in enumerate(sorted(numeros, key=lambda e: e.upper()), 1):
+            factura = numeros[entidad]
+            avance(f"Armando el piloto {i} de {len(numeros)}: {entidad}…")
+            destino_dia = base / sanitizar(entidad) / hoy.isoformat()
+            try:
+                fila = {
+                    "factura": factura,
+                    "entidad": entidad,
+                    "mes": hoy.strftime("%Y-%m"),
+                    "estado": rf.LISTA,
+                    "valor": 1000.0,
+                    "f_factura": hoy.isoformat(),
+                    "archivos": _fuentes_falsas(Path(tmp, str(i)), factura, entidad),
+                    "piloto": True,
+                }
+                destino_dia.mkdir(parents=True, exist_ok=True)
+                resultado = armar_factura(fila, destino_dia, "", {}, de_nuevo=True)
+                (destino_dia / "LEAME_PILOTO.txt").write_text(
+                    _leame_del_piloto(factura, entidad), encoding="utf-8"
+                )
+                del_dia = paquetes_del_dia(destino_dia)
+                escribir_lista(
+                    destino_dia,
+                    entidad,
+                    "",
+                    del_dia,
+                    datetime.now().isoformat(timespec="seconds"),
+                    piloto=all(es_piloto(x) for x in del_dia),
+                )
+                hechos.append(
+                    {
+                        "entidad": entidad,
+                        "factura": factura,
+                        "estado": resultado["estado"],
+                        "archivos": [a["nombre"] for a in resultado["archivos"]],
+                        "carpeta": str(destino_dia),
+                    }
+                )
+            except (OSError, ValueError) as e:
+                logger.exception("[PILOTO] %s", entidad)
+                fallidas.append(
+                    {"entidad": entidad, "motivo": str(getattr(e, "strerror", "") or e)}
+                )
     return {
-        "factura": FACTURA_PILOTO,
-        "entidad": ENTIDAD_PILOTO,
-        "estado": resultado["estado"],
-        "archivos": [a["nombre"] for a in resultado["archivos"]],
-        "carpeta": str(destino_dia),
-        "lista": str(lista),
+        "pilotos": len(hechos),
+        "entidades": len(numeros),
+        "carpeta": str(base),
+        "fecha": hoy.isoformat(),
+        "para_revisar": sum(1 for h in hechos if h["estado"] != ARMADA),
+        # Uno de muestra, para que la pantalla diga qué trae cada carpeta.
+        "ejemplo": hechos[0] if hechos else None,
+        "fallidas": fallidas,
     }
 
 

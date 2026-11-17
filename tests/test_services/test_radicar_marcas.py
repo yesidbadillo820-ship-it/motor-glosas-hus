@@ -103,11 +103,14 @@ class TestLosPaquetesArmados:
         assert p["armado"] == "2026-11-05" and p["valor"] == 1.0
 
     def test_no_lee_lo_que_quedo_a_medias_ni_otra_entidad_ni_el_piloto(self, base):
+        """La carpeta `PILOTO` es la del piloto único de antes del 17-11-2026:
+        se sigue sin mirar. Los pilotos de ahora van en la carpeta de cada
+        entidad, marcados (`test_los_pilotos_de_todas_las_entidades.py`)."""
         (base / "COOSALUD" / "2026-11-04" / "HUS571117.armando").mkdir()
         (base / "COOSALUD" / "2026-11-04" / "HUS571118").mkdir()  # sin _ARMADO.json
         (base / "COOSALUD" / "notas").mkdir()  # no es una fecha
         _paquete(base, "NUEVA EPS", "2026-11-04", "HUS600000")
-        _paquete(base / "PILOTO", "COOSALUD", "2026-11-04", ap.FACTURA_PILOTO)
+        _paquete(base / "PILOTO", "COOSALUD", "2026-11-04", "HUS9999999")
         assert {p["factura"] for p in rm.paquetes_armados("COOSALUD", base)} == {
             "HUS571114",
             "HUS571115",

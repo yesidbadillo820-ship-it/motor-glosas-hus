@@ -110,13 +110,38 @@ def test_sin_entidad_o_con_el_mes_mal_escrito_no_pasa(cliente):
     )
 
 
-def test_el_piloto_arma_la_factura_falsa(cliente):
+def test_los_pilotos_arman_una_factura_falsa_por_entidad(cliente):
+    """17-11-2026, Yesid: «Primero, los pilotos con la facturas falsas de todas
+    las entidades». Hasta ese día era una sola, la HUS9999999 de COOSALUD, en la
+    carpeta `PILOTO`."""
     como, destino = cliente
     r = como("AUDITOR").post("/radicar-facturas/piloto")
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["factura"] == "HUS9999999" and d["entidad"] == "COOSALUD"
-    assert (destino / "PILOTO" / "COOSALUD").is_dir()
+    cuantas = len(ap.entidades_de_la_ficha())
+    assert d["pilotos"] == d["entidades"] == cuantas > 100 and d["fallidas"] == []
+    assert d["carpeta"] == str(destino)
+    assert d["ejemplo"]["factura"].startswith("HUS99") and len(d["ejemplo"]["archivos"]) == 7
+    assert not (destino / "PILOTO").exists()
+    assert (destino / "MUTUAL SER").is_dir()
+    assert len([p for p in destino.iterdir() if p.is_dir()]) == cuantas
+
+
+def test_el_piloto_de_la_entidad_sale_en_el_paso_3_con_su_marca(cliente):
+    como, _ = cliente
+    c = como("AUDITOR")
+    assert c.post("/radicar-facturas/piloto").status_code == 200
+    d = c.get("/radicar-facturas/radicar", params={"entidad": "MUTUAL SER"}).json()
+    assert d["totales"]["paquetes"] == 1 and d["totales"]["pilotos"] == 1
+    assert d["filas"][0]["piloto"] is True and d["filas"][0]["factura"].startswith("HUS99")
+
+
+def test_las_opciones_dicen_las_carpetas_y_cuantas_entidades_tiene_la_ficha(cliente):
+    como, destino = cliente
+    d = como("AUDITOR").get("/radicar-facturas/opciones").json()
+    assert d["carpeta_paquetes"] == str(destino)
+    assert d["entidades_ficha"] == len(ap.entidades_de_la_ficha())
+    assert isinstance(d["carpeta_soportes"], str)
 
 
 def test_el_viewer_no_arma(cliente):
