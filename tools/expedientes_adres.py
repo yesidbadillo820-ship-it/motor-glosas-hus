@@ -72,6 +72,7 @@ import contextlib
 import datetime
 import glob
 import hashlib
+import html
 import io
 import json
 import logging
@@ -104,7 +105,7 @@ from unir_soportes_adres import (  # noqa: E402
 logger = logging.getLogger("expedientes_adres")
 
 # Para saber, en la pantalla, que el PC ya tiene esta versión (G-09).
-VERSION = "17-11-2026"
+VERSION = "17-11-2026-B"
 
 # Las carpetas del paquete, con el nombre que dio Yesid el 17-11-2026. Si en
 # otro paquete cambia el número de adelante («3. SOPORTES»), igual se hallan.
@@ -697,20 +698,79 @@ def tramos(datos: DatosPdf) -> list[tuple[str, int, int]]:
 
 # ─── El XML de la factura ────────────────────────────────────────────────────
 
+# Qué documento lleva el XML por dentro. El sobre de la DIAN (`AttachedDocument`)
+# es igual para una factura y para una nota crédito: lo que cambia es el
+# documento que trae embebido. Las notas se miran primero.
+XML_FACTURA = "FACTURA"
+XML_NOTA_CREDITO = "NOTA CRÉDITO"
+XML_NOTA_DEBITO = "NOTA DÉBITO"
+# La respuesta sola (`ApplicationResponse`): la validación de la DIAN, o un
+# evento sobre la factura (acuse de recibo, recibo del servicio, aceptación).
+XML_RESPUESTA = "RESPUESTA"
+XML_NOTAS = (XML_NOTA_CREDITO, XML_NOTA_DEBITO)
+# Los que son SOBRE una factura, y dicen sobre cuál.
+XML_SOBRE_OTRO = (*XML_NOTAS, XML_RESPUESTA)
+_XML_DICHO = {
+    XML_FACTURA: "la factura",
+    XML_NOTA_CREDITO: "la nota crédito",
+    XML_NOTA_DEBITO: "la nota débito",
+    XML_RESPUESTA: "el documento de respuesta",
+}
+# El prefijo del espacio de nombres, si lo trae: cac:, cbc:, ns2: o ninguno.
+_P = r"(?:\w+:)?"
+_RE_XML_TIPO = (
+    (XML_NOTA_CREDITO, re.compile(rf"<{_P}CreditNote[\s>]")),
+    (XML_NOTA_DEBITO, re.compile(rf"<{_P}DebitNote[\s>]")),
+    (XML_FACTURA, re.compile(rf"<{_P}Invoice[\s>]")),
+    # De última: el sobre de una factura también trae la respuesta de la DIAN.
+    (XML_RESPUESTA, re.compile(rf"<{_P}ApplicationResponse[\s>]")),
+)
+_RE_XML_EXTENSIONES = re.compile(rf"<{_P}UBLExtensions\b.*?</{_P}UBLExtensions>", re.S)
+_RE_XML_ID_DEL_DOCUMENTO = re.compile(
+    rf"<{_P}(?:Invoice|CreditNote|DebitNote|ApplicationResponse)[\s>]"
+    rf".*?<{_P}ID\b[^>]*>\s*([^<]*?)\s*</{_P}ID>",
+    re.S,
+)
+
 
 @dataclass
 class DatosXml:
     ruta: str
     sha1: str = ""
-    factura: str = ""
+    factura: str = ""  # el número del documento: HUS461890, NC332660…
     cufe: str = ""
     total: float | None = None
     paciente: str = ""
     error: str = ""
+    tipo: str = ""  # FACTURA / NOTA CRÉDITO / NOTA DÉBITO / RESPUESTA, o «» si no se reconoció
+    referida: str = ""  # la factura sobre la que es la nota o la respuesta
+    dice: str = ""  # lo que dice la respuesta: «Documento validado por la DIAN»
+    emisor: str = ""  # quién lo expidió
+    nit_emisor: str = ""
+    uso: str = ""  # lo que se decidió sobre él
+
+
+def _dato_xml(texto: str, etiqueta: str) -> str:
+    """Lo que trae la primera etiqueta con ese nombre, o cadena vacía."""
+    m = re.search(rf"<{_P}{etiqueta}\b[^>]*>\s*([^<]*?)\s*</{_P}{etiqueta}>", texto)
+    return " ".join(html.unescape(m.group(1)).split()) if m else ""
+
+
+def _bloque_xml(texto: str, etiquetas: tuple[str, ...]) -> str:
+    """Lo que hay dentro del primer bloque que se llame de alguna de esas maneras."""
+    for etiqueta in etiquetas:
+        m = re.search(rf"<{_P}{etiqueta}\b[^>]*>(.*?)</{_P}{etiqueta}>", texto, re.S)
+        if m:
+            return m.group(1)
+    return ""
 
 
 def mirar_xml(ruta: Path) -> DatosXml:
-    """Número de factura, CUFE, total y documento del paciente. No lo modifica."""
+    """Qué documento es, su número, quién lo expidió, el CUFE, el total y el paciente.
+
+    No lo modifica. Sirve para el sobre de la DIAN (`AttachedDocument`, con el
+    documento embebido o escapado) y para el documento solo.
+    """
     datos = DatosXml(ruta=str(ruta))
     try:
         crudo = leer(ruta)
@@ -718,21 +778,66 @@ def mirar_xml(ruta: Path) -> DatosXml:
         datos.error = f"no se pudo leer: {explicar_error(e)}"
         return datos
     datos.sha1 = hashlib.sha1(crudo).hexdigest()  # noqa: S324 - huella de contenido
-    texto = crudo.decode("utf-8", "replace")
-    if m := re.search(r"<cbc:ParentDocumentID>\s*([^<]+?)\s*<", texto):
-        datos.factura = factura_del_nombre(m.group(1)) or m.group(1)
-    elif m := re.search(r"<cbc:ID[^>]*>\s*(HUS\s*\d+)\s*<", texto):
-        datos.factura = factura_del_nombre(m.group(1))
-    if m := re.search(r"<cbc:UUID[^>]*>\s*([0-9a-fA-F]{96})\s*<", texto):
+    texto = crudo.decode("utf-8", "replace").replace("<![CDATA[", "").replace("]]>", "")
+    if "&lt;" in texto and not any(patron.search(texto) for _tipo, patron in _RE_XML_TIPO):
+        # El documento va escapado dentro del sobre: se des-escapa una vez.
+        texto = html.unescape(texto)
+    datos.tipo = next((tipo for tipo, patron in _RE_XML_TIPO if patron.search(texto)), "")
+    numero = _dato_xml(texto, "ParentDocumentID")
+    if not numero:
+        # El documento solo, sin el sobre: su número es su primer `ID`, después
+        # de las extensiones de la DIAN (la firma y el programa), que van antes.
+        # Así una respuesta que nombra la factura no pasa por la factura.
+        sin_extensiones = _RE_XML_EXTENSIONES.sub("", texto)
+        if m := _RE_XML_ID_DEL_DOCUMENTO.search(sin_extensiones):
+            numero = m.group(1)
+        elif m := re.search(rf"<{_P}ID\b[^>]*>\s*(HUS\s*\d+)\s*<", sin_extensiones):
+            numero = m.group(1)
+    datos.factura = factura_del_nombre(numero) or " ".join(html.unescape(numero).split())
+    if m := re.search(rf"<{_P}UUID\b[^>]*>\s*([0-9a-fA-F]{{96}})\s*<", texto):
         datos.cufe = m.group(1).lower()
-    if m := re.search(r"<cbc:PayableAmount[^>]*>\s*([\d.]+)\s*<", texto):
+    if m := re.search(rf"<{_P}PayableAmount\b[^>]*>\s*([\d.]+)\s*<", texto):
         with contextlib.suppress(ValueError):
             datos.total = float(m.group(1))
-    if m := re.search(r"<cac:Person>\s*<cbc:ID[^>]*>\s*(\d{5,12})\s*<", texto):
+    if m := re.search(rf"<{_P}Person>\s*<{_P}ID\b[^>]*>\s*(\d{{5,12}})\s*<", texto):
         datos.paciente = m.group(1)
+    emisor = _bloque_xml(texto, ("SenderParty", "AccountingSupplierParty"))
+    datos.emisor = _dato_xml(emisor, "RegistrationName")
+    datos.nit_emisor = re.sub(r"\D", "", _dato_xml(emisor, "CompanyID"))
+    if datos.tipo in XML_NOTAS:
+        referida = _dato_xml(_bloque_xml(texto, ("InvoiceDocumentReference",)), "ID")
+        datos.referida = factura_del_nombre(referida) or referida
+    elif datos.tipo == XML_RESPUESTA:
+        respuesta = _bloque_xml(texto, ("DocumentResponse",))
+        referida = _dato_xml(_bloque_xml(respuesta, ("DocumentReference",)), "ID")
+        datos.referida = factura_del_nombre(referida) or referida
+        datos.dice = _dato_xml(respuesta, "Description")[:80]
     if not datos.factura:
         datos.error = "no dice de qué factura es"
     return datos
+
+
+def describir_xml(datos: DatosXml) -> str:
+    """«la nota crédito NC332660, de HOSPITAL… (NIT 900…)»: para decir qué es ese XML."""
+    que = _XML_DICHO.get(datos.tipo, "el documento")
+    dicho = f"{que} {datos.factura}" if datos.factura else "un documento que no dice su número"
+    if datos.tipo in XML_SOBRE_OTRO and (datos.referida or datos.dice):
+        sobre = f"sobre la factura {datos.referida}" if datos.referida else ""
+        dice = f"«{datos.dice}»" if datos.dice else ""
+        dicho += f" ({', '.join(x for x in (dice, sobre) if x)})"
+    if datos.emisor:
+        dicho += f", de {datos.emisor}"
+        if datos.nit_emisor:
+            dicho += f" (NIT {datos.nit_emisor})"
+    return dicho
+
+
+def _mismo_nit(a: str, b: str) -> bool:
+    """¿Es el mismo NIT? Uno de los dos puede traer pegado el dígito de verificación."""
+    if not a or not b:
+        return False
+    corto, largo = sorted((a, b), key=len)
+    return corto == largo or (len(largo) == len(corto) + 1 and largo.startswith(corto))
 
 
 # ─── Lo que hay en el paquete ────────────────────────────────────────────────
@@ -815,6 +920,7 @@ class Expediente:
     xml: Path | None = None
     datos_xml: DatosXml | None = None
     xml_vistos: dict[str, DatosXml] = field(default_factory=dict)  # cada XML que se abrió
+    notas_en_xml: list[str] = field(default_factory=list)  # las notas de la factura, por su XML
     detallado: Path | None = None  # el PDF aparte que entra al folio de la factura
     detallado_visto: Path | None = None  # el PDF aparte que se reconoció como vigente
     detallado_pegado: bool = False  # el vigente es el que la factura ya trae adentro
@@ -1690,11 +1796,19 @@ def _extras_de_la_factura(exp: Expediente, mirador: Mirador) -> list[tuple[str, 
     for clase, clave in ((CLASE_DIAN, "DIAN"), (CLASE_NOTA, "NOTAS")):
         for fuente in [*exp.de_clase(clase), *(f for f in exp.externas if f.clase == clase)]:
             fuente.datos = fuente.datos or mirador.ver(fuente.ruta)
-            if fuente.datos.abre:
-                extras.append((clave, fuente, fuente.datos))
-            else:
+            de_otra = fuente.datos.es_de_otra(exp.factura) if fuente.datos.abre else set()
+            if not fuente.datos.abre:
                 fuente.uso = f"no entra: {fuente.datos.error}"
                 exp.aviso(f"{fuente.nombre} no abre: {fuente.datos.error}")
+            elif de_otra:
+                otras = ", ".join(sorted(de_otra))
+                fuente.uso = f"no entra: nombra otra factura ({otras})"
+                exp.pendiente(
+                    f"{fuente.nombre} nombra otra factura ({otras}) y no esta: no se usó",
+                    inconsistencia=True,
+                )
+            else:
+                extras.append((clave, fuente, fuente.datos))
     return extras
 
 
@@ -1854,7 +1968,19 @@ def _es_el_folio(
 
 
 def _escoger_xml(exp: Expediente) -> None:
-    """El XML de la factura: el de la carpeta de facturas, o el del gestor."""
+    """El XML de la factura: el de la carpeta de facturas, o el del gestor.
+
+    Al lado puede haber otros XML que no son el de la factura. Ninguno se copia
+    al expediente, y de cada uno se dice qué es, porque no todos son un error:
+
+    - la nota crédito (o débito) de ESTA factura, o una respuesta sobre ella (la
+      validación de la DIAN, un acuse de recibo): se anota y se sigue;
+    - una nota o una respuesta sobre OTRA factura del hospital: queda pendiente;
+    - el documento de otra empresa (la factura del proveedor que el gestor dejó
+      de soporte): se avisa y se sigue;
+    - otra factura del mismo hospital, o algo que no se pudo reconocer: la
+      factura queda pendiente, porque eso sí es una carpeta revuelta.
+    """
     de_facturas = exp.de_origen(ORIGEN_FACTURAS, (".xml",))
     del_gestor = [
         Fuente(a, CLASE_XML)
@@ -1862,20 +1988,58 @@ def _escoger_xml(exp: Expediente) -> None:
         if a.suffix.lower() == ".xml" and factura_del_nombre(a.name) in ("", exp.factura)
     ]
     buenos: dict[str, list[tuple[Fuente, DatosXml]]] = {"facturas": [], "gestor": []}
+    otros: list[tuple[Fuente, DatosXml]] = []
     for donde, fuentes in (("facturas", de_facturas), ("gestor", del_gestor)):
         for fuente in fuentes:
             datos = exp.xml_vistos[str(fuente.ruta)] = mirar_xml(fuente.ruta)
-            if datos.factura == exp.factura:
-                buenos[donde].append((fuente, datos))
-            elif datos.error.startswith("no se pudo leer"):
-                fuente.uso = f"no se usó: {datos.error}"
+            if datos.error.startswith("no se pudo leer"):
+                fuente.uso = datos.uso = f"no se usó: {datos.error}"
                 exp.pendiente(f"el XML {fuente.nombre} {datos.error}", inconsistencia=True)
+            elif datos.factura == exp.factura and datos.tipo not in XML_SOBRE_OTRO:
+                buenos[donde].append((fuente, datos))
             else:
-                fuente.uso = "no es el XML de esta factura: no se usó"
-                exp.pendiente(
-                    f"el XML {fuente.nombre} dice ser de {datos.factura or 'ninguna factura'}",
-                    inconsistencia=True,
-                )
+                otros.append((fuente, datos))
+    _el_xml_de_la_factura(exp, buenos)
+    for fuente, datos in otros:
+        que = describir_xml(datos)
+        sobre = datos.referida if datos.tipo in XML_SOBRE_OTRO else ""
+        if sobre == exp.factura:
+            fuente.uso = datos.uso = f"es {que}: no es el XML de la factura, no se copia"
+            if datos.tipo in XML_NOTAS and datos.factura not in exp.notas_en_xml:
+                exp.notas_en_xml.append(datos.factura)
+            exp.nota_(f"en su carpeta está el XML de {que}")
+        elif factura_del_nombre(sobre):
+            # Es sobre OTRA factura del hospital: la carpeta está revuelta.
+            fuente.uso = datos.uso = f"no es de esta factura (es {que}): no se usó"
+            exp.pendiente(
+                f"el XML {fuente.nombre} no es de esta factura: es {que}", inconsistencia=True
+            )
+        elif exp.datos_xml is not None and _de_otro_emisor(datos, exp.datos_xml):
+            fuente.uso = datos.uso = f"es {que}: no es el XML de la factura, no se copia"
+            exp.aviso(
+                f"el XML {fuente.nombre} no es el de la factura: es {que}. No se copió al "
+                "expediente"
+            )
+        else:
+            fuente.uso = datos.uso = f"no es el XML de esta factura (es {que}): no se usó"
+            exp.pendiente(
+                f"el XML {fuente.nombre} no es el de esta factura: es {que}", inconsistencia=True
+            )
+
+
+def _de_otro_emisor(datos: DatosXml, propio: DatosXml) -> bool:
+    """¿Lo expidió otra empresa? Solo si los dos XML dicen su NIT y no es el mismo."""
+    return bool(
+        datos.nit_emisor
+        and propio.nit_emisor
+        and not _mismo_nit(datos.nit_emisor, propio.nit_emisor)
+    )
+
+
+def _el_xml_de_la_factura(
+    exp: Expediente, buenos: dict[str, list[tuple[Fuente, DatosXml]]]
+) -> None:
+    """Entre los XML que sí son de la factura, el que se copia."""
     for donde in ("facturas", "gestor"):
         distintos = {d.sha1 for _f, d in buenos[donde]}
         if len(distintos) > 1:
@@ -1928,6 +2092,15 @@ def _escoger_factura(exp: Expediente, mirador: Mirador) -> None:
         if fuente.clase not in _CLASE_POR_CLAVE.values():
             fuente.clase = CLASE_OTRO
             fuente.uso = "no es la factura: no entra a ningún folio"
+            if "INFOPOL" in _norm(fuente.nombre):
+                fuente.uso = "es la póliza, no es la factura: no entra a ningún folio"
+                continue
+            # Lo que no se usa no se calla: puede ser un documento con otro nombre.
+            fuente.datos = fuente.datos or mirador.ver(fuente.ruta)
+            exp.aviso(
+                f"{fuente.nombre} está en la carpeta de facturas y no entró a ningún folio: "
+                f"{_lo_que_parece(fuente.datos)}"
+            )
     facturas = por_clave.get("FACTURA", [])
     for fuente in facturas:
         fuente.datos = mirador.ver(fuente.ruta)
@@ -1942,6 +2115,22 @@ def _escoger_factura(exp: Expediente, mirador: Mirador) -> None:
         for copia in facturas[1:]:
             copia.uso = f"es una copia de {facturas[0].nombre}: no hace falta"
     exp.candidatos_detallado.extend(f.ruta for f in por_clave.get("DETALLADO", []))
+
+
+def _lo_que_parece(datos: DatosPdf) -> str:
+    """Lo que se alcanza a ver de un PDF que no se usó, para que el auditor decida."""
+    if not datos.abre:
+        return f"no abre ({datos.error})"
+    paginas = f"{datos.paginas} página(s)"
+    if not any(datos.con_texto):
+        return f"{paginas}, sin texto (es una imagen): mírelo"
+    dice = {
+        "FACTURA": "dice «factura electrónica de venta»",
+        "DETALLADO": "dice «detallado de factura»",
+        "DIAN": "dice «representación gráfica»",
+        "NOTAS": "dice «nota crédito»",
+    }.get(datos.marcas[0] if datos.marcas else "", "no se reconoce qué es")
+    return f"{paginas}, {dice}: mírelo"
 
 
 def _escoger_respuesta(exp: Expediente, mirador: Mirador) -> None:
@@ -2144,16 +2333,34 @@ def _planear(exp: Expediente, paquete: Paquete, mirador: Mirador, esperado: floa
         visto = exp.xml_vistos.get(str(fuente.ruta))
         if fuente.ruta == exp.xml:
             fuente.uso = "es el XML de la factura: se copia tal cual"
+        elif visto is not None and visto.uso:
+            fuente.uso = visto.uso
         elif visto is None or visto.factura != exp.factura:
             fuente.uso = "no es el XML de esta factura: no se usó"
         elif exp.datos_xml is not None and visto.sha1 == exp.datos_xml.sha1:
             fuente.uso = "es una copia del XML: no hace falta"
         else:
             fuente.uso = "no es igual al XML de la carpeta de facturas: no se usó"
+    if exp.notas_en_xml and exp.plan_factura.modo and not _trae_la_nota(exp.plan_factura, mirador):
+        exp.aviso(
+            f"está el XML de la nota ({', '.join(exp.notas_en_xml)}) pero no su PDF: el folio de "
+            "la factura va sin la nota crédito"
+        )
     for fuente in [*exp.fuentes, *exp.externas]:
         # Lo que ya se miró de cada archivo, sin volver a abrir ninguno.
         fuente.datos = fuente.datos or mirador.vistos.get(str(fuente.ruta))
         fuente.uso = fuente.uso or "no se usó: la factura quedó pendiente"
+
+
+def _trae_la_nota(plan: Plan, mirador: Mirador) -> bool:
+    """¿El folio de la factura lleva alguna página de nota crédito?"""
+    if plan.modo == "COPIAR":
+        return "NOTAS" in mirador.ver(plan.origen).marcas
+    return any(
+        pieza.etiqueta == "NOTAS"
+        or "NOTAS" in mirador.ver(pieza.ruta).marcas[pieza.desde - 1 : pieza.hasta]
+        for pieza in plan.piezas
+    )
 
 
 def estado_inicial(exp: Expediente) -> str:
@@ -2257,11 +2464,63 @@ def hoja_de_portada(entradas: list[list]):
     return doc
 
 
+# Una referencia a otro objeto del PDF: «12 0 R».
+_RE_REFERENCIA = re.compile(r"(?<![\w.])(\d+)\s+\d+\s+R\b")
+
+
+def _injertar(origen, destino, texto: str, mapa: dict[int, int], hondura: int = 0) -> str:
+    """El objeto `texto` de `origen`, con lo que referencia ya copiado a `destino`.
+
+    `mapa` dice qué objeto de `origen` es cuál en `destino`, para no copiar dos
+    veces el mismo (el perfil de color lo comparten todas las páginas).
+    """
+    if hondura > 8 or len(mapa) > 40:
+        raise ValueError("el grupo de transparencia es demasiado enredado")
+
+    def cambiar(m: re.Match) -> str:
+        xref = int(m.group(1))
+        if xref not in mapa:
+            nuevo = destino.get_new_xref()
+            mapa[xref] = nuevo
+            destino.update_object(nuevo, "<<>>")
+            cuerpo = origen.xref_object(xref, compressed=True)
+            destino.update_object(nuevo, _injertar(origen, destino, cuerpo, mapa, hondura + 1))
+            if origen.xref_is_stream(xref):
+                # El contenido se pasa ya descomprimido: los filtros del original no van.
+                for clave in ("Filter", "DecodeParms"):
+                    destino.xref_set_key(nuevo, clave, "null")
+                destino.update_stream(nuevo, origen.xref_stream(xref) or b"")
+        return f"{mapa[xref]} 0 R"
+
+    return _RE_REFERENCIA.sub(cambiar, texto)
+
+
+def copiar_grupos(origen, destino, desde: int, hasta: int, primera: int, mapa: dict) -> None:
+    """A cada página recién copiada le pone el grupo de transparencia de la original.
+
+    `insert_pdf` copia el contenido de la página, pero no su `/Group`: el dato
+    que dice en qué colores se mezclan las transparencias (un logo, un sello).
+    Sin él la página se dibuja apenas distinta, y ya no es la del original: en
+    el piloto del 17-11-2026 la comprobación frenó por eso las tres facturas.
+    `desde` y `hasta` son páginas de `origen` y `primera` la de `destino` donde
+    quedó la primera, todas contando desde 0.
+    """
+    for i, numero in enumerate(range(desde, hasta + 1)):
+        try:
+            tipo, valor = origen.xref_get_key(origen.page_xref(numero), "Group")
+            if tipo in ("dict", "xref"):
+                injertado = _injertar(origen, destino, valor, mapa)
+                destino.xref_set_key(destino.page_xref(primera + i), "Group", injertado)
+        except Exception as e:  # noqa: BLE001 - si no se pudo, la comprobación lo dirá
+            logger.debug("No pude copiar el grupo de la página %d: %s", numero + 1, e)
+
+
 def armar_pdf(plan: Plan, destino: Path, titulo: str, zona: Zona) -> None:
     """Escribe el folio en `destino`. Los originales solo se abren para leer."""
     fitz = _fitz()
     salida = fitz.open()
     abiertos: dict[Path, object] = {}
+    mapas: dict[Path, dict[int, int]] = {}
     try:
         if plan.portada:
             portada = hoja_de_portada(plan.portada)
@@ -2272,8 +2531,15 @@ def armar_pdf(plan: Plan, destino: Path, titulo: str, zona: Zona) -> None:
                 abiertos[pieza.ruta] = abrir_pdf(pieza.ruta)
                 if abiertos[pieza.ruta].needs_pass:
                     abiertos[pieza.ruta].authenticate("")
-            salida.insert_pdf(
-                abiertos[pieza.ruta], from_page=pieza.desde - 1, to_page=pieza.hasta - 1
+            origen, primera = abiertos[pieza.ruta], salida.page_count
+            salida.insert_pdf(origen, from_page=pieza.desde - 1, to_page=pieza.hasta - 1)
+            copiar_grupos(
+                origen,
+                salida,
+                pieza.desde - 1,
+                pieza.hasta - 1,
+                primera,
+                mapas.setdefault(pieza.ruta, {}),
             )
         salida.set_metadata(
             {
@@ -2294,6 +2560,30 @@ def _huellas_del_plan(plan: Plan, mirador: Mirador) -> list[str]:
     for pieza in plan.piezas:
         huellas.extend(mirador.ver(pieza.ruta).huellas[pieza.desde - 1 : pieza.hasta])
     return huellas
+
+
+def _las_que_no_coinciden(datos: DatosPdf, hojas: int, plan: Plan, mirador: Mirador) -> str:
+    """«páginas 2-3, de FACTURA.pdf: dicen lo mismo, pero no se ven igual»."""
+    esperadas: list[tuple[str, str, str]] = []  # (huella, texto, archivo)
+    for pieza in plan.piezas:
+        suyo = mirador.ver(pieza.ruta)
+        tramo = slice(pieza.desde - 1, pieza.hasta)
+        esperadas += [
+            (h, t, pieza.ruta.name) for h, t in zip(suyo.huellas[tramo], suyo.textos[tramo])
+        ]
+    malas = [
+        i
+        for i, (huella, _texto, _archivo) in enumerate(esperadas)
+        if hojas + i >= len(datos.huellas) or datos.huellas[hojas + i] != huella
+    ]
+    if not malas:
+        return ""
+    mismo_texto = all(
+        hojas + i < len(datos.textos) and datos.textos[hojas + i] == esperadas[i][1] for i in malas
+    )
+    archivos = ", ".join(dict.fromkeys(esperadas[i][2] for i in malas))
+    como = "dicen lo mismo, pero no se ven igual" if mismo_texto else "no dicen lo mismo"
+    return f" (páginas {rangos([hojas + i + 1 for i in malas])}, de {archivos}: {como})"
 
 
 def firma_del_plan(plan: Plan, mirador: Mirador) -> str:
@@ -2345,7 +2635,10 @@ def comprobar_folio(
         elif clinico and dicho != [[_norm(t), n] for t, n in plan.portada]:
             fallas.append(f"la portada de {nombre} no dice lo que debía decir")
         elif datos.huellas[hojas:] != _huellas_del_plan(plan, mirador):
-            fallas.append(f"las páginas de {nombre} no son las de los originales, en su orden")
+            fallas.append(
+                f"las páginas de {nombre} no son las de los originales, en su orden"
+                + _las_que_no_coinciden(datos, hojas, plan, mirador)
+            )
     if clinico and not datos.tiene_portada() and not fallas:
         fallas.append(f"{nombre} no tiene portada")
     if not clinico:
@@ -2660,11 +2953,8 @@ def resumen(paquete: Paquete) -> list[tuple[str, object]]:
     motivos: dict[str, int] = {}
     for e in pendientes:
         for motivo in e.pendientes or ["(sin motivo anotado)"]:
-            # El motivo sin el nombre del archivo, para poder contarlos juntos.
-            clave = re.sub(r"\S+\.(pdf|xml|jpg|jpeg|png)\b", "<archivo>", motivo, flags=re.I)
-            clave = re.sub(r"HUS\d+", "<factura>", clave)
-            clave = re.sub(r"\$?\d[\d.,]*", "#", clave)
-            motivos[clave[:150]] = motivos.get(clave[:150], 0) + 1
+            clave = _sin_lo_propio(motivo)
+            motivos[clave] = motivos.get(clave, 0) + 1
 
     def cuantas(condicion) -> int:
         return sum(1 for e in exps if condicion(e))
@@ -2689,12 +2979,22 @@ def resumen(paquete: Paquete) -> list[tuple[str, object]]:
             cuantas(lambda e: e.estado_inicial == ESTADO_INCOMPLETO),
         ),
         (
-            "Necesitan portada en el folio de soportes",
-            cuantas(lambda e: bool(e.plan_clinico.portada) and not e.tenia_portada),
+            "Necesitan la portada nueva en el folio de soportes",
+            cuantas(lambda e: e.plan_clinico.modo == "ARMAR"),
+        ),
+        (
+            "    de esas, traían la portada vieja (se les cambia por la nueva)",
+            cuantas(lambda e: e.plan_clinico.modo == "ARMAR" and e.tenia_portada),
         ),
         (
             "Necesitan unir sus soportes",
-            cuantas(lambda e: e.plan_clinico.modo == "ARMAR" and not e.tenia_portada),
+            cuantas(
+                lambda e: (
+                    e.plan_clinico.modo == "ARMAR"
+                    and not e.tenia_portada
+                    and not e.unido_sin_portada
+                )
+            ),
         ),
         (
             "Necesitan el folio de la factura con su detallado",
@@ -2956,7 +3256,7 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
         "",
         "LAS CUENTAS" + ("" if aplicado else "  (SIMULACIÓN: en esta corrida no se armó nada)"),
     ]
-    renglones += [f"  {texto:<72} {valor}" for texto, valor in resumen(paquete)]
+    renglones += [f"  {valor:>4}  {texto}" for texto, valor in resumen(paquete)]
     renglones += [
         "",
         "QUÉ QUIERE DECIR EL «ESTADO FINAL»",
@@ -2988,6 +3288,50 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
     ]
     with contextlib.suppress(OSError):
         zona.texto(zona.salida / NOMBRE_LEEME, "\n".join(renglones))
+
+
+def _sin_lo_propio(motivo: str) -> str:
+    """El motivo sin el nombre del archivo ni los números, para contarlos juntos."""
+    clave = re.sub(r"\S+\.(pdf|xml|jpg|jpeg|png)\b", "<archivo>", motivo, flags=re.I)
+    clave = re.sub(r"HUS\d+", "<factura>", clave)
+    return re.sub(r"\$?\d[\d.,]*", "#", clave)[:150]
+
+
+def renglones_de_pantalla(paquete: Paquete) -> list[str]:
+    """Lo que se muestra al terminar: las cuentas, lo pendiente y los avisos.
+
+    El número va primero para que no se parta el renglón en una pantalla
+    angosta. Lo pendiente sale factura por factura, con su motivo completo, y
+    los avisos agrupados: así basta pegar la pantalla para saber qué pasó.
+    """
+    renglones = [f"  {valor:>4}  {texto}" for texto, valor in resumen(paquete)]
+    exps = sorted(paquete.expedientes.items(), key=lambda x: (x[1].responsable, x[0]))
+    pendientes = [(n, e) for n, e in exps if e.estado_final == FINAL_PENDIENTE]
+    if pendientes:
+        renglones += ["", "  PENDIENTES, CON SU MOTIVO"]
+        for numero, exp in pendientes:
+            renglones.append(f"    {numero} ({exp.responsable or 'sin responsable'})")
+            renglones += [f"        - {motivo}" for motivo in exp.pendientes]
+    avisos: dict[str, list[str]] = {}
+    ejemplo: dict[str, str] = {}
+    for numero, exp in exps:
+        for aviso in exp.avisos:
+            clave = _sin_lo_propio(aviso)
+            avisos.setdefault(clave, []).append(numero)
+            ejemplo.setdefault(clave, aviso)
+    if avisos:
+        renglones += ["", "  AVISOS (no frenan la factura; mírelos en el control)"]
+        for clave, facturas in sorted(avisos.items(), key=lambda x: -len(x[1])):
+            cuales = ", ".join(facturas[:6]) + (" …" if len(facturas) > 6 else "")
+            renglones.append(f"    {len(facturas):>3}  {ejemplo[clave]}")
+            renglones.append(f"         en: {cuales}")
+    if paquete.solo_en_facturas:
+        renglones += [
+            "",
+            "  Solo están en la carpeta de facturas (sin soportes ni detallado): "
+            + ", ".join(paquete.solo_en_facturas),
+        ]
+    return renglones
 
 
 # ─── La orden ────────────────────────────────────────────────────────────────
@@ -3156,8 +3500,8 @@ def main(argv: list[str] | None = None) -> int:
         escribir_leeme(zona, paquete, bool(args.aplicar), orden)
 
     print()
-    for texto, valor in resumen(paquete):
-        print(f"  {texto:<72} {valor}")
+    for renglon in renglones_de_pantalla(paquete):
+        print(renglon)
     print()
     print(f"  Control    : {control or 'NO SE PUDO ESCRIBIR'}")
     print(f"  Inventario : {args.salida / NOMBRE_INVENTARIO}")
