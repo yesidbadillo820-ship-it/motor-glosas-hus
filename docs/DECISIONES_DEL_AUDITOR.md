@@ -1827,10 +1827,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
     repsuesta y todo». La vieja es el índice de PDFsam («2 HISTORIA CLINICA»,
     «6 OTROS»), que no trae la respuesta.
 
+  - **Los finales quedan en `4. SOPORTES`, en la carpeta de cada factura.** El
+    17-11 por la tarde, al ver que los expedientes armados estaban en `D:` y
+    las carpetas del servidor seguían igual, escribió la ruta
+    `…\7.PAQUETE 31112-  Septiembre 18\4. SOPORTES` y: «necesito que los
+    cambios queden aca». Antes había dicho «nada no a echo nada los comando y
+    necesito eso para ya mismo». Con esto, lo de «sin modificar las carpetas
+    originales» de la mañana ya no vale para el último paso.
+  - **En la carpeta de cada factura quedan solo los finales.** Esa misma
+    tarde, con los folios nuevos ya en las carpetas y los soportes sueltos
+    todavía al lado: «cuando ya quede todo okay dejar todo limpio y solo dejar
+    los archivos que pedi y eliminar el resto». Los que pidió son
+    `…_EPICRIS.pdf`, `…_FACTURA.pdf` y `…_FACTURA.xml`.
+
   → *Sin preguntar:* en un paquete donde los gestores ya unieron folios a mano
   se usa `tools/expedientes_adres.py`, primero en simulación, después con
-  `--piloto` y al final completo. Lo que escribe va a
-  `D:\USUARIO CARTERA\Documents\ADRES <fecha>\EXPEDIENTES_<paquete>` (G-46).
+  `--piloto` y al final completo, **con `--aplicar --publicar --limpiar`**.
+  Arma y comprueba en
+  `D:\USUARIO CARTERA\Documents\ADRES <fecha>\EXPEDIENTES_<paquete>` (G-46), de
+  ahí pasa los finales a la carpeta de cada factura y saca de ella lo demás.
   *(17-11-2026 · chat de ese día;
   `bitacora/2026-11-17_1031_adres-31112-expedientes-por-factura-sin-tocar-los-originales.md`)*
   - *Lo propuso Claude* (falta que lo confirme): el pedido decía «un único
@@ -1848,9 +1863,14 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - *Lo propuso Claude:* los soportes que estén sueltos en una carpeta «…-OK»
     y no vinieran en el folio que unió el gestor también entran al folio
     nuevo, y queda el aviso con sus nombres.
-  - *Lo propuso Claude:* a una factura PENDIENTE no se le arma nada, ni
-    siquiera el folio que sí estaba bien. Así, toda carpeta de resultados es
-    de una factura completa y comprobada.
+  - *Lo propuso Claude, y se cambió el 17-11 por la tarde:* a una factura
+    PENDIENTE no se le armaba nada, ni siquiera el folio que sí estaba bien.
+    Yesid abrió `HUS461890-OK` y `HUS461969-OK`, las vio con la portada vieja y
+    dijo que no se había corregido nada: estaban pendientes por su factura, no
+    por sus soportes. Desde la versión `17-11-2026-D` **cada folio va por su
+    lado**: el que está bien se arma, se comprueba y se publica; la factura
+    sigue pendiente por el otro. (También lo propuso Claude; falta que él diga
+    si así lo quiere.)
   - *Lo propuso Claude:* si el PDF de la factura trae pegado el detallado de
     antes de quitarle lo aceptado, en el folio va el vigente en su lugar. Es
     lo que ya hacía `unir_soportes_adres.py` («el archivo aparte manda»).
@@ -1861,6 +1881,30 @@ fue precisando. Lo propio de cada entidad está en su frente.
     empresa no frenan la factura: se anotan o se avisan con su nombre y su
     NIT. Otra factura del mismo hospital, o una nota sobre otra factura, sí la
     dejan pendiente.
+  - *Lo propuso Claude* (17-11): al publicar, el archivo que había con el
+    mismo nombre no se borra ni se pisa: pasa a `4. SOPORTES - ANTERIOR
+    <fecha>`, al lado de `4. SOPORTES`. Yesid no dijo qué hacer con los
+    viejos; su pedido de la mañana era «No eliminar archivos».
+  - *Lo propuso Claude* (17-11, por el inventario de verdad): el folio de la
+    factura lleva al final la nota crédito de la factura anterior, tomada del
+    folio que ya había armado el gestor, porque así venían 34 de las 37. Y el
+    `…_FACOSTE.pdf` con su `.xml` (la factura del proveedor de osteosíntesis)
+    se copia tal cual, como archivo propio. Se le preguntó y no alcanzó a
+    contestar: falta que lo confirme.
+  - *Lo propuso Claude* (17-11): con `--limpiar`, lo que sale de la carpeta
+    de la factura **no se borra**: pasa a `4. SOPORTES - ANTERIOR <fecha>`.
+    Él dijo «eliminar el resto»; por la mañana había dicho «No eliminar
+    archivos». Se le avisó en el chat y no dijo que no. Esa carpeta la borra
+    él cuando dé todo por bueno. Solo se limpia la factura completa.
+  - *Lo propuso Claude* (17-11): una página cuyo dibujo de control no sale
+    idéntico al del original se da por buena si es la misma **pieza por
+    pieza** (lo que dibuja, sus imágenes y letras, su tamaño, su grupo y sus
+    notas). Queda anotado en las observaciones de la factura.
+  - *Dicho por Yesid, sin resolver* (17-11): «aca coloco el facoste en el
+    mismo de la factura», con la foto de un `…_FACTURA.pdf` de la versión B
+    que traía adentro la factura de Precimec. Se entendió como un reclamo y
+    desde la versión C el `FACOSTE` va en su propio archivo. Si lo que quiere
+    es que vaya **dentro** del folio de la factura, hay que cambiarlo.
   - *Hecho, no decisión* (17-11): el CUADRE del 13-11 leyó las 37 facturas y
     ningún detallado quedó pendiente. Los PDF de la carpeta `DETALLADOS` del
     paquete sí son los de sin lo aceptado. El CUADRE no está en esa carpeta:
