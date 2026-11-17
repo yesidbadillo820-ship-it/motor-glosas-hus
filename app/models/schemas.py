@@ -644,6 +644,9 @@ class GlosaExpedienteOut(BaseModel):
     valor_objetado: Optional[float] = None
     valor_aceptado: Optional[float] = None
     etapa: Optional[str] = None
+    #: La etapa con que «Re-analizar» rehace el escrito: la guardada, o
+    #: RATIFICACION si la entidad ya ratificó la glosa (P-221, 17-11-2026).
+    etapa_al_reanalizar: Optional[str] = None
     estado: Optional[str] = None
     factura: Optional[str] = None
     creado_en: Optional[str] = None

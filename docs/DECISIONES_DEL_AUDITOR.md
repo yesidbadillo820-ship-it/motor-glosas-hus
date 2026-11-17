@@ -4923,6 +4923,35 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     tenía la Z: fija como carpeta de siempre.
   *(13-11-2026 · chat de ese día · `tools/carpeta_gi_gr.py`,
   `app/services/bots_hus.py`)*
+- **PN-41 · Una glosa ratificada se re-analiza como ratificada, y las que el
+  motor contesta solo llegan calificadas.** Yesid, el 17-11-2026, al ver lo
+  que salió del recorrido paso a paso: «dale, arregle lo de P-221 y deje P-219
+  asi».
+  1. **P-221:** «Re-analizar» y el lote («Regenerar») rehacen como
+     RATIFICACIÓN la glosa que la entidad ratificó. Sale el texto de
+     ratificada del área («se mantiene la respuesta… se solicita
+     conciliación», RE9901) y no una defensa de respuesta inicial; con las
+     aseguradoras el motor analiza el motivo, como ya estaba decidido
+     (25-08-2026). En «Analizar» la pastilla dice «Etapa: Ratificación» antes
+     de oprimir la flecha. No se cambia nada guardado: vale también para las
+     ratificadas de antes.
+     - *Cuándo es ratificada (lo propuso Claude; Yesid aprobó «la glosa cuyo
+       estado es RATIFICADA»):* también cuando la entidad dejó ese veredicto, o
+       cuando la glosa entró por la hoja de ratificadas. Sin esto, al marcarla
+       respondida el estado pasa a RESPONDIDA y la flecha volvía a escribir la
+       defensa inicial.
+     - *«Auditoría previa» queda como estaba (lo propuso Claude):* es el modo
+       «diagnóstico neutral» del panel «Reanalizar», un análisis interno y no
+       una respuesta. Sigue con la etapa guardada y lo escribe la IA, igual que
+       antes de este arreglo. Con la etapa de ratificación salía el texto de
+       ratificada bajo el título «Diagnóstico neutral», y el gestor se quedaba
+       sin diagnóstico (se vio al revisar el arreglo en contra).
+  2. **P-219:** se deja así. La glosa que el motor contesta sola al importar
+     llega LISTO o NO LISTO, y «Radicar respuestas por entidad» la cuenta
+     como «calificada LISTO». Nada se radica solo.
+  *(17-11-2026 · chat de ese día · `bitacora/2026-11-17_1439_re-analizar-una-glosa-ratificada-p-221-y-las-glosas-llegan-c.md` ·
+  `app/services/glosa_ratificada.py`, `app/api/routers/glosas.py`,
+  `static/index.html`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6915,9 +6944,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     *Ojo con la fecha:* se probó conservarla y se quitó. La fecha de recepción
     pasa a ser la de la ratificación, y «Re-analizar» contaba los días hábiles
     entre las dos: 36, y el escrito salía con RE9502 («glosa no procede,
-    aceptación tácita») en una glosa que había llegado a tiempo. Si se decide
-    conservarla, hay que guardarla aparte o enseñarle a «Re-analizar» que la
-    glosa es una ratificada (P-221). *Mientras tanto:* se borra, como antes.
+    aceptación tácita») en una glosa que había llegado a tiempo. Desde el
+    17-11 «Re-analizar» ya trata la glosa como ratificada (PN-41), y por ahí
+    no saldría. Pero el texto fijo en lote sigue contando esos días cuando el
+    estado ya no dice RATIFICADA (la glosa marcada respondida): si se decide
+    conservar la fecha, hay que guardarla aparte o enseñarle a ese camino lo
+    mismo. *Mientras tanto:* se borra, como antes.
 - **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
   guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
   del formulario (antes solo guardaba la de recepción, y re-analizar le
@@ -8577,6 +8609,7 @@ suyas. Lo de abajo está pendiente.
   aparte?
   *Mientras tanto:* llegan calificadas; nada se radica solo.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *17-11-2026:* Yesid: «deje P-219 asi» (PN-41).
 - **P-220 · Una glosa ratificada, ¿es trabajo abierto?** Salió del mismo
   recorrido. Yesid, el 13-11-2026: «si llega de nuevo se arma la respuesta de
   ratificacion - se arma la carpeta de GR y se deja en su respuectiva ruta».
@@ -8607,6 +8640,8 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* una ratificada no se re-analiza; su texto ya lo trae la
   importación y se baja con «PDF radicable».
   *(17-11-2026 · lo propuso Claude · decide Yesid; es plata)*
+  → *17-11-2026:* Yesid: «dale, arregle lo de P-221» (PN-41). Ya se puede
+  re-analizar una ratificada: sale con su texto de ratificada.
 - **P-184 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
   Salió en la prueba en vivo del 10-11
   (`bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`).

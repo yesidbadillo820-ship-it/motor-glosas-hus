@@ -828,7 +828,12 @@ class TestLoPegadoConUnaGlosaAbierta:
     def test_la_etapa_que_se_ve_es_la_que_usa_el_servidor(self):
         cuerpo = HTML.split("function paPintarPastillas(){", 1)[1].split("\n}\n", 1)[0]
         assert "(window._glosa_id_actual && window._glosa_abierta_etapa)" in cuerpo
-        assert "window._glosa_abierta_etapa = g.etapa || 'RESPUESTA';" in HTML
+        # 17-11-2026 (P-221): la etapa la dice el servidor (etapa_al_reanalizar),
+        # que rehace como ratificación la glosa que la entidad ratificó. Con un
+        # motor que todavía no la mande, la guardada, como antes.
+        assert (
+            "window._glosa_abierta_etapa = g.etapa_al_reanalizar || g.etapa || 'RESPUESTA';" in HTML
+        )
 
     def test_con_la_glosa_abierta_no_se_ofrece_lo_que_no_se_usa(self, tmp_path):
         html = _pastillas(
