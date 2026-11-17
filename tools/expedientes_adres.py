@@ -2499,9 +2499,11 @@ def copiar_grupos(origen, destino, desde: int, hasta: int, primera: int, mapa: d
     """A cada página recién copiada le pone el grupo de transparencia de la original.
 
     `insert_pdf` copia el contenido de la página, pero no su `/Group`: el dato
-    que dice en qué colores se mezclan las transparencias (un logo, un sello).
-    Sin él la página se dibuja apenas distinta, y ya no es la del original: en
-    el piloto del 17-11-2026 la comprobación frenó por eso las tres facturas.
+    que dice en qué colores se dibuja y se mezcla. Lo traen todas las páginas
+    de los PDF que salen de Word, de Excel o de un navegador, y sin él hasta el
+    texto negro queda dibujado apenas distinto: la página ya no es la del
+    original. El piloto del 17-11-2026 frenó tres facturas en la comprobación,
+    y esta es la causa que se reprodujo en laboratorio.
     `desde` y `hasta` son páginas de `origen` y `primera` la de `destino` donde
     quedó la primera, todas contando desde 0.
     """

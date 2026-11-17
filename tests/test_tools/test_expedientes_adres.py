@@ -1721,9 +1721,9 @@ def grupo_de(ruta: Path, pagina: int) -> tuple[str, str]:
 class TestLasPaginasConTransparencias:
     """El piloto del 17-11-2026 en el PC de cartera armó tres facturas y ninguna
     pasó la comprobación: «las páginas del folio no son las de los originales».
-    Al copiar una página no se copiaba su `/Group`, y una página con un logo
-    transparente quedaba dibujada apenas distinta. El bot frenó y no dejó nada;
-    lo que faltaba era copiar ese dato para que la página quede IGUAL."""
+    La causa que se reprodujo en laboratorio: al copiar una página no se
+    copiaba su `/Group`, y la página quedaba dibujada apenas distinta. El bot
+    frenó y no dejó nada; faltaba copiar ese dato para que quede IGUAL."""
 
     def _factura_con_logo(self, paq: PaqueteDePrueba, factura: str) -> Path:
         con_sueltos(paq, factura)
