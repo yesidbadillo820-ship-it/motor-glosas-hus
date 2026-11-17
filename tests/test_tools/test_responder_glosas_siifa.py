@@ -233,3 +233,58 @@ def test_el_texto_llega_a_siifa_sin_la_marca_del_salto_de_linea(tmp_path):
 def test_limpiar_observacion_no_toca_un_texto_limpio():
     assert bot.limpiar_observacion("ESE HUS NO ACEPTA.") == "ESE HUS NO ACEPTA."
     assert bot.limpiar_observacion(None) == ""
+
+
+# ── La fecha de respuesta (17-11-2026) ─────────────────────────────────────
+# Ese día, SIIFA rechazó «La fecha de respuesta no puede ser superior a la
+# fecha actual» a la hora UTC del momento y a «hoy a las 12:00 UTC», a las
+# 10:49 de la mañana de Colombia. Hasta el 03-11 las dos pasaban.
+
+
+def test_una_fecha_pasada_sigue_yendo_a_las_doce_utc():
+    """Así entraron las fechas de Dinámica del HUS el 28-10: no se cambia."""
+    from datetime import date
+
+    from siifa_client import fecha_respuesta_iso
+
+    assert fecha_respuesta_iso(date(2026, 5, 11), hoy=date(2026, 11, 17)) == "2026-05-11T12:00:00Z"
+
+
+def test_la_fecha_de_hoy_va_a_la_medianoche_de_colombia():
+    """05:00 UTC es la medianoche de Colombia: ya pasó y sigue siendo el mismo
+    día, lea SIIFA la hora como UTC o como hora de Colombia."""
+    from datetime import date
+
+    from siifa_client import fecha_respuesta_iso
+
+    assert fecha_respuesta_iso(date(2026, 11, 17), hoy=date(2026, 11, 17)) == "2026-11-17T05:00:00Z"
+
+
+def test_una_fecha_futura_no_se_disfraza_de_hoy():
+    """SIIFA debe rechazarla, y la revisión previa la aparta antes."""
+    from datetime import date
+
+    from siifa_client import fecha_respuesta_iso
+
+    assert fecha_respuesta_iso(date(2026, 11, 20), hoy=date(2026, 11, 17)) == "2026-11-20T12:00:00Z"
+
+
+def test_sin_fecha_en_el_archivo_va_la_de_hoy_en_colombia():
+    """Antes iba la hora UTC del momento, que a partir de las 7 de la noche ya
+    es el día siguiente, y que el 17-11 SIIFA empezó a ver «en el futuro»."""
+    from datetime import datetime
+
+    import siifa_client
+
+    hoy = datetime.now(siifa_client.COLOMBIA).date()
+    assert siifa_client._ahora_iso() == f"{hoy:%Y-%m-%d}T05:00:00Z"
+
+
+def test_el_bot_manda_la_fecha_de_hoy_del_excel_a_la_medianoche_de_colombia(tmp_path):
+    from datetime import datetime
+
+    import siifa_client
+
+    hoy = datetime.now(siifa_client.COLOMBIA).date()
+    assert bot._fecha_iso(hoy.isoformat()) == f"{hoy:%Y-%m-%d}T05:00:00Z"
+    assert bot._fecha_iso(datetime(2026, 5, 11, 0, 0)) == "2026-05-11T12:00:00Z"

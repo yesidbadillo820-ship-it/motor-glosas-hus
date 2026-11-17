@@ -75,6 +75,7 @@ from siifa_client import (  # noqa: E402
     SiifaApiError,
     SiifaClient,
     buscar_clave,
+    fecha_respuesta_iso,
 )
 import siifa_perfiles as perfiles  # noqa: E402
 
@@ -196,11 +197,11 @@ def _fecha_iso(valor) -> str | None:
     if valor in (None, ""):
         return None
     if isinstance(valor, datetime):
-        return valor.strftime("%Y-%m-%dT12:00:00Z")
+        return fecha_respuesta_iso(valor.date())
     texto = str(valor).strip()
     for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
         try:
-            return datetime.strptime(texto, fmt).strftime("%Y-%m-%dT12:00:00Z")
+            return fecha_respuesta_iso(datetime.strptime(texto, fmt).date())
         except ValueError:
             continue
     logger.warning("Fecha de respuesta '%s' no reconocida, se usa la fecha de hoy.", texto)

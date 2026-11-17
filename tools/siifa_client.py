@@ -35,7 +35,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterator
 
 try:
@@ -646,8 +646,36 @@ def _huella_pagina(resultado: list) -> str:
     return f"{len(resultado)}|{ident(resultado[0])}|{ident(resultado[-1])}"
 
 
+# Colombia no tiene horario de verano: un desfase fijo evita depender de la
+# base de zonas horarias, que Windows no trae.
+COLOMBIA = timezone(timedelta(hours=-5))
+
+
+def fecha_respuesta_iso(dia: date, hoy: date | None = None) -> str:
+    """La fecha de respuesta, como la recibe SIIFA.
+
+    Una fecha pasada va a las 12:00 UTC. A esa hora es el mismo día en Colombia
+    y en UTC, y así se cargó siempre (HUS, 28-10-2026).
+
+    La fecha de HOY va a las 05:00 UTC, que es la medianoche de Colombia. El
+    17-11-2026, SIIFA empezó a rechazar «La fecha de respuesta no puede ser
+    superior a la fecha actual» en dos casos:
+    - la hora del momento en UTC, cuando el archivo va sin fecha;
+    - «hoy a las 12:00 UTC», a las 10:49 de la mañana de Colombia.
+    Hasta el 03-11 las dos pasaban. Las 05:00 UTC quedan en el pasado y caen en
+    el mismo día, compare SIIFA contra la hora de Colombia o contra la UTC, y
+    lea o no la «Z».
+
+    Una fecha futura no se toca: SIIFA la rechaza, y debe hacerlo.
+    """
+    hoy = hoy or datetime.now(COLOMBIA).date()
+    hora = "05:00:00" if dia == hoy else "12:00:00"
+    return f"{dia:%Y-%m-%d}T{hora}Z"
+
+
 def _ahora_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Sin fecha en el archivo, va la de hoy (en Colombia)."""
+    return fecha_respuesta_iso(datetime.now(COLOMBIA).date())
 
 
 def _safe_json(resp: "httpx.Response") -> Any:
