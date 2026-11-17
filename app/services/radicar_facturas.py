@@ -250,11 +250,12 @@ def _filas_y_alias(datos: dict) -> tuple[list[dict], dict[str, str]]:
         if estado == inf.ESTADO_RADICADA or not estado:
             continue
         veredicto = str(x.get("veredicto") or "")
-        lista = estado == inf.ESTADO_PENDIENTE and veredicto.startswith(inf.LISTA_PARA_RADICAR)
+        # 17-11-2026: LISTA es el veredicto exacto. Antes una factura sin fecha
+        # salía «LISTA PARA RADICAR (el DGH no trae la fecha…)» y aquí contaba
+        # como lista; ahora el informe dice que no se sabe la fecha.
+        lista = estado == inf.ESTADO_PENDIENTE and veredicto == inf.LISTA_PARA_RADICAR
         if lista:
-            # Lo que sigue a «LISTA PARA RADICAR» es una nota, no un motivo.
-            nota = veredicto[len(inf.LISTA_PARA_RADICAR) :].strip(" ()")
-            motivos = [nota] if nota else []
+            motivos = []
         elif veredicto:
             motivos = _motivos(veredicto)
         else:

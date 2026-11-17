@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 13-11-2026 · versión 1.2 · con los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 17-11-2026 · versión 1.3 · «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -40,7 +40,7 @@ pantalla; aquí va el resumen.
 |---|---|---|
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
 | **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
-| **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. | 3.3 y 3.4 |
+| **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
 | **Analizar glosa** | Textos más claros y qué botones ve cada rol. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
 | **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. | 3.7 |
@@ -324,8 +324,15 @@ El detalle está en el capítulo 3.7.
 
 ### 2.8 Radicar facturas nuevas y seguir los plazos
 
-1. En **Radicación y plazos**, oprima **Armar el informe**: recorre las carpetas de Y:
-   y tarda varios minutos. Puede seguir trabajando mientras tanto.
+1. En **Radicación y plazos**, oprima **Armar el informe** (o **Actualizar el
+   informe**, si ya hay uno): recorre las carpetas de Y: y tarda varios minutos. Puede
+   seguir trabajando mientras tanto.
+   - Cuando termina, la pantalla dice **qué hay que resolver**, cada cosa en una frase:
+     «Hay 17 facturas listas para radicar», «Hay 18 facturas por radicar a las que les
+     falta algo»…
+   - **Ver las facturas** abre la lista de esa frase. **Revisar soportes**, en cada
+     factura, muestra sus documentos uno por uno: cómo se llama cada archivo, cómo se
+     debería llamar, dónde está y por qué quedó marcado.
 2. En **Radicar facturas nuevas** (5 · Facturas nuevas):
    - **Paso 1:** escoja la entidad y el mes, y vea qué facturas están LISTAS o NO
      LISTAS, con el porqué. Las que ya tienen paquete o ya se marcaron radicadas
@@ -461,17 +468,82 @@ Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
 
 **En el menú:** 4 · Cerrar.
 
-**Para qué sirve:** ver lo que se radicó en Y: y en qué se convirtió (glosa,
-ratificación o devolución), lo que vence y las glosas en riesgo. **Quién la ve:** todos
-los roles.
+**Para qué sirve:** saber qué hay que resolver en la radicación de las facturas
+—cuáles son, qué les pasa y qué se puede hacer— y, debajo, ver las cifras de lo radicado
+en Y:, lo que vence y las glosas en riesgo. **Quién la ve:** todos los roles ven lo que
+vence; lo de las facturas, gestor, coordinación y administración.
 
 ![Figura 7. Radicación y plazos.](guia/img/16-plazos.png)
 
+> La figura 7 es de antes del 17-11-2026. Hoy la pantalla empieza por **«Lo que hay que
+> resolver en la radicación»**, y las cifras de la figura quedan debajo, plegadas, en
+> **«Las cifras del informe»**.
+
+**Lo que hay que resolver en la radicación.** Sale del informe de lo radicado en Y:.
+Cada cosa va en una frase que dice cuántas facturas son, con lo que se puede hacer, y en
+este orden:
+
+| Grupo | Qué trae |
+|---|---|
+| **Se puede resolver ya** | Las facturas listas para radicar y las que están por radicar y les falta algo. |
+| **Necesita una decisión suya** | Las que siguen sin radicar y ya pasaron los 22 días hábiles, las que no tienen fecha y las de «Con inconvenientes». El motor no decide por usted. |
+| **Para revisar** | Las radicadas sin la evidencia de que se subieron y las que tienen soportes mal nombrados. |
+| **Depende de Facturación** | Las expedidas que no tienen carpeta en Y: y las que les falta algo en el servidor de Facturación (net22). |
+| **Para saber** | Las radicadas tarde, las radicadas sin el XML, el RIPS o el CUV en Y:, y las que están en carpetas de manejo interno. |
+
 | Botón o elemento | Qué hace |
 |---|---|
+| **Armar el informe** / **Actualizar el informe** | Vuelve a leer las carpetas de Y:, el DGH y net22. **Tarda varios minutos**, y se puede seguir trabajando mientras tanto. Arriba dice de cuándo es el informe; si tiene más de un día, lo avisa. |
+| **Número de factura** → **Revisar sus soportes** | Abre los soportes de esa factura, esté o no en alguna lista. |
+| **Ver las facturas** | Abre la lista de esa frase. |
+| **De esas:** (los óvalos) | Parten la cifra. Por ejemplo, de las que les falta algo en net22: «El RIPS 6.129». Al oprimir uno, la lista sale solo con esas. |
+| **Descargar el listado** | Baja esa lista en Excel. Trae la hoja LEAME, que dice qué es y de qué informe salió. La de soportes mal nombrados trae además la hoja DOCUMENTOS, con cada archivo y cómo se debería llamar. |
+| **Qué pasa y dónde se buscó** | Explica la frase y dice en qué carpetas se miró. |
+| **Armar sus paquetes** | Solo en las listas para radicar: abre «Radicar facturas nuevas» (3.4). |
+| **Las cifras del informe** | Lo que la pantalla mostraba antes, plegado: lo radicado y en qué se convirtió, la evidencia, el recorrido, lo pendiente y las tablas por entidad, por quién radicó y por mes. Ahí está **Bajar el informe completo (Excel)**. |
 | **Vencimientos** | Abre la pantalla de vencimientos, con todos sus filtros (4.8). |
 | **Radicar por entidad** | Abre «Radicar respuestas por entidad» (4.13). |
-| **Armar el informe** | Recorre las carpetas de Y: y cruza lo radicado con las glosas, ratificaciones y devoluciones. **Tarda varios minutos**, y se puede seguir trabajando mientras tanto. |
+
+**La lista de una frase.** Trae 50 facturas por página, primero las que más días
+llevan. Se puede escoger la entidad, el mes, el estado, quién radicó y qué les pasa, y
+buscar por el número de la factura o por el nombre de la entidad. Con **Descargar este
+listado** baja en Excel lo que está escogido.
+
+**Revisar soportes (una factura).** Se lee en ese momento de las carpetas de Y:, no del
+informe guardado: si ya corrigieron algo, se ve.
+
+| Parte | Qué dice |
+|---|---|
+| **Sus soportes** | COMPLETOS, INCOMPLETOS, PARA REVISAR o SIN ARCHIVOS EN Y:, con lo que está pendiente. Con un documento obligatorio pendiente nunca dice COMPLETOS. |
+| **Lo que la norma exige siempre** | El XML de la factura, el RIPS y el CUV: si se encontró, si va dentro del ZIP o si falta, y dónde se buscó. Los tres se abren para ver de qué factura dicen ser: uno que es de otra factura no cuenta. |
+| **Los documentos, uno por uno** | Por cada archivo: el estado, **cómo se llama hoy**, **cómo se debería llamar** y **por qué**. Arriba va la carpeta, con **Copiar la ruta** para pegarla en el Explorador de archivos. |
+| **La evidencia de que se subió** | Solo de las radicadas: lo que hay en la carpeta del envío. |
+| **En el servidor de Facturación (net22)** | Lo que le falta allá. De una factura que no ha llegado a Y: se mira en ese momento. |
+| **Mirar por dentro los PDF que no se reconocen** | Abre los PDF que el nombre no deja reconocer y lee el título de la primera página. Tarda más. |
+| **Volver a leer** | Lee otra vez las carpetas. |
+
+Los estados de un documento:
+
+| Estado | Qué quiere decir |
+|---|---|
+| **VALIDADO** | Es de la factura y su nombre no tiene reparo. El XML, el RIPS y el CUV, además, dicen por dentro que son de esa factura. |
+| **CON OBSERVACIÓN** | Sirve, pero hay algo que anotar, o no se pudo abrir para comprobarlo. |
+| **MAL NOMBRADO** | No se llama como pide el Anexo Técnico 2 de la Res. 2284 de 2023 (`ABREVIATURA_NIT_FACTURA.pdf`). |
+| **DUPLICADO** | Tiene el mismo contenido de otro archivo de la misma carpeta. |
+| **REVISIÓN HUMANA** | Lo tiene que mirar una persona: dice ser de otra factura, está en la carpeta de otra, o es un comprimido que no abre. |
+
+> **El motor no cambia nada en Y:.** No renombra, no mueve y no borra. «Cómo se debería
+> llamar» es una guía: cuando dice «Propuesta», el motor lo dedujo del nombre o del
+> título de la primera página, y hay que abrir el archivo para confirmarlo.
+>
+> **Lo que no mira:** los soportes médicos que le tocan a cada factura ni lo que pide
+> cada entidad. Y de un PDF que se llama solo con el número de la factura no dice qué
+> es: puede ser la factura o la historia clínica.
+
+**Lo que vence y las glosas en riesgo**
+
+| Botón o elemento | Qué hace |
+|---|---|
 | **Lo que vence** | Cuatro grupos: **Vencidas** (con el plazo cumplido), **Críticas** (hasta 3 días hábiles), **Altas** (hasta 5) y **Preventivas** (hasta 10). Además, el **valor en riesgo** y las glosas **sin plazo**, que no tienen fecha para contar. Debajo dice cuántas glosas hay en riesgo y las reparte **por estado**; al oprimir un estado, la tabla muestra solo esas. |
 | **Glosas en riesgo** | La lista, con el filtro por nivel y la búsqueda por entidad, factura o responsable. La columna **Vence** es el último día del plazo que cuenta el motor. Si el libro de Cartera traía otra fecha, sale debajo, en pequeño: «Cartera: …». |
 | **Cola del robot de radicación** | Lo que el robot de radicación tiene pendiente en los portales. |
@@ -512,6 +584,12 @@ trabajo: el rol de consulta no la tiene en el menú.
   - y no han pasado 22 días hábiles desde su fecha.
 
   El motor no mira los soportes médicos ni lo que pide cada entidad.
+- **Sin la fecha de la factura no sale LISTA** (desde el 17-11-2026). Si ni el DGH ni
+  el XML de net22 la traen, el motor no puede decir si está a tiempo: sale NO LISTA,
+  con el motivo «No se sabe la fecha de la factura», para que alguien la confirme.
+- **Una carpeta de manejo interno no es una entidad.** Lo que está fuera de las
+  carpetas de mes («Radicacion Digital - Carpeta 2», por ejemplo) sale «(sin entidad)»
+  si su carpeta no es también una entidad en alguna carpeta de mes.
 - **Si el informe de Y: no es de hoy,** un aviso amarillo dice de cuándo es. Los días
   hábiles sí se cuentan a hoy, pero lo que Facturación dejó en Y: o lo que se radicó
   después de ese día no sale. Actualice el informe en «Radicación y plazos» antes de

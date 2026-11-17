@@ -5257,6 +5257,70 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(17-11-2026 · chat de ese día · `app/services/armar_paquete.py`,
   `radicar_marcas.py`, `static/v2/v2-radicar-facturas.js`;
   `bitacora/2026-11-17_0938_recorrido-paso-a-paso-pasos-1-y-2-con-las-carpetas-de-verdad.md`)*
+- **RF-16 · «Radicación y plazos» es un asistente de trabajo, no un tablero.**
+  Yesid, 17-11-2026: «El sistema informa lo que está mal, pero no ayuda
+  suficientemente a solucionarlo. Por ejemplo, puede indicar que existen miles
+  de facturas con soportes mal nombrados, pero el gestor no encuentra
+  fácilmente cuáles son esas facturas, qué documentos están mal, dónde están
+  ubicados ni qué debe hacer para corregirlos». El camino que pidió:
+  «DETECTAR → EXPLICAR → MOSTRAR → PROPONER → CORREGIR → PREPARAR → VERIFICAR».
+  → *Sin preguntar:*
+  - **Cada cifra se dice en una frase y lleva a sus facturas.** Su ejemplo: en
+    vez de «6.129 facturas sin RIPS», «Hay 6.129 facturas que todavía no tienen
+    su RIPS disponible en la ubicación revisada», con «consultar facturas
+    afectadas», «ver dónde se buscaron los documentos» y «descargar listado».
+    «Quiero que el usuario pueda pasar de un indicador a la lista concreta de
+    facturas afectadas y de ahí a una acción útil».
+  - **De cada factura se ven sus documentos uno por uno.** «Si un documento
+    está mal nombrado, debe mostrar: nombre actual del archivo, nombre esperado,
+    tipo documental identificado, ruta donde se encuentra, motivo por el cual
+    está marcado como incorrecto. No quiero alertas genéricas».
+  - **Los estados de un documento son los que él nombró:** «encontrados y
+    validados», «encontrados con observaciones», «faltantes», «duplicados» y
+    «que requieren revisión humana».
+  - **«No debe marcar como completo un paquete que tenga documentos
+    obligatorios pendientes.»**
+  - **«Tampoco debe modificar ni eliminar los archivos originales.»** El motor
+    no renombra, no mueve y no borra nada en Y:.
+  - **Las tareas van primero y las cifras después.** «Los indicadores
+    estadísticos pueden seguir existiendo, pero deben tener una jerarquía
+    visual secundaria frente a las tareas», «Evita tablas enormes como primera
+    pantalla» y «No elimines información importante: reorganízala».
+  - **«La clasificación debe basarse en las reglas documentales
+    correspondientes y en el contenido real de los archivos, no únicamente en
+    sus nombres.»**
+  - **La IA no afirma lo que no vio.** «Nunca debe inventar que un documento
+    existe, que fue validado o que una factura fue radicada», y «establece
+    validaciones deterministas para los requisitos que puedan comprobarse
+    mediante reglas».
+  - **«No inventes estructuras documentales. Revisa primero los instructivos,
+    plantillas, configuraciones y reglas que ya existen en el repositorio.»**
+  - **«No ejecutes radicaciones reales ni envíos a entidades durante las
+    pruebas.»**
+  - **Hecho es conectado.** «No declares una funcionalidad terminada si
+    solamente existe el botón o la interfaz y todavía no está conectada al
+    proceso real».
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **los cinco grupos y su orden:** «Se puede resolver ya», «Necesita una
+      decisión suya», «Para revisar», «Depende de Facturación» y «Para saber»;
+    - **«VALIDADO» quiere decir** que el archivo es de la factura y su nombre
+      no tiene reparo. El XML, el RIPS y el CUV, además, se abren: si adentro
+      dicen que son de otra factura, no cuentan como encontrados;
+    - **«DUPLICADO» es** el mismo contenido dos veces en la misma carpeta. La
+      misma factura en la carpeta de Facturación y en la de la entidad no lo es;
+    - **el nombre que se propone** sale de la abreviatura que el archivo ya
+      trae, o de una palabra de su nombre o del título de su primera página
+      (los títulos que el motor ya usaba en «Analizar glosa»). Va marcado como
+      propuesta. Al PDF que se llama solo con el número de la factura no se le
+      propone nombre: P-170 sigue sin decidir;
+    - **un solo botón «Actualizar el informe»,** arriba; el del Excel pasa a
+      llamarse «Bajar el informe completo (Excel)» y queda con las cifras;
+    - **cada lista tiene su propio Excel,** con la hoja LEAME; la de soportes
+      mal nombrados trae además cada documento con el nombre que debería tener.
+  *(17-11-2026 · chat de ese día · `app/services/asistente_radicacion.py`,
+  `app/api/routers/informe_radicacion_y.py`,
+  `static/v2/v2-asistente-radicacion.js`;
+  `bitacora/2026-11-17_1042_radicacion-y-plazos-como-asistente-de-trabajo.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -8315,7 +8379,31 @@ suyas. Lo de abajo está pendiente.
   - En el ZIP de net22, `HUS….pdf` es la factura (RF-09).
   - *Mientras tanto:* al armar el paquete se guardan los dos (el de Y: con
     «__de_Y») y la factura sale REVISAR. El informe no cambia.
+  - 17-11-2026: en «Radicación y plazos» (RF-16) ese PDF sale CON OBSERVACIÓN,
+    con «puede ser la factura o la historia clínica», y no se le propone
+    nombre. Con «Mirar por dentro los PDF que no se reconocen», el motor dice
+    el título de su primera página.
   *(04-11-2026 · lo vio Claude al armar la fase 2 · decide Yesid)*
+- **P-214 · Una factura por radicar sin fecha: ¿NO LISTA o LISTA con aviso?**
+  En la primera corrida con las carpetas de verdad (17-11-2026) el paso 1 de
+  «Radicar facturas nuevas» marcó 2 LISTAS de 18.291. Ninguna lo estaba:
+  llevaban desde febrero y marzo en la carpeta de Facturación, y salían «LISTA
+  PARA RADICAR (el DGH no trae la fecha de la factura…)».
+  - *Mientras tanto:* sin la fecha del DGH ni la del XML de net22, la factura
+    sale **NO LISTA**, con «No se sabe la fecha de la factura: … Confirme que
+    no pasaron 22 días hábiles antes de radicarla».
+  - Lo otro posible: que siga saliendo LISTA, con el aviso al lado.
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-215 · Lo que está en una carpeta de manejo interno: ¿sale sin entidad?**
+  El 17-11-2026 «12. MALLAS SSS» salía como entidad en «Radicar facturas
+  nuevas»: es una subcarpeta de «Radicacion Digital - Carpeta 2».
+  - *Mientras tanto:* fuera de las carpetas de mes, una carpeta solo cuenta
+    como entidad si también lo es en alguna carpeta de mes («Con
+    inconvenientes\NUEVA EPS» sí). Las demás salen «(sin entidad)», y
+    «Radicación y plazos» dice en cuál carpeta y subcarpeta están.
+  - Lo otro posible: una lista suya de las carpetas internas que sí son de una
+    entidad.
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
 - **P-184 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
   Salió en la prueba en vivo del 10-11
   (`bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`).
