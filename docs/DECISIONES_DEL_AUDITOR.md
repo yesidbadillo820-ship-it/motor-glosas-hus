@@ -2193,6 +2193,26 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     GLOSA» (L004): en los 180 escritos guardados de estos casos sale cuatro
     veces, y una no niega. Lo de raíz es de P-212. Detalle:
     `bitacora/2026-11-13_1424_sexta-corrida-de-la-bateria-al-limite-la-entidad-no-probo-en.md`.
+  - 13-11-2026, séptima corrida (*lo aplicó Claude*; no es decisión nueva): los 15
+    trajeron la fórmula, y «la entidad no probó» lo dijeron tres (L002, L003 y
+    L005). El freno vio el del L003, y ahora ve también el del L002: «…NO HA
+    SIDO DEMOSTRADO COMO DUPLICADO EN EL EXPEDIENTE». El del L005 va en boca del
+    art. 57 de la Ley 1438 («…REAFIRMANDO QUE LA ENTIDAD DEBE FUNDAR SU RECLAMO
+    EN PRUEBAS CONCRETAS») y no nombra la diferencia: queda para P-212.
+  - 13-11-2026, octava corrida (*lo aplicó Claude*; no es decisión nueva): 14 de
+    15 trajeron la fórmula, y cuatro salieron LISTO con ella y, al lado, la carga
+    a la entidad o «la reclamación sin fundamento»: «CORRESPONDE A LA ENTIDAD
+    PAGADORA PRUEBA DE DOS ATENCIONES INDEPENDIENTES» (L003), «LA PRESENTE
+    RECLAMACIÓN NO CUMPLE CON LOS REQUISITOS LEGALMENTE ESTABLECIDOS» (L005),
+    «…SUPUESTAS DIFERENCIAS NO COMPROBADAS» (L006) y «LA PETICIÓN DE LA EPS NO
+    PRESENTA FUNDAMENTO LEGAL ADICIONAL» (L008). Los frenos ya las ven; «la
+    reclamación sin fundamento» con las reglas del «SE RECHAZA… POR FALTA DE
+    FUNDAMENTO» de la quinta corrida. «SOSTENIENDO UNA DIFERENCIA NO SOPORTADA»
+    (L008) repite la glosa y no cuenta. Medidos contra los 841 escritos
+    guardados, marcan esos cuatro y uno de la primera corrida (L003), nada más.
+    Queda para P-212 «LA RESOLUCIÓN 2284… TIPIFICA LA CAUSAL FA0801 COMO VÁLIDA
+    SOLO CUANDO SE COMPROBEN DISCREPANCIAS REALES» (L086). Detalle:
+    `bitacora/2026-11-13_1706_octava-corrida-de-la-bateria-al-limite-el-177-ya-no-sale-la-.md`.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2238,6 +2258,22 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     corridas viejas que habían salido LISTO (L026, L033, L073 y L098 de la
     primera corrida al límite; M282 de la tanda 3 de la masiva), y ninguna que
     no afirmara.
+  - 13-11-2026, séptima corrida (*lo aplicó Claude*; no es decisión nueva): dos
+    formas más, sin ningún soporte a la vista: «EL PRESTADOR DISPONE DE LA
+    LECTURA DEL ESTUDIO FIRMANDA POR EL RADIOLOGO» (L099; el freno veía «DISPONE
+    DEL INFORME» y no «DE LA LECTURA») y «EL HOSPITAL HA CUMPLIDO CON LA
+    OBLIGACIÓN DE PRESENTAR LOS DOCUMENTOS REQUERIDOS» (L086, sección de
+    soportes). En los 825 escritos guardados solo marcan esos dos. Queda sin
+    freno «EL INFORME DEL RADÓLOGO PUEDE SER ENTREGADO A SOLICITUD DE LA ENTIDAD»
+    (L088): se parece a ofrecerlo, que es la salida aprobada.
+  - 13-11-2026, octava corrida (*lo aplicó Claude*; no es decisión nueva): cuatro
+    formas más, sin ningún soporte a la vista: «SE CUENTA CON LA FIRMA DEL
+    RADIOLOGO, LA QUE PUEDE SER PROVEÍDA A SOLICITUD» (L087), «HA CUMPLIDO CON LA
+    FACTURACIÓN ELECTRÓNICA Y LOS REQUISITOS DE LOS SOPORTES» (L088), «SU INFORME
+    FUE GENERADO CONFORME A LOS REQUISITOS TÉCNICOS» (L089) y «EL PRESTADOR HA
+    CUMPLIDO CON LA DOCUMENTACIÓN REQUERIDA» (L099). El informe de la auditoría no
+    cuenta. En los 841 escritos guardados marcan esos cuatro y uno de la primera
+    corrida (L088, «HA CUMPLIDO CON LOS REQUISITOS DE DOCUMENTACIÓN»), nada más.
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
   el escrito no puede afirmar lo que dice: su estructura, sus campos (la
   finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
@@ -2422,6 +2458,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     afirmación. Dos escritos salieron LISTO (M202 y M224). Ya lee «NO.», «N.º»,
     «NRO.» y «NÚM.» pegados a un número como «número», y cuenta el «Acta de
     Negociación Tarifaria» del FOMAG como contrato.
+  - 13-11-2026, séptima corrida de la batería «al límite» (*lo aplicó Claude*; no
+    es decisión nueva): «EL CONTRATO ESTABLECE LA APLICACIÓN DE LA TARIFA
+    INSTITUCIONAL PARA EL CUPS 883210» salió LISTO sin la fecha del servicio
+    (L011). Ya lo ve. En los 825 escritos guardados solo cambia ese.
   - → *Sin preguntar:* así, en toda entidad. *(14-10-2026 · batería b5dd0fd1, H07
     y H17; revisión en contra R1 a R7)*
 - **MG-13 · Contratos y tarifas, anclados a las carpetas del share.** Yesid
@@ -6041,6 +6081,15 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   - En esos regímenes todavía llegan el texto del art. 177 de la Ley 100 (glosas
     AU) y el parágrafo 1 del art. 11 del Decreto 4747. ¿Se quitan también?
     *Mientras tanto:* siguen.
+    - 13-11-2026, séptima corrida de la batería «al límite» (lo anotó Claude): en
+      las glosas de tarifa (TA) el art. 177 ya no le llega a la IA, en ninguna
+      entidad, como en las de facturación desde el 14-10. Se lo daba la lista de
+      normas de la causal; la IA lo citaba y la red del motor, que en una glosa
+      de tarifa lo quita, lo cambiaba a medias. Así quedaron 5 de los 16 escritos
+      de esa corrida («…ESA DIFERENCIA., Y DE ACUERDO CON…», «EN VIRTUD DE LA EL
+      RÉGIMEN…», la cita de la Ley 100 sin su ley), y 23 de los 825 guardados.
+      La red ahora cambia la referencia junto con su cita. En las glosas AU sigue
+      llegando: eso es lo que pregunta esta P-68.
   - La mesa de conciliación les sigue sugiriendo la Res. 5269/2017 (PBS), que es
     el plan de las EPS. ¿Se quita? *Mientras tanto:* sigue.
 
@@ -6876,6 +6925,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* la IA sigue redactando, con la oración dictada y los
   frenos. *(13-11-2026 · lo propuso Claude · decide Yesid)*
+  - 13-11-2026, séptima y octava corridas (lo anotó Claude): en la séptima, 5 de
+    15 salieron LISTO y mal por lo que escribió la IA; en la octava, 6. En la
+    octava, cuatro de esos seis traían la fórmula y, al lado, la carga a la
+    entidad o «la reclamación sin fundamento», con palabras que ninguna corrida
+    anterior había usado (MG-01). De la segunda a la octava, cada corrida trajo
+    al menos una forma nueva, y los frenos solo alcanzan las que ya se vieron.
 
 ### Consulta Normativa y Liquidador de tarifas
 

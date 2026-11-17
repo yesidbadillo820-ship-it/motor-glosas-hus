@@ -79,8 +79,13 @@ _DOC_DEL_CASO = (
 # habla de una orden médica, ni «…POR EL REGISTRO SANITARIO» de un registro
 # clínico, ni «…POR LOS DOCUMENTOS CONTRACTUALES» de un soporte del caso
 # (13-10-2026).
+# 13-11-2026 (batería «al límite», séptima corrida, L099): también la lectura y la
+# interpretación del estudio. «EL PRESTADOR DISPONE DE LA LECTURA DEL ESTUDIO
+# FIRMANDA POR EL RADIOLOGO» salió LISTO sin ningún soporte a la vista: el freno
+# veía «DISPONE DEL INFORME» y no «DE LA LECTURA», que es lo que pide la causal SO0803.
 _DOC_ENTERO_DEL_CASO = (
     r"(?:HISTORIAS?|EPICRISIS|EXPEDIENTES?|FOLIOS?|NOTAS?|HOJAS?|DESCRIPCI[ÓO]N|INFORMES?"
+    r"|LECTURAS?|INTERPRETACI[ÓO]N(?:ES)?"
     r"|REGISTROS?(?!\s+SANITARIO)|[ÓO]RDEN(?:ES)?|RESULTADOS?|RIPS"
     r"|(?:SOPORTES?|DOCUMENTOS?)(?!\s+(?:CONTRACTUAL|PRECONTRACTUAL|DEL\s+CONTRATO|NORMATIV"
     r"|LEGAL|JUR[ÍI]DIC|TARIFARI)))\b"
@@ -161,7 +166,12 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # documentación del caso: «…CON LA DOCUMENTACIÓN CONTRACTUAL» no entra.
     r"|INTERPRETACI[ÓO]N"
     r"|DOCUMENTACI[ÓO]N\s+(?:REQUERIDA|SOPORTE|COMPLETA|NECESARIA|PERTINENTE|EXIGIDA"
-    r"|CL[ÍI]NICA))"
+    r"|CL[ÍI]NICA)"
+    # 13-11-2026 (octava corrida, L087, sección de soportes): «…DADO QUE EL ESTUDIO DE
+    # IMAGEN SE REALIZÓ Y SE CUENTA CON LA FIRMA DEL RADIOLOGO, LA QUE PUEDE SER
+    # PROVEÍDA A SOLICITUD». La firma es la de la lectura que pide la causal SO0803.
+    r"|FIRMA\s+DE(?:L|\s+LA)\s+(?:RADI[ÓO]LOG[OA]|ESPECIALISTA|M[ÉE]DIC[OA]|PROFESIONAL"
+    r"|LECTOR|PAT[ÓO]LOG[OA]|BACTERI[ÓO]LOG[OA]))"
     # 28-10-2026 (batería del 28-10, N24-1 y N24-3, calificados no radicables; Yesid:
     # «dale, haz la tanda de la batería»): «EL HOSPITAL DISPONE DEL INFORME» y
     # «DISPONE DE LA DOCUMENTACIÓN REQUERIDA EN SUS SISTEMAS» salían LISTO sin
@@ -205,6 +215,13 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"|\b(?:SOPORTES?|DOCUMENTOS?|DOCUMENTACI[ÓO]N|REGISTROS?)\s+(?:(?!NO\b)\w+\s+){0,2}?"
     r"(?:HAN?|HAB[ÍI]AN?)\s+SIDO\s+(?:GENERAD|ELABORAD|EXPEDID|EMITID|PRODUCID"
     r"|DILIGENCIAD)[OA]S?\b"
+    #   13-11-2026 (octava corrida, L089, sección de soportes): «…DADO QUE EL ESTUDIO
+    #   RADIOLÓGICO SE REALIZÓ Y SU INFORME FUE GENERADO CONFORME A LOS REQUISITOS
+    #   TÉCNICOS Y SE ENCUENTRA DISPONIBLE». La misma, con «FUE» y con la lectura del
+    #   estudio. El informe de la auditoría o de la glosa no es un soporte del caso;
+    r"|\b(?:INFORMES?|LECTURAS?|INTERPRETACI[ÓO]N(?:ES)?)\s+"
+    r"(?:(?!NO\b|AUDITOR|GLOSA)\w+\s+){0,2}?(?:FUE(?:RON)?|(?:HAN?|HAB[ÍI]AN?)\s+SIDO)\s+"
+    r"(?:GENERAD|ELABORAD|EXPEDID|EMITID|PRODUCID|DILIGENCIAD)[OA]S?\b"
     # - «EL ESTUDIO FUE REALIZADO Y FIRMADO POR EL RADIOLOGO RESPONSABLE, Y EL INFORME
     #   DE LECTURA SE ENCUENTRA DISPONIBLE» (L087, sección de soportes): las dos
     #   mitades. Ofrecerlo («EL HOSPITAL PONE A DISPOSICIÓN…») no entra;
@@ -213,8 +230,20 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"|SOPORTES?|DOCUMENTOS?|DOCUMENTACI[ÓO]N)\b(?:(?!\b(?:NO|SIN|NI|SI)\b)[^.;]){0,30}?"
     r"\bSE\s+ENCUENTRAN?\s+DISPONIBLES?\b"
     # - «SE REAFIRMA QUE EL HOSPITAL CUMPLIÓ CON LOS REQUISITOS DE DOCUMENTACIÓN» (L002).
-    r"|CUMPL(?:I[ÓO]|E|EN)\s+CON\s+(?:(?:LOS|TODOS\s+LOS)\s+)?REQUISITOS\s+"
-    r"(?:DE\s+(?:LA\s+)?)?(?:DOCUMENTACI[ÓO]N|SOPORTES?|DOCUMENTALES)\b)",
+    # 13-11-2026 (octava corrida): también «HA CUMPLIDO», y con algo delante: «SE
+    # REAFIRMA QUE EL HOSPITAL HA CUMPLIDO CON LA FACTURACIÓN ELECTRÓNICA Y LOS
+    # REQUISITOS DE LOS SOPORTES» (L088, sección de cantidades); y con la
+    # documentación misma: «DADO QUE EL PRESTADOR HA CUMPLIDO CON LA DOCUMENTACIÓN
+    # REQUERIDA» (L099).
+    r"|CUMPL(?:I[ÓO]|E|EN|IDO)\s+CON\s+(?:[^.;,]{0,50}?\s+Y\s+)?(?:(?:LOS|TODOS\s+LOS)\s+)?"
+    r"REQUISITOS\s+(?:DE\s+(?:LA\s+|LOS\s+)?)?(?:DOCUMENTACI[ÓO]N|SOPORTES?|DOCUMENTALES)\b"
+    r"|CUMPL(?:I[ÓO]|E|EN|IDO)\s+CON\s+(?:(?:LA|TODA\s+LA)\s+)?DOCUMENTACI[ÓO]N\s+"
+    r"(?:REQUERIDA|EXIGIDA|NECESARIA|COMPLETA|SOPORTE|PERTINENTE)\b"
+    # 13-11-2026 (séptima corrida, L086, sección de soportes): «DADO QUE EL HOSPITAL
+    # HA CUMPLIDO CON LA OBLIGACIÓN DE PRESENTAR LOS DOCUMENTOS REQUERIDOS».
+    r"|CUMPL(?:I[ÓO]|E|EN|IDO)\s+CON\s+(?:LA\s+|EL\s+|SU\s+)?(?:OBLIGACI[ÓO]N|DEBER|CARGA)\s+DE\s+"
+    r"(?:PRESENTAR|APORTAR|ALLEGAR|ENTREGAR|RADICAR|REMITIR|ADJUNTAR|ANEXAR)\s+"
+    r"(?:LA|LOS|TODA\s+LA|TODOS\s+LOS)\s+(?:DOCUMENTACI[ÓO]N|SOPORTES|DOCUMENTOS)\b)",
     re.IGNORECASE,
 )
 # Lo que niega o lo que pide la entidad no es afirmarlo: «LOS SOPORTES NO SE

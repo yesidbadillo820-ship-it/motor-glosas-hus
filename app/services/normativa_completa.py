@@ -4106,8 +4106,14 @@ def normas_relevantes_para_codigo(codigo_glosa: str) -> List[str]:
     """
     prefijo = (codigo_glosa or "")[:2].upper()
     mapping = {
+        # 13-11-2026 (batería «al límite», séptima corrida): sin la Ley 100, como
+        # la FA desde el 14-10. Su bloque literal le daba a la glosa de tarifa el
+        # art. 177 (la definición de EPS); la IA lo citaba y la red del art. 177
+        # (`glosa_service._neutralizar_art_177_relleno`), que en una glosa de
+        # tarifa lo quita, lo cambiaba por el régimen tarifario. Los rastros de ese
+        # cambio salieron en 6 de los 16 escritos de la corrida, todos en la
+        # sección de tarifa. No se le entrega a la IA lo que el motor le va a quitar.
         "TA": [
-            "LEY 100 DE 1993",
             "CODIGO CIVIL - ARTICULO 1602",
             "CODIGO DE COMERCIO - ARTICULO 871",
             "CIRCULAR 047 DE 2025",

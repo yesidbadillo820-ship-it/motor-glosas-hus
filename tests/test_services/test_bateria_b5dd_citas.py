@@ -690,9 +690,10 @@ class TestLaGlosaDeFacturacion:
         from app.services.normativa_completa import normas_relevantes_para_codigo
 
         assert "LEY 100 DE 1993" not in normas_relevantes_para_codigo("FA0201")
-        # Control: AU y TA siguen con ella.
+        # Control: AU sigue con ella. La TA la dejó el 13-11-2026 (séptima corrida de
+        # la batería «al límite»): ver `test_la_septima_corrida_de_la_bateria_al_limite`.
         assert "LEY 100 DE 1993" in normas_relevantes_para_codigo("AU0101")
-        assert "LEY 100 DE 1993" in normas_relevantes_para_codigo("TA0201")
+        assert "LEY 100 DE 1993" not in normas_relevantes_para_codigo("TA0201")
 
 
 # ── L01: el plan de beneficios del año, no la Res. 5269 ──────────────────

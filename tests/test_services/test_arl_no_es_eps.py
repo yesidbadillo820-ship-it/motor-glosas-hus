@@ -117,6 +117,9 @@ class TestElPromptYaNoSeContradice:
 
         src = inspect.getsource(GlosaService.analizar)
         i = src.index("ALERTA CRÍTICA: ASEGURADORA SOAT")
-        bloque = src[max(0, i - 1200) : i + 1200]
+        # 13-11-2026: la ventana pasó de 1.200 a 3.000 letras. Entre la orden de la
+        # ARL y el aviso entró la condición del art. 177 también para el aviso sin
+        # contrato (séptima corrida de la batería «al límite»).
+        bloque = src[max(0, i - 3000) : i + 1200]
         assert "_es_arl_caso" in bloque
         assert "NO cites Ley 100 ni PBS" in bloque

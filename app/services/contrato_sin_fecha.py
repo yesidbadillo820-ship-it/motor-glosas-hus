@@ -158,8 +158,11 @@ _AFIRMA = re.compile(
             # «LA TARIFA DEL CONTRATO».
             rf"\b(?:TARIFA|VALOR)(?:E?S)?\s+DE(?:L|\s+LOS)\s+{_CONTRATO}\b",
             # «EL CONTRATO X DISPONE QUE LA TARIFA…», «…QUE FIJA LA TARIFA APLICABLE».
+            # 13-11-2026 (batería «al límite», séptima corrida, L011): «EL CONTRATO
+            # ESTABLECE LA APLICACIÓN DE LA TARIFA INSTITUCIONAL PARA EL CUPS 883210».
             rf"\b{_CONTRATO}\b{_HUECO}\b(?:ESTABLECE|DISPONE|FIJA|PACTA|PREV[ÉE]|ESTIPULA"
-            r"|SE[ÑN]ALA|DETERMINA)\s+(?:QUE\s+)?(?:LA\s+|LAS\s+)?TARIFA",
+            r"|SE[ÑN]ALA|DETERMINA)\s+(?:QUE\s+)?(?:LA\s+APLICACI[ÓO]N\s+DE\s+)?"
+            r"(?:LA\s+|LAS\s+)?TARIFA",
             # «CONFORME A LO PACTADO».
             r"\b(?:CONFORME\s+A|DE\s+ACUERDO\s+CON|SEG[ÚU]N|CON\s+BASE\s+EN|ATENDIENDO\s+A)"
             r"\s+LO\s+(?:PACTAD|CONVENID|CONTRATAD|ACORDAD)O\b",

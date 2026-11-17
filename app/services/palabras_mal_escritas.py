@@ -96,6 +96,15 @@ _ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
         "Batería «al límite», quinta corrida (367919ab, 13-11-2026), L003 («…SOLO APLICA "
         "CUANDO SE COMPROVAN DOS PRESTACIONES INDEPENDIENTES»).",
     ),
+    # 13-11-2026 (octava corrida). La misma frase, con otra errata del mismo verbo.
+    # «COMPROBE» no va: sin la tilde que se le quita para buscar, es «COMPROBÉ».
+    "COMPROBEN": (
+        "COMPRUEBEN",
+        "Batería «al límite», primera corrida (882aecf7, 12-11-2026), L003 («…LA CAUSAL "
+        "FA2702 SOLO ES APLICABLE CUANDO SE COMPROBEN DUPLICIDADES REALES»), y octava "
+        "corrida (62486ea4, 13-11-2026), L086 («…COMO VÁLIDA SOLO CUANDO SE COMPROBEN "
+        "DISCREPANCIAS REALES»).",
+    ),
     "CORRESPONEN": (
         "CORRESPONDEN",
         "Batería «al límite», quinta corrida (367919ab, 13-11-2026), L009 («…A ESE CUPS "
@@ -138,6 +147,15 @@ _ERRATAS_EN_SU_FRASE: tuple[tuple[re.Pattern[str], str, str], ...] = (
         "GLOSA",
         "Batería «al límite» del 13-11-2026 (7685e122), L088, sección de soportes: «SE "
         "RECHAZA LA GLosa».",
+    ),
+    # 13-11-2026 (séptima corrida). La tilde de más no va en la lista de palabras:
+    # esa se busca sin tildes, y sin la tilde la palabra está bien escrita.
+    (
+        re.compile(r"\bGLÓSAS\b"),
+        "GLOSAS",
+        "Batería masiva, tanda 2 (11-11-2026, a4afc97e), M142, y batería «al límite», "
+        "séptima corrida (4f7fa249, 13-11-2026), L001: «MANUAL ÚNICO DE DEVOLUCIONES, "
+        "GLÓSAS Y RESPUESTAS».",
     ),
 )
 

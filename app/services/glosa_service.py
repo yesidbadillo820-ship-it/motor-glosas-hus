@@ -3276,18 +3276,86 @@ def _neutralizar_art_177_relleno(
     # Esa definición de EPS es de la Ley 100: el motor le atribuía al Código
     # Civil una cita que no es suya. Cuando la oración trae la cita textual, se
     # quita la oración entera.
+    # 13-11-2026 (batería «al límite», séptima corrida, código 4f7fa249). En 5 de
+    # los 16 escritos esta red dejó el papel dañado, y en los 825 escritos
+    # guardados hay 23 así:
+    # - «EN VIRTUD DEL ART. 177… «LAS ENTIDADES PROMOTORAS…», Y DE ACUERDO CON EL
+    #   CÓDIGO CIVIL…»: la oración se borraba desde el comienzo hasta la cita y
+    #   quedaba «…ESA DIFERENCIA., Y DE ACUERDO CON…» (L009; 11 escritos);
+    # - la cita ANTES de la referencia, «EN VIRTUD DE «LAS ENTIDADES PROMOTORAS…»,
+    #   ARTÍCULO 177…»: se cambiaba la referencia y la cita de la Ley 100 quedaba
+    #   sola, como si fuera del régimen tarifario (L011; 8 escritos);
+    # - «EN VIRTUD DE LA ART. 177…» quedaba «DE LA EL RÉGIMEN» (L087; 2);
+    # - «…ART. 177…, QUE RECONOCE LA OBLIGACIÓN DE LAS ENTIDADES PROMOTORAS…»: lo
+    #   que dice el art. 177, puesto en boca del régimen tarifario (L088; 2).
+    # Ahora la referencia y su cita (o su paráfrasis) se cambian juntas por el
+    # régimen, con el artículo que pide lo de delante («DEL», «AL», «EL»), y la
+    # oración sigue. Solo cuenta la cita que es del art. 177 (la que habla de las
+    # entidades promotoras o de la afiliación). La oración «EL ARTÍCULO 177…
+    # DISPONE QUE «…».» se sigue quitando entera (GL-4958), y la referencia sin
+    # cita se sigue cambiando, ahora con su artículo.
+    _ante_177 = r"(?P<ante>\b(?:DE\s+LA|DE\s+EL|DEL|DE|A\s+LA|AL|A|LA|EL)\s+)?"
+    _ref_177 = (
+        r"(?:ART[ÍI]?CULO?S?|ARTS?\.?)\s*177"
+        r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*\d{4}|\s+DE\s+\d{4})?"
+    )
+    _cita_177 = (
+        r"(?:«[^»]{0,800}?(?:ENTIDADES\s+PROMOTORAS|AFILIACI)[^»]{0,800}»"
+        r"|“[^”]{0,800}?(?:ENTIDADES\s+PROMOTORAS|AFILIACI)[^”]{0,800}”)"
+    )
+    _lo_que_dice_el_177 = (
+        r"\s*,\s*QUE\s+(?:RECONOCE|ESTABLECE|DEFINE|DISPONE|SE[ÑN]ALA|CONSAGRA|IMPONE"
+        r"|GARANTIZA|REGULA)\b[^.;,]{0,200}?(?:ENTIDADES\s+PROMOTORAS|\bEPS\b|AFILIACI"
+        r"|PLAN\s+DE\s+BENEFICIOS)[^.;,]{0,160}"
+    )
+    pat_177_con_su_cita = re.compile(
+        _ante_177
+        + r"(?:"
+        + _ref_177
+        + r"\s*,?\s*"
+        + _cita_177
+        + r"|"
+        + _cita_177
+        + r"\s*,?\s*(?P<par>\()?\s*(?:EL\s+|LA\s+)?"
+        + _ref_177
+        + r"\s*(?(par)\))"
+        + r"|"
+        + _ref_177
+        + _lo_que_dice_el_177
+        + r")",
+        re.IGNORECASE,
+    )
+    pat_177_solo = re.compile(_ante_177 + _ref_177, re.IGNORECASE)
+
+    def _el_regimen(m: "re.Match[str]") -> str:
+        ante = re.sub(r"\s+", " ", (m.group("ante") or "").strip().upper())
+        regimen = (
+            "RÉGIMEN TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — "
+            "ART. 1602 C.C. Y ART. 871 C.CO.)"
+        )
+        if ante in ("DE LA", "DE EL", "DEL", "DE"):
+            return "DEL " + regimen
+        if ante in ("A LA", "AL", "A"):
+            return "AL " + regimen
+        return "EL " + regimen
+
+    nuevo, n_con_su_cita = pat_177_con_su_cita.subn(_el_regimen, nuevo)
+    n += n_con_su_cita
+    # 13-11-2026: la oración se quita entera solo si la cita es la del art. 177. Con
+    # cualquier cita se llevaba también la de otra norma que viniera detrás («SEGÚN
+    # EL ART. 177… Y EL CÓDIGO CIVIL, «TODO CONTRATO…», SE SOLICITA…» quedaba «, SE
+    # SOLICITA…»).
     pat_art177_con_cita = re.compile(
-        r"(?:(?<=[.>])|^)[^.<>«»“”]*?" + pat_art177_bare.pattern + r"[^.<>«»“”]{0,160}?"
-        r"(?:«[^»]{1,800}»|“[^”]{1,800}”)\s*\.?",
+        r"(?:(?<=[.>])|^)[^.<>«»“”]*?"
+        + pat_art177_bare.pattern
+        + r"[^.<>«»“”]{0,160}?"
+        + _cita_177
+        + r"\s*\.?",
         re.IGNORECASE,
     )
     nuevo, n_con_cita = pat_art177_con_cita.subn("", nuevo)
     n += n_con_cita
-    nuevo, n_bare = pat_art177_bare.subn(
-        "EL RÉGIMEN TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — "
-        "ART. 1602 C.C. Y ART. 871 C.CO.)",
-        nuevo,
-    )
+    nuevo, n_bare = pat_177_solo.subn(_el_regimen, nuevo)
     n += n_bare
     # 14-10-2026 (batería b5dd0fd1, N06-E). Las tres limpiezas corrían sobre todo el
     # dictamen aunque no se hubiera quitado ningún art. 177: N06-3 citó la cláusula
@@ -12814,6 +12882,13 @@ _LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA = (
     rf"|NO\s+HA\s+(?:{_VERBOS_DE_PROBAR})ADO"
     rf"|NO\s+(?:{_VERBOS_DE_PROBAR})[OÓ]\b)"
     rf"|\bSIN\s+QUE\s+LA\s+{_QUIEN_GLOSA}\s+(?:PRESENTE|APORTE|DEMUESTRE|PRUEBE|SUSTENTE)\b"
+    # 13-11-2026 (batería «al límite», octava corrida, L003): «EN VIRTUD DEL ARTÍCULO
+    # 57 DE LA LEY 1438 DE 2011, CORRESPONDE A LA ENTIDAD PAGADORA PRUEBA DE DOS
+    # ATENCIONES INDEPENDIENTES» salió LISTO, con la fórmula al lado. Es «la entidad
+    # debe probar» dicho al revés; la primera corrida (L003) ya lo había escrito:
+    # «CORRESPONDE A LA EPS DEMOSTRAR QUE SE TRATÓ DE DOS PRESTACIONES…».
+    rf"|\b(?:CORRESPONDE|INCUMBE|COMPETE)\s+A\s+(?:LA\s+|EL\s+)?{_QUIEN_GLOSA}\s+"
+    r"(?:LA\s+)?(?:PRUEBA|PROBAR|DEMOSTRAR|ACREDITAR|SUSTENTAR)\b"
 )
 # «LA CARGA DE LA PRUEBA (DE LA DISCREPANCIA / DE LA DUPLICIDAD) RECAE EN LA EPS».
 # La usan los dos frenos: en cantidades la regla del 09-10 ya prohibía decir
@@ -12852,7 +12927,13 @@ _RE_EL_COBRO_DOBLE_O_LA_CANTIDAD = re.compile(
     r"|\bREGISTRO\s+PREVIO\b|\b(?:FACTURAD|COBRAD)[OA]S?\s+(?:ANTERIORMENTE|PREVIAMENTE)\b"
     r"|\bOTRA\s+FACTURA\b|\bFACTURA\s+ANTERIOR\b"
     # 10-11-2026 (tanda 2, M125): otras palabras para la diferencia de cantidades.
-    r"|\bDESVIACI[OÓ]N\b|\bDESFASE\b|\bSOBRE(?:COBRO|FACTURACI[OÓ]N)\b",
+    r"|\bDESVIACI[OÓ]N\b|\bDESFASE\b|\bSOBRE(?:COBRO|FACTURACI[OÓ]N)\b"
+    # 13-11-2026 (octava corrida, L003): el cobro doble es también si fueron una o dos
+    # atenciones: «…PRUEBA DE DOS ATENCIONES INDEPENDIENTES».
+    r"|\bDOS\s+(?:ATENCIONES|PRESTACIONES|CONSULTAS|ESTUDIOS|TOMAS|MUESTRAS"
+    r"|PROCEDIMIENTOS|SERVICIOS|EVENTOS)\b"
+    r"|\b(?:ATENCIONES|PRESTACIONES|EVENTOS)\s+(?:DISTINTAS?|DISTINTOS|INDEPENDIENTES"
+    r"|DIFERENTES|SEPARAD[AO]S)\b",
     re.IGNORECASE,
 )
 # El fin de la oración: el punto y coma, o el punto seguido de espacio y algo que
@@ -13080,7 +13161,19 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"|\bNO\s+(?:HA\s+SIDO|FUE|EST[AÁ]|SE\s+HA)\s+(?:DEMOSTRAD|PROBAD|ACREDITAD|COMPROBAD"
     r"|SUSTENTAD|CORROBORAD)O\s+QUE\s+(?:SE\s+HAYA|HAYA\s+SIDO|SE\s+HUBIERA|HUBIERA\s+SIDO"
     r"|FUERA|FUE)\s+(?:(?:ANTERIORMENTE|PREVIAMENTE|YA)\s+)?"
-    r"(?:(?:RE)?(?:COBRAD|FACTURAD)|PAGAD|RECONOCID)[OA]",
+    r"(?:(?:RE)?(?:COBRAD|FACTURAD)|PAGAD|RECONOCID)[OA]"
+    # 13-11-2026 (séptima corrida, L002): «…DADO QUE EL SERVICIO… NO HA SIDO DEMOSTRADO
+    # COMO DUPLICADO EN EL EXPEDIENTE». La misma forma, con «COMO» en lugar de «QUE».
+    r"|\bNO\s+(?:HA\s+SIDO|FUE|EST[AÁ]|SE\s+HA)\s+(?:DEMOSTRAD|PROBAD|ACREDITAD|COMPROBAD"
+    r"|SUSTENTAD|CORROBORAD)[OA]\s+COMO\s+(?:DUPLICAD[OA]|REPETID[OA]"
+    r"|DOBLE\s+(?:COBRO|FACTURACI[OÓ]N)|COBRO\s+DOBLE)\b"
+    # 13-11-2026 (octava corrida): la forma sin el verbo que dijo la IA de la
+    # diferencia (L006, «SUPUESTAS DIFERENCIAS NO COMPROBADAS»), dicha del cobro
+    # doble. Solo con «SUPUESTA», «ALEGADA»…, que es la voz del hospital.
+    r"|\b(?:SUPUEST|ALEGAD|PRESUNT|PRETENDID)[AO]S?\s+(?:DUPLICIDAD(?:ES)?"
+    r"|DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)\b[^.;,]{0,40}?\bNO\s+"
+    r"(?:COMPROBAD|PROBAD|DEMOSTRAD|ACREDITAD|CORROBORAD|SUSTENTAD|FUNDAMENTAD|SOPORTAD"
+    r"|VERIFICAD)[AO]S?\b",
     re.IGNORECASE,
 )
 # Lo condicionado no niega: «SI NO HAY DUPLICIDAD, ANEXARÁ EL REGISTRO» es la
@@ -13314,6 +13407,14 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"|(?:EST[AÁ]N?|SE\s+ENCUENTRAN?|HAN?\s+SIDO|FU[EÉ]|FUERON|QUED[OÓ]|QUEDARON)\s+"
     r"(?:FUNDAMENTAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD"
     r"|COMPROBAD)[AO]S?)\b)"
+    # 13-11-2026 (octava corrida, L006): «…Y NO EN SUPUESTAS DIFERENCIAS NO
+    # COMPROBADAS». La de arriba sin el verbo. Solo con «SUPUESTA», «ALEGADA»…, que es
+    # la voz del hospital: «SOSTENIENDO UNA DIFERENCIA NO SOPORTADA DE 1 PRUEBA» (L008)
+    # repite lo que dice la glosa, y no entra.
+    r"|\b(?:SUPUEST|ALEGAD|PRESUNT|PRETENDID)[AO]S?\s+(?:DIFERENCIA|DISCREPANCIA)S?\b"
+    r"(?!\s+(?:TARIFARIAS?|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
+    r"[^.;,]{0,40}?\bNO\s+(?:COMPROBAD|PROBAD|DEMOSTRAD|ACREDITAD|CORROBORAD|SUSTENTAD"
+    r"|FUNDAMENTAD|SOPORTAD|VERIFICAD)[AO]S?\b"
     # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
     #   `sin_prueba` del 10-11-2026). Solo si la oración habla del tema.
     rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})"
@@ -13335,7 +13436,17 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|EVIDENCIA|RESPALDO)S?\b"
     r"|INSUFICIENTE\s+(?:MOTIVACI[OÓ]N|FUNDAMENTO|SUSTENTO|PRUEBA)\b"
     r"|CARECER\s+DE\s+(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|RESPALDO)S?\b"
-    r"|INEXISTENCIA\s+DE\s+(?:INCONFORMIDAD|INCONSISTENCIA|IRREGULARIDAD)(?:ES)?\b))",
+    r"|INEXISTENCIA\s+DE\s+(?:INCONFORMIDAD|INCONSISTENCIA|IRREGULARIDAD)(?:ES)?\b)"
+    # 13-11-2026 (octava corrida, L005 y L008): lo mismo, dicho de lo objetado y sin
+    # «SE RECHAZA»: «REAFIRMANDO QUE LA PRESENTE RECLAMACIÓN NO CUMPLE CON LOS
+    # REQUISITOS LEGALMENTE ESTABLECIDOS» y «SE REAFIRMA QUE LA PETICIÓN DE LA EPS NO
+    # PRESENTA FUNDAMENTO LEGAL ADICIONAL». Las mismas reglas que el rechazo.
+    r"|\b(?:RECLAMACI[OÓ]N|PETICI[OÓ]N|OBJECI[OÓ]N|GLOSA|IMPUGNACI[OÓ]N|SOLICITUD)"
+    r"(?:\s+(?:DE\s+LA\s+(?:ENTIDAD|EPS|AUDITOR[IÍ]A)|PRESENTADA|FORMULADA|IMPUESTA))?\s+"
+    r"(?:NO\s+(?:PRESENTA|TIENE|CUENTA\s+CON|CUMPLE\s+CON|RE[ÚU]NE|ACREDITA)\s+"
+    r"(?:(?:EL|LOS|NING[ÚU]N)\s+)?(?:FUNDAMENTOS?|SUSTENTOS?"
+    r"|REQUISITOS?\s+(?:LEGAL(?:ES|MENTE)|EXIGIDOS|ESTABLECIDOS|PREVISTOS))\b"
+    r"|CARECE\s+DE\s+(?:TODO\s+|NING[ÚU]N\s+)?(?:FUNDAMENTO|SUSTENTO)\b))",
     re.IGNORECASE,
 )
 
@@ -17249,37 +17360,47 @@ class GlosaService:
                     "Usar el nombre EXACTO de la entidad en la respuesta\n"
                     f'   ("{nombre_real}"), no genéricos como "LA ENTIDAD PAGADORA".\n'
                 )
+                # 14-10-2026 (R-08 de la revisión en contra). La orden de citar el
+                # art. 177 solo va si la red del art. 177
+                # (`_neutralizar_art_177_relleno`) no lo borra del escrito: en una
+                # glosa de tarifa lo borra, y quedaba como única orden algo que el
+                # motor quita. 13-11-2026 (séptima corrida de la batería «al
+                # límite»): también sin contrato. Ahí se le ordenaba siempre, y el
+                # M071 de la tanda 1 de la masiva (TA5701 del Dispensario) quedó con
+                # el rastro de la red: «…AL CATÁLOGO INSTITUCIONAL., Y DE CONFORMIDAD
+                # CON EL CÓDIGO CIVIL…». A la ARL su marco de riesgos laborales le
+                # llega siempre.
+                _sonda_177 = "CONFORME AL ARTÍCULO 177 DE LA LEY 100 DE 1993."
+                _el_177_se_queda = (
+                    _neutralizar_art_177_relleno(_sonda_177, texto_base, codigo_det) == _sonda_177
+                )
                 if _sin_contrato_de_verdad:
+                    _puntos_sin = [
+                        "Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
+                        "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n",
+                        "Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
+                        "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n",
+                        *(
+                            [_punto_3.split(". ", 1)[1]]
+                            if (_es_arl_caso or _el_177_se_queda)
+                            else []
+                        ),
+                        "NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
+                        "   exige consentimiento mutuo para modificar tarifas.\n",
+                        _punto_5,
+                        _punto_6,
+                    ]
                     hint_aseguradora = (
                         "\n\n═══════════════════════════════════════════════════════\n"
                         "⚠ ALERTA CRÍTICA: ASEGURADORA SOAT / ARL / PÓLIZA SIN CONTRATO\n"
                         f"Entidad detectada: {nombre_real}\n"
                         "═══════════════════════════════════════════════════════\n"
                         "Esta entidad paga bajo MANUAL TARIFARIO SOAT VIGENTE. DEBES:\n"
-                        "1. Citar EXPLÍCITAMENTE la Resolución 054 de 2026 (vigente,\n"
-                        "   tarifas SOAT 2026) y el Decreto 2423 de 1996 (manual base).\n"
-                        "2. Argumentar que NO HAY CONTRATO PACTADO, por lo que rige\n"
-                        "   SOAT PLENO y no es admisible descontar UVB/UVT sin soporte.\n"
-                        f"{_punto_3}"
-                        "4. NO aceptar descuentos unilaterales — Art. 871 C.Comercio\n"
-                        "   exige consentimiento mutuo para modificar tarifas.\n"
-                        f"5. {_punto_5}"
-                        f"6. {_punto_6}"
-                        "═══════════════════════════════════════════════════════"
+                        + "".join(f"{_i}. {_p}" for _i, _p in enumerate(_puntos_sin, start=1))
+                        + "═══════════════════════════════════════════════════════"
                     )
                 else:
-                    # 14-10-2026 (R-08 de la revisión en contra). Con contrato, la
-                    # orden de citar el art. 177 solo va si la red del art. 177
-                    # (`_neutralizar_art_177_relleno`) no lo borra del escrito: en
-                    # una glosa de tarifa lo borra, y quedaba como única orden
-                    # algo que el motor quita. Y los puntos van numerados desde 1
-                    # (antes «3, 5, 6»). A la ARL su marco de riesgos laborales
-                    # le llega siempre.
-                    _sonda_177 = "CONFORME AL ARTÍCULO 177 DE LA LEY 100 DE 1993."
-                    _el_177_se_queda = (
-                        _neutralizar_art_177_relleno(_sonda_177, texto_base, codigo_det)
-                        == _sonda_177
-                    )
+                    # Los puntos van numerados desde 1 (antes «3, 5, 6»).
                     _puntos_con = (
                         [_punto_3.split(". ", 1)[1]] if (_es_arl_caso or _el_177_se_queda) else []
                     ) + [_punto_5, _punto_6]
