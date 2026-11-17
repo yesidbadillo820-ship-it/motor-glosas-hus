@@ -98,7 +98,7 @@ REM    de cada factura y saca de ahí lo demás (lo guarda; no lo borra).
 ```
 
 La primera línea de la pantalla dice `Expedientes del ADRES · versión
-17-11-2026-D`. Si dice otra, el PC todavía no tiene esta versión: se corre
+17-11-2026-E`. Si dice otra, el PC todavía no tiene esta versión: se corre
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal).
 
 Al terminar, la pantalla trae:
@@ -159,7 +159,8 @@ folio con la portada nueva.
 
 Si un archivo está abierto en un visor, Windows no deja reemplazarlo: esa
 factura no se publica, el archivo del gestor queda en su sitio y el control lo
-dice. Se cierra el visor y se corre otra vez.
+dice. Se cierra el visor y se corre otra vez. Pasa lo mismo con la «Vista
+previa» del Explorador de Windows: mientras muestra un PDF, lo tiene ocupado.
 
 Para devolver una carpeta a como estaba: se pasan a mano los archivos de
 `4. SOPORTES - ANTERIOR <fecha>` a su carpeta, encima de los nuevos.
@@ -197,6 +198,13 @@ auditor, de una sola vez y cuando ya revisó.)
 
 La hoja **LIMPIEZA** del control dice, archivo por archivo, dónde estaba y
 dónde quedó guardado. El `LEEME` de la carpeta de resultados lo cuenta también.
+
+Para borrar de una vez lo que salió (no tiene vuelta atrás; en el servidor no
+hay papelera):
+
+```
+Remove-Item -Path "…\7.PAQUETE 31112*\4. SOPORTES - ANTERIOR 17-11-2026" -Recurse -Force
+```
 
 **Antes de borrar `4. SOPORTES - ANTERIOR <fecha>`**: ahí queda también lo que
 no entró a ningún folio (una nota suelta que no es la del folio, un XML que no
@@ -428,6 +436,15 @@ entrar y quedaba repetido. Se encontró en las pruebas, antes de entregar.
 **Lo que no está comprobado:** que con esto pasen esas dos facturas. Solo se
 sabe al correrlo en el PC. Si no pasan, el motivo ya dice qué pieza cambia.
 
+**El folio que el bot ya armó se reconoce** (versión `17-11-2026-E`). La
+primera corrida de verdad sobre folios ya publicados mostró una de las 33 como
+«le faltaba la factura o el detallado»: la HUS468465. No le faltaba nada. Su
+detallado tiene tres hojas y la última ya no trae la marca del detallado (el
+total lo cierra en la segunda). Al releer su propio folio, el bot contaba dos
+hojas de detallado y una «de más», y lo armaba otra vez, igual. Ahora compara
+el PDF de la carpeta con lo que armaría, hoja por hoja: si es exactamente eso,
+es el folio y se copia tal cual.
+
 En el PC de cartera el antivirus abre cada archivo recién escrito y, por un
 instante, Windows contesta «Acceso denegado». El bot espera y vuelve a
 intentar, igual que el de siempre. Si de verdad está bloqueado —el PDF abierto
@@ -499,7 +516,7 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 
 ## Pruebas
 
-`tests/test_tools/test_expedientes_adres.py` (178 pruebas). Arman paquetes de
+`tests/test_tools/test_expedientes_adres.py` (179 pruebas). Arman paquetes de
 mentiras con la misma forma de los de verdad y comprueban cada estado, el
 orden, lo repetido, la hoja del paciente equivocado, el detallado pegado, el
 XML, la segunda corrida, lo que pasa cuando algo falla y que los originales no
