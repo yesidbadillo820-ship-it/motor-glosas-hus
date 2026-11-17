@@ -1,0 +1,1679 @@
+"""Pruebas de `tools/expedientes_adres.py`: el expediente de cada factura del ADRES.
+
+17-11-2026, paquete 31112. Yesid pidió dejar cada factura con sus archivos
+finales «sin modificar las carpetas originales», en «una carpeta de resultados
+separada», y no dar nada por bueno sin comprobarlo.
+
+Todo lo de aquí es inventado: pacientes, documentos, facturas y CUFE. Los PDF se
+arman en la prueba, con la misma forma de los de verdad:
+
+- el folio que une el gestor con PDFsam abre con una hoja de índice
+  («2 HISTORIA CLINICA ____ 2»);
+- las hojas de la historia clínica traen el documento del paciente;
+- la factura trae su número y su CUFE; el detallado, su número y su total.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+_TOOLS = Path(__file__).resolve().parent.parent.parent / "tools"
+sys.path.insert(0, str(_TOOLS))
+
+fitz = pytest.importorskip("pymupdf")
+openpyxl = pytest.importorskip("openpyxl")
+
+import expedientes_adres as ex  # noqa: E402
+from _dinero import a_numero  # noqa: E402
+
+NIT = "680010079201"
+PACIENTE = "1098000111"
+OTRO_PACIENTE = "1007000222"
+CUFE = "ab12" * 24
+
+
+# ─── Con qué se arma un paquete de mentiras ──────────────────────────────────
+
+
+def _pdf(ruta: Path, paginas: list[str], productor: str = "") -> Path:
+    doc = fitz.open()
+    for texto in paginas:
+        pagina = doc.new_page()
+        y = 72
+        for linea in texto.split("\n"):
+            pagina.insert_text((60, y), linea, fontsize=7)
+            y += 12
+    if productor:
+        doc.set_metadata({"producer": productor, "creator": "PDFsam Basic v5.2.9"})
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(ruta)
+    doc.close()
+    return ruta
+
+
+def hojas(etiqueta: str, cuantas: int, paciente: str = PACIENTE) -> list[str]:
+    """Hojas de historia clínica, distintas entre sí, con el documento del paciente."""
+    return [
+        f"Fecha y Hora de Impresión Página {i}/{cuantas} EVOLUCION MEDICA\n"
+        f"HISTORIA CLINICA : 192851 {paciente} INGRESO: 25/09/2024\n"
+        f"PACIENTE: PRUEBA DE MENTIRAS - {etiqueta} - hoja {i} de {cuantas}"
+        for i in range(1, cuantas + 1)
+    ]
+
+
+def soporte(ruta: Path, etiqueta: str, cuantas: int, paciente: str = PACIENTE) -> Path:
+    return _pdf(ruta, hojas(etiqueta, cuantas, paciente))
+
+
+def portada_vieja(entradas: list[list]):
+    """El índice que deja PDFsam, con las medidas del folio real de la HUS461890:
+    «2 HISTORIA CLINICA ____ 2», sin punto, en letra de 13,17 y el número en 508."""
+    doc = fitz.open()
+    pagina = doc.new_page(width=612, height=792)
+    y = 68.0
+    for titulo, numero in entradas:
+        pagina.insert_text((67, y), titulo, fontname="helv", fontsize=13.17)
+        pagina.insert_text((508, y), f"  {numero}", fontname="helv", fontsize=13.17)
+        y += 23
+    return doc
+
+
+def folio_del_gestor(
+    ruta: Path, entradas: list[list], paginas: list[str], nueva: bool = False
+) -> Path:
+    """Un folio ya unido: la hoja de índice y después los soportes.
+
+    Por defecto con la portada VIEJA, la de PDFsam, que es como venían las
+    carpetas «…-OK» del 31112. Con `nueva`, con la portada que hace el bot.
+    """
+    doc = ex.hoja_de_portada(entradas) if nueva else portada_vieja(entradas)
+    cuerpo = fitz.open(_pdf(ruta.with_suffix(".cuerpo.pdf"), paginas))
+    doc.insert_pdf(cuerpo)
+    cuerpo.close()
+    ruta.with_suffix(".cuerpo.pdf").unlink()
+    doc.set_metadata({"producer": "SAMBox 3.0.18", "creator": "PDFsam Basic v5.2.9"})
+    doc.save(ruta)
+    doc.close()
+    return ruta
+
+
+def cufe_de(factura: str) -> str:
+    return hashlib.sha384(factura.encode()).hexdigest()
+
+
+def hoja_factura(factura: str, cufe: str = CUFE) -> str:
+    return f"FACTURA ELECTRONICA DE VENTA No. {factura}\nE.S.E. HOSPITAL - ADRES\nCUFE {cufe}"
+
+
+def hoja_dian(factura: str, cufe: str = CUFE) -> str:
+    return f"Representación Gráfica {factura}\nCódigo Único de Factura - CUFE {cufe}"
+
+
+def hoja_detallado(factura: str, total: str = "604.200,00", nota: str = "") -> str:
+    return (
+        f"DETALLADO DE FACTURA {factura}\nCLIENTE ADRES{nota}\n29112 TERAPIA FISICA 19,00\n"
+        f"VALOR SUBTOTAL DE SERVICIOS PRESTADOS 1 $ {total}\n"
+        f"VALOR TOTAL ORDEN DE SERVICIO $ {total}\nTOTAL:"
+    )
+
+
+def factura_pdf(ruta: Path, factura: str, cufe: str = CUFE, dian: bool = True) -> Path:
+    paginas = [hoja_factura(factura, cufe)]
+    if dian:
+        paginas.append(hoja_dian(factura, cufe))
+    return _pdf(ruta, paginas)
+
+
+def detallado_pdf(ruta: Path, factura: str, total: str = "604.200,00") -> Path:
+    return _pdf(ruta, [hoja_detallado(factura, total)])
+
+
+def xml(ruta: Path, factura: str, paciente: str = PACIENTE, cufe: str = CUFE) -> Path:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(
+        '<?xml version="1.0" encoding="utf-8"?><AttachedDocument>'
+        f"<cbc:ParentDocumentID>{factura}</cbc:ParentDocumentID>"
+        f'<cbc:UUID schemeName="CUFE-SHA384">{cufe}</cbc:UUID>'
+        f'<cac:Person><cbc:ID schemeID="Cédula de ciudadanía">{paciente}</cbc:ID></cac:Person>'
+        '<cbc:PayableAmount currencyID="COP">604200.00</cbc:PayableAmount>'
+        "</AttachedDocument>",
+        encoding="utf-8",
+    )
+    return ruta
+
+
+class PaqueteDePrueba:
+    def __init__(self, raiz: Path):
+        self.raiz = raiz / "PAQ" / "7.PAQUETE 99999-  Prueba 18"
+        self.soportes = self.raiz / "4. SOPORTES"
+        self.facturas = self.raiz / "2.FACTURA-XML"
+        self.detallados = self.raiz / "DETALLADOS"
+        self.salida = raiz / "RESULTADOS"
+        for carpeta in (self.soportes, self.facturas, self.detallados):
+            carpeta.mkdir(parents=True)
+        self.esperado: dict[str, float] = {}
+
+    def origen(self, factura: str, paciente: str = PACIENTE, total: str = "604.200,00") -> None:
+        """Lo que hay de la factura fuera de la carpeta del gestor."""
+        cufe = cufe_de(factura)
+        factura_pdf(self.facturas / f"{NIT}_{factura}_FACTURA.pdf", factura, cufe)
+        xml(self.facturas / f"{NIT}_{factura}_FACTURA.xml", factura, paciente, cufe)
+        detallado_pdf(self.detallados / "DETALLADOS_PDF" / f"{factura}.pdf", factura, total)
+        self.esperado[factura] = a_numero(total)
+
+    def cuadre(self) -> None:
+        libro = openpyxl.Workbook()
+        hoja = libro.active
+        hoja.title = "CUADRE"
+        hoja.append(["FACTURA", "ESTADO", "DETALLADO QUE QUEDA (lo que se sigue reclamando)"])
+        for factura, valor in self.esperado.items():
+            hoja.append([factura, "CERRADA", valor])
+        libro.save(self.detallados / "CUADRE_SIN_ACEPTADO_99999.xlsx")
+
+    def carpeta(self, responsable: str, nombre: str) -> Path:
+        carpeta = self.soportes / responsable / nombre
+        carpeta.mkdir(parents=True, exist_ok=True)
+        return carpeta
+
+    def correr(self, *extra: str) -> int:
+        return ex.main(
+            [
+                "--paquete",
+                str(self.raiz.parent / "7.PAQUETE 99999*"),
+                "--salida",
+                str(self.salida),
+                *extra,
+            ]
+        )
+
+    def inventario(self) -> dict:
+        datos = json.loads((self.salida / ex.NOMBRE_INVENTARIO).read_text(encoding="utf-8"))
+        return {e["factura"]: e for e in datos["expedientes"]}
+
+    def control(self) -> dict[str, dict]:
+        hoja = openpyxl.load_workbook(self.salida / ex.NOMBRE_CONTROL)["CONTROL"]
+        filas = list(hoja.iter_rows(values_only=True))
+        return {f[2]: dict(zip(filas[0], f, strict=True)) for f in filas[1:]}
+
+    def final(self, responsable: str, factura: str, tipo: str) -> Path:
+        return self.salida / responsable / factura / f"{NIT}_{factura}_{tipo}"
+
+    def huella(self) -> str:
+        """Todo lo que hay en el paquete: nombres y contenido."""
+        h = hashlib.sha1()  # noqa: S324
+        for ruta in sorted(self.raiz.rglob("*")):
+            h.update(str(ruta.relative_to(self.raiz)).encode())
+            if ruta.is_file():
+                h.update(ruta.read_bytes())
+        return h.hexdigest()
+
+
+@pytest.fixture()
+def paq(tmp_path: Path) -> PaqueteDePrueba:
+    return PaqueteDePrueba(tmp_path)
+
+
+def textos(ruta: Path) -> list[str]:
+    doc = fitz.open(ruta)
+    try:
+        return [" ".join(p.get_text().split()) for p in doc]
+    finally:
+        doc.close()
+
+
+def con_sueltos(paq: PaqueteDePrueba, factura: str = "HUS100002", responsable: str = "CAROLINA"):
+    """Una factura con dos soportes numerados por el gestor."""
+    paq.origen(factura)
+    carpeta = paq.carpeta(responsable, factura)
+    soporte(carpeta / "2 HISTORIA CLINICA.pdf", "historia", 5)
+    soporte(carpeta / "6 OTROS.pdf", "otros", 2)
+    return carpeta
+
+
+# ─── Los originales no se tocan ──────────────────────────────────────────────
+
+
+class TestLosOriginalesNoSeTocan:
+    def test_despues_de_armar_el_paquete_queda_identico(self, paq):
+        con_sueltos(paq)
+        (paq.soportes / "CAROLINA" / "apuntes del paquete.txt").write_text("pendientes", "utf-8")
+        antes = paq.huella()
+        assert paq.correr("--aplicar") == 0
+        assert paq.huella() == antes
+        assert paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf").exists()
+
+    def test_el_control_no_se_guarda_encima_de_un_archivo_del_paquete(self, paq):
+        """El error que salió en las pruebas del 17-11: una variable repetida
+        mandaba el Excel de control a la ruta del último archivo sin asociar."""
+        con_sueltos(paq)
+        suelto = paq.soportes / "CAROLINA" / "apuntes del paquete.txt"
+        suelto.write_text("pendientes", "utf-8")
+        assert paq.correr() == 0
+        assert suelto.read_text("utf-8") == "pendientes"
+        assert (paq.salida / ex.NOMBRE_CONTROL).exists()
+
+    def test_la_zona_no_deja_escribir_fuera_de_los_resultados(self, paq, tmp_path):
+        zona = ex.Zona(paq.salida)
+        with pytest.raises(ex.FueraDeLaSalida):
+            zona.texto(paq.soportes / "intruso.txt", "no")
+        with pytest.raises(ex.FueraDeLaSalida):
+            zona.copiar(tmp_path / "x", paq.salida / ".." / "PAQ" / "intruso.pdf")
+        assert not (paq.soportes / "intruso.txt").exists()
+
+    def test_los_resultados_no_pueden_quedar_dentro_del_paquete(self, paq):
+        con_sueltos(paq)
+        dentro = paq.raiz / "RESULTADOS"
+        assert ex.main(["--paquete", str(paq.raiz), "--salida", str(dentro)]) == 2
+        assert not dentro.exists()
+
+    def test_ni_el_paquete_dentro_de_los_resultados(self, paq):
+        con_sueltos(paq)
+        assert ex.main(["--paquete", str(paq.raiz), "--salida", str(paq.raiz.parent)]) == 2
+
+    def test_la_simulacion_no_arma_ningun_folio(self, paq):
+        con_sueltos(paq)
+        assert paq.correr() == 0
+        assert not list(paq.salida.rglob("*.pdf"))
+        assert not list(paq.salida.rglob("*.xml"))
+        assert paq.control()["HUS100002"]["Estado final"] == "LISTA PARA ARMAR"
+
+
+# ─── El folio de los soportes ────────────────────────────────────────────────
+
+
+class TestElFolioDeLosSoportes:
+    def test_la_portada_numera_de_seguido_aunque_el_gestor_los_hubiera_numerado(self, paq):
+        """«6 OTROS» era de la portada vieja: en la nueva los renglones van 1, 2, 3."""
+        con_sueltos(paq)
+        paq.correr("--aplicar")
+        final = paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf")
+        datos = ex.mirar_pdf(final)
+        assert datos.portada == [["1.HISTORIA CLINICA", 2], ["2.OTROS", 7]]
+        assert datos.paginas == 1 + 5 + 2
+        assert "historia - hoja 1 de 5" in textos(final)[1]
+        assert "otros - hoja 1 de 2" in textos(final)[6]
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado inicial"] == ex.ESTADO_SEPARADOS
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["¿Tiene portada?"] == "SÍ, se le puso"
+        assert fila["Páginas del PDF de soportes"] == 8
+
+    def test_los_soportes_sin_numero_van_en_el_orden_de_la_hoja_del_area(self, paq):
+        paq.origen("HUS100003")
+        carpeta = paq.carpeta("OSCAR", "HUS100003")
+        soporte(carpeta / "OTROS.pdf", "otros", 1)
+        soporte(carpeta / "HC.pdf", "historia", 3)
+        soporte(carpeta / "EPI.pdf", "epicrisis", 2)
+        paq.correr("--aplicar")
+        datos = ex.mirar_pdf(paq.final("OSCAR", "HUS100003", "EPICRIS.pdf"))
+        assert datos.portada == [["1.EPICRISIS", 2], ["2.HISTORIA CLINICA", 4], ["3.OTROS", 7]]
+
+    def test_al_folio_de_una_carpeta_ok_se_le_cambia_la_portada_vieja_por_la_nueva(self, paq):
+        """«quitarle la portada vieja que tienen las carpetas que tienen ok y dejar
+        las nuevas» (Yesid, 17-11-2026)."""
+        paq.origen("HUS100004")
+        carpeta = paq.carpeta("CAROLINA", "HUS100004-OK")
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100004_EPICRIS.pdf",
+            [["2 HISTORIA CLINICA", 2], ["6 OTROS", 6]],
+            hojas("historia", 4) + hojas("otros", 2),
+        )
+        antes = paq.huella()
+        paq.correr("--aplicar")
+        assert paq.huella() == antes  # el folio del gestor sigue igual en su carpeta
+        final = paq.final("CAROLINA", "HUS100004", "EPICRIS.pdf")
+        datos = ex.mirar_pdf(final)
+        assert datos.portada == [["1.HISTORIA CLINICA", 2], ["2.OTROS", 6]]
+        assert datos.paginas == 1 + 4 + 2
+        paginas = textos(final)
+        assert "6 OTROS" not in paginas[0]  # la portada vieja no quedó
+        assert "historia - hoja 1 de 4" in paginas[1] and "otros - hoja 2 de 2" in paginas[6]
+        fila = paq.control()["HUS100004"]
+        assert fila["¿Tiene portada?"] == "Traía la vieja: se le puso la nueva"
+        assert fila["Estado inicial"] == ex.ESTADO_SIN_PORTADA
+        assert fila["Estado final"] == "COMPLETO"
+
+    def test_el_folio_que_ya_trae_la_portada_nueva_se_copia_igual(self, paq):
+        paq.origen("HUS100104")
+        carpeta = paq.carpeta("CAROLINA", "HUS100104-OK")
+        folio = folio_del_gestor(
+            carpeta / f"{NIT}_HUS100104_EPICRIS.pdf",
+            [["1.HISTORIA CLINICA", 2], ["2.OTROS", 6]],
+            hojas("historia", 4) + hojas("otros", 2),
+            nueva=True,
+        )
+        paq.correr("--aplicar")
+        final = paq.final("CAROLINA", "HUS100104", "EPICRIS.pdf")
+        assert final.read_bytes() == folio.read_bytes()
+        fila = paq.control()["HUS100104"]
+        assert fila["¿Tiene portada?"] == "SÍ, ya traía la nueva"
+        assert fila["Estado inicial"] == ex.ESTADO_FALTA_FACTURA
+        assert fila["Estado final"] == "COMPLETO"
+
+    def test_los_sueltos_que_ya_estan_en_el_folio_no_se_repiten(self, paq):
+        paq.origen("HUS100005")
+        carpeta = paq.carpeta("CAROLINA", "HUS100005")
+        soporte(carpeta / "2 HISTORIA CLINICA.pdf", "historia", 4)
+        soporte(carpeta / "6 OTROS.pdf", "otros", 2)
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100005_EPICRIS.pdf",
+            [["2 HISTORIA CLINICA", 2], ["6 OTROS", 6]],
+            hojas("historia", 4) + hojas("otros", 2),
+        )
+        paq.correr("--aplicar")
+        assert ex.mirar_pdf(paq.final("CAROLINA", "HUS100005", "EPICRIS.pdf")).paginas == 7
+        usos = {f["archivo"]: f["uso"] for f in paq.inventario()["HUS100005"]["fuentes"]}
+        assert "no se repite" in usos["2 HISTORIA CLINICA.pdf"]
+        assert "no se repite" in usos["6 OTROS.pdf"]
+
+    def test_el_soporte_suelto_que_el_folio_no_traia_entra_al_folio_nuevo(self, paq):
+        paq.origen("HUS100006")
+        carpeta = paq.carpeta("CAROLINA", "HUS100006")
+        soporte(carpeta / "3 AYUDAS DIAGNOSTICAS.pdf", "laboratorios", 2)
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100006_EPICRIS.pdf",
+            [["2 HISTORIA CLINICA", 2]],
+            hojas("historia", 4),
+        )
+        paq.correr("--aplicar")
+        datos = ex.mirar_pdf(paq.final("CAROLINA", "HUS100006", "EPICRIS.pdf"))
+        assert datos.portada == [["1.HISTORIA CLINICA", 2], ["2.AYUDAS DIAGNOSTICAS", 6]]
+        assert datos.paginas == 1 + 4 + 2
+        fila = paq.control()["HUS100006"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert "3 AYUDAS DIAGNOSTICAS.pdf" in fila["Observaciones"]
+
+    def test_unido_sin_portada_se_arma_desde_los_sueltos_sin_repetir(self, paq):
+        paq.origen("HUS100007")
+        carpeta = paq.carpeta("OSCAR", "HUS100007")
+        soporte(carpeta / "HC.pdf", "historia", 4)
+        soporte(carpeta / "OTROS.pdf", "otros", 2)
+        _pdf(
+            carpeta / f"{NIT}_HUS100007_EPICRIS.pdf",
+            hojas("historia", 4) + hojas("otros", 2),
+            productor="SAMBox 3.0.18",
+        )
+        paq.correr("--aplicar")
+        datos = ex.mirar_pdf(paq.final("OSCAR", "HUS100007", "EPICRIS.pdf"))
+        assert datos.paginas == 1 + 4 + 2
+        assert datos.portada == [["1.HISTORIA CLINICA", 2], ["2.OTROS", 6]]
+        assert paq.control()["HUS100007"]["Estado inicial"] == ex.ESTADO_SIN_PORTADA
+
+    def test_unido_sin_portada_y_sin_sueltos_queda_pendiente(self, paq):
+        paq.origen("HUS100008")
+        carpeta = paq.carpeta("OSCAR", "HUS100008")
+        _pdf(carpeta / f"{NIT}_HUS100008_EPICRIS.pdf", hojas("todo", 6), productor="SAMBox 3.0.18")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100008"]
+        assert fila["Estado inicial"] == ex.ESTADO_SIN_PORTADA
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "sin portada" in fila["Motivo por el que quedó pendiente"]
+        assert not paq.final("OSCAR", "HUS100008", "EPICRIS.pdf").exists()
+
+    def test_unido_sin_portada_con_hojas_de_mas_queda_pendiente(self, paq):
+        paq.origen("HUS100009")
+        carpeta = paq.carpeta("OSCAR", "HUS100009")
+        soporte(carpeta / "HC.pdf", "historia", 3)
+        _pdf(
+            carpeta / f"{NIT}_HUS100009_EPICRIS.pdf",
+            hojas("historia", 3) + hojas("lo que ya no está suelto", 2),
+            productor="SAMBox 3.0.18",
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100009"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "2 página(s)" in fila["Motivo por el que quedó pendiente"]
+
+    def test_dos_copias_del_mismo_soporte_entran_una_sola_vez(self, paq):
+        paq.origen("HUS100010")
+        carpeta = paq.carpeta("OSCAR", "HUS100010")
+        soporte(carpeta / "HC.pdf", "historia", 3)
+        soporte(carpeta / "HC (2).pdf", "historia", 3)
+        paq.correr("--aplicar")
+        assert ex.mirar_pdf(paq.final("OSCAR", "HUS100010", "EPICRIS.pdf")).paginas == 1 + 3
+
+    def test_el_soporte_de_otro_paciente_no_se_une(self, paq):
+        paq.origen("HUS100011")
+        paq.origen("HUS100012", paciente=OTRO_PACIENTE)
+        soporte(paq.carpeta("OSCAR", "HUS100011") / "HC.pdf", "historia", 2)
+        soporte(paq.carpeta("OSCAR", "HUS100012") / "HC.pdf", "ajena", 2, paciente=PACIENTE)
+        paq.correr("--aplicar")
+        control = paq.control()
+        assert control["HUS100011"]["Estado final"] == "COMPLETO"
+        assert control["HUS100012"]["Estado final"] == "PENDIENTE"
+        assert control["HUS100012"]["Estado inicial"] == ex.ESTADO_INCOMPLETO
+        assert "HUS100011" in control["HUS100012"]["Motivo por el que quedó pendiente"]
+        assert not paq.final("OSCAR", "HUS100012", "EPICRIS.pdf").exists()
+
+    def test_la_respuesta_a_glosa_va_de_primera_y_en_la_portada(self, paq, tmp_path):
+        """«y esa va en la portada debe ir»: 1.RESPUESTA A GLOSA, 2.HISTORIA CLINICA…"""
+        paq.origen("HUS100013")
+        carpeta = paq.carpeta("CAROLINA", "HUS100013-OK")
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100013_EPICRIS.pdf",
+            [["2 HISTORIA CLINICA", 2], ["6 OTROS", 5]],
+            hojas("historia", 3) + hojas("otros", 1),
+        )
+        respuestas = tmp_path / "RESPUESTAS"
+        _pdf(
+            respuestas / "RTA_ADRES_HUS100013.pdf",
+            [f"RESPUESTA A GLOSA HUS100013 hoja {i} " * 4 for i in (1, 2)],
+        )
+        paq.correr("--aplicar", "--respuestas", str(respuestas))
+        final = paq.final("CAROLINA", "HUS100013", "EPICRIS.pdf")
+        datos = ex.mirar_pdf(final)
+        assert datos.portada == [
+            ["1.RESPUESTA A GLOSA", 2],
+            ["2.HISTORIA CLINICA", 4],
+            ["3.OTROS", 7],
+        ]
+        assert datos.paginas == 1 + 2 + 3 + 1
+        assert "RESPUESTA A GLOSA HUS100013 hoja 1" in textos(final)[1]
+        assert paq.control()["HUS100013"]["¿Trae la respuesta a glosa?"] == "SÍ"
+
+    def test_un_pdf_danado_deja_pendiente_esa_factura_y_no_tumba_las_demas(self, paq):
+        con_sueltos(paq, "HUS100014")
+        paq.origen("HUS100015")
+        carpeta = paq.carpeta("OSCAR", "HUS100015")
+        soporte(carpeta / "HC.pdf", "historia", 2)
+        (carpeta / "OTROS.pdf").write_bytes(b"esto no es un PDF")
+        assert paq.correr("--aplicar") == 0
+        control = paq.control()
+        assert control["HUS100014"]["Estado final"] == "COMPLETO"
+        assert control["HUS100015"]["Estado final"] == "PENDIENTE"
+        assert "OTROS.pdf" in control["HUS100015"]["Motivo por el que quedó pendiente"]
+
+
+# ─── El folio de la factura y el XML ─────────────────────────────────────────
+
+
+class TestElFolioDeLaFactura:
+    def test_el_detallado_va_de_segundo_y_la_dian_de_tercera(self, paq):
+        con_sueltos(paq)
+        paq.correr("--aplicar")
+        paginas = textos(paq.final("CAROLINA", "HUS100002", "FACTURA.pdf"))
+        assert len(paginas) == 3
+        assert paginas[0].startswith("FACTURA ELECTRONICA DE VENTA No. HUS100002")
+        assert paginas[1].startswith("DETALLADO DE FACTURA HUS100002")
+        assert paginas[2].startswith("Representación Gráfica HUS100002")
+
+    def test_el_detallado_que_no_suma_lo_del_cuadre_no_entra(self, paq):
+        """El de antes de quitarle lo aceptado no puede colarse en el folio."""
+        con_sueltos(paq)
+        paq.esperado["HUS100002"] = 500_000.0
+        paq.cuadre()
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "CUADRE" in fila["Motivo por el que quedó pendiente"]
+        assert not paq.final("CAROLINA", "HUS100002", "FACTURA.pdf").exists()
+
+    def test_sin_cuadre_el_detallado_entra_pero_queda_el_aviso(self, paq):
+        """Sin el CUADRE no hay con qué saber si es el de sin lo aceptado: se dice."""
+        con_sueltos(paq)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["Resultado de la validación"] == "OK, CON AVISOS"
+        assert "no se comprobó que el detallado" in fila["Observaciones"]
+
+    def test_entre_dos_detallados_vale_el_que_suma_lo_del_cuadre(self, paq):
+        con_sueltos(paq)
+        detallado_pdf(paq.detallados / "VIEJOS" / "HUS100002.pdf", "HUS100002", "700.000,00")
+        paq.cuadre()
+        paq.correr("--aplicar")
+        assert paq.control()["HUS100002"]["Estado final"] == "COMPLETO"
+        assert "604.200,00" in textos(paq.final("CAROLINA", "HUS100002", "FACTURA.pdf"))[1]
+
+    def test_dos_detallados_distintos_sin_cuadre_quedan_pendientes(self, paq):
+        con_sueltos(paq)
+        detallado_pdf(paq.detallados / "VIEJOS" / "HUS100002.pdf", "HUS100002", "700.000,00")
+        paq.correr("--aplicar")
+        assert (
+            "2 detallados distintos"
+            in paq.control()["HUS100002"]["Motivo por el que quedó pendiente"]
+        )
+
+    def test_el_detallado_de_otra_factura_no_entra(self, paq):
+        con_sueltos(paq)
+        detallado_pdf(paq.detallados / "DETALLADOS_PDF" / "HUS100002.pdf", "HUS999999")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert not paq.final("CAROLINA", "HUS100002", "FACTURA.pdf").exists()
+
+    def test_el_folio_de_la_factura_que_ya_armo_el_gestor_se_copia_igual(self, paq):
+        paq.origen("HUS100016")
+        carpeta = paq.carpeta("CAROLINA", "HUS100016-OK")
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100016_EPICRIS.pdf",
+            [["1.HISTORIA CLINICA", 2]],
+            hojas("historia", 3),
+            nueva=True,
+        )
+        (carpeta / f"{NIT}_HUS100016_FACTURA.xml").write_bytes(
+            (paq.facturas / f"{NIT}_HUS100016_FACTURA.xml").read_bytes()
+        )
+        armado = fitz.open()
+        for origen, desde, hasta in (
+            (paq.facturas / f"{NIT}_HUS100016_FACTURA.pdf", 0, 0),
+            (paq.detallados / "DETALLADOS_PDF" / "HUS100016.pdf", 0, 0),
+            (paq.facturas / f"{NIT}_HUS100016_FACTURA.pdf", 1, 1),
+        ):
+            doc = fitz.open(origen)
+            armado.insert_pdf(doc, from_page=desde, to_page=hasta)
+            doc.close()
+        armado.save(carpeta / f"{NIT}_HUS100016_FACTURA.pdf")
+        armado.close()
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100016"]
+        assert fila["Estado inicial"] == ex.ESTADO_COMPLETO
+        assert fila["Estado final"] == "COMPLETO"
+        assert (
+            paq.final("CAROLINA", "HUS100016", "FACTURA.pdf").read_bytes()
+            == (carpeta / f"{NIT}_HUS100016_FACTURA.pdf").read_bytes()
+        )
+
+    def test_la_factura_que_nombra_otra_no_entra(self, paq):
+        con_sueltos(paq)
+        factura_pdf(paq.facturas / f"{NIT}_HUS100002_FACTURA.pdf", "HUS888888")
+        paq.correr("--aplicar")
+        assert "nombra otra" in paq.control()["HUS100002"]["Motivo por el que quedó pendiente"]
+
+    def test_el_xml_se_copia_tal_cual(self, paq):
+        con_sueltos(paq)
+        paq.correr("--aplicar")
+        original = paq.facturas / f"{NIT}_HUS100002_FACTURA.xml"
+        assert (
+            paq.final("CAROLINA", "HUS100002", "FACTURA.xml").read_bytes() == original.read_bytes()
+        )
+
+    def test_el_xml_de_otra_factura_deja_la_factura_pendiente(self, paq):
+        con_sueltos(paq)
+        xml(paq.facturas / f"{NIT}_HUS100002_FACTURA.xml", "HUS777777")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "HUS777777" in fila["Motivo por el que quedó pendiente"]
+        assert not list(paq.salida.rglob("*.xml"))
+
+    def test_sin_carpeta_de_soportes_queda_pendiente_con_su_motivo(self, paq):
+        paq.origen("HUS100017")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100017"]
+        assert fila["Estado inicial"] == ex.ESTADO_INCOMPLETO
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "no tiene carpeta de soportes" in fila["Motivo por el que quedó pendiente"]
+
+
+# ─── Volver a correr, y el informe ───────────────────────────────────────────
+
+
+class TestVolverACorrer:
+    def test_la_segunda_corrida_deja_lo_mismo(self, paq):
+        con_sueltos(paq)
+        paq.correr("--aplicar")
+        primera = ex.mirar_pdf(paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf")).huellas
+        paq.correr("--aplicar")
+        assert ex.mirar_pdf(paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf")).huellas == primera
+        assert paq.control()["HUS100002"]["Estado final"] == "COMPLETO"
+
+    def test_no_pisa_un_resultado_que_alguien_cambio(self, paq):
+        con_sueltos(paq)
+        paq.correr("--aplicar")
+        final = paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf")
+        soporte(final, "lo que el gestor dejó aquí a mano", 1)
+        a_mano = final.read_bytes()
+        paq.correr("--aplicar")
+        assert final.read_bytes() == a_mano
+        assert "no se pisó" in paq.control()["HUS100002"]["Motivo por el que quedó pendiente"]
+
+    def test_solo_arma_las_facturas_que_se_le_piden(self, paq):
+        con_sueltos(paq, "HUS100018")
+        con_sueltos(paq, "HUS100019")
+        paq.correr("--aplicar", "--solo", "HUS100019")
+        assert not (paq.salida / "CAROLINA" / "HUS100018").exists()
+        assert paq.final("CAROLINA", "HUS100019", "EPICRIS.pdf").exists()
+
+    def test_el_piloto_arma_unas_pocas_y_deja_las_demas_sin_armar(self, paq):
+        for n in range(20, 24):
+            con_sueltos(paq, f"HUS1000{n}")
+        paq.cuadre()
+        paq.correr("--aplicar", "--piloto", "1")
+        assert len(list(paq.salida.rglob("*_EPICRIS.pdf"))) == 1
+        estados = [f["Resultado de la validación"] for f in paq.control().values()]
+        assert estados.count("OK") == 1
+        assert estados.count("SIN ARMAR") == 3
+
+
+class TestElInforme:
+    def test_el_control_trae_las_columnas_que_pidio_yesid(self, paq):
+        con_sueltos(paq)
+        paq.correr()
+        fila = paq.control()["HUS100002"]
+        assert fila["Responsable"] == "CAROLINA"
+        assert fila["Número de factura"] == "100002"
+        assert fila["Identificador HUS"] == "HUS100002"
+        assert (fila["¿Está la factura?"], fila["¿Está el XML?"], fila["¿Está el detallado?"]) == (
+            "SÍ",
+        ) * 3
+        assert fila["Soportes encontrados"] == 2
+        for columna in (
+            "Estado inicial",
+            "Estado final",
+            "Resultado de la validación",
+            "Observaciones",
+        ):
+            assert columna in fila
+
+    def test_el_resumen_cuenta_cada_estado(self, paq):
+        con_sueltos(paq, "HUS100024")
+        paq.origen("HUS100025")
+        paq.correr("--aplicar")
+        hoja = openpyxl.load_workbook(paq.salida / ex.NOMBRE_CONTROL)["RESUMEN"]
+        cuentas = {fila[0]: fila[1] for fila in hoja.iter_rows(values_only=True)}
+        assert cuentas["Facturas encontradas"] == 2
+        assert cuentas["Tenían los soportes separados (estado 3)"] == 1
+        assert cuentas["Incompletas o con inconsistencias (estado 5)"] == 1
+        assert cuentas["Completas: armadas y comprobadas"] == 1
+        assert cuentas["Listas para armar (todavía sin armar)"] == 0
+        assert cuentas["Pendientes de revisión"] == 1
+
+    def test_lo_que_no_es_de_ninguna_factura_sale_en_su_hoja(self, paq):
+        con_sueltos(paq)
+        soporte(paq.soportes / "CAROLINA" / "suelto sin dueño.pdf", "x", 1)
+        paq.correr()
+        hoja = openpyxl.load_workbook(paq.salida / ex.NOMBRE_CONTROL)["SIN ASOCIAR"]
+        assert any(f[0] == "suelto sin dueño.pdf" for f in hoja.iter_rows(values_only=True))
+
+
+# ─── Las piezas sueltas ──────────────────────────────────────────────────────
+
+
+class TestLasPiezas:
+    def test_una_hoja_de_resultados_no_pasa_por_portada(self, tmp_path):
+        ruta = _pdf(
+            tmp_path / "lab.pdf",
+            ["LABORATORIO CLINICO resultados del paciente\nSodio 140\nPotasio 4"],
+        )
+        assert ex.mirar_pdf(ruta).portada == []
+
+    def test_el_indice_del_gestor_si(self, tmp_path):
+        ruta = folio_del_gestor(
+            tmp_path / "f.pdf", [["2 HISTORIA CLINICA", 2], ["6 OTROS", 4]], hojas("a", 3)
+        )
+        datos = ex.mirar_pdf(ruta)
+        assert datos.portada == [["2 HISTORIA CLINICA", 2], ["6 OTROS", 4]]
+        assert datos.paginas_portada == 1
+        assert len(datos.cuerpo()) == 3
+
+    def test_un_indice_que_apunta_fuera_del_pdf_no_es_portada(self, tmp_path):
+        ruta = folio_del_gestor(
+            tmp_path / "f.pdf", [["2 HISTORIA CLINICA", 2], ["6 OTROS", 40]], hojas("a", 3)
+        )
+        assert ex.mirar_pdf(ruta).portada == []
+
+    @pytest.mark.parametrize(
+        ("texto", "valor"),
+        [("999.871,00", 999871.0), ("999,871.00", 999871.0), ("1.138.561,17", 1138561.17)],
+    )
+    def test_el_total_del_detallado_se_lee_en_los_dos_formatos(self, tmp_path, texto, valor):
+        """La plata la lee el único lector de pesos del repositorio (`_dinero.py`)."""
+        ruta = detallado_pdf(tmp_path / "d.pdf", "HUS100030", texto)
+        assert ex.mirar_pdf(ruta).total_orden == valor
+
+    def test_el_xml_dice_su_factura_su_cufe_y_su_paciente(self, tmp_path):
+        datos = ex.mirar_xml(xml(tmp_path / "f.xml", "HUS100030"))
+        assert (datos.factura, datos.cufe, datos.paciente, datos.total) == (
+            "HUS100030",
+            CUFE,
+            PACIENTE,
+            604200.0,
+        )
+
+    def test_el_paquete_se_puede_dar_con_asterisco(self, paq):
+        assert ex.resolver_paquete(str(paq.raiz.parent / "7.PAQUETE 99999*")) == paq.raiz
+        with pytest.raises(ValueError, match="una sola"):
+            ex.resolver_paquete(str(paq.raiz.parent / "8.NO EXISTE*"))
+
+    def test_las_carpetas_del_paquete_se_hallan_aunque_cambie_el_numero(self, paq):
+        assert ex.buscar_carpeta(paq.raiz, ex.CARPETA_SOPORTES) == paq.soportes
+        assert ex.buscar_carpeta(paq.raiz, ex.CARPETA_FACTURAS) == paq.facturas
+        assert ex.buscar_carpeta(paq.raiz, ex.CARPETA_DETALLADOS) == paq.detallados
+
+
+class TestLasRutasDelServidor:
+    def test_en_windows_una_ruta_larga_de_red_lleva_su_prefijo(self, monkeypatch):
+        monkeypatch.setattr(ex.os, "name", "nt")
+        larga = "\\\\Prime\\servidor\\" + "carpeta larga\\" * 18 + "HUS461890_EPICRIS.pdf"
+        assert ex.ruta_larga(larga).startswith("\\\\?\\UNC\\Prime\\servidor\\")
+        en_disco = "D:\\" + "carpeta larga\\" * 18 + "x.pdf"
+        assert ex.ruta_larga(en_disco).startswith("\\\\?\\D:\\")
+
+    def test_una_ruta_corta_no_se_toca(self, monkeypatch):
+        monkeypatch.setattr(ex.os, "name", "nt")
+        assert ex.ruta_larga("D:\\USUARIO CARTERA\\x.pdf") == "D:\\USUARIO CARTERA\\x.pdf"
+
+    def test_fuera_de_windows_tampoco(self):
+        larga = "/" + "carpeta/" * 60 + "x.pdf"
+        assert ex.ruta_larga(larga) == larga
+
+
+class TestLaFacturaEscaneada:
+    def test_avisa_que_no_se_pudo_leer_por_dentro(self, paq):
+        con_sueltos(paq)
+        escaneada = fitz.open()
+        pagina = escaneada.new_page()
+        imagen = fitz.Pixmap(fitz.csGRAY, fitz.IRect(0, 0, 40, 40), False)
+        imagen.clear_with(200)
+        pagina.insert_image(pagina.rect, pixmap=imagen)
+        escaneada.save(paq.facturas / f"{NIT}_HUS100002_FACTURA.pdf")
+        escaneada.close()
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["Resultado de la validación"] == "OK, CON AVISOS"
+        assert "es una imagen" in fila["Observaciones"]
+        assert len(textos(paq.final("CAROLINA", "HUS100002", "FACTURA.pdf"))) == 2
+
+
+# ─── Lo que salió de la revisión del 17-11, antes de correrlo en el servidor ──
+
+
+def pdf_con_dibujo(ruta: Path, texto: str, x: float) -> Path:
+    """Un formato llenado a mano: el mismo texto, y un dibujo en otro sitio."""
+    doc = fitz.open()
+    pagina = doc.new_page()
+    y = 72
+    for linea in texto.split("\n"):
+        pagina.insert_text((60, y), linea, fontsize=7)
+        y += 12
+    pagina.draw_rect(fitz.Rect(x, 300, x + 90, 340), color=(0, 0, 0), fill=(0, 0, 0))
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(ruta)
+    doc.close()
+    return ruta
+
+
+class TestQueNoSeMezcleNiSePierdaNada:
+    def test_una_factura_pendiente_no_deja_nada_en_los_resultados(self, paq):
+        con_sueltos(paq)
+        (paq.facturas / f"{NIT}_HUS100002_FACTURA.xml").unlink()
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "no está el XML" in fila["Motivo por el que quedó pendiente"]
+        assert fila["Resultado de la validación"] == "NO SE ARMÓ"
+        assert not (paq.salida / "CAROLINA").exists()
+
+    def test_si_el_folio_no_pasa_la_comprobacion_no_queda_con_su_nombre(self, paq, monkeypatch):
+        """Un archivo con el nombre final es un archivo comprobado."""
+        con_sueltos(paq)
+        de_verdad = ex.armar_pdf
+
+        def mal_armado(plan, destino, titulo, zona):
+            de_verdad(plan, destino, titulo, zona)
+            doc = fitz.open(stream=Path(destino).read_bytes(), filetype="pdf")
+            doc.delete_page(doc.page_count - 1)
+            doc.save(str(destino))
+            doc.close()
+
+        monkeypatch.setattr(ex, "armar_pdf", mal_armado)
+        assert paq.correr("--aplicar") == 0
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert fila["Resultado de la validación"] == "NO PASÓ"
+        assert "páginas" in fila["Motivo por el que quedó pendiente"]
+        for patron in ("*.pdf", "*.xml", f"*{ex.SUFIJO_TEMPORAL}"):
+            assert not list(paq.salida.rglob(patron))
+
+    def test_un_soporte_entero_dentro_de_otro_no_se_repite_ni_queda_pendiente(self, paq):
+        paq.origen("HUS100031")
+        carpeta = paq.carpeta("OSCAR", "HUS100031")
+        _pdf(carpeta / "HC.pdf", hojas("evoluciones", 2) + hojas("historia", 3))
+        soporte(carpeta / "EVOLUCIONES.pdf", "evoluciones", 2)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100031"]
+        assert fila["Estado inicial"] == ex.ESTADO_SEPARADOS
+        assert fila["Estado final"] == "COMPLETO"
+        assert ex.mirar_pdf(paq.final("OSCAR", "HUS100031", "EPICRIS.pdf")).paginas == 1 + 5
+        usos = {f["archivo"]: f["uso"] for f in paq.inventario()["HUS100031"]["fuentes"]}
+        assert "no se repite" in usos["EVOLUCIONES.pdf"]
+
+    def test_unido_sin_portada_con_un_suelto_repetido_no_lo_mete_dos_veces(self, paq):
+        paq.origen("HUS100032")
+        carpeta = paq.carpeta("OSCAR", "HUS100032")
+        soporte(carpeta / "HC.pdf", "historia", 3)
+        soporte(carpeta / "HC (2).pdf", "historia", 3)
+        soporte(carpeta / "OTROS.pdf", "otros", 1)
+        _pdf(
+            carpeta / f"{NIT}_HUS100032_EPICRIS.pdf",
+            hojas("historia", 3) + hojas("otros", 1),
+            productor="SAMBox 3.0.18",
+        )
+        paq.correr("--aplicar")
+        datos = ex.mirar_pdf(paq.final("OSCAR", "HUS100032", "EPICRIS.pdf"))
+        assert datos.paginas == 1 + 3 + 1
+        assert datos.portada == [["1.HISTORIA CLINICA", 2], ["2.OTROS", 5]]
+
+    def test_la_epicrisis_que_salio_del_sistema_no_se_toma_por_un_folio_unido(self, paq):
+        """`…_EPICRIS.pdf` es el nombre con que viene la epicrisis desde la radicación."""
+        paq.origen("HUS100033")
+        carpeta = paq.carpeta("OSCAR", "HUS100033")
+        soporte(carpeta / f"{NIT}_HUS100033_EPICRIS.pdf", "epicrisis", 2)
+        soporte(carpeta / "HC.pdf", "historia", 3)
+        paq.correr("--aplicar")
+        datos = ex.mirar_pdf(paq.final("OSCAR", "HUS100033", "EPICRIS.pdf"))
+        assert datos.portada == [["1.EPICRISIS", 2], ["2.HISTORIA CLINICA", 4]]
+        fila = paq.control()["HUS100033"]
+        assert (fila["Estado inicial"], fila["Estado final"]) == (ex.ESTADO_SEPARADOS, "COMPLETO")
+
+    def test_una_hoja_de_otro_paciente_dentro_de_un_soporte_bueno_lo_detiene(self, paq):
+        paq.origen("HUS100034")
+        paq.origen("HUS100035", paciente=OTRO_PACIENTE)
+        soporte(paq.carpeta("OSCAR", "HUS100035") / "HC.pdf", "suya", 2, paciente=OTRO_PACIENTE)
+        _pdf(
+            paq.carpeta("OSCAR", "HUS100034") / "HC.pdf",
+            hojas("propia", 2) + hojas("ajena", 1, paciente=OTRO_PACIENTE),
+        )
+        paq.correr("--aplicar")
+        control = paq.control()
+        motivo = control["HUS100034"]["Motivo por el que quedó pendiente"]
+        assert control["HUS100034"]["Estado final"] == "PENDIENTE"
+        assert "página(s) 3" in motivo and "HUS100035" in motivo
+        assert control["HUS100035"]["Estado final"] == "COMPLETO"
+        assert not (paq.salida / "OSCAR" / "HUS100034").exists()
+
+    def test_dos_hojas_que_dicen_lo_mismo_pero_no_se_ven_iguales_entran_las_dos(self, paq):
+        """Dos formatos iguales llenados a mano no son el mismo documento."""
+        paq.origen("HUS100036")
+        carpeta = paq.carpeta("OSCAR", "HUS100036")
+        texto = (
+            f"CONSENTIMIENTO INFORMADO del paciente {PACIENTE}\nAutorizo el procedimiento descrito"
+        )
+        pdf_con_dibujo(carpeta / "OTROS 1.pdf", texto, 100)
+        pdf_con_dibujo(carpeta / "OTROS 2.pdf", texto, 320)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100036"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert ex.mirar_pdf(paq.final("OSCAR", "HUS100036", "EPICRIS.pdf")).paginas == 1 + 2
+        assert "no se ven iguales" in fila["Observaciones"]
+
+    def test_un_archivo_con_el_nombre_de_otra_factura_no_se_usa(self, paq):
+        carpeta = con_sueltos(paq, "HUS100037")
+        soporte(carpeta / "HUS100099 HISTORIA CLINICA.pdf", "colado", 1)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100037"]
+        assert fila["Estado inicial"] == ex.ESTADO_INCOMPLETO
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "su nombre dice HUS100099" in fila["Motivo por el que quedó pendiente"]
+        assert not (paq.salida / "CAROLINA").exists()
+
+    def test_la_carpeta_de_otra_factura_metida_adentro_no_se_mezcla(self, paq):
+        carpeta = con_sueltos(paq, "HUS100038")
+        soporte(carpeta / "HUS100098" / "HC.pdf", "de otra factura", 1)
+        paq.correr("--aplicar")
+        control = paq.control()
+        assert "HUS100098" not in control
+        assert control["HUS100038"]["Estado final"] == "PENDIENTE"
+        assert (
+            "carpeta de otra factura" in control["HUS100038"]["Motivo por el que quedó pendiente"]
+        )
+        hoja = openpyxl.load_workbook(paq.salida / ex.NOMBRE_CONTROL)["SIN ASOCIAR"]
+        motivos = {f[0]: f[1] for f in hoja.iter_rows(values_only=True)}
+        assert "HUS100098" in motivos["HC.pdf"]
+
+    def test_un_soporte_en_imagen_deja_la_factura_pendiente(self, paq):
+        carpeta = con_sueltos(paq, "HUS100039")
+        (carpeta / "foto de la cedula.jpg").write_bytes(b"\xff\xd8\xff\xe0 no importa")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100039"]
+        assert fila["Estado inicial"] == ex.ESTADO_SEPARADOS
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "foto de la cedula.jpg" in fila["Motivo por el que quedó pendiente"]
+
+    def test_el_soporte_que_nombra_otra_factura_del_paquete_no_se_une(self, paq):
+        paq.origen("HUS100041")
+        carpeta = con_sueltos(paq, "HUS100040")
+        _pdf(
+            carpeta / "7 OTROS.pdf",
+            [f"FURIPS de la reclamación de la factura HUS100041\nPaciente {PACIENTE} " + "x" * 40],
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100040"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "nombra la factura HUS100041" in fila["Motivo por el que quedó pendiente"]
+
+    def test_dos_facturas_del_mismo_paciente_quedan_anotadas(self, paq):
+        con_sueltos(paq, "HUS100042")
+        con_sueltos(paq, "HUS100043")
+        paq.correr()
+        assert "HUS100043" in paq.control()["HUS100042"]["Observaciones"]
+        assert "mismo paciente" in paq.control()["HUS100043"]["Observaciones"]
+
+    def test_una_carpeta_que_no_abre_no_se_calla(self, paq, monkeypatch):
+        carpeta = con_sueltos(paq, "HUS100044")
+        soporte(carpeta / "ANEXOS" / "7 OTROS.pdf", "anexos", 1)
+        de_verdad = ex.os.scandir
+
+        def scandir(ruta):
+            if str(ruta).endswith("ANEXOS"):
+                raise PermissionError(13, "Acceso denegado", str(ruta))
+            return de_verdad(ruta)
+
+        monkeypatch.setattr(ex.os, "scandir", scandir)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100044"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "no se pudo abrir la carpeta ANEXOS" in fila["Motivo por el que quedó pendiente"]
+
+    def test_una_factura_que_se_dana_al_revisarla_no_tumba_las_demas(self, paq, monkeypatch):
+        con_sueltos(paq, "HUS100045")
+        con_sueltos(paq, "HUS100046", "OSCAR")
+        de_verdad = ex.planear_clinico
+
+        def falla(exp, paquete, mirador):
+            if exp.factura == "HUS100045":
+                raise RuntimeError("se dañó algo por dentro")
+            return de_verdad(exp, paquete, mirador)
+
+        monkeypatch.setattr(ex, "planear_clinico", falla)
+        assert paq.correr("--aplicar") == 0
+        control = paq.control()
+        assert "no se pudo revisar" in control["HUS100045"]["Motivo por el que quedó pendiente"]
+        assert control["HUS100046"]["Estado final"] == "COMPLETO"
+
+
+class TestElDetalladoQueTraePegadoLaFactura:
+    """En el paquete 31068 la factura traía pegados la factura, el detallado, la
+    representación gráfica y la nota crédito. El detallado pegado es el de ANTES
+    de quitarle lo aceptado."""
+
+    def _base(self, paq, factura: str, hojas_: list[str]) -> Path:
+        return _pdf(paq.facturas / f"{NIT}_{factura}_FACTURA.pdf", hojas_)
+
+    def test_si_no_es_el_vigente_en_su_lugar_va_el_vigente(self, paq):
+        factura = "HUS100050"
+        con_sueltos(paq, factura)
+        cufe = cufe_de(factura)
+        self._base(
+            paq,
+            factura,
+            [
+                hoja_factura(factura, cufe),
+                hoja_detallado(factura, "700.000,00"),
+                hoja_dian(factura, cufe),
+            ],
+        )
+        paq.cuadre()
+        paq.correr("--aplicar")
+        paginas = textos(paq.final("CAROLINA", factura, "FACTURA.pdf"))
+        assert len(paginas) == 3
+        assert paginas[0].startswith("FACTURA ELECTRONICA DE VENTA")
+        assert "604.200,00" in paginas[1]
+        assert paginas[2].startswith("Representación Gráfica")
+        assert "700.000,00" not in " ".join(paginas)
+        fila = paq.control()[factura]
+        assert fila["Estado final"] == "COMPLETO"
+        assert "no es el vigente" in fila["Observaciones"]
+        assert fila["¿Está el detallado?"] == "SÍ"
+
+    def test_si_suma_lo_del_cuadre_la_factura_se_copia_igual(self, paq):
+        factura = "HUS100051"
+        con_sueltos(paq, factura)
+        cufe = cufe_de(factura)
+        base = self._base(
+            paq,
+            factura,
+            [
+                hoja_factura(factura, cufe),
+                hoja_detallado(factura, "604.200,00", nota=" (impreso del sistema)"),
+                hoja_dian(factura, cufe),
+            ],
+        )
+        paq.cuadre()
+        paq.correr("--aplicar")
+        final = paq.final("CAROLINA", factura, "FACTURA.pdf")
+        assert final.read_bytes() == base.read_bytes()
+        fila = paq.control()[factura]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["¿Está el detallado?"] == "SÍ, pegado en la factura"
+        assert "ya trae adentro el detallado vigente" in fila["Observaciones"]
+
+    def test_si_viene_al_final_se_sube_al_segundo_puesto(self, paq):
+        factura = "HUS100052"
+        con_sueltos(paq, factura)
+        cufe = cufe_de(factura)
+        self._base(
+            paq,
+            factura,
+            [hoja_factura(factura, cufe), hoja_dian(factura, cufe), hoja_detallado(factura)],
+        )
+        paq.cuadre()
+        paq.correr("--aplicar")
+        paginas = textos(paq.final("CAROLINA", factura, "FACTURA.pdf"))
+        assert [p.split()[0] for p in paginas] == ["FACTURA", "DETALLADO", "Representación"]
+        assert paq.control()[factura]["Estado final"] == "COMPLETO"
+
+    def test_vale_aunque_en_detallados_no_este_su_pdf(self, paq):
+        factura = "HUS100053"
+        con_sueltos(paq, factura)
+        cufe = cufe_de(factura)
+        (paq.detallados / "DETALLADOS_PDF" / f"{factura}.pdf").unlink()
+        base = self._base(
+            paq,
+            factura,
+            [hoja_factura(factura, cufe), hoja_detallado(factura), hoja_dian(factura, cufe)],
+        )
+        paq.cuadre()
+        paq.correr("--aplicar")
+        fila = paq.control()[factura]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["¿Está el detallado?"] == "SÍ, pegado en la factura"
+        assert paq.final("CAROLINA", factura, "FACTURA.pdf").read_bytes() == base.read_bytes()
+
+    def test_sin_cuadre_y_sin_pdf_en_detallados_no_se_da_por_bueno(self, paq):
+        factura = "HUS100054"
+        con_sueltos(paq, factura)
+        cufe = cufe_de(factura)
+        (paq.detallados / "DETALLADOS_PDF" / f"{factura}.pdf").unlink()
+        self._base(
+            paq,
+            factura,
+            [hoja_factura(factura, cufe), hoja_detallado(factura), hoja_dian(factura, cufe)],
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()[factura]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "sin el CUADRE" in fila["Motivo por el que quedó pendiente"]
+
+    def test_la_hoja_que_sigue_al_total_no_se_va_con_el_detallado_viejo(self, paq):
+        factura = "HUS100055"
+        con_sueltos(paq, factura)
+        cufe = cufe_de(factura)
+        self._base(
+            paq,
+            factura,
+            [
+                hoja_factura(factura, cufe),
+                hoja_detallado(factura, "700.000,00"),
+                "ANEXO DE LA ORDEN: una hoja sin marca propia, que no es del detallado ni se quita",
+                hoja_dian(factura, cufe),
+            ],
+        )
+        paq.cuadre()
+        paq.correr("--aplicar")
+        paginas = textos(paq.final("CAROLINA", factura, "FACTURA.pdf"))
+        assert len(paginas) == 4
+        assert "604.200,00" in paginas[1]
+        assert paginas[2].startswith("ANEXO DE LA ORDEN")
+        assert paginas[3].startswith("Representación Gráfica")
+
+    def test_el_folio_del_gestor_con_el_detallado_impreso_de_otra_forma_se_respeta(self, paq):
+        factura = "HUS100056"
+        paq.origen(factura)
+        cufe = cufe_de(factura)
+        carpeta = paq.carpeta("CAROLINA", f"{factura}-OK")
+        folio_del_gestor(
+            carpeta / f"{NIT}_{factura}_EPICRIS.pdf",
+            [["1.HISTORIA CLINICA", 2]],
+            hojas("historia", 3),
+            nueva=True,
+        )
+        (carpeta / f"{NIT}_{factura}_FACTURA.xml").write_bytes(
+            (paq.facturas / f"{NIT}_{factura}_FACTURA.xml").read_bytes()
+        )
+        del_gestor = _pdf(
+            carpeta / f"{NIT}_{factura}_FACTURA.pdf",
+            [
+                hoja_factura(factura, cufe),
+                hoja_detallado(factura, "604.200,00", nota=" impreso por el gestor"),
+                hoja_dian(factura, cufe),
+            ],
+        )
+        paq.cuadre()
+        paq.correr("--aplicar")
+        fila = paq.control()[factura]
+        assert (fila["Estado inicial"], fila["Estado final"]) == (ex.ESTADO_COMPLETO, "COMPLETO")
+        final = paq.final("CAROLINA", factura, "FACTURA.pdf")
+        assert final.read_bytes() == del_gestor.read_bytes()
+
+
+class TestLaCarpetaDeFacturas:
+    def test_la_poliza_que_vive_al_lado_no_se_toma_por_la_factura(self, paq):
+        con_sueltos(paq, "HUS100060")
+        _pdf(
+            paq.facturas / f"{NIT}_HUS100060_INFOPOL.pdf",
+            ["INFORMACION DE LA POLIZA SOAT del vehículo, que no es la factura " * 2],
+        )
+        paq.correr("--aplicar")
+        assert paq.control()["HUS100060"]["Estado final"] == "COMPLETO"
+        paginas = textos(paq.final("CAROLINA", "HUS100060", "FACTURA.pdf"))
+        assert paginas[0].startswith("FACTURA ELECTRONICA DE VENTA")
+        assert "POLIZA" not in " ".join(paginas)
+        otros = {f["archivo"]: f["uso"] for f in paq.inventario()["HUS100060"]["de_otras_carpetas"]}
+        assert "no es la factura" in otros[f"{NIT}_HUS100060_INFOPOL.pdf"]
+
+    def test_la_factura_se_halla_aunque_su_nombre_no_diga_factura(self, paq):
+        con_sueltos(paq, "HUS100061")
+        (paq.facturas / f"{NIT}_HUS100061_FACTURA.pdf").rename(paq.facturas / "HUS100061.pdf")
+        paq.correr("--aplicar")
+        assert paq.control()["HUS100061"]["Estado final"] == "COMPLETO"
+        assert paq.final("CAROLINA", "HUS100061", "FACTURA.pdf").exists()
+
+    def test_el_numero_de_la_factura_vale_aunque_venga_sin_el_hus(self, tmp_path):
+        ruta = _pdf(
+            tmp_path / "f.pdf",
+            ["FACTURA ELECTRONICA DE VENTA Prefijo HUS Numero 100062, reemplaza a la HUS100063"],
+        )
+        datos = ex.mirar_pdf(ruta, conocidas=frozenset({"100062"}))
+        assert datos.nombradas() == {"HUS100063"}
+        assert datos.nombra("HUS100062")
+        assert datos.es_de_otra("HUS100062") == set()
+        assert ex.mirar_pdf(ruta).es_de_otra("HUS100062") == {"HUS100063"}
+
+    def test_lo_que_no_dice_de_que_factura_es_sale_en_su_hoja(self, paq):
+        con_sueltos(paq)
+        _pdf(paq.facturas / "relacion de envio.pdf", ["RELACION DE ENVIO del paquete, sin factura"])
+        paq.correr()
+        hoja = openpyxl.load_workbook(paq.salida / ex.NOMBRE_CONTROL)["SIN ASOCIAR"]
+        motivos = {f[0]: f[1] for f in hoja.iter_rows(values_only=True)}
+        assert "carpeta de facturas" in motivos["relacion de envio.pdf"]
+
+
+class TestVolverACorrerSinPerderNada:
+    def test_lo_que_ya_esta_armado_no_se_arma_otra_vez(self, paq):
+        con_sueltos(paq)
+        paq.correr("--aplicar")
+        finales = [paq.final("CAROLINA", "HUS100002", t) for t in ("EPICRIS.pdf", "FACTURA.pdf")]
+        antes = [(f.read_bytes(), f.stat().st_mtime_ns) for f in finales]
+        paq.correr("--aplicar")
+        assert [(f.read_bytes(), f.stat().st_mtime_ns) for f in finales] == antes
+        assert paq.control()["HUS100002"]["Estado final"] == "COMPLETO"
+
+    def test_una_simulacion_despues_de_armar_sigue_diciendo_la_verdad(self, paq):
+        con_sueltos(paq)
+        paq.cuadre()
+        paq.correr("--aplicar")
+        armado = paq.control()["HUS100002"]["Armado el"]
+        paq.correr()
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["Resultado de la validación"] == "OK"
+        assert fila["Páginas del PDF de soportes"] == 8
+        assert fila["Armado el"] == armado != ""
+
+    def test_si_cambia_lo_del_servidor_avisa_y_con_aplicar_arma_de_nuevo(self, paq):
+        carpeta = con_sueltos(paq)
+        paq.correr("--aplicar")
+        final = paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf")
+        soporte(carpeta / "3 AYUDAS DIAGNOSTICAS.pdf", "laboratorios", 1)
+        paq.correr()
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "LISTA PARA ARMAR"
+        assert "corrida anterior" in fila["Observaciones"]
+        assert ex.mirar_pdf(final).paginas == 8
+        paq.correr("--aplicar")
+        assert ex.mirar_pdf(final).paginas == 9
+        assert paq.control()["HUS100002"]["Estado final"] == "COMPLETO"
+
+    def test_la_que_estaba_armada_y_ahora_queda_pendiente_avisa_que_no_se_use(self, paq):
+        carpeta = con_sueltos(paq)
+        paq.correr("--aplicar")
+        (carpeta / "foto.jpg").write_bytes(b"\xff\xd8\xff")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100002"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "no lo use" in fila["Observaciones"]
+        assert paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf").exists()
+
+    def test_con_solo_el_control_trae_todo_el_paquete(self, paq):
+        con_sueltos(paq, "HUS100070")
+        con_sueltos(paq, "HUS100071")
+        paq.correr("--aplicar", "--solo", "HUS100071")
+        control = paq.control()
+        assert control["HUS100070"]["Estado final"] == "LISTA PARA ARMAR"
+        assert control["HUS100071"]["Estado final"] == "COMPLETO"
+
+    def test_la_segunda_corrida_no_vuelve_a_abrir_los_pdf(self, paq, monkeypatch):
+        con_sueltos(paq)
+        paq.correr()
+        abiertos: list[str] = []
+        de_verdad = ex.mirar_pdf
+
+        def contar(ruta, *resto, **mas):
+            abiertos.append(Path(ruta).name)
+            return de_verdad(ruta, *resto, **mas)
+
+        monkeypatch.setattr(ex, "mirar_pdf", contar)
+        paq.correr()
+        assert abiertos == []
+
+    def test_si_el_control_esta_abierto_queda_otro_al_lado(self, paq):
+        con_sueltos(paq)
+        (paq.salida / ex.NOMBRE_CONTROL).mkdir(parents=True)  # no se puede escribir encima
+        assert paq.correr() == 0
+        assert len(list(paq.salida.glob("CONTROL_EXPEDIENTES_*.xlsx"))) == 1
+
+    def test_la_carpeta_de_resultados_trae_su_leeme(self, paq):
+        """G-32: quien abra la carpeta sin el chat tiene que entender qué es."""
+        con_sueltos(paq, "HUS100072")
+        con_sueltos(paq, "HUS100073", "OSCAR")
+        (paq.facturas / f"{NIT}_HUS100073_FACTURA.xml").unlink()
+        paq.correr("--aplicar")
+        leeme = (paq.salida / ex.NOMBRE_LEEME).read_text(encoding="utf-8")
+        assert "Completas: armadas y comprobadas" in leeme
+        assert "HUS100073 (OSCAR)" in leeme and "no está el XML de la factura" in leeme
+        assert "HUS100072 (CAROLINA)" not in leeme  # la completa no sale entre las pendientes
+        assert "tools\\expedientes_adres.py --paquete" in leeme and "--aplicar" in leeme
+
+    def test_solo_se_quitan_los_archivos_a_medio_armar(self, paq):
+        zona = ex.Zona(paq.salida)
+        bueno = paq.salida / "CAROLINA" / "folio.pdf"
+        zona.texto(bueno, "un folio ya publicado")
+        with pytest.raises(ex.FueraDeLaSalida):
+            zona.quitar_temporal(bueno)
+        with pytest.raises(ex.FueraDeLaSalida):
+            zona.quitar_temporal(paq.soportes / f"x{ex.SUFIJO_TEMPORAL}")
+        assert bueno.exists()
+
+
+class TestLaPortadaYLasCarpetas:
+    def test_una_hoja_que_solo_dice_pagina_1_de_2_no_es_portada(self, tmp_path):
+        for x in (60, 480):
+            doc = fitz.open()
+            doc.new_page().insert_text((x, 72), "Página 1 de 2", fontsize=9)
+            doc.new_page().insert_text((60, 72), "la segunda hoja, con su texto", fontsize=9)
+            doc.save(tmp_path / f"p{x}.pdf")
+            doc.close()
+            assert ex.mirar_pdf(tmp_path / f"p{x}.pdf").portada == []
+
+    def test_un_indice_que_no_arranca_en_la_hoja_siguiente_no_es_portada(self, tmp_path):
+        ruta = folio_del_gestor(
+            tmp_path / "f.pdf", [["2 HISTORIA CLINICA", 5], ["6 OTROS", 6]], hojas("a", 6)
+        )
+        assert ex.mirar_pdf(ruta).portada == []
+
+    def test_la_caratula_del_bot_de_siempre_tambien_es_portada(self, tmp_path):
+        pytest.importorskip("reportlab")
+        import unir_soportes_adres as de_siempre
+
+        caratula = tmp_path / "caratula.pdf"
+        entradas = [("1.RESPUESTA A GLOSA", 2), ("2.HISTORIA CLINICA", 4)]
+        assert de_siempre.escribir_caratula(entradas, caratula)
+        folio = fitz.open(caratula)
+        cuerpo = fitz.open(_pdf(tmp_path / "cuerpo.pdf", hojas("a", 4)))
+        folio.insert_pdf(cuerpo)
+        folio.save(tmp_path / "folio.pdf")
+        datos = ex.mirar_pdf(tmp_path / "folio.pdf")
+        assert datos.portada == [["1.RESPUESTA A GLOSA", 2], ["2.HISTORIA CLINICA", 4]]
+        assert datos.paginas_portada == 1
+
+    def test_un_nombre_muy_largo_cabe_en_la_portada_y_se_vuelve_a_leer(self, tmp_path):
+        largo = "2.HISTORIA CLINICA " + "CON UN NOMBRE MUY LARGO " * 5 + "FIN"
+        ruta = folio_del_gestor(tmp_path / "f.pdf", [[largo, 2]], hojas("a", 2), nueva=True)
+        assert ex.mirar_pdf(ruta).portada == [[largo, 2]]
+
+    def test_manda_la_carpeta_que_se_llama_como_la_nombro_yesid(self, paq):
+        (paq.raiz / "SOPORTES").mkdir()  # la vieja, que también estaba en el 31112
+        assert ex.buscar_carpeta(paq.raiz, ex.CARPETA_SOPORTES) == paq.soportes
+
+    def test_con_otro_numero_adelante_tambien_se_hallan(self, tmp_path):
+        for nombre in ("3. SOPORTES", "4.FACTURAS CON XML", "5. DETALLADOS PDF"):
+            (tmp_path / nombre).mkdir()
+        assert ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES).name == "3. SOPORTES"
+        assert ex.buscar_carpeta(tmp_path, ex.CARPETA_FACTURAS).name == "4.FACTURAS CON XML"
+        assert ex.buscar_carpeta(tmp_path, ex.CARPETA_DETALLADOS).name == "5. DETALLADOS PDF"
+
+    def test_si_hay_dos_parecidas_y_ninguna_exacta_no_adivina(self, tmp_path):
+        for nombre in ("SOPORTES", "3. SOPORTES"):
+            (tmp_path / nombre).mkdir()
+        with pytest.raises(ValueError, match="--soportes"):
+            ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES)
+
+    def test_la_carpeta_se_puede_dar_por_su_nombre_dentro_del_paquete(self, paq):
+        con_sueltos(paq)
+        assert paq.correr("--soportes", "4. SOPORTES", "--aplicar") == 0
+        assert paq.control()["HUS100002"]["Estado final"] == "COMPLETO"
+
+    def test_los_rangos_de_paginas_se_dicen_cortos(self):
+        assert ex.rangos([7, 1, 2, 3, 3]) == "1-3, 7"
+
+    def test_lo_que_excel_no_deja_escribir_se_quita(self):
+        assert ex._celda("HISTORIA\x01 CLINICA\x0b") == "HISTORIA CLINICA"
+        assert ex._celda(8) == 8
+
+
+class TestLaRespuestaAGlosaYElXml:
+    @staticmethod
+    def _hoja(factura: str, version: str = "") -> str:
+        return f"RESPUESTA A GLOSA {factura} {version} — el hospital no acepta la glosa " * 2
+
+    def _respuesta(self, carpeta: Path, factura: str, version: str = "") -> Path:
+        return _pdf(carpeta / f"RTA_ADRES_{factura}.pdf", [self._hoja(factura, version)])
+
+    def test_dos_respuestas_distintas_dejan_la_factura_pendiente(self, paq, tmp_path):
+        carpeta = con_sueltos(paq, "HUS100090")
+        _pdf(
+            carpeta / "1 RESPUESTA A GLOSA.pdf",
+            ["RESPUESTA A GLOSA HUS100090, el borrador viejo que dejó el gestor en su carpeta"],
+        )
+        self._respuesta(tmp_path / "RESPUESTAS", "HUS100090", "la definitiva")
+        paq.correr("--aplicar", "--respuestas", str(tmp_path / "RESPUESTAS"))
+        fila = paq.control()["HUS100090"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "más de una respuesta a glosa" in fila["Motivo por el que quedó pendiente"]
+
+    def test_el_folio_que_ya_trae_otra_respuesta_no_recibe_una_segunda(self, paq, tmp_path):
+        paq.origen("HUS100091")
+        carpeta = paq.carpeta("CAROLINA", "HUS100091-OK")
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100091_EPICRIS.pdf",
+            [["1 RESPUESTA A GLOSA", 2], ["2 HISTORIA CLINICA", 3]],
+            ["RESPUESTA A GLOSA HUS100091, la que el gestor ya había unido en su folio antes"]
+            + hojas("historia", 2),
+        )
+        self._respuesta(tmp_path / "RESPUESTAS", "HUS100091", "otra distinta")
+        paq.correr("--aplicar", "--respuestas", str(tmp_path / "RESPUESTAS"))
+        fila = paq.control()["HUS100091"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "más de una respuesta a glosa" in fila["Motivo por el que quedó pendiente"]
+
+    def test_la_misma_respuesta_que_ya_esta_en_el_folio_no_se_repite(self, paq, tmp_path):
+        paq.origen("HUS100092")
+        carpeta = paq.carpeta("CAROLINA", "HUS100092-OK")
+        self._respuesta(tmp_path / "RESPUESTAS", "HUS100092")
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100092_EPICRIS.pdf",
+            [["1 RESPUESTA A GLOSA", 2], ["2 HISTORIA CLINICA", 3]],
+            [self._hoja("HUS100092"), *hojas("historia", 2)],
+        )
+        paq.cuadre()
+        paq.correr("--aplicar", "--respuestas", str(tmp_path / "RESPUESTAS"))
+        fila = paq.control()["HUS100092"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert fila["¿Trae la respuesta a glosa?"] == "SÍ"
+        assert ex.mirar_pdf(paq.final("CAROLINA", "HUS100092", "EPICRIS.pdf")).paginas == 4
+
+    def test_el_xml_con_otro_nombre_se_copia_igual_con_el_nombre_del_folio(self, paq):
+        con_sueltos(paq, "HUS100093")
+        original = paq.facturas / f"{NIT}_HUS100093_FACTURA.xml"
+        contenido = original.read_bytes()
+        original.rename(paq.facturas / "HUS100093 factura electronica.xml")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100093"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert paq.final("CAROLINA", "HUS100093", "FACTURA.xml").read_bytes() == contenido
+        assert "con el nombre del folio" in fila["Observaciones"]
+
+
+class TestLosSoportesSueltosEnLaCarpetaDelGestor:
+    """En la carpeta del gestor los soportes se van quedando sueltos, al lado de
+    las carpetas: `HUS392861-MEDICAMENTOS.pdf`. El nombre dice de qué factura son."""
+
+    def test_el_que_esta_al_lado_de_la_carpeta_de_su_factura_entra_al_folio(self, paq):
+        carpeta = con_sueltos(paq, "HUS100100")
+        soporte(carpeta.parent / "HUS100100-AYUDAS DIAGNOSTICAS.pdf", "laboratorios", 1)
+        antes = paq.huella()
+        paq.correr("--aplicar")
+        assert paq.huella() == antes
+        datos = ex.mirar_pdf(paq.final("CAROLINA", "HUS100100", "EPICRIS.pdf"))
+        assert datos.portada == [
+            ["1.HISTORIA CLINICA", 2],
+            ["2.AYUDAS DIAGNOSTICAS", 7],
+            ["3.OTROS", 8],
+        ]
+        fila = paq.control()["HUS100100"]
+        assert fila["Estado final"] == "COMPLETO"
+        assert "estaban sueltos" in fila["Observaciones"]
+
+    def test_la_factura_que_solo_tiene_soportes_sueltos_tambien_se_arma(self, paq):
+        paq.origen("HUS100101")
+        soporte(paq.soportes / "OSCAR" / "HUS100101 HC.pdf", "historia", 2)
+        soporte(paq.soportes / "OSCAR" / "HUS100101-OTROS.pdf", "otros", 1)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100101"]
+        assert fila["Responsable"] == "OSCAR"
+        assert (fila["Estado inicial"], fila["Estado final"]) == (ex.ESTADO_SEPARADOS, "COMPLETO")
+        assert "OSCAR" in fila["Carpeta de origen"]
+        assert ex.mirar_pdf(paq.final("OSCAR", "HUS100101", "EPICRIS.pdf")).paginas == 1 + 3
+
+    def test_el_que_esta_con_otro_responsable_no_se_usa_y_deja_la_factura_pendiente(self, paq):
+        con_sueltos(paq, "HUS100102")
+        soporte(paq.soportes / "OSCAR" / "HUS100102 EPICRISIS.pdf", "epicrisis", 1)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100102"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "con otro responsable" in fila["Motivo por el que quedó pendiente"]
+
+    def test_un_apunte_suelto_no_inventa_una_factura(self, paq):
+        con_sueltos(paq)
+        (paq.soportes / "OSCAR").mkdir()
+        (paq.soportes / "OSCAR" / "HUS100199 pendiente.txt").write_text("llamar", "utf-8")
+        paq.correr()
+        assert "HUS100199" not in paq.control()
+        hoja = openpyxl.load_workbook(paq.salida / ex.NOMBRE_CONTROL)["SIN ASOCIAR"]
+        assert any(f[0] == "HUS100199 pendiente.txt" for f in hoja.iter_rows(values_only=True))
+
+    def test_una_pagina_que_no_se_pudo_dibujar_no_cuenta_como_repetida(self):
+        grande = ex.DatosPdf(ruta="grande.pdf", huellas=["xabc", "p123"])
+        assert not ex._dentro_de(ex.DatosPdf(ruta="chico.pdf", huellas=["xabc"]), grande)
+        assert ex._dentro_de(ex.DatosPdf(ruta="chico.pdf", huellas=["p123"]), grande)
+
+    def test_las_carpetas_que_dan_vueltas_no_dejan_al_bot_colgado(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(ex, "HONDURA_MAXIMA", 3)
+        honda = tmp_path / "a" / "b" / "c" / "d" / "e"
+        honda.mkdir(parents=True)
+        (tmp_path / "a" / "arriba.pdf").write_bytes(b"x")
+        arbol = ex.recorrer(tmp_path)
+        assert [a.name for a in arbol.archivos] == ["arriba.pdf"]
+        assert any("demasiadas carpetas" in error for _c, error in arbol.errores)
+
+
+class TestElAntivirusDelPc:
+    """En el PC de cartera el antivirus abre cada archivo recién escrito y, por
+    un instante, Windows contesta «Acceso denegado». En el paquete 31068 eso
+    tumbaba una factura distinta en cada corrida."""
+
+    def test_si_estorba_al_dar_el_nombre_final_se_vuelve_a_intentar(self, paq, monkeypatch):
+        con_sueltos(paq)
+        paq.cuadre()
+        monkeypatch.setattr(ex.time, "sleep", lambda _segundos: None)
+        de_verdad = ex.os.replace
+        negados: list[str] = []
+
+        def replace(origen, destino):
+            if str(destino).endswith("_EPICRIS.pdf") and len(negados) < 3:
+                negados.append(str(destino))
+                raise PermissionError(13, "Acceso denegado", str(origen), None, str(destino))
+            return de_verdad(origen, destino)
+
+        monkeypatch.setattr(ex.os, "replace", replace)
+        paq.correr("--aplicar")
+        assert len(negados) == 3
+        fila = paq.control()["HUS100002"]
+        assert (fila["Estado final"], fila["Resultado de la validación"]) == ("COMPLETO", "OK")
+        assert not list(paq.salida.rglob(f"*{ex.SUFIJO_TEMPORAL}"))
+
+    def test_si_estorba_al_comprobar_se_vuelve_a_mirar(self, paq, monkeypatch):
+        con_sueltos(paq)
+        paq.cuadre()
+        monkeypatch.setattr(ex.time, "sleep", lambda _segundos: None)
+        de_verdad = ex.leer
+        negados: list[str] = []
+
+        def leer(ruta):
+            if str(ruta).endswith(ex.SUFIJO_TEMPORAL) and len(negados) < 2:
+                negados.append(str(ruta))
+                raise PermissionError(13, "Acceso denegado", str(ruta))
+            return de_verdad(ruta)
+
+        monkeypatch.setattr(ex, "leer", leer)
+        paq.correr("--aplicar")
+        assert len(negados) == 2
+        assert paq.control()["HUS100002"]["Estado final"] == "COMPLETO"
+
+    def test_lo_publicado_se_reconoce_como_propio_en_la_corrida_siguiente(self, paq, monkeypatch):
+        """La huella se anota del archivo que se comprobó: después de publicarlo
+        no se vuelve a leer, que es justo cuando el antivirus lo tiene."""
+        con_sueltos(paq)
+        de_verdad = ex._sha1
+        leidos: list[str] = []
+
+        def sha1(ruta):
+            leidos.append(Path(ruta).name)
+            return de_verdad(ruta)
+
+        monkeypatch.setattr(ex, "_sha1", sha1)
+        paq.correr("--aplicar")
+        assert f"{NIT}_HUS100002_EPICRIS.pdf" not in leidos  # el recién publicado no se releyó
+        monkeypatch.undo()
+        final = paq.final("CAROLINA", "HUS100002", "EPICRIS.pdf")
+        antes = final.stat().st_mtime_ns
+        paq.correr("--aplicar")
+        assert final.stat().st_mtime_ns == antes
+        assert paq.control()["HUS100002"]["Estado final"] == "COMPLETO"
+
+
+class TestLaRespuestaDeRtaAdresEvidencias:
+    """17-11-2026, Yesid: «aca en esta ruta esta la repsuesta de la glosa
+    …\\RTA_ADRES_EVIDENCIAS», «y esa va en la portada debe ir», y «quitarle la
+    portada vieja que tienen las carpetas que tienen ok y dejar las nuevas con
+    su repsuesta y todo»."""
+
+    @staticmethod
+    def _hoja(factura: str, version: str = "") -> str:
+        return f"REPORTE RTA ADRES {factura} {version} — el hospital no acepta la glosa " * 2
+
+    def _respuesta(self, paq, factura: str, version: str = "") -> Path:
+        carpeta = paq.raiz / "RTA_ADRES_EVIDENCIAS"
+        (carpeta / f"Reporte_Factura_{factura}_CAROLINA.docx").parent.mkdir(exist_ok=True)
+        (carpeta / f"Reporte_Factura_{factura}_CAROLINA.docx").write_bytes(
+            b"el Word de la respuesta"
+        )
+        return _pdf(carpeta / f"RTA_ADRES_{factura}.pdf", [self._hoja(factura, version)])
+
+    def test_la_carpeta_se_halla_sola_y_la_respuesta_va_de_primera(self, paq):
+        con_sueltos(paq, "HUS100110")
+        self._respuesta(paq, "HUS100110")
+        paq.cuadre()
+        antes = paq.huella()
+        paq.correr("--aplicar")
+        assert paq.huella() == antes
+        final = paq.final("CAROLINA", "HUS100110", "EPICRIS.pdf")
+        datos = ex.mirar_pdf(final)
+        assert datos.portada == [
+            ["1.RESPUESTA A GLOSA", 2],
+            ["2.HISTORIA CLINICA", 3],
+            ["3.OTROS", 8],
+        ]
+        assert "REPORTE RTA ADRES HUS100110" in textos(final)[1]
+        fila = paq.control()["HUS100110"]
+        assert (fila["Estado final"], fila["Resultado de la validación"]) == ("COMPLETO", "OK")
+        assert fila["¿Trae la respuesta a glosa?"] == "SÍ"
+        otros = {f["archivo"]: f["uso"] for f in paq.inventario()["HUS100110"]["de_otras_carpetas"]}
+        assert "entra al folio como «1.RESPUESTA A GLOSA»" in otros["RTA_ADRES_HUS100110.pdf"]
+        assert otros["Reporte_Factura_HUS100110_CAROLINA.docx"] == "no se usó"
+
+    def test_la_factura_sin_su_respuesta_queda_pendiente(self, paq):
+        con_sueltos(paq, "HUS100111")
+        con_sueltos(paq, "HUS100112", "OSCAR")
+        self._respuesta(paq, "HUS100111")
+        paq.correr("--aplicar")
+        control = paq.control()
+        assert control["HUS100111"]["Estado final"] == "COMPLETO"
+        assert control["HUS100112"]["Estado final"] == "PENDIENTE"
+        motivo = control["HUS100112"]["Motivo por el que quedó pendiente"]
+        assert "no está su respuesta a glosa en la carpeta RTA_ADRES_EVIDENCIAS" in motivo
+        assert not (paq.salida / "OSCAR").exists()
+
+    def test_a_la_carpeta_ok_se_le_quita_la_portada_vieja_y_queda_con_su_respuesta(self, paq):
+        paq.origen("HUS100113")
+        carpeta = paq.carpeta("CAROLINA", "HUS100113-OK")
+        del_gestor = folio_del_gestor(
+            carpeta / f"{NIT}_HUS100113_EPICRIS.pdf",
+            [["2 HISTORIA CLINICA", 2], ["6 OTROS", 5]],
+            hojas("historia", 3) + hojas("otros", 2),
+        )
+        como_estaba = del_gestor.read_bytes()
+        self._respuesta(paq, "HUS100113")
+        paq.correr("--aplicar")
+        assert del_gestor.read_bytes() == como_estaba  # el del gestor no se toca
+        final = paq.final("CAROLINA", "HUS100113", "EPICRIS.pdf")
+        datos = ex.mirar_pdf(final)
+        assert datos.portada == [
+            ["1.RESPUESTA A GLOSA", 2],
+            ["2.HISTORIA CLINICA", 3],
+            ["3.OTROS", 6],
+        ]
+        assert datos.paginas == 1 + 1 + 3 + 2
+        paginas = textos(final)
+        assert paginas[0].startswith("1.RESPUESTA A GLOSA")
+        assert "6 OTROS" not in " ".join(paginas)  # la portada vieja ya no está
+        fila = paq.control()["HUS100113"]
+        assert fila["¿Tiene portada?"] == "Traía la vieja: se le puso la nueva"
+        assert fila["Estado final"] == "COMPLETO"
+
+    def test_dos_respuestas_distintas_en_la_carpeta_no_se_escoge_ninguna(self, paq):
+        con_sueltos(paq, "HUS100114")
+        self._respuesta(paq, "HUS100114")
+        _pdf(
+            paq.raiz / "RTA_ADRES_EVIDENCIAS" / "viejas" / "RTA_ADRES_HUS100114.pdf",
+            [self._hoja("HUS100114", "la de la semana pasada")],
+        )
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100114"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "2 respuestas a glosa distintas" in fila["Motivo por el que quedó pendiente"]
+
+    def test_la_respuesta_metida_en_otro_renglon_del_folio_viejo_no_se_da_por_buena(self, paq):
+        paq.origen("HUS100115")
+        carpeta = paq.carpeta("CAROLINA", "HUS100115-OK")
+        folio_del_gestor(
+            carpeta / f"{NIT}_HUS100115_EPICRIS.pdf",
+            [["2 HISTORIA CLINICA", 2]],
+            [self._hoja("HUS100115"), *hojas("historia", 2)],
+        )
+        self._respuesta(paq, "HUS100115")
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100115"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "no en su propio renglón" in fila["Motivo por el que quedó pendiente"]
+
+    def test_la_portada_tiene_las_medidas_de_la_caratula_del_bot_de_siempre(self, tmp_path):
+        """Es la portada de la imagen que mandó Yesid: «1.RESPUESTA A GLOSA ____ 2»."""
+        pytest.importorskip("reportlab")
+        import unir_soportes_adres as de_siempre
+
+        entradas = [
+            ("1.RESPUESTA A GLOSA", 2),
+            ("2.HISTORIA CLINICA", 3),
+            ("3.AYUDAS DIAGNOSTICAS", 5),
+        ]
+        assert de_siempre.escribir_caratula(entradas, tmp_path / "de_siempre.pdf")
+        nueva = ex.hoja_de_portada([list(e) for e in entradas])
+        nueva.save(tmp_path / "nueva.pdf")
+
+        def medidas(ruta: Path) -> tuple[list, list]:
+            pagina = fitz.open(ruta)[0]
+            palabras = [(w[4], *(round(v, 1) for v in w[:4])) for w in pagina.get_text("words")]
+            lineas = [
+                tuple(round(v, 1) for punto in d["items"][0][1:3] for v in punto)
+                for d in pagina.get_drawings()
+            ]
+            return palabras, lineas
+
+        assert medidas(tmp_path / "nueva.pdf") == medidas(tmp_path / "de_siempre.pdf")
+
+    def test_la_carpeta_de_respuestas_se_reconoce_por_su_nombre(self, paq, tmp_path):
+        (paq.raiz / "RTA_ADRES_EVIDENCIAS").mkdir()
+        (paq.raiz / "RTA GLOSA MACRO").mkdir()  # otra que se parece: manda el nombre exacto
+        assert ex.buscar_carpeta(paq.raiz, ex.CARPETA_RESPUESTAS).name == "RTA_ADRES_EVIDENCIAS"
+        (tmp_path / "RESPUESTAS A GLOSA").mkdir()
+        assert ex.buscar_carpeta(tmp_path, ex.CARPETA_RESPUESTAS).name == "RESPUESTAS A GLOSA"
+        assert ex.buscar_carpeta(paq.soportes, ex.CARPETA_RESPUESTAS) is None
