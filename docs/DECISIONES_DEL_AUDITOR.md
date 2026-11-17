@@ -1798,6 +1798,49 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `bitacora/2026-11-12_1443_adres-31112-detallados-de-las-37-facturas.md`)*
   - *Lo propuso Claude* (falta que lo confirme): hacer lo mismo en los paquetes
     que vengan; él lo dijo para las 5 del 31112.
+- **AD-24 · Expedientes del ADRES: los originales no se tocan y el resultado va
+  en una carpeta aparte.** Al pedir la organización documental del paquete
+  31112, Yesid lo dejó escrito:
+  - «Genera los PDF finales en una carpeta de resultados separada, sin
+    modificar las carpetas originales.»
+  - «No eliminar archivos. No mover los originales. No sobrescribir documentos
+    existentes. No modificar las facturas ni los XML.»
+  - «Es preferible dejar una factura pendiente de revisión que generar un PDF
+    con documentos de otra factura.»
+  - «No basta con que el proceso de unión termine sin errores: debes comprobar
+    el resultado.»
+  - Cada factura se clasifica en uno de cinco estados (completo; unificado sin
+    portada; soportes separados; falta factura o detallado; incompleto o con
+    inconsistencias), y se entrega un control en Excel con una fila por
+    factura.
+  - La «portada» es la hoja de índice con que abre el folio de los soportes, y
+    se sigue «el formato real que ya se utiliza en este paquete». El orden de
+    los soportes es el de la hoja del área, de la que mandó la foto.
+
+  → *Sin preguntar:* en un paquete donde los gestores ya unieron folios a mano
+  se usa `tools/expedientes_adres.py`, primero en simulación, después con
+  `--piloto` y al final completo. Lo que escribe va a
+  `D:\USUARIO CARTERA\Documents\ADRES <fecha>\EXPEDIENTES_<paquete>` (G-46).
+  *(17-11-2026 · chat de ese día;
+  `bitacora/2026-11-17_1031_adres-31112-expedientes-por-factura-sin-tocar-los-originales.md`)*
+  - *Lo propuso Claude* (falta que lo confirme): el pedido decía «un único
+    archivo PDF final» por factura. Se dejaron **dos PDF y el XML**, como en
+    AD-18 y como la carpeta `HUS461890-OK` que él mismo dio de ejemplo:
+    `…_EPICRIS.pdf` (portada y soportes) y `…_FACTURA.pdf` (factura y
+    detallado). Su mismo pedido decía: «Si existe un orden establecido
+    diferente, respétalo».
+  - *Lo propuso Claude* (falta que lo confirme): el folio de los soportes se
+    arma aunque todavía no esté la respuesta a glosa. Cuando se generen, se
+    corre otra vez con `--respuestas` y entran de primeras.
+  - *Lo propuso Claude:* a una factura PENDIENTE no se le arma nada, ni
+    siquiera el folio que sí estaba bien. Así, toda carpeta de resultados es
+    de una factura completa y comprobada.
+  - *Lo propuso Claude:* si el PDF de la factura trae pegado el detallado de
+    antes de quitarle lo aceptado, en el folio va el vigente en su lugar. Es
+    lo que ya hacía `unir_soportes_adres.py` («el archivo aparte manda»).
+  - *Lo propuso Claude:* en la portada, el 1 es siempre de la respuesta a
+    glosa. Los demás soportes arrancan en 2, como en el folio de ejemplo
+    («2 HISTORIA CLINICA»).
 
 ### 5.5 Otras entidades
 
