@@ -86,16 +86,26 @@ export vale lo que MUNDIAL dice que se cobró, y con la misma cantidad:
   este contenedor. De las 39 pruebas que ya tenía el bot, 38 pasan igual. La
   otra decía que el genérico sin nombre va siempre a REVISAR, y se cambió.
 
+**Lo que decidió Yesid, el mismo día** (después de fusionado el #1172):
+«dale con las tres como las propusiste». Quedó en OT-07 como decisión suya, y
+salió de P-124:
+1. lo ubicado por el valor, si es uno solo y con la misma cantidad, no va a
+   REVISAR;
+2. las causales 2022 → TA0201, 2062 → TA0601 (no FA0105) y 6232 → CL2301, con
+   CL0801 en la tomografía;
+3. los insumos de la tomografía objetados con la 6082 van con CL0801, el de la
+   causal.
+
+En el bot: la 2062 deja de ser dudosa, la 6232 en el TAC ya no pide
+confirmar, y el aviso del lote solo nombra las causales que siguen sin
+confirmar. Con eso el lote del 11-11 queda con 1 renglón en REVISAR, la
+Bureta (antes 7). El OBJECIONES no cambia, celda por celda: solo cambia la
+hoja REVISAR del CRUCE, y se le volvió a mandar.
+
 #### PENDIENTE
-- P-124, que Yesid confirme:
-  - las causales nuevas, 2022 → TA0201, 2062 → TA0601 (o FA0105) y 6232 →
-    CL2301 (CL0801 en la tomografía);
-  - si los insumos de la tomografía objetados con la 6082 van con CL0801, el
-    de la causal, o con el del ítem (CL0601, CL0701).
-- OT-07: que confirme que lo ubicado por el valor, cuando es uno solo y con la
-  misma cantidad, no va a REVISAR.
 - El resultado del cargue en DGH. Todavía no se sabe de ningún cargue de
   MUNDIAL, ni del SOAT en los procedimientos.
+- P-124: la tabla de las demás causales (la del 28-10) sigue sin confirmar.
 
 #### LO QUE SIGUE
 - Si DGH devuelve errores, se ajusta el bot con ese archivo y se entrega otra
@@ -125,6 +135,11 @@ export vale lo que MUNDIAL dice que se cobró, y con la misma cantidad:
   prueba. La otra no cambia nada: lo que no es genérico ya va siempre con
   aviso.
 - **`docs/DECISIONES_DEL_AUDITOR.md`**: OT-07 y P-124.
+- (Después de la decisión de Yesid) **`tools/organizar_objeciones_mundial.py`**:
+  `CAUSALES_CONFIRMADAS` (2022, 2062 y 6232), que ya no van a REVISAR por el
+  código de glosa; la 2062 sale de `CAUSALES_DUDOSAS`; el aviso del lote
+  nombra solo las causales que faltan por confirmar. Tres pruebas más (60), y
+  el registro: lo decidido pasa de P-124 a OT-07.
 - **`docs/OBJECIONES_DGH_WEB.md`**: el renglón de SEGUROS MUNDIAL, que no
   estaba.
 - **`docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.md`**: el tamaño de los dos bots.

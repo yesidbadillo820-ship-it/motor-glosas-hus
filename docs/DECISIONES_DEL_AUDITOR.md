@@ -1897,13 +1897,29 @@ fue precisando. Lo propio de cada entidad está en su frente.
     - → *Sin preguntar:* esos renglones se ubican por el valor: el
       medicamento o insumo de la factura que vale lo que MUNDIAL dice que se
       cobró.
-    - *Lo propuso Claude, falta que lo confirme:* si un solo servicio vale
-      eso y trae la misma cantidad, queda en ALTA y no va a REVISAR. Si hubo
-      que desempatar por la cantidad o por el nombre, o la cantidad o el
-      nombre que da MUNDIAL no coinciden, va a REVISAR. Un renglón con código
-      propio de MUNDIAL que no cruza por el nombre («IC2510 Bureta 150ml», que
-      en el DGH es el BURETROL) también prueba el valor antes de completarse,
-      y va a REVISAR.
+    - Claude propuso tres cosas y Yesid las aprobó el mismo día: «dale con
+      las tres como las propusiste». → *Sin preguntar:*
+      1. **Lo ubicado por el valor.** Si un solo servicio de la factura vale
+         eso y trae la misma cantidad, queda en ALTA y no va a REVISAR. Si
+         hubo que desempatar por la cantidad o por el nombre, o la cantidad o
+         el nombre que da MUNDIAL no coinciden, va a REVISAR. Un renglón con
+         código propio de MUNDIAL que no cruza por el nombre («IC2510 Bureta
+         150ml», que en el DGH es el BURETROL) también prueba el valor antes
+         de completarse, y va a REVISAR.
+      2. **Las tres causales del lote del 11-11**, que no estaban en la tabla
+         (dejaban 8 renglones sin código de glosa, y DGH rechaza el archivo
+         así). Van con la misma cuenta de las demás, primera cifra el grupo
+         y las dos siguientes el servicio, y ya no van a REVISAR:
+
+         | Causal | Código | Qué dice MUNDIAL |
+         |---|---|---|
+         | 2022 | TA0201 | consulta o interconsulta con diferencia de tarifa (Art. 48 Dec. 2423) |
+         | 2062 | TA0601 | «los materiales están incluidos en la estancia» (Art. 40), pero paga una parte y escribe «se objeta MVC… se reconoce según costo promedio del mercado». No va con FA0105. |
+         | 6232 | CL2301 | procedimientos o actividades no pertinentes. Sobre una tomografía, una radiografía o un laboratorio va CL0801, el de apoyo diagnóstico no pertinente que aprobó en AXA (OT-05): el TAC de columna de la HUS570805. |
+      3. **Los insumos de una tomografía** que MUNDIAL objeta con la causal
+         de la tomografía (6082: el medio de contraste, el sistema del
+         inyector, el buretrol) van con CL0801, el código de la causal, y no
+         con el del ítem (CL0601 o CL0701).
 
     *(17-11-2026 · `bitacora/2026-11-17_1049_mundial-los-insumos-…`)*
 - **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
@@ -5783,22 +5799,9 @@ aquí y pasa a su frente.
 
     Esto último salió de la revisión independiente del mismo día.
 
-    El lote del 11-11-2026 (`LIQ-20261111012689.pdf`) trajo tres causales que
-    no estaban en la tabla. Esos 8 renglones salían sin código de glosa, y DGH
-    rechaza el archivo así. Se agregaron (lo propuso Claude, 17-11-2026), con
-    la misma cuenta de las demás: primera cifra el grupo, las dos siguientes
-    el servicio:
-
-    | Causal | Código | Qué dice MUNDIAL | Ojo |
-    |---|---|---|---|
-    | 2022 | TA0201 | consulta o interconsulta con diferencia de tarifa (Art. 48 Dec. 2423) | — |
-    | 2062 | TA0601 | «los materiales están incluidos en la estancia» (Art. 40) | En REVISAR. El texto general sería FA0105; pero el número es de tarifas, y MUNDIAL paga una parte y escribe «se objeta MVC… se reconoce según costo promedio del mercado». |
-    | 6232 | CL2301 | procedimientos o actividades no pertinentes | Sobre una tomografía va CL0801, el que Yesid aprobó en AXA para el apoyo diagnóstico no pertinente (OT-05), y va a REVISAR: el TAC de columna de la HUS570805. |
-
-    Los insumos de una tomografía que MUNDIAL objeta con la causal de la
-    tomografía (6082: el medio de contraste, el sistema del inyector, el
-    buretrol) van con CL0801, el código de la causal. La otra opción sería el
-    del ítem: CL0601 para los insumos y CL0701 para el medicamento.
+    Las tres causales que trajo el lote del 11-11-2026 (2022, 2062 y 6232) y
+    los insumos de la tomografía ya los decidió Yesid el 17-11-2026: están en
+    OT-07. Lo de esta tabla sigue pendiente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
