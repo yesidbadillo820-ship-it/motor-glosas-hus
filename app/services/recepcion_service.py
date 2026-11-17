@@ -951,6 +951,11 @@ DATOS_DE_LA_RECEPCION = (
     "prioridad",
 )
 
+#: Lo que una fila sin ese dato no borra de una glosa que ya lo tenía, aunque la
+#: fila sí pise lo demás (una ya contestada que llega ratificada, P-93). Hoy,
+#: solo la fecha en que se radicó la factura: la hoja de ratificadas no la trae.
+NO_SE_BORRA_CON_UN_VACIO = ("fecha_radicacion_factura",)
+
 # Estados en que la glosa todavía espera su primera respuesta: así la dejan la
 # importación (RADICADA), el detector de soportes, la regla IA_SOLO_COMPLEJAS
 # y el rescate de las 6 a. m.
@@ -1756,6 +1761,16 @@ class RecepcionService:
                             # valor, el $0 no es un dato de la entidad: no pisa
                             # el valor que la glosa ya tenía guardado.
                             if sin_valor and k == "valor_objetado":
+                                continue
+                            # 17-11-2026 (recorrido, paso 8): la hoja de
+                            # ratificadas no trae cuándo se radicó la factura.
+                            # Ese vacío no borra la fecha guardada: es un dato
+                            # de la factura, no de la etapa de la glosa.
+                            if (
+                                v is None
+                                and k in NO_SE_BORRA_CON_UN_VACIO
+                                and getattr(existente, k, None) is not None
+                            ):
                                 continue
                             setattr(existente, k, v)
                         if sin_valor:

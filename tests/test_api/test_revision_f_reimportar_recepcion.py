@@ -54,7 +54,13 @@ def _plano(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip().upper()
 
 
-def _excel(valor=35136, fecha_rec="08/09/2026", hoja="INICIAL", fecha_dgh="08/09/2026"):
+def _excel(
+    valor=35136,
+    fecha_rec="08/09/2026",
+    hoja="INICIAL",
+    fecha_dgh="08/09/2026",
+    fecha_rad="28/08/2026",
+):
     wb = Workbook()
     h1 = wb.active
     h1.title = hoja
@@ -63,7 +69,7 @@ def _excel(valor=35136, fecha_rec="08/09/2026", hoja="INICIAL", fecha_dgh="08/09
         [
             "YESID PEREZ",
             "16/09/2026",
-            "28/08/2026",
+            fecha_rad,
             fecha_dgh,
             fecha_rec,
             "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD",
@@ -711,3 +717,50 @@ def test_la_pantalla_avisa_la_glosa_sin_hoja_anotada(client, db_session, llamada
     assert "guardado $35.136 · el archivo trae $35.137" in html, html
     assert "Se pasaron a RATIFICADA" not in html
     assert "1 glosa ya estaba contestada." in html
+
+
+# ── 17-11-2026: la ratificación no borra cuándo se radicó la factura ─────────
+#
+# Recorrido paso a paso, paso 8. Se pasó una factura de prueba por toda la
+# cadena: radicada el 04-11, glosada, contestada y luego ratificada. La hoja de
+# ratificadas del libro de Cartera no trae la fecha en que se radicó la factura,
+# y la fila pisaba todo lo de la glosa: la ficha quedaba con «Radicación de la
+# factura: Sin dato». Que pase a RATIFICADA sigue como estaba (lo decide Yesid,
+# P-93); lo que no se pierde es ese dato de la factura.
+
+
+def test_la_ratificacion_no_borra_cuando_se_radico_la_factura(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    _trabajar(client, db_session, **TRABAJOS["aceptada_100_sin_nota"])
+    radicada = _la_glosa(db_session).fecha_radicacion_factura
+    assert radicada is not None
+
+    _importar(db_session, hoja="R", fecha_rec="09/09/2026", fecha_rad=None)
+
+    g = _la_glosa(db_session)
+    assert g.estado == "RATIFICADA"  # P-93: se hace como antes
+    assert g.fecha_radicacion_factura == radicada
+
+
+def test_si_la_fila_trae_otra_fecha_de_radicacion_manda_la_fila(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """El arreglo solo cuida el vacío: un dato del archivo se sigue escribiendo."""
+    _trabajar(client, db_session, **TRABAJOS["aceptada_100_sin_nota"])
+
+    _importar(db_session, hoja="R", fecha_rec="09/09/2026", fecha_rad="27/08/2026")
+
+    g = _la_glosa(db_session)
+    assert g.estado == "RATIFICADA"
+    assert (g.fecha_radicacion_factura.month, g.fecha_radicacion_factura.day) == (8, 27)
+
+
+def test_lo_que_un_vacio_no_borra_esta_escrito():
+    from app.services import recepcion_service
+
+    assert recepcion_service.NO_SE_BORRA_CON_UN_VACIO == ("fecha_radicacion_factura",)

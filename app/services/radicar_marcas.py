@@ -116,6 +116,24 @@ def marcas_vivas(db, claves: Iterable[str]) -> dict[str, Marca]:
     return salida
 
 
+def claves_vivas(db) -> set[str]:
+    """Las claves de todas las facturas con una marca sin quitar (17-11-2026).
+
+    Para «Radicación y plazos»: con esto dice cuántas de las que el informe
+    todavía tiene sin radicar ya las marcó el radicador. Solo trae la clave."""
+    return {c for (c,) in db.query(Marca.clave).filter(Marca.quitada_en.is_(None)).distinct() if c}
+
+
+def en_claro(m: Marca) -> dict:
+    """Lo de una marca que se le muestra a quien mira la factura en otra
+    pantalla: cuándo, con qué número y quién la marcó."""
+    return {
+        "fecha_radicacion": m.fecha_radicacion.isoformat() if m.fecha_radicacion else None,
+        "radicado": m.radicado or "",
+        "marcada_por": m.marcada_por or "",
+    }
+
+
 def trabajo(
     db, contenido: Optional[dict], entidad: str = "", base: Optional[Path] = None
 ) -> dict[str, dict]:

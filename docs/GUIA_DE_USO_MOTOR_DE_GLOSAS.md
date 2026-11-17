@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 17-11-2026 · versión 1.3 · «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas, y prepara el paquete de radicación (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 17-11-2026 · versión 1.3 · «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas, y prepara el paquete de radicación (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). Ese mismo día se pasó una factura de prueba por toda la cadena: «Radicación y plazos» dice lo que el radicador ya marcó radicado (3.3), y la glosa que el motor contesta sola al importar llega calificada (3.2). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -233,7 +233,7 @@ El detalle está en el capítulo 4.1.
    - **LISTO**: el motor no le encontró defectos al escrito;
    - **LISTO — antes de radicar, complete**: le falta un dato, y la lista dice cuál;
    - **NO LISTO**: el motor lo detuvo, y dice por qué;
-   - **Sin calificar**: el escrito es de antes de que el motor guardara su veredicto.
+   - **Sin calificar**: el escrito no tiene veredicto guardado.
 5. Oprima **«Responder en Analizar»**, o **«Abrir en Analizar»** si ya tiene escrito,
    para escribir o revisar la respuesta (paso 2.4).
 6. Cuando el escrito esté bien:
@@ -416,6 +416,10 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 | **Factura, radicado o paciente** | Busca en la lista. Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
 | **Calificar sin IA** (en la pestaña «Sin calificar») | Califica en lote las glosas que ya tienen escrito: el motor revisa sus marcas y sus citas de normas. Los folios contra los PDF solo se revisan al analizar. |
 
+**Lo que llega ya calificado** (desde el 17-11-2026). La glosa que el motor contesta sola al importar el libro o la recepción llega con su veredicto: LISTO o NO LISTO, con el motivo. Antes llegaba «Sin calificar» y había que oprimir **Calificar sin IA**. Si la respuesta salió de un texto fijo (una extemporánea, por ejemplo), la ficha dice que se calificó sin IA. El veredicto dice que el motor no le encontró defectos al escrito: **revisarlo antes de radicar sigue siendo de una persona.**
+
+**Si «Abiertas» sale vacía y hay glosas ratificadas,** la pantalla lo dice y manda a la pestaña «Ratificadas»: ya no dice «¡Todo al día!».
+
 **Cada glosa de la lista** muestra:
 - la factura, la entidad, el código, el servicio y el valor;
 - los días hábiles que le quedan;
@@ -497,6 +501,7 @@ este orden:
 | **Número de factura** → **Revisar sus soportes** | Abre los soportes de esa factura, esté o no en alguna lista. |
 | **Ver las facturas** | Abre la lista de esa frase. |
 | **De esas:** (los óvalos) | Parten la cifra. Por ejemplo, de las que les falta algo en net22: «El RIPS 6.129». Al oprimir uno, la lista sale solo con esas. |
+| **De esas, N ya las marcó el radicador…** | Sale en lo que falta por radicar (las listas, las que les falta algo, las que pasaron los 22 días y las que no tienen fecha). Son las que el radicador ya marcó radicadas en el paso 3 de «Radicar facturas nuevas». Siguen en la lista hasta que el informe de Y: las vea radicadas; en la lista y en «Revisar soportes» salen con la fecha y el número de radicado, para no radicarlas dos veces. |
 | **Descargar el listado** | Baja esa lista en Excel. Trae la hoja LEAME, que dice qué es y de qué informe salió. La de soportes mal nombrados trae además la hoja DOCUMENTOS, con cada archivo y cómo se debería llamar. |
 | **Qué pasa y dónde se buscó** | Explica la frase y dice en qué carpetas se miró. |
 | **Armar sus paquetes** | Solo en las listas para radicar: abre «Radicar facturas nuevas» (3.4). |

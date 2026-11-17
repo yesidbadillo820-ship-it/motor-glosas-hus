@@ -202,6 +202,9 @@
         cifras = r;
         pintarPestanas(cont, r);
         pintarCalificar(cont);
+        // Si la lista llegó vacía antes que las cifras, su letrero se rehace.
+        var vacio = cont.querySelector('#bj-lista [data-vacio]');
+        if (vacio) vacio.innerHTML = vacioDeLaLista();
       })
       .catch(function () {
         pintarPestanas(cont, null);
@@ -327,16 +330,29 @@
       });
   }
 
+  // Lo que dice la lista cuando no trae nada.
+  // 17-11-2026 (recorrido, paso 8): con «Abiertas» vacía y glosas ratificadas,
+  // la pantalla decía «¡Todo al día!». Una ratificada no cuenta como abierta
+  // (va a conciliación), pero está ahí con su fecha: se dice dónde verla.
+  function vacioDeLaLista() {
+    var conFiltro = filtros.q || filtros.entidad || filtros.causal;
+    var abiertas = filtros.pestana === 'abiertas';
+    var ratificadas = !conFiltro && abiertas && cifras && cifras.ratificadas ? cifras.ratificadas.glosas : 0;
+    if (ratificadas) {
+      return V2.vacio(
+        'No hay glosas abiertas',
+        (ratificadas === 1 ? 'Hay 1 glosa ratificada: está' : 'Hay ' + V2.num(ratificadas) + ' glosas ratificadas: están') + ' en la pestaña «Ratificadas».'
+      );
+    }
+    return V2.vacio(
+      conFiltro ? 'Nada con esos filtros' : abiertas ? '¡Todo al día!' : 'Nada en esta pestaña',
+      conFiltro ? 'Revise el número de la factura o quite los filtros.' : 'Cuando lleguen glosas, salen aquí.'
+    );
+  }
+
   function pintarLista(cont, caja, d) {
     if (!d.items.length) {
-      var conFiltro = filtros.q || filtros.entidad || filtros.causal;
-      caja.innerHTML =
-        '<div class="v2-panel">' +
-        V2.vacio(
-          conFiltro ? 'Nada con esos filtros' : filtros.pestana === 'abiertas' ? '¡Todo al día!' : 'Nada en esta pestaña',
-          conFiltro ? 'Revise el número de la factura o quite los filtros.' : 'Cuando lleguen glosas, salen aquí.'
-        ) +
-        '</div>';
+      caja.innerHTML = '<div class="v2-panel" data-vacio="1">' + vacioDeLaLista() + '</div>';
       if (filtros.q && filtros.pestana !== 'todas') buscarEnTodas(cont, caja);
       return;
     }
@@ -548,7 +564,7 @@
         esc(VEREDICTO[ver.veredicto_anterior] ? VEREDICTO[ver.veredicto_anterior].texto.toLowerCase() : 'sin dato') + '). Vuelva a analizarlo para saber si está listo.</p>';
     } else {
       detalle = '<p>' + (f.escrito.parrafos.length
-        ? 'Esta glosa se analizó antes de que el motor guardara su veredicto. Ábrala en Analizar para saberlo, o califique las de esta clase en lote, sin IA, en la pestaña «Sin calificar».'
+        ? 'El escrito de esta glosa no tiene veredicto guardado. Ábrala en Analizar para saberlo, o califique las de esta clase en lote, sin IA, en la pestaña «Sin calificar».'
         : 'Todavía no tiene escrito. Ábrala en Analizar para que el motor lo escriba.') + '</p>';
     }
     if (ver.origen === 'LOTE_SIN_IA' && (ver.estado === 'LISTO' || ver.estado === 'NO_LISTO')) {

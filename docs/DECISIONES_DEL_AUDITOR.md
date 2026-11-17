@@ -6906,6 +6906,14 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   anota por cuál hoja entró cada glosa. Las glosas de antes no tienen ese
   dato: si una ya contestada llega en la hoja R, se deja como está y se
   avisa. *(20-10-2026 · sexta revisión en contra · decide Yesid; es plata)*
+  - *17-11-2026, del recorrido paso a paso* (`bitacora/2026-11-17_1344_recorrido-paso-a-paso-la-cadena-completa-con-una-factura-de-.md`):
+    al pasar a RATIFICADA, la fila escribía encima todos los datos de la
+    glosa, también los vacíos. La hoja de ratificadas no trae cuándo se radicó
+    la factura, y esa fecha se perdía: ya no se pierde (es un dato de la
+    factura, no de la etapa). Lo que sigue igual y entra en esta pregunta: se
+    borra el **número de radicado** de la primera respuesta (queda su fecha) y
+    el escrito de esa respuesta se cambia por el texto fijo de la ratificada.
+    ¿Se conservan?
 - **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
   guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
   del formulario (antes solo guardaba la de recepción, y re-analizar le
@@ -8548,6 +8556,34 @@ suyas. Lo de abajo está pendiente.
     relación), no factura por factura.
 
   ¿Cuál se hace primero?
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-219 · La glosa que el motor contesta sola al importar llega
+  calificada.** Salió del recorrido paso a paso del 17-11-2026
+  (`bitacora/2026-11-17_1344_recorrido-paso-a-paso-la-cadena-completa-con-una-factura-de-.md`).
+  El contestado automático tenía el veredicto de su análisis y no lo
+  guardaba: toda glosa recién importada llegaba «Sin calificar», y la ficha
+  decía que se había analizado «antes de que el motor guardara su veredicto».
+  Desde el 17-11 llega LISTO o NO LISTO. Con la IA, es el veredicto de ese
+  análisis; con un texto fijo o el escrito de una glosa gemela, se califica
+  sin IA, como el botón «Calificar», y queda anotado.
+  *Lo que cambia y decide Yesid:* «Radicar respuestas por entidad» cuenta esas
+  glosas como «calificadas LISTO» sin que nadie haya oprimido «Calificar». El
+  veredicto dice que el motor no le encontró defectos al escrito; no dice que
+  una persona lo revisó. ¿Se deja así, o las que nadie ha abierto deben salir
+  aparte?
+  *Mientras tanto:* llegan calificadas; nada se radica solo.
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-220 · Una glosa ratificada, ¿es trabajo abierto?** Salió del mismo
+  recorrido. Yesid, el 13-11-2026: «si llega de nuevo se arma la respuesta de
+  ratificacion - se arma la carpeta de GR y se deja en su respuectiva ruta».
+  En la bandeja la RATIFICADA cuenta como cerrada («va a conciliación»): no
+  sale en «Abiertas», aunque trae su fecha de vencimiento y los botones
+  «Marcar respondida» y «Marcar radicada». Tiene su pestaña, «Ratificadas».
+  Con una sola glosa, y ratificada, «Abiertas» decía «¡Todo al día!».
+  *Lo que decide Yesid:* si la ratificada que todavía no tiene su respuesta
+  radicada debe salir entre las abiertas.
+  *Mientras tanto:* la regla no cambió; con «Abiertas» vacía la pantalla dice
+  cuántas ratificadas hay y manda a su pestaña.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
 - **P-184 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
   Salió en la prueba en vivo del 10-11

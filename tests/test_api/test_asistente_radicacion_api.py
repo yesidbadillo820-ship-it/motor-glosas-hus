@@ -79,7 +79,10 @@ def test_lo_que_hay_que_resolver(cliente):
         "que_hacer",
         "donde_se_busco",
         "desglose",
+        "ya_marcadas",
     }
+    # 17-11-2026: cuántas marcó ya el radicador en el paso 3. Aquí, ninguna.
+    assert lista["ya_marcadas"] == 0
     # Aquí van solo las cuentas: las facturas se piden aparte.
     assert "HUS9100" not in str(d)
 

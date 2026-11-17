@@ -150,6 +150,35 @@ def _quitar_la_fecha_del_escrito(glosa) -> None:
     glosa.dictamen_generado_en = None
 
 
+def _calificar_el_escrito(glosa, resultado=None) -> None:
+    """Deja guardado con la glosa si su escrito quedó LISTO o NO LISTO.
+
+    17-11-2026 (recorrido paso a paso, del paso 4 al 5). La respuesta que el
+    motor escribe solo al importar no guardaba su veredicto: la glosa llegaba
+    a la bandeja «Sin calificar», con el letrero «se analizó antes de que el
+    motor guardara su veredicto», que para una glosa de hoy no es cierto. Y
+    «Radicar respuestas por entidad» no la contaba hasta que alguien oprimiera
+    «Calificar».
+
+    - Con `resultado` (la IA la escribió): el veredicto de ese análisis, el
+      mismo que guarda «Analizar».
+    - Sin `resultado` (texto fijo o el escrito de una glosa gemela): se
+      califica sin IA, como el botón «Calificar» de la bandeja, y queda
+      anotado que fue así.
+
+    Nunca tumba la respuesta: si no se puede calificar, la glosa queda «sin
+    calificar», como antes."""
+    try:
+        from app.services import veredicto_guardado
+
+        if resultado is not None:
+            veredicto_guardado.guardar(glosa, resultado, glosa.dictamen)
+        else:
+            veredicto_guardado.calificar_sin_ia(glosa)
+    except Exception as e:  # noqa: BLE001 — calificar es un extra: no frena el lote
+        logger.warning(f"[auto-responder] glosa={getattr(glosa, 'id', '?')} sin calificar: {e}")
+
+
 def _texto_glosa_para_ia(db, glosa) -> str:
     """Texto de la glosa que la IA debe LEER para responder.
 
@@ -335,6 +364,7 @@ async def procesar_glosa_id(glosa_id: int, rehacer: bool = False) -> dict:
                 g.estado = tf.get("estado_sugerido") or "RESPONDIDA"
                 g.modelo_ia = tf["modelo_ia"]
                 _anotar_la_fecha_del_escrito(g)
+                _calificar_el_escrito(g)
                 db.commit()
                 logger.info(
                     f"[auto-responder] glosa={glosa_id} resuelta por texto fijo "
@@ -384,6 +414,7 @@ async def procesar_glosa_id(glosa_id: int, rehacer: bool = False) -> dict:
                 g.estado = "RESPONDIDA"
                 g.workflow_state = "BORRADOR"
                 _anotar_la_fecha_del_escrito(g)
+                _calificar_el_escrito(g)
                 db.commit()
                 logger.info(
                     f"[auto-responder] glosa={glosa_id} reusa dictamen de glosa "
@@ -551,6 +582,7 @@ async def _ejecutar_ia_y_persistir(db, glosa, texto: str | None = None) -> dict:
     glosa.estado = "RESPONDIDA"
     glosa.workflow_state = "BORRADOR"  # gestor revisa antes de radicar
     _anotar_la_fecha_del_escrito(glosa)
+    _calificar_el_escrito(glosa, resultado)
     db.commit()
 
     return {
