@@ -48,27 +48,57 @@ la corrida se vio que a varios folios de la factura les agregaron hojas a mano
 (son de una a dos hojas más que en la corrida de las 3:50). Si en esas dos
 también agregaron la nota de lo aceptado, devolver el folio de antes la quitaría.
 
+**Cómo se cerraron la HUS462678 y la HUS462496.** Se miraron hoja por hoja con
+un comando que solo lee:
+- **HUS462678**: la hoja 18 de su folio de la factura nombraba solo la
+  HUS465872. Se separó con un comando probado antes en laboratorio: el folio
+  quedó con 17 hojas (el de 18 se guardó en la carpeta de lo anterior), y la
+  hoja pasó suelta a la carpeta de la HUS465872. El bot armó la HUS462678 con
+  su detallado nuevo (109 + 17 págs.). En la HUS465872 esa hoja ya estaba: no
+  la repitió y sacó la suelta.
+- **HUS462496**: la hoja 18 era **su** nota crédito N° 277294, por $401.300, lo
+  aceptado. Nombra la HUS464255 dentro del texto de una respuesta a glosa. El
+  bot la frenaba porque, dentro del folio del gestor, una hoja que nombra otra
+  factura del paquete deja la factura pendiente. Suelta en la carpeta sí entra,
+  porque también nombra esta factura. Se separó como archivo suelto y el bot la
+  puso al final del folio (244 + 18 págs.).
+
+**Resultado: 36 de 37 completas, comprobadas y limpias.** Solo falta la
+HUS461890.
+
+**Lo que dijo Yesid** cuando se le dejó «lo que no depende del bot»: «pues de
+quien mas no me ponga hacer algo que usted hizo mal». Lo que Claude puede
+hacer o preparar no se le pasa a él; el comando que falló (la ruta de más de
+260 letras) era de Claude.
+
 #### PENDIENTE
 
-- **HUS462496 y HUS462678**: su folio de la factura trae hojas que nombran otra
-  factura del paquete (HUS464255 y HUS465872). Hay que ver hoja por hoja qué
-  son, y quitar solo las que no son de la factura.
-- **HUS461890**: volver a sacar su PDF de la factura (la hoja 2 es de la
-  HUS461980).
-- **En la página**: HUS466438, la bomba de infusión a $138.829; HUS465872,
-  revisar que los $21.510 aceptados del drenaje (código 21510) no sean el código.
-- Saber qué son las hojas que se agregaron a mano a los folios de la factura de
-  HUS465452, HUS465590, HUS466139, HUS466438, HUS466660, HUS467077 y HUS468465.
-  El bot las tomó dentro de la nota crédito.
+- **HUS461890**: su representación gráfica de la DIAN, la buena. La que está en
+  `2.FACTURA-XML` (y en el folio del gestor) trae en la hoja 2 la de la
+  HUS461980. Sale del sistema de facturación del hospital.
+- **Arreglo en el bot (causa de lo de la HUS462496)**: dentro del folio del
+  gestor, una hoja de nota que nombra esta factura y además otra del paquete es
+  un documento de esta factura que menciona otra: debe pasar con aviso, como
+  pasa la suelta. Solo la hoja que nombra otra factura y no esta debe frenar.
+- **El bot se arma de nuevo en resultados** cuando el folio publicado es la
+  fuente de la nota: la corrida siguiente lo ve «cambiado» y lo cuenta como
+  «lista para armar» aunque en el servidor ya esté igual. Una corrida completa
+  más lo pone al día. Falta que no pase.
+- **En la página**: HUS466438, la bomba a $138.829; HUS465872, revisar los
+  $21.510 del drenaje. Están en la hoja REVISAR del CUADRE.
 - Yesid borra las carpetas de lo anterior cuando esté conforme.
 
 #### LO QUE SIGUE
 
-1. Yesid corre el diagnóstico de las dos facturas (solo lee) y pega lo que sale.
-2. Se le dice qué hojas quitar, o se le da el comando que las quita.
+1. Una corrida completa más para que el control diga 36 completas.
+2. Cuando llegue la representación gráfica buena de la HUS461890, la misma
+   corrida la deja completa.
 
 #### CHANGELOG
 
 - Sin cambios de código. Los detallados se hicieron con los bots que ya estaban
   (`ajustar_detallado_glosas.py`, `dividir_detallado_por_factura.py`,
-  `descontar_aceptado_detallado.py`, `excel_a_pdf.py`).
+  `descontar_aceptado_detallado.py`, `excel_a_pdf.py`). Las dos hojas se
+  separaron con comandos de una sola vez, que usan las funciones del bot
+  (`leer`, `ruta_larga`, `_sin_pisar`, `mirar_pdf`) y comprueban que cada hoja
+  quede igual antes de reemplazar nada.
