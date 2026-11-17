@@ -42,6 +42,8 @@ PAGINAS = [
     "static/v2/v2-pantallas.js",
     # «Radicar facturas», los cuatro pasos (04-11-2026, RF-10).
     "static/v2/v2-radicar-facturas.js",
+    # El asistente de «Radicación y plazos» (17-11-2026, RF-16).
+    "static/v2/v2-asistente-radicacion.js",
 ]
 
 # api('/a/'+id+'/b', {...})  ·  fetch(`/a/${id}/b`)  ·  api("/a")
