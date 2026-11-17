@@ -484,6 +484,56 @@ def _factura_de_carpeta(carpeta: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
+def archivos_de_la_factura(
+    clave: str,
+    carpetas: Iterable[str],
+    listado_de: Callable[[str], Iterable[Archivo]],
+    facturas_en: Callable[[str], int],
+    alias: Optional[dict[str, str]] = None,
+) -> tuple[dict[str, Archivo], set[str]]:
+    """Los archivos de esas carpetas que son de la factura `clave`.
+
+    Devuelve (ruta → archivo de la factura, rutas de los archivos que no traen
+    número de factura en el nombre).
+
+    De quién es un archivo SIN número de factura en el nombre:
+      · de la factura cuya carpeta lo tiene (HUS547475\\FACTURA.pdf);
+      · en la carpeta de un ENVÍO con una sola factura y sin subcarpeta de
+        factura (abril, ENV-225060-OK: el ad….xml y los FURIPS son de ella);
+      · lo demás —certificados y constancias del portal en la raíz del envío
+        cuando la factura tiene su propia subcarpeta, capturas, correos— es
+        del envío, no un soporte (revisión del 08-10, SANITAS ENV-226939-C).
+
+    `listado_de(carpeta)` da los archivos de una carpeta y `facturas_en(carpeta)`
+    cuántas facturas tienen archivos en ella. `alias` junta los números mal
+    escritos (`juntar_numeros_mal_escritos`).
+
+    17-11-2026: se sacó de `armar_informe` para que el detalle de una factura
+    («Radicación y plazos», `asistente_radicacion.detalle`) decida con la misma
+    regla, y no con otra parecida."""
+    alias = alias or {}
+    carpetas = list(carpetas)
+    tiene_propia = any(_factura_de_carpeta(c) == clave for c in carpetas)
+    mios: dict[str, Archivo] = {}
+    sin_numero: set[str] = set()
+    for carpeta in carpetas:
+        carpeta_fac = _factura_de_carpeta(carpeta)
+        es_envio = bool(_RE_ENVIO.match(os.path.basename(carpeta.rstrip("\\/"))))
+        unica = facturas_en(carpeta) == 1
+        for a in listado_de(carpeta):
+            numeros = {alias.get(m.group(1), m.group(1)) for m in _RE_FACTURA.finditer(a.nombre)}
+            if numeros:
+                if clave in numeros:
+                    mios[a.ruta] = a
+                continue
+            sin_numero.add(a.ruta)
+            if carpeta_fac == clave or (
+                carpeta_fac is None and es_envio and unica and not tiene_propia
+            ):
+                mios[a.ruta] = a
+    return mios, sin_numero
+
+
 def juntar_numeros_mal_escritos(facturas: dict[str, Factura], dgh: dict) -> dict[str, str]:
     """Junta la «factura fantasma» que sale de un número mal escrito.
 
@@ -1198,6 +1248,7 @@ ESTADO_FUERA_DE_CARPETAS = "FUERA DE LAS CARPETAS DE MES"
 ESTADO_CON_INCONVENIENTES = "CON INCONVENIENTES"
 _RE_CON_INCONVENIENTES = re.compile(r"^\s*con\s+inconvenientes\b", re.IGNORECASE)
 LISTA_PARA_RADICAR = "LISTA PARA RADICAR"
+SIN_FECHA_DE_LA_FACTURA = "NO SE SABE LA FECHA DE LA FACTURA"
 FALTA_SOPORTE_MEDICO = "LE FALTA UN SOPORTE MÉDICO (está en «Con inconvenientes»)"
 # «OK» después del número del envío: «ENV-231356-OK-C-DGH», «ENV-233845-OKDGH».
 _RE_ENVIO_OK = re.compile(r"\d\D*OK", re.IGNORECASE)
@@ -1255,9 +1306,21 @@ def veredicto_antes_de_radicar(
 
     `con_inconvenientes` (RF-11): está en «Con inconvenientes», que quiere decir
     que le falta un soporte médico. Va primero.
+
+    Sin la fecha de la factura (17-11-2026) no sale LISTA. En la primera corrida
+    con las carpetas de verdad, las dos únicas «LISTAS» de 18.291 eran facturas
+    que llevaban desde febrero y marzo en la carpeta de Facturación: salían
+    «LISTA PARA RADICAR (el DGH no trae la fecha…)». De una factura de la que
+    no se sabe si está a tiempo no se dice que está lista: se dice que falta
+    confirmar la fecha.
     """
     partes = [FALTA_SOPORTE_MEDICO] if con_inconvenientes else []
-    if dias_desde_factura is not None and dias_desde_factura > PLAZO_DIAS_HABILES:
+    if dias_desde_factura is None:
+        partes.append(
+            f"{SIN_FECHA_DE_LA_FACTURA}: ni el DGH ni el XML de net22 la traen. Confirme que no "
+            f"pasaron {PLAZO_DIAS_HABILES} días hábiles antes de radicarla"
+        )
+    elif dias_desde_factura > PLAZO_DIAS_HABILES:
         partes.append(
             f"PASARON {dias_desde_factura} DÍAS HÁBILES DESDE LA FACTURA: la entidad la puede "
             f"devolver por DE56 (más de {PLAZO_DIAS_HABILES} días hábiles)"
@@ -1266,14 +1329,7 @@ def veredicto_antes_de_radicar(
         partes.append(f"LE FALTA: {faltan}")
     if n_no_cumple:
         partes.append(f"{n_no_cumple} NOMBRE(S) QUE NO CUMPLEN EL ANEXO TÉCNICO 2")
-    if partes:
-        return "; ".join(partes)
-    if dias_desde_factura is None:
-        return (
-            f"{LISTA_PARA_RADICAR} (el DGH no trae la fecha de la factura: confirme que no "
-            f"pasaron {PLAZO_DIAS_HABILES} días hábiles)"
-        )
-    return LISTA_PARA_RADICAR
+    return "; ".join(partes) or LISTA_PARA_RADICAR
 
 
 def _fecha_de_texto(valor) -> Optional[date]:
@@ -1530,13 +1586,7 @@ def armar_informe(
     else:
         notif, meta_notif = {}, {"leida": False, "motivo": "No se pidió.", "carpeta": None}
 
-    # De quién es un archivo SIN número de factura en el nombre:
-    #   · de la factura cuya carpeta lo tiene (HUS547475\\FACTURA.pdf);
-    #   · en la carpeta de un ENVÍO con una sola factura y sin subcarpeta de
-    #     factura (abril, ENV-225060-OK: el ad….xml y los FURIPS son de ella);
-    #   · lo demás —certificados y constancias del portal en la raíz del envío
-    #     cuando la factura tiene su propia subcarpeta, capturas, correos— es
-    #     del envío, no un soporte (revisión del 08-10, SANITAS ENV-226939-C).
+    # De quién es cada archivo lo dice `archivos_de_la_factura`.
     facturas_por_carpeta: dict[str, set[str]] = defaultdict(set)
     for f in facturas.values():
         for c in f.carpetas:
@@ -1551,28 +1601,19 @@ def armar_informe(
     conteo_codigos: Counter = Counter()
     for clave in sorted(facturas, key=lambda c: int(c)):
         f = facturas[clave]
-        tiene_propia = any(_factura_de_carpeta(c) == clave for c in f.carpetas)
-        mios: dict[str, Archivo] = {}
-        for carpeta in f.carpetas:
+
+        def listado_de(carpeta: str, f: Factura = f) -> list[Archivo]:
+            # Una carpeta que no se pudo listar no se pierde: se cuenta con
+            # los archivos que el índice tenía de ella.
             listados = archivos_por_carpeta.get(carpeta)
             if listados is None:
                 listados = [a for a in f.archivos.values() if os.path.dirname(a.ruta) == carpeta]
-            carpeta_fac = _factura_de_carpeta(carpeta)
-            es_envio = bool(_RE_ENVIO.match(os.path.basename(carpeta.rstrip("\\/"))))
-            unica = len(facturas_por_carpeta[carpeta]) == 1
-            for a in listados:
-                numeros = {
-                    alias.get(m.group(1), m.group(1)) for m in _RE_FACTURA.finditer(a.nombre)
-                }
-                if numeros:
-                    if clave in numeros:
-                        mios[a.ruta] = a
-                    continue
-                sin_numero.add(a.ruta)
-                if carpeta_fac == clave or (
-                    carpeta_fac is None and es_envio and unica and not tiene_propia
-                ):
-                    mios[a.ruta] = a
+            return listados
+
+        mios, sueltos = archivos_de_la_factura(
+            clave, f.carpetas, listado_de, lambda c: len(facturas_por_carpeta[c]), alias
+        )
+        sin_numero |= sueltos
         asignados.update(mios)
         revisiones = []
         for a in sorted(mios.values(), key=lambda x: x.nombre.upper()):
@@ -1650,7 +1691,12 @@ def armar_informe(
                 if c and not c.upper().startswith(_CAUSALES_DEVOLUCION)
             }
         )
-        entidad_carpeta = nombre_entidad.get(clave_entidad(u.entidad or ""), u.entidad or "")
+        # 17-11-2026: fuera de las carpetas de mes, la primera carpeta no
+        # siempre es una entidad («Radicacion Digital - Carpeta 2\\12. MALLAS
+        # SSS» salía como la entidad «12. MALLAS SSS»). Solo cuenta si también
+        # es entidad en alguna carpeta de mes («Con inconvenientes\\NUEVA EPS»):
+        # `nombre_entidad` trae justo esas.
+        entidad_carpeta = nombre_entidad.get(clave_entidad(u.entidad or ""), "")
         estado_rad, por_que_estado = estado_de_radicacion(f.ubicaciones, d)
         # Lo que falta radicar: la pendiente de Facturación y la que está en «Con
         # inconvenientes» (RF-11, 04-11-2026), que tampoco está radicada.
@@ -3553,6 +3599,16 @@ def generar(
         radicar_facturas.guardar(datos)
     except (OSError, ValueError, TypeError):
         logger.exception("[INFORME Y] no se pudieron guardar las facturas por radicar")
+    # «Radicación y plazos» como asistente (17-11-2026, RF-16): las facturas de
+    # cada cifra, para pasar de la cifra a la lista y de la lista al detalle.
+    # Sin esta base el informe sigue sirviendo: por eso un fallo no lo tumba.
+    try:
+        from app.services import asistente_radicacion
+
+        avance("Guardando el detalle de cada factura para la pantalla…")
+        asistente_radicacion.guardar(datos)
+    except Exception:  # noqa: BLE001
+        logger.exception("[INFORME Y] no se pudo guardar el detalle para el asistente")
     _guardar_solo_los_ultimos(10)
     return ruta, datos["resumen"]
 

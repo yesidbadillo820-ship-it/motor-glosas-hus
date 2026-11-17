@@ -795,6 +795,108 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .rd-bloque p { margin: 0 0 6px; font-size: .88rem; line-height: 1.45; }
 /* 04-11-2026: lo pendiente de radicar, a todo el ancho, entre la calidad y las tablas. */
 .rd-pendiente { margin: 0 12px 12px; }
+/* ── Radicación y plazos como asistente (17-11-2026, RF-16) ───────────
+   Yesid: «Los indicadores estadísticos pueden seguir existiendo, pero deben
+   tener una jerarquía visual secundaria frente a las tareas». Arriba, lo que
+   hay que resolver, cada cosa en una frase y con su acción; las cifras del
+   informe quedan plegadas debajo (`.rd-plegado`). */
+.ar { margin-bottom: 14px; }
+/* Un botón o una lista con «hidden» no se ve, aunque su clase le ponga display. */
+.ar [hidden] { display: none !important; }
+.ar-buscar { display: flex; gap: 6px; align-items: center; }
+.ar-buscar .v2-control { width: 168px; }
+.ar-aviso { margin: 0 12px 10px; }
+.ar-aviso-ambar { background: var(--st-ambar-fondo); color: var(--st-ambar); border: 1px solid var(--st-ambar-borde); border-radius: var(--r); padding: 8px 10px; font-size: .86rem; line-height: 1.45; }
+.ar-grupos { display: flex; flex-direction: column; gap: 14px; padding: 2px 12px 4px; }
+.ar-grupo-t { margin: 0 0 6px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: .92rem; font-weight: 600; }
+.ar-grupo-t small { font-weight: 400; color: var(--text3); font-size: .8rem; }
+.ar-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ar-item { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--ar-color, var(--text4)); border-radius: var(--r); background: var(--bg-card); }
+.ar-hacer { --ar-color: var(--st-verde); }
+.ar-decidir { --ar-color: var(--st-ambar); }
+.ar-revisar { --ar-color: var(--st-azul-vivo); }
+.ar-esperar { --ar-color: #7c3aed; }
+.ar-saber { --ar-color: var(--text4); }
+.ar-item-texto { min-width: 0; flex: 1; }
+.ar-frase { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.35; color: var(--text); }
+.ar-valor { margin-left: 6px; font-size: .84rem; color: var(--text2); font-weight: 500; }
+.ar-que-hacer { margin: 2px 0 0; font-size: .88rem; line-height: 1.45; color: var(--text2); }
+.ar-desglose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.ar-chip { border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text2); border-radius: 999px; padding: 2px 10px; font-size: .8rem; cursor: pointer; font-family: inherit; }
+.ar-chip:hover, .ar-chip:focus-visible { border-color: var(--st-azul-vivo); color: var(--st-azul-vivo); }
+.ar-chip b { font-variant-numeric: tabular-nums; }
+.ar-mas { margin-top: 6px; font-size: .84rem; color: var(--text2); }
+.ar-mas summary { cursor: pointer; color: var(--st-azul); font-weight: 600; font-size: .8rem; }
+.ar-mas p { margin: 4px 0 0; line-height: 1.45; }
+.ar-acciones { display: flex; flex-wrap: wrap; gap: 6px; flex: none; justify-content: flex-end; max-width: 380px; }
+.ar-acciones .btn-sm { justify-content: center; white-space: nowrap; }
+.ar-pie { margin: 10px 12px 12px; }
+.ar-lista-cabeza { display: flex; gap: 12px; align-items: flex-start; padding: 0 12px 10px; flex-wrap: wrap; }
+.ar-lista-cabeza > div { flex: 1; min-width: 260px; }
+.ar-lista-cabeza h3 { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.35; }
+.ar-lista-cabeza p { margin: 3px 0 0; font-size: .88rem; line-height: 1.45; color: var(--text2); }
+.ar-filtros { padding: 0 12px; }
+.ar-filtros select.v2-control { max-width: 260px; }
+.ar-filtros #ar-q { width: 280px; }
+.ar-empuje { flex: 1; }
+.ar-cuenta { margin: 0 12px 8px; font-size: .88rem; color: var(--text2); }
+.ar-tabla .ar-mes { white-space: nowrap; }
+.ar-tabla .ar-que-tiene { font-size: .82rem; line-height: 1.4; max-width: 46ch; color: var(--text2); }
+.ar-debajo { display: block; color: var(--text3); font-size: .76rem; line-height: 1.35; font-family: var(--font-sans, inherit); font-weight: 400; margin-top: 1px; }
+#ar-resultados { padding-bottom: 10px; }
+#ar-resultados .tbl-wrap { margin: 0 12px; max-height: 560px; }
+#ar-resultados .v2-paginas { margin: 0 12px; }
+/* La ventana de una factura: documento por documento. */
+.v2-ventana.ar-ventana { max-width: 1120px; }
+.ar-resumen { margin: 0 0 6px; font-size: .92rem; line-height: 1.5; }
+.ar-chips { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-paquete { display: flex; gap: 14px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--ar-borde); background: var(--ar-fondo); margin-bottom: 10px; }
+.ar-p-verde { --ar-fondo: var(--st-verde-fondo); --ar-borde: var(--st-verde-borde); --ar-tinta: var(--st-verde); }
+.ar-p-ambar { --ar-fondo: var(--st-ambar-fondo); --ar-borde: var(--st-ambar-borde); --ar-tinta: var(--st-ambar); }
+.ar-p-rojo { --ar-fondo: var(--st-rojo-fondo); --ar-borde: var(--st-rojo-borde); --ar-tinta: var(--st-rojo); }
+.ar-paquete-k { display: block; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text2); }
+.ar-paquete-estado { display: block; font-size: 1.15rem; font-weight: 700; color: var(--ar-tinta); white-space: nowrap; }
+.ar-paquete-texto { flex: 1; min-width: 0; font-size: .9rem; line-height: 1.45; }
+.ar-paquete-texto ul { margin: 0; padding-left: 18px; }
+.ar-paquete-texto p { margin: 0; }
+.ar-paquete-texto .ar-chips { margin: 6px 0 0; }
+.ar-sub { margin: 14px 0 6px; font-size: .95rem; font-weight: 600; }
+.ar-oblig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ar-oblig-uno { border: 1px solid var(--border); border-top: 3px solid var(--ar-color, var(--text4)); border-radius: var(--r); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+.ar-o-verde { --ar-color: var(--st-verde); }
+.ar-o-ambar { --ar-color: var(--st-ambar); }
+.ar-o-rojo { --ar-color: var(--st-rojo-fuerte); }
+.ar-oblig-que { font-weight: 600; font-size: .9rem; }
+.ar-oblig-archivo { font-size: .78rem; overflow-wrap: anywhere; }
+.ar-oblig-uno small { color: var(--text2); font-size: .8rem; line-height: 1.4; }
+.ar-donde { margin: 6px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
+.ar-carpeta { border: 1px solid var(--border); border-radius: var(--r); margin-bottom: 8px; overflow: hidden; }
+.ar-carpeta-cabeza { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg-subtle); flex-wrap: wrap; }
+.ar-carpeta-cabeza [data-icono] { width: 16px; height: 16px; flex: none; color: var(--text3); }
+.ar-ruta { flex: 1; min-width: 0; font-size: .78rem; overflow-wrap: anywhere; color: var(--text2); }
+.ar-docs td { vertical-align: top; }
+.ar-nombre, .ar-esperado { font-size: .82rem; overflow-wrap: anywhere; }
+.ar-esperado { color: var(--st-verde); font-weight: 600; }
+.ar-por-que { font-size: .84rem; line-height: 1.4; color: var(--text2); min-width: 26ch; }
+.ar-adentro { display: block; margin-top: 3px; font-size: .76rem; color: var(--text3); line-height: 1.4; }
+.ar-bloque { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; font-size: .88rem; line-height: 1.45; margin-bottom: 6px; }
+.ar-pie-ventana { align-items: center; margin-top: 14px; }
+/* Las cifras del informe, plegadas: la estadística va después de las tareas. */
+.rd-plegado { margin-bottom: 8px; }
+.rd-plegado > summary { cursor: pointer; padding: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; font-weight: 600; }
+.rd-plegado > summary::-webkit-details-marker { display: none; }
+.rd-plegado > summary::before { content: '▸'; color: var(--text3); font-size: .8rem; }
+.rd-plegado[open] > summary::before { content: '▾'; }
+.rd-plegado[open] > summary { border-bottom: 1px solid var(--border); }
+.rd-plegado > summary small { font-weight: 400; color: var(--text3); font-size: .8rem; }
+.rd-plegado .rd { margin: 0; border: none; box-shadow: none; background: transparent; }
+@media (max-width: 900px) {
+  .ar-item { flex-direction: column; }
+  .ar-acciones { justify-content: flex-start; max-width: none; }
+  .ar-oblig { grid-template-columns: 1fr; }
+  .ar-paquete { flex-direction: column; }
+  .ar-buscar .v2-control { width: 130px; }
+}
 /* 04-11-2026 (RF-10): «Radicar facturas», los cuatro pasos con el mismo camino
    de «Radicación y plazos». Los que todavía no llegan, más tenues. */
 .rf-pasos { padding-top: 12px; }

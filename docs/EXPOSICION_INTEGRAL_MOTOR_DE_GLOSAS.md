@@ -2706,7 +2706,7 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `organizar_objeciones_emssanar` | 1056 | organizar_objeciones_emssanar.py — Arma el Excel OBJECIONES (cargue DGH) desde los PDFs de objeción de EMSSANAR ("Objeción a Factura N° HUS..." generados por ripslink.app). |
 | `organizar_objeciones_familiar` | 1038 | organizar_objeciones_familiar.py — Objeciones de FAMILIAR → OBJECIONES (DGH). |
 | `organizar_objeciones_famisanar` | 1544 | organizar_objeciones_famisanar.py — Arma las objeciones de FAMISANAR en el formato de trabajo de 16 columnas (hoja OBJECIONES). |
-| `organizar_objeciones_mundial` | 1179 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
+| `organizar_objeciones_mundial` | 1197 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
 | `organizar_objeciones_mutual` | 809 | organizar_objeciones_mutual.py — Objeciones de MUTUAL SER → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_norsalud` | 848 | organizar_objeciones_norsalud.py — Objeciones de UT NORSALUD (PPL) → OBJECIONES (DGH). |
 | `organizar_objeciones_positiva` | 1118 | organizar_objeciones_positiva.py — Notificación de glosa de POSITIVA (PDF) → OBJECIONES (DGH). |

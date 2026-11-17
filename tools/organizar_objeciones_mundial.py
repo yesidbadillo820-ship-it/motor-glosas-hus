@@ -38,8 +38,9 @@ LO QUE HACE CON CADA RENGLÓN OBJETADO:
    igual a una de AXA, va el mismo código que Yesid aprobó para AXA (OT-05).
    La tabla la propuso Claude el 28-10-2026 (registro OT-07): falta que Yesid
    la confirme. El 17-11-2026 se le agregaron las causales 2022, 2062 y 6232,
-   que trajo el lote del 11-11 (P-124). Una causal que no esté en la tabla sale
-   sin código y se avisa.
+   que trajo el lote del 11-11, y ésas Yesid las confirmó ese mismo día («dale
+   con las tres como las propusiste»): no van a REVISAR. Una causal que no
+   esté en la tabla sale sin código y se avisa.
 2. **El servicio (SLNSERPRO)**, nunca inventado y nunca vacío (DGH-06):
      a. Un procedimiento, una consulta, una estancia o un laboratorio va con el
         código SOAT que nombra MUNDIAL, como en AXA (P-80): la cuenta por
@@ -59,8 +60,9 @@ LO QUE HACE CON CADA RENGLÓN OBJETADO:
         muchas veces la observación no dice cuál es («Se objeta tomografía y
         cobros asociados»). Entonces manda el valor: el medicamento o insumo de
         la factura que vale lo que MUNDIAL dice que se cobró. Si es uno solo y
-        trae la misma cantidad, queda en ALTA; si hubo que desempatar, o la
-        cantidad o el nombre no coinciden, va a REVISAR. Un renglón con código
+        trae la misma cantidad, queda en ALTA (lo confirmó Yesid el mismo
+        día); si hubo que desempatar, o la cantidad o el nombre no coinciden,
+        va a REVISAR. Un renglón con código
         propio de MUNDIAL («IC2510 Bureta 150ml») que no cruza por el nombre
         también prueba el valor antes de completarse, y va a REVISAR.
      d. Si la factura tiene UN solo código de medicamentos e insumos en DGH, es
@@ -134,9 +136,10 @@ ENTIDAD = "SEGUROS MUNDIAL"
 # ─── Los códigos de glosa: de la Res. 3047 (MUNDIAL) a la Res. 2284 (DGH) ────
 #
 # Lo propuso Claude el 28-10-2026 (registro OT-07); falta que Yesid lo
-# confirme. Cada uno sale del catálogo oficial (`app/services/catalogo_glosas`)
-# con lo que dice el texto de MUNDIAL. Los marcados (AXA) son los mismos que
-# Yesid aprobó para AXA el 19-10-2026 (OT-05).
+# confirme, salvo las causales 2022, 2062 y 6232, que confirmó el 17-11-2026.
+# Cada uno sale del catálogo oficial (`app/services/catalogo_glosas`) con lo
+# que dice el texto de MUNDIAL. Los marcados (AXA) son los mismos que Yesid
+# aprobó para AXA el 19-10-2026 (OT-05).
 
 CODIGO_DE_CAUSAL: dict[str, str] = {
     # Facturación
@@ -148,7 +151,7 @@ CODIGO_DE_CAUSAL: dict[str, str] = {
     # Tarifas
     "2012": "TA0101",  # estancia u observación: diferencia de tarifa; en una consulta, TA0201
     "2022": "TA0201",  # consulta o interconsulta: diferencia con la tarifa (Art. 48 Dec. 2423)
-    "2062": "TA0601",  # materiales «incluidos en la estancia», con MVC (DUDOSA: o FA0105)
+    "2062": "TA0601",  # materiales «incluidos en la estancia», con MVC (no FA0105)
     "2063": "TA0601",  # materiales: mayor valor cobrado (AXA)
     "2072": "TA0701",  # medicamentos: mayor valor cobrado (AXA)
     "2084": "TA0801",  # apoyo diagnóstico: diferencia con la tarifa SOAT
@@ -163,11 +166,16 @@ CODIGO_DE_CAUSAL: dict[str, str] = {
     "6232": "CL2301",  # procedimientos o actividades no pertinentes; en una imagen, CL0801
 }
 
-# Las que no tienen un equivalente claro: se dicen en el aviso del lote. La
-# 2062 dice «los materiales están incluidos en la estancia» (FA0105), pero el
-# número es de tarifas (TA06) y MUNDIAL paga una parte y escribe «se objeta
-# MVC… se reconoce según costo promedio del mercado» (TA0601).
-CAUSALES_DUDOSAS = frozenset({"1231", "2062"})
+# La que no tiene un equivalente claro: se dice en el aviso del lote.
+CAUSALES_DUDOSAS = frozenset({"1231"})
+
+# Las que Yesid confirmó, con su código y, en la 6232, con el CL0801 cuando
+# cae en una tomografía: «dale con las tres como las propusiste» (17-11-2026,
+# registro OT-07). Esos renglones ya no van a REVISAR por el código de glosa.
+# La 2062 dice «los materiales están incluidos en la estancia» (FA0105), pero
+# el número es de tarifas (TA06) y MUNDIAL paga una parte y escribe «se objeta
+# MVC… se reconoce según costo promedio del mercado»: va con TA0601.
+CAUSALES_CONFIRMADAS = frozenset({"2022", "2062", "6232"})
 
 
 def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
@@ -182,7 +190,8 @@ def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
     - 6232 (procedimientos o actividades no pertinentes) sobre una tomografía,
       una radiografía o un laboratorio → CL0801, el de apoyo diagnóstico no
       pertinente que Yesid aprobó para AXA (OT-05). Lote del 11-11-2026: el
-      TAC de columna de la HUS570805.
+      TAC de columna de la HUS570805. Ésta la confirmó Yesid el 17-11-2026
+      (`CAUSALES_CONFIRMADAS`): no va a REVISAR; las otras tres, sí.
     """
     codigo = CODIGO_DE_CAUSAL.get(o["causal"], "")
     texto = norm_desc(f"{o['descripcion']} {o['detalle']}")
@@ -882,7 +891,7 @@ def construir_filas(
             aviso = "; ".join(
                 a for a in (aviso, AVISO_DUDOSA.format(causal=o["causal"], codigo=codigo)) if a
             )
-        elif codigo != o["codigo"]:
+        elif codigo != o["codigo"] and o["causal"] not in CAUSALES_CONFIRMADAS:
             aviso = "; ".join(
                 a
                 for a in (
@@ -1039,10 +1048,19 @@ def avisos_del_lote(
             + ", ".join(f"{c} → {CODIGO_DE_CAUSAL[c]}" for c in dudosas)
             + "."
         )
-    avisos.append(
-        "Los códigos de glosa salen de la tabla de la Res. 3047 a la 2284 que propuso Claude "
-        "el 28-10-2026 (P-124): falta que Yesid la confirme."
+    por_confirmar = sorted(
+        {
+            o["causal"]
+            for o in objeciones
+            if o["causal"] in CODIGO_DE_CAUSAL and o["causal"] not in CAUSALES_CONFIRMADAS
+        }
     )
+    if por_confirmar:
+        avisos.append(
+            f"Los códigos de glosa de las causales {', '.join(por_confirmar)} salen de la tabla "
+            "de la Res. 3047 a la 2284 que propuso Claude el 28-10-2026 (P-124): falta que "
+            "Yesid la confirme."
+        )
     for r in reclamos:
         lineas = servicios_dgh.get(r["factura"])
         if lineas is None:

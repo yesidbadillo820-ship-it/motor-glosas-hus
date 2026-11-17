@@ -376,6 +376,12 @@
   function cargarResumenYMesas(cont, estado) {
     var sem = V2.semana();
     var conEntidad = V2.entidad() ? '&entidad=' + encodeURIComponent(V2.entidad()) : '';
+    // Si se sale del Inicio antes de que llegue el resumen, sus cajas ya no
+    // están y no se pinta nada: la pantalla nueva ya ocupó el lugar. Es lo
+    // mismo de las cifras del mes (10-11-2026). Aquí faltaba: la prueba de
+    // «Radicar facturas», que entra por el Inicio y sale enseguida, fallaba a
+    // veces con «Cannot set properties of null» (batería del 17-11-2026).
+    var hoyLista = cont.querySelector('#ini-hoy-lista');
     Promise.all([
       api('/bandeja-glosas/resumen?' + filtrosComunes()).catch(function (e) {
         return { _error: e };
@@ -388,14 +394,18 @@
       var agenda = r[1];
       var mesas = agenda._error ? null : agenda.mesas || [];
       if (!res._error) estado.umbral = res.por_vencer.umbral_dias;
-      pintarHoy(cont, res, agenda, mesas);
-      pintarTarjetas(cont, res, agenda, mesas, sem);
-      pintarMesas(cont, agenda, mesas);
-      pintarBarras(cont, res);
-      // Las insignias del menú son de todo lo suyo, sin la entidad elegida.
+      var abierto = !!(hoyLista && hoyLista.isConnected);
+      if (abierto) {
+        pintarHoy(cont, res, agenda, mesas);
+        pintarTarjetas(cont, res, agenda, mesas, sem);
+        pintarMesas(cont, agenda, mesas);
+        pintarBarras(cont, res);
+      }
+      // Las insignias del menú son de todo lo suyo, sin la entidad elegida:
+      // se ponen aunque ya se haya salido del Inicio.
       if (V2.entidad()) V2.actualizarInsignias();
       else V2.insigniasDe(res._error ? null : res, mesas);
-      V2.pintarIconos(cont);
+      if (abierto) V2.pintarIconos(cont);
     });
   }
 

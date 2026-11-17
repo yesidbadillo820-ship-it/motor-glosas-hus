@@ -289,3 +289,66 @@ class TestSiSeSaleDelInicioNoSePinta:
 
     def test_si_sigue_abierto_pinta_las_tres(self):
         assert self._correr(conectado=True) == ["embudo", "normas", "caso"]
+
+
+class TestSiSeSaleDelInicioTampocoSePintaElResumen:
+    """La batería del 17-11-2026 se puso en ROJO por lo mismo del 10-11, en la
+    otra respuesta del Inicio: el resumen y las mesas. La prueba de «Radicar
+    facturas» entra por el Inicio y sale enseguida; si el resumen llegaba
+    después, `pintarHoy` no encontraba su caja y saltaba «Cannot set properties
+    of null (setting 'innerHTML')». Pasaba a veces: 4 de 16 corridas en la rama
+    principal, con la máquina ocupada."""
+
+    def _correr(self, conectado: bool):
+        guion = (
+            _con("cargarResumenYMesas")
+            + "var pintado = [];"
+            + "function pintarHoy(){ pintado.push('hoy'); }"
+            + "function pintarTarjetas(){ pintado.push('tarjetas'); }"
+            + "function pintarMesas(){ pintado.push('mesas'); }"
+            + "function pintarBarras(){ pintado.push('barras'); }"
+            + "function filtrosComunes(){ return ''; }"
+            + "V2.semana = function(){ return {desde: '2026-11-16', hasta: '2026-11-22'}; };"
+            + "V2.entidad = function(){ return ''; };"
+            + "V2.pintarIconos = function(){ pintado.push('iconos'); };"
+            + "V2.insigniasDe = function(){ pintado.push('insignias'); };"
+            + f"var caja = {{isConnected: {json.dumps(conectado)}}};"
+            + "var pantalla = {querySelector: function(s){"
+            + " return s === '#ini-hoy-lista' ? caja : null; }};"
+            + "function api(ruta){ return Promise.resolve("
+            + "/resumen/.test(ruta) ? {por_vencer: {umbral_dias: 3}} : {mesas: []}); }"
+            + "var estado = {};"
+            + "cargarResumenYMesas(pantalla, estado);"
+            + "setTimeout(function(){"
+            + " console.log(JSON.stringify({pintado: pintado, umbral: estado.umbral})); }, 20);"
+        )
+        return _node(guion)
+
+    def test_si_ya_no_esta_el_inicio_no_pinta_sus_cajas(self):
+        r = self._correr(conectado=False)
+        # Las insignias del menú no son del Inicio: esas sí se ponen.
+        assert r == {"pintado": ["insignias"], "umbral": 3}
+
+    def test_si_sigue_abierto_pinta_todo(self):
+        r = self._correr(conectado=True)
+        assert r["pintado"] == ["hoy", "tarjetas", "mesas", "barras", "insignias", "iconos"]
+
+    def test_con_la_funcion_de_verdad_no_falla_al_salir(self):
+        """Con `pintarHoy` tal como es: sin la caja, antes fallaba."""
+        guion = (
+            _con("cargarResumenYMesas", "pintarHoy")
+            + "function pintarTarjetas(){} function pintarMesas(){} function pintarBarras(){}"
+            + "function filtrosComunes(){ return ''; }"
+            + "V2.semana = function(){ return {desde: '2026-11-16', hasta: '2026-11-22'}; };"
+            + "V2.entidad = function(){ return ''; };"
+            + "V2.pintarIconos = function(){}; V2.insigniasDe = function(){};"
+            + "var fallas = [];"
+            + "process.on('unhandledRejection', function(e){ fallas.push(String(e.message)); });"
+            # Ya se salió: ninguna caja del Inicio está en la pantalla.
+            + "var pantalla = {querySelector: function(){ return null; }};"
+            + "function api(ruta){ return Promise.resolve("
+            + "/resumen/.test(ruta) ? {por_vencer: {umbral_dias: 3}} : {mesas: []}); }"
+            + "cargarResumenYMesas(pantalla, {});"
+            + "setTimeout(function(){ console.log(JSON.stringify(fallas)); }, 20);"
+        )
+        assert _node(guion) == []

@@ -640,7 +640,9 @@ class TestLasCausalesDelLoteDel11_11:
         código de glosa y DGH rechazaba el archivo."""
         t = bot.CODIGO_DE_CAUSAL
         assert (t["2022"], t["2062"], t["6232"]) == ("TA0201", "TA0601", "CL2301")
-        assert "2062" in bot.CAUSALES_DUDOSAS, "su texto dice «incluidos en la estancia»"
+        # Yesid, 17-11-2026: «dale con las tres como las propusiste».
+        assert bot.CAUSALES_CONFIRMADAS == {"2022", "2062", "6232"}
+        assert not bot.CAUSALES_CONFIRMADAS & bot.CAUSALES_DUDOSAS
 
     @pytest.mark.parametrize(
         ("causal", "descripcion", "codigo"),
@@ -656,11 +658,32 @@ class TestLasCausalesDelLoteDel11_11:
         o = {"causal": causal, "descripcion": descripcion, "detalle": "no pertinente"}
         assert bot.codigo_de_glosa(o, True) == codigo
 
-    def test_la_2062_va_a_revisar(self, tmp_path):
+    def test_las_confirmadas_ya_no_van_a_revisar(self, tmp_path):
+        """La 2062 era dudosa y la 6232 en el TAC pedía confirmar el CL0801:
+        Yesid las confirmó el 17-11-2026."""
         jeringa = ("IC7300", ["Jeringa 5 ml ag.21 x 1.1 /2"], 3, 2100, 993, 1107,
                    ["2062 >> Los cargos por materiales estan", "incluidos en las estancia. >> Se objeta",
                     "MVC IC7300 Jeringa 5 ml, se reconoce."])  # fmt: skip
-        lineas = [(F, "FMQ0177", "JERINGA DESECHABLES 5ML", 3, 2100)]
-        _, _, filas, trazas = _armar(tmp_path, [jeringa], lineas)
-        assert filas[0]["CRNCONOBJ"] == "TA0601" and filas[0]["SLNSERPRO"] == "FMQ0177"
-        assert "2062 → TA0601" in trazas[0]["aviso"]
+        tac = ("21708", _TAC[1], 1, 711500, 0, 711500,
+               ["6232 >> Los cargos por procedimientos", "no son pertinentes. >> Se objeta",
+                "Tomografia de columna."])  # fmt: skip
+        lineas = [(F, "FMQ0177", "JERINGA DESECHABLES 5ML", 3, 2100), *_LINEAS]
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [jeringa, tac], lineas)
+        assert [(f["CRNCONOBJ"], f["SLNSERPRO"]) for f in filas] == [
+            ("TA0601", "FMQ0177"), ("CL0801", "21708"),
+        ]  # fmt: skip
+        assert [t["aviso"] for t in trazas] == ["", ""]
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(lineas))
+        assert not any("falta que Yesid la confirme" in a for a in avisos)
+
+    def test_la_que_no_confirmo_sigue_yendo_a_revisar(self, tmp_path):
+        """La 6062 sobre un laboratorio va con CL0801, pero eso no lo ha
+        confirmado: sigue en REVISAR, y el lote lo dice."""
+        gluco = ("00014", ["OTROS CONCEPTOS"], 1, 711500, 0, 711500,
+                 ["6062 >> Los cargos por materiales", "no son pertinentes. >> Se objeta",
+                  "TAC de columna no pertinente."])  # fmt: skip
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [gluco])
+        assert filas[0]["CRNCONOBJ"] == "CL0801" and filas[0]["SLNSERPRO"] == "879201"
+        assert "MUNDIAL usa la causal 6062 en otro servicio" in trazas[0]["aviso"]
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(_LINEAS))
+        assert any("causales 6062 salen de la tabla" in a for a in avisos)
