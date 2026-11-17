@@ -114,7 +114,6 @@ from pathlib import Path
 # Motor del cruce y lector de pesos, comunes a todos los bots.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
-    PRESENTACION_DESC,
     Cruce,
     LineaDgh,
     avisos_de_valor,
@@ -122,7 +121,7 @@ from _cruce_dgh import (  # noqa: E402
     factura_larga,
     leer_servicios_dgh,
     norm_desc,
-    palabras_desc,
+    palabras_del_nombre,
     resolver_servicio,
     traza,
     variantes_codigo,
@@ -715,15 +714,6 @@ def _motivo_del_codigo(nombrado: str, variantes: set[str], linea: LineaDgh) -> s
 _RE_CANTIDAD = re.compile(r"\bcantidad\s*:?\s*(\d{1,4})\b", re.IGNORECASE)
 
 
-def _palabras_del_nombre(desc: object) -> set[str]:
-    """Las palabras que nombran el servicio: sin los números sueltos ni la
-    presentación (AMP, ML, MG…), que las comparte cualquiera. La VASOPRESINA
-    «20 UI» no es el CATÉTER INTRAVENOSO «20»."""
-    return {
-        w for w in palabras_desc(norm_desc(desc)) if not w.isdigit() and w not in PRESENTACION_DESC
-    }
-
-
 def _completar(o: dict, lineas: list[LineaDgh]) -> tuple[LineaDgh, str]:
     """El servicio de la factura con que se completa un registro que no cruzó.
 
@@ -736,12 +726,12 @@ def _completar(o: dict, lineas: list[LineaDgh]) -> tuple[LineaDgh, str]:
     factura tiene dos VASOPRESINA con códigos distintos, y con una sola
     palabra en común («20») bastaba: quedó en el CATÉTER INTRAVENOSO 20.
     """
-    mias = _palabras_del_nombre(o["servicio"])
+    mias = palabras_del_nombre(o["servicio"])
     m = _RE_CANTIDAD.search(o.get("observacion") or "")
     cantidad = int(m.group(1)) if m else 0
 
     def comunes(x: LineaDgh) -> int:
-        return len(mias & _palabras_del_nombre(x.descripcion))
+        return len(mias & palabras_del_nombre(x.descripcion))
 
     def mismo_valor(x: LineaDgh) -> bool:
         return abs(x.valor - o["valor"]) < 1

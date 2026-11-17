@@ -37,7 +37,9 @@ LO QUE HACE CON CADA RENGLÓN OBJETADO:
    (`app/services/catalogo_glosas.py`) que dice lo mismo. Donde la causal es
    igual a una de AXA, va el mismo código que Yesid aprobó para AXA (OT-05).
    La tabla la propuso Claude el 28-10-2026 (registro OT-07): falta que Yesid
-   la confirme. Una causal que no esté en la tabla sale sin código y se avisa.
+   la confirme. El 17-11-2026 se le agregaron las causales 2022, 2062 y 6232,
+   que trajo el lote del 11-11 (P-124). Una causal que no esté en la tabla sale
+   sin código y se avisa.
 2. **El servicio (SLNSERPRO)**, nunca inventado y nunca vacío (DGH-06):
      a. Un procedimiento, una consulta, una estancia o un laboratorio va con el
         código SOAT que nombra MUNDIAL, como en AXA (P-80): la cuenta por
@@ -50,9 +52,20 @@ LO QUE HACE CON CADA RENGLÓN OBJETADO:
         o su descripción, y lo que MUNDIAL dice que se cobró. Sólo entre los
         medicamentos e insumos de la factura: un insumo nunca cae en una
         estancia.
-     c. Si la factura tiene UN solo código de medicamentos e insumos en DGH, es
+     c. **Por el valor** (17-11-2026, lo pidió Yesid: «algunos servicios no
+        tienen código de servicio entonces tener en cuenta por el valor con el
+        archivo de servicios facturados»). MUNDIAL junta en «00000
+        MEDICAMENTO» y «00010 INSUMOS MEDICOS» lo que no tiene código propio, y
+        muchas veces la observación no dice cuál es («Se objeta tomografía y
+        cobros asociados»). Entonces manda el valor: el medicamento o insumo de
+        la factura que vale lo que MUNDIAL dice que se cobró. Si es uno solo y
+        trae la misma cantidad, queda en ALTA; si hubo que desempatar, o la
+        cantidad o el nombre no coinciden, va a REVISAR. Un renglón con código
+        propio de MUNDIAL («IC2510 Bureta 150ml») que no cruza por el nombre
+        también prueba el valor antes de completarse, y va a REVISAR.
+     d. Si la factura tiene UN solo código de medicamentos e insumos en DGH, es
         ése (la HUS0000551657 los tiene todos como «MED MEDICAMENTO ANULAR»).
-     d. Lo que no se resuelva se completa con un medicamento o insumo de la
+     e. Lo que no se resuelva se completa con un medicamento o insumo de la
         misma factura, en BAJA y a REVISAR.
 3. **El valor** es lo objetado por MUNDIAL, tal cual (DGH-08). Lo que MUNDIAL
    dice que se cobró es el tope: lo objetado nunca lo pasa.
@@ -85,13 +98,14 @@ from pathlib import Path
 # Motor del cruce y lector de pesos, comunes a todos los bots.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    Cruce,
     LineaDgh,
     avisos_de_valor,
     escribir_reporte_cruce,
     factura_larga,
     leer_servicios_dgh,
     norm_desc,
-    palabras_desc,
+    palabras_del_nombre,
     parecido_desc,
     resolver_servicio,
     traza,
@@ -99,9 +113,11 @@ from _cruce_dgh import (  # noqa: E402
 )
 from _dinero import a_entero, a_texto  # noqa: E402
 from organizar_objeciones_axa import (  # noqa: E402
+    _APOYO_DX,
     CLASE_SERVICIO,
     CROCLAOBJ_CONST,
     GENUSUARIO4_CONST,
+    PERTINENCIA_APOYO_DX,
     clase_del_servicio,
     construir_crdobserv,
     crotipobj_factura,
@@ -131,6 +147,8 @@ CODIGO_DE_CAUSAL: dict[str, str] = {
     "1272": "FA5802",  # procedimiento incluido en otro (AXA)
     # Tarifas
     "2012": "TA0101",  # estancia u observación: diferencia de tarifa; en una consulta, TA0201
+    "2022": "TA0201",  # consulta o interconsulta: diferencia con la tarifa (Art. 48 Dec. 2423)
+    "2062": "TA0601",  # materiales «incluidos en la estancia», con MVC (DUDOSA: o FA0105)
     "2063": "TA0601",  # materiales: mayor valor cobrado (AXA)
     "2072": "TA0701",  # medicamentos: mayor valor cobrado (AXA)
     "2084": "TA0801",  # apoyo diagnóstico: diferencia con la tarifa SOAT
@@ -142,10 +160,14 @@ CODIGO_DE_CAUSAL: dict[str, str] = {
     "6062": "CL0601",  # materiales no pertinentes (AXA); en un laboratorio, CL0801
     "6072": "CL0701",  # medicamentos no pertinentes (AXA)
     "6082": "CL0801",  # apoyo diagnóstico no pertinente (AXA)
+    "6232": "CL2301",  # procedimientos o actividades no pertinentes; en una imagen, CL0801
 }
 
-# La que no tiene un equivalente claro: se dice en el aviso del lote.
-CAUSALES_DUDOSAS = frozenset({"1231"})
+# Las que no tienen un equivalente claro: se dicen en el aviso del lote. La
+# 2062 dice «los materiales están incluidos en la estancia» (FA0105), pero el
+# número es de tarifas (TA06) y MUNDIAL paga una parte y escribe «se objeta
+# MVC… se reconoce según costo promedio del mercado» (TA0601).
+CAUSALES_DUDOSAS = frozenset({"1231", "2062"})
 
 
 def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
@@ -156,7 +178,11 @@ def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
       propio texto, van incluidos en la ESTANCIA → FA0105;
     - 2012 (tarifa de estancia) sobre una CONSULTA → TA0201;
     - 6062 (materiales no pertinentes) sobre un laboratorio o un procedimiento
-      (la glucometría) → CL0801.
+      (la glucometría) → CL0801;
+    - 6232 (procedimientos o actividades no pertinentes) sobre una tomografía,
+      una radiografía o un laboratorio → CL0801, el de apoyo diagnóstico no
+      pertinente que Yesid aprobó para AXA (OT-05). Lote del 11-11-2026: el
+      TAC de columna de la HUS570805.
     """
     codigo = CODIGO_DE_CAUSAL.get(o["causal"], "")
     texto = norm_desc(f"{o['descripcion']} {o['detalle']}")
@@ -166,6 +192,8 @@ def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
         return "TA0201"
     if o["causal"] == "6062" and es_servicio:
         return "CL0801"
+    if o["causal"] == "6232" and _APOYO_DX.search(norm_desc(o["descripcion"])):
+        return PERTINENCIA_APOYO_DX
     return codigo
 
 
@@ -492,9 +520,19 @@ def leer_liquidaciones(rutas: list[Path], avisos: list[str] | None = None) -> li
     return reclamos
 
 
+# «Se objeta medicamento Iobitridol 300mg/50 ml ( 2 )»: el ítem es lo que sigue.
+_RE_PALABRA_GENERICA = re.compile(r"(?i)^(?:medicamentos?|insumos?)\s+(?!(?:de|del|y|no)\b)")
+
+
 def nombre_del_item(renglon: dict) -> str:
     """El ítem que MUNDIAL nombra en su observación, entre (** **), o lo que
-    sigue a «Se objeta» cuando no lo encierra. Vacío si no nombra uno."""
+    sigue a «Se objeta» cuando no lo encierra. Vacío si no nombra uno.
+
+    En un renglón de código genérico de medicamentos o insumos (00010 «INSUMOS
+    MEDICOS»), una tomografía o un laboratorio no es el ítem: es el examen con
+    que se usó («Se objeta tomografía y cobros asociados»). El ítem lo dice el
+    valor (`_por_el_valor`).
+    """
     propio = renglon["texto"].split(">>")[-1]
     m = _RE_NOMBRE.search(propio)
     if m:
@@ -505,7 +543,10 @@ def nombre_del_item(renglon: dict) -> str:
         m = re.search(r"Se\s+objeta(?:\(n\)|n)?\s+(.+?)(?:,|\.|\bno\s+pert)", propio, re.I)
         nombre = _texto(m.group(1)) if m else ""
     nombre = re.sub(r"^(?:IC\w+|\d+)\s+", "", nombre)  # «52 DEXTROSA…», «IC2920 Cateter…»
+    nombre = _RE_PALABRA_GENERICA.sub("", nombre)
     if not nombre or nombre.isdigit() or norm_desc(nombre).startswith(_NOMBRES_QUE_NO_SON_ITEM):
+        return ""
+    if renglon.get("codigo") in GENERICOS_DE_SUMINISTRO and _APOYO_DX.search(norm_desc(nombre)):
         return ""
     return nombre
 
@@ -555,6 +596,16 @@ AVISO_SIN_NOMBRE = (
     "MUNDIAL no nombra el ítem ({codigo} «{desc}»): cruzó por lo que dice que se cobró; confirmar"
 )
 AVISO_MEDIA = "confianza MEDIA: confirmar el renglón"
+MOTIVO_VALOR_UNICO = "es el único {clase} de la factura que vale {valor}"
+MOTIVO_VALOR_CANTIDAD = "de los que valen {valor}, es el único con la cantidad {cantidad}"
+MOTIVO_VALOR_NOMBRE = "de los que valen {valor}, es el que nombra MUNDIAL"
+MOTIVO_SIN_CODIGO_DEL_ITEM = "MUNDIAL no le pone código al ítem ({codigo} «{desc}»): {porque}"
+AVISO_POR_EL_VALOR = (
+    "cruzó por el valor: MUNDIAL lo llama «{mundial}» y en el DGH es «{dgh}»; confirmar"
+)
+AVISO_OTRA_CANTIDAD = (
+    "cruzó por el valor, pero MUNDIAL dice {mundial} y el renglón del DGH trae {dgh}; confirmar"
+)
 AVISO_PROCEDIMIENTO_DGH = (
     "procedimiento con el código del DGH: en AXA, DGH sólo aceptó el SOAT en los "
     "procedimientos (P-80); si lo rechaza, MUNDIAL no dijo el SOAT"
@@ -620,10 +671,12 @@ def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[Linea
     que alcance para lo objetado y que menos se haya usado. Nunca sale de la
     factura: el código es del export del DGH.
     """
-    mias = palabras_desc(norm_desc(nombre or o["descripcion"]))
+    mias = palabras_del_nombre(nombre or o["descripcion"])
 
     def puntos(x: LineaDgh) -> int:
-        p = 2 if mias & palabras_desc(norm_desc(x.descripcion)) else 0
+        # «ML» o «18» los comparte cualquiera: la «Bureta 150ml» no es la
+        # JERINGA DESECHABLE 10 ML (lote del 11-11-2026, HUS570805).
+        p = 2 if mias & palabras_del_nombre(x.descripcion) else 0
         return p + (1 if abs(x.valor - o["reclamado"]) < 1 else 0)
 
     def clave(x: LineaDgh):
@@ -647,14 +700,88 @@ def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[Linea
     return elegido, por_que
 
 
+def _suministros(o: dict, lineas: list[LineaDgh]) -> list[LineaDgh]:
+    """Entre qué renglones de la factura se busca: los medicamentos e
+    insumos; con «00014 OTROS CONCEPTOS», que puede ser cualquier cosa, todos."""
+    if o["codigo_mundial"] in CODIGOS_GENERICOS - GENERICOS_DE_SUMINISTRO:
+        return list(lineas)
+    return [x for x in lineas if es_suministro(x)]
+
+
+def _por_el_valor(o: dict, candidatos: list[LineaDgh]) -> tuple[Cruce, str] | None:
+    """(el cruce, el aviso) por lo que MUNDIAL dice que se cobró, o `None`.
+
+    Lo pidió Yesid el 17-11-2026, con la liquidación LIQ-20261111012689:
+    «algunos servicios no tienen código de servicio entonces tener en cuenta
+    por el valor con el archivo de servicios facturados para saber que
+    servicio estan glosando». MUNDIAL trae «00010 INSUMOS MEDICOS» o «00000
+    MEDICAMENTO» sin decir cuál; el renglón de la factura que vale lo mismo
+    lo dice.
+
+    - Si un solo servicio de los candidatos vale eso, es ése.
+    - Si varios distintos valen eso, decide la cantidad, y después el nombre
+      que da MUNDIAL. Si siguen varios, `None`: no se adivina.
+
+    Queda en ALTA cuando el código es genérico, el valor señala uno solo, la
+    cantidad es la misma y, si MUNDIAL nombra el ítem, el nombre no lo
+    contradice. Lo demás queda en MEDIA y va a REVISAR.
+    """
+    iguales = [x for x in candidatos if abs(x.valor - o["reclamado"]) < 1]
+    if not iguales:
+        return None
+    valor = a_texto(o["reclamado"])
+    clase = (
+        "servicio"
+        if o["codigo_mundial"] in CODIGOS_GENERICOS - GENERICOS_DE_SUMINISTRO
+        else "medicamento o insumo"
+    )
+    porque = MOTIVO_VALOR_UNICO.format(clase=clase, valor=valor)
+    # ¿Lo dijo el valor solo? Si hubo que desempatar, no es tan seguro.
+    solo_el_valor = len({x.codigo for x in iguales}) == 1
+    if not solo_el_valor and o["cantidad"]:
+        misma = [x for x in iguales if x.cantidad == o["cantidad"]]
+        if misma:
+            iguales = misma
+            porque = MOTIVO_VALOR_CANTIDAD.format(valor=valor, cantidad=o["cantidad"])
+    mias = palabras_del_nombre(o["nombre"]) if o["nombre"] else set()
+    if len({x.codigo for x in iguales}) > 1 and mias:
+        nombrados = [x for x in iguales if mias & palabras_del_nombre(x.descripcion)]
+        if nombrados:
+            iguales = nombrados
+            porque = MOTIVO_VALOR_NOMBRE.format(valor=valor)
+    if len({x.codigo for x in iguales}) > 1:
+        return None
+    linea = min(iguales, key=lambda x: x.usos)
+    linea.usos += 1
+    generico = o["codigo_mundial"] in CODIGOS_GENERICOS
+    misma_cantidad = not o["cantidad"] or linea.cantidad == o["cantidad"]
+    lo_contradice = bool(mias) and not mias & palabras_del_nombre(linea.descripcion)
+    if generico:
+        porque = MOTIVO_SIN_CODIGO_DEL_ITEM.format(
+            codigo=o["codigo_mundial"], desc=o["descripcion"], porque=porque
+        )
+    if not misma_cantidad:
+        aviso = AVISO_OTRA_CANTIDAD.format(mundial=o["cantidad"], dgh=linea.cantidad)
+    elif lo_contradice or not generico:
+        # Como en el CRDOBSERV: del genérico, el ítem que nombra; de lo demás,
+        # su descripción («Bureta 150ml»).
+        mundial = (
+            (o["nombre"] or o["descripcion"]) if generico else (o["descripcion"] or o["nombre"])
+        )
+        aviso = AVISO_POR_EL_VALOR.format(mundial=mundial, dgh=linea.descripcion)
+    else:
+        aviso = ""
+    confianza = "ALTA" if generico and solo_el_valor and not aviso else "MEDIA"
+    if confianza == "MEDIA" and not aviso:
+        aviso = AVISO_MEDIA
+    return Cruce(linea, confianza, porque, 9.0 if confianza == "ALTA" else 6.0), aviso
+
+
 def _cruzar_suministro(o: dict, lineas: list[LineaDgh]):
     """El renglón del DGH de un medicamento o insumo, por el motor común, sólo
     entre los suministros de la factura. Con el nombre de la observación si el
     código de MUNDIAL es genérico (00010 «INSUMOS MEDICOS»)."""
-    if o["codigo_mundial"] in CODIGOS_GENERICOS - GENERICOS_DE_SUMINISTRO:
-        suministros = list(lineas)
-    else:
-        suministros = [x for x in lineas if es_suministro(x)]
+    suministros = _suministros(o, lineas)
     generico = o["codigo_mundial"] in CODIGOS_GENERICOS
     nombre = o["nombre"] if (generico or not o["descripcion"]) else o["descripcion"]
     cruce = resolver_servicio(
@@ -680,6 +807,7 @@ def construir_filas(
             x.usos = 0
 
     filas: list[dict] = []
+    por_el_valor = 0
     for o in objeciones:
         consec.setdefault(o["cxc"], len(consec) + 1)
         lineas = servicios_dgh.get(o["cxc"], [])
@@ -702,9 +830,22 @@ def construir_filas(
                     (x for x in lineas if not es_suministro(x) and x.codigos & cups), None
                 )
         else:
-            cruce, suministros, nombre = _cruzar_suministro(o, lineas)
+            generico = o["codigo_mundial"] in CODIGOS_GENERICOS
+            por_valor = _por_el_valor(o, _suministros(o, lineas)) if generico else None
+            if por_valor is not None:
+                (cruce, aviso), suministros = por_valor, _suministros(o, lineas)
+                nombre = o["nombre"] or o["descripcion"]
+                por_el_valor += 1
+            else:
+                cruce, suministros, nombre = _cruzar_suministro(o, lineas)
+                aviso = cruce.aviso
+                if cruce.linea is None:
+                    # El nombre no cruzó: lo que se cobró, antes de completar.
+                    por_valor = _por_el_valor(o, suministros)
+                    if por_valor is not None:
+                        cruce, aviso = por_valor
+                        por_el_valor += 1
             slnserpro, confianza, motivo = "", cruce.confianza, cruce.motivos
-            aviso = cruce.aviso
             if cruce.linea is not None:
                 slnserpro = cruce.linea.codigo
             elif len({x.codigo for x in suministros}) == 1:
@@ -813,6 +954,13 @@ def construir_filas(
             por_factura[f["CRNCXC"]].add(f["CRNCONOBJ"])
     for f in filas:
         f["CROTIPOBJ"] = crotipobj_factura(por_factura[f["CRNCXC"]])
+    if por_el_valor and avisos is not None:
+        avisos.append(
+            f"{por_el_valor} renglón(es) se ubicaron por el valor en el export del DGH: el "
+            "medicamento o insumo de la factura que vale lo que MUNDIAL dice que se cobró "
+            "(sobre todo los «00000 MEDICAMENTO» y «00010 INSUMOS MEDICOS», que no dicen "
+            "cuál es). Lo que no quedó seguro está en REVISAR."
+        )
     return filas
 
 
