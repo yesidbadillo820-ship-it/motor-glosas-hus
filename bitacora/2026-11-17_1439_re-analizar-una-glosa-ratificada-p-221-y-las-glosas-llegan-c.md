@@ -60,6 +60,19 @@ así quedó anotado en el registro (PN-41).
 - «Auditoría previa»: con el primer arreglo salía el texto de ratificada bajo el
   título «Diagnóstico neutral», y el gestor se quedaba sin diagnóstico. Se dejó como
   estaba antes de hoy. Lo propuso Claude, y así quedó anotado en PN-41.
+- Las otras puertas por donde el motor rehace un escrito (el contestado automático de
+  la importación, «Rehacer la IA» y «Retomar la IA» de un lote): ninguna toma una
+  ratificada. Leído en el código, sin cambios.
+- La batería completa frenó una vez: la prueba que cuenta los datos de la glosa que
+  abre la pantalla esperaba 36 y ahora son 37. Se puso al día, con la llave nueva.
+
+**Visto de paso, sin tocar** (anotado en P-93).
+- Una glosa que entra por primera vez por la hoja de ratificadas queda diciendo «se
+  mantiene la respuesta dada en trámite de la glosa inicial», y el motor no tiene esa
+  respuesta. El aviso «NO HAY RESPUESTA INICIAL REGISTRADA» no sale ahí, ni antes ni
+  después de este arreglo (comprobado por la ruta de «Re-analizar»).
+- Esa misma glosa queda sin código de respuesta guardado hasta que se re-analiza; ahí
+  queda RE9901.
 
 **Lo que se comprobó de paso sobre P-93** (sigue pendiente). Si la fecha de radicación
 de la factura se conservara en una ratificada, el texto fijo en lote le pondría
@@ -95,3 +108,5 @@ la fecha borrada, como queda hoy, no la toca. Quedó anotado en P-93.
 - Dos pruebas viejas de la pantalla se pusieron al día, porque la etapa que se ve
   ahora la dice el motor: `tests/test_frontend/test_analizar_como_claude.py` y el
   arnés de `tests/test_frontend/test_revision_c_pantalla.py`.
+- `tests/test_api/test_contratos_de_respuesta.py`: el contrato de la glosa tiene 37
+  datos, y `etapa_al_reanalizar` entra en los que lee la pantalla.

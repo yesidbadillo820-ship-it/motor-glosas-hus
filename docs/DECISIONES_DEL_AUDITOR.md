@@ -6950,6 +6950,18 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     estado ya no dice RATIFICADA (la glosa marcada respondida): si se decide
     conservar la fecha, hay que guardarla aparte o enseñarle a ese camino lo
     mismo. *Mientras tanto:* se borra, como antes.
+  - *17-11-2026, visto al revisar PN-41 (no se tocó):* una glosa que entra
+    por primera vez por la hoja de ratificadas queda con el texto «se mantiene
+    la respuesta dada en trámite de la glosa inicial», y el motor no tiene
+    esa respuesta inicial. El aviso «NO HAY RESPUESTA INICIAL REGISTRADA» (el
+    caso 4 del 09-09-2026) no sale ahí, ni antes ni después de PN-41
+    (comprobado por la ruta de «Re-analizar»). Por lo que se lee en el código,
+    el motor cuenta el propio texto de ratificada de esa glosa como la
+    respuesta anterior: reconoce una ratificación por la etapa guardada, y la
+    importación guarda «RESPUESTA A GLOSA» en todas. Corregirlo bien depende
+    de lo que se decida conservar de la primera respuesta. De paso: esa glosa
+    queda sin código de respuesta guardado hasta que se re-analiza (ahí queda
+    RE9901).
 - **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
   guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
   del formulario (antes solo guardaba la de recepción, y re-analizar le

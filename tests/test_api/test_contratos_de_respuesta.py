@@ -216,7 +216,11 @@ class TestElHistorialNoPierdeColumnas:
 
 
 class TestElExpedienteNoPierdeCampos:
-    """`GET /glosas/{id}` devuelve 36 campos y no declaraba ninguno."""
+    """`GET /glosas/{id}` devolvía 36 campos y no declaraba ninguno.
+
+    17-11-2026 (P-221): son 37. El nuevo es `etapa_al_reanalizar`, la etapa con
+    que «Re-analizar» rehace el escrito; la pantalla lo lee para la pastilla
+    «Etapa» y para saber si la glosa abierta es una ratificación."""
 
     LLAVES_QUE_LEE_LA_PANTALLA = {
         "id",
@@ -245,6 +249,7 @@ class TestElExpedienteNoPierdeCampos:
         "observacion_eps",
         "valor_recuperado",
         "numero_nota_credito",
+        "etapa_al_reanalizar",
     }
 
     def test_el_contrato_tiene_todo_lo_que_la_pantalla_lee(self):
@@ -253,10 +258,15 @@ class TestElExpedienteNoPierdeCampos:
         faltan = self.LLAVES_QUE_LEE_LA_PANTALLA - set(GlosaExpedienteOut.model_fields)
         assert not faltan, f"el contrato le borraría al expediente: {sorted(faltan)}"
 
-    def test_declara_los_36_campos_que_devuelve_la_ruta(self):
+    def test_declara_los_37_campos_que_devuelve_la_ruta(self):
         from app.models.schemas import GlosaExpedienteOut
 
-        assert len(GlosaExpedienteOut.model_fields) == 36
+        assert len(GlosaExpedienteOut.model_fields) == 37
+
+    def test_la_pantalla_si_lee_la_etapa_con_que_se_rehace(self):
+        """Guardia de la guardia: si el JavaScript deja de leerla, esta prueba
+        avisa antes de que la llave quede declarada por costumbre."""
+        assert "g.etapa_al_reanalizar" in _html()
 
     def test_la_ruta_declara_su_contrato(self):
         from app.main import app
