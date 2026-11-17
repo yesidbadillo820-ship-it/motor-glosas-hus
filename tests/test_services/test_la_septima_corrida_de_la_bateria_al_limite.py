@@ -388,14 +388,16 @@ class TestLoQueDejaLaSeptimaCorrida:
         assert not r.bloqueado_para_radicar
         assert r.accion_ia == "REVISAR"
 
-    def test_lo_que_sigue_sin_freno_l005_la_carga_en_boca_del_57(self):
+    def test_l005_la_carga_en_boca_del_57_ya_se_frena(self):
         """«…EL ARTÍCULO 57 DE LA LEY 1438/2011 REGULA EL TRÁMITE DE GLOSAS, REAFIRMANDO QUE
         LA ENTIDAD DEBE FUNDAR SU RECLAMO EN PRUEBAS CONCRETAS». La oración no nombra la
-        diferencia, y el freno de la carga pide que la nombre (13-10-2026). Es lo mismo
-        que el L006 de la sexta corrida: lo resuelve P-212."""
+        diferencia, y el freno de la carga pedía que la nombrara (13-10-2026). Desde el
+        17-11-2026 (novena corrida, L001, con las mismas palabras) cuenta igual: el
+        reclamo de la entidad es la diferencia (`_LO_OBJETADO_NO_VALE`)."""
         frase = "REAFIRMANDO QUE LA ENTIDAD DEBE FUNDAR SU RECLAMO EN PRUEBAS CONCRETAS"
         assert frase in ESCRITOS["L005"]
-        assert gs.donde_niega_la_diferencia(ESCRITOS["L005"]) is None
+        m = gs.donde_niega_la_diferencia(ESCRITOS["L005"])
+        assert m and m.group(0) == "ENTIDAD DEBE FUNDAR SU RECLAMO EN PRUEBAS"
 
     def test_lo_que_sigue_sin_freno_l087_la_lectura_que_excede_los_requisitos(self):
         """En la sección de soportes del L087: «EL ESTUDIO RADIOLÓGICO FACTURADO INCLUYE SU
