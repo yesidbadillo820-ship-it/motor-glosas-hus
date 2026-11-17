@@ -66,6 +66,13 @@ os.environ["RESPUESTAS_GLOSA_RAIZ"] = str(Path(_CARPETA_DE_PRUEBA, "no_existe_re
 # motor guarda en data/entrada_unica (app/services/envios_factura.py). Las pruebas
 # no escriben en la carpeta del PC.
 os.environ["ENTRADA_UNICA_DIR"] = str(Path(_CARPETA_DE_PRUEBA, "entrada_unica"))
+# 17-11-2026 (MG-21): en el PC el escrito del cobro doble y de las cantidades lo
+# arma el motor, sin la IA (app/services/cobro_doble_y_cantidades.py). En las
+# pruebas va apagado: las de antes le dan a una IA de mentira el escrito de esos
+# casos para probar los frenos de MG-01 y MG-02, que siguen valiendo cuando el
+# motor no lo arma (con PDF, con aceptación parcial, en la tarifa con la cantidad
+# adentro). Las pruebas de MG-21 lo encienden.
+os.environ["COBRO_DOBLE_Y_CANTIDADES_SIN_IA"] = "0"
 
 
 @pytest.fixture

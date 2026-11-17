@@ -1340,6 +1340,46 @@ def _seccion_de_factura_de_compra(
     return _wrap_seccion_html(codigo, escape(r["argumento"]) + ("\n\n" + avisos if avisos else ""))
 
 
+def _seccion_del_cobro_doble_o_las_cantidades(
+    codigo: str,
+    texto_glosa: str,
+    todos_los_codigos: list[str],
+    *,
+    eps: str,
+    valor_objetado: str,
+    numero_factura: str | None,
+) -> str | None:
+    """La sección del cobro doble o de la diferencia de cantidades, armada por el motor
+    (MG-21, 17-11-2026), o None si le toca a la IA. Las mismas condiciones que el código
+    principal; las de la defensa, sin «Valor aceptado» y sin soportes leídos, las mira
+    quien la llama."""
+    from html import escape
+
+    try:
+        from app.services import cobro_doble_y_cantidades as cdc
+
+        if not cdc.habilitado():
+            return None
+        tramo = tramo_del_codigo(texto_glosa, codigo, todos_los_codigos)
+        texto = cdc.escrito(
+            tramo or texto_glosa,
+            codigo,
+            eps=eps,
+            valor_objetado=valores_por_codigo(texto_glosa, todos_los_codigos).get(codigo)
+            or valor_objetado,
+            numero_factura=numero_factura or "",
+            texto_contextual=texto_glosa,
+            la_glosa_entera_de_varias_causales=not tramo,
+        )
+    except Exception as e:  # noqa: BLE001 — sin el texto del motor, escribe la IA como antes
+        logger.warning(f"[MULTI-CODIGO] {codigo}: el motor no armó la sección (MG-21): {e}")
+        return None
+    if not texto:
+        return None
+    logger.info(f"[MULTI-CODIGO] {codigo}: sección armada por el motor, sin la IA (MG-21)")
+    return _wrap_seccion_html(codigo, escape(texto))
+
+
 async def generar_secciones_adicionales(
     *,
     servicio,
@@ -1388,6 +1428,26 @@ async def generar_secciones_adicionales(
         if fija:
             secciones.append(fija)
             continue
+        # 17-11-2026 (MG-21): la causal del cobro doble o de la diferencia de
+        # cantidades la arma el motor, en una defensa sin «Valor aceptado»
+        # (`con_regla_del_auditor`), sin texto fijo del auditor y sin soportes leídos.
+        if (
+            con_regla_del_auditor
+            and not es_extemporanea
+            and not es_ratificacion
+            and not (contexto_pdf or "").strip()
+        ):
+            fija = _seccion_del_cobro_doble_o_las_cantidades(
+                codigo,
+                texto_glosa,
+                todos_los_codigos,
+                eps=eps,
+                valor_objetado=valor_objetado,
+                numero_factura=numero_factura,
+            )
+            if fija:
+                secciones.append(fija)
+                continue
         try:
             seccion = await _generar_seccion_codigo(
                 servicio=servicio,

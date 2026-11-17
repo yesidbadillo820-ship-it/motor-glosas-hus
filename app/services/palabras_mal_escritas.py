@@ -110,6 +110,14 @@ _ERRATAS_VISTAS: dict[str, tuple[str, str]] = {
         "Batería «al límite», quinta corrida (367919ab, 13-11-2026), L009 («…A ESE CUPS "
         "CORRESPONEN TARIFAS INSTITUCIONALES»).",
     ),
+    # 17-11-2026 (décima corrida). No es una errata sino la palabra en inglés, y en un
+    # escrito en español no hay dónde vaya.
+    "REFERENCE": (
+        "REFERENCIA",
+        "Batería «al límite», décima corrida (1724c45e, 17-11-2026), L086, sección "
+        "TA0801 («…EL MANUAL SOAT PLENO VIGENTE EN 2026, EL CUAL ESTABLECE EL VALOR DE "
+        "REFERENCE»).",
+    ),
     # Estas tres no salieron en un escrito de la IA: las armó la verificación del
     # 28-10 (r3_variantes_motor) a partir del caso 1, para ver si el corrector las
     # veía. Van porque son erratas de las mismas palabras del caso 1 y ninguna es

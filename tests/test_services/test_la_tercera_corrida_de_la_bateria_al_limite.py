@@ -205,7 +205,11 @@ class TestLaCantidadCobradaQueCorrespondeALoPrestado:
         assert _MOTIVO_CANTIDADES in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
 
-    @pytest.mark.parametrize("caso", ["L004", "L005", "L006", "L007"])
+    # El L004 ya no: le atribuye a la Resolución 2284 «…Y RECHAZA LA MODIFICACIÓN
+    # UNILATERAL DE VALORES SIN FUNDAMENTO», que su texto no dice, y desde la décima
+    # corrida (17-11-2026) queda NO LISTO por la cita
+    # (test_la_decima_corrida_de_la_bateria_al_limite.py).
+    @pytest.mark.parametrize("caso", ["L005", "L006", "L007"])
     def test_los_que_traen_la_formula_y_no_niegan_siguen_sin_freno(self, monkeypatch, caso):
         r, recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
         assert len(recibido) == 1

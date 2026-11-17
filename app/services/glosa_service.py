@@ -16639,6 +16639,60 @@ class GlosaService:
                 # Si esto falla, la glosa vuelve a la IA como antes del 29-09:
                 # que quede en el registro, no en silencio.
                 logger.warning(f"[FACTURA-DE-COMPRA] no evaluada, escribe la IA: {_e_fdc}")
+        # 17-11-2026 — MG-21 (era P-212; Yesid: «Sí, que lo arme el motor» y «Sí, una
+        # fija»). El cobro doble o la diferencia de cantidades que la entidad precisa
+        # con sus cifras: el escrito de esa causal lo arma el motor, sin la IA
+        # (`cobro_doble_y_cantidades`). En nueve corridas de la batería «al límite» la
+        # IA siguió escribiendo, con la fórmula al lado, que la entidad no probó o que
+        # la glosa no vale, y cada freno la llevó a otra frase. Solo en una defensa,
+        # sin «Valor aceptado», sin texto fijo del auditor y sin soportes leídos (con
+        # el registro a la vista, la IA puede nombrarlo con su folio: MG-01); con
+        # varias causales, solo si cada una va en su sección. Si algo falla, escribe
+        # la IA, como antes.
+        _escrito_mg21 = ""
+        if (
+            _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and not tiene_pdf
+        ):
+            try:
+                from app.services import cobro_doble_y_cantidades as _cdc
+
+                _con_su_seccion = True
+                if len(codigos_detectados or []) > 1:
+                    from app.services.multi_codigo import cada_codigo_con_su_seccion
+
+                    _con_su_seccion = cada_codigo_con_su_seccion(
+                        codigos_detectados,
+                        modo_resp=_modo_pre,
+                        es_ratificacion=es_ratificacion,
+                        es_extemporanea=es_extemporanea,
+                    )
+                if (
+                    _cdc.habilitado()
+                    and _con_su_seccion
+                    and not aceptacion_parcial_pedida(
+                        _modo_pre,
+                        getattr(data, "valor_aceptado", None),
+                        getattr(data, "valor_aceptado_parcial", None),
+                        valor_raw,
+                    )
+                ):
+                    _escrito_mg21 = _cdc.escrito(
+                        tramo_del_principal or texto_base,
+                        str(codigo_det or ""),
+                        eps=str(data.eps or ""),
+                        valor_objetado=str(valor_raw or ""),
+                        numero_factura=str(getattr(data, "numero_factura", "") or ""),
+                        texto_contextual=texto_base,
+                        la_glosa_entera_de_varias_causales=(
+                            not tramo_del_principal and len(codigos_detectados or []) > 1
+                        ),
+                    )
+            except Exception as _e_mg21:
+                logger.warning(f"[MG-21] el motor no armó el escrito, escribe la IA: {_e_mg21}")
+                _escrito_mg21 = ""
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
@@ -16679,6 +16733,17 @@ class GlosaService:
             logger.info(
                 f"[FACTURA-DE-COMPRA] {codigo_det}: texto del 17-09 ({_fijo_compra['tipo']})"
             )
+        elif _escrito_mg21 and not _forzado:
+            # MG-21 (17-11-2026): el cobro doble o la diferencia de cantidades.
+            argumento_fijo = _escrito_mg21
+            tipo_glosa = "COBRO_DOBLE_O_CANTIDADES"
+            _correcciones_previas.append(
+                "El escrito de esta causal lo armó el motor, sin la IA (MG-21): la entidad "
+                "precisa lo que objeta con sus cifras, y sin el registro del servicio el "
+                "hospital solo puede decir que lo verificará y que, si se confirma, "
+                "reconoce ese valor."
+            )
+            logger.info(f"[MG-21] {codigo_det}: escrito armado por el motor, sin la IA")
         elif (
             es_tarifa
             and _es_dispensario_medico(eps_key)
@@ -17050,6 +17115,8 @@ class GlosaService:
                 "INFORMATIVA_CERO": "",
                 # 29-09-2026: el texto del 17-09 pide el levantamiento total.
                 "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
+                # 17-11-2026 (MG-21): lo decide el auditor, como con la IA (MG-01).
+                "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
             }
             accion_ia = _mapa_accion.get(tipo_glosa, "")
             try:
@@ -17083,6 +17150,8 @@ class GlosaService:
                 # El texto del 17-09 (factura de compra) cita entre comillas el
                 # art. 21 del Decreto 4747: no se retoca ni una palabra.
                 "SO_FACTURA_DE_COMPRA",
+                # MG-21: copia tal cual lo que precisa la entidad; tampoco.
+                "COBRO_DOBLE_O_CANTIDADES",
             )
             arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
             # Sanitizer: aplicar al camino de texto_fijo para garantizar que
@@ -23621,7 +23690,8 @@ class GlosaService:
                 _cobro_doble_concreto(texto_base or "")
                 and not _parcial
                 and modo_resp == "defender"
-                and not argumento_fijo
+                # 17-11-2026 (MG-21): el escrito que armó el motor sí lleva el aviso.
+                and (not argumento_fijo or tipo_glosa == "COBRO_DOBLE_O_CANTIDADES")
             ):
                 accion_ia = "REVISAR"
                 valor_defender_ia = 0.0
@@ -23667,7 +23737,13 @@ class GlosaService:
         # diferencia sin un registro leído, queda NO LISTO.
         try:
             _dif = diferencia_de_cantidades(texto_base or "", str(codigo_det or ""))
-            if _dif and not _parcial and modo_resp == "defender" and not argumento_fijo:
+            if (
+                _dif
+                and not _parcial
+                and modo_resp == "defender"
+                # 17-11-2026 (MG-21): el escrito que armó el motor sí lleva el aviso.
+                and (not argumento_fijo or tipo_glosa == "COBRO_DOBLE_O_CANTIDADES")
+            ):
                 from html import escape as html_escape
 
                 _facturado_lit, _contra_lit = _dif

@@ -2673,6 +2673,20 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       se marca: es lo que el escrito debe poder repetir para rebatirlo. Sobre los
       761 escritos de las baterías que hay guardados marca cuatro: el L001 de la
       primera corrida y el L003 de las tres.
+    - 17-11-2026, décima corrida de la batería «al límite» (*lo aplicó Claude*; no
+      es decisión nueva). El L099 salió LISTO con «LA RESOLUCIÓN 2284/2023…
+      ESTABLECE LAS CAUSALES DE GLOSA Y REQUIERE QUE LA ENTIDAD DEMUESTRE LA FALTA
+      DE SOPORTE». El revisor no acusaba lo atribuido a la 2284 si una palabra suya
+      estaba en el texto oficial («SOPORTE», «MODIFICACIÓN»). Ese texto no trae ni
+      una vez «demostrar», «prueba» ni «unilateral», y ahora es un dato
+      (`lo_que_no_dice` en `app/data/materias_de_las_normas.json`, como el de la
+      Circular 030). Con él se marcan también «…EXIGE PRUEBA DOCUMENTAL DE
+      DUPLICIDAD» y «…RECHAZA LA MODIFICACIÓN UNILATERAL DE VALORES», que venía
+      pendiente desde la novena corrida. Sobre los 576 escritos distintos de las
+      baterías guardadas marca 37 de más, todos atribuciones falsas a la 2284; en
+      el juego dorado y en el banco, ninguno. Los anexos técnicos de la 2284 no
+      están cargados: si uno de ellos dijera alguna de esas palabras, la raíz se
+      quita.
   - **P-133:** el aviso del valor objetado bajo se queda en el 1 %, y no sale en
     las glosas de tarifa (TA), donde lo objetado suele ser la diferencia.
   - **P-134:** el texto fijo de Salud Total (FACTURACIÓN) y la respuesta sugerida
@@ -2783,6 +2797,57 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     como antes. Ahí manda el freno de «afirmar sin haber leído».
   *(04-11-2026 · chat · `app/services/few_shot_gold.py`,
   `por_que_la_plantilla_no_aplica`)*
+- **MG-21 · El escrito del cobro doble y de las cantidades lo arma el motor, sin
+  la IA.**
+  - Era P-212 (sección 7). A sus dos preguntas, Yesid escogió el 17-11-2026, en el
+    cuadro de preguntas del chat: «Sí, que lo arme el motor» y, para la oración de
+    normas, «Sí, una fija»: «LO ANTERIOR, CONFORME AL TRÁMITE DE GLOSAS DE LA
+    RESOLUCIÓN 2284 DE 2023.»
+  - Por qué: en nueve corridas de la batería «al límite», con la fórmula de MG-01
+    dictada, la IA siguió escribiendo al lado que la entidad no probó, que la glosa
+    no tiene fundamento o que el soporte está, cada vez con otras palabras. Salieron
+    LISTO y mal 4 escritos en la quinta corrida, 7 en la sexta, 5 en la séptima, 6
+    en la octava y 9 en la novena.
+  - → *Sin preguntar:* cuando la entidad precisa el cobro doble o la diferencia de
+    cantidades con sus cifras, el escrito de esa causal sale así, con la
+    recomendación REVISAR:
+
+    «ESE HUS NO ACEPTA LA GLOSA FA0801 POR CONCEPTO DE DIFERENCIA EN CANTIDADES,
+    INTERPUESTA POR SAVIA, RESPECTO DEL SERVICIO TOXOPLASMA GONDII ANTICUERPOS IG
+    M AUTOMATIZADO, CUPS 906129, POR VALOR OBJETADO DE $ 216.800, EN LA FACTURA
+    HUS9600601000. LA ENTIDAD SEÑALA: LA ORDEN MEDICA ES POR 4 PRUEBAS Y EN LA
+    CUENTA VIENEN 6: LAS 2 RESTANTES NO TIENEN ORDEN NI REGISTRO. EL HOSPITAL
+    VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA DIFERENCIA, RECONOCE
+    ESE VALOR. LO ANTERIOR, CONFORME AL TRÁMITE DE GLOSAS DE LA RESOLUCIÓN 2284 DE
+    2023. POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.»
+  - Cómo quedó aplicado (lo propuso Claude, dentro de lo que decidió Yesid):
+    - Lo que precisa la entidad va copiado de la glosa tal cual, detrás de «LA
+      ENTIDAD SEÑALA:» y sin comillas. El ejemplo de la pregunta decía «LA ENTIDAD
+      SEÑALA QUE…», con las palabras arregladas. Copiarlas tal cual es lo único que
+      no le pone a la entidad nada que no dijo, y los dos puntos sirven también
+      cuando la glosa empieza por un rótulo («CANTIDAD AUDITADA: 11. CANTIDAD
+      COBRADA: 12…»). Va sin comillas porque, entre comillas, la revisión de citas
+      lo toma por la cita de una norma y deja el escrito NO LISTO. Lo que la entidad
+      alega de la ley («SEGÚN EL ARTÍCULO 57… CORRESPONDE A LA IPS DEMOSTRAR…») no
+      se copia.
+    - El cobro doble, solo en una causal de facturación (FA); la diferencia de
+      cantidades, en una causal que el Manual define de cantidades (FA0801, FA2301,
+      FA5701…). En una glosa de tarifa con la diferencia adentro (L009 a L011 de la
+      batería) el escrito tiene que contestar también la tarifa: lo sigue
+      escribiendo la IA, con la oración dictada y los frenos.
+    - En una glosa de varias causales, solo la sección de esa causal. Las demás
+      las sigue escribiendo la IA.
+    - Solo en una defensa. No con «Valor aceptado» (la aceptación parcial), ni en
+      la glosa extemporánea o ratificada, que tienen su texto fijo. Tampoco con
+      soportes leídos: con el registro a la vista, la IA puede nombrarlo con su
+      folio (punto 2 de la regla del caso de MG-01).
+    - El aviso «LO DECIDE EL AUDITOR» y la recomendación REVISAR quedan como
+      estaban.
+    - Hay un interruptor, `COBRO_DOBLE_Y_CANTIDADES_SIN_IA`: en «0», la IA vuelve a
+      escribir esa causal con sus frenos, sin desplegar nada.
+  *(17-11-2026 · cuadro de preguntas del chat ·
+  `app/services/cobro_doble_y_cantidades.py`; `GlosaService.analizar`;
+  `multi_codigo.generar_secciones_adicionales`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -6961,6 +7026,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     alta desde que la fórmula se dicta (quinta, 4; sexta, 7; séptima, 5; octava,
     6). Dos de los nueve (L001 y L005) son segundas versiones: la IA corrigió la
     frase frenada y escribió otra que tampoco podía decir.
+
+  → *Resuelta el 17-11-2026: MG-21 (Yesid escogió «Sí, que lo arme el motor» y
+  «Sí, una fija»).*
 
 ### Consulta Normativa y Liquidador de tarifas
 
