@@ -1927,6 +1927,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
     hoja es la anulada de la HUS461861), Yesid escogió el 17-11-2026: «Quitarle
     la nota ajena». El folio se arma de nuevo sin ella, y el que tenía queda en
     `4. SOPORTES - ANTERIOR <fecha>`.
+  - **Los dos arreglos del bot, de una vez.** Se le propuso que una nota
+    crédito propia no frene por mencionar otra factura en su texto, y que lo
+    ya publicado no salga «lista para armar». Yesid, 17-11-2026: «haga los
+    dos arreglos del bot de una vez». Van en la versión `17-11-2026-G`.
   - *Dicho por Yesid, sin resolver* (17-11): «aca coloco el facoste en el
     mismo de la factura», con la foto de un `…_FACTURA.pdf` de la versión B
     que traía adentro la factura de Precimec. Se entendió como un reclamo y
