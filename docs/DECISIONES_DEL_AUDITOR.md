@@ -6907,13 +6907,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   dato: si una ya contestada llega en la hoja R, se deja como está y se
   avisa. *(20-10-2026 · sexta revisión en contra · decide Yesid; es plata)*
   - *17-11-2026, del recorrido paso a paso* (`bitacora/2026-11-17_1344_recorrido-paso-a-paso-la-cadena-completa-con-una-factura-de-.md`):
-    al pasar a RATIFICADA, la fila escribía encima todos los datos de la
-    glosa, también los vacíos. La hoja de ratificadas no trae cuándo se radicó
-    la factura, y esa fecha se perdía: ya no se pierde (es un dato de la
-    factura, no de la etapa). Lo que sigue igual y entra en esta pregunta: se
-    borra el **número de radicado** de la primera respuesta (queda su fecha) y
-    el escrito de esa respuesta se cambia por el texto fijo de la ratificada.
-    ¿Se conservan?
+    al pasar a RATIFICADA, la fila escribe encima todos los datos de la
+    glosa, también los vacíos. Con eso se borran la **fecha en que se radicó
+    la factura** (la hoja de ratificadas no la trae) y el **número de
+    radicado** de la primera respuesta (queda su fecha), y el escrito de esa
+    respuesta se cambia por el texto fijo de la ratificada. ¿Se conservan?
+    *Ojo con la fecha:* se probó conservarla y se quitó. La fecha de recepción
+    pasa a ser la de la ratificación, y «Re-analizar» contaba los días hábiles
+    entre las dos: 36, y el escrito salía con RE9502 («glosa no procede,
+    aceptación tácita») en una glosa que había llegado a tiempo. Si se decide
+    conservarla, hay que guardarla aparte o enseñarle a «Re-analizar» que la
+    glosa es una ratificada (P-221). *Mientras tanto:* se borra, como antes.
 - **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
   guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
   del formulario (antes solo guardaba la de recepción, y re-analizar le
@@ -8585,6 +8589,24 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* la regla no cambió; con «Abiertas» vacía la pantalla dice
   cuántas ratificadas hay y manda a su pestaña.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-221 · «Re-analizar» una glosa ratificada la escribe como respuesta
+  inicial.** Salió del mismo recorrido (paso 8: «si llega de nuevo se arma la
+  respuesta de ratificacion»). La glosa que llega ratificada queda con el
+  texto fijo de la ratificada («se mantiene la respuesta… se solicita
+  conciliación») y RE9901. Si el gestor la abre en «Analizar» y oprime la
+  flecha, el motor la rehace con la etapa que tiene guardada, «RESPUESTA A
+  GLOSA», y no con RATIFICADA: el texto de ratificada se cambia por una
+  defensa de respuesta inicial. Se comprobó por la ruta de verdad, con la IA
+  de mentira. La regla del área dice otra cosa: la ratificada lleva su texto
+  fijo, salvo con las aseguradoras, donde se analiza el motivo (25-08-2026).
+  Y la ficha de la bandeja invita a hacerlo: en una ratificada dice «Ábrala
+  en Analizar» o «Vuelva a analizarlo para saber si está listo».
+  *Lo propone Claude:* que «Re-analizar» trate como ratificada a la glosa
+  cuyo estado es RATIFICADA. Es lo que le llega a la entidad: no se hizo sin
+  la palabra de Yesid.
+  *Mientras tanto:* una ratificada no se re-analiza; su texto ya lo trae la
+  importación y se baja con «PDF radicable».
+  *(17-11-2026 · lo propuso Claude · decide Yesid; es plata)*
 - **P-184 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
   Salió en la prueba en vivo del 10-11
   (`bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`).

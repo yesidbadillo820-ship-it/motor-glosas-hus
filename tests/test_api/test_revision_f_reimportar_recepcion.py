@@ -719,48 +719,61 @@ def test_la_pantalla_avisa_la_glosa_sin_hoja_anotada(client, db_session, llamada
     assert "1 glosa ya estaba contestada." in html
 
 
-# ── 17-11-2026: la ratificación no borra cuándo se radicó la factura ─────────
+# ── 17-11-2026: una glosa ratificada no sale extemporánea al re-analizarla ───
 #
 # Recorrido paso a paso, paso 8. Se pasó una factura de prueba por toda la
-# cadena: radicada el 04-11, glosada, contestada y luego ratificada. La hoja de
+# cadena: radicada, glosada a tiempo, contestada y luego ratificada. La hoja de
 # ratificadas del libro de Cartera no trae la fecha en que se radicó la factura,
-# y la fila pisaba todo lo de la glosa: la ficha quedaba con «Radicación de la
-# factura: Sin dato». Que pase a RATIFICADA sigue como estaba (lo decide Yesid,
-# P-93); lo que no se pierde es ese dato de la factura.
+# y al pasar a RATIFICADA (P-93) esa fecha se borra de la glosa.
+#
+# Se probó conservarla, y NO se hizo: la fecha de recepción pasa a ser la de la
+# ratificación, y «Re-analizar» cuenta los días hábiles entre las dos. Con la
+# de radicación guardada escribía RE9502 («glosa no procede, aceptación
+# tácita») en una glosa que había llegado a tiempo. Qué fechas debe guardar una
+# ratificación lo decide Yesid, con P-93. Estas pruebas cuidan que nadie lo
+# «arregle» sin mirar la extemporaneidad.
 
 
-def test_la_ratificacion_no_borra_cuando_se_radico_la_factura(
+def _contestada_y_luego_ratificada(client, db_session):  # noqa: F811
+    """La glosa llega a los 7 días hábiles de radicada la factura (28-08 →
+    08-09), se defiende, y la ratificación llega el 20-10: a más de 20 días
+    hábiles de la radicación. La fila de la ratificación no trae esa fecha."""
+    _importar(db_session)
+    _reanalizar(client, _la_glosa(db_session))
+    antes = _la_glosa(db_session)
+    assert antes.fecha_radicacion_factura is not None
+    assert "EXTEMPOR" not in _plano(antes.dictamen)
+    _importar(db_session, hoja="R", fecha_rec="20/10/2026", fecha_dgh="20/10/2026", fecha_rad=None)
+    return _la_glosa(db_session)
+
+
+def test_la_ratificada_no_guarda_fechas_que_den_una_extemporaneidad_falsa(
     client,  # noqa: F811
     db_session,  # noqa: F811
     llamadas_ia,  # noqa: F811
 ):
-    _trabajar(client, db_session, **TRABAJOS["aceptada_100_sin_nota"])
-    radicada = _la_glosa(db_session).fecha_radicacion_factura
-    assert radicada is not None
+    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+    from app.services.recepcion_service import _dias_habiles
 
-    _importar(db_session, hoja="R", fecha_rec="09/09/2026", fecha_rad=None)
-
-    g = _la_glosa(db_session)
+    g = _contestada_y_luego_ratificada(client, db_session)
     assert g.estado == "RATIFICADA"  # P-93: se hace como antes
-    assert g.fecha_radicacion_factura == radicada
+    # La pareja de fechas guardada no puede medir el plazo de la glosa inicial:
+    # o falta la de radicación, o entre las dos no pasan los 20 días hábiles.
+    if g.fecha_radicacion_factura is not None:
+        dias = _dias_habiles(g.fecha_radicacion_factura, g.fecha_recepcion)
+        assert dias <= DIAS_HABILES_LIMITE_EXTEMPORANEA, dias
 
 
-def test_si_la_fila_trae_otra_fecha_de_radicacion_manda_la_fila(
+def test_re_analizar_la_ratificada_no_escribe_extemporaneidad(
     client,  # noqa: F811
     db_session,  # noqa: F811
     llamadas_ia,  # noqa: F811
 ):
-    """El arreglo solo cuida el vacío: un dato del archivo se sigue escribiendo."""
-    _trabajar(client, db_session, **TRABAJOS["aceptada_100_sin_nota"])
+    g = _contestada_y_luego_ratificada(client, db_session)
 
-    _importar(db_session, hoja="R", fecha_rec="09/09/2026", fecha_rad="27/08/2026")
+    _reanalizar(client, g)
 
-    g = _la_glosa(db_session)
-    assert g.estado == "RATIFICADA"
-    assert (g.fecha_radicacion_factura.month, g.fecha_radicacion_factura.day) == (8, 27)
-
-
-def test_lo_que_un_vacio_no_borra_esta_escrito():
-    from app.services import recepcion_service
-
-    assert recepcion_service.NO_SE_BORRA_CON_UN_VACIO == ("fecha_radicacion_factura",)
+    despues = _la_glosa(db_session)
+    assert despues.codigo_respuesta != "RE9502", despues.codigo_respuesta
+    papel = _plano(despues.dictamen)
+    assert "EXTEMPOR" not in papel and "ACEPTACIÓN TÁCITA" not in papel
