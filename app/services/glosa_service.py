@@ -12882,6 +12882,13 @@ _LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA = (
     rf"|NO\s+HA\s+(?:{_VERBOS_DE_PROBAR})ADO"
     rf"|NO\s+(?:{_VERBOS_DE_PROBAR})[OÓ]\b)"
     rf"|\bSIN\s+QUE\s+LA\s+{_QUIEN_GLOSA}\s+(?:PRESENTE|APORTE|DEMUESTRE|PRUEBE|SUSTENTE)\b"
+    # 13-11-2026 (batería «al límite», octava corrida, L003): «EN VIRTUD DEL ARTÍCULO
+    # 57 DE LA LEY 1438 DE 2011, CORRESPONDE A LA ENTIDAD PAGADORA PRUEBA DE DOS
+    # ATENCIONES INDEPENDIENTES» salió LISTO, con la fórmula al lado. Es «la entidad
+    # debe probar» dicho al revés; la primera corrida (L003) ya lo había escrito:
+    # «CORRESPONDE A LA EPS DEMOSTRAR QUE SE TRATÓ DE DOS PRESTACIONES…».
+    rf"|\b(?:CORRESPONDE|INCUMBE|COMPETE)\s+A\s+(?:LA\s+|EL\s+)?{_QUIEN_GLOSA}\s+"
+    r"(?:LA\s+)?(?:PRUEBA|PROBAR|DEMOSTRAR|ACREDITAR|SUSTENTAR)\b"
 )
 # «LA CARGA DE LA PRUEBA (DE LA DISCREPANCIA / DE LA DUPLICIDAD) RECAE EN LA EPS».
 # La usan los dos frenos: en cantidades la regla del 09-10 ya prohibía decir
@@ -12920,7 +12927,13 @@ _RE_EL_COBRO_DOBLE_O_LA_CANTIDAD = re.compile(
     r"|\bREGISTRO\s+PREVIO\b|\b(?:FACTURAD|COBRAD)[OA]S?\s+(?:ANTERIORMENTE|PREVIAMENTE)\b"
     r"|\bOTRA\s+FACTURA\b|\bFACTURA\s+ANTERIOR\b"
     # 10-11-2026 (tanda 2, M125): otras palabras para la diferencia de cantidades.
-    r"|\bDESVIACI[OÓ]N\b|\bDESFASE\b|\bSOBRE(?:COBRO|FACTURACI[OÓ]N)\b",
+    r"|\bDESVIACI[OÓ]N\b|\bDESFASE\b|\bSOBRE(?:COBRO|FACTURACI[OÓ]N)\b"
+    # 13-11-2026 (octava corrida, L003): el cobro doble es también si fueron una o dos
+    # atenciones: «…PRUEBA DE DOS ATENCIONES INDEPENDIENTES».
+    r"|\bDOS\s+(?:ATENCIONES|PRESTACIONES|CONSULTAS|ESTUDIOS|TOMAS|MUESTRAS"
+    r"|PROCEDIMIENTOS|SERVICIOS|EVENTOS)\b"
+    r"|\b(?:ATENCIONES|PRESTACIONES|EVENTOS)\s+(?:DISTINTAS?|DISTINTOS|INDEPENDIENTES"
+    r"|DIFERENTES|SEPARAD[AO]S)\b",
     re.IGNORECASE,
 )
 # El fin de la oración: el punto y coma, o el punto seguido de espacio y algo que
@@ -13153,7 +13166,14 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     # COMO DUPLICADO EN EL EXPEDIENTE». La misma forma, con «COMO» en lugar de «QUE».
     r"|\bNO\s+(?:HA\s+SIDO|FUE|EST[AÁ]|SE\s+HA)\s+(?:DEMOSTRAD|PROBAD|ACREDITAD|COMPROBAD"
     r"|SUSTENTAD|CORROBORAD)[OA]\s+COMO\s+(?:DUPLICAD[OA]|REPETID[OA]"
-    r"|DOBLE\s+(?:COBRO|FACTURACI[OÓ]N)|COBRO\s+DOBLE)\b",
+    r"|DOBLE\s+(?:COBRO|FACTURACI[OÓ]N)|COBRO\s+DOBLE)\b"
+    # 13-11-2026 (octava corrida): la forma sin el verbo que dijo la IA de la
+    # diferencia (L006, «SUPUESTAS DIFERENCIAS NO COMPROBADAS»), dicha del cobro
+    # doble. Solo con «SUPUESTA», «ALEGADA»…, que es la voz del hospital.
+    r"|\b(?:SUPUEST|ALEGAD|PRESUNT|PRETENDID)[AO]S?\s+(?:DUPLICIDAD(?:ES)?"
+    r"|DOBLE\s+(?:FACTURACI[OÓ]N|COBRO)|COBRO\s+DOBLE)\b[^.;,]{0,40}?\bNO\s+"
+    r"(?:COMPROBAD|PROBAD|DEMOSTRAD|ACREDITAD|CORROBORAD|SUSTENTAD|FUNDAMENTAD|SOPORTAD"
+    r"|VERIFICAD)[AO]S?\b",
     re.IGNORECASE,
 )
 # Lo condicionado no niega: «SI NO HAY DUPLICIDAD, ANEXARÁ EL REGISTRO» es la
@@ -13387,6 +13407,14 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"|(?:EST[AÁ]N?|SE\s+ENCUENTRAN?|HAN?\s+SIDO|FU[EÉ]|FUERON|QUED[OÓ]|QUEDARON)\s+"
     r"(?:FUNDAMENTAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD"
     r"|COMPROBAD)[AO]S?)\b)"
+    # 13-11-2026 (octava corrida, L006): «…Y NO EN SUPUESTAS DIFERENCIAS NO
+    # COMPROBADAS». La de arriba sin el verbo. Solo con «SUPUESTA», «ALEGADA»…, que es
+    # la voz del hospital: «SOSTENIENDO UNA DIFERENCIA NO SOPORTADA DE 1 PRUEBA» (L008)
+    # repite lo que dice la glosa, y no entra.
+    r"|\b(?:SUPUEST|ALEGAD|PRESUNT|PRETENDID)[AO]S?\s+(?:DIFERENCIA|DISCREPANCIA)S?\b"
+    r"(?!\s+(?:TARIFARIAS?|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
+    r"[^.;,]{0,40}?\bNO\s+(?:COMPROBAD|PROBAD|DEMOSTRAD|ACREDITAD|CORROBORAD|SUSTENTAD"
+    r"|FUNDAMENTAD|SOPORTAD|VERIFICAD)[AO]S?\b"
     # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
     #   `sin_prueba` del 10-11-2026). Solo si la oración habla del tema.
     rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})"
@@ -13408,7 +13436,17 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|EVIDENCIA|RESPALDO)S?\b"
     r"|INSUFICIENTE\s+(?:MOTIVACI[OÓ]N|FUNDAMENTO|SUSTENTO|PRUEBA)\b"
     r"|CARECER\s+DE\s+(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|RESPALDO)S?\b"
-    r"|INEXISTENCIA\s+DE\s+(?:INCONFORMIDAD|INCONSISTENCIA|IRREGULARIDAD)(?:ES)?\b))",
+    r"|INEXISTENCIA\s+DE\s+(?:INCONFORMIDAD|INCONSISTENCIA|IRREGULARIDAD)(?:ES)?\b)"
+    # 13-11-2026 (octava corrida, L005 y L008): lo mismo, dicho de lo objetado y sin
+    # «SE RECHAZA»: «REAFIRMANDO QUE LA PRESENTE RECLAMACIÓN NO CUMPLE CON LOS
+    # REQUISITOS LEGALMENTE ESTABLECIDOS» y «SE REAFIRMA QUE LA PETICIÓN DE LA EPS NO
+    # PRESENTA FUNDAMENTO LEGAL ADICIONAL». Las mismas reglas que el rechazo.
+    r"|\b(?:RECLAMACI[OÓ]N|PETICI[OÓ]N|OBJECI[OÓ]N|GLOSA|IMPUGNACI[OÓ]N|SOLICITUD)"
+    r"(?:\s+(?:DE\s+LA\s+(?:ENTIDAD|EPS|AUDITOR[IÍ]A)|PRESENTADA|FORMULADA|IMPUESTA))?\s+"
+    r"(?:NO\s+(?:PRESENTA|TIENE|CUENTA\s+CON|CUMPLE\s+CON|RE[ÚU]NE|ACREDITA)\s+"
+    r"(?:(?:EL|LOS|NING[ÚU]N)\s+)?(?:FUNDAMENTOS?|SUSTENTOS?"
+    r"|REQUISITOS?\s+(?:LEGAL(?:ES|MENTE)|EXIGIDOS|ESTABLECIDOS|PREVISTOS))\b"
+    r"|CARECE\s+DE\s+(?:TODO\s+|NING[ÚU]N\s+)?(?:FUNDAMENTO|SUSTENTO)\b))",
     re.IGNORECASE,
 )
 
