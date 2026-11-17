@@ -1192,6 +1192,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
     entidad (columna VR ENT de la factura), no contra el valor unitario, y la
     base de DGH solo trae el unitario. En COOSALUD el tope sale del portal
     (valor_total del DETALLE) desde el 13-10 (CO-24).
+    - Con copago pasa lo mismo. En FAMISANAR (17-11-2026, `ERRORES_1.xlsx`)
+      la única factura del lote con copago, la HUS0000580335, devolvió 10
+      mensajes; las otras 15, ninguno. El export muestra el copago: el saldo
+      ($5.264.042) es menor que lo facturado ($5.637.742). FAMISANAR objeta
+      el 100 % de la línea, y en las líneas con copago la EPS paga el 88,5 %
+      (el paciente, el 11,5 %).
+    - Con varias líneas, el mensaje dice lo que paga la entidad por la
+      última; de las demás no dice nada (P-82). Lo que falta por decidir de
+      FAMISANAR está en P-225.
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
@@ -5872,6 +5881,27 @@ aquí y pasa a su frente.
   `bitacora/2026-11-17_0947_positiva-la-hus573099-…` · lo propuso Claude ·
   decide Yesid)*
 
+- **P-225 · FAMISANAR: el tope con copago, cuando el servicio tiene varias
+  líneas.** El 17-11-2026 DGH rechazó la HUS0000580335 (documento 15 del lote
+  `FAMISANAR_11_NOV.xlsx`) con 10 «El VALOR OBJECION no puede ser mayor al
+  valor del servicio». Yesid: «subi estas a el motor y me salieron estos
+  errores son de famisanar».
+  - Con la regla de AXA (P-82) salen los 10 mensajes, en el orden del
+    archivo: DGH junta el servicio y la causal, y mide contra lo que paga
+    FAMISANAR por todas las líneas del código.
+  - Ese valor (VR ENT) está en la factura de la entidad en DGH, y el export
+    no lo trae. Del mensaje se sabe lo que se paga por una línea; de las
+    demás, no.
+
+  *Mientras tanto (lo propuso Claude):* en esas líneas se toma lo mínimo que
+  paga la EPS, el 88,5 %. Así DGH no lo rechaza, pero puede quedar corto: en
+  este lote, hasta $36.670, casi todo en el SULBACTAM ($28.152). Con la
+  factura de la entidad en DGH de esa cuenta (el reporte FCRPFacturaEntidad,
+  el mismo de AXA) sale exacto. ¿Se pide siempre ese reporte cuando hay
+  copago, o se sube con el 88,5 %? Es plata. *(17-11-2026 ·
+  `bitacora/2026-11-17_1716_famisanar-los-errores-de-dgh-por-el-copago.md` ·
+  decide Yesid)*
+
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
   por CL0801 y por SO0801, $131.500 cada una: suman $263.000 sobre $131.500.
@@ -5879,6 +5909,13 @@ aquí y pasa a su frente.
   AXA (19-10), DGH junta por código y causal, y así cada una cabe. ¿Se sube así,
   o se ajusta (DGH-09)? Ajustar baja lo objetado de FAMISANAR. *Mientras tanto:*
   se sube así, y va a REVISAR con la explicación. *(04-11-2026 · decide Yesid)*
+  - Un dato del 17-11-2026, del lote `FAMISANAR_11_NOV.xlsx`. En la
+    HUS0000577597 FAMISANAR objeta cuatro interconsultas de $159.900 con la
+    misma causal (FA0201). La factura tiene dos de ese valor, 890451H y
+    890474H, de una línea cada una, y el bot les puso dos a cada una.
+    `verificar_objeciones_dgh` da ROJO. DGH no las rechazó: los 10 mensajes
+    de ese cargue son todos de otra factura (P-225). No se sabe si las
+    rechaza al grabar.
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:
