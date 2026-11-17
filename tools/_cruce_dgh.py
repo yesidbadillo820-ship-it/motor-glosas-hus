@@ -166,6 +166,17 @@ def palabras_desc(desc: str) -> set[str]:
     return {w for w in t.split() if w and w not in VACIAS_DESC}
 
 
+def palabras_del_nombre(desc: object) -> set[str]:
+    """Las palabras que nombran el servicio: sin los números sueltos ni la
+    presentación (AMP, ML, MG…), que las comparte cualquiera. La VASOPRESINA
+    «20 UI» no es el CATÉTER INTRAVENOSO «20», ni la «Bureta 150ml» es la
+    JERINGA DESECHABLE 10 ML. No la usa el cruce por puntaje: sirve para
+    completar o confirmar un renglón por el nombre."""
+    return {
+        w for w in palabras_desc(norm_desc(desc)) if not w.isdigit() and w not in PRESENTACION_DESC
+    }
+
+
 # El mismo par de nombres se compara una y otra vez (una objeción contra los
 # mil renglones de la factura, y la misma objeción en varias facturas).
 _CACHE_PARECIDO: dict[tuple[str, str], float] = {}
