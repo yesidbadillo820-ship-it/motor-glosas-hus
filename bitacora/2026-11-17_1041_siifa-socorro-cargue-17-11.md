@@ -48,9 +48,29 @@ una glosa. El texto dice «IPS ACEPTA GLOSA» y termina en «SUBSANADA». Antes,
 en el archivo del 22-10, la clínica las tenía como «NO SE ACEPTA». Se le
 preguntó si van con RE9702 o con RE9901.
 
+**El piloto falló (17-11, 10:43).** SIIFA contestó: «La fecha de respuesta no
+puede ser superior a la fecha actual». El archivo iba sin fecha, y en ese caso
+el bot manda la hora del PC en UTC (`siifa_client._ahora_iso`). Se rehízo con
+FECHA_RESPUESTA = 17-11-2026 en las 1.016 filas, que es el día en que la
+clínica guardó sus respuestas. El bot la manda como «17-11 a las 12:00 UTC».
+
+La causa no está comprobada. Hay dos explicaciones posibles:
+- el reloj del PC va unos segundos adelante del de SIIFA;
+- SIIFA compara contra la hora de Colombia sin tener en cuenta la «Z».
+
+Si el piloto vuelve a fallar antes del mediodía, es la segunda, y se carga
+después de las 12:30. El arreglo de fondo en el bot se hace cuando se sepa
+cuál de las dos es.
+
+**El auditor pidió también** saber qué glosas ya respondidas ratificó la EPS,
+para mandar la subsanación. Se le dieron los comandos para bajar el informe
+completo de cada IPS y pasarlo por `siifa_estado_tramite.py
+--solo-accion-hus`.
+
 #### PENDIENTE
-- Cargar las 1.016 hoy, antes de las 7 de la noche: el piloto primero, después
-  el resto y la verificación.
+- Cargar las 1.016 hoy con el archivo nuevo (con fecha): el piloto primero,
+  después el resto y la verificación.
+- Los informes de las glosas ratificadas de las 4 IPS, para armar la subsanación.
 - La decisión sobre las 2 de EPS SURA.
 - Las 9 devoluciones de Socorro siguen sin respuesta de la clínica.
 - Los informes de Guane, Girón y HUS del 13-11.
