@@ -1258,6 +1258,7 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .rd-modo-persona, .rd-modo-portal { border-color: #ca8a04; }
 .rd-modo-correo { border-color: #2563eb; }
 .rd-modo-sin_definir { border-color: #dc2626; }
+.rd-modo-duda { background: var(--st-ambar-fondo); border-color: var(--st-ambar-borde); color: var(--st-ambar); }
 .rd-donde { font-size: .78rem; margin-top: 2px; word-break: break-word; }
 .rd-chequeo { list-style: none; padding: 0; margin: 10px 0; font-size: .9rem; }
 .rd-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }

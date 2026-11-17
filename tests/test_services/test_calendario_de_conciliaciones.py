@@ -501,3 +501,59 @@ def test_otro_dia_es_otra_mesa(db):
     _mesa(db, fecha="2026-11-10", entidad="NUEVA EPS", tipo="GLOSAS")
     libro = cronograma(2026, 11, {11: ["NUEVA EPS - GLOSAS - GESTOR UNO"]})
     assert svc.confirmar_importacion(db, bytes_de(libro), "G")["cargadas"] == 1
+
+
+# ── 17-11-2026 (recorrido paso a paso, paso 10): la misma entidad escrita distinto ──
+#
+# Con «MUTUAL SER EPS» escogida arriba (el nombre que traen las glosas), Inicio
+# no encontraba la mesa agendada como «MUTUAL SER» (el nombre del catálogo).
+
+
+@pytest.mark.parametrize(
+    "de_la_mesa, buscada",
+    [
+        ("MUTUAL SER", "MUTUAL SER EPS"),
+        ("MUTUAL SER", "mutual ser eps-s"),
+        ("COOSALUD", "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD"),
+        ("NUEVA EPS", "NUEVA EPS S.A."),
+        ("PREVISORA", "LA PREVISORA S.A. COMPAÑIA DE SEGUROS"),
+    ],
+)
+def test_la_mesa_es_de_esa_entidad_aunque_este_escrita_mas_corto(de_la_mesa, buscada):
+    assert svc.es_la_entidad_de_la_mesa(de_la_mesa, buscada)
+
+
+@pytest.mark.parametrize(
+    "de_la_mesa, buscada",
+    [
+        ("MUTUAL SER", "NUEVA EPS"),
+        ("MUTUAL SER", "MUTUAL"),  # la mesa dice más que lo buscado: eso lo mira el «contiene»
+        ("SALUD TOTAL", "SALUD MIA EPS"),
+        ("", "COOSALUD"),
+        ("S.A.", "COOSALUD S.A."),  # sin una palabra que la distinga no es de nadie
+    ],
+)
+def test_la_mesa_de_otra_entidad_no_entra(de_la_mesa, buscada):
+    assert not svc.es_la_entidad_de_la_mesa(de_la_mesa, buscada)
+
+
+def test_listar_encuentra_la_mesa_con_el_nombre_largo(db):
+    _mesa(db, fecha="2026-11-20", entidad="MUTUAL SER", tipo="GLOSAS")
+    _mesa(db, fecha="2026-11-20", entidad="NUEVA EPS", tipo="GLOSAS")
+
+    def entidades(buscada):
+        mesas = svc.listar(db, "2026-11-16", "2026-11-22", entidad=buscada)
+        return [m["entidad"] for m in mesas]
+
+    assert entidades("MUTUAL SER EPS") == ["MUTUAL SER"]
+    assert entidades("MUTUAL SER") == ["MUTUAL SER"]
+    assert entidades("mut") == ["MUTUAL SER"]  # lo escrito en el buscador, como siempre
+    assert entidades("COOSALUD EPS") == []
+    assert sorted(entidades("")) == ["MUTUAL SER", "NUEVA EPS"]
+
+
+def test_el_filtro_por_entidad_no_trae_las_mesas_quitadas_ni_las_de_otra_fecha(db):
+    quitada = _mesa(db, fecha="2026-11-20", entidad="MUTUAL SER", tipo="GLOSAS")
+    svc.quitar(db, quitada["id"], "G")
+    _mesa(db, fecha="2026-12-02", entidad="MUTUAL SER", tipo="GLOSAS")
+    assert svc.listar(db, "2026-11-16", "2026-11-22", entidad="MUTUAL SER EPS") == []

@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.tz import ahora_utc
@@ -357,7 +358,7 @@ def listar(
     if not incluir_quitadas:
         q = q.filter(AgendaConciliacionRecord.eliminada_en.is_(None))
     if entidad and entidad.strip():
-        q = q.filter(AgendaConciliacionRecord.entidad.ilike(f"%{entidad.strip()}%"))
+        q = q.filter(_de_la_entidad(q, entidad.strip()))
     if tipo and tipo.strip():
         t = tipo.strip().upper()
         if t == "SIN":
@@ -376,6 +377,37 @@ def listar(
         .all()
     )
     return _con_actas(db, filas)
+
+
+def es_la_entidad_de_la_mesa(de_la_mesa: str, buscada: str) -> bool:
+    """¿La mesa es de la entidad que se busca, aunque esté escrita distinto?
+
+    Lo es cuando todas las palabras que distinguen a la entidad de la mesa
+    están en la que se busca: la mesa de «MUTUAL SER» es de «MUTUAL SER EPS», y
+    la de «COOSALUD», de «C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD». Es
+    la misma cuenta de `es_entidad_conocida`, en un solo sentido: de la mesa,
+    que se anota con el nombre corto, hacia el nombre largo que traen las
+    glosas."""
+    propias = _palabras(de_la_mesa)
+    return bool(propias) and propias <= _palabras(buscada)
+
+
+def _de_la_entidad(q, buscada: str):
+    """La condición del filtro por entidad.
+
+    17-11-2026 (recorrido paso a paso, paso 10). Con «MUTUAL SER EPS» escogida
+    arriba —el nombre que traen las glosas—, Inicio no encontraba la mesa
+    agendada como «MUTUAL SER», que es como la ofrece el catálogo: el filtro
+    solo miraba si lo escogido estaba DENTRO del nombre de la mesa. Sigue
+    valiendo eso (lo que se escribe en el buscador del calendario), y además
+    entran las mesas cuya entidad es la misma escrita más corto.
+
+    Los nombres se miran sobre las mesas de las fechas pedidas, que son pocas:
+    una consulta liviana más, solo cuando se filtra por entidad."""
+    condicion = AgendaConciliacionRecord.entidad.ilike(f"%{buscada}%")
+    nombres = [n for (n,) in q.with_entities(AgendaConciliacionRecord.entidad).distinct().all()]
+    mismas = [n for n in nombres if n and es_la_entidad_de_la_mesa(n, buscada)]
+    return or_(condicion, AgendaConciliacionRecord.entidad.in_(mismas)) if mismas else condicion
 
 
 def festivos_entre(desde: str, hasta: str) -> dict[str, str]:
