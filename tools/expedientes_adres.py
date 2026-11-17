@@ -105,7 +105,7 @@ from unir_soportes_adres import (  # noqa: E402
 logger = logging.getLogger("expedientes_adres")
 
 # Para saber, en la pantalla, que el PC ya tiene esta versión (G-09).
-VERSION = "17-11-2026-D"
+VERSION = "17-11-2026-E"
 
 # Las carpetas del paquete, con el nombre que dio Yesid el 17-11-2026. Si en
 # otro paquete cambia el número de adelante («3. SOPORTES»), igual se hallan.
@@ -2084,11 +2084,19 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
     antes = sum(p.paginas for p in piezas[: _posicion_del_detallado(piezas)])
     vale = det_datos.total_orden if det_datos else _total_de(datos, "DETALLADO")
     locales = exp.de_clase(CLASE_FACTURA)
+    # Lo que se armaría, hoja por hoja. Un PDF que ya es exactamente eso es el
+    # folio, y no hay más que mirar. Hace falta decirlo así porque el detallado
+    # entra ENTERO, también su última hoja cuando ya no trae la marca (el total
+    # lo cerró en la anterior): al releer el folio, esa hoja no cuenta como
+    # detallado, y el folio que el mismo bot había armado no se reconocía
+    # (HUS468465, paquete 31112, 17-11-2026).
+    planeado = [h for p in piezas for h in mirador.ver(p.ruta).huellas[p.desde - 1 : p.hasta]]
     armado = next(
         (
             f
             for f in locales
-            if _es_el_folio(f.datos, sin_detallado, antes, en_folio, vale, exp.esperado)
+            if (f.datos.abre and f.datos.huellas == planeado)
+            or _es_el_folio(f.datos, sin_detallado, antes, en_folio, vale, exp.esperado)
         ),
         None,
     )

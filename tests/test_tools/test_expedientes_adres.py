@@ -2976,3 +2976,46 @@ class TestDejarLaCarpetaLimpia:
         assert "no se terminó de limpiar" in fila["Observaciones"]
         assert (carpeta / "2 HISTORIA CLINICA.pdf").exists()
         assert (carpeta / "sub" / "4 MEDICAMENTOS.pdf").exists()
+
+
+class TestElFolioQueElBotYaArmoSeReconoce:
+    """La HUS468465 del paquete 31112 (17-11-2026, la primera corrida de verdad
+    con el folio ya publicado). Su detallado tiene tres hojas, y la última ya no
+    trae la marca del detallado: el total lo cierra en la segunda. A la corrida
+    siguiente el bot no reconocía como completo el folio que él mismo había
+    armado: salía «le faltaba la factura o el detallado» y lo armaba otra vez."""
+
+    @staticmethod
+    def _detallado_de_tres_hojas(paq: PaqueteDePrueba, factura: str) -> Path:
+        total = "604.200,00"
+        return _pdf(
+            paq.detallados / "DETALLADOS_PDF" / f"{factura}.pdf",
+            [
+                f"DETALLADO DE FACTURA {factura}\nCLIENTE ADRES\n29112 TERAPIA FISICA 19,00",
+                f"39145 CONSULTA 1,00\nVALOR SUBTOTAL DE SERVICIOS PRESTADOS 2 $ {total}\n"
+                f"VALOR TOTAL ORDEN DE SERVICIO $ {total}\nTOTAL:",
+                "Observaciones de la cuenta\nElaboró: facturación",
+            ],
+        )
+
+    def test_con_un_detallado_de_tres_hojas_sale_completo_a_la_corrida_siguiente(self, paq):
+        factura = "HUS100240"
+        carpeta = con_sueltos(paq, factura)
+        self._detallado_de_tres_hojas(paq, factura)
+        folio_factura_del_gestor(carpeta / f"{NIT}_{factura}_FACTURA.pdf", factura, "HUS300040")
+        xml(carpeta / f"{NIT}_{factura}_FACTURA.xml", factura, cufe=cufe_de(factura))
+
+        paq.correr("--aplicar", "--publicar")
+        folio = carpeta / f"{NIT}_{factura}_FACTURA.pdf"
+        como_quedo = folio.read_bytes()
+        datos = ex.mirar_pdf(folio)
+        assert datos.paginas == 6  # la factura, las 3 del detallado, la DIAN y la nota
+        assert "RESTO" in datos.partes()  # la tercera hoja ya no trae la marca: es el caso
+        despues = paq.huella()
+
+        paq.correr("--aplicar", "--publicar")
+        fila = paq.control()[factura]
+        assert fila["Estado inicial"] == ex.ESTADO_COMPLETO
+        assert fila["Estado final"] == "COMPLETO"
+        assert folio.read_bytes() == como_quedo
+        assert paq.huella() == despues  # no se armó ni se guardó nada otra vez

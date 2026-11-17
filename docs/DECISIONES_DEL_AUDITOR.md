@@ -1896,6 +1896,11 @@ fue precisando. Lo propio de cada entidad está en su frente.
     Él dijo «eliminar el resto»; por la mañana había dicho «No eliminar
     archivos». Se le avisó en el chat y no dijo que no. Esa carpeta la borra
     él cuando dé todo por bueno. Solo se limpia la factura completa.
+    A las 3:34 p. m., con la foto de tres carpetas que todavía tenían los
+    soportes sueltos, lo repitió: «corregir y borrar las basura». Se le dio
+    el comando para borrar esa carpeta de una vez (`Remove-Item … -Recurse
+    -Force`), que no tiene vuelta atrás. El bot sigue sin borrar por su
+    cuenta; si Yesid quiere que borre él mismo, hay que agregarlo.
   - *Lo propuso Claude* (17-11): una página cuyo dibujo de control no sale
     idéntico al del original se da por buena si es la misma **pieza por
     pieza** (lo que dibuja, sus imágenes y letras, su tamaño, su grupo y sus
