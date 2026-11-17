@@ -13,10 +13,19 @@ detallado y soportes. Dio tres carpetas del paquete (`4. SOPORTES`,
 
 Después mandó la foto de la hoja del área con el orden de los soportes.
 
+**Por la tarde precisó tres cosas**, cuando el bot ya estaba hecho:
+- la respuesta a glosa ya existe: está en la carpeta `RTA_ADRES_EVIDENCIAS`
+  del paquete;
+- «esa va en la portada debe ir», y mandó la imagen de la portada:
+  «1.RESPUESTA A GLOSA ____ 2», «2.HISTORIA CLINICA ____ 3», «3.AYUDAS
+  DIAGNOSTICAS ____ 5»;
+- «quitarle la portada vieja que tienen las carpetas que tienen ok y dejar las
+  nuevas con su respuesta y todo».
+
 **Lo que se vio en el ejemplo.** El `680010079201_HUS461890_EPICRIS.pdf` lo
 armó el gestor a mano con PDFsam el 13-11: 44 páginas, y la primera es un
-índice («2 HISTORIA CLINICA … 2», «6 OTROS … 41»). Esa hoja es la «portada».
-No trae la respuesta a glosa, que todavía no se ha generado.
+índice («2 HISTORIA CLINICA … 2», «6 OTROS … 41»). Esa es la **portada vieja**:
+no trae la respuesta a glosa.
 
 **Por qué no sirvió el bot de siempre** (`unir_soportes_adres.py`):
 - les cambia el nombre a los soportes dentro de la carpeta del gestor;
@@ -26,8 +35,16 @@ No trae la respuesta a glosa, que todavía no se ha generado.
 **Lo que se hizo: un bot nuevo, `tools/expedientes_adres.py`.**
 - **Solo lee** las tres carpetas y escribe en una carpeta de resultados aparte:
   `<RESPONSABLE>\<HUS######>\` con `…_EPICRIS.pdf`, `…_FACTURA.pdf` y el XML.
+- **Pone la portada nueva**, la de la imagen de Yesid, con la respuesta a glosa
+  de primera. Tiene las mismas medidas de la carátula de
+  `unir_soportes_adres.py` (se compararon palabra por palabra).
+- **A las carpetas «…-OK» les cambia la portada.** Del índice viejo saca en qué
+  página empieza cada soporte; con eso arma el folio nuevo sin la hoja vieja.
+  El PDF del gestor queda igual en su carpeta.
+- **Busca sola la carpeta `RTA_ADRES_EVIDENCIAS`.** Si el paquete la tiene, la
+  factura que no tenga su respuesta queda pendiente.
 - **Mira cada PDF por dentro**, no solo el nombre:
-  - reconoce la portada (la de PDFsam y la del bot de siempre);
+  - reconoce la portada (la de PDFsam y la nueva);
   - reconoce lo repetido por las páginas, por lo que dicen **y por cómo se
     ven**: un soporte que ya está dentro de otro no se mete otra vez, y dos
     formatos iguales llenados a mano no se toman por el mismo;
@@ -52,11 +69,14 @@ No trae la respuesta a glosa, que todavía no se ha generado.
   archivo, y lo que no es de ninguna factura), un inventario en JSON y un
   LÉAME que explica la carpeta.
 
-**Probado con el ejemplo real.** Con el folio de la HUS461890, su XML y los 37
-detallados reales del 13-11 se armó un paquete de prueba:
-- el folio del gestor se copió idéntico;
-- los soportes sueltos quedaron con una portada **igual a la vista** a la de
-  PDFsam (se compararon las dos imágenes);
+**Probado con el ejemplo real.** Con el folio de la HUS461890, su XML, los 37
+detallados reales del 13-11 y las 37 respuestas a glosa (sacadas de la macro
+real del 13-11 con `respuestas_adres_por_factura.py`) se armó un paquete de
+prueba:
+- al folio del gestor se le quitó la portada vieja y quedó con la nueva:
+  «1.RESPUESTA A GLOSA … 2», «2.HISTORIA CLINICA … 3», «3.OTROS … 42». Son 45
+  páginas: la portada, la respuesta y las 43 que traía;
+- los soportes sueltos quedaron con la misma portada y su respuesta;
 - un PDF unido sin portada se rearmó desde sus soportes sueltos;
 - un soporte de otro paciente dejó su factura pendiente;
 - las carpetas de origen quedaron idénticas, byte por byte.
@@ -99,11 +119,19 @@ solo, como manda G-38.
 - **Dos PDF o uno solo.** El pedido decía «un único archivo PDF final». Se
   dejaron dos PDF y el XML, como AD-18 y como la carpeta de ejemplo. Falta que
   Yesid lo confirme (quedó en AD-24).
+- **No se sabe qué más hay en `RTA_ADRES_EVIDENCIAS`.** El bot toma el
+  `RTA_ADRES_HUS######.pdf` de cada factura. Lo demás que encuentre ahí sale
+  en la hoja ARCHIVOS como «no se usó».
+- **La verificación local salió en ROJO por una prueba que no es de este
+  cambio:** `test_radicar_facturas_pantalla` (la pantalla «Radicar facturas»,
+  de otro chat de hoy). Falla también en la rama principal limpia, 7 de cada 8
+  veces: en el navegador sale «Cannot set properties of null (setting
+  'innerHTML')». Todo lo demás pasa.
 - **En `DETALLADOS` tienen que estar los PDF sin lo aceptado y el CUADRE** del
   ZIP del 13-11. Si no están, las 13 facturas con descuento quedan pendientes
   («ningún detallado suma lo del CUADRE»), que es lo correcto.
-- **La respuesta a glosa** no está en los folios: todavía no se ha generado.
-  Antes hay que corregir en la página el valor de la HUS466438 (138829).
+- **La HUS466438:** antes de dar por buena su respuesta a glosa hay que
+  confirmar que en la página se corrigió el valor aceptado (138829).
 - Un PDF unido sin portada cuyos soportes sueltos ya no están queda pendiente:
   el bot no le inventa el índice.
 - Los soportes en imagen (`.jpg`, `.png`) dejan la factura pendiente. Si salen
@@ -117,19 +145,21 @@ solo, como manda G-38.
    ajusta el bot.
 3. **Piloto** de 3 facturas (`--piloto 3 --aplicar`), y después todo
    (`--aplicar`).
-4. Cuando estén las respuestas a glosa, otra corrida con `--respuestas`.
 
 #### CHANGELOG
 
 - `tools/expedientes_adres.py` (nuevo):
   - `recorrer()`: lista las carpetas sin perder los archivos de ruta larga;
   - `mirar_pdf()` y `mirar_xml()`: lo que trae cada archivo;
-  - `leer_portada()` y `hoja_de_portada()`: leer y escribir el índice;
+  - `leer_portada()` y `hoja_de_portada()`: leer el índice (el viejo y el
+    nuevo) y escribir la portada nueva;
+  - `partes_del_folio()`: los soportes de un folio ya unido, sacados de su
+    índice, para ponerle la portada nueva;
   - `tramos()`: qué es cada página del PDF de la factura;
   - `planear_clinico()` y `planear_factura()`: cómo queda cada folio;
   - `Zona`: el único punto por donde se escribe;
   - `asentar()` y `comprobar_folio()`: armar, comprobar y dar el nombre final;
   - `escribir_control()`, `escribir_inventario()` y `escribir_leeme()`.
-- `tests/test_tools/test_expedientes_adres.py` (nuevo, 109 pruebas).
+- `tests/test_tools/test_expedientes_adres.py` (nuevo, 114 pruebas).
 - `tools/README_expedientes_adres.md` (nuevo).
 - `docs/DECISIONES_DEL_AUDITOR.md`: AD-24.

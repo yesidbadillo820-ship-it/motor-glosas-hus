@@ -5,7 +5,7 @@ archivos finales de cada factura:
 
 ```
 <resultados>\<RESPONSABLE>\<HUS######>\
-    680010079201_HUS######_EPICRIS.pdf   portada + soportes, en el orden de la hoja del área
+    680010079201_HUS######_EPICRIS.pdf   portada + respuesta a glosa + soportes, en el orden del área
     680010079201_HUS######_FACTURA.pdf   factura + detallado + representación gráfica + nota crédito
     680010079201_HUS######_FACTURA.xml   el XML, copiado tal cual
 <resultados>\CONTROL_EXPEDIENTES.xlsx        una fila por factura, y el resumen
@@ -18,7 +18,13 @@ Son los mismos tres archivos de una carpeta «…-OK» del paquete (AD-18).
 Lo pidió Yesid el 17-11-2026 para el paquete 31112: «sin modificar las carpetas
 originales», el resultado «en una carpeta de resultados separada», y «es
 preferible dejar una factura pendiente de revisión que generar un PDF con
-documentos de otra factura».
+documentos de otra factura». Ese mismo día precisó tres cosas:
+
+- la respuesta a glosa está en `RTA_ADRES_EVIDENCIAS`, dentro del paquete;
+- «esa va en la portada debe ir»: la portada es «1.RESPUESTA A GLOSA»,
+  «2.HISTORIA CLINICA», «3.AYUDAS DIAGNOSTICAS»…;
+- «quitarle la portada vieja que tienen las carpetas que tienen ok y dejar las
+  nuevas con su respuesta y todo».
 
 ## En qué se diferencia de `unir_soportes_adres.py`
 
@@ -27,27 +33,34 @@ documentos de otra factura».
 | Dónde escribe | Dentro de la carpeta del gestor | Solo en la carpeta de resultados |
 | Los soportes | Les cambia el nombre (los numera) | No los toca: solo los lee |
 | Cómo sabe qué es cada PDF | Por el nombre | Por el nombre y por lo que trae adentro |
-| Un folio que ya unió el gestor | Lo toma por una epicrisis suelta | Lo reconoce por su portada y lo copia igual |
+| Un folio que ya unió el gestor | Lo toma por una epicrisis suelta | Lo reconoce por su portada, y le pone la portada nueva con la respuesta |
 | Qué entrega además | Un CSV archivo por archivo | El control por factura, con estado y validación |
 
 El bot de siempre sigue sirviendo para una carpeta recién bajada. Este es para
 un paquete donde los gestores ya unieron parte de los folios a mano.
 
-## Las tres carpetas que lee
+## Las carpetas que lee
 
-Se le da la carpeta del paquete y él busca las tres:
+Se le da la carpeta del paquete y él las busca:
 
 | Carpeta | Qué trae |
 |---|---|
 | `4. SOPORTES\<RESPONSABLE>\<HUS######…>\` | Lo que juntó cada gestor. La carpeta puede llamarse `HUS461890-OK` |
 | `2.FACTURA-XML\` | `680010079201_HUS######_FACTURA.pdf` y su `.xml` |
 | `DETALLADOS\` | El detallado sin lo aceptado, en PDF, y el `CUADRE_SIN_ACEPTADO_*.xlsx` |
+| `RTA_ADRES_EVIDENCIAS\` | La respuesta a glosa de cada factura: `RTA_ADRES_HUS######.pdf` |
 
 Primero busca la que se llama **exactamente así**. Si no está, la que se llame
 parecido (`3. SOPORTES`, `4.FACTURAS CON XML`). Si hay dos parecidas y ninguna
-exacta, no adivina: pide que se le diga con `--soportes`, `--facturas-xml` o
-`--detallados`. A esas opciones se les puede dar la ruta completa o solo el
-nombre de la carpeta dentro del paquete (`--soportes "4. SOPORTES"`).
+exacta, no adivina: pide que se le diga con `--soportes`, `--facturas-xml`,
+`--detallados` o `--respuestas`. A esas opciones se les puede dar la ruta
+completa o solo el nombre de la carpeta dentro del paquete
+(`--soportes "4. SOPORTES"`).
+
+**Si el paquete tiene carpeta de respuestas, cada folio lleva la suya.** La
+factura que no tenga su `RTA_ADRES_HUS######.pdf` queda pendiente. Si el
+paquete no tiene esa carpeta, los folios se arman sin la respuesta y la
+pantalla lo dice.
 
 **En `DETALLADOS` tienen que estar los PDF del detallado sin lo aceptado y el
 CUADRE.** Son los del ZIP `DETALLADOS_SIN_ACEPTADO_ADRES_31112_13-11-2026.zip`:
@@ -91,7 +104,7 @@ abrir los que no cambiaron.
 | `--aplicar` | Armar de verdad. Sin esto solo simula |
 | `--piloto N` | Armar solo N facturas, una de cada estado mientras alcance |
 | `--solo HUS1,HUS2` | Armar solo esas facturas. El control sigue trayendo todo el paquete |
-| `--respuestas` | Carpeta con las respuestas a glosa en PDF (`RTA_ADRES_HUS######.pdf`) |
+| `--respuestas` | La carpeta de las respuestas a glosa, si no es `RTA_ADRES_EVIDENCIAS` |
 | `--notas` | Carpeta con las notas crédito en PDF |
 | `--cuadre` | El `CUADRE_SIN_ACEPTADO`, si no está dentro de `DETALLADOS` |
 | `--prefijo` | El código del prestador, si los archivos no lo traen en el nombre |
@@ -106,10 +119,10 @@ Así llega cada factura (columna «Estado inicial»):
 
 | Estado | Qué quiere decir | Qué hace el bot |
 |---|---|---|
-| 1 COMPLETO | Folio con portada, folio de la factura con el detallado vigente, y XML | Copia los tres igual |
-| 2 UNIFICADO SIN PORTADA | Los soportes ya están unidos en un PDF, sin índice | Si los soportes sueltos siguen en la carpeta, lo arma desde ellos con su portada. Si no, queda pendiente |
-| 3 SOPORTES SEPARADOS | Los soportes están sueltos | Los une en su orden y les pone la portada |
-| 4 FALTA FACTURA O DETALLADO | El folio de los soportes está listo; falta el de la factura | Trae la factura y el detallado de sus carpetas y arma el folio |
+| 1 COMPLETO | Folio con la portada nueva y su respuesta, folio de la factura con el detallado vigente, y XML | Copia los tres igual |
+| 2 UNIFICADO SIN PORTADA (O CON LA VIEJA) | Los soportes ya están unidos en un PDF. O trae la portada vieja —la de PDFsam, sin la respuesta—, o no trae ninguna | Con la portada vieja: saca de ella dónde empieza cada soporte, la quita y pone la nueva, con la respuesta. Sin portada: lo arma desde los soportes sueltos si siguen en la carpeta; si no, queda pendiente |
+| 3 SOPORTES SEPARADOS | Los soportes están sueltos | Los une en su orden, con la respuesta y la portada |
+| 4 FALTA FACTURA O DETALLADO | El folio de los soportes ya está como debe; falta el de la factura | Trae la factura y el detallado de sus carpetas y arma el folio |
 | 5 INCOMPLETO O CON INCONSISTENCIAS | Sin carpeta de soportes, un PDF dañado, un XML de otra factura, una hoja de otro paciente… | No arma nada. Queda pendiente, con el motivo |
 
 El «Estado final» es uno de tres:
@@ -122,20 +135,40 @@ El «Estado final» es uno de tres:
 
 ## Cómo decide
 
-**La portada.** Es la hoja de índice que deja PDFsam: «2 HISTORIA CLINICA ____
-2». Un PDF que abre con ella ya es un folio unido. El bot la escribe con las
-mismas medidas, tomadas del folio que el gestor armó para la HUS461890. También
-reconoce la carátula del bot de siempre («1.RESPUESTA A GLOSA»). Una hoja que
-solo dice «Página 1 de 2» no pasa por portada.
+**La portada.** Es la que mostró Yesid el 17-11-2026: un renglón por soporte,
+numerado de seguido, con su línea y su página.
 
-**El orden de los soportes.**
-- Si el gestor ya los numeró (`2 HISTORIA CLINICA.pdf`, `6 OTROS.pdf`), se
-  respetan su orden y sus nombres.
-- Si no (`EPI.pdf`, `HC.pdf`, `OTROS.pdf`), van en el orden de la hoja del área
-  —respuesta a glosa, epicrisis, historia clínica, ayudas diagnósticas,
-  medicamentos, notas de enfermería, insumos, otros— y con el nombre de su
-  renglón. **El 1 es siempre de la respuesta a glosa**, esté o no: los demás
-  arrancan en 2, como en el folio de ejemplo.
+```
+1.RESPUESTA A GLOSA ______________________ 2
+2.HISTORIA CLINICA _______________________ 3
+3.AYUDAS DIAGNOSTICAS ____________________ 5
+```
+
+Tiene las mismas medidas de la carátula de `unir_soportes_adres.py` (hay una
+prueba que las compara, palabra por palabra).
+
+**El orden de los soportes.** El de la hoja del área: respuesta a glosa,
+epicrisis, historia clínica, ayudas diagnósticas, medicamentos, notas de
+enfermería, insumos y otros. Cada grupo es un renglón. El grupo de cada archivo
+sale de su nombre (`2 HISTORIA CLINICA.pdf`, `HC.pdf`, `EPI.pdf`, `OTROS.pdf`).
+Los números que el gestor le haya puesto a sus archivos no se conservan: «6
+OTROS» pasa a ser el renglón que le toque («3.OTROS»).
+
+**El folio que ya unió el gestor.** Un PDF que abre con un índice es un folio
+ya unido. El bot reconoce los dos índices: el de PDFsam («2 HISTORIA CLINICA
+____ 2») y el nuevo. Una hoja que solo dice «Página 1 de 2» no pasa por índice.
+- **Con la portada vieja** (las carpetas «…-OK» del 31112): de ese índice saca
+  en qué página empieza cada soporte. Arma el folio nuevo con la respuesta a
+  glosa de primera, esos mismos soportes en su orden, y la portada nueva. La
+  hoja de la portada vieja no entra. El PDF del gestor no se toca.
+- **Con la portada nueva y todo en su sitio**: se copia igual.
+- Los soportes que estén sueltos en la carpeta y no vinieran en ese folio
+  también entran, y queda el aviso con sus nombres.
+
+**La respuesta a glosa.** Es el `RTA_ADRES_HUS######.pdf` de la carpeta de
+respuestas. Va de primera y es el renglón 1 de la portada. Si hay dos
+respuestas distintas para la misma factura (en la carpeta de respuestas, en la
+del gestor o dentro de su folio), no se escoge: la factura queda pendiente.
 
 **Lo repetido.** Se reconoce por las páginas, no por el nombre: por lo que
 dicen **y por cómo se ven**. Un soporte cuyas páginas ya están todas dentro de
@@ -234,8 +267,10 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 - **No distingue dos facturas del mismo paciente** por los soportes: el
   documento es el mismo. Ahí manda la carpeta en que el gestor los dejó, y
   queda anotado en las observaciones de las dos.
-- **No le inventa la portada a un PDF unido sin índice** cuando los soportes
-  sueltos ya no están: no hay de dónde saber en qué página empieza cada grupo.
+- **No le inventa la portada a un PDF unido que no trae ningún índice** cuando
+  los soportes sueltos ya no están: no hay de dónde saber en qué página
+  empieza cada grupo. (Al que trae la portada vieja sí se la cambia: de ella
+  sale ese dato.)
 - **No mete imágenes ni Word.** Los avisa para que se pasen a PDF.
 - **No pasa el detallado de Excel a PDF.** Eso lo hace
   `descontar_aceptado_detallado.py` con `excel_a_pdf.py`.
@@ -245,7 +280,7 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 
 ## Pruebas
 
-`tests/test_tools/test_expedientes_adres.py` (109 pruebas). Arman paquetes de
+`tests/test_tools/test_expedientes_adres.py` (114 pruebas). Arman paquetes de
 mentiras con la misma forma de los de verdad y comprueban cada estado, el
 orden, lo repetido, la hoja del paciente equivocado, el detallado pegado, el
 XML, la segunda corrida, lo que pasa cuando algo falla y que los originales no

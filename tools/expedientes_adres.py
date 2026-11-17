@@ -9,11 +9,12 @@ carpeta de resultados separada». Con el bot de siempre, el folio que ya había
 unido el gestor se tomaba por una epicrisis suelta y quedaba un folio dentro de
 otro.
 
-Este bot SOLO LEE las tres carpetas del paquete:
+Este bot SOLO LEE las carpetas del paquete:
 
     4. SOPORTES\\<RESPONSABLE>\\<HUS######…>\\   lo que juntó cada gestor
     2.FACTURA-XML\\                              la factura y su XML
     DETALLADOS\\                                 el detallado sin lo aceptado
+    RTA_ADRES_EVIDENCIAS\\                       la respuesta a glosa de cada factura
 
 y escribe en `--salida`, que tiene que quedar FUERA de ellas:
 
@@ -29,8 +30,10 @@ Son los mismos tres archivos de una carpeta «…-OK» del paquete (AD-18).
 
 CÓMO DECIDE. No por el nombre solamente: mira cada PDF por dentro.
 
-- **La portada** es la página de índice que deja PDFsam («2 HISTORIA CLINICA …
-  2»). Un PDF que abre con ella ya es un folio unido: se copia igual.
+- **La portada** es la hoja de índice: «1.RESPUESTA A GLOSA ____ 2», «2.HISTORIA
+  CLINICA ____ 3». La respuesta a glosa va de primera. Al folio que el gestor
+  ya había unido se le quita la portada que traía (la de PDFsam, sin la
+  respuesta) y se le pone la nueva; lo pidió Yesid el 17-11-2026.
 - **Lo repetido** se reconoce por las páginas (lo que dicen y cómo se ven), no
   por el nombre: un soporte cuyas páginas ya están todas dentro de otro PDF de
   la carpeta no se vuelve a meter.
@@ -82,10 +85,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _dinero import a_numero  # noqa: E402
 from organizar_soportes_por_factura import factura_del_nombre  # noqa: E402
 from unir_pdfs_carpetas import ESPERAS_REEMPLAZO, reemplazar_con_reintento  # noqa: E402
 from unir_soportes_adres import (  # noqa: E402
     FOLIO_FACTURA,
+    GRUPO_OTROS,
     GRUPO_RESPUESTA,
     MARCA_FOLIO,
     Grupo,
@@ -106,6 +111,8 @@ VERSION = "17-11-2026"
 CARPETA_SOPORTES = "4. SOPORTES"
 CARPETA_FACTURAS = "2.FACTURA-XML"
 CARPETA_DETALLADOS = "DETALLADOS"
+# «aca en esta ruta esta la repsuesta de la glosa …\RTA_ADRES_EVIDENCIAS» (Yesid, 17-11-2026).
+CARPETA_RESPUESTAS = "RTA_ADRES_EVIDENCIAS"
 
 NOMBRE_CONTROL = "CONTROL_EXPEDIENTES.xlsx"
 NOMBRE_INVENTARIO = "INVENTARIO_EXPEDIENTES.json"
@@ -121,7 +128,7 @@ SUFIJO_TEMPORAL = ".armando"
 
 # Los cinco estados que pidió Yesid (17-11-2026).
 ESTADO_COMPLETO = "1 COMPLETO"
-ESTADO_SIN_PORTADA = "2 UNIFICADO SIN PORTADA"
+ESTADO_SIN_PORTADA = "2 UNIFICADO SIN PORTADA (O CON LA VIEJA)"
 ESTADO_SEPARADOS = "3 SOPORTES SEPARADOS"
 ESTADO_FALTA_FACTURA = "4 FALTA FACTURA O DETALLADO"
 ESTADO_INCOMPLETO = "5 INCOMPLETO O CON INCONSISTENCIAS"
@@ -322,16 +329,6 @@ def abrir_pdf(ruta: Path):
 
 def _md5(datos: bytes) -> str:
     return hashlib.md5(datos).hexdigest()  # noqa: S324 - huella de contenido
-
-
-def pesos(texto: str) -> float | None:
-    """«999.871,00» o «999,871.00» → 999871.0. Lo que no se entiende, None."""
-    s = texto.strip().rstrip(".,")
-    if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d{1,2})?", s) or re.fullmatch(r"\d+,\d{1,2}", s):
-        return float(s.replace(".", "").replace(",", "."))
-    if re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d{1,2})?", s) or re.fullmatch(r"\d+(\.\d{1,2})?", s):
-        return float(s.replace(",", ""))
-    return None
 
 
 def rangos(numeros: list[int]) -> str:
@@ -627,7 +624,8 @@ def mirar_pdf(
             sin_puntos = _RE_PUNTO_ENTRE_CIFRAS.sub("", texto)
             datos.documentos.append(sorted(set(_RE_NUMERO.findall(sin_puntos)) & pacientes))
             total = _RE_TOTAL_ORDEN.search(limpio_con_signos(texto))
-            datos.totales.append(pesos(total.group(1)) if total else None)
+            # La plata la lee el único lector de pesos del repositorio (`_dinero.py`).
+            datos.totales.append((a_numero(total.group(1).rstrip(".,")) or None) if total else None)
             pegado = re.sub(r"\s+", "", texto).lower()
             for cufe in re.findall(r"(?<![0-9a-f])[0-9a-f]{96}(?![0-9a-f])", pegado):
                 if cufe not in datos.cufes:
@@ -772,6 +770,18 @@ class Pieza:
 
 
 @dataclass
+class Parte:
+    """Un soporte que entra al folio: un PDF entero, o un tramo del folio que unió el gestor."""
+
+    fuente: Fuente
+    desde: int  # desde 1
+    hasta: int
+    grupo: Grupo
+    reconocido: bool = True
+    renglon: str = ""  # cómo se llamaba en la portada que traía, si viene de un folio unido
+
+
+@dataclass
 class Plan:
     """Cómo queda un folio: copiado tal cual, o armado con estas piezas."""
 
@@ -878,6 +888,7 @@ class Paquete:
     facturas_xml: Path | None
     detallados: Path | None
     cuadre: Path | None = None
+    respuestas: Path | None = None  # si hay carpeta de respuestas, cada folio lleva la suya
     expedientes: dict[str, Expediente] = field(default_factory=dict)
     sin_asociar: list[tuple[Path, str]] = field(default_factory=list)
     solo_en_facturas: list[str] = field(default_factory=list)
@@ -961,6 +972,8 @@ def _es_la_carpeta(nombre: str, buscada: str) -> bool:
         return "SOPORTES" in palabras
     if buscada == CARPETA_FACTURAS:
         return "XML" in palabras and any(p.startswith("FACTURA") for p in palabras)
+    if buscada == CARPETA_RESPUESTAS:
+        return "RTA" in palabras or any(p.startswith("RESPUESTA") for p in palabras)
     return any(p.startswith("DETALLADO") for p in palabras)
 
 
@@ -981,7 +994,7 @@ def buscar_carpeta(paquete: Path, nombre: str) -> Path | None:
         nombres = ", ".join(f"«{p.name}»" for p in parecidas)
         raise ValueError(
             f"En el paquete hay {len(parecidas)} carpetas que pueden ser «{nombre}» ({nombres}). "
-            "Diga cuál es con --soportes, --facturas-xml o --detallados."
+            "Diga cuál es con --soportes, --facturas-xml, --detallados o --respuestas."
         )
     return parecidas[0] if parecidas else None
 
@@ -1220,36 +1233,44 @@ def _va_antes(a: Fuente, b: Fuente) -> bool:
 # ─── Cómo queda el folio de los soportes ─────────────────────────────────────
 
 
-def titulos_del_folio(vivos: list[Fuente]) -> list[tuple[Fuente, str]]:
-    """El orden de los soportes y el renglón de la portada de cada uno.
+def _titulo(numero: int, grupo: Grupo) -> str:
+    """«1.RESPUESTA A GLOSA»: el renglón de la portada, como lo escribe el área."""
+    return f"{numero}.{grupo.titulo}"
 
-    Si el gestor ya los numeró («2 HISTORIA CLINICA.pdf», «6 OTROS.pdf»), se
-    respetan su orden y sus nombres: es lo que PDFsam escribe en el índice. Si
-    no, van en el orden de la hoja del área y con el nombre de su renglón. El 1
-    es siempre de la respuesta a glosa, esté o no: así viene el folio de
-    ejemplo del 31112, que arranca en «2 HISTORIA CLINICA».
+
+def piezas_y_portada(partes: list[Parte]) -> tuple[list[Pieza], list[list]]:
+    """Las piezas del folio en su orden, y los renglones de su portada.
+
+    El orden es el de la hoja del área: respuesta a glosa, epicrisis, historia
+    clínica, ayudas diagnósticas, medicamentos, notas de enfermería, insumos y
+    otros. Cada grupo es UN renglón, numerado de seguido: «1.RESPUESTA A
+    GLOSA», «2.HISTORIA CLINICA», «3.AYUDAS DIAGNOSTICAS». Es la portada que
+    mostró Yesid el 17-11-2026, la misma de `unir_soportes_adres.py`. Los
+    números que el gestor le haya puesto a sus archivos («6 OTROS») no se
+    conservan: esa era la portada vieja.
     """
-    respuestas = [f for f in vivos if f.grupo is GRUPO_RESPUESTA]
-    resto = [f for f in vivos if f.grupo is not GRUPO_RESPUESTA]
-    numerados = bool(resto) and all(_RE_NUMERADO.match(f.ruta.stem) for f in resto)
-    respuestas_sin_numero = [f for f in respuestas if not _RE_NUMERADO.match(f.ruta.stem)]
-    usa_el_uno = any(re.match(r"^0*1(?!\d)", f.ruta.stem) for f in resto)
-    if numerados and not (respuestas_sin_numero and usa_el_uno):
-        salida = [
-            (f, _RE_COPIA.sub("", f.ruta.stem) if f not in respuestas_sin_numero else "")
-            for f in sorted(respuestas, key=lambda f: clave_orden(f.nombre))
-            + sorted(resto, key=lambda f: clave_orden(f.nombre))
-        ]
-        return [(f, t or f"1 {GRUPO_RESPUESTA.titulo}") for f, t in salida]
-    orden = sorted(vivos, key=lambda f: (f.grupo.orden, clave_orden(f.nombre)))
-    numeros: dict[str, int] = {GRUPO_RESPUESTA.clave: 1}
-    for f in orden:
-        numeros.setdefault(f.grupo.clave, len(numeros) + 1)
-    return [(f, f"{numeros[f.grupo.clave]} {f.grupo.titulo}") for f in orden]
+
+    def orden(parte: Parte) -> tuple:
+        del_folio = parte.fuente.datos is not None and parte.fuente.datos.tiene_portada()
+        return (
+            parte.grupo.orden,
+            0 if del_folio else 1,
+            parte.desde if del_folio else 0,
+            clave_orden(parte.fuente.nombre),
+            str(parte.fuente.ruta),
+        )
+
+    numeros: dict[str, int] = {}
+    piezas: list[Pieza] = []
+    for parte in sorted(partes, key=orden):
+        numero = numeros.setdefault(parte.grupo.clave, len(numeros) + 1)
+        titulo = _titulo(numero, parte.grupo)
+        piezas.append(Pieza(parte.fuente.ruta, parte.desde, parte.hasta, titulo))
+    return piezas, entradas_de_portada(piezas)
 
 
 def entradas_de_portada(piezas: list[Pieza]) -> list[list]:
-    """[[«2 HISTORIA CLINICA», 2], [«6 OTROS», 41]]: un renglón por título."""
+    """[[«1.RESPUESTA A GLOSA», 2], [«2.HISTORIA CLINICA», 3]]: un renglón por título."""
     portadas = -(-len({p.etiqueta for p in piezas}) // RENGLONES_POR_PORTADA) or 1
     pagina = portadas + 1
     entradas: list[list] = []
@@ -1260,6 +1281,34 @@ def entradas_de_portada(piezas: list[Pieza]) -> list[list]:
             entradas.append([pieza.etiqueta, pagina])
         pagina += pieza.paginas
     return entradas
+
+
+def partes_del_folio(exp: Expediente, folio: Fuente) -> list[Parte]:
+    """Los soportes de un folio que ya unió el gestor, sacados de su índice.
+
+    El índice dice en qué página empieza cada soporte: «2 HISTORIA CLINICA … 2»,
+    «6 OTROS … 41». Con eso se sabe qué páginas son de cada uno y a qué renglón
+    de la hoja del área pertenecen, y se puede armar el folio nuevo —con la
+    respuesta a glosa y la portada nueva— sin la portada vieja.
+    """
+    datos = folio.datos
+    partes: list[Parte] = []
+    for i, (renglon, pagina) in enumerate(datos.portada):
+        desde = datos.paginas_portada + 1 if i == 0 else pagina
+        hasta = datos.portada[i + 1][1] - 1 if i + 1 < len(datos.portada) else datos.paginas
+        if hasta < desde:
+            continue  # dos renglones que apuntan a la misma página
+        sin_numero = re.sub(r"^\d+\s*[.\-_ ]*\s*", "", renglon)
+        grupo, reconocido = clasificar_con_marca(f"{sin_numero}.pdf")
+        if grupo.folio == FOLIO_FACTURA:
+            grupo, reconocido = GRUPO_OTROS, False
+        if not reconocido:
+            exp.aviso(
+                f"el renglón «{renglon}» de la portada que traía {folio.nombre} no se reconoció "
+                "y quedó en OTROS"
+            )
+        partes.append(Parte(folio, desde, hasta, grupo, reconocido, renglon))
+    return partes
 
 
 def _revisar_dueno(exp: Expediente, fuente: Fuente, paquete: Paquete) -> bool:
@@ -1308,33 +1357,44 @@ def _revisar_dueno(exp: Expediente, fuente: Fuente, paquete: Paquete) -> bool:
             inconsistencia=True,
         )
         return False
-    if not propias and any(datos.con_texto):
+    if not propias and any(datos.con_texto) and not datos.nombra(exp.factura):
+        # Si adentro dice el número de esta factura (la respuesta a glosa lo
+        # dice), con eso basta para saber que es suyo.
         exp.aviso(
-            f"{fuente.nombre}: no se encontró el documento del paciente en su texto "
-            "(no se pudo comprobar por dentro)"
+            f"{fuente.nombre}: no se encontró el documento del paciente ni el número de la "
+            "factura en su texto (no se pudo comprobar por dentro)"
         )
     return True
 
 
 def planear_clinico(exp: Expediente, paquete: Paquete, mirador: Mirador) -> None:
-    """Decide cómo queda el `…_EPICRIS.pdf` de la factura."""
+    """Decide cómo queda el `…_EPICRIS.pdf` de la factura.
+
+    Siempre con la portada nueva y, si el paquete tiene carpeta de respuestas,
+    con la respuesta a glosa de primera («esa va en la portada debe ir», Yesid,
+    17-11-2026). Al folio que el gestor ya había unido se le quita la portada
+    que traía y se le pone la nueva, con su respuesta.
+    """
     clinicos = exp.clinicos()
-    del_gestor = bool(clinicos)
+    traida: Fuente | None = None
     if exp.respuesta is not None:
         traida = next(f for f in exp.externas if f.ruta == exp.respuesta)
-        traida.datos = datos = mirador.ver(exp.respuesta)
-        if not datos.abre:
-            traida.uso = f"no entra: {datos.error}"
-            exp.aviso(f"la respuesta a glosa {exp.respuesta.name} no abre: {datos.error}")
-        elif any(_dentro_de(datos, f.datos) for f in clinicos):
-            traida.uso = "ya está en los soportes del gestor: no se repite"
+        traida.datos = mirador.ver(exp.respuesta)
+        if not traida.datos.abre:
+            traida.uso = f"no entra: {traida.datos.error}"
+            exp.pendiente(
+                f"la respuesta a glosa {traida.nombre} {traida.datos.error}", inconsistencia=True
+            )
+            traida = None
         else:
             traida.grupo, traida.clase = GRUPO_RESPUESTA, CLASE_CLINICO
-            clinicos = [*clinicos, traida]
-    if not clinicos:
+    elif paquete.respuestas is not None:
+        exp.pendiente(f"no está su respuesta a glosa en la carpeta {paquete.respuestas.name}")
+    todos = [*clinicos, *([traida] if traida is not None else [])]
+    if not todos:
         exp.pendiente("no tiene soportes clínicos en su carpeta")
         return
-    if not del_gestor:
+    if not clinicos:
         exp.aviso(
             "en su carpeta no hay soportes clínicos: el folio lleva solo la respuesta a glosa"
         )
@@ -1342,7 +1402,7 @@ def planear_clinico(exp: Expediente, paquete: Paquete, mirador: Mirador) -> None
         exp.nota_(
             "no se pudo comprobar el paciente en los soportes: no hay XML, o no trae su documento"
         )
-    for fuente in clinicos:
+    for fuente in todos:
         if not _revisar_dueno(exp, fuente, paquete):
             return
 
@@ -1355,56 +1415,65 @@ def planear_clinico(exp: Expediente, paquete: Paquete, mirador: Mirador) -> None
             )
             return
         otro.uso = f"es igual a {folios[0].nombre}: no se repite"
-    if folios:
-        _planear_con_folio(exp, folios[0], [f for f in clinicos if f not in folios])
+    folio = folios[0] if folios else None
+    exp.tenia_portada = folio is not None
+    sueltos = [f for f in todos if not f.datos.tiene_portada()]
+    partes: list[Parte] = []
+    if folio is not None:
+        for fuente in sueltos:
+            if _dentro_de(fuente.datos, folio.datos):
+                fuente.uso = f"sus páginas ya están en {folio.nombre}: no se repite"
+        sueltos = [f for f in sueltos if not _dentro_de(f.datos, folio.datos)]
+        partes += partes_del_folio(exp, folio)
+    vivos = _soportes_vivos(exp, sueltos)
+    if vivos is None:
         return
-    _planear_sueltos(exp, clinicos)
+    partes += [Parte(f, 1, f.datos.paginas, f.grupo, f.reconocido) for f in vivos]
 
-
-def _planear_con_folio(exp: Expediente, folio: Fuente, sueltos: list[Fuente]) -> None:
-    """Ya hay un folio unido y con portada: se copia igual, si no le falta nada."""
-    exp.tenia_portada = True
-    fuera = [f for f in sueltos if not _dentro_de(f.datos, folio.datos)]
-    for fuente in sueltos:
-        if fuente not in fuera:
-            fuente.uso = f"sus páginas ya están en {folio.nombre}: no se repite"
-    if not fuera:
-        folio.uso = "folio ya unido y con portada: se copia igual"
-        exp.plan_clinico = Plan(
-            "COPIAR", folio.ruta, portada=folio.datos.portada, explicacion=folio.uso
-        )
-        return
-    if any(f.grupo is not GRUPO_RESPUESTA for f in fuera):
-        nombres = ", ".join(f.nombre for f in fuera)
+    # Una sola respuesta a glosa, y en su renglón.
+    con_respuesta = {id(p.fuente): p.fuente for p in partes if p.grupo is GRUPO_RESPUESTA}
+    if len(con_respuesta) > 1:
+        nombres = ", ".join(f.nombre for f in con_respuesta.values())
         exp.pendiente(
-            f"el folio unido {folio.nombre} no trae estos soportes que están sueltos en la "
-            f"carpeta: {nombres}",
+            f"hay más de una respuesta a glosa distinta ({nombres}): deje solo la que va",
             inconsistencia=True,
         )
         return
-    # Solo le falta la respuesta a glosa: va de primera y el índice se corre.
-    respuestas = sorted(fuera, key=lambda f: clave_orden(f.nombre))
-    if len(respuestas) > 1 or any("RESPUESTA" in _norm(t) for t, _n in folio.datos.portada):
+    if exp.respuesta is not None and traida is not None and not con_respuesta:
         exp.pendiente(
-            f"hay más de una respuesta a glosa para el folio {folio.nombre} "
-            f"({', '.join(f.nombre for f in respuestas)}, y la que ya trae adentro si la trae): "
-            "deje solo la que va",
-            inconsistencia=True,
+            f"la respuesta a glosa ya está dentro de {folio.nombre if folio else 'los soportes'}, "
+            "pero no en su propio renglón: no se puede poner de primera en la portada"
         )
         return
-    titulo = f"1 {GRUPO_RESPUESTA.titulo}"
-    piezas = [Pieza(f.ruta, 1, f.datos.paginas, titulo) for f in respuestas]
-    datos = folio.datos
-    hojas = -(-(len(datos.portada) + 1) // RENGLONES_POR_PORTADA)
-    # Lo que se corre cada página: las de la respuesta, y la hoja de más que
-    # pueda necesitar el índice con su renglón nuevo.
-    corrimiento = sum(p.paginas for p in piezas) + hojas - datos.paginas_portada
-    piezas.append(Pieza(folio.ruta, datos.paginas_portada + 1, datos.paginas, ""))
-    portada = [[titulo, hojas + 1]] + [[t, pagina + corrimiento] for t, pagina in datos.portada]
-    for fuente in respuestas:
-        fuente.uso = "entra de primera en el folio"
-    folio.uso = "folio ya unido: se le antepone la respuesta a glosa y se corre el índice"
-    exp.plan_clinico = Plan("ARMAR", piezas=piezas, portada=portada, explicacion=folio.uso)
+
+    piezas, portada = piezas_y_portada(partes)
+    titulos = {(p.ruta, p.desde): p.etiqueta for p in piezas}
+    for fuente in vivos:
+        fuente.uso = f"entra al folio como «{titulos[(fuente.ruta, 1)]}»"
+        if not fuente.reconocido:
+            exp.aviso(f"{fuente.nombre}: no se reconoció por el nombre y quedó en OTROS")
+    de_mas = [f.nombre for f in vivos if f.grupo is not GRUPO_RESPUESTA]
+    if folio is not None and de_mas:
+        exp.aviso(
+            f"además de lo que traía el folio {folio.nombre}, entraron estos soportes que "
+            f"estaban sueltos y no venían en él: {', '.join(de_mas)}"
+        )
+    if folio is not None:
+        cuerpo = [h for p in piezas for h in mirador.ver(p.ruta).huellas[p.desde - 1 : p.hasta]]
+        suya = [[_norm(t), n] for t, n in folio.datos.portada]
+        if suya == [[_norm(t), n] for t, n in portada] and folio.datos.cuerpo() == cuerpo:
+            folio.uso = "folio ya unido, con la portada nueva y todo en su sitio: se copia igual"
+            exp.plan_clinico = Plan("COPIAR", folio.ruta, portada=portada, explicacion=folio.uso)
+            return
+        folio.uso = (
+            "folio que unió el gestor: sus soportes pasan al folio nuevo, sin la portada que traía"
+        )
+    exp.plan_clinico = Plan(
+        "ARMAR",
+        piezas=piezas,
+        portada=portada,
+        explicacion=f"se arma con {len(piezas)} soporte(s) y la portada nueva",
+    )
 
 
 def _repetidos(fuentes: list[Fuente]) -> dict[int, Fuente]:
@@ -1431,24 +1500,27 @@ def _repetidos(fuentes: list[Fuente]) -> dict[int, Fuente]:
     return sobran
 
 
-def _planear_sueltos(exp: Expediente, clinicos: list[Fuente]) -> None:
-    """No hay folio con portada: se arma con los soportes, sin repetir ninguno."""
-    sobran = _repetidos(clinicos)
-    vivos = [f for f in clinicos if id(f) not in sobran]
+def _soportes_vivos(exp: Expediente, sueltos: list[Fuente]) -> list[Fuente] | None:
+    """Los soportes sueltos que entran al folio, sin repetir ninguno.
+
+    Devuelve None (con el motivo anotado) cuando hay un PDF unido sin índice
+    que no se puede desarmar.
+    """
+    sobran = _repetidos(sueltos)
+    vivos = [f for f in sueltos if id(f) not in sobran]
 
     # Un folio que alguien unió y dejó sin índice. Si los soportes sueltos lo
     # explican entero, se arma desde ellos, que es de donde sale el índice. Si
     # no, no se sabe dónde empieza cada grupo: no se le inventa la portada.
     for unido in vivos:
-        adentro = [f for f in clinicos if sobran.get(id(f)) is unido]
+        adentro = [f for f in sueltos if sobran.get(id(f)) is unido]
         if not es_folio_sin_portada(unido, len(adentro)):
             continue
         exp.unido_sin_portada = True
         cubierto = set().union(*(set(f.datos.cuerpo()) for f in adentro)) if adentro else set()
         if adentro and set(unido.datos.cuerpo()) <= cubierto:
             unido.uso = "es la unión de los soportes sueltos: el folio se arma desde ellos"
-            _planear_sueltos(exp, [f for f in clinicos if f is not unido])
-            return
+            return _soportes_vivos(exp, [f for f in sueltos if f is not unido])
         if adentro:
             sobra = len(set(unido.datos.cuerpo()) - cubierto)
             motivo = (
@@ -1464,30 +1536,11 @@ def _planear_sueltos(exp: Expediente, clinicos: list[Fuente]) -> None:
             f"{motivo}: no se sabe dónde empieza cada grupo. Únalo de nuevo con el índice, o "
             "deje los soportes sueltos en la carpeta"
         )
-        return
-    for fuente in clinicos:
+        return None
+    for fuente in sueltos:
         if id(fuente) in sobran:
             fuente.uso = f"sus páginas ya están en {sobran[id(fuente)].nombre}: no se repite"
-    respuestas = [f for f in vivos if f.grupo is GRUPO_RESPUESTA]
-    if len(respuestas) > 1:
-        exp.pendiente(
-            f"hay {len(respuestas)} respuestas a glosa distintas "
-            f"({', '.join(f.nombre for f in respuestas)}): deje solo la que va"
-        )
-        return
-
-    piezas: list[Pieza] = []
-    for fuente, titulo in titulos_del_folio(vivos):
-        piezas.append(Pieza(fuente.ruta, 1, fuente.datos.paginas, titulo))
-        fuente.uso = f"entra al folio como «{titulo}»"
-        if not fuente.reconocido:
-            exp.aviso(f"{fuente.nombre}: no se reconoció por el nombre y quedó en OTROS")
-    exp.plan_clinico = Plan(
-        "ARMAR",
-        piezas=piezas,
-        portada=entradas_de_portada(piezas),
-        explicacion=f"se arma con {len(piezas)} soporte(s) y su portada",
-    )
+    return vivos
 
 
 # ─── Cómo queda el folio de la factura ───────────────────────────────────────
@@ -1891,6 +1944,33 @@ def _escoger_factura(exp: Expediente, mirador: Mirador) -> None:
     exp.candidatos_detallado.extend(f.ruta for f in por_clave.get("DETALLADO", []))
 
 
+def _escoger_respuesta(exp: Expediente, mirador: Mirador) -> None:
+    """La respuesta a glosa de la factura, entre los PDF de la carpeta de respuestas.
+
+    Es el `RTA_ADRES_HUS######.pdf` que arma el motor. Manda el nombre; si
+    ninguno se llama así, vale el PDF que nombre la factura. Si hay dos
+    distintos no se adivina cuál va.
+    """
+    todos = exp.de_origen(ORIGEN_RESPUESTAS, (".pdf",))
+    con_nombre = [f for f in todos if clasificar_con_marca(f.nombre)[0] is GRUPO_RESPUESTA]
+    candidatas = con_nombre or todos
+    for fuente in candidatas:
+        fuente.datos = mirador.ver(fuente.ruta)
+    distintas = {f.datos.sha1 for f in candidatas}
+    if len(distintas) > 1:
+        nombres = ", ".join(f.nombre for f in candidatas)
+        exp.pendiente(
+            f"en la carpeta de respuestas hay {len(distintas)} respuestas a glosa distintas de "
+            f"esta factura ({nombres}): no se escogió ninguna",
+            inconsistencia=True,
+        )
+        return
+    if candidatas:
+        exp.respuesta = candidatas[0].ruta
+        for copia in candidatas[1:]:
+            copia.uso = f"es una copia de {candidatas[0].nombre}: no hace falta"
+
+
 def _clasificar_lo_del_gestor(exp: Expediente, mirador: Mirador) -> None:
     """Mira cada archivo de la carpeta del gestor y anota lo que no puede entrar."""
     imagenes: list[str] = []
@@ -1936,7 +2016,7 @@ def inventariar(
     cuadre: Path | None = None,
 ) -> tuple[Paquete, Mirador]:
     """Recorre las carpetas, mira cada archivo y decide el plan de cada factura."""
-    paquete = Paquete(soportes, facturas_xml, detallados)
+    paquete = Paquete(soportes, facturas_xml, detallados, respuestas=respuestas)
     recorrer_soportes(soportes, recorrer(soportes), paquete)
 
     def arbol_de(carpeta: Path | None) -> Arbol:
@@ -2043,13 +2123,7 @@ def _planear(exp: Expediente, paquete: Paquete, mirador: Mirador, esperado: floa
     exp.detallado_en_excel = not exp.candidatos_detallado and any(
         f.ruta.suffix.lower() in _EXCEL for f in exp.de_origen(ORIGEN_DETALLADOS)
     )
-    respuestas = exp.de_origen(ORIGEN_RESPUESTAS, (".pdf",))
-    exp.respuesta = respuestas[0].ruta if respuestas else None
-    if len(respuestas) > 1:
-        exp.aviso(
-            f"en la carpeta de respuestas hay {len(respuestas)} PDF de esta factura: se usó "
-            f"{respuestas[0].nombre}"
-        )
+    _escoger_respuesta(exp, mirador)
     exp.esperado = esperado
     if exp.carpetas or exp.archivos:
         planear_clinico(exp, paquete, mirador)
@@ -2086,10 +2160,13 @@ def estado_inicial(exp: Expediente) -> str:
     """En cuál de los cinco estados llegó la factura."""
     if not (exp.carpetas or exp.archivos) or exp.inconsistencias or not exp.clinicos():
         return ESTADO_INCOMPLETO
-    if exp.tenia_portada:
+    if exp.tenia_portada and exp.plan_clinico.modo == "COPIAR":
+        # El folio ya venía con la portada nueva y todo en su sitio.
         completa = exp.tenia_factura_completa and bool(exp.de_clase(CLASE_XML))
         return ESTADO_COMPLETO if completa else ESTADO_FALTA_FACTURA
-    return ESTADO_SIN_PORTADA if exp.unido_sin_portada else ESTADO_SEPARADOS
+    if exp.tenia_portada or exp.unido_sin_portada:
+        return ESTADO_SIN_PORTADA  # unido, sin portada o con la vieja (sin la respuesta)
+    return ESTADO_SEPARADOS
 
 
 # ─── Armar y comprobar ───────────────────────────────────────────────────────
@@ -2140,38 +2217,42 @@ class Manifiesto:
             self.zona.texto(self.ruta, json.dumps(self.datos, ensure_ascii=False, indent=0))
 
 
-# Las medidas del índice que deja PDFsam, tomadas del folio que el gestor armó
-# para la HUS461890 (17-11-2026): Helvetica de 13,17 puntos, el renglón desde
-# 67, la página desde 508 con dos espacios adelante, y 23 puntos entre renglones.
-_PORTADA_LETRA = 13.17
-_PORTADA_IZQUIERDA = 67.0
-_PORTADA_DERECHA = 508.0
-_PORTADA_PRIMERA = 68.0
-_PORTADA_SALTO = 23.0
+# Las medidas de la portada que mostró Yesid el 17-11-2026, que es la carátula de
+# `unir_soportes_adres.py`: hoja carta, Helvetica de 11 puntos, el renglón desde
+# 60, el número de la página pegado a la derecha en 552, el primer renglón a 70
+# del borde de arriba, 25 entre renglones, y la línea 2 puntos por debajo.
+_PORTADA_LETRA = 11.0
+_PORTADA_IZQUIERDA = 60.0
+_PORTADA_DERECHA = 552.0
+_PORTADA_PRIMERA = 70.0
+_PORTADA_SALTO = 25.0
 
 
 def hoja_de_portada(entradas: list[list]):
-    """El índice, como lo deja PDFsam: renglón, línea y página."""
+    """La portada: «1.RESPUESTA A GLOSA ______ 2», un renglón por soporte."""
     fitz = _fitz()
     doc = fitz.open()
     for inicio in range(0, len(entradas), RENGLONES_POR_PORTADA):
         pagina = doc.new_page(width=612, height=792)
         y = _PORTADA_PRIMERA
         for titulo, numero in entradas[inicio : inicio + RENGLONES_POR_PORTADA]:
+            cifra = str(numero)
+            de_la_cifra = fitz.get_text_length(cifra, fontname="helv", fontsize=_PORTADA_LETRA)
             # Un nombre muy largo se escribe más pequeño, para que no tape la página.
             letra = _PORTADA_LETRA
-            cabe = _PORTADA_DERECHA - _PORTADA_IZQUIERDA - 12
+            cabe = _PORTADA_DERECHA - _PORTADA_IZQUIERDA - de_la_cifra - 24
             ancho = fitz.get_text_length(titulo, fontname="helv", fontsize=letra)
             if ancho > cabe:
                 letra = max(5.0, letra * cabe / ancho)
                 ancho = fitz.get_text_length(titulo, fontname="helv", fontsize=letra)
             pagina.insert_text((_PORTADA_IZQUIERDA, y), titulo, fontname="helv", fontsize=letra)
             pagina.insert_text(
-                (_PORTADA_DERECHA, y), f"  {numero}", fontname="helv", fontsize=_PORTADA_LETRA
+                (_PORTADA_DERECHA - de_la_cifra, y), cifra, fontname="helv", fontsize=_PORTADA_LETRA
             )
-            desde = _PORTADA_IZQUIERDA + ancho + 7
-            if desde < _PORTADA_DERECHA:
-                pagina.draw_line((desde, y - 0.3), (_PORTADA_DERECHA + 0.3, y - 0.3), width=0.5)
+            desde = _PORTADA_IZQUIERDA + ancho + 6
+            hasta = _PORTADA_DERECHA - de_la_cifra - 6
+            if hasta > desde:
+                pagina.draw_line((desde, y + 2), (hasta, y + 2), width=0.5)
             y += _PORTADA_SALTO
     return doc
 
@@ -2495,9 +2576,14 @@ COLUMNAS_CONTROL = (
 
 
 def _portada_dicha(exp: Expediente) -> str:
+    plan = exp.plan_clinico
+    if exp.tenia_portada and plan.modo == "COPIAR":
+        return "SÍ, ya traía la nueva"
+    if exp.tenia_portada and plan.modo:
+        return "Traía la vieja: se le puso la nueva" if exp.armado else "Trae la vieja"
     if exp.tenia_portada:
-        return "SÍ, ya la traía"
-    if exp.plan_clinico.portada:
+        return "Trae la vieja"
+    if plan.portada:
         return "SÍ, se le puso" if exp.armado else "Se le pone al armar"
     return "NO"
 
@@ -2525,8 +2611,7 @@ def _soportes_encontrados(exp: Expediente) -> int:
     if plan.modo == "COPIAR":
         return en_el_indice
     if plan.modo == "ARMAR":
-        sueltos = {p.ruta for p in plan.piezas if p.etiqueta}
-        return len(sueltos) + (en_el_indice if any(not p.etiqueta for p in plan.piezas) else 0)
+        return len(plan.piezas)  # cada soporte suelto, y cada tramo del folio que unió el gestor
     return len([f for f in exp.clinicos() if not f.datos.tiene_portada()]) or en_el_indice
 
 
@@ -2853,7 +2938,7 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
         "  del servidor solo se leyeron: no se movió, renombró ni cambió ninguno.",
         "",
         "  <RESPONSABLE>\\<HUS######>\\",
-        "      …_EPICRIS.pdf   la portada (el índice) y los soportes, en el orden del área",
+        "      …_EPICRIS.pdf   la portada, la respuesta a glosa y los soportes, en su orden",
         "      …_FACTURA.pdf   la factura, el detallado sin lo aceptado, la DIAN y la nota crédito",
         "      …_FACTURA.xml   el XML de la factura, copiado tal cual",
         f"  {NOMBRE_CONTROL}   una fila por factura, y el resumen",
@@ -2867,6 +2952,7 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
         f"  Facturas   : {paquete.facturas_xml or '(no se encontró)'}",
         f"  Detallados : {paquete.detallados or '(no se encontró)'}",
         f"  CUADRE     : {paquete.cuadre or '(no hay)'}",
+        f"  Respuestas : {paquete.respuestas or '(no hay carpeta de respuestas a glosa)'}",
         "",
         "LAS CUENTAS" + ("" if aplicado else "  (SIMULACIÓN: en esta corrida no se armó nada)"),
     ]
@@ -2948,7 +3034,11 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--soportes", type=Path, help="Carpeta de los soportes, si no es «4. SOPORTES».")
     p.add_argument("--facturas-xml", type=Path, help="Carpeta de las facturas y los XML.")
     p.add_argument("--detallados", type=Path, help="Carpeta de los detallados.")
-    p.add_argument("--respuestas", type=Path, help="Carpeta con las respuestas a glosa en PDF.")
+    p.add_argument(
+        "--respuestas",
+        type=Path,
+        help="Carpeta con las respuestas a glosa en PDF, si no es «RTA_ADRES_EVIDENCIAS».",
+    )
     p.add_argument("--notas", type=Path, help="Carpeta con las notas crédito en PDF.")
     p.add_argument("--cuadre", type=Path, help="El CUADRE_SIN_ACEPTADO, si no está en DETALLADOS.")
     p.add_argument(
@@ -2986,17 +3076,20 @@ def main(argv: list[str] | None = None) -> int:
         detallados = _carpeta_dada(args.detallados, paquete_dir) or (
             paquete_dir and buscar_carpeta(paquete_dir, CARPETA_DETALLADOS)
         )
+        respuestas = _carpeta_dada(args.respuestas, paquete_dir) or (
+            paquete_dir and buscar_carpeta(paquete_dir, CARPETA_RESPUESTAS)
+        )
         if not soportes or not Path(soportes).is_dir():
             raise ValueError("No encontré la carpeta de los soportes. Désela con --soportes.")
         for nombre, carpeta in (("facturas", facturas), ("detallados", detallados)):
             if not carpeta or not Path(carpeta).is_dir():
                 logger.warning("OJO: no encontré la carpeta de %s; se sigue sin ella.", nombre)
-        for nombre, carpeta in (("--respuestas", args.respuestas), ("--notas", args.notas)):
-            if carpeta is not None and not carpeta.is_dir():
+        for nombre, carpeta in (("--respuestas", respuestas), ("--notas", args.notas)):
+            if carpeta and not Path(carpeta).is_dir():
                 raise ValueError(f"No existe la carpeta de {nombre}: {carpeta}")
         if args.cuadre is not None and not args.cuadre.is_file():
             raise ValueError(f"No existe el archivo de --cuadre: {args.cuadre}")
-        fuentes = [paquete_dir, soportes, facturas, detallados, args.respuestas, args.notas]
+        fuentes = [paquete_dir, soportes, facturas, detallados, respuestas, args.notas]
         if (args.cuadre is not None and _esta_dentro(args.cuadre, args.salida)) or any(
             _esta_dentro(args.salida, Path(c)) or _esta_dentro(Path(c), args.salida)
             for c in fuentes
@@ -3014,12 +3107,16 @@ def main(argv: list[str] | None = None) -> int:
     detallados = Path(detallados) if detallados and Path(detallados).is_dir() else None
     logger.info("Soportes   : %s", soportes)
     logger.info("Facturas   : %s", facturas or "(no hay)")
+    respuestas = Path(respuestas) if respuestas else None
     logger.info("Detallados : %s", detallados or "(no hay)")
+    logger.info(
+        "Respuestas : %s", respuestas or "(no hay) — los folios se arman sin la respuesta a glosa"
+    )
     logger.info("Resultados : %s", args.salida)
     zona = Zona(args.salida)
     logger.info("Mirando cada archivo, solo para leer. En el servidor puede tardar varios minutos.")
     paquete, mirador = inventariar(
-        Path(soportes), facturas, detallados, zona, args.respuestas, args.notas, args.cuadre
+        Path(soportes), facturas, detallados, zona, respuestas, args.notas, args.cuadre
     )
 
     a_armar: set[str] | None = None

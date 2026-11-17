@@ -1816,6 +1816,16 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - La «portada» es la hoja de índice con que abre el folio de los soportes, y
     se sigue «el formato real que ya se utiliza en este paquete». El orden de
     los soportes es el de la hoja del área, de la que mandó la foto.
+  - **La respuesta a glosa está en la carpeta `RTA_ADRES_EVIDENCIAS` del
+    paquete** («aca en esta ruta esta la repsuesta de la glosa
+    "…\7.PAQUETE 31112-  Septiembre 18\RTA_ADRES_EVIDENCIAS"»), y **va en la
+    portada** («y esa va en la portada debe ir»). Mandó la imagen de cómo es:
+    «1.RESPUESTA A GLOSA ____ 2», «2.HISTORIA CLINICA ____ 3», «3.AYUDAS
+    DIAGNOSTICAS ____ 5». Es la carátula de `unir_soportes_adres.py`.
+  - **A las carpetas «…-OK» se les cambia la portada:** «quitarle la portada
+    vieja que tienen las carpetas que tienen ok y dejar las nuevas con su
+    repsuesta y todo». La vieja es el índice de PDFsam («2 HISTORIA CLINICA»,
+    «6 OTROS»), que no trae la respuesta.
 
   → *Sin preguntar:* en un paquete donde los gestores ya unieron folios a mano
   se usa `tools/expedientes_adres.py`, primero en simulación, después con
@@ -1829,18 +1839,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
     `…_EPICRIS.pdf` (portada y soportes) y `…_FACTURA.pdf` (factura y
     detallado). Su mismo pedido decía: «Si existe un orden establecido
     diferente, respétalo».
-  - *Lo propuso Claude* (falta que lo confirme): el folio de los soportes se
-    arma aunque todavía no esté la respuesta a glosa. Cuando se generen, se
-    corre otra vez con `--respuestas` y entran de primeras.
+  - *Lo propuso Claude:* si el paquete tiene carpeta de respuestas, la factura
+    que no tenga la suya queda pendiente (no se arma sin ella). Si no hay
+    carpeta de respuestas, los folios se arman sin la respuesta y se avisa.
+  - *Lo propuso Claude:* en la portada nueva los renglones van numerados de
+    seguido (1, 2, 3…), como en la imagen. Los números que el gestor le había
+    puesto a sus archivos («6 OTROS») no se conservan.
+  - *Lo propuso Claude:* los soportes que estén sueltos en una carpeta «…-OK»
+    y no vinieran en el folio que unió el gestor también entran al folio
+    nuevo, y queda el aviso con sus nombres.
   - *Lo propuso Claude:* a una factura PENDIENTE no se le arma nada, ni
     siquiera el folio que sí estaba bien. Así, toda carpeta de resultados es
     de una factura completa y comprobada.
   - *Lo propuso Claude:* si el PDF de la factura trae pegado el detallado de
     antes de quitarle lo aceptado, en el folio va el vigente en su lugar. Es
     lo que ya hacía `unir_soportes_adres.py` («el archivo aparte manda»).
-  - *Lo propuso Claude:* en la portada, el 1 es siempre de la respuesta a
-    glosa. Los demás soportes arrancan en 2, como en el folio de ejemplo
-    («2 HISTORIA CLINICA»).
 
 ### 5.5 Otras entidades
 
