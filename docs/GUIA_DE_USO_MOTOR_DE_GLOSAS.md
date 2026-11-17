@@ -668,6 +668,8 @@ ve:** todos los roles.
 | **📦 PDF de todas (ZIP)** | Un PDF de evidencia por factura, todos en un ZIP. |
 | **Todas · Pendientes · En proceso · Cerradas** | Filtran la lista. Cada uno dice cuántas facturas del paquete hay en ese estado, con o sin filtro. |
 | **Valor glosado** (al abrir una factura) | Todo lo que glosó el ADRES en la factura, la misma cifra de la lista. Si trae glosa total, dice cuánto es: esa parte no se responde renglón por renglón. |
+| **Responder las N juntas** (en el aviso de las causales que se repiten) | Abre la ventana «Responder N glosas de una vez», que le pone la misma observación técnica, y si se quiere la misma decisión, a varias glosas de la misma causal. No toca valores ni cantidades. |
+| **Marcar todas**, **Solo las que faltan** y **Mayús + clic** (en esa ventana) | Al abrir, salen marcadas solo las glosas que no tienen decisión. **Marcar todas** marca también las que ya la tienen. **Solo las que faltan** vuelve a lo de antes. Con **Mayús + clic** se marca un tramo seguido. Arriba dice cuántas van marcadas y cuántas de esas ya tenían decisión. Antes de cambiarlas, pregunta. Si son más de 200, las guarda por partes. |
 
 ### 3.7 Conciliaciones
 
