@@ -1854,6 +1854,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - *Lo propuso Claude:* si el PDF de la factura trae pegado el detallado de
     antes de quitarle lo aceptado, en el folio va el vigente en su lugar. Es
     lo que ya hacía `unir_soportes_adres.py` («el archivo aparte manda»).
+  - *Lo propuso Claude* (17-11, después de la simulación de verdad, que dejó 5
+    facturas pendientes por un segundo XML «PR…»; falta que Yesid diga qué son):
+    al expediente solo se copia el XML de la factura. El XML de su nota
+    crédito, una respuesta de la DIAN sobre ella o el documento de otra
+    empresa no frenan la factura: se anotan o se avisan con su nombre y su
+    NIT. Otra factura del mismo hospital, o una nota sobre otra factura, sí la
+    dejan pendiente.
+  - *Hecho, no decisión* (17-11): el CUADRE del 13-11 leyó las 37 facturas y
+    ningún detallado quedó pendiente. Los PDF de la carpeta `DETALLADOS` del
+    paquete sí son los de sin lo aceptado. El CUADRE no está en esa carpeta:
+    se le da al bot con `--cuadre
+    "D:\USUARIO CARTERA\Documents\ADRES 17-11-2026\CUADRE_SIN_ACEPTADO_31112.xlsx"`.
 
 ### 5.5 Otras entidades
 

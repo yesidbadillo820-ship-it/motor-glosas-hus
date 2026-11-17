@@ -88,7 +88,15 @@ REM 3) TODO el paquete.
 ```
 
 La primera línea de la pantalla dice `Expedientes del ADRES · versión
-17-11-2026`. Si no sale, el PC todavía no tiene esta versión.
+17-11-2026-B`. Si dice otra, el PC todavía no tiene esta versión: se corre
+`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal).
+
+Al terminar, la pantalla trae:
+- las cuentas, con el número adelante;
+- las facturas **pendientes**, una por una, con su motivo completo;
+- los **avisos** agrupados (cuántas facturas y cuáles).
+
+Con pegar la pantalla en el chat basta para saber qué pasó, sin abrir el Excel.
 
 El asterisco en `7.PAQUETE 31112*` es a propósito: el nombre de esa carpeta
 lleva dos espacios seguidos, que al copiar y pegar se pierden.
@@ -199,6 +207,30 @@ sistema es la epicrisis: así viene nombrada desde la radicación.
 - un archivo cuyo nombre dice otra factura, o una carpeta de otra factura
   metida dentro, no se usan.
 
+**Los otros XML de la carpeta.** Al lado del XML de la factura puede haber
+otros que no lo son. El bot abre cada uno y dice qué es: el documento (factura,
+nota crédito, nota débito o respuesta), su número, quién lo expidió (nombre y
+NIT) y sobre qué factura es. Ninguno se copia al expediente. Y no todos son un
+error:
+
+| El XML es… | Qué pasa |
+|---|---|
+| la nota crédito o débito **de esta factura** | Se anota en las observaciones. Si no está su PDF, avisa que el folio va sin la nota |
+| una respuesta **sobre esta factura** (la validación de la DIAN, un acuse de recibo) | Se anota y se sigue |
+| una nota o una respuesta **sobre otra factura** del hospital | La factura queda pendiente: la carpeta está revuelta |
+| el documento de **otra empresa** (la factura del proveedor que el gestor dejó de soporte) | Avisa con el nombre y el NIT, y se sigue |
+| otra factura **del mismo hospital**, o uno que no dice quién lo expidió | La factura queda pendiente |
+
+El XML de la factura es siempre una factura: una respuesta de la DIAN que solo
+la nombra no pasa por ella.
+
+**Los otros PDF de la carpeta de facturas.** Un PDF que nombra la factura y no
+es la factura, el detallado, la representación gráfica ni una nota no entra a
+ningún folio, y **se avisa** con lo que parece ser, para que alguien lo mire.
+El único que no se avisa es el `…_INFOPOL.pdf` de la póliza, que siempre está.
+Una representación gráfica o una nota crédito que nombra otra factura deja la
+factura pendiente.
+
 **Los soportes sueltos.** En la carpeta del gestor suelen quedar soportes al
 lado de las carpetas, sin meter (`HUS392861-MEDICAMENTOS.pdf`). Si el nombre
 dice la factura y están con el mismo responsable, se toman como de esa factura
@@ -221,6 +253,21 @@ hay que pasarla a PDF. Un Word u otro archivo queda en las observaciones.
    - que el XML copiado sea idéntico al original.
 3. Solo si los tres pasan reciben su nombre final. Si alguno no pasa, no queda
    nada con nombre final y la factura sale como «NO PASÓ».
+
+Cuando una página no es la del original, el motivo dice cuáles son, de qué
+archivo salieron y qué les pasa: «dicen lo mismo, pero no se ven igual» o «no
+dicen lo mismo».
+
+**El piloto del 17-11-2026.** Las tres primeras facturas que se armaron en el
+PC de cartera no pasaron esta comprobación, y el bot no dejó ningún archivo. La
+causa que se reprodujo en laboratorio: al copiar una página a un PDF nuevo no
+se copiaba su «grupo de transparencia», un dato de la página que dice en qué
+colores se dibuja y se mezcla. Lo traen todas las páginas de los PDF que salen
+de Word, de Excel o de un navegador, y sin él hasta el texto negro queda
+dibujado apenas distinto. Desde la versión `17-11-2026-B` el bot copia ese dato
+con cada página, y con su perfil de color si lo trae: la página armada queda
+igual a la original. (Al escribir esto faltaba repetir el piloto en el PC para
+confirmar que era la misma causa.)
 
 En el PC de cartera el antivirus abre cada archivo recién escrito y, por un
 instante, Windows contesta «Acceso denegado». El bot espera y vuelve a
@@ -274,14 +321,20 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 - **No mete imágenes ni Word.** Los avisa para que se pasen a PDF.
 - **No pasa el detallado de Excel a PDF.** Eso lo hace
   `descontar_aceptado_detallado.py` con `excel_a_pdf.py`.
+- **No copia al expediente ningún otro XML** (el de la nota crédito, el de un
+  proveedor, una respuesta de la DIAN). El folio lleva el XML de la factura.
+- **No arma una página que tenga capas apagadas** (es raro): al copiarla, lo
+  apagado se vería. La comprobación la frena y la factura queda pendiente.
 - **No borra nada.** Si una factura que ya estaba armada queda pendiente en
   una corrida posterior, sus archivos viejos siguen en resultados y el control
   dice «no lo use».
 
 ## Pruebas
 
-`tests/test_tools/test_expedientes_adres.py` (114 pruebas). Arman paquetes de
+`tests/test_tools/test_expedientes_adres.py` (138 pruebas). Arman paquetes de
 mentiras con la misma forma de los de verdad y comprueban cada estado, el
 orden, lo repetido, la hoja del paciente equivocado, el detallado pegado, el
 XML, la segunda corrida, lo que pasa cuando algo falla y que los originales no
-cambian.
+cambian. Desde el piloto del 17-11 también: las páginas con transparencias (y
+que, sin copiar su grupo, la comprobación frena y dice cuáles), los XML que no
+son el de la factura y lo que sale en la pantalla.
