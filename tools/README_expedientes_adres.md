@@ -24,7 +24,10 @@ documentos de otra factura». Ese mismo día precisó tres cosas:
 - «esa va en la portada debe ir»: la portada es «1.RESPUESTA A GLOSA»,
   «2.HISTORIA CLINICA», «3.AYUDAS DIAGNOSTICAS»…;
 - «quitarle la portada vieja que tienen las carpetas que tienen ok y dejar las
-  nuevas con su respuesta y todo».
+  nuevas con su respuesta y todo»;
+- y, cuando vio que los finales estaban en la carpeta de resultados y no en el
+  servidor: «necesito que los cambios queden aca», con la ruta de
+  `4. SOPORTES`. De ahí sale `--publicar` (más abajo).
 
 ## En qué se diferencia de `unir_soportes_adres.py`
 
@@ -88,7 +91,7 @@ REM 3) TODO el paquete.
 ```
 
 La primera línea de la pantalla dice `Expedientes del ADRES · versión
-17-11-2026-B`. Si dice otra, el PC todavía no tiene esta versión: se corre
+17-11-2026-C`. Si dice otra, el PC todavía no tiene esta versión: se corre
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal).
 
 Al terminar, la pantalla trae:
@@ -110,6 +113,7 @@ abrir los que no cambiaron.
 | `--paquete` | La carpeta del paquete (acepta `*`) |
 | `--salida` | La carpeta de resultados. Tiene que quedar **fuera** del paquete |
 | `--aplicar` | Armar de verdad. Sin esto solo simula |
+| `--publicar` | Además, dejar los finales en la carpeta de cada factura, dentro de `4. SOPORTES`. Va con `--aplicar` |
 | `--piloto N` | Armar solo N facturas, una de cada estado mientras alcance |
 | `--solo HUS1,HUS2` | Armar solo esas facturas. El control sigue trayendo todo el paquete |
 | `--respuestas` | La carpeta de las respuestas a glosa, si no es `RTA_ADRES_EVIDENCIAS` |
@@ -120,6 +124,35 @@ abrir los que no cambiaron.
 Se puede correr las veces que haga falta, y se puede cortar: lo ya mirado y lo
 ya armado no se pierden. Lo que ya está armado y no cambió no se arma otra vez;
 se vuelve a comprobar.
+
+## Dejar los finales en la carpeta de los gestores (`--publicar`)
+
+Sin `--publicar` el bot no escribe nada en el paquete: los finales quedan solo
+en la carpeta de resultados. Con `--publicar`, además:
+
+- los finales de cada factura **completa y comprobada** se copian a su carpeta
+  de `4. SOPORTES` (la misma del gestor: `CAROLINA\HUS461890-OK\`);
+- cada archivo se copia con otro nombre, se compara con el de la carpeta de
+  resultados y solo entonces toma su nombre;
+- el archivo que había con ese nombre **no se borra**: pasa a una carpeta
+  hermana de `4. SOPORTES`, llamada `4. SOPORTES - ANTERIOR <fecha>`, con la
+  misma carpeta y el mismo nombre. Si ahí ya hay uno, el nuevo queda como
+  «nombre (2)»: lo guardado nunca se pisa;
+- los demás archivos de la carpeta (los soportes sueltos, los apuntes) no se
+  tocan;
+- una factura pendiente no se publica;
+- con `--piloto` o `--solo`, solo se publican esas.
+
+Si se corre otra vez, lo que ya quedó igual no se vuelve a copiar ni a guardar.
+La factura sale entonces en estado 1 (completa), porque su carpeta ya tiene el
+folio con la portada nueva.
+
+Si un archivo está abierto en un visor, Windows no deja reemplazarlo: esa
+factura no se publica, el archivo del gestor queda en su sitio y el control lo
+dice. Se cierra el visor y se corre otra vez.
+
+Para devolver una carpeta a como estaba: se pasan a mano los archivos de
+`4. SOPORTES - ANTERIOR <fecha>` a su carpeta, encima de los nuevos.
 
 ## Los cinco estados
 
@@ -207,6 +240,37 @@ sistema es la epicrisis: así viene nombrada desde la radicación.
 - un archivo cuyo nombre dice otra factura, o una carpeta de otra factura
   metida dentro, no se usan.
 
+**El folio de la factura, como lo arman los gestores.** En el 31112 cada
+gestor armó su `…_FACTURA.pdf` así: la factura, el detallado, la representación
+gráfica y, de última, **la nota crédito de la factura anterior** (la que se
+anuló para volver a facturar). Esa nota nombra la factura vieja y no la nueva.
+El folio nuevo queda igual, con el detallado vigente:
+
+1. la factura y la representación gráfica salen del PDF de `2.FACTURA-XML`;
+2. el detallado es el vigente, el de la carpeta `DETALLADOS`;
+3. la nota crédito sale del folio que ya había armado el gestor: desde su
+   primera hoja de nota hasta el final.
+
+Lo que frena la factura:
+- la nota del folio nombra **otra factura de este mismo paquete**;
+- hay una nota crédito suelta de otra factura y el folio del gestor no trae
+  ninguna nota: no hay cómo saber que sea de esta.
+
+Lo que solo avisa: una nota suelta que no es la que el gestor dejó en su folio.
+No entra. Si la nota suelta es la misma del folio, no se repite.
+
+**Una hoja de otra factura dentro de la factura.** Se mira hoja por hoja. Si el
+PDF de la factura trae una hoja que nombra otra factura de este paquete y no
+esta, la factura queda pendiente. Pasó de verdad: la HUS461890 traía la
+representación gráfica de la HUS461980, que es el mismo número con dos cifras
+cambiadas de sitio.
+
+**La factura del proveedor (`FACOSTE`).** El `…_FACOSTE.pdf` y el
+`…_FACOSTE.xml` son la factura del proveedor del material de osteosíntesis. No
+entran a ningún folio: se copian tal cual, con su mismo nombre, a la carpeta
+final de la factura. (Lo propuso Claude por el nombre que les ponen los
+gestores, que es el de un archivo propio; falta que Yesid lo confirme.)
+
 **Los otros XML de la carpeta.** Al lado del XML de la factura puede haber
 otros que no lo son. El bot abre cada uno y dice qué es: el documento (factura,
 nota crédito, nota débito o respuesta), su número, quién lo expidió (nombre y
@@ -266,8 +330,19 @@ colores se dibuja y se mezcla. Lo traen todas las páginas de los PDF que salen
 de Word, de Excel o de un navegador, y sin él hasta el texto negro queda
 dibujado apenas distinto. Desde la versión `17-11-2026-B` el bot copia ese dato
 con cada página, y con su perfil de color si lo trae: la página armada queda
-igual a la original. (Al escribir esto faltaba repetir el piloto en el PC para
-confirmar que era la misma causa.)
+igual a la original. El armado de esa noche lo confirmó: con ese arreglo pasaron
+20 facturas de las 23 que se intentaron.
+
+**Las tres que todavía no pasaron** dejaron dos arreglos más (versión
+`17-11-2026-C`):
+- en una historia clínica de 550 páginas fallaban 36 salteadas: el tope de
+  objetos que se copian por cada grupo era de todo el archivo, y se acababa a
+  la mitad. Ahora es de cada grupo;
+- si una página no queda igual, se hace un **segundo intento** con sus notas y
+  sus campos ya fijos en la página (la librería no copia las notas que van
+  agrupadas con otra). Solo vale si así la página queda idéntica; si no, la
+  factura queda pendiente y el motivo dice qué trae esa página (anotaciones,
+  campos, enlaces, capas, grupo).
 
 En el PC de cartera el antivirus abre cada archivo recién escrito y, por un
 instante, Windows contesta «Acceso denegado». El bot espera y vuelve a
@@ -331,10 +406,13 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 
 ## Pruebas
 
-`tests/test_tools/test_expedientes_adres.py` (138 pruebas). Arman paquetes de
+`tests/test_tools/test_expedientes_adres.py` (159 pruebas). Arman paquetes de
 mentiras con la misma forma de los de verdad y comprueban cada estado, el
 orden, lo repetido, la hoja del paciente equivocado, el detallado pegado, el
 XML, la segunda corrida, lo que pasa cuando algo falla y que los originales no
 cambian. Desde el piloto del 17-11 también: las páginas con transparencias (y
 que, sin copiar su grupo, la comprobación frena y dice cuáles), los XML que no
-son el de la factura y lo que sale en la pantalla.
+son el de la factura y lo que sale en la pantalla. Y desde el armado entero de
+esa noche: la nota crédito del folio del gestor, el `FACOSTE`, la hoja de otra
+factura, el segundo intento y `--publicar` (que no borra, no pisa lo guardado y
+no deja nada a medias si un archivo está abierto).
