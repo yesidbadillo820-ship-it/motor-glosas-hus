@@ -93,8 +93,12 @@ def test_cada_cosa_lleva_a_su_lista_y_a_su_excel():
 
 
 def test_la_pantalla_no_dice_que_cambia_nada():
-    """Solo lee: los nombres propuestos son una guía."""
-    assert "Nada se cambió: los nombres propuestos son una guía." in ASISTENTE
+    """En Y: solo se lee: los nombres propuestos son una guía. Lo único que se
+    le pide al motor que haga es actualizar el informe y, desde el 17-11-2026
+    (RF-17), preparar el paquete, que es una copia aparte."""
+    assert "En Y: no se cambió nada: los nombres propuestos son una guía." in ASISTENTE
+    assert ASISTENTE.count("method: 'POST'") == 2
+    assert "api('/radicacion-y/asistente/paquete', { method: 'POST'" in ASISTENTE
     assert "Nada de esto envía ni cambia nada en Y:." in ASISTENTE
     for verbo in ("method: 'DELETE'", "method: 'PUT'", "method: 'PATCH'"):
         assert verbo not in ASISTENTE
@@ -107,7 +111,7 @@ def test_tiene_su_estilo_con_las_variables_de_la_pagina():
     estilos = estilos[: estilos.index("/* 04-11-2026 (RF-10)")]
     assert "var(--st-verde)" in estilos and "var(--border)" in estilos
     # Lo escondido con «hidden» no se ve aunque su clase le ponga display.
-    assert ".ar [hidden] { display: none !important; }" in estilos
+    assert ".ar [hidden], .ar-ventana [hidden] { display: none !important; }" in estilos
 
 
 # ── En el navegador, contra el motor de verdad ──────────────────────────────
@@ -210,7 +214,7 @@ async function entrar(nav, usuario) {
   await page.selectOption('#ar-filtros select[data-filtro="quien"]', 'KARIN');
   await page.waitForFunction(() => /con lo escogido/.test(document.querySelector('#ar-resultados .ar-cuenta').textContent), null, { timeout: 15000 });
   salida.filtrada = limpio(await page.textContent('#ar-resultados .ar-cuenta'));
-  salida.solo_karin = await page.$$eval('#ar-resultados tbody tr td:nth-child(2) .ar-debajo', (xs) => xs.every((x) => /KARIN/.test(x.textContent)));
+  salida.solo_karin = await page.$$eval('#ar-resultados tbody tr td:nth-child(3) .ar-debajo', (xs) => xs.every((x) => /KARIN/.test(x.textContent)));
   salida.pagina_vuelve_a_1 = /Pág 1/.test(await page.textContent('#ar-resultados .v2-paginas'));
   salida.limpiar_visible = await page.$eval('#ar-limpiar', (x) => getComputedStyle(x).display !== 'none');
   await page.click('#ar-limpiar');
