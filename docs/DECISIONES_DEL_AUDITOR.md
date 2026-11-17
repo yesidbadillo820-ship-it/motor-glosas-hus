@@ -1919,6 +1919,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
     Se le preguntó «¿Las de Guane van igual?» y escogió «Como dijo la
     clínica»: RE9602 y el texto de la clínica. → *Sin preguntar:* estas 9 se
     cargan así. *(03-11-2026 · chat, preguntas con opciones)*
+  - **17-11-2026, Socorro, 2 de las 30.** Son DHMB1049970 y DHMB1057270
+    (AU2103, $1.997.046). En el archivo del 13-11, la clínica las cambió a
+    RE9701, que es un código de devolución y SIIFA no lo recibe en una glosa.
+    El texto decía «IPS ACEPTA GLOSA… SUBSANADA». Se le preguntó si iban con
+    RE9702 o con RE9901, y respondió: «RE9901 las dos de SURA». Van con el
+    texto de la clínica, sin cambios. → *Sin preguntar:* estas 2 se cargan
+    así. *(17-11-2026 · chat)*
 
 - **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
   Yesid: «trabajemos este excel como se han trabajado los archivos de tramite

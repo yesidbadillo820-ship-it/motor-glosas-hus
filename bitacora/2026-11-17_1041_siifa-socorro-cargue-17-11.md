@@ -87,9 +87,15 @@ completo de cada IPS y pasarlo por `siifa_estado_tramite.py
   `D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO\EVIDENCIAS_17NOV`;
 - las 68 que vencían el 17-11 entraron ese mismo día.
 
+**Las 2 de EPS SURA (17-11).** El auditor decidió «RE9901 las dos de SURA».
+Quedó en OT-08 del registro de decisiones. Se entregó
+`CARGAR_SOCORRO_SURA2_17NOV.xlsx`, con las 2, RE9901 y el texto de la clínica
+sin cambios. Se le avisó que ese texto empieza «IPS ACEPTA GLOSA», mientras
+que RE9901 dice que el hospital no acepta.
+
 #### PENDIENTE
 - Los informes de las glosas ratificadas de las 4 IPS, para armar la subsanación.
-- La decisión sobre las 2 de EPS SURA.
+- Cargar las 2 de EPS SURA con `CARGAR_SOCORRO_SURA2_17NOV.xlsx` y verificarlas.
 - Las 9 devoluciones de Socorro siguen sin respuesta de la clínica.
 - Los informes de Guane y HUS del 13-11 (el de Girón ya se cargó el 17-11).
 
