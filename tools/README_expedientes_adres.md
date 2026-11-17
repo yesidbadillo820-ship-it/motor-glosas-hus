@@ -27,7 +27,10 @@ documentos de otra factura». Ese mismo día precisó tres cosas:
   nuevas con su respuesta y todo»;
 - y, cuando vio que los finales estaban en la carpeta de resultados y no en el
   servidor: «necesito que los cambios queden aca», con la ruta de
-  `4. SOPORTES`. De ahí sale `--publicar` (más abajo).
+  `4. SOPORTES`. De ahí sale `--publicar` (más abajo);
+- y cuando ya vio los folios nuevos en las carpetas, con los soportes sueltos
+  todavía al lado: «cuando ya quede todo okay dejar todo limpio y solo dejar
+  los archivos que pedi y eliminar el resto». De ahí sale `--limpiar`.
 
 ## En qué se diferencia de `unir_soportes_adres.py`
 
@@ -88,10 +91,14 @@ REM 2) PILOTO: arma tres facturas, una de cada estado.
 
 REM 3) TODO el paquete.
 … el mismo comando, con  --aplicar
+
+REM 4) Como se corre desde el 17-11-2026: arma, deja los finales en la carpeta
+REM    de cada factura y saca de ahí lo demás (lo guarda; no lo borra).
+… el mismo comando, con  --aplicar --publicar --limpiar
 ```
 
 La primera línea de la pantalla dice `Expedientes del ADRES · versión
-17-11-2026-C`. Si dice otra, el PC todavía no tiene esta versión: se corre
+17-11-2026-D`. Si dice otra, el PC todavía no tiene esta versión: se corre
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal).
 
 Al terminar, la pantalla trae:
@@ -114,6 +121,7 @@ abrir los que no cambiaron.
 | `--salida` | La carpeta de resultados. Tiene que quedar **fuera** del paquete |
 | `--aplicar` | Armar de verdad. Sin esto solo simula |
 | `--publicar` | Además, dejar los finales en la carpeta de cada factura, dentro de `4. SOPORTES`. Va con `--aplicar` |
+| `--limpiar` | Además, dejar en la carpeta de cada factura completa **solo** sus finales. Lo demás se guarda aparte; no se borra. Va con `--aplicar --publicar` |
 | `--piloto N` | Armar solo N facturas, una de cada estado mientras alcance |
 | `--solo HUS1,HUS2` | Armar solo esas facturas. El control sigue trayendo todo el paquete |
 | `--respuestas` | La carpeta de las respuestas a glosa, si no es `RTA_ADRES_EVIDENCIAS` |
@@ -130,8 +138,8 @@ se vuelve a comprobar.
 Sin `--publicar` el bot no escribe nada en el paquete: los finales quedan solo
 en la carpeta de resultados. Con `--publicar`, además:
 
-- los finales de cada factura **completa y comprobada** se copian a su carpeta
-  de `4. SOPORTES` (la misma del gestor: `CAROLINA\HUS461890-OK\`);
+- los finales **comprobados** de cada factura se copian a su carpeta de
+  `4. SOPORTES` (la misma del gestor: `CAROLINA\HUS461890-OK\`);
 - cada archivo se copia con otro nombre, se compara con el de la carpeta de
   resultados y solo entonces toma su nombre;
 - el archivo que había con ese nombre **no se borra**: pasa a una carpeta
@@ -140,7 +148,9 @@ en la carpeta de resultados. Con `--publicar`, además:
   «nombre (2)»: lo guardado nunca se pisa;
 - los demás archivos de la carpeta (los soportes sueltos, los apuntes) no se
   tocan;
-- una factura pendiente no se publica;
+- de una factura pendiente se publica el folio que sí quedó armado y
+  comprobado (ver «Cada folio por su lado»). El otro sigue como lo dejó el
+  gestor. Si no se armó ninguno, no se publica nada;
 - con `--piloto` o `--solo`, solo se publican esas.
 
 Si se corre otra vez, lo que ya quedó igual no se vuelve a copiar ni a guardar.
@@ -153,6 +163,45 @@ dice. Se cierra el visor y se corre otra vez.
 
 Para devolver una carpeta a como estaba: se pasan a mano los archivos de
 `4. SOPORTES - ANTERIOR <fecha>` a su carpeta, encima de los nuevos.
+
+## Dejar la carpeta solo con los finales (`--limpiar`)
+
+Lo pidió Yesid el 17-11-2026: «cuando ya quede todo okay dejar todo limpio y
+solo dejar los archivos que pedi y eliminar el resto». Con `--limpiar`, en la
+carpeta de cada factura quedan solo:
+
+- `…_EPICRIS.pdf`
+- `…_FACTURA.pdf`
+- `…_FACTURA.xml`
+- y el `…_FACOSTE.pdf` con su `.xml`, en las que tienen factura del proveedor.
+
+Lo demás —los soportes sueltos, que ya están dentro de los folios; las notas
+sueltas; los apuntes— **no se borra**: pasa a `4. SOPORTES - ANTERIOR <fecha>`,
+con su misma carpeta y su mismo nombre. (Eso lo propuso Claude: el pedido decía
+«eliminar», y el de la mañana, «No eliminar archivos». Así el que borra es el
+auditor, de una sola vez y cuando ya revisó.)
+
+- **Solo se limpia la factura COMPLETA**: los dos folios armados y comprobados,
+  y ya puestos en su carpeta. Una pendiente queda como estaba.
+- Antes de sacar nada, mira que los finales de la carpeta sean los comprobados.
+  Si alguno no lo es, no saca nada y lo avisa.
+- Primero decide todo lo que sale y después lo mueve. Solo sale lo que está en
+  la carpeta de esa factura.
+- Nunca pisa lo que ya hay en la carpeta de lo anterior: el segundo queda como
+  «nombre (2)».
+- Las subcarpetas que quedan vacías se quitan. La carpeta de la factura no.
+- Si un archivo está abierto, se queda donde está y el control lo dice: se
+  cierra y se corre otra vez.
+- Sirve para lo ya publicado: si los finales quedaron en una corrida anterior,
+  la corrida con `--limpiar` los comprueba de nuevo y limpia.
+
+La hoja **LIMPIEZA** del control dice, archivo por archivo, dónde estaba y
+dónde quedó guardado. El `LEEME` de la carpeta de resultados lo cuenta también.
+
+**Antes de borrar `4. SOPORTES - ANTERIOR <fecha>`**: ahí queda también lo que
+no entró a ningún folio (una nota suelta que no es la del folio, un XML que no
+es el de la factura). Esos salen en los avisos del control. Lo demás de esa
+carpeta ya está dentro de los folios.
 
 ## Los cinco estados
 
@@ -315,8 +364,17 @@ hay que pasarla a PDF. Un Word u otro archivo queda en las observaciones.
      (por lo que dicen y por cómo se ven);
    - que el folio de la factura nombre esa factura y traiga el detallado;
    - que el XML copiado sea idéntico al original.
-3. Solo si los tres pasan reciben su nombre final. Si alguno no pasa, no queda
-   nada con nombre final y la factura sale como «NO PASÓ».
+3. Solo lo que pasa recibe su nombre final. Lo que no pasa no queda con nombre
+   final, y la factura sale como «NO PASÓ».
+
+**Cada folio por su lado** (desde la versión `17-11-2026-D`). El expediente
+tiene dos lados: el folio de los soportes (`…_EPICRIS.pdf`) y el de la factura
+(`…_FACTURA.pdf` con su XML y el `FACOSTE`). Si uno tiene algo pendiente, el
+otro se arma, se comprueba y se publica igual. La factura sigue PENDIENTE hasta
+tener los dos, y el control dice cuál quedó: «ARMADO SOLO LOS SOPORTES» o
+«ARMADO SOLO LA FACTURA». Antes, una factura pendiente por su factura se
+quedaba también con la portada vieja en los soportes: Yesid abrió dos de esas
+carpetas y, con razón, no vio ningún cambio.
 
 Cuando una página no es la del original, el motivo dice cuáles son, de qué
 archivo salieron y qué les pasa: «dicen lo mismo, pero no se ven igual» o «no
@@ -330,7 +388,7 @@ colores se dibuja y se mezcla. Lo traen todas las páginas de los PDF que salen
 de Word, de Excel o de un navegador, y sin él hasta el texto negro queda
 dibujado apenas distinto. Desde la versión `17-11-2026-B` el bot copia ese dato
 con cada página, y con su perfil de color si lo trae: la página armada queda
-igual a la original. El armado de esa noche lo confirmó: con ese arreglo pasaron
+igual a la original. El armado de esa tarde lo confirmó: con ese arreglo pasaron
 20 facturas de las 23 que se intentaron.
 
 **Las tres que todavía no pasaron** dejaron dos arreglos más (versión
@@ -343,6 +401,32 @@ igual a la original. El armado de esa noche lo confirmó: con ese arreglo pasaro
   agrupadas con otra). Solo vale si así la página queda idéntica; si no, la
   factura queda pendiente y el motivo dice qué trae esa página (anotaciones,
   campos, enlaces, capas, grupo).
+
+**La página por lo que es** (versión `17-11-2026-D`). Con la versión C
+quedaron dos facturas sin pasar: 36 páginas salteadas de una historia clínica
+de 415, y una hoja con un resaltado hecho a mano. En las dos, la página armada
+«dice lo mismo, pero no se ve igual» que la original. No se pudo saber por qué
+desde aquí: esos PDF solo están en el servidor, y en laboratorio las mismas
+clases de página se copian idénticas. Lo que se hizo:
+
+- la comparación de siempre sigue: lo que dice la página y un dibujo pequeño de
+  cómo se ve;
+- si el dibujo no sale idéntico, se compara **lo que la página es, pieza por
+  pieza**: lo que dibuja, sus imágenes y letras, su tamaño y giro, su grupo de
+  transparencia y sus notas y resaltados. Si todas las piezas son las del
+  original, la página es la misma y pasa. Queda escrito en las observaciones:
+  «N página(s) de X se comprobaron pieza por pieza»;
+- si alguna pieza cambia, no pasa, y el motivo dice cuál: «[cambia sus notas y
+  resaltados]»;
+- un archivo con capas no se da por bueno así.
+
+Lo mismo vale al volver a correr: para saber si un soporte suelto ya está
+dentro del folio que armó el bot, la página que no aparece por su dibujo se
+busca pieza por pieza. Sin eso, a la corrida siguiente ese soporte volvía a
+entrar y quedaba repetido. Se encontró en las pruebas, antes de entregar.
+
+**Lo que no está comprobado:** que con esto pasen esas dos facturas. Solo se
+sabe al correrlo en el PC. Si no pasan, el motivo ya dice qué pieza cambia.
 
 En el PC de cartera el antivirus abre cada archivo recién escrito y, por un
 instante, Windows contesta «Acceso denegado». El bot espera y vuelve a
@@ -366,18 +450,27 @@ lo reemplaza.
 - **ARCHIVOS**: cada archivo de la factura —los de la carpeta del gestor y los
   de las otras carpetas—, qué es, qué trae adentro y qué se hizo con él.
 - **SIN ASOCIAR**: lo que no es de ninguna factura, o no se pudo abrir.
+- **LIMPIEZA** (con `--limpiar`): cada archivo que salió de la carpeta de su
+  factura, dónde estaba y dónde quedó guardado.
+
+En la hoja CONTROL, «¿Quedó en la carpeta del gestor?» dice SÍ, NO, SOLO LOS
+SOPORTES o SOLO LA FACTURA; y «Archivos sacados de su carpeta», cuántos salieron
+con la limpieza.
 
 Si el control está abierto en Excel cuando el bot termina, lo deja al lado con
 la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 
 ## Los candados
 
-1. **Solo escribe en la carpeta de resultados.** Todo lo que escribe pasa por
-   un solo punto (`Zona`) que se niega a escribir fuera. La carpeta de
+1. **Arma y comprueba solo en la carpeta de resultados.** Todo lo que arma
+   pasa por un solo punto (`Zona`) que se niega a escribir fuera. La carpeta de
    resultados no puede estar dentro del paquete, ni el paquete dentro de ella.
-2. **Los originales solo se leen.** Ni se renombran, ni se mueven, ni se abren
-   para escribir. Hay una prueba que arma un paquete entero y comprueba que
-   quedó idéntico, byte por byte.
+2. **Sin `--publicar`, los originales solo se leen.** Ni se renombran, ni se
+   mueven, ni se abren para escribir. Hay una prueba que arma un paquete entero
+   y comprueba que quedó idéntico, byte por byte. Con `--publicar` y
+   `--limpiar` lo único que hace en el paquete es dejar los finales ya
+   comprobados en la carpeta de su factura y pasar lo demás a la carpeta de lo
+   anterior. Nunca borra y nunca pisa.
 3. **Simula por defecto.** Sin `--aplicar` no arma ningún folio.
 4. **En los resultados no pisa lo que no dejó él.** Si alguien cambió un
    archivo de la carpeta de resultados, no lo reemplaza y lo avisa.
@@ -406,13 +499,16 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 
 ## Pruebas
 
-`tests/test_tools/test_expedientes_adres.py` (159 pruebas). Arman paquetes de
+`tests/test_tools/test_expedientes_adres.py` (178 pruebas). Arman paquetes de
 mentiras con la misma forma de los de verdad y comprueban cada estado, el
 orden, lo repetido, la hoja del paciente equivocado, el detallado pegado, el
 XML, la segunda corrida, lo que pasa cuando algo falla y que los originales no
 cambian. Desde el piloto del 17-11 también: las páginas con transparencias (y
 que, sin copiar su grupo, la comprobación frena y dice cuáles), los XML que no
 son el de la factura y lo que sale en la pantalla. Y desde el armado entero de
-esa noche: la nota crédito del folio del gestor, el `FACOSTE`, la hoja de otra
+esa tarde: la nota crédito del folio del gestor, el `FACOSTE`, la hoja de otra
 factura, el segundo intento y `--publicar` (que no borra, no pisa lo guardado y
-no deja nada a medias si un archivo está abierto).
+no deja nada a medias si un archivo está abierto). Y con la versión D: cada
+folio por su lado, la página comprobada pieza por pieza (y que esa página no
+haga repetir el soporte en la corrida siguiente) y `--limpiar`, incluida la
+escena de las 33 del paquete 31112: publicadas un día y limpiadas después.

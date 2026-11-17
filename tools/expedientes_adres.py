@@ -105,7 +105,7 @@ from unir_soportes_adres import (  # noqa: E402
 logger = logging.getLogger("expedientes_adres")
 
 # Para saber, en la pantalla, que el PC ya tiene esta versión (G-09).
-VERSION = "17-11-2026-C"
+VERSION = "17-11-2026-D"
 
 # Las carpetas del paquete, con el nombre que dio Yesid el 17-11-2026. Si en
 # otro paquete cambia el número de adelante («3. SOPORTES»), igual se hallan.
@@ -133,6 +133,12 @@ ESTADO_SIN_PORTADA = "2 UNIFICADO SIN PORTADA (O CON LA VIEJA)"
 ESTADO_SEPARADOS = "3 SOPORTES SEPARADOS"
 ESTADO_FALTA_FACTURA = "4 FALTA FACTURA O DETALLADO"
 ESTADO_INCOMPLETO = "5 INCOMPLETO O CON INCONSISTENCIAS"
+
+# Cada factura lleva dos folios, y cada uno va por su lado: lo que frena el de
+# la factura no tiene por qué dejar sin armar el de los soportes, ni al revés.
+LADO_SOPORTES = "soportes"
+LADO_FACTURA = "factura"
+LADO_TODO = "todo"
 
 FINAL_COMPLETO = "COMPLETO"
 FINAL_PENDIENTE = "PENDIENTE"
@@ -929,6 +935,12 @@ class Expediente:
     finales_proveedor: list[Path] = field(default_factory=list)
     publicado: str = ""  # la carpeta del gestor donde quedaron sus finales
     del_paquete: frozenset[str] = frozenset()  # las otras facturas de este paquete
+    lado: str = LADO_TODO  # el folio que se está revisando: de ese es lo que quede pendiente
+    lados: dict[str, str] = field(default_factory=dict)  # motivo → folio al que frena
+    armado_soportes: bool = False
+    armado_factura: bool = False
+    sacados: list[tuple[Path, Path]] = field(default_factory=list)  # (estaba, quedó guardado)
+    limpia: bool = False  # en su carpeta quedaron solo los finales
     detallado: Path | None = None  # el PDF aparte que entra al folio de la factura
     detallado_visto: Path | None = None  # el PDF aparte que se reconoció como vigente
     detallado_pegado: bool = False  # el vigente es el que la factura ya trae adentro
@@ -973,6 +985,7 @@ class Expediente:
     def pendiente(self, motivo: str, inconsistencia: bool = False) -> None:
         if motivo not in self.pendientes:
             self.pendientes.append(motivo)
+            self.lados[motivo] = self.lado
         if inconsistencia and motivo not in self.inconsistencias:
             self.inconsistencias.append(motivo)
 
@@ -984,6 +997,18 @@ class Expediente:
         if texto not in self.observaciones:
             self.observaciones.append(texto)
 
+    def pendientes_de(self, lado: str) -> list[str]:
+        """Lo pendiente que frena ese folio: lo suyo, y lo que es de toda la factura."""
+        return [m for m in self.pendientes if self.lados.get(m, LADO_TODO) in (lado, LADO_TODO)]
+
+    def lista_de(self, lado: str) -> bool:
+        """¿Ese folio se puede armar, aunque el otro tenga algo pendiente?"""
+        if self.pendientes_de(lado):
+            return False
+        if lado == LADO_SOPORTES:
+            return bool(self.plan_clinico.modo)
+        return bool(self.plan_factura.modo and self.xml is not None)
+
     def lista(self) -> bool:
         """¿Se puede armar? Los dos folios decididos, el XML, y nada pendiente."""
         return bool(
@@ -992,6 +1017,29 @@ class Expediente:
             and self.plan_factura.modo
             and self.xml is not None
         )
+
+
+@contextlib.contextmanager
+def del_lado(exp: Expediente, lado: str):
+    """Mientras dure, lo que quede pendiente es de ese folio."""
+    antes, exp.lado = exp.lado, lado
+    try:
+        yield
+    finally:
+        exp.lado = antes
+
+
+@dataclass
+class Trabajo:
+    """Un archivo que hay que dejar en los resultados."""
+
+    campo: str  # clinico | factura | xml | proveedor
+    nombre: str  # cómo se dice: «el folio de la factura»
+    plan: Plan | None  # None: se copia tal cual
+    destino: Path
+    firma: str
+    lado: str
+    origen: Path | None = None  # de dónde se copia, si es tal cual
 
 
 @dataclass
@@ -1336,7 +1384,64 @@ def _dentro_de(chico: DatosPdf, grande: DatosPdf) -> bool:
     suyas = set(chico.cuerpo())
     if not chico.huellas or any(h.startswith("x") for h in suyas):
         return False
-    return suyas <= set(grande.cuerpo())
+    faltan = suyas - set(grande.cuerpo())
+    return not faltan or _estan_pieza_por_pieza(chico, grande, faltan)
+
+
+def _estan_pieza_por_pieza(chico: DatosPdf, grande: DatosPdf, faltan: set[str]) -> bool:
+    """Las páginas de `chico` que no aparecieron en `grande` por su dibujo, ¿están por lo que SON?
+
+    Solo se mira dentro de un folio que armó este bot. Ahí puede haber páginas
+    que se dieron por buenas pieza por pieza, porque su dibujo de control no
+    salía idéntico al del original (paquete 31112, 17-11-2026). Sin esto, a la
+    corrida siguiente el soporte suelto parecía no estar en el folio y volvía a
+    entrar: la historia clínica quedaba dos veces. Una página solo se da por
+    encontrada si en el folio hay otra que dice lo mismo y que es igual pieza
+    por pieza; si algo no se puede comparar, no está.
+    """
+    if not grande.firmado:
+        return False
+    donde: dict[str, list[int]] = {}
+    for lugar in range(grande.paginas_portada, min(grande.paginas, len(grande.textos))):
+        donde.setdefault(grande.textos[lugar], []).append(lugar)
+    buscadas: list[tuple[int, list[int]]] = []
+    for lugar in range(chico.paginas_portada, min(chico.paginas, len(chico.huellas))):
+        if chico.huellas[lugar] in faltan:
+            candidatas = donde.get(chico.textos[lugar])
+            if not candidatas:
+                return False  # en el folio no hay ninguna página que diga lo mismo
+            buscadas.append((lugar, candidatas))
+    abiertos: list = []
+    try:
+        suelto = abrir_pdf(Path(chico.ruta))
+        abiertos.append(suelto)
+        folio = abrir_pdf(Path(grande.ruta))
+        abiertos.append(folio)
+        if suelto.needs_pass:
+            suelto.authenticate("")
+        if suelto.get_ocgs():
+            return (
+                False  # con capas, la página copiada no es la misma (ver las_mismas_por_contenido)
+            )
+        memo_suelto: dict[int, str] = {}
+        memo_folio: dict[int, str] = {}
+        del_folio: dict[int, dict[str, str]] = {}
+        for lugar, candidatas in buscadas:
+            suya = partes_de_la_pagina(suelto, lugar, memo_suelto)
+            for otra in candidatas:
+                if otra not in del_folio:
+                    del_folio[otra] = partes_de_la_pagina(folio, otra, memo_folio)
+                if del_folio[otra] == suya:
+                    break
+            else:
+                return False
+        return True
+    except Exception as e:  # noqa: BLE001 - si no se puede comparar, no se da por repetido
+        logger.debug("no se pudo comparar por dentro %s con %s: %s", chico.ruta, grande.ruta, e)
+        return False
+    finally:
+        for doc in abiertos:
+            doc.close()
 
 
 def _va_antes(a: Fuente, b: Fuente) -> bool:
@@ -1549,10 +1654,11 @@ def planear_clinico(exp: Expediente, paquete: Paquete, mirador: Mirador) -> None
     sueltos = [f for f in todos if not f.datos.tiene_portada()]
     partes: list[Parte] = []
     if folio is not None:
+        adentro = {id(f) for f in sueltos if _dentro_de(f.datos, folio.datos)}
         for fuente in sueltos:
-            if _dentro_de(fuente.datos, folio.datos):
+            if id(fuente) in adentro:
                 fuente.uso = f"sus páginas ya están en {folio.nombre}: no se repite"
-        sueltos = [f for f in sueltos if not _dentro_de(f.datos, folio.datos)]
+        sueltos = [f for f in sueltos if id(f) not in adentro]
         partes += partes_del_folio(exp, folio)
     vivos = _soportes_vivos(exp, sueltos)
     if vivos is None:
@@ -2324,10 +2430,11 @@ def _clasificar_lo_del_gestor(exp: Expediente, mirador: Mirador) -> None:
             if extension not in _NO_SON_SOPORTE:
                 exp.aviso(f"{archivo.name} no es un PDF: no entró a ningún folio")
     if imagenes:
-        exp.pendiente(
-            f"{len(imagenes)} soporte(s) en imagen no entraron al folio ({', '.join(imagenes)}): "
-            "páselos a PDF"
-        )
+        with del_lado(exp, LADO_SOPORTES):
+            exp.pendiente(
+                f"{len(imagenes)} soporte(s) en imagen no entraron al folio "
+                f"({', '.join(imagenes)}): páselos a PDF"
+            )
 
 
 def inventariar(
@@ -2397,7 +2504,8 @@ def inventariar(
                 if origen == ORIGEN_NOTAS and extension == ".pdf":
                     clase = CLASE_NOTA
                 exp.externas.append(Fuente(ruta, clase, origen=origen, uso="no se usó"))
-        _escoger_xml(exp)
+        with del_lado(exp, LADO_FACTURA):
+            _escoger_xml(exp)
         if exp.datos_xml and exp.datos_xml.paciente:
             paquete.pacientes.setdefault(exp.datos_xml.paciente, set()).add(numero)
     for suyas in paquete.pacientes.values():
@@ -2441,7 +2549,8 @@ def _planear(exp: Expediente, paquete: Paquete, mirador: Mirador, esperado: floa
         exp.nota_(f"lleva la factura del proveedor, copiada tal cual: {nombres}")
     for ruta in [*exp.archivos, *(f.ruta for f in exp.de_origen(ORIGEN_FACTURAS))]:
         exp.prefijo = exp.prefijo or prefijo_del_nombre(ruta.name, numero)
-    _escoger_factura(exp, mirador)
+    with del_lado(exp, LADO_FACTURA):
+        _escoger_factura(exp, mirador)
     for fuente in exp.de_origen(ORIGEN_DETALLADOS):
         extension = fuente.ruta.suffix.lower()
         if extension == ".pdf":
@@ -2452,11 +2561,13 @@ def _planear(exp: Expediente, paquete: Paquete, mirador: Mirador, esperado: floa
     exp.detallado_en_excel = not exp.candidatos_detallado and any(
         f.ruta.suffix.lower() in _EXCEL for f in exp.de_origen(ORIGEN_DETALLADOS)
     )
-    _escoger_respuesta(exp, mirador)
     exp.esperado = esperado
-    if exp.carpetas or exp.archivos:
-        planear_clinico(exp, paquete, mirador)
-    planear_factura(exp, mirador)
+    with del_lado(exp, LADO_SOPORTES):
+        _escoger_respuesta(exp, mirador)
+        if exp.carpetas or exp.archivos:
+            planear_clinico(exp, paquete, mirador)
+    with del_lado(exp, LADO_FACTURA):
+        planear_factura(exp, mirador)
     detallados = [f for f in exp.externas if f.clase == CLASE_DETALLADO]
     for fuente in [*detallados, *exp.de_clase(CLASE_DETALLADO)]:
         if exp.detallado is not None and fuente.ruta == exp.detallado:
@@ -2746,36 +2857,173 @@ def _huellas_del_plan(plan: Plan, mirador: Mirador) -> list[str]:
 
 def _las_que_no_coinciden(
     datos: DatosPdf, hojas: int, plan: Plan, mirador: Mirador
-) -> tuple[str, list[tuple[Path, int]]]:
-    """(«páginas 2-3, de FACTURA.pdf: dicen lo mismo, pero no se ven igual», cuáles).
+) -> list[tuple[int, Path, int, bool]]:
+    """Las páginas del folio cuya huella no es la del original.
 
-    Lo segundo son las páginas de los originales (archivo, número desde 1) que
-    no quedaron iguales en el folio.
+    De cada una: su lugar en el folio (desde 0), el archivo y la página del
+    original (desde 1), y si al menos dicen lo mismo.
     """
-    de_donde: list[tuple[Path, int]] = [
-        (pieza.ruta, n) for pieza in plan.piezas for n in range(pieza.desde, pieza.hasta + 1)
-    ]
-    esperadas: list[tuple[str, str, str]] = []  # (huella, texto, archivo)
+    malas: list[tuple[int, Path, int, bool]] = []
+    lugar = hojas
     for pieza in plan.piezas:
         suyo = mirador.ver(pieza.ruta)
-        tramo = slice(pieza.desde - 1, pieza.hasta)
-        esperadas += [
-            (h, t, pieza.ruta.name) for h, t in zip(suyo.huellas[tramo], suyo.textos[tramo])
-        ]
-    malas = [
-        i
-        for i, (huella, _texto, _archivo) in enumerate(esperadas)
-        if hojas + i >= len(datos.huellas) or datos.huellas[hojas + i] != huella
-    ]
-    if not malas:
-        return "", []
-    mismo_texto = all(
-        hojas + i < len(datos.textos) and datos.textos[hojas + i] == esperadas[i][1] for i in malas
+        for numero in range(pieza.desde, pieza.hasta + 1):
+            falta = lugar >= len(datos.huellas)
+            if falta or datos.huellas[lugar] != suyo.huellas[numero - 1]:
+                mismo = not falta and datos.textos[lugar] == suyo.textos[numero - 1]
+                malas.append((lugar, pieza.ruta, numero, mismo))
+            lugar += 1
+    return malas
+
+
+def _dichas(malas: list[tuple[int, Path, int, bool]]) -> str:
+    """«(páginas 2-3, de FACTURA.pdf: dicen lo mismo, pero no se ven igual)»."""
+    archivos = ", ".join(dict.fromkeys(ruta.name for _l, ruta, _n, _m in malas))
+    mismo = all(m for _l, _r, _n, m in malas)
+    como = "dicen lo mismo, pero no se ven igual" if mismo else "no dicen lo mismo"
+    return f" (páginas {rangos([lugar + 1 for lugar, _r, _n, _m in malas])}, de {archivos}: {como})"
+
+
+# Lo que cambia al copiar un objeto sin que cambie lo que es.
+_CLAVES_SIN_PESO = frozenset({"Length", "Parent", "P", "Popup", "StructParent", "StructParents"})
+# Las partes de una página, con el nombre que se le da al auditor.
+PARTE_DIBUJO = "lo que dibuja"
+PARTE_RECURSOS = "sus imágenes y letras"
+PARTE_CAJAS = "su tamaño y giro"
+PARTE_GRUPO = "su grupo de transparencia"
+PARTE_NOTAS = "sus notas y resaltados"
+
+
+def _huella_de_objeto(doc, xref: int, memo: dict[int, str], pila: tuple = ()) -> str:
+    """La huella de un objeto del PDF por lo que contiene, no por su número.
+
+    Dos objetos iguales dan la misma huella aunque estén en archivos distintos
+    y con otra numeración: lo que referencian entra por su propia huella. De un
+    contenido comprimido se toma lo descomprimido, que es lo que no cambia al
+    guardar.
+    """
+    if xref in memo:
+        return memo[xref]
+    if xref in pila or len(pila) > 40:
+        return "vuelta"
+    pila = (*pila, xref)
+    partes: list[str] = []
+    claves = doc.xref_get_keys(xref)
+    es_flujo = doc.xref_is_stream(xref)
+    filtro = doc.xref_get_key(xref, "Filter")[1] if claves else "null"
+    solo_comprimido = filtro in ("null", "/FlateDecode")
+    if claves:
+        for clave in sorted(claves):
+            if clave in _CLAVES_SIN_PESO:
+                continue
+            if es_flujo and solo_comprimido and clave in ("Filter", "DecodeParms"):
+                continue
+            valor = doc.xref_get_key(xref, clave)[1]
+            partes.append(f"{clave}={_con_huellas(doc, valor, memo, pila)}")
+    else:
+        partes.append(_con_huellas(doc, doc.xref_object(xref, compressed=True), memo, pila))
+    if es_flujo:
+        datos = doc.xref_stream(xref) if solo_comprimido else doc.xref_stream_raw(xref)
+        partes.append(_md5(datos or b""))
+    memo[xref] = _md5("|".join(partes).encode("utf-8", "replace"))
+    return memo[xref]
+
+
+def _con_huellas(doc, texto: str, memo: dict[int, str], pila: tuple) -> str:
+    """El texto de un objeto, con cada referencia cambiada por la huella de lo que referencia."""
+    return _RE_REFERENCIA.sub(
+        lambda m: f"<{_huella_de_objeto(doc, int(m.group(1)), memo, pila)}>", texto
     )
-    archivos = ", ".join(dict.fromkeys(esperadas[i][2] for i in malas))
-    como = "dicen lo mismo, pero no se ven igual" if mismo_texto else "no dicen lo mismo"
-    dicho = f" (páginas {rangos([hojas + i + 1 for i in malas])}, de {archivos}: {como})"
-    return dicho, [de_donde[i] for i in malas]
+
+
+def partes_de_la_pagina(doc, numero: int, memo: dict[int, str]) -> dict[str, str]:
+    """La página por lo que ES: la huella de cada una de sus partes (`numero` desde 0).
+
+    Sirve para comprobar que una página copiada es la del original pieza por
+    pieza —lo que dibuja, sus imágenes y letras, su tamaño, su grupo y sus
+    notas—, sin depender de cómo quede dibujada. Los enlaces y las ventanitas
+    de las notas no cuentan: no se ven en la hoja.
+    """
+    xref = doc.page_xref(numero)
+
+    def heredado(clave: str) -> str:
+        suyo = xref
+        for _ in range(50):
+            tipo, valor = doc.xref_get_key(suyo, clave)
+            if tipo != "null":
+                return _con_huellas(doc, valor, memo, ())
+            tipo, padre = doc.xref_get_key(suyo, "Parent")
+            if tipo != "xref":
+                break
+            suyo = int(padre.split()[0])
+        return ""
+
+    tipo, grupo = doc.xref_get_key(xref, "Group")
+    tipo_notas, notas = doc.xref_get_key(xref, "Annots")
+    if tipo_notas == "xref":
+        notas = doc.xref_object(int(notas.split()[0]), compressed=True)
+    de_notas: list[str] = []
+    if tipo_notas != "null" and "<<" in notas:
+        de_notas.append(_con_huellas(doc, notas, memo, ()))  # notas escritas dentro de la lista
+    elif tipo_notas != "null":
+        for m in _RE_REFERENCIA.finditer(notas):
+            suya = int(m.group(1))
+            if doc.xref_get_key(suya, "Subtype")[1] not in ("/Link", "/Popup"):
+                de_notas.append(_huella_de_objeto(doc, suya, memo))
+    cajas = ("MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox", "Rotate", "UserUnit")
+    return {
+        PARTE_DIBUJO: _md5(doc[numero].read_contents() or b""),
+        PARTE_RECURSOS: heredado("Resources"),
+        PARTE_CAJAS: "|".join(heredado(c) for c in cajas),
+        PARTE_GRUPO: "" if tipo == "null" else _con_huellas(doc, grupo, memo, ()),
+        PARTE_NOTAS: "|".join(de_notas),
+    }
+
+
+def las_mismas_por_contenido(
+    archivo: Path, malas: list[tuple[int, Path, int, bool]]
+) -> tuple[set[int], str]:
+    """De las páginas que no se ven iguales, las que SON la del original, pieza por pieza.
+
+    El dibujo con que se compara una página puede salir apenas distinto sin que
+    la página haya cambiado (lo vio el paquete 31112 en páginas con firmas y en
+    una con un resaltado). Aquí se compara lo que la página ES. Devuelve los
+    lugares del folio que sí son la misma página y, de la primera que no, qué
+    partes le cambian. Un archivo con capas no se da por bueno así: al copiar
+    una página, una capa apagada queda a la vista.
+    """
+    mismas: set[int] = set()
+    cambia = ""
+    folio = abrir_pdf(archivo)
+    abiertos: dict[Path, object] = {}
+    memos: dict[Path, dict[int, str]] = {}
+    del_folio: dict[int, str] = {}
+    try:
+        for lugar, ruta, numero, _mismo in malas:
+            try:
+                if ruta not in abiertos:
+                    abiertos[ruta] = abrir_pdf(ruta)
+                    if abiertos[ruta].needs_pass:
+                        abiertos[ruta].authenticate("")
+                origen = abiertos[ruta]
+                if origen.get_ocgs():
+                    cambia = cambia or "el archivo tiene capas"
+                    continue
+                suyas = partes_de_la_pagina(origen, numero - 1, memos.setdefault(ruta, {}))
+                copiadas = partes_de_la_pagina(folio, lugar, del_folio)
+            except Exception as e:  # noqa: BLE001 - si no se puede comparar, no se da por buena
+                cambia = cambia or f"no se pudo comparar por dentro ({e})"
+                continue
+            distintas = [parte for parte, huella in suyas.items() if copiadas[parte] != huella]
+            if not distintas:
+                mismas.add(lugar)
+            else:
+                cambia = cambia or f"cambia {', '.join(distintas)}"
+    finally:
+        folio.close()
+        for doc in abiertos.values():
+            doc.close()
+    return mismas, cambia
 
 
 def firma_del_plan(plan: Plan, mirador: Mirador) -> str:
@@ -2828,10 +3076,25 @@ def comprobar_folio(
         elif clinico and dicho != [[_norm(t), n] for t, n in plan.portada]:
             fallas.append(f"la portada de {nombre} no dice lo que debía decir")
         elif datos.huellas[hojas:] != _huellas_del_plan(plan, mirador):
-            cuales, distintas = _las_que_no_coinciden(datos, hojas, plan, mirador)
-            fallas.append(
-                f"las páginas de {nombre} no son las de los originales, en su orden{cuales}"
-            )
+            malas = _las_que_no_coinciden(datos, hojas, plan, mirador)
+            # El dibujo no salió idéntico: se mira si la página ES la del original.
+            mismas, cambia = las_mismas_por_contenido(archivo, malas)
+            if mismas:
+                de_cuales = ", ".join(
+                    dict.fromkeys(r.name for lugar, r, _n, _m in malas if lugar in mismas)
+                )
+                exp.nota_(
+                    f"{len(mismas)} página(s) de {de_cuales} se comprobaron pieza por pieza "
+                    "(son las del original): el dibujo de control no salió idéntico"
+                )
+            malas = [m for m in malas if m[0] not in mismas]
+            if malas:
+                detalle = f" [{cambia}]" if cambia else ""
+                fallas.append(
+                    f"las páginas de {nombre} no son las de los originales, en su orden"
+                    f"{_dichas(malas)}{detalle}"
+                )
+                distintas = [(ruta, numero) for _l, ruta, numero, _m in malas]
     if clinico and not datos.tiene_portada() and not fallas:
         fallas.append(f"{nombre} no tiene portada")
     if not clinico:
@@ -2895,9 +3158,13 @@ def publicar(exp: Expediente, soportes: Path, anterior: Path) -> str:
     nombre. Los demás archivos de la carpeta no se tocan. Devuelve lo que pasó,
     para la pantalla.
     """
-    if not exp.armado:
+    finales = [
+        f
+        for f in (exp.final_clinico, exp.final_factura, exp.final_xml, *exp.finales_proveedor)
+        if f is not None
+    ]
+    if not finales:
         return ""
-    finales = [exp.final_clinico, exp.final_factura, exp.final_xml, *exp.finales_proveedor]
     if not exp.carpetas:
         exp.aviso(
             "no tiene carpeta propia en los soportes: sus finales quedaron solo en la carpeta "
@@ -2951,6 +3218,64 @@ def publicar(exp: Expediente, soportes: Path, anterior: Path) -> str:
     return dicho
 
 
+def limpiar(exp: Expediente, soportes: Path, anterior: Path) -> str:
+    """Deja en la carpeta de la factura SOLO sus finales. Lo demás pasa a `anterior`.
+
+    «cuando ya quede todo okay dejar todo limpio y solo dejar los archivos que
+    pedi y eliminar el resto» (Yesid, 17-11-2026). Solo con `--limpiar`, y solo
+    para la factura COMPLETA cuyos finales ya están en su carpeta y son los
+    comprobados. Lo que sale —los soportes sueltos, las notas sueltas— ya quedó
+    dentro de los folios o no entró a ninguno; no se borra: se guarda en
+    `anterior` con su misma carpeta y su mismo nombre, para poder devolverlo.
+    Cuando el auditor dé todo por bueno, borra esa única carpeta.
+    """
+    if not (exp.armado and exp.publicado and not exp.pendientes and exp.carpetas):
+        return ""
+    carpeta = exp.carpetas[0]
+    finales = [exp.final_clinico, exp.final_factura, exp.final_xml, *exp.finales_proveedor]
+    try:
+        for final in finales:
+            suyo = carpeta / final.name
+            if con_paciencia(lambda s=suyo: _sha1(s)) != con_paciencia(lambda f=final: _sha1(f)):
+                raise OSError(f"{final.name} de la carpeta no es el comprobado")
+        quedan = {(carpeta / f.name).resolve() for f in finales}
+        raiz, suyas = soportes.resolve(), [c.resolve() for c in exp.carpetas]
+        # Primero se decide qué sale, y solo después se mueve: nada queda a medias
+        # por un archivo que no se pueda ubicar. Solo sale lo que está en la
+        # carpeta de ESTA factura.
+        salen: list[tuple[Path, Path]] = []
+        for archivo in dict.fromkeys([*exp.archivos, *exp.sueltos]):
+            real = archivo.resolve()
+            if real in quedan or not os.path.exists(ruta_larga(archivo)):
+                continue
+            if not any(real.is_relative_to(c) for c in suyas):
+                continue
+            salen.append((archivo, real.relative_to(raiz)))
+        tocadas: set[Path] = set()
+        for archivo, relativa in salen:
+            guardado = _sin_pisar(anterior / relativa)
+            os.makedirs(ruta_larga(guardado.parent), exist_ok=True)
+            con_paciencia(lambda a=archivo, g=guardado: os.rename(ruta_larga(a), ruta_larga(g)))
+            exp.sacados.append((archivo, guardado))
+            tocadas.add(archivo.parent)
+        # Las subcarpetas que quedaron vacías (nunca la de la factura).
+        for sub in sorted(tocadas, key=lambda c: len(c.parts), reverse=True):
+            if sub != carpeta and carpeta in sub.parents:
+                with contextlib.suppress(OSError):
+                    os.rmdir(ruta_larga(sub))
+    except (OSError, ValueError) as e:
+        exp.aviso(f"no se terminó de limpiar {carpeta.name}: {explicar_error(e)}")
+        return f"NO SE TERMINÓ DE LIMPIAR {carpeta.name} ({explicar_error(e)})"
+    exp.limpia = True
+    if not exp.sacados:
+        return f"{carpeta.name} ya estaba limpia"
+    exp.nota_(
+        f"en su carpeta quedaron solo los finales: {len(exp.sacados)} archivo(s) pasaron a "
+        f"{anterior.name}"
+    )
+    return f"{carpeta.name} quedó limpia: {len(exp.sacados)} archivo(s) pasaron a {anterior.name}"
+
+
 def asentar(
     exp: Expediente,
     manifiesto: Manifiesto,
@@ -2964,36 +3289,39 @@ def asentar(
     «ya estaba armada», «NO PASÓ»… o nada, si no había nada que hacer.
 
     Cada archivo se arma con otro nombre (`….armando`), se abre y se compara
-    con los originales, y solo si los tres pasan reciben su nombre final. Si
-    algo no pasa, no queda nada con nombre final: la factura queda pendiente.
-    Lo que ya estaba armado de una corrida anterior, y sigue siendo lo que se
-    armaría hoy, no se arma otra vez: se vuelve a comprobar y se da por bueno.
+    con los originales, y solo si pasa recibe su nombre final. Lo que ya estaba
+    armado de una corrida anterior, y sigue siendo lo que se armaría hoy, no se
+    arma otra vez: se vuelve a comprobar y se da por bueno.
+
+    Cada folio va por su lado (17-11-2026): si el de la factura tiene algo
+    pendiente, el de los soportes se arma igual, y al revés. La factura sigue
+    PENDIENTE mientras le falte uno; el control dice cuál quedó armado.
     """
     zona, salida = manifiesto.zona, manifiesto.zona.salida
     carpeta = salida / exp.responsable / exp.factura if exp.responsable else salida / exp.factura
     codigo = exp.prefijo or prefijo
     tallo = f"{codigo}_{exp.factura}" if codigo else exp.factura
-    # (qué es, cómo se dice, el plan —o None si se copia tal cual—, dónde queda, su firma)
-    trabajos: list[tuple[str, str, Plan | None, Path, str]] = []
-    copias: dict[Path, tuple[Path, str]] = {}  # destino → (el original, su huella)
+    todos: list[Trabajo] = []
     if exp.plan_clinico.modo:
-        trabajos.append(
-            (
+        todos.append(
+            Trabajo(
                 "clinico",
                 "el folio de los soportes",
                 exp.plan_clinico,
                 carpeta / f"{tallo}{SUFIJO_EPICRIS}.pdf",
                 firma_del_plan(exp.plan_clinico, mirador),
+                LADO_SOPORTES,
             )
         )
     if exp.plan_factura.modo:
-        trabajos.append(
-            (
+        todos.append(
+            Trabajo(
                 "factura",
                 "el folio de la factura",
                 exp.plan_factura,
                 carpeta / f"{tallo}{SUFIJO_FACTURA}.pdf",
                 firma_del_plan(exp.plan_factura, mirador),
+                LADO_FACTURA,
             )
         )
     if exp.xml is not None and exp.datos_xml is not None:
@@ -3001,27 +3329,36 @@ def asentar(
         del_xml = carpeta / f"{tallo}{SUFIJO_FACTURA}.xml"
         if exp.xml.name.lower() != del_xml.name.lower():
             exp.nota_(f"el XML se llamaba {exp.xml.name}: se copió igual, con el nombre del folio")
-        trabajos.append(("xml", "el XML", None, del_xml, exp.datos_xml.sha1))
-        copias[del_xml] = (exp.xml, exp.datos_xml.sha1)
+        todos.append(
+            Trabajo("xml", "el XML", None, del_xml, exp.datos_xml.sha1, LADO_FACTURA, exp.xml)
+        )
     for original in exp.del_proveedor:
         # La factura del proveedor (FACOSTE) va con su mismo nombre, tal cual.
         huella = con_paciencia(lambda o=original: _sha1(o))
-        trabajos.append(
-            ("proveedor", "la factura del proveedor", None, carpeta / original.name, huella)
-        )
-        copias[carpeta / original.name] = (original, huella)
-
-    de_antes = [destino for *_x, destino, _f in trabajos if manifiesto.es_nuestro(destino)]
-    if not exp.lista():
-        if de_antes:
-            exp.aviso(
-                "OJO: en la carpeta de resultados quedó su expediente de una corrida anterior, "
-                "y ya no corresponde a lo que hay en el servidor: no lo use"
+        todos.append(
+            Trabajo(
+                "proveedor",
+                "la factura del proveedor",
+                None,
+                carpeta / original.name,
+                huella,
+                LADO_FACTURA,
+                original,
             )
+        )
+
+    listos = {lado for lado in (LADO_SOPORTES, LADO_FACTURA) if exp.lista_de(lado)}
+    if any(t.lado not in listos and manifiesto.es_nuestro(t.destino) for t in todos):
+        exp.aviso(
+            "OJO: en la carpeta de resultados quedó de una corrida anterior un archivo de esta "
+            "factura que ya no corresponde a lo que hay en el servidor: no lo use"
+        )
+    trabajos = [t for t in todos if t.lado in listos]
+    if not trabajos:
         return ""
-    al_dia = all(manifiesto.al_dia(destino, firma) for *_x, destino, firma in trabajos)
+    al_dia = all(manifiesto.al_dia(t.destino, t.firma) for t in trabajos)
     if not al_dia and not construir:
-        if de_antes:
+        if any(manifiesto.es_nuestro(t.destino) for t in trabajos):
             exp.aviso(
                 "en la carpeta de resultados hay un expediente de una corrida anterior, y lo "
                 "que hay en el servidor cambió: con --aplicar se arma de nuevo"
@@ -3030,107 +3367,139 @@ def asentar(
     if not codigo:
         exp.aviso("los archivos no traen el código del prestador: el nombre quedó sin él")
 
+    malos: dict[str, str] = {}  # el folio que no pasó → por qué
+
     # 1) No pisar nada que no sea de este bot.
-    for _c, _nombre, plan, destino, _firma in trabajos:
-        if manifiesto.puede_escribir(destino):
+    for t in trabajos:
+        if manifiesto.puede_escribir(t.destino):
             continue
-        origen = plan.origen if plan is not None and plan.modo == "COPIAR" else None
-        if plan is None:
-            origen = copias[destino][0]
-        if origen is not None and _sha1(destino) == _sha1(origen):
+        origen = t.origen if t.plan is None else None
+        if t.plan is not None and t.plan.modo == "COPIAR":
+            origen = t.plan.origen
+        if origen is not None and _sha1(t.destino) == _sha1(origen):
             continue  # ya está ahí, idéntico al original
-        exp.pendiente(
-            f"{destino.name} ya está en la carpeta de resultados y no lo dejó este bot (o lo "
+        motivo = (
+            f"{t.destino.name} ya está en la carpeta de resultados y no lo dejó este bot (o lo "
             "cambiaron después): no se pisó"
         )
-    if exp.pendientes:
-        exp.fallo = True
-        return "NO SE ARMÓ: en los resultados hay archivos que no dejó este bot"
+        with del_lado(exp, t.lado):
+            exp.pendiente(motivo)
+        malos.setdefault(t.lado, motivo)
 
-    # 2) Armar con otro nombre lo que haga falta, y comprobar los tres.
+    # 2) Armar con otro nombre lo que haga falta, y comprobar cada uno.
     temporales: dict[Path, Path] = {}
     paginas: dict[str, int] = {}
     huellas: dict[Path, str] = {}  # la de cada archivo, tal como se comprobó
-    try:
-        for campo, nombre, plan, destino, firma in trabajos:
-            hecho = manifiesto.al_dia(destino, firma) or (
-                not manifiesto.puede_escribir(destino)  # idéntico al original, de antes
+    for t in trabajos:
+        if t.lado in malos:
+            continue
+        fallas: list[str] = []
+        try:
+            hecho = manifiesto.al_dia(t.destino, t.firma) or (
+                not manifiesto.puede_escribir(t.destino)  # idéntico al original, de antes
             )
-            archivo = destino
+            archivo = t.destino
+            titulo = f"{exp.factura} {t.campo.upper()}"
             if not hecho:
-                archivo = destino.with_name(destino.name + SUFIJO_TEMPORAL)
-                temporales[destino] = archivo
-                if plan is None:
-                    zona.copiar(copias[destino][0], archivo)
-                elif plan.modo == "COPIAR":
-                    zona.copiar(plan.origen, archivo)
+                archivo = t.destino.with_name(t.destino.name + SUFIJO_TEMPORAL)
+                temporales[t.destino] = archivo
+                if t.plan is None:
+                    zona.copiar(t.origen, archivo)
+                elif t.plan.modo == "COPIAR":
+                    zona.copiar(t.plan.origen, archivo)
                 else:
-                    armar_pdf(plan, archivo, f"{exp.factura} {campo.upper()}", zona)
-            if plan is None:
-                huellas[destino] = con_paciencia(lambda a=archivo: _sha1(a))
-                if huellas[destino] != copias[destino][1]:
-                    exp.pendiente(f"{destino.name} copiado no quedó igual al original")
-                continue
-            fallas, paginas[campo], huellas[destino], distintas = comprobar_folio(
-                nombre, plan, archivo, exp, mirador, campo == "clinico"
-            )
-            if distintas and not hecho and plan.modo == "ARMAR":
-                # Segundo intento: esas páginas, con sus notas y campos ya fijos.
-                armar_pdf(
-                    plan, archivo, f"{exp.factura} {campo.upper()}", zona, frozenset(distintas)
+                    armar_pdf(t.plan, archivo, titulo, zona)
+            if t.plan is None:
+                huellas[t.destino] = con_paciencia(lambda a=archivo: _sha1(a))
+                if huellas[t.destino] != t.firma:
+                    fallas.append(f"{t.destino.name} copiado no quedó igual al original")
+            else:
+                clinico = t.campo == "clinico"
+                fallas, paginas[t.campo], huellas[t.destino], distintas = comprobar_folio(
+                    t.nombre, t.plan, archivo, exp, mirador, clinico
                 )
-                de_nuevo = comprobar_folio(nombre, plan, archivo, exp, mirador, campo == "clinico")
-                if not de_nuevo[0]:
-                    fallas, paginas[campo], huellas[destino], _d = de_nuevo
-                    de_cuales = ", ".join(dict.fromkeys(r.name for r, _n in distintas))
-                    exp.nota_(
-                        f"{len(distintas)} página(s) de {de_cuales} traían notas o campos que "
-                        "no se copiaban igual: quedaron fijos en la página, que se ve idéntica"
-                    )
-                else:
-                    # Para saber por qué sin volver a preguntar: qué trae esa página.
-                    suya, numero = (de_nuevo[3] or distintas)[0]
-                    fallas = [
-                        f"{fallas[0]} [la página {numero} de {suya.name} trae "
-                        f"{lo_que_trae_la_pagina(suya, numero)}]",
-                        *fallas[1:],
-                    ]
+                if distintas and not hecho and t.plan.modo == "ARMAR":
+                    # Segundo intento: esas páginas, con sus notas y campos ya fijos.
+                    armar_pdf(t.plan, archivo, titulo, zona, frozenset(distintas))
+                    de_nuevo = comprobar_folio(t.nombre, t.plan, archivo, exp, mirador, clinico)
+                    if not de_nuevo[0]:
+                        fallas, paginas[t.campo], huellas[t.destino], _d = de_nuevo
+                        de_cuales = ", ".join(dict.fromkeys(r.name for r, _n in distintas))
+                        exp.nota_(
+                            f"{len(distintas)} página(s) de {de_cuales} traían notas o campos "
+                            "que no se copiaban igual: quedaron fijos en la página, que se ve "
+                            "idéntica"
+                        )
+                    else:
+                        # Para saber por qué sin volver a preguntar: qué trae esa página.
+                        suya, numero = (de_nuevo[3] or distintas)[0]
+                        fallas = [
+                            f"{fallas[0]} [la página {numero} de {suya.name} trae "
+                            f"{lo_que_trae_la_pagina(suya, numero)}]",
+                            *fallas[1:],
+                        ]
+        except Exception as e:  # noqa: BLE001 - una factura mala no tumba el lote
+            logger.warning("  %s: no se pudo armar (%s)", exp.factura, e)
+            fallas.append(f"no se pudo armar: {explicar_error(e).replace(SUFIJO_TEMPORAL, '')}")
+        with del_lado(exp, t.lado):
             for falla in fallas:
                 exp.pendiente(falla)
-    except Exception as e:  # noqa: BLE001 - una factura mala no tumba el lote
-        logger.warning("  %s: no se pudo armar (%s)", exp.factura, e)
-        exp.pendiente(f"no se pudo armar: {explicar_error(e).replace(SUFIJO_TEMPORAL, '')}")
-    if exp.pendientes:
-        # No pasó: nada recibe su nombre final.
-        for temporal in temporales.values():
-            zona.quitar_temporal(temporal)
+        if fallas:
+            malos.setdefault(t.lado, fallas[0])
+    # Lo que no pasó no recibe su nombre final.
+    for t in trabajos:
+        if t.lado in malos and t.destino in temporales:
+            zona.quitar_temporal(temporales.pop(t.destino))
+    if malos:
         exp.fallo = True
-        return f"NO PASÓ la comprobación ({exp.pendientes[0]})"
 
-    # 3) Pasaron los tres: ahora sí, su nombre final.
+    # 3) Lo que pasó: ahora sí, su nombre final.
+    buenos = [t for t in trabajos if t.lado not in malos]
+    nuevos = [t for t in buenos if t.destino in temporales]
     try:
-        for _c, _nombre, _plan, destino, firma in trabajos:
-            if destino in temporales:
-                zona.publicar(temporales[destino], destino)
-                manifiesto.anotar(destino, firma, huellas[destino])
+        for t in nuevos:
+            zona.publicar(temporales[t.destino], t.destino)
+            manifiesto.anotar(t.destino, t.firma, huellas[t.destino])
     except OSError as e:
         exp.pendiente(
             f"no se pudo dejar el expediente: {explicar_error(e).replace(SUFIJO_TEMPORAL, '')}"
         )
         exp.fallo = True
-        return f"NO SE PUDO DEJAR ({exp.pendientes[0]})"
-    finales = {campo: destino for campo, _n, _p, destino, _f in trabajos}
-    exp.final_clinico, exp.final_factura = finales["clinico"], finales["factura"]
-    exp.final_xml = finales["xml"]
-    exp.finales_proveedor = [d for c, _n, _p, d, _f in trabajos if c == "proveedor"]
-    exp.paginas_clinico, exp.paginas_factura = paginas["clinico"], paginas["factura"]
-    exp.cuando = manifiesto.cuando(exp.final_clinico)
-    exp.armado = True
-    if temporales:
-        return (
-            f"se armó y pasó la comprobación ({exp.paginas_clinico} + {exp.paginas_factura} págs.)"
-        )
-    return "ya estaba armada: se comprobó de nuevo"
+        return f"NO SE PUDO DEJAR ({exp.pendientes[-1]})"
+    hechos = {t.campo: t.destino for t in buenos}
+    if "clinico" in hechos:
+        exp.final_clinico, exp.paginas_clinico = hechos["clinico"], paginas["clinico"]
+        exp.armado_soportes = True
+    if "factura" in hechos and "xml" in hechos:
+        exp.final_factura, exp.final_xml = hechos["factura"], hechos["xml"]
+        exp.finales_proveedor = [t.destino for t in buenos if t.campo == "proveedor"]
+        exp.paginas_factura = paginas["factura"]
+        exp.armado_factura = True
+    exp.armado = exp.armado_soportes and exp.armado_factura
+    primero = exp.final_clinico or exp.final_factura
+    if primero is not None:
+        exp.cuando = manifiesto.cuando(primero)
+
+    if exp.armado:
+        if nuevos:
+            return (
+                f"se armó y pasó la comprobación ({exp.paginas_clinico} + "
+                f"{exp.paginas_factura} págs.)"
+            )
+        return "ya estaba armada: se comprobó de nuevo"
+    if exp.armado_soportes:
+        solo = f"solo el folio de los soportes ({exp.paginas_clinico} págs.)"
+        falta = "el de la factura"
+    elif exp.armado_factura:
+        solo = f"solo el folio de la factura ({exp.paginas_factura} págs.)"
+        falta = "el de los soportes"
+    else:
+        solo = falta = ""
+    if malos:
+        dicho = f"NO PASÓ la comprobación ({next(iter(malos.values()))})"
+        return f"{dicho}; quedó armado {solo}" if solo else dicho
+    verbo = "se armó" if nuevos else "ya estaba armado"
+    return f"{verbo} {solo}: {falta} quedó pendiente"
 
 
 def paginas_repetidas(exp: Expediente, mirador: Mirador) -> None:
@@ -3199,6 +3568,7 @@ COLUMNAS_CONTROL = (
     "Carpeta final",
     "Armado el",
     "¿Quedó en la carpeta del gestor?",
+    "Archivos sacados de su carpeta",
 )
 
 
@@ -3215,11 +3585,23 @@ def _portada_dicha(exp: Expediente) -> str:
     return "NO"
 
 
+def _un_solo_folio(exp: Expediente) -> str:
+    """«SOLO LOS SOPORTES», «SOLO LA FACTURA» o nada, si quedaron los dos o ninguno."""
+    if exp.armado_soportes and not exp.armado_factura:
+        return "SOLO LOS SOPORTES"
+    if exp.armado_factura and not exp.armado_soportes:
+        return "SOLO LA FACTURA"
+    return ""
+
+
 def _validacion(exp: Expediente) -> str:
     if exp.armado and not exp.pendientes:
         return "OK, CON AVISOS" if exp.avisos else "OK"
+    solo = _un_solo_folio(exp)
     if exp.fallo:
-        return "NO PASÓ"
+        return f"NO PASÓ; QUEDÓ {solo}" if solo else "NO PASÓ"
+    if solo:
+        return f"ARMADO {solo}"
     return "NO SE ARMÓ" if exp.pendientes else "SIN ARMAR"
 
 
@@ -3277,7 +3659,8 @@ def fila_de_control(exp: Expediente) -> list:
         " ; ".join(str(c) for c in _carpetas_de_origen(exp)),
         str(exp.final_clinico.parent) if exp.final_clinico else "",
         exp.cuando,
-        "SÍ" if exp.publicado else "NO",
+        (_un_solo_folio(exp) or "SÍ") if exp.publicado else "NO",
+        len(exp.sacados) or "",
     ]
 
 
@@ -3340,10 +3723,22 @@ def resumen(paquete: Paquete) -> list[tuple[str, object]]:
             cuantas(lambda e: e.estado_final == FINAL_COMPLETO),
         ),
         (
+            "    de esas, con sus finales en la carpeta del gestor",
+            cuantas(lambda e: e.estado_final == FINAL_COMPLETO and bool(e.publicado)),
+        ),
+        (
+            "    de esas, con la carpeta limpia (solo los finales)",
+            cuantas(lambda e: e.limpia),
+        ),
+        (
             "Listas para armar (todavía sin armar)",
             cuantas(lambda e: e.estado_final == FINAL_LISTA),
         ),
         ("Pendientes de revisión", len(pendientes)),
+        (
+            "    de esas, con un folio ya armado (el otro es el pendiente)",
+            cuantas(lambda e: bool(_un_solo_folio(e))),
+        ),
         ("Sin la respuesta a glosa adentro", cuantas(lambda e: not _trae_respuesta(e))),
         ("Archivos que no son de ninguna factura (hoja SIN ASOCIAR)", len(paquete.sin_asociar)),
         (
@@ -3407,7 +3802,7 @@ def escribir_control(zona: Zona, paquete: Paquete, aplicado: bool) -> Path | Non
     for _numero, exp in en_orden:
         agregar(control, fila_de_control(exp))
     anchos = (16, 11, 12, 34, 34, 9, 8, 12, 10, 18, 12, 34, 20, 10, 10, 18, 70, 70, 50, 50, 16, 14)
-    for letra, ancho in zip("ABCDEFGHIJKLMNOPQRSTUV", anchos, strict=True):
+    for letra, ancho in zip("ABCDEFGHIJKLMNOPQRSTUVW", (*anchos, 12), strict=True):
         control.column_dimensions[letra].width = ancho
     control.freeze_panes = "D2"
 
@@ -3464,7 +3859,24 @@ def escribir_control(zona: Zona, paquete: Paquete, aplicado: bool) -> Path | Non
     for letra, ancho in zip("ABC", (50, 70, 70), strict=True):
         sueltos.column_dimensions[letra].width = ancho
 
-    for h in (control, archivos, sueltos):
+    limpieza = libro.create_sheet("LIMPIEZA")
+    agregar(limpieza, ["Responsable", "Factura", "Archivo", "Estaba en", "Quedó guardado en"])
+    for _numero, exp in en_orden:
+        for estaba, guardado in exp.sacados:
+            agregar(
+                limpieza,
+                [
+                    exp.responsable,
+                    exp.factura,
+                    estaba.name,
+                    str(estaba.parent),
+                    str(guardado.parent),
+                ],
+            )
+    for letra, ancho in zip("ABCDE", (16, 12, 44, 70, 70), strict=True):
+        limpieza.column_dimensions[letra].width = ancho
+
+    for h in (control, archivos, sueltos, limpieza):
         for celda in h[1]:
             celda.font = Font(bold=True)
             celda.fill = gris
@@ -3569,8 +3981,8 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
         f"Corrida del {ahora} · tools/expedientes_adres.py, versión {VERSION}",
         "",
         "QUÉ ES ESTA CARPETA",
-        "  El expediente final de cada factura, armado y comprobado por el bot. Los originales",
-        "  del servidor solo se leyeron: no se movió, renombró ni cambió ninguno.",
+        "  El expediente final de cada factura, armado y comprobado por el bot.",
+        *_lo_hecho_en_el_servidor(paquete),
         "",
         "  <RESPONSABLE>\\<HUS######>\\",
         "      …_EPICRIS.pdf   la portada, la respuesta a glosa y los soportes, en su orden",
@@ -3579,8 +3991,9 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
         f"  {NOMBRE_CONTROL}   una fila por factura, y el resumen",
         f"  {NOMBRE_INVENTARIO}   lo que se vio dentro de cada archivo",
         "",
-        "  Solo tienen carpeta las facturas COMPLETAS. Un archivo con su nombre final es un",
-        "  archivo que el bot abrió y comparó, página por página, con los originales.",
+        "  Un archivo con su nombre final es un archivo que el bot abrió y comparó, página por",
+        "  página, con los originales. Una factura PENDIENTE puede tener armado uno solo de sus",
+        "  dos folios: el control dice cuál.",
         "",
         "DE DÓNDE SALIÓ",
         f"  Soportes   : {paquete.soportes}",
@@ -3610,9 +4023,10 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
     renglones += [
         "",
         "CÓMO SE VUELVE A CORRER",
-        "  En el PC de cartera, con la sesión normal (sin administrador). En el servidor solo",
-        "  lee; escribe únicamente en esta carpeta. Lo que ya está armado y no cambió no se",
-        "  arma otra vez.",
+        "  En el PC de cartera, con la sesión normal (sin administrador). Lo que ya está armado",
+        "  y no cambió no se arma otra vez. Sin --publicar, en el servidor solo lee y escribe",
+        "  únicamente en esta carpeta. Con --publicar deja además los finales en la carpeta de",
+        "  cada factura, y con --limpiar saca de ahí lo demás (lo guarda; no lo borra).",
         "",
         "      cd C:\\motor-glosas\\repo",
         "      venv\\Scripts\\python.exe tools\\expedientes_adres.py " + " ".join(orden),
@@ -3623,6 +4037,42 @@ def escribir_leeme(zona: Zona, paquete: Paquete, aplicado: bool, orden: list[str
     ]
     with contextlib.suppress(OSError):
         zona.texto(zona.salida / NOMBRE_LEEME, "\n".join(renglones))
+
+
+def _lo_hecho_en_el_servidor(paquete: Paquete) -> list[str]:
+    """Para el léame: qué se tocó en el paquete en esta corrida, y dónde quedó lo que salió."""
+    exps = list(paquete.expedientes.values())
+    publicadas = [e for e in exps if e.publicado]
+    if not publicadas:
+        return [
+            "  Los originales del servidor solo se leyeron: no se movió, renombró ni cambió",
+            "  ninguno.",
+        ]
+    anterior = carpeta_de_lo_anterior(paquete.soportes)
+    renglones = [
+        "",
+        "LO QUE SE HIZO EN EL SERVIDOR (la corrida llevó --publicar)",
+        f"  Los finales de {len(publicadas)} factura(s) quedaron también en su carpeta, dentro de",
+        f"  {paquete.soportes}",
+        "  El archivo que había con el mismo nombre NO se borró. Está, con su misma carpeta y su",
+        "  mismo nombre, en:",
+        f"  {anterior}",
+    ]
+    limpias = [e for e in exps if e.limpia]
+    if limpias:
+        sacados = sum(len(e.sacados) for e in exps)
+        renglones += [
+            f"  Con --limpiar, en la carpeta de {len(limpias)} factura(s) COMPLETA(S) quedaron solo sus",
+            f"  finales. En esta corrida salieron {sacados} archivo(s): los soportes sueltos, que ya",
+            "  están dentro de los folios. Tampoco se borraron: pasaron a esa misma carpeta de lo",
+            "  anterior, y la hoja LIMPIEZA del control dice dónde quedó cada uno.",
+            "  Una factura PENDIENTE no se limpia: su carpeta sigue como estaba.",
+        ]
+    renglones += [
+        "  Para devolver un archivo, se pasa a mano de esa carpeta a la suya. Cuando todo esté",
+        "  revisado y dado por bueno, esa carpeta de lo anterior se puede borrar.",
+    ]
+    return renglones
 
 
 def _sin_lo_propio(motivo: str) -> str:
@@ -3741,6 +4191,14 @@ def construir_parser() -> argparse.ArgumentParser:
             "Lo que reemplacen se guarda al lado, en «… - ANTERIOR <fecha>». Pide --aplicar."
         ),
     )
+    p.add_argument(
+        "--limpiar",
+        action="store_true",
+        help=(
+            "Además, dejar en la carpeta de cada factura COMPLETA solo sus finales: lo demás "
+            "pasa a «… - ANTERIOR <fecha>» (no se borra). Pide --aplicar y --publicar."
+        ),
+    )
     return p
 
 
@@ -3778,6 +4236,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError(f"No existe el archivo de --cuadre: {args.cuadre}")
         if args.publicar and not args.aplicar:
             raise ValueError("--publicar va con --aplicar: solo se pasa lo armado y comprobado.")
+        if args.limpiar and not args.publicar:
+            raise ValueError("--limpiar va con --aplicar y --publicar: primero quedan los finales.")
         fuentes = [paquete_dir, soportes, facturas, detallados, respuestas, args.notas]
         if (args.cuadre is not None and _esta_dentro(args.cuadre, args.salida)) or any(
             _esta_dentro(args.salida, Path(c)) or _esta_dentro(Path(c), args.salida)
@@ -3832,10 +4292,13 @@ def main(argv: list[str] | None = None) -> int:
                 hecho = asentar(exp, manifiesto, mirador, args.prefijo, construir)
                 if hecho:
                     logger.info("  [%d/%d] %s: %s", n, total, numero, hecho)
-                if args.publicar and construir and exp.armado:
+                if args.publicar and construir and (exp.armado_soportes or exp.armado_factura):
                     pasado = publicar(exp, Path(soportes), anterior)
                     if pasado:
                         logger.info("  [%d/%d] %s: %s", n, total, numero, pasado)
+                    limpia = limpiar(exp, Path(soportes), anterior) if args.limpiar else ""
+                    if limpia:
+                        logger.info("  [%d/%d] %s: %s", n, total, numero, limpia)
             except Exception as e:  # noqa: BLE001 - una factura mala no tumba el lote
                 logger.warning("  %s: error al armar (%s)", numero, e)
                 exp.pendiente(f"error al armar: {explicar_error(e)}")

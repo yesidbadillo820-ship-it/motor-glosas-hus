@@ -1,6 +1,6 @@
 ### ADRES 31112: el armado entero, la nota crédito y los finales en 4. SOPORTES (17-11)
 
-**Lo que pasó el 17-11-2026 por la noche.** Con la versión `17-11-2026-B` ya en
+**Lo que pasó el 17-11-2026, pasado el mediodía.** Con la versión `17-11-2026-B` ya en
 el PC, Yesid corrió el piloto y después el paquete entero.
 
 **Lo que salió.** 20 expedientes armados y comprobados, 17 pendientes.
