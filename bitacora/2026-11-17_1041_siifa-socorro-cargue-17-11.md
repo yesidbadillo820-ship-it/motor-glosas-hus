@@ -1,0 +1,59 @@
+### SIIFA Socorro — el cargue de las 1.016 glosas pendientes al 13-11, con las respuestas de la clínica (17-11)
+
+**Lo que pidió el auditor:** «tenemos para subir de socorro». Mandó
+`PENDIENTES_13NOV.xlsx`, el informe de SIIFA de lo que Socorro tenía sin
+responder (`--sin-respuesta`). La clínica le llenó el código y el texto de
+respuesta, y se guardó el 17-11.
+
+**Lo que trae:**
+- 1.018 glosas, todas sin respuesta en SIIFA.
+- Las 9 devoluciones del informe salen en la hoja RESUMEN, pero no en la hoja
+  SEGUIMIENTOS. Siguen sin respuesta: 7 de SANITAS, 1 de Seguros de Vida SURA
+  y 1 de EPS SURA, esta última nueva.
+- No está ninguna de las 303 del 03-11, así que ese cargue entró.
+
+**El archivo**, `CARGAR_SOCORRO_17NOV.xlsx`, no va al repositorio; queda en la
+carpeta de trabajo del chat. La hoja RESPUESTAS trae 1.016 glosas, por
+$66.981.101 en 460 facturas, con el código y el texto de la clínica:
+- **763 nuevas de SANITAS** ($34.626.046). Las subió a SIIFA del 23-10 al 06-11.
+- **222 de SANITAS con fecha 09-11-2026** ($6.203.079, 79 facturas). Coinciden
+  en número, facturas y valor con las que estaban apartadas desde el 19-10. Ya
+  se pueden cargar.
+- **28 de EPS SURA de marzo** ($25.932.576). Siguen sin respuesta en SIIFA,
+  así que el cargue del 27-10 no entró o no se corrió. Van como dijo la clínica
+  (OT-08).
+- **3 de FAMISANAR**, factura DHMB1202123 ($219.400). Vencieron el 22-10.
+
+**Vencimientos**, a 15 días hábiles desde que la EPS las subió a SIIFA:
+- **68 vencen el 17-11, el mismo día del cargue**;
+- 277 vencen el 18-11, 373 el 19-11, 41 el 20-11, 1 el 23-11 y 3 el 30-11.
+
+Van primero las que vencen hoy. El piloto es la 34461262 (DHMB1210400, TA0801,
+$4.900), en la primera fila.
+
+**Revisión.** El archivo se revisó con `revisar()`. El bot lo lee y saca las
+1.016 filas. Código y texto son iguales a los de la clínica en todas, salvo
+un recorte:
+- un texto de 1.722 caracteres (DHMB1196444, SA5601, $34.888) se cortó por el
+  medio con «[...]» y conserva entera la conclusión. Lo hizo Claude, como en el
+  HUS el 28-10;
+- 1 glosa la acepta la clínica con RE9702 (DHMB1224861, $5.000);
+- avisos que van tal cual: 59 glosas que no son de tarifa llevan el texto de
+  tarifas, y 60 dicen «SE ADJUNTA SOPORTE».
+
+**Para decidir el auditor:** las 2 de EPS SURA de marzo DHMB1049970 y
+DHMB1057270 (AU2103, $1.997.046) están en la hoja DECIDE_EL_AUDITOR, sin
+código. La clínica puso RE9701, que es de devolución, y SIIFA no lo recibe en
+una glosa. El texto dice «IPS ACEPTA GLOSA» y termina en «SUBSANADA». Antes,
+en el archivo del 22-10, la clínica las tenía como «NO SE ACEPTA». Se le
+preguntó si van con RE9702 o con RE9901.
+
+#### PENDIENTE
+- Cargar las 1.016 hoy, antes de las 7 de la noche: el piloto primero, después
+  el resto y la verificación.
+- La decisión sobre las 2 de EPS SURA.
+- Las 9 devoluciones de Socorro siguen sin respuesta de la clínica.
+- Los informes de Guane, Girón y HUS del 13-11.
+
+#### LO QUE SIGUE
+- Con la verificación del cargue, sumar estas 1.016 al informe de cargues.
