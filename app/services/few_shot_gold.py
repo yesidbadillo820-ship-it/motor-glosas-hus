@@ -193,9 +193,15 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # 13-11-2026 (cuarta corrida, L089, sección de soportes): «…Y EL HOSPITAL HA
     # PRESENTADO LA DOCUMENTACIÓN REQUERIDA SEGÚN LO ESTABLECIDO EN LA NORMATIVA».
     # Es «SE APORTARON» (abajo) con sujeto: quien lo dice de sí mismo es el hospital.
+    # 17-11-2026 (novena corrida, L086, sección de soportes; antes en la primera,
+    # L098): «…DADO QUE EL HOSPITAL HA PROPORCIONADO LA LECTURA DEL ESTUDIO FIRMADA
+    # POR EL RADIOLOGO SEGÚN LO REQUERIDO». También «proporcionar» y «suministrar»,
+    # y la lectura, el informe o cualquier otro documento del caso.
     r"|(?:HOSPITAL|HUS|PRESTADOR|IPS)\s+(?:YA\s+)?(?:HA\s+(?:PRESENTADO|APORTADO|ENTREGADO"
-    r"|REMITIDO|ALLEGADO|RADICADO)|PRESENT[ÓO]|APORT[ÓO]|ENTREG[ÓO]|ALLEG[ÓO])\s+"
-    r"(?:LA|LOS|TODA\s+LA|TODOS\s+LOS)\s+(?:DOCUMENTACI[ÓO]N|SOPORTES|DOCUMENTOS)\b"
+    r"|REMITIDO|ALLEGADO|RADICADO|PROPORCIONADO|SUMINISTRADO)|PRESENT[ÓO]|APORT[ÓO]"
+    r"|ENTREG[ÓO]|ALLEG[ÓO]|PROPORCION[ÓO]|SUMINISTR[ÓO])\s+"
+    r"(?:(?:LA|LOS|TODA\s+LA|TODOS\s+LOS)\s+(?:DOCUMENTACI[ÓO]N|SOPORTES|DOCUMENTOS)\b"
+    rf"|(?:EL|LA|LOS|LAS)\s+{_DOC_ENTERO_DEL_CASO})"
     r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b"
     # 13-11-2026 (quinta corrida, L089, sección de soportes): «…Y SE ENTREGÓ EL
     # INFORME FIRMANDO POR EL RADIOLOGO», sin ningún soporte a la vista. Solo con
@@ -225,9 +231,14 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # - «EL ESTUDIO FUE REALIZADO Y FIRMADO POR EL RADIOLOGO RESPONSABLE, Y EL INFORME
     #   DE LECTURA SE ENCUENTRA DISPONIBLE» (L087, sección de soportes): las dos
     #   mitades. Ofrecerlo («EL HOSPITAL PONE A DISPOSICIÓN…») no entra;
-    r"|FUE(?:RON)?\s+(?:\w+MENTE\s+)?REALIZAD[OA]S?\s+Y\s+FIRMAD[OA]S?\s+POR\b"
+    #   17-11-2026 (novena corrida, sección de soportes): «…EL CUAL FUE GENERADO Y
+    #   FIRMADO POR EL RADIOLOGO» (L088), con «generado» en lugar de «realizado»; y
+    #   «…DEBE CONTAR CON LA FIRMA DEL RADIOLOGO, LA CUAL SE ENCUENTRA DISPONIBLE»
+    #   (L087), con la firma;
+    r"|FUE(?:RON)?\s+(?:\w+MENTE\s+)?(?:REALIZAD|GENERAD|ELABORAD|EMITID|EXPEDID|PRODUCID)"
+    r"[OA]S?\s+Y\s+FIRMAD[OA]S?\s+POR\b"
     r"|\b(?:INFORME|LECTURA|INTERPRETACI[ÓO]N|REPORTE|EPICRISIS|HISTORIA\s+CL[ÍI]NICA"
-    r"|SOPORTES?|DOCUMENTOS?|DOCUMENTACI[ÓO]N)\b(?:(?!\b(?:NO|SIN|NI|SI)\b)[^.;]){0,30}?"
+    r"|SOPORTES?|DOCUMENTOS?|DOCUMENTACI[ÓO]N|FIRMA)\b(?:(?!\b(?:NO|SIN|NI|SI)\b)[^.;]){0,30}?"
     r"\bSE\s+ENCUENTRAN?\s+DISPONIBLES?\b"
     # - «SE REAFIRMA QUE EL HOSPITAL CUMPLIÓ CON LOS REQUISITOS DE DOCUMENTACIÓN» (L002).
     # 13-11-2026 (octava corrida): también «HA CUMPLIDO», y con algo delante: «SE

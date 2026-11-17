@@ -13030,11 +13030,16 @@ _LA_AFIRMACION_DE_QUE = (
 # 13-11-2026 (quinta corrida, L009): «LA ENTIDAD SOSTIENE QUE SE FACTURARON 12
 # ESTUDIOS Y SOLO SE REGISTRAN 7, HECHO QUE NO HA SIDO COMPROBADO EN LOS SOPORTES
 # PRESENTADOS». La misma sintaxis, con «hecho que no ha sido comprobado».
+# 17-11-2026 (novena corrida, L089): «LA ENTIDAD SURA ALEGÓ QUE SE FACTURARON OCHO
+# PROCEDIMIENTOS Y EN LOS REGISTROS SOLO APARECEN CINCO, OBJETANDO UN VALOR DE $
+# 42.926.700, LO CUAL NO SE CORROBORA EN EL EXPEDIENTE». «No se corrobora» en lugar de
+# «no se ajusta», y el punto de las cifras («$ 42.926.700») no corta el tramo.
 _LO_QUE_ALEGA_NO_SE_AJUSTA = (
     r"\b(?:ENTIDAD|EPS|AUDITOR[IÍ]A|ASEGURADORA)\b[^.;]{0,60}?"
     r"\b(?:ALEG[AOÓ]|AFIRM[AOÓ]|SOSTIENE|SOSTUVO|SE[NÑ]AL[AOÓ]|INDIC[AOÓ]|MANIFIESTA"
     r"|MANIFEST[OÓ]|ADUCE|ADUJO|ARGUMENT[AOÓ]|RECLAM[AOÓ])\b"
-    r"[^.;]{0,220}?\b(?:LO\s+(?:CUAL|QUE)\s+NO\s+SE\s+AJUSTA"
+    r"(?:[^.;]|\.(?=\d)){0,220}?\b(?:LO\s+(?:CUAL|QUE)\s+NO\s+SE\s+(?:AJUSTA|CORROBORA"
+    r"|DEMUESTRA|PRUEBA|ACREDITA|SUSTENTA|EVIDENCIA)"
     r"|HECHO\s+QUE\s+NO\s+(?:HA\s+SIDO|FU[EÉ]|EST[AÁ]|SE\s+ENCUENTRA)\s+"
     r"(?:COMPROBAD|PROBAD|DEMOSTRAD|ACREDITAD|SOPORTAD|SUSTENTAD|CORROBORAD)O)\b"
 )
@@ -13067,6 +13072,96 @@ _NO_HAY_PRUEBA = (
     r"(?:(?:PRUEBA|EVIDENCIA|SOPORTE|DOCUMENTO|DOCUMENTACI[OÓ]N|INDICIO|REGISTRO)S?"
     r"|FUNDAMENTOS?\s+DOCUMENTAL(?:ES)?)\b"
 )
+# Lo que dice que lo objetado no vale. Lo usan los dos frenos, en el grupo
+# `rechazo`: el de las cantidades, en una causal que no es de cantidades, solo si la
+# oración habla de una cantidad (`donde_niega_la_diferencia`); el del cobro doble,
+# solo si la sección de su causal habla del cobro doble (`donde_niega_la_duplicidad`,
+# desde el 17-11-2026).
+#
+# 13-11-2026 (quinta corrida, L006 y L088). Los dos traían la fórmula, y al lado:
+# «SE RECHAZA LA IMPUGNACIÓN POR FALTA DE FUNDAMENTO» y «…POR INEXISTENCIA DE
+# INCONFORMIDAD TÉCNICA». No se puede decir que se va a verificar y, a la vez, que
+# lo objetado no tiene fundamento. Ojo: «SE RECHAZA LA IMPUGNACIÓN POR AUSENCIA DE
+# EPICRISIS» o «…POR DIFERENCIA DE CANTIDADES» solo nombran lo que objeta la
+# entidad (así cierra la IA 26 escritos de las baterías), y no entran: aquí va solo
+# lo que dice POR QUÉ se rechaza.
+# 13-11-2026 (sexta corrida, L006): «SE RECHAZA LA IMPOSICIÓN DE LA DEDUCCIÓN
+# PORFALTA DE PRUEBA». Lo rechazado puede ser también la deducción, el descuento o
+# el ajuste, y la IA pegó «POR» a la palabra siguiente.
+# 17-11-2026 (novena corrida, L003 y L004, dos cobros dobles): «EL HUS RECHAZA LA
+# IMPUGNACIÓN POR CARECER DE PRUEBAS CONCRETAS DE DUPLICIDAD» y «SE RECHAZA LA
+# IMPUGNACIÓN POR INEXISTENCIA DE VÍNCULO CON LA NORMATIVA APLICABLE». El que
+# rechaza puede ser el hospital, con su nombre; y la razón, que lo objetado no tiene
+# que ver con la norma.
+_LO_OBJETADO_NO_VALE = (
+    r"\b(?:SE|EL\s+HUS|ESE\s+HUS|EL\s+HOSPITAL|EL\s+PRESTADOR|LA\s+IPS|LA\s+INSTITUCI[OÓ]N)"
+    r"\s+RECHAZA\s+(?:LA\s+|EL\s+|EST[AE]\s+|DICH[AO]\s+)?"
+    r"(?:IMPUGNACI[OÓ]N|OBJECI[OÓ]N|GLOSA|RECLAMACI[OÓ]N|IMPOSICI[OÓ]N|DEDUCCI[OÓ]N"
+    r"|DESCUENTO|AJUSTE)\b[^.;,]{0,40}?\bPOR\s*"
+    r"(?:(?:FALTA|AUSENCIA|CARENCIA|INEXISTENCIA|INSUFICIENCIA)\s+DE\s+"
+    r"(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|EVIDENCIA|RESPALDO)S?\b"
+    r"|INSUFICIENTE\s+(?:MOTIVACI[OÓ]N|FUNDAMENTO|SUSTENTO|PRUEBA)\b"
+    r"|CARECER\s+DE\s+(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|RESPALDO)S?\b"
+    r"|INEXISTENCIA\s+DE\s+(?:INCONFORMIDAD|INCONSISTENCIA|IRREGULARIDAD)(?:ES)?\b"
+    r"|(?:FALTA|AUSENCIA|CARENCIA|INEXISTENCIA)\s+DE\s+(?:V[IÍ]NCULO|NEXO|RELACI[OÓ]N)\s+CON\s+"
+    r"(?:LA\s+|EL\s+)?(?:NORMATIVA|NORMA|LEY|MARCO\s+NORMATIVO|REGULACI[OÓ]N)\b)"
+    # 13-11-2026 (octava corrida, L005 y L008): lo mismo, dicho de lo objetado y sin
+    # «SE RECHAZA»: «REAFIRMANDO QUE LA PRESENTE RECLAMACIÓN NO CUMPLE CON LOS
+    # REQUISITOS LEGALMENTE ESTABLECIDOS» y «SE REAFIRMA QUE LA PETICIÓN DE LA EPS NO
+    # PRESENTA FUNDAMENTO LEGAL ADICIONAL».
+    # 17-11-2026 (novena corrida): «SE RECUERDA QUE LA PRESENTE RECLAMACIÓN NO SE
+    # AJUSTA A NINGUNA DE LAS CAUSALES ESTABLECIDAS» (L005), «…LA PRESENTE GLOSA NO SE
+    # AJUSTA A NINGUNA CAUSAL TIPIFICADA» (L007) y «…POR LO QUE LA OBJECIÓN RESULTA
+    # IMPROCEDENTE» (L086, sección de cantidades).
+    r"|\b(?:RECLAMACI[OÓ]N|PETICI[OÓ]N|OBJECI[OÓ]N|GLOSA|IMPUGNACI[OÓ]N|SOLICITUD)"
+    r"(?:\s+(?:DE\s+LA\s+(?:ENTIDAD|EPS|AUDITOR[IÍ]A)|PRESENTADA|FORMULADA|IMPUESTA))?\s+"
+    r"(?:NO\s+(?:PRESENTA|TIENE|CUENTA\s+CON|CUMPLE\s+CON|RE[ÚU]NE|ACREDITA)\s+"
+    r"(?:(?:EL|LOS|NING[ÚU]N)\s+)?(?:FUNDAMENTOS?|SUSTENTOS?"
+    r"|REQUISITOS?\s+(?:LEGAL(?:ES|MENTE)|EXIGIDOS|ESTABLECIDOS|PREVISTOS))\b"
+    r"|CARECE\s+DE\s+(?:TODO\s+|NING[ÚU]N\s+)?(?:FUNDAMENTO|SUSTENTO)\b"
+    r"|NO\s+SE\s+AJUSTA\s+A\s+(?:NINGUNA|LAS)\s+(?:DE\s+LAS\s+)?CAUSAL(?:ES)?\b"
+    r"|(?:RESULTA|ES|SE\s+TORNA|DEVIENE)\s+(?:IMPROCEDENTE|INAPLICABLE|INFUNDAD[AO])\b)"
+    # 17-11-2026 (novena corrida, L001; la séptima, L005, lo había dicho igual): «SE
+    # REAFIRMA QUE LA ENTIDAD DEBE FUNDAR SU RECLAMO EN ELEMENTOS PROBATORIOS
+    # CONCRETOS» y «…QUE LA GLOSA SE RESUELVA CON BASE EN PRUEBAS DOCUMENTADAS Y NO EN
+    # SUPOSICIONES». La carga a la entidad dicha de su reclamo entero: no nombra la
+    # diferencia ni el cobro doble, pero su reclamo es eso. «…DEBE FUNDAR LA GLOSA EN
+    # CAUSALES TIPIFICADAS» (octava, L006) dice qué causal puede usar, no que pruebe,
+    # y no entra.
+    rf"|\b{_QUIEN_GLOSA}\s+DEBER?[ÁA]?\s+(?:FUNDAR|FUNDAMENTAR|SUSTENTAR|SOPORTAR|BASAR"
+    r"|RESPALDAR)\s+(?:SU|LA)\s+(?:RECLAMO|RECLAMACI[OÓ]N|GLOSA|OBJECI[OÓ]N|IMPUGNACI[OÓ]N"
+    r"|OBSERVACI[OÓ]N)\s+(?:EN|CON)\s+(?:(?:LAS?|LOS|UNAS?|UNOS)\s+)?(?:PRUEBAS?"
+    r"|ELEMENTOS\s+(?:PROBATORIOS|CONCRETOS)|EVIDENCIAS?|SOPORTES?|DOCUMENTOS?)\b"
+    r"|\bY\s+NO\s+EN\s+(?:MERAS\s+)?(?:SUPOSICIONES|CONJETURAS|PRESUNCIONES|ESPECULACIONES)\b"
+)
+# Si la sección de una causal habla del cobro doble: la condición de `rechazo` en el
+# freno del cobro doble (17-11-2026). En un escrito de una sola causal es el escrito
+# entero, que trae la fórmula («SI SE CONFIRMA EL DOBLE COBRO…»); en uno de varias,
+# la sección de tarifa que rechaza lo suyo no niega el cobro doble de otra.
+_RE_HABLA_DEL_COBRO_DOBLE = re.compile(
+    r"\bDUPLICID|\bDUPLICAD|\bDOBLE\s+(?:COBRO|FACTURACI)|\bCOBRO\s+DOBLE\b|\bDOS\s+VECES\b"
+    r"|\bOTRA\s+VEZ\b|\bDOS\s+ATENCIONES\b"
+    r"|\bMISM[OA]\s+(?:ATENCI[OÓ]N|SERVICIO|ESTUDIO|D[ÍI]A|HORA|FECHA|ORDEN)\b"
+    r"|\bYA\s+(?:FU[EÉ]|HA\s+SIDO|HAB[IÍ]A\s+SIDO)\s+(?:COBRAD|FACTURAD|PAGAD|RECONOCID)"
+    r"|\bCOBRO\s+(?:PREVIO|ANTERIOR)\b|\bOTRA\s+(?:FACTURA|CUENTA)\b",
+    re.IGNORECASE,
+)
+_RE_ENCABEZADO_DE_UNA_CAUSAL = re.compile(
+    r"\bESE\s+HUS\s+NO\s+ACEPTA\s+(?:LA\s+)?GLOSA\b", re.IGNORECASE
+)
+
+
+def _la_seccion_de(texto: str, m: "re.Match[str]") -> str:
+    """La sección del escrito donde cae `m`: desde el «ESE HUS NO ACEPTA LA GLOSA…»
+    de delante hasta el siguiente (o el escrito entero, si no los trae)."""
+    desde = max(
+        (e.start() for e in _RE_ENCABEZADO_DE_UNA_CAUSAL.finditer(texto) if e.start() <= m.start()),
+        default=0,
+    )
+    hasta = _RE_ENCABEZADO_DE_UNA_CAUSAL.search(texto, m.end())
+    return texto[desde : hasta.start() if hasta else len(texto)]
+
+
 _RE_NIEGA_DUPLICIDAD = re.compile(
     # 13-11-2026 (sexta corrida, L001): «LA SIMPLE REPETICIÓN DE UN RESULTADO EN EL
     # SISTEMA NO CONFIGURA AUTOMÁTICAMENTE DUPLICIDAD DE FACTURACIÓN», con un adverbio
@@ -13131,6 +13226,10 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})"
     # «LA CARGA DE LA PRUEBA (DE LA SUPUESTA DUPLICIDAD) RECAE EN LA EPS».
     rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
+    # 17-11-2026 (novena corrida, L003 y L004): lo que dice que lo objetado no vale,
+    # como en el freno de las cantidades. Solo si la sección de su causal habla del
+    # cobro doble (`donde_niega_la_duplicidad`).
+    rf"|(?P<rechazo>{_LO_OBJETADO_NO_VALE})"
     # «PERO NO PRESENTÓ NINGÚN SOPORTE QUE DEMUESTRE LA DUPLICIDAD» (sin sujeto).
     r"|\bNO\s+(?:HA\s+)?(?:PRESENT|APORT|ALLEG)(?:[OÓ]|ADO)\s+(?:NING[UÚ]N[AO]?\s+)?"
     r"(?:SOPORTE|PRUEBA|DOCUMENTO|EVIDENCIA)S?\b[^.;,]{0,60}?\bDUPLICIDAD"
@@ -13310,6 +13409,10 @@ def donde_niega_la_duplicidad(texto: str) -> "re.Match[str] | None":
             texto[m.start() : m.start("niega_al_final")]
         ):
             continue
+        # 17-11-2026: lo que dice que lo objetado no vale, si su sección habla del
+        # cobro doble.
+        if m.group("rechazo") and not _RE_HABLA_DEL_COBRO_DOBLE.search(_la_seccion_de(texto, m)):
+            continue
         if _la_carga_habla_del_tema(texto, m):
             return m
     return None
@@ -13418,35 +13521,10 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     # - M148: «NO SE ADJUNTÓ DOCUMENTACIÓN QUE CONFIRME LA DISCREPANCIA» (la pieza
     #   `sin_prueba` del 10-11-2026). Solo si la oración habla del tema.
     rf"|(?P<sin_prueba>{_NO_HAY_PRUEBA})"
-    # 13-11-2026 (quinta corrida, L006 y L088). Los dos traían la fórmula, y al lado:
-    # «SE RECHAZA LA IMPUGNACIÓN POR FALTA DE FUNDAMENTO» y «…POR INEXISTENCIA DE
-    # INCONFORMIDAD TÉCNICA». No se puede decir que se va a verificar y, a la vez,
-    # que lo objetado no tiene fundamento. Ojo: «SE RECHAZA LA IMPUGNACIÓN POR
-    # AUSENCIA DE EPICRISIS» o «…POR DIFERENCIA DE CANTIDADES» solo nombran lo que
-    # objeta la entidad (así cierra la IA 26 escritos de las baterías), y no
-    # entran: aquí va solo lo que dice POR QUÉ se rechaza. En una causal que no es
-    # de cantidades, solo si la oración habla de una cantidad.
-    # 13-11-2026 (sexta corrida, L006): «SE RECHAZA LA IMPOSICIÓN DE LA DEDUCCIÓN
-    # PORFALTA DE PRUEBA». Lo rechazado puede ser también la deducción, el descuento
-    # o el ajuste, y la IA pegó «POR» a la palabra siguiente.
-    r"|(?P<rechazo>\bSE\s+RECHAZA\s+(?:LA\s+|EL\s+|EST[AE]\s+|DICH[AO]\s+)?"
-    r"(?:IMPUGNACI[OÓ]N|OBJECI[OÓ]N|GLOSA|RECLAMACI[OÓ]N|IMPOSICI[OÓ]N|DEDUCCI[OÓ]N"
-    r"|DESCUENTO|AJUSTE)\b[^.;,]{0,40}?\bPOR\s*"
-    r"(?:(?:FALTA|AUSENCIA|CARENCIA|INEXISTENCIA|INSUFICIENCIA)\s+DE\s+"
-    r"(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|EVIDENCIA|RESPALDO)S?\b"
-    r"|INSUFICIENTE\s+(?:MOTIVACI[OÓ]N|FUNDAMENTO|SUSTENTO|PRUEBA)\b"
-    r"|CARECER\s+DE\s+(?:FUNDAMENTO|SUSTENTO|MOTIVACI[OÓ]N|PRUEBA|RESPALDO)S?\b"
-    r"|INEXISTENCIA\s+DE\s+(?:INCONFORMIDAD|INCONSISTENCIA|IRREGULARIDAD)(?:ES)?\b)"
-    # 13-11-2026 (octava corrida, L005 y L008): lo mismo, dicho de lo objetado y sin
-    # «SE RECHAZA»: «REAFIRMANDO QUE LA PRESENTE RECLAMACIÓN NO CUMPLE CON LOS
-    # REQUISITOS LEGALMENTE ESTABLECIDOS» y «SE REAFIRMA QUE LA PETICIÓN DE LA EPS NO
-    # PRESENTA FUNDAMENTO LEGAL ADICIONAL». Las mismas reglas que el rechazo.
-    r"|\b(?:RECLAMACI[OÓ]N|PETICI[OÓ]N|OBJECI[OÓ]N|GLOSA|IMPUGNACI[OÓ]N|SOLICITUD)"
-    r"(?:\s+(?:DE\s+LA\s+(?:ENTIDAD|EPS|AUDITOR[IÍ]A)|PRESENTADA|FORMULADA|IMPUESTA))?\s+"
-    r"(?:NO\s+(?:PRESENTA|TIENE|CUENTA\s+CON|CUMPLE\s+CON|RE[ÚU]NE|ACREDITA)\s+"
-    r"(?:(?:EL|LOS|NING[ÚU]N)\s+)?(?:FUNDAMENTOS?|SUSTENTOS?"
-    r"|REQUISITOS?\s+(?:LEGAL(?:ES|MENTE)|EXIGIDOS|ESTABLECIDOS|PREVISTOS))\b"
-    r"|CARECE\s+DE\s+(?:TODO\s+|NING[ÚU]N\s+)?(?:FUNDAMENTO|SUSTENTO)\b))",
+    # Lo que dice que lo objetado no vale (`_LO_OBJETADO_NO_VALE`, quinta, sexta,
+    # octava y novena corridas). En una causal que no es de cantidades, solo si la
+    # oración habla de una cantidad.
+    rf"|(?P<rechazo>{_LO_OBJETADO_NO_VALE})",
     re.IGNORECASE,
 )
 

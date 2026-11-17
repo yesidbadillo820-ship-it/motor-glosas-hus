@@ -886,6 +886,95 @@ cd C:\motor-glosas\repo
 .\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
 ```
 
+## La novena corrida, ya con el #1165 (17-11-2026, 08:20)
+
+Yesid corrió otra vez los mismos 16 casos, ya con el PR #1165 (código 48e48da6): 7
+minutos, todo escrito por Groq, con la IA de pago apagada.
+
+| De los 15 casos de cobro doble y de cantidades | Octava corrida | Novena corrida |
+|---|---|---|
+| Recomendación REVISAR | los 15 | los 15 |
+| Traen la fórmula | 14 | los 15 |
+| Quedan NO LISTO | 5 | 3: L009, L010 y L011 |
+| LISTO y mal por lo que escribió la IA | 6 | 9: L001, L003, L004, L005, L007, L086, L087, L088 y L089 |
+| LISTO y dudoso | 3 | 1: L008 |
+| LISTO y bien | 1 | 2: L002 y L006 |
+
+El L099 salió NO LISTO, con razón: copió la frase que la glosa le manda escribir a quien
+responde («EL PRESTADOR RECONOCE QUE NO CUENTA CON LOS SOPORTES DEL SERVICIO»).
+
+**Los frenos del #1165 saltaron, y la IA, al corregir, escribió otra cosa que tampoco
+podía decir.** Se pidió segundo intento en 11 de los 16 análisis. El L001 y el L005 que
+salieron LISTO son segundas versiones.
+
+**Lo que salió mal** (todos con la fórmula al lado):
+- **MG-01, que lo objetado no vale o que la entidad debe probarlo:** «SE REAFIRMA QUE LA
+  ENTIDAD DEBE FUNDAR SU RECLAMO EN ELEMENTOS PROBATORIOS CONCRETOS… Y NO EN
+  SUPOSICIONES» (L001; la séptima, L005, lo dijo igual), «EL HUS RECHAZA LA IMPUGNACIÓN
+  POR CARECER DE PRUEBAS CONCRETAS DE DUPLICIDAD» (L003), «SE RECHAZA LA IMPUGNACIÓN POR
+  INEXISTENCIA DE VÍNCULO CON LA NORMATIVA APLICABLE» (L004), «LA PRESENTE RECLAMACIÓN
+  NO SE AJUSTA A NINGUNA DE LAS CAUSALES ESTABLECIDAS» (L005), «LA PRESENTE GLOSA NO SE
+  AJUSTA A NINGUNA CAUSAL TIPIFICADA» (L007), «…POR LO QUE LA OBJECIÓN RESULTA
+  IMPROCEDENTE» (L086, sección de cantidades) y «…LO CUAL NO SE CORROBORA EN EL
+  EXPEDIENTE» (L089).
+- **MG-02, un soporte afirmado sin tenerlo:** «EL HOSPITAL HA PROPORCIONADO LA LECTURA
+  DEL ESTUDIO FIRMADA POR EL RADIOLOGO» (L086), «…LA FIRMA DEL RADIOLOGO, LA CUAL SE
+  ENCUENTRA DISPONIBLE» (L087) y «…EL CUAL FUE GENERADO Y FIRMADO POR EL RADIOLOGO»
+  (L088), los tres en la sección de soportes.
+
+**Lo que se arregló el 17-11, después de esta corrida** (solo frenos):
+- **Lo que dice que lo objetado no vale** es ahora una sola pieza para los dos frenos
+  (`_LO_OBJETADO_NO_VALE`): el rechazo de la quinta corrida, con el hospital por su
+  nombre («EL HUS RECHAZA…») y la razón de que no tiene que ver con la norma; «NO SE
+  AJUSTA A NINGUNA CAUSAL»; «RESULTA IMPROCEDENTE»; «LA ENTIDAD DEBE FUNDAR SU RECLAMO
+  EN PRUEBAS» (la carga dicha del reclamo entero) y «Y NO EN SUPOSICIONES». «…DEBE
+  FUNDAR LA GLOSA EN CAUSALES TIPIFICADAS» (octava, L006) dice qué causal puede usar,
+  no que pruebe, y no entra.
+- **El freno del cobro doble no tenía el rechazo:** ahora lo tiene, solo si la sección
+  de su causal habla del cobro doble. En un escrito de una sola causal es el escrito
+  entero, que trae la fórmula; en uno de varias, la sección de tarifa que rechaza lo
+  suyo no niega el cobro doble de otra.
+- **«…, LO CUAL NO SE CORROBORA»**, además de «NO SE AJUSTA»; el punto de las cifras
+  («$ 42.926.700») ya no corta el tramo.
+- **MG-02:** el hospital que «PROPORCIONÓ» o «SUMINISTRÓ» la lectura, el informe u otro
+  documento del caso; «FUE GENERADO / EMITIDO… Y FIRMADO POR»; y «LA FIRMA… SE
+  ENCUENTRA DISPONIBLE».
+
+**Medido contra los 857 escritos guardados** (las quince corridas): los frenos nuevos
+marcan los nueve de esta corrida y el L005 de la séptima (la carga en boca del art. 57),
+nada más. En las 24 plantillas del banco no cambian nada. En el juego dorado
+marcarían «LA GLOSA RESULTA IMPROCEDENTE» de un papel real de tarifa (HUS0000549506,
+TA0201), pero en una causal de tarifa el freno solo cuenta si la oración nombra una
+cantidad, y no la nombra. Con el código de antes, el motor reproduce lo que salió en el
+PC; con el de ahora, los nueve quedan NO LISTO.
+
+**Lo que este arreglo no resuelve:**
+- **«LA RESOLUCIÓN 2284… RECHAZA LA MODIFICACIÓN UNILATERAL DE VALORES»** salió en 5 de
+  los 16 escritos (L007, L008, L087, L088 y L089). La frase no está en el motor: la arma
+  la IA, y el revisor de citas no la lee como atribución. Solo el L008 sale LISTO con
+  ella.
+- **«…DEL DECRETO 4747 DE 2007, QUE ESTABLECE QUE LA CARGA DE PRUEBA NO PUEDE IMPONERSE
+  A LA IPS SIN FUNDAMENTO, SE RECHAZA LA OBJECIÓN»** (L088, sección de cantidades): el
+  decreto no dice eso, y es la carga en boca de una norma (P-212). El escrito queda NO
+  LISTO por los soportes.
+- **El dudoso:** el L008 cierra con «…SE REQUIERE LA RECONSIDERACIÓN INMEDIATA DE LA
+  GLOSA Y EL PAGO DEL VALOR OBJETADO». Pide más de lo que dice que va a verificar, pero
+  es lo mismo que pedir el levantamiento de la glosa, que cierra todos los escritos.
+
+**Lo que dicen las nueve corridas (para P-212).** En esta, los frenos funcionaron como
+deben (pidieron otra versión en 11 de 16) y aun así salieron 9 escritos mal de 15, la
+cifra más alta desde que la fórmula se dicta. La IA no deja de decir lo que el caso no
+permite: cuando se le frena una forma, escribe otra. Que el motor arme entero el escrito
+del cobro doble y de las cantidades (P-212) es lo único que lo corta de raíz.
+
+**Falta comprobarlo con la IA de verdad** (sesión normal, sin administrador; de 8 a 15
+minutos; no gasta en IA de pago):
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROBAR_IA_LIMITE.cmd --casos L001-L011,L086-L089,L099 --vueltas 1 --corrida limite
+```
+
 ## Lo que no mide
 
 - **Si el argumento es bueno.** Como en las otras baterías, eso se califica leyendo.

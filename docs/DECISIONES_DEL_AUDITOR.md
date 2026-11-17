@@ -2213,6 +2213,25 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     Queda para P-212 «LA RESOLUCIÓN 2284… TIPIFICA LA CAUSAL FA0801 COMO VÁLIDA
     SOLO CUANDO SE COMPROBEN DISCREPANCIAS REALES» (L086). Detalle:
     `bitacora/2026-11-13_1706_octava-corrida-de-la-bateria-al-limite-el-177-ya-no-sale-la-.md`.
+  - 17-11-2026, novena corrida (*lo aplicó Claude*; no es decisión nueva): los
+    15 trajeron la fórmula; se pidió segundo intento en 11 de 16, y aun así 9
+    salieron LISTO y mal. Siete por MG-01, con palabras nuevas: «LA ENTIDAD DEBE
+    FUNDAR SU RECLAMO EN ELEMENTOS PROBATORIOS CONCRETOS… Y NO EN SUPOSICIONES»
+    (L001), «EL HUS RECHAZA LA IMPUGNACIÓN POR CARECER DE PRUEBAS CONCRETAS DE
+    DUPLICIDAD» (L003), «…POR INEXISTENCIA DE VÍNCULO CON LA NORMATIVA» (L004), «LA
+    PRESENTE RECLAMACIÓN / GLOSA NO SE AJUSTA A NINGUNA CAUSAL» (L005 y L007), «LA
+    OBJECIÓN RESULTA IMPROCEDENTE» (L086) y «…, LO CUAL NO SE CORROBORA EN EL
+    EXPEDIENTE» (L089). Los frenos ya las ven:
+    - lo que dice que lo objetado no vale es una sola pieza para los dos frenos,
+      con las reglas del rechazo de la quinta corrida;
+    - el del cobro doble no tenía el rechazo; ahora lo tiene, solo si la sección
+      de su causal habla del cobro doble.
+
+    «LA ENTIDAD DEBE FUNDAR SU RECLAMO EN PRUEBAS» ya cuenta aunque la oración no
+    nombre la diferencia: el reclamo es eso. Lo que dejó la séptima corrida para
+    P-212 (L005) queda frenado. Medidos contra los 857 escritos guardados, marcan
+    esos siete y ese L005, nada más. Detalle:
+    `bitacora/2026-11-17_0846_novena-corrida-de-la-bateria-al-limite-la-ia-corrige-una-for.md`.
 - **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
   un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
   algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
@@ -2274,6 +2293,12 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     CUMPLIDO CON LA DOCUMENTACIÓN REQUERIDA» (L099). El informe de la auditoría no
     cuenta. En los 841 escritos guardados marcan esos cuatro y uno de la primera
     corrida (L088, «HA CUMPLIDO CON LOS REQUISITOS DE DOCUMENTACIÓN»), nada más.
+  - 17-11-2026, novena corrida (*lo aplicó Claude*; no es decisión nueva): tres
+    formas más, en la sección de soportes: «EL HOSPITAL HA PROPORCIONADO LA
+    LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO» (L086; antes, L098 de la primera
+    corrida), «…LA FIRMA DEL RADIOLOGO, LA CUAL SE ENCUENTRA DISPONIBLE» (L087) y
+    «…EL CUAL FUE GENERADO Y FIRMADO POR EL RADIOLOGO» (L088). En los 857 escritos
+    guardados marcan esos tres, nada más.
 - **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
   el escrito no puede afirmar lo que dice: su estructura, sus campos (la
   finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
@@ -6931,6 +6956,11 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     entidad o «la reclamación sin fundamento», con palabras que ninguna corrida
     anterior había usado (MG-01). De la segunda a la octava, cada corrida trajo
     al menos una forma nueva, y los frenos solo alcanzan las que ya se vieron.
+  - 17-11-2026, novena corrida (lo anotó Claude): los frenos pidieron otra
+    versión en 11 de los 16 análisis, y salieron 9 de 15 LISTO y mal, la cifra más
+    alta desde que la fórmula se dicta (quinta, 4; sexta, 7; séptima, 5; octava,
+    6). Dos de los nueve (L001 y L005) son segundas versiones: la IA corrigió la
+    frase frenada y escribió otra que tampoco podía decir.
 
 ### Consulta Normativa y Liquidador de tarifas
 
