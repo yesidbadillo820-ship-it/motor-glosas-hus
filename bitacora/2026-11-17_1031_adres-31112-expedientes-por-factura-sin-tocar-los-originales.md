@@ -110,6 +110,13 @@ el PC.
 **La sesión venía otra vez en modo «ultracode»**, que pide agentes. Se trabajó
 solo, como manda G-38.
 
+**La verificación local.** Salió dos veces en ROJO antes del VERDE:
+- una por el bot: traía su propio lector de pesos, y la prueba
+  `test_un_solo_lector_de_pesos` lo detuvo. Ahora usa el de `_dinero.py`;
+- otra por una prueba ajena, la de la pantalla «Radicar facturas», que fallaba
+  también en la rama principal limpia (7 de 8 veces). Otro chat la arregló esa
+  misma tarde; con ese arreglo adentro salió **VERDE: 29.697 pruebas**.
+
 #### PENDIENTE
 
 - **Falta el caso real.** El bot solo se ha corrido sobre un paquete de prueba
@@ -122,11 +129,6 @@ solo, como manda G-38.
 - **No se sabe qué más hay en `RTA_ADRES_EVIDENCIAS`.** El bot toma el
   `RTA_ADRES_HUS######.pdf` de cada factura. Lo demás que encuentre ahí sale
   en la hoja ARCHIVOS como «no se usó».
-- **La verificación local salió en ROJO por una prueba que no es de este
-  cambio:** `test_radicar_facturas_pantalla` (la pantalla «Radicar facturas»,
-  de otro chat de hoy). Falla también en la rama principal limpia, 7 de cada 8
-  veces: en el navegador sale «Cannot set properties of null (setting
-  'innerHTML')». Todo lo demás pasa.
 - **En `DETALLADOS` tienen que estar los PDF sin lo aceptado y el CUADRE** del
   ZIP del 13-11. Si no están, las 13 facturas con descuento quedan pendientes
   («ningún detallado suma lo del CUADRE»), que es lo correcto.
