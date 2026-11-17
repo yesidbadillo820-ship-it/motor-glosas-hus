@@ -112,6 +112,9 @@ NIT_HUS = "900006037"
 ARMADA = "ARMADA"
 YA_ESTABA = "YA ESTABA ARMADA"
 REVISAR = "REVISAR"
+#: Así empieza lo que deja anotado la validación de «Preparar paquete de
+#: radicación» (`anotar`): en cada validación se cambia por lo nuevo.
+NOTA_DE_VALIDACION = f"{REVISAR}: en la validación del paquete: "
 #: Como sale en la lista la fila de una factura falsa.
 PILOTO = "PILOTO"
 _INVALIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -528,6 +531,78 @@ def para_revisar(manifiesto: dict) -> list[str]:
     ]
 
 
+def _guardar_manifiesto(dia: Path, nombre: str, manifiesto: dict) -> None:
+    """Escribe lo anotado de un paquete, de un solo golpe."""
+    anotado = _ruta_manifiesto(dia, nombre)
+    anotado.parent.mkdir(parents=True, exist_ok=True)
+    provisional = anotado.with_suffix(".tmp")
+    provisional.write_text(
+        json.dumps(manifiesto, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+    )
+    provisional.replace(anotado)
+
+
+def anotar(
+    dia: Path,
+    nombre: str,
+    renombres: Iterable[dict] = (),
+    quitados: Iterable[tuple[str, str]] = (),
+    dejados_fuera: Iterable[dict] = (),
+    validacion: Optional[dict] = None,
+    pendiente_de_la_validacion: Iterable[str] = (),
+) -> Optional[dict]:
+    """Deja en lo anotado de un paquete lo que le cambió «Preparar paquete de
+    radicación» (17-11-2026, `paquete_radicacion`), para que lo anotado siga
+    diciendo lo que hay en la carpeta y el paso 3 muestre lo que quedó pendiente:
+
+    - `renombres` (antes, despues, por_que): archivos de la copia a los que se
+      les corrigió el nombre. Queda el nombre con que se copió (`antes`);
+    - `quitados` (nombre, motivo): archivos que se sacaron de la copia;
+    - `dejados_fuera`: archivos de Y: que no se copiaron, con su motivo;
+    - `validacion`: cómo salió, y `pendiente_de_la_validacion`, lo que hay que
+      mirar. Lo de la validación anterior se cambia por lo de esta.
+
+    Devuelve lo anotado, o None si el paquete no está armado."""
+    m = leer_manifiesto(dia, nombre)
+    if m is None:
+        return None
+    archivos = [dict(a) for a in m.get("archivos") or []]
+    por_nombre = {str(a.get("nombre")): a for a in archivos}
+    for c in renombres:
+        a = por_nombre.pop(c["antes"], None)
+        if a is None:
+            continue  # lo agregó alguien a mano: no está anotado
+        a.setdefault("antes", c["antes"])
+        a["nombre"] = c["despues"]
+        a["cambio"] = " ".join(x for x in (a.get("cambio"), c.get("por_que")) if x)
+        por_nombre[c["despues"]] = a
+    omitidos = [dict(o) for o in m.get("omitidos") or []]
+    for nombre_archivo, motivo in quitados:
+        a = por_nombre.pop(nombre_archivo, None)
+        if a is None:
+            continue
+        archivos = [x for x in archivos if x is not a]
+        omitidos.append(
+            {
+                "nombre": a.get("antes") or nombre_archivo,
+                "origen": a.get("origen", ""),
+                "motivo": motivo,
+                "de": a.get("de", ""),
+            }
+        )
+    omitidos += [dict(o) for o in dejados_fuera]
+    notas = [str(n) for n in m.get("notas") or []]
+    if validacion is not None:
+        notas = [n for n in notas if not n.startswith(NOTA_DE_VALIDACION)]
+        notas += [NOTA_DE_VALIDACION + str(p) for p in pendiente_de_la_validacion]
+        m["validacion"] = validacion
+    m.update(archivos=archivos, omitidos=omitidos, notas=notas)
+    if m.get("estado") in (ARMADA, REVISAR):
+        m["estado"] = REVISAR if para_revisar(m) else ARMADA
+    _guardar_manifiesto(dia, nombre, m)
+    return m
+
+
 def paquetes_armados(
     entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
 ) -> list[dict]:
@@ -657,7 +732,13 @@ def armar_factura(
                     total += info.file_size
                     tipos_del_zip.add(Path(nombre_zip).suffix.lower())
                     archivos.append(
-                        {"nombre": destino.name, "origen": origen, "bytes": info.file_size}
+                        {
+                            "nombre": destino.name,
+                            "origen": origen,
+                            "bytes": info.file_size,
+                            # De dónde salió, para el índice del paquete (17-11-2026).
+                            "de": f"{zip_ruta} » {info.filename}",
+                        }
                     )
         except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, ValueError) as e:
             return f"no se pudo leer ({e})"
@@ -723,7 +804,9 @@ def armar_factura(
                 continue
             shutil.copy2(p, destino)
             total += tamano
-            archivos.append({"nombre": destino.name, "origen": SUELTO_DE_Y, "bytes": tamano})
+            archivos.append(
+                {"nombre": destino.name, "origen": SUELTO_DE_Y, "bytes": tamano, "de": str(p)}
+            )
             if str(ruta) in sin_abrir:
                 notas.append(
                     f"{REVISAR}: {p.name} (Y:) {sin_abrir[str(ruta)]}: quedó tal cual, "
@@ -749,13 +832,7 @@ def armar_factura(
     # la carpeta queda sin su anotación y la próxima vez se arma de nuevo.
     _quitar_paquete(destino_dia, nombre)
     temporal.rename(final)
-    anotado = _ruta_manifiesto(destino_dia, nombre)
-    anotado.parent.mkdir(parents=True, exist_ok=True)
-    provisional = anotado.with_suffix(".tmp")
-    provisional.write_text(
-        json.dumps(manifiesto, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
-    )
-    provisional.replace(anotado)
+    _guardar_manifiesto(destino_dia, nombre, manifiesto)
     return manifiesto
 
 
@@ -906,7 +983,8 @@ def escribir_lista(
         "Qué es: la lista de los paquetes que armó el Motor de Glosas para radicar facturas (paso 2 de «Radicar facturas nuevas»).",
         f"De dónde sale: las facturas LISTAS del informe de Y: del {generado_en or '—'}; de cada una, lo del ZIP que "
         "está en su carpeta de Y: (o, si ahí no está, el de net22: pdf\\AAAA\\MM\\DD\\HUS…) y sus soportes de Y:. "
-        "No se renombró nada.",
+        "El paso 2 no renombra nada. En un paquete preparado desde «Radicación y plazos» puede "
+        f"haber nombres corregidos: su validación (carpeta «{CARPETA_DEL_MOTOR}») dice cuáles.",
         f"Qué trae: todos los paquetes de la carpeta del {destino_dia.name}, así se hayan armado en varias tandas.",
         "Cómo se usa: el radicador sube cada carpeta a la entidad, a mano (RF-10). Lo que diga REVISAR se mira antes: "
         "la columna «Qué mirar» dice qué.",
@@ -1255,8 +1333,35 @@ _ESTADO: dict = {
 }
 
 
+#: Un solo trabajo a la vez escribe en la carpeta de los paquetes: el «Armar
+#: paquete» de aquí o el «Preparar paquete» de «Radicación y plazos»
+#: (`paquete_radicacion`, 17-11-2026). El que va a arrancar toma este turno
+#: mientras mira si el otro está corriendo y anota que arrancó él.
+TURNO = threading.Lock()
+
+
 class Ocupado(RuntimeError):
     """Ya hay un armado corriendo, de otra entidad o de otro mes."""
+
+
+def ocupado() -> str:
+    """Si el «Armar paquete» del paso 2 está corriendo, de quién es; si no, «»."""
+    with _LOCK:
+        if _ESTADO["estado"] != "ARMANDO":
+            return ""
+        desde = str(_ESTADO.get("inicio") or "")[11:16]
+        return (
+            f"Ahora mismo se está armando el paquete de {_ESTADO.get('entidad')} "
+            f"({rf.mes_texto(_ESTADO.get('mes') or '')}) en «Radicar facturas nuevas», que pidió "
+            f"{nombre_de(_ESTADO.get('quien'))}" + (f" a las {desde}" if desde else "")
+        )
+
+
+def _el_otro_trabajo() -> str:
+    """Si «Preparar paquete» de «Radicación y plazos» está corriendo, de quién es."""
+    from app.services import paquete_radicacion  # aquí: ese módulo importa este
+
+    return paquete_radicacion.ocupado()
 
 
 def estado_actual() -> dict:
@@ -1301,7 +1406,7 @@ def iniciar(
     """Arranca el armado en segundo plano. Si ya corre el de esa misma entidad
     y ese mes, devuelve cómo va (un doble clic no arranca dos). Si corre el de
     otra entidad o de otro mes, no arranca y lo dice (`Ocupado`)."""
-    with _LOCK:
+    with TURNO, _LOCK:
         if _ESTADO["estado"] == "ARMANDO":
             mismo = (
                 rf._clave(_ESTADO.get("entidad") or "") == rf._clave(entidad)
@@ -1317,6 +1422,12 @@ def iniciar(
                 + (f" a las {desde}" if desde else "")
                 + f". El de {entidad} no arrancó: espere a que ese termine y vuelva a "
                 "oprimir el botón."
+            )
+        del_otro = _el_otro_trabajo()
+        if del_otro:
+            raise Ocupado(
+                f"{del_otro}. El de {entidad} no arrancó: espere a que ese termine y vuelva "
+                "a oprimir el botón."
             )
         _ESTADO.update(
             estado="ARMANDO",

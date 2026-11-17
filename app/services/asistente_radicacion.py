@@ -1300,6 +1300,20 @@ def _lo_guardado(
         return (dict(r) if r else None), _meta(con), suyos, conocidas
 
 
+def entidad_y_nit(numero: str, origen: Optional[Path] = None) -> tuple[str, str]:
+    """(la entidad, su NIT) de una factura, según el informe guardado. («», «»)
+    si no hay informe o la factura no está en él. El NIT no sale a la pantalla:
+    es para escoger el instructivo de la entidad al preparar el paquete."""
+    con = _abrir(origen)
+    if con is None:
+        return "", ""
+    with closing(con):
+        r = con.execute(
+            "SELECT entidad, nit FROM factura WHERE clave = ?", (inf.clave_factura(numero),)
+        ).fetchone()
+    return (r["entidad"] or "", r["nit"] or "") if r else ("", "")
+
+
 def _evidencia_de_los_envios(
     carpetas: list[str], listados: dict, clave: str, raiz: str, principal: str
 ) -> list[dict]:
@@ -1424,6 +1438,8 @@ def detalle(
     indexer=None,
     origen: Optional[Path] = None,
     mirar_pdf: bool = False,
+    nombres_validos: Optional[dict[str, str]] = None,
+    es_una_copia: bool = False,
 ) -> dict:
     """Una factura, documento por documento, leída AHORA de sus carpetas de Y:
     (no del informe guardado: puede que ya la hayan corregido).
@@ -1431,7 +1447,13 @@ def detalle(
     `indexer`: el índice de soportes del motor, que dice en qué carpetas hay
     archivos con el número de la factura. `mirar_pdf`: abrir además los PDF que
     el nombre no deja reconocer, para ver qué título trae su primera página
-    (tarda más: cada PDF viaja por la red)."""
+    (tarda más: cada PDF viaja por la red). `nombres_validos`: la factura en
+    PDF de un paquete ya organizado, con el porqué de que su nombre se dé por
+    bueno (lo pide el instructivo de la entidad, o salió del ZIP de la
+    factura). `es_una_copia`: lo que se revisa es el paquete ya organizado y
+    no las carpetas de Y:; entonces solo cuenta lo que está en él (un RIPS en
+    TXT que esté en la carpeta del envío no está en el paquete) y no se mira
+    la evidencia del envío ni net22. Los dos los usa `paquete_radicacion`."""
     clave = inf.clave_factura(numero)
     if not clave:
         raise ValueError(f"«{numero}» no es un número de factura.")
@@ -1505,6 +1527,10 @@ def detalle(
             if r.codigo == "FACTURA?"
             else r.detalle
         )
+        tipo, que_es = r.codigo, ""
+        if nombres_validos and a.nombre in nombres_validos:
+            tipo, que_es = "FACTURA", "Factura en PDF"
+            estado, por_que, esperado, como = VALIDADO, nombres_validos[a.nombre], "", ""
         contenido = ""
         pista = ""
         adentro: list[dict] = []
@@ -1519,6 +1545,10 @@ def detalle(
                 estado = REVISION_HUMANA
             elif contenido == "":
                 estado = CON_OBSERVACION
+        # Para «Preparar paquete»: lo que está en la carpeta de otra factura se
+        # copia con aviso, y lo que trae el número de otra factura no se copia.
+        en_carpeta_de = f"HUS{duena}" if duena and duena != clave else ""
+        nombre_de_otra = ""
         if duena and duena != clave:
             estado = REVISION_HUMANA
             por_que = _mas(
@@ -1530,6 +1560,7 @@ def detalle(
         if otros and estado != REVISION_HUMANA:
             de_otra = sorted(otros & conocidas, key=int)
             if de_otra:
+                nombre_de_otra = f"HUS{de_otra[0]}"
                 estado = REVISION_HUMANA
                 por_que = _mas(
                     por_que,
@@ -1591,8 +1622,11 @@ def detalle(
         documentos.append(
             {
                 "nombre": a.nombre,
-                "tipo": r.codigo,
-                "que_es": inf.CODIGOS_ANEXO_2.get(r.codigo) or inf.CONVENCIONES.get(r.codigo) or "",
+                "tipo": tipo,
+                "que_es": que_es
+                or inf.CODIGOS_ANEXO_2.get(r.codigo)
+                or inf.CONVENCIONES.get(r.codigo)
+                or "",
                 "estado": estado,
                 "por_que": por_que.strip(),
                 "nombre_esperado": esperado,
@@ -1603,13 +1637,15 @@ def detalle(
                 "contenido_de_esta_factura": contenido,
                 "pista_por_contenido": pista,
                 "adentro": adentro,
+                "en_carpeta_de": en_carpeta_de,
+                "nombre_de_otra": nombre_de_otra,
             }
         )
     _marcar_duplicados(documentos)
 
     # Lo que la norma exige siempre: el XML, el RIPS y el CUV (`_obligatorios`).
     txt_envio = ""
-    if guardada:
+    if guardada and not es_una_copia:
         m = re.search(r"RIPS en TXT del envío \(formato viejo\): ([^;]+)", guardada["notas"] or "")
         txt_envio = m.group(1).strip() if m else ""
     faltan, notas = inf._obligatorios(revisiones, nombres, set(en_zip), zip_sin_abrir, txt_envio)
@@ -1675,6 +1711,10 @@ def detalle(
         pendiente.append(
             "El archivo de " + ", ".join(de_otra_factura) + " dice adentro que es de otra factura."
         )
+    # Lo que no falta pero tampoco está como hoy se exige (el RIPS en TXT, del
+    # formato viejo, y por eso sin CUV): no es «completo», lo decide una persona.
+    por_la_nota = [o for o in obligatorios if o["estado"] == VER_LA_NOTA and o["detalle"]]
+    pendiente += [f"{o['que']}: {o['detalle']}." for o in por_la_nota]
     for estado_d, uno, varios in (
         (MAL_NOMBRADO, "1 soporte mal nombrado.", "{n} soportes mal nombrados."),
         (
@@ -1690,7 +1730,7 @@ def detalle(
         estado_paquete = PAQUETE_SIN_ARCHIVOS
     elif faltantes or de_otra_factura:
         estado_paquete = PAQUETE_INCOMPLETO
-    elif cuenta[MAL_NOMBRADO] or cuenta[REVISION_HUMANA] or cuenta[DUPLICADO]:
+    elif cuenta[MAL_NOMBRADO] or cuenta[REVISION_HUMANA] or cuenta[DUPLICADO] or por_la_nota:
         estado_paquete = PAQUETE_PARA_REVISAR
     else:
         estado_paquete = PAQUETE_COMPLETO
@@ -1738,8 +1778,12 @@ def detalle(
         "documentos": documentos,
         "faltantes": faltantes,
         "notas": notas,
-        "envios": _evidencia_de_los_envios(carpetas, listados, clave, raiz, principal),
-        "net22": _en_net22(guardada),
+        "envios": (
+            []
+            if es_una_copia
+            else _evidencia_de_los_envios(carpetas, listados, clave, raiz, principal)
+        ),
+        "net22": None if es_una_copia else _en_net22(guardada),
         "cuenta": {
             "documentos": len(documentos),
             "validados": cuenta[VALIDADO],

@@ -5337,6 +5337,62 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/api/routers/informe_radicacion_y.py`,
   `static/v2/v2-asistente-radicacion.js`;
   `bitacora/2026-11-17_1042_radicacion-y-plazos-como-asistente-de-trabajo.md`)*
+- **RF-17 · «Preparar paquete de radicación», para una factura o para varias.**
+  Yesid, 17-11-2026: «Cuando seleccione una factura o un grupo de facturas,
+  debe poder solicitar: Preparar paquete de radicación». De lo que debe hacer,
+  lo que cierra la lista: «Organizar los documentos conforme a la estructura
+  exigida», «Generar un ZIP descargable cuando corresponda», «Incluir un índice
+  de documentos» y «Generar un informe de validación».
+  → *Sin preguntar:*
+  - **El paquete es una copia aparte, y dice de dónde salió cada archivo.**
+    «El ZIP debe generarse en una ubicación de salida controlada y conservar
+    una relación clara entre los documentos originales y los documentos
+    organizados». Queda en la carpeta de los paquetes del paso 2 (RF-10 y
+    RF-15): `<ENTIDAD>\<fecha>\HUS…`. En Y: no se toca nada (RF-16).
+  - **Lo que pide cada entidad sale de su instructivo, no de la cabeza.** «La
+    estructura y los nombres deben respetar los requisitos aplicables a cada
+    entidad y proceso de radicación» y «No inventes estructuras documentales.
+    Revisa primero los instructivos». Los instructivos son los `.txt` de las
+    radicadoras que mandó ese día (`ASOCIACION INDIGENAS DEL CAUCA.zip`).
+    Quedaron en `app/data/instructivos_radicacion.json`, cada regla con el
+    renglón del que sale y **sin los usuarios, las claves ni los enlaces** que
+    traían. Hay de ASMET SALUD, MUTUAL SER, COMPENSAR, CAPITAL SALUD, CAJACOPI
+    / PROTEGER, AIC, SUMIMEDICAL, SALUD TOTAL y la UIS. La entidad se reconoce
+    por el NIT de la ficha; sin NIT, por el nombre exacto.
+  - **Un paquete al que le falta algo obligatorio no sale COMPLETO** (RF-16),
+    y tampoco sale con comprimido.
+  - **Se corrige «cuando sea seguro»** (su punto: «Corregir o clasificar
+    documentos cuando sea seguro»), y solo en la copia.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **qué es «seguro» corregir:** la forma del nombre de un soporte que ya
+      trae su abreviatura del Anexo Técnico 2 (un espacio, el NIT), y lo que el
+      instructivo dice con todas las letras (cómo se llama el PDF de la
+      factura, las extensiones en minúscula). Un nombre que el motor dedujo
+      («Propuesta») no se cambia;
+    - **qué se deja por fuera de la copia:** el archivo repetido (mismo
+      contenido), el XML, RIPS o CUV que por dentro dice ser de otra factura, y
+      el que trae en el nombre el número de otra factura del informe. Van en
+      la validación, con el motivo y la ruta del original;
+    - **PARA REVISAR lleva comprimido, con el aviso; INCOMPLETO, no;**
+    - **la factura que ya pasó los 22 días hábiles, la que no tiene fecha y la
+      de «Con inconvenientes»** quedan PARA REVISAR aunque tengan todo: el
+      motor no decide si se radican;
+    - **el soporte que en Y: está en la carpeta de otra factura** se copia, y
+      el paquete queda PARA REVISAR hasta que alguien confirme de cuál es;
+    - **el RIPS en TXT del formato viejo** no hace que falte el RIPS en Y:
+      (como en el informe), pero los soportes ya no salen «completos»; y si el
+      TXT está en la carpeta del envío, al paquete le falta el RIPS;
+    - **en el ZIP de Facturación, `HUS….pdf` es la factura** (RF-09): en el
+      paquete sale validado. Suelto en Y:, sigue «con observación» (P-170);
+    - **un paquete que alguien tocó a mano se revisa como está;** para armarlo
+      otra vez desde Y: hay que marcar «Armar de nuevo». El que nadie tocó se
+      arma de nuevo, en la carpeta de hoy;
+    - **el que ya se marcó radicado en el paso 3 no se prepara** (RF-12);
+    - **hasta 100 facturas de una vez,** y un solo trabajo a la vez con el
+      «Armar paquete» del paso 2, que escribe en la misma carpeta.
+  *(17-11-2026 · chat de ese día · `app/services/paquete_radicacion.py`,
+  `app/data/instructivos_radicacion.json`, `app/services/armar_paquete.py`;
+  `bitacora/2026-11-17_1153_preparar-paquete-de-radicacion.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -8406,6 +8462,35 @@ suyas. Lo de abajo está pendiente.
     «Radicación y plazos» dice en cuál carpeta y subcarpeta están.
   - Lo otro posible: una lista suya de las carpetas internas que sí son de una
     entidad.
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-216 · Los instructivos de radicación: tres cosas que no dicen con todas
+  las letras.** Salieron al pasar los instructivos del 17-11-2026 a reglas
+  (RF-17). En la validación de cada paquete salen como «Por confirmar».
+  1. **«#factura», ¿con el prefijo o sin él?** MUTUAL SER, COMPENSAR y CAPITAL
+     SALUD dicen que el comprimido se nombra «con el #factura».
+     - *Mientras tanto:* `HUS576677.zip`, con el prefijo, como en el ejemplo de
+       ASMET SALUD (`900006037_HUSXXXX.zip`).
+  2. **«nit_#factura» de CAJACOPI / PROTEGER, ¿cuál NIT?**
+     - *Mientras tanto:* el del hospital (900006037), como en ASMET SALUD.
+  3. **Donde solo dice que «el FEV» se llama FVS, FV o FDE** (MUTUAL SER,
+     COMPENSAR, AIC), **¿el nombre completo cómo es?**
+     - *Mientras tanto:* `FVS_900006037_HUS576677.pdf`, con la misma forma de
+       los demás soportes.
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-217 · El instructivo «SUMIMEDICAL - MAISFEN», ¿vale también para
+  MAISFEN?** MAISFEN no está en la ficha de entidades, así que el motor no
+  tiene su NIT.
+  - *Mientras tanto:* solo se le aplica a SUMIMEDICAL (NIT 900033371).
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-218 · Lo que los instructivos piden y el motor todavía no hace.** Sale en
+  cada paquete como «Se hace a mano»:
+  - AIC: los JSON, comprimidos y renombrados «según manual hoja 6»;
+  - SUMIMEDICAL: los soportes en un solo PDF (hoy se unen con «Unir PDF», de
+    la caja de Herramientas PDF);
+  - SALUD TOTAL: se radica por envío (tres carpetas y un Excel con la
+    relación), no factura por factura.
+
+  ¿Cuál se hace primero?
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
 - **P-184 · Radicar facturas nuevas: ¿por envío y con las urgentes primero?**
   Salió en la prueba en vivo del 10-11

@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 17-11-2026 · versión 1.3 · «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 17-11-2026 · versión 1.3 · «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas, y prepara el paquete de radicación (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -536,9 +536,54 @@ Los estados de un documento:
 > llamar» es una guía: cuando dice «Propuesta», el motor lo dedujo del nombre o del
 > título de la primera página, y hay que abrir el archivo para confirmarlo.
 >
-> **Lo que no mira:** los soportes médicos que le tocan a cada factura ni lo que pide
-> cada entidad. Y de un PDF que se llama solo con el número de la factura no dice qué
-> es: puede ser la factura o la historia clínica.
+> **Lo que no mira:** los soportes médicos que le tocan a cada factura. Y de un PDF que
+> se llama solo con el número de la factura no dice qué es: puede ser la factura o la
+> historia clínica.
+
+**Preparar paquete de radicación (una factura o varias).** Arma una **copia
+organizada** de la factura en la carpeta de los paquetes (la misma del paso 2 de
+«Radicar facturas nuevas»: `<ENTIDAD>\<fecha>\HUS…`), la revisa y deja su comprimido y
+su validación. Los originales de Y: no se tocan, y nada se envía a la entidad.
+
+| Botón o elemento | Qué hace |
+|---|---|
+| **Preparar paquete de radicación** (en «Revisar soportes») | Copia de Y: lo que hay en ese momento de la factura, saca lo del ZIP de Facturación y lo revisa. Mientras trabaja dice por dónde va. |
+| **Casillas de la lista** y **Preparar paquete de las marcadas** | Lo mismo para varias facturas de una vez (hasta 100). Las marcas se conservan al cambiar de página o de filtro. |
+| **Bajar el comprimido** | El ZIP del paquete. Solo sale si al paquete no le falta nada obligatorio. |
+| **Bajar la validación (Excel)** | El informe de validación de esa factura: el estado, lo pendiente, lo que pide la entidad, lo que el motor cambió en la copia, y el **índice**: cada archivo del paquete, cómo se llamaba y en qué ruta está el original. |
+| **Bajar el informe de validación** y **Bajar todo (ZIP)** (cuando son varias) | Una fila por factura con su estado y lo pendiente; y, en un solo archivo, los comprimidos y las validaciones de todas. |
+| **Armar de nuevo desde Y:** | Sale cuando la factura ya tiene paquete. Sin marcarla, un paquete al que alguien le cambió algo a mano **se revisa como está** (no se pierde lo que se le agregó). Con la casilla, se vuelve a copiar de Y: y eso se pierde. |
+| **Copiar la ruta** | La carpeta del paquete, para pegarla en el Explorador de archivos. |
+
+Cómo queda el paquete:
+
+| Dice | Quiere decir |
+|---|---|
+| **COMPLETO** | Tiene el XML, el RIPS y el CUV de esa factura (comprobados por dentro) y ningún documento quedó para revisar. |
+| **PARA REVISAR** | Hay algo que una persona tiene que mirar o decidir: un nombre que el motor no pudo corregir, un soporte que en Y: está en la carpeta de otra factura, o una factura que ya pasó los 22 días hábiles. Sale el comprimido, con el aviso. |
+| **INCOMPLETO** | Le falta algo obligatorio. **No sale comprimido**: se consigue lo que falta y se prepara otra vez. |
+| **SIN ARCHIVOS EN Y:** o **NO SE PREPARÓ** | No había con qué armarlo, la factura no está en el último informe, o el radicador ya la marcó radicada. Dice cuál. |
+
+Lo que el motor cambia, y solo en la copia:
+
+- **Corrige la forma del nombre** de los soportes que ya traen su abreviatura del Anexo
+  Técnico 2 (un espacio de más, el NIT mal escrito). Lo que es una «Propuesta» no lo
+  cambia: lo confirma una persona.
+- **Deja por fuera** el archivo repetido, el que por dentro dice ser de otra factura y
+  el que trae en el nombre el número de otra factura. La validación dice cuáles y por qué.
+- **Aplica lo que pide la entidad en su instructivo**, cuando lo dice con todas las
+  letras: cómo se llama el PDF de la factura, las extensiones en minúscula y el nombre
+  y el contenido del comprimido. Hoy hay instructivo de ASMET SALUD, MUTUAL SER,
+  COMPENSAR, CAPITAL SALUD, CAJACOPI / PROTEGER, AIC, SUMIMEDICAL, SALUD TOTAL y la UIS.
+  Lo que el instructivo pide y el motor no hace sale como «Se hace a mano». De las demás
+  entidades el paquete es la carpeta, con los nombres del Anexo Técnico 2.
+
+> **COMPLETO no quiere decir que estén todos los soportes médicos:** cuáles le tocan a
+> cada factura lo mira quien radica.
+>
+> El paquete preparado aquí se ve después en el **paso 3 de «Radicar facturas
+> nuevas»**. Si quedó con algo pendiente, allá sale con «REVISAR» y dice qué es. La
+> factura que el radicador ya marcó radicada no se vuelve a preparar.
 
 **Lo que vence y las glosas en riesgo**
 

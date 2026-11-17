@@ -801,8 +801,9 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
    hay que resolver, cada cosa en una frase y con su acción; las cifras del
    informe quedan plegadas debajo (`.rd-plegado`). */
 .ar { margin-bottom: 14px; }
-/* Un botón o una lista con «hidden» no se ve, aunque su clase le ponga display. */
-.ar [hidden] { display: none !important; }
+/* Un botón o una lista con «hidden» no se ve, aunque su clase le ponga display.
+   La ventana de una factura no va dentro de `.ar`: se abre encima de la página. */
+.ar [hidden], .ar-ventana [hidden] { display: none !important; }
 .ar-buscar { display: flex; gap: 6px; align-items: center; }
 .ar-buscar .v2-control { width: 168px; }
 .ar-aviso { margin: 0 12px 10px; }
@@ -881,6 +882,47 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .ar-adentro { display: block; margin-top: 3px; font-size: .76rem; color: var(--text3); line-height: 1.4; }
 .ar-bloque { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; font-size: .88rem; line-height: 1.45; margin-bottom: 6px; }
 .ar-pie-ventana { align-items: center; margin-top: 14px; }
+/* «Preparar paquete de radicación» (17-11-2026, RF-17): en la ventana de una
+   factura y, para varias, encima de la lista. */
+.ar-preparar { border: 1px solid var(--border); border-left: 4px solid var(--st-azul-vivo); border-radius: var(--r); padding: 10px 12px; margin: 12px 0; background: var(--bg-card); }
+.ar-preparar-cabeza { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; }
+.ar-preparar-cabeza .ar-sub { margin-top: 0; }
+.ar-preparar-cabeza p { margin: 0; font-size: .86rem; line-height: 1.45; max-width: 70ch; }
+.ar-preparar-accion { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; flex: none; }
+.ar-de-nuevo { font-size: .82rem; color: var(--text2); display: block; max-width: 44ch; line-height: 1.35; text-align: right; cursor: pointer; }
+.ar-de-nuevo input { vertical-align: -2px; margin-right: 4px; }
+.ar-de-nuevo small { display: block; color: var(--text3); }
+.ar-preparar-avance { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); font-size: .88rem; color: var(--text2); }
+#ar-preparar-resultado:not(:empty) { margin-top: 10px; }
+.ar-prep-carpeta { margin: 0 0 6px; font-size: .86rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ar-prep-como, .ar-prep-zip { margin: 0 0 6px; font-size: .86rem; line-height: 1.45; }
+.ar-prep-aviso { margin-top: 4px !important; font-size: .84rem; }
+.ar-prep-botones { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.ar-prep-botones:empty { display: none; }
+.ar-prep-parte { margin-top: 8px; }
+.ar-prep-parte ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.5; }
+.ar-prep-parte li { overflow-wrap: anywhere; font-size: .84rem; }
+.ar-prep-dice { font-style: italic; }
+.ar-prep-ya .ar-paquete { margin-top: 4px; }
+.ar-prep-ya p { margin: 0 0 4px; font-size: .86rem; line-height: 1.45; }
+.ar-lote { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 12px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: var(--r); font-size: .86rem; color: var(--text2); }
+.ar-lote > span:first-child { min-width: 0; line-height: 1.4; }
+#ar-lote-resultado .ar-preparar-avance { margin: 0 12px 8px; }
+.ar-lote-res { margin: 0 12px 10px; border: 1px solid var(--border); border-left: 4px solid var(--st-azul-vivo); border-radius: var(--r); background: var(--bg-card); }
+.ar-lote-res-cabeza { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; font-size: .88rem; }
+.ar-lote-res .tbl-wrap { margin: 0 !important; max-height: 360px !important; border-radius: 0; }
+.ar-lote-tabla td:nth-child(2) { min-width: 16ch; }
+.ar-lote-tabla td:nth-child(4) { min-width: 24ch; }
+.ar-lote-botones { white-space: nowrap; }
+.ar-lote-botones .btn-sm { margin: 1px 2px 1px 0; }
+.ar-casilla { width: 28px; text-align: center; }
+.ar-casilla input { width: 16px; height: 16px; cursor: pointer; }
+@media (max-width: 900px) {
+  .ar-preparar-cabeza { flex-direction: column; }
+  .ar-preparar-accion { align-items: flex-start; }
+  .ar-de-nuevo { text-align: left; }
+  .ar-lote-botones { white-space: normal; }
+}
 /* Las cifras del informe, plegadas: la estadística va después de las tareas. */
 .rd-plegado { margin-bottom: 8px; }
 .rd-plegado > summary { cursor: pointer; padding: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; font-weight: 600; }

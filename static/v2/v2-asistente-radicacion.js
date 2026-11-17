@@ -33,7 +33,9 @@
   };
   var TONO_DEL_DOCUMENTO = { 'VALIDADO': 'verde', 'CON OBSERVACIÓN': 'ambar', 'MAL NOMBRADO': 'rojo', 'DUPLICADO': 'morado', 'REVISIÓN HUMANA': 'ambar' };
   var TONO_DEL_OBLIGATORIO = { 'ENCONTRADO': 'verde', 'DENTRO DEL ZIP': 'verde', 'VER LA NOTA': 'ambar', 'ES DE OTRA FACTURA': 'rojo', 'FALTA': 'rojo' };
-  var TONO_DEL_PAQUETE = { 'COMPLETO': 'verde', 'INCOMPLETO': 'rojo', 'PARA REVISAR': 'ambar', 'SIN ARCHIVOS EN Y:': 'ambar' };
+  var TONO_DEL_PAQUETE = { 'COMPLETO': 'verde', 'INCOMPLETO': 'rojo', 'PARA REVISAR': 'ambar', 'SIN ARCHIVOS EN Y:': 'ambar', 'NO SE PREPARÓ': 'ambar' };
+  // Cuántas facturas se preparan de una vez (el mismo tope del motor).
+  var TOPE_DE_PAQUETES = 100;
   // Cómo se le dice a cada estado del paquete, hablando de «sus soportes».
   var PAQUETE_EN_CLARO = { 'COMPLETO': 'COMPLETOS', 'INCOMPLETO': 'INCOMPLETOS', 'PARA REVISAR': 'PARA REVISAR', 'SIN ARCHIVOS EN Y:': 'SIN ARCHIVOS EN Y:' };
   // El tipo que el motor le pone a lo que el nombre no deja reconocer.
@@ -299,6 +301,7 @@
     e.hallazgoAbierto = codigo;
     e.filtros = { entidad: '', mes: '', quien: '', estado: '', que: que || '', buscar: '' };
     e.pagina = 1;
+    e.marcadas = {};
     e.caja.innerHTML =
       cabeza(e) +
       '<div class="ar-lista-cabeza"><button type="button" class="btn-secondary btn-sm" id="ar-volver">' + V2.icono('izquierda') + 'Lo que hay que resolver</button>' +
@@ -313,6 +316,10 @@
       '<button type="button" class="btn-secondary btn-sm" id="ar-limpiar" hidden>Quitar filtros</button>' +
       '<span class="ar-empuje"></span>' +
       '<button type="button" class="btn-secondary btn-sm" id="ar-lista-excel">' + V2.icono('descargar') + 'Descargar este listado</button></div>' +
+      '<div class="ar-lote" id="ar-lote"><span id="ar-lote-cuenta" role="status" aria-live="polite">Marque las facturas para preparar su paquete de radicación.</span>' +
+      '<button type="button" class="btn-secondary btn-sm" id="ar-lote-quitar" hidden>Quitar las marcas</button><span class="ar-empuje"></span>' +
+      '<button type="button" class="btn-primary btn-sm" id="ar-lote-btn" disabled>' + V2.icono('capas') + 'Preparar paquete de las marcadas</button></div>' +
+      '<div id="ar-lote-resultado"></div>' +
       '<div id="ar-resultados">' + V2.cargando('Buscando las facturas…') + '</div>';
     activarCabeza(e);
     e.caja.querySelector('#ar-volver').onclick = function () {
@@ -347,6 +354,14 @@
     var excel = e.caja.querySelector('#ar-lista-excel');
     excel.onclick = function () {
       bajar(excel, api('/radicacion-y/asistente/facturas/excel?' + consulta(Object.assign({ hallazgo: e.hallazgo }, e.filtros)), { blob: true }), 'FACTURAS.xlsx');
+    };
+    e.caja.querySelector('#ar-lote-btn').onclick = function () { prepararLasMarcadas(e); };
+    e.caja.querySelector('#ar-lote-quitar').onclick = function () {
+      e.marcadas = {};
+      e.caja.querySelectorAll('[data-marcar]').forEach(function (c) { c.checked = false; });
+      var todas = e.caja.querySelector('#ar-marcar-todas');
+      if (todas) todas.checked = false;
+      contarMarcadas(e);
     };
     V2.pintarIconos(e.caja);
     if ((e.estado || {}).estado === 'GENERANDO') seguir(e);
@@ -409,7 +424,8 @@
     res.innerHTML =
       '<p class="ar-cuenta">' + (conFiltro ? '<b>' + V2.num(d.total) + '</b> de las ' + V2.num(d.todas) + ' con lo escogido' : '<b>' + V2.num(d.total) + '</b> facturas') +
       (d.valor ? ' · <span class="v2-plata">' + V2.cop(d.valor) + '</span>' : '') + '. Primero, las que más días llevan.</p>' +
-      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa ar-tabla"><thead><tr><th>Factura</th><th>Entidad</th><th>Mes</th>' +
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa ar-tabla"><thead><tr>' +
+      '<th class="ar-casilla"><input type="checkbox" id="ar-marcar-todas" aria-label="Marcar las facturas de esta página"/></th><th>Factura</th><th>Entidad</th><th>Mes</th>' +
       '<th class="v2-num" title="Días hábiles desde la fecha de la factura, contados al día del informe">Días hábiles</th><th class="v2-num">Valor</th><th>Qué tiene</th><th></th></tr></thead><tbody>' +
       d.filas.map(function (x) {
         // Quién radicó, cuando la carpeta lo dice («(NO CONSTA…)» y la carpeta de
@@ -417,7 +433,9 @@
         var quien = x.quien && x.quien.indexOf('(') !== 0 && x.quien.indexOf('CARPETA COMPARTIDA') !== 0 ? x.quien : '';
         var debajo = [x.estado_texto, quien, x.envio ? 'envío ' + x.envio : ''].filter(Boolean).join(' · ');
         return (
-          '<tr><td class="v2-mono">' + esc(x.factura) + (x.f_factura ? '<small class="ar-debajo">' + V2.fechaDia(x.f_factura) + '</small>' : '') + '</td>' +
+          '<tr><td class="ar-casilla"><input type="checkbox" data-marcar="' + esc(x.factura) + '"' + (e.marcadas[x.factura] ? ' checked' : '') +
+          ' aria-label="Marcar la factura ' + esc(x.factura) + '"/></td>' +
+          '<td class="v2-mono">' + esc(x.factura) + (x.f_factura ? '<small class="ar-debajo">' + V2.fechaDia(x.f_factura) + '</small>' : '') + '</td>' +
           '<td>' + esc(x.entidad) + '<small class="ar-debajo">' + esc(debajo) + '</small></td>' +
           '<td class="ar-mes">' + esc(x.mes_texto) + '</td>' +
           '<td class="v2-num">' + (x.dias === null ? '—' : V2.etiqueta(V2.num(x.dias), x.dias > 22 ? 'rojo' : x.dias > 15 ? 'ambar' : 'gris')) + '</td>' +
@@ -440,6 +458,49 @@
     res.querySelectorAll('[data-factura]').forEach(function (b) {
       b.onclick = function () { abrirFactura(b.getAttribute('data-factura')); };
     });
+    // Las marcas se conservan al cambiar de página o de filtro.
+    var casillas = res.querySelectorAll('[data-marcar]');
+    var todas = res.querySelector('#ar-marcar-todas');
+    function ponerTodas() {
+      todas.checked = casillas.length > 0 && Array.prototype.every.call(casillas, function (c) { return c.checked; });
+    }
+    function marcar(c, si) {
+      var f = c.getAttribute('data-marcar');
+      if (si && !e.marcadas[f] && Object.keys(e.marcadas).length >= TOPE_DE_PAQUETES) {
+        c.checked = false;
+        return false;
+      }
+      c.checked = si;
+      if (si) e.marcadas[f] = true;
+      else delete e.marcadas[f];
+      return true;
+    }
+    casillas.forEach(function (c) {
+      c.onchange = function () {
+        if (!marcar(c, c.checked)) V2.aviso('Se preparan máximo ' + TOPE_DE_PAQUETES + ' facturas de una vez.', 'error');
+        ponerTodas();
+        contarMarcadas(e);
+      };
+    });
+    todas.onchange = function () {
+      var cupo = true;
+      casillas.forEach(function (c) { cupo = marcar(c, todas.checked) && cupo; });
+      if (!cupo) V2.aviso('Se preparan máximo ' + TOPE_DE_PAQUETES + ' facturas de una vez: quedaron marcadas las primeras.', 'error');
+      ponerTodas();
+      contarMarcadas(e);
+    };
+    ponerTodas();
+    contarMarcadas(e);
+  }
+  function contarMarcadas(e) {
+    var n = Object.keys(e.marcadas || {}).length;
+    var cuenta = e.caja.querySelector('#ar-lote-cuenta');
+    if (!cuenta) return;
+    cuenta.innerHTML = n
+      ? '<b>' + V2.num(n) + '</b> ' + (n === 1 ? 'factura marcada' : 'facturas marcadas') + '. Se arma una copia organizada de cada una: los originales de Y: no se tocan y nada se envía.'
+      : 'Marque las facturas para preparar su paquete de radicación.';
+    e.caja.querySelector('#ar-lote-btn').disabled = !n || !!e.preparando;
+    e.caja.querySelector('#ar-lote-quitar').hidden = !n;
   }
 
   // ════════ 3. Una factura, documento por documento ════════════════════
@@ -552,13 +613,14 @@
         : '<p>Tiene el XML, el RIPS y el CUV, y ningún documento con reparo. El motor no mira los soportes médicos ni lo que pide cada entidad.</p>') +
       (cuentas ? '<p class="ar-chips">' + cuentas + '</p>' : '') + '</div></div>' +
       (d.avisos.length ? d.avisos.map(function (t) { return '<p class="ar-aviso ar-aviso-ambar">' + esc(t) + '</p>'; }).join('') : '') +
+      prepararHtml(d) +
       (sinArchivos ? '' : '<h3 class="ar-sub">Lo que la norma exige siempre</h3>' + obligatoriosHtml(d)) +
       (d.faltantes.length ? '<p class="v2-tenue ar-donde"><b>Dónde se buscó:</b> ' + esc(d.faltantes[0].donde_se_busco) + '</p>' : '') +
       (d.notas.length ? '<p class="v2-tenue ar-donde">' + d.notas.map(esc).join(' · ') + '</p>' : '') +
       (d.documentos.length ? '<h3 class="ar-sub">Los documentos, uno por uno (' + V2.num(c.documentos) + ')</h3>' + documentosHtml(d) : '') +
       enviosHtml(d) + net22Html(d) +
       '<div class="v2-ventana-pie ar-pie-ventana"><span class="v2-tenue">Leído de Y: el ' + esc(V2.fechaHora(d.leido_en)) +
-      ' · Nada se cambió: los nombres propuestos son una guía.</span><span class="ar-empuje"></span>' +
+      ' · En Y: no se cambió nada: los nombres propuestos son una guía.</span><span class="ar-empuje"></span>' +
       (d.pdf_sin_reconocer && !d.pdf_mirados
         ? '<button type="button" class="btn-secondary btn-sm" id="ar-mirar-pdf" title="Abre cada PDF que el nombre no deja reconocer y lee el título de su primera página. Tarda más: cada PDF viaja por la red.">' +
           V2.icono('ojo') + (d.pdf_sin_reconocer === 1 ? 'Mirar por dentro el PDF que no se reconoce' : 'Mirar por dentro los ' + V2.num(d.pdf_sin_reconocer) + ' PDF que no se reconocen') + '</button>'
@@ -570,7 +632,230 @@
     var mirar = v.cuerpo.querySelector('#ar-mirar-pdf');
     if (mirar) mirar.onclick = function () { abrirFactura(d.factura, true); };
     v.cuerpo.querySelector('#ar-releer').onclick = function () { abrirFactura(d.factura, d.pdf_mirados); };
+    activarPreparar(v, d);
     V2.pintarIconos(v.cuerpo);
+  }
+
+  // ════════ 4. Preparar paquete de radicación (17-11-2026, RF-17) ══════
+  // Yesid: «Cuando seleccione una factura o un grupo de facturas, debe poder
+  // solicitar: Preparar paquete de radicación». POST …/asistente/paquete
+  // arranca el trabajo en segundo plano y …/paquete/estado dice cómo va. El
+  // motor solo escribe en la carpeta de los paquetes: los originales de Y: no
+  // se tocan y nada se envía a ninguna entidad.
+  function prepararPaquete(facturas, deNuevo, alAvanzar) {
+    return api('/radicacion-y/asistente/paquete', { method: 'POST', body: { facturas: facturas, de_nuevo: !!deNuevo } }).then(function (primero) {
+      return new Promise(function (resolver, rechazar) {
+        function mirar(est) {
+          if (est.inicio !== primero.inicio) {
+            rechazar(new Error('Su pedido terminó, pero enseguida arrancó otro. Abra cada factura para ver cómo quedó su paquete.'));
+          } else if (est.estado === 'PREPARANDO') {
+            alAvanzar(est.avance || 'Preparando…');
+            setTimeout(function () {
+              api('/radicacion-y/asistente/paquete/estado').then(mirar, rechazar);
+            }, 1200);
+          } else if (est.estado === 'LISTO' && est.resultado) resolver(est);
+          else rechazar(new Error(est.error || 'La preparación no terminó. Vuelva a intentarlo.'));
+        }
+        mirar(primero);
+      });
+    });
+  }
+  function renglones(titulo, filas, abierto) {
+    if (!filas.length) return '';
+    return '<details class="ar-mas ar-prep-parte"' + (abierto ? ' open' : '') + '><summary>' + titulo + ' (' + V2.num(filas.length) + ')</summary><ul>' +
+      filas.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></details>';
+  }
+  function carpetaHtml(ruta) {
+    return ruta
+      ? '<p class="ar-prep-carpeta"><b>Quedó en:</b> <span class="v2-mono ar-ruta">' + esc(ruta) + '</span> ' +
+        '<button type="button" class="btn-secondary btn-sm" data-copiar="' + esc(ruta) + '">' + V2.icono('copiar') + 'Copiar la ruta</button></p>'
+      : '';
+  }
+  // `corto`: en la tabla de varias facturas, los botones dicen solo lo que bajan.
+  function descargasHtml(factura, zip, validacion, corto) {
+    return (zip ? '<button type="button" class="btn-primary btn-sm" data-bajar-zip="' + esc(factura) + '" title="Bajar el comprimido ' + esc(zip) + '">' +
+        V2.icono('descargar') + (corto ? 'Comprimido' : 'Bajar el comprimido') + '</button>' : '') +
+      (validacion ? '<button type="button" class="btn-secondary btn-sm" data-bajar-validacion="' + esc(factura) + '" title="Bajar la validación, con el índice de documentos (' + esc(validacion) + ')">' +
+        V2.icono('excel') + (corto ? 'Validación' : 'Bajar la validación (Excel)') + '</button>' : '');
+  }
+  function activarDescargas(caja) {
+    caja.querySelectorAll('[data-bajar-zip]').forEach(function (b) {
+      b.onclick = function () {
+        bajar(b, api('/radicacion-y/asistente/paquete/zip?' + consulta({ factura: b.getAttribute('data-bajar-zip') }), { blob: true }), 'PAQUETE.zip');
+      };
+    });
+    caja.querySelectorAll('[data-bajar-validacion]').forEach(function (b) {
+      b.onclick = function () {
+        bajar(b, api('/radicacion-y/asistente/paquete/validacion?' + consulta({ factura: b.getAttribute('data-bajar-validacion') }), { blob: true }), 'VALIDACION.xlsx');
+      };
+    });
+    caja.querySelectorAll('[data-copiar]').forEach(function (b) {
+      b.onclick = function () { copiar(b.getAttribute('data-copiar')); };
+    });
+    V2.pintarIconos(caja);
+  }
+  function estadoDelPaqueteHtml(estado, pendiente, avisos) {
+    return '<div class="ar-paquete ar-p-' + (TONO_DEL_PAQUETE[estado] || 'gris') + '"><div><span class="ar-paquete-k">El paquete</span>' +
+      '<b class="ar-paquete-estado">' + esc(estado) + '</b></div><div class="ar-paquete-texto">' +
+      (pendiente.length
+        ? '<ul>' + pendiente.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'
+        : '<p>Tiene el XML, el RIPS y el CUV de esta factura, y ningún documento quedó para revisar. Los soportes médicos los mira quien radica.</p>') +
+      avisos.map(function (t) { return '<p class="ar-prep-aviso">' + esc(t) + '</p>'; }).join('') + '</div></div>';
+  }
+  // Lo que quedó de una factura, recién preparada.
+  function paqueteHtml(f) {
+    var i = f.instructivo;
+    return estadoDelPaqueteHtml(f.estado, f.pendiente, f.avisos) + carpetaHtml(f.carpeta) +
+      (f.como_texto ? '<p class="v2-tenue ar-prep-como">' + esc(f.como_texto) + '</p>' : '') +
+      (f.zip
+        ? '<p class="ar-prep-zip"><b>El comprimido:</b> <span class="v2-mono">' + esc(f.zip.nombre) + '</span>, con ' + V2.num(f.zip.archivos.length) +
+          (f.zip.archivos.length === 1 ? ' archivo. ' : ' archivos. ') + esc(f.zip.nota) + '</p>'
+        : f.sin_zip ? '<p class="ar-prep-zip">' + esc(f.sin_zip) + '</p>' : '') +
+      '<div class="ar-prep-botones">' + descargasHtml(f.factura, f.zip ? f.zip.nombre : '', f.validacion) + '</div>' +
+      renglones('Lo que el motor cambió en la copia', f.cambios.map(function (c) {
+        return '<span class="v2-mono">' + esc(c.antes) + '</span> → <span class="v2-mono ar-esperado">' + esc(c.despues) + '</span><small class="ar-debajo">' + esc(c.por_que) + '</small>';
+      }), true) +
+      renglones('Lo que no va en el paquete', f.no_copiados.map(function (x) {
+        return '<span class="v2-mono">' + esc(x.nombre) + '</span><small class="ar-debajo">' + esc(x.motivo) + '</small>';
+      }), f.no_copiados.length <= 4) +
+      (i
+        ? '<details class="ar-mas ar-prep-parte"><summary>Lo que pide ' + esc(i.entidad) + ', según su instructivo</summary>' +
+          i.dice.map(function (t) { return '<p class="ar-prep-dice">«' + esc(t) + '»</p>'; }).join('') +
+          (i.a_mano.length ? '<p><b>Se hace a mano:</b></p><ul>' + i.a_mano.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+          (i.por_confirmar.length ? '<p><b>Por confirmar:</b></p><ul>' + i.por_confirmar.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') + '</details>'
+        : f.carpeta ? '<p class="v2-tenue">Esta entidad no tiene instructivo cargado en el motor: el paquete es la carpeta de la factura, con los nombres del Anexo Técnico 2.</p>' : '');
+  }
+  // El paquete que la factura ya tenía, leído de su carpeta.
+  function guardadoHtml(g) {
+    if (!g.validado) {
+      return '<div class="ar-prep-ya"><p>Ya tiene un paquete armado, en la carpeta del ' + esc(V2.fechaDia(g.dia)) +
+        ' (lo armó el paso 2 de «Radicar facturas nuevas»). Todavía no se ha validado: al prepararlo, se revisa.</p>' + carpetaHtml(g.carpeta) + '</div>';
+    }
+    return '<div class="ar-prep-ya"><p class="v2-tenue">Esto es lo que quedó la última vez, el ' + esc(V2.fechaHora(g.preparado_en)) +
+      (g.pedido_por ? ' (lo pidió ' + esc(g.pedido_por) + ')' : '') + ':</p>' +
+      estadoDelPaqueteHtml(g.estado, g.pendiente, g.avisos) + carpetaHtml(g.carpeta) +
+      '<div class="ar-prep-botones">' + descargasHtml(g.factura, g.zip, g.validacion) + '</div></div>';
+  }
+  function prepararHtml(d) {
+    var puede = !!d.del_informe && d.documentos.length > 0;
+    var porQueNo = !d.del_informe
+      ? 'Esta factura no está en el último informe, y sin él no se sabe de qué entidad es: actualice el informe para poder prepararla.'
+      : 'En Y: no hay archivos con el número de esta factura: no hay con qué armar el paquete.';
+    return '<section class="ar-preparar" id="ar-preparar" aria-labelledby="ar-preparar-t"><div class="ar-preparar-cabeza"><div>' +
+      '<h3 class="ar-sub" id="ar-preparar-t">Paquete de radicación</h3>' +
+      '<p class="v2-tenue">Arma una copia organizada de esta factura, con su validación, el índice de sus documentos y el comprimido. ' +
+      'Los originales de Y: no se tocan y nada se envía a la entidad.</p></div>' +
+      '<div class="ar-preparar-accion"><button type="button" class="btn-primary" id="ar-preparar-btn"' + (puede ? '' : ' disabled') + '>' +
+      V2.icono('capas') + 'Preparar paquete de radicación</button>' +
+      '<label class="ar-de-nuevo" id="ar-de-nuevo-l" hidden><input type="checkbox" id="ar-de-nuevo"/> Armar de nuevo desde Y: ' +
+      '<small>(se pierde lo que se le haya cambiado a mano al paquete)</small></label></div></div>' +
+      (puede ? '' : '<p class="ar-aviso-ambar">' + porQueNo + '</p>') +
+      '<p class="ar-preparar-avance" id="ar-preparar-avance" role="status" aria-live="polite" hidden></p>' +
+      '<div id="ar-preparar-resultado"></div></section>';
+  }
+  function activarPreparar(v, d) {
+    var boton = v.cuerpo.querySelector('#ar-preparar-btn');
+    var avance = v.cuerpo.querySelector('#ar-preparar-avance');
+    var resultado = v.cuerpo.querySelector('#ar-preparar-resultado');
+    var deNuevo = v.cuerpo.querySelector('#ar-de-nuevo');
+    function hayPaquete() {
+      v.cuerpo.querySelector('#ar-de-nuevo-l').hidden = false;
+    }
+    // El paquete que ya tiene, si tiene.
+    seguro(api('/radicacion-y/asistente/paquete/de/' + encodeURIComponent(d.factura))).then(function (g) {
+      if (!resultado.isConnected || g._error || !g.hay || resultado.innerHTML) return;
+      resultado.innerHTML = guardadoHtml(g);
+      activarDescargas(resultado);
+      hayPaquete();
+    });
+    boton.onclick = function () {
+      boton.disabled = true;
+      avance.hidden = false;
+      avance.textContent = 'Empezando…';
+      prepararPaquete([d.factura], deNuevo.checked, function (texto) {
+        avance.textContent = texto;
+      })
+        .then(function (est) {
+          if (!resultado.isConnected) return;
+          resultado.innerHTML = paqueteHtml(est.resultado.facturas[0]);
+          activarDescargas(resultado);
+          if (est.resultado.facturas[0].carpeta) hayPaquete();
+          deNuevo.checked = false;
+        })
+        .catch(function (err) {
+          V2.aviso(err.message, 'error', 12000);
+        })
+        .then(function () {
+          if (!boton.isConnected) return;
+          boton.disabled = false;
+          avance.hidden = true;
+        });
+    };
+  }
+  // Varias de una vez, desde la lista.
+  function prepararLasMarcadas(e) {
+    var facturas = Object.keys(e.marcadas || {});
+    if (!facturas.length) return;
+    var boton = e.caja.querySelector('#ar-lote-btn');
+    var caja = e.caja.querySelector('#ar-lote-resultado');
+    e.preparando = true;
+    boton.disabled = true;
+    caja.innerHTML = '<p class="ar-preparar-avance" id="ar-lote-avance" role="status" aria-live="polite">Empezando…</p>';
+    prepararPaquete(facturas, false, function (texto) {
+      var a = caja.querySelector('#ar-lote-avance');
+      if (a) a.textContent = texto;
+    })
+      .then(function (est) {
+        if (!caja.isConnected) return;
+        pintarLote(caja, est);
+      })
+      .catch(function (err) {
+        if (caja.isConnected) caja.innerHTML = '';
+        V2.aviso(err.message, 'error', 12000);
+      })
+      .then(function () {
+        e.preparando = false;
+        if (e.caja.isConnected) contarMarcadas(e);
+      });
+  }
+  function pintarLote(caja, est) {
+    var r = est.resultado;
+    var cuentas = [
+      [r.completos, 'completo', 'completos', 'verde'], [r.para_revisar, 'para revisar', 'para revisar', 'ambar'],
+      [r.incompletos, 'incompleto', 'incompletos', 'rojo'], [r.sin_archivos, 'sin archivos en Y:', 'sin archivos en Y:', 'ambar'],
+      [r.no_preparadas, 'no se preparó', 'no se prepararon', 'ambar'],
+    ].filter(function (x) { return x[0]; }).map(function (x) { return V2.etiqueta(V2.num(x[0]) + ' ' + (x[0] === 1 ? x[1] : x[2]), x[3]); }).join(' ');
+    caja.innerHTML =
+      '<section class="ar-lote-res" aria-label="Lo que quedó de los paquetes"><div class="ar-lote-res-cabeza"><div><b>Se ' +
+      (r.pedidas === 1 ? 'preparó 1 paquete' : 'prepararon ' + V2.num(r.pedidas) + ' paquetes') + ':</b> ' + cuentas +
+      '<small class="ar-debajo">Quedaron en ' + esc(r.carpeta) + ', por entidad y fecha. Nada se envió a ninguna entidad.</small></div>' +
+      '<span class="ar-empuje"></span>' +
+      '<button type="button" class="btn-secondary btn-sm" id="ar-lote-informe">' + V2.icono('excel') + 'Bajar el informe de validación</button>' +
+      (r.con_zip ? '<button type="button" class="btn-primary btn-sm" id="ar-lote-todo">' + V2.icono('descargar') + 'Bajar todo (ZIP)</button>' : '') +
+      '<button type="button" class="btn-secondary btn-sm" id="ar-lote-cerrar" aria-label="Quitar este resultado de la pantalla">✕</button></div>' +
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa ar-lote-tabla"><thead><tr><th>Factura</th><th>Entidad</th><th>El paquete</th><th>Lo pendiente</th><th></th></tr></thead><tbody>' +
+      r.facturas.map(function (f) {
+        return '<tr><td class="v2-mono">' + esc(f.factura) + '</td><td>' + esc(f.entidad || '—') + '</td>' +
+          '<td>' + V2.etiqueta(f.estado, TONO_DEL_PAQUETE[f.estado]) + '</td>' +
+          '<td class="ar-que-tiene">' + (f.pendiente.length ? f.pendiente.map(esc).join(' · ') : 'Nada.') +
+          (f.avisos.length ? '<small class="ar-debajo">' + f.avisos.map(esc).join(' · ') + '</small>' : '') + '</td>' +
+          '<td class="ar-lote-botones">' + descargasHtml(f.factura, f.zip ? f.zip.nombre : '', f.validacion, true) +
+          '<button type="button" class="btn-secondary btn-sm" data-factura="' + esc(f.factura) + '">Revisar soportes</button></td></tr>';
+      }).join('') + '</tbody></table></div></section>';
+    var pedido = consulta({ pedido: est.inicio });
+    var informe = caja.querySelector('#ar-lote-informe');
+    informe.onclick = function () {
+      bajar(informe, api('/radicacion-y/asistente/paquete/informe?' + pedido, { blob: true }), 'VALIDACION_DE_PAQUETES.xlsx');
+    };
+    var todo = caja.querySelector('#ar-lote-todo');
+    if (todo) todo.onclick = function () {
+      bajar(todo, api('/radicacion-y/asistente/paquete/todo?' + pedido, { blob: true }), 'PAQUETES_DE_RADICACION.zip');
+    };
+    caja.querySelector('#ar-lote-cerrar').onclick = function () { caja.innerHTML = ''; };
+    caja.querySelectorAll('[data-factura]').forEach(function (b) {
+      b.onclick = function () { abrirFactura(b.getAttribute('data-factura')); };
+    });
+    activarDescargas(caja);
   }
 
   V2.asistenteRadicacion = { montar: montar, abrirFactura: abrirFactura };
