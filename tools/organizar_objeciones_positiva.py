@@ -32,10 +32,25 @@ CÓMO VIENE LA NOTIFICACIÓN (lote del 24-10-2026, la HUS575460):
 
 LO QUE HACE CON CADA REGISTRO:
 
-1. **El código de glosa (CRNCONOBJ).** POSITIVA ya lo manda con el código de
-   seis del Manual Único (Res. 2284): SO4201, TA0801, CO5701… Se toma tal
-   cual. Si un registro no empieza por un código así, sale sin código y el
-   bot lo avisa: no se inventa.
+1. **El código de glosa (CRNCONOBJ).** POSITIVA lo manda de dos maneras:
+   a. Con el código de seis del Manual Único (Res. 2284): SO4201, TA0801,
+      CO5701… Se toma tal cual.
+   b. Con el código viejo de tres cifras (Res. 3047): «208 - Tarifas - 08
+      Ayudas diagnósticas». En la HUS573099 (11-11-2026) vinieron así 369 de
+      las 477 glosas, y salían sin código. La primera cifra es el grupo
+      (2 Tarifas → TA) y las otras dos el concepto, que es el mismo número
+      del Manual de hoy: 208 es TA08. El final lo pone el Manual
+      (`app/services/catalogo_glosas`):
+      - si ese concepto tiene un solo código, es ése (TA0801, TA0201, TA2901);
+      - si tiene varios (SO0801, SO0802, SO0803), lo dice la observación, como
+        lo hace la propia POSITIVA cuando escribe el de seis: «sin
+        interpretación médica» va con SO0803. Si la observación no lo dice,
+        va el 01. El aviso del lote cuenta cuántos fueron con cada uno;
+      - si el texto nombra además otro concepto («302 … 03 Honorarios médicos
+        en procedimientos»), va el del código y el renglón queda en REVISAR.
+   Si el número y el nombre del grupo no dicen lo mismo, o el Manual no tiene
+   ese concepto (o no se pudo cargar el Manual), el registro sale sin código
+   y el bot lo avisa: no se inventa.
 
 2. **El servicio (SLNSERPRO).** POSITIVA glosa renglón por renglón de la
    factura y nombra cada servicio con un código y un nombre. Tres caminos, del
@@ -49,18 +64,21 @@ LO QUE HACE CON CADA REGISTRO:
       genérico y el DGH el comercial (ENOXAPARINA SODICA contra HEPARINA DE
       BAJO PESO MOLECULAR ENOXAPARINA). En el lote del 24-10 fueron 225 de
       283. Si ese código lo tienen dos servicios de la factura (el CUPS
-      903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL en la
-      HUS0000573099), entre ésos deciden el nombre y el valor, y el renglón
-      va a REVISAR.
+      903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL, el 19177G, en
+      la HUS0000573099), entre ésos deciden el nombre y el valor. Va a
+      REVISAR cuando queda el otro, el que solo comparte el CUPS, o cuando
+      el motor dudó; no cuando queda, sin duda, el que POSITIVA escribió
+      (en esa factura, 88 de 92).
    b. **El código no está en la factura** (M19275 para la glucometría, que el
       DGH tiene como 903883H; 931000 por 931001). Se busca por el nombre y el
       valor con el motor común (`_cruce_dgh`), y el aviso del lote dice qué
       código quedó en lugar de cuál. Lo que el motor no deja en confianza
       ALTA va a REVISAR.
    c. **No cruzó.** DGH rechaza el archivo con la celda vacía (DGH-06): se
-      completa con el servicio de esa misma factura que más se parece, queda
-      en confianza BAJA y va a REVISAR. Nunca se escribe un código que la
-      factura no tenga.
+      completa con el servicio de esa misma factura que más se parece (por
+      las palabras del nombre; después, por el valor y por la cantidad que
+      diga la observación), queda en confianza BAJA y va a REVISAR. Nunca se
+      escribe un código que la factura no tenga.
 
 3. **Lo demás**, como en todas las entidades: `CTNCENCOS` vacía, `CROTIPOBJ`
    por factura, un consecutivo por factura y el 100 % de los registros con su
@@ -96,6 +114,7 @@ from pathlib import Path
 # Motor del cruce y lector de pesos, comunes a todos los bots.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    PRESENTACION_DESC,
     Cruce,
     LineaDgh,
     avisos_de_valor,
@@ -117,6 +136,15 @@ from organizar_objeciones_axa import (  # noqa: E402
     crotipobj_factura,
     escribir_objeciones,
 )
+
+# El Manual Único (Res. 2284), el mismo que usa la IA. `_dinero` ya dejó la raíz
+# del repositorio en el camino de Python.
+try:
+    from app.services.catalogo_glosas import CATALOGO_COMPLETO as MANUAL  # noqa: E402
+except ImportError:  # pragma: no cover - el bot corre suelto, sin el paquete `app`
+    # Sin el Manual no se pasa ningún código viejo: el registro sale sin
+    # código y con su aviso. Poner el 01 a ciegas sería inventarlo.
+    MANUAL: dict[str, str] = {}
 
 logger = logging.getLogger("organizar_positiva")
 
@@ -298,6 +326,104 @@ def _separar_glosa(texto: str) -> tuple[str, str]:
     return (m.group(1) + m.group(2) + m.group(3)).upper(), _texto(texto[m.end() :])
 
 
+# ─── El código viejo de tres cifras (Res. 3047) ──────────────────────────────
+
+# La primera cifra es el grupo; POSITIVA lo escribe además con su nombre.
+GRUPO_DEL_CODIGO_VIEJO = {"1": "FA", "2": "TA", "3": "SO", "4": "AU", "5": "CO", "6": "CL"}
+GRUPO_POR_NOMBRE = {
+    "FACTURACION": "FA",
+    "TARIFAS": "TA",
+    "SOPORTES": "SO",
+    "AUTORIZACION": "AU",
+    "AUTORIZACIONES": "AU",
+    "COBERTURA": "CO",
+    "PERTINENCIA": "CL",
+    "CALIDAD": "CL",
+}
+# «208 - Tarifas - 08 Ayudas diagnósticas»
+_RE_CODIGO_VIEJO = re.compile(r"^(\d)(\d{2})\s*[-–:]\s*([^\W\d_]+)\s*[-–:]?\s*(.*)$", re.DOTALL)
+# Los conceptos que nombra el texto: «02 Consultas… 03 Honorarios médicos…»
+_RE_CONCEPTO_NOMBRADO = re.compile(r"(?<![\d$.,])(\d{2})\s+(?=[^\W\d_])")
+
+# Cuando el concepto tiene varios códigos en el Manual, lo que dice la
+# observación. No es invento: así codifica la propia POSITIVA cuando escribe el
+# código de seis. En la notificación de la HUS575880, «sin interpretación
+# médica en hc para toma de conducta» va con SO0803 (3 de 3), y «no soportado
+# el procedimiento», con SO0801.
+PISTAS_DEL_FINAL: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
+    "SO08": (("SO0803", ("INTERPRETACI", "LECTURA")),),
+}
+
+NOTA_GRUPO = "el número dice {numero} y el nombre «{nombre}»: no es el mismo grupo"
+NOTA_SIN_GRUPO = "el Manual de hoy no tiene el grupo {grupo} del código viejo"
+NOTA_SIN_CONCEPTO = "el Manual no tiene ningún código {prefijo}"
+NOTA_SIN_MANUAL = (
+    "no se encontró el Manual Único (app/services/catalogo_glosas.py); el bot se corre "
+    "desde la carpeta del repositorio"
+)
+AVISO_OTRO_CONCEPTO = (
+    "POSITIVA escribió el código viejo {viejo} y el texto nombra también el concepto "
+    "{otros}: se puso {codigo}; confirmar si era {alternativas}"
+)
+AVISO_CODIGO_VIEJO = (
+    "POSITIVA escribió el código viejo {viejo} y no se pudo pasar al de seis: {nota}"
+)
+
+
+def codigo_del_viejo(glosa: str, observacion: str = "") -> dict | None:
+    """El código de seis de una glosa escrita con el código viejo de tres
+    cifras, o `None` si el texto no empieza por uno.
+
+    Devuelve {"viejo", "codigo", "candidatos", "nota", "aviso"}:
+    - `codigo` vacío si no se pudo pasar; `nota` dice por qué;
+    - `candidatos`, los códigos que el Manual tiene para ese concepto: con más
+      de uno, el final se escogió por la observación o fue el 01;
+    - `aviso`, lo que el auditor tiene que confirmar en ese renglón.
+    """
+    m = _RE_CODIGO_VIEJO.match(_texto(glosa))
+    if not m:
+        return None
+    grupo_n, concepto, nombre, resto = m.groups()
+    viejo = grupo_n + concepto
+    fuera = {"viejo": viejo, "codigo": "", "candidatos": [], "nota": "", "aviso": ""}
+    grupo = GRUPO_DEL_CODIGO_VIEJO.get(grupo_n)
+    por_nombre = GRUPO_POR_NOMBRE.get(norm_desc(nombre))
+    if grupo is None:
+        fuera["nota"] = NOTA_SIN_GRUPO.format(grupo=grupo_n)
+    elif por_nombre != grupo:
+        fuera["nota"] = NOTA_GRUPO.format(numero=grupo, nombre=nombre)
+    else:
+        prefijo = grupo + concepto
+        candidatos = sorted(c for c in MANUAL if c.startswith(prefijo))
+        fuera["candidatos"] = candidatos
+        if not MANUAL:
+            fuera["nota"] = NOTA_SIN_MANUAL
+        elif not candidatos:
+            fuera["nota"] = NOTA_SIN_CONCEPTO.format(prefijo=prefijo)
+        else:
+            dicho = norm_desc(observacion)
+            fuera["codigo"] = next(
+                (
+                    codigo
+                    for codigo, palabras in PISTAS_DEL_FINAL.get(prefijo, ())
+                    if codigo in candidatos and any(p in dicho for p in palabras)
+                ),
+                prefijo + "01" if prefijo + "01" in candidatos else candidatos[0],
+            )
+            otros = sorted(set(_RE_CONCEPTO_NOMBRADO.findall(resto)) - {concepto})
+            if otros:
+                alternativas = [grupo + o + "01" for o in otros if grupo + o + "01" in MANUAL]
+                fuera["aviso"] = AVISO_OTRO_CONCEPTO.format(
+                    viejo=viejo,
+                    otros=" y ".join(otros),
+                    codigo=fuera["codigo"],
+                    alternativas=" o ".join(alternativas) or "otro",
+                )
+    if not fuera["codigo"]:
+        fuera["aviso"] = AVISO_CODIGO_VIEJO.format(viejo=viejo, nota=fuera["nota"])
+    return fuera
+
+
 def leer_notificacion(ruta: Path) -> list[dict]:
     """Las facturas de un PDF de notificación, con todos sus registros.
 
@@ -380,6 +506,10 @@ def leer_notificacion(ruta: Path) -> list[dict]:
             r["codigo"], r["concepto"] = _separar_glosa(r.get("glosa", ""))
             r["cod_servicio"], r["servicio"] = _separar_servicio(r.pop("servicio", ""))
             r["observacion"] = r.get("observacion", "")
+            # El código viejo de tres cifras: el de seis sale del Manual.
+            r["viejo"] = None if r["codigo"] else codigo_del_viejo(r["concepto"], r["observacion"])
+            if r["viejo"]:
+                r["codigo"] = r["viejo"]["codigo"]
             crudo = r.pop("valor", "")
             if not _RE_PLATA.match(crudo) and "valor" not in r["faltan"]:
                 r["faltan"].append("valor")
@@ -468,6 +598,7 @@ def objeciones_de(notificaciones: list[dict]) -> list[dict]:
             "registro": r["n"],
             "codigo": r["codigo"],
             "concepto": r["concepto"],
+            "viejo": r.get("viejo"),
             "cod_positiva": r["cod_servicio"],
             "servicio": r["servicio"],
             "observacion": r["observacion"],
@@ -497,7 +628,8 @@ AVISO_OTRO_CODIGO = (
 )
 AVISO_SIN_CODIGO_SERVICIO = "POSITIVA no nombra el código del servicio: confirmar"
 AVISO_VARIOS = (
-    "el código {positiva} lo tienen varios servicios de esta factura ({cuales}): confirmar cuál"
+    "el código {positiva} lo tienen varios servicios de esta factura ({cuales}): quedó el "
+    "{puesto}; confirmar"
 )
 AVISO_COMPLETADO = "lo completó el bot con un servicio de esta factura ({porque}): confirmar"
 AVISO_SIN_CODIGO = "el registro no trae el código de glosa: DGH lo rechaza así"
@@ -531,9 +663,12 @@ def _por_el_codigo(o: dict, lineas: list[LineaDgh]) -> Cruce | None:
 
     Ese código puede servirles a dos servicios distintos del DGH: en la
     HUS0000573099 el «CALCIO ARTERIAL» (19177G) tiene el mismo CUPS, 903603,
-    que el «CALCIO AUTOMATIZADO». Entre esos decide el motor común, por el
-    nombre y el valor, y el renglón va siempre a REVISAR: el código solo no
-    dice cuál de los dos es.
+    que el «CALCIO AUTOMATIZADO», y POSITIVA los nombra a los dos «903603 -
+    CALCIO AUTOMATIZADO». Entre esos decide el motor común, por el nombre y el
+    valor: la glosa de $30.609 es la del arterial, que es el único que vale
+    eso. Va a REVISAR cuando queda el otro, el que solo comparte el CUPS, o
+    cuando el motor dudó; no cuando queda, sin duda, el código que POSITIVA
+    escribió (en esa factura eran 88 de 92).
     """
     codigo = codigo_positiva(o["cod_positiva"])
     variantes = variantes_codigo(codigo)
@@ -550,8 +685,12 @@ def _por_el_codigo(o: dict, lineas: list[LineaDgh]) -> Cruce | None:
             elegido, _ = _completar(o, mismas)
             elegido.usos += 1
             cruce = Cruce(elegido, "BAJA", cruce.motivos, cruce.puntaje)
-        varios = AVISO_VARIOS.format(positiva=o["cod_positiva"], cuales=" y ".join(codigos))
-        cruce.aviso = "; ".join(a for a in (cruce.aviso, varios) if a)
+        es_el_escrito = bool(variantes & variantes_codigo(cruce.linea.codigo))
+        if not (es_el_escrito and cruce.confianza == "ALTA" and not cruce.aviso):
+            varios = AVISO_VARIOS.format(
+                positiva=o["cod_positiva"], cuales=" y ".join(codigos), puesto=cruce.linea.codigo
+            )
+            cruce.aviso = "; ".join(a for a in (cruce.aviso, varios) if a)
         return cruce
     linea = _linea_del_codigo(mismas, o["valor"])
     linea.usos += 1
@@ -572,34 +711,68 @@ def _motivo_del_codigo(nombrado: str, variantes: set[str], linea: LineaDgh) -> s
     return MOTIVO_CODIGO_CUPS.format(positiva=nombrado, dgh=linea.codigo)
 
 
+# «…diferencia por unidad 300. cantidad 12»
+_RE_CANTIDAD = re.compile(r"\bcantidad\s*:?\s*(\d{1,4})\b", re.IGNORECASE)
+
+
+def _palabras_del_nombre(desc: object) -> set[str]:
+    """Las palabras que nombran el servicio: sin los números sueltos ni la
+    presentación (AMP, ML, MG…), que las comparte cualquiera. La VASOPRESINA
+    «20 UI» no es el CATÉTER INTRAVENOSO «20»."""
+    return {
+        w for w in palabras_desc(norm_desc(desc)) if not w.isdigit() and w not in PRESENTACION_DESC
+    }
+
+
 def _completar(o: dict, lineas: list[LineaDgh]) -> tuple[LineaDgh, str]:
     """El servicio de la factura con que se completa un registro que no cruzó.
 
-    Como en MUNDIAL y NORSALUD: palabras en común con el nombre (2 puntos) y
-    el mismo valor (1 punto). Entre iguales, uno que alcance para lo objetado
-    y que menos se haya usado. Nunca sale de la factura.
-    """
-    mias = palabras_desc(norm_desc(o["servicio"]))
+    Primero el que más palabras del nombre comparte; después, el que vale lo
+    mismo; después, el que trae la cantidad que dice la observación
+    («cantidad 12»). Entre iguales, uno que alcance para lo objetado y que
+    menos se haya usado. Nunca sale de la factura.
 
-    def puntos(x: LineaDgh) -> int:
-        p = 2 if mias & palabras_desc(norm_desc(x.descripcion)) else 0
-        return p + (1 if abs(x.valor - o["valor"]) < 1 else 0)
+    En la HUS0000573099 la «VASOPRESINA 20 UI» de POSITIVA no cruzó, porque la
+    factura tiene dos VASOPRESINA con códigos distintos, y con una sola
+    palabra en común («20») bastaba: quedó en el CATÉTER INTRAVENOSO 20.
+    """
+    mias = _palabras_del_nombre(o["servicio"])
+    m = _RE_CANTIDAD.search(o.get("observacion") or "")
+    cantidad = int(m.group(1)) if m else 0
+
+    def comunes(x: LineaDgh) -> int:
+        return len(mias & _palabras_del_nombre(x.descripcion))
+
+    def mismo_valor(x: LineaDgh) -> bool:
+        return abs(x.valor - o["valor"]) < 1
+
+    def misma_cantidad(x: LineaDgh) -> bool:
+        return bool(cantidad) and x.cantidad == cantidad
 
     def clave(x: LineaDgh):
         alcanza = x.valor >= o["valor"]
-        return (puntos(x), alcanza, -x.usos, -x.valor if alcanza else x.valor)
+        return (
+            comunes(x),
+            mismo_valor(x),
+            misma_cantidad(x),
+            alcanza,
+            -x.usos,
+            -x.valor if alcanza else x.valor,
+        )
 
     elegido = max(lineas, key=clave)
-    gano = puntos(elegido)
+    lo_nombra, vale_igual = comunes(elegido) > 0, mismo_valor(elegido)
     por_que = (
         "lo nombra y vale lo mismo"
-        if gano >= 3
+        if lo_nombra and vale_igual
         else "lo nombra"
-        if gano == 2
+        if lo_nombra
         else "vale lo mismo"
-        if gano == 1
+        if vale_igual
         else "ninguno se parece"
     )
+    if misma_cantidad(elegido):
+        por_que += f"; trae la cantidad que dice la observación, {cantidad}"
     if elegido.valor < o["valor"]:
         por_que += f"; OJO: vale {a_texto(elegido.valor)}, menos de lo objetado"
     return elegido, por_que
@@ -654,7 +827,10 @@ def construir_filas(
         consec.setdefault(o["cxc"], len(consec) + 1)
         cruce, aviso = cruzar(o, servicios_dgh.get(o["cxc"], []))
         slnserpro = cruce.linea.codigo if cruce.linea is not None else ""
-        if not o["codigo"]:
+        viejo = o.get("viejo") or {}
+        if viejo.get("aviso"):
+            aviso = "; ".join(a for a in (aviso, viejo["aviso"]) if a)
+        elif not o["codigo"]:
             aviso = "; ".join(a for a in (aviso, AVISO_SIN_CODIGO) if a)
         etiqueta = " ".join(p for p in (o["cod_positiva"], o["servicio"]) if p)
         filas.append(
@@ -752,6 +928,36 @@ def topes_por_renglon(filas: list[dict], servicios_dgh: dict[str, list[LineaDgh]
     return avisos
 
 
+def avisos_del_codigo_viejo(objeciones: list[dict]) -> list[str]:
+    """Qué código de seis quedó por cada código viejo de tres cifras, y cuáles
+    tiene que confirmar el auditor porque el Manual ofrece varios."""
+    pasados: dict[tuple[str, str], int] = defaultdict(int)
+    varios: dict[str, dict] = {}
+    for o in objeciones:
+        viejo = o.get("viejo")
+        if not viejo or not viejo["codigo"]:
+            continue
+        pasados[(viejo["viejo"], viejo["codigo"])] += 1
+        if len(viejo["candidatos"]) > 1:
+            d = varios.setdefault(viejo["viejo"], {"candidatos": viejo["candidatos"], "n": {}})
+            d["n"][viejo["codigo"]] = d["n"].get(viejo["codigo"], 0) + 1
+    if not pasados:
+        return []
+    lista = "; ".join(f"{v} → {c} ({n})" for (v, c), n in sorted(pasados.items()))
+    avisos = [
+        f"POSITIVA escribió {sum(pasados.values())} glosa(s) con el código viejo de tres "
+        f"cifras. Se pasaron al de seis del Manual: {lista}."
+    ]
+    for v, d in sorted(varios.items()):
+        reparto = " y ".join(f"{n} con {c}" for c, n in sorted(d["n"].items()))
+        avisos.append(
+            f"El código viejo {v} tiene varios en el Manual ({', '.join(d['candidatos'])}): "
+            f"quedaron {reparto}. El final sale de lo que dice la observación de cada "
+            "glosa; si no lo dice, va el 01. Confirmar."
+        )
+    return avisos
+
+
 def avisos_del_lote(
     notificaciones: list[dict],
     objeciones: list[dict],
@@ -775,6 +981,7 @@ def avisos_del_lote(
                 f"{a_texto(n['valor_factura'])} y los servicios del DGH suman "
                 f"{a_texto(facturado)}. Revisar que el export esté completo."
             )
+    avisos.extend(avisos_del_codigo_viejo(objeciones))
     sin_codigo = [o for o in objeciones if not o["codigo"]]
     if sin_codigo:
         avisos.append(

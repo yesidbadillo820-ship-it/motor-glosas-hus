@@ -2025,14 +2025,44 @@ fue precisando. Lo propio de cada entidad está en su frente.
   glosa («Registro N° 1», «2»…). Cada cuadro trae el código de glosa ya de
   seis (SO4201, TA0801…), el servicio con su código y su nombre, la observación
   y el valor. No había bot, y el botón tomaba el PDF como de EMSSANAR (DGH-16).
+  El 17-11-2026 mandó la tercera notificación, la de la HUS573099, con el
+  OBJECIONES que le dio el botón: «vamos hacer este de positiva porque cuando
+  lo pase por dgh no me saco los codigos de la glosa». En esa notificación 369
+  de las 477 glosas traen el código viejo de tres cifras de la Res. 3047
+  («208 - Tarifas - 08 Ayudas diagnósticas»). El bot solo leía el de seis, y
+  esos 369 renglones salían con el CRNCONOBJ vacío.
   - *Lo propuso Claude, falta que lo confirme:*
     - el servicio va con el código que nombra POSITIVA cuando la factura lo
       tiene en DGH, aunque el nombre sea otro (POSITIVA escribe el genérico y
       el DGH el comercial); también si es el mismo código escrito distinto
       (129A02 = 129A02H, 00029523-05 = 29523-5);
     - si ese código lo tienen dos servicios de la factura (en la HUS0000573099
-      el CUPS 903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL), entre
-      esos dos deciden el nombre y el valor, y el renglón va a REVISAR;
+      el CUPS 903603 es del CALCIO AUTOMATIZADO y del CALCIO ARTERIAL, el
+      19177G), entre esos dos deciden el nombre y el valor. Va a REVISAR cuando
+      queda el que solo comparte el CUPS, o cuando el cruce dudó; no cuando
+      queda, sin duda, el que POSITIVA escribió. (Cambió el 17-11-2026: antes
+      iban todos, y en esa factura eran 92 renglones para mirar 4.)
+    - (17-11-2026) el código de glosa viejo, de tres cifras, se pasa al de seis
+      del Manual (`app/services/catalogo_glosas.py`). La primera cifra es el
+      grupo (1 FA, 2 TA, 3 SO, 4 AU, 5 CO, 6 CL) y las otras dos son el
+      concepto, con el mismo número de hoy: 208 es TA08. Es la misma cuenta de
+      MUNDIAL (P-124). El final:
+      - si el Manual tiene un solo código para ese concepto, es ése (TA0801,
+        TA0201, TA2901);
+      - si tiene varios (SO0801, SO0802, SO0803), lo dice la observación: «sin
+        interpretación» o «lectura» va con SO0803. Así codifica la propia
+        POSITIVA cuando escribe el de seis (HUS575880, 3 de 3);
+      - si la observación no lo dice, va el 01;
+      - si el número y el nombre del grupo no coinciden, o el Manual no tiene
+        ese concepto, el renglón sale sin código y con su aviso: no se inventa.
+
+      Lo que falta por confirmar está en P-213;
+    - (17-11-2026) cuando el cruce no resuelve y hay que completar (DGH-06), va
+      el servicio de la factura que más palabras del nombre comparte; después,
+      el que vale lo mismo; después, el que trae la cantidad que dice la
+      observación («cantidad 12»). Los números sueltos y la presentación (AMP,
+      ML…) no cuentan como nombre: la VASOPRESINA «20 UI» había quedado en el
+      CATÉTER INTRAVENOSO 20;
     - si la factura no tiene ese código, se busca por el nombre y el valor con
       el motor común, y el aviso del lote dice qué código quedó en lugar de
       cuál; lo que no queda en confianza ALTA va a REVISAR;
@@ -2044,8 +2074,9 @@ fue precisando. Lo propio de cada entidad está en su frente.
     tools\organizar_objeciones_positiva.py --pdf "<PDF de la notificación>"
     --servicios-dgh "<SERVICIOS_FACTURADOS_DGH>" --fecha AAAA-MM-DD`, que deja
     `OBJECIONES_POSITIVA_<ddmmaaaa>.xlsx` y `CRUCE_POSITIVA_<ddmmaaaa>.xlsx` en
-    la carpeta del PDF. Lo que falta por saber está en P-180.
-    *(10-11-2026 · chat de ese día)*
+    la carpeta del PDF. Lo que falta por saber está en P-180 y en P-213.
+    *(10-11-2026 · chat de ese día; 17-11-2026 ·
+    `bitacora/2026-11-17_0947_positiva-la-hus573099-…`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -5459,10 +5490,64 @@ aquí y pasa a su frente.
     | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO | 2, BAJA (en REVISAR) | 1, BAJA (en REVISAR) |
     | 174665 CONSTILAX | 20087761-2 LACTULOSA SOBRE 66.7% X 15ML | — | 8, ALTA |
 
+  - **La tercera, el 17-11-2026: la HUS0000573099** (477 renglones,
+    $66.792.617). Los códigos que POSITIVA nombra y esa factura no tiene:
+
+    | POSITIVA | Quedó con | Renglones | Confianza |
+    |---|---|---|---|
+    | M19275 GLUCOMETRIA | 19992 GLUCOMETRIA | 85 | ALTA |
+    | 903822-02 Creatina en Suero | 903895 CREATININA EN SUERO U OTROS FLUIDOS | 21 | 11 en ALTA (valen lo mismo) y 10 en BAJA (en REVISAR) |
+    | 960201 INSERCION DE VIA AEREA OROFARINGEA | 960200 INSERCION DE VIA AEREA OROFARINGEA SOD | 2 | ALTA |
+    | 871403 TOMOGRAFIA DE MEDIASTINO Y TRAQUEA | 879301 TOMOGRAFIA COMPUTADA DE TORAX | 1 | ALTA (por el valor: $641.242, único en la factura) |
+    | 00000VND-30 VASOPRESINA 20 UI | 20096205-1 VASOPRESINA AMPX20UI/1ML | 1 | BAJA, completado (en REVISAR) |
+    | 20147063 ENSURE CLINICAL LPC | 150116 ENSURE CLINICAL LPC BOTELLA X 500 ML | 1 | BAJA (en REVISAR) |
+    | 20235946 PROWHEY PLUS | 160152 PROWHEY PLUS SOBRE X 32GR | 1 | BAJA (en REVISAR) |
+
+    - La glucometría quedó aquí con el 19992 y en la HUS575460 con el
+      903883H: cada factura la tiene en DGH con un código distinto, y las dos
+      veces los renglones de POSITIVA son tantos como los del DGH (85 y 53).
+    - La VASOPRESINA está dos veces en la factura con el mismo nombre
+      (20096205-1 y 20134604-9). Quedó la que trae la cantidad que dice la
+      observación (12); la otra es la alternativa.
+    - Cuatro glosas que POSITIVA nombra con el CUPS del examen corriente son,
+      por el valor, las del examen arterial, que en DGH tiene código propio:
+      903603 → 19177G CALCIO ARTERIAL ($30.609), 903813 → 19224G CLORO
+      ARTERIAL ($15.949), 903859 → 19792G POTASIO ARTERIAL ($43.639) y 903864
+      → 19891G SODIO ARTERIAL ($36.146). Están en REVISAR.
+    - El export trae el potasio arterial como `19792G ` (con un espacio al
+      final) y el archivo lo lleva sin el espacio, como todos los bots. No
+      está comprobado que DGH lo reciba así: con el 37915AV, que trae un
+      espacio especial, no lo recibió (P-13, DGH-14).
+
   *Mientras tanto:* se suben así. Si DGH devuelve errores, se ajusta el bot con
   el archivo de errores y se entrega otra vez el archivo completo (DGH-01).
-  *(10-11-2026 · `bitacora/2026-11-10_1558_positiva-…` · decide Yesid, y lo
+  *(10-11-2026 · `bitacora/2026-11-10_1558_positiva-…`; 17-11-2026 ·
+  `bitacora/2026-11-17_0947_positiva-la-hus573099-…` · decide Yesid, y lo
   dirá el cargue)*
+
+- **P-213 · POSITIVA: el código viejo de tres cifras, cuando el Manual da a
+  escoger.** En la HUS0000573099 (17-11-2026) POSITIVA mandó 369 glosas con el
+  código viejo, y el bot las pasó al de seis (OT-12): 202 → TA0201 (12), 208 →
+  TA0801 (228), 229 → TA2901 (19), 302 → SO0201 (3), 308 → SO0803 (106) y
+  SO0801 (1). En las tres primeras el Manual tiene un solo código. Falta que
+  Yesid confirme las otras:
+  - **308, «sin interpretación médica en hc»: ¿SO0803?** El Manual tiene
+    SO0801 (no se evidencia la práctica), SO0802 (no es del paciente) y SO0803
+    (falta la lectura o interpretación). Las 106 dicen «sin interpretación»,
+    y por eso van con SO0803. La que quedó con SO0801 es el registro 33: la
+    ecografía como guía, «los procedimientos de inserción de catéteres no
+    están adjuntos».
+  - **302 en un procedimiento: ¿SO0201 o SO0301?** Los registros 18, 19 y 20
+    (catéter arterial y catéter yugular, $154.605 cada uno) dicen «302 -
+    Soportes - 02 Consultas, interconsultas y visitas médicas 03 Honorarios
+    médicos en procedimientos». Se puso el del código, SO0201; lo glosado es
+    un procedimiento, que en el Manual sería SO0301. Están en REVISAR.
+  - **Cuando la observación no dice cuál, va el 01.** ¿Sirve como regla?
+
+  *Mientras tanto:* se sube así, con esos renglones a la vista en el aviso del
+  lote y en REVISAR. *(17-11-2026 ·
+  `bitacora/2026-11-17_0947_positiva-la-hus573099-…` · lo propuso Claude ·
+  decide Yesid)*
 
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)

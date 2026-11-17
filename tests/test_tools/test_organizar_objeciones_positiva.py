@@ -15,7 +15,10 @@ Lo que hay que cuidar:
 - que el código que la factura no tiene (M19275 por la glucometría) se busque
   por el nombre y el valor, y que el lote diga cuál quedó en lugar de cuál;
 - que ninguna celda de SLNSERPRO quede vacía ni con un código inventado
-  (DGH-06).
+  (DGH-06);
+- que el código viejo de tres cifras («208 - Tarifas - 08 Ayudas
+  diagnósticas») salga con el de seis del Manual, y no vacío: así vinieron 369
+  de las 477 glosas de la HUS573099 (11-11-2026).
 
 Los PDF de estas pruebas se arman a propósito, con la forma del real y sin
 datos de pacientes.
@@ -507,6 +510,48 @@ class TestLaLecturaDelPdf:
         pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": [_ANTEPIE]}])
         assert bot.es_notificacion_positiva(pdf.read_bytes())
 
+    def test_la_notificacion_con_el_codigo_viejo_sale_con_el_de_seis(self, tmp_path):
+        """La HUS573099: 369 de 477 glosas con «208 - Tarifas - 08 Ayudas
+        diagnósticas» y sus parientes. El botón las dejaba sin CRNCONOBJ."""
+        tarifa = (["208 - Tarifas - 08 Ayudas diagnósticas"], *_GLUCOMETRIA[1:])
+        lectura = (
+            ["308 - Soportes - 08 Ayudas diagnósticas"],
+            ["911003 - ANTICUERPOS IRREGULARES DETECCION (COOMBS INDIRECTO)"],
+            ["se objeta sin interpretacion medica en hc para toma de conducta"],
+            18343,
+        )
+        honorarios = (
+            [
+                "302 - Soportes - 02 Consultas, interconsultas y visitas médicas 03 Honorarios",
+                "médicos en procedimientos",
+            ],
+            ["873431 - RADIOGRAFIA DE TOBILLO"],
+            ["Sin soporte de procedimiento"],
+            83788,
+        )
+        pdf = _pdf(
+            tmp_path,
+            [{"factura": "HUS500001", "registros": [tarifa, lectura, honorarios, _ENOXAPARINA]}],
+        )
+        notificaciones = bot.leer_notificaciones([pdf])
+        objeciones = bot.objeciones_de(notificaciones)
+        filas, trazas, servicios = _armar(objeciones)
+        assert [f["CRNCONOBJ"] for f in filas] == ["TA0801", "SO0803", "SO0201", "SO4201"]
+        assert filas[0]["CRDOBSERV"].startswith("TA0801 M19275 GLUCOMETRIA: POSITIVA reg. 1:")
+        # El respaldo deja ver lo que POSITIVA escribió.
+        assert trazas[0]["observacion"].startswith("208 - Tarifas - 08 Ayudas diagnósticas")
+        # A REVISAR va solo el que nombra otro concepto.
+        assert [bool(t["aviso"]) for t in trazas] == [False, False, True, False]
+        avisos = bot.avisos_del_lote(notificaciones, objeciones, filas, servicios)
+        assert any(
+            "3 glosa(s) con el código viejo" in a
+            and "208 → TA0801 (1)" in a
+            and "308 → SO0803 (1)" in a
+            for a in avisos
+        )
+        assert any("El código viejo 308 tiene varios en el Manual" in a for a in avisos)
+        assert not any("sin código de glosa" in a for a in avisos)
+
     def test_el_codigo_de_glosa_que_no_viene_no_se_inventa(self, tmp_path):
         sin_codigo = (["Soportes - Existe ausencia total de la lista"], *_ANTEPIE[1:])
         pdf = _pdf(tmp_path, [{"factura": "HUS500001", "registros": [sin_codigo]}])
@@ -548,6 +593,76 @@ class TestLosPedazosDelTexto:
     )
     def test_el_codigo_de_la_glosa_sale_limpio(self, texto, codigo):
         assert bot._separar_glosa(texto)[0] == codigo
+
+    @pytest.mark.parametrize(
+        ("glosa", "observacion", "codigo"),
+        [
+            # El concepto tiene un solo código en el Manual: es ése.
+            ("208 - Tarifas - 08 Ayudas diagnósticas", "Mayor valor cobrado", "TA0801"),
+            ("202 - Tarifas - 02 Consultas, interconsultas y visitas médicas", "", "TA0201"),
+            ("229 - Tarifas - 29 Recargos no pactados", "Tarifa no pactada", "TA2901"),
+            # Tiene varios: lo dice la observación, como lo codifica POSITIVA.
+            ("308 - Soportes - 08 Ayudas diagnósticas", "calcio sin interpretacion medica en hc", "SO0803"),
+            ("308 - Soportes - 08 Ayudas diagnósticas", "sin INTERPRETACIÓN médica", "SO0803"),
+            # «Lectura» es la otra palabra con que el Manual define el SO0803.
+            ("308 - Soportes - 08 Ayudas diagnósticas", "no se evidencia lectura del estudio", "SO0803"),
+            ("308 - Soportes - 08 Ayudas diagnósticas", "los informes no estan adjuntos", "SO0801"),
+            ("308 - Soportes - 08 Ayudas diagnósticas", "", "SO0801"),
+        ],
+    )  # fmt: skip
+    def test_el_codigo_viejo_de_tres_cifras_pasa_al_de_seis(self, glosa, observacion, codigo):
+        viejo = bot.codigo_del_viejo(glosa, observacion)
+        assert viejo["codigo"] == codigo and not viejo["aviso"]
+        assert viejo["viejo"] == glosa[:3]
+        assert codigo in viejo["candidatos"]
+
+    def test_el_codigo_viejo_que_nombra_otro_concepto_va_a_revisar(self):
+        """«302» es consultas, pero el texto nombra también «03 Honorarios
+        médicos en procedimientos» y la glosa es de un procedimiento. Va el
+        del código, y el auditor confirma."""
+        viejo = bot.codigo_del_viejo(
+            "302 - Soportes - 02 Consultas, interconsultas y visitas médicas 03 Honorarios "
+            "médicos en procedimientos",
+            "Sin soporte de procedimiento",
+        )
+        assert viejo["codigo"] == "SO0201"
+        assert "nombra también el concepto 03" in viejo["aviso"]
+        assert "confirmar si era SO0301" in viejo["aviso"]
+
+    @pytest.mark.parametrize(
+        ("glosa", "por_que"),
+        [
+            ("208 - Soportes - 08 Ayudas diagnósticas", "no es el mismo grupo"),
+            ("299 - Tarifas - 99 Algo que no existe", "el Manual no tiene ningún código TA99"),
+            ("808 - Devoluciones - 08 Algo", "no tiene el grupo 8"),
+        ],
+    )
+    def test_el_codigo_viejo_que_no_se_puede_pasar_no_se_inventa(self, glosa, por_que):
+        viejo = bot.codigo_del_viejo(glosa, "")
+        assert viejo["codigo"] == ""
+        assert por_que in viejo["aviso"]
+
+    def test_sin_el_manual_no_se_pone_ningun_codigo(self, monkeypatch):
+        """Si el Manual no carga, no se pone el 01 a ciegas: sale sin código y
+        el aviso dice por qué."""
+        monkeypatch.setattr(bot, "MANUAL", {})
+        viejo = bot.codigo_del_viejo("208 - Tarifas - 08 Ayudas diagnósticas", "")
+        assert viejo["codigo"] == "" and viejo["candidatos"] == []
+        assert "no se encontró el Manual" in viejo["aviso"]
+
+    @pytest.mark.parametrize(
+        "glosa", ["Soportes - Existe ausencia total", "SO4201 - Soportes - Existe", "", "20 - algo"]
+    )
+    def test_lo_que_no_es_un_codigo_viejo(self, glosa):
+        assert bot.codigo_del_viejo(glosa, "") is None
+
+    def test_cada_codigo_que_sale_del_viejo_esta_en_el_manual(self):
+        """El final nunca se inventa: sale del Manual Único del repositorio."""
+        from app.services.catalogo_glosas import CATALOGO_COMPLETO
+
+        assert bot.MANUAL is CATALOGO_COMPLETO
+        for codigo, _ in (p for pistas in bot.PISTAS_DEL_FINAL.values() for p in pistas):
+            assert codigo in CATALOGO_COMPLETO
 
     def test_el_cum_con_ceros_de_mas(self):
         assert bot.codigo_positiva("00029523-05") == "29523-05"
@@ -653,21 +768,30 @@ class TestElServicio:
         (F, "FMO01699", "SET DE ARTROSCOPIA DE CADERA", 1, 8312800),
     ]
 
-    @pytest.mark.parametrize(
-        ("nombre", "valor", "dgh"),
-        [
-            ("CALCIO AUTOMATIZADO", 26136, "903603"),
-            ("CALCIO ARTERIAL", 30609, "19177G"),
-        ],
-    )
-    def test_el_codigo_que_tienen_dos_servicios_lo_decide_el_nombre_y_va_a_revisar(
-        self, nombre, valor, dgh
-    ):
+    def test_el_codigo_que_tienen_dos_servicios_y_queda_el_que_positiva_escribio(self):
         """En la HUS0000573099 el CALCIO ARTERIAL (19177G) tiene el mismo CUPS,
-        903603, que el CALCIO AUTOMATIZADO. El código solo no dice cuál es."""
-        filas, trazas, _ = _armar([_objecion("903603", nombre, valor)], self._CALCIOS)
-        assert filas[0]["SLNSERPRO"] == dgh
-        assert "lo tienen varios servicios de esta factura (19177G y 903603)" in trazas[0]["aviso"]
+        903603, que el CALCIO AUTOMATIZADO. Cuando queda, sin duda, el código
+        que POSITIVA escribió, no hay nada que revisar: eran 88 de 92, y los
+        92 iban a REVISAR."""
+        for valor in (26136, 3834):  # la glosa completa y la diferencia de tarifa
+            filas, trazas, _ = _armar(
+                [_objecion("903603", "CALCIO AUTOMATIZADO", valor)], self._CALCIOS
+            )
+            assert filas[0]["SLNSERPRO"] == "903603"
+            assert trazas[0]["confianza"] == "ALTA" and not trazas[0]["aviso"]
+
+    def test_el_codigo_que_tienen_dos_servicios_y_el_valor_senala_al_otro(self):
+        """POSITIVA nombra los dos «903603 - CALCIO AUTOMATIZADO». La glosa de
+        $30.609 es la del arterial, el único que vale eso: va con el 19177G y
+        a REVISAR, porque no es el código que POSITIVA escribió."""
+        filas, trazas, _ = _armar(
+            [_objecion("903603", "CALCIO AUTOMATIZADO", 30609)], self._CALCIOS
+        )
+        assert filas[0]["SLNSERPRO"] == "19177G"
+        assert (
+            "el código 903603 lo tienen varios servicios de esta factura (19177G y 903603): "
+            "quedó el 19177G" in trazas[0]["aviso"]
+        )
 
     def test_el_codigo_de_dos_servicios_sin_mas_pistas_no_sale_de_esos_dos(self):
         """Ni el nombre ni el valor dicen cuál: es uno de los dos que tienen ese
@@ -678,6 +802,54 @@ class TestElServicio:
         assert filas[0]["SLNSERPRO"] in {"19177G", "903603"}
         assert "19177G y 903603" in trazas[0]["aviso"]
         assert trazas[0]["confianza"] != "ALTA"
+
+    def test_al_completar_un_numero_suelto_no_es_el_nombre(self):
+        """En la HUS0000573099 la «VASOPRESINA 20 UI» no cruzó, porque la
+        factura tiene dos VASOPRESINA con códigos distintos, y quedó completada
+        con el CATÉTER INTRAVENOSO 20: la única palabra en común era «20».
+        Ahora cuentan las palabras del nombre, y entre las dos VASOPRESINA
+        decide la cantidad que dice la observación."""
+        lineas = [
+            (F, "FMQ0113", "CATETER INTRAVENOSO 20", 1, 5800),
+            (F, "20134604-9", "VASOPRESINA AMPX20UI/1ML", 10, 263000),
+            (F, "20096205-1", "VASOPRESINA AMPX20UI/1ML", 12, 315600),
+        ]
+        vasopresina = _objecion(
+            "00000VND-30",
+            "VASOPRESINA 20 UI SOLUCION INYECTABLE NO PBS- VITAL NO DISPONIBLE",
+            3600,
+            "TA0701",
+            observacion="Mayor valor cobrado, diferencia por unidad 300. cantidad 12.",
+        )
+        filas, trazas, _ = _armar([vasopresina], lineas)
+        assert filas[0]["SLNSERPRO"] == "20096205-1", "la de 12 unidades, no el catéter"
+        assert trazas[0]["confianza"] == "BAJA"
+        assert "lo completó el bot" in trazas[0]["aviso"]
+        assert "trae la cantidad que dice la observación, 12" in trazas[0]["aviso"]
+        # Sin la cantidad en la observación, sigue siendo una VASOPRESINA.
+        filas, _, _ = _armar([vasopresina | {"observacion": "Mayor valor cobrado."}], lineas)
+        assert filas[0]["SLNSERPRO"].startswith("20")
+
+    def test_al_completar_va_primero_el_nombre_y_despues_el_valor(self):
+        """El número suelto no nombra nada: la «VASOPRESINA 20 UI» y el
+        «CATETER INTRAVENOSO 20» no comparten nombre. Sin nombre en común va
+        el que vale lo mismo, aunque ya se haya usado y haya otro sin usar que
+        también alcance."""
+        lineas = _dgh(
+            [
+                (F, "FMQ0113", "CATETER INTRAVENOSO 20", 1, 5800),
+                (F, "FMQ0200", "GASA ESTERIL", 1, 9000),
+                (F, "FMQ0300", "APOSITO TRANSPARENTE", 1, 20000),
+            ]
+        )[F]
+        lineas[1].usos = 1
+        elegido, por_que = bot._completar(_objecion("ZZ1", "VASOPRESINA 20 UI", 9000), lineas)
+        assert elegido.codigo == "FMQ0200", "ni el catéter (por el «20») ni el que solo alcanza"
+        assert por_que == "vale lo mismo"
+        # Con nombre en común, el nombre va primero que el valor.
+        elegido, por_que = bot._completar(_objecion("ZZ1", "CATETER 20", 9000), lineas)
+        assert elegido.codigo == "FMQ0113"
+        assert por_que.startswith("lo nombra; OJO: vale $5.800, menos de lo objetado")
 
     def test_lo_que_no_cruza_se_completa_con_un_servicio_de_la_factura(self):
         """DGH-06: ninguna celda vacía, y nunca un código que la factura no
