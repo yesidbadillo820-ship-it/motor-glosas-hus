@@ -43,7 +43,7 @@ pantalla; aquí va el resumen.
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
 | **Analizar glosa** | Textos más claros y qué botones ve cada rol. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
-| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. | 3.7 |
+| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. | 3.7 |
 | **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. | 3.8 |
 | **Pre-auditoría** | Los arreglos de la prueba en vivo, y las reglas para volver a cargar un envío (el del ADRES no tiene tope). | 3.9 |
 | **Importar recepción** | Casilla «No enviar correos de esta importación». | 3.10 |
@@ -53,7 +53,7 @@ pantalla; aquí va el resumen.
 | **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
 | **Configuración** | Ahora tiene dos pestañas: «Usuarios» y «Mi cuenta». | 4.5 |
 | **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
-| **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. | 4.13 |
+| **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. Desde el 17-11-2026, el canal sale de la ficha del NIT del pagador, y dice «Por confirmar» cuando no la distingue. | 4.13 |
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
 | **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
 | **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
@@ -416,7 +416,7 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 | **Factura, radicado o paciente** | Busca en la lista. Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
 | **Calificar sin IA** (en la pestaña «Sin calificar») | Califica en lote las glosas que ya tienen escrito: el motor revisa sus marcas y sus citas de normas. Los folios contra los PDF solo se revisan al analizar. |
 
-**Lo que llega ya calificado** (desde el 17-11-2026). La glosa que el motor contesta sola al importar el libro o la recepción llega con su veredicto: LISTO o NO LISTO, con el motivo. Antes llegaba «Sin calificar» y había que oprimir **Calificar sin IA**. Si la respuesta salió de un texto fijo (una extemporánea, por ejemplo), la ficha dice que se calificó sin IA. El veredicto dice que el motor no le encontró defectos al escrito: **revisarlo antes de radicar sigue siendo de una persona.**
+**Lo que llega ya calificado** (desde el 17-11-2026). La glosa que el motor contesta sola al importar el libro o la recepción llega con su veredicto: LISTO o NO LISTO, con el motivo. Antes llegaba «Sin calificar» y había que oprimir **Calificar sin IA**. Si la respuesta salió de un texto fijo (una extemporánea o una que llegó ratificada), la ficha dice que se calificó sin IA. El veredicto dice que el motor no le encontró defectos al escrito: **revisarlo antes de radicar sigue siendo de una persona.**
 
 **Si «Abiertas» sale vacía y hay glosas ratificadas,** la pantalla lo dice y manda a la pestaña «Ratificadas»: ya no dice «¡Todo al día!».
 
@@ -857,6 +857,17 @@ ve:** todos los roles.
 En una mesa cerrada, **Ratificado** dice lo mismo que el acta: incluye lo que quedó
 sin decidir, que el acta firma como ratificado.
 
+Desde el 17-11-2026:
+- El filtro de **Entidad** del calendario encuentra la mesa aunque se haya agendado
+  con el nombre corto («MUTUAL SER») y se busque con el largo («MUTUAL SER EPS»).
+- En **Gestionar**, el panel del renglón trae **«La respuesta que se dio a la glosa
+  inicial»** cuando la glosa llegó ratificada: el escrito de esa primera respuesta,
+  con su número de radicado y sus fechas.
+- La mesa encuentra la glosa del motor aunque el código de la glosa esté solo en sus
+  conceptos de DGH.
+- Al **cerrar la mesa**, el aviso dice cuántos renglones quedan sin decidir y cuántos
+  reparten más de lo que entró a la mesa. Con uno de esos, el acta no cuadra.
+
 **El acta de la mesa (Excel):**
 
 | Botón | Qué hace |
@@ -1095,7 +1106,7 @@ administración ven los de todos.
 | **Vencimientos** (en esas tres tarjetas) | Lleva a Vencimientos, donde se trabajan. Los plazos se cuentan con 15 días hábiles desde la recepción, y no van al buzón (10-11-2026). |
 | **Incidencias** | Cuántos problemas encontró, agrupados por causa. |
 | **Lo que encontró** | Una fila por cada causa: la gravedad, la incidencia y quién la arregla (el archivo, una persona o el motor). Además, los casos, qué hacer y su estado en el buzón. |
-| **Por entidad: qué hay y qué sigue** | Cada entidad con sus facturas, su valor, sus plazos, su canal y cómo se le responde. |
+| **Por entidad: qué hay y qué sigue** | Cada entidad con sus facturas, su valor, sus plazos, su canal y cómo se le responde. El canal sale de la ficha de entidades, buscada por el NIT del pagador que trae el libro. Si dice «Por confirmar», el motor no pudo distinguir la ficha: el motivo está en «Responder a la entidad» y queda en el buzón para que una persona corrija la ficha. |
 
 | Botón | Qué hace |
 |---|---|
@@ -1484,7 +1495,15 @@ el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
 | **Mandar las calificadas LISTO al libro** | Solo coordinación, y solo si la entidad tiene robot o portal con persona. |
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
-del libro. **«Calificadas LISTO»** es el veredicto guardado en la bandeja. No es lo mismo
+del libro. Desde el 17-11-2026 la ficha se busca por el **NIT del pagador** que trae
+DGH, y debajo del canal sale de qué ficha se tomó.
+
+**«Por confirmar»** quiere decir que el motor no pudo distinguir la ficha. Pase el
+cursor por la etiqueta, o abra la entidad, para leer el motivo: por ejemplo, que la
+ficha de ese NIT tiene otro nombre. **Mientras diga «Por confirmar», revise el canal
+antes de enviar,** y pídale a Cartera que corrija la ficha.
+
+**«Calificadas LISTO»** es el veredicto guardado en la bandeja. No es lo mismo
 que **«Respondidas sin radicar»** de «Robots en portales»: el libro de radicación solo
 recibe las que ya están RESPONDIDAS.
 

@@ -106,6 +106,8 @@ class TestElAvisoDeLoQueSigueSinDecidir:
             _FMT
             + _ESC
             + _funcion("actaxAvisoSinDecidir")
+            # 17-11-2026: «1 línea de glosa» y no «1 líneas de glosa», aquí y en «Armar el acta».
+            + _funcion("armarCuantasLineas")
             + _funcion("actaxRevisar")
             + "var cajas = {};"
             + "var document = {getElementById: function(id){"

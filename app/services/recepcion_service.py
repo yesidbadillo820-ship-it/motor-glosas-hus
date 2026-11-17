@@ -530,6 +530,15 @@ _TOKENS_EPS_CANONICA: tuple[tuple[str, str], ...] = (
 )
 
 
+# 17-11-2026, con las 15 facturas reales de Yesid: «U220371 - SEGUROS DE VIDA
+# SURAMERICANA S.A. ARL» quedó guardada como «SURA EPS», porque «SURA» está
+# dentro de «SURAMERICANA». La ARL y el SOAT del mismo grupo («SEGUROS GENERALES
+# SURAMERICANA S. A. SOAT UVB», libro del 26-10) no son la EPS: con ese nombre el
+# motor no las trata como aseguradoras (`_ratificada_va_al_analisis`, la tarifa
+# SOAT) y la ficha de entidades sale la de otra compañía.
+_ASEGURADORA_Y_NO_LA_EPS = re.compile(r"\b(?:SEGUROS|ARL|SOAT|RIESGOS)\b")
+
+
 def _normalizar_eps_canonica(entidad_raw: str) -> str:
     """Devuelve el nombre canónico corto si reconoce la entidad, o el
     nombre limpio (sin código Syscafe) en otro caso.
@@ -539,6 +548,8 @@ def _normalizar_eps_canonica(entidad_raw: str) -> str:
     "U240061 - FIDEICOMISOS PATRIMONIOS AUTONOMOS FIDUCIARIA LA PREVISORA
     S.A.  FOMAG" → "FOMAG".
     "U220251 - MUTUAL SER EPS" → "MUTUAL SER EPS".
+    "U220371 - SEGUROS DE VIDA SURAMERICANA S.A.   ARL" se queda con su nombre:
+    es la ARL, no «SURA EPS».
     """
     if not entidad_raw:
         return ""
@@ -547,6 +558,8 @@ def _normalizar_eps_canonica(entidad_raw: str) -> str:
     nombre_norm = re.sub(r"\s+", " ", nombre_up).strip()
     for token, canonico in _TOKENS_EPS_CANONICA:
         if token in nombre_norm:
+            if canonico == "SURA EPS" and _ASEGURADORA_Y_NO_LA_EPS.search(nombre_norm):
+                continue
             return canonico
     return nombre_norm or entidad_raw.strip()
 
@@ -998,6 +1011,104 @@ def glosa_ya_trabajada(glosa) -> bool:
         )
         return not sin_tocar
     return True
+
+
+# ── Lo que la importación guarda en el historial de versiones ────────────────
+#
+# 17-11-2026 (recorrido paso a paso, del paso 8 al 11). Cuando una glosa ya
+# contestada llega en la hoja de ratificadas, la fila le pone el texto fijo de
+# la ratificada ENCIMA del escrito de la primera respuesta (P-93: se hace así
+# mientras Yesid decide). Ese escrito no quedaba en ninguna parte: en la mesa
+# de conciliación, «Nuestro dictamen» mostraba «se mantiene la respuesta dada…»
+# y los argumentos de esa respuesta ya no estaban. Ahora, antes de pisarlo, se
+# guarda en el historial de versiones, con el radicado y la fecha que la fila
+# también borra. No cambia lo que queda en la glosa ni decide P-93: solo deja
+# de perderse lo ya hecho. Lo propuso Claude.
+
+#: El escrito que tenía la glosa antes de pasar a RATIFICADA.
+ACCION_ANTES_DE_RATIFICAR = "ANTES_DE_RATIFICAR"
+#: El texto fijo de ratificada que quedó después. Se guarda para que la última
+#: versión del historial siga siendo el escrito de hoy.
+ACCION_RATIFICADA_EN_RECEPCION = "RATIFICADA_EN_RECEPCION"
+AUTOR_DE_LA_IMPORTACION = "importación de recepción"
+
+
+def _nota_de_la_respuesta_inicial(glosa) -> str:
+    """Lo que la fila de la ratificación borra de la glosa, dicho en claro."""
+    partes = ["Respuesta a la glosa inicial, guardada al llegar la ratificación."]
+    radicado = (getattr(glosa, "numero_radicado", None) or "").strip()
+    if radicado:
+        cuando = getattr(glosa, "radicado_en", None)
+        partes.append(
+            f"Número de radicado que tenía: {radicado}"
+            + (f" (radicada el {cuando:%d/%m/%Y})." if cuando else ".")
+        )
+    fecha_factura = getattr(glosa, "fecha_radicacion_factura", None)
+    if fecha_factura:
+        partes.append(f"La factura se radicó el {fecha_factura:%d/%m/%Y}.")
+    codigo = (getattr(glosa, "codigo_respuesta", None) or "").strip()
+    if codigo:
+        partes.append(f"Código de respuesta: {codigo}.")
+    return " ".join(partes)
+
+
+def _guardar_la_respuesta_inicial(db, glosa) -> bool:
+    """Guarda en el historial el escrito que la ratificación va a pisar.
+
+    Solo si es una respuesta de verdad (no el letrero de «pendiente» ni un
+    texto vacío). Devuelve si guardó algo."""
+    from app.models.db import DictamenVersionRecord
+    from app.services.auto_responder_service import dictamen_ya_es_respuesta
+
+    if getattr(glosa, "id", None) is None or not dictamen_ya_es_respuesta(glosa.dictamen):
+        return False
+    db.add(
+        DictamenVersionRecord(
+            glosa_id=glosa.id,
+            dictamen_html=glosa.dictamen,
+            accion=ACCION_ANTES_DE_RATIFICAR,
+            mensaje_refinar=_nota_de_la_respuesta_inicial(glosa),
+            autor_email=AUTOR_DE_LA_IMPORTACION,
+        )
+    )
+    return True
+
+
+def _guardar_el_texto_de_ratificada(db, glosa) -> None:
+    """La versión del texto fijo que quedó, para que el historial termine en
+    el escrito de hoy (la ventana del historial marca la última como actual)."""
+    from app.models.db import DictamenVersionRecord
+
+    db.add(
+        DictamenVersionRecord(
+            glosa_id=glosa.id,
+            dictamen_html=glosa.dictamen or "",
+            accion=ACCION_RATIFICADA_EN_RECEPCION,
+            mensaje_refinar="La entidad ratificó la glosa: texto fijo de ratificada.",
+            autor_email=AUTOR_DE_LA_IMPORTACION,
+        )
+    )
+
+
+def _calificar_el_texto_fijo(glosa) -> None:
+    """Deja calificado el texto fijo que la importación acaba de escribir.
+
+    17-11-2026 (recorrido paso a paso, paso 8). La glosa que llega ratificada o
+    extemporánea trae su texto fijo y entraba «sin calificar». Y la que ya
+    estaba contestada salía con «El escrito cambió: se editó después de que el
+    motor lo calificó», cuando nadie lo editó: fue la entidad la que ratificó.
+    Se califica sin IA, como el botón «Calificar» de la bandeja, igual que las
+    demás respuestas que el motor escribe solo al importar (PN-41, P-219).
+
+    Nunca tumba la importación: si no se puede calificar, queda como antes."""
+    try:
+        from app.services import veredicto_guardado
+
+        veredicto_guardado.calificar_sin_ia(glosa)
+    except Exception as e:  # noqa: BLE001 — calificar es un extra del cargue
+        logger.warning(
+            f"[RECEPCION] glosa de la factura {getattr(glosa, 'factura', '?')} sin calificar: {e}"
+        )
 
 
 class ResumenImportacion:
@@ -1703,6 +1814,7 @@ class RecepcionService:
                     # Distinto en algún campo → actualizar (posible reimportación con correcciones)
                     respetar = glosa_ya_trabajada(existente)
                     sin_etapa = False
+                    pasa_a_ratificada = False
                     if respetar and ratificada:
                         # Una glosa ya contestada que llega en la hoja R. «Es la
                         # misma etapa» se decide con la hoja por la que entró, no
@@ -1719,6 +1831,7 @@ class RecepcionService:
                                 existente, "ratificada", valor
                             )
                             respetar = False
+                            pasa_a_ratificada = True
                         elif etapa_guardada != "RATIFICADA":
                             # Sin la hoja anotada (cargada antes de este cambio o
                             # hecha en /analizar): no se sabe si es la misma
@@ -1751,6 +1864,10 @@ class RecepcionService:
                         estado = existente.estado or estado
                         valor = float(existente.valor_objetado or 0)
                     else:
+                        # La primera respuesta, al historial, antes de pisarla.
+                        respuesta_guardada = pasa_a_ratificada and _guardar_la_respuesta_inicial(
+                            self.db, existente
+                        )
                         for k, v in campos.items():
                             # 24-10-2026: si la hoja no trae la columna del
                             # valor, el $0 no es un dato de la entidad: no pisa
@@ -1769,6 +1886,10 @@ class RecepcionService:
                             setattr(existente, k, v)
                         if sin_valor:
                             valor = float(existente.valor_objetado or 0)
+                        if respuesta_guardada:
+                            _guardar_el_texto_de_ratificada(self.db, existente)
+                        if ratificada or es_extemporanea:
+                            _calificar_el_texto_fijo(existente)
                     resumen.actualizadas += 1
                     if existente.id is not None:
                         if requiere_ia:
@@ -1776,6 +1897,8 @@ class RecepcionService:
                         resumen.glosas_ids_todas.append(existente.id)
                 else:
                     nueva = GlosaRecord(**campos)
+                    if ratificada or es_extemporanea:
+                        _calificar_el_texto_fijo(nueva)
                     self.db.add(nueva)
                     self.db.flush()  # asignar nueva.id antes del commit final
                     resumen.creadas += 1

@@ -482,26 +482,46 @@ def test_mutual_sale_con_su_robot_y_los_pasos_piden_autorizacion():
     assert niveles["Oficio GI"] == "AUTORIZACION"
 
 
-def test_cuando_la_ficha_empata_no_adivina_el_canal():
-    """MUNDIAL SOAT empata en la ficha con AXA COLPATRIA SOAT (06-11-2026): el canal
-    queda por confirmar y va al buzón como corrección de código."""
-    mundial = "R230251 - COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT"
+def _canal_de_una(entidad):
     a = analizar_libro(
         _libro(
             inicial=[
-                _fila_inicial("HUS0000000001", 101, 1000, datetime(2026, 11, 30), entidad=mundial)
+                _fila_inicial("HUS0000000001", 101, 1000, datetime(2026, 11, 30), entidad=entidad)
             ]
         ),
         hoy=HOY,
     )
-    e = a.entidades[0]
+    return a, a.entidades[0]
+
+
+def test_mundial_soat_ya_no_cae_en_la_ficha_de_axa():
+    """06-11-2026: «MUNDIAL SOAT empata en la ficha con AXA COLPATRIA SOAT», y
+    quedaba por confirmar con la ficha de AXA. 17-11-2026, con las 15 facturas
+    reales: «SOAT» es del plan, no de la entidad. Sale la ficha de MUNDIAL."""
+    a, e = _canal_de_una("R230251 - COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT")
+    assert e["canal"]["ficha"] == "COMPAÑIA MUNDIAL DE SEGUROS S.A."
+    assert e["canal"]["por_confirmar"] is False
+    assert not [h for h in a.hallazgos if h.regla == "FICHA_AMBIGUA"]
+
+
+def test_cuando_la_ficha_empata_no_adivina_el_canal():
+    """Hay dos fichas que se llaman CAJACOPI, con NIT distinto (la caja y la
+    EPS). Sin el NIT del pagador no se sabe cuál es: el canal queda por
+    confirmar y va al buzón, para que una persona lo aclare en la ficha."""
+    a, e = _canal_de_una("R230251 - CAJA DE COMPENSACION FAMILIAR CAJACOPI ATLANTICO")
     assert e["canal"]["por_confirmar"] is True
-    assert len(e["canal"]["candidatas"]) > 1
+    assert sorted(e["canal"]["candidatas"]) == [
+        "CAJA DE COMPENSACION FAMILIAR CAJACOPI",
+        "CAJACOPI EPS S.A.S.",
+    ]
     ambigua = [h for h in a.hallazgos if h.regla == "FICHA_AMBIGUA"]
-    assert len(ambigua) == 1 and "Empata entre" in ambigua[0].detalle
-    assert REGLAS["FICHA_AMBIGUA"].categoria == "CODIGO"
+    assert len(ambigua) == 1 and "no se distingue entre" in ambigua[0].detalle
+    assert "no trae el NIT" in ambigua[0].evidencia
+    # 17-11-2026: ya no es «El motor (código)». La búsqueda va por el NIT; lo que
+    # queda lo arregla Cartera en la ficha.
+    assert REGLAS["FICHA_AMBIGUA"].categoria == "HUMANA"
     paso = next(p for p in e["pasos"] if p["paso"] == "Responder a la entidad")
-    assert "confirme" in paso["como"]
+    assert "Confirme" in paso["como"] and "CAJACOPI" in paso["como"]
 
 
 @pytest.mark.parametrize("regla", sorted(REGLAS))

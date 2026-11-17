@@ -34900,11 +34900,17 @@ function armarOrigen(d){
   if(d.forma === 'ACTA') return 'Se leyó un acta ya empezada: se conserva lo que ya traía';
   return 'Se cruzó la lista de facturas con el archivo de la EPS';
 }
+// Puro, para poderlo probar sin navegador: «1 línea de glosa», «3 líneas de
+// glosa» (17-11-2026: con una sola decía «1 líneas»).
+function armarCuantasLineas(n){
+  n = Number(n) || 0;
+  return n + (n === 1 ? ' línea de glosa' : ' líneas de glosa');
+}
 function armarPintarParte(d){
   var deLaLista = d.forma === 'LISTA_Y_EPS'
     ? d.facturas_con_glosa + ' de ' + d.facturas_en_lista + ' facturas de la lista'
     : d.facturas_con_glosa + ' factura(s)';
-  var html = '<div class="auto-resumen">' + armarOrigen(d) + '.<br><b>' + d.lineas + ' líneas de glosa</b> · '
+  var html = '<div class="auto-resumen">' + armarOrigen(d) + '.<br><b>' + armarCuantasLineas(d.lineas) + '</b> · '
     + deLaLista + ' · a conciliar ' + fmtCOP(d.valor_a_conciliar||0);
   if(d.total_avisos){
     html += '<br><b style="color:var(--c-amber,#d97706)">' + d.total_avisos
@@ -35725,6 +35731,20 @@ async function mesaGestionar(lineaId){
   }catch(e){ cuerpo.innerHTML = '<p class="auto-error">Error de conexión: ' + escHtml(e.message) + '</p>'; }
 }
 
+// Puro, para poderlo probar sin navegador: la respuesta que se dio a la glosa
+// inicial, cuando la glosa llegó después ratificada (17-11-2026, recorrido,
+// paso 11). «Nuestro dictamen» queda con el texto de ratificada («se mantiene
+// la respuesta dada…») y los argumentos están en esa primera respuesta, que la
+// importación guarda en el historial. El escrito va como lo guardó el motor,
+// igual que «Nuestro dictamen»; la nota, como texto.
+function mesaHtmlRespuestaInicial(glosa){
+  var r = glosa && glosa.respuesta_inicial;
+  if(!r || !r.dictamen) return '';
+  return '<div class="mesa-dr-seccion"><h4>La respuesta que se dio a la glosa inicial</h4>'
+    + '<div class="mesa-dr-caja mesa-dr-dictamen">' + r.dictamen + '</div>'
+    + '<small style="color:var(--text3)">' + escHtml(r.nota || 'Guardada al llegar la ratificación.') + '</small></div>';
+}
+
 function mesaPintarPanel(d){
   document.getElementById('mesa-dr-factura').textContent = d.factura || '—';
   document.getElementById('mesa-dr-cod').textContent = d.cod_glosa || '';
@@ -35739,6 +35759,7 @@ function mesaPintarPanel(d){
        + '</div><small style="color:var(--text3)">Estado: ' + escHtml(d.glosa.workflow_state || '—')
        + ' · objetado ' + fmtCOP(d.glosa.valor_objetado)
        + (d.glosa.valor_aceptado ? ' · aceptado ' + fmtCOP(d.glosa.valor_aceptado) : '') + '</small></div>';
+    h += mesaHtmlRespuestaInicial(d.glosa);
   } else if(d.nota){
     h += '<div class="mesa-dr-seccion"><h4>Historial</h4><div class="mesa-dr-caja" style="color:var(--text3)">'
        + escHtml(d.nota) + '</div></div>';
@@ -36665,6 +36686,24 @@ async function mesaDescargarOptimizada(){
   }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
+// Puro, para poderlo probar sin navegador: lo que hay que saber antes de
+// cerrar la mesa. 17-11-2026 (recorrido, paso 11): se avisaba lo que quedaba
+// sin decidir, pero no el renglón que reparte más de lo que entró a la mesa
+// (lo aceptado y lo levantado suman más que lo por conciliar): con uno así el
+// acta no cuadra, y la mesa se cerraba sin decirlo.
+function mesaAvisoAlCerrar(r0){
+  r0 = r0 || {};
+  var aviso = r0.sin_repartir
+    ? 'Quedan ' + r0.sin_repartir + ' renglón(es) sin decidir: en el acta salen como ratificados '
+      + '(lo que no se acepta ni se levanta queda ratificado). '
+    : '';
+  if(r0.de_mas){
+    aviso += (r0.de_mas === 1 ? 'Hay 1 renglón que reparte' : 'Hay ' + r0.de_mas + ' renglones que reparten')
+      + ' más de lo que entró a la mesa: con eso el acta no cuadra. ';
+  }
+  return aviso;
+}
+
 async function mesaCerrar(){
   if(!MESA || !(await mesaEsperarGuardados())) return;
   // Revisión en contra del 24-10-2026: el botón sigue a la vista con la mesa
@@ -36674,12 +36713,7 @@ async function mesaCerrar(){
     mesaEstado('Esta mesa ya está cerrada. No se cambió nada.','auto-ok');
     return;
   }
-  var r0 = MESA.resumen;
-  var aviso = r0.sin_repartir
-    ? 'Quedan ' + r0.sin_repartir + ' renglón(es) sin decidir: en el acta salen como ratificados '
-      + '(lo que no se acepta ni se levanta queda ratificado). '
-    : '';
-  if(!confirm(aviso + '¿Cerrar la mesa? Después no se pueden cambiar los renglones.')) return;
+  if(!confirm(mesaAvisoAlCerrar(MESA.resumen) + '¿Cerrar la mesa? Después no se pueden cambiar los renglones.')) return;
   mesaEstado('Cerrando…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/cerrar', {method:'POST', headers: authH()});
@@ -36758,7 +36792,7 @@ async function actaxRevisar(){
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var d = await r.json();
     var cop = function(v){ return fmtCOP(v||0); };
-    var html = '<div class="auto-resumen"><b>' + escHtml(d.entidad||'Acta') + '</b> · ' + d.facturas + ' facturas · ' + d.lineas + ' líneas de glosa'
+    var html = '<div class="auto-resumen"><b>' + escHtml(d.entidad||'Acta') + '</b> · ' + d.facturas + ' facturas · ' + armarCuantasLineas(d.lineas)
       + '<br>Glosado ' + cop(d.glosado) + ' · Levanta entidad ' + cop(d.levanta_entidad) + ' · Acepta IPS ' + cop(d.acepta_ips)
       + ' · Ratificado ' + cop(d.ratificado) + ' · Pendiente ' + cop(d.pendiente_calculado);
     if(d.hallazgos && d.hallazgos.length){
