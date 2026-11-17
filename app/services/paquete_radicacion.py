@@ -604,6 +604,23 @@ def _del_informe(informe: dict, hoy: date) -> tuple[list[str], list[str]]:
     return decisiones, avisos
 
 
+def _ruta_igual(ruta: object) -> str:
+    """La ruta, para compararla con otra: sin depender de si trae barras de un
+    lado o del otro, ni (en Windows) de las mayúsculas."""
+    return os.path.normcase(os.path.normpath(str(ruta)))
+
+
+def _quitar(ruta: Path) -> bool:
+    """Quita un archivo que el motor mismo dejó. False si no se pudo (lo más
+    común: alguien lo tiene abierto): eso no detiene la preparación."""
+    try:
+        ruta.unlink(missing_ok=True)
+        return True
+    except OSError as e:
+        logger.warning("[PAQUETE] no se pudo quitar %s: %s", ruta, e)
+        return False
+
+
 def _frase(texto: str) -> str:
     texto = str(texto).removeprefix(f"{ap.REVISAR}:").strip()
     texto = texto[:1].upper() + texto[1:]
@@ -661,8 +678,13 @@ def preparar_factura(
     paquetes = paquetes or ap.Paquetes(base_destino)
     previo = None if de_nuevo else paquete_de(clave, entidad, paquetes)
     anotado = ap.leer_manifiesto(*previo) if previo else None
+    # Si lo anotado no se puede leer, no se sabe qué había: ante la duda, el
+    # paquete se revisa como está y no se arma encima.
     a_mano = bool(
-        previo and anotado and _tocado_a_mano(previo[0] / previo[1], anotado, _anotado_en(*previo))
+        previo
+        and (
+            anotado is None or _tocado_a_mano(previo[0] / previo[1], anotado, _anotado_en(*previo))
+        )
     )
     if not a_mano and not en_y["documentos"]:
         return _no_se_preparo(
@@ -752,12 +774,12 @@ def preparar_factura(
     de_esta_vez = {c["despues"]: c for c in corregidos["cambios"] + hecho["cambios"]}
     # Lo que en Y: está en la carpeta de otra factura se copió, pero alguien
     # tiene que confirmar que es de esta: en la copia ya no se nota.
-    de_los_copiados = {a.get("de") for a in anotados.values()}
+    de_los_copiados = {_ruta_igual(a["de"]) for a in anotados.values() if a.get("de")}
     en_otra_carpeta = [
         f"{d['nombre']}: en Y: está guardado en la carpeta de la {d['en_carpeta_de']}. "
         "Confirme que es de esta factura."
         for d in en_y["documentos"]
-        if d.get("en_carpeta_de") and d["ruta"] in de_los_copiados
+        if d.get("en_carpeta_de") and _ruta_igual(d["ruta"]) in de_los_copiados
     ]
     propios = (
         list(final["paquete"]["pendiente"])
@@ -777,9 +799,9 @@ def preparar_factura(
     regla_zip = (regla or {}).get("zip")
     nombre_zip = _con_numero(regla_zip["nombre"], clave) if regla_zip else f"PAQUETE_HUS{clave}.zip"
     carpeta_zip = destino_dia / CARPETA_ZIP
-    anterior = str((anotado or {}).get("validacion", {}).get("zip") or "")
+    anterior = str(((anotado or {}).get("validacion") or {}).get("zip") or "")
     if anterior and anterior != nombre_zip:
-        (carpeta_zip / Path(anterior).name).unlink(missing_ok=True)
+        _quitar(carpeta_zip / Path(anterior).name)
     zip_info, sin_zip, adentro = None, "", []
     if estado in (asi.PAQUETE_COMPLETO, asi.PAQUETE_PARA_REVISAR):
         if regla_zip:
@@ -813,11 +835,15 @@ def preparar_factura(
                 "nota": nota,
             }
     else:
-        (carpeta_zip / nombre_zip).unlink(missing_ok=True)
         sin_zip = (
             "No se armó el comprimido: al paquete le falta algo obligatorio. Cuando lo tenga, "
             "vuelva a prepararlo."
         )
+        if not _quitar(carpeta_zip / nombre_zip):
+            sin_zip += (
+                f" El comprimido de la vez pasada ({nombre_zip}) no se pudo quitar: si lo tiene "
+                "abierto, ciérrelo. Ya no vale."
+            )
     # 6. El índice: cada archivo del paquete, con su original.
     documentos = []
     for d in final["documentos"]:

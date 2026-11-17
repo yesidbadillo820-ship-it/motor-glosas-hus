@@ -55,7 +55,7 @@ sale con «REVISAR» y dice qué. La lista del día para el radicador también l
 
 **Cómo se comprobó.**
 
-- 89 pruebas nuevas: 57 del trabajo en sí, 14 de lo que la pantalla le pide al motor y
+- 92 pruebas nuevas: 60 del trabajo en sí, 14 de lo que la pantalla le pide al motor y
   18 en un navegador de verdad contra el motor de verdad, con carpetas inventadas.
 - Entre ellas: los originales quedan idénticos (se comparan uno por uno antes y
   después), lo incompleto no sale completo ni con comprimido, y un archivo abierto en
@@ -65,11 +65,16 @@ sale con «REVISAR» y dice qué. La lista del día para el radicador también l
   tarda unos 10 segundos y ocupa 64 MB; la primera pantalla, 0,2 s; cada lista, menos
   de medio segundo; el Excel de una lista de 40.000 facturas, 8 s. No se midió el
   recorrido de Y: ni el informe mismo, que ya corrían antes en el PC.
-- **Revisión en contra, hecha por Claude solo.** Salieron tres ajustes:
+- **Revisión en contra, hecha por Claude solo.** Salieron estos ajustes:
   - un paquete tocado a mano se nota también si le cambiaron un archivo por dentro
     sin cambiarle el peso, o si le crearon una subcarpeta (antes se habría vuelto a
     armar encima); lo que deja Windows en cualquier carpeta (`Thumbs.db`) no cuenta;
+  - si lo que el motor anotó del paquete no se puede leer, no se arma encima;
   - si la preparación se corta, ya no queda «preparando» para siempre;
+  - un comprimido viejo que alguien tenga abierto no tumba la preparación: se avisa
+    que ya no vale, y el motor deja de ofrecerlo;
+  - las rutas se comparan sin depender de las barras (el aviso de «está en la
+    carpeta de otra factura» no se pierde por eso);
   - se comprobó que el motor lee bien el número de la factura dentro del documento
     adjunto de la DIAN (con la factura metida en CDATA o escapada).
 - **Sin comprobar con lo real:** el contenedor no ve Y: ni la carpeta de los paquetes

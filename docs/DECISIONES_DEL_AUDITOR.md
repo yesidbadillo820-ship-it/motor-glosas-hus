@@ -5357,13 +5357,13 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     Quedaron en `app/data/instructivos_radicacion.json`, cada regla con el
     renglón del que sale y **sin los usuarios, las claves ni los enlaces** que
     traían. Hay de ASMET SALUD, MUTUAL SER, COMPENSAR, CAPITAL SALUD, CAJACOPI
-    / PROTEGER, AIC, SUMIMEDICAL, SALUD TOTAL y la UIS. La entidad se reconoce
-    por el NIT de la ficha; sin NIT, por el nombre exacto.
-  - **Un paquete al que le falta algo obligatorio no sale COMPLETO** (RF-16),
-    y tampoco sale con comprimido.
+    / PROTEGER, AIC, SUMIMEDICAL, SALUD TOTAL y la UIS.
+  - **Un paquete al que le falta algo obligatorio no sale COMPLETO** (RF-16).
   - **Se corrige «cuando sea seguro»** (su punto: «Corregir o clasificar
     documentos cuando sea seguro»), y solo en la copia.
   - *Lo propuso Claude* (falta que lo confirme):
+    - **a cuál entidad se le aplica cada instructivo:** por el NIT de la ficha
+      de entidades; sin NIT, por el nombre exacto, nunca por uno parecido;
     - **qué es «seguro» corregir:** la forma del nombre de un soporte que ya
       trae su abreviatura del Anexo Técnico 2 (un espacio, el NIT), y lo que el
       instructivo dice con todas las letras (cómo se llama el PDF de la
@@ -5386,7 +5386,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       paquete sale validado. Suelto en Y:, sigue «con observación» (P-170);
     - **un paquete que alguien tocó a mano se revisa como está;** para armarlo
       otra vez desde Y: hay que marcar «Armar de nuevo». El que nadie tocó se
-      arma de nuevo, en la carpeta de hoy;
+      arma de nuevo, en la carpeta de hoy. Ante la duda (un archivo guardado
+      después, una subcarpeta, lo anotado que no se puede leer), está tocado;
     - **el que ya se marcó radicado en el paso 3 no se prepara** (RF-12);
     - **hasta 100 facturas de una vez,** y un solo trabajo a la vez con el
       «Armar paquete» del paso 2, que escribe en la misma carpeta.

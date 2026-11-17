@@ -580,6 +580,39 @@ class TestSiUnArchivoEstaAbierto:
         assert "No se pudo guardar el comprimido PAQUETE_HUS920004.zip" in r["sin_zip"]
         assert pr.resumen_de("920004", servidor["destino"], tmp_path)["zip"] == ""
 
+    def test_un_comprimido_viejo_abierto_no_tumba_la_preparacion(
+        self, servidor, tmp_path, monkeypatch
+    ):
+        r = preparar(servidor, tmp_path, "920003")
+        poner(
+            Path(r["carpeta"]),
+            "RIPS_CUV_HUS920003.json",
+            json.dumps({"ResultState": True, "NumFactura": "HUS920003"}),
+        )
+        r = preparar(servidor, tmp_path, "920003")
+        comprimido = Path(r["carpeta"]).parent / pr.CARPETA_ZIP / r["zip"]["nombre"]
+        assert comprimido.is_file()
+        de_verdad = Path.unlink
+
+        def abierto(self, *a, **k):
+            if self == comprimido:
+                raise PermissionError(13, "El archivo está siendo usado por otro proceso")
+            return de_verdad(self, *a, **k)
+
+        monkeypatch.setattr(Path, "unlink", abierto)
+        # Se arma de nuevo desde Y:, donde sigue sin CUV: el comprimido ya no vale.
+        r = preparar(servidor, tmp_path, "920003", de_nuevo=True)
+        assert r["estado"] == asi.PAQUETE_INCOMPLETO and r["zip"] is None
+        assert "no se pudo quitar" in r["sin_zip"] and "Ya no vale." in r["sin_zip"]
+        # Aunque el archivo siga ahí, el motor ya no lo ofrece.
+        assert pr.resumen_de("920003", servidor["destino"], tmp_path)["zip"] == ""
+
+    def test_las_rutas_se_comparan_sin_depender_de_las_barras(self):
+        assert pr._ruta_igual("/y/noviembre//ENV-1/./HUS1/a.pdf") == pr._ruta_igual(
+            "/y/noviembre/ENV-1/HUS1/a.pdf"
+        )
+        assert pr._ruta_igual("/y/ENV-1/HUS1/a.pdf") != pr._ruta_igual("/y/ENV-1/HUS2/a.pdf")
+
 
 class TestVolverAPreparar:
     def test_sin_cambios_a_mano_se_arma_otra_vez_de_y_y_queda_igual(self, servidor, tmp_path):
@@ -676,6 +709,14 @@ class TestCuandoUnPaqueteEstaTocadoAMano:
         r = preparar(servidor, tmp_path, "920004")
         assert r["como"] == pr.REVISADO_COMO_ESTABA
         assert (carpeta / "lo que falta" / "nota.txt").is_file()
+
+    def test_si_lo_anotado_no_se_puede_leer_no_se_arma_encima(self, servidor, tmp_path):
+        carpeta, _anotado, _cuando = self._listo(servidor, tmp_path)
+        ap._ruta_manifiesto(carpeta.parent, carpeta.name).write_text("{ roto", encoding="utf-8")
+        poner(carpeta, "lo que agregué.pdf", "un soporte que no está en Y:")
+        r = preparar(servidor, tmp_path, "920004")
+        assert r["como"] == pr.REVISADO_COMO_ESTABA
+        assert (carpeta / "lo que agregué.pdf").is_file()
 
     def test_lo_que_deja_windows_no_cuenta_como_un_cambio(self, servidor, tmp_path):
         import os
