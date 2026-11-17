@@ -252,6 +252,12 @@ let lenta = false;
   salida.nota_del_corte = limpio(await page.$eval('#rf-lista > p.v2-tenue:last-child', (x) => x.textContent));
   salida.pidio_buscar = pedidos.revisar[pedidos.revisar.length - 1];
   await page.selectOption('#rf-ver', 'ARMADA');
+  // La tabla ya tenía 2 renglones de la búsqueda: esperar los renglones no
+  // espera el pedido nuevo. En la batería del 17-11-2026, con la máquina
+  // ocupada, se leyó el pedido anterior («…&buscar=96», sin «ver»).
+  for (let i = 0; i < 150 && !/ver=ARMADA/.test(pedidos.revisar[pedidos.revisar.length - 1] || ''); i++) {
+    await page.waitForTimeout(100);
+  }
   await page.waitForFunction(() => document.querySelectorAll('#rf-lista tbody tr').length === 2, null, { timeout: 15000 });
   salida.pidio_ver = pedidos.revisar[pedidos.revisar.length - 1];
   [baja] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#rf-excel')]);

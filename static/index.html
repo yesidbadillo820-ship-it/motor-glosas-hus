@@ -2241,6 +2241,15 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .rad-tabla th{font-size:.7rem;color:var(--text3);text-transform:uppercase;letter-spacing:.03em}
 .rad-tabla td.num{text-align:right;font-variant-numeric:tabular-nums}
 .rad-tabla input[type=checkbox]{width:auto;padding:0}
+/* «Responder N glosas de una vez» (glosas del ADRES). La regla global
+   «input{width:100%}» estiraba la casilla, y cada renglón quedaba corrido a un
+   lado distinto (pantallazo de Yesid, 17-11-2026). */
+.ga-lote-barra{display:flex;align-items:center;gap:.4rem .9rem;flex-wrap:wrap;padding:.45rem .55rem;margin-bottom:.4rem;border:1px solid var(--border);border-radius:8px;font-size:.8rem}
+.ga-lote-barra label{display:flex;align-items:center;gap:.4rem;font-weight:700;cursor:pointer}
+.ga-lote-fila{display:flex;gap:.55rem;align-items:flex-start;padding:.35rem .45rem;border-radius:6px;cursor:pointer;text-align:left}
+.ga-lote-fila.ya{background:var(--sds-amber-bg,#fffbeb)}
+.ga-lote-barra input[type=checkbox],.ga-lote-fila input[type=checkbox]{width:auto;flex:0 0 auto;padding:0;margin:.15rem 0 0;box-shadow:none;cursor:pointer}
+.ga-lote-fila>span{flex:1 1 auto;min-width:0;font-size:.78rem;line-height:1.35}
 /* Centro de Inteligencia: la lista de qué hacer hoy, por prioridad. */
 .intel-area{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.25rem;flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth}
 .intel-resumen{display:flex;gap:.7rem;flex-wrap:wrap;max-width:980px}
@@ -26957,7 +26966,8 @@ function _setupMultiSelectShiftClick(){
           todos[i].checked = t.checked;
           try { todos[i].dispatchEvent(new Event('change', {bubbles:true})); } catch(_){}
         }
-        ev.preventDefault();
+        // Sin ev.preventDefault(): en una casilla, cancelar el clic la devuelve
+        // a como estaba, y la última del tramo quedaba sin marcar (17-11-2026).
       }
     }
     window._lastClickedCheckbox = t;
@@ -29090,17 +29100,29 @@ function gaAbrirLote(causal, clasificacion){
   })[0];
   if(!grupo){ toast('Sin filas', 'Ya no hay glosas de esa causal', 'error'); return; }
 
+  var faltan = grupo.filas.filter(function(g){ return !String(g.decision||'').trim(); }).length;
   var h = '<div style="font-size:.85rem;color:var(--text2);margin-bottom:.6rem">'
         + 'Causal <b>'+escHtml(causal)+'</b> · '+escHtml(grupo.texto)+'<br>'
-        + 'Marque las que llevan <b>la misma respuesta</b>. Las que ya tienen decisión salen desmarcadas.</div>';
+        + 'Marque las que llevan <b>la misma respuesta</b>. Las que ya tienen decisión salen desmarcadas; '
+        + 'con «Marcar todas» entran también.</div>';
+
+  // 17-11-2026, Yesid: «no tenemos una opción para marcar todo rápido». Con
+  // Mayús + clic se marca un tramo seguido (la clase lote-chk).
+  h += '<div class="ga-lote-barra">'
+     + '<label><input type="checkbox" id="ga-lote-todas" onchange="gaLoteMarcar(this.checked?\'todas\':\'ninguna\')">'
+     + ' Marcar todas ('+grupo.filas.length+')</label>'
+     + ((faltan && faltan < grupo.filas.length)
+          ? '<button type="button" class="btn-sm" onclick="gaLoteMarcar(\'faltan\')">Solo las que faltan ('+faltan+')</button>'
+          : '')
+     + '<span id="ga-lote-cuenta" style="margin-left:auto;color:var(--text3)"></span></div>';
 
   h += '<div style="max-height:38vh;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:.4rem">';
   grupo.filas.forEach(function(g){
     var yaTiene = !!String(g.decision||'').trim();
-    h += '<label style="display:flex;gap:.5rem;align-items:flex-start;padding:.35rem;border-radius:6px;'
-       + (yaTiene?'background:#fffbeb;':'')+'">'
-       + '<input type="checkbox" class="ga-lote-item" value="'+g.id+'"'+(yaTiene?'':' checked')+'>'
-       + '<span style="font-size:.78rem;line-height:1.35"><b>'+escHtml(g.codigo||'')+'</b> '
+    h += '<label class="ga-lote-fila'+(yaTiene?' ya':'')+'">'
+       + '<input type="checkbox" class="ga-lote-item lote-chk" value="'+g.id+'"'
+       + (yaTiene ? ' data-ya="'+escHtml(g.decision)+'"' : ' checked') + ' onchange="gaLoteContar()">'
+       + '<span><b>'+escHtml(g.codigo||'')+'</b> '
        + escHtml(String(g.descripcion||'').slice(0,70))
        + '<br><span style="color:var(--text3)">'+fmtCOP(g.valor_glosado)
        + (g.centro_costos ? ' · '+escHtml(g.centro_costos) : '')
@@ -29129,35 +29151,77 @@ function gaAbrirLote(causal, clasificacion){
      + 'style="background:var(--c-blue);color:#fff;border:0;font-weight:700">Aplicar a las marcadas</button></div>';
 
   gaModal('Responder ' + grupo.filas.length + ' glosas de una vez', h);
+  gaLoteContar();
+}
+
+// Marca de una vez: todas, ninguna, o solo las que todavía no tienen decisión.
+function gaLoteMarcar(modo){
+  Array.prototype.forEach.call(document.querySelectorAll('.ga-lote-item'), function(c){
+    c.checked = (modo === 'todas') || (modo === 'faltan' && !c.getAttribute('data-ya'));
+  });
+  gaLoteContar();
+}
+
+// Cuántas van marcadas y cuántas de esas ya tenían decisión (a esas se les
+// cambia). La casilla «Marcar todas» queda a medias si van unas sí y otras no.
+function gaLoteContar(){
+  var cajas = Array.prototype.slice.call(document.querySelectorAll('.ga-lote-item'));
+  var marcadas = cajas.filter(function(c){ return c.checked; });
+  var ya = marcadas.filter(function(c){ return !!c.getAttribute('data-ya'); }).length;
+  var todas = document.getElementById('ga-lote-todas');
+  if(todas){
+    todas.checked = cajas.length > 0 && marcadas.length === cajas.length;
+    todas.indeterminate = marcadas.length > 0 && marcadas.length < cajas.length;
+  }
+  var cuenta = document.getElementById('ga-lote-cuenta');
+  if(cuenta){
+    cuenta.innerHTML = '<b>'+marcadas.length+'</b> de '+cajas.length+' marcadas'
+      + (ya ? ' · <b style="color:#b45309">'+ya+' ya tenían decisión: se les cambia</b>' : '');
+  }
+  return {marcadas: marcadas.length, ya: ya, total: cajas.length};
 }
 
 async function gaAplicarLote(causal, clasificacion){
-  var ids = Array.prototype.slice.call(document.querySelectorAll('.ga-lote-item:checked'))
-              .map(function(x){ return parseInt(x.value, 10); });
+  var marcadas = Array.prototype.slice.call(document.querySelectorAll('.ga-lote-item:checked'));
+  var ids = marcadas.map(function(x){ return parseInt(x.value, 10); });
   if(!ids.length){ toast('Nada marcado', 'Marque al menos una glosa', 'error'); return; }
   var obs = (document.getElementById('ga-lote-obs')||{}).value || '';
   if(!obs.trim()){ toast('Falta la respuesta', 'Escriba la observación técnica', 'error'); return; }
   var dec = (document.getElementById('ga-lote-decision')||{}).value || null;
+  // Con «Marcar todas» entran también las que ya tenían decisión: antes de
+  // escribir encima se dice cuántas son (17-11-2026).
+  var ya = marcadas.filter(function(x){ return !!x.getAttribute('data-ya'); }).length;
+  if(ya && !confirm(ya + ' de las ' + ids.length + ' marcadas ya tenían decisión. A esas se les cambia '
+                    + 'la observación técnica' + (dec ? ' y la decisión queda ' + dec : '') + '. ¿Seguir?')) return;
 
   var btn = document.getElementById('ga-lote-aplicar');
   if(btn){ btn.disabled = true; btn.textContent = 'Aplicando…'; }
+  // El servidor recibe hasta 200 glosas por vez: un grupo más grande va por partes.
+  var aplicadas = 0, omitidas = 0;
   try{
-    var r = await fetch('/glosas-adres/glosas/respuesta-en-lote', {
-      method:'POST',
-      headers: Object.assign({'Content-Type':'application/json'}, authH()),
-      body: JSON.stringify({glosa_ids: ids, observacion_tecnico: obs, decision: dec,
-                            causal_codigo: causal, clasificacion: clasificacion})
-    });
-    var d = await r.json();
-    if(!r.ok) throw new Error(d.detail || 'No se pudo aplicar');
+    for(var i = 0; i < ids.length; i += 200){
+      if(btn && ids.length > 200) btn.textContent = 'Aplicando… ' + i + ' de ' + ids.length;
+      var r = await fetch('/glosas-adres/glosas/respuesta-en-lote', {
+        method:'POST',
+        headers: Object.assign({'Content-Type':'application/json'}, authH()),
+        body: JSON.stringify({glosa_ids: ids.slice(i, i + 200), observacion_tecnico: obs, decision: dec,
+                              causal_codigo: causal, clasificacion: clasificacion})
+      });
+      var d = await r.json();
+      if(!r.ok) throw new Error(d.detail || 'No se pudo aplicar');
+      aplicadas += d.aplicadas || 0;
+      omitidas += d.omitidas || 0;
+    }
     gaCerrarModal();
-    var msg = d.aplicadas + ' glosa(s) respondidas de una vez';
-    if(d.omitidas) msg += ' · ' + d.omitidas + ' omitidas';
+    var msg = aplicadas + ' glosa(s) respondidas de una vez';
+    if(omitidas) msg += ' · ' + omitidas + ' omitidas';
     toast('Listo', msg, 'success');
     gaBuscar();
   }catch(e){
-    toast('Error', e.message, 'error');
+    // Lo que alcanzó a entrar ya quedó guardado: se dice, y la pantalla se refresca.
+    toast('Error', (aplicadas ? aplicadas + ' ya quedaron respondidas. ' : '') + e.message, 'error');
     if(btn){ btn.disabled = false; btn.textContent = 'Aplicar a las marcadas'; }
+    if(aplicadas) gaBuscar();
   }
 }
 
