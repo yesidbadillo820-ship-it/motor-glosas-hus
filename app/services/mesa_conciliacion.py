@@ -529,16 +529,31 @@ def glosa_del_motor(db: Any, factura_clave: str, cod_glosa: str) -> Optional[int
     solo con `%51588%` también trae la HUS0000515888. Desde el 06-10-2026,
     con la sugerencia de la mesa leyendo lo que respondió el hospital en ese
     trámite, un enlace a la factura vecina sugeriría con la glosa de otro.
+
+    17-11-2026 (recorrido paso a paso, del paso 5 al 11). El código puede
+    estar en la glosa o en sus CONCEPTOS. La glosa que llega por el libro de
+    Cartera guarda sus códigos en los conceptos, y solo el contestado
+    automático le copia uno a la glosa: la que el gestor contestó con la flecha
+    de «Analizar» se quedaba sin código propio, y la mesa decía «esta glosa no
+    está en el historial del motor» de una glosa que sí estaba, con su
+    dictamen. Si hay una glosa que lleva el código en ella misma, sigue
+    mandando esa, como siempre. Es una sola consulta por renglón, como antes.
     """
-    from app.models.db import GlosaRecord
+    from sqlalchemy import exists, or_
+
+    from app.models.db import ConceptoGlosaRecord, GlosaRecord
 
     if not factura_clave or not cod_glosa:
         return None
+    en_sus_conceptos = exists().where(
+        ConceptoGlosaRecord.glosa_id == GlosaRecord.id,
+        ConceptoGlosaRecord.codigo_glosa == cod_glosa,
+    )
     try:
         filas = (
-            db.query(GlosaRecord.id, GlosaRecord.factura)
+            db.query(GlosaRecord.id, GlosaRecord.factura, GlosaRecord.codigo_glosa)
             .filter(GlosaRecord.factura.like(f"%{factura_clave}%"))
-            .filter(GlosaRecord.codigo_glosa == cod_glosa)
+            .filter(or_(GlosaRecord.codigo_glosa == cod_glosa, en_sus_conceptos))
             .order_by(GlosaRecord.id.desc())
             .limit(50)
             .all()
@@ -546,10 +561,15 @@ def glosa_del_motor(db: Any, factura_clave: str, cod_glosa: str) -> Optional[int
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[MESA] no se pudo enlazar la glosa del motor: {e}")
         return None
-    for glosa_id, factura in filas:
-        if armador.clave_factura(factura) == factura_clave:
+    de_la_factura = [
+        (glosa_id, codigo)
+        for glosa_id, factura, codigo in filas
+        if armador.clave_factura(factura) == factura_clave
+    ]
+    for glosa_id, codigo in de_la_factura:
+        if (codigo or "") == cod_glosa:
             return int(glosa_id)
-    return None
+    return int(de_la_factura[0][0]) if de_la_factura else None
 
 
 def _contables_de(db: Any, factura_clave: str, cod_glosa: str) -> tuple[str, str, str]:
@@ -1123,6 +1143,9 @@ def resumen(db: Any, mesa_id: int) -> dict:
         "ratificado": suma("ratificado"),
         "pendiente": round(sum(x.pendiente for x in lineas), 2),
         "sin_repartir": sum(1 for x in lineas if x.pendiente > 0.009),
+        # Los que reparten más de lo que entró a la mesa: con uno así el acta
+        # no cuadra, y al cerrar se avisa (17-11-2026, recorrido, paso 11).
+        "de_mas": sum(1 for x in lineas if x.pendiente < -0.009),
         "con_aviso": sum(1 for x in lineas if x.aviso),
         "sin_contables": sum(1 for x in lineas if not x.cuenta_contable),
         "facturas_con_nota_credito": len(
@@ -1549,6 +1572,40 @@ def _respuesta_enviada(factura: str, con_archivos: bool = True) -> dict:
         }
 
 
+def _respuesta_inicial(db: Any, glosa: Any) -> Optional[dict]:
+    """El escrito de la primera respuesta de una glosa que después se ratificó.
+
+    17-11-2026 (recorrido paso a paso, paso 11). Al llegar la ratificación, el
+    escrito de la glosa pasa a ser el texto fijo de ratificada («se mantiene la
+    respuesta dada…»), y en la mesa lo que hace falta son los argumentos de
+    esa respuesta. La importación la guarda en el historial de versiones
+    (`recepcion_service.ACCION_ANTES_DE_RATIFICAR`). Sin esa versión —las
+    ratificadas de antes del 17-11— no hay nada que mostrar: no se inventa.
+    Tampoco se repite si es el mismo escrito que la glosa tiene hoy."""
+    from app.models.db import DictamenVersionRecord
+    from app.services import veredicto_guardado
+    from app.services.recepcion_service import ACCION_ANTES_DE_RATIFICAR
+
+    version = (
+        db.query(DictamenVersionRecord)
+        .filter(DictamenVersionRecord.glosa_id == glosa.id)
+        .filter(DictamenVersionRecord.accion == ACCION_ANTES_DE_RATIFICAR)
+        .order_by(DictamenVersionRecord.id.desc())
+        .first()
+    )
+    if version is None or not veredicto_guardado.tiene_texto(version.dictamen_html):
+        return None
+    if veredicto_guardado.huella(version.dictamen_html) == veredicto_guardado.huella(
+        glosa.dictamen
+    ):
+        return None
+    return {
+        "dictamen": version.dictamen_html,
+        "nota": version.mensaje_refinar or "",
+        "guardada_en": a_utc(version.creado_en).isoformat() if version.creado_en else None,
+    }
+
+
 def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
     """Todo lo que el auditor necesita ver de un renglón sin salir de la mesa.
 
@@ -1621,6 +1678,9 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
                 else None
             ),
             "observacion_eps": getattr(glosa, "observacion_eps", "") or "",
+            # La respuesta que se dio a la glosa inicial, si después llegó
+            # ratificada: es la que trae los argumentos (17-11-2026).
+            "respuesta_inicial": _respuesta_inicial(db, glosa),
         }
 
     comentarios = (

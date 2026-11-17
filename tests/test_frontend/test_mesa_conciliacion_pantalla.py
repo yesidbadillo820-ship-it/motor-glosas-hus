@@ -106,8 +106,11 @@ class TestUnaMesaCerradaNoSeToca:
         assert "cerrada ? '' : '<div class=\"mesa-todo\">" in _funcion("mesaFilaHtml")
 
     def test_cerrar_avisa_lo_que_queda_sin_repartir(self):
+        # 17-11-2026: la frase vive en `mesaAvisoAlCerrar`, que se prueba sola
+        # (tests/test_frontend/test_lo_que_faltaba_de_la_cadena.py).
         cuerpo = _funcion("mesaCerrar")
-        assert "sin_repartir" in cuerpo and "confirm(" in cuerpo
+        assert "mesaAvisoAlCerrar(MESA.resumen)" in cuerpo and "confirm(" in cuerpo
+        assert "sin_repartir" in _funcion("mesaAvisoAlCerrar")
 
 
 class TestNoSeLlevoPorDelanteLoQueYaEstaba:

@@ -209,3 +209,23 @@ def test_bajar_el_excel(gestor):
 def test_las_entidades_para_sugerir(gestor):
     nombres = [e["nombre"] for e in gestor.get("/agenda-conciliaciones/entidades").json()]
     assert "NUEVA EPS" in nombres and "COOSALUD" in nombres
+
+
+# ── 17-11-2026 (recorrido paso a paso, paso 10) ──
+
+
+def test_la_mesa_sale_con_la_entidad_escogida_arriba_aunque_este_escrita_distinto(gestor):
+    """La mesa se agenda con el nombre corto del catálogo («MUTUAL SER») y las
+    glosas traen el largo («MUTUAL SER EPS»): con el largo escogido arriba,
+    Inicio decía que no había mesas esa semana."""
+    gestor.post(
+        "/agenda-conciliaciones", json=MESA | {"entidad": "MUTUAL SER", "fecha": "2026-11-20"}
+    )
+
+    def de_la_semana(entidad):
+        params = {"desde": "2026-11-16", "hasta": "2026-11-22", "entidad": entidad}
+        return gestor.get("/agenda-conciliaciones", params=params).json()["total"]
+
+    assert de_la_semana("MUTUAL SER EPS") == 1
+    assert de_la_semana("MUTUAL SER") == 1
+    assert de_la_semana("NUEVA EPS") == 0

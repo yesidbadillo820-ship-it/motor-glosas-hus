@@ -332,6 +332,7 @@ def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
         salida[g.id] = {
             "id": g.id,
             "factura": g.factura or "",
+            "codigo_glosa": g.codigo_glosa or "",
             "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
             "estado": g.estado or "",
             "valor_objetado": g.valor_objetado or 0.0,
@@ -344,6 +345,14 @@ def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
 def _sugerir_linea(x: Any, glosas: dict, historial: dict, soportes: dict) -> dict:
     glosa = glosas.get(x.glosa_id) if x.glosa_id else None
     if glosa and armador.clave_factura(glosa["factura"]) != x.factura_clave:
+        glosa = None
+    # 17-11-2026: el renglón puede estar enlazado por un CONCEPTO de la glosa
+    # (`mesa_conciliacion.glosa_del_motor`). Lo aceptado y el estado son de la
+    # glosa entera, y con varios conceptos no se sabe a cuál le tocan: la
+    # sugerencia «desde el trámite» se sigue dando solo cuando el código es el
+    # de la glosa misma, como hasta hoy. En el otro caso el panel muestra el
+    # dictamen, y la sugerencia sale del tipo de glosa.
+    if glosa and (glosa.get("codigo_glosa") or "") != (x.cod_glosa or ""):
         glosa = None
     return sugerir(
         x.cod_glosa or "",

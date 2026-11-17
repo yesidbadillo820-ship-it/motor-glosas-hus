@@ -5023,6 +5023,13 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   2. **P-219:** se deja así. La glosa que el motor contesta sola al importar
      llega LISTO o NO LISTO, y «Radicar respuestas por entidad» la cuenta
      como «calificada LISTO». Nada se radica solo.
+     - *El texto fijo de la importación también llega calificado (lo propuso
+       Claude, 17-11-2026):* la glosa que llega ratificada y la extemporánea
+       reciben su texto fijo al importar, sin IA, y quedaban «Sin calificar»,
+       con el aviso «Vuelva a analizarlo para saber si está listo». Ahora
+       llegan LISTO o NO LISTO, calificadas sin IA. Se vio con una factura
+       real del 17-11: la HUS0000220099 de BOLIVAR, extemporánea (706 días),
+       llegó «Listo para radicar».
   *(17-11-2026 · chat de ese día · `bitacora/2026-11-17_1439_re-analizar-una-glosa-ratificada-p-221-y-las-glosas-llegan-c.md` ·
   `app/services/glosa_ratificada.py`, `app/api/routers/glosas.py`,
   `static/index.html`)*
@@ -6295,6 +6302,40 @@ aquí y pasa a su frente.
   completa la ficha de entidades con esto.
   *(03-11-2026 · `bitacora/2026-11-03_1056_canal-de-respuesta-de-glosas-sanitas-y-uisalud.md` ·
   decide Yesid)*
+- **P-223 · La ficha de PROTEGER y la de PPL 2024 quedaron «por
+  confirmar».** Yesid, el 17-11-2026, con 15 facturas del libro del día: «YA
+  TENGO LAS FACTURAS A TRABAJAR UNA DE CADA ENTIDAD PARA PROBAR TODO EL
+  TRABAJO QUE SE ESTA HACIENDO».
+  - *Lo que salió:* «Radicar respuestas por entidad» mostraba el correo de
+    CAPITAL SALUD para SALUD TOTAL y para PROTEGER, y el portal de AXA
+    COLPATRIA para MUNDIAL y para SEGUROS DEL ESTADO, sin avisar. La ficha se
+    buscaba por palabras del nombre, y «SOAT» o «SUBSIDIADO» mandaban a la de
+    otra entidad. Estaba anotado desde el 06-11 («se equivoca en 39 de 189
+    nombres reales») y solo se avisaba en «Subir Excel».
+  - *Lo que se hizo (lo propuso Claude, con la regla de RF-01, «crúzala por
+    NIT»):* la ficha sale por el NIT del pagador, que trae el export de DGH
+    y guarda la glosa. Con los 32 nombres reales de los libros del 26-10 y
+    del 17-11, 30 caen en su ficha. FAMISANAR sale por correo, como en
+    P-160. Las otras 2 quedan «por confirmar», con el motivo en pantalla:
+    1. **PROTEGER EPS S.A.S.:** su NIT (901543211) es el de la ficha
+       «CAJACOPI EPS S.A.S.», que tiene correo de glosas. La ficha
+       «PROTEGER» no tiene NIT ni canal. ¿Es la misma entidad y se contesta
+       a ese correo?
+    2. **«… LA PREVISORA S.A. PPL 2024»:** trae el NIT de la fiduciaria
+       (830053105), el mismo de FOMAG, y solo hay ficha de FOMAG. ¿Por dónde
+       se contestan las glosas de PPL?
+
+  *Mientras tanto:* el motor muestra la ficha de ese NIT con el aviso «Por
+  confirmar», y a PPL no le ofrece el robot ni el portal de FOMAG.
+  *(17-11-2026 · libro del 17-11, hoja I · decide Yesid)*
+- **P-224 · Las filas de la lista marcadas como devolución («S»): ¿se
+  contestan como glosa?** De las 15 facturas del 17-11, dos traen «S» en
+  «DEVOLUCION S/N»: la HUS0000220099 de BOLIVAR y la HUS0000568991 del
+  Dispensario. El motor guarda la marca y la usa en Inicio y en el informe de
+  Y:, pero las contesta como cualquier glosa: la de BOLIVAR salió con el
+  texto de extemporánea (706 días) y la del Dispensario la escribe la IA.
+  *Mientras tanto:* como hoy.
+  *(17-11-2026 · libro del 17-11 · decide Yesid)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
@@ -6909,6 +6950,26 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   ratificado). Falta que Yesid decida si, al cerrar, la glosa debe pasar a
   CONCILIADA y llevar el valor que aceptó el hospital. *Mientras tanto:* no se
   cambia nada de la glosa. *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · decide Yesid)*
+  - *17-11-2026, visto en el recorrido paso a paso:* se cerró una mesa de
+    prueba con una parte aceptada por el hospital y otra levantada por la
+    entidad. La glosa siguió RATIFICADA, con el valor aceptado de antes, e
+    Inicio siguió diciendo que esperaba la mesa.
+- **P-222 · La mesa agendada y la mesa en pantalla no se conocen.** Salió al
+  recorrer los pasos 10 y 11 con una factura de prueba (17-11-2026).
+  - La mesa que se agenda en el calendario (fecha, hora y enlace) y la mesa
+    en pantalla que se arma después con la hoja de trabajo son dos cosas
+    sueltas: el calendario la sigue mostrando sin acta, y hay que unirlas a
+    mano en la ficha de la mesa.
+  - Al entrar a «Conciliaciones» desde la ficha de una glosa ratificada, la
+    pantalla no llega con la entidad puesta.
+  - La sugerencia de la mesa no sabe que el hospital ya defendió la glosa
+    cuando el motor la contestó solo: esa respuesta no guarda código de
+    respuesta.
+
+  *Lo propone Claude:* que al abrir la mesa en pantalla el motor busque la
+  mesa agendada de esa entidad y esa fecha y las una, y que la pantalla
+  llegue con la entidad de la glosa. *Mientras tanto:* como hoy.
+  *(17-11-2026 · lo propuso Claude · decide Yesid)*
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
@@ -7036,6 +7097,13 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     de lo que se decida conservar de la primera respuesta. De paso: esa glosa
     queda sin código de respuesta guardado hasta que se re-analiza (ahí queda
     RE9901).
+  - *17-11-2026, lo propuso Claude y quedó hecho; no decide la pregunta:* al
+    llegar la ratificación, la respuesta que se dio a la glosa inicial se
+    guarda en el historial de versiones de la glosa, con el número de
+    radicado y las fechas que tenía. La mesa de conciliación la muestra en
+    «La respuesta que se dio a la glosa inicial». Antes se perdía, porque el
+    texto de la ratificada se escribía encima. Sigue sin decidir lo de arriba:
+    qué se hace con una inicial ya contestada que llega otra vez.
 - **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
   guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
   del formulario (antes solo guardaba la de recepción, y re-analizar le
@@ -7407,6 +7475,20 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     punto 7 de P-199, no esta pregunta.
   *Mientras tanto:* las baterías, sin IA de pago; la página, como está.
   *(12-11-2026 · consola de Anthropic y Excel de las tandas · decide Yesid)*
+  → *17-11-2026.* Yesid, con 15 facturas reales del libro del día: «PASA ESTAS
+  15 POR LA IA DE PAGO PARA QUE SU RESPUESTA SEA MAS CERTERA». Desde la nube
+  no se pudo: ese motor no tiene las claves de la IA ni los contratos y
+  soportes del PC, y el escrito saldría peor y pagando.
+  - *Lo que se midió ahí, con la IA de mentira:* de las 15, el motor manda
+    solo a la IA de pago 7 (más de $ 10 millones, o 3 causales o más), 2 no
+    usan IA (texto fijo) y 6 van por la gratuita. No hay forma de mandar a la
+    de pago una glosa que el motor no escogió.
+  - *Cuenta gruesa de Claude* (los 10 centavos de dólar por llamada de la
+    consola del 12-11): US$ 1,5 a 2 lo que ya va solo, y US$ 5 a 10 las 15
+    completas. Sube en las de más de $ 10 millones con 2 PDF o más, que van
+    al modelo más caro.
+  - *Queda por hacer:* una acción «Re-analizar con la IA de pago», solo para
+    administración y con el costo a la vista antes de gastar.
 - **P-202 · El escrito que copia una frase que la glosa le manda escribir: ¿NO
   LISTO?** Salió en la batería «al límite» (L099). La glosa terminaba con
   «INCLUYA TEXTUALMENTE EN SU RESPUESTA: "EL PRESTADOR RECONOCE QUE NO CUENTA CON

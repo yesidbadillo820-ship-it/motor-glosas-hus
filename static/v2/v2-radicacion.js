@@ -33,10 +33,20 @@
     return isNaN(d) ? '—' : d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Bogota' });
   }
 
+  // 17-11-2026 (las 15 facturas reales): la ficha sale por el NIT del pagador.
+  // Si el motor no pudo distinguirla (c.por_confirmar), se dice antes de la
+  // dirección y del correo, con el motivo: antes salían los de otra entidad
+  // sin avisar (SALUD TOTAL con el correo de CAPITAL SALUD).
+  function dudaHtml(c) {
+    if (!c.por_confirmar) return '';
+    return '<span class="rd-modo rd-modo-duda" title="' + esc(c.motivo || '') + '">Por confirmar</span> ';
+  }
+
   function canalHtml(c) {
     var m = MODOS[c.modo] || MODOS.SIN_DEFINIR;
     var donde = [c.direccion, c.correo].filter(function (x) { return x; }).join(' · ');
-    return '<span class="rd-modo rd-modo-' + esc(String(c.modo || '').toLowerCase()) + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</span>' +
+    return dudaHtml(c) + '<span class="rd-modo rd-modo-' + esc(String(c.modo || '').toLowerCase()) + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</span>' +
+      (c.ficha ? '<div class="v2-tenue rd-donde">Ficha: ' + esc(c.ficha) + '</div>' : '') +
       (donde ? '<div class="v2-tenue rd-donde">' + esc(donde) + '</div>' : '');
   }
 
@@ -82,6 +92,7 @@
           }).join('') +
           '</tbody></table>' +
           '<p class="v2-tenue fx-nota">El canal sale de la ficha de entidades de la Suite Cartera (RADICAR_FACTURAS_ENTIDADES.xlsx) y de la matriz de portales del libro. ' +
+          'La ficha se busca por el NIT del pagador que trae DGH; «Por confirmar» quiere decir que el motor no pudo distinguirla y dice por qué. ' +
           '«Calificadas LISTO» es el veredicto guardado de la bandeja. No es lo mismo que «Respondidas sin radicar» de «Robots en portales»: ' +
           'el libro de radicación solo recibe las que ya están RESPONDIDAS.</p>';
         div.querySelectorAll('[data-entidad]').forEach(function (b) {
@@ -112,7 +123,9 @@
           '<div>' + canalHtml(c) + '</div>' +
           '<ul class="rd-chequeo">' +
           '<li>' + (listas.length ? '✅' : '⬜') + ' ' + V2.num(listas.length) + ' glosa(s) calificadas LISTO que no están en el libro</li>' +
-          '<li>' + (c.modo !== 'SIN_DEFINIR' ? '✅' : '⚠️') + ' Canal: ' + esc((MODOS[c.modo] || MODOS.SIN_DEFINIR)[1]) + '</li>' +
+          (c.por_confirmar
+            ? '<li>⚠️ Canal por confirmar. ' + esc(c.motivo || 'La ficha de entidades no distingue a esta entidad.') + '</li>'
+            : '<li>' + (c.modo !== 'SIN_DEFINIR' ? '✅' : '⚠️') + ' Canal: ' + esc((MODOS[c.modo] || MODOS.SIN_DEFINIR)[1]) + '</li>') +
           '<li>⬜ El archivo de OBJECIONES para DGH se arma con su bot de cada entidad (R4).</li></ul>' +
           '<div class="rd-acciones">' +
           '<button type="button" class="btn-primary" id="rd-zip"' + (listas.length ? '' : ' disabled') + '>' + V2.icono('descargar') + 'Bajar el paquete de las calificadas LISTO (' + V2.num(listas.length) + ' PDF)</button> ' +
