@@ -305,6 +305,9 @@ def _abrir_la_glosa(tmp_path: Path, cambios: dict, luego: str = ""):
     antes = (
         _PAGINA
         + _MAS
+        # 17-11-2026 (P-221): responderGlosa pregunta si la glosa se rehace
+        # como ratificación con esta función de la página.
+        + _si_hay("paEsRatificacion")
         + _async("responderGlosa")
         + _async("reanalizarConIA")
         + "function _mostrarBannerAutopilot(){} function _cargarNotaPrivada(){}"

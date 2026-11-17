@@ -194,3 +194,44 @@ class TestLaBandejaVaciaConRatificadas:
 
 def test_la_tarjeta_del_paso_parte_una_ruta_larga():
     assert ".rf-pasos .rd-paso { min-width: 0; overflow-wrap: anywhere; }" in CSS
+
+
+# ── Paso 8 (P-221): la pastilla «Etapa» de una glosa ratificada ──────────────
+#
+# Yesid, 17-11-2026: «dale, arregle lo de P-221». El motor rehace la ratificada
+# como ratificación (`app/services/glosa_ratificada.py`), y la pantalla tiene
+# que decir lo mismo antes de que el gestor oprima la flecha.
+
+
+class TestLaEtapaDeUnaRatificada:
+    def _es(self, tmp_path, glosa) -> bool:
+        salida = _node(
+            _funcion(HTML, "paEsRatificacion")
+            + f"\nconsole.log(JSON.stringify(paEsRatificacion({json.dumps(glosa)})));",
+            tmp_path,
+        )
+        return json.loads(salida)
+
+    def test_manda_lo_que_dice_el_motor(self, tmp_path):
+        # Marcada respondida: el estado ya no dice RATIFICADA y sigue siéndolo.
+        assert self._es(tmp_path, {"estado": "RESPONDIDA", "etapa_al_reanalizar": "RATIFICACION"})
+        assert not self._es(
+            tmp_path, {"estado": "RESPONDIDA", "etapa_al_reanalizar": "RESPUESTA A GLOSA"}
+        )
+
+    def test_con_un_motor_viejo_se_mira_el_estado_como_antes(self, tmp_path):
+        assert self._es(tmp_path, {"estado": "RATIFICADA"})
+        assert not self._es(tmp_path, {"estado": "RESPONDIDA"})
+
+    def test_sin_glosa_no_revienta(self, tmp_path):
+        assert not self._es(tmp_path, None)
+
+    def test_la_pastilla_usa_la_etapa_que_va_a_usar_el_motor(self):
+        assert (
+            "window._glosa_abierta_etapa = g.etapa_al_reanalizar || g.etapa || 'RESPUESTA';" in HTML
+        )
+        assert "var etapaVal = paEsRatificacion(g) ? 'RATIFICACION' : 'RESPUESTA';" in HTML
+        # La etapa vieja, leída a secas de lo guardado, ya no está.
+        assert "window._glosa_abierta_etapa = g.etapa || 'RESPUESTA';" not in HTML
+        # Y la pastilla sabe decir esa etapa en claro.
+        assert "RATIFICACION:'Ratificación'" in HTML

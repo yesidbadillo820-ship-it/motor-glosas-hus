@@ -13782,6 +13782,16 @@ document.addEventListener('keydown', function(e){
   }
 });
 
+// Puro, para poderlo probar sin navegador: ¿la glosa guardada se rehace como
+// ratificación? Manda lo que dice el motor; si la respuesta es de un motor
+// viejo y no lo trae, se mira el estado, como antes (P-221, 17-11-2026).
+function paEsRatificacion(g){
+  if(!g) return false;
+  var delMotor = String(g.etapa_al_reanalizar || '').toUpperCase();
+  if(delMotor) return delMotor.indexOf('RATIF') !== -1;
+  return g.estado === 'RATIFICADA';
+}
+
 // Puro, para poderlo probar sin navegador: de las glosas guardadas con esa
 // factura, las que no son la que está abierta (17-11-2026).
 function paOtrasGlosasDeLaFactura(duplicados, abierta){
@@ -19689,8 +19699,11 @@ async function responderGlosa(id){
       epsSel.value = matched || 'OTRA / SIN DEFINIR';
     }
 
-    // Etapa: si ratificada -> "RATIFIC", si no -> "RESPUESTA"
-    var etapaVal = (g.estado === 'RATIFICADA') ? 'RATIFICACION' : 'RESPUESTA';
+    // Etapa: si ratificada -> "RATIFIC", si no -> "RESPUESTA".
+    // 17-11-2026 (P-221): lo dice el motor (etapa_al_reanalizar), que mira
+    // también si la glosa entró por la hoja de ratificadas: marcada respondida,
+    // su estado ya no dice RATIFICADA y sigue siendo una ratificación.
+    var etapaVal = paEsRatificacion(g) ? 'RATIFICACION' : 'RESPUESTA';
     // 06-10-2026 (etapa 9): solo los botones de la Etapa. Antes recorría
     // también los del Tono y les quitaba la marca: el Tono quedaba sin ninguno
     // elegido a la vista, aunque el valor guardado seguía siendo el de antes.
@@ -19750,8 +19763,12 @@ async function responderGlosa(id){
     var _vaGuardado = document.getElementById('f-valacp');
     // En el formato que lee paLeerPesos: «512.4» no se dejaba leer (revisión c).
     if(_vaGuardado) _vaGuardado.value = paPesosParaElCampo(g.valor_aceptado);
-    // La etapa con que la rehace el servidor (glosas.py: glosa.etapa or "RESPUESTA").
-    window._glosa_abierta_etapa = g.etapa || 'RESPUESTA';
+    // La etapa con que la rehace el servidor (services/glosa_ratificada.py).
+    // 17-11-2026 (P-221): una glosa que la entidad ratificó se rehace como
+    // RATIFICACION, y la pastilla lo dice antes de oprimir la flecha. Antes
+    // decía «RESPUESTA A GLOSA» y el texto de ratificada se cambiaba por una
+    // defensa de respuesta inicial.
+    window._glosa_abierta_etapa = g.etapa_al_reanalizar || g.etapa || 'RESPUESTA';
     // Lo objetado de esta glosa: la guía avisa si lo aceptado lo pasa.
     window._glosa_abierta_objetado = Number(g.valor_objetado || 0);
     // La glosa abierta no hereda lo que se marcó en otra (19-10).

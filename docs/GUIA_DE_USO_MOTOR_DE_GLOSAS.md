@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 17-11-2026 · versión 1.3 · «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas, y prepara el paquete de radicación (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). Ese mismo día se pasó una factura de prueba por toda la cadena: «Radicación y plazos» dice lo que el radicador ya marcó radicado (3.3), y la glosa que el motor contesta sola al importar llega calificada (3.2). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 17-11-2026 · versión 1.3 · «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas, y prepara el paquete de radicación (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). Ese mismo día se pasó una factura de prueba por toda la cadena: «Radicación y plazos» dice lo que el radicador ya marcó radicado (3.3), y la glosa que el motor contesta sola al importar llega calificada (3.2); y una glosa ratificada se re-analiza como ratificada (3.5). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -713,6 +713,15 @@ Por ejemplo:
 - **Etapa**, **Acepta** (el valor que se acepta; en $0 se defiende todo) y **Tono**.
 
 Un clic en cada una la cambia.
+
+**Una glosa que la entidad ratificó** (desde el 17-11-2026) se abre con la pastilla
+**«Etapa: Ratificación»**, y la flecha la rehace con la respuesta de ratificada del área:
+se mantiene la respuesta inicial y se pide la conciliación. Antes salía como «Respuesta
+a glosa» y la flecha le cambiaba ese texto por una defensa de respuesta inicial. Vale
+también después de marcarla respondida, y para las ratificadas que ya estaban en el
+motor. Con las aseguradoras, el motor analiza el motivo de la ratificación, como
+siempre. El modo «Auditoría previa» del panel «Reanalizar» no cambia: sigue dando el
+diagnóstico interno de la glosa, que no es una respuesta.
 
 **Antes de escribir, el motor pregunta lo que falta.** Si falta la factura, las fechas
 o la etapa, sale una pregunta con opciones. Por ejemplo:

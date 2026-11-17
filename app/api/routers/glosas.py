@@ -28,6 +28,7 @@ from app.core.logging_utils import set_request_id, logger
 from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
+from app.services.glosa_ratificada import etapa_para_rehacer
 from app.services.pagador_normalizer import nombra_otra_unidad
 from app.models.db import (
     UsuarioRecord,
@@ -1423,7 +1424,8 @@ async def generar_lote(
             try:
                 gi = GlosaInput(
                     eps=g.eps or "SIN DEFINIR",
-                    etapa=g.etapa or "RESPUESTA A GLOSA",
+                    # Una ratificada se rehace como ratificación (P-221).
+                    etapa=etapa_para_rehacer(g, "RESPUESTA A GLOSA"),
                     # Pydantic v2 GlosaInput valida date estricto (sin hora).
                     # El campo del modelo es DateTime (trae T00:01:00 del DGH),
                     # así que tomamos solo la fecha con .date().
@@ -3648,6 +3650,8 @@ def obtener_glosa(
         "valor_objetado": glosa.valor_objetado,
         "valor_aceptado": glosa.valor_aceptado,
         "etapa": glosa.etapa,
+        # Con cuál la rehace «Re-analizar» (P-221): la pantalla muestra esa.
+        "etapa_al_reanalizar": etapa_para_rehacer(glosa),
         "estado": glosa.estado,
         "dictamen": glosa.dictamen,
         "dictamen_generado_en": glosa.dictamen_generado_en.isoformat()
@@ -6886,10 +6890,16 @@ async def reanalizar_glosa(
     # Construir GlosaInput a partir de los campos persistidos
     from app.models.schemas import GlosaInput
 
+    # 17-11-2026 (P-221, decisión de Yesid): una glosa que la entidad ratificó
+    # se rehace como ratificación, aunque tenga guardada «RESPUESTA A GLOSA»
+    # (la importación de recepción guarda esa etapa en todas). Antes la flecha
+    # le cambiaba el texto de ratificada por una defensa de respuesta inicial.
+    # «Auditoría previa» no es una respuesta: sigue con la etapa guardada.
+    etapa_del_reanalisis = etapa_para_rehacer(glosa, solo_diagnostico=solo_diagnostico)
     try:
         glosa_input = GlosaInput(
             eps=glosa.eps or "",
-            etapa=glosa.etapa or "RESPUESTA",
+            etapa=etapa_del_reanalisis,
             fecha_radicacion=_solo_la_fecha(glosa.fecha_radicacion_factura),
             fecha_recepcion=_solo_la_fecha(glosa.fecha_recepcion),
             valor_aceptado=_pesos_para_el_input(valor_para_el_motor),
@@ -6908,7 +6918,7 @@ async def reanalizar_glosa(
         try:
             glosa_input = GlosaInput(
                 eps=glosa.eps or "",
-                etapa=glosa.etapa or "RESPUESTA",
+                etapa=etapa_del_reanalisis,
                 valor_aceptado=_pesos_para_el_input(valor_para_el_motor),
                 tabla_excel=texto_para_ia,
                 numero_factura=glosa.factura,
