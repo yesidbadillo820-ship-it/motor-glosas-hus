@@ -9,11 +9,11 @@
    GET /radicar-facturas/opciones y /radicar-facturas/revisar
    (app/services/radicar_facturas.py).
    Paso 2 (fase 2): POST /radicar-facturas/armar arma, en segundo plano, una
-   carpeta por factura LISTA en D:\USUARIO CARTERA\Documents\SIIFA\RADICACION
-   con lo del ZIP de net22 y los soportes de Y: (app/services/armar_paquete.py);
+   carpeta por factura LISTA en la carpeta de los paquetes, con lo del ZIP de
+   la factura y sus soportes de Y: (app/services/armar_paquete.py);
    GET /radicar-facturas/armar/estado dice cómo va y /armar/lista?entidad= baja
-   la lista para el radicador. POST /radicar-facturas/piloto arma la factura
-   falsa de COOSALUD (RF-04).
+   la lista para el radicador. POST /radicar-facturas/piloto arma los pilotos:
+   una factura falsa por entidad (RF-04; ver el 17-11-2026, más abajo).
    Paso 3 (fase 3): GET /radicar-facturas/radicar?entidad= dice por dónde se
    radica (la ficha de entidades, sin usuario ni clave) y qué paquetes están
    armados; el radicador radica a mano y marca lo que ya subió con POST
@@ -41,21 +41,51 @@
    8. los menores: las cuentas del selector son las de lo escogido, el singular
       de la pregunta, la carpeta de verdad, los miles con punto y qué quiere
       decir «LISTA».
-   (El 6 es de la lista en Excel: app/services/armar_paquete.py.) */
+   (El 6 es de la lista en Excel: app/services/armar_paquete.py.)
+
+   17-11-2026, el primer recorrido con las carpetas de verdad. Yesid reescribió
+   la tarjeta del paso 2: «Una carpeta por factura LISTA, con lo del ZIP de:
+   (las carpetas de mes de \\Prime\radicacion_2026) y los soportes de: (las
+   mismas) en D:\USUARIO CARTERA\Documents\PRUEBAS PILOTOS\RADICACION\
+   <ENTIDAD>\<fecha>. Primero, los pilotos con la facturas falsas de todas las
+   entidades». Con eso:
+   - la tarjeta y el paso 2 dicen de dónde sale cada cosa: el ZIP de la
+     factura, de su carpeta de Y: (si ahí no está, de net22), y la carpeta
+     nueva de los paquetes;
+   - el botón del piloto arma una factura falsa por cada entidad de la ficha;
+   - en el paso 3, la factura falsa sale con la etiqueta PILOTO. */
 (function () {
   'use strict';
   var esc = V2.esc;
   var api = V2.api;
 
-  // La carpeta de RF-10. Si el equipo arma en otra, el motor lo dice en /opciones.
-  var CARPETA_RF10 = 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION';
+  // La carpeta que escribió Yesid el 17-11-2026 (antes, la de RF-10: …\SIIFA\RADICACION).
+  // Si el equipo arma en otra, el motor lo dice en /opciones.
+  var CARPETA_PAQUETES = 'D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION';
+  // Y: con su nombre de red (G-10). Si el equipo lee otra, el motor lo dice en /opciones.
+  var CARPETA_SOPORTES = '\\\\Prime\\radicacion_2026';
+  function carpetaPaquetes() {
+    return (opciones && opciones.carpeta_paquetes) || CARPETA_PAQUETES;
+  }
+  function carpetaSoportes() {
+    var c = (opciones && opciones.carpeta_soportes) || '';
+    // Solo si es una carpeta de red: en una copia de prueba el índice vive en otra parte.
+    return /^\\\\/.test(c) ? c : CARPETA_SOPORTES;
+  }
+  // La tarjeta del paso 2, como la reescribió Yesid el 17-11-2026.
+  function textoPaso2() {
+    return (
+      'Una carpeta por factura LISTA, con lo del ZIP y los soportes de las carpetas de mes de ' + carpetaSoportes() +
+      ' (Y:), en ' + carpetaPaquetes() + '\\<ENTIDAD>\\<fecha>. ' +
+      'Primero, los pilotos con las facturas falsas de todas las entidades.'
+    );
+  }
   var PASOS = [
     { n: 1, t: 'Revisar', d: 'Escoja entidad y mes: cada factura LISTA o NO LISTA, con el porqué.', ya: true },
     {
       n: 2,
       t: 'Armar paquete',
-      d: 'Una carpeta por factura LISTA, con lo del ZIP de net22 y los soportes de Y:, en D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\<ENTIDAD>\\<fecha>. ' +
-        'Primero, el piloto con la factura falsa de COOSALUD.',
+      d: textoPaso2,
       ya: true,
     },
     {
@@ -118,7 +148,7 @@
         return (
           '<li class="rd-paso ' + (p.ya ? 'rd-azul' : 'rf-paso-luego') + '"' + (hoy ? ' aria-current="step"' : '') + '>' +
           '<span class="rd-paso-k">Paso ' + p.n + (p.ya ? '' : ' · próximamente') + '</span>' +
-          '<span class="rf-paso-t">' + esc(p.t) + '</span><small>' + esc(p.d) + '</small></li>'
+          '<span class="rf-paso-t">' + esc(p.t) + '</span><small>' + esc(typeof p.d === 'function' ? p.d() : p.d) + '</small></li>'
         );
       }).join('') +
       '</ol>'
@@ -256,11 +286,9 @@
     caja.querySelector('#rf-mes').innerHTML =
       '<option value="">Todos los meses</option>' +
       opcionesHtml(op.meses, filtros.mes, function (m) { return m.clave; }, function (m) { return m.texto + ' · ' + V2.num(m.facturas); });
-    // La carpeta de verdad en el paso 2, si no es la de RF-10.
+    // Las carpetas de verdad de este equipo en la tarjeta del paso 2.
     var paso2 = cont.querySelector('.rf-pasos li:nth-child(2) small');
-    if (paso2 && op.carpeta_paquetes && op.carpeta_paquetes !== CARPETA_RF10) {
-      paso2.textContent = paso2.textContent.replace(CARPETA_RF10, op.carpeta_paquetes);
-    }
+    if (paso2) paso2.textContent = textoPaso2();
   }
 
   // `conRadicar`: al entrar y al cambiar de entidad, también se trae el paso 3.
@@ -481,8 +509,9 @@
       yaHechas.push(V2.num(yaRadicadas) + (yaRadicadas === 1 ? ' ya está marcada como radicada' : ' ya están marcadas como radicadas'));
     }
     caja.innerHTML =
-      '<p class="v2-tenue">Se arma una carpeta por factura LISTA, con lo del ZIP de net22 (la factura, el documento de la DIAN, ' +
-      'el RIPS y el CUV) y sus soportes de Y:. El motor solo lee Y: y net22; no envía nada. Si se corta, se retoma donde quedó.</p>' +
+      '<p class="v2-tenue">Se arma una carpeta por factura LISTA, con lo del ZIP de la factura (la factura, el documento de la DIAN, ' +
+      'el RIPS y el CUV) y sus soportes. El ZIP se toma de la carpeta de la factura en Y: y, si ahí no está, de net22, el servidor de ' +
+      'Facturación: la lista dice de dónde salió. El motor solo lee Y: y net22; no envía nada. Si se corta, se retoma donde quedó.</p>' +
       '<div class="rd-acciones">' +
       (elegido
         ? '<button type="button" class="btn-primary" id="rf-armar-btn"' + (cuantas && !ocupado ? '' : ' disabled') + '>' + V2.icono('descargar') +
@@ -492,8 +521,8 @@
             ? 'No hay facturas LISTAS por armar de ' + esc(filtros.entidad)
             : 'Revisando las facturas de ' + esc(filtros.entidad) + '…') + '</button> '
         : '<span class="v2-tenue">Escoja una entidad y un mes en el paso 1: se arman solo sus facturas LISTAS.</span> ') +
-      '<button type="button" class="btn-secondary" id="rf-piloto-btn" title="Arma una factura falsa de COOSALUD en la carpeta PILOTO, para medir el paso. No se radica.">' +
-      'Piloto con la factura falsa (COOSALUD)</button></div>' +
+      '<button type="button" class="btn-secondary" id="rf-piloto-btn" title="Arma una factura falsa por cada entidad de la ficha, en la carpeta de cada una, para medir los pasos 2 y 3. Ninguna se radica.">' +
+      'Pilotos con las facturas falsas de todas las entidades</button></div>' +
       // 10-11-2026: lo que ya tenía paquete, o ya estaba marcado, se armaba otra vez al otro día.
       (yaHechas.length
         ? '<p class="v2-tenue">De ' + esc(filtros.entidad) + ' en ese mes, ' + yaHechas.join(' y ') + ': no se arman otra vez.</p>'
@@ -519,7 +548,7 @@
   function armarPaquete(cont, boton) {
     var cuantas = cuantasSeArman();
     if (!cuantas) return;
-    var carpeta = (opciones && opciones.carpeta_paquetes) || CARPETA_RF10;
+    var carpeta = carpetaPaquetes();
     var dias = opciones && opciones.informe_dias;
     var conPaquete = (totalesDeLoEscogido() || {}).armadas || 0;
     if (!window.confirm(
@@ -650,16 +679,39 @@
       .then(function () { boton.disabled = false; });
   }
 
+  // 17-11-2026: hasta ese día era una sola factura falsa, la de COOSALUD, en una
+  // carpeta aparte que el paso 3 no miraba. Yesid: «los pilotos con la facturas
+  // falsas de todas las entidades».
   function armarPiloto(cont, boton) {
+    var cuantas = opciones && opciones.entidades_ficha;
+    if (!window.confirm(
+      '¿Armar los pilotos de ' + (cuantas ? 'las ' + V2.num(cuantas) + ' entidades de la ficha' : 'todas las entidades de la ficha') + '?\n\n' +
+      'Se crea una factura FALSA por entidad, cada una en ' + carpetaPaquetes() + '\\<ENTIDAD>\\<fecha de hoy>. ' +
+      'Sirven para probar los pasos 2 y 3. No se envía nada, y ninguna se radica.'
+    )) return;
     boton.disabled = true;
     var caja = cont.querySelector('#rf-armado');
-    caja.innerHTML = V2.cargando('Armando el piloto con la factura falsa…');
+    caja.innerHTML = V2.cargando('Armando los pilotos: una factura falsa por entidad…');
     api('/radicar-facturas/piloto', { method: 'POST' })
       .then(function (p) {
+        var e = p.ejemplo;
+        var fallidas = p.fallidas || [];
         caja.innerHTML =
-          '<div class="rf-resultado" role="status"><p><b>Piloto armado: factura FALSA ' + esc(p.factura) + ' de ' + esc(p.entidad) +
-          '. No se radica.</b></p><p>Quedó en <code class="v2-mono">' + esc(p.carpeta) + '</code> con ' + V2.num(p.archivos.length) +
-          ' archivos: ' + esc(p.archivos.join(', ')) + '.</p></div>';
+          '<div class="rf-resultado" role="status"><p><b>Pilotos armados: ' + V2.num(p.pilotos) +
+          (p.pilotos === 1 ? ' factura FALSA' : ' facturas FALSAS, una por entidad') + '. Ninguna se radica.</b></p>' +
+          '<p>Quedaron en <code class="v2-mono">' + esc(p.carpeta) + '</code>, cada una en la carpeta de su entidad y del ' + V2.fechaDia(p.fecha) + '.</p>' +
+          (e
+            ? '<p>Por ejemplo, la de ' + esc(e.entidad) + ' es la <span class="v2-mono">' + esc(e.factura) + '</span>, con ' + V2.num(e.archivos.length) +
+              ' archivos: ' + esc(e.archivos.join(', ')) + '.</p>'
+            : '') +
+          '<p>En el paso 3, la de cada entidad sale con la etiqueta PILOTO: escoja la entidad en el paso 1 para verla.</p>' +
+          (fallidas.length
+            ? '<p class="v2-error" role="alert">No se ' + (fallidas.length === 1 ? 'pudo armar el de 1 entidad' : 'pudieron armar los de ' + V2.num(fallidas.length) + ' entidades') + ': ' +
+              esc(fallidas.slice(0, 5).map(function (x) { return x.entidad + ' (' + x.motivo + ')'; }).join('; ')) +
+              (fallidas.length > 5 ? '; y ' + V2.num(fallidas.length - 5) + ' más' : '') + '.</p>'
+            : '') +
+          '</div>';
+        cargarRadicar(cont); // el de la entidad escogida ya sale en el paso 3
       })
       .catch(function (e) { V2.error(caja, e); })
       .then(function () { boton.disabled = false; });
@@ -738,6 +790,8 @@
     var notas = (f.revisar || []).map(function (x) { return String(x).replace(/^REVISAR:\s*/, ''); });
     return (
       '<div>Armado el ' + V2.fechaDia(f.armado) + ' · ' + V2.num(f.n_archivos) + (f.n_archivos === 1 ? ' archivo' : ' archivos') + '</div>' +
+      // 17-11-2026: la factura falsa del piloto de esta entidad.
+      (f.piloto ? V2.etiqueta('PILOTO · factura falsa', 'ambar') + '<div class="v2-tenue">No se sube a ninguna entidad: sirve para probar la marca.</div>' : '') +
       (f.estado_paquete === 'REVISAR' ? V2.etiqueta('REVISAR', 'rojo') : '') +
       (notas.length ? '<ul class="rf-motivos">' + notas.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
     );
@@ -814,6 +868,10 @@
       (t.paquetes
         ? '<p class="v2-tenue">Los paquetes de ' + esc(d.entidad) + ' están en <code class="v2-mono">' + esc(d.carpeta) + '</code>, una carpeta por fecha de armado. ' +
           'La marca solo queda en el motor: no envía nada.</p>' +
+          (t.pilotos
+            ? '<p class="v2-tenue" id="rf-nota-pilotos">' + (t.pilotos === 1 ? 'Uno de estos paquetes es' : V2.num(t.pilotos) + ' de estos paquetes son') +
+              ' de piloto: una factura falsa que el motor inventó para medir el paso. Se puede marcar y quitarle la marca; no se sube a ninguna entidad.</p>'
+            : '') +
           '<div class="rd-acciones rf-acciones">' +
           (puede && t.por_radicar
             ? '<button type="button" class="btn-primary" id="rf-marcar-btn" disabled>' + V2.icono('ok') +
@@ -849,7 +907,8 @@
             : '')
         : V2.vacio(
             'Todavía no hay paquetes armados de ' + d.entidad,
-            'Ármelos en el paso 2: se arma una carpeta por factura LISTA y aquí salen para radicarlas.'
+            'Ármelos en el paso 2: se arma una carpeta por factura LISTA y aquí salen para radicarlas. Para probar este paso sin una ' +
+              'factura de verdad, arme los pilotos en el paso 2.'
           ));
     V2.pintarIconos(caja);
     var boton = caja.querySelector('#rf-marcar-btn');
@@ -954,10 +1013,20 @@
     var n = facturas.length;
     var hoy = V2.hoyISO();
     var entidad = radicar.entidad;
+    // 17-11-2026: si entre las elegidas va la factura falsa del piloto, se dice.
+    var falsas = (radicar.filas || []).filter(function (f) { return f.piloto && facturas.indexOf(f.factura) >= 0; }).length;
+    var avisoPiloto = !falsas
+      ? ''
+      : ' <b>' +
+        (falsas === n
+          ? (n === 1 ? 'Es la factura falsa del piloto' : 'Son facturas falsas de piloto')
+          : V2.num(falsas) + (falsas === 1 ? ' de ellas es la factura falsa del piloto' : ' de ellas son facturas falsas de piloto')) +
+        ':</b> la marca es de prueba. Quítela cuando termine de probar.';
     dialogo(
       n === 1 ? 'Marcar como radicada' : 'Marcar ' + V2.num(n) + ' facturas como radicadas',
       '<p>' + (n === 1 ? 'La factura <b>' + esc(facturas[0]) + '</b>' : '<b>' + V2.num(n) + ' facturas</b>') + ' de <b>' + esc(entidad) + '</b>. ' +
         'Solo queda en el motor: no envía nada. Sale «según el radicador» hasta que el informe de Y: la vea radicada.' +
+        avisoPiloto +
         (n > TANDA ? ' Se marcan de a ' + V2.num(TANDA) + ', una tanda detrás de la otra.' : '') + '</p>' +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" required max="' + hoy + '" value="' + hoy + '"/></label>' +
         '<label class="v2-campo">N° de radicado o comprobante<input name="radicado" maxlength="120" autocomplete="off" placeholder="El que dio el portal"/></label></div>' +

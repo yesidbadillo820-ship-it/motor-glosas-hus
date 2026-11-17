@@ -205,6 +205,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
     (CO-02).
   - Cierres de VCO: `D:\USUARIO CARTERA\Documents\CIERRES VCO <DD-MM-AAAA>`.
   - Carpetas de GI: `D:\USUARIO CARTERA\Documents\GI-33-<consecutivo>-2026\`.
+  - Paquetes para radicar facturas nuevas:
+    `D:\USUARIO CARTERA\Documents\PRUEBAS PILOTOS\RADICACION\<ENTIDAD>\<fecha>`
+    (RF-15, 17-11-2026; antes `…\SIIFA\RADICACION`, RF-10).
   - Índice de soportes:
     `D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt`.
   - `Y:` = `\\Prime\radicacion_2026`, con una carpeta por mes, como
@@ -5076,6 +5079,43 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(11-11-2026 · chat de ese día · `app/services/radicar_facturas.py`,
   `armar_paquete.py` y `radicar_marcas.py`;
   `bitacora/2026-11-10_2354_prueba-y-error-de-radicar-facturas-nuevas.md`)*
+- **RF-15 · El paso 2, como lo escribió Yesid en la primera corrida de verdad.**
+  El 17-11-2026 arrancó el recorrido paso a paso. Al ver «Radicar facturas
+  nuevas» con las carpetas reales, reescribió la tarjeta del paso 2. Sus
+  palabras: «Paso 2 Armar paquete - Una carpeta por factura LISTA, con lo del
+  ZIP de: ("\\Prime\radicacion_2026\10. OCTUBRE 2026 - SOPORTES RADICACION" …
+  [las diez carpetas de mes, de febrero a noviembre]) y los soportes de: [las
+  mismas diez] en D:\USUARIO CARTERA\Documents\PRUEBAS PILOTOS\RADICACION\
+  <ENTIDAD>\<fecha>. Primero, los pilotos con la facturas falsas de todas las
+  entidades.» → *Sin preguntar:*
+  - **El ZIP y los soportes salen de las carpetas de mes de
+    `\\Prime\radicacion_2026`.** El ZIP de la factura se toma de su carpeta
+    de Y:, donde está al lado de los soportes (así venía el envío del ejemplo
+    del 09-11, ENV-237885).
+  - **La carpeta de los paquetes** es
+    `D:\USUARIO CARTERA\Documents\PRUEBAS PILOTOS\RADICACION\<ENTIDAD>\<fecha>`.
+    **Cambia RF-10**, que decía `…\SIIFA\RADICACION`. En esa no había ningún
+    paquete de verdad (la pantalla decía «Ya armadas 0»).
+  - **Los pilotos son de todas las entidades,** no solo de COOSALUD. **Cambia
+    RF-10 y RF-04 en eso.**
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **si la carpeta de la factura en Y: no trae su ZIP, se toma el de net22**
+      (RF-09), y la lista dice de dónde salió. Un ZIP cifrado o dañado no se
+      abre: queda tal cual, con REVISAR;
+    - **«todas las entidades» son las de la ficha** (RADICAR FACTURAS
+      ENTIDADES, 145 carpetas);
+    - **cada entidad tiene su propia factura falsa,** `HUS99` y cinco números,
+      porque la marca de radicada es por factura;
+    - **el piloto queda en la carpeta de su entidad y sale en el paso 3 con la
+      palabra PILOTO.** Se puede marcar, para medir el paso («nos servirá para
+      medir bien el flujo», RF-04), y nunca se sube a una entidad. Antes
+      quedaba en una carpeta aparte que el paso 3 no miraba;
+    - **el nombre de la lista lleva solo las primeras 45 letras de la
+      entidad:** con la carpeta nueva y los nombres más largos de la ficha, la
+      ruta pasaba de las 260 letras que acepta Windows.
+  *(17-11-2026 · chat de ese día · `app/services/armar_paquete.py`,
+  `radicar_marcas.py`, `static/v2/v2-radicar-facturas.js`;
+  `bitacora/2026-11-17_0938_recorrido-paso-a-paso-pasos-1-y-2-con-las-carpetas-de-verdad.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

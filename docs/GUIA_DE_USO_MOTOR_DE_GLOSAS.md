@@ -330,8 +330,8 @@ El detalle está en el capítulo 3.7.
    - **Paso 1:** escoja la entidad y el mes, y vea qué facturas están LISTAS o NO
      LISTAS, con el porqué. Las que ya tienen paquete o ya se marcaron radicadas
      salen aparte.
-   - **Paso 2:** arme el paquete de las LISTAS que faltan. La primera vez, haga el
-     piloto con la factura falsa de COOSALUD.
+   - **Paso 2:** arme el paquete de las LISTAS que faltan. La primera vez, arme los
+     pilotos: una factura falsa por cada entidad.
    - **Paso 3:** radique a mano, por el canal de la entidad, y marque lo que ya subió,
      con la fecha y el número de radicado.
 
@@ -499,7 +499,7 @@ trabajo: el rol de consulta no la tiene en el menú.
 | Paso | Qué se hace | Botones |
 |---|---|---|
 | **1. Revisar** | Escoja la entidad y el mes: cada factura sale LISTA o NO LISTA, con el porqué. La que ya tiene paquete sale **ARMADA** y la que el radicador ya marcó, **RADICADA SEGÚN EL RADICADOR**: ninguna de las dos se arma otra vez. Las facturas salen del último informe de lo radicado en Y:, con los días hábiles contados a hoy. | Los filtros de entidad, de mes y de «Ver». **Buscar una factura por su número**. **Bajar a Excel**: baja todas las de lo escogido, sin el tope de 3.000 de la pantalla. |
-| **2. Armar paquete** | Arma una carpeta por cada factura LISTA que todavía no tiene paquete, con lo del ZIP de net22 y los soportes de Y:, en `D:\USUARIO CARTERA\Documents\SIIFA\RADICACION\<ENTIDAD>\<fecha>`. Trabaja por detrás y va diciendo cómo va. Se arma uno a la vez: si otra persona está armando, la pantalla dice quién y para qué entidad. | El botón de armar. **Volver a armar**: una casilla que arma otra vez las que ya tienen paquete, en la carpeta de hoy, para cuando Facturación corrigió algo. La lista para el radicador. **Piloto con la factura falsa (COOSALUD)**, que arma una factura falsa en la carpeta PILOTO para medir el paso; esa no se radica. |
+| **2. Armar paquete** | Arma una carpeta por cada factura LISTA que todavía no tiene paquete, con lo del ZIP de la factura y sus soportes de Y:, en `D:\USUARIO CARTERA\Documents\PRUEBAS PILOTOS\RADICACION\<ENTIDAD>\<fecha>`. El ZIP se toma de la carpeta de la factura en Y: y, si ahí no está, de net22, el servidor de Facturación. Trabaja por detrás y va diciendo cómo va. Se arma uno a la vez: si otra persona está armando, la pantalla dice quién y para qué entidad. | El botón de armar. **Volver a armar**: una casilla que arma otra vez las que ya tienen paquete, en la carpeta de hoy, para cuando Facturación corrigió algo. La lista para el radicador. **Pilotos con las facturas falsas de todas las entidades**, que arma una factura falsa por cada entidad de la ficha, en la carpeta de cada una, para medir los pasos 2 y 3; ninguna se radica. |
 | **3. Radicar** | El radicador radica a mano, por el canal que dice la ficha de la entidad, y marca aquí lo que ya subió. | Marcar como radicada, con la fecha, el número de radicado y una nota; si son más de 500, la pantalla las marca de a 500. **Bajar la lista para el radicador**: la más nueva de esa entidad. **Quitar la marca** no la borra. |
 | **4. Seguimiento** | Todavía no está. Mientras llega, el recorrido de cada factura está en «Radicación y plazos». | — |
 
@@ -526,6 +526,16 @@ trabajo: el rol de consulta no la tiene en el menú.
     radicar;
   - la carpeta `_MOTOR_NO_SUBIR`, donde el motor anota lo que armó. Esa no se sube a
     ninguna entidad.
+- **De dónde sale el ZIP de cada factura** (desde el 17-11-2026): de su carpeta en
+  Y:, donde está al lado de los soportes. Solo si ahí no está se toma el de net22.
+  La lista lo dice en la columna «El ZIP salió de». Un ZIP cifrado o dañado no se
+  abre: queda tal cual en la carpeta, con REVISAR.
+- **Los pilotos** (desde el 17-11-2026) son una factura falsa por cada entidad de la
+  ficha. Su número empieza por `HUS99`, y cada entidad tiene el suyo.
+  - Quedan en la carpeta de cada entidad, con un `LEAME_PILOTO.txt`.
+  - En la lista y en el paso 3 salen con la palabra **PILOTO**.
+  - Se pueden marcar como radicadas, para probar el paso, y quitarles la marca.
+  - **No se suben a ninguna entidad.**
 - **La marca del paso 3** sale «según el radicador» hasta que el informe de Y: vea la
   factura radicada.
 

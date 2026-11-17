@@ -43,8 +43,9 @@ def test_la_pantalla_y_el_motor_tienen_los_mismos_numeros_y_nombres():
     # Lo que se puede pedir en «Ver».
     ver = re.search(r"var VER = \[(.*?)\n  \];", PANTALLA, re.S).group(1)
     assert set(re.findall(r"\['([^']*)',", ver)) == set(rf.VER)
-    # La carpeta de RF-10, por si el motor no dice otra.
-    assert _texto_js("CARPETA_RF10") == armar_paquete.RUTA_DEFECTO
+    # La carpeta de los paquetes, por si el motor no dice otra (hasta el
+    # 17-11-2026 era la de RF-10, y la variable se llamaba CARPETA_RF10).
+    assert _texto_js("CARPETA_PAQUETES") == armar_paquete.RUTA_DEFECTO
 
 
 def test_cada_excel_baja_con_el_nombre_que_le_pone_el_motor():
@@ -388,7 +389,7 @@ let falla_la_segunda = false;
   const page = await ctx.newPage();
   page.on('pageerror', (e) => salida.errores.push(String(e.message)));
   await page.route('**/radicar-facturas/opciones**', (ruta) => ruta.fulfill({ json: { hay_informe: true, generado_en: '2026-11-11T08:00:00', informe_dias: 0,
-    carpeta_paquetes: 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION', entidad: 'OTRA EPS', mes: '',
+    carpeta_paquetes: 'D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION', entidad: 'OTRA EPS', mes: '',
     entidades: [{ nombre: 'OTRA EPS', facturas: 1200, listas: 0 }], meses: [{ clave: '2026-11', texto: 'NOVIEMBRE 2026', facturas: 1200, listas: 0 }] } }));
   await page.route((u) => u.pathname === '/radicar-facturas/revisar', (ruta) => ruta.fulfill({ json: { hay_informe: true, generado_en: '2026-11-11T08:00:00', informe_dias: 0,
     entidad: 'OTRA EPS', mes: '', totales: { facturas: 1200, listas: 0, armadas: 1200, marcadas: 0, no_listas: 0, valor: 1200000, valor_listas: 0 }, filas: [], encontradas: 0, recortadas: 0 } }));
@@ -396,7 +397,7 @@ let falla_la_segunda = false;
   await page.route('**/radicar-facturas/armar/lista**', (ruta) => ruta.fulfill({ body: 'PK', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     headers: { 'content-disposition': 'attachment; filename="LISTA_PARA_RADICAR_OTRA_EPS_2026-11-10.xlsx"' } }));
   await page.route((u) => u.pathname === '/radicar-facturas/radicar', (ruta) => ruta.fulfill({ json: {
-    entidad: 'OTRA EPS', carpeta: 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\OTRA EPS', canal: { ficha: null }, hay_informe: true,
+    entidad: 'OTRA EPS', carpeta: 'D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION\\OTRA EPS', canal: { ficha: null }, hay_informe: true,
     informe_generado_en: '2026-11-11T08:00:00', informe_confirma: true, lista: { nombre: 'LISTA_PARA_RADICAR_OTRA_EPS_2026-11-10.xlsx', fecha: '2026-11-10' },
     totales: { paquetes: 1200, por_radicar: 1200, marcadas: 0, confirmadas: 0, solo_informe: 0, valor_por_radicar: 1200000 }, filas: FILAS, recortadas: 0 } }));
   await page.route((u) => u.pathname === '/radicar-facturas/radicadas', (ruta) => {
@@ -446,9 +447,10 @@ def test_en_el_navegador_el_paso_3_marca_mas_de_500_por_tandas(motor_de_prueba):
     «"facturas" trae demasiados: máximo 500», sin marcar ninguna."""
     s = _guion_en_el_navegador(motor_de_prueba, _GUION_TANDAS, "radicar_facturas_tandas.js")
     assert s["errores"] == [], s["errores"]
-    # Con la carpeta de RF-10, el paso 2 la dice igual que siempre.
+    # Con la carpeta de siempre (desde el 17-11-2026, la que escribió Yesid), el
+    # paso 2 la dice igual.
     assert (
-        "en D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\<ENTIDAD>\\<fecha>"
+        "en D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION\\<ENTIDAD>\\<fecha>"
         in s["paso2_carpeta"]
     )
     # La lista de la entidad se baja desde el paso 3, con su nombre.

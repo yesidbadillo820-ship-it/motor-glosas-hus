@@ -52,8 +52,13 @@ class OpcionesOut(BaseModel):
     generado_en: Optional[str] = None
     #: Cuántos días tiene el informe: 0 si es de hoy.
     informe_dias: Optional[int] = None
-    #: La carpeta donde se arman los paquetes en este equipo (la de RF-10 u otra).
+    #: La carpeta donde se arman los paquetes en este equipo.
     carpeta_paquetes: str = ""
+    #: La carpeta de los soportes radicados (Y:), con su nombre de red, de donde
+    #: salen el ZIP y los soportes de cada factura. Vacía si el equipo no la tiene.
+    carpeta_soportes: str = ""
+    #: Cuántas entidades tiene la ficha: una factura falsa de piloto por cada una.
+    entidades_ficha: int = 0
     #: Lo escogido, con el nombre de hoy de la entidad.
     entidad: str = ""
     mes: str = ""
@@ -125,7 +130,9 @@ def opciones(
     facturas de esa entidad; con un mes, cada entidad dice las de ese mes."""
     contenido = svc.leer()
     return svc.opciones(contenido, entidad, mes, trabajo=radicar_marcas.trabajo(db, contenido)) | {
-        "carpeta_paquetes": str(armar_paquete.carpeta_paquetes())
+        "carpeta_paquetes": str(armar_paquete.carpeta_paquetes()),
+        "carpeta_soportes": armar_paquete.carpeta_de_soportes(),
+        "entidades_ficha": len(armar_paquete.entidades_de_la_ficha()),
     }
 
 
@@ -220,13 +227,30 @@ class EstadoArmadoOut(BaseModel):
     resultado: Optional[ResultadoArmadoOut] = None
 
 
-class PilotoOut(BaseModel):
-    factura: str
+class PilotoDeUnaEntidadOut(BaseModel):
     entidad: str
+    factura: str
     estado: str
     archivos: list[str]
     carpeta: str
-    lista: str
+
+
+class PilotoFallidoOut(BaseModel):
+    entidad: str
+    motivo: str
+
+
+class PilotosOut(BaseModel):
+    #: Cuántos pilotos quedaron armados y de cuántas entidades se pidieron.
+    pilotos: int
+    entidades: int
+    #: La carpeta de los paquetes: dentro, `<ENTIDAD>\<fecha>`.
+    carpeta: str
+    fecha: str
+    para_revisar: int = 0
+    #: Uno de muestra: qué trae la carpeta de cada factura falsa.
+    ejemplo: Optional[PilotoDeUnaEntidadOut] = None
+    fallidas: list[PilotoFallidoOut] = []
 
 
 @router.post(
@@ -286,12 +310,16 @@ def armar_lista(
 
 @router.post(
     "/piloto",
-    response_model=PilotoOut,
-    summary="El piloto: una factura falsa de COOSALUD, armada con el mismo código (RF-04)",
+    response_model=PilotosOut,
+    summary="Los pilotos: una factura falsa por cada entidad de la ficha (RF-04)",
 )
 def piloto(current_user: UsuarioRecord = Depends(get_auditor_o_superior)):
+    """17-11-2026, Yesid: «Primero, los pilotos con la facturas falsas de todas
+    las entidades». Hasta ese día era una sola, la de COOSALUD. Cada una queda
+    en la carpeta de su entidad y sale marcada PILOTO en el paso 3. Ninguna se
+    envía."""
     try:
-        return armar_paquete.armar_piloto()
+        return armar_paquete.armar_pilotos()
     except (OSError, ValueError) as e:
         raise HTTPException(409, str(e)) from e
 
@@ -332,6 +360,8 @@ class PaqueteOut(BaseModel):
     estado_paquete: str
     n_archivos: int
     revisar: list[str]
+    #: La factura falsa de un piloto: no se sube a ninguna entidad (RF-04).
+    piloto: bool = False
     situacion: str
     marca: Optional[MarcaOut] = None
     informe: InformeFacturaOut
@@ -344,6 +374,8 @@ class ListaOut(BaseModel):
 
 class TotalesRadicarOut(BaseModel):
     paquetes: int
+    #: De esos paquetes, cuántos son facturas falsas de piloto.
+    pilotos: int = 0
     por_radicar: int
     marcadas: int
     confirmadas: int

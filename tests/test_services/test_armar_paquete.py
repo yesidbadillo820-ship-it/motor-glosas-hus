@@ -258,29 +258,39 @@ class TestElLote:
 
 
 class TestElPiloto:
-    def test_la_factura_falsa_de_coosalud(self, entorno):
+    def test_la_factura_falsa_de_una_entidad(self, entorno):
         """RF-04, Yesid: «Hagamos el piloto de radicación con una falsa». Se arma
-        con el mismo código y dice en todas partes que es falsa."""
-        r = ap.armar_piloto(destino=entorno["destino"], hoy=HOY)
-        dia = entorno["destino"] / "PILOTO" / "COOSALUD" / "2026-11-04"
-        assert r["estado"] == "ARMADA" and Path(r["carpeta"]) == dia
-        nombres = set(r["archivos"])
+        con el mismo código y dice en todas partes que es falsa. Desde el
+        17-11-2026 va en la carpeta de su entidad (las pruebas de todas las
+        entidades están en `test_los_pilotos_de_todas_las_entidades.py`)."""
+        r = ap.armar_pilotos(destino=entorno["destino"], hoy=HOY, entidades=["COOSALUD"])
+        dia = entorno["destino"] / "COOSALUD" / "2026-11-04"
+        uno = r["ejemplo"]
+        factura = uno["factura"]
+        assert r["pilotos"] == 1 and uno["estado"] == "ARMADA" and Path(uno["carpeta"]) == dia
+        assert factura.startswith(ap.PREFIJO_PILOTO) and len(factura) == 10
+        nombres = set(uno["archivos"])
         assert {
-            f"HEV_{NIT}_HUS9999999.pdf",
-            f"RIPS_CUV_{NIT}_HUS9999999.json",
-            "HUS9999999.pdf",
+            f"HEV_{NIT}_{factura}.pdf",
+            f"RIPS_CUV_{NIT}_{factura}.json",
+            f"{factura}.pdf",
         } <= nombres
         assert "FALSA" in (dia / "LEAME_PILOTO.txt").read_text(encoding="utf-8")
-        libro = load_workbook(r["lista"], read_only=True)
+        lista = next(dia.glob(f"{ap.PREFIJO_LISTA}*.xlsx"))
+        libro = load_workbook(lista, read_only=True)
         titulo = next(libro["LISTA"].iter_rows(values_only=True))[0]
         assert titulo.startswith("PILOTO — FACTURA FALSA, NO SE RADICA")
         # Se vuelve a armar cada vez: no queda «ya estaba».
-        assert ap.armar_piloto(destino=entorno["destino"], hoy=HOY)["estado"] == "ARMADA"
+        otra = ap.armar_pilotos(destino=entorno["destino"], hoy=HOY, entidades=["COOSALUD"])
+        assert otra["ejemplo"]["estado"] == "ARMADA" and otra["ejemplo"]["factura"] == factura
 
 
-def test_la_carpeta_de_los_paquetes_es_la_de_rf10(monkeypatch, tmp_path):
+def test_la_carpeta_de_los_paquetes_es_la_que_escribio_yesid(monkeypatch, tmp_path):
+    """Hasta el 17-11-2026 era la de RF-10 (`…\\SIIFA\\RADICACION`). Ese día
+    Yesid reescribió la tarjeta del paso 2 con `…\\PRUEBAS PILOTOS\\RADICACION`."""
     monkeypatch.delenv("RADICACION_PAQUETES_ROOT", raising=False)
-    assert ap.RUTA_DEFECTO == r"D:\USUARIO CARTERA\Documents\SIIFA\RADICACION"
+    assert ap.RUTA_DEFECTO == r"D:\USUARIO CARTERA\Documents\PRUEBAS PILOTOS\RADICACION"
+    assert ap.RUTA_RF10 == r"D:\USUARIO CARTERA\Documents\SIIFA\RADICACION"
     if not (
         Path(ap.__file__).resolve().parents[2] / "config" / "radicacion_paquetes_root.txt"
     ).exists():

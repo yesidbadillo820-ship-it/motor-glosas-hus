@@ -48,14 +48,16 @@ def test_los_cuatro_pasos_en_su_orden():
         PANTALLA.index(f"t: '{t}'") for t in ("Revisar", "Armar paquete", "Radicar", "Seguimiento")
     ]
     assert pasos == sorted(pasos)
-    # RF-10: la ruta del paquete y el radicador a mano.
-    assert "SIIFA\\\\RADICACION\\\\<ENTIDAD>\\\\<fecha>" in PANTALLA
+    # RF-10: la ruta del paquete y el radicador a mano. La carpeta es, desde el
+    # 17-11-2026, la que Yesid escribió en la tarjeta del paso 2.
+    assert "PRUEBAS PILOTOS\\\\RADICACION';" in PANTALLA
+    assert "'\\\\<ENTIDAD>\\\\<fecha>. '" in PANTALLA
     assert "El radicador radica a mano" in PANTALLA
 
 
 def test_el_paso_2_arma_con_sus_rutas_y_tiene_el_piloto():
     """Fase 2 (04-11-2026): «Armar paquete» y el piloto con la factura falsa
-    de COOSALUD (RF-04)."""
+    (RF-04). Desde el 17-11-2026, los pilotos de todas las entidades."""
     for ruta in (
         "'/radicar-facturas/armar'",
         "'/radicar-facturas/armar/estado'",
@@ -64,7 +66,8 @@ def test_el_paso_2_arma_con_sus_rutas_y_tiene_el_piloto():
         "'/radicar-facturas/piloto'",
     ):
         assert ruta in PANTALLA, ruta
-    assert "Piloto con la factura falsa (COOSALUD)" in PANTALLA
+    assert "Pilotos con las facturas falsas de todas las entidades" in PANTALLA
+    assert "Piloto con la factura falsa (COOSALUD)" not in PANTALLA
     assert "window.confirm(" in PANTALLA  # se pregunta antes de armar
 
 
@@ -114,7 +117,7 @@ const REVISAR = {
   const LISTO = {
     estado: 'LISTO', avance: 'Listo en 3 s', resultado: {
       entidad: 'NUEVA EPS', mes: '2026-11', facturas: 1, armadas: 1, ya_estaban: 0, revisar: 0, sin_zip: 0,
-      carpeta: 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\NUEVA EPS\\2026-11-04',
+      carpeta: 'D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION\\NUEVA EPS\\2026-11-04',
       lista: 'LISTA_PARA_RADICAR_NUEVA_EPS_2026-11-04.xlsx', mensaje: '' } };
   await page.route('**/radicar-facturas/armar/estado', (ruta) =>
     ruta.fulfill({ json: armado ? LISTO : { estado: 'LIBRE', avance: '' } }));
@@ -124,10 +127,17 @@ const REVISAR = {
     ruta.fulfill({ json: { estado: 'ARMANDO', avance: 'Armando 1 de 1: HUS910001…' } });
   });
   await page.route('**/radicar-facturas/piloto', (ruta) => ruta.fulfill({ json: {
-    factura: 'HUS9999999', entidad: 'COOSALUD', estado: 'ARMADA', archivos: ['HUS9999999.pdf', 'HEV_900006037_HUS9999999.pdf'],
-    carpeta: 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\PILOTO\\COOSALUD\\2026-11-04',
-    lista: 'LISTA_PARA_RADICAR_COOSALUD_2026-11-04.xlsx' } }));
-  page.on('dialog', (d) => { salida.pregunta = d.message(); d.accept(); });
+    pilotos: 145, entidades: 145, carpeta: 'D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION', fecha: '2026-11-04',
+    para_revisar: 0, fallidas: [],
+    ejemplo: { entidad: 'COOSALUD', factura: 'HUS9912345', estado: 'ARMADA',
+      archivos: ['HUS9912345.pdf', 'HEV_900006037_HUS9912345.pdf'],
+      carpeta: 'D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION\\COOSALUD\\2026-11-04' } } }));
+  // La primera pregunta es la de armar; la segunda, la de los pilotos.
+  page.on('dialog', (d) => {
+    (salida.preguntas = salida.preguntas || []).push(d.message());
+    salida.pregunta = salida.preguntas[0];
+    d.accept();
+  });
   await page.goto(BASE + '/?festivo=off');
   await page.evaluate(([t, n, rol]) => {
     localStorage.setItem('hus_token', t); localStorage.setItem('hus_user', n); localStorage.setItem('hus_rol', rol);
@@ -160,7 +170,7 @@ const REVISAR = {
   await page.waitForSelector('#rf-lista-btn', { timeout: 15000 });
   salida.resultado = (await page.textContent('#rf-armado')).replace(/\s+/g, ' ').trim();
   await page.click('#rf-piloto-btn');
-  await page.waitForFunction(() => /Piloto armado/.test(document.querySelector('#rf-armado').textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => /Pilotos armados/.test(document.querySelector('#rf-armado').textContent), null, { timeout: 15000 });
   salida.piloto = (await page.textContent('#rf-armado')).replace(/\s+/g, ' ').trim();
   if (process.argv[4]) await page.screenshot({ path: process.argv[4], fullPage: true });
   await nav.close();
@@ -197,10 +207,17 @@ def test_en_el_navegador_revisar_muestra_lista_y_no_lista_con_el_porque(motor_de
     assert "No se envía nada" in s["pregunta"]
     assert s["pedido_armar"] == {"entidad": "NUEVA EPS", "mes": "2026-11"}
     assert (
-        "Quedó en D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\NUEVA EPS\\2026-11-04"
+        "Quedó en D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION\\NUEVA EPS\\2026-11-04"
         in s["resultado"]
     )
-    assert "Piloto armado: factura FALSA HUS9999999 de COOSALUD. No se radica." in s["piloto"]
+    # 17-11-2026: los pilotos son de todas las entidades, y antes se pregunta.
+    assert (
+        "Pilotos armados: 145 facturas FALSAS, una por entidad. Ninguna se radica." in s["piloto"]
+    )
+    assert "la de COOSALUD es la HUS9912345, con 2 archivos" in s["piloto"]
+    assert "sale con la etiqueta PILOTO" in s["piloto"]
+    assert "¿Armar los pilotos de" in s["preguntas"][1]
+    assert "ninguna se radica" in s["preguntas"][1]
 
 
 def test_el_paso_3_marca_con_sus_rutas_y_sin_claves():
@@ -254,7 +271,7 @@ function vista(marcada) {
       marca: Object.assign({}, MARCA, { id: 9 }),
       informe: { estado: 'RADICADA', por_que: 'el DGH tiene la fecha de radicación', f_radicacion: '2026-11-04' } },
   ];
-  return { entidad: 'COOSALUD', carpeta: 'D:\\USUARIO CARTERA\\Documents\\SIIFA\\RADICACION\\COOSALUD', canal: CANAL,
+  return { entidad: 'COOSALUD', carpeta: 'D:\\USUARIO CARTERA\\Documents\\PRUEBAS PILOTOS\\RADICACION\\COOSALUD', canal: CANAL,
     hay_informe: true, informe_generado_en: '2026-11-05T08:00:00', informe_confirma: true,
     totales: { paquetes: 3, por_radicar: marcada ? 0 : 1, marcadas: marcada ? 2 : 1, confirmadas: 1, solo_informe: 0,
       valor_por_radicar: marcada ? 0 : 100000 },

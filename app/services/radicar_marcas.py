@@ -22,6 +22,10 @@ Reglas:
 - quitar no borra: queda quién, cuándo y por qué.
 
 Nada se envía: ni a la entidad ni por correo (RF-10).
+
+17-11-2026: los pilotos (una factura falsa por entidad, `HUS99…`) salen entre
+los paquetes armados de su entidad, marcados como `piloto`. Sirven para medir
+este paso sin tocar una factura de verdad.
 """
 
 from __future__ import annotations
@@ -82,9 +86,13 @@ def paquetes_armados(
 
     Los lee `armar_paquete.paquetes_armados`: lo anotado de cada paquete, esté en
     `_MOTOR_NO_SUBIR` o, en los armados hasta el 10-11-2026, en el `_ARMADO.json`
-    de adentro de la carpeta. No lee la carpeta PILOTO: la factura falsa nunca
-    se radica (RF-04). `alias`: los nombres viejos de la entidad, para encontrar
-    lo que se armó en la carpeta de otro nombre."""
+    de adentro de la carpeta. `alias`: los nombres viejos de la entidad, para
+    encontrar lo que se armó en la carpeta de otro nombre.
+
+    17-11-2026: la factura falsa del piloto de la entidad sale aquí, con
+    `piloto`. Se puede marcar, para medir el paso («nos servirá para medir bien
+    el flujo», RF-04), pero no se sube a ninguna entidad. La carpeta `PILOTO`
+    de antes de ese día se sigue sin leer."""
     return ap.paquetes_armados(entidad, base, alias)
 
 
@@ -239,6 +247,9 @@ def vista(
         "lista": {"nombre": lista.name, "fecha": lista.parent.name} if lista else None,
         "totales": {
             "paquetes": len(filas),
+            # Las facturas falsas de los pilotos (17-11-2026): van contadas en
+            # las demás cifras, y la pantalla dice cuántas son.
+            "pilotos": sum(1 for f in filas if f.get("piloto")),
             "por_radicar": cuenta[POR_RADICAR],
             "marcadas": cuenta[MARCADA],
             "confirmadas": cuenta[CONFIRMADA],
