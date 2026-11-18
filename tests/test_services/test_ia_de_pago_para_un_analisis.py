@@ -200,7 +200,11 @@ class TestQuienEscribe:
 # ── La ruta: quién la puede pedir y qué pasa sin la clave ─────────────────
 
 
-def _fijar_en_la_ruta(monkeypatch, modo, rol, clave="sk-de-prueba"):
+def _fijar_en_la_ruta(
+    monkeypatch, modo, rol, clave="sk-de-prueba", sin_soportes=None, con_adjuntos=False
+):
+    """`sin_soportes`: lo que contesta el sistema al preguntar por la carpeta de
+    soportes (None: el motor la alcanza). Devuelve cuántas veces se preguntó."""
     from app.api.routers import analizar as ruta
 
     cfg = SimpleNamespace(
@@ -210,8 +214,13 @@ def _fijar_en_la_ruta(monkeypatch, modo, rol, clave="sk-de-prueba"):
         groq_model_fallback_3="",
         anthropic_api_key=clave,
     )
+    preguntas = []
     monkeypatch.setattr(ruta, "cfg", cfg)
-    ruta._fijar_preferencia_ia(modo, None, SimpleNamespace(rol=rol), "prueba")
+    monkeypatch.setattr(
+        ruta, "_por_que_no_alcanza_los_soportes", lambda: preguntas.append(1) or sin_soportes
+    )
+    ruta._fijar_preferencia_ia(modo, None, SimpleNamespace(rol=rol), "prueba", con_adjuntos)
+    return len(preguntas)
 
 
 class TestLaRuta:
@@ -252,6 +261,124 @@ class TestLaRuta:
             assert pref.ia_de_pago() is False
 
         _en_contexto_nuevo(_)
+
+
+WINDOWS = "Windows contestó: El nombre de la cuenta destino es incorrecto."
+
+
+class TestSinSoportesALaVistaNoSeGasta:
+    """18-11-2026 (PN-44). Yesid, al preguntarle si el motor frena la IA de
+    pago cuando no alcanza el servidor: «solo se debe aplicar el concepto de
+    pago cuando sea un caso super complicado o dicifil de analizar y se necesita
+    que vea el soporte y saque un buen concepto». Ese día el servidor no
+    contestaba y los análisis seguían saliendo sin leer los soportes."""
+
+    def test_sin_alcanzar_el_servidor_no_se_lanza_y_dice_que_no_se_gasto(self, monkeypatch):
+        def _():
+            with pytest.raises(HTTPException) as e:
+                _fijar_en_la_ruta(monkeypatch, "pago", "SUPER_ADMIN", sin_soportes=WINDOWS)
+            assert e.value.status_code == 424
+            assert e.value.detail == (
+                "El análisis con la IA de pago no se lanzó y no se gastó nada. El motor no "
+                "alcanza el servidor de soportes en este momento, y la IA de pago es para que "
+                f"lea los soportes del caso. {WINDOWS} Adjunte los PDF del caso o espere a que "
+                "el servidor conteste. Con «Automático» el análisis sale como siempre."
+            )
+            assert pref.ia_de_pago() is False
+
+        _en_contexto_nuevo(_)
+
+    def test_si_la_carpeta_sencillamente_no_esta_tampoco_y_no_deja_un_hueco(self, monkeypatch):
+        def _():
+            with pytest.raises(HTTPException) as e:
+                _fijar_en_la_ruta(monkeypatch, "pago", "SUPER_ADMIN", sin_soportes="")
+            assert e.value.status_code == 424
+            assert "lea los soportes del caso. Adjunte los PDF del caso" in e.value.detail
+
+        _en_contexto_nuevo(_)
+
+    def test_con_los_pdf_adjuntos_a_mano_si_se_lanza(self, monkeypatch):
+        """El soporte que va a leer es el que adjuntó el gestor: no se le
+        pregunta nada al servidor."""
+
+        def _():
+            veces = _fijar_en_la_ruta(
+                monkeypatch, "pago", "SUPER_ADMIN", sin_soportes=WINDOWS, con_adjuntos=True
+            )
+            assert pref.ia_de_pago() is True and veces == 0
+
+        _en_contexto_nuevo(_)
+
+    def test_con_el_servidor_bien_se_lanza_y_se_pregunta_una_sola_vez(self, monkeypatch):
+        def _():
+            assert _fijar_en_la_ruta(monkeypatch, "pago", "SUPER_ADMIN") == 1
+            assert pref.ia_de_pago() is True
+
+        _en_contexto_nuevo(_)
+
+    @pytest.mark.parametrize("modo", ["automatico", "profundo", None, ""])
+    def test_lo_de_siempre_no_le_pregunta_nada_al_servidor(self, monkeypatch, modo):
+        """El freno es de la IA de pago. Un análisis corriente no hace un viaje
+        de más al servidor ni se frena: lo dice después, en «Revisado»."""
+
+        def _():
+            assert _fijar_en_la_ruta(monkeypatch, modo, "SUPER_ADMIN", sin_soportes=WINDOWS) == 0
+
+        _en_contexto_nuevo(_)
+
+    @pytest.mark.parametrize("rol", ["AUDITOR", "COORDINADOR"])
+    def test_a_quien_no_puede_pedirla_no_se_le_frena_el_analisis(self, monkeypatch, rol):
+        def _():
+            veces = _fijar_en_la_ruta(monkeypatch, "pago", rol, sin_soportes=WINDOWS)
+            assert veces == 0 and pref.ia_de_pago() is False
+
+        _en_contexto_nuevo(_)
+
+    def test_primero_se_dice_lo_de_la_clave(self, monkeypatch):
+        """Sin la clave no hay IA de pago: no se pregunta por el servidor."""
+
+        def _():
+            with pytest.raises(HTTPException) as e:
+                _fijar_en_la_ruta(
+                    monkeypatch, "pago", "SUPER_ADMIN", clave="", sin_soportes=WINDOWS
+                )
+            assert e.value.status_code == 409
+
+        _en_contexto_nuevo(_)
+
+
+class TestLaPreguntaAlServidor:
+    """`_por_que_no_alcanza_los_soportes`: None si lo alcanza; si no, lo que
+    contestó el sistema."""
+
+    def _preguntar(self, monkeypatch, raiz):
+        import app.services.soportes_autodiscovery_service as sas
+        from app.api.routers import analizar as ruta
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: SimpleNamespace(raiz=raiz))
+        return ruta._por_que_no_alcanza_los_soportes()
+
+    def test_con_la_carpeta_a_la_vista(self, monkeypatch, tmp_path):
+        assert self._preguntar(monkeypatch, tmp_path) is None
+
+    def test_con_el_servidor_sin_contestar(self, monkeypatch, tmp_path):
+        from tests._servidor_caido import tumbar_el_servidor
+
+        tumbar_el_servidor(monkeypatch, tmp_path)
+        assert self._preguntar(monkeypatch, tmp_path) == WINDOWS
+
+    def test_con_la_carpeta_que_no_existe(self, monkeypatch, tmp_path):
+        assert self._preguntar(monkeypatch, tmp_path / "no_esta") == ""
+
+    def test_sin_indice_no_se_frena_por_lo_que_no_se_pudo_preguntar(self, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+        from app.api.routers import analizar as ruta
+
+        def sin_indice():
+            raise RuntimeError("sin índice")
+
+        monkeypatch.setattr(sas, "get_indexer", sin_indice)
+        assert ruta._por_que_no_alcanza_los_soportes() is None
 
 
 class TestLoQueSabeLaPantalla:

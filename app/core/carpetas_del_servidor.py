@@ -14,16 +14,19 @@ La causa de las dos últimas es una sola: `Path.exists()` (y `is_dir()`,
 cuenta. Solo calla ante «no existe»; con cualquier otro error, lanza. El motor
 del PC corre con Python 3.12, donde eso sigue siendo así.
 
-Aquí queda una sola forma de preguntar (`mirar`, `mirar_archivo`) y una sola
-forma de decir por qué no se pudo (`motivo`), para que todas las pantallas lo
-digan igual.
+Aquí queda una sola forma de preguntar (`mirar`) y una sola forma de decir por
+qué no se pudo (`motivo`), para que todas las pantallas lo digan igual.
+
+El mismo día salió lo que sigue de ahí: «no se pudo mirar» no es «no hay». Lo
+que iba a concluir algo de una carpeta que no se dejó mirar (que a una factura
+le falta el RIPS, que no tiene archivos) no lo concluye: lanza `SinServidor`.
 """
 
 from __future__ import annotations
 
 import os
 import stat
-from typing import Any, NamedTuple, Optional
+from typing import Any, Iterable, NamedTuple, Optional
 
 # «No existe ese archivo o esa carpeta» (2 y 3). Los demás «no encontrado» de
 # Windows son de red: «No se ha encontrado la ruta de acceso de la red» (53),
@@ -83,12 +86,54 @@ def motivo(e: Optional[BaseException]) -> str:
     - Cualquier otro error (de red, de cuenta): lo que contestó Windows, que es
       lo que sistemas necesita oír. Solo el mensaje: sin el código ni la ruta.
     """
+    if isinstance(e, SinServidor):
+        return str(e)  # ya es la frase para el auditor
     if isinstance(e, PermissionError):
         return "La cuenta con la que corre el motor no tiene permiso sobre esa carpeta."
     if isinstance(e, OSError) and not _no_existe_y_nada_mas(e):
         dicho = str(e.strerror or "").strip().rstrip(".")
         return f"Windows contestó: {dicho or e}."
     return ""
+
+
+class SinServidor(OSError):
+    """El sistema no dejó mirar una carpeta del servidor, y por eso algo NO se hizo.
+
+    «No se pudo mirar» no es «no hay». Con el servidor sin contestar, el motor
+    llegó a decir «le falta el XML, el RIPS y el CUV» y a armar un paquete vacío
+    encima del bueno. Quien iba a concluir algo de esas carpetas lanza esto en
+    vez de concluirlo. El texto ya es el aviso para el auditor: sin la ruta.
+    `dicho` es solo lo que contestó el sistema, para armar otro aviso con eso.
+    """
+
+    def __init__(self, aviso: str, dicho: str = ""):
+        super().__init__(aviso)
+        self.dicho = dicho
+
+
+def lo_que_impide_mirar(carpetas: Iterable[Any]) -> str:
+    """Lo que contestó el sistema de la primera de esas carpetas que no dejó
+    mirar, en una frase. «» si las deja mirar todas, o si sencillamente no
+    existen. Es un viaje al servidor por carpeta, y se detiene en la primera."""
+    for carpeta in carpetas:
+        dicho = mirar(carpeta).motivo
+        if dicho:
+            return dicho
+    return ""
+
+
+def por_que_no_se_lee(e: OSError, si_ya_no_existe: str) -> str:
+    """Por qué no se pudo leer una carpeta que el motor conocía, para la lista
+    de «carpetas que no se pudieron leer».
+
+    A una ruta de red que no se encuentra Windows le contesta «no encontrado»
+    (53, 67), igual que a una carpeta borrada. Antes las dos salían como «ya no
+    existe: la renombraron o la movieron»; con el servidor caído eso es falso.
+    """
+    if isinstance(e, PermissionError):
+        return "El motor no tiene permiso para abrirla."
+    dicho = motivo(e)
+    return f"El motor no la alcanza en este momento. {dicho}" if dicho else si_ya_no_existe
 
 
 def es_del_servidor(ruta: Any) -> bool:
@@ -109,6 +154,8 @@ def aviso_de(e: BaseException) -> Optional[str]:
     sigue saliendo como «error inesperado». El aviso NO nombra la ruta: puede
     salir en una dirección que contesta sin sesión.
     """
+    if isinstance(e, SinServidor):
+        return str(e)
     if not isinstance(e, OSError):
         return None
     if not (es_del_servidor(e.filename) or es_del_servidor(getattr(e, "filename2", None))):

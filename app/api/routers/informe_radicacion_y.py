@@ -188,7 +188,8 @@ class FacturasOut(DelInformeOut):
 
 class ObligatorioOut(BaseModel):
     que: str
-    #: ENCONTRADO, DENTRO DEL ZIP, VER LA NOTA, ES DE OTRA FACTURA o FALTA.
+    #: ENCONTRADO, DENTRO DEL ZIP, VER LA NOTA, ES DE OTRA FACTURA, FALTA o
+    #: NO SE PUDO MIRAR (no se encontró, pero su carpeta no se dejó abrir).
     estado: str
     archivo: str
     detalle: str
@@ -292,7 +293,8 @@ class CuentaOut(BaseModel):
 
 
 class PaqueteOut(BaseModel):
-    #: COMPLETO, INCOMPLETO, PARA REVISAR o SIN ARCHIVOS EN Y:.
+    #: COMPLETO, INCOMPLETO, PARA REVISAR, SIN ARCHIVOS EN Y: o NO SE PUDO
+    #: REVISAR (el servidor no dejó abrir una carpeta de la factura).
     estado: str
     pendiente: list[str]
 
@@ -310,6 +312,8 @@ class DetalleOut(BaseModel):
     net22: Optional[Net22Out] = None
     cuenta: CuentaOut
     paquete: PaqueteOut
+    #: «» si se abrieron todas las carpetas de la factura; si no, por qué no.
+    sin_mirar: str = ""
     pdf_mirados: bool
     pdf_sin_reconocer: int
     avisos: list[str]
