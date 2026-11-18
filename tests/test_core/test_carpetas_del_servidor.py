@@ -183,3 +183,77 @@ class TestElAvisoDeUnErrorSinAtajar:
         e = OSError()
         e.filename = SERVIDOR
         assert "Windows no dijo por qué." in cds.aviso_de(e)
+
+
+class TestNoSePudoMirarNoEsNoHay:
+    """Lo que salió al seguir revisando ese mismo día: sin el servidor, el motor
+    llegó a decir «le falta el XML, el RIPS y el CUV» y a armar un paquete vacío
+    encima del bueno. Quien concluye algo de una carpeta pregunta primero."""
+
+    def test_lo_que_impide_mirar_es_lo_que_contesto_windows(self, tmp_path, monkeypatch):
+        (tmp_path / "ENV-1" / "HUS1").mkdir(parents=True)
+        (tmp_path / "ENV-1" / "HUS2").mkdir()
+        carpetas = [tmp_path / "ENV-1" / "HUS1", tmp_path / "ENV-1" / "HUS2"]
+        assert cds.lo_que_impide_mirar(carpetas) == ""
+        tumbar_el_servidor(monkeypatch, tmp_path / "ENV-1" / "HUS2")
+        assert cds.lo_que_impide_mirar(carpetas) == f"Windows contestó: {MENSAJE}."
+
+    def test_una_carpeta_que_no_existe_no_impide_nada(self, tmp_path):
+        """Eso lo dice cada archivo: «no se pudo copiar», «ya no existe»."""
+        assert cds.lo_que_impide_mirar([tmp_path / "no_esta", "", None]) == ""
+
+    def test_se_detiene_en_la_primera_que_no_deja(self, tmp_path, monkeypatch):
+        """Con la red caída cada pregunta puede tardar: no se hacen de más."""
+        tumbar_el_servidor(monkeypatch, tmp_path)
+        preguntadas = []
+        real = cds.mirar
+        monkeypatch.setattr(cds, "mirar", lambda r: preguntadas.append(r) or real(r))
+        assert cds.lo_que_impide_mirar([tmp_path / "a", tmp_path / "b", tmp_path / "c"])
+        assert preguntadas == [tmp_path / "a"]
+
+    def test_sin_servidor_es_un_error_de_archivos_con_el_aviso_listo(self):
+        e = cds.SinServidor("El motor no alcanza la carpeta.", "Windows contestó: X.")
+        assert isinstance(e, OSError)
+        assert str(e) == "El motor no alcanza la carpeta." and e.dicho == "Windows contestó: X."
+        # No se le vuelve a poner «Windows contestó» ni «error inesperado» encima.
+        assert cds.motivo(e) == "El motor no alcanza la carpeta."
+        assert cds.aviso_de(e) == "El motor no alcanza la carpeta."
+
+    def test_sin_servidor_llega_a_la_pantalla_como_que_no_alcanza_el_servidor(self):
+        from app.core.errores_para_el_auditor import (
+            CODIGO_SIN_SERVIDOR,
+            respuesta_de_error_no_previsto,
+        )
+
+        codigo, texto = respuesta_de_error_no_previsto(
+            "POST", "/radicacion-y/generar", cds.SinServidor("El motor no alcanza la carpeta.")
+        )
+        assert codigo == CODIGO_SIN_SERVIDOR and texto.startswith("El motor no alcanza la carpeta.")
+
+    @pytest.mark.parametrize(
+        ("codigo", "dijo"),
+        [
+            (53, "No se ha encontrado la ruta de acceso de la red"),
+            (67, "No se encuentra el nombre de red"),
+        ],
+    )
+    def test_la_red_que_no_se_encuentra_no_es_una_carpeta_borrada(self, codigo, dijo):
+        """Windows contesta «no encontrado» a las dos cosas. Antes las dos
+        salían como «ya no existe: la renombraron o la movieron»."""
+        e = error_de_windows(SERVIDOR, codigo, dijo, FileNotFoundError, 2)
+        assert cds.por_que_no_se_lee(e, "Ya no existe.") == (
+            f"El motor no la alcanza en este momento. Windows contestó: {dijo}."
+        )
+
+    def test_la_que_de_verdad_no_existe_dice_lo_que_diga_quien_llama(self):
+        e = error_de_windows("C:\\x\\HUS1", 3, "No se encuentra la ruta", FileNotFoundError, 2)
+        assert cds.por_que_no_se_lee(e, "Ya no existe.") == "Ya no existe."
+        assert cds.por_que_no_se_lee(FileNotFoundError(2, "No such file"), "Ya no.") == "Ya no."
+
+    def test_sin_permiso_y_el_error_del_dia(self):
+        assert cds.por_que_no_se_lee(PermissionError(13, "Acceso denegado"), "x") == (
+            "El motor no tiene permiso para abrirla."
+        )
+        assert cds.por_que_no_se_lee(error_de_windows(SERVIDOR), "x") == (
+            f"El motor no la alcanza en este momento. Windows contestó: {MENSAJE}."
+        )

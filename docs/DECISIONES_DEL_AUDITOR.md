@@ -2272,6 +2272,24 @@ fue precisando. Lo propio de cada entidad está en su frente.
     la carpeta del PDF. Lo que falta por saber está en P-180 y en P-213.
     *(10-11-2026 · chat de ese día; 17-11-2026 ·
     `bitacora/2026-11-17_0947_positiva-la-hus573099-…`)*
+- **OT-13 · PROTEGER es la que antes se llamaba CAJACOPI, y PPL se guía por
+  el NIT.** Yesid, el 18-11-2026, al preguntarle por dónde se contesta cada
+  una (P-223):
+  1. **PROTEGER:** «cajacopi era como se llamaba ahora se llama proteger
+     entonces se le contesta a proteger». Es una sola entidad con nombre
+     nuevo. → *Sin preguntar:* a PROTEGER se le contesta por el canal de la
+     ficha de su NIT (901543211), que todavía se llama «CAJACOPI EPS S.A.S.».
+  2. **PPL:** «ppl puede ser fomag o policia guiarse por el numero nit». →
+     *Sin preguntar:* la ficha de una glosa de PPL sale por el NIT que trae la
+     glosa, no por el nombre.
+  - *Lo que se sigue de ahí (lo dice Claude, no Yesid):* la del libro del
+    17-11 («… LA PREVISORA S.A. PPL 2024») trae el NIT 830053105, que es el de
+    la ficha de FOMAG: por esa regla va con la ficha de FOMAG.
+  - *Falta hacerlo en el motor:* hoy las dos salen «por confirmar», y a PPL no
+    se le ofrece el robot ni el portal de FOMAG.
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -3272,6 +3290,21 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     arriba y deja por lo menos unos tres renglones a cada lado del corte. La
     misma tabla se usa en el oficio de devolución (PA-01) y en la evidencia
     del ADRES (`app/services/tabla_pdf_entre_hojas.py`).
+- **MC-24 · Cuando una glosa llega ratificada, de la primera respuesta se
+  conserva todo.** Yesid, el 18-11-2026, al preguntarle qué se conserva de la
+  primera respuesta cuando la glosa llega ratificada (P-93): «todo porque es
+  lo que se va a llevar a conciliar».
+  → *Sin preguntar:* no se borra nada de lo que se contestó la primera vez.
+  - *Lo que hoy se pierde al llegar la ratificación (visto el 17-11-2026):* la
+    fecha en que se radicó la factura y el número de radicado de la primera
+    respuesta. El escrito de esa respuesta ya se guarda desde el 17-11, en el
+    historial de la glosa, y la mesa lo muestra.
+  - *Falta hacerlo en el motor.* Ojo con la fecha: el texto fijo en lote
+    cuenta los días hábiles con ella y sacaba RE9502 de más (está contado en
+    P-93). Hay que guardarla sin que ese camino la use para el plazo.
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -5109,9 +5142,57 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       que no se puede en vez de escribir callado con la IA de siempre.
   - *No decide lo de P-199, punto 7,* que es si la página sigue mandando
     sola a Claude los casos complejos.
+  - → *18-11-2026:* para qué se usa lo precisó Yesid en PN-44.
 
   *(17-11-2026 · chat de ese día · `app/services/preferencia_ia.py`,
   `app/services/glosa_service.py`, `static/index.html`)*
+- **PN-44 · La IA de pago es para el caso difícil, cuando hace falta que lea
+  el soporte.** Yesid, el 18-11-2026, al preguntarle si el motor frena la IA
+  de pago cuando no alcanza el servidor (P-225): «solo se debe aplicar el
+  concepto de pago cuando sea un caso super complicado o dicifil de analizar y
+  se necesita que vea el soporte y saque un buen concepto».
+  → *Sin preguntar:* no se propone pasar por la IA de pago un caso corriente,
+  ni uno en el que no vaya a leer el soporte.
+  - *Cómo quedó en el motor (lo propuso Claude, a partir de esa frase):*
+    - Si el motor **no alcanza el servidor de soportes** y nadie adjuntó los
+      PDF, el análisis con la IA de pago **no se lanza y no se gasta**. La
+      pantalla dice por qué y qué hacer: adjuntar los PDF del caso, esperar a
+      que el servidor conteste, o usar «Automático».
+    - Con los PDF adjuntos a mano sí se lanza: ese es el soporte que lee.
+    - El análisis corriente no se frena: sale como siempre y dice en
+      «Revisado» que no pudo abrir los soportes.
+    - Donde se escoge, y en la pregunta del costo, la pantalla dice para qué
+      es: «Es para el caso difícil, cuando hace falta que la IA lea el soporte
+      y saque un buen concepto». Antes decía «aunque el caso no sea complejo».
+  - *Lo que no se hizo, porque Yesid no lo dijo:* el motor no decide cuál caso
+    es «super complicado»; lo sigue escogiendo el administrador, glosa por
+    glosa. Y lo de la factura sin soportes guardados está en P-226.
+
+  *(18-11-2026 · chat de ese día · `app/api/routers/analizar.py`,
+  `static/index.html` ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **PN-45 · El motor tiene que distinguir las devoluciones de las glosas.**
+  Yesid, el 18-11-2026, al preguntarle si está bien contestar como glosa las
+  filas marcadas como devolución (P-224): «tiene que identificar las
+  devoluciones y las glosas por eso el excel biene con sus hojas donde detalla
+  las ratificadas las glosas y las devoluciones».
+  → *Sin preguntar:* una devolución no se contesta como una glosa. Lo que es
+  cada fila lo dice la hoja del libro en la que viene.
+  - *Falta hacerlo en el motor:* hoy la fila marcada «S» en «DEVOLUCION S/N»
+    se guarda con su marca, pero se contesta como cualquier glosa (P-224).
+    Primero hay que mirar cómo lee «Subir Excel» cada hoja.
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **PN-46 · La glosa ratificada sale cerrada, no en «Abiertas».** Yesid, el
+  18-11-2026, al preguntarle si la ratificada sin respuesta radicada debe
+  salir entre las abiertas (P-220): «deben salir cerradas ya que las
+  ratificadas se van con una respuesta automatica».
+  → *Sin preguntar:* la bandeja sigue como está: la RATIFICADA cuenta como
+  cerrada y tiene su pestaña, «Ratificadas». No hubo que cambiar nada.
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6407,6 +6488,9 @@ aquí y pasa a su frente.
   *Mientras tanto:* el motor muestra la ficha de ese NIT con el aviso «Por
   confirmar», y a PPL no le ofrece el robot ni el portal de FOMAG.
   *(17-11-2026 · libro del 17-11, hoja I · decide Yesid)*
+  → *18-11-2026:* Yesid: «cajacopi era como se llamaba ahora se llama proteger
+  entonces se le contesta a proteger» y «ppl puede ser fomag o policia guiarse
+  por el numero nit» (OT-13). Falta quitar el «por confirmar» en el motor.
 - **P-224 · Las filas de la lista marcadas como devolución («S»): ¿se
   contestan como glosa?** De las 15 facturas del 17-11, dos traen «S» en
   «DEVOLUCION S/N»: la HUS0000220099 de BOLIVAR y la HUS0000568991 del
@@ -6415,6 +6499,9 @@ aquí y pasa a su frente.
   texto de extemporánea (706 días) y la del Dispensario la escribe la IA.
   *Mientras tanto:* como hoy.
   *(17-11-2026 · libro del 17-11 · decide Yesid)*
+  → *18-11-2026:* Yesid: «tiene que identificar las devoluciones y las glosas
+  por eso el excel biene con sus hojas donde detalla las ratificadas las
+  glosas y las devoluciones» (PN-45). No está bien como hoy: falta hacerlo.
 - **P-225 · Con el servidor de soportes caído, ¿el motor frena la IA de pago?**
   El 18-11-2026 el PC del motor perdió la entrada a `\\Prime` (Windows
   contestaba «El nombre de la cuenta destino es incorrecto») y los análisis
@@ -6429,6 +6516,16 @@ aquí y pasa a su frente.
   - *Mientras tanto:* no se frena; se avisa después, en «Revisado».
 
   *(18-11-2026 · fotos del PC de ese día · decide Yesid)*
+  → *18-11-2026:* Yesid: «solo se debe aplicar el concepto de pago cuando sea
+  un caso super complicado o dicifil de analizar y se necesita que vea el
+  soporte y saque un buen concepto» (PN-44). Ya se frena.
+- **P-226 · La IA de pago en una factura que no tiene soportes guardados.**
+  Sale de PN-44: la IA de pago es para cuando «se necesita que vea el
+  soporte». Si el servidor contesta pero la factura no tiene ningún soporte en
+  él, y nadie adjuntó los PDF, tampoco hay soporte que ver. *Lo propone
+  Claude:* que en ese caso tampoco se lance, con el mismo aviso. *Mientras
+  tanto:* se lanza, y «Revisado» dice que no encontró soportes.
+  *(18-11-2026 · lo propuso Claude · decide Yesid; es plata)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
@@ -7197,6 +7294,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     «La respuesta que se dio a la glosa inicial». Antes se perdía, porque el
     texto de la ratificada se escribía encima. Sigue sin decidir lo de arriba:
     qué se hace con una inicial ya contestada que llega otra vez.
+  - → *18-11-2026:* Yesid, sobre qué se conserva de la primera respuesta: «todo
+    porque es lo que se va a llevar a conciliar» (MC-24). Falta hacerlo. No
+    contestó lo otro: si una inicial ya contestada que llega en la hoja de
+    ratificadas es la ratificación o es la misma glosa.
 - **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
   guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
   del formulario (antes solo guardaba la de recepción, y re-analizar le
@@ -8885,6 +8986,8 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* la regla no cambió; con «Abiertas» vacía la pantalla dice
   cuántas ratificadas hay y manda a su pestaña.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *18-11-2026:* Yesid: «deben salir cerradas ya que las ratificadas se van
+  con una respuesta automatica» (PN-46). Queda como está.
 - **P-221 · «Re-analizar» una glosa ratificada la escribe como respuesta
   inicial.** Salió del mismo recorrido (paso 8: «si llega de nuevo se arma la
   respuesta de ratificacion»). La glosa que llega ratificada queda con el

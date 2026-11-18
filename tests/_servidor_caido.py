@@ -9,6 +9,8 @@ pantalla lo diga en claro (no es un archivo de pruebas: no empieza por `test_`).
 
 from __future__ import annotations
 
+import builtins
+import io
 import os
 
 MENSAJE = "El nombre de la cuenta destino es incorrecto"
@@ -28,7 +30,7 @@ def error_de_windows(
 def tumbar_el_servidor(monkeypatch, raiz, **como) -> None:
     """Desde aquí, todo lo que se pregunte de `raiz` contesta el error de Windows.
     Lo demás del disco sigue igual."""
-    real_stat, real_scandir = os.stat, os.scandir
+    real_stat, real_scandir, real_listdir, real_open = os.stat, os.scandir, os.listdir, io.open
     prefijo = str(raiz)
 
     def es_de_alla(ruta) -> bool:
@@ -47,5 +49,19 @@ def tumbar_el_servidor(monkeypatch, raiz, **como) -> None:
             raise error_de_windows(ruta, **como)
         return real_scandir(ruta, *a, **k)
 
+    def listdir(ruta=".", *a, **k):
+        if es_de_alla(ruta):
+            raise error_de_windows(ruta, **como)
+        return real_listdir(ruta, *a, **k)
+
+    def abrir(ruta, *a, **k):
+        if es_de_alla(ruta):
+            raise error_de_windows(ruta, **como)
+        return real_open(ruta, *a, **k)
+
     monkeypatch.setattr(os, "stat", stat)
     monkeypatch.setattr(os, "scandir", scandir)
+    monkeypatch.setattr(os, "listdir", listdir)
+    # Abrir un archivo de allá tampoco se puede (`open`, `Path.read_bytes`, un ZIP).
+    monkeypatch.setattr(io, "open", abrir)
+    monkeypatch.setattr(builtins, "open", abrir)

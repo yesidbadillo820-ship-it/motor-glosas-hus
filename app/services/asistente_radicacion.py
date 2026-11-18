@@ -49,6 +49,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from app.core import carpetas_del_servidor
 from app.services import evidencia_radicacion as ev
 from app.services import informe_radicacion_y as inf
 from app.services import radicar_facturas as rf
@@ -1081,12 +1082,19 @@ DENTRO_DEL_ZIP = "DENTRO DEL ZIP"
 VER_LA_NOTA = "VER LA NOTA"
 ES_DE_OTRA_FACTURA = "ES DE OTRA FACTURA"
 FALTA = "FALTA"
+#: No se encontró, pero tampoco se pudo mirar su carpeta: no se sabe si falta.
+SIN_MIRAR = "NO SE PUDO MIRAR"
 
 PAQUETE_COMPLETO = "COMPLETO"
 PAQUETE_INCOMPLETO = "INCOMPLETO"
 PAQUETE_PARA_REVISAR = "PARA REVISAR"
 #: En Y: no hay ningún archivo con el número de la factura: no hay qué revisar.
 PAQUETE_SIN_ARCHIVOS = "SIN ARCHIVOS EN Y:"
+#: El sistema no dejó abrir una carpeta de la factura (18-11-2026: el servidor
+#: no contestaba). No es «incompleto»: de lo que no se miró no se concluye nada.
+PAQUETE_SIN_MIRAR = "NO SE PUDO REVISAR"
+#: Lo que se dice de un archivo de una carpeta que no se dejó abrir.
+NO_SE_ABRIO = "No se abrió: el motor no alcanza su carpeta en este momento."
 
 #: El orden importa: lo más preciso primero («RESUMEN DE HISTORIA CLINICA» es
 #: la epicrisis, no la historia).
@@ -1424,6 +1432,21 @@ def _mirar_pdf(ruta_abs: str, tamano: int) -> tuple[str, str]:
     return "", "La primera página no trae el título de ningún documento que el motor conozca."
 
 
+def _aviso_sin_mirar(sin_mirar: dict[str, str], carpetas: list[str]) -> str:
+    """La frase para el auditor cuando el sistema no dejó abrir una carpeta de
+    la factura, con lo que contestó. «» si se abrieron todas."""
+    if not sin_mirar:
+        return ""
+    if len(carpetas) == 1:
+        cuales = "la carpeta de esta factura"
+    elif len(sin_mirar) == len(carpetas):
+        cuales = "las carpetas de esta factura"
+    else:
+        cuales = f"{len(sin_mirar)} de las {len(carpetas)} carpetas de esta factura"
+    dicho = sorted(sin_mirar.values())[0]
+    return f"El motor no pudo abrir {cuales} en el servidor de soportes. {dicho}"
+
+
 def _en_net22(guardada: Optional[dict]) -> Optional[dict]:
     """Lo que tiene la factura en el servidor de Facturación. De una factura
     que no ha llegado a Y: se mira su carpeta de net22 AHORA; de las demás, lo
@@ -1499,7 +1522,13 @@ def detalle(
             "los archivos de esta factura."
         )
     carpetas = sorted({os.path.dirname(e["ruta"]) for e in entradas})
-    listados, ilegibles = inf.listar_carpetas(carpetas, hilos=4) if carpetas else ({}, {})
+    # Las que el SISTEMA no dejó mirar (el servidor no contesta, o sin permiso),
+    # con lo que contestó. De ellas se muestra lo que tenía el índice, sin abrir
+    # nada y sin concluir que algo falta: «no se pudo mirar» no es «no hay».
+    sin_mirar: dict[str, str] = {}
+    listados, ilegibles = (
+        inf.listar_carpetas(carpetas, hilos=4, sin_mirar=sin_mirar) if carpetas else ({}, {})
+    )
     del_indice = [
         inf.Archivo(e["ruta"], e["nombre_archivo"], int(e.get("tamano_kb") or 0) * 1024)
         for e in entradas
@@ -1529,6 +1558,16 @@ def detalle(
     raiz = str(getattr(indexer, "raiz", "") or meta.get("raiz") or "")
     for carpeta, motivo in sorted(ilegibles.items()):
         avisos.append(f"No se pudo leer la carpeta {_relativa(carpeta, raiz)}: {motivo}")
+    if not carpetas and raiz:
+        # Sin carpetas que listar no se nota que el servidor no contesta: se
+        # pregunta por la de soportes, para que «no hay archivos» no se lea
+        # como algo visto hoy.
+        dicho = carpetas_del_servidor.mirar(raiz).motivo
+        if dicho:
+            avisos.append(
+                f"El motor no alcanza el servidor de soportes en este momento. {dicho} Lo que "
+                "se dice aquí es lo que sabía de su último recorrido."
+            )
     mios, _sin_numero = inf.archivos_de_la_factura(clave, carpetas, listado_de, facturas_en, ajenos)
 
     documentos: list[dict] = []
@@ -1564,9 +1603,14 @@ def detalle(
         contenido = ""
         pista = ""
         adentro: list[dict] = []
+        # De una carpeta que no se dejó mirar no se abre nada: cada intento
+        # fallaría igual (y con la red caída, después de esperar).
+        cerrada = carpeta in sin_mirar
         # El XML, el RIPS y el CUV se validan por dentro, no por el nombre.
         if r.codigo in ("XML", "RIPS", "CUV"):
-            if r.codigo == "XML":
+            if cerrada:
+                contenido, explicacion = "", NO_SE_ABRIO
+            elif r.codigo == "XML":
                 contenido, explicacion = comprobar_xml(a.ruta, clave)
             else:
                 contenido, explicacion = comprobar_rips_o_cuv(_leer_pequeno(a.ruta), clave)
@@ -1605,10 +1649,14 @@ def detalle(
                     "está en la carpeta de esta factura: confirme de cuál es.",
                 )
         if r.codigo == "COMPRIMIDO" and a.nombre.lower().endswith(".zip"):
-            lista, problema = _dentro_del_zip(a.ruta)
+            lista, problema = (None, NO_SE_ABRIO) if cerrada else _dentro_del_zip(a.ruta)
             if lista is None:
                 zip_sin_abrir.append(a.nombre)
-                estado, por_que = REVISION_HUMANA, _mas(por_que, problema)
+                # El que no se abrió por el servidor no es para que alguien lo
+                # mire: es para volver a leer cuando el servidor conteste.
+                peor = CON_OBSERVACION if cerrada else REVISION_HUMANA
+                estado = max(estado, peor, key=lambda e: _RANGO.get(e, 0))
+                por_que = _mas(por_que, problema)
             else:
                 for nombre_z, tamano_z in lista:
                     rz = inf.revisar_nombre(nombre_z, clave, tamano_z)
@@ -1636,8 +1684,10 @@ def detalle(
                 por_que, "No es un .zip: el motor no puede ver lo que trae sin descomprimirlo."
             )
         if mirar_pdf and r.codigo in _SIN_RECONOCER and a.nombre.lower().endswith(".pdf"):
-            mirados += 1
-            if mirados > TOPE_PDF:
+            mirados += 0 if cerrada else 1
+            if cerrada:
+                sugiere, pista = "", NO_SE_ABRIO
+            elif mirados > TOPE_PDF:
                 sugiere, pista = "", f"No se abrió: se miran por dentro los primeros {TOPE_PDF}."
             else:
                 sugiere, pista = _mirar_pdf(a.ruta, a.tamano)
@@ -1671,7 +1721,7 @@ def detalle(
                 "nombre_de_otra": nombre_de_otra,
             }
         )
-    _marcar_duplicados(documentos)
+    _marcar_duplicados([d for d in documentos if os.path.dirname(d["ruta"]) not in sin_mirar])
 
     # Lo que la norma exige siempre: el XML, el RIPS y el CUV (`_obligatorios`).
     txt_envio = ""
@@ -1691,7 +1741,14 @@ def detalle(
     for que, codigo in (("XML de la factura", "XML"), ("RIPS", "RIPS"), ("CUV", "CUV")):
         sueltos = [d for d in documentos if d["tipo"] == codigo]
         en_txt = [d for d in documentos if d["tipo"] == "RIPS TXT"] if codigo == "RIPS" else []
-        if que in faltan:
+        if que in faltan and sin_mirar:
+            estado_o, archivo_o = SIN_MIRAR, ""
+            texto = "No se sabe si está: el motor no pudo abrir la carpeta de la factura." + (
+                f" Puede estar dentro de {', '.join(sorted(zip_sin_abrir))}, que no se abrió."
+                if zip_sin_abrir
+                else ""
+            )
+        elif que in faltan:
             estado_o, archivo_o = FALTA, ""
             texto = "No está en las carpetas de la factura." + (
                 f" Puede estar dentro de {', '.join(sorted(zip_sin_abrir))}, que no se pudo abrir."
@@ -1732,7 +1789,14 @@ def detalle(
         obligatorios, faltantes = [], []
 
     cuenta = {e: sum(1 for d in documentos if d["estado"] == e) for e in ESTADOS_DE_DOCUMENTO}
+    aviso_sin_mirar = _aviso_sin_mirar(sin_mirar, carpetas)
     pendiente = []
+    if aviso_sin_mirar:
+        pendiente.append(
+            f"{aviso_sin_mirar} Lo que se ve aquí sale de lo que el motor ya conocía: no se "
+            "abrieron los archivos y no se puede decir qué falta. Vuelva a leerla cuando el "
+            "servidor conteste."
+        )
     if not documentos:
         pendiente.append("En Y: no hay ningún archivo con el número de esta factura.")
     if faltantes:
@@ -1758,6 +1822,8 @@ def detalle(
             pendiente.append(uno if cuenta[estado_d] == 1 else varios.format(n=cuenta[estado_d]))
     if not documentos:
         estado_paquete = PAQUETE_SIN_ARCHIVOS
+    elif sin_mirar:
+        estado_paquete = PAQUETE_SIN_MIRAR
     elif faltantes or de_otra_factura:
         estado_paquete = PAQUETE_INCOMPLETO
     elif cuenta[MAL_NOMBRADO] or cuenta[REVISION_HUMANA] or cuenta[DUPLICADO] or por_la_nota:
@@ -1824,6 +1890,8 @@ def detalle(
             "faltantes": len(faltantes),
         },
         "paquete": {"estado": estado_paquete, "pendiente": pendiente},
+        # «» si se abrieron todas sus carpetas; si no, por qué no (18-11-2026).
+        "sin_mirar": aviso_sin_mirar,
         "pdf_mirados": bool(mirar_pdf),
         "pdf_sin_reconocer": sum(
             1

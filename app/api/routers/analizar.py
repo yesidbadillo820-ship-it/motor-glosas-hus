@@ -2474,14 +2474,36 @@ def get_glosa_service() -> GlosaService:
     )
 
 
+def _por_que_no_alcanza_los_soportes() -> Optional[str]:
+    """None si el motor alcanza la carpeta de soportes. Si no, lo que contestó
+    el sistema, en una frase («» si sencillamente no la encuentra). Es un solo
+    viaje al servidor."""
+    from app.core import carpetas_del_servidor
+    from app.services.soportes_autodiscovery_service import get_indexer
+
+    try:
+        raiz = get_indexer().raiz
+    except Exception:  # noqa: BLE001 — sin índice no se frena por lo que no se pudo preguntar
+        return None
+    mirada = carpetas_del_servidor.mirar(raiz)
+    return None if mirada.existe else mirada.motivo
+
+
 def _fijar_preferencia_ia(
-    modo_ia: Optional[str], modelo_groq: Optional[str], current_user, req_id: str
+    modo_ia: Optional[str],
+    modelo_groq: Optional[str],
+    current_user,
+    req_id: str,
+    con_adjuntos: bool = False,
 ) -> None:
     """MP-06 (19-10-2026, «P-77 - si»): lo escogido para este análisis.
 
     El modelo solo lo escoge el administrador (regla del 06-10) y solo si está
     en la cadena vigente; si no, se ignora y queda anotado. «IA de pago»
     (17-11-2026) también es solo del administrador, y sin la clave no se lanza.
+
+    `con_adjuntos`: el gestor adjuntó a mano los PDF del caso. Sin ellos, y sin
+    alcanzar el servidor de soportes, la IA de pago tampoco se lanza (PN-44).
     """
     from app.services import modelos_groq, preferencia_ia
     from app.services.estado_ia_modelos import es_admin
@@ -2504,6 +2526,25 @@ def _fijar_preferencia_ia(
             "El motor no tiene configurada la IA de pago (falta la clave de Anthropic). "
             "El análisis no se lanzó: escoja «Automático» o configure la clave.",
         )
+    # 18-11-2026 (PN-44, respuesta de Yesid a P-225): «solo se debe aplicar el
+    # concepto de pago cuando sea un caso super complicado o dicifil de analizar
+    # y se necesita que vea el soporte y saque un buen concepto». Si el motor no
+    # alcanza el servidor de soportes y nadie adjuntó los PDF, la IA de pago no
+    # tiene soporte que ver: no se lanza y no se gasta. Ese día el servidor no
+    # contestaba y los análisis seguían saliendo sin leerlos.
+    if pidio_pago and admin and not con_adjuntos:
+        dicho = _por_que_no_alcanza_los_soportes()
+        if dicho is not None:
+            from app.core.errores_para_el_auditor import CODIGO_SIN_SERVIDOR
+
+            raise HTTPException(
+                CODIGO_SIN_SERVIDOR,
+                "El análisis con la IA de pago no se lanzó y no se gastó nada. El motor no "
+                "alcanza el servidor de soportes en este momento, y la IA de pago es para que "
+                f"lea los soportes del caso.{' ' + dicho if dicho else ''} Adjunte los PDF del "
+                "caso o espere a que el servidor conteste. Con «Automático» el análisis sale "
+                "como siempre.",
+            )
     modo, modelo = preferencia_ia.fijar(modo_ia, modelo_groq, es_admin=admin, cadena=cadena)
     if pidio_pago and not admin:
         logger.info(
@@ -2592,7 +2633,12 @@ async def analizar_async(
         raise
     _overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
     # Se fija ANTES de crear la tarea: `create_task` copia el contexto.
-    _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, _tid)
+    try:
+        _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, _tid, bool(_archivos))
+    except HTTPException as e:
+        # El análisis no arrancó: su número no queda «en curso» media hora.
+        _res.cerrar_error(_tid, str(e.detail), e.status_code)
+        raise
     asyncio.create_task(
         _correr_analisis_en_fondo(
             trace_id=_tid,
@@ -3166,7 +3212,13 @@ async def analizar(
     duplicarla. Esta ruta se conserva intacta para los clientes que la usan
     (el agente de lotes, las pruebas, las herramientas).
     """
-    _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, trace_id or "")
+    _fijar_preferencia_ia(
+        modo_ia,
+        modelo_groq,
+        current_user,
+        trace_id or "",
+        any(a is not None and a.filename for a in archivos or []),
+    )
     return await _analizar_impl(
         eps=eps,
         etapa=etapa,
