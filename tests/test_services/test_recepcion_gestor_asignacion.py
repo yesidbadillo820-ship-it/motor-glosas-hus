@@ -217,8 +217,12 @@ class TestAsignacionEnImportacion:
             assert g.auditor_email is None
         # Una sola advertencia por gestor (no por fila) y visible en to_dict
         assert resumen.gestores_sin_usuario == ["GESTOR FANTASMA"]
-        assert len(resumen.advertencias) == 1
-        assert "GESTOR FANTASMA" in resumen.advertencias[0]
+        del_gestor = [a for a in resumen.advertencias if "GESTOR FANTASMA" in a]
+        assert len(del_gestor) == 1
+        # Las dos filas de la prueba vienen marcadas «S» en «DEVOLUCION S/N».
+        # Desde el 18-11-2026 (PN-45) eso también se avisa, una sola vez.
+        otras = [a for a in resumen.advertencias if a not in del_gestor]
+        assert len(otras) == 1 and otras[0].startswith("2 filas de la hoja de glosas vienen")
         d = resumen.to_dict()
         assert d["gestores_sin_usuario"] == ["GESTOR FANTASMA"]
         assert d["advertencias"] == resumen.advertencias

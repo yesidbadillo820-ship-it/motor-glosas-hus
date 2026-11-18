@@ -105,6 +105,30 @@ class TestLoQuePintaElCanal:
         assert "Ficha:" not in html and "Sin canal en la ficha" in html
 
 
+class TestLoQueCarteraYaConfirmo:
+    """18-11-2026 (OT-13). Yesid: «cajacopi era como se llamaba ahora se llama
+    proteger entonces se le contesta a proteger». La ficha todavía se llama
+    CAJACOPI: la pantalla dice por qué es la de PROTEGER, sin dejarla en duda."""
+
+    NOTA = "PROTEGER es el nombre de hoy de «CAJACOPI EPS S.A.S.»: es la misma entidad."
+    CONFIRMADO = {**DUDOSO, "por_confirmar": False, "motivo": "", "nota": NOTA}
+
+    def test_sale_la_nota_debajo_de_la_ficha_y_sin_por_confirmar(self):
+        html = _pintar(self.CONFIRMADO)
+        assert "Por confirmar" not in html and "rd-modo-duda" not in html
+        assert f'<div class="v2-tenue rd-donde rd-nota">{self.NOTA}</div>' in html
+        assert html.index("Ficha: CAJACOPI EPS S.A.S.") < html.index(self.NOTA)
+        assert html.index(self.NOTA) < html.index("glosas@otra.co")
+
+    def test_sin_nota_no_se_pinta_el_renglon(self):
+        assert "rd-nota" not in _pintar(SEGURO)
+        assert "rd-nota" not in _pintar({**SEGURO, "nota": ""})
+
+    def test_la_nota_va_escapada(self):
+        html = _pintar({**self.CONFIRMADO, "nota": '<img src=x onerror="alert(1)">'})
+        assert "<img" not in html and "&lt;img" in html
+
+
 class TestElDetalleDeLaEntidad:
     def test_la_lista_de_chequeo_dice_la_duda_en_vez_del_visto_bueno(self):
         chequeo = _trozo("          (c.por_confirmar", "</li>') +")

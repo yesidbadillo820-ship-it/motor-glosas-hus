@@ -52,6 +52,15 @@ def _es_ratificada(glosa) -> bool:
     ws = (getattr(glosa, "workflow_state", "") or "").upper()
     if "RATIF" in est or "RATIF" in ws:
         return True
+    # MC-24 (18-11-2026): la misma regla de «Re-analizar» (PN-41). La glosa que
+    # entró por la hoja de ratificadas, o que la entidad ratificó, sigue siendo
+    # una ratificada cuando el gestor la marca respondida. Sin esto, con la
+    # fecha de radicación de la factura conservada, aquí se contaban los días
+    # hasta la RATIFICACIÓN y salía como extemporánea (RE9502).
+    from app.services.glosa_ratificada import es_ratificada
+
+    if es_ratificada(glosa):
+        return True
     # Campos de texto que podrían contenerlo
     campos = (
         getattr(glosa, "radicado_info", "") or "",

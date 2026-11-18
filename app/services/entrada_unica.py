@@ -24,7 +24,8 @@ LO QUE NO HACE, A PROPÓSITO.
   gestores. Queda como acción que el usuario autoriza (`plan` → AUTORIZACION).
 - No cambia ninguna cifra (regla 5 de OBJECIONES): si algo no cuadra, lo dice.
 - No revisa todavía las devoluciones (hoja DEVOLUCIONES y sus conceptos DE):
-  las cuenta y lo dice en `avisos`.
+  las cuenta y lo dice en `avisos`. La importación tampoco las carga como
+  glosas (`recepcion_service`, PN-45): una devolución no es una glosa.
 
 LAS LECCIONES DE LOS DOS LIBROS REALES (20-10 y 26-10), antes de escribir esto.
 - La columna `ValorObjecion` de DGH viene en 0 en todas las filas: no sirve para
@@ -976,7 +977,8 @@ def analizar_libro(
     if otras["devoluciones"] or otras["conceptos_de_devolucion"]:
         analisis.avisos.append(
             f"El libro trae {otras['devoluciones']} devolución(es) y {otras['conceptos_de_devolucion']} "
-            "concepto(s) de devolución. Esta entrada todavía no revisa las devoluciones."
+            "concepto(s) de devolución. No son glosas: esta entrada no las revisa, y al importar "
+            "no entran a la bandeja ni se les arma respuesta de glosa (PN-45)."
         )
 
     pares = {(g.factura, g.consecutivo) for g in glosas}
@@ -1123,6 +1125,8 @@ def analizar_libro(
                         "candidatas",
                         "motivo",
                         "hallada_por",
+                        # Lo que Cartera ya confirmó de esa ficha (OT-13).
+                        "nota",
                     )
                 },
                 "pasos": _pasos(nombre, canal, e["glosas"]),

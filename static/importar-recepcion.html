@@ -602,6 +602,9 @@ function mostrarResultado(d){
   // Glosas ya contestadas que volvieron en el archivo (sexta revisión, 20-10).
   om.innerHTML += htmlContestadasParaRevisar(d);
 
+  // 18-11-2026 (PN-45): las devoluciones del libro, que no son glosas.
+  om.innerHTML += htmlDevoluciones(d);
+
   const errs = document.getElementById('errores');
   errs.innerHTML = '';
   if(d.errores && d.errores.length){
@@ -668,6 +671,38 @@ function pesos(v){
 // centavos: el formato de la página redondea a pesos, y dos valores que
 // difieren en centavos saldrían escritos iguales en un aviso que pide revisar
 // plata (séptima revisión en contra, 20-10-2026).
+// 18-11-2026 (PN-45). Yesid: «tiene que identificar las devoluciones y las
+// glosas por eso el excel biene con sus hojas donde detalla las ratificadas las
+// glosas y las devoluciones». La hoja DEVOLUCIONES no entra a la bandeja: antes
+// salía como 26 avisos «fechas VENCE/RECEPCION inválidas». Aquí se dice cuántas
+// son, con su causal, y cuántas filas de la hoja de glosas vienen marcadas «S».
+// Los dos textos los arma el motor (`devoluciones_aviso`, `marcadas_devolucion_aviso`).
+function htmlDevoluciones(d){
+  d = d || {};
+  var aviso = d.devoluciones_aviso || '';
+  var marcadas = d.marcadas_devolucion_aviso || '';
+  if(!aviso && !marcadas) return '';
+  var html = '<div id="devoluciones-aviso" style="background:var(--sds-blue-50,#EFF6FF);'
+    + 'border:1px solid var(--sds-blue-700,#1D4ED8);border-radius:8px;padding:12px;'
+    + 'color:var(--sds-blue-900,#1E3A8A);font-size:13px;line-height:1.6;margin-top:10px">';
+  if(aviso){
+    var lista = (d.devoluciones_detalle || []).slice(0, 8);
+    html += '<b>' + esc(aviso) + '</b>';
+    if(lista.length){
+      html += '<ul style="margin:4px 0 0 18px">' + lista.map(function(x){
+        return '<li>' + esc(x.factura)
+          + (x.entidad ? ' — ' + esc(x.entidad) : '')
+          + (x.causal ? ' — ' + esc(x.causal) : '')
+          + (x.vence ? ' — vence ' + esc(x.vence) : '') + '</li>';
+      }).join('') + '</ul>';
+      var mas = (d.devoluciones || 0) - lista.length;
+      if(mas > 0) html += '<span style="font-size:12px;opacity:.85">… y ' + mas + ' más.</span>';
+    }
+  }
+  if(marcadas) html += (aviso ? '<br>' : '') + esc(marcadas);
+  return html + '</div>';
+}
+
 function htmlContestadasParaRevisar(d){
   d = d || {};
   var lista = d.contestadas_para_revisar || [];

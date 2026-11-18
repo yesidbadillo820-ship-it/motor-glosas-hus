@@ -50,6 +50,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from app.core import carpetas_del_servidor
 from app.services import armar_paquete as ap
 from app.services import asistente_radicacion as asi
 from app.services import informe_radicacion_y as inf
@@ -687,11 +688,24 @@ def preparar_factura(
         )
     )
     if not a_mano and not en_y["documentos"]:
+        # Con los avisos de la lectura: si el motor está recorriendo Y: o no
+        # alcanza el servidor, «no hay ningún archivo» es lo que sabía, no lo de hoy.
         return _no_se_preparo(
             base,
             "En Y: no hay ningún archivo con el número de esta factura: no hay con qué armar "
             "el paquete.",
             asi.PAQUETE_SIN_ARCHIVOS,
+        ) | {"avisos": list(en_y["avisos"])}
+    if not a_mano and en_y["sin_mirar"]:
+        # 18-11-2026: con el servidor sin contestar se armaba un paquete vacío,
+        # encima del que hubiera de ese día, y decía «en Y: no hay ningún archivo».
+        # Con «Armar de nuevo» `previo` va vacío: se pregunta otra vez si tenía.
+        tenia = previo or paquete_de(clave, entidad, paquetes)
+        return _no_se_preparo(
+            base,
+            f"{en_y['sin_mirar']} No se armó el paquete"
+            + (": el que ya tenía quedó como estaba." if tenia else ".")
+            + " Vuelva a prepararlo cuando el servidor conteste.",
         )
     decisiones, avisos = _del_informe(informe, hoy)
     regla = regla_de(entidad, asi.entidad_y_nit(clave, origen)[1])
@@ -733,7 +747,11 @@ def preparar_factura(
             "f_factura": informe.get("f_factura"),
             "archivos": rutas,
         }
-        ap.armar_factura(fila, destino_dia, raiz_net22, {} if cache is None else cache, True)
+        try:
+            ap.armar_factura(fila, destino_dia, raiz_net22, {} if cache is None else cache, True)
+        except carpetas_del_servidor.SinServidor as e:
+            # El servidor dejó de contestar mientras se copiaba: no quedó nada a medias.
+            return _no_se_preparo(base, str(e))
         if fuera:
             ap.anotar(destino_dia, nombre, dejados_fuera=fuera)
     carpeta = destino_dia / nombre

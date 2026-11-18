@@ -723,15 +723,19 @@ def test_la_pantalla_avisa_la_glosa_sin_hoja_anotada(client, db_session, llamada
 #
 # Recorrido paso a paso, paso 8. Se pasó una factura de prueba por toda la
 # cadena: radicada, glosada a tiempo, contestada y luego ratificada. La hoja de
-# ratificadas del libro de Cartera no trae la fecha en que se radicó la factura,
-# y al pasar a RATIFICADA (P-93) esa fecha se borra de la glosa.
+# ratificadas del libro de Cartera no trae la fecha en que se radicó la factura.
 #
-# Se probó conservarla, y NO se hizo: la fecha de recepción pasa a ser la de la
-# ratificación, y «Re-analizar» cuenta los días hábiles entre las dos. Con la
+# El 17-11 esa fecha se borraba de la glosa al pasar a RATIFICADA. Se probó
+# conservarla y se quitó: la fecha de recepción pasa a ser la de la
+# ratificación, y «Re-analizar» contaba los días hábiles entre las dos. Con la
 # de radicación guardada escribía RE9502 («glosa no procede, aceptación
-# tácita») en una glosa que había llegado a tiempo. Qué fechas debe guardar una
-# ratificación lo decide Yesid, con P-93. Estas pruebas cuidan que nadie lo
-# «arregle» sin mirar la extemporaneidad.
+# tácita») en una glosa que había llegado a tiempo.
+#
+# 18-11-2026 (MC-24). Yesid decidió qué se conserva de la primera respuesta:
+# «todo porque es lo que se va a llevar a conciliar». La fecha ya no se borra,
+# y lo que se cuida es otra cosa: que nadie la use para contar el plazo
+# (`glosa_ratificada.radicacion_para_el_plazo`). Estas pruebas cuidan que nadie
+# le quite esa regla a un camino sin mirar la extemporaneidad.
 
 
 def _contestada_y_luego_ratificada(client, db_session):  # noqa: F811
@@ -747,21 +751,26 @@ def _contestada_y_luego_ratificada(client, db_session):  # noqa: F811
     return _la_glosa(db_session)
 
 
-def test_la_ratificada_no_guarda_fechas_que_den_una_extemporaneidad_falsa(
+def test_la_ratificada_conserva_la_radicacion_y_no_la_cuenta_en_el_plazo(
     client,  # noqa: F811
     db_session,  # noqa: F811
     llamadas_ia,  # noqa: F811
 ):
+    from app.services.glosa_ratificada import radicacion_para_el_plazo
     from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
     from app.services.recepcion_service import _dias_habiles
 
     g = _contestada_y_luego_ratificada(client, db_session)
     assert g.estado == "RATIFICADA"  # P-93: se hace como antes
-    # La pareja de fechas guardada no puede medir el plazo de la glosa inicial:
-    # o falta la de radicación, o entre las dos no pasan los 20 días hábiles.
-    if g.fecha_radicacion_factura is not None:
-        dias = _dias_habiles(g.fecha_radicacion_factura, g.fecha_recepcion)
-        assert dias <= DIAS_HABILES_LIMITE_EXTEMPORANEA, dias
+    # MC-24: la fecha de la primera etapa sigue en la glosa…
+    assert f"{g.fecha_radicacion_factura:%d/%m/%Y}" == "28/08/2026"
+    # …y con la recepción guardada, que ya es la de la ratificación, daría una
+    # extemporaneidad que no es: la glosa inicial llegó a los 7 días hábiles.
+    assert f"{g.fecha_recepcion:%d/%m/%Y}" == "20/10/2026"
+    dias = _dias_habiles(g.fecha_radicacion_factura, g.fecha_recepcion)
+    assert dias > DIAS_HABILES_LIMITE_EXTEMPORANEA, dias
+    # Por eso no entra a la cuenta del plazo.
+    assert radicacion_para_el_plazo(g) is None
 
 
 def test_re_analizar_la_ratificada_no_escribe_extemporaneidad(

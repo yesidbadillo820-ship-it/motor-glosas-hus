@@ -13792,6 +13792,21 @@ function paEsRatificacion(g){
   return g.estado === 'RATIFICADA';
 }
 
+// Puro, para poderlo probar sin navegador: la fecha que va al campo
+// «F. Radicación», que es el que cuenta el plazo de la glosa (18-11-2026,
+// MC-24). Yesid: de la primera respuesta se conserva «todo porque es lo que se
+// va a llevar a conciliar», y la fecha en que se radicó la factura ya no se
+// borra cuando la glosa llega ratificada. Pero su recepción pasa a ser la de
+// la ratificación, y contar los días entre las dos daba una extemporaneidad
+// que no era (36 días en una glosa que llegó a los 7). Lo dice el motor
+// (radicacion_para_el_plazo): viene vacía para la que pasó por la hoja de
+// ratificadas. Si el motor no manda ese dato, vale la fecha guardada.
+function paRadicacionParaElPlazo(g){
+  if(!g) return '';
+  if(Object.prototype.hasOwnProperty.call(g, 'radicacion_para_el_plazo')) return g.radicacion_para_el_plazo || '';
+  return g.fecha_radicacion_factura || '';
+}
+
 // Puro, para poderlo probar sin navegador: de las glosas guardadas con esa
 // factura, las que no son la que está abierta (17-11-2026).
 function paOtrasGlosasDeLaFactura(duplicados, abierta){
@@ -19720,7 +19735,8 @@ async function responderGlosa(id){
       if(el && iso) el.value = iso.split('T')[0];
     }
     // La lógica original usa fecha_radicacion_factura (cuando se radicó la factura) y fecha_recepcion (cuando HUS recibió la glosa)
-    setFecha('f-rad', g.fecha_radicacion_factura);
+    // 18-11-2026 (MC-24): la de radicación, solo si mide el plazo de esta glosa.
+    setFecha('f-rad', paRadicacionParaElPlazo(g));
     setFecha('f-rec', g.fecha_recepcion);
 
     // Factura, radicado
@@ -21845,6 +21861,10 @@ var PA_IA = { modo: 'automatico', modelo: '' };
 // la glosa que quiera, con el costo dicho ANTES de gastar (G-24). La cifra es la
 // cuenta gruesa de P-200, con la consola de Anthropic del 12-11.
 var PA_IA_COSTO = 'entre US$ 0,30 y US$ 1 por glosa';
+// 18-11-2026 (PN-44). Yesid: «solo se debe aplicar el concepto de pago cuando sea
+// un caso super complicado o dicifil de analizar y se necesita que vea el soporte
+// y saque un buen concepto». La pantalla lo dice donde se escoge y antes de gastar.
+var PA_IA_PARA_QUE = 'Es para el caso difícil, cuando hace falta que la IA lea el soporte y saque un buen concepto.';
 var _paPagoConfirmado = false;
 function paIAEsAdmin(){
   return String((typeof window !== 'undefined' && window.USER_ROL) || '').toUpperCase() === 'SUPER_ADMIN';
@@ -21855,6 +21875,7 @@ function paIAEsDeUnaVez(modo){ return modo === 'profundo' || modo === 'pago'; }
 function paIAConfirmarPago(){
   if(typeof PA_IA === 'undefined' || PA_IA.modo !== 'pago' || _paPagoConfirmado) return true;
   _paPagoConfirmado = confirm('Este análisis lo escribe la IA de pago (Claude). Cuesta ' + PA_IA_COSTO + '.\n\n'
+    + PA_IA_PARA_QUE + ' Si el motor no alcanza los soportes y usted no adjuntó los PDF, no se lanza.\n\n'
     + 'Si la glosa lleva texto fijo (extemporánea o ratificada), no usa IA y no cuesta.\n\n¿Seguir?');
   return _paPagoConfirmado;
 }
@@ -21969,7 +21990,7 @@ function paModeloHTML(d){
     + '<button type="button" class="pa-modelo-op' + (pagoSel ? ' pa-sel' : '') + '" aria-pressed="' + pagoSel + '"'
     + (det.pago_disponible ? '' : ' disabled') + ' onclick="paIAEscoger(\'pago\')"><b>Que escriba la IA de pago</b><span>'
     + (det.pago_disponible
-      ? 'La respuesta la escribe Claude aunque el caso no sea complejo. Cuesta ' + PA_IA_COSTO + ', y se pregunta antes de gastar. '
+      ? PA_IA_PARA_QUE + ' La respuesta la escribe Claude. Cuesta ' + PA_IA_COSTO + ', y se pregunta antes de gastar. '
         + 'Vale para el próximo análisis. Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta.'
       : 'El motor no tiene la clave de la IA de pago: no se puede pedir.')
     + '</span></button></div></div>';

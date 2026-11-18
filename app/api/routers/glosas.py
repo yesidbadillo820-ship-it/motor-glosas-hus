@@ -28,7 +28,7 @@ from app.core.logging_utils import set_request_id, logger
 from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
-from app.services.glosa_ratificada import etapa_para_rehacer
+from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
 from app.services.pagador_normalizer import nombra_otra_unidad
 from app.models.db import (
     UsuarioRecord,
@@ -1429,11 +1429,9 @@ async def generar_lote(
                     # Pydantic v2 GlosaInput valida date estricto (sin hora).
                     # El campo del modelo es DateTime (trae T00:01:00 del DGH),
                     # así que tomamos solo la fecha con .date().
-                    fecha_radicacion=(
-                        g.fecha_radicacion_factura.date().isoformat()
-                        if g.fecha_radicacion_factura
-                        else None
-                    ),
+                    # La de radicación, solo si mide el plazo de esta glosa
+                    # (MC-24: la de una ratificada se conserva y no se cuenta).
+                    fecha_radicacion=_solo_la_fecha(radicacion_para_el_plazo(g)),
                     fecha_recepcion=(
                         g.fecha_recepcion.date().isoformat() if g.fecha_recepcion else None
                     ),
@@ -3667,6 +3665,10 @@ def obtener_glosa(
         "fecha_radicacion_factura": glosa.fecha_radicacion_factura.isoformat()
         if glosa.fecha_radicacion_factura
         else None,
+        # La que va al campo «F. Radicación» de «Analizar», que es el que
+        # cuenta el plazo. Vacía si la glosa pasó por la hoja de ratificadas
+        # (MC-24): su fecha se conserva arriba, pero no mide el plazo.
+        "radicacion_para_el_plazo": _solo_la_fecha(radicacion_para_el_plazo(glosa)),
         "fecha_documento_dgh": glosa.fecha_documento_dgh.isoformat()
         if glosa.fecha_documento_dgh
         else None,
@@ -6900,7 +6902,11 @@ async def reanalizar_glosa(
         glosa_input = GlosaInput(
             eps=glosa.eps or "",
             etapa=etapa_del_reanalisis,
-            fecha_radicacion=_solo_la_fecha(glosa.fecha_radicacion_factura),
+            # MC-24 (18-11-2026): la fecha de radicación de una glosa que pasó
+            # por la hoja de ratificadas se conserva, pero no mide su plazo (la
+            # recepción guardada ya es la de la ratificación). Vale también
+            # para «Auditoría previa», que va con la etapa guardada.
+            fecha_radicacion=_solo_la_fecha(radicacion_para_el_plazo(glosa)),
             fecha_recepcion=_solo_la_fecha(glosa.fecha_recepcion),
             valor_aceptado=_pesos_para_el_input(valor_para_el_motor),
             tabla_excel=texto_para_ia,

@@ -122,6 +122,19 @@ class TestElMenu:
         assert "se pregunta antes de gastar" in html and "Vale para el próximo análisis" in html
         assert "Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta" in html
 
+    def test_dice_para_que_es_con_las_palabras_de_yesid(self):
+        """18-11-2026 (PN-44): «solo se debe aplicar el concepto de pago cuando
+        sea un caso super complicado o dicifil de analizar y se necesita que vea
+        el soporte y saque un buen concepto»."""
+        html = self._menu("SUPER_ADMIN", {"estado": "LISTA", "mensaje": "ok", "detalle": _DETALLE})
+        boton = html[html.index("<b>Que escriba la IA de pago</b>") :].split("</button>", 1)[0]
+        assert (
+            "<span>Es para el caso difícil, cuando hace falta que la IA lea el soporte y saque "
+            "un buen concepto. La respuesta la escribe Claude. Cuesta" in boton
+        )
+        # Ya no invita a usarla en cualquier caso.
+        assert "aunque el caso no sea complejo" not in html
+
     def test_sin_la_clave_sale_apagada_y_lo_dice(self):
         sin_clave = {**_DETALLE, "pago_disponible": False}
         html = self._menu("SUPER_ADMIN", {"estado": "LISTA", "mensaje": "ok", "detalle": sin_clave})
@@ -149,6 +162,12 @@ class TestElCostoSeDiceAntesDeGastar:
         assert "lo escribe la IA de pago (Claude)" in pregunta
         assert "Cuesta entre US$ 0,30 y US$ 1 por glosa" in pregunta
         assert "texto fijo" in pregunta and pregunta.rstrip().endswith("¿Seguir?")
+        # 18-11-2026 (PN-44): para qué es, y que sin soportes a la vista no se lanza.
+        assert (
+            "Es para el caso difícil, cuando hace falta que la IA lea el soporte y saque un "
+            "buen concepto. Si el motor no alcanza los soportes y usted no adjuntó los PDF, no "
+            "se lanza." in pregunta
+        )
 
     def test_dicho_que_si_no_vuelve_a_preguntar_en_el_mismo_envio(self):
         """«Analizar» pregunta y le pasa el trabajo a «Re-analizar»: una sola ventana."""
