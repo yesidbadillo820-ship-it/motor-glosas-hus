@@ -112,6 +112,20 @@ También preguntó por proveedores de correo gratis. Se le recomendó el plan
 gratis de Zoho Mail. Cloudflare Email Routing solo recibe y reenvía, y no se
 puede usar al tiempo con Zoho.
 
+**El correo corporativo: Cloudflare + Brevo (18-11).** El auditor escogió
+recibir con Cloudflare Email Routing, que reenvía a un Gmail, y enviar desde
+ese Gmail («Enviar como») por el servidor de Brevo. Se le dieron los pasos.
+
+Lo que hay que cuidar:
+- los registros de DKIM de Brevo en Cloudflare van con la nube gris (solo
+  DNS);
+- un solo registro SPF, el que pone Cloudflare;
+- un solo DMARC, el que pide Brevo.
+
+Se le avisó que Brevo tiene una política estricta contra el spam y puede
+suspender la cuenta si se escribe en frío. Si pasa, el respaldo es el plan
+gratis de Zoho.
+
 #### PENDIENTE
 - El WhatsApp y el buzón de `iaglosassinac.help` para la página y el correo.
 - Qué hace Daniela en el servicio, si se quiere una presentación más completa.
