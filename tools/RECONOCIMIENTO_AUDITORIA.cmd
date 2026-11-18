@@ -46,4 +46,5 @@ set "CODIGO=%ERRORLEVEL%"
 
 :fin
 echo.
+pause
 exit /b %CODIGO%
