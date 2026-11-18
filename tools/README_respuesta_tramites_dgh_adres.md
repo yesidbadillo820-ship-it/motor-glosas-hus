@@ -143,8 +143,23 @@ escribió la ADRES. Ese texto es la huella que permite el amarre.
 
 ## Cómo se decide cada renglón
 
+**La OBSERVACION es la respuesta del motor, tal cual** (columna U del Excel del
+motor). Lo pidió Yesid el 18-11-2026: «el excel que me dio no tiene las mismas
+respuestas que le dimos en el portal del motor». El bot escribe un texto suyo
+solo donde el motor no tiene respuesta.
+
 En este orden, parando en el primero que resuelva:
 
+0. **Las glosas que nombra la observación de DGH.** Al objetar, el auditor pega
+   una línea por glosa del ADRES, con «código$valor» al final
+   (`…-Procedimientos-39005$371300`). Si esas glosas suman lo del renglón, el
+   renglón ES esas glosas: lleva sus respuestas tal cual, una tras otra y
+   separadas por « || ». En el 31112, la NASOSINUSCOPIA de $775.100 de la
+   HUS462027 eran los honorarios ($431.100) y la sala ($344.000), y llevaba la
+   respuesta de una sola. Si dos respuestas tienen el mismo código y valor (el
+   mismo examen glosado por la 4010 y por la 3209), manda la causal que dice la
+   línea. Si la lista no suma lo del renglón, no se usa: las terapias del 31112
+   traen en cada renglón las 19 sesiones.
 1. **Amarre directo.** El renglón se casa con la respuesta radicada de la misma
    factura, puntuando texto de la glosa (+100), causal (+40), valor (+30),
    servicio (+25) y código (+15). Sin una prueba fuerte —el texto, la causal o el
@@ -162,9 +177,8 @@ En este orden, parando en el primero que resuelva:
    glosas no tienen respuesta de un solo renglón. Revisada la respuesta radicada
    no hay un peso reconocido sobre ellas: no se acepta nada, la objeción se
    sostiene completa y la observación lo dice con todas sus letras. Si el gestor
-   ya contestó la glosa de la reclamación, la observación de cada servicio trae
-   esa respuesta («Respuesta radicada a la glosa de la reclamación: 2103-SE
-   SUBSANA-…»).
+   ya contestó la glosa de la reclamación, cada servicio lleva esa respuesta tal
+   cual («2103-SE SUBSANA-… PARA LA VALIDACION DEL FURIPS»), sin texto del bot.
 
    **El renglón que no trae la causal de la ADRES no se da por cirugía.** Solo se
    escribe «Cirugía objetada bajo el código SOAT» cuando la observación de DGH lo
