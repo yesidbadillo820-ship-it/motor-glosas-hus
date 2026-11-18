@@ -126,8 +126,23 @@ Se le avisó que Brevo tiene una política estricta contra el spam y puede
 suspender la cuenta si se escribe en frío. Si pasa, el respaldo es el plan
 gratis de Zoho.
 
+**El correo y el WhatsApp quedaron puestos (18-11).**
+- **Recibir:** Cloudflare Email Routing recibe en `mercadeo@iaglosassinac.help`
+  y lo reenvía al Gmail del auditor. La prueba llegó.
+- **Brevo:** el dominio quedó autentificado. La autorización automática con
+  Cloudflare creó los registros, aunque Brevo devolvió una página de error
+  (una dirección interna suya). Se revisó la lista de registros: el DKIM con
+  nube gris, un solo SPF, un solo DMARC y el túnel del motor intacto. Se creó
+  la clave SMTP «Gmail mercadeo».
+- **Gmail «Enviar como»:** se llenó con el servidor y el usuario de Brevo.
+  Falta confirmar el código y probar que llegue con SPF, DKIM y DMARC en PASS.
+- La página (versión 4) y `glosas-a-tiempo.html` ya llevan
+  `mercadeo@iaglosassinac.help` y el WhatsApp del servicio. Los botones abren
+  el chat de WhatsApp con un mensaje listo. Se comprobó en un navegador de
+  prueba.
+
 #### PENDIENTE
-- El WhatsApp y el buzón de `iaglosassinac.help` para la página y el correo.
+- Confirmar el «Enviar como» de Gmail y la prueba con SPF, DKIM y DMARC en PASS.
 - Qué hace Daniela en el servicio, si se quiere una presentación más completa.
 - Que el auditor confirme si se pueden usar las cifras, y si se quedan el
   diagnóstico sin costo y la forma de cobro.
