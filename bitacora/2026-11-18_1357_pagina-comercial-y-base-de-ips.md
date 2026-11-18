@@ -54,6 +54,17 @@ enviarlo.
   Claude; él decide si se quedan.
 - La página es privada hasta que él la comparta desde el menú Compartir.
 
+**El auditor no quedó contento con la página (18-11):** «esa pagina se ve muy
+fea dame mejor un promt para pedirselo a» Google Stitch. Se le dio en el chat
+un prompt para Stitch, en modo web, con:
+- el estilo: azul marino, verde de «verificado» y ámbar de «por vencer»;
+- las 12 secciones con sus textos y las mismas cifras verificadas;
+- la regla de no inventar testimonios, logos, premios ni cifras;
+- prompts cortos para irla ajustando.
+
+Si exporta el código de Stitch, se le pueden poner aquí sus datos y revisar
+los textos.
+
 #### PENDIENTE
 - Los datos de contacto para la página: apellido, WhatsApp y correo.
 - Que el auditor confirme si se pueden usar las cifras, y si se quedan el
