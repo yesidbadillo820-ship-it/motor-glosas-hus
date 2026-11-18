@@ -214,36 +214,125 @@
     una();
   }
 
+  // ── Los procesos anteriores ─────────────────────────────────────────
+  //
+  // 17-11-2026 (Yesid, con el mismo libro subido cuatro veces: «quiero aca
+  // colocar la opcion de poder quitar lo que se ha subido y que los gestores no
+  // puedan ver esta opcion porque como se ve un gestor subio tres veces la misma
+  // informacion»). Coordinación y administración pueden QUITAR un proceso de la
+  // lista: no se borra, queda en «Quitados» con quién, cuándo y por qué, y se
+  // puede devolver. El gestor no ve el botón ni los quitados (el motor tampoco
+  // lo deja: POST /entrada-unica/procesos/{id}/quitar pide coordinación).
+  // Además, el libro que ya se había subido lo dice en su renglón.
+  var viendoQuitados = false;
+
+  // Puro: el renglón de un proceso. `op`: {puedeQuitar, quitados}.
+  function procesoFilaHtml(p, op) {
+    var r = p.resumen || {};
+    var repetido = p.mismo_libro_que
+      ? '<div class="v2-tenue eu-repetido">Mismo libro que ' + esc(p.mismo_libro_que.codigo) + '</div>'
+      : '';
+    var inicio =
+      '<td><span class="v2-codigo">' + esc(p.codigo) + '</span></td>' +
+      '<td class="eu-archivo">' + esc(p.archivo_nombre) + repetido + '</td>' +
+      '<td>' + esc(p.usuario_nombre || p.usuario_email) + '</td>' +
+      '<td>' + esc(fechaHora(p.creado_en)) + '</td>';
+    if (op.quitados) {
+      return (
+        '<tr>' + inicio +
+        '<td>' + esc(p.quitado_por || '—') + '<div class="v2-tenue">' + esc(fechaHora(p.quitado_en)) + '</div></td>' +
+        '<td class="eu-texto">' + esc(p.quitado_motivo || 'Sin motivo escrito') + '</td>' +
+        '<td class="eu-col-boton">' + (op.puedeQuitar ? '<button type="button" class="v2-btn-fila" data-devolver="' + p.id + '">Devolver</button>' : '') + '</td></tr>'
+      );
+    }
+    var corre = p.estado === 'EN_CURSO';
+    return (
+      '<tr class="v2-fila-clic" data-proceso="' + p.id + '" tabindex="0" title="Ver el resultado">' + inicio +
+      '<td>' + estadoTag(p.estado) + '</td>' +
+      '<td class="num">' + (r.facturas == null ? '—' : V2.num(r.facturas)) + '</td>' +
+      '<td class="num">' + V2.num(p.incidencias || 0) + '</td>' +
+      (op.puedeQuitar
+        ? '<td class="eu-col-boton"><button type="button" class="v2-btn-fila" data-quitar="' + p.id + '"' +
+          (corre ? ' disabled title="Todavía está revisando el libro"' : ' title="Quitarlo de esta lista (no se borra)"') + '>Quitar</button></td>'
+        : '') +
+      '</tr>'
+    );
+  }
+
+  // Puro: la tabla de los procesos, o la de los quitados.
+  function procesosTablaHtml(lista, op) {
+    var cabeza = op.quitados
+      ? '<th>Proceso</th><th>Archivo</th><th>Subido por</th><th>Fecha</th><th>Lo quitó</th><th>Motivo</th><th></th>'
+      : '<th>Proceso</th><th>Archivo</th><th>Subido por</th><th>Fecha</th><th>Estado</th><th class="num">Facturas</th><th class="num">Incidencias</th>' +
+        (op.puedeQuitar ? '<th></th>' : '');
+    return (
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa"><thead><tr>' + cabeza + '</tr></thead><tbody>' +
+      lista.map(function (p) { return procesoFilaHtml(p, op); }).join('') +
+      '</tbody></table></div>'
+    );
+  }
+
+  // Puro: lo de abajo de la tabla. Solo quien puede quitar ve los quitados.
+  function procesosPieHtml(op) {
+    if (!op.puedeQuitar) return '';
+    if (op.quitados) {
+      return '<p class="v2-tenue fx-nota">Estos procesos se quitaron de la lista. No se borraron: su resultado y su historial siguen guardados. ' +
+        '<button type="button" class="v2-btn-fila" id="eu-ver-quitados">Volver a los procesos</button></p>';
+    }
+    var n = Number(op.cuantosQuitados || 0);
+    return n
+      ? '<p class="v2-tenue fx-nota"><button type="button" class="v2-btn-fila" id="eu-ver-quitados">Ver ' +
+        (n === 1 ? 'el proceso quitado' : 'los ' + V2.num(n) + ' procesos quitados') + '</button></p>'
+      : '';
+  }
+
+  // Puro: el aviso del resultado cuando el libro ya se había subido.
+  function avisoMismoLibroHtml(d, puedeQuitar) {
+    var m = d && d.mismo_libro_que;
+    if (!m) return '';
+    return (
+      '<div class="v2-estado v2-estado-aviso" role="status"><b>Este mismo libro ya se había subido.</b> Es el del proceso ' +
+      esc(m.codigo) + ', del ' + esc(fechaHora(m.creado_en)) + (m.usuario_nombre ? ', subido por ' + esc(m.usuario_nombre) : '') +
+      '. El resultado es el mismo y el buzón no se duplica. ' +
+      (d.quitado_en
+        ? ''
+        : puedeQuitar
+          ? 'Si este sobra, quítelo en «Procesos anteriores».'
+          : 'Si lo subió por error, avísele a coordinación para que lo quite de la lista.') +
+      '</div>'
+    );
+  }
+
+  // Puro: el aviso del resultado cuando el proceso ya se quitó de la lista.
+  function avisoQuitadoHtml(d) {
+    if (!d || !d.quitado_en) return '';
+    var motivo = String(d.quitado_motivo || '').replace(/[.\s]+$/, '');
+    return (
+      '<div class="v2-estado v2-estado-aviso" role="status"><b>Este proceso se quitó de la lista.</b> Lo quitó ' +
+      esc(d.quitado_por || '—') + ' (' + esc(fechaHora(d.quitado_en)) + ')' + (motivo ? '. Motivo: ' + esc(motivo) : '') + '.</div>'
+    );
+  }
+
   function cargarProcesos(cont) {
     var caja = cont.querySelector('#eu-procesos');
     if (!caja) return;
-    api('/entrada-unica/procesos?limite=15')
+    api('/entrada-unica/procesos?limite=15' + (viendoQuitados ? '&quitados=true' : ''))
       .then(function (r) {
         var lista = r.procesos || [];
+        var op = { puedeQuitar: !!r.puede_quitar, quitados: viendoQuitados, cuantosQuitados: r.quitados };
+        var titulo = cont.querySelector('#eu-hist-t');
+        if (titulo) titulo.textContent = viendoQuitados ? 'Procesos quitados' : 'Procesos anteriores';
         if (!lista.length) {
-          caja.innerHTML = V2.vacio('Todavía no se ha subido ningún libro', 'El primero que suba queda aquí, con su resultado y su historial.');
-          return;
+          caja.innerHTML =
+            (viendoQuitados
+              ? V2.vacio('No hay procesos quitados', 'Los que coordinación quite de la lista quedan aquí, y se pueden devolver.')
+              : V2.vacio('Todavía no se ha subido ningún libro', 'El primero que suba queda aquí, con su resultado y su historial.')) +
+            procesosPieHtml(op);
+        } else {
+          caja.innerHTML = procesosTablaHtml(lista, op) + procesosPieHtml(op);
         }
-        caja.innerHTML =
-          '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa"><thead><tr>' +
-          '<th>Proceso</th><th>Archivo</th><th>Subido por</th><th>Fecha</th><th>Estado</th><th class="num">Facturas</th><th class="num">Incidencias</th>' +
-          '</tr></thead><tbody>' +
-          lista
-            .map(function (p) {
-              var r = p.resumen || {};
-              return (
-                '<tr class="v2-fila-clic" data-proceso="' + p.id + '" tabindex="0" title="Ver el resultado">' +
-                '<td><span class="v2-codigo">' + esc(p.codigo) + '</span></td>' +
-                '<td>' + esc(p.archivo_nombre) + '</td>' +
-                '<td>' + esc(p.usuario_nombre || p.usuario_email) + '</td>' +
-                '<td>' + esc(fechaHora(p.creado_en)) + '</td>' +
-                '<td>' + estadoTag(p.estado) + '</td>' +
-                '<td class="num">' + (r.facturas == null ? '—' : V2.num(r.facturas)) + '</td>' +
-                '<td class="num">' + V2.num(p.incidencias || 0) + '</td></tr>'
-              );
-            })
-            .join('') +
-          '</tbody></table></div>';
+        var porId = {};
+        lista.forEach(function (p) { porId[p.id] = p; });
         caja.querySelectorAll('[data-proceso]').forEach(function (tr) {
           var abrir = function () {
             var id = Number(tr.getAttribute('data-proceso'));
@@ -253,14 +342,85 @@
           };
           tr.onclick = abrir;
           tr.onkeydown = function (e) {
-            if (e.key === 'Enter') abrir();
+            if (e.key === 'Enter' && e.target === tr) abrir();
           };
         });
+        caja.querySelectorAll('[data-quitar]').forEach(function (b) {
+          b.onclick = function (e) {
+            e.stopPropagation(); // el clic del renglón abre el proceso
+            quitarProceso(cont, porId[Number(b.getAttribute('data-quitar'))]);
+          };
+        });
+        caja.querySelectorAll('[data-devolver]').forEach(function (b) {
+          b.onclick = function () { devolverProceso(cont, b, porId[Number(b.getAttribute('data-devolver'))]); };
+        });
+        var ver = caja.querySelector('#eu-ver-quitados');
+        if (ver) ver.onclick = function () { viendoQuitados = !viendoQuitados; cargarProcesos(cont); };
       })
       .catch(function (e) {
         V2.error(caja, e, function () {
           cargarProcesos(cont);
         });
+      });
+  }
+
+  // Quitar pregunta antes y dice qué pasa y qué no. El motivo es opcional; si el
+  // libro es repetido, ya viene escrito.
+  function quitarProceso(cont, p) {
+    if (!p) return;
+    var v = V2.ventana(
+      'Quitar el proceso ' + p.codigo,
+      '<form class="fx-form"><p>El proceso <b>' + esc(p.codigo) + '</b> («' + esc(p.archivo_nombre) + '», subido por ' +
+        esc(p.usuario_nombre || p.usuario_email) + ') sale de esta lista para todos.</p>' +
+        '<ul class="rf-motivos"><li><b>No se borra:</b> queda en «procesos quitados», con quién lo quitó y por qué, y se puede devolver.</li>' +
+        '<li>No toca las glosas de la bandeja ni las incidencias del buzón.</li></ul>' +
+        '<label class="v2-campo">Motivo (opcional)<input name="motivo" maxlength="300" autocomplete="off" value="' +
+        (p.mismo_libro_que ? 'Se subió repetido: es el mismo libro del ' + esc(p.mismo_libro_que.codigo) : '') + '"/></label>' +
+        '<div class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+        '<button type="submit" class="btn-primary">Quitar de la lista</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]');
+      b.disabled = true;
+      err.classList.add('oculto');
+      api('/entrada-unica/procesos/' + p.id + '/quitar', { method: 'POST', body: { motivo: form.motivo.value.trim() || null } })
+        .then(function () {
+          v.cerrar();
+          V2.aviso('El proceso ' + p.codigo + ' salió de la lista. Sigue en «procesos quitados».', 'ok', 7000);
+          // Si era el que estaba abierto abajo, se cierra: ya no está en la lista.
+          if (subido.proceso === p.id || /[?&]proceso=(\d+)/.test(location.hash) && Number(RegExp.$1) === p.id) {
+            detenerSondeo();
+            var res = cont.querySelector('#eu-resultado');
+            if (res) res.innerHTML = '';
+            history.replaceState(null, '', '#/entrada');
+          }
+          cargarProcesos(cont);
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+          b.disabled = false;
+        });
+    });
+  }
+
+  function devolverProceso(cont, boton, p) {
+    if (!p) return;
+    boton.disabled = true;
+    api('/entrada-unica/procesos/' + p.id + '/devolver', { method: 'POST', body: {} })
+      .then(function (r) {
+        V2.aviso('El proceso ' + p.codigo + ' volvió a la lista.', 'ok');
+        if (!r.quitados) viendoQuitados = false;
+        cargarProcesos(cont);
+      })
+      .catch(function (ex) {
+        boton.disabled = false;
+        V2.aviso((ex && ex.message) || String(ex), 'error', 8000);
       });
   }
 
@@ -337,7 +497,8 @@
     }).join('');
     caja.innerHTML =
       '<section class="v2-caja eu-bloque" aria-label="El resultado del proceso">' + cabeza +
-      '<div class="v2-caja-cuerpo">' + pasosHtml(d) +
+      '<div class="v2-caja-cuerpo">' + avisoMismoLibroHtml(d, V2.esCoordinacion()) + avisoQuitadoHtml(d) +
+      pasosHtml(d) +
       (falta ? '<div class="eu-falta" role="alert"><b>Falta un dato para revisar todo:</b><ul>' + falta + '</ul></div>' : '') +
       (r.tipo_archivo === 'LIBRO_CARTERA'
         ? '<div class="stat-grid eu-cifras">' +
@@ -627,7 +788,14 @@
   function pintarEnvios(cont, d, data) {
     var caja = cont.querySelector('#eu-envios');
     if (!caja) return;
-    var puede = V2.puedeEditar();
+    // 17-11-2026: el proceso quitado de la lista muestra cómo va cada factura,
+    // pero no lanza el robot (el motor tampoco lo deja), y lo dice.
+    var quitado = !!d.quitado_en;
+    var puede = V2.puedeEditar() && !quitado;
+    var notaQuitado = quitado && V2.puedeEditar()
+      ? '<p class="eu-robot-nota"><b>Este proceso se quitó de la lista:</b> aquí se ve cómo va cada factura, pero desde él no se lanza el robot. ' +
+        'Use el otro proceso de este libro.</p>'
+      : '';
     var textos = recordado('eu_textos_excel');
     caja.innerHTML = (data.entidades || [])
       .map(function (e, n) {
@@ -637,6 +805,7 @@
           '<p class="eu-robot-nota">Antes, en el PC de cartera: doble clic en <code>tools\\ABRIR_CHROME_ZONASER.cmd</code> (sesión normal) y entrar a Zona Ser en esa ' +
           'ventana, por el menú. La <b>revisión previa</b> solo lee el portal: qué glosas bloquea, qué códigos no tienen texto y si DGH cuadra en valor. ' +
           'El <b>envío</b> va de a una factura, con su autorización, y solo se da por enviada con la foto del aviso del portal.</p>' +
+          notaQuitado +
           (puede
             ? '<label class="v2-campo eu-textos">Excel con los textos de las respuestas, en el PC <span class="v2-tenue">(para revisar es opcional: sin él se usa este libro, que no trae los textos; para enviar, hace falta)</span>' +
               '<input type="text" data-textos="' + n + '" value="' + esc(textos) + '" placeholder="D:\\USUARIO CARTERA\\Documents\\…\\MASIVO MUTUAL SER.xlsx" autocomplete="off" spellcheck="false"/></label>'

@@ -78,6 +78,9 @@ class DetalleIAModelos(BaseModel):
     verificado_en: Optional[str] = None
     aviso: Optional[str] = None
     de_pago: list[ProveedorDePago]
+    # 17-11-2026: ¿el administrador puede pedir «IA de pago» para un análisis?
+    # Sí cuando hay clave de Anthropic. La pantalla apaga la opción si no.
+    pago_disponible: bool = False
 
 
 class EstadoIAModelos(BaseModel):
@@ -245,5 +248,6 @@ def armar_estado(rol: Optional[str], cfg: Any = None) -> EstadoIAModelos:
         verificado_en=vivo["verificado_en"],
         aviso=" ".join(avisos) or None,
         de_pago=_de_pago(cfg),
+        pago_disponible=bool(getattr(cfg, "anthropic_api_key", "")),
     )
     return respuesta

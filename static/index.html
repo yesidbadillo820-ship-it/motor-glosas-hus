@@ -14483,10 +14483,12 @@ function _correrLote(lista, previos){
   // «Analizar todos» va en Automático (cada concepto con más cupo sin que
   // nadie lo vea). El botón seguía diciendo «Pensar a fondo» y el siguiente
   // análisis suelto se lo llevaba (revisión del 19-10): se dice y vuelve.
-  if(typeof PA_IA !== 'undefined' && PA_IA.modo === 'profundo'){
-    PA_IA.modo = 'automatico';
-    if(typeof paIAReflejar === 'function') paIAReflejar();
-    if(typeof toast === 'function') toast('«Analizar todos» va en Automático', '«Pensar a fondo» no se usa en el lote: vale para un análisis suelto. Si lo quiere, escójalo otra vez para ese análisis.', 'info');
+  if(typeof PA_IA !== 'undefined' && paIAEsDeUnaVez(PA_IA.modo)){
+    // 17-11-2026: «IA de pago» tampoco va en el lote. Cada concepto sería un
+    // gasto que nadie confirmó: se pide glosa por glosa.
+    var _eraPago = PA_IA.modo === 'pago';
+    paIAVolverAAutomatico();
+    if(typeof toast === 'function') toast('«Analizar todos» va en Automático', (_eraPago ? '«IA de pago»' : '«Pensar a fondo»') + ' no se usa en el lote: vale para un análisis suelto. Si lo quiere, escójalo otra vez para ese análisis.', 'info');
   }
   var caja = document.getElementById('f-factura-conceptos');
   if(caja) caja.style.display = 'block';
@@ -19954,6 +19956,8 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
   if(_esLaAbierta && typeof paPdfQueNoSeLee === 'function' && paPdfQueNoSeLee()) return paAvisarPdfDeLaAbierta(glosaId, yaConfirmado);
   // Desde analizar() ya se preguntó: salían dos ventanas seguidas (19-10).
   if(!yaConfirmado && !confirm('Esto regenerará el dictamen de la glosa #' + glosaId + ' con la IA y reemplazará el actual. ¿Continuar?')) return;
+  // «IA de pago»: el costo se dice antes de gastar (una vez por envío).
+  if(!paIAConfirmarPago()) return;
   if(typeof document !== 'undefined' && document.querySelector){
     var _errViejo = document.querySelector('#result-area .res-error[data-arriba]');
     if(_errViejo && _errViejo.parentNode) _errViejo.parentNode.removeChild(_errViejo);
@@ -19982,8 +19986,9 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
     // MP-06: «Pensar a fondo» (y el modelo del administrador) también al
     // re-analizar; antes se quedaba guardado para el análisis siguiente.
     var _ia = (typeof PA_IA !== 'undefined') ? PA_IA : null;
-    if(_ia && _ia.modo === 'profundo') cuerpo.modo_ia = 'profundo';
+    if(_ia && paIAEsDeUnaVez(_ia.modo)) cuerpo.modo_ia = _ia.modo;
     if(_ia && _ia.modelo) cuerpo.modelo_groq = _ia.modelo;
+    _paPagoConfirmado = false; // la respuesta a la pregunta del costo vale para este envío
     var r = await fetch('/glosas/' + glosaId + '/reanalizar', {
       method:'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
@@ -19997,7 +20002,7 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
     }
     var data = await r.json();
     // Salió: «Pensar a fondo» valía para este re-análisis y vuelve a «Automático».
-    if(cuerpo.modo_ia === 'profundo' && _ia.modo === 'profundo'){ _ia.modo = 'automatico'; if(typeof paIAReflejar === 'function') paIAReflejar(); }
+    if(cuerpo.modo_ia && _ia.modo === cuerpo.modo_ia) paIAVolverAAutomatico();
     if(typeof toast === 'function') toast('✓ Dictamen regenerado', 'La glosa #' + glosaId + ' fue actualizada en historial', 'success');
     // Recargar la vista con el nuevo dictamen, si el gestor sigue en ella: si
     // mientras tanto abrió otra glosa o pegó otra cosa, no se la quita
@@ -21834,8 +21839,35 @@ var _paModeloDato = null;
 // escoge «Automático» o «Pensar a fondo»; el modelo, solo el administrador.
 var PA_IA = { modo: 'automatico', modelo: '' };
 
+// 17-11-2026 (Yesid: «PASA ESTAS 15 POR LA IA DE PAGO PARA QUE SU RESPUESTA SEA MAS
+// CERTERA»). «IA de pago»: para UN análisis y solo el administrador. El motor ya
+// le manda a Claude los casos complejos; con esto el administrador lo pide para
+// la glosa que quiera, con el costo dicho ANTES de gastar (G-24). La cifra es la
+// cuenta gruesa de P-200, con la consola de Anthropic del 12-11.
+var PA_IA_COSTO = 'entre US$ 0,30 y US$ 1 por glosa';
+var _paPagoConfirmado = false;
+function paIAEsAdmin(){
+  return String((typeof window !== 'undefined' && window.USER_ROL) || '').toUpperCase() === 'SUPER_ADMIN';
+}
+// Los modos que valen para un solo análisis y después vuelven a «Automático».
+function paIAEsDeUnaVez(modo){ return modo === 'profundo' || modo === 'pago'; }
+// Antes de gastar se pregunta, una vez por envío. Devuelve true si se sigue.
+function paIAConfirmarPago(){
+  if(typeof PA_IA === 'undefined' || PA_IA.modo !== 'pago' || _paPagoConfirmado) return true;
+  _paPagoConfirmado = confirm('Este análisis lo escribe la IA de pago (Claude). Cuesta ' + PA_IA_COSTO + '.\n\n'
+    + 'Si la glosa lleva texto fijo (extemporánea o ratificada), no usa IA y no cuesta.\n\n¿Seguir?');
+  return _paPagoConfirmado;
+}
+// El modo de una vez ya se usó, o aquí no aplica: vuelve a «Automático».
+function paIAVolverAAutomatico(){
+  PA_IA.modo = 'automatico';
+  _paPagoConfirmado = false;
+  if(typeof paIAReflejar === 'function') paIAReflejar();
+}
+
 function paIAEscoger(modo, modelo){
-  if(modo === 'automatico' || modo === 'profundo') PA_IA.modo = modo;
+  if(modo === 'automatico' || modo === 'profundo' || (modo === 'pago' && paIAEsAdmin())) PA_IA.modo = modo;
+  if(modo) _paPagoConfirmado = false; // lo que se escoge de nuevo se vuelve a preguntar
   if(modelo !== undefined) PA_IA.modelo = modelo || '';
   paIAReflejar();
   var cuerpo = document.getElementById('pa-modelo-cuerpo');
@@ -21865,13 +21897,14 @@ function paIAReflejar(){
   var corto = document.getElementById('pa-modelo-corto');
   var boton = document.getElementById('pa-modelo');
   var fondo = PA_IA.modo === 'profundo';
-  var admin = String((typeof window !== 'undefined' && window.USER_ROL) || '').toUpperCase() === 'SUPER_ADMIN';
+  var admin = paIAEsAdmin();
+  var pago = admin && PA_IA.modo === 'pago';
   var modelo = (admin && PA_IA.modelo) ? paNombreDelModelo(PA_IA.modelo) : '';
-  var dice = (fondo ? 'Pensar a fondo' : 'Automático') + (modelo ? ' · ' + modelo : '');
+  var dice = (pago ? 'IA de pago' : (fondo ? 'Pensar a fondo' : 'Automático')) + (modelo ? ' · ' + modelo : '');
   if(txt) txt.textContent = dice;
-  if(corto) corto.textContent = fondo ? 'A fondo' : '';
+  if(corto) corto.textContent = pago ? 'De pago' : (fondo ? 'A fondo' : '');
   if(boton){
-    boton.classList.toggle('pa-modelo-fondo', fondo);
+    boton.classList.toggle('pa-modelo-fondo', fondo || pago);
     boton.setAttribute('aria-label', 'Quién redacta la respuesta: ' + dice);
     var estado = _paModeloDato ? (_paModeloDato.mensaje || '') : (_paModeloVisto ? 'No se pudo consultar el estado de la IA' : '');
     boton.title = 'Quién redacta la respuesta: ' + dice + (estado ? ' — ' + estado : '');
@@ -21929,6 +21962,17 @@ function paModeloHTML(d){
     + '</div>';
   var det = d ? d.detalle : null;
   if(!det) return h;
+  // 17-11-2026: «IA de pago» para el próximo análisis, solo el administrador
+  // (`det` solo le llega a él). Sin la clave, la opción sale apagada y lo dice.
+  var pagoSel = ia.modo === 'pago';
+  h += '<div class="pa-modelo-fila"><b>IA de pago</b> <em>SOLO ADMINISTRADOR</em><div class="pa-modelo-ops">'
+    + '<button type="button" class="pa-modelo-op' + (pagoSel ? ' pa-sel' : '') + '" aria-pressed="' + pagoSel + '"'
+    + (det.pago_disponible ? '' : ' disabled') + ' onclick="paIAEscoger(\'pago\')"><b>Que escriba la IA de pago</b><span>'
+    + (det.pago_disponible
+      ? 'La respuesta la escribe Claude aunque el caso no sea complejo. Cuesta ' + PA_IA_COSTO + ', y se pregunta antes de gastar. '
+        + 'Vale para el próximo análisis. Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta.'
+      : 'El motor no tiene la clave de la IA de pago: no se puede pedir.')
+    + '</span></button></div></div>';
   // El modelo, solo el administrador (regla del 06-10).
   h += '<div class="pa-modelo-fila"><b>Modelo</b> <em>SOLO ADMINISTRADOR</em><div class="pa-modelo-ops">';
   h += '<button type="button" class="pa-modelo-op' + (!ia.modelo ? ' pa-sel' : '') + '" aria-pressed="' + (!ia.modelo) + '" onclick="paIAEscoger(null, \'\')"><b>La cadena</b><span>El principal y, si falla, el respaldo.</span></button>';
@@ -22539,10 +22583,10 @@ async function paPreguntarALosSoportes(){
   }
   // La pregunta no usa «Pensar a fondo» (revisión del 19-10): el botón lo
   // seguía mostrando y el análisis siguiente se lo llevaba. Se dice y vuelve.
-  if(typeof PA_IA !== 'undefined' && PA_IA.modo === 'profundo'){
-    PA_IA.modo = 'automatico';
-    if(typeof paIAReflejar === 'function') paIAReflejar();
-    if(typeof toast === 'function') toast('La pregunta va en Automático', '«Pensar a fondo» es para analizar una glosa. Si lo quiere para la próxima, escójalo otra vez.', 'info');
+  if(typeof PA_IA !== 'undefined' && paIAEsDeUnaVez(PA_IA.modo)){
+    var _eraPagoP = PA_IA.modo === 'pago';
+    paIAVolverAAutomatico();
+    if(typeof toast === 'function') toast('La pregunta va en Automático', (_eraPagoP ? '«IA de pago»' : '«Pensar a fondo»') + ' es para analizar una glosa. Si lo quiere para la próxima, escójalo otra vez.', 'info');
   }
   var fd = new FormData();
   fd.append('pregunta', pregunta);
@@ -23448,6 +23492,7 @@ async function analizar(modoOverride){
     if(!confirm('Esto va a regenerar el dictamen de la glosa #' + idActivo + ' y reemplazar el actual. ¿Continuar?')){
       return;
     }
+    if(!paIAConfirmarPago()) return;
     if(typeof reanalizarConIA === 'function'){
       var plataAbierta = paPlataDeLaGlosaAbierta();
       // La glosa sigue abierta mientras se rehace (antes se soltaba aquí): si
@@ -23572,12 +23617,15 @@ async function analizar(modoOverride){
   if(typeof PA_IA !== 'undefined'){
     if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);
     if(!_enLote){
-      if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');
+      // «IA de pago» (17-11): se pregunta el costo antes de mandar nada.
+      if(!paIAConfirmarPago()){ window._ultimoErrorAnalisis = 'no se confirmó la IA de pago'; hideLoading(); _rehab(); return; }
+      if(paIAEsDeUnaVez(PA_IA.modo)) fd.append('modo_ia', PA_IA.modo);
+      _paPagoConfirmado = false;
       // «Pensar a fondo» vale para ESTE análisis y vuelve a «Automático» (lo
       // propuso Claude: que el cupo no se gaste de más sin que nadie lo note).
       // Vuelve cuando llega el resultado, más abajo: si un freno de tamaño, el
       // servidor o la IA lo paran, la opción se queda para el reintento.
-      _iaFondo = PA_IA.modo === 'profundo';
+      _iaFondo = paIAEsDeUnaVez(PA_IA.modo) ? PA_IA.modo : false;
     }
   }
   if(files.length > 10){
@@ -23659,7 +23707,7 @@ async function analizar(modoOverride){
     // Salió con «Pensar a fondo»: ahora sí vuelve a «Automático». Antes volvía
     // con el 202 y, si la IA fallaba después, el reintento salía sin él
     // (revisión b del 19-10). Mientras se espera la flecha está apagada.
-    if(_iaFondo && PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }
+    if(_iaFondo && PA_IA.modo === _iaFondo) paIAVolverAAutomatico();
     if(!_enLote) toast('Análisis completado','Defensa jurídica generada','success');
     // Limpiar draft tras submit exitoso
     if(typeof _draftClear === 'function'){ _draftClear(); _draftClear('nueva'); }

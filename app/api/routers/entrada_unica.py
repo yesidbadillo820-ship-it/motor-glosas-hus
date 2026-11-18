@@ -34,7 +34,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_auditor_o_superior
+from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
 from app.api.routers.lotes import verificar_token_agente
 from app.database import get_db
 from app.models.db import EnvioFacturaRecord, ProcesoEntradaRecord, UsuarioRecord
@@ -51,6 +51,10 @@ class DecisionIn(BaseModel):
     accion: str = Field(..., description="IMPORTAR_BANDEJA")
     nota: Optional[str] = Field(None, max_length=500)
     datos: Optional[dict[str, Any]] = None
+
+
+class QuitarIn(BaseModel):
+    motivo: Optional[str] = Field(None, max_length=300)
 
 
 class RevisionPreviaIn(BaseModel):
@@ -107,10 +111,21 @@ async def subir_libro(
 @router.get("/procesos")
 def listar_procesos(
     limite: int = 20,
+    quitados: bool = False,
     db: Session = Depends(get_db),
     usuario: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    return {"procesos": procesos_entrada.listar(db, usuario, limite)}
+    """Los procesos de «Subir Excel». `quitados`: los que coordinación quitó de la
+    lista (17-11-2026); eso solo lo ven coordinación y administración."""
+    puede = procesos_entrada.puede_quitar(usuario)
+    if quitados and not puede:
+        raise HTTPException(403, "Los procesos quitados solo los ve coordinación.")
+    return {
+        "procesos": procesos_entrada.listar(db, usuario, limite, quitados=quitados),
+        # El gestor no ve la opción de quitar ni cuántos se quitaron.
+        "puede_quitar": puede,
+        "quitados": procesos_entrada.cuantos_quitados(db) if puede else None,
+    }
 
 
 @router.get("/procesos/{proceso_id}")
@@ -120,6 +135,39 @@ def ver_proceso(
     usuario: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     return procesos_entrada.detalle(db, _proceso(db, proceso_id, usuario))
+
+
+@router.post("/procesos/{proceso_id}/quitar")
+def quitar_proceso(
+    proceso_id: int,
+    body: QuitarIn,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Quita un proceso de la lista (no lo borra). Yesid, 17-11-2026: «quiero aca
+    colocar la opcion de poder quitar lo que se ha subido y que los gestores no
+    puedan ver esta opcion»."""
+    p = _proceso(db, proceso_id, usuario)
+    try:
+        procesos_entrada.quitar(db, p, usuario, body.motivo)
+    except procesos_entrada.NoSePuede as e:
+        raise HTTPException(409, str(e)) from e
+    return {"ok": True, "codigo": p.codigo, "quitados": procesos_entrada.cuantos_quitados(db)}
+
+
+@router.post("/procesos/{proceso_id}/devolver")
+def devolver_proceso(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Devuelve a la lista un proceso que se había quitado."""
+    p = _proceso(db, proceso_id, usuario)
+    try:
+        procesos_entrada.devolver(db, p, usuario)
+    except procesos_entrada.NoSePuede as e:
+        raise HTTPException(409, str(e)) from e
+    return {"ok": True, "codigo": p.codigo, "quitados": procesos_entrada.cuantos_quitados(db)}
 
 
 @router.post("/procesos/{proceso_id}/decisiones")

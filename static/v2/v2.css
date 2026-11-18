@@ -545,6 +545,14 @@ a.v2-factura:hover { text-decoration: underline; }
 .v2-estado-cargando { color: var(--text3); }
 .v2-estado-error { background: var(--st-rojo-fondo); color: var(--st-rojo); border: 1px solid var(--st-rojo-borde); }
 .v2-estado-error .btn-secondary { margin-left: auto; }
+/* Un aviso que no es un error: «este libro ya se había subido» (17-11-2026). */
+.v2-estado-aviso { display: block; padding: 12px 14px; margin-bottom: 12px; background: var(--st-ambar-fondo); color: var(--st-ambar); border: 1px solid var(--st-ambar-borde); }
+.eu-repetido { font-size: .78rem; }
+/* La tabla de procesos cabe en pantalla con la columna de «Quitar»: el nombre del
+   archivo se parte aunque no tenga espacios, y el botón no se va por fuera. */
+.eu-archivo { overflow-wrap: anywhere; min-width: 150px; }
+.eu-col-boton { width: 1%; white-space: nowrap; text-align: right; position: sticky; right: 0; background: var(--bg-card); }
+.v2-tabla tbody tr:hover .eu-col-boton { background: color-mix(in srgb, var(--bg-subtle) 60%, var(--bg-card)); }
 .v2-rueda {
   width: 18px; height: 18px; border: 3px solid var(--border2); border-top-color: var(--sinac-blue-600);
   border-radius: 50%; animation: v2-girar .8s linear infinite;

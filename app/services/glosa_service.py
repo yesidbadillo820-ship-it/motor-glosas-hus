@@ -18683,6 +18683,31 @@ class GlosaService:
             except Exception as _e_route:
                 logger.debug(f"[ROUTING-IA] error calculando complejidad: {_e_route}")
 
+            # 17-11-2026 — «IA de pago» para ESTE análisis (Yesid: «PASA ESTAS 15
+            # POR LA IA DE PAGO PARA QUE SU RESPUESTA SEA MAS CERTERA»). Lo pide
+            # el administrador en «Analizar glosa» (`preferencia_ia.PAGO`). Es un
+            # dato, no otra red: el caso se trata como el complejo, que ya
+            # escribe Claude, con su mismo respaldo y su misma caché. Si el
+            # enrutador ya escogió un Claude (Sonnet u Opus), se respeta; el
+            # Haiku de los casos livianos sube a Sonnet.
+            try:
+                from app.services import preferencia_ia as _pref_pago
+
+                if (
+                    _pref_pago.ia_de_pago()
+                    and self.anthropic_key
+                    and (not _modelo_override or "haiku" in str(_modelo_override))
+                ):
+                    _modelo_override = self.anthropic_model or "claude-sonnet-5"
+                    logger.warning(
+                        "[ROUTING-IA] IA DE PAGO — la pidió el administrador para este "
+                        f"análisis; escribe {_modelo_override}."
+                    )
+            except Exception as _e_pago:
+                logger.debug(
+                    f"[ROUTING-IA] no se pudo leer la preferencia de IA de pago: {_e_pago}"
+                )
+
             # ═══════════════════════════════════════════════════════════
             #  R-CEREBRO #10: Skip Claude (dictamen directo sin tokens).
             #  Si la pre-auditoría ya da veredicto contundente

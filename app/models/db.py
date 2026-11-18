@@ -851,6 +851,13 @@ class ProcesoEntradaRecord(Base):
     error = Column(Text, nullable=True)
     terminado_en = Column(DateTime(timezone=True), nullable=True)
     duracion_s = Column(Float, nullable=True)
+    # 17-11-2026 (Yesid: «quiero aca colocar la opcion de poder quitar lo que se
+    # ha subido y que los gestores no puedan ver esta opcion»). El proceso que
+    # coordinación quita de la lista NO se borra: queda con quién, cuándo y por
+    # qué, sigue en el historial y se puede devolver.
+    quitado_en = Column(DateTime(timezone=True), nullable=True)
+    quitado_por = Column(String(200), nullable=True)
+    quitado_motivo = Column(String(300), nullable=True)
 
 
 class EnvioFacturaRecord(Base):
