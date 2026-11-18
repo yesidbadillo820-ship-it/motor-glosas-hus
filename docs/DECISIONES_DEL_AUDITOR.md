@@ -1667,6 +1667,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
     ACEPTA (en el 31112 eran $782.563). El CUADRE dice cuánto tienen marcado.
     *(13-11-2026 · chat de ese día;
     `bitacora/2026-11-13_1130_adres-31112-detallados-sin-lo-aceptado-y-en-pdf.md`)*
+  - **Cuando la factura EN PROCESO se cierra, su detallado se rehace con lo
+    aceptado.** Yesid, 17-11-2026, con el export de ese día: «HUS462678 -
+    HUS465452 de estos mas los otros dos el detallado quedo mal TIENEN EL MISMO
+    valor de factura no puede ser por que tienen aceptacion», y «solo tomar en
+    cuenta las que se aceptaron y trabajar sobre estos detallados que todo
+    concuerde». → *Sin preguntar:* con el export del día, se rehacen los
+    detallados de las que ya cerraron y se comprueban las demás con aceptado;
+    se entregan con el CUADRE al día y el comando que los deja en `DETALLADOS`.
+    *(17-11-2026 · `bitacora/2026-11-17_1713_adres-31112-los-detallados-de-las-6-que-estaban-en-proceso-y.md`)*
     - *Lo propuso Claude* (falta que lo confirme): hacer lo mismo en los
       paquetes que vengan; él lo dijo para las 6 del 31112.
 - **AD-08 · Lo aceptado no cabe en el renglón de su servicio.** «Cargar esas tres
@@ -1918,6 +1927,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
     hoja es la anulada de la HUS461861), Yesid escogió el 17-11-2026: «Quitarle
     la nota ajena». El folio se arma de nuevo sin ella, y el que tenía queda en
     `4. SOPORTES - ANTERIOR <fecha>`.
+  - **Los dos arreglos del bot, de una vez.** Se le propuso que una nota
+    crédito propia no frene por mencionar otra factura en su texto, y que lo
+    ya publicado no salga «lista para armar». Yesid, 17-11-2026: «haga los
+    dos arreglos del bot de una vez». Van en la versión `17-11-2026-G`.
   - *Dicho por Yesid, sin resolver* (17-11): «aca coloco el facoste en el
     mismo de la factura», con la foto de un `…_FACTURA.pdf` de la versión B
     que traía adentro la factura de Precimec. Se entendió como un reclamo y
