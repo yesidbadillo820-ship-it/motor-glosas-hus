@@ -2442,7 +2442,8 @@ def _fijar_preferencia_ia(
     """MP-06 (19-10-2026, «P-77 - si»): lo escogido para este análisis.
 
     El modelo solo lo escoge el administrador (regla del 06-10) y solo si está
-    en la cadena vigente; si no, se ignora y queda anotado.
+    en la cadena vigente; si no, se ignora y queda anotado. «IA de pago»
+    (17-11-2026) también es solo del administrador, y sin la clave no se lanza.
     """
     from app.services import modelos_groq, preferencia_ia
     from app.services.estado_ia_modelos import es_admin
@@ -2456,7 +2457,20 @@ def _fijar_preferencia_ia(
         )
     ).cadena
     admin = es_admin(getattr(current_user, "rol", ""))
+    pidio_pago = (modo_ia or "").strip().lower() == preferencia_ia.PAGO
+    # 17-11-2026: «IA de pago» sin la clave no se lanza callada con la IA de
+    # siempre. Quien la pidió sabría que pagó por algo que no recibió.
+    if pidio_pago and admin and not getattr(cfg, "anthropic_api_key", ""):
+        raise HTTPException(
+            409,
+            "El motor no tiene configurada la IA de pago (falta la clave de Anthropic). "
+            "El análisis no se lanzó: escoja «Automático» o configure la clave.",
+        )
     modo, modelo = preferencia_ia.fijar(modo_ia, modelo_groq, es_admin=admin, cadena=cadena)
+    if pidio_pago and not admin:
+        logger.info(
+            f"[{req_id}] [IA-ESCOGIDA] «IA de pago» pedida sin ser administrador: sin efecto"
+        )
     if (modelo_groq or "").strip() and not modelo:
         logger.info(
             f"[{req_id}] [IA-ESCOGIDA] modelo pedido sin efecto ({'admin' if admin else 'sin permiso'}"

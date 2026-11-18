@@ -909,9 +909,12 @@ class TestElPdfQueNoSeLee:
 
     def test_la_pregunta_a_los_pdf_vuelve_a_automatico(self):
         cuerpo = _funcion("paPreguntarALosSoportes")
-        i = cuerpo.index("PA_IA.modo === 'profundo'")
-        assert "PA_IA.modo = 'automatico'" in cuerpo[i : i + 200]
+        # 17-11-2026: vale para los dos modos de una vez («Pensar a fondo» e «IA
+        # de pago»), y vuelve con la misma función de los demás sitios.
+        i = cuerpo.index("paIAEsDeUnaVez(PA_IA.modo)")
+        assert "paIAVolverAAutomatico();" in cuerpo[i : i + 200]
         assert i < cuerpo.index("fetch('/consultas/soportes'")
+        assert "PA_IA.modo = 'automatico';" in _funcion("paIAVolverAAutomatico")
 
     def test_la_tarjeta_ya_no_ofrece_agregar_pdf_al_reanalizar(self):
         cuerpo = _funcion("responderGlosa")

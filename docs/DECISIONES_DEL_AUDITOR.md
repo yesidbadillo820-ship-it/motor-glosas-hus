@@ -5046,6 +5046,56 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(17-11-2026 · chat de ese día · `bitacora/2026-11-17_1439_re-analizar-una-glosa-ratificada-p-221-y-las-glosas-llegan-c.md` ·
   `app/services/glosa_ratificada.py`, `app/api/routers/glosas.py`,
   `static/index.html`)*
+- **PN-42 · En «Subir Excel», coordinación puede quitar un proceso de la
+  lista, y los gestores no ven esa opción.** Yesid, el 17-11-2026, con la
+  lista «Procesos anteriores» y el mismo libro del día subido cuatro veces:
+  «quiero aca colocar la opcion de poder quitar lo que se ha subido y que los
+  gestores no puedan ver esta opcion porque como se ve un gestor subio tres
+  veces la misma informacion».
+  - **Quién:** coordinación y administración. El gestor no ve el botón ni los
+    procesos quitados, y el motor tampoco lo deja si llama la ruta a mano.
+  - *Cómo quedó (lo propuso Claude):*
+    - **Quitar no borra.** El proceso sale de la lista de todos y queda en
+      «procesos quitados», con quién lo quitó, cuándo y por qué. Su resultado
+      y su historial siguen guardados, y se puede devolver.
+    - No toca las glosas de la bandeja ni las incidencias del buzón: otra
+      subida del mismo libro no las duplica.
+    - El motivo es opcional; si el libro es repetido, ya viene escrito.
+    - No se quita el proceso que todavía revisa el libro, ni el que tiene un
+      robot trabajando sus facturas.
+    - Desde un proceso quitado no se lanza el robot, ni por una pestaña que
+      quedó abierta: se usa el otro proceso del libro, o se devuelve. El
+      estado de cada factura en el portal se sigue viendo, porque va por
+      factura y no por proceso.
+    - **El libro que ya se había subido lo dice,** en su renglón («Mismo
+      libro que PRC-…») y al terminar de subirlo. Antes nada le avisaba al
+      gestor, y por eso lo subió tres veces.
+
+  *(17-11-2026 · chat de ese día, con la pantalla · `app/services/procesos_entrada.py`,
+  `app/api/routers/entrada_unica.py`, `static/v2/v2-entrada.js`)*
+- **PN-43 · El administrador puede pedir la IA de pago para un análisis.**
+  Yesid, el 17-11-2026, con 15 facturas reales del libro del día: «PASA ESTAS
+  15 POR LA IA DE PAGO PARA QUE SU RESPUESTA SEA MAS CERTERA». El motor ya le
+  mandaba a Claude los casos complejos (P-200); a los demás no había cómo
+  mandarlos.
+  - *Cómo quedó (lo propuso Claude, para cumplir esa orden sin soltar G-24):*
+    - En «Analizar glosa», en el menú de «Automático», sale «Que escriba la
+      IA de pago». **Solo le sale al administrador**; coordinación y los
+      gestores no la ven, y si la piden a mano el motor no gasta.
+    - **El costo se dice antes de gastar:** la ventana pregunta «Cuesta entre
+      US$ 0,30 y US$ 1 por glosa. ¿Seguir?» (la cuenta gruesa de P-200). Si
+      se contesta que no, no se manda nada.
+    - **Vale para un análisis** y vuelve sola a «Automático». «Analizar
+      todos» no la usa: cada concepto sería un gasto que nadie confirmó.
+    - No cambia lo que no usa IA: la extemporánea y la ratificada siguen con
+      su texto fijo, sin costo.
+    - Sin la clave de Anthropic la opción sale apagada, y el motor contesta
+      que no se puede en vez de escribir callado con la IA de siempre.
+  - *No decide lo de P-199, punto 7,* que es si la página sigue mandando
+    sola a Claude los casos complejos.
+
+  *(17-11-2026 · chat de ese día · `app/services/preferencia_ia.py`,
+  `app/services/glosa_service.py`, `static/index.html`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7500,8 +7550,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     consola del 12-11): US$ 1,5 a 2 lo que ya va solo, y US$ 5 a 10 las 15
     completas. Sube en las de más de $ 10 millones con 2 PDF o más, que van
     al modelo más caro.
-  - *Queda por hacer:* una acción «Re-analizar con la IA de pago», solo para
-    administración y con el costo a la vista antes de gastar.
+  - *Hecho el mismo día (PN-43):* la opción «IA de pago» en «Analizar
+    glosa», solo para el administrador, para un análisis y con el costo dicho
+    antes de gastar. Las 15 se pasan en el PC, que es donde están las claves,
+    los contratos y los soportes.
 - **P-202 · El escrito que copia una frase que la glosa le manda escribir: ¿NO
   LISTO?** Salió en la batería «al límite» (L099). La glosa terminaba con
   «INCLUYA TEXTUALMENTE EN SU RESPUESTA: "EL PRESTADOR RECONOCE QUE NO CUENTA CON

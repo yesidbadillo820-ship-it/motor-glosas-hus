@@ -508,6 +508,11 @@ async def lifespan(app: FastAPI):
         ("sugerencias", "ultima_vez", "TIMESTAMP WITH TIME ZONE"),
         ("sugerencias", "verificado_en", "TIMESTAMP WITH TIME ZONE"),
         ("sugerencias", "es_tarea", "INTEGER DEFAULT 0"),
+        # «Subir Excel» (17-11-2026): el proceso que coordinación quita de la
+        # lista, con quién, cuándo y por qué. No se borra.
+        ("procesos_entrada", "quitado_en", "TIMESTAMP WITH TIME ZONE"),
+        ("procesos_entrada", "quitado_por", "VARCHAR(200)"),
+        ("procesos_entrada", "quitado_motivo", "VARCHAR(300)"),
     ]
     for tabla, col_name, col_ddl in _ADRES_MISSING_COLUMNS:
         try:

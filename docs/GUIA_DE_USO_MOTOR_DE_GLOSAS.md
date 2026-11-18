@@ -41,7 +41,7 @@ pantalla; aquí va el resumen.
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
 | **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
-| **Analizar glosa** | Textos más claros y qué botones ve cada rol. | 3.5 |
+| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
 | **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. | 3.7 |
 | **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. | 3.8 |
@@ -49,6 +49,7 @@ pantalla; aquí va el resumen.
 | **Importar recepción** | Casilla «No enviar correos de esta importación». | 3.10 |
 | **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
 | **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
+| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. | 4.1 |
 | **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
 | **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
 | **Configuración** | Ahora tiene dos pestañas: «Usuarios» y «Mi cuenta». | 4.5 |
@@ -690,6 +691,7 @@ menú (desde el 12-11-2026): no puede analizar.
 | **La entidad** (por ejemplo, «NUEVA EPS») | La que el motor reconoció en el texto. Un clic para cambiarla. |
 | **El micrófono** | Dicta la glosa con la voz, en Chrome o Edge. |
 | **Automático** | Quién redacta la respuesta. Si dice «La redacción automática no está configurada en este equipo», avise a administración. |
+| **Que escriba la IA de pago** (dentro de «Automático»; solo el administrador) | La respuesta de ese análisis la escribe Claude, aunque el caso no sea complejo. **Cuesta entre US$ 0,30 y US$ 1 por glosa**, y la pantalla lo pregunta antes de gastar. Vale para un análisis y vuelve sola a «Automático». Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta. «Analizar todos» no la usa. Desde el 17-11-2026. |
 | **La flecha naranja** | Analiza la glosa. Atajo: **Ctrl+Enter**. |
 
 ![Figura 10. El menú «+» de Analizar glosa.](guia/img/08-analizar-mas.png)
@@ -1113,7 +1115,14 @@ administración ven los de todos.
 | **Ver el buzón** | Abre el buzón (4.2). |
 | **Reporte en Excel** | Baja el reporte del proceso. Trae la hoja ENVIOS, con el estado de cada envío, su evidencia y quién lo autorizó. |
 | **Historial del proceso** | Quién hizo qué, y cuándo. |
-| **Procesos anteriores** | La lista de los libros subidos antes, con su estado. |
+| **Procesos anteriores** | La lista de los libros subidos antes, con su estado. Si un libro ya se había subido, su renglón dice «Mismo libro que PRC-…». |
+| **Quitar** (en cada proceso; solo coordinación y administración) | Quita ese proceso de la lista de todos. **No lo borra:** queda en «procesos quitados», con quién lo quitó, cuándo y por qué. No toca las glosas de la bandeja ni el buzón. No se puede quitar el que todavía revisa el libro ni el que tiene un robot trabajando. Desde un proceso quitado no se lanza el robot: se usa el otro proceso del libro. |
+| **Ver los procesos quitados** y **Devolver** (solo coordinación y administración) | Muestra lo que se quitó, y lo devuelve a la lista. |
+
+**Si se sube dos veces el mismo libro** (desde el 17-11-2026), el motor lo dice al
+terminar: «Este mismo libro ya se había subido», con el proceso, la fecha y quién lo
+subió. El resultado es el mismo y el buzón no se duplica. El gestor no puede quitar
+el repetido: le avisa a coordinación, que lo quita con **Quitar**.
 
 **MUTUAL SER, factura por factura.** Debajo de «Por entidad», cada factura de MUTUAL
 SER del libro trae su fila:

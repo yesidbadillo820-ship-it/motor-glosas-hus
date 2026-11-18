@@ -1072,9 +1072,11 @@ class TestAutomaticoOPensarAFondo:
 
     def test_viaja_al_servidor_y_vuelve_a_automatico(self):
         cuerpo = HTML.split("var multimodalEl = document.getElementById('f-multimodal');", 1)[1][
-            :1400
+            :1800
         ]
-        assert "if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');" in cuerpo
+        # 17-11-2026: viaja el modo de una vez que se escogió, «Pensar a fondo» o
+        # «IA de pago» (`paIAEsDeUnaVez`), y no solo el primero.
+        assert "if(paIAEsDeUnaVez(PA_IA.modo)) fd.append('modo_ia', PA_IA.modo);" in cuerpo
         assert "if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);" in cuerpo
         # «Analizar todos» no usa «Pensar a fondo»; el modelo del administrador
         # sí va en el lote (MP-06: «vale hasta que lo cambie, y el botón lo
@@ -1085,11 +1087,9 @@ class TestAutomaticoOPensarAFondo:
         # análisis salió (revisión b: llegó el resultado, no apenas el 202), no
         # al armar el formulario: si un freno de tamaño o la IA lo paraban, la
         # opción ya se había perdido.
-        assert "_iaFondo = PA_IA.modo === 'profundo';" in cuerpo
+        assert "_iaFondo = paIAEsDeUnaVez(PA_IA.modo) ? PA_IA.modo : false;" in cuerpo
         analizar = HTML.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
-        vuelta = analizar.index(
-            "if(_iaFondo && PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }"
-        )
+        vuelta = analizar.index("if(_iaFondo && PA_IA.modo === _iaFondo) paIAVolverAAutomatico();")
         assert analizar.index("if(!r0.ok){") < vuelta
         assert analizar.index("if(files.length > 10){") < vuelta
         assert analizar.index("renderResult(d);") < vuelta
