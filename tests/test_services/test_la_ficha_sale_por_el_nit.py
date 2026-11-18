@@ -263,33 +263,59 @@ class TestLoQueMostrabaLaPantallaConLasQuinceFacturas:
         assert c["ficha"] == FOMAG and c["por_confirmar"] is False
 
 
-class TestLasDosQueSiHayQueConfirmar:
-    """Con las 15 facturas quedaron dos dudas de verdad, que el motor no decide.
+class TestLasDosQueConfirmoCartera:
+    """Con las 15 facturas quedaron dos dudas, que el motor no decidió (P-223).
+    Yesid las contestó el 18-11-2026 (OT-13):
 
-    Si alguna de estas falla porque Cartera corrigió la ficha (le puso el NIT a
-    «PROTEGER», o separó la de PPL), es buena noticia: se pone al día el caso.
+    - «cajacopi era como se llamaba ahora se llama proteger entonces se le
+      contesta a proteger»;
+    - «ppl puede ser fomag o policia guiarse por el numero nit».
     """
 
-    def test_proteger_trae_el_nit_de_la_ficha_cajacopi(self):
+    def test_proteger_es_la_que_antes_se_llamaba_cajacopi(self):
         plan, tercero, nit = PROTEGER
         c = re_.canal_de(_normalizar_eps_canonica(plan), nit, [plan, tercero])
         assert c["ficha"] == "CAJACOPI EPS S.A.S." and c["hallada_por"] == "NIT"
-        assert c["por_confirmar"] is True
-        assert "«CAJACOPI EPS S.A.S.»" in c["motivo"] and "no dice «CAJACOPI»" in c["motivo"]
-        assert c["candidatas"] == ["CAJACOPI EPS S.A.S."]
+        assert c["por_confirmar"] is False and c["motivo"] == "" and c["candidatas"] == []
+        assert c["nota"] == (
+            "PROTEGER es el nombre de hoy de «CAJACOPI EPS S.A.S.»: es la misma entidad."
+        )
+        # Se le contesta por el canal de esa ficha: el correo.
+        assert c["modo"] == "CORREO"
 
-    def test_ppl_2024_trae_el_nit_de_la_ficha_de_fomag(self):
+    def test_la_caja_de_compensacion_cajacopi_es_otra_y_no_toma_esa_nota(self):
+        """Hay dos fichas que se llaman CAJACOPI, con NIT distinto: la EPS (hoy
+        PROTEGER) y la caja de compensación. La nota es solo de la primera."""
+        c = re_.canal_de("CAJA DE COMPENSACION FAMILIAR CAJACOPI", "890102044")
+        assert c["ficha"] == "CAJA DE COMPENSACION FAMILIAR CAJACOPI" and c["nota"] == ""
+        con_su_nombre = re_.canal_de("CAJACOPI EPS S.A.S.", "901543211")
+        assert con_su_nombre["por_confirmar"] is False and con_su_nombre["nota"] == ""
+
+    def test_otro_nombre_con_el_nit_de_proteger_si_se_confirma(self):
+        """La respuesta de Yesid es de PROTEGER, no de cualquier nombre."""
+        c = re_.canal_de("OTRA EPS DEL CARIBE S.A.S.", "901543211")
+        assert c["por_confirmar"] is True and c["nota"] == ""
+
+    def test_en_ppl_manda_el_nit(self):
         plan, tercero, nit = PPL
         c = re_.canal_de(_normalizar_eps_canonica(plan), nit, [plan, tercero])
-        assert c["ficha"] == FOMAG and c["por_confirmar"] is True
-        assert "no dice «FOMAG»" in c["motivo"]
-        # No es el portal de FOMAG ni su robot: eso solo si la glosa se llama FOMAG.
-        assert c["portal_rpa"] == "" and c["modo"] != "PERSONA"
+        assert c["ficha"] == FOMAG and c["hallada_por"] == "NIT"
+        assert c["por_confirmar"] is False and c["motivo"] == ""
+        assert c["nota"] == (
+            "En las glosas de PPL manda el NIT del pagador: esta es la ficha de ese NIT."
+        )
 
-    def test_el_mismo_nit_con_el_nombre_de_fomag_no_tiene_duda(self):
+    def test_a_ppl_no_se_le_ofrece_el_robot_de_fomag(self):
+        """La ficha sale por el NIT, y con ella el canal (la plataforma). El
+        robot es otra cosa: no se le pone a PPL sin un piloto y la orden de Yesid."""
+        plan, tercero, nit = PPL
+        c = re_.canal_de(_normalizar_eps_canonica(plan), nit, [plan, tercero])
+        assert c["portal_rpa"] == "" and c["modo"] == "PORTAL"
+
+    def test_el_mismo_nit_con_el_nombre_de_fomag_no_tiene_duda_ni_nota(self):
         plan, tercero, nit, _ = next(r for r in REALES if r[3] == FOMAG)
         c = re_.canal_de("FOMAG", nit, [plan, tercero])
-        assert c["por_confirmar"] is False and c["portal_rpa"] == "FOMAG"
+        assert c["por_confirmar"] is False and c["portal_rpa"] == "FOMAG" and c["nota"] == ""
 
 
 @pytest.fixture
@@ -511,19 +537,21 @@ class TestRadicarRespuestasPorEntidad:
         assert c["ficha"] == "SEGUROS DEL ESTADO S.A." and c["hallada_por"] == "NOMBRE"
         assert c["por_confirmar"] is False
 
-    def test_fomag_se_puede_mandar_al_libro_y_ppl_queda_por_confirmar(self, db):
+    def test_fomag_se_puede_mandar_al_libro_y_ppl_sale_por_su_nit(self, db):
         canales = self._por_ficha(db)
         # FOMAG se muestra con el nombre del tercero; el portal sale de su `eps`.
         fomag = canales[FIDUPREVISORA]
         assert fomag["modo"] == "PERSONA" and fomag["portal_rpa"] == "FOMAG"
         assert fomag["por_confirmar"] is False
+        # 18-11-2026 (OT-13): «guiarse por el numero nit». Ya no queda en duda.
         ppl = canales[FIDUPREVISORA + " PPL 2024"]
-        assert ppl["por_confirmar"] is True and "«FOMAG»" in ppl["motivo"]
-        assert ppl["portal_rpa"] == ""
+        assert ppl["por_confirmar"] is False and ppl["ficha"] == FOMAG
+        assert "manda el NIT" in ppl["nota"] and ppl["portal_rpa"] == ""
 
-    def test_proteger_dice_que_la_ficha_de_su_nit_es_la_de_cajacopi(self, db):
+    def test_proteger_sale_con_la_ficha_que_se_llamaba_cajacopi(self, db):
         c = self._por_ficha(db)["PROTEGER EPS S.A.S. SUBSIDIADO"]
-        assert c["por_confirmar"] is True and c["ficha"] == "CAJACOPI EPS S.A.S."
+        assert c["por_confirmar"] is False and c["ficha"] == "CAJACOPI EPS S.A.S."
+        assert c["nota"].startswith("PROTEGER es el nombre de hoy de «CAJACOPI EPS S.A.S.»")
 
     def test_el_detalle_de_una_entidad_dice_lo_mismo_que_la_lista(self, db):
         canales = self._por_ficha(db)
@@ -543,9 +571,11 @@ class TestRadicarRespuestasPorEntidad:
             r = TestClient(app).get("/radicacion/entidades").json()["entidades"]
         finally:
             app.dependency_overrides.clear()
-        dudosas = {e["entidad"] for e in r if e["canal"]["por_confirmar"]}
-        assert dudosas == {"PROTEGER EPS S.A.S. SUBSIDIADO", FIDUPREVISORA + " PPL 2024"}
-        assert all(e["canal"]["motivo"] for e in r if e["canal"]["por_confirmar"])
+        # 18-11-2026 (OT-13): las dos que quedaban en duda ya las contestó
+        # Cartera. A la pantalla le llega la nota, no el «por confirmar».
+        assert not [e["entidad"] for e in r if e["canal"]["por_confirmar"]]
+        con_nota = {e["entidad"]: e["canal"]["nota"] for e in r if e["canal"]["nota"]}
+        assert set(con_nota) == {"PROTEGER EPS S.A.S. SUBSIDIADO", FIDUPREVISORA + " PPL 2024"}
         assert "contrasena" not in str(r) and "credenciales" not in str(r)
 
 
@@ -651,18 +681,29 @@ class TestSubirExcelConElNitDelLibro:
         assert dispensario["canal"]["bot"] == "simed-responder"
         assert entidades["FOMAG"]["canal"]["bot"] == "fomag-responder"
 
-    def test_las_dos_dudas_van_al_buzon_con_su_motivo_y_el_nit(self):
+    def test_las_dos_que_confirmo_cartera_ya_no_van_al_buzon(self):
+        """18-11-2026 (OT-13). Antes cada libro con PROTEGER o con PPL dejaba
+        una incidencia «confirme por dónde se contesta»."""
         a, entidades = self._revisar([PROTEGER, PPL])
-        dudas = [h for h in a.hallazgos if h.regla == "FICHA_AMBIGUA"]
-        assert len(dudas) == 2
-        proteger = next(h for h in dudas if "PROTEGER" in h.entidad)
-        assert "«CAJACOPI EPS S.A.S.»" in proteger.detalle
-        assert "NIT del pagador en DGH: 901543211" in proteger.evidencia
+        assert not [h for h in a.hallazgos if h.regla == "FICHA_AMBIGUA"]
         for e in entidades.values():
             paso = next(p for p in e["pasos"] if p["paso"] == "Responder a la entidad")
-            assert e["canal"]["por_confirmar"] is True
-            assert "Confirme por dónde se contesta" in paso["como"]
-            assert e["canal"]["motivo"] in paso["como"]
+            assert e["canal"]["por_confirmar"] is False and e["canal"]["nota"]
+            assert "Confirme por dónde se contesta" not in paso["como"]
+
+    def test_otra_ficha_que_se_llame_distinto_si_va_al_buzon(self, ficha_inventada):
+        """La regla sigue: lo que Cartera no ha contestado se pregunta."""
+        a, entidades = self._revisar(
+            [("X230001 - SIETE NUEVA EPS S.A.S. SUBSIDIADO", "SIETE NUEVA EPS S.A.S.", "900000008")]
+        )
+        (duda,) = [h for h in a.hallazgos if h.regla == "FICHA_AMBIGUA"]
+        assert "«SIETE VIEJA EPS S.A.S.»" in duda.detalle
+        assert "NIT del pagador en DGH: 900000008" in duda.evidencia
+        (e,) = entidades.values()
+        paso = next(p for p in e["pasos"] if p["paso"] == "Responder a la entidad")
+        assert e["canal"]["por_confirmar"] is True and e["canal"]["nota"] == ""
+        assert "Confirme por dónde se contesta" in paso["como"]
+        assert e["canal"]["motivo"] in paso["como"]
 
     def test_la_duda_la_arregla_una_persona_en_la_ficha(self):
         regla = REGLAS["FICHA_AMBIGUA"]

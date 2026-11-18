@@ -220,7 +220,11 @@ class TestElExpedienteNoPierdeCampos:
 
     17-11-2026 (P-221): son 37. El nuevo es `etapa_al_reanalizar`, la etapa con
     que «Re-analizar» rehace el escrito; la pantalla lo lee para la pastilla
-    «Etapa» y para saber si la glosa abierta es una ratificación."""
+    «Etapa» y para saber si la glosa abierta es una ratificación.
+
+    18-11-2026 (MC-24): son 38. El nuevo es `radicacion_para_el_plazo`, la
+    fecha que va al campo «F. Radicación» de «Analizar»: la de la factura, o
+    nada si la glosa pasó por la hoja de ratificadas."""
 
     LLAVES_QUE_LEE_LA_PANTALLA = {
         "id",
@@ -250,6 +254,7 @@ class TestElExpedienteNoPierdeCampos:
         "valor_recuperado",
         "numero_nota_credito",
         "etapa_al_reanalizar",
+        "radicacion_para_el_plazo",
     }
 
     def test_el_contrato_tiene_todo_lo_que_la_pantalla_lee(self):
@@ -258,10 +263,14 @@ class TestElExpedienteNoPierdeCampos:
         faltan = self.LLAVES_QUE_LEE_LA_PANTALLA - set(GlosaExpedienteOut.model_fields)
         assert not faltan, f"el contrato le borraría al expediente: {sorted(faltan)}"
 
-    def test_declara_los_37_campos_que_devuelve_la_ruta(self):
+    def test_declara_los_38_campos_que_devuelve_la_ruta(self):
         from app.models.schemas import GlosaExpedienteOut
 
-        assert len(GlosaExpedienteOut.model_fields) == 37
+        assert len(GlosaExpedienteOut.model_fields) == 38
+
+    def test_la_pantalla_si_lee_la_radicacion_que_cuenta_el_plazo(self):
+        """Guardia de la guardia, como la de la etapa."""
+        assert "g.radicacion_para_el_plazo" in _html()
 
     def test_la_pantalla_si_lee_la_etapa_con_que_se_rehace(self):
         """Guardia de la guardia: si el JavaScript deja de leerla, esta prueba

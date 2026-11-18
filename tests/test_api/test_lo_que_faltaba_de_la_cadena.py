@@ -16,6 +16,11 @@ Aquí, lo del cargue de recepción, por la ruta de verdad y con la IA de mentira
    escrito no quedaba en ninguna parte, y en la mesa «Nuestro dictamen»
    mostraba «se mantiene la respuesta dada…» sin los argumentos. Ahora queda en
    el historial de versiones, y la mesa lo muestra.
+
+18-11-2026 (MC-24). Yesid decidió qué se conserva: «todo porque es lo que se va
+a llevar a conciliar». La fecha en que se radicó la factura y el número de
+radicado ya no se borran de la glosa; lo demás de esa decisión está en
+`tests/test_api/test_al_ratificar_se_conserva_todo.py`.
 """
 
 from __future__ import annotations
@@ -138,10 +143,12 @@ def test_la_primera_respuesta_queda_en_el_historial(
     assert DEFENSA_DE_LA_PRUEBA in _plano(antes[0].dictamen_html)
     assert TEXTO_DE_RATIFICADA not in _plano(antes[0].dictamen_html)
     assert antes[0].autor_email == rs.AUTOR_DE_LA_IMPORTACION
-    # Lo que la fila de la ratificación borra de la glosa queda dicho en la nota.
+    # Lo que la fila de la ratificación cambia en la glosa queda dicho en la nota.
     assert "Respuesta a la glosa inicial" in antes[0].mensaje_refinar
     assert "La factura se radicó el 28/08/2026" in antes[0].mensaje_refinar
-    assert g.fecha_radicacion_factura is None  # P-93: en la glosa se sigue borrando
+    # MC-24 (18-11-2026): y ya no se borra de la glosa. Yesid: se conserva
+    # «todo porque es lo que se va a llevar a conciliar».
+    assert f"{g.fecha_radicacion_factura:%d/%m/%Y}" == "28/08/2026"
 
 
 def test_el_historial_termina_en_el_escrito_de_hoy(
@@ -176,7 +183,8 @@ def test_la_nota_guarda_el_radicado_de_la_primera_respuesta(
     _importar(db_session, **RATIFICACION)
 
     despues = _la_glosa(db_session)
-    assert despues.estado == "RATIFICADA" and not despues.numero_radicado  # P-93
+    # MC-24 (18-11-2026): el número ya no se borra al llegar la ratificación.
+    assert (despues.estado, despues.numero_radicado) == ("RATIFICADA", "RESP-2026-0001")
     nota = next(
         v.mensaje_refinar
         for v in _versiones(db_session, despues.id)

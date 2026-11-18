@@ -738,6 +738,14 @@ motor. Con las aseguradoras, el motor analiza el motivo de la ratificación, com
 siempre. El modo «Auditoría previa» del panel «Reanalizar» no cambia: sigue dando el
 diagnóstico interno de la glosa, que no es una respuesta.
 
+**La glosa que llegó ratificada conserva lo de su primera etapa** (desde el
+18-11-2026; así lo pidió Cartera: «todo porque es lo que se va a llevar a conciliar»).
+La fecha en que se radicó la factura, el número de radicado, el tipo de glosa y el
+médico ya no se borran al llegar la ratificación, y la ficha de la bandeja los sigue
+mostrando. Al abrirla en «Analizar», **«F. Radicación» sale vacía a propósito**: la
+recepción guardada ya es la de la ratificación, y contar los días entre las dos daría
+una extemporaneidad que no es. Por eso el motor no cuenta ese plazo en una ratificada.
+
 **Antes de escribir, el motor pregunta lo que falta.** Si falta la factura, las fechas
 o la etapa, sale una pregunta con opciones. Por ejemplo:
 - **Continuar** o **Seguir sin la factura**;
@@ -877,7 +885,9 @@ Desde el 17-11-2026:
   con el nombre corto («MUTUAL SER») y se busque con el largo («MUTUAL SER EPS»).
 - En **Gestionar**, el panel del renglón trae **«La respuesta que se dio a la glosa
   inicial»** cuando la glosa llegó ratificada: el escrito de esa primera respuesta,
-  con su número de radicado y sus fechas.
+  con su número de radicado y sus fechas. Desde el 18-11-2026 la nota de abajo dice
+  además cuándo se recibió la glosa inicial, el valor objetado y **lo que se aceptó
+  en esa respuesta**, y el código con que se contestó.
 - La mesa encuentra la glosa del motor aunque el código de la glosa esté solo en sus
   conceptos de DGH.
 - Al **cerrar la mesa**, el aviso dice cuántos renglones quedan sin decidir y cuántos
@@ -990,6 +1000,24 @@ ninguno, a nadie, y todo lo demás se hace igual: las glosas se registran, se re
 y la IA las contesta. La importación queda marcada «sin correo (así se pidió)», y el
 Excel se baja de ahí mismo con **Excel-respuesta**. «Retomar la IA» de una
 importación así tampoco manda correo.
+
+**Las devoluciones no son glosas** (desde el 18-11-2026; así lo pidió Cartera). El
+libro trae sus hojas: INICIAL y RATIFICADA para las glosas, y DEVOLUCIONES (con la
+hoja D) para las facturas devueltas. El motor ya las distingue:
+- la hoja DEVOLUCIONES **no entra a la bandeja** y no se le arma respuesta de glosa.
+  El resultado dice cuántas son, con su causal (por ejemplo DE1601 o DE5601), la
+  entidad y cuándo vencen. Se trabajan aparte;
+- ya no salen los avisos rojos «fechas VENCE/RECEPCION inválidas», uno por cada
+  devolución, ni sus conceptos quedan colgados de una glosa de la misma factura;
+- si una fila de la hoja de glosas viene marcada **«S» en «DEVOLUCION S/N»**, entra
+  como glosa, porque viene en la hoja de glosas, y el resultado avisa cuántas son para
+  que se revisen antes de enviarlas.
+
+**Cuando una glosa llega ratificada** (desde el 18-11-2026), lo que la hoja RATIFICADA
+no trae **no se borra**: la fecha en que se radicó la factura, el radicado, el tipo de
+glosa, el médico y los días que tardó la entidad en glosar. Lo que sí cambia (la
+recepción, quién la tiene, el vencimiento) queda anotado en el historial de la glosa,
+junto con el escrito de la primera respuesta y lo que se aceptó en ella.
 
 ### 3.11 Tarifas y normas
 
@@ -1524,6 +1552,14 @@ DGH, y debajo del canal sale de qué ficha se tomó.
 cursor por la etiqueta, o abra la entidad, para leer el motivo: por ejemplo, que la
 ficha de ese NIT tiene otro nombre. **Mientras diga «Por confirmar», revise el canal
 antes de enviar,** y pídale a Cartera que corrija la ficha.
+
+**Dos casos que Cartera ya confirmó** (18-11-2026) y que dejaron de salir «Por
+confirmar»:
+- **PROTEGER** es el nombre de hoy de la que se llamaba CAJACOPI: es la misma entidad
+  y se le contesta a PROTEGER. Debajo del canal sale esa nota.
+- **PPL** puede ser de FOMAG o de la Policía: **manda el NIT del pagador**. La
+  pantalla muestra la ficha de ese NIT y lo dice. A una glosa de PPL no se le ofrece
+  el robot del portal de FOMAG: se radica a mano por el canal de la ficha.
 
 **«Calificadas LISTO»** es el veredicto guardado en la bandeja. No es lo mismo
 que **«Respondidas sin radicar»** de «Robots en portales»: el libro de radicación solo
