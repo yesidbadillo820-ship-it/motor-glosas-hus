@@ -57,6 +57,13 @@ La tabla del LEEME cuadra con el archivo en las 18 facturas.
 **Lo que no está comprobado.** Que DGH reciba la plantilla sin FECHA DE CARGUE.
 Eso lo dice el piloto.
 
+**Una prueba que fallaba a veces, y no por este cambio.** La primera verificación
+completa salió ROJA por `test_cuando_toca_escribir`, del contador de pantallas.
+La prueba miraba justo en el borde del minuto: con el reloj de esa corrida,
+(970,83 + 60) − 970,83 da 59,999999999999886 y no 60. Fallaba en uno de cada
+cincuenta relojes. Ahora fija ese reloj y mira un segundo después del minuto. La
+de antes, con el mismo reloj, falla siempre, y la nueva pasa.
+
 #### PENDIENTE
 
 - **Subir el piloto** (HUS461980) y, si DGH lo recibe bien, el de las 17.
@@ -92,3 +99,5 @@ Eso lo dice el piloto.
 - `tools/README_respuesta_tramites_dgh_adres.md` y
   `tools/RESPUESTA TRAMITES DGH ADRES.cmd`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: AD-25.
+- `tests/test_services/test_uso_pantallas.py`: `test_cuando_toca_escribir` fija
+  el reloj y mira un segundo después del minuto, no en el borde.
