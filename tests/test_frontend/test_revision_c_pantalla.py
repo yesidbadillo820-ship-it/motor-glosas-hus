@@ -308,6 +308,8 @@ def _abrir_la_glosa(tmp_path: Path, cambios: dict, luego: str = ""):
         # 17-11-2026 (P-221): responderGlosa pregunta si la glosa se rehace
         # como ratificación con esta función de la página.
         + _si_hay("paEsRatificacion")
+        # 18-11-2026 (MC-24): y qué fecha va al campo que cuenta el plazo.
+        + _si_hay("paRadicacionParaElPlazo")
         + _async("responderGlosa")
         + _async("reanalizarConIA")
         + "function _mostrarBannerAutopilot(){} function _cargarNotaPrivada(){}"

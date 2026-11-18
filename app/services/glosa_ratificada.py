@@ -47,6 +47,37 @@ def es_ratificada(glosa) -> bool:
     )
 
 
+def la_recepcion_es_de_la_ratificacion(glosa) -> bool:
+    """¿La fecha de recepción guardada es la de la ratificación?
+
+    Sí, cuando la glosa entró o pasó por la hoja de ratificadas: esa fila
+    cambia la recepción y el documento del DGH por los de la ratificación."""
+    return (getattr(glosa, "etapa_recepcion", None) or "").strip().upper() == _RATIFICADA
+
+
+def radicacion_para_el_plazo(glosa):
+    """La fecha de radicación de la factura que mide el plazo de la glosa, o None.
+
+    MC-24 (18-11-2026). Yesid, sobre qué se conserva de la primera respuesta
+    cuando la glosa llega ratificada: «todo porque es lo que se va a llevar a
+    conciliar». Desde ese día la fecha en que se radicó la factura ya no se
+    borra de la glosa. La de recepción sí cambia: pasa a ser la de la
+    ratificación.
+
+    Contar los días hábiles entre esas dos mide lo que tardó la ratificación,
+    no lo que tardó la entidad en glosar. El 17-11-2026 se probó: una glosa
+    que llegó a los 7 días daba 36, y el escrito salía con RE9502 («aceptación
+    tácita»). Por eso la fecha se guarda y se muestra, pero no entra a la
+    cuenta del plazo: quien arma un análisis desde la glosa guardada la pide
+    aquí y recibe None, lo mismo que recibía cuando la fecha se borraba.
+
+    La glosa que alguien marcó ratificada a mano conserva su recepción
+    inicial: sus dos fechas sí miden el plazo, y se devuelven como siempre."""
+    if la_recepcion_es_de_la_ratificacion(glosa):
+        return None
+    return getattr(glosa, "fecha_radicacion_factura", None)
+
+
 def etapa_para_rehacer(
     glosa, por_defecto: str = "RESPUESTA", *, solo_diagnostico: bool = False
 ) -> str:

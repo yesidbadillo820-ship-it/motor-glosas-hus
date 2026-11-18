@@ -13792,6 +13792,21 @@ function paEsRatificacion(g){
   return g.estado === 'RATIFICADA';
 }
 
+// Puro, para poderlo probar sin navegador: la fecha que va al campo
+// «F. Radicación», que es el que cuenta el plazo de la glosa (18-11-2026,
+// MC-24). Yesid: de la primera respuesta se conserva «todo porque es lo que se
+// va a llevar a conciliar», y la fecha en que se radicó la factura ya no se
+// borra cuando la glosa llega ratificada. Pero su recepción pasa a ser la de
+// la ratificación, y contar los días entre las dos daba una extemporaneidad
+// que no era (36 días en una glosa que llegó a los 7). Lo dice el motor
+// (radicacion_para_el_plazo): viene vacía para la que pasó por la hoja de
+// ratificadas. Si el motor no manda ese dato, vale la fecha guardada.
+function paRadicacionParaElPlazo(g){
+  if(!g) return '';
+  if(Object.prototype.hasOwnProperty.call(g, 'radicacion_para_el_plazo')) return g.radicacion_para_el_plazo || '';
+  return g.fecha_radicacion_factura || '';
+}
+
 // Puro, para poderlo probar sin navegador: de las glosas guardadas con esa
 // factura, las que no son la que está abierta (17-11-2026).
 function paOtrasGlosasDeLaFactura(duplicados, abierta){
@@ -19720,7 +19735,8 @@ async function responderGlosa(id){
       if(el && iso) el.value = iso.split('T')[0];
     }
     // La lógica original usa fecha_radicacion_factura (cuando se radicó la factura) y fecha_recepcion (cuando HUS recibió la glosa)
-    setFecha('f-rad', g.fecha_radicacion_factura);
+    // 18-11-2026 (MC-24): la de radicación, solo si mide el plazo de esta glosa.
+    setFecha('f-rad', paRadicacionParaElPlazo(g));
     setFecha('f-rec', g.fecha_recepcion);
 
     // Factura, radicado

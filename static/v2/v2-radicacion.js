@@ -47,6 +47,9 @@
     var donde = [c.direccion, c.correo].filter(function (x) { return x; }).join(' · ');
     return dudaHtml(c) + '<span class="rd-modo rd-modo-' + esc(String(c.modo || '').toLowerCase()) + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</span>' +
       (c.ficha ? '<div class="v2-tenue rd-donde">Ficha: ' + esc(c.ficha) + '</div>' : '') +
+      // 18-11-2026 (OT-13): lo que Cartera ya confirmó de esa ficha (PROTEGER es
+      // la antigua CAJACOPI; en PPL manda el NIT). Va donde antes salía la duda.
+      (c.nota ? '<div class="v2-tenue rd-donde rd-nota">' + esc(c.nota) + '</div>' : '') +
       (donde ? '<div class="v2-tenue rd-donde">' + esc(donde) + '</div>' : '');
   }
 
