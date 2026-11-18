@@ -1,0 +1,64 @@
+### Página de venta, correo y base de IPS para ofrecer el servicio de SIIFA por cuenta propia (18-11)
+
+**Lo que pidió el auditor:** «una pagina de presentacion bien dinamica y
+estrategicamente comercial con el fin de mostrarle a las otras ips de los
+beneficios de trabajar con nosotros», aclarando que «nosotros» es él, en lo
+personal. Pidió también un correo y una base de los correos de IPS y EPS para
+enviarlo.
+
+**Lo que se entregó** (nada de esto va al repositorio):
+- **La página**, publicada como Artifact privado en
+  https://claude.ai/artifact/L6xaCswbutoRiS3RzF1rZs. El archivo fuente es
+  `glosas-a-tiempo.html`, en la carpeta de trabajo del chat. Trae:
+  - el reloj de la glosa (15 días hábiles);
+  - las cinco etapas del trámite, con sus plazos a escala;
+  - una calculadora del valor en riesgo, con datos de ejemplo;
+  - cómo se trabaja, en seis pasos;
+  - el caso real del 17-11, sin nombrar a las clínicas;
+  - lo que recibe la IPS, las preguntas frecuentes y el contacto.
+
+  Todas las cifras salen de las verificaciones en SIIFA: 4.409 respuestas en
+  octubre y noviembre (2.721 + 661 + 1.016 + 11), 1.016 en una mañana y 460
+  constancias. Las normas salen de `docs/CONTEXTO_SIIFA.md`. Faltan el
+  apellido, el WhatsApp y el correo; están en un solo bloque del archivo.
+- **El correo**, con tres opciones de asunto y un segundo correo de
+  seguimiento. Se dio en el chat.
+- **La base**, `BASE_IPS_SANTANDER_REPS.xlsx`, con 652 IPS de Santander. Sale
+  del REPS del Ministerio de Salud, publicado en datos.gov.co (conjunto
+  c36g-9fc2), con corte al 12-03-2026 y bajado el 18-11. Lleva una fila por
+  IPS y deja por fuera a los profesionales independientes.
+  - Prioridad A son las 81 ESE públicas; B, las 74 privadas con 3 o más sedes;
+    C, las demás. La prioridad la propuso Claude.
+  - Las 4 IPS clientes (HUS, Socorro, Girón y Guane) quedan al final,
+    resaltadas, para no escribirles en frío.
+  - Correos: 253 de dominio propio, 387 gratuitos (pueden ser de una persona)
+    y 12 que no parecen válidos.
+  - La hoja LEEME explica qué es la base y cómo usarla según la Ley 1581 de
+    2012: escribir en tandas pequeñas, decir quién escribe y ofrecer cómo dejar
+    de recibir correos.
+
+**Lo que no se hizo, y por qué:**
+- **No van correos de EPS.** No hay una fuente pública de sus áreas
+  comerciales: lo que publican es el correo de notificaciones judiciales, que
+  no es para vender. Además, a las EPS es a las que se les contestan las
+  glosas de las IPS clientes, y ofrecerles el servicio crearía un conflicto de
+  intereses.
+- **El REPS no trae el correo del «área comercial»** de las IPS. Trae el que
+  cada una registró para su habilitación.
+
+**Se le avisó al auditor:**
+- Las cifras de la página salen del trabajo para el HUS y las 3 clínicas.
+  Tiene que confirmar que puede usarlas, y que su contrato le permite ofrecer
+  el servicio por su cuenta.
+- El «diagnóstico sin costo» y el cobro «por ítem o mensual» los propuso
+  Claude; él decide si se quedan.
+- La página es privada hasta que él la comparta desde el menú Compartir.
+
+#### PENDIENTE
+- Los datos de contacto para la página: apellido, WhatsApp y correo.
+- Que el auditor confirme si se pueden usar las cifras, y si se quedan el
+  diagnóstico sin costo y la forma de cobro.
+
+#### LO QUE SIGUE
+- Si quiere ampliar la base, se hace con la misma fuente para otros
+  departamentos (Norte de Santander, Boyacá, Cesar…).
