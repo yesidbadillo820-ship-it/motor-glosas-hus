@@ -184,15 +184,13 @@ async def _correr(app: Any, scope: dict, cuerpo: bytes, trabajo: registro.Trabaj
         cuerpo_respuesta = b"".join(partes)
     except Exception as e:  # noqa: BLE001 - lo que se caiga se le dice a la pantalla
         logger.error(f"[POR DETRÁS {trabajo.id}] {trabajo.ruta} se cayó: {e}", exc_info=True)
-        from app.core.errores_para_el_auditor import texto_de_error_inesperado
+        from app.core.errores_para_el_auditor import respuesta_de_error_no_previsto
 
-        status = 500
         # El mismo texto que cualquier error no previsto del motor; el detalle
-        # técnico ya quedó en el registro (24-10-2026).
-        cuerpo_respuesta = json.dumps(
-            {"detail": texto_de_error_inesperado(trabajo.metodo, trabajo.ruta)},
-            ensure_ascii=False,
-        ).encode("utf-8")
+        # técnico ya quedó en el registro (24-10-2026). Si lo que falló es una
+        # carpeta del servidor del hospital, lo dice (18-11-2026).
+        status, texto = respuesta_de_error_no_previsto(trabajo.metodo, trabajo.ruta, e)
+        cuerpo_respuesta = json.dumps({"detail": texto}, ensure_ascii=False).encode("utf-8")
         cabeceras = [(b"content-type", b"application/json")]
     largo = len(cuerpo_respuesta)
     cabeceras, cuerpo_respuesta = comprimir_si_conviene(scope, cabeceras, cuerpo_respuesta)

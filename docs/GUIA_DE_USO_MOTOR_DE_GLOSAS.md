@@ -1710,6 +1710,23 @@ pero no ve «Volver a armar el índice» ni «Subir un .zip».
 | **Buscar soportes** | Factura, envío o entidad, y **Buscar** | Por el número de la factura (HUS487175, HUS0000487175 o 487175), por el envío (ENV-189840) o por el nombre de la entidad. Los soportes de una factura salen agrupados por envío, con el mes y la entidad, y cada archivo tiene su botón **Abrir**. |
 | **Subir un .zip de soportes** | Archivo .zip, mes y entidad (opcional), y **Subir** | Para anexar soportes a mano. Se guardan **en la carpeta del motor, no en el servidor**, y aparecen al buscar de una vez. |
 
+**Si el motor no alcanza el servidor** (desde el 18-11-2026). La tarjeta dice «El
+motor no lo alcanza» y, debajo, lo que contestó Windows (por ejemplo: «El nombre de la
+cuenta destino es incorrecto»). Mientras dure:
+
+- se puede seguir buscando, con lo que el motor ya conocía;
+- los archivos no se pueden abrir: **Abrir** contesta que el motor no alcanza el
+  servidor;
+- la ficha de cada glosa muestra los soportes que el motor ya conocía, con el aviso;
+- **un análisis sale sin leer los soportes**, y lo dice en «Revisado». Conviene
+  esperar, o adjuntar los PDF a mano;
+- el índice no se borra. Si el servidor se cae a mitad del recorrido de la madrugada,
+  el motor conserva lo que sabía de las carpetas que no pudo leer, y la tarjeta dice
+  cuántas fueron.
+
+No es un daño de la página: es la conexión entre el PC del motor y el servidor. Se
+avisa a sistemas, con lo que contestó Windows.
+
 **Lo que dice el motor al subir un .zip:**
 
 - cuántos archivos guardó y de qué facturas;
@@ -1880,6 +1897,7 @@ desde «Expediente». Todas se abren dentro de la misma página.
 | **La sesión se cerró sola** | La sesión dura 8 horas. Entre de nuevo. |
 | **«El motor se está actualizando. La página se recarga sola en … segundos»** | Llegó una versión nueva. Espere: la página se recarga sola. |
 | **«La página no terminó de cargar. Oprima F5 en un momento.»** | Espere un momento y oprima F5. |
+| **«El motor no alcanza el servidor de soportes…»** o **«El motor no pudo abrir una carpeta o un archivo del servidor del hospital…»** | El PC del motor perdió la entrada al servidor de archivos. No es algo que usted haya hecho mal. Avise a sistemas con lo que dice el aviso después de «Windows contestó». Mientras tanto, lea 4.20. |
 | **«Su rol (…) no tiene permiso para esto.»** | Esa acción es de otro rol. Pídasela a coordinación. |
 | **«La redacción automática no está configurada en este equipo. Avise a administración.»** | El motor no tiene proveedor de IA en ese equipo. Avise a administración. |
 | **No me salen glosas en «Mis glosas»** | El nombre de su usuario debe coincidir con la columna GESTOR del Excel de recepción. Lo revisa administración. |

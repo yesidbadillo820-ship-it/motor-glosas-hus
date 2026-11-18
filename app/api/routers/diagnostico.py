@@ -226,7 +226,20 @@ def diagnostico_completo(
 
         indexer = get_indexer()
         stats = indexer.stats()
-        if stats.get("facturas_indexadas", 0) == 0:
+        if not stats.get("raiz_existe", True) and stats.get("facturas_indexadas", 0) > 0:
+            # 18-11-2026. El PC del motor perdió la entrada al servidor y esta
+            # tarjeta seguía en verde: contaba las facturas del índice guardado
+            # y no decía que los archivos ya no se podían abrir.
+            estado = "error"
+            motivo = str(stats.get("raiz_motivo") or "").strip()
+            mensaje = (
+                f"El motor no alcanza el servidor de soportes ({stats.get('raiz')})."
+                + (f" {motivo}" if motivo else "")
+                + f" El índice guardado tiene {stats['facturas_indexadas']} facturas: se "
+                "puede buscar, pero los archivos no se pueden abrir y los análisis salen "
+                "sin leerlos. Avise a sistemas."
+            )
+        elif stats.get("facturas_indexadas", 0) == 0:
             estado = "warning"
             mensaje = (
                 "El índice de soportes está vacío. Si el motor debe leer el "

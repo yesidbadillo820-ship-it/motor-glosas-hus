@@ -667,6 +667,24 @@ def _aviso_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool =
     )
 
 
+def _aviso_de_lo_que_no_se_alcanzo(nombres: list[str], motivo: str) -> str:
+    """Lo que se le dice al gestor, en «Revisado», cuando el motor no pudo abrir
+    soportes de la factura porque no alcanza el servidor de radicación.
+
+    18-11-2026. El PC del motor perdió la entrada al servidor y los análisis
+    siguieron saliendo: cada soporte que no abría se anotaba solo en el registro
+    del motor, y el escrito salía sin la historia clínica sin que nadie supiera.
+    """
+    uno = len(nombres) == 1
+    que = f"«{nombres[0]}»" if uno else f"{len(nombres)} soportes de la factura"
+    return (
+        f"El motor no pudo abrir {que} en el servidor de radicación: no lo alcanza en "
+        f"este momento. {motivo} El escrito salió sin leer "
+        f"{'ese documento' if uno else 'esos documentos'}: adjunte los PDF a mano y vuelva "
+        "a analizar, o espere a que el servidor vuelva."
+    )
+
+
 def aviso_de_lo_subido_que_no_se_leyo(nombre: str, motivo: str) -> str:
     """Lo que se le dice al gestor de un archivo que subió y el motor no leyó."""
     return (
@@ -834,6 +852,10 @@ async def _extraer_soportes_del_servidor(
     tipos_subidos = frozenset(t for n in subidos_con_texto if (t := _tipo_de_lo_subido(n)))
     tipos_leidos: set[str] = set(tipos_subidos)
     sin_leer: list[tuple[str, str]] = []
+    # Lo que no se pudo abrir porque el motor no alcanza el servidor (nombre y
+    # lo que contestó Windows). Se le dice al gestor en «Revisado» (18-11-2026).
+    sin_servidor: list[tuple[str, str]] = []
+    from app.core import carpetas_del_servidor
     from app.services.pdf_service import PdfService
 
     pdf_svc = PdfService()
@@ -895,13 +917,20 @@ async def _extraer_soportes_del_servidor(
                     )
             except Exception as e:
                 logger.warning(f"[{req_id}] No pude leer soporte {nombre}: {e}")
+                if isinstance(e, OSError) and carpetas_del_servidor.motivo(e):
+                    sin_servidor.append((nombre, carpetas_del_servidor.motivo(e)))
             continue
         # PDF — extraer texto
         try:
             from pathlib import Path as _P
 
             p = _P(ruta)
-            if not p.exists():
+            mirada = carpetas_del_servidor.mirar(ruta)
+            if not mirada.existe:
+                # «No alcanzo el servidor» no es «el archivo no está»: se dice.
+                if mirada.motivo:
+                    sin_servidor.append((nombre, mirada.motivo))
+                    logger.warning(f"[{req_id}] Soporte auto sin abrir ({mirada.motivo}): {nombre}")
                 continue
             tam = p.stat().st_size
             if tam > MAX_BYTES_PDF:
@@ -1001,6 +1030,15 @@ async def _extraer_soportes_del_servidor(
             raise
         except Exception as e:
             logger.warning(f"[{req_id}] Error procesando soporte auto {nombre}: {e}")
+            if isinstance(e, OSError) and carpetas_del_servidor.motivo(e):
+                sin_servidor.append((nombre, carpetas_del_servidor.motivo(e)))
+
+    # Lo que no se abrió porque el motor no alcanza el servidor: un solo aviso
+    # para el gestor, con cuántos fueron y lo que contestó Windows.
+    if sin_servidor and avisos is not None:
+        avisos.append(
+            _aviso_de_lo_que_no_se_alcanzo([n for n, _m in sin_servidor], sin_servidor[0][1])
+        )
 
     # Lo que no se pudo leer: al gestor, en `avisos` («Revisado»); a la IA, en
     # el inventario, con la nota que arma quien llama con `no_leidos`

@@ -1970,15 +1970,14 @@ async def _dato_rechazado(request, exc):
 async def _error_inesperado(request, exc):
     from fastapi.responses import JSONResponse
 
-    from app.core.errores_para_el_auditor import texto_de_error_inesperado
+    from app.core.errores_para_el_auditor import respuesta_de_error_no_previsto
 
     # El detalle técnico va al registro (Starlette lo vuelve a anotar después
-    # de este manejador); a la pantalla, lo que sirve para actuar.
-    logger.error(f"[500] {request.method} {request.url.path}: {exc!r}")
-    return JSONResponse(
-        status_code=500,
-        content={"detail": texto_de_error_inesperado(request.method, request.url.path)},
-    )
+    # de este manejador); a la pantalla, lo que sirve para actuar. 18-11-2026:
+    # si lo que falló es una carpeta del servidor del hospital, se dice eso.
+    codigo, texto = respuesta_de_error_no_previsto(request.method, request.url.path, exc)
+    logger.error(f"[{codigo}] {request.method} {request.url.path}: {exc!r}")
+    return JSONResponse(status_code=codigo, content={"detail": texto})
 
 
 from fastapi.exceptions import RequestValidationError as _RequestValidationError  # noqa: E402

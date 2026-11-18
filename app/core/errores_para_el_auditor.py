@@ -129,3 +129,28 @@ def texto_de_error_inesperado(metodo: str, ruta: str) -> str:
         "repetirlo, revise si quedó hecho. Si vuelve a pasar, mande al chat un "
         f"pantallazo de este aviso (hora del error: {hora}, {metodo} {ruta})."
     )
+
+
+# El servidor del hospital no contestó: el motor está bien, lo que falla es de
+# lo que depende. Es un 4xx a propósito: con un 5xx la página nueva muestra un
+# aviso genérico, y con 502/503 la vieja cree que el motor se está reiniciando
+# y reintenta el análisis durante tres minutos.
+CODIGO_SIN_SERVIDOR = 424
+
+
+def respuesta_de_error_no_previsto(metodo: str, ruta: str, exc: BaseException) -> tuple[int, str]:
+    """(código, texto para la pantalla) de un error que ninguna ruta atajó.
+
+    18-11-2026. El PC del motor perdió la entrada a `\\\\Prime` y «Soportes»
+    contestó «El motor tuvo un error inesperado»: nada le decía al auditor que
+    el daño era del servidor de archivos y no de lo que él hizo. Si lo que
+    falló es una carpeta o un archivo de un servidor de la red, se dice eso, con
+    lo que contestó Windows. Todo lo demás sigue como «error inesperado».
+    """
+    from app.core.carpetas_del_servidor import aviso_de
+
+    aviso = aviso_de(exc)
+    if not aviso:
+        return 500, texto_de_error_inesperado(metodo, ruta)
+    hora = ahora_bogota().strftime("%d-%m-%Y %H:%M:%S")
+    return CODIGO_SIN_SERVIDOR, f"{aviso} (Hora: {hora}, {metodo} {ruta}.)"
