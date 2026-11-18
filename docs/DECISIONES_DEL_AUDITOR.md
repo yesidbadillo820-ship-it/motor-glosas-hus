@@ -5649,6 +5649,89 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `app/data/instructivos_radicacion.json`, `app/services/armar_paquete.py`;
   `bitacora/2026-11-17_1153_preparar-paquete-de-radicacion.md`)*
 
+### 5.12 Auditoría de la demanda de Clínica Guane contra Comparta (desde el 18-11-2026)
+
+Yesid lo pidió el 18-11-2026, con un encargo escrito. Lo de abajo es lo que dijo, con
+sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
+
+- **GC-01 · Las carpetas.**
+  - Los originales están en `D:\download_2026-11-18_08-34-58` y
+    `D:\download_2026-11-18_08-33-05`.
+  - Los resultados van en `D:\AUDITORIA_GUANE_COMPARTA_2026`, carpeta «nueva y …
+    independiente de las dos carpetas originales». Lleva 15 carpetas, de
+    `00_CONTROL_Y_BITACORA` a `14_BASE_DE_DATOS`.
+  - Sus palabras: «No utilices carpetas temporales del sistema como ubicación
+    definitiva de los resultados», «No guardes archivos de salida dentro de las
+    carpetas originales» y «No dupliques los 250 GB».
+  - → *Sin preguntar:* así.
+- **GC-02 · Los originales no se tocan.**
+  - Sus palabras: «Los originales nunca se modifican», «No eliminar, mover ni
+    renombrar archivos de origen», «No sobrescribir documentos» y «No continúes si
+    no puedes garantizar que los originales permanecerán intactos».
+  - → *Sin preguntar:* así.
+- **GC-03 · Privacidad.**
+  - Sus palabras:
+    - «No enviar documentos completos a servicios externos sin autorización
+      expresa»;
+    - «No utilizar servicios externos de OCR sin autorización»;
+    - «No enviar historias clínicas identificables a servicios de IA externos sin
+      autorización expresa»;
+    - «Si alguna operación requiere transmitir información fuera del equipo,
+      explica previamente qué información se enviaría y por qué».
+  - Pidió también:
+    - usar identificadores internos para pacientes y facturas en las matrices;
+    - conservar el camino a la fuente original para el apoderado;
+    - no afirmar que la IA trabaja en el PC: «el procesamiento local de archivos y
+      la inferencia del modelo de Claude son cosas diferentes».
+  - → *Sin preguntar:* así.
+- **GC-04 · El orden.**
+  - Sus palabras: «Primero ejecuta únicamente la fase de reconocimiento» y «Espera
+    mi aprobación antes de iniciar el procesamiento masivo». Además: «No instales
+    dependencias sin comprobar primero si ya existen».
+  - → *Sin preguntar:* cada etapa espera su aprobación.
+- **GC-05 · Los entregables, como mínimo:**
+  - `INFORME_EJECUTIVO_AUDITORIA_COMPARTA.docx`;
+  - `MATRIZ_MAESTRA_FACTURAS.xlsx`;
+  - `AUDITORIA_SERVICIOS_Y_SOPORTES.xlsx`;
+  - `AUDITORIA_ECONOMICA.xlsx`;
+  - `MATRIZ_DEMANDA_Y_PRUEBAS.xlsx`;
+  - `MATRIZ_HALLAZGOS.xlsx`;
+  - `INVENTARIO_DOCUMENTAL.xlsx`;
+  - `INFORME_POR_FACTURA`;
+  - `BITACORA_PROCESAMIENTO`;
+  - `DOCUMENTOS_PENDIENTES_DE_REVISION`.
+- **GC-06 · Cómo se audita.**
+  - Sus palabras: la auditoría debe ser «rigurosa, neutral y verificable». Además:
+    - «No busques confirmar automáticamente que la Clínica Guane tiene razón ni
+      que Comparta tiene razón»;
+    - «No concluyas que un servicio no se prestó solamente porque no hayas
+      localizado su soporte»;
+    - «No realices diagnósticos médicos»;
+    - «No inventes normas ni jurisprudencia»;
+    - «No recomiendes aceptar, desistir o renunciar a valores sin revisión del
+      apoderado»;
+    - «No generes conclusiones consolidadas con datos parciales sin indicar que
+      son preliminares».
+  - Pidió también:
+    - distinguir el valor facturado, el radicado, el aceptado, el glosado, el
+      pagado y el reclamado judicialmente;
+    - llevar el avance con cantidades reales, en estos estados: inventariado,
+      procesado, OCR realizado, clasificado, relacionado, auditado, verificado y
+      pendiente.
+  - → *Sin preguntar:* así.
+- **Cómo quedó aplicado el 18-11 (lo propuso Claude):**
+  - Este chat es de la nube: no ve D: (G-07), y por Control Remoto no tenía
+    ninguna carpeta del PC. El reconocimiento lo hace una herramienta que se corre
+    en el PC: `tools\RECONOCIMIENTO_AUDITORIA.cmd`, en sesión normal.
+  - Solo lee los originales. Si el destino queda dentro de un origen, se detiene
+    antes de escribir nada.
+  - En el reconocimiento no se calcula el SHA-256 ni se cuentan las páginas de
+    todo: eso es la etapa 2. Se mide la velocidad de lectura para saber cuánto
+    tardaría.
+  - A la pantalla y al resumen para el chat solo salen cifras, sin nombres de
+    archivo, que pueden traer el de un paciente.
+  *(18-11-2026 · chat de ese día · `tools/auditoria_documental/reconocimiento.py`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
