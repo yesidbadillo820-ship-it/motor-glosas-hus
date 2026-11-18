@@ -234,6 +234,8 @@ class SoportesOut(BaseModel):
     exige: list[str] = []
     repetidos: int = 0
     normas_del_hospital: list[NormaOut] = []
+    # 18-11-2026: el motor no alcanza el servidor de soportes; lo dice y por qué.
+    sin_servidor: Optional[str] = None
 
 
 class DocumentoOut(BaseModel):

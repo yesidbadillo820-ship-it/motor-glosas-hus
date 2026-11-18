@@ -42,6 +42,8 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Callable, Optional
 
+from app.core import carpetas_del_servidor
+
 logger = logging.getLogger("motor_glosas.soportes")
 
 # Prefijos de soportes reconocidos. El orden importa para `clasificar` —
@@ -457,6 +459,9 @@ class SoportesIndexer:
         # para no volver a listarla si no ha cambiado.
         self._firmas: dict[str, tuple[float, int]] = {}
         self._carpetas_saltadas: int = 0
+        # Carpetas que el último recorrido no pudo listar (18-11-2026): lo que
+        # se sabía de ellas se conserva, y la pantalla lo dice.
+        self._carpetas_no_leidas: int = 0
         self._cargado_de_disco: bool = False
         self._cargar_de_disco()
         self._releer_lo_subido()
@@ -691,7 +696,11 @@ class SoportesIndexer:
                 with os.scandir(carpeta) as it:
                     entradas = list(it)
             except OSError as e:
+                # 18-11-2026: se entrega con firma `None`, como dice arriba. Se
+                # saltaba en silencio, y quien arma el índice daba por borrado
+                # todo lo que colgaba de ella.
                 logger.debug(f"[SOPORTES] No se pudo leer {carpeta}: {e}")
+                yield carpeta, [], None
                 continue
             archivos = []
             mtime_max = 0.0
@@ -803,19 +812,34 @@ class SoportesIndexer:
             # sigue respondiendo con el de la última vez.
             nuevo_indice: dict[str, list[SoporteEntry]] = {}
             nuevas_firmas: dict[str, tuple[float, int]] = {}
+            # Las cuentas del último recorrido. Si este no se puede hacer, el
+            # índice queda como estaba y ellas también (`_sin_recorrer`).
+            cuentas = (
+                self._archivos_escaneados,
+                self._archivos_indexados,
+                self._carpetas_saltadas,
+                self._carpetas_no_leidas,
+            )
             self._archivos_escaneados = 0
             self._archivos_indexados = 0
             self._carpetas_saltadas = 0
             self._ultimo_error = None
 
-            if not self.raiz.exists():
-                self._ultimo_error = f"El motor no alcanza la carpeta de soportes: {self.raiz}"
-                logger.warning(self._ultimo_error)
-                return self.stats()
-            if not self.raiz.is_dir():
-                self._ultimo_error = f"La ruta de soportes no es una carpeta: {self.raiz}"
-                logger.warning(self._ultimo_error)
-                return self.stats()
+            # 18-11-2026: se pregunta con `mirar`, que no lanza. Con el servidor
+            # contestando «El nombre de la cuenta destino es incorrecto»,
+            # `Path.exists()` lanzaba en vez de decir que no: el recorrido se
+            # caía sin anotar por qué, y `stats()` detrás de él.
+            mirada = carpetas_del_servidor.mirar(self.raiz)
+            if not mirada.existe:
+                return self._sin_recorrer(
+                    cuentas,
+                    f"El motor no alcanza la carpeta de soportes: {self.raiz}"
+                    + (f". {mirada.motivo}" if mirada.motivo else ""),
+                )
+            if not mirada.es_carpeta:
+                return self._sin_recorrer(
+                    cuentas, f"La ruta de soportes no es una carpeta: {self.raiz}"
+                )
 
             # Pasa 1: con-factura vs sin-factura por carpeta padre
             facturas_por_carpeta: dict[Path, set[tuple[str, str]]] = {}
@@ -827,11 +851,22 @@ class SoportesIndexer:
             # archivo por archivo: se reusa lo que ya se sabía de ella. Eso es
             # lo caro cuando la carpeta está al otro lado de la red.
             cache_por_carpeta = self._entradas_por_carpeta()
+            no_leidas: list[str] = []
 
             for carpeta, archivos_de_la_carpeta, firma in self._recorrido():
                 clave = str(carpeta)
-                if firma is not None:
-                    nuevas_firmas[clave] = firma
+                if firma is None:
+                    # 18-11-2026 — LO QUE NO SE DEJÓ LISTAR NO SE OLVIDA. Una
+                    # carpeta que el servidor no dejó leer se saltaba, y el
+                    # índice nuevo salía sin ella y sin nada de lo que cuelga de
+                    # ella: si el servidor se caía a mitad del recorrido de la
+                    # madrugada, el motor amanecía sin los soportes de esas
+                    # facturas y decía «no se encontró el expediente». «No pude
+                    # mirar» no es «ya no está»: se conserva lo que se sabía.
+                    no_leidas.append(clave)
+                    self._conservar_lo_de(clave, cache_por_carpeta, nuevo_indice, nuevas_firmas)
+                    continue
+                nuevas_firmas[clave] = firma
 
                 # Ojo con el `or []`: una carpeta intacta se salta AUNQUE no
                 # tenga archivos indexados. Las carpetas intermedias del árbol
@@ -839,7 +874,7 @@ class SoportesIndexer:
                 # releyeran todas, el escaneo diferencial no ahorraría casi
                 # nada. Lo que manda es la firma, no que hubiera contenido.
                 reutilizables = cache_por_carpeta.get(clave) or []
-                if firma is not None and self._firmas.get(clave) == firma:
+                if self._firmas.get(clave) == firma:
                     # Carpeta intacta: se reusa tal cual.
                     # Se reusa TODO lo de esa carpeta —incluidos los
                     # compartidos del lote (FURIPS, XML CUFE), que ya venían
@@ -898,6 +933,22 @@ class SoportesIndexer:
                         nuevo_indice.setdefault(factura_norm, []).append(entry)
                         self._archivos_indexados += 1
 
+            if str(self.raiz) in no_leidas:
+                # Ni la carpeta principal se dejó listar: no hubo recorrido. El
+                # índice no se toca ni se da por puesto al día.
+                motivo = self._por_que_no_se_lista(self.raiz)
+                return self._sin_recorrer(
+                    cuentas,
+                    f"El motor no pudo leer la carpeta de soportes: {self.raiz}"
+                    + (f". {motivo}" if motivo else ""),
+                )
+            self._carpetas_no_leidas = len(no_leidas)
+            if no_leidas:
+                logger.warning(
+                    f"[SOPORTES] {len(no_leidas)} carpeta(s) del servidor no se dejaron leer; se "
+                    f"conservó lo que se sabía de ellas. La primera: {no_leidas[0]}"
+                )
+
             # El cambiazo: hasta esta línea se estuvo respondiendo con el
             # índice anterior.
             self._indice = nuevo_indice
@@ -918,6 +969,52 @@ class SoportesIndexer:
         finally:
             self._construyendo = False
             self._lock.release()
+
+    def _sin_recorrer(self, cuentas: tuple[int, int, int, int], error: str) -> dict:
+        """El recorrido no se pudo hacer: el índice y sus cuentas quedan como
+        estaban, y se anota por qué. No se da por puesto al día."""
+        (
+            self._archivos_escaneados,
+            self._archivos_indexados,
+            self._carpetas_saltadas,
+            self._carpetas_no_leidas,
+        ) = cuentas
+        self._ultimo_error = error
+        logger.warning(error)
+        return self.stats()
+
+    def _conservar_lo_de(
+        self,
+        clave: str,
+        cache_por_carpeta: dict[str, list[SoporteEntry]],
+        nuevo_indice: dict[str, list[SoporteEntry]],
+        nuevas_firmas: dict[str, tuple[float, int]],
+    ) -> int:
+        """Pasa al índice nuevo lo que se sabía de una carpeta que hoy no se
+        dejó listar y de todo lo que cuelga de ella, con sus huellas de antes
+        (así, cuando vuelva, lo que no cambió no se relee). Devuelve cuántos
+        archivos se conservaron."""
+        debajo = (clave + "\\", clave + "/")
+        conservados = 0
+        for carpeta, entradas in cache_por_carpeta.items():
+            if carpeta == clave or carpeta.startswith(debajo):
+                for entry in entradas:
+                    nuevo_indice.setdefault(entry.factura_norm, []).append(entry)
+                conservados += len(entradas)
+        for carpeta, firma in self._firmas.items():
+            if carpeta == clave or carpeta.startswith(debajo):
+                nuevas_firmas[carpeta] = firma
+        self._archivos_indexados += conservados
+        return conservados
+
+    @staticmethod
+    def _por_que_no_se_lista(carpeta: Path) -> str:
+        """Lo que contesta el sistema al listar esa carpeta («» si se deja)."""
+        try:
+            with os.scandir(carpeta):
+                return ""
+        except OSError as e:
+            return carpetas_del_servidor.motivo(e)
 
     def indexar_subidos(self, archivos: list[Path]) -> int:
         """Deja a la vista del buscador unos archivos recién subidos, sin
@@ -1029,9 +1126,16 @@ class SoportesIndexer:
             yield from filas
 
     def stats(self) -> dict:
+        """El estado del índice. Nunca lanza: lo piden la pantalla de «Soportes»,
+        la ficha de cada glosa, el análisis y Diagnóstico, y ninguno puede
+        caerse porque el servidor no conteste (18-11-2026)."""
+        mirada = carpetas_del_servidor.mirar(self.raiz)
         return {
             "raiz": str(self.raiz),
-            "raiz_existe": self.raiz.exists() if self.raiz else False,
+            "raiz_existe": mirada.existe,
+            # Por qué no se alcanza, con lo que contestó Windows. «» si se
+            # alcanza o si la carpeta sencillamente no existe.
+            "raiz_motivo": mirada.motivo,
             # A dónde va lo que se sube a mano: la carpeta propia del motor, o
             # la misma de arriba cuando no hay otra (`carpeta_de_lo_subido`).
             "carpeta_de_lo_subido": str(self.raices_extra[0])
@@ -1047,6 +1151,9 @@ class SoportesIndexer:
             "ttl_segundos": self.ttl_segundos,
             "construyendo": self._construyendo,
             "ultimo_error": self._ultimo_error,
+            # Carpetas que el último recorrido no pudo listar. Lo que se sabía
+            # de ellas se conservó (18-11-2026).
+            "carpetas_no_leidas": self._carpetas_no_leidas,
         }
 
     def buscar(self, query: str, limite: int = 30, auto_rebuild: bool = True) -> list[dict]:

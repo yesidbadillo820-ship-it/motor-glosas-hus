@@ -6399,6 +6399,20 @@ aquí y pasa a su frente.
   texto de extemporánea (706 días) y la del Dispensario la escribe la IA.
   *Mientras tanto:* como hoy.
   *(17-11-2026 · libro del 17-11 · decide Yesid)*
+- **P-225 · Con el servidor de soportes caído, ¿el motor frena la IA de pago?**
+  El 18-11-2026 el PC del motor perdió la entrada a `\\Prime` (Windows
+  contestaba «El nombre de la cuenta destino es incorrecto») y los análisis
+  siguieron saliendo, sin leer los soportes del servidor.
+  - Desde ese día el análisis lo dice en «Revisado», y «Soportes», la ficha de
+    la glosa y Diagnóstico avisan que el motor no alcanza el servidor.
+  - Lo que falta decidir: con la «IA de pago» (PN-43) la plata se gasta antes
+    de que salga ese aviso. *Lo propone Claude:* que el motor no lance un
+    análisis con la IA de pago mientras no alcance el servidor, salvo que el
+    gestor haya adjuntado los PDF a mano. La alternativa es solo avisar antes y
+    dejar seguir.
+  - *Mientras tanto:* no se frena; se avisa después, en «Revisado».
+
+  *(18-11-2026 · fotos del PC de ese día · decide Yesid)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».

@@ -1097,19 +1097,28 @@
     );
   }
 
+  // Puro: el aviso de que el motor no alcanza el servidor de soportes (18-11-2026).
+  // El PC del motor perdió la entrada a \\Prime y la ficha mostró el error crudo.
+  // La lista sale de lo que el motor ya conocía; abrir un archivo no se puede.
+  function avisoSinServidorHtml(d) {
+    return d && d.sin_servidor
+      ? '<div class="v2-estado v2-estado-aviso" role="status">' + esc(d.sin_servidor) + '</div>'
+      : '';
+  }
+
   function cargarSoportes(caja, f) {
     var div = caja.querySelector('#fx-soportes');
     api('/bandeja-glosas/' + f.id + '/soportes')
       .then(function (d) {
         if (!d.soportes.length) {
-          div.innerHTML = '<p class="v2-tenue">' + esc(d.motivo || 'No hay soportes.') + '</p>' + pintarNormas(d.normas_del_hospital);
+          div.innerHTML = avisoSinServidorHtml(d) + '<p class="v2-tenue">' + esc(d.motivo || 'No hay soportes.') + '</p>' + pintarNormas(d.normas_del_hospital);
           V2.pintarIconos(div);
           activarSoportes(div, f);
           return;
         }
         var necesarios = d.soportes.filter(function (s) { return s.citado || s.exigido; });
         var demas = d.soportes.filter(function (s) { return !s.citado && !s.exigido; });
-        var html = '';
+        var html = avisoSinServidorHtml(d);
         if (necesarios.length) {
           html += necesarios.map(filaSoporte).join('');
         } else {

@@ -28037,6 +28037,26 @@ function _sopPuedeEscribir(){
   return (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() !== 'VIEWER';
 }
 
+// Puro: lo que se dice cuando el motor no alcanza el servidor de soportes.
+// 18-11-2026: el PC del motor perdió la entrada al servidor y esta pantalla
+// mostraba «error inesperado». Ahora dice qué pasa, con lo que contestó Windows
+// (`raiz_motivo`), y qué sigue funcionando.
+function sopSinServidorTexto(s){
+  return 'El motor no alcanza el servidor de soportes.'
+    + (s && s.raiz_motivo ? ' ' + s.raiz_motivo : '')
+    + ' Se puede seguir buscando con lo que el motor ya conocía, pero los archivos no se pueden abrir'
+    + ' y los análisis salen sin leerlos. Avise a sistemas.';
+}
+
+// Puro: el aviso de las carpetas que el último recorrido no pudo leer. Lo que
+// el motor sabía de ellas se conserva; antes se borraba sin decir nada.
+function sopCarpetasSinLeerTexto(n){
+  var una = Number(n) === 1;
+  return 'En el último recorrido el servidor no dejó leer ' + (una ? 'una carpeta' : n + ' carpetas')
+    + '. Lo que el motor ya sabía de ' + (una ? 'ella' : 'ellas')
+    + ' se conservó; lo nuevo que haya ahí entra en el próximo recorrido.';
+}
+
 async function cargarSoportesEstado(){
   var box = document.getElementById('soportes-estado');
   if(!box) return;
@@ -28059,6 +28079,8 @@ async function cargarSoportesEstado(){
       + '<div class="sop-dato"><small>Facturas en el índice</small><b>' + fmtNum(s.facturas_indexadas || 0) + '</b></div>'
       + '<div class="sop-dato"><small>Archivos en el índice</small><b>' + fmtNum(s.archivos_indexados || 0) + '</b></div>'
       + '<div class="sop-dato"><small>Última vez que se armó</small><b>' + (armando ? 'Armándose ahora…' : escHtml(_sopHace(s.construido_hace_seg))) + '</b></div>'
+      + (!alcanza ? '<div class="sop-ancho">' + _sopAviso('es-error', escHtml(sopSinServidorTexto(s))) + '</div>' : '')
+      + (!armando && s.carpetas_no_leidas ? '<div class="sop-ancho">' + _sopAviso('', escHtml(sopCarpetasSinLeerTexto(s.carpetas_no_leidas))) + '</div>' : '')
       + (armando ? '<div class="sop-ancho">' + _sopAviso('', 'El motor está recorriendo el servidor. La primera vez puede tardar varios minutos. Mientras tanto se busca con el índice de antes, y esta pantalla se actualiza sola.') + '</div>' : '')
       + (!armando && s.ultimo_error ? '<div class="sop-ancho">' + _sopAviso('es-error', 'La última vez no se pudo armar el índice: ' + escHtml(s.ultimo_error)) + '</div>' : '')
       + (subido && _sopPuedeEscribir() ? '<div class="sop-nota sop-ancho" style="margin:0">Lo que se sube por esta pantalla se guarda en la carpeta del motor (<code>' + escHtml(subido) + '</code>), no en el servidor.</div>' : '');

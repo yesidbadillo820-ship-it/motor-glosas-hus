@@ -1085,6 +1085,25 @@ NOMBRE_DEL_TIPO = {
 }
 
 
+def aviso_sin_servidor(estado: dict) -> Optional[str]:
+    """Lo que se le dice al gestor cuando el motor no alcanza el servidor de
+    soportes, o None si lo alcanza. `estado` es `SoportesIndexer.stats()`.
+
+    18-11-2026. El PC del motor perdió la entrada a `\\\\Prime` y la ficha mostró
+    el error crudo, con su código y la ruta. El índice se guarda en el motor, así
+    que la lista de soportes se puede seguir mostrando: lo que no se puede es
+    abrir los archivos, y eso es lo que hay que decir."""
+    if estado.get("raiz_existe", True):
+        return None
+    motivo = str(estado.get("raiz_motivo") or "").strip()
+    return (
+        "El motor no alcanza el servidor de soportes en este momento."
+        + (f" {motivo}" if motivo else "")
+        + " La lista sale de lo que el motor ya conocía; los archivos no se pueden abrir"
+        " hasta que vuelva."
+    )
+
+
 def soportes_de(
     factura: Optional[str],
     codigo_glosa: Optional[str] = None,
@@ -1113,20 +1132,31 @@ def soportes_de(
             "motivo": "La glosa no tiene factura.",
             "exige": [],
             "repetidos": 0,
+            "sin_servidor": None,
         }
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
         indexer = get_indexer()
         filas = indexer.lookup(factura, auto_rebuild=False) or []
-        construyendo = bool(indexer.stats().get("construyendo"))
+        estado = indexer.stats()
+        construyendo = bool(estado.get("construyendo"))
+        sin_servidor = aviso_sin_servidor(estado)
     except Exception as exc:  # noqa: BLE001 — sin índice, se dice
+        # 18-11-2026: en palabras del gestor. Antes salía el error tal cual, con
+        # su código de Windows y la ruta del servidor entre comillas.
+        from app.core.carpetas_del_servidor import motivo as _motivo
+        from app.core.logging_utils import logger
+
+        logger.warning(f"[BANDEJA] No se pudo consultar el índice de soportes: {exc!r}")
         return {
             "soportes": [],
             "construyendo": False,
-            "motivo": f"No se pudo consultar el índice de soportes: {exc}",
+            "motivo": "No se pudo consultar el índice de soportes. "
+            + (_motivo(exc) or "El detalle quedó en el registro del motor."),
             "exige": [],
             "repetidos": 0,
+            "sin_servidor": None,
         }
     from app.services.catalogo_glosas import soportes_que_pide
 
@@ -1190,18 +1220,23 @@ def soportes_de(
             orden_exige.get(x["tipo"], 99),
         )
     )
+    if filas:
+        motivo = None
+    elif construyendo:
+        motivo = "El índice de soportes se está armando: todavía no se sabe."
+    elif sin_servidor:
+        # «No alcanzo el servidor» no es «no hay» (como el 27-08 con el índice a
+        # medio armar): solo se dice lo que el motor ya sabía.
+        motivo = "En lo que el motor ya conocía no hay soportes de esta factura."
+    else:
+        motivo = "No hay soportes de esta factura en el servidor de radicación."
     return {
         "soportes": soportes,
         "construyendo": construyendo,
-        "motivo": None
-        if filas
-        else (
-            "El índice de soportes se está armando: todavía no se sabe."
-            if construyendo
-            else "No hay soportes de esta factura en el servidor de radicación."
-        ),
+        "motivo": motivo,
         "exige": [NOMBRE_DEL_TIPO.get(t, t) for t in exige],
         "repetidos": len([f for f in filas if f.get("nombre_archivo")]) - len(soportes),
+        "sin_servidor": sin_servidor,
     }
 
 
