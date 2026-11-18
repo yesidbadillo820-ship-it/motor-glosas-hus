@@ -558,6 +558,13 @@ def es_cirugia_bajo_soat(renglon: Renglon) -> bool:
     )
 
 
+def lineas_citadas(texto: str) -> list[str]:
+    """Las líneas de la observación de DGH que terminan en «$valor»: una por cada
+    glosa del ADRES que el auditor pegó al objetar («…-Procedimientos-39005$371300»)."""
+    lineas = str(texto or "").replace("_x000D_", "\n").splitlines()
+    return [x.strip() for x in lineas if re.search(r"\$\d+\s*$", x)]
+
+
 def primera_linea(texto: str, largo: int = 200) -> str:
     """La primera línea con texto, sin el «_x000D_» con que Excel guarda el salto."""
     for linea in str(texto or "").replace("_x000D_", "\n").splitlines():
@@ -593,6 +600,55 @@ def decidir(
     base_reparto: dict[int, str] = {}
     marca = f"RADICADO {radicado}" if radicado else "RADICADO ADRES"
 
+    # 0. las glosas que nombra la propia observación de DGH. El auditor que objetó
+    #    escribió una línea por glosa del ADRES, con «código$valor» al final; si
+    #    esas glosas suman lo del renglón, ese renglón ES esas glosas, y lleva sus
+    #    respuestas tal cual, una tras otra (31112, 18-11-2026: la NASOSINUSCOPIA
+    #    de la HUS462027 son los honorarios y la sala, y llevaba solo una).
+    usadas: set[int] = set()
+    for renglon in renglones:
+        lineas = lineas_citadas(renglon.observaciones)
+        if not lineas:
+            continue
+        elegidas: list[Respuesta] = []
+        for linea in lineas:
+            candidatas = [
+                r
+                for r in por_factura[renglon.factura]
+                if r.decidida
+                and r.codigo
+                and r.fila not in usadas
+                and all(r.fila != e.fila for e in elegidas)
+                and linea.endswith(f"-{r.codigo}${r.glosado}")
+            ]
+            # El mismo servicio glosado por dos causales (HUS464606: 3209 y 4010):
+            # manda la causal que dice la línea.
+            de_su_causal = [
+                r for r in candidatas if r.causal and re.search(rf"(?<!\d){r.causal}\s*-", linea)
+            ]
+            resp = (de_su_causal or candidatas or [None])[0]
+            if resp is None:
+                elegidas = []
+                break
+            elegidas.append(resp)
+        if not elegidas or sum(r.glosado for r in elegidas) != renglon.valor:
+            continue
+        acepta = 0
+        for resp in elegidas:
+            usadas.add(resp.fila)
+            toma = min(resp.saldo, renglon.valor - acepta)
+            if toma > 0:
+                resp.saldo -= toma
+                acepta += toma
+                if (g := grupo_de_servicio(resp)) is not None:
+                    grupos_de_fila[renglon.fila].add(g)
+        fallo[renglon.fila] = Decision(
+            codigo_respuesta(acepta, renglon.valor),
+            acepta,
+            " || ".join(r.respuesta for r in elegidas),
+            "las glosas que nombra la observación de DGH",
+        )
+
     # 1. amarre directo, de mayor a menor prueba
     parejas = []
     for renglon in renglones:
@@ -602,7 +658,6 @@ def decidir(
                 if p >= PUNTAJE_MINIMO:
                     parejas.append((-p, renglon.fila, resp.fila, renglon, resp))
     parejas.sort(key=lambda x: x[:3])
-    usadas: set[int] = set()
     for _, fila, suya, renglon, resp in parejas:
         if fila in fallo or suya in usadas:
             continue
@@ -761,26 +816,30 @@ def decidir(
             # suponer nada. En el 31112 este renglón era una terapia o una glosa
             # ratificada, y el texto decía «Cirugía objetada…».
             cabeza = f"{marca} — " + primera_linea(renglon.observaciones).rstrip(". ") + ". "
-        radicada = ""
-        if total:
-            suyas = [
+        suyas = (
+            [
                 r
                 for r in de_la_reclamacion.get(renglon.factura, [])
                 if not renglon.causal or r.causal == renglon.causal
             ]
-            if suyas:
-                radicada = (
-                    "Respuesta radicada a la glosa de la reclamación: "
-                    + " || ".join(r.respuesta.rstrip(". ") for r in suyas)
-                    + ". "
-                )
+            if total
+            else []
+        )
+        if suyas:
+            # Lo que se le contestó al ADRES sobre la reclamación completa, tal
+            # cual, sin texto del bot: «el excel que me dio no tiene las mismas
+            # respuestas que le dimos en el portal del motor» (Yesid, 18-11-2026).
+            observacion = " || ".join(r.respuesta for r in suyas)
+        else:
+            observacion = (
+                cabeza
+                + (furips if total else "")
+                + cierre.format(servicio=renglon.servicio.strip(), valor=pesos(renglon.valor))
+            )
         fallo[renglon.fila] = Decision(
             "RE9901",
             0,
-            cabeza
-            + (furips if total else "")
-            + radicada
-            + cierre.format(servicio=renglon.servicio.strip(), valor=pesos(renglon.valor)),
+            observacion,
             "glosa total del FURIPS" if total else "sin reconocimiento en la respuesta radicada",
         )
 

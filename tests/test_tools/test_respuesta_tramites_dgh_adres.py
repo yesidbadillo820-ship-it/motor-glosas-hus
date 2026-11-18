@@ -1380,14 +1380,13 @@ class TestElRenglonSinCausalNoEsUnaCirugia:
         assert "Cirug" not in fila["AL"]
         assert "FURIPS" in fila["AL"]
 
-    def test_trae_la_respuesta_que_se_le_dio_a_la_adres(self, libros):
+    def test_lleva_la_respuesta_del_motor_tal_cual(self, libros):
+        """«el excel que me dio no tiene las mismas respuestas que le dimos en el
+        portal del motor» (Yesid, 18-11-2026): la observación es la respuesta que
+        se le dio al ADRES, sin texto del bot."""
         tramite, rtas, salida = self._libros(libros)
         assert bot.main([tramite, rtas, salida, "--radicado", "31112"]) == 0
-        texto = _leidas(salida)[2]["AL"]
-        assert "2103-SE SUBSANA" in texto
-        assert "SE REALIZA AJUSTE CORRESPONDIENTE" in texto
-        assert "SO6101 SE GLOSA--Terapia física" in texto
-        assert "_x000D_" not in texto
+        assert _leidas(salida)[2]["AL"] == RTA_2103
 
     def test_la_ratificada_para_una_nota_credito_no_dice_cirugia(self, libros):
         ratificada = (
@@ -1419,7 +1418,9 @@ class TestElRenglonSinCausalNoEsUnaCirugia:
             "Drenaje de húmero - cirugia objetada bajo el codigo SOAT del procedimiento; la "
             "cuenta por cobrar la tiene como un solo servicio (796101 LAVADO)"
         )
-        tramite, rtas, salida = self._libros(libros, observaciones=obs)
+        tramite, rtas, salida = libros(
+            [_renglon("HUS0000406048", "13101", "LAVADO Y DESBRIDAMIENTO", "1035000", obs)], []
+        )
         assert bot.main([tramite, rtas, salida, "--radicado", "31078"]) == 0
         assert "Cirugía objetada bajo el código SOAT" in _leidas(salida)[2]["AL"]
 
@@ -1513,3 +1514,162 @@ class TestElPilotoDeUnaFactura:
         tramite, rtas = self._tres_facturas(tmp_path)
         salida = str(tmp_path / "x.xlsx")
         assert bot.main([tramite, rtas, salida, "--solo", "HUS461980", "--sin", "HUS461905"]) == 1
+
+
+def _citada(glosa: str, anotacion: str, servicio: str, codigo: str, valor: str) -> str:
+    """Una línea de la observación de DGH, como la escribe el auditor al objetar:
+    la glosa, la anotación, el servicio, el tipo y «código$valor» al final."""
+    return f"FA2702 {glosa} -{anotacion}-{servicio}-Procedimientos-{codigo}${valor}"
+
+
+RTA_39006 = (
+    "4010-SE OBJETA-Honorarios Cirujano Grupo 08POR VALOR DE  $431.100 Se objeta 4010. "
+    "no se está cobrando dos veces."
+)
+RTA_39210 = (
+    "4010-SE OBJETA-Derechos de Sala de Cirugía Grupo 08POR VALOR DE  $344.000 Se objeta "
+    "4010. no se está cobrando dos veces."
+)
+
+
+class TestElRenglonQueJuntaVariasGlosas:
+    """Paquete 31112, 18-11-2026. En DGH un renglón puede juntar varias glosas del
+    ADRES: la NASOSINUSCOPIA de la HUS462027 ($775.100) son los honorarios
+    ($431.100) y la sala ($344.000), y su observación lo dice, una línea por glosa
+    con «código$valor» al final. El bot le ponía la respuesta de una sola."""
+
+    def _dos_glosas(self, libros, aceptado_honorarios: str = "0"):
+        obs = "_x000D_\n".join(
+            [
+                _citada(
+                    GLOSA_4010, "HONORARIOS", "Honorarios Cirujano Grupo 08", "39006", "431100"
+                ),
+                _citada(
+                    GLOSA_4010, "SALA", "Derechos de Sala de Cirugía Grupo 08", "39210", "344000"
+                ),
+            ]
+        )
+        return libros(
+            [_renglon("HUS0000462027", "18108", "NASOSINUSCOPIA", "775100", obs, "FA2702")],
+            [
+                _respuesta(
+                    "HUS462027",
+                    "39006",
+                    "Honorarios Cirujano Grupo 08",
+                    "431100",
+                    GLOSA_4010,
+                    "HONORARIOS",
+                    "SE ACEPTA" if aceptado_honorarios != "0" else "SE OBJETA",
+                    RTA_39006,
+                    aceptado_honorarios,
+                ),
+                _respuesta(
+                    "HUS462027",
+                    "39210",
+                    "Derechos de Sala de Cirugía Grupo 08",
+                    "344000",
+                    GLOSA_4010,
+                    "SALA",
+                    "SE OBJETA",
+                    RTA_39210,
+                    "0",
+                ),
+            ],
+        )
+
+    def test_lleva_las_dos_respuestas_tal_cual(self, libros):
+        tramite, rtas, salida = self._dos_glosas(libros)
+        assert bot.main([tramite, rtas, salida, "--radicado", "31112", "--revisar"]) == 0
+        fila = _leidas(salida)[2]
+        assert fila["AL"] == f"{RTA_39006} || {RTA_39210}"
+        assert (fila["AJ"], fila["AK"]) == ("RE9901", "0")
+
+    def test_lo_aceptado_de_una_de_las_dos_va_en_el_renglon(self, libros):
+        tramite, rtas, salida = self._dos_glosas(libros, aceptado_honorarios="431100")
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        fila = _leidas(salida)[2]
+        assert (fila["AJ"], fila["AK"]) == ("RE9801", "431100")
+
+    def test_cada_respuesta_va_en_un_solo_renglon(self, libros):
+        """La HUS462005: dos resonancias iguales en DGH y dos respuestas iguales en
+        el motor. Cada renglón se lleva una, no las dos."""
+        obs = _citada(GLOSA_4010, "RM", "Columna lumbosacra", "31303", "3548700")
+        renglon = _renglon("HUS0000462005", "31303", "RESONANCIA", "3548700", obs, "FA2702")
+        rta = _respuesta(
+            "HUS462005",
+            "31303",
+            "Columna lumbosacra",
+            "3548700",
+            GLOSA_4010,
+            "RM",
+            "SE OBJETA",
+            "4010-SE OBJETA-Columna POR VALOR DE  $3.548.700",
+            "0",
+        )
+        tramite, rtas, salida = libros([renglon, dict(renglon)], [rta, dict(rta)])
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        filas = _leidas(salida)
+        assert filas[2]["AL"] == filas[3]["AL"] == "4010-SE OBJETA-Columna POR VALOR DE  $3.548.700"
+
+    def test_si_la_suma_no_es_la_del_renglon_no_se_usa_la_lista(self, libros):
+        """Las terapias de la HUS461890: cada renglón de $31.800 trae en su
+        observación las 19 sesiones. Esa lista no es la del renglón."""
+        obs = "_x000D_\n".join(
+            ["SO6101 SE GLOSA--Terapia física, sesión-Procedimientos-29112$31800"] * 3
+        )
+        tramite, rtas, salida = libros(
+            [_renglon("HUS0000461890", "29112", "TERAPIA FISICA", "31800", obs, "SO6101")],
+            [
+                _respuesta(
+                    "HUS461890",
+                    "29112",
+                    "Terapia física, sesión",
+                    "31800",
+                    "",
+                    "",
+                    "SE OBJETA",
+                    "SE OBJETA-Terapia POR VALOR DE  $31.800",
+                    "0",
+                )
+            ],
+        )
+        decisiones = bot.decidir(bot.leer_tramite(tramite), bot.leer_respuestas(rtas), "31112")
+        assert decisiones[2].via != "las glosas que nombra la observación de DGH"
+
+
+def test_con_dos_glosas_del_mismo_examen_manda_la_causal_de_la_linea(libros):
+    """HUS464606, 31112: el ADRES glosó la vitamina D dos veces, por la 3209 y por
+    la 4010, y en DGH solo quedó la 4010. La respuesta de la 3209 viene primero en
+    el motor; aun así el renglón lleva la de la 4010, que es la que nombra."""
+    obs = _citada(GLOSA_4010, "YA COBRADO", "Vitaminas, cada una", "19981", "181700")
+    rta_3209 = "3209-SE SUBSANA-Vitaminas, cada unaPOR VALOR DE  $181.700 AYUDAS DIAGNOSTICAS"
+    rta_4010 = "4010-SE OBJETA-Vitaminas, cada unaPOR VALOR DE  $181.700 NO SE ACEPTA LA GLOSA 4010"
+    tramite, rtas, salida = libros(
+        [_renglon("HUS0000464606", "19981", "VITAMINA D", "181700", obs, "FA2702")],
+        [
+            _respuesta(
+                "HUS464606",
+                "19981",
+                "Vitaminas, cada una",
+                "181700",
+                "3209- La ayuda diagnóstica no tiene justificación",
+                "",
+                "SE SUBSANA",
+                rta_3209,
+                "0",
+            ),
+            _respuesta(
+                "HUS464606",
+                "19981",
+                "Vitaminas, cada una",
+                "181700",
+                GLOSA_4010,
+                "",
+                "SE OBJETA",
+                rta_4010,
+                "0",
+            ),
+        ],
+    )
+    assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+    assert _leidas(salida)[2]["AL"] == rta_4010

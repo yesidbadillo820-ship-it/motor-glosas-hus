@@ -1645,6 +1645,19 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* correrlo con `--revisar` y que queden 0 celdas vacías.
   *(14-09 y 05-10-2026 · `BITACORA.md:8819-8823` y `:6457-6460`)*
+  - **La OBSERVACION es la respuesta del motor, tal cual.** Yesid, 18-11-2026,
+    sobre el trámite del 31112: «el excel que me dio no tiene las mismas
+    respuestas que le dimos en el portal del motor y que estan en el excel que
+    sacamos del motor». → *Sin preguntar:* la OBSERVACION es la columna U del
+    Excel del motor (RTA GLOSA COMPLETA), de la causal que nombra el renglón de
+    DGH. Si el renglón junta varias glosas del ADRES, lleva sus respuestas una
+    tras otra. Si la glosa es del FURIPS completo y ya está contestada, lleva esa
+    respuesta. El bot escribe un texto suyo solo donde el motor no tiene
+    respuesta. *(18-11-2026 · chat de ese día;
+    `bitacora/2026-11-18_1711_adres-31112-el-tramite-con-las-respuestas-del-motor-tal-cual.md`)*
+    - *Lo propuso Claude* (falta que lo confirme): quitar también las notas que
+      el bot agrega cuando reparte plata entre renglones («se aplica una sola
+      vez», «para que la factura cuadre»). En el 31112 no salió ninguna.
 - **AD-07 · El export del motor tiene que ser del mismo día, y se lee la columna
   W.** El export es una foto del momento: con el del 02-09 salían $22.051.435
   aceptados, y con el del día, $26.053.361. Se saca el mismo día del trámite, y
