@@ -41,9 +41,10 @@ quién es** (quedó en G-11).
 
 #### PENDIENTE
 
-- **Yesid:** decir si esos zips de Clínica Guane le hacían falta. Se le dio un comando que
-  pone a salvo en D: la parte que quedó y busca si tiene las demás guardadas en otro lado.
-  Si no las tiene, hay que volver a bajarlas de donde vinieron.
+- **Yesid:** decir si esos zips de Clínica Guane le hacían falta. La parte que quedó (.5)
+  se copió a `D:\USUARIO CARTERA\Downloads\rescatado_temp_18-11`. Las otras 7 no están ni
+  en `C:\Users\cartera` ni en `D:\USUARIO CARTERA` (búsqueda del 18-11). Se le dio otra
+  búsqueda en todo D: y en E:. Si no aparecen, hay que volver a bajarlas de donde vinieron.
 - La medición con administrador (puntos de restauración, índice de búsqueda,
   actualizaciones de Windows) no se pudo hacer: las dos ventanas quedaron sin elevar
   («Con administrador: False»).
