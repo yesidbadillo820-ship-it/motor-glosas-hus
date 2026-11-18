@@ -1702,6 +1702,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
   área decide (P-35).** RE9901, $0, y la observación explica que el ADRES glosó el
   formulario entero. → *Sin preguntar:* no dejarlas en blanco. *(14-09-2026 ·
   `BITACORA.md:8855-8865`)*
+- **AD-25 · La glosa ratificada que se metió en DGH para la nota crédito de
+  ajuste de una refacturación.** En el trámite del 31112, la HUS461861 traía la
+  misma resonancia ($1.419.900) dos veces. Una era la glosa inicial del ADRES. La
+  otra, una glosa RATIFICADA que metió Johan Daniel Fonce el 13-11-2026 «con el
+  fin de gestionar la aplicación de una nota crédito de ajuste». La factura se
+  refacturó por $1.419.951 y la anulada HUS312780 era de $1.269.707. La hoja
+  NUEVA - ANTIU de cartera dice «SE APLICA NOTA CREDITO PARCIAL POR VALOR DE
+  150244». Se le preguntó cómo contestar la ratificada, y el 18-11-2026 escogió
+  «Aceptar $150.244 (Recomendado)». → Va RE9801 por $150.244. La observación
+  copia el motivo de esa hoja y nombra la nota crédito N° 277403 del 13/11/2026.
+  La glosa inicial sigue RE9901, $0, con su respuesta radicada. *(18-11-2026 ·
+  chat de ese día;
+  `bitacora/2026-11-18_1352_adres-31112-el-tramite-en-dgh-de-las-18-facturas.md`)*
+  - *Lo propuso Claude* (falta que lo confirme): en los paquetes que vengan, la
+    ratificada de una nota crédito de ajuste se contesta igual, por la
+    diferencia que diga la hoja NUEVA - ANTIU.
 
 ### 5.3 ADRES: módulo Glosas ADRES (web) y radicación
 
