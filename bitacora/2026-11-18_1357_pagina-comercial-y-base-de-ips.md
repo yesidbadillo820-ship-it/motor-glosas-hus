@@ -101,6 +101,17 @@ sea corporativo, en el dominio del motor (`iaglosassinac.help`).
   buzón.
 - El correo para las IPS se rehízo con Daniela como remitente.
 
+**El archivo HTML (18-11).** El auditor pidió «el glosas a tiempo en html».
+Se le entregó `glosas-a-tiempo.html`, completo en un solo archivo. Trae lo
+mismo que la página publicada, más la descripción y el ícono para cuando se
+comparta el enlace. Se abrió en un navegador de prueba: carga sin errores y no
+se desborda a lo ancho. Para verse bien necesita internet, porque los estilos
+y las letras vienen de afuera.
+
+También preguntó por proveedores de correo gratis. Se le recomendó el plan
+gratis de Zoho Mail. Cloudflare Email Routing solo recibe y reenvía, y no se
+puede usar al tiempo con Zoho.
+
 #### PENDIENTE
 - El WhatsApp y el buzón de `iaglosassinac.help` para la página y el correo.
 - Qué hace Daniela en el servicio, si se quiere una presentación más completa.
