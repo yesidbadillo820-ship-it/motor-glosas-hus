@@ -65,8 +65,45 @@ un prompt para Stitch, en modo web, con:
 Si exporta el código de Stitch, se le pueden poner aquí sus datos y revisar
 los textos.
 
+**La página con el diseño de Stitch (18-11).** El auditor exportó el diseño
+de Google Stitch (`stitch_landing_page_auditor_a_siifa.zip`) y pidió además
+«imagenes asi bien de marketing» y más color. Se publicó en el mismo enlace,
+como versión 2.
+
+Stitch había inventado cosas, y se quitaron:
+- un teléfono `+57 300 000 0000` y un correo `yesid.auditoria@siifa.co`, que
+  parece del Ministerio;
+- «comprobante ministerial» y «radicación»: la constancia en PDF es la que
+  arma el verificador con la consulta a la API, no un documento del
+  Ministerio;
+- «SIIFA bloquea la factura» y «sin derecho a reclamo posterior», que ninguna
+  norma dice;
+- «Cero glosas en firme», «Validación sintáctica 100 %», «paquetes de
+  contingencia», «SIIFA Activo», «En línea · API MinSalud» y un «© 2024».
+
+El Tailwind quedó fijo en la versión 3.4.17. No hay fotos: el visor bloquea
+las imágenes de internet y no hay licencia para fotos de stock. Se usaron
+ilustraciones propias (el tablero, la constancia en PDF, un chat de WhatsApp,
+íconos de Excel, PDF y Word) y color. También tiene movimiento:
+- el reloj de 15 días;
+- las cifras que cuentan;
+- la cinta de causales;
+- el caso real que se ilumina en orden;
+- el botón flotante de WhatsApp.
+
+**La persona y el dominio.** El auditor pidió que la persona de la página sea
+«Daniela Alejandra Vega Parra - Ing. software y programacion», y que el correo
+sea corporativo, en el dominio del motor (`iaglosassinac.help`).
+- La página quedó en plural, con Daniela como contacto. No se le puso
+  experiencia que no se conoce.
+- El nombre «Glosas a tiempo» lo propuso Claude.
+- El correo queda como `[correo]@iaglosassinac.help` hasta que se cree el
+  buzón.
+- El correo para las IPS se rehízo con Daniela como remitente.
+
 #### PENDIENTE
-- Los datos de contacto para la página: apellido, WhatsApp y correo.
+- El WhatsApp y el buzón de `iaglosassinac.help` para la página y el correo.
+- Qué hace Daniela en el servicio, si se quiere una presentación más completa.
 - Que el auditor confirme si se pueden usar las cifras, y si se quedan el
   diagnóstico sin costo y la forma de cobro.
 
