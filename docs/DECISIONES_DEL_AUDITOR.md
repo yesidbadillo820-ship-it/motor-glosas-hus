@@ -281,6 +281,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
     motor, solo avisa. Es la tercera vez que se juntaban en C: (07-10, 20-10 y
     13-11). La copia de una corrida cortada que el mismo código todavía puede
     seguir no se toca.
+  - **Lección del 18-11 (lo anotó Claude).** Un comando de Claude borró 7 de 8
+    carpetas `…_download_…` de Temp que había llamado «descargas tiradas de esta
+    semana» sin ver la fecha completa. Eran de ese día y tenían partes de
+    `D07_804006936_SOPORTES.N.zip`, soportes de Clínica Guane. El comando que
+    mostraba qué había adentro venía pegado al que borraba. → Desde entonces: el
+    comando que identifica va solo, y el que borra se da después de leer lo que
+    salió. En Temp no se borra nada de menos de 7 días sin saber de quién es.
+    *(18-11-2026 · chat de ese día ·
+    `bitacora/2026-11-18_1538_disco-c-del-18-11-lo-que-llena-temp.md`)*
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
