@@ -744,6 +744,33 @@ def test_la_tabla_por_el_anio_de_la_factura(auditoria):
     ]
 
 
+def test_la_tabla_por_anio_cabe_en_la_pantalla_del_pc():
+    """Con tres orígenes y la 8.1 son siete columnas: con el ancho fijo de antes, la tabla
+    pasaba de 100 columnas y se partía en la pantalla del PC (19-11)."""
+    titulos = [
+        "reclamadas",
+        "origen 1",
+        "origen 2",
+        "origen 3",
+        "sin PDF",
+        "con 8.1",
+        "8.1 sin PDF",
+    ]
+    filas = [
+        ("2019", [622, 519, 519, 0, 103, 202, 96]),
+        ("2020", [2118, 687, 684, 0, 1431, 567, 469]),
+        ("sin fecha", [3, 0, 0, 0, 3, 0, 0]),
+    ]
+    lineas = rl.tabla_de_cifras("año", titulos, filas)
+    assert max(len(x) for x in lineas) <= 100
+    assert [re.split(r"\s{2,}", x.strip()) for x in lineas] == [
+        ["año", *titulos],
+        ["2019", "622", "519", "519", "0", "103", "202", "96"],
+        ["2020", "2.118", "687", "684", "0", "1.431", "567", "469"],
+        ["sin fecha", "3", "0", "0", "0", "3", "0", "0"],
+    ]
+
+
 def test_deja_la_bitacora_y_la_copia_del_programa(auditoria):
     _o1, _o2, destino = auditoria
     assert rl.main(["--destino", str(destino)]) == 0

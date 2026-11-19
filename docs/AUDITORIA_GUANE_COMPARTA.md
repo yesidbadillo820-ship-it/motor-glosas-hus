@@ -41,7 +41,7 @@ antes de calificar, no de memoria.
 | 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. |
-| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostró. Ese día quedaron listas la versión 2 (afina las clases sin repetir el OCR) y la 3 (la segunda pasada de las 898 páginas ilegibles). Falta correr la 3 en el PC. |
+| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), y **segunda pasada de las ilegibles a las 15:54**: `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron las dos. La versión 4 (tipo de PDF por factura y las «casi en blanco») quedó lista ese día: falta correrla en el PC, y no repite el OCR. |
 | 6 a 11 | Siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -445,7 +445,7 @@ en el pdf tal con folio tal».
 
 | Carpeta | Archivo |
 |---|---|
-| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `FOLIOS_POR_FACTURA_<fecha>.xlsx`, con las hojas Resumen, Por_factura (una fila por factura, con dónde está cada copia de su PDF y sus PDF vacíos), Paginas (una fila por página: clase, frase, cómo empieza, cómo se leyó y calidad), Comienzos_sin_clase (los formatos que no se reconocieron) y Palabras_sin_clase (las palabras que más se repiten en lo que no se reconoció, para afinar las clases) |
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `FOLIOS_POR_FACTURA_<fecha>.xlsx`, con las hojas Resumen, Por_factura (una fila por factura, con el tipo de su PDF, las páginas por mirar, dónde está cada copia de su PDF y sus PDF vacíos), Paginas (una fila por página: clase, frase, cómo empieza, cómo se leyó y calidad), Comienzos_sin_clase (los formatos que no se reconocieron) y Palabras_sin_clase (las palabras que más se repiten en lo que no se reconoció, para afinar las clases) |
 | `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_FOLIOS_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
 | `14_BASE_DE_DATOS` | en `auditoria.db`, el texto del OCR (tabla `paginas`, método «OCR»), la clase de cada página (`folios`) y lo terminado (`folios_hechos`) |
 
@@ -541,6 +541,95 @@ corría, y la copia se leía del disco al terminar. Lo comprobó Claude con las 
 `leer_soportes_2026-11-19_73146b4a737c.py` es la versión 2 con finales de línea de
 Windows, y la versión 1 es la del piloto, `…_b1658d13d575.py`. Desde la versión 3, cada
 programa se guarda en memoria al arrancar, y la copia sale de ahí.
+
+**La versión 4 (19-11, con lo que mostró la segunda pasada).** Nada de esto repite el OCR:
+sale del texto y de la tinta que ya están en la base, y al correrla se recalcula solo.
+- **Las «casi en blanco» se separan de las que hay que mirar a mano.** De las 842 páginas
+  con tinta y sin texto, 662 tienen entre 0,05 % y 0,2 % de tinta. Eso suele ser una hoja
+  en blanco con motas del escáner, o una marca pequeña: un número, un sello chico, unas
+  iniciales. Ahora quedan «casi en blanco (motas o una marca pequeña)», y «con tinta, sin
+  texto legible (revisar a mano)» queda para las de 0,2 % o más: unas 180. Es una medida
+  de la tinta, no una mirada: está pendiente que Yesid abra unas cuantas. Si ve firmas o
+  sellos en las de 0,05 % a 0,2 %, el umbral (`UMBRAL_CASI_EN_BLANCO`) se baja, y las
+  páginas cambian solas en la siguiente corrida, con la tinta guardada.
+- **El tipo de PDF de cada factura** (lo propuso Claude), por las clases de sus páginas:
+  - **con soportes de la atención:** trae registros clínicos (historia, epicrisis,
+    urgencias, medicamentos, cirugía, anestesia, traslado o consentimiento), órdenes o
+    fórmulas, resultados de apoyo diagnóstico o el recibido del usuario;
+  - **solo papeles administrativos:** trae afiliación, documento de identidad,
+    autorización, solicitud de autorización, RIPS, listado de radicación o contrato, y
+    nada de lo anterior;
+  - **solo el cobro:** la factura o el detalle de cargos, y nada más que se reconozca;
+  - **nada que se reconozca.**
+
+  Al lado va cuántas páginas quedan **por mirar** (sin clase, ilegibles, sin leer o con
+  tinta sin texto legible) y cuántas casi en blanco: una factura de «solo el cobro» con
+  páginas por mirar todavía puede traer un soporte. El resumen trae la tabla de los
+  tipos, y los cruza con lo que dijo Comparta en el recurso, con la plata reclamada de
+  las que traen soportes. Es una clasificación preliminar por palabras: no dice si el
+  soporte cumple el Anexo Técnico 5, que no está cargado.
+- **La calidad del OCR solo cuenta las páginas con texto.** Una hoja en blanco no es un
+  OCR malo. La versión 3 contaba las 6.043 páginas del OCR, también las 895 sin texto,
+  que dan calidad 0 o un número sin sentido (en una prueba, una firma dio 1). Cuántas de
+  las 986 «malas» son de verdad páginas con texto mal leído lo dirá la versión 4.
+- **Un PDF que abre bien y no tiene páginas cuenta como leído.** Era el «faltan: 1» del
+  resumen de las 15:54: la versión 3 solo contaba como leídos los PDF con páginas o con
+  error. Por las cifras, es uno de los 12 PDF sin páginas que encontró la etapa 2; no se
+  comprobó cuál en el PC. Ahora el resumen dice «leídos: N (sin páginas: K)».
+- **La tabla de las clases ya no se descuadra** con las etiquetas largas, y el resumen
+  cabe en la pantalla del PC, de unas 100 columnas.
+- **En el cruce (`relacionar.py`, versión 2026-11-19.3),** la tabla por año usa columnas
+  del ancho justo: con siete columnas pasaba de 100 y se partía en la pantalla.
+
+Se probó en el contenedor, también con el OCR de verdad: una base hecha con la versión 3
+pasó a la 4 sin releer nada. La hoja con motas (0,12 % de tinta) pasó de «para mirar a
+mano» a «casi en blanco», la blanca siguió en blanco y la de la firma (0,28 %) siguió para
+mirar a mano.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+.\tools\RELACIONAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Sesión normal, sin administrador. La lectura no tiene nada pendiente de OCR: solo
+recalcula, en segundos, y arma el resumen y el Excel nuevos.
+
+## Lo que mostró la segunda pasada de la etapa 5 (19-11, 15:54)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261119_155450.txt`, que subió Yesid, de la versión 3.
+Todo es preliminar.
+- **Se releyeron 1.028 páginas en unos 8 minutos:** las 898 ilegibles y 130 sin clase con
+  texto malo.
+- **19 quedaron con texto:** 12 estaban giradas y 5 las leyó el modelo best.
+- **De las ilegibles, casi ninguna tiene texto que leer:**
+  - 53 quedaron en blanco, sin tinta que se pueda medir;
+  - 842 quedaron «con tinta, sin texto legible», pero la tinta dice que la mayoría casi no
+    tiene nada:
+
+    | Tinta de la página | Páginas | Lo que suele ser |
+    |---|---:|---|
+    | menos de 0,05 % | 53 | en blanco |
+    | de 0,05 % a 0,2 % | 662 | motas del escáner, o una marca pequeña |
+    | de 0,2 % a 0,5 % | 176 | una firma o un sello |
+    | más de 0,5 % | 4 | algo más grande: letra a mano, una foto |
+
+    Una firma sola dio 0,6 % en las pruebas, y una página con texto pasa del 1 %. La
+    columna de la derecha es lo que suele ser, no lo que se vio: falta que Yesid abra
+    unas cuantas.
+  - **114 sin clase no mejoraron** con la segunda pasada.
+- **Con las clases nuevas (versión 2), por factura:** 1.132 traen la factura; 344
+  registros clínicos; 161 orden o fórmula; 59 resultados; 29 autorización; 12 un
+  «recibido del usuario»; 15 una solicitud de autorización; 48 la atención de urgencias.
+- **Frente a lo que dijo Comparta:** de las 723 donde dijo «no se aportó nada», 274 traen
+  registros clínicos ($17.644.401 reclamados); de las 411 donde dijo «solo listados», 70
+  ($6.306.990).
+- **Dos cifras de ese resumen engañaban**, y la versión 4 las corrige: «calidad mala: 986»
+  incluía las páginas sin texto, y «faltan: 1» era un PDF sin páginas ya leído.
+- **El cruce de las 16:03** (`RESUMEN_PARA_EL_CHAT_CRUCE_20261119_160333.txt`) confirmó lo de
+  los vacíos: los 20 PDF de 0 bytes tienen fecha de noviembre de 2021 dentro del ZIP, y
+  las 20 facturas tienen otro PDF con contenido en el mismo origen.
 
 ## Lo que mostró la lectura completa de la etapa 5 (19-11, 14:55)
 

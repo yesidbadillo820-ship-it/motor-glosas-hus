@@ -29,6 +29,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 import tarfile
@@ -549,10 +550,10 @@ def test_el_resumen_cruza_lo_que_trae_el_pdf_con_lo_que_dijo_comparta(caso, ocr_
     assert "PÁGINAS: 4 · con texto digital: 2 · con OCR: 2 · sin leer: 0" in texto
     assert "  trae registros clínicos: 1" in texto
     i = texto.index("LAS MISMAS, SEGÚN LO QUE DIJO COMPARTA EN EL RECURSO")
-    assert texto[i:].splitlines()[1:3] == [
-        "  listados de radicación, no los soportes del Anexo 5",
-        "      1 leídas · con registros clínicos: 1 (reclamado $51.500) · con autorización: 1"
-        " · solo cobro o nada: 0",
+    assert texto[i:].splitlines()[1:4] == [
+        "  listados de radicación, no los soportes del Anexo 5: 1 leídas",
+        "      con soportes de la atención: 1 (reclamado $51.500; con registros clínicos: 1)",
+        "      sin soportes de la atención: 0",
     ]
 
 
@@ -779,6 +780,25 @@ def test_el_resumen_no_deja_espacios_al_final_de_las_lineas(caso, ocr_falso):
     assert all(linea == linea.rstrip() for linea in _resumen(destino).splitlines())
 
 
+def test_el_resumen_cabe_en_la_pantalla_del_pc(tmp_path, ocr_falso, releer_falso):
+    """La pantalla del PC tiene unas 100 columnas: una línea más larga se parte (19-11)."""
+    segunda = {
+        "4": {"resultado": ls.CON_TINTA, "texto": "", "giro": 0, "modelo": "best", "tinta": 0.001}
+    }
+    administrativa = _pdf_de_paginas(
+        [("digital", _FACTURA_150000), ("digital", _AFILIACION), ("digital", _SIN_CLASE)]
+    )
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path,
+        _pdf_de_paginas(_PDF_139632, segunda),
+        {"D07_804006936_150000.pdf": administrativa},
+    )
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    largas = [x for x in _resumen(destino).splitlines() if len(x) > 100]
+    assert largas == []
+
+
 # ═══════════════════════════════════════════════════════════════════════
 #  6 · La segunda pasada de las ilegibles (19-11, lo pidió Yesid)
 # ═══════════════════════════════════════════════════════════════════════
@@ -841,6 +861,8 @@ def test_la_segunda_pasada_rescata_una_pagina_ilegible(tmp_path, ocr_falso, rele
         "  páginas releídas: 1 · ahora con texto: 1 (girándolas: 1, con el modelo best: 1)" in texto
     )
     assert "con la segunda pasada: 1" in texto
+    # La página releída entra en la calidad del OCR, con la que ya tenía texto.
+    assert "  calidad del OCR, en las páginas con texto: buena 2 · regular 0 · mala 0" in texto
     con = _base(destino)
     hallado = con.execute(
         "SELECT pagina FROM paginas_texto WHERE paginas_texto MATCH 'hemograma'"
@@ -859,7 +881,9 @@ def test_la_segunda_pasada_separa_las_paginas_en_blanco(caso, ocr_falso, releer_
     pagina = _pagina(destino, "139632", 4)
     assert pagina["qué es (preliminar)"] == "en blanco (sin tinta)"
     assert pagina["segunda pasada"] == "en blanco (tinta 0,00 %)"
-    assert "  en blanco (sin tinta): 1 · con tinta pero sin texto legible" in _resumen(destino)
+    assert (
+        "  quedaron sin texto: 1 · en blanco: 1 · casi en blanco: 0 · para mirar a mano: 0"
+    ) in _resumen(destino)
 
 
 def test_lo_que_tiene_tinta_y_no_se_lee_queda_para_mirar_a_mano(tmp_path, ocr_falso, releer_falso):
@@ -871,11 +895,18 @@ def test_lo_que_tiene_tinta_y_no_se_lee_queda_para_mirar_a_mano(tmp_path, ocr_fa
     assert _correr(destino, tessdata, "--releer") == 0
     a = _por_factura(destino)["139632"]
     assert a["páginas para mirar a mano (con tinta, sin texto legible)"] == 1
+    assert a["páginas por mirar (sin clase, ilegibles, sin leer o con tinta sin texto)"] == 1
     assert _pagina(destino, "139632", 4)["segunda pasada"] == "para mirar a mano (tinta 0,60 %)"
     texto = _resumen(destino)
     assert "para mirar a mano: 1" in texto
-    assert "tinta de las que quedaron en blanco o sin texto: menos de 0,05 %: 0" in texto
-    assert "más de 0,5 %: 1" in texto
+    # La tabla de las clases no se descuadra con las etiquetas largas.
+    lineas = texto.splitlines()
+    i = next(n for n, ln in enumerate(lineas) if ln.startswith("QUÉ SON LAS PÁGINAS"))
+    titulos, *filas = lineas[i + 1 : lineas.index("", i)]
+    assert filas and all(len(f) in (len(titulos), len(titulos) - 10) for f in filas)
+    assert (
+        "    menos de 0,05 %: 0 · de 0,05 % a 0,2 %: 0 · de 0,2 % a 0,5 %: 0 · más de 0,5 %: 1"
+    ) in texto.splitlines()
 
 
 def test_la_segunda_pasada_no_se_repite_ni_se_pierde_al_reclasificar(
@@ -1107,3 +1138,210 @@ def test_la_segunda_pasada_prueba_los_giros_y_el_modelo_best(monkeypatch):
     assert ls.releer_pagina(pagina, pymupdf, "NORMAL", "BEST", 300)["resultado"] == ls.CON_TINTA
     _doc2, blanca = _pagina_dibujada(lambda p: None)
     assert ls.releer_pagina(blanca, pymupdf, "NORMAL", "BEST", 300)["resultado"] == ls.EN_BLANCO
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  7 · La versión 4 (19-11, con lo que mostró la segunda pasada en el PC)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@pytest.mark.parametrize(
+    "tinta, etiqueta",
+    [
+        (0.0, ls.EN_BLANCO),
+        (0.00049, ls.EN_BLANCO),
+        (0.0005, ls.CASI_EN_BLANCO),
+        (0.0012, ls.CASI_EN_BLANCO),
+        (0.002, ls.CON_TINTA),
+        (0.006, ls.CON_TINTA),
+        (None, ls.CON_TINTA),  # sin la medida, a mirar a mano: así no se esconde nada
+    ],
+)
+def test_la_tinta_dice_si_la_pagina_sin_texto_esta_en_blanco_casi_o_para_mirar(tinta, etiqueta):
+    assert ls.sin_texto_por_tinta(tinta) == etiqueta
+
+
+def _motas(pagina) -> None:
+    """Treinta puntos sueltos, como las motas de un escáner: 0,12 % de tinta."""
+    for i in range(30):
+        pagina.draw_circle(
+            pymupdf.Point(90 + (i * 53) % 430, 120 + (i * 97) % 600),
+            1.5,
+            color=(0, 0, 0),
+            fill=(0, 0, 0),
+        )
+
+
+def test_una_pagina_con_motas_y_sin_texto_queda_casi_en_blanco(monkeypatch):
+    _doc, pagina = _pagina_dibujada(_motas)
+    assert ls.UMBRAL_EN_BLANCO <= ls.medir_tinta(pagina, pymupdf) < ls.UMBRAL_CASI_EN_BLANCO
+    monkeypatch.setattr(ls, "_ocr_de_imagen", lambda pix, fitz, tessdata: "")
+    r = ls.releer_pagina(pagina, pymupdf, "NORMAL", "BEST", 300)
+    assert r["resultado"] == ls.CASI_EN_BLANCO
+
+
+def test_lo_ya_releido_se_vuelve_a_etiquetar_por_su_tinta_sin_releerlo(
+    tmp_path, ocr_falso, releer_falso
+):
+    """Lo que pasa en el PC al pasar a la versión 4: la segunda pasada de la versión 3
+    dejó «para mirar a mano» una página con 0,1 % de tinta. Ahora queda casi en blanco,
+    con la tinta que ya estaba guardada y sin volver a leerla."""
+    segunda = {
+        "4": {"resultado": ls.CON_TINTA, "texto": "", "giro": 0, "modelo": "best", "tinta": 0.001}
+    }
+    _o1, _o2, destino, tessdata = _armar(tmp_path, _pdf_de_paginas(_PDF_139632, segunda))
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    assert releer_falso == [4]
+    con = _base(destino)  # así quedó con la versión 3: otra huella de las reglas
+    con.execute("UPDATE folios SET version = 'reglas-de-la-version-3'")
+    con.commit()
+    con.close()
+    assert _correr(destino, tessdata) == 0
+    assert releer_falso == [4]  # no se volvió a leer
+    pagina = _pagina(destino, "139632", 4)
+    assert pagina["qué es (preliminar)"] == ls.CASI_EN_BLANCO
+    assert pagina["segunda pasada"] == "casi en blanco (tinta 0,10 %)"
+    a = _por_factura(destino)["139632"]
+    assert a["páginas casi en blanco (motas o una marca pequeña)"] == 1
+    assert a["páginas para mirar a mano (con tinta, sin texto legible)"] == 0
+    assert a["páginas por mirar (sin clase, ilegibles, sin leer o con tinta sin texto)"] == 0
+    con = _base(destino)
+    assert con.execute("SELECT resultado FROM relectura").fetchall() == [(ls.CASI_EN_BLANCO,)]
+    con.close()
+    texto = _resumen(destino)
+    assert "casi en blanco: 1 · para mirar a mano: 0" in texto
+    assert "    menos de 0,05 %: 0 · de 0,05 % a 0,2 %: 1" in texto
+
+
+def test_si_cambia_un_umbral_de_la_tinta_las_paginas_cambian_solas(
+    tmp_path, ocr_falso, releer_falso, monkeypatch
+):
+    segunda = {
+        "4": {
+            "resultado": ls.CASI_EN_BLANCO,
+            "texto": "",
+            "giro": 0,
+            "modelo": "best",
+            "tinta": 0.001,
+        }
+    }
+    _o1, _o2, destino, tessdata = _armar(tmp_path, _pdf_de_paginas(_PDF_139632, segunda))
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    assert _pagina(destino, "139632", 4)["qué es (preliminar)"] == ls.CASI_EN_BLANCO
+    # Como si Yesid viera firmas en las de 0,1 %: el umbral baja y la huella cambia sola.
+    monkeypatch.setattr(ls, "UMBRAL_CASI_EN_BLANCO", 0.0008)
+    monkeypatch.setattr(ls, "VERSION_DE_LAS_REGLAS", ls._huella_de_las_reglas())
+    assert _correr(destino, tessdata) == 0
+    assert releer_falso == [4]
+    assert _pagina(destino, "139632", 4)["qué es (preliminar)"] == ls.CON_TINTA
+
+
+def test_cada_clase_va_en_un_solo_grupo_del_tipo_de_pdf():
+    clases = {c for c, _fuertes, _debiles in ls._CLASES}
+    grupos = (ls.COBRO, ls.ATENCION, ls.ADMINISTRATIVAS)
+    for clase in clases:
+        assert sum(clase in g for g in grupos) == 1, clase
+    assert set().union(*grupos) == clases
+
+
+@pytest.mark.parametrize(
+    "clases, tipo",
+    [
+        ({"factura", "historia clínica", "autorización"}, ls.CON_SOPORTES),
+        ({"factura", "recibido del usuario"}, ls.CON_SOPORTES),
+        ({"orden o fórmula médica"}, ls.CON_SOPORTES),
+        ({"factura", "afiliación", "documento de identidad"}, ls.SOLO_ADMINISTRATIVOS),
+        ({"autorización"}, ls.SOLO_ADMINISTRATIVOS),
+        ({"factura"}, ls.SOLO_COBRO),
+        ({"factura", "detalle de cargos"}, ls.SOLO_COBRO),
+        (set(), ls.NADA),
+    ],
+)
+def test_el_tipo_de_pdf_sale_de_las_clases_de_sus_paginas(clases, tipo):
+    assert ls.tipo_de_pdf(clases) == tipo
+
+
+_FACTURA_150000 = "FACTURA ELECTRONICA DE VENTA No. 150000\nCLINICA DE PRUEBA\nTOTAL A PAGAR 30.000"
+_AFILIACION = "CERTIFICADO DE AFILIACION\nEPS DE PRUEBA\nESTADO DEL AFILIADO: ACTIVO"
+_SIN_CLASE = "UN TEXTO CUALQUIERA QUE NO DICE NADA DE NINGÚN SOPORTE CONOCIDO"
+
+
+def _tabla_del_resumen(texto: str, titulo: str) -> list[list[str]]:
+    """Las filas de una tabla del resumen, hasta la línea en blanco o la leyenda."""
+    lineas = texto.splitlines()
+    i = next(n for n, ln in enumerate(lineas) if ln.startswith(titulo))
+    filas = []
+    for ln in lineas[i + 1 :]:
+        if not ln.strip() or ln.startswith("  - "):
+            break
+        filas.append(re.split(r"\s{2,}", ln.strip()))
+    return filas
+
+
+def test_dice_el_tipo_de_pdf_de_cada_factura_y_cuantas_tienen_paginas_por_mirar(
+    tmp_path, ocr_falso
+):
+    administrativa = _pdf_de_paginas(
+        [("digital", _FACTURA_150000), ("digital", _AFILIACION), ("digital", _SIN_CLASE)]
+    )
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"D07_804006936_150000.pdf": administrativa}
+    )
+    assert _correr(destino, tessdata) == 0
+    f = _por_factura(destino)
+    assert f["139632"]["tipo de PDF (preliminar)"] == ls.CON_SOPORTES
+    assert f["150000"]["tipo de PDF (preliminar)"] == ls.SOLO_ADMINISTRATIVOS
+    por_mirar = "páginas por mirar (sin clase, ilegibles, sin leer o con tinta sin texto)"
+    assert f["139632"][por_mirar] == 1  # la ilegible, que todavía no se ha releído
+    assert f["150000"][por_mirar] == 1  # la sin clase
+    texto = _resumen(destino)
+    assert _tabla_del_resumen(texto, "EL TIPO DE PDF DE ESAS FACTURAS") == [
+        ["tipo", "facturas", "con páginas por mirar", "con casi en blanco"],
+        ["con soportes de la atención", "1", "1", "0"],
+        ["solo papeles administrativos", "1", "1", "0"],
+        ["solo el cobro", "0", "0", "0"],
+        ["nada que se reconozca", "0", "0", "0"],
+    ]
+    i = texto.index("LAS MISMAS, SEGÚN LO QUE DIJO COMPARTA EN EL RECURSO")
+    assert texto[i:].splitlines()[1:8] == [
+        "  listados de radicación, no los soportes del Anexo 5: 1 leídas",
+        "      con soportes de la atención: 1 (reclamado $51.500; con registros clínicos: 1)",
+        "      sin soportes de la atención: 0",
+        "  no se aportó nada para esta factura: 1 leídas",
+        "      con soportes de la atención: 0 (reclamado $0; con registros clínicos: 0)",
+        "      solo papeles administrativos: 1",
+        # Solo cuenta las que no traen soportes: la 139632 tiene una por mirar, y no va aquí.
+        "      de las que no traen soportes de la atención, con páginas por mirar: 1",
+    ]
+
+
+def test_la_calidad_del_ocr_solo_cuenta_las_paginas_con_texto(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    # La página 4 está en blanco: no es un OCR malo, y no cuenta.
+    lineas = _resumen(destino).splitlines()
+    assert "  calidad del OCR, en las páginas con texto: buena 1 · regular 0 · mala 0" in lineas
+
+
+# Un PDF que abre bien y no tiene páginas: PyMuPDF no deja guardar uno así, va a mano.
+_PDF_SIN_PAGINAS = (
+    b"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+    b"2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\n"
+    b"trailer << /Root 1 0 R >>\n%%EOF\n"
+)
+
+
+def test_un_pdf_sin_paginas_cuenta_como_leido(tmp_path, ocr_falso, capsys):
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"D07_804006936_150000.pdf": _PDF_SIN_PAGINAS}
+    )
+    assert _correr(destino, tessdata) == 0
+    assert _por_factura(destino)["150000"]["estado"] == ls.SIN_PAGINAS
+    lineas = _resumen(destino).splitlines()
+    assert "  con su PDF leído, pero sin páginas: 1" in lineas
+    assert "  leídos: 2 (sin páginas: 1) · faltan: 0" in lineas
+    capsys.readouterr()
+    assert _correr(destino, tessdata) == 0
+    assert "En esta corrida: 0 PDF" in capsys.readouterr().out
