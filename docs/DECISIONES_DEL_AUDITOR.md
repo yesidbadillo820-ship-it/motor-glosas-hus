@@ -7305,6 +7305,9 @@ aquí y pasa a su frente.
   - *Mientras tanto:* siguen sin fecha y sin plazo, en la lista para Cartera.
 
   *(19-11-2026 · lo vio Claude al leer la lista del PC · decide Yesid)*
+  → *19-11-2026, por la tarde:* Yesid escogió «Revisar el texto primero»: una
+  revisión de solo lectura en el PC busca si el número está sin el «HUS» o en otro
+  campo, y con eso se le propone cómo ponerles la factura. Sigue abierta.
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
