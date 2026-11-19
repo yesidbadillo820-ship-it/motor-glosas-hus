@@ -27,9 +27,25 @@ de 177.
 - *Lo propuso Claude:* apartar en vez de borrar de una vez, como en el paquete
   31112 (AD-24 y G-11). El borrado lo hace él con el paso 3.
 
+**Lo que salió en el PC (19-11).** Yesid corrió los tres pasos:
+- El paso 1 dio lo mismo que la lista pegada: 2.083 archivos; se quedan 1.176
+  de 197 facturas; se apartan 907 de 177; 0 sin número de factura; 0 facturas
+  del Excel sin archivos.
+- El paso 2 dejó 1.176 en la carpeta y apartó 907.
+- Después corrió el paso 3 y borró la carpeta «NO VAN 19-11-2026». Con eso se
+  borraron también los archivos de las 29 facturas pagadas que tenían
+  archivos. No contestó la pregunta de las pagadas: la dio por resuelta al
+  borrar.
+- En la carpeta del paquete quedan solo las 197 facturas de «BASE TRABAJAR».
+
+En la misma ventana venía la salida de otro trabajo: el masivo COOSALUD de 25
+facturas del 19-11. El bot decía que no encontró en Descargas el export de
+seguimiento de DGH (hoja CRRPSEGUIMIENTORECEPCIONOBJECIO). Eso se sigue en su
+propio chat.
+
 #### PENDIENTE
-- Que Yesid corra el paso 1 y confirme los números antes de mover.
-- Que confirme si las 29 facturas pagadas se quedan o se van.
+- Nada de este frente. Si alguna de las 29 pagadas hace falta, sus soportes
+  hay que sacarlos de nuevo de donde se radicaron.
 
 #### LO QUE SIGUE
-- Si quiere borrar del todo: el paso 3, después de revisar la carpeta.
+- Cerrado.
