@@ -6027,6 +6027,35 @@ cuando se le preguntaron.
       administrador de contraseñas.
     - Desde la versión B, el lanzador deja entrar a mano en la ventana del
       robot.
+- **NE-06 · En el portal, los textos van sin la NOTA, y AUTORIZACIONES va en su
+  versión corta.** El reconocimiento del 19-11-2026 mostró que el campo
+  «Justificación» de FACTRAMED admite máximo 500 letras (`maxLength="500"` en
+  `revisar_respuesta_glosa.js`). Los cinco textos medían de 777 a 1.047, y la
+  NOTA de la aceptación tácita sola ocupaba 416.
+  - Yesid escogió «Sin la NOTA y AUTORIZACIONES corto».
+  - Así quedan las letras: TARIFAS 457, COBERTURA 444, SOPORTES 360,
+    FACTURACIÓN 411.
+  - AUTORIZACIONES queda en 496. Se le quitaron solo cuatro cosas, sin
+    agregar ni cambiar palabras:
+    - el paréntesis «(INFORME DE ATENCIÓN INICIAL DE URGENCIAS)»;
+    - el paréntesis «(SOLICITUD DE AUTORIZACIÓN)»;
+    - «A CABALIDAD»;
+    - «PARA GARANTIZAR EL PRINCIPIO DE ATENCIÓN INTEGRAL,».
+  - Es como P-209 con Salud Total, y la NOTA iba contra MG-07.
+  - → *Sin preguntar:* esos textos, de `tools/textos_respuesta_nueva_eps.json`.
+    Un texto que no quepa en el campo no se guarda ni se recorta: se avisa.
+
+  *(19-11-2026 · chat de ese día)*
+- **NE-07 · El «Valor justificado» es el valor glosado completo de cada ítem.**
+  En la ventana «Justificar respuesta» ese valor es obligatorio: un número entre
+  0 y lo glosado. Yesid escogió «El valor glosado completo»: se defiende el
+  100 % del ítem.
+  - → *Sin preguntar:* el robot copia el valor que el portal trae para cada
+    ítem, el mismo de «Glosado: $…».
+  - *Lo propuso Claude:* las glosas SO3701 piden además un «ID de entrega»
+    (MIPRES). El robot no lo inventa: no las contesta y las lista aparte.
+
+  *(19-11-2026 · chat de ese día)*
   - → *Sin preguntar:* la entrega lleva tres cosas:
     - el robot sin dependencias del repositorio: solo Python, playwright y
       openpyxl;
