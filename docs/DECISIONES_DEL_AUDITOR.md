@@ -2778,6 +2778,24 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   determinado, y NO LISTO — El recuadro dice "no determinado (falta la fecha del
   servicio)", sin liquidación. Si el escrito afirma la vigencia o la tarifa del
   contrato, segundo intento y NO LISTO.»
+  - **19-11-2026, decisión de Yesid («Los dos (Recomendado)»):**
+    - **Lo que pasó.** En el lote del Dispensario del 19-11, nueve respuestas
+      llegaron al DGH con «EL CONTRATO Y LA TARIFA SE DECLARAN NO AFIRMAR (FALTA LA
+      FECHA DEL SERVICIO)». El motor ya dejaba ese escrito NO LISTO desde el 09-10.
+      Pero fallaban dos cosas.
+    - **(a) Lo que recibe la IA.** La IA ya no recibe esa marca. Sin la fecha:
+      - los renglones Contrato, Vigencia y Tarifa del BLOQUE 1 llevan una raya
+        («—»);
+      - la orden es dejar vacías <contrato> y <tarifa>, que el motor llena igual;
+      - el perfil de las Fuerzas Militares y de la Policía ya no la nombra.
+    - **(b) El Excel para DGH (botón «📥 Formato DGH»).** No lleva la glosa cuyo
+      escrito trae instrucciones del motor. Antes le quitaba el recuadro y la
+      exportaba. Al bajarlo, un aviso dice cuántas quedaron por fuera y de qué
+      facturas.
+    - El Excel radicable para la entidad tiene la misma puerta abierta. No entró
+      en la decisión: está en P-232.
+    *(19-11-2026 · respuesta de Yesid en el chat ·
+    `bitacora/2026-11-19_1342_la-marca-sin-fecha-no-llega-al-escrito-ni-al-dgh.md`)*
   - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
   - Vale cuando falta la fecha del servicio y el contrato de la entidad ya terminó
     a hoy. En las causales de contrato o de tarifa, el recuadro dice «Contrato: NO
@@ -7148,6 +7166,14 @@ aquí y pasa a su frente.
   - *Mientras tanto:* como está: un lote por encima del tope no se procesa.
 
   *(19-11-2026 · lo vio Claude · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md` · decide Yesid; es plata)*
+- **P-232 · El Excel radicable para la entidad y un escrito con instrucciones del
+  motor.** Salió el 19-11-2026, al cerrar el Excel para DGH (MG-12, decisión
+  «Los dos»). El radicable de `app/services/excel_radicable.py` deja por fuera
+  los renglones sin respuesta. Pero si el escrito trae instrucciones del motor
+  (por ejemplo «NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)»), le quita el
+  recuadro rojo y lo entrega igual. ¿Se deja por fuera y se avisa, como en el
+  Formato DGH? *Mientras tanto:* como está. *(19-11-2026 · lo vio Claude ·
+  decide Yesid)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
