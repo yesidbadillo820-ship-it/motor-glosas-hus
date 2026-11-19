@@ -5237,8 +5237,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - → *19-11-2026 (lo propuso Claude, a partir de esta frase):* rehacer el
     escrito («Re-analizar») con la IA de pago ahora lee los soportes del
     servidor, igual que «Analizar glosa». Antes le llegaban vacíos: se pagaba
-    sin que viera el soporte. El freno de arriba también vale al rehacer. En
-    «Automático», rehacer sigue como antes, sin leerlos (P-228).
+    sin que viera el soporte. El freno de arriba también vale al rehacer. Y
+    desde ese mismo día también en «Automático»: Yesid lo dijo al contestar
+    P-228 (PN-47).
 
   *(18-11-2026 · chat de ese día · `app/api/routers/analizar.py`,
   `static/index.html` ·
@@ -5273,6 +5274,29 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **PN-47 · «Re-analizar» lee los soportes, también en «Automático».** Yesid,
+  el 19-11-2026, al preguntarle si «Re-analizar» en «Automático» también debe
+  leer los soportes de la factura (P-228): «si claro debe leer los soportes».
+  → *Sin preguntar:* rehacer el escrito lee los mismos soportes que «Analizar
+  glosa», con «Automático» y con la IA de pago: el texto de los documentos, la
+  lista de lo que hay y, si la glosa pide la historia clínica, el mapa de
+  folios.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - Mientras los lee, la tarjeta de espera lo dice. Al terminar, la pantalla
+      dice cuántos documentos leyó. Si el índice no tiene ninguno de esa
+      factura, lo dice así; si los tiene y no se leyó ninguno (el servidor no
+      contesta), no dice que no hay.
+    - Como en «Analizar»: con «Automático», sin el servidor el escrito sale
+      igual y lo avisa; con la IA de pago no se lanza (PN-44). Si la lectura se
+      corta por la red, la IA no se llama y queda el escrito anterior.
+  - *El costo, dicho el mismo día:* la lectura de folios lleva 1 o 2 minutos y
+    es una llamada a la IA de Anthropic, que se cobra también con
+    «Automático». La misma factura con la misma glosa no se cobra otra vez en
+    14 días. Las glosas de tarifas o de cobertura no la hacen.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
+  (`_soportes_para_rehacer`), `static/index.html` (`paLoQueLeyoElMotor`) ·
+  `bitacora/2026-11-19_1033_re-analizar-lee-los-soportes-tambien-en-automatico.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6721,6 +6745,8 @@ aquí y pasa a su frente.
   - *Mientras tanto:* en «Automático», «Re-analizar» no los lee.
 
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid: «si claro debe leer los soportes»
+  (PN-47). Desde ese día «Re-analizar» los lee también en «Automático».
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
