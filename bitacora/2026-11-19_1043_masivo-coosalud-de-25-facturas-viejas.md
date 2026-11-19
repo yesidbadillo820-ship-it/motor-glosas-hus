@@ -76,10 +76,20 @@ formato:
 Los scripts están en `scripts_1911/`, en la carpeta de trabajo de la sesión.
 No van al repositorio porque llevan los datos de las 25.
 
+**Primera corrida en el PC (19-11).**
+- La hoja de identificación quedó en
+  `MASIVO COOSALUD 25 FACTURAS 19-11-2026\IDENTIFICACION Y RADICACION 25
+  FACTURAS COOSALUD.xlsx`.
+- Se paró en «NO ENCONTRE EL EXPORT DE SEGUIMIENTO DE DGH» y no armó nada,
+  como debía: el export todavía no estaba en Descargas.
+- El script quedó guardado en `%TEMP%\masivo_coosalud_25.py`. Para volver a
+  correrlo basta con las últimas líneas del bloque, sin pegarlo entero.
+
 #### PENDIENTE
 
 - Que Yesid baje de DGH el export de SEGUIMIENTO de los consecutivos 193049 a
-  193070 y 193206 a 193208, corra el bloque y suba la salida.
+  193070 y 193206 a 193208, vuelva a correr las últimas líneas del bloque y
+  suba la salida.
 - Según la bitácora del 30-09, el MASIVO del 22-09 ya llevaba buena parte de
   estas facturas. Si en DGH alguna ya tiene trámite, se saca y se rehace el
   archivo completo, para no repetirla.
