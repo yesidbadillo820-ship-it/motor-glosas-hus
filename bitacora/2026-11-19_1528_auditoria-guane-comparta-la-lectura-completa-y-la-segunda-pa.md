@@ -80,12 +80,17 @@ El resumen de la segunda pasada y los títulos de las páginas sin clase.
   `relacionar.py` y `leer_soportes.py`.
 - `tests/test_tools/test_leer_soportes_auditoria.py`: 72 pruebas, 15 nuevas. Cuatro
   usan el OCR de verdad y solo corren donde están los dos modelos (`AUDITORIA_TESSDATA`
-  y `AUDITORIA_TESSDATA_BEST`). Se probaron diez errores puestos a propósito, y las
-  pruebas los atraparon todos:
+  y `AUDITORIA_TESSDATA_BEST`). Se probaron siete errores puestos a propósito, y al
+  final las pruebas los atraparon todos:
   - sin giros, sin contraste o sin el modelo best;
   - la sin clase que nunca cambia;
   - releer lo ya releído;
   - reclasificar perdiendo la segunda pasada;
   - la tinta sin mirar el fondo.
+
+  Al principio tres pasaban sin que fallara ninguna prueba: releer lo ya releído, sin
+  contraste y sin el modelo best. Se reforzaron las pruebas hasta que las atraparon. La
+  del contraste necesita una fotocopia clara de verdad: con texto gris normal, el OCR
+  lee igual con contraste y sin él.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: la versión 3, lo que mostró la lectura completa y
   el estado.
