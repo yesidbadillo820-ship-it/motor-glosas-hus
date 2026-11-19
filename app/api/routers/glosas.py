@@ -6779,40 +6779,47 @@ def _no_se_puede_reanalizar(glosa_id: int, e: Exception) -> HTTPException:
 
 
 async def _soportes_para_rehacer(
-    glosa, texto: str, al_esperar_el_indice=None
-) -> tuple[str, list, Optional[int]]:
+    glosa, texto: str, al_esperar_el_indice=None, al_leer_los_soportes=None
+) -> tuple[str, list, Optional[int], Optional[int]]:
     """Lo que «Re-analizar» le da a la IA de los soportes de la factura.
 
-    Devuelve `(texto de los soportes, avisos, cuántos documentos se leyeron)`.
-    El número es None cuando no se leyeron porque no tocaba (sin la IA de pago).
+    Devuelve `(texto de los soportes, avisos, cuántos documentos se leyeron,
+    cuántos tiene el índice de esa factura)`. Los dos números son None cuando
+    la glosa no tiene factura guardada: no hubo qué buscar.
 
     18-11-2026 (glosa #9444, fotos del PC). Dos cosas:
 
     1. El índice de soportes, caliente ANTES de la IA y avisando mientras se
        espera. El motor ya lo esperaba por dentro, callado: recién arrancado
        son minutos, y la pantalla no decía por qué tardaba.
-    2. Con la «IA de pago», el motor lee los soportes de la factura igual que
-       «Analizar» (`_sumar_los_soportes_del_servidor`): el texto de los
-       documentos, el inventario y el mapa de folios. Antes «Re-analizar» le
-       pasaba a la IA los soportes vacíos, y la de pago escribía sin verlos.
-       Yesid, 18-11-2026 (PN-44): la IA de pago es para cuando «se necesita que
-       vea el soporte y saque un buen concepto».
+    2. El motor lee los soportes de la factura igual que «Analizar»
+       (`_sumar_los_soportes_del_servidor`): el texto de los documentos, el
+       inventario y el mapa de folios. Antes «Re-analizar» le pasaba a la IA
+       los soportes vacíos. El 18-11 se hizo con la IA de pago (PN-44: «se
+       necesita que vea el soporte y saque un buen concepto»). Desde el
+       19-11-2026 también con «Automático»: Yesid, al preguntarle (P-228),
+       «si claro debe leer los soportes» (PN-47).
 
-    Sin la IA de pago queda como estaba (sin el texto de los soportes): leerlos
-    en todos los re-análisis tarda más y puede costar, y eso lo decide Yesid
-    (P-228).
+    La cuenta del índice es para que la pantalla no diga «no encontró» de lo
+    que no pudo leer: con el servidor caído, el índice sí tiene los documentos,
+    pero no se abre ninguno. `al_leer_los_soportes()` se llama justo antes de
+    leerlos, para que quien espera sepa por qué tarda.
     """
     factura = (getattr(glosa, "factura", None) or "").strip()
     if not factura:
-        return "", [], None
-    from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
+        return "", [], None, None
+    from app.services.soportes_autodiscovery_service import (
+        get_indexer,
+        indice_caliente_sin_congelar,
+    )
 
     await indice_caliente_sin_congelar(al_esperar=al_esperar_el_indice)
-
-    from app.services import preferencia_ia
-
-    if not preferencia_ia.ia_de_pago():
-        return "", [], None
+    try:
+        en_el_indice: Optional[int] = len(get_indexer().lookup(factura, auto_rebuild=False) or [])
+    except Exception:  # noqa: BLE001 — sin la cuenta, la pantalla dice lo general
+        en_el_indice = None
+    if al_leer_los_soportes:
+        al_leer_los_soportes()
     from app.api.routers.analizar import ETIQUETA_ERROR_OCR, _sumar_los_soportes_del_servidor
     from app.services.pdf_service import ErrorOCR
 
@@ -6833,10 +6840,10 @@ async def _soportes_para_rehacer(
         raise HTTPException(
             503,
             f"{ETIQUETA_ERROR_OCR}: la lectura de los soportes se cortó por la red, y la IA "
-            "de pago no se llamó. El escrito anterior sigue igual. Vuelva a intentar cuando "
-            "la conexión esté estable.",
+            "no se llamó. El escrito anterior sigue igual. Vuelva a intentar cuando la "
+            "conexión esté estable.",
         ) from e
-    return contexto, list(avisos or []), int(leidos or 0)
+    return contexto, list(avisos or []), int(leidos or 0), en_el_indice
 
 
 # Las tareas de fondo que están corriendo. asyncio solo les guarda una
@@ -6952,9 +6959,21 @@ async def _correr_reanalisis_en_fondo(
             + ": no se alcanzó a recorrer en la madrugada. Tarda; después sigue solo.",
         )
 
+    def _leyendo_los_soportes() -> None:
+        _res.anotar(
+            trace_id,
+            "El motor está leyendo los soportes de la factura para el escrito nuevo. Si "
+            "tiene que leer los folios de la historia clínica, tarda 1 o 2 minutos más.",
+        )
+
     try:
         respuesta = await _reanalizar_impl(
-            glosa_id, data, db, usuario, al_esperar_el_indice=_esperando_el_indice
+            glosa_id,
+            data,
+            db,
+            usuario,
+            al_esperar_el_indice=_esperando_el_indice,
+            al_leer_los_soportes=_leyendo_los_soportes,
         )
         _res.cerrar_ok(trace_id, jsonable_encoder(respuesta), glosa_id)
     except HTTPException as e:
@@ -7017,12 +7036,14 @@ async def _reanalizar_impl(
     db: Session,
     current_user: UsuarioRecord,
     al_esperar_el_indice=None,
+    al_leer_los_soportes=None,
 ) -> dict:
     """Rehace el escrito de una glosa guardada y lo deja en la misma fila.
 
     `al_esperar_el_indice(segundos)`: se llama mientras el motor recorre el
     servidor de soportes (recién arrancado puede tardar minutos), para que
-    quien espera lo pueda decir.
+    quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
+    los soportes de la factura, que con los folios tarda 1 o 2 minutos.
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -7195,8 +7216,13 @@ async def _reanalizar_impl(
     contrato_repo = ContratoRepository(db)
     contratos = contrato_repo.como_dict()
 
-    contexto_soportes, avisos_de_los_soportes, soportes_leidos = await _soportes_para_rehacer(
-        glosa, texto_para_ia, al_esperar_el_indice
+    (
+        contexto_soportes,
+        avisos_de_los_soportes,
+        soportes_leidos,
+        soportes_en_el_indice,
+    ) = await _soportes_para_rehacer(
+        glosa, texto_para_ia, al_esperar_el_indice, al_leer_los_soportes
     )
 
     # Pre-lookup de tarifa pactada antes de invocar al LLM. Sin esto el
@@ -7236,9 +7262,11 @@ async def _reanalizar_impl(
         hint_gestor=hint_gestor,
     )
     # Lo que no se pudo leer de los soportes y lo que pasó con el mapa de
-    # folios se dice en «Revisado», como en «Analizar».
-    if avisos_de_los_soportes:
-        resultado.correcciones = avisos_de_los_soportes + list(resultado.correcciones or [])
+    # folios va en la respuesta (`avisos`), y la pantalla lo pinta en la
+    # tarjeta «Los soportes de este re-análisis» (`paNotaDeSoportes`). El
+    # 18-11 se sumaba también a `resultado.correcciones`, como en «Analizar»,
+    # pero aquí eso no se guarda ni se devuelve: no llegaba a ningún lado
+    # (revisado el 19-11-2026).
 
     # La plata, con la MISMA regla de /analizar (MP-08): el valor aceptado,
     # el estado, el código y el papel de aceptación salen de aquí.
@@ -7345,9 +7373,12 @@ async def _reanalizar_impl(
         "estado": glosa.estado,
         "codigo_respuesta": glosa.codigo_respuesta,
         # 18-11-2026: cuántos documentos de los soportes leyó el motor para
-        # este escrito (None si no los leyó: sin la IA de pago), y lo que no
-        # pudo leer. La pantalla lo dice al terminar.
+        # este escrito y lo que no pudo leer. Desde el 19-11 (PN-47) los lee
+        # también en «Automático»; None solo si la glosa no tiene factura.
+        # Con la cuenta del índice la pantalla distingue «el índice no tiene
+        # ninguno» de «tiene N y no se leyó ninguno» (el servidor caído).
         "soportes_leidos": soportes_leidos,
+        "soportes_en_el_indice": soportes_en_el_indice,
         "avisos": avisos_de_los_soportes,
     }
 
