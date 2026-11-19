@@ -1545,6 +1545,22 @@ nuevo: cada vez que se sube un libro de recepción, el motor les pone la fecha a
 glosas que seguían sin ella y ya la encuentran, y el resultado de la carga dice
 cuántas. La herramienta sigue sirviendo para ver la lista.
 
+**Las glosas sin número de factura** (PN-61). Muchas se contestaron copiando el
+renglón de la hoja de conceptos del DGH, y su texto trae en la segunda columna el
+número interno del concepto. La herramienta `tools\factura_del_concepto_dgh.py` les
+pone la factura de ese concepto (y la fecha de su libro, si les falta), solo si el
+concepto es de una sola factura y tiene el mismo código de glosa. Se corre igual que
+la de la fecha:
+
+```
+cd C:\motor-glosas\repo
+venv\Scripts\python.exe tools\factura_del_concepto_dgh.py
+```
+
+Sin opciones solo lee y deja la lista en Excel en Documentos; con `--piloto` lo hace
+con una glosa y con `--arreglar`, con todas. Cada cambio queda en «Auditoría» como «Le
+puso a la glosa la factura del concepto del DGH que nombra su texto».
+
 ### 4.9 Mi día y Mi desempeño
 
 **En el menú:** pestañas de Inicio, para el gestor y consulta.

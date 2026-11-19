@@ -5611,6 +5611,26 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(19-11-2026 · chat de ese día · `app/services/fecha_de_recepcion_del_libro.py`,
   `app/api/routers/analizar.py`, `app/api/routers/glosas.py`, `static/index.html` · `bitacora/2026-11-19_1538_fecha-de-recepcion-automatica-desde-el-libro.md`)*
 
+- **PN-61 · La glosa sin factura toma la del concepto del DGH que nombra su
+  texto.** Yesid, el 19-11-2026, al mostrarle que 2.206 de las 2.896 glosas sin
+  factura traen en la segunda columna de su texto el número interno de un concepto
+  del DGH guardado en el motor (de una sola factura, con el mismo código de glosa, y
+  con su glosa del libro fechada), escogió «Sí, con ensayo y piloto».
+  → *Sin preguntar:* a esas glosas se les pone la factura del concepto y, si no
+  tienen fecha de recepción, la de la glosa del libro de ese concepto.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo hace `tools/factura_del_concepto_dgh.py` en el PC, como la herramienta de
+      la fecha: sin opciones solo lee y deja la lista en Excel; `--piloto` lo hace
+      con una glosa; `--arreglar`, con todas las que cumplen.
+    - Solo cuando las tres cosas se cumplen: el número es el de un concepto
+      guardado, ese concepto es de una sola factura y tiene el mismo código de
+      glosa. Si no, no se adivina: va a la lista con el porqué.
+    - La fecha no se pone si es posterior al escrito o futura; la factura sí.
+    - Cada cambio (la factura y la fecha) queda en «Auditoría» con el concepto y la
+      glosa del libro de donde salió. No se toca el escrito, el estado ni la plata.
+
+  *(19-11-2026 · chat de ese día · `app/services/factura_del_concepto_dgh.py`,
+  `tools/factura_del_concepto_dgh.py` · `bitacora/2026-11-19_1646_la-factura-del-concepto-del-dgh-p-233.md`)*
 ### Ya no se hace (cambiado después)
 
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
@@ -7305,6 +7325,13 @@ aquí y pasa a su frente.
   - *Mientras tanto:* siguen sin fecha y sin plazo, en la lista para Cartera.
 
   *(19-11-2026 · lo vio Claude al leer la lista del PC · decide Yesid)*
+  → *19-11-2026, por la tarde:* Yesid escogió «Revisar el texto primero»: una
+  revisión de solo lectura en el PC busca si el número está sin el «HUS» o en otro
+  campo, y con eso se le propone cómo ponerles la factura. Sigue abierta.
+  → *19-11-2026, más tarde:* la revisión mostró que 2.206 traen en la segunda
+  columna el número interno de un concepto del DGH del motor. Para esas, Yesid
+  escogió «Sí, con ensayo y piloto» (PN-61). Siguen abiertas las otras 690: 634
+  con un número que no está entre los conceptos del motor y 56 sin número.
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».

@@ -37,9 +37,11 @@ el PC se verá con el próximo análisis sin fecha y el próximo libro.
 
 #### PENDIENTE
 
-- **En el PC (Yesid):** fusionar el PR de este cambio y correr
-  `autodeploy_motor_local.cmd YA`. Las 163 del piloto se fechan con `--arreglar` ya, o
-  solas con el próximo libro de recepción.
+- **Hecho en el PC (19-11, tarde):** el #1214 quedó fusionado y puesto. Las 164 de la
+  lista ya tienen su fecha: sin fecha bajaron de 3.085 a 2.921, y la plata de
+  $ 894.428.983 a $ 723.269.383. La diferencia, $ 171.159.600, es justo la de las 164.
+  Quedan 2.892 sin número de factura y 29 sin glosa del libro de su factura (esas 29 la
+  reciben solas cuando se suba su libro).
 - P-233 (las 2.892 glosas sin número de factura) sigue abierta: sin factura, el libro no
   les sirve.
 - Si el Excel de la Importación masiva trae una columna de fecha de recepción por fila,
