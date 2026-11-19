@@ -1387,7 +1387,7 @@ JS_ESTADO_ITEM = r"""(id) => {
 #    sin tocar nada del portal.
 JS_GUARDAR_RAPIDO = r"""async ([id, opcion, valorEsperado, texto, valor, titulo, esperaMs]) => {
   const norm = s => (s || '').replace(/\s+/g, ' ').trim();
-  const clave = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const clave = s => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const dormir = ms => new Promise(r => setTimeout(r, ms));
   const caja = document.getElementById('op_respuesta_glosa_' + id);
   const s = caja ? caja.querySelector('select') : null;
