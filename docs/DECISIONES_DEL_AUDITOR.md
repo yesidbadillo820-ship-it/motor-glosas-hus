@@ -5297,6 +5297,93 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
   (`_soportes_para_rehacer`), `static/index.html` (`paLoQueLeyoElMotor`) ·
   `bitacora/2026-11-19_1033_re-analizar-lee-los-soportes-tambien-en-automatico.md`)*
+- **PN-48 · La mesa en pantalla se une sola con la mesa agendada.** Yesid, el
+  19-11-2026, al preguntarle por los pasos 10 y 11 del recorrido (P-222),
+  escogió «Unirlas solas»: «Al armar la mesa en pantalla, el motor busca la
+  mesa agendada de esa entidad y esa fecha y las une sola. Y desde la glosa,
+  la pantalla llega con la entidad puesta».
+  → *Sin preguntar:* la mesa del calendario (fecha, hora y enlace del correo)
+  y la mesa que se arma con la hoja de trabajo no se unen a mano; y al entrar
+  a «Conciliaciones» desde una glosa, la pantalla llega con su entidad.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Se buscan al armar la mesa en pantalla y al escribir después su fecha,
+      su NIT o su razón social: la mesa del calendario de ese mismo día, de
+      esa entidad, que no tenga acta y que no esté quitada ni cancelada.
+    - La entidad es la misma si coincide el NIT (con o sin el dígito de
+      verificación); sin NIT, por el nombre («MUTUAL SER» es «MUTUAL SER EPS
+      S.A.S.»). Con los dos NIT distintos no se unen.
+    - Si hay una sola, se unen. Si hay varias, el motor no adivina: la mesa en
+      pantalla lo dice y se unen a mano, como antes.
+    - Arriba de la mesa en pantalla se ve la mesa agendada: fecha, hora,
+      estado, responsable y el enlace de la reunión.
+    - El botón «Mesa de conciliación ↗» de la ficha de la glosa abre
+      Conciliaciones con el calendario filtrado por la entidad de la glosa.
+  - *No entró en esa pregunta y sigue abierto:* que la sugerencia de la mesa
+    sepa que el motor ya defendió la glosa cuando la contestó solo (P-222).
+
+  *(19-11-2026 · chat de ese día · `app/services/agenda_conciliaciones.py`
+  (`unir_con_su_mesa_agendada`), `app/services/mesa_conciliacion.py`,
+  `static/index.html`, `static/v2/v2-bandeja.js`, `static/v2/v2-embebidas.js`,
+  `static/conciliacion-calendario.js` · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-49 · Al cerrar la mesa, la glosa queda CONCILIADA con el valor del
+  acta.** Yesid, el 19-11-2026, al preguntarle qué debe pasar con la glosa al
+  cerrar la mesa (P-113), escogió «CONCILIADA + valor del acta»: «La glosa
+  pasa a CONCILIADA y su valor aceptado queda el que aceptó el hospital en el
+  acta. Queda anotado en el historial».
+  → *Sin preguntar:* cerrar la mesa cambia las glosas del motor que entraron a
+  ella; ya no se quedan RATIFICADAS con el valor de antes.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo aceptado es lo que aceptó el hospital en el acta, sumado en todos los
+      renglones de la glosa: lo que aceptó al responder más lo que aceptó en
+      la mesa. Lo levantado por la entidad y lo ratificado no lo aceptó el
+      hospital.
+    - La glosa con un renglón sin decidir no se toca: el acta puede quedar con
+      pendientes a propósito, para otra sesión.
+    - En el registro de la glosa quedan dos renglones, el estado y lo
+      aceptado, con lo de antes, lo de ahora y el acta. Volver a cerrar la
+      mesa sin cambios no los repite.
+    - Si la glosa tiene nota crédito y lo aceptado cambió, se concilia igual
+      (el acta es lo que se firmó), pero el aviso del cierre pide revisar la
+      nota.
+    - La pregunta antes de cerrar lo dice, y el aviso del final dice cuántas
+      glosas quedaron conciliadas y con cuánto.
+    - Volver a abrir la mesa no devuelve las glosas a como estaban; al
+      cerrarla otra vez, se vuelve a calcular.
+  - *Lo que no se decidió:* la glosa que en la mesa quedó ratificada del todo
+    (sin acuerdo) también queda CONCILIADA, con $0 aceptado en la mesa. Si
+    debe quedar de otra forma es P-229.
+
+  *(19-11-2026 · chat de ese día · `app/services/mesa_conciliacion.py`
+  (`conciliar_las_glosas`), `static/index.html` (`mesaCerrar`) · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-50 · El PDF del acta lleva el texto completo.** Yesid, el 19-11-2026,
+  al preguntarle cómo van en el PDF del acta las descripciones muy largas
+  (P-110), escogió «Completo, como hoy»: «Sale todo el texto en el PDF, aunque
+  quede de miles de páginas y tarde más».
+  → *Sin preguntar:* el PDF del acta no corta ninguna descripción. Sigue por
+  detrás, con su contador, como desde el 23-10.
+
+  *(19-11-2026 · chat de ese día · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-51 · «Analizar glosa» no guarda una glosa sin fecha de recepción.**
+  Yesid, el 19-11-2026, al preguntarle qué hacer de aquí en adelante con las
+  glosas que se contestan sin fecha (P-207, punto 1), escogió «Pedir la fecha
+  antes de guardar»: «"Analizar" no guarda la glosa hasta que tenga la fecha
+  de recepción».
+  → *Sin preguntar:* sin la fecha de recepción, «Analizar glosa» no escribe ni
+  guarda la glosa. Las 3.082 que ya están sin fecha son el punto 2 de P-207,
+  que sigue abierto.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La pantalla la pide antes de lanzar: la guía ya no ofrece «Seguir sin
+      este dato» para las fechas; la flecha y «Analizar con IA» no lanzan; y
+      «Analizar todos» lo dice una vez, antes de empezar.
+    - El motor también lo frena, antes de llamar a la IA: no se gasta nada.
+    - La fecha de radicación de la factura sigue siendo opcional.
+    - «Re-analizar» una glosa ya guardada no se frena (punto 2 de P-207).
+  - *Lo que no se tocó:* el análisis en lote con un CSV y un ZIP (la
+    «Importación masiva») sigue aceptando filas sin fecha. La respuesta fue
+    sobre «Analizar glosa».
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/analizar.py`
+  (`falta_la_fecha_de_recepcion`), `static/index.html` · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6882,6 +6969,16 @@ aquí y pasa a su frente.
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
   → *Resuelta el 19-11-2026.* Yesid: «si claro debe leer los soportes»
   (PN-47). Desde ese día «Re-analizar» los lee también en «Automático».
+- **P-229 · La glosa que en la mesa queda ratificada del todo, ¿CONCILIADA?**
+  Sale de PN-49: al cerrar la mesa, la glosa pasa a CONCILIADA con lo que
+  aceptó el hospital en el acta. Cuando la entidad sostuvo toda la glosa en la
+  mesa (sin acuerdo: «ratificada total»), el hospital no aceptó nada en la
+  mesa, y la glosa también queda CONCILIADA.
+  - Lo que falta saber: si esa glosa debe quedar CONCILIADA, seguir RATIFICADA
+    o pasar a otro estado (por ejemplo, para llevarla a la Superintendencia).
+  - *Mientras tanto:* CONCILIADA, como dice PN-49.
+
+  *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid; es plata)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
@@ -7489,6 +7586,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   completo, como hoy; el PDF ya no se cae, solo tarda (va por detrás, con su
   contador). *(23-10-2026 · `bitacora/2026-10-23_1143_conciliacion-lo-pesado-por-detras-…`
   · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Completo, como hoy» (PN-50).
 - **P-113 · Al cerrar la mesa, ¿cambia la glosa?** Hoy cerrar la mesa congela
   el acta y aprende la tipificación, pero la glosa sigue con su estado y su
   valor aceptado de antes. Desde el 24-10 el expediente y el Centro Documental
@@ -7500,6 +7598,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     prueba con una parte aceptada por el hospital y otra levantada por la
     entidad. La glosa siguió RATIFICADA, con el valor aceptado de antes, e
     Inicio siguió diciendo que esperaba la mesa.
+  → *Resuelta el 19-11-2026.* Yesid escogió «CONCILIADA + valor del acta»
+  (PN-49).
 - **P-222 · La mesa agendada y la mesa en pantalla no se conocen.** Salió al
   recorrer los pasos 10 y 11 con una factura de prueba (17-11-2026).
   - La mesa que se agenda en el calendario (fecha, hora y enlace) y la mesa
@@ -7516,6 +7616,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   mesa agendada de esa entidad y esa fecha y las una, y que la pantalla
   llegue con la entidad de la glosa. *Mientras tanto:* como hoy.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Unirlas solas» (PN-48). El
+  tercer punto, la sugerencia que no sabe que el motor ya defendió la glosa,
+  no entró en esa pregunta y sigue abierto.
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
@@ -9088,6 +9191,8 @@ Claude; nada está aprobado.
      recepción)? No se les inventa una.
   *Mientras tanto:* como está. *(13-11-2026 · lo que mostró el PC ·
   decide Yesid)*
+  → *19-11-2026:* para el punto 1, Yesid escogió «Pedir la fecha antes de
+  guardar» (PN-51). El punto 2, las 3.082 que ya están, sigue abierto.
 - **P-208 · «Diagnóstico»: el pedazo de la clave que se muestra, y
   quién ve los modelos de IA.** Salió de la prueba de «Diagnóstico»
   (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).

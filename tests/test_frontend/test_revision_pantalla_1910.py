@@ -197,7 +197,8 @@ class TestElModoMandaSobreElValor:
             + "function mostrarErrorAnalisis(){} function hideLoading(){} function logout(){}"
             + "function _motivoDelError(d){ return String(d); } function renderResult(){}"
             + "_campo('eps-sel', 'COOSALUD EPS'); _campo('f-glosa', 'TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA $ 85.000');"
-            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '');"
+            # PN-51 (19-11-2026): sin la fecha de recepción, «Analizar» no lanza.
+            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '2026-11-03');"
             + "_campo('f-valacp', '"
             + valor
             + "'); _campo('f-factura', 'HUS1'); _campo('f-radicado', ''); _campo('tono-v', 'conciliador');"

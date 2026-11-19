@@ -46,11 +46,16 @@ def test_sus_funciones_tampoco_quedan_sueltas(funcion):
 
 def test_al_entrar_a_la_pestana_se_cargan_las_mesas():
     """Antes cargaba la tabla vieja (`loadConciliaciones`). Desde el 29-10-2026
-    también pinta el calendario de las mesas, que vive en esta pestaña."""
+    también pinta el calendario de las mesas, que vive en esta pestaña. Desde el
+    19-11-2026 (PN-48), si se llegó desde la ficha de una glosa, el calendario
+    llega filtrado por su entidad."""
     assert "'p-conciliacion': 'mesaListar'" in HTML
+    i = HTML.index("if(id==='conciliacion'){")
+    al_entrar = HTML[i : HTML.index("\n  }\n", i)]
+    assert "mesaListar();" in al_entrar
     assert (
-        "if(id==='conciliacion'){ mesaListar(); "
-        "if(window.CalendarioConciliacion) CalendarioConciliacion.mostrar(); }" in HTML
+        "if(window.CalendarioConciliacion) "
+        "CalendarioConciliacion.mostrar(_entConc ? {entidad: _entConc} : null);" in al_entrar
     )
 
 

@@ -1687,6 +1687,33 @@ def fecha_que_esta_en_el_futuro(fecha_radicacion, fecha_recepcion, hoy=None) -> 
     return None
 
 
+# 19-11-2026 (PN-51). Yesid, al preguntarle qué hacer de aquí en adelante con
+# las glosas que se contestan sin fecha (P-207, punto 1), escogió «Pedir la
+# fecha antes de guardar»: «"Analizar" no guarda la glosa hasta que tenga la
+# fecha de recepción». Hasta ese día había 3.082 glosas contestadas sin fechas
+# ($ 890.241.866): sin la de recepción no se les puede contar el plazo, y no
+# salían ni vencidas ni por vencer. Se dice ANTES de llamar a la IA.
+SIN_FECHA_DE_RECEPCION = (
+    "Falta la fecha de recepción de la glosa (el día en que la entidad la entregó). Sin ella no "
+    "se puede contar el plazo para contestar, y «Analizar glosa» no guarda una glosa sin esa "
+    "fecha. Escríbala en «F. Recepción» y vuelva a analizar. No se llamó a la IA."
+)
+
+
+def falta_la_fecha_de_recepcion(fecha_recepcion) -> Optional[str]:
+    """El aviso si «Analizar glosa» llega sin la fecha de recepción, o None.
+
+    Vale para las dos rutas de la pantalla (`/analizar` y `/analizar/async`).
+    «Re-analizar» una glosa ya guardada no pasa por aquí: las 3.082 que ya
+    están sin fecha son el punto 2 de P-207, que sigue abierto. Lo apaga solo
+    `ANALIZAR_PIDE_FECHA_DE_RECEPCION=0`, que ponen las pruebas viejas
+    (`tests/conftest.py`): analizan sin fechas porque prueban otra cosa.
+    """
+    if os.getenv("ANALIZAR_PIDE_FECHA_DE_RECEPCION", "1").strip().lower() in ("0", "false", "no"):
+        return None
+    return None if str(fecha_recepcion or "").strip() else SIN_FECHA_DE_RECEPCION
+
+
 # Los textos con que se niega la plata que no se adivina (MP-08). Son los
 # mismos en /analizar y en «Re-analizar» (`glosas._frenar_plata_del_reanalisis`).
 FALTA_CUANTO_SE_ACEPTA = "Para aceptar una parte, escriba cuánto se acepta (más de $0)."
@@ -2610,6 +2637,10 @@ async def analizar_async(
 
     from app.services import resultados_analisis as _res
 
+    # PN-51: sin la fecha de recepción no arranca nada (ni la IA ni el número).
+    _sin_fecha = falta_la_fecha_de_recepcion(fecha_recepcion)
+    if _sin_fecha:
+        raise HTTPException(status_code=422, detail=_sin_fecha)
     _tid = (trace_id or "").strip() or uuid.uuid4().hex
     # 05-10-2026 (factura HUS0000549506) — EL MISMO ANÁLISIS NO CORRE DOS
     # VECES. Cuando el servidor no contesta (caído o reiniciándose), la
@@ -3214,6 +3245,10 @@ async def analizar(
     duplicarla. Esta ruta se conserva intacta para los clientes que la usan
     (el agente de lotes, las pruebas, las herramientas).
     """
+    # PN-51: sin la fecha de recepción «Analizar glosa» no guarda la glosa.
+    _sin_fecha = falta_la_fecha_de_recepcion(fecha_recepcion)
+    if _sin_fecha:
+        raise HTTPException(status_code=422, detail=_sin_fecha)
     _fijar_preferencia_ia(
         modo_ia,
         modelo_groq,

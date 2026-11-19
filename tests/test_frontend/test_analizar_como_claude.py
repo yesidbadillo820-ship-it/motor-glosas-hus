@@ -115,12 +115,23 @@ class TestSoloPreguntaLoQueFalta:
 
     def test_lo_que_ya_se_pregunto_no_se_vuelve_a_preguntar(self, tmp_path):
         """Si el gestor dijo «seguir sin el dato» u «OTRA», no se le pregunta en
-        bucle: la guía contesta y sigue."""
+        bucle: la guía contesta y sigue. Con la fecha de recepción puesta, la de
+        radicación tampoco se vuelve a pedir."""
+        falta = _json(
+            "paQueFalta({f_rec:'2026-01-02'}, {eps:true, factura:true, fechas:true, etapa:true,"
+            " valor:true})",
+            tmp_path,
+        )
+        assert falta == []
+
+    def test_la_fecha_de_recepcion_se_pide_aunque_ya_se_haya_preguntado(self, tmp_path):
+        """19-11-2026 (PN-51), Yesid sobre P-207: «"Analizar" no guarda la glosa
+        hasta que tenga la fecha de recepción». Esa no se puede saltar."""
         falta = _json(
             "paQueFalta({}, {eps:true, factura:true, fechas:true, etapa:true, valor:true})",
             tmp_path,
         )
-        assert falta == []
+        assert falta == ["fechas"]
 
     @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
     def test_con_el_concepto_marcado_el_valor_lo_pone_el_modo(self, tmp_path, modo):

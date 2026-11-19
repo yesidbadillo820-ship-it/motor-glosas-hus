@@ -1210,6 +1210,10 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 /* La mesa de conciliación: una tabla ancha que se recorre dentro de su
    propia caja, para que el cuerpo de la página nunca se desborde. */
 .mesa-cifras{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.7rem}
+/* PN-48 (19-11-2026): la mesa del calendario unida a esta mesa en pantalla. */
+.mesa-agenda{background:var(--sds-blue-50);border-left:4px solid var(--sds-blue-700);border-radius:8px;padding:.45rem .8rem;margin:0 0 .6rem;color:var(--sds-blue-900);font-size:.82rem}
+.mesa-agenda a{color:var(--sds-blue-700);font-weight:600}
+.mesa-agenda.mesa-agenda-aviso{background:var(--sds-amber-bg);border-left-color:var(--sds-amber);color:var(--text)}
 .mesa-cifras .c{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:.4rem .7rem;font-size:.78rem}
 .mesa-cifras .c b{display:block;font-size:.95rem;margin-top:.1rem}
 .mesa-tabla-wrap{overflow:auto;max-height:58vh;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg-card)}
@@ -5881,6 +5885,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div id="mesa-eliminadas" class="mesa-eliminadas" hidden></div>
 
           <div id="mesa-cuerpo" style="display:none;margin-top:.8rem">
+            <!-- PN-48 (19-11-2026): la mesa del calendario que quedó unida a esta,
+                 con su fecha, su hora y el enlace de la reunión. -->
+            <p id="mesa-agenda" class="mesa-agenda" role="status" hidden></p>
             <div id="mesa-cifras" class="mesa-cifras"></div>
             <!-- Los datos del acta (06-10-2026). El acta 14 salió con el NIT,
                  la razón social, el número, la fecha y el periodo en blanco:
@@ -10786,7 +10793,13 @@ function tab(btn,id){
   if(id==='usuarios'){ loadUsuarios(); }
   // 12-11-2026: «Mi cuenta», lo que es de cada persona.
   if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); }
-  if(id==='conciliacion'){ mesaListar(); if(window.CalendarioConciliacion) CalendarioConciliacion.mostrar(); }
+  if(id==='conciliacion'){
+    mesaListar();
+    // PN-48 (19-11-2026): desde la ficha de una glosa llega con su entidad.
+    var _entConc = window._entidadParaConciliacion || '';
+    window._entidadParaConciliacion = '';
+    if(window.CalendarioConciliacion) CalendarioConciliacion.mostrar(_entConc ? {entidad: _entConc} : null);
+  }
   // 27-10-2026: la ficha del liquidador (datos clave, frecuentes, topes, fuentes).
   if(id==='consulta-normativa') liqFichaCargar();
   // 11-11-2026: la biblioteca de normas, en su panel. Se llega listo para escribir.
@@ -14555,6 +14568,14 @@ function responderTodosLosConceptos(){
   if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
+    return;
+  }
+  // PN-51: sin la fecha de recepción no se guarda ninguno. Se dice una vez,
+  // antes de empezar, y no concepto por concepto.
+  if(paFaltaLaRecepcion()){
+    toast('Falta la fecha de recepción', PA_SIN_RECEPCION, 'warning');
+    var frL = document.getElementById('f-rec');
+    if(frL){ try{ frL.focus(); }catch(_){} }
     return;
   }
   if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\nEl sistema procesará cada uno y generará su dictamen individual.')) return;
@@ -20368,7 +20389,7 @@ function paGuiaPasos(){
       eco:function(v){ return 'Etapa <b>' + escHtml(v) + '</b>.'; } },
     { id:'fechas',   tipo:'fechas',
       pregunta:'Ahora las dos fechas: ¿cuándo se radicó la factura y cuándo nos llegó la glosa?',
-      ayuda:'Son el único par de datos que decide si la glosa entró en término. Si no las tiene a la mano, siga sin ellas.',
+      ayuda:'Son el único par de datos que decide si la glosa entró en término. La de recepción hace falta: sin ella «Analizar glosa» no guarda la glosa. La de radicación, si no la tiene a la mano, puede dejarla en blanco.',
       opcional:true },
     { id:'factura',  tipo:'factura',
       pregunta:'¿Cuál es el número de factura?',
@@ -20532,7 +20553,9 @@ function paGuiaRender(){
 function paGuiaControl(p){
   var lineal = (PA_GUIA.modo !== 'faltan' && PA_GUIA.modo !== 'editar');
   var saltar = '';
-  if(p.opcional){
+  // Las fechas no se saltan (19-11-2026, PN-51): la de recepción hace falta, y
+  // la de radicación se puede dejar en blanco y oprimir «Continuar».
+  if(p.opcional && p.tipo !== 'fechas'){
     saltar = '<button type="button" class="pa-link" onclick="paGuiaResponder(null)">Seguir sin este dato</button>';
   } else if(PA_GUIA.modo === 'faltan' && p.tipo === 'factura'){
     // Sin factura se puede analizar, como desde el formulario; pero se dice
@@ -20630,6 +20653,16 @@ function paGuiaResponder(v){
     }
     else if(p.tipo === 'tono'){ d.tono = v; _set('tono-v', v); eco = escHtml(v); }
     else if(p.tipo === 'fechas'){
+      // PN-51: sin la de recepción no se sigue. Se dice ahí mismo, como la cifra
+      // que no se deja leer.
+      if(!String(v.rec || '').trim()){
+        var cajaF = document.getElementById('pa-guia-paso');
+        if(cajaF){
+          var viejoF = cajaF.querySelector('.pa-aviso'); if(viejoF) viejoF.remove();
+          cajaF.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar">' + escHtml(PA_SIN_RECEPCION) + '</div>');
+        }
+        return;
+      }
       d.f_rad = v.rad || ''; d.f_rec = v.rec || '';
       _set('f-rad', d.f_rad); _set('f-rec', d.f_rec);
       eco = (d.f_rad || '—') + ' → ' + (d.f_rec || '—');
@@ -20962,6 +20995,17 @@ function paGuiaEncabezado(cola){
   return 'Antes de analizar ' + partes.join(' y ') + '.' + ((cola || []).length > 1 ? ' Se los pido uno por uno.' : '');
 }
 
+// 19-11-2026 (PN-51). Yesid, sobre P-207: «"Analizar" no guarda la glosa hasta
+// que tenga la fecha de recepción». Antes se podía seguir sin las dos fechas, y
+// así quedaron 3.082 glosas contestadas a las que no se les cuenta el plazo. La
+// de radicación sigue siendo opcional. El motor también lo frena
+// (`analizar.falta_la_fecha_de_recepcion`), antes de llamar a la IA.
+var PA_SIN_RECEPCION = 'Falta la fecha de recepción de la glosa (el día en que la entidad la entregó). Sin ella no se puede contar el plazo para contestar, y «Analizar glosa» no guarda la glosa. Escríbala para seguir.';
+function paFaltaLaRecepcion(){
+  var e = document.getElementById('f-rec');
+  return !String((e && e.value) || '').trim();
+}
+
 function paQueFalta(d, saltados){
   saltados = saltados || {};
   var falta = [];
@@ -20971,7 +21015,8 @@ function paQueFalta(d, saltados){
   // tarifa salen de la entidad; 19-10, COOSALUD con el contrato del Dispensario).
   else if(d.eps_en_texto && String(d.eps_en_texto).toUpperCase() !== eps && !saltados.eps) falta.push('eps');
   if(!String(d.factura || '').trim() && !saltados.factura) falta.push('factura');
-  if((!d.f_rad || !d.f_rec) && !saltados.fechas) falta.push('fechas');
+  // La de recepción se pide siempre (PN-51); la de radicación, una vez.
+  if(!d.f_rec || (!d.f_rad && !saltados.fechas)) falta.push('fechas');
   if(!saltados.etapa) falta.push('etapa');
   if(!saltados.valor && d.modo !== 'aceptar_total' && d.modo !== 'aceptar_parcial') falta.push('valor');
   return falta;
@@ -23698,6 +23743,19 @@ async function analizar(modoOverride){
       e.focus();
       e.style.outline = '2px solid #dc2626';
       setTimeout(function(){ e.style.outline = ''; }, 2500);
+    }
+    return;
+  }
+  // PN-51: sin la fecha de recepción no se lanza ni se guarda (el motor también
+  // lo frena). Dentro de «Analizar todos» queda en la lista con este motivo.
+  if(paFaltaLaRecepcion()){
+    window._ultimoErrorAnalisis = 'falta la fecha de recepción de la glosa';
+    if(!_enLote) toast('Falta la fecha de recepción', PA_SIN_RECEPCION, 'warning');
+    var fr = document.getElementById('f-rec');
+    if(fr){
+      try{ fr.focus(); }catch(_){}
+      fr.style.outline = '2px solid #dc2626';
+      setTimeout(function(){ fr.style.outline = ''; }, 2500);
     }
     return;
   }
@@ -36853,8 +36911,44 @@ function mesaPintarDatosActa(){
   }
   var caja = document.getElementById('mesa-datos-acta');
   if(caja && faltan.length) caja.open = true;
+  mesaPintarAgenda();
   document.getElementById('mesa-titulo').textContent =
     '· acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '') + (MESA.estado === 'CERRADA' ? ' · CERRADA' : '');
+}
+
+// PN-48 (Yesid, 19-11-2026, sobre P-222): «Al armar la mesa en pantalla, el
+// motor busca la mesa agendada de esa entidad y esa fecha y las une sola». Lo
+// que quedó unido se dice arriba de la mesa; si hay varias de esa entidad ese
+// día, el motor no adivina y lo dice. Puro, para poderlo probar sin navegador.
+function mesaTextoDeLaAgenda(agenda){
+  var a = agenda || {};
+  var u = a.unida;
+  if(u){
+    var partes = ['📅 Mesa agendada en el calendario: ' + (u.fecha || '')];
+    if(u.hora_inicio) partes[0] += ', ' + u.hora_inicio;
+    if(u.estado_nombre) partes.push(u.estado_nombre);
+    if(u.responsable) partes.push(u.responsable);
+    return {texto: partes.join(' · '), enlace: u.enlace || '', aviso: false};
+  }
+  if(a.aviso) return {texto: '📅 ' + a.aviso, enlace: '', aviso: true};
+  return {texto: '', enlace: '', aviso: false};
+}
+
+function mesaPintarAgenda(){
+  var p = document.getElementById('mesa-agenda');
+  if(!p) return;
+  var d = mesaTextoDeLaAgenda(MESA && MESA.agenda);
+  p.hidden = !d.texto;
+  p.classList.toggle('mesa-agenda-aviso', !!d.aviso);
+  p.textContent = d.texto;
+  // El enlace lo validó el motor al anotarlo (solo http:// o https://).
+  if(d.enlace && /^https?:\/\//i.test(d.enlace) && document.createElement){
+    p.appendChild(document.createTextNode(' · '));
+    var a = document.createElement('a');
+    a.href = d.enlace; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = 'Abrir el enlace de la reunión';
+    p.appendChild(a);
+  }
 }
 
 function mesaGuardarDatosActa(){
@@ -36892,6 +36986,7 @@ async function _mesaGuardarDatosActa(){
     var d = await r.json();
     Object.assign(MESA, cuerpo);
     MESA.faltan_en_el_acta = d.faltan || [];
+    if('agenda' in d) MESA.agenda = d.agenda;
     if(d.nombre_del_archivo) MESA.nombre_del_archivo = d.nombre_del_archivo;
     if('nombre_corto' in d) MESA.nombre_corto = d.nombre_corto;
     if('nombre_corto_sugerido' in d) MESA.nombre_corto_sugerido = d.nombre_corto_sugerido;
@@ -36998,6 +37093,35 @@ function mesaAvisoAlCerrar(r0){
   return aviso;
 }
 
+// PN-49 (Yesid, 19-11-2026, sobre P-113): «La glosa pasa a CONCILIADA y su
+// valor aceptado queda el que aceptó el hospital en el acta. Queda anotado en
+// el historial».
+var MESA_AVISO_GLOSAS_AL_CERRAR = 'Al cerrar, las glosas del motor que entraron a la mesa quedan CONCILIADAS, '
+  + 'y su valor aceptado pasa a ser lo que aceptó el hospital en el acta (al responder y en la mesa). '
+  + 'Las que tienen renglones sin decidir siguen como están. ';
+
+// Lo que se dice al cerrar de las glosas que quedaron conciliadas. Puro, para
+// poderlo probar sin navegador; quien lo pinta lo escapa.
+function mesaTextoDeLasGlosas(g){
+  if(!g) return '';
+  var partes = [];
+  if(g.conciliadas){
+    partes.push((g.conciliadas === 1 ? '1 glosa del motor quedó CONCILIADA' : g.conciliadas + ' glosas del motor quedaron CONCILIADAS')
+      + ', con lo que aceptó el hospital en el acta (' + fmtCOP(g.valor_aceptado || 0) + ' en total).');
+  }
+  if(g.con_pendientes){
+    partes.push(g.con_pendientes === 1
+      ? '1 glosa sigue como estaba: tiene renglones sin decidir.'
+      : g.con_pendientes + ' glosas siguen como estaban: tienen renglones sin decidir.');
+  }
+  var notas = g.revisar_la_nota || [];
+  if(notas.length){
+    partes.push('Revise la nota crédito de ' + notas.map(function(x){ return 'la glosa #' + x.glosa_id + ' (' + x.nota + ')'; }).join(', ')
+      + ': lo aceptado cambió.');
+  }
+  return partes.join(' ');
+}
+
 async function mesaCerrar(){
   if(!MESA || !(await mesaEsperarGuardados())) return;
   // Revisión en contra del 24-10-2026: el botón sigue a la vista con la mesa
@@ -37007,7 +37131,8 @@ async function mesaCerrar(){
     mesaEstado('Esta mesa ya está cerrada. No se cambió nada.','auto-ok');
     return;
   }
-  if(!confirm(mesaAvisoAlCerrar(MESA.resumen) + '¿Cerrar la mesa? Después no se pueden cambiar los renglones.')) return;
+  // PN-49 (19-11-2026): cerrar cambia las glosas del motor; se dice antes.
+  if(!confirm(mesaAvisoAlCerrar(MESA.resumen) + MESA_AVISO_GLOSAS_AL_CERRAR + '¿Cerrar la mesa? Después no se pueden cambiar los renglones.')) return;
   mesaEstado('Cerrando…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/cerrar', {method:'POST', headers: authH()});
@@ -37022,7 +37147,11 @@ async function mesaCerrar(){
     var msg = 'Mesa cerrada. Se guardaron ' + (d.aprendido ? d.aprendido.nuevas : 0)
       + ' tipificación(es) para la próxima.';
     if(d.aviso_memoria) msg = escHtml(d.aviso_memoria);
-    mesaEstado(msg, d.aviso_memoria ? 'auto-error' : 'auto-ok');
+    // PN-49: lo que pasó con las glosas del motor.
+    var deLasGlosas = mesaTextoDeLasGlosas(d.glosas);
+    if(deLasGlosas) msg += ' ' + escHtml(deLasGlosas);
+    if(d.aviso_glosas) msg += ' ' + escHtml(d.aviso_glosas);
+    mesaEstado(msg, (d.aviso_memoria || d.aviso_glosas) ? 'auto-error' : 'auto-ok');
   }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
@@ -39974,6 +40103,8 @@ function preAudModal(titulo, cuerpo){
   };
   EMBEBIDA.alRecibir('ir', function(d){
     if(!d.id) return;
+    // PN-48: la entidad con que llega Conciliaciones desde la ficha de una glosa.
+    window._entidadParaConciliacion = d.entidad || '';
     if(!irAPanel(d.id)) tab(null, d.id);
   });
   EMBEBIDA.alRecibir('responder', function(d){
