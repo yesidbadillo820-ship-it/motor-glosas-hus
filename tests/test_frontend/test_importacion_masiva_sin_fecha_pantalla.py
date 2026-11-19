@@ -1,14 +1,15 @@
-"""La pantalla de la «Importación masiva» pide la fecha de recepción (19-11-2026, PN-55).
+"""La pantalla de la «Importación masiva» ya no pide la fecha de recepción (19-11-2026, PN-60).
 
-Yesid escogió «Sí, que también la pida»: «La fila sin fecha de recepción no se
-analiza ni se guarda, y el resumen dice cuáles fueron». La fecha es una sola
-para todo el lote, la del formulario:
+Yesid: «quitar lo de las fechas mejor que no sea obligatorio colocarla en su
+lugar como yo subo el excel ya deberia leer la fecha y traerla
+automaticamente». Cambia PN-55, del mismo día.
 
-- el campo dice que es obligatorio;
-- la vista previa muestra el aviso del motor (escapado) y el botón dice por qué
-  no se puede procesar, en vez de «No hay filas válidas».
+- El campo ya no dice «obligatoria» ni lo exige, y explica qué pasa si se deja
+  vacío.
+- La vista previa muestra, como información (escapada), cuántas filas
+  encontraron la fecha en el libro; el botón de procesar no depende de ella.
 
-El freno del motor: `tests/test_api/test_importacion_masiva_pide_la_fecha.py`.
+El motor: `tests/test_api/test_importacion_masiva_sin_fecha_la_toma_del_libro.py`.
 """
 
 from __future__ import annotations
@@ -59,7 +60,8 @@ def _datos(**campos) -> dict:
         "flags_activos": {"multi_agent": False, "tool_use": False},
         "umbral_alerta_usd": 20.0,
         "bloquear": False,
-        "falta_fecha_recepcion": False,
+        "filas_sin_fecha_recepcion": 0,
+        "filas_con_fecha_del_libro": 0,
         "aviso_fecha_recepcion": "",
         "ok_para_procesar": True,
     }
@@ -68,38 +70,38 @@ def _datos(**campos) -> dict:
 
 
 class TestElFormulario:
-    def test_el_campo_dice_que_es_obligatorio(self):
-        assert '<label for="im-fecha-rec">Fecha recepción (obligatoria)</label>' in HTML
-        assert '<input type="date" id="im-fecha-rec" required aria-required="true"/>' in HTML
+    def test_el_campo_ya_no_es_obligatorio_y_dice_que_pasa_si_queda_vacio(self):
+        assert '<label for="im-fecha-rec">Fecha recepción</label>' in HTML
+        assert (
+            '<input type="date" id="im-fecha-rec" aria-describedby="im-fecha-rec-ayuda"/>' in HTML
+        )
+        assert "Fecha recepción (obligatoria)" not in HTML
+        assert "Si la deja vacía, el motor la toma del libro de recepción de cada factura." in HTML
 
 
 class TestLaVistaPrevia:
-    def test_sin_la_fecha_lo_dice_y_no_deja_procesar(self):
+    def test_sin_la_fecha_informa_y_deja_procesar(self):
         html = _vista_previa(
             _datos(
-                falta_fecha_recepcion=True,
-                aviso_fecha_recepcion="Falta la fecha de recepción del lote <b>x</b>.",
-                ok_para_procesar=False,
+                filas_sin_fecha_recepcion=2,
+                filas_con_fecha_del_libro=1,
+                aviso_fecha_recepcion="Sin «Fecha recepción», el motor la busca <b>x</b>.",
             )
         )
-        assert (
-            '<div class="im-falta-fecha" role="alert">📅 <b>Falta la fecha de recepción.</b>'
-            in html
-        )
-        assert "Falta la fecha de recepción del lote &lt;b&gt;x&lt;/b&gt;." in html
-        assert ">Falta la fecha de recepción del lote</button>" in html
-        assert "confirmarImportMasiva()" not in html
-        assert "No hay filas válidas para procesar" not in html
+        assert '<div class="im-falta-fecha" role="status">📅 ' in html
+        assert "el motor la busca &lt;b&gt;x&lt;/b&gt;." in html
+        assert "confirmarImportMasiva()" in html
+        assert "✅ Confirmar y procesar 2 glosas" in html
 
-    def test_con_la_fecha_sigue_como_antes(self):
+    def test_con_la_fecha_no_dice_nada(self):
         html = _vista_previa(_datos())
         assert "im-falta-fecha" not in html
         assert "confirmarImportMasiva()" in html
-        assert "✅ Confirmar y procesar 2 glosas" in html
 
     def test_sin_filas_validas_dice_lo_de_siempre(self):
         html = _vista_previa(_datos(filas_validas=0, ok_para_procesar=False))
         assert ">No hay filas válidas para procesar</button>" in html
+        assert "Falta la fecha de recepción del lote" not in HTML
 
     def test_el_aviso_usa_los_colores_del_sistema_de_diseno(self):
         i = HTML.index(".im-falta-fecha{")

@@ -5420,6 +5420,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     «Importación masiva») sigue aceptando filas sin fecha. La respuesta fue
     sobre «Analizar glosa». → *El mismo día Yesid pidió que también la pida
     (PN-55).*
+  → *Cambió el 19-11-2026 por la tarde (PN-60):* la fecha ya no se pide; si
+  falta, el motor la toma del libro de recepción.
 
   *(19-11-2026 · chat de ese día · `app/api/routers/analizar.py`
   (`falta_la_fecha_de_recepcion`), `static/index.html` · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
@@ -5508,6 +5510,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - La entrada de CSV con ZIP existe, pero sin botón (`/analizar/masivo`).
       Ahí la fecha va en cada fila: la fila sin ella no se analiza y el Excel
       del resultado la muestra con ese motivo.
+  → *Cambió el 19-11-2026 por la tarde (PN-60):* la fecha ya no se pide; la
+  fila sin ella la toma del libro de recepción.
 
   *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
   (`importar_glosas_masiva`), `app/api/routers/analizar.py`
@@ -5579,6 +5583,33 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(19-11-2026 · chat de ese día · `app/services/objeciones_dgh_service.py`
   (`renglones_por_aclarar`), `app/api/routers/objeciones_dgh.py`,
   `static/index.html` (`objPorAclarar`) · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-60 · La fecha de recepción ya no es obligatoria: el motor la toma del
+  libro que se sube.** Yesid, el 19-11-2026, después del piloto de la fecha
+  real (PN-53): «quitar lo de las fechas mejor que no sea obligatorio
+  colocarla en su lugar como yo subo el excel ya deberia leer la fecha y
+  traerla automaticamente».
+  → *Sin preguntar:* «Analizar glosa» y la «Importación masiva» guardan la
+  glosa aunque no traiga la fecha de recepción. Si no la trae, el motor la
+  busca en el libro de recepción que ya se subió y la pone solo. Cambia PN-51
+  y PN-55: ya no se pide.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - La fecha sale del libro con las reglas de PN-53: la misma factura y la
+      misma etapa, una sola fecha (o la del mismo código o valor), nunca una
+      futura. Sin número de factura no se busca.
+    - En «Analizar glosa», si «F. Recepción» viene vacía, se busca antes de
+      armar el escrito: así el escrito también puede contar si la entidad
+      glosó tarde. La que se escribe a mano manda.
+    - En la «Importación masiva», la fila sin fecha (ni la suya ni la del
+      lote) la toma del libro.
+    - Al subir un libro de recepción, las glosas de esas facturas que
+      estaban sin fecha la reciben de una vez.
+    - Donde el libro no la tiene, la glosa se guarda sin fecha y sin plazo,
+      como antes del 19-11, y la pantalla lo dice.
+    - Cada fecha que pone el motor queda en «Auditoría», con la glosa del
+      libro de donde salió.
+
+  *(19-11-2026 · chat de ese día · `app/services/fecha_de_recepcion_del_libro.py`,
+  `app/api/routers/analizar.py`, `app/api/routers/glosas.py`, `static/index.html` · `bitacora/2026-11-19_1538_fecha-de-recepcion-automatica-desde-el-libro.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5650,6 +5681,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 - Las «recomendaciones automáticas» de «Analítica predictiva» («Priorizar
   gestor senior», «Mantener flujo actual»): retiradas el 11-11-2026
   (PN-31). Nadie las había escrito.
+- La fecha de recepción obligatoria en «Analizar glosa» (PN-51) y en la
+  «Importación masiva» (PN-55), el 19-11-2026 por la mañana. Desde la tarde
+  del mismo día no se pide: el motor la toma del libro de recepción (PN-60).
 
 ---
 

@@ -1215,6 +1215,7 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .obj-por-aclarar-tabla{width:100%;border-collapse:collapse;font-size:.76rem}
 .obj-por-aclarar-tabla th,.obj-por-aclarar-tabla td{padding:.25rem .5rem;text-align:left;border-top:1px solid var(--border)}
 .obj-aclarado{display:flex;align-items:center;gap:.4rem;font-weight:700;cursor:pointer}
+.im-fecha-ayuda{display:block;margin-top:.25rem;font-size:.75rem;color:var(--sds-text-muted,#64748b)}
 .im-falta-fecha{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.85rem;line-height:1.5}
 .mesa-agenda{background:var(--sds-blue-50);border-left:4px solid var(--sds-blue-700);border-radius:8px;padding:.45rem .8rem;margin:0 0 .6rem;color:var(--sds-blue-900);font-size:.82rem}
 .mesa-agenda a{color:var(--sds-blue-700);font-weight:600}
@@ -4027,7 +4028,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             </div>
             <div class="pa-row-2">
               <div class="field pa-field-tight"><label for="f-rad" class="pa-lbl-tiny">F. Radicación</label><input type="date" id="f-rad" onchange="paPintarPastillas()"/></div>
-              <div class="field pa-field-tight"><label for="f-rec" class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec" onchange="paPintarPastillas()"/></div>
+              <div class="field pa-field-tight"><label for="f-rec" class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec" onchange="paPintarPastillas()" title="Si la deja vacía, el motor la toma del libro de recepción de esa factura (PN-60)."/></div>
             </div>
           </div>
 
@@ -6822,9 +6823,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <input type="date" id="im-fecha-rad"/>
             </div>
             <div class="field">
-              <label for="im-fecha-rec">Fecha recepción (obligatoria)</label>
-              <!-- PN-55 (19-11-2026): sin ella no se analiza ninguna fila del lote. -->
-              <input type="date" id="im-fecha-rec" required aria-required="true"/>
+              <label for="im-fecha-rec">Fecha recepción</label>
+              <!-- PN-60 (19-11-2026): ya no es obligatoria. Vacía, cada fila la toma
+                   del libro de recepción por su factura. -->
+              <input type="date" id="im-fecha-rec" aria-describedby="im-fecha-rec-ayuda"/>
+              <small id="im-fecha-rec-ayuda" class="im-fecha-ayuda">Si la deja vacía, el motor la toma del libro de recepción de cada factura.</small>
             </div>
             <div class="field">
               <label for="im-gestor">Asignar a (gestor)</label>
@@ -11440,9 +11443,10 @@ function _imRenderPreviewModal(data){
       + 'Si confirma de nuevo, va a CREAR DUPLICADOS de esas glosas en BD.</span></div></div></div>';
   }
 
-  // PN-55 (19-11-2026): sin la fecha de recepción del lote no se procesa nada.
-  var fechaBanner = data.falta_fecha_recepcion
-    ? '<div class="im-falta-fecha" role="alert">📅 <b>Falta la fecha de recepción.</b> '+escHtml(data.aviso_fecha_recepcion||'')+'</div>'
+  // PN-60 (19-11-2026): la fecha del lote ya no se pide. Sin ella, la vista
+  // previa dice cuántas filas la encontraron en el libro de recepción.
+  var fechaBanner = data.aviso_fecha_recepcion
+    ? '<div class="im-falta-fecha" role="status">📅 '+escHtml(data.aviso_fecha_recepcion)+'</div>'
     : '';
 
   var html =
@@ -11502,7 +11506,7 @@ function _imRenderPreviewModal(data){
     + '<div class="btn-row" style="margin-top:1rem;">'
     +   (data.ok_para_procesar
         ? '<button class="btn btn-primary" onclick="confirmarImportMasiva()" style="background:'+(data.bloquear?'#dc2626':'')+';">'+(data.bloquear ? '🚨 Confirmar y procesar (sobrepasa umbral)' : '✅ Confirmar y procesar '+data.filas_validas+' glosas')+'</button>'
-        : '<button class="btn btn-primary" disabled style="opacity:.5;cursor:not-allowed;">'+(data.falta_fecha_recepcion ? 'Falta la fecha de recepción del lote' : 'No hay filas válidas para procesar')+'</button>')
+        : '<button class="btn btn-primary" disabled style="opacity:.5;cursor:not-allowed;">No hay filas válidas para procesar</button>')
     +   '<button class="btn btn-ghost" onclick="limpiarImportMasiva()">Cancelar y limpiar</button>'
     + '</div>'
     + '</div>';
@@ -14592,14 +14596,6 @@ function responderTodosLosConceptos(){
   if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
-    return;
-  }
-  // PN-51: sin la fecha de recepción no se guarda ninguno. Se dice una vez,
-  // antes de empezar, y no concepto por concepto.
-  if(paFaltaLaRecepcion()){
-    toast('Falta la fecha de recepción', PA_SIN_RECEPCION, 'warning');
-    var frL = document.getElementById('f-rec');
-    if(frL){ try{ frL.focus(); }catch(_){} }
     return;
   }
   if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\nEl sistema procesará cada uno y generará su dictamen individual.')) return;
@@ -20413,7 +20409,7 @@ function paGuiaPasos(){
       eco:function(v){ return 'Etapa <b>' + escHtml(v) + '</b>.'; } },
     { id:'fechas',   tipo:'fechas',
       pregunta:'Ahora las dos fechas: ¿cuándo se radicó la factura y cuándo nos llegó la glosa?',
-      ayuda:'Son el único par de datos que decide si la glosa entró en término. La de recepción hace falta: sin ella «Analizar glosa» no guarda la glosa. La de radicación, si no la tiene a la mano, puede dejarla en blanco.',
+      ayuda:'Son el único par de datos que decide si la glosa entró en término. Si no tiene la de recepción, el motor la toma del libro de recepción de esa factura; si tampoco está ahí, la glosa queda sin plazo. Si no las tiene a la mano, siga sin ellas.',
       opcional:true },
     { id:'factura',  tipo:'factura',
       pregunta:'¿Cuál es el número de factura?',
@@ -20577,9 +20573,9 @@ function paGuiaRender(){
 function paGuiaControl(p){
   var lineal = (PA_GUIA.modo !== 'faltan' && PA_GUIA.modo !== 'editar');
   var saltar = '';
-  // Las fechas no se saltan (19-11-2026, PN-51): la de recepción hace falta, y
-  // la de radicación se puede dejar en blanco y oprimir «Continuar».
-  if(p.opcional && p.tipo !== 'fechas'){
+  // PN-60 (19-11-2026): las fechas se pueden saltar otra vez; sin la de
+  // recepción, el motor la toma del libro de recepción.
+  if(p.opcional){
     saltar = '<button type="button" class="pa-link" onclick="paGuiaResponder(null)">Seguir sin este dato</button>';
   } else if(PA_GUIA.modo === 'faltan' && p.tipo === 'factura'){
     // Sin factura se puede analizar, como desde el formulario; pero se dice
@@ -20677,16 +20673,6 @@ function paGuiaResponder(v){
     }
     else if(p.tipo === 'tono'){ d.tono = v; _set('tono-v', v); eco = escHtml(v); }
     else if(p.tipo === 'fechas'){
-      // PN-51: sin la de recepción no se sigue. Se dice ahí mismo, como la cifra
-      // que no se deja leer.
-      if(!String(v.rec || '').trim()){
-        var cajaF = document.getElementById('pa-guia-paso');
-        if(cajaF){
-          var viejoF = cajaF.querySelector('.pa-aviso'); if(viejoF) viejoF.remove();
-          cajaF.insertAdjacentHTML('afterbegin', '<div class="pa-aviso pa-aviso-revisar">' + escHtml(PA_SIN_RECEPCION) + '</div>');
-        }
-        return;
-      }
       d.f_rad = v.rad || ''; d.f_rec = v.rec || '';
       _set('f-rad', d.f_rad); _set('f-rec', d.f_rec);
       eco = (d.f_rad || '—') + ' → ' + (d.f_rec || '—');
@@ -21019,17 +21005,6 @@ function paGuiaEncabezado(cola){
   return 'Antes de analizar ' + partes.join(' y ') + '.' + ((cola || []).length > 1 ? ' Se los pido uno por uno.' : '');
 }
 
-// 19-11-2026 (PN-51). Yesid, sobre P-207: «"Analizar" no guarda la glosa hasta
-// que tenga la fecha de recepción». Antes se podía seguir sin las dos fechas, y
-// así quedaron 3.082 glosas contestadas a las que no se les cuenta el plazo. La
-// de radicación sigue siendo opcional. El motor también lo frena
-// (`analizar.falta_la_fecha_de_recepcion`), antes de llamar a la IA.
-var PA_SIN_RECEPCION = 'Falta la fecha de recepción de la glosa (el día en que la entidad la entregó). Sin ella no se puede contar el plazo para contestar, y «Analizar glosa» no guarda la glosa. Escríbala para seguir.';
-function paFaltaLaRecepcion(){
-  var e = document.getElementById('f-rec');
-  return !String((e && e.value) || '').trim();
-}
-
 function paQueFalta(d, saltados){
   saltados = saltados || {};
   var falta = [];
@@ -21039,8 +21014,9 @@ function paQueFalta(d, saltados){
   // tarifa salen de la entidad; 19-10, COOSALUD con el contrato del Dispensario).
   else if(d.eps_en_texto && String(d.eps_en_texto).toUpperCase() !== eps && !saltados.eps) falta.push('eps');
   if(!String(d.factura || '').trim() && !saltados.factura) falta.push('factura');
-  // La de recepción se pide siempre (PN-51); la de radicación, una vez.
-  if(!d.f_rec || (!d.f_rad && !saltados.fechas)) falta.push('fechas');
+  // Las dos fechas se piden una vez (PN-60: sin la de recepción, el motor la
+  // toma del libro de recepción).
+  if((!d.f_rad || !d.f_rec) && !saltados.fechas) falta.push('fechas');
   if(!saltados.etapa) falta.push('etapa');
   if(!saltados.valor && d.modo !== 'aceptar_total' && d.modo !== 'aceptar_parcial') falta.push('valor');
   return falta;
@@ -23767,19 +23743,6 @@ async function analizar(modoOverride){
       e.focus();
       e.style.outline = '2px solid #dc2626';
       setTimeout(function(){ e.style.outline = ''; }, 2500);
-    }
-    return;
-  }
-  // PN-51: sin la fecha de recepción no se lanza ni se guarda (el motor también
-  // lo frena). Dentro de «Analizar todos» queda en la lista con este motivo.
-  if(paFaltaLaRecepcion()){
-    window._ultimoErrorAnalisis = 'falta la fecha de recepción de la glosa';
-    if(!_enLote) toast('Falta la fecha de recepción', PA_SIN_RECEPCION, 'warning');
-    var fr = document.getElementById('f-rec');
-    if(fr){
-      try{ fr.focus(); }catch(_){}
-      fr.style.outline = '2px solid #dc2626';
-      setTimeout(function(){ fr.style.outline = ''; }, 2500);
     }
     return;
   }

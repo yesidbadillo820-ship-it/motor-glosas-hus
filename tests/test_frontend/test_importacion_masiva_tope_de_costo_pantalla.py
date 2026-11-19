@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_frontend.test_importacion_masiva_pide_la_fecha_pantalla import (
+from tests.test_frontend.test_importacion_masiva_sin_fecha_pantalla import (
     _datos,
     _vista_previa,
 )
