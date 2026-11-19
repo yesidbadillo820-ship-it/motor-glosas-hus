@@ -65,9 +65,20 @@ en el repositorio.
   ningún texto vacío. Ya no queda la nota, la otra factura, el valor mal
   escrito, el texto dañado ni el «x000D».
 
+**El cargue (19-11, hasta las 13:46).** La subida masiva tardó 17 minutos:
+- 23 OK;
+- 1 NO_PENDIENTE (el piloto);
+- 4 OBJECION_NO_CUADRA: HUS0000569406, HUS0000569738, HUS0000570020 y
+  HUS0000570843.
+
+Con pantallazo de cierre quedaron **24 de 28**, y el PDF de evidencias salió de
+24 hojas. A las 4 que faltan el SIMED les reparte el valor objetado distinto
+que el DGH. Se le pidió a Yesid el zip con los pantallazos de la grilla para
+armar su Excel «según el SIMED», como el 11-11.
+
 #### PENDIENTE
 
-- El cargue en el PC con los comandos del LEEME.
+- Las 4 OBJECION_NO_CUADRA: su Excel «según el SIMED».
 - Si sale TEXTO_CORTADO en los textos de 2.700 caracteres, acortarlos.
 - Del lote del 13-11: el Excel «según el SIMED» de la HUS0000573458, que falta
   el zip con sus fotos, y qué pasó con la HUS0000571429.
