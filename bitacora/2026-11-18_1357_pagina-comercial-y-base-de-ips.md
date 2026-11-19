@@ -172,6 +172,19 @@ Se le avisó que un correo con mucho diseño puede caer en «Promociones», como
 el de DaviPlata, y que en ese caso conviene el de texto para el primer
 contacto.
 
+**Cambio de nombre (19-11).** El auditor pidió: «vamos a modificar el nombre
+que salga daniela vega y ingenieria de software y datos». Ahora dice «Daniela
+Vega» y, debajo, «Ingeniería de software y datos», como lo escribió él (no
+«Ingeniera»). Se cambió en:
+- la página, en el mismo enlace (versión 5);
+- `glosas-a-tiempo.html`;
+- el correo visual, cuyo saludo dice «Soy Daniela Vega, de Ingeniería de
+  software y datos»;
+- la firma de Gmail y el LEEME.
+
+El correo de texto del 18-11 se dio solo en el chat, así que su firma se
+cambia a mano.
+
 #### PENDIENTE
 - Confirmar el «Enviar como» de Gmail y la prueba con SPF, DKIM y DMARC en PASS.
 - Probar el correo visual con 2 o 3 cuentas de Gmail conocidas: cómo se ve y
