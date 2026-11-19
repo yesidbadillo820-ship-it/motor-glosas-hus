@@ -34,17 +34,30 @@ def _frontmatter(texto: str) -> dict[str, str]:
     return dict(linea.split(": ", 1) for linea in cabeza.strip().splitlines())
 
 
-@pytest.mark.parametrize(
-    "skill",
-    [
-        RAIZ / ".claude" / "skills" / "oficios-sinac" / "SKILL.md",
-        RAIZ / "docs" / "skills_claude_ai" / "contexto-cartera-hus" / "SKILL.md",
-    ],
-)
+SKILLS = [
+    RAIZ / ".claude" / "skills" / "oficios-sinac" / "SKILL.md",
+    RAIZ / "docs" / "skills_claude_ai" / "contexto-cartera-hus" / "SKILL.md",
+    RAIZ / "docs" / "skills_claude_ai" / "humanizar-texto" / "SKILL.md",
+]
+
+
+@pytest.mark.parametrize("skill", SKILLS)
 def test_cada_skill_tiene_el_encabezado_que_pide_claude_ai(skill):
     datos = _frontmatter(skill.read_text(encoding="utf-8"))
     assert datos["name"] == skill.parent.name
     assert 0 < len(datos["description"]) <= 1024
+
+
+@pytest.mark.parametrize("skill", SKILLS)
+def test_el_encabezado_se_lee_como_yaml(skill):
+    """19-11-2026: la primera descripción de humanizar-texto traía «: » y el
+    validador de skills la rechazó («mapping values are not allowed here»).
+    El lector de arriba parte en el primer «: » y no lo veía."""
+    yaml = pytest.importorskip("yaml")
+    cabeza = skill.read_text(encoding="utf-8").split("---\n", 2)[1]
+    datos = yaml.safe_load(cabeza)
+    assert datos["name"] == skill.parent.name
+    assert isinstance(datos["description"], str) and datos["description"]
 
 
 def test_la_memoria_lleva_las_decisiones_las_guias_y_la_bitacora(tmp_path):
@@ -100,8 +113,24 @@ def test_el_zip_del_membrete_es_la_carpeta_de_la_skill(tmp_path):
     assert not any("__pycache__" in n for n in nombres)
 
 
-def test_la_consola_deja_los_dos_zip(tmp_path, capsys):
+def test_la_consola_deja_los_tres_zip(tmp_path, capsys):
     assert emp.main(["--salida", str(tmp_path)]) == 0
     assert (tmp_path / "oficios-sinac.zip").is_file()
     assert (tmp_path / "contexto-cartera-hus.zip").is_file()
+    assert (tmp_path / "humanizar-texto.zip").is_file()
     assert "Listo" in capsys.readouterr().out
+
+
+def test_el_zip_de_humanizar_lleva_la_skill_y_su_catalogo(tmp_path):
+    """19-11-2026: la skill para que lo que Yesid envía no suene a IA."""
+    ruta = emp.zip_humanizar(RAIZ, tmp_path)
+    with zipfile.ZipFile(ruta) as z:
+        nombres = z.namelist()
+        skill = z.read("humanizar-texto/SKILL.md").decode("utf-8")
+        catalogo = z.read("humanizar-texto/references/patrones-ia.md").decode("utf-8")
+    assert set(nombres) == {"humanizar-texto/SKILL.md", "humanizar-texto/references/patrones-ia.md"}
+    # Lo que no se negocia: los datos se copian tal cual y no se inventa nada.
+    assert "tal cual" in skill and "No inventa datos" in skill
+    assert "references/patrones-ia.md" in skill, "la skill dice dónde está el catálogo"
+    # El catálogo dice de dónde sale y qué es propuesta, para no venderlo como de Wikipedia.
+    assert "Signs_of_AI_writing" in catalogo and "(propuesto)" in catalogo
