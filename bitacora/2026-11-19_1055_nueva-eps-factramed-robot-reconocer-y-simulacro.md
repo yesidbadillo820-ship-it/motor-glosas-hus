@@ -136,3 +136,36 @@ arreglos:
   - `main()` de punta a punta, que comprueba que ni el usuario ni la clave
     quedan en ningún archivo.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.13, de NE-01 a NE-05.
+
+### NUEVA EPS: la primera prueba en el otro PC y la versión B, «entrar a mano» (19-11, tarde)
+
+**Lo que pasó.** Yesid corrió el lanzador en el otro PC:
+- la instalación salió bien: playwright 1.65.2 y Chromium, con la salida en
+  `D:\USUARIO CARTERA\Documents\NUEVA EPS 19-11-2026\RECONOCIMIENTO`;
+- la entrada falló. El portal contestó «Usuario o contraseña inválidos, o
+  usuario inactivo».
+
+Él lo atribuyó al navegador: «solo desde esta cuenta se puede acceder a ese
+portal porque el abrio otro chrome pero no paso». La evidencia dice otra cosa.
+- El usuario que se escribió tenía una letra de más frente al del pantallazo 1
+  del Word.
+- En ese pantallazo los campos se ven del color con que Chrome los llena solo:
+  en su perfil, la clave la pone Chrome. Esto lo dedujo Claude.
+
+**Lo que se hizo (versión 19-11-2026-B).**
+- `--entrar-a-mano`, que es lo que usa ahora el lanzador:
+  - la persona entra al portal en la misma ventana del robot;
+  - el robot no pide ni escribe claves;
+  - espera hasta 5 minutos y sigue solo.
+- Si la entrada automática falla y la ventana está a la vista, el robot no se
+  cierra: espera a que se corrija en la ventana. Nunca reintenta solo.
+- El error de la entrada dice solo lo que contestó el portal, sin el cartel
+  amarillo de los RIPS que tiene pegado.
+- La guía explica cómo ver la clave guardada en el Chrome donde sí abre
+  (`chrome://password-manager/passwords`).
+- Tres pruebas más, con la página de entrada copiada de la de verdad: el cartel
+  y el mensaje. En total 62 pruebas.
+
+#### PENDIENTE
+- Que Yesid vuelva a correr «Reconocer» con la versión B y mande la carpeta
+  RECONOCIMIENTO.

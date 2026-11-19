@@ -1,5 +1,5 @@
 LEEME - Robot NUEVA EPS, portal FACTRAMED (respuesta de glosas ítem por ítem)
-Versión del robot: 19-11-2026-A. Guía armada el 19-11-2026.
+Versión del robot: 19-11-2026-B. Guía armada el 19-11-2026.
 
 =====================================================================
 QUÉ ES
@@ -100,11 +100,25 @@ Para comprobar que quedó todo, este comando debe decir «listo»:
 ---------------------------------------------------------------------
 Paso 3. Usuario y clave del portal
 ---------------------------------------------------------------------
-El robot los pregunta al arrancar. La clave no se ve al escribirla y no se
-guarda en ningún archivo.
+Con RESPONDER_NUEVA_EPS.cmd usted entra al portal en la misma ventana del
+navegador que abre el robot:
+  - se abre la página de entrada del portal;
+  - escriba ahí el usuario y la clave (puede pegarlos) y oprima «Ingresar»;
+  - el robot espera hasta 5 minutos y sigue solo. Desde ahí no toque la
+    ventana.
+El robot no pide ni guarda la clave: la escribe usted, en la ventana.
 
-Para no escribirlos cada vez, guárdelos una sola vez en PowerShell (sesión
-normal). Después cierre y vuelva a abrir la ventana:
+El usuario tiene que ir exacto, letra por letra, como en el pantallazo 1 del
+Word del 19-11-2026. El 19-11 la primera prueba falló porque se escribió con
+una letra de más. Si no sabe la clave de memoria, véala en el Chrome donde sí
+abre el portal:
+  - escriba chrome://password-manager/passwords en la barra de direcciones;
+  - busque «auditoriavco»;
+  - oprima el ojo. Chrome le pide el PIN o la clave de Windows.
+
+Si prefiere que el robot entre solo, desde PowerShell: guarde el usuario y la
+clave una sola vez (sesión normal), cierre y vuelva a abrir la ventana, y corra
+el robot sin --entrar-a-mano:
 
     setx NUEVAEPS_FACTRAMED_USER "<usuario>"
     setx NUEVAEPS_FACTRAMED_PASSWORD "<contraseña>"
@@ -113,7 +127,10 @@ Cambie <usuario> y <contraseña> por los suyos. No los escriba en ningún
 documento ni chat.
 
 OJO: con setx la clave queda guardada en ese usuario de Windows. Si el PC
-lo usa otra persona, mejor deje que el robot la pregunte cada vez.
+lo usa otra persona, mejor entre a mano cada vez.
+
+Sin esas variables y sin --entrar-a-mano, el robot pregunta el usuario y la
+clave en la ventana negra. La clave no se ve al escribirla y no se guarda.
 
 ---------------------------------------------------------------------
 Paso 4. Reconocer el portal (siempre primero)
@@ -123,14 +140,15 @@ Doble clic en RESPONDER_NUEVA_EPS.cmd y escoja la opción 1.
 O en PowerShell (sesión normal):
 
     cd "C:\ROBOT NUEVA EPS"
-    py responder_glosas_nueva_eps.py --reconocer --con-cabeza
+    py responder_glosas_nueva_eps.py --reconocer --con-cabeza --entrar-a-mano
 
 Para reconocer con una factura en particular, ponga su número:
 
-    py responder_glosas_nueva_eps.py --reconocer --solo HUS564579 --con-cabeza
+    py responder_glosas_nueva_eps.py --reconocer --solo HUS564579 --con-cabeza --entrar-a-mano
 
-- Tarda de 2 a 5 minutos. Se abre una ventana del navegador: no la toque
-  mientras trabaja.
+- Tarda de 2 a 5 minutos, más lo que usted tarde en entrar. Se abre una
+  ventana del navegador en la página de entrada: entre ahí (Paso 3) y después
+  no la toque mientras trabaja.
 - Deja todo en una carpeta RECONOCIMIENTO, dentro de:
     D:\USUARIO CARTERA\Documents\NUEVA EPS <fecha>\   (si ese disco existe)
     Documentos\NUEVA EPS <fecha>\                      (en cualquier otro PC)
@@ -155,7 +173,7 @@ Doble clic en RESPONDER_NUEVA_EPS.cmd, opción 2, y arrastre la lista a la
 ventana. O en PowerShell (sesión normal):
 
     cd "C:\ROBOT NUEVA EPS"
-    py responder_glosas_nueva_eps.py --simulacro --lista "C:\ROBOT NUEVA EPS\facturas.xlsx" --con-cabeza
+    py responder_glosas_nueva_eps.py --simulacro --lista "C:\ROBOT NUEVA EPS\facturas.xlsx" --con-cabeza --entrar-a-mano
 
 (cambie la ruta de la lista por la suya)
 
@@ -182,10 +200,14 @@ la lista.
 SI ALGO FALLA
 =====================================================================
 - «falta Playwright»: corra el Paso 2.
-- «faltan el usuario y la clave»: corra el Paso 3, o arranque desde
-  RESPONDER_NUEVA_EPS.cmd, que los pregunta.
-- «El portal no dejó entrar»: revise el usuario y la clave. El robot no
-  reintenta, para no bloquear la cuenta.
+- «faltan el usuario y la clave»: arranque desde RESPONDER_NUEVA_EPS.cmd y
+  entre a mano en la ventana (Paso 3), o agregue --entrar-a-mano al comando.
+- «El portal no dejó entrar» o «Usuario o contraseña inválidos»: el usuario
+  o la clave no están exactos (Paso 3: el usuario letra por letra, y la clave
+  del administrador de contraseñas de Chrome).
+  - El robot no vuelve a intentar solo, para no bloquear la cuenta.
+  - Con la ventana a la vista, espera hasta 5 minutos a que usted los
+    corrija ahí mismo y oprima «Ingresar».
 - «no cargó … en 90 s»: el internet está lento o el portal se cayó. Vuelva
   a intentar más tarde. El portal avisa ventanas de actualización de 12:00
   a 12:30 pm y de 5:00 a 5:30 pm.
@@ -197,7 +219,7 @@ SI ALGO FALLA
   salidas. Use la primera; la segunda solo si la primera tampoco entra.
   1) Que el robot use el Chrome instalado en vez de su propio navegador:
 
-       py responder_glosas_nueva_eps.py --reconocer --con-cabeza --canal chrome
+       py responder_glosas_nueva_eps.py --reconocer --con-cabeza --entrar-a-mano --canal chrome
 
   2) Que el robot trabaje en su Chrome, donde usted ya entró al portal:
      a) En PowerShell (sesión normal) abra un Chrome aparte para el robot:
@@ -210,7 +232,7 @@ SI ALGO FALLA
      b) En esa ventana, entre al portal con su usuario y su clave.
      c) En otra ventana de PowerShell, en la carpeta del robot:
 
-       py responder_glosas_nueva_eps.py --reconocer --cdp http://127.0.0.1:9222
+       py responder_glosas_nueva_eps.py --reconocer --cdp http://127.0.0.1:9222 --entrar-a-mano
 
      Mientras el robot trabaja no toque esa ventana. Al terminar, el robot no
      cierra su Chrome. Si Chrome está instalado en otra carpeta, cambie la

@@ -6019,6 +6019,14 @@ cuando se le preguntaron.
     el navegador del robot no abre el portal, se usa el Chrome de ese PC
     con `--canal chrome` o `--cdp` (`tools/LEEME_robot_nueva_eps.txt`, «Si
     algo falla»).
+  - 19-11-2026, primera prueba allá: el portal contestó «Usuario o contraseña
+    inválidos». Yesid: «solo desde esta cuenta se puede acceder a ese portal
+    porque el abrio otro chrome pero no paso».
+    - *Lo dedujo Claude:* el usuario se escribió con una letra de más frente al
+      del pantallazo 1 del Word, y en su Chrome la clave la llena el
+      administrador de contraseñas.
+    - Desde la versión B, el lanzador deja entrar a mano en la ventana del
+      robot.
   - → *Sin preguntar:* la entrega lleva tres cosas:
     - el robot sin dependencias del repositorio: solo Python, playwright y
       openpyxl;

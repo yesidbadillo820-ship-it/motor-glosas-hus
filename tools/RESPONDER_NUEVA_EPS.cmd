@@ -77,10 +77,8 @@ if "%OPC%"=="3" goto fin
 goto menu
 
 :reconocer
-echo.
-echo   Se abre una ventana del navegador: no la toque mientras trabaja.
-echo.
-%PYEXE% "%ROBOT%" --reconocer --con-cabeza
+call :como_entrar
+%PYEXE% "%ROBOT%" --reconocer --con-cabeza --entrar-a-mano
 set "RC=%ERRORLEVEL%"
 goto despues
 
@@ -97,10 +95,8 @@ if exist "%LISTA%" goto simulacro_correr
 echo [ERROR] No encuentro ese archivo: "%LISTA%"
 goto simulacro
 :simulacro_correr
-echo.
-echo   Se abre una ventana del navegador: no la toque mientras trabaja.
-echo.
-%PYEXE% "%ROBOT%" --simulacro --lista "%LISTA%" --con-cabeza
+call :como_entrar
+%PYEXE% "%ROBOT%" --simulacro --lista "%LISTA%" --con-cabeza --entrar-a-mano
 set "RC=%ERRORLEVEL%"
 goto despues
 
@@ -115,6 +111,15 @@ if "%RC%"=="0" (
 echo.
 pause
 goto menu
+
+:como_entrar
+echo.
+echo   Se abre una ventana del navegador en la pagina de entrada del portal.
+echo   Escriba AHI su usuario y su clave (puede pegarlos) y oprima Ingresar.
+echo   El robot lo espera hasta 5 minutos y despues sigue solo: desde ese
+echo   momento no toque la ventana mientras trabaja.
+echo.
+goto :eof
 
 :sinrobot
 echo [ERROR] No encuentro responder_glosas_nueva_eps.py al lado de este archivo.

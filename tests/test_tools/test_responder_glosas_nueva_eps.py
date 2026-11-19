@@ -343,6 +343,12 @@ class TestLoQueTodaviaNo:
         assert bot.main(["--simulacro"]) == 2
         assert "NE-03" in capsys.readouterr().out
 
+    def test_entrar_a_mano_pide_ver_la_ventana(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(bot, "_exigir_playwright", lambda: None)
+        monkeypatch.setattr(bot, "sync_playwright", lambda: pytest.fail("no debía abrirlo"))
+        monkeypatch.setattr(bot, "cargar_credenciales", lambda *a: pytest.fail("no debía pedirlas"))
+        assert bot.main(["--reconocer", "--entrar-a-mano", "--salida", str(tmp_path)]) == 2
+
     def test_una_lista_sin_facturas_no_arranca(self, sin_navegador, tmp_path, capsys):
         vacia = tmp_path / "lista.txt"
         vacia.write_text("TOTAL\n", encoding="utf-8")
@@ -366,6 +372,8 @@ class TestElLanzador:
         assert "pause" in texto.lower()
         assert "-m pip install --user" in texto and "playwright openpyxl" in texto
         assert "-m playwright install chromium" in texto
+        # La persona entra en la ventana: la consola no pide la clave (19-11-2026).
+        assert texto.count("--con-cabeza --entrar-a-mano") == 2
         assert "Python.Python.3.12" in texto  # instala Python si falta, sin administrador
         assert "responder_glosas_nueva_eps.py" in texto
         assert "textos_respuesta_nueva_eps.json" in texto
@@ -470,12 +478,15 @@ document.getElementById('aceptar').onclick = () => {
   document.getElementById('aviso').style.display = 'none'; };
 </script>"""
 
-LOGIN = """<h3>Ingresar al sistema</h3>
+LOGIN = """<div class="alert alert-warning">Estimado prestador, si la factura a presentar tiene fecha
+de inicio de prestación anterior al 1 de septiembre de 2025. Por favor proceder a radicar sus RIPS y
+soportes en las plataformas habituales definidas por Nueva EPS.</div>
+<h3>Ingresar al sistema</h3>
 <label>Usuario</label><input type="text" id="usuario">
 <label>Contraseña</label><input type="password" id="clave">
 <input type="checkbox" id="recordar"> ¿Recordar cuenta?
 <button id="ingresar" type="button">Ingresar</button>
-<div id="error" class="alert alert-danger" style="display:none">Usuario o contraseña incorrectos</div>
+<div id="error" class="alert alert-danger" style="display:none">Usuario o contraseña inválidos, o usuario inactivo.</div>
 <script>
 document.getElementById('ingresar').onclick = async () => {
   const u = document.getElementById('usuario').value;
@@ -702,8 +713,40 @@ def test_entra_y_atiende_el_aviso_confirmo_lectura(portal):
 def test_con_clave_mala_dice_lo_que_dijo_el_portal(portal, monkeypatch):
     page, _ = portal
     monkeypatch.setattr(bot, "ESPERA_LOGIN_S", 2.0)
-    with pytest.raises(bot.ErrorPortal, match="Usuario o contraseña incorrectos"):
+    with pytest.raises(bot.ErrorPortal, match="Usuario o contraseña inválidos") as error:
         bot.iniciar_sesion(page, "malo", "clave")
+    # El 19-11 el mensaje traía pegado el cartel amarillo de los RIPS: ya no.
+    assert "Estimado prestador" not in str(error.value)
+
+
+_LA_PERSONA_ENTRA = """
+if (location.pathname === '/cuentas/') setTimeout(() => {
+  document.getElementById('usuario').value = 'bueno';
+  document.getElementById('clave').value = 'x';
+  document.getElementById('ingresar').click();
+}, __MS__);
+"""
+
+
+def test_entrar_a_mano_espera_a_que_la_persona_entre(portal, monkeypatch):
+    """--entrar-a-mano: el robot no escribe nada; la persona entra en la ventana."""
+    page, falso = portal
+    monkeypatch.setattr(bot, "ESPERA_A_MANO_S", 10.0)
+    page.add_init_script(_LA_PERSONA_ENTRA.replace("__MS__", "1200"))
+    bot.iniciar_sesion(page, a_mano=True)
+    assert bot.hay_sesion(page)
+    assert falso.cuantas("POST", r"/cuentas/Login$") == 1
+
+
+def test_si_la_clave_no_sirve_espera_que_la_corrijan_en_la_ventana(portal, monkeypatch):
+    """El 19-11 la primera prueba falló por una letra de más en el usuario y el robot se
+    cerró. Con la ventana a la vista, ahora espera a que la persona lo corrija."""
+    page, _ = portal
+    monkeypatch.setattr(bot, "ESPERA_LOGIN_S", 1.5)
+    monkeypatch.setattr(bot, "ESPERA_A_MANO_S", 12.0)
+    page.add_init_script(_LA_PERSONA_ENTRA.replace("__MS__", "5000"))
+    bot.iniciar_sesion(page, "malo", "clave", puede_esperar=True)
+    assert bot.hay_sesion(page)
 
 
 def test_reconocer_toma_nota_y_no_deja_guardar_nada(portal, tmp_path):
