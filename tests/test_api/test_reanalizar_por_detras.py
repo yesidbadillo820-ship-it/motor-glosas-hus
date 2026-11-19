@@ -15,9 +15,10 @@ misma ruta contesta enseguida y el re-análisis corre aparte. El resultado se
 recoge con `GET /analizar/resultado/{trace_id}`, como en «Analizar». Sin número
 la ruta espera hasta el final, como siempre.
 
-Y con la «IA de pago», «Re-analizar» lee los soportes de la factura igual que
-«Analizar» (PN-44: «se necesita que vea el soporte y saque un buen concepto»).
-Antes le pasaba a la IA los soportes vacíos.
+Y «Re-analizar» lee los soportes de la factura igual que «Analizar». Antes le
+pasaba a la IA los soportes vacíos. El 18-11 se hizo con la «IA de pago» (PN-44:
+«se necesita que vea el soporte y saque un buen concepto»), y desde el 19-11
+también con «Automático» (PN-47, Yesid: «si claro debe leer los soportes»).
 
 Corre el motor de verdad, con la IA reemplazada por un texto fijo.
 """
@@ -72,6 +73,17 @@ def _esperar(client, numero: str, segundos: float = 10.0) -> dict:  # noqa: F811
     return ultimo
 
 
+def _sin_soportes_en_el_indice(monkeypatch) -> None:
+    """Un índice de soportes que no tiene nada de ninguna factura."""
+    import app.services.soportes_autodiscovery_service as sas
+
+    class _SinNada:
+        def lookup(self, factura, auto_rebuild=True):
+            return []
+
+    monkeypatch.setattr(sas, "get_indexer", lambda: _SinNada())
+
+
 def _la_glosa(db_session, gid: int) -> GlosaRecord:  # noqa: F811
     db_session.expire_all()
     return db_session.get(GlosaRecord, gid)
@@ -108,7 +120,13 @@ def test_con_numero_contesta_enseguida_y_no_espera_a_la_ia(client, db_session, m
     assert _esperar(client, "n-1")["estado"] == "listo"
 
 
-def test_el_resultado_es_el_mismo_de_la_ruta_de_siempre(client, db_session, llamadas_ia):  # noqa: F811
+def test_el_resultado_es_el_mismo_de_la_ruta_de_siempre(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+    monkeypatch,
+):
+    _sin_soportes_en_el_indice(monkeypatch)
     g = _guardada(db_session)
 
     r = client.post(f"/glosas/{g.id}/reanalizar", json={"tono": "conciliador", "trace_id": "n-2"})
@@ -130,10 +148,13 @@ def test_el_resultado_es_el_mismo_de_la_ruta_de_siempre(client, db_session, llam
         "estado",
         "codigo_respuesta",
         "soportes_leidos",
+        "soportes_en_el_indice",
         "avisos",
     }
-    # Sin la IA de pago no se leyeron los soportes: se dice con None, no con 0.
-    assert resultado["soportes_leidos"] is None and resultado["avisos"] == []
+    # Desde el 19-11 (PN-47) los busca también en «Automático»: el índice no
+    # tiene ninguno de esta factura, y eso se dice con 0, no con None.
+    assert (resultado["soportes_leidos"], resultado["soportes_en_el_indice"]) == (0, 0)
+    assert resultado["avisos"] == []
     despues = _la_glosa(db_session, g.id)
     assert despues.dictamen == resultado["dictamen"] != "<div>papel de antes</div>"
     assert despues.modelo_ia == "prueba/fija"
@@ -458,24 +479,129 @@ def test_lee_lo_mismo_que_analizar(
     assert en_analizar and sorted(set(rotulo.findall("\n".join(pedidos)))) == en_analizar
 
 
-def test_en_automatico_queda_como_estaba(
+def test_en_automatico_tambien_lee_los_soportes(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    expediente_en_el_share,  # noqa: F811
+    monkeypatch,
+):
+    """Yesid, 19-11-2026, al preguntarle si «Re-analizar» en «Automático» también
+    debía leer los soportes (P-228): «si claro debe leer los soportes» (PN-47).
+    Hasta ese día, en «Automático» la IA solo sabía cómo se llamaban los
+    archivos."""
+    pedidos = _lo_que_recibe_la_ia(monkeypatch)
+    g = _de_estancia(db_session)
+
+    r = client.post(f"/glosas/{g.id}/reanalizar", json={"trace_id": "auto-1"})
+    assert r.status_code == 202, r.text
+    e = _esperar(client, "auto-1")
+
+    assert e["estado"] == "listo", e
+    todo = "\n".join(pedidos)
+    assert pedidos, "la IA no se llamó"
+    # Lo que dicen los documentos, no solo cómo se llaman.
+    assert "texto clínico" in todo
+    assert "═══ SOPORTE AUTO (HEV): HEV_900006037_HUS538275.pdf" in todo
+    assert "═══ SOPORTE AUTO (EPI): EPI_900006037_HUS538275.pdf" in todo
+    # Y la pantalla sabe cuántos leyó y cuántos tiene el índice.
+    assert e["resultado"]["soportes_leidos"] == 5
+    assert e["resultado"]["soportes_en_el_indice"] == 13
+
+
+def test_en_automatico_lee_lo_mismo_que_con_la_ia_de_pago(
     con_la_ia_de_pago,
     db_session,  # noqa: F811
     expediente_en_el_share,  # noqa: F811
     monkeypatch,
 ):
-    """Sin la IA de pago, «Re-analizar» sigue sin el texto de los soportes: la IA
-    sabe cómo se llaman los archivos y nada más. Leerlos siempre tarda más y
-    puede costar: lo decide Yesid (P-228)."""
+    """La misma función, los mismos documentos: lo que cambia es quién escribe."""
+    import re as _re
+
+    rotulo = _re.compile(r"═══ SOPORTE AUTO \((\w+)\)")
     pedidos = _lo_que_recibe_la_ia(monkeypatch)
     g = _de_estancia(db_session)
 
-    con_la_ia_de_pago.post(f"/glosas/{g.id}/reanalizar", json={"trace_id": "auto-1"})
-    assert _esperar(con_la_ia_de_pago, "auto-1")["estado"] == "listo"
+    con_la_ia_de_pago.post(
+        f"/glosas/{g.id}/reanalizar", json={"modo_ia": "pago", "trace_id": "pago-6"}
+    )
+    assert _esperar(con_la_ia_de_pago, "pago-6")["estado"] == "listo"
+    con_pago = sorted(set(rotulo.findall("\n".join(pedidos))))
+    pedidos.clear()
 
-    todo = "\n".join(pedidos)
-    assert pedidos and "texto clínico" not in todo and "═══ SOPORTE AUTO" not in todo
-    assert "EPI_900006037_HUS538275.pdf" in todo  # el nombre sí lo sabe
+    con_la_ia_de_pago.post(f"/glosas/{g.id}/reanalizar", json={"trace_id": "auto-2"})
+    assert _esperar(con_la_ia_de_pago, "auto-2")["estado"] == "listo"
+
+    assert con_pago and sorted(set(rotulo.findall("\n".join(pedidos)))) == con_pago
+
+
+def test_dice_que_esta_leyendo_los_soportes(client, db_session, monkeypatch):  # noqa: F811
+    """Leer los folios de la historia clínica tarda 1 o 2 minutos: mientras
+    tanto, la tarjeta dice por qué tarda."""
+    from app.api.routers import analizar as ruta
+
+    async def _lento(**_k):
+        await asyncio.sleep(0.4)
+        return "", 0, []
+
+    monkeypatch.setattr(ruta, "_sumar_los_soportes_del_servidor", _lento)
+    _lo_que_recibe_la_ia(monkeypatch)
+    g = _guardada(db_session)
+
+    client.post(f"/glosas/{g.id}/reanalizar", json={"trace_id": "n-13"})
+    notas = set()
+    fin = time.time() + 5
+    while time.time() < fin:
+        e = client.get("/analizar/resultado/n-13").json()
+        if e["estado"] != "en_curso":
+            break
+        notas.add(e["nota"])
+        time.sleep(0.03)
+
+    assert e["estado"] == "listo", e
+    assert (
+        "El motor está leyendo los soportes de la factura para el escrito nuevo. Si tiene que "
+        "leer los folios de la historia clínica, tarda 1 o 2 minutos más."
+    ) in notas, notas
+
+
+def test_en_automatico_con_el_servidor_caido_sale_y_no_dice_que_no_hay(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+    tmp_path,
+):
+    """Como en «Analizar»: sin el servidor el escrito corriente no se frena
+    (solo la IA de pago, PN-44). Sale, y dice que no pudo abrir los soportes.
+    El índice sí los tiene: la pantalla no puede decir que no hay."""
+    import app.services.soportes_autodiscovery_service as sas
+    from tests._servidor_caido import MENSAJE, tumbar_el_servidor
+    from tests.test_api.test_la_ia_lee_lo_que_exige_la_causal import _soportes
+
+    servidor = tmp_path / "prime"
+    servidor.mkdir()
+    soportes = _soportes(servidor)
+
+    class _Indice:
+        def lookup(self, factura, auto_rebuild=True):
+            return soportes if factura == FACTURA else []
+
+    monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+    tumbar_el_servidor(monkeypatch, servidor)
+    pedidos = _lo_que_recibe_la_ia(monkeypatch)
+    g = _de_estancia(db_session)
+
+    client.post(f"/glosas/{g.id}/reanalizar", json={"trace_id": "auto-3"})
+    e = _esperar(client, "auto-3")
+
+    assert e["estado"] == "listo", e
+    assert pedidos, "en «Automático» el re-análisis no se frena sin el servidor"
+    assert "texto clínico" not in "\n".join(pedidos)
+    resultado = e["resultado"]
+    assert resultado["soportes_leidos"] == 0
+    assert resultado["soportes_en_el_indice"] == len(soportes) == 13
+    avisos = " ".join(resultado["avisos"])
+    assert "en el servidor de radicación: no lo alcanza en este momento." in avisos
+    assert MENSAJE in avisos
 
 
 def test_si_la_lectura_de_los_soportes_se_corta_la_ia_de_pago_no_se_llama(
@@ -499,11 +625,35 @@ def test_si_la_lectura_de_los_soportes_se_corta_la_ia_de_pago_no_se_llama(
     e = _esperar(con_la_ia_de_pago, "pago-3")
 
     assert (e["estado"], e["status"]) == ("error", 503)
-    assert (
-        "la lectura de los soportes se cortó por la red, y la IA de pago no se llamó"
-        in (e["detail"])
-    )
+    assert "la lectura de los soportes se cortó por la red, y la IA no se llamó" in (e["detail"])
     assert "El escrito anterior sigue igual." in e["detail"]
+    assert pedidos == []
+    assert _la_glosa(db_session, g.id).dictamen == "<div>papel de antes</div>"
+
+
+def test_en_automatico_si_la_lectura_se_corta_tampoco_se_llama_la_ia(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    monkeypatch,
+):
+    """Como en «Analizar»: sin leer los soportes no hay escrito honesto, y la
+    glosa se queda con el que tenía."""
+    from app.api.routers import analizar as ruta
+    from app.services.pdf_service import ErrorOCR
+
+    async def _se_corta(**_k):
+        raise ErrorOCR("el OCR no contestó en 60 s")
+
+    monkeypatch.setattr(ruta, "_sumar_los_soportes_del_servidor", _se_corta)
+    pedidos = _lo_que_recibe_la_ia(monkeypatch)
+    g = _de_estancia(db_session)
+
+    client.post(f"/glosas/{g.id}/reanalizar", json={"trace_id": "auto-4"})
+    e = _esperar(client, "auto-4")
+
+    assert (e["estado"], e["status"]) == ("error", 503)
+    assert "la lectura de los soportes se cortó por la red, y la IA no se llamó" in e["detail"]
+    assert "de pago" not in e["detail"]
     assert pedidos == []
     assert _la_glosa(db_session, g.id).dictamen == "<div>papel de antes</div>"
 
@@ -558,3 +708,4 @@ def test_si_la_factura_no_tiene_soportes_lo_dice_con_cero(
 
     assert e["estado"] == "listo", e
     assert e["resultado"]["soportes_leidos"] == 0
+    assert e["resultado"]["soportes_en_el_indice"] == 0

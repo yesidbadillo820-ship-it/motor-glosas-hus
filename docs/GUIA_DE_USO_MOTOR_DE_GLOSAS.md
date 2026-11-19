@@ -761,12 +761,25 @@ puede tardar varios minutos).
 - Una glosa no se rehace dos veces a la vez: si ya se está rehaciendo, el motor lo dice
   y no lanza otro.
 
-**Con la IA de pago, rehacer el escrito lee los soportes de la factura** (desde el
-19-11-2026). Antes, al rehacer, la IA solo sabía cómo se llamaban los archivos, no lo
-que decían. Ahora lee los mismos soportes que al analizar una glosa nueva, y al
-terminar la pantalla dice cuántos documentos leyó y lo que no pudo leer. Por eso tarda
-más, y puede costar más que antes al rehacer. Con «Automático» sigue como estaba, sin el
-texto de los soportes.
+**Rehacer el escrito lee los soportes de la factura**, con «Automático» y con la IA de
+pago (desde el 19-11-2026). Antes, al rehacer, la IA solo sabía cómo se llamaban los
+archivos, no lo que decían. Ahora lee los mismos soportes que al analizar una glosa
+nueva:
+- Mientras los lee, la tarjeta de espera lo dice. Al terminar, arriba del escrito sale
+  la tarjeta **Los soportes de este re-análisis**: cuántos documentos leyó y lo que no
+  pudo leer.
+- Si el índice no tiene ningún documento de la factura, lo dice así. Si los tiene pero
+  el motor no pudo abrirlos (por ejemplo, el servidor no contesta), no dice que no hay:
+  dice que no leyó ninguno, y por qué.
+- **Tarda más que antes.** Si la glosa se defiende con la historia clínica, el motor
+  lee sus folios con el auditor forense, que lleva 1 o 2 minutos.
+- **Puede costar, como «Analizar».** Esa lectura de folios es una llamada a la IA de
+  Anthropic, que se cobra también con «Automático». La misma factura con la misma glosa
+  no se vuelve a cobrar en 14 días. Las glosas de tarifas o de cobertura no la hacen.
+- Sin el servidor, «Automático» rehace el escrito igual, y esa tarjeta dice que no pudo
+  abrir los soportes. Con la IA de pago no se lanza, como al analizar.
+- La tarjeta sale con la flecha y con **Re-analizar con IA**. El panel **Reanalizar**
+  del detalle de la glosa también los lee, pero no muestra esa tarjeta.
 
 **Antes de escribir, el motor pregunta lo que falta.** Si falta la factura, las fechas
 o la etapa, sale una pregunta con opciones. Por ejemplo:
