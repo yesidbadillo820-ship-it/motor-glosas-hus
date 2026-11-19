@@ -65,7 +65,7 @@ con «No hay filas válidas». O se deja pasar con la confirmación, o se cambia
 
 - **En el PC (Yesid):** correr la herramienta sin opciones y mandar lo que diga; con
   eso se decide el piloto. Antes, `autodeploy_motor_local.cmd YA`.
-- Lo del tope de la IA en la Importación masiva (arriba): que Yesid diga (P-230).
+- Lo del tope de la IA en la Importación masiva (arriba): que Yesid diga (P-231).
 - Lo que quedó de la tanda de la mañana: los pasos 7, 9, 10 y 11 con lo real.
 - El Word de la guía no se regeneró.
 
