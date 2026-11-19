@@ -40,8 +40,9 @@ antes de calificar, no de memoria.
 | 1. Reconocimiento | **Hecho el 19-11**, con los tres orígenes (versión 2026-11-19, a las 10:40). |
 | 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
-| 4. El cruce | **Primera parte lista el 19-11:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. Falta correrlo en el PC. |
-| 5 a 11 | Siguen la estrategia de abajo. |
+| 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. |
+| 5. Qué trae cada página | **Lista el 19-11, en la noche:** `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Falta correrla en el PC: primero el piloto. |
+| 6 a 11 | Siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -366,6 +367,18 @@ guarda de una sola vez.
    cada factura, cuántos de los ZIP de cada origen son distintos y qué facturas traen
    el mismo PDF que otra, byte por byte. Ese PDF repetido no es un soporte de esa factura:
    hay que mirarlo.
+7. **Busca las sábanas también dentro de los ZIP** (19-11, en la tarde). La del recurso
+   (R07) llegó dentro del ZIP de la notificación, y la primera corrida no la vio: hubo
+   que dársela con `--sabana`. Ahora la encuentra sola y la lee en memoria, una sola vez
+   aunque el ZIP esté repetido.
+8. **Cuenta los PDF de factura por la carpeta de adentro del ZIP.** Sirve para ver si
+   los 2.763 PDF de enero de 2022 están repartidos como las carpetas del CD (520, 681,
+   496 y 1.067). En el resumen para el chat, las palabras de la carpeta que no son
+   conocidas salen cambiadas por «A», y los números largos, por «9».
+9. **Cuenta las facturas por el año de la factura:** reclamadas, con PDF en cada origen,
+   sin PDF y con la 8.1.
+10. **Cruza la 8.1 con lo que dijo Comparta en el recurso**, según si hay PDF con su
+    número en la descarga de la acreencia, con lo reclamado y lo que está en juego.
 
 **Qué no hace:** no abre los PDF. Que haya un PDF con el número no prueba que traiga los
 soportes del Anexo 5. Y que no lo haya no prueba que no se envió: puede tener otro nombre
@@ -387,10 +400,79 @@ cd C:\motor-glosas\repo
 .\tools\RELACIONAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
 ```
 
+## Etapa 5: qué trae cada página del PDF de cada factura (19-11)
+
+Lo pidió Yesid el 19-11: «si de las facturas glosadas que son tantas si trae el soporte
+en el pdf tal con folio tal».
+
+**Qué hace** `tools\LEER_SOPORTES_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/leer_soportes.py` sobre la base de las etapas 1 y 2:
+
+1. **Toma las facturas con la 8.1** (con `--todas`, también las demás) y el PDF que
+   lleva su número, con el mismo cruce de la etapa 4.
+2. **Lee cada página una sola vez.** Un PDF repetido se lee una vez, por la huella:
+   - la página con texto digital, con el texto que sacó la etapa 2;
+   - la escaneada, con OCR en el PC: PyMuPDF y el idioma español de Tesseract, sin
+     internet y sin IA. El texto queda en la base con el método «OCR», en el buscador
+     y con una medida de su calidad, de 0 a 1.
+3. **Dice qué es cada página por sus palabras.** Manda el título: si en las primeras
+   letras sale, por ejemplo, «EPICRISIS» o «FACTURA ELECTRÓNICA DE VENTA», esa es la
+   clase. Si no, gana la que más frases suma. Guarda la frase que lo muestra. Las
+   clases: factura, detalle de cargos, historia clínica, epicrisis, urgencias,
+   consentimiento, autorización, orden o fórmula, resultados de apoyo diagnóstico,
+   medicamentos, cirugía, anestesia, recibido del usuario, RIPS, listado de radicación,
+   documento de identidad, afiliación y contrato. Lo que no encaja queda «sin clase», y
+   lo que trae menos de 30 letras, «ilegible o en blanco».
+4. **Arma la respuesta por factura:** qué trae su PDF y en qué página, por ejemplo
+   «factura: pág. 1 · historia clínica: págs. 2-4 · autorización: pág. 5», y siete
+   preguntas de sí o no: factura, detalle de cargos, registros clínicos, autorización,
+   orden o fórmula, resultados y recibido del usuario.
+5. **Lo cruza con lo que dijo Comparta en el recurso**: «no se aportó nada» o «solo
+   listados de radicación», frente a lo que trae el PDF.
+
+**Qué no hace:**
+- La clase es PRELIMINAR: sale de palabras clave y se revisa a mano antes de usarla.
+- No compara con el Anexo Técnico 5: su texto oficial no está cargado.
+- No es una auditoría médica: no dice si el servicio se prestó (GC-06).
+- Que el PDF traiga un soporte no prueba que Comparta lo recibiera con la acreencia.
+- «Página» es la del PDF. El folio que trae sellado el papel puede ser otro.
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `FOLIOS_POR_FACTURA_<fecha>.xlsx`, con las hojas Resumen, Por_factura (una fila por factura, con dónde está cada copia de su PDF), Paginas (una fila por página: clase, frase, cómo se leyó y calidad) y Palabras_sin_clase (las palabras que más se repiten en lo que no se reconoció, para afinar las clases) |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_FOLIOS_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+| `14_BASE_DE_DATOS` | en `auditoria.db`, el texto del OCR (tabla `paginas`, método «OCR»), la clase de cada página (`folios`) y lo terminado (`folios_hechos`) |
+
+**El idioma del OCR.** Va en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\tessdata\spa.traineddata`.
+Si falta, `--bajar-idioma` lo baja una sola vez del registro público de npm: el paquete
+`@tesseract.js-data/spa` 1.0.0, de unos 10 MB, el mismo que se probó el 19-11. Antes de
+guardarlo comprueba su huella (SHA-256 `0b0fcbb4…7c96`): si no es la del archivo
+probado, no lo guarda. Esa descarga es lo único que sale a internet, y no lleva nada
+del caso.
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. El OCR corre en
+varios procesos a la vez (por defecto, los núcleos del PC menos uno, hasta 4). Primero el
+piloto, con 20 PDF repartidos en toda la lista: dice cuánto tardaría lo demás en ese PC.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --bajar-idioma --piloto 20
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Se puede cortar con Ctrl+C. Al volver a correrlo sigue donde quedó: cada PDF se guarda de
+una sola vez, y lo que ya se leyó no se repite. Si el OCR falla en las primeras páginas,
+para y dice por qué. Si un proceso se cae por falta de memoria, lo dice: se vuelve a
+correr con `--procesos 1`.
+
 ## Qué sale del PC y qué no (GC-03)
 
-- **El programa corre en el PC y no manda nada a ninguna parte.** No usa internet, ni
-  OCR externo, ni IA.
+- **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR
+  externo ni IA. La única vez que uno sale a internet es `--bajar-idioma` de la etapa 5:
+  pide el archivo público del idioma español y no envía nada del caso.
 - **Lo que se pega en el chat es solo `RESUMEN_PARA_EL_CHAT`:** cifras, tipos de
   archivo, extensiones, herramientas y la forma de los nombres, con las letras
   cambiadas por «A» y los números por «9». No trae nombres de archivo ni rutas
@@ -432,10 +514,10 @@ Va ordenada alrededor de la pregunta central (GC-07).
    - si están en lo que se envió;
    - qué pide el Anexo Técnico 5 para ese servicio, tomado del texto oficial;
    - qué falta.
-5. **OCR solo donde haga falta.** Antes se mide con un piloto de 100 páginas. Hoy no
-   hay OCR en el PC: instalarlo lo decide Yesid. Los temporales van a D:, nunca a C:.
-   Los datos críticos de un OCR dudoso (números, valores, fechas) se marcan para
-   revisarlos a mano.
+5. **OCR solo donde haga falta.** Antes se mide con un piloto. Yesid lo aprobó el 19-11
+   (GC-08) y quedó en la etapa 5, sin instalar Tesseract. Nada va a C:. Los datos
+   críticos de un OCR dudoso (números, valores, fechas) se marcan para revisarlos a
+   mano.
 6. **Después**, las etapas 7 a 11 del encargo:
    - la auditoría económica y la de glosas;
    - el cruce integral y el análisis probatorio;
@@ -474,7 +556,8 @@ Va ordenada alrededor de la pregunta central (GC-07).
 - **El OCR no necesita instalar Tesseract** (lo comprobó Claude el 19-11):
   - el PyMuPDF 1.28.2 del PC trae el motor de OCR adentro y solo le falta el idioma
     español, `spa.traineddata` (18 MB);
-  - se guarda en `D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\tessdata`;
+  - se guarda en `D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\tessdata`,
+    y la etapa 5 lo baja sola con `--bajar-idioma`;
   - en la prueba, una factura escaneada inventada salió completa en 0,7 segundos.
   - Faltan Tesseract y OCRmyPDF, y también Ghostscript, Poppler, qpdf, 7-Zip,
     LibreOffice, python-docx, pandas y OpenCV. Hay Python 3.12 con PyMuPDF,

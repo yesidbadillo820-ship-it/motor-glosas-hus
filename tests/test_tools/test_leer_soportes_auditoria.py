@@ -1,0 +1,615 @@
+"""La lectura por página del PDF de cada factura (auditoría Guane / Comparta, 19-11-2026).
+
+Es la etapa 5 y contesta lo que pidió Yesid ese día: «si de las facturas glosadas
+que son tantas si trae el soporte en el pdf tal con folio tal». La herramienta es
+`tools/auditoria_documental/leer_soportes.py` y corre sobre la base de las etapas 1
+y 2, con el cruce por nombre de `relacionar.py`.
+
+Lo que se comprueba aquí, con carpetas inventadas (ninguna factura ni paciente de
+verdad):
+- cada página se clasifica por sus palabras, y manda el título;
+- la página con texto digital se lee con ese texto, y la escaneada con el OCR;
+- el texto del OCR queda en la base y en el buscador;
+- un PDF repetido se lee una sola vez, y de cada factura se dice dónde están sus
+  copias;
+- se puede cortar y seguir, y si el OCR falla en todo, para;
+- sin el idioma del OCR no sigue, y el idioma se baja con su huella comprobada;
+- los originales no cambian, y el resumen para el chat solo trae cifras (GC-03).
+
+El OCR de las pruebas es de mentira (lee lo que la página escaneada «dice» de los
+datos del PDF), para que corran en cualquier parte. La de abajo del todo usa el OCR
+de verdad, en dos procesos, y solo corre donde está el idioma español
+(`AUDITORIA_TESSDATA` = la carpeta con `spa.traineddata`).
+"""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import io
+import json
+import os
+import sqlite3
+import sys
+import tarfile
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools" / "auditoria_documental"))
+import leer_soportes as ls  # noqa: E402
+import procesar as pr  # noqa: E402
+import reconocimiento as rc  # noqa: E402
+
+from .test_relacionar_auditoria import _PACIENTE, _csv, _foto, _sabana, _zip  # noqa: E402
+
+pymupdf = pytest.importorskip("pymupdf")
+openpyxl = pytest.importorskip("openpyxl")
+
+_FACTURA_139632 = (
+    "CLINICA DE PRUEBA S.A.S. NIT 804006936\nFACTURA ELECTRONICA DE VENTA No. 139632\n"
+    "PACIENTE: JUAN PEREZ\nCONSULTA DE URGENCIAS\nTOTAL A PAGAR 51.500"
+)
+_HISTORIA = (
+    "CLINICA DE PRUEBA\nHISTORIA CLINICA\nMOTIVO DE CONSULTA: DOLOR INVENTADO\n"
+    "ENFERMEDAD ACTUAL: CUADRO DE PRUEBA\nDIAGNOSTICO: DE PRUEBA"
+)
+_AUTORIZACION = (
+    "EPS DE PRUEBA\nAUTORIZACION DE SERVICIOS No. 777\nSERVICIO AUTORIZADO PARA LA FACTURA 139632"
+)
+_EPICRISIS = "EPICRISIS\nMOTIVO DE CONSULTA: PRUEBA\nENFERMEDAD ACTUAL: PRUEBA\nCONDICIONES DE EGRESO: BUENAS"
+_FACTURA_CGU = (
+    "FACTURA ELECTRONICA DE VENTA CGU 183132\nCLINICA DE PRUEBA\nTOTAL A PAGAR 43.471.170"
+)
+
+
+def _png() -> bytes:
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 20, 20), False)
+    pix.clear_with(180)
+    return pix.tobytes("png")
+
+
+def _pdf_de_paginas(paginas: list[tuple[str, str]]) -> bytes:
+    """Un PDF inventado. Cada página es ("digital", su texto) o ("escaneada", lo que
+    leería el OCR). La escaneada solo trae una imagen; lo que «dice» va en los datos
+    del PDF, para el OCR de mentira."""
+    doc = pymupdf.open()
+    ocr = {}
+    for n, (tipo, texto) in enumerate(paginas, 1):
+        pagina = doc.new_page()
+        if tipo == "digital":
+            pagina.insert_textbox(pymupdf.Rect(50, 50, 550, 800), texto, fontsize=11)
+        else:
+            pagina.insert_image(pymupdf.Rect(50, 50, 250, 250), stream=_png())
+            ocr[str(n)] = texto
+    doc.set_metadata({"keywords": json.dumps(ocr)})
+    return doc.tobytes()
+
+
+def _escaneada_de_verdad(texto: str) -> bytes:
+    """Una página que solo es imagen: el texto se dibuja y se fotografía."""
+    fuente = pymupdf.open()
+    p = fuente.new_page()
+    p.insert_textbox(pymupdf.Rect(50, 50, 550, 800), texto, fontsize=16)
+    pix = p.get_pixmap(dpi=150)
+    doc = pymupdf.open()
+    nueva = doc.new_page()
+    nueva.insert_image(nueva.rect, pixmap=pix)
+    return doc.tobytes()
+
+
+_PDF_139632 = [
+    ("digital", _FACTURA_139632),
+    ("digital", _HISTORIA),
+    ("escaneada", _AUTORIZACION),
+    ("escaneada", ""),
+]
+
+
+def _armar(tmp_path: Path, pdf_139632: bytes) -> tuple[Path, Path, Path, Path]:
+    """Las dos descargas del caso, inventadas y ya pasadas por las etapas 1 y 2.
+    - 139632 (8.1): su PDF de 4 páginas, en la acreencia y, idéntico, en un ZIP de
+      adentro del recurso;
+    - 150000 (8.1): sin PDF;
+    - 139700 y CGU-183132 (sin 8.1): un PDF cada una."""
+    o1, o2 = tmp_path / "recurso", tmp_path / "acreencia"
+    o1.mkdir()
+    o2.mkdir()
+    (o1 / "FUPRR__R07-000999.pdf").write_bytes(
+        _pdf_de_paginas([("digital", "FORMULARIO DEL RECURSO, INVENTADO PARA LA PRUEBA")])
+    )
+    (o1 / "D07_804006936_carpeta_08-34-58.csv").write_bytes(_csv())
+    _sabana(o1 / "Sabana Calificacion Acreencia -R07-000999.xlsx", "R07-000999", True)
+    (o1 / "D07_804006936_RADICACION_CUENTAS (1).zip").write_bytes(
+        _zip(
+            {
+                "D07_804006936_RADICACION_CUENTAS-2 (9).zip": _zip(
+                    {"D07_804006936_139632.pdf": pdf_139632}
+                ),
+                f"HISTORIA {_PACIENTE}.pdf": _pdf_de_paginas(
+                    [("digital", "UN DOCUMENTO SUELTO QUE NO ES DE NINGUNA FACTURA")]
+                ),
+            }
+        )
+    )
+    (o2 / "FUPD_D07-000999.pdf").write_bytes(
+        _pdf_de_paginas([("digital", "FORMULARIO DE LA ACREENCIA, INVENTADO PARA LA PRUEBA")])
+    )
+    (o2 / "D07_804006936_carpeta_08-33-05.csv").write_bytes(_csv())
+    _sabana(o2 / "Sabana Calificacion Acreencia -D07-000999.xlsx", "D07-000999", False)
+    carpeta = "DOCUMENTOS SOPORTE DE LA ACREENCIA/FACTURAS 2019"
+    (o2 / "D07_804006936_SOPORTES.1.zip").write_bytes(
+        _zip(
+            {
+                f"{carpeta}/D07_804006936_139632.pdf": pdf_139632,
+                f"{carpeta}/D07_804006936_139700.pdf": _pdf_de_paginas([("escaneada", _EPICRISIS)]),
+                f"{carpeta}/D07_804006936_CGU_183132.pdf": _pdf_de_paginas(
+                    [("digital", _FACTURA_CGU)]
+                ),
+            }
+        )
+    )
+    destino = tmp_path / "AUDITORIA"
+    assert (
+        rc.main(
+            [
+                "--origen",
+                str(o1),
+                "--origen",
+                str(o2),
+                "--destino",
+                str(destino),
+                "--muestra-lectura-mb",
+                "1",
+                "--sin-excel",
+            ]
+        )
+        == 0
+    )
+    assert pr.main(["--destino", str(destino), "--sin-excel"]) == 0
+    tessdata = tmp_path / "tessdata"
+    tessdata.mkdir()
+    (tessdata / "spa.traineddata").write_bytes(b"idioma de mentira: el OCR de la prueba no lo lee")
+    return o1, o2, destino, tessdata
+
+
+@pytest.fixture
+def caso(tmp_path):
+    return _armar(tmp_path, _pdf_de_paginas(_PDF_139632))
+
+
+@pytest.fixture
+def ocr_falso(monkeypatch):
+    """El OCR de mentira: devuelve lo que la página escaneada «dice» en los datos del
+    PDF, y anota cada página que se le pidió."""
+    llamadas: list[int] = []
+
+    def ocr(pagina, tessdata, dpi=300):
+        llamadas.append(pagina.number + 1)
+        return json.loads(pagina.parent.metadata.get("keywords") or "{}").get(
+            str(pagina.number + 1), ""
+        )
+
+    monkeypatch.setattr(ls, "ocr_de_la_pagina", ocr)
+    return llamadas
+
+
+def _correr(destino: Path, tessdata: Path, *mas: str) -> int:
+    return ls.main(
+        ["--destino", str(destino), "--tessdata", str(tessdata), "--procesos", "1", *mas]
+    )
+
+
+def _resumen(destino: Path) -> str:
+    r = sorted((destino / "00_CONTROL_Y_BITACORA").glob("RESUMEN_PARA_EL_CHAT_FOLIOS_*.txt"))
+    assert r
+    return r[-1].read_text(encoding="utf-8")
+
+
+def _hoja(destino: Path, nombre: str) -> list[dict]:
+    excel = sorted(
+        (destino / "08_CRUCE_DEMANDA_FACTURAS_SOPORTES").glob("FOLIOS_POR_FACTURA_*.xlsx")
+    )
+    assert excel
+    wb = openpyxl.load_workbook(excel[-1], read_only=True)
+    filas = list(wb[nombre].iter_rows(values_only=True))
+    wb.close()
+    return [dict(zip(filas[0], f)) for f in filas[1:]]
+
+
+def _por_factura(destino: Path) -> dict[str, dict]:
+    return {str(f["factura"]): f for f in _hoja(destino, "Por_factura")}
+
+
+def _base(destino: Path) -> sqlite3.Connection:
+    return sqlite3.connect(destino / "14_BASE_DE_DATOS" / rc.NOMBRE_BASE)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  1 · Qué es cada página
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@pytest.mark.parametrize(
+    "texto, clase",
+    [
+        (_FACTURA_139632, "factura"),
+        (_HISTORIA, "historia clínica"),
+        # Manda el título: la epicrisis trae también motivo de consulta y enfermedad actual.
+        (_EPICRISIS, "epicrisis"),
+        (_AUTORIZACION, "autorización"),
+        (
+            "LABORATORIO CLÍNICO DE PRUEBA\nHEMOGRAMA\nVALORES DE REFERENCIA 12 A 16",
+            "resultado de apoyo diagnóstico",
+        ),
+        ("FÓRMULA MÉDICA\nACETAMINOFÉN 500 MG CADA 8 HORAS POR 3 DÍAS", "orden o fórmula médica"),
+        (
+            "CONSTANCIA DE ATENCIÓN DEL SERVICIO PRESTADO\nFIRMA DEL USUARIO ____",
+            "recibido del usuario",
+        ),
+        (
+            "RELACIÓN DE CUENTAS RADICADAS EN LA EPS DE PRUEBA, MES DE JULIO",
+            "listado de radicación",
+        ),
+        ("CONSENTIMIENTO INFORMADO PARA EL PROCEDIMIENTO DE PRUEBA", "consentimiento informado"),
+        # Una factura que nombra la autorización más abajo sigue siendo factura.
+        (_FACTURA_139632 + "\nNUMERO DE AUTORIZACION 777", "factura"),
+        ("hola", "ilegible o en blanco"),
+        ("", "ilegible o en blanco"),
+        ("UN TEXTO CUALQUIERA QUE NO DICE NADA DE NINGÚN SOPORTE CONOCIDO", "sin clase"),
+    ],
+)
+def test_clasifica_cada_pagina_por_sus_palabras(texto, clase):
+    assert ls.clasificar_pagina(texto)[0] == clase
+
+
+def test_la_frase_que_lo_muestra_sale_del_texto_de_la_pagina():
+    clase, frase = ls.clasificar_pagina(_HISTORIA)
+    assert clase == "historia clínica"
+    assert "HISTORIA CLINICA" in frase
+    assert frase in ls.normalizar(_HISTORIA)
+
+
+def test_las_paginas_se_dicen_en_tramos():
+    assert ls.rangos([5, 1, 2, 3]) == "1-3, 5"
+    assert ls.paginas_texto([3]) == "pág. 3"
+    assert ls.paginas_texto([2, 3, 4, 7]) == "págs. 2-4, 7"
+
+
+def test_la_calidad_del_ocr_va_de_cero_a_uno():
+    assert ls.calidad_del_texto("HISTORIA CLÍNICA DEL PACIENTE, MOTIVO DE CONSULTA") == 1.0
+    assert ls.calidad_del_texto("a#1 b@2 c%3 ;;; 1x2 3y4 xx9") < 0.5
+    assert ls.calidad_del_texto("") == 0.0
+
+
+@pytest.mark.parametrize(
+    "texto, esta",
+    [
+        ("FACTURA No. 139632", True),
+        ("FE139632", True),
+        ("0139632", True),
+        ("1396320", False),
+        ("", False),
+    ],
+)
+def test_el_numero_de_la_factura_en_la_pagina(texto, esta):
+    assert ls.numero_en_el_texto("139632", texto) is esta
+
+
+def test_el_piloto_toma_pdf_repartidos_en_toda_la_lista():
+    assert ls.repartidos(list(range(10)), 3) == [0, 3, 6]
+    assert ls.repartidos([1, 2], 5) == [1, 2]
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  2 · La corrida
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def test_dice_que_trae_el_pdf_de_cada_factura_glosada_y_en_que_pagina(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    f = _por_factura(destino)
+    assert set(f) == {"139632", "150000"}  # solo las de la 8.1
+    a = f["139632"]
+    assert a["qué trae y en qué página del PDF (preliminar)"] == (
+        "factura: pág. 1 · historia clínica: pág. 2 · autorización: pág. 3"
+    )
+    assert a["páginas"] == 4
+    assert a["páginas ilegibles o en blanco"] == 1
+    assert a["trae factura"] == "sí"
+    assert a["trae registros clínicos"] == "sí"
+    assert a["trae autorización"] == "sí"
+    assert a["trae orden o fórmula"] == "no"
+    assert a["el número de la factura aparece en alguna página"] == "sí"
+    assert a["lo que dijo Comparta en el recurso"] == (
+        "listados de radicación, no los soportes del Anexo 5"
+    )
+    assert a["estado"].startswith("LEÍDO")
+    b = f["150000"]
+    assert b["estado"] == "PENDIENTE: no hay PDF con su número en ningún origen"
+    assert not b["trae factura"]  # sin PDF: no se contesta
+
+
+def test_cada_pagina_queda_con_su_clase_su_frase_y_como_se_leyo(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    paginas = [p for p in _hoja(destino, "Paginas") if p["factura"] == "139632"]
+    assert [
+        (p["página del PDF"], p["qué es (preliminar)"], p["cómo se leyó"]) for p in paginas
+    ] == [
+        (1, "factura", "TEXTO_DIGITAL"),
+        (2, "historia clínica", "TEXTO_DIGITAL"),
+        (3, "autorización", "OCR"),
+        (4, "ilegible o en blanco", "OCR"),
+    ]
+    assert "AUTORIZACION DE SERVICIOS" in paginas[2]["la frase que lo muestra"]
+    assert paginas[2]["calidad del OCR (0 a 1)"] > 0.5
+    assert paginas[2]["el número de la factura está en la página"] == "sí"
+
+
+def test_el_texto_del_ocr_queda_en_la_base_y_en_el_buscador(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    con = _base(destino)
+    filas = con.execute(
+        "SELECT pagina, caracteres, texto FROM paginas WHERE metodo='OCR' ORDER BY pagina"
+    ).fetchall()
+    assert [f[0] for f in filas] == [3, 4]
+    assert "AUTORIZACION DE SERVICIOS" in filas[0][2]
+    assert filas[1][1] == 0
+    hallado = con.execute(
+        "SELECT pagina FROM paginas_texto WHERE paginas_texto MATCH 'autorizacion'"
+    ).fetchall()
+    con.close()
+    assert hallado == [(3,)]
+
+
+def test_un_pdf_repetido_se_lee_una_sola_vez_y_se_dice_donde_estan_sus_copias(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    assert ocr_falso == [3, 4]  # las dos escaneadas, una sola vez
+    donde = _por_factura(destino)["139632"]["dónde está el PDF"]
+    assert "origen 1: D07_804006936_RADICACION_CUENTAS (1).zip" in donde
+    assert "origen 2: D07_804006936_SOPORTES.1.zip" in donde
+    assert _por_factura(destino)["139632"]["PDF distintos"] == 1
+
+
+def test_al_volver_a_correrlo_no_repite_lo_terminado(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    ocr_falso.clear()
+    assert _correr(destino, tessdata) == 0
+    assert ocr_falso == []
+    assert _por_factura(destino)["139632"]["trae autorización"] == "sí"
+
+
+def test_con_todas_lee_tambien_las_que_no_tienen_la_81(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata, "--todas") == 0
+    f = _por_factura(destino)
+    assert set(f) == {"139632", "150000", "139700", "CGU-183132"}
+    assert f["139700"]["glosa 8.1"] == "no"
+    assert f["139700"]["qué trae y en qué página del PDF (preliminar)"] == "epicrisis: pág. 1"
+    assert f["139700"]["trae registros clínicos"] == "sí"
+    assert f["CGU-183132"]["qué trae y en qué página del PDF (preliminar)"] == "factura: pág. 1"
+    assert f["CGU-183132"]["trae registros clínicos"] == "no"
+
+
+def test_si_se_corta_sigue_donde_quedo(caso, ocr_falso, monkeypatch, capsys):
+    _o1, _o2, destino, tessdata = caso
+    bueno = ls.ocr_de_la_pagina
+
+    def se_corta(pagina, tessdata, dpi=300):
+        if "EPICRISIS" in (pagina.parent.metadata.get("keywords") or ""):
+            raise KeyboardInterrupt
+        return bueno(pagina, tessdata, dpi)
+
+    monkeypatch.setattr(ls, "ocr_de_la_pagina", se_corta)
+    assert _correr(destino, tessdata, "--todas") == 130
+    assert "sigue donde quedó" in capsys.readouterr().out
+    con = _base(destino)
+    hechos = con.execute("SELECT COUNT(*) FROM folios_hechos").fetchone()[0]
+    con.close()
+    assert hechos >= 1  # el de la 139632, que va primero, quedó guardado
+    monkeypatch.setattr(ls, "ocr_de_la_pagina", bueno)
+    ocr_falso.clear()
+    assert _correr(destino, tessdata, "--todas") == 0
+    assert ocr_falso == [1]  # solo la epicrisis: lo de antes no se repite
+    assert _por_factura(destino)["139700"]["qué trae y en qué página del PDF (preliminar)"] == (
+        "epicrisis: pág. 1"
+    )
+
+
+def test_si_el_ocr_falla_en_todo_para_y_luego_lo_rehace(caso, ocr_falso, monkeypatch, capsys):
+    _o1, _o2, destino, tessdata = caso
+    bueno = ls.ocr_de_la_pagina
+
+    def falla(pagina, tessdata, dpi=300):
+        raise RuntimeError("no encuentra el idioma")
+
+    monkeypatch.setattr(ls, "ERRORES_PARA_PARAR", 2)
+    monkeypatch.setattr(ls, "ocr_de_la_pagina", falla)
+    assert _correr(destino, tessdata) == 2
+    assert "el OCR falla en todas las páginas: RuntimeError: no encuentra el idioma" in (
+        capsys.readouterr().out
+    )
+    monkeypatch.setattr(ls, "ocr_de_la_pagina", bueno)
+    assert _correr(destino, tessdata) == 0
+    assert _por_factura(destino)["139632"]["trae autorización"] == "sí"
+    con = _base(destino)
+    en_el_buscador = con.execute(
+        "SELECT COUNT(*) FROM paginas_texto WHERE paginas_texto MATCH 'autorizacion'"
+    ).fetchone()[0]
+    con.close()
+    assert en_el_buscador == 1  # rehecho limpio, sin repetir
+
+
+def test_el_piloto_lee_pocos_y_calcula_lo_que_falta(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata, "--todas", "--piloto", "1") == 0
+    texto = _resumen(destino)
+    assert "PILOTO: en esta corrida se leyeron 1 PDF." in texto
+    assert "faltan ≈" in texto
+    con = _base(destino)
+    assert con.execute("SELECT COUNT(*) FROM folios_hechos").fetchone()[0] == 1
+    con.close()
+
+
+def test_sin_el_idioma_del_ocr_no_sigue_y_dice_como_bajarlo(caso, ocr_falso, capsys):
+    _o1, _o2, destino, _tessdata = caso
+    assert ls.main(["--destino", str(destino), "--procesos", "1"]) == 2
+    salida = capsys.readouterr().out
+    assert "falta el idioma español del OCR" in salida
+    assert "--bajar-idioma" in salida
+    assert ocr_falso == []
+
+
+def _paquete_npm(contenido: bytes) -> bytes:
+    datos = io.BytesIO()
+    with tarfile.open(fileobj=datos, mode="w:gz") as tar:
+        comprimido = gzip.compress(contenido)
+        info = tarfile.TarInfo(ls.MIEMBRO_DEL_IDIOMA)
+        info.size = len(comprimido)
+        tar.addfile(info, io.BytesIO(comprimido))
+    return datos.getvalue()
+
+
+def test_el_idioma_se_baja_solo_si_su_huella_es_la_del_archivo_probado(tmp_path, monkeypatch):
+    paquete = tmp_path / "spa-1.0.0.tgz"
+    paquete.write_bytes(_paquete_npm(b"un idioma que no es el probado"))
+    carpeta = tmp_path / "tessdata"
+    problema = ls.bajar_idioma(carpeta, paquete.as_uri())
+    assert "no es el archivo probado" in problema
+    assert not (carpeta / "spa.traineddata").exists()
+    monkeypatch.setattr(
+        ls, "HUELLA_DEL_IDIOMA", hashlib.sha256(b"un idioma que no es el probado").hexdigest()
+    )
+    assert ls.bajar_idioma(carpeta, paquete.as_uri()) is None
+    assert (carpeta / "spa.traineddata").read_bytes() == b"un idioma que no es el probado"
+
+
+def test_sin_internet_el_idioma_no_se_baja_y_lo_dice(tmp_path):
+    problema = ls.bajar_idioma(tmp_path / "tessdata", (tmp_path / "no-existe.tgz").as_uri())
+    assert problema.startswith("no se pudo bajar")
+
+
+def test_no_toca_los_originales(caso, ocr_falso):
+    o1, o2, destino, tessdata = caso
+    antes = (_foto(o1), _foto(o2))
+    assert _correr(destino, tessdata, "--todas") == 0
+    assert (_foto(o1), _foto(o2)) == antes
+
+
+def test_el_resumen_para_el_chat_solo_trae_cifras(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata, "--todas") == 0
+    texto = _resumen(destino)
+    for prohibido in (
+        _PACIENTE,
+        ".pdf",
+        ".zip",
+        "MOTIVO DE CONSULTA",
+        "AUTORIZACION DE SERVICIOS",
+        "777",
+    ):
+        assert prohibido not in texto, prohibido
+
+
+def test_el_resumen_cruza_lo_que_trae_el_pdf_con_lo_que_dijo_comparta(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    texto = _resumen(destino)
+    assert "FACTURAS CON LA GLOSA 8.1: 2" in texto
+    assert "  sin PDF con su número: 1" in texto
+    assert "PÁGINAS: 4 · con texto digital: 2 · con OCR: 2 · sin leer: 0" in texto
+    assert "  trae registros clínicos: 1" in texto
+    i = texto.index("LAS MISMAS, SEGÚN LO QUE DIJO COMPARTA EN EL RECURSO")
+    assert texto[i:].splitlines()[1:3] == [
+        "  listados de radicación, no los soportes del Anexo 5",
+        "      1 leídas · con registros clínicos: 1 (reclamado $51.500) · con autorización: 1"
+        " · solo cobro o nada: 0",
+    ]
+
+
+def test_deja_la_bitacora_y_la_copia_de_los_programas(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    bitacora = (destino / "00_CONTROL_Y_BITACORA" / "BITACORA_PROCESAMIENTO.md").read_text(
+        encoding="utf-8"
+    )
+    assert "Etapa 5: qué trae cada página del PDF de cada factura" in bitacora
+    copias = {p.name.split("_")[0] for p in (destino / "13_HERRAMIENTAS_Y_SCRIPTS").glob("*.py")}
+    assert {"leer", "relacionar", "reconocimiento"} <= copias
+
+
+def test_sin_la_etapa_2_no_sigue(tmp_path, capsys):
+    destino = tmp_path / "AUDITORIA"
+    (destino / "14_BASE_DE_DATOS").mkdir(parents=True)
+    sqlite3.connect(destino / "14_BASE_DE_DATOS" / rc.NOMBRE_BASE).close()
+    assert ls.main(["--destino", str(destino), "--procesos", "1"]) == 2
+    assert "falta la etapa 2" in capsys.readouterr().out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  3 · Las piezas
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def test_lee_un_documento_dentro_de_un_zip_de_adentro(tmp_path):
+    adentro = _zip({"carpeta/D07_804006936_139632.pdf": b"%PDF de prueba"})
+    (tmp_path / "afuera.zip").write_bytes(_zip({"otro.zip": adentro, "suelto.pdf": b"%PDF suelto"}))
+    lector = ls.Lector({1: tmp_path})
+    try:
+        assert (
+            lector.leer(1, "afuera.zip", "otro.zip!/carpeta/D07_804006936_139632.pdf")
+            == b"%PDF de prueba"
+        )
+        assert lector.leer(1, "afuera.zip", "suelto.pdf") == b"%PDF suelto"
+    finally:
+        lector.cerrar()
+
+
+def test_un_pdf_que_no_abre_o_con_clave_no_tumba_la_lectura():
+    assert ls.ocr_del_documento(b"esto no es un PDF", None, "", 300)["error"].startswith("no abre")
+    doc = pymupdf.open()
+    doc.new_page()
+    con_clave = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="x", owner_pw="y")
+    assert ls.ocr_del_documento(con_clave, None, "", 300)["error"] == "protegido con clave"
+
+
+def test_el_bot_de_windows_busca_el_python_del_motor_y_conserva_crlf():
+    crudo = (RAIZ / "tools" / "LEER_SOPORTES_AUDITORIA.cmd").read_bytes()
+    assert not crudo.replace(b"\r\n", b"").count(b"\n")
+    texto = crudo.decode("utf-8")
+    assert "venv\\Scripts\\python.exe" in texto
+    assert "tools\\auditoria_documental\\leer_soportes.py %*" in texto
+    assert "sesion normal" in texto.lower()
+    assert "--piloto" in texto
+    assert "pause" in texto
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  4 · El OCR de verdad (solo donde está el idioma español)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@pytest.mark.skipif(
+    not (Path(os.environ.get("AUDITORIA_TESSDATA", "-")) / "spa.traineddata").is_file(),
+    reason="el OCR de verdad necesita AUDITORIA_TESSDATA con spa.traineddata",
+)
+def test_el_ocr_de_verdad_en_dos_procesos(tmp_path):
+    doc = pymupdf.open(stream=_pdf_de_paginas([("digital", _FACTURA_139632)]), filetype="pdf")
+    doc.insert_pdf(pymupdf.open(stream=_escaneada_de_verdad(_HISTORIA), filetype="pdf"))
+    _o1, _o2, destino, _tessdata = _armar(tmp_path, doc.tobytes())
+    tessdata = os.environ["AUDITORIA_TESSDATA"]
+    assert ls.main(["--destino", str(destino), "--tessdata", tessdata, "--procesos", "2"]) == 0
+    a = _por_factura(destino)["139632"]
+    assert (
+        a["qué trae y en qué página del PDF (preliminar)"]
+        == "factura: pág. 1 · historia clínica: pág. 2"
+    )
+    pagina = [p for p in _hoja(destino, "Paginas") if p["factura"] == "139632"][1]
+    assert pagina["cómo se leyó"] == "OCR"
+    assert pagina["calidad del OCR (0 a 1)"] >= 0.8

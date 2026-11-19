@@ -81,15 +81,10 @@ Windows y no en UTF-8. Se le dio a Yesid el comando para repararla.
 
 - **Yesid, P-230:** ¿la Clínica tiene el CD del 24-09-2021, o una copia completa? Es lo
   que decide qué se entregó con la acreencia.
-- **Yesid:**
-  - fusionar el PR y correr `RELACIONAR_AUDITORIA` (sesión normal);
-  - pegar en el chat el resumen del cruce;
-  - bajar `spa.traineddata` para el OCR, si no lo ha hecho.
-- **Claude:**
-  - leer el resumen del cruce;
-  - armar la herramienta del OCR, solo para los PDF distintos y empezando por los de las
-    1.741 facturas de la 8.1;
-  - cargar el texto oficial del Anexo Técnico 5 de la Res. 3047 de 2008.
+- **Hecho el 19-11:** Yesid fusionó el PR y corrió el cruce; Claude leyó el resumen y
+  armó la herramienta del OCR. Lo que queda está en la nota «la lectura por página con
+  OCR y el cruce por carpeta», del mismo día.
+- **Claude:** cargar el texto oficial del Anexo Técnico 5 de la Res. 3047 de 2008.
 
 #### LO QUE SIGUE
 
