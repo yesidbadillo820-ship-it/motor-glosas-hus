@@ -210,6 +210,49 @@ class TestLoQueNoSeToma:
         assert _hallazgo(db, g).tipo_motivo == "FECHA_FUTURA"
 
 
+class TestSinNumeroDeFactura:
+    """19-11-2026, al correrla en el PC: 2.892 de las 2.921 sin fecha segura no
+    tienen número de factura. Sin él, «la misma factura» es cualquier glosa del
+    libro que tampoco lo tenga: no se busca, y lo dice."""
+
+    @pytest.mark.parametrize("factura", ["", "N/A", "  ", "n/a"])
+    def test_no_toma_la_fecha_de_otra_glosa_del_libro_sin_factura(self, db, factura):
+        g = _analizada(db, factura=factura)
+        _del_libro(db, factura=factura)
+
+        h = _hallazgo(db, g)
+
+        assert h.fecha is None and h.de_la_glosa is None and h.gemelas == []
+        assert (h.tipo_motivo, h.motivo) == ("SIN_FACTURA", fr.SIN_FACTURA)
+
+    def test_una_glosa_del_libro_sin_factura_no_se_usa(self, db):
+        _del_libro(db, factura="")
+        _del_libro(db, factura="N/A")
+        _del_libro(db)
+        assert list(fr._del_libro(db)) == ["HUS0000548170"]
+
+    def test_el_diagnostico_lo_cuenta_aparte(self, db):
+        _analizada(db, factura="")
+        _analizada(db, factura="HUS0000548171")
+        _del_libro(db, factura="")
+
+        d = fr.diagnostico(db, hoy=HOY)
+
+        assert d["encontradas"] == 0
+        assert d["por_motivo"] == {
+            "la glosa no tiene número de factura": 1,
+            "no hay glosa del libro con esa factura": 1,
+        }
+
+    def test_arreglar_no_le_pone_ninguna(self, db):
+        g = _analizada(db, factura="")
+        _del_libro(db, factura="")
+
+        assert fr.poner_fechas(db, quien="x", hoy=HOY)["puestas"] == 0
+        db.refresh(g)
+        assert g.fecha_recepcion is None and db.query(AuditLogRecord).count() == 0
+
+
 class TestCualesSeMiran:
     def test_solo_las_en_juego_sin_fecha_y_no_ocultas(self, db):
         sin = _analizada(db)
