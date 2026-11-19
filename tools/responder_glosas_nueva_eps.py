@@ -34,21 +34,33 @@ QUÉ HACE HOY, POR ETAPAS
      facturas que no encontró.
    - Si se corta, el mismo comando sigue donde iba.
 3. --piloto (desde la versión C, 19-11-2026). ESTE SÍ GUARDA. Contesta una sola
-   factura (--solo), y por defecto un solo ítem (--max-items). En cada ítem que se
+   factura (--solo), y por defecto tres ítems (--max-items). En cada ítem que se
    contesta hace esto:
    - escoge «Subsanada…», el valor 999; si la lista trae otro valor no la toca,
      porque abriría «Confirmar glosa», que ACEPTA la glosa;
    - en la ventana «Justificar respuesta» escribe el texto de su agrupador (máximo
-     500 letras, NE-06) y el valor glosado completo (NE-07), y oprime «Guardar»;
+     500 letras, NE-06) y el valor glosado completo (NE-07), y la envía como el
+     botón «Guardar»;
    - espera a que el ítem diga «Respuesta a glosa: 999»;
    - al final recarga la factura para comprobarlo en el portal (G-30).
    Si todo quedó, deja piloto_ok.json.
 4. --masivo. ESTE SÍ GUARDA. Toda la lista, pero solo si ese mismo día hay un
-   piloto_ok.json (G-31).
+   piloto_ok.json, hecho de la misma forma de guardar (G-31).
    - Lo ya respondido no se toca. Si se corta, el mismo comando sigue donde iba.
    - Tres ítems seguidos sin guardar lo detienen.
    - SO3701 (pide el «ID de entrega» de MIPRES), CALIDAD y SEGUIMIENTO no se
      contestan: van aparte en el informe.
+   - Con --parte K/N corre en N ventanas a la vez, cada una con su pedazo de la
+     lista (versión D).
+
+Dos formas de guardar (--guardar, versión D del 19-11-2026):
+  - rapido (la de siempre desde la D): la misma ventana y las mismas funciones del
+    portal (abrirJustificacionGlosa y el envío del formulario), pero todo dentro de
+    la página, sin esperar las animaciones ni oprimir con el ratón. El portal recibe
+    lo mismo que cuando una persona oprime «Guardar».
+  - ventana (la de la versión C): oprime con el ratón, paso por paso.
+Se hizo porque la lista del 19-11 (1.189 facturas, algunas de 225 ítems) vencía ese
+día y la versión C no alcanzaba.
 
 DÓNDE CORRE
 -----------
@@ -76,6 +88,7 @@ robot:
     py responder_glosas_nueva_eps.py --simulacro --lista "<ruta de la lista>" --con-cabeza --entrar-a-mano
     py responder_glosas_nueva_eps.py --piloto --solo HUS564579 --con-cabeza --entrar-a-mano
     py responder_glosas_nueva_eps.py --masivo --lista "<ruta de la lista>" --con-cabeza --entrar-a-mano
+    py responder_glosas_nueva_eps.py --masivo --lista "<ruta de la lista>" --parte 1/3 --con-cabeza --entrar-a-mano
 
 Lo que produce va a D:\USUARIO CARTERA\Documents\NUEVA EPS <dd-mm-aaaa>\ (G-46).
 En un PC sin esa carpeta va a Documentos\NUEVA EPS <dd-mm-aaaa>\.
@@ -110,7 +123,7 @@ except ImportError:  # el módulo se importa sin playwright: pruebas, o un PC si
     PlaywrightTimeout = Exception  # type: ignore[assignment,misc]
     sync_playwright = None  # type: ignore[assignment]
 
-VERSION = "19-11-2026-C"
+VERSION = "19-11-2026-D"
 
 logger = logging.getLogger("responder_nueva_eps")
 
@@ -160,6 +173,18 @@ CODIGOS_CON_ID_ENTREGA = {"SO3701"}
 ESPERA_VENTANA_S = 20.0
 ESPERA_GUARDADO_S = 45.0
 MAX_ERRORES_SEGUIDOS = 3
+
+# Versión D (19-11-2026): la lista vencía ese día y la C no alcanzaba.
+GUARDAR_RAPIDO = "rapido"  # todo dentro de la página, con las funciones del portal
+GUARDAR_VENTANA = "ventana"  # paso por paso con el ratón (versión C)
+FORMAS_DE_GUARDAR = (GUARDAR_RAPIDO, GUARDAR_VENTANA)
+PAUSA_RAPIDA_S = 0.2  # para mirar si los ítems de la factura ya están quietos
+PAUSA_ENTRE_ITEMS_S = 0.15  # respiro para el portal entre un guardado rápido y el otro
+MAX_ITEMS_PILOTO = 3
+MAX_PARTES = 6
+# El aviso «Confirmo lectura» salió una sola vez, al entrar (reconocimiento del 19-11).
+# Ya revisado, en cada página nueva se mira una vez, sin esperarlo.
+_AVISO = {"revisado": False}
 
 # Cómo terminó cada ítem al guardar.
 GUARDADO = "GUARDADO"
@@ -825,9 +850,16 @@ def _evaluar(page: Page, js: str, arg: Any = None) -> Any:
         return None
 
 
-def _esperar(page: Page, condicion: Callable[[], Any], segundos: float, aviso: str = "") -> Any:
+def _esperar(
+    page: Page,
+    condicion: Callable[[], Any],
+    segundos: float,
+    aviso: str = "",
+    pausa: float | None = None,
+) -> Any:
     """Repite `condicion` hasta que dé algo o se acabe el tiempo. Espera con el
     navegador (wait_for_timeout), así siguen atendidos los avisos y el bloqueo."""
+    pausa = PAUSA_S if pausa is None else pausa
     fin = time.monotonic() + segundos
     ultimo_aviso = time.monotonic()
     while True:
@@ -842,7 +874,7 @@ def _esperar(page: Page, condicion: Callable[[], Any], segundos: float, aviso: s
         if aviso and time.monotonic() - ultimo_aviso >= 15:
             logger.info(f"   … {aviso} (sigo esperando)")
             ultimo_aviso = time.monotonic()
-        page.wait_for_timeout(int(PAUSA_S * 1000))
+        page.wait_for_timeout(int(pausa * 1000))
 
 
 def _primer_visible(loc: Any) -> Any:
@@ -1183,6 +1215,16 @@ JS_NUMERO_FACTURA = r"""() => {
   return m ? m[1].replace(/\s+/g, '') : '';
 }"""
 
+# La página de entrada a la vista: el portal cerró la sesión (versión D).
+JS_PIDE_CLAVE = r"""() => [...document.querySelectorAll("input[type='password']")]
+  .some(el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length))"""
+
+SESION_CERRADA = (
+    "El portal pide entrar otra vez: se cerró la sesión. Puede ser que alguien entró con el "
+    "mismo usuario en otra ventana o en otro PC. Lo ya guardado quedó guardado: corra el mismo "
+    "comando y sigue donde iba (si tenía varias ventanas, siga con una sola)."
+)
+
 JS_CONTEOS = r"""() => {
   // textContent: en el portal «Glosas (225)» está en #c-glosas, que no siempre se ve
   // (reconocimiento del 19-11-2026).
@@ -1331,6 +1373,89 @@ JS_ESTADO_ITEM = r"""(id) => {
   if (!caja) return {existe: false, respondido: false};
   const t = (caja.textContent || '').replace(/\s+/g, ' ').trim();
   return {existe: true, respondido: /Respuesta a glosa:/i.test(t), texto: t.slice(0, 200)};
+}"""
+
+# Versión D. Lo mismo que hace una persona, pero dentro de la página y sin animaciones:
+# 1. escoge «Subsanada…» (solo si es el valor 999) y avisa el cambio de la lista: el
+#    portal corre abrirJustificacionGlosa(...) y arma «Justificar respuesta»;
+# 2. revisa la ventana (título, sin «ID de entrega», campos, tope) y la llena;
+# 3. la envía con requestSubmit(), igual que el botón «Guardar»: pasa por la validación
+#    del formulario y por su onsubmit (guardarRespuestaGlosa del portal);
+# 4. espera a que el ítem diga «Respuesta a glosa: …». Un error se reconoce por el aviso
+#    nuevo o porque la respuesta del portal llegó y el ítem no cambió (el portal puede no
+#    repetir un aviso igual). Esto último se mira en los tiempos de carga de la página,
+#    sin tocar nada del portal.
+JS_GUARDAR_RAPIDO = r"""async ([id, opcion, valorEsperado, texto, valor, titulo, esperaMs]) => {
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim();
+  const clave = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const dormir = ms => new Promise(r => setTimeout(r, ms));
+  const caja = document.getElementById('op_respuesta_glosa_' + id);
+  const s = caja ? caja.querySelector('select') : null;
+  if (!s) return {paso: 'lista', motivo: caja ? 'el ítem ya no tiene la lista (¿ya respondido?)' : 'no encontré el ítem en la página'};
+  if (s.disabled) return {paso: 'lista', motivo: 'la lista está deshabilitada'};
+  const o = [...s.options].find(x => clave(x.text) === clave(opcion));
+  if (!o) return {paso: 'lista', motivo: 'la lista no ofrece esa opción'};
+  // Otro valor abriría «Confirmar glosa», que ACEPTA la glosa: ni se escoge.
+  if (o.value !== valorEsperado) return {paso: 'lista', motivo: 'la opción tiene el valor ' + o.value + ' y no ' + valorEsperado};
+  const m = document.getElementById('modal_xlarge');
+  if (!m) return {paso: 'lista', motivo: 'la página no trae la ventana de la respuesta (modal_xlarge)'};
+  const SEL = '.alert, .swal2-popup, .toast, .toast-message, .validation-summary-errors, .field-validation-error, .noty_body';
+  const antes = new Set(document.querySelectorAll(SEL));
+  s.selectedIndex = o.index;
+  s.dispatchEvent(new Event('input', {bubbles: true}));
+  s.dispatchEvent(new Event('change', {bubbles: true}));
+  const t0 = Date.now();
+  const tituloDe = () => { const t = m.querySelector('.modal-title'); return t ? norm(t.textContent) : ''; };
+  while (Date.now() - t0 < 5000 && !m.querySelector('textarea#justifi_respuesta') && !tituloDe()) await dormir(50);
+  const visto = tituloDe();
+  if (clave(visto) !== clave(titulo)) return {paso: 'ventana', titulo: visto, motivo: visto ? 'se abrió «' + visto + '»' : 'no se abrió la ventana «' + titulo + '»'};
+  if (m.querySelector('#id_entrega')) return {paso: 'ventana', titulo: visto, id_entrega: true, motivo: 'la ventana pide el «ID de entrega» de MIPRES (NE-07)'};
+  const area = m.querySelector('textarea#justifi_respuesta');
+  const campo = m.querySelector('#valor_justificado');
+  const form = (area && area.form) || m.querySelector('form');
+  if (!area || !campo || !form) return {paso: 'ventana', titulo: visto, motivo: 'la ventana no trae el campo «Justificación», el del valor o su formulario'};
+  const tope = area.maxLength > 0 ? area.maxLength : (parseInt(area.getAttribute('maxlength') || '0', 10) || 0);
+  if (tope && texto.length > tope) return {paso: 'ventana', titulo: visto, motivo: 'el campo admite ' + tope + ' letras y el texto tiene ' + texto.length + ': no se recorta'};
+  area.value = texto;
+  area.dispatchEvent(new Event('input', {bubbles: true}));
+  campo.value = valor;
+  campo.dispatchEvent(new Event('input', {bubbles: true}));
+  if (area.value !== texto) return {paso: 'ventana', titulo: visto, motivo: 'el campo no quedó con el texto completo'};
+  if (!(Math.abs(parseFloat(campo.value) - parseFloat(valor)) < 0.005)) return {paso: 'ventana', titulo: visto, motivo: 'el valor justificado no quedó en ' + valor};
+  if (!form.checkValidity()) {
+    const malo = [...form.elements].find(e => e.willValidate && !e.checkValidity());
+    return {paso: 'ventana', titulo: visto, motivo: 'el formulario no pasa la validación del portal' + (malo ? ' (' + (malo.id || malo.name || malo.type) + ': ' + malo.validationMessage + ')' : '')};
+  }
+  const RUTA = '/Auditoria/GuardarRespuestaGlosa';
+  const llegadas = () => performance.getEntriesByType('resource').filter(e => e.name.includes(RUTA));
+  try { performance.clearResourceTimings(); } catch (e) {}
+  const t1 = Date.now();
+  if (typeof form.requestSubmit === 'function') form.requestSubmit();
+  else { const b = form.querySelector("button[type='submit']"); if (b) b.click(); }
+  let llego = 0;
+  while (Date.now() - t1 < esperaMs) {
+    await dormir(50);
+    const mm = norm(caja.textContent).match(/Respuesta a glosa:\s*(\d+)/i);
+    if (mm) {
+      // Con la sesión cerrada, el portal desvía el guardado a la página de entrada y su
+      // página igual pinta «Respuesta a glosa»: eso no es un guardado.
+      const ultima = llegadas().pop();
+      if (ultima && ultima.redirectEnd > 0) return {paso: 'guardado', ok: false, redirigido: true, ms: Date.now() - t1,
+        motivo: 'el portal desvió el guardado a otra página (¿se cerró la sesión?)'};
+      return {paso: 'guardado', ok: true, codigo: mm[1], ms: Date.now() - t1};
+    }
+    const nuevos = [...document.querySelectorAll(SEL)].filter(x => !antes.has(x)).map(x => norm(x.textContent)).filter(Boolean);
+    const malo = nuevos.find(x => /error|no se pudo|fall/i.test(x));
+    if (malo) return {paso: 'guardado', ok: false, error: malo.slice(0, 300), ms: Date.now() - t1};
+    const r = llegadas();
+    if (r.length && !llego) llego = Date.now();
+    if (llego && Date.now() - llego > 3000) {
+      const estado = r[r.length - 1].responseStatus || 0;
+      return {paso: 'guardado', ok: false, sin_cambio: true, estado: estado, ms: Date.now() - t1,
+              motivo: 'el portal contestó' + (estado ? ' (estado ' + estado + ')' : '') + ' y el ítem no quedó respondido'};
+    }
+  }
+  return {paso: 'guardado', ok: false, sin_confirmar: true, motivo: 'el portal no confirmó en ' + Math.round(esperaMs / 1000) + ' s'};
 }"""
 
 JS_CAMPOS_DEL_ITEM = r"""(marca) => {
@@ -1639,6 +1764,12 @@ def atender_aviso(page: Page, segundos: float | None = None) -> bool:
     return bool(cerrado)
 
 
+def _aviso_de_pagina(page: Page, segundos: float) -> bool:
+    """En cada factura. Revisado ya el aviso al entrar, se mira una vez sin esperarlo:
+    esperarlo costaba 1,5 s por página, dos veces por factura (versión D)."""
+    return atender_aviso(page, 0 if _AVISO["revisado"] else segundos)
+
+
 def marcar_buscador(page: Page, textos: Textos) -> dict:
     return _evaluar(page, JS_MARCAR_BUSCADOR, textos.agrupadores) or {}
 
@@ -1854,11 +1985,20 @@ def _anotar_filas(avance: Avance, busqueda: Busqueda, pendientes: set[str]) -> i
     return encontradas
 
 
-def construir_indice(page: Page, textos: Textos, faltan: list[str], avance: Avance) -> None:
+def construir_indice(
+    page: Page,
+    textos: Textos,
+    faltan: list[str],
+    avance: Avance,
+    tambien: Iterable[str] = (),
+) -> None:
     """Dónde está el «Responder» de cada factura de la lista. El buscador pide un
     agrupador; una factura sale en el de cualquiera de sus glosas, y su página
-    trae todos los ítems."""
+    trae todos los ítems.
+    tambien: otras facturas que se anotan si salen de paso (las de las otras partes
+    del masivo), sin buscarlas a propósito."""
     pendientes = set(faltan)
+    de_paso = {f for f in tambien if not (avance.indice.get(f) or {}).get("href")} - pendientes
     ir_al_buscador(page, textos)
     opciones = marcar_buscador(page, textos).get("opciones_agrupador") or []
     agrupadores = [o for o in opciones if _mayus(o) not in ("", "SELECCIONE")]
@@ -1872,6 +2012,7 @@ def construir_indice(page: Page, textos: Textos, faltan: list[str], avance: Avan
         )
         busqueda = buscar(page, textos, agrupador)
         nuevas = _anotar_filas(avance, busqueda, pendientes)
+        _anotar_filas(avance, busqueda, de_paso)
         logger.info(
             f"   La tabla trajo {len(busqueda.filas)} factura(s) ({busqueda.info.get('modo', '')}). "
             f"De la lista: {nuevas} ubicada(s); faltan {len(pendientes)}."
@@ -1891,18 +2032,27 @@ def construir_indice(page: Page, textos: Textos, faltan: list[str], avance: Avan
                     break
                 por_codigo = buscar(page, textos, agrupador, codigo)
                 nuevas = _anotar_filas(avance, por_codigo, pendientes)
+                otras = _anotar_filas(avance, por_codigo, de_paso)
                 if nuevas:
                     logger.info(f"   {codigo}: {nuevas} ubicada(s); faltan {len(pendientes)}.")
+                if otras:
+                    logger.info(f"   {codigo}: de paso, {otras} de las otras partes del masivo.")
         avance.guardar()
 
 
 def abrir_factura(page: Page, href: str, factura: str, opcion: str) -> dict:
     """Abre la página «Respuesta a Glosa» de la factura y espera sus ítems."""
     _ir(page, href)
-    atender_aviso(page, 1.5)
+    _aviso_de_pagina(page, 1.5)
     numero = _esperar(
-        page, lambda: _evaluar(page, JS_NUMERO_FACTURA), ESPERA_PANTALLA_S, "esperando la factura"
+        page,
+        lambda: _evaluar(page, JS_NUMERO_FACTURA) or ("-" if _evaluar(page, JS_PIDE_CLAVE) else ""),
+        ESPERA_PANTALLA_S,
+        "esperando la factura",
+        pausa=PAUSA_RAPIDA_S,
     )
+    if numero == "-":
+        raise ErrorPortal(SESION_CERRADA)
     if not numero:
         raise ErrorPortal("La página de la factura no muestra «N. Factura».")
     if clave_factura(numero) != factura:
@@ -1917,11 +2067,21 @@ def abrir_factura(page: Page, href: str, factura: str, opcion: str) -> dict:
         return len(historial) >= 3 and n > 0 and historial[-1] == historial[-2] == historial[-3]
 
     sin_items = not _esperar(
-        page, items_quietos, ESPERA_ITEMS_S, f"esperando los ítems de {factura}"
+        page,
+        items_quietos,
+        ESPERA_ITEMS_S,
+        f"esperando los ítems de {factura}",
+        pausa=PAUSA_RAPIDA_S,
     )
     if sin_items and _evaluar(page, JS_PESTANA_GLOSAS):  # quizá abrió en otra pestaña
         historial.clear()
-        _esperar(page, items_quietos, ESPERA_ITEMS_S / 2, f"esperando los ítems de {factura}")
+        _esperar(
+            page,
+            items_quietos,
+            ESPERA_ITEMS_S / 2,
+            f"esperando los ítems de {factura}",
+            pausa=PAUSA_RAPIDA_S,
+        )
     return _evaluar(page, JS_CONTEOS) or {}
 
 
@@ -2379,11 +2539,99 @@ def guardar_item(page: Page, item: Item, decision: Decision, textos: Textos) -> 
     return fin(SIN_CONFIRMAR, f"el portal no confirmó en {int(ESPERA_GUARDADO_S)} s", cerrar=True)
 
 
+def guardar_item_rapido(page: Page, item: Item, decision: Decision, textos: Textos) -> dict:
+    """Versión D: lo mismo que guardar_item, con las mismas reglas y la misma ventana del
+    portal, pero todo dentro de la página (JS_GUARDAR_RAPIDO), sin animaciones ni ratón.
+    Da GUARDADO solo cuando el ítem muestra «Respuesta a glosa: 999»."""
+    inicio = time.monotonic()
+    resultado = {
+        "id_glosa": item.id_glosa,
+        "codigo": item.codigo,
+        "agrupador": decision.agrupador,
+        "valor_glosa": item.valor_glosa,
+        "resultado": NO_GUARDADO,
+        "detalle": "",
+        "segundos": 0.0,
+    }
+
+    def fin(estado: str, detalle: str = "", cerrar: bool = False) -> dict:
+        if cerrar:
+            _cerrar_ventana(page)
+            _evaluar(page, JS_DEVOLVER_ITEM, item.id_glosa)
+        resultado.update(
+            resultado=estado, detalle=detalle, segundos=round(time.monotonic() - inicio, 1)
+        )
+        return resultado
+
+    if not item.id_glosa:
+        return fin(NO_GUARDADO, "el ítem no trae su número interno en la lista")
+    try:
+        valor = float(item.valor_glosa)
+    except ValueError:
+        return fin(NO_GUARDADO, "el ítem no trae su valor glosado")
+    if valor <= 0:
+        return fin(NO_GUARDADO, "el valor glosado del ítem es 0")
+    if len(decision.texto) > textos.tope:
+        return fin(
+            NO_GUARDADO,
+            f"el texto de {decision.agrupador} tiene {len(decision.texto)} letras y el campo "
+            f"admite {textos.tope}: no se guarda ni se recorta",
+        )
+    r = _evaluar(
+        page,
+        JS_GUARDAR_RAPIDO,
+        [
+            item.id_glosa,
+            decision.opcion,
+            VALOR_OPCION,
+            decision.texto,
+            item.valor_glosa,
+            TITULO_JUSTIFICAR,
+            int(ESPERA_GUARDADO_S * 1000),
+        ],
+    )
+    if not r:
+        return fin(SIN_CONFIRMAR, "no pude leer la pantalla mientras guardaba", cerrar=True)
+    if r.get("paso") == "lista":
+        return fin(NO_GUARDADO, f"no pude escoger la opción: {r.get('motivo')}")
+    if r.get("paso") == "ventana":
+        titulo = r.get("titulo") or ""
+        if titulo and _sin_tildes(titulo) != _sin_tildes(TITULO_JUSTIFICAR):
+            fin(NO_GUARDADO, f"se abrió «{titulo}»", cerrar=True)
+            raise ErrorPortal(
+                f"Al escoger la opción en {item.codigo} se abrió «{titulo}» y no "
+                "«Justificar respuesta». El robot la cerró sin oprimir nada y se detiene."
+            )
+        return fin(NO_GUARDADO, str(r.get("motivo") or "la ventana no quedó lista"), cerrar=True)
+    if r.get("ok"):
+        if str(r.get("codigo")) != VALOR_OPCION:
+            raise ErrorPortal(
+                f"El ítem {item.codigo} quedó con la respuesta {r.get('codigo')} y no "
+                f"{VALOR_OPCION}. El robot se detiene: revise esa factura en el portal."
+            )
+        return fin(GUARDADO)
+    if r.get("error"):
+        return fin(NO_GUARDADO, f"el portal dijo: «{r['error']}»", cerrar=True)
+    if r.get("redirigido"):
+        return fin(NO_GUARDADO, str(r.get("motivo")), cerrar=True)
+    if r.get("sin_cambio") and int(r.get("estado") or 0) >= 400:
+        return fin(NO_GUARDADO, str(r.get("motivo")), cerrar=True)
+    # Sin respuesta clara: lo decide la recarga de la factura (G-30).
+    return fin(SIN_CONFIRMAR, str(r.get("motivo") or "el portal no confirmó"), cerrar=True)
+
+
 def responder_factura(
-    page: Page, href: str, factura: str, textos: Textos, carpeta: Path, max_items: int = 0
+    page: Page,
+    href: str,
+    factura: str,
+    textos: Textos,
+    carpeta: Path,
+    max_items: int = 0,
+    modo_guardar: str = GUARDAR_RAPIDO,
 ) -> dict:
     """Contesta los ítems de una factura, uno por uno, y al final la recarga para
     comprobar en el portal cuáles quedaron respondidos."""
+    guardar = guardar_item_rapido if modo_guardar == GUARDAR_RAPIDO else guardar_item
     inicio = time.monotonic()
     conteos = abrir_factura(page, href, factura, textos.opcion)
     items = leer_items(page, textos)
@@ -2399,7 +2647,9 @@ def responder_factura(
     resultados: dict[str, dict] = {}
     seguidos, detenido = 0, ""
     for k, (it, d) in enumerate(por_contestar, start=1):
-        res = guardar_item(page, it, d, textos)
+        if k > 1 and modo_guardar == GUARDAR_RAPIDO:
+            page.wait_for_timeout(int(PAUSA_ENTRE_ITEMS_S * 1000))
+        res = guardar(page, it, d, textos)
         resultados[it.id_glosa or f"#{it.indice}"] = res
         if res["resultado"] == GUARDADO:
             seguidos = 0
@@ -2417,8 +2667,20 @@ def responder_factura(
             logger.info(f"   {factura}: {k}/{len(por_contestar)} ítems, {hechos} guardados …")
     # La prueba de verdad: lo que el portal muestra después de recargar (G-30).
     _ir(page, href)
-    atender_aviso(page, 1.5)
-    _esperar(page, lambda: (_evaluar(page, JS_CONTAR_ITEMS, textos.opcion) or 0) > 0, 30)
+    _aviso_de_pagina(page, 1.5)
+    cuentas: list[int] = []
+
+    def recargada() -> str:
+        if _evaluar(page, JS_PIDE_CLAVE):
+            return "sin sesión"
+        cuentas.append(_evaluar(page, JS_CONTAR_ITEMS, textos.opcion) or 0)
+        listo = len(cuentas) >= 2 and cuentas[-1] > 0 and cuentas[-1] == cuentas[-2]
+        return "lista" if listo else ""
+
+    if _esperar(page, recargada, 30, pausa=PAUSA_RAPIDA_S) == "sin sesión":
+        # Lo que se dio por guardado no se puede comprobar: la factura queda para la
+        # próxima corrida, que no toca lo que sí quedó respondido.
+        raise ErrorPortal(SESION_CERRADA)
     confirmados = {x["id"] for x in (_evaluar(page, JS_RESPONDIDOS) or [])}
     for id_glosa, res in resultados.items():
         if res["resultado"] == GUARDADO and id_glosa not in confirmados:
@@ -2455,6 +2717,7 @@ def responder_factura(
         "guardados": guardados,
         "detenido": detenido,
         "segundos": round(time.monotonic() - inicio, 1),
+        "modo_guardar": modo_guardar,
         "items": registro_items,
         "hecha": f"{datetime.now():%d-%m-%Y %H:%M}",
     }
@@ -2482,11 +2745,18 @@ def _dejar_indice(avance: Avance, salida: Path) -> None:
         _guardar_json(ruta, previo)
 
 
-def _ubicar(page: Page, textos: Textos, facturas: list[str], avance: Avance, salida: Path) -> None:
+def _ubicar(
+    page: Page,
+    textos: Textos,
+    facturas: list[str],
+    avance: Avance,
+    salida: Path,
+    tambien: Iterable[str] = (),
+) -> None:
     _traer_indice(avance, salida)
     faltan = [f for f in facturas if not (avance.indice.get(f) or {}).get("href")]
     if faltan:
-        construir_indice(page, textos, faltan, avance)
+        construir_indice(page, textos, faltan, avance, tambien)
         _dejar_indice(avance, salida)
 
 
@@ -2661,16 +2931,24 @@ def escribir_informe_guardado(ruta: Path, facturas: list[str], avance: Avance, m
 
 
 def piloto(
-    page: Page, carpeta: Path, salida: Path, factura: str, textos: Textos, max_items: int = 1
+    page: Page,
+    carpeta: Path,
+    salida: Path,
+    factura: str,
+    textos: Textos,
+    max_items: int = MAX_ITEMS_PILOTO,
+    modo_guardar: str = GUARDAR_RAPIDO,
 ) -> dict:
     """Una sola factura (G-31). Si lo guardado se ve al recargar, deja piloto_ok.json, que
-    es lo que el masivo pide para arrancar."""
+    es lo que el masivo pide para arrancar, con la forma de guardar que se probó."""
     avance = Avance(carpeta / "avance_piloto.json")
     _ubicar(page, textos, [factura], avance, salida)
     entrada = avance.indice.get(factura) or {}
     if not entrada.get("href"):
         raise ErrorPortal(f"No encontré la factura {factura} en el buscador con ningún código.")
-    registro = responder_factura(page, entrada["href"], factura, textos, carpeta, max_items)
+    registro = responder_factura(
+        page, entrada["href"], factura, textos, carpeta, max_items, modo_guardar
+    )
     avance.anotar(factura, registro)
     intentados = [it for it in registro["items"] if it.get("resultado")]
     bien = bool(intentados) and all(it["resultado"] == GUARDADO for it in intentados)
@@ -2682,6 +2960,7 @@ def piloto(
                 "items_guardados": len(intentados),
                 "hora": f"{datetime.now():%d-%m-%Y %H:%M}",
                 "version": VERSION,
+                "modo_guardar": modo_guardar,
             },
         )
     cifras = escribir_informe_guardado(
@@ -2694,17 +2973,93 @@ def piloto(
     return cifras
 
 
+def leer_parte(texto: str) -> tuple[int, int]:
+    """«2/3», «2de3» o «2 de 3» → (2, 3). Para correr el masivo en varias ventanas."""
+    m = re.fullmatch(r"\s*(\d+)\s*(?:/|de)\s*(\d+)\s*", str(texto or ""), flags=re.I)
+    if not m:
+        raise ErrorDeConfiguracion(
+            f"--parte se escribe así: 1/3 (esta ventana / cuántas). Llegó «{texto}»."
+        )
+    k, n = int(m.group(1)), int(m.group(2))
+    if not (1 <= n <= MAX_PARTES and 1 <= k <= n):
+        raise ErrorDeConfiguracion(
+            f"--parte {k}/{n}: la parte va de 1 a {n}, y son máximo {MAX_PARTES} ventanas."
+        )
+    return k, n
+
+
+def facturas_de_la_parte(facturas: list[str], parte: tuple[int, int] | None) -> list[str]:
+    """El pedazo K de N de la lista, seguido y en el orden de la lista."""
+    if not parte:
+        return list(facturas)
+    k, n = parte
+    tam, sobra = divmod(len(facturas), n)
+    desde = (k - 1) * tam + min(k - 1, sobra)
+    return list(facturas[desde : desde + tam + (1 if k <= sobra else 0)])
+
+
+def _nombre_parte(parte: tuple[int, int] | None) -> str:
+    return f"_parte{parte[0]}de{parte[1]}" if parte else ""
+
+
+def _respondidas_en_otros_avances(carpeta: Path, propio: Path) -> dict[str, str]:
+    """Lo que otra ventana (u otra corrida sin partes) ya dejó RESPONDIDA el mismo día:
+    factura → el archivo de avance donde quedó."""
+    hechas: dict[str, str] = {}
+    for ruta in sorted(carpeta.glob("avance_masivo*.json")):
+        if ruta.resolve() == propio.resolve():
+            continue
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            datos = json.loads(ruta.read_text(encoding="utf-8"))
+            for factura, reg in (datos.get("facturas") or {}).items():
+                if (reg or {}).get("estado") == RESPONDIDA:
+                    hechas.setdefault(factura, ruta.name)
+    return hechas
+
+
 def masivo(
-    page: Page, carpeta: Path, salida: Path, lista: ListaFacturas, textos: Textos, maximo: int = 0
+    page: Page,
+    carpeta: Path,
+    salida: Path,
+    lista: ListaFacturas,
+    textos: Textos,
+    maximo: int = 0,
+    modo_guardar: str = GUARDAR_RAPIDO,
+    parte: tuple[int, int] | None = None,
 ) -> dict:
     """Toda la lista, factura por factura. Lo ya respondido no se toca; si se corta, el mismo
-    comando sigue donde iba."""
-    avance = Avance.cargar(carpeta / "avance_masivo.json")
-    facturas = lista.facturas[:maximo] if maximo else list(lista.facturas)
+    comando sigue donde iba. Con parte=(K, N), solo el pedazo K de N: así corren N ventanas
+    a la vez, cada una con su avance."""
+    ruta_avance = carpeta / f"avance_masivo{_nombre_parte(parte)}.json"
+    avance = Avance.cargar(ruta_avance)
+    toda = lista.facturas[:maximo] if maximo else list(lista.facturas)
+    facturas = facturas_de_la_parte(toda, parte)
+    if parte:
+        logger.info(
+            f"Parte {parte[0]} de {parte[1]}: {len(facturas)} factura(s) de las {len(toda)}"
+            + (f", de {facturas[0]} a {facturas[-1]}." if facturas else ".")
+        )
+    de_otros = _respondidas_en_otros_avances(carpeta, ruta_avance)
+    copiadas = 0
+    for f in facturas:
+        if f in de_otros and avance.facturas.get(f, {}).get("estado") != RESPONDIDA:
+            # Sin sus ítems: los guardó la otra corrida y su informe los cuenta.
+            avance.facturas[f] = {
+                "estado": RESPONDIDA,
+                "detalle": f"ya respondida en otra corrida del día ({de_otros[f]})",
+                "guardados": 0,
+                "items": [],
+            }
+            copiadas += 1
+    if copiadas:
+        avance.guardar()
     pendientes = [f for f in facturas if avance.facturas.get(f, {}).get("estado") != RESPONDIDA]
     if len(pendientes) < len(facturas):
-        logger.info(f"Sigo donde iba: {len(facturas) - len(pendientes)} factura(s) ya respondidas.")
-    _ubicar(page, textos, pendientes, avance, salida)
+        logger.info(
+            f"Sigo donde iba: {len(facturas) - len(pendientes)} factura(s) ya respondidas"
+            + (f" ({copiadas} en otra ventana o corrida)." if copiadas else ".")
+        )
+    _ubicar(page, textos, pendientes, avance, salida, tambien=toda)
     detenido = ""
     for i, factura in enumerate(pendientes, start=1):
         entrada = avance.indice.get(factura) or {}
@@ -2720,7 +3075,9 @@ def masivo(
             continue
         logger.info(f"[{i}/{len(pendientes)}] {factura} …")
         try:
-            registro = responder_factura(page, entrada["href"], factura, textos, carpeta)
+            registro = responder_factura(
+                page, entrada["href"], factura, textos, carpeta, modo_guardar=modo_guardar
+            )
         except ErrorPortal as e:
             avance.anotar(factura, {"estado": ERROR, "detalle": str(e)})
             _pantallazo(page, carpeta / "ERRORES", f"{factura}_error")
@@ -2744,7 +3101,10 @@ def masivo(
             detenido = f"{factura}: {registro['detenido']}"
             break
     cifras = escribir_informe_guardado(
-        carpeta / f"RESPUESTAS_NUEVA_EPS_{datetime.now():%d%m%Y}.xlsx", facturas, avance, "MASIVO"
+        carpeta / f"RESPUESTAS_NUEVA_EPS_{datetime.now():%d%m%Y}{_nombre_parte(parte)}.xlsx",
+        facturas,
+        avance,
+        "MASIVO" + (f" parte {parte[0]} de {parte[1]}" if parte else ""),
     )
     cifras["detenido"] = detenido
     return cifras
@@ -2839,7 +3199,21 @@ def construir_parser() -> argparse.ArgumentParser:
         "--max-facturas", type=int, default=0, help="--simulacro y --masivo: solo las primeras N"
     )
     ap.add_argument(
-        "--max-items", type=int, default=1, help="--piloto: cuántos ítems contesta (0 = todos)"
+        "--max-items",
+        type=int,
+        default=MAX_ITEMS_PILOTO,
+        help=f"--piloto: cuántos ítems contesta (por defecto {MAX_ITEMS_PILOTO}; 0 = todos)",
+    )
+    ap.add_argument(
+        "--guardar",
+        choices=FORMAS_DE_GUARDAR,
+        default=GUARDAR_RAPIDO,
+        help="rapido: dentro de la página, con las funciones del portal (versión D); "
+        "ventana: con el ratón, paso por paso (versión C)",
+    )
+    ap.add_argument(
+        "--parte",
+        help="--masivo en varias ventanas: 1/3 es la primera de tres (cada una su pedazo)",
     )
     ap.add_argument("--salida", type=Path, help="carpeta de salida (por defecto NUEVA EPS <fecha>)")
     ap.add_argument("--textos", type=Path, default=ARCHIVO_TEXTOS, help="archivo de textos (JSON)")
@@ -2870,11 +3244,16 @@ def main(argv: list[str] | None = None) -> int:
     with contextlib.suppress(Exception):
         sys.stdout.reconfigure(errors="replace")  # type: ignore[attr-defined]
     args = construir_parser().parse_args(argv)
+    _AVISO["revisado"] = False  # cada corrida revisa el aviso al entrar
     try:
         textos = cargar_textos(args.textos)
         lista = _lista_pedida(args)
+        parte = leer_parte(args.parte) if args.parte else None
     except ErrorDeConfiguracion as e:
         print(f"ERROR: {e}")
+        return 2
+    if parte and not args.masivo:
+        print("ERROR: --parte es solo para el masivo (--masivo --lista … --parte 1/3).")
         return 2
     if (args.simulacro or args.masivo or args.piloto) and not lista:
         print("ERROR: falta la lista de facturas (NE-03): --lista <archivo>, --facturas o --solo.")
@@ -2902,6 +3281,23 @@ def main(argv: list[str] | None = None) -> int:
             "--entrar-a-mano"
         )
         return 2
+    if args.masivo:
+        probado: dict = {}
+        with contextlib.suppress(OSError, ValueError):
+            leido = json.loads((salida / "piloto_ok.json").read_text(encoding="utf-8"))
+            if isinstance(leido, dict):
+                probado = leido
+        # Un piloto_ok.json sin «modo_guardar» es de la versión C, que guardaba con el ratón.
+        forma = probado.get("modo_guardar") or GUARDAR_VENTANA
+        if forma != args.guardar:
+            print(
+                f"ERROR: el piloto de hoy se hizo guardando «{forma}» y este masivo guardaría "
+                f"«{args.guardar}». Cada forma de guardar necesita su propio piloto (G-31).\n"
+                "Corra primero:  py responder_glosas_nueva_eps.py --piloto --solo HUS… "
+                + (f"--guardar {args.guardar} " if args.guardar != GUARDAR_RAPIDO else "")
+                + "--con-cabeza --entrar-a-mano"
+            )
+            return 2
     solo = lista.facturas[0] if (args.reconocer and lista) else ""
     modo = (
         "RECONOCIMIENTO"
@@ -2913,11 +3309,22 @@ def main(argv: list[str] | None = None) -> int:
         else "MASIVO"
     )
     carpeta = salida / modo
-    registro = args.log or carpeta / f"robot_nueva_eps_{datetime.now():%H%M%S}.log"
+    registro = args.log or (
+        carpeta / f"robot_nueva_eps_{datetime.now():%H%M%S}{_nombre_parte(parte)}.log"
+    )
     manejadores = _preparar_registro(registro)
     try:
         logger.info(f"Robot NUEVA EPS FACTRAMED, versión {VERSION}.")
         logger.info(f"Lo que produzca queda en: {carpeta}")
+        if args.piloto or args.masivo:
+            logger.info(
+                f"Forma de guardar: {args.guardar}"
+                + (
+                    " (dentro de la página, con las funciones del portal)."
+                    if args.guardar == GUARDAR_RAPIDO
+                    else " (con el ratón, paso por paso)."
+                )
+            )
         if lista is not None:
             logger.info(
                 f"Lista: {len(lista.facturas)} factura(s), de {lista.origen}."
@@ -2955,6 +3362,7 @@ def main(argv: list[str] | None = None) -> int:
                     ventana = bool(args.con_cabeza or es_cdp)
                     iniciar_sesion(page, usuario, clave, a_mano=a_mano, puede_esperar=ventana)
                 atender_aviso(page)
+                _AVISO["revisado"] = True
                 if args.reconocer:
                     informe = reconocer(page, carpeta, textos, red, args.agrupador, solo)
                     informe["avisos_del_navegador"] = avisos
@@ -2963,7 +3371,13 @@ def main(argv: list[str] | None = None) -> int:
                     logger.info(f"Listo. Mande a Claude la carpeta {carpeta} (comprimida).")
                 elif args.piloto:
                     cifras = piloto(
-                        page, carpeta, salida, lista.facturas[0], textos, args.max_items
+                        page,
+                        carpeta,
+                        salida,
+                        lista.facturas[0],
+                        textos,
+                        args.max_items,
+                        args.guardar,
                     )
                     _leeme_guardado(carpeta, cifras, "Piloto", lista)
                     if cifras["piloto_ok"]:
@@ -2979,8 +3393,22 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     return 1
                 elif args.masivo:
-                    cifras = masivo(page, carpeta, salida, lista, textos, args.max_facturas)
-                    _leeme_guardado(carpeta, cifras, "Masivo", lista)
+                    cifras = masivo(
+                        page,
+                        carpeta,
+                        salida,
+                        lista,
+                        textos,
+                        args.max_facturas,
+                        args.guardar,
+                        parte,
+                    )
+                    _leeme_guardado(
+                        carpeta,
+                        cifras,
+                        "Masivo" + (f" parte {parte[0]} de {parte[1]}" if parte else ""),
+                        lista,
+                    )
                     logger.info(
                         f"Listo: {cifras[RESPONDIDA]} factura(s) respondidas del todo, "
                         f"{cifras[PARCIAL]} a medias, {cifras['no_encontradas']} sin encontrar. "

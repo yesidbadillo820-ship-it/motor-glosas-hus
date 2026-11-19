@@ -9,9 +9,11 @@ REM    - los paquetes playwright y openpyxl (unos 40 MB),
 REM    - el navegador Chromium del robot (unos 170 MB).
 REM  Despues muestra el menu:
 REM    1 reconocer y 2 simulacro: NO guardan nada en el portal;
-REM    3 piloto: SI GUARDA, 1 item de 1 factura, y lo comprueba al recargar;
+REM    3 piloto: SI GUARDA, 3 items de 1 factura, y lo comprueba al recargar;
 REM    4 masivo: SI GUARDA la lista entera; solo arranca si ese dia hubo
-REM      un piloto bien (G-31).
+REM      un piloto bien (G-31);
+REM    5 masivo en varias ventanas: igual que el 4, pero cada ventana
+REM      contesta su pedazo de la lista al mismo tiempo (version D).
 REM
 REM  Tienen que estar en la misma carpeta que este archivo:
 REM    responder_glosas_nueva_eps.py y textos_respuesta_nueva_eps.json.
@@ -69,10 +71,12 @@ echo     [1] Reconocer el portal - abre una factura y toma nota de la
 echo         pantalla. NO guarda nada. Es lo primero que se corre.
 echo     [2] Simulacro con la lista de facturas - lee cada factura y arma
 echo         el Excel del plan. NO guarda nada.
-echo     [3] PILOTO - SI GUARDA: contesta 1 item de 1 factura y lo comprueba.
+echo     [3] PILOTO - SI GUARDA: contesta 3 items de 1 factura y los comprueba.
 echo     [4] MASIVO - SI GUARDA: contesta toda la lista. Solo despues de un
 echo         piloto bien ese mismo dia.
-echo     [5] Salir
+echo     [5] MASIVO EN VARIAS VENTANAS - SI GUARDA: cada ventana contesta su
+echo         pedazo de la lista al mismo tiempo. Mas rapido.
+echo     [6] Salir
 echo.
 set "OPC="
 set /p "OPC=  Numero: "
@@ -81,7 +85,8 @@ if "%OPC%"=="1" goto reconocer
 if "%OPC%"=="2" goto simulacro
 if "%OPC%"=="3" goto piloto
 if "%OPC%"=="4" goto masivo
-if "%OPC%"=="5" goto fin
+if "%OPC%"=="5" goto partes
+if "%OPC%"=="6" goto fin
 goto menu
 
 :reconocer
@@ -121,7 +126,7 @@ set "RC=%ERRORLEVEL%"
 echo.
 echo   Revise en el portal la factura del piloto: el item tiene que decir
 echo   "Respuesta a glosa: 999" con el texto completo. Si esta bien, siga
-echo   con la opcion 4.
+echo   con la opcion 4 (una ventana) o la 5 (varias ventanas).
 goto despues
 
 :masivo
@@ -139,6 +144,35 @@ goto masivo
 :masivo_correr
 call :como_entrar
 %PYEXE% "%ROBOT%" --masivo --lista "%LISTA%" --con-cabeza --entrar-a-mano
+set "RC=%ERRORLEVEL%"
+goto despues
+
+:partes
+echo.
+echo   MASIVO EN VARIAS VENTANAS - SI GUARDA en el portal. Cada ventana
+echo   contesta su pedazo de la lista, al mismo tiempo que las otras.
+echo   Abra este archivo una vez por ventana (2 o 3 ventanas), escoja en
+echo   cada una esta opcion con la MISMA lista y un numero distinto.
+echo   Cada ventana pide entrar al portal a mano.
+echo.
+echo   Arrastre aqui el archivo de la lista y oprima Enter. Enter sin nada
+echo   vuelve al menu:
+set "LISTA="
+set /p "LISTA=  Lista: "
+if not defined LISTA goto menu
+set "LISTA=%LISTA:"=%"
+if exist "%LISTA%" goto partes_cuantas
+echo [ERROR] No encuentro ese archivo: "%LISTA%"
+goto partes
+:partes_cuantas
+set "NPART="
+set /p "NPART=  En cuantas ventanas lo va a correr (2 a 4): "
+if not defined NPART goto menu
+set "KPART="
+set /p "KPART=  Que numero es ESTA ventana (1 a %NPART%): "
+if not defined KPART goto menu
+call :como_entrar
+%PYEXE% "%ROBOT%" --masivo --lista "%LISTA%" --parte "%KPART%/%NPART%" --con-cabeza --entrar-a-mano
 set "RC=%ERRORLEVEL%"
 goto despues
 
