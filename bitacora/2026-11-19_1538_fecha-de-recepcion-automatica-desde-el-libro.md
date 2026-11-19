@@ -29,11 +29,11 @@ PN-51 y PN-55 de la mañana.
   escribiera o no. Ahora va después. La factura que el motor lee de un rótulo y no está
   confirmada (puede ser la OTRA, la de una FA2702) no se usa para buscar.
 
-**Cómo se comprobó.** Pruebas nuevas: 17 de la búsqueda para una glosa, 12 de «Analizar»,
-9 de la Importación masiva, 3 de la carga del libro y 13 de las pantallas. Las pruebas
-de PN-51 y PN-55 se reescribieron, porque la regla cambió, y se pusieron al día tres que
-la suponían (la guía, el lote y el forense). Sin comprobar con lo real: en el PC se verá
-con el próximo análisis sin fecha y el próximo libro.
+**Cómo se comprobó.** Pruebas nuevas: 17 de la búsqueda para una glosa, 12 de
+«Analizar», 9 de la Importación masiva, 3 de la carga del libro y 13 de las pantallas.
+Las pruebas de PN-51 y PN-55 se reescribieron, porque la regla cambió, y se pusieron al
+día tres que la suponían (la guía, el lote y el forense). Sin comprobar con lo real: en
+el PC se verá con el próximo análisis sin fecha y el próximo libro.
 
 #### PENDIENTE
 
