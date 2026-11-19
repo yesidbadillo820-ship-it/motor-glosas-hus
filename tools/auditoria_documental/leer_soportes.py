@@ -41,6 +41,15 @@ LAS CLASES SE PUEDEN AFINAR SIN REPETIR EL OCR (versión 2, 19-11): el texto de 
 página queda en la base. Si cambian las reglas de las clases o de la calidad, al
 volver a correrlo se recalculan con ese texto, en segundos.
 LOS PDF VACÍOS (0 bytes) no se leen: se anotan aparte, con dónde están.
+LA SEGUNDA PASADA (versión 3, 19-11; lo pidió Yesid: «necesito que esas 898 que son
+ilegibles se vuelvan legibles asi nos toque con otro lector de OCR»). Con `--releer`,
+las páginas que quedaron ilegibles, y las sin clase con texto malo, se vuelven a leer
+en el PC: con el contraste estirado, giradas de lado y de cabeza, y con el modelo
+«best» de Tesseract (el mismo paquete público, con su huella comprobada; lo baja
+`--bajar-idioma`). Lo que al final no tiene texto queda «en blanco (sin tinta)» o «con
+tinta, sin texto legible (revisar a mano)»: letra a mano, sellos, firmas o fotos. La
+letra a mano no la lee bien ningún OCR del PC; un OCR de internet necesita la
+autorización expresa de Yesid, porque son historias clínicas (regla 5).
 SE PUEDE CORTAR (Ctrl+C) Y SEGUIR: cada PDF se guarda de una sola vez.
 VARIOS A LA VEZ: el OCR corre en varios procesos (`--procesos`; por defecto, los
 núcleos del PC menos uno, hasta 4).
@@ -75,9 +84,11 @@ AQUI = Path(__file__).resolve().parent
 if str(AQUI) not in sys.path:
     sys.path.insert(0, str(AQUI))
 import reconocimiento as rc  # noqa: E402
+
+rc.recordar_este_programa(__file__)
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-11-19.2"
+VERSION = "2026-11-19.3"
 METODO_OCR = "OCR"
 METODO_DIGITAL = "TEXTO_DIGITAL"  # el de la etapa 2
 SIN_LEER = "SIN_LEER"
@@ -91,6 +102,20 @@ ERRORES_PARA_PARAR = 5  # si las primeras páginas fallan todas, el OCR está ma
 URL_DEL_IDIOMA = "https://registry.npmjs.org/@tesseract.js-data/spa/-/spa-1.0.0.tgz"
 MIEMBRO_DEL_IDIOMA = "package/4.0.0/spa.traineddata.gz"
 HUELLA_DEL_IDIOMA = "0b0fcbb4665189e01ab8019e591f014dd7260460de072543edd4b2cb4ede7c96"
+# El modelo «best» de Tesseract, del mismo paquete: más preciso y más lento. Lo usa la
+# segunda pasada, para las páginas que la primera no pudo leer (19-11).
+MIEMBRO_DEL_IDIOMA_MEJOR = "package/4.0.0_best_int/spa.traineddata.gz"
+HUELLA_DEL_IDIOMA_MEJOR = "0062377729b81cc268b1822f09eb1c08c09f3f7f1c6b422540b51555a7eeea70"
+
+# La segunda pasada (19-11, lo pidió Yesid: «necesito que esas 898 que son ilegibles se
+# vuelvan legibles asi nos toque con otro lector de OCR»).
+METODO_OCR2 = "OCR2"
+UMBRAL_EN_BLANCO = 0.0005  # sin texto y con menos de 0,05 % de tinta: en blanco
+DELTA_DE_TINTA = 20  # «tinta» es lo que está 20 puntos más oscuro que el fondo
+DPI_DE_LA_TINTA = 100
+DPI_PARA_GIRAR = 150  # para ver de qué lado está el texto basta menos resolución
+PALABRAS_SUFICIENTES = 8  # con estas palabras limpias, la página ya se leyó
+CALIDAD_PARA_RELEER = 0.5  # las «sin clase» con texto peor que esto se releen
 
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS folios (
@@ -101,6 +126,14 @@ CREATE TABLE IF NOT EXISTS folios (
 CREATE TABLE IF NOT EXISTS folios_hechos (
     documento_id INTEGER PRIMARY KEY, paginas INTEGER, con_ocr INTEGER,
     segundos REAL, error TEXT, version TEXT, fin TEXT);
+-- La segunda pasada: cómo se releyó cada página ilegible o con texto malo.
+-- resultado: «leída» (se aplicó el texto nuevo), «sin mejora», «en blanco (sin
+-- tinta)» o «con tinta, sin texto legible (revisar a mano)».
+CREATE TABLE IF NOT EXISTS relectura (
+    documento_id INTEGER NOT NULL, pagina INTEGER NOT NULL,
+    tinta REAL, giro INTEGER, modelo TEXT, caracteres INTEGER, calidad REAL,
+    resultado TEXT, error TEXT, version TEXT, fin TEXT,
+    PRIMARY KEY(documento_id, pagina));
 """
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -297,7 +330,11 @@ _COMPILADAS = tuple(
 ILEGIBLE = "ilegible o en blanco"
 SIN_CLASE = "sin clase"
 NO_SE_LEYO = "no se pudo leer"
-_NO_SON_SOPORTE = frozenset({ILEGIBLE, SIN_CLASE, NO_SE_LEYO})
+EN_BLANCO = "en blanco (sin tinta)"
+CON_TINTA = "con tinta, sin texto legible (revisar a mano)"
+LEIDA = "leída"
+SIN_MEJORA = "sin mejora"
+_NO_SON_SOPORTE = frozenset({ILEGIBLE, SIN_CLASE, NO_SE_LEYO, EN_BLANCO, CON_TINTA})
 _LARGO_DEL_TITULO = 300  # las primeras letras de la página, donde suele ir el título
 _MAX_POR_FRASE = 3  # una frase repetida no gana sola la página
 _MIN_PUNTOS = 2
@@ -506,6 +543,123 @@ def ocr_del_documento(datos: bytes, paginas: list[int] | None, tessdata: str, dp
     return r
 
 
+def medir_tinta(pagina, fitz) -> float:
+    """La parte de la página, sin los bordes del escáner, que tiene algo más oscuro que
+    el fondo. Una página en blanco da casi 0; una firma sola, cerca de 0,5 %; una
+    página con texto, más de 1 %. Se mide contra el fondo de la página, así que también
+    cuenta el texto desteñido."""
+    pix = pagina.get_pixmap(dpi=DPI_DE_LA_TINTA, colorspace=fitz.csGRAY)
+    ancho, alto, paso = pix.width, pix.height, pix.stride
+    mx, my = ancho // 20, alto // 20
+    muestras = pix.samples
+    datos = b"".join(muestras[y * paso + mx : y * paso + ancho - mx] for y in range(my, alto - my))
+    if not datos:
+        return 0.0
+    salteados = sorted(datos[::97])
+    fondo = salteados[len(salteados) // 2]
+    tabla = bytes(1 if i < fondo - DELTA_DE_TINTA else 0 for i in range(256))
+    return datos.translate(tabla).count(1) / len(datos)
+
+
+def _preparada(pix, fitz):
+    """La imagen con el contraste estirado (lo más claro a blanco y lo más oscuro a
+    negro): así se leen las páginas desteñidas. Si falta Pillow, va tal cual."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return pix
+    img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    img = ImageOps.autocontrast(img.convert("L"), cutoff=1).convert("RGB")
+    salida = io.BytesIO()
+    img.save(salida, "PNG")
+    return fitz.Pixmap(salida.getvalue())
+
+
+def _ocr_de_imagen(pix, fitz, tessdata: str) -> str:
+    """El OCR de una imagen ya armada (girada o con más contraste). Va en color: el
+    OCR de MuPDF no lee una imagen en grises."""
+    doc = fitz.open("pdf", pix.pdfocr_tobytes(language="spa", tessdata=tessdata))
+    try:
+        return doc[0].get_text()
+    finally:
+        doc.close()
+
+
+def palabras_limpias(texto: str) -> int:
+    """Cuántos pedazos limpios (palabras, números, códigos) de tres o más caracteres
+    trae un texto: con eso se comparan dos lecturas de la misma página."""
+    pedazos = [p.strip(_BORDES) for p in (texto or "").split()]
+    return sum(1 for p in pedazos if len(p) >= 3 and _pedazo_limpio(p))
+
+
+def releer_pagina(pagina, fitz, tessdata: str, tessdata_mejor: str | None, dpi: int) -> dict:
+    """La segunda pasada sobre una página que la primera no pudo leer:
+    1. la lee derecha, con el contraste estirado (así salen las fotocopias claras);
+    2. si no sale, prueba de lado y de cabeza (a menos resolución, para ver de qué
+       lado está el texto) y la lee completa en esa posición;
+    3. si todavía no sale, la lee con el modelo best.
+    Se queda con la lectura que más palabras limpias trae. Si al final no hay texto,
+    la tinta dice si está en blanco o si tiene algo (letra a mano, sello, firma, foto)
+    para mirar a mano. La tinta no decide antes: una fotocopia muy clara puede no
+    tener tinta medible y sí leerse con el contraste estirado (se probó el 19-11)."""
+    tinta = medir_tinta(pagina, fitz)
+
+    def leer(giro: int, resolucion: int, idioma: str) -> str:
+        matriz = fitz.Matrix(resolucion / 72, resolucion / 72).prerotate(giro)
+        return _ocr_de_imagen(_preparada(pagina.get_pixmap(matrix=matriz), fitz), fitz, idioma)
+
+    mejor = (-1, "", 0, "normal")  # (palabras, texto, giro, modelo)
+
+    def probar(texto: str, giro: int, modelo: str) -> None:
+        nonlocal mejor
+        if palabras_limpias(texto) > mejor[0]:
+            mejor = (palabras_limpias(texto), texto, giro, modelo)
+
+    probar(leer(0, dpi, tessdata), 0, "normal")
+    if mejor[0] < PALABRAS_SUFICIENTES:
+        giros = {g: palabras_limpias(leer(g, DPI_PARA_GIRAR, tessdata)) for g in (90, 180, 270)}
+        giro = max(giros, key=lambda g: giros[g])
+        if giros[giro] > mejor[0]:
+            probar(leer(giro, dpi, tessdata), giro, "normal")
+    if mejor[0] < PALABRAS_SUFICIENTES and tessdata_mejor:
+        probar(leer(mejor[2], dpi, tessdata_mejor), mejor[2], "best")
+    r = {"tinta": round(tinta, 6), "texto": mejor[1], "giro": mejor[2], "modelo": mejor[3]}
+    if len(normalizar(mejor[1])) >= MIN_CARACTERES:
+        r["resultado"] = LEIDA
+    else:
+        r["resultado"] = EN_BLANCO if tinta < UMBRAL_EN_BLANCO else CON_TINTA
+    return r
+
+
+def releer_del_documento(
+    datos: bytes, paginas: list[int], tessdata: str, tessdata_mejor: str | None, dpi: int
+) -> dict:
+    """La segunda pasada sobre las páginas pedidas de un PDF. Puede correr en otro
+    proceso: recibe los bytes y devuelve lo que salió de cada página."""
+    r: dict = {"paginas": {}, "error": None}
+    if not datos:
+        r["error"] = VACIO
+        return r
+    fitz = rc._pymupdf()
+    try:
+        doc = fitz.open(stream=datos, filetype="pdf")
+    except Exception as e:  # noqa: BLE001 — un PDF dañado no detiene la lectura
+        r["error"] = f"no abre: {type(e).__name__}"
+        return r
+    try:
+        with _sin_avisos_del_ocr():
+            for n in paginas:
+                if not 1 <= n <= doc.page_count:
+                    continue
+                try:
+                    r["paginas"][n] = releer_pagina(doc[n - 1], fitz, tessdata, tessdata_mejor, dpi)
+                except Exception as e:  # noqa: BLE001 — una página mala no tumba el PDF
+                    r["paginas"][n] = {"error": f"{type(e).__name__}: {e}"[:200]}
+    finally:
+        doc.close()
+    return r
+
+
 class Lector:
     """Lee documentos en memoria: sueltos, dentro de un ZIP o de un ZIP de adentro.
     Nada se escribe al disco. Deja abierto el último ZIP (y el último ZIP de adentro),
@@ -565,23 +719,30 @@ def procesos_por_defecto() -> int:
     return max(1, min(MAX_PROCESOS, (os.cpu_count() or 2) - 1))
 
 
-def bajar_idioma(carpeta: Path, url: str = URL_DEL_IDIOMA) -> str | None:
+def bajar_idioma(
+    carpeta: Path,
+    url: str = URL_DEL_IDIOMA,
+    miembro_del_paquete: str = MIEMBRO_DEL_IDIOMA,
+    huella_esperada: str | None = None,
+) -> str | None:
     """Baja `spa.traineddata` del registro público de npm y lo guarda solo si su
-    huella es la del archivo probado. Devuelve por qué no se pudo, o None."""
+    huella es la del archivo probado. Sirve para el modelo normal y para el best (otro
+    miembro del mismo paquete, con su huella). Devuelve por qué no se pudo, o None."""
     import urllib.request
 
+    huella_esperada = huella_esperada or HUELLA_DEL_IDIOMA
     try:
         with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310 — dirección fija
             paquete = r.read()
         with tarfile.open(fileobj=io.BytesIO(paquete), mode="r:gz") as tar:
-            miembro = tar.extractfile(MIEMBRO_DEL_IDIOMA)
+            miembro = tar.extractfile(miembro_del_paquete)
             if miembro is None:
                 return "el paquete no trae el idioma español"
             datos = gzip.decompress(miembro.read())
     except Exception as e:  # noqa: BLE001 — sin internet o paquete cambiado
         return f"no se pudo bajar ({type(e).__name__}: {e})"
     huella = hashlib.sha256(datos).hexdigest()
-    if huella != HUELLA_DEL_IDIOMA:
+    if huella != huella_esperada:
         return f"lo que se bajó no es el archivo probado (huella {huella[:12]}…): no se guardó"
     carpeta.mkdir(parents=True, exist_ok=True)
     temporal = carpeta / "spa.traineddata.bajando"
@@ -731,10 +892,14 @@ def guardar_documento(
             if buscador:
                 con.execute(
                     "DELETE FROM paginas_texto WHERE documento_id=? AND pagina IN "
-                    "(SELECT pagina FROM paginas WHERE documento_id=? AND metodo=?)",
-                    (d, d, METODO_OCR),
+                    "(SELECT pagina FROM paginas WHERE documento_id=? AND metodo IN (?, ?))",
+                    (d, d, METODO_OCR, METODO_OCR2),
                 )
-            con.execute("DELETE FROM paginas WHERE documento_id=? AND metodo=?", (d, METODO_OCR))
+            con.execute(
+                "DELETE FROM paginas WHERE documento_id=? AND metodo IN (?, ?)",
+                (d, METODO_OCR, METODO_OCR2),
+            )
+            con.execute("DELETE FROM relectura WHERE documento_id=?", (d,))
         con.execute("DELETE FROM folios WHERE documento_id=?", (d,))
         for p, (texto, error) in sorted(resultado.get("textos", {}).items()):
             largo = len(texto.strip())
@@ -810,6 +975,16 @@ def reclasificar(con: sqlite3.Connection, documentos: list[int]) -> int:
     ]
     if not pendientes:
         return 0
+    # Lo que dijo la segunda pasada de una página sin texto (en blanco o para mirar a
+    # mano) no sale de las palabras: se conserva.
+    segunda = {
+        (d, p): r
+        for d, p, r in _en_lotes(
+            con,
+            "SELECT documento_id, pagina, resultado FROM relectura WHERE documento_id IN ({marcas})",
+            [d for d in documentos],
+        )
+    }
     con.execute("BEGIN")
     try:
         for d, p, metodo, texto in pendientes:
@@ -817,22 +992,77 @@ def reclasificar(con: sqlite3.Connection, documentos: list[int]) -> int:
                 clase, frase, calidad = NO_SE_LEYO, "", None
             else:
                 clase, frase = clasificar_pagina(texto)
-                calidad = calidad_del_texto(texto) if metodo == METODO_OCR else None
+                if clase == ILEGIBLE and segunda.get((d, p)) in (EN_BLANCO, CON_TINTA):
+                    clase = segunda[(d, p)]
+                calidad = calidad_del_texto(texto) if metodo in (METODO_OCR, METODO_OCR2) else None
             con.execute(
                 "UPDATE folios SET clase=?, evidencia=?, calidad=?, version=? "
                 "WHERE documento_id=? AND pagina=?",
                 (clase, frase, calidad, VERSION_DE_LAS_REGLAS, d, p),
             )
-            if metodo == METODO_OCR:
+            if metodo in (METODO_OCR, METODO_OCR2):
                 con.execute(
                     "UPDATE paginas SET calidad=? WHERE documento_id=? AND pagina=? AND metodo=?",
-                    (calidad, d, p, METODO_OCR),
+                    (calidad, d, p, metodo),
                 )
         con.execute("COMMIT")
     except BaseException:
         con.execute("ROLLBACK")
         raise
     return len(pendientes)
+
+
+def en_procesos(raices: dict[int, Path], tareas: list, procesos: int, enviar, guardar) -> None:
+    """Hace las tareas: lo pesado (el OCR) en `procesos` procesos, y la base aquí, de una
+    en una. `enviar(tarea, lector)` devuelve (lo que hay que saber de ella, y un
+    resultado ya listo o (función, argumentos) para un proceso). `guardar(info,
+    resultado, desde)` guarda lo de cada tarea. Lo que salió bien se guarda antes de
+    parar por lo que salió mal (un Ctrl+C, por ejemplo)."""
+    if procesos > 1:
+        grupo = cf.ProcessPoolExecutor(
+            max_workers=procesos, mp_context=multiprocessing.get_context("spawn")
+        )
+    else:
+        grupo = _EnEsteProceso()
+    lector = Lector(raices)
+    en_vuelo: dict[cf.Future, tuple[dict, float]] = {}
+    cola = list(tareas)
+    # Con varios procesos, cada uno tiene uno en la mano y otro esperando.
+    limite = 1 if procesos == 1 else procesos * 2
+    try:
+        while cola or en_vuelo:
+            while cola and len(en_vuelo) < limite:
+                desde = time.monotonic()
+                info, pedido = enviar(cola.pop(0), lector)
+                if isinstance(pedido, dict):
+                    guardar(info, pedido, desde)
+                    continue
+                funcion, argumentos = pedido
+                en_vuelo[grupo.submit(funcion, *argumentos)] = (info, desde)
+            if en_vuelo:
+                listos, _ = cf.wait(list(en_vuelo), return_when=cf.FIRST_COMPLETED)
+                problema: BaseException | None = None
+                for futuro in [f for f in list(en_vuelo) if f in listos]:
+                    info, desde = en_vuelo.pop(futuro)
+                    try:
+                        resultado = futuro.result()
+                    except BaseException as e:  # noqa: BLE001 — se levanta después
+                        problema = problema or e
+                        continue
+                    guardar(info, resultado, desde)
+                if problema is not None:
+                    raise problema
+    finally:
+        lector.cerrar()
+        grupo.shutdown(wait=True, cancel_futures=True)
+
+
+def _bytes_del_documento(info: dict, lector: Lector) -> tuple[bytes | None, str | None]:
+    try:
+        datos = lector.leer(info["origen"], info["rel"], info["ruta_interna"])
+    except Exception as e:  # noqa: BLE001 — ZIP dañado o cifrado, o archivo que ya no está
+        return None, f"no abre: {type(e).__name__}"
+    return (datos, None) if datos else (None, VACIO)
 
 
 def leer_todo(
@@ -845,21 +1075,21 @@ def leer_todo(
     avance: rc.Avance,
     por_ocr: int,
 ) -> dict:
-    """Lee los documentos pendientes: el OCR en `procesos` procesos, y la base aquí,
-    un documento por vez. Para si las primeras páginas del OCR fallan todas."""
+    """La primera pasada sobre los documentos pendientes. Para si las primeras páginas
+    del OCR fallan todas."""
     buscador = "paginas_texto" in rl._tablas(con)
     corrida = {"documentos": 0, "paginas": 0, "con_ocr": 0, "errores": 0, "procesos": procesos}
     inicio = time.monotonic()
-    if procesos > 1:
-        grupo = cf.ProcessPoolExecutor(
-            max_workers=procesos, mp_context=multiprocessing.get_context("spawn")
-        )
-    else:
-        grupo = _EnEsteProceso()
-    lector = Lector(raices)
-    en_vuelo: dict[cf.Future, tuple[dict, float]] = {}
-    cola = list(pendientes)
     primer_error: list[str] = []
+
+    def enviar(documento_id: int, lector: Lector):
+        info = lo_que_hay_que_leer(con, documento_id)
+        if info["ocr"] == []:  # todas sus páginas traen texto digital
+            return info, {"total": 0, "textos": {}, "error": None}
+        datos, error = _bytes_del_documento(info, lector)
+        if error:
+            return info, {"total": 0, "textos": {}, "error": error}
+        return info, (ocr_del_documento, (datos, info["ocr"], tessdata, dpi))
 
     def anotar(info: dict, resultado: dict, desde: float) -> None:
         total, con_ocr, errores = guardar_documento(
@@ -883,47 +1113,200 @@ def leer_todo(
             f" {rc._miles(corrida['con_ocr'])} de ≈ {rc._miles(por_ocr)} páginas con OCR{resto}"
         )
 
-    # Con varios procesos, cada uno tiene uno en la mano y otro esperando.
-    limite = 1 if procesos == 1 else procesos * 2
-    try:
-        while cola or en_vuelo:
-            while cola and len(en_vuelo) < limite:
-                info = lo_que_hay_que_leer(con, cola.pop(0))
-                desde = time.monotonic()
-                if info["ocr"] == []:  # todas sus páginas traen texto digital
-                    anotar(info, {"total": 0, "textos": {}, "error": None}, desde)
-                    continue
-                try:
-                    datos = lector.leer(info["origen"], info["rel"], info["ruta_interna"])
-                except Exception as e:  # noqa: BLE001 — ZIP dañado o cifrado, o archivo que ya no está
-                    falla = {"total": 0, "textos": {}, "error": f"no abre: {type(e).__name__}"}
-                    anotar(info, falla, desde)
-                    continue
-                if not datos:
-                    anotar(info, {"total": 0, "textos": {}, "error": VACIO}, desde)
-                    continue
-                futuro = grupo.submit(ocr_del_documento, datos, info["ocr"], tessdata, dpi)
-                en_vuelo[futuro] = (info, desde)
-            if en_vuelo:
-                listos, _ = cf.wait(list(en_vuelo), return_when=cf.FIRST_COMPLETED)
-                # En el orden en que se pidieron; lo que salió bien se guarda antes
-                # de parar por lo que salió mal (un Ctrl+C, por ejemplo).
-                problema: BaseException | None = None
-                for futuro in [f for f in list(en_vuelo) if f in listos]:
-                    info, desde = en_vuelo.pop(futuro)
-                    try:
-                        resultado = futuro.result()
-                    except BaseException as e:  # noqa: BLE001 — se levanta después
-                        problema = problema or e
-                        continue
-                    anotar(info, resultado, desde)
-                if problema is not None:
-                    raise problema
-    finally:
-        lector.cerrar()
-        grupo.shutdown(wait=True, cancel_futures=True)
+    en_procesos(raices, pendientes, procesos, enviar, anotar)
     corrida["segundos"] = time.monotonic() - inicio
     return corrida
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  La segunda pasada: las ilegibles y las sin clase con texto malo
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def paginas_para_releer(con: sqlite3.Connection, documentos: list[int]) -> dict[int, list[int]]:
+    """De cada documento, las páginas de la primera pasada (OCR) que quedaron ilegibles
+    o sin clase con texto malo, y que la segunda pasada todavía no ha visto. En el
+    orden de los ZIP, para leer seguido lo del mismo ZIP."""
+    vistas = {
+        (d, p)
+        for d, p in _en_lotes(
+            con,
+            "SELECT documento_id, pagina FROM relectura WHERE error IS NULL "
+            "AND documento_id IN ({marcas})",
+            documentos,
+        )
+    }
+    por_documento: dict[int, list[int]] = defaultdict(list)
+    for d, p, clase, calidad in _en_lotes(
+        con,
+        "SELECT documento_id, pagina, clase, calidad FROM folios WHERE metodo = 'OCR' "
+        "AND documento_id IN ({marcas}) ORDER BY documento_id, pagina",
+        documentos,
+    ):
+        if (d, p) in vistas:
+            continue
+        if clase == ILEGIBLE or (clase == SIN_CLASE and (calidad or 0) < CALIDAD_PARA_RELEER):
+            por_documento[d].append(p)
+    lugar = dict(
+        (i, (a, r))
+        for i, a, r in _en_lotes(
+            con,
+            "SELECT id, archivo_id, ruta_interna FROM documentos WHERE id IN ({marcas})",
+            list(por_documento),
+        )
+    )
+    return {d: por_documento[d] for d in sorted(por_documento, key=lambda d: lugar.get(d, (0, "")))}
+
+
+def guardar_relectura(
+    con: sqlite3.Connection, info: dict, resultado: dict, buscador: bool
+) -> Counter:
+    """Guarda de una sola vez la segunda pasada de un documento. Una página ilegible
+    toma lo que haya salido (texto, en blanco o para mirar a mano). Una sin clase solo
+    cambia si la lectura nueva trae más palabras limpias que la primera."""
+    d = info["id"]
+    antes = {
+        p: (clase, texto or "")
+        for p, clase, texto in con.execute(
+            "SELECT f.pagina, f.clase, p.texto FROM folios f LEFT JOIN paginas p "
+            "ON p.documento_id = f.documento_id AND p.pagina = f.pagina AND p.metodo = f.metodo "
+            "WHERE f.documento_id=?",
+            (d,),
+        )
+    }
+    ahora = dt.datetime.now().isoformat(timespec="seconds")
+    cuentas: Counter = Counter()
+    con.execute("BEGIN")
+    try:
+        for p in info["releer"]:
+            r = resultado.get("paginas", {}).get(p) or {
+                "error": resultado.get("error") or "la página no está en el PDF"
+            }
+            if r.get("error"):
+                con.execute(
+                    "INSERT OR REPLACE INTO relectura VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (d, p, None, None, None, None, None, None, r["error"], VERSION, ahora),
+                )
+                cuentas["con error"] += 1
+                continue
+            clase_antes, texto_antes = antes.get(p, (None, ""))
+            texto = r.get("texto") or ""
+            if clase_antes == ILEGIBLE:
+                aplicado = r["resultado"]
+            elif r["resultado"] == LEIDA and palabras_limpias(texto) > palabras_limpias(
+                texto_antes
+            ):
+                aplicado = LEIDA
+            else:
+                aplicado = SIN_MEJORA
+            largo = len(texto.strip())
+            calidad = calidad_del_texto(texto) if largo else None
+            if aplicado == LEIDA:
+                con.execute(
+                    "INSERT OR REPLACE INTO paginas VALUES (?,?,?,?,?,?,?,?,?)",
+                    (
+                        d,
+                        p,
+                        METODO_OCR2,
+                        largo,
+                        int(largo >= MIN_CARACTERES),
+                        1,
+                        calidad,
+                        texto,
+                        None,
+                    ),
+                )
+                if buscador:
+                    con.execute(
+                        "INSERT INTO paginas_texto (texto, documento_id, pagina) VALUES (?,?,?)",
+                        (texto, d, p),
+                    )
+                clase, frase = clasificar_pagina(texto)
+                con.execute(
+                    "UPDATE folios SET metodo=?, caracteres=?, calidad=?, clase=?, evidencia=?, "
+                    "version=? WHERE documento_id=? AND pagina=?",
+                    (METODO_OCR2, largo, calidad, clase, frase, VERSION_DE_LAS_REGLAS, d, p),
+                )
+            elif aplicado in (EN_BLANCO, CON_TINTA):
+                con.execute(
+                    "UPDATE folios SET clase=?, evidencia='', version=? "
+                    "WHERE documento_id=? AND pagina=?",
+                    (aplicado, VERSION_DE_LAS_REGLAS, d, p),
+                )
+            cuentas[aplicado] += 1
+            con.execute(
+                "INSERT OR REPLACE INTO relectura VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    d,
+                    p,
+                    r.get("tinta"),
+                    r.get("giro"),
+                    r.get("modelo"),
+                    largo,
+                    calidad,
+                    aplicado,
+                    None,
+                    VERSION,
+                    ahora,
+                ),
+            )
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
+    return cuentas
+
+
+def releer_todo(
+    con: sqlite3.Connection,
+    raices: dict[int, Path],
+    por_documento: dict[int, list[int]],
+    tessdata: str,
+    tessdata_mejor: str | None,
+    dpi: int,
+    procesos: int,
+    avance: rc.Avance,
+) -> dict:
+    """La segunda pasada sobre las páginas que se le den, de cada documento."""
+    buscador = "paginas_texto" in rl._tablas(con)
+    total = sum(len(v) for v in por_documento.values())
+    corrida: dict = {"paginas": 0, "cuentas": Counter(), "procesos": procesos}
+    inicio = time.monotonic()
+
+    def enviar(documento_id: int, lector: Lector):
+        info = lo_que_hay_que_leer(con, documento_id)
+        info["releer"] = por_documento[documento_id]
+        datos, error = _bytes_del_documento(info, lector)
+        if error:
+            return info, {"paginas": {}, "error": error}
+        return info, (releer_del_documento, (datos, info["releer"], tessdata, tessdata_mejor, dpi))
+
+    def anotar(info: dict, resultado: dict, _desde: float) -> None:
+        corrida["cuentas"] += guardar_relectura(con, info, resultado, buscador)
+        corrida["paginas"] += len(info["releer"])
+        c = corrida["cuentas"]
+        avance.cada_tanto(
+            f"segunda pasada: página {rc._miles(corrida['paginas'])} de {rc._miles(total)} ·"
+            f" con texto: {rc._miles(c[LEIDA])} · en blanco: {rc._miles(c[EN_BLANCO])} ·"
+            f" para mirar a mano: {rc._miles(c[CON_TINTA])}"
+        )
+
+    en_procesos(raices, list(por_documento), procesos, enviar, anotar)
+    corrida["segundos"] = time.monotonic() - inicio
+    return corrida
+
+
+def relecturas_de(con: sqlite3.Connection, documentos: list[int]) -> dict[tuple[int, int], tuple]:
+    """De cada página que pasó por la segunda pasada: (resultado, tinta, giro, modelo)."""
+    return {
+        (d, p): (resultado, tinta, giro, modelo)
+        for d, p, resultado, tinta, giro, modelo in _en_lotes(
+            con,
+            "SELECT documento_id, pagina, resultado, tinta, giro, modelo FROM relectura "
+            "WHERE error IS NULL AND documento_id IN ({marcas})",
+            documentos,
+        )
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -995,6 +1378,8 @@ def resumen_de_factura(numero: str, documentos: list[int], folios: dict[int, lis
         "tipos": tipos,
         "sin_clase": cuentas[SIN_CLASE],
         "ilegibles": cuentas[ILEGIBLE],
+        "en_blanco": cuentas[EN_BLANCO],
+        "a_mano": cuentas[CON_TINTA],
         "sin_leer": cuentas[NO_SE_LEYO],
         "numero_visto": numero_visto,
         "clases": set(por_clase),
@@ -1073,6 +1458,53 @@ def _problema(error: str) -> str:
     return "con páginas sin OCR"
 
 
+def _seccion_de_la_segunda_pasada(corrida: dict, documentos: set[int]) -> list[str]:
+    """Lo que hizo la segunda pasada con las ilegibles y las sin clase con texto malo."""
+    relecturas = {k: v for k, v in (corrida.get("relecturas") or {}).items() if k[0] in documentos}
+    faltan = corrida.get("por_releer", 0)
+    if not relecturas and not faltan:
+        return []
+    L = ["", "LA SEGUNDA PASADA: LAS ILEGIBLES Y LAS SIN CLASE CON TEXTO MALO"]
+    if relecturas:
+        c = Counter(v[0] for v in relecturas.values())
+        leidas = [v for v in relecturas.values() if v[0] == LEIDA]
+        L.append(
+            f"  páginas releídas: {rc._miles(len(relecturas))} · ahora con texto:"
+            f" {rc._miles(len(leidas))} (girándolas: {rc._miles(sum(1 for v in leidas if v[2]))},"
+            f" con el modelo best: {rc._miles(sum(1 for v in leidas if v[3] == 'best'))})"
+        )
+        L.append(
+            f"  en blanco (sin tinta): {rc._miles(c[EN_BLANCO])} · con tinta pero sin texto"
+            f" legible, para mirar a mano: {rc._miles(c[CON_TINTA])} · sin mejora:"
+            f" {rc._miles(c[SIN_MEJORA])}"
+        )
+        tintas = [v[1] or 0 for v in relecturas.values() if v[0] in (EN_BLANCO, CON_TINTA)]
+        if tintas:
+            tramos = (
+                ("menos de 0,05 %", 0, 0.0005),
+                ("0,05 a 0,2 %", 0.0005, 0.002),
+                ("0,2 a 0,5 %", 0.002, 0.005),
+                ("más de 0,5 %", 0.005, 2),
+            )
+            L.append(
+                "  tinta de las que quedaron en blanco o sin texto: "
+                + " · ".join(
+                    f"{nombre}: {rc._miles(sum(1 for t in tintas if de <= t < hasta))}"
+                    for nombre, de, hasta in tramos
+                )
+            )
+    if corrida.get("segunda"):
+        s = corrida["segunda"]
+        if s.get("paginas"):
+            L.append(
+                f"  en esta corrida: {rc._miles(s['paginas'])} páginas en"
+                f" {rc._duracion(s['segundos'])}, con {s['procesos']} proceso(s)"
+            )
+    if faltan:
+        L.append(f"  faltan por releer: {rc._miles(faltan)} páginas (se releen con --releer)")
+    return L
+
+
 def armar_resumen(
     facturas: list[dict],
     primero: set[str],
@@ -1131,7 +1563,13 @@ def armar_resumen(
     L.append("")
     L.append(
         f"PÁGINAS: {rc._miles(len(paginas))} · con texto digital: {rc._miles(metodos[METODO_DIGITAL])}"
-        f" · con OCR: {rc._miles(metodos[METODO_OCR])} · sin leer: {rc._miles(metodos[SIN_LEER])}"
+        f" · con OCR: {rc._miles(metodos[METODO_OCR])}"
+        + (
+            f" · con la segunda pasada: {rc._miles(metodos[METODO_OCR2])}"
+            if metodos[METODO_OCR2]
+            else ""
+        )
+        + f" · sin leer: {rc._miles(metodos[SIN_LEER])}"
     )
     if corrida.get("reclasificadas"):
         L.append(
@@ -1163,6 +1601,7 @@ def armar_resumen(
             f"  faltan ≈ {rc._miles(corrida['faltan_ocr'])} páginas para OCR:"
             f" ≈ {rc._duracion(corrida['faltan_ocr'] * ritmo)} a este ritmo"
         )
+    L += _seccion_de_la_segunda_pasada(corrida, set(hechos))
     L.append("")
     L.append("QUÉ SON LAS PÁGINAS (por sus palabras; es preliminar y se revisa a mano)")
     por_clase = Counter(h[1] for h in paginas)
@@ -1219,6 +1658,22 @@ def armar_resumen(
     return "\n".join(x.rstrip() for x in L) + "\n"
 
 
+def _como_se_releyo(r: tuple | None) -> str:
+    """Lo que hizo la segunda pasada con una página, dicho en corto."""
+    if not r:
+        return ""
+    resultado, tinta, giro, modelo = r
+    tinta_txt = f"tinta {rc._decimal((tinta or 0) * 100, 2)} %"
+    if resultado == LEIDA:
+        como = [f"girada {giro}°" if giro else "derecha", f"modelo {modelo or 'normal'}"]
+        return "con texto ahora: " + ", ".join(como)
+    if resultado == EN_BLANCO:
+        return f"en blanco ({tinta_txt})"
+    if resultado == CON_TINTA:
+        return f"para mirar a mano ({tinta_txt})"
+    return "sin mejora"
+
+
 def exportar(
     carpeta: Path,
     marca: str,
@@ -1232,8 +1687,10 @@ def exportar(
     folios: dict[int, list[tuple]],
     errores: dict[int, str],
     vacios: dict[str, list[str]] | None = None,
+    relecturas: dict[tuple[int, int], tuple] | None = None,
 ) -> Path:
     vacios = vacios or {}
+    relecturas = relecturas or {}
     mem = sqlite3.connect(":memory:")
     titulos = [
         "factura",
@@ -1245,7 +1702,9 @@ def exportar(
         "páginas",
         "qué trae y en qué página del PDF (preliminar)",
         "páginas sin clase",
-        "páginas ilegibles o en blanco",
+        "páginas ilegibles (falta la segunda pasada)",
+        "páginas en blanco (sin tinta)",
+        "páginas para mirar a mano (con tinta, sin texto legible)",
         *[p for p, _c in PREGUNTAS],
         "el número de la factura aparece en alguna página",
         "dónde está el PDF",
@@ -1285,6 +1744,8 @@ def exportar(
                 r["tipos"],
                 r["sin_clase"] if r["leidas"] else None,
                 r["ilegibles"] if r["leidas"] else None,
+                r["en_blanco"] if r["leidas"] else None,
+                r["a_mano"] if r["leidas"] else None,
                 *[r["respuestas"][p] for p, _c in PREGUNTAS],
                 ("sí" if r["numero_visto"] else "no") if r["leidas"] else "",
                 " || ".join(donde),
@@ -1310,6 +1771,7 @@ def exportar(
                         comienzo(texto),
                         metodo,
                         calidad,
+                        _como_se_releyo(relecturas.get((d, p))),
                         "sí" if numero_en_el_texto(f["numero"], texto) else "no",
                     ]
                 )
@@ -1326,6 +1788,7 @@ def exportar(
             "cómo empieza la página",
             "cómo se leyó",
             "calidad del OCR (0 a 1)",
+            "segunda pasada",
             "el número de la factura está en la página",
         ],
         paginas,
@@ -1385,6 +1848,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="bajar spa.traineddata del registro público de npm, si falta (no envía nada del caso)",
     )
+    ap.add_argument(
+        "--releer",
+        action="store_true",
+        help="segunda pasada sobre las páginas ilegibles y las sin clase con texto malo",
+    )
     ap.add_argument("--dpi", type=int, default=DPI, help="resolución del OCR (300 por defecto)")
     ap.add_argument("--facturas", help="el CSV de las facturas reclamadas, si hay más de uno")
     ap.add_argument(
@@ -1405,6 +1873,7 @@ def main(argv: list[str] | None = None) -> int:
     tessdata = (
         Path(a.tessdata) if a.tessdata else destino / "13_HERRAMIENTAS_Y_SCRIPTS" / "tessdata"
     )
+    tessdata_mejor = tessdata.parent / "tessdata_best"
     con = abrir(destino)
     if isinstance(con, str):
         avance.decir(f"[NO SE PUEDE SEGUIR] {con}")
@@ -1419,6 +1888,17 @@ def main(argv: list[str] | None = None) -> int:
                 avance.decir(f"[NO SE PUEDE SEGUIR] el idioma del OCR: {problema}")
                 return 2
             avance.decir(f"  Listo, con la huella comprobada: {tessdata / 'spa.traineddata'}")
+        if a.bajar_idioma and a.releer and not (tessdata_mejor / "spa.traineddata").is_file():
+            avance.decir(
+                "  Bajando el modelo best del OCR (el mismo paquete público de npm, unos 10 MB)…"
+            )
+            problema = bajar_idioma(
+                tessdata_mejor, URL_DEL_IDIOMA, MIEMBRO_DEL_IDIOMA_MEJOR, HUELLA_DEL_IDIOMA_MEJOR
+            )
+            if problema:
+                avance.decir(f"[NO SE PUEDE SEGUIR] el modelo best del OCR: {problema}")
+                return 2
+            avance.decir(f"  Listo, con la huella comprobada: {tessdata_mejor / 'spa.traineddata'}")
         raices = {
             n: Path(r) for n, r in con.execute("SELECT numero, ruta FROM origenes ORDER BY numero")
         }
@@ -1510,6 +1990,57 @@ def main(argv: list[str] | None = None) -> int:
                 f"  Clases recalculadas con el texto guardado, sin repetir el OCR:"
                 f" {rc._miles(corrida['reclasificadas'])} páginas."
             )
+        por_releer = paginas_para_releer(con, todos)
+        if a.releer and por_releer:
+            if a.piloto:
+                elegidas = set(
+                    repartidos([(d, p) for d, ps in por_releer.items() for p in ps], a.piloto)
+                )
+                por_releer = {
+                    d: [p for p in ps if (d, p) in elegidas]
+                    for d, ps in por_releer.items()
+                    if any((d, p) in elegidas for p in ps)
+                }
+            faltan = [
+                f for f in (tessdata, tessdata_mejor) if not (f / "spa.traineddata").is_file()
+            ]
+            if faltan:
+                avance.decir(
+                    f"[NO SE PUEDE SEGUIR] falta el idioma del OCR para la segunda pasada:"
+                    f" {faltan[0] / 'spa.traineddata'}\n"
+                    "  Vuelva a correr lo mismo con --bajar-idioma (el paquete público de npm,"
+                    " unos 10 MB; no se envía nada del caso)"
+                )
+                return 2
+            avance.decir(
+                f"  Segunda pasada: {rc._miles(sum(len(v) for v in por_releer.values()))} páginas"
+                " (las ilegibles y las sin clase con texto malo): se mide la tinta, se giran, se"
+                " les sube el contraste y se leen también con el modelo best."
+            )
+            try:
+                corrida["segunda"] = releer_todo(
+                    con,
+                    raices,
+                    por_releer,
+                    str(tessdata),
+                    str(tessdata_mejor),
+                    a.dpi,
+                    procesos,
+                    avance,
+                )
+            except KeyboardInterrupt:
+                avance.decir(
+                    "\nCortado. Al volver a correrlo sigue donde quedó: lo terminado no se repite."
+                )
+                return 130
+            except cf.BrokenExecutor:
+                avance.decir(
+                    "[NO SE PUEDE SEGUIR] uno de los procesos del OCR se cayó (puede ser falta de"
+                    " memoria). Lo terminado quedó guardado: vuelva a correrlo con --procesos 1"
+                )
+                return 2
+        corrida["por_releer"] = sum(len(v) for v in paginas_para_releer(con, todos).values())
+        corrida["relecturas"] = relecturas_de(con, todos)
         folios = folios_de(con, todos)
         errores = errores_de(con, todos)
     finally:
@@ -1542,6 +2073,7 @@ def main(argv: list[str] | None = None) -> int:
                 folios,
                 errores,
                 vacios,
+                corrida["relecturas"],
             )
         )
     herramientas = destino / "13_HERRAMIENTAS_Y_SCRIPTS"

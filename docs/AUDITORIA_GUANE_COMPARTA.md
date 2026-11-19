@@ -41,7 +41,7 @@ antes de calificar, no de memoria.
 | 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. |
-| 5. Qué trae cada página | **Piloto hecho el 19-11, a las 14:00, y lectura completa en marcha:** `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostró el piloto. Ese día quedó lista la versión 2, que afina las clases sin repetir el OCR. |
+| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostró. Ese día quedaron listas la versión 2 (afina las clases sin repetir el OCR) y la 3 (la segunda pasada de las 898 páginas ilegibles). Falta correr la 3 en el PC. |
 | 6 a 11 | Siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -495,6 +495,93 @@ correr con `--procesos 1`.
   interconsulta, valoración, atención inicial de urgencias, solicitud de autorización
   (aparte de la autorización), referencia o traslado, órdenes médicas, tomografía,
   resonancia, electrocardiograma, patología y química sanguínea.
+
+**La versión 3 (19-11): la segunda pasada de las ilegibles.** Lo pidió Yesid al ver la
+lectura completa: «necesito que esas 898 que son ilegibles se vuelvan legibles asi nos
+toque con otro lector de OCR». Con `--releer`, cada página que quedó ilegible, y cada
+una sin clase con texto malo (calidad menor de 0,5), se vuelve a leer en el PC, sin
+internet ni IA:
+1. derecha, con el contraste estirado: así salen las fotocopias muy claras;
+2. si no sale, de lado y de cabeza: el OCR de la primera pasada no endereza las páginas;
+3. si todavía no sale, con el modelo «best» de Tesseract, más preciso y más lento. Viene
+   en el mismo paquete público de npm; `--bajar-idioma` lo baja y comprueba su huella
+   (SHA-256 `00623777…a70`).
+
+Se queda con la lectura que más palabras limpias trae. Una página sin clase solo cambia
+si la lectura nueva es mejor que la primera. Lo que al final no tiene texto queda:
+- **«en blanco (sin tinta)»**, si no tiene tinta que se pueda medir (menos de 0,05 % de
+  la página);
+- **«con tinta, sin texto legible (revisar a mano)»**, si tiene algo: letra a mano,
+  sellos, firmas o fotos. Esas van en el Excel con factura, PDF y página, para mirarlas.
+
+La tinta no decide antes de leer: una fotocopia muy clara puede no tener tinta medible y
+sí leerse con el contraste estirado.
+
+Se probó con el OCR de verdad, en el contenedor y en dos procesos. Las páginas fueron
+inventadas:
+- una girada de lado se leyó entera, y quedó como historia clínica;
+- una fotocopia muy clara dio 23 palabras con el contraste estirado, y 0 sin él;
+- una en blanco quedó «en blanco».
+
+**Lo que no hace:** la letra a mano no la lee bien ningún OCR que corra en el PC. Un OCR
+de internet (Google, Microsoft) la leería mejor, pero son historias clínicas: solo con la
+autorización expresa de Yesid (regla 5 del encargo).
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --bajar-idioma --releer --piloto 50
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --releer
+```
+
+El piloto relee 50 páginas repartidas. Se puede cortar con Ctrl+C y sigue donde quedó.
+
+**La copia del programa es la que arrancó** (versión 3). La lectura de las 14:55 la hizo
+la versión 1, pero la copia que guardó al final era la versión 2: se fusionó mientras
+corría, y la copia se leía del disco al terminar. Lo comprobó Claude con las huellas:
+`leer_soportes_2026-11-19_73146b4a737c.py` es la versión 2 con finales de línea de
+Windows, y la versión 1 es la del piloto, `…_b1658d13d575.py`. Desde la versión 3, cada
+programa se guarda en memoria al arrancar, y la copia sale de ahí.
+
+## Lo que mostró la lectura completa de la etapa 5 (19-11, 14:55)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261119_145559.txt`, que subió Yesid. Es la versión
+1 de las clases: preliminar, y se recalcula con la 2 sin repetir el OCR.
+- **1.155 PDF distintos de las facturas con la 8.1, de las 1.134 que tienen PDF:** se
+  leyeron 1.154. Uno no abre; por las cifras, parece el vacío de las 20 facturas, que la
+  versión 2 separa como «vacío».
+- **6.062 páginas, todas escaneadas:** el OCR tardó 49:48 con 4 procesos, 0,50 segundos
+  por página.
+- **Qué son las páginas:**
+
+  | Clase | Páginas | Facturas |
+  |---|---:|---:|
+  | sin clase | 1.490 | |
+  | historia clínica | 1.284 | 339 |
+  | factura | 1.263 | 1.132 |
+  | ilegible o en blanco | 898 | |
+  | afiliación | 489 | 483 |
+  | orden o fórmula médica | 210 | 160 |
+  | documento de identidad | 144 | 135 |
+  | resultado de apoyo diagnóstico | 104 | 59 |
+  | autorización | 67 | 30 |
+  | epicrisis | 53 | 38 |
+  | administración de medicamentos | 39 | 34 |
+  | atención de urgencias | 14 | 14 |
+  | consentimiento informado | 6 | 6 |
+  | RIPS | 1 | 1 |
+
+- **Por factura:** 1.132 traen la factura; 343 registros clínicos; 160 orden o fórmula;
+  59 resultados; 30 autorización; ninguna un «recibido del usuario». En 1.110 se lee el
+  número de la factura.
+- **640 traen solo la factura, o además páginas que no se reconocen.** No quiere decir
+  que no traigan soportes: hay 1.490 páginas sin clase y 898 ilegibles por mirar.
+- **Frente a lo que dijo Comparta en el recurso:**
+  - «no se aportó nada para esta factura»: 723 leídas. 273 traen registros clínicos,
+    con $17.613.501 reclamados; 18 traen autorización.
+  - «listados de radicación»: 411 leídas. 70 traen registros clínicos, con $6.306.990
+    reclamados; 12 traen autorización.
+- **Ojo con «recibido del usuario: 0».** Cada página lleva una sola clase. Una firma del
+  usuario en la misma hoja de la factura cuenta como factura, no como recibido.
 
 ## Lo que mostró el piloto de la etapa 5 (19-11, 14:00)
 
