@@ -1,5 +1,5 @@
 LEEME - Robot NUEVA EPS, portal FACTRAMED (respuesta de glosas ítem por ítem)
-Versión del robot: 19-11-2026-C. Guía armada el 19-11-2026.
+Versión del robot: 19-11-2026-D. Guía armada el 19-11-2026.
 
 =====================================================================
 QUÉ ES
@@ -28,18 +28,30 @@ QUÉ HACE HOY Y QUÉ NO
   - Busca cada factura de la lista, lee sus ítems y arma el Excel del plan:
     qué se le pondría a cada ítem, lo que no se contesta y las facturas que
     no encontró.
-- PILOTO. SÍ GUARDA. Una sola factura y, si no se pide otra cosa, un solo
-  ítem.
+- PILOTO. SÍ GUARDA. Una sola factura y, si no se pide otra cosa, tres
+  ítems.
   - En cada ítem que se contesta escoge «Subsanada (Glosa o devolución no
     aceptada)».
   - En la ventana «Justificar respuesta» escribe el texto de su agrupador
-    y el valor glosado completo del ítem (NE-07), y oprime «Guardar».
+    y el valor glosado completo del ítem (NE-07), y la envía como el botón
+    «Guardar».
   - Al final recarga la factura y comprueba en el portal que quedó.
   - Si todo quedó, deja el archivo piloto_ok.json.
 - MASIVO. SÍ GUARDA. Toda la lista, pero solo si ese mismo día hubo un
-  piloto bien (G-31).
+  piloto bien, hecho de la misma forma de guardar (G-31).
   - Lo ya respondido no se toca. Si se corta, el mismo comando sigue donde
     iba.
+  - Puede correr en 2 a 4 ventanas a la vez, cada una con su pedazo de la
+    lista (opción 5 del lanzador, Paso 8).
+- DOS FORMAS DE GUARDAR (desde la versión D):
+  - rapido, la de siempre: usa la misma ventana y las mismas funciones del
+    portal, pero todo dentro de la página, sin esperar animaciones ni
+    mover el ratón. El portal recibe lo mismo que cuando una persona
+    oprime «Guardar». Es varias veces más rápida.
+  - ventana, la de la versión C: oprime con el ratón, paso por paso. Se
+    pide con --guardar ventana.
+  Cada forma necesita su propio piloto del día: un piloto de la versión C
+  no deja arrancar el masivo rápido.
 - Lo que el robot nunca hace:
   - escoger otra opción. Las demás aceptan plata, y una con otro valor
     abriría «Confirmar glosa», que acepta la glosa;
@@ -205,7 +217,7 @@ ventana. O en PowerShell (sesión normal):
   avance_simulacro.json.
 
 ---------------------------------------------------------------------
-Paso 6. Piloto: guardar UN ítem de UNA factura (SÍ GUARDA)
+Paso 6. Piloto: guardar TRES ítems de UNA factura (SÍ GUARDA)
 ---------------------------------------------------------------------
 Doble clic en RESPONDER_NUEVA_EPS.cmd, opción 3, y escriba el número de la
 factura. O en PowerShell (sesión normal):
@@ -214,18 +226,20 @@ factura. O en PowerShell (sesión normal):
     py responder_glosas_nueva_eps.py --piloto --solo HUS564579 --con-cabeza --entrar-a-mano
 
 (cambie HUS564579 por la factura del piloto; con --max-items 0 contesta
-todos los ítems de esa factura)
+todos los ítems de esa factura, y con --max-items 1 solo uno)
 
 - Escoja una factura de la lista que tenga ítems de TARIFAS, COBERTURA,
   SOPORTES, FACTURACIÓN o AUTORIZACIONES.
-- Al terminar, revise en el portal esa factura: el ítem tiene que decir
-  «Respuesta a glosa: 999» con el texto completo.
+- Al terminar, revise en el portal esa factura: cada ítem contestado tiene
+  que decir «Respuesta a glosa: 999» con el texto completo.
+- Si ya corrió el piloto de la versión C, corra este otra vez con la
+  versión D: el masivo rápido pide su propio piloto del día.
 - Queda en la carpeta PILOTO:
   - el Excel PILOTO_NUEVA_EPS_<fecha>.xlsx;
   - el pantallazo EVIDENCIA\<factura>_cierre.png;
   - si salió bien, el archivo piloto_ok.json en la carpeta del día.
-- El registro dice cuántos segundos tardó el ítem. Con eso se calcula cuánto
-  tardará el masivo.
+- El registro dice cuántos segundos tardó cada ítem. Con eso se calcula
+  cuánto tardará el masivo.
 
 ---------------------------------------------------------------------
 Paso 7. Masivo: guardar la lista (SÍ GUARDA)
@@ -252,6 +266,40 @@ PowerShell (sesión normal):
     NO_ENCONTRADAS   las facturas que no aparecieron en el buscador.
 - El portal tiene ventanas de actualización de 12:00 a 12:30 pm y de 5:00 a
   5:30 pm. Mejor no correr el masivo a esas horas.
+
+---------------------------------------------------------------------
+Paso 8. Masivo en varias ventanas, más rápido (SÍ GUARDA)
+---------------------------------------------------------------------
+Lo mismo que el Paso 7, pero con 2 a 4 ventanas a la vez. Cada ventana
+contesta su pedazo de la lista: la ventana 1 el primer pedazo, la 2 el
+segundo, y así.
+
+1. Doble clic en RESPONDER_NUEVA_EPS.cmd, opción 5, arrastre la lista,
+   escriba en cuántas ventanas lo va a correr (por ejemplo 3) y que esta
+   es la ventana 1. Entre al portal a mano en la ventana que se abre.
+2. Cuando la ventana 1 ya esté contestando, abra otra vez
+   RESPONDER_NUEVA_EPS.cmd, opción 5, la MISMA lista, el mismo número de
+   ventanas, y que esta es la 2. Así hasta la última.
+   Así la 1 deja ubicadas las facturas de las demás y ellas arrancan
+   enseguida.
+3. Si al entrar con una ventana el portal saca a otra (la otra se detiene
+   con un aviso de sesión), quédese con una sola: el portal no deja dos
+   sesiones. Lo ya hecho quedó guardado.
+
+O en PowerShell (sesión normal), una consola por ventana:
+
+    cd "C:\ROBOT NUEVA EPS"
+    py responder_glosas_nueva_eps.py --masivo --lista "C:\ROBOT NUEVA EPS\facturas_nueva_eps_19-11-2026.txt" --parte 1/3 --con-cabeza --entrar-a-mano
+
+(en la segunda consola --parte 2/3, en la tercera --parte 3/3)
+
+- Cada ventana deja su avance (avance_masivo_parte1de3.json…) y su Excel
+  (RESPUESTAS_NUEVA_EPS_<fecha>_parte1de3.xlsx…) en la carpeta MASIVO.
+- Si una ventana se corta, se vuelve a correr con la misma parte: sigue
+  donde iba. Lo que otra ventana ya respondió no se vuelve a abrir.
+- Si el masivo no termina el mismo día, al día siguiente se corre primero
+  un piloto (opción 3) y después otra vez el masivo: lo ya respondido no
+  se toca.
 
 =====================================================================
 SI ALGO FALLA

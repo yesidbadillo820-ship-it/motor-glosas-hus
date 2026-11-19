@@ -165,24 +165,68 @@ Lo que mostró el portal:
     marcan los avisos que ya están antes de guardar.
 - `verificar.sh` de la versión B había salido ROJO por esta misma nota (dos
   PENDIENTE). Se arregló en la #1201.
+- `verificar.sh` de la versión C salió VERDE: 31.004 pruebas pasaron, en 12
+  minutos. Yesid fusionó la #1204 a las 17:24, cuando la verificación iba en el
+  17%; el resultado llegó después. El CI de GitHub salió rojo sin correr: ningún
+  trabajo tuvo máquina, igual que en la rama principal.
+
+**La versión D (19-11, 1 pm): la lista vencía ese día.** Yesid: «ayudame que
+eso se me vence hoy y debemos dejarlas cargadas». La versión C no alcanzaba:
+1.189 facturas, algunas de 225 ítems, a uno o dos segundos por ítem más unos
+nueve por factura. Lo que cambió lo propuso Claude; la forma de contestar es la
+misma (NE-01, NE-06, NE-07):
+- **Guardado rápido (`--guardar rapido`, el de siempre desde la D).**
+  - Hace lo mismo que una persona, dentro de la página: escoge «Subsanada…»
+    (solo con el valor 999), el portal arma su ventana «Justificar
+    respuesta», el robot la llena y la envía como el botón «Guardar».
+  - No espera las animaciones ni mueve el ratón.
+  - El portal recibe lo mismo que cuando una persona oprime «Guardar»: la marca
+    de la página, el texto, el valor y el soporte vacío.
+  - Medido contra el portal de mentiras con las pausas de verdad: 0,10 s por
+    ítem, contra 0,70 s de la C, y la factura de 40 ítems en 9,5 s en vez de
+    28,8 s. En el portal de verdad hay que sumarle lo que tarde FACTRAMED en
+    contestar.
+- **Menos esperas por factura.** El aviso «Confirmo lectura» solo salió al
+  entrar (reconocimiento): ya revisado, no se espera en cada página. Además se
+  revisa más seguido si los ítems ya se quietaron.
+- **El masivo en varias ventanas (`--parte K/N`, opción 5 del lanzador).**
+  - Cada ventana contesta su pedazo de la lista y lleva su propio avance y su
+    Excel.
+  - Lo que otra ventana o corrida del día ya respondió no se vuelve a abrir.
+  - La primera ventana anota de paso las facturas de las demás, para que no
+    vuelvan a recorrer el buscador.
+  - No se sabe si el portal deja dos sesiones del mismo usuario. Si saca a una,
+    esa ventana se detiene diciendo que se cerró la sesión.
+- **El piloto pasa a tres ítems, y cada forma de guardar pide su piloto del
+  día.** El piloto_ok.json de la C no deja arrancar el masivo rápido.
+- **Sesión cerrada.** Si el portal muestra la página de entrada, el robot se
+  detiene y no da nada por guardado:
+  - lo caza al abrir la factura y al recargarla, y eso está probado;
+  - si el guardado llega desviado a otra página, también lo marca, pero esto
+    solo se puede ver contra el portal de verdad.
 
 #### PENDIENTE
-- **Correr el piloto en el otro PC** (opción 3, un ítem de una factura de la
-  lista) y revisar en el portal que el ítem diga «Respuesta a glosa: 999» con el
-  texto completo. El registro dice cuántos segundos tarda cada ítem.
-- **Estimar el masivo antes de lanzarlo.** Con 1.189 facturas y facturas de
-  hasta 225 ítems, puede tardar días. Se calcula con los segundos por ítem del
-  piloto y, si hace falta, con un simulacro de la lista.
+- **El piloto de la versión D en el otro PC** (opción 3, tres ítems de una
+  factura de la lista; HUS568960 sale en la primera búsqueda) y revisar en el
+  portal que digan «Respuesta a glosa: 999» con el texto completo. Con eso, el
+  masivo rápido, en una o varias ventanas.
+- **Ver si el portal deja varias sesiones del mismo usuario.** Si al entrar con
+  la segunda ventana se detiene la primera, se sigue con una sola.
+- **Juntar los Excel de las partes** cuando termine el masivo: cada ventana deja
+  el suyo (`RESPUESTAS_NUEVA_EPS_<fecha>_parteKdeN.xlsx`).
 - **Las SO3701 se contestan a mano:** piden el «ID de entrega» de MIPRES.
 - **Las facturas detrás del tope de 1.000 por código** pueden salir en
-  NO_ENCONTRADAS. Si pasa, se busca otra forma de ubicarlas.
+  NO_ENCONTRADAS. En la muestra del reconocimiento (60 de las 1.000 de AU0101,
+  de HUS479293 a HUS572612), 24 están en la lista: el tope no deja por fuera
+  solo las nuevas. Si salen muchas, se busca otra forma de ubicarlas.
 - **«Respuesta Masiva Glosas» puede servir más que el ítem por ítem.** Si
   acepta un archivo, quizá baste con armarlo desde el simulacro. El
   reconocimiento toma nota de esa pantalla sin tocarla.
 
 #### LO QUE SIGUE
-- Piloto en el otro PC. Si sale bien, el masivo con
-  `facturas_nueva_eps_19-11-2026.txt`.
+- Piloto D en el otro PC y, si sale bien, el masivo rápido con
+  `facturas_nueva_eps_19-11-2026.txt`, en 2 o 3 ventanas si el portal lo deja.
+  Vence el 19-11-2026.
 
 #### CHANGELOG
 - `tools/responder_glosas_nueva_eps.py` (nuevo, versión 19-11-2026-A).
@@ -241,3 +285,23 @@ Lo que mostró el portal:
   - `REQUIERE_ID_ENTREGA` para SO3701;
   - el tope de letras (`tope_letras` = 500) va en el JSON de textos;
   - 70 pruebas.
+- Versión 19-11-2026-D:
+  - `--guardar rapido|ventana` (por defecto `rapido`): `guardar_item_rapido()`
+    con `JS_GUARDAR_RAPIDO`. Escoge 999 y avisa el `change`, revisa la ventana
+    del portal y la envía con `requestSubmit()`. Reconoce el error por el aviso
+    nuevo o porque la respuesta llegó y el ítem no cambió (`performance`,
+    `responseStatus`), y el desvío por `redirectEnd`.
+  - `--parte K/N`: `leer_parte()`, `facturas_de_la_parte()`; avance
+    `avance_masivo_parteKdeN.json`, Excel y registro con `_parteKdeN`;
+    `_respondidas_en_otros_avances()`; `construir_indice(..., tambien=)` anota
+    de paso las facturas de las otras partes.
+  - El masivo pide un `piloto_ok.json` con el mismo `modo_guardar` (sin la
+    clave, es de la C: «ventana»). `--max-items` por defecto 3.
+  - `_esperar(..., pausa=)`, `PAUSA_RAPIDA_S` = 0,2; `_aviso_de_pagina()` con
+    `_AVISO["revisado"]`; la recarga espera dos conteos iguales.
+  - `JS_PIDE_CLAVE` y `SESION_CERRADA` al abrir y al recargar la factura.
+  - Lanzador: opción 5 (masivo en varias ventanas), 6 salir. Guía: paso 8.
+  - El portal de mentiras ahora tiene la marca `__RequestVerificationToken`, el
+    soporte `ar`, la ventana que se limpia al guardar, los avisos que no se
+    repiten y la sesión que se cierra. Pruebas: de 70 a 121; las del guardado
+    corren con las dos formas.

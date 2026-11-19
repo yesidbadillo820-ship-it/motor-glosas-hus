@@ -1598,6 +1598,24 @@ fue precisando. Lo propio de cada entidad está en su frente.
   confirmadas en el DGH sin código ni texto, eligió «Le paso código y texto».
   *(19-10-2026 · respuestas de Yesid en el chat ·
   `bitacora/2026-10-19_0838_dispensario-rta-16-10-cargue-en-el-simed.md`)*
+- **El lote del 19-11 (`RTA_GLOSA_DISPENSARIO.xlsx`, 41 renglones, 28
+  facturas, confirmado en el DGH por MRO).** 12 textos traían errores que se
+  habrían subido así al SIMED, donde no se pueden corregir:
+  - 9 tenían escrita una nota interna del motor, «EL CONTRATO Y LA TARIFA SE
+    DECLARAN NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)»;
+  - la HUS570366 y la HUS570611 nombraban otra factura, la HUS0000561808;
+  - la HUS569406 decía «$ 269.8084» por $269.808.
+
+  Ante la pregunta, Yesid eligió «Corregir solo esos (Recomendado)», que fue
+  la opción que propuso Claude. Se quitó la frase, se puso el número de la
+  propia factura y el valor objetado. El resto de cada texto fue igual que en
+  el DGH.
+
+  En el mismo lote, a 6 textos dañados («SESUSCRIBI»…) se les aplicó «El bien
+  escrito» del lote del 16-10. Lo aplicó Claude por este registro: es el mismo
+  texto salvo las letras con tilde.
+  *(19-11-2026 · respuesta de Yesid en el chat ·
+  `bitacora/2026-11-19_1323_dispensario-rta-19-11-para-el-simed.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5318,8 +5336,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       estado, responsable y el enlace de la reunión.
     - El botón «Mesa de conciliación ↗» de la ficha de la glosa abre
       Conciliaciones con el calendario filtrado por la entidad de la glosa.
-  - *No entró en esa pregunta y sigue abierto:* que la sugerencia de la mesa
-    sepa que el motor ya defendió la glosa cuando la contestó solo (P-222).
+  - *No entró en esa pregunta:* que la sugerencia de la mesa sepa que el
+    motor ya defendió la glosa cuando la contestó solo (P-222). → *Lo decidió
+    el mismo día (PN-54).*
 
   *(19-11-2026 · chat de ese día · `app/services/agenda_conciliaciones.py`
   (`unir_con_su_mesa_agendada`), `app/services/mesa_conciliacion.py`,
@@ -5351,7 +5370,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       cerrarla otra vez, se vuelve a calcular.
   - *Lo que no se decidió:* la glosa que en la mesa quedó ratificada del todo
     (sin acuerdo) también queda CONCILIADA, con $0 aceptado en la mesa. Si
-    debe quedar de otra forma es P-229.
+    debe quedar de otra forma es P-229. → *El mismo día Yesid escogió que
+    quede así (PN-52).*
 
   *(19-11-2026 · chat de ese día · `app/services/mesa_conciliacion.py`
   (`conciliar_las_glosas`), `static/index.html` (`mesaCerrar`) · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
@@ -5380,10 +5400,91 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - «Re-analizar» una glosa ya guardada no se frena (punto 2 de P-207).
   - *Lo que no se tocó:* el análisis en lote con un CSV y un ZIP (la
     «Importación masiva») sigue aceptando filas sin fecha. La respuesta fue
-    sobre «Analizar glosa».
+    sobre «Analizar glosa». → *El mismo día Yesid pidió que también la pida
+    (PN-55).*
 
   *(19-11-2026 · chat de ese día · `app/api/routers/analizar.py`
   (`falta_la_fecha_de_recepcion`), `static/index.html` · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-52 · La glosa que en la mesa queda ratificada del todo también queda
+  CONCILIADA.** Yesid, el 19-11-2026, al preguntarle cómo debe quedar al
+  cerrar la mesa la glosa que la entidad sostuvo completa (P-229), escogió
+  «CONCILIADA, como quedó»: «La mesa cerró el trámite. Queda CONCILIADA con
+  lo que el hospital había aceptado antes de la mesa».
+  → *Sin preguntar:* al cerrar la mesa, también la glosa sin acuerdo queda
+  CONCILIADA, con lo que el hospital aceptó al responder. No se le crea otro
+  estado. Es lo que ya hacía PN-49: no cambió el código.
+
+  *(19-11-2026 · chat de ese día · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-53 · A las glosas sin fecha de recepción se les busca la de su libro
+  de recepción, sin inventar ninguna.** Yesid, el 19-11-2026, al preguntarle
+  qué hacer con las 3.082 glosas contestadas en «Analizar glosa» sin fecha de
+  recepción (P-207, punto 2), escogió «Buscarles la fecha real»: «El motor
+  busca la fecha en los libros de recepción que ya se cargaron y la pone solo
+  donde la encuentre. A las demás no se les inventa ninguna: quedan en una
+  lista».
+  → *Sin preguntar:* la fecha sale de los libros de recepción que el motor ya
+  tiene; donde no se encuentre una sola fecha segura, la glosa sigue sin fecha
+  y va a la lista para Cartera.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo hace `tools/fecha_de_recepcion_del_libro.py`, que corre en el PC del
+      motor. Sin opciones solo lee y dice cuántas encontró; `--piloto` pone la
+      fecha a una sola glosa; `--arreglar`, a todas las que se encontraron.
+    - La fuente son las glosas que entraron por el libro de recepción (las que
+      traen el consecutivo del DGH, el técnico que recepcionó o la hoja por la
+      que entraron) con la misma factura, en la misma etapa (inicial o
+      ratificada).
+    - Si esas glosas dan una sola fecha, se toma. Si dan varias, se deja la del
+      mismo código de glosa o la del mismo valor, si queda una sola. Si no, no
+      se adivina: va a la lista con las fechas que se vieron.
+    - No se toma una fecha posterior al día en que se hizo el escrito, ni una
+      fecha futura.
+    - Cada fecha puesta queda en el registro de la glosa, con la glosa de donde
+      salió. La lista de las que no se encontraron sale en Excel, fuera del
+      repositorio.
+    - Solo la fecha de recepción: la de radicación de la factura no se tocó.
+  - *Lo que no se pudo ver desde la nube:* cuántas de las 3.082 tienen su
+    libro en el motor. Lo dice la herramienta al correrla en el PC.
+
+  *(19-11-2026 · chat de ese día · `app/services/fecha_de_recepcion_del_libro.py`,
+  `tools/fecha_de_recepcion_del_libro.py` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-54 · La sugerencia de la mesa sabe que el hospital ya defendió la
+  glosa que el motor contestó solo.** Yesid, el 19-11-2026, al preguntarle si
+  se arregla que la sugerencia no sepa eso (P-222, tercer punto), escogió «Sí,
+  que la mesa lo sepa»: «La sugerencia de la mesa también mira lo que el motor
+  contestó solo. No se le pone a la glosa un código que nadie escribió».
+  → *Sin preguntar:* una glosa contestada por escrito, sin nada aceptado y sin
+  código de respuesta, cuenta en la mesa como defendida.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La sugerencia dice «No aceptar» cuando la glosa no tiene código de
+      respuesta, tiene su escrito con fecha, no aceptó nada y está RESPONDIDA
+      o RATIFICADA. La razón lo explica: el escrito no quedó con código, como
+      pasa cuando el motor la contesta solo.
+    - La glosa no se toca: no se le escribe ningún código.
+    - La que pide soportes (sin escrito de verdad) sigue saliendo por el tipo
+      de glosa, como antes.
+
+  *(19-11-2026 · chat de ese día · `app/services/sugerencia_mesa.py` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-55 · La «Importación masiva» tampoco guarda glosas sin fecha de
+  recepción.** Yesid, el 19-11-2026, al preguntarle si la «Importación
+  masiva» también debe pedirla, escogió «Sí, que también la pida»: «La fila
+  sin fecha de recepción no se analiza ni se guarda, y el resumen dice cuáles
+  fueron».
+  → *Sin preguntar:* ninguna importación en lote guarda una glosa sin fecha de
+  recepción.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La pregunta la describió mal: decía «un CSV con un ZIP de soportes». La
+      «Importación masiva» de la página es el Excel pegado o subido, y lleva
+      UNA fecha de recepción para todo el lote, en el formulario. Sin ella no
+      se analiza ninguna fila: la vista previa lo dice y no deja procesar, y
+      el motor también frena, antes de la IA.
+    - «Reintentar» una fila que no trae la fecha tampoco la guarda.
+    - La entrada de CSV con ZIP existe, pero sin botón (`/analizar/masivo`).
+      Ahí la fecha va en cada fila: la fila sin ella no se analiza y el Excel
+      del resultado la muestra con ese motivo.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
+  (`importar_glosas_masiva`), `app/api/routers/analizar.py`
+  (`_procesar_una_masiva`), `static/index.html` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7022,6 +7123,7 @@ aquí y pasa a su frente.
   - *Mientras tanto:* CONCILIADA, como dice PN-49.
 
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid; es plata)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «CONCILIADA, como quedó» (PN-52).
 - **P-230 · Guane / Comparta: ¿hay una copia completa del CD del 24-09-2021?** Es
   lo que decide qué se entregó con la acreencia (GC-07).
   - La constancia de Comparta dice «Se recibe cuerpo cierto sin verificación de
@@ -7034,6 +7136,18 @@ aquí y pasa a su frente.
   - *Mientras tanto:* el cruce se hace con lo que hay, y lo del CD queda PENDIENTE.
 
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
+- **P-231 · La Importación masiva con el costo de la IA por encima del tope.**
+  Salió el 19-11-2026 al poner la fecha de recepción obligatoria (PN-55).
+  Cuando el costo estimado de la IA pasa del tope (hoy $20 de dólar,
+  `IMPORT_MASIVO_COST_LIMIT_USD`), la vista previa dice «Para proceder, haga
+  click en "Confirmar y procesar" (botón rojo)», pero el botón sale apagado,
+  con «No hay filas válidas para procesar»: desde la pantalla ese lote no se
+  puede procesar.
+  - Lo que falta saber: dejar procesar con una confirmación del costo (como
+    dice el aviso), o no dejar y que el aviso diga que se parta el lote.
+  - *Mientras tanto:* como está: un lote por encima del tope no se procesa.
+
+  *(19-11-2026 · lo vio Claude · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md` · decide Yesid; es plata)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
@@ -7673,7 +7787,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
   → *Resuelta el 19-11-2026.* Yesid escogió «Unirlas solas» (PN-48). El
   tercer punto, la sugerencia que no sabe que el motor ya defendió la glosa,
-  no entró en esa pregunta y sigue abierto.
+  lo resolvió el mismo día con «Sí, que la mesa lo sepa» (PN-54).
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
@@ -9247,7 +9361,8 @@ Claude; nada está aprobado.
   *Mientras tanto:* como está. *(13-11-2026 · lo que mostró el PC ·
   decide Yesid)*
   → *19-11-2026:* para el punto 1, Yesid escogió «Pedir la fecha antes de
-  guardar» (PN-51). El punto 2, las 3.082 que ya están, sigue abierto.
+  guardar» (PN-51). Para el punto 2, las 3.082 que ya están, «Buscarles la
+  fecha real» (PN-53). *Resuelta.*
 - **P-208 · «Diagnóstico»: el pedazo de la clave que se muestra, y
   quién ve los modelos de IA.** Salió de la prueba de «Diagnóstico»
   (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).
