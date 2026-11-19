@@ -55,8 +55,12 @@ con su contador, como desde el 23-10.
 
 **Cómo se comprobó.**
 - 73 pruebas nuevas (11 y 9 de la fecha, 19 y 12 de la unión con el calendario, 14 y 8
-  del cierre) y una más en las del «Analizar como Claude».
-- La batería completa, en VERDE, antes del commit.
+  del cierre), una más en las del «Analizar como Claude» y otra en la del lote
+  («Analizar todos» sin la fecha no arranca y lo dice una vez).
+- La primera batería salió en ROJO: 37 pruebas viejas dejaban vacía la fecha de
+  recepción a propósito, o miraban el texto viejo con que se abre el calendario. Se les
+  puso una fecha y el texto nuevo. Ninguna mostraba un defecto: es lo que pidió Yesid.
+- La segunda batería, con eso, en VERDE.
 - **Sin comprobar con lo real:** todo esto se probó con datos armados. Falta verlo en
   el PC con una mesa de verdad (guion en el chat y abajo).
 
@@ -104,3 +108,8 @@ con su contador, como desde el 23-10.
   `tests/test_frontend/test_conciliacion_llega_con_la_entidad.py`,
   `tests/test_services/test_la_mesa_cerrada_concilia_la_glosa.py` y
   `tests/test_frontend/test_la_mesa_cerrada_concilia_pantalla.py`.
+- Pruebas puestas al día (la fecha de recepción y el calendario):
+  `tests/test_frontend/test_el_lote_como_tablero.py`, `test_revision_b_pantalla.py`,
+  `test_revision_c_pantalla.py`, `test_revision_pantalla_1910.py`,
+  `test_conciliacion_un_solo_camino.py`, `test_el_calendario_vive_en_conciliacion.py` y
+  `tests/test_frontend/navegador/pantalla.js`.

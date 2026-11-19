@@ -194,6 +194,8 @@ async function analizarUnaGlosa(page) {
     }
     document.getElementById('f-factura').value = 'HUS0000999901';
     document.getElementById('f-glosa').value = glosa;
+    // PN-51 (19-11-2026): sin la fecha de recepción, «Analizar» no lanza.
+    document.getElementById('f-rec').value = '2026-11-03';
     analizar();
   }, GLOSA);
   await page.waitForFunction(

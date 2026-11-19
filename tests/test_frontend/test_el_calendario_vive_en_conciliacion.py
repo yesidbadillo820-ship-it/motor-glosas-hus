@@ -37,8 +37,9 @@ def test_el_calendario_esta_en_la_pestana_de_conciliacion():
     assert 'id="cc-calendario"' in panel, "el calendario va arriba en «Conciliación»"
     assert '<script src="/static/conciliacion-calendario.js"></script>' in CLASICA
     assert '<link rel="stylesheet" href="/static/conciliacion-calendario.css">' in CLASICA
-    # Se pinta al abrir la pestaña, junto con la lista de mesas (actas).
-    assert "CalendarioConciliacion.mostrar()" in CLASICA
+    # Se pinta al abrir la pestaña, junto con la lista de mesas (actas). Desde
+    # el 19-11-2026 (PN-48) puede llegar con la entidad de la glosa.
+    assert "CalendarioConciliacion.mostrar(" in CLASICA
 
 
 def test_no_se_perdio_nada_del_calendario_de_v2():
