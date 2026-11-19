@@ -42,7 +42,7 @@ antes de calificar, no de memoria.
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. Falta la revisión a mano. |
-| 6 a 11 | Siguen la estrategia de abajo. |
+| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -595,6 +595,46 @@ cd C:\motor-glosas\repo
 
 Sesión normal, sin administrador. La lectura no tiene nada pendiente de OCR: solo
 recalcula, en segundos, y arma el resumen y el Excel nuevos.
+
+## El informe ejecutivo preliminar (19-11)
+
+Lo pidió Yesid: «preparar un buen informe y mirar que podemos salvar que podemos sacar de
+todo esto porque es un caso que queremos ganar todo no perder nada», y «sin el membrete de
+sinac» (GC-09).
+
+**Se le entregó** `INFORME_EJECUTIVO_AUDITORIA_COMPARTA.docx`, de 10 páginas, para guardarlo
+en `D:\AUDITORIA_GUANE_COMPARTA_2026\11_INFORMES_CONSOLIDADOS\`. No está en el repositorio,
+porque trae las cifras del caso. Tampoco el programa que lo armó, por la misma razón.
+
+**Qué trae:**
+- lo esencial, en una caja;
+- los valores por separado (GC-06), dónde está la plata y lo que pasó, en orden;
+- cómo se hizo, y el avance con cantidades reales;
+- lo que se encontró;
+- qué se puede salvar, grupo por grupo;
+- lo que puede hacer perder plata, y el plan para no perder nada;
+- las preguntas para la apoderada y lo que el informe no dice;
+- de dónde sale cada cifra.
+
+**Los grupos de la 8.1** (preliminar):
+
+| Grupo | Facturas | Plata | Cómo está hoy |
+|---|---:|---|---|
+| A. El PDF trae soportes de la atención | 397 | $27.127.841 reclamados | la más fuerte |
+| B. Solo papeles administrativos | 98 | por sumar en el Excel | media: pueden pasar al A |
+| C. El PDF trae solo la factura | 639 | por sumar en el Excel | débil por el lado del PDF |
+| D. Sin PDF con su número | 607 (609 en la descarga de la acreencia) | $226.556.482 en juego | débil hoy, y es la más grande |
+
+Fuera de la 8.1 quedan dos partidas:
+- $230.373.782 de las 2.654 facturas que Comparta da por pagadas, que están por auditar;
+- $7.701.420 que ya se reconocieron en el recurso.
+
+**Lo que más pesa para las 1.741:**
+- la 8.1 se puso en bloque;
+- Comparta recibió el CD «sin verificación de contenido»;
+- en 395 facturas dijo «no se aportó nada», y el PDF sí trae algo.
+
+**Lo que decide el resto** es el CD del 24-09-2021 (P-230).
 
 ## Lo que mostró la versión 4 de la etapa 5 (19-11, 16:48)
 
