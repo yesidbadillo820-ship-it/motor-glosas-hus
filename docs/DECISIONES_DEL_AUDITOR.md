@@ -5937,6 +5937,20 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - Lo de las acreencias lo confirmaron los documentos (GC-07), no hizo falta su
     respuesta.
   *(19-11-2026 · chat de ese día)*
+- **Cómo quedó aplicado el 19-11, en la tarde (lo propuso Claude):**
+  - Claude leyó el paquete `RAR_012.zip` que subió Yesid: la RRR0827 en PDF y en
+    Word, las sábanas D07 y R07, el CSV de la acreencia, los formularios, la
+    constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto
+    admisorio. Lo que dicen quedó en `docs/AUDITORIA_GUANE_COMPARTA.md`.
+  - La RRR0827 (15-11-2023) revocó la RCG2964 y reconoció $7.701.420. La 8.1 siguió
+    en las mismas 1.741 facturas.
+  - Se le entregó a Yesid `CRUCE_RCG2964_RRR0827_POR_FACTURA.xlsx`. No se guarda en
+    el repositorio, porque trae los datos del caso.
+  - La etapa 4 empieza con `tools\RELACIONAR_AUDITORIA.cmd`, que dice qué PDF hay de
+    cada factura y en qué origen. No abre los PDF, y abre la base en modo de solo
+    consulta.
+  - Lo que decide qué se entregó con la acreencia es el CD: está preguntado en
+    P-229.
 - **Cómo quedó aplicado el 19-11 (lo propuso Claude):**
   - La etapa 2 es `tools\PROCESAR_AUDITORIA.cmd`, que corre
     `tools/auditoria_documental/procesar.py` sobre la base del reconocimiento:
@@ -6882,6 +6896,18 @@ aquí y pasa a su frente.
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
   → *Resuelta el 19-11-2026.* Yesid: «si claro debe leer los soportes»
   (PN-47). Desde ese día «Re-analizar» los lee también en «Automático».
+- **P-229 · Guane / Comparta: ¿hay una copia completa del CD del 24-09-2021?** Es
+  lo que decide qué se entregó con la acreencia (GC-07).
+  - La constancia de Comparta dice «Se recibe cuerpo cierto sin verificación de
+    contenido 1 CD - magnético».
+  - El FUPD dice que por el FTP llegaron 262 PDF, con dos subcarpetas vacías.
+  - Lo que traía el CD no está en las descargas. Solo están los pantallazos de la
+    Clínica (023), con 2.764 PDF en cuatro carpetas.
+  - *Lo propone Claude:* pedirle a la Clínica, o a su apoderada, el CD o una copia
+    completa. Se le pasa el reconocimiento como origen 4, solo para leer.
+  - *Mientras tanto:* el cruce se hace con lo que hay, y lo del CD queda PENDIENTE.
+
+  *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
