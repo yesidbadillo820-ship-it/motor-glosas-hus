@@ -84,11 +84,41 @@ arreglos:
    resultado nuevo. Ahora, si la tabla no cambió, no la lee. Además cierra
    el cartel y, si el cartel pregunta algo, cancela.
 
+**La primera prueba en el otro PC y la versión B, «entrar a mano» (19-11, tarde).**
+
+**Lo que pasó.** Yesid corrió el lanzador en el otro PC:
+- la instalación salió bien: playwright 1.65.2 y Chromium, con la salida en
+  `D:\USUARIO CARTERA\Documents\NUEVA EPS 19-11-2026\RECONOCIMIENTO`;
+- la entrada falló. El portal contestó «Usuario o contraseña inválidos, o
+  usuario inactivo».
+
+Él lo atribuyó al navegador: «solo desde esta cuenta se puede acceder a ese
+portal porque el abrio otro chrome pero no paso». La evidencia dice otra cosa.
+- El usuario que se escribió tenía una letra de más frente al del pantallazo 1
+  del Word.
+- En ese pantallazo los campos se ven del color con que Chrome los llena solo:
+  en su perfil, la clave la pone Chrome. Esto lo dedujo Claude.
+
+**Lo que se hizo (versión 19-11-2026-B).**
+- `--entrar-a-mano`, que es lo que usa ahora el lanzador:
+  - la persona entra al portal en la misma ventana del robot;
+  - el robot no pide ni escribe claves;
+  - espera hasta 5 minutos y sigue solo.
+- Si la entrada automática falla y la ventana está a la vista, el robot no se
+  cierra: espera a que se corrija en la ventana. Nunca reintenta solo.
+- El error de la entrada dice solo lo que contestó el portal, sin el cartel
+  amarillo de los RIPS que tiene pegado.
+- La guía explica cómo ver la clave guardada en el Chrome donde sí abre
+  (`chrome://password-manager/passwords`).
+- Tres pruebas más, con la página de entrada copiada de la de verdad: el cartel
+  y el mensaje. En total 62 pruebas.
+
 #### PENDIENTE
-- **Correr el reconocimiento en el otro PC y mandar la carpeta.** Con eso se
-  arma el paso de guardar: qué botón se oprime, qué confirma y si el portal
-  guarda solo al escoger la opción. Antes de eso no hay piloto ni masivo
-  (G-31).
+- **Armar el paso de guardar con la carpeta RECONOCIMIENTO.** Yesid la corrió
+  con la versión B en el otro PC (19-11, 11:43) y la mandó con la lista de
+  facturas que hay que trabajar. De ahí sale qué botón se oprime, qué confirma
+  y si el portal guarda solo al escoger la opción. Antes de eso no hay piloto
+  ni masivo (G-31).
 - **El texto de AUTORIZACIONES tiene 1.047 letras.** Si el campo del portal
   admite 1.000, el reconocimiento lo va a decir. Qué hacer en ese caso lo
   decide Yesid: el robot no recorta nada solo.
@@ -136,36 +166,13 @@ arreglos:
   - `main()` de punta a punta, que comprueba que ni el usuario ni la clave
     quedan en ningún archivo.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.13, de NE-01 a NE-05.
-
-### NUEVA EPS: la primera prueba en el otro PC y la versión B, «entrar a mano» (19-11, tarde)
-
-**Lo que pasó.** Yesid corrió el lanzador en el otro PC:
-- la instalación salió bien: playwright 1.65.2 y Chromium, con la salida en
-  `D:\USUARIO CARTERA\Documents\NUEVA EPS 19-11-2026\RECONOCIMIENTO`;
-- la entrada falló. El portal contestó «Usuario o contraseña inválidos, o
-  usuario inactivo».
-
-Él lo atribuyó al navegador: «solo desde esta cuenta se puede acceder a ese
-portal porque el abrio otro chrome pero no paso». La evidencia dice otra cosa.
-- El usuario que se escribió tenía una letra de más frente al del pantallazo 1
-  del Word.
-- En ese pantallazo los campos se ven del color con que Chrome los llena solo:
-  en su perfil, la clave la pone Chrome. Esto lo dedujo Claude.
-
-**Lo que se hizo (versión 19-11-2026-B).**
-- `--entrar-a-mano`, que es lo que usa ahora el lanzador:
-  - la persona entra al portal en la misma ventana del robot;
-  - el robot no pide ni escribe claves;
-  - espera hasta 5 minutos y sigue solo.
-- Si la entrada automática falla y la ventana está a la vista, el robot no se
-  cierra: espera a que se corrija en la ventana. Nunca reintenta solo.
-- El error de la entrada dice solo lo que contestó el portal, sin el cartel
-  amarillo de los RIPS que tiene pegado.
-- La guía explica cómo ver la clave guardada en el Chrome donde sí abre
-  (`chrome://password-manager/passwords`).
-- Tres pruebas más, con la página de entrada copiada de la de verdad: el cartel
-  y el mensaje. En total 62 pruebas.
-
-#### PENDIENTE
-- Que Yesid vuelva a correr «Reconocer» con la versión B y mande la carpeta
-  RECONOCIMIENTO.
+- Versión 19-11-2026-B:
+  - `--entrar-a-mano`, con `esperar_entrada_a_mano()`;
+  - `iniciar_sesion(..., a_mano, puede_esperar)`, que espera hasta
+    `ESPERA_A_MANO_S` = 300 s;
+  - `_aviso_de_la_entrada()` quita el cartel de los RIPS del error;
+  - el lanzador usa `--con-cabeza --entrar-a-mano`;
+  - 62 pruebas.
+- Arreglo del 19-11 (tarde): esta nota tenía dos veces la sección PENDIENTE y
+  `test_la_bitacora_no_choca.py` puso ROJO el `verificar.sh` de la versión B.
+  Se pasó a una sola de cada sección.
