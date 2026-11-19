@@ -536,6 +536,20 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
         contenedores[o][clave] += 1
         if n == 0:
             contenedores[o]["archivos de los ZIP sin factura"] += archivos_en[c]
+    # El mismo contenido (la misma huella) bajo números de factura distintos. Solo
+    # se puede saber con la etapa 2, que saca las huellas.
+    numeros_por_huella: dict[str, set] = defaultdict(set)
+    for d in [x for v in pdf_de.values() for x in v] + sin_reclamar:
+        if d.get("sha256"):
+            numeros_por_huella[d["sha256"]].add(d["factura"]["numero"])
+    compartido: dict[str, set] = {}
+    for numero, v in pdf_de.items():
+        otros: set = set()
+        for d in v:
+            otros |= numeros_por_huella.get(d.get("sha256") or "", set())
+        otros.discard(numero)
+        if otros:
+            compartido[numero] = otros
     return {
         "pdf_de": pdf_de,
         "acompanantes": acompanantes,
@@ -543,7 +557,16 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
         "con_el_nit_sin_forma": con_el_nit_sin_forma,
         "otro_nit": otro_nit,
         "contenedores": contenedores,
+        "compartido": compartido,
+        "huellas_compartidas": sum(1 for v in numeros_por_huella.values() if len(v) > 1),
     }
+
+
+def _distintos(docs: list[dict]) -> int | None:
+    """Cuántos contenidos distintos hay entre esos documentos, por la huella. None si
+    ninguno tiene huella todavía (la etapa 2 no pasó por ellos)."""
+    huellas = {d["sha256"] for d in docs if d.get("sha256")}
+    return len(huellas) if huellas else None
 
 
 def _paginas(docs: list[dict]) -> int | None:
@@ -614,6 +637,7 @@ def fila_de_factura(
         primero = pdfs[0] if pdfs else None
         titulos += [
             f"origen {o}: PDF con su número",
+            f"origen {o}: distintos por la huella",
             f"origen {o}: bytes",
             f"origen {o}: páginas",
             f"origen {o}: fecha en el ZIP (primera)",
@@ -625,6 +649,7 @@ def fila_de_factura(
         ]
         fila += [
             len(pdfs),
+            _distintos(pdfs),
             sum(d["tamano"] for d in pdfs),
             _paginas(pdfs),
             fechas[0] if fechas else "",
@@ -638,6 +663,13 @@ def fila_de_factura(
                 else (primero["archivo"] if primero else "")
             ),
         ]
+    otros = sorted(rel["compartido"].get(f["numero"], ()), key=int)
+    titulos.append("PDF idéntico al de otra factura")
+    fila.append(
+        ""
+        if not otros
+        else "sí: " + ", ".join(otros[:5]) + (f" y {len(otros) - 5} más" if len(otros) > 5 else "")
+    )
     titulos.append("estado")
     fila.append(
         "RELACIONADO por el nombre: falta revisar qué trae el PDF"
@@ -683,6 +715,7 @@ def armar_resumen(
     rel: dict,
     origenes: dict[int, tuple[Path, str]],
     etapa2: tuple[int, int] | None,
+    zips: dict[int, tuple[int, int]] | None = None,
 ) -> str:
     L: list[str] = []
     L.append(f"CRUCE FACTURA ↔ PDF POR EL NOMBRE (versión {VERSION}) — PRELIMINAR")
@@ -722,9 +755,11 @@ def armar_resumen(
         pdfs = [d for v in rel["pdf_de"].values() for d in v if d["origen"] == o]
         distintas = len({d["factura"]["numero"] for d in pdfs})
         dobles = sum(1 for d in pdfs if d["factura"]["doble_extension"])
+        huellas = _distintos(pdfs)
         L.append(f"  origen {o} ({raiz}) — {pista}")
         L.append(
             f"    {rc._miles(len(pdfs))} PDF de {rc._miles(distintas)} facturas reclamadas"
+            + (f"; distintos por la huella: {rc._miles(huellas)}" if huellas is not None else "")
             + (f"; {rc._miles(dobles)} con «.pdf.pdf»" if dobles else "")
         )
     sin_rec = Counter(d["origen"] for d in rel["sin_reclamar"])
@@ -746,6 +781,16 @@ def armar_resumen(
     )
     for forma, n in formas.most_common(8):
         L.append(f"    {forma}  {rc._miles(n)}")
+    if etapa2 is not None:
+        L.append(
+            "  PDF idénticos bajo números de factura distintos: "
+            + (
+                f"{rc._miles(rel['huellas_compartidas'])} contenidos, que tocan"
+                f" {rc._miles(len(rel['compartido']))} facturas reclamadas"
+                if rel["huellas_compartidas"]
+                else "ninguno"
+            )
+        )
     L.append("")
     L.append("FACTURAS SEGÚN EN QUÉ ORÍGENES HAY UN PDF CON SU NÚMERO")
     combinaciones = Counter()
@@ -788,16 +833,18 @@ def armar_resumen(
     L.append("")
     L.append("FECHA DENTRO DEL ZIP DE LOS PDF DE FACTURA, POR MES (solo lo que pasó la etapa 2)")
     for o in origenes:
-        meses = Counter(
-            d["fecha_en_zip"][:7]
-            for v in rel["pdf_de"].values()
-            for d in v
-            if d["origen"] == o and d.get("fecha_en_zip")
-        )
+        meses: dict[str, list[dict]] = defaultdict(list)
+        for v in rel["pdf_de"].values():
+            for d in v:
+                if d["origen"] == o and d.get("fecha_en_zip"):
+                    meses[d["fecha_en_zip"][:7]].append(d)
         if meses:
             L.append(
                 f"  origen {o}: "
-                + " · ".join(f"{m}: {rc._miles(n)}" for m, n in sorted(meses.items()))
+                + " · ".join(
+                    f"{m}: {rc._miles(len(v))} ({rc._miles(_distintos(v) or 0)} distintos)"
+                    for m, v in sorted(meses.items())
+                )
             )
         else:
             L.append(f"  origen {o}: sin fechas")
@@ -817,6 +864,12 @@ def armar_resumen(
             f"    {rc._miles(len(grupos))} facturas con acompañantes,"
             f" {rc._miles(sum(len(v) for v in grupos))} archivos"
         )
+        n_zip, n_distintos = (zips or {}).get(o, (0, 0))
+        if n_zip and n_distintos:
+            L.append(
+                f"    los ZIP del origen: {rc._miles(n_zip)}, distintos por la huella:"
+                f" {rc._miles(n_distintos)}"
+            )
     L.append("")
     L.append("LO QUE ESTO NO DICE")
     L.append("  - No abre los PDF: no dice si traen los soportes del Anexo Técnico 5.")
@@ -979,10 +1032,17 @@ def main(argv: list[str] | None = None) -> int:
         rel = relacionar(facturas, docs, nit)
         etapa2 = cobertura_de_la_etapa2(con)
         origenes = {n: (r, pista_del_origen(con, n)) for n, r in raices.items()}
+        zips = {
+            o: (n, d)
+            for o, n, d in con.execute(
+                "SELECT origen, COUNT(*), COUNT(DISTINCT sha256) FROM archivos "
+                "WHERE tipo = 'ZIP' GROUP BY origen"
+            )
+        }
     finally:
         con.close()
     resumen = armar_resumen(
-        destino, facturas, fuente, alertas, inicial, recurso, rel, origenes, etapa2
+        destino, facturas, fuente, alertas, inicial, recurso, rel, origenes, etapa2, zips
     )
     marca = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     control = destino / "00_CONTROL_Y_BITACORA"

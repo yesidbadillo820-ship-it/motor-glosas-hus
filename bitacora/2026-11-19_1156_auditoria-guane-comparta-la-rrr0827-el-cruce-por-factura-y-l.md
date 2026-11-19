@@ -51,15 +51,40 @@ etapa 4:
 Se probó con las dos sábanas y el CSV de verdad: dio las mismas cifras de las
 resoluciones.
 
+**La etapa 2 terminó en el PC** (19-11, 12:16, en 1:01:56): los 4.572 archivos, sin
+errores. Lo que mostró:
+- **Casi todo es copia:** de 199,98 GB, solo 0,84 GB son distintos (2.903 documentos).
+  Casi todos los ZIP del recurso son copias exactas de unos pocos.
+- **El OCR es mucho menos de lo estimado:** 8.719 páginas distintas sin texto, no 715 mil.
+  Serían unas 1,7 horas en el PC.
+- **Las fechas dentro de los ZIP** dan dos grupos:
+  - 2.764 documentos distintos de enero de 2022, tantos como los PDF de la copia del CD;
+  - 20 documentos de noviembre de 2022, repetidos 20.614 veces, que encajan con los
+    «listados de radicación» del recurso.
+
+  Falta comprobarlo con el cruce.
+- **Las huellas de SAMAI** coinciden en los 76 documentos del expediente.
+
+**El cruce cuenta ahora lo distinto.** Con las huellas de la etapa 2, la herramienta dice
+cuántos PDF distintos hay de cada factura y cuántos ZIP distintos hay en cada origen.
+También avisa qué facturas traen el mismo PDF que otra, byte por byte.
+
+**El PR quedó con conflicto** en el registro de decisiones: otro chat anotó su propia
+P-229, la de la mesa de conciliación, y fusionó antes. Se conservaron las dos, y la del
+CD pasó a ser la P-230.
+
+**En la bitácora del PC, una línea quedó con un carácter dañado:** la de las 11:14, con
+«·». La escribió el comando de PowerShell que le dio Claude, en la codificación de
+Windows y no en UTF-8. Se le dio a Yesid el comando para repararla.
+
 #### PENDIENTE
 
 - **Yesid, P-230:** ¿la Clínica tiene el CD del 24-09-2021, o una copia completa? Es lo
   que decide qué se entregó con la acreencia.
 - **Yesid:**
   - fusionar el PR y correr `RELACIONAR_AUDITORIA` (sesión normal);
-  - correr la etapa 2 completa si no la ha corrido, y volver a correr el cruce cuando
-    termine;
-  - pegar en el chat los dos resúmenes.
+  - pegar en el chat el resumen del cruce;
+  - bajar `spa.traineddata` para el OCR, si no lo ha hecho.
 - **Claude:**
   - leer el resumen del cruce;
   - armar la herramienta del OCR, solo para los PDF distintos y empezando por los de las
@@ -68,7 +93,7 @@ resoluciones.
 
 #### LO QUE SIGUE
 
-El resumen del cruce y el de la etapa 2, y la respuesta sobre el CD.
+El resumen del cruce y la respuesta sobre el CD.
 
 #### CHANGELOG
 
@@ -76,9 +101,12 @@ El resumen del cruce y el de la etapa 2, y la respuesta sobre el CD.
   (nuevo, con finales de línea de Windows). Los pesos los lee `tools/_dinero.py`, como
   exige la guardia de `test_un_solo_lector_de_pesos.py`: la primera versión traía un
   lector propio y la verificación salió ROJO hasta quitarlo.
-- `tests/test_tools/test_relacionar_auditoria.py`: 46 pruebas con carpetas inventadas.
+- `relacionar.py`, después de la etapa 2: los distintos por la huella de cada factura y
+  de cada origen, los PDF idénticos bajo números distintos y los ZIP repetidos.
+- `tests/test_tools/test_relacionar_auditoria.py`: 48 pruebas con carpetas inventadas.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`:
   - lo que dicen los papeles de la acreencia y del recurso;
   - la etapa 4, primera parte;
+  - lo que mostró la etapa 2;
   - lo que se subió al chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: cómo quedó aplicado el 19-11 en la tarde, y P-230.

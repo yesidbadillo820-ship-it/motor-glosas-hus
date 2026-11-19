@@ -38,7 +38,7 @@ antes de calificar, no de memoria.
 | Etapa | Estado |
 |---|---|
 | 1. Reconocimiento | **Hecho el 19-11**, con los tres orígenes (versión 2026-11-19, a las 10:40). |
-| 2. Huellas, páginas y texto digital | **Aprobada el 19-11 (GC-08).** Herramienta lista: `tools\PROCESAR_AUDITORIA.cmd`. Falta correr el piloto y después todo. |
+| 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte lista el 19-11:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. Falta correrlo en el PC. |
 | 5 a 11 | Siguen la estrategia de abajo. |
@@ -269,6 +269,43 @@ Con la base que ya está en el PC, volver a correrlo no repite lo hecho:
 
 Ningún informe pisa al anterior: si el nombre ya existe, le agrega un número.
 
+## Lo que mostró la etapa 2 (19-11, 12:16)
+
+Fuente: `D:\AUDITORIA_GUANE_COMPARTA_2026\00_CONTROL_Y_BITACORA\RESUMEN_PARA_EL_CHAT_ETAPA2_20261119_121633.txt`.
+
+- **De los 199,98 GB, solo 0,84 GB son distintos.** Hay 26.537 documentos, pero 2.903
+  distintos por la huella: los otros 23.634 son copias exactas. Los archivos de los
+  orígenes forman 24 grupos idénticos, con 4.449 copias de más (198,44 GB): casi todos
+  los ZIP del origen 1 repiten unos pocos.
+- **Los PDF distintos son 2.890, con 15.534 páginas:**
+  - 6.815 páginas con texto digital y 8.719 sin texto, que son las que necesitan OCR;
+  - 2.820 PDF escaneados, 48 con texto en todas sus páginas y 10 mixtos;
+  - 12 PDF sin páginas, y ninguno dañado ni con clave.
+
+  Contando las copias serían 763.977 páginas. El OCR pasa solo por las distintas: a
+  0,7 segundos por página, como en la prueba, serían unas 1,7 horas.
+- **La fecha que trae cada documento dentro de su ZIP:**
+
+  | Mes | Documentos | Distintos |
+  |---|---|---|
+  | 2021-11 | 274 | 15 |
+  | 2022-01 | 5.528 | 2.764 |
+  | 2022-11 | 20.614 | 20 |
+  | 2023-12 | 3 | 3 |
+  | 2024-01 | 2 | 2 |
+
+  Lo que sugiere, sin comprobar todavía (lo dice el cruce de la etapa 4):
+  - los 2.764 distintos de enero de 2022 son tantos como los PDF de la copia del CD
+    (2.764);
+  - los de noviembre de 2022, la época del recurso, son 20 documentos repetidos 20.614
+    veces. Encaja con lo que escribió Comparta: que se aportaron «listados de
+    radicación».
+- **El expediente es el publicado:** las huellas de sus 76 documentos coinciden con las
+  del índice de SAMAI.
+- **Hay 20 documentos vacíos**, de 0 bytes: todos iguales.
+- **El clasificador del motor no le puso clase a ninguno:** los nombres son números de
+  factura o «RADICACION CUENTAS». El tipo de cada soporte sale del OCR.
+
 ## Etapa 2: huellas, páginas y texto digital (aprobada el 19-11, GC-08)
 
 **Qué hace** `tools\PROCESAR_AUDITORIA.cmd`, que corre
@@ -325,6 +362,10 @@ guarda de una sola vez.
 5. **Si ya corrió la etapa 2, suma las páginas y la fecha** de cada PDF dentro de su ZIP.
    Esa fecha ayuda a separar lo que se armó para la acreencia (septiembre de 2021) de lo
    que se armó para el recurso (noviembre de 2022). Es una pista, no una prueba de envío.
+6. **Con las huellas de la etapa 2, cuenta lo distinto:** cuántos PDF distintos hay de
+   cada factura, cuántos de los ZIP de cada origen son distintos y qué facturas traen
+   el mismo PDF que otra, byte por byte. Ese PDF repetido no es un soporte de esa factura:
+   hay que mirarlo.
 
 **Qué no hace:** no abre los PDF. Que haya un PDF con el número no prueba que traiga los
 soportes del Anexo 5. Y que no lo haya no prueba que no se envió: puede tener otro nombre
@@ -439,13 +480,11 @@ Va ordenada alrededor de la pregunta central (GC-07).
     LibreOffice, python-docx, pandas y OpenCV. Hay Python 3.12 con PyMuPDF,
     pdfplumber, PyPDF2, openpyxl y Pillow, más Node 20, WinRAR, Excel y Word.
   - 7-Zip no hace falta: Python abrió los 4.456 ZIP.
-- **Los PDF de adentro de los ZIP salieron todos escaneados** en la muestra del 19-11
-  (300 de 26.389). Se estiman unas 715 mil páginas, entre 648 y 783 mil, contando las
-  copias. Ningún nombre de adentro empieza con un código de soporte (FEV, HEV,
+- **Casi todos los PDF son escaneados.** La etapa 2 los contó: 2.820 de los 2.890
+  distintos. Ningún nombre de adentro empieza con un código de soporte (FEV, HEV,
   EPI…): el tipo de cada soporte sale del OCR.
-- **Casi todo parece repetido.** Dentro de los ZIP hay 2.782 grupos con el mismo
-  nombre y tamaño en ZIP distintos, que suman 198,9 GB (reconocimiento del 19-11). La
-  huella de la etapa 2 dice cuánto es copia de verdad.
+- **Casi todo es copia.** La etapa 2 lo confirmó con las huellas: 0,84 GB distintos de
+  199,98 GB.
 - **No hay XML de factura ni RIPS** en los orígenes 1 y 2. Para «¿existe XML?» la
   respuesta, por ahora, es «no está en estas carpetas».
 - **Lo que se adjunta en un chat de Claude sale del PC.** Las 8 carpetas del Temp del

@@ -235,22 +235,22 @@ def auditoria(tmp_path):
             }
         )
     )
-    # Un ZIP del recurso que no trae ningún PDF con número de factura.
-    (o1 / "D07_804006936_RADICACION_CUENTAS (4).zip").write_bytes(
-        _zip({"RADICACION CUENTAS_1.pdf": _pdf(2)})
-    )
+    # Un ZIP del recurso que no trae ningún PDF con número de factura, y una copia
+    # idéntica de él, como las del caso real (4.454 ZIP, casi todos repetidos).
+    sin_factura = _zip({"RADICACION CUENTAS_1.pdf": _pdf(2)})
+    (o1 / "D07_804006936_RADICACION_CUENTAS (4).zip").write_bytes(sin_factura)
+    (o1 / "D07_804006936_RADICACION_CUENTAS (5).zip").write_bytes(sin_factura)
     (o2 / "FUPD_D07-000999.pdf").write_bytes(_pdf())
     (o2 / "D07_804006936_carpeta_08-33-05.csv").write_bytes(_csv())
     _sabana(o2 / "Sabana Calificacion Acreencia -D07-000999.xlsx", "D07-000999", False)
+    # Dos facturas distintas con el mismo PDF, byte por byte.
+    compartido = _pdf(1)
+    carpeta = "DOCUMENTOS SOPORTE DE LA ACREENCIA/FACTURAS 2019"
     (o2 / "D07_804006936_SOPORTES.1.zip").write_bytes(
         _zip(
             {
-                "DOCUMENTOS SOPORTE DE LA ACREENCIA/FACTURAS 2019/D07_804006936_139632.pdf.pdf": _pdf(
-                    1
-                ),
-                "DOCUMENTOS SOPORTE DE LA ACREENCIA/FACTURAS 2019/D07_804006936_139700.pdf.pdf": _pdf(
-                    1
-                ),
+                f"{carpeta}/D07_804006936_139632.pdf.pdf": compartido,
+                f"{carpeta}/D07_804006936_139700.pdf.pdf": compartido,
                 "DOCUMENTOS SOPORTE DE LA ACREENCIA/D07_804006936_carpeta.csv": b"a;b\r\n",
             },
             fecha=_ACREENCIA,
@@ -556,8 +556,8 @@ def test_cuenta_los_zip_que_no_traen_ningun_pdf_de_factura(auditoria):
     assert rl.main(["--destino", str(destino)]) == 0
     texto = _resumen(destino)
     assert (
-        "origen 1: 4 ZIP con una factura, 0 con varias, 1 sin ningún PDF de factura"
-        " (1 archivos adentro)" in texto
+        "origen 1: 4 ZIP con una factura, 0 con varias, 2 sin ningún PDF de factura"
+        " (2 archivos adentro)" in texto
     )
     assert "origen 2: 0 ZIP con una factura, 1 con varias, 0 sin ningún PDF de factura" in texto
 
@@ -575,6 +575,39 @@ def test_con_la_etapa_2_salen_las_paginas_y_la_fecha_de_adentro_del_zip(auditori
     texto = _resumen(destino)
     assert "origen 2: 2021-09: 2" in texto
     assert "origen 1: 2022-11: 4" in texto
+
+
+def test_con_la_etapa_2_cuenta_los_distintos_y_avisa_el_pdf_compartido(auditoria):
+    _o1, _o2, destino = auditoria
+    assert pr.main(["--destino", str(destino), "--sin-excel"]) == 0
+    assert rl.main(["--destino", str(destino)]) == 0
+    f = _por_factura(destino)
+    assert f["139632"]["origen 2: distintos por la huella"] == 1
+    assert f["CGU-183132"]["origen 1: distintos por la huella"] == 2
+    # La 139632 y la 139700 traen en la acreencia el mismo PDF, byte por byte.
+    assert f["139632"]["PDF idéntico al de otra factura"] == "sí: 139700"
+    assert f["139700"]["PDF idéntico al de otra factura"] == "sí: 139632"
+    assert not f["CGU-183132"]["PDF idéntico al de otra factura"]
+    texto = _resumen(destino)
+    assert (
+        "PDF idénticos bajo números de factura distintos: 1 contenidos, que tocan 2 facturas"
+        in texto
+    )
+    assert "origen 2: 2021-09: 2 (1 distintos)" in texto
+    assert "2 PDF de 2 facturas reclamadas; distintos por la huella: 1" in texto
+    # Los cinco ZIP del recurso son cuatro distintos: el (5) es copia del (4).
+    assert "los ZIP del origen: 5, distintos por la huella: 4" in texto
+
+
+def test_sin_la_etapa_2_no_habla_de_huellas(auditoria):
+    _o1, _o2, destino = auditoria
+    assert rl.main(["--destino", str(destino)]) == 0
+    texto = _resumen(destino)
+    assert "distintos por la huella" not in texto
+    assert "PDF idénticos bajo números" not in texto
+    f = _por_factura(destino)
+    assert f["139632"]["origen 2: distintos por la huella"] is None
+    assert not f["139632"]["PDF idéntico al de otra factura"]
 
 
 def test_no_toca_los_originales_ni_la_base(auditoria):
