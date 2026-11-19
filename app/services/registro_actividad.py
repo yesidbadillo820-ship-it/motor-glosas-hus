@@ -164,6 +164,7 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "ACTA_EXCEL_PDF": "Armó el acta (Excel y PDF)",
     "ACTA_EXCEL_OPTIMIZADA": "Armó el acta optimizada",
     "MESA_ELIMINAR": "Eliminó una mesa de conciliación",
+    "CONCILIADA_EN_MESA": "Cerró la mesa de conciliación: la glosa quedó conciliada",
     "MESA_RESTAURAR": "Restauró una mesa de conciliación",
     "MESA_BORRAR_SOPORTE": "Borró un soporte de la mesa",
     "ADJUNTO_CONCILIACION": "Adjuntó un archivo a la conciliación",

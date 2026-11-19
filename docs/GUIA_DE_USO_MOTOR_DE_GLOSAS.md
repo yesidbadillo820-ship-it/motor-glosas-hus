@@ -41,9 +41,9 @@ pantalla; aquí va el resumen.
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
 | **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
-| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. | 3.5 |
+| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, no guarda una glosa sin la fecha de recepción. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
-| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. | 3.7 |
+| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. Desde el 19-11-2026, la mesa en pantalla se une sola con su mesa del calendario, y al cerrarla las glosas quedan CONCILIADAS con el valor del acta. | 3.7 |
 | **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. | 3.8 |
 | **Pre-auditoría** | Los arreglos de la prueba en vivo, y las reglas para volver a cargar un envío (el del ADRES no tiene tope). | 3.9 |
 | **Importar recepción** | Casilla «No enviar correos de esta importación». | 3.10 |
@@ -454,7 +454,7 @@ Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
 | **Aprobar** | Aprueba el escrito que está en revisión. | Coordinación y administración |
 | **Devolver a borrador** | Lo devuelve para que se corrija. | Coordinación y administración |
 | **Agregar la nota crédito** (o **Editar la nota crédito**) | Anota la nota crédito cuando se aceptó una parte. | Gestor, coordinación y administración, si hay valor aceptado |
-| **Mesa de conciliación ↗** | Abre la pantalla de conciliaciones. | Todos |
+| **Mesa de conciliación ↗** | Abre la pantalla de conciliaciones, con el calendario filtrado por la entidad de la glosa (desde el 19-11-2026). | Todos |
 | **Reasignar** | Le pasa la glosa a otro gestor. | Coordinación y administración |
 | **Eliminar (a la papelera)** | La manda a la papelera, de donde coordinación puede restaurarla. Antes dice cuál glosa es, avisa lo que hay que saber (si ya se radicó, si la entidad ya decidió…) y pide la razón, que es obligatoria (4.22). | Coordinación y administración |
 
@@ -784,9 +784,20 @@ nueva:
 **Antes de escribir, el motor pregunta lo que falta.** Si falta la factura, las fechas
 o la etapa, sale una pregunta con opciones. Por ejemplo:
 - **Continuar** o **Seguir sin la factura**;
-- **Seguir sin este dato**;
+- **Seguir sin este dato** (para lo que se puede dejar en blanco);
 - **Respuesta inicial**, **Ratificación** o **Segunda respuesta**;
 - **Cancelar**.
+
+**La fecha de recepción de la glosa hace falta** (desde el 19-11-2026). Sin ella no se
+puede contar el plazo para contestar, así que «Analizar glosa» no escribe ni guarda la
+glosa:
+- la pregunta de las fechas ya no deja seguir sin ella; la de radicación de la factura
+  sí se puede dejar en blanco;
+- la flecha y **Analizar con IA** dicen que falta y no lanzan;
+- **Analizar todos** lo dice una vez, antes de empezar;
+- el motor también lo frena, antes de llamar a la IA: no se gasta nada.
+
+**Re-analizar** una glosa ya guardada sin fecha no se frena.
 
 ![Figura 11. El motor pregunta lo que falta antes de escribir.](guia/img/09-analizar-pregunta.png)
 
@@ -927,6 +938,23 @@ Desde el 17-11-2026:
   conceptos de DGH.
 - Al **cerrar la mesa**, el aviso dice cuántos renglones quedan sin decidir y cuántos
   reparten más de lo que entró a la mesa. Con uno de esos, el acta no cuadra.
+
+Desde el 19-11-2026:
+- **La mesa en pantalla se une sola con su mesa del calendario.** Al abrirla, o al
+  escribir después su fecha y su entidad, el motor busca la mesa agendada ese mismo
+  día con esa entidad (por el NIT, o por el nombre si falta el NIT). Si hay una sola,
+  las une, y arriba de la mesa se ve la mesa agendada: fecha, hora, estado,
+  responsable y **Abrir el enlace de la reunión**. Si hay varias, no adivina: lo dice,
+  y se une a mano desde la ficha de la mesa en el calendario.
+- **Al cerrar la mesa, las glosas del motor que entraron a ella quedan CONCILIADAS.**
+  Su valor aceptado pasa a ser lo que aceptó el hospital en el acta: lo aceptado al
+  responder más lo aceptado en la mesa.
+  - La pregunta antes de cerrar lo dice.
+  - Al terminar, el aviso dice cuántas quedaron conciliadas y con cuánto en total.
+  - Las que tienen renglones sin decidir siguen como estaban.
+  - El cambio queda en el registro de cada glosa, con lo de antes y lo de ahora.
+  - Si una glosa tenía nota crédito y lo aceptado cambió, el aviso pide revisarla.
+  - Inicio deja de contarlas entre las que «esperan la mesa de conciliación».
 
 **El acta de la mesa (Excel):**
 

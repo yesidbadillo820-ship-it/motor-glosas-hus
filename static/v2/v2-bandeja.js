@@ -845,7 +845,8 @@
     } else if (k === 'nota') {
       notaCredito(cont, f);
     } else if (k === 'conciliacion') {
-      V2.ir('#/conciliacion');
+      // PN-48 (19-11-2026): Conciliaciones llega con la entidad de la glosa.
+      V2.ir('#/conciliacion' + (c && c.entidad ? '?entidad=' + encodeURIComponent(c.entidad) : ''));
     } else if (k === 'reasignar') {
       reasignar(cont, f);
     } else if (k === 'eliminar') {
