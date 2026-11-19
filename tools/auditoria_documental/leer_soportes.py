@@ -50,6 +50,12 @@ en el PC: con el contraste estirado, giradas de lado y de cabeza, y con el model
 tinta, sin texto legible (revisar a mano)»: letra a mano, sellos, firmas o fotos. La
 letra a mano no la lee bien ningún OCR del PC; un OCR de internet necesita la
 autorización expresa de Yesid, porque son historias clínicas (regla 5).
+LA VERSIÓN 4 (19-11, con lo que mostró la segunda pasada en el PC): la tinta ya medida
+separa también las «casi en blanco» (de 0,05 % a 0,2 % de tinta: motas del escáner o
+una marca pequeña) de las que hay que mirar a mano; de cada factura dice el tipo de su
+PDF (con soportes de la atención, solo papeles administrativos, solo el cobro o nada
+que se reconozca); la calidad del OCR se cuenta solo en las páginas con texto, y un
+PDF sin páginas cuenta como leído. Nada de eso repite el OCR: sale de lo guardado.
 SE PUEDE CORTAR (Ctrl+C) Y SEGUIR: cada PDF se guarda de una sola vez.
 VARIOS A LA VEZ: el OCR corre en varios procesos (`--procesos`; por defecto, los
 núcleos del PC menos uno, hasta 4).
@@ -88,7 +94,7 @@ import reconocimiento as rc  # noqa: E402
 rc.recordar_este_programa(__file__)
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-11-19.3"
+VERSION = "2026-11-19.4"
 METODO_OCR = "OCR"
 METODO_DIGITAL = "TEXTO_DIGITAL"  # el de la etapa 2
 SIN_LEER = "SIN_LEER"
@@ -111,6 +117,12 @@ HUELLA_DEL_IDIOMA_MEJOR = "0062377729b81cc268b1822f09eb1c08c09f3f7f1c6b422540b51
 # vuelvan legibles asi nos toque con otro lector de OCR»).
 METODO_OCR2 = "OCR2"
 UMBRAL_EN_BLANCO = 0.0005  # sin texto y con menos de 0,05 % de tinta: en blanco
+# Sin texto y con menos de 0,2 % de tinta: casi en blanco (motas del escáner, o una marca
+# pequeña: un número, un sello chico, unas iniciales). En la segunda pasada del 19-11
+# fueron 662 de las 842 páginas con tinta y sin texto. Una firma sola, en las pruebas,
+# dio 0,6 %. Si Yesid ve otra cosa al mirarlas, se cambia aquí y las páginas se vuelven
+# a clasificar solas, con la tinta guardada, sin repetir el OCR.
+UMBRAL_CASI_EN_BLANCO = 0.002
 DELTA_DE_TINTA = 20  # «tinta» es lo que está 20 puntos más oscuro que el fondo
 DPI_DE_LA_TINTA = 100
 DPI_PARA_GIRAR = 150  # para ver de qué lado está el texto basta menos resolución
@@ -128,7 +140,8 @@ CREATE TABLE IF NOT EXISTS folios_hechos (
     segundos REAL, error TEXT, version TEXT, fin TEXT);
 -- La segunda pasada: cómo se releyó cada página ilegible o con texto malo.
 -- resultado: «leída» (se aplicó el texto nuevo), «sin mejora», «en blanco (sin
--- tinta)» o «con tinta, sin texto legible (revisar a mano)».
+-- tinta)», «casi en blanco (motas o una marca pequeña)» (desde la versión 4) o «con
+-- tinta, sin texto legible (revisar a mano)».
 CREATE TABLE IF NOT EXISTS relectura (
     documento_id INTEGER NOT NULL, pagina INTEGER NOT NULL,
     tinta REAL, giro INTEGER, modelo TEXT, caracteres INTEGER, calidad REAL,
@@ -331,10 +344,17 @@ ILEGIBLE = "ilegible o en blanco"
 SIN_CLASE = "sin clase"
 NO_SE_LEYO = "no se pudo leer"
 EN_BLANCO = "en blanco (sin tinta)"
+CASI_EN_BLANCO = "casi en blanco (motas o una marca pequeña)"
 CON_TINTA = "con tinta, sin texto legible (revisar a mano)"
+# Lo que es una página sin texto legible, según su tinta (la segunda pasada).
+SIN_TEXTO = (EN_BLANCO, CASI_EN_BLANCO, CON_TINTA)
 LEIDA = "leída"
 SIN_MEJORA = "sin mejora"
-_NO_SON_SOPORTE = frozenset({ILEGIBLE, SIN_CLASE, NO_SE_LEYO, EN_BLANCO, CON_TINTA})
+_NO_SON_SOPORTE = frozenset({ILEGIBLE, SIN_CLASE, NO_SE_LEYO, *SIN_TEXTO})
+# Las páginas que alguien tiene que mirar: las que no se reconocen, las que no se
+# leyeron y las que tienen tinta sin texto legible. Las casi en blanco se cuentan
+# aparte.
+POR_MIRAR = frozenset({SIN_CLASE, ILEGIBLE, NO_SE_LEYO, CON_TINTA})
 _LARGO_DEL_TITULO = 300  # las primeras letras de la página, donde suele ir el título
 _MAX_POR_FRASE = 3  # una frase repetida no gana sola la página
 _MIN_PUNTOS = 2
@@ -353,6 +373,31 @@ CLINICAS = frozenset(
     }
 )
 COBRO = frozenset({"factura", "detalle de cargos"})
+# El tipo de PDF de cada factura (versión 4, 19-11). Los soportes de la atención son los
+# papeles de lo que se le hizo al paciente: los registros clínicos, las órdenes, los
+# resultados y el recibido del usuario. Los administrativos son los demás. Cada clase va
+# en un solo grupo (lo comprueba una prueba).
+ATENCION = CLINICAS | {
+    "orden o fórmula médica",
+    "resultado de apoyo diagnóstico",
+    "recibido del usuario",
+}
+ADMINISTRATIVAS = frozenset(
+    {
+        "autorización",
+        "solicitud de autorización",
+        "RIPS",
+        "listado de radicación",
+        "documento de identidad",
+        "afiliación",
+        "contrato",
+    }
+)
+CON_SOPORTES = "con soportes de la atención"
+SOLO_ADMINISTRATIVOS = "solo papeles administrativos"
+SOLO_COBRO = "solo el cobro"
+NADA = "nada que se reconozca"
+TIPOS_DE_PDF = (CON_SOPORTES, SOLO_ADMINISTRATIVOS, SOLO_COBRO, NADA)
 PREGUNTAS: tuple[tuple[str, frozenset[str]], ...] = (
     ("trae factura", frozenset({"factura"})),
     ("trae detalle de cargos", frozenset({"detalle de cargos"})),
@@ -403,6 +448,32 @@ def clasificar_pagina(texto: str) -> tuple[str, str]:
     return mejor[2], mejor[3]
 
 
+def sin_texto_por_tinta(tinta: float | None) -> str:
+    """Lo que es una página que no tiene texto legible, según su tinta: en blanco, casi
+    en blanco (motas o una marca pequeña) o con tinta, para mirar a mano. Sin la medida,
+    va a mirar a mano: es lo que no esconde nada."""
+    if tinta is None:
+        return CON_TINTA
+    if tinta < UMBRAL_EN_BLANCO:
+        return EN_BLANCO
+    if tinta < UMBRAL_CASI_EN_BLANCO:
+        return CASI_EN_BLANCO
+    return CON_TINTA
+
+
+def tipo_de_pdf(clases: set[str]) -> str:
+    """El tipo del PDF de una factura, por las clases de sus páginas: con soportes de la
+    atención, solo papeles administrativos (con el cobro o sin él), solo el cobro, o
+    nada que se reconozca."""
+    if clases & ATENCION:
+        return CON_SOPORTES
+    if clases & ADMINISTRATIVAS:
+        return SOLO_ADMINISTRATIVOS
+    if clases & COBRO:
+        return SOLO_COBRO
+    return NADA
+
+
 # La calidad del OCR. Un pedazo de texto (lo que va entre espacios) está «limpio» si
 # es una palabra, un número (valores, fechas, horas) o un código (FE139632, 500MG).
 # La palabra va toda en mayúsculas, toda en minúsculas o con mayúscula inicial. El
@@ -436,8 +507,9 @@ def calidad_del_texto(texto: str) -> float:
 
 
 def _huella_de_las_reglas() -> str:
-    """Cambia sola cuando cambian las clases o la medida de calidad. Entonces las
-    páginas ya leídas se vuelven a clasificar con el texto guardado, sin repetir el OCR."""
+    """Cambia sola cuando cambian las clases, la medida de calidad o los umbrales de la
+    tinta. Entonces las páginas ya leídas se vuelven a clasificar con el texto y la tinta
+    guardados, sin repetir el OCR."""
     reglas = (
         _CLASES,
         _LARGO_DEL_TITULO,
@@ -447,6 +519,10 @@ def _huella_de_las_reglas() -> str:
         _PEDAZO_LIMPIO.pattern,
         _BORDES,
         _REGLAS_DE_CALIDAD,
+        # Versión 4: lo que dice la tinta de una página sin texto.
+        UMBRAL_EN_BLANCO,
+        UMBRAL_CASI_EN_BLANCO,
+        SIN_TEXTO,
     )
     return "reglas-" + hashlib.sha256(repr(reglas).encode("utf-8")).hexdigest()[:10]
 
@@ -599,9 +675,10 @@ def releer_pagina(pagina, fitz, tessdata: str, tessdata_mejor: str | None, dpi: 
        lado está el texto) y la lee completa en esa posición;
     3. si todavía no sale, la lee con el modelo best.
     Se queda con la lectura que más palabras limpias trae. Si al final no hay texto,
-    la tinta dice si está en blanco o si tiene algo (letra a mano, sello, firma, foto)
-    para mirar a mano. La tinta no decide antes: una fotocopia muy clara puede no
-    tener tinta medible y sí leerse con el contraste estirado (se probó el 19-11)."""
+    la tinta dice si está en blanco, casi en blanco (motas o una marca pequeña) o si
+    tiene algo (letra a mano, sello, firma, foto) para mirar a mano. La tinta no decide
+    antes: una fotocopia muy clara puede no tener tinta medible y sí leerse con el
+    contraste estirado (se probó el 19-11)."""
     tinta = medir_tinta(pagina, fitz)
 
     def leer(giro: int, resolucion: int, idioma: str) -> str:
@@ -627,7 +704,7 @@ def releer_pagina(pagina, fitz, tessdata: str, tessdata_mejor: str | None, dpi: 
     if len(normalizar(mejor[1])) >= MIN_CARACTERES:
         r["resultado"] = LEIDA
     else:
-        r["resultado"] = EN_BLANCO if tinta < UMBRAL_EN_BLANCO else CON_TINTA
+        r["resultado"] = sin_texto_por_tinta(tinta)
     return r
 
 
@@ -959,9 +1036,9 @@ def guardar_documento(
 
 
 def reclasificar(con: sqlite3.Connection, documentos: list[int]) -> int:
-    """Vuelve a clasificar, con el texto que ya está en la base, las páginas que se
-    clasificaron con otras reglas (las de una versión anterior). No repite el OCR.
-    Devuelve cuántas páginas pasaron por las reglas nuevas."""
+    """Vuelve a clasificar, con el texto y la tinta que ya están en la base, las páginas
+    que se clasificaron con otras reglas (las de una versión anterior). No repite el
+    OCR. Devuelve cuántas páginas pasaron por las reglas nuevas."""
     pendientes = [
         (d, p, metodo, texto or "")
         for d, p, metodo, version, texto in _en_lotes(
@@ -975,14 +1052,16 @@ def reclasificar(con: sqlite3.Connection, documentos: list[int]) -> int:
     ]
     if not pendientes:
         return 0
-    # Lo que dijo la segunda pasada de una página sin texto (en blanco o para mirar a
-    # mano) no sale de las palabras: se conserva.
+    # Lo que es una página sin texto no sale de las palabras: sale de la tinta que midió
+    # la segunda pasada, con los umbrales de ahora (versión 4). Se corrige también en la
+    # tabla de la segunda pasada, para que las dos digan lo mismo.
     segunda = {
-        (d, p): r
-        for d, p, r in _en_lotes(
+        (d, p): (resultado, tinta)
+        for d, p, resultado, tinta in _en_lotes(
             con,
-            "SELECT documento_id, pagina, resultado FROM relectura WHERE documento_id IN ({marcas})",
-            [d for d in documentos],
+            "SELECT documento_id, pagina, resultado, tinta FROM relectura WHERE error IS NULL "
+            "AND documento_id IN ({marcas})",
+            documentos,
         )
     }
     con.execute("BEGIN")
@@ -992,8 +1071,14 @@ def reclasificar(con: sqlite3.Connection, documentos: list[int]) -> int:
                 clase, frase, calidad = NO_SE_LEYO, "", None
             else:
                 clase, frase = clasificar_pagina(texto)
-                if clase == ILEGIBLE and segunda.get((d, p)) in (EN_BLANCO, CON_TINTA):
-                    clase = segunda[(d, p)]
+                resultado, tinta = segunda.get((d, p), (None, None))
+                if clase == ILEGIBLE and resultado not in (None, LEIDA, SIN_MEJORA):
+                    clase = sin_texto_por_tinta(tinta)
+                    if clase != resultado:
+                        con.execute(
+                            "UPDATE relectura SET resultado=? WHERE documento_id=? AND pagina=?",
+                            (clase, d, p),
+                        )
                 calidad = calidad_del_texto(texto) if metodo in (METODO_OCR, METODO_OCR2) else None
             con.execute(
                 "UPDATE folios SET clase=?, evidencia=?, calidad=?, version=? "
@@ -1162,8 +1247,8 @@ def guardar_relectura(
     con: sqlite3.Connection, info: dict, resultado: dict, buscador: bool
 ) -> Counter:
     """Guarda de una sola vez la segunda pasada de un documento. Una página ilegible
-    toma lo que haya salido (texto, en blanco o para mirar a mano). Una sin clase solo
-    cambia si la lectura nueva trae más palabras limpias que la primera."""
+    toma lo que haya salido (texto, en blanco, casi en blanco o para mirar a mano). Una
+    sin clase solo cambia si la lectura nueva trae más palabras limpias que la primera."""
     d = info["id"]
     antes = {
         p: (clase, texto or "")
@@ -1227,7 +1312,7 @@ def guardar_relectura(
                     "version=? WHERE documento_id=? AND pagina=?",
                     (METODO_OCR2, largo, calidad, clase, frase, VERSION_DE_LAS_REGLAS, d, p),
                 )
-            elif aplicado in (EN_BLANCO, CON_TINTA):
+            elif aplicado in SIN_TEXTO:
                 con.execute(
                     "UPDATE folios SET clase=?, evidencia='', version=? "
                     "WHERE documento_id=? AND pagina=?",
@@ -1288,6 +1373,7 @@ def releer_todo(
         avance.cada_tanto(
             f"segunda pasada: página {rc._miles(corrida['paginas'])} de {rc._miles(total)} ·"
             f" con texto: {rc._miles(c[LEIDA])} · en blanco: {rc._miles(c[EN_BLANCO])} ·"
+            f" casi en blanco: {rc._miles(c[CASI_EN_BLANCO])} ·"
             f" para mirar a mano: {rc._miles(c[CON_TINTA])}"
         )
 
@@ -1327,6 +1413,19 @@ def folios_de(con: sqlite3.Connection, documentos: list[int]) -> dict[int, list[
     ):
         salida[fila[0]].append((fila[1], fila[2], fila[3] or "", fila[4], fila[5], fila[6] or ""))
     return salida
+
+
+def documentos_leidos(con: sqlite3.Connection, documentos: list[int]) -> set[int]:
+    """Los documentos que ya pasaron por la lectura, con páginas o sin ellas (un PDF sin
+    páginas se lee y no deja ninguna en `folios`)."""
+    return {
+        d
+        for (d,) in _en_lotes(
+            con,
+            "SELECT documento_id FROM folios_hechos WHERE documento_id IN ({marcas})",
+            documentos,
+        )
+    }
 
 
 def errores_de(con: sqlite3.Connection, documentos: list[int]) -> dict[int, str]:
@@ -1376,15 +1475,43 @@ def resumen_de_factura(numero: str, documentos: list[int], folios: dict[int, lis
         "leidas": leidas,
         "paginas": cuentas["paginas"],
         "tipos": tipos,
+        "tipo_de_pdf": tipo_de_pdf(set(por_clase)) if leidas else "",
         "sin_clase": cuentas[SIN_CLASE],
         "ilegibles": cuentas[ILEGIBLE],
         "en_blanco": cuentas[EN_BLANCO],
+        "casi_en_blanco": cuentas[CASI_EN_BLANCO],
         "a_mano": cuentas[CON_TINTA],
         "sin_leer": cuentas[NO_SE_LEYO],
+        "por_mirar": sum(cuentas[c] for c in POR_MIRAR),
         "numero_visto": numero_visto,
         "clases": set(por_clase),
         "respuestas": respuestas,
     }
+
+
+SIN_PAGINAS = "LEÍDO: su PDF abre bien, pero no tiene páginas"
+
+
+def estado_de_factura(
+    docs: list[int],
+    r: dict,
+    errores: dict[int, str],
+    leidos: set[int],
+    vacio: bool,
+) -> str:
+    """En qué va la lectura del PDF de una factura."""
+    problemas = [errores[d] for d in docs if d in errores]
+    if not docs and vacio:
+        return f"NO SE PUEDE LEER: el PDF con su número está {VACIO}"
+    if not docs:
+        return "PENDIENTE: no hay PDF con su número en ningún origen"
+    if r["leidas"]:
+        return "LEÍDO: clase preliminar por palabras, falta la revisión humana"
+    if problemas:
+        return f"NO SE PUDO LEER: {problemas[0]}"
+    if all(d in leidos for d in docs):
+        return SIN_PAGINAS
+    return "PENDIENTE: su PDF todavía no se ha leído"
 
 
 def palabras_sin_clase(folios: dict[int, list[tuple]], cuantas: int = 200) -> list[tuple]:
@@ -1458,6 +1585,11 @@ def _problema(error: str) -> str:
     return "con páginas sin OCR"
 
 
+def _porcentaje(fraccion: float) -> str:
+    """0.002 → «0,2 %»."""
+    return f"{rc._decimal(fraccion * 100, 2).rstrip('0').rstrip(',')} %"
+
+
 def _seccion_de_la_segunda_pasada(corrida: dict, documentos: set[int]) -> list[str]:
     """Lo que hizo la segunda pasada con las ilegibles y las sin clase con texto malo."""
     relecturas = {k: v for k, v in (corrida.get("relecturas") or {}).items() if k[0] in documentos}
@@ -1473,25 +1605,39 @@ def _seccion_de_la_segunda_pasada(corrida: dict, documentos: set[int]) -> list[s
             f" {rc._miles(len(leidas))} (girándolas: {rc._miles(sum(1 for v in leidas if v[2]))},"
             f" con el modelo best: {rc._miles(sum(1 for v in leidas if v[3] == 'best'))})"
         )
+        sin_texto = sum(c[x] for x in SIN_TEXTO)
         L.append(
-            f"  en blanco (sin tinta): {rc._miles(c[EN_BLANCO])} · con tinta pero sin texto"
-            f" legible, para mirar a mano: {rc._miles(c[CON_TINTA])} · sin mejora:"
+            f"  quedaron sin texto: {rc._miles(sin_texto)} · en blanco:"
+            f" {rc._miles(c[EN_BLANCO])} · casi en blanco: {rc._miles(c[CASI_EN_BLANCO])}"
+            f" · para mirar a mano: {rc._miles(c[CON_TINTA])}"
+        )
+        L.append(
+            f"  sin mejora (sin clase, y la segunda pasada no las leyó mejor):"
             f" {rc._miles(c[SIN_MEJORA])}"
         )
-        tintas = [v[1] or 0 for v in relecturas.values() if v[0] in (EN_BLANCO, CON_TINTA)]
+        tintas = [v[1] or 0 for v in relecturas.values() if v[0] in SIN_TEXTO]
         if tintas:
             tramos = (
-                ("menos de 0,05 %", 0, 0.0005),
-                ("0,05 a 0,2 %", 0.0005, 0.002),
-                ("0,2 a 0,5 %", 0.002, 0.005),
+                (f"menos de {_porcentaje(UMBRAL_EN_BLANCO)}", 0, UMBRAL_EN_BLANCO),
+                (
+                    f"de {_porcentaje(UMBRAL_EN_BLANCO)} a {_porcentaje(UMBRAL_CASI_EN_BLANCO)}",
+                    UMBRAL_EN_BLANCO,
+                    UMBRAL_CASI_EN_BLANCO,
+                ),
+                (f"de {_porcentaje(UMBRAL_CASI_EN_BLANCO)} a 0,5 %", UMBRAL_CASI_EN_BLANCO, 0.005),
                 ("más de 0,5 %", 0.005, 2),
             )
+            L.append("  la tinta de las que quedaron sin texto:")
             L.append(
-                "  tinta de las que quedaron en blanco o sin texto: "
+                "    "
                 + " · ".join(
                     f"{nombre}: {rc._miles(sum(1 for t in tintas if de <= t < hasta))}"
                     for nombre, de, hasta in tramos
                 )
+            )
+            L.append(
+                f"    (en blanco: menos de {_porcentaje(UMBRAL_EN_BLANCO)}; casi en blanco:"
+                f" hasta {_porcentaje(UMBRAL_CASI_EN_BLANCO)}; lo demás, para mirar a mano)"
             )
     if corrida.get("segunda"):
         s = corrida["segunda"]
@@ -1505,6 +1651,40 @@ def _seccion_de_la_segunda_pasada(corrida: dict, documentos: set[int]) -> list[s
     return L
 
 
+def _seccion_del_tipo_de_pdf(resumenes: list[dict]) -> list[str]:
+    """El tipo de PDF de las facturas ya leídas, con cuántas tienen páginas por mirar y
+    cuántas tienen páginas casi en blanco (versión 4)."""
+    if not resumenes:
+        return []
+    columnas = ("facturas", "con páginas por mirar", "con casi en blanco")
+    ancho = max(len(t) for t in TIPOS_DE_PDF) + 2
+    L = ["", "EL TIPO DE PDF DE ESAS FACTURAS (por las clases de sus páginas; preliminar)"]
+    L.append(f"  {'tipo':<{ancho}}" + "".join(f"{c:>{len(c) + 3}}" for c in columnas))
+    for tipo in TIPOS_DE_PDF:
+        r = [x for x in resumenes if x["tipo_de_pdf"] == tipo]
+        cifras = (
+            len(r),
+            sum(1 for x in r if x["por_mirar"]),
+            sum(1 for x in r if x["casi_en_blanco"]),
+        )
+        L.append(
+            f"  {tipo:<{ancho}}"
+            + "".join(f"{rc._miles(n):>{len(c) + 3}}" for c, n in zip(columnas, cifras))
+        )
+    L += [
+        "  - soportes de la atención: registros clínicos (historia, epicrisis, urgencias,",
+        "    medicamentos, cirugía, anestesia, traslado, consentimiento), órdenes o fórmulas,",
+        "    resultados de apoyo diagnóstico y el recibido del usuario;",
+        "  - papeles administrativos: afiliación, documento de identidad, autorización,",
+        "    solicitud de autorización, RIPS, listado de radicación y contrato;",
+        "  - solo el cobro: la factura o el detalle de cargos, y nada más que se reconozca;",
+        "  - por mirar: páginas sin clase, ilegibles, sin leer o con tinta sin texto legible;",
+        f"  - casi en blanco: sin texto y con {_porcentaje(UMBRAL_EN_BLANCO)} a"
+        f" {_porcentaje(UMBRAL_CASI_EN_BLANCO)} de tinta (motas o una marca pequeña).",
+    ]
+    return L
+
+
 def armar_resumen(
     facturas: list[dict],
     primero: set[str],
@@ -1515,8 +1695,13 @@ def armar_resumen(
     errores: dict[int, str],
     corrida: dict,
     vacios: dict[str, list[str]] | None = None,
+    leidos: set[int] | None = None,
 ) -> str:
+    """El resumen para el chat, solo con cifras. `leidos` son los documentos que ya
+    pasaron por la lectura (sin él, los que tienen páginas o un error)."""
     vacios = vacios or {}
+    if leidos is None:
+        leidos = set(folios) | set(errores)
     L: list[str] = []
     L.append(f"LO QUE TRAE CADA PÁGINA DEL PDF DE CADA FACTURA (versión {VERSION}) — PRELIMINAR")
     L.append(f"Hecho: {dt.datetime.now():%d-%m-%Y %H:%M}")
@@ -1528,6 +1713,14 @@ def armar_resumen(
         f for f in glosadas if not por_factura.get(f["numero"]) and vacios.get(f["numero"])
     ]
     leidas = [f for f in con_pdf if resumenes[f["numero"]]["leidas"]]
+    sin_paginas = [
+        f
+        for f in con_pdf
+        if estado_de_factura(
+            por_factura[f["numero"]], resumenes[f["numero"]], errores, leidos, False
+        )
+        == SIN_PAGINAS
+    ]
     L.append("")
     L.append(f"FACTURAS CON LA GLOSA 8.1: {rc._miles(len(glosadas))}")
     L.append(f"  con PDF con su número: {rc._miles(len(con_pdf))}")
@@ -1540,11 +1733,18 @@ def armar_resumen(
         f"  sin PDF con su número: {rc._miles(len(glosadas) - len(con_pdf) - len(solo_vacio))}"
     )
     L.append(f"  con su PDF ya leído: {rc._miles(len(leidas))}")
+    if sin_paginas:
+        L.append(f"  con su PDF leído, pero sin páginas: {rc._miles(len(sin_paginas))}")
     docs = sorted({d for f in con_pdf for d in por_factura[f["numero"]]})
-    hechos = [d for d in docs if d in folios or d in errores]
+    hechos = [d for d in docs if d in leidos]
+    vacios_por_dentro = [d for d in hechos if d not in folios and d not in errores]
     L.append("")
     L.append(f"PDF DISTINTOS DE ESAS FACTURAS: {rc._miles(len(docs))}")
-    L.append(f"  leídos: {rc._miles(len(hechos))} · faltan: {rc._miles(len(docs) - len(hechos))}")
+    L.append(
+        f"  leídos: {rc._miles(len(hechos))}"
+        + (f" (sin páginas: {rc._miles(len(vacios_por_dentro))})" if vacios_por_dentro else "")
+        + f" · faltan: {rc._miles(len(docs) - len(hechos))}"
+    )
     n_vacios = sum(len(vacios.get(f["numero"], [])) for f in glosadas)
     if n_vacios:
         L.append(
@@ -1576,15 +1776,23 @@ def armar_resumen(
             f"  clases y calidad recalculadas con el texto guardado, sin repetir el OCR:"
             f" {rc._miles(corrida['reclasificadas'])} páginas"
         )
-    calidades = [h[4] for h in paginas if h[3] == METODO_OCR and h[4] is not None]
+    # La calidad solo se mide donde hay texto: una página en blanco no es un OCR malo.
+    calidades = [
+        h[4]
+        for h in paginas
+        if h[3] in (METODO_OCR, METODO_OCR2)
+        and h[4] is not None
+        and h[1] != ILEGIBLE
+        and h[1] not in SIN_TEXTO
+    ]
     if calidades:
         buena = sum(1 for c in calidades if c >= 0.8)
         mala = sum(1 for c in calidades if c < 0.5)
         L.append(
-            f"  calidad del OCR: buena {rc._miles(buena)} · regular"
+            f"  calidad del OCR, en las páginas con texto: buena {rc._miles(buena)} · regular"
             f" {rc._miles(len(calidades) - buena - mala)} · mala {rc._miles(mala)}"
-            " (la mala se revisa a mano)"
         )
+        L.append("    (la mala se revisa a mano; las páginas sin texto no cuentan)")
     if corrida.get("con_ocr"):
         L.append(
             f"  en esta corrida: {rc._miles(corrida['con_ocr'])} páginas con OCR en"
@@ -1608,28 +1816,19 @@ def armar_resumen(
     facturas_por_clase: Counter = Counter()
     for f in leidas:
         facturas_por_clase.update(resumenes[f["numero"]]["clases"])
-    L.append(f"  {'clase':<34}{'páginas':>9}{'facturas':>10}")
+    ancho = max([34] + [len(c) + 2 for c in por_clase])
+    L.append(f"  {'clase':<{ancho}}{'páginas':>9}{'facturas':>10}")
     for clase, n in por_clase.most_common():
         cuantas = "" if clase in _NO_SON_SOPORTE else rc._miles(facturas_por_clase[clase])
-        L.append(f"  {clase:<34}{rc._miles(n):>9}{cuantas:>10}")
+        L.append(f"  {clase:<{ancho}}{rc._miles(n):>9}{cuantas:>10}")
     L.append("")
     L.append("LAS FACTURAS CON LA 8.1 Y SU PDF YA LEÍDO, SEGÚN LO QUE TRAE")
     for pregunta, _clases in PREGUNTAS:
         n = sum(1 for f in leidas if resumenes[f["numero"]]["respuestas"][pregunta] == "sí")
         L.append(f"  {pregunta}: {rc._miles(n)}")
-    solo_cobro = [f for f in leidas if resumenes[f["numero"]]["clases"] <= COBRO]
-    L.append(
-        f"  solo cobro (factura o detalle de cargos), o nada que se reconozca:"
-        f" {rc._miles(len(solo_cobro))}"
-    )
-    n = sum(
-        1
-        for f in solo_cobro
-        if resumenes[f["numero"]]["sin_clase"] or resumenes[f["numero"]]["ilegibles"]
-    )
-    L.append(f"    de esas, con páginas sin clase o ilegibles, que hay que mirar: {rc._miles(n)}")
     n = sum(1 for f in leidas if resumenes[f["numero"]]["numero_visto"])
     L.append(f"  el número de la factura aparece en alguna página: {rc._miles(n)}")
+    L += _seccion_del_tipo_de_pdf([resumenes[f["numero"]] for f in leidas])
     L.append("")
     L.append("LAS MISMAS, SEGÚN LO QUE DIJO COMPARTA EN EL RECURSO")
     grupos: dict[str, list[dict]] = defaultdict(list)
@@ -1637,15 +1836,28 @@ def armar_resumen(
         grupos[_dijo(recurso, f["numero"]) or "sin observación"].append(f)
     for dijo, fs in sorted(grupos.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         r = [resumenes[f["numero"]] for f in fs]
-        clinicos = [f for f, x in zip(fs, r) if x["respuestas"]["trae registros clínicos"] == "sí"]
-        autorizacion = sum(1 for x in r if x["respuestas"]["trae autorización"] == "sí")
-        cobro = sum(1 for x in r if x["clases"] <= COBRO)
-        L.append(f"  {dijo}")
-        L.append(
-            f"      {rc._miles(len(fs))} leídas · con registros clínicos: {rc._miles(len(clinicos))}"
-            f" (reclamado {_plata(sum(f['reclamado'] or 0 for f in clinicos))})"
-            f" · con autorización: {rc._miles(autorizacion)} · solo cobro o nada: {rc._miles(cobro)}"
+        tipos = Counter(x["tipo_de_pdf"] for x in r)
+        con_soportes = [f for f, x in zip(fs, r) if x["tipo_de_pdf"] == CON_SOPORTES]
+        clinicos = sum(1 for x in r if x["respuestas"]["trae registros clínicos"] == "sí")
+        sin_soportes_por_mirar = sum(
+            1 for x in r if x["tipo_de_pdf"] != CON_SOPORTES and x["por_mirar"]
         )
+        L.append(f"  {dijo}: {rc._miles(len(fs))} leídas")
+        L.append(
+            f"      {CON_SOPORTES}: {rc._miles(len(con_soportes))}"
+            f" (reclamado {_plata(sum(f['reclamado'] or 0 for f in con_soportes))};"
+            f" con registros clínicos: {rc._miles(clinicos)})"
+        )
+        L.append(
+            "      "
+            + " · ".join(f"{t}: {rc._miles(tipos[t])}" for t in TIPOS_DE_PDF[1:] if tipos[t])
+            + ("" if any(tipos[t] for t in TIPOS_DE_PDF[1:]) else "sin soportes de la atención: 0")
+        )
+        if sin_soportes_por_mirar:
+            L.append(
+                f"      de las que no traen soportes de la atención, con páginas por mirar:"
+                f" {rc._miles(sin_soportes_por_mirar)}"
+            )
     L.append("")
     L.append("LO QUE ESTO NO DICE")
     L.append("  - La clase sale de palabras clave: se revisa a mano antes de usarla.")
@@ -1669,6 +1881,8 @@ def _como_se_releyo(r: tuple | None) -> str:
         return "con texto ahora: " + ", ".join(como)
     if resultado == EN_BLANCO:
         return f"en blanco ({tinta_txt})"
+    if resultado == CASI_EN_BLANCO:
+        return f"casi en blanco ({tinta_txt})"
     if resultado == CON_TINTA:
         return f"para mirar a mano ({tinta_txt})"
     return "sin mejora"
@@ -1688,9 +1902,12 @@ def exportar(
     errores: dict[int, str],
     vacios: dict[str, list[str]] | None = None,
     relecturas: dict[tuple[int, int], tuple] | None = None,
+    leidos: set[int] | None = None,
 ) -> Path:
     vacios = vacios or {}
     relecturas = relecturas or {}
+    if leidos is None:
+        leidos = set(folios) | set(errores)
     mem = sqlite3.connect(":memory:")
     titulos = [
         "factura",
@@ -1701,9 +1918,12 @@ def exportar(
         "PDF distintos",
         "páginas",
         "qué trae y en qué página del PDF (preliminar)",
+        "tipo de PDF (preliminar)",
+        "páginas por mirar (sin clase, ilegibles, sin leer o con tinta sin texto)",
         "páginas sin clase",
         "páginas ilegibles (falta la segunda pasada)",
         "páginas en blanco (sin tinta)",
+        "páginas casi en blanco (motas o una marca pequeña)",
         "páginas para mirar a mano (con tinta, sin texto legible)",
         *[p for p, _c in PREGUNTAS],
         "el número de la factura aparece en alguna página",
@@ -1717,17 +1937,7 @@ def exportar(
             continue
         r = resumenes[f["numero"]]
         docs = por_factura[f["numero"]]
-        problemas = [errores[d] for d in docs if d in errores]
-        if not docs and vacios.get(f["numero"]):
-            estado = f"NO SE PUEDE LEER: el PDF con su número está {VACIO}"
-        elif not docs:
-            estado = "PENDIENTE: no hay PDF con su número en ningún origen"
-        elif r["leidas"]:
-            estado = "LEÍDO: clase preliminar por palabras, falta la revisión humana"
-        elif problemas:
-            estado = f"NO SE PUDO LEER: {problemas[0]}"
-        else:
-            estado = "PENDIENTE: su PDF todavía no se ha leído"
+        estado = estado_de_factura(docs, r, errores, leidos, bool(vacios.get(f["numero"])))
         donde = []
         for i, d in enumerate(docs, 1):
             texto = " | ".join(lugares.get((f["numero"], d), []))
@@ -1742,9 +1952,12 @@ def exportar(
                 len(docs),
                 r["paginas"] if r["leidas"] else None,
                 r["tipos"],
+                r["tipo_de_pdf"],
+                r["por_mirar"] if r["leidas"] else None,
                 r["sin_clase"] if r["leidas"] else None,
                 r["ilegibles"] if r["leidas"] else None,
                 r["en_blanco"] if r["leidas"] else None,
+                r["casi_en_blanco"] if r["leidas"] else None,
                 r["a_mano"] if r["leidas"] else None,
                 *[r["respuestas"][p] for p, _c in PREGUNTAS],
                 ("sí" if r["numero_visto"] else "no") if r["leidas"] else "",
@@ -2043,11 +2256,12 @@ def main(argv: list[str] | None = None) -> int:
         corrida["relecturas"] = relecturas_de(con, todos)
         folios = folios_de(con, todos)
         errores = errores_de(con, todos)
+        leidos = documentos_leidos(con, todos)
     finally:
         con.close()
     resumenes = {n: resumen_de_factura(n, docs, folios) for n, docs in por_factura.items()}
     resumen = armar_resumen(
-        facturas, primero, recurso, por_factura, resumenes, folios, errores, corrida, vacios
+        facturas, primero, recurso, por_factura, resumenes, folios, errores, corrida, vacios, leidos
     )
     marca = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     control = destino / "00_CONTROL_Y_BITACORA"
@@ -2074,6 +2288,7 @@ def main(argv: list[str] | None = None) -> int:
                 errores,
                 vacios,
                 corrida["relecturas"],
+                leidos,
             )
         )
     herramientas = destino / "13_HERRAMIENTAS_Y_SCRIPTS"

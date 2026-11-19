@@ -48,13 +48,10 @@ auditoría se guardan en memoria al arrancar, y la copia sale de ahí.
 
 #### PENDIENTE
 
-- **Yesid** (sesión normal, sin administrador):
-  - fusionar el PR;
-  - correr la segunda pasada: primero `--bajar-idioma --releer --piloto 50`, después
-    `--releer`;
-  - pegar el resumen;
-  - decir qué títulos traen las primeras filas de la hoja `Comienzos_sin_clase`, solo el
-    título.
+- **Hecho:** Yesid fusionó el PR, corrió la segunda pasada y pegó el resumen (19-11,
+  15:54). Lo que mostró y lo que falta están en la nota de las 16:31.
+- **Yesid:** decir qué títulos traen las primeras filas de la hoja `Comienzos_sin_clase`,
+  solo el título.
 - **Yesid, si quiere:** autorizar o no un OCR de internet para la letra a mano. Sin su
   orden, no se usa.
 - **Yesid, P-230:** ¿la Clínica tiene el CD del 24-09-2021, o una copia completa?

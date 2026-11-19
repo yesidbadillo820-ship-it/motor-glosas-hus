@@ -69,7 +69,7 @@ if str(AQUI.parent) not in sys.path:
     sys.path.insert(0, str(AQUI.parent))
 from _dinero import a_entero  # noqa: E402
 
-VERSION = "2026-11-19.2"
+VERSION = "2026-11-19.3"
 CARPETA_SALIDA = "08_CRUCE_DEMANDA_FACTURAS_SOPORTES"
 
 # D07_804006936_139632.pdf · D07_804006936_CGU_183132_1.pdf · D07_804006936_166136.pdf.pdf
@@ -639,6 +639,23 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
     }
 
 
+def tabla_de_cifras(
+    primera: str, titulos: list[str], filas: list[tuple[str, list[int]]]
+) -> list[str]:
+    """Una tabla de cifras con cada columna del ancho justo: el título o la cifra más
+    larga, y dos espacios de separación. Con anchos fijos, la tabla por año (siete
+    columnas) no cabía en la pantalla del PC, de unas 100 columnas, y se partía (19-11)."""
+    textos = [(nombre, [rc._miles(n) for n in cifras]) for nombre, cifras in filas]
+    ancho = max([len(primera)] + [len(nombre) for nombre, _c in textos]) + 2
+    anchos = [
+        max([len(t)] + [len(cifras[i]) for _n, cifras in textos]) + 2 for i, t in enumerate(titulos)
+    ]
+    L = ["  " + f"{primera:<{ancho}}" + "".join(f"{t:>{a}}" for t, a in zip(titulos, anchos))]
+    for nombre, cifras in textos:
+        L.append("  " + f"{nombre:<{ancho}}" + "".join(f"{c:>{a}}" for c, a in zip(cifras, anchos)))
+    return L
+
+
 def con_contenido(docs: list[dict]) -> list[dict]:
     """Los PDF que traen algo adentro: un PDF vacío (0 bytes) no cuenta como PDF de la
     factura."""
@@ -1004,9 +1021,9 @@ def armar_resumen(
         if hay_codigos and f["numero"] in con_81:
             c["con 8.1"] += 1
             c["8.1 sin PDF"] += not donde
-    L.append("  " + f"{'año':<10}" + "".join(f"{x:>13}" for x in titulos))
-    for a in sorted(por_anio):
-        L.append("  " + f"{a:<10}" + "".join(f"{rc._miles(por_anio[a][x]):>13}" for x in titulos))
+    L += tabla_de_cifras(
+        "año", titulos, [(a, [por_anio[a][x] for x in titulos]) for a in sorted(por_anio)]
+    )
     if recurso is not None:
         L.append("")
         L.append("LO QUE DIJO COMPARTA EN EL RECURSO, SEGÚN SI HAY PDF CON EL NÚMERO")
