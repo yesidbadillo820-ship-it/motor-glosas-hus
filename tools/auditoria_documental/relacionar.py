@@ -62,6 +62,8 @@ if str(AQUI) not in sys.path:
     sys.path.insert(0, str(AQUI))
 import reconocimiento as rc  # noqa: E402
 
+rc.recordar_este_programa(__file__)
+
 # El lector de pesos compartido (ver `tools/_dinero.py`).
 if str(AQUI.parent) not in sys.path:
     sys.path.insert(0, str(AQUI.parent))

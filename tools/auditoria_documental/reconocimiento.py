@@ -1592,11 +1592,30 @@ def _sin_pisar(ruta: Path) -> Path:
     raise FileExistsError(ruta)
 
 
+# La copia del programa que se guarda con cada corrida tiene que ser la que corrió.
+# El 19-11 el autodespliegue cambió el archivo mientras la lectura por página
+# trabajaba, y la copia que se tomó al final era la versión nueva. Por eso cada
+# programa se guarda en memoria al arrancar, y la copia sale de ahí.
+_CODIGO_AL_ARRANCAR: dict[str, bytes] = {}
+
+
+def recordar_este_programa(ruta: str | Path) -> None:
+    """Guarda en memoria el código de un programa tal como está al arrancar."""
+    ruta = Path(ruta).resolve()
+    _CODIGO_AL_ARRANCAR.setdefault(str(ruta), ruta.read_bytes())
+
+
+recordar_este_programa(__file__)
+
+
 def copiar_este_programa(carpeta: Path, fuente: Path | None = None, version: str = VERSION) -> Path:
     """Una copia del programa con su huella en el nombre, para saber con qué versión
-    se hizo cada cosa. No pisa una copia igual que ya esté."""
+    se hizo cada cosa: la del código que arrancó, aunque el archivo haya cambiado
+    después. No pisa una copia igual que ya esté."""
     fuente = (fuente or Path(__file__)).resolve()
-    contenido = fuente.read_bytes()
+    contenido = _CODIGO_AL_ARRANCAR.get(str(fuente))
+    if contenido is None:
+        contenido = fuente.read_bytes()
     huella = hashlib.sha256(contenido).hexdigest()[:12]
     destino = carpeta / f"{fuente.stem}_{version}_{huella}.py"
     if not destino.exists():

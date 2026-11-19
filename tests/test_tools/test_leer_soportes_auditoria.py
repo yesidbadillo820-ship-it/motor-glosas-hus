@@ -70,10 +70,11 @@ def _png() -> bytes:
     return pix.tobytes("png")
 
 
-def _pdf_de_paginas(paginas: list[tuple[str, str]]) -> bytes:
+def _pdf_de_paginas(paginas: list[tuple[str, str]], segunda: dict | None = None) -> bytes:
     """Un PDF inventado. Cada página es ("digital", su texto) o ("escaneada", lo que
     leería el OCR). La escaneada solo trae una imagen; lo que «dice» va en los datos
-    del PDF, para el OCR de mentira."""
+    del PDF, para el OCR de mentira. `segunda` es lo que diría la segunda pasada de
+    cada página (para la segunda pasada de mentira)."""
     doc = pymupdf.open()
     ocr = {}
     for n, (tipo, texto) in enumerate(paginas, 1):
@@ -83,7 +84,7 @@ def _pdf_de_paginas(paginas: list[tuple[str, str]]) -> bytes:
         else:
             pagina.insert_image(pymupdf.Rect(50, 50, 250, 250), stream=_png())
             ocr[str(n)] = texto
-    doc.set_metadata({"keywords": json.dumps(ocr)})
+    doc.set_metadata({"keywords": json.dumps(ocr), "subject": json.dumps(segunda or {})})
     return doc.tobytes()
 
 
@@ -333,7 +334,7 @@ def test_dice_que_trae_el_pdf_de_cada_factura_glosada_y_en_que_pagina(caso, ocr_
         "factura: pág. 1 · historia clínica: pág. 2 · autorización: pág. 3"
     )
     assert a["páginas"] == 4
-    assert a["páginas ilegibles o en blanco"] == 1
+    assert a["páginas ilegibles (falta la segunda pasada)"] == 1
     assert a["trae factura"] == "sí"
     assert a["trae registros clínicos"] == "sí"
     assert a["trae autorización"] == "sí"
@@ -482,13 +483,19 @@ def test_sin_el_idioma_del_ocr_no_sigue_y_dice_como_bajarlo(caso, ocr_falso, cap
     assert ocr_falso == []
 
 
-def _paquete_npm(contenido: bytes) -> bytes:
+def _paquete_npm(contenido: bytes, mejor: bytes | None = None) -> bytes:
     datos = io.BytesIO()
     with tarfile.open(fileobj=datos, mode="w:gz") as tar:
-        comprimido = gzip.compress(contenido)
-        info = tarfile.TarInfo(ls.MIEMBRO_DEL_IDIOMA)
-        info.size = len(comprimido)
-        tar.addfile(info, io.BytesIO(comprimido))
+        for miembro, bytes_ in (
+            (ls.MIEMBRO_DEL_IDIOMA, contenido),
+            (ls.MIEMBRO_DEL_IDIOMA_MEJOR, mejor),
+        ):
+            if bytes_ is None:
+                continue
+            comprimido = gzip.compress(bytes_)
+            info = tarfile.TarInfo(miembro)
+            info.size = len(comprimido)
+            tar.addfile(info, io.BytesIO(comprimido))
     return datos.getvalue()
 
 
@@ -770,3 +777,333 @@ def test_el_resumen_no_deja_espacios_al_final_de_las_lineas(caso, ocr_falso):
     _o1, _o2, destino, tessdata = caso
     assert _correr(destino, tessdata, "--todas") == 0
     assert all(linea == linea.rstrip() for linea in _resumen(destino).splitlines())
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  6 · La segunda pasada de las ilegibles (19-11, lo pidió Yesid)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@pytest.fixture
+def releer_falso(monkeypatch):
+    """La segunda pasada de mentira: devuelve lo que la página «diría» en los datos del
+    PDF. Si no dice nada, la página está en blanco."""
+    llamadas: list[int] = []
+
+    def releer(pagina, fitz, tessdata, tessdata_mejor, dpi):
+        llamadas.append(pagina.number + 1)
+        datos = json.loads(pagina.parent.metadata.get("subject") or "{}")
+        en_blanco = {
+            "resultado": ls.EN_BLANCO,
+            "texto": "",
+            "giro": 0,
+            "modelo": None,
+            "tinta": 0.0,
+        }
+        return dict(datos.get(str(pagina.number + 1), en_blanco))
+
+    monkeypatch.setattr(ls, "releer_pagina", releer)
+    return llamadas
+
+
+def _con_modelo_best(tessdata: Path) -> None:
+    mejor = tessdata.parent / "tessdata_best"
+    mejor.mkdir(exist_ok=True)
+    (mejor / "spa.traineddata").write_bytes(b"modelo best de mentira")
+
+
+_ORDEN = "ORDEN MEDICA: HEMOGRAMA Y PARCIAL DE ORINA, CONTROL EN OCHO DIAS"
+
+
+def _pagina(destino: Path, factura: str, numero: int) -> dict:
+    return [p for p in _hoja(destino, "Paginas") if p["factura"] == factura][numero - 1]
+
+
+def test_la_segunda_pasada_rescata_una_pagina_ilegible(tmp_path, ocr_falso, releer_falso):
+    segunda = {
+        "4": {"resultado": ls.LEIDA, "texto": _ORDEN, "giro": 90, "modelo": "best", "tinta": 0.012}
+    }
+    _o1, _o2, destino, tessdata = _armar(tmp_path, _pdf_de_paginas(_PDF_139632, segunda))
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    assert releer_falso == [4]  # solo la ilegible
+    a = _por_factura(destino)["139632"]
+    assert a["qué trae y en qué página del PDF (preliminar)"] == (
+        "factura: pág. 1 · historia clínica: pág. 2 · autorización: pág. 3"
+        " · orden o fórmula médica: pág. 4"
+    )
+    assert a["páginas ilegibles (falta la segunda pasada)"] == 0
+    pagina = _pagina(destino, "139632", 4)
+    assert pagina["cómo se leyó"] == "OCR2"
+    assert pagina["segunda pasada"] == "con texto ahora: girada 90°, modelo best"
+    texto = _resumen(destino)
+    assert (
+        "  páginas releídas: 1 · ahora con texto: 1 (girándolas: 1, con el modelo best: 1)" in texto
+    )
+    assert "con la segunda pasada: 1" in texto
+    con = _base(destino)
+    hallado = con.execute(
+        "SELECT pagina FROM paginas_texto WHERE paginas_texto MATCH 'hemograma'"
+    ).fetchall()
+    con.close()
+    assert hallado == [(4,)]
+
+
+def test_la_segunda_pasada_separa_las_paginas_en_blanco(caso, ocr_falso, releer_falso):
+    _o1, _o2, destino, tessdata = caso
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    a = _por_factura(destino)["139632"]
+    assert a["páginas en blanco (sin tinta)"] == 1
+    assert a["páginas ilegibles (falta la segunda pasada)"] == 0
+    pagina = _pagina(destino, "139632", 4)
+    assert pagina["qué es (preliminar)"] == "en blanco (sin tinta)"
+    assert pagina["segunda pasada"] == "en blanco (tinta 0,00 %)"
+    assert "  en blanco (sin tinta): 1 · con tinta pero sin texto legible" in _resumen(destino)
+
+
+def test_lo_que_tiene_tinta_y_no_se_lee_queda_para_mirar_a_mano(tmp_path, ocr_falso, releer_falso):
+    segunda = {
+        "4": {"resultado": ls.CON_TINTA, "texto": "", "giro": 0, "modelo": "best", "tinta": 0.006}
+    }
+    _o1, _o2, destino, tessdata = _armar(tmp_path, _pdf_de_paginas(_PDF_139632, segunda))
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    a = _por_factura(destino)["139632"]
+    assert a["páginas para mirar a mano (con tinta, sin texto legible)"] == 1
+    assert _pagina(destino, "139632", 4)["segunda pasada"] == "para mirar a mano (tinta 0,60 %)"
+    texto = _resumen(destino)
+    assert "para mirar a mano: 1" in texto
+    assert "tinta de las que quedaron en blanco o sin texto: menos de 0,05 %: 0" in texto
+    assert "más de 0,5 %: 1" in texto
+
+
+def test_la_segunda_pasada_no_se_repite_ni_se_pierde_al_reclasificar(
+    caso, ocr_falso, releer_falso, monkeypatch
+):
+    _o1, _o2, destino, tessdata = caso
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    assert releer_falso == [4]
+    assert _correr(destino, tessdata, "--releer") == 0
+    assert releer_falso == [4]  # no se volvió a releer
+    monkeypatch.setattr(ls, "VERSION_DE_LAS_REGLAS", "reglas-nuevas")
+    assert _correr(destino, tessdata) == 0
+    assert _pagina(destino, "139632", 4)["qué es (preliminar)"] == "en blanco (sin tinta)"
+
+
+_RUIDO = "a#b x%q z&9 q@w k~l p|o m^n b<v c>x d=s e+r g/h"
+
+
+@pytest.mark.parametrize(
+    "lo_que_dice, clase, metodo",
+    [
+        ("HISTORIA CLINICA DE URGENCIAS, MOTIVO DE CONSULTA: DOLOR", "historia clínica", "OCR2"),
+        ("x%q a#b z&9 q@w k~l p|o m^n", "sin clase", "OCR"),  # no es mejor: se deja
+    ],
+)
+def test_una_sin_clase_con_texto_malo_solo_cambia_si_la_relectura_es_mejor(
+    tmp_path, ocr_falso, releer_falso, lo_que_dice, clase, metodo
+):
+    segunda = {
+        "1": {
+            "resultado": ls.LEIDA,
+            "texto": lo_que_dice,
+            "giro": 0,
+            "modelo": "normal",
+            "tinta": 0.02,
+        }
+    }
+    mala = _pdf_de_paginas([("escaneada", _RUIDO)], segunda)
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"D07_804006936_150000.pdf": mala}
+    )
+    _con_modelo_best(tessdata)
+    assert _correr(destino, tessdata, "--releer") == 0
+    assert 1 in releer_falso  # la sin clase con texto malo sí pasó por la segunda pasada
+    pagina = _pagina(destino, "150000", 1)
+    assert pagina["qué es (preliminar)"] == clase
+    assert pagina["cómo se leyó"] == metodo
+    # Lo que ya pasó por la segunda pasada no se relee, aunque no haya mejorado.
+    vistas = len(releer_falso)
+    assert _correr(destino, tessdata, "--releer") == 0
+    assert len(releer_falso) == vistas
+
+
+def test_sin_el_modelo_best_la_segunda_pasada_no_sigue(caso, ocr_falso, releer_falso, capsys):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata, "--releer") == 2
+    salida = capsys.readouterr().out
+    assert "falta el idioma del OCR para la segunda pasada" in salida
+    assert "--bajar-idioma" in salida
+    assert releer_falso == []
+
+
+def test_sin_releer_el_resumen_dice_cuantas_faltan(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    assert "  faltan por releer: 1 páginas (se releen con --releer)" in _resumen(destino)
+
+
+def test_el_modelo_best_se_baja_con_su_huella(tmp_path):
+    paquete = tmp_path / "spa-1.0.0.tgz"
+    paquete.write_bytes(_paquete_npm(b"modelo normal", b"modelo best"))
+    carpeta = tmp_path / "tessdata_best"
+    huella = hashlib.sha256(b"modelo best").hexdigest()
+    assert ls.bajar_idioma(carpeta, paquete.as_uri(), ls.MIEMBRO_DEL_IDIOMA_MEJOR, huella) is None
+    assert (carpeta / "spa.traineddata").read_bytes() == b"modelo best"
+    otra = tmp_path / "otra"
+    problema = ls.bajar_idioma(otra, paquete.as_uri(), ls.MIEMBRO_DEL_IDIOMA_MEJOR, "0" * 64)
+    assert "no es el archivo probado" in problema
+    assert not (otra / "spa.traineddata").exists()
+
+
+def _pagina_dibujada(dibujar) -> "pymupdf.Page":
+    doc = pymupdf.open()
+    pagina = doc.new_page()
+    dibujar(pagina)
+    return doc, pagina
+
+
+def test_la_tinta_separa_la_pagina_en_blanco_de_la_firma_y_del_texto():
+    blanca = _pagina_dibujada(lambda p: None)
+    texto = _pagina_dibujada(
+        lambda p: p.insert_textbox(pymupdf.Rect(50, 50, 550, 800), _HISTORIA, fontsize=11)
+    )
+    desteñido = _pagina_dibujada(
+        lambda p: p.insert_textbox(
+            pymupdf.Rect(50, 50, 550, 800), _HISTORIA, fontsize=11, color=(0.85, 0.85, 0.85)
+        )
+    )
+    firma = _pagina_dibujada(
+        lambda p: p.draw_polyline(
+            [pymupdf.Point(150 + i * 3, 600 + (i % 7) * 4) for i in range(60)], width=2
+        )
+    )
+    assert ls.medir_tinta(blanca[1], pymupdf) < ls.UMBRAL_EN_BLANCO
+    for _doc, pagina in (texto, desteñido, firma):
+        assert ls.medir_tinta(pagina, pymupdf) > ls.UMBRAL_EN_BLANCO
+
+
+def test_la_copia_del_programa_es_la_del_arranque(tmp_path):
+    programa = tmp_path / "programa_de_prueba.py"
+    programa.write_bytes(b"version uno")
+    rc.recordar_este_programa(programa)
+    programa.write_bytes(b"version dos")  # como si el autodespliegue lo cambiara a la mitad
+    copia = rc.copiar_este_programa(tmp_path, programa, "x")
+    assert copia.read_bytes() == b"version uno"
+
+
+def _rutas_de_verdad() -> tuple[str, str] | None:
+    normal = Path(os.environ.get("AUDITORIA_TESSDATA", "-"))
+    mejor = Path(os.environ.get("AUDITORIA_TESSDATA_BEST", "-"))
+    if (normal / "spa.traineddata").is_file() and (mejor / "spa.traineddata").is_file():
+        return str(normal), str(mejor)
+    return None
+
+
+_URGENCIAS = (
+    "HISTORIA CLINICA DE URGENCIAS\nMOTIVO DE CONSULTA: DOLOR ABDOMINAL\n"
+    "ENFERMEDAD ACTUAL: PACIENTE REFIERE DOLOR EN EPIGASTRIO DE DOS DIAS\n"
+    "EXAMEN FISICO: TA 120/80 FC 78 FR 18 T 36,5\nDIAGNOSTICO: GASTRITIS\nPLAN: OMEPRAZOL 20 MG"
+)
+
+
+def _fotocopia_clara(texto: str):
+    """Una fotocopia muy clara: toda la imagen con lo negro pasado a gris claro, en una
+    hoja carta. La primera pasada no le saca nada, y la segunda solo la lee con el
+    contraste estirado (comprobado el 19-11 con el OCR de verdad: 23 palabras contra 0)."""
+    imagen = pytest.importorskip("PIL.Image")
+    fuente = pymupdf.open()
+    p = fuente.new_page()
+    p.insert_textbox(pymupdf.Rect(40, 40, 570, 760), texto, fontsize=11)
+    pix = p.get_pixmap(dpi=150)
+    img = imagen.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    img = img.point(lambda v: 255 - int((255 - v) * 0.15))
+    salida = io.BytesIO()
+    img.save(salida, "PNG")
+    doc = pymupdf.open()
+    pagina = doc.new_page(width=612, height=792)
+    pagina.insert_image(pagina.rect, stream=salida.getvalue())
+    return doc, pagina
+
+
+def _como_imagen(texto: str, color=(0, 0, 0), giro: int = 0):
+    """Una página que solo es imagen del texto (sin texto digital), girada si se pide."""
+    fuente = pymupdf.open()
+    p = fuente.new_page()
+    p.insert_textbox(pymupdf.Rect(50, 50, 550, 800), texto, fontsize=14, color=color)
+    pix = p.get_pixmap(dpi=150)
+    doc = pymupdf.open()
+    pagina = doc.new_page()
+    pagina.insert_image(pagina.rect, pixmap=pix, rotate=giro)
+    return doc, pagina
+
+
+@pytest.mark.skipif(
+    _rutas_de_verdad() is None,
+    reason="necesita AUDITORIA_TESSDATA y AUDITORIA_TESSDATA_BEST con spa.traineddata",
+)
+def test_la_segunda_pasada_de_verdad_lee_la_girada_y_la_desteñida():
+    normal, mejor = _rutas_de_verdad()
+    for nombre, (doc, pagina) in {
+        "girada": _como_imagen(_HISTORIA, giro=90),
+        "desteñida": _como_imagen(_HISTORIA, color=(0.85, 0.85, 0.85)),
+        "fotocopia clara": _fotocopia_clara(_URGENCIAS),
+    }.items():
+        r = ls.releer_pagina(pagina, pymupdf, normal, mejor, 300)
+        assert r["resultado"] == ls.LEIDA, nombre
+        assert "HISTORIA" in ls.normalizar(r["texto"]), nombre
+        assert ls.clasificar_pagina(r["texto"])[0] == "historia clínica", nombre
+    _doc, blanca = _pagina_dibujada(lambda p: None)
+    assert ls.releer_pagina(blanca, pymupdf, normal, mejor, 300)["resultado"] == ls.EN_BLANCO
+
+
+@pytest.mark.skipif(
+    _rutas_de_verdad() is None
+    or Path(_rutas_de_verdad()[1]) != Path(_rutas_de_verdad()[0]).parent / "tessdata_best",
+    reason="necesita AUDITORIA_TESSDATA y, al lado, tessdata_best con spa.traineddata",
+)
+def test_la_segunda_pasada_de_verdad_en_dos_procesos(tmp_path):
+    normal, _mejor = _rutas_de_verdad()
+    doc = pymupdf.open(stream=_pdf_de_paginas([("digital", _FACTURA_139632)]), filetype="pdf")
+    for extra, _pag in (
+        _como_imagen(_HISTORIA, giro=90),  # la primera pasada la lee al revés
+        _pagina_dibujada(lambda p: None),  # en blanco
+    ):
+        doc.insert_pdf(extra)
+    _o1, _o2, destino, _t = _armar(tmp_path, doc.tobytes())
+    argumentos = ["--destino", str(destino), "--tessdata", normal, "--procesos", "2"]
+    assert ls.main(argumentos + ["--releer"]) == 0
+    paginas = [p for p in _hoja(destino, "Paginas") if p["factura"] == "139632"]
+    assert paginas[1]["qué es (preliminar)"] == "historia clínica"
+    assert paginas[1]["cómo se leyó"] == "OCR2"
+    assert paginas[1]["segunda pasada"].startswith("con texto ahora: girada")
+    assert paginas[2]["qué es (preliminar)"] == "en blanco (sin tinta)"
+
+
+def test_la_segunda_pasada_prueba_los_giros_y_el_modelo_best(monkeypatch):
+    """El orden de la segunda pasada, con un OCR de mentira: solo lee la página
+    acostada (girada), y entera solo con el modelo best."""
+    _doc, pagina = _pagina_dibujada(
+        lambda p: p.insert_textbox(pymupdf.Rect(50, 50, 550, 800), _HISTORIA, fontsize=11)
+    )
+    vistas = []
+
+    def ocr(pix, fitz, tessdata):
+        acostada = pix.width > pix.height
+        vistas.append((tessdata, acostada))
+        if not acostada:
+            return ""
+        return _HISTORIA if tessdata == "BEST" else "HISTORIA"
+
+    monkeypatch.setattr(ls, "_ocr_de_imagen", ocr)
+    r = ls.releer_pagina(pagina, pymupdf, "NORMAL", "BEST", 300)
+    assert r["resultado"] == ls.LEIDA
+    assert (r["giro"], r["modelo"]) == (90, "best")
+    assert vistas[0] == ("NORMAL", False)  # primero, derecha y con el modelo normal
+    # Sin texto, la tinta decide: esta página tiene tinta, la blanca no.
+    monkeypatch.setattr(ls, "_ocr_de_imagen", lambda pix, fitz, tessdata: "")
+    assert ls.releer_pagina(pagina, pymupdf, "NORMAL", "BEST", 300)["resultado"] == ls.CON_TINTA
+    _doc2, blanca = _pagina_dibujada(lambda p: None)
+    assert ls.releer_pagina(blanca, pymupdf, "NORMAL", "BEST", 300)["resultado"] == ls.EN_BLANCO
