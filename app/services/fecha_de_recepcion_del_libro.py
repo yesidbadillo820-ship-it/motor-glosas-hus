@@ -15,6 +15,9 @@ de la misma factura y de la misma etapa (inicial o ratificada), su fecha de
 recepción es la del libro.
 
 CUÁNDO SE PONE Y CUÁNDO NO (no se adivina):
+  0. Una glosa sin número de factura no se busca, ni se usa una del libro sin él:
+     sin número, «la misma factura» sería cualquier otra glosa que tampoco lo
+     tenga (19-11-2026, al correrla en el PC: 2.892 glosas sin factura).
   1. Si las glosas del libro de esa factura dan UNA sola fecha, se toma.
   2. Si dan varias, se deja la del mismo código de glosa, si queda una sola.
   3. Si no, la del mismo valor objetado, si queda una sola.
@@ -45,6 +48,7 @@ from app.models.db import AuditLogRecord, GlosaRecord
 
 ACCION = "FECHA_RECEPCION_DEL_LIBRO"
 
+SIN_FACTURA = "La glosa no tiene número de factura: sin él no se puede buscar en el libro."
 SIN_LIBRO = (
     "No hay en el motor una glosa de esa factura que haya entrado por el libro de recepción."
 )
@@ -56,6 +60,7 @@ FECHA_FUTURA = "La fecha del libro ({fecha}) es posterior a hoy."
 
 # Para el resumen: cuántas no se encontraron, por qué.
 MOTIVOS = {
+    "SIN_FACTURA": "la glosa no tiene número de factura",
     "SIN_LIBRO": "no hay glosa del libro con esa factura",
     "VARIAS_FECHAS": "el libro trae varias fechas para esa factura",
     "DESPUES_DEL_ESCRITO": "la fecha del libro es posterior al escrito",
@@ -92,6 +97,12 @@ def _canonica(factura: Any) -> str:
     from app.services.envios_factura import factura_canonica
 
     return factura_canonica(str(factura or ""))
+
+
+def _tiene_factura(factura: Any) -> bool:
+    """Si trae un número de factura. «N/A», vacío o espacios no son factura: con
+    ellos, «la misma factura» juntaría glosas que no tienen nada que ver."""
+    return bool(re.search(r"\d", str(factura or "")))
 
 
 def _dia_de_calendario(valor: Any) -> Optional[date]:
@@ -184,7 +195,8 @@ def _del_libro(db: Any) -> dict[str, list]:
     )
     por_factura: dict[str, list] = defaultdict(list)
     for f in filas:
-        por_factura[_canonica(f.factura)].append(f)
+        if _tiene_factura(f.factura):
+            por_factura[_canonica(f.factura)].append(f)
     return por_factura
 
 
@@ -206,6 +218,9 @@ def buscar(g: Any, del_libro: dict[str, list], hoy: date) -> Hallazgo:
         valor_objetado=float(g.valor_objetado or 0.0),
         escrito=escrito.isoformat() if escrito else "",
     )
+    if not _tiene_factura(g.factura):
+        h.motivo, h.tipo_motivo = SIN_FACTURA, "SIN_FACTURA"
+        return h
     etapa = _etapa_de_la_glosa(g.etapa)
     candidatas = [
         c

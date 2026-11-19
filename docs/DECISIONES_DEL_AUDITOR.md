@@ -5460,8 +5460,17 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       salió. La lista de las que no se encontraron sale en Excel, fuera del
       repositorio.
     - Solo la fecha de recepción: la de radicación de la factura no se tocó.
+    - *Corregido el 19-11-2026, al correrla en el PC (lo vio Claude):* una glosa
+      sin número de factura no se busca, ni se usa una glosa del libro sin él.
+      Sin número, «la misma factura» sería cualquier otra glosa que tampoco lo
+      tenga, y a todas les pondría su fecha. En la lista sale con «La glosa no
+      tiene número de factura».
   - *Lo que no se pudo ver desde la nube:* cuántas de las 3.082 tienen su
     libro en el motor. Lo dice la herramienta al correrla en el PC.
+    → *19-11-2026, en el PC:* 3.085 sin fecha ($ 894.428.983). 164 tienen fecha
+    en el libro ($ 171.159.600, de 17 facturas), y con ella las 164 quedan
+    vencidas. 2.892 no tienen número de factura ($ 706.254.579; P-233) y 29 no
+    tienen glosa del libro de su factura.
 
   *(19-11-2026 · chat de ese día · `app/services/fecha_de_recepcion_del_libro.py`,
   `tools/fecha_de_recepcion_del_libro.py` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
@@ -7248,6 +7257,20 @@ aquí y pasa a su frente.
   recuadro rojo y lo entrega igual. ¿Se deja por fuera y se avisa, como en el
   Formato DGH? *Mientras tanto:* como está. *(19-11-2026 · lo vio Claude ·
   decide Yesid)*
+- **P-233 · Las 2.892 glosas sin fecha de recepción que tampoco tienen número
+  de factura.** Salieron el 19-11-2026, al correr en el PC la herramienta de la
+  fecha real (PN-53): son el 99 % de las que quedaron sin fecha ($ 706.254.579).
+  Famisanar 1.576, Dispensario 873, Proteger 205 y «OTRA / SIN DEFINIR» 210.
+  Sin factura no hay con qué buscarles la fecha en el libro, ni con qué llevarlas
+  a DGH o a la mesa.
+  - Todas tienen su texto guardado, pero ninguno trae la factura con su «HUS», y
+    ningún escrito nombra una sola factura HUS (revisión de solo lectura en el
+    PC, el mismo día). 2.699 las escribió la IA y 165 son de texto fijo.
+  - Lo que falta saber: de dónde sale la factura de cada una (el Excel de la
+    entidad, DGH o la hoja de Cartera) y quién la completa.
+  - *Mientras tanto:* siguen sin fecha y sin plazo, en la lista para Cartera.
+
+  *(19-11-2026 · lo vio Claude al leer la lista del PC · decide Yesid)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».

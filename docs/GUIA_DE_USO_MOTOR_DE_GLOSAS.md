@@ -1531,6 +1531,10 @@ para abrirla y mirarla; con `--arreglar`, a todas las que se encontraron. Cada f
 puesta queda en «Auditoría» como «Le puso a la glosa la fecha de recepción de su
 libro».
 
+A una glosa sin número de factura no le busca fecha: sin número no hay con qué
+compararla, y sale en la lista con «La glosa no tiene número de factura». El
+19-11-2026, en el PC, eran 2.892 de las 3.085 sin fecha (P-233).
+
 ### 4.9 Mi día y Mi desempeño
 
 **En el menú:** pestañas de Inicio, para el gestor y consulta.
