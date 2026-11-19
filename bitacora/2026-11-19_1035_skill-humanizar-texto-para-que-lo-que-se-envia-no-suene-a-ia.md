@@ -70,6 +70,16 @@ texto):
   - el catálogo usaba el acta 899 de octubre como ejemplo; se cambió por datos
     inventados.
 
+**El primer uso real (19-11, en Claude Code) mostró un defecto, y se corrigió:**
+- Yesid la guardó y la llamó con `/humanizar-texto` y un texto pegado.
+- En la skill que le llegó a Claude, el ejemplo «$58.400» decía «información.400».
+- Claude Code cambia el signo de pesos seguido de cifras por la palabra de ese
+  número en lo que el usuario pegó: la 58 era «información».
+- Ahora los valores de la skill van como «58.400 pesos».
+- Una prueba nueva revisa que ninguna de las tres skills tenga el signo de pesos
+  pegado a cifras.
+- Se le mandó el `.skill` corregido para que reemplace la que guardó.
+
 #### PENDIENTE
 
 - Que Yesid guarde la skill en claude.ai y la use en un caso real.

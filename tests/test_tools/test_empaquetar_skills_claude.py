@@ -7,6 +7,7 @@ ya se ha subido si no al contrario ya tenga clara esa información».
 from __future__ import annotations
 
 import importlib.util
+import re
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -46,6 +47,16 @@ def test_cada_skill_tiene_el_encabezado_que_pide_claude_ai(skill):
     datos = _frontmatter(skill.read_text(encoding="utf-8"))
     assert datos["name"] == skill.parent.name
     assert 0 < len(datos["description"]) <= 1024
+
+
+@pytest.mark.parametrize("skill", SKILLS)
+def test_ningun_valor_lleva_el_signo_de_pesos_pegado_al_numero(skill):
+    """19-11-2026, primer uso real de humanizar-texto en Claude Code: el ejemplo
+    «$58.400» salió como «información.400». Claude Code cambia «$58» por la
+    palabra 58 de lo que el usuario pegó al llamar la skill con «/». En las
+    skills los valores se escriben «58.400 pesos»."""
+    texto = skill.read_text(encoding="utf-8")
+    assert not re.search(r"\$\d", texto), "un «$» pegado a cifras se reemplaza por otra cosa"
 
 
 @pytest.mark.parametrize("skill", SKILLS)

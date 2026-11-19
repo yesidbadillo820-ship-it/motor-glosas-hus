@@ -43,7 +43,7 @@ Se usa de dos formas:
 3. **Reescribir.**
    - Lo importante primero: lo que se pide, lo que se informa o lo que se decide.
      El porqué va después, y solo si hace falta.
-   - Frases cortas, con sujeto y verbo concretos: «Aceptamos $58.400 de la glosa»
+   - Frases cortas, con sujeto y verbo concretos: «Aceptamos 58.400 pesos de la glosa»
      en vez de «Se procede a la aceptación parcial del valor objeto de glosa».
    - Una idea por frase. Si una frase necesita tres comas, son dos frases. Pero
      no las deje todas del mismo largo: un texto donde todas las frases miden lo
@@ -138,6 +138,11 @@ revisión a fondo. Lo mínimo que hay que evitar siempre:
 
 ## Ejemplos
 
+(En este archivo los valores van como «58.400 pesos» y no con el signo de pesos
+pegado al número: Claude Code cambia ese signo seguido de cifras por las palabras
+de lo que el usuario pegó, y el ejemplo salía con «información.400». En los textos
+de verdad, el valor se copia como venga.)
+
 **Correo a una EPS.**
 
 Antes:
@@ -145,12 +150,12 @@ Antes:
 > excelencia, la E.S.E. HUS ha llevado a cabo una revisión exhaustiva de la glosa de
 > la factura HUS0000900001 — un proceso fundamental para garantizar la
 > transparencia, la eficiencia y la calidad. En resumen, se acepta parcialmente el
-> valor de $58.400 y se ratifica el valor restante, según la respuesta adjunta.
+> valor de 58.400 pesos y se ratifica el valor restante, según la respuesta adjunta.
 
 Después:
 > Buenos días.
 >
-> La ESE HUS revisó la glosa de la factura HUS0000900001. Acepta $58.400 y ratifica
+> La ESE HUS revisó la glosa de la factura HUS0000900001. Acepta 58.400 pesos y ratifica
 > el resto, como explica la respuesta adjunta.
 >
 > Quedo atento.
