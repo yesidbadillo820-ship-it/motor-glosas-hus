@@ -502,6 +502,9 @@ class Resultado:
     reglas_ok: bool = True
     fallas_reglas: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
+    # PN-59: los renglones negativos o en cero; mientras haya, el archivo para
+    # DGH solo se entrega con «Ya los aclaré con la entidad».
+    por_aclarar: list[dict[str, Any]] = field(default_factory=list)
     nombre_objeciones: str = ""
     nombre_cruce: str = ""
     objeciones_xlsx: bytes = b""
@@ -533,6 +536,7 @@ class Resultado:
             "reglas_ok": self.reglas_ok,
             "fallas_reglas": self.fallas_reglas,
             "avisos": self.avisos,
+            "por_aclarar": self.por_aclarar,
             "nombre_objeciones": self.nombre_objeciones,
             "nombre_cruce": self.nombre_cruce,
         }
@@ -915,17 +919,20 @@ _ARMADORES = {
 _FACTURAS_EN_EL_AVISO = 10
 
 
-def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
-    """Renglones con valor negativo o en cero: se avisan, no se tocan.
+def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
+    """Los renglones con valor negativo o en cero, tal como van en el archivo.
 
     24-10-2026. Un archivo de la entidad con −5.800 en una glosa salía tal
     cual en el cargue, sin que la pantalla dijera nada. Qué es ese renglón
     (un reverso, un error de la entidad, algo que ya no se objeta) no se sabe
-    sin mirarlo, y sacarlo o dejarlo es decisión del auditor: por la regla 5
-    el archivo lleva el 100% de los renglones y no se cambia ningún valor.
+    sin mirarlo. Por la regla 5 el archivo lleva el 100% de los renglones y
+    no se cambia ningún valor: no se tocan.
+
+    19-11-2026 (PN-59). Yesid, sobre P-111, escogió «Aclararlos antes de
+    subir»: «El archivo no se sube hasta aclararlos con la entidad; la
+    pantalla los lista para eso». Esta es la lista.
     """
-    renglones = 0
-    facturas: list[str] = []
+    salida: list[dict] = []
     for r in revision:
         try:
             valor = float(r["valor"] or 0)
@@ -933,10 +940,36 @@ def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
             continue
         if valor > 0:
             continue
-        renglones += 1
-        factura = str(r["factura"] or "")
-        if factura not in facturas:
-            facturas.append(factura)
+        salida.append(
+            {
+                "factura": str(r["factura"] or ""),
+                "codigo_glosa": str(r.get("codigo_glosa") or ""),
+                "servicio": str(r.get("slnserpro") or ""),
+                "valor": valor,
+            }
+        )
+    return salida
+
+
+def sin_aclarar(por_aclarar: list[dict]) -> str:
+    """Por qué no se entrega el archivo para DGH todavía (PN-59)."""
+    cuantos = "1 renglón" if len(por_aclarar) == 1 else f"{len(por_aclarar)} renglones"
+    return (
+        f"El archivo de OBJECIONES no se entrega todavía: lleva {cuantos} con valor negativo o "
+        "en cero. Aclárelos con la entidad antes de subirlo a DGH. Si la entidad los corrige, "
+        "suba el archivo corregido; si confirma que van así, marque «Ya los aclaré con la "
+        "entidad» y vuelva a bajarlo. El archivo no se cambió: lleva todos sus renglones."
+    )
+
+
+def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
+    """El aviso del lote con los renglones por aclarar (ver `renglones_por_aclarar`)."""
+    por_aclarar = renglones_por_aclarar(revision)
+    renglones = len(por_aclarar)
+    facturas: list[str] = []
+    for r in por_aclarar:
+        if r["factura"] not in facturas:
+            facturas.append(r["factura"])
     if not renglones:
         return []
     nombradas = ", ".join(f for f in facturas[:_FACTURAS_EN_EL_AVISO] if f) or "sin número"
@@ -946,11 +979,11 @@ def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
     if renglones == 1:
         return [
             f"1 renglón con valor negativo o en cero ({cuales} {nombradas}): "
-            "revíselo antes de subir el archivo a DGH."
+            "aclárelo con la entidad antes de subir el archivo a DGH."
         ]
     return [
         f"{renglones} renglones con valor negativo o en cero ({cuales} {nombradas}): "
-        "revíselos antes de subir el archivo a DGH."
+        "aclárelos con la entidad antes de subir el archivo a DGH."
     ]
 
 
@@ -1081,6 +1114,7 @@ def procesar(
             reglas_ok=not fallas,
             fallas_reglas=fallas,
             avisos=avisos,
+            por_aclarar=renglones_por_aclarar(revision),
             nombre_objeciones=f"OBJECIONES_{corto}_{sufijo}.xlsx",
             nombre_cruce=f"CRUCE_{corto}_{sufijo}.xlsx",
             objeciones_xlsx=salida_obj.read_bytes(),

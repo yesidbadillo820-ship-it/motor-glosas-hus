@@ -70,6 +70,41 @@ def sin_fecha_de_recepcion_del_lote(filas: int) -> str:
     )
 
 
+def costo_del_lote(filas: int) -> dict:
+    """Cuánto cuesta en dólares mandar `filas` glosas a la IA, y si pasa del tope.
+
+    Una sola cuenta para la vista previa y para procesar (PN-56): lo que la
+    pantalla le muestra a quien confirma es lo mismo que el motor exige.
+    """
+    import os
+
+    por_glosa = 0.05  # Sonnet 4.5 promedio
+    multiplicador = 1.0
+    multi_agent_on = os.getenv("MULTI_AGENT_HABILITADO", "0").strip() in ("1", "true", "yes")
+    tool_use_on = os.getenv("TOOL_USE_HABILITADO", "0").strip() in ("1", "true", "yes")
+    if multi_agent_on:
+        multiplicador += 0.5  # +50% por Auditor agent extra
+    if tool_use_on:
+        multiplicador += 0.3  # +30% por turnos multi-tool
+    costo = round(filas * por_glosa * multiplicador, 2)
+    tope = float(os.getenv("IMPORT_MASIVO_COST_LIMIT_USD", "20"))
+    return {
+        "costo_estimado_usd": costo,
+        "costo_por_glosa_usd": round(por_glosa * multiplicador, 4),
+        "umbral_alerta_usd": tope,
+        "pasa_del_tope": costo > tope,
+        "flags_activos": {"multi_agent": multi_agent_on, "tool_use": tool_use_on},
+    }
+
+
+def sin_confirmar_el_costo(costo: dict) -> str:
+    return (
+        f"El costo estimado de la IA para este lote es ${costo['costo_estimado_usd']:.2f} de "
+        f"dólar, más que el tope de ${costo['umbral_alerta_usd']:.2f}. Para procesarlo hay que "
+        "confirmar ese costo con el botón rojo de la vista previa. No se analizó ninguna fila."
+    )
+
+
 def _falta_la_fecha_del_lote(fecha_recepcion) -> bool:
     from app.api.routers.analizar import se_pide_la_fecha_de_recepcion
 
@@ -86,6 +121,9 @@ class ImportacionMasivaRequest(BaseModel):
     # asignadas a ese gestor automáticamente. Si es None, quedan en
     # buzón colectivo (como antes).
     gestor_asignado_id: Optional[int] = None
+    # PN-56 (19-11-2026): quien procesa un lote que pasa del tope de costo de
+    # la IA lo confirmó en la pantalla («botón rojo»).
+    confirmar_costo: Optional[bool] = False
 
 
 # ─── Normalizador de nombres de EPS ──────────────────────────────────────────
@@ -5143,7 +5181,6 @@ async def preview_importar_masiva(
     disparar /importar-masiva. Si el lote es muy chico (< 5 filas) o
     barato (< $1), se permite proceder sin confirmacion explicita.
     """
-    import os
     from app.models.db import GlosaRecord
 
     eps_formulario = (request.eps or "").strip()
@@ -5225,18 +5262,12 @@ async def preview_importar_masiva(
 
     # Estimacion de costo (USD) basada en flags activos
     n_validas = len(filas_validas)
-    costo_base_por_glosa = 0.05  # Sonnet 4.5 promedio
-    multiplicador = 1.0
-    multi_agent_on = os.getenv("MULTI_AGENT_HABILITADO", "0").strip() in ("1", "true", "yes")
-    tool_use_on = os.getenv("TOOL_USE_HABILITADO", "0").strip() in ("1", "true", "yes")
-    if multi_agent_on:
-        multiplicador += 0.5  # +50% por Auditor agent extra
-    if tool_use_on:
-        multiplicador += 0.3  # +30% por turnos multi-tool
-    costo_estimado_usd = round(n_validas * costo_base_por_glosa * multiplicador, 2)
-
-    umbral_usd = float(os.getenv("IMPORT_MASIVO_COST_LIMIT_USD", "20"))
-    bloquear = costo_estimado_usd > umbral_usd
+    costo = costo_del_lote(n_validas)
+    # PN-56 (Yesid, 19-11-2026, sobre P-231): por encima del tope no se bloquea:
+    # «El botón rojo sale encendido y, antes de procesar, pregunta si acepta
+    # ese costo en dólares». `bloquear` queda con su nombre de siempre: hoy
+    # quiere decir «pide confirmar el costo».
+    bloquear = costo["pasa_del_tope"]
     falta_fecha = _falta_la_fecha_del_lote(request.fecha_recepcion)
 
     return {
@@ -5248,18 +5279,16 @@ async def preview_importar_masiva(
         "facturas_unicas": len(facturas_unicas),
         "posibles_duplicados": posibles_duplicados[:30],
         "posibles_duplicados_total": len(posibles_duplicados),
-        "costo_estimado_usd": costo_estimado_usd,
-        "costo_por_glosa_usd": round(costo_base_por_glosa * multiplicador, 4),
-        "flags_activos": {
-            "multi_agent": multi_agent_on,
-            "tool_use": tool_use_on,
-        },
-        "umbral_alerta_usd": umbral_usd,
+        "costo_estimado_usd": costo["costo_estimado_usd"],
+        "costo_por_glosa_usd": costo["costo_por_glosa_usd"],
+        "flags_activos": costo["flags_activos"],
+        "umbral_alerta_usd": costo["umbral_alerta_usd"],
         "bloquear": bloquear,
+        "pide_confirmar_costo": bloquear,
         # PN-55: sin la fecha de recepción del lote no se procesa ninguna fila.
         "falta_fecha_recepcion": falta_fecha,
         "aviso_fecha_recepcion": sin_fecha_de_recepcion_del_lote(n_validas) if falta_fecha else "",
-        "ok_para_procesar": n_validas > 0 and not bloquear and not falta_fecha,
+        "ok_para_procesar": n_validas > 0 and not falta_fecha,
     }
 
 
@@ -5294,6 +5323,10 @@ async def importar_glosas_masiva(
     # PN-55: sin la fecha de recepción del lote, ninguna fila se analiza ni se guarda.
     if _falta_la_fecha_del_lote(request.fecha_recepcion):
         raise HTTPException(status_code=422, detail=sin_fecha_de_recepcion_del_lote(len(filas)))
+    # PN-56: por encima del tope de costo, solo con la confirmación de la pantalla.
+    costo = costo_del_lote(len(filas))
+    if costo["pasa_del_tope"] and not request.confirmar_costo:
+        raise HTTPException(status_code=422, detail=sin_confirmar_el_costo(costo))
 
     # Detectar EPS/facturas únicas para dar feedback inmediato en el response
     eps_detectadas: dict[str, int] = {}
@@ -7177,7 +7210,13 @@ async def _reanalizar_impl(
     # «Pensar a fondo» y el modelo (MP-06) valen también para un re-análisis.
     from app.api.routers.analizar import _fijar_preferencia_ia
 
-    _fijar_preferencia_ia(data.modo_ia, data.modelo_groq, current_user, f"reanalizar-{glosa.id}")
+    _fijar_preferencia_ia(
+        data.modo_ia,
+        data.modelo_groq,
+        current_user,
+        f"reanalizar-{glosa.id}",
+        factura=glosa.factura,
+    )
 
     # Construir GlosaInput a partir de los campos persistidos
     from app.models.schemas import GlosaInput

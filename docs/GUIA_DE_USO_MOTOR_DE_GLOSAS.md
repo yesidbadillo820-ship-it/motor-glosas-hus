@@ -41,15 +41,15 @@ pantalla; aquí va el resumen.
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
 | **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
-| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, no guarda una glosa sin la fecha de recepción. | 3.5 |
+| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, no guarda una glosa sin la fecha de recepción, y la IA de pago no se lanza en una factura sin soportes. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
 | **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. Desde el 19-11-2026, la mesa en pantalla se une sola con su mesa del calendario, al cerrarla las glosas quedan CONCILIADAS con el valor del acta, y la sugerencia sabe cuándo el motor ya defendió la glosa. | 3.7 |
-| **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. | 3.8 |
+| **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. Desde el 19-11-2026, el archivo con renglones negativos o en $0 se baja solo después de aclararlos con la entidad. | 3.8 |
 | **Pre-auditoría** | Los arreglos de la prueba en vivo, y las reglas para volver a cargar un envío (el del ADRES no tiene tope). | 3.9 |
-| **Importar recepción** | Casilla «No enviar correos de esta importación». | 3.10 |
+| **Importar recepción** | Casilla «No enviar correos de esta importación». Desde el 19-11-2026, las glosas en $0 no van a la IA. | 3.10 |
 | **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
 | **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
-| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» no procesa un lote sin la fecha de recepción. | 4.1, 4.21 |
+| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» no procesa un lote sin la fecha de recepción, y por encima del tope de costo pide confirmarlo. | 4.1, 4.21 |
 | **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
 | **Vencimientos** | Desde el 19-11-2026, una herramienta del PC les pone a las glosas sin fecha de recepción la de su libro, sin inventar ninguna. | 4.8 |
 | **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
@@ -705,7 +705,7 @@ menú (desde el 12-11-2026): no puede analizar.
 | **La entidad** (por ejemplo, «NUEVA EPS») | La que el motor reconoció en el texto. Un clic para cambiarla. |
 | **El micrófono** | Dicta la glosa con la voz, en Chrome o Edge. |
 | **Automático** | Quién redacta la respuesta. Si dice «La redacción automática no está configurada en este equipo», avise a administración. |
-| **Que escriba la IA de pago** (dentro de «Automático»; solo el administrador) | **Es para el caso difícil, cuando hace falta que la IA lea el soporte y saque un buen concepto** (así lo pidió Cartera el 18-11-2026). La respuesta de ese análisis la escribe Claude. **Cuesta entre US$ 0,30 y US$ 1 por glosa**, y la pantalla lo pregunta antes de gastar. Vale para un análisis y vuelve sola a «Automático». Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta. «Analizar todos» no la usa. **Si el motor no alcanza el servidor de soportes y usted no adjuntó los PDF, no se lanza y no se gasta:** el aviso dice por qué. Adjunte los PDF del caso, espere, o use «Automático». |
+| **Que escriba la IA de pago** (dentro de «Automático»; solo el administrador) | **Es para el caso difícil, cuando hace falta que la IA lea el soporte y saque un buen concepto** (así lo pidió Cartera el 18-11-2026). La respuesta de ese análisis la escribe Claude. **Cuesta entre US$ 0,30 y US$ 1 por glosa**, y la pantalla lo pregunta antes de gastar. Vale para un análisis y vuelve sola a «Automático». Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta. «Analizar todos» no la usa. **Si el motor no alcanza el servidor de soportes y usted no adjuntó los PDF, no se lanza y no se gasta:** el aviso dice por qué. Adjunte los PDF del caso, espere, o use «Automático». **Tampoco se lanza si el servidor contesta pero la factura no tiene ningún soporte guardado** (desde el 19-11-2026): no hay nada que leer. |
 | **La flecha naranja** | Analiza la glosa. Atajo: **Ctrl+Enter**. |
 
 ![Figura 10. El menú «+» de Analizar glosa.](guia/img/08-analizar-mas.png)
@@ -1001,6 +1001,13 @@ todos los roles.
    cuántos se completaron con un servicio de la misma factura. Los dos están en
    «Para revisar». Los que van sin código hay que completarlos antes de subir el
    archivo.
+8. **Renglones con valor negativo o en cero** (desde el 19-11-2026). Si el archivo
+   trae alguno, la pantalla los lista en **Por aclarar con la entidad** (factura,
+   glosa, servicio y valor), y el archivo de OBJECIONES y el ZIP salen apagados.
+   Aclárelos con la entidad: si los corrige, suba el archivo corregido; si confirma
+   que van así, marque **Ya los aclaré con la entidad: van así** y bájelo. Queda en
+   «Auditoría» quién lo marcó. El respaldo (CRUCE) se baja siempre. El archivo no se
+   cambia: lleva todos sus renglones con sus valores.
 
 **Las reglas fijas del área, que el motor aplica y comprueba en cada archivo:**
 
@@ -1071,6 +1078,11 @@ ninguno, a nadie, y todo lo demás se hace igual: las glosas se registran, se re
 y la IA las contesta. La importación queda marcada «sin correo (así se pidió)», y el
 Excel se baja de ahí mismo con **Excel-respuesta**. «Retomar la IA» de una
 importación así tampoco manda correo.
+
+**Las glosas en $0 no van a la IA** (desde el 19-11-2026). La que llega en una hoja
+sin la columna del valor entra en $0, con su letrero. Ni «Retomar la IA» ni el
+rescate de las 6 a. m. la mandan a la IA hasta que tenga su valor: cada escrito
+cuesta.
 
 **Las devoluciones no son glosas** (desde el 18-11-2026; así lo pidió Cartera). El
 libro trae sus hojas: INICIAL y RATIFICADA para las glosas, y DEVOLUCIONES (con la
@@ -1916,7 +1928,7 @@ el motor procese cada una. **Quién la ve:** todos los roles.
 | **Fecha de radicación** y **fecha de recepción** | Las del lote. **La de recepción es obligatoria** desde el 19-11-2026 (PN-55): sin ella, la vista previa lo dice, el botón no deja procesar y no se analiza ninguna fila. «Reintentar» una fila que no la trae tampoco la guarda. |
 | **Asignar a (gestor)** | Un gestor, o «sin asignar»: el lote queda en el buzón colectivo. |
 | **📋 Alternativa: pegar filas manualmente** | Pegar las filas del Excel. |
-| **👁 Previsualizar lote** | Muestra qué va a cargar, antes de cargar. |
+| **👁 Previsualizar lote** | Muestra qué va a cargar, antes de cargar, y el costo estimado de la IA. Si pasa del tope ($20 de dólar), el botón **Confirmar y procesar** sale en rojo y, antes de empezar, pregunta si acepta ese costo (desde el 19-11-2026). |
 | **🗑 Limpiar** | Empieza de nuevo. |
 
 ### 4.22 Papelera

@@ -125,6 +125,18 @@ def sin_dictamen_de_verdad():
     )
 
 
+def con_su_valor():
+    """La condición SQL de «esta glosa ya tiene su valor» (más de $0).
+
+    19-11-2026 (PN-58). Yesid, sobre P-112, escogió «Sí, saltarlas»: «No van
+    a la IA hasta que tengan su valor; quedan con su letrero para
+    completarlas». La que llega en una hoja de recepción sin la columna del
+    valor entra en $0 con su letrero, y cada escrito de la IA cuesta: ni este
+    rescate ni «Retomar la IA» la mandan.
+    """
+    return GlosaRecord.valor_objetado > 0
+
+
 def glosas_sin_responder(db, limite: int = 20, dias: int = 30) -> list:
     """Las glosas que esperan respuesta, las más urgentes primero.
 
@@ -138,6 +150,7 @@ def glosas_sin_responder(db, limite: int = 20, dias: int = 30) -> list:
         .filter(GlosaRecord.estado.in_(["RADICADA", "EN_REVISION", "BORRADOR"]))
         .filter(GlosaRecord.creado_en >= desde)
         .filter(sin_dictamen_de_verdad())
+        .filter(con_su_valor())
         .order_by(
             GlosaRecord.fecha_vencimiento.asc().nullslast(),
             GlosaRecord.creado_en.desc(),
