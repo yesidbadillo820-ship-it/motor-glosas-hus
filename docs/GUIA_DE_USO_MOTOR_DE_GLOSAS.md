@@ -43,14 +43,15 @@ pantalla; aquí va el resumen.
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
 | **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, no guarda una glosa sin la fecha de recepción. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
-| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. Desde el 19-11-2026, la mesa en pantalla se une sola con su mesa del calendario, y al cerrarla las glosas quedan CONCILIADAS con el valor del acta. | 3.7 |
+| **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. Desde el 19-11-2026, la mesa en pantalla se une sola con su mesa del calendario, al cerrarla las glosas quedan CONCILIADAS con el valor del acta, y la sugerencia sabe cuándo el motor ya defendió la glosa. | 3.7 |
 | **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. | 3.8 |
 | **Pre-auditoría** | Los arreglos de la prueba en vivo, y las reglas para volver a cargar un envío (el del ADRES no tiene tope). | 3.9 |
 | **Importar recepción** | Casilla «No enviar correos de esta importación». | 3.10 |
 | **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
 | **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
-| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. | 4.1 |
+| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» no procesa un lote sin la fecha de recepción. | 4.1, 4.21 |
 | **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
+| **Vencimientos** | Desde el 19-11-2026, una herramienta del PC les pone a las glosas sin fecha de recepción la de su libro, sin inventar ninguna. | 4.8 |
 | **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
 | **Configuración** | Ahora tiene dos pestañas: «Usuarios» y «Mi cuenta». | 4.5 |
 | **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
@@ -955,6 +956,13 @@ Desde el 19-11-2026:
   - El cambio queda en el registro de cada glosa, con lo de antes y lo de ahora.
   - Si una glosa tenía nota crédito y lo aceptado cambió, el aviso pide revisarla.
   - Inicio deja de contarlas entre las que «esperan la mesa de conciliación».
+  - La glosa que la entidad sostuvo completa en la mesa (sin acuerdo) también queda
+    CONCILIADA, con lo que el hospital había aceptado antes de la mesa (PN-52).
+- **La sugerencia de la mesa sabe que el hospital ya defendió la glosa que el motor
+  contestó solo.** Esa respuesta no guarda el código de respuesta. Ahora, si la glosa
+  tiene su escrito, no aceptó nada y está respondida o ratificada, la mesa sugiere
+  «No aceptar» y dice de qué día es el escrito (PN-54). A la glosa no se le escribe
+  ningún código.
 
 **El acta de la mesa (Excel):**
 
@@ -1493,6 +1501,24 @@ Cada tarjeta (vencidas, críticas, alerta alta, preventivas) dice su umbral en d
 hábiles. Lo toma del motor, el mismo que sale arriba: «3 días o menos» para las
 críticas desde el 04-11-2026 (PN-24).
 
+**Las glosas sin fecha de recepción no tienen plazo** (no salen vencidas ni por
+vencer). El 13-11-2026 eran 3.082, contestadas en «Analizar glosa» cuando la fecha era
+opcional. Para ponerles la de su libro de recepción, sin inventar ninguna (PN-53),
+está la herramienta `tools\fecha_de_recepcion_del_libro.py`, que corre en el PC del
+motor en PowerShell, con la sesión normal y sin administrador:
+
+```
+cd C:\motor-glosas\repo
+venv\Scripts\python.exe tools\fecha_de_recepcion_del_libro.py
+```
+
+Sin opciones solo lee: dice a cuántas les encontró la fecha, cuántas quedarían
+vencidas con ella y deja la lista en Excel en Documentos (las que tienen fecha en el
+libro y las que no, con el porqué). Con `--piloto` pone la fecha a una sola glosa,
+para abrirla y mirarla; con `--arreglar`, a todas las que se encontraron. Cada fecha
+puesta queda en «Auditoría» como «Le puso a la glosa la fecha de recepción de su
+libro».
+
 ### 4.9 Mi día y Mi desempeño
 
 **En el menú:** pestañas de Inicio, para el gestor y consulta.
@@ -1887,7 +1913,7 @@ el motor procese cada una. **Quién la ve:** todos los roles.
 | **📜 Historial** | Los lotes anteriores. |
 | **Subir archivo Excel o CSV** | El motor detecta solo las columnas: entidad, factura, valor, código, concepto, CUPS, servicio y motivo. |
 | **Entidad pagadora** | Detectarla automáticamente, o escogerla. |
-| **Fecha de radicación** y **fecha de recepción** | Las del lote. |
+| **Fecha de radicación** y **fecha de recepción** | Las del lote. **La de recepción es obligatoria** desde el 19-11-2026 (PN-55): sin ella, la vista previa lo dice, el botón no deja procesar y no se analiza ninguna fila. «Reintentar» una fila que no la trae tampoco la guarda. |
 | **Asignar a (gestor)** | Un gestor, o «sin asignar»: el lote queda en el buzón colectivo. |
 | **📋 Alternativa: pegar filas manualmente** | Pegar las filas del Excel. |
 | **👁 Previsualizar lote** | Muestra qué va a cargar, antes de cargar. |

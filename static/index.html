@@ -1211,6 +1211,7 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
    propia caja, para que el cuerpo de la página nunca se desborde. */
 .mesa-cifras{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.7rem}
 /* PN-48 (19-11-2026): la mesa del calendario unida a esta mesa en pantalla. */
+.im-falta-fecha{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.85rem;line-height:1.5}
 .mesa-agenda{background:var(--sds-blue-50);border-left:4px solid var(--sds-blue-700);border-radius:8px;padding:.45rem .8rem;margin:0 0 .6rem;color:var(--sds-blue-900);font-size:.82rem}
 .mesa-agenda a{color:var(--sds-blue-700);font-weight:600}
 .mesa-agenda.mesa-agenda-aviso{background:var(--sds-amber-bg);border-left-color:var(--sds-amber);color:var(--text)}
@@ -6817,8 +6818,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <input type="date" id="im-fecha-rad"/>
             </div>
             <div class="field">
-              <label for="im-fecha-rec">Fecha recepción</label>
-              <input type="date" id="im-fecha-rec"/>
+              <label for="im-fecha-rec">Fecha recepción (obligatoria)</label>
+              <!-- PN-55 (19-11-2026): sin ella no se analiza ninguna fila del lote. -->
+              <input type="date" id="im-fecha-rec" required aria-required="true"/>
             </div>
             <div class="field">
               <label for="im-gestor">Asignar a (gestor)</label>
@@ -11434,9 +11436,15 @@ function _imRenderPreviewModal(data){
       + 'Si confirma de nuevo, va a CREAR DUPLICADOS de esas glosas en BD.</span></div></div></div>';
   }
 
+  // PN-55 (19-11-2026): sin la fecha de recepción del lote no se procesa nada.
+  var fechaBanner = data.falta_fecha_recepcion
+    ? '<div class="im-falta-fecha" role="alert">📅 <b>Falta la fecha de recepción.</b> '+escHtml(data.aviso_fecha_recepcion||'')+'</div>'
+    : '';
+
   var html =
     '<div style="background:#fff;border:2px solid '+(data.bloquear ? '#fca5a5' : '#86efac')+';border-radius:12px;padding:1.2rem;font-size:.85rem;line-height:1.55;">'
     + '<h3 style="margin:0 0 .8rem;font-size:1.05rem;">📋 Previsualización del lote</h3>'
+    + fechaBanner
     + dedupBanner
 
     // KPIs grid
@@ -11490,7 +11498,7 @@ function _imRenderPreviewModal(data){
     + '<div class="btn-row" style="margin-top:1rem;">'
     +   (data.ok_para_procesar
         ? '<button class="btn btn-primary" onclick="confirmarImportMasiva()" style="background:'+(data.bloquear?'#dc2626':'')+';">'+(data.bloquear ? '🚨 Confirmar y procesar (sobrepasa umbral)' : '✅ Confirmar y procesar '+data.filas_validas+' glosas')+'</button>'
-        : '<button class="btn btn-primary" disabled style="opacity:.5;cursor:not-allowed;">No hay filas válidas para procesar</button>')
+        : '<button class="btn btn-primary" disabled style="opacity:.5;cursor:not-allowed;">'+(data.falta_fecha_recepcion ? 'Falta la fecha de recepción del lote' : 'No hay filas válidas para procesar')+'</button>')
     +   '<button class="btn btn-ghost" onclick="limpiarImportMasiva()">Cancelar y limpiar</button>'
     + '</div>'
     + '</div>';

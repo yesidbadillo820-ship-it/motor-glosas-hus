@@ -1700,16 +1700,34 @@ SIN_FECHA_DE_RECEPCION = (
 )
 
 
+# PN-55 (el mismo día): las importaciones en lote tampoco la guardan sin ella.
+SIN_FECHA_EN_LA_FILA = (
+    "No se analizó ni se guardó: la fila no trae la fecha de recepción de la glosa "
+    "(columna «fecha recepcion»). No se llamó a la IA."
+)
+
+
+def se_pide_la_fecha_de_recepcion() -> bool:
+    """Si el motor exige la fecha de recepción para guardar una glosa nueva.
+
+    Lo apaga solo `ANALIZAR_PIDE_FECHA_DE_RECEPCION=0`, que ponen las pruebas
+    viejas (`tests/conftest.py`): analizan sin fechas porque prueban otra cosa.
+    """
+    return os.getenv("ANALIZAR_PIDE_FECHA_DE_RECEPCION", "1").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+    )
+
+
 def falta_la_fecha_de_recepcion(fecha_recepcion) -> Optional[str]:
     """El aviso si «Analizar glosa» llega sin la fecha de recepción, o None.
 
     Vale para las dos rutas de la pantalla (`/analizar` y `/analizar/async`).
-    «Re-analizar» una glosa ya guardada no pasa por aquí: las 3.082 que ya
-    están sin fecha son el punto 2 de P-207, que sigue abierto. Lo apaga solo
-    `ANALIZAR_PIDE_FECHA_DE_RECEPCION=0`, que ponen las pruebas viejas
-    (`tests/conftest.py`): analizan sin fechas porque prueban otra cosa.
+    «Re-analizar» una glosa ya guardada no pasa por aquí: a las que ya están
+    sin fecha se les busca la de su libro de recepción (PN-53).
     """
-    if os.getenv("ANALIZAR_PIDE_FECHA_DE_RECEPCION", "1").strip().lower() in ("0", "false", "no"):
+    if not se_pide_la_fecha_de_recepcion():
         return None
     return None if str(fecha_recepcion or "").strip() else SIN_FECHA_DE_RECEPCION
 
@@ -2990,6 +3008,13 @@ def _procesar_una_masiva(
     if not texto:
         _rm.registrar_fila(
             job_id, {**base, "estado": "error", "error": "fila sin texto de glosa"}, es_error=True
+        )
+        return
+    # PN-55 (19-11-2026): la fila sin fecha de recepción no se analiza ni se
+    # guarda, y el Excel del resultado dice por qué.
+    if falta_la_fecha_de_recepcion(fila.get("fecha_recepcion")):
+        _rm.registrar_fila(
+            job_id, {**base, "estado": "error", "error": SIN_FECHA_EN_LA_FILA}, es_error=True
         )
         return
 
