@@ -1555,6 +1555,14 @@ body.dark #p-conciliacion .form-card{background:var(--bg-card)}
 .res-rehecho .btn-sm{margin-left:.3rem}
 #p-analizar .result-area > div.res-rehecho.res-rehecho{background:var(--sds-success-bg) !important;border-left:5px solid var(--sds-success) !important}
 .res-espera-lote{margin-top:.35rem;font-size:.82rem;font-weight:600;color:var(--text2)}
+.res-espera-nota{margin-top:.45rem;font-size:.84rem;line-height:1.5;color:var(--text2)}
+.res-espera-nota:empty{display:none}
+/* Lo que el motor leyó de los soportes en un re-análisis (18-11-2026). Fondo
+   claro fijo y letra oscura fija, como .res-error: se lee igual en modo oscuro. */
+.res-nota{background:var(--sds-blue-50);border:1px solid var(--border);border-left:5px solid var(--sds-blue-700);border-radius:10px;padding:.8rem 1.2rem;margin:.4rem 0;color:var(--sds-blue-900);font-size:.86rem;line-height:1.55}
+.res-nota-titulo{font-weight:800}
+.res-nota ul{margin:.3rem 0 0 1.1rem;padding:0}
+#p-analizar .result-area > div.res-nota.res-nota{background:var(--sds-blue-50) !important;border-left:5px solid var(--sds-blue-700) !important}
 /* 06-10-2026 (plan de estética, etapa 7): el tablero del lote, en la lista de
    conceptos de la izquierda. Cada estado pasa de 4,5 a 1 de contraste. */
 .lote-progreso{margin:0 0 .6rem;padding:.6rem .7rem;border:1px solid var(--border);border-left:4px solid var(--sinac-blue-600);border-radius:8px;background:var(--bg-card);font-size:.78rem;color:var(--text)}
@@ -9372,7 +9380,7 @@ function iniciarNarracion(traceId){
       pdfs_extraidos: function(d){ return '📄 Leí ' + (d.n_archivos||0) + ' soporte(s) del expediente…'; },
       // 14-10-2026 — el índice de soportes estaba viejo y se está volviendo a
       // recorrer el servidor (minutos). Llega al empezar y cada 30 s.
-      indice_soportes: function(d){ var min = Math.floor((d.segundos||0) / 60); return '🗂️ Actualizando el índice de soportes del servidor (puede tardar unos minutos; el motor sigue atendiendo)…' + (min ? ' Van ' + min + ' min.' : ''); },
+      indice_soportes: function(d){ var min = Math.floor((d.segundos||0) / 60); return '🗂️ Poniendo al día el índice de soportes del servidor: no se alcanzó a recorrer en la madrugada (tarda; el motor sigue atendiendo)…' + (min ? ' Van ' + min + ' min.' : ''); },
       auditor_forense_inicio: function(d){ return '🕵️ Leyendo ' + (d.pdfs||0) + ' soporte(s) del expediente folio por folio… (1-2 min)'; },
       auditor_forense: function(){ return '🕵️ Revisé los soportes (folios, historia clínica)…'; },
       tarifa_lookup: function(d){ return d.encontrada ? '💲 Verifiqué la tarifa pactada del contrato…' : '💲 Revisé el contrato de la EPS…'; },
@@ -19923,7 +19931,8 @@ function _esperaEnResultado(titulo){
   panel.setAttribute('role', 'status');
   panel.setAttribute('aria-live', 'polite');
   panel.innerHTML = '<div class="res-espera-titulo"><span class="res-espera-giro" aria-hidden="true"></span>'
-    + escHtml(titulo) + ' <span class="res-espera-reloj">0:00</span></div>';
+    + escHtml(titulo) + ' <span class="res-espera-reloj">0:00</span></div>'
+    + '<div class="res-espera-nota"></div>';
   area.insertBefore(panel, area.firstChild);
   var t0 = Date.now();
   var reloj = setInterval(function(){
@@ -19934,6 +19943,11 @@ function _esperaEnResultado(titulo){
   return { cerrar: function(){
     clearInterval(reloj);
     if(panel.parentNode) panel.parentNode.removeChild(panel);
+  },
+  // 18-11-2026: lo que el motor está haciendo mientras tanto (como texto).
+  decir: function(texto){
+    var nota = panel.querySelector('.res-espera-nota');
+    if(nota) nota.textContent = String(texto || '');
   } };
 }
 
@@ -19953,6 +19967,137 @@ function _errorEnResultado(titulo, motivo, reintento, glosaId){
   tarjeta.innerHTML = '<div class="res-error-titulo">⚠ ' + escHtml(titulo) + '</div>'
     + '<div class="res-error-motivo">' + escHtml(motivo || 'El servidor no explicó el error.') + '</div>'
     + (reintento ? '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="' + reintento + '">↻ Volver a intentar</button></div>' : '');
+  area.insertBefore(tarjeta, area.firstChild);
+}
+
+// ── «Re-analizar» por detrás (18-11-2026, glosa #9444) ──
+// Rehacer el dictamen de una glosa guardada era una sola petición que esperaba
+// hasta el final. Con el motor recién arrancado y la IA de pago tardó más de
+// 100 s: el túnel la cortó («error 524») y esta pantalla dijo «no se pudo… el
+// dictamen anterior sigue vigente». El motor siguió, y lo cambió.
+// Ahora el motor contesta enseguida con el número del trabajo y aquí se
+// pregunta cada 2,5 s cómo va, igual que en «Analizar». Devuelve algo con la
+// forma de la Response de antes (ok, status, json()), más `lanzado`: si el
+// motor alcanzó a aceptar el trabajo.
+
+// El número de un análisis: lo inventa la pantalla y viaja con él.
+function paNumeroDeAnalisis(){
+  return (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : ('t-' + Date.now() + '-' + Math.floor(Math.random()*1e6));
+}
+
+// Una respuesta armada aquí, con lo que lee quien llama.
+function paRespuestaArmada(estado, detalle, lanzado){
+  return {ok: false, status: estado, lanzado: !!lanzado,
+    json: function(){ return Promise.resolve({detail: detalle}); }};
+}
+
+async function paRehacerPorDetras(glosaId, cuerpo, espera){
+  var url = '/glosas/' + glosaId + '/reanalizar';
+  function decir(texto){ if(espera && espera.decir){ try{ espera.decir(texto); }catch(_){} } }
+  // 1. El pedido es corto: con su número, el motor contesta «empecé» (202).
+  //    Si no contesta (se está reiniciando), se reintenta con el MISMO número:
+  //    el motor no lo arranca dos veces.
+  var tope = Date.now() + _ESPERA_DEL_SERVIDOR_MS, r = null, ultimo = 0;
+  while(true){
+    try{
+      r = await fetch(url, {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, authH()), body: JSON.stringify(cuerpo)});
+    }catch(_){ r = null; }
+    if(r){
+      // El 524 y el 504 no se reintentan: son de un motor que todavía espera
+      // hasta el final (sin esta mejora), y ese pedido pudo seguir corriendo.
+      if(r.status === 524 || r.status === 504 || !_servidorNoDisponible(r.status)) break;
+      // Un 502 o un 503 del propio motor trae su explicación; el del túnel,
+      // una página. Lo que contestó el motor no se reintenta: se entrega.
+      var propio = await r.json().catch(function(){ return null; });
+      if(propio && typeof propio.detail === 'string' && propio.detail.trim()) return paRespuestaArmada(r.status, propio.detail, false);
+      ultimo = r.status;
+    }
+    if(Date.now() >= tope){
+      // Estado 0: no hubo respuesta del motor (no se sabe si recibió el pedido).
+      return paRespuestaArmada(0, 'el motor no contestó en 3 minutos'
+        + (ultimo ? ' (error ' + ultimo + ')' : ' (sin conexión)'), false);
+    }
+    decir('El motor no contesta; puede estar reiniciándose por una actualización. Sigo intentando cada 5 segundos, hasta 3 minutos.');
+    await new Promise(function(ok){ setTimeout(ok, _REINTENTO_DEL_SERVIDOR_MS); });
+  }
+  // Lo que no es «empecé» es la respuesta de siempre: un freno del motor
+  // (404, 409, 422…) o el resultado entero de un motor sin esta mejora.
+  if(r.status !== 202) return r;
+  decir('');
+  var acuse = await r.json().catch(function(){ return {}; });
+  // 2. El resultado, con peticiones cortas. Mientras tanto se dice lo que el
+  //    motor anota que está haciendo (esperando la lista de soportes…).
+  var res = await esperarResultadoAnalisis(acuse.trace_id || cuerpo.trace_id, function(e){ decir(e && e.nota); });
+  res.lanzado = true;
+  return res;
+}
+
+// Puro, para poderlo probar sin navegador: qué se sabe del escrito de la glosa
+// cuando un re-análisis no devolvió resultado.
+//   'sigue'      — el motor contestó que no lo rehízo: el anterior sigue.
+//   'ya_lo_dice' — el motor ya explicó qué pasa (otro re-análisis corriendo).
+//   'no_se_sabe' — se cortó la comunicación o falló por dentro: pudo terminar.
+// `lanzado`: el motor alcanzó a aceptar el trabajo (contestó 202).
+function paQueSeSabeDelEscrito(estado, lanzado){
+  estado = Number(estado) || 0;
+  if(!lanzado){
+    // Sin respuesta del motor (0), o la cortó el túnel a mitad (524, 504 y
+    // los demás 52x): el pedido pudo llegar y seguir corriendo.
+    if(estado === 0 || estado === 408 || estado === 504 || (estado >= 520 && estado <= 530)) return 'no_se_sabe';
+    // Ya hay otro re-análisis de esa glosa corriendo: ese sí la va a cambiar.
+    if(estado === 409) return 'ya_lo_dice';
+    // El motor contestó él mismo que no (no existe, se negó, sin cupo, falló
+    // antes de empezar): no rehízo nada.
+    return 'sigue';
+  }
+  // El motor se reinició a mitad: ese trabajo se perdió con el reinicio.
+  if(estado === 410) return 'sigue';
+  // Venció la sesión o se perdió el registro: el motor siguió trabajando.
+  if(estado === 401 || estado === 404 || estado === 408) return 'no_se_sabe';
+  // Lo que el motor frenó antes de escribir (422, 409, 424, 429) y lo que no
+  // pudo escribir (503: la IA no respondió, se cortó la lectura de soportes).
+  if((estado >= 400 && estado < 500) || estado === 503) return 'sigue';
+  // Un error por dentro (500) o veinte minutos esperando (504): no se sabe.
+  return 'no_se_sabe';
+}
+
+// Puro: lo que se le dice al gestor cuando no se sabe (o ya lo dijo el motor).
+function paLoQueNoSeSabe(queSeSabe, glosaId, conIAdePago){
+  if(queSeSabe === 'ya_lo_dice') return '';
+  return ' No se sabe si el motor alcanzó a cambiar el escrito: pudo seguir trabajando.'
+    + ' Antes de volver a intentar, abra la glosa #' + glosaId + ' desde «Mis glosas» y mire la fecha del escrito.'
+    + (conIAdePago ? ' Si el motor terminó, ese análisis con la IA de pago ya se cobró: no lo lance otra vez sin mirar.' : '');
+}
+
+// Puro, para poderlo probar sin navegador: lo que se dice de los soportes
+// cuando termina un re-análisis (18-11-2026). `soportes_leidos` solo viene
+// cuando el motor los leyó para ese escrito, que es con la IA de pago (PN-44:
+// «se necesita que vea el soporte»). Devuelve los renglones, o ninguno.
+function paLoQueLeyoElMotor(data){
+  var d = data || {};
+  var n = d.soportes_leidos;
+  var renglones = [];
+  if(n === 0) renglones.push('El motor no encontró soportes de esta factura en el servidor: la IA de pago escribió sin leer ninguno.');
+  else if(n > 0) renglones.push('Para este escrito la IA de pago leyó ' + n + (n === 1 ? ' documento' : ' documentos') + ' de los soportes de la factura.');
+  (d.avisos || []).forEach(function(a){ if(String(a || '').trim()) renglones.push(String(a).trim()); });
+  return renglones;
+}
+
+// La tarjeta con esos renglones, arriba del resultado. Es de esa glosa: al
+// abrir otra se quita (paOlvidarLaGlosaAnterior).
+function paNotaDeSoportes(glosaId, data){
+  var renglones = paLoQueLeyoElMotor(data);
+  var area = document.getElementById('result-area');
+  if(!renglones.length || !area || !document.createElement) return;
+  var vieja = area.querySelector('.res-nota[data-glosa]');
+  if(vieja && vieja.parentNode) vieja.parentNode.removeChild(vieja);
+  var tarjeta = document.createElement('div');
+  tarjeta.className = 'res-nota';
+  tarjeta.setAttribute('role', 'status');
+  tarjeta.setAttribute('data-glosa', String(glosaId));
+  tarjeta.innerHTML = '<div class="res-nota-titulo">Los soportes de este re-análisis</div><ul>'
+    + renglones.map(function(t){ return '<li>' + escHtml(t) + '</li>'; }).join('') + '</ul>';
   area.insertBefore(tarjeta, area.firstChild);
 }
 
@@ -20005,15 +20150,14 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
     if(_ia && paIAEsDeUnaVez(_ia.modo)) cuerpo.modo_ia = _ia.modo;
     if(_ia && _ia.modelo) cuerpo.modelo_groq = _ia.modelo;
     _paPagoConfirmado = false; // la respuesta a la pregunta del costo vale para este envío
-    var r = await fetch('/glosas/' + glosaId + '/reanalizar', {
-      method:'POST',
-      headers: Object.assign({'Content-Type':'application/json'}, authH()),
-      body: JSON.stringify(cuerpo),
-    });
+    // 18-11-2026: por detrás, con su número (ver paRehacerPorDetras).
+    cuerpo.trace_id = paNumeroDeAnalisis();
+    var r = await paRehacerPorDetras(glosaId, cuerpo, _espera);
     if(!r.ok){
       var e = await r.json().catch(function(){return{};});
       var _falla = new Error((typeof e.detail === 'string' && e.detail.trim()) || _respuestaSinExplicacion(r.status));
       _falla.status = r.status;
+      _falla.lanzado = !!r.lanzado;
       throw _falla;
     }
     var data = await r.json();
@@ -20025,7 +20169,11 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
     // (revisión b del 19-10). Pero la tarjeta de ESTA glosa, si quedó en
     // pantalla, no sigue mostrando el dictamen viejo (revisión c).
     setTimeout(function(){
-      if(String(window._glosa_id_actual || '') === String(glosaId)) responderGlosa(glosaId);
+      if(String(window._glosa_id_actual || '') === String(glosaId)){
+        // Cuando la glosa ya se volvió a pintar, lo que el motor leyó de los
+        // soportes para este escrito (18-11-2026).
+        Promise.resolve(responderGlosa(glosaId)).then(function(){ paNotaDeSoportes(glosaId, data); });
+      }
       else paDictamenRehechoFuera(glosaId);
     }, 400);
   }catch(e){
@@ -20039,7 +20187,13 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
     var _sigue = String(window._glosa_id_actual || '') === String(glosaId);
     var _titulo = 'No se pudo regenerar el dictamen de la glosa #' + glosaId;
     var _id = parseInt(glosaId, 10) || 0;
-    if(!_sigue){
+    // 18-11-2026 (glosa #9444): «el dictamen anterior sigue vigente» solo se
+    // dice cuando se sabe. Si se cortó la comunicación, el motor pudo seguir.
+    var _seSabe = paQueSeSabeDelEscrito(e && e.status, !!(e && e.lanzado));
+    if(_seSabe !== 'sigue'){
+      _titulo = (_seSabe === 'ya_lo_dice') ? 'La glosa #' + glosaId + ' no se volvió a lanzar' : 'No llegó el resultado del re-análisis de la glosa #' + glosaId;
+      _errorEnResultado(_titulo, _motivo + '.' + paLoQueNoSeSabe(_seSabe, glosaId, !!(cuerpo && cuerpo.modo_ia === 'pago')), '', glosaId);
+    } else if(!_sigue){
       _errorEnResultado(_titulo, _motivo + '. El dictamen anterior sigue vigente. La glosa #' + glosaId + ' ya no está abierta: para volver a intentar, ábrala en Mis glosas.', '', glosaId);
     } else if(e && e.status === 422){
       // Lo negó el servidor (varios conceptos, la parcial, la nota crédito,
@@ -21096,6 +21250,9 @@ function paOlvidarLaGlosaAnterior(){
   // «Volver a intentar» rehacía esa glosa encima de la nueva (revisión b, 19-10).
   var errViejo = document.querySelector ? document.querySelector('#result-area .res-error[data-glosa]') : null;
   if(errViejo && errViejo.parentNode) errViejo.parentNode.removeChild(errViejo);
+  // Y la nota de lo que el motor leyó de los soportes de esa glosa (18-11-2026).
+  var notaVieja = document.querySelector ? document.querySelector('#result-area .res-nota[data-glosa]') : null;
+  if(notaVieja && notaVieja.parentNode) notaVieja.parentNode.removeChild(notaVieja);
   try{ buscarConceptosFactura(''); }catch(e){}
   var ficha = document.getElementById('ficha-asistente-ia');
   if(ficha){ ficha.style.display = 'none'; ficha.innerHTML = ''; }
@@ -23296,7 +23453,9 @@ function ocultarPreviewAuditoria(){
 // 02-09-2026 — Espera el resultado de /analizar/async con peticiones cortas.
 // Devuelve un objeto con la forma de la Response de antes (ok, status, json())
 // para que el resto de analizar() no cambie ni una línea.
-async function esperarResultadoAnalisis(traceId){
+// 18-11-2026: `alAvanzar(e)` (opcional) recibe cada respuesta «en curso», con
+// la nota de lo que el motor está haciendo. Lo usa «Re-analizar».
+async function esperarResultadoAnalisis(traceId, alAvanzar){
   var cada=2500, tope=20*60*1000, inicio=Date.now(), sinRegistro=0;
   // 05-10-2026 — ¿el servidor dejó de contestar en algún momento de la espera?
   var seCayo=false;
@@ -23322,6 +23481,7 @@ async function esperarResultadoAnalisis(traceId){
         var e=await res.json().catch(function(){return{estado:'en_curso'};});
         if(e.estado==='listo'){ var d=e.resultado||{}; return {ok:true,status:200,json:async function(){return d;}}; }
         if(e.estado==='error'){ var det=e.detail||'Error procesando análisis'; var st=e.status||500; return {ok:false,status:st,json:async function(){return{detail:det};}}; }
+        if(alAvanzar){ try{ alAvanzar(e); }catch(_){} }
       }
     }
     await new Promise(function(ok){ setTimeout(ok,cada); });
@@ -28078,6 +28238,37 @@ function sopCarpetasSinLeerTexto(n){
     + ' se conservó; lo nuevo que haya ahí entra en el próximo recorrido.';
 }
 
+// Puro: lo que dice la tarjeta mientras el motor recorre el servidor
+// (19-11-2026). Las cifras de arriba son las del índice que se sigue usando;
+// el avance del recorrido va aquí. Antes «Archivos en el índice» mostraba la
+// cuenta del recorrido, que empieza en cero, y parecía que el índice se
+// volvía a hacer desde el principio.
+function sopRecorriendoTexto(s){
+  var lleva = Number(s && s.avance_archivos) || 0;
+  var tiene = Number(s && s.archivos_indexados) || 0;
+  var facturas = Number(s && s.facturas_indexadas) || 0;
+  if(!facturas){
+    return 'El motor está armando el índice por primera vez'
+      + (lleva ? ': lleva ' + fmtNum(lleva) + ' archivos' : '')
+      + '. Hasta que termine, la búsqueda no encuentra nada. Esta pantalla se actualiza sola.';
+  }
+  return 'El motor está recorriendo el servidor para poner el índice al día'
+    + (lleva ? ': lleva ' + fmtNum(lleva) + ' archivos revisados' + (tiene ? ' de unos ' + fmtNum(tiene) : '') : '')
+    + '. Mientras tanto se busca con el índice de la última vez, el de las cifras de arriba. Recorrer todo el servidor tarda: son '
+    + fmtNum(facturas) + ' facturas por la red. Esta pantalla se actualiza sola.';
+}
+
+// Puro: la búsqueda no encontró nada mientras el índice se pone al día.
+function sopNoApareceMientrasSeArma(q, facturas){
+  if(!Number(facturas)){
+    return '<b>El motor todavía está armando el índice por primera vez.</b><br>Aún no aparece «' + escHtml(q)
+      + '». Espere a que arriba deje de decir «Armándose ahora…» y vuelva a buscar.';
+  }
+  return '<b>No hay soportes para «' + escHtml(q) + '» en el índice de la última vez.</b><br>El motor lo está poniendo al día:'
+    + ' si la factura se radicó después del último recorrido, aparece cuando termine. Espere a que arriba deje de decir'
+    + ' «Armándose ahora…» y vuelva a buscar.';
+}
+
 async function cargarSoportesEstado(){
   var box = document.getElementById('soportes-estado');
   if(!box) return;
@@ -28102,7 +28293,7 @@ async function cargarSoportesEstado(){
       + '<div class="sop-dato"><small>Última vez que se armó</small><b>' + (armando ? 'Armándose ahora…' : escHtml(_sopHace(s.construido_hace_seg))) + '</b></div>'
       + (!alcanza ? '<div class="sop-ancho">' + _sopAviso('es-error', escHtml(sopSinServidorTexto(s))) + '</div>' : '')
       + (!armando && s.carpetas_no_leidas ? '<div class="sop-ancho">' + _sopAviso('', escHtml(sopCarpetasSinLeerTexto(s.carpetas_no_leidas))) + '</div>' : '')
-      + (armando ? '<div class="sop-ancho">' + _sopAviso('', 'El motor está recorriendo el servidor. La primera vez puede tardar varios minutos. Mientras tanto se busca con el índice de antes, y esta pantalla se actualiza sola.') + '</div>' : '')
+      + (armando ? '<div class="sop-ancho">' + _sopAviso('', escHtml(sopRecorriendoTexto(s))) + '</div>' : '')
       + (!armando && s.ultimo_error ? '<div class="sop-ancho">' + _sopAviso('es-error', 'La última vez no se pudo armar el índice: ' + escHtml(s.ultimo_error)) + '</div>' : '')
       + (subido && _sopPuedeEscribir() ? '<div class="sop-nota sop-ancho" style="margin:0">Lo que se sube por esta pantalla se guarda en la carpeta del motor (<code>' + escHtml(subido) + '</code>), no en el servidor.</div>' : '');
     // Mientras se arma, se vuelve a consultar solo (sin recargar la página).
@@ -28417,8 +28608,7 @@ async function buscarSoportesFactura(){
     // Nada. «No hay» y «todavía no he terminado de mirar» son cosas distintas.
     var armando = d && d.construyendo;
     box.innerHTML = armando
-      ? _sopAviso('', '<b>El motor todavía está armando el índice.</b><br>Aún no aparece «' + escHtml(q) + '», pero el índice no está completo (van '
-          + fmtNum(d.facturas_indexadas || 0) + ' facturas). Espere a que arriba deje de decir «Armándose ahora…» y vuelva a buscar.')
+      ? _sopAviso('', sopNoApareceMientrasSeArma(q, d.facturas_indexadas))
       : _sopAviso('', '<b>No hay soportes para «' + escHtml(q) + '».</b><ul class="sop-lista">'
           + '<li>Puede que la factura todavía no se haya radicado: los soportes llegan al servidor al radicar.</li>'
           + '<li>Revise el número: va como <code>HUS</code> y los dígitos.</li>'
@@ -34588,22 +34778,29 @@ async function aplicarReanalizar(loAceptado){
     }
     cuerpo.valor_aceptado_parcial = pesos;
   }
-  status.textContent = 'Reanalizando con ' + modo + ' / ' + tono + '…';
+  var _esperando = 'Reanalizando con ' + modo + ' / ' + tono + '…';
+  status.textContent = _esperando;
   status.className = 'refinar-status';
   btn.disabled = true;
+  // 18-11-2026: por detrás, como la flecha (paRehacerPorDetras). La glosa de
+  // este pedido: si mientras tanto se abre otra, su dictamen no se pinta ahí.
+  var idDeEsta = CURRENT_GLOSA_ID;
   try{
-    var r = await fetch('/glosas/' + CURRENT_GLOSA_ID + '/reanalizar', {
-      method: 'POST',
-      headers: Object.assign({'Content-Type':'application/json'}, authH()),
-      body: JSON.stringify(cuerpo),
-    });
+    cuerpo.trace_id = paNumeroDeAnalisis();
+    var r = await paRehacerPorDetras(idDeEsta, cuerpo, {decir: function(t){ status.textContent = t ? (_esperando + ' ' + t) : _esperando; }});
     if(!r.ok){
       var er = await r.json().catch(function(){return{detail:'Error'};});
-      status.textContent = 'Error ' + r.status + ': ' + (er.detail || '—');
+      var _queSeSabe = paQueSeSabeDelEscrito(r.status, !!r.lanzado);
+      status.textContent = 'Error ' + r.status + ': ' + (er.detail || '—')
+        + (_queSeSabe === 'sigue' ? '' : paLoQueNoSeSabe(_queSeSabe, idDeEsta, false));
       status.className = 'refinar-status err';
       return;
     }
     var data = await r.json();
+    if(String(CURRENT_GLOSA_ID) !== String(idDeEsta)){
+      toast('Reanalizado', 'La glosa #' + idDeEsta + ' quedó con su dictamen nuevo. Ábrala para verlo.', 'success');
+      return;
+    }
     // Actualizar el body del modal con el nuevo dictamen
     document.getElementById('modal-body').innerHTML = data.dictamen || '';
     // El modelo, solo el administrador (regla del 06-10). Es textContent: no

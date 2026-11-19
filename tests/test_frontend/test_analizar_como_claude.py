@@ -532,7 +532,9 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         assert "cuerpo.valor_aceptado = String(plata.valor || 0);" in cuerpo
         assert "cuerpo.valor_aceptado_parcial = Number(plata.parcial || 0);" in cuerpo
         assert "modo_respuesta: (plata && plata.modo) || 'defender'" in cuerpo
-        assert "body: JSON.stringify(cuerpo)" in cuerpo
+        # 18-11-2026: el cuerpo lo manda paRehacerPorDetras, con su número.
+        assert "var r = await paRehacerPorDetras(glosaId, cuerpo, _espera);" in cuerpo
+        assert "body: JSON.stringify(cuerpo)" in _funcion("paRehacerPorDetras")
 
     def test_la_flecha_le_pasa_la_plata_de_la_caja(self):
         assert "return reanalizarConIA(idActivo, true, plataAbierta);" in HTML
@@ -565,7 +567,7 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
     def test_mientras_se_rehace_la_flecha_no_lanza_otro(self):
         """Lo encontró la revisión: Ctrl+Enter abría otro análisis de la misma factura."""
         cuerpo = self._reanalizar()
-        assert cuerpo.index("_flecha.disabled = true") < cuerpo.index("fetch('/glosas/")
+        assert cuerpo.index("_flecha.disabled = true") < cuerpo.index("paRehacerPorDetras(")
         assert "if(_laApague) _flecha.disabled = false;" in cuerpo.split("}finally{", 1)[1]
 
     def test_el_panel_viejo_pide_cuanto_en_la_parcial(self):

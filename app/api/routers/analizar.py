@@ -2775,7 +2775,9 @@ async def resultado_analisis(
         return {"estado": "listo", "glosa_id": e.get("glosa_id"), "resultado": e.get("resultado")}
     if e["estado"] == "error":
         return {"estado": "error", "status": e.get("status") or 500, "detail": e.get("detail")}
-    return {"estado": "en_curso"}
+    # La nota: lo que el motor está haciendo en este momento, si lo anotó
+    # (18-11-2026: «Re-analizar» dice que está esperando la lista de soportes).
+    return {"estado": "en_curso", "nota": e.get("nota") or ""}
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -3563,6 +3565,190 @@ def _evidencia_de_la_tarifa(info_tarifa: Optional[dict]) -> Optional[dict]:
     }
 
 
+async def _sumar_los_soportes_del_servidor(
+    *,
+    numero_factura: Optional[str],
+    tabla_excel: str,
+    contexto_pdf: str,
+    archivos_procesados: int,
+    pdfs_raw: Optional[list],
+    huellas_de_lo_subido: Optional[dict[str, str]],
+    req_id: str,
+    trace_id: str = "",
+) -> tuple[str, int, list[str]]:
+    """Lo que el motor le suma al caso de los soportes del servidor de radicación,
+    antes de llamar a la IA: el texto de los documentos, el inventario y el mapa
+    de folios del auditor forense.
+
+    Devuelve `(contexto_pdf, archivos_procesados, avisos)`. Los avisos son lo
+    que no se pudo leer y lo que pasó con el forense: van a «Revisado».
+
+    18-11-2026 (glosa #9444). Este tramo vivía dentro de `_analizar_impl` y solo
+    lo recorría «Analizar». «Re-analizar» llamaba a la IA con los soportes
+    vacíos: sabía cómo se llamaban los archivos, y no lo que decían. Con la
+    «IA de pago» eso era pagar por un concepto que no vio el soporte, lo
+    contrario de lo que pidió Yesid (PN-44: «se necesita que vea el soporte y
+    saque un buen concepto»). Se sacó a esta función, sin cambiarle nada, para
+    que las dos rutas lean lo mismo y con las mismas reglas.
+    """
+    from app.services.progreso_analisis import publicar as _publicar_progreso
+
+    _tid = (trace_id or "").strip()
+    _huellas_de_lo_subido = huellas_de_lo_subido
+    # Lo que no se pudo leer del servidor se dice en «Revisado», con los
+    # avisos del auditor forense (segunda revisión en contra de MP-04).
+    _avisos_de_los_soportes: list[str] = []
+    _no_leidos_del_servidor: list[tuple[str, str]] = []
+    contexto_soportes_auto = await _extraer_soportes_del_servidor(
+        numero_factura=numero_factura,
+        contexto_pdf_existente=contexto_pdf,
+        req_id=req_id,
+        # Con la misma limpieza que el servicio: «CL0101_» o «&&&FA0301»
+        # también dan su código (revisión del 28-09).
+        codigo_glosa=(causales_del_texto(tabla_excel) or [""])[0],
+        avisos=_avisos_de_los_soportes,
+        no_leidos=_no_leidos_del_servidor,
+        huellas_de_lo_subido=_huellas_de_lo_subido,
+    )
+    if contexto_soportes_auto:
+        contexto_pdf = (
+            (contexto_pdf + "\n\n" + contexto_soportes_auto)
+            if contexto_pdf
+            else contexto_soportes_auto
+        )
+        # Contar como "archivos procesados" para que el motor IA detecte
+        # que hay soportes disponibles y referencie en el dictamen.
+        archivos_procesados += contexto_soportes_auto.count("═══ SOPORTE AUTO")
+
+    # El inventario verificado de soportes, para que la argumentación no
+    # nombre documentos que no están (ver `_inventario_de_soportes`). Lleva
+    # también los PDF que subió el gestor: se suman (MP-04). Y la nota de
+    # lo que no se pudo leer del servidor, que ahí el recorte no la quita
+    # (tercera revisión en contra de MP-04, 19-10).
+    _notas_de_lo_no_leido = [_nota_de_lo_que_no_se_leyo(n, m) for n, m in _no_leidos_del_servidor]
+    _inventario = _inventario_de_soportes(
+        numero_factura,
+        req_id,
+        adjuntados=GlosaService._documentos_adjuntos(contexto_pdf),
+        notas=_notas_de_lo_no_leido,
+    )
+    if _inventario:
+        contexto_pdf = _inventario + "\n" + (contexto_pdf or "")
+    elif _notas_de_lo_no_leido:
+        contexto_pdf = "\n".join(_notas_de_lo_no_leido) + "\n\n" + (contexto_pdf or "")
+
+    # PRE-PASS del Auditor Forense. Lee los PDF del expediente y antepone
+    # al contexto un MAPA DE FOLIOS (folios + fechas + hallazgos) para que
+    # el dictamen cite folios REALES en vez de argumentar a ciegas.
+    #
+    # 19-08-2026. Antes venía APAGADO y, aun prendido, solo miraba los PDF
+    # que el auditor subía a mano: los soportes que el indexador ya tiene
+    # del servidor de radicación nunca llegaban al forense. Yesid pidió que
+    # esto sea parte de responder la glosa, no un botón aparte —«es
+    # exactamente lo que se le pide que haga»—, así que ahora:
+    #   · viene PRENDIDO (se puede apagar con GLOSA_AUDITOR_FORENSE_PREPASS=0);
+    #   · si el auditor no adjuntó PDF, los saca del servidor de radicación.
+    # Es una llamada extra a la IA, cacheada 14 días: la misma factura con
+    # la misma glosa no se vuelve a cobrar.
+    _forense_on = os.getenv("GLOSA_AUDITOR_FORENSE_PREPASS", "1").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+    )
+    _pdfs_forense = pdfs_raw or []
+    # 28-09-2026 — decisión de Yesid: lo que pasó con el auditor forense
+    # se dice en «Revisado». En la sexta corrida de la 538275 falló en las
+    # tres glosas (Anthropic sin conexión, Gemini sin saldo) y el escrito
+    # salió sin el mapa de folios sin que la pantalla lo dijera.
+    _avisos_forense: list[str] = _avisos_de_los_soportes
+    # 29-10-2026 — Yesid: «en casos de tarifas (TA) pienso que no es
+    # necesario que me nombre pacientes ni nada […] en cobertura (CO) es
+    # mas de lo mismo». Esas glosas se defienden con el contrato, la tarifa
+    # y el plan: no se gasta la llamada que lee los folios. Si el gestor
+    # subió PDF a mano, sí se leen: los subió para eso.
+    from app.services.catalogo_glosas import pide_la_prueba_clinica
+
+    if _forense_on and not pdfs_raw and not pide_la_prueba_clinica(causales_del_texto(tabla_excel)):
+        _forense_on = False
+        logger.info(f"[{req_id}] Tarifa o cobertura: sin el mapa de folios del forense")
+        _avisos_forense.append(
+            "Glosa de tarifas o de cobertura: no se leyeron los folios de los soportes, "
+            "porque se defiende con el contrato, la tarifa y el plan."
+        )
+    if _forense_on and not _pdfs_forense:
+        _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
+    if _forense_on and _pdfs_forense:
+        try:
+            from app.services.auditor_forense import (
+                ENCABEZADO_MAPA_CON_TEXTO,
+                evidencia_para_dictamen,
+                motivo_legible,
+            )
+
+            # Leer los folios tarda 1-2 minutos. Sin avisar ANTES, el
+            # auditor se queda mirando una pantalla quieta y cree que se
+            # colgó. El aviso de «listo» va después, con el resultado.
+            _publicar_progreso(_tid, "auditor_forense_inicio", {"pdfs": len(_pdfs_forense)})
+            _ev = await evidencia_para_dictamen(
+                factura=numero_factura or "s/n",
+                texto_glosa=tabla_excel or "",
+                pdfs_raw=_pdfs_forense,
+                contexto_pdf_texto=contexto_pdf or "",
+            )
+            if _ev.get("evidencia"):
+                # El mapa de Groq sale del mismo texto de los soportes: su
+                # encabezado lo dice, y el verificador de folios no lo
+                # cuenta como leído (revisión del 28-09).
+                _titulo_af = (
+                    ENCABEZADO_MAPA_CON_TEXTO
+                    if _ev.get("respaldo_texto")
+                    else "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══"
+                )
+                contexto_pdf = (
+                    f"{_titulo_af}\n"
+                    f"{_ev['evidencia']}\n"
+                    "═══ FIN EVIDENCIA FORENSE ═══\n\n" + (contexto_pdf or "")
+                )
+                if not _ev.get("respaldo_texto"):
+                    # Lo que el OCR no leyó pero el forense sí recibió y
+                    # mapeó: la nota y el aviso lo dicen (tercera revisión).
+                    contexto_pdf = _lo_que_vio_el_forense(
+                        contexto_pdf,
+                        _avisos_de_los_soportes,
+                        _no_leidos_del_servidor,
+                        _pdfs_forense,
+                    )
+                _publicar_progreso(
+                    _tid, "auditor_forense", {"cache_hit": _ev.get("cache_hit", False)}
+                )
+                logger.info(
+                    f"[{req_id}] Auditor forense pre-pass OK "
+                    f"(cache_hit={_ev.get('cache_hit')}, {len(_ev['evidencia'])} chars, "
+                    f"{_ev.get('modelo')})"
+                )
+                if _ev.get("respaldo_texto"):
+                    _avisos_forense.append(
+                        "El mapa de folios lo armó Groq con el texto de los PDF, porque "
+                        f"no respondieron los que leen el PDF ({motivo_legible(_ev.get('error') or '')}). "
+                        "No incluye los documentos escaneados, y sus páginas son las del PDF, "
+                        "no folios: compruebe en los soportes las que cite antes de radicar."
+                    )
+            elif _ev.get("error"):
+                _motivo_af = motivo_legible(_ev["error"])
+                logger.warning(
+                    f"[{req_id}] Auditor forense pre-pass sin mapa: {_motivo_af} "
+                    f"| {str(_ev['error'])[:400]}"
+                )
+                _avisos_forense.append(
+                    f"El auditor forense no pudo leer los folios de los soportes ({_motivo_af}). "
+                    "Este escrito salió sin el mapa de folios: compruebe en los soportes los "
+                    "folios y las fechas que cite antes de radicar."
+                )
+        except Exception as _e_af:
+            logger.warning(f"[{req_id}] Auditor forense pre-pass falló: {_e_af}")
+    return contexto_pdf, archivos_procesados, _avisos_forense
+
+
 async def _analizar_impl(
     *,
     eps: str,
@@ -3833,163 +4019,18 @@ async def _analizar_impl(
             _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
             raise
 
-        # Lo que no se pudo leer del servidor se dice en «Revisado», con los
-        # avisos del auditor forense (segunda revisión en contra de MP-04).
-        _avisos_de_los_soportes: list[str] = []
-        _no_leidos_del_servidor: list[tuple[str, str]] = []
-        contexto_soportes_auto = await _extraer_soportes_del_servidor(
+        # Los soportes del servidor: el texto, el inventario y el mapa de folios
+        # (`_sumar_los_soportes_del_servidor`; también lo usa «Re-analizar»).
+        contexto_pdf, archivos_procesados, _avisos_forense = await _sumar_los_soportes_del_servidor(
             numero_factura=numero_factura,
-            contexto_pdf_existente=contexto_pdf,
-            req_id=req_id,
-            # Con la misma limpieza que el servicio: «CL0101_» o «&&&FA0301»
-            # también dan su código (revisión del 28-09).
-            codigo_glosa=(causales_del_texto(tabla_excel) or [""])[0],
-            avisos=_avisos_de_los_soportes,
-            no_leidos=_no_leidos_del_servidor,
+            tabla_excel=tabla_excel,
+            contexto_pdf=contexto_pdf,
+            archivos_procesados=archivos_procesados,
+            pdfs_raw=pdfs_raw,
             huellas_de_lo_subido=_huellas_de_lo_subido,
+            req_id=req_id,
+            trace_id=_tid,
         )
-        if contexto_soportes_auto:
-            contexto_pdf = (
-                (contexto_pdf + "\n\n" + contexto_soportes_auto)
-                if contexto_pdf
-                else contexto_soportes_auto
-            )
-            # Contar como "archivos procesados" para que el motor IA detecte
-            # que hay soportes disponibles y referencie en el dictamen.
-            archivos_procesados += contexto_soportes_auto.count("═══ SOPORTE AUTO")
-
-        # El inventario verificado de soportes, para que la argumentación no
-        # nombre documentos que no están (ver `_inventario_de_soportes`). Lleva
-        # también los PDF que subió el gestor: se suman (MP-04). Y la nota de
-        # lo que no se pudo leer del servidor, que ahí el recorte no la quita
-        # (tercera revisión en contra de MP-04, 19-10).
-        _notas_de_lo_no_leido = [
-            _nota_de_lo_que_no_se_leyo(n, m) for n, m in _no_leidos_del_servidor
-        ]
-        _inventario = _inventario_de_soportes(
-            numero_factura,
-            req_id,
-            adjuntados=GlosaService._documentos_adjuntos(contexto_pdf),
-            notas=_notas_de_lo_no_leido,
-        )
-        if _inventario:
-            contexto_pdf = _inventario + "\n" + (contexto_pdf or "")
-        elif _notas_de_lo_no_leido:
-            contexto_pdf = "\n".join(_notas_de_lo_no_leido) + "\n\n" + (contexto_pdf or "")
-
-        # PRE-PASS del Auditor Forense. Lee los PDF del expediente y antepone
-        # al contexto un MAPA DE FOLIOS (folios + fechas + hallazgos) para que
-        # el dictamen cite folios REALES en vez de argumentar a ciegas.
-        #
-        # 19-08-2026. Antes venía APAGADO y, aun prendido, solo miraba los PDF
-        # que el auditor subía a mano: los soportes que el indexador ya tiene
-        # del servidor de radicación nunca llegaban al forense. Yesid pidió que
-        # esto sea parte de responder la glosa, no un botón aparte —«es
-        # exactamente lo que se le pide que haga»—, así que ahora:
-        #   · viene PRENDIDO (se puede apagar con GLOSA_AUDITOR_FORENSE_PREPASS=0);
-        #   · si el auditor no adjuntó PDF, los saca del servidor de radicación.
-        # Es una llamada extra a la IA, cacheada 14 días: la misma factura con
-        # la misma glosa no se vuelve a cobrar.
-        _forense_on = os.getenv("GLOSA_AUDITOR_FORENSE_PREPASS", "1").strip().lower() not in (
-            "0",
-            "false",
-            "no",
-        )
-        _pdfs_forense = pdfs_raw or []
-        # 28-09-2026 — decisión de Yesid: lo que pasó con el auditor forense
-        # se dice en «Revisado». En la sexta corrida de la 538275 falló en las
-        # tres glosas (Anthropic sin conexión, Gemini sin saldo) y el escrito
-        # salió sin el mapa de folios sin que la pantalla lo dijera.
-        _avisos_forense: list[str] = _avisos_de_los_soportes
-        # 29-10-2026 — Yesid: «en casos de tarifas (TA) pienso que no es
-        # necesario que me nombre pacientes ni nada […] en cobertura (CO) es
-        # mas de lo mismo». Esas glosas se defienden con el contrato, la tarifa
-        # y el plan: no se gasta la llamada que lee los folios. Si el gestor
-        # subió PDF a mano, sí se leen: los subió para eso.
-        from app.services.catalogo_glosas import pide_la_prueba_clinica
-
-        if (
-            _forense_on
-            and not pdfs_raw
-            and not pide_la_prueba_clinica(causales_del_texto(tabla_excel))
-        ):
-            _forense_on = False
-            logger.info(f"[{req_id}] Tarifa o cobertura: sin el mapa de folios del forense")
-            _avisos_forense.append(
-                "Glosa de tarifas o de cobertura: no se leyeron los folios de los soportes, "
-                "porque se defiende con el contrato, la tarifa y el plan."
-            )
-        if _forense_on and not _pdfs_forense:
-            _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
-        if _forense_on and _pdfs_forense:
-            try:
-                from app.services.auditor_forense import (
-                    ENCABEZADO_MAPA_CON_TEXTO,
-                    evidencia_para_dictamen,
-                    motivo_legible,
-                )
-
-                # Leer los folios tarda 1-2 minutos. Sin avisar ANTES, el
-                # auditor se queda mirando una pantalla quieta y cree que se
-                # colgó. El aviso de «listo» va después, con el resultado.
-                _publicar_progreso(_tid, "auditor_forense_inicio", {"pdfs": len(_pdfs_forense)})
-                _ev = await evidencia_para_dictamen(
-                    factura=numero_factura or "s/n",
-                    texto_glosa=tabla_excel or "",
-                    pdfs_raw=_pdfs_forense,
-                    contexto_pdf_texto=contexto_pdf or "",
-                )
-                if _ev.get("evidencia"):
-                    # El mapa de Groq sale del mismo texto de los soportes: su
-                    # encabezado lo dice, y el verificador de folios no lo
-                    # cuenta como leído (revisión del 28-09).
-                    _titulo_af = (
-                        ENCABEZADO_MAPA_CON_TEXTO
-                        if _ev.get("respaldo_texto")
-                        else "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══"
-                    )
-                    contexto_pdf = (
-                        f"{_titulo_af}\n"
-                        f"{_ev['evidencia']}\n"
-                        "═══ FIN EVIDENCIA FORENSE ═══\n\n" + (contexto_pdf or "")
-                    )
-                    if not _ev.get("respaldo_texto"):
-                        # Lo que el OCR no leyó pero el forense sí recibió y
-                        # mapeó: la nota y el aviso lo dicen (tercera revisión).
-                        contexto_pdf = _lo_que_vio_el_forense(
-                            contexto_pdf,
-                            _avisos_de_los_soportes,
-                            _no_leidos_del_servidor,
-                            _pdfs_forense,
-                        )
-                    _publicar_progreso(
-                        _tid, "auditor_forense", {"cache_hit": _ev.get("cache_hit", False)}
-                    )
-                    logger.info(
-                        f"[{req_id}] Auditor forense pre-pass OK "
-                        f"(cache_hit={_ev.get('cache_hit')}, {len(_ev['evidencia'])} chars, "
-                        f"{_ev.get('modelo')})"
-                    )
-                    if _ev.get("respaldo_texto"):
-                        _avisos_forense.append(
-                            "El mapa de folios lo armó Groq con el texto de los PDF, porque "
-                            f"no respondieron los que leen el PDF ({motivo_legible(_ev.get('error') or '')}). "
-                            "No incluye los documentos escaneados, y sus páginas son las del PDF, "
-                            "no folios: compruebe en los soportes las que cite antes de radicar."
-                        )
-                elif _ev.get("error"):
-                    _motivo_af = motivo_legible(_ev["error"])
-                    logger.warning(
-                        f"[{req_id}] Auditor forense pre-pass sin mapa: {_motivo_af} "
-                        f"| {str(_ev['error'])[:400]}"
-                    )
-                    _avisos_forense.append(
-                        f"El auditor forense no pudo leer los folios de los soportes ({_motivo_af}). "
-                        "Este escrito salió sin el mapa de folios: compruebe en los soportes los "
-                        "folios y las fechas que cite antes de radicar."
-                    )
-            except Exception as _e_af:
-                logger.warning(f"[{req_id}] Auditor forense pre-pass falló: {_e_af}")
 
         contrato_repo = ContratoRepository(db)
         contratos = contrato_repo.como_dict()
