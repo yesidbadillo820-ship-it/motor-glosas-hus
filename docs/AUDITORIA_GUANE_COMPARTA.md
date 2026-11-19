@@ -38,9 +38,10 @@ antes de calificar, no de memoria.
 | Etapa | Estado |
 |---|---|
 | 1. Reconocimiento | **Hecho el 19-11**, con los tres orígenes (versión 2026-11-19, a las 10:40). |
-| 2. Huellas, páginas y texto digital | **Aprobada el 19-11 (GC-08).** Herramienta lista: `tools\PROCESAR_AUDITORIA.cmd`. Falta correr el piloto y después todo. |
-| 3. La parte legal | **Empezó el 19-11.** Claude leyó la resolución RCG2964 (abajo). Yesid está subiendo el resto de documentos legales (GC-08). |
-| 4 a 11 | Siguen la estrategia de abajo. |
+| 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
+| 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
+| 4. El cruce | **Primera parte lista el 19-11:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. Falta correrlo en el PC. |
+| 5 a 11 | Siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -92,9 +93,66 @@ aunque falta confirmarlo con la huella.
   - los pagos y retenciones, con su comprobante y fecha;
   - el valor glosado, el aceptado, el código de glosa y la observación.
 
-  El mismo cuadro debe estar en Excel, en `Sabana Calificacion Acreencia -D07-000086.xlsx`.
+  En Excel, `Sabana Calificacion Acreencia -D07-000086.xlsx` trae los mismos pagos, pero
+  no las glosas ni los códigos (comprobado el 19-11).
 - **En el texto, las vocales con tilde de mayúscula salen como «೦»** («REVISI೦N»,
   «T೦CNICO»). Es la fuente del PDF; al buscar se tiene en cuenta.
+
+## Lo que dicen los papeles de la acreencia y del recurso (leídos el 19-11)
+
+Yesid los subió en `RAR_012.zip` (GC-08). Todo es preliminar: dice lo que escribió cada
+parte, no lo que muestran los soportes.
+
+- **La RRR0827 cambió la decisión.** Es del 15-11-2023 y se notificó el 29-11-2023.
+  Revocó la RCG2964 y reconoció **$7.701.420** (hojas 11 y 12). Levantó la causal 1.1 en
+  todas las facturas y dejó la 8.1 en las mismas 1.741.
+  - Lo reclamado en esas 1.741 facturas suma $347.753.399. De eso, $325.304.839 caben en
+    el saldo que registra Comparta. La cuenta es de Claude: el menor entre lo reclamado y
+    el saldo, que es la regla con que Comparta aceptó en el recurso.
+  - Los otros $230.373.782 no aceptados no son de soportes: Comparta da por pagadas esas
+    2.654 facturas.
+  - Las retenciones se levantaron ($17.465.091), porque la E.S.E. no paga renta.
+- **Hay dos versiones de la RRR0827.** La notificada, en PDF, dice «(15/11/2023)» y
+  «REVOCAR». La de Word dice «(12/12/2022)», «Dada… a los (10) días del mes de julio de
+  2023» y «Revocar Parcialmente», y trae el cuadro de las 4.395 facturas. Los valores son
+  los mismos.
+- **Cómo cayó la 8.1** (lo comprobó Claude con el cuadro de la RCG2964):
+  - en 1.741 de las 1.798 facturas con saldo, y en ninguna de las 2.597 que Comparta da
+    por pagadas;
+  - por fecha: todas las facturas con saldo hasta el 26-07-2021 la tienen. Las 57 del 27
+    al 31-07-2021 no la tienen, y en el recurso se aceptaron;
+  - con el mismo texto en las 1.741, palabra por palabra.
+- **Lo que hay sobre el envío:**
+  - el formulario, del 21/09/2021, está firmado, pero deja en blanco «No de folios» y «No
+    de medios (CD/DVD)», que su instructivo marca obligatorios;
+  - la constancia (022) tiene el sello de Comparta del 24 SEP 2021 y la nota «Se recibe
+    cuerpo cierto sin verificación de contenido 1 CD - magnético»;
+  - FileZilla (021) muestra el cargue al FTP el 23-09-2021, con 46 archivos borrados de
+    FACTURAS 2019, 2 envíos fallidos y 8 en cola. El título dice 2022;
+  - Comparta amplió el plazo hasta el 28-09-2021 por la lentitud del FTP (Resolución
+    L-005, citada en la RRR0827, hoja 4);
+  - el FUPD, de Comparta, dice «OPORTUNA», y de las 3 subcarpetas de soportes: «la primera
+    contiene 262 pdf y la segunda y tercera se encuentran vacias»;
+  - la copia del CD que aportó la Clínica (023) trae 2.764 PDF:
+    - «Facturas 2019»: 520;
+    - «Facturas 2020»: 681;
+    - «Facturas 2021 con anexos»: 496;
+    - «Facturas 2021 sin anexos»: 1.067.
+
+    Los de 2019 que alcanzan a verse pesan de 45 a 62 KB y tienen fecha de 2001;
+  - en el recurso, Comparta escribió que para 1.015 facturas de la 8.1 llegaron «listados
+    de radicación», no los soportes del Anexo 5. Para otras 726 dice que no llegó nada.
+- **Lo que no cuadra.** El FUPRR dice que el recurso fue «EXTEMPORÁNEA», pero la RRR0827 lo
+  tuvo por presentado a tiempo el 08-11-2022. Fue el décimo día hábil, porque el
+  07-11-2022 fue festivo. Lo demás está en el Excel del cruce, en la hoja
+  `Lo_que_no_cuadra`.
+- **Lo que decide la pregunta central es el CD.** Lo que traía no está en las descargas;
+  solo están los pantallazos de la Clínica. Hay que conseguir el CD o una copia completa.
+
+El Excel con todo esto, factura por factura, es `CRUCE_RCG2964_RRR0827_POR_FACTURA.xlsx`.
+Se le entregó a Yesid el 19-11, para guardarlo en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\08_CRUCE_DEMANDA_FACTURAS_SOPORTES\`. No está en el
+repositorio, porque trae los datos del caso.
 
 ## El expediente judicial (origen 3, 19-11)
 
@@ -211,6 +269,43 @@ Con la base que ya está en el PC, volver a correrlo no repite lo hecho:
 
 Ningún informe pisa al anterior: si el nombre ya existe, le agrega un número.
 
+## Lo que mostró la etapa 2 (19-11, 12:16)
+
+Fuente: `D:\AUDITORIA_GUANE_COMPARTA_2026\00_CONTROL_Y_BITACORA\RESUMEN_PARA_EL_CHAT_ETAPA2_20261119_121633.txt`.
+
+- **De los 199,98 GB, solo 0,84 GB son distintos.** Hay 26.537 documentos, pero 2.903
+  distintos por la huella: los otros 23.634 son copias exactas. Los archivos de los
+  orígenes forman 24 grupos idénticos, con 4.449 copias de más (198,44 GB): casi todos
+  los ZIP del origen 1 repiten unos pocos.
+- **Los PDF distintos son 2.890, con 15.534 páginas:**
+  - 6.815 páginas con texto digital y 8.719 sin texto, que son las que necesitan OCR;
+  - 2.820 PDF escaneados, 48 con texto en todas sus páginas y 10 mixtos;
+  - 12 PDF sin páginas, y ninguno dañado ni con clave.
+
+  Contando las copias serían 763.977 páginas. El OCR pasa solo por las distintas: a
+  0,7 segundos por página, como en la prueba, serían unas 1,7 horas.
+- **La fecha que trae cada documento dentro de su ZIP:**
+
+  | Mes | Documentos | Distintos |
+  |---|---|---|
+  | 2021-11 | 274 | 15 |
+  | 2022-01 | 5.528 | 2.764 |
+  | 2022-11 | 20.614 | 20 |
+  | 2023-12 | 3 | 3 |
+  | 2024-01 | 2 | 2 |
+
+  Lo que sugiere, sin comprobar todavía (lo dice el cruce de la etapa 4):
+  - los 2.764 distintos de enero de 2022 son tantos como los PDF de la copia del CD
+    (2.764);
+  - los de noviembre de 2022, la época del recurso, son 20 documentos repetidos 20.614
+    veces. Encaja con lo que escribió Comparta: que se aportaron «listados de
+    radicación».
+- **El expediente es el publicado:** las huellas de sus 76 documentos coinciden con las
+  del índice de SAMAI.
+- **Hay 20 documentos vacíos**, de 0 bytes: todos iguales.
+- **El clasificador del motor no le puso clase a ninguno:** los nombres son números de
+  factura o «RADICACION CUENTAS». El tipo de cada soporte sale del OCR.
+
 ## Etapa 2: huellas, páginas y texto digital (aprobada el 19-11, GC-08)
 
 **Qué hace** `tools\PROCESAR_AUDITORIA.cmd`, que corre
@@ -249,6 +344,48 @@ cd C:\motor-glosas\repo
 
 Se puede cortar con Ctrl+C. Al volver a correrlo, sigue donde quedó: cada archivo se
 guarda de una sola vez.
+
+## Etapa 4, primera parte: qué PDF hay de cada factura (19-11)
+
+**Qué hace** `tools\RELACIONAR_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/relacionar.py` sobre la base del reconocimiento:
+
+1. **Toma las facturas** del CSV de la acreencia (`D07_804006936_carpeta_….csv`). Si hay
+   dos listas distintas, no adivina: pide `--facturas`.
+2. **Toma lo que dijo Comparta**, de las sábanas D07 y R07: pagos, glosas, lo aceptado,
+   los códigos y lo que dijo en el recurso de cada factura.
+3. **Busca el PDF de cada factura** en los orígenes, dentro de los ZIP y de los ZIP de
+   adentro. Son los que llevan su número: `D07_<NIT>_[<prefijo>_]<número>[_<parte>].pdf`,
+   también con `.pdf.pdf`.
+4. **Le anota los acompañantes:** a una factura que va sola en su ZIP, los demás archivos
+   de ese ZIP. Por ejemplo, los listados de radicación del recurso.
+5. **Si ya corrió la etapa 2, suma las páginas y la fecha** de cada PDF dentro de su ZIP.
+   Esa fecha ayuda a separar lo que se armó para la acreencia (septiembre de 2021) de lo
+   que se armó para el recurso (noviembre de 2022). Es una pista, no una prueba de envío.
+6. **Con las huellas de la etapa 2, cuenta lo distinto:** cuántos PDF distintos hay de
+   cada factura, cuántos de los ZIP de cada origen son distintos y qué facturas traen
+   el mismo PDF que otra, byte por byte. Ese PDF repetido no es un soporte de esa factura:
+   hay que mirarlo.
+
+**Qué no hace:** no abre los PDF. Que haya un PDF con el número no prueba que traiga los
+soportes del Anexo 5. Y que no lo haya no prueba que no se envió: puede tener otro nombre
+(GC-06).
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `RELACION_FACTURA_SOPORTE_<fecha>.xlsx`, con las hojas Resumen, Facturas, PDF_de_facturas, Acompanantes, PDF_sin_reclamar y Con_el_NIT_sin_forma |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_CRUCE_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador; tarda un par de
+minutos. Abre la base en modo de solo consulta, así que puede correr mientras la etapa 2
+trabaja. Se vuelve a correr cuando la etapa 2 termine.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\RELACIONAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
 
 ## Qué sale del PC y qué no (GC-03)
 
@@ -321,7 +458,11 @@ Va ordenada alrededor de la pregunta central (GC-07).
   - los dos resúmenes del reconocimiento;
   - la lista de los archivos que no son ZIP;
   - el texto entero de la RCG2964;
-  - el índice del expediente.
+  - el índice del expediente;
+  - el paquete `RAR_012.zip`: la demanda, el FUPD y el FUPRR, la RRR0827 en PDF y en
+    Word, las dos sábanas, el CSV de la acreencia, el formulario de radicación, la
+    constancia, la evidencia de FileZilla y de la copia del CD, los acuses de notificación
+    y el auto admisorio.
 
 ## Limitaciones conocidas
 
@@ -339,13 +480,11 @@ Va ordenada alrededor de la pregunta central (GC-07).
     LibreOffice, python-docx, pandas y OpenCV. Hay Python 3.12 con PyMuPDF,
     pdfplumber, PyPDF2, openpyxl y Pillow, más Node 20, WinRAR, Excel y Word.
   - 7-Zip no hace falta: Python abrió los 4.456 ZIP.
-- **Los PDF de adentro de los ZIP salieron todos escaneados** en la muestra del 19-11
-  (300 de 26.389). Se estiman unas 715 mil páginas, entre 648 y 783 mil, contando las
-  copias. Ningún nombre de adentro empieza con un código de soporte (FEV, HEV,
+- **Casi todos los PDF son escaneados.** La etapa 2 los contó: 2.820 de los 2.890
+  distintos. Ningún nombre de adentro empieza con un código de soporte (FEV, HEV,
   EPI…): el tipo de cada soporte sale del OCR.
-- **Casi todo parece repetido.** Dentro de los ZIP hay 2.782 grupos con el mismo
-  nombre y tamaño en ZIP distintos, que suman 198,9 GB (reconocimiento del 19-11). La
-  huella de la etapa 2 dice cuánto es copia de verdad.
+- **Casi todo es copia.** La etapa 2 lo confirmó con las huellas: 0,84 GB distintos de
+  199,98 GB.
 - **No hay XML de factura ni RIPS** en los orígenes 1 y 2. Para «¿existe XML?» la
   respuesta, por ahora, es «no está en estas carpetas».
 - **Lo que se adjunta en un chat de Claude sale del PC.** Las 8 carpetas del Temp del
