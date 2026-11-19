@@ -116,6 +116,26 @@ Aquí no va el nombre del estudiante, que no es del hospital.
     promete lo que marque un detector.
   - Le propuso otra cosa: que el estudiante escriba con sus palabras la parte de
     reflexión, y Claude la pule sin agregarle nada.
+- **Tercera entrega (19-11).** Yesid pidió «corrígemelo y entrégame el word ya limpio
+  y sin cero hecho por IA».
+  - Se buscaron en internet las 18 referencias y se corrigió lo que se pudo comprobar:
+    - 3 títulos equivocados;
+    - 2 referencias a las que les faltaban coautores;
+    - una obra que no existe, cambiada por el documento real del que sale la idea;
+    - DOI y enlaces;
+    - 2 citas que apuntaban a la noticia equivocada.
+  - Se quitaron 2 referencias que no aparecieron en ninguna búsqueda, y una frase con
+    un dato que no se encontró.
+  - Se igualaron 2 datos que no coincidían entre secciones.
+  - La Tabla 1, que era una imagen con 2 de esas referencias mal, quedó como tabla de
+    Word.
+  - Una revisión automática confirmó que cada cita del texto tiene su referencia y
+    cada referencia su cita.
+  - Lo de «cero IA» no se hizo, ni se tocaron las propiedades del archivo: ningún
+    detector es seguro, y la skill no promete lo que marque uno.
+  - Quedaron sin confirmar, y se le avisó:
+    - 3 cifras del informe;
+    - lo que la Tabla 1 dice de cada estudio.
 
 #### PENDIENTE
 
@@ -126,9 +146,7 @@ Aquí no va el nombre del estudiante, que no es del hospital.
   - diga que las referencias no se comprobaron.
 
   Se hace solo si Yesid dice que sí.
-- Del informe en Word, si Yesid lo pide:
-  - revisar las 15 referencias que faltan;
-  - pulir la reflexión que escriba el estudiante.
+- Del informe en Word, si Yesid lo pide: pulir la reflexión que escriba el estudiante.
 
 #### LO QUE SIGUE
 
