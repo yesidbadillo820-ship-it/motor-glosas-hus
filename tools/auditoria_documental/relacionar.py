@@ -67,7 +67,7 @@ if str(AQUI.parent) not in sys.path:
     sys.path.insert(0, str(AQUI.parent))
 from _dinero import a_entero  # noqa: E402
 
-VERSION = "2026-11-19"
+VERSION = "2026-11-19.2"
 CARPETA_SALIDA = "08_CRUCE_DEMANDA_FACTURAS_SOPORTES"
 
 # D07_804006936_139632.pdf · D07_804006936_CGU_183132_1.pdf · D07_804006936_166136.pdf.pdf
@@ -573,12 +573,19 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
         contenedores[o][clave] += 1
         if n == 0:
             contenedores[o]["archivos de los ZIP sin factura"] += archivos_en[c]
+    # Los PDF de factura vacíos (0 bytes): tienen el nombre, pero nada adentro.
+    vacios: dict[int, list[dict]] = defaultdict(list)
+    for v in pdf_de.values():
+        for d in v:
+            if not d["tamano"]:
+                vacios[d["origen"]].append(d)
     # El mismo contenido (la misma huella) bajo números de factura distintos. Solo
-    # se puede saber con la etapa 2, que saca las huellas.
+    # se puede saber con la etapa 2, que saca las huellas. Los vacíos no cuentan:
+    # todos tienen la misma huella sin ser el mismo PDF.
     numeros_por_huella: dict[str, set] = defaultdict(set)
     docs_por_huella: dict[str, list[dict]] = defaultdict(list)
     for d in [x for v in pdf_de.values() for x in v] + sin_reclamar:
-        if d.get("sha256"):
+        if d.get("sha256") and d["tamano"]:
             numeros_por_huella[d["sha256"]].add(d["factura"]["numero"])
             docs_por_huella[d["sha256"]].append(d)
     compartido: dict[str, set] = {}
@@ -625,8 +632,15 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
         "huellas_compartidas": sum(1 for v in numeros_por_huella.values() if len(v) > 1),
         "detalle_compartido": detalle_compartido,
         "carpetas": carpetas,
+        "vacios": vacios,
         "nit": nit,
     }
+
+
+def con_contenido(docs: list[dict]) -> list[dict]:
+    """Los PDF que traen algo adentro: un PDF vacío (0 bytes) no cuenta como PDF de la
+    factura."""
+    return [d for d in docs if d["tamano"]]
 
 
 def carpeta_de_adentro(d: dict) -> str | None:
@@ -739,7 +753,7 @@ def fila_de_factura(
     alguno = False
     for o in origenes:
         pdfs = [d for d in rel["pdf_de"].get(f["numero"], []) if d["origen"] == o]
-        alguno = alguno or bool(pdfs)
+        alguno = alguno or bool(con_contenido(pdfs))
         acomp = rel["acompanantes"].get((f["numero"], o), [])
         fechas = sorted(d["fecha_en_zip"] for d in pdfs if d.get("fecha_en_zip"))
         primero = pdfs[0] if pdfs else None
@@ -778,12 +792,17 @@ def fila_de_factura(
         if not otros
         else "sí: " + ", ".join(otros[:5]) + (f" y {len(otros) - 5} más" if len(otros) > 5 else "")
     )
+    vacios = sum(1 for d in rel["pdf_de"].get(f["numero"], []) if not d["tamano"])
+    titulos.append("PDF vacíos (0 bytes)")
+    fila.append(vacios or None)
     titulos.append("estado")
-    fila.append(
-        "RELACIONADO por el nombre: falta revisar qué trae el PDF"
-        if alguno
-        else "PENDIENTE: no hay PDF con su número en ningún origen (puede tener otro nombre)"
-    )
+    if alguno:
+        estado = "RELACIONADO por el nombre: falta revisar qué trae el PDF"
+    elif vacios:
+        estado = "PENDIENTE: el PDF con su número está vacío (0 bytes)"
+    else:
+        estado = "PENDIENTE: no hay PDF con su número en ningún origen (puede tener otro nombre)"
+    fila.append(estado)
     return fila, titulos
 
 
@@ -870,6 +889,24 @@ def armar_resumen(
             + (f"; distintos por la huella: {rc._miles(huellas)}" if huellas is not None else "")
             + (f"; {rc._miles(dobles)} con «.pdf.pdf»" if dobles else "")
         )
+        vacios = rel.get("vacios", {}).get(o, [])
+        if vacios:
+            numeros = {d["factura"]["numero"] for d in vacios}
+            con_otro = sum(
+                1
+                for n in numeros
+                if any(d["origen"] == o for d in con_contenido(rel["pdf_de"].get(n, [])))
+            )
+            meses = Counter((d.get("fecha_en_zip") or "")[:7] or "sin fecha" for d in vacios)
+            L.append(
+                f"    vacíos (0 bytes): {rc._miles(len(vacios))} PDF de"
+                f" {rc._miles(len(numeros))} facturas reclamadas; fecha en el ZIP: "
+                + " · ".join(f"{m}: {rc._miles(n)}" for m, n in sorted(meses.items()))
+            )
+            L.append(
+                f"      de esas facturas, con otro PDF con contenido en este origen:"
+                f" {rc._miles(con_otro)} (en las tablas de abajo, un PDF vacío no cuenta)"
+            )
     sin_rec = Counter(d["origen"] for d in rel["sin_reclamar"])
     L.append(
         "  con el número de una factura que no está en la lista: "
@@ -931,7 +968,7 @@ def armar_resumen(
     combinaciones = Counter()
     combinaciones_81 = Counter()
     for f in facturas:
-        donde = sorted({d["origen"] for d in rel["pdf_de"].get(f["numero"], [])})
+        donde = sorted({d["origen"] for d in con_contenido(rel["pdf_de"].get(f["numero"], []))})
         clave = " y ".join(f"origen {o}" for o in donde) if donde else "en ninguno"
         combinaciones[clave] += 1
         if f["numero"] in con_81:
@@ -956,7 +993,7 @@ def armar_resumen(
     por_anio: dict[str, Counter] = defaultdict(Counter)
     for f in facturas:
         a = (f["fecha_iso"] or "")[:4] or "sin fecha"
-        donde = {d["origen"] for d in rel["pdf_de"].get(f["numero"], [])}
+        donde = {d["origen"] for d in con_contenido(rel["pdf_de"].get(f["numero"], []))}
         c = por_anio[a]
         c["reclamadas"] += 1
         for o in origenes:
@@ -979,7 +1016,7 @@ def armar_resumen(
                 )
                 or "sin observación"
             )
-            cruce[(dijo, bool(rel["pdf_de"].get(f["numero"])))] += 1
+            cruce[(dijo, bool(con_contenido(rel["pdf_de"].get(f["numero"], []))))] += 1
         for dijo in sorted({k[0] for k in cruce}):
             L.append(
                 f"  {dijo}: {rc._miles(cruce[(dijo, True)] + cruce[(dijo, False)])}"
@@ -1058,7 +1095,7 @@ def tabla_de_la_81(
     for f in facturas:
         if f["numero"] not in con_81:
             continue
-        hay = any(d["origen"] in mirar for d in rel["pdf_de"].get(f["numero"], []))
+        hay = any(d["origen"] in mirar for d in con_contenido(rel["pdf_de"].get(f["numero"], [])))
         s = (recurso or {}).get("facturas", {}).get(f["numero"]) or {}
         dijo = lo_que_dijo_en_el_recurso(s.get("observacion", "")) or "sin observación"
         reclamado = f["reclamado"] or 0

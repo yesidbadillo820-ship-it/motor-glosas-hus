@@ -37,6 +37,10 @@ papel puede ser otro.
 
 PILOTO (G-31). `--piloto N` lee N PDF repartidos en toda la lista y calcula cuánto
 tardaría el resto.
+LAS CLASES SE PUEDEN AFINAR SIN REPETIR EL OCR (versión 2, 19-11): el texto de cada
+página queda en la base. Si cambian las reglas de las clases o de la calidad, al
+volver a correrlo se recalculan con ese texto, en segundos.
+LOS PDF VACÍOS (0 bytes) no se leen: se anotan aparte, con dónde están.
 SE PUEDE CORTAR (Ctrl+C) Y SEGUIR: cada PDF se guarda de una sola vez.
 VARIOS A LA VEZ: el OCR corre en varios procesos (`--procesos`; por defecto, los
 núcleos del PC menos uno, hasta 4).
@@ -51,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import contextlib
 import datetime as dt
 import gzip
 import hashlib
@@ -72,7 +77,7 @@ if str(AQUI) not in sys.path:
 import reconocimiento as rc  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-11-19"
+VERSION = "2026-11-19.2"
 METODO_OCR = "OCR"
 METODO_DIGITAL = "TEXTO_DIGITAL"  # el de la etapa 2
 SIN_LEER = "SIN_LEER"
@@ -141,6 +146,12 @@ _CLASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
             r"EXAMEN\s+FISICO",
             r"\bANAMNESIS\b",
             r"NOTAS?\s+DE\s+(EVOLUCION|ENFERMERIA)",
+            r"EVOLUCION\s+MEDICA",
+            r"NOTAS?\s+MEDICAS?",
+            r"HOJA\s+DE\s+SIGNOS\s+VITALES",
+            r"CONTROL\s+DE\s+LIQUIDOS",
+            r"\bINTERCONSULTA\b",
+            r"VALORACION\s+(INICIAL|MEDICA|POR\s+ESPECIALISTA)",
         ),
         (
             r"\bEVOLUCION\b",
@@ -153,13 +164,33 @@ _CLASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     ),
     (
         "atención de urgencias",
-        (r"\bTRIAGE\b", r"HOJA\s+DE\s+(ATENCION\s+DE\s+)?URGENCIAS"),
+        (
+            r"\bTRIAGE\b",
+            r"HOJA\s+DE\s+(ATENCION\s+DE\s+)?URGENCIAS",
+            r"ATENCION\s+INICIAL\s+DE\s+URGENCIAS",
+        ),
         (r"\bURGENCIAS\b",),
+    ),
+    (
+        "referencia o traslado",
+        (
+            r"REFERENCIA\s+Y\s+CONTRARREFERENCIA",
+            r"HOJA\s+DE\s+(REFERENCIA|TRASLADO|REMISION)",
+            r"TRASLADO\s+ASISTENCIAL",
+        ),
+        (r"\bREMISION\b", r"\bAMBULANCIA\b"),
     ),
     (
         "consentimiento informado",
         (r"CONSENTIMIENTO\s+INFORMADO",),
         (r"\bCONSENTIMIENTO\b",),
+    ),
+    (
+        # Va antes que la autorización: «SOLICITUD DE AUTORIZACIÓN DE SERVICIOS» es
+        # la solicitud, no la autorización.
+        "solicitud de autorización",
+        (r"SOLICITUD\s+DE\s+AUTORIZACION",),
+        (),
     ),
     (
         "autorización",
@@ -173,7 +204,7 @@ _CLASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
         "orden o fórmula médica",
         (
-            r"ORDEN\s+MEDICA",
+            r"ORDEN(ES)?\s+MEDICAS?",
             r"FORMULA\s+MEDICA",
             r"\bPRESCRIPCION\b",
             r"SOLICITUD\s+DE\s+(SERVICIOS|EXAMENES|PROCEDIMIENTOS)",
@@ -191,6 +222,11 @@ _CLASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
             r"\bECOGRAFIA\b",
             r"\bRADIOGRAFIA\b",
             r"VALORES\s+DE\s+REFERENCIA",
+            r"\bTOMOGRAFIA\b",
+            r"RESONANCIA\s+MAGNETICA",
+            r"\bELECTROCARDIOGRAMA\b",
+            r"INFORME\s+DE\s+PATOLOGIA",
+            r"QUIMICA\s+SANGUINEA",
         ),
         (r"\bRESULTADOS?\b", r"\bLABORATORIO\b"),
     ),
@@ -212,7 +248,7 @@ _CLASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
         "recibido del usuario",
         (
-            r"FIRMA\s+DEL\s+(USUARIO|PACIENTE)",
+            r"FIRMA\s+DEL\s+(USUARIO|PACIENTE|ACOMPANANTE|RESPONSABLE)",
             r"RECIBI\s+A\s+SATISFACCION",
             r"COMPROBANTE\s+DE\s+(RECIBIDO|ATENCION)",
             r"CONSTANCIA\s+DE\s+ATENCION",
@@ -240,7 +276,12 @@ _CLASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     ),
     (
         "afiliación",
-        (r"CERTIFICADO\s+DE\s+AFILIACION", r"\bBDUA\b", r"COMPROBADOR\s+DE\s+DERECHOS"),
+        (
+            r"CERTIFICADO\s+DE\s+AFILIACION",
+            r"\bBDUA\b",
+            r"BASE\s+DE\s+DATOS\s+UNICA",
+            r"COMPROBADOR\s+DE\s+DERECHOS",
+        ),
         (r"\bAFILIAD[OA]\b",),
     ),
     (
@@ -267,6 +308,7 @@ CLINICAS = frozenset(
         "historia clínica",
         "epicrisis",
         "atención de urgencias",
+        "referencia o traslado",
         "consentimiento informado",
         "administración de medicamentos",
         "descripción quirúrgica",
@@ -324,14 +366,55 @@ def clasificar_pagina(texto: str) -> tuple[str, str]:
     return mejor[2], mejor[3]
 
 
+# La calidad del OCR. Un pedazo de texto (lo que va entre espacios) está «limpio» si
+# es una palabra, un número (valores, fechas, horas) o un código (FE139632, 500MG).
+# La palabra va toda en mayúsculas, toda en minúsculas o con mayúscula inicial. El
+# ruido del OCR mezcla letras, números y signos sin orden.
+# La primera versión (19-11) solo contaba las palabras de puras letras, y castigaba a
+# las facturas por sus números: una factura inventada, leída sin un error, daba 0,54
+# («regular»). Con esta medida da 0,92; una página de puro ruido da 0,23.
+_PEDAZO_LIMPIO = re.compile(
+    r"^(?:[^\W\d_]+|[$]?\d+(?:[.,:/-]\d+)*%?|[^\W\d_]{1,5}-?\d+[^\W\d_]?|\d+[^\W\d_]{1,3})$"
+)
+_BORDES = ".,;:()[]{}\"'¡!¿?«»*"
+_REGLAS_DE_CALIDAD = 2  # súbalo si cambia _pedazo_limpio: las páginas se recalculan solas
+
+
+def _pedazo_limpio(p: str) -> bool:
+    if not _PEDAZO_LIMPIO.match(p):
+        return False
+    if p.isalpha():
+        return p.isupper() or p.islower() or p.istitle()
+    return True
+
+
 def calidad_del_texto(texto: str) -> float:
-    """Una medida sencilla de qué tan bien salió el OCR: la parte de las palabras de
-    tres o más caracteres que son solo letras. 1 es texto limpio; cerca de 0, ruido."""
-    palabras = [p.strip(".,;:()") for p in re.findall(r"\S+", texto or "")]
-    palabras = [p for p in palabras if len(p) >= 3]
-    if not palabras:
+    """Qué tan bien salió el OCR, de 0 a 1: la parte de los pedazos de tres o más
+    caracteres que están limpios. 1 es texto limpio; cerca de 0, ruido."""
+    pedazos = [p.strip(_BORDES) for p in (texto or "").split()]
+    pedazos = [p for p in pedazos if len(p) >= 3]
+    if not pedazos:
         return 0.0
-    return round(sum(1 for p in palabras if p.isalpha()) / len(palabras), 2)
+    return round(sum(1 for p in pedazos if _pedazo_limpio(p)) / len(pedazos), 2)
+
+
+def _huella_de_las_reglas() -> str:
+    """Cambia sola cuando cambian las clases o la medida de calidad. Entonces las
+    páginas ya leídas se vuelven a clasificar con el texto guardado, sin repetir el OCR."""
+    reglas = (
+        _CLASES,
+        _LARGO_DEL_TITULO,
+        _MAX_POR_FRASE,
+        _MIN_PUNTOS,
+        MIN_CARACTERES,
+        _PEDAZO_LIMPIO.pattern,
+        _BORDES,
+        _REGLAS_DE_CALIDAD,
+    )
+    return "reglas-" + hashlib.sha256(repr(reglas).encode("utf-8")).hexdigest()[:10]
+
+
+VERSION_DE_LAS_REGLAS = _huella_de_las_reglas()
 
 
 def rangos(numeros: list[int]) -> str:
@@ -367,11 +450,39 @@ def ocr_de_la_pagina(pagina, tessdata: str, dpi: int = DPI) -> str:
     return pagina.get_text(textpage=tp)
 
 
+VACIO = "vacío (0 bytes)"
+
+
+@contextlib.contextmanager
+def _sin_avisos_del_ocr():
+    """El OCR (Tesseract) escribe en la pantalla avisos como «Image too small to
+    scale!!» cuando encuentra rayas de 1 o 2 puntos. No son errores, y en la primera
+    corrida del 19-11 llenaron la pantalla. Mientras corre el OCR, lo que escribe por
+    ese lado va a ninguna parte; los errores de verdad siguen llegando, en el resultado."""
+    try:
+        sys.stderr.flush()
+        guardado = os.dup(2)
+    except (OSError, ValueError):  # sin una salida de errores de verdad: no hay que tapar
+        yield
+        return
+    nulo = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(nulo, 2)
+        yield
+    finally:
+        os.dup2(guardado, 2)
+        os.close(guardado)
+        os.close(nulo)
+
+
 def ocr_del_documento(datos: bytes, paginas: list[int] | None, tessdata: str, dpi: int) -> dict:
     """El OCR de las páginas pedidas de un PDF (todas, si `paginas` es None). Puede
     correr en otro proceso: recibe los bytes y devuelve los textos, sin tocar la base."""
-    fitz = rc._pymupdf()
     r: dict = {"total": 0, "textos": {}, "error": None}
+    if not datos:
+        r["error"] = VACIO
+        return r
+    fitz = rc._pymupdf()
     try:
         doc = fitz.open(stream=datos, filetype="pdf")
     except Exception as e:  # noqa: BLE001 — un PDF dañado no detiene la lectura
@@ -382,13 +493,14 @@ def ocr_del_documento(datos: bytes, paginas: list[int] | None, tessdata: str, dp
             r["error"] = "protegido con clave"
             return r
         r["total"] = doc.page_count
-        for n in paginas if paginas is not None else range(1, doc.page_count + 1):
-            if not 1 <= n <= doc.page_count:
-                continue
-            try:
-                r["textos"][n] = (ocr_de_la_pagina(doc[n - 1], tessdata, dpi), None)
-            except Exception as e:  # noqa: BLE001 — una página mala no tumba el PDF
-                r["textos"][n] = ("", f"{type(e).__name__}: {e}"[:200])
+        with _sin_avisos_del_ocr():
+            for n in paginas if paginas is not None else range(1, doc.page_count + 1):
+                if not 1 <= n <= doc.page_count:
+                    continue
+                try:
+                    r["textos"][n] = (ocr_de_la_pagina(doc[n - 1], tessdata, dpi), None)
+                except Exception as e:  # noqa: BLE001 — una página mala no tumba el PDF
+                    r["textos"][n] = ("", f"{type(e).__name__}: {e}"[:200])
     finally:
         doc.close()
     return r
@@ -498,14 +610,20 @@ def abrir(destino: Path) -> sqlite3.Connection | str:
     return con
 
 
+def _lugar(d: dict) -> str:
+    lugar = f"origen {d['origen']}: {d['archivo']}"
+    return lugar + (f" → {d['ruta_interna']}" if d["ruta_interna"] else "")
+
+
 def objetivos(
     con: sqlite3.Connection, facturas: list[dict], rel: dict, primero: set[str], todas: bool
-) -> tuple[list[int], dict[str, list[int]], dict[tuple[str, int], list[str]]]:
-    """(los PDF distintos por leer, en orden; de cada factura, sus PDF distintos; y de
-    cada factura y PDF distinto, dónde están las copias de esa factura). Los de las
-    facturas de `primero` (la 8.1) van antes, y dentro de cada grupo, por ZIP. Una
-    copia se cambia por el primer documento con su misma huella: sus páginas se leen
-    una sola vez."""
+) -> tuple[list[int], dict[str, list[int]], dict[tuple[str, int], list[str]], dict[str, list[str]]]:
+    """(los PDF distintos por leer, en orden; de cada factura, sus PDF distintos; de
+    cada factura y PDF distinto, dónde están las copias de esa factura; y de cada
+    factura, dónde están sus PDF vacíos). Los de las facturas de `primero` (la 8.1) van
+    antes, y dentro de cada grupo, por ZIP. Una copia se cambia por el primer documento
+    con su misma huella: sus páginas se leen una sola vez. Un PDF vacío (0 bytes) no se
+    lee: se anota aparte."""
     ids, donde = {}, {}
     for i, a, r, igual in con.execute(
         "SELECT id, archivo_id, ruta_interna, igual_a FROM documentos"
@@ -517,26 +635,27 @@ def objetivos(
         orden += [f for f in facturas if f["numero"] not in primero]
     por_factura: dict[str, list[int]] = {}
     lugares: dict[tuple[str, int], list[str]] = defaultdict(list)
+    vacios: dict[str, list[str]] = defaultdict(list)
     grupos: tuple[list[int], list[int]] = ([], [])
     vistos: set[int] = set()
     for f in orden:
         docs: list[int] = []
         for d in rel["pdf_de"].get(f["numero"], []):
+            if not d.get("tamano"):
+                vacios[f["numero"]].append(_lugar(d))
+                continue
             original = ids.get((d["archivo_id"], d["ruta_interna"]))
             if original is None:
                 continue
             if original not in docs:
                 docs.append(original)
-            lugar = f"origen {d['origen']}: {d['archivo']}"
-            if d["ruta_interna"]:
-                lugar += f" → {d['ruta_interna']}"
-            lugares[(f["numero"], original)].append(lugar)
+            lugares[(f["numero"], original)].append(_lugar(d))
             if original not in vistos:
                 vistos.add(original)
                 grupos[0 if f["numero"] in primero else 1].append(original)
         por_factura[f["numero"]] = docs
     lista = sorted(grupos[0], key=donde.get) + sorted(grupos[1], key=donde.get)
-    return lista, por_factura, lugares
+    return lista, por_factura, lugares, vacios
 
 
 def _en_lotes(con: sqlite3.Connection, sql: str, ids: list[int]):
@@ -652,7 +771,7 @@ def guardar_documento(
                 calidad = calidad_del_texto(texto) if metodo == METODO_OCR else None
             con.execute(
                 "INSERT INTO folios VALUES (?,?,?,?,?,?,?,?)",
-                (d, p, metodo, len(texto.strip()), calidad, clase, frase, VERSION),
+                (d, p, metodo, len(texto.strip()), calidad, clase, frase, VERSION_DE_LAS_REGLAS),
             )
         error = resultado.get("error") or (f"{errores} página(s) sin OCR" if errores else None)
         con.execute(
@@ -672,6 +791,48 @@ def guardar_documento(
         con.execute("ROLLBACK")
         raise
     return total, con_ocr, errores
+
+
+def reclasificar(con: sqlite3.Connection, documentos: list[int]) -> int:
+    """Vuelve a clasificar, con el texto que ya está en la base, las páginas que se
+    clasificaron con otras reglas (las de una versión anterior). No repite el OCR.
+    Devuelve cuántas páginas pasaron por las reglas nuevas."""
+    pendientes = [
+        (d, p, metodo, texto or "")
+        for d, p, metodo, version, texto in _en_lotes(
+            con,
+            "SELECT f.documento_id, f.pagina, f.metodo, f.version, p.texto FROM folios f "
+            "LEFT JOIN paginas p ON p.documento_id = f.documento_id AND p.pagina = f.pagina "
+            "AND p.metodo = f.metodo WHERE f.documento_id IN ({marcas})",
+            documentos,
+        )
+        if version != VERSION_DE_LAS_REGLAS
+    ]
+    if not pendientes:
+        return 0
+    con.execute("BEGIN")
+    try:
+        for d, p, metodo, texto in pendientes:
+            if metodo == SIN_LEER:
+                clase, frase, calidad = NO_SE_LEYO, "", None
+            else:
+                clase, frase = clasificar_pagina(texto)
+                calidad = calidad_del_texto(texto) if metodo == METODO_OCR else None
+            con.execute(
+                "UPDATE folios SET clase=?, evidencia=?, calidad=?, version=? "
+                "WHERE documento_id=? AND pagina=?",
+                (clase, frase, calidad, VERSION_DE_LAS_REGLAS, d, p),
+            )
+            if metodo == METODO_OCR:
+                con.execute(
+                    "UPDATE paginas SET calidad=? WHERE documento_id=? AND pagina=? AND metodo=?",
+                    (calidad, d, p, METODO_OCR),
+                )
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
+    return len(pendientes)
 
 
 def leer_todo(
@@ -737,6 +898,9 @@ def leer_todo(
                 except Exception as e:  # noqa: BLE001 — ZIP dañado o cifrado, o archivo que ya no está
                     falla = {"total": 0, "textos": {}, "error": f"no abre: {type(e).__name__}"}
                     anotar(info, falla, desde)
+                    continue
+                if not datos:
+                    anotar(info, {"total": 0, "textos": {}, "error": VACIO}, desde)
                     continue
                 futuro = grupo.submit(ocr_del_documento, datos, info["ocr"], tessdata, dpi)
                 en_vuelo[futuro] = (info, desde)
@@ -855,6 +1019,32 @@ def palabras_sin_clase(folios: dict[int, list[tuple]], cuantas: int = 200) -> li
     return [(p, n, paginas[p]) for p, n in por_pdf.most_common(cuantas)]
 
 
+LARGO_DEL_COMIENZO = 150  # lo que se muestra del comienzo de cada página, en el Excel
+
+
+def comienzo(texto: str, largo: int = LARGO_DEL_COMIENZO) -> str:
+    """Las primeras letras de la página, en una sola línea: casi siempre traen el
+    título. Solo van al Excel, que se queda en el PC."""
+    return normalizar(texto)[:largo]
+
+
+def comienzos_sin_clase(folios: dict[int, list[tuple]], cuantos: int = 300) -> list[tuple]:
+    """Cómo empiezan las páginas sin clase, con los números cambiados por 9 para que
+    se junten las del mismo formulario. Las que más se repiten son formatos que las
+    reglas todavía no reconocen."""
+    paginas: Counter = Counter()
+    pdfs: dict[str, set[int]] = defaultdict(set)
+    for d, filas in folios.items():
+        for _p, clase, _f, _m, _c, texto in filas:
+            if clase != SIN_CLASE:
+                continue
+            clave = re.sub(r"\d", "9", comienzo(texto, 60))
+            paginas[clave] += 1
+            pdfs[clave].add(d)
+    orden = sorted(paginas, key=lambda k: (-len(pdfs[k]), -paginas[k], k))
+    return [(k, len(pdfs[k]), paginas[k]) for k in orden[:cuantos]]
+
+
 # ═══════════════════════════════════════════════════════════════════════
 #  El resumen y el Excel
 # ═══════════════════════════════════════════════════════════════════════
@@ -873,6 +1063,16 @@ def _dijo(recurso: dict | None, numero: str) -> str:
     return rl.lo_que_dijo_en_el_recurso(s.get("observacion", ""))
 
 
+def _problema(error: str) -> str:
+    if error.startswith(VACIO):
+        return "vacíos (0 bytes)"
+    if "protegido" in error:
+        return "protegidos con clave"
+    if error.startswith("no abre"):
+        return "no abren"
+    return "con páginas sin OCR"
+
+
 def armar_resumen(
     facturas: list[dict],
     primero: set[str],
@@ -882,7 +1082,9 @@ def armar_resumen(
     folios: dict[int, list[tuple]],
     errores: dict[int, str],
     corrida: dict,
+    vacios: dict[str, list[str]] | None = None,
 ) -> str:
+    vacios = vacios or {}
     L: list[str] = []
     L.append(f"LO QUE TRAE CADA PÁGINA DEL PDF DE CADA FACTURA (versión {VERSION}) — PRELIMINAR")
     L.append(f"Hecho: {dt.datetime.now():%d-%m-%Y %H:%M}")
@@ -890,26 +1092,35 @@ def armar_resumen(
         L.append(f"PILOTO: en esta corrida se leyeron {rc._miles(corrida['documentos'])} PDF.")
     glosadas = [f for f in facturas if f["numero"] in primero]
     con_pdf = [f for f in glosadas if por_factura.get(f["numero"])]
+    solo_vacio = [
+        f for f in glosadas if not por_factura.get(f["numero"]) and vacios.get(f["numero"])
+    ]
     leidas = [f for f in con_pdf if resumenes[f["numero"]]["leidas"]]
     L.append("")
     L.append(f"FACTURAS CON LA GLOSA 8.1: {rc._miles(len(glosadas))}")
     L.append(f"  con PDF con su número: {rc._miles(len(con_pdf))}")
-    L.append(f"  sin PDF con su número: {rc._miles(len(glosadas) - len(con_pdf))}")
+    if solo_vacio:
+        L.append(
+            f"  con PDF con su número, pero vacío (0 bytes), y ninguno con contenido:"
+            f" {rc._miles(len(solo_vacio))}"
+        )
+    L.append(
+        f"  sin PDF con su número: {rc._miles(len(glosadas) - len(con_pdf) - len(solo_vacio))}"
+    )
     L.append(f"  con su PDF ya leído: {rc._miles(len(leidas))}")
     docs = sorted({d for f in con_pdf for d in por_factura[f["numero"]]})
     hechos = [d for d in docs if d in folios or d in errores]
     L.append("")
     L.append(f"PDF DISTINTOS DE ESAS FACTURAS: {rc._miles(len(docs))}")
     L.append(f"  leídos: {rc._miles(len(hechos))} · faltan: {rc._miles(len(docs) - len(hechos))}")
-    problemas = Counter(
-        "protegidos"
-        if "protegido" in e
-        else "no abren"
-        if "no abre" in e
-        else "con páginas sin OCR"
-        for d, e in errores.items()
-        if d in set(docs)
-    )
+    n_vacios = sum(len(vacios.get(f["numero"], [])) for f in glosadas)
+    if n_vacios:
+        L.append(
+            f"  además, PDF vacíos (0 bytes), que no se leen: {rc._miles(n_vacios)}, de"
+            f" {rc._miles(sum(1 for f in glosadas if vacios.get(f['numero'])))} facturas"
+        )
+    en_docs = set(docs)
+    problemas = Counter(_problema(e) for d, e in errores.items() if d in en_docs)
     if problemas:
         L.append(
             "  con algún problema: "
@@ -922,6 +1133,11 @@ def armar_resumen(
         f"PÁGINAS: {rc._miles(len(paginas))} · con texto digital: {rc._miles(metodos[METODO_DIGITAL])}"
         f" · con OCR: {rc._miles(metodos[METODO_OCR])} · sin leer: {rc._miles(metodos[SIN_LEER])}"
     )
+    if corrida.get("reclasificadas"):
+        L.append(
+            f"  clases y calidad recalculadas con el texto guardado, sin repetir el OCR:"
+            f" {rc._miles(corrida['reclasificadas'])} páginas"
+        )
     calidades = [h[4] for h in paginas if h[3] == METODO_OCR and h[4] is not None]
     if calidades:
         buena = sum(1 for c in calidades if c >= 0.8)
@@ -962,8 +1178,17 @@ def armar_resumen(
     for pregunta, _clases in PREGUNTAS:
         n = sum(1 for f in leidas if resumenes[f["numero"]]["respuestas"][pregunta] == "sí")
         L.append(f"  {pregunta}: {rc._miles(n)}")
-    n = sum(1 for f in leidas if resumenes[f["numero"]]["clases"] <= COBRO)
-    L.append(f"  solo cobro (factura o detalle de cargos), o nada que se reconozca: {rc._miles(n)}")
+    solo_cobro = [f for f in leidas if resumenes[f["numero"]]["clases"] <= COBRO]
+    L.append(
+        f"  solo cobro (factura o detalle de cargos), o nada que se reconozca:"
+        f" {rc._miles(len(solo_cobro))}"
+    )
+    n = sum(
+        1
+        for f in solo_cobro
+        if resumenes[f["numero"]]["sin_clase"] or resumenes[f["numero"]]["ilegibles"]
+    )
+    L.append(f"    de esas, con páginas sin clase o ilegibles, que hay que mirar: {rc._miles(n)}")
     n = sum(1 for f in leidas if resumenes[f["numero"]]["numero_visto"])
     L.append(f"  el número de la factura aparece en alguna página: {rc._miles(n)}")
     L.append("")
@@ -991,7 +1216,7 @@ def armar_resumen(
         "  - Que el PDF traiga un soporte no prueba que Comparta lo recibiera con la acreencia."
     )
     L.append("  - «Página» es la del PDF; el folio sellado en el papel puede ser otro.")
-    return "\n".join(L) + "\n"
+    return "\n".join(x.rstrip() for x in L) + "\n"
 
 
 def exportar(
@@ -1006,7 +1231,9 @@ def exportar(
     resumenes: dict[str, dict],
     folios: dict[int, list[tuple]],
     errores: dict[int, str],
+    vacios: dict[str, list[str]] | None = None,
 ) -> Path:
+    vacios = vacios or {}
     mem = sqlite3.connect(":memory:")
     titulos = [
         "factura",
@@ -1022,6 +1249,7 @@ def exportar(
         *[p for p, _c in PREGUNTAS],
         "el número de la factura aparece en alguna página",
         "dónde está el PDF",
+        "PDF vacíos (0 bytes)",
         "estado",
     ]
     filas = []
@@ -1031,7 +1259,9 @@ def exportar(
         r = resumenes[f["numero"]]
         docs = por_factura[f["numero"]]
         problemas = [errores[d] for d in docs if d in errores]
-        if not docs:
+        if not docs and vacios.get(f["numero"]):
+            estado = f"NO SE PUEDE LEER: el PDF con su número está {VACIO}"
+        elif not docs:
             estado = "PENDIENTE: no hay PDF con su número en ningún origen"
         elif r["leidas"]:
             estado = "LEÍDO: clase preliminar por palabras, falta la revisión humana"
@@ -1058,6 +1288,7 @@ def exportar(
                 *[r["respuestas"][p] for p, _c in PREGUNTAS],
                 ("sí" if r["numero_visto"] else "no") if r["leidas"] else "",
                 " || ".join(donde),
+                " | ".join(vacios.get(f["numero"], [])),
                 estado,
             ]
         )
@@ -1076,6 +1307,7 @@ def exportar(
                         p,
                         clase,
                         frase,
+                        comienzo(texto),
                         metodo,
                         calidad,
                         "sí" if numero_en_el_texto(f["numero"], texto) else "no",
@@ -1091,11 +1323,18 @@ def exportar(
             "página del PDF",
             "qué es (preliminar)",
             "la frase que lo muestra",
+            "cómo empieza la página",
             "cómo se leyó",
             "calidad del OCR (0 a 1)",
             "el número de la factura está en la página",
         ],
         paginas,
+    )
+    consultas["Comienzos_sin_clase"] = rl._hoja(
+        mem,
+        "comienzos",
+        ["cómo empieza la página (los números van como 9)", "PDF en que sale", "páginas"],
+        comienzos_sin_clase(folios),
     )
     consultas["Palabras_sin_clase"] = rl._hoja(
         mem,
@@ -1210,9 +1449,15 @@ def main(argv: list[str] | None = None) -> int:
             f"  {rc._miles(len(facturas))} facturas reclamadas; con la glosa 8.1: {rc._miles(len(primero))}."
         )
         rel = rl.relacionar(facturas, rl.documentos_de_los_origenes(con), nit)
-        lista_docs, por_factura, lugares = objetivos(con, facturas, rel, primero, a.todas)
+        lista_docs, por_factura, lugares, vacios = objetivos(con, facturas, rel, primero, a.todas)
+        # Lo terminado no se repite. Solo se reintenta un PDF al que le falló el OCR de
+        # alguna página; uno vacío, dañado o con clave no cambia por volverlo a leer.
         bien = {
-            d for (d,) in con.execute("SELECT documento_id FROM folios_hechos WHERE error IS NULL")
+            d
+            for (d,) in con.execute(
+                "SELECT documento_id FROM folios_hechos WHERE error IS NULL "
+                "OR error NOT LIKE '%sin OCR'"
+            )
         }
         pendientes = [d for d in lista_docs if d not in bien]
         faltan_todos = paginas_sin_texto(con, pendientes)
@@ -1259,13 +1504,19 @@ def main(argv: list[str] | None = None) -> int:
         corrida["piloto"] = bool(a.piloto)
         corrida["faltan_ocr"] = max(0, faltan_todos - por_ocr) if a.piloto else 0
         todos = sorted({d for docs in por_factura.values() for d in docs})
+        corrida["reclasificadas"] = reclasificar(con, todos)
+        if corrida["reclasificadas"]:
+            avance.decir(
+                f"  Clases recalculadas con el texto guardado, sin repetir el OCR:"
+                f" {rc._miles(corrida['reclasificadas'])} páginas."
+            )
         folios = folios_de(con, todos)
         errores = errores_de(con, todos)
     finally:
         con.close()
     resumenes = {n: resumen_de_factura(n, docs, folios) for n, docs in por_factura.items()}
     resumen = armar_resumen(
-        facturas, primero, recurso, por_factura, resumenes, folios, errores, corrida
+        facturas, primero, recurso, por_factura, resumenes, folios, errores, corrida, vacios
     )
     marca = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     control = destino / "00_CONTROL_Y_BITACORA"
@@ -1290,6 +1541,7 @@ def main(argv: list[str] | None = None) -> int:
                 resumenes,
                 folios,
                 errores,
+                vacios,
             )
         )
     herramientas = destino / "13_HERRAMIENTAS_Y_SCRIPTS"

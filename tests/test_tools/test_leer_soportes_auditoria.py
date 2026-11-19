@@ -107,12 +107,15 @@ _PDF_139632 = [
 ]
 
 
-def _armar(tmp_path: Path, pdf_139632: bytes) -> tuple[Path, Path, Path, Path]:
+def _armar(
+    tmp_path: Path, pdf_139632: bytes, mas: dict[str, bytes] | None = None
+) -> tuple[Path, Path, Path, Path]:
     """Las dos descargas del caso, inventadas y ya pasadas por las etapas 1 y 2.
     - 139632 (8.1): su PDF de 4 páginas, en la acreencia y, idéntico, en un ZIP de
       adentro del recurso;
     - 150000 (8.1): sin PDF;
-    - 139700 y CGU-183132 (sin 8.1): un PDF cada una."""
+    - 139700 y CGU-183132 (sin 8.1): un PDF cada una.
+    `mas` son archivos de más en el ZIP de la acreencia, en la misma carpeta."""
     o1, o2 = tmp_path / "recurso", tmp_path / "acreencia"
     o1.mkdir()
     o2.mkdir()
@@ -147,6 +150,7 @@ def _armar(tmp_path: Path, pdf_139632: bytes) -> tuple[Path, Path, Path, Path]:
                 f"{carpeta}/D07_804006936_CGU_183132.pdf": _pdf_de_paginas(
                     [("digital", _FACTURA_CGU)]
                 ),
+                **{f"{carpeta}/{nombre}": datos for nombre, datos in (mas or {}).items()},
             }
         )
     )
@@ -258,6 +262,18 @@ def _base(destino: Path) -> sqlite3.Connection:
         ("hola", "ilegible o en blanco"),
         ("", "ilegible o en blanco"),
         ("UN TEXTO CUALQUIERA QUE NO DICE NADA DE NINGÚN SOPORTE CONOCIDO", "sin clase"),
+        # Las frases que se sumaron en la versión 2 (19-11).
+        (
+            "SOLICITUD DE AUTORIZACIÓN DE SERVICIOS DE SALUD, EPS DE PRUEBA",
+            "solicitud de autorización",
+        ),
+        ("HOJA DE REFERENCIA Y CONTRARREFERENCIA DEL PACIENTE DE PRUEBA", "referencia o traslado"),
+        ("EVOLUCIÓN MÉDICA DEL DÍA, PACIENTE ESTABLE, SIN NOVEDAD DE PRUEBA", "historia clínica"),
+        (
+            "TOMOGRAFÍA DE CRÁNEO SIMPLE: SIN HALLAZGOS, INFORME DE PRUEBA",
+            "resultado de apoyo diagnóstico",
+        ),
+        ("ÓRDENES MÉDICAS: LÍQUIDOS ENDOVENOSOS, CONTROL DE PRUEBA", "orden o fórmula médica"),
     ],
 )
 def test_clasifica_cada_pagina_por_sus_palabras(texto, clase):
@@ -613,3 +629,144 @@ def test_el_ocr_de_verdad_en_dos_procesos(tmp_path):
     pagina = [p for p in _hoja(destino, "Paginas") if p["factura"] == "139632"][1]
     assert pagina["cómo se leyó"] == "OCR"
     assert pagina["calidad del OCR (0 a 1)"] >= 0.8
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  5 · La versión 2 (19-11, después del piloto en el PC)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def test_las_clases_se_recalculan_con_el_texto_guardado_sin_repetir_el_ocr(
+    caso, ocr_falso, monkeypatch, capsys
+):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    ocr_falso.clear()
+    capsys.readouterr()
+    # Otras reglas (como si se afinaran las clases): todo lo que trae texto es «contrato».
+    monkeypatch.setattr(ls, "VERSION_DE_LAS_REGLAS", "reglas-nuevas")
+    monkeypatch.setattr(
+        ls,
+        "clasificar_pagina",
+        lambda texto: ("contrato", "") if texto.strip() else (ls.ILEGIBLE, ""),
+    )
+    assert _correr(destino, tessdata) == 0
+    assert ocr_falso == []  # el OCR no se repite
+    assert "sin repetir el OCR: 4 páginas." in capsys.readouterr().out
+    paginas = [p for p in _hoja(destino, "Paginas") if p["factura"] == "139632"]
+    assert [p["qué es (preliminar)"] for p in paginas] == [
+        "contrato",
+        "contrato",
+        "contrato",
+        "ilegible o en blanco",
+    ]
+    # Con las mismas reglas, la siguiente corrida no recalcula nada.
+    assert _correr(destino, tessdata) == 0
+    assert "sin repetir el OCR" not in capsys.readouterr().out
+
+
+def test_la_huella_de_las_reglas_es_la_misma_en_cada_corrida():
+    assert ls._huella_de_las_reglas() == ls.VERSION_DE_LAS_REGLAS
+    assert ls.VERSION_DE_LAS_REGLAS.startswith("reglas-")
+
+
+def test_la_calidad_no_castiga_los_numeros_ni_los_codigos_de_una_factura():
+    # Así lee el OCR una factura sin un error: la primera medida le daba 0,54.
+    leida = (
+        "FACTURA ELECTRONICA DE VENTA No. FE139632 Fecha: 02/01/2019 10:35 CODIGO 890701"
+        " CONSULTA DE URGENCIAS 1 35.000,00 TOTAL A PAGAR $51.500,00"
+    )
+    assert ls.calidad_del_texto(leida) >= 0.8
+    # El ruido mezcla mayúsculas y minúsculas sin orden, y signos.
+    assert ls.calidad_del_texto("oESE INTAFIELElric EENa aAE —-— == Tar E") < 0.5
+
+
+def test_un_pdf_vacio_no_se_lee_y_se_anota_aparte(tmp_path, ocr_falso):
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"D07_804006936_150000.pdf.pdf": b""}
+    )
+    assert _correr(destino, tessdata) == 0
+    assert ocr_falso == [3, 4]  # solo las escaneadas de la 139632
+    b = _por_factura(destino)["150000"]
+    assert b["estado"] == "NO SE PUEDE LEER: el PDF con su número está vacío (0 bytes)"
+    assert "origen 2: D07_804006936_SOPORTES.1.zip" in b["PDF vacíos (0 bytes)"]
+    texto = _resumen(destino)
+    assert "  con PDF con su número, pero vacío (0 bytes), y ninguno con contenido: 1" in texto
+    assert "  sin PDF con su número: 0" in texto
+    assert "  además, PDF vacíos (0 bytes), que no se leen: 1, de 1 facturas" in texto
+
+
+def test_el_cruce_cuenta_aparte_los_pdf_vacios(tmp_path):
+    from .test_relacionar_auditoria import _hoja as hoja_del_cruce
+    from .test_relacionar_auditoria import _resumen as resumen_del_cruce
+
+    _o1, _o2, destino, _tessdata = _armar(
+        tmp_path,
+        _pdf_de_paginas(_PDF_139632),
+        {"D07_804006936_150000.pdf.pdf": b"", "D07_804006936_139700.pdf.pdf": b""},
+    )
+    import relacionar as rl
+
+    assert rl.main(["--destino", str(destino)]) == 0
+    texto = resumen_del_cruce(destino)
+    assert (
+        "    vacíos (0 bytes): 2 PDF de 2 facturas reclamadas; fecha en el ZIP: 2022-11: 2" in texto
+    )
+    assert (
+        "      de esas facturas, con otro PDF con contenido en este origen: 1"
+        " (en las tablas de abajo, un PDF vacío no cuenta)"
+    ) in texto
+    # Dos vacíos tienen la misma huella sin ser el mismo PDF: no se cuentan como idénticos.
+    assert "PDF idénticos bajo números de factura distintos: ninguno" in texto
+    f = {str(x["factura"]): x for x in hoja_del_cruce(destino, "Facturas")}
+    assert f["150000"]["estado"] == "PENDIENTE: el PDF con su número está vacío (0 bytes)"
+    assert f["150000"]["PDF vacíos (0 bytes)"] == 1
+    assert f["139700"]["estado"].startswith("RELACIONADO")
+
+
+def test_un_pdf_con_clave_no_se_vuelve_a_intentar(tmp_path, ocr_falso, capsys):
+    doc = pymupdf.open()
+    doc.new_page()
+    con_clave = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="x", owner_pw="y")
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"D07_804006936_150000.pdf": con_clave}
+    )
+    assert _correr(destino, tessdata) == 0
+    assert _por_factura(destino)["150000"]["estado"] == "NO SE PUDO LEER: protegido con clave"
+    assert "con algún problema: protegidos con clave: 1" in _resumen(destino)
+    capsys.readouterr()
+    assert _correr(destino, tessdata) == 0
+    assert "En esta corrida: 0 PDF" in capsys.readouterr().out
+
+
+def test_los_avisos_del_ocr_no_salen_en_pantalla(capfd):
+    with ls._sin_avisos_del_ocr():
+        os.write(2, b"Image too small to scale!! (2x36 vs min width of 3)\n")
+    os.write(2, b"esto si se ve\n")
+    assert capfd.readouterr().err == "esto si se ve\n"
+
+
+def test_el_excel_dice_como_empieza_cada_pagina(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    paginas = [p for p in _hoja(destino, "Paginas") if p["factura"] == "139632"]
+    assert paginas[0]["cómo empieza la página"].startswith("CLINICA DE PRUEBA S.A.S. NIT 804006936")
+    assert "FACTURA ELECTRONICA DE VENTA" in paginas[0]["cómo empieza la página"]
+    assert _hoja(destino, "Comienzos_sin_clase") == []  # en este caso todo tuvo clase
+
+
+def test_los_formatos_sin_clase_se_juntan_con_los_numeros_como_9():
+    folios = {
+        1: [
+            (1, ls.SIN_CLASE, "", "OCR", 0.9, "FORMATO DE PRUEBA NÚMERO 123 DEL 12/03/2020"),
+            (2, "factura", "", "OCR", 0.9, "FACTURA ELECTRONICA DE VENTA"),
+        ],
+        2: [(1, ls.SIN_CLASE, "", "OCR", 0.9, "Formato de prueba número 456 del 15/04/2021")],
+    }
+    assert ls.comienzos_sin_clase(folios) == [("FORMATO DE PRUEBA NUMERO 999 DEL 99/99/9999", 2, 2)]
+
+
+def test_el_resumen_no_deja_espacios_al_final_de_las_lineas(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata, "--todas") == 0
+    assert all(linea == linea.rstrip() for linea in _resumen(destino).splitlines())
