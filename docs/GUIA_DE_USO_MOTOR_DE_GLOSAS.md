@@ -1477,7 +1477,7 @@ los roles.
 | **Buscar** | Busca por paciente, entidad, código o CUPS. |
 | **Las entidades** y **los estados** | Filtran la lista. Los estados son sin responder, requiere soportes, ratificada, conciliada y otros. |
 | **Filtros avanzados ▾** | Más filtros. |
-| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. |
+| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. |
 | **Exportar XLSX** | Excel simple, con los filtros puestos. |
 | **CSV** | La lista en CSV. |
 

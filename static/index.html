@@ -31402,7 +31402,21 @@ async function exportarFormatoDGH(){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     hideLoading();
-    toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárguelo al DGH.','success');
+    // 19-11-2026: las glosas cuyo escrito trae instrucciones del motor (NO LISTO,
+    // recuadro «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR») no van en el archivo.
+    var conInstr = parseInt(r.headers.get('X-Glosas-Con-Instrucciones')||'0',10)||0;
+    if(conInstr>0){
+      var facts = [];
+      try { facts = JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Con-Instrucciones')||'%5B%5D')); } catch(_e){ facts = []; }
+      var lista = facts.slice(0,6).join(', ') + (facts.length>6 ? ' y ' + (facts.length-6) + ' más' : '');
+      toast('Formato DGH listo, pero incompleto',
+        (conInstr===1 ? '1 glosa no va en este archivo' : conInstr+' glosas no van en este archivo') +
+        ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar' +
+        (lista ? ': ' + lista + '.' : '.'),
+        'warning',{duracion:20000});
+    } else {
+      toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárguelo al DGH.','success');
+    }
   }catch(e){
     hideLoading();
     toast('Error','Conexión: ' + e.message,'error');

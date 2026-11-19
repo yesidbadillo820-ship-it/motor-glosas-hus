@@ -161,4 +161,6 @@ def test_los_perfiles_ya_no_piden_un_contrato_sin_fecha():
     from app.services import perfil_eps
 
     texto = repr(perfil_eps.__dict__)
-    assert "si dice NO AFIRMAR o SIN CONTRATO, no nombres contrato" in texto
+    # 19-11-2026: los perfiles ya no nombran la marca, que la IA copiaba.
+    assert "si no trae número de contrato o dice SIN CONTRATO, no nombres contrato" in texto
+    assert "NO AFIRMAR" not in texto

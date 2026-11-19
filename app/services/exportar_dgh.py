@@ -43,6 +43,7 @@ argumento jurídico final.
 from __future__ import annotations
 
 import html as _html
+import logging
 import re
 from datetime import datetime
 from io import BytesIO
@@ -54,6 +55,33 @@ from app.services import nota_del_pie
 from app.models.db import ConceptoGlosaRecord, GlosaRecord
 from app.utils.excel_seguro import sanear_celda_excel
 from app.utils.html_a_texto import quitar_cuadros_de_trabajo
+
+logger = logging.getLogger(__name__)
+
+# 19-11-2026 — decisión de Yesid del 19-11 («Los dos (Recomendado)»). Un escrito
+# que trae instrucciones del motor no va en el Excel para DGH. En el lote del
+# Dispensario del 19-11, nueve respuestas llegaron al DGH con «EL CONTRATO Y LA
+# TARIFA SE DECLARAN NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)». El motor las
+# dejaba NO LISTO con el recuadro «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»,
+# pero este Excel les quitaba el recuadro (`quitar_cuadros_de_trabajo`) y las
+# exportaba igual, sin ningún aviso. Ahora esa glosa queda por fuera, con todos
+# sus renglones, y la descarga dice cuántas y de qué facturas. El criterio es el
+# mismo del recuadro: `glosa_service.anotaciones_del_prompt`.
+ENCABEZADO_CON_INSTRUCCIONES = "X-Glosas-Con-Instrucciones"
+ENCABEZADO_FACTURAS_CON_INSTRUCCIONES = "X-Facturas-Con-Instrucciones"
+
+
+def instrucciones_del_motor(observacion: str, textos_del_caso: str = "") -> list[str]:
+    """Las instrucciones del motor que quedaron en el texto que va al DGH.
+
+    Las mismas que dejan el escrito NO LISTO en el motor
+    (`glosa_service.anotaciones_del_prompt`). `textos_del_caso` son la glosa de
+    la entidad y sus conceptos: un corchete que viene de ahí no cuenta.
+    """
+    from app.services.glosa_service import anotaciones_del_prompt
+
+    return anotaciones_del_prompt(observacion or "", textos_del_caso or "")
+
 
 try:
     from openpyxl import Workbook
@@ -450,8 +478,13 @@ def generar_filas_dgh(
     db: Session,
     glosas: list[GlosaRecord],
     fecha_cargue: Optional[datetime] = None,
+    fuera: Optional[list[dict]] = None,
 ) -> list[dict]:
-    """Arma las filas (una por concepto) listas para escribir al Excel."""
+    """Arma las filas (una por concepto) listas para escribir al Excel.
+
+    Una glosa cuyo texto trae instrucciones del motor no va (19-11-2026): si se
+    pasa `fuera`, ahí se anota `{"factura", "glosa_id", "marcas"}` de cada una.
+    """
     if fecha_cargue is None:
         fecha_cargue = datetime.now()
     fcargue = _fmt_fecha(fecha_cargue)
@@ -479,6 +512,28 @@ def generar_filas_dgh(
         valor_factura = float(g.valor_factura or 0.0)
 
         conceptos = conceptos_por_glosa.get(g.id, [])
+        # Lo que irá en OBSERVACION, renglón por renglón, y si trae instrucciones.
+        obs_conceptos = [
+            limpiar_dictamen_para_dgh(c.dictamen_html or g.dictamen or "", g) for c in conceptos
+        ]
+        textos_del_caso = "\n".join(
+            [g.texto_glosa_original or "", g.observacion_eps or ""]
+            + [c.observacion_eps or "" for c in conceptos]
+        )
+        marcas: list[str] = []
+        for obs in obs_conceptos or [observacion_limpia]:
+            for m in instrucciones_del_motor(obs, textos_del_caso):
+                if m not in marcas:
+                    marcas.append(m)
+        if marcas:
+            logger.warning(
+                f"[DGH] {factura or g.id}: el escrito trae instrucciones del motor "
+                f"{marcas[:3]}; no va en el Excel para DGH."
+            )
+            if fuera is not None:
+                fuera.append({"factura": factura, "glosa_id": g.id, "marcas": marcas})
+            continue
+
         if not conceptos:
             # Fallback: 1 fila con los datos de la glosa misma
             # Ronda 42: también aplicar extracción de descripción de servicio
@@ -518,7 +573,7 @@ def generar_filas_dgh(
             continue
 
         # Una fila por concepto (formato canónico DGH)
-        for c in conceptos:
+        for c, obs_c in zip(conceptos, obs_conceptos):
             # Ronda 39: fallback para descripción del servicio
             desc_servicio = (c.cups_descripcion or "").strip()
             if not desc_servicio:
@@ -557,7 +612,7 @@ def generar_filas_dgh(
                 "FECHA DE CARGUE": fcargue,
                 "CODIGO RESPUESTA": codigo_resp,
                 "VALOR ACEPTADO": valor_aceptado,
-                "OBSERVACION": limpiar_dictamen_para_dgh(c.dictamen_html or g.dictamen or "", g),
+                "OBSERVACION": obs_c,
             }
             filas.append(fila)
 
@@ -568,8 +623,13 @@ def generar_excel_dgh(
     db: Session,
     glosas: list[GlosaRecord],
     fecha_cargue: Optional[datetime] = None,
+    fuera: Optional[list[dict]] = None,
 ) -> BytesIO:
-    """Construye el Excel con exactamente las 26 columnas DGH."""
+    """Construye el Excel con exactamente las 26 columnas DGH.
+
+    `fuera` recibe las glosas que no van porque su texto trae instrucciones del
+    motor (ver `generar_filas_dgh`).
+    """
     if not EXCEL_OK:
         raise ImportError("openpyxl no instalado")
 
@@ -586,7 +646,7 @@ def generar_excel_dgh(
         cell.fill = header_fill
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    filas = generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue)
+    filas = generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue, fuera=fuera)
     for i, fila in enumerate(filas, start=2):
         for col_idx, col in enumerate(COLUMNAS_DGH, start=1):
             # Ronda 30: sanear — un carácter de control en cualquier
