@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import time
 from dataclasses import asdict
 from pathlib import Path
 from urllib.parse import urlparse
@@ -413,8 +414,11 @@ class TestElLanzador:
         assert "-m pip install --user" in texto and "playwright openpyxl" in texto
         assert "-m playwright install chromium" in texto
         # La persona entra en la ventana: la consola no pide la clave (19-11-2026).
-        assert texto.count("--con-cabeza --entrar-a-mano") == 4
+        assert texto.count("--con-cabeza --entrar-a-mano") == 5
         assert "--piloto --solo" in texto and "--masivo --lista" in texto
+        # Versión D: el masivo en varias ventanas, cada una con su parte.
+        assert '--parte "%KPART%/%NPART%"' in texto
+        assert 'if "%OPC%"=="5" goto partes' in texto and 'if "%OPC%"=="6" goto fin' in texto
         assert "Python.Python.3.12" in texto  # instala Python si falta, sin administrador
         assert "responder_glosas_nueva_eps.py" in texto
         assert "textos_respuesta_nueva_eps.json" in texto
@@ -606,10 +610,15 @@ __ITEMS__
 <button type="button" class="btn-close" onclick="cerrarModal()">x</button></div>
 <div class="modal-body"></div></div></div></div>
 <div id="toast-container"></div>
+<input type="hidden" name="__RequestVerificationToken" value="tok-prueba">
 <script>
 window.__tope = __TOPE__;
+window.__sin_repetir = __SIN_REPETIR__;
 function cerrarModal() { const m = document.getElementById('modal_xlarge'); m.style.display = 'none'; m.classList.remove('show'); }
 function toast(tipo, msg) {
+  // Como toastr con preventDuplicates: un aviso igual al que está a la vista no se repite.
+  if (window.__sin_repetir && [...document.querySelectorAll('#toast-container .toast-message')]
+      .some(x => x.textContent === msg)) return;
   const d = document.createElement('div'); d.className = 'toast toast-' + tipo;
   d.innerHTML = '<div class="toast-message">' + msg + '</div>';
   document.getElementById('toast-container').appendChild(d); setTimeout(() => d.remove(), 1500);
@@ -633,17 +642,25 @@ function abrirJustificacionGlosa(sel, id, valor_glosa, codigo) {
   m.style.display = 'block'; m.classList.add('show');
 }
 async function guardarRespuestaGlosa(id, codigo) {
+  // Como el de verdad: el formulario se arma ANTES del try, leyendo la ventana (y el
+  // archivo del soporte, que sin escoger queda «undefined»).
+  const m = document.getElementById('modal_xlarge');
   const fd = new FormData();
+  fd.append('__RequestVerificationToken', document.querySelector("[name='__RequestVerificationToken']").value);
   fd.append('id', id);
-  fd.append('justificacion', document.querySelector('#modal_xlarge textarea#justifi_respuesta').value);
-  fd.append('valor_justificado', document.querySelector('#modal_xlarge #valor_justificado').value);
+  fd.append('justificacion', m.querySelector('textarea#justifi_respuesta').value);
+  fd.append('valor_justificado', m.querySelector('#valor_justificado').value);
   fd.append('codigo_respuesta', codigo);
+  fd.append('ar', m.querySelector('#sop').files[0]);
+  if (document.querySelector('#id_entrega') != null) fd.append('id_entrega', document.querySelector('#id_entrega').value);
   try {
     const r = await fetch('/cuentas//Auditoria/GuardarRespuestaGlosa', {method: 'POST', body: fd});
     if (!r.ok) throw new Error('HTTP ' + r.status);
+    await r.text();
     document.getElementById('op_respuesta_glosa_' + id).innerHTML = '<hr><strong>Respuesta a glosa: ' + codigo + '</strong><br><small>' + fd.get('justificacion') + '</small>';
     toast('success', 'Se ha guardado la respuesta a la glosa');
     cerrarModal();
+    m.querySelector('.modal-title').innerHTML = ''; m.querySelector('.modal-body').innerHTML = '';
   } catch (e) { toast('error', 'Error al guardar la respuesta a la glosa'); }
 }
 function aceptarGlosa(id) { fetch('/cuentas//Servicios/Index', {method: 'POST', body: 'guardar_respuesta_glosa&v=' + id}); }
@@ -681,11 +698,13 @@ def _html_factura(
     campo_fijo: bool = False,
     valor_cambiado: bool = False,
     tope: int = 500,
+    sin_repetir: bool = False,
 ) -> str:
     """Como «Respuesta a Glosa» de verdad (revisar_respuesta_glosa.js, 19-11-2026): cada
     ítem tiene su caja op_respuesta_glosa_<id>, con la lista o con lo ya respondido.
     campo_fijo: el ítem trae a la vista un «valor aceptado» (la sonda no debe escribir ahí).
-    valor_cambiado: la opción «Subsanada…» viene con el valor 997 (el robot no debe tocarla)."""
+    valor_cambiado: la opción «Subsanada…» viene con el valor 997 (el robot no debe tocarla).
+    sin_repetir: los avisos no se repiten iguales (toastr con preventDuplicates)."""
     valores = ["", "999", "998", "997", "996", "995"]
     if valor_cambiado:
         valores[1] = "997"
@@ -726,6 +745,7 @@ def _html_factura(
         FACTURA.replace("__FACTURA__", factura)
         .replace("__N__", str(len(items)))
         .replace("__TOPE__", str(tope))
+        .replace("__SIN_REPETIR__", "true" if sin_repetir else "false")
         .replace("__ITEMS__", "".join(renglones))
     )
 
@@ -746,12 +766,18 @@ class PortalDeMentiras:
         valor_cambiado: bool = False,
         falla_guardar: bool = False,
         tope: int = 500,
+        avisos_sin_repetir: bool = False,
+        sesion_se_cierra: bool = False,
     ) -> None:
         self.peticiones: list[tuple[str, str]] = []
         self.campo_fijo = campo_fijo
         self.valor_cambiado = valor_cambiado
         self.falla_guardar = falla_guardar
         self.tope = tope
+        self.avisos_sin_repetir = avisos_sin_repetir
+        # Al primer guardado la sesión «se cierra»: el portal desvía a la entrada.
+        self.sesion_se_cierra = sesion_se_cierra
+        self.sin_sesion = False
         self.respuestas: dict[str, dict] = {}  # lo que el portal guardó, por ítem
         self.intentos_de_guardar = 0
         datos = {
@@ -784,10 +810,15 @@ class PortalDeMentiras:
         if req.method != "GET":
             if ruta.endswith("/Auditoria/GuardarRespuestaGlosa"):
                 self.intentos_de_guardar += 1
-                if self.falla_guardar:
-                    route.fulfill(status=500, body="error", content_type="text/plain")
+                if self.sesion_se_cierra or self.sin_sesion:
+                    self.sin_sesion = True
+                    route.fulfill(status=302, headers={"Location": f"{BASE}/cuentas/"})
                     return
                 campos = _campos_del_formulario(req.post_data_buffer or b"")
+                # Como ASP.NET: sin la marca de la página (antiforgery) no guarda.
+                if self.falla_guardar or campos.get("__RequestVerificationToken") != "tok-prueba":
+                    route.fulfill(status=500, body="error", content_type="text/plain")
+                    return
                 self.respuestas[campos["id"]] = campos
             route.fulfill(status=200, body="{}", content_type="application/json")
             return
@@ -802,7 +833,9 @@ class PortalDeMentiras:
             cuerpo = _pagina(MASIVA)
         else:
             m = re.search(r"/Auditoria/Respue?staGlosa/([\w-]+)$", ruta)
-            if m:
+            if m and self.sin_sesion:
+                cuerpo = _pagina(LOGIN, menu=False)
+            elif m:
                 for factura, guid, items in FACTURAS:
                     if guid == m.group(1):
                         cuerpo = _html_factura(
@@ -813,6 +846,7 @@ class PortalDeMentiras:
                             self.campo_fijo,
                             self.valor_cambiado,
                             self.tope,
+                            self.avisos_sin_repetir,
                         )
         if cuerpo is None:
             route.fulfill(status=404, body="no existe", content_type="text/plain")
@@ -1144,7 +1178,21 @@ def test_main_simulacro_arma_el_plan_y_su_leeme(main_contra_el_portal):
     _ni_usuario_ni_clave_en(salida)
 
 
-# ─── Guardar: piloto y masivo (versión C, 19-11-2026) ───────────────────────
+# ─── Guardar: piloto y masivo (versiones C y D, 19-11-2026) ─────────────────
+
+
+@pytest.fixture(autouse=True)
+def _aviso_sin_revisar():
+    """El aviso «Confirmo lectura» se revisa en cada corrida: no queda de una prueba a otra."""
+    bot._AVISO["revisado"] = False
+    yield
+    bot._AVISO["revisado"] = False
+
+
+# Las dos formas de guardar pasan por las mismas pruebas: la de la ventana (versión C)
+# y la rápida, dentro de la página (versión D).
+FORMAS = [bot.GUARDAR_VENTANA, bot.GUARDAR_RAPIDO]
+GUARDADORES = {bot.GUARDAR_VENTANA: bot.guardar_item, bot.GUARDAR_RAPIDO: bot.guardar_item_rapido}
 
 
 def _portal_para_guardar(pagina_real, monkeypatch, **variantes) -> PortalDeMentiras:
@@ -1167,22 +1215,27 @@ def _portal_para_guardar(pagina_real, monkeypatch, **variantes) -> PortalDeMenti
     return falso
 
 
-def test_piloto_guarda_un_item_y_lo_confirma_al_recargar(pagina_real, monkeypatch, tmp_path):
+@pytest.mark.parametrize("forma", FORMAS)
+def test_piloto_guarda_un_item_y_lo_confirma_al_recargar(pagina_real, monkeypatch, tmp_path, forma):
     falso = _portal_para_guardar(pagina_real, monkeypatch)
-    cifras = bot.piloto(pagina_real, tmp_path / "PILOTO", tmp_path, "HUS564579", TEXTOS, 1)
+    cifras = bot.piloto(pagina_real, tmp_path / "PILOTO", tmp_path, "HUS564579", TEXTOS, 1, forma)
     assert cifras["piloto_ok"] and cifras[bot.GUARDADO] == 1
-    # Lo que recibió el portal: la opción 999, el texto del agrupador (NE-06) y el valor
-    # glosado completo (NE-07).
+    # Lo que recibió el portal: la marca de la página, la opción 999, el texto del agrupador
+    # (NE-06), el valor glosado completo (NE-07) y el soporte vacío, como cuando una persona
+    # oprime «Guardar» sin adjuntar nada.
     assert list(falso.respuestas.values()) == [
         {
+            "__RequestVerificationToken": "tok-prueba",
             "id": "g-564579-i1",
             "justificacion": TEXTOS.por_agrupador["AUTORIZACIONES"],
             "valor_justificado": "2192000",
             "codigo_respuesta": "999",
+            "ar": "undefined",
         }
     ]
     ok = json.loads((tmp_path / "piloto_ok.json").read_text(encoding="utf-8"))
     assert ok["factura"] == "HUS564579" and ok["items_guardados"] == 1
+    assert ok["modo_guardar"] == forma and ok["version"] == bot.VERSION
     assert (tmp_path / "PILOTO" / "EVIDENCIA" / "HUS564579_cierre.png").is_file()
     filas = list(
         openpyxl.load_workbook(cifras["informe"])["ITEMS"].iter_rows(min_row=2, values_only=True)
@@ -1190,11 +1243,12 @@ def test_piloto_guarda_un_item_y_lo_confirma_al_recargar(pagina_real, monkeypatc
     assert [(f[2], f[6]) for f in filas] == [("AU0101", bot.GUARDADO)]
 
 
-def test_masivo_contesta_la_lista_y_sigue_donde_iba(pagina_real, monkeypatch, tmp_path):
+@pytest.mark.parametrize("forma", FORMAS)
+def test_masivo_contesta_la_lista_y_sigue_donde_iba(pagina_real, monkeypatch, tmp_path, forma):
     falso = _portal_para_guardar(pagina_real, monkeypatch)
     (tmp_path / "piloto_ok.json").write_text("{}", encoding="utf-8")
     lista = bot.facturas_de_texto("HUS564579, HUS564087, HUS999999")
-    cifras = bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS)
+    cifras = bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS, 0, forma)
     assert cifras[bot.RESPONDIDA] == 2 and cifras["no_encontradas"] == 1 and not cifras["detenido"]
     assert cifras[bot.GUARDADO] == 4 and cifras[bot.NO_GUARDADO] == 0
     assert cifras[bot.REQUIERE_ID_ENTREGA] == 1 and cifras[bot.NO_SE_CONTESTA] == 2
@@ -1209,13 +1263,14 @@ def test_masivo_contesta_la_lista_y_sigue_donde_iba(pagina_real, monkeypatch, tm
     assert {r["codigo_respuesta"] for r in falso.respuestas.values()} == {"999"}
     # La segunda corrida no vuelve a guardar nada: lo respondido no se toca.
     antes = falso.intentos_de_guardar
-    bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS)
+    bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS, 0, forma)
     assert falso.intentos_de_guardar == antes
 
 
-def test_un_texto_que_no_cabe_en_el_campo_no_se_guarda(pagina_real, monkeypatch, tmp_path):
+@pytest.mark.parametrize("forma", FORMAS)
+def test_un_texto_que_no_cabe_en_el_campo_no_se_guarda(pagina_real, monkeypatch, tmp_path, forma):
     falso = _portal_para_guardar(pagina_real, monkeypatch, tope=300)
-    cifras = bot.piloto(pagina_real, tmp_path / "PILOTO", tmp_path, "HUS564087", TEXTOS, 1)
+    cifras = bot.piloto(pagina_real, tmp_path / "PILOTO", tmp_path, "HUS564087", TEXTOS, 1, forma)
     assert not cifras["piloto_ok"] and falso.intentos_de_guardar == 0
     assert not (tmp_path / "piloto_ok.json").exists()
     filas = list(
@@ -1224,12 +1279,13 @@ def test_un_texto_que_no_cabe_en_el_campo_no_se_guarda(pagina_real, monkeypatch,
     assert filas[0][6] == bot.NO_GUARDADO and "admite 300 letras" in filas[0][7]
 
 
-def test_si_el_portal_no_guarda_se_detiene_y_lo_dice(pagina_real, monkeypatch, tmp_path):
+@pytest.mark.parametrize("forma", FORMAS)
+def test_si_el_portal_no_guarda_se_detiene_y_lo_dice(pagina_real, monkeypatch, tmp_path, forma):
     falso = _portal_para_guardar(pagina_real, monkeypatch, falla_guardar=True)
     monkeypatch.setattr(bot, "MAX_ERRORES_SEGUIDOS", 2)
     (tmp_path / "piloto_ok.json").write_text("{}", encoding="utf-8")
     lista = bot.facturas_de_texto("HUS564579, HUS564087")
-    cifras = bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS)
+    cifras = bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS, 0, forma)
     assert "2 ítems seguidos sin guardar" in cifras["detenido"]
     assert "Error al guardar la respuesta a la glosa" in cifras["detenido"]
     assert falso.intentos_de_guardar == 2 and falso.respuestas == {}
@@ -1237,14 +1293,195 @@ def test_si_el_portal_no_guarda_se_detiene_y_lo_dice(pagina_real, monkeypatch, t
     assert falso.cuantas("GET", r"/RespustaGlosa/g-564087$") == 0  # ni abrió la segunda
 
 
-def test_nunca_escoge_una_opcion_que_abriria_aceptar_la_glosa(pagina_real, monkeypatch, tmp_path):
+def test_rapido_reconoce_el_error_aunque_el_portal_no_repita_el_aviso(
+    pagina_real, monkeypatch, tmp_path
+):
+    """toastr puede no repetir un aviso igual al que está a la vista. El guardado rápido
+    reconoce igual el error: la respuesta del portal llegó y el ítem no cambió."""
+    falso = _portal_para_guardar(
+        pagina_real, monkeypatch, falla_guardar=True, avisos_sin_repetir=True
+    )
+    monkeypatch.setattr(bot, "ESPERA_GUARDADO_S", 30.0)
+    monkeypatch.setattr(bot, "MAX_ERRORES_SEGUIDOS", 2)
+    (tmp_path / "piloto_ok.json").write_text("{}", encoding="utf-8")
+    lista = bot.facturas_de_texto("HUS564579")
+    inicio = time.monotonic()
+    cifras = bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS)
+    assert time.monotonic() - inicio < 25  # no esperó los 30 s del segundo ítem
+    assert "2 ítems seguidos sin guardar" in cifras["detenido"]
+    assert "contestó (estado 500)" in cifras["detenido"]
+    assert falso.intentos_de_guardar == 2 and falso.respuestas == {}
+
+
+@pytest.mark.parametrize("forma", FORMAS)
+def test_nunca_escoge_una_opcion_que_abriria_aceptar_la_glosa(
+    pagina_real, monkeypatch, tmp_path, forma
+):
     """Si «Subsanada…» no trae el valor 999, el robot no la escoge: otro valor abre
     «Confirmar glosa», que acepta la glosa."""
     falso = _portal_para_guardar(pagina_real, monkeypatch, valor_cambiado=True)
     href = f"{BASE}/cuentas//Auditoria/RespustaGlosa/g-564579"
     bot.abrir_factura(pagina_real, href, "HUS564579", TEXTOS.opcion)
     item = bot.leer_items(pagina_real, TEXTOS)[0]
-    resultado = bot.guardar_item(pagina_real, item, bot.decidir(item, TEXTOS), TEXTOS)
+    guardar = GUARDADORES[forma]
+    resultado = guardar(pagina_real, item, bot.decidir(item, TEXTOS), TEXTOS)
     assert resultado["resultado"] == bot.NO_GUARDADO and "997" in resultado["detalle"]
     assert pagina_real.evaluate("() => window.__abrio_confirmar || 0") == 0
     assert falso.intentos_de_guardar == 0
+
+
+def test_rapido_si_se_abre_otra_ventana_la_cierra_sin_oprimir_y_se_detiene(
+    pagina_real, monkeypatch, tmp_path
+):
+    """Si el portal abriera «Confirmar glosa» con el 999, el robot no oprime nada."""
+    falso = _portal_para_guardar(pagina_real, monkeypatch)
+    href = f"{BASE}/cuentas//Auditoria/RespustaGlosa/g-564579"
+    bot.abrir_factura(pagina_real, href, "HUS564579", TEXTOS.opcion)
+    # El portal «cambia»: la lista abre siempre la ventana que acepta la glosa.
+    pagina_real.evaluate(
+        """() => { const viejo = window.abrirJustificacionGlosa;
+        window.abrirJustificacionGlosa = (sel, id, v, c) => {
+          const o = sel.value; sel.value = '1'; viejo(sel, id, v, c); sel.value = o; }; }"""
+    )
+    item = bot.leer_items(pagina_real, TEXTOS)[0]
+    with pytest.raises(bot.ErrorPortal, match="Confirmar glosa"):
+        bot.guardar_item_rapido(pagina_real, item, bot.decidir(item, TEXTOS), TEXTOS)
+    assert pagina_real.evaluate("() => window.__abrio_confirmar || 0") == 1
+    assert falso.cuantas("POST", r"Servicios/Index|GuardarRespuestaGlosa") == 0
+    assert not pagina_real.locator("#modal_xlarge").is_visible()
+
+
+# ─── El masivo en varias ventanas (versión D) ───────────────────────────────
+
+
+class TestLasPartes:
+    @pytest.mark.parametrize(
+        "texto, esperada",
+        [("2/3", (2, 3)), ("2de3", (2, 3)), (" 1 de 4 ", (1, 4)), ("1/1", (1, 1))],
+    )
+    def test_se_escribe_como_se_dice(self, texto, esperada):
+        assert bot.leer_parte(texto) == esperada
+
+    @pytest.mark.parametrize("texto", ["0/3", "4/3", "1/7", "tres", "", "1-3"])
+    def test_lo_que_no_es_una_parte(self, texto):
+        with pytest.raises(bot.ErrorDeConfiguracion):
+            bot.leer_parte(texto)
+
+    @pytest.mark.parametrize("total", [0, 1, 5, 7, 1189])
+    @pytest.mark.parametrize("cuantas", [1, 2, 3, 4, 6])
+    def test_entre_todas_cubren_la_lista_sin_repetir(self, total, cuantas):
+        lista = [f"HUS{570000 + i}" for i in range(total)]
+        partes = [bot.facturas_de_la_parte(lista, (k, cuantas)) for k in range(1, cuantas + 1)]
+        assert sum(partes, []) == lista  # todas, una sola vez y en el orden de la lista
+        tamanos = [len(p) for p in partes]
+        assert max(tamanos) - min(tamanos) <= 1
+
+    def test_sin_parte_es_la_lista_entera(self):
+        assert bot.facturas_de_la_parte(["HUS1", "HUS2"], None) == ["HUS1", "HUS2"]
+
+
+@pytest.fixture
+def sin_navegador(monkeypatch):
+    def no_debia(*a, **k):
+        pytest.fail("no debía llegar al navegador")
+
+    monkeypatch.setattr(bot, "_exigir_playwright", no_debia)
+    monkeypatch.setattr(bot, "sync_playwright", no_debia)
+
+
+class TestElMasivoPideSuPiloto:
+    def test_parte_solo_en_el_masivo(self, sin_navegador, capsys):
+        assert bot.main(["--piloto", "--solo", "HUS564579", "--parte", "1/2"]) == 2
+        assert "solo para el masivo" in capsys.readouterr().out
+
+    def test_una_parte_que_no_existe(self, sin_navegador, tmp_path, capsys):
+        argumentos = [
+            "--masivo",
+            "--solo",
+            "HUS564579",
+            "--salida",
+            str(tmp_path),
+            "--parte",
+            "4/3",
+        ]
+        assert bot.main(argumentos) == 2
+        assert "--parte 4/3" in capsys.readouterr().out
+
+    def test_el_piloto_de_la_version_c_no_sirve_para_el_rapido(
+        self, sin_navegador, tmp_path, capsys
+    ):
+        # El piloto_ok.json de la C no dice cómo guardó: guardaba con el ratón («ventana»).
+        (tmp_path / "piloto_ok.json").write_text('{"version": "19-11-2026-C"}', encoding="utf-8")
+        assert bot.main(["--masivo", "--solo", "HUS564579", "--salida", str(tmp_path)]) == 2
+        salida = capsys.readouterr().out
+        assert "«ventana»" in salida and "«rapido»" in salida and "--piloto" in salida
+
+    def test_un_piloto_rapido_no_sirve_para_guardar_con_la_ventana(
+        self, sin_navegador, tmp_path, capsys
+    ):
+        (tmp_path / "piloto_ok.json").write_text('{"modo_guardar": "rapido"}', encoding="utf-8")
+        argumentos = [
+            "--masivo",
+            "--solo",
+            "HUS1",
+            "--salida",
+            str(tmp_path),
+            "--guardar",
+            "ventana",
+        ]
+        assert bot.main(argumentos) == 2
+        assert "--guardar ventana" in capsys.readouterr().out
+
+    def test_por_defecto_guarda_rapido_y_el_piloto_es_de_tres_items(self):
+        args = bot.construir_parser().parse_args(["--piloto", "--solo", "HUS564579"])
+        assert args.guardar == bot.GUARDAR_RAPIDO and args.max_items == 3 == bot.MAX_ITEMS_PILOTO
+
+
+def test_masivo_por_partes_cada_ventana_con_su_avance(pagina_real, monkeypatch, tmp_path):
+    falso = _portal_para_guardar(pagina_real, monkeypatch)
+    lista = bot.facturas_de_texto("HUS564579, HUS561840")
+    carpeta = tmp_path / "MASIVO"
+    uno = bot.masivo(pagina_real, carpeta, tmp_path, lista, TEXTOS, parte=(1, 2))
+    assert uno[bot.RESPONDIDA] == 1 and uno["facturas"] == 1 and uno[bot.GUARDADO] == 2
+    assert (carpeta / "avance_masivo_parte1de2.json").is_file()
+    assert Path(uno["informe"]).name.endswith("_parte1de2.xlsx")
+    # La primera ventana dejó ubicada, de paso, la factura de la segunda: la segunda no
+    # vuelve a recorrer el buscador.
+    indice = json.loads((tmp_path / "indice_facturas.json").read_text(encoding="utf-8"))
+    assert indice["HUS561840"]["href"].endswith("/g-561840")
+    busquedas = falso.cuantas("GET", r"RespuestaGlosaIndividual$")
+    dos = bot.masivo(pagina_real, carpeta, tmp_path, lista, TEXTOS, parte=(2, 2))
+    assert dos[bot.RESPONDIDA] == 1 and dos[bot.GUARDADO] == 1
+    assert falso.cuantas("GET", r"RespuestaGlosaIndividual$") == busquedas
+    assert set(falso.respuestas) == {"g-564579-i1", "g-564579-i2", "g-561840-i1"}
+
+
+def test_una_ventana_no_reabre_lo_que_otra_corrida_ya_respondio(pagina_real, monkeypatch, tmp_path):
+    falso = _portal_para_guardar(pagina_real, monkeypatch)
+    lista = bot.facturas_de_texto("HUS561840")
+    carpeta = tmp_path / "MASIVO"
+    bot.masivo(pagina_real, carpeta, tmp_path, lista, TEXTOS)  # sin partes: avance_masivo.json
+    abiertas = falso.cuantas("GET", r"/RespustaGlosa/g-561840$")
+    cifras = bot.masivo(pagina_real, carpeta, tmp_path, lista, TEXTOS, parte=(1, 1))
+    assert falso.cuantas("GET", r"/RespustaGlosa/g-561840$") == abiertas
+    assert cifras[bot.RESPONDIDA] == 1 and cifras[bot.GUARDADO] == 0  # la guardó la otra
+    avance = json.loads((carpeta / "avance_masivo_parte1de1.json").read_text(encoding="utf-8"))
+    assert "avance_masivo.json" in avance["facturas"]["HUS561840"]["detalle"]
+
+
+def test_rapido_si_se_cierra_la_sesion_no_da_nada_por_guardado_y_lo_dice(
+    pagina_real, monkeypatch, tmp_path
+):
+    """Con la sesión cerrada, el portal desvía el guardado a la página de entrada. Pase lo
+    que pase con ese guardado, la recarga de la factura muestra la entrada: el robot no da
+    nada por guardado y se detiene diciendo qué pasó (puede pasar con varias ventanas del
+    mismo usuario). Ojo: aquí el desvío sale como error del guardado; el aviso de «desvió»
+    de JS_GUARDAR_RAPIDO (redirectEnd) solo se ve contra el portal de verdad."""
+    falso = _portal_para_guardar(pagina_real, monkeypatch, sesion_se_cierra=True)
+    (tmp_path / "piloto_ok.json").write_text("{}", encoding="utf-8")
+    lista = bot.facturas_de_texto("HUS564579, HUS564087")
+    cifras = bot.masivo(pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS)
+    assert "se cerró la sesión" in cifras["detenido"]
+    assert falso.respuestas == {} and cifras[bot.GUARDADO] == 0
+    assert cifras[bot.RESPONDIDA] == 0 and cifras["con_error"] == 1
+    assert falso.cuantas("GET", r"/RespustaGlosa/g-564087$") == 0  # ni abrió la segunda
