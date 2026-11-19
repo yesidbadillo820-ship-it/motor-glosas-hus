@@ -141,12 +141,48 @@ gratis de Zoho.
   el chat de WhatsApp con un mensaje listo. Se comprobó en un navegador de
   prueba.
 
+**El logo y el correo visual (19-11).** El auditor mandó un correo de
+DaviPlata y pidió «configurar mi correo asi como en la foto para que sea algo
+mas interactivo mas visual y llamativo», y «de paso crear un logo para glosas
+a tiempo». Se le entregó `glosas-a-tiempo-marca-y-correo.zip`, con un LEEME de
+pasos. Nada de esto va al repositorio.
+- **El logo**, propuesto por Claude: un cronómetro blanco con el chulo de
+  «verificado», sobre un cuadro redondeado en degradado de verde a azul. El
+  punto ámbar de las 12 es lo que está por vencer. El nombre va en azul
+  marino y verde. Sale en horizontal, en vertical, para fondo oscuro, solo el
+  ícono, en vector (SVG), como foto de perfil y para la firma.
+- **El correo visual**, en un HTML que se pega en Gmail y se guarda como
+  plantilla. Trae:
+  - una portada en degradado;
+  - la gráfica de los cinco plazos del trámite, con los dos turnos de la IPS
+    resaltados (Ley 1438 de 2011, art. 57, y Res. 1962 de 2025);
+  - tres tarjetas con lo que se hace y las mismas cifras de la página;
+  - tres botones para contestar con un toque cuántas glosas reciben al mes, y
+    el botón del diagnóstico. Todos abren WhatsApp con el mensaje ya escrito.
+
+  No lleva imágenes: para eso tendrían que estar en internet, y todavía no
+  hay dónde. El reloj del encabezado está dibujado con el mismo correo. Se
+  revisó en un navegador, en computador y en celular, y también sin los
+  estilos que Gmail quita al pegar. **Dentro de Gmail no se ha probado.**
+- **La firma de Gmail** con el logo, para las respuestas. También van los
+  pasos para que salga el logo redondo junto al nombre, como el de DaviPlata:
+  crear una cuenta de Google con mercadeo@ y ponerle el logo de foto.
+
+Se le avisó que un correo con mucho diseño puede caer en «Promociones», como
+el de DaviPlata, y que en ese caso conviene el de texto para el primer
+contacto.
+
 #### PENDIENTE
 - Confirmar el «Enviar como» de Gmail y la prueba con SPF, DKIM y DMARC en PASS.
+- Probar el correo visual con 2 o 3 cuentas de Gmail conocidas: cómo se ve y
+  en qué pestaña cae.
 - Qué hace Daniela en el servicio, si se quiere una presentación más completa.
 - Que el auditor confirme si se pueden usar las cifras, y si se quedan el
   diagnóstico sin costo y la forma de cobro.
 
 #### LO QUE SIGUE
+- Subir la página y el logo al dominio (Cloudflare Pages, gratis). Así la
+  página tiene dirección propia y el correo puede llevar el logo como imagen.
+- Poner el logo nuevo en la página: encabezado e ícono de la pestaña.
 - Si quiere ampliar la base, se hace con la misma fuente para otros
   departamentos (Norte de Santander, Boyacá, Cesar…).
