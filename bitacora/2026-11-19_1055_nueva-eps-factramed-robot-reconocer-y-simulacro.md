@@ -113,23 +113,76 @@ portal porque el abrio otro chrome pero no paso». La evidencia dice otra cosa.
 - Tres pruebas más, con la página de entrada copiada de la de verdad: el cartel
   y el mensaje. En total 62 pruebas.
 
+**El reconocimiento del 19-11 (11:43) y la versión C: el piloto y el masivo ya guardan.**
+Yesid corrió «Reconocer» con la versión B en el otro PC. Mandó la carpeta y la
+lista de facturas que hay que trabajar: 1.189, sin repetidas.
+
+Lo que mostró el portal:
+- El buscador exige agrupador y código. Sin código contesta «Debe seleccionar
+  el agrupador y el codigo que desea buscar». Con AU0101 trajo exactamente
+  1.000 facturas, que parece un tope.
+- La factura HUS564579 tiene 225 ítems: 224 de TARIFAS y 1 de AUTORIZACIONES.
+- Al escoger «Subsanada…» se abre la ventana «Justificar respuesta», con
+  «Justificación» (máximo 500 letras), «Valor justificado» (obligatorio, de 0
+  a lo glosado), «Soporte» (PDF, no obligatorio) y «Guardar».
+- «Guardar» llama a `/Auditoria/GuardarRespuestaGlosa`. Si sale bien, el ítem
+  queda con «Respuesta a glosa: 999».
+- Los tres envíos que se atajaron no eran guardados: eran lecturas de la
+  página (`Servicios/Index`, `ListarSoportes`) y el revisor de la sesión
+  (`Account/Autenticado`). El «puede que guarde solo» fue una falsa alarma.
+- Una lista con un valor distinto de 999 abre «Confirmar glosa», que ACEPTA la
+  glosa. Las SO3701 piden el «ID de entrega» de MIPRES.
+
+**Lo que decidió Yesid** (NE-06 y NE-07):
+- los textos van sin la NOTA de la aceptación tácita, y AUTORIZACIONES en su
+  versión corta de 496 letras;
+- el «Valor justificado» es el valor glosado completo de cada ítem.
+
+**Lo que se hizo (versión 19-11-2026-C).**
+- `--piloto`: una factura (`--solo`) y, por defecto, un ítem. En cada ítem que
+  se contesta el robot:
+  - escoge 999, y solo si la lista lo trae con ese valor;
+  - comprueba que se abrió «Justificar respuesta»;
+  - escribe el texto y el valor, los vuelve a leer y oprime «Guardar»;
+  - espera a que el ítem diga «Respuesta a glosa:»;
+  - al final recarga la factura y cuenta lo guardado contra el portal.
+  Si todo quedó, deja `piloto_ok.json`.
+- `--masivo`: toda la lista, solo con el `piloto_ok.json` del mismo día.
+  - Retoma donde iba y no toca lo ya respondido.
+  - Tres ítems seguidos sin guardar lo detienen.
+  - Deja un pantallazo por factura y el Excel con RESUMEN, ITEMS,
+    NO_SE_CONTESTAN y NO_ENCONTRADAS.
+- Los textos de 500 letras quedaron en el JSON, y un texto que no quepa ni se
+  guarda ni se recorta.
+- El lanzador suma las opciones 3 (piloto) y 4 (masivo), y la guía los pasos 6
+  y 7.
+- La lista de las 1.189 facturas va en un TXT dentro del ZIP. No se sube al
+  repositorio.
+- Las pruebas pasan de 62 a 70. El portal de mentiras ahora copia la ventana de
+  verdad y guarda en el servidor. Destaparon dos cosas, ya arregladas:
+  - la errata del portal: el enlace dice `RespustaGlosa`;
+  - un segundo aviso de error igual al primero no se reconocía. Ahora se
+    marcan los avisos que ya están antes de guardar.
+- `verificar.sh` de la versión B había salido ROJO por esta misma nota (dos
+  PENDIENTE). Se arregló en la #1201.
+
 #### PENDIENTE
-- **Armar el paso de guardar con la carpeta RECONOCIMIENTO.** Yesid la corrió
-  con la versión B en el otro PC (19-11, 11:43) y la mandó con la lista de
-  facturas que hay que trabajar. De ahí sale qué botón se oprime, qué confirma
-  y si el portal guarda solo al escoger la opción. Antes de eso no hay piloto
-  ni masivo (G-31).
-- **El texto de AUTORIZACIONES tiene 1.047 letras.** Si el campo del portal
-  admite 1.000, el reconocimiento lo va a decir. Qué hacer en ese caso lo
-  decide Yesid: el robot no recorta nada solo.
+- **Correr el piloto en el otro PC** (opción 3, un ítem de una factura de la
+  lista) y revisar en el portal que el ítem diga «Respuesta a glosa: 999» con el
+  texto completo. El registro dice cuántos segundos tarda cada ítem.
+- **Estimar el masivo antes de lanzarlo.** Con 1.189 facturas y facturas de
+  hasta 225 ítems, puede tardar días. Se calcula con los segundos por ítem del
+  piloto y, si hace falta, con un simulacro de la lista.
+- **Las SO3701 se contestan a mano:** piden el «ID de entrega» de MIPRES.
+- **Las facturas detrás del tope de 1.000 por código** pueden salir en
+  NO_ENCONTRADAS. Si pasa, se busca otra forma de ubicarlas.
 - **«Respuesta Masiva Glosas» puede servir más que el ítem por ítem.** Si
   acepta un archivo, quizá baste con armarlo desde el simulacro. El
   reconocimiento toma nota de esa pantalla sin tocarla.
 
 #### LO QUE SIGUE
-- Con la carpeta RECONOCIMIENTO: escribir el guardado, con el piloto de una
-  factura obligatorio, el pantallazo `<factura>_cierre.png` con el aviso del
-  portal (G-30) y el masivo solo después del piloto.
+- Piloto en el otro PC. Si sale bien, el masivo con
+  `facturas_nueva_eps_19-11-2026.txt`.
 
 #### CHANGELOG
 - `tools/responder_glosas_nueva_eps.py` (nuevo, versión 19-11-2026-A).
@@ -176,3 +229,15 @@ portal porque el abrio otro chrome pero no paso». La evidencia dice otra cosa.
 - Arreglo del 19-11 (tarde): esta nota tenía dos veces la sección PENDIENTE y
   `test_la_bitacora_no_choca.py` puso ROJO el `verificar.sh` de la versión B.
   Se pasó a una sola de cada sección.
+- Versión 19-11-2026-C:
+  - `--piloto` y `--masivo` ya guardan;
+  - `--max-items` es el tope de ítems del piloto;
+  - funciones nuevas: `guardar_item()`, `responder_factura()`, `piloto()`,
+    `masivo()` y `escribir_informe_guardado()`;
+  - el índice factura → «Responder» se comparte en `indice_facturas.json`;
+  - JS nuevos: `JS_ESCOGER_EN_ITEM` (exige el valor 999), `JS_VENTANA`,
+    `JS_RESPONDIDOS`, `JS_MARCAR_AVISOS` y `JS_AVISOS_SIN_MARCA`;
+  - el conteo sale de `#c-glosas`;
+  - `REQUIERE_ID_ENTREGA` para SO3701;
+  - el tope de letras (`tope_letras` = 500) va en el JSON de textos;
+  - 70 pruebas.
