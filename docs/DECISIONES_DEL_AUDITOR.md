@@ -1539,6 +1539,24 @@ fue precisando. Lo propio de cada entidad está en su frente.
   confirmadas en el DGH sin código ni texto, eligió «Le paso código y texto».
   *(19-10-2026 · respuestas de Yesid en el chat ·
   `bitacora/2026-10-19_0838_dispensario-rta-16-10-cargue-en-el-simed.md`)*
+- **El lote del 19-11 (`RTA_GLOSA_DISPENSARIO.xlsx`, 41 renglones, 28
+  facturas, confirmado en el DGH por MRO).** 12 textos traían errores que se
+  habrían subido así al SIMED, donde no se pueden corregir:
+  - 9 tenían escrita una nota interna del motor, «EL CONTRATO Y LA TARIFA SE
+    DECLARAN NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)»;
+  - la HUS570366 y la HUS570611 nombraban otra factura, la HUS0000561808;
+  - la HUS569406 decía «$ 269.8084» por $269.808.
+
+  Ante la pregunta, Yesid eligió «Corregir solo esos (Recomendado)», que fue
+  la opción que propuso Claude. Se quitó la frase, se puso el número de la
+  propia factura y el valor objetado. El resto de cada texto fue igual que en
+  el DGH.
+
+  En el mismo lote, a 6 textos dañados («SESUSCRIBI»…) se les aplicó «El bien
+  escrito» del lote del 16-10. Lo aplicó Claude por este registro: es el mismo
+  texto salvo las letras con tilde.
+  *(19-11-2026 · respuesta de Yesid en el chat ·
+  `bitacora/2026-11-19_1323_dispensario-rta-19-11-para-el-simed.md`)*
 
 ### Ya no se hace (cambiado después)
 
