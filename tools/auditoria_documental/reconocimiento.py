@@ -2,9 +2,9 @@
 
 PROYECTO. Auditoría de la demanda de Clínica Guane contra Comparta EPS. Lo pidió
 Yesid el 18-11-2026, y sus reglas están en `docs/DECISIONES_DEL_AUDITOR.md`,
-sección 5.12, de GC-01 a GC-06. Esta es la primera etapa y la única aprobada:
-verificar el entorno y hacer un inventario inicial. El procesamiento masivo espera
-su aprobación (GC-04).
+sección 5.12, de GC-01 a GC-08. Esta es la primera etapa: verificar el entorno y
+hacer un inventario inicial. La segunda (`procesar.py`: huellas, páginas y texto)
+la aprobó Yesid el 19-11-2026 (GC-08).
 
 QUÉ HACE
  1. Comprueba que existen las carpetas de origen y que se pueden leer.
@@ -15,10 +15,20 @@ QUÉ HACE
     y Office que ya están en el equipo. No instala nada.
  5. Hace el inventario inicial de cada archivo: ruta, nombre, extensión, tamaño,
     fecha, tipo según su contenido (los primeros bytes, no la extensión) y si se
-    pudo leer. Los ZIP se listan por dentro, sin descomprimirlos.
+    pudo leer. Los ZIP se listan por dentro, sin descomprimirlos, y también los
+    ZIP que vienen dentro de otro ZIP (esos se leen en memoria).
  6. Si está PyMuPDF, toma una muestra de PDF y cuenta cuántos tienen texto
-    digital y cuántos son escaneados. Mide también la velocidad de lectura.
- 7. Guarda todo en SQLite (`14_BASE_DE_DATOS`) y en Excel
+    digital y cuántos son escaneados, mirando hasta 6 páginas repartidas de cada
+    uno. La muestra se toma aparte de los PDF sueltos y de los que están dentro
+    de los ZIP, que se leen en memoria, sin sacarlos al disco. (La versión
+    2026-11-18 solo miraba los sueltos: en el caso real eran 35 PDF de 0,06 GB,
+    y los 26.385 que importaban estaban dentro de los ZIP.) Con la muestra
+    estima cuántas páginas hay y cuántas necesitarían OCR. Mide también la
+    velocidad de lectura.
+ 7. Describe cómo se llaman los archivos sin mostrar ningún nombre: la forma
+    (letras = A, números = 9) y los códigos de soporte que el motor ya conoce
+    (FEV, HEV, EPI…). Cuenta también los XML de factura y los RIPS.
+ 8. Guarda todo en SQLite (`14_BASE_DE_DATOS`) y en Excel
     (`01_INVENTARIO_DOCUMENTAL`). El informe completo y la bitácora del proyecto
     van en `00_CONTROL_Y_BITACORA`, y una copia de este programa en
     `13_HERRAMIENTAS_Y_SCRIPTS`, para saber con qué versión se hizo.
@@ -32,7 +42,9 @@ LOS ORIGINALES NO SE TOCAN (GC-02)
   programa se detiene antes de escribir nada.
 - Los originales solo se abren para leer: el comienzo de cada archivo, el índice
   de cada ZIP, los PDF de la muestra y los archivos de la prueba de velocidad.
-  Ninguno se abre para escribir, ni se mueve, ni se renombra.
+  Ninguno se abre para escribir, ni se mueve, ni se renombra. Lo que está dentro
+  de un ZIP (los PDF de la muestra y los ZIP de adentro) se lee en memoria: no se
+  escribe ninguna copia al disco.
 - Lo único que Windows puede cambiar al leer es la «fecha de último acceso», si
   el equipo la lleva. El contenido y la fecha de modificación no cambian. El
   hash de la etapa 2 queda como prueba: se puede volver a calcular al final.
@@ -52,6 +64,7 @@ PERMISOS: sesión normal, sin administrador.
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
 import datetime as dt
 import fnmatch
@@ -59,7 +72,10 @@ import glob
 import hashlib
 import importlib.metadata
 import importlib.util
+import io
+import itertools
 import json
+import math
 import os
 import platform
 import re
@@ -69,9 +85,10 @@ import subprocess
 import sys
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
-VERSION = "2026-11-18"
+VERSION = "2026-11-19"
 
 CARPETAS_DESTINO = (
     "00_CONTROL_Y_BITACORA",
@@ -95,6 +112,47 @@ LOTE = 1000  # filas por cada escritura en la base
 AVISO_CADA_SEG = 20  # «sigue vivo» al menos cada tanto
 MAX_RUTA_WINDOWS = 260
 FILAS_POR_HOJA = 1_000_000  # Excel admite 1.048.576 por hoja
+PAGINAS_POR_PDF = 6  # las que se miran de cada PDF de la muestra, repartidas
+TOPE_EN_MEMORIA = 512 * 1024**2  # lo más grande que se lee en memoria desde un ZIP
+
+# Los códigos de soporte que el motor ya reconoce al comienzo del nombre de un
+# soporte del HUS: los mismos de `_CLASE_POR_PREFIJO` en
+# `app/services/extractor_folios.py` (una prueba los compara). Esta herramienta
+# no importa el motor porque se copia sola a `13_HERRAMIENTAS_Y_SCRIPTS`. Solo
+# estos se dejan a la vista al describir los nombres: cualquier otra palabra
+# podría ser el nombre de un paciente.
+_CODIGOS_DE_SOPORTE = frozenset(
+    {
+        "AUT",
+        "CRC",
+        "CUV",
+        "DQX",
+        "EPI",
+        "FEV",
+        "FVS",
+        "HAM",
+        "HAU",
+        "HC",
+        "HEV",
+        "OPF",
+        "PDE",
+        "PDX",
+        "RAN",
+        "RIPS",
+    }
+)
+# Lo que puede pasar al leer algo que está dentro de un ZIP dañado o raro.
+_ERRORES_DE_ZIP = (
+    zipfile.BadZipFile,
+    zipfile.LargeZipFile,
+    OSError,
+    RuntimeError,  # cifrado: pide clave
+    ValueError,
+    KeyError,
+    EOFError,
+    NotImplementedError,  # una compresión que Python no lee
+    zlib.error,
+)
 
 # ═══════════════════════════════════════════════════════════════════════
 #  Tipo de archivo por su contenido
@@ -270,9 +328,22 @@ CREATE TABLE IF NOT EXISTS zip_miembros (
     archivo_id INTEGER NOT NULL, nombre_interno TEXT NOT NULL, extension TEXT,
     tamano INTEGER, tamano_comprimido INTEGER, cifrado INTEGER,
     UNIQUE(archivo_id, nombre_interno));
-CREATE TABLE IF NOT EXISTS muestra_pdf (
-    archivo_id INTEGER PRIMARY KEY, paginas INTEGER, paginas_revisadas INTEGER,
-    paginas_con_texto INTEGER, protegido INTEGER, error TEXT);
+CREATE TABLE IF NOT EXISTS zips_en_zip_listados (
+    archivo_id INTEGER NOT NULL, zip_interno TEXT NOT NULL, miembros INTEGER, error TEXT,
+    PRIMARY KEY(archivo_id, zip_interno));
+CREATE TABLE IF NOT EXISTS zip_en_zip_miembros (
+    archivo_id INTEGER NOT NULL, zip_interno TEXT NOT NULL, nombre_interno TEXT NOT NULL,
+    extension TEXT, tamano INTEGER, cifrado INTEGER,
+    UNIQUE(archivo_id, zip_interno, nombre_interno));
+-- La muestra de PDF. nombre_interno = '' es un PDF suelto; si no, es el PDF de
+-- adentro del ZIP archivo_id. (La tabla muestra_pdf de la versión 2026-11-18
+-- solo tenía los sueltos y las 3 primeras páginas: queda en las bases viejas y
+-- ya no se usa.)
+CREATE TABLE IF NOT EXISTS muestra_pdf_paginas (
+    archivo_id INTEGER NOT NULL, nombre_interno TEXT NOT NULL DEFAULT '',
+    tamano INTEGER, paginas INTEGER, paginas_revisadas INTEGER,
+    paginas_con_texto INTEGER, protegido INTEGER, error TEXT,
+    PRIMARY KEY(archivo_id, nombre_interno));
 CREATE INDEX IF NOT EXISTS ix_archivos_tipo ON archivos(tipo);
 """
 
@@ -316,8 +387,13 @@ def _gb(n: int | float | None) -> str:
     return f"{(n or 0) / 1024**3:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
 
 
-def _miles(n: int | None) -> str:
-    return f"{n or 0:,}".replace(",", ".")
+def _miles(n: int | float | None) -> str:
+    return f"{round(n or 0):,}".replace(",", ".")
+
+
+def _decimal(x: float, cifras: int = 1) -> str:
+    """Con coma decimal, como se escribe aquí: 0,6 y no 0.6."""
+    return f"{x:,.{cifras}f}".replace(",", "_").replace(".", ",").replace("_", ".")
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -464,11 +540,7 @@ def listar_zips(con: sqlite3.Connection, raices: dict[int, Path], avance: Avance
                     if info.is_dir():
                         continue
                     interno = info.filename
-                    ext = (
-                        interno.rsplit(".", 1)[-1].lower()
-                        if "." in interno.rsplit("/", 1)[-1]
-                        else ""
-                    )
+                    ext = _extension_interna(interno)
                     filas.append(
                         (
                             archivo_id,
@@ -496,6 +568,63 @@ def listar_zips(con: sqlite3.Connection, raices: dict[int, Path], avance: Avance
         avance.cada_tanto(f"ZIP {n} de {len(pendientes)} listados por dentro")
 
 
+def _extension_interna(interno: str) -> str:
+    """La extensión de un nombre de adentro de un ZIP («CARPETA/ARCHIVO.PDF» → «pdf»)."""
+    base = interno.replace("\\", "/").rsplit("/", 1)[-1]
+    return base.rsplit(".", 1)[-1].lower() if "." in base else ""
+
+
+def listar_zips_de_adentro(
+    con: sqlite3.Connection, raices: dict[int, Path], avance: Avance
+) -> None:
+    """Los ZIP que vienen dentro de otro ZIP: se leen en memoria, sin sacarlos al
+    disco, y se lista lo que traen. No se baja a un tercer nivel: un ZIP que venga
+    ahí adentro queda contado como ZIP, nada más."""
+    pendientes = con.execute(
+        "SELECT m.archivo_id, a.origen, a.ruta_relativa, m.nombre_interno, m.tamano, m.cifrado "
+        "FROM zip_miembros m JOIN archivos a ON a.id = m.archivo_id "
+        "LEFT JOIN zips_en_zip_listados l "
+        "ON l.archivo_id = m.archivo_id AND l.zip_interno = m.nombre_interno "
+        "WHERE m.extension = 'zip' AND l.archivo_id IS NULL "
+        "ORDER BY m.archivo_id, m.nombre_interno"
+    ).fetchall()
+    for n, (archivo_id, origen, rel, interno, tamano, cifrado) in enumerate(pendientes, 1):
+        filas: list[tuple] = []
+        error = None
+        if cifrado:
+            error = "cifrado"
+        elif (tamano or 0) > TOPE_EN_MEMORIA:
+            error = "muy grande para leerlo en memoria"
+        else:
+            try:
+                with zipfile.ZipFile(os.path.join(ruta_larga(raices[origen]), rel)) as zf:
+                    datos = zf.read(interno)  # en memoria; también revisa el CRC
+                with zipfile.ZipFile(io.BytesIO(datos)) as adentro:
+                    for info in adentro.infolist():
+                        if info.is_dir():
+                            continue
+                        filas.append(
+                            (
+                                archivo_id,
+                                interno,
+                                info.filename,
+                                _extension_interna(info.filename),
+                                info.file_size,
+                                int(bool(info.flag_bits & 0x1)),
+                            )
+                        )
+            except _ERRORES_DE_ZIP as e:
+                filas, error = [], type(e).__name__
+            datos = b""
+        con.executemany("INSERT OR IGNORE INTO zip_en_zip_miembros VALUES (?,?,?,?,?,?)", filas)
+        con.execute(
+            "INSERT OR REPLACE INTO zips_en_zip_listados VALUES (?,?,?,?)",
+            (archivo_id, interno, len(filas), error),
+        )
+        con.commit()
+        avance.cada_tanto(f"ZIP de adentro {n} de {len(pendientes)}")
+
+
 # ═══════════════════════════════════════════════════════════════════════
 #  3 · Muestra de PDF y velocidad de lectura
 # ═══════════════════════════════════════════════════════════════════════
@@ -510,51 +639,132 @@ def _muestra(con: sqlite3.Connection, condicion: str, cuantos: int) -> list[tupl
     ).fetchall()
 
 
-def muestra_de_pdf(
-    con: sqlite3.Connection, raices: dict[int, Path], cuantos: int, avance: Avance
-) -> str:
-    """Abre (solo para leer) una muestra de PDF y mira si sus primeras páginas traen
-    texto digital. Devuelve «» si se hizo, o por qué no."""
-    if cuantos <= 0:
-        return "no se pidió"
+def _pymupdf():
+    """PyMuPDF si está instalado (con su nombre nuevo o el viejo), o None."""
     if importlib.util.find_spec("pymupdf") is not None:
         import pymupdf as fitz  # type: ignore[import-not-found]
     elif importlib.util.find_spec("fitz") is not None:
         import fitz  # type: ignore[import-not-found,no-redef]
     else:
-        return "falta PyMuPDF"
-
+        return None
     try:
         fitz.TOOLS.mupdf_display_errors(False)
     except Exception:  # noqa: BLE001 — versiones viejas
         pass
-    hechos = {a for (a,) in con.execute("SELECT archivo_id FROM muestra_pdf")}
-    for archivo_id, origen, rel, _t in _muestra(con, "tipo='PDF' AND legible=1", cuantos):
-        if archivo_id in hechos:
-            continue
-        paginas = revisadas = con_texto = protegido = 0
-        error = None
+    return fitz
+
+
+def paginas_a_mirar(total: int) -> list[int]:
+    """Hasta PAGINAS_POR_PDF páginas repartidas: la primera, la última y las de en
+    medio. Un PDF de 90 páginas puede traer la factura digital adelante y la
+    historia escaneada atrás: mirar solo las primeras lo confundiría."""
+    k = min(PAGINAS_POR_PDF, total)
+    if k <= 0:
+        return []
+    if k == 1:
+        return [0]
+    return sorted({round(i * (total - 1) / (k - 1)) for i in range(k)})
+
+
+def _revisar_pdf(abrir) -> tuple[int, int, int, int, str | None]:
+    """(páginas, páginas revisadas, de esas cuántas con texto, protegido, error).
+    `abrir` devuelve el documento de PyMuPDF."""
+    paginas = revisadas = con_texto = protegido = 0
+    error = None
+    try:
+        doc = abrir()
         try:
-            doc = fitz.open(ruta_para_abrir(raices[origen], rel))
-            try:
-                if doc.needs_pass:
-                    protegido = 1
+            if doc.needs_pass:
+                protegido = 1
+            else:
+                paginas = doc.page_count
+                for i in paginas_a_mirar(paginas):
+                    revisadas += 1
+                    if len(doc[i].get_text("text").strip()) >= 30:
+                        con_texto += 1
+        finally:
+            doc.close()
+    except Exception as e:  # noqa: BLE001 — un PDF dañado no detiene la muestra
+        error = type(e).__name__
+    return paginas, revisadas, con_texto, protegido, error
+
+
+def _guardar_en_la_muestra(con, archivo_id: int, interno: str, tamano, revision: tuple) -> None:
+    con.execute(
+        "INSERT OR REPLACE INTO muestra_pdf_paginas VALUES (?,?,?,?,?,?,?,?)",
+        (archivo_id, interno, tamano, *revision),
+    )
+    con.commit()
+
+
+def muestra_de_pdf(
+    con: sqlite3.Connection, raices: dict[int, Path], cuantos: int, avance: Avance
+) -> str:
+    """Abre (solo para leer) hasta `cuantos` PDF sueltos y hasta `cuantos` de los
+    que están dentro de los ZIP, y mira si sus páginas traen texto digital. Los de
+    adentro de un ZIP se leen en memoria: no se escribe ninguna copia al disco.
+    Devuelve «» si se hizo, o por qué no."""
+    if cuantos <= 0:
+        return "no se pidió"
+    fitz = _pymupdf()
+    if fitz is None:
+        return "falta PyMuPDF"
+    hechos = set(con.execute("SELECT archivo_id, nombre_interno FROM muestra_pdf_paginas"))
+
+    # 1 · Los PDF sueltos.
+    for archivo_id, origen, rel, tamano in _muestra(con, "tipo='PDF' AND legible=1", cuantos):
+        if (archivo_id, "") in hechos:
+            continue
+        ruta = ruta_para_abrir(raices[origen], rel)
+        _guardar_en_la_muestra(con, archivo_id, "", tamano, _revisar_pdf(lambda: fitz.open(ruta)))
+        avance.cada_tanto("muestra de los PDF sueltos")
+
+    # 2 · Los PDF de adentro de los ZIP. Se escogen con la misma regla repetible y
+    # se ordenan por ZIP, para abrir cada ZIP una sola vez.
+    elegidos = con.execute(
+        "SELECT m.archivo_id, a.origen, a.ruta_relativa, m.nombre_interno, m.tamano "
+        "FROM zip_miembros m JOIN archivos a ON a.id = m.archivo_id "
+        "JOIN zips_listados z ON z.archivo_id = m.archivo_id "
+        "WHERE m.extension = 'pdf' AND m.cifrado = 0 AND z.error IS NULL "
+        "ORDER BY (m.rowid * 2654435761) % 4294967296 LIMIT ?",
+        (cuantos,),
+    ).fetchall()
+    pendientes = sorted(e for e in elegidos if (e[0], e[3]) not in hechos)
+    hechos_aqui = 0
+    for archivo_id, grupo in itertools.groupby(pendientes, key=lambda e: e[0]):
+        grupo = list(grupo)
+        _, origen, rel, _, _ = grupo[0]
+        try:
+            zf = zipfile.ZipFile(os.path.join(ruta_larga(raices[origen]), rel))
+        except _ERRORES_DE_ZIP as e:
+            for *_, interno, tamano in grupo:
+                _guardar_en_la_muestra(
+                    con, archivo_id, interno, tamano, (0, 0, 0, 0, type(e).__name__)
+                )
+            continue
+        with zf:
+            for *_, interno, tamano in grupo:
+                if (tamano or 0) > TOPE_EN_MEMORIA:
+                    revision = (0, 0, 0, 0, "muy grande para leerlo en memoria")
                 else:
-                    paginas = doc.page_count
-                    for i in range(min(3, paginas)):
-                        revisadas += 1
-                        if len(doc[i].get_text("text").strip()) >= 30:
-                            con_texto += 1
-            finally:
-                doc.close()
-        except Exception as e:  # noqa: BLE001 — un PDF dañado no detiene la muestra
-            error = type(e).__name__
-        con.execute(
-            "INSERT OR REPLACE INTO muestra_pdf VALUES (?,?,?,?,?,?)",
-            (archivo_id, paginas, revisadas, con_texto, protegido, error),
-        )
-        con.commit()
-        avance.cada_tanto("muestra de PDF")
+                    try:
+                        datos = zf.read(interno)  # en memoria; también revisa el CRC
+                    except _ERRORES_DE_ZIP as e:
+                        revision = (0, 0, 0, 0, type(e).__name__)
+                    else:
+                        if b"%PDF" not in datos[:1024]:
+                            revision = (0, 0, 0, 0, "no es PDF")
+                        else:
+                            revision = _revisar_pdf(
+                                lambda d=datos: fitz.open(stream=d, filetype="pdf")
+                            )
+                    datos = b""
+                _guardar_en_la_muestra(con, archivo_id, interno, tamano, revision)
+                hechos_aqui += 1
+                avance.cada_tanto(
+                    f"muestra de los PDF de adentro de los ZIP: {_miles(hechos_aqui)}"
+                    f" de {_miles(len(pendientes))}"
+                )
     return ""
 
 
@@ -828,6 +1038,225 @@ def _tabla(filas: list[tuple], titulos: tuple[str, ...]) -> list[str]:
     return lineas
 
 
+_SEPARADOR = re.compile(r"[_\s.\-]+")
+
+
+def _base_del_nombre(nombre: str) -> str:
+    return nombre.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _enmascarar(trozo: str) -> str:
+    if trozo.isalpha() and trozo.upper() in _CODIGOS_DE_SOPORTE:
+        return trozo.upper()
+    return "".join("9" if c.isdigit() else "A" if c.isalpha() else c for c in trozo)
+
+
+def forma_del_nombre(nombre: str) -> str:
+    """Cómo es un nombre, sin decir cuál es: las letras pasan a «A» y los números a
+    «9». Solo quedan a la vista los separadores, la extensión y los códigos de
+    soporte que el motor ya conoce (FEV, HEV, EPI…): cualquier otra palabra puede
+    ser el nombre de un paciente (GC-03). «D07_804006936_SOPORTES.1.zip» queda
+    «A99_999999999_AAAAAAAA.9.zip»."""
+    base = _base_del_nombre(nombre)
+    ext = ""
+    if "." in base:
+        base, ext = base.rsplit(".", 1)
+    partes, pos = [], 0
+    for m in _SEPARADOR.finditer(base):
+        partes.append(_enmascarar(base[pos : m.start()]))
+        partes.append(m.group())
+        pos = m.end()
+    partes.append(_enmascarar(base[pos:]))
+    forma = "".join(partes)
+    if len(forma) > 70:
+        forma = forma[:69] + "…"
+    return f"{forma}.{ext.lower()}" if ext else forma
+
+
+def codigo_del_comienzo(nombre: str) -> str | None:
+    """El código de soporte con que empieza el nombre (FEV, HEV, EPI…), si es uno
+    de los que el motor conoce."""
+    primero = _SEPARADOR.split(_base_del_nombre(nombre), maxsplit=1)[0].upper()
+    return primero if primero in _CODIGOS_DE_SOPORTE else None
+
+
+def total_estimado(
+    valores: list[float], poblacion: int
+) -> tuple[float, float | None, float | None] | None:
+    """El total de la población que sale de una muestra al azar (promedio × N) y su
+    rango probable (95 %), con la corrección por población finita. Si la muestra es
+    toda la población, el total es exacto y el rango se cierra. Con un solo dato no
+    hay rango."""
+    n = len(valores)
+    if n == 0 or poblacion <= 0:
+        return None
+    media = sum(valores) / n
+    total = media * poblacion
+    if n >= poblacion:
+        return total, total, total
+    if n < 2:
+        return total, None, None
+    varianza = sum((v - media) ** 2 for v in valores) / (n - 1)
+    margen = (
+        1.96 * poblacion * math.sqrt(varianza / n) * math.sqrt((poblacion - n) / (poblacion - 1))
+    )
+    return total, max(0.0, total - margen), total + margen
+
+
+_FUERA_DE_LA_MUESTRA = {
+    "no es PDF": "dicen .pdf y no son PDF",
+    "muy grande para leerlo en memoria": "muy grandes para la muestra",
+}
+
+
+def _cuentas_de_la_muestra(filas: list[tuple]) -> dict:
+    c = collections.Counter()
+    paginas, para_ocr = [], []
+    for pags, revisadas, con_texto, protegido, error in filas:
+        if error in _FUERA_DE_LA_MUESTRA:
+            c[_FUERA_DE_LA_MUESTRA[error]] += 1
+            continue
+        if error:
+            c["dañados o que no abren"] += 1
+            continue
+        if protegido:
+            c["protegidos con clave"] += 1
+            continue
+        if not revisadas:
+            c["sin páginas"] += 1
+        elif con_texto == revisadas:
+            c["con texto digital"] += 1
+        elif con_texto == 0:
+            c["escaneados"] += 1
+        else:
+            c["mixtos"] += 1
+        paginas.append(pags or 0)
+        para_ocr.append((pags or 0) * (1 - con_texto / revisadas) if revisadas else 0)
+    c["revisados"] = len(filas)
+    return {"cuentas": c, "paginas": paginas, "para_ocr": para_ocr}
+
+
+def _seccion_de_la_muestra(con: sqlite3.Connection) -> list[str]:
+    grupos = {
+        "sueltos": (
+            con.execute("SELECT COUNT(*) FROM archivos WHERE tipo='PDF'").fetchone()[0],
+            "nombre_interno = ''",
+        ),
+        "dentro de los ZIP": (
+            con.execute("SELECT COUNT(*) FROM zip_miembros WHERE extension='pdf'").fetchone()[0],
+            "nombre_interno <> ''",
+        ),
+    }
+    datos = {}
+    for titulo, (poblacion, condicion) in grupos.items():
+        filas = con.execute(
+            "SELECT paginas, paginas_revisadas, paginas_con_texto, protegido, error "
+            f"FROM muestra_pdf_paginas WHERE {condicion}"
+        ).fetchall()
+        datos[titulo] = (poblacion, _cuentas_de_la_muestra(filas))
+
+    def celda(titulo: str, que: str) -> str:
+        poblacion, d = datos[titulo]
+        c, n = d["cuentas"], d["cuentas"]["revisados"]
+        if que == "revisados":
+            return f"{_miles(n)} de {_miles(poblacion)}"
+        if que == "promedio":
+            return _decimal(sum(d["paginas"]) / len(d["paginas"])) if d["paginas"] else "—"
+        if que in ("total", "ocr"):
+            valores = d["paginas" if que == "total" else "para_ocr"]
+            est = total_estimado(valores, poblacion)
+            if est is None:
+                return "—"
+            total, bajo, alto = est
+            todos = len(valores) >= poblacion  # se miró cada PDF: no hay rango
+            if que == "total" and todos:
+                return f"{_miles(total)} (contadas)"
+            rango = (
+                f" (entre {_miles(bajo)} y {_miles(alto)})"
+                if bajo is not None and not todos
+                else ""
+            )
+            return f"≈ {_miles(total)}{rango}"
+        valor = c.get(que, 0)
+        return f"{_miles(valor)} ({100 * valor / n:.0f} %)" if n else "0"
+
+    filas = [("revisados", "revisados")]
+    for que in (
+        "con texto digital",
+        "escaneados",
+        "mixtos",
+        "sin páginas",
+        "protegidos con clave",
+        "dañados o que no abren",
+        *_FUERA_DE_LA_MUESTRA.values(),
+    ):
+        if que in _FUERA_DE_LA_MUESTRA.values() and not any(
+            d["cuentas"].get(que) for _, d in datos.values()
+        ):
+            continue
+        etiqueta = {
+            "con texto digital": "con texto digital (en todas las páginas miradas)",
+            "escaneados": "escaneados (ninguna página con texto)",
+            "mixtos": "mixtos (unas páginas con texto y otras no)",
+        }.get(que, que)
+        filas.append((etiqueta, que))
+    filas += [
+        ("páginas por PDF, en promedio", "promedio"),
+        ("páginas en total", "total"),
+        ("páginas sin texto, que necesitarían OCR", "ocr"),
+    ]
+    L = [
+        f"MUESTRA DE PDF (escogidos con una regla fija, repetible; de cada uno se miran hasta"
+        f" {PAGINAS_POR_PDF} páginas repartidas)",
+        "  Los de adentro de los ZIP se leen en memoria: no se saca ninguna copia al disco.",
+    ]
+    L += _tabla(
+        [(etiqueta, *(celda(t, que) for t in datos)) for etiqueta, que in filas],
+        ("", *datos),
+    )
+    L.append(
+        "  ≈ es un estimado de la muestra, con su rango probable (95 %); no está contado."
+        " Las páginas para OCR salen de las páginas miradas de cada PDF."
+    )
+    L.append("")
+    return L
+
+
+def _seccion_de_los_nombres(con: sqlite3.Connection) -> list[str]:
+    sueltos = [n for (n,) in con.execute("SELECT nombre FROM archivos")]
+    adentro = [n for (n,) in con.execute("SELECT nombre_interno FROM zip_miembros")]
+    adentro += [n for (n,) in con.execute("SELECT nombre_interno FROM zip_en_zip_miembros")]
+    L = [
+        "LOS NOMBRES, SIN DECIR NINGUNO (letras = A, números = 9; solo quedan a la vista"
+        " los códigos de soporte que el motor conoce)"
+    ]
+    for titulo, nombres in (("sueltos", sueltos), ("dentro de los ZIP", adentro)):
+        if not nombres:
+            continue
+        formas = collections.Counter(forma_del_nombre(n) for n in nombres)
+        L.append(
+            f"  {titulo}: {_miles(len(nombres))} archivos, con {_miles(len(formas))} formas"
+            " de nombre. Las más comunes:"
+        )
+        L += [
+            "  " + linea
+            for linea in _tabla(
+                [(f, _miles(c)) for f, c in formas.most_common(10)], ("forma", "archivos")
+            )
+        ]
+    if adentro:
+        codigos = collections.Counter(codigo_del_comienzo(n) for n in adentro)
+        conocidos = sorted(((c, k) for k, c in codigos.items() if k), key=lambda x: (-x[0], x[1]))
+        partes = [f"{k} {_miles(c)}" for c, k in conocidos] or ["ninguno"]
+        L.append(
+            "  código de soporte al comienzo del nombre, dentro de los ZIP: "
+            + " · ".join(partes)
+            + f" · sin código conocido: {_miles(codigos.get(None, 0))}"
+        )
+    L.append("")
+    return L
+
+
 def armar_resumen(
     con: sqlite3.Connection,
     origenes: dict[int, Path],
@@ -911,49 +1340,67 @@ def armar_resumen(
             "FROM zip_miembros GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
         ).fetchall()
         L += _tabla([(e, _miles(n), _gb(b)) for e, n, b in filas], ("adentro", "archivos", "GB"))
+        zz = con.execute(
+            "SELECT COUNT(*), COALESCE(SUM(miembros),0), "
+            "SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END) FROM zips_en_zip_listados"
+        ).fetchone()
+        if zz[0]:
+            adentro = con.execute(
+                "SELECT COALESCE(NULLIF(extension,''),'(sin)'), COUNT(*), COALESCE(SUM(tamano),0) "
+                "FROM zip_en_zip_miembros GROUP BY 1 ORDER BY 2 DESC LIMIT 5"
+            ).fetchall()
+            detalle = ", ".join(f"{e} {_miles(n)} ({_gb(b)} GB)" for e, n, b in adentro)
+            L.append(
+                f"  ZIP de adentro, leídos en memoria: {_miles(zz[0])} · traen {_miles(zz[1])} archivos"
+                + (f": {detalle}" if detalle else "")
+                + f" · no se pudieron abrir: {_miles(zz[2])}"
+            )
         L.append("")
+    sueltos_xml = con.execute(
+        "SELECT COUNT(*) FROM archivos WHERE tipo IN "
+        "('XML_FACTURA_ELECTRONICA','XML_RESPUESTA_DIAN','JSON_RIPS')"
+    ).fetchone()[0]
+    adentro_xml = con.execute(
+        "SELECT (SELECT COUNT(*) FROM zip_miembros WHERE extension IN ('xml','json')) + "
+        "(SELECT COUNT(*) FROM zip_en_zip_miembros WHERE extension IN ('xml','json'))"
+    ).fetchone()[0]
+    L.append(
+        f"FACTURAS ELECTRÓNICAS EN XML Y RIPS EN JSON: {_miles(sueltos_xml)} sueltos (por su contenido)"
+        f" · {_miles(adentro_xml)} XML o JSON dentro de los ZIP (por la extensión)"
+    )
+    L.append("")
     dup = con.execute(
-        "SELECT COUNT(*), COALESCE(SUM(sobra),0) FROM (SELECT (COUNT(*)-1)*tamano AS sobra FROM archivos "
+        "SELECT COUNT(*), COALESCE(SUM(sobra),0), COALESCE(SUM(CASE WHEN origenes > 1 THEN 1 ELSE 0 END),0) "
+        "FROM (SELECT (COUNT(*)-1)*tamano AS sobra, COUNT(DISTINCT origen) AS origenes FROM archivos "
         "WHERE tamano > 0 GROUP BY lower(nombre), tamano HAVING COUNT(*) > 1)"
     ).fetchone()
+    L.append("POSIBLES DUPLICADOS (mismo nombre y tamaño; se confirman con el hash)")
     L.append(
-        f"POSIBLES DUPLICADOS (mismo nombre y tamaño; se confirman con el hash): "
-        f"{_miles(dup[0])} grupos, {_gb(dup[1])} GB repetidos"
+        f"  sueltos: {_miles(dup[0])} grupos, {_gb(dup[1])} GB repetidos"
+        f" ({_miles(dup[2])} de esos grupos tienen copia en los dos orígenes)"
+    )
+    grupos: dict[tuple[str, int], set[int]] = {}
+    for archivo_id, interno, tamano in con.execute(
+        "SELECT archivo_id, nombre_interno, tamano FROM zip_miembros WHERE tamano > 0"
+    ):
+        base = interno.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        grupos.setdefault((base, tamano), set()).add(archivo_id)
+    repetidos = [(clave, ids) for clave, ids in grupos.items() if len(ids) > 1]
+    L.append(
+        f"  dentro de los ZIP: {_miles(len(repetidos))} grupos con el mismo nombre y tamaño en ZIP"
+        f" distintos, {_gb(sum((len(ids) - 1) * clave[1] for clave, ids in repetidos))} GB repetidos"
     )
     L.append("")
     if muestra_estado:
         L.append(f"MUESTRA DE PDF: no se hizo ({muestra_estado})")
-    else:
-        m = con.execute(
-            "SELECT COUNT(*), SUM(protegido), SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END), "
-            "SUM(CASE WHEN error IS NULL AND protegido=0 AND paginas_revisadas>0 AND paginas_con_texto=paginas_revisadas THEN 1 ELSE 0 END), "
-            "SUM(CASE WHEN error IS NULL AND protegido=0 AND paginas_revisadas>0 AND paginas_con_texto=0 THEN 1 ELSE 0 END), "
-            "SUM(CASE WHEN error IS NULL AND protegido=0 AND paginas_con_texto>0 AND paginas_con_texto<paginas_revisadas THEN 1 ELSE 0 END), "
-            "AVG(CASE WHEN error IS NULL AND protegido=0 THEN paginas END) FROM muestra_pdf"
-        ).fetchone()
-        total_pdf = con.execute("SELECT COUNT(*) FROM archivos WHERE tipo='PDF'").fetchone()[0]
-        if m[0]:
-
-            def pct(x):
-                return f"{100 * (x or 0) / m[0]:.0f} %"
-
-            L.append(
-                f"MUESTRA DE PDF: {_miles(m[0])} de {_miles(total_pdf)}, escogidos al azar (repetible)"
-            )
-            L.append(
-                f"  con texto digital: {pct(m[3])} · escaneados (sin texto, necesitan OCR): {pct(m[4])}"
-                f" · mixtos: {pct(m[5])} · protegidos con clave: {_miles(m[1])} · dañados: {_miles(m[2])}"
-            )
-            if m[6]:
-                L.append(
-                    f"  páginas por PDF, en promedio: {m[6]:.1f} → unas {_miles(int(m[6] * total_pdf))}"
-                    " páginas en total (estimado de la muestra, no contado)"
-                )
         L.append("")
+    else:
+        L += _seccion_de_la_muestra(con)
+    L += _seccion_de_los_nombres(con)
     if mb_s:
         L.append(
             f"VELOCIDAD DE LECTURA: {mb_s:,.0f} MB/s → leer todo una vez (para el SHA-256) tomaría"
-            f" unas {total_bytes / 1024 / 1024 / mb_s / 3600:,.1f} horas (estimado; cambia con el disco)"
+            f" unas {_decimal(total_bytes / 1024 / 1024 / mb_s / 3600)} horas (estimado; cambia con el disco)"
         )
         L.append("")
     L.append("HERRAMIENTAS DEL EQUIPO (no se instaló nada)")
@@ -1049,18 +1496,62 @@ def exportar_inventario(con: sqlite3.Connection, carpeta: Path, marca: str, resu
             "FROM zip_miembros m JOIN archivos a ON a.id = m.archivo_id ORDER BY m.archivo_id, m.nombre_interno",
             ("id del ZIP", "ZIP", "archivo adentro", "extensión", "bytes", "cifrado"),
         ),
+        "ZIP_de_adentro": (
+            "SELECT e.archivo_id, a.ruta_relativa, e.zip_interno, e.nombre_interno, e.extension, "
+            "e.tamano, e.cifrado FROM zip_en_zip_miembros e JOIN archivos a ON a.id = e.archivo_id "
+            "ORDER BY e.archivo_id, e.zip_interno, e.nombre_interno",
+            (
+                "id del ZIP",
+                "ZIP",
+                "ZIP de adentro",
+                "archivo adentro",
+                "extensión",
+                "bytes",
+                "cifrado",
+            ),
+        ),
+        "Muestra_PDF": (
+            "SELECT m.archivo_id, a.origen, a.ruta_relativa, m.nombre_interno, m.tamano, m.paginas, "
+            "m.paginas_revisadas, m.paginas_con_texto, m.protegido, m.error "
+            "FROM muestra_pdf_paginas m JOIN archivos a ON a.id = m.archivo_id "
+            "ORDER BY m.archivo_id, m.nombre_interno",
+            (
+                "id",
+                "origen",
+                "archivo (o ZIP)",
+                "PDF de adentro del ZIP",
+                "bytes",
+                "páginas",
+                "páginas miradas",
+                "de esas, con texto",
+                "protegido",
+                "error",
+            ),
+        ),
         "Errores": (
             "SELECT 'carpeta sin permiso', origen, ruta_relativa, error FROM carpetas_con_error "
             "UNION ALL SELECT 'archivo no legible', origen, ruta_relativa, error FROM archivos WHERE legible=0 "
             "UNION ALL SELECT 'ZIP que no abre', a.origen, a.ruta_relativa, z.error FROM zips_listados z "
-            "JOIN archivos a ON a.id = z.archivo_id WHERE z.error IS NOT NULL",
+            "JOIN archivos a ON a.id = z.archivo_id WHERE z.error IS NOT NULL "
+            "UNION ALL SELECT 'ZIP de adentro que no abre', a.origen, a.ruta_relativa || ' → ' || l.zip_interno, "
+            "l.error FROM zips_en_zip_listados l JOIN archivos a ON a.id = l.archivo_id "
+            "WHERE l.error IS NOT NULL",
             ("qué", "origen", "ruta dentro del origen", "error"),
         ),
     }
+    return escribir_excel(con, carpeta / f"INVENTARIO_INICIAL_{marca}", resumen, consultas)
+
+
+def escribir_excel(
+    con: sqlite3.Connection, base: Path, resumen: str, consultas: dict[str, tuple[str, tuple]]
+) -> Path:
+    """`base`.xlsx con una hoja Resumen y una por consulta (si está openpyxl), o una
+    carpeta `base` con CSV. Nunca sobrescribe. Una hoja que pase del tope de
+    Excel sigue en otra («Archivos_2»)."""
     if importlib.util.find_spec("openpyxl") is not None:
         from openpyxl import Workbook
 
-        destino = _sin_pisar(carpeta / f"INVENTARIO_INICIAL_{marca}.xlsx")
+        destino = _sin_pisar(base.with_name(base.name + ".xlsx"))
         wb = Workbook(write_only=True)
         hoja = wb.create_sheet("Resumen")
         for linea in resumen.splitlines():
@@ -1079,7 +1570,7 @@ def exportar_inventario(con: sqlite3.Connection, carpeta: Path, marca: str, resu
                 n += 1
         wb.save(destino)
         return destino
-    destino = _sin_pisar(carpeta / f"INVENTARIO_INICIAL_{marca}")
+    destino = _sin_pisar(base)
     destino.mkdir(parents=True, exist_ok=False)
     (destino / "Resumen.txt").write_text(resumen, encoding="utf-8")
     for nombre, (sql, titulos) in consultas.items():
@@ -1101,17 +1592,22 @@ def _sin_pisar(ruta: Path) -> Path:
     raise FileExistsError(ruta)
 
 
-def copiar_este_programa(carpeta: Path) -> Path:
-    fuente = Path(__file__).resolve()
+def copiar_este_programa(carpeta: Path, fuente: Path | None = None, version: str = VERSION) -> Path:
+    """Una copia del programa con su huella en el nombre, para saber con qué versión
+    se hizo cada cosa. No pisa una copia igual que ya esté."""
+    fuente = (fuente or Path(__file__)).resolve()
     contenido = fuente.read_bytes()
     huella = hashlib.sha256(contenido).hexdigest()[:12]
-    destino = carpeta / f"reconocimiento_{VERSION}_{huella}.py"
+    destino = carpeta / f"{fuente.stem}_{version}_{huella}.py"
     if not destino.exists():
         destino.write_bytes(contenido)
     return destino
 
 
-def anotar_en_la_bitacora(carpeta: Path, resumen: str, archivos_generados: list[Path]) -> Path:
+def anotar_en_la_bitacora(
+    carpeta: Path, resumen: str, archivos_generados: list[Path], etapa: str | None = None
+) -> Path:
+    etapa = etapa or f"Etapa 1: reconocimiento (versión {VERSION})"
     ruta = carpeta / "BITACORA_PROCESAMIENTO.md"
     nuevo = not ruta.exists()
     with open(ruta, "a", encoding="utf-8") as f:
@@ -1121,9 +1617,7 @@ def anotar_en_la_bitacora(carpeta: Path, resumen: str, archivos_generados: list[
                 "Cada etapa se anota aquí al terminar. Estados: INVENTARIADO, PROCESADO, OCR "
                 "REALIZADO, CLASIFICADO, RELACIONADO, AUDITADO, VERIFICADO, PENDIENTE.\n\n"
             )
-        f.write(
-            f"## {dt.datetime.now():%d-%m-%Y %H:%M} · Etapa 1: reconocimiento (versión {VERSION})\n\n"
-        )
+        f.write(f"## {dt.datetime.now():%d-%m-%Y %H:%M} · {etapa}\n\n")
         f.write("```\n" + resumen + "```\n\n")
         f.write("Archivos generados:\n")
         for a in archivos_generados:
@@ -1181,7 +1675,9 @@ def _hacer_el_reconocimiento(con, raices, destino, a, avance, inicio) -> tuple[s
         inventariar_origen(con, n, o, avance)
     avance.decir("  Listando los ZIP por dentro (sin descomprimir)…")
     listar_zips(con, raices, avance)
-    avance.decir("  Muestra de PDF…")
+    avance.decir("  Listando los ZIP que vienen dentro de otro ZIP (en memoria)…")
+    listar_zips_de_adentro(con, raices, avance)
+    avance.decir("  Muestra de PDF, sueltos y de adentro de los ZIP (en memoria)…")
     estado_muestra = muestra_de_pdf(con, raices, a.muestra_pdf, avance)
     avance.decir("  Midiendo la velocidad de lectura…")
     mb_s = velocidad_de_lectura(con, raices, a.muestra_lectura_mb, avance)

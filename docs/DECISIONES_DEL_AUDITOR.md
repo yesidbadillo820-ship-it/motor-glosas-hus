@@ -5237,8 +5237,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - → *19-11-2026 (lo propuso Claude, a partir de esta frase):* rehacer el
     escrito («Re-analizar») con la IA de pago ahora lee los soportes del
     servidor, igual que «Analizar glosa». Antes le llegaban vacíos: se pagaba
-    sin que viera el soporte. El freno de arriba también vale al rehacer. En
-    «Automático», rehacer sigue como antes, sin leerlos (P-228).
+    sin que viera el soporte. El freno de arriba también vale al rehacer. Y
+    desde ese mismo día también en «Automático»: Yesid lo dijo al contestar
+    P-228 (PN-47).
 
   *(18-11-2026 · chat de ese día · `app/api/routers/analizar.py`,
   `static/index.html` ·
@@ -5273,6 +5274,29 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **PN-47 · «Re-analizar» lee los soportes, también en «Automático».** Yesid,
+  el 19-11-2026, al preguntarle si «Re-analizar» en «Automático» también debe
+  leer los soportes de la factura (P-228): «si claro debe leer los soportes».
+  → *Sin preguntar:* rehacer el escrito lee los mismos soportes que «Analizar
+  glosa», con «Automático» y con la IA de pago: el texto de los documentos, la
+  lista de lo que hay y, si la glosa pide la historia clínica, el mapa de
+  folios.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - Mientras los lee, la tarjeta de espera lo dice. Al terminar, la pantalla
+      dice cuántos documentos leyó. Si el índice no tiene ninguno de esa
+      factura, lo dice así; si los tiene y no se leyó ninguno (el servidor no
+      contesta), no dice que no hay.
+    - Como en «Analizar»: con «Automático», sin el servidor el escrito sale
+      igual y lo avisa; con la IA de pago no se lanza (PN-44). Si la lectura se
+      corta por la red, la IA no se llama y queda el escrito anterior.
+  - *El costo, dicho el mismo día:* la lectura de folios lleva 1 o 2 minutos y
+    es una llamada a la IA de Anthropic, que se cobra también con
+    «Automático». La misma factura con la misma glosa no se cobra otra vez en
+    14 días. Las glosas de tarifas o de cobertura no la hacen.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
+  (`_soportes_para_rehacer`), `static/index.html` (`paLoQueLeyoElMotor`) ·
+  `bitacora/2026-11-19_1033_re-analizar-lee-los-soportes-tambien-en-automatico.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5815,6 +5839,11 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - Sus palabras: «No utilices carpetas temporales del sistema como ubicación
     definitiva de los resultados», «No guardes archivos de salida dentro de las
     carpetas originales» y «No dupliques los 250 GB».
+  - **El 19-11-2026 sumó una tercera carpeta**, la del expediente judicial:
+    `D:\EXPEDIENTE DIGITAL 68001233300020230015700_T134394669174603534`. Sus
+    palabras: «aca esta todo la parte legal». Se trata igual que las otras dos: de
+    solo lectura. Va como tercer `--origen`, después de los dos primeros, para que
+    estos conserven su número en la base.
   - → *Sin preguntar:* así.
 - **GC-02 · Los originales no se tocan.**
   - Sus palabras: «Los originales nunca se modifican», «No eliminar, mover ni
@@ -5871,6 +5900,65 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
       procesado, OCR realizado, clasificado, relacionado, auditado, verificado y
       pendiente.
   - → *Sin preguntar:* así.
+- **GC-07 · La pregunta central: si los soportes se enviaron (19-11-2026).**
+  - Sus palabras, tal como llegaron (la «Ó» llegó dañada al chat): «es que
+    comparta gloso porque segun nunc se aNEXO TeCNICO N5 DE LA RESOLUCIÓN 3047 DE
+    2008. NO SE LOGRA EVIDENCIAR SOPORTES QUE VALIDEN LA PRESTACIÓN DEL SERVICIO.
+    entonces tenemos que identificar que efectivamente si se envio en la
+    acredencias».
+  - Claude entendió «acreencias», y los documentos lo confirman (lo comprobó
+    Claude el 19-11). La resolución RCG2964-20220607 del liquidador califica la
+    «RECLAMACIÓN D07-000086, E.S.E CLINICA GUANE» (hoja 31). En la carpeta están
+    el formulario de radicación de acreencias y la sábana de calificación.
+  - → *Sin preguntar:* la auditoría se ordena alrededor de esa glosa. Por cada
+    factura se establece si los soportes existen, si hay constancia de que se
+    enviaron con la reclamación y si son los que pide el Anexo Técnico 5 para
+    ese servicio. Donde no aparezcan, también se dice: rige GC-06 («No busques
+    confirmar automáticamente que la Clínica Guane tiene razón…»).
+  - El Anexo Técnico 5 de la Res. 3047 de 2008 **no está cargado** en el motor
+    (`app/services/anexos_soportes.py`), y la lista de soportes por servicio no
+    se escribe de memoria: se carga del texto oficial antes de calificar.
+- **GC-08 · La aprobación del 19-11-2026: todo.**
+  - Ese día se le preguntaron cuatro cosas:
+    - si aprobaba la etapa 2 (huellas y texto digital, todo en el PC);
+    - si se instalaba Tesseract para el OCR;
+    - si Claude podía leer la demanda y la resolución, aunque traigan nombres de
+      pacientes;
+    - si «acredencias» era la reclamación de acreencias.
+  - Su respuesta: «te autorizo para todo arranca con todo».
+  - → *Sin preguntar:*
+    - la etapa 2 corre, con su piloto de 1 ZIP primero (G-31);
+    - el OCR local está aprobado. Resultó que no hace falta instalar Tesseract:
+      basta el PyMuPDF del PC y el archivo del idioma español (lo comprobó
+      Claude el 19-11);
+    - Claude lee los documentos legales que Yesid suba al chat. Esos documentos
+      salen del PC: está autorizado. Lo que se suba se anota en
+      `BITACORA_PROCESAMIENTO`.
+  - Lo de las acreencias lo confirmaron los documentos (GC-07), no hizo falta su
+    respuesta.
+  *(19-11-2026 · chat de ese día)*
+- **Cómo quedó aplicado el 19-11 (lo propuso Claude):**
+  - La etapa 2 es `tools\PROCESAR_AUDITORIA.cmd`, que corre
+    `tools/auditoria_documental/procesar.py` sobre la base del reconocimiento:
+    - saca el SHA-256 de cada archivo y de cada documento de adentro de los ZIP,
+      leídos en memoria;
+    - de cada PDF distinto revisa todas las páginas, y su texto digital va a la
+      base con su camino al original;
+    - la copia (misma huella) queda anotada y no se revisa dos veces, para que el
+      OCR pase una sola vez por cada documento;
+    - guarda la fecha que trae cada archivo dentro del ZIP;
+    - entrega `INVENTARIO_DOCUMENTAL` y `DOCUMENTOS_PENDIENTES_DE_REVISION`.
+  - El reconocimiento corrió en el PC el 19-11, de 08:31 a 09:33:
+    - encontró 4.495 archivos y 199,41 GB en los dos primeros orígenes;
+    - 4.454 son ZIP, con 26.385 PDF adentro;
+    - no hay XML de factura ni RIPS.
+  - Su muestra de PDF solo había mirado los 35 PDF sueltos: era la versión
+    2026-11-18. La versión 2026-11-19 mira también los PDF de adentro de los ZIP,
+    leídos en memoria y sin copia al disco, y estima cuántas páginas necesitarían
+    OCR. Describe los nombres por su forma y por sus códigos de soporte, sin
+    mostrar ninguno.
+  - Volver a correrla con la base que ya está en el PC no repite el inventario,
+    que tardó 38 minutos.
 - **Cómo quedó aplicado el 18-11 (lo propuso Claude):**
   - Este chat es de la nube: no ve D: (G-07), y por Control Remoto no tenía
     ninguna carpeta del PC. El reconocimiento lo hace una herramienta que se corre
@@ -6721,6 +6809,8 @@ aquí y pasa a su frente.
   - *Mientras tanto:* en «Automático», «Re-analizar» no los lee.
 
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid: «si claro debe leer los soportes»
+  (PN-47). Desde ese día «Re-analizar» los lee también en «Automático».
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».

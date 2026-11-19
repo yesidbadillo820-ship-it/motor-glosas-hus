@@ -20071,15 +20071,21 @@ function paLoQueNoSeSabe(queSeSabe, glosaId, conIAdePago){
 }
 
 // Puro, para poderlo probar sin navegador: lo que se dice de los soportes
-// cuando termina un re-análisis (18-11-2026). `soportes_leidos` solo viene
-// cuando el motor los leyó para ese escrito, que es con la IA de pago (PN-44:
-// «se necesita que vea el soporte»). Devuelve los renglones, o ninguno.
+// cuando termina un re-análisis (18-11-2026). Desde el 19-11 el motor los lee
+// también con «Automático» (PN-47: «si claro debe leer los soportes»), así que
+// `soportes_leidos` viene siempre que la glosa tiene factura.
+// `soportes_en_el_indice` separa «el índice no tiene ninguno» de «tiene N y no
+// se leyó ninguno»: con el servidor caído no se puede decir que no hay
+// soportes. Devuelve los renglones, o ninguno.
 function paLoQueLeyoElMotor(data){
   var d = data || {};
   var n = d.soportes_leidos;
+  var m = d.soportes_en_el_indice;
+  var docs = function(k){ return k + (k === 1 ? ' documento' : ' documentos'); };
   var renglones = [];
-  if(n === 0) renglones.push('El motor no encontró soportes de esta factura en el servidor: la IA de pago escribió sin leer ninguno.');
-  else if(n > 0) renglones.push('Para este escrito la IA de pago leyó ' + n + (n === 1 ? ' documento' : ' documentos') + ' de los soportes de la factura.');
+  if(n > 0) renglones.push('Para este escrito la IA leyó ' + docs(n) + ' de los soportes de la factura.');
+  else if(n === 0 && m === 0) renglones.push('El índice de soportes no tiene ningún documento de esta factura, así que la IA escribió sin leer soportes. Lo que se haya subido hoy al servidor entra en el recorrido de la madrugada, o antes con «Volver a armar el índice».');
+  else if(n === 0) renglones.push('El motor no leyó ningún soporte de esta factura' + (m > 0 ? ' (el índice tiene ' + docs(m) + ')' : '') + ': la IA escribió sin leerlos.');
   (d.avisos || []).forEach(function(a){ if(String(a || '').trim()) renglones.push(String(a).trim()); });
   return renglones;
 }

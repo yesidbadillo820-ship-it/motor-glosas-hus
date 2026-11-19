@@ -271,24 +271,53 @@ class TestQueSeSabeDelEscrito:
 
 
 class TestLoQueLeyoElMotor:
-    """Quien paga para que la IA vea el soporte tiene que saber si lo vio."""
+    """Quien rehace el escrito tiene que saber si la IA vio el soporte. Desde el
+    19-11-2026 se lee también con «Automático» (PN-47, Yesid: «si claro debe
+    leer los soportes»), así que el aviso ya no nombra la IA de pago."""
 
     def _renglones(self, tmp_path, data) -> list:
         js = _funcion("paLoQueLeyoElMotor")
         return _json(f"paLoQueLeyoElMotor({json.dumps(data)})", tmp_path, antes=js)
 
     def test_dice_cuantos_documentos_leyo(self, tmp_path):
-        assert self._renglones(tmp_path, {"soportes_leidos": 5, "avisos": []}) == [
-            "Para este escrito la IA de pago leyó 5 documentos de los soportes de la factura."
-        ]
+        assert self._renglones(
+            tmp_path, {"soportes_leidos": 5, "soportes_en_el_indice": 13, "avisos": []}
+        ) == ["Para este escrito la IA leyó 5 documentos de los soportes de la factura."]
         assert self._renglones(tmp_path, {"soportes_leidos": 1})[0].startswith(
-            "Para este escrito la IA de pago leyó 1 documento de"
+            "Para este escrito la IA leyó 1 documento de"
         )
 
-    def test_con_cero_dice_que_escribio_sin_leer_ninguno(self, tmp_path):
+    def test_si_el_indice_no_tiene_ninguno_lo_dice_asi(self, tmp_path):
+        """Y por qué puede faltar uno que se subió hoy (G-50: el índice se pone
+        al día en la madrugada)."""
+        assert self._renglones(tmp_path, {"soportes_leidos": 0, "soportes_en_el_indice": 0}) == [
+            "El índice de soportes no tiene ningún documento de esta factura, así que la IA "
+            "escribió sin leer soportes. Lo que se haya subido hoy al servidor entra en el "
+            "recorrido de la madrugada, o antes con «Volver a armar el índice»."
+        ]
+
+    def test_si_el_indice_los_tiene_no_dice_que_no_hay(self, tmp_path):
+        """Con el servidor caído el índice tiene los documentos, pero no se abre
+        ninguno: decir «no encontró soportes» sería falso."""
+        renglones = self._renglones(
+            tmp_path,
+            {
+                "soportes_leidos": 0,
+                "soportes_en_el_indice": 13,
+                "avisos": ["No se pudieron abrir 5 soportes: el motor no alcanza el servidor."],
+            },
+        )
+        assert renglones == [
+            "El motor no leyó ningún soporte de esta factura (el índice tiene 13 documentos): "
+            "la IA escribió sin leerlos.",
+            "No se pudieron abrir 5 soportes: el motor no alcanza el servidor.",
+        ]
+        assert not any("no tiene ningún" in r or "no encontró" in r for r in renglones)
+
+    def test_sin_la_cuenta_del_indice_dice_lo_general(self, tmp_path):
+        """Un motor que todavía no manda la cuenta (la pantalla se actualizó antes)."""
         assert self._renglones(tmp_path, {"soportes_leidos": 0}) == [
-            "El motor no encontró soportes de esta factura en el servidor: la IA de pago "
-            "escribió sin leer ninguno."
+            "El motor no leyó ningún soporte de esta factura: la IA escribió sin leerlos."
         ]
 
     def test_los_avisos_van_despues(self, tmp_path):
@@ -298,9 +327,13 @@ class TestLoQueLeyoElMotor:
         ]
 
     @pytest.mark.parametrize("data", [None, {}, {"soportes_leidos": None, "avisos": []}])
-    def test_sin_la_ia_de_pago_no_dice_nada(self, tmp_path, data):
-        """En «Automático» el motor no leyó los soportes para ese escrito."""
+    def test_sin_factura_no_dice_nada(self, tmp_path, data):
+        """Sin factura guardada no hubo soportes que buscar (o un motor viejo)."""
         assert self._renglones(tmp_path, data) == []
+
+    def test_ya_no_nombra_la_ia_de_pago(self):
+        assert "la IA de pago leyó" not in _funcion("paLoQueLeyoElMotor")
+        assert "la IA de pago escribió sin leer" not in HTML
 
     def test_al_terminar_se_pinta_y_va_escapado(self):
         rehacer = _funcion("reanalizarConIA")
