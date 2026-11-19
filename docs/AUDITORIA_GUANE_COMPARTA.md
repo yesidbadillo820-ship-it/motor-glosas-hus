@@ -4,7 +4,7 @@
 de la demanda de Clínica Guane contra Comparta EPS, unos 250 GB. El objetivo es
 reconstruir con evidencia, factura por factura, lo que se reclama y preparar la
 conciliación. Lo pidió Yesid el 18-11-2026, y sus reglas están en
-`docs/DECISIONES_DEL_AUDITOR.md`, sección 5.12, de GC-01 a GC-06. Cuando esta guía y
+`docs/DECISIONES_DEL_AUDITOR.md`, sección 5.12, de GC-01 a GC-08. Cuando esta guía y
 ese registro no digan lo mismo, manda el registro.
 
 **Dónde está todo (GC-01):**
@@ -37,8 +37,82 @@ antes de calificar, no de memoria.
 
 | Etapa | Estado |
 |---|---|
-| 1. Reconocimiento | **Corrió en el PC el 19-11** con los orígenes 1 y 2 (versión 2026-11-18). Falta correr la versión 2026-11-19 con los tres orígenes: la muestra de la primera no miró los PDF de adentro de los ZIP. |
-| 2 a 11 | Esperan la aprobación de Yesid (GC-04). La estrategia propuesta está abajo. |
+| 1. Reconocimiento | **Hecho el 19-11**, con los tres orígenes (versión 2026-11-19, a las 10:40). |
+| 2. Huellas, páginas y texto digital | **Aprobada el 19-11 (GC-08).** Herramienta lista: `tools\PROCESAR_AUDITORIA.cmd`. Falta correr el piloto y después todo. |
+| 3. La parte legal | **Empezó el 19-11.** Claude leyó la resolución RCG2964 (abajo). Yesid está subiendo el resto de documentos legales (GC-08). |
+| 4 a 11 | Siguen la estrategia de abajo. |
+
+## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
+
+Fuente: `028_28_ED_16RESOLUCIONRCG29.pdf` del expediente, 3.036 hojas con texto digital.
+Su texto quedó en `D:\AUDITORIA_GUANE_COMPARTA_2026\03_OCR_Y_TEXTO_EXTRAIDO\RESOLUCION_RCG29.txt`.
+Es la misma `Resolucion_RCG2964-20220607.pdf` del origen 2: pesa lo mismo (21,5 MB),
+aunque falta confirmarlo con la huella.
+
+- **Quién y cuándo:** el agente especial liquidador de Comparta EPS-S en liquidación,
+  el 07-06-2022 (hojas 1 y 3036).
+- **La reclamación:** D07-000086, de la E.S.E. Clínica Guane (NIT 804006936),
+  radicada el 24-09-2021 por **$585.828.601** (hojas 32 y 3035).
+- **La decisión:** se rechaza entera. Valor aceptado: **$0**, con las causales 1.1 y
+  8.1 (hoja 3035, artículo segundo).
+- **Los totales del cuadro** (hoja 3034):
+
+  | Concepto | Valor |
+  |---|---|
+  | Valor facturas | $1.139.502.216 |
+  | Valor reclamado | $585.828.601 |
+  | Valor glosas médicas | $0 |
+  | Valor glosado | $661.201.637 |
+  | Valor pagos | $478.300.579 |
+  | Valor aceptado | $0 |
+
+  Las facturas son lo glosado más los pagos, y eso cuadra. Lo reclamado y lo glosado
+  no son lo mismo: lo glosado pasa a lo reclamado en $75.373.036. Hay que ver de dónde
+  sale esa diferencia.
+- **Causal 8.1**, la que citó Yesid (hoja 34): «presenta 4.394 facturas reclamadas, las
+  cuales 1.741 no presentan los soportes requeridos que validan la prestación de los
+  servicios de salud contemplados en el anexo técnico N°5 de la Resolución 3047 de
+  2008». En la misma causal mete además:
+  - que no hay historia clínica ni RIPS;
+  - que no se identifica contrato;
+  - que no hay prueba de la afiliación;
+  - «430», la falta de autorización;
+  - «332», la falta de factura con detalle de cargos.
+- **Causal 1.1**, falta de legitimación. Va en todos los ítems: «no se avizora la
+  cédula de ciudadanía del gerente de la entidad reclamante».
+- **Lo que no cuadra dentro de la misma resolución:**
+  - el cuadro tiene 4.395 ítems (el último, en la hoja 3034), y el texto habla de
+    4.394 facturas (hoja 34);
+  - la hoja 32 dice que actuaron «mediante apoderado judicial», con poder
+    autenticado; el artículo primero (hoja 3035) dice que la acreencia «no fue
+    presentada a través de apoderado judicial».
+- **El cuadro, por factura** (hojas 34 a 3034) trae:
+  - el ítem y el número de factura («Concepto»);
+  - el valor del título, el reclamado y las glosas médicas;
+  - los pagos y retenciones, con su comprobante y fecha;
+  - el valor glosado, el aceptado, el código de glosa y la observación.
+
+  El mismo cuadro debe estar en Excel, en `Sabana Calificacion Acreencia -D07-000086.xlsx`.
+- **En el texto, las vocales con tilde de mayúscula salen como «೦»** («REVISI೦N»,
+  «T೦CNICO»). Es la fuente del PDF; al buscar se tiene en cuenta.
+
+## El expediente judicial (origen 3, 19-11)
+
+- **Es el proceso 68001-23-33-000-2023-00157-00.** Su índice
+  (`Listado_….xlsx`) viene de SAMAI, el sistema de la Jurisdicción Contencioso
+  Administrativa.
+- **Cada documento trae su huella oficial en la columna «Certificado».** La etapa 2 la
+  compara con la que saca el PC: así queda probado que la copia del PC es la publicada.
+- **Los documentos 001 a 005 no están, ni en la carpeta ni en el índice.** La demanda
+  no está en esta descarga. Sus pretensiones se pueden leer en el auto admisorio
+  (006) y en la contestación (010).
+- **Las dos carpetas de descarga parecen dos trámites distintos** (sin comprobar):
+  - el origen 2 trae el formulario de la acreencia (`FUPD_D07-000086.pdf`), la RCG2964
+    con sus acuses y la sábana;
+  - el origen 1 trae el del recurso (`FUPRR__R07-000593.pdf`), la RRR0827 con sus
+    acuses y la ejecutoria DEJ4021-20231130;
+  - el origen 1 también trae los 4.454 ZIP «RADICACION_CUENTAS», la cédula del
+    representante legal y su acta de posesión. El origen 2 no los trae.
 
 ## Lo que mostró el reconocimiento del 19-11 (orígenes 1 y 2)
 
@@ -137,6 +211,45 @@ Con la base que ya está en el PC, volver a correrlo no repite lo hecho:
 
 Ningún informe pisa al anterior: si el nombre ya existe, le agrega un número.
 
+## Etapa 2: huellas, páginas y texto digital (aprobada el 19-11, GC-08)
+
+**Qué hace** `tools\PROCESAR_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/procesar.py` sobre la base del reconocimiento. Los
+orígenes los lee de la base.
+
+1. Saca el SHA-256 de cada archivo de los orígenes.
+2. Abre cada ZIP en memoria, y los ZIP que vienen adentro también. De cada documento
+   saca su huella, su tipo, según el contenido, y la fecha que el ZIP guarda de él.
+3. Cuando la huella de un documento ya apareció, lo anota como copia del primero
+   (`igual_a`) y no vuelve a revisar sus páginas.
+4. De cada PDF distinto revisa todas las páginas: cuántos caracteres de texto
+   digital trae cada una y si trae imagen. El texto va a la base, con su camino al
+   original y el método.
+5. Clasifica por el nombre, la carpeta o el comienzo de la primera página, con las
+   reglas del motor. Es una clase preliminar.
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `01_INVENTARIO_DOCUMENTAL` | `INVENTARIO_DOCUMENTAL_<fecha>.xlsx`, con las hojas Resumen, Archivos, Documentos y Duplicados |
+| `12_PENDIENTES_DE_REVISION` | `DOCUMENTOS_PENDIENTES_DE_REVISION_<fecha>.xlsx`: lo dañado, lo protegido con clave y lo que no abre |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_ETAPA2_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+| `14_BASE_DE_DATOS` | en `auditoria.db`, las tablas `documentos` y `paginas`, y el buscador `paginas_texto` |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. Primero el piloto:
+procesa un ZIP de tamaño mediano y dice cuánto tardaría el resto. Después, todo; lo
+del piloto no se repite.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROCESAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --piloto 1
+.\tools\PROCESAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Se puede cortar con Ctrl+C. Al volver a correrlo, sigue donde quedó: cada archivo se
+guarda de una sola vez.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **El programa corre en el PC y no manda nada a ninguna parte.** No usa internet, ni
@@ -203,6 +316,12 @@ Va ordenada alrededor de la pregunta central (GC-07).
   clínica, se pide permiso para esa página, diciendo cuál es y por qué.
 - Cada envío se anota en `BITACORA_PROCESAMIENTO`: qué se mandó, cuántas páginas,
   por qué y quién lo autorizó.
+- **El 19-11 Yesid autorizó que Claude lea los documentos legales (GC-08).** Ese día
+  subió al chat:
+  - los dos resúmenes del reconocimiento;
+  - la lista de los archivos que no son ZIP;
+  - el texto entero de la RCG2964;
+  - el índice del expediente.
 
 ## Limitaciones conocidas
 
@@ -211,13 +330,22 @@ Va ordenada alrededor de la pregunta central (GC-07).
   ve el disco y pide permiso antes de cada comando.
 - **El C: del PC tiene poco espacio**: 6,80 GB libres el 18-11 y 16,99 GB el 19-11.
   Nada del proyecto se escribe en C:. D: tenía 319,22 GB libres el 19-11.
-- **No hay OCR en el PC** (19-11): faltan Tesseract y OCRmyPDF, y también Ghostscript,
-  Poppler, qpdf, 7-Zip, LibreOffice, python-docx, pandas y OpenCV.
-  - Hay Python 3.12 con PyMuPDF 1.28.2, pdfplumber, PyPDF2, openpyxl y Pillow, más
-    Node 20, WinRAR, Excel y Word.
-  - Sin OCR, lo escaneado no se puede leer en el PC. Instalarlo se propone antes de
-    hacerlo, con su porqué (GC-04).
-  - 7-Zip no hace falta: Python abrió los 4.454 ZIP.
+- **El OCR no necesita instalar Tesseract** (lo comprobó Claude el 19-11):
+  - el PyMuPDF 1.28.2 del PC trae el motor de OCR adentro y solo le falta el idioma
+    español, `spa.traineddata` (18 MB);
+  - se guarda en `D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\tessdata`;
+  - en la prueba, una factura escaneada inventada salió completa en 0,7 segundos.
+  - Faltan Tesseract y OCRmyPDF, y también Ghostscript, Poppler, qpdf, 7-Zip,
+    LibreOffice, python-docx, pandas y OpenCV. Hay Python 3.12 con PyMuPDF,
+    pdfplumber, PyPDF2, openpyxl y Pillow, más Node 20, WinRAR, Excel y Word.
+  - 7-Zip no hace falta: Python abrió los 4.456 ZIP.
+- **Los PDF de adentro de los ZIP salieron todos escaneados** en la muestra del 19-11
+  (300 de 26.389). Se estiman unas 715 mil páginas, entre 648 y 783 mil, contando las
+  copias. Ningún nombre de adentro empieza con un código de soporte (FEV, HEV,
+  EPI…): el tipo de cada soporte sale del OCR.
+- **Casi todo parece repetido.** Dentro de los ZIP hay 2.782 grupos con el mismo
+  nombre y tamaño en ZIP distintos, que suman 198,9 GB (reconocimiento del 19-11). La
+  huella de la etapa 2 dice cuánto es copia de verdad.
 - **No hay XML de factura ni RIPS** en los orígenes 1 y 2. Para «¿existe XML?» la
   respuesta, por ahora, es «no está en estas carpetas».
 - **Lo que se adjunta en un chat de Claude sale del PC.** Las 8 carpetas del Temp del
