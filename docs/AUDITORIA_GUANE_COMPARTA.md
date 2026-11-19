@@ -41,7 +41,7 @@ antes de calificar, no de memoria.
 | 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. |
-| 5. Qué trae cada página | **Lista el 19-11, en la noche:** `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Falta correrla en el PC: primero el piloto. |
+| 5. Qué trae cada página | **Piloto hecho el 19-11, a las 14:00, y lectura completa en marcha:** `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostró el piloto. Ese día quedó lista la versión 2, que afina las clases sin repetir el OCR. |
 | 6 a 11 | Siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -379,6 +379,10 @@ guarda de una sola vez.
    sin PDF y con la 8.1.
 10. **Cruza la 8.1 con lo que dijo Comparta en el recurso**, según si hay PDF con su
     número en la descarga de la acreencia, con lo reclamado y lo que está en juego.
+11. **Cuenta aparte los PDF vacíos (0 bytes)** (versión 2, 19-11). Llevan el nombre de
+    la factura, pero no traen nada. En las tablas no cuentan como PDF de la factura, y
+    dos vacíos ya no se toman por «el mismo PDF bajo números distintos». En el Excel,
+    cada factura dice cuántos tiene.
 
 **Qué no hace:** no abre los PDF. Que haya un PDF con el número no prueba que traiga los
 soportes del Anexo 5. Y que no lo haya no prueba que no se envió: puede tener otro nombre
@@ -441,7 +445,7 @@ en el pdf tal con folio tal».
 
 | Carpeta | Archivo |
 |---|---|
-| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `FOLIOS_POR_FACTURA_<fecha>.xlsx`, con las hojas Resumen, Por_factura (una fila por factura, con dónde está cada copia de su PDF), Paginas (una fila por página: clase, frase, cómo se leyó y calidad) y Palabras_sin_clase (las palabras que más se repiten en lo que no se reconoció, para afinar las clases) |
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `FOLIOS_POR_FACTURA_<fecha>.xlsx`, con las hojas Resumen, Por_factura (una fila por factura, con dónde está cada copia de su PDF y sus PDF vacíos), Paginas (una fila por página: clase, frase, cómo empieza, cómo se leyó y calidad), Comienzos_sin_clase (los formatos que no se reconocieron) y Palabras_sin_clase (las palabras que más se repiten en lo que no se reconoció, para afinar las clases) |
 | `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_FOLIOS_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
 | `14_BASE_DE_DATOS` | en `auditoria.db`, el texto del OCR (tabla `paginas`, método «OCR»), la clase de cada página (`folios`) y lo terminado (`folios_hechos`) |
 
@@ -467,6 +471,87 @@ Se puede cortar con Ctrl+C. Al volver a correrlo sigue donde quedó: cada PDF se
 una sola vez, y lo que ya se leyó no se repite. Si el OCR falla en las primeras páginas,
 para y dice por qué. Si un proceso se cae por falta de memoria, lo dice: se vuelve a
 correr con `--procesos 1`.
+
+**La versión 2 (19-11, después del piloto):**
+- **Las clases se afinan sin repetir el OCR.** El texto de cada página queda en la base.
+  Si cambian las reglas de las clases o de la calidad, al volver a correrla se
+  recalculan con ese texto, en segundos, y el resumen lo dice.
+- **En el Excel, cómo empieza cada página.** La hoja Paginas trae las primeras letras de
+  cada página, que casi siempre son el título. La hoja Comienzos_sin_clase junta las
+  páginas sin clase que empiezan igual, con los números cambiados por 9: son los
+  formatos que las reglas todavía no reconocen. El Excel no sale del PC.
+- **La calidad del OCR ya no castiga los números.** La primera medida solo contaba las
+  palabras de puras letras. Con el OCR de verdad, en el contenedor:
+  - una factura inventada, leída sin un error, daba 0,54 («regular»); ahora da 0,92;
+  - una historia clínica pasó de 0,85 a 1;
+  - una página de puro ruido da 0,23.
+- **Un PDF vacío (0 bytes) no se lee:** se anota aparte, con dónde está.
+- **Un PDF dañado o con clave no se vuelve a intentar** en cada corrida. Solo se reintenta
+  el OCR de una página que falló.
+- **Los avisos del OCR ya no salen en pantalla.** «Image too small to scale» y
+  «Line cannot be recognized» los escribe Tesseract cuando encuentra rayas de 1 o 2
+  puntos. No son errores, y en la primera corrida llenaron la pantalla.
+- **Frases nuevas:** evolución y notas médicas, signos vitales, control de líquidos,
+  interconsulta, valoración, atención inicial de urgencias, solicitud de autorización
+  (aparte de la autorización), referencia o traslado, órdenes médicas, tomografía,
+  resonancia, electrocardiograma, patología y química sanguínea.
+
+## Lo que mostró el piloto de la etapa 5 (19-11, 14:00)
+
+Fuente: el resumen que pegó Yesid en el chat ese día. Es una muestra de 20 PDF,
+repartidos en toda la lista: sirve para ver si la herramienta funciona, no para sacar
+porcentajes.
+- **El idioma se bajó** con la huella comprobada.
+- **Las facturas con la 8.1 tienen 1.155 PDF distintos.** Son las 1.134 que tienen PDF
+  con su número.
+- **El piloto leyó 20 PDF: 87 páginas, todas escaneadas**, en 53 segundos, con 4
+  procesos: 0,62 segundos por página. Lo demás (1.135 PDF, unas 5.975 páginas) se
+  calculó en una hora.
+- **Lo que trajeron, según la primera versión de las clases:**
+  - las 20 traen la factura, y en 19 se lee su número;
+  - 5 traen registros clínicos, y las 5 son de las que Comparta dijo «no se aportó
+    nada para esta factura»;
+  - ninguna trae una autorización que se reconozca;
+  - 24 páginas quedaron sin clase y 13 ilegibles o en blanco.
+- **La calidad** salió «buena» en 32 páginas, «regular» en 39 y «mala» en 16, con la
+  primera medida, que castigaba los números. La versión 2 la recalcula.
+
+## Lo que mostró el cruce del 19-11, a las 13:58
+
+Fuente: `RESUMEN_PARA_EL_CHAT_CRUCE_20261119_135857.txt`, que subió Yesid. Todo es
+preliminar.
+- **La sábana del recurso se encontró sola**, dentro del ZIP de la notificación.
+- **20 facturas tienen el PDF vacío (0 bytes)** en la descarga de la acreencia. Por las
+  cifras de las fechas, parecen del lote de noviembre de 2021: los 20 son copias de un
+  mismo contenido, y ese lote es el único del origen con 19 copias de más (260 PDF, 241
+  distintos). La versión 2 del cruce dice la fecha de los vacíos.
+- **La descarga de la acreencia trae 3.026 PDF de factura, que son 2.764 + 262.** Los
+  2.764 son tantos como los de la copia del CD, y los 262, tantos como los que el FUPD
+  dice que llegaron por el FTP. Es una coincidencia de cifras: no está comprobada
+  archivo por archivo.
+- **Por carpetas no se puede comparar con el CD.** Los PDF de factura vienen todos en
+  la raíz de los ZIP, sin las carpetas del CD.
+- **Faltan sobre todo los PDF de las facturas de 2020:**
+
+  | Año | Reclamadas | Sin PDF con su número | Con la 8.1 | 8.1 sin PDF |
+  |---|---:|---:|---:|---:|
+  | 2019 | 622 | 103 | 202 | 96 |
+  | 2020 | 2.118 | 1.431 | 567 | 469 |
+  | 2021 | 1.655 | 112 | 972 | 42 |
+
+- **La 8.1, según si hay PDF en la descarga de la acreencia y lo que dijo Comparta:**
+
+  | PDF | Lo que dijo Comparta | Facturas | Reclamado | En juego |
+  |---|---|---:|---:|---:|
+  | con PDF | no se aportó nada | 723 | $78.477.897 | $76.758.397 |
+  | con PDF | listados de radicación | 409 | $29.732.590 | $21.989.960 |
+  | sin PDF | listados de radicación | 606 | $239.496.212 | $226.536.232 |
+  | sin PDF | no se aportó nada | 3 | $46.700 | $20.250 |
+  | | **total** | **1.741** | **$347.753.399** | **$325.304.839** |
+
+  El 70 % de lo que está en juego por la 8.1 es de facturas sin PDF con su número en
+  la descarga de la acreencia. Que no lo haya no prueba que no se envió: puede tener
+  otro nombre o haber ido en papel (GC-06). Lo aclara la P-230, la copia del CD.
 
 ## Qué sale del PC y qué no (GC-03)
 
