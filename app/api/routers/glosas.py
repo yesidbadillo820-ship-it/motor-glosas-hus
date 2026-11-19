@@ -55,6 +55,27 @@ class GlosaFilaInput(BaseModel):
     fecha_recepcion: Optional[str] = None
 
 
+# 19-11-2026 (PN-55). Yesid, al preguntarle si la «Importación masiva» también
+# debe pedir la fecha de recepción (PN-51 la pidió en «Analizar glosa»),
+# escogió «Sí, que también la pida»: «La fila sin fecha de recepción no se
+# analiza ni se guarda, y el resumen dice cuáles fueron». Aquí la fecha es UNA
+# para todo el lote (la del formulario): sin ella no se analiza ninguna fila.
+def sin_fecha_de_recepcion_del_lote(filas: int) -> str:
+    cuantas = "la fila" if filas == 1 else f"ninguna de las {filas} filas"
+    return (
+        "Falta la fecha de recepción del lote (el día en que la entidad entregó estas glosas). "
+        "Sin ella no se puede contar el plazo para contestar, y la Importación masiva no guarda "
+        "glosas sin esa fecha. Escríbala en «Fecha recepción» y vuelva a previsualizar. "
+        f"No se analizó {cuantas} y no se llamó a la IA."
+    )
+
+
+def _falta_la_fecha_del_lote(fecha_recepcion) -> bool:
+    from app.api.routers.analizar import se_pide_la_fecha_de_recepcion
+
+    return se_pide_la_fecha_de_recepcion() and not str(fecha_recepcion or "").strip()
+
+
 class ImportacionMasivaRequest(BaseModel):
     # Si se deja vacío o "AUTO", la EPS se detecta de la primera columna de cada fila.
     eps: Optional[str] = None
@@ -5216,6 +5237,7 @@ async def preview_importar_masiva(
 
     umbral_usd = float(os.getenv("IMPORT_MASIVO_COST_LIMIT_USD", "20"))
     bloquear = costo_estimado_usd > umbral_usd
+    falta_fecha = _falta_la_fecha_del_lote(request.fecha_recepcion)
 
     return {
         "total_lineas_pegadas": total_lineas,
@@ -5234,7 +5256,10 @@ async def preview_importar_masiva(
         },
         "umbral_alerta_usd": umbral_usd,
         "bloquear": bloquear,
-        "ok_para_procesar": n_validas > 0 and not bloquear,
+        # PN-55: sin la fecha de recepción del lote no se procesa ninguna fila.
+        "falta_fecha_recepcion": falta_fecha,
+        "aviso_fecha_recepcion": sin_fecha_de_recepcion_del_lote(n_validas) if falta_fecha else "",
+        "ok_para_procesar": n_validas > 0 and not bloquear and not falta_fecha,
     }
 
 
@@ -5266,6 +5291,9 @@ async def importar_glosas_masiva(
 
     if not filas:
         raise HTTPException(status_code=400, detail="No se detectaron filas válidas en el texto")
+    # PN-55: sin la fecha de recepción del lote, ninguna fila se analiza ni se guarda.
+    if _falta_la_fecha_del_lote(request.fecha_recepcion):
+        raise HTTPException(status_code=422, detail=sin_fecha_de_recepcion_del_lote(len(filas)))
 
     # Detectar EPS/facturas únicas para dar feedback inmediato en el response
     eps_detectadas: dict[str, int] = {}
@@ -5653,19 +5681,26 @@ async def retry_fila_lote(
     # Validar minimos
     if not fila_payload.get("codigo") or not fila_payload.get("eps"):
         raise HTTPException(400, "Faltan campos minimos: codigo, eps")
+    # PN-55: la fila que no trae la fecha de recepción tampoco se guarda al reintentar.
+    if _falta_la_fecha_del_lote(fila_payload.get("fecha_recepcion")):
+        raise HTTPException(status_code=422, detail=sin_fecha_de_recepcion_del_lote(1))
 
     # Asegurar que tenga 'fila' para tracking
     if "fila" not in fila_payload:
         fila_payload["fila"] = 999  # sentinel para retry
 
-    # Disparar background task con el lote_id existente
+    # Disparar background task con el lote_id existente.
+    # 19-11-2026: aquí iba `l.usuario_email` donde va la entidad, y la glosa
+    # reintentada quedaba con el correo de quien subió el lote como EPS. El lote
+    # no guarda la EPS que se escogió en el formulario: se toma la de la propia
+    # fila (su primera columna), como en el modo AUTO.
     req_id = f"retry-{l.batch_id}"
     background_tasks.add_task(
         _procesar_fila_en_background,
         fila_payload,
         l.batch_id,
         req_id,
-        l.usuario_email,  # mantener "AUTO" o eps
+        "AUTO",
         lote_id,
     )
 
