@@ -44,15 +44,23 @@ carpeta: este, textos_respuesta_nueva_eps.json y RESPONDER_NUEVA_EPS.cmd. El
 lanzador instala Python, los paquetes y el navegador. El paso a paso para el otro
 PC está en tools/LEEME_robot_nueva_eps.txt.
 
-Usuario y clave: salen de las variables NUEVAEPS_FACTRAMED_USER y
-NUEVAEPS_FACTRAMED_PASSWORD. Si no están y el robot corre en una ventana, los
-pregunta. La clave no se ve al escribirla y no se guarda en ningún archivo.
+Usuario y clave:
+  - Con --entrar-a-mano, que es lo que usa RESPONDER_NUEVA_EPS.cmd, el auditor
+    entra al portal en la misma ventana del robot. El robot no pide ni escribe
+    claves: espera hasta 5 minutos a que ya esté adentro.
+  - Sin esa bandera, salen de las variables NUEVAEPS_FACTRAMED_USER y
+    NUEVAEPS_FACTRAMED_PASSWORD. Si no están, se preguntan en la consola; la
+    clave no se ve y no se guarda.
+  - Si el portal no los acepta y la ventana está a la vista, el robot no se
+    cierra: espera a que se corrijan en la ventana. Nunca reintenta solo.
+  - El 19-11-2026 la primera prueba falló porque el usuario se escribió con una
+    letra de más.
 
 Comandos (PowerShell, sesión normal, sin administrador), parado en la carpeta del
 robot:
 
-    py responder_glosas_nueva_eps.py --reconocer --con-cabeza
-    py responder_glosas_nueva_eps.py --simulacro --lista "<ruta de la lista>" --con-cabeza
+    py responder_glosas_nueva_eps.py --reconocer --con-cabeza --entrar-a-mano
+    py responder_glosas_nueva_eps.py --simulacro --lista "<ruta de la lista>" --con-cabeza --entrar-a-mano
 
 Lo que produce va a D:\USUARIO CARTERA\Documents\NUEVA EPS <dd-mm-aaaa>\ (G-46).
 En un PC sin esa carpeta va a Documentos\NUEVA EPS <dd-mm-aaaa>\.
@@ -87,7 +95,7 @@ except ImportError:  # el módulo se importa sin playwright: pruebas, o un PC si
     PlaywrightTimeout = Exception  # type: ignore[assignment,misc]
     sync_playwright = None  # type: ignore[assignment]
 
-VERSION = "19-11-2026-A"
+VERSION = "19-11-2026-B"
 
 logger = logging.getLogger("responder_nueva_eps")
 
@@ -108,6 +116,7 @@ RAIZ_CARTERA = Path(r"D:\USUARIO CARTERA\Documents")
 
 # Esperas, en segundos. Las pruebas las acortan.
 ESPERA_LOGIN_S = 40.0
+ESPERA_A_MANO_S = 300.0  # cuánto se espera a que el auditor entre a mano en la ventana
 ESPERA_AVISO_S = 6.0
 ESPERA_PANTALLA_S = 45.0
 ESPERA_TABLA_S = 90.0
@@ -1336,11 +1345,59 @@ def hay_sesion(page: Page) -> bool:
         return False
 
 
-def iniciar_sesion(page: Page, usuario: str, clave: str) -> None:
+def _aviso_de_la_entrada(page: Page) -> str:
+    """Lo que contestó el portal a la entrada, sin el cartel amarillo de los RIPS,
+    que siempre está en esa página (19-11-2026, primera corrida en el otro PC)."""
+    avisos = avisos_visibles(page)
+    propios = [
+        a
+        for a in avisos
+        if re.search(r"usuario|contrase|clave|inv[aá]lid|incorrect|inactiv|bloque", a, re.I)
+    ]
+    # El cartel trae «Estimado prestador…»: si un aviso lo trae pegado, se deja la cola.
+    limpios = [re.split(r"Estimado prestador", a)[0].strip() or a for a in propios]
+    return " | ".join(limpios or avisos)
+
+
+def esperar_entrada_a_mano(page: Page, segundos: float | None = None) -> bool:
+    """El auditor escribe (o pega) el usuario y la clave en la ventana del robot y
+    oprime «Ingresar». El robot solo mira, y sigue cuando ya está adentro."""
+    segundos = ESPERA_A_MANO_S if segundos is None else segundos
+    logger.info(
+        f"   Entre usted al portal en la ventana del navegador: escriba el usuario y la clave y "
+        f"oprima «Ingresar». Lo espero hasta {int(segundos // 60) or 1} minuto(s)."
+    )
+    with contextlib.suppress(PlaywrightError):
+        page.bring_to_front()
+    adentro = _esperar(
+        page, lambda: hay_sesion(page), segundos, "esperando que usted entre al portal"
+    )
+    if adentro:
+        logger.info("   Adentro.")
+    return bool(adentro)
+
+
+def iniciar_sesion(
+    page: Page,
+    usuario: str = "",
+    clave: str = "",
+    a_mano: bool = False,
+    puede_esperar: bool = False,
+) -> None:
+    """Entra al portal. Con `a_mano` no escribe nada: espera a que el auditor entre en la
+    ventana. Con `puede_esperar` (ventana a la vista), si el usuario o la clave no sirven,
+    no se cierra: espera a que el auditor los corrija ahí mismo."""
     logger.info("Entrando al portal FACTRAMED …")
     _ir(page, url_portal(RUTA_LOGIN))
     if _esperar(page, lambda: hay_sesion(page), 2):
         logger.info("   Ya había una sesión abierta.")
+        return
+    if a_mano:
+        if not esperar_entrada_a_mano(page):
+            raise ErrorPortal(
+                "No se entró al portal en la ventana del navegador a tiempo. Vuelva a correr el "
+                "robot y entre con su usuario y su clave."
+            )
         return
     campo_usuario = _esperar(
         page,
@@ -1367,11 +1424,19 @@ def iniciar_sesion(page: Page, usuario: str, clave: str) -> None:
     if not _esperar(
         page, lambda: hay_sesion(page), ESPERA_LOGIN_S, "esperando que el portal deje entrar"
     ):
-        aviso = " | ".join(avisos_visibles(page))
+        aviso = _aviso_de_la_entrada(page)
+        dijo = f" Dijo: «{aviso}»." if aviso else ""
+        if puede_esperar:
+            logger.warning(f"El portal no dejó entrar con ese usuario y clave.{dijo}")
+            logger.warning(
+                "   El robot no vuelve a intentar solo, para no bloquear la cuenta: corríjalos "
+                "usted en la ventana."
+            )
+            if esperar_entrada_a_mano(page):
+                return
         raise ErrorPortal(
-            "El portal no dejó entrar con ese usuario y clave."
-            + (f" Dijo: «{aviso}»." if aviso else "")
-            + " Revise el usuario y la clave; el robot no reintenta para no bloquear la cuenta."
+            f"El portal no dejó entrar con ese usuario y clave.{dijo} Revise el usuario y la "
+            "clave; el robot no reintenta para no bloquear la cuenta."
         )
     logger.info("   Adentro.")
 
@@ -2125,6 +2190,11 @@ def construir_parser() -> argparse.ArgumentParser:
     ap.add_argument("--salida", type=Path, help="carpeta de salida (por defecto NUEVA EPS <fecha>)")
     ap.add_argument("--textos", type=Path, default=ARCHIVO_TEXTOS, help="archivo de textos (JSON)")
     ap.add_argument("--con-cabeza", action="store_true", help="muestra la ventana del navegador")
+    ap.add_argument(
+        "--entrar-a-mano",
+        action="store_true",
+        help="usted entra al portal en la ventana del navegador; el robot no pide ni escribe claves",
+    )
     ap.add_argument("--lento", action="store_true", help="más despacio, para mirar")
     ap.add_argument("--canal", choices=["chrome", "msedge"], help="usar el Chrome o el Edge del PC")
     ap.add_argument("--cdp", help="conectarse a un Chrome ya abierto: http://127.0.0.1:9222")
@@ -2187,8 +2257,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
         _exigir_playwright()
+        a_mano = bool(args.entrar_a_mano)
+        if a_mano and not (args.con_cabeza or args.cdp):
+            logger.error(
+                "Para entrar a mano hace falta ver la ventana del navegador: agregue --con-cabeza."
+            )
+            return 2
         usuario = clave = ""
-        if not args.cdp:
+        if not args.cdp and not a_mano:
             usuario, clave = cargar_credenciales()
         red = Red()
         avisos: list[dict] = []
@@ -2199,12 +2275,13 @@ def main(argv: list[str] | None = None) -> int:
             page.on("dialog", _politica_de_avisos(avisos))
             page.on("request", red.al_pedir)
             try:
-                if es_cdp and not hay_sesion(page):
-                    if not usuario:
+                if not (es_cdp and hay_sesion(page)):
+                    if es_cdp and not a_mano and not usuario:
                         usuario, clave = cargar_credenciales()
-                    iniciar_sesion(page, usuario, clave)
-                elif not es_cdp:
-                    iniciar_sesion(page, usuario, clave)
+                    # Con la ventana a la vista, si el usuario o la clave no sirven, el robot
+                    # espera a que se corrijan en la ventana en vez de cerrarse.
+                    ventana = bool(args.con_cabeza or es_cdp)
+                    iniciar_sesion(page, usuario, clave, a_mano=a_mano, puede_esperar=ventana)
                 atender_aviso(page)
                 if args.reconocer:
                     informe = reconocer(page, carpeta, textos, red, args.agrupador, solo)
