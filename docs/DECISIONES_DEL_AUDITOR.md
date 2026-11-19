@@ -5906,8 +5906,10 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
     2008. NO SE LOGRA EVIDENCIAR SOPORTES QUE VALIDEN LA PRESTACIÓN DEL SERVICIO.
     entonces tenemos que identificar que efectivamente si se envio en la
     acredencias».
-  - Claude entiende «acreencias»: lo que la clínica le reclamó a Comparta con
-    sus soportes. Está sin confirmar.
+  - Claude entendió «acreencias», y los documentos lo confirman (lo comprobó
+    Claude el 19-11). La resolución RCG2964-20220607 del liquidador califica la
+    «RECLAMACIÓN D07-000086, E.S.E CLINICA GUANE» (hoja 31). En la carpeta están
+    el formulario de radicación de acreencias y la sábana de calificación.
   - → *Sin preguntar:* la auditoría se ordena alrededor de esa glosa. Por cada
     factura se establece si los soportes existen, si hay constancia de que se
     enviaron con la reclamación y si son los que pide el Anexo Técnico 5 para
@@ -5916,7 +5918,36 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - El Anexo Técnico 5 de la Res. 3047 de 2008 **no está cargado** en el motor
     (`app/services/anexos_soportes.py`), y la lista de soportes por servicio no
     se escribe de memoria: se carga del texto oficial antes de calificar.
+- **GC-08 · La aprobación del 19-11-2026: todo.**
+  - Ese día se le preguntaron cuatro cosas:
+    - si aprobaba la etapa 2 (huellas y texto digital, todo en el PC);
+    - si se instalaba Tesseract para el OCR;
+    - si Claude podía leer la demanda y la resolución, aunque traigan nombres de
+      pacientes;
+    - si «acredencias» era la reclamación de acreencias.
+  - Su respuesta: «te autorizo para todo arranca con todo».
+  - → *Sin preguntar:*
+    - la etapa 2 corre, con su piloto de 1 ZIP primero (G-31);
+    - el OCR local está aprobado. Resultó que no hace falta instalar Tesseract:
+      basta el PyMuPDF del PC y el archivo del idioma español (lo comprobó
+      Claude el 19-11);
+    - Claude lee los documentos legales que Yesid suba al chat. Esos documentos
+      salen del PC: está autorizado. Lo que se suba se anota en
+      `BITACORA_PROCESAMIENTO`.
+  - Lo de las acreencias lo confirmaron los documentos (GC-07), no hizo falta su
+    respuesta.
+  *(19-11-2026 · chat de ese día)*
 - **Cómo quedó aplicado el 19-11 (lo propuso Claude):**
+  - La etapa 2 es `tools\PROCESAR_AUDITORIA.cmd`, que corre
+    `tools/auditoria_documental/procesar.py` sobre la base del reconocimiento:
+    - saca el SHA-256 de cada archivo y de cada documento de adentro de los ZIP,
+      leídos en memoria;
+    - de cada PDF distinto revisa todas las páginas, y su texto digital va a la
+      base con su camino al original;
+    - la copia (misma huella) queda anotada y no se revisa dos veces, para que el
+      OCR pase una sola vez por cada documento;
+    - guarda la fecha que trae cada archivo dentro del ZIP;
+    - entrega `INVENTARIO_DOCUMENTAL` y `DOCUMENTOS_PENDIENTES_DE_REVISION`.
   - El reconocimiento corrió en el PC el 19-11, de 08:31 a 09:33:
     - encontró 4.495 archivos y 199,41 GB en los dos primeros orígenes;
     - 4.454 son ZIP, con 26.385 PDF adentro;

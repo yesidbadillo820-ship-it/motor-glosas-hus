@@ -2,9 +2,9 @@
 
 PROYECTO. Auditoría de la demanda de Clínica Guane contra Comparta EPS. Lo pidió
 Yesid el 18-11-2026, y sus reglas están en `docs/DECISIONES_DEL_AUDITOR.md`,
-sección 5.12, de GC-01 a GC-06. Esta es la primera etapa y la única aprobada:
-verificar el entorno y hacer un inventario inicial. El procesamiento masivo espera
-su aprobación (GC-04).
+sección 5.12, de GC-01 a GC-08. Esta es la primera etapa: verificar el entorno y
+hacer un inventario inicial. La segunda (`procesar.py`: huellas, páginas y texto)
+la aprobó Yesid el 19-11-2026 (GC-08).
 
 QUÉ HACE
  1. Comprueba que existen las carpetas de origen y que se pueden leer.
@@ -1539,10 +1539,19 @@ def exportar_inventario(con: sqlite3.Connection, carpeta: Path, marca: str, resu
             ("qué", "origen", "ruta dentro del origen", "error"),
         ),
     }
+    return escribir_excel(con, carpeta / f"INVENTARIO_INICIAL_{marca}", resumen, consultas)
+
+
+def escribir_excel(
+    con: sqlite3.Connection, base: Path, resumen: str, consultas: dict[str, tuple[str, tuple]]
+) -> Path:
+    """`base`.xlsx con una hoja Resumen y una por consulta (si está openpyxl), o una
+    carpeta `base` con CSV. Nunca sobrescribe. Una hoja que pase del tope de
+    Excel sigue en otra («Archivos_2»)."""
     if importlib.util.find_spec("openpyxl") is not None:
         from openpyxl import Workbook
 
-        destino = _sin_pisar(carpeta / f"INVENTARIO_INICIAL_{marca}.xlsx")
+        destino = _sin_pisar(base.with_name(base.name + ".xlsx"))
         wb = Workbook(write_only=True)
         hoja = wb.create_sheet("Resumen")
         for linea in resumen.splitlines():
@@ -1561,7 +1570,7 @@ def exportar_inventario(con: sqlite3.Connection, carpeta: Path, marca: str, resu
                 n += 1
         wb.save(destino)
         return destino
-    destino = _sin_pisar(carpeta / f"INVENTARIO_INICIAL_{marca}")
+    destino = _sin_pisar(base)
     destino.mkdir(parents=True, exist_ok=False)
     (destino / "Resumen.txt").write_text(resumen, encoding="utf-8")
     for nombre, (sql, titulos) in consultas.items():
@@ -1583,17 +1592,22 @@ def _sin_pisar(ruta: Path) -> Path:
     raise FileExistsError(ruta)
 
 
-def copiar_este_programa(carpeta: Path) -> Path:
-    fuente = Path(__file__).resolve()
+def copiar_este_programa(carpeta: Path, fuente: Path | None = None, version: str = VERSION) -> Path:
+    """Una copia del programa con su huella en el nombre, para saber con qué versión
+    se hizo cada cosa. No pisa una copia igual que ya esté."""
+    fuente = (fuente or Path(__file__)).resolve()
     contenido = fuente.read_bytes()
     huella = hashlib.sha256(contenido).hexdigest()[:12]
-    destino = carpeta / f"reconocimiento_{VERSION}_{huella}.py"
+    destino = carpeta / f"{fuente.stem}_{version}_{huella}.py"
     if not destino.exists():
         destino.write_bytes(contenido)
     return destino
 
 
-def anotar_en_la_bitacora(carpeta: Path, resumen: str, archivos_generados: list[Path]) -> Path:
+def anotar_en_la_bitacora(
+    carpeta: Path, resumen: str, archivos_generados: list[Path], etapa: str | None = None
+) -> Path:
+    etapa = etapa or f"Etapa 1: reconocimiento (versión {VERSION})"
     ruta = carpeta / "BITACORA_PROCESAMIENTO.md"
     nuevo = not ruta.exists()
     with open(ruta, "a", encoding="utf-8") as f:
@@ -1603,9 +1617,7 @@ def anotar_en_la_bitacora(carpeta: Path, resumen: str, archivos_generados: list[
                 "Cada etapa se anota aquí al terminar. Estados: INVENTARIADO, PROCESADO, OCR "
                 "REALIZADO, CLASIFICADO, RELACIONADO, AUDITADO, VERIFICADO, PENDIENTE.\n\n"
             )
-        f.write(
-            f"## {dt.datetime.now():%d-%m-%Y %H:%M} · Etapa 1: reconocimiento (versión {VERSION})\n\n"
-        )
+        f.write(f"## {dt.datetime.now():%d-%m-%Y %H:%M} · {etapa}\n\n")
         f.write("```\n" + resumen + "```\n\n")
         f.write("Archivos generados:\n")
         for a in archivos_generados:
