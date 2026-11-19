@@ -488,6 +488,24 @@ function mostrarResultado(d){
     if(wrap) wrap.insertBefore(banner, wrap.children[1] || null);
   }
 
+  // PN-60 (19-11-2026): las glosas que seguían sin fecha de recepción y la
+  // encontraron en los libros ya subidos la recibieron al terminar esta carga.
+  var prevFechas = document.getElementById('fechas-del-libro-resultado');
+  if(prevFechas) prevFechas.remove();
+  var nFechas = Number(d.fechas_de_recepcion_puestas || 0);
+  if(nFechas > 0){
+    var cajaFechas = document.createElement('div');
+    cajaFechas.id = 'fechas-del-libro-resultado';
+    cajaFechas.className = 'sin-correo-aviso';
+    cajaFechas.style.margin = '15px 0';
+    cajaFechas.textContent = '📅 ' + (nFechas === 1
+        ? 'Una glosa que no tenía fecha de recepción la tomó'
+        : nFechas + ' glosas que no tenían fecha de recepción la tomaron')
+      + ' de los libros de recepción. Cada una quedó anotada en «Auditoría».';
+    var wrapFechas = document.getElementById('result');
+    if(wrapFechas) wrapFechas.insertBefore(cajaFechas, wrapFechas.children[1] || null);
+  }
+
   // ⬇ Descarga directa del Excel-respuesta anotado (RESPUESTA IA /
   // ESTADO IA / ID GLOSA). Disponible aunque el correo no llegue.
   if(d.recepcion_import_id){

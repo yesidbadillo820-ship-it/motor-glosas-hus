@@ -124,14 +124,15 @@ class TestSoloPreguntaLoQueFalta:
         )
         assert falta == []
 
-    def test_la_fecha_de_recepcion_se_pide_aunque_ya_se_haya_preguntado(self, tmp_path):
-        """19-11-2026 (PN-51), Yesid sobre P-207: «"Analizar" no guarda la glosa
-        hasta que tenga la fecha de recepción». Esa no se puede saltar."""
+    def test_la_fecha_de_recepcion_tambien_se_puede_saltar(self, tmp_path):
+        """19-11-2026 (PN-60): la fecha de recepción ya no es obligatoria; si queda
+        vacía, el motor la toma del libro de recepción. Cambia PN-51, que no la
+        dejaba saltar."""
         falta = _json(
             "paQueFalta({}, {eps:true, factura:true, fechas:true, etapa:true, valor:true})",
             tmp_path,
         )
-        assert falta == ["fechas"]
+        assert falta == []
 
     @pytest.mark.parametrize("modo", ["aceptar_total", "aceptar_parcial"])
     def test_con_el_concepto_marcado_el_valor_lo_pone_el_modo(self, tmp_path, modo):

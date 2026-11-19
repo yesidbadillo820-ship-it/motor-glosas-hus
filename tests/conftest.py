@@ -73,12 +73,6 @@ os.environ["ENTRADA_UNICA_DIR"] = str(Path(_CARPETA_DE_PRUEBA, "entrada_unica"))
 # motor no lo arma (con PDF, con aceptación parcial, en la tarifa con la cantidad
 # adentro). Las pruebas de MG-21 lo encienden.
 os.environ["COBRO_DOBLE_Y_CANTIDADES_SIN_IA"] = "0"
-# 19-11-2026 (PN-51): «Analizar glosa» no guarda una glosa sin fecha de
-# recepción (`analizar.falta_la_fecha_de_recepcion`). Las pruebas de antes
-# analizan sin fechas porque prueban otra cosa (la plata, los frenos, los
-# soportes): para ellas va apagado. Las de PN-51 lo encienden
-# (`tests/test_api/test_analizar_pide_la_fecha_de_recepcion.py`).
-os.environ["ANALIZAR_PIDE_FECHA_DE_RECEPCION"] = "0"
 
 
 @pytest.fixture

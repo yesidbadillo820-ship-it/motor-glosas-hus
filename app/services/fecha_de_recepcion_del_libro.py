@@ -40,6 +40,7 @@ import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Optional
 
 from sqlalchemy import or_
@@ -57,6 +58,16 @@ DESPUES_DEL_ESCRITO = (
     "La fecha del libro ({fecha}) es posterior al escrito ({escrito}): puede ser otra glosa."
 )
 FECHA_FUTURA = "La fecha del libro ({fecha}) es posterior a hoy."
+
+# PN-60: lo que se le dice a quien contesta la glosa (Analizar, Importación masiva).
+TOMADA_DEL_LIBRO = (
+    "La fecha de recepción ({fecha}) la tomó el motor del libro de recepción: la glosa "
+    "GL-{de_la_glosa} de esa factura entró por él con esa fecha."
+)
+QUEDA_SIN_FECHA = (
+    "La glosa queda sin fecha de recepción, y sin ella no se le cuenta el plazo. {motivo} "
+    "Si la sabe, escríbala en «F. Recepción»."
+)
 
 # Para el resumen: cuántas no se encontraron, por qué.
 MOTIVOS = {
@@ -169,11 +180,16 @@ def glosas_sin_fecha(db: Any):
     )
 
 
-def _del_libro(db: Any) -> dict[str, list]:
+def _del_libro(db: Any, factura: Any = None) -> dict[str, list]:
     """Las glosas que entraron por el libro de recepción y traen fecha, por
-    factura. Una sola consulta, con las columnas que hacen falta."""
+    factura. Una sola consulta, con las columnas que hacen falta.
+
+    Con `factura`, solo las de esa factura (PN-60: la que se contesta ahora).
+    La factura se guarda de muchas formas (HUS0000548170, HUS548170, 548170):
+    se filtra por su número y después se compara la forma completa.
+    """
     G = GlosaRecord
-    filas = (
+    consulta = (
         db.query(
             G.id,
             G.factura,
@@ -191,12 +207,20 @@ def _del_libro(db: Any) -> dict[str, list]:
                 G.modelo_ia == "importacion_recepcion",
             )
         )
-        .all()
     )
+    la_buscada = None
+    if factura is not None:
+        if not _tiene_factura(factura):
+            return {}
+        la_buscada = _canonica(factura)
+        numero = str(int(re.sub(r"\D", "", la_buscada)))
+        consulta = consulta.filter(G.factura.like(f"%{numero}%"))
     por_factura: dict[str, list] = defaultdict(list)
-    for f in filas:
+    for f in consulta.all():
         if _tiene_factura(f.factura):
-            por_factura[_canonica(f.factura)].append(f)
+            clave = _canonica(f.factura)
+            if la_buscada is None or clave == la_buscada:
+                por_factura[clave].append(f)
     return por_factura
 
 
@@ -268,6 +292,59 @@ def buscar(g: Any, del_libro: dict[str, list], hoy: date) -> Hallazgo:
     return h
 
 
+def fecha_para(
+    db: Any,
+    *,
+    factura: Any,
+    etapa: Any = "",
+    codigo_glosa: Any = "",
+    valor_objetado: Any = 0.0,
+    hoy: Optional[date] = None,
+) -> Hallazgo:
+    """La fecha del libro para una glosa que se contesta AHORA (PN-60).
+
+    Yesid, el 19-11-2026: «como yo subo el excel ya deberia leer la fecha y
+    traerla automaticamente». Las mismas reglas de `buscar`, con una consulta
+    corta (solo las glosas del libro de esa factura). El escrito es de hoy:
+    basta con que la fecha no sea futura. No cambia nada.
+    """
+    hoy = hoy or _dia_del_momento(datetime.now(timezone.utc)) or date.today()
+    g = SimpleNamespace(
+        id=0,
+        factura=str(factura or ""),
+        codigo_glosa=str(codigo_glosa or ""),
+        eps="",
+        valor_objetado=valor_objetado,
+        etapa=etapa,
+        dictamen_generado_en=None,
+        creado_en=None,
+    )
+    try:
+        valor = float(valor_objetado or 0.0)
+    except (TypeError, ValueError):
+        valor = 0.0
+    g.valor_objetado = valor
+    return buscar(g, _del_libro(db, factura=g.factura), hoy)
+
+
+def nota_de_la_fecha(glosa_id: int, h: Hallazgo, *, quien: str, regla: str) -> AuditLogRecord:
+    """El renglón de «Auditoría» de una fecha que puso el motor, con la glosa
+    del libro de donde salió."""
+    return AuditLogRecord(
+        usuario_email=(quien or "")[:200] or None,
+        accion=ACCION,
+        tabla="glosas",
+        registro_id=glosa_id,
+        campo="fecha_recepcion",
+        valor_anterior="",
+        valor_nuevo=h.fecha,
+        detalle=(
+            f"Tomada del libro de recepción, {h.como}: la glosa GL-{h.de_la_glosa} "
+            f"entró por ese libro con esa fecha ({regla})."
+        ),
+    )
+
+
 def diagnostico(db: Any, hoy: Optional[date] = None) -> dict:
     """Cuántas hay sin fecha, a cuántas se les encontró y por qué no a las demás.
 
@@ -304,7 +381,12 @@ def diagnostico(db: Any, hoy: Optional[date] = None) -> dict:
 
 
 def poner_fechas(
-    db: Any, *, quien: str, solo_una: bool = False, hoy: Optional[date] = None
+    db: Any,
+    *,
+    quien: str,
+    solo_una: bool = False,
+    hoy: Optional[date] = None,
+    regla: str = "PN-53",
 ) -> dict:
     """Pone la fecha del libro a las glosas donde se encontró (o a una sola, con
     `solo_una`). Anota cada cambio en el registro de la glosa.
@@ -328,21 +410,7 @@ def poner_fechas(
             dia = date.fromisoformat(h.fecha)
             # Como la guarda el importador: el día, a medianoche y sin zona.
             g.fecha_recepcion = datetime(dia.year, dia.month, dia.day)
-            db.add(
-                AuditLogRecord(
-                    usuario_email=(quien or "")[:200] or None,
-                    accion=ACCION,
-                    tabla="glosas",
-                    registro_id=g.id,
-                    campo="fecha_recepcion",
-                    valor_anterior="",
-                    valor_nuevo=h.fecha,
-                    detalle=(
-                        f"Tomada del libro de recepción, {h.como}: la glosa GL-{h.de_la_glosa} "
-                        "entró por ese libro con esa fecha (PN-53)."
-                    ),
-                )
-            )
+            db.add(nota_de_la_fecha(g.id, h, quien=quien, regla=regla))
             puestas.append(g.id)
     db.commit()
     return {
