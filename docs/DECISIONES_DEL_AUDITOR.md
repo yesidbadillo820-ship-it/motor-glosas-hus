@@ -5815,6 +5815,11 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - Sus palabras: «No utilices carpetas temporales del sistema como ubicación
     definitiva de los resultados», «No guardes archivos de salida dentro de las
     carpetas originales» y «No dupliques los 250 GB».
+  - **El 19-11-2026 sumó una tercera carpeta**, la del expediente judicial:
+    `D:\EXPEDIENTE DIGITAL 68001233300020230015700_T134394669174603534`. Sus
+    palabras: «aca esta todo la parte legal». Se trata igual que las otras dos: de
+    solo lectura. Va como tercer `--origen`, después de los dos primeros, para que
+    estos conserven su número en la base.
   - → *Sin preguntar:* así.
 - **GC-02 · Los originales no se tocan.**
   - Sus palabras: «Los originales nunca se modifican», «No eliminar, mover ni
@@ -5871,6 +5876,34 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
       procesado, OCR realizado, clasificado, relacionado, auditado, verificado y
       pendiente.
   - → *Sin preguntar:* así.
+- **GC-07 · La pregunta central: si los soportes se enviaron (19-11-2026).**
+  - Sus palabras, tal como llegaron (la «Ó» llegó dañada al chat): «es que
+    comparta gloso porque segun nunc se aNEXO TeCNICO N5 DE LA RESOLUCIÓN 3047 DE
+    2008. NO SE LOGRA EVIDENCIAR SOPORTES QUE VALIDEN LA PRESTACIÓN DEL SERVICIO.
+    entonces tenemos que identificar que efectivamente si se envio en la
+    acredencias».
+  - Claude entiende «acreencias»: lo que la clínica le reclamó a Comparta con
+    sus soportes. Está sin confirmar.
+  - → *Sin preguntar:* la auditoría se ordena alrededor de esa glosa. Por cada
+    factura se establece si los soportes existen, si hay constancia de que se
+    enviaron con la reclamación y si son los que pide el Anexo Técnico 5 para
+    ese servicio. Donde no aparezcan, también se dice: rige GC-06 («No busques
+    confirmar automáticamente que la Clínica Guane tiene razón…»).
+  - El Anexo Técnico 5 de la Res. 3047 de 2008 **no está cargado** en el motor
+    (`app/services/anexos_soportes.py`), y la lista de soportes por servicio no
+    se escribe de memoria: se carga del texto oficial antes de calificar.
+- **Cómo quedó aplicado el 19-11 (lo propuso Claude):**
+  - El reconocimiento corrió en el PC el 19-11, de 08:31 a 09:33:
+    - encontró 4.495 archivos y 199,41 GB en los dos primeros orígenes;
+    - 4.454 son ZIP, con 26.385 PDF adentro;
+    - no hay XML de factura ni RIPS.
+  - Su muestra de PDF solo había mirado los 35 PDF sueltos: era la versión
+    2026-11-18. La versión 2026-11-19 mira también los PDF de adentro de los ZIP,
+    leídos en memoria y sin copia al disco, y estima cuántas páginas necesitarían
+    OCR. Describe los nombres por su forma y por sus códigos de soporte, sin
+    mostrar ninguno.
+  - Volver a correrla con la base que ya está en el PC no repite el inventario,
+    que tardó 38 minutos.
 - **Cómo quedó aplicado el 18-11 (lo propuso Claude):**
   - Este chat es de la nube: no ve D: (G-07), y por Control Remoto no tenía
     ninguna carpeta del PC. El reconocimiento lo hace una herramienta que se corre
