@@ -406,16 +406,45 @@ def _misma_carpeta(a: str, b: str) -> bool:
     return limpia(a) == limpia(b)
 
 
+# Cuántas horas vale el índice desde el último recorrido del servidor.
+#
+# 19-11-2026. Yesid: «porque esta volviendo hacer los Archivos en el índice
+# cada vez que hago deploy otra vez como la vez pasada si eso ya se habia
+# arreglado se supone que ya no iba a reiniciar todo».
+#
+# Lo que pasaba. Había dos reglas que se contradecían:
+# - al arrancar, el motor no recorre el servidor si el índice tiene menos de
+#   20 horas (11-09-2026, `soportes_reindex_scheduler`): «repetirlo porque
+#   hubo un despliegue no agrega NADA»;
+# - pero el análisis, el re-análisis, la búsqueda de «Soportes» y la ficha de
+#   la glosa lo daban por «frío» a las 6 horas, y entonces recorrían el
+#   servidor entero en pleno día (129.015 facturas por la red: más de media
+#   hora) y esperaban a que terminara. Así se cortó a los 100 s el re-análisis
+#   de la glosa #9444 el 18-11.
+# Y como el recorrido solo se guarda al terminar, un despliegue a mitad lo
+# perdía: después del reinicio el índice seguía «frío» y el siguiente análisis
+# empezaba otro desde el principio. Eso es lo que se veía en cada despliegue.
+#
+# Ahora hay una sola regla, para el arranque y para todo lo demás: el índice
+# vale un día y dos horas. Lo pone al día el recorrido de las 2 a. m. (o
+# «Volver a armar el índice»), y solo se recorre de día si el de la madrugada
+# no se hizo. Lo que se suba al servidor durante el día entra en el recorrido
+# de la madrugada, como ya lo decía la pantalla «Soportes».
+HORAS_QUE_VALE_EL_INDICE = 26
+
+
 class SoportesIndexer:
     """Indexador on-demand del share de soportes.
 
     Construye un mapa `{factura_normalizada: [SoporteEntry, ...]}` y lo
     cachea en memoria. La reconstrucción se dispara explícitamente
     (`rebuild()`) o automáticamente si pasaron más de `ttl_segundos`
-    desde el último build.
+    desde el último build (`HORAS_QUE_VALE_EL_INDICE`).
     """
 
-    def __init__(self, raiz: Optional[str] = None, ttl_segundos: int = 6 * 3600):
+    def __init__(
+        self, raiz: Optional[str] = None, ttl_segundos: int = HORAS_QUE_VALE_EL_INDICE * 3600
+    ):
         # Resolución de raíz (orden de prioridad):
         #   1. arg explícito (tests / overrides)
         #   2. SOPORTES_ROOT (Plan A — mount CIFS directo)
@@ -454,6 +483,12 @@ class SoportesIndexer:
         self._ultimo_error: Optional[str] = None
         self._archivos_escaneados: int = 0
         self._archivos_indexados: int = 0
+        # Mientras se recorre el servidor, cuántos archivos tiene el índice que
+        # se sigue usando; `_archivos_indexados` lleva entonces la cuenta del
+        # recorrido. None cuando no se está recorriendo (19-11-2026: la
+        # pantalla mostraba la cuenta del recorrido como si fuera el índice, y
+        # parecía que todo se volvía a hacer desde cero).
+        self._archivos_en_uso: Optional[int] = None
         self._construyendo: bool = False
         # Escaneo diferencial (04-09-2026): huella de cada carpeta ya vista,
         # para no volver a listarla si no ha cambiado.
@@ -467,6 +502,8 @@ class SoportesIndexer:
         self._releer_lo_subido()
 
     def _esta_caliente(self) -> bool:
+        """¿El índice está al día? Sí, si tiene algo y se recorrió hace menos de
+        `ttl_segundos` (`HORAS_QUE_VALE_EL_INDICE`). Lo frío se recorre otra vez."""
         if not self._indice:
             return False
         return (time.time() - self._construido_en) < self.ttl_segundos
@@ -820,6 +857,8 @@ class SoportesIndexer:
                 self._carpetas_saltadas,
                 self._carpetas_no_leidas,
             )
+            # Lo que tiene el índice que se sigue usando mientras tanto.
+            self._archivos_en_uso = self._archivos_indexados
             self._archivos_escaneados = 0
             self._archivos_indexados = 0
             self._carpetas_saltadas = 0
@@ -953,6 +992,7 @@ class SoportesIndexer:
             # índice anterior.
             self._indice = nuevo_indice
             self._firmas = nuevas_firmas
+            self._archivos_en_uso = None
             # El índice viejo ya no lo referencia nadie: se libera por conteo
             # de referencias (no hay ciclos) y el nuevo sale del camino del
             # recolector, igual que al arrancar.
@@ -968,6 +1008,7 @@ class SoportesIndexer:
             return self.stats()
         finally:
             self._construyendo = False
+            self._archivos_en_uso = None
             self._lock.release()
 
     def _sin_recorrer(self, cuentas: tuple[int, int, int, int], error: str) -> dict:
@@ -979,6 +1020,7 @@ class SoportesIndexer:
             self._carpetas_saltadas,
             self._carpetas_no_leidas,
         ) = cuentas
+        self._archivos_en_uso = None
         self._ultimo_error = error
         logger.warning(error)
         return self.stats()
@@ -1143,7 +1185,14 @@ class SoportesIndexer:
             else str(self.raiz),
             "facturas_indexadas": len(self._indice),
             "archivos_escaneados": self._archivos_escaneados,
-            "archivos_indexados": self._archivos_indexados,
+            # Los archivos del índice que se está usando, también mientras se
+            # recorre el servidor (19-11-2026).
+            "archivos_indexados": self._archivos_indexados
+            if self._archivos_en_uso is None
+            else self._archivos_en_uso,
+            # Mientras se recorre: cuántos archivos lleva revisados ese recorrido.
+            # None si no se está recorriendo.
+            "avance_archivos": None if self._archivos_en_uso is None else self._archivos_indexados,
             "construido_en_epoch": self._construido_en,
             "construido_hace_seg": (
                 round(time.time() - self._construido_en, 1) if self._construido_en else None
@@ -1326,6 +1375,10 @@ def get_indexer() -> SoportesIndexer:
 # mientras recorría el servidor de archivos. Lo vio Yesid el 14-10: subió el
 # Excel de la recepción, el lote empezó a analizar, y cada vez que le dio
 # «descargar» la página se cayó.
+#
+# 19-11-2026: ya no se enfría a las 6 horas sino a las 26
+# (`HORAS_QUE_VALE_EL_INDICE`): de día está al día, y esto solo corre si el
+# recorrido de la madrugada no se hizo o si el índice está vacío.
 #
 # La reconstrucción en curso, compartida por todas las glosas que la esperan.
 _calentando: Optional[asyncio.Task] = None

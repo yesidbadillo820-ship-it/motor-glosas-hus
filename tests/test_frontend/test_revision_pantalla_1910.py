@@ -94,17 +94,40 @@ function _contesta(status, cuerpo){
 }
 var fetch = async function(url, op){
   var c = null; try{ c = JSON.parse(op && op.body); }catch(e){ c = op && op.body; }
-  _pedidos.push({url: url, cuerpo: c});
+  // 18-11-2026: el número del re-análisis (`trace_id`) se guarda aparte, para
+  // que estas pruebas sigan comparando el cuerpo que les importa.
+  var pedido = {url: url, cuerpo: c};
+  if(c && typeof c === 'object' && 'trace_id' in c){ pedido.numero = c.trace_id; delete c.trace_id; }
+  _pedidos.push(pedido);
   return _respuestas.length ? _respuestas.shift() : _contesta(200, {});
 };
 function authH(){ return {}; }
 function confirm(){ return true; }
-function _esperaEnResultado(){ return {cerrar: function(){}}; }
+var _notas = [];
+function _esperaEnResultado(){ return {cerrar: function(){}, decir: function(t){ _notas.push(t); }}; }
 function _respuestaSinExplicacion(s){ return 'el servidor respondió con error ' + s; }
 var _abiertas = []; function responderGlosa(id){ _abiertas.push(id); }
 var _errores = [];
 function _errorEnResultado(t, m, r){ _errores.push({titulo: t, motivo: m, reintento: r}); }
 """
+
+# 18-11-2026 (glosa #9444): «Re-analizar» va por detrás. Sus piezas salen de la
+# página; el número del análisis es fijo aquí para poder compararlo, y las
+# esperas son cortas. En estas pruebas el motor de mentira contesta de una vez
+# (200, 422, 500…), como un motor sin la mejora: la pantalla lo toma tal cual.
+# El camino nuevo, con su «empecé» (202) y la recogida del resultado, está en
+# `test_reanalizar_por_detras_pantalla.py`.
+_MAS += (
+    "var _ESPERA_DEL_SERVIDOR_MS = 60; var _REINTENTO_DEL_SERVIDOR_MS = 5;\n"
+    + _funcion("_servidorNoDisponible")
+    + _funcion("paRespuestaArmada")
+    + _async("paRehacerPorDetras")
+    + _funcion("paQueSeSabeDelEscrito")
+    + _funcion("paLoQueNoSeSabe")
+    + _funcion("paLoQueLeyoElMotor")
+    + _funcion("paNotaDeSoportes")
+    + "function paNumeroDeAnalisis(){ return 'n-1'; }\n"
+)
 
 
 def _reanalizar(antes_js: str, llamada: str, tmp_path: Path):
@@ -902,9 +925,9 @@ class TestElPdfQueNoSeLee:
             "Re-analizar rehace la glosa con el texto guardado y no lee los PDF que se"
             " suban aquí; para que lea este PDF, use «Nueva glosa»." in cuerpo
         )
-        # Re-analizar no lee el texto de los soportes del servidor
-        # (`reanalizar_glosa` llama al motor con contexto_pdf=""): el aviso no
-        # puede decir que los usa.
+        # Re-analizar solo lee el texto de los soportes del servidor con la IA de
+        # pago (desde el 19-11-2026, `glosas._soportes_para_rehacer`): el aviso
+        # no puede decir que los usa.
         assert "soportes guardados" not in cuerpo
 
     def test_la_pregunta_a_los_pdf_vuelve_a_automatico(self):

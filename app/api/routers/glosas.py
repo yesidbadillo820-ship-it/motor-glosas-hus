@@ -11,6 +11,7 @@ from fastapi import (
     HTTPException,
     BackgroundTasks,
     Query,
+    Request,
     Response,
 )
 from sqlalchemy.orm import Session
@@ -163,6 +164,11 @@ class ReanalizarRequest(BaseModel):
     # MP-06: «Automático» o «Pensar a fondo», y el modelo (solo SUPER_ADMIN).
     modo_ia: Optional[str] = None
     modelo_groq: Optional[str] = None
+    # 18-11-2026: el número que la pantalla le pone a este re-análisis. Con él,
+    # la ruta contesta enseguida y el resultado se recoge con peticiones cortas
+    # (`GET /analizar/resultado/{trace_id}`). Solo letras, números y guiones:
+    # con él se nombra el archivo del resultado.
+    trace_id: Optional[str] = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class BulkActualizarEstadoRequest(BaseModel):
@@ -6772,10 +6778,211 @@ def _no_se_puede_reanalizar(glosa_id: int, e: Exception) -> HTTPException:
     )
 
 
+async def _soportes_para_rehacer(
+    glosa, texto: str, al_esperar_el_indice=None
+) -> tuple[str, list, Optional[int]]:
+    """Lo que «Re-analizar» le da a la IA de los soportes de la factura.
+
+    Devuelve `(texto de los soportes, avisos, cuántos documentos se leyeron)`.
+    El número es None cuando no se leyeron porque no tocaba (sin la IA de pago).
+
+    18-11-2026 (glosa #9444, fotos del PC). Dos cosas:
+
+    1. El índice de soportes, caliente ANTES de la IA y avisando mientras se
+       espera. El motor ya lo esperaba por dentro, callado: recién arrancado
+       son minutos, y la pantalla no decía por qué tardaba.
+    2. Con la «IA de pago», el motor lee los soportes de la factura igual que
+       «Analizar» (`_sumar_los_soportes_del_servidor`): el texto de los
+       documentos, el inventario y el mapa de folios. Antes «Re-analizar» le
+       pasaba a la IA los soportes vacíos, y la de pago escribía sin verlos.
+       Yesid, 18-11-2026 (PN-44): la IA de pago es para cuando «se necesita que
+       vea el soporte y saque un buen concepto».
+
+    Sin la IA de pago queda como estaba (sin el texto de los soportes): leerlos
+    en todos los re-análisis tarda más y puede costar, y eso lo decide Yesid
+    (P-228).
+    """
+    factura = (getattr(glosa, "factura", None) or "").strip()
+    if not factura:
+        return "", [], None
+    from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
+
+    await indice_caliente_sin_congelar(al_esperar=al_esperar_el_indice)
+
+    from app.services import preferencia_ia
+
+    if not preferencia_ia.ia_de_pago():
+        return "", [], None
+    from app.api.routers.analizar import ETIQUETA_ERROR_OCR, _sumar_los_soportes_del_servidor
+    from app.services.pdf_service import ErrorOCR
+
+    try:
+        contexto, leidos, avisos = await _sumar_los_soportes_del_servidor(
+            numero_factura=factura,
+            tabla_excel=texto,
+            contexto_pdf="",
+            archivos_procesados=0,
+            pdfs_raw=None,
+            huellas_de_lo_subido=None,
+            req_id=f"reanalizar-{glosa.id}",
+        )
+    except ErrorOCR as e:
+        # Como en «Analizar»: sin leer los soportes no hay escrito honesto. Aquí
+        # la glosa ya tiene el suyo, y se queda con ese.
+        logger.warning(f"[REANALIZAR] glosa {glosa.id}: la lectura de los soportes se cortó ({e})")
+        raise HTTPException(
+            503,
+            f"{ETIQUETA_ERROR_OCR}: la lectura de los soportes se cortó por la red, y la IA "
+            "de pago no se llamó. El escrito anterior sigue igual. Vuelva a intentar cuando "
+            "la conexión esté estable.",
+        ) from e
+    return contexto, list(avisos or []), int(leidos or 0)
+
+
+# Las tareas de fondo que están corriendo. asyncio solo les guarda una
+# referencia débil: sin esto, una tarea podría desaparecer a medio camino.
+_REANALISIS_VIVOS: set = set()
+
+
+async def _lanzar_reanalisis_por_detras(
+    glosa_id: int,
+    data: ReanalizarRequest,
+    request: Request,
+    db: Session,
+    current_user: UsuarioRecord,
+) -> dict:
+    """«Re-analizar» sin que ninguna petición dure más que el túnel.
+
+    18-11-2026 (glosa #9444). Rehacer el escrito era una sola petición. Con el
+    motor recién arrancado (esperando la lista de soportes) y la IA de pago
+    pasó de 100 s: el túnel la cortó con «error 524» y la pantalla dijo «no se
+    pudo… el dictamen anterior sigue vigente». El motor siguió, llamó a la IA
+    y cambió el escrito (comprobado ese día cortando la conexión a mitad).
+
+    Cuando la pantalla manda su número (`trace_id`), se contesta enseguida y el
+    re-análisis corre aparte, con su propia sesión de base de datos. La
+    pantalla recoge el resultado con `GET /analizar/resultado/{trace_id}`,
+    igual que un análisis:
+
+    - el mismo número no arranca dos veces (la pantalla reintenta con él si el
+      motor no contesta);
+    - sobre una glosa corre un solo re-análisis a la vez: dos se pisarían, y
+      con la IA de pago se cobrarían los dos;
+    - mientras corre, el autodespliegue lo ve «en curso» y no reinicia el motor.
+    """
+    import asyncio
+
+    from app.services import resultados_analisis as _res
+
+    if not GlosaRepository(db).obtener_por_id(glosa_id):
+        raise HTTPException(404, "Glosa no encontrada")
+    _tid = (data.trace_id or "").strip()
+    _ya = _res.consultar(_tid)
+    if _ya is not None:
+        return {"trace_id": _tid, "estado": _ya.get("estado") or "en_curso"}
+    otro = _res.el_que_rehace(glosa_id)
+    if otro is not None:
+        raise HTTPException(
+            409,
+            f"La glosa #{glosa_id} ya se está re-analizando desde hace {otro['segundos']} s. "
+            "No se lanzó otra vez. Espere a que termine y ábrala de nuevo: el escrito nuevo "
+            "queda guardado en la glosa.",
+        )
+    if not _res.abrir_si_no_existe(_tid, rehace_la_glosa=glosa_id):
+        _ya = _res.consultar(_tid) or {}
+        return {"trace_id": _tid, "estado": _ya.get("estado") or "en_curso"}
+    # La sesión de la petición se cierra al contestar: a la tarea le va una
+    # copia suelta del usuario, con lo que el re-análisis usa de él.
+    usuario = UsuarioRecord(
+        id=current_user.id,
+        email=current_user.email,
+        nombre=getattr(current_user, "nombre", None),
+        rol=current_user.rol,
+        activo=getattr(current_user, "activo", 1),
+    )
+    tarea = asyncio.create_task(
+        _correr_reanalisis_en_fondo(
+            trace_id=_tid,
+            glosa_id=glosa_id,
+            data=data,
+            usuario=usuario,
+            overrides=dict(getattr(request.app, "dependency_overrides", {}) or {}),
+        )
+    )
+    _REANALISIS_VIVOS.add(tarea)
+    tarea.add_done_callback(_REANALISIS_VIVOS.discard)
+    return {"trace_id": _tid, "estado": "en_curso"}
+
+
+async def _correr_reanalisis_en_fondo(
+    *,
+    trace_id: str,
+    glosa_id: int,
+    data: ReanalizarRequest,
+    usuario: UsuarioRecord,
+    overrides: Optional[dict] = None,
+) -> None:
+    """Corre la MISMA función de la ruta de siempre y deja el resultado en
+    `resultados_analisis`. Nada de aquí puede escapar como excepción: un
+    re-análisis caído se registra como error con su causa, y ya."""
+    from fastapi.encoders import jsonable_encoder
+
+    from app.api.routers.analizar import ERROR_INTERNO_DEL_ANALISIS
+    from app.services import resultados_analisis as _res
+    from app.services.glosa_service import (
+        DictamenSinArgumentoError,
+        GlosaSinDatosError,
+        IANoDisponibleError,
+    )
+
+    fabrica = (overrides or {}).get(get_db, get_db)
+    hecho = fabrica()
+    if hasattr(hecho, "__next__"):
+        db = next(hecho)
+        cerrar = lambda: next(hecho, None)  # noqa: E731 — agota el generador (cierra)
+    else:
+        db = hecho
+        cerrar = getattr(db, "close", lambda: None)
+
+    def _esperando_el_indice(segundos: int) -> None:
+        _res.anotar(
+            trace_id,
+            "El motor está poniendo al día la lista de soportes del servidor"
+            + (f" (lleva {segundos} s)" if segundos else "")
+            + ": no se alcanzó a recorrer en la madrugada. Tarda; después sigue solo.",
+        )
+
+    try:
+        respuesta = await _reanalizar_impl(
+            glosa_id, data, db, usuario, al_esperar_el_indice=_esperando_el_indice
+        )
+        _res.cerrar_ok(trace_id, jsonable_encoder(respuesta), glosa_id)
+    except HTTPException as e:
+        _res.cerrar_error(trace_id, str(e.detail), e.status_code)
+    except (GlosaSinDatosError, DictamenSinArgumentoError, IANoDisponibleError) as e:
+        # Los mismos avisos de «Analizar»: falta un dato de la glosa, la IA no
+        # devolvió argumento o no está disponible. No se guardó nada.
+        logger.warning(f"[{trace_id}] re-análisis de la glosa {glosa_id} sin escrito: {e}")
+        _res.cerrar_error(
+            trace_id,
+            getattr(e, "mensaje", "") or str(e),
+            422 if isinstance(e, GlosaSinDatosError) else 503,
+        )
+    except Exception as e:  # noqa: BLE001 — se registra, nunca se pierde en silencio
+        logger.error(f"[{trace_id}] re-análisis en fondo cayó: {e}", exc_info=True)
+        _res.cerrar_error(trace_id, ERROR_INTERNO_DEL_ANALISIS, 500)
+    finally:
+        try:
+            cerrar()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 @router.post("/{glosa_id}/reanalizar")
 async def reanalizar_glosa(
     glosa_id: int,
     data: ReanalizarRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
     _cupo_ia: None = Depends(_consumir_cupo_ia),
@@ -6789,6 +6996,33 @@ async def reanalizar_glosa(
 
     Reusa los datos persistidos: eps, texto_glosa_original, etapa,
     factura, radicado.
+
+    18-11-2026: si la petición trae su número (`trace_id`), se contesta
+    enseguida con 202 y el re-análisis corre por detrás
+    (`_lanzar_reanalisis_por_detras`): así lo pide la pantalla, porque el túnel
+    corta a los 100 s. Sin número espera hasta que el escrito está hecho, como
+    siempre: para las pruebas y para lo que no pasa por el túnel.
+    """
+    if (data.trace_id or "").strip():
+        from fastapi.responses import JSONResponse
+
+        acuse = await _lanzar_reanalisis_por_detras(glosa_id, data, request, db, current_user)
+        return JSONResponse(status_code=202, content=acuse)
+    return await _reanalizar_impl(glosa_id, data, db, current_user)
+
+
+async def _reanalizar_impl(
+    glosa_id: int,
+    data: ReanalizarRequest,
+    db: Session,
+    current_user: UsuarioRecord,
+    al_esperar_el_indice=None,
+) -> dict:
+    """Rehace el escrito de una glosa guardada y lo deja en la misma fila.
+
+    `al_esperar_el_indice(segundos)`: se llama mientras el motor recorre el
+    servidor de soportes (recién arrancado puede tardar minutos), para que
+    quien espera lo pueda decir.
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -6961,6 +7195,10 @@ async def reanalizar_glosa(
     contrato_repo = ContratoRepository(db)
     contratos = contrato_repo.como_dict()
 
+    contexto_soportes, avisos_de_los_soportes, soportes_leidos = await _soportes_para_rehacer(
+        glosa, texto_para_ia, al_esperar_el_indice
+    )
+
     # Pre-lookup de tarifa pactada antes de invocar al LLM. Sin esto el
     # motor produce el argumento genérico "no existe contrato" aunque sí
     # exista en BD — bug crítico que afectaba a #2513 y otras TA-DMBUG.
@@ -6971,7 +7209,7 @@ async def reanalizar_glosa(
         cod_pref=glosa.codigo_glosa or "",
         eps=glosa.eps or "",
         tabla_excel=texto_para_ia,
-        contexto_pdf="",
+        contexto_pdf=contexto_soportes,
         req_id=f"reanalizar-{glosa.id}",
     )
     # Memoria del gestor: hint de estilo personal aprendido del histórico
@@ -6992,11 +7230,15 @@ async def reanalizar_glosa(
         pass
     resultado = await service.analizar(
         glosa_input,
-        "",
+        contexto_soportes,
         contratos,
         info_tarifa=info_tarifa_pre,
         hint_gestor=hint_gestor,
     )
+    # Lo que no se pudo leer de los soportes y lo que pasó con el mapa de
+    # folios se dice en «Revisado», como en «Analizar».
+    if avisos_de_los_soportes:
+        resultado.correcciones = avisos_de_los_soportes + list(resultado.correcciones or [])
 
     # La plata, con la MISMA regla de /analizar (MP-08): el valor aceptado,
     # el estado, el código y el papel de aceptación salen de aquí.
@@ -7017,6 +7259,8 @@ async def reanalizar_glosa(
             eps=glosa.eps or "",
             valor_aceptado=glosa_input.valor_aceptado,
             tabla_excel=texto_para_ia,
+            # La plata y el papel de aceptación siguen como antes, sin el texto
+            # de los soportes: lo que cambió el 18-11 es lo que lee la IA.
             contexto_pdf="",
             req_id=f"reanalizar-{glosa.id}",
             db=db,
@@ -7100,6 +7344,11 @@ async def reanalizar_glosa(
         "valor_aceptado": plata["val_ac"],
         "estado": glosa.estado,
         "codigo_respuesta": glosa.codigo_respuesta,
+        # 18-11-2026: cuántos documentos de los soportes leyó el motor para
+        # este escrito (None si no los leyó: sin la IA de pago), y lo que no
+        # pudo leer. La pantalla lo dice al terminar.
+        "soportes_leidos": soportes_leidos,
+        "avisos": avisos_de_los_soportes,
     }
 
 
