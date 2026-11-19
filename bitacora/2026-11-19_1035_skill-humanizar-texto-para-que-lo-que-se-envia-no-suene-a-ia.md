@@ -107,6 +107,15 @@ Aquí no va el nombre del estudiante, que no es del hospital.
     - a la tercera le faltaba un autor.
 
     No se tocaron, y se le pasaron los datos correctos que salieron de la búsqueda.
+- **El resultado en GPTZero.** Yesid pasó el Word por GPTZero y le salió 69 % IA, con
+  «confianza moderada».
+  - GPTZero solo leyó los primeros 10.000 caracteres (1.469 palabras, portada
+    incluida).
+  - Las frases que más pesaron fueron las de cifras y citas.
+  - Claude no lo siguió reescribiendo para bajar ese número, porque la skill no
+    promete lo que marque un detector.
+  - Le propuso otra cosa: que el estudiante escriba con sus palabras la parte de
+    reflexión, y Claude la pule sin agregarle nada.
 
 #### PENDIENTE
 
@@ -117,6 +126,9 @@ Aquí no va el nombre del estudiante, que no es del hospital.
   - diga que las referencias no se comprobaron.
 
   Se hace solo si Yesid dice que sí.
+- Del informe en Word, si Yesid lo pide:
+  - revisar las 15 referencias que faltan;
+  - pulir la reflexión que escriba el estudiante.
 
 #### LO QUE SIGUE
 
