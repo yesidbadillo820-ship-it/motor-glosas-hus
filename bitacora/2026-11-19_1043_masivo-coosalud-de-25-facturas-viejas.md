@@ -4,48 +4,89 @@ Yesid mandó 25 facturas, de la HUS0000347898 a la HUS0000407030, y pidió:
 «necesito identificar estas facturas y sacar el masivo para subir al ing para
 el cargue de tramite».
 
-**Lo que ya se sabe, por el registro del proyecto.** Solo 4 de las 25 salen
-en la bitácora, todas del paquete de COOSALUD del 22-09 (BITACORA.md, 30-09):
-- HUS0000347898 y HUS0000355572 se cargaron a mano en DGH el 24-09, con los
-  consecutivos 193206 y 193207. No quedaron en el MASIVO del 22-09. En DGH
-  quedaron con otro código de servicio: 39143A-18 y 31125H
-  (`bitacora/2026-10-19_1033_lote-04-…`).
-- HUS0000385734: en el MASIVO del 22-09 iba con la objeción anulada (193050,
-  Oid 627302). La vigente es la 193208.
-- HUS0000388436: también es del 193050 (Oid 627304), que el 30-09 seguía
-  vigente, y ya iba en el MASIVO del 22-09.
+**Primero, lo que había en el registro.** Solo 4 salían en la bitácora, del
+paquete de COOSALUD del 22-09 (BITACORA.md, 30-09):
+- HUS0000347898 y HUS0000355572: cargadas a mano en DGH el 24-09 (193206 y
+  193207), y fuera del MASIVO del 22-09;
+- HUS0000385734: en el MASIVO del 22-09 iba con la objeción anulada 193050;
+  la vigente es la 193208;
+- HUS0000388436: del mismo 193050, que seguía vigente, y ya iba en ese
+  MASIVO.
 
-Las otras 21 no salen en ningún archivo del proyecto ni de esta sesión: ni en
-los paquetes del 09-10 y del 09-11, ni en la bitácora.
+Se le dio un bloque que solo lee:
+- lista los archivos del PC que llevan esos números;
+- saca sus renglones de la BD de Cartera de octubre (`sacar_de_bd_radicacion.py`).
 
-**Lo que falta para armar el MASIVO.**
-- El export de SEGUIMIENTO de DGH de las 25, con `ListadoConceptos.Oid`
-  (CO-26). Sin él no hay MASIVO, y los Oid no se inventan.
-- Dónde están sus archivos de VCO en el PC. El bot de trámites amarra cada
-  concepto con su glosa, y la radicación del hospital sale de la BD de
-  Cartera (CO-04).
-- Se le dio un bloque para el PC que solo lee:
-  - lista los archivos de Documentos, Escritorio y Descargas que llevan esos
-    números en el nombre;
-  - saca sus renglones de la BD de octubre con `sacar_de_bd_radicacion.py`.
+**Identificadas, con lo que mandó** (`ARCHIVOS DE LAS 25 EN EL PC.csv` y
+`BD RADICACION 25 FACTURAS.csv`):
+- Las 25 son de COOSALUD (NIT 900226715), del paquete de VCO del 22-09-2026.
+  Sus archivos están en `COOSALUD 22-09-2026\CARGUE MASIVO COOSALUD 22SEP`,
+  LOTE 01.
+- Se cerraron en VCO el 22-09-2026: las 25 tienen `HUS…_cierre.png` en
+  `COOSALUD 22-09-2026\EVIDENCIA`.
+- Recepción en DGH:
+  - 22 el 22-09-2026, con los consecutivos 193049 a 193070, uno por factura;
+  - 3 el 24-09-2026: HUS347898 (193206), HUS355572 (193207) y HUS385734
+    (193208).
+- En la BD, 13 son Glosa_Total y 12 Glosa_Inicial, por $7.448.708 glosados.
+- Por plan son 18 del subsidiado, 3 del subsidiado de pruebas COVID y 4 del
+  contributivo.
+- La radicación del hospital va del 30-03-2025 al 15-08-2025. De ahí a la
+  recepción hay de 268 a 363 días hábiles: las 25 son extemporáneas y van con
+  RE9502, calidad incluida (CO-04).
+- La HUS397916 tuvo una devolución, recibida en DGH el 16-12-2025 (N.º
+  153143). Se cuenta con la radicación de la BD, como en el paquete del
+  09-11.
 
-  Todo queda en
-  `D:\USUARIO CARTERA\Documents\MASIVO COOSALUD 25 FACTURAS 19-11-2026\`.
+**El MASIVO.** Falta el export de SEGUIMIENTO de DGH con su Oid (CO-26), que
+no llegó con los CSV. Se le dio un bloque para correr apenas lo baje a
+Descargas. Arma todo en
+`D:\USUARIO CARTERA\Documents\MASIVO COOSALUD 25 FACTURAS 19-11-2026\`:
+1. `IDENTIFICACION Y RADICACION 25 FACTURAS COOSALUD.xlsx`: la tabla de las
+   25, que es también la hoja de radicación del bot del MASIVO, con FECHA
+   RADICACION y FECHA RECEPCION de la BD.
+2. Busca el export en Descargas. Reconoce la hoja
+   `CRRPSEGUIMIENTORECEPCIONOBJECIO` y se salta los Excel que no lo son. Lo
+   deja solo con las 25, cada una con su consecutivo de la BD: otra recepción
+   de la misma factura no entra.
+3. Corre `respuesta_tramites_dgh.py` con los archivos de VCO del 22-09 y la
+   fecha de cargue 19/11/2026.
+4. Revisa el MASIVO y escribe el correo de CO-30. Revisa esto:
+   - los Oid, sin repetidos;
+   - la fecha y el valor aceptado 0 en todos;
+   - el código y el número de días de cada factura;
+   - que estén todos los ítems vigentes del export.
+
+   Si el bot dejó fuera algún ítem de la recepción porque no pudo amarrarlo
+   con su glosa de VCO (pasa si se digitó a mano en DGH, como la HUS347898 y
+   la HUS355572), lo agrega con RE9502 y lo anota en un TXT. En una factura
+   extemporánea, la respuesta no depende de la glosa. *Lo propuso Claude.*
+
+**Cómo se probó.** Con 25 facturas del paquete del 09-11, que tienen el mismo
+formato:
+- el MASIVO salió igual al del 11-11 que ya tiene el Ing.: los mismos 1.749
+  Oid, el mismo encabezado de 38 columnas y 0 celdas distintas, fuera de la
+  fecha de cargue;
+- simulando 2 facturas digitadas a mano, el bot dejó 10 ítems fuera, la
+  revisión los agregó y quedaron iguales a los del 11-11;
+- también se probó que la búsqueda en Descargas se salta un export sin estas
+  facturas y un Excel de otra hoja, que borra lo de una corrida anterior y
+  que, sin export, lo dice y no arma nada.
+
+Los scripts están en `scripts_1911/`, en la carpeta de trabajo de la sesión.
+No van al repositorio porque llevan los datos de las 25.
 
 #### PENDIENTE
 
-- Que Yesid mande el SEGUIMIENTO de DGH de las 25 y los dos CSV del bloque.
-- Con eso:
-  - identificar cada factura: paquete, consecutivo, radicación, si es inicial
-    o ratificada, y si alguna ya tiene trámite;
-  - armar el MASIVO, con RE9502 o RE9901 según CO-04, valor aceptado 0 y
-    hasta 400 facturas por archivo (CO-26 a CO-30), y el correo para el
-    Ing. Nelson.
-- HUS0000388436 ya iba en el MASIVO del 22-09. Si en DGH ya tiene trámite, no
-  se repite.
+- Que Yesid baje de DGH el export de SEGUIMIENTO de los consecutivos 193049 a
+  193070 y 193206 a 193208, corra el bloque y suba la salida.
+- Según la bitácora del 30-09, el MASIVO del 22-09 ya llevaba buena parte de
+  estas facturas. Si en DGH alguna ya tiene trámite, se saca y se rehace el
+  archivo completo, para no repetirla.
 - Del GI-33-5701-2026 (`bitacora/2026-11-09_1431_…`) siguen sin noticia la
   HUS559276 y la HUS570220.
 
 #### LO QUE SIGUE
 
-- Armar el MASIVO apenas lleguen el SEGUIMIENTO y los CSV.
+- Con la salida del bloque: confirmar VERDE y entregar el correo para el Ing.
+  Nelson.
