@@ -746,6 +746,28 @@ mostrando. Al abrirla en «Analizar», **«F. Radicación» sale vacía a propó
 recepción guardada ya es la de la ratificación, y contar los días entre las dos daría
 una extemporaneidad que no es. Por eso el motor no cuenta ese plazo en una ratificada.
 
+**Rehacer el escrito de una glosa guardada ya no se corta a los 100 segundos** (desde
+el 19-11-2026). Con la glosa abierta, la flecha, **Re-analizar con IA** y el panel
+**Reanalizar** le piden el trabajo al motor y van preguntando cómo va, como al analizar
+una glosa nueva. Mientras espera, la tarjeta dice lo que está haciendo el motor; por
+ejemplo, que está actualizando la lista de soportes del servidor (recién arrancado
+puede tardar varios minutos).
+- Si el motor frena el pedido (falta un dato, la IA no respondió…), la pantalla dice
+  por qué y que **el escrito anterior sigue igual**.
+- Si se corta la comunicación, **ya no dice que el escrito anterior sigue**, porque no
+  se sabe: el motor pudo terminar. Antes de volver a intentar, abra la glosa en «Mis
+  glosas» y mire la fecha del escrito. Con la IA de pago, avisa que ese análisis pudo
+  cobrarse.
+- Una glosa no se rehace dos veces a la vez: si ya se está rehaciendo, el motor lo dice
+  y no lanza otro.
+
+**Con la IA de pago, rehacer el escrito lee los soportes de la factura** (desde el
+19-11-2026). Antes, al rehacer, la IA solo sabía cómo se llamaban los archivos, no lo
+que decían. Ahora lee los mismos soportes que al analizar una glosa nueva, y al
+terminar la pantalla dice cuántos documentos leyó y lo que no pudo leer. Por eso tarda
+más, y puede costar más que antes al rehacer. Con «Automático» sigue como estaba, sin el
+texto de los soportes.
+
 **Antes de escribir, el motor pregunta lo que falta.** Si falta la factura, las fechas
 o la etapa, sale una pregunta con opciones. Por ejemplo:
 - **Continuar** o **Seguir sin la factura**;
@@ -1755,9 +1777,26 @@ pero no ve «Volver a armar el índice» ni «Subir un .zip».
 
 | Parte | Botones | Qué hace |
 |---|---|---|
-| **Índice de soportes** | **Actualizar** y **Volver a armar el índice** | Dice si el motor alcanza el servidor, cuántas facturas y archivos tiene el índice y cuándo se armó. El motor lo vuelve a armar solo cada madrugada. |
+| **Índice de soportes** | **Actualizar** y **Volver a armar el índice** | Dice si el motor alcanza el servidor, cuántas facturas y archivos tiene el índice y cuándo se armó. El motor lo vuelve a armar solo cada madrugada; **un despliegue no lo vuelve a armar** (desde el 19-11-2026). |
 | **Buscar soportes** | Factura, envío o entidad, y **Buscar** | Por el número de la factura (HUS487175, HUS0000487175 o 487175), por el envío (ENV-189840) o por el nombre de la entidad. Los soportes de una factura salen agrupados por envío, con el mes y la entidad, y cada archivo tiene su botón **Abrir**. |
 | **Subir un .zip de soportes** | Archivo .zip, mes y entidad (opcional), y **Subir** | Para anexar soportes a mano. Se guardan **en la carpeta del motor, no en el servidor**, y aparecen al buscar de una vez. |
+
+**Cuándo se arma el índice** (desde el 19-11-2026). Una vez al día, a las 2 de la
+madrugada. De día no se vuelve a recorrer el servidor: ni por un despliegue, ni porque
+alguien analice una glosa o busque soportes. Solo se recorre de día si el de la
+madrugada no se hizo (el motor estaba apagado, por ejemplo) o si alguien oprime
+**Volver a armar el índice**. Por eso lo que se suba al servidor durante el día aparece
+al otro día, o después de oprimir ese botón.
+
+Antes, a las 6 horas del recorrido de la madrugada, el motor lo daba por viejo: el
+primer análisis o la primera búsqueda de la mañana recorría el servidor entero (más de
+129.000 facturas por la red) y se quedaba esperando. Un despliegue a mitad lo hacía
+empezar otra vez.
+
+**Mientras se arma**, las cifras de la tarjeta son las del índice que se sigue usando,
+y el aviso de abajo dice cuántos archivos lleva revisados el recorrido. Antes «Archivos
+en el índice» mostraba esa cuenta, que empieza en cero, y parecía que el índice se
+estaba haciendo desde el principio.
 
 **Si el motor no alcanza el servidor** (desde el 18-11-2026). La tarjeta dice «El
 motor no lo alcanza» y, debajo, lo que contestó Windows (por ejemplo: «El nombre de la
@@ -1952,6 +1991,8 @@ desde «Expediente». Todas se abren dentro de la misma página.
 | **«El motor se está actualizando. La página se recarga sola en … segundos»** | Llegó una versión nueva. Espere: la página se recarga sola. |
 | **«La página no terminó de cargar. Oprima F5 en un momento.»** | Espere un momento y oprima F5. |
 | **«El motor no alcanza el servidor de soportes…»** o **«El motor no pudo abrir una carpeta o un archivo del servidor del hospital…»** | El PC del motor perdió la entrada al servidor de archivos. No es algo que usted haya hecho mal. Avise a sistemas con lo que dice el aviso después de «Windows contestó». Mientras tanto, lea 4.20. |
+| **«No llegó el resultado del re-análisis de la glosa #…»** | Se cortó la comunicación con el motor, o falló por dentro. El motor pudo terminar: abra la glosa en «Mis glosas» y mire la fecha del escrito antes de volver a intentar. Con la IA de pago, ese análisis pudo cobrarse. |
+| **«La glosa #… ya se está re-analizando desde hace … s»** | Hay otro re-análisis de esa glosa corriendo. Espere a que termine y ábrala de nuevo: el escrito nuevo queda guardado en la glosa. |
 | **«Su rol (…) no tiene permiso para esto.»** | Esa acción es de otro rol. Pídasela a coordinación. |
 | **«La redacción automática no está configurada en este equipo. Avise a administración.»** | El motor no tiene proveedor de IA en ese equipo. Avise a administración. |
 | **No me salen glosas en «Mis glosas»** | El nombre de su usuario debe coincidir con la columna GESTOR del Excel de recepción. Lo revisa administración. |

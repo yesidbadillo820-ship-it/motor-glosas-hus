@@ -652,6 +652,32 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
     *(10-11-2026 · `entrada_unica.Regla.al_buzon`,
     `procesos_entrada.retirar_del_buzon_lo_que_no_va`)*
+- **G-50 · Un despliegue no vuelve a armar el índice de soportes.** Yesid,
+  19-11-2026, con la foto de la tarjeta de «Soportes» (129.015 facturas,
+  46.268 archivos, «Armándose ahora…»): «porque esta volviendo hacer los
+  Archivos en el índice cada vez que hago deploy otra vez como la vez pasada
+  si eso ya se habia arreglado se supone que ya no iba a reiniciar todo».
+  → *Sin preguntar:* reiniciar o desplegar el motor no vuelve a recorrer el
+  servidor de soportes. El índice se pone al día en el recorrido de las 2 a. m.
+  o con el botón «Volver a armar el índice». Solo si el de la madrugada no se
+  hizo, lo recorre el motor al arrancar o en el primer análisis.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - Una sola regla para todo el motor: el índice vale 26 horas
+      (`HORAS_QUE_VALE_EL_INDICE`). Antes el arranque usaba 20 horas, y el
+      análisis, el re-análisis, la búsqueda de «Soportes» y la ficha de la
+      glosa lo daban por viejo a las 6 horas: en pleno día lo recorrían entero
+      y se quedaban esperando. Un despliegue a mitad de ese recorrido lo
+      perdía, y el siguiente análisis empezaba otro. Esa espera fue también el
+      «error 524» de la glosa #9444 el 18-11.
+    - Lo que se suba a `\\Prime` de día aparece en el índice al día siguiente,
+      o antes si se pulsa «Volver a armar el índice».
+    - La tarjeta cuenta los archivos del índice que se está usando. El avance
+      del recorrido va aparte, en el aviso de abajo.
+
+  *(19-11-2026 · chat de ese día ·
+  `app/services/soportes_autodiscovery_service.py`,
+  `app/services/soportes_reindex_scheduler.py` ·
+  `bitacora/2026-11-19_0849_el-reanalisis-que-se-cortaba-y-el-indice-que-se-rearmaba-en-.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5186,6 +5212,11 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   - *Lo que no se hizo, porque Yesid no lo dijo:* el motor no decide cuál caso
     es «super complicado»; lo sigue escogiendo el administrador, glosa por
     glosa. Y lo de la factura sin soportes guardados está en P-226.
+  - → *19-11-2026 (lo propuso Claude, a partir de esta frase):* rehacer el
+    escrito («Re-analizar») con la IA de pago ahora lee los soportes del
+    servidor, igual que «Analizar glosa». Antes le llegaban vacíos: se pagaba
+    sin que viera el soporte. El freno de arriba también vale al rehacer. En
+    «Automático», rehacer sigue como antes, sin leerlos (P-228).
 
   *(18-11-2026 · chat de ese día · `app/api/routers/analizar.py`,
   `static/index.html` ·
@@ -6554,6 +6585,10 @@ aquí y pasa a su frente.
   Claude:* que en ese caso tampoco se lance, con el mismo aviso. *Mientras
   tanto:* se lanza, y «Revisado» dice que no encontró soportes.
   *(18-11-2026 · lo propuso Claude · decide Yesid; es plata)*
+  → *19-11-2026:* al rehacer el escrito con la IA de pago, la pantalla dice
+  cuántos soportes leyó, y cuando no encontró ninguno lo dice así: «la IA de
+  pago escribió sin leer ninguno». El freno que propone esta pregunta sigue
+  sin ponerse.
 - **P-227 · La «S» de «DEVOLUCION S/N» en la hoja de glosas: ¿qué marca?** En
   el libro del 17-11-2026, 30 filas de la hoja INICIAL vienen con «S»: 29 del
   Dispensario y 1 de BOLÍVAR. Ninguna está en la hoja DEVOLUCIONES. En DGH
@@ -6568,6 +6603,19 @@ aquí y pasa a su frente.
     informe de Y: siguen como estaban.
 
   *(18-11-2026 · libro del 17-11, hojas INICIAL e I · `bitacora/2026-11-18_1626_proteger-y-ppl-devoluciones-aparte-y-la-ratificada-conserva-.md` · decide Yesid)*
+- **P-228 · «Re-analizar» en «Automático»: ¿debe leer también los soportes?**
+  Desde el 19-11-2026, rehacer el escrito con la IA de pago lee los soportes
+  del servidor, igual que «Analizar glosa» (PN-44). En «Automático», rehacer
+  el escrito sigue como antes: la IA escribe con el texto de la glosa y los
+  datos de la factura, sin el texto de los soportes.
+  - Leerlos en cada re-análisis tarda: la lectura de folios del auditor
+    forense lleva 1 o 2 minutos, y es una llamada más a la IA (la misma
+    factura con la misma glosa no se vuelve a cobrar en 14 días).
+  - *Lo propone Claude:* dejarlo así. Quien quiera que el escrito nuevo lea los
+    soportes usa la IA de pago, o vuelve a «Analizar glosa».
+  - *Mientras tanto:* en «Automático», «Re-analizar» no los lee.
+
+  *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».

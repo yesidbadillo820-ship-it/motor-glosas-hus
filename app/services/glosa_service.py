@@ -16060,6 +16060,8 @@ class GlosaService:
         # autodespliegue reiniciándolo por «muerto». Se calienta aquí, en un
         # hilo aparte, y se espera: las preguntas de abajo ven los mismos
         # soportes de siempre. Sin factura nadie le pregunta y no se recorre.
+        # (19-11-2026: frío es ya más de 26 h, `HORAS_QUE_VALE_EL_INDICE`: de
+        # día no se recorre, solo si el recorrido de la madrugada no se hizo.)
         # Va antes de escribir en `self`, por lo que explica la nota de abajo.
         # Un cambio que trae (revisión del 14-10): la fecha del RIPS de abajo
         # usa `auto_rebuild=False` y antes leía el índice viejo; ahora lo lee

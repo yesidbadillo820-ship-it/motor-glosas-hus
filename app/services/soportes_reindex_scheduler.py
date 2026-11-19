@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 from app.core.logging_utils import logger
+from app.services.soportes_autodiscovery_service import HORAS_QUE_VALE_EL_INDICE
 
 _HORA_OBJETIVO = 2  # 2:00 AM (antes del mantenimiento)
 
@@ -39,7 +40,12 @@ _HORA_OBJETIVO = 2  # 2:00 AM (antes del mantenimiento)
 #
 # Lo que NO cambia: el botón «Reindexar ahora» sigue recorriendo cuando el
 # auditor lo pide, y el turno de las 2 AM sigue igual.
-_HORAS_PARA_NO_REPETIR = 20.0
+#
+# 19-11-2026: las horas son las mismas con que el análisis, la búsqueda y la
+# ficha dan el índice por al día (`HORAS_QUE_VALE_EL_INDICE`, 26). Ellos lo
+# daban por frío a las 6 h y lo recorrían de día, y un despliegue a mitad del
+# recorrido lo hacía empezar otra vez. Una sola regla para todos.
+_HORAS_PARA_NO_REPETIR = float(HORAS_QUE_VALE_EL_INDICE)
 
 _task: Optional[asyncio.Task] = None
 

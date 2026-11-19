@@ -204,8 +204,9 @@ class TestElCostoSeDiceAntesDeGastar:
         assert nueva < analizar.index("fd.append('modo_ia', PA_IA.modo);")
         assert "hideLoading(); _rehab(); return; }" in analizar[nueva : nueva + 200]
         rehacer = _funcion("reanalizarConIA")
+        # 18-11-2026: el pedido al motor lo hace paRehacerPorDetras.
         assert rehacer.index("if(!paIAConfirmarPago()) return;") < rehacer.index(
-            "fetch('/glosas/' + glosaId + '/reanalizar'"
+            "await paRehacerPorDetras(glosaId, cuerpo, _espera)"
         )
 
     def test_la_respuesta_vale_para_un_solo_envio(self):
