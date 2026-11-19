@@ -5503,6 +5503,73 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
   (`importar_glosas_masiva`), `app/api/routers/analizar.py`
   (`_procesar_una_masiva`), `static/index.html` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-56 · La Importación masiva por encima del tope de costo se procesa con
+  confirmación.** Yesid, el 19-11-2026, al preguntarle qué debe pasar cuando el
+  costo estimado de la IA pasa del tope (P-231), escogió «Dejar procesar con
+  confirmación»: «El botón rojo sale encendido y, antes de procesar, pregunta
+  si acepta ese costo en dólares».
+  → *Sin preguntar:* un lote por encima del tope se procesa solo si quien lo
+  procesa acepta el costo en dólares en la pregunta.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La vista previa ya no apaga el botón por el costo; el aviso dice que
+      antes de empezar se pregunta.
+    - La pregunta dice el costo estimado y el tope, en dólares.
+    - El motor también lo exige: sin la confirmación, no procesa ninguna fila
+      y dice por qué. Nadie se la salta llamando la ruta directo.
+    - La cuenta del costo es una sola para la vista previa y para procesar. El
+      tope sigue siendo `IMPORT_MASIVO_COST_LIMIT_USD` (hoy $20 de dólar).
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py` (`costo_del_lote`),
+  `static/index.html` (`imPreguntaDelCosto`) · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-57 · La IA de pago no se lanza si la factura no tiene soportes que
+  leer.** Yesid, el 19-11-2026, al preguntarle por la IA de pago en una factura
+  sin ningún soporte en el servidor y sin PDF adjuntos (P-226), escogió «Sí,
+  que no se lance»: «Mismo aviso que cuando el servidor no contesta: sin
+  soportes que leer no se gasta la IA cara».
+  → *Sin preguntar:* sin soportes que leer, la IA de pago no se lanza.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Vale para «Analizar glosa» y para «Re-analizar». El aviso dice que no se
+      gastó nada, por qué, y que con «Automático» sale como siempre.
+    - Solo frena si el archivo de soportes dice que esa factura no tiene
+      ninguno. Con el índice armándose, sin poder mirar o sin el número de la
+      factura no frena: «no sé» no es «no tiene».
+    - Con PDF adjuntos se lanza, como antes.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/analizar.py`
+  (`_la_factura_no_tiene_soportes`) · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-58 · La glosa en $0 no va a la IA hasta que tenga su valor.** Yesid, el
+  19-11-2026, al preguntarle si el rescate de las 6 a. m. y «Retomar la IA» se
+  saltan las glosas en $0 (P-112, segundo punto), escogió «Sí, saltarlas»: «No
+  van a la IA hasta que tengan su valor; quedan con su letrero para
+  completarlas».
+  → *Sin preguntar:* ninguna glosa en $0 (o sin valor) se manda a la IA desde
+  el rescate ni desde «Retomar la IA».
+  - *Cómo quedó (lo propuso Claude):* la glosa queda con su letrero, sin
+    tocarla. Al tener su valor, entra como cualquier otra.
+
+  *(19-11-2026 · chat de ese día · `app/services/ia_auditora_proactiva.py`
+  (`con_su_valor`), `app/services/lotes_recepcion.py` · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-59 · OBJECIONES con renglones negativos o en $0 se aclaran antes de
+  subir.** Yesid, el 19-11-2026, al preguntarle qué se hace con esos renglones
+  en el archivo de OBJECIONES para DGH (P-111), escogió «Aclararlos antes de
+  subir»: «El archivo no se sube hasta aclararlos con la entidad; la pantalla
+  los lista para eso».
+  → *Sin preguntar:* el archivo para DGH con esos renglones no se entrega
+  hasta que el auditor diga que los aclaró con la entidad.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La pantalla lista esos renglones (factura, glosa, servicio y valor).
+    - El archivo de OBJECIONES y el ZIP salen apagados hasta marcar «Ya los
+      aclaré con la entidad: van así». El respaldo (CRUCE) se baja siempre.
+    - El motor también lo exige, y al bajarlo así queda en «Auditoría» quién
+      lo dijo y de qué facturas.
+    - El archivo no se cambia: lleva todos sus renglones con sus valores
+      (regla 5). Si la entidad los corrige, se sube el archivo corregido.
+  - *Lo que no se tocó:* los bots de consola (`tools/organizar_objeciones_*.py`)
+    arman el archivo sin pasar por la pantalla, y no lo frenan.
+
+  *(19-11-2026 · chat de ese día · `app/services/objeciones_dgh_service.py`
+  (`renglones_por_aclarar`), `app/api/routers/objeciones_dgh.py`,
+  `static/index.html` (`objPorAclarar`) · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -6779,6 +6846,8 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Aclararlos antes de subir»
+  (PN-59).
 
 - **P-124 · SEGUROS MUNDIAL: el código de glosa, el SOAT y el «MED».**
   MUNDIAL manda la causal con el código viejo de la Res. 3047, de cuatro
@@ -7102,6 +7171,7 @@ aquí y pasa a su frente.
   cuántos soportes leyó, y cuando no encontró ninguno lo dice así: «la IA de
   pago escribió sin leer ninguno». El freno que propone esta pregunta sigue
   sin ponerse.
+  → *Resuelta el 19-11-2026.* Yesid escogió «Sí, que no se lance» (PN-57).
 - **P-227 · La «S» de «DEVOLUCION S/N» en la hoja de glosas: ¿qué marca?** En
   el libro del 17-11-2026, 30 filas de la hoja INICIAL vienen con «S»: 29 del
   Dispensario y 1 de BOLÍVAR. Ninguna está en la hoja DEVOLUCIONES. En DGH
@@ -7155,6 +7225,8 @@ aquí y pasa a su frente.
 
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
 - **P-231 · La Importación masiva con el costo de la IA por encima del tope.**
+  (Nació como P-230. Ese mismo día otra sesión tomó ese número para Guane /
+  Comparta, y este pasó al siguiente libre.)
   Salió el 19-11-2026 al poner la fecha de recepción obligatoria (PN-55).
   Cuando el costo estimado de la IA pasa del tope (hoy $20 de dólar,
   `IMPORT_MASIVO_COST_LIMIT_USD`), la vista previa dice «Para proceder, haga
@@ -7166,6 +7238,8 @@ aquí y pasa a su frente.
   - *Mientras tanto:* como está: un lote por encima del tope no se procesa.
 
   *(19-11-2026 · lo vio Claude · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md` · decide Yesid; es plata)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Dejar procesar con confirmación»
+  (PN-56).
 - **P-232 · El Excel radicable para la entidad y un escrito con instrucciones del
   motor.** Salió el 19-11-2026, al cerrar el Excel para DGH (MG-12, decisión
   «Los dos»). El radicable de `app/services/excel_radicable.py` deja por fuera
@@ -7587,6 +7661,8 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *Mientras tanto:* se conserva el valor guardado, y el rescate no se tocó.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
+  → *19-11-2026:* para el segundo punto, Yesid escogió «Sí, saltarlas» (PN-58).
+  El primero (la glosa guardada conserva su valor) sigue como quedó.
 
 Las siete que siguen salieron de la prueba a mano de Yesid del 28-10 (seis
 glosas inventadas en «Analizar glosa») y de lo que se arregló ese día. El detalle

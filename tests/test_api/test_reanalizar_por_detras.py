@@ -395,6 +395,9 @@ def con_la_ia_de_pago(client, monkeypatch):  # noqa: F811
     app.dependency_overrides[get_usuario_actual] = lambda: admin
     app.dependency_overrides[get_auditor_o_superior] = lambda: admin
     monkeypatch.setattr(ruta.cfg, "anthropic_api_key", "sk-de-prueba", raising=False)
+    # PN-57 (19-11-2026): la factura de estas pruebas tiene soportes en el
+    # servidor (los da `_sumar_los_soportes_del_servidor` en cada prueba).
+    monkeypatch.setattr(ruta, "_la_factura_no_tiene_soportes", lambda factura: False)
     return client
 
 

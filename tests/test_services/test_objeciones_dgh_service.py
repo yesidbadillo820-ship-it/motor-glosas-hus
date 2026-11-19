@@ -1252,7 +1252,7 @@ class TestValoresNegativosOEnCero:
         aviso = [a for a in r.avisos if "negativo" in a]
         assert aviso == [
             "2 renglones con valor negativo o en cero (facturas HUS0000548556, "
-            "HUS0000999999): revíselos antes de subir el archivo a DGH."
+            "HUS0000999999): aclárelos con la entidad antes de subir el archivo a DGH."
         ]
 
     def test_un_lote_sano_no_lleva_ese_aviso(self):

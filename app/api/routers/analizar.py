@@ -2534,12 +2534,30 @@ def _por_que_no_alcanza_los_soportes() -> Optional[str]:
     return None if mirada.existe else mirada.motivo
 
 
+def _la_factura_no_tiene_soportes(factura: Optional[str]) -> bool:
+    """True solo si el archivo de soportes dice que esa factura NO tiene ninguno.
+
+    «Todavía se está armando el índice», «no se pudo mirar» o «contestó algo
+    raro» no son «no tiene»: con esos no se frena (`soportes_contrato`). Sin el
+    número de la factura tampoco: el motor puede sacarlo del texto de la glosa.
+    """
+    from app.services.soportes_contrato import EstadoSoportes, leer_soportes
+
+    if not str(factura or "").strip():
+        return False
+    try:
+        return leer_soportes(str(factura)).estado == EstadoSoportes.SIN_SOPORTES
+    except Exception:  # noqa: BLE001 — sin poder mirar no se frena
+        return False
+
+
 def _fijar_preferencia_ia(
     modo_ia: Optional[str],
     modelo_groq: Optional[str],
     current_user,
     req_id: str,
     con_adjuntos: bool = False,
+    factura: Optional[str] = None,
 ) -> None:
     """MP-06 (19-10-2026, «P-77 - si»): lo escogido para este análisis.
 
@@ -2549,6 +2567,8 @@ def _fijar_preferencia_ia(
 
     `con_adjuntos`: el gestor adjuntó a mano los PDF del caso. Sin ellos, y sin
     alcanzar el servidor de soportes, la IA de pago tampoco se lanza (PN-44).
+    Tampoco si el servidor contesta pero la factura no tiene ningún soporte en
+    él (PN-57): no hay soporte que leer.
     """
     from app.services import modelos_groq, preferencia_ia
     from app.services.estado_ia_modelos import es_admin
@@ -2589,6 +2609,19 @@ def _fijar_preferencia_ia(
                 f"lea los soportes del caso.{' ' + dicho if dicho else ''} Adjunte los PDF del "
                 "caso o espere a que el servidor conteste. Con «Automático» el análisis sale "
                 "como siempre.",
+            )
+        # 19-11-2026 (PN-57, respuesta de Yesid a P-226): «Mismo aviso que cuando
+        # el servidor no contesta: sin soportes que leer no se gasta la IA cara».
+        if _la_factura_no_tiene_soportes(factura):
+            from app.core.errores_para_el_auditor import CODIGO_SIN_SERVIDOR
+
+            raise HTTPException(
+                CODIGO_SIN_SERVIDOR,
+                "El análisis con la IA de pago no se lanzó y no se gastó nada. El servidor de "
+                f"soportes contesta, pero la factura {factura} no tiene ningún soporte guardado "
+                "en él, y no se adjuntó ningún PDF: la IA de pago es para que lea los soportes "
+                "del caso, y no tendría ninguno que leer. Adjunte los PDF del caso. Con "
+                "«Automático» el análisis sale como siempre.",
             )
     modo, modelo = preferencia_ia.fijar(modo_ia, modelo_groq, es_admin=admin, cadena=cadena)
     if pidio_pago and not admin:
@@ -2683,7 +2716,9 @@ async def analizar_async(
     _overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
     # Se fija ANTES de crear la tarea: `create_task` copia el contexto.
     try:
-        _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, _tid, bool(_archivos))
+        _fijar_preferencia_ia(
+            modo_ia, modelo_groq, current_user, _tid, bool(_archivos), numero_factura
+        )
     except HTTPException as e:
         # El análisis no arrancó: su número no queda «en curso» media hora.
         _res.cerrar_error(_tid, str(e.detail), e.status_code)
@@ -3280,6 +3315,7 @@ async def analizar(
         current_user,
         trace_id or "",
         any(a is not None and a.filename for a in archivos or []),
+        numero_factura,
     )
     return await _analizar_impl(
         eps=eps,
