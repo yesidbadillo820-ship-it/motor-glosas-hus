@@ -5993,8 +5993,10 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
     2008. NO SE LOGRA EVIDENCIAR SOPORTES QUE VALIDEN LA PRESTACIÓN DEL SERVICIO.
     entonces tenemos que identificar que efectivamente si se envio en la
     acredencias».
-  - Claude entiende «acreencias»: lo que la clínica le reclamó a Comparta con
-    sus soportes. Está sin confirmar.
+  - Claude entendió «acreencias», y los documentos lo confirman (lo comprobó
+    Claude el 19-11). La resolución RCG2964-20220607 del liquidador califica la
+    «RECLAMACIÓN D07-000086, E.S.E CLINICA GUANE» (hoja 31). En la carpeta están
+    el formulario de radicación de acreencias y la sábana de calificación.
   - → *Sin preguntar:* la auditoría se ordena alrededor de esa glosa. Por cada
     factura se establece si los soportes existen, si hay constancia de que se
     enviaron con la reclamación y si son los que pide el Anexo Técnico 5 para
@@ -6003,7 +6005,36 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - El Anexo Técnico 5 de la Res. 3047 de 2008 **no está cargado** en el motor
     (`app/services/anexos_soportes.py`), y la lista de soportes por servicio no
     se escribe de memoria: se carga del texto oficial antes de calificar.
+- **GC-08 · La aprobación del 19-11-2026: todo.**
+  - Ese día se le preguntaron cuatro cosas:
+    - si aprobaba la etapa 2 (huellas y texto digital, todo en el PC);
+    - si se instalaba Tesseract para el OCR;
+    - si Claude podía leer la demanda y la resolución, aunque traigan nombres de
+      pacientes;
+    - si «acredencias» era la reclamación de acreencias.
+  - Su respuesta: «te autorizo para todo arranca con todo».
+  - → *Sin preguntar:*
+    - la etapa 2 corre, con su piloto de 1 ZIP primero (G-31);
+    - el OCR local está aprobado. Resultó que no hace falta instalar Tesseract:
+      basta el PyMuPDF del PC y el archivo del idioma español (lo comprobó
+      Claude el 19-11);
+    - Claude lee los documentos legales que Yesid suba al chat. Esos documentos
+      salen del PC: está autorizado. Lo que se suba se anota en
+      `BITACORA_PROCESAMIENTO`.
+  - Lo de las acreencias lo confirmaron los documentos (GC-07), no hizo falta su
+    respuesta.
+  *(19-11-2026 · chat de ese día)*
 - **Cómo quedó aplicado el 19-11 (lo propuso Claude):**
+  - La etapa 2 es `tools\PROCESAR_AUDITORIA.cmd`, que corre
+    `tools/auditoria_documental/procesar.py` sobre la base del reconocimiento:
+    - saca el SHA-256 de cada archivo y de cada documento de adentro de los ZIP,
+      leídos en memoria;
+    - de cada PDF distinto revisa todas las páginas, y su texto digital va a la
+      base con su camino al original;
+    - la copia (misma huella) queda anotada y no se revisa dos veces, para que el
+      OCR pase una sola vez por cada documento;
+    - guarda la fecha que trae cada archivo dentro del ZIP;
+    - entrega `INVENTARIO_DOCUMENTAL` y `DOCUMENTOS_PENDIENTES_DE_REVISION`.
   - El reconocimiento corrió en el PC el 19-11, de 08:31 a 09:33:
     - encontró 4.495 archivos y 199,41 GB en los dos primeros orígenes;
     - 4.454 son ZIP, con 26.385 PDF adentro;
@@ -6027,6 +6058,69 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - A la pantalla y al resumen para el chat solo salen cifras, sin nombres de
     archivo, que pueden traer el de un paciente.
   *(18-11-2026 · chat de ese día · `tools/auditoria_documental/reconocimiento.py`)*
+
+### 5.13 NUEVA EPS: respuesta de glosas en el portal FACTRAMED (desde el 19-11-2026)
+
+Yesid lo pidió el 19-11-2026: «vamos a trabajar con un scritp para subir unas
+respuestas masivas en el portal de nueva eps debemos buscar la factura y contestar
+item por item». El paso a paso del portal (`neps.auditoriavco.com`) lo mandó en
+pantallazos (`NUEVA_EPS_FACTRAMED.docx`). El robot es
+`tools/responder_glosas_nueva_eps.py`. Las cuatro decisiones de abajo las tomó
+cuando se le preguntaron.
+
+- **NE-01 · La opción de cada ítem: «Subsanada (Glosa o devolución no
+  aceptada)».** Es la que equivale al RE9901, como en DGH (DGH-18), el
+  Dispensario (DS-03) y el ADRES (AD-06). Las otras opciones eran «Extemporánea si
+  aplica» y «No aceptada / injustificada». → *Sin preguntar:* esa opción en todos
+  los ítems que se contestan. *(19-11-2026 · chat de ese día)*
+- **NE-02 · Los textos van tal cual, uno por agrupador.** Los dictó el área
+  (Dianeyda, SINAC) y Yesid los pasó así: «las respuestas por item sera la misma
+  para todo». Hay uno para TARIFAS, uno para COBERTURA, uno para SOPORTES, uno
+  para FACTURACIÓN y uno para AUTORIZACIONES, en
+  `tools/textos_respuesta_nueva_eps.json`.
+  - Se le preguntó por la NOTA de la aceptación tácita, que va contra MG-07, y por
+    la Res. 3047 de 2008 en el de AUTORIZACIONES, que DS-11 da por derogada.
+    Escogió «Tal cual me los pasó».
+  - → *Sin preguntar:* pegarlos sin cambiar una letra, ni tildes ni espacios
+    («ESTANCIA.TODA» incluido).
+  - *Lo dedujo Claude:* el quinto texto no nombra su agrupador; por su contenido
+    (soporte de autorización, anexos técnicos 2 y 3) va a AUTORIZACIONES.
+  - *Lo propuso Claude:* MG-07 y DS-11 no se tocan; esto vale para los textos de
+    este portal.
+
+  *(19-11-2026 · chat de ese día)*
+- **NE-03 · Se contestan las facturas de una lista que pasa Yesid**, no todas
+  las pendientes del portal. Es un Excel o un TXT con los números HUS. → *Sin
+  preguntar:* si no vino la lista, se pide en una línea. *(19-11-2026 · chat de
+  ese día: «Una lista que le paso»)*
+- **NE-04 · CALIDAD y SEGUIMIENTO A LOS ACUERDOS no se contestan.** No tienen
+  texto entre los cinco. El robot no los toca y los lista aparte en el informe:
+  la CALIDAD la contestan las médicas, como en COOSALUD (CO-09). → *Sin
+  preguntar:* así. *(19-11-2026 · chat de ese día: «Dejarlos sin contestar»)*
+- **NE-05 · El robot corre en otro PC, no en el de cartera.** Yesid, 19-11-2026:
+  «este scrip y comandos se van a aejecutar en otro pc y entonces necesitamos
+  todo el paso a paso y de unas vez los comando para instalar todo lo
+  necesario». El porqué, ese mismo día: «ese pc es el unico donde se abre esa
+  pagina de nueva eps y deja responder».
+  - No se sabe todavía si eso es por la red de ese PC o por su Chrome. Si
+    el navegador del robot no abre el portal, se usa el Chrome de ese PC
+    con `--canal chrome` o `--cdp` (`tools/LEEME_robot_nueva_eps.txt`, «Si
+    algo falla»).
+  - → *Sin preguntar:* la entrega lleva tres cosas:
+    - el robot sin dependencias del repositorio: solo Python, playwright y
+      openpyxl;
+    - el lanzador `tools/RESPONDER_NUEVA_EPS.cmd`, que instala Python, los
+      paquetes y el navegador sin administrador;
+    - el paso a paso con los comandos (`tools/LEEME_robot_nueva_eps.txt`).
+  - *Lo propuso Claude:*
+    - si ese PC no tiene `D:\USUARIO CARTERA\Documents`, la salida va a
+      `Documentos\NUEVA EPS <fecha>\`;
+    - si faltan las variables `NUEVAEPS_FACTRAMED_USER` y
+      `NUEVAEPS_FACTRAMED_PASSWORD`, el usuario y la clave se preguntan al
+      arrancar, y la clave no se guarda;
+    - los archivos se entregan en un ZIP en el chat.
+
+  *(19-11-2026 · chat de ese día)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

@@ -1,0 +1,230 @@
+LEEME - Robot NUEVA EPS, portal FACTRAMED (respuesta de glosas ítem por ítem)
+Versión del robot: 19-11-2026-A. Guía armada el 19-11-2026.
+
+=====================================================================
+QUÉ ES
+=====================================================================
+Es un robot que entra al portal FACTRAMED de NUEVA EPS
+(https://neps.auditoriavco.com/cuentas/), busca cada factura de una lista y
+lee sus glosas ítem por ítem. A cada ítem le corresponde:
+  - la opción «Subsanada (Glosa o devolución no aceptada)» (NE-01);
+  - el texto de su agrupador. Son los cinco que dio el área (Dianeyda,
+    SINAC), tal cual: TARIFAS, COBERTURA, SOPORTES, FACTURACIÓN y
+    AUTORIZACIONES (NE-02).
+CALIDAD y SEGUIMIENTO A LOS ACUERDOS no se contestan; van aparte (NE-04).
+Solo se trabajan las facturas de la lista que usted le pase (NE-03).
+
+Las decisiones están en docs/DECISIONES_DEL_AUDITOR.md, sección 5.13.
+
+=====================================================================
+QUÉ HACE HOY Y QUÉ NO
+=====================================================================
+- RECONOCER. No guarda nada.
+  - Entra, abre una factura y toma nota de cómo es cada pantalla.
+  - En el primer ítem escoge la opción para ver qué aparece. Lo hace con
+    todo envío al portal BLOQUEADO: si el portal intenta guardar, el robot
+    lo ataja y lo anota. Después recarga la factura, que queda como estaba.
+- SIMULACRO. No guarda nada.
+  - Busca cada factura de la lista, lee sus ítems y arma el Excel del plan:
+    qué se le pondría a cada ítem, lo que no se contesta y las facturas que
+    no encontró.
+- GUARDAR LAS RESPUESTAS (piloto y masivo): TODAVÍA NO.
+  - Falta ver en el reconocimiento cómo guarda el portal: qué botón se
+    oprime y qué aviso confirma.
+  - Con eso se entrega la versión que guarda, siempre con el piloto de una
+    factura primero (G-31). Hoy el robot se niega a guardar y lo dice.
+
+=====================================================================
+LO QUE VA EN LA CARPETA DEL ROBOT (los tres archivos juntos)
+=====================================================================
+  responder_glosas_nueva_eps.py     el robot
+  textos_respuesta_nueva_eps.json   los cinco textos y la opción (no se editan)
+  RESPONDER_NUEVA_EPS.cmd           el lanzador de doble clic: instala y
+                                    muestra el menú
+  LEEME_robot_nueva_eps.txt         esta guía
+
+Están en el repositorio, carpeta tools\, y en el ZIP que se entregó en el chat.
+
+=====================================================================
+PASO A PASO EN EL OTRO PC
+=====================================================================
+Todo se hace con la sesión normal de Windows. Nada pide «Ejecutar como
+administrador»: Python, los paquetes y el navegador se instalan para el
+usuario, sin administrador.
+
+---------------------------------------------------------------------
+Paso 1. Copiar los archivos
+---------------------------------------------------------------------
+Descomprima el ZIP en una carpeta propia, por ejemplo:
+
+    C:\ROBOT NUEVA EPS\
+
+Los cuatro archivos tienen que quedar juntos en esa carpeta.
+
+---------------------------------------------------------------------
+Paso 2. Instalar todo (solo la primera vez)
+---------------------------------------------------------------------
+Doble clic en RESPONDER_NUEVA_EPS.cmd. Si algo falta, lo instala solo:
+  - Python 3.12, unos 25 MB, con winget o desde python.org;
+  - los paquetes playwright y openpyxl, unos 40 MB;
+  - el navegador Chromium que usa el robot, unos 170 MB.
+La primera vez puede tardar de 5 a 15 minutos, según el internet. No
+cierre la ventana. Las siguientes veces solo revisa y sigue al menú.
+
+Si prefiere instalar a mano, o el lanzador no pudo, abra PowerShell (sesión
+normal) y copie estos comandos, uno por uno:
+
+    winget install -e --id Python.Python.3.12 --scope user
+
+  (cierre PowerShell y ábralo otra vez, para que reconozca a Python)
+
+    py --version
+    py -m pip install --user --upgrade playwright openpyxl
+    py -m playwright install chromium
+
+Para comprobar que quedó todo, este comando debe decir «listo»:
+
+    py -c "import playwright, openpyxl; print('listo')"
+
+- Si ese PC no tiene winget: descargue Python 3.12 de
+  https://www.python.org/downloads/. Al instalarlo marque «Add python.exe to
+  PATH» y deje sin marcar «Install for all users».
+- Si el PC sale a internet por un proxy y pip o playwright fallan con
+  errores de conexión, use estos comandos. Los datos del proxy se los da
+  sistemas: [servidor del proxy] y [puerto].
+
+    $env:HTTPS_PROXY = "http://[servidor del proxy]:[puerto]"
+    py -m pip install --user --proxy http://[servidor del proxy]:[puerto] --upgrade playwright openpyxl
+    py -m playwright install chromium
+
+---------------------------------------------------------------------
+Paso 3. Usuario y clave del portal
+---------------------------------------------------------------------
+El robot los pregunta al arrancar. La clave no se ve al escribirla y no se
+guarda en ningún archivo.
+
+Para no escribirlos cada vez, guárdelos una sola vez en PowerShell (sesión
+normal). Después cierre y vuelva a abrir la ventana:
+
+    setx NUEVAEPS_FACTRAMED_USER "<usuario>"
+    setx NUEVAEPS_FACTRAMED_PASSWORD "<contraseña>"
+
+Cambie <usuario> y <contraseña> por los suyos. No los escriba en ningún
+documento ni chat.
+
+OJO: con setx la clave queda guardada en ese usuario de Windows. Si el PC
+lo usa otra persona, mejor deje que el robot la pregunte cada vez.
+
+---------------------------------------------------------------------
+Paso 4. Reconocer el portal (siempre primero)
+---------------------------------------------------------------------
+Doble clic en RESPONDER_NUEVA_EPS.cmd y escoja la opción 1.
+
+O en PowerShell (sesión normal):
+
+    cd "C:\ROBOT NUEVA EPS"
+    py responder_glosas_nueva_eps.py --reconocer --con-cabeza
+
+Para reconocer con una factura en particular, ponga su número:
+
+    py responder_glosas_nueva_eps.py --reconocer --solo HUS564579 --con-cabeza
+
+- Tarda de 2 a 5 minutos. Se abre una ventana del navegador: no la toque
+  mientras trabaja.
+- Deja todo en una carpeta RECONOCIMIENTO, dentro de:
+    D:\USUARIO CARTERA\Documents\NUEVA EPS <fecha>\   (si ese disco existe)
+    Documentos\NUEVA EPS <fecha>\                      (en cualquier otro PC)
+  La ruta exacta sale escrita en la ventana al empezar y al terminar.
+- Comprima esa carpeta RECONOCIMIENTO y mándesela a Claude. Con eso se arma
+  el paso de guardar.
+  - Los esqueletos .html llevan tapado el texto libre de la página: letras
+    con x y números con 9.
+  - Revise los pantallazos antes de mandarlos. Si alguno muestra datos de un
+    paciente, bórrelo.
+
+---------------------------------------------------------------------
+Paso 5. Simulacro con la lista de facturas
+---------------------------------------------------------------------
+La lista puede ser:
+  - un Excel .xlsx: el robot busca la columna con título «Factura» o
+    «N. Factura» en la primera hoja; si el Excel tiene más hojas, use --hoja;
+  - un .txt con un número por renglón.
+Sirven con ceros y sin ceros: HUS0000564579, HUS564579 o 564579.
+
+Doble clic en RESPONDER_NUEVA_EPS.cmd, opción 2, y arrastre la lista a la
+ventana. O en PowerShell (sesión normal):
+
+    cd "C:\ROBOT NUEVA EPS"
+    py responder_glosas_nueva_eps.py --simulacro --lista "C:\ROBOT NUEVA EPS\facturas.xlsx" --con-cabeza
+
+(cambie la ruta de la lista por la suya)
+
+- NO escribe nada en el portal.
+- Deja en la carpeta SIMULACRO el Excel PLAN_NUEVA_EPS_<ddmmaaaa>.xlsx, con
+  estas hojas:
+    RESUMEN          una fila por factura, con las cuentas;
+    ITEMS            qué se haría con cada ítem;
+    NO_SE_CONTESTAN  CALIDAD (para las médicas) y SEGUIMIENTO;
+    NO_ENCONTRADAS   las facturas que no aparecieron en el buscador;
+    TEXTOS           los cinco textos completos.
+- Si la corrida se corta (internet, cierre del navegador, Ctrl+C), vuelva a
+  correr el mismo comando: sigue donde iba, porque lo ya leído queda en
+  avance_simulacro.json.
+
+---------------------------------------------------------------------
+Paso 6. Guardar las respuestas (pendiente)
+---------------------------------------------------------------------
+Se habilita cuando el reconocimiento muestre cómo guarda el portal. Irá
+así: primero el piloto de una factura y, solo si sale bien, el masivo con
+la lista.
+
+=====================================================================
+SI ALGO FALLA
+=====================================================================
+- «falta Playwright»: corra el Paso 2.
+- «faltan el usuario y la clave»: corra el Paso 3, o arranque desde
+  RESPONDER_NUEVA_EPS.cmd, que los pregunta.
+- «El portal no dejó entrar»: revise el usuario y la clave. El robot no
+  reintenta, para no bloquear la cuenta.
+- «no cargó … en 90 s»: el internet está lento o el portal se cayó. Vuelva
+  a intentar más tarde. El portal avisa ventanas de actualización de 12:00
+  a 12:30 pm y de 5:00 a 5:30 pm.
+- Cada error deja un pantallazo en la carpeta ERRORES y el detalle en el
+  archivo robot_nueva_eps_<hora>.log.
+- El portal no abre en la ventana del robot, pero sí en el Chrome de ese PC.
+  El robot corre en este PC porque es el único donde FACTRAMED abre y deja
+  responder (NE-05). Si la causa es el Chrome de ese PC y no su red, hay dos
+  salidas. Use la primera; la segunda solo si la primera tampoco entra.
+  1) Que el robot use el Chrome instalado en vez de su propio navegador:
+
+       py responder_glosas_nueva_eps.py --reconocer --con-cabeza --canal chrome
+
+  2) Que el robot trabaje en su Chrome, donde usted ya entró al portal:
+     a) En PowerShell (sesión normal) abra un Chrome aparte para el robot:
+
+       & "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="$env:LOCALAPPDATA\RobotNuevaEPS\chrome"
+
+        Ese Chrome usa su propia carpeta de perfil, sin sus marcadores ni sus
+        claves: Chrome no deja que un robot se conecte al perfil de todos los
+        días.
+     b) En esa ventana, entre al portal con su usuario y su clave.
+     c) En otra ventana de PowerShell, en la carpeta del robot:
+
+       py responder_glosas_nueva_eps.py --reconocer --cdp http://127.0.0.1:9222
+
+     Mientras el robot trabaja no toque esa ventana. Al terminar, el robot no
+     cierra su Chrome. Si Chrome está instalado en otra carpeta, cambie la
+     ruta: [ruta de chrome.exe en ese PC].
+
+=====================================================================
+LO QUE QUEDÓ POR FUERA Y POR QUÉ
+=====================================================================
+- Guardar en el portal (piloto y masivo): falta ver cómo guarda FACTRAMED.
+- El texto de AUTORIZACIONES tiene 1.047 letras. Si el campo del portal
+  admite menos, el reconocimiento lo dice («el campo se quedó con N
+  letras»). Qué hacer en ese caso lo decide el auditor: el robot no recorta
+  nada por su cuenta.
+- El valor glosado se muestra tal como lo pinta el portal; el robot no lo
+  suma.
+- El robot no tiene tarjeta en la página de Bots del Motor, porque corre en
+  otro PC y no en el de cartera.
