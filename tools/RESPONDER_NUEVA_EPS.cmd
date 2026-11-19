@@ -1,0 +1,188 @@
+@echo off
+REM ====================================================================
+REM  RESPONDER_NUEVA_EPS.cmd - Robot de NUEVA EPS, portal FACTRAMED.
+REM  PERMISOS: sesion normal (doble clic; NO "Ejecutar como administrador").
+REM
+REM  La primera vez instala solo lo que falte, sin administrador:
+REM    - Python 3.12 (winget o python.org, unos 25 MB),
+REM    - los paquetes playwright y openpyxl (unos 40 MB),
+REM    - el navegador Chromium del robot (unos 170 MB).
+REM  Despues muestra el menu: reconocer el portal o simulacro con la lista.
+REM  Ninguna de las dos opciones guarda nada en el portal.
+REM
+REM  Tienen que estar en la misma carpeta que este archivo:
+REM    responder_glosas_nueva_eps.py y textos_respuesta_nueva_eps.json.
+REM  El paso a paso esta en LEEME_robot_nueva_eps.txt.
+REM ====================================================================
+chcp 65001 >nul 2>&1
+setlocal EnableExtensions DisableDelayedExpansion
+title ROBOT NUEVA EPS - FACTRAMED
+cd /d "%~dp0"
+set "PYTHONIOENCODING=utf-8"
+set "PYTHONUTF8=1"
+set "ROBOT=%~dp0responder_glosas_nueva_eps.py"
+
+echo.
+echo ============================================================
+echo   ROBOT NUEVA EPS - PORTAL FACTRAMED - E.S.E. HUS
+echo   PERMISOS: sesion normal, sin administrador.
+echo ============================================================
+echo.
+if not exist "%ROBOT%" goto sinrobot
+if not exist "%~dp0textos_respuesta_nueva_eps.json" goto sintextos
+
+REM --- 1) Buscar Python (validando que de verdad corra) ---------------
+set "PYEXE="
+py -3 -c "import sys" >nul 2>&1 && set "PYEXE=py -3"
+if not defined PYEXE ( python -c "import sys" >nul 2>&1 && set "PYEXE=python" )
+if not defined PYEXE ( python3 -c "import sys" >nul 2>&1 && set "PYEXE=python3" )
+if not defined PYEXE goto instalarpython
+
+:deps
+REM --- 2) Los paquetes del robot -------------------------------------
+%PYEXE% -c "import playwright, openpyxl" >nul 2>&1 && goto navegador
+echo [i] Instalando playwright y openpyxl - unos 40 MB, solo la primera vez...
+%PYEXE% -m pip install --user --upgrade playwright openpyxl
+%PYEXE% -c "import playwright, openpyxl" >nul 2>&1 && goto navegador
+echo.
+echo [ERROR] No quedaron instalados playwright y openpyxl.
+echo         Revise el internet del equipo. Si sale por un proxy, mire el
+echo         Paso 2 de LEEME_robot_nueva_eps.txt.
+goto finerror
+
+:navegador
+REM --- 3) El navegador del robot. Si ya esta, termina enseguida. -----
+echo [i] Revisando el navegador del robot. La primera vez lo descarga:
+echo     unos 170 MB, puede tardar varios minutos. No cierre la ventana.
+%PYEXE% -m playwright install chromium
+if errorlevel 1 goto sinnavegador
+echo [OK] Todo instalado.
+
+:menu
+echo.
+echo   Que quiere hacer?
+echo.
+echo     [1] Reconocer el portal - abre una factura y toma nota de la
+echo         pantalla. NO guarda nada. Es lo primero que se corre.
+echo     [2] Simulacro con la lista de facturas - lee cada factura y arma
+echo         el Excel del plan. NO guarda nada.
+echo     [3] Salir
+echo.
+set "OPC="
+set /p "OPC=  Numero: "
+if not defined OPC goto menu
+if "%OPC%"=="1" goto reconocer
+if "%OPC%"=="2" goto simulacro
+if "%OPC%"=="3" goto fin
+goto menu
+
+:reconocer
+echo.
+echo   Se abre una ventana del navegador: no la toque mientras trabaja.
+echo.
+%PYEXE% "%ROBOT%" --reconocer --con-cabeza
+set "RC=%ERRORLEVEL%"
+goto despues
+
+:simulacro
+echo.
+echo   Arrastre aqui el archivo de la lista (Excel .xlsx o .txt con los
+echo   numeros HUS) y oprima Enter:
+set "LISTA="
+set /p "LISTA=  Lista: "
+if not defined LISTA goto menu
+set "LISTA=%LISTA:"=%"
+REM Sin bloques ( ): un nombre como "lista (1).xlsx" los romperia.
+if exist "%LISTA%" goto simulacro_correr
+echo [ERROR] No encuentro ese archivo: "%LISTA%"
+goto simulacro
+:simulacro_correr
+echo.
+echo   Se abre una ventana del navegador: no la toque mientras trabaja.
+echo.
+%PYEXE% "%ROBOT%" --simulacro --lista "%LISTA%" --con-cabeza
+set "RC=%ERRORLEVEL%"
+goto despues
+
+:despues
+echo.
+if "%RC%"=="0" (
+  echo [OK] Termino. Lo que produjo esta en la carpeta que dice arriba.
+) else (
+  echo [!] El robot termino con un aviso o un error. Lea lo de arriba: ahi
+  echo     dice que paso y que hacer. Lo ya hecho quedo guardado.
+)
+echo.
+pause
+goto menu
+
+:sinrobot
+echo [ERROR] No encuentro responder_glosas_nueva_eps.py al lado de este archivo.
+echo         Copie los tres archivos del robot en la misma carpeta.
+goto finerror
+
+:sintextos
+echo [ERROR] No encuentro textos_respuesta_nueva_eps.json al lado de este archivo.
+echo         Copie los tres archivos del robot en la misma carpeta.
+goto finerror
+
+:sinnavegador
+echo.
+echo [ERROR] No se pudo descargar el navegador del robot.
+echo         Revise el internet del equipo. Si sale por un proxy, mire el
+echo         Paso 2 de LEEME_robot_nueva_eps.txt.
+goto finerror
+
+:finerror
+echo.
+pause
+exit /b 1
+
+:fin
+echo.
+echo   Hasta luego.
+echo.
+exit /b 0
+
+REM ==== Instalacion automatica de Python (igual que CARGAR_SIIFA.cmd) ==
+:instalarpython
+echo [i] No se encontro Python. Instalandolo automaticamente, sin administrador.
+echo     Puede tardar unos minutos. NO cierre la ventana...
+echo.
+where winget >nul 2>&1 || goto py_descarga
+winget install -e --id Python.Python.3.12 --scope user --silent --disable-interactivity --accept-package-agreements --accept-source-agreements >nul 2>&1
+call :redetectar
+if defined PYEXE goto pyok
+:py_descarga
+set "PYINST=%TEMP%\python_instalador_hus.exe"
+set "PYURL=https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe"
+del "%PYINST%" >nul 2>&1
+echo [i] Descargando Python desde python.org - unos 25 MB, espere...
+curl.exe -L -s -o "%PYINST%" "%PYURL%" 2>nul
+if not exist "%PYINST%" powershell -NoProfile -Command "Invoke-WebRequest -Uri $env:PYURL -OutFile $env:PYINST" >nul 2>&1
+if not exist "%PYINST%" goto sinpython
+"%PYINST%" /quiet InstallAllUsers=0 PrependPath=1 Include_launcher=1 Include_test=0
+del "%PYINST%" >nul 2>&1
+call :redetectar
+if defined PYEXE goto pyok
+goto sinpython
+:pyok
+echo [OK] Python quedo instalado. Sigo...
+echo.
+goto deps
+:redetectar
+set "PYEXE="
+py -3 -c "import sys" >nul 2>&1 && set "PYEXE=py -3"
+if defined PYEXE goto :eof
+python -c "import sys" >nul 2>&1 && set "PYEXE=python"
+if defined PYEXE goto :eof
+for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do if exist "%%D\python.exe" set PYEXE="%%D\python.exe"
+if defined PYEXE %PYEXE% -c "import sys" >nul 2>&1 || set "PYEXE="
+goto :eof
+
+:sinpython
+echo [ERROR] No se pudo instalar Python. Instalelo de https://www.python.org/downloads/
+echo         (marque "Add python.exe to PATH") y vuelva a dar doble clic aqui.
+echo.
+pause
+exit /b 1
