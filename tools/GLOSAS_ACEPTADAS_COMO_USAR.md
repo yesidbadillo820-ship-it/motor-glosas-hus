@@ -31,9 +31,29 @@ quedan por fuera, porque una nota crédito documenta lo aceptado.
 Los renglones que repiten el mismo texto **no se agrupan**: dos renglones
 iguales son dos glosas distintas, y agruparlos escondería la plata de uno.
 
+Si un renglón aceptado trae además una línea que **ratifica** («EN
+CONCILIACION SE RATIFICA GLOSA POR $96.838…»), esa línea se quita: solo va lo
+que se acepta. La línea quitada queda escrita en la columna de novedades y en
+el `REVISAR.csv`, para que usted la vea. Antes se quitaba a mano.
+
 El número y la fecha del acta solo se escriben si la celda venía vacía. Nunca
 se pisa un dato que usted ya haya puesto. Las filas de tipo TRÁMITE no se
-tocan nunca.
+tocan nunca, ni siquiera con la respuesta vacía: esas salen en el
+`REVISAR.csv`.
+
+## El formato oficial GFI-CAR-FO-18 (desde octubre de 2026)
+
+La herramienta también lee el **GFI-CAR-FO-18** (formato de glosas aceptadas
+por notas crédito, hoja «FORMATO»):
+
+- El encabezado viene en dos renglones (6 y 7). La respuesta es la columna
+  **W**, «RESPUESTA A LA GLOSA INICIAL Y/O ACTA».
+- No trae columna de tipo. La fila de **trámite** se reconoce porque en
+  «Nº TRAMITE Y/O ACTA» trae el consecutivo de DGH (por ejemplo `195911`), y no
+  se toca. La de **acta** trae `NO. ACTA 895`.
+- La columna **GESTOR DEL ACTA** y la de novedades van **al final** del formato
+  (AZ y BA), no pegadas a la respuesta: insertar una columna en el medio
+  correría todas las del análisis de responsabilidad.
 
 Pegada a la derecha de la respuesta se agrega la columna **GESTOR DEL ACTA**:
 quién llevó la conciliación de esa acta, según la hoja CONCILIACIONES

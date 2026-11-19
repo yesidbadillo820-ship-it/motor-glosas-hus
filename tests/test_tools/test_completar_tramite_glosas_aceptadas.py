@@ -428,3 +428,190 @@ class TestCorridaCompletaDeSeptiembre:
         assert hoja[f"{col_fecha}6"].value == datetime(2026, 5, 26)
         assert [n for n in notas if "26/05/2026" in n and "01/06/2026" in n]
         assert [n for n in notas if "800" in n and "CONCILIACIONES REALIZADAS" in n]
+
+
+# --- Octubre de 2026: el formato oficial GFI-CAR-FO-18 -----------------------
+#
+# Yesid, 19-11-2026: «hacer el mismo trabajo que hemos echo con las
+# aceptaciones del acta por item y todo lo demas», ahora sobre el
+# GFI-CAR-FO-18. Trae el encabezado en dos renglones (6 y 7), no tiene columna
+# de tipo y la fila de trámite lleva el consecutivo de DGH en «Nº TRAMITE Y/O
+# ACTA». Las facturas de estas pruebas son inventadas.
+
+# Fila 6 del formato real, de la B a la AY (la T trae el título combinado de T a W).
+FO18_ARRIBA = {
+    "B": "CONTRATISTA RESPONSABLE ACEPTACION", "C": "FACTURA", "D": "HISTORIA CLÍNICA",
+    "E": "PACIENTE", "F": "ENTIDAD", "G": "NIT", "H": "FECHA FACTURA ", "I": "CONTRATO",
+    "J": "CODIGO ENTIDAD", "K": "REGIMEN", "L": "VALOR FACTURA", "M": "Nº GLOSA INICIAL",
+    "N": "FECHA GLOSA ", "O": "VALOR CONCEPTO GLOSA NOTA", "P": "NOTA  DEBITO",
+    "Q": "VALOR  ACEPTADO POR NOTA CREDITO", "R": "Nº TRAMITE Y/O ACTA",
+    "S": "FECHA TRAMITE Y/O ACTA",
+    "T": "EL CONCEPTO Y CODIGO DE OBJECION DEBE SER INDIVIDUAL POR CADA GLOSA",
+    "X": "OBSERVACION DE LA NOTA", "Y": "NO. NOTA CREDITO", "Z": "FECHA NOTA CREDITO ",
+    "AA": "VALOR A REFACTURAR", "AB": "TIPO DE GLOSA (TECNICO / MEDICO)",
+    "AC": "RESPONSABLE DE LA REVISION Y ANALISIS ", "AF": "VALOR FACTURA",
+    "AP": "ESTADO DEL ANALISIS", "AQ": "RESPUESTA CENTRO DE COSTOS",
+    "AY": "FECHA COMUNICACIÓN",
+}  # fmt: skip
+FO18_ABAJO = {
+    "T": "CODIGO GLOSA INICIAL",
+    "U": "CONCEPTO GLOSA INICIAL ",
+    "V": "MOTIVO GLOSA  INICIAL",
+    "W": "RESPUESTA A LA GLOSA INICIAL Y/O ACTA",
+}
+
+# El concepto real del acta 904: el renglón acepta $352.738 y en la línea de
+# abajo ratifica $96.838, que la nota no acredita.
+CONCEPTO_904 = (
+    "EN CONCILIACION ESE HUS ACEPTA GLOSA POR $352.738 POR CONCEPTO DE AJUSTE DE ESTANCIA "
+    "EN UNIDAD DE CUIDADO INTERMEDIO A HABITACION TENIENDO EN CUENTA QUE NO CUMPLE CRITERIOS "
+    "SEGUN EL CONSENSO DE LA AMCI PARA ESTANCIA EN DICHA UNIDAD.\n"
+    "EN CONCILIACION SE RATIFICA GLOSA POR $96.838 POR CONCEPTO DE MVC DE TARIFA EN "
+    "INTERNACION EN UNIDAD SE FACTURA A TARIFA INSTITUCIONAL YA QUE NO EXISTE CONTRATO "
+    "ENTRE LAS PARTES.\nEPS LEVANTA EL RESTANTE"
+)
+
+
+def _fo18(filas):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "FORMATO"
+    ws["B3"] = "GLOSA:  VIGENCIA ACTUAL Y ANTERIOR"
+    ws["B4"] = "VALORES ACEPTADOS EN NOTAS CREDITO DEL MES OCTUBRE 2026"
+    for col, texto in FO18_ARRIBA.items():
+        ws[f"{col}6"] = texto
+        if col not in FO18_ABAJO and col != "T":
+            ws.merge_cells(f"{col}6:{col}7")
+    ws.merge_cells("T6:W6")
+    for col, texto in FO18_ABAJO.items():
+        ws[f"{col}7"] = texto
+    for n, fila in enumerate(filas, 8):
+        for col, valor in fila.items():
+            ws[f"{col}{n}"] = valor
+    return wb
+
+
+class TestElFormatoGfiCarFo18:
+    ACTA = {
+        "B": "SINAC SC",
+        "C": "HUS0000900001",
+        "Q": 352738,
+        "R": "NO. ACTA 904",
+        "S": datetime(2026, 7, 1),
+        "W": " ",  # así viene: un espacio, que no cuenta como respuesta
+        "X": "GLOSA VIGENCIA ANTERIOR | ADMINISTRATIVA | SE REALIZA NC SEGÚN ACTA DE "
+        "CONCILIACION N 904. DEL 1, 2 Y 3 DE JULIO DE 2026, EN LA CUAL EN CONCILIACION ESE "
+        "HUS ACEPTA GLOSA POR $352.738",
+    }
+    TRAMITE = {
+        "B": "SINAC SC",
+        "C": "HUS0000900002",
+        "Q": 13230,
+        "R": 195911,
+        "S": datetime(2026, 10, 28),
+        "W": "LA E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER ACEPTA LA GLOSA",
+        "X": "GLOSA VIG ACTUAL | Administrativo | Glosa inicial",
+    }
+
+    def test_halla_las_columnas_con_el_encabezado_en_dos_renglones(self):
+        _, fila, col = localizar_hoja_y_encabezados(_fo18([]))
+        assert fila == 7, "los datos empiezan en la 8"
+        letra = {c: openpyxl.utils.get_column_letter(i + 1) for c, i in col.items()}
+        assert letra == {
+            "factura": "C",
+            "valor": "Q",
+            "num": "R",
+            "fecha": "S",
+            "respuesta": "W",
+            "obs": "X",
+        }, "sin columna de tipo, y la «FACTURA» no es la «VALOR FACTURA» ni la «NUEVA FACTURA»"
+
+    def test_el_consecutivo_de_dgh_no_se_lee_como_acta(self):
+        assert herramienta.RE_NUM_TRAMITE.fullmatch("195911")
+        assert not herramienta.RE_NUM_TRAMITE.fullmatch("NO. ACTA 904")
+
+    def _correr(self, tmp_path, monkeypatch, filas):
+        _fo18(filas).save(tmp_path / "fo18.xlsx")
+        renglones = [
+            ("HUS0000900001", 449576, 352738, 904, datetime(2026, 7, 1), CONCEPTO_904),
+            ("HUS0000900001", 50000, 0, 904, datetime(2026, 7, 1), "EPS LEVANTA GLOSA"),
+        ]
+        _circularizacion(renglones, [(904, "IVAN ARCINIEGAS")]).save(tmp_path / "circ.xlsx")
+        salida, reporte = tmp_path / "salida.xlsx", tmp_path / "reporte.csv"
+        argv = [
+            "x",
+            str(tmp_path / "fo18.xlsx"),
+            str(tmp_path / "circ.xlsx"),
+            str(salida),
+            str(reporte),
+        ]
+        monkeypatch.setattr(sys, "argv", argv)
+        herramienta.main()
+        with open(reporte, encoding="utf-8-sig") as f:
+            notas = list(csv.DictReader(f))
+        return openpyxl.load_workbook(salida)["FORMATO"], notas
+
+    def test_llena_la_fila_del_acta_y_deja_quieta_la_de_tramite(self, tmp_path, monkeypatch):
+        hoja, _ = self._correr(tmp_path, monkeypatch, [self.ACTA, self.TRAMITE])
+        assert hoja["W8"].value.startswith("EN CONCILIACION ESE HUS ACEPTA GLOSA POR $352.738")
+        assert "EPS LEVANTA EL RESTANTE" in hoja["W8"].value
+        assert "EPS LEVANTA GLOSA" not in hoja["W8"].value, "el renglón de valor 0 no entra"
+        assert hoja["R8"].value == "NO. ACTA 904" and hoja["S8"].value == datetime(2026, 7, 1)
+        assert hoja["W9"].value == self.TRAMITE["W"] and hoja["R9"].value == 195911
+
+    def test_quita_lo_ratificado_y_lo_dice_en_la_novedad(self, tmp_path, monkeypatch):
+        hoja, notas = self._correr(tmp_path, monkeypatch, [self.ACTA])
+        assert "RATIFICA" not in hoja["W8"].value
+        assert "Se quito de la respuesta lo ratificado" in hoja["BA8"].value
+        assert "$96.838" in hoja["BA8"].value
+        assert [n for n in notas if "ratificado" in n["nota"]]
+
+    def test_el_gestor_y_la_novedad_van_al_final_sin_correr_el_formato(self, tmp_path, monkeypatch):
+        hoja, _ = self._correr(tmp_path, monkeypatch, [self.ACTA])
+        assert hoja["X6"].value == "OBSERVACION DE LA NOTA", "no se insertó nada en el medio"
+        assert hoja["AY6"].value == "FECHA COMUNICACIÓN"
+        assert hoja["AZ6"].value == "GESTOR DEL ACTA" and hoja["AZ8"].value == "IVAN ARCINIEGAS"
+        assert hoja["BA6"].value == "NOVEDAD ACEPTADO VS NOTA CREDITO"
+        assert {"AZ6:AZ7", "BA6:BA7"} <= {str(m) for m in hoja.merged_cells.ranges}
+
+    def test_la_fila_de_tramite_con_la_respuesta_vacia_no_se_trabaja(self, tmp_path, monkeypatch):
+        vacia = dict(self.TRAMITE, W=None)
+        hoja, notas = self._correr(tmp_path, monkeypatch, [vacia])
+        assert hoja["W8"].value is None and hoja["R8"].value == 195911
+        assert [n for n in notas if "TRAMITE con la respuesta vacia" in n["nota"]]
+
+    def test_se_puede_correr_otra_vez_sobre_el_archivo_ya_diligenciado(self, tmp_path, monkeypatch):
+        """La segunda corrida reutiliza las dos columnas: no agrega otras dos."""
+        hoja, _ = self._correr(tmp_path, monkeypatch, [self.ACTA])
+        argv = ["x", str(tmp_path / "salida.xlsx"), str(tmp_path / "circ.xlsx"),
+                str(tmp_path / "otra.xlsx"), "--rehacer"]  # fmt: skip
+        monkeypatch.setattr(sys, "argv", argv)
+        herramienta.main()
+        otra = openpyxl.load_workbook(tmp_path / "otra.xlsx")["FORMATO"]
+        assert otra["AZ6"].value == "GESTOR DEL ACTA" and otra["BA6"].value.startswith("NOVEDAD")
+        assert otra["BB6"].value is None and otra["BC6"].value is None
+        assert otra["W8"].value == hoja["W8"].value
+
+
+class TestLoRatificadoDentroDeUnRenglonAceptado:
+    def test_se_quita_solo_la_linea_que_ratifica(self):
+        limpio, quitadas = herramienta.sin_lo_ratificado(CONCEPTO_904)
+        assert len(quitadas) == 1 and quitadas[0].startswith("EN CONCILIACION SE RATIFICA")
+        assert limpio.startswith("EN CONCILIACION ESE HUS ACEPTA") and limpio.endswith(
+            "EPS LEVANTA EL RESTANTE"
+        )
+
+    def test_la_forma_de_septiembre_tambien(self):
+        texto = (
+            "ESE HUS ACEPTA GLOSA POR $120.000 POR TARIFA.\nESE HUS RATIFICA GLOSA POR $704.700."
+        )
+        limpio, quitadas = herramienta.sin_lo_ratificado(texto)
+        assert limpio == "ESE HUS ACEPTA GLOSA POR $120.000 POR TARIFA." and len(quitadas) == 1
+
+    def test_si_la_misma_linea_acepta_no_se_toca(self):
+        texto = "SE RATIFICA LA GLOSA DE $10.000 Y ESE HUS ACEPTA $5.000"
+        assert herramienta.sin_lo_ratificado(texto) == (texto, [])
+
+    def test_sin_aceptacion_no_se_quita_nada(self):
+        texto = "EN CONCILIACION SE RATIFICA GLOSA POR $96.838"
+        assert herramienta.sin_lo_ratificado(texto) == (texto, [])

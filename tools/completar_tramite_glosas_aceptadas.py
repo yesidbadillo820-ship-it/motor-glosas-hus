@@ -15,6 +15,12 @@ del encabezado, nunca por posicion fija. Los meses vistos hasta hoy:
   jul-2026  hoja "BD VLR ACEPTADO" encabezados fila 3   respuesta en col X
   sep-2026  hoja "BD A TRABAJAR SEPT 2026"  fila 5      respuesta en col U
             (la observacion de la nota se llama "OBSREV NOTA")
+  oct-2026  formato oficial GFI-CAR-FO-18, hoja "FORMATO": encabezado en dos
+            renglones (6 y 7), respuesta en col W ("RESPUESTA A LA GLOSA
+            INICIAL Y/O ACTA"), sin columna de tipo. La fila de tramite trae el
+            consecutivo de DGH en "Nº TRAMITE Y/O ACTA" y la de acta, "NO. ACTA
+            895". El gestor y la novedad van al final (AZ y BA): insertar una
+            columna en el medio correria el analisis de responsabilidad.
 
 Reglas de resolucion, por fila a completar:
   1. Se busca la factura en GENERAL. Si la fila ya trae numero de acta, se usa
@@ -43,6 +49,11 @@ Reglas de resolucion, por fila a completar:
   7. Al reporte CSV van tambien la fecha de la fila que no coincide con la de
      la circularizacion (la fecha no se cambia) y el acta que no esta en la
      hoja CONCILIACIONES REALIZADAS (queda sin gestor).
+  8. Si un renglon aceptado trae ademas una linea que ratifica («EN
+     CONCILIACION SE RATIFICA GLOSA POR $96.838…»), esa linea se quita: solo
+     va lo que se acepta. Cada linea quitada queda en la novedad y en el CSV.
+  9. Una fila de TRAMITE nunca se trabaja, ni con la respuesta vacia (va al
+     CSV): su texto no sale de un acta.
 
 Uso:
     python tools/completar_tramite_glosas_aceptadas.py ACEPTADAS.xlsx CIRCULARIZACION.xlsx SALIDA.xlsx [REPORTE.csv] [--rehacer]
@@ -57,6 +68,7 @@ import re
 import sys
 import unicodedata
 from collections import defaultdict
+from copy import copy
 from datetime import datetime
 from pathlib import Path
 
@@ -84,13 +96,21 @@ COLUMNAS_BD = {
         "OBSERVC",
         "OBSREV NOTA",
         "OBSERV NOTA",
+        # oct-2026, formato GFI-CAR-FO-18.
+        "OBSERVACION DE LA NOTA",
     ],
     "valor": ["VALOR ACEPTADO", "VLR NOTA", "VALOR NOTA"],
-    "respuesta": ["RESPUESTA TRAMITE"],
-    "num": ["NO DE TRAMITE", "N DE TRAMITE", "NRO DE TRAMITE"],
-    "fecha": ["FECHA DE TRAMITE"],
+    "respuesta": ["RESPUESTA TRAMITE", "RESPUESTA A LA GLOSA INICIAL Y/O ACTA"],
+    "num": ["NO DE TRAMITE", "N DE TRAMITE", "NRO DE TRAMITE", "Nº TRAMITE", "N° TRAMITE"],
+    "fecha": ["FECHA DE TRAMITE", "FECHA TRAMITE"],
     "tipo_tramite": ["TRAMITE Y/O ACTA"],
 }
+REQUERIDAS = {"factura", "obs", "valor", "respuesta", "num", "fecha"}
+# Sin columna de tipo (GFI-CAR-FO-18), la fila de trámite se reconoce por su
+# número: el consecutivo de DGH, de 5 cifras o más. El de un acta viene escrito
+# «NO. ACTA 895». Ese número no puede leerse nunca como acta: «195911» daría el
+# acta 1959.
+RE_NUM_TRAMITE = re.compile(r"\d{5,}")
 # Columnas cuyo nombre esta contenido en el de otra ("FACTURA" dentro de "VALOR
 # FACTURA"; "TRAMITE Y/O ACTA" dentro de "NO DE TRAMITE Y/O ACTA"): para estas
 # se exige que el encabezado sea exactamente el alias, no que lo contenga.
@@ -189,6 +209,35 @@ def valor_calculado(crudo, calculado, donde):
 # nota anterior, no lo conciliado en esta acta.
 RE_CIFRA_ACEPTADA = re.compile(r"\bACEPTA\b[^$]{0,80}?\$\s*(\d[\d.,]*\d|\d)", re.I)
 RE_SANEAMIENTO = re.compile(r"SE ACREDITA\s*\$\s*(\d[\d.,]*\d|\d)[^)]{0,60}?SANEAMIENTO", re.I)
+
+
+# Dentro de un renglón aceptado, el acta a veces trae además la parte que se
+# ratificó: «EN CONCILIACION SE RATIFICA GLOSA POR $96.838 …» (oct-2026, acta
+# 904) o «ESE HUS RATIFICA …» (sep-2026, filas 205, 206 y 222). Esa plata no la
+# acredita la nota, y la regla de siempre del auditor es «que solo vaya lo que
+# se acepta»: en septiembre se quitó a mano.
+RE_RATIFICA = re.compile(
+    r"^\s*(?:EN\s+CONCILIACI\w+\s*,?\s*)?(?:LA\s+)?(?:E\.?S\.?E\.?\s+HUS\s+|SE\s+)RATIFICA\b", re.I
+)
+
+
+def sin_lo_ratificado(concepto):
+    """(concepto sin los renglones que ratifican, renglones quitados).
+
+    Solo cuando el mismo concepto también acepta: un renglón que solo ratifica no
+    llega aquí (vale 0). Una línea que ratifica y acepta a la vez se deja entera.
+    """
+    lineas = concepto.split("\n")
+    if not any(re.search(r"\bACEPTA\b", linea, re.I) for linea in lineas):
+        return concepto, []
+    quitadas = [
+        linea
+        for linea in lineas
+        if RE_RATIFICA.search(linea) and not re.search(r"\bACEPTA\b", linea, re.I)
+    ]
+    if not quitadas:
+        return concepto, []
+    return "\n".join(linea for linea in lineas if linea not in quitadas).strip(), quitadas
 
 
 def cifras_aceptadas(texto):
@@ -338,33 +387,48 @@ def cargar_general(ruta):
     return por_factura
 
 
+def _mapear_encabezados(encabezados):
+    mapa = {}
+    for campo, alias in COLUMNAS_BD.items():
+        for idx, h in enumerate(encabezados):
+            if not h:
+                continue
+            hit = any(h == a for a in alias) if campo in EXACTAS else any(a in h for a in alias)
+            if hit:
+                mapa[campo] = idx
+                break
+    return mapa
+
+
 def localizar_hoja_y_encabezados(wb, hoja_pedida=None):
     """Devuelve (worksheet, fila_encabezados, {campo: indice_0based}).
 
     Busca en cada hoja la fila (entre las 15 primeras) que contenga el
-    encabezado de RESPUESTA TRAMITE, que es la columna que da sentido al
-    archivo. Sobre esa fila mapea el resto de columnas por nombre.
+    encabezado de la respuesta, que es la columna que da sentido al archivo.
+    Sobre esa fila mapea el resto de columnas por nombre.
+
+    El GFI-CAR-FO-18 (oct-2026) trae el encabezado en dos renglones: casi todos
+    los nombres arriba, en celdas combinadas hacia abajo, y abajo los
+    subtítulos (código, concepto, motivo y la respuesta). Si en la fila de la
+    respuesta faltan columnas, se completan con el renglón de arriba. La fila
+    que se devuelve es la de abajo: los datos empiezan en la siguiente.
     """
     hojas = [wb[hoja_pedida]] if hoja_pedida else wb.worksheets
     for ws in hojas:
-        for nfila, fila in enumerate(ws.iter_rows(min_row=1, max_row=15), 1):
-            encabezados = [normalizar(c.value) for c in fila]
-            if not any("RESPUESTA TRAMITE" in h for h in encabezados):
+        filas = [
+            [normalizar(c.value) for c in fila] for fila in ws.iter_rows(min_row=1, max_row=15)
+        ]
+        for nfila, encabezados in enumerate(filas, 1):
+            if not any(a in h for h in encabezados for a in COLUMNAS_BD["respuesta"]):
                 continue
-            mapa = {}
-            for campo, alias in COLUMNAS_BD.items():
-                for idx, h in enumerate(encabezados):
-                    if not h:
-                        continue
-                    hit = (
-                        any(h == a for a in alias)
-                        if campo in EXACTAS
-                        else any(a in h for a in alias)
-                    )
-                    if hit:
-                        mapa[campo] = idx
-                        break
-            faltan = {"factura", "obs", "valor", "respuesta", "num", "fecha"} - set(mapa)
+            mapa = _mapear_encabezados(encabezados)
+            faltan = REQUERIDAS - set(mapa)
+            if faltan and nfila > 1:
+                arriba = filas[nfila - 2]
+                juntos = [h or arriba[i] for i, h in enumerate(encabezados)]
+                mapa_juntos = _mapear_encabezados(juntos)
+                if not REQUERIDAS - set(mapa_juntos):
+                    mapa, faltan = mapa_juntos, set()
             if faltan:
                 raise SystemExit(
                     f"En la hoja '{ws.title}' fila {nfila} no se hallaron las columnas: "
@@ -373,9 +437,49 @@ def localizar_hoja_y_encabezados(wb, hoja_pedida=None):
                 )
             return ws, nfila, mapa
     raise SystemExit(
-        "No se encontro ninguna hoja con la columna 'RESPUESTA TRAMITE GLOSA Y/O ACTA'. "
-        f"Hojas del archivo: {wb.sheetnames}"
+        "No se encontro ninguna hoja con la columna 'RESPUESTA TRAMITE GLOSA Y/O ACTA' "
+        f"(o 'RESPUESTA A LA GLOSA INICIAL Y/O ACTA'). Hojas del archivo: {wb.sheetnames}"
     )
+
+
+def encabezado_en_dos_renglones(ws, fila_enc, col):
+    """¿Los nombres de las columnas vienen en el renglón de arriba (GFI-CAR-FO-18)?
+
+    En ese formato oficial las columnas nuevas (gestor y novedad) van al final:
+    insertar una en el medio correría todas las del análisis de responsabilidad.
+    """
+    return fila_enc > 1 and any(
+        ws.cell(row=fila_enc, column=i + 1).value in (None, "") for i in col.values()
+    )
+
+
+def _columna_nueva_al_final(ws, fila_enc, encabezado, ancho):
+    """Agrega (o reutiliza) una columna al final, con el estilo del encabezado de al lado.
+
+    Va en el renglón de arriba, combinado con el de abajo, como las demás del
+    formato. Si ya existe (se corre otra vez sobre el mismo archivo), la reutiliza.
+    """
+    arriba = fila_enc - 1
+    for fila in (arriba, fila_enc):
+        for c in ws[fila]:
+            if normalizar(c.value) == encabezado:
+                return c.column - 1
+    ultima = max(
+        (c.column for fila in (arriba, fila_enc) for c in ws[fila] if c.value not in (None, "")),
+        default=0,
+    )
+    destino = ultima + 1
+    modelo = ws.cell(row=arriba, column=ultima)
+    celda = ws.cell(row=arriba, column=destino)
+    celda.value = encabezado
+    if modelo.has_style:
+        celda.font = copy(modelo.font)
+        celda.fill = copy(modelo.fill)
+        celda.border = copy(modelo.border)
+        celda.alignment = copy(modelo.alignment)
+    ws.merge_cells(start_row=arriba, start_column=destino, end_row=fila_enc, end_column=destino)
+    ws.column_dimensions[openpyxl.utils.get_column_letter(destino)].width = ancho
+    return destino - 1
 
 
 def resolver_fila(factura, valor, obs, acta_fila, general):
@@ -422,9 +526,13 @@ def resolver_fila(factura, valor, obs, acta_fila, general):
             # que dentro de un concepto no puede haber ninguna: el 1,2% de los
             # renglones de la circularizacion trae una, y sin esto el lector no
             # distingue donde termina una glosa y empieza otra.
-            conceptos = [
-                re.sub(r"\n\s*\n+", "\n", c["concepto"]) for c in aceptadas if c["concepto"]
-            ]
+            conceptos, ratificados = [], []
+            for c in aceptadas:
+                if not c["concepto"]:
+                    continue
+                limpio, quitadas = sin_lo_ratificado(re.sub(r"\n\s*\n+", "\n", c["concepto"]))
+                conceptos.append(limpio)
+                ratificados += quitadas
             sin_aceptar = [c for c in aceptadas if "ACEPTA" not in c["concepto"].upper()]
             if sin_aceptar:
                 notas.append(
@@ -489,6 +597,14 @@ def resolver_fila(factura, valor, obs, acta_fila, general):
                         f"{a_texto(valor)}: diferencia {a_texto(abs(dif))} {sobra}.{pista}"
                     )
                 notas.append(novedad)
+            for linea in ratificados:
+                corto = " ".join(linea.split())
+                avisos.append(
+                    "Se quito de la respuesta lo ratificado, que la nota no acredita: «"
+                    + (corto[:110] + "…" if len(corto) > 110 else corto)
+                    + "»"
+                )
+                notas.append(avisos[-1])
             novedad = " · ".join([n for n in ([novedad] if novedad else []) + avisos])
             return "\n\n".join(conceptos), acta, fecha, novedad, notas
         novedad = (
@@ -553,8 +669,17 @@ def main():
     # Columna nueva al final para avisar diferencias entre lo aceptado en el acta
     # y lo que realmente acredito la nota credito.
     ENC_NOVEDAD = "NOVEDAD ACEPTADO VS NOTA CREDITO"
-    col_novedad = None
+    ENC_GESTOR = "GESTOR DEL ACTA"
+    dos_renglones = encabezado_en_dos_renglones(ws, fila_enc, col)
+    col_novedad = col_gestor = None
+    if dos_renglones:
+        # GFI-CAR-FO-18: el gestor y la novedad van al final, sin correr nada.
+        col_gestor = _columna_nueva_al_final(ws, fila_enc, ENC_GESTOR, 30)
+        col_novedad = _columna_nueva_al_final(ws, fila_enc, ENC_NOVEDAD, 60)
+        print(f"Gestor del acta en la columna {letra(col_gestor + 1)} (al final del formato)")
     for c in ws[fila_enc]:  # reutilizar la columna si el archivo ya la trae
+        if col_novedad is not None:
+            break
         if normalizar(c.value) == ENC_NOVEDAD:
             col_novedad = c.column - 1
             break
@@ -580,11 +705,30 @@ def main():
         # "ACTA", pero tambien "ACTA- ALBA": el auditor a veces le agrega el
         # nombre del gestor a la celda del tipo. Lo que no puede entrar es
         # TRAMITE, cuyo texto no sale del acta.
-        es_acta = (
-            normalizar(fila[col["tipo_tramite"]].value).startswith("ACTA")
-            if "tipo_tramite" in col
-            else False
-        )
+        # Sin columna de tipo (GFI-CAR-FO-18) lo dice el número: «NO. ACTA 895»
+        # es acta y el consecutivo de DGH (195911) es trámite.
+        num_crudo = limpiar(fila[col["num"]].value)
+        if "tipo_tramite" in col:
+            tipo = normalizar(fila[col["tipo_tramite"]].value)
+            es_acta, es_tramite = tipo.startswith("ACTA"), tipo.startswith("TRAMITE")
+        else:
+            es_acta = "ACTA" in normalizar(num_crudo)
+            es_tramite = not es_acta and bool(RE_NUM_TRAMITE.fullmatch(num_crudo))
+        if es_tramite:
+            # Nunca, ni con la respuesta vacía: su texto no sale de un acta, y
+            # su número leído como acta daría otra (195911 -> 1959).
+            if not limpiar(fila[col["respuesta"]].value):
+                reporte.append(
+                    {
+                        "fila": fila[0].row,
+                        "factura": factura,
+                        "valor_nota": "",
+                        "acta": "",
+                        "nota": "fila de TRAMITE con la respuesta vacia: no se trabaja, "
+                        "su texto no sale de un acta",
+                    }
+                )
+            continue
         if limpiar(fila[col["respuesta"]].value) and not (rehacer and es_acta):
             continue
         nfila = fila[0].row
@@ -613,7 +757,10 @@ def main():
             celda = fila[col["respuesta"]]
             celda.value = respuesta
             celda.alignment = openpyxl.styles.Alignment(wrap_text=True, vertical="top")
-        ws.cell(row=fila[0].row, column=col_novedad + 1).value = novedad or None
+        celda_nov = ws.cell(row=fila[0].row, column=col_novedad + 1)
+        celda_nov.value = novedad or None
+        if dos_renglones:
+            celda_nov.alignment = openpyxl.styles.Alignment(wrap_text=True, vertical="top")
         # Nunca se pisa un numero o una fecha que ya estaban escritos.
         if acta and fila[col["num"]].value is None:
             fila[col["num"]].value = acta
@@ -646,9 +793,14 @@ def main():
     # auditor cuando un acta trae una inconsistencia. Se inserta despues de
     # escribir todo lo demas, para que openpyxl corra solo las columnas que ya
     # quedaron puestas (incluida la de novedad).
-    ENC_GESTOR = "GESTOR DEL ACTA"
     ya_esta = any(normalizar(c.value) == ENC_GESTOR for c in ws[fila_enc])
-    if gestor_por_fila and not ya_esta:
+    if dos_renglones:
+        for nfila, gestor in gestor_por_fila.items():
+            ws.cell(row=nfila, column=col_gestor + 1).value = gestor
+            ws.cell(row=nfila, column=col_gestor + 1).alignment = openpyxl.styles.Alignment(
+                vertical="top"
+            )
+    elif gestor_por_fila and not ya_esta:
         destino = col["respuesta"] + 2  # 1-based, inmediatamente a la derecha
         ws.insert_cols(destino)
         ws.cell(row=fila_enc, column=destino).value = ENC_GESTOR
