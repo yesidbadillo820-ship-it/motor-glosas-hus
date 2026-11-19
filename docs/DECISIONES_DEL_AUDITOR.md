@@ -7092,6 +7092,18 @@ aquí y pasa a su frente.
 
   *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid; es plata)*
   → *Resuelta el 19-11-2026.* Yesid escogió «CONCILIADA, como quedó» (PN-52).
+- **P-230 · La Importación masiva con el costo de la IA por encima del tope.**
+  Salió el 19-11-2026 al poner la fecha de recepción obligatoria (PN-55).
+  Cuando el costo estimado de la IA pasa del tope (hoy $20 de dólar,
+  `IMPORT_MASIVO_COST_LIMIT_USD`), la vista previa dice «Para proceder, haga
+  click en "Confirmar y procesar" (botón rojo)», pero el botón sale apagado,
+  con «No hay filas válidas para procesar»: desde la pantalla ese lote no se
+  puede procesar.
+  - Lo que falta saber: dejar procesar con una confirmación del costo (como
+    dice el aviso), o no dejar y que el aviso diga que se parta el lote.
+  - *Mientras tanto:* como está: un lote por encima del tope no se procesa.
+
+  *(19-11-2026 · lo vio Claude · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md` · decide Yesid; es plata)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
