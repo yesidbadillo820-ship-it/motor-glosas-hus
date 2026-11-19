@@ -85,11 +85,26 @@ No van al repositorio porque llevan los datos de las 25.
 - El script quedó guardado en `%TEMP%\masivo_coosalud_25.py`. Para volver a
   correrlo basta con las últimas líneas del bloque, sin pegarlo entero.
 
+**El MASIVO, en VERDE (19-11).** Yesid bajó el export de SEGUIMIENTO y
+volvió a correr las últimas líneas del bloque. Lo subió también al chat: tiene
+61.641 renglones de 1.393 facturas.
+- Salió `MASIVO COOSALUD 19112026.xlsx`: 25 facturas, 90 ítems, todos RE9502,
+  por $7.448.708. La fecha de cargue es 19/11/2026 y el valor aceptado es 0.
+- La revisión del bloque dio VERDE. Ningún ítem quedó sin amarrar con su glosa
+  de VCO, así que no hubo que agregar nada.
+- Se revisó aparte con el export que subió:
+  - de las 25 trae 91 renglones. Uno es la objeción anulada 193050 de la
+    HUS385734 (TA2901, $16.487), que no va; su vigente es la 193208;
+  - los otros 90 están «Confirmado», con el consecutivo y el valor de la BD de
+    Cartera en cada factura;
+  - suman $7.448.707,70, al peso con lo glosado según la BD;
+  - no hay calidad: 49 AU0202, 35 TA2901 y 6 TA0701.
+- El correo de CO-30 quedó en la misma carpeta.
+
 #### PENDIENTE
 
-- Que Yesid baje de DGH el export de SEGUIMIENTO de los consecutivos 193049 a
-  193070 y 193206 a 193208, vuelva a correr las últimas líneas del bloque y
-  suba la salida.
+- Que Yesid le mande al Ing. Nelson `MASIVO COOSALUD 19112026.xlsx` con el
+  correo.
 - Según la bitácora del 30-09, el MASIVO del 22-09 ya llevaba buena parte de
   estas facturas. Si en DGH alguna ya tiene trámite, se saca y se rehace el
   archivo completo, para no repetirla.
@@ -98,5 +113,5 @@ No van al repositorio porque llevan los datos de las 25.
 
 #### LO QUE SIGUE
 
-- Con la salida del bloque: confirmar VERDE y entregar el correo para el Ing.
-  Nelson.
+- Si el Ing. devuelve errores, o dice que alguna ya tenía trámite: el archivo
+  o el pantallazo, y se rehace el MASIVO completo.
