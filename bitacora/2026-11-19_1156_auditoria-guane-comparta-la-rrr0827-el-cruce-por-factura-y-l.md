@@ -53,7 +53,7 @@ resoluciones.
 
 #### PENDIENTE
 
-- **Yesid, P-229:** ¿la Clínica tiene el CD del 24-09-2021, o una copia completa? Es lo
+- **Yesid, P-230:** ¿la Clínica tiene el CD del 24-09-2021, o una copia completa? Es lo
   que decide qué se entregó con la acreencia.
 - **Yesid:**
   - fusionar el PR y correr `RELACIONAR_AUDITORIA` (sesión normal);
@@ -81,4 +81,4 @@ El resumen del cruce y el de la etapa 2, y la respuesta sobre el CD.
   - lo que dicen los papeles de la acreencia y del recurso;
   - la etapa 4, primera parte;
   - lo que se subió al chat.
-- `docs/DECISIONES_DEL_AUDITOR.md`: cómo quedó aplicado el 19-11 en la tarde, y P-229.
+- `docs/DECISIONES_DEL_AUDITOR.md`: cómo quedó aplicado el 19-11 en la tarde, y P-230.

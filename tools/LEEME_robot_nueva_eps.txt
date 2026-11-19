@@ -1,5 +1,5 @@
 LEEME - Robot NUEVA EPS, portal FACTRAMED (respuesta de glosas ítem por ítem)
-Versión del robot: 19-11-2026-B. Guía armada el 19-11-2026.
+Versión del robot: 19-11-2026-C. Guía armada el 19-11-2026.
 
 =====================================================================
 QUÉ ES
@@ -28,11 +28,26 @@ QUÉ HACE HOY Y QUÉ NO
   - Busca cada factura de la lista, lee sus ítems y arma el Excel del plan:
     qué se le pondría a cada ítem, lo que no se contesta y las facturas que
     no encontró.
-- GUARDAR LAS RESPUESTAS (piloto y masivo): TODAVÍA NO.
-  - Falta ver en el reconocimiento cómo guarda el portal: qué botón se
-    oprime y qué aviso confirma.
-  - Con eso se entrega la versión que guarda, siempre con el piloto de una
-    factura primero (G-31). Hoy el robot se niega a guardar y lo dice.
+- PILOTO. SÍ GUARDA. Una sola factura y, si no se pide otra cosa, un solo
+  ítem.
+  - En cada ítem que se contesta escoge «Subsanada (Glosa o devolución no
+    aceptada)».
+  - En la ventana «Justificar respuesta» escribe el texto de su agrupador
+    y el valor glosado completo del ítem (NE-07), y oprime «Guardar».
+  - Al final recarga la factura y comprueba en el portal que quedó.
+  - Si todo quedó, deja el archivo piloto_ok.json.
+- MASIVO. SÍ GUARDA. Toda la lista, pero solo si ese mismo día hubo un
+  piloto bien (G-31).
+  - Lo ya respondido no se toca. Si se corta, el mismo comando sigue donde
+    iba.
+- Lo que el robot nunca hace:
+  - escoger otra opción. Las demás aceptan plata, y una con otro valor
+    abriría «Confirmar glosa», que acepta la glosa;
+  - recortar un texto que no quepa: no lo guarda y lo dice;
+  - contestar CALIDAD y SEGUIMIENTO A LOS ACUERDOS (NE-04);
+  - contestar las SO3701, que piden el «ID de entrega» de MIPRES (NE-07).
+- Los textos van sin la NOTA de la aceptación tácita, y AUTORIZACIONES en
+  su versión corta, porque el campo admite máximo 500 letras (NE-06).
 
 =====================================================================
 LO QUE VA EN LA CARPETA DEL ROBOT (los tres archivos juntos)
@@ -190,11 +205,53 @@ ventana. O en PowerShell (sesión normal):
   avance_simulacro.json.
 
 ---------------------------------------------------------------------
-Paso 6. Guardar las respuestas (pendiente)
+Paso 6. Piloto: guardar UN ítem de UNA factura (SÍ GUARDA)
 ---------------------------------------------------------------------
-Se habilita cuando el reconocimiento muestre cómo guarda el portal. Irá
-así: primero el piloto de una factura y, solo si sale bien, el masivo con
-la lista.
+Doble clic en RESPONDER_NUEVA_EPS.cmd, opción 3, y escriba el número de la
+factura. O en PowerShell (sesión normal):
+
+    cd "C:\ROBOT NUEVA EPS"
+    py responder_glosas_nueva_eps.py --piloto --solo HUS564579 --con-cabeza --entrar-a-mano
+
+(cambie HUS564579 por la factura del piloto; con --max-items 0 contesta
+todos los ítems de esa factura)
+
+- Escoja una factura de la lista que tenga ítems de TARIFAS, COBERTURA,
+  SOPORTES, FACTURACIÓN o AUTORIZACIONES.
+- Al terminar, revise en el portal esa factura: el ítem tiene que decir
+  «Respuesta a glosa: 999» con el texto completo.
+- Queda en la carpeta PILOTO:
+  - el Excel PILOTO_NUEVA_EPS_<fecha>.xlsx;
+  - el pantallazo EVIDENCIA\<factura>_cierre.png;
+  - si salió bien, el archivo piloto_ok.json en la carpeta del día.
+- El registro dice cuántos segundos tardó el ítem. Con eso se calcula cuánto
+  tardará el masivo.
+
+---------------------------------------------------------------------
+Paso 7. Masivo: guardar la lista (SÍ GUARDA)
+---------------------------------------------------------------------
+Solo después de un piloto que salió bien ese mismo día. Sin piloto_ok.json
+el robot no arranca.
+
+Doble clic en RESPONDER_NUEVA_EPS.cmd, opción 4, y arrastre la lista. O en
+PowerShell (sesión normal):
+
+    cd "C:\ROBOT NUEVA EPS"
+    py responder_glosas_nueva_eps.py --masivo --lista "C:\ROBOT NUEVA EPS\facturas_nueva_eps_19-11-2026.txt" --con-cabeza --entrar-a-mano
+
+- Va factura por factura y deja un pantallazo de cada una en EVIDENCIA.
+- Cada ítem cuenta como guardado solo si se ve respondido al recargar la
+  factura.
+- Tres ítems seguidos sin guardar lo detienen: puede ser la sesión o el
+  portal. Corra el mismo comando: sigue donde iba y no vuelve a tocar lo ya
+  respondido.
+- El Excel RESPUESTAS_NUEVA_EPS_<fecha>.xlsx trae estas hojas:
+    RESUMEN          una fila por factura;
+    ITEMS            una fila por ítem;
+    NO_SE_CONTESTAN  CALIDAD, SEGUIMIENTO y SO3701;
+    NO_ENCONTRADAS   las facturas que no aparecieron en el buscador.
+- El portal tiene ventanas de actualización de 12:00 a 12:30 pm y de 5:00 a
+  5:30 pm. Mejor no correr el masivo a esas horas.
 
 =====================================================================
 SI ALGO FALLA
@@ -241,12 +298,15 @@ SI ALGO FALLA
 =====================================================================
 LO QUE QUEDÓ POR FUERA Y POR QUÉ
 =====================================================================
-- Guardar en el portal (piloto y masivo): falta ver cómo guarda FACTRAMED.
-- El texto de AUTORIZACIONES tiene 1.047 letras. Si el campo del portal
-  admite menos, el reconocimiento lo dice («el campo se quedó con N
-  letras»). Qué hacer en ese caso lo decide el auditor: el robot no recorta
-  nada por su cuenta.
-- El valor glosado se muestra tal como lo pinta el portal; el robot no lo
-  suma.
+- El campo «Justificación» del portal admite 500 letras. Por eso los textos
+  van sin la NOTA y AUTORIZACIONES va corto (NE-06, decisión del 19-11-2026).
+- Las SO3701 piden el «ID de entrega» de MIPRES. El robot no lo inventa:
+  quedan en NO_SE_CONTESTAN para hacerlas a mano.
+- El «Soporte» (PDF) de la ventana no se adjunta: no es obligatorio, y el
+  texto de SOPORTES dice que el documento ya está en la plataforma.
+- El buscador del portal exige agrupador y código, y trae como mucho 1.000
+  facturas por código. Una factura que solo esté detrás de ese tope puede
+  salir en NO_ENCONTRADAS.
+- El valor glosado se toma tal como lo trae el portal; el robot no lo suma.
 - El robot no tiene tarjeta en la página de Bots del Motor, porque corre en
   otro PC y no en el de cartera.

@@ -195,9 +195,12 @@
   }
 
   // ── El armazón ─────────────────────────────────────────────────────
-  function mostrar() {
+  // `op.entidad` (19-11-2026, PN-48): desde la ficha de una glosa, el
+  // calendario llega filtrado por la entidad de la glosa.
+  function mostrar(op) {
     raiz = document.getElementById('cc-calendario');
     if (!raiz) return;
+    if (op && op.entidad) est.filtros.entidad = String(op.entidad).trim().slice(0, 200);
     if (!est.mes) {
       est.mes = hoyISO().slice(0, 7) + '-01';
       est.semana = isoDe(lunesDe(new Date()));

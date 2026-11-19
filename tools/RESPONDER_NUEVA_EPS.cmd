@@ -7,8 +7,11 @@ REM  La primera vez instala solo lo que falte, sin administrador:
 REM    - Python 3.12 (winget o python.org, unos 25 MB),
 REM    - los paquetes playwright y openpyxl (unos 40 MB),
 REM    - el navegador Chromium del robot (unos 170 MB).
-REM  Despues muestra el menu: reconocer el portal o simulacro con la lista.
-REM  Ninguna de las dos opciones guarda nada en el portal.
+REM  Despues muestra el menu:
+REM    1 reconocer y 2 simulacro: NO guardan nada en el portal;
+REM    3 piloto: SI GUARDA, 1 item de 1 factura, y lo comprueba al recargar;
+REM    4 masivo: SI GUARDA la lista entera; solo arranca si ese dia hubo
+REM      un piloto bien (G-31).
 REM
 REM  Tienen que estar en la misma carpeta que este archivo:
 REM    responder_glosas_nueva_eps.py y textos_respuesta_nueva_eps.json.
@@ -66,14 +69,19 @@ echo     [1] Reconocer el portal - abre una factura y toma nota de la
 echo         pantalla. NO guarda nada. Es lo primero que se corre.
 echo     [2] Simulacro con la lista de facturas - lee cada factura y arma
 echo         el Excel del plan. NO guarda nada.
-echo     [3] Salir
+echo     [3] PILOTO - SI GUARDA: contesta 1 item de 1 factura y lo comprueba.
+echo     [4] MASIVO - SI GUARDA: contesta toda la lista. Solo despues de un
+echo         piloto bien ese mismo dia.
+echo     [5] Salir
 echo.
 set "OPC="
 set /p "OPC=  Numero: "
 if not defined OPC goto menu
 if "%OPC%"=="1" goto reconocer
 if "%OPC%"=="2" goto simulacro
-if "%OPC%"=="3" goto fin
+if "%OPC%"=="3" goto piloto
+if "%OPC%"=="4" goto masivo
+if "%OPC%"=="5" goto fin
 goto menu
 
 :reconocer
@@ -97,6 +105,40 @@ goto simulacro
 :simulacro_correr
 call :como_entrar
 %PYEXE% "%ROBOT%" --simulacro --lista "%LISTA%" --con-cabeza --entrar-a-mano
+set "RC=%ERRORLEVEL%"
+goto despues
+
+:piloto
+echo.
+echo   Numero de la factura del piloto (por ejemplo HUS564579) y Enter:
+set "FAC="
+set /p "FAC=  Factura: "
+if not defined FAC goto menu
+set "FAC=%FAC:"=%"
+call :como_entrar
+%PYEXE% "%ROBOT%" --piloto --solo "%FAC%" --con-cabeza --entrar-a-mano
+set "RC=%ERRORLEVEL%"
+echo.
+echo   Revise en el portal la factura del piloto: el item tiene que decir
+echo   "Respuesta a glosa: 999" con el texto completo. Si esta bien, siga
+echo   con la opcion 4.
+goto despues
+
+:masivo
+echo.
+echo   OJO: el masivo SI GUARDA en el portal todas las facturas de la lista.
+echo   Arrastre aqui el archivo de la lista (Excel .xlsx o .txt con los
+echo   numeros HUS) y oprima Enter. Enter sin nada vuelve al menu:
+set "LISTA="
+set /p "LISTA=  Lista: "
+if not defined LISTA goto menu
+set "LISTA=%LISTA:"=%"
+if exist "%LISTA%" goto masivo_correr
+echo [ERROR] No encuentro ese archivo: "%LISTA%"
+goto masivo
+:masivo_correr
+call :como_entrar
+%PYEXE% "%ROBOT%" --masivo --lista "%LISTA%" --con-cabeza --entrar-a-mano
 set "RC=%ERRORLEVEL%"
 goto despues
 
