@@ -201,10 +201,19 @@ class TestQuienEscribe:
 
 
 def _fijar_en_la_ruta(
-    monkeypatch, modo, rol, clave="sk-de-prueba", sin_soportes=None, con_adjuntos=False
+    monkeypatch,
+    modo,
+    rol,
+    clave="sk-de-prueba",
+    sin_soportes=None,
+    con_adjuntos=False,
+    factura="HUS0000548170",
+    factura_sin_soportes=False,
 ):
     """`sin_soportes`: lo que contesta el sistema al preguntar por la carpeta de
-    soportes (None: el motor la alcanza). Devuelve cuántas veces se preguntó."""
+    soportes (None: el motor la alcanza). `factura_sin_soportes`: el archivo de
+    soportes dice que esa factura no tiene ninguno (PN-57). Devuelve cuántas
+    veces se preguntó por la carpeta."""
     from app.api.routers import analizar as ruta
 
     cfg = SimpleNamespace(
@@ -219,7 +228,10 @@ def _fijar_en_la_ruta(
     monkeypatch.setattr(
         ruta, "_por_que_no_alcanza_los_soportes", lambda: preguntas.append(1) or sin_soportes
     )
-    ruta._fijar_preferencia_ia(modo, None, SimpleNamespace(rol=rol), "prueba", con_adjuntos)
+    monkeypatch.setattr(ruta, "_la_factura_no_tiene_soportes", lambda f: factura_sin_soportes)
+    ruta._fijar_preferencia_ia(
+        modo, None, SimpleNamespace(rol=rol), "prueba", con_adjuntos, factura
+    )
     return len(preguntas)
 
 

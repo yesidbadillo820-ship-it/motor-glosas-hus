@@ -1211,6 +1211,10 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
    propia caja, para que el cuerpo de la página nunca se desborde. */
 .mesa-cifras{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.7rem}
 /* PN-48 (19-11-2026): la mesa del calendario unida a esta mesa en pantalla. */
+.obj-por-aclarar{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-top:.8rem;font-size:.82rem;line-height:1.5}
+.obj-por-aclarar-tabla{width:100%;border-collapse:collapse;font-size:.76rem}
+.obj-por-aclarar-tabla th,.obj-por-aclarar-tabla td{padding:.25rem .5rem;text-align:left;border-top:1px solid var(--border)}
+.obj-aclarado{display:flex;align-items:center;gap:.4rem;font-weight:700;cursor:pointer}
 .im-falta-fecha{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.85rem;line-height:1.5}
 .mesa-agenda{background:var(--sds-blue-50);border-left:4px solid var(--sds-blue-700);border-radius:8px;padding:.45rem .8rem;margin:0 0 .6rem;color:var(--sds-blue-900);font-size:.82rem}
 .mesa-agenda a{color:var(--sds-blue-700);font-weight:600}
@@ -11482,7 +11486,7 @@ function _imRenderPreviewModal(data){
     +       + '</div>' : '')
     +     '</div>'
     +   '</div>'
-    +   (data.bloquear ? '<div style="margin-top:.7rem;padding:.6rem .8rem;background:#fee2e2;border-radius:6px;font-size:.78rem;color:#7f1d1d;"><b>⚠️ Costo supera el umbral</b> de $'+data.umbral_alerta_usd.toFixed(2)+'. Para proceder, haga click en "Confirmar y procesar" (botón rojo). Para subir el umbral, set env var <code>IMPORT_MASIVO_COST_LIMIT_USD</code> en Fly.</div>' : '')
+    +   (data.bloquear ? '<div style="margin-top:.7rem;padding:.6rem .8rem;background:#fee2e2;border-radius:6px;font-size:.78rem;color:#7f1d1d;"><b>⚠️ El costo pasa del tope</b> de $'+data.umbral_alerta_usd.toFixed(2)+' de dólar. Para procesar el lote, oprima «Confirmar y procesar» (botón rojo): antes de empezar le pregunta si acepta ese costo.</div>' : '')
     + '</div>'
 
     // EPS detectadas
@@ -11506,12 +11510,23 @@ function _imRenderPreviewModal(data){
   resBox.innerHTML = html;
 }
 
+// PN-56 (Yesid, 19-11-2026, sobre P-231): «El botón rojo sale encendido y,
+// antes de procesar, pregunta si acepta ese costo en dólares».
+function imPreguntaDelCosto(d){
+  if(!d || !d.bloquear) return '';
+  return 'El costo estimado de la IA para este lote es $' + Number(d.costo_estimado_usd || 0).toFixed(2)
+    + ' de dólar, más que el tope de $' + Number(d.umbral_alerta_usd || 0).toFixed(2)
+    + '.\n\n¿Acepta ese costo y procesa el lote?';
+}
+
 async function confirmarImportMasiva(){
   var resBox = document.getElementById('im-result');
   if(!IM_STATE.texto_procesado){
     toast('Sin datos', 'Haga clic primero en Previsualizar lote', 'warning');
     return;
   }
+  var preguntaCosto = imPreguntaDelCosto(IM_STATE.preview_data);
+  if(preguntaCosto && !confirm(preguntaCosto)) return;
   resBox.innerHTML = '<div style="background:#fef3c7;border-left:3px solid #d97706;padding:.7rem .9rem;border-radius:6px;font-size:.8rem;color:#7c2d12;">⏳ Enviando lote a procesar...</div>';
 
   var gestor_id = (document.getElementById('im-gestor')||{}).value || '';
@@ -11526,6 +11541,7 @@ async function confirmarImportMasiva(){
         fecha_radicacion: IM_STATE.fecha_rad,
         fecha_recepcion: IM_STATE.fecha_rec,
         gestor_asignado_id: gestor_id ? parseInt(gestor_id, 10) : null,
+        confirmar_costo: !!preguntaCosto,
       }),
     });
     var data = await r.json();
@@ -28762,7 +28778,7 @@ async function loadDashCobranza(){
 // El cruce lo hace el servidor
 // con los mismos bots de tools/, así que lo que se descarga acá es idéntico a
 // lo que sale por consola.
-var OBJ = { resultado: null, entidades: [] };
+var OBJ = { resultado: null, entidades: [], aclarado: false };
 
 async function objCargar(){
   var sel = document.getElementById('obj-entidad');
@@ -28817,6 +28833,7 @@ async function objProcesar(){
     var d = await r.json();
     if(!r.ok) throw new Error(d.detail || (_respuestaSinExplicacion(r.status)));
     OBJ.resultado = d;
+    OBJ.aclarado = false;  // PN-59: cada archivo nuevo se aclara otra vez
     estado.textContent = '';
     objPintar(d);
     toast('Archivo armado', d.objeciones+' objeciones de '+d.entidad, 'success');
@@ -28833,7 +28850,8 @@ async function objDescargar(btn, cual){
   var previo = btn.textContent;
   btn.disabled = true; btn.textContent = 'Bajando…';
   try{
-    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual;
+    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual
+      + (OBJ.aclarado && cual !== 'cruce.xlsx' ? '?aclarado=1' : '');
     var r = await fetch(url, {headers: authH()});
     if(!r.ok){
       var d = await r.json().catch(function(){ return {}; });
@@ -28891,8 +28909,39 @@ function objLoQueFaltaDelServicio(d){
     + partes.join(' ') + '</div>';
 }
 
+// 19-11-2026 (PN-59). Yesid, sobre P-111, escogió «Aclararlos antes de
+// subir»: «El archivo no se sube hasta aclararlos con la entidad; la pantalla
+// los lista para eso». Mientras no se marque «Ya los aclaré con la entidad»,
+// el archivo para DGH (y el ZIP que lo lleva) no se baja; el respaldo sí.
+function objPorAclarar(d){
+  var filas = (d && d.por_aclarar) || [];
+  if(!filas.length) return '';
+  var cuerpo = filas.slice(0, 200).map(function(f){
+    return '<tr><td>' + objEsc(f.factura || 'sin número') + '</td><td>' + objEsc(f.codigo_glosa) + '</td>'
+      + '<td>' + objEsc(f.servicio) + '</td><td style="text-align:right">' + fmtCOP(f.valor) + '</td></tr>';
+  }).join('');
+  return '<div class="obj-por-aclarar" role="alert">'
+    + '<b>Por aclarar con la entidad (' + filas.length + '):</b> ' + (filas.length === 1 ? 'un renglón' : 'renglones')
+    + ' con valor negativo o en cero. El archivo de OBJECIONES no se baja hasta aclararlos. '
+    + 'Si la entidad los corrige, suba el archivo corregido. El archivo no se cambió: lleva todos sus renglones.'
+    + '<div style="overflow-x:auto;margin:.5rem 0"><table class="obj-por-aclarar-tabla">'
+    + '<thead><tr><th>Factura</th><th>Glosa</th><th>Servicio</th><th style="text-align:right">Valor</th></tr></thead>'
+    + '<tbody>' + cuerpo + '</tbody></table></div>'
+    + (filas.length > 200 ? '<div>Se muestran los primeros 200.</div>' : '')
+    + '<label class="obj-aclarado"><input type="checkbox" id="obj-aclarado" onchange="objMarcarAclarado(this.checked)"'
+    + (OBJ.aclarado ? ' checked' : '') + '> Ya los aclaré con la entidad: van así</label>'
+    + '</div>';
+}
+
+function objMarcarAclarado(si){
+  OBJ.aclarado = !!si;
+  document.querySelectorAll('[data-necesita-aclarar]').forEach(function(b){ b.disabled = !OBJ.aclarado; });
+}
+
 function objPintar(d){
   var caja = document.getElementById('obj-resultado');
+  var falta = !!((d.por_aclarar || []).length) && !OBJ.aclarado;
+  var apagado = falta ? ' data-necesita-aclarar="1" disabled' : ' data-necesita-aclarar="1"';
 
   var reglas = d.reglas_ok
     ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código del servicio inventado ni vacío, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
@@ -28923,10 +28972,11 @@ function objPintar(d){
     + '</div>'
     + reglas
     + avisos
+    + objPorAclarar(d)
     + '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">'
-    +   '<button class="btn btn-primary" onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
+    +   '<button class="btn btn-primary"' + apagado + ' onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
-    +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
+    +   '<button class="btn btn-ghost"' + apagado + ' onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
     + '</div>'
     + objLoQueFaltaDelServicio(d)
     + '</div>';
