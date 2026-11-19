@@ -41,7 +41,7 @@ antes de calificar, no de memoria.
 | 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. |
-| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), y **segunda pasada de las ilegibles a las 15:54**: `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron las dos. La versión 4 (tipo de PDF por factura y las «casi en blanco») quedó lista ese día: falta correrla en el PC, y no repite el OCR. |
+| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. Falta la revisión a mano. |
 | 6 a 11 | Siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -570,8 +570,8 @@ sale del texto y de la tinta que ya están en la base, y al correrla se recalcul
   soporte cumple el Anexo Técnico 5, que no está cargado.
 - **La calidad del OCR solo cuenta las páginas con texto.** Una hoja en blanco no es un
   OCR malo. La versión 3 contaba las 6.043 páginas del OCR, también las 895 sin texto,
-  que dan calidad 0 o un número sin sentido (en una prueba, una firma dio 1). Cuántas de
-  las 986 «malas» son de verdad páginas con texto mal leído lo dirá la versión 4.
+  que dan calidad 0 o un número sin sentido (en una prueba, una firma dio 1). De las 986
+  «malas», las páginas con texto mal leído eran 120 (versión 4, 16:48).
 - **Un PDF que abre bien y no tiene páginas cuenta como leído.** Era el «faltan: 1» del
   resumen de las 15:54: la versión 3 solo contaba como leídos los PDF con páginas o con
   error. Por las cifras, es uno de los 12 PDF sin páginas que encontró la etapa 2; no se
@@ -595,6 +595,51 @@ cd C:\motor-glosas\repo
 
 Sesión normal, sin administrador. La lectura no tiene nada pendiente de OCR: solo
 recalcula, en segundos, y arma el resumen y el Excel nuevos.
+
+## Lo que mostró la versión 4 de la etapa 5 (19-11, 16:48)
+
+Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261119_164823.txt` y
+`RESUMEN_PARA_EL_CHAT_CRUCE_20261119_164852.txt`, que subió Yesid. Todo es preliminar: la clase
+sale de palabras clave, no se comparó con el Anexo Técnico 5 y no es una auditoría médica.
+- **Corrió el programa fusionado.** Las copias que guardó en `13_HERRAMIENTAS_Y_SCRIPTS`
+  tienen la huella del código de GitHub con finales de línea de Windows:
+  `leer_soportes_2026-11-19.4_560c139a9dd3.py`, `relacionar_2026-11-19.3_1d20be2879c5.py`
+  y `reconocimiento_2026-11-19_396c987563e5.py`. Lo comprobó Claude.
+- **Salió lo que se esperaba, sin repetir el OCR:** recalculó las 6.062 páginas. De las 895
+  sin texto, 53 quedaron en blanco, 662 casi en blanco y 180 para mirar a mano. Ahora dice
+  «leídos: 1.154 (sin páginas: 1) · faltan: 0».
+- **La calidad del OCR, solo en las 5.167 páginas con texto:** buena 4.517, regular 530,
+  mala 120. La versión 3 decía 986 malas porque contaba las páginas sin texto.
+- **El tipo de PDF de las 1.134 facturas con la 8.1 y su PDF leído:**
+
+  | Tipo de PDF | Facturas | Con páginas por mirar | Con páginas casi en blanco |
+  |---|---:|---:|---:|
+  | con soportes de la atención | 397 | 367 | 113 |
+  | solo papeles administrativos | 98 | 98 | 17 |
+  | solo el cobro | 639 | 2 | 1 |
+  | nada que se reconozca | 0 | 0 | 0 |
+
+  - **En 637 de las 639 de «solo el cobro» no queda ninguna página por mirar:** según sus
+    palabras, el PDF trae solo la factura. Una página leída como «factura» puede ser otra
+    cosa: se confirma a mano con una muestra.
+  - **Las 98 de «solo papeles administrativos» tienen todas páginas por mirar.** Son las
+    primeras para revisar a mano: pueden traer hojas clínicas que las reglas no
+    reconocieron (escritas a mano, o con un formato que falta en las clases). Lo propuso
+    Claude.
+- **Frente a lo que dijo Comparta en el recurso:**
+
+  | Lo que dijo Comparta | Leídas | Con soportes de la atención (reclamado) | Solo papeles administrativos | Solo el cobro | Sin soportes, con páginas por mirar |
+  |---|---:|---:|---:|---:|---:|
+  | no se aportó nada para esta factura | 723 | 318 ($20.354.501) | 77 | 328 | 78 |
+  | listados de radicación, no los soportes del Anexo 5 | 411 | 79 ($6.773.340) | 21 | 311 | 22 |
+
+  De las 318, 274 traen registros clínicos; de las 79, 70. Que el PDF traiga un soporte no
+  prueba que Comparta lo recibiera con la acreencia.
+- **El cruce de las 16:48 dio las mismas cifras que el de las 16:03.** Lo único que cambió es
+  la tabla por año, que ahora tiene 81 columnas y cabe en la pantalla.
+- **En la consola del PC se partieron las filas de la tabla del tipo de PDF:** las cifras
+  quedaron en la línea de abajo. En el archivo del resumen están bien. Se compacta con el
+  próximo cambio del programa.
 
 ## Lo que mostró la segunda pasada de la etapa 5 (19-11, 15:54)
 
