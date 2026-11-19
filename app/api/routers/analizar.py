@@ -1687,49 +1687,87 @@ def fecha_que_esta_en_el_futuro(fecha_radicacion, fecha_recepcion, hoy=None) -> 
     return None
 
 
-# 19-11-2026 (PN-51). Yesid, al preguntarle qué hacer de aquí en adelante con
-# las glosas que se contestan sin fecha (P-207, punto 1), escogió «Pedir la
-# fecha antes de guardar»: «"Analizar" no guarda la glosa hasta que tenga la
-# fecha de recepción». Hasta ese día había 3.082 glosas contestadas sin fechas
-# ($ 890.241.866): sin la de recepción no se les puede contar el plazo, y no
-# salían ni vencidas ni por vencer. Se dice ANTES de llamar a la IA.
-SIN_FECHA_DE_RECEPCION = (
-    "Falta la fecha de recepción de la glosa (el día en que la entidad la entregó). Sin ella no "
-    "se puede contar el plazo para contestar, y «Analizar glosa» no guarda una glosa sin esa "
-    "fecha. Escríbala en «F. Recepción» y vuelva a analizar. No se llamó a la IA."
+# 19-11-2026 (PN-60). La fecha de recepción ya no se pide: cambia PN-51 y PN-55,
+# del mismo día. Yesid: «quitar lo de las fechas mejor que no sea obligatorio
+# colocarla en su lugar como yo subo el excel ya deberia leer la fecha y
+# traerla automaticamente». Si no viene, el motor la busca en el libro de
+# recepción que ya se subió, con las reglas de PN-53, ANTES de armar el escrito:
+# con ella el escrito también cuenta si la entidad glosó tarde. La que se
+# escribe a mano manda.
+FACTURA_SIN_CONFIRMAR_PARA_LA_FECHA = (
+    "La factura se leyó del texto y no está confirmada: escríbala en «N° Factura» "
+    "para que el motor busque la fecha en el libro."
 )
 
 
-# PN-55 (el mismo día): las importaciones en lote tampoco la guardan sin ella.
-SIN_FECHA_EN_LA_FILA = (
-    "No se analizó ni se guardó: la fila no trae la fecha de recepción de la glosa "
-    "(columna «fecha recepcion»). No se llamó a la IA."
-)
+def buscar_la_fecha_en_el_libro(db, data, texto: str = ""):
+    """(hallazgo, motivo): la fecha del libro para la glosa que llegó sin ella.
 
-
-def se_pide_la_fecha_de_recepcion() -> bool:
-    """Si el motor exige la fecha de recepción para guardar una glosa nueva.
-
-    Lo apaga solo `ANALIZAR_PIDE_FECHA_DE_RECEPCION=0`, que ponen las pruebas
-    viejas (`tests/conftest.py`): analizan sin fechas porque prueban otra cosa.
+    `hallazgo` trae la fecha y la glosa del libro de donde salió, o es None.
+    `motivo` dice, en claro, por qué no se encontró. No cambia nada.
     """
-    return os.getenv("ANALIZAR_PIDE_FECHA_DE_RECEPCION", "1").strip().lower() not in (
-        "0",
-        "false",
-        "no",
-    )
+    from app.services import fecha_de_recepcion_del_libro as _fechas
+
+    if getattr(data, "fecha_recepcion", None) is not None:
+        return None, ""
+    # La que el motor leyó de un rótulo del texto y no está confirmada puede ser
+    # la OTRA factura (la que la entidad nombra en una FA2702): no se usa.
+    if getattr(data, "factura_por_confirmar", False):
+        return None, FACTURA_SIN_CONFIRMAR_PARA_LA_FECHA
+    causales = causales_del_texto(texto)
+    try:
+        h = _fechas.fecha_para(
+            db,
+            factura=getattr(data, "numero_factura", "") or "",
+            etapa=getattr(data, "etapa", "") or "",
+            codigo_glosa=causales[0] if len(causales) == 1 else "",
+            valor_objetado=objetado_del_texto(texto),
+        )
+    except Exception as e:  # noqa: BLE001 — sin la búsqueda sigue sin fecha, como antes
+        logger.warning(f"[FECHA-LIBRO] no se pudo buscar la fecha en el libro: {e}")
+        return None, "No se pudo mirar el libro de recepción."
+    if not h.fecha:
+        return None, h.motivo
+    dia = date.fromisoformat(h.fecha)
+    radicacion = getattr(data, "fecha_radicacion", None)
+    if radicacion and dia < radicacion:
+        return None, (
+            f"La fecha del libro ({dia:%d/%m/%Y}) es anterior a la radicación de la "
+            f"factura ({radicacion:%d/%m/%Y}): no se usó."
+        )
+    return h, ""
 
 
-def falta_la_fecha_de_recepcion(fecha_recepcion) -> Optional[str]:
-    """El aviso si «Analizar glosa» llega sin la fecha de recepción, o None.
+def avisar_de_la_fecha(
+    db, resultado, hallazgo, motivo: str, quien: str, puesta: bool = False
+) -> None:
+    """Después de guardar (PN-60): lo que se le dice al gestor sale de lo que
+    pasó al guardar. `puesta` es True solo si el motor le puso a la glosa la
+    fecha del libro (una fila que ya tenía la suya no cuenta). Entonces queda
+    en «Auditoría» con la glosa de donde salió. Si la glosa quedó sin fecha,
+    se dice por qué."""
+    from app.models.db import GlosaRecord as _GR
+    from app.services import fecha_de_recepcion_del_libro as _fechas
 
-    Vale para las dos rutas de la pantalla (`/analizar` y `/analizar/async`).
-    «Re-analizar» una glosa ya guardada no pasa por aquí: a las que ya están
-    sin fecha se les busca la de su libro de recepción (PN-53).
-    """
-    if not se_pide_la_fecha_de_recepcion():
-        return None
-    return None if str(fecha_recepcion or "").strip() else SIN_FECHA_DE_RECEPCION
+    gid = getattr(resultado, "glosa_id", None)
+    if not gid:
+        return
+    try:
+        guardada = db.query(_GR.fecha_recepcion).filter(_GR.id == gid).scalar()
+        dia = _fechas._dia_de_calendario(guardada)
+        aviso = ""
+        if dia is None:
+            aviso = _fechas.QUEDA_SIN_FECHA.format(motivo=motivo or _fechas.SIN_LIBRO)
+        elif puesta and hallazgo is not None and hallazgo.fecha == dia.isoformat():
+            db.add(_fechas.nota_de_la_fecha(gid, hallazgo, quien=quien, regla="PN-60"))
+            db.commit()
+            aviso = _fechas.TOMADA_DEL_LIBRO.format(
+                fecha=f"{dia:%d/%m/%Y}", de_la_glosa=hallazgo.de_la_glosa
+            )
+        if aviso:
+            resultado.correcciones = list(getattr(resultado, "correcciones", None) or []) + [aviso]
+    except Exception as e:  # noqa: BLE001 — un aviso no tumba un análisis ya guardado
+        logger.warning(f"[FECHA-LIBRO] glosa {gid}: no se pudo avisar de la fecha: {e}")
 
 
 # Los textos con que se niega la plata que no se adivina (MP-08). Son los
@@ -2085,6 +2123,7 @@ async def _persistir_y_responder(
     current_user,
     req_id: str,
     concepto_id: Optional[str] = None,
+    fecha_del_libro: Optional[dict] = None,
 ):
     """Cierra el flujo: aplica banner de tarifa, decide estado, construye
     dictamen final, persiste GlosaRecord, guarda snapshot de versión.
@@ -2299,8 +2338,14 @@ async def _persistir_y_responder(
         # 10-11-2026: un relleno («N/A», «PACIENTE NO IDENTIFICADO…») no pisa el
         # nombre que traía la glosa (glosa_service.paciente_a_guardar).
         existente.paciente = paciente_a_guardar(resultado.paciente, existente.paciente)
+        # La escrita a mano se pone como siempre. La del libro (PN-60) solo si la
+        # fila no tenía ninguna: no pisa la suya.
         if data and getattr(data, "fecha_recepcion", None):
-            existente.fecha_recepcion = data.fecha_recepcion
+            if fecha_del_libro is None:
+                existente.fecha_recepcion = data.fecha_recepcion
+            elif existente.fecha_recepcion is None:
+                existente.fecha_recepcion = data.fecha_recepcion
+                fecha_del_libro["puesta"] = True
         # La de radicación, solo si la fila no la tiene: la que trajo la
         # importación de recepción no se pisa. Si la del formulario es otra,
         # queda la guardada, se deja constancia en el registro del servidor y
@@ -2353,6 +2398,8 @@ async def _persistir_y_responder(
             fecha_recepcion=data.fecha_recepcion,
             fecha_radicacion_factura=_radicacion_del_formulario,
         )
+        if fecha_del_libro is not None:
+            fecha_del_libro["puesta"] = True
 
     # El LISTO / NO LISTO queda guardado con la huella del escrito (29-10-2026,
     # paso 3.1 del plan de la página nueva): la bandeja lo muestra sin
@@ -2688,10 +2735,6 @@ async def analizar_async(
 
     from app.services import resultados_analisis as _res
 
-    # PN-51: sin la fecha de recepción no arranca nada (ni la IA ni el número).
-    _sin_fecha = falta_la_fecha_de_recepcion(fecha_recepcion)
-    if _sin_fecha:
-        raise HTTPException(status_code=422, detail=_sin_fecha)
     _tid = (trace_id or "").strip() or uuid.uuid4().hex
     # 05-10-2026 (factura HUS0000549506) — EL MISMO ANÁLISIS NO CORRE DOS
     # VECES. Cuando el servidor no contesta (caído o reiniciándose), la
@@ -3045,14 +3088,6 @@ def _procesar_una_masiva(
             job_id, {**base, "estado": "error", "error": "fila sin texto de glosa"}, es_error=True
         )
         return
-    # PN-55 (19-11-2026): la fila sin fecha de recepción no se analiza ni se
-    # guarda, y el Excel del resultado dice por qué.
-    if falta_la_fecha_de_recepcion(fila.get("fecha_recepcion")):
-        _rm.registrar_fila(
-            job_id, {**base, "estado": "error", "error": SIN_FECHA_EN_LA_FILA}, es_error=True
-        )
-        return
-
     _fab_db = overrides.get(get_db, get_db)
     _fab_svc = overrides.get(get_glosa_service, get_glosa_service)
     _gen_db = _fab_db()
@@ -3305,10 +3340,6 @@ async def analizar(
     duplicarla. Esta ruta se conserva intacta para los clientes que la usan
     (el agente de lotes, las pruebas, las herramientas).
     """
-    # PN-51: sin la fecha de recepción «Analizar glosa» no guarda la glosa.
-    _sin_fecha = falta_la_fecha_de_recepcion(fecha_recepcion)
-    if _sin_fecha:
-        raise HTTPException(status_code=422, detail=_sin_fecha)
     _fijar_preferencia_ia(
         modo_ia,
         modelo_groq,
@@ -4093,6 +4124,19 @@ async def _analizar_impl(
                     }
                 )
 
+        # PN-60: sin fecha de recepción, la del libro, antes de armar el escrito.
+        # Aquí, y no antes: la factura ya es la del campo o la que se rescató de
+        # la fila (campo vacío y campo lleno tienen que dar lo mismo).
+        _fecha_del_libro, _sin_fecha_porque = buscar_la_fecha_en_el_libro(db, data, tabla_excel)
+        # El guardado dice si de verdad la puso (una fila que ya tenía la suya no).
+        _puesta = {"puesta": False} if _fecha_del_libro is not None else None
+        if _fecha_del_libro is not None:
+            data.fecha_recepcion = date.fromisoformat(_fecha_del_libro.fecha)
+            logger.info(
+                f"[{req_id}] [FECHA-LIBRO] fecha de recepción {_fecha_del_libro.fecha} "
+                f"tomada del libro (GL-{_fecha_del_libro.de_la_glosa})"
+            )
+
         # La nota crédito o el veredicto de la fila que se va a reutilizar,
         # apenas se sabe la factura: antes del OCR de los soportes, del auditor
         # forense y de la IA (tercera revisión del 19-10). Solo si la fila no
@@ -4221,6 +4265,15 @@ async def _analizar_impl(
             current_user,
             req_id,
             concepto_id=concepto_id,
+            fecha_del_libro=_puesta,
+        )
+        avisar_de_la_fecha(
+            db,
+            respuesta,
+            _fecha_del_libro,
+            _sin_fecha_porque,
+            current_user.email or "",
+            puesta=bool(_puesta and _puesta.get("puesta")),
         )
         _publicar_progreso(
             _tid,

@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from app.models.db import GlosaRecord, LoteImportacionRecord
-from tests.test_api.test_importacion_masiva_pide_la_fecha import DOS_FILAS
+from tests.test_api.test_importacion_masiva_sin_fecha_la_toma_del_libro import DOS_FILAS
 from tests.test_api.test_revision_b_plata import (  # noqa: F401 — fixtures
     client,
     db_session,

@@ -55,19 +55,52 @@ class GlosaFilaInput(BaseModel):
     fecha_recepcion: Optional[str] = None
 
 
-# 19-11-2026 (PN-55). Yesid, al preguntarle si la «Importación masiva» también
-# debe pedir la fecha de recepción (PN-51 la pidió en «Analizar glosa»),
-# escogió «Sí, que también la pida»: «La fila sin fecha de recepción no se
-# analiza ni se guarda, y el resumen dice cuáles fueron». Aquí la fecha es UNA
-# para todo el lote (la del formulario): sin ella no se analiza ninguna fila.
-def sin_fecha_de_recepcion_del_lote(filas: int) -> str:
-    cuantas = "la fila" if filas == 1 else f"ninguna de las {filas} filas"
-    return (
-        "Falta la fecha de recepción del lote (el día en que la entidad entregó estas glosas). "
-        "Sin ella no se puede contar el plazo para contestar, y la Importación masiva no guarda "
-        "glosas sin esa fecha. Escríbala en «Fecha recepción» y vuelva a previsualizar. "
-        f"No se analizó {cuantas} y no se llamó a la IA."
+# 19-11-2026 (PN-60). La fecha de recepción del lote ya no se pide (cambia PN-55).
+# Yesid: «quitar lo de las fechas mejor que no sea obligatorio colocarla en su
+# lugar como yo subo el excel ya deberia leer la fecha y traerla
+# automaticamente». Sin la del formulario, cada fila la toma del libro de
+# recepción por su factura (reglas de PN-53); la que no la encuentra se guarda
+# sin fecha y sin plazo. La vista previa lo cuenta antes de procesar.
+def fechas_del_libro_para_el_lote(db, filas: list[dict]) -> dict:
+    """Cuántas filas sin fecha la encuentran en el libro. Una sola consulta."""
+    from types import SimpleNamespace
+
+    from app.services import fecha_de_recepcion_del_libro as _fechas
+
+    libro = _fechas._del_libro(db)
+    hoy = _fechas._dia_del_momento(datetime.now(timezone.utc)) or date.today()
+    del_libro = 0
+    for f in filas:
+        g = SimpleNamespace(
+            id=0,
+            factura=f.get("factura") or "",
+            codigo_glosa=f.get("codigo") or "",
+            eps="",
+            valor_objetado=parse_valor_cop(f.get("valor") or "0"),
+            etapa="RESPUESTA A GLOSA",
+            dictamen_generado_en=None,
+            creado_en=None,
+        )
+        if _fechas.buscar(g, libro, hoy).fecha:
+            del_libro += 1
+    return {"sin_fecha": len(filas), "del_libro": del_libro}
+
+
+def aviso_de_las_fechas_del_lote(cuenta: dict) -> str:
+    sin, del_libro = cuenta["sin_fecha"], cuenta["del_libro"]
+    if not sin:
+        return ""
+    quedan = sin - del_libro
+    aviso = (
+        f"Sin «Fecha recepción», el motor la busca en el libro de recepción: la encontró "
+        f"para {del_libro} de {sin} filas."
     )
+    if quedan:
+        aviso += (
+            f" {'La otra se guarda' if quedan == 1 else f'Las otras {quedan} se guardan'} "
+            "sin fecha y sin plazo. Si la sabe, escríbala en «Fecha recepción»."
+        )
+    return aviso
 
 
 def costo_del_lote(filas: int) -> dict:
@@ -103,12 +136,6 @@ def sin_confirmar_el_costo(costo: dict) -> str:
         f"dólar, más que el tope de ${costo['umbral_alerta_usd']:.2f}. Para procesarlo hay que "
         "confirmar ese costo con el botón rojo de la vista previa. No se analizó ninguna fila."
     )
-
-
-def _falta_la_fecha_del_lote(fecha_recepcion) -> bool:
-    from app.api.routers.analizar import se_pide_la_fecha_de_recepcion
-
-    return se_pide_la_fecha_de_recepcion() and not str(fecha_recepcion or "").strip()
 
 
 class ImportacionMasivaRequest(BaseModel):
@@ -4998,6 +5025,12 @@ async def _procesar_fila_en_background(
             fecha_radicacion=fila_data.get("fecha_radicacion") or None,
             fecha_recepcion=fila_data.get("fecha_recepcion") or None,
         )
+        # PN-60: sin la fecha del lote, la del libro de recepción, antes de la IA.
+        from app.api.routers.analizar import buscar_la_fecha_en_el_libro
+
+        fecha_del_libro, _ = buscar_la_fecha_en_el_libro(db, data, texto_glosa)
+        if fecha_del_libro is not None:
+            data.fecha_recepcion = date.fromisoformat(fecha_del_libro.fecha)
 
         from app.services.tarifa_lookup_service import pre_lookup_tarifa
 
@@ -5062,7 +5095,7 @@ async def _procesar_fila_en_background(
             "codigo_respuesta": _cod_papel.group(0) if _cod_papel else None,
         }
         try:
-            repo.crear(
+            nueva = repo.crear(
                 eps=eps_final,
                 paciente="N/A",
                 codigo_glosa=resultado.codigo_glosa,
@@ -5084,7 +5117,7 @@ async def _procesar_fila_en_background(
             )
         except TypeError:
             # Fallback si repo.crear no soporta los kwargs extra
-            repo.crear(
+            nueva = repo.crear(
                 eps=eps_final,
                 paciente="N/A",
                 codigo_glosa=resultado.codigo_glosa,
@@ -5102,6 +5135,15 @@ async def _procesar_fila_en_background(
                 **lo_que_dice_el_papel,
             )
 
+        if fecha_del_libro is not None and getattr(nueva, "id", None):
+            from app.services import fecha_de_recepcion_del_libro as _fechas
+
+            db.add(
+                _fechas.nota_de_la_fecha(
+                    nueva.id, fecha_del_libro, quien="motor:importacion_masiva", regla="PN-60"
+                )
+            )
+            db.commit()
         logger.info(f"[{req_id}] Fila {fila_data['fila']} procesada: {resultado.codigo_glosa}")
         fila_ok = True
     except Exception as e:
@@ -5268,7 +5310,10 @@ async def preview_importar_masiva(
     # ese costo en dólares». `bloquear` queda con su nombre de siempre: hoy
     # quiere decir «pide confirmar el costo».
     bloquear = costo["pasa_del_tope"]
-    falta_fecha = _falta_la_fecha_del_lote(request.fecha_recepcion)
+    if str(request.fecha_recepcion or "").strip():
+        fechas = {"sin_fecha": 0, "del_libro": 0}
+    else:
+        fechas = fechas_del_libro_para_el_lote(db, filas_validas)
 
     return {
         "total_lineas_pegadas": total_lineas,
@@ -5285,10 +5330,11 @@ async def preview_importar_masiva(
         "umbral_alerta_usd": costo["umbral_alerta_usd"],
         "bloquear": bloquear,
         "pide_confirmar_costo": bloquear,
-        # PN-55: sin la fecha de recepción del lote no se procesa ninguna fila.
-        "falta_fecha_recepcion": falta_fecha,
-        "aviso_fecha_recepcion": sin_fecha_de_recepcion_del_lote(n_validas) if falta_fecha else "",
-        "ok_para_procesar": n_validas > 0 and not falta_fecha,
+        # PN-60: la fecha ya no se pide; la vista previa dice cuántas salen del libro.
+        "filas_sin_fecha_recepcion": fechas["sin_fecha"],
+        "filas_con_fecha_del_libro": fechas["del_libro"],
+        "aviso_fecha_recepcion": aviso_de_las_fechas_del_lote(fechas),
+        "ok_para_procesar": n_validas > 0,
     }
 
 
@@ -5320,9 +5366,6 @@ async def importar_glosas_masiva(
 
     if not filas:
         raise HTTPException(status_code=400, detail="No se detectaron filas válidas en el texto")
-    # PN-55: sin la fecha de recepción del lote, ninguna fila se analiza ni se guarda.
-    if _falta_la_fecha_del_lote(request.fecha_recepcion):
-        raise HTTPException(status_code=422, detail=sin_fecha_de_recepcion_del_lote(len(filas)))
     # PN-56: por encima del tope de costo, solo con la confirmación de la pantalla.
     costo = costo_del_lote(len(filas))
     if costo["pasa_del_tope"] and not request.confirmar_costo:
@@ -5714,10 +5757,6 @@ async def retry_fila_lote(
     # Validar minimos
     if not fila_payload.get("codigo") or not fila_payload.get("eps"):
         raise HTTPException(400, "Faltan campos minimos: codigo, eps")
-    # PN-55: la fila que no trae la fecha de recepción tampoco se guarda al reintentar.
-    if _falta_la_fecha_del_lote(fila_payload.get("fecha_recepcion")):
-        raise HTTPException(status_code=422, detail=sin_fecha_de_recepcion_del_lote(1))
-
     # Asegurar que tenga 'fila' para tracking
     if "fila" not in fila_payload:
         fila_payload["fila"] = 999  # sentinel para retry
@@ -5891,6 +5930,24 @@ async def _procesar_recepcion_bg(
         except Exception as e:
             logger.warning(f"[{req_id}] audit recepción falló: {e}")
 
+        # PN-60 (19-11-2026): las glosas que seguían sin fecha de recepción la
+        # reciben de los libros ya subidos, con las reglas de PN-53, sin que nadie
+        # corra la herramienta. Yesid: «como yo subo el excel ya deberia leer la
+        # fecha y traerla automaticamente».
+        fechas_puestas = 0
+        try:
+            from app.services import fecha_de_recepcion_del_libro as _fechas
+
+            _puestas = await _asyncio.to_thread(
+                _fechas.poner_fechas,
+                db,
+                quien=usuario_email or "motor:importar_recepcion",
+                regla="PN-60",
+            )
+            fechas_puestas = int(_puestas.get("puestas") or 0)
+        except Exception as e:  # noqa: BLE001 — la importación ya quedó; esto es aparte
+            logger.warning(f"[{req_id}] fechas de recepción tomadas del libro: {e}")
+
         glosas_para_auto = list(getattr(resumen, "glosas_ids_para_auto_responder", []) or [])
         glosas_todas = list(getattr(resumen, "glosas_ids_todas", []) or [])
         lotes_recepcion.anotar_glosas(rec_id, len(glosas_para_auto), glosas_para_auto)
@@ -5902,6 +5959,8 @@ async def _procesar_recepcion_bg(
         resumen_dict["glosas_en_auto_proceso"] = len(glosas_para_auto)
         # La pantalla lo lee para decir «no se envió ningún correo: así se pidió».
         resumen_dict["sin_correo"] = bool(sin_correo)
+        # PN-60: cuántas glosas que no tenían fecha de recepción la tomaron del libro.
+        resumen_dict["fechas_de_recepcion_puestas"] = fechas_puestas
 
         rec = (
             db.query(ImportacionRecepcionRecord)

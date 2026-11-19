@@ -41,7 +41,7 @@ pantalla; aquí va el resumen.
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
 | **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
-| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, no guarda una glosa sin la fecha de recepción, y la IA de pago no se lanza en una factura sin soportes. | 3.5 |
+| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, si la fecha de recepción viene vacía la toma del libro de recepción (ya no es obligatoria), y la IA de pago no se lanza en una factura sin soportes. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
 | **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. Desde el 19-11-2026, la mesa en pantalla se une sola con su mesa del calendario, al cerrarla las glosas quedan CONCILIADAS con el valor del acta, y la sugerencia sabe cuándo el motor ya defendió la glosa. | 3.7 |
 | **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. Desde el 19-11-2026, el archivo con renglones negativos o en $0 se baja solo después de aclararlos con la entidad. | 3.8 |
@@ -49,9 +49,9 @@ pantalla; aquí va el resumen.
 | **Importar recepción** | Casilla «No enviar correos de esta importación». Desde el 19-11-2026, las glosas en $0 no van a la IA. | 3.10 |
 | **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
 | **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
-| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» no procesa un lote sin la fecha de recepción, y por encima del tope de costo pide confirmarlo. | 4.1, 4.21 |
+| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» toma la fecha de recepción del libro cuando el lote no la trae, y por encima del tope de costo pide confirmarlo. Al subir un libro de recepción, las glosas sin fecha la reciben solas. | 4.1, 4.21 |
 | **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
-| **Vencimientos** | Desde el 19-11-2026, una herramienta del PC les pone a las glosas sin fecha de recepción la de su libro, sin inventar ninguna. | 4.8 |
+| **Vencimientos** | Desde el 19-11-2026, las glosas sin fecha de recepción reciben la de su libro, sin inventar ninguna: al analizarlas, al subir un libro o con una herramienta del PC. | 4.8 |
 | **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
 | **Configuración** | Ahora tiene dos pestañas: «Usuarios» y «Mi cuenta». | 4.5 |
 | **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
@@ -789,14 +789,19 @@ o la etapa, sale una pregunta con opciones. Por ejemplo:
 - **Respuesta inicial**, **Ratificación** o **Segunda respuesta**;
 - **Cancelar**.
 
-**La fecha de recepción de la glosa hace falta** (desde el 19-11-2026). Sin ella no se
-puede contar el plazo para contestar, así que «Analizar glosa» no escribe ni guarda la
-glosa:
-- la pregunta de las fechas ya no deja seguir sin ella; la de radicación de la factura
-  sí se puede dejar en blanco;
-- la flecha y **Analizar con IA** dicen que falta y no lanzan;
-- **Analizar todos** lo dice una vez, antes de empezar;
-- el motor también lo frena, antes de llamar a la IA: no se gasta nada.
+**La fecha de recepción de la glosa no es obligatoria** (PN-60, desde la tarde del
+19-11-2026). Si «F. Recepción» queda vacía, el motor la busca en el libro de recepción
+que ya se subió, por la factura, antes de escribir: así el escrito también puede decir
+si la entidad glosó tarde.
+- Si la encuentra, la glosa se guarda con ella, y en «Revise» sale de dónde salió
+  (la glosa del libro). Queda también en «Auditoría».
+- Si no la encuentra (o la glosa no tiene número de factura), la glosa se guarda sin
+  fecha y sin plazo, y «Revise» dice por qué.
+- La que se escribe a mano manda, y la del libro no cambia la que la glosa ya tenía.
+- La pregunta de las fechas se puede saltar con **Seguir sin este dato**.
+
+Por la mañana del mismo día (PN-51) «Analizar» no guardaba la glosa sin esa fecha;
+Yesid pidió quitarlo por la tarde.
 
 **Re-analizar** una glosa ya guardada sin fecha no se frena.
 
@@ -1535,6 +1540,11 @@ A una glosa sin número de factura no le busca fecha: sin número no hay con qu�
 compararla, y sale en la lista con «La glosa no tiene número de factura». El
 19-11-2026, en el PC, eran 2.892 de las 3.085 sin fecha (P-233).
 
+Desde la tarde del 19-11-2026 (PN-60) no hace falta correr la herramienta para lo
+nuevo: cada vez que se sube un libro de recepción, el motor les pone la fecha a las
+glosas que seguían sin ella y ya la encuentran, y el resultado de la carga dice
+cuántas. La herramienta sigue sirviendo para ver la lista.
+
 ### 4.9 Mi día y Mi desempeño
 
 **En el menú:** pestañas de Inicio, para el gestor y consulta.
@@ -1929,7 +1939,7 @@ el motor procese cada una. **Quién la ve:** todos los roles.
 | **📜 Historial** | Los lotes anteriores. |
 | **Subir archivo Excel o CSV** | El motor detecta solo las columnas: entidad, factura, valor, código, concepto, CUPS, servicio y motivo. |
 | **Entidad pagadora** | Detectarla automáticamente, o escogerla. |
-| **Fecha de radicación** y **fecha de recepción** | Las del lote. **La de recepción es obligatoria** desde el 19-11-2026 (PN-55): sin ella, la vista previa lo dice, el botón no deja procesar y no se analiza ninguna fila. «Reintentar» una fila que no la trae tampoco la guarda. |
+| **Fecha de radicación** y **fecha de recepción** | Las del lote. **La de recepción no es obligatoria** (PN-60): si se deja vacía, cada fila la toma del libro de recepción por su factura, y la vista previa dice para cuántas la encontró. La fila que no la encuentra se guarda sin fecha y sin plazo. |
 | **Asignar a (gestor)** | Un gestor, o «sin asignar»: el lote queda en el buzón colectivo. |
 | **📋 Alternativa: pegar filas manualmente** | Pegar las filas del Excel. |
 | **👁 Previsualizar lote** | Muestra qué va a cargar, antes de cargar, y el costo estimado de la IA. Si pasa del tope ($20 de dólar), el botón **Confirmar y procesar** sale en rojo y, antes de empezar, pregunta si acepta ese costo (desde el 19-11-2026). |
