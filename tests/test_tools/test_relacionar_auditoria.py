@@ -204,7 +204,18 @@ def auditoria(tmp_path):
     o2.mkdir()
     (o1 / "FUPRR__R07-000999.pdf").write_bytes(_pdf())
     (o1 / "D07_804006936_carpeta_08-34-58.csv").write_bytes(_csv())
-    _sabana(o1 / "ANEXO_Sabana Calificacion Acreencia -R07-000999.xlsx", "R07-000999", True)
+    # La sábana del recurso llega dentro de un ZIP, con la notificación, como en el
+    # caso real. El ZIP está dos veces.
+    _sabana(tmp_path / "sabana_r07.xlsx", "R07-000999", True)
+    notificacion = _zip(
+        {
+            "ANEXO_Sabana Calificacion Acreencia -R07-000999.xlsx": (
+                tmp_path / "sabana_r07.xlsx"
+            ).read_bytes()
+        }
+    )
+    (o1 / "D07_804006936_NOTIFICACION (1).zip").write_bytes(notificacion)
+    (o1 / "D07_804006936_NOTIFICACION (2).zip").write_bytes(notificacion)
     (o1 / "D07_804006936_RADICACION_CUENTAS (1).zip").write_bytes(
         _zip(
             {
@@ -232,6 +243,7 @@ def auditoria(tmp_path):
                 "D07_804006936_999999.pdf": _pdf(1),
                 "D07_900000000_139632.pdf": _pdf(1),
                 "D07_804006936_CGU183132.pdf": _pdf(1),
+                f"PACIENTE {_PACIENTE} 1098628110/D07_804006936_888888.pdf": _pdf(1),
             }
         )
     )
@@ -525,13 +537,16 @@ def test_trae_lo_que_dijo_comparta_de_cada_factura(auditoria):
 def test_lo_que_no_se_reclamo_o_es_de_otro_nit_queda_aparte(auditoria):
     _o1, _o2, destino = auditoria
     assert rl.main(["--destino", str(destino)]) == 0
-    assert [str(x["número en el nombre"]) for x in _hoja(destino, "PDF_sin_reclamar")] == ["999999"]
+    assert sorted(str(x["número en el nombre"]) for x in _hoja(destino, "PDF_sin_reclamar")) == [
+        "888888",
+        "999999",
+    ]
     assert [x["nombre"] for x in _hoja(destino, "Con_el_NIT_sin_forma")] == [
         "D07_804006936_CGU183132.pdf"
     ]
     texto = _resumen(destino)
     assert "con otro NIT: origen 1: 1" in texto
-    assert "con el número de una factura que no está en la lista: origen 1: 1" in texto
+    assert "con el número de una factura que no está en la lista: origen 1: 2" in texto
 
 
 def test_el_resumen_cuenta_por_origen_y_por_la_glosa_81(auditoria):
@@ -556,8 +571,8 @@ def test_cuenta_los_zip_que_no_traen_ningun_pdf_de_factura(auditoria):
     assert rl.main(["--destino", str(destino)]) == 0
     texto = _resumen(destino)
     assert (
-        "origen 1: 4 ZIP con una factura, 0 con varias, 2 sin ningún PDF de factura"
-        " (2 archivos adentro)" in texto
+        "origen 1: 3 ZIP con una factura, 1 con varias, 4 sin ningún PDF de factura"
+        " (4 archivos adentro)" in texto
     )
     assert "origen 2: 0 ZIP con una factura, 1 con varias, 0 sin ningún PDF de factura" in texto
 
@@ -595,8 +610,13 @@ def test_con_la_etapa_2_cuenta_los_distintos_y_avisa_el_pdf_compartido(auditoria
     )
     assert "origen 2: 2021-09: 2 (1 distintos)" in texto
     assert "2 PDF de 2 facturas reclamadas; distintos por la huella: 1" in texto
-    # Los cinco ZIP del recurso son cuatro distintos: el (5) es copia del (4).
-    assert "los ZIP del origen: 5, distintos por la huella: 4" in texto
+    # Los siete ZIP del recurso son cinco distintos: el (5) es copia del (4), y la
+    # notificación está dos veces.
+    assert "los ZIP del origen: 7, distintos por la huella: 5" in texto
+    assert (
+        "un mismo PDF con 2 números de factura (2 reclamadas): " in texto
+        and "en el origen 2" in texto
+    )
 
 
 def test_sin_la_etapa_2_no_habla_de_huellas(auditoria):
@@ -633,6 +653,7 @@ def test_el_resumen_para_el_chat_no_trae_nombres_de_archivo(auditoria):
     texto = _resumen(destino)
     for prohibido in (
         _PACIENTE,
+        "1098628110",
         "HISTORIA",
         "RADICACION CUENTAS_1",
         "139632.pdf",
@@ -641,6 +662,86 @@ def test_el_resumen_para_el_chat_no_trae_nombres_de_archivo(auditoria):
     ):
         assert prohibido not in texto, prohibido
     assert "A99_999999999_AAA999999.pdf" in texto  # la forma, sin el nombre
+    # La carpeta con nombre de paciente sale enmascarada.
+    assert "AAAAAAAA AAAA AAAAA 9999999999: 1 PDF de 0 facturas reclamadas" in texto
+
+
+def _tabla(texto: str, titulo: str) -> list[list[str]]:
+    """Las filas de una tabla del resumen: la línea de títulos y las de cifras."""
+    lineas = texto.splitlines()
+    i = next(n for n, ln in enumerate(lineas) if ln.startswith(titulo))
+    filas = []
+    for ln in lineas[i + 1 :]:
+        if not ln.strip():
+            break
+        filas.append(re.split(r"\s{2,}", ln.strip()))
+    return filas
+
+
+def test_encuentra_la_sabana_del_recurso_dentro_de_un_zip_y_la_lee_una_vez(auditoria):
+    _o1, _o2, destino = auditoria
+    assert rl.main(["--destino", str(destino)]) == 0
+    texto = _resumen(destino)
+    assert "sábana del recurso (R07-000999): 4 facturas, 4 cruzan con la lista" in texto
+    assert "dos sábanas distintas" not in texto
+    assert "con la glosa 8.1 (soportes): 2" in texto
+
+
+def test_cuenta_los_pdf_de_factura_por_la_carpeta_de_adentro_del_zip(auditoria):
+    _o1, _o2, destino = auditoria
+    assert rl.main(["--destino", str(destino)]) == 0
+    texto = _resumen(destino)
+    assert (
+        "DOCUMENTOS SOPORTE DE LA ACREENCIA/FACTURAS 2019: 2 PDF de 2 facturas reclamadas" in texto
+    )
+    # En el recurso: 139632, las dos partes de la CGU-183132, la 139700 del ZIP de
+    # adentro y la 999999, que no se reclamó.
+    assert "(en la raíz del ZIP): 5 PDF de 3 facturas reclamadas" in texto
+
+
+def test_la_glosa_81_segun_el_pdf_de_la_acreencia_y_lo_que_dijo_en_el_recurso(auditoria):
+    """La 139632 tiene PDF en la acreencia y en el recurso llegaron listados; la 150000
+    no tiene PDF y en el recurso no llegó nada. Lo reclamado y el saldo salen de la
+    sábana del recurso (pagos 0 en las dos)."""
+    _o1, _o2, destino = auditoria
+    assert rl.main(["--destino", str(destino)]) == 0
+    texto = _resumen(destino)
+    assert "LA GLOSA 8.1, SEGÚN SI HAY PDF CON SU NÚMERO EN LA DESCARGA DE LA ACREENCIA" in texto
+    lineas = texto.splitlines()
+    i = lineas.index("  con PDF · listados de radicación, no los soportes del Anexo 5")
+    assert lineas[i + 1].split() == [
+        "1",
+        "facturas",
+        "·",
+        "reclamado",
+        "$51.500",
+        "·",
+        "en",
+        "juego",
+        "$51.500",
+    ]
+    i = lineas.index("  sin PDF · no se aportó nada para esta factura")
+    assert "$30.000" in lineas[i + 1]
+    assert "  total: 2 facturas · reclamado $81.500 · en juego $81.500" in lineas
+
+
+def test_la_tabla_por_el_anio_de_la_factura(auditoria):
+    _o1, _o2, destino = auditoria
+    assert rl.main(["--destino", str(destino)]) == 0
+    filas = _tabla(_resumen(destino), "FACTURAS SEGÚN EL AÑO DE LA FACTURA")
+    assert filas[0] == [
+        "año",
+        "reclamadas",
+        "origen 1",
+        "origen 2",
+        "sin PDF",
+        "con 8.1",
+        "8.1 sin PDF",
+    ]
+    assert filas[1:] == [
+        ["2019", "2", "2", "2", "0", "1", "0"],
+        ["2021", "2", "1", "0", "1", "1", "1"],
+    ]
 
 
 def test_deja_la_bitacora_y_la_copia_del_programa(auditoria):
@@ -689,7 +790,7 @@ def test_sin_la_base_del_reconocimiento_no_hace_nada(tmp_path, capsys):
 def test_sin_sabanas_hace_el_cruce_igual(auditoria):
     o1, o2, destino = auditoria
     for o in (o1, o2):
-        for s in o.glob("*Sabana*.xlsx"):
+        for s in [*o.glob("*Sabana*.xlsx"), *o.glob("*NOTIFICACION*.zip")]:
             s.unlink()
     assert rl.main(["--destino", str(destino)]) == 0
     texto = _resumen(destino)

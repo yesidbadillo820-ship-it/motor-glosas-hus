@@ -52,6 +52,8 @@ import re
 import sqlite3
 import sys
 import unicodedata
+import warnings
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -212,13 +214,22 @@ def lo_que_dijo_en_el_recurso(observacion: str) -> str:
     return "otro (leer la observación de la sábana)"
 
 
-def leer_sabana(ruta: str) -> dict | None:
+def leer_sabana(fuente: str | bytes) -> dict | None:
     """Una sábana de calificación: {acreencia, facturas: {número: …}, pie, alertas}.
-    Las columnas se reconocen por su título, no por su posición. None si el archivo
-    no es una sábana."""
+    `fuente` es la ruta del Excel o su contenido, si viene de adentro de un ZIP. Las
+    columnas se reconocen por su título, no por su posición. None si el archivo no es
+    una sábana."""
     from openpyxl import load_workbook
 
-    wb = load_workbook(ruta, read_only=True, data_only=True)
+    with warnings.catch_warnings():
+        # Las sábanas de Comparta no traen estilo por defecto, y openpyxl lo avisa en
+        # pantalla. No cambia nada de lo que se lee.
+        warnings.simplefilter("ignore", UserWarning)
+        wb = load_workbook(
+            io.BytesIO(fuente) if isinstance(fuente, bytes) else fuente,
+            read_only=True,
+            data_only=True,
+        )
     try:
         filas = [tuple(f) for f in wb.worksheets[0].iter_rows(values_only=True)]
     finally:
@@ -447,7 +458,9 @@ def buscar_sabanas(
     una acreencia que empieza con R (R07-…)."""
     if importlib.util.find_spec("openpyxl") is None:
         return None, None, ["falta openpyxl: no se leyeron las sábanas"]
-    candidatas: list[tuple[str, str]] = [(str(p), str(p)) for p in explicitas]
+    # (cómo leerla, de dónde es). Las sueltas se leen por su ruta; las de adentro de
+    # un ZIP, en memoria, sin sacarlas al disco.
+    candidatas: list[tuple] = [(("ruta", str(p)), str(p)) for p in explicitas]
     if not explicitas:
         for origen, rel, nombre in con.execute(
             "SELECT origen, ruta_relativa, nombre FROM archivos "
@@ -455,13 +468,37 @@ def buscar_sabanas(
         ):
             if "sabana" in _clave(nombre):
                 candidatas.append(
-                    (rc.ruta_para_abrir(raices[origen], rel), f"origen {origen}: {rel}")
+                    (("ruta", rc.ruta_para_abrir(raices[origen], rel)), f"origen {origen}: {rel}")
                 )
+        # La del recurso llega dentro de un ZIP, con la notificación. Si el mismo ZIP
+        # está repetido, se lee una sola vez (mismo nombre y mismo tamaño).
+        vistas: set = set()
+        for origen, rel, interno, tamano in con.execute(
+            "SELECT a.origen, a.ruta_relativa, m.nombre_interno, m.tamano FROM zip_miembros m "
+            "JOIN archivos a ON a.id = m.archivo_id WHERE lower(m.extension) IN ('xlsx', 'xlsm') "
+            "ORDER BY a.origen, a.ruta_relativa, m.nombre_interno"
+        ):
+            base = rc._base_del_nombre(interno)
+            if "sabana" not in _clave(base) or (base.lower(), tamano) in vistas:
+                continue
+            if (tamano or 0) > rc.TOPE_EN_MEMORIA:
+                continue
+            vistas.add((base.lower(), tamano))
+            candidatas.append(
+                (
+                    ("zip", rc.ruta_para_abrir(raices[origen], rel), interno),
+                    f"origen {origen}: {rel} → {interno}",
+                )
+            )
     inicial = recurso = None
     alertas = []
-    for ruta, donde in candidatas:
+    for como, donde in candidatas:
         try:
-            s = leer_sabana(ruta)
+            if como[0] == "zip":
+                with zipfile.ZipFile(como[1]) as zf:  # solo lectura, en memoria
+                    s = leer_sabana(zf.read(como[2]))
+            else:
+                s = leer_sabana(como[1])
         except Exception as e:  # noqa: BLE001 — un Excel dañado no detiene el cruce
             alertas.append(f"no se pudo leer la sábana de {donde}: {type(e).__name__}")
             continue
@@ -539,9 +576,11 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
     # El mismo contenido (la misma huella) bajo números de factura distintos. Solo
     # se puede saber con la etapa 2, que saca las huellas.
     numeros_por_huella: dict[str, set] = defaultdict(set)
+    docs_por_huella: dict[str, list[dict]] = defaultdict(list)
     for d in [x for v in pdf_de.values() for x in v] + sin_reclamar:
         if d.get("sha256"):
             numeros_por_huella[d["sha256"]].add(d["factura"]["numero"])
+            docs_por_huella[d["sha256"]].append(d)
     compartido: dict[str, set] = {}
     for numero, v in pdf_de.items():
         otros: set = set()
@@ -550,6 +589,31 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
         otros.discard(numero)
         if otros:
             compartido[numero] = otros
+    detalle_compartido = sorted(
+        (
+            {
+                "numeros": len(numeros),
+                "reclamadas": len(numeros & reclamadas.keys()),
+                "tamano": docs_por_huella[h][0]["tamano"],
+                "paginas": docs_por_huella[h][0].get("paginas"),
+                "origenes": sorted({d["origen"] for d in docs_por_huella[h]}),
+            }
+            for h, numeros in numeros_por_huella.items()
+            if len(numeros) > 1
+        ),
+        key=lambda x: -x["numeros"],
+    )
+    # Los PDF de factura, según la carpeta de adentro del ZIP donde vienen.
+    carpetas: dict[int, dict[str, dict]] = defaultdict(dict)
+    for d in [x for v in pdf_de.values() for x in v] + sin_reclamar:
+        c = carpetas[d["origen"]].setdefault(
+            carpeta_de_adentro(d), {"pdf": 0, "facturas": set(), "huellas": set()}
+        )
+        c["pdf"] += 1
+        if d["factura"]["numero"] in reclamadas:
+            c["facturas"].add(d["factura"]["numero"])
+        if d.get("sha256"):
+            c["huellas"].add(d["sha256"])
     return {
         "pdf_de": pdf_de,
         "acompanantes": acompanantes,
@@ -559,7 +623,51 @@ def relacionar(facturas: list[dict], docs: list[dict], nit: str) -> dict:
         "contenedores": contenedores,
         "compartido": compartido,
         "huellas_compartidas": sum(1 for v in numeros_por_huella.values() if len(v) > 1),
+        "detalle_compartido": detalle_compartido,
+        "carpetas": carpetas,
+        "nit": nit,
     }
+
+
+def carpeta_de_adentro(d: dict) -> str | None:
+    """La carpeta de adentro del ZIP donde viene un documento («» si va en la raíz del
+    ZIP). None si el documento va suelto, fuera de los ZIP."""
+    if d["contenedor"] is None:
+        return None
+    ruta = d["ruta_interna"].split("!/", 1)[-1].replace("\\", "/")
+    return ruta.rsplit("/", 1)[0] if "/" in ruta else ""
+
+
+# Las palabras de una carpeta que se pueden mostrar en el chat. Cualquier otra puede
+# ser el nombre de un paciente y sale enmascarada (GC-03).
+_PALABRAS_SEGURAS = frozenset(
+    "DOCUMENTOS DOCUMENTO SOPORTE SOPORTES DE DEL LA LAS LOS EL Y ACREENCIA ACREENCIAS "
+    "FACTURAS FACTURA CON SIN ANEXOS ANEXO LEGALES LEGAL RADICACION CUENTAS CUENTA "
+    "RECURSO REPOSICION CARPETA D07 CGU".split()
+)
+
+
+def carpeta_para_el_chat(carpeta: str | None, nit: str = "") -> str:
+    """La carpeta, con las palabras seguras a la vista y las demás enmascaradas: un año
+    (cuatro cifras o menos) y el NIT se ven; un número más largo, no, porque puede ser
+    una cédula. «FACTURAS 2021 SIN ANEXOS» queda igual; «JUAN PEREZ» queda «AAAA AAAAA»."""
+    if carpeta is None:
+        return "(sueltos, fuera de los ZIP)"
+    if carpeta == "":
+        return "(en la raíz del ZIP)"
+    salida = []
+    for trozo in re.split(r"([/\\\s_.\-]+)", carpeta):
+        limpio = _sin_tildes(trozo).upper()
+        if (
+            not trozo
+            or re.fullmatch(r"[/\\\s_.\-]+", trozo)
+            or (trozo.isdigit() and (len(trozo) <= 4 or trozo == nit))
+            or limpio in _PALABRAS_SEGURAS
+        ):
+            salida.append(trozo)
+        else:
+            salida.append(rc._enmascarar(trozo))
+    return "".join(salida)
 
 
 def _distintos(docs: list[dict]) -> int | None:
@@ -791,6 +899,33 @@ def armar_resumen(
                 else "ninguno"
             )
         )
+        for x in rel["detalle_compartido"][:5]:
+            paginas = "" if x["paginas"] is None else f", {rc._miles(x['paginas'])} páginas"
+            L.append(
+                f"    un mismo PDF con {rc._miles(x['numeros'])} números de factura"
+                f" ({rc._miles(x['reclamadas'])} reclamadas): {rc._miles(x['tamano'])} bytes{paginas},"
+                f" en el origen {', '.join(str(o) for o in x['origenes'])}"
+            )
+    L.append("")
+    L.append("LOS PDF DE FACTURA, SEGÚN LA CARPETA DE ADENTRO DEL ZIP")
+    L.append(
+        "  (las palabras que pueden ser un nombre salen enmascaradas: letras = A, números = 9)"
+    )
+    for o in origenes:
+        carpetas = rel["carpetas"].get(o) or {}
+        if not carpetas:
+            L.append(f"  origen {o}: ninguno")
+            continue
+        L.append(f"  origen {o}:")
+        orden = sorted(carpetas.items(), key=lambda kv: (-kv[1]["pdf"], str(kv[0])))
+        for carpeta, c in orden[:12]:
+            distintos = f" ({rc._miles(len(c['huellas']))} distintos)" if c["huellas"] else ""
+            L.append(
+                f"    {carpeta_para_el_chat(carpeta, rel['nit'])}: {rc._miles(c['pdf'])} PDF"
+                f" de {rc._miles(len(c['facturas']))} facturas reclamadas{distintos}"
+            )
+        if len(orden) > 12:
+            L.append(f"    … y {rc._miles(len(orden) - 12)} carpetas más (en el Excel)")
     L.append("")
     L.append("FACTURAS SEGÚN EN QUÉ ORÍGENES HAY UN PDF CON SU NÚMERO")
     combinaciones = Counter()
@@ -813,6 +948,26 @@ def armar_resumen(
         if hay_codigos:
             extra = f"{rc._miles(combinaciones_81[clave]):>10}{rc._miles(n - combinaciones_81[clave]):>10}"
         L.append(f"  {clave:{ancho}}{rc._miles(n):>10}{extra}")
+    L.append("")
+    L.append("FACTURAS SEGÚN EL AÑO DE LA FACTURA (fecha del CSV de la acreencia)")
+    titulos = ["reclamadas"] + [f"origen {o}" for o in origenes] + ["sin PDF"]
+    if hay_codigos:
+        titulos += ["con 8.1", "8.1 sin PDF"]
+    por_anio: dict[str, Counter] = defaultdict(Counter)
+    for f in facturas:
+        a = (f["fecha_iso"] or "")[:4] or "sin fecha"
+        donde = {d["origen"] for d in rel["pdf_de"].get(f["numero"], [])}
+        c = por_anio[a]
+        c["reclamadas"] += 1
+        for o in origenes:
+            c[f"origen {o}"] += o in donde
+        c["sin PDF"] += not donde
+        if hay_codigos and f["numero"] in con_81:
+            c["con 8.1"] += 1
+            c["8.1 sin PDF"] += not donde
+    L.append("  " + f"{'año':<10}" + "".join(f"{x:>13}" for x in titulos))
+    for a in sorted(por_anio):
+        L.append("  " + f"{a:<10}" + "".join(f"{rc._miles(por_anio[a][x]):>13}" for x in titulos))
     if recurso is not None:
         L.append("")
         L.append("LO QUE DIJO COMPARTA EN EL RECURSO, SEGÚN SI HAY PDF CON EL NÚMERO")
@@ -830,6 +985,8 @@ def armar_resumen(
                 f"  {dijo}: {rc._miles(cruce[(dijo, True)] + cruce[(dijo, False)])}"
                 f" (con PDF en algún origen: {rc._miles(cruce[(dijo, True)])})"
             )
+    if hay_codigos:
+        L += tabla_de_la_81(facturas, rel, origenes, recurso, con_81)
     L.append("")
     L.append("FECHA DENTRO DEL ZIP DE LOS PDF DE FACTURA, POR MES (solo lo que pasó la etapa 2)")
     for o in origenes:
@@ -878,6 +1035,56 @@ def armar_resumen(
         "  - Que no haya un PDF con el número no prueba que no se envió: puede tener otro nombre (GC-06)."
     )
     return "\n".join(L) + "\n"
+
+
+def tabla_de_la_81(
+    facturas: list[dict],
+    rel: dict,
+    origenes: dict[int, tuple[Path, str]],
+    recurso: dict | None,
+    con_81: set[str],
+) -> list[str]:
+    """Las facturas con la glosa 8.1, según si hay PDF con su número en la descarga de
+    la acreencia (el origen que trae el FUPD) y según lo que dijo Comparta en el
+    recurso, con lo reclamado y lo que alcanza el saldo de Comparta."""
+    de_la_acreencia = [o for o, (_raiz, pista) in origenes.items() if "FUPD" in pista]
+    donde = (
+        "en la descarga de la acreencia"
+        if de_la_acreencia
+        else "en algún origen (no se identificó la descarga de la acreencia)"
+    )
+    mirar = set(de_la_acreencia or origenes)
+    grupos: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
+    for f in facturas:
+        if f["numero"] not in con_81:
+            continue
+        hay = any(d["origen"] in mirar for d in rel["pdf_de"].get(f["numero"], []))
+        s = (recurso or {}).get("facturas", {}).get(f["numero"]) or {}
+        dijo = lo_que_dijo_en_el_recurso(s.get("observacion", "")) or "sin observación"
+        reclamado = f["reclamado"] or 0
+        saldo = (s["titulo"] - (s.get("pagos") or 0)) if s.get("titulo") is not None else reclamado
+        g = grupos[("con PDF" if hay else "sin PDF", dijo)]
+        g[0] += 1
+        g[1] += reclamado
+        g[2] += min(reclamado, max(saldo, 0))
+    L = ["", f"LA GLOSA 8.1, SEGÚN SI HAY PDF CON SU NÚMERO {donde.upper()}"]
+    L.append("  Y SEGÚN LO QUE DIJO COMPARTA EN EL RECURSO")
+    L.append(
+        "  (en juego: el menor entre lo reclamado y el saldo que registra Comparta, título − pagos)"
+    )
+    total = [0, 0, 0]
+    for (pdf, dijo), g in sorted(grupos.items(), key=lambda kv: (kv[0][0], -kv[1][0])):
+        L.append(f"  {pdf} · {dijo}")
+        L.append(
+            f"      {rc._miles(g[0])} facturas · reclamado ${rc._miles(g[1])}"
+            f" · en juego ${rc._miles(g[2])}"
+        )
+        total = [a + b for a, b in zip(total, g)]
+    L.append(
+        f"  total: {rc._miles(total[0])} facturas · reclamado ${rc._miles(total[1])}"
+        f" · en juego ${rc._miles(total[2])}"
+    )
+    return L
 
 
 # ═══════════════════════════════════════════════════════════════════════
