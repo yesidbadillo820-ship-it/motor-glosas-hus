@@ -184,7 +184,7 @@ español (propuesto):
 
 Y lo que hace a un texto de Yesid sonar a Yesid (propuesto, de su forma de
 trabajar):
-- el dato exacto en vez del adjetivo: «$73.200», «la factura HUS0000557765», «el
-  acta 899 del 22-10-2026»;
+- el dato exacto en vez del adjetivo: «$58.400», «la factura HUS0000900001», «el
+  acta del 3 de noviembre» (datos de ejemplo, inventados);
 - primero lo que se pide o se decide;
 - las palabras del área tal como son, repetidas sin miedo.

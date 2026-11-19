@@ -49,9 +49,26 @@ texto):
 
 **Comprobado:**
 - Las 12 pruebas del empaquetador pasan.
-- Un agente aparte, que solo tenía la skill, hizo dos pedidos de prueba: un correo
-  «de IA» para Nueva EPS y un WhatsApp a los gestores. El resultado está en LO QUE
-  SIGUE.
+- Un agente aparte, que solo tenía la skill, hizo dos pedidos de prueba:
+  - **un correo «de IA» para Nueva EPS:** salió corto y directo, con todos los
+    datos iguales (glosa 196519, factura HUS0000566116, $13.230, nota 276850,
+    30/10/2026) y sin un solo guion largo;
+  - **un WhatsApp a los gestores** sobre las dos fechas del acta 899: salió en
+    dos frases.
+- El agente también señaló lo que confundía, y se corrigió:
+  - **lo grave: los dos ejemplos de «después» traían datos que no estaban en el
+    «antes»** (una factura y una hora). Es justo lo que la skill prohíbe. Ahora
+    cada ejemplo usa solo los datos de su «antes», que son inventados (factura
+    HUS0000900001);
+  - un ofrecimiento al destinatario («si necesitan el soporte, se lo enviamos»)
+    es contenido, no una frase de asistente, y se queda;
+  - si una frase de molde trae un dato («En resumen, el valor queda
+    conciliado»), se quita el molde y se queda el dato;
+  - un nombre repetido puede quedar una vez, pero no se quita la única mención;
+  - la línea «Ojo:» va aparte, para que no se copie con el texto;
+  - las frases cortas no quieren decir puntos por todas partes;
+  - el catálogo usaba el acta 899 de octubre como ejemplo; se cambió por datos
+    inventados.
 
 #### PENDIENTE
 

@@ -35,14 +35,21 @@ Se usa de dos formas:
    Esos se copian **tal cual**. Humanizar cambia la forma, nunca el contenido. Si
    algo se ve mal (una suma que no da, una fecha imposible), no lo corrija en el
    texto: avíselo en una línea aparte, al final.
+
+   Un nombre que se repite puede quedar una sola vez, y «la E.S.E. Hospital
+   Universitario de Santander» puede quedar como «la ESE HUS» si el lector la
+   conoce. Lo que no se hace es quitar la única mención ni cambiar a quién se
+   refiere.
 3. **Reescribir.**
    - Lo importante primero: lo que se pide, lo que se informa o lo que se decide.
      El porqué va después, y solo si hace falta.
-   - Frases cortas, con sujeto y verbo concretos: «Aceptamos $73.200 de la glosa»
+   - Frases cortas, con sujeto y verbo concretos: «Aceptamos $58.400 de la glosa»
      en vez de «Se procede a la aceptación parcial del valor objeto de glosa».
    - Una idea por frase. Si una frase necesita tres comas, son dos frases. Pero
      no las deje todas del mismo largo: un texto donde todas las frases miden lo
      mismo también suena a máquina. Mezcle una larga con una de tres palabras.
+     Si al cortar quedan muchos puntos seguidos, junte dos frases con «y», «pero»
+     o «así que», como se habla.
    - Verbos simples: «es», «tiene», «hay». No «se erige como», «funge como» ni
      «cuenta con».
    - Repita la palabra del área en vez de buscarle sinónimos. La IA escribe «la
@@ -56,9 +63,18 @@ Se usa de dos formas:
      propósito para que «parezca humano».
 4. **Revisar con la lista de chequeo** del final, una por una.
 5. **Entregar** solo el texto final, listo para copiar.
-   - Sin «Aquí tienes…» antes ni «¿Quieres que…?» después.
+   - Sin «Aquí tienes…» antes ni «¿Quieres que…?» después: eso es usted hablando
+     con quien le pidió el texto, y no va en el texto.
    - Si alguien pidió ver qué cambió, va en una lista corta aparte.
-   - Si hubo un dato dudoso, una línea al final: «Ojo: …».
+   - Si hubo un dato dudoso, va después del texto, separado por una línea en
+     blanco y empezando con «Ojo:», para que no se copie con el texto.
+
+**Cuando quitar choca con conservar.** Si una frase de molde trae un dato o un
+compromiso, se quita el molde y se queda el dato.
+- «En resumen, el valor queda conciliado» → «el valor queda conciliado».
+- Un ofrecimiento al destinatario es contenido, no una frase de asistente:
+  «¿Desean que les enviemos el soporte?» → «Si necesitan el soporte, se lo
+  enviamos».
 
 ## La voz de Yesid
 
@@ -126,27 +142,32 @@ revisión a fondo. Lo mínimo que hay que evitar siempre:
 
 Antes:
 > Estimados señores: Cabe destacar que, en el marco de nuestro compromiso con la
-> excelencia, la E.S.E. HUS ha llevado a cabo una revisión exhaustiva de la glosa —
-> un proceso fundamental para garantizar la transparencia, la eficiencia y la
-> calidad. En resumen, se acepta parcialmente el valor de $73.200.
+> excelencia, la E.S.E. HUS ha llevado a cabo una revisión exhaustiva de la glosa de
+> la factura HUS0000900001 — un proceso fundamental para garantizar la
+> transparencia, la eficiencia y la calidad. En resumen, se acepta parcialmente el
+> valor de $58.400 y se ratifica el valor restante, según la respuesta adjunta.
 
 Después:
 > Buenos días.
 >
-> Revisamos la glosa de la factura HUS0000557765 y aceptamos $73.200. El resto se
-> mantiene por lo que dice la respuesta adjunta.
+> La ESE HUS revisó la glosa de la factura HUS0000900001. Acepta $58.400 y ratifica
+> el resto, como explica la respuesta adjunta.
 >
 > Quedo atento.
+
+(La factura, el valor y la respuesta adjunta ya estaban en el «antes». El «después»
+no agrega ningún dato.)
 
 **Mensaje al equipo.**
 
 Antes:
 > ¡Hola equipo! 🚀 Es importante recordar que hoy en día la radicación oportuna
 > juega un papel crucial: no es solo un trámite, es una oportunidad para crecer.
+> Recuerden que la radicación de la EPS vence hoy a las 4 p. m.
 
 Después:
-> Buenos días. Hoy vence la radicación de COOSALUD. Por favor, súbanlo antes de las
-> 4 p. m.
+> Buenos días. La radicación de la EPS vence hoy a las 4 p. m. Por favor, que no se
+> nos pase.
 
 ## Lo que esta skill no hace
 
