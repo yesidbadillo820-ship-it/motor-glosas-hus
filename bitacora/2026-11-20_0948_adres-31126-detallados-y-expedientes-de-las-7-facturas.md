@@ -42,20 +42,36 @@ Kirschner ($5.086 de $28.200), por mayor valor de la osteosíntesis.
   «ANULADA» o «ANTIGUA», y la del 31126 dice «FACT. ANTERIOR». Se arregló, con
   su prueba: ahora lee las 5 facturas que traen anulada.
 
+**Lo que se entregó** (`ENTREGA_ADRES_31126_20-11-2026.zip`), ya con el Excel
+del motor del 20-11 (`RTA_GLOSA_ADRES_PAQ_31126_20-11-2026.xlsx`, las 7 CERRADAS):
+- `DETALLADOS\`: los 7 en PDF, sin lo aceptado. La HUS473958 quedó en
+  **$3.791.061**: el clavo en $23.114 y el tornillo en $156.947. Se amarraron
+  por la descripción, porque el ADRES no trae código del material de
+  osteosíntesis. Las otras 6 quedaron iguales, celda por celda. En total quedan
+  **$29.083.044**.
+- `RTA_ADRES_EVIDENCIAS\`: las 7 hojas de respuesta. Solo la HUS473958 cambia
+  respecto a la del motor.
+- `CUADRE_SIN_ACEPTADO_31126.xlsx`, con la misma forma del 31112: 7 de 7
+  cuadran, y el bot de expedientes lo lee.
+- `RESPALDO\` (los Excel y las bitácoras) y el LEEME.
+- La orden del PC deja las respuestas y los detallados en el paquete y copia
+  cada certificado a la carpeta de su factura como «CERTIFICADO TOPE SOAT
+  <factura>.pdf», para que el bot lo ponga en OTROS. No pisa nada que ya
+  exista; se probó dos veces en un paquete de prueba. Después corre el bot de
+  expedientes en simulación.
+
 #### PENDIENTE
 
-- **El Excel del motor del 31126**, sacado el mismo día (AD-07). No llegó en el
-  zip del PC. Sin él no se le puede quitar lo aceptado a la HUS473958.
+- **La simulación del bot de expedientes en el PC.** Con lo que muestre, sigue el
+  piloto de una factura y después las demás.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
   La respuesta dice que se adjunta, pero no está en el paquete.
-- Después: los 7 detallados en PDF con su CUADRE, y los comandos del PC (las
-  respuestas y los detallados a su carpeta, los certificados a la carpeta de
-  cada factura, y el bot de expedientes en simulación, piloto y completo).
 
 #### LO QUE SIGUE
 
-1. Yesid sube el Excel del motor y la nota 277774.
-2. Detallados en PDF y CUADRE, y luego el armado con el piloto primero.
+1. Yesid corre la orden del PC y pega la pantalla de la simulación.
+2. El piloto de una factura, y después el armado de las demás. La HUS473958
+   va cuando esté su nota 277774.
 
 #### CHANGELOG
 
