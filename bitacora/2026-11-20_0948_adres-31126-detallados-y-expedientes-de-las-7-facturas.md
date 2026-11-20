@@ -82,12 +82,30 @@ estaba caído. Al tercero salió bien:
     paciente ni el número de la factura: el bot no pudo comprobar por dentro que
     sea de ella. Entra porque el gestor lo nombró con esa factura.
 
+**El piloto de la HUS474037** (20-11), que no tiene anulada. Se corrió con
+`--solo HUS474037 --aplicar --publicar --limpiar`.
+- **Resultado.** Se armó y pasó la comprobación: la epicrisis quedó de 93
+  páginas y la factura de 4. En su carpeta quedaron la epicrisis y la factura
+  nuevas; el XML ya era el mismo.
+- **Lo que salió de la carpeta.** Las 2 que había con ese nombre y el
+  certificado que se había copiado suelto pasaron a «4.SOPORTES RADICA INICIAL
+  - ANTERIOR 20-11-2026». No se borró nada.
+- **El certificado no se pegó otra vez.** Sus páginas ya estaban dentro de la
+  epicrisis del gestor. Si hubiera entrado como nuevo, el bot habría avisado
+  que «entraron estos soportes que estaban sueltos».
+- **Se reprodujo aquí** con un paquete de mentiras de la misma forma, y dio lo
+  mismo: 2 reemplazados y 1 sacado.
+
 #### PENDIENTE
 
-- **El piloto de una factura: la HUS474037**, que no tiene anulada. Va con
-  `--aplicar --publicar --limpiar`: deja los finales en su carpeta, y lo que
-  reemplacen o saquen pasa a «4.SOPORTES RADICA INICIAL - ANTERIOR <fecha>».
-  Después siguen las otras 6.
+- **La revisión antes de armar las otras 6.** Es una orden que solo lee el
+  inventario del bot y las notas de la carpeta de la HUS473958. Se le pidió a
+  Yesid el 20-11. Sirve para confirmar tres cosas:
+  - que los 7 certificados ya están dentro de su epicrisis;
+  - qué pasa con `FRA.pdf` y `HOJA DE GASTOS.pdf`, sueltos en la carpeta de la
+    HUS474116;
+  - en qué páginas están las notas 160017, 219141 y 277774.
+- **El armado de las otras 6.** Va después de esa revisión.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
   Según Yesid, está dentro de los soportes de esa factura («el pdf de la nota
   esta dentro de los soportes de esa facturta»). El bot la toma del folio de la
@@ -98,8 +116,8 @@ estaba caído. Al tercero salió bien:
 
 #### LO QUE SIGUE
 
-1. Yesid corre el piloto de la HUS474037 y pega la pantalla.
-2. El armado de las otras 6, comprobando las tres notas de la HUS473958.
+1. Yesid corre la revisión (solo lee) y pega lo que sale.
+2. El armado de las otras 6, si la revisión sale bien.
 
 #### CHANGELOG
 
