@@ -735,6 +735,23 @@ Fuera de la 8.1 quedan dos partidas:
 que `SOPORTES.1` a `.5`. Si es así, el CD prueba la entrega de las 1.132 facturas con PDF,
 pero no saca facturas del grupo D. El informe entregado el 19-11 todavía no lo dice.
 
+**La versión 2 (20-11).** Yesid: «necesito un informe de todo esto a medio dia». Se le
+entregó `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261120.docx`, sin membrete (GC-09), para
+guardarlo junto al del 19-11, sin reemplazarlo. En la vista previa del contenedor son 11
+páginas; en Word, con la Bookman, salen más. Tampoco está en el repositorio, porque trae las
+cifras del caso. Lo nuevo:
+- en lo esencial, las 609: 601 solo en listas ($224.131.482) y 8 con pista ($2.425.000), y
+  que el CD ya no promete salvarlas;
+- la sección 4.7, con la búsqueda: las partes de `SoportesDetalle`, el resultado y el CD
+  frente a la descarga, año por año;
+- el grupo D, los riesgos y el plan, que ahora empieza por el archivo de la Clínica, las 8
+  pistas y la búsqueda por paciente;
+- dos preguntas más para la apoderada, y las fuentes nuevas en el anexo A;
+- la nota de que las partes se descomprimieron dentro de la descarga original el 20-11.
+
+Faltaban los resúmenes de la lectura con `--demas` y de la búsqueda que Yesid estaba
+corriendo. Si cambian algo, sale otra versión.
+
 ## Lo que mostró la lectura con `--todas` y la búsqueda de las 10:05 (20-11)
 
 Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_095506.txt` y
