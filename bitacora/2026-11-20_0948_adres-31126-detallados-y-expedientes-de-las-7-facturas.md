@@ -71,13 +71,16 @@ del motor del 20-11 (`RTA_GLOSA_ADRES_PAQ_31126_20-11-2026.xlsx`, las 7 CERRADAS
   porque `Get-Item` no encontró el paquete; con `$p` vacío, la copia y el bot no
   recibieron la ruta.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
-  La respuesta dice que se adjunta, pero no está en el paquete.
+  Según Yesid, está dentro de los soportes de esa factura («el pdf de la nota
+  esta dentro de los soportes de esa facturta»). El bot la toma del folio de la
+  factura del gestor, junto con la 160017 y la 219141 de la anulada HUS267378.
+  Falta comprobar en la simulación que el folio de la factura traiga las tres.
+  El LEEME y la hoja REVISAR del CUADRE entregados todavía dicen que falta.
 
 #### LO QUE SIGUE
 
 1. Yesid corre la orden del PC y pega la pantalla de la simulación.
-2. El piloto de una factura, y después el armado de las demás. La HUS473958
-   va cuando esté su nota 277774.
+2. El piloto de una factura, y después el armado de las demás.
 
 #### CHANGELOG
 
