@@ -5802,6 +5802,34 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - la selección múltiple;
     - lo de la ficha (botones repetidos, «Eliminar» con confirmación);
     - F-10 (P-238).
+- **PN-68 · Glosín, el robotcito del motor.** Yesid, el 20-11-2026, con la
+  captura de una mascota sentada sobre la caja de escribir de otro programa y la
+  de «Analizar»: «como haria para tener una mascota interactiva en la pagina de
+  motor de glosas». Vio un prototipo con tres personajes originales y decidió:
+  - el personaje: «me gusta esa mascota sobre todo el robot con todas esa
+    interaciones pero hazlo mas bonito mas cariñoso que de ternura no miedo»;
+  - **encendida para todos**, con «Esconder» a un clic (le preguntó Claude:
+    ¿para todos o cada quien en «Mi cuenta»?): «encendida»;
+  - el nombre: «Glosín - ese me gusta» (lo propuso Claude, entre Glosín,
+    Sinaquito, Radi y Chispa);
+  - los colores: «que sus colores sean verde y azul como el logo de sinac».
+  - *Cómo quedó (20-11-2026):*
+    - el dibujo es original, con los colores de `static/sinac-logo.svg`;
+    - vive en `static/glosin.js`;
+    - en «Analizar» se sienta sobre la caja de la glosa; en las demás pantallas,
+      su carita va en la barra de arriba, para no tapar avisos ni botones;
+    - tocarlo da corazones y lo de hoy (el saludo de «Capa de Vida»:
+      `/vida/saludo`);
+    - piensa mientras se analiza, se alegra con el escrito, se preocupa si
+      falla, celebra lo radicado en la Bandeja y duerme a los 5 minutos sin uso;
+    - se queda quieto con movimiento reducido;
+    - «Mi cuenta» lo trae de vuelta.
+
+    Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`.
+  - *Lo propuso Claude:*
+    - las mejillas rosadas (la ternura) y el gorro rojo en Navidad, fuera de la
+      paleta de SINAC;
+    - la carita en la barra en vez de una esquina fija.
 
 ### Ya no se hace (cambiado después)
 
