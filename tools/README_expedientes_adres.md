@@ -98,7 +98,7 @@ REM    de cada factura y saca de ahí lo demás (lo guarda; no lo borra).
 ```
 
 La primera línea de la pantalla dice `Expedientes del ADRES · versión
-17-11-2026-G`. Si dice otra, el PC todavía no tiene esta versión: se corre
+20-11-2026-H`. Si dice otra, el PC todavía no tiene esta versión: se corre
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal).
 
 Al terminar, la pantalla trae:
@@ -165,6 +165,13 @@ previa» del Explorador de Windows: mientras muestra un PDF, lo tiene ocupado.
 
 Para devolver una carpeta a como estaba: se pasan a mano los archivos de
 `4. SOPORTES - ANTERIOR <fecha>` a su carpeta, encima de los nuevos.
+
+En la corrida siguiente, el bot no confunde la carpeta de lo anterior con la de
+soportes (versión `20-11-2026-H`). Antes sí lo hacía cuando la de soportes no se
+llamaba exactamente `4. SOPORTES`. En el 31126 se llama `4.SOPORTES RADICA
+INICIAL`, y la corrida de las demás facturas, después del piloto, se frenaba con
+«hay 2 carpetas que pueden ser «4. SOPORTES»». Con una versión anterior se le
+da la carpeta con `--soportes`.
 
 ## Dejar la carpeta solo con los finales (`--limpiar`)
 

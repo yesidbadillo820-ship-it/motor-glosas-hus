@@ -96,16 +96,53 @@ estaba caído. Al tercero salió bien:
 - **Se reprodujo aquí** con un paquete de mentiras de la misma forma, y dio lo
   mismo: 2 reemplazados y 1 sacado.
 
+**La revisión que solo lee** (20-11, después del piloto). Yesid pegó el final
+de la pantalla: faltó el comienzo, pero alcanzó.
+- **HUS473958: las tres notas sí están.** Van en las hojas 5, 6 y 7 del folio de
+  la factura que armó el gestor, que tiene 7 hojas: la 160017, la 219141 y la
+  277774. El bot toma ese folio desde la primera nota hasta el final, así que
+  entran las tres. Son las que dice su respuesta.
+- **HUS474116: el certificado ya está dentro de su epicrisis.** Pero en su
+  carpeta ya no están `FRA.pdf` ni `HOJA DE GASTOS.pdf`, y el listado del 20-11
+  al mediodía sí los traía. Su respuesta defiende las vendas ($6.400 y $4.200)
+  como «INSUMOS SOPORTADOS Y JUSTIFICADOS EN HOJA DE GASTOS». Por eso esa
+  factura no se arma hasta saber dónde está la hoja de gastos.
+- **HUS474037: quedó bien.** En su carpeta están los tres finales. En ANTERIOR
+  están la epicrisis y la factura viejas y el certificado, con los mismos
+  tamaños del listado de la mañana.
+- **Las notas de las demás.** Cada respuesta dice qué notas se adjuntan, y la
+  orden siguiente busca cada número en el folio final:
+  - HUS474005: 219139 y 219753;
+  - HUS474010: 219689;
+  - HUS474087: 219132 y 219746;
+  - HUS474116: 219087.
+- **La HUS474037 cita un folio.** Es la única respuesta del paquete que lo hace:
+  «NOTA RETROSPECTIVA FOLIO 18». Con la portada nueva y la respuesta adelante,
+  las hojas del gestor se corren una página. La orden siguiente mira en qué
+  hoja quedó esa nota. Si cambia, lo decide Yesid (AD-17).
+
+**Un error del bot que habría frenado la corrida de las demás.** Se halló en la
+prueba de mentiras, antes de mandarle la orden a Yesid.
+- **Qué pasaba.** Después del piloto queda la carpeta «4.SOPORTES RADICA INICIAL
+  - ANTERIOR 20-11-2026». El bot la tomaba por otra carpeta de soportes, y se
+  detenía con «hay 2 carpetas que pueden ser «4. SOPORTES»».
+- **Por qué en el 31112 no pasó.** Allá la carpeta se llamaba exactamente
+  «4. SOPORTES».
+- **Arreglo (versión 20-11-2026-H).** La carpeta de «… - ANTERIOR <fecha>» ya
+  no cuenta, con dos pruebas.
+- **Para hoy.** Mientras se fusiona, la orden le dice al bot cuál es la carpeta
+  con `--soportes`.
+
 #### PENDIENTE
 
-- **La revisión antes de armar las otras 6.** Es una orden que solo lee el
-  inventario del bot y las notas de la carpeta de la HUS473958. Se le pidió a
-  Yesid el 20-11. Sirve para confirmar tres cosas:
-  - que los 7 certificados ya están dentro de su epicrisis;
-  - qué pasa con `FRA.pdf` y `HOJA DE GASTOS.pdf`, sueltos en la carpeta de la
-    HUS474116;
-  - en qué páginas están las notas 160017, 219141 y 277774.
-- **El armado de las otras 6.** Va después de esa revisión.
+- **El armado de las otras 5.** Son la HUS473958, 473966, 474005, 474010 y
+  474087. Va con la orden del 20-11 por la tarde, que revisa, arma y vuelve a
+  revisar. La HUS473958 entra solo si su plan trae las hojas 5 a 7 como notas.
+- **La HUS474116 espera.** Falta saber qué pasó con `FRA.pdf` y
+  `HOJA DE GASTOS.pdf`. La orden los busca en todo el paquete y mira si la hoja
+  de gastos ya está dentro de la epicrisis.
+- **El folio 18 de la HUS474037.** Si la nota quedó en otra hoja, Yesid decide
+  si se corrige el número en la respuesta.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
   Según Yesid, está dentro de los soportes de esa factura («el pdf de la nota
   esta dentro de los soportes de esa facturta»). El bot la toma del folio de la
@@ -116,10 +153,19 @@ estaba caído. Al tercero salió bien:
 
 #### LO QUE SIGUE
 
-1. Yesid corre la revisión (solo lee) y pega lo que sale.
-2. El armado de las otras 6, si la revisión sale bien.
+1. Yesid corre la orden de las 5 y pega lo que sale.
+2. La HUS474116, cuando aparezca la hoja de gastos.
+3. Lo que decida Yesid del folio 18 de la HUS474037.
 
 #### CHANGELOG
+
+- `tools/expedientes_adres.py` (versión `20-11-2026-H`): `buscar_carpeta()` ya
+  no toma por carpeta del paquete la de «… - ANTERIOR <fecha>» que deja el bot
+  al publicar (`MARCA_ANTERIOR`, la misma que usa `carpeta_de_lo_anterior()`).
+- `tests/test_tools/test_expedientes_adres.py`:
+  `test_la_carpeta_de_lo_anterior_que_deja_el_bot_no_es_otra_de_soportes` y
+  `test_despues_del_piloto_la_corrida_siguiente_halla_sola_los_soportes`.
+- `tools/README_expedientes_adres.md`: la versión H y el porqué.
 
 - `tools/expedientes_adres.py`: `leer_anuladas()` reconoce «FACT. ANTERIOR»
   como la factura anulada.
