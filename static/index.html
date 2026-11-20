@@ -3459,6 +3459,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
+<!-- 20-11-2026 (PN-68): Glosín, el robotcito (también en la página nueva). -->
+<script src="/static/glosin.js"></script>
 <!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
      recarga sola sin perder lo que esté a medias. Va en la cabeza, antes que
      todo lo demás, para contar desde el principio lo que se le manda al motor. -->
@@ -5690,6 +5692,12 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <span>🔊 Sonidos de aviso</span>
             </label>
             <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Un tono corto cuando termina un análisis o se guarda un cambio. También queda guardado en este navegador.</div>
+            <!-- 20-11-2026 (PN-68): Glosín sale encendido para todos; aquí se esconde o se trae de vuelta. -->
+            <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem;margin-top:.7rem">
+              <input type="checkbox" id="toggle-glosin" onchange="toggleGlosin(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
+              <span>🤖 Glosín, el robotcito</span>
+            </label>
+            <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Lo acompaña en la barra de arriba y en «Analizar»: le cuenta lo de hoy y se alegra con lo que radica. Queda guardado en este navegador.</div>
           </div>
           <div class="form-card">
             <h3>Atajos <span>de texto</span></h3>
@@ -10553,7 +10561,36 @@ document.addEventListener('DOMContentLoaded', function(){
   setTimeout(function(){
     var c = document.getElementById('toggle-sonidos');
     if(c){ c.checked = localStorage.getItem('sonidos_off') !== '1'; }
+    pintarToggleGlosin();
   }, 1100);
+});
+// 20-11-2026 (PN-68): Glosín sale encendido para todos (Yesid: «encendida»);
+// «Esconder a Glosín», en su globo, lo quita, y esta casilla lo trae de vuelta.
+function pintarToggleGlosin(){
+  var g = document.getElementById('toggle-glosin');
+  if(g && window.Glosin) g.checked = !Glosin.escondido();
+}
+window.addEventListener('storage', function(e){ if(e.key === 'hus_glosin_escondido') pintarToggleGlosin(); });
+function toggleGlosin(activado){
+  if(!window.Glosin) return;
+  if(activado){
+    Glosin.mostrar();
+    toast('Glosín volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
+  } else {
+    Glosin.esconder();
+    toast('Glosín se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
+  }
+}
+// Glosín se sienta sobre la caja de la glosa, en «Analizar».
+document.addEventListener('DOMContentLoaded', function(){
+  var cajaGlosa = document.getElementById('pa-caja');
+  if(!window.Glosin || !cajaGlosa) return;
+  Glosin.montar(cajaGlosa, {
+    modo: 'caja',
+    // La página de siempre va en el marco de la nueva: la dirección es la de arriba.
+    ir: function(hash){ try{ (window.top || window).location.hash = hash; }catch(e){ location.hash = hash; } },
+    avisar: function(texto){ if(typeof toast === 'function') toast('Glosín', texto, 'info'); }
+  });
 });
 
 // ── Auto-detección de EPS en el texto pegado de la glosa (17-jun-2026) ──
@@ -10808,7 +10845,7 @@ function tab(btn,id){
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
   if(id==='usuarios'){ loadUsuarios(); }
   // 12-11-2026: «Mi cuenta», lo que es de cada persona.
-  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); }
+  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); pintarToggleGlosin(); }
   if(id==='conciliacion'){
     mesaListar();
     // PN-48 (19-11-2026): desde la ficha de una glosa llega con su entidad.
@@ -23975,6 +24012,8 @@ async function analizar(modoOverride){
 // lo objetado (422). Repetir la misma cifra daría lo mismo y volvía a pagar la
 // IA: el botón pregunta otra vez el valor (paPedirOtroValor).
 function mostrarErrorAnalisis(titulo, motivo, otroValor){
+  // Glosín se preocupa (PN-68): abajo sale qué pasó.
+  try{ if(window.Glosin) Glosin.estado('preocupada', 'Uy, no se pudo analizar: ' + titulo + '. Abajo dice qué pasó.'); }catch(_){}
   // «Los datos del formulario siguen ahí»: y si llega una versión nueva, la
   // recarga los espera y los guarda (static/version-nueva.js, revisión del
   // 28-10). El análisis se manda en dos tiempos: el motor acepta el envío y
@@ -39406,6 +39445,8 @@ document.addEventListener('keydown', (e) => {
           const prev = document.getElementById('pa-preview-vivo');
           if(prev && btn.disabled) prev.classList.remove('active');
         }catch(_){}
+        // Glosín piensa mientras se analiza (PN-68).
+        try{ if(btn.disabled && window.Glosin) Glosin.estado('pensando'); }catch(_){}
       }, 0);
     });
   };
@@ -39433,6 +39474,8 @@ document.addEventListener('keydown', (e) => {
       html.indexOf('refinar-inline-status') >= 0;
     if(tieneDic && !_paLastDictamenSeen){
       _paLastDictamenSeen = true;
+      // Glosín se alegra: ya está el escrito (PN-68).
+      try{ if(window.Glosin) Glosin.estado('saluda', '¡Listo! Ya está el escrito. Revíselo antes de radicar.'); }catch(_){}
       try{
         PA_AGENTES_DEFINICION.forEach(a => paSetAgentState(a.id, 'done'));
         setTimeout(() => {

@@ -634,6 +634,9 @@ body:has(#banner-festivo-global) #app { height: calc(100vh - 34px); }
 /* F3 (revisión del 20-11): cinco pestañas a la vista y las demás detrás de
    «Más». Sin esta regla, el display de .bj-pestana le gana a «hidden». */
 .bj-pestana[hidden] { display: none; }
+/* 20-11-2026 (PN-68): el lugar de Glosín en la barra de arriba (static/glosin.js). */
+.v2-glosin { display: inline-flex; align-items: center; margin-right: 2px; }
+@media (max-width: 560px) { .v2-glosin { display: none; } }
 .bj-mas { color: var(--st-azul-boton); }
 .bj-cifra { font-family: var(--font-mono); font-size: .76rem; font-weight: 600; padding: 1px 6px; border-radius: var(--r-sm); background: var(--st-papel-medio); color: var(--st-azul); }
 .bj-pestana-rojo .bj-cifra { background: var(--st-rojo-suave); color: var(--st-rojo-tinta); }

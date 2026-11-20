@@ -1242,6 +1242,8 @@
           body: { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null },
         }).then(function () {
           V2.aviso('Radicación registrada: N° ' + numero + '.', 'ok');
+          // Glosín celebra (PN-68).
+          if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
           recargar(cont, f);
         });
       }

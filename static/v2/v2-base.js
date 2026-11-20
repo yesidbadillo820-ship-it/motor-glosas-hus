@@ -540,6 +540,9 @@
     var def = pantallas[d.id];
     var cont = document.getElementById('v2-pantalla');
     if (!def || !cont) return;
+    // Glosín (PN-68): en «Analizar» se sienta sobre la caja de la glosa, en la
+    // página de siempre; la carita de la barra se aparta mientras tanto.
+    if (window.Glosin) Glosin.pausar(d.id === 'analizar');
     // 20-11-2026 (PN-63), Yesid: «No basta con ocultar botones visualmente».
     // Lo que el menú no le da al gestor tampoco se le abre escribiendo la
     // dirección (#/entrada, #/informes…): sale el motivo, no la pantalla. Es la
@@ -772,6 +775,19 @@
     paso('menú', pintarMenu);
     if (!location.hash) history.replaceState(null, '', '#/inicio');
     paso('entidades', llenarEntidades);
+    // 20-11-2026 (PN-68): Glosín, el robotcito, en la barra de arriba
+    // (static/glosin.js). Antes de pintar la pantalla, para que se aparte si
+    // la primera es «Analizar», donde se sienta sobre la caja de la glosa.
+    paso('glosín', function () {
+      if (!window.Glosin) return;
+      Glosin.montar(document.getElementById('v2-glosin'), {
+        modo: 'barra',
+        ir: V2.ir,
+        avisar: function (texto) {
+          V2.aviso(texto);
+        },
+      });
+    });
     paso('pantalla', mostrarLaDeLaDireccion);
     paso('insignias', function () {
       if (leerDireccion().id !== 'inicio') V2.actualizarInsignias();
