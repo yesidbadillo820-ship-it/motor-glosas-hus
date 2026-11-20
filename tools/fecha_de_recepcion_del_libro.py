@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -69,9 +69,11 @@ def _mostrar(d: dict) -> None:
     print("=" * ANCHO)
 
 
-def ruta_de_la_lista(hoy: date) -> Path:
-    """En Documentos de quien lo corre: el autodespliegue limpia el repositorio."""
-    return Path.home() / "Documents" / f"FECHAS_RECEPCION_DEL_LIBRO_{hoy:%d%m%Y}.xlsx"
+def ruta_de_la_lista(momento: datetime) -> Path:
+    """En Documentos de quien lo corre: el autodespliegue limpia el repositorio.
+    Con la hora en el nombre: el 19-11-2026, un ensayo corrido después de
+    --arreglar pisó la lista de lo que se había cambiado (PN-62)."""
+    return Path.home() / "Documents" / f"FECHAS_RECEPCION_DEL_LIBRO_{momento:%d%m%Y_%H%M}.xlsx"
 
 
 def guardar_lista(hallazgos: list[dict], ruta: Path) -> Path:
@@ -157,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         d = fechas.diagnostico(db, hoy=hoy)
         _mostrar(d)
-        ruta = guardar_lista(d["hallazgos"], args.lista or ruta_de_la_lista(hoy))
+        ruta = guardar_lista(d["hallazgos"], args.lista or ruta_de_la_lista(datetime.now()))
         print(f"Lista en Excel: {ruta}")
         if not (args.piloto or args.arreglar):
             print("Solo se leyó. Para poner las fechas: --piloto (una glosa) o --arreglar (todas).")
