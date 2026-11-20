@@ -671,6 +671,16 @@ F5, F6 y F7. Lo propuso Claude, para empezar:
   - F-10 (P-238).
 
   Que la ficha avance sola después de cada acción no se hizo: se pregunta antes.
+- **F3, segunda tanda (tercer «sigue»):**
+  - cinco pestañas a la vista y «Más», con la escogida siempre visible;
+  - la entidad con la lista de las que conoce el motor;
+  - el buscador con #glosa y NIT.
+
+  Falta de F3:
+  - la selección múltiple;
+  - los botones repetidos de la ficha;
+  - «Eliminar» con confirmación y «Deshacer»;
+  - F-10 (P-238).
 
 ---
 
