@@ -464,6 +464,62 @@ cd C:\motor-glosas\repo
 .\tools\BUSCAR_PENDIENTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
 ```
 
+## Las glosadas con y sin soportes, para buscarlas (20-11)
+
+Lo pidió Yesid el 20-11, con el cruce del 19-11 a la 1 de la tarde en la mano: «aca sale
+esto chorro de facturas y supestamenta todas tienen soporte yo solo necesito las que me
+glosaron y de esas cuales tienen y cuales no para buscarlas».
+- Ese cruce (`RELACION_FACTURA_SOPORTE_20261119_130434.xlsx`) es de la versión 1. Ni trae la
+  columna de la glosa 8.1.
+- Además, el cruce solo dice si hay un PDF con el número de la factura. «Tiene PDF» no
+  quiere decir «tiene soporte»: lo que trae el PDF lo dice la etapa 5.
+
+**Qué hace** `tools\GLOSADAS_SOPORTES_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/glosadas_soportes.py`:
+1. **Toma solo las facturas con la 8.1.**
+2. **Pone cada una en un grupo** por el tipo de su PDF, el de la etapa 5:
+   - **A.** con soportes de la atención;
+   - **B.** solo papeles administrativos;
+   - **C.** solo la factura;
+   - **D.** sin PDF con su número en ningún origen.
+
+   Las que tuvieran PDF sin leer, o sin nada que se reconozca, van en hojas aparte. Hoy, en
+   la 8.1, no hay ninguna.
+3. **De cada una dice:**
+   - la plata reclamada y la que está en juego;
+   - lo que dijo Comparta en el recurso;
+   - qué trae el PDF y en qué página, y dónde está el PDF;
+   - si está en la descarga de la acreencia;
+   - qué hacer para buscarla.
+
+   A las que no tienen PDF en la descarga de la acreencia les suma lo que halló la búsqueda
+   de las pendientes, con las mismas reglas de `buscar_pendientes.py`.
+4. **El resumen para el chat** da la plata de cada grupo. El informe dejó «[en el Excel]» la
+   de los grupos B y C.
+
+**Qué no hace:** no vuelve a leer los PDF. Si falta la etapa 5, lo dice y para. Que una
+factura esté en el A no prueba que el soporte cumpla el Anexo 5. Que esté en el C o en el D no
+prueba que no se atendió (GC-06).
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `GLOSADAS_CON_Y_SIN_SOPORTES_<fecha>.xlsx`, con las hojas Resumen, Todas, A_Con_soportes, B_Solo_administrativos, C_Solo_la_factura y D_Sin_PDF. En cada hoja, lo que más plata tiene en juego va primero |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_GLOSADAS_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. Tarda un par de minutos.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\GLOSADAS_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Se probó con carpetas inventadas: 9 pruebas nuevas. Se dañó el código a propósito en 10
+partes, y las pruebas lo atraparon las 10 veces. La primera tanda atrapó 9. Faltaba una
+prueba con pagos, porque en las facturas de prueba lo en juego era igual a lo reclamado.
+
 ## Etapa 5: qué trae cada página del PDF de cada factura (19-11)
 
 Lo pidió Yesid el 19-11: «si de las facturas glosadas que son tantas si trae el soporte
