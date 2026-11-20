@@ -33,6 +33,7 @@ from app.core.tz import a_utc
 from app.database import get_db
 from app.models.db import AgentePCRecord, TrabajoBotRecord, UsuarioRecord
 from app.core.logging_utils import logger
+from app.services import asignacion_de_facturas as asignacion
 from app.services import bots_hus, cola_bots, envios_factura
 
 router = APIRouter(prefix="/bots", tags=["bots"])
@@ -80,7 +81,26 @@ class FinalizarIn(BaseModel):
     error: str = Field(default="", max_length=4000)
 
 
-def _trabajo_dict(t: TrabajoBotRecord) -> dict:
+def _trabajo_dict(t: TrabajoBotRecord, usuario=None) -> dict:
+    """El trabajo como lo ve `usuario`. 20-11-2026 (PN-65): el gestor ve el
+    estado de todos (si el robot está ocupado, en cola o falló), pero el
+    detalle —parámetros, avance, registro y error, que nombran facturas— solo
+    de lo que pidió él. Sin `usuario` (llamadas internas), completo."""
+    d = _trabajo_completo(t)
+    if usuario is not None and not asignacion.es_de_quien_lo_pidio(usuario, t.pedido_por):
+        d.update(
+            {
+                "parametros": {},
+                "progreso": "En curso" if t.estado == "RECLAMADO" else None,
+                "error": "Falló" if t.error else None,
+                "registro": None,
+                "detalle_oculto": asignacion.LO_PIDIO_OTRA_PERSONA,
+            }
+        )
+    return d
+
+
+def _trabajo_completo(t: TrabajoBotRecord) -> dict:
     return {
         "id": t.id,
         "bot_id": t.bot_id,
@@ -135,7 +155,7 @@ def _estadisticas(trabajos: list[TrabajoBotRecord]) -> dict:
     }
 
 
-def _ficha_viva(b, trabajos: list[TrabajoBotRecord]) -> dict:
+def _ficha_viva(b, trabajos: list[TrabajoBotRecord], usuario=None) -> dict:
     pendientes = [t for t in trabajos if t.estado == "PENDIENTE"]
     corriendo = next((t for t in trabajos if t.estado == "RECLAMADO"), None)
     cerrados = [t for t in trabajos if t.estado in ("TERMINADO", "ERROR", "CANCELADO")]
@@ -154,9 +174,9 @@ def _ficha_viva(b, trabajos: list[TrabajoBotRecord]) -> dict:
         {
             "estado": estado,
             "pendientes": len(pendientes),
-            "trabajo_corriendo": _trabajo_dict(corriendo) if corriendo else None,
-            "ultima_ejecucion": _trabajo_dict(ultimo) if ultimo else None,
-            "ultimo_error": _trabajo_dict(ultimo_error) if ultimo_error else None,
+            "trabajo_corriendo": _trabajo_dict(corriendo, usuario) if corriendo else None,
+            "ultima_ejecucion": _trabajo_dict(ultimo, usuario) if ultimo else None,
+            "ultimo_error": _trabajo_dict(ultimo_error, usuario) if ultimo_error else None,
             "total_corridas": len(cerrados),
             **_estadisticas(trabajos),
         }
@@ -164,7 +184,23 @@ def _ficha_viva(b, trabajos: list[TrabajoBotRecord]) -> dict:
     return ficha
 
 
-def _lote_dict(lote, tarea) -> dict:
+def _lote_dict(lote, tarea, usuario=None) -> dict:
+    d = _lote_completo(lote, tarea)
+    if usuario is not None and not asignacion.es_de_quien_lo_pidio(usuario, lote.creado_por):
+        # PN-65: el lote de otro gestor dice su estado, no sus facturas.
+        d.update(
+            {
+                "archivo": None,
+                "tarea_error": "Falló" if d.get("tarea_error") else None,
+                "resumen": None,
+                "solo_factura": None,
+                "detalle_oculto": asignacion.LO_PIDIO_OTRA_PERSONA,
+            }
+        )
+    return d
+
+
+def _lote_completo(lote, tarea) -> dict:
     return {
         "id": lote.id,
         "archivo": lote.nombre_archivo,
@@ -181,7 +217,7 @@ def _lote_dict(lote, tarea) -> dict:
     }
 
 
-def _enriquecer_con_lotes(db, b, ficha: dict) -> dict:
+def _enriquecer_con_lotes(db, b, ficha: dict, usuario=None) -> dict:
     """Los bots que van por Lotes muestran SU cola real en la tarjeta:
     el lote en curso (o el último), sus facturas y en qué equipo corre.
     El estado de la tarjeta sale del lote, no de la cola universal."""
@@ -210,7 +246,7 @@ def _enriquecer_con_lotes(db, b, ficha: dict) -> dict:
             .order_by(TareaLoteRecord.id.desc())
             .first()
         )
-        detallados.append(_lote_dict(lote, tarea))
+        detallados.append(_lote_dict(lote, tarea, usuario))
     ficha["lotes"] = detallados
     ultimo = detallados[0]
     if ultimo["estado"] == "EN_PROCESO" or ultimo["tarea_estado"] == "RECLAMADA":
@@ -305,8 +341,10 @@ def cola_de_trabajos(
     filas = db.query(TrabajoBotRecord).order_by(TrabajoBotRecord.id.desc()).limit(100).all()
     abiertos = [t for t in filas if t.estado in ESTADOS_ABIERTOS]
     return {
-        "abiertos": [_trabajo_dict(t) for t in abiertos],
-        "recientes": [_trabajo_dict(t) for t in filas if t.estado not in ESTADOS_ABIERTOS][:30],
+        "abiertos": [_trabajo_dict(t, current_user) for t in abiertos],
+        "recientes": [
+            _trabajo_dict(t, current_user) for t in filas if t.estado not in ESTADOS_ABIERTOS
+        ][:30],
     }
 
 
@@ -385,8 +423,9 @@ def detalle_trabajo(
     t = db.get(TrabajoBotRecord, trabajo_id)
     if not t:
         raise HTTPException(404, "Trabajo no encontrado")
-    d = _trabajo_dict(t)
-    d["registro"] = (t.registro or "")[:20000] or None  # acá sí completo
+    d = _trabajo_dict(t, current_user)
+    if not d.get("detalle_oculto"):
+        d["registro"] = (t.registro or "")[:20000] or None  # acá sí completo
     return d
 
 
@@ -452,9 +491,9 @@ def tablero_de_bots(
     por_bot = _trabajos_por_bot(db)
     grupos: dict[str, list[dict]] = {}
     for b in bots_hus.catalogo():
-        ficha = _ficha_viva(b, por_bot.get(b.id, []))
+        ficha = _ficha_viva(b, por_bot.get(b.id, []), current_user)
         if b.disparo == "lotes":
-            ficha = _enriquecer_con_lotes(db, b, ficha)
+            ficha = _enriquecer_con_lotes(db, b, ficha, current_user)
         grupos.setdefault(b.grupo, []).append(ficha)
     abiertos = sum(1 for ts in por_bot.values() for t in ts if t.estado in ESTADOS_ABIERTOS)
     return {
@@ -482,10 +521,10 @@ def detalle_bot(
         .limit(30)
         .all()
     )
-    ficha = _ficha_viva(b, trabajos)
+    ficha = _ficha_viva(b, trabajos, current_user)
     if b.disparo == "lotes":
-        ficha = _enriquecer_con_lotes(db, b, ficha)
-    ficha["historial"] = [_trabajo_dict(t) for t in trabajos]
+        ficha = _enriquecer_con_lotes(db, b, ficha, current_user)
+    ficha["historial"] = [_trabajo_dict(t, current_user) for t in trabajos]
     return ficha
 
 
@@ -552,6 +591,13 @@ def cancelar_bot(
     )
     if not abiertos:
         raise HTTPException(409, "Ese bot no tiene trabajos abiertos para cancelar")
+    # PN-65: el gestor cancela lo que pidió él, no lo de otro gestor.
+    abiertos = [t for t in abiertos if asignacion.es_de_quien_lo_pidio(current_user, t.pedido_por)]
+    if not abiertos:
+        raise HTTPException(
+            409,
+            "Los trabajos abiertos de ese robot los pidió otra persona: no se cancelan desde aquí.",
+        )
     for t in abiertos:
         t.estado = "CANCELADO"
         t.terminado_en = datetime.now(timezone.utc)
@@ -574,14 +620,20 @@ def reintentar_bot(
     parámetros."""
     if bots_hus.obtener(bot_id) is None:
         raise HTTPException(404, f"No existe el bot '{bot_id}'")
-    ultimo = (
+    fallidos = (
         db.query(TrabajoBotRecord)
         .filter(
             TrabajoBotRecord.bot_id == bot_id,
             TrabajoBotRecord.estado.in_(("ERROR", "CANCELADO")),
         )
         .order_by(TrabajoBotRecord.id.desc())
-        .first()
+        .limit(200)
+        .all()
+    )
+    # PN-65: el gestor reintenta el suyo, con sus mismos datos; nunca el de otro.
+    ultimo = next(
+        (t for t in fallidos if asignacion.es_de_quien_lo_pidio(current_user, t.pedido_por)),
+        None,
     )
     if ultimo is None:
         raise HTTPException(409, "Ese bot no tiene un trabajo fallido o cancelado para reintentar")
@@ -621,4 +673,4 @@ def historial_bot(
         .limit(30)
         .all()
     )
-    return {"bot_id": bot_id, "trabajos": [_trabajo_dict(t) for t in filas]}
+    return {"bot_id": bot_id, "trabajos": [_trabajo_dict(t, current_user) for t in filas]}

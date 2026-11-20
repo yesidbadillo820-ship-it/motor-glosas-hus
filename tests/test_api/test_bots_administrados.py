@@ -263,7 +263,10 @@ class TestLotesEnLaTarjeta:
         from app.models.db import LoteRecord, TareaLoteRecord
 
         lote = LoteRecord(
-            creado_por="ana@hus.gov.co",
+            # El que mira la tarjeta es el gestor que lo subió (PN-65: el de otro
+            # gestor dice su estado, no su archivo ni su error; eso lo cuida
+            # test_el_gestor_ve_solo_sus_facturas.py).
+            creado_por="auditor@hus.gov.co",
             pagador=pagador,
             nombre_archivo=f"LOTE_{pagador}.xlsx",
             estado=estado,
@@ -290,7 +293,7 @@ class TestLotesEnLaTarjeta:
         assert coo["lotes"][0]["archivo"] == "LOTE_COOSALUD.xlsx"
         assert coo["lotes"][0]["total_facturas"] == 45
         assert coo["lotes"][0]["equipo"] == "PC-CARTERA-02"
-        assert coo["lotes"][0]["creado_por"] == "ana@hus.gov.co"
+        assert coo["lotes"][0]["creado_por"] == "auditor@hus.gov.co"
 
     def test_lote_con_error_pone_la_tarjeta_en_error(self, cliente, db_session):
         self._lote(

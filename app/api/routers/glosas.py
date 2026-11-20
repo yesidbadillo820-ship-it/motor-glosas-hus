@@ -26,7 +26,13 @@ from app.repositories.audit_repository import AuditRepository
 from app.services.glosa_service import GlosaService
 from app.core.config import get_settings
 from app.core.logging_utils import set_request_id, logger
-from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
+from app.api.deps import (
+    get_auditor_o_superior,
+    get_coordinador_o_admin,
+    get_coordinador_o_admin_no_gestor,
+    get_no_gestor,
+    get_usuario_actual,
+)
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
@@ -5205,7 +5211,7 @@ async def _procesar_fila_en_background(
 async def preview_importar_masiva(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """IM Fase 1.2: previsualiza el lote SIN procesar.
 
@@ -5343,7 +5349,7 @@ async def importar_glosas_masiva(
     request: ImportacionMasivaRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """
     Importa glosas masivamente desde texto pegado de Excel.
@@ -5452,7 +5458,7 @@ def listar_lotes_importacion(
     page: int = 1,
     per_page: int = 20,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.3: historial paginado de lotes anteriores.
 
@@ -5508,7 +5514,7 @@ def listar_lotes_importacion(
 def status_lote(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.3: estado actual de un lote — usado por el polling del
     frontend cada 3 segundos para actualizar la barra de progreso."""
@@ -5545,7 +5551,7 @@ def status_lote(
 def cancelar_lote(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.4: marca un lote como CANCELADO. Las filas que YA estaban
     en el queue de background_tasks van a seguir procesandose (FastAPI
@@ -5578,7 +5584,7 @@ def cancelar_lote(
 def exportar_lote_csv(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.4: exporta a CSV los detalles del lote (params + errores +
     glosas creadas) para forensia / reporte SuperSalud."""
@@ -5734,7 +5740,7 @@ async def retry_fila_lote(
     fila_payload: dict,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F2: re-ejecuta una fila específica que fallo en un lote
     anterior. El payload debe traer las 8 campos: eps, factura, valor,
@@ -5803,7 +5809,7 @@ async def retry_fila_lote(
 def check_lote_duplicado(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """IM F1.4: detecta si el texto pegado coincide con un lote
     procesado anteriormente (texto_hash matching). Permite advertir

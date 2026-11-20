@@ -31,7 +31,7 @@ from app.models.db import (
 )
 from app.services import bots_hus
 from tests.test_api import test_entrada_unica_api as _api
-from tests.test_api.test_entrada_unica_api import COORD, GESTOR, OTRO, _subir
+from tests.test_api.test_entrada_unica_api import COORD, GESTOR, _subir
 
 # Las piezas de prueba de las rutas de la entrada única (la base en memoria y el
 # cliente con el usuario que se escoja), las mismas para estas pruebas.
@@ -53,7 +53,7 @@ def llave_del_agente(monkeypatch):
 
 @pytest.fixture
 def proceso(como):
-    c = como(GESTOR)
+    c = como(COORD)
     pid = _subir(c).json()["id"]
     return c, pid
 
@@ -100,7 +100,7 @@ def test_la_revision_previa_encola_el_robot_con_el_libro_del_proceso(proceso, ba
     assert r.status_code == 202, r.text
     (t,) = _trabajos(base)
     parametros = json.loads(t.parametros)
-    assert t.bot_id == "mutual-responder" and t.pedido_por == GESTOR.email
+    assert t.bot_id == "mutual-responder" and t.pedido_por == COORD.email
     assert parametros == {
         "revisar": True,
         "cdp": "http://127.0.0.1:9222",
@@ -171,7 +171,7 @@ def test_enviar_necesita_la_casilla_de_autorizacion_y_los_textos(proceso, base):
     envio = _facturas(c, pid)[F1]["envio"]
     assert (envio["estado"], envio["autorizado_por"], envio["sin_nota_de_ajuste"]) == (
         "EN_EJECUCION",
-        GESTOR.email,
+        COORD.email,
         False,
     )
     autorizacion = [e for e in _historial(c, pid) if e["accion"] == "AUTORIZACION_ENVIO"]
@@ -180,7 +180,7 @@ def test_enviar_necesita_la_casilla_de_autorizacion_y_los_textos(proceso, base):
     assert len(autorizacion) == 1
     assert f"autorizó enviar la {F1}" in autorizacion[0]["detalle"]
     assert "el robot no la envía" in autorizacion[0]["detalle"]
-    assert autorizacion[0]["usuario"] == GESTOR.email
+    assert autorizacion[0]["usuario"] == COORD.email
 
 
 def test_enviar_sin_la_nota_de_ajuste_es_de_una_sola_factura(proceso, base):
@@ -343,7 +343,7 @@ def test_de_punta_a_punta_la_cola_el_robot_y_la_pantalla(proceso, base):
 def test_la_tarjeta_de_bots_tambien_anota_y_el_registro_sirve_de_respaldo(como, base):
     """Lanzado desde la pantalla de Bots, sin proceso: el estado se anota igual, y si
     el robot no pudo avisar directo, la línea RESULTADO_BOT del registro alcanza."""
-    c = como(GESTOR)
+    c = como(COORD)
     r = c.post(
         "/bots/mutual-responder/ejecutar",
         json={
@@ -385,7 +385,7 @@ def test_la_tarjeta_de_bots_tambien_anota_y_el_registro_sirve_de_respaldo(como, 
 
 
 def test_si_el_robot_se_cae_enviando_queda_por_comprobar(como, base):
-    c = como(GESTOR)
+    c = como(COORD)
     c.post(
         "/bots/mutual-responder/ejecutar",
         json={
@@ -408,13 +408,13 @@ def test_si_el_robot_se_cae_enviando_queda_por_comprobar(como, base):
     base.expire_all()
     fila = base.query(EnvioFacturaRecord).one()
     assert fila.estado == "PENDIENTE_DE_COMPROBACION" and "no se sabe si salió" in fila.explicacion
-    assert fila.autorizado_por == GESTOR.email
+    assert fila.autorizado_por == COORD.email
     error = base.query(SugerenciaRecord).filter_by(regla="ERROR_DEL_ROBOT").one()
     assert error.categoria == "CODIGO" and error.factura == "HUS0000572027"
 
 
 def test_cancelar_desde_bots_devuelve_la_revision_a_como_estaba(como, base):
-    c = como(GESTOR)
+    c = como(COORD)
     c.post(
         "/bots/mutual-responder/ejecutar",
         json={
@@ -466,10 +466,14 @@ def test_la_evidencia_del_envio_queda_en_el_motor_y_se_baja(proceso, base):
     assert [h["accion"] for h in historia][:2] == ["EVIDENCIA", "AUTORIZADO"]
 
 
-def test_otro_gestor_no_ve_ni_pide_en_el_proceso_ajeno(proceso, como):
+def test_el_gestor_no_ve_ni_pide_en_los_procesos(proceso, como):
+    """20-11-2026 (PN-63): «Subir Excel» ya no es del gestor, ni lo de sus procesos."""
+    from app.api.deps import NO_ES_DEL_GESTOR
+
     _, pid = proceso
-    otro = como(OTRO)
-    assert otro.get(f"/entrada-unica/procesos/{pid}/envios").status_code == 403
-    r = otro.post(f"/entrada-unica/procesos/{pid}/revision-previa", json={"facturas": [F1]})
+    gestor = como(GESTOR)
+    r = gestor.get(f"/entrada-unica/procesos/{pid}/envios")
+    assert r.status_code == 403 and r.json()["detail"] == NO_ES_DEL_GESTOR
+    r = gestor.post(f"/entrada-unica/procesos/{pid}/revision-previa", json={"facturas": [F1]})
     assert r.status_code == 403
     assert como(COORD).get(f"/entrada-unica/procesos/{pid}/envios").status_code == 200

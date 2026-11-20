@@ -189,6 +189,8 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "AGENDA_IMPORTAR_EXCEL": "Agenda: importó un Excel",
     "AGENDA_NOTA_MES": "Agenda: anotó la nota del mes",
     # Robots y herramientas
+    "RADICACION_ENCOLADA": "Mandó la respuesta a radicación (libro de radicación)",
+    "ASIGNACION_DEL_LIBRO": "El libro de recepción le asignó la glosa a un gestor",
     "BOT_ENCOLADO": "Robot: quedó en la cola",
     "BOT_TERMINADO": "Robot: terminó",
     "BOT_ERROR": "Robot: terminó con error",
@@ -219,6 +221,7 @@ NOMBRE_DE_LA_TABLA: dict[str, str] = {
     "procesos_entrada": "Subir Excel",
     "importaciones_recepcion": "Importación de recepción",
     "trabajos_bot": "Robot",
+    "radicaciones_eps": "Libro de radicación",
     "agentes": "Agente de los robots",
     "herramientas_pdf": "Herramientas PDF",
     "rutas_factura": "Rutas de facturas",

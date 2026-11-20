@@ -10764,6 +10764,13 @@ function tab(btn,id){
   // equipo, en la página nueva. La pantalla de aquí dejaba cerrar un reporte sin
   // nota (y con «Cancelar»), y mezclaba los avisos de los bots.
   if(id === 'admin-sugerencias' && window.EMBEBIDA && EMBEBIDA.activa){ EMBEBIDA.ir('/#admin-sugerencias'); return; }
+  // 20-11-2026 (PN-63), Yesid: «No basta con ocultar botones visualmente». La
+  // Importación masiva no es del gestor: tampoco se le abre con la dirección de
+  // esta página (#importacion-masiva). El motor también se la niega.
+  if(id === 'importacion-masiva' && (USER_ROL || '').toUpperCase() === 'AUDITOR'){
+    if(typeof toast === 'function') toast('No es del gestor', 'Esta función es de coordinación y administración: el gestor no la tiene.', 'warning');
+    return;
+  }
   // 12-11-2026 (PN-36): el «Volver al expediente» es de la pantalla a la que
   // se fue desde allá; al pasar a otra, se quita.
   if(window.EXP && EXP.volverEn && EXP.volverEn !== id && typeof expQuitarVolver === 'function') expQuitarVolver();
@@ -15860,7 +15867,7 @@ var CP_ACCIONES = [
   {seccion:"Herramientas", icono:"🧾", titulo:"Validador ADRES", hint:"FURIPS y autorizaciones", tab:"validador-adres"},
   // Acciones rápidas
   {seccion:"Acciones", icono:"📥", titulo:"Importar recepción", hint:"Excel recepción", soloCoordinacion:true, accion:function(){EMBEBIDA.ir('/importar-recepcion')}},
-  {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", accion:function(){EMBEBIDA.ir('/importar-masiva')}},
+  {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", noGestor:true, accion:function(){EMBEBIDA.ir('/importar-masiva')}},
   {seccion:"Acciones", icono:"🧾", titulo:"Pre-auditoría", hint:"Consolidado de facturas", accion:function(){EMBEBIDA.ir('/preauditoria')}},
   {seccion:"Acciones", icono:"🌓", titulo:"Alternar modo oscuro", hint:"Light ↔ Dark", accion:function(){cerrarCommandPalette();toggleDark()}},
   {seccion:"Acciones", icono:"🎯", titulo:"Modo Focus", hint:"Ocultar UI para análisis profundo (Esc para salir)", accion:function(){cerrarCommandPalette();toggleModoFocus(true)}},
@@ -15896,6 +15903,8 @@ function filtrarCommandPalette(q){
     // 21-08-2026: esconder el botón del menú no sirve de nada si el buscador
     // ⌘K sigue ofreciendo la misma pantalla. Mismo criterio en los dos sitios.
     if(a.soloCoordinacion && !esDeCoordinacion()) return false;
+    // 20-11-2026 (PN-63): lo que ya no es del gestor tampoco se le ofrece aquí.
+    if(a.noGestor && (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() === 'AUDITOR') return false;
     if(!q) return true;
     return (a.titulo.toLowerCase().indexOf(q)>=0)
         || (a.hint && a.hint.toLowerCase().indexOf(q)>=0)
@@ -32119,12 +32128,30 @@ function botsHace(seg){
 
 // El letrero que faltaba: ¿hay algún PC escuchando la cola? Sin agente,
 // «Ejecutar» encola y nada pasa — y antes no había cómo saberlo.
+// El texto que dio Yesid de ejemplo el 20-11-2026 (PN-66), de «usted», igual al
+// del asistente (app/services/radicacion_asistente.py, SERVICIO_NO_DISPONIBLE).
+var BOTS_SERVICIO_NO_DISPONIBLE = 'El servicio de radicación automática no está disponible en este momento. Las respuestas que envíe a la cola permanecerán pendientes hasta que el servicio se encuentre disponible. No es necesario volver a cargar sus archivos.';
+function botsVeLoTecnico(){
+  var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
+  return rol === 'COORDINADOR' || rol === 'SUPER_ADMIN';
+}
 function botsLetreroAgente(a){
   if(!a) return '';
   var cmd = '<code>C:\\motor-glosas\\repo\\tools\\AGENTE_BOTS.cmd</code>';
   var caja = function(color, ico, cuerpo){
     return '<div class="bots-agente" style="--ag-c:' + color + '"><div class="ico">' + ico + '</div><div>' + cuerpo + '</div></div>';
   };
+  // 20-11-2026 (PN-66), Yesid: este letrero «es demasiado técnico para el
+  // usuario operativo». El gestor y consulta lo leen en palabras; el PC, la
+  // llave y el .cmd quedan para coordinación y administración, que lo arreglan.
+  if(!botsVeLoTecnico()){
+    var vivosG = (a.equipos || []).filter(function(e){ return e.conectado; });
+    if(a.habilitado && vivosG.length){
+      return caja('#16a34a', '🟢', '<b>El servicio de radicación automática está disponible.</b>'
+        + (vivosG[0].ocupado ? '<small>Ahora está trabajando en otra tarea: lo que usted envíe espera su turno y no se pierde.</small>' : ''));
+    }
+    return caja('#b45309', '🟠', '<b>' + escHtml(BOTS_SERVICIO_NO_DISPONIBLE) + '</b><small>Si sigue así, avísele a coordinación.</small>');
+  }
   if(!a.habilitado){
     return caja('#dc2626', '⛔', '<b>El servidor no deja entrar a ningún agente:</b> falta la llave <code>AGENTE_LOTES_TOKEN</code> en el archivo <code>.env</code> del motor. Sin ella, ningún bot del PC puede correr.'
       + '<small>Arreglo: agregue al <code>.env</code> un renglón <code>AGENTE_LOTES_TOKEN=</code> seguido de una clave larga inventada, y reinicie el motor.</small>');
@@ -32536,7 +32563,7 @@ async function botEjecutar(id){
       var a = BOTS.datos && BOTS.datos.agente;
       var hayAgente = a && (a.equipos || []).some(function(e){ return e.conectado; });
       if(hayAgente) toast('Encolado', d.bot + ': el agente del PC del HUS lo toma en segundos y va reportando aquí.', 'success');
-      else toast('En cola, pero sin agente', d.bot + ' quedó en cola, pero ningún PC está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS.', 'warning');
+      else toast('En cola, esperando el servicio', botsVeLoTecnico() ? d.bot + ' quedó en cola, pero ningún PC está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS.' : d.bot + ': ' + BOTS_SERVICIO_NO_DISPONIBLE, 'warning');
       var caja = document.getElementById('bot-cfg-' + id);
       if(caja) caja.style.display = 'none';
       botsCargar();
@@ -33102,9 +33129,14 @@ var RAD_PORTALES = [
   {id: 'MUTUAL_SER', nombre: 'MUTUAL SER', color: '#7c3aed'}
 ];
 
+// 20-11-2026 (PN-65): el gestor también manda al libro las respuestas de SUS
+// facturas (el motor le rechaza, con su motivo, las de otro gestor). Consulta no.
 function radicarPuedeEncolar(){
   var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
-  return rol === 'COORDINADOR' || rol === 'SUPER_ADMIN';
+  return rol === 'COORDINADOR' || rol === 'SUPER_ADMIN' || rol === 'AUDITOR';
+}
+function radicarEsGestor(){
+  return (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() === 'AUDITOR';
 }
 
 async function radicarCargar(){
@@ -33276,6 +33308,11 @@ function radicarFormExcel(p){
 function radicarAvisoAgente(){
   var a = RAD.bots && RAD.bots.agente;
   var vivos = ((a && a.equipos) || []).filter(function(e){ return e.conectado; });
+  if(!botsVeLoTecnico()){
+    return vivos.length && a.habilitado
+      ? '<small>El servicio lo toma en segundos; el avance se ve aquí abajo.</small>'
+      : '<small style="color:#b45309">⚠ ' + escHtml(BOTS_SERVICIO_NO_DISPONIBLE) + '</small>';
+  }
   if(!vivos.length) return '<small style="color:#b45309">⚠ Ningún PC está escuchando: en el PC del HUS abra AGENTE_BOTS.cmd (doble clic, sesión normal, sin administrador) y deje la ventana abierta.</small>';
   var e = vivos[0];
   if(e.version_vieja) return '<small style="color:#b45309">⚠ El agente de ' + escHtml(e.equipo) + ' es de una versión anterior y no sube Excel: cierre su ventana y ábrala de nuevo.</small>';
@@ -33547,8 +33584,8 @@ async function radicarLanzar(portal, masivo){
     if(!r.ok){ toast('Radicar', typeof d.detail === 'string' ? d.detail : ('Error ' + r.status), 'error'); return; }
     var a = RAD.bots && RAD.bots.agente;
     var hayAgente = a && (a.equipos || []).some(function(e){ return e.conectado; });
-    toast(hayAgente ? 'Robot en marcha' : 'En cola, pero sin agente',
-      hayAgente ? 'El agente del PC del HUS lo toma en segundos; el avance se ve aquí.' : 'Ningún PC está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS.',
+    toast(hayAgente ? 'Robot en marcha' : 'En cola, esperando el servicio',
+      hayAgente ? 'El robot lo toma en segundos; el avance se ve aquí.' : (botsVeLoTecnico() ? 'Ningún PC está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS.' : BOTS_SERVICIO_NO_DISPONIBLE),
       hayAgente ? 'success' : 'warning');
     radicarCargar();
   }catch(e){ toast('Radicar', 'Conexión: ' + e.message, 'error'); }
@@ -33574,9 +33611,10 @@ function radicarPintarListas(){
     + '</select>'
     + '<button class="btn btn-ghost btn-sm" onclick="radicarMarcarVisibles(true)">Marcar las visibles</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="radicarMarcarVisibles(false)">Desmarcar</button>'
-    + '<button class="btn btn-primary btn-sm" id="rad-btn-libro" onclick="radicarMandarAlLibro()"' + (puede ? '' : ' disabled title="Solo coordinación puede mandar al libro"') + '>📮 Mandar al libro (<span id="rad-n-sel">0</span>)</button>'
+    + '<button class="btn btn-primary btn-sm" id="rad-btn-libro" onclick="radicarMandarAlLibro()"' + (puede ? '' : ' disabled title="El perfil de consulta no manda respuestas al libro"') + '>📮 Mandar al libro (<span id="rad-n-sel">0</span>)</button>'
     + '</div>'
-    + (puede ? '' : '<div class="malla-sub" style="margin:0 0 .4rem">Solo coordinación puede mandar respuestas al libro. Usted puede verlas y lanzar el robot.</div>')
+    + (puede ? '' : '<div class="malla-sub" style="margin:0 0 .4rem">El perfil de consulta puede ver las respuestas, pero no mandarlas al libro.</div>')
+    + (radicarEsGestor() ? '<div class="malla-sub" style="margin:0 0 .4rem">Aquí están solo las facturas que el libro de recepción le asignó a usted.</div>' : '')
     + (total > glosas.length ? '<div class="malla-sub" style="margin:0 0 .4rem">Se muestran las ' + glosas.length + ' más recientes de ' + total + '.</div>' : '')
     + '<div class="rad-tabla-caja"><table class="rad-tabla"><thead><tr><th></th><th>Factura</th><th>EPS</th><th>Portal</th><th>Glosa</th><th>Respuesta</th><th class="num">Valor objetado</th><th>Dictamen del</th></tr></thead><tbody>'
     + glosas.map(function(g){
@@ -33631,7 +33669,7 @@ async function radicarMandarAlLibro(){
   try{
     var r = await fetch('/radicacion/encolar', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, authH()), body: JSON.stringify({glosa_ids: ids})});
     var d = await r.json().catch(function(){ return {}; });
-    if(r.status === 403){ res.innerHTML = '<span class="auto-error">Solo coordinación puede mandar respuestas al libro.</span>'; return; }
+    if(r.status === 403){ res.innerHTML = '<span class="auto-error">' + escHtml(typeof d.detail === 'string' ? d.detail : 'Su perfil no puede mandar respuestas al libro.') + '</span>'; return; }
     if(!r.ok){ res.innerHTML = '<span class="auto-error">' + escHtml(typeof d.detail === 'string' ? d.detail : ('Error ' + r.status)) + '</span>'; return; }
     var porId = {};
     ((RAD.listas && RAD.listas.glosas) || []).forEach(function(g){ porId[g.glosa_id] = g; });
@@ -34175,7 +34213,9 @@ var AUDITOR_TABS_PERMITIDAS = {
   // esta lista, así que el menú se los escondía a todos los gestores aunque
   // el servidor ya les permitiera consultarlos.
   'contratos': true,
-  'importacion-masiva': true,
+  // 20-11-2026 (PN-63), Yesid: «Opciones que deben ocultarse al Gestor: Subir
+  // Excel. Informes.» La Importación masiva sale de esta lista: el gestor ya
+  // no la tiene, ni el servidor le deja usar sus rutas.
   // 02-09-2026 — Yesid, con sus capturas del menú completo: «yo no veo que se
   // vean todos esos botones». Se abre el resto de lo que aparece en ellas.
   // Su directiva original del 21-08 era «el AUDITOR ve TODO menos

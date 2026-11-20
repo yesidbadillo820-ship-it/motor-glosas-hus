@@ -5677,6 +5677,99 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(20-11-2026 · chat de ese día · `app/services/concepto_en_su_glosa_del_libro.py`,
   `tools/concepto_en_su_glosa_del_libro.py` · `bitacora/2026-11-20_0828_la-glosa-del-libro-cuenta-una-sola-vez-pn-62.md`)*
+- **PN-63 · El gestor no tiene «Subir Excel» ni «Informes».** Yesid, el
+  20-11-2026, con capturas del menú de un gestor: «Opciones que deben ocultarse
+  al Gestor: Subir Excel. Informes.» y «No basta con ocultar botones
+  visualmente. Verifica que las rutas, acciones y funcionalidades también estén
+  protegidas cuando corresponda». → *Sin preguntar:* el gestor no ve esas dos
+  entradas del menú ni sus pestañas (Libro de Cartera, Importación masiva,
+  Gestión). El motor tampoco le deja usar sus rutas, aunque las llame a mano.
+  Coordinación, administración y consulta las conservan como estaban.
+  - Cambia lo del 01-09-2026 («que los auditores puedan ver esos espacios»), que
+    le había abierto al gestor la Importación masiva, y lo de PN-26 («cada rol
+    ve las mismas que antes»).
+  - *Cómo quedó (20-11-2026):* el menú no se las muestra (ni sus pestañas, ni la
+    paleta de atajos), y las rutas le contestan 403 con «Esta función es de
+    coordinación y administración: el gestor no la tiene (PN-63)»: las de «Subir
+    Excel» y la Importación masiva solo para coordinación y administración, y las
+    de «Informes» para todos menos el gestor (`app/api/deps.py`,
+    `get_no_gestor` y `get_coordinador_o_admin_no_gestor`). Si escribe la
+    dirección a mano (`#/entrada`, `#/informes`…), la página le muestra el motivo
+    en vez de la pantalla, con todo lo que su menú no le da; la página de siempre
+    tampoco le abre la Importación masiva (comprobado en vivo el 20-11). Prueba:
+    `tests/test_api/test_el_gestor_no_tiene_subir_excel_ni_informes.py`.
+- **PN-64 · Salud Total opera como las demás entidades.** Yesid, el 20-11-2026:
+  «Salud Total es una entidad que debe operar normalmente, al igual que las
+  demás entidades que se encuentran en producción dentro del sistema». → *Sin
+  preguntar:* sale del grupo «En prueba» del menú y se le quita todo trato de
+  prueba. No se borra nada de lo que ya tiene.
+  - *Cómo quedó (20-11-2026):* va en «3 · Enviar», con las demás. En el libro de
+    radicación sale con su nombre («SALUD_TOTAL», antes «DESCONOCIDO»). No tiene
+    robot (se radica por envío, P-218): queda para una persona, y el robot nunca
+    la toma. Prueba: `tests/test_services/test_salud_total_opera_como_las_demas.py`.
+- **PN-65 · En «Radicar respuestas a glosas», cada gestor ve solo sus facturas
+  asignadas.** Yesid, el 20-11-2026: «La información que se cargue mediante el
+  Excel de asignaciones debe ser la fuente de referencia para determinar qué
+  facturas le corresponden a cada gestor» y «La asignación no debe hacerse
+  simplemente mostrando las facturas de una EPS o entidad». → *Sin preguntar:*
+  la restricción va en las listas, los contadores, los filtros y las acciones,
+  y el gestor no ve lo ajeno ni cambiando la dirección o los parámetros.
+  Coordinación, administración y consulta ven todo, como antes. Las
+  inconsistencias del Excel se reportan y no se asignan a ciegas.
+  - *Cómo quedó (20-11-2026):* la regla está en
+    `app/services/asignacion_de_facturas.py`: la glosa es del gestor por su
+    correo o, si no tiene correo, por su nombre exacto; nunca por parecido, por
+    equipo ni por la entidad. Va en las listas, el libro, verificar, «Por
+    entidad», el robot, el «Centro de robots» y los lotes de Excel.
+  - El gestor ahora sí manda al libro las respuestas de SUS facturas (antes solo
+    coordinación); las de otro se le devuelven con el motivo, y cada envío queda
+    en «Auditoría» («Mandó la respuesta a radicación»).
+  - El robot que lanza un gestor radica solo lo de ese gestor; lo de los demás
+    sigue en el libro hasta que lo lance su gestor o coordinación (lo propuso
+    Claude).
+  - En el «Centro de robots» el gestor ve el estado de todos los trabajos y el
+    detalle (facturas, avance, error) solo de los suyos; cancela y reintenta
+    solo lo suyo.
+  - El libro de recepción ahora reporta los renglones sin gestor, el gestor que
+    se parece a varios usuarios y la factura con dos gestores, y cada cambio de
+    gestor queda en «Auditoría» («El libro de recepción le asignó la glosa a un
+    gestor»).
+  - Pruebas: `tests/test_api/test_el_gestor_ve_solo_sus_facturas.py`.
+- **PN-66 · «Radicar respuestas a glosas» es un asistente por tareas.** Yesid,
+  el 20-11-2026: «Quiero una interfaz orientada a tareas» y, del letrero del
+  robot, «Este tipo de mensaje es demasiado técnico para el usuario operativo».
+  → *Sin preguntar:* la pantalla dice qué tiene pendiente el gestor y qué hacer
+  primero. El estado del robot se cuenta en palabras y con los estados reales.
+  Lo técnico (el PC, las rutas, el .cmd) queda aparte, para los responsables
+  técnicos.
+  - *Cómo quedó (20-11-2026):* la primera pestaña de «Radicar respuestas a
+    glosas» es «Qué hacer» (`static/v2/v2-radicar-tareas.js`, ruta
+    `GET /radicacion/asistente`). Usa las mismas rutas de siempre para cada
+    acción: no es otro sistema de radicación. Sin un PC escuchando dice el texto
+    que dio Yesid de ejemplo, de «usted» como toda la página («…que envíe… sus
+    archivos»): «El servicio de radicación automática no está disponible en
+    este momento…». El letrero de «Robots en portales» y del «Centro de robots»
+    también le habla en palabras al gestor; coordinación y administración siguen
+    viendo el detalle.
+  - Al probarlo salieron dos defectos que ya estaban y se arreglaron:
+    - volver a mandar una radicación que falló reventaba con un error de la base
+      (la clave única ya existía): ahora reusa su misma fila;
+    - «✔ La radiqué a mano» del libro siempre contestaba «no requiere
+      verificación»: ahora la deja RADICADA con el número.
+  - Prueba: `tests/test_api/test_radicar_respuestas_asistente.py`, y en vivo con
+    el motor de verdad, como gestora y como coordinación.
+- **PN-67 · El fin de semana se trabaja la revisión de experiencia del 20-11.**
+  Yesid, el 20-11-2026, al pegar la revisión: «vamos a trabajar este fin de
+  semana con esto para que el lunes ya empezar con toda». → *Sin preguntar:* la
+  revisión queda tal cual en `docs/REVISION_DE_EXPERIENCIA_20-11-2026.md`, con
+  lo que ya cambió ese día y el plan por entregas. Ese mismo día mandó la
+  continuación («y esta seria la continuidad de la propuesta»): el plan por
+  fases F0 a F7, que va en la parte 2 del mismo documento. Su sección 1 da por
+  hecho que la bandeja recuerda su sitio en la dirección, y en el repositorio no
+  está (lo verificó Claude en las 203 ramas): queda como lo primero de F0.
+  - *Lo propuso Claude:* empezar por la entrega 1 (cambios 1 a 4) y no tocar lo
+    que choca con decisiones ya tomadas hasta que Yesid diga (P-236).
+
 ### Ya no se hace (cambiado después)
 
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
@@ -9749,6 +9842,22 @@ Claude; nada está aprobado.
   *Mientras tanto:* los repetidos que quedan siguen sin cargarse y el
   dictamen no pone un precio que el archivo no deja claro; el punto 2 sigue
   abierto. *(13-11-2026 · «empieza con todo» · decide Yesid)*
+
+- **P-236 · La revisión de experiencia del 20-11 choca con decisiones ya
+  tomadas.** Salió de `docs/REVISION_DE_EXPERIENCIA_20-11-2026.md` (PN-67).
+  1. **El menú:** propone una entrada por trabajo, a lo sumo 12 para el gestor,
+     sin los números de las etapas y con «Analizar glosa» fuera del menú (F-01,
+     F-02, cambio 6). El menú por etapas numeradas es PN-26, y PN-04 dice que no
+     se quitan botones que se usan.
+  2. **Los nombres:** «Subir Excel» → «Entrada de cartera», «Bandeja de glosas»
+     → «Bandeja», «Buzón» → «Buzón de incidencias» (F-26 y el Cierre 3). Los
+     fijó PN-26.
+  3. **La letra:** pasar toda la página de 14 px a 16 px (F-31; la parte 2 dice
+     15 px, en la fase F1) de una vez, o pantalla por pantalla, empezando por la
+     Bandeja.
+  4. **La «Confianza»:** esconderla si no cambia ninguna acción (F-14).
+
+  *(20-11-2026 · lo propuso Claude · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

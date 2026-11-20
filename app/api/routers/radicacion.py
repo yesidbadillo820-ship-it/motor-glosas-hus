@@ -18,11 +18,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
+from app.api.deps import get_auditor_o_superior
 from app.api.routers.lotes import verificar_token_agente
 from app.core.tz import a_utc
 from app.database import get_db
-from app.models.db import RAD_ESTADOS_VIVOS, RadicacionEpsRecord, UsuarioRecord
+from app.models.db import RAD_ESTADOS_VIVOS, GlosaRecord, RadicacionEpsRecord, UsuarioRecord
+from app.services import asignacion_de_facturas as asignacion
 from app.services import radicacion_eps as svc
 
 router = APIRouter(prefix="/radicacion", tags=["radicacion-eps"])
@@ -96,15 +97,31 @@ def _dto(f: RadicacionEpsRecord) -> FilaDTO:
 def encolar(
     body: EncolarIn,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """No abre ningún navegador: solo apunta qué hay que radicar.
 
     Lo que no pasa los escudos se devuelve rechazado CON SU MOTIVO — nada se
     cae en silencio. Los portales con captcha o token nacen en
     HUMANO_REQUERIDO: los hace una persona.
+
+    20-11-2026 (PN-65/PN-66), Yesid: el gestor tiene que poder «enviar a
+    radicación» sus respuestas. Antes era solo de coordinación; ahora el
+    gestor manda las SUYAS (las que el libro de recepción le asignó) y las de
+    otro gestor se le devuelven rechazadas con el motivo. Consulta no encola.
     """
-    return svc.encolar(db, body.glosa_ids, trabajo_bot_id=body.trabajo_bot_id)
+    ids = list(dict.fromkeys(body.glosa_ids))
+    suyas = asignacion.ids_suyos(db, current_user, ids)
+    ajenas = [{"glosa_id": gid, "motivo": asignacion.NO_ES_SUYA} for gid in ids if gid not in suyas]
+    parte = svc.encolar(
+        db,
+        [gid for gid in ids if gid in suyas],
+        trabajo_bot_id=body.trabajo_bot_id,
+        pedido_por=str(getattr(current_user, "email", "") or ""),
+        rol=str(getattr(current_user, "rol", "") or ""),
+    )
+    parte["rechazadas"] = ajenas + parte["rechazadas"]
+    return parte
 
 
 @router.get("/cola", summary="Estado del libro de radicación")
@@ -116,6 +133,10 @@ def cola(
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     q = db.query(RadicacionEpsRecord)
+    if not asignacion.ve_todo(current_user):
+        # PN-65: el gestor ve en el libro solo las glosas que le asignaron.
+        q = q.join(GlosaRecord, GlosaRecord.id == RadicacionEpsRecord.glosa_id)
+        q = asignacion.filtrar(q, current_user)
     if estado:
         q = q.filter(RadicacionEpsRecord.estado == estado.upper())
     if portal:
@@ -142,8 +163,25 @@ def listas(
     """Lo que la pantalla «Radicar en portales» ofrece para mandar al libro.
 
     Los escudos completos corren al encolar: aquí se ve, allá se decide.
+    El gestor ve solo las suyas (PN-65).
     """
-    return svc.listas_para_radicar(db, portal=portal, limite=limite)
+    return svc.listas_para_radicar(db, portal=portal, limite=limite, usuario=current_user)
+
+
+@router.get("/asistente", summary="Qué tiene que hacer el usuario y cómo está el robot")
+def asistente(
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """La pantalla «Radicar respuestas a glosas» como asistente por tareas
+    (20-11-2026, PN-66): lo pendiente en orden, el estado real del servicio y de
+    cada robot en palabras, y lo técnico aparte, solo para coordinación y
+    administración. El gestor, solo con sus facturas (PN-65). No cambia nada:
+    las acciones son las rutas de siempre. Ver `app/services/radicacion_asistente.py`."""
+    from app.api.routers.bots import _estado_agentes
+    from app.services import radicacion_asistente
+
+    return radicacion_asistente.armar(db, current_user, _estado_agentes(db))
 
 
 @router.get("/entidades", summary="Por entidad: qué está listo y por dónde se radica")
@@ -179,7 +217,16 @@ def verificar(
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """La ÚNICA salida de «no sé si quedó radicada»: una persona mira el
-    portal y dice qué pasó. El bot nunca decide esto solo."""
+    portal y dice qué pasó. El bot nunca decide esto solo.
+
+    El gestor resuelve solo las de sus facturas (PN-65)."""
+    if not asignacion.ve_todo(current_user):
+        fila = db.get(RadicacionEpsRecord, radicacion_id)
+        if fila is None:
+            raise HTTPException(404, "No existe esa radicación.")
+        glosa = db.get(GlosaRecord, fila.glosa_id)
+        if not asignacion.es_suya(current_user, glosa):
+            raise HTTPException(403, asignacion.NO_ES_SUYA)
     r = svc.resolver_verificacion(
         db,
         radicacion_id,
