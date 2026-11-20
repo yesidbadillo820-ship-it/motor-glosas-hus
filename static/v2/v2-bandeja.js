@@ -69,6 +69,8 @@
   // Coordinación abre con todas; el gestor, con las suyas (P-149).
   var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
   var elegida = null;
+  // Al volver a la bandeja, la fila de la glosa abierta se deja a la vista (F-07).
+  var restaurarFila = false;
   var urlVisor = null;
 
   function pestanaDe(k) {
@@ -108,13 +110,90 @@
   function referencia(g) {
     return g.radicado ? 'Rad. ' + g.radicado : g.consecutivo_dgh ? 'DGH ' + g.consecutivo_dgh : 'Glosa #' + g.id;
   }
-  function fijarDireccion() {
+  // ── El sitio de la bandeja, en la dirección (F-07, fase F0, 20-11-2026) ──
+  // Revisión de experiencia del 20-11 (PN-67): «la dirección solo guarda q y
+  // glosa […] al recargar, al volver de Analizar o al compartir el enlace, el
+  // usuario aterriza en "Abiertas" página 1». Ahora la dirección lleva el sitio
+  // completo: alcance, pestana, causal, entidad, q, pagina y glosa.
+  // Tres reglas:
+  //  · la entidad de la barra de arriba manda (el aviso «v2:entidad-de-arriba»,
+  //    más abajo);
+  //  · los enlaces viejos (?veredicto=LISTO, ?vence=1, ?vencidas=1) se entienden
+  //    al entrar, y la dirección se reescribe al formato nuevo;
+  //  · la dirección se REEMPLAZA (replaceState), no se acumula: «Atrás» sigue
+  //    saliendo de la bandeja.
+  function alcancePorDefecto() {
+    return V2.esCoordinacion() ? 'todas' : 'mias';
+  }
+  function esCausal(c) {
+    return CAUSALES.some(function (x) {
+      return x[0] === c;
+    });
+  }
+  // La dirección de este sitio, con la glosa que se diga (la abierta, si no).
+  function direccion(glosa) {
     var p = new URLSearchParams();
+    p.set('pestana', filtros.pestana);
+    if (filtros.alcance && filtros.alcance !== alcancePorDefecto()) p.set('alcance', filtros.alcance);
+    if (filtros.causal) p.set('causal', filtros.causal);
+    if (filtros.entidad) p.set('entidad', filtros.entidad);
     if (filtros.q) p.set('q', filtros.q);
-    if (elegida) p.set('glosa', elegida);
-    var nueva = '#/bandeja' + (p.toString() ? '?' + p.toString() : '');
+    if (filtros.pagina > 1) p.set('pagina', String(filtros.pagina));
+    var g = glosa === undefined ? elegida : glosa;
+    if (g) p.set('glosa', g);
+    return '#/bandeja?' + p.toString();
+  }
+  function fijarDireccion() {
+    var nueva = direccion();
     if (location.hash !== nueva) history.replaceState(null, '', nueva);
   }
+  // Lo que dice la dirección al entrar. Una dirección con «pestana» es el sitio
+  // completo (la escribió esta pantalla: un enlace compartido, «Atrás», una
+  // recarga): lo que no trae vuelve a su valor de siempre. Sin «pestana» (el
+  // menú, el buscador de arriba, los enlaces de Inicio y de otras pantallas) se
+  // queda la pestaña, la causal, la entidad y el alcance de esta visita, como
+  // antes, y se toma lo que traiga.
+  function leerLaDireccion(params) {
+    if (!filtros.alcance) filtros.alcance = alcancePorDefecto();
+    if (params.has('pestana')) {
+      aplicarPestana(params.get('pestana'));
+      filtros.alcance = alcancePorDefecto();
+      filtros.causal = '';
+      filtros.entidad = V2.entidad();
+    } else if (params.get('veredicto') === 'LISTO') {
+      // Los enlaces de Inicio: «Revisar» (listas), «Ver los no listos» y «Priorizar».
+      aplicarPestana('listas');
+    } else if (params.get('veredicto') === 'NO_LISTO') {
+      aplicarPestana('nolistas');
+    } else if (params.get('vencidas')) {
+      aplicarPestana('vencidas');
+    } else if (params.get('vence')) {
+      aplicarPestana('vencen');
+    }
+    var alcance = params.get('alcance');
+    if (alcance === 'mias' || alcance === 'todas') filtros.alcance = alcance;
+    if (params.has('causal')) {
+      var causal = String(params.get('causal') || '').toUpperCase();
+      filtros.causal = esCausal(causal) ? causal : '';
+    }
+    // La de la dirección; sin ella, la de la barra de arriba.
+    if (params.has('entidad')) filtros.entidad = String(params.get('entidad') || '').trim();
+    else if (V2.entidad()) filtros.entidad = V2.entidad();
+    filtros.q = params.get('q') || '';
+    var pagina = parseInt(params.get('pagina'), 10);
+    filtros.pagina = pagina > 0 ? pagina : 1;
+    var glosa = params.get('glosa') || '';
+    elegida = /^\d+$/.test(glosa) ? glosa : null;
+  }
+  // La barra de arriba manda: al cambiarla, la bandeja toma esa entidad (o
+  // ninguna, con «Todas las entidades») y vuelve a la página 1, aunque la
+  // dirección trajera otra. La barra avisa antes de volver a pintar la pantalla
+  // (v2-base.js), así que la dirección ya va con la entidad nueva.
+  window.addEventListener('v2:entidad-de-arriba', function (e) {
+    filtros.entidad = (e && e.detail) || '';
+    filtros.pagina = 1;
+    if (/^#\/bandeja(\?|$)/.test(location.hash || '')) fijarDireccion();
+  });
   function rutaDeLaLista(porPagina, pagina) {
     return (
       '/bandeja-glosas?alcance=' + filtros.alcance + '&vista=' + filtros.vista + '&pagina=' + pagina + '&por_pagina=' + porPagina +
@@ -130,18 +209,10 @@
 
   // ── La pantalla ─────────────────────────────────────────────────────
   function mostrar(cont, params) {
-    if (!filtros.alcance) filtros.alcance = V2.esCoordinacion() ? 'todas' : 'mias';
-    filtros.q = params.get('q') || '';
-    // Desde Inicio: «Revisar» (listas), «Ver los no listos», «Priorizar» y la
-    // entidad de la barra de arriba.
-    if (params.get('veredicto') === 'LISTO') aplicarPestana('listas');
-    else if (params.get('veredicto') === 'NO_LISTO') aplicarPestana('nolistas');
-    else if (params.get('vencidas')) aplicarPestana('vencidas');
-    else if (params.get('vence')) aplicarPestana('vencen');
-    else if (params.get('pestana')) aplicarPestana(params.get('pestana'));
-    if (params.has('entidad') || V2.entidad()) filtros.entidad = params.get('entidad') || V2.entidad();
-    filtros.pagina = 1;
-    elegida = params.get('glosa');
+    leerLaDireccion(params);
+    // La dirección queda en el formato nuevo, con todo el sitio (F-07).
+    fijarDireccion();
+    restaurarFila = true;
 
     cont.innerHTML =
       V2.cabeza(
@@ -225,6 +296,7 @@
     caja.querySelectorAll('[data-pestana]').forEach(function (b) {
       b.onclick = function () {
         aplicarPestana(b.getAttribute('data-pestana'));
+        fijarDireccion();
         pintarPestanas(cont, r);
         pintarCalificar(cont);
         cargarLista(cont);
@@ -305,6 +377,7 @@
       b.onclick = function () {
         filtros.alcance = b.getAttribute('data-alcance');
         filtros.pagina = 1;
+        fijarDireccion();
         cargarCifras(cont);
         cargarLista(cont);
       };
@@ -319,6 +392,12 @@
     api(rutaDeLaLista(30, filtros.pagina))
       .then(function (d) {
         if (mio !== pedidoLista) return; // llegó tarde: ya se pidió otra
+        // El alcance que de verdad se aplicó: al gestor el motor le da las suyas
+        // aunque la dirección pida «todas» (F-07: la dirección dice lo que se ve).
+        if (d.alcance && d.alcance !== filtros.alcance) {
+          filtros.alcance = d.alcance;
+          fijarDireccion();
+        }
         pintarAlcance(cont, d);
         pintarLista(cont, caja, d);
       })
@@ -351,6 +430,14 @@
   }
 
   function pintarLista(cont, caja, d) {
+    // Una página que ya no existe (un enlace viejo, o la lista se achicó): la
+    // última que sí tiene glosas.
+    if (!d.items.length && d.total > 0 && filtros.pagina > 1) {
+      filtros.pagina = Math.max(1, Math.ceil(d.total / d.por_pagina));
+      fijarDireccion();
+      cargarLista(cont);
+      return;
+    }
     if (!d.items.length) {
       caja.innerHTML = '<div class="v2-panel" data-vacio="1">' + vacioDeLaLista() + '</div>';
       if (filtros.q && filtros.pestana !== 'todas') buscarEnTodas(cont, caja);
@@ -368,7 +455,7 @@
           var servicio = [g.cups, g.servicio].filter(Boolean).join(' · ');
           return (
             '<a class="bj-fila' + (String(g.id) === String(elegida) ? ' bj-elegida' : '') + '" role="option" aria-selected="' +
-            (String(g.id) === String(elegida)) + '" href="#/bandeja?glosa=' + g.id + '" data-glosa="' + g.id + '">' +
+            (String(g.id) === String(elegida)) + '" href="' + esc(direccion(String(g.id))) + '" data-glosa="' + g.id + '">' +
             '<span class="bj-f1"><b class="v2-factura">' + esc(g.factura || '—') + '</b><span class="bj-entidad" title="' +
             esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad_corta || g.entidad || '—') + '</span>' +
             '<span class="v2-plata">' + V2.cop(g.valor_objetado) + '</span></span>' +
@@ -410,10 +497,19 @@
     caja.querySelectorAll('[data-pag]').forEach(function (b) {
       b.onclick = function () {
         filtros.pagina += Number(b.getAttribute('data-pag'));
+        fijarDireccion();
         cargarLista(cont);
         caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
       };
     });
+    // Al volver (de Analizar, con «Atrás» o al recargar), la fila de la glosa
+    // abierta queda a la vista, en el medio, con las de alrededor: la ficha y la
+    // lista apuntan a la misma.
+    if (restaurarFila) {
+      restaurarFila = false;
+      var fila = caja.querySelector('.bj-elegida');
+      if (fila) fila.scrollIntoView({ block: 'center' });
+    }
   }
 
   // Lo buscado no está en la pestaña abierta: se mira en todas y se dice dónde
@@ -442,6 +538,7 @@
           '</div>';
         caja.querySelector('#bj-ver-en-todas').onclick = function () {
           aplicarPestana('todas');
+          fijarDireccion();
           pintarPestanas(cont, cifras);
           pintarCalificar(cont);
           cargarLista(cont);

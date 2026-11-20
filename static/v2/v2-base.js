@@ -1373,6 +1373,12 @@
         if (this.value) sessionStorage.setItem('v2_entidad', this.value);
         else sessionStorage.removeItem('v2_entidad');
       } catch (e) {}
+      // F-07 (20-11-2026): la barra de arriba manda. Se avisa antes de volver a
+      // pintar, para que la pantalla (la bandeja) deje de usar la entidad que
+      // traía la dirección y tome esta, o ninguna con «Todas las entidades».
+      try {
+        window.dispatchEvent(new CustomEvent('v2:entidad-de-arriba', { detail: this.value || '' }));
+      } catch (e) {}
       mostrarLaDeLaDireccion();
     });
     document.getElementById('v2-buscar').addEventListener('submit', function (e) {
