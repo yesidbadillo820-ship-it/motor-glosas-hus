@@ -218,7 +218,10 @@
     fijarDireccion();
     restaurarFila = true;
 
+    // P-236 / PN-71 (Yesid, 20-11-2026, «Empezar por la Bandeja»): la letra de
+    // la Bandeja va en 15 px (.bj-letra, v2.css); el menú y la barra no cambian.
     cont.innerHTML =
+      '<div class="bj-letra">' +
       V2.cabeza(
         'Bandeja de glosas',
         'Escoja una glosa: a la derecha sale el caso, lo que dice el motor del escrito, los soportes que la glosa necesita ' +
@@ -245,7 +248,7 @@
       '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + V2.cargando('Trayendo las glosas…') + '</div></section>' +
       '<section class="v2-ficha" id="bj-ficha" aria-label="Ficha de la glosa" aria-live="polite">' +
       '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Escoja una glosa', 'A la derecha sale todo lo del caso, listo para responder o radicar.') + '</div>' +
-      '</section></div>';
+      '</section></div></div>';
 
     cont.querySelector('#bj-causal').value = filtros.causal;
     cont.querySelector('#bj-entidad').value = filtros.entidad;
@@ -1174,6 +1177,9 @@
         '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
         '<button type="submit" class="' + (peligro ? 'btn-peligro' : 'btn-primary') + '">' + esc(textoBoton) + '</button></div></form>'
     );
+    // Las ventanas de la Bandeja, con su misma letra (PN-71).
+    var caja = v.cuerpo.closest('.v2-ventana');
+    if (caja) caja.classList.add('bj-letra');
     var form = v.cuerpo.querySelector('form');
     // La caja del error es la del final (role="alert"): un aviso del cuerpo
     // con la misma clase, como el «No listo» de «Marcar respondida», no se
