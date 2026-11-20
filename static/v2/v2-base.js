@@ -187,6 +187,8 @@
     malla: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
     edificio: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
     globo: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+    // 20-11-2026 (PN-66): la lista de tareas de «Radicar respuestas a glosas».
+    tareas: '<path d="M11 6h10"/><path d="M11 12h10"/><path d="M11 18h10"/><path d="m3 6 1.5 1.5L7 4.5"/><path d="m3 12 1.5 1.5L7 10.5"/><path d="m3 18 1.5 1.5L7 16.5"/>',
     tacometro: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
     torta: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
     pulso: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
@@ -782,9 +784,12 @@
     { id: 'mi-dia', g: 'inicio', t: 'Mi día', ico: 'calendario', gestor: true, enExpediente: true },
     { id: 'mi-desempeno', g: 'inicio', t: 'Mi desempeño', ico: 'tendencia', gestor: true, enExpediente: true },
     // 06-11-2026: la entrada única y el buzón (static/v2/v2-entrada.js).
-    { id: 'entrada', g: 'recibir', t: 'Subir Excel', ico: 'excel', gestor: true, propia: true, prueba: true },
+    // 20-11-2026 (PN-63), Yesid: «Opciones que deben ocultarse al Gestor: Subir
+    // Excel. Informes.» Sin `gestor`: el gestor ya no tiene ni el Libro de
+    // Cartera ni la Importación masiva (las rutas tampoco se lo dejan).
+    { id: 'entrada', g: 'recibir', t: 'Subir Excel', ico: 'excel', propia: true, prueba: true },
     { id: 'importar-recepcion', g: 'recibir', t: 'Importar recepción', ico: 'descargar', quien: 'coord', propia: true },
-    { id: 'importacion-masiva', g: 'recibir', t: 'Importación masiva', ico: 'capas', gestor: true, prueba: true },
+    { id: 'importacion-masiva', g: 'recibir', t: 'Importación masiva', ico: 'capas', prueba: true },
     { id: 'buzon', g: 'recibir', t: 'Buzón', ico: 'buzon', quien: 'coord', propia: true, prueba: true },
     { id: 'bandeja', g: 'responder', t: 'Bandeja de glosas', ico: 'bandeja', todos: true, propia: true },
     { id: 'mis-glosas', g: 'responder', t: 'Mis glosas', ico: 'lista', gestor: true },
@@ -796,10 +801,20 @@
     { id: 'objeciones-dgh', g: 'enviar', t: 'Objeciones DGH', ico: 'objeciones', todos: true },
     // Antes «Radicación ante entidades» y «Radicar en portales». Las dos llevan
     // a la entidad las RESPUESTAS a glosas, no facturas nuevas: el nombre lo dice.
+    // 20-11-2026 (PN-66), Yesid: «Quiero una interfaz orientada a tareas». La
+    // primera de la familia «Radicar respuestas a glosas»: qué hacer, en orden,
+    // y el estado del robot en palabras (static/v2/v2-radicar-tareas.js). Las
+    // otras tres pestañas siguen como estaban. Consulta no radica.
+    { id: 'radicar-tareas', g: 'enviar', t: 'Radicar respuestas a glosas', ico: 'tareas', gestor: true, sinConsulta: true, propia: true },
     { id: 'radicar-entidades', g: 'enviar', t: 'Radicar respuestas por entidad', ico: 'edificio', gestor: true, propia: true, prueba: true },
     { id: 'radicar', g: 'enviar', t: 'Radicar respuestas en portales', ico: 'globo', gestor: true },
     { id: 'automatizacion', g: 'enviar', t: 'Automatización', ico: 'regenerar', gestor: true },
     { id: 'glosas-adres', g: 'enviar', t: 'Glosas ADRES', ico: 'escudo', todos: true },
+    // 20-11-2026 (PN-64), Yesid: «Salud Total es una entidad que debe operar
+    // normalmente». Sale de «En prueba» y va con las demás de enviar: arma el
+    // archivo de respuesta que se le manda a Salud Total. Una pantalla de
+    // trabajo: consulta no la tiene (PN-37).
+    { id: 'salud-total', g: 'enviar', t: 'Salud Total', ico: 'corazon', gestor: true, sinConsulta: true },
     { id: 'conciliacion', g: 'cerrar', t: 'Conciliaciones', ico: 'conciliaciones', todos: true },
     { id: 'plazos', g: 'cerrar', t: 'Radicación y plazos', ico: 'reloj', todos: true, propia: true },
     { id: 'preauditoria', g: 'facturas', t: 'Pre-auditoría', ico: 'preauditoria', todos: true, propia: true, href: '/preauditoria' },
@@ -817,7 +832,9 @@
     { id: 'contratos', g: 'consultar', t: 'Contratos y tarifas', ico: 'contratos', gestor: true, prueba: true },
     { id: 'malla', g: 'consultar', t: 'Malla contractual', ico: 'malla', gestor: true, prueba: true },
     { id: 'soportes', g: 'consultar', t: 'Soportes', ico: 'clip', gestor: true },
-    { id: 'informes', g: 'informes', t: 'Informes', ico: 'informes', todos: true, propia: true, prueba: true },
+    // 20-11-2026 (PN-63): sin `todos`, el gestor no la tiene. Consulta,
+    // coordinación y administración, como antes.
+    { id: 'informes', g: 'informes', t: 'Informes', ico: 'informes', propia: true, prueba: true },
     { id: 'mando', g: 'informes', t: 'Mando ejecutivo', ico: 'tacometro', quien: 'coord', prueba: true },
     { id: 'dashboard', g: 'informes', t: 'Tablero', ico: 'torta' },
     // 12-11-2026 (PN-33): «Configuración» son dos pestañas. «Mi cuenta» es de
@@ -841,9 +858,6 @@
     { id: 'diagnostico', g: 'admin', t: 'Diagnóstico', ico: 'llave', quien: 'admin' },
     // Antes «Pre-auditoría concurrente»: se confundía con «Pre-auditoría».
     { id: 'pre-auditoria', g: 'prueba', t: 'Pre-auditoría antes de facturar', ico: 'pulso', experimental: true },
-    // 13-11-2026 (PN-37): es una pantalla de trabajo. A consulta el motor no le
-    // deja ni la vista previa: le salía en el menú y cada botón le decía que no.
-    { id: 'salud-total', g: 'prueba', t: 'Salud Total', ico: 'corazon', gestor: true, sinConsulta: true },
   ];
   V2.MENU = MENU;
   // Las etapas, en el orden del menú. Las `plegable` van abajo, en un grupo
@@ -894,8 +908,8 @@
     { ids: ['bandeja', 'mis-glosas', 'vencimientos', 'historial'], pestanas: ['Bandeja', 'Mis glosas', 'Vencimientos', 'Historial'] },
     {
       t: 'Radicar respuestas a glosas',
-      ids: ['radicar', 'radicar-entidades', 'automatizacion'],
-      pestanas: ['Robots en portales', 'Por entidad', 'Centro de robots'],
+      ids: ['radicar-tareas', 'radicar', 'radicar-entidades', 'automatizacion'],
+      pestanas: ['Qué hacer', 'Robots en portales', 'Por entidad', 'Centro de robots'],
     },
     { t: 'Validadores', ids: ['validador', 'validador-adres'], pestanas: ['RIPS', 'ADRES (FURIPS)'] },
     { t: 'Tarifas y normas', ids: ['consulta-normativa', 'normas'], pestanas: ['Liquidador de tarifas', 'Normas'] },

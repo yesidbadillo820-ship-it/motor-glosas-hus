@@ -11,6 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.config import get_settings
 from app.database import Base, get_db
 from app.models.db import UsuarioRecord
+from tests.asignaciones_de_prueba import asignar
 from tests.test_services.test_lotes_service import excel_bytes
 
 TOKEN = "token-de-prueba-agente"
@@ -46,6 +47,8 @@ def client(db_session, usuario, monkeypatch):
     get_settings.cache_clear()
     app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
     app.dependency_overrides[get_usuario_actual] = lambda: usuario
+    # PN-65: el gestor sube las respuestas de SUS facturas (las del Excel de prueba).
+    asignar(db_session, usuario.email, ["HUS100", "HUS200"])
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

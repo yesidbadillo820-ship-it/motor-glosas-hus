@@ -1437,3 +1437,47 @@ body.v2-con-marco #v2-reportar { display: none; }
 .pl-estado[aria-pressed="true"] { background: var(--sinac-blue-700); border-color: var(--sinac-blue-700); color: #fff; }
 .pl-estado[aria-pressed="true"] b { color: #fff; }
 .pl-cartera { display: block; font-size: .72rem; color: var(--text3); white-space: nowrap; }
+
+/* ── «Radicar respuestas a glosas» como asistente por tareas (20-11-2026, PN-66)
+   static/v2/v2-radicar-tareas.js. Letra de 14 px o más en lo que se lee: la
+   pantalla la usa el gestor durante horas. */
+.v2-oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.rt-quien { font-size: 1rem; color: var(--text2); margin: 4px 0 12px; }
+.rt-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rt-cifra { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.rt-cifra b { font-size: 1.5rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.rt-cifra span { font-size: .95rem; color: var(--text2); }
+.rt-cifra.rt-tono-rojo { border-color: var(--st-rojo-borde); background: var(--st-rojo-fondo); }
+.rt-cifra.rt-tono-ambar { border-color: var(--st-ambar-borde); background: var(--st-ambar-fondo); }
+.rt-cifra.rt-tono-verde b { color: var(--st-verde); }
+.rt-servicio, .rt-tarea { padding: 4px 14px 14px; margin-bottom: 14px; }
+.rt-servicio-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rt-servicio-texto { font-size: 1.05rem; color: var(--text); margin: 4px 0 6px; line-height: 1.45; }
+.rt-servicio.rt-tono-rojo { border-left: 4px solid var(--st-rojo); }
+.rt-servicio.rt-tono-ambar { border-left: 4px solid var(--st-ambar); }
+.rt-servicio.rt-tono-verde { border-left: 4px solid var(--st-verde); }
+.rt-servicio.rt-tono-azul { border-left: 4px solid var(--st-azul); }
+.rt-tecnico { margin-top: 10px; font-size: .95rem; color: var(--text2); }
+.rt-tecnico summary { cursor: pointer; font-weight: 600; }
+.rt-tarea .v2-seccion-titulo { display: flex; align-items: center; gap: 10px; }
+.rt-n { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 50%; background: var(--st-azul-boton); color: #fff; font-size: .95rem; }
+.rt-urgente .rt-n, .rt-error .rt-n { background: var(--st-rojo-fuerte); }
+.rt-mano .rt-n { background: var(--st-ambar); }
+.rt-explica { font-size: 1rem; color: var(--text2); line-height: 1.45; margin: 0 0 10px; max-width: 80ch; }
+.rt-tabla-caja { max-height: 440px; overflow: auto; }
+.rt-tabla-caja .v2-tabla { font-size: .95rem; }
+.rt-motivo { white-space: normal; max-width: 46ch; }
+.rt-tec { font-family: var(--font-mono); font-size: .85rem; margin-top: 4px; }
+.rt-acciones { white-space: nowrap; }
+.rt-acciones .v2-btn-fila { min-height: 36px; }
+.rt-barra { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.rt-barra button { min-height: 36px; }
+.rt-ok { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; color: var(--text2); }
+.rt-robot { border-top: 1px solid var(--border); padding: 10px 0; font-size: 1rem; }
+.rt-robot:first-of-type { border-top: 0; }
+.rt-rechazos { margin-top: 10px; padding: 10px 12px; border-radius: var(--r); background: var(--st-ambar-fondo); border: 1px solid var(--st-ambar-borde); font-size: .95rem; }
+.rt-sub { font-size: 1rem; margin: 16px 0 6px; color: var(--text); }
+.rt-campo { display: flex; flex-direction: column; gap: 4px; font-size: .95rem; margin: 8px 0; }
+.rt-campo input { min-height: 36px; font-size: 1rem; }
+.rt-cuales { margin-top: 8px; font-size: .95rem; }
+.rt-cuales summary { cursor: pointer; color: var(--text2); }

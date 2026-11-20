@@ -38,6 +38,7 @@ from app.models.db import (
     TareaLoteRecord,
     UsuarioRecord,
 )
+from app.services import asignacion_de_facturas as asignacion
 from app.services import lotes_service
 
 router = APIRouter(prefix="/lotes", tags=["lotes"])
@@ -129,7 +130,11 @@ async def crear_lote(
             incluir_calidad=incluir_calidad,
             creado_por=current_user.email,
             piloto=piloto,
+            usuario=current_user,
         )
+    except asignacion.FacturasAjenas as e:
+        # PN-65: el gestor sube solo las respuestas de SUS facturas.
+        raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return _lote_a_dict(lote)
@@ -145,6 +150,8 @@ def subir_el_resto(
     piloto = db.query(LoteRecord).filter(LoteRecord.id == lote_id).first()
     if not piloto:
         raise HTTPException(404, "Lote no encontrado")
+    if not asignacion.es_de_quien_lo_pidio(current_user, piloto.creado_por):
+        raise HTTPException(403, asignacion.LO_PIDIO_OTRA_PERSONA)
     try:
         lote = lotes_service.crear_resto(db, piloto, current_user.email)
     except ValueError as e:
@@ -162,13 +169,14 @@ def listar_lotes(
     # _lote_a_dict), pero sin esto traía hasta 200 archivos de 20MB a RAM
     # y reventaba la e2-micro de 1GB. descargar_excel sigue trayéndolo con
     # su carga normal (una sola fila).
-    lotes = (
-        db.query(LoteRecord)
-        .options(defer(LoteRecord.excel_archivo))
-        .order_by(LoteRecord.id.desc())
-        .limit(max(1, min(limite, 200)))
-        .all()
-    )
+    q = db.query(LoteRecord).options(defer(LoteRecord.excel_archivo))
+    if not asignacion.ve_todo(current_user):
+        # PN-65: el gestor ve los lotes que subió él.
+        from sqlalchemy import func
+
+        correo = (current_user.email or "").strip().lower()
+        q = q.filter(func.lower(func.trim(LoteRecord.creado_por)) == correo)
+    lotes = q.order_by(LoteRecord.id.desc()).limit(max(1, min(limite, 200))).all()
     return [_lote_a_dict(lo) for lo in lotes]
 
 
@@ -181,6 +189,8 @@ def detalle_lote(
     lote = db.query(LoteRecord).filter(LoteRecord.id == lote_id).first()
     if not lote:
         raise HTTPException(404, "Lote no encontrado")
+    if not asignacion.es_de_quien_lo_pidio(current_user, lote.creado_por):
+        raise HTTPException(403, asignacion.LO_PIDIO_OTRA_PERSONA)
     facturas = (
         db.query(FacturaLoteRecord)
         .filter(FacturaLoteRecord.lote_id == lote_id)

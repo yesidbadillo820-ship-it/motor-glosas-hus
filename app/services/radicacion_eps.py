@@ -38,9 +38,12 @@ from app.models.db import (
     RAD_RADICADA,
     RAD_RECLAMADA,
     RAD_VERIFICAR_MANUAL,
+    AuditLogRecord,
     AutoPilotBitacoraRecord,
     GlosaRecord,
     RadicacionEpsRecord,
+    TrabajoBotRecord,
+    UsuarioRecord,
 )
 from app.services.detector_requiere_soportes import sin_dictamen_real
 
@@ -79,6 +82,11 @@ _PISTAS_PORTAL = (
     ("NUEVAEPS", "NUEVA_EPS"),
     ("DINAMICA", "DGH"),
     ("DGH", "DGH"),
+    # 20-11-2026 (PN-64), Yesid: «Salud Total es una entidad que debe operar
+    # normalmente». No tiene robot: se radica por envío (P-218), así que la
+    # radica una persona, como antes. Lo que cambia es que el motor la nombra:
+    # antes caía en «DESCONOCIDO», como si no la conociera.
+    ("SALUD TOTAL", "SALUD_TOTAL"),
 )
 
 
@@ -195,15 +203,33 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
     return None
 
 
-def encolar(db: Any, glosa_ids: list[int], trabajo_bot_id: Optional[int] = None) -> dict:
+def encolar(
+    db: Any,
+    glosa_ids: list[int],
+    trabajo_bot_id: Optional[int] = None,
+    pedido_por: str = "",
+    rol: str = "",
+) -> dict:
     """Mete glosas al libro de radicación. NO abre ningún navegador.
 
     Cada glosa cae en uno de tres sitios:
       · PENDIENTE          → el bot la tomará (portal automatizable)
       · HUMANO_REQUERIDO   → portal con captcha o token: la hace una persona
       · rechazada          → no pasó los escudos; se dice por qué
+
+    Con `pedido_por`, cada glosa que entra al libro deja su nota en la
+    auditoría: quién la mandó, la factura, el portal y cómo quedó (PN-65:
+    «factura, gestor, origen, fecha, estado»). El libro no tenía dónde decir
+    quién la encoló, y una columna nueva pedía tocar la base del PC.
     """
-    parte = {"encoladas": 0, "humano_requerido": 0, "rechazadas": [], "ya_estaban": 0}
+    parte = {
+        "encoladas": 0,
+        "humano_requerido": 0,
+        "rechazadas": [],
+        "ya_estaban": 0,
+        "reintentadas": 0,
+    }
+    notas: list[tuple[RadicacionEpsRecord, Any, Optional[str]]] = []
 
     for gid in glosa_ids[:500]:
         glosa = db.query(GlosaRecord).filter(GlosaRecord.id == gid).first()
@@ -217,13 +243,13 @@ def encolar(db: Any, glosa_ids: list[int], trabajo_bot_id: Optional[int] = None)
             continue
 
         clave = clave_idempotencia(glosa)
-        viva = (
+        # La clave es ÚNICA en la base: hay a lo sumo una fila por glosa.
+        previa = (
             db.query(RadicacionEpsRecord)
             .filter(RadicacionEpsRecord.clave_idempotencia == clave)
-            .filter(RadicacionEpsRecord.estado.in_(RAD_ESTADOS_VIVOS))
             .first()
         )
-        if viva is not None:
+        if previa is not None and previa.estado in RAD_ESTADOS_VIVOS:
             parte["ya_estaban"] += 1
             continue
 
@@ -236,18 +262,56 @@ def encolar(db: Any, glosa_ids: list[int], trabajo_bot_id: Optional[int] = None)
             estado = RAD_HUMANO_REQUERIDO
             parte["humano_requerido"] += 1
 
-        db.add(
-            RadicacionEpsRecord(
-                glosa_id=gid,
-                clave_idempotencia=clave,
-                trabajo_bot_id=trabajo_bot_id,
-                eps=str(getattr(glosa, "eps", "") or "")[:200],
-                portal=portal or "DESCONOCIDO",
-                estado=estado,
-                intentos=0,
-                actor=ACTOR_BOT,
-            )
+        if previa is not None:
+            # 20-11-2026 (PN-66, «reintentar de forma segura»): la que FALLÓ
+            # LIMPIO (no se alcanzó a enviar nada, `marcar_fallida`) vuelve a
+            # su misma fila. Antes se insertaba otra con la misma clave y la
+            # base la rechazaba: el reintento terminaba en un error 500. La
+            # dudosa nunca llega aquí: desde EN_PORTAL_SIN_CONFIRMAR se cae a
+            # VERIFICAR_MANUAL, que está viva. Los intentos se conservan.
+            antes = previa.estado
+            previa.estado = estado
+            previa.portal = portal or "DESCONOCIDO"
+            previa.trabajo_bot_id = trabajo_bot_id
+            previa.actor = ACTOR_BOT
+            previa.ultimo_error = (
+                f"Se volvió a mandar. La vez anterior: {previa.ultimo_error or antes}"
+            )[:4000]
+            parte["reintentadas"] += 1
+            notas.append((previa, glosa, antes))
+            continue
+
+        fila = RadicacionEpsRecord(
+            glosa_id=gid,
+            clave_idempotencia=clave,
+            trabajo_bot_id=trabajo_bot_id,
+            eps=str(getattr(glosa, "eps", "") or "")[:200],
+            portal=portal or "DESCONOCIDO",
+            estado=estado,
+            intentos=0,
+            actor=ACTOR_BOT,
         )
+        db.add(fila)
+        notas.append((fila, glosa, None))
+    if pedido_por and notas:
+        db.flush()  # los números del libro, para la nota
+        for fila, glosa, antes in notas:
+            db.add(
+                AuditLogRecord(
+                    usuario_email=pedido_por[:200],
+                    usuario_rol=(rol or "")[:50],
+                    accion="RADICACION_ENCOLADA",
+                    tabla="radicaciones_eps",
+                    registro_id=fila.id,
+                    campo="estado",
+                    valor_anterior=antes,
+                    valor_nuevo=fila.estado,
+                    detalle=(
+                        f"glosa #{fila.glosa_id} · factura {getattr(glosa, 'factura', '') or '-'}"
+                        f" · portal {fila.portal} · origen: «Radicar respuestas a glosas»"
+                    )[:2000],
+                )
+            )
     db.commit()
     logger.info(
         f"[RADICACION] encoladas={parte['encoladas']} "
@@ -264,7 +328,9 @@ BOT_DEL_PORTAL = {
 }
 
 
-def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300) -> dict:
+def listas_para_radicar(
+    db: Any, portal: Optional[str] = None, limite: int = 300, usuario: Any = None
+) -> dict:
     """Las glosas RESPONDIDA con dictamen que todavía no han pasado por el libro.
 
     Es lo que la pantalla «Radicar en portales» ofrece para mandar al libro.
@@ -275,7 +341,12 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
 
     Una consulta para el libro y otra para las glosas: sin N+1, y sin traer
     el texto del dictamen, que es lo que más pesa.
+
+    Con `usuario` gestor, solo las suyas (PN-65, 20-11-2026): las listas, los
+    conteos por portal y el «por qué está vacía» salen de sus facturas.
     """
+    from app.services import asignacion_de_facturas as asignacion
+
     from sqlalchemy import func
     from sqlalchemy.orm import load_only
 
@@ -287,9 +358,11 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
         .filter(RadicacionEpsRecord.estado.in_(RAD_ESTADOS_VIVOS))
         .all()
     }
+    consulta = db.query(GlosaRecord)
+    if usuario is not None:
+        consulta = asignacion.filtrar(consulta, usuario)
     filas = (
-        db.query(GlosaRecord)
-        .options(
+        consulta.options(
             load_only(
                 GlosaRecord.id,
                 GlosaRecord.eps,
@@ -316,12 +389,12 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
     )
     # Para que una lista vacía diga POR QUÉ está vacía (07-10-2026: la
     # pantalla afirmaba «todo lo RESPONDIDA ya pasó por el libro» sin saberlo).
-    respondidas = (
-        db.query(func.count(GlosaRecord.id))
-        .filter(GlosaRecord.workflow_state == ESTADO_GLOSA_EXIGIDO)
-        .scalar()
-        or 0
+    cuenta = db.query(func.count(GlosaRecord.id)).filter(
+        GlosaRecord.workflow_state == ESTADO_GLOSA_EXIGIDO
     )
+    if usuario is not None:
+        cuenta = asignacion.filtrar(cuenta, usuario)
+    respondidas = cuenta.scalar() or 0
     en_libro = sum(1 for g in filas if g.id in ya_en_libro)
     por_portal: dict[str, int] = {}
     listas = []
@@ -360,20 +433,68 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
     }
 
 
+def corrida_en_curso(
+    db: Any, portal: str, equipo: str, trabajo_bot_id: Optional[int] = None
+) -> Optional[Any]:
+    """La corrida del robot de ese portal que está trabajando ahora (la que
+    lanzaron desde la pantalla). El robot no manda su número al reclamar: se
+    busca la RECLAMADA de su bot, primero la del mismo PC."""
+    if trabajo_bot_id:
+        return db.get(TrabajoBotRecord, trabajo_bot_id)
+    bot = BOT_DEL_PORTAL.get(portal)
+    if not bot:
+        return None
+    corriendo = (
+        db.query(TrabajoBotRecord)
+        .filter(TrabajoBotRecord.bot_id == bot, TrabajoBotRecord.estado == "RECLAMADO")
+        .order_by(TrabajoBotRecord.id.desc())
+        .all()
+    )
+    for t in corriendo:
+        if (t.equipo or "") == (equipo or "")[:200]:
+            return t
+    return corriendo[0] if corriendo else None
+
+
+def _quien_la_lanzo(db: Any, corrida: Any) -> Optional[Any]:
+    correo = (getattr(corrida, "pedido_por", "") or "").strip().lower()
+    if not correo:
+        return None
+    from sqlalchemy import func
+
+    return db.query(UsuarioRecord).filter(func.lower(UsuarioRecord.email) == correo).first()
+
+
 def reclamar_una(
     db: Any, portal: str, equipo: str, trabajo_bot_id: Optional[int] = None
 ) -> Optional[dict]:
     """El bot pide UNA fila. Reclamo atómico: dos agentes no pueden llevarse
-    la misma. Devuelve None si no hay nada que radicar."""
-    fila = (
+    la misma. Devuelve None si no hay nada que radicar.
+
+    20-11-2026 (PN-65): si la corrida la lanzó un gestor, el robot toma solo
+    las glosas de ese gestor. Las de otro gestor siguen PENDIENTE en el libro,
+    sin perderse, hasta que su gestor (o coordinación) lance el robot: así el
+    registro de la corrida de un gestor no nombra facturas que no son suyas.
+    La lanzada por coordinación, o desde el PC sin pasar por la pantalla, toma
+    todo, como antes. Y la fila queda con el número de la corrida que la tomó.
+    """
+    from app.services import asignacion_de_facturas as asignacion
+
+    corrida = corrida_en_curso(db, portal, equipo, trabajo_bot_id)
+    consulta = (
         db.query(RadicacionEpsRecord)
         .filter(RadicacionEpsRecord.estado == RAD_PENDIENTE)
         .filter(RadicacionEpsRecord.portal == portal)
-        .order_by(RadicacionEpsRecord.id)
-        .first()
     )
+    quien = _quien_la_lanzo(db, corrida) if corrida is not None else None
+    if quien is not None and asignacion.es_gestor(quien):
+        consulta = consulta.join(GlosaRecord, GlosaRecord.id == RadicacionEpsRecord.glosa_id)
+        consulta = asignacion.filtrar(consulta, quien)
+    fila = consulta.order_by(RadicacionEpsRecord.id).first()
     if fila is None:
         return None
+    if corrida is not None and not trabajo_bot_id:
+        trabajo_bot_id = corrida.id
 
     # El WHERE sobre el estado es lo que hace atómico el reclamo: si otro
     # agente se adelantó, actualiza 0 filas y aquí no se toma nada.
@@ -577,11 +698,18 @@ def resolver_verificacion(
     db: Any, radicacion_id: int, quedo_radicada: bool, usuario_email: str, radicado_numero: str = ""
 ) -> dict:
     """La ÚNICA salida de EN_PORTAL_SIN_CONFIRMAR / VERIFICAR_MANUAL: una
-    persona miró el portal y dice qué pasó de verdad."""
+    persona miró el portal y dice qué pasó de verdad.
+
+    Y la de HUMANO_REQUERIDO cuando la persona ya la radicó a mano: el botón
+    «✔ La radiqué a mano» del libro llamaba aquí y siempre le contestaban «no
+    requiere verificación» (20-11-2026, PN-66). Si dice que no la radicó,
+    sigue esperándola: no vuelve a la cola, porque ese portal no tiene robot."""
     fila = db.query(RadicacionEpsRecord).filter(RadicacionEpsRecord.id == radicacion_id).first()
     if fila is None:
         return {"estado": "no_existe"}
-    if fila.estado not in (RAD_EN_PORTAL_SIN_CONFIRMAR, RAD_VERIFICAR_MANUAL):
+    if fila.estado == RAD_HUMANO_REQUERIDO and not quedo_radicada:
+        return {"estado": RAD_HUMANO_REQUERIDO, "verificada": False}
+    if fila.estado not in (RAD_EN_PORTAL_SIN_CONFIRMAR, RAD_VERIFICAR_MANUAL, RAD_HUMANO_REQUERIDO):
         return {"estado": "no_requiere_verificacion", "actual": fila.estado}
 
     fila.verificado_en = datetime.now(timezone.utc)

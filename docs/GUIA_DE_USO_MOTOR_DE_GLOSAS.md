@@ -60,7 +60,10 @@ pantalla; aquí va el resumen.
 | **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
 | **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
 | **Pre-auditoría antes de facturar** | La hora de Bogotá; se busca por parte del número; consulta ya la puede leer; lo revisado a mano va marcado. | 4.17 |
-| **Salud Total** | El archivo de extemporaneidad sale con sus 12 columnas; la fecha se pide desde que se abre; la IA avisa lo que cuesta y no se paga dos veces. Consulta ya no la tiene. | 4.18 |
+| **Salud Total** | El archivo de extemporaneidad sale con sus 12 columnas; la fecha se pide desde que se abre; la IA avisa lo que cuesta y no se paga dos veces. Consulta ya no la tiene. Desde el 20-11-2026 opera como las demás entidades: está en «3 · Enviar», ya no en «En prueba». | 4.18 |
+| **Subir Excel e Informes** | Desde el 20-11-2026 el gestor no los tiene, ni en el menú ni llamándolos por la dirección. Coordinación, administración y consulta los conservan como estaban. | 1.2, 4.1 y 3.12 |
+| **Radicar respuestas a glosas** | Desde el 20-11-2026 empieza por la pestaña «Qué hacer»: el estado del robot en palabras y lo pendiente, en el orden en que conviene hacerlo. Cada gestor ve solo las facturas que le asignó el libro de recepción y puede mandar al libro las suyas. «✔ La radiqué a mano» y «Volver a enviar» una que falló ya funcionan. | 4.25, 4.13 y 4.14 |
+| **Importar recepción (asignaciones)** | Desde el 20-11-2026 el resumen dice qué renglones no traen gestor, qué gestor se parece a varios usuarios y qué factura llega con dos gestores. Ninguna glosa se asigna a ciegas, y cada cambio de gestor queda en «Auditoría». | 3.10 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
 Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
@@ -120,15 +123,15 @@ consulta y los informes. Cada etapa lleva su número; debajo están sus pantalla
 | Etapa | Pantallas | Capítulo |
 |---|---|---|
 | Arriba de todo | **Inicio**: lo primero de hoy, lo que vence, lo listo para radicar y las mesas de la semana. El gestor y consulta tienen adentro las pestañas «Mi día» y «Mi desempeño». | 3.1 y 4.9 |
-| **1 · Recibir** | **Subir Excel**, con las pestañas «Recepción» (solo coordinación y administración) e «Importación masiva». **Buzón**, para coordinación y administración. | 4.1, 3.10, 4.21 y 4.2 |
+| **1 · Recibir** | **Subir Excel**, con las pestañas «Recepción» (solo coordinación y administración) e «Importación masiva». Desde el 20-11-2026 el gestor no la tiene. **Buzón**, para coordinación y administración. | 4.1, 3.10, 4.21 y 4.2 |
 | **2 · Responder** | **Bandeja de glosas**, con las pestañas «Mis glosas», «Vencimientos» e «Historial». **Analizar glosa**. | 3.2, 4.6 a 4.8 y 3.5 |
-| **3 · Enviar** | **Objeciones DGH**. **Radicar respuestas a glosas**, con las pestañas «Robots en portales», «Por entidad» y «Centro de robots». **Glosas ADRES**. | 3.8, 4.14, 4.13, 4.12 y 3.6 |
+| **3 · Enviar** | **Objeciones DGH**. **Radicar respuestas a glosas**, con las pestañas «Qué hacer» (no la tiene consulta), «Robots en portales», «Por entidad» y «Centro de robots». **Glosas ADRES**. **Salud Total**. | 3.8, 4.25, 4.14, 4.13, 4.12, 3.6 y 4.18 |
 | **4 · Cerrar** | **Conciliaciones** (el número azul cuenta las mesas de la semana) y **Radicación y plazos**. | 3.7 y 3.3 |
 | **5 · Facturas nuevas** | **Pre-auditoría ↗**, que se abre en su propia página. **Radicar facturas nuevas**. **Validadores**, con las pestañas «RIPS» y «ADRES (FURIPS)». | 3.9, 3.4, 4.3 y 4.19 |
 | **6 · Consultar** | **Tarifas y normas**, con las pestañas «Liquidador de tarifas» y «Normas». **Contratos y tarifas**, con la pestaña «Malla contractual». **Soportes**. | 3.11, 4.4, 4.11 y 4.20 |
-| **7 · Informes** | **Informes**, con las pestañas «Gestión», «Mando ejecutivo» (coordinación y administración) y «Tablero». | 3.12 y 4.15 |
+| **7 · Informes** | **Informes**, con las pestañas «Gestión», «Mando ejecutivo» (coordinación y administración) y «Tablero». Desde el 20-11-2026 el gestor no la tiene. | 3.12 y 4.15 |
 | **Administración** (plegado) | **Configuración**, con las pestañas «Mi cuenta» (todos) y «Usuarios» (coordinación y administración). Auditoría, Papelera, Expediente, Sugerencias y Diagnóstico, según el rol. | 4.5, 4.16, 4.22, 4.10, 4.23 y 4.24 |
-| **En prueba** (plegado) | Pre-auditoría antes de facturar y Salud Total. | 4.17 y 4.18 |
+| **En prueba** (plegado) | Pre-auditoría antes de facturar. | 4.17 |
 
 **Las pestañas.** Las pantallas que son lo mismo con otro filtro, o que hacen el mismo
 trabajo por otro camino, van juntas: en el menú hay una sola entrada y, arriba de la
@@ -153,13 +156,17 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 
 | Rol | Pantallas | Entradas del menú | Las que no ve |
 |---|---|---|---|
-| Gestor | 30 | 16 a la vista y 3 plegadas | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
-| Coordinación | 36 | 17 y 6 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
-| Administración | 38 | 17 y 8 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
-| Consulta | 26 | 13 y 2 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Radicar facturas nuevas», «Validadores» (RIPS y ADRES) y «Salud Total». |
+| Gestor | 28 | 15 a la vista y 2 plegadas | Subir Excel con su Importación masiva, Importar recepción, Buzón, Informes (Gestión), la pestaña «Usuarios» de Configuración, Expediente, Mando ejecutivo, Tablero, Auditoría, Pre-auditoría antes de facturar, Sugerencias y Diagnóstico |
+| Coordinación | 37 | 18 y 5 | Sugerencias y Diagnóstico. «Mi día» y «Mi desempeño» los abre desde «Expediente». |
+| Administración | 39 | 18 y 7 | «Mi día» y «Mi desempeño», que abre desde «Expediente» |
+| Consulta | 26 | 13 y 2 | Importar recepción, Buzón, la pestaña «Usuarios» de Configuración, Auditoría, Papelera, Expediente, Mando ejecutivo, Sugerencias y Diagnóstico. Tampoco las de trabajo: «Analizar glosa», «Qué hacer» de «Radicar respuestas a glosas», «Radicar facturas nuevas», «Validadores» (RIPS y ADRES) y «Salud Total». |
 
 Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
 vacaciones y su doble clave): es la primera pestaña de «Configuración».
+
+Desde el 20-11-2026 el gestor no tiene «Subir Excel» ni «Informes» (PN-63): tampoco
+los abre escribiendo la dirección, porque el motor le contesta que esa función es de
+coordinación y administración. Ese mismo día ganó «Qué hacer» (4.25).
 
 ![Figura 3. El menú por etapas, con «Administración» y «En prueba» abiertos, como lo ve administración.](guia/img/03-menu-etapas.png)
 
@@ -300,6 +307,9 @@ El detalle está en el capítulo 3.8.
   3. Envíe **de a una factura**, con **«Enviar…»** y la casilla **«Autorizo»**.
 
   El detalle está en el capítulo 4.1.
+- **Lo que tiene pendiente, en orden, en la pestaña «Qué hacer» de «Radicar
+  respuestas a glosas»** (capítulo 4.25): ahí manda sus respuestas a radicación,
+  pide el robot y resuelve lo que quedó a medias. Solo salen sus facturas.
 - **COOSALUD y SIMED (Dispensario), desde «Radicar respuestas a glosas», pestaña
   «Robots en portales»:** primero un piloto de una factura y después el resto
   (capítulo 4.14).
@@ -1695,14 +1705,16 @@ una factura.
 Antes se llamaba «Radicación ante entidades». Son las respuestas a glosas, no las
 facturas nuevas. **Para qué sirve:** ver, por entidad, lo calificado LISTO, lo que vence
 primero y por dónde se radica: un portal con robot, un portal que hace una persona o
-el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles.
+el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles. Desde el
+20-11-2026 el gestor ve solo las facturas que el libro de recepción le asignó, aunque
+pida «todas».
 
 | Botón | Qué hace |
 |---|---|
 | **Radicación y plazos** | Abre esa pantalla (3.3). |
 | **Abrir** (en cada entidad) | Abre el detalle de esa entidad. |
 | **Bajar el paquete de las calificadas LISTO** | Los PDF radicables de todas las calificadas LISTO que no están en el libro, en ZIP de a 50. |
-| **Mandar las calificadas LISTO al libro** | Solo coordinación, y solo si la entidad tiene robot o portal con persona. |
+| **Mandar las calificadas LISTO al libro** | Coordinación, administración y, desde el 20-11-2026, el gestor con sus facturas. Solo si la entidad tiene robot o portal con persona. |
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
 del libro. Desde el 17-11-2026 la ficha se busca por el **NIT del pagador** que trae
@@ -1732,6 +1744,14 @@ portales». Antes se llamaba «Radicar en portales». **Para qué sirve:** subir
 (Dispensario) y MUTUAL SER con su robot, y llevar el libro de lo que se subió. **Quién
 la ve:** todos los roles. Lanzar un robot es de gestor, coordinación y
 administración.
+
+**Desde el 20-11-2026, el gestor trabaja aquí solo con sus facturas** (las que le
+asignó el libro de recepción): ve sus respondidas sin radicar y su parte del libro,
+manda al libro las suyas, y un Excel de respuestas que traiga una factura de otro
+gestor no se sube (el motor dice cuál). El robot que lanza un gestor radica solo lo
+de ese gestor; lo de los demás sigue en el libro, sin perderse, hasta que lo lance su
+gestor o coordinación. El letrero del robot se lee en palabras; lo técnico (el PC, el
+.cmd, la llave) lo ven coordinación y administración.
 
 | Botón o campo | Qué hace |
 |---|---|
@@ -1857,7 +1877,10 @@ recientes; si hay más, lo dice.
 
 ### 4.18 Salud Total
 
-**En el menú:** En prueba (plegado).
+**En el menú:** 3 · Enviar. Hasta el 20-11-2026 estaba en «En prueba»; desde ese día
+opera como las demás entidades (PN-64). En el libro de radicación sale con su nombre,
+«SALUD TOTAL»: no tiene robot, así que la radica una persona (por envío: tres carpetas
+y un Excel con la relación).
 
 **Para qué sirve:** armar el archivo de respuesta a las glosas de Salud Total EPS, a
 partir del TXT de la notificación. Es el archivo que se carga en el portal de la
@@ -2101,6 +2124,45 @@ Al final de la pantalla hay tres tarjetas que antes estaban en «Configuración�
 | **Llave para el programa de soportes** | Genera una llave de larga duración (hasta 730 días) para el programa que sube los soportes. Entra al motor como la cuenta que se escoja y sin clave: se usa con una cuenta de gestor creada para eso, nunca con una de administración. Queda anotado en el registro de actividad quién la generó. Para anularla, se desactiva esa cuenta. |
 
 ---
+
+### 4.25 «Qué hacer» en Radicar respuestas a glosas
+
+**En el menú:** «Radicar respuestas a glosas» (3 · Enviar): es la primera pestaña.
+**Para qué sirve:** decirle a cada quien qué tiene pendiente para que sus respuestas
+queden radicadas, en el orden en que conviene hacerlo, y cómo está el robot. **Quién
+la ve:** gestor, coordinación y administración. El gestor ve solo las facturas que le
+asignó el libro de recepción; coordinación y administración, todas. Consulta no la
+tiene, porque no radica.
+
+**Arriba, las cifras:** por mirar en el portal, las que no se pudieron radicar, las que
+son para radicar a mano, las listas para enviar, las que están en la cola del robot y
+las radicadas.
+
+**El servicio de radicación automática**, en palabras: «Disponible», «Trabajando», «Con
+tareas en turno» o «Sin conexión», y debajo cada robot (COOSALUD, Dispensario y MUTUAL
+SER) con su estado, cuántas suyas tiene en la cola y cuándo corrió por última vez.
+Cuando no hay un PC escuchando dice: «El servicio de radicación automática no está
+disponible en este momento. Las respuestas que envíes a la cola permanecerán
+pendientes hasta que el servicio se encuentre disponible. No es necesario volver a
+cargar tus archivos.» Coordinación y administración tienen además, plegado,
+«Detalles técnicos (para soporte)»: el PC, la versión del agente y cómo encenderlo.
+
+**Lo que tiene que hacer**, en este orden (solo sale lo que tiene algo):
+
+| Tarea | Qué hacer |
+|---|---|
+| **Mire el portal** | El robot pulsó «radicar» y no alcanzó a leer el comprobante. Entre al portal y diga **Sí quedó** (con el número de radicado) o **No quedó** (vuelve a la cola). Mientras no lo diga, nadie la vuelve a enviar: así no se radica dos veces. |
+| **No se pudieron radicar** | No se alcanzó a enviar nada. Lea «Qué pasó», corrija y oprima **Volver a enviar**: usa la misma fila del libro, no la duplica. |
+| **Para radicar a mano** | Entidades sin robot (o con captcha), como FOMAG o Salud Total. Radíquela por su canal y oprima **Ya la radiqué** con el número de radicado. |
+| **Respuestas listas para enviar a radicación** | Marque las que quiere enviar y oprima **Enviar a radicación**. Las que no pasan los escudos vuelven con el motivo y un enlace a la glosa. |
+| **En la cola, esperando al robot** | **Radicar 1 de piloto**; después de revisarla en el portal, marque la casilla y **Radicar las demás**. «Ver cuáles están en la cola» las lista. |
+| **¿Sus respuestas están en un Excel?** | Lleva a «Robots en portales», donde se sube el Excel de COOSALUD o del Dispensario. |
+
+**Abajo, lo ya radicado:** cada respuesta con su número de radicado y la fecha, y los
+Excel de respuestas que subió.
+
+La pantalla se pone al día sola cada 10 segundos mientras el robot trabaja, y cada
+minuto cuando no.
 
 ## 5. Las pantallas que se abren desde otras
 

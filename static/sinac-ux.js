@@ -71,11 +71,21 @@
     { id: 'action-logout', label: 'Cerrar sesión', icon: '🚪', action: () => { window.location.href = '/auth/logout'; } },
   ];
 
+  // 20-11-2026 (PN-63), Yesid: «Opciones que deben ocultarse al Gestor: Subir
+  // Excel. Informes.» Lo que el menú ya no le muestra al gestor tampoco se le
+  // ofrece en la paleta (el motor, además, le niega esas rutas).
+  const NO_DEL_GESTOR = new Set(['nav-importar-masiva', 'nav-importar-recepcion', 'nav-dashboard']);
+  function accionesDelRol() {
+    let rol = '';
+    try { rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase(); } catch (e) {}
+    return rol === 'AUDITOR' ? PALETTE_ACTIONS.filter(a => !NO_DEL_GESTOR.has(a.id)) : PALETTE_ACTIONS;
+  }
+
   let paletteState = {
     open: false,
     query: '',
     activeIdx: 0,
-    filtered: PALETTE_ACTIONS,
+    filtered: accionesDelRol(),
   };
 
   function crearPaletteUI() {
@@ -135,9 +145,10 @@
 
   function filtrarYRenderizar(container) {
     const q = paletteState.query.toLowerCase().trim();
+    const acciones = accionesDelRol();
     paletteState.filtered = q
-      ? PALETTE_ACTIONS.filter(a => a.label.toLowerCase().includes(q) || (a.id && a.id.includes(q)))
-      : PALETTE_ACTIONS;
+      ? acciones.filter(a => a.label.toLowerCase().includes(q) || (a.id && a.id.includes(q)))
+      : acciones;
 
     if (paletteState.activeIdx >= paletteState.filtered.length) {
       paletteState.activeIdx = 0;

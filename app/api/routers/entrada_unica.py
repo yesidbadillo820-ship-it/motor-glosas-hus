@@ -34,7 +34,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
+from app.api.deps import get_coordinador_o_admin_no_gestor
 from app.api.routers.lotes import verificar_token_agente
 from app.database import get_db
 from app.models.db import EnvioFacturaRecord, ProcesoEntradaRecord, UsuarioRecord
@@ -88,7 +88,7 @@ def _proceso(db: Session, proceso_id: int, usuario: UsuarioRecord) -> ProcesoEnt
 async def subir_libro(
     archivo: UploadFile = File(...),
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     nombre = archivo.filename or "archivo.xlsx"
     if not nombre.lower().endswith((".xlsx", ".xlsm")):
@@ -113,7 +113,7 @@ def listar_procesos(
     limite: int = 20,
     quitados: bool = False,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """Los procesos de «Subir Excel». `quitados`: los que coordinación quitó de la
     lista (17-11-2026); eso solo lo ven coordinación y administración."""
@@ -132,7 +132,7 @@ def listar_procesos(
 def ver_proceso(
     proceso_id: int,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     return procesos_entrada.detalle(db, _proceso(db, proceso_id, usuario))
 
@@ -142,7 +142,7 @@ def quitar_proceso(
     proceso_id: int,
     body: QuitarIn,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_coordinador_o_admin),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """Quita un proceso de la lista (no lo borra). Yesid, 17-11-2026: «quiero aca
     colocar la opcion de poder quitar lo que se ha subido y que los gestores no
@@ -159,7 +159,7 @@ def quitar_proceso(
 def devolver_proceso(
     proceso_id: int,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_coordinador_o_admin),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """Devuelve a la lista un proceso que se había quitado."""
     p = _proceso(db, proceso_id, usuario)
@@ -175,7 +175,7 @@ def anotar_decision(
     proceso_id: int,
     body: DecisionIn,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
     try:
@@ -191,7 +191,7 @@ def anotar_decision(
 def bajar_reporte(
     proceso_id: int,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
     if p.estado != procesos_entrada.TERMINADO:
@@ -210,7 +210,7 @@ def bajar_reporte(
 def envios_del_proceso(
     proceso_id: int,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     return procesos_entrada.envios(db, _proceso(db, proceso_id, usuario))
 
@@ -220,7 +220,7 @@ def pedir_revision_previa(
     proceso_id: int,
     body: RevisionPreviaIn,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
     try:
@@ -237,7 +237,7 @@ def autorizar_envio(
     proceso_id: int,
     body: EnviarIn,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
     try:
@@ -268,7 +268,7 @@ def _envio(db: Session, envio_id: int) -> EnvioFacturaRecord:
 def ver_envio(
     envio_id: int,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     fila = _envio(db, envio_id)
     abiertos = envios_factura.trabajos_abiertos(db, [fila.trabajo_id])
@@ -282,7 +282,7 @@ def ver_envio(
 def bajar_evidencia(
     envio_id: int,
     db: Session = Depends(get_db),
-    usuario: UsuarioRecord = Depends(get_auditor_o_superior),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     fila = _envio(db, envio_id)
     ruta = Path(fila.evidencia_archivo) if fila.evidencia_archivo else None
