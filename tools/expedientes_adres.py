@@ -105,7 +105,7 @@ from unir_soportes_adres import (  # noqa: E402
 logger = logging.getLogger("expedientes_adres")
 
 # Para saber, en la pantalla, que el PC ya tiene esta versión (G-09).
-VERSION = "17-11-2026-G"
+VERSION = "20-11-2026-H"
 
 # Las carpetas del paquete, con el nombre que dio Yesid el 17-11-2026. Si en
 # otro paquete cambia el número de adelante («3. SOPORTES»), igual se hallan.
@@ -114,6 +114,10 @@ CARPETA_FACTURAS = "2.FACTURA-XML"
 CARPETA_DETALLADOS = "DETALLADOS"
 # «aca en esta ruta esta la repsuesta de la glosa …\RTA_ADRES_EVIDENCIAS» (Yesid, 17-11-2026).
 CARPETA_RESPUESTAS = "RTA_ADRES_EVIDENCIAS"
+# La que deja el bot al lado de la de soportes al publicar (`carpeta_de_lo_anterior`):
+# «4.SOPORTES RADICA INICIAL - ANTERIOR 20-11-2026». No es otra carpeta del paquete.
+MARCA_ANTERIOR = " - ANTERIOR "
+_RE_DE_LO_ANTERIOR = re.compile(re.escape(MARCA_ANTERIOR) + r"\d{2}-\d{2}-\d{4}$", re.I)
 
 NOMBRE_CONTROL = "CONTROL_EXPEDIENTES.xlsx"
 NOMBRE_INVENTARIO = "INVENTARIO_EXPEDIENTES.json"
@@ -1149,8 +1153,16 @@ def buscar_carpeta(paquete: Path, nombre: str) -> Path | None:
     en el 31112 había además una «SOPORTES» vieja. Si no está, la que se llame
     parecido («3. SOPORTES», «4.FACTURAS CON XML»). Si hay dos parecidas y
     ninguna exacta, no se adivina: se pide que la digan.
+
+    La de «… - ANTERIOR <fecha>» que deja el mismo bot no cuenta. En el 31126
+    la de soportes se llama «4.SOPORTES RADICA INICIAL», y después del piloto
+    la corrida de las demás se frenaba: veía dos parecidas (20-11-2026).
     """
-    carpetas = [p for p in sorted(paquete.iterdir()) if p.is_dir()]
+    carpetas = [
+        p
+        for p in sorted(paquete.iterdir())
+        if p.is_dir() and not _RE_DE_LO_ANTERIOR.search(p.name.strip())
+    ]
     exactas = [p for p in carpetas if p.name.strip().upper() == nombre.upper()]
     if exactas:
         return exactas[0]
@@ -3346,7 +3358,7 @@ SUFIJO_PUBLICANDO = ".pasando"
 def carpeta_de_lo_anterior(soportes: Path) -> Path:
     """Dónde se guarda lo que los finales reemplazan: al lado de `4. SOPORTES`, no adentro."""
     hoy = datetime.date.today().strftime("%d-%m-%Y")
-    return soportes.parent / f"{soportes.name} - ANTERIOR {hoy}"
+    return soportes.parent / f"{soportes.name}{MARCA_ANTERIOR}{hoy}"
 
 
 def _sin_pisar(ruta: Path) -> Path:
