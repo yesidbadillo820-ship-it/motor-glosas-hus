@@ -63,7 +63,13 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   suyo (Bandeja, «Qué hacer», Salud Total, Objeciones DGH) abre normal.
   Coordinación las abre todas. Las rutas, a mano: 403 para la gestora, 200 para
   coordinación.
-- La batería completa (resultado en el PR).
+- La batería completa (`bash scripts/verificar.sh`): **VERDE** sobre `7b62649c`, con
+  31.632 pruebas que pasan y 58 saltadas (16 min 31 s). Las saltadas piden cosas
+  que el contenedor no tiene (PowerShell, archivos del PC, el modelo del acta…).
+- Ojo: la primera VERDE (sobre `10ce64f4`) se saltó unas 95 pruebas de navegador,
+  porque faltaba Playwright para Python. Con Playwright, la batería encontró una
+  prueba que había que pasar a la regla nueva: la de punta a punta de MUTUAL subía
+  el libro a «Subir Excel» como gestor. Ahora lo sube coordinación.
 - **El contenedor se reinició a mitad del trabajo y borró lo que no estaba subido.**
   Se repuso desde el registro de la sesión: lo de después de la compactación, con el
   mismo texto, paso por paso; lo de antes, con los archivos que quedaron a la vista y
@@ -119,6 +125,8 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   `static/index.html`: `tab()` no le abre `importacion-masiva` al gestor.
 - Pruebas: cuatro archivos nuevos y los viejos ajustados; `tests/
   asignaciones_de_prueba.py` (ayuda para asignar facturas en las pruebas).
+  `tests/test_tools/test_mutual_ser_resultado_para_el_motor.py`: el libro lo sube
+  coordinación (PN-63).
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (1.2, 4.13, 4.14, 4.18 y la nueva 4.25),
   `docs/DECISIONES_DEL_AUDITOR.md` (PN-63 a PN-67, P-236) y
   `docs/REVISION_DE_EXPERIENCIA_20-11-2026.md`.
