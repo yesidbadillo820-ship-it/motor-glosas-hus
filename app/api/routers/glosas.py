@@ -4081,6 +4081,8 @@ class MarcarRadicadaInput(BaseModel):
     numero_radicado: str = Field(..., min_length=1, max_length=50)
     fecha_radicacion: Optional[date] = None  # default: hoy
     observacion: Optional[str] = Field(default=None, max_length=2000)
+    # PN-69 (20-11-2026): sin respuesta en el motor, el porqué es obligatorio.
+    motivo_sin_respuesta: Optional[str] = Field(default=None, max_length=500)
 
 
 @router.post("/{glosa_id}/marcar-radicada")
@@ -4102,6 +4104,12 @@ def marcar_radicada(
     Permisos: COORDINADOR/SUPER_ADMIN cualquier glosa; AUDITOR solo las
     suyas (asignadas a su email o sin asignar). El adjunto con la
     confirmación de la entidad (screenshot/PDF) queda como follow-up.
+
+    PN-69 (Yesid, 20-11-2026, «Pedir el motivo»): si la glosa no tiene
+    respuesta en el motor (ni escrito ni la marca de respondida,
+    `bandeja_glosas.tiene_respuesta`), sin `motivo_sin_respuesta` contesta 409
+    y no cambia nada. Con el motivo, se registra y el motivo queda en la
+    auditoría y en la observación de la radicación.
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -4117,6 +4125,19 @@ def marcar_radicada(
     numero = data.numero_radicado.strip()
     if not numero:
         raise HTTPException(400, "numero_radicado no puede estar vacío")
+
+    from app.services.bandeja_glosas import tiene_respuesta
+
+    motivo = (data.motivo_sin_respuesta or "").strip()
+    con_respuesta = tiene_respuesta(db, glosa)
+    if not con_respuesta and not motivo:
+        raise HTTPException(
+            409,
+            "Esta glosa no tiene respuesta en el motor: no hay escrito y no está "
+            "marcada respondida. Para marcarla radicada, escriba el motivo (por "
+            "ejemplo, «se respondió por fuera del motor»). Queda en la auditoría.",
+        )
+    sin_respuesta = f"Sin respuesta en el motor. Motivo: {motivo}" if not con_respuesta else ""
 
     radicado_anterior = glosa.numero_radicado
     workflow_anterior = glosa.workflow_state or "BORRADOR"
@@ -4135,8 +4156,9 @@ def marcar_radicada(
     glosa.numero_radicado = numero[:50]
     glosa.radicado_en = radicado_en
     glosa.radicado_por = current_user.email
-    if data.observacion:
-        glosa.radicado_observacion = data.observacion.strip()[:2000]
+    observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
+    if observacion:
+        glosa.radicado_observacion = observacion[:2000]
     glosa.workflow_state = "RADICADA"
     db.commit()
     db.refresh(glosa)
@@ -4144,8 +4166,8 @@ def marcar_radicada(
     detalle = f"Radicado N° {numero} ante {glosa.eps or 'entidad'}"
     if data.fecha_radicacion:
         detalle += f" el {data.fecha_radicacion.isoformat()}"
-    if data.observacion:
-        detalle += f" | {data.observacion.strip()}"
+    if observacion:
+        detalle += f" | {observacion}"
     AuditRepository(db).registrar(
         usuario_email=current_user.email,
         usuario_rol=current_user.rol,
@@ -4168,6 +4190,8 @@ def marcar_radicada(
         "observacion": glosa.radicado_observacion,
         "workflow_anterior": workflow_anterior,
         "workflow_state": glosa.workflow_state,
+        "con_respuesta": con_respuesta,
+        "motivo_sin_respuesta": motivo if not con_respuesta else None,
     }
 
 

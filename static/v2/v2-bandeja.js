@@ -1175,7 +1175,10 @@
         '<button type="submit" class="' + (peligro ? 'btn-peligro' : 'btn-primary') + '">' + esc(textoBoton) + '</button></div></form>'
     );
     var form = v.cuerpo.querySelector('form');
-    var err = form.querySelector('.v2-error');
+    // La caja del error es la del final (role="alert"): un aviso del cuerpo
+    // con la misma clase, como el «No listo» de «Marcar respondida», no se
+    // esconde al enviar ni se llena con el error.
+    var err = form.querySelector('.v2-error[role="alert"]');
     form.querySelector('[data-cancelar]').onclick = v.cerrar;
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1226,26 +1229,54 @@
     );
   }
 
+  // PN-69 (Yesid, 20-11-2026, «Pedir el motivo»): sin respuesta en el motor
+  // (ni escrito ni la marca de respondida), el botón sigue (PN-04) y pide el
+  // porqué, que queda en la auditoría. El motor también lo exige (409): si sabe
+  // algo que la ficha no (alguien borró el escrito), el campo sale ahí mismo.
   function marcarRadicada(cont, f) {
+    var sinRespuesta = f.caso.con_respuesta === false;
+    var oculto = sinRespuesta ? '' : ' hidden';
+    function pedirElMotivo(form) {
+      sinRespuesta = true;
+      Array.prototype.forEach.call(form.querySelectorAll('[data-motivo]'), function (x) {
+        x.hidden = false;
+      });
+      form.motivo.focus();
+    }
     formulario(
       'Marcar radicada ante la entidad',
-      '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
+      '<div data-motivo' + oculto + '><p class="fx-aviso-motivo"><b>Esta glosa no tiene respuesta en el motor:</b> no hay escrito y no está marcada respondida. Para marcarla radicada, escriba el motivo.</p></div>' +
+        '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
         '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>' +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
+        '<div data-motivo' + oculto + '><label class="v2-campo">Motivo (obligatorio)<textarea name="motivo" maxlength="500" placeholder="Por ejemplo: se respondió por fuera del motor, en el portal de la entidad."></textarea></label></div>' +
         '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="Canal, archivo de confirmación…"></textarea></label>',
       'Marcar radicada',
       function (form) {
         var numero = form.numero.value.trim();
         if (!numero) throw new Error('Escriba el número de radicado: es la evidencia.');
+        var motivo = form.motivo.value.trim();
+        if (sinRespuesta && !motivo) {
+          form.motivo.focus();
+          throw new Error('Escriba el motivo: la glosa no tiene respuesta en el motor.');
+        }
+        var cuerpo = { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null };
+        if (sinRespuesta) cuerpo.motivo_sin_respuesta = motivo;
         return api('/glosas/' + f.id + '/marcar-radicada', {
           method: 'POST',
-          body: { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null },
-        }).then(function () {
-          V2.aviso('Radicación registrada: N° ' + numero + '.', 'ok');
-          // Glosín celebra (PN-68).
-          if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
-          recargar(cont, f);
-        });
+          body: cuerpo,
+        }).then(
+          function () {
+            V2.aviso('Radicación registrada: N° ' + numero + '.', 'ok');
+            // Glosín celebra (PN-68).
+            if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
+            recargar(cont, f);
+          },
+          function (ex) {
+            if (ex && ex.estado === 409 && !sinRespuesta) pedirElMotivo(form);
+            throw ex;
+          }
+        );
       }
     );
   }

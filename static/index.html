@@ -19362,13 +19362,29 @@ async function marcarRadicadaUI(id){
   numero = (numero || '').trim();
   if(!numero){ toast('Falta el radicado','Ingrese el número de radicado para dejar evidencia','error'); return; }
   var obs = prompt('Observación opcional (canal, archivo de confirmación, etc.):') || '';
-  try{
-    var r = await fetch('/glosas/' + id + '/marcar-radicada', {
+  var cuerpo = {numero_radicado: numero, observacion: obs.trim() || null};
+  function enviar(){
+    return fetch('/glosas/' + id + '/marcar-radicada', {
       method: 'POST',
       headers: {...authH(), 'Content-Type':'application/json'},
-      body: JSON.stringify({numero_radicado: numero, observacion: obs.trim() || null})
+      body: JSON.stringify(cuerpo)
     });
+  }
+  try{
+    var r = await enviar();
     var d = await r.json();
+    // PN-69 (Yesid, 20-11-2026, «Pedir el motivo»): sin respuesta en el
+    // motor (ni escrito ni la marca de respondida), el motor pide el porqué.
+    // Queda en la auditoría.
+    if(r.status === 409){
+      var motivo = prompt((d.detail || 'Esta glosa no tiene respuesta en el motor.') + '\n\nMotivo (obligatorio):');
+      if(motivo === null) return; // cancelado
+      motivo = (motivo || '').trim();
+      if(!motivo){ toast('Falta el motivo','Sin respuesta en el motor, el motivo es obligatorio: queda en la auditoría','error'); return; }
+      cuerpo.motivo_sin_respuesta = motivo;
+      r = await enviar();
+      d = await r.json();
+    }
     if(r.ok){
       toast('Radicación registrada', 'N° ' + (d.numero_radicado || numero) + ' ✓', 'success');
       mostrarConfettiBurst();

@@ -217,6 +217,8 @@ body.dark .v2-login .login-hero { background: radial-gradient(60% 50% at 18% 18%
 .v2-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 12px; }
 .v2-ayuda { font-weight: 400; color: var(--text3); font-size: .78rem; }
 .v2-error { background: var(--st-rojo-fondo); color: var(--st-rojo); border: 1px solid var(--st-rojo-borde); border-radius: var(--r); padding: 8px 10px; font-size: .86rem; margin-bottom: 10px; }
+/* PN-69: «Marcar radicada» sin respuesta en el motor pide el motivo. */
+.fx-aviso-motivo { background: var(--st-ambar-fondo); color: var(--st-ambar); border: 1px solid var(--st-ambar-borde); border-radius: var(--r); padding: 8px 10px; font-size: .86rem; margin: 0 0 10px; }
 
 /* ── Botones (DESIGN.md: «Action Buttons») ──────────────────────────── */
 .btn-primary, .btn-secondary, .btn-peligro {

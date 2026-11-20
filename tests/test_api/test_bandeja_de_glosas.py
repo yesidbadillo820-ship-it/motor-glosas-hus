@@ -566,6 +566,25 @@ def test_la_ficha_de_una_glosa_ajena_no_muestra_el_paciente(como, db_session):
     assert f["caso"]["paciente"] != "PACIENTE DE PRUEBA" and f["caso"]["paciente_completo"] is False
 
 
+@pytest.mark.parametrize(
+    "datos,esperado",
+    [
+        (dict(dictamen=None), False),
+        (dict(dictamen="<p>GLOSA REQUIERE SOPORTES: PENDIENTE DE ANÁLISIS.</p>"), False),
+        (dict(dictamen="<p>LA ESE HUS NO ACEPTA LA GLOSA POR LA TARIFA PACTADA.</p>"), True),
+        (dict(dictamen=None, estado="RESPONDIDA"), True),
+        (dict(dictamen=None, workflow_state="APROBADA"), True),
+    ],
+)
+def test_la_ficha_dice_si_la_glosa_tiene_respuesta(como, db_session, datos, esperado):
+    """PN-69: sin respuesta en el motor (ni escrito ni la marca de respondida),
+    «Marcar radicada» pide el motivo. La ficha lo dice con la misma regla del
+    motor (`bandeja_glosas.tiene_respuesta`, que prueba test_marcar_radicada)."""
+    g = _glosa(db_session, **datos)
+    f = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()
+    assert f["caso"]["con_respuesta"] is esperado
+
+
 def test_la_ficha_que_no_existe(como, db_session):
     oculta = _glosa(db_session, estado="DUPLICADA_OCULTA")
     assert como(GESTOR).get(f"/bandeja-glosas/{oculta.id}").status_code == 404
