@@ -72,8 +72,8 @@ def _medicion(datos, args) -> dict:
 # ------------------------------------------------------------------ comandos
 def cmd_analizar(args, salida: Salida, ahora: datetime) -> int:
     datos = _cargar(args, salida, ahora)
-    foto = analisis.foto(datos, ahora)
     medicion = _medicion(datos, args)
+    foto = analisis.foto(datos, ahora, medicion)
     if args.sin_ia:
         lectura = {"texto": None, "motivo": "se pidió sin IA (--sin-ia)."}
     else:
@@ -198,7 +198,8 @@ def cmd_preguntar(args, salida: Salida, ahora: datetime) -> int:
     if not pregunta:
         raise SystemExit("Escriba la pregunta entre comillas.")
     datos = _cargar(args, salida, ahora)
-    foto = analisis.foto(datos, ahora)
+    medicion = _medicion(datos, args)
+    foto = analisis.foto(datos, ahora, medicion)
     encontradas = [f.id for f in conocimiento.buscar(pregunta, 8)]
     ids = encontradas + ["F09", "F10"]
     if args.sin_ia:
@@ -206,13 +207,13 @@ def cmd_preguntar(args, salida: Salida, ahora: datetime) -> int:
     else:
         salida("Preguntándole a la IA (Groq, gratis)…")
         respuesta = ia.redactar(
-            informe.datos_para_ia(foto),
+            informe.datos_para_ia(foto, medicion),
             informe.fichas_para_ia(ids, con_comprobacion=True),
             f"PREGUNTA DE USTED: {pregunta}\nResponda en un máximo de 200 palabras.",
         )
     salida("")
     if respuesta.get("texto"):
-        salida(respuesta["texto"])
+        salida(informe.para_consola(respuesta["texto"]))
         for q in (respuesta.get("guardia") or {}).get("quitadas", []):
             salida(f"  (la guardia borró una frase: {q['motivo']})")
     else:
@@ -261,8 +262,8 @@ def cmd_actualizar(args, salida: Salida, ahora: datetime) -> int:
 
 def cmd_exportar(args, salida: Salida, ahora: datetime) -> int:
     datos = _cargar(args, salida, ahora)
-    foto = analisis.foto(datos, ahora)
     medicion = _medicion(datos, args)
+    foto = analisis.foto(datos, ahora, medicion)
     lectura = {"texto": None, "motivo": "la página del celular usa la lectura por reglas."}
     destino = Path(args.salida) if args.salida else DESTINO_CELULAR
     indice = web.exportar(destino, foto, lectura, medicion)
