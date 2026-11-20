@@ -49,7 +49,7 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   a F7) va en la parte 2 del mismo documento.
 
 **Cómo se comprobó.**
-- Pruebas nuevas: gestor sin «Subir Excel» ni «Informes» (44), cada gestor con lo
+- Pruebas nuevas: gestor sin «Subir Excel» ni «Informes» (53), cada gestor con lo
   suyo (33), el asistente y el robot (29) y Salud Total (17). Se ajustaron las
   pruebas viejas que suponían lo de antes.
 - Las pruebas nuevas encontraron un defecto: un nombre con dos espacios seguidos
@@ -81,6 +81,11 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   resumen nuevo (sin gestor, gestor parecido a varios, factura con dos gestores).
 - **Que un gestor real entre a «Qué hacer»** y diga si se entiende. La prueba fue con
   datos de prueba.
+- **Consulta, por la dirección:** el rol de consulta todavía abre, escribiéndolas a
+  mano, las pantallas de trabajo que su menú no le da («Analizar glosa», «Radicar
+  facturas nuevas»…). El motor le niega usarlas, pero la pantalla se pinta. En
+  «Radicación y plazos» le sale «Armar sus paquetes», que lleva a una de ellas. No
+  se tocó porque no se pidió. Si Yesid lo quiere, es la misma guarda del gestor.
 - Lo de antes sigue: correr en el PC el lunes 23-11 lo de PN-61 y PN-62, P-233 (las
   690 sin factura) y las 4 de «otra factura» para Cartera.
 
