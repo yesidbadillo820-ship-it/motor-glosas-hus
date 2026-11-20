@@ -11,6 +11,7 @@ Levanta el motor de verdad, como `motor_de_prueba.py`, con:
     tres páginas de 30;
   - 8 de SANITAS, causal SO, recibidas hoy, del gestor: 3 «listas para
     radicar» y 2 «no listas»;
+  - los NIT son inventados (900000001-1 y 900000002-1), para buscar por NIT;
   - 5 de NUEVA EPS de otra persona: solo las ve «Todas». Su nombre no se
     parece al del gestor: «Mis glosas» y la bandeja también cuentan como suyas
     las glosas cuyo gestor contiene su nombre o el comienzo de su correo
@@ -118,10 +119,19 @@ def _glosa(factura, eps, codigo, recibida, email=GESTOR[1], gestor=GESTOR[0], **
 
 hoy = datetime.now()
 for i in range(1, 71):
-    _glosa(f"HUS0000910{i:03d}", "COOSALUD", "TA0201", datetime(2020, 1, 2))
+    _glosa(
+        f"HUS0000910{i:03d}", "COOSALUD", "TA0201", datetime(2020, 1, 2), tercero_nit="900000001-1"
+    )
 for i in range(1, 9):
     veredicto = "LISTO" if i <= 3 else "NO_LISTO" if i <= 5 else None
-    _glosa(f"HUS0000920{i:03d}", "SANITAS", "SO0101", hoy, veredicto_radicar=veredicto)
+    _glosa(
+        f"HUS0000920{i:03d}",
+        "SANITAS",
+        "SO0101",
+        hoy,
+        veredicto_radicar=veredicto,
+        tercero_nit="900000002-1",
+    )
 for i in range(1, 6):
     _glosa(
         f"HUS0000930{i:03d}",

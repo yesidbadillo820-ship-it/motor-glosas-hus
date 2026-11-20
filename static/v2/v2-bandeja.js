@@ -234,8 +234,13 @@
       '<select class="v2-control" id="bj-causal" aria-label="Causal"><option value="">Todas las causales</option>' +
       CAUSALES.map(function (c) { return '<option value="' + c[0] + '">' + c[0] + ' · ' + esc(c[1]) + '</option>'; }).join('') +
       '</select>' +
-      '<input class="v2-control" id="bj-entidad" placeholder="Entidad" aria-label="Filtrar por entidad"/>' +
-      '<input class="v2-control bj-buscar" id="bj-q" type="search" placeholder="Factura, radicado o paciente" aria-label="Buscar" value="' + esc(filtros.q) + '"/>' +
+      // F3 (revisión del 20-11, 3.3): la entidad, con la lista de las que el
+      // motor conoce («se escribe a mano: errores de tilde y de nombre»); se
+      // puede seguir escribiendo solo una parte del nombre.
+      '<input class="v2-control" id="bj-entidad" placeholder="Entidad" aria-label="Filtrar por entidad" list="bj-entidades" autocomplete="off"/>' +
+      '<datalist id="bj-entidades"></datalist>' +
+      // Y el buscador acepta también el número de la glosa (#8814) y el NIT.
+      '<input class="v2-control bj-buscar" id="bj-q" type="search" placeholder="Factura, radicado, paciente, NIT o #glosa" aria-label="Buscar" value="' + esc(filtros.q) + '"/>' +
       '</div>' +
       '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + V2.cargando('Trayendo las glosas…') + '</div></section>' +
       '<section class="v2-ficha" id="bj-ficha" aria-label="Ficha de la glosa" aria-live="polite">' +
@@ -264,10 +269,41 @@
     cont.querySelector('#bj-csv').onclick = function () {
       bajarCsv(this);
     };
+    llenarEntidades(cont);
     pintarPestanas(cont, null);
     cargarCifras(cont);
     cargarLista(cont);
     if (elegida) abrirFicha(cont, elegida);
+  }
+
+  // Las entidades que el motor conoce (las de las glosas, las de las actas y
+  // el catálogo), para la lista del filtro de entidad. Se piden una vez por
+  // visita a la página; si no llegan, el campo sigue sirviendo a mano.
+  var entidadesConocidas = null;
+  function llenarEntidades(cont) {
+    if (!entidadesConocidas) {
+      entidadesConocidas = api('/agenda-conciliaciones/entidades')
+        .then(function (lista) {
+          return (lista || [])
+            .map(function (x) {
+              return (x && x.nombre) || '';
+            })
+            .filter(Boolean);
+        })
+        .catch(function () {
+          entidadesConocidas = null;
+          return [];
+        });
+    }
+    entidadesConocidas.then(function (nombres) {
+      var lista = cont.querySelector('#bj-entidades');
+      if (!lista) return;
+      lista.innerHTML = nombres
+        .map(function (n) {
+          return '<option value="' + esc(n) + '"></option>';
+        })
+        .join('');
+    });
   }
 
   var cifras = null;
@@ -286,17 +322,41 @@
       });
   }
 
+  // F3 (revisión del 20-11, 3.3): «Son nueve y compiten con los filtros de
+  // abajo» → cinco a la vista y las demás detrás de «Más». La escogida se ve
+  // siempre, aunque sea de las de «Más» (un enlace de Inicio a «Ratificadas»);
+  // ninguna se quitó (PN-04).
+  var A_LA_VISTA = ['abiertas', 'vencidas', 'vencen', 'listas', 'sin'];
+  var masAbierto = false;
   function pintarPestanas(cont, r) {
     var caja = cont.querySelector('#bj-pestanas');
     if (!caja) return;
-    caja.innerHTML = PESTANAS.map(function (p) {
-      var t = p.k === 'vencen' && r ? 'Vencen en ≤ ' + r.por_vencer.umbral_dias + ' días' : p.t;
-      var n = r && p.cifra ? p.cifra(r) : null;
-      return (
-        '<button type="button" role="tab" class="bj-pestana' + (p.tono ? ' bj-pestana-' + p.tono : '') + '" data-pestana="' + p.k + '" aria-selected="' +
-        (filtros.pestana === p.k) + '">' + esc(t) + (n !== null && n !== undefined ? '<span class="bj-cifra">' + V2.num(n) + '</span>' : '') + '</button>'
-      );
-    }).join('');
+    var detras = 0;
+    caja.innerHTML =
+      PESTANAS.map(function (p) {
+        var t = p.k === 'vencen' && r ? 'Vencen en ≤ ' + r.por_vencer.umbral_dias + ' días' : p.t;
+        var n = r && p.cifra ? p.cifra(r) : null;
+        var deMas = A_LA_VISTA.indexOf(p.k) < 0 && filtros.pestana !== p.k;
+        if (deMas) detras++;
+        return (
+          '<button type="button" role="tab" class="bj-pestana' + (p.tono ? ' bj-pestana-' + p.tono : '') + '" data-pestana="' + p.k + '" aria-selected="' +
+          (filtros.pestana === p.k) + '"' + (deMas && !masAbierto ? ' hidden' : '') + '>' + esc(t) +
+          (n !== null && n !== undefined ? '<span class="bj-cifra">' + V2.num(n) + '</span>' : '') + '</button>'
+        );
+      }).join('') +
+      (detras
+        ? '<button type="button" class="bj-pestana bj-mas" id="bj-mas" aria-expanded="' + masAbierto + '">' +
+          (masAbierto ? 'Menos ▴' : 'Más (' + detras + ') ▾') + '</button>'
+        : '');
+    var mas = caja.querySelector('#bj-mas');
+    if (mas) {
+      mas.onclick = function () {
+        masAbierto = !masAbierto;
+        pintarPestanas(cont, r);
+        var otra = cont.querySelector('#bj-mas');
+        if (otra) otra.focus();
+      };
+    }
     caja.querySelectorAll('[data-pestana]').forEach(function (b) {
       b.onclick = function () {
         aplicarPestana(b.getAttribute('data-pestana'));
