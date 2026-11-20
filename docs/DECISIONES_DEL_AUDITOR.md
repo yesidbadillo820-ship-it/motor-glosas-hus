@@ -1833,6 +1833,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
   ADRES dice «Reclamacion Normal». Las glosas totales del FURIPS se avisan al
   pie. → *Sin preguntar:* generarlas el mismo día del export (AD-07). *(21-08 y
   24-08-2026 · `BITACORA.md:19027-19060`)*
+  - *Un caso, 20-11-2026 (31126):* la hoja de la HUS473958 decía «SE EXPIDIÓ LA
+    FACTURA HUS462496», una factura del 31112. Se le preguntó y escogió
+    «Corríjala usted (Recomendado)». Se cambió solo ese número por HUS473958 en
+    el PDF, y el original quedó guardado. Es permiso para ese caso, no para
+    reescribir respuestas.
+- **AD-26 · Los certificados de topes SOAT van en el folio de soportes, en
+  OTROS.** En el 31126 hay una carpeta «CERTIFICADOS TOPES SOAT» con un
+  certificado por factura. Las respuestas dicen que la factura se volvió a
+  expedir cuando se obtuvo ese certificado de agotamiento del tope. Se le
+  preguntó si iban en el folio y escogió, el 20-11-2026, «Sí, en OTROS». → *Sin
+  preguntar:* el certificado de cada factura entra al `…_EPICRIS.pdf` como el
+  grupo 13 OTROS. Para que el bot lo tome, se copia a la carpeta de la factura
+  con un nombre que diga «SOAT»; el original se queda en su carpeta. *(20-11-2026
+  · chat de ese día;
+  `bitacora/2026-11-20_0948_adres-31126-detallados-y-expedientes-de-las-7-facturas.md`)*
 - **AD-18 · El folio de cada factura.** Son dos PDF:
   - el clínico (`…_EPICRIS.pdf`), con carátula y 13 grupos: respuesta,
     epicrisis, historia clínica, ayudas, medicamentos, enfermería, insumos y
@@ -5631,6 +5646,37 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(19-11-2026 · chat de ese día · `app/services/factura_del_concepto_dgh.py`,
   `tools/factura_del_concepto_dgh.py` · `bitacora/2026-11-19_1646_la-factura-del-concepto-del-dgh-p-233.md`)*
+- **PN-62 · Cuenta la glosa del libro; la del concepto le entrega su respuesta a
+  su concepto.** El 20-11-2026 se le mostró a Yesid que 2.214 glosas contestadas
+  concepto por concepto en «Analizar glosa» ($ 451.451.758) seguían en juego
+  encima de sus 413 glosas del libro ($ 666.552.717), es decir, la misma plata
+  contada dos veces en la plata en juego y en «Vencimientos». Escogió «La del
+  libro (Recomendado)» (P-235).
+  → *Sin preguntar:* cuenta la glosa del libro, que tiene el valor completo y
+  todos sus conceptos. La respuesta de cada glosa del concepto se guarda en su
+  concepto, dentro de la glosa del libro, y la glosa del concepto deja de contarse
+  aparte: no se borra y se puede deshacer. Entran también las 112 repetidas (el
+  mismo concepto contestado más de una vez) y las 36 con fecha y sin factura
+  (P-234).
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo hace `tools/concepto_en_su_glosa_del_libro.py` en el PC: sin opciones
+      solo lee y deja la lista en Excel; `--piloto` lo hace con una glosa;
+      `--arreglar`, con todas; `--deshacer` lo devuelve. La lista lleva la hora
+      en el nombre, para que otra corrida no la pise.
+    - Es glosa del concepto la que está en juego y cumple las tres reglas de
+      PN-61 (concepto guardado, una sola factura, el mismo código), cuando su
+      glosa del libro está en el motor y no está oculta. La que tiene una factura
+      distinta de la de su concepto no se toca: va a la lista, para Cartera.
+    - La respuesta no pisa la que el concepto ya tenía. Si el mismo concepto se
+      contestó varias veces, queda la más reciente.
+    - La glosa del concepto queda como «duplicada oculta», el estado que el motor
+      ya usa para las duplicadas. En «Auditoría» queda de qué glosa del libro y
+      de qué concepto es.
+    - Las que se peguen de ahora en adelante en «Analizar glosa» todavía quedan
+      aparte: la herramienta se puede volver a correr.
+
+  *(20-11-2026 · chat de ese día · `app/services/concepto_en_su_glosa_del_libro.py`,
+  `tools/concepto_en_su_glosa_del_libro.py` · `bitacora/2026-11-20_0828_la-glosa-del-libro-cuenta-una-sola-vez-pn-62.md`)*
 ### Ya no se hace (cambiado después)
 
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
@@ -7353,6 +7399,31 @@ aquí y pasa a su frente.
   columna el número interno de un concepto del DGH del motor. Para esas, Yesid
   escogió «Sí, con ensayo y piloto» (PN-61). Siguen abiertas las otras 690: 634
   con un número que no está entre los conceptos del motor y 56 sin número.
+  → *19-11-2026, 5:12 p. m.:* en el PC, `--arreglar` les puso la factura del
+  concepto y la fecha de su libro a 2.219 glosas, cuatro minutos después de
+  fusionar el #1216. Son 13 más que en la revisión: la herramienta compara el
+  código con más cuidado, y esa tarde pudieron entrar glosas nuevas. Cada cambio
+  quedó en «Auditoría». Nada se borró ni se cerró. Siguen abiertas las 690
+  (634 + 56), sin fecha y sin factura.
+- **P-234 · Las 36 glosas que tienen fecha de recepción pero no factura, y cuyo
+  texto nombra un concepto del DGH.** Salieron el 20-11-2026, al revisar en el PC
+  cómo quedó PN-61. Cumplen las tres reglas de las 2.219 (concepto guardado, una
+  sola factura, el mismo código), pero ya tenían fecha. PN-61 era para las que no
+  la tenían, y la herramienta no las tocó. ¿Se les pone también la factura del
+  concepto? La fecha que tienen no se tocaría.
+  - En la misma revisión, otras 4 tienen una factura distinta de la de su concepto.
+    No se tocaron: son para que Cartera las mire.
+  - *Mientras tanto:* siguen sin factura. *(20-11-2026 · lo vio Claude · decide
+    Yesid)*
+  → *Resuelta el 20-11-2026 con PN-62:* las 36 se tratan como las demás glosas
+  del concepto. Su respuesta pasa a su concepto y dejan de contarse aparte. La
+  factura no se les pone, porque ya no hace falta (lo propuso Claude).
+- **P-235 · La misma glosa dos veces: la del libro y las del concepto.** Salió el
+  20-11-2026, al medir en el PC cómo quedó PN-61. 2.214 de las 2.219 glosas que
+  recibieron la factura del concepto siguen en juego junto con su glosa del libro
+  (413 glosas). En 295 de ellas los conceptos suman lo mismo que la glosa del
+  libro. ¿Cuál cuenta? *(20-11-2026 · lo vio Claude · decide Yesid; es plata)*
+  → *Resuelta el 20-11-2026.* Yesid escogió «La del libro (Recomendado)» (PN-62).
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».

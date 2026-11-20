@@ -45,6 +45,21 @@ def mes_texto(iso: str) -> str:
     return f"{MESES[int(mes) - 1]} de {anio}"
 
 
+_TIPOGRAFIA = str.maketrans(
+    {"\u202f": " ", "\u2009": " ", "\u00a0": " ", "\u2010": "-", "\u2011": "-", "\u2012": "-"}
+)
+
+
+def para_consola(texto: str) -> str:
+    """El texto de la IA para la consola: sin los ** de negrita y sin espacios ni guiones raros.
+
+    La IA marca títulos con **negrita** (la consola mostraba los asteriscos) y
+    escribe «3 685,50» con un espacio angosto que algunas consolas de Windows no
+    saben mostrar.
+    """
+    return texto.replace("**", "").translate(_TIPOGRAFIA)
+
+
 # -------------------------------------------------------------- para la IA
 def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
     """Los números que la IA puede usar, uno por línea. Lo que no está aquí no existe."""
@@ -130,9 +145,99 @@ def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
             f"Vela del {fecha(v['fecha'])}: {v['patron']} ({v['sentido']}; el libro le pone fiabilidad "
             f"{v['fiabilidad_del_libro']}, sin medir)."
         )
+    lineas += lineas_de_entradas(foto.get("entradas"))
     if medicion:
         lineas += lineas_de_medicion(medicion)
     return "\n".join(f"- {linea}" for linea in lineas)
+
+
+def _plural(lado: str) -> str:
+    return "compras" if lado == "compra" else "ventas"
+
+
+def texto_niveles(n: dict) -> str:
+    """Los niveles de una posible entrada, en una frase."""
+    objetivos = " y ".join(
+        f"{numero(o['precio'])} ({numero(o['veces'], 0)} veces el riesgo)" for o in n["objetivos"]
+    )
+    return (
+        f"{'Si se diera hoy, con' if n['hipotetico'] else 'Con'} referencia en el cierre "
+        f"({numero(n['entrada'])}): stop {numero(n['stop'])}, objetivo {objetivos}. Riesgo "
+        f"{numero(n['riesgo_onza'])} USD por onza, que es lo que arriesga el lote mínimo (0,01); "
+        f"para que eso sea el 1 % de la cuenta, hace falta una de {numero(n['capital_para_1pct'], 0)} USD."
+    )
+
+
+def texto_historia(h: dict, lado: str) -> str:
+    """Cuánto ha funcionado la regla de ese lado, contra entrar cualquier día con la misma salida."""
+    cabeza = (
+        f"Sus {_plural(lado)} en la historia (desde el {fecha(h['desde'])}, objetivo a "
+        f"{numero(h['veces'], 0)} veces el riesgo)"
+    )
+    if not h["casos"]:
+        return f"{cabeza}: ninguna."
+    texto = (
+        f"{cabeza}: {h['casos']} casos; tocaron primero el objetivo el "
+        f"{numero(h['objetivo_primero'], 1)} % de las veces (entrando cualquier día con la misma "
+        f"salida, el {numero(h['base_objetivo_primero'], 1)} %); resultado medio "
+        f"{signo(h['media'])} por operación (cualquier día, {signo(h['base_media'])})."
+    )
+    if h.get("pocos"):
+        texto += " Son muy pocos casos para sacar conclusiones: hacen falta 30."
+    return texto
+
+
+def texto_dias_como_hoy(d: dict) -> str:
+    partes = [
+        f"a {h['sesiones']} sesiones, {signo(h['media'])} (margen {signo(h['bajo'])} a "
+        f"{signo(h['alto'])}; subió el {numero(h['sube_pct'], 1)} % de las veces) contra "
+        f"{signo(h['base_media'])} de un día cualquiera ({numero(h['base_sube_pct'], 1)} %)"
+        for h in d["horizontes"]
+    ]
+    veredictos = sorted({h["veredicto"] for h in d["horizontes"]})
+    return (
+        f"Días como hoy ({d['descripcion']}) desde el {fecha(d['desde'])}: {d['dias']} días en "
+        f"{d['episodios']} episodios. Después, en promedio: "
+        + "; ".join(partes)
+        + ". Veredicto: "
+        + " / ".join(veredictos)
+        + "."
+    )
+
+
+def lineas_de_entradas(entradas: dict | None) -> list[str]:
+    """Las posibles entradas del día para la IA: la regla, lo que le falta, los niveles y la historia."""
+    if not entradas:
+        return []
+    salida = [
+        f"Posibles entradas con los precios del {fecha(entradas['fecha'])} (lo que dirían las "
+        "reglas de las guías; no son recomendaciones). " + (entradas.get("veredicto") or "")
+    ]
+    for p in entradas["planes"]:
+        cabeza = f"Regla «{p['nombre']}» ({p['guia']}, ficha {', '.join(p['fichas'])})"
+        if not p["lado"]:
+            salida.append(f"{cabeza}: hoy no busca entradas, porque {p['por_que']}.")
+            continue
+        if p["se_da_hoy"]:
+            linea = f"{cabeza}, del lado de la {p['lado']}: SE CUMPLE HOY."
+        else:
+            linea = (
+                f"{cabeza}, del lado de la {p['lado']} ({p['por_que']}): NO se cumple hoy; le falta "
+                + "; ".join(p["falta"])
+                + "."
+            )
+        if p["niveles"]:
+            linea += " " + texto_niveles(p["niveles"])
+        elif not p["se_da_hoy"]:
+            linea += (
+                " Su stop va más allá de la vela del día de la señal: sin señal no hay niveles."
+            )
+        for h in p["historia"]:
+            linea += " " + texto_historia(h, p["lado"])
+        salida.append(linea)
+    if entradas.get("dias_como_hoy"):
+        salida.append(texto_dias_como_hoy(entradas["dias_como_hoy"]))
+    return salida
 
 
 def lineas_de_medicion(medicion: dict) -> list[str]:
@@ -208,7 +313,15 @@ def fichas_de_la_foto(foto: dict) -> list[str]:
     ids: list[str] = []
     for f in foto["factores"]:
         ids += f["fichas"]
-    for parte in ("tecnico", "maximo", "riesgo", "fondo", "precio_real", "posicionamiento"):
+    for parte in (
+        "tecnico",
+        "maximo",
+        "riesgo",
+        "fondo",
+        "precio_real",
+        "posicionamiento",
+        "entradas",
+    ):
         valor = foto.get(parte) or {}
         ids += valor.get("fichas", [])
     return ids
@@ -252,6 +365,8 @@ def lectura_por_reglas(foto: dict) -> str:
             f"percentil {numero(pos['percentil_3_anios'], 0)} de los últimos 3 años."
         )
     parrafos.append(fondo)
+    if foto.get("entradas"):
+        parrafos.append(parrafo_de_entradas(foto["entradas"]))
     r = foto["riesgo"]
     s = r.get("stop_atr") or {}
     cien = next((a for a in r["apalancamiento"] if a["apalancamiento"] == 100), None)
@@ -270,6 +385,61 @@ def lectura_por_reglas(foto: dict) -> str:
         )
     parrafos.append(texto_riesgo)
     return "\n\n".join(parrafos)
+
+
+def parrafo_de_entradas(entradas: dict) -> str:
+    """El párrafo de las posibles entradas en la lectura por reglas."""
+    cumplen = [p for p in entradas["planes"] if p["se_da_hoy"]]
+    if cumplen:
+        texto = "Posibles entradas. Hoy se cumple " + "; ".join(
+            f"la regla «{p['nombre']}», del lado de la {p['lado']}" for p in cumplen
+        )
+    else:
+        texto = "Posibles entradas. Hoy no se cumple ninguna de las reglas de las guías"
+    faltan = [
+        f"«{p['nombre']}» ({p['lado']}) espera {p['falta'][0]}"
+        for p in entradas["planes"]
+        if p["lado"] and not p["se_da_hoy"] and p["falta"]
+    ]
+    if faltan:
+        texto += (": " if not cumplen else ". De las demás, ") + "; ".join(faltan)
+    texto += "."
+    d = entradas.get("dias_como_hoy") or {}
+    h = next((x for x in d.get("horizontes", []) if x["sesiones"] == 20), None)
+    if h:
+        texto += (
+            f" Después de días como hoy ({d['descripcion']}), a 20 sesiones el oro hizo "
+            f"{signo(h['media'])} en promedio, contra {signo(h['base_media'])} de un día cualquiera; "
+            f"veredicto: {h['veredicto'].lower()}."
+        )
+    if entradas.get("veredicto"):
+        texto += " " + entradas["veredicto"]
+    return texto + " Ninguna es una recomendación: la decisión es suya."
+
+
+def texto_entradas(entradas: dict) -> list[str]:
+    """La sección de la consola: cada regla con su lista de chequeo, sus niveles y su historia."""
+    s = ["", "  POSIBLES ENTRADAS HOY (lo que dirían las guías; no son recomendaciones)"]
+    for p in entradas["planes"]:
+        if not p["lado"]:
+            s += _envolver(f"{p['nombre']}: hoy no busca entradas ({p['por_que']}).", 66, "    ")
+            continue
+        estado = "SE CUMPLE HOY" if p["se_da_hoy"] else "no se cumple hoy"
+        s += _envolver(f"{p['nombre']} — {p['lado']}: {estado}", 66, "    ")
+        for c in p["condiciones"]:
+            s += _envolver(
+                f"[{'sí' if c['cumple'] else 'NO'}] {c['texto']} ({c['valor']})", 64, "      "
+            )
+        if p["falta"]:
+            s += _envolver("Le falta: " + "; ".join(p["falta"]) + ".", 64, "      ")
+        if p["niveles"]:
+            s += _envolver(texto_niveles(p["niveles"]), 64, "      ")
+        for h in p["historia"]:
+            s += _envolver(texto_historia(h, p["lado"]), 64, "      ")
+    if entradas.get("dias_como_hoy"):
+        s += _envolver(texto_dias_como_hoy(entradas["dias_como_hoy"]), 66, "    ")
+    s += _envolver(entradas["aviso"], 66, "    ")
+    return s
 
 
 # ------------------------------------------------------------------ consola
@@ -350,6 +520,8 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
         s += ["", "  VELAS DE LOS ÚLTIMOS DÍAS (el libro no publica cuánto aciertan)"]
         for v in foto["velas"]:
             s.append(f"    {fecha(v['fecha'])}  {v['patron']} ({v['sentido']})")
+    if foto.get("entradas"):
+        s += texto_entradas(foto["entradas"])
     s += [
         "",
         "  LECTURA DEL DÍA"
@@ -359,14 +531,14 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
             else "  (por reglas)"
         ),
     ]
-    cuerpo = (lectura or {}).get("texto") or lectura_por_reglas(foto)
+    cuerpo = para_consola((lectura or {}).get("texto") or lectura_por_reglas(foto))
     for parrafo in cuerpo.split("\n\n"):
         s += _envolver(parrafo, 66, "    ") + [""]
     quitadas = ((lectura or {}).get("guardia") or {}).get("quitadas") or []
     if quitadas:
         s.append(f"  La guardia borró {len(quitadas)} frase(s) de la IA:")
         for q in quitadas:
-            s.append(f"    · {q['motivo']}: «{q['frase'][:90]}»")
+            s.append(f"    · {q['motivo']}: «{para_consola(q['frase'])[:90]}»")
         s.append("")
     if lectura and lectura.get("motivo"):
         s += [f"  (Lectura por reglas: {lectura['motivo']})", ""]
@@ -420,3 +592,206 @@ def _envolver_lista(lineas: Sequence[str]) -> list[str]:
         partes = _envolver(linea, 68, "")
         salida += [partes[0]] + ["  " + x for x in partes[1:]]
     return salida
+
+
+# ------------------------------------------------------ el banco de estrategias
+CABECERA_CSV = (
+    "Variante", "Familia", "Regla", "Fuente",
+    "Prueba: operaciones", "Prueba: % aciertos", "Prueba: resultado medio %", "Prueba: % al año",
+    "Prueba: peor caída %", "Prueba: ventaja sobre la deriva (% al año)", "Prueba: t",
+    "Comprobación: operaciones", "Comprobación: % aciertos", "Comprobación: resultado medio %",
+    "Comprobación: % al año", "Comprobación: peor caída %",
+    "Comprobación: ventaja sobre la deriva (% al año)", "Comprobación: t",
+    "Pasa Bonferroni", "Pasa falsos descubrimientos", "Se sostiene en la comprobación",
+    "60 % de aciertos o más",
+)  # fmt: skip
+CAMPOS_PERIODO = ("operaciones", "aciertos", "media", "anual", "peor_caida", "exceso_anual", "t")
+
+
+def _celda(x) -> str:
+    """Una celda para el Excel de Colombia: coma decimal y sin separador de miles."""
+    if x is None:
+        return ""
+    if isinstance(x, bool):
+        return "sí" if x else "no"
+    if isinstance(x, float):
+        return (
+            f"{x:.4g}".replace(".", ",")
+            if abs(x) < 1e-3 and x
+            else str(round(x, 3)).replace(".", ",")
+        )
+    return str(x).replace(";", ",")
+
+
+def csv_del_banco(ruta, filas: Sequence[dict]):
+    """Todas las variantes en un CSV que Excel abre bien en Colombia (punto y coma, coma decimal)."""
+    from pathlib import Path
+
+    from . import banco
+
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    fuentes = {f.clave: f.fuente for f in banco.FAMILIAS}
+    lineas = [";".join(CABECERA_CSV)]
+    for f in filas:
+        celdas = [
+            f["id"],
+            banco.familia(f["familia"]).nombre,
+            f["descripcion"],
+            fuentes[f["familia"]],
+        ]
+        for periodo in ("prueba", "comprobacion"):
+            celdas += [f[periodo].get(c) for c in CAMPOS_PERIODO]
+        celdas += [
+            f.get("pasa_bonferroni"),
+            f.get("pasa_fdr"),
+            f.get("se_sostiene"),
+            f.get("aciertos_60"),
+        ]
+        lineas.append(";".join(_celda(c) for c in celdas))
+    # Con BOM, para que Excel reconozca las tildes.
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8-sig")
+    return ruta
+
+
+def _linea_variante(f: dict) -> str:
+    p, c = f["prueba"], f["comprobacion"]
+    return (
+        f"{f['id']}: t {numero(p['t'])}, {signo(p['exceso_anual'])} al año sobre la deriva, aciertos "
+        f"{numero(p['aciertos'], 1)} %, {numero(p['operaciones'], 0)} operaciones | desde 2020: t "
+        f"{numero(c['t'])}, {signo(c['exceso_anual'])}, aciertos {numero(c.get('aciertos'), 1)} %"
+    )
+
+
+def texto_banco(resumen: dict, filas: Sequence[dict], azar: Sequence[dict] = ()) -> str:
+    """El resumen del banco para la consola."""
+    from . import banco
+
+    raya = "─" * 70
+    s = [
+        raya,
+        f"  BANCO DE ESTRATEGIAS — {numero(resumen['variantes'], 0)} variantes de {len(banco.FAMILIAS)} familias,",
+        "  medidas con la historia real del oro",
+        raya,
+        f"  Se escoge con {banco.PRUEBA[0].year}-{banco.PRUEBA[1].year} y se comprueba desde "
+        f"{banco.COMPROBACION[0].year}. Con costos y contra la deriva",
+        "  del oro (lo que daba estar comprado esos mismos días).",
+        f"  Corrección por probar {numero(resumen['variantes'], 0)} a la vez: Bonferroni (t de "
+        f"{numero(resumen['z_bonferroni'])} o más) y falsos",
+        f"  descubrimientos de Benjamini y Hochberg ({numero(100 * resumen['fdr'], 0)} %).",
+        "",
+        f"  Pasan la corrección:          {numero(resumen['pasan_bonferroni'], 0)} (Bonferroni) · "
+        f"{numero(resumen['pasan_fdr'], 0)} (falsos descubrimientos)",
+        f"  Y se sostienen desde {banco.COMPROBACION[0].year}:      {numero(resumen['se_sostienen'], 0)}",
+        f"  Aciertan el 60 % o más:       {numero(resumen['aciertos_60'], 0)} (con 30 operaciones o más); "
+        f"{numero(resumen['aciertos_60_y_comprobacion'], 0)} lo mantienen",
+        f"  Dan 60 % al año o más:        {numero(resumen['anual_60'], 0)} (sin apalancamiento)",
+        f"  La mayor ventaja (t):         {numero(resumen['mejor_t'])}",
+    ]
+    if azar:
+        s += [
+            "",
+            f"  EN DATOS AL AZAR ({len(azar)} series con las velas del oro barajadas: ahí no hay nada que encontrar)",
+            "    Pasan la corrección (Bonferroni / falsos descubrimientos): "
+            + " · ".join(f"{a['pasan_bonferroni']} / {a['pasan_fdr']}" for a in azar),
+            "    Aciertan el 60 % o más: "
+            + " · ".join(numero(a["aciertos_60"], 0) for a in azar)
+            + "   |   mayor t: "
+            + " · ".join(numero(a["mejor_t"]) for a in azar),
+            "    Por eso un 60 % de aciertos, solo, no dice nada: la suerte también lo da.",
+        ]
+    s += ["", "  POR FAMILIA (variantes · mayor t · con 60 % de aciertos · pasan la corrección)"]
+    for fam in banco.FAMILIAS:
+        propias = [f for f in filas if f["familia"] == fam.clave]
+        if not propias:
+            continue
+        s.append(
+            f"    {fam.nombre[:44]:<44} {len(propias):>4} · {numero(max(f['prueba']['t'] for f in propias)):>6} · "
+            f"{sum(f.get('aciertos_60', False) for f in propias):>3} · "
+            f"{sum(f.get('pasa_bonferroni', False) or f.get('pasa_fdr', False) for f in propias):>2}"
+        )
+    s += ["", "  LAS 10 DE MAYOR VENTAJA ENTRE 2009 Y 2019, Y LO QUE HICIERON DESPUÉS"]
+    for f in sorted(filas, key=lambda x: -x["prueba"]["t"])[:10]:
+        s += _envolver(_linea_variante(f), 66, "    ")
+    con_apalancamiento = [f for f in filas if f.get("apalancamiento_60")]
+    if con_apalancamiento:
+        s += [
+            "",
+            "  ¿Y CON APALANCAMIENTO? Lo que habría hecho falta para ganar 60 % al año (2009-2019)",
+        ]
+        for f in con_apalancamiento:
+            a = f["apalancamiento_60"]
+            if a["alcanza"]:
+                texto_a = (
+                    f"{f['id']}: {numero(a['veces'], 1)} veces el capital, y la cuenta habría llegado a caer "
+                    f"{numero(abs(a['peor_caida']), 1)} %"
+                )
+            else:
+                texto_a = (
+                    f"{f['id']}: no llega a 60 % con ningún apalancamiento (lo más que da es "
+                    f"{signo(a['mejor_anual'], 1)} al año, con {numero(a['con_veces'], 0)} veces y una caída de "
+                    f"{numero(abs(a['peor_caida']), 1)} %)"
+                )
+            s += _envolver(texto_a, 66, "    ")
+    s += ["", "  LAS 10 QUE MÁS ACIERTAN (con 30 operaciones o más) Y CUÁNTO DEJAN"]
+    con_casos = [
+        f for f in filas if f["prueba"]["operaciones"] >= 30 and f["prueba"].get("aciertos")
+    ]
+    for f in sorted(con_casos, key=lambda x: -x["prueba"]["aciertos"])[:10]:
+        s += _envolver(_linea_variante(f), 66, "    ")
+    s += [
+        "",
+        "  Para ver con qué probabilidad una variante pasa el reto de una cuenta de fondeo:",
+        "    python -m mercados.oro fondeo <variante>",
+        raya,
+    ]
+    return "\n".join(s)
+
+
+def texto_fondeo(
+    variante, resultados: Sequence[dict], reglas, comprobacion: dict | None = None
+) -> str:
+    """El reto de fondeo de una variante: con los datos reales y con las velas barajadas."""
+    raya = "─" * 70
+    s = [
+        raya,
+        f"  RETO DE FONDEO — {variante.id}",
+        f"  {variante.descripcion}",
+        raya,
+        f"  Reglas: meta {numero(reglas.meta_fase1, 0)} % y luego {numero(reglas.meta_fase2, 0)} %; pérdida máxima "
+        f"{numero(reglas.perdida_diaria, 0)} % en un día y {numero(reglas.perdida_total, 0)} % en total",
+        f"  (contando lo flotante); al menos {reglas.dias_minimos} días con operaciones. Arranca cada semana desde 2020,",
+        "  con los años en que NO se escogió la variante.",
+        "",
+    ]
+    if comprobacion:
+        s += [
+            f"  En el banco, desde 2020: {numero(comprobacion['operaciones'], 0)} operaciones, aciertos "
+            f"{numero(comprobacion.get('aciertos'), 1)} %, {signo(comprobacion['anual'])} al año,",
+            f"  ventaja sobre la deriva {signo(comprobacion['exceso_anual'])} al año (t {numero(comprobacion['t'])}). "
+            "Con t menor que 2 no se distingue",
+            "  de la suerte; y siendo una de más de mil variantes, haría falta un t de 4 o más.",
+            "",
+        ]
+    s += [
+        "  De cada 100 arranques:",
+        "  datos      riesgo  plazo          pasa fase 1  pasa todo   cae  sin terminar  tarda (mediana)",
+    ]
+    for r in resultados:
+        plazo = "sin límite" if not r["plazo"] else f"{r['plazo'][0]} y {r['plazo'][1]} ses."
+        tarda = f"{numero(r['sesiones_mediana'] / 21, 1)} meses" if r["sesiones_mediana"] else "—"
+        s.append(
+            f"  {r['datos']:<10} {numero(r['riesgo'], 1):>5} %  {plazo:<14} {numero(r['pasa_fase1_pct'], 1):>11}  "
+            f"{numero(r['pasa_todo_pct'], 1):>9}  {numero(r['cae_pct'], 1):>5}  {numero(r['sin_terminar_pct'], 1):>12}  {tarda:>15}"
+        )
+    s += [
+        "",
+        "  «Al azar» es la misma variante sobre las velas del oro barajadas: lo que da la suerte.",
+        "  Si con los datos reales no pasa claramente más que al azar, no hay ventaja que pagar; y si",
+        "  pasa más, puede ser solo porque el oro subió mucho desde 2020: mírelo junto con la ventaja.",
+        "  «Sin terminar»: no pasaron ni cayeron antes de que se acabaran los datos. Un mes = 21 sesiones.",
+        "  Las reglas de cada firma cambian: revise las de la suya antes de comparar.",
+        "  Comprar un reto es una decisión con plata, y es suya.",
+        raya,
+    ]
+    return "\n".join(s)

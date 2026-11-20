@@ -21,6 +21,7 @@ que se encontró en internet ese día. La lista de fuentes está al final.
 | Explica qué está pasando con el oro y por qué, con cifras del día | **No predice el precio** |
 | Dice qué regla de las guías se está cumpliendo y cuál no, medido | **No dice cuándo comprar ni vender** |
 | Mide si las estrategias de las guías le ganan a entrar cualquier día | **No opera solo ni se conecta a ningún bróker** |
+| Muestra qué dirían hoy las reglas de las guías, qué les falta y cuánto han funcionado | **No recomienda ninguna entrada** |
 | Calcula cuánto se arriesga de verdad con apalancamiento | **No es asesoría de inversión** |
 
 El propio documento del pedido lo dice mejor que nadie (ORO.docx): «entender
@@ -78,6 +79,8 @@ py -m mercados.oro preguntar "¿por qué baja el oro si los bancos centrales com
 py -m mercados.oro fuentes         # los documentos y las 50 fichas
 py -m mercados.oro actualizar      # vuelve a bajar todo aunque la copia esté vigente
 py -m mercados.oro exportar        # la página para el celular (static/oro)
+py -m mercados.oro banco           # 1.172 variantes de estrategias medidas en el oro (sección 10)
+py -m mercados.oro fondeo DON-55-20-intradia-ambos-s2   # el reto de una cuenta de fondeo
 ```
 
 Opciones que sirven en casi todos:
@@ -120,6 +123,17 @@ Opciones que sirven en casi todos:
 
 El informe dice cuántas frases borró y por qué. Así cada número que se entrega
 se puede rastrear hasta su fuente (mandamiento 10).
+
+**La tipografía de la IA (20-11-2026).** En la segunda corrida real la IA
+escribió los miles con un espacio angosto («3 685,50», el carácter U+202F) y
+las fechas con un guion que no se corta («19‑11‑2026», U+2011). La guardia no
+reconocía ni la cifra ni la fecha, y borró tres frases que estaban bien. Ahora
+cada frase se revisa con la tipografía de siempre (miles con punto, guion
+normal), y se muestra tal como la escribió la IA. Las tres frases de ese día
+quedaron como prueba fija (`tests/test_mercados/test_oro_ia.py`), junto con
+otra que comprueba que una cifra inventada con esa misma tipografía se sigue
+borrando. En la consola la lectura sale sin los `**` de negrita que a veces pone
+la IA; en la página, esos títulos se ven en negrita.
 
 ---
 
@@ -207,6 +221,60 @@ cosas a la vez da menos derecho a creerse cada respuesta.
 **Sin mirar el futuro.** La señal se calcula con el cierre del día y la entrada
 es la apertura del día siguiente. Si en una sesión se tocan el stop y el
 objetivo, se cuenta el stop: con velas diarias no se sabe qué pasó primero.
+
+### Las posibles entradas (pestaña «Entradas»)
+
+Lo pidió el auditor el 20-11-2026 al ver su segundo informe: «sin informes de
+posibles entradas ni nada». La pestaña va de segunda, al lado de «Hoy», y en
+«Hoy» hay un botón que lleva a ella. También sale en la consola (POSIBLES
+ENTRADAS HOY) y la IA la comenta en el cuarto párrafo de la lectura.
+
+Se aplican al último cierre las **mismas tres reglas que se miden** en
+«Estrategias» (`mercados/oro/planes.py`):
+
+| Regla | Guía | Cuándo se cumple |
+|---|---|---|
+| Retroceso a la media en tendencia [E01] | LiteFinance | Medias ordenadas (20, 50 y 190), el precio toca la de 20 y cierra del lado de la tendencia. |
+| Ruptura del techo o del piso de 20 sesiones [E02] | LiteFinance | Cierre más allá del techo (o del piso) de las 20 sesiones anteriores, del lado de la media de 190, con el RSI entre 50 y 70 para comprar o entre 30 y 50 para vender. |
+| Sobreventa o sobrecompra con cruce del MACD [E04] | FBS, pág. 4 | RSI bajo 30 (o sobre 70) en alguna de las 3 últimas sesiones y el MACD cruza su señal a favor. |
+
+Por cada regla, la página muestra:
+
+1. **El lado que busca hoy** (compra o venta) y por qué: la tendencia, el lado
+   de la media de 190 o la zona del RSI.
+2. **La lista de chequeo**, ✓ o ✗, con el valor de hoy al lado.
+3. **Lo que le falta**, con el nivel exacto («que el precio suba a tocar la
+   media de 20 (3.952,77)»). Si no se cumple, no se inventa una entrada.
+4. **Los niveles que pondría la regla**: referencia en el cierre, stop y
+   objetivo, el riesgo por onza (lo que arriesga el lote mínimo, 0,01) y la
+   cuenta que hace falta para que eso sea el 1 %. En el retroceso y la ruptura
+   el stop va más allá de la vela del día de la señal: mientras la señal no
+   aparezca, no hay niveles que dar. En la de RSI y MACD el stop va a 1,5 ATR y
+   sí se puede dar por adelantado, marcado «si se cumpliera hoy». La entrada de
+   verdad sería la apertura del día siguiente.
+5. **Cuánto ha funcionado ese lado en la historia** (desde 2009, con costos):
+   de cada 100 operaciones, en cuántas el precio tocó primero el objetivo que
+   el stop, contra entrar cualquier día con la misma salida. Esa es la pregunta
+   «probabilística» de verdad. Con menos de 30 casos lo dice.
+
+Debajo va **«Qué pasó después de días como hoy»**: los días con el RSI en la
+misma zona y el precio del mismo lado de la media de 190. Se entra a la
+apertura del día siguiente y se sale a las 5, 10 y 20 sesiones. Se cuentan
+**episodios** (rachas separadas por más de 20 sesiones), no días: diez días
+seguidos en sobreventa son un caso, no diez. Con menos de 30 episodios el
+veredicto es MUESTRA INSUFICIENTE.
+
+El aviso de arriba repite el veredicto que de verdad dio la medición: si algún
+día una regla le gana a entrar cualquier día, el aviso lo dice con su nombre.
+Una prueba recorre la historia y comprueba, día por día, que «se cumple hoy»
+coincide con la señal que se mide: si no coincidiera, la historia que se muestra
+al lado no sería la de esa regla.
+
+### Los colores de la página
+
+Desde el 20-11-2026 la página es **azul noche** («cámbiale el color», pidió el
+auditor; antes era crema y dorado). El botón «Claro / oscuro» pasa a un claro
+azulado y la página lo recuerda en ese celular o ese PC.
 
 ### El riesgo
 
@@ -358,7 +426,131 @@ puede decir «compre en X y venda en Y». Lo que sí se puede medir es la
 probabilidad y el costo de cada plan de salida, y el tamaño que no quiebra la
 cuenta.
 
-## 10. Lo que todavía no hace
+**Desde el mismo 20-11 esto sale solo en cada informe**, en la pestaña
+«Entradas» (sección 5). Una diferencia con las cifras de arriba: en la página
+el margen de «días como hoy» lleva la corrección por 3 preguntas (los tres
+plazos) y aquí por 6 (dos condiciones por tres plazos). Por eso allá sale un
+poco más angosto (de −0,17 % a +3,93 % a 20 sesiones); el veredicto es el
+mismo, MUESTRA INSUFICIENTE, porque no llega a 30 episodios.
+
+## 10. El banco de estrategias y el reto de fondeo (20-11-2026)
+
+Lo pidió el auditor: «busques en internet al menos 1000 estrategias que realicen
+trader profesionales al día de hoy y de esas 1000 cuáles tienen una rentabilidad
+superior al 60 % y cómo la podríamos implementar en pruebas y luego en al menos
+una cuenta de fondeo». Se le explicó que las rentabilidades publicadas en
+internet las pone quien vende el curso o la cuenta, y que no se pueden
+comprobar. Escogió **medirlas aquí** («Medir 1.000+ aquí»).
+
+### Qué es el banco
+
+`mercados/oro/banco.py` tiene **16 familias** de estrategias, cada una con su
+fuente: medias móviles (Brock, Lakonishok y LeBaron, 1992; Faber, 2007),
+momentum de serie de tiempo (Moskowitz, Ooi y Pedersen, 2012), canales de las
+Tortugas, el RSI de 2 días de Connors, Bollinger, el RSI, el ADX y el
+parabólico de Wilder (1978), MACD, estocástico, Keltner, el rango estrecho de
+Crabel (1990), la ruptura de volatilidad de Larry Williams, la estacionalidad
+del oro, las tasas reales y el dólar, y las tres reglas de las guías del
+pedido. Cada familia se prueba con una rejilla de parámetros: **1.172
+variantes**. Son familias y no 1.000 ideas distintas: así las prueban también
+los estudios.
+
+Cómo se mide cada variante:
+
+- se escoge con 2009-2019 y se comprueba desde 2020;
+- con costos (diferencial y swap de la guía de FBS) y sin mirar el futuro;
+- contra la **deriva**: lo que daba estar comprado (o vendido) esos mismos días.
+  El oro subió de unos 880 a más de 3.600 USD: cualquier estrategia compradora
+  «gana»;
+- con la corrección por probar 1.172 a la vez: Bonferroni (t de 4,09 o más) y la
+  tasa de falsos descubrimientos de Benjamini y Hochberg (10 %);
+- contra **velas barajadas**: el mismo banco sobre series armadas con las velas
+  del oro en otro orden, donde no hay nada que encontrar.
+
+### Lo que dio con el histórico real hasta el 19-11-2026
+
+| | Oro real | Velas barajadas (3 series) |
+|---|---|---|
+| Pasan la corrección | 0 | 0 · 0 · 0 |
+| Aciertan el 60 % o más (con 30 operaciones o más) | 162 (146 lo mantienen desde 2020) | 128 · 143 · 113 |
+| Dan 60 % al año o más (sin apalancamiento) | 0 | 0 |
+| Mayor t | 2,74 | 2,43 · 2,02 · 2,31 |
+
+- **Ninguna variante pasa la corrección**, y ninguna se sostiene desde 2020. La
+  de mayor ventaja (Larry Williams, 0,25 del rango, t 2,74 entre 2009 y 2019)
+  perdió desde 2020 (t −0,52).
+- **Un 60 % de aciertos no dice nada**: lo dan tantas variantes en el oro real
+  como en las velas barajadas. Son casi todas de vuelta a la media (Connors,
+  estocástico, Bollinger, Keltner): compran después de una caída y venden en el
+  rebote. La de Keltner que acierta el 80 % gana en promedio +2,66 % por
+  operación y pierde −5,89 %, y su peor operación perdió −20,62 % (2009-2019).
+- **Ninguna da 60 % al año.** Con apalancamiento, las cinco de mayor ventaja
+  tampoco llegan. Lo más que dan entre 2009 y 2019, en el mejor de sus años, es
+  entre 27 % y 40 % al año, con 8 a 20 veces el capital y caídas de la cuenta de
+  74 % a 92 %.
+
+Es lo mismo que encontraron Sullivan, Timmermann y White (1999) y Bajgrowicz y
+Scaillet (2012) con miles de reglas técnicas en un siglo de bolsa (ficha A13).
+
+**Un defecto que se encontró y se corrigió en el camino.** La primera corrida
+le dio a la ruptura de Larry Williams 41 % al año con un t de 11. Era mentira.
+En un paseo al azar, con caminos de verdad dentro del día, daba 60 % al año, y
+ahí no hay nada que ganar. La causa: los días en que se tocaban la orden de
+compra y la de venta, el motor escogía un lado sin saber cuál se tocó primero.
+Ahora cuenta el que peor termina el día, igual que con el stop y el objetivo.
+Hay una prueba que corre unas 200 variantes de todas las familias sobre un paseo
+al azar y exige que ninguna pase la corrección.
+
+### El reto de fondeo
+
+`py -m mercados.oro fondeo <variante>` corre el reto con las operaciones de la
+variante, **arrancando cada semana desde 2020** (los años en que no se
+escogió). Reglas por defecto (las del reto de dos fases de FTMO, consultadas el
+20-11-2026):
+
+- meta de 10 % y luego de 5 %;
+- pérdida máxima de 5 % en un día y de 10 % en total, contando lo flotante;
+- al menos 4 días con operaciones (lo que piden varias firmas; revise la suya).
+
+Se prueba con riesgo de 0,5 %, 1 % y 2 % por operación, sin límite de tiempo y
+con 21 y 42 sesiones (el plazo de 30 y 60 días que usaban varias firmas). Todo
+se puede cambiar (`--meta`, `--fase2`, `--diaria`, `--total`, `--riesgo`,
+`--plazo1`, `--plazo2`). Al lado sale lo mismo sobre velas barajadas: lo que da
+la suerte.
+
+Lo que dio:
+
+- **Con el plazo de 30 y 60 días, ninguna estrategia diaria pasa** arriesgando
+  0,5 % o 1 %. No alcanza a sumar el 10 % en un mes. Para lograrlo habría que
+  arriesgar mucho más, y eso es lo que hace caer en la pérdida diaria.
+- **Sin límite de tiempo**, las Tortugas de 55 y 20 sesiones con 1 % pasan las
+  dos fases en el 35 % de los arranques, pero tardan en promedio unos 43 meses.
+  Y no es mérito de la regla: su ventaja sobre la deriva desde 2020 es −1,8 % al
+  año. Pasan porque el oro subió de 1.500 a más de 5.000 USD.
+
+Según estimaciones del sector (no cifras oficiales), entre el 5 % y el 15 % de
+quienes compran un reto lo pasan, y alrededor del 7 % llega a cobrar. Comprar un
+reto es una decisión con plata, y es del auditor (G-47).
+
+### Cómo se haría «en pruebas y luego en una cuenta de fondeo»
+
+1. **Medir** con el banco (ya hecho). Si algún día una variante pasa la
+   corrección y se sostiene desde 2020, ese es el único candidato.
+2. **Cuenta demo**, sin plata, durante unos meses: anotar cada operación y
+   compararla con lo que dice el banco. Una cuenta demo no cuesta nada y dice
+   si la regla se puede seguir en la práctica.
+3. **El reto**, solo si los dos pasos anteriores salen bien, y revisando antes
+   las reglas de la firma (plazo, pérdida diaria, si deja operaciones abiertas el
+   fin de semana o en noticias). En Colombia, la Superfinanciera ha ordenado
+   suspender captaciones de personas que pedían plata para «trading» y «cuentas
+   de fondeo»: antes de pagarle a cualquiera, se consulta su lista de entidades
+   vigiladas.
+
+Las estrategias de una hora o de minutos (scalping, «smart money», ruptura de
+Londres…) no se pueden medir con velas diarias. Con el histórico de MetaTrader
+en M15 o H1 (`--csv`) sí, y ese sería el siguiente paso.
+
+## 11. Lo que todavía no hace
 
 - La relación con el dólar australiano (FBS, pág. 14) y los flujos diarios de
   los ETF de oro: faltan esas series.
@@ -367,6 +559,9 @@ cuenta.
 - El calendario de noticias (IPC, empleo, Reserva Federal).
 - Correr solo cada mañana: es una tarea programada, y esa decisión es del
   auditor (G-14).
+- El «planificador»: que el auditor escriba su entrada, su stop y su objetivo
+  y el bot le diga con qué frecuencia se tocó primero el objetivo en la
+  historia. Se le propuso el 20-11-2026; falta que lo confirme.
 
 ---
 

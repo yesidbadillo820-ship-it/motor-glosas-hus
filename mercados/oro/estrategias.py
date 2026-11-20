@@ -38,6 +38,15 @@ from ..dominio import Vela
 from ..medicion import CASOS_MINIMOS, wilson, z_para
 from . import indicadores as ind
 
+#: Los umbrales del RSI que ponen las guías. Viven aquí, en un solo lugar,
+#: porque los usan las señales que se miden y las «posibles entradas» del día
+#: (planes.py): si estuvieran escritos dos veces, tarde o temprano dirían cosas
+#: distintas.
+RSI_SOBREVENTA = 30.0
+RSI_SOBRECOMPRA = 70.0
+RSI_RUPTURA_COMPRA = (50.0, 70.0)
+RSI_RUPTURA_VENTA = (30.0, 50.0)
+
 #: Desde cuándo son confiables el máximo y el mínimo del futuro en Yahoo.
 RANGO_CONFIABLE_DESDE = date(2009, 1, 1)
 
@@ -165,7 +174,7 @@ class Resultado:
     fichas: tuple[str, ...]
     regla: str
     operaciones: list[Operacion] = field(default_factory=list)
-    base_por_lado: dict[int, list[float]] = field(default_factory=dict)
+    base_por_lado: dict[int, list[Operacion]] = field(default_factory=dict)
     pruebas: int = 1
     nota: str = ""
 
@@ -178,7 +187,7 @@ class Resultado:
         total = len(self.operaciones)
         casos = sum(len(v) for v in self.base_por_lado.values())
         if not total:
-            todos = [x for v in self.base_por_lado.values() for x in v]
+            todos = [o.rendimiento for v in self.base_por_lado.values() for o in v]
             if not todos:
                 return None, None, 0
             return (
@@ -191,12 +200,33 @@ class Resultado:
             peso = sum(1 for o in self.operaciones if o.lado == lado) / total
             if not peso:
                 continue
-            base = self.base_por_lado.get(lado) or []
+            base = [o.rendimiento for o in self.base_por_lado.get(lado) or []]
             if not base:
                 return None, None, casos
             media += peso * statistics.fmean(base)
             aciertos += peso * 100.0 * sum(1 for x in base if x > 0) / len(base)
         return media, aciertos, casos
+
+    def _por_lado(self) -> dict:
+        """Compras y ventas por separado, cada una contra su propia base.
+
+        «Tocó primero el objetivo» es la pregunta probabilística de verdad: de
+        cada 100 operaciones, en cuántas llegó el precio al objetivo antes que
+        al stop. Con una salida 1:2, el azar daría 33.
+        """
+        salida = {}
+        for lado, nombre in ((1, "compra"), (-1, "venta")):
+            ops = [o for o in self.operaciones if o.lado == lado]
+            base = self.base_por_lado.get(lado) or []
+            salida[nombre] = {
+                "casos": len(ops),
+                "media": _r(statistics.fmean(o.rendimiento for o in ops)) if ops else None,
+                "objetivo_primero": _pct(sum(o.motivo == "objetivo" for o in ops), len(ops)),
+                "base_casos": len(base),
+                "base_media": _r(statistics.fmean(o.rendimiento for o in base)) if base else None,
+                "base_objetivo_primero": _pct(sum(o.motivo == "objetivo" for o in base), len(base)),
+            }
+        return salida
 
     def resumen(self) -> dict:
         rend = [o.rendimiento for o in self.operaciones]
@@ -214,6 +244,7 @@ class Resultado:
             "base_casos": base_casos,
             "base_media": _r(base_media),
             "base_aciertos": _r(base_aciertos),
+            "por_lado": self._por_lado(),
         }
         if not rend:
             salida.update(veredicto="SIN CASOS", media=None, aciertos=None)
@@ -242,6 +273,10 @@ class Resultado:
 
 def _r(x: float | None, d: int = 2) -> float | None:
     return None if x is None else round(x, d)
+
+
+def _pct(parte: int, total: int) -> float | None:
+    return round(100.0 * parte / total, 1) if total else None
 
 
 def _veredicto(casos: int, bajo: float, alto: float, base: float | None) -> str:
@@ -282,8 +317,8 @@ def medir_senal(
     lados: tuple[int, ...],
     costos: Costos,
     desde: date,
-) -> tuple[list[Operacion], dict[int, list[float]]]:
-    """Las operaciones de una señal (una abierta a la vez) y su tasa base por lado.
+) -> tuple[list[Operacion], dict[int, list[Operacion]]]:
+    """Las operaciones de una señal (una abierta a la vez) y las de su base, por lado.
 
     `senal(i)` decide con los datos hasta el día `i` y devuelve (lado, plan).
     `armar(i, lado)` es el mismo plan de salida sin la condición de entrada:
@@ -306,7 +341,7 @@ def medir_senal(
         # al cierre, ya se puede leer una señal nueva para el día siguiente.
         libre_desde = i + op.sesiones
 
-    base: dict[int, list[float]] = {lado: [] for lado in lados}
+    base: dict[int, list[Operacion]] = {lado: [] for lado in lados}
     for i in range(len(velas) - 1):
         if velas[i].fecha < desde:
             continue
@@ -316,7 +351,7 @@ def medir_senal(
                 continue
             op = operar(velas, i + 1, lado, plan, costos)
             if op is not None:
-                base[lado].append(op.rendimiento)
+                base[lado].append(op)
     return operaciones, base
 
 
@@ -399,17 +434,19 @@ def retroceso(
 def ruptura(
     velas: Sequence[Vela], x: Indicadores, veces: float
 ) -> tuple[Senal, Callable[[int, int], Plan | None]]:
-    """LiteFinance: cierre por encima del techo de 20 sesiones, sobre la EMA 190, RSI 50-70."""
+    """LiteFinance: cierre sobre el techo de 20 sesiones (o bajo el piso), del lado de la EMA 190."""
 
     def senal(i: int):
         techo, piso, e190, r = x.techo20[i], x.piso20[i], x.ema190[i], x.rsi14[i]
         if None in (techo, piso, e190, r):
             return None
         v = velas[i]
-        if v.cierre > techo and v.cierre > e190 and 50 < r < 70:  # type: ignore[operator]
+        bajo_c, alto_c = RSI_RUPTURA_COMPRA
+        bajo_v, alto_v = RSI_RUPTURA_VENTA
+        if v.cierre > techo and v.cierre > e190 and bajo_c < r < alto_c:  # type: ignore[operator]
             plan = _plan_bajo_la_vela(velas, x, i, 1, veces)
             return (1, plan) if plan else None
-        if v.cierre < piso and v.cierre < e190 and 30 < r < 50:  # type: ignore[operator]
+        if v.cierre < piso and v.cierre < e190 and bajo_v < r < alto_v:  # type: ignore[operator]
             plan = _plan_bajo_la_vela(velas, x, i, -1, veces)
             return (-1, plan) if plan else None
         return None
@@ -417,20 +454,27 @@ def ruptura(
     return senal, lambda i, lado: _plan_bajo_la_vela(velas, x, i, lado, veces)
 
 
+def cruce_macd(x: Indicadores, i: int) -> int:
+    """+1 si hoy la línea del MACD cruzó hacia arriba su señal, −1 si hacia abajo, 0 si no."""
+    if i < 1:
+        return 0
+    a, b, a0, b0 = x.macd[i], x.macd_senal[i], x.macd[i - 1], x.macd_senal[i - 1]
+    if None in (a, b, a0, b0):
+        return 0
+    if a0 <= b0 and a > b:  # type: ignore[operator]
+        return 1
+    if a0 >= b0 and a < b:  # type: ignore[operator]
+        return -1
+    return 0
+
+
 def rsi_macd(
     velas: Sequence[Vela], x: Indicadores
 ) -> tuple[Senal, Callable[[int, int], Plan | None]]:
-    """FBS: RSI bajo 30 en alguna de las 3 últimas sesiones y el MACD cruza hacia arriba."""
+    """FBS: RSI bajo 30 (o sobre 70) en alguna de las 3 últimas sesiones y el MACD cruza a favor."""
 
     def cruce(i: int) -> int:
-        a, b, a0, b0 = x.macd[i], x.macd_senal[i], x.macd[i - 1], x.macd_senal[i - 1]
-        if None in (a, b, a0, b0):
-            return 0
-        if a0 <= b0 and a > b:  # type: ignore[operator]
-            return 1
-        if a0 >= b0 and a < b:  # type: ignore[operator]
-            return -1
-        return 0
+        return cruce_macd(x, i)
 
     def senal(i: int):
         if i < 3:
@@ -439,10 +483,10 @@ def rsi_macd(
         if any(r is None for r in recientes):
             return None
         c = cruce(i)
-        if c > 0 and min(recientes) < 30:  # type: ignore[type-var]
+        if c > 0 and min(recientes) < RSI_SOBREVENTA:  # type: ignore[type-var]
             plan = _plan_atr(velas, x, i, 1, 2.0)
             return (1, plan) if plan else None
-        if c < 0 and max(recientes) > 70:  # type: ignore[type-var]
+        if c < 0 and max(recientes) > RSI_SOBRECOMPRA:  # type: ignore[type-var]
             plan = _plan_atr(velas, x, i, -1, 2.0)
             return (-1, plan) if plan else None
         return None
@@ -681,21 +725,21 @@ def medir_todo(
         ),
         (
             "ruptura_2r",
-            "Ruptura del techo de 20 sesiones (objetivo 2R)",
+            "Ruptura del techo o del piso de 20 sesiones (objetivo 2R)",
             ("E02",),
-            "EMA 190 y RSI 50-70; objetivo 2 veces el riesgo",
+            "EMA 190 y RSI 50-70 al comprar o 30-50 al vender; objetivo 2 veces el riesgo",
             ruptura(velas, x, 2.0),
         ),
         (
             "ruptura_3r",
-            "Ruptura del techo de 20 sesiones (objetivo 3R)",
+            "Ruptura del techo o del piso de 20 sesiones (objetivo 3R)",
             ("E02",),
-            "EMA 190 y RSI 50-70; objetivo 3 veces el riesgo",
+            "EMA 190 y RSI 50-70 al comprar o 30-50 al vender; objetivo 3 veces el riesgo",
             ruptura(velas, x, 3.0),
         ),
         (
             "rsi_macd",
-            "RSI en sobreventa y cruce del MACD",
+            "RSI en sobreventa o sobrecompra y cruce del MACD",
             ("E04",),
             "stop 1,5 ATR; objetivo 2 veces el riesgo",
             rsi_macd(velas, x),

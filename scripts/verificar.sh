@@ -111,13 +111,30 @@ fi
 # ruff puede estar como programa suelto o como módulo de Python según la
 # máquina. Se prueban los dos: la primera versión de este script daba ROJO en
 # este contenedor por llamarlo de una sola forma.
-if command -v ruff >/dev/null 2>&1; then
+#
+# Y tiene que ser la versión que fija el CI (.github/workflows/ci.yml): cada
+# versión acomoda distinto algunas líneas. El 19-11-2026 este gate dio VERDE con
+# ruff 0.11.8 sobre un archivo que con la 0.16.0 del repositorio estaba mal, y
+# así llegó a la rama principal con el #1216. Si la que hay es otra, se pone la fija.
+RUFF_FIJO=$(grep -oE 'ruff==[0-9][0-9.]*' .github/workflows/ci.yml 2>/dev/null | head -1 | cut -d= -f3)
+sirve_ruff() {  # sirve si responde y, si el CI fija versión, es esa
+  local v
+  v=$("$@" --version 2>/dev/null | awk '{print $2}') || return 1
+  [ -n "$v" ] || [ -z "$RUFF_FIJO" ] || return 1
+  [ -z "$RUFF_FIJO" ] || [ "$v" = "$RUFF_FIJO" ]
+}
+RUFF=""
+if command -v ruff >/dev/null 2>&1 && sirve_ruff ruff; then
   RUFF="ruff"
-elif python3 -c "import ruff" >/dev/null 2>&1; then
+elif sirve_ruff python3 -m ruff; then
   RUFF="python3 -m ruff"
 else
-  azul "── Instalando ruff"
-  python3 -m pip install -q ruff && RUFF="ruff"
+  azul "── Instalando ruff ${RUFF_FIJO:-} (la versión que fija el CI)"
+  python3 -m pip install -q "ruff${RUFF_FIJO:+==$RUFF_FIJO}" && RUFF="python3 -m ruff"
+fi
+if [ -z "$RUFF" ]; then
+  rojo "── No se pudo poner ruff ${RUFF_FIJO:-}: el formato no se puede revisar"
+  RUFF="false"
 fi
 paso "Formato (ruff format)"     $RUFF format --check .
 paso "Errores (ruff check F,W6)" $RUFF check . --select F,W6

@@ -64,12 +64,16 @@ FICHAS). Cite la ficha entre corchetes, por ejemplo [F04].
 6. Si la evidencia no alcanza para responder, diga «no hay evidencia suficiente».
 7. Párrafos cortos. Sin tablas ni listas largas."""
 
-TAREA_LECTURA = """Escriba la LECTURA DEL DÍA en un máximo de 230 palabras, en cuatro párrafos:
+TAREA_LECTURA = """Escriba la LECTURA DEL DÍA en un máximo de 280 palabras, en cinco párrafos:
 1) qué pasó con el precio;
 2) el corto plazo: tasas, dólar y miedo en la bolsa, qué dice la regla de las guías y si se \
 está cumpliendo en los datos;
 3) el fondo: bancos centrales y fondos especulativos, con la fecha de cada dato;
-4) el riesgo de operar el oro con apalancamiento con la volatilidad de hoy."""
+4) las posibles entradas: qué regla de las guías se cumple hoy o qué le falta (con su nivel), \
+y cuánto ha funcionado en la historia contra entrar cualquier día. Describa las reglas; no \
+recomiende ninguna;
+5) el riesgo de operar el oro con apalancamiento con la volatilidad de hoy.
+Sin títulos ni negritas: cinco párrafos de texto corrido."""
 
 
 class SinIA(Exception):
@@ -194,6 +198,28 @@ _FECHA = re.compile(
     re.IGNORECASE,
 )
 _NUMERO = re.compile(r"(?<![A-Za-z0-9_])[-−+]?\d[\d.,]*\d|(?<![A-Za-z0-9_])[-−+]?\d")
+# La tipografía fina que usa la IA: guiones que no se cortan y espacios angostos.
+_GUIONES = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013", "-"))
+_ESPACIOS = "\u00a0\u202f\u2009"
+_MILES_CON_ESPACIO = re.compile(rf"(?<!\d)\d{{1,3}}(?:[ {_ESPACIOS}]\d{{3}})+(?!\d)")
+
+
+def normalizar(texto: str) -> str:
+    """El texto con la tipografía de siempre, para poder revisarlo.
+
+    En la corrida real del 20-11-2026 la IA escribió «3 685,50» con un espacio
+    angosto (U+202F) entre los miles y «19‑11‑2026» con un guion que no se
+    corta (U+2011). La guardia no reconocía ni la cifra ni la fecha, y borró
+    tres frases que estaban bien. Aquí los miles separados por espacio pasan a
+    punto («3.685,50»), los guiones raros a guion y los espacios raros a
+    espacio. La frase que se muestra queda como la escribió la IA: esto solo es
+    para revisarla.
+    """
+    texto = texto.translate(_GUIONES)
+    texto = _MILES_CON_ESPACIO.sub(lambda m: re.sub(f"[ {_ESPACIOS}]", ".", m.group()), texto)
+    return re.sub(f"[{_ESPACIOS}]", " ", texto)
+
+
 _PROTEGIDAS = {"EE. UU.": "EEUU§", "a. m.": "am§", "p. m.": "pm§", "pág.": "pag§", "etc.": "etc§"}
 _ORDENES = re.compile(
     r"\b(c[oó]mpre(lo|n)?|v[eé]nda(lo|n)?|abr(a|an) (una |la )?(posici[oó]n|operaci[oó]n)|"
@@ -237,7 +263,7 @@ def cifras_permitidas(*textos: str) -> set[float]:
     """
     salida: set[float] = set()
     for texto in textos:
-        for token in _NUMERO.findall(_FECHA.sub(" ", texto)):
+        for token in _NUMERO.findall(_FECHA.sub(" ", normalizar(texto))):
             for x, _ in lecturas_de(token):
                 salida.update({abs(x), abs(x) / 100})
     return salida
@@ -283,7 +309,7 @@ _MESES = {
 def _fechas_de(texto: str) -> set[tuple[int, int, int | None]]:
     """Las fechas del texto como (día, mes, año), escriba como se escriba."""
     salida = set()
-    for m in _FECHA.finditer(texto):
+    for m in _FECHA.finditer(normalizar(texto)):
         g = m.groups()
         if g[0]:
             salida.add((int(g[0]), int(g[1]), int(g[2])))
@@ -337,17 +363,18 @@ def vigilar(texto: str, *fuentes: str) -> Guardia:
     for parrafo in re.split(r"\n\s*\n", texto.strip()):
         frases_ok = []
         for frase in _frases(parrafo):
-            if _ORDENES.search(frase):
+            revisar = normalizar(frase)
+            if _ORDENES.search(revisar):
                 guardia.quitadas.append(
                     {"frase": frase, "motivo": "da una orden de compra o venta"}
                 )
                 continue
-            if any(not _fecha_conocida(f, fechas_ok) for f in _fechas_de(frase)):
+            if any(not _fecha_conocida(f, fechas_ok) for f in _fechas_de(revisar)):
                 guardia.quitadas.append(
                     {"frase": frase, "motivo": "trae una fecha que no está en los datos"}
                 )
                 continue
-            tokens = _NUMERO.findall(_FECHA.sub(" ", frase))
+            tokens = _NUMERO.findall(_FECHA.sub(" ", revisar))
             guardia.cifras_revisadas += len(tokens)
             malas = [t for t in tokens if not _cuadra(t, permitidas)]
             if malas:

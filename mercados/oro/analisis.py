@@ -14,7 +14,7 @@ from datetime import datetime
 
 from ..dominio import Vela
 from ..patrones import buscar
-from . import ADVERTENCIA, conocimiento, factores, riesgo
+from . import ADVERTENCIA, conocimiento, factores, planes, riesgo
 from . import indicadores as ind
 from .fuentes import DatosOro
 
@@ -164,8 +164,12 @@ def fondo() -> dict:
     }
 
 
-def foto(datos: DatosOro, ahora: datetime) -> dict:
-    """Todo junto. `ahora` se recibe de afuera para que las pruebas sean repetibles."""
+def foto(datos: DatosOro, ahora: datetime, medicion: dict | None = None) -> dict:
+    """Todo junto. `ahora` se recibe de afuera para que las pruebas sean repetibles.
+
+    Con `medicion` (la de ``estrategias.medir_todo``), cada posible entrada del
+    día lleva al lado cuánto ha funcionado su regla en la historia.
+    """
     velas = datos.oro
     precio = velas[-1]
     lecturas = factores.leer_factores(velas, datos.series)
@@ -188,6 +192,7 @@ def foto(datos: DatosOro, ahora: datetime) -> dict:
         },
         "maximo": maximo_historico(velas),
         "tecnico": tecnico(velas),
+        "entradas": planes.de_hoy(velas, medicion),
         "velas": velas_recientes(velas),
         "factores": lecturas,
         "balance": factores.balance(lecturas),

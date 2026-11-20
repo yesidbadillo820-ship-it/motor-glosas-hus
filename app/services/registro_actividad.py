@@ -167,6 +167,12 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "CONCILIADA_EN_MESA": "Cerró la mesa de conciliación: la glosa quedó conciliada",
     "FECHA_RECEPCION_DEL_LIBRO": "Le puso a la glosa la fecha de recepción de su libro",
     "FACTURA_DEL_CONCEPTO_DGH": "Le puso a la glosa la factura del concepto del DGH que nombra su texto",
+    "CONCEPTO_EN_SU_GLOSA_DEL_LIBRO": (
+        "Pasó la glosa del concepto a su glosa del libro: deja de contarse aparte"
+    ),
+    "CONCEPTO_EN_SU_GLOSA_DEL_LIBRO_DESHECHO": (
+        "Deshizo el paso de la glosa del concepto a su glosa del libro"
+    ),
     "OBJECIONES_ACLARADAS": (
         "Bajó OBJECIONES con renglones negativos o en cero que dijo haber aclarado con la entidad"
     ),
