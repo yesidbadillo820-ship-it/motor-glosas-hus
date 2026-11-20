@@ -143,8 +143,10 @@ Todas son públicas, sin clave. Dos cosas comprobadas el 19-11-2026:
 - **Cada servidor quiere que el programa se presente distinto.** Yahoo contesta
   «429, demasiadas solicitudes» si el programa no se presenta como navegador;
   FRED, al revés, cuelga la conexión 30 segundos si se presenta como navegador,
-  y contesta en 0,1 segundos con la identificación normal de Python. El bot ya
-  lleva la de cada uno.
+  y contesta en 0,1 segundos con la identificación normal de Python. Y Groq (la
+  IA), detrás del escudo de Cloudflare, contesta «403, código 1010» si el
+  programa NO se presenta: así salió la primera corrida en el PC, el
+  20-11-2026, con la lectura por reglas. El bot ya lleva la de cada uno.
 - **El máximo y el mínimo del futuro en Yahoo están mal guardados antes de
   2009.** En el 27 % de las sesiones de 2003 a 2008 el cierre queda fuera de su
   propio rango (en 228 casos el máximo y el mínimo son el mismo número); desde
@@ -314,7 +316,49 @@ se consulta en la lista de entidades vigiladas de superfinanciera.gov.co.
 
 ---
 
-## 9. Lo que todavía no hace
+## 9. ¿Hay un punto de entrada y salida «probabilístico»? (20-11-2026)
+
+Lo preguntó el auditor al ver su primer informe. Se midió con el mismo motor de
+las estrategias, sobre el histórico real hasta el 19-11-2026.
+
+**La salida sí se puede escoger con probabilidades, pero eso cambia cuántas
+veces se gana, no cuánto.** Entrando cualquier día desde 2009, con el stop y el
+objetivo medidos en ATR (lo que el oro se mueve en un día) y un tope de 20
+sesiones, y con costos:
+
+| Stop | Objetivo | El azar daría | Compras: toca primero el objetivo | Resultado por compra | Ventas: toca primero el objetivo | Resultado por venta |
+|---|---|---|---|---|---|---|
+| 1 ATR | 1 ATR | 50,0 % | 52,4 % | +0,03 % | 46,9 % | −0,10 % |
+| 1 ATR | 2 ATR | 33,3 % | 37,6 % | +0,15 % | 29,6 % | −0,15 % |
+| 1 ATR | 3 ATR | 25,0 % | 26,5 % | +0,18 % | 19,0 % | −0,20 % |
+| 1,5 ATR | 3 ATR | 33,3 % | 32,5 % | +0,26 % | 23,3 % | −0,28 % |
+
+Los aciertos siguen casi exactamente la cuenta del azar (stop ÷ [stop +
+objetivo]). Que las compras den un poco más que las ventas no es mérito de la
+entrada: el oro subió de unos 880 a más de 3.600 USD entre 2009 y 2026.
+
+**Días como el del informe (RSI de 27, por debajo de la media de 190).** Desde
+el año 2000 hubo 26 episodios así. A 20 sesiones el oro subió en promedio 1,9 %
+(68 % de las veces), contra 0,9 % de un día cualquiera (57 %). Insinúa un
+rebote, pero con 26 episodios el margen va de −0,3 % a +4,1 %: incluye lo
+normal, así que **no se puede afirmar**. Contando todos los días con el RSI bajo
+30, sin mirar la tendencia, son 29 episodios y +2,2 %, con el mismo veredicto.
+
+**Las caídas de más de 25 % desde el máximo.** Desde el año 2000 hubo dos antes
+de la de ahora: la de 2008 se recuperó en 5 meses; la de 2013 tardó 7 años
+(hasta junio de 2020). La de 2026 cruzó el −25 % el 29-10-2026.
+
+**El riesgo concreto de hoy.** Con un ATR de 94,89 USD, un stop de 1,5 ATR queda
+a 142 USD por onza. Con el lote mínimo (0,01 = 1 onza), eso es arriesgar 142 USD:
+el 14 % de una cuenta de 1.000 USD. Para no pasar del 1 % hacen falta unos
+14.200 USD.
+
+Conclusión: con lo medido, **ninguna regla de entrada tiene ventaja** y no se
+puede decir «compre en X y venda en Y». Lo que sí se puede medir es la
+probabilidad y el costo de cada plan de salida, y el tamaño que no quiebra la
+cuenta.
+
+## 10. Lo que todavía no hace
 
 - La relación con el dólar australiano (FBS, pág. 14) y los flujos diarios de
   los ETF de oro: faltan esas series.

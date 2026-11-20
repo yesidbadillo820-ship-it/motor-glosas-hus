@@ -78,10 +78,15 @@ class FalsoGroq:
     def __init__(self, por_modelo):
         self.por_modelo = por_modelo
         self.cuerpos = []
+        self.cabeceras = []
 
     def __call__(self, url, cuerpo, cabeceras, espera):
         self.cuerpos.append(cuerpo)
+        self.cabeceras.append(cabeceras)
         respuesta = self.por_modelo[cuerpo["model"]]
+        if isinstance(respuesta, tuple):  # (código, lo que trae la respuesta)
+            codigo, texto = respuesta
+            raise urllib.error.HTTPError(url, codigo, "error", {}, io.BytesIO(texto))
         if isinstance(respuesta, int):
             raise urllib.error.HTTPError(url, respuesta, "error", {}, io.BytesIO(b""))
         return {"choices": [{"message": {"content": respuesta}}]}
@@ -151,3 +156,46 @@ def test_si_la_guardia_borra_todo_se_dice_y_no_se_rotula_como_ia():
     assert r["texto"] is None and r["modelo"] == "openai/gpt-oss-120b"
     assert "la guardia borró todo" in r["motivo"]
     assert len(r["guardia"]["quitadas"]) == 2
+
+
+# ------------------------------------------------------------------ el 403 del 20-11
+def test_el_bot_se_presenta_ante_groq():
+    """Sin identificación, el escudo de Cloudflare de Groq contesta 403 (código
+    1010) antes de mirar la clave. Pasó en la primera corrida real en el PC."""
+    falso = FalsoGroq({"openai/gpt-oss-120b": "texto"})
+    ia.preguntar("s", "u", "clave", enviar=falso)
+    agente = falso.cabeceras[0]["User-Agent"]
+    assert agente == ia.AGENTE and "urllib" not in agente.lower()
+
+
+def test_la_identificacion_llega_de_verdad_a_la_peticion(monkeypatch):
+    vistas = []
+
+    class Respuesta:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return b'{"choices": [{"message": {"content": "hola"}}]}'
+
+    def urlopen(peticion, timeout):
+        vistas.append(peticion)
+        return Respuesta()
+
+    monkeypatch.setattr(ia.urllib.request, "urlopen", urlopen)
+    texto, _ = ia.preguntar("s", "u", "clave")
+    assert texto == "hola"
+    assert vistas[0].get_header("User-agent") == ia.AGENTE
+
+
+def test_el_motivo_dice_que_paso_con_cada_modelo():
+    bloqueo = (403, b"error code: 1010\n")
+    falso = FalsoGroq({"openai/gpt-oss-120b": bloqueo, "openai/gpt-oss-20b": 429})
+    with pytest.raises(ia.SinIA) as error:
+        ia.preguntar("s", "u", "clave", enviar=falso)
+    mensaje = str(error.value)
+    assert "openai/gpt-oss-120b: 403, el escudo de Cloudflare" in mensaje
+    assert "openai/gpt-oss-20b: 429, se acabó el cupo gratis" in mensaje
