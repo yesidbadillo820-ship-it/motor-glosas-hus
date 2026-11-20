@@ -49,11 +49,12 @@ from app.models.db import (
 from app.services import asignacion_de_facturas as asignacion
 from app.services import radicacion_eps
 
-#: El texto que pidió Yesid, tal cual, para cuando no hay un PC escuchando.
+#: El texto que dio Yesid de ejemplo para cuando no hay un PC escuchando, de
+#: «usted» como el resto de la página: «envíe» y «sus» en vez de «envíes» y «tus».
 SERVICIO_NO_DISPONIBLE = (
     "El servicio de radicación automática no está disponible en este momento. Las "
-    "respuestas que envíes a la cola permanecerán pendientes hasta que el servicio se "
-    "encuentre disponible. No es necesario volver a cargar tus archivos."
+    "respuestas que envíe a la cola permanecerán pendientes hasta que el servicio se "
+    "encuentre disponible. No es necesario volver a cargar sus archivos."
 )
 
 #: Cómo se le dice a un gestor que el problema es del equipo, no suyo.

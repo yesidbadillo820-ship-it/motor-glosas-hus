@@ -30,8 +30,9 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   cómo está el servicio y cada robot (disponible, trabajando, con tareas en turno,
   sin conexión, error en la última ejecución, última ejecución) y lo pendiente en
   orden: mirar el portal, lo que falló, lo que es a mano, lo listo para enviar y lo
-  que está en la cola. Sin PC dice el texto de Yesid: «El servicio de radicación
-  automática no está disponible en este momento…». Lo técnico (el PC, el .cmd) solo
+  que está en la cola. Sin PC dice el texto de Yesid, de «usted» como toda la
+  página: «El servicio de radicación automática no está disponible en este
+  momento…». Lo técnico (el PC, el .cmd) solo
   lo ve coordinación, plegado. El letrero viejo también le habla claro al gestor.
 - **Dos defectos que ya estaban, arreglados en su causa:** volver a mandar una
   radicación que falló reventaba con un error de la base (ahora reusa su misma

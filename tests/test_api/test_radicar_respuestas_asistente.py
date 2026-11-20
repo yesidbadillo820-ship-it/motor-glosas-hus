@@ -4,9 +4,9 @@ Yesid: «Quiero una interfaz orientada a tareas», y que el estado del robot sea
 real (disponible, ejecutando, esperando, desconectado, tareas pendientes, error
 de ejecución, última ejecución) y en palabras, con lo técnico aparte. Pidió este
 texto para cuando no hay servicio: «El servicio de radicación automática no está
-disponible en este momento. Las respuestas que envíes a la cola permanecerán
+disponible en este momento. Las respuestas que envíe a la cola permanecerán
 pendientes hasta que el servicio se encuentre disponible. No es necesario volver a
-cargar tus archivos.»
+cargar sus archivos.»
 
 Lo que se cuida aquí:
 - Prueba A (gestor): ve solo lo suyo, sus conteos y nada técnico;

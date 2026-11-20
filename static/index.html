@@ -32121,9 +32121,9 @@ function botsHace(seg){
 
 // El letrero que faltaba: ¿hay algún PC escuchando la cola? Sin agente,
 // «Ejecutar» encola y nada pasa — y antes no había cómo saberlo.
-// El texto que pidió Yesid el 20-11-2026 (PN-66), igual al del asistente
-// (app/services/radicacion_asistente.py, SERVICIO_NO_DISPONIBLE).
-var BOTS_SERVICIO_NO_DISPONIBLE = 'El servicio de radicación automática no está disponible en este momento. Las respuestas que envíes a la cola permanecerán pendientes hasta que el servicio se encuentre disponible. No es necesario volver a cargar tus archivos.';
+// El texto que dio Yesid de ejemplo el 20-11-2026 (PN-66), de «usted», igual al
+// del asistente (app/services/radicacion_asistente.py, SERVICIO_NO_DISPONIBLE).
+var BOTS_SERVICIO_NO_DISPONIBLE = 'El servicio de radicación automática no está disponible en este momento. Las respuestas que envíe a la cola permanecerán pendientes hasta que el servicio se encuentre disponible. No es necesario volver a cargar sus archivos.';
 function botsVeLoTecnico(){
   var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
   return rol === 'COORDINADOR' || rol === 'SUPER_ADMIN';

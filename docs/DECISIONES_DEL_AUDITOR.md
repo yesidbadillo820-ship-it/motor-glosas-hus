@@ -5743,7 +5743,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     glosas» es «Qué hacer» (`static/v2/v2-radicar-tareas.js`, ruta
     `GET /radicacion/asistente`). Usa las mismas rutas de siempre para cada
     acción: no es otro sistema de radicación. Sin un PC escuchando dice el texto
-    que pidió Yesid: «El servicio de radicación automática no está disponible en
+    que dio Yesid de ejemplo, de «usted» como toda la página («…que envíe… sus
+    archivos»): «El servicio de radicación automática no está disponible en
     este momento…». El letrero de «Robots en portales» y del «Centro de robots»
     también le habla en palabras al gestor; coordinación y administración siguen
     viendo el detalle.

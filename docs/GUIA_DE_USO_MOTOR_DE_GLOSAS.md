@@ -2142,9 +2142,9 @@ las radicadas.
 tareas en turno» o «Sin conexión», y debajo cada robot (COOSALUD, Dispensario y MUTUAL
 SER) con su estado, cuántas suyas tiene en la cola y cuándo corrió por última vez.
 Cuando no hay un PC escuchando dice: «El servicio de radicación automática no está
-disponible en este momento. Las respuestas que envíes a la cola permanecerán
+disponible en este momento. Las respuestas que envíe a la cola permanecerán
 pendientes hasta que el servicio se encuentre disponible. No es necesario volver a
-cargar tus archivos.» Coordinación y administración tienen además, plegado,
+cargar sus archivos.» Coordinación y administración tienen además, plegado,
 «Detalles técnicos (para soporte)»: el PC, la versión del agente y cómo encenderlo.
 
 **Lo que tiene que hacer**, en este orden (solo sale lo que tiene algo):
