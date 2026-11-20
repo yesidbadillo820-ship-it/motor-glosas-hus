@@ -39,6 +39,12 @@ pero era porque una prueba ya fallaba sin dañar nada (una corrección no se hab
 Desde ahí, el programa de Claude que pone los errores corre primero las pruebas sin dañar
 nada, y para si alguna falla.
 
+Otra cosa que no cuadró: la batería salió ROJO la primera vez. No era por este cambio: un
+archivo de otra sesión, `app/services/factura_del_concepto_dgh.py`, había llegado sin
+formato a la rama principal. Claude lo formateó, y esa sesión lo arregló igual al mismo
+tiempo (39fbb8ea). Al juntar las ramas quedó idéntico, y la batería salió VERDE: 31.292
+pruebas.
+
 #### PENDIENTE
 
 - **Yesid** (sesión normal, sin administrador):
