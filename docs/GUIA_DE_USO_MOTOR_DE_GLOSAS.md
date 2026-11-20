@@ -58,6 +58,7 @@ pantalla; aquí va el resumen.
 | **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. Desde el 17-11-2026, el canal sale de la ficha del NIT del pagador, y dice «Por confirmar» cuando no la distingue. | 4.13 |
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
 | **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
+| **Glosín** | Desde el 20-11-2026, un robotcito con los colores de SINAC: en «Analizar», sobre la caja de la glosa; en lo demás, en la barra de arriba. Cuenta lo de hoy y reacciona a lo que pasa. Se esconde a un clic y vuelve desde «Mi cuenta». | 4.26 |
 | **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
 | **Pre-auditoría antes de facturar** | La hora de Bogotá; se busca por parte del número; consulta ya la puede leer; lo revisado a mano va marcado. | 4.17 |
 | **Salud Total** | El archivo de extemporaneidad sale con sus 12 columnas; la fecha se pide desde que se abre; la IA avisa lo que cuesta y no se paga dos veces. Consulta ya no la tiene. Desde el 20-11-2026 opera como las demás entidades: está en «3 · Enviar», ya no en «En prueba». | 4.18 |
@@ -2191,6 +2192,36 @@ Excel de respuestas que subió.
 
 La pantalla se pone al día sola cada 10 segundos mientras el robot trabaja, y cada
 minuto cuando no.
+
+### 4.26 Glosín, el robotcito
+
+**Dónde está:** en «Analizar glosa», sentado sobre la caja donde se pega la glosa; en
+las demás pantallas, su carita va en la barra de arriba, al lado del bombillo. **Quién lo
+ve:** todos, desde el 20-11-2026 (PN-68). Lleva los colores del logo de SINAC y, en
+Navidad, su gorro.
+
+**Tóquelo** (o llegue a él con Tab y oprima Enter): le salen corazones y le cuenta lo de
+hoy:
+- lo suyo vencido y lo que vence pronto, con un botón que lleva a esas glosas;
+- un consejo útil (por ejemplo, las teclas J y K de la Bandeja);
+- lo recuperado en la semana y su racha de días respondiendo.
+
+**Otra cosa** pasa al siguiente mensaje y **Escape** cierra el globo.
+
+**Lo que hace solo:**
+
+| Qué pasa | Qué hace Glosín |
+|---|---|
+| Entra al motor | Saluda con la mano. |
+| Se está analizando una glosa | Piensa (tres puntitos). |
+| Sale el escrito | Se alegra: «¡Listo! Ya está el escrito. Revíselo antes de radicar». |
+| El análisis falla | Se preocupa (una gotita) y dice que abajo está qué pasó. |
+| Marca una glosa radicada en la Bandeja | Celebra con corazones. |
+| Pasan 5 minutos sin usar el motor | Se duerme; despierta con cualquier movimiento. |
+
+**Esconder a Glosín** (en su globo) lo quita de las dos páginas. Para traerlo de vuelta:
+«Mi cuenta» → casilla **🤖 Glosín, el robotcito**. Queda guardado en ese navegador. Si
+el equipo tiene activado «reducir el movimiento», Glosín se queda quieto.
 
 ## 5. Las pantallas que se abren desde otras
 

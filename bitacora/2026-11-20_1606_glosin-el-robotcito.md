@@ -1,0 +1,75 @@
+### Glosín, el robotcito del motor (PN-68) (20-11)
+
+Yesid mandó la captura de una mascota sentada sobre la caja de escribir de otro
+programa, y la de «Analizar»: «como haria para tener una mascota interactiva en la
+pagina de motor de glosas».
+
+**Cómo se decidió:**
+- Se armó un prototipo con tres personajes originales (una hoja de glosa, un
+  robotcito y la «S» de SINAC).
+- Escogió el robot: «hazlo mas bonito mas cariñoso que de ternura no miedo».
+- Lo quiso «encendida» para todos, le puso nombre («Glosín - ese me gusta») y
+  pidió los colores del logo («que sus colores sean verde y azul como el logo de
+  sinac»).
+- Quedó en el registro como PN-68.
+
+**Lo que se hizo.**
+- **Glosín**: cabeza redondita azul cielo, cuerpo y bracitos verdes, ojos grandes
+  con brillitos, mejillas rosadas y corazones en la antena y el pecho. Los colores
+  salen del archivo del logo de SINAC. En Navidad lleva gorro.
+- **Dónde está:** en «Analizar», sentado sobre la caja de la glosa, como en la
+  captura. En las demás pantallas, su carita va en la barra de arriba, al lado del
+  bombillo: en una esquina fija tapaba los avisos y los botones.
+- **Tocarlo** da corazones y lo de hoy (el saludo de «Capa de Vida»):
+  - lo vencido y lo que vence, con un botón que lleva a esas glosas;
+  - un consejo;
+  - lo recuperado y la racha.
+- **Solo:**
+  - saluda al entrar;
+  - piensa mientras se analiza;
+  - se alegra cuando sale el escrito;
+  - se preocupa si el análisis falla;
+  - celebra lo radicado en la Bandeja;
+  - se duerme a los 5 minutos sin uso.
+- **«Esconder a Glosín»** lo quita de las dos páginas; «Mi cuenta» lo trae de vuelta.
+  Con «reducir el movimiento» se queda quieto. Se maneja con el teclado y no sale al
+  imprimir.
+
+**Cómo se comprobó.**
+- 23 pruebas en `tests/test_frontend/test_glosin_el_robotcito.py`: 12 en el
+  navegador contra el motor de verdad, con glosas inventadas, y 11 sobre el código.
+- En vivo, salieron y se arreglaron dos defectos del propio Glosín:
+  - el globo que abría la persona se cerraba solo a los 2 segundos;
+  - Escape no lo cerraba después de «Otra cosa».
+- Una prueba vieja de «Mi cuenta» fijaba el renglón que ahora pinta la casilla de
+  Glosín: se puso al día.
+- La batería completa: el resultado va en el PR.
+
+#### PENDIENTE
+- **En el PC:** que los gestores lo vean y digan si acompaña o estorba. Se esconde
+  a un clic, y el navegador recuerda esa elección.
+- **Lo propuso Claude** y espera que Yesid lo vea: las mejillas rosadas y el gorro
+  rojo de Navidad, fuera de la paleta de SINAC, y la carita en la barra en vez de
+  una esquina fija.
+
+#### LO QUE SIGUE
+- Lo que falta de F3 (la selección múltiple, los botones repetidos de la ficha,
+  «Eliminar» con confirmación) y F4. F-10 espera P-238.
+
+#### CHANGELOG
+- `static/glosin.js` (nuevo): el dibujo, los estados, el globo, los corazones, el
+  sueño, la preferencia guardada (`hus_glosin_escondido`, con el aviso `storage`) y
+  `window.Glosin` (`montar`, `estado`, `celebrar`, `pausar`, `esconder`,
+  `mostrar`).
+- `static/v2.html` (su lugar en la barra y el archivo), `static/v2/v2-base.js`
+  (lo monta en la barra y lo aparta en «Analizar»), `static/v2/v2-bandeja.js`
+  (celebra al marcar radicada) y `static/v2/v2.css`.
+- `static/index.html`:
+  - lo sienta sobre `#pa-caja`;
+  - piensa con la flecha, se alegra con el escrito y se preocupa en
+    `mostrarErrorAnalisis`;
+  - la casilla de «Mi cuenta» (`toggleGlosin`, `pintarToggleGlosin`).
+- `tests/test_frontend/test_glosin_el_robotcito.py` (nuevo) y la prueba de «Mi
+  cuenta» en `test_configuracion_los_arreglos_en_la_pantalla.py`.
+- `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (4.26 y la tabla) y
+  `docs/DECISIONES_DEL_AUDITOR.md` (PN-68).
