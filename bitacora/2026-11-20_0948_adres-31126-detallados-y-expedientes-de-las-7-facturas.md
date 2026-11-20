@@ -133,16 +133,54 @@ prueba de mentiras, antes de mandarle la orden a Yesid.
 - **Para hoy.** Mientras se fusiona, la orden le dice al bot cuál es la carpeta
   con `--soportes`.
 
+**El armado de 5 más** (20-11 por la tarde). La orden revisó, armó y volvió a
+revisar. Antes de armar confirmó que el plan de la HUS473958 trae las hojas 5
+a 7 como notas.
+
+| Factura | Folio de soportes | Folio de la factura | Notas en el folio final |
+|---|---|---|---|
+| HUS473958 | 141 págs. | 7 págs. | 160017 (hoja 5), 219141 (6), 277774 (7) |
+| HUS473966 | 17 | 4 | no tiene anulada |
+| HUS474005 | 39 | 6 | 219139 (5), 219753 (6) |
+| HUS474010 | 14 | 5 | 219689 (5) |
+| HUS474087 | 66 | 7 | 219132 (6), 219746 (7) |
+
+- **Lo que dijo la revisión.** Las 5 quedaron COMPLETAS, cada una con sus
+  finales en su carpeta. A cada una se le guardaron en ANTERIOR la epicrisis y
+  la factura viejas, y se sacó el certificado suelto. Los 5 certificados ya
+  estaban dentro de la epicrisis del gestor.
+- **Las páginas cuadran.**
+  - La epicrisis de la HUS473958 tenía 139 hojas. Se le quitó la portada vieja
+    y se le pusieron la nueva y las 2 de su respuesta: quedó en 141.
+  - Su factura quedó así: la factura, el detallado nuevo, la representación de
+    la DIAN (2 hojas) y las 3 notas.
+- **Las notas.** Todas las que cita cada respuesta están en el folio final. La
+  revisión terminó en «TODO BIEN en las armadas».
+- **El resumen del bot.** 6 completas, 1 lista para armar (la HUS474116) y
+  0 pendientes.
+
+**La HUS474116, mirada por dentro.**
+- **La epicrisis no cambió.** Tiene el mismo tamaño del listado del mediodía
+  (4.068.702 bytes): el gestor no la volvió a armar.
+- **Los dos archivos sueltos no están.** `FRA.pdf` y `HOJA DE GASTOS.pdf` no
+  aparecen en ninguna parte del paquete, tampoco en ANTERIOR.
+- **Lo que dice la epicrisis.** De sus 39 hojas, la 29 y la 36 dicen «GASTO».
+  La 36 cae en OTROS. Su respuesta no nombra `FRA.pdf`.
+
+**El folio 18 de la HUS474037 no es la hoja del PDF.** La «nota retrospectiva»
+está en las hojas 41 y 92 de la epicrisis vieja, y en la 42 y la 93 de la
+nueva. Lo más probable es que «folio 18» sea el número de folio que trae
+impreso la nota de la historia clínica. Así, no cambia al correrse las hojas.
+Falta comprobarlo.
+
 #### PENDIENTE
 
-- **El armado de las otras 5.** Son la HUS473958, 473966, 474005, 474010 y
-  474087. Va con la orden del 20-11 por la tarde, que revisa, arma y vuelve a
-  revisar. La HUS473958 entra solo si su plan trae las hojas 5 a 7 como notas.
-- **La HUS474116 espera.** Falta saber qué pasó con `FRA.pdf` y
-  `HOJA DE GASTOS.pdf`. La orden los busca en todo el paquete y mira si la hoja
-  de gastos ya está dentro de la epicrisis.
-- **El folio 18 de la HUS474037.** Si la nota quedó en otra hoja, Yesid decide
-  si se corrige el número en la respuesta.
+- **La HUS474116.** La orden siguiente mira si las hojas 29 y 36 de su
+  epicrisis son la hoja de gastos con las dos vendas: la venda elástica y la de
+  algodón. Si alguna hoja dice «GASTO» y «VENDA», la arma, y si no, se detiene.
+  Sigue la pregunta a Yesid: ¿quién sacó los dos archivos sueltos?
+- **El folio 18 de la HUS474037.** La misma orden busca el número de folio
+  impreso en la hoja de la nota.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
   Según Yesid, está dentro de los soportes de esa factura («el pdf de la nota
   esta dentro de los soportes de esa facturta»). El bot la toma del folio de la
@@ -153,9 +191,9 @@ prueba de mentiras, antes de mandarle la orden a Yesid.
 
 #### LO QUE SIGUE
 
-1. Yesid corre la orden de las 5 y pega lo que sale.
-2. La HUS474116, cuando aparezca la hoja de gastos.
-3. Lo que decida Yesid del folio 18 de la HUS474037.
+1. Yesid corre la orden de la HUS474116 y pega lo que sale.
+2. Con eso quedan las 7. Después, si lo pide, el trámite en DGH del 31126, como
+   se hizo con el 31112.
 
 #### CHANGELOG
 
