@@ -306,6 +306,7 @@
           <tr><td style="padding:6px 0"><span class="sds-kbd">⌘K</span> / <span class="sds-kbd">Ctrl+K</span></td><td>Command Palette</td></tr>
           <tr><td style="padding:6px 0"><span class="sds-kbd">Esc</span></td><td>Salir de Modo Enfocado</td></tr>
           <tr><td style="padding:6px 0"><span class="sds-kbd">?</span></td><td>Mostrar esta ayuda</td></tr>
+          <tr><td style="padding:6px 0"><span class="sds-kbd">J</span> / <span class="sds-kbd">K</span></td><td>En la Bandeja: la siguiente / la anterior glosa</td></tr>
           <tr><td style="padding:6px 0"><span class="sds-kbd">Alt+A</span></td><td>Ir a Analizar glosa</td></tr>
           <tr><td style="padding:6px 0"><span class="sds-kbd">Alt+M</span></td><td>Ir a Mis glosas</td></tr>
           <tr><td style="padding:6px 0"><span class="sds-kbd">Alt+H</span></td><td>Ir a Historial</td></tr>

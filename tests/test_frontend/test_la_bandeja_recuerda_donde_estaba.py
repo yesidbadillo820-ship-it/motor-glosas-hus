@@ -238,8 +238,10 @@ async function ir(page, hash) {
   return sitio(page);
 }
 
+// El navegador se cierra siempre, también si algo falla: si no, node se
+// queda esperando y la prueba no termina hasta su límite.
+let nav;
 (async () => {
-  let nav;
   try { nav = await chromium.launch(); } catch (e) { console.log(JSON.stringify({ sin: 'chromium' })); return; }
   const g = await entrar(nav, 'gestor@prueba.local');
 
@@ -338,9 +340,10 @@ async function ir(page, hash) {
   await esperarLista(g, (x) => !x.includes('entidad='));
   salida.arriba.todas = await sitio(g);
 
-  await nav.close();
   console.log(JSON.stringify(salida));
-})().catch((e) => { console.log(JSON.stringify(Object.assign(salida, { fallo: String((e && e.stack) || e) }))); });
+})()
+  .catch((e) => { console.log(JSON.stringify(Object.assign(salida, { fallo: String((e && e.stack) || e) }))); })
+  .finally(() => { if (nav) return nav.close().catch(() => {}); });
 """
 
 
