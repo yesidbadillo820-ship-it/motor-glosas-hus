@@ -36,6 +36,14 @@ from pathlib import Path
 from ..enlace import RAIZ
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+#: Cómo se presenta el bot ante Groq. Sin esto, Python se presenta con su
+#: nombre por defecto («Python-urllib») y el escudo de Cloudflare que protege a
+#: Groq lo rechaza con «403, error code: 1010» antes de mirar la clave. Pasó en
+#: la primera corrida real en el PC de cartera (20-11-2026): la lectura salió
+#: por reglas con «Groq contestó 403». Es lo contrario de FRED, que corta la
+#: conexión si el programa SÍ se presenta (ver fuentes.py).
+AGENTE = "mercados-oro/1.0"
 MODELOS: tuple[str, ...] = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 ESPERA_SEGUNDOS = 60
 
@@ -117,8 +125,12 @@ def preguntar(
 
     Devuelve (texto, modelo). Si ninguno contesta, lanza SinIA con el motivo.
     """
-    cabeceras = {"Authorization": f"Bearer {clave}", "Content-Type": "application/json"}
-    motivo = "ningún modelo disponible"
+    cabeceras = {
+        "Authorization": f"Bearer {clave}",
+        "Content-Type": "application/json",
+        "User-Agent": AGENTE,
+    }
+    fallas: list[str] = []
     for modelo in modelos:
         cuerpo: dict = {
             "model": modelo,
@@ -140,7 +152,7 @@ def preguntar(
         except urllib.error.HTTPError as error:
             if error.code == 401:
                 raise SinIA("Groq rechazó la clave (401): revise GROQ_API_KEY.") from error
-            motivo = f"Groq contestó {error.code} con {modelo}"
+            fallas.append(f"{modelo}: {_explicar(error)}")
             continue
         except (
             urllib.error.URLError,
@@ -150,12 +162,28 @@ def preguntar(
             KeyError,
             IndexError,
         ) as error:
-            motivo = f"Groq no contestó con {modelo} ({type(error).__name__})"
+            fallas.append(f"{modelo}: no contestó ({type(error).__name__})")
             continue
         if texto:
             return texto, modelo
-        motivo = f"{modelo} devolvió una respuesta vacía"
-    raise SinIA(motivo)
+        fallas.append(f"{modelo}: devolvió una respuesta vacía")
+    # Se dice qué pasó con CADA modelo: el 20-11 solo se veía el último, y el
+    # motivo de verdad (el escudo de Cloudflare) quedaba escondido.
+    raise SinIA("Groq no respondió. " + "; ".join(fallas or ["ningún modelo disponible"]))
+
+
+def _explicar(error: urllib.error.HTTPError) -> str:
+    """El código de Groq en palabras, con lo que trae la respuesta."""
+    try:
+        cuerpo = error.read()[:300].decode("utf-8", errors="replace")
+    except (OSError, AttributeError, ValueError):
+        cuerpo = ""
+    if error.code == 403 and "1010" in cuerpo:
+        return "403, el escudo de Cloudflare rechazó cómo se presentó el programa (código 1010)"
+    if error.code == 429:
+        return "429, se acabó el cupo gratis del minuto o del día"
+    detalle = " ".join(cuerpo.split())[:120]
+    return f"contestó {error.code}" + (f" ({detalle})" if detalle else "")
 
 
 # ------------------------------------------------------------------ la guardia
