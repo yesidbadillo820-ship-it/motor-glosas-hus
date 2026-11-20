@@ -592,3 +592,206 @@ def _envolver_lista(lineas: Sequence[str]) -> list[str]:
         partes = _envolver(linea, 68, "")
         salida += [partes[0]] + ["  " + x for x in partes[1:]]
     return salida
+
+
+# ------------------------------------------------------ el banco de estrategias
+CABECERA_CSV = (
+    "Variante", "Familia", "Regla", "Fuente",
+    "Prueba: operaciones", "Prueba: % aciertos", "Prueba: resultado medio %", "Prueba: % al año",
+    "Prueba: peor caída %", "Prueba: ventaja sobre la deriva (% al año)", "Prueba: t",
+    "Comprobación: operaciones", "Comprobación: % aciertos", "Comprobación: resultado medio %",
+    "Comprobación: % al año", "Comprobación: peor caída %",
+    "Comprobación: ventaja sobre la deriva (% al año)", "Comprobación: t",
+    "Pasa Bonferroni", "Pasa falsos descubrimientos", "Se sostiene en la comprobación",
+    "60 % de aciertos o más",
+)  # fmt: skip
+CAMPOS_PERIODO = ("operaciones", "aciertos", "media", "anual", "peor_caida", "exceso_anual", "t")
+
+
+def _celda(x) -> str:
+    """Una celda para el Excel de Colombia: coma decimal y sin separador de miles."""
+    if x is None:
+        return ""
+    if isinstance(x, bool):
+        return "sí" if x else "no"
+    if isinstance(x, float):
+        return (
+            f"{x:.4g}".replace(".", ",")
+            if abs(x) < 1e-3 and x
+            else str(round(x, 3)).replace(".", ",")
+        )
+    return str(x).replace(";", ",")
+
+
+def csv_del_banco(ruta, filas: Sequence[dict]):
+    """Todas las variantes en un CSV que Excel abre bien en Colombia (punto y coma, coma decimal)."""
+    from pathlib import Path
+
+    from . import banco
+
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    fuentes = {f.clave: f.fuente for f in banco.FAMILIAS}
+    lineas = [";".join(CABECERA_CSV)]
+    for f in filas:
+        celdas = [
+            f["id"],
+            banco.familia(f["familia"]).nombre,
+            f["descripcion"],
+            fuentes[f["familia"]],
+        ]
+        for periodo in ("prueba", "comprobacion"):
+            celdas += [f[periodo].get(c) for c in CAMPOS_PERIODO]
+        celdas += [
+            f.get("pasa_bonferroni"),
+            f.get("pasa_fdr"),
+            f.get("se_sostiene"),
+            f.get("aciertos_60"),
+        ]
+        lineas.append(";".join(_celda(c) for c in celdas))
+    # Con BOM, para que Excel reconozca las tildes.
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8-sig")
+    return ruta
+
+
+def _linea_variante(f: dict) -> str:
+    p, c = f["prueba"], f["comprobacion"]
+    return (
+        f"{f['id']}: t {numero(p['t'])}, {signo(p['exceso_anual'])} al año sobre la deriva, aciertos "
+        f"{numero(p['aciertos'], 1)} %, {numero(p['operaciones'], 0)} operaciones | desde 2020: t "
+        f"{numero(c['t'])}, {signo(c['exceso_anual'])}, aciertos {numero(c.get('aciertos'), 1)} %"
+    )
+
+
+def texto_banco(resumen: dict, filas: Sequence[dict], azar: Sequence[dict] = ()) -> str:
+    """El resumen del banco para la consola."""
+    from . import banco
+
+    raya = "─" * 70
+    s = [
+        raya,
+        f"  BANCO DE ESTRATEGIAS — {numero(resumen['variantes'], 0)} variantes de {len(banco.FAMILIAS)} familias,",
+        "  medidas con la historia real del oro",
+        raya,
+        f"  Se escoge con {banco.PRUEBA[0].year}-{banco.PRUEBA[1].year} y se comprueba desde "
+        f"{banco.COMPROBACION[0].year}. Con costos y contra la deriva",
+        "  del oro (lo que daba estar comprado esos mismos días).",
+        f"  Corrección por probar {numero(resumen['variantes'], 0)} a la vez: Bonferroni (t de "
+        f"{numero(resumen['z_bonferroni'])} o más) y falsos",
+        f"  descubrimientos de Benjamini y Hochberg ({numero(100 * resumen['fdr'], 0)} %).",
+        "",
+        f"  Pasan la corrección:          {numero(resumen['pasan_bonferroni'], 0)} (Bonferroni) · "
+        f"{numero(resumen['pasan_fdr'], 0)} (falsos descubrimientos)",
+        f"  Y se sostienen desde {banco.COMPROBACION[0].year}:      {numero(resumen['se_sostienen'], 0)}",
+        f"  Aciertan el 60 % o más:       {numero(resumen['aciertos_60'], 0)} (con 30 operaciones o más); "
+        f"{numero(resumen['aciertos_60_y_comprobacion'], 0)} lo mantienen",
+        f"  Dan 60 % al año o más:        {numero(resumen['anual_60'], 0)} (sin apalancamiento)",
+        f"  La mayor ventaja (t):         {numero(resumen['mejor_t'])}",
+    ]
+    if azar:
+        s += [
+            "",
+            f"  EN DATOS AL AZAR ({len(azar)} series con las velas del oro barajadas: ahí no hay nada que encontrar)",
+            "    Pasan la corrección (Bonferroni / falsos descubrimientos): "
+            + " · ".join(f"{a['pasan_bonferroni']} / {a['pasan_fdr']}" for a in azar),
+            "    Aciertan el 60 % o más: "
+            + " · ".join(numero(a["aciertos_60"], 0) for a in azar)
+            + "   |   mayor t: "
+            + " · ".join(numero(a["mejor_t"]) for a in azar),
+            "    Por eso un 60 % de aciertos, solo, no dice nada: la suerte también lo da.",
+        ]
+    s += ["", "  POR FAMILIA (variantes · mayor t · con 60 % de aciertos · pasan la corrección)"]
+    for fam in banco.FAMILIAS:
+        propias = [f for f in filas if f["familia"] == fam.clave]
+        if not propias:
+            continue
+        s.append(
+            f"    {fam.nombre[:44]:<44} {len(propias):>4} · {numero(max(f['prueba']['t'] for f in propias)):>6} · "
+            f"{sum(f.get('aciertos_60', False) for f in propias):>3} · "
+            f"{sum(f.get('pasa_bonferroni', False) or f.get('pasa_fdr', False) for f in propias):>2}"
+        )
+    s += ["", "  LAS 10 DE MAYOR VENTAJA ENTRE 2009 Y 2019, Y LO QUE HICIERON DESPUÉS"]
+    for f in sorted(filas, key=lambda x: -x["prueba"]["t"])[:10]:
+        s += _envolver(_linea_variante(f), 66, "    ")
+    con_apalancamiento = [f for f in filas if f.get("apalancamiento_60")]
+    if con_apalancamiento:
+        s += [
+            "",
+            "  ¿Y CON APALANCAMIENTO? Lo que habría hecho falta para ganar 60 % al año (2009-2019)",
+        ]
+        for f in con_apalancamiento:
+            a = f["apalancamiento_60"]
+            if a["alcanza"]:
+                texto_a = (
+                    f"{f['id']}: {numero(a['veces'], 1)} veces el capital, y la cuenta habría llegado a caer "
+                    f"{numero(abs(a['peor_caida']), 1)} %"
+                )
+            else:
+                texto_a = (
+                    f"{f['id']}: no llega a 60 % con ningún apalancamiento (lo más que da es "
+                    f"{signo(a['mejor_anual'], 1)} al año, con {numero(a['con_veces'], 0)} veces y una caída de "
+                    f"{numero(abs(a['peor_caida']), 1)} %)"
+                )
+            s += _envolver(texto_a, 66, "    ")
+    s += ["", "  LAS 10 QUE MÁS ACIERTAN (con 30 operaciones o más) Y CUÁNTO DEJAN"]
+    con_casos = [
+        f for f in filas if f["prueba"]["operaciones"] >= 30 and f["prueba"].get("aciertos")
+    ]
+    for f in sorted(con_casos, key=lambda x: -x["prueba"]["aciertos"])[:10]:
+        s += _envolver(_linea_variante(f), 66, "    ")
+    s += [
+        "",
+        "  Para ver con qué probabilidad una variante pasa el reto de una cuenta de fondeo:",
+        "    python -m mercados.oro fondeo <variante>",
+        raya,
+    ]
+    return "\n".join(s)
+
+
+def texto_fondeo(
+    variante, resultados: Sequence[dict], reglas, comprobacion: dict | None = None
+) -> str:
+    """El reto de fondeo de una variante: con los datos reales y con las velas barajadas."""
+    raya = "─" * 70
+    s = [
+        raya,
+        f"  RETO DE FONDEO — {variante.id}",
+        f"  {variante.descripcion}",
+        raya,
+        f"  Reglas: meta {numero(reglas.meta_fase1, 0)} % y luego {numero(reglas.meta_fase2, 0)} %; pérdida máxima "
+        f"{numero(reglas.perdida_diaria, 0)} % en un día y {numero(reglas.perdida_total, 0)} % en total",
+        f"  (contando lo flotante); al menos {reglas.dias_minimos} días con operaciones. Arranca cada semana desde 2020,",
+        "  con los años en que NO se escogió la variante.",
+        "",
+    ]
+    if comprobacion:
+        s += [
+            f"  En el banco, desde 2020: {numero(comprobacion['operaciones'], 0)} operaciones, aciertos "
+            f"{numero(comprobacion.get('aciertos'), 1)} %, {signo(comprobacion['anual'])} al año,",
+            f"  ventaja sobre la deriva {signo(comprobacion['exceso_anual'])} al año (t {numero(comprobacion['t'])}). "
+            "Con t menor que 2 no se distingue",
+            "  de la suerte; y siendo una de más de mil variantes, haría falta un t de 4 o más.",
+            "",
+        ]
+    s += [
+        "  De cada 100 arranques:",
+        "  datos      riesgo  plazo          pasa fase 1  pasa todo   cae  sin terminar  tarda (mediana)",
+    ]
+    for r in resultados:
+        plazo = "sin límite" if not r["plazo"] else f"{r['plazo'][0]} y {r['plazo'][1]} ses."
+        tarda = f"{numero(r['sesiones_mediana'] / 21, 1)} meses" if r["sesiones_mediana"] else "—"
+        s.append(
+            f"  {r['datos']:<10} {numero(r['riesgo'], 1):>5} %  {plazo:<14} {numero(r['pasa_fase1_pct'], 1):>11}  "
+            f"{numero(r['pasa_todo_pct'], 1):>9}  {numero(r['cae_pct'], 1):>5}  {numero(r['sin_terminar_pct'], 1):>12}  {tarda:>15}"
+        )
+    s += [
+        "",
+        "  «Al azar» es la misma variante sobre las velas del oro barajadas: lo que da la suerte.",
+        "  Si con los datos reales no pasa claramente más que al azar, no hay ventaja que pagar; y si",
+        "  pasa más, puede ser solo porque el oro subió mucho desde 2020: mírelo junto con la ventaja.",
+        "  «Sin terminar»: no pasaron ni cayeron antes de que se acabaran los datos. Un mes = 21 sesiones.",
+        "  Las reglas de cada firma cambian: revise las de la suya antes de comparar.",
+        "  Comprar un reto es una decisión con plata, y es suya.",
+        raya,
+    ]
+    return "\n".join(s)
