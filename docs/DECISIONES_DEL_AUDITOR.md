@@ -7332,6 +7332,22 @@ aquí y pasa a su frente.
   columna el número interno de un concepto del DGH del motor. Para esas, Yesid
   escogió «Sí, con ensayo y piloto» (PN-61). Siguen abiertas las otras 690: 634
   con un número que no está entre los conceptos del motor y 56 sin número.
+  → *19-11-2026, 5:12 p. m.:* en el PC, `--arreglar` les puso la factura del
+  concepto y la fecha de su libro a 2.219 glosas, cuatro minutos después de
+  fusionar el #1216. Son 13 más que en la revisión: la herramienta compara el
+  código con más cuidado, y esa tarde pudieron entrar glosas nuevas. Cada cambio
+  quedó en «Auditoría». Nada se borró ni se cerró. Siguen abiertas las 690
+  (634 + 56), sin fecha y sin factura.
+- **P-234 · Las 36 glosas que tienen fecha de recepción pero no factura, y cuyo
+  texto nombra un concepto del DGH.** Salieron el 20-11-2026, al revisar en el PC
+  cómo quedó PN-61. Cumplen las tres reglas de las 2.219 (concepto guardado, una
+  sola factura, el mismo código), pero ya tenían fecha. PN-61 era para las que no
+  la tenían, y la herramienta no las tocó. ¿Se les pone también la factura del
+  concepto? La fecha que tienen no se tocaría.
+  - En la misma revisión, otras 4 tienen una factura distinta de la de su concepto.
+    No se tocaron: son para que Cartera las mire.
+  - *Mientras tanto:* siguen sin factura. *(20-11-2026 · lo vio Claude · decide
+    Yesid)*
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
