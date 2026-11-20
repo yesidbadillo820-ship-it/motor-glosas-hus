@@ -173,14 +173,38 @@ nueva. Lo más probable es que «folio 18» sea el número de folio que trae
 impreso la nota de la historia clínica. Así, no cambia al correrse las hojas.
 Falta comprobarlo.
 
+**La HUS474116, armada** (20-11, la última). La orden la armó porque una hoja de
+su epicrisis dice «GASTO» y «VENDA», como se le avisó a Yesid antes de
+correrla. Así quedaron las 7: todas COMPLETAS, con sus finales en su carpeta.
+- **Resultado.** Quedó COMPLETA: la epicrisis de 40 hojas y la factura de 5, con
+  la nota 219087 en la hoja 5. El certificado ya venía dentro de la epicrisis.
+- **Lo que no se pudo asegurar: la hoja de gastos.** En el folio final, la hoja
+  30 dice «HOJA DE GASTO» y «VENDA». Es la 29 del gestor, en NOTAS DE
+  ENFERMERIA, pero no nombra ni la «VENDA ELASTICA» ni la «VENDA DE ALGODON»,
+  que son las que defiende la respuesta. Puede ser la hoja de gastos o una nota
+  que la menciona.
+  - La hoja 37 (la 36 del gestor) dice «GASTO», pero no «HOJA DE GASTO» ni
+    «VENDA».
+  - La hoja 2 es la respuesta, que nombra las dos vendas.
+- **El archivo suelto no aparece.** El `HOJA DE GASTOS.pdf` que había al
+  mediodía (267.258 bytes) no está en el paquete.
+- **Si aparece,** se deja en la carpeta de la HUS474116 y se vuelve a correr esa
+  factura. El bot lo agrega al final, en OTROS, y la epicrisis anterior pasa a
+  ANTERIOR. Se probó con un paquete de mentiras.
+
 #### PENDIENTE
 
-- **La HUS474116.** La orden siguiente mira si las hojas 29 y 36 de su
-  epicrisis son la hoja de gastos con las dos vendas: la venda elástica y la de
-  algodón. Si alguna hoja dice «GASTO» y «VENDA», la arma, y si no, se detiene.
-  Sigue la pregunta a Yesid: ¿quién sacó los dos archivos sueltos?
-- **El folio 18 de la HUS474037.** La misma orden busca el número de folio
-  impreso en la hoja de la nota.
+- **La hoja de gastos de la HUS474116** (ver arriba). Se le preguntó a Yesid
+  quién sacó `FRA.pdf` y `HOJA DE GASTOS.pdf`. Su respuesta no nombra `FRA.pdf`.
+- **El folio 18 de la HUS474037.** El paso 1 de la última orden mostró el número
+  de folio impreso en las hojas de la nota retrospectiva. Yesid pegó solo el
+  paso 3, así que falta ver ese dato.
+- **La carpeta «4.SOPORTES RADICA INICIAL - ANTERIOR 20-11-2026».** Guarda lo
+  que se reemplazó y lo que salió de las 7 carpetas. La borra Yesid, a mano,
+  cuando dé todo por bueno.
+- **El LEEME y la hoja REVISAR del CUADRE de la entrega** todavía dicen que
+  falta la nota 277774. Ya no aplica: está en la hoja 7 del folio de la factura
+  de la HUS473958.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
   Según Yesid, está dentro de los soportes de esa factura («el pdf de la nota
   esta dentro de los soportes de esa facturta»). El bot la toma del folio de la
@@ -191,9 +215,10 @@ Falta comprobarlo.
 
 #### LO QUE SIGUE
 
-1. Yesid corre la orden de la HUS474116 y pega lo que sale.
-2. Con eso quedan las 7. Después, si lo pide, el trámite en DGH del 31126, como
-   se hizo con el 31112.
+1. El paso 1 de la última orden, para cerrar lo del folio 18.
+2. La hoja de gastos de la HUS474116, si aparece.
+3. Si lo pide, el trámite en DGH del 31126, como se hizo con el 31112. Para
+   eso hace falta el export de DGH de esas 7 facturas.
 
 #### CHANGELOG
 
