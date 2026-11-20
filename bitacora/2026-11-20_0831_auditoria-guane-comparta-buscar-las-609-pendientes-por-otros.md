@@ -51,11 +51,16 @@ pruebas.
   - fusionar el PR;
   - correr `autodeploy_motor_local.cmd YA` y `BUSCAR_PENDIENTES_AUDITORIA.cmd`;
   - pegar el resumen.
+
+  *Hecho el 20-11, a las 09:08.* Lo que mostró está en la nota «lo que mostró la búsqueda
+  de las 609».
 - **Yesid:** abrir lo que salga en las hojas `Por_el_nombre` y `En_el_texto` del Excel.
   Un archivo con el número no prueba que sea el soporte.
 - **Si se quiere buscar también dentro de los PDF de las facturas sin la 8.1** (pueden
   traer soportes de otras): primero `LEER_SOPORTES_AUDITORIA.cmd --todas`, que hace su
-  OCR (cálculo: una hora y cuarto de PC). Después, otra vez la búsqueda.
+  OCR. Después, otra vez la búsqueda. El cálculo de una hora y cuarto estaba de más. Se
+  corrigió el 20-11 a unos 20 a 30 minutos, porque quedan a lo sumo unas 2.650 páginas sin
+  pasar por el OCR.
 - Lo que sigue de la nota de las 17:13 del 19-11: el CD (P-230), la revisión a mano y el
   Anexo Técnico 5.
 
