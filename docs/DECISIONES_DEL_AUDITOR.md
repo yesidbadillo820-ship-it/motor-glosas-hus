@@ -5769,6 +5769,14 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   está (lo verificó Claude en las 203 ramas): queda como lo primero de F0.
   - *Lo propuso Claude:* empezar por la entrega 1 (cambios 1 a 4) y no tocar lo
     que choca con decisiones ya tomadas hasta que Yesid diga (P-236).
+  - *Cómo va (20-11-2026, después de «sigue»):* **F0 hecha.** La bandeja
+    recuerda su sitio en la dirección (F-07): la pestaña, la causal, la entidad,
+    el alcance, lo buscado, la página y la glosa abierta. La entidad de la barra
+    de arriba manda, los enlaces viejos entran y «Atrás» sale de la bandeja. Sus
+    tres pruebas corren en el navegador contra el motor de verdad
+    (`tests/test_frontend/test_la_bandeja_recuerda_donde_estaba.py`). F1 cambia
+    la letra de toda la página, que está en P-236: espera a Yesid. En F3, F-10
+    («Marcar radicada» solo con respuesta) choca con P-192: queda en P-238.
 
 ### Ya no se hace (cambiado después)
 
@@ -9858,6 +9866,36 @@ Claude; nada está aprobado.
   4. **La «Confianza»:** esconderla si no cambia ninguna acción (F-14).
 
   *(20-11-2026 · lo propuso Claude · decide Yesid)*
+
+- **P-237 · ¿«Las mías» de la Bandeja y «Mis glosas» deben usar la regla
+  estricta de PN-65?** Hoy cuentan como del gestor las glosas de su correo, las
+  de su equipo y también las que tienen un gestor cuyo nombre contiene el nombre
+  del usuario o el comienzo de su correo (`GlosaRepository._condiciones_de_gestor`).
+  Con un comienzo de correo corto o común, eso le trae glosas de otra persona:
+  en la prueba de F0 del 20-11, «gestor@…» veía las de «OTRA GESTORA DE PRUEBA».
+  PN-65 dejó la regla estricta (el correo o el nombre exacto, sin parecidos)
+  solo en «Radicar respuestas a glosas». Las opciones:
+  1. dejar «Las mías» como está;
+  2. la regla estricta también en la Bandeja y en «Mis glosas», con las del
+     equipo;
+  3. la regla estricta sin las del equipo.
+
+  *Mientras tanto:* nada cambia. *(20-11-2026 · lo vio Claude en la prueba de F0
+  · decide Yesid)*
+
+- **P-238 · F-10: ¿«Marcar radicada» se esconde cuando la glosa no tiene
+  respuesta, o pide confirmarlo con un motivo?** La revisión del 20-11 (F-10)
+  dice que el botón deja registrar una radicación sin respuesta y ensucia el
+  dato. Propone dos salidas:
+  1. mostrarlo solo con escrito y la glosa respondida;
+  2. dejarlo siempre, y sin respuesta pedir confirmación con el motivo.
+
+  Choca con P-192: lo que se radica a mano en el portal (con una respuesta
+  escrita por fuera del motor) solo se anota con ese botón. Si se esconde, esa
+  fecha no tiene por dónde entrar. *Lo propuso Claude:* la segunda (confirmar
+  con motivo), que no quita el botón (PN-04) y deja el porqué en «Auditoría».
+  *Mientras tanto:* el botón sigue como está. *(20-11-2026 · F3 de la revisión
+  · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
