@@ -1561,6 +1561,35 @@ Sin opciones solo lee y deja la lista en Excel en Documentos; con `--piloto` lo 
 con una glosa y con `--arreglar`, con todas. Cada cambio queda en «Auditoría» como «Le
 puso a la glosa la factura del concepto del DGH que nombra su texto».
 
+Las listas de estas herramientas llevan en el nombre el día y la hora (por ejemplo,
+`FACTURA_DEL_CONCEPTO_DGH_19112026_1712.xlsx`), para que una corrida no pise la lista
+de la anterior.
+
+**La glosa del libro cuenta una sola vez** (PN-62). Cuando un gestor pega en «Analizar
+glosa» un renglón de la hoja de conceptos del DGH, el motor guarda una glosa aparte
+por ese concepto. Esa «glosa del concepto» se suma a la glosa del libro, que ya trae
+todos sus conceptos, y la misma plata se cuenta dos veces en la plata en juego y en
+«Vencimientos». El 20-11-2026 eran 2.214 sobre 413 glosas del libro. La herramienta
+`tools\concepto_en_su_glosa_del_libro.py` pasa la respuesta de cada glosa del
+concepto a su concepto, dentro de la glosa del libro, y deja de contarla aparte. No
+se borra: queda como duplicada oculta.
+
+```
+cd C:\motor-glosas\repo
+venv\Scripts\python.exe tools\concepto_en_su_glosa_del_libro.py
+```
+
+Sin opciones solo lee y deja la lista en Excel en Documentos; con `--piloto` lo hace
+con una glosa, con `--arreglar` con todas y con `--deshacer` lo devuelve todo. Para
+mirar el piloto, en «Analizar glosa» se escribe la factura que dice la herramienta:
+ese concepto sale con su respuesta (✓). La respuesta no pisa la que el concepto ya
+tenía, y si el mismo concepto se contestó varias veces queda la más reciente. La
+glosa que tiene una factura distinta de la de su concepto no se toca: sale en la
+hoja «NO SE TOCAN», para Cartera. Cada cambio queda en «Auditoría» como «Pasó la
+glosa del concepto a su glosa del libro: deja de contarse aparte». Lo que se pegue
+después en «Analizar glosa» vuelve a quedar aparte: la herramienta se puede volver a
+correr.
+
 ### 4.9 Mi día y Mi desempeño
 
 **En el menú:** pestañas de Inicio, para el gestor y consulta.

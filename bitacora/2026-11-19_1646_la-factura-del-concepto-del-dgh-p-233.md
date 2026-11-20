@@ -31,13 +31,23 @@ de «Auditoría» y el comando con su lista. Sin comprobar con lo real: el lunes
 
 #### PENDIENTE
 
-- **En el PC (Yesid), el lunes 23-11:** fusionar el PR, `autodeploy_motor_local.cmd YA`
-  y correr la herramienta: primero sin opciones (mandar lo que diga), luego `--piloto`,
-  mirar la glosa, y `--arreglar`.
+- **Hecho en el PC (19-11, 5:12 p. m.):** el #1216 se fusionó, y cuatro minutos
+  después `--arreglar` les puso la factura y la fecha a 2.219 glosas. Cada una tiene
+  sus dos notas en «Auditoría», hechas por la herramienta. Nada se borró, se cerró
+  ni se ocultó. Las 2.219 son 13 más que en la revisión: la herramienta compara el
+  código con más cuidado (le quita los espacios), y esa tarde pudieron entrar
+  glosas nuevas.
+- La lista en Excel de las 2.219 la pisó el ensayo que se corrió después, porque
+  las dos llevan el nombre del mismo día. «Auditoría» guarda todos los cambios.
+  Falta que la lista lleve también la hora en el nombre.
 - P-233 sigue abierta para las otras 690: 634 con un número que no está entre los
   conceptos del motor (su libro quizá no se subió) y 56 sin número.
-- Si el ensayo muestra muchas con «su glosa del libro sigue en juego», revisar si la
-  plata se cuenta dos veces.
+- 36 glosas tienen fecha y no factura, y su concepto del DGH da la factura. PN-61
+  no las cubría (P-234, decide Yesid). Otras 4 tienen una factura distinta de la de
+  su concepto: no se tocaron, y quedan para que Cartera las revise.
+- Falta medir si cada una de las 2.219 y su glosa del libro siguen las dos en juego
+  (plata contada dos veces). El ensayo lo iba a mostrar, pero `--arreglar` corrió
+  antes de mirarlo.
 
 #### LO QUE SIGUE
 
