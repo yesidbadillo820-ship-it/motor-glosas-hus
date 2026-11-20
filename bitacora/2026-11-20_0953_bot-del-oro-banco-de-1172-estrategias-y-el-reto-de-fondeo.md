@@ -65,6 +65,23 @@ el día, igual que con el stop y el objetivo. Quedó una prueba que corre unas 2
 variantes de todas las familias sobre un paseo al azar y exige que ninguna pase
 la corrección.
 
+**La corrida real en el PC (20-11, tarde).** Con el banco ya fusionado (#1223),
+Yesid corrió `py -m mercados.oro banco` y `py -m mercados.oro fondeo
+DON-55-20-intradia-ambos-s2` en el PC de cartera. Le dio **exactamente lo mismo**
+que en la nube, con los datos hasta el 19-11-2026:
+
+- en el banco, 0 variantes pasan la corrección; en las velas barajadas, 128,
+  143 y 113 aciertan el 60 %; la mayor t es 2,74;
+- en el reto, 34,7 % y 42,8 meses.
+
+El bot es repetible (mandamiento 12).
+
+En su salida se vio que la tabla del reto confundía: en la fila de 0,5 % decía
+42,1 en «pasa fase 1» y 100,0 en «sin terminar», como si sumaran más de 100.
+«Pasa fase 1» cuenta también a los que no alcanzaron a terminar la fase 2. Ahora
+esa columna va aparte, al final, y el encabezado dice que las tres primeras
+suman 100.
+
 #### PENDIENTE
 
 - Las estrategias de una hora o de minutos (scalping, «smart money», ruptura de
@@ -77,11 +94,12 @@ la corrección.
 
 #### LO QUE SIGUE
 
-- En el PC: `py -m mercados.oro banco` (sesión normal, sin elevación). Deja
-  `banco_oro.csv` en `D:\USUARIO CARTERA\Documents\ORO dd-mm-aaaa`, y se abre
-  con Excel.
-- Para una variante: `py -m mercados.oro fondeo <nombre>`, con el nombre tal
-  como sale en el CSV.
+- Ya se corrió en el PC (ver arriba). Para repetirlo: `py -m mercados.oro banco`
+  (sesión normal, sin elevación); deja `banco_oro.csv` en
+  `D:\USUARIO CARTERA\Documents\ORO dd-mm-aaaa`. Para una variante:
+  `py -m mercados.oro fondeo <nombre>`, con el nombre tal como sale en el CSV.
+- Si Yesid quiere seguir: la cuenta demo, el banco intradía con su histórico de
+  MetaTrader, o el «planificador». Ninguno está pedido todavía.
 
 #### CHANGELOG
 
