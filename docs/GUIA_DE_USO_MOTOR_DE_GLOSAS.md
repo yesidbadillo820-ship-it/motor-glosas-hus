@@ -423,11 +423,11 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 |---|---|
 | **Bajar la lista** | Baja la lista que se está viendo, con los filtros puestos, para abrirla en Excel. |
 | **Analizar una glosa nueva** | Abre «Analizar glosa» en blanco. |
-| **Las pestañas** | Cada una es un filtro, con su número al lado: **Abiertas**, **Vencidas**, **Vencen en ≤ 3 días**, **Listas para radicar**, **No listas**, **Sin calificar**, **Ratificadas** (la entidad sostuvo la glosa: sigue la mesa de conciliación), **Cerradas** y **Todas**. |
+| **Las pestañas** | Cada una es un filtro, con su número al lado: **Abiertas**, **Vencidas**, **Vencen en ≤ 3 días**, **Listas para radicar**, **No listas**, **Sin calificar**, **Ratificadas** (la entidad sostuvo la glosa: sigue la mesa de conciliación), **Cerradas** y **Todas**. Desde el 20-11-2026 se ven las cinco que más se usan (Abiertas, Vencidas, Vencen pronto, Listas y Sin calificar) y las otras cuatro salen con **Más (4) ▾**; la que está escogida se ve siempre. |
 | **Las mías / Todas** | Solo las glosas a su nombre, o las de todos. |
 | **Todas las causales** | Filtra por la familia del código: FA facturación, TA tarifas, SO soportes, AU autorización, CO cobertura, CL calidad o pertinencia, SA seguimiento de acuerdos. |
-| **Entidad** | Filtra por entidad. |
-| **Factura, radicado o paciente** | Busca en la lista. Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
+| **Entidad** | Filtra por entidad. Desde el 20-11-2026 trae la lista de las entidades que el motor conoce: se escoge de ahí o se escribe una parte del nombre. |
+| **Factura, radicado, paciente, NIT o #glosa** | Busca en la lista. Desde el 20-11-2026 acepta también el NIT de la entidad y el número de la glosa con numeral (**#8814**, el que sale en la ficha como «Glosa #8814»). Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
 | **Calificar sin IA** (en la pestaña «Sin calificar») | Califica en lote las glosas que ya tienen escrito: el motor revisa sus marcas y sus citas de normas. Los folios contra los PDF solo se revisan al analizar. |
 
 **Lo que llega ya calificado** (desde el 17-11-2026). La glosa que el motor contesta sola al importar el libro o la recepción llega con su veredicto: LISTO o NO LISTO, con el motivo. Antes llegaba «Sin calificar» y había que oprimir **Calificar sin IA**. Si la respuesta salió de un texto fijo (una extemporánea o una que llegó ratificada), la ficha dice que se calificó sin IA. El veredicto dice que el motor no le encontró defectos al escrito: **revisarlo antes de radicar sigue siendo de una persona.**

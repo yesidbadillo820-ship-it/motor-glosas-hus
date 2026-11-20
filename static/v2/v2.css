@@ -631,6 +631,10 @@ body:has(#banner-festivo-global) #app { height: calc(100vh - 34px); }
 }
 .bj-pestana:hover { color: var(--text); }
 .bj-pestana[aria-selected="true"] { color: var(--st-azul); font-weight: 600; border-bottom-color: var(--st-azul-boton); }
+/* F3 (revisión del 20-11): cinco pestañas a la vista y las demás detrás de
+   «Más». Sin esta regla, el display de .bj-pestana le gana a «hidden». */
+.bj-pestana[hidden] { display: none; }
+.bj-mas { color: var(--st-azul-boton); }
 .bj-cifra { font-family: var(--font-mono); font-size: .76rem; font-weight: 600; padding: 1px 6px; border-radius: var(--r-sm); background: var(--st-papel-medio); color: var(--st-azul); }
 .bj-pestana-rojo .bj-cifra { background: var(--st-rojo-suave); color: var(--st-rojo-tinta); }
 .bj-pestana-verde .bj-cifra { background: var(--st-verde-fondo); color: var(--st-verde); }

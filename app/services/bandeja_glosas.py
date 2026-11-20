@@ -384,12 +384,21 @@ def lista(
         query = query.filter(GlosaRecord.veredicto_radicar == veredicto)
     elif veredicto == "SIN":
         query = query.filter(GlosaRecord.veredicto_radicar.is_(None))
-    if q.strip():
-        patron = f"%{q.strip()}%"
+    texto = q.strip()
+    # F3 (revisión del 20-11-2026, 3.3: «No busca por código de glosa»):
+    # «#8814» es el número de la glosa, el que sale en la ficha («Glosa
+    # #8814»): esa sola, y solo si es de lo que este usuario ve. Lo demás
+    # busca también en el NIT de la entidad.
+    numero = texto[1:].strip() if texto.startswith("#") else ""
+    if re.fullmatch(r"[0-9]{1,12}", numero):
+        query = query.filter(GlosaRecord.id == int(numero))
+    elif texto:
+        patron = f"%{texto}%"
         condiciones = [
             GlosaRecord.factura.ilike(patron),
             GlosaRecord.numero_radicado.ilike(patron),
             GlosaRecord.consecutivo_dgh.ilike(patron),
+            GlosaRecord.tercero_nit.ilike(patron),
         ]
         # Buscar por paciente solo donde el nombre se ve (la regla de
         # `_puede_ver_paciente`): si no, el gestor confirmaría el nombre de

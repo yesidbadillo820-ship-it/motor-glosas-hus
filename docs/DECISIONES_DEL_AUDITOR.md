@@ -5791,6 +5791,17 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
     *Lo propuso Claude:* que la ficha no avance sola después de cada acción;
     cambiar eso se pregunta antes.
+  - *Cómo va (20-11-2026, tercer «sigue»):* **de F3, la segunda tanda.**
+    - Se ven las cinco pestañas que dice la revisión y las otras cuatro salen
+      con «Más»; la escogida se ve siempre y ninguna se quitó (PN-04).
+    - La entidad trae la lista de las que el motor conoce.
+    - El buscador acepta el número de la glosa con numeral (#8814), solo de lo
+      que el usuario ve, y el NIT.
+
+    Prueba: `tests/test_frontend/test_la_bandeja_filtra_mejor.py`. Falta de F3:
+    - la selección múltiple;
+    - lo de la ficha (botones repetidos, «Eliminar» con confirmación);
+    - F-10 (P-238).
 
 ### Ya no se hace (cambiado después)
 
