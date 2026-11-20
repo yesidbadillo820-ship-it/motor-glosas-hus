@@ -3,7 +3,9 @@
 **Qué es.** Una revisión de solo lectura de la página única del motor: navegación,
 flujo de trabajo, claridad de la IA, estados de carga, textos, accesibilidad y
 rendimiento con unas 7.000 glosas abiertas. Trae 44 hallazgos (F-01 a F-44), 15
-cambios priorizados y lo que no se debe tocar.
+cambios priorizados y lo que no se debe tocar. La **parte 2**, al final, es su
+continuación: el veredicto visual, los botones pantalla por pantalla y el plan por
+fases (F0 a F7).
 
 **De dónde salió.** Yesid la pegó en el chat el 20-11-2026 con esta orden:
 «vamos a trabajar este fin de semana con esto para que el lunes ya empezar con
@@ -618,18 +620,375 @@ y orden del menú. Nada de esto se implementó todavía.
   «Radicación y plazos»):** los nombres del menú los fijó PN-26. Un cambio de
   nombre también obliga a cambiar las pruebas de `tests/test_frontend/` y la
   guía de uso en el mismo trabajo.
-- **F-31 (raíz de 14 a 16 px en toda la página):** cambia el tamaño de todas las
+- **F-31 (raíz de 14 a 16 px en toda la página; la parte 2 propone 15 px):** cambia el tamaño de todas las
   pantallas a la vez, también las que ya se probaron una por una con Yesid. Se
   propone hacerlo por pantalla, empezando por la Bandeja, y mirar que la tabla
   siga cabiendo a 1366 px.
 - **F-14 (esconder la «Confianza» si no cambia ninguna acción):** la misma
   revisión lo deja como «decisión de producto pendiente».
 
-### Plan propuesto para el fin de semana (PN-67; el orden lo propuso Claude)
+### Plan para el fin de semana (PN-67)
 
-1. **Entrega 1, cambios 1 a 4**, en este orden: 2 (el estado de la Bandeja en la
-   dirección, esfuerzo S), 4 (F-10), 3 (triage) y 1 (la entrada con el archivo
-   guardado en el servidor, solo coordinación desde PN-63).
-2. Cada cambio con su prueba, su batería VERDE y su PR, como siempre.
-3. Lo que choca con decisiones ya tomadas (arriba) no se toca hasta que Yesid
-   diga.
+La parte 2 trae el orden: F0 → F1 → F3 → F4 (lo que no se recorta), y después F2,
+F5, F6 y F7. Lo propuso Claude, para empezar:
+
+1. **F0 primero, y entera:** el estado de la Bandeja en la dirección (F-07) todavía
+   no está en el código (ver el aviso al comienzo de la parte 2), así que F0 es
+   programarlo y sus tres pruebas.
+2. Después **F1** (sistema visual), **F3** (bandeja pro, con «Marcar radicada» solo
+   con respuesta, F-10) y **F4** (la entrada con el archivo guardado en el servidor,
+   que desde PN-63 es solo de coordinación).
+3. Cada fase con su prueba, su batería VERDE y su PR, como siempre.
+4. Lo que choca con decisiones ya tomadas (arriba, P-236) no se toca hasta que
+   Yesid diga.
+
+---
+
+# Parte 2 · Continuación de la propuesta: plan por fases (F0 a F7)
+
+**De dónde salió.** Yesid la pegó en el chat el 20-11-2026, después de la primera
+parte: «y esta seria la continuidad de la propuesta». Va tal cual, salvo las tablas,
+que se pasaron a Markdown.
+
+**Ojo (lo verificó Claude el 20-11-2026 a las 11:45):** la sección 1 dice que la
+bandeja ya recuerda dónde estaba. **En el repositorio no está**: se revisaron las
+203 ramas remotas y ninguna cambió `static/v2/v2-bandeja.js` ese día; la función
+`fijarDireccion` solo guarda `q` y `glosa`. Si se hizo en el PC (con OpenCode u otra
+herramienta) y no se subió, hay que subirlo; si no, F-07 sigue pendiente y es lo
+primero de la fase F0.
+
+Para: Cartera / Auditoría de Cuentas Médicas — E.S.E. HUS
+Fecha: 20-11-2026
+Alcance: la página nueva (/v2) y las pantallas de siempre que se abren dentro de ella.
+Regla de este documento: primero se dice qué está mal y dónde; después, en qué orden
+se arregla y cómo se sabe que quedó bien. Nada de esto se ha programado todavía,
+salvo lo de la sección 1.
+
+## 1. Lo que quedó arreglado hoy: la bandeja recuerda dónde estaba
+
+Antes, al abrir una glosa y volver, al recargar o al pasar un enlace a un compañero,
+la bandeja caía siempre en «Abiertas», página 1, sin entidad. El trabajo de triage se
+perdía en cada vuelta.
+
+Ahora la dirección (#/bandeja?...) lleva el sitio completo y la pantalla lo retoma
+tal cual:
+
+| En la dirección | Qué guarda | Ejemplo |
+|---|---|---|
+| alcance | de quién son las glosas: las mías o todas | alcance=mias |
+| pestana | la pestaña del triage | pestana=vencidas |
+| causal | la causal (FA, TA, SO…) | causal=TA |
+| entidad | la entidad filtrada | entidad=COOSALUD |
+| q | lo buscado (factura, radicado, paciente) | q=HUS0000561312 |
+| pagina | la página de la lista | pagina=3 |
+| glosa | la glosa abierta en la ficha | glosa=8814 |
+
+Tres reglas que se respetan al programarlo:
+
+- **La barra de arriba manda.** Si se cambia la entidad en el selector superior, esa
+  gana sobre la que traía el enlace: se quita de la dirección y la lista se rehace
+  con la nueva. Las dos nunca dicen cosas distintas.
+- **Los enlaces viejos siguen sirviendo.** #/bandeja?veredicto=LISTO, ?vence=true y
+  ?vencidas=true —los que usan Inicio y los correos anteriores— se siguen
+  entendiendo al entrar; después la dirección se reescribe al formato nuevo.
+- **Atrás sigue saliendo de la bandeja.** La dirección se reemplaza, no se acumula:
+  un clic en una glosa no mete una parada más en el historial del navegador.
+
+Además, la fila de la glosa abierta se deja a la vista al volver, para que la ficha y
+la lista no queden apuntando a sitios distintos.
+
+Lo que falta de este arreglo: una prueba automática que abra la bandeja con cada
+combinación de la tabla y compruebe que la lista y la ficha salen donde dicen. Va en
+la fase 0.
+
+## 2. Veredicto visual: la pantalla es correcta, pero está apretada y habla bajito
+
+La base visual (paleta, tarjetas, tipografía Inter, modo oscuro, impresión) está bien
+escogida y es coherente. El problema no es el gusto: es la densidad y la jerarquía.
+Hay demasiadas cosas del mismo tamaño y del mismo color, y lo importante compite con
+lo accesorio.
+
+### 2.1 Medidas reales de hoy
+
+| Qué | Valor en el código | Efecto en pantalla |
+|---|---|---|
+| Letra base | html { font-size: 14px } | Todo se encoge un 12,5 % frente a los 16 px normales |
+| Etiquetas | 30 usos de .79rem, 18 de .8rem, 12 de .76rem, 7 de .74rem | Entre 10,1 y 11,2 px: el auditor entrecierra los ojos |
+| Texto tenue (--text4) | #757682 | Entre 4,1 y 4,5:1 según el fondo lavanda: en las tarjetas queda por debajo del mínimo legible |
+| Botón normal | 36 px de alto | Bien para ratón; corto para dedo y para vista cansada |
+| Botón chico | 30 px | Debajo de los 40 px recomendados |
+| Botón de fila | 28 px | Ídem |
+| Paginación | 26 × 26 px | El blanco más difícil de acertar de toda la pantalla |
+| Botones por archivo | Bandeja 25 · Asistente de radicación 26 · Subir Excel 22 | Muchas acciones al mismo nivel |
+| Botones repetidos en la página de siempre | 18 «Actualizar», 8 «Cancelar», 7 «Reintentar», 7 «Buscar», 6 «Limpiar» | El mismo verbo para cosas distintas: nadie sabe cuál recarga qué |
+
+### 2.2 Los diez cambios visuales de mayor efecto
+
+En orden de lo que más se nota por menos trabajo:
+
+1. Subir la letra base a 15 px y matar la letra de 10 px. Regla: nada por debajo de
+   12 px (.86rem), salvo el texto de apoyo, que va a 12,5 px. Se hace con dos
+   variables y una pasada de reemplazo, no pantalla por pantalla.
+2. Oscurecer el texto tenue de #757682 a #5b5d6b (el --text3 que ya existe) y dejarlo
+   solo para lo verdaderamente secundario. Todo lo que sea dato —fecha, NIT, folio—
+   sube a --text2.
+3. Un solo azul de acción. Hoy conviven #00236f, #1e3a8a y #1d4ed8 en botones,
+   pestañas y enlaces. Queda: #1e3a8a para el botón primario, #1d4ed8 solo para foco
+   y enlace.
+4. Blancos de clic de 40 px en botones y de 36 px en paginación y controles de fila.
+   No cambia el dibujo; cambia cuántas veces se falla el clic.
+5. Una sola acción primaria por pantalla y por panel. En la ficha de la bandeja hoy
+   compiten cuatro («Abrir en Analizar», «PDF radicable», «Marcar respondida»,
+   «Marcar radicada»). Queda una primaria; el resto, secundarias y en «Más».
+6. Escala tipográfica de cuatro pasos y nada más: 22 px (cifra de la factura), 16 px
+   (título de sección), 14 px (texto), 12,5 px (apoyo). Hoy hay catorce tamaños
+   distintos.
+7. Esqueletos en vez de «Trayendo las glosas…». Tres barras grises con el alto de las
+   filas reales: la pantalla no salta cuando llega la lista.
+8. Color con significado fijo y una leyenda a la vista: rojo = se vence o está mal;
+   ámbar = falta algo; verde = listo; gris = sin calificar. La leyenda va una vez,
+   arriba de la lista, y se puede cerrar.
+9. La ficha con encabezado pegajoso. Al bajar por el escrito, la factura, el plazo y
+   las acciones siguen a la vista.
+10. Modo compacto real (una casilla en «Mi cuenta»): filas de 36 px y sin la tercera
+    línea de la lista. Para quien triagea 200 glosas al día, no para quien entra a
+    mirar.
+
+### 2.3 Lo que no se toca del aspecto
+
+- La paleta y el modo oscuro: funcionan y están probados.
+- La letra Inter y la mono para cifras y códigos: es lo que hace legible una factura.
+- La forma de la ficha (caso → veredicto → valores → conceptos → soportes → escrito).
+- El diseño de la maqueta de Stitch que sirvió de base.
+
+## 3. Los botones, pantalla por pantalla
+
+Cada tabla dice: botón → qué hace hoy → qué le falta → qué se propone. Los conteos
+salen del código, no de una impresión.
+
+### 3.1 Barra de arriba y menú
+
+| Botón | Qué hace hoy | Problema | Propuesta |
+|---|---|---|---|
+| Menú (☰) | Abre el menú en celular | En escritorio no hace nada (el menú ya está) | Se oculta en escritorio |
+| Plegar menú | Deja el menú en iconos | El icono no dice en qué estado está | Icono que cambia y title que dice «Desplegar» / «Plegar» |
+| Selector de entidad | Filtra Inicio y bandeja | No dice en ningún lado que el resto de pantallas no se filtran | Etiqueta «Viendo: …» cuando hay entidad, con una «×» para volver a todas |
+| Buscar | Lleva a la bandeja con ?q= | Busca solo en la bandeja; el usuario cree que busca en todo | Buscador global: factura, radicado, paciente, glosa, contrato; resultado con «qué es» y a dónde lleva |
+| Reportar (💡) | Abre sugerencias | Bien | Se queda, con el texto «Reportar un fallo» |
+| Claro/oscuro | Cambia el tema | Bien | Se queda |
+| Salir | Cierra sesión | Sin confirmación si hay un formulario a medio llenar | Avisa si hay cambios sin guardar |
+| Menú lateral | 7 etapas + 2 grupos plegables, ~23 entradas para coordinación | Sigue siendo largo; los nombres se parecen («Radicar respuestas por entidad» vs. «Radicar respuestas en portales») | Cada etapa con una entrada principal y un «+3 más» que abre el grupo; renombrar las dos de radicación por lo que hacen: «Radicar en portales» y «Radicar por correo/físico» |
+
+### 3.2 Inicio
+
+| Botón | Qué hace | Problema | Propuesta |
+|---|---|---|---|
+| Revisar (listas) | Bandeja con veredicto=LISTO | Bien; ya compatible con la dirección nueva | Se queda |
+| Ver los no listos | Bandeja con veredicto=NO_LISTO | Ídem | Se queda |
+| Priorizar | Bandeja con vence=true | Ídem | Se queda |
+| Adelantar / Adelantarlas | Abre la glosa o el lote | El verbo no dice qué va a pasar | «Trabajar esta glosa» / «Trabajar las 6» |
+| Entrar a la reunión | Abre el enlace de la mesa | Bien | Se queda |
+| Tarjetas de cifras | Llevan a su lista | Algunas no llevan a ningún lado | Toda tarjeta con cifra es clicable y lleva a su lista filtrada |
+
+### 3.3 Bandeja: la lista
+
+| Botón | Qué hace | Problema | Propuesta |
+|---|---|---|---|
+| 9 pestañas (Abiertas, Vencidas, Vencen pronto, Listas, No listas, Sin calificar, Ratificadas, Cerradas, Todas) | Cambian el filtro | Son nueve y compiten con los filtros de abajo | Dejar 5 visibles (Abiertas, Vencidas, Vencen pronto, Listas, Sin calificar) y las demás en «Más pestañas» |
+| Las mías / Todas | Cambia el alcance | Bien; ya va en la dirección | Se queda |
+| Causal | Filtra por familia | Bien | Se queda |
+| Entidad (texto) | Filtra por entidad | Se escribe a mano: errores de tilde y de nombre | Selector con la lista de entidades, con búsqueda |
+| Buscar | Factura, radicado o paciente | No busca por código de glosa | Acepta también #8814 y el NIT |
+| Bajar la lista (CSV) | Baja las primeras 100 | El botón no dice que son 100 | «Bajar 100 a Excel»; si hay más, ofrece «todas» por Informes |
+| Calificar sin IA | Califica en lote | Solo aparece en «Sin calificar»; es la acción más valiosa y está escondida | Se ofrece también en Inicio, con la cifra al lado |
+| Reintentar (cifras) | Reintenta el resumen | Nuevo de hoy: antes el fallo era mudo | Se queda |
+| Filas de la lista | Abren la ficha | No se pueden recorrer con el teclado | Filas enfocables + j/k para bajar y subir + Enter para abrir |
+| Paginación ‹ › | Cambia de página | 26 px y sin números de página | 36 px, con «1 2 3 … 24» y salto a página |
+
+### 3.4 Bandeja: la ficha (las acciones que más se usan)
+
+| Botón | Qué hace hoy | Problema | Propuesta |
+|---|---|---|---|
+| Abrir en Analizar / Responder en Analizar | Abre la glosa en Analizar | Es la acción principal y a la vez un cambio de pantalla: el usuario no sabe si «analiza» o «responde» | Nombre único: «Responder». Adentro de Analizar, el botón que escribe se llama «Escribir la respuesta con el motor» |
+| PDF radicable | Baja el PDF del escrito | Bien | Se queda, secundario |
+| Marcar respondida | Pasa la glosa a «Respondidas» | Ofrece marcar respondida una glosa sin escrito | Solo aparece si hay escrito; si no, se explica por qué no está |
+| Marcar radicada | Pide número y fecha de radicado | Aparece aunque no haya respuesta: deja radicar una glosa vacía | Solo con escrito y respondida. Si falta, el botón va deshabilitado con el motivo al lado |
+| Copiar el escrito | Copia el texto | Está dos veces en la misma ficha (barra y sección del escrito) | Una sola vez, en la barra |
+| PDF | Baja el PDF | También está dos veces | Una sola vez |
+| Enviar a revisión | Cambia el flujo a EN_REVISION | Bien | Se queda |
+| Aprobar / Devolver | Coordinación | Bien | Se queda |
+| Nota crédito | Registra la nota de lo aceptado | El nombre no dice que es sobre lo aceptado | «Nota crédito de lo aceptado» |
+| Mesa de conciliación ↗ | Abre Conciliaciones con la entidad | Bien (PN-48) | Se queda |
+| Reasignar | Cambia el responsable | Está junto a «Eliminar» | Se separa: «Reasignar» arriba; «Eliminar» al final, con confirmación que escribe la factura |
+| Eliminar (a la papelera) | Manda a la papelera | Un clic de más y se va | Confirmación escribiendo la factura + «Deshacer» 10 s |
+| Ver el documento (RIPS) | Muestra los últimos 4 dígitos | Bien, pero el nombre asusta | «Ver los últimos 4 dígitos del documento» |
+| Buscar lo ya enviado | Busca en Z: | Bien | Se queda |
+| Falta | — | No hay forma de pasar a la siguiente glosa sin volver a la lista | «Siguiente glosa» y «Anterior», con j/k; al cerrar una acción, la ficha avanza sola a la siguiente de la lista |
+
+### 3.5 Subir Excel y Buzón
+
+| Botón | Qué hace | Problema | Propuesta |
+|---|---|---|---|
+| Escoger archivo / arrastrar | Carga a memoria del navegador | Bloqueante: si se recarga la página, el libro se pierde y hay que volver a subirlo | El archivo se guarda en el servidor al subirlo; «Importar a la bandeja» trabaja sobre lo guardado, no sobre la memoria del navegador |
+| Autorizar: cargar a la bandeja | Importa las glosas | No dice cuántas van a entrar ni cuántas se omiten | Resumen antes de confirmar: «Entran 412, se omiten 8 (ya estaban)» |
+| Quitar (un proceso) | Lo saca de la lista | Pregunta bien qué toca y qué no | Se queda |
+| Buzón: crear tarea | Crea una incidencia | Bien | Se queda |
+| Descartar | Cierra la incidencia | Sin deshacer | «Deshacer» 10 s |
+| Sugerencias | Reporta fallos | Bien | Se queda |
+
+### 3.6 Analizar la glosa (pantalla heredada, en marco)
+
+Es la pantalla con más botones de toda la aplicación y la que más se usa. Hallazgos:
+
+- El botón que escribe («Refinar con IA», «Refinar», «Analizar ahora») cambia de
+  nombre según el estado. Un solo nombre: «Escribir la respuesta».
+- «Continuar» aparece 6 veces en la página con significados distintos. Cada uno debe
+  decir a dónde sigue: «Continuar a soportes», «Continuar a radicar».
+- «Actualizar» (18 veces) recarga cosas distintas. Se reemplaza por el nombre de lo
+  que recarga: «Actualizar los soportes», «Actualizar el historial».
+- Falta un botón de «Volver a la bandeja» visible arriba, que hoy es el «atrás» del
+  navegador.
+- El veredicto no dice qué revisó. Se agrega una línea: «Revisó 6 marcas, 3 citas de
+  normas y 4 folios contra los PDF».
+- «Confianza 82 %» no está definida. Se cambia por «Revisión: completa / parcial» con
+  el detalle, y el porcentaje queda como dato técnico en «Ver el detalle».
+
+### 3.7 Radicar respuestas y Radicar facturas nuevas
+
+| Botón | Qué hace | Problema | Propuesta |
+|---|---|---|---|
+| Radicar respuestas por entidad | Muestra lo abierto por entidad | Bien | Se queda |
+| Bajar el paquete de las calificadas LISTO | Arma el paquete | El nombre grita en mayúsculas | «Bajar el paquete de las 24 listas» |
+| Armar paquete / Armar el paquete de N | Prepara el envío | Bien | Se queda |
+| Marcar como radicada(s) | Deja constancia | Pide la fecha después de marcar | Pide número y fecha en la misma ventana |
+| Los tres canales (robot, persona, sin robot) | Dicen cómo se radica | Vocabulario interno | «Lo radica el robot», «Lo radica una persona», «Se radica a mano» |
+
+### 3.8 Conciliación, Vencimientos, Mis glosas, Historial (heredadas)
+
+- Vencimientos y Mis glosas son la misma lista que la bandeja con otro filtro:
+  deberían abrir la bandeja con la pestaña puesta, no una pantalla aparte. Mientras no
+  se unifiquen, cada una tiene su propio «Buscar» y su propio «Limpiar» (6 veces cada
+  uno en la página).
+- Conciliación: el botón «Ejemplo» (7 veces) no debería estar en la pantalla de
+  trabajo; va a «Ayuda».
+- Historial: «Ver registros», «Ver detalle», «Ver qué sale» son tres formas de decir
+  lo mismo. Queda «Ver el detalle».
+
+### 3.9 Informes, Tablero y Mando ejecutivo
+
+- «Bajar el informe completo (Excel)» y «Descargar Excel optimizado» hacen lo mismo
+  con dos nombres. Queda uno.
+- Los filtros de fecha («Este mes», «Este año») no se recuerdan al cambiar de
+  pestaña. Se guardan en la dirección, como la bandeja.
+
+### 3.10 Las diez reglas de botones para toda la aplicación
+
+1. Un solo botón primario por pantalla y por panel.
+2. Verbo + objeto: «Radicar la respuesta», no «Radicar».
+3. Toda acción que espera al servidor se deshabilita y dice qué está haciendo.
+4. Ninguna acción sobre datos que faltan: se muestra deshabilitada con el motivo al
+   lado.
+5. Destructivo = confirmación que nombra la factura + deshacer cuando se pueda.
+6. Una acción, un solo sitio (se acaban los «Copiar» y «PDF» duplicados).
+7. Nada de mayúsculas sostenidas en un botón.
+8. Iconos siempre con texto, salvo los cinco de la barra (menú, buscar, tema,
+   reportar, salir), que llevan title y aria-label.
+9. El estado vacío trae el botón que lo resuelve.
+10. Atajos a la vista: j/k (bajar/subir), Enter (abrir), Ctrl+Enter (guardar), ?
+    (atajos), Esc (cerrar).
+
+## 4. Plan de trabajo, en orden
+
+El orden no es por gusto: cada fase deja la aplicación usable y no depende de que la
+siguiente esté hecha. Los días son de trabajo de una sola persona y ya incluyen la
+prueba.
+
+| Fase | Qué se hace | Dónde | Riesgo | Terminado cuando | Días |
+|---|---|---|---|---|---|
+| F0 · Cerrar la bandeja | Prueba de la dirección (7 combinaciones), prueba de que la entidad de arriba manda y de que los enlaces viejos siguen entrando | tests/test_frontend/, v2-bandeja.js, v2-base.js | Bajo | Las tres pruebas pasan y el gate da VERDE | 0,5 |
+| F1 · Sistema visual | Letra base 15 px, escala de 4 pasos, contraste del texto tenue, blancos de 40 px, un solo azul, esqueletos, encabezado pegajoso de la ficha | v2.css (casi todo), retoques en v2-bandeja.js y v2-inicio.js | Medio: toca todas las pantallas | Ninguna letra por debajo de 12 px, ningún botón por debajo de 40 px, contraste 4,5:1 medido | 3 |
+| F2 · Barra y menú | Buscador global con resultados, «Viendo: entidad», menú por etapa con una entrada principal y «+N más», nombres de radicación sin ambigüedad | v2.html, v2-base.js, v2.css | Medio: el menú lo fijan pruebas por rol | Las pruebas de menú se actualizan en el mismo trabajo y pasan | 3 |
+| F3 · Bandeja pro | Una sola acción primaria; «Marcar radicada» solo con respuesta; «Siguiente/Anterior»; j/k; selección múltiple para reasignar y calificar; entidad como selector con búsqueda; paginación con números | v2-bandeja.js, v2.css | Alto: es la pantalla que más se usa | Se triagean 20 glosas seguidas sin tocar el ratón más de lo necesario y sin volver a la lista | 5 |
+| F4 · Entrada única | El archivo se guarda en el servidor (no en la memoria del navegador); resumen antes de importar («entran 412, se omiten 8»); un solo camino para cargar el mes | v2-entrada.js, app/api/routers/entrada_unica.py, app/services/ | Alto: toca el backend | Se recarga la página a mitad de la carga y el libro sigue ahí | 3 |
+| F5 · Analizar y radicar | Un solo «Escribir la respuesta»; «Continuar a…» con destino; «Volver a la bandeja» arriba; el veredicto dice qué revisó; se acaban los «Actualizar» genéricos | static/index.html (pantalla heredada) y su barra en v2-embebidas.js | Alto: 40.000 líneas de página heredada | El mismo escrito se produce con los mismos botones de antes y ningún texto fijado por pruebas se rompe | 5 |
+| F6 · Eficiencia | Resumen con caché corta, índice para el orden de la lista, paginación por llave en vez de OFFSET, precarga de la página siguiente | app/services/bandeja_glosas.py, app/models/db.py, app/api/routers/bandeja_glosas.py | Alto: consultas sobre datos reales | Tres corridas antes y tres después, con 7.000 glosas: la lista y el resumen bajan de tiempo de forma medida, no supuesta | 4 |
+| F7 · Ayuda y textos | Tour de 5 pasos la primera vez, ? con los atajos, textos «actual → propuesto», tooltips que explican el porqué | v2-base.js, v2.css, pantallas | Bajo | Una persona nueva hace su primera glosa sin preguntar | 2 |
+
+Total: unas 25 jornadas. Si hay que recortar, el orden de corte es F7, F5 y F2; F0,
+F1 y F3 no se recortan.
+
+### 4.1 Si solo hubiera tiempo para tres cosas
+
+1. F1 (sistema visual). Es la que más se nota y la que menos riesgo tiene: cambia
+   medidas, no comportamiento.
+2. F3 (bandeja pro). Es donde pasa el día el gestor; «Marcar radicada» sin respuesta
+   y la falta de «siguiente glosa» son los dos roces que más tiempo cuestan.
+3. F4 (entrada única). Perder el libro por recargar la página es el único fallo que
+   obliga a repetir media hora de trabajo.
+
+## 5. Eficiencia: qué cuesta hoy y qué se propone
+
+Esto no es «hacerlo más rápido» en abstracto; son tres cosas concretas que hoy se
+pagan en cada clic.
+
+| Qué pasa hoy | Por qué duele | Propuesta |
+|---|---|---|
+| /bandeja-glosas/resumen recorre en Python todas las glosas «en juego» | Se llama en Inicio y en cada cambio de filtro de la bandeja: con 7.000 glosas se siente el retraso | Caché de 30–60 segundos por alcance y entidad, y se invalida al escribir (analizar, responder, radicar). La cifra puede tener medio minuto de vieja; el trabajo no |
+| El orden va por COALESCE(fecha_recepcion, fecha_radicacion_factura) sin índice | Cada página ordena la tabla entera | Columna calculada + índice; la lista sale ordenada sin recorrer todo |
+| La búsqueda usa LIKE '%texto%' | No puede usar índice: recorre todo | Índice de texto completo para factura, radicado y paciente; el LIKE queda de respaldo |
+| Paginación por OFFSET | La página 20 obliga a contar y saltar 600 filas | Paginación por llave (última fila vista); la página siguiente es una consulta corta |
+| La lista espera y muestra «Trayendo las glosas…» | La pantalla salta cuando llega | Esqueleto con el alto real + precarga de la página siguiente al llegar al final |
+
+Regla de honestidad: ninguna de estas mejoras se da por buena sin medir. La medición
+va en F6: un guion que pide el resumen y la lista tres veces antes y tres después,
+sobre la base real, y anota los milisegundos. Sin esos números, esto sigue siendo una
+propuesta.
+
+## 6. Lo que no se toca
+
+- No se borra ninguna pantalla ni ningún botón que hoy se use (decisión de Yesid,
+  PN-04). Todo lo que se quite de un sitio aparece en otro, y se dice dónde.
+- No se cambian las direcciones #/bandeja, #/analizar, #/conciliacion…: hay enlaces en
+  correos y en la bitácora. Lo nuevo se suma como parámetro, como se hizo hoy.
+- No se cambian los contratos de la API (/bandeja-glosas, /glosas/{id}/…): la página
+  de siempre los usa al mismo tiempo que la nueva.
+- No se toca BITACORA.md ni CHANGELOG.md a mano, ni se mezclan temas en una rama.
+- No se cambia el menú sin actualizar su prueba en tests/test_frontend/ en el mismo
+  trabajo.
+- No se toca la pantalla heredada (static/index.html) hasta F5, y cuando se toque, con
+  el gate completo.
+
+## 7. Cómo se sabe que quedó bien
+
+Pruebas automáticas que se agregan en cada fase:
+
+- F0: la dirección de la bandeja devuelve la misma pestaña, causal, entidad, página y
+  glosa; la entidad de arriba gana; los enlaces ?veredicto=, ?vence= y ?vencidas=
+  siguen entrando.
+- F1: ninguna regla del CSS deja letra por debajo de 12 px ni botón por debajo de
+  40 px; el contraste se calcula y pasa 4,5:1.
+- F3: «Marcar radicada» no existe sin escrito; «Siguiente glosa» recorre la lista en
+  el mismo orden; j/k mueven la selección.
+- F4: recargar a mitad de la carga conserva el libro; importar dos veces el mismo
+  archivo no duplica glosas.
+- F6: el guion de medición corre y deja los números en la bitácora del tema.
+
+Prueba con personas (10 minutos, una sola vez por fase): una persona de Cartera que no
+haya visto la pantalla nueva hace tres tareas: encontrar una factura por radicado,
+responderla y radicarla. Se cuenta cuántas veces pregunta «¿y ahora qué?». Ese número
+es la medida real de «intuitiva».
+
+Cierre de cada fase: gate del repositorio en VERDE, rama propia, diff leído archivo
+por archivo y bitácora del tema con su PENDIENTE y su LO QUE SIGUE.
+
+## 8. Resumen en cinco líneas
+
+1. La bandeja ya recuerda su sitio en la dirección; falta la prueba que lo vigile.
+2. El aspecto no está mal: está apretado. Letra de 10 px, texto tenue al límite y
+   blancos de 26 px son el 80 % del problema.
+3. Hay 25 botones en la bandeja y 26 en el asistente de radicación: falta jerarquía,
+   no funciones.
+4. Dos roces cuestan trabajo real: «Marcar radicada» sin respuesta y no poder pasar a
+   la siguiente glosa.
+5. El único fallo que obliga a repetir media hora es perder el libro al recargar; por
+   eso F4 va antes que cualquier adorno.

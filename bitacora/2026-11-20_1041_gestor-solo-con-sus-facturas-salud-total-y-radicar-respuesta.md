@@ -39,7 +39,8 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   verificación» (ahora la deja radicada con su número).
 - **La revisión de experiencia** que Yesid pegó para el fin de semana quedó tal cual
   en `docs/REVISION_DE_EXPERIENCIA_20-11-2026.md`, con lo que ya cambió hoy y lo que
-  choca con decisiones tomadas (PN-67, P-236).
+  choca con decisiones tomadas (PN-67, P-236). Su continuación (el plan por fases F0
+  a F7) va en la parte 2 del mismo documento.
 
 **Cómo se comprobó.**
 - Pruebas nuevas: gestor sin «Subir Excel» ni «Informes» (44), cada gestor con lo
@@ -52,8 +53,17 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   «Enviar a radicación» funcionaron; coordinación vio todo y el detalle técnico; con
   un PC conectado el servicio salió «disponible».
 - La batería completa (resultado en el PR).
+- **El contenedor se reinició a mitad del trabajo y borró lo que no estaba subido.**
+  Se repuso desde el registro de la sesión: lo de después de la compactación, con el
+  mismo texto, paso por paso; lo de antes, con los archivos que quedaron a la vista y
+  la descripción de cada cambio. Las pruebas confirmaron que quedó igual. Desde ahí
+  se sube a la rama cada avance, para no volver a perder nada.
 
 #### PENDIENTE
+- **La sección 1 de la parte 2 dice que la bandeja ya recuerda su sitio en la
+  dirección, y en el repositorio no está** (se revisaron las 203 ramas el 20-11 a
+  las 11:45). Si se hizo en el PC y no se subió, hay que subirlo; si no, es lo
+  primero de F0.
 - **P-236:** lo de la revisión que choca con decisiones ya tomadas (el menú, los
   nombres, la letra de toda la página y la «Confianza»). Decide Yesid.
 - **En el PC:** que coordinación suba el libro de recepción de siempre y mire el

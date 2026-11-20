@@ -5758,7 +5758,11 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   Yesid, el 20-11-2026, al pegar la revisión: «vamos a trabajar este fin de
   semana con esto para que el lunes ya empezar con toda». → *Sin preguntar:* la
   revisión queda tal cual en `docs/REVISION_DE_EXPERIENCIA_20-11-2026.md`, con
-  lo que ya cambió ese día y el plan por entregas.
+  lo que ya cambió ese día y el plan por entregas. Ese mismo día mandó la
+  continuación («y esta seria la continuidad de la propuesta»): el plan por
+  fases F0 a F7, que va en la parte 2 del mismo documento. Su sección 1 da por
+  hecho que la bandeja recuerda su sitio en la dirección, y en el repositorio no
+  está (lo verificó Claude en las 203 ramas): queda como lo primero de F0.
   - *Lo propuso Claude:* empezar por la entrega 1 (cambios 1 a 4) y no tocar lo
     que choca con decisiones ya tomadas hasta que Yesid diga (P-236).
 
@@ -9844,8 +9848,9 @@ Claude; nada está aprobado.
   2. **Los nombres:** «Subir Excel» → «Entrada de cartera», «Bandeja de glosas»
      → «Bandeja», «Buzón» → «Buzón de incidencias» (F-26 y el Cierre 3). Los
      fijó PN-26.
-  3. **La letra:** pasar toda la página de 14 a 16 px de una vez (F-31), o
-     pantalla por pantalla, empezando por la Bandeja.
+  3. **La letra:** pasar toda la página de 14 px a 16 px (F-31; la parte 2 dice
+     15 px, en la fase F1) de una vez, o pantalla por pantalla, empezando por la
+     Bandeja.
   4. **La «Confianza»:** esconderla si no cambia ninguna acción (F-14).
 
   *(20-11-2026 · lo propuso Claude · decide Yesid)*
