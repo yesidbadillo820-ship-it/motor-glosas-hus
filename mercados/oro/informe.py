@@ -774,15 +774,20 @@ def texto_fondeo(
             "",
         ]
     s += [
-        "  De cada 100 arranques:",
-        "  datos      riesgo  plazo          pasa fase 1  pasa todo   cae  sin terminar  tarda (mediana)",
+        # «Pasó la fase 1» va aparte: cuenta también a los que después cayeron o no
+        # alcanzaron a terminar la fase 2, y junto a las otras parecía que sumaban más
+        # de 100 (lo vio el auditor en su corrida del 20-11-2026).
+        "  De cada 100 arranques (las tres primeras cifras suman 100; «pasó la fase 1» cuenta",
+        "  también a los que después cayeron o no alcanzaron a terminar la fase 2):",
+        "  datos      riesgo  plazo          pasa todo    cae  sin terminar  | pasó la fase 1  tarda (mediana)",
     ]
     for r in resultados:
         plazo = "sin límite" if not r["plazo"] else f"{r['plazo'][0]} y {r['plazo'][1]} ses."
         tarda = f"{numero(r['sesiones_mediana'] / 21, 1)} meses" if r["sesiones_mediana"] else "—"
         s.append(
-            f"  {r['datos']:<10} {numero(r['riesgo'], 1):>5} %  {plazo:<14} {numero(r['pasa_fase1_pct'], 1):>11}  "
-            f"{numero(r['pasa_todo_pct'], 1):>9}  {numero(r['cae_pct'], 1):>5}  {numero(r['sin_terminar_pct'], 1):>12}  {tarda:>15}"
+            f"  {r['datos']:<10} {numero(r['riesgo'], 1):>5} %  {plazo:<14} {numero(r['pasa_todo_pct'], 1):>9}  "
+            f"{numero(r['cae_pct'], 1):>5}  {numero(r['sin_terminar_pct'], 1):>12}  | "
+            f"{numero(r['pasa_fase1_pct'], 1):>14}  {tarda:>15}"
         )
     s += [
         "",

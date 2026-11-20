@@ -60,6 +60,8 @@ def test_fondeo_con_un_nombre_incompleto_sugiere_los_parecidos(con_cache):
 def test_fondeo_compara_los_datos_reales_con_los_barajados(con_cache):
     texto = correr(["fondeo", "DON-55-20-intradia-ambos-s2", "--sin-red", "--riesgo", "1"])
     assert "RETO DE FONDEO" in texto and "De cada 100 arranques" in texto
+    # Las tres primeras columnas suman 100; «pasó la fase 1» va aparte (corrida del 20-11-2026).
+    assert "las tres primeras cifras suman 100" in texto and "| pasó la fase 1" in texto
     assert "al azar" in texto and "decisión con plata" in texto
 
 
