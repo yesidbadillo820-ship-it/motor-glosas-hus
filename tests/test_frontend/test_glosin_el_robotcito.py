@@ -107,6 +107,19 @@ def test_mi_cuenta_tiene_su_casilla():
     assert "pintarToggleGlosin();" in CLASICA
 
 
+def test_mide_el_sitio_para_no_quedar_cortado():
+    """«no sale glosin cuando estan leyendo una glosa»: encima si cabe; si no,
+    al lado; si tampoco, la caja baja lo justo. Se vuelve a medir cuando cambia
+    el tamaño (se abre o se cierra una glosa)."""
+    i = GLOSIN.index("  function acomodar() {")
+    f = GLOSIN[i : GLOSIN.index("\n  }\n", i)]
+    assert "if (arriba >= ALTO)" in f and "else if (izquierda >= ANCHO)" in f
+    assert "margen = Math.ceil(ALTO - arriba);" in f
+    assert "- margenPuesto;" in f  # sin contar su propio margen: no se mece
+    assert "new ResizeObserver(" in GLOSIN
+    assert "'.gl-caja.gl-al-lado{left:-92px;top:-2px}'" in GLOSIN
+
+
 def test_no_llama_a_la_ia_ni_a_nada_de_afuera():
     """Lo de hoy sale del saludo que ya existe; ninguna otra ruta."""
     assert GLOSIN.count("fetch(") == 1 and "fetch('/vida/saludo'" in GLOSIN
@@ -124,10 +137,10 @@ const clave = fs.readFileSync(process.argv[3], 'utf8').trim();
 const salida = { errores: [] };
 const limpio = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 
-async function entrar(nav) {
+async function entrar(nav, ancho) {
   const r = await fetch(BASE + '/token', { method: 'POST', body: new URLSearchParams({ username: 'gestor@prueba.local', password: clave }) });
   const s = await r.json();
-  const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await nav.newContext({ viewport: { width: ancho || 1440, height: 900 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => salida.errores.push(String(e.message)));
   await page.goto(BASE + '/');
@@ -151,6 +164,18 @@ async function marco(page, selector) {
   }
   throw new Error('no apareció ' + selector + ' en la página de siempre');
 }
+// Dónde quedó en «Analizar» y si se ve entero dentro de la pantalla, que
+// recorta lo que se sale (#p-analizar).
+const enLaCaja = (f) => f.evaluate(() => {
+  const x = document.querySelector('#pa-caja #glosin');
+  const m = document.getElementById('p-analizar');
+  const r = x.getBoundingClientRect(), rm = m.getBoundingClientRect();
+  return {
+    donde: x.classList.contains('gl-al-lado') ? 'al lado' : 'encima',
+    margen: document.getElementById('pa-caja').style.marginTop || '0',
+    entero: r.top >= rm.top - 1 && r.left >= rm.left - 1 && r.bottom <= rm.bottom + 1 && r.right <= rm.right + 1,
+  };
+});
 const enLaBarra = (page) => page.evaluate(() => {
   const g = document.querySelector('#v2-glosin #glosin');
   const globo = g && g.querySelector('.gl-globo');
@@ -200,12 +225,31 @@ let nav;
 
   // 4. En «Analizar»: la carita de la barra se aparta y Glosín se sienta sobre la caja.
   await g.goto(BASE + '/?festivo=navidad#/analizar');
-  const analizar = await marco(g, '#pa-caja #glosin .gl-boton');
+  let analizar = await marco(g, '#pa-caja #glosin .gl-boton');
   await g.waitForTimeout(1200);
   salida.analizar = {
     barra: await enLaBarra(g),
     caja: await analizar.evaluate(() => { const x = document.querySelector('#pa-caja #glosin'); return { visible: !x.hidden && x.offsetParent !== null, modo: x.classList.contains('gl-caja') }; }),
   };
+  salida.analizar.medida = await enLaCaja(analizar);
+  // 4b. Con una glosa abierta el saludo de arriba se esconde y la caja queda
+  // pegada al borde: antes solo se le veían los pies (captura de Yesid del
+  // 20-11, glosas #5834 y #4675). Ahora se sienta al lado, entero.
+  await g.goto(BASE + '/?festivo=navidad&p=abierta#/analizar?responder=40');
+  const abierta = await marco(g, '#pa-caja #glosin .gl-boton');
+  await g.waitForTimeout(2500);
+  salida.glosa_abierta = await enLaCaja(abierta);
+  // Y en una pantalla angosta, donde al lado no cabe: la caja baja lo justo.
+  const angosta = await entrar(nav, 1100);
+  await angosta.goto(BASE + '/?festivo=navidad&p=angosta#/analizar?responder=41');
+  const abiertaAngosta = await marco(angosta, '#pa-caja #glosin .gl-boton');
+  await angosta.waitForTimeout(2500);
+  salida.glosa_abierta_angosta = await enLaCaja(abiertaAngosta);
+  await angosta.context().close();
+  await g.goto(BASE + '/?festivo=navidad&p=otra#/analizar');
+  // La página de siempre se volvió a cargar: su marco es otro.
+  analizar = await marco(g, '#pa-caja #glosin .gl-boton');
+  await g.waitForTimeout(800);
   // 5. Esconderlo desde la caja lo esconde en las dos páginas.
   await analizar.click('#pa-caja .gl-boton');
   await analizar.waitForSelector('#pa-caja .gl-globo:not([hidden]) [data-gl="esconder"]', { timeout: 15000 });
@@ -300,6 +344,21 @@ def test_piensa_y_celebra_cuando_se_lo_piden(salida):
 def test_en_analizar_se_sienta_sobre_la_caja(salida):
     assert salida["analizar"]["barra"]["visible"] is False
     assert salida["analizar"]["caja"] == {"visible": True, "modo": True}
+
+
+def test_sin_glosa_abierta_se_sienta_encima_y_entero(salida):
+    assert salida["analizar"]["medida"] == {"donde": "encima", "margen": "0", "entero": True}
+
+
+def test_con_una_glosa_abierta_se_sienta_al_lado_y_entero(salida):
+    """Yesid, 20-11-2026, con capturas del PC: «no sale glosin cuando estan
+    leyendo una glosa». Solo se le veían los pies."""
+    assert salida["glosa_abierta"] == {"donde": "al lado", "margen": "0", "entero": True}
+
+
+def test_en_pantalla_angosta_la_caja_baja_y_queda_entero(salida):
+    s = salida["glosa_abierta_angosta"]
+    assert s["donde"] == "encima" and s["margen"] != "0" and s["entero"] is True
 
 
 def test_esconderlo_lo_esconde_en_las_dos_paginas(salida):

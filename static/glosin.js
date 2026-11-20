@@ -80,6 +80,9 @@
     '.gl-boton:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}' +
     '.gl-boton svg{display:block;overflow:visible}' +
     '.gl-caja{position:absolute;left:18px;top:-76px;z-index:6}' +
+    // Sin sitio encima (una glosa abierta esconde el saludo y la caja queda
+    // pegada al borde): se sienta al lado, a la izquierda (acomodar).
+    '.gl-caja.gl-al-lado{left:-92px;top:-2px}' +
     '.gl-caja .gl-boton svg{width:80px;height:80px}' +
     '.gl-barra{position:relative;display:inline-flex;align-items:center}' +
     '.gl-barra .gl-boton svg{width:40px;height:34px}' +
@@ -158,6 +161,8 @@
   var globo = null;
   var opciones = {};
   var pausado = false;
+  var modoActual = 'caja';
+  var margenPuesto = 0;
   var cual = 0;
   var saludo = null;
   var saludoEn = 0;
@@ -389,7 +394,52 @@
     var antes = caja.hidden;
     caja.hidden = escondido() || pausado;
     if (caja.hidden) cerrarGlobo(false);
-    else if (antes) ponerEstado('saluda');
+    else {
+      acomodar();
+      if (antes) ponerEstado('saluda');
+    }
+  }
+
+  // ── Que no quede cortado (20-11-2026) ───────────────────────────────
+  // Yesid mandó la captura del PC: con una glosa abierta en «Analizar» solo se
+  // le veían los pies. El saludo de arriba se esconde, la caja queda pegada al
+  // borde de la pantalla (#p-analizar, que recorta lo que se sale) y Glosín,
+  // sentado 76 px por encima, quedaba afuera. Se mide el sitio que hay:
+  //  · encima de la caja, si cabe (lo de siempre);
+  //  · si no, al lado, a la izquierda, si cabe;
+  //  · si tampoco, la caja baja lo justo para que quepa encima.
+  var ALTO = 78;
+  var ANCHO = 96;
+  function recortador(el) {
+    for (var x = el.parentElement; x && x !== document.body; x = x.parentElement) {
+      var cs = getComputedStyle(x);
+      if (cs.overflow !== 'visible' || cs.overflowY !== 'visible' || cs.overflowX !== 'visible') return x;
+    }
+    return document.documentElement;
+  }
+  function acomodar() {
+    if (!caja || modoActual !== 'caja' || caja.hidden) return;
+    var host = caja.parentNode;
+    if (!host || !host.getBoundingClientRect) return;
+    var marco = recortador(host);
+    var rh = host.getBoundingClientRect();
+    var rm = marco.getBoundingClientRect();
+    // El sitio encima, sin contar el margen que Glosín mismo puso.
+    var arriba = rh.top - rm.top + (marco.scrollTop || 0) - margenPuesto;
+    var izquierda = rh.left - rm.left;
+    var margen = 0;
+    if (arriba >= ALTO) {
+      caja.classList.remove('gl-al-lado');
+    } else if (izquierda >= ANCHO) {
+      caja.classList.add('gl-al-lado');
+    } else {
+      caja.classList.remove('gl-al-lado');
+      margen = Math.ceil(ALTO - arriba);
+    }
+    if (margen !== margenPuesto) {
+      host.style.marginTop = margen ? margen + 'px' : '';
+      margenPuesto = margen;
+    }
   }
   function guardarEscondido(si) {
     try {
@@ -412,6 +462,7 @@
     opciones = op || {};
     ponerEstilos();
     var modo = opciones.modo === 'barra' ? 'barra' : 'caja';
+    modoActual = modo;
     caja = document.createElement(modo === 'barra' ? 'span' : 'div');
     caja.className = 'gl gl-' + modo + ' gl-reposo';
     caja.id = 'glosin';
@@ -452,6 +503,19 @@
     aplicarVisible();
     if (!caja.hidden) ponerEstado('saluda');
     despertar();
+    // Cuando cambia lo de alrededor (se abre o se cierra una glosa, cambia el
+    // ancho de la ventana), se vuelve a medir el sitio.
+    if (modo === 'caja') {
+      if (window.ResizeObserver) {
+        var mirar = new ResizeObserver(function () {
+          acomodar();
+        });
+        mirar.observe(donde.parentElement || donde);
+        mirar.observe(donde);
+      }
+      window.addEventListener('resize', acomodar);
+      setTimeout(acomodar, 0);
+    }
     return caja;
   }
 

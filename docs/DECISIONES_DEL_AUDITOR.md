@@ -5826,6 +5826,11 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - «Mi cuenta» lo trae de vuelta.
 
     Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`.
+  - *Arreglo del mismo día:* Yesid mandó capturas del PC (glosas #5834 y #4675):
+    «no sale glosin cuando estan leyendo una glosa». Con una glosa abierta el
+    saludo de arriba se esconde y la caja queda pegada al borde, que recorta:
+    solo se le veían los pies. Ahora mide el sitio: encima si cabe; si no, al
+    lado de la caja, a la izquierda; si tampoco, la caja baja lo justo.
   - *Lo propuso Claude:*
     - las mejillas rosadas (la ternura) y el gorro rojo en Navidad, fuera de la
       paleta de SINAC;

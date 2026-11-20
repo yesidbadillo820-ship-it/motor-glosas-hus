@@ -2195,7 +2195,8 @@ minuto cuando no.
 
 ### 4.26 Glosín, el robotcito
 
-**Dónde está:** en «Analizar glosa», sentado sobre la caja donde se pega la glosa; en
+**Dónde está:** en «Analizar glosa», sentado sobre la caja donde se pega la glosa (con
+una glosa abierta, al lado de la caja, porque encima no cabe); en
 las demás pantallas, su carita va en la barra de arriba, al lado del bombillo. **Quién lo
 ve:** todos, desde el 20-11-2026 (PN-68). Lleva los colores del logo de SINAC y, en
 Navidad, su gorro.

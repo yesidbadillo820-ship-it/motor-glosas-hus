@@ -45,6 +45,18 @@ pagina de motor de glosas».
   Glosín: se puso al día.
 - La batería completa: el resultado va en el PR.
 
+**Arreglo del mismo día (después de fusionar el #1232).** Yesid mandó capturas
+del PC: «no sale glosin cuando estan leyendo una glosa».
+- **Por qué:** con una glosa abierta, el saludo de arriba se esconde y la caja queda
+  pegada al borde de la pantalla, que recorta lo que se sale. Solo se le veían los
+  pies.
+- **El arreglo:** Glosín mide el sitio y se acomoda:
+  - encima de la caja, si cabe;
+  - si no, al lado, a la izquierda;
+  - si tampoco cabe al lado, la caja baja lo justo.
+- **La prueba:** se probó con la glosa abierta en pantalla ancha y en angosta; con el
+  código de antes esas pruebas fallan.
+
 #### PENDIENTE
 - **En el PC:** que los gestores lo vean y digan si acompaña o estorba. Se esconde
   a un clic, y el navegador recuerda esa elección.
