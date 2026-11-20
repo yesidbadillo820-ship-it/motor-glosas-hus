@@ -71,6 +71,10 @@
   var elegida = null;
   // Al volver a la bandeja, la fila de la glosa abierta se deja a la vista (F-07).
   var restaurarFila = false;
+  // F3 (revisión del 20-11): la última lista pintada, para pasar de una glosa a
+  // la otra y de página, y qué fila abrir cuando llegue la página nueva.
+  var ultimaLista = null;
+  var alPintar = null;
   var urlVisor = null;
 
   function pestanaDe(k) {
@@ -438,6 +442,7 @@
       cargarLista(cont);
       return;
     }
+    ultimaLista = d;
     if (!d.items.length) {
       caja.innerHTML = '<div class="v2-panel" data-vacio="1">' + vacioDeLaLista() + '</div>';
       if (filtros.q && filtros.pestana !== 'todas') buscarEnTodas(cont, caja);
@@ -472,26 +477,18 @@
       '<div class="v2-paginas"><span>Mostrando ' + desde + '–' + (desde + d.items.length - 1) + ' de ' + V2.num(d.total) + '</span>' +
       '<span class="v2-paginas-botones"><span class="v2-mono" style="margin-right:6px">Pág ' + d.pagina + ' de ' + paginas + '</span>' +
       '<button type="button" data-pag="-1" aria-label="Página anterior"' + (d.pagina <= 1 ? ' disabled' : '') + '>' + icono('izquierda') + '</button>' +
+      numerosDePagina(d.pagina, paginas) +
       '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button></span></div></div>';
     // 30-10-2026: con «HUS0000561312» buscado, la ficha seguía en otra factura
     // (la que estaba abierta antes de buscar). Si lo que se buscó no la trae,
     // se abre la primera de lo buscado.
     if (filtros.q && d.items.length && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
-      var primera = caja.querySelector('.bj-fila');
-      primera.classList.add('bj-elegida');
-      primera.setAttribute('aria-selected', 'true');
-      abrirFicha(cont, primera.getAttribute('data-glosa'));
+      elegirFila(cont, caja, caja.querySelector('.bj-fila'));
     }
     caja.querySelectorAll('.bj-fila').forEach(function (a) {
       a.onclick = function (e) {
         e.preventDefault();
-        caja.querySelectorAll('.bj-elegida').forEach(function (x) {
-          x.classList.remove('bj-elegida');
-          x.setAttribute('aria-selected', 'false');
-        });
-        a.classList.add('bj-elegida');
-        a.setAttribute('aria-selected', 'true');
-        abrirFicha(cont, a.getAttribute('data-glosa'));
+        elegirFila(cont, caja, a);
       };
     });
     caja.querySelectorAll('[data-pag]').forEach(function (b) {
@@ -502,6 +499,31 @@
         caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
       };
     });
+    // F3: los números de página («1 2 3 … 24»).
+    caja.querySelectorAll('[data-ir]').forEach(function (b) {
+      b.onclick = function () {
+        var n = Number(b.getAttribute('data-ir'));
+        if (n === filtros.pagina) return;
+        filtros.pagina = n;
+        fijarDireccion();
+        cargarLista(cont);
+        caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      };
+    });
+    // F3: «Siguiente glosa» llegó al borde de la página: se abre la primera de
+    // la página nueva (o la última, si venía de «Anterior»).
+    if (alPintar) {
+      var cual = alPintar;
+      alPintar = null;
+      var filas = caja.querySelectorAll('.bj-fila');
+      var destino = cual === 'ultima' ? filas[filas.length - 1] : filas[0];
+      if (destino) {
+        elegirFila(cont, caja, destino);
+        enfocarFila(destino);
+      }
+    } else {
+      actualizarPaso(cont);
+    }
     // Al volver (de Analizar, con «Atrás» o al recargar), la fila de la glosa
     // abierta queda a la vista, en el medio, con las de alrededor: la ficha y la
     // lista apuntan a la misma.
@@ -511,6 +533,137 @@
       if (fila) fila.scrollIntoView({ block: 'center' });
     }
   }
+
+  // La fila escogida: se marca y se abre su ficha.
+  function elegirFila(cont, caja, a) {
+    if (!a) return;
+    caja.querySelectorAll('.bj-elegida').forEach(function (x) {
+      x.classList.remove('bj-elegida');
+      x.setAttribute('aria-selected', 'false');
+    });
+    a.classList.add('bj-elegida');
+    a.setAttribute('aria-selected', 'true');
+    abrirFicha(cont, a.getAttribute('data-glosa'));
+  }
+  function enfocarFila(a) {
+    try {
+      a.focus({ preventScroll: true });
+    } catch (e) {}
+    a.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ── Recorrer la bandeja sin volver a la lista (F3, revisión del 20-11) ──
+  // «No hay forma de pasar a la siguiente glosa sin volver a la lista» y «las
+  // filas no se pueden recorrer con el teclado». «‹ Anterior» y «Siguiente ›»
+  // en la ficha, y las teclas j / k, abren la de abajo o la de arriba; en el
+  // borde de la página siguen con la página de al lado.
+  function numerosDePagina(actual, total) {
+    if (total <= 1) return '';
+    var ver = {};
+    [1, total, actual - 1, actual, actual + 1].forEach(function (n) {
+      if (n >= 1 && n <= total) ver[n] = true;
+    });
+    var html = '';
+    var antes = 0;
+    Object.keys(ver)
+      .map(Number)
+      .sort(function (a, b) {
+        return a - b;
+      })
+      .forEach(function (n) {
+        if (antes && n - antes > 1) html += '<span class="bj-pag-hueco" aria-hidden="true">…</span>';
+        html +=
+          '<button type="button" class="bj-pag-n" data-ir="' + n + '" aria-label="Página ' + n + '"' +
+          (n === actual ? ' aria-current="page"' : '') + '>' + n + '</button>';
+        antes = n;
+      });
+    return html;
+  }
+  // Dónde está la glosa en la lista: «12 de 83», o nada si no está en la página.
+  function posicionDe(id) {
+    var d = ultimaLista;
+    if (!d || !d.items) return null;
+    for (var i = 0; i < d.items.length; i++) {
+      if (String(d.items[i].id) === String(id)) return { n: (d.pagina - 1) * d.por_pagina + i + 1, total: d.total };
+    }
+    return null;
+  }
+  function barraDePaso(id) {
+    var pos = posicionDe(id);
+    var primera = pos && pos.n <= 1;
+    var ultima = pos && pos.n >= pos.total;
+    return (
+      '<nav class="fx-pasar" aria-label="Pasar de glosa">' +
+      '<button type="button" class="btn-secondary btn-sm" data-pasar="-1" title="La glosa anterior de la lista (tecla K)"' +
+      (primera ? ' disabled' : '') + '>‹ Anterior</button>' +
+      (pos ? '<span class="v2-tenue">' + V2.num(pos.n) + ' de ' + V2.num(pos.total) + '</span>' : '') +
+      '<button type="button" class="btn-secondary btn-sm" data-pasar="1" title="La siguiente glosa de la lista (tecla J)"' +
+      (ultima ? ' disabled' : '') + '>Siguiente ›</button></nav>'
+    );
+  }
+  function activarPaso(cont) {
+    cont.querySelectorAll('#bj-ficha [data-pasar]').forEach(function (b) {
+      b.onclick = function () {
+        pasar(cont, Number(b.getAttribute('data-pasar')));
+      };
+    });
+  }
+  // La barra de la ficha, con la lista que acaba de llegar: la ficha pudo
+  // abrirse antes que la lista (un enlace con su glosa, una recarga) y no sabía
+  // en qué puesto iba ni si era la primera o la última.
+  function actualizarPaso(cont) {
+    var barra = cont.querySelector('#bj-ficha .fx-pasar');
+    if (!barra || !elegida) return;
+    var nueva = document.createElement('div');
+    nueva.innerHTML = barraDePaso(elegida);
+    barra.parentNode.replaceChild(nueva.firstChild, barra);
+    activarPaso(cont);
+  }
+  function pasar(cont, paso) {
+    var caja = cont.querySelector('#bj-lista');
+    if (!caja) return;
+    var filas = Array.prototype.slice.call(caja.querySelectorAll('.bj-fila'));
+    if (!filas.length) return;
+    var i = -1;
+    filas.forEach(function (a, n) {
+      if (a.getAttribute('data-glosa') === String(elegida)) i = n;
+    });
+    var j = i < 0 ? 0 : i + paso;
+    if (j >= 0 && j < filas.length) {
+      elegirFila(cont, caja, filas[j]);
+      enfocarFila(filas[j]);
+      return;
+    }
+    var d = ultimaLista;
+    if (!d) return;
+    var paginas = Math.max(1, Math.ceil(d.total / d.por_pagina));
+    if (j >= filas.length && d.pagina < paginas) {
+      filtros.pagina = d.pagina + 1;
+      alPintar = 'primera';
+    } else if (j < 0 && d.pagina > 1) {
+      filtros.pagina = d.pagina - 1;
+      alPintar = 'ultima';
+    } else {
+      return; // es la primera o la última de todas
+    }
+    fijarDireccion();
+    cargarLista(cont);
+  }
+  // j / k en la bandeja. No se atrapan mientras se escribe, con una ventana
+  // abierta ni con Ctrl, Alt o ⌘ (esos son de los atajos de siempre).
+  document.addEventListener('keydown', function (e) {
+    var tecla = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+    if (tecla !== 'j' && tecla !== 'k') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (!/^#\/bandeja(\?|$)/.test(location.hash || '')) return;
+    var activo = document.activeElement;
+    if (activo && (/^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName) || activo.isContentEditable)) return;
+    if (document.querySelector('.v2-ventana-fondo')) return;
+    var cont = document.getElementById('v2-pantalla');
+    if (!cont || !cont.querySelector('#bj-lista .bj-fila')) return;
+    e.preventDefault();
+    pasar(cont, tecla === 'j' ? 1 : -1);
+  });
 
   // Lo buscado no está en la pestaña abierta: se mira en todas y se dice dónde
   // está. 10-11-2026: un paciente con su glosa «Levantada» daba, en «Abiertas»,
@@ -688,6 +841,8 @@
     var paciente = c.paciente && !sinDato(c.paciente) ? esc(c.paciente) : '';
     caja.innerHTML =
       '<article class="v2-panel fx">' +
+      // F3: pasar a la glosa anterior o a la siguiente sin volver a la lista.
+      barraDePaso(f.id) +
       // Cabeza
       '<header class="fx-cabeza"><div><div class="fx-factura">' + esc(c.factura || 'Sin factura') + '</div>' +
       '<div class="fx-chips">' + (c.radicado ? '<span class="v2-codigo">Rad. ' + esc(c.radicado) + '</span>' : '') +
@@ -807,6 +962,7 @@
     }
     V2.pintarIconos(caja);
     activarAcciones(cont, caja, f);
+    activarPaso(cont);
     var botonDoc = caja.querySelector('#fx-documento');
     if (botonDoc) {
       botonDoc.onclick = function () {
