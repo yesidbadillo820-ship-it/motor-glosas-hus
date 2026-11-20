@@ -60,27 +60,46 @@ del motor del 20-11 (`RTA_GLOSA_ADRES_PAQ_31126_20-11-2026.xlsx`, las 7 CERRADAS
   exista; se probó dos veces en un paquete de prueba. Después corre el bot de
   expedientes en simulación.
 
+**La copia y la simulación en el PC** (20-11, cuando volvió Prime: «ya sirve
+prime»). El primer intento falló porque `Get-Item` no encontró el paquete y la
+copia y el bot se quedaron sin la ruta. El segundo no vio el servidor, que
+estaba caído. Al tercero salió bien:
+- **La copia: 21 archivos y «LISTO».** Son las 7 respuestas, los 7 detallados y
+  los 7 certificados, cada uno en la carpeta de su factura. La de la HUS473958
+  ya se llama solo «HUS473958».
+- **La simulación del bot.** Leyó las 5 anuladas de la relación y el CUADRE de
+  las 7. Las 7 estaban unidas con la portada vieja: se les cambia por la nueva y
+  les falta el folio de la factura con su detallado. Quedaron **7 listas para
+  armar y 0 pendientes**.
+- **Los avisos, que no frenan nada.** El bot solo frena cuando un soporte nombra
+  otra factura de este mismo paquete.
+  - Las epicrisis de la HUS473966, 474010, 474037, 474087 y 474116 nombran
+    facturas que no están en el paquete, como la HUS268944.
+  - Los certificados de la HUS473958 y de la HUS474005 nombran varias facturas.
+    Lo más probable es que sean las que fueron gastando el tope del SOAT, pero
+    no se comprobó.
+  - El certificado de la HUS474010 no trae en su texto ni el documento del
+    paciente ni el número de la factura: el bot no pudo comprobar por dentro que
+    sea de ella. Entra porque el gestor lo nombró con esa factura.
+
 #### PENDIENTE
 
-- **La simulación del bot de expedientes en el PC.** Con lo que muestre, sigue el
-  piloto de una factura y después las demás. El 20-11 por la tarde no se pudo
-  correr porque **Prime estaba caído** («si esta caido prime», Yesid). La orden
-  se detuvo sola sin escribir nada. Quedó lista en el chat de ese día, con dos
-  arreglos: si no ve el servidor, prueba por `Z:`; y si no halla una sola
-  carpeta del 31126, se detiene y muestra cuáles hay. El primer intento falló
-  porque `Get-Item` no encontró el paquete; con `$p` vacío, la copia y el bot no
-  recibieron la ruta.
+- **El piloto de una factura: la HUS474037**, que no tiene anulada. Va con
+  `--aplicar --publicar --limpiar`: deja los finales en su carpeta, y lo que
+  reemplacen o saquen pasa a «4.SOPORTES RADICA INICIAL - ANTERIOR <fecha>».
+  Después siguen las otras 6.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
   Según Yesid, está dentro de los soportes de esa factura («el pdf de la nota
   esta dentro de los soportes de esa facturta»). El bot la toma del folio de la
   factura del gestor, junto con la 160017 y la 219141 de la anulada HUS267378.
-  Falta comprobar en la simulación que el folio de la factura traiga las tres.
-  El LEEME y la hoja REVISAR del CUADRE entregados todavía dicen que falta.
+  La simulación no lo muestra: falta comprobar en el armado que el folio de la
+  factura traiga las tres. El LEEME y la hoja REVISAR del CUADRE entregados
+  todavía dicen que falta.
 
 #### LO QUE SIGUE
 
-1. Yesid corre la orden del PC y pega la pantalla de la simulación.
-2. El piloto de una factura, y después el armado de las demás.
+1. Yesid corre el piloto de la HUS474037 y pega la pantalla.
+2. El armado de las otras 6, comprobando las tres notas de la HUS473958.
 
 #### CHANGELOG
 
