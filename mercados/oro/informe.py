@@ -45,6 +45,21 @@ def mes_texto(iso: str) -> str:
     return f"{MESES[int(mes) - 1]} de {anio}"
 
 
+_TIPOGRAFIA = str.maketrans(
+    {"\u202f": " ", "\u2009": " ", "\u00a0": " ", "\u2010": "-", "\u2011": "-", "\u2012": "-"}
+)
+
+
+def para_consola(texto: str) -> str:
+    """El texto de la IA para la consola: sin los ** de negrita y sin espacios ni guiones raros.
+
+    La IA marca títulos con **negrita** (la consola mostraba los asteriscos) y
+    escribe «3 685,50» con un espacio angosto que algunas consolas de Windows no
+    saben mostrar.
+    """
+    return texto.replace("**", "").translate(_TIPOGRAFIA)
+
+
 # -------------------------------------------------------------- para la IA
 def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
     """Los números que la IA puede usar, uno por línea. Lo que no está aquí no existe."""
@@ -130,9 +145,99 @@ def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
             f"Vela del {fecha(v['fecha'])}: {v['patron']} ({v['sentido']}; el libro le pone fiabilidad "
             f"{v['fiabilidad_del_libro']}, sin medir)."
         )
+    lineas += lineas_de_entradas(foto.get("entradas"))
     if medicion:
         lineas += lineas_de_medicion(medicion)
     return "\n".join(f"- {linea}" for linea in lineas)
+
+
+def _plural(lado: str) -> str:
+    return "compras" if lado == "compra" else "ventas"
+
+
+def texto_niveles(n: dict) -> str:
+    """Los niveles de una posible entrada, en una frase."""
+    objetivos = " y ".join(
+        f"{numero(o['precio'])} ({numero(o['veces'], 0)} veces el riesgo)" for o in n["objetivos"]
+    )
+    return (
+        f"{'Si se diera hoy, con' if n['hipotetico'] else 'Con'} referencia en el cierre "
+        f"({numero(n['entrada'])}): stop {numero(n['stop'])}, objetivo {objetivos}. Riesgo "
+        f"{numero(n['riesgo_onza'])} USD por onza, que es lo que arriesga el lote mínimo (0,01); "
+        f"para que eso sea el 1 % de la cuenta, hace falta una de {numero(n['capital_para_1pct'], 0)} USD."
+    )
+
+
+def texto_historia(h: dict, lado: str) -> str:
+    """Cuánto ha funcionado la regla de ese lado, contra entrar cualquier día con la misma salida."""
+    cabeza = (
+        f"Sus {_plural(lado)} en la historia (desde el {fecha(h['desde'])}, objetivo a "
+        f"{numero(h['veces'], 0)} veces el riesgo)"
+    )
+    if not h["casos"]:
+        return f"{cabeza}: ninguna."
+    texto = (
+        f"{cabeza}: {h['casos']} casos; tocaron primero el objetivo el "
+        f"{numero(h['objetivo_primero'], 1)} % de las veces (entrando cualquier día con la misma "
+        f"salida, el {numero(h['base_objetivo_primero'], 1)} %); resultado medio "
+        f"{signo(h['media'])} por operación (cualquier día, {signo(h['base_media'])})."
+    )
+    if h.get("pocos"):
+        texto += " Son muy pocos casos para sacar conclusiones: hacen falta 30."
+    return texto
+
+
+def texto_dias_como_hoy(d: dict) -> str:
+    partes = [
+        f"a {h['sesiones']} sesiones, {signo(h['media'])} (margen {signo(h['bajo'])} a "
+        f"{signo(h['alto'])}; subió el {numero(h['sube_pct'], 1)} % de las veces) contra "
+        f"{signo(h['base_media'])} de un día cualquiera ({numero(h['base_sube_pct'], 1)} %)"
+        for h in d["horizontes"]
+    ]
+    veredictos = sorted({h["veredicto"] for h in d["horizontes"]})
+    return (
+        f"Días como hoy ({d['descripcion']}) desde el {fecha(d['desde'])}: {d['dias']} días en "
+        f"{d['episodios']} episodios. Después, en promedio: "
+        + "; ".join(partes)
+        + ". Veredicto: "
+        + " / ".join(veredictos)
+        + "."
+    )
+
+
+def lineas_de_entradas(entradas: dict | None) -> list[str]:
+    """Las posibles entradas del día para la IA: la regla, lo que le falta, los niveles y la historia."""
+    if not entradas:
+        return []
+    salida = [
+        f"Posibles entradas con los precios del {fecha(entradas['fecha'])} (lo que dirían las "
+        "reglas de las guías; no son recomendaciones). " + (entradas.get("veredicto") or "")
+    ]
+    for p in entradas["planes"]:
+        cabeza = f"Regla «{p['nombre']}» ({p['guia']}, ficha {', '.join(p['fichas'])})"
+        if not p["lado"]:
+            salida.append(f"{cabeza}: hoy no busca entradas, porque {p['por_que']}.")
+            continue
+        if p["se_da_hoy"]:
+            linea = f"{cabeza}, del lado de la {p['lado']}: SE CUMPLE HOY."
+        else:
+            linea = (
+                f"{cabeza}, del lado de la {p['lado']} ({p['por_que']}): NO se cumple hoy; le falta "
+                + "; ".join(p["falta"])
+                + "."
+            )
+        if p["niveles"]:
+            linea += " " + texto_niveles(p["niveles"])
+        elif not p["se_da_hoy"]:
+            linea += (
+                " Su stop va más allá de la vela del día de la señal: sin señal no hay niveles."
+            )
+        for h in p["historia"]:
+            linea += " " + texto_historia(h, p["lado"])
+        salida.append(linea)
+    if entradas.get("dias_como_hoy"):
+        salida.append(texto_dias_como_hoy(entradas["dias_como_hoy"]))
+    return salida
 
 
 def lineas_de_medicion(medicion: dict) -> list[str]:
@@ -208,7 +313,15 @@ def fichas_de_la_foto(foto: dict) -> list[str]:
     ids: list[str] = []
     for f in foto["factores"]:
         ids += f["fichas"]
-    for parte in ("tecnico", "maximo", "riesgo", "fondo", "precio_real", "posicionamiento"):
+    for parte in (
+        "tecnico",
+        "maximo",
+        "riesgo",
+        "fondo",
+        "precio_real",
+        "posicionamiento",
+        "entradas",
+    ):
         valor = foto.get(parte) or {}
         ids += valor.get("fichas", [])
     return ids
@@ -252,6 +365,8 @@ def lectura_por_reglas(foto: dict) -> str:
             f"percentil {numero(pos['percentil_3_anios'], 0)} de los últimos 3 años."
         )
     parrafos.append(fondo)
+    if foto.get("entradas"):
+        parrafos.append(parrafo_de_entradas(foto["entradas"]))
     r = foto["riesgo"]
     s = r.get("stop_atr") or {}
     cien = next((a for a in r["apalancamiento"] if a["apalancamiento"] == 100), None)
@@ -270,6 +385,61 @@ def lectura_por_reglas(foto: dict) -> str:
         )
     parrafos.append(texto_riesgo)
     return "\n\n".join(parrafos)
+
+
+def parrafo_de_entradas(entradas: dict) -> str:
+    """El párrafo de las posibles entradas en la lectura por reglas."""
+    cumplen = [p for p in entradas["planes"] if p["se_da_hoy"]]
+    if cumplen:
+        texto = "Posibles entradas. Hoy se cumple " + "; ".join(
+            f"la regla «{p['nombre']}», del lado de la {p['lado']}" for p in cumplen
+        )
+    else:
+        texto = "Posibles entradas. Hoy no se cumple ninguna de las reglas de las guías"
+    faltan = [
+        f"«{p['nombre']}» ({p['lado']}) espera {p['falta'][0]}"
+        for p in entradas["planes"]
+        if p["lado"] and not p["se_da_hoy"] and p["falta"]
+    ]
+    if faltan:
+        texto += (": " if not cumplen else ". De las demás, ") + "; ".join(faltan)
+    texto += "."
+    d = entradas.get("dias_como_hoy") or {}
+    h = next((x for x in d.get("horizontes", []) if x["sesiones"] == 20), None)
+    if h:
+        texto += (
+            f" Después de días como hoy ({d['descripcion']}), a 20 sesiones el oro hizo "
+            f"{signo(h['media'])} en promedio, contra {signo(h['base_media'])} de un día cualquiera; "
+            f"veredicto: {h['veredicto'].lower()}."
+        )
+    if entradas.get("veredicto"):
+        texto += " " + entradas["veredicto"]
+    return texto + " Ninguna es una recomendación: la decisión es suya."
+
+
+def texto_entradas(entradas: dict) -> list[str]:
+    """La sección de la consola: cada regla con su lista de chequeo, sus niveles y su historia."""
+    s = ["", "  POSIBLES ENTRADAS HOY (lo que dirían las guías; no son recomendaciones)"]
+    for p in entradas["planes"]:
+        if not p["lado"]:
+            s += _envolver(f"{p['nombre']}: hoy no busca entradas ({p['por_que']}).", 66, "    ")
+            continue
+        estado = "SE CUMPLE HOY" if p["se_da_hoy"] else "no se cumple hoy"
+        s += _envolver(f"{p['nombre']} — {p['lado']}: {estado}", 66, "    ")
+        for c in p["condiciones"]:
+            s += _envolver(
+                f"[{'sí' if c['cumple'] else 'NO'}] {c['texto']} ({c['valor']})", 64, "      "
+            )
+        if p["falta"]:
+            s += _envolver("Le falta: " + "; ".join(p["falta"]) + ".", 64, "      ")
+        if p["niveles"]:
+            s += _envolver(texto_niveles(p["niveles"]), 64, "      ")
+        for h in p["historia"]:
+            s += _envolver(texto_historia(h, p["lado"]), 64, "      ")
+    if entradas.get("dias_como_hoy"):
+        s += _envolver(texto_dias_como_hoy(entradas["dias_como_hoy"]), 66, "    ")
+    s += _envolver(entradas["aviso"], 66, "    ")
+    return s
 
 
 # ------------------------------------------------------------------ consola
@@ -350,6 +520,8 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
         s += ["", "  VELAS DE LOS ÚLTIMOS DÍAS (el libro no publica cuánto aciertan)"]
         for v in foto["velas"]:
             s.append(f"    {fecha(v['fecha'])}  {v['patron']} ({v['sentido']})")
+    if foto.get("entradas"):
+        s += texto_entradas(foto["entradas"])
     s += [
         "",
         "  LECTURA DEL DÍA"
@@ -359,14 +531,14 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
             else "  (por reglas)"
         ),
     ]
-    cuerpo = (lectura or {}).get("texto") or lectura_por_reglas(foto)
+    cuerpo = para_consola((lectura or {}).get("texto") or lectura_por_reglas(foto))
     for parrafo in cuerpo.split("\n\n"):
         s += _envolver(parrafo, 66, "    ") + [""]
     quitadas = ((lectura or {}).get("guardia") or {}).get("quitadas") or []
     if quitadas:
         s.append(f"  La guardia borró {len(quitadas)} frase(s) de la IA:")
         for q in quitadas:
-            s.append(f"    · {q['motivo']}: «{q['frase'][:90]}»")
+            s.append(f"    · {q['motivo']}: «{para_consola(q['frase'])[:90]}»")
         s.append("")
     if lectura and lectura.get("motivo"):
         s += [f"  (Lectura por reglas: {lectura['motivo']})", ""]

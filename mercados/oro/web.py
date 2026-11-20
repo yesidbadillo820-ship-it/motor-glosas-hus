@@ -28,8 +28,8 @@ MANIFEST = {
     "scope": "./",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#16130c",
-    "theme_color": "#16130c",
+    "background_color": "#0b1220",
+    "theme_color": "#0b1220",
     "lang": "es",
     "icons": [
         {"src": "./icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},

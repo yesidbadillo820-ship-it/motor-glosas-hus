@@ -21,6 +21,7 @@ que se encontró en internet ese día. La lista de fuentes está al final.
 | Explica qué está pasando con el oro y por qué, con cifras del día | **No predice el precio** |
 | Dice qué regla de las guías se está cumpliendo y cuál no, medido | **No dice cuándo comprar ni vender** |
 | Mide si las estrategias de las guías le ganan a entrar cualquier día | **No opera solo ni se conecta a ningún bróker** |
+| Muestra qué dirían hoy las reglas de las guías, qué les falta y cuánto han funcionado | **No recomienda ninguna entrada** |
 | Calcula cuánto se arriesga de verdad con apalancamiento | **No es asesoría de inversión** |
 
 El propio documento del pedido lo dice mejor que nadie (ORO.docx): «entender
@@ -121,6 +122,17 @@ Opciones que sirven en casi todos:
 El informe dice cuántas frases borró y por qué. Así cada número que se entrega
 se puede rastrear hasta su fuente (mandamiento 10).
 
+**La tipografía de la IA (20-11-2026).** En la segunda corrida real la IA
+escribió los miles con un espacio angosto («3 685,50», el carácter U+202F) y
+las fechas con un guion que no se corta («19‑11‑2026», U+2011). La guardia no
+reconocía ni la cifra ni la fecha, y borró tres frases que estaban bien. Ahora
+cada frase se revisa con la tipografía de siempre (miles con punto, guion
+normal), y se muestra tal como la escribió la IA. Las tres frases de ese día
+quedaron como prueba fija (`tests/test_mercados/test_oro_ia.py`), junto con
+otra que comprueba que una cifra inventada con esa misma tipografía se sigue
+borrando. En la consola la lectura sale sin los `**` de negrita que a veces pone
+la IA; en la página, esos títulos se ven en negrita.
+
 ---
 
 ## 4. De dónde salen los datos
@@ -207,6 +219,60 @@ cosas a la vez da menos derecho a creerse cada respuesta.
 **Sin mirar el futuro.** La señal se calcula con el cierre del día y la entrada
 es la apertura del día siguiente. Si en una sesión se tocan el stop y el
 objetivo, se cuenta el stop: con velas diarias no se sabe qué pasó primero.
+
+### Las posibles entradas (pestaña «Entradas»)
+
+Lo pidió el auditor el 20-11-2026 al ver su segundo informe: «sin informes de
+posibles entradas ni nada». La pestaña va de segunda, al lado de «Hoy», y en
+«Hoy» hay un botón que lleva a ella. También sale en la consola (POSIBLES
+ENTRADAS HOY) y la IA la comenta en el cuarto párrafo de la lectura.
+
+Se aplican al último cierre las **mismas tres reglas que se miden** en
+«Estrategias» (`mercados/oro/planes.py`):
+
+| Regla | Guía | Cuándo se cumple |
+|---|---|---|
+| Retroceso a la media en tendencia [E01] | LiteFinance | Medias ordenadas (20, 50 y 190), el precio toca la de 20 y cierra del lado de la tendencia. |
+| Ruptura del techo o del piso de 20 sesiones [E02] | LiteFinance | Cierre más allá del techo (o del piso) de las 20 sesiones anteriores, del lado de la media de 190, con el RSI entre 50 y 70 para comprar o entre 30 y 50 para vender. |
+| Sobreventa o sobrecompra con cruce del MACD [E04] | FBS, pág. 4 | RSI bajo 30 (o sobre 70) en alguna de las 3 últimas sesiones y el MACD cruza su señal a favor. |
+
+Por cada regla, la página muestra:
+
+1. **El lado que busca hoy** (compra o venta) y por qué: la tendencia, el lado
+   de la media de 190 o la zona del RSI.
+2. **La lista de chequeo**, ✓ o ✗, con el valor de hoy al lado.
+3. **Lo que le falta**, con el nivel exacto («que el precio suba a tocar la
+   media de 20 (3.952,77)»). Si no se cumple, no se inventa una entrada.
+4. **Los niveles que pondría la regla**: referencia en el cierre, stop y
+   objetivo, el riesgo por onza (lo que arriesga el lote mínimo, 0,01) y la
+   cuenta que hace falta para que eso sea el 1 %. En el retroceso y la ruptura
+   el stop va más allá de la vela del día de la señal: mientras la señal no
+   aparezca, no hay niveles que dar. En la de RSI y MACD el stop va a 1,5 ATR y
+   sí se puede dar por adelantado, marcado «si se cumpliera hoy». La entrada de
+   verdad sería la apertura del día siguiente.
+5. **Cuánto ha funcionado ese lado en la historia** (desde 2009, con costos):
+   de cada 100 operaciones, en cuántas el precio tocó primero el objetivo que
+   el stop, contra entrar cualquier día con la misma salida. Esa es la pregunta
+   «probabilística» de verdad. Con menos de 30 casos lo dice.
+
+Debajo va **«Qué pasó después de días como hoy»**: los días con el RSI en la
+misma zona y el precio del mismo lado de la media de 190. Se entra a la
+apertura del día siguiente y se sale a las 5, 10 y 20 sesiones. Se cuentan
+**episodios** (rachas separadas por más de 20 sesiones), no días: diez días
+seguidos en sobreventa son un caso, no diez. Con menos de 30 episodios el
+veredicto es MUESTRA INSUFICIENTE.
+
+El aviso de arriba repite el veredicto que de verdad dio la medición: si algún
+día una regla le gana a entrar cualquier día, el aviso lo dice con su nombre.
+Una prueba recorre la historia y comprueba, día por día, que «se cumple hoy»
+coincide con la señal que se mide: si no coincidiera, la historia que se muestra
+al lado no sería la de esa regla.
+
+### Los colores de la página
+
+Desde el 20-11-2026 la página es **azul noche** («cámbiale el color», pidió el
+auditor; antes era crema y dorado). El botón «Claro / oscuro» pasa a un claro
+azulado y la página lo recuerda en ese celular o ese PC.
 
 ### El riesgo
 
@@ -358,6 +424,13 @@ puede decir «compre en X y venda en Y». Lo que sí se puede medir es la
 probabilidad y el costo de cada plan de salida, y el tamaño que no quiebra la
 cuenta.
 
+**Desde el mismo 20-11 esto sale solo en cada informe**, en la pestaña
+«Entradas» (sección 5). Una diferencia con las cifras de arriba: en la página
+el margen de «días como hoy» lleva la corrección por 3 preguntas (los tres
+plazos) y aquí por 6 (dos condiciones por tres plazos). Por eso allá sale un
+poco más angosto (de −0,17 % a +3,93 % a 20 sesiones); el veredicto es el
+mismo, MUESTRA INSUFICIENTE, porque no llega a 30 episodios.
+
 ## 10. Lo que todavía no hace
 
 - La relación con el dólar australiano (FBS, pág. 14) y los flujos diarios de
@@ -367,6 +440,9 @@ cuenta.
 - El calendario de noticias (IPC, empleo, Reserva Federal).
 - Correr solo cada mañana: es una tarea programada, y esa decisión es del
   auditor (G-14).
+- El «planificador»: que el auditor escriba su entrada, su stop y su objetivo
+  y el bot le diga con qué frecuencia se tocó primero el objetivo en la
+  historia. Se le propuso el 20-11-2026; falta que lo confirme.
 
 ---
 

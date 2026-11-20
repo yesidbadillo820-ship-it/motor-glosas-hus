@@ -49,6 +49,32 @@ def test_analizar_sin_ia_y_sin_red_arma_el_informe_y_la_pagina(con_cache, tmp_pa
     assert datos["foto"]["precio"]["cierre"] > 0
     assert datos["medicion"]["pruebas"] == 22
     assert len(datos["fichas"]) >= 45 and len(datos["grafico"]["c"]) == 520
+    # Las posibles entradas (lo que el auditor no encontró el 20-11-2026), con su historia.
+    assert "POSIBLES ENTRADAS HOY" in texto and "no son recomendaciones" in texto
+    planes = datos["foto"]["entradas"]["planes"]
+    assert [p["clave"] for p in planes] == ["retroceso", "ruptura", "rsi_macd"]
+    assert all(p["historia"] for p in planes if p["lado"])
+
+
+def test_las_entradas_llegan_a_la_ia_y_a_la_lectura_por_reglas(oro_cache):
+    from mercados.oro import estrategias
+
+    datos = cargar(AHORA, cache=oro_cache, sin_red=True)
+    medicion = estrategias.medir_todo(datos.oro, None, desde_rango=None)
+    foto = analisis.foto(datos, AHORA, medicion)
+    para_ia = informe.datos_para_ia(foto, medicion)
+    assert "Posibles entradas con los precios del" in para_ia
+    assert "no son recomendaciones" in para_ia
+    assert "Posibles entradas." in informe.lectura_por_reglas(foto)
+    # Y las fichas de las reglas van con los datos.
+    assert {"E01", "E02", "E04"} <= set(informe.fichas_de_la_foto(foto))
+
+
+def test_en_la_consola_la_ia_sale_sin_asteriscos_ni_espacios_raros():
+    texto = informe.para_consola(
+        "**Precio**\n\nCerró a\u202f3\u202f685,50\u202fUSD el 19\u201111\u20112026."
+    )
+    assert texto == "Precio\n\nCerró a 3 685,50 USD el 19-11-2026."
 
 
 def test_la_lectura_por_reglas_no_da_ordenes_ni_pronostica(oro_cache):
@@ -155,18 +181,36 @@ def test_un_texto_con_cierre_de_script_no_rompe_la_pagina():
     assert "<\\/script>" in html
 
 
-def test_la_plantilla_trae_las_marcas_y_las_cinco_secciones():
+def test_la_plantilla_trae_las_marcas_y_las_seis_secciones():
     plantilla = web.PLANTILLA.read_text(encoding="utf-8")
     assert web.MARCA_INICIO in plantilla and web.MARCA_FIN in plantilla
     for seccion in (
         "seccionHoy",
+        "seccionEntradas",
         "seccionFactores",
         "seccionEstrategias",
         "seccionRiesgo",
         "seccionFuentes",
     ):
         assert seccion in plantilla
-    assert "prefers-color-scheme:dark" in plantilla  # modo oscuro
+    # «Entradas» va de segunda, al lado de «Hoy»: es lo que el auditor no encontraba.
+    assert plantilla.index('["entradas", "Entradas"') < plantilla.index('["factores", "Factores"')
+
+
+def test_el_color_es_azul_noche_y_el_boton_pasa_al_claro():
+    """Lo pidió el auditor el 20-11-2026: «cámbiale el color» (antes, crema y dorado)."""
+    plantilla = web.PLANTILLA.read_text(encoding="utf-8")
+    raiz = plantilla[plantilla.index(":root{") : plantilla.index("}", plantilla.index(":root{"))]
+    assert "--fondo:#0b1220" in raiz and "color-scheme:dark" in raiz
+    assert ':root[data-theme="light"]{' in plantilla
+    assert '<meta name="theme-color" content="#0b1220">' in plantilla
+    assert web.MANIFEST["theme_color"] == web.MANIFEST["background_color"] == "#0b1220"
+    assert "16130c" not in plantilla  # ni rastro del color viejo
+
+
+def test_las_negritas_de_la_ia_se_muestran_como_negritas_sin_abrir_html():
+    plantilla = web.PLANTILLA.read_text(encoding="utf-8")
+    assert "negritas(esc(x))" in plantilla  # primero se escapa, después la negrita
 
 
 def test_el_informe_no_se_guarda_dentro_del_repositorio():
