@@ -5777,6 +5777,20 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     (`tests/test_frontend/test_la_bandeja_recuerda_donde_estaba.py`). F1 cambia
     la letra de toda la página, que está en P-236: espera a Yesid. En F3, F-10
     («Marcar radicada» solo con respuesta) choca con P-192: queda en P-238.
+  - *Cómo va (20-11-2026, segundo «sigue»):* **de F3, la primera tanda.** La
+    bandeja se recorre sin volver a la lista: «‹ Anterior · 12 de 78 · Siguiente
+    ›» en la ficha, las teclas J y K, y Enter sobre una fila. Al llegar al borde
+    de la página siguen con la de al lado. La paginación lleva los números,
+    con botones de 36 px. Prueba:
+    `tests/test_frontend/test_la_bandeja_se_recorre_con_el_teclado.py`. Lo que
+    falta de F3:
+    - la selección múltiple para reasignar y calificar;
+    - la entidad como selector con búsqueda;
+    - las pestañas de más en «Más»;
+    - lo de la ficha (botones repetidos, «Eliminar» con confirmación).
+
+    *Lo propuso Claude:* que la ficha no avance sola después de cada acción;
+    cambiar eso se pregunta antes.
 
 ### Ya no se hace (cambiado después)
 

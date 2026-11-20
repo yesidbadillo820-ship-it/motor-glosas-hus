@@ -39,7 +39,7 @@ pantalla; aquí va el resumen.
 | Pantalla | Qué cambió | Dónde está |
 |---|---|---|
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
-| **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. Desde el 20-11-2026, la dirección recuerda la pestaña, los filtros, la página y la glosa abierta. | 3.2 |
+| **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. Desde el 20-11-2026, la dirección recuerda la pestaña, los filtros, la página y la glosa abierta, y las teclas J y K (o «Anterior» y «Siguiente» en la ficha) pasan de una glosa a otra sin volver a la lista. | 3.2 |
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
 | **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, si la fecha de recepción viene vacía la toma del libro de recepción (ya no es obligatoria), y la IA de pago no se lanza en una factura sin soportes. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
@@ -453,9 +453,23 @@ El gestor que abre un enlace con «Todas» ve las suyas, como siempre.
 
 Un clic abre su ficha.
 
+**Con el teclado** (desde el 20-11-2026): la tecla **J** abre la glosa siguiente de la
+lista y la **K** la anterior, sin volver a la lista; al llegar al final de la página
+siguen con la página de al lado. **Enter** sobre una fila la abre. Mientras se escribe
+en un campo (el buscador, la entidad), J y K son letras y no mueven nada. La tecla **?**
+muestra todos los atajos.
+
+**Las páginas** (desde el 20-11-2026): abajo de la lista van los números («1 2 3 … 24»)
+para saltar a una página, además de las flechas.
+
 **La ficha de la glosa:**
 
 ![Figura 5. La ficha de una glosa (datos ficticios).](guia/img/05-bandeja-ficha.png)
+
+En la primera línea de la ficha van **‹ Anterior** y **Siguiente ›**, con el puesto de la
+glosa en la lista («12 de 78»): pasan a la glosa de al lado sin volver a la lista, igual
+que las teclas K y J. En la primera de todas, «Anterior» está apagado; en la última,
+«Siguiente».
 
 Arriba van la factura, el radicado, el número de la glosa, cuánto le queda y la
 **banda del veredicto**. La banda dice LISTO, LISTO con datos por completar, NO LISTO o

@@ -657,6 +657,20 @@ F5, F6 y F7. Lo propuso Claude, para empezar:
   se radica a mano en el portal solo se anota con ese botón. Queda en P-238.
 - La prueba de F0 mostró algo más: «Las mías» de la bandeja cuenta como del
   gestor glosas de otro con un nombre parecido. Queda en P-237.
+- **F3, primera tanda (segundo «sigue»):**
+  - «Siguiente glosa» y «Anterior» en la ficha, con J y K;
+  - Enter abre la fila enfocada;
+  - la paginación de 36 px, con los números.
+
+  Falta de F3:
+  - la selección múltiple;
+  - la entidad como selector con búsqueda;
+  - las 9 pestañas en 5 y «Más»;
+  - los botones repetidos de la ficha;
+  - «Eliminar» con confirmación y «Deshacer»;
+  - F-10 (P-238).
+
+  Que la ficha avance sola después de cada acción no se hizo: se pregunta antes.
 
 ---
 
