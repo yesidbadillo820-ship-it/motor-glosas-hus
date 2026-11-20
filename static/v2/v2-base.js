@@ -540,6 +540,16 @@
     var def = pantallas[d.id];
     var cont = document.getElementById('v2-pantalla');
     if (!def || !cont) return;
+    // 20-11-2026 (PN-63), Yesid: «No basta con ocultar botones visualmente».
+    // Lo que el menú no le da al gestor tampoco se le abre escribiendo la
+    // dirección (#/entrada, #/informes…): sale el motivo, no la pantalla. Es la
+    // regla del menú (`veLaHerramienta`), y el motor también se lo niega
+    // (app/api/deps.py). Los demás roles siguen como estaban.
+    var delMenu = V2.pantallaDelMenu(d.id);
+    if (sesion.rol === 'AUDITOR' && delMenu && !veLaHerramienta(delMenu)) {
+      noEsDelGestor(cont, delMenu);
+      return;
+    }
     marcarEnElMenu(d.id);
     V2.contarUso(d.id);
     document.title = def.titulo + ' — Motor de Glosas';
@@ -559,6 +569,23 @@
     try {
       cont.focus({ preventScroll: true });
     } catch (e) {}
+  }
+  // Lo que ve el gestor si escribe la dirección de una pantalla que no es suya.
+  function noEsDelGestor(cont, h) {
+    marcarEnElMenu(h.id);
+    document.title = h.t + ' — Motor de Glosas';
+    document.getElementById('sidebar-nav').classList.remove('abierto');
+    cont.classList.remove('oculto');
+    if (V2.marcos) V2.marcos.esconder();
+    cont.innerHTML =
+      V2.cabeza(h.t, '', '<a class="btn-secondary" href="#/inicio">' + V2.icono('inicio') + 'Ir al inicio</a>') +
+      '<div role="alert">' +
+      V2.vacio(
+        h.quien === 'admin' ? 'Esta función es de administración' : 'Esta función es de coordinación y administración',
+        'El gestor no la tiene. Si necesita algo de aquí, pídaselo a coordinación.'
+      ) +
+      '</div>';
+    V2.pintarIconos(cont);
   }
   V2.recargarPantalla = mostrarLaDeLaDireccion;
   V2.direccion = leerDireccion;

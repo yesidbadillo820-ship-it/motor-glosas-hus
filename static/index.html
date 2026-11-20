@@ -10764,6 +10764,13 @@ function tab(btn,id){
   // equipo, en la página nueva. La pantalla de aquí dejaba cerrar un reporte sin
   // nota (y con «Cancelar»), y mezclaba los avisos de los bots.
   if(id === 'admin-sugerencias' && window.EMBEBIDA && EMBEBIDA.activa){ EMBEBIDA.ir('/#admin-sugerencias'); return; }
+  // 20-11-2026 (PN-63), Yesid: «No basta con ocultar botones visualmente». La
+  // Importación masiva no es del gestor: tampoco se le abre con la dirección de
+  // esta página (#importacion-masiva). El motor también se la niega.
+  if(id === 'importacion-masiva' && (USER_ROL || '').toUpperCase() === 'AUDITOR'){
+    if(typeof toast === 'function') toast('No es del gestor', 'Esta función es de coordinación y administración: el gestor no la tiene.', 'warning');
+    return;
+  }
   // 12-11-2026 (PN-36): el «Volver al expediente» es de la pantalla a la que
   // se fue desde allá; al pasar a otra, se quita.
   if(window.EXP && EXP.volverEn && EXP.volverEn !== id && typeof expQuitarVolver === 'function') expQuitarVolver();

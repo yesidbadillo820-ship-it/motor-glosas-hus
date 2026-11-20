@@ -5693,7 +5693,10 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     coordinación y administración: el gestor no la tiene (PN-63)»: las de «Subir
     Excel» y la Importación masiva solo para coordinación y administración, y las
     de «Informes» para todos menos el gestor (`app/api/deps.py`,
-    `get_no_gestor` y `get_coordinador_o_admin_no_gestor`). Prueba:
+    `get_no_gestor` y `get_coordinador_o_admin_no_gestor`). Si escribe la
+    dirección a mano (`#/entrada`, `#/informes`…), la página le muestra el motivo
+    en vez de la pantalla, con todo lo que su menú no le da; la página de siempre
+    tampoco le abre la Importación masiva (comprobado en vivo el 20-11). Prueba:
     `tests/test_api/test_el_gestor_no_tiene_subir_excel_ni_informes.py`.
 - **PN-64 · Salud Total opera como las demás entidades.** Yesid, el 20-11-2026:
   «Salud Total es una entidad que debe operar normalmente, al igual que las

@@ -164,9 +164,11 @@ abren y se cierran con un clic; el motor recuerda cómo los dejó.
 Desde el 12-11-2026 todos tienen «Mi cuenta» (su tema, sus atajos de texto, sus
 vacaciones y su doble clave): es la primera pestaña de «Configuración».
 
-Desde el 20-11-2026 el gestor no tiene «Subir Excel» ni «Informes» (PN-63): tampoco
-los abre escribiendo la dirección, porque el motor le contesta que esa función es de
-coordinación y administración. Ese mismo día ganó «Qué hacer» (4.25).
+Desde el 20-11-2026 el gestor no tiene «Subir Excel» ni «Informes» (PN-63). Si
+escribe la dirección de una pantalla que su menú no le da, la página le dice que esa
+función es de coordinación y administración, con un botón para volver al inicio; y
+si llama sus rutas a mano, el motor le contesta lo mismo. Ese mismo día ganó «Qué
+hacer» (4.25).
 
 ![Figura 3. El menú por etapas, con «Administración» y «En prueba» abiertos, como lo ve administración.](guia/img/03-menu-etapas.png)
 

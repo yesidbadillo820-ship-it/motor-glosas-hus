@@ -32,6 +32,9 @@ from app.models.db import Base, UsuarioRecord
 V2_BASE = (Path(__file__).resolve().parents[2] / "static" / "v2" / "v2-base.js").read_text(
     encoding="utf-8"
 )
+CLASICA = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+    encoding="utf-8"
+)
 
 
 def _renglones() -> dict[str, str]:
@@ -152,3 +155,60 @@ class TestElMenu:
         renglon = _renglones()["salud-total"]
         assert "g: 'enviar'" in renglon
         assert "prueba: true" not in renglon and "experimental" not in renglon
+
+
+def _funcion(nombre: str) -> str:
+    """El cuerpo de una función de v2-base.js (las del módulo van con dos espacios)."""
+    i = V2_BASE.index(f"  function {nombre}(")
+    return V2_BASE[i : V2_BASE.index("\n  }\n", i)]
+
+
+class TestLaDireccionTampocoSeLaAbre:
+    """20-11-2026, en la prueba en vivo: la gestora escribió #/entrada en la
+    dirección y la página le pintó «Subir Excel». El motor sí le negaba todo
+    (403), pero «No basta con ocultar botones visualmente»: lo que el menú no le
+    da al gestor tampoco se le abre a mano."""
+
+    def test_el_enrutador_aplica_la_regla_del_menu_antes_de_pintar(self):
+        f = _funcion("mostrarLaDeLaDireccion")
+        guarda = f.index("sesion.rol === 'AUDITOR' && delMenu && !veLaHerramienta(delMenu)")
+        assert guarda < f.index("def.mostrar(cont, d.params)")
+        assert guarda < f.index("V2.contarUso(d.id)")
+        assert "noEsDelGestor(cont, delMenu)" in f
+
+    def test_solo_cambia_para_el_gestor(self):
+        """Coordinación abre «Mi día» desde «Expediente» aunque no esté en su
+        menú (`enExpediente`): la regla nueva no le toca nada."""
+        f = _funcion("mostrarLaDeLaDireccion")
+        assert f.count("veLaHerramienta(") == 1
+        assert "sesion.rol === 'AUDITOR' &&" in f
+
+    def test_le_dice_el_motivo_y_lo_lleva_al_inicio(self):
+        f = _funcion("noEsDelGestor")
+        assert "Esta función es de coordinación y administración" in f
+        assert "Esta función es de administración" in f
+        assert "El gestor no la tiene." in f
+        assert 'href="#/inicio"' in f
+        assert 'role="alert"' in f
+        # La pantalla de siempre no se queda abierta al lado, en su marco.
+        assert "V2.marcos.esconder()" in f
+
+    @pytest.mark.parametrize(
+        "pantalla", ["entrada", "importacion-masiva", "informes", "mando", "dashboard"]
+    )
+    def test_las_que_quedan_cerradas_por_la_direccion(self, pantalla):
+        """Son las de «Subir Excel» e «Informes»: el gestor no las ve, así que
+        la guarda del enrutador las cierra también por la dirección."""
+        assert not _ve(_renglones()[pantalla], "AUDITOR"), pantalla
+
+    def test_la_pagina_de_siempre_tampoco_le_abre_la_importacion_masiva(self):
+        """La página de siempre se abre dentro de la nueva (?embebida=1) y lee
+        su #… al cargar (irAPanel): sin esto, #importacion-masiva le abría el
+        panel escondido."""
+        i = CLASICA.index("function tab(btn,id){")
+        cuerpo = CLASICA[i : CLASICA.index("\n}\n", i)]
+        guarda = cuerpo.index(
+            "id === 'importacion-masiva' && (USER_ROL || '').toUpperCase() === 'AUDITOR'"
+        )
+        assert guarda < cuerpo.index("panel.classList.add('active')")
+        assert "el gestor no la tiene" in cuerpo[guarda : guarda + 400]

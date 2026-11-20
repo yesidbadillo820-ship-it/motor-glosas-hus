@@ -13,6 +13,11 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   sus pestañas, ni en la paleta de atajos. Si llama las rutas a mano, el motor le
   contesta que esa función es de coordinación y administración. Coordinación,
   administración y consulta las conservan como estaban.
+- **Tampoco escribiendo la dirección.** La prueba en vivo mostró que, si la gestora
+  escribía `#/entrada` a mano, la página le pintaba «Subir Excel» (el motor sí le
+  negaba todo). Ahora la página le dice el motivo y le ofrece «Ir al inicio», con
+  todo lo que su menú no le da (también Usuarios, Auditoría y las demás de
+  coordinación). La página de siempre tampoco le abre la Importación masiva.
 - **Salud Total (PN-64).** Sale de «En prueba» y va en «3 · Enviar». En el libro de
   radicación ya sale con su nombre (antes «DESCONOCIDO»). Sigue sin robot, porque se
   radica por envío: queda para una persona. Nada de lo suyo se borró.
@@ -53,6 +58,11 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
   gestora vio solo lo suyo y nada técnico; «Volver a enviar», «Ya la radiqué» y
   «Enviar a radicación» funcionaron; coordinación vio todo y el detalle técnico; con
   un PC conectado el servicio salió «disponible».
+- En vivo, cada rol escribiendo a mano la dirección: a la gestora, `#/entrada`,
+  `#/informes`, `#/importacion-masiva` y `#/usuarios` le muestran el motivo, y lo
+  suyo (Bandeja, «Qué hacer», Salud Total, Objeciones DGH) abre normal.
+  Coordinación las abre todas. Las rutas, a mano: 403 para la gestora, 200 para
+  coordinación.
 - La batería completa (resultado en el PR).
 - **El contenedor se reinició a mitad del trabajo y borró lo que no estaba subido.**
   Se repuso desde el registro de la sesión: lo de después de la compactación, con el
@@ -99,6 +109,9 @@ funciona si no la verificaste.» Quedó en el registro como PN-63 a PN-66.
 - `static/v2/v2-radicar-tareas.js` (nuevo), `v2-base.js` (menú, familia, dibujo
   `tareas`), `v2.css`, `v2.html`, `v2-radicacion.js`, `index.html` (letreros y
   «Mandar al libro»), `sinac-ux.js` (paleta).
+- `static/v2/v2-base.js`: `mostrarLaDeLaDireccion` aplica al gestor la regla del
+  menú (`veLaHerramienta`) antes de pintar, y `noEsDelGestor` dice el motivo.
+  `static/index.html`: `tab()` no le abre `importacion-masiva` al gestor.
 - Pruebas: cuatro archivos nuevos y los viejos ajustados; `tests/
   asignaciones_de_prueba.py` (ayuda para asignar facturas en las pruebas).
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (1.2, 4.13, 4.14, 4.18 y la nueva 4.25),
