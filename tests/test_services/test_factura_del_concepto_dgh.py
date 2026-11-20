@@ -434,9 +434,13 @@ class TestElComando:
         db.refresh(g)
         assert g.factura == ""
 
-    def test_la_lista_va_fuera_del_repositorio(self):
+    def test_la_lista_va_fuera_del_repositorio_y_lleva_la_hora(self):
+        """Con la hora: el 19-11-2026, un ensayo corrido después de --arreglar pisó
+        la lista de lo que se había cambiado, porque las dos llevaban el día (PN-62)."""
         from tools import factura_del_concepto_dgh as herramienta
 
-        ruta = herramienta.ruta_de_la_lista(date(2026, 11, 19))
-        assert ruta.name == "FACTURA_DEL_CONCEPTO_DGH_19112026.xlsx"
+        ruta = herramienta.ruta_de_la_lista(datetime(2026, 11, 19, 17, 12))
+        assert ruta.name == "FACTURA_DEL_CONCEPTO_DGH_19112026_1712.xlsx"
         assert ruta.parent.name == "Documents"
+        otra = herramienta.ruta_de_la_lista(datetime(2026, 11, 19, 17, 40))
+        assert otra != ruta
