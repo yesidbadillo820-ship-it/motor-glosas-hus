@@ -139,9 +139,11 @@ def _conceptos(db: Any, numeros: set[str]) -> dict[str, list]:
     C = ConceptoGlosaRecord
     filas = _en_bloques(
         claves,
-        lambda t: db.query(C.oid_dgh, C.factura, C.glosa_id, C.codigo_glosa)
-        .filter(C.oid_dgh.in_(t))
-        .all(),
+        lambda t: (
+            db.query(C.oid_dgh, C.factura, C.glosa_id, C.codigo_glosa)
+            .filter(C.oid_dgh.in_(t))
+            .all()
+        ),
     )
     por_numero: dict[str, list] = {}
     for c in filas:
