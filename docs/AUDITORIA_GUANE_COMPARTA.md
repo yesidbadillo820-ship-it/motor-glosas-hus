@@ -40,7 +40,7 @@ antes de calificar, no de memoria.
 | 1. Reconocimiento | **Hecho el 19-11**, con los tres orígenes (versión 2026-11-19, a las 10:40). |
 | 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
-| 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. |
+| 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte lista el 20-11:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` busca las 609 pendientes por cualquier nombre y por el texto; falta correrla en el PC. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. Falta la revisión a mano. |
 | 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
@@ -402,6 +402,63 @@ trabaja. Se vuelve a correr cuando la etapa 2 termine.
 ```powershell
 cd C:\motor-glosas\repo
 .\tools\RELACIONAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+## Etapa 4, segunda parte: buscar las pendientes por otros caminos (20-11)
+
+Lo pidió Yesid el 20-11, sobre las partes `D07_804006936_SOPORTES.1` a `.5` y el PDF
+suelto `D07_804006936_161171.pdf` de la carpeta `SoportesDetalle` de la descarga de la
+acreencia: «revisar bien en esta rutas ... si de esas 609 que quedaron pendientes se puede
+encontrar algo cualquier archivo y con nombre de su pdf nos sirve».
+
+**Por qué hacía falta.** El cruce de la primera parte solo reconoce los PDF que se llaman
+como pidió la liquidación: `D07_<NIT>_[prefijo_]número[_parte].pdf`. Un archivo con otro
+nombre («HISTORIA 150000.pdf»), una carpeta con el número adentro del ZIP, o el número
+dentro del texto de otro PDF, no los veía.
+
+**Qué hace** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/buscar_pendientes.py`:
+1. **Toma las pendientes:** las facturas con la 8.1 sin un PDF con su número en la descarga
+   de la acreencia. Con `--todas`, todas las reclamadas que no lo tienen.
+2. **Busca su número en el nombre de cada archivo** de los tres orígenes, suelto, dentro de
+   un ZIP o dentro de un ZIP de adentro, con cualquier forma de nombre. También lo busca en
+   las carpetas de adentro de los ZIP y en el nombre de los ZIP.
+3. **Lo busca en el texto de las páginas** que ya están en la base: el texto digital de la
+   etapa 2 y el OCR de la etapa 5.
+   - Un documento que nombra 20 o más facturas reclamadas se cuenta aparte, como «lista»:
+     la resolución, un listado de radicación. No es un soporte.
+   - De cada página dice qué es (por sus palabras), si el número tiene la palabra «factura»
+     al lado y si el documento es el PDF de otra factura. Eso último es un soporte guardado
+     junto con el de otra factura.
+4. **Anota los nombres parecidos.** Un PDF con forma de factura y un número que no está en
+   la lista puede ser un error de digitación: un dígito cambiado, dos al revés, uno de más
+   o uno de menos. Por ejemplo, el `161171` que señaló Yesid, si no está en la lista.
+5. **Hace el inventario de cada archivo de los orígenes.** En el resumen van los de la
+   descarga de la acreencia, entre ellos las cinco partes de `SoportesDetalle`: cuántos
+   archivos trae cada una, cuántos son PDF de factura, cuántos tienen otro nombre y
+   cuántos están vacíos.
+
+**Lo que no hace:**
+- No abre los ZIP ni los PDF: todo sale de la base, en modo de solo consulta.
+- No hace OCR. Las páginas escaneadas que la etapa 5 no leyó no tienen texto; el Excel las
+  lista en la hoja `Sin_texto`. Son sobre todo los PDF de las facturas sin la 8.1, que se
+  leen con `LEER_SOPORTES_AUDITORIA.cmd --todas`.
+- Que un archivo lleve el número no prueba que sea el soporte de esa factura, ni que se
+  entregara con la acreencia (GC-06, GC-07): se abre y se revisa.
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `PENDIENTES_BUSQUEDA_<fecha>.xlsx`, con estas hojas: Resumen; Pendientes (una fila por factura: lo que se halló y su estado); Por_el_nombre; En_el_texto (con el texto alrededor del número); Parecidos; Archivos_de_los_origenes; Sin_texto |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_PENDIENTES_<fecha>.txt`, solo cifras y nombres enmascarados, y la anotación en la bitácora |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. Tarda un par de minutos.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\BUSCAR_PENDIENTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
 ```
 
 ## Etapa 5: qué trae cada página del PDF de cada factura (19-11)
