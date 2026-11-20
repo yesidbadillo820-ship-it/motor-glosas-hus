@@ -7341,6 +7341,14 @@ aquí y pasa a su frente.
   - El FUPD dice que por el FTP llegaron 262 PDF, con dos subcarpetas vacías.
   - Lo que traía el CD no está en las descargas. Solo están los pantallazos de la
     Clínica (023), con 2.764 PDF en cuatro carpetas.
+  - *20-11, lo vio Claude en las cifras, sin comprobar archivo por archivo:* lo más
+    probable es que lo del CD sí esté en las descargas.
+    - Las partes `SOPORTES.1` a `.5` de la descarga de la acreencia traen 2.764 PDF, de
+      enero de 2022.
+    - Por año casi cuadran con las carpetas del CD: 520, 681 y 1.563 PDF contra 519, 684
+      y 1.541 facturas con PDF.
+    - Si es así, el CD prueba la entrega de las 1.132 facturas de la 8.1 que tienen PDF,
+      pero no saca ninguna de las 609 que no lo tienen.
   - *Lo propone Claude:* pedirle a la Clínica, o a su apoderada, el CD o una copia
     completa. Se le pasa el reconocimiento como origen 4, solo para leer.
   - *Mientras tanto:* el cruce se hace con lo que hay, y lo del CD queda PENDIENTE.
