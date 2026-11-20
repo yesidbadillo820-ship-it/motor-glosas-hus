@@ -93,3 +93,54 @@ def test_volatilidad_anual():
     assert ind.volatilidad_anual([100.0], 21) is None
     crecimiento_parejo = [100 * 1.001**i for i in range(40)]
     assert ind.volatilidad_anual(crecimiento_parejo, 21) == pytest.approx(0.0, abs=1e-9)
+
+
+# ------------------------------------------------- los del banco de estrategias
+def _subida(n: int = 40) -> list[Vela]:
+    """Sube un dólar por sesión; cada vela va de x−1 a x+1 y cierra en x+0,5."""
+    return [
+        Vela(date(2026, 1, 1) + timedelta(days=k), 10.0 + k, 11.0 + k, 9.0 + k, 10.5 + k)
+        for k in range(n)
+    ]
+
+
+def test_estocastico_a_mano_y_rango_cero():
+    k, d = ind.estocastico(_subida(), 14, 3)
+    assert k[:13] == [None] * 13
+    # Máximo de las 14: 24; mínimo: 9; cierre 23,5 → 14,5 / 15.
+    assert k[13] == pytest.approx(100 * 14.5 / 15)
+    assert d[15] == pytest.approx(100 * 14.5 / 15) and d[14] is None
+    plana = [Vela(date(2026, 1, 1) + timedelta(days=k), 5, 5, 5, 5) for k in range(10)]
+    assert ind.estocastico(plana, 5, 3)[0][4] == 50.0
+
+
+def test_dmi_en_una_subida_pareja():
+    adx, mas, menos = ind.dmi(_subida(), 14)
+    # Cada sesión sube un dólar de máximo (+DM = 1) con un rango verdadero de 2.
+    assert mas[39] == pytest.approx(50.0) and menos[39] == pytest.approx(0.0)
+    assert adx[26] is None and adx[27] == pytest.approx(100.0)
+    bajada = [
+        Vela(v.fecha, -v.apertura + 100, -v.minimo + 100, -v.maximo + 100, -v.cierre + 100)
+        for v in _subida()
+    ]
+    _, mas_b, menos_b = ind.dmi(bajada, 14)
+    assert mas_b[39] == pytest.approx(0.0) and menos_b[39] == pytest.approx(50.0)
+
+
+def test_sar_a_mano_y_se_voltea_al_tocarlo():
+    valor, lado = ind.sar(_subida(), 0.02, 0.2)
+    # Arranca en el mínimo de las dos primeras (9) y no puede entrar en el rango de las dos anteriores.
+    assert valor[2] == pytest.approx(9.0)
+    assert valor[3] == pytest.approx(9.0 + 0.04 * (13 - 9))
+    assert lado[39] == 1
+    velas = _subida(20) + [Vela(date(2026, 3, 1), 20.0, 20.0, 5.0, 6.0)]
+    valor, lado = ind.sar(velas, 0.02, 0.2)
+    assert lado[19] == 1 and lado[20] == -1
+    assert valor[20] is not None and velas[20].minimo <= valor[20]
+
+
+def test_rango_estrecho_es_mas_angosto_que_las_anteriores():
+    velas = _subida(10) + [Vela(date(2026, 2, 1), 20.0, 20.5, 19.8, 20.2)]
+    nr = ind.rango_estrecho(velas, 7)
+    assert nr[-1] is True
+    assert not any(nr[:-1])  # rangos iguales: ninguna es más angosta

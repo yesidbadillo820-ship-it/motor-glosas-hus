@@ -8,6 +8,8 @@ python -m mercados.oro preguntar "¿por qué baja el oro si los bancos centrales
 python -m mercados.oro fuentes                  # los documentos y las fichas
 python -m mercados.oro actualizar               # vuelve a bajar todos los datos
 python -m mercados.oro exportar                 # la página para el celular
+python -m mercados.oro banco                    # más de 1.000 estrategias medidas en el oro
+python -m mercados.oro fondeo DON-55-20-intradia-ambos-s2   # el reto de una cuenta de fondeo
 
 Con ``--csv su_archivo.csv`` se usa el histórico del XAUUSD que usted exporte
 de su plataforma (MetaTrader, TradingView…) en vez del futuro de Yahoo.
@@ -19,12 +21,24 @@ import argparse
 import os
 import webbrowser
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..datos import ArchivoIlegible
 from ..enlace import enlace_celular
-from . import ADVERTENCIA, analisis, conocimiento, estrategias, ia, informe, riesgo, web
+from . import (
+    ADVERTENCIA,
+    analisis,
+    banco,
+    conocimiento,
+    estrategias,
+    fondeo,
+    ia,
+    informe,
+    riesgo,
+    web,
+)
 from .fuentes import FuenteCaida, cargar
 
 Salida = Callable[[str], None]
@@ -278,6 +292,86 @@ def cmd_exportar(args, salida: Salida, ahora: datetime) -> int:
     return 0
 
 
+def _macro(datos) -> dict:
+    return {k: datos.series[k].puntos for k in ("tasa_real", "dolar") if k in datos.series}
+
+
+def cmd_banco(args, salida: Salida, ahora: datetime) -> int:
+    datos = _cargar(args, salida, ahora)
+    variantes = banco.todas()
+    salida(
+        f"\nMidiendo {informe.numero(len(variantes), 0)} variantes de {len(banco.FAMILIAS)} familias "
+        "con la historia real del oro (unos 15 segundos por serie)…"
+    )
+    costos = _costos(args)
+    m = banco.Mercado(datos.oro, _macro(datos))
+    filas = banco.correr(m, variantes, costos, avisar=salida)
+    resumen = banco.calificar(filas)
+    # «Más del 60 %»: con cuánto apalancamiento lo habrían dado las de mayor ventaja, y a qué costo.
+    por_id = {v.id: v for v in variantes}
+    p0, p1 = banco._indices(m, banco.PRUEBA)
+    for f in sorted(filas, key=lambda x: -x["prueba"]["t"])[:5]:
+        if p1 >= p0:
+            sim = banco.simular(m, por_id[f["id"]].armar(m), costos, p0)
+            f["apalancamiento_60"] = banco.apalancamiento_para(m, sim, p0, p1)
+    azar = []
+    if args.azar:
+        salida("\nAhora lo mismo con las velas barajadas, para ver cuánto da la pura suerte…")
+        azar = banco.al_azar(datos.oro, _macro(datos), variantes, args.azar, costos, avisar=salida)
+    carpeta = Path(args.salida) if args.salida else carpeta_de_salida(ahora)
+    ruta = informe.csv_del_banco(carpeta / "banco_oro.csv", filas)
+    salida("")
+    salida(informe.texto_banco(resumen, filas, azar))
+    salida(f"\nTodas las variantes, una por fila (se abre con Excel): {ruta}")
+    salida("\n" + ADVERTENCIA)
+    return 0
+
+
+def cmd_fondeo(args, salida: Salida, ahora: datetime) -> int:
+    por_id = {v.id.lower(): v for v in banco.todas()}
+    v = por_id.get(args.variante.lower())
+    if v is None:
+        parecidas = [x.id for k, x in por_id.items() if args.variante.lower() in k][:10]
+        raise SystemExit(
+            f"No hay una variante «{args.variante}». "
+            + (
+                f"Parecidas: {', '.join(parecidas)}"
+                if parecidas
+                else "Vea los nombres con: python -m mercados.oro banco"
+            )
+        )
+    datos = _cargar(args, salida, ahora)
+    base = fondeo.ReglasFondeo(
+        meta_fase1=args.meta,
+        meta_fase2=args.fase2,
+        perdida_diaria=args.diaria,
+        perdida_total=args.total,
+        dias_minimos=args.dias_minimos,
+    )
+    resultados = []
+    comprobacion = None
+    for nombre, velas in (("real", datos.oro), ("al azar", banco.barajar(datos.oro, 1))):
+        m = banco.Mercado(velas, _macro(datos))
+        sim = banco.simular(m, v.armar(m), _costos(args), m.indice(banco.PRUEBA[0]))
+        desde = m.indice(banco.COMPROBACION[0])
+        hasta = max(desde, m.indice(m.fechas[-1] - timedelta(days=365)))
+        if comprobacion is None:
+            comprobacion = banco.resumen(m, sim, desde, m.n - 1)
+        for riesgo_pct in args.riesgo:
+            for plazo in (None, (args.plazo1, args.plazo2)):
+                reglas = replace(
+                    base,
+                    riesgo=riesgo_pct,
+                    sesiones_fase1=plazo[0] if plazo else None,
+                    sesiones_fase2=plazo[1] if plazo else None,
+                )
+                r = fondeo.reto(m, sim, desde, hasta, reglas)
+                resultados.append({"datos": nombre, "riesgo": riesgo_pct, "plazo": plazo, **r})
+    salida("")
+    salida(informe.texto_fondeo(v, resultados, base, comprobacion))
+    return 0
+
+
 # ------------------------------------------------------------------ armado
 def _comunes(p: argparse.ArgumentParser, con_ia: bool = False) -> None:
     p.add_argument(
@@ -345,6 +439,42 @@ def construir_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("exportar", help="la página para el celular")
     _comunes(p)
     p.add_argument("--salida", help=f"carpeta (por defecto {DESTINO_CELULAR})")
+
+    p = sub.add_parser("banco", help="más de 1.000 estrategias de profesionales, medidas en el oro")
+    _comunes(p)
+    p.add_argument("--salida", help="carpeta donde dejar el CSV con todas las variantes")
+    p.add_argument(
+        "--azar",
+        type=int,
+        default=3,
+        help="series al azar para comparar (por defecto 3; 0 = ninguna)",
+    )
+    p.add_argument("--diferencial", type=float, default=0.30)
+    p.add_argument("--swap", type=float, default=2.0)
+
+    p = sub.add_parser("fondeo", help="¿con qué probabilidad pasa una variante el reto de fondeo?")
+    _comunes(p)
+    p.add_argument("variante", help="el nombre de la variante, como sale en el banco")
+    p.add_argument(
+        "--riesgo",
+        type=float,
+        nargs="+",
+        default=[0.5, 1.0, 2.0],
+        help="%% del saldo por operación",
+    )
+    p.add_argument("--meta", type=float, default=10.0, help="%% de la fase 1 (por defecto 10)")
+    p.add_argument("--fase2", type=float, default=5.0, help="%% de la fase 2 (0 = una sola fase)")
+    p.add_argument("--diaria", type=float, default=5.0, help="pérdida máxima en un día, %%")
+    p.add_argument("--total", type=float, default=10.0, help="pérdida máxima total, %%")
+    p.add_argument("--dias-minimos", type=int, default=4, dest="dias_minimos")
+    p.add_argument(
+        "--plazo1", type=int, default=21, help="sesiones de la fase 1 en el escenario con plazo"
+    )
+    p.add_argument(
+        "--plazo2", type=int, default=42, help="sesiones de la fase 2 en el escenario con plazo"
+    )
+    p.add_argument("--diferencial", type=float, default=0.30)
+    p.add_argument("--swap", type=float, default=2.0)
     return parser
 
 
@@ -357,6 +487,8 @@ COMANDOS = {
     "fuentes": cmd_fuentes,
     "actualizar": cmd_actualizar,
     "exportar": cmd_exportar,
+    "banco": cmd_banco,
+    "fondeo": cmd_fondeo,
 }
 
 

@@ -36,7 +36,31 @@ def test_estan_todos_los_comandos():
         "fuentes",
         "actualizar",
         "exportar",
+        "banco",
+        "fondeo",
     }
+
+
+def test_banco_mide_todas_las_variantes_y_deja_el_csv(con_cache, tmp_path):
+    from mercados.oro import banco
+
+    texto = correr(["banco", "--sin-red", "--azar", "0", "--salida", str(tmp_path)])
+    assert "BANCO DE ESTRATEGIAS" in texto and "POR FAMILIA" in texto
+    assert "Pasan la corrección" in texto and "Dan 60 % al año o más" in texto
+    lineas = (tmp_path / "banco_oro.csv").read_text(encoding="utf-8-sig").splitlines()
+    assert lineas[0].startswith("Variante;Familia;Regla;Fuente")
+    assert len(lineas) == len(banco.todas()) + 1
+
+
+def test_fondeo_con_un_nombre_incompleto_sugiere_los_parecidos(con_cache):
+    with pytest.raises(SystemExit, match="Parecidas: DON-55-20-intradia"):
+        correr(["fondeo", "don-55-20-intradia", "--sin-red"])
+
+
+def test_fondeo_compara_los_datos_reales_con_los_barajados(con_cache):
+    texto = correr(["fondeo", "DON-55-20-intradia-ambos-s2", "--sin-red", "--riesgo", "1"])
+    assert "RETO DE FONDEO" in texto and "De cada 100 arranques" in texto
+    assert "al azar" in texto and "decisión con plata" in texto
 
 
 def test_analizar_sin_ia_y_sin_red_arma_el_informe_y_la_pagina(con_cache, tmp_path):
