@@ -642,6 +642,22 @@ F5, F6 y F7. Lo propuso Claude, para empezar:
 4. Lo que choca con decisiones ya tomadas (arriba, P-236) no se toca hasta que
    Yesid diga.
 
+**Cómo va (20-11-2026, después de «sigue»):**
+
+- **F0 está hecha.** La bandeja recuerda su sitio en la dirección (F-07), con las
+  tres pruebas que pide la fase, en el navegador y contra el motor de verdad:
+  - la dirección devuelve el mismo sitio, dato por dato y todo junto, al recargar
+    y al volver de «Analizar»;
+  - la entidad de arriba manda;
+  - los enlaces viejos entran.
+
+  Con el código de antes, esas pruebas fallan.
+- **F1** cambia la letra de toda la página, y eso está en P-236: espera a Yesid.
+- **De F3,** F-10 («Marcar radicada» solo con respuesta) choca con P-192: lo que
+  se radica a mano en el portal solo se anota con ese botón. Queda en P-238.
+- La prueba de F0 mostró algo más: «Las mías» de la bandeja cuenta como del
+  gestor glosas de otro con un nombre parecido. Queda en P-237.
+
 ---
 
 # Parte 2 · Continuación de la propuesta: plan por fases (F0 a F7)

@@ -39,7 +39,7 @@ pantalla; aquí va el resumen.
 | Pantalla | Qué cambió | Dónde está |
 |---|---|---|
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
-| **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. | 3.2 |
+| **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. Desde el 20-11-2026, la dirección recuerda la pestaña, los filtros, la página y la glosa abierta. | 3.2 |
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
 | **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, si la fecha de recepción viene vacía la toma del libro de recepción (ya no es obligatoria), y la IA de pago no se lanza en una factura sin soportes. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
@@ -433,6 +433,18 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 **Lo que llega ya calificado** (desde el 17-11-2026). La glosa que el motor contesta sola al importar el libro o la recepción llega con su veredicto: LISTO o NO LISTO, con el motivo. Antes llegaba «Sin calificar» y había que oprimir **Calificar sin IA**. Si la respuesta salió de un texto fijo (una extemporánea o una que llegó ratificada), la ficha dice que se calificó sin IA. El veredicto dice que el motor no le encontró defectos al escrito: **revisarlo antes de radicar sigue siendo de una persona.**
 
 **Si «Abiertas» sale vacía y hay glosas ratificadas,** la pantalla lo dice y manda a la pestaña «Ratificadas»: ya no dice «¡Todo al día!».
+
+**La bandeja recuerda dónde estaba** (desde el 20-11-2026). La dirección de la página
+(#/bandeja?…) lleva la pestaña, la causal, la entidad, «Las mías / Todas», lo buscado,
+la página y la glosa abierta. Al recargar, al volver de «Analizar glosa» o al pasarle
+el enlace a un compañero, la bandeja abre ahí mismo, con la fila de la glosa a la
+vista. Antes caía siempre en «Abiertas», página 1. Tres cosas que conviene saber:
+- si se cambia la entidad en la barra de arriba, esa manda sobre la que traía el
+  enlace;
+- los enlaces de antes (los de Inicio y los de correos viejos) siguen sirviendo;
+- «Atrás» sale de la bandeja: lo que se hace adentro no suma pasos.
+
+El gestor que abre un enlace con «Todas» ve las suyas, como siempre.
 
 **Cada glosa de la lista** muestra:
 - la factura, la entidad, el código, el servicio y el valor;
