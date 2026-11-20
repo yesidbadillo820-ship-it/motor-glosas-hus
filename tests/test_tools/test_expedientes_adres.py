@@ -3092,6 +3092,31 @@ class TestLaNotaCreditoDeLaFacturaAnulada:
         libro.save(tmp_path / "original.xlsx")
         assert ex.leer_anuladas(tmp_path / "original.xlsx") == {}
 
+    def test_la_relacion_de_facturas_anteriores_del_31126_tambien_se_lee(self, tmp_path):
+        """Paquete 31126 (20-11-2026): el área no dejó la hoja «NUEVA - ANTIU» sino
+        la «RELACION FACT. ANTERIOR PAQUETE 31126.xlsx», con las columnas
+        «FACT. ANTERIOR» y «NUEVA FACTURA». El bot no la reconocía y armaba los
+        folios sin saber de qué factura viene cada una."""
+        libro = openpyxl.Workbook()
+        hoja = libro.active
+        for fila in (
+            [],
+            ["RELACION FACTURAS PAQUETE 31126"],
+            ["RADICADO OCTUBRE 15/2026"],
+            ["N°", "FACT. ANTERIOR ", "V/R FACTURA", "NUEVA FACTURA", "V/R REFACTURA", "N° NC"],
+            ["1", "HUS267378", "3811315", "HUS0000473958", "3811315", "160017"],
+            [None, None, None, None, None, "219141"],  # otra nota de la misma factura
+            ["2", None, None, "HUS0000473966", "1420000", None],  # sin factura anterior
+            ["3", "HUS286915", "19575983", "HUS0000474005", "19575983", "219139"],
+            ["8", "PAGO TOTAL ADRES", None, "HUS0000474043", "3197900", None],
+            [None, "Etiquetas de fila", "Suma de Valor Reclamado", "Suma de Valor Aprobado"],
+            [None, "HUS473958", "3811315", "0"],  # la tabla dinámica de abajo
+        ):
+            hoja.append(fila)
+        ruta = tmp_path / "RELACION FACT. ANTERIOR PAQUETE 31126.xlsx"
+        libro.save(ruta)
+        assert ex.leer_anuladas(ruta) == {"HUS473958": "HUS267378", "HUS474005": "HUS286915"}
+
     def test_la_nota_suelta_de_su_anulada_entra_al_folio(self, paq):
         """HUS464163: sin la hoja quedaba pendiente; con ella, su nota entra."""
         carpeta = self._carpeta(paq, "HUS100300", nota=False)
