@@ -1093,6 +1093,21 @@ def armar_resumen(
     return "\n".join(L) + "\n"
 
 
+def origenes_de_la_acreencia(origenes: dict[int, tuple[Path, str]]) -> list[int]:
+    """Los orígenes que traen el FUPD: la descarga de la acreencia."""
+    return [o for o, (_raiz, pista) in origenes.items() if "FUPD" in pista]
+
+
+def en_juego(f: dict, recurso: dict | None) -> int:
+    """Lo que está en juego de una factura: el menor entre lo reclamado y el saldo que
+    registra Comparta en la sábana del recurso (título − pagos), que es la regla con que
+    Comparta aceptó en el recurso. Sin la sábana, lo reclamado."""
+    s = (recurso or {}).get("facturas", {}).get(f["numero"]) or {}
+    reclamado = f["reclamado"] or 0
+    saldo = (s["titulo"] - (s.get("pagos") or 0)) if s.get("titulo") is not None else reclamado
+    return min(reclamado, max(saldo, 0))
+
+
 def tabla_de_la_81(
     facturas: list[dict],
     rel: dict,
@@ -1103,7 +1118,7 @@ def tabla_de_la_81(
     """Las facturas con la glosa 8.1, según si hay PDF con su número en la descarga de
     la acreencia (el origen que trae el FUPD) y según lo que dijo Comparta en el
     recurso, con lo reclamado y lo que alcanza el saldo de Comparta."""
-    de_la_acreencia = [o for o, (_raiz, pista) in origenes.items() if "FUPD" in pista]
+    de_la_acreencia = origenes_de_la_acreencia(origenes)
     donde = (
         "en la descarga de la acreencia"
         if de_la_acreencia
@@ -1117,12 +1132,10 @@ def tabla_de_la_81(
         hay = any(d["origen"] in mirar for d in con_contenido(rel["pdf_de"].get(f["numero"], [])))
         s = (recurso or {}).get("facturas", {}).get(f["numero"]) or {}
         dijo = lo_que_dijo_en_el_recurso(s.get("observacion", "")) or "sin observación"
-        reclamado = f["reclamado"] or 0
-        saldo = (s["titulo"] - (s.get("pagos") or 0)) if s.get("titulo") is not None else reclamado
         g = grupos[("con PDF" if hay else "sin PDF", dijo)]
         g[0] += 1
-        g[1] += reclamado
-        g[2] += min(reclamado, max(saldo, 0))
+        g[1] += f["reclamado"] or 0
+        g[2] += en_juego(f, recurso)
     L = ["", f"LA GLOSA 8.1, SEGÚN SI HAY PDF CON SU NÚMERO {donde.upper()}"]
     L.append("  Y SEGÚN LO QUE DIJO COMPARTA EN EL RECURSO")
     L.append(

@@ -6273,6 +6273,19 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - Lo de las acreencias lo confirmaron los documentos (GC-07), no hizo falta su
     respuesta.
   *(19-11-2026 · chat de ese día)*
+- **GC-09 · El informe ejecutivo, sin el membrete de SINAC (19-11-2026).**
+  - Sus palabras, al pedirlo: «preparar un buen informe y mirar que podemos salvar
+    que podemos sacar de todo esto porque es un caso que queremos ganar todo no
+    perder nada». Enseguida: «sin el membrete de sinac».
+  - → *Sin preguntar:* `INFORME_EJECUTIVO_AUDITORIA_COMPARTA.docx` (GC-05) sale en
+    Word sin el membrete de SINAC.
+  - *Lo aplicó Claude:*
+    - la letra sigue siendo Bookman Old Style, la de sus documentos formales;
+    - el informe sigue GC-06: dice dónde la prueba es fuerte y dónde es débil, y no
+      recomienda renunciar a ningún valor.
+  - *Lo propone Claude, sin confirmar:* que los demás entregables de esta auditoría
+    también vayan sin membrete.
+  *(19-11-2026 · chat de ese día)*
 - **Cómo quedó aplicado el 19-11, en la tarde (lo propuso Claude):**
   - Claude leyó el paquete `RAR_012.zip` que subió Yesid: la RRR0827 en PDF y en
     Word, las sábanas D07 y R07, el CSV de la acreencia, los formularios, la
