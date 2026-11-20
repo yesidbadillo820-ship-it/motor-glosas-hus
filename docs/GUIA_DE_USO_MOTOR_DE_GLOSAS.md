@@ -414,7 +414,9 @@ dónde sale.**
 
 **Para qué sirve:** es la mesa de trabajo. Todas las glosas, con su ficha a la derecha
 y todo lo que se puede hacer con cada una. **Quién la ve:** todos los roles.
-Coordinación abre con «Todas»; el gestor, con «Las mías».
+Coordinación abre con «Todas»; el gestor, con «Las mías». Desde el 20-11-2026 su letra
+es más grande (15 px en vez de 14), en la lista, en la ficha y en sus ventanas; el menú
+y la barra de arriba siguen igual.
 
 ![Figura 4. La bandeja: la lista a la izquierda y la ficha a la derecha.](guia/img/04-bandeja.png)
 
@@ -482,7 +484,7 @@ Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
 | **Abrir en Analizar** | Igual, cuando la glosa ya tiene escrito o ya está respondida. | Gestor, coordinación y administración |
 | **PDF radicable** | Baja el escrito en PDF, listo para radicar. | Todos, si hay escrito |
 | **Marcar respondida** | Pasa la glosa a respondidas. | Gestor, coordinación y administración, si hay escrito y no está respondida |
-| **Marcar radicada** | Anota que ya se radicó ante la entidad. | Gestor, coordinación y administración |
+| **Marcar radicada** | Anota que ya se radicó ante la entidad, con el número que dio la entidad. Desde el 20-11-2026, si la glosa no tiene respuesta en el motor (ni escrito ni la marca de respondida), pide además el **motivo**, que queda en «Auditoría»; por ejemplo, «se respondió por fuera del motor». | Gestor, coordinación y administración |
 | **⋮ (Más acciones)** | Abre las demás acciones (tabla de abajo). | Todos |
 
 ![Figura 6. «Más acciones» de la ficha, como lo ve coordinación.](guia/img/06-bandeja-mas.png)
