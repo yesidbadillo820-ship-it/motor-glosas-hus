@@ -24,6 +24,21 @@ páginas. No se guardó en el repositorio, porque es un documento personal.
 
   Lo que se queda o se va lo decide Yesid.
 
+**La segunda versión, con enfoque en IA y programación.** Yesid: «que sea un cargo mas con el
+enfoque de programacion y conocimiento de ia que hemos implementado». Se le entregó
+`HOJA_DE_VIDA_YESID_IA_borrador.docx`, aparte de la primera.
+- **El título:** «Especialista en automatización e inteligencia artificial aplicada a la salud».
+  Lo propuso Claude. No dice «ingeniero», porque ese título necesita la matrícula
+  profesional.
+- **Los proyectos van primero**, con la tecnología de cada uno.
+- **La sección de conocimientos técnicos solo trae lo que usa el código:** Python, FastAPI,
+  SQLAlchemy, SQLite, pytest, Playwright, Tesseract y PyMuPDF, openpyxl, Git, las API de
+  Claude y de Gemini, y Cloudflare.
+- **Dice «tecnologías de mis proyectos»** y no que él programa a mano.
+- **Claude corrigió dos frases antes de entregarla:**
+  - el tope de costo de la IA es para las importaciones masivas, no por consulta;
+  - las baterías son de glosas de prueba, no todas difíciles.
+
 #### PENDIENTE
 
 - **Yesid:**
