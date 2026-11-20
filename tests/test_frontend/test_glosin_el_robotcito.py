@@ -1,4 +1,7 @@
-"""Glosín, el robotcito del motor (20-11-2026, PN-68).
+"""DAN, el robotcito del motor (20-11-2026, PN-68; el nombre, PN-72).
+
+Se llamó Glosín hasta que Yesid, el mismo 20-11-2026, pidió: «quiero que glosin
+se llame DAN». El código y este archivo siguen diciendo Glosin.
 
 Yesid, 20-11-2026: «como haria para tener una mascota interactiva en la pagina de
 motor de glosas». Del prototipo escogió el robot: «me gusta esa mascota sobre todo
@@ -107,6 +110,43 @@ def test_mi_cuenta_tiene_su_casilla():
     assert "pintarToggleGlosin();" in CLASICA
 
 
+def test_se_llama_dan_en_todo_lo_que_se_ve():
+    """PN-72. Yesid, 20-11-2026: «quiero que glosin se llame DAN». El código
+    sigue diciendo Glosin, y la preferencia «hus_glosin_escondido» no cambia:
+    quien ya lo escondió no lo ve volver."""
+    for texto in (
+        "Esconder a DAN",
+        "Soy DAN.",
+        'aria-label="DAN, el robotcito del motor: tóquelo para ver lo de hoy"',
+        'title="DAN"',
+        "«Mi cuenta» → «DAN, el robotcito»",
+        "window.toast('DAN', texto, 'info')",
+    ):
+        assert texto in GLOSIN, texto
+    for texto in (
+        "<span>🤖 DAN, el robotcito</span>",
+        "toast('DAN volvió', ",
+        "toast('DAN se fue a descansar', ",
+        "toast('DAN', texto, 'info');",
+    ):
+        assert texto in CLASICA, texto
+    assert "'hus_glosin_escondido'" in GLOSIN
+
+
+@pytest.mark.parametrize("archivo", ["glosin.js", "index.html", "v2.html", "v2/v2-base.js"])
+def test_ningun_texto_que_se_ve_dice_glosin(archivo):
+    """Lo que dice «Glosín» solo queda en los comentarios del código."""
+    codigo = (RAIZ / "static" / archivo).read_text(encoding="utf-8")
+    for n, linea in enumerate(codigo.splitlines(), 1):
+        if "Glosín" not in linea:
+            continue
+        limpia = linea.strip()
+        comentario = limpia.startswith(("//", "/*", "*", "<!--")) or not any(
+            c in linea for c in "'\"<>"
+        )
+        assert comentario, f"{archivo}:{n}: {limpia}"
+
+
 def test_mide_el_sitio_para_no_quedar_cortado():
     """«no sale glosin cuando estan leyendo una glosa»: encima si cabe; si no,
     al lado; si tampoco, la caja baja lo justo. Se vuelve a medir cuando cambia
@@ -192,6 +232,7 @@ let nav;
   await g.waitForSelector('#v2-glosin #glosin .gl-boton', { timeout: 30000 });
   await g.waitForTimeout(800);
   salida.al_entrar = await enLaBarra(g);
+  salida.nombre = await g.$eval('#v2-glosin .gl-boton', (x) => ({ aria: x.getAttribute('aria-label'), titulo: x.getAttribute('title') }));
   salida.gorro = await g.evaluate(() => getComputedStyle(document.querySelector('#v2-glosin .gl-gorro')).display);
   salida.colores = await g.evaluate(() => [...document.querySelectorAll('#v2-glosin svg [fill]')].map((x) => x.getAttribute('fill').toLowerCase()));
 
@@ -319,8 +360,16 @@ def test_usa_los_colores_de_sinac(salida):
     assert {"#e0f2fe", "#7dd3fc", "#10b981", "#34d399", "#0ea5e9", "#1e3a8a"} <= colores
 
 
+def test_su_nombre_es_dan_tambien_en_el_navegador(salida):
+    assert salida["nombre"] == {
+        "aria": "DAN, el robotcito del motor: tóquelo para ver lo de hoy",
+        "titulo": "DAN",
+    }
+
+
 def test_tocarlo_da_corazones_y_lo_de_hoy(salida):
     assert salida["mimos"] == 4
+    assert "Esconder a DAN" in salida["globo"] and "Glosín" not in salida["globo"]
     assert "¡Buenas" in salida["globo"] and "Tiene 70 vencidas" in salida["globo"]
     assert salida["boton_ir"] == {"texto": "Ver las vencidas", "ir": "#/bandeja?pestana=vencidas"}
     assert salida["otra"].startswith("Un truquito: en la Bandeja, la tecla J")

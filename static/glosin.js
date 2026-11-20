@@ -1,5 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════════
-   GLOSÍN, el robotcito del motor (20-11-2026, PN-68)
+   DAN, el robotcito del motor (20-11-2026, PN-68; el nombre, PN-72)
+
+   Se llamó Glosín hasta que Yesid, el mismo 20-11-2026, pidió: «quiero que
+   glosin se llame DAN». Cambió todo lo que se ve y se oye; el código sigue
+   diciendo Glosin (window.Glosin, este archivo, la preferencia
+   «hus_glosin_escondido»), para que quien ya lo escondió no lo vea volver.
 
    Yesid, 20-11-2026, con la captura de una mascota sentada sobre la caja de
    escribir de otro programa y la de «Analizar»: «como haria para tener una
@@ -206,7 +211,7 @@
   function avisar(texto) {
     if (opciones.avisar) return opciones.avisar(texto);
     if (window.V2 && V2.aviso) return V2.aviso(texto);
-    if (typeof window.toast === 'function') return window.toast('Glosín', texto, 'info');
+    if (typeof window.toast === 'function') return window.toast('DAN', texto, 'info');
   }
 
   function ponerEstilos() {
@@ -255,7 +260,7 @@
       '<p class="gl-quien">GLOSÍN</p><p class="gl-texto">' + html + '</p><div class="gl-acciones">' +
       (accion ? '<button type="button" class="gl-ir" data-ir="' + esc(accion.ir) + '">' + esc(accion.boton) + '</button>' : '') +
       '<button type="button" data-gl="otra">Otra cosa</button>' +
-      '<button type="button" data-gl="esconder">Esconder a Glosín</button></div>';
+      '<button type="button" data-gl="esconder">Esconder a DAN</button></div>';
     globo.hidden = false;
     boton.setAttribute('aria-expanded', 'true');
     var b = globo.querySelector('[data-ir]');
@@ -271,7 +276,7 @@
     };
     globo.querySelector('[data-gl="esconder"]').onclick = function () {
       guardarEscondido(true);
-      avisar('Glosín se fue a descansar. Para traerlo de vuelta: «Mi cuenta» → «Glosín, el robotcito».');
+      avisar('DAN se fue a descansar. Para traerlo de vuelta: «Mi cuenta» → «DAN, el robotcito».');
     };
   }
   function cerrarGlobo(enfocar) {
@@ -325,7 +330,7 @@
         lista.push({ html: hola + esc(s.mensaje_pendientes || 'No tiene nada vencido ni por vencer. ¡Qué bien!') });
       }
     } else {
-      lista.push({ html: '<b>¡Hola!</b> Soy Glosín. Estoy aquí para acompañarlo mientras trabaja.' });
+      lista.push({ html: '<b>¡Hola!</b> Soy DAN. Estoy aquí para acompañarlo mientras trabaja.' });
     }
     lista.push({
       html: 'Un truquito: en la Bandeja, la tecla <b>J</b> pasa a la siguiente glosa y la <b>K</b> a la anterior.',
@@ -468,8 +473,8 @@
     caja.id = 'glosin';
     var idGlobo = 'gl-globo';
     caja.innerHTML =
-      '<button type="button" class="gl-boton" aria-label="Glosín, el robotcito del motor: tóquelo para ver lo de hoy" ' +
-      'aria-expanded="false" aria-controls="' + idGlobo + '" title="Glosín">' +
+      '<button type="button" class="gl-boton" aria-label="DAN, el robotcito del motor: tóquelo para ver lo de hoy" ' +
+      'aria-expanded="false" aria-controls="' + idGlobo + '" title="DAN">' +
       '<svg viewBox="' + (modo === 'barra' ? '6 -2 68 60' : '0 0 80 80') + '" aria-hidden="true" focusable="false">' + SVG + '</svg></button>' +
       '<div class="gl-globo" id="' + idGlobo + '" role="status" aria-live="polite" hidden></div>';
     if (modo === 'caja' && getComputedStyle(donde).position === 'static') donde.style.position = 'relative';

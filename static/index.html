@@ -5695,7 +5695,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <!-- 20-11-2026 (PN-68): Glosín sale encendido para todos; aquí se esconde o se trae de vuelta. -->
             <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem;margin-top:.7rem">
               <input type="checkbox" id="toggle-glosin" onchange="toggleGlosin(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
-              <span>🤖 Glosín, el robotcito</span>
+              <span>🤖 DAN, el robotcito</span>
             </label>
             <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Lo acompaña en la barra de arriba y en «Analizar»: le cuenta lo de hoy y se alegra con lo que radica. Queda guardado en este navegador.</div>
           </div>
@@ -10575,10 +10575,10 @@ function toggleGlosin(activado){
   if(!window.Glosin) return;
   if(activado){
     Glosin.mostrar();
-    toast('Glosín volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
+    toast('DAN volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
   } else {
     Glosin.esconder();
-    toast('Glosín se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
+    toast('DAN se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
   }
 }
 // Glosín se sienta sobre la caja de la glosa, en «Analizar».
@@ -10589,7 +10589,7 @@ document.addEventListener('DOMContentLoaded', function(){
     modo: 'caja',
     // La página de siempre va en el marco de la nueva: la dirección es la de arriba.
     ir: function(hash){ try{ (window.top || window).location.hash = hash; }catch(e){ location.hash = hash; } },
-    avisar: function(texto){ if(typeof toast === 'function') toast('Glosín', texto, 'info'); }
+    avisar: function(texto){ if(typeof toast === 'function') toast('DAN', texto, 'info'); }
   });
 });
 
