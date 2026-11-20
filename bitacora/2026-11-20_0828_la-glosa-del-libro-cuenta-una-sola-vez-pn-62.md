@@ -46,6 +46,15 @@ Además se armó una base de prueba con las 2.219 glosas del Excel que mandó Ye
 Ojo: 5 de las 2.219 ($ 34.376.200) son conceptos de la glosa GL-9 del libro, que ya
 está LEVANTADA. Como cuenta la del libro, esas 5 también salen de la plata en juego.
 
+**Lo que se arregló de paso: la batería y la versión de ruff.** El #1216 llegó a la
+rama principal con un archivo mal acomodado para el ruff 0.16.0 que fija el CI, y otra
+sesión tuvo que arreglarlo (39fbb8ea). La causa: las dos baterías locales instalaban
+ruff sin versión, y la de este contenedor tenía la 0.11.8, que acomoda distinto. Por
+eso dio VERDE. Ahora `scripts/verificar.sh` lee la versión del CI y, si la que hay es
+otra, pone esa; si no puede, sale ROJO. `tools\VERIFICAR.cmd` pone la 0.16.0 en cada
+corrida. Una prueba compara las tres versiones, y otras cuatro corren la batería de
+verdad con versiones distintas. Las dos principales fallaban con el script anterior.
+
 #### PENDIENTE
 
 - **En el PC (Yesid):** fusionar el PR, `autodeploy_motor_local.cmd YA` y correr la
@@ -73,4 +82,8 @@ está LEVANTADA. Como cuenta la del libro, esas 5 también salen de la plata en 
 - `app/services/registro_actividad.py`: el nombre en claro de las dos acciones.
 - `tests/test_services/test_concepto_en_su_glosa_del_libro.py` (38 pruebas) y la
   prueba del nombre de la lista en las dos anteriores.
+- `scripts/verificar.sh` (`RUFF_FIJO`, `sirve_ruff`) y `tools/VERIFICAR.cmd`
+  (`ruff==0.16.0`, con CRLF): ruff con la versión que fija `.github/workflows/ci.yml`.
+  Pruebas en `tests/test_tools/test_verificar_prepara_herramientas.py`
+  (`TestLaVersionDeRuff` y `test_las_dos_baterias_usan_la_version_que_fija_el_ci`).
 - Registro (PN-62, P-235, P-234 resuelta) y guía (4.8).

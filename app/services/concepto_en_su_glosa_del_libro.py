@@ -166,16 +166,18 @@ def _conceptos(db: Any, numeros: set[str]) -> dict[str, list]:
     C = ConceptoGlosaRecord
     filas = _en_bloques(
         claves,
-        lambda t: db.query(
-            C.id,
-            C.oid_dgh,
-            C.factura,
-            C.glosa_id,
-            C.codigo_glosa,
-            func.coalesce(func.length(C.dictamen_html), 0).label("largo_respuesta"),
-        )
-        .filter(C.oid_dgh.in_(t))
-        .all(),
+        lambda t: (
+            db.query(
+                C.id,
+                C.oid_dgh,
+                C.factura,
+                C.glosa_id,
+                C.codigo_glosa,
+                func.coalesce(func.length(C.dictamen_html), 0).label("largo_respuesta"),
+            )
+            .filter(C.oid_dgh.in_(t))
+            .all()
+        ),
     )
     por_numero: dict[str, list] = {}
     for c in filas:
@@ -200,9 +202,11 @@ def _libros(db: Any, ids: set[int]) -> dict[int, Any]:
         r.id: r
         for r in _en_bloques(
             ids,
-            lambda t: db.query(G.id, G.estado, G.workflow_state, G.valor_objetado)
-            .filter(G.id.in_(t))
-            .all(),
+            lambda t: (
+                db.query(G.id, G.estado, G.workflow_state, G.valor_objetado)
+                .filter(G.id.in_(t))
+                .all()
+            ),
         )
     }
 
