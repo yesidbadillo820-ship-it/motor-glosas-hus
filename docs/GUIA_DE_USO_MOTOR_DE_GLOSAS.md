@@ -425,7 +425,7 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 | **Bajar la lista** | Baja la lista que se está viendo, con los filtros puestos, para abrirla en Excel. |
 | **Analizar una glosa nueva** | Abre «Analizar glosa» en blanco. |
 | **Las pestañas** | Cada una es un filtro, con su número al lado: **Abiertas**, **Vencidas**, **Vencen en ≤ 3 días**, **Listas para radicar**, **No listas**, **Sin calificar**, **Ratificadas** (la entidad sostuvo la glosa: sigue la mesa de conciliación), **Cerradas** y **Todas**. Desde el 20-11-2026 se ven las cinco que más se usan (Abiertas, Vencidas, Vencen pronto, Listas y Sin calificar) y las otras cuatro salen con **Más (4) ▾**; la que está escogida se ve siempre. |
-| **Las mías / Todas** | Solo las glosas a su nombre, o las de todos. |
+| **Las mías / Todas** | Solo las glosas a su nombre, o las de todos. Desde el 20-11-2026, «las mías» son las del correo suyo o de alguien de su equipo y, si la glosa no tiene correo, las que traen exactamente su nombre o el de alguien de su equipo (no importan las mayúsculas ni los espacios de más; las tildes sí). Ya no cuentan los parecidos. Es la misma regla de «Mis glosas» y «Mi día». |
 | **Todas las causales** | Filtra por la familia del código: FA facturación, TA tarifas, SO soportes, AU autorización, CO cobertura, CL calidad o pertinencia, SA seguimiento de acuerdos. |
 | **Entidad** | Filtra por entidad. Desde el 20-11-2026 trae la lista de las entidades que el motor conoce: se escoge de ahí o se escribe una parte del nombre. |
 | **Factura, radicado, paciente, NIT o #glosa** | Busca en la lista. Desde el 20-11-2026 acepta también el NIT de la entidad y el número de la glosa con numeral (**#8814**, el que sale en la ficha como «Glosa #8814»). Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
@@ -1491,7 +1491,8 @@ coordinación y administración.
 **En el menú:** pestaña «Mis glosas» de la bandeja (2 · Responder).
 
 **Para qué sirve:** la lista de trabajo del gestor, con vistas rápidas. **Quién la
-ve:** todos los roles.
+ve:** todos los roles. Salen las suyas y las de su equipo, con la regla de «Las mías» de
+la Bandeja (3.2).
 
 | Botón | Qué hace |
 |---|---|

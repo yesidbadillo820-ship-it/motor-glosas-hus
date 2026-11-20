@@ -13,10 +13,10 @@ Levanta el motor de verdad, como `motor_de_prueba.py`, con:
     radicar» y 2 «no listas»;
   - los NIT son inventados (900000001-1 y 900000002-1), para buscar por NIT;
   - 5 de NUEVA EPS de otra persona: solo las ve «Todas». Su nombre no se
-    parece al del gestor: «Mis glosas» y la bandeja también cuentan como suyas
-    las glosas cuyo gestor contiene su nombre o el comienzo de su correo
-    (`GlosaRepository._condiciones_de_gestor`), y con «OTRA GESTORA» le
-    salían a «gestor@…».
+    parece al del gestor: hasta el 20-11-2026, «Mis glosas» y la bandeja
+    contaban como suyas las glosas cuyo gestor contenía el comienzo de su
+    correo, y con «OTRA GESTORA» le salían a «gestor@…». Desde PN-70 la regla
+    es estricta (`GlosaRepository._condiciones_de_gestor`).
 
 Lo usa `tests/test_frontend/test_la_bandeja_recuerda_donde_estaba.py`. Se corre así:
 

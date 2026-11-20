@@ -157,7 +157,8 @@ def _iso(v) -> Optional[str]:
 
 def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     """Las glosas del gestor (o de su equipo), con la misma regla de «Mis
-    glosas» (`GlosaRepository._condiciones_de_gestor`)."""
+    glosas» (`GlosaRepository._condiciones_de_gestor`): la estricta, con el
+    equipo (PN-70)."""
     from app.repositories.glosa_repository import GlosaRepository
 
     repo = GlosaRepository(db)
