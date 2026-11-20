@@ -1345,3 +1345,150 @@ def test_un_pdf_sin_paginas_cuenta_como_leido(tmp_path, ocr_falso, capsys):
     capsys.readouterr()
     assert _correr(destino, tessdata) == 0
     assert "En esta corrida: 0 PDF" in capsys.readouterr().out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  8 · La versión 2026-11-20 (con la corrida con --todas del PC, el 20-11 a las 09:55)
+# ═══════════════════════════════════════════════════════════════════════
+
+_LISTADO = (
+    "RELACION DE CUENTAS RADICADAS EN LA EPS DE PRUEBA\nFACTURA 150000 DEL MES DE JULIO\n"
+    "RECIBIDO PARA REVISION"
+)
+
+
+def _bloque(texto: str, titulo: str) -> list[str]:
+    """Las líneas de una sección del resumen, desde su título hasta la línea en blanco."""
+    lineas = texto.splitlines()
+    i = next(n for n, x in enumerate(lineas) if x.startswith(titulo))
+    fin = next((n for n in range(i + 1, len(lineas)) if not lineas[n]), len(lineas))
+    return lineas[i:fin]
+
+
+def test_la_corrida_con_todas_dice_que_leyo_de_las_facturas_sin_la_81(caso, ocr_falso):
+    """Lo del PC el 20-11: las de la 8.1 ya estaban leídas, y `--todas` leyó las demás.
+    Sus páginas salían debajo de las de la 8.1, como si fueran de ellas."""
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    ocr_falso.clear()
+    assert _correr(destino, tessdata, "--todas") == 0
+    assert ocr_falso == [1]  # solo la epicrisis escaneada de la 139700
+    texto = _resumen(destino)
+    corrida = _bloque(texto, "ESTA CORRIDA")
+    assert corrida[:3] == [
+        "ESTA CORRIDA: 2 PDF leídos",
+        "  de las facturas con la 8.1: 0",
+        "  de las facturas sin la 8.1 (--todas): 2",
+    ]
+    assert corrida[3].startswith("  páginas con OCR: 1 en ")
+    # Las páginas de la 8.1 son las mismas de antes: nada de esta corrida va debajo.
+    assert "en esta corrida" not in "\n".join(_bloque(texto, "PÁGINAS: 4"))
+    assert _bloque(texto, "LAS FACTURAS SIN LA 8.1") == [
+        "LAS FACTURAS SIN LA 8.1 (leídas con --todas): 2",
+        "  con PDF con su número: 2 · sin él: 0 · con su PDF ya leído: 2",
+        "  PDF distintos de esas facturas: 2 · leídos: 2 · faltan: 0",
+        "  páginas: 2 · con texto digital: 1 · con OCR: 1 · sin texto: 0",
+        "  el tipo de su PDF (preliminar):",
+        "    con soportes de la atención: 1",
+        "    solo papeles administrativos: 0",
+        "    solo el cobro: 1",
+        "    nada que se reconozca: 0",
+        "  el detalle está en el Excel: hoja Por_factura, con «glosa 8.1» = no",
+    ]
+
+
+def test_sin_todas_la_corrida_solo_trae_la_81(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata) == 0
+    texto = _resumen(destino)
+    corrida = _bloque(texto, "ESTA CORRIDA")
+    assert corrida[:2] == ["ESTA CORRIDA: 1 PDF leídos", "  de las facturas con la 8.1: 1"]
+    assert corrida[2].startswith("  páginas con OCR: 2 en ")
+    assert "--todas" not in texto
+    assert "--demas" not in texto
+    assert "LAS FACTURAS SIN LA 8.1" not in texto
+
+
+def test_una_corrida_sin_nada_por_leer_lo_dice(caso, ocr_falso):
+    _o1, _o2, destino, tessdata = caso
+    assert _correr(destino, tessdata, "--todas") == 0
+    assert _correr(destino, tessdata, "--todas") == 0
+    assert _bloque(_resumen(destino), "ESTA CORRIDA") == [
+        "ESTA CORRIDA: no quedaba ningún PDF por leer; las cifras son de lo ya leído"
+    ]
+
+
+def test_con_demas_lee_los_otros_pdf_escaneados_y_la_busqueda_los_ve(tmp_path, ocr_falso):
+    """Un listado escaneado, que no es el PDF de ninguna factura, nombra la 150000, que
+    no tiene PDF. Con --demas pasa por el OCR, y la búsqueda de las pendientes lo ve.
+    El PDF escaneado de la 139700 (sin la 8.1) es de una factura: --demas no lo lee."""
+    import buscar_pendientes as bp
+
+    listado = _pdf_de_paginas([("escaneada", _LISTADO), ("escaneada", "")])  # y una en blanco
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"LISTADO DE RADICACION.pdf": listado}
+    )
+    assert _correr(destino, tessdata, "--demas") == 0
+    assert ocr_falso == [3, 4, 1, 2]  # las dos escaneadas de la 139632, y después el listado
+    con = _base(destino)
+    hechos = con.execute("SELECT COUNT(*) FROM folios_hechos").fetchone()[0]
+    leido = con.execute(
+        "SELECT COUNT(*) FROM paginas WHERE metodo = 'OCR' AND texto LIKE '%FACTURA 150000%'"
+    ).fetchone()[0]
+    con.close()
+    assert (hechos, leido) == (2, 1)
+    texto = _resumen(destino)
+    assert _bloque(texto, "ESTA CORRIDA")[:3] == [
+        "ESTA CORRIDA: 2 PDF leídos",
+        "  de las facturas con la 8.1: 1",
+        "  de los demás PDF escaneados (--demas): 1",
+    ]
+    assert _bloque(texto, "LOS DEMÁS PDF ESCANEADOS") == [
+        "LOS DEMÁS PDF ESCANEADOS (--demas): 1",
+        "  son los que no son el PDF de una factura: listados, expediente, anexos",
+        "  leídos: 1 · faltan: 0",
+        "  páginas: 2 · con texto: 1 · sin texto: 1",
+        "  su texto quedó en la base: BUSCAR_PENDIENTES_AUDITORIA.cmd ya busca ahí",
+    ]
+    assert "LISTADO" not in texto  # GC-03: ni el nombre del archivo
+    assert bp.main(["--destino", str(destino), "--sin-excel"]) == 0
+    r = sorted((destino / "00_CONTROL_Y_BITACORA").glob("RESUMEN_PARA_EL_CHAT_PENDIENTES_*.txt"))
+    pendientes = r[-1].read_text(encoding="utf-8")
+    assert "facturas pendientes nombradas en un documento que no es una lista: 1" in pendientes
+
+
+def test_con_todas_y_demas_el_resumen_cabe_en_la_pantalla(tmp_path, ocr_falso):
+    listado = _pdf_de_paginas([("escaneada", _LISTADO)])
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"LISTADO DE RADICACION.pdf": listado}
+    )
+    assert _correr(destino, tessdata, "--todas", "--demas") == 0
+    texto = _resumen(destino)
+    assert _bloque(texto, "ESTA CORRIDA")[:4] == [
+        "ESTA CORRIDA: 4 PDF leídos",
+        "  de las facturas con la 8.1: 1",
+        "  de las facturas sin la 8.1 (--todas): 2",  # la 139700 y la CGU, con texto digital
+        "  de los demás PDF escaneados (--demas): 1",
+    ]
+    assert [x for x in texto.splitlines() if len(x) > 100] == []
+    assert all(x == x.rstrip() for x in texto.splitlines())
+
+
+def test_los_otros_escaneados_no_traen_pdf_de_facturas_ni_copias(tmp_path, ocr_falso):
+    """Solo los PDF distintos con páginas sin texto digital que no son de ninguna factura
+    reclamada: ni la copia de la 139632 en el recurso, ni el PDF de la 139700 (sin la
+    8.1), ni los formularios con texto digital."""
+    listado = _pdf_de_paginas([("escaneada", _LISTADO)])
+    _o1, _o2, destino, _tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"LISTADO DE RADICACION.pdf": listado}
+    )
+    con = ls.rl.abrir_para_consultar(destino)
+    raices = {n: Path(r) for n, r in con.execute("SELECT numero, ruta FROM origenes")}
+    facturas, _a, _f = ls.rl.buscar_lista_de_facturas(con, raices, None)
+    rel = ls.rl.relacionar(facturas, ls.rl.documentos_de_los_origenes(con), "804006936")
+    otros = ls.otros_escaneados(con, rel)
+    nombres = [
+        con.execute("SELECT nombre FROM documentos WHERE id=?", (d,)).fetchone()[0] for d in otros
+    ]
+    con.close()
+    assert [n.rsplit("/", 1)[-1] for n in nombres] == ["LISTADO DE RADICACION.pdf"]

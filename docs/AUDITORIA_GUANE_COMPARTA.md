@@ -40,8 +40,8 @@ antes de calificar, no de memoria.
 | 1. Reconocimiento | **Hecho el 19-11**, con los tres orígenes (versión 2026-11-19, a las 10:40). |
 | 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
-| 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. |
-| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. Falta la revisión a mano. |
+| 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. |
+| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. Falta la revisión a mano. |
 | 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -656,6 +656,41 @@ cd C:\motor-glosas\repo
 Sesión normal, sin administrador. La lectura no tiene nada pendiente de OCR: solo
 recalcula, en segundos, y arma el resumen y el Excel nuevos.
 
+**La versión 2026-11-20 (con lo que mostró la corrida con `--todas` del 20-11, a las
+09:55):**
+- **El resumen dice aparte lo de ESTA CORRIDA:** cuántos PDF leyó de cada grupo y cuántas
+  páginas pasaron por el OCR. Los grupos son las facturas con la 8.1, las demás (con
+  `--todas`) y los demás PDF (con `--demas`).
+  - Antes esa línea quedaba debajo de las páginas de la 8.1.
+  - En la corrida de las 09:55, las 1.617 páginas de las facturas sin la 8.1 parecían de
+    la 8.1, y el resumen no decía nada más de lo que se leyó.
+- **Con `--todas`, el resumen trae las facturas sin la 8.1:** cuántas tienen PDF, cuántos
+  PDF se leyeron, sus páginas y el tipo de su PDF. Antes solo lo traía el Excel, en la
+  hoja `Por_factura` con «glosa 8.1» = no.
+- **`--demas` lee los demás PDF escaneados:** los que no son el PDF de ninguna factura
+  reclamada, con o sin la 8.1. Son listados, documentos del expediente y anexos de la
+  acreencia.
+  - No van al Excel por factura. Su texto queda en la base, y
+    `BUSCAR_PENDIENTES_AUDITORIA.cmd` busca también ahí.
+  - Después de la búsqueda de las 10:05 quedaban 1.934 páginas sin texto, en 197
+    documentos. Unas 895 son de la 8.1: ya pasaron por el OCR y no tienen texto. Las otras,
+    unas 1.039, son de esos documentos. La cuenta es de Claude; falta verla en la hoja
+    `Sin_texto`.
+
+Se probó con carpetas inventadas: 6 pruebas nuevas. Se dañó el código a propósito en 12
+partes, y las pruebas lo atraparon las 12 veces.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --todas --demas
+.\tools\BUSCAR_PENDIENTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Sesión normal, sin administrador. La lectura solo pasa por el OCR lo que falta. A 0,45
+segundos por página con 4 procesos, unas 1.039 páginas son unos 8 minutos; el programa
+dice su cálculo antes de empezar.
+
 ## El informe ejecutivo preliminar (19-11)
 
 Lo pidió Yesid: «preparar un buen informe y mirar que podemos salvar que podemos sacar de
@@ -699,6 +734,37 @@ Fuera de la 8.1 quedan dos partidas:
 *20-11:* la búsqueda de las pendientes mostró que lo más probable es que el CD sea lo mismo
 que `SOPORTES.1` a `.5`. Si es así, el CD prueba la entrega de las 1.132 facturas con PDF,
 pero no saca facturas del grupo D. El informe entregado el 19-11 todavía no lo dice.
+
+## Lo que mostró la lectura con `--todas` y la búsqueda de las 10:05 (20-11)
+
+Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_095506.txt` y
+`RESUMEN_PARA_EL_CHAT_PENDIENTES_20261120_100514.txt`, que subió Yesid. Todo es preliminar.
+
+- **La lectura con `--todas` (09:55)** pasó por el OCR 1.617 páginas de los PDF de las
+  facturas sin la 8.1. Tardó 12:03 con 4 procesos: 0,45 segundos por página. El cálculo
+  de la nota de las 09:32 era de 20 a 30 minutos.
+  - Las cifras de la 8.1 son las mismas de la versión 4: no se releyó nada de ellas.
+  - El resumen no decía nada más de lo leído, y la línea de las 1.617 páginas quedó
+    debajo de las de la 8.1. Por eso salió la versión 2026-11-20 (en la etapa 5).
+- **La búsqueda de las 10:05,** con ese texto nuevo:
+  - las páginas con texto pasaron de 11.983 a 13.600, y las sin texto, de 3.551 en 1.812
+    documentos a 1.934 en 197;
+  - apareció **una pendiente más** con su número en un documento que no es una lista. Sale
+    en una página de factura, con la palabra «factura» al lado, y tiene $371.950 en juego.
+
+  | Las 609 | A las 09:08 | A las 10:05 | En juego a las 10:05 |
+  |---|---:|---:|---:|
+  | Solo salen en listas | 602 | 601 | $224.131.482 |
+  | Hay algo con su número: abrir y revisar | 4 | 5 | $483.350 |
+  | Su PDF está en la descarga del recurso | 2 | 2 | $1.938.250 |
+  | Un nombre parecido | 1 | 1 | $3.400 |
+
+  Con alguna pista quedan 8 facturas, con $2.425.000 en juego: el 1,1 % de lo que está en
+  juego en las 609.
+- **Lo que falta leer:** unas 1.039 páginas escaneadas de los PDF que no son de ninguna
+  factura. La cuenta es de Claude: las 1.934 sin texto, menos las 895 de la 8.1 que ya
+  pasaron por el OCR. Se leen con `--demas` (unos 8 minutos), y después se repite la
+  búsqueda.
 
 ## Lo que mostró la búsqueda de las pendientes (20-11, 09:08)
 
@@ -766,7 +832,7 @@ la misma huella que el código de la rama principal. Todo es preliminar.
 
      Lo que entregue se lee como origen 4, solo para leer.
   2. **Las 7 con pista** ($2.053.050), en las hojas `Por_el_nombre`, `En_el_texto` y
-     `Parecidos`.
+     `Parecidos`. *A las 10:05 eran 8, con $2.425.000.*
   3. **El OCR de lo que falta, con `LEER_SOPORTES_AUDITORIA.cmd --todas`.** Lee los PDF de
      las facturas sin la 8.1, por si alguno trae otra factura adentro, y después se repite la
      búsqueda.
@@ -775,6 +841,9 @@ la misma huella que el código de la rama principal. Todo es preliminar.
      - Quedan a lo sumo unas 2.650 páginas sin texto sin pasar por el OCR: las 3.551, menos
        las 895 de la 8.1, que ya pasaron y siguen sin texto. Son unos 20 a 30 minutos al ritmo
        del 19-11.
+
+     *Hecho el 20-11, a las 09:55: 1.617 páginas en 12 minutos, y la búsqueda de las 10:05
+     encontró una más.*
   4. **Por paciente.** La Clínica saca de su sistema la lista factura → documento del
      paciente → fechas de atención. Con ella se busca si los soportes de alguna de las 609
      están en el PDF de otra factura del mismo paciente y de las mismas fechas. La lista se
