@@ -1833,6 +1833,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
   ADRES dice «Reclamacion Normal». Las glosas totales del FURIPS se avisan al
   pie. → *Sin preguntar:* generarlas el mismo día del export (AD-07). *(21-08 y
   24-08-2026 · `BITACORA.md:19027-19060`)*
+  - *Un caso, 20-11-2026 (31126):* la hoja de la HUS473958 decía «SE EXPIDIÓ LA
+    FACTURA HUS462496», una factura del 31112. Se le preguntó y escogió
+    «Corríjala usted (Recomendado)». Se cambió solo ese número por HUS473958 en
+    el PDF, y el original quedó guardado. Es permiso para ese caso, no para
+    reescribir respuestas.
+- **AD-26 · Los certificados de topes SOAT van en el folio de soportes, en
+  OTROS.** En el 31126 hay una carpeta «CERTIFICADOS TOPES SOAT» con un
+  certificado por factura. Las respuestas dicen que la factura se volvió a
+  expedir cuando se obtuvo ese certificado de agotamiento del tope. Se le
+  preguntó si iban en el folio y escogió, el 20-11-2026, «Sí, en OTROS». → *Sin
+  preguntar:* el certificado de cada factura entra al `…_EPICRIS.pdf` como el
+  grupo 13 OTROS. Para que el bot lo tome, se copia a la carpeta de la factura
+  con un nombre que diga «SOAT»; el original se queda en su carpeta. *(20-11-2026
+  · chat de ese día;
+  `bitacora/2026-11-20_0948_adres-31126-detallados-y-expedientes-de-las-7-facturas.md`)*
 - **AD-18 · El folio de cada factura.** Son dos PDF:
   - el clínico (`…_EPICRIS.pdf`), con carátula y 13 grupos: respuesta,
     epicrisis, historia clínica, ayudas, medicamentos, enfermería, insumos y

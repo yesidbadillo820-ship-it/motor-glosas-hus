@@ -1342,13 +1342,19 @@ def leer_anuladas(ruta: Path) -> dict[str, str]:
                 if fila is None:
                     break
                 titulos = [_norm(c) for c in fila]
+                # «FACT. ANTERIOR» es la anulada en la RELACION FACT. ANTERIOR del
+                # 31126 (20-11-2026); en el 31112 la hoja decía «ANTIGUA FACTURA ANULADA».
                 de_factura = [
                     (i, c)
                     for i, c in enumerate(titulos)
-                    if "FACTURA" in c and "DIFERENCIA" not in c
+                    if ("FACTURA" in c or "FACT" in c.split()) and "DIFERENCIA" not in c
                 ]
                 nuevas = [i for i, c in de_factura if "NUEVA" in c]
-                anuladas = [i for i, c in de_factura if "ANULADA" in c or "ANTIGUA" in c]
+                anuladas = [
+                    i
+                    for i, c in de_factura
+                    if "ANULADA" in c or "ANTIGUA" in c or "ANTERIOR" in c.split()
+                ]
                 if nuevas and anuladas:
                     columnas = (nuevas[0], anuladas[0])
                     break
