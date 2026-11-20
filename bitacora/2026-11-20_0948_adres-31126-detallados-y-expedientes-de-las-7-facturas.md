@@ -63,7 +63,13 @@ del motor del 20-11 (`RTA_GLOSA_ADRES_PAQ_31126_20-11-2026.xlsx`, las 7 CERRADAS
 #### PENDIENTE
 
 - **La simulación del bot de expedientes en el PC.** Con lo que muestre, sigue el
-  piloto de una factura y después las demás.
+  piloto de una factura y después las demás. El 20-11 por la tarde no se pudo
+  correr porque **Prime estaba caído** («si esta caido prime», Yesid). La orden
+  se detuvo sola sin escribir nada. Quedó lista en el chat de ese día, con dos
+  arreglos: si no ve el servidor, prueba por `Z:`; y si no halla una sola
+  carpeta del 31126, se detiene y muestra cuáles hay. El primer intento falló
+  porque `Get-Item` no encontró el paquete; con `$p` vacío, la copia y el bot no
+  recibieron la ruta.
 - **La nota crédito N° 277774 del 19/11/2026, por $20.254**, de la HUS473958.
   La respuesta dice que se adjunta, pero no está en el paquete.
 
