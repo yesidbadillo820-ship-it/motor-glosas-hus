@@ -5940,6 +5940,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       de qué concepto es.
     - Las que se peguen de ahora en adelante en «Analizar glosa» todavía quedan
       aparte: la herramienta se puede volver a correr.
+      → *Cambió el 23-11-2026 (PN-82):* ya no quedan aparte. La respuesta pasa a
+      su concepto al analizar, y la glosa queda oculta y enlazada.
 
   *(20-11-2026 · chat de ese día · `app/services/concepto_en_su_glosa_del_libro.py`,
   `tools/concepto_en_su_glosa_del_libro.py` · `bitacora/2026-11-20_0828_la-glosa-del-libro-cuenta-una-sola-vez-pn-62.md`)*
@@ -6299,6 +6301,62 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     `armar_gi_notificacion.py`, ya con el formato del 5738 (G-53).
 
   *(23-11-2026 · chat de ese día · `bitacora/2026-11-23_1436_las-dudas-del-encargo-cerradas.md`)*
+- **PN-82 · Una factura sale una sola vez en la bandeja, con lo último de cada
+  concepto.** Yesid, el 23-11-2026, con la HUS0000574652 (SURA ARL) tres veces en
+  la bandeja (la #9444 del libro, y la #9475 y la #9477 que había creado
+  «Analizar»): «corregir porque me sale tres veces en la bandeja deberia ser una
+  sola asi yo la hubiese reanalizado mil veces asi la hubiera subido por error 10
+  veces el motor debe reconocer la factura no duplicarla y siempre dejar el
+  concepto mas reciente facil de entender si yo fuera nuevo ya con solo ver esa
+  tres ya estaria perdido».
+  → *Sin preguntar:* analizar un concepto de la glosa del libro (o pegar el
+  renglón del DGH que lo nombra) no crea otra glosa en la bandeja. La respuesta
+  queda en ese concepto, siempre la más reciente, y la factura sale una vez.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - La glosa que guarda la respuesta de un concepto dice cuál concepto contesta
+      (`historial.responde_concepto_id`). Volver a analizar ese concepto
+      reescribe esa misma glosa. Queda oculta, como las de PN-62.
+    - Su escrito pasa al concepto también cuando después se re-analiza, se
+      edita, se refina o se restaura una versión.
+    - Las que ya contestaban ese concepto aparte se ocultan al analizarlo otra
+      vez. No se borra ninguna, y queda en «Auditoría». Son las de la misma
+      factura, el mismo código y la misma vuelta (una respuesta a la
+      ratificación no se junta con una primera respuesta), con el mismo texto o
+      el mismo valor del concepto.
+      - Si varios conceptos tienen el mismo código y el mismo valor (las dos VDRL
+        de la HUS0000574652), no se sabe de cuál era cada una. Se ocultan cuando
+        todos esos conceptos ya tienen su respuesta nueva: ahí sobran, sean de
+        cuál sean. Lo pidió la consulta de Yesid en el PC (#9475, #9477 y #9533 a
+        #9535).
+      - Tampoco se toca una que ya se radicó en la EPS.
+    - La glosa del libro queda RESPONDIDA cuando todos sus conceptos tienen
+      respuesta, y LISTO solo si todos están listos. Si a uno le falta, queda NO
+      LISTO y dice cuál.
+      - No se toca la que tiene decisión de la EPS, nota crédito o está
+        ratificada o extemporánea.
+      - No se toca su plata.
+    - El PDF de la ficha de la glosa del libro trae todos sus conceptos, como el
+      consolidado del lote. Los dos salen con la entidad, la factura y el
+      radicado de la glosa del libro.
+    - La portada del consolidado ya no pone la propia glosa del libro, por el
+      valor completo, entre «los conceptos que este documento no responde».
+    - PN-62 no cambia: su herramienta sigue sin tocar la glosa del libro. Ahora
+      también deja enlazada cada glosa que une, y `--deshacer` la suelta.
+    - Con la misma factura salieron otros dos defectos, y se arreglaron igual:
+      - **La entidad.** La #9444 tenía guardado «SURA EPS», y es la ARL
+        (tercero SEGUROS DE VIDA SURAMERICANA S.A., NIT 890903790). Entró antes
+        del 17-11, cuando la importación todavía confundía «SURA» con
+        «SURAMERICANA». `tools/aseguradora_guardada_como_eps.py` les pone su
+        nombre a esas glosas: sin opciones solo lee; `--piloto`, una;
+        `--arreglar`, todas; `--deshacer` lo devuelve. Además:
+        - el motor reconoce SEGUROS DE VIDA SURAMERICANA como ARL;
+        - Analizar ya no escoge la primera entidad que esté dentro del nombre.
+      - **La etapa.** RESPUESTA se mostraba como «Segunda respuesta» y es la
+        respuesta de siempre: el motor la llama «RESPUESTA A GLOSA» y la trata
+        como la primera. Ahora dice «Respuesta a la glosa».
+
+  *(23-11-2026 · chat de ese día · `app/services/respuesta_del_concepto.py` ·
+  `bitacora/2026-11-23_1630_la-factura-sale-una-sola-vez-en-la-bandeja.md`)*
 
 ### Ya no se hace (cambiado después)
 

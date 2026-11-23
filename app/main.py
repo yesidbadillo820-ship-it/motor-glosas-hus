@@ -143,6 +143,7 @@ _INDICES_HISTORIAL = [
     ("ix_historial_factura", "factura"),
     ("ix_historial_workflow_state", "workflow_state"),
     ("ix_historial_numero_radicado", "numero_radicado"),
+    ("ix_historial_responde_concepto", "responde_concepto_id"),
 ]
 
 SQL_INDICE_FACTURA_NORMALIZADA = (
@@ -453,6 +454,9 @@ async def lifespan(app: FastAPI):
         ("veredicto_huella", "VARCHAR(64)"),
         # Cómo se calificó (30-10-2026): vacío al analizar, LOTE_SIN_IA después.
         ("veredicto_origen", "VARCHAR(20)"),
+        # El concepto de la glosa del libro que contesta (23-11-2026, PN-82).
+        # Las glosas viejas quedan vacías.
+        ("responde_concepto_id", "INTEGER"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:

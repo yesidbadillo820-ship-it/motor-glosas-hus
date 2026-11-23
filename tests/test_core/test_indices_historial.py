@@ -26,6 +26,9 @@ INDICES_ESPERADOS = {
     # 11-11-2026: el mes de las cuentas va por la fecha de llegada de la glosa,
     # y el encabezado lo pide cada 30 s.
     "ix_historial_fecha_recepcion": ["fecha_recepcion"],
+    # 23-11-2026 (PN-82): cada análisis de un concepto busca la glosa que ya lo
+    # contesta.
+    "ix_historial_responde_concepto": ["responde_concepto_id"],
 }
 
 

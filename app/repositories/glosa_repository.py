@@ -158,6 +158,10 @@ class GlosaRepository:
         # email se guarda en gestor_nombre y auditor_email para que la
         # vista "Mis glosas" la encuentre por ambos caminos).
         asignado_a_email: Optional[str] = None,
+        # 23-11-2026 (PN-82): el concepto de la glosa del libro que contesta. Con
+        # él, la glosa nace oculta y su escrito pasa al concepto
+        # (`app/services/respuesta_del_concepto.py`).
+        responde_concepto_id: Optional[int] = None,
     ) -> GlosaRecord:
         from datetime import datetime, timezone as _tz
 
@@ -191,6 +195,7 @@ class GlosaRepository:
             fecha_radicacion_factura=fecha_radicacion_factura,
             gestor_nombre=asignado_a_email,
             auditor_email=asignado_a_email,
+            responde_concepto_id=responde_concepto_id,
         )
         self.db.add(record)
         self.db.commit()

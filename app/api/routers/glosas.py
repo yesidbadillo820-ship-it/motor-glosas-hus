@@ -35,6 +35,10 @@ from app.api.deps import (
 )
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
+
+# PN-82 (23-11-2026): al importarse pone el oyente que lleva el escrito de la
+# glosa que contesta un concepto a su glosa del libro (cualquier camino que lo cambie).
+from app.services import respuesta_del_concepto as _rdc
 from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
 from app.services.pagador_normalizer import nombra_otra_unidad
 from app.models.db import (
@@ -3185,23 +3189,11 @@ def descargar_consolidado_de_la_factura(
         raise HTTPException(404, "Ninguno de los conceptos tiene dictamen generado")
 
     # ── Lo que NO va en el documento, buscado en la base, no adivinado ──
-    faltantes: list[dict] = []
-    vistos = {g.id for g in con_escrito}
+    # 23-11-2026 (PN-82): de la glosa del libro cuentan sus conceptos. Antes la
+    # portada ponía como «no responde» a la propia glosa del libro, por el valor
+    # completo, y a las copias repetidas de los conceptos que sí iban.
     factura = (con_escrito[0].factura or "").strip()
-    if factura:
-        hermanas = db.query(GlosaRecord).filter(GlosaRecord.factura == factura).all()
-        for h in hermanas:
-            if h.id in vistos:
-                continue
-            faltantes.append(
-                {
-                    "codigo_glosa": h.codigo_glosa or "",
-                    "cups": getattr(h, "cups", "") or "",
-                    "descripcion": (getattr(h, "descripcion_servicio", "") or "")
-                    or (h.codigo_glosa or ""),
-                    "valor_objetado": float(h.valor_objetado or 0),
-                }
-            )
+    faltantes: list[dict] = _rdc.faltantes_del_consolidado(db, con_escrito)
     # Los pedidos que ni siquiera están en la base: también se dicen.
     for i in ids_list:
         if i not in encontradas:
@@ -3215,7 +3207,8 @@ def descargar_consolidado_de_la_factura(
 
     try:
         pdf = generar_pdf_consolidado(
-            con_escrito,
+            # Con los datos de la factura de la glosa del libro (PN-82).
+            _rdc.hojas_del_consolidado(db, con_escrito),
             faltantes,
             elaborado=(current_user.nombre or current_user.email or ""),
         )
@@ -7909,6 +7902,26 @@ def descargar_dictamen_pdf_radicable(
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
+    # 23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
+    # «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
+    # lote, con lo último que se respondió en cada uno.
+    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
+    if papel is not None and papel[0]:
+        from app.services.dictamen_pdf import generar_pdf_consolidado, nombre_archivo_consolidado
+
+        hojas, faltan = papel
+        pdf_bytes = generar_pdf_consolidado(
+            hojas, faltan, elaborado=(current_user.nombre or current_user.email or "")
+        )
+        return StreamingResponse(
+            iter([pdf_bytes]),
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{nombre_archivo_consolidado(glosa.factura or "")}"'
+                )
+            },
+        )
     # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
     # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
     if sin_dictamen_real(glosa.dictamen):

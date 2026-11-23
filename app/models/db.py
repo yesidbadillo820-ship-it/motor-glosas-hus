@@ -151,6 +151,14 @@ class GlosaRecord(Base):
     # motor leyó); «LOTE_SIN_IA» = después, sobre el escrito guardado, sin IA
     # y sin los PDF (`veredicto_guardado.calificar_sin_ia`).
     veredicto_origen = Column(String(20), nullable=True)
+    # 23-11-2026 (PN-82). El concepto de la glosa del libro que contesta esta
+    # glosa (`conceptos_glosa.id`). Lo pone «Analizar» cuando se responde un
+    # concepto de la factura. Yesid: «el motor debe reconocer la factura no
+    # duplicarla y siempre dejar el concepto mas reciente». Con esto, analizar
+    # el mismo concepto otra vez reescribe esta misma glosa, y su escrito pasa
+    # al concepto. La glosa queda oculta: la que cuenta es la del libro
+    # (`app/services/respuesta_del_concepto.py`). Las viejas quedan vacías.
+    responde_concepto_id = Column(Integer, nullable=True)
 
     __table_args__ = (
         Index("ix_historial_alertas", "dias_restantes", "estado"),
@@ -174,6 +182,9 @@ class GlosaRecord(Base):
         # columna, ix_historial_factura no sirve, y hace falta el de la misma
         # expresión. El lifespan crea los dos en las bases que ya existen.
         Index("ix_historial_numero_radicado", "numero_radicado"),
+        # 23-11-2026 (PN-82): cada análisis de un concepto busca por aquí la
+        # glosa que ya lo contesta.
+        Index("ix_historial_responde_concepto", "responde_concepto_id"),
         Index("ix_historial_factura_norm", func.upper(func.trim(factura))),
         # 23-11-2026 (T4.2 del encargo): el orden de la bandeja. La lista ordena
         # por (fecha base vacía), fecha base, id DESC (`bandeja_glosas.lista`),
