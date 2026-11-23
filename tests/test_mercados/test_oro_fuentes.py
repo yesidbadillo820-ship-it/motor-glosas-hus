@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -49,6 +50,76 @@ def test_con_el_mercado_cerrado_la_sesion_de_hoy_si_cuenta():
 def test_yahoo_ilegible_lo_dice():
     with pytest.raises(FuenteCaida, match="no se entiende"):
         fuentes.velas_de_yahoo(b"Edge: Too Many Requests", "Oro", AHORA)
+
+
+NUEVA_YORK = ZoneInfo("America/New_York")
+
+
+def _yahoo_de_verdad(filas: list[tuple], fin: datetime, zona: str | None = "America/New_York"):
+    """Como lo manda Yahoo de verdad: cada vela marcada a la medianoche de Nueva York.
+
+    En verano eso es 04:00 UTC y en invierno 05:00 UTC. El «gmtoffset» es el de
+    hoy (noviembre, −5 h) para todas las fechas, igual que en la respuesta real
+    del 23-11-2026.
+    """
+    marcas = [
+        int(datetime(f.year, f.month, f.day, tzinfo=NUEVA_YORK).timestamp()) for f, *_ in filas
+    ]
+    meta = {"gmtoffset": -18000, "currentTradingPeriod": {"regular": {"end": int(fin.timestamp())}}}
+    if zona:
+        meta["exchangeTimezoneName"] = zona
+    columnas = list(zip(*[fila[1:] for fila in filas], strict=True))
+    precios = dict(zip(("open", "high", "low", "close"), (list(c) for c in columnas), strict=True))
+    respuesta = {
+        "chart": {
+            "result": [{"meta": meta, "timestamp": marcas, "indicators": {"quote": [precios]}}]
+        }
+    }
+    return json.dumps(respuesta).encode()
+
+
+def test_en_verano_cada_vela_lleva_la_fecha_de_su_sesion():
+    """Antes, de marzo a noviembre cada vela salía con la fecha del día anterior (23-11-2026)."""
+    filas = [
+        (date(2026, 1, 9), 4400.0, 4510.0, 4390.0, 4500.0),  # viernes de invierno
+        (date(2026, 7, 9), 3300.0, 3320.0, 3290.0, 3310.0),  # jueves de verano
+        (date(2026, 7, 10), 3310.0, 3330.0, 3300.0, 3320.0),  # viernes de verano
+        (date(2026, 7, 13), 3320.0, 3340.0, 3310.0, 3330.0),  # lunes de verano
+    ]
+    leidas = fuentes.velas_de_yahoo(_yahoo_de_verdad(filas, AHORA), "Oro", AHORA)
+    assert [v.fecha for v in leidas.velas] == [f for f, *_ in filas]
+    assert not any(v.fecha.weekday() >= 5 for v in leidas.velas)  # ninguna en fin de semana
+    assert leidas.avisos == []
+    # Con el desfase fijo de noviembre (lo de antes), las de verano se corrían un día.
+    viejo = fuentes.velas_de_yahoo(_yahoo_de_verdad(filas, AHORA, zona=None), "Oro", AHORA)
+    assert [v.fecha for v in viejo.velas][1:] == [
+        date(2026, 7, 8),
+        date(2026, 7, 9),
+        date(2026, 7, 12),
+    ]
+
+
+def test_en_verano_la_sesion_abierta_no_entra_a_las_cuentas():
+    """Antes, en verano la sesión a medio armar entraba como cerrada, con la fecha del día anterior."""
+    filas = [
+        (date(2026, 7, 10), 3310.0, 3330.0, 3300.0, 3320.0),
+        # Lunes con el mercado abierto: la apertura del viernes, por encima del máximo de hoy.
+        (date(2026, 7, 13), 3355.2, 3349.5, 3311.6, 3333.8),
+    ]
+    abierto = datetime(2026, 7, 13, 15, 0, tzinfo=UTC)  # 11 a. m. en Nueva York
+    cierre_bolsa = datetime(2026, 7, 13, 21, 0, tzinfo=UTC)  # 5 p. m. en Nueva York
+    leidas = fuentes.velas_de_yahoo(_yahoo_de_verdad(filas, cierre_bolsa), "Oro", abierto)
+    assert [v.fecha for v in leidas.velas] == [date(2026, 7, 10)]
+    assert leidas.en_curso == (date(2026, 7, 13), 3333.8)
+
+
+def test_una_zona_horaria_desconocida_se_avisa():
+    filas = [(date(2026, 1, 9), 4400.0, 4510.0, 4390.0, 4500.0)]
+    leidas = fuentes.velas_de_yahoo(
+        _yahoo_de_verdad(filas, AHORA, zona="Marte/Olympus"), "Oro", AHORA
+    )
+    assert [v.fecha for v in leidas.velas] == [date(2026, 1, 9)]
+    assert "corridas un día" in " ".join(leidas.avisos)
 
 
 # ------------------------------------------------------------------ FRED y CFTC
