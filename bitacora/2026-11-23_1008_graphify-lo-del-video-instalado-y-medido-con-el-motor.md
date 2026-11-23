@@ -98,10 +98,19 @@ de tres formas:
   tokens, aunque no la use.
 - El mapa no se pone al día solo: hay que volver a correr el comando del mapa.
 
+**El paso 2 en el PC (23-11).** Por el pantallazo de Yesid, el programa de la configuración dijo
+`LISTO` en `C:\Users\cartera\AppData\Roaming\Claude\claude_desktop_config.json`, una sola vez: es
+la versión normal de la app, no la de la tienda.
+- La app de escritorio sí abre en el PC de cartera. Tenía varias terminales corriendo, con el bot
+  del SIIFA, y una sesión local de Claude Code trabajando, en «Máx» y con «Ultracode».
+- Lo que se anotó el 29-10, que la red del HUS no dejaba arrancar las sesiones locales, ya no es
+  así.
+- No se reinició la app porque eso cortaba lo que estaba corriendo.
+
 #### PENDIENTE
 
-- **Lo que no se ha comprobado en el PC:** que la app de escritorio abra en ese equipo y que se vea
-  `graphify-motor` en Configuración → Desarrollador.
+- **Reiniciar la app de escritorio cuando terminen sus terminales,** y ver que `graphify-motor`
+  aparezca en Configuración → Desarrollador.
 - **Lo que más cupo ahorraría sigue sin decidir:** que el arranque lea solo el «0) MAPA» y la
   carpeta `bitacora/`, y no los 27.217 renglones de `BITACORA.md`. Es la propuesta del 29-10.
 
