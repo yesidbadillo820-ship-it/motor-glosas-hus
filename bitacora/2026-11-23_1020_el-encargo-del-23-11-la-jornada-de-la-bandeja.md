@@ -41,9 +41,10 @@ tarde empiezo a enviar en vivo y directo las 15 que tengo asignadas».
   `git diff --stat origin/motor-glosas -- <los tres>`.
   - **Comprobado el 23-11 con la salida de Yesid** en `D:\motor-glosas\opencode`.
     La comparación dio 241, 1.676 y 1.434 líneas borradas y ninguna agregada. Son
-    justo los archivos enteros de GitHub (`origin/motor-glosas`, 14642f51). En esa
-    copia los tres están vacíos o no están. No hay nada que rescatar, y commitearlos
-    habría borrado la página nueva entera (3.351 líneas). P.3 no se ejecuta.
+    justo los archivos enteros de GitHub (`origin/motor-glosas`, 14642f51). Con la
+    revisión que siguió se vio por qué: en esa copia los tres no existen. Está en una
+    rama del 22-10, de antes de la página nueva (detalle en PENDIENTE). No hay nada
+    que rescatar, y P.3 no se ejecuta.
     - Para limpiar la copia sin perder nada, `git stash push` de los tres.
     - Para trabajar, se sale de `origin/motor-glosas`.
 
