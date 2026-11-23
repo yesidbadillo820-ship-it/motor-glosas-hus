@@ -62,9 +62,11 @@ idéntico a lo que sale por línea de comandos**:
 - `SLNSERPRO` sin códigos inventados: sin cruce confiable, celda vacía;
 - el archivo lleva **el 100% de los renglones**, para que los totales cuadren
   con lo que reportó la entidad. La excepción es el servicio glosado más veces
-  de las que está facturado (DGH-19, en FAMISANAR desde el 23-11-2026): queda
-  una vez por línea facturada, con la nota en la observación, y el que sobra
-  sale y va a la tabla de revisión como «NO VA EN EL OBJECIONES».
+  de las que está facturado **con la misma glosa** (DGH-19, en FAMISANAR desde
+  el 23-11-2026): queda una vez por línea facturada, con la nota en la
+  observación, y el que sobra sale y va a la tabla de revisión como «NO VA EN
+  EL OBJECIONES». Con glosas de códigos distintos (CL0801 y SO0801 sobre el
+  mismo estudio) van todas: DGH mide cada glosa por separado.
 
 La pantalla muestra el veredicto de esa verificación en verde o en rojo. Si sale
 en rojo, **no se sube**: se avisa qué regla se incumplió.

@@ -1382,6 +1382,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
     consola (`tools/_topes_dgh.py`). Los de las demás entidades todavía no.
     *Lo propuso Claude:* ponérsela a cada uno con su próximo lote real, como
     se hizo con la regla 3. *(`bitacora/2026-11-23_1433_famisanar-el-boton-pone-el-tope-del-copago.md`)*
+  - **Solo con la misma glosa (23-11-2026).** Con el lote FAMISANAR_19_NOV
+    Yesid escribió «subi otro de famisanar y me salio mal». En la
+    HUS0000583140, FAMISANAR glosó tres servicios dos veces cada uno, por el
+    valor completo y con dos códigos distintos: las EMISIONES OTOACÚSTICAS y
+    el TAMIZAJE NEONATAL (CL0801 y SO0801) y la CONSULTA DE URGENCIAS (CL0201
+    y SO0201). Con la regla salía la segunda glosa, y el archivo quedaba
+    $474.800 por debajo de FAMISANAR. Se le preguntó y escogió «Dejar las dos
+    glosas (Recomendado)». Con códigos distintos, DGH mide cada glosa por
+    separado contra el servicio (P-82), y cada una cabe.
+    → *Sin preguntar:* la regla de los dobles solo saca el renglón cuando la
+    glosa repetida es del mismo código, como las interconsultas FA0201 del
+    11-NOV. Con códigos distintos van todas, y el archivo da el total de la
+    entidad. `verificar_objeciones_dgh` mide el tope por factura, servicio y
+    glosa. *(23-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2478,6 +2492,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
     → *Sin preguntar:* completar así cuando haya copago. *(23-11-2026 ·
     chat, pregunta con opciones)*
+  - **La glosa sin código va a un servicio de su clase (23-11-2026).** En el
+    lote FAMISANAR_19_NOV, tres glosas de la HUS0000583140 decían «ESTANCIA …
+    POR INOPORTUNIDAD EN VALORACION POR PSIQUIATRIA…»: la CL0101 de
+    $1.315.200, y la CL0201 y la SO0201 de $85.500. El botón las completó en
+    la VALORACION POR PSICOLOGO de $35.500, y el verificador dio ROJO. Eran 3
+    días de la INTERNACION y la CONSULTA DE URGENCIAS. *Lo propuso Claude,
+    falta que lo confirme:* el código de glosa dice la clase del servicio (01
+    estancia, 02 consulta, 06 dispositivo, 07 medicamento). Si la factura
+    tiene renglones de esa clase, se escoge entre ellos, y en la clase pesa
+    tanto que valga lo mismo como que el texto lo nombre. Con los lotes del 11
+    y del 18-NOV no cambió nada. *(`bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
   - **El botón lo hace solo (23-11-2026).** Yesid: «dale, póngaselo al botón
     de famisanar». La pantalla tiene la casilla «3. Errores de DGH
     (opcional)». Con los mismos dos archivos del lote y el de errores, el
@@ -7454,10 +7479,10 @@ aquí y pasa a su frente.
   → *Resuelta el 23-11-2026* con DGH-19. Yesid: «Si definitivamente el
   servicio esta doble vez cobrado y en el excel de servicios facturados dgh
   solo esta una vez, que se tenga en cuenta el item que esta por el valor
-  total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Falta ver si,
-  cuando los dos renglones van con códigos distintos (el CL0801 y el SO0801
-  de la HUS0000573073), se queda el primero del archivo, que es lo que hace
-  hoy el guion.
+  total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Con códigos
+  distintos (el CL0801 y el SO0801 de la HUS0000573073), Yesid escogió el
+  23-11-2026 «Dejar las dos glosas» (DGH-19, lote FAMISANAR_19_NOV): van las
+  dos.
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:

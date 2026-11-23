@@ -536,21 +536,70 @@ def _es_estancia(linea: LineaDgh) -> bool:
     return any(palabras_desc(d) & _RENGLON_DE_ESTANCIA for d in linea.descripciones)
 
 
+# El código de glosa dice qué clase de servicio se glosa: la tercera y cuarta
+# cifra del Manual Único (CL0101 estancia, CL0201 consulta, CO0601 dispositivo,
+# CO0701 medicamento). Lote FAMISANAR_19_NOV (23-11-2026): tres glosas de la
+# HUS0000583140 sin código (CL0101 por $1.315.200, y CL0201 y SO0201 por $85.500)
+# decían «ESTANCIA … POR INOPORTUNIDAD EN VALORACION POR PSIQUIATRIA», y se
+# completaron las tres en la VALORACION POR PSICOLOGO de $35.500: compartían la
+# palabra «VALORACION». Eran 3 días de la INTERNACION y la CONSULTA DE URGENCIAS.
+_RENGLON_DE_CONSULTA = {"CONSULTA", "INTERCONSULTA", "VALORACION"}
+_RE_CODIGO_DE_GLOSA = re.compile(r"[A-Z]{2}(\d{2})\d{2}")
+_RE_CUM = re.compile(r"\d+-\d+")
+
+
+def clase_de_la_glosa(codigo_glosa: object) -> str | None:
+    """La clase de servicio que dice el código de glosa, o None si no dice una
+    que se sepa reconocer en el export (los demás grupos no se filtran)."""
+    m = _RE_CODIGO_DE_GLOSA.fullmatch(str(codigo_glosa or "").strip().upper())
+    if not m:
+        return None
+    return {"01": "estancia", "02": "consulta", "06": "dispositivo", "07": "medicamento"}.get(
+        m.group(1)
+    )
+
+
+def es_de_la_clase(linea: LineaDgh, clase: str | None) -> bool:
+    """Si el renglón del DGH es de esa clase de servicio."""
+    codigo = str(linea.codigo or "").strip().upper()
+    if clase == "estancia":
+        return _es_estancia(linea)
+    if clase == "consulta":
+        return codigo.startswith("890") or any(
+            palabras_desc(d) & _RENGLON_DE_CONSULTA for d in linea.descripciones
+        )
+    if clase == "dispositivo":
+        return codigo.startswith(("FMQ", "FMO", "OPF"))
+    if clase == "medicamento":
+        return bool(linea.cod_med) and bool(_RE_CUM.fullmatch(codigo))
+    return False
+
+
 def completar_con_la_factura(
-    lineas: list[LineaDgh], texto: str, valor: int, cabe=None
+    lineas: list[LineaDgh], texto: str, valor: int, cabe=None, codigo_glosa: object = ""
 ) -> tuple[LineaDgh, str]:
     """El renglón de la factura con que se completa una objeción que no cruzó.
 
-    Como en NORSALUD y MUNDIAL, por puntos: 2 si el texto nombra el renglón (sus
-    palabras propias, pesadas dentro de la factura, aparecen en la objeción) y 1
-    si solo lo menciona; 1 más si vale lo mismo que lo objetado, y 1 más si la
-    objeción es de estancia y el renglón también. Entre iguales: uno donde todavía
-    quepa lo objetado (`cabe`, el tope que pone DGH por código), uno libre, uno que
-    alcance para lo objetado y el de valor más cercano. Devuelve también el
-    porqué, para REVISAR.
+    Primero, si el código de glosa dice la clase de servicio (estancia,
+    consulta, dispositivo o medicamento) y la factura tiene renglones de esa
+    clase, se escoge entre ellos (`clase_de_la_glosa`).
+
+    Después, como en NORSALUD y MUNDIAL, por puntos: 2 si el texto nombra el
+    renglón (sus palabras propias, pesadas dentro de la factura, aparecen en la
+    objeción) y 1 si solo lo menciona; 1 más si vale lo mismo que lo objetado
+    (2 si además es de la clase del código: pesa tanto como el nombre), y 1 más
+    si la objeción es de estancia y el renglón también. Entre iguales: uno donde
+    todavía quepa lo objetado (`cabe`, el tope que pone DGH por código), uno
+    libre, uno que alcance para lo objetado y el de valor más cercano. Devuelve
+    también el porqué, para REVISAR.
     """
     mias = {w for w in palabras_desc(norm_desc(texto)) if len(w) >= 3 or w.isdigit()}
     de_estancia = bool(mias & _PALABRAS_DE_ESTANCIA)
+    clase = clase_de_la_glosa(codigo_glosa)
+    hay_de_la_clase = clase is not None and any(es_de_la_clase(x, clase) for x in lineas)
+
+    def de_la_clase(x: LineaDgh) -> bool:
+        return hay_de_la_clase and es_de_la_clase(x, clase)
 
     def vale_lo_mismo(x: LineaDgh) -> bool:
         return abs(x.valor - valor) < 1 or abs(x.unitario - valor) < 1
@@ -560,10 +609,12 @@ def completar_con_la_factura(
         return 2 if cob >= _LO_NOMBRA else 1 if cob >= _LO_MENCIONA else 0
 
     def puntos(x: LineaDgh) -> int:
-        return nombre(x) + vale_lo_mismo(x) + (de_estancia and _es_estancia(x))
+        por_valor = vale_lo_mismo(x) * (2 if de_la_clase(x) else 1)
+        return nombre(x) + por_valor + (de_estancia and _es_estancia(x))
 
     def clave(x: LineaDgh) -> tuple:
         return (
+            de_la_clase(x) or not hay_de_la_clase,
             puntos(x),
             cabe(x) if cabe else True,
             x.usos == 0,
@@ -574,6 +625,8 @@ def completar_con_la_factura(
 
     elegido = max(lineas, key=clave)
     partes = []
+    if de_la_clase(elegido):
+        partes.append(f"la glosa {codigo_glosa} es de {clase}, y «{elegido.descripcion}» también")
     if nombre(elegido) == 2:
         partes.append(f"el texto nombra «{elegido.descripcion}»")
     elif nombre(elegido) == 1:
@@ -589,7 +642,7 @@ def completar_con_la_factura(
         {
             x.descripcion
             for x in lineas
-            if x.codigo != elegido.codigo and clave(x)[:2] == clave(elegido)[:2]
+            if x.codigo != elegido.codigo and clave(x)[:3] == clave(elegido)[:3]
         }
     )
     if empatan and puntos(elegido) > 0:
@@ -652,7 +705,7 @@ def completar_vacios(
         def cabe(x: LineaDgh) -> bool:
             return objetado[(fac, x.codigo, concepto)] + valor <= facturado[(fac, x.codigo)] + 0.5
 
-        linea, por_que = completar_con_la_factura(lineas, texto, valor, cabe)
+        linea, por_que = completar_con_la_factura(lineas, texto, valor, cabe, concepto)
         linea.usos += 1
         objetado[(fac, linea.codigo, concepto)] += valor
         reg["SLNSERPRO"] = linea.codigo
