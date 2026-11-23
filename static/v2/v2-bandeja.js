@@ -1174,6 +1174,7 @@
   }
 
   // ── Las acciones ────────────────────────────────────────────────────
+  var cerrarFuera = null; // T3.3: el único oyente de «clic afuera» del menú
   function activarAcciones(cont, caja, f) {
     var menu = caja.querySelector('#fx-menu');
     var botonMas = caja.querySelector('#fx-mas-btn');
@@ -1193,10 +1194,20 @@
           if (primero) primero.focus();
         }
       };
-      document.addEventListener('click', function cerrarFuera(e) {
-        if (!caja.contains(botonMas)) return document.removeEventListener('click', cerrarFuera);
+      // T3.3 (encargo del 23-11-2026): un solo oyente de «clic afuera» en el
+      // documento. Antes cada ficha dejaba el suyo, y al recorrer 40 glosas con J y
+      // K quedaban 40 vivos hasta el siguiente clic. El de la ficha anterior se quita
+      // antes de poner el de esta.
+      if (cerrarFuera) document.removeEventListener('click', cerrarFuera);
+      cerrarFuera = function (e) {
+        if (!caja.contains(botonMas)) {
+          document.removeEventListener('click', cerrarFuera);
+          cerrarFuera = null;
+          return;
+        }
         if (!menu.contains(e.target)) cerrarMenu();
-      });
+      };
+      document.addEventListener('click', cerrarFuera);
       menu.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
           cerrarMenu();
