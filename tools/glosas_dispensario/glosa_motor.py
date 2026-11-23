@@ -50,6 +50,12 @@ from app.services.ubicacion_soportes import (  # noqa: E402
 from app.services.ubicacion_soportes import SOPORTE_ESPECIFICO as _SOPORTE_ESPECIFICO  # noqa: E402
 from app.services.ubicacion_soportes import y_mayusculas as _y  # noqa: E402, F401
 
+# El único lector de pesos de tools/ (tests/test_tools/test_un_solo_lector_de_pesos.py).
+_TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _TOOLS not in sys.path:
+    sys.path.insert(0, _TOOLS)
+from _dinero import a_entero  # noqa: E402
+
 
 def norm(s):
     return " ".join(str(s or "").replace("_x000D_", " ").split())
@@ -77,6 +83,62 @@ def lo_que_dice_la_entidad(obs) -> str:
 def todo_lo_que_dice_la_entidad(obs) -> str:
     """Todas las copias, cada una sin su encabezado: para buscar palabras."""
     return " ".join(_sin_encabezado(c) for c in re.split(r"_x000D_", str(obs or ""), flags=re.I))
+
+
+# 23-11-2026: el DGH junta en un solo concepto varias glosas iguales que el
+# SIMED tiene por separado. La observación del concepto trae entonces una copia
+# por glosa, separadas por _x000D_, y cada copia termina con su «$valor». Con el
+# concepto entero, el robot del SIMED encuentra en esa fila de la grilla el
+# valor de una sola glosa y frena la factura (OBJECION_NO_CUADRA): así quedaron
+# 5 de las 56 facturas del lote del 23-11, que hubo que subir con un Excel
+# armado a mano «según el SIMED».
+_VALOR_DE_LA_COPIA = re.compile(r"\$\s*(\d[\d.,]*)\s*$")
+
+
+def glosas_que_junto_el_dgh(obs, valor: int) -> list[tuple[str, int]]:
+    """Las glosas que el DGH juntó en un concepto: [(copia de la observación, valor)],
+    en el orden en que vienen, que es el de la grilla del SIMED (comprobado con
+    las 5 facturas del 23-11).
+
+    Solo se reparte cuando no hay nada que adivinar: dos copias o más, cada una
+    con su «$valor», y esos valores suman exacto el del concepto. Si no, el
+    concepto queda entero, como viene: [(obs, valor)].
+    """
+    copias = [c.strip() for c in re.split(r"_x000D_", str(obs or ""), flags=re.I) if c.strip()]
+    if len(copias) < 2:
+        return [(obs, valor)]
+    valores = []
+    for copia in copias:
+        m = _VALOR_DE_LA_COPIA.search(norm(copia))
+        if not m:
+            return [(obs, valor)]
+        valores.append(a_entero(m.group(1)))
+    if min(valores) <= 0 or sum(valores) != valor:
+        return [(obs, valor)]
+    return list(zip(copias, valores))
+
+
+def copias_que_no_se_reparten(obs, valor: int) -> str:
+    """Por qué un concepto con varias copias de la observación quedó entero.
+
+    Cadena vacía si trae una sola copia o si se repartió. Si no, lo que hay que
+    saber antes de correr el robot: el SIMED puede tenerlo en varias objeciones
+    y, en ese caso, frena la factura con OBJECION_NO_CUADRA.
+    """
+    copias = [c for c in re.split(r"_x000D_", str(obs or ""), flags=re.I) if c.strip()]
+    if len(copias) < 2 or len(glosas_que_junto_el_dgh(obs, valor)) > 1:
+        return ""
+    valores = [_VALOR_DE_LA_COPIA.search(norm(c)) for c in copias]
+    if not all(valores):
+        motivo = "no todas traen su valor"
+    else:
+        suma = sum(a_entero(m.group(1)) for m in valores)
+        motivo = f"sus valores suman {money(suma)} y el concepto vale {money(valor)}"
+    return (
+        f"El DGH trae {len(copias)} copias de la observación en este concepto y {motivo}: "
+        "queda en una sola objeción, como viene. Si en el SIMED son varias, el robot frenará "
+        "esta factura con OBJECION_NO_CUADRA."
+    )
 
 
 def money(v):

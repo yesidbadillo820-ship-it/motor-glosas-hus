@@ -22,6 +22,14 @@ Valor Objetado | Valor Aceptado (0) | Cod Respuesta (RE9901) | Detalle Respuesta
 La numeración 1..N por factura sigue el orden del export, que es el orden de la
 grilla del portal (verificado con el lote del 09-07-2026).
 
+23-11-2026: el DGH junta a veces en un concepto varias glosas que el SIMED
+tiene por separado; la observación trae entonces una copia por glosa, cada una
+con su «$valor». Si esos valores suman exacto el del concepto, cada glosa va en
+su propia fila, con su copia y su valor, y las siguientes se corren de número,
+como en la grilla. Si no suman, o alguna copia no trae valor, el concepto va
+entero y queda el aviso en CONTROL. El MASIVO del Ing. no cambia: va por
+concepto del DGH.
+
 Directriz 03-09-2026: las objeciones con causal CL de glosas Médica o Mixta NO
 se responden con el bot — van a la hoja "PARA GESTION MEDICA" y las trabaja el
 equipo médico a mano (si aceptan la glosa, la nota crédito debe poder cruzar;
@@ -38,7 +46,16 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from glosa_motor import CIERRE_MESA, disp, lo_que_dice_la_entidad, money, norm, redactar
+from glosa_motor import (
+    CIERRE_MESA,
+    copias_que_no_se_reparten,
+    disp,
+    glosas_que_junto_el_dgh,
+    lo_que_dice_la_entidad,
+    money,
+    norm,
+    redactar,
+)
 
 # El espacio que el texto del 17-09 deja para un documento que falta (P-24):
 # «[ANEXAR EL ACTO ADMINISTRATIVO…]». Otros corchetes son del nombre del
@@ -158,6 +175,40 @@ _AFIRMA_QUE_SE_ADJUNTA = re.compile(r"\bSE\s+(?:ANEXAN?|APORTAN?|REMITEN?)\b")
 
 i_fecha = H.index("FacturaCartera.Fecha") if "FacturaCartera.Fecha" in H else None
 
+# 23-11-2026: el DGH junta en un concepto varias glosas que el SIMED tiene por
+# separado (`glosas_que_junto_el_dgh`). Cada una va en su propia fila, con su
+# copia de la observación y su valor, y las que siguen se corren de número,
+# como en la grilla. Lo que no se puede repartir sin adivinar queda entero.
+repartidos, sin_repartir = [], []
+
+
+def glosas_del_export():
+    """Cada glosa del export, ya repartida: (fila, factura, concepto, obs, valor, aviso)."""
+    concepto = defaultdict(int)
+    for r in det.iter_rows(min_row=2, values_only=True):
+        if not r[c["fac"]] or not disp(norm(r[c["ent"]])):
+            continue
+        fac = str(r[c["fac"]]).strip()
+        concepto[fac] += 1
+        valor_concepto = int(r[c["vl"]] or r[c["vh"]] or 0)
+        partes = glosas_que_junto_el_dgh(r[c["ob"]], valor_concepto)
+        if len(partes) > 1:
+            repartidos.append((fac, concepto[fac], len(partes), valor_concepto))
+        for i, (obs, valor) in enumerate(partes, 1):
+            if len(partes) > 1:
+                aviso = (
+                    f"Parte {i} de {len(partes)} del concepto #{concepto[fac]} del DGH "
+                    f"({norm(r[c['gc']])}, {money(valor_concepto)}): el DGH juntó {len(partes)} "
+                    "glosas que el SIMED tiene por separado; el valor es el de su copia de la "
+                    "observación."
+                )
+            else:
+                aviso = copias_que_no_se_reparten(r[c["ob"]], valor_concepto)
+                if aviso:
+                    sin_repartir.append((fac, concepto[fac]))
+            yield r, fac, concepto[fac], obs, valor, aviso
+
+
 seq = defaultdict(int)
 out_rows, tally, dump, excluidas = [], Counter(), [], []
 confirmar, control, confrontar = [], [], []
@@ -169,20 +220,15 @@ MIRAR_EN_LA_HC = (
     "antes de correr el robot: si el código está errado, aceptar y corregir con nota crédito lo decide "
     "usted (DS-05). Mientras tanto sube defendida (DS-03 y DS-04), sin negar lo que dice la historia."
 )
-for r in det.iter_rows(min_row=2, values_only=True):
-    if not r[c["fac"]] or not disp(norm(r[c["ent"]])):
-        continue
-    fac = str(r[c["fac"]]).strip()
+for r, fac, concepto_dgh, obs, valor, de_donde in glosas_del_export():
     code = norm(r[c["gc"]])
     cups = norm(r[c["sc"]])
     serv = norm(r[c["sd"]])
-    valor = int(r[c["vl"]] or r[c["vh"]] or 0)
     # El valor TOTAL de la factura, como lo tiene el sistema de cartera del
     # hospital. Sirve de segunda fuente para el cotejo cuando el PDF no está
     # a la mano: si la factura es de un solo servicio, ese total ES el valor
     # facturado del servicio glosado.
     valor_factura = int(r[i_vf] or 0) if i_vf is not None else 0
-    obs = r[c["ob"]]
     # La numeración es POSICIONAL (el orden de la grilla del portal): las
     # excluidas también cuentan, para que el robot responda cada objeción
     # restante con su número real y jamás toque la CL omitida.
@@ -191,11 +237,11 @@ for r in det.iter_rows(min_row=2, values_only=True):
         excluidas.append(
             [fac, seq[fac], code, f"{cups} - {serv}", valor, norm(obs), profesional_de.get(fac, "")]
         )
-        control.append([fac, seq[fac], code, valor, "CL MÉDICA", "PARA GESTION MEDICA", ""])
+        control.append([fac, seq[fac], code, valor, "CL MÉDICA", "PARA GESTION MEDICA", de_donde])
         continue
     fecha = r[i_fecha] if i_fecha is not None else None
     compra = respuesta_factura_de_compra(fac, code, cups, serv, valor, obs, fecha)
-    aviso = AVISO_DEVOLUCION if fac in devolucion else ""
+    aviso = " ".join(x for x in (de_donde, AVISO_DEVOLUCION if fac in devolucion else "") if x)
     if compra is not None:
         det_txt, aviso_1709, t = compra
         t = f"FACTURA DE COMPRA ({t})"
@@ -243,6 +289,7 @@ for r in det.iter_rows(min_row=2, values_only=True):
         dict(
             factura=fac,
             num=seq[fac],
+            concepto_dgh=concepto_dgh,
             code=code,
             cups=cups,
             serv=serv,
@@ -401,6 +448,21 @@ if confrontar:
         f"CONFRONTAR CON LA HC: {len(confrontar)} objeciones de {len({e[0] for e in confrontar})} "
         f"facturas por {money(sum(e[4] for e in confrontar))} — ya van en 'Respuestas Glosa', "
         "defendidas; mírelas en la historia clínica antes de correr el robot."
+    )
+if repartidos:
+    print(
+        f"REPARTIDAS: {len(repartidos)} conceptos del DGH en {sum(p[2] for p in repartidos)} "
+        f"objeciones de {len({p[0] for p in repartidos})} facturas — el DGH juntó glosas que el "
+        "SIMED tiene por separado; cada una va con su copia de la observación y su valor "
+        "(columna Aviso de CONTROL)."
+    )
+if sin_repartir:
+    print(
+        f"OJO: {len(sin_repartir)} conceptos traen varias copias de la observación que no se "
+        "pueden repartir sin adivinar ("
+        + ", ".join(f"{f} concepto #{k} del DGH" for f, k in sin_repartir)
+        + "): van enteros; si en el SIMED son varias objeciones, el robot frenará esa factura "
+        "con OBJECION_NO_CUADRA."
     )
 dev_en_lote = sorted({r[0] for r in out_rows} & devolucion)
 if dev_en_lote:

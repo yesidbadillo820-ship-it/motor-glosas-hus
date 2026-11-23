@@ -174,7 +174,7 @@ Flags:
 | FALTA_NC: <texto> | acepta valor y el portal no ve la nota crédito: cargarla con `--pantalla rta-glosa` |
 | NC_NO_CUADRA: <texto> | hay nota, pero su valor no es el aceptado de la factura |
 | VALOR_ERRADO | una objeción quedó guardada con otro aceptado; no se envió. Corregir a mano o con `--rehacer` |
-| OBJECION_NO_CUADRA | una objeción del SIMED tiene otro valor objetado que la del Excel; no se contestó ni se envió. Revisar el orden de las objeciones |
+| OBJECION_NO_CUADRA | una objeción del SIMED tiene otro valor objetado que la del Excel; no se contestó ni se envió. Revisar el orden de las objeciones y si el DGH juntó glosas (punto 12 de la sección 10) |
 | TEXTO_CORTADO | el portal cortó el texto de una objeción (o tiene más de 4.000 caracteres); no se confirmó ni se envió. Acortarlo en el Excel |
 | PILOTO_PARCIAL | corrida con `--max-obj`: no se envía |
 | SIN_SOPORTES | se pidieron soportes y la factura no tiene |
@@ -385,6 +385,27 @@ Stop-Process -Name python, py -Force -ErrorAction SilentlyContinue
     en el masivo del Ing., ni las que contestaron completas ni las parciales.
     Las completas suben al SIMED con el texto de la médica (DS-27). Las
     parciales esperan a que se complete el trámite y a la nota crédito.
+12. **El DGH junta glosas que el SIMED tiene por separado (23-11-2026).** En
+    el lote del 23-11, 5 facturas frenaron en el robot con
+    OBJECION_NO_CUADRA: donde el SIMED tiene dos glosas de $11.526, el DGH
+    trae un concepto de $23.052, y las demás objeciones quedan corridas un
+    número. La observación de ese concepto trae una copia por glosa
+    (separadas por `_x000D_`), cada una con su «$valor» al final.
+    - Si esos valores suman exacto el del concepto, `gen_lote.py` pone cada
+      copia en su propia fila, con su valor, en el orden en que vienen, y las
+      siguientes se corren de número, como en la grilla. Las CL de las
+      médicas se reparten igual en PARA GESTION MEDICA, porque también ocupan
+      su lugar en la grilla. En CONTROL, «Aviso» dice de qué concepto del DGH
+      sale cada parte, y el dump lo guarda en `concepto_dgh`.
+    - Si no suman exacto, o alguna copia no trae valor, el concepto va entero
+      y «Aviso» lo dice. Si en el SIMED son varias, el robot frena la factura
+      con OBJECION_NO_CUADRA y se arma su Excel con las fotos de la grilla,
+      como el 23-11.
+    - El masivo del Ing. no cambia: va por concepto del DGH.
+
+    Con las 5 facturas del 23-11 (HUS0000570851, 570858, 573903, 573876 y
+    573454), el Excel sale ahora igual a la grilla del SIMED. Las otras 51
+    facturas del lote salen idénticas.
 
 ## El bot RPA del paquete GI (`bot_lote_dispensario.py`, 04-09-2026)
 
