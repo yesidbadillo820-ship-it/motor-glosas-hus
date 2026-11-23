@@ -39,28 +39,57 @@ Quedó anotado como G-53 en `docs/DECISIONES_DEL_AUDITOR.md`.
 - Cada hoja del trámite se achica lo justo para dejar libre la franja del pie.
   Así, el GI y la factura no tapan nada del documento.
 - Las facturas van en el orden de la lista que se le dio al robot.
-- Un trámite dañado no tumba el paquete. Queda por fuera, y el informe del
-  robot dice cuál fue.
+- Nada de lo que traiga un trámite tumba el paquete, y el informe del robot
+  dice cuál fue:
+  - si está dañado o pide clave para abrirlo, queda por fuera;
+  - si una hoja no se deja copiar, en su lugar queda una hoja con el aviso y
+    con su pie, para que la numeración no se corra.
+- Si el PDF no se puede armar por algo que nadie previó, el robot lo dice y
+  sigue: la carpeta del GI se arma igual y llega a Z:.
 - En `--ensayo` solo avisa cuántos trámites llevaría, y no escribe nada.
 
-Lo de las tres últimas viñetas lo propuso Claude.
+Lo de las cuatro últimas viñetas lo propuso Claude.
+
+**Dos defectos que se encontraron antes de subir** (con pruebas armadas a
+propósito):
+- **Un trámite con clave tumbaba el robot.** PyMuPDF lo abría, pero al copiar
+  la hoja decía «document closed or encrypted». El robot se caía antes de
+  copiar la carpeta a Z:.
+- **El pie salía con las tildes dañadas** («PÆgina 1 de 1») cuando el trámite
+  traía su propia letra con el mismo nombre interno que la del pie («helv»).
+  Ahora el pie se escribe antes de pegar la hoja.
+
+La primera batería de este tema (la del commit 3c337eac) se detuvo a
+propósito cuando iba en el 40 %: la rama iba a cambiar con estos arreglos. Esa
+corrida no cuenta, ni como VERDE ni como ROJO (G-51).
 
 **Lo que no se tocó:** el Word de pantallazos de COOSALUD
 (`tools/evidencias_a_word.py`) sigue igual. No es el PDF del GI. Si Yesid quiere que
 también lleve carátula, es otro cambio.
 
 **Qué se probó (en la nube, con datos inventados):**
-- `test_carpeta_gi_gr.py`: 26 pruebas, todas pasan. 4 son nuevas: la carátula
-  y el pie; el ensayo, que no escribe; que con `--copiar` llegue a Z:; y que un
-  trámite dañado se avise y no tumbe el paquete. Para eso, las pruebas ahora
-  arman PDF de verdad, en vez de archivos que solo decían «%PDF».
+- `test_carpeta_gi_gr.py`: 27 pruebas, todas pasan. 5 son nuevas:
+  - la carátula y el pie;
+  - el ensayo, que no escribe;
+  - que con `--copiar` llegue a Z:;
+  - que un trámite dañado se avise y no tumbe el paquete;
+  - que si el PDF falla por algo imprevisto, la carpeta llegue a Z: igual.
+
+  Para eso, las pruebas ahora arman PDF de verdad, en vez de archivos que
+  solo decían «%PDF».
+- `test_evidencias_a_pdf.py`: 3 pruebas nuevas de `consolidar_pdfs()`:
+  - el que pide clave queda por fuera y se dice;
+  - una hoja que no se copia deja su aviso, y la cuenta no se corre;
+  - el pie sale bien aunque el trámite traiga la misma letra.
+
+  Con el código de antes fallan la primera y la tercera.
 - `test_bot_lote_dispensario.py`: 18 pruebas, todas pasan. 2 son nuevas:
   - el PDF se llama `<GI>.pdf` y trae la carátula y el pie. Solo entran los
     pantallazos de hoy y de esas facturas. Esta prueba falla con el código de
     antes;
   - sin pantallazos de hoy, no hay PDF.
 - Las vecinas: `test_evidencias_a_pdf.py`, `test_armar_gi_notificacion.py`, el
-  catálogo de robots y el lote sin contrato. En total, 306 pruebas pasaron.
+  catálogo de robots y el lote sin contrato.
 - Se armó a mano un `_SOPORTES.pdf` de prueba y se miró cómo quedaba: la
   carátula derecha, como la del 5738, y el pie «GI-33-5679-2026 · HUS554729 …
   Página 1 de 4».
@@ -81,11 +110,13 @@ también lleve carátula, es otro cambio.
   - `_pie()` escribe «GI · factura»;
   - `consolidar_pdfs()` es nueva: une PDF con PyMuPDF, con la carátula de
     reportlab del tamaño de la primera hoja, cada hoja achicada con
-    `show_pdf_page` y el pie con `insert_text`. Devuelve
-    `(hojas, dañados)`.
+    `show_pdf_page` y el pie con `insert_text`, escrito antes de pegar la
+    hoja. Prueba la clave vacía de un PDF protegido, y una hoja que no se
+    copia deja su aviso. Devuelve `(hojas, facturas que entraron, dañados)`.
 - `tools/carpeta_gi_gr.py`: `armar_pdf_de_soportes()` se llama después de
-  `armar()`. En ensayo no escribe, y si falta una librería lo dice. Además,
-  agrega el PDF al plan, para que `--copiar` lo lleve.
+  `armar()`. En ensayo no escribe. Si falta una librería, o si el PDF falla
+  por cualquier otra cosa, lo dice y el robot sigue. Además, agrega el PDF al
+  plan, para que `--copiar` lo lleve.
 - `tools/glosas_dispensario/bot_lote_dispensario.py`: `evidencias_a_pdf()` usa
   `consolidar()` de `tools/evidencias_a_pdf.py` (antes, Pillow) y escribe
   `<GI>.pdf`.
@@ -93,5 +124,6 @@ también lleve carátula, es otro cambio.
   `<GI>_SOPORTES.pdf`.
 - `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`: el paso 7 dice el nombre nuevo.
 - `docs/DECISIONES_DEL_AUDITOR.md`: G-53 nueva, y P-27 resuelta.
-- Pruebas: `tests/test_tools/test_carpeta_gi_gr.py` (PDF de verdad, más 4
-  nuevas) y `tests/test_tools/test_bot_lote_dispensario.py` (2 nuevas).
+- Pruebas: `tests/test_tools/test_carpeta_gi_gr.py` (PDF de verdad, más 5
+  nuevas), `tests/test_tools/test_evidencias_a_pdf.py` (3 nuevas) y
+  `tests/test_tools/test_bot_lote_dispensario.py` (2 nuevas).

@@ -733,10 +733,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - **`armar_gi_notificacion.py`** (el GI de la notificación, del Dispensario y
     de COOSALUD) ya salía así: de ahí salió el 5738. No cambió.
 
-  *Lo propuso Claude:* los trámites van en el orden de la lista de facturas del
-  GI. Si un PDF está dañado, queda por fuera y se avisa cuál, sin tumbar el
-  paquete. El Word de pantallazos de COOSALUD (`tools/evidencias_a_word.py`)
-  no es el PDF del GI y no se tocó.
+  *Lo propuso Claude:*
+  - los trámites van en el orden de la lista de facturas del GI;
+  - nada de lo que traiga un trámite tumba el paquete, y siempre se dice cuál
+    fue: si está dañado o pide clave, queda por fuera; si una hoja no se deja
+    copiar, en su lugar queda una hoja con el aviso;
+  - si el PDF no se puede armar, el robot lo dice y sigue: la carpeta llega
+    a Z: igual.
+
+  El Word de pantallazos de COOSALUD (`tools/evidencias_a_word.py`) no es el
+  PDF del GI y no se tocó.
 
   *(23-11-2026 · chat de ese día · `tools/evidencias_a_pdf.py`,
   `tools/carpeta_gi_gr.py`, `tools/glosas_dispensario/bot_lote_dispensario.py`)*
