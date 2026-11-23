@@ -12,7 +12,8 @@
       "pdf_de_la_factura": "Cómo se llama el PDF de la factura: una abreviatura (FVS, FV, FDE) o «solo_numero» (HUS576677.pdf).",
       "extensiones_en_minuscula": "true si la entidad no recibe extensiones en mayúscula (.PDF).",
       "a_mano": "Lo que pide el instructivo y el motor no hace: lo hace el radicador.",
-      "por_confirmar": "Lo que el instructivo no dice con todas las letras y el motor supuso. Se muestra en la validación de cada paquete hasta que Cartera lo confirme."
+      "por_confirmar": "Lo que el instructivo no dice con todas las letras y el motor supuso. Se muestra en la validación de cada paquete hasta que Cartera lo confirme.",
+      "confirmado": "Lo que estuvo por confirmar y Cartera ya confirmó, con la fecha de la decisión. No sale en la validación del paquete: queda para saber de dónde salió la regla."
     }
   },
   "entidades": [
@@ -68,9 +69,10 @@
         "El RIPS se mira aparte, en «Trazabilidad RIPS» del portal.",
         "Al terminar se descarga el certificado de radicación."
       ],
-      "por_confirmar": [
-        "El instructivo dice «el archivo nombrado con el #factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo.",
-        "El instructivo solo dice que el FEV se llama FVS: el PDF de la factura se llamó FVS_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes."
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo dice «el archivo nombrado con el #factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo. (Yesid lo confirmó el 23-11-2026: PN-76.)",
+        "El instructivo solo dice que el FEV se llama FVS: el PDF de la factura se llamó FVS_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes. (Yesid lo confirmó el 23-11-2026: PN-76.)"
       ]
     },
     {
@@ -98,9 +100,10 @@
         "Los JSON los carga Facturación: no van en el comprimido.",
         "El comprimido se sube por FileZilla."
       ],
-      "por_confirmar": [
-        "El instructivo dice «se nombra con el numero de la factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo.",
-        "El instructivo solo dice que el FEV se llama FV: el PDF de la factura se llamó FV_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes."
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo dice «se nombra con el numero de la factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo. (Yesid lo confirmó el 23-11-2026: PN-76.)",
+        "El instructivo solo dice que el FEV se llama FV: el PDF de la factura se llamó FV_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes. (Yesid lo confirmó el 23-11-2026: PN-76.)"
       ]
     },
     {
@@ -129,8 +132,9 @@
         "El RIPS se carga aparte.",
         "Se toma pantallazo del número de radicado y del estado «radicado»."
       ],
-      "por_confirmar": [
-        "El instructivo dice «lo nombramos con el #factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo."
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo dice «lo nombramos con el #factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo. (Yesid lo confirmó el 23-11-2026: PN-76.)"
       ]
     },
     {
@@ -161,8 +165,10 @@
         "El certificado de radicación puede tardar un día: se baja en «Mis cargues»."
       ],
       "por_confirmar": [
-        "El instructivo dice «nit_#factura» y no dice cuál NIT: se usó el del hospital (900006037), como en el instructivo de ASMET SALUD.",
         "El instructivo dice «solo con el numero de la factura»: el PDF de la factura se llamó HUS{numero}.pdf, con el prefijo."
+      ],
+      "confirmado": [
+        "El instructivo dice «nit_#factura» y no dice cuál NIT: se usó el del hospital (900006037), como en el instructivo de ASMET SALUD. (Yesid lo confirmó el 23-11-2026: PN-76.)"
       ]
     },
     {
@@ -187,8 +193,9 @@
       "a_mano": [
         "Los JSON se comprimen y se renombran como dice la hoja 6 del manual de la entidad. El motor todavía no lo hace: hágalo a mano, con el manual a la vista."
       ],
-      "por_confirmar": [
-        "El instructivo solo dice que el FEV se llama FDE: el PDF de la factura se llamó FDE_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes."
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo solo dice que el FEV se llama FDE: el PDF de la factura se llamó FDE_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes. (Yesid lo confirmó el 23-11-2026: PN-76.)"
       ]
     },
     {
@@ -211,8 +218,9 @@
       "a_mano": [
         "Los soportes van en UN SOLO PDF y nada se comprime. El motor deja la carpeta con cada soporte: únalos con «Unir PDF», de la caja de Herramientas PDF."
       ],
-      "por_confirmar": [
-        "El instructivo se llama «SUMIMEDICAL - MAISFEN». El motor solo lo aplica a SUMIMEDICAL (NIT 900033371): MAISFEN no está en la ficha de entidades."
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo se llama «SUMIMEDICAL - MAISFEN». El motor solo lo aplica a SUMIMEDICAL (NIT 900033371): MAISFEN no está en la ficha de entidades. (Yesid lo confirmó el 23-11-2026: PN-76.)"
       ]
     },
     {
