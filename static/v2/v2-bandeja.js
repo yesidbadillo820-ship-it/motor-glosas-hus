@@ -162,9 +162,9 @@
   // Lo que dice la dirección al entrar. Una dirección con «pestana» es el sitio
   // completo (la escribió esta pantalla: un enlace compartido, «Atrás», una
   // recarga): lo que no trae vuelve a su valor de siempre. Sin «pestana» (el
-  // menú, el buscador de arriba, los enlaces de Inicio y de otras pantallas) se
-  // queda la pestaña, la causal, la entidad y el alcance de esta visita, como
-  // antes, y se toma lo que traiga.
+  // menú, el buscador de arriba, los enlaces de Inicio y de otras pantallas)
+  // abre en «Abiertas» (T0.3, encargo del 23-11), se quedan la causal, la
+  // entidad y el alcance de esta visita, y se toma lo que traiga.
   function leerLaDireccion(params) {
     if (!filtros.alcance) filtros.alcance = alcancePorDefecto();
     if (params.has('pestana')) {
@@ -172,15 +172,21 @@
       filtros.alcance = alcancePorDefecto();
       filtros.causal = '';
       filtros.entidad = V2.entidad();
-    } else if (params.get('veredicto') === 'LISTO') {
-      // Los enlaces de Inicio: «Revisar» (listas), «Ver los no listos» y «Priorizar».
-      aplicarPestana('listas');
-    } else if (params.get('veredicto') === 'NO_LISTO') {
-      aplicarPestana('nolistas');
-    } else if (params.get('vencidas')) {
-      aplicarPestana('vencidas');
-    } else if (params.get('vence')) {
-      aplicarPestana('vencen');
+    } else {
+      // T0.3 (encargo del 23-11-2026): sin pestaña en la dirección, la bandeja
+      // abre en «Abiertas». Antes se quedaba en la de esta visita (lo había
+      // propuesto Claude el 20-11). Los enlaces viejos la cambian, como siempre.
+      aplicarPestana('abiertas');
+      if (params.get('veredicto') === 'LISTO') {
+        // Los enlaces de Inicio: «Revisar» (listas), «Ver los no listos» y «Priorizar».
+        aplicarPestana('listas');
+      } else if (params.get('veredicto') === 'NO_LISTO') {
+        aplicarPestana('nolistas');
+      } else if (params.get('vencidas')) {
+        aplicarPestana('vencidas');
+      } else if (params.get('vence')) {
+        aplicarPestana('vencen');
+      }
     }
     var alcance = params.get('alcance');
     if (alcance === 'mias' || alcance === 'todas') filtros.alcance = alcance;
@@ -223,6 +229,7 @@
   // ── La pantalla ─────────────────────────────────────────────────────
   function mostrar(cont, params) {
     leerLaDireccion(params);
+    buscadaEnSuPagina = null; // T2.3: una dirección nueva vuelve a buscar su glosa
     // La dirección queda en el formato nuevo, con todo el sitio (F-07).
     fijarDireccion();
     restaurarFila = true;
@@ -254,7 +261,7 @@
       // Y el buscador acepta también el número de la glosa (#8814) y el NIT.
       '<input class="v2-control bj-buscar" id="bj-q" type="search" placeholder="Factura, radicado, paciente, NIT o #glosa" aria-label="Buscar" value="' + esc(filtros.q) + '"/>' +
       '</div>' +
-      '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + V2.cargando('Trayendo las glosas…') + '</div></section>' +
+      '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + esqueletoDeLaLista() + '</div></section>' +
       '<section class="v2-ficha" id="bj-ficha" aria-label="Ficha de la glosa" aria-live="polite">' +
       '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Escoja una glosa', 'A la derecha sale todo lo del caso, listo para responder o radicar.') + '</div>' +
       '</section></div></div>';
@@ -269,6 +276,7 @@
         filtros.entidad = cont.querySelector('#bj-entidad').value.trim();
         filtros.q = cont.querySelector('#bj-q').value.trim();
         filtros.pagina = 1;
+        igualarLaBarra(cont);
         fijarDireccion();
         cargarCifras(cont);
         cargarLista(cont);
@@ -291,6 +299,43 @@
   // Las entidades que el motor conoce (las de las glosas, las de las actas y
   // el catálogo), para la lista del filtro de entidad. Se piden una vez por
   // visita a la página; si no llegan, el campo sigue sirviendo a mano.
+  // T0.1 (encargo del 23-11-2026): la casilla de la entidad y la barra de arriba
+  // dicen lo mismo. La barra solo tiene nombres completos, así que:
+  // - si lo escrito es una entidad de la lista (sin importar mayúsculas, tildes
+  //   ni espacios de más), la casilla queda con su nombre y la barra la toma;
+  // - si es parte de un nombre, o nada, la barra queda en «Todas las entidades»
+  //   y la casilla sigue buscando por la parte escrita (F3, 20-11).
+  // El camino de la barra a la casilla ya existía (v2:entidad-de-arriba).
+  function igualarLaBarra(cont) {
+    var escrito = filtros.entidad;
+    if (!escrito) {
+      V2.fijarEntidad('');
+      return;
+    }
+    (entidadesConocidas || Promise.resolve([])).then(function (nombres) {
+      if (filtros.entidad !== escrito) return; // ya escribió otra cosa
+      var exacto =
+        nombres.filter(function (n) {
+          return nombreLimpio(n) === nombreLimpio(escrito);
+        })[0] || '';
+      V2.fijarEntidad(exacto);
+      if (exacto && exacto !== escrito) {
+        var casilla = cont.querySelector('#bj-entidad');
+        if (casilla && casilla.value.trim() === escrito) casilla.value = exacto;
+        filtros.entidad = exacto;
+        fijarDireccion();
+      }
+    });
+  }
+  function nombreLimpio(t) {
+    return String(t || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+  }
+
   var entidadesConocidas = null;
   function llenarEntidades(cont) {
     if (!entidadesConocidas) {
@@ -465,7 +510,7 @@
   function cargarLista(cont) {
     var caja = cont.querySelector('#bj-lista');
     var mio = ++pedidoLista;
-    caja.innerHTML = V2.cargando('Trayendo las glosas…');
+    caja.innerHTML = esqueletoDeLaLista();
     api(rutaDeLaLista(30, filtros.pagina))
       .then(function (d) {
         if (mio !== pedidoLista) return; // llegó tarde: ya se pidió otra
@@ -490,6 +535,14 @@
   // 17-11-2026 (recorrido, paso 8): con «Abiertas» vacía y glosas ratificadas,
   // la pantalla decía «¡Todo al día!». Una ratificada no cuenta como abierta
   // (va a conciliación), pero está ahí con su fecha: se dice dónde verla.
+  // T1.6 (encargo del 23-11-2026): mientras llegan las glosas, ocho renglones del
+  // alto de una fila, para que la pantalla no salte al llegar los datos. Llevan su
+  // propia clase y no .bj-fila: el teclado y las pruebas cuentan las filas de verdad.
+  function esqueletoDeLaLista() {
+    var renglon = '<div class="bj-fila-esqueleto" aria-hidden="true"><span></span><span></span><span></span></div>';
+    return '<div class="v2-panel bj-esqueleto" role="status"><span class="v2-sr">Trayendo las glosas…</span>' + new Array(9).join(renglon) + '</div>';
+  }
+
   function vacioDeLaLista() {
     var conFiltro = filtros.q || filtros.entidad || filtros.causal;
     var abiertas = filtros.pestana === 'abiertas';
@@ -536,7 +589,7 @@
           var servicio = [g.cups, g.servicio].filter(Boolean).join(' · ');
           return (
             '<a class="bj-fila' + (String(g.id) === String(elegida) ? ' bj-elegida' : '') + '" role="option" aria-selected="' +
-            (String(g.id) === String(elegida)) + '" href="' + esc(direccion(String(g.id))) + '" data-glosa="' + g.id + '">' +
+            (String(g.id) === String(elegida)) + '" id="bj-fila-' + g.id + '" href="' + esc(direccion(String(g.id))) + '" data-glosa="' + g.id + '">' +
             '<span class="bj-f1"><b class="v2-factura">' + esc(g.factura || '—') + '</b><span class="bj-entidad" title="' +
             esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad_corta || g.entidad || '—') + '</span>' +
             '<span class="v2-plata">' + V2.cop(g.valor_objetado) + '</span></span>' +
@@ -554,12 +607,22 @@
       '<span class="v2-paginas-botones"><span class="v2-mono" style="margin-right:6px">Pág ' + d.pagina + ' de ' + paginas + '</span>' +
       '<button type="button" data-pag="-1" aria-label="Página anterior"' + (d.pagina <= 1 ? ' disabled' : '') + '>' + icono('izquierda') + '</button>' +
       numerosDePagina(d.pagina, paginas) +
-      '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button></span></div></div>';
+      '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button>' +
+      // T2.4 (encargo del 23-11-2026): saltar a una página escribiendo su número.
+      (paginas > 1
+        ? '<label class="bj-ir-a">Ir a la página <input type="number" min="1" max="' + paginas + '" inputmode="numeric" data-ir-a aria-label="Ir a la página (1 a ' + paginas + ')"/></label>'
+        : '') +
+      '</span></div></div>';
     // 30-10-2026: con «HUS0000561312» buscado, la ficha seguía en otra factura
     // (la que estaba abierta antes de buscar). Si lo que se buscó no la trae,
     // se abre la primera de lo buscado.
     if (filtros.q && d.items.length && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
       elegirFila(cont, caja, caja.querySelector('.bj-fila'));
+    }
+    // T2.3 (encargo del 23-11-2026): al entrar por un enlace, la glosa que no está
+    // en esta página se busca en la suya, con los mismos filtros.
+    if (restaurarFila && elegida && !filtros.q && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
+      buscarLaElegida(cont, caja);
     }
     caja.querySelectorAll('.bj-fila').forEach(function (a) {
       a.onclick = function (e) {
@@ -567,6 +630,35 @@
         elegirFila(cont, caja, a);
       };
     });
+    // T2.6 (encargo del 23-11-2026): la lista se recorre con el teclado.
+    var listbox = caja.querySelector('[role="listbox"]');
+    if (listbox) {
+      listbox.addEventListener('keydown', function (e) {
+        teclaEnLaLista(cont, caja, e);
+      });
+      listbox.addEventListener('focusin', function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('bj-fila')) listbox.setAttribute('aria-activedescendant', e.target.id);
+      });
+    }
+    // T2.4: «Ir a la página»: un número fuera de las páginas va a la más cercana.
+    var irA = caja.querySelector('[data-ir-a]');
+    if (irA) {
+      irA.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var n = parseInt(irA.value, 10);
+        if (!(n > 0)) n = 1;
+        n = Math.min(Math.max(n, 1), paginas);
+        if (n === filtros.pagina) {
+          irA.value = '';
+          return;
+        }
+        filtros.pagina = n;
+        fijarDireccion();
+        cargarLista(cont);
+        caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    }
     caja.querySelectorAll('[data-pag]').forEach(function (b) {
       b.onclick = function () {
         filtros.pagina += Number(b.getAttribute('data-pag'));
@@ -608,6 +700,61 @@
       var fila = caja.querySelector('.bj-elegida');
       if (fila) fila.scrollIntoView({ block: 'center' });
     }
+  }
+
+  // T2.3 (encargo del 23-11-2026): la glosa del enlace (`glosa=…`) que no está en la
+  // página que se pintó se busca en la suya (/bandeja-glosas/ubicacion, con los
+  // mismos filtros de la lista) y la lista va allá. Una sola vez por glosa, para no
+  // dar vueltas. Si no está en esta lista, se dice, y su ficha sigue abierta.
+  var buscadaEnSuPagina = null;
+  function buscarLaElegida(cont, caja) {
+    var id = String(elegida);
+    if (buscadaEnSuPagina === id) return;
+    buscadaEnSuPagina = id;
+    var ruta = rutaDeLaLista(30, filtros.pagina).replace('/bandeja-glosas?', '/bandeja-glosas/ubicacion?glosa=' + encodeURIComponent(id) + '&');
+    api(ruta)
+      .then(function (u) {
+        if (String(elegida) !== id) return; // ya abrió otra
+        if (u.pagina > 0 && u.pagina !== filtros.pagina) {
+          filtros.pagina = u.pagina;
+          restaurarFila = true;
+          fijarDireccion();
+          cargarLista(cont);
+        } else if (u.pagina === 0 && caja.isConnected) {
+          var aviso = document.createElement('div');
+          aviso.className = 'bj-no-esta';
+          aviso.setAttribute('role', 'status');
+          aviso.textContent = 'La glosa #' + id + ' no está en «' + pestanaDe(filtros.pestana).t + '» con estos filtros. Su ficha sigue abierta a la derecha.';
+          caja.insertBefore(aviso, caja.firstChild);
+        }
+      })
+      .catch(function () {}); // sin la ubicación, la lista queda como estaba
+  }
+
+  // T2.6 (encargo del 23-11-2026): las flechas mueven el foco de fila en fila,
+  // Inicio y Fin van a la primera y a la última, y Enter (lo de siempre en un
+  // enlace) o la barra espaciadora abren la ficha. El lector de pantalla oye en qué
+  // fila va (aria-activedescendant). Tab no se toca, y la fila sigue siendo un
+  // enlace (el clic del medio y «copiar enlace» dependen de eso).
+  function teclaEnLaLista(cont, caja, e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var filas = Array.prototype.slice.call(caja.querySelectorAll('.bj-fila'));
+    var i = filas.indexOf(document.activeElement);
+    if (i < 0) return;
+    var destino = null;
+    if (e.key === 'ArrowDown') destino = filas[Math.min(i + 1, filas.length - 1)];
+    else if (e.key === 'ArrowUp') destino = filas[Math.max(i - 1, 0)];
+    else if (e.key === 'Home') destino = filas[0];
+    else if (e.key === 'End') destino = filas[filas.length - 1];
+    else if (e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      elegirFila(cont, caja, filas[i]);
+      return;
+    } else return;
+    e.preventDefault();
+    enfocarFila(destino);
+    var listbox = caja.querySelector('[role="listbox"]');
+    if (listbox) listbox.setAttribute('aria-activedescendant', destino.id);
   }
 
   // La fila escogida: se marca y se abre su ficha.
@@ -876,8 +1023,9 @@
     if (editor && (f.valores.aceptado || 0) > 0) mas.push({ k: 'nota', t: c.numero_nota_credito ? 'Editar la nota crédito' : 'Agregar la nota crédito', ico: 'nota' });
     mas.push({ k: 'conciliacion', t: 'Mesa de conciliación ↗', ico: 'conciliaciones' });
     if (coord) {
-      mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario' });
-      mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true });
+      // T3.4 (encargo del 23-11-2026): van juntas, debajo del rótulo «Zona delicada».
+      mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario', delicada: true });
+      mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true, delicada: true });
     }
     return { principales: principales, mas: mas };
   }
@@ -972,8 +1120,12 @@
         ? '<div class="fx-mas"><button type="button" class="btn-secondary btn-sm fx-mas-btn" id="fx-mas-btn" aria-haspopup="menu" aria-expanded="false" ' +
           'aria-label="Más acciones" title="Más acciones">' + icono('mas_opciones') + '</button>' +
           '<div class="fx-menu oculto" role="menu" id="fx-menu">' +
-          acc.mas.map(function (a) {
-            return '<button type="button" role="menuitem" class="fx-menu-item' + (a.peligro ? ' fx-peligro' : '') + '" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
+          acc.mas.map(function (a, i) {
+            // T3.4: antes de la primera delicada, el separador con su rótulo.
+            var zona = a.delicada && !(i > 0 && acc.mas[i - 1].delicada)
+              ? '<div class="fx-menu-zona" role="separator" aria-label="Zona delicada">Zona delicada</div>'
+              : '';
+            return zona + '<button type="button" role="menuitem" class="fx-menu-item' + (a.peligro ? ' fx-peligro' : '') + '" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
           }).join('') + '</div></div>'
         : '') +
       '</div>' +
@@ -1130,6 +1282,7 @@
   }
 
   // ── Las acciones ────────────────────────────────────────────────────
+  var cerrarFuera = null; // T3.3: el único oyente de «clic afuera» del menú
   function activarAcciones(cont, caja, f) {
     var menu = caja.querySelector('#fx-menu');
     var botonMas = caja.querySelector('#fx-mas-btn');
@@ -1149,10 +1302,20 @@
           if (primero) primero.focus();
         }
       };
-      document.addEventListener('click', function cerrarFuera(e) {
-        if (!caja.contains(botonMas)) return document.removeEventListener('click', cerrarFuera);
+      // T3.3 (encargo del 23-11-2026): un solo oyente de «clic afuera» en el
+      // documento. Antes cada ficha dejaba el suyo, y al recorrer 40 glosas con J y
+      // K quedaban 40 vivos hasta el siguiente clic. El de la ficha anterior se quita
+      // antes de poner el de esta.
+      if (cerrarFuera) document.removeEventListener('click', cerrarFuera);
+      cerrarFuera = function (e) {
+        if (!caja.contains(botonMas)) {
+          document.removeEventListener('click', cerrarFuera);
+          cerrarFuera = null;
+          return;
+        }
         if (!menu.contains(e.target)) cerrarMenu();
-      });
+      };
+      document.addEventListener('click', cerrarFuera);
       menu.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
           cerrarMenu();
