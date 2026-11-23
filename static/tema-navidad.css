@@ -458,17 +458,22 @@
      (o llegar con el teclado) le cae una capa gruesa, y el botón elegido la
      conserva. La nieve va en el borde de arriba, sobre el relleno del botón,
      y nunca encima de la letra. Sin animación si el equipo pide menos
-     movimiento. */
+     movimiento.
+     T1.1 del encargo del 23-11-2026: la capa fina rayaba los nombres (7 px a
+     -3 px, en renglones de 34 px): queda de 3 px, a -1 px y más transparente.
+     La gruesa (la del mouse, el foco y el elegido) sigue de 10 px: está en un
+     solo renglón a la vez y no toca la letra. La nieve sigue (la pidió Yesid
+     el 06-11). */
   html[data-skin="navidad"] .pagina-v2 .sidebar-nav .sn-item::after {
     content: "";
     position: absolute;
     left: 6px;
     right: 6px;
-    top: -3px;
-    height: 7px;
+    top: -1px;
+    height: 3px;
     pointer-events: none;
     background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'><path d='M0 7Q3 1.5 9 2.6Q14 0.4 20 2.2Q27 0 34 2.4Q41 0.8 48 2.2Q56 0 64 2.6Q71 0.6 78 2Q86 0 94 2.4Q101 0.8 108 2.2Q116 0 124 2.6Q131 0.6 138 2.2Q146 0 154 2.4Q161 0.8 168 2.2Q176 0 184 2.6Q191 0.6 196 2.4Q200 3 200 7V8Q190 8.6 180 8Q176 11.6 172 8Q140 8.6 110 8Q106 10.6 102 8Q70 8.6 40 8Q36 11.8 32 8Q12 8.6 0 8Z' fill='%23FFFFFF'/></svg>") left top / 64px 100% repeat-x;
-    opacity: 0.62;
+    opacity: 0.22;
     transform-origin: top center;
     transition: opacity 0.25s ease, transform 0.25s ease, height 0.25s ease;
   }

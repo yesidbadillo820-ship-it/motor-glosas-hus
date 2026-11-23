@@ -550,3 +550,65 @@ def test_la_tarifa_contractual_documentada_tambien_es_otro_documento():
         _obs("SE OBJETA LA DIFERENCIA FRENTE A LA TARIFA CONTRACTUAL DOCUMENTADA")
     )
     assert propuesta == documentada and "OTRO DOCUMENTO" in documentada.upper()
+
+
+# ─── Lote del 23-11-2026 (ENTREGA_GLOSAS_YESID, 58 facturas) ───────────────
+# Tal como llegaron en el export del DGH (hoja «detallado»).
+CONTRATO_VF_440 = (
+    "TA0801 TARIFAS-APOYO DIAGNÓSTICO - LOS CARGOS POR APOYO DIAGNÓSTICO QUE VIENEN RELACIONADOS O "
+    "JUSTIFICADOS EN LOS SOPORTES DE COBRO PRESENTAN DIFERENCIAS CON LOS VALORES PACTADOS O "
+    "ESTABLECIDOS POR LA NORMA.: SE GLOSA MVC EN TIROXINA LIBRE. EXCEDE VALOR PACTADO EN CONTRATO VF "
+    "440 DE 2025 EL CUAL SE ENCUENTRA VIGENTE$4417"
+)
+TROCAR_REUTILIZABLE = (
+    "TA0601 TARIFAS-DISPOSITIVOS MÉDICOS - LOS CARGOS POR DISPOSITIVOS MÉDICOS QUE VIENEN "
+    "RELACIONADOS O JUSTIFICADOS EN LOS SOPORTES DE COBRO PRESENTAN DIFERENCIAS CON LOS VALORES "
+    "PACTADOS O ESTABLECIDOS POR LA NORMA: SE GLOSA VALOR COMPLETO E TROCAR DE 5.5 X 100MM "
+    "DISPOSITIVO MEDICO REUTILIZABLE SE RECONODE LA TERERA PARTE DEL VALOR FACTURADO. SE GLOSA LA "
+    "DIFERENCIA$719733"
+)
+
+
+def test_el_contrato_vf_440_tambien_es_otro_documento():
+    """38 glosas del 23-11 dicen «CONTRATO VF 440 DE 2025»: es el mismo caso de
+    «CONTRATO 440», y el escrito sigue sin nombrar el contrato (DS-09)."""
+    texto, tipo = gm.redactar(
+        "HUS0000575779", "TA0801", "904921", "TIROXINA LIBRE", 4417, CONTRATO_VF_440
+    )
+    assert tipo == "TARIFA"
+    assert "OTRO DOCUMENTO" in texto
+    assert "440" not in texto and "$" not in texto
+
+
+def test_el_contrato_vf_440_negado_no_cuenta_como_otro_documento():
+    texto, _ = gm.arg_tarifa_sin_contrato(
+        _obs("SE OBJETA EXCEDENTE POR MVC TARIFA NO INCLUIDA EN CONTRATO VF 440")
+    )
+    assert "OTRO DOCUMENTO" not in texto.upper()
+
+
+@pytest.mark.parametrize("con_contrato", [False, True])
+def test_el_dispositivo_reutilizable_se_contesta(con_contrato):
+    """HUS0000576393 #4 y #5: la entidad reconoce un tercio de un trocar porque
+    dice que es reutilizable. Se contesta lo que la objeción no trae, sin
+    afirmar que el trocar sea de un solo uso, porque nadie lo cotejó."""
+    texto, tipo = gm.redactar(
+        "HUS0000576393",
+        "TA0601",
+        "FMQ3493",
+        "TROCAR DE 5.5X100MM",
+        719733,
+        TROCAR_REUTILIZABLE,
+        con_contrato=con_contrato,
+    )
+    assert tipo == "TARIFA_DISPOSITIVO"
+    assert "AFIRMA QUE EL DISPOSITIVO ES REUTILIZABLE" in texto
+    assert "UN SOLO USO" not in texto and "$" not in texto
+    assert ("440" in texto) is con_contrato
+
+
+def test_sin_la_palabra_reutilizable_la_plantilla_de_dispositivos_queda_igual():
+    obs = "TA0601 TARIFAS-DISPOSITIVOS MÉDICOS: SE GLOSA MAYOR VALOR EN TROCAR$719733"
+    texto, _ = gm.redactar("HUS0000576393", "TA0601", "FMQ3493", "TROCAR", 719733, obs)
+    assert "REUTILIZABLE" not in texto
+    assert gm.argumento("TARIFA_DISPOSITIVO", obs) == gm.argumento("TARIFA_DISPOSITIVO")

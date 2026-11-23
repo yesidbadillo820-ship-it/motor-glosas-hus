@@ -248,7 +248,9 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
   - el valor de la nota (XML) es lo que acepta el acta.
 - Para cada nota lista arma `<NOTAS>\<NE>\` con NC_, XML_ (el
   AttachedDocument `ad*.xml`) y CUV_ (HUS corto), y la anota en
-  `lista_notas_acta_<N>.csv`. La que no cuadra queda en
+  `lista_notas_acta_<N>.csv`. Desde el 23-11-2026 `<NE>` va con el número
+  completo, como el Ministerio y la carpeta del share (`NCDGH338192\`,
+  `NC_NCDGH338192_HUS456714.pdf`…), como pide DS-23 desde el 10-11. La que no cuadra queda en
   `reporte_notas_acta_<N>.csv` con el porqué y no se copia. Los estados son
   VALOR_NO_CUADRA, CUV_RECHAZADO, SIN_RIPS, NOTA_DISTINTA_AL_ACTA,
   SIN_NOTA_EN_SHARE, PDF_ILEGIBLE, NOTA_SIN_ACEPTADO_EN_EL_ACTA, entre otros;
@@ -258,6 +260,23 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
 - Si el acta dice que lo aceptado ya salió en un trámite anterior (acta 910,
   HUS0000486731, nota 248222 de abril), la nota sale con un «OJO».
 - Al final sugiere el piloto: la nota de menor valor sin avisos.
+
+**Sin el Excel del acta (23-11-2026, acta 918).** Yesid no lo tenía y pidió:
+«hagalo con el reporte». El bot lee entonces el reporte de notas del DGH
+(CRRPNOTA, el Excel que exporta Cartera) en lugar del acta:
+
+    cd C:\motor-glosas\repo
+    py tools\notas_acta_dispensario.py --reporte-dgh "<notas_dispensario.xlsx>" --numero-acta 918 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+
+- Entran las notas cuya observación nombra el acta («SEGÚN ACTA DE
+  CONCILIACION Nº 918»), si están «Confirmado» y son crédito.
+- Una que siga «Registrado» no tiene número electrónico ni CUV. Sale con un
+  «OJO» y no entra.
+- Todo lo demás es igual: el PDF, el share, el RIPS, el CUV y las carpetas.
+- La diferencia es una sola, y la salida la dice: sin el acta, el valor de la
+  nota (XML) se compara con su valor en el DGH, no con lo que acepta el acta.
+- Si falta el archivo (el acta o el reporte) o la carpeta de los PDF, el bot
+  lo dice y para. Antes se caía con un error de Python.
 
 Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
 `--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`
@@ -341,7 +360,22 @@ Lo que hace el robot desde ese día:
   quedan subidos, da Confirmar a la ventanita y mira si sale el «RESULTADO DE
   ERRORES»; si sale, para esa nota con `SOPORTE_RECHAZADO` (antes seguía, la
   guardaba sin CUV y el botón verde decía «Pendiente soportes obligatorios»);
-- si una factura todavía muestra la página de antes, usa el campo único.
+- si una factura todavía muestra la página de antes, usa el campo único;
+- **una nota ya guardada no es una casilla** (23-11-2026, HUS456714): el
+  SIMED la pinta como texto en su renglón («x NCDGH338198», la x es para
+  borrarla) y esconde su casilla. El robot lee también las casillas
+  escondidas y el texto de cada renglón, por su botón de soportes
+  (`vCSOPORTES_0001`), y así la reconoce y no la escribe otra vez en la fila
+  2. Por la misma razón espera a que la tabla esté, no a ver la casilla de
+  la fila 1;
+- si al filtrar la grilla el portal aplica el filtro solo y cierra el
+  buscador, sigue. Antes insistía con Enter sobre la casilla cerrada, y a los
+  20 segundos paraba con TIMEOUT, con la grilla ya filtrada (23-11-2026,
+  pasada 3 de la HUS456714).
+
+Si una corrida para en la pasada 3, la nota ya quedó guardada (pasada 2), pero
+la factura no quedó enviada. Se vuelve a correr el mismo comando: no reescribe
+la nota ni duplica los soportes, y pulsa el botón verde.
 
 Los nombres salen del volcado que hizo Yesid en el PC (HUS404136), con un
 comando de la consola del navegador que solo lee. Si el SIMED vuelve a cambiar

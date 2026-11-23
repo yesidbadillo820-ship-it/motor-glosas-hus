@@ -220,10 +220,14 @@ def test_el_menu_va_por_etapas():
         "responder": ["bandeja", "mis-glosas", "vencimientos", "historial", "analizar"],
         "enviar": [
             "objeciones-dgh",
+            # 20-11-2026 (PN-66): «Qué hacer», la primera de «Radicar respuestas».
+            "radicar-tareas",
             "radicar-entidades",
             "radicar",
             "automatizacion",
             "glosas-adres",
+            # 20-11-2026 (PN-64): Salud Total opera como las demás entidades.
+            "salud-total",
         ],
         "cerrar": ["conciliacion", "plazos"],
         "facturas": ["preauditoria", "radicar-facturas", "validador", "validador-adres"],
@@ -242,7 +246,7 @@ def test_el_menu_va_por_etapas():
             "admin-sugerencias",
             "diagnostico",
         ],
-        "prueba": ["pre-auditoria", "salud-total"],
+        "prueba": ["pre-auditoria"],
     }, por_etapa
     # Los nombres que ya no se confunden: radicar facturas nuevas no es lo mismo
     # que radicar las respuestas a las glosas.
@@ -309,23 +313,34 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
     conserva (31-08, Yesid: «que los gestores tengan permisos para mirar»).
 
     Y «Salud Total» (PN-37, 13-11): es una pantalla de trabajo, y a consulta el
-    motor no le deja ni la vista previa."""
+    motor no le deja ni la vista previa.
+
+    Y el gestor pierde tres (PN-63, 20-11): «Subir Excel» con su Importación
+    masiva, e «Informes». Yesid: «Opciones que deben ocultarse al Gestor: Subir
+    Excel. Informes.»
+
+    Y el mismo día gestor, coordinación y administración ganan una (PN-66):
+    «Qué hacer», la pestaña de tareas de «Radicar respuestas a glosas». Consulta
+    no, porque no radica."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 30, "COORDINADOR": 36, "SUPER_ADMIN": 38, "VIEWER": 26}, cuantas
+    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 37, "SUPER_ADMIN": 39, "VIEWER": 26}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
+    # El orden es el del menú: desde el 20-11-2026 Salud Total está en «3 ·
+    # Enviar» (PN-64), antes de «Facturas nuevas», con «Qué hacer» (PN-66).
     assert [p for p, r in _renglones().items() if "sinConsulta: true" in r] == [
         "analizar",
+        "radicar-tareas",
+        "salud-total",
         "radicar-facturas",
         "validador",
         "validador-adres",
         "papelera",
-        "salud-total",
     ]
     # Las que todos ven son las del menú de arriba de antes (PN-19, PN-20).
     todos = {p for p, r in _renglones().items() if "todos: true" in r}
@@ -341,7 +356,6 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
         "preauditoria",
         "consulta-normativa",
         "normas",
-        "informes",
         "mi-cuenta",
     }, todos
     # Glosas ADRES y Normatividad las ve el gestor (AUDITOR_TABS_PERMITIDAS, PN-20).
@@ -383,7 +397,9 @@ def test_las_repetidas_van_juntas_en_pestanas():
         ["inicio", "mi-dia", "mi-desempeno"],
         ["entrada", "importar-recepcion", "importacion-masiva"],
         ["bandeja", "mis-glosas", "vencimientos", "historial"],
-        ["radicar", "radicar-entidades", "automatizacion"],
+        # 20-11-2026 (PN-66): «Qué hacer» va primero; consulta no la tiene y
+        # entra, como antes, por «Robots en portales».
+        ["radicar-tareas", "radicar", "radicar-entidades", "automatizacion"],
         ["validador", "validador-adres"],
         ["consulta-normativa", "normas"],
         ["contratos", "malla"],
@@ -440,10 +456,13 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
         cabezas_por_rol[rol] = (len(en_el_menu) - len(abajo), len(abajo))
     # 12-11-2026 (PN-33): el gestor y consulta ganan «Configuración» (su «Mi
     # cuenta») entre las plegadas. Coordinación y administración ya la tenían.
+    # 20-11-2026: Salud Total pasa de las plegadas a «3 · Enviar» (PN-64), y el
+    # gestor pierde «Subir Excel» e «Informes» (PN-63). «Qué hacer» (PN-66) no
+    # suma una entrada: es la primera pestaña de una familia que ya estaba.
     assert cabezas_por_rol == {
-        "AUDITOR": (16, 3),
-        "COORDINADOR": (17, 6),
-        "SUPER_ADMIN": (17, 8),
+        "AUDITOR": (15, 2),
+        "COORDINADOR": (18, 5),
+        "SUPER_ADMIN": (18, 7),
         # Sin «Radicar facturas nuevas» (RF-14), sin «Validadores» (PN-28) y,
         # desde el 12-11-2026, sin «Analizar glosa» (PN-33), ni «Auditoría»
         # (PN-34) ni «Papelera» (PN-35), que estaban entre las plegadas. Y

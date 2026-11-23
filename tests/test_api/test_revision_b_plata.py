@@ -64,7 +64,12 @@ def llamadas_ia():
 @pytest.fixture
 def client(db_session, monkeypatch, llamadas_ia):
     from app.api import routers as _r  # noqa: F401
-    from app.api.deps import get_auditor_o_superior, get_usuario_actual
+    from app.api.deps import (
+        get_auditor_o_superior,
+        get_coordinador_o_admin_no_gestor,
+        get_no_gestor,
+        get_usuario_actual,
+    )
     from app.api.routers import analizar as am
     import app.api.routers.glosas as glosas_mod
     from app.main import app
@@ -89,6 +94,10 @@ def client(db_session, monkeypatch, llamadas_ia):
     app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
     app.dependency_overrides[get_usuario_actual] = lambda: usuario
     app.dependency_overrides[get_auditor_o_superior] = lambda: usuario
+    # El rol «ADMIN» de esta prueba no es uno de los del motor: los guardianes de
+    # PN-63 (20-11-2026) se reemplazan igual que el de arriba.
+    app.dependency_overrides[get_coordinador_o_admin_no_gestor] = lambda: usuario
+    app.dependency_overrides[get_no_gestor] = lambda: usuario
     app.dependency_overrides[glosas_mod._consumir_cupo_ia] = _sin_cupo
     app.dependency_overrides[am.get_glosa_service] = lambda: GlosaService(
         groq_api_key=None, anthropic_api_key=None

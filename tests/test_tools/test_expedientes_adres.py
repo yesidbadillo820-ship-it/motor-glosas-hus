@@ -1354,6 +1354,30 @@ class TestLaPortadaYLasCarpetas:
         with pytest.raises(ValueError, match="--soportes"):
             ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES)
 
+    def test_la_carpeta_de_lo_anterior_que_deja_el_bot_no_es_otra_de_soportes(self, tmp_path):
+        """Paquete 31126 (20-11-2026): la carpeta se llama «4.SOPORTES RADICA INICIAL»,
+        no «4. SOPORTES». Después del piloto con --publicar quedó a su lado la de «…
+        - ANTERIOR 20-11-2026», y el bot ya no sabía cuál de las dos era la de soportes."""
+        soportes = tmp_path / "4.SOPORTES RADICA INICIAL"
+        soportes.mkdir()
+        ex.carpeta_de_lo_anterior(soportes).mkdir()
+        (tmp_path / "4.SOPORTES RADICA INICIAL - ANTERIOR 18-11-2026").mkdir()  # la de otro día
+        assert ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES) == soportes
+
+    def test_despues_del_piloto_la_corrida_siguiente_halla_sola_los_soportes(self, paq):
+        """Lo que pasó de verdad: el piloto pasó, y la corrida de las demás se frenaba con
+        «hay 2 carpetas que pueden ser «4. SOPORTES»» sin armar nada."""
+        con_sueltos(paq, "HUS100003")
+        con_sueltos(paq, "HUS100004")
+        paq.cuadre()
+        nueva = paq.raiz / "4.SOPORTES RADICA INICIAL"
+        paq.soportes.rename(nueva)
+        paq.soportes = nueva
+        assert paq.correr("--solo", "HUS100003", "--aplicar", "--publicar", "--limpiar") == 0
+        assert ex.carpeta_de_lo_anterior(nueva).is_dir()
+        assert paq.correr("--solo", "HUS100004", "--aplicar", "--publicar", "--limpiar") == 0
+        assert paq.control()["HUS100004"]["Estado final"] == "COMPLETO"
+
     def test_la_carpeta_se_puede_dar_por_su_nombre_dentro_del_paquete(self, paq):
         con_sueltos(paq)
         assert paq.correr("--soportes", "4. SOPORTES", "--aplicar") == 0

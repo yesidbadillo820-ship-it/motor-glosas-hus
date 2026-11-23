@@ -77,16 +77,45 @@ para mandar la subsanación. Se le dieron los comandos para bajar el informe
 completo de cada IPS y pasarlo por `siifa_estado_tramite.py
 --solo-accion-hus`.
 
+**Cargue hecho y verificado (17-11, 11:22)**, ya con el bot arreglado (PR
+#1171) y el autodespliegue corrido:
+- el piloto salió OK, y las demás dieron «1015 OK, 0 con error»
+  (`reporte_socorro_17nov.csv`);
+- la verificación dio 1.016 registradas en SIIFA, 0 con diferencias, 0 sin
+  respuesta y 0 que no aparecen;
+- quedaron 460 constancias en PDF en
+  `D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO\EVIDENCIAS_17NOV`;
+- las 68 que vencían el 17-11 entraron ese mismo día.
+
+**Las 2 de EPS SURA (17-11).** El auditor decidió «RE9901 las dos de SURA».
+Quedó en OT-08 del registro de decisiones. Se entregó
+`CARGAR_SOCORRO_SURA2_17NOV.xlsx`, con las 2, RE9901 y el texto de la clínica
+sin cambios. Se le avisó que ese texto empieza «IPS ACEPTA GLOSA», mientras
+que RE9901 dice que el hospital no acepta.
+
+**Las 2 de EPS SURA se subieron (17-11).** El auditor dijo «ya pase esa»; no
+se vio la pantalla de la verificación.
+
+**Informe en Word, sin membrete (17-11).** El auditor pidió «el informe en word
+sin formato de sinac de que ya todo se subio». Se entregó
+`INFORME_CARGUE_SIIFA_17NOV_SOCORRO_GIRON.docx`, de 3 páginas, en la carpeta
+de trabajo del chat:
+- Socorro: 1.018 glosas, 462 facturas, $68.978.147;
+- Girón: 11 glosas, 7 facturas, $953.265;
+- total: 1.029 glosas, por $69.931.412.
+
+Trae la verificación, los plazos, las decisiones del auditor y lo único
+pendiente: 9 devoluciones de Socorro por $1.472.734, sin respuesta de la
+clínica.
+
 #### PENDIENTE
-- Cargar las 1.016 hoy con el archivo nuevo (con fecha): el piloto primero,
-  después el resto y la verificación.
 - Los informes de las glosas ratificadas de las 4 IPS, para armar la subsanación.
-- La decisión sobre las 2 de EPS SURA.
+- La pantalla de la verificación de las 2 de EPS SURA (el auditor dijo que ya las subió).
 - Las 9 devoluciones de Socorro siguen sin respuesta de la clínica.
-- Los informes de Guane, Girón y HUS del 13-11.
+- Los informes de Guane y HUS del 13-11 (el de Girón ya se cargó el 17-11).
 
 #### LO QUE SIGUE
-- Con la verificación del cargue, sumar estas 1.016 al informe de cargues.
+- Sumar las 1.029 del 17-11 (Socorro y Girón) al informe de cargues de noviembre.
 
 #### CHANGELOG
 - `tools/siifa_client.py`: nueva `fecha_respuesta_iso(dia, hoy=None)` y la

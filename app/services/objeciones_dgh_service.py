@@ -568,7 +568,15 @@ def _avisar_omitidos(bot, omitidos: list[dict], valores, avisos: list[str]) -> N
 
 
 def _filas_famisanar(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+    bot,
+    rutas: list[Path],
+    ruta_dgh: Path,
+    fecha: datetime,
+    servicios,
+    trazas,
+    avisos,
+    errores: Sequence[Path] = (),
+    fuera: list[dict] | None = None,
 ) -> list[dict]:
     ruta = _uno(rutas)
     omitidos: list[dict] = []
@@ -582,7 +590,19 @@ def _filas_famisanar(
         trazas=trazas,
         omitidos=omitidos,
     )
+    # El TOTAL del pie se compara con lo que glosó FAMISANAR, antes de ajustar.
     _avisar_omitidos(bot, omitidos, (r["CROVALOBJ"] for r in registros), avisos)
+    # 23-11-2026: los dobles (DGH-19) y el copago (P-241, OT-11). Con el
+    # archivo de errores de DGH se pone el tope y se completa lo que no cabe.
+    bot.ajustar_lo_que_dgh_no_deja(
+        registros,
+        trazas,
+        servicios,
+        ruta_dgh=ruta_dgh,
+        errores=list(errores),
+        avisos=avisos,
+        fuera=fuera,
+    )
     return registros
 
 
@@ -918,6 +938,10 @@ _ARMADORES = {
 # Cuántas facturas se nombran en el aviso; las demás se cuentan.
 _FACTURAS_EN_EL_AVISO = 10
 
+# Las entidades cuyo bot sabe leer el archivo de errores de DGH (la hoja
+# VALIDACIONIMPORTACION) para poner el tope del copago. 23-11-2026: FAMISANAR.
+CON_ERRORES_DGH = frozenset({"famisanar"})
+
 
 def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
     """Los renglones con valor negativo o en cero, tal como van en el archivo.
@@ -992,11 +1016,16 @@ def procesar(
     archivo_dgh: bytes,
     entidad_id: str | None = None,
     fecha: str | date | datetime | None = None,
+    errores: Sequence[bytes] = (),
 ) -> Resultado:
     """Arma los dos archivos a partir de lo que subió el auditor.
 
     `archivo_entidad` es el Excel de glosas de la entidad; EMSSANAR manda PDF
     en vez de Excel, y uno por factura, así que también se acepta una lista.
+
+    `errores` son los archivos de errores que devolvió DGH al grabar el cargue
+    de este mismo lote (FAMISANAR, desde el 23-11-2026): con ellos se pone el
+    tope del copago y se completa lo que no cabe.
     """
     crudos = (
         [archivo_entidad]
@@ -1011,11 +1040,22 @@ def procesar(
             "Falta el export de servicios facturados del DGH. Sin él no se puede "
             "saber a qué servicio va cada objeción y el archivo saldría sin códigos."
         )
-    for datos, cual in [(a, "de la entidad") for a in archivos] + [(archivo_dgh, "del DGH")]:
+    de_errores = [bytes(e) for e in errores if e]
+    for datos, cual in (
+        [(a, "de la entidad") for a in archivos]
+        + [(archivo_dgh, "del DGH")]
+        + [(e, "de errores de DGH") for e in de_errores]
+    ):
         if len(datos) > MAX_BYTES:
             raise ErrorObjeciones(f"El archivo {cual} pesa más de {MAX_BYTES // (1024 * 1024)} MB.")
 
     entidad = entidad_por_id(entidad_id) if entidad_id else detectar_entidad(archivos[0])
+    if de_errores and entidad.id not in CON_ERRORES_DGH:
+        raise ErrorObjeciones(
+            f"El archivo de errores de DGH, por ahora, solo lo usa FAMISANAR (el tope del "
+            f"copago). Para {entidad.nombre}, quítelo y vuelva a armar el archivo; los errores "
+            "mándelos al chat con el OBJECIONES que se subió."
+        )
     momento = _fecha(fecha)
     cruce = _cargar("_cruce_dgh")
     bot = _cargar(entidad.modulo)
@@ -1029,6 +1069,11 @@ def procesar(
         salida_obj = base / "objeciones.xlsx"
         salida_cruce = base / "cruce.xlsx"
         ruta_dgh.write_bytes(archivo_dgh)
+        rutas_errores = []
+        for n, datos in enumerate(de_errores, start=1):
+            ruta = base / f"errores_dgh_{n:02d}.xlsx"
+            ruta.write_bytes(datos)
+            rutas_errores.append(ruta)
         rutas_entidad = []
         for n, datos in enumerate(archivos, start=1):
             # El nombre importa: el bot de EMSSANAR saca la factura del PDF,
@@ -1043,12 +1088,24 @@ def procesar(
             raise ErrorObjeciones(str(exc)) from exc
 
         trazas: list[dict] = []
+        # Los renglones de la entidad que no van en el archivo (DGH-19): se
+        # muestran en «Para revisar» y en la hoja REVISAR.
+        fuera: list[dict] = []
+        extra = {"errores": rutas_errores, "fuera": fuera} if entidad.id in CON_ERRORES_DGH else {}
         try:
             filas = _ARMADORES[entidad.id](
-                bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos
+                bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos, **extra
             )
         except ValueError as exc:
-            raise ErrorObjeciones(str(exc)) from exc
+            # El aviso nombra el archivo de errores por lo que es, no por el
+            # nombre que lleva en la carpeta temporal.
+            texto = str(exc)
+            for n, ruta in enumerate(rutas_errores, start=1):
+                cual = "El archivo de errores de DGH"
+                if len(rutas_errores) > 1:
+                    cual += f" número {n}"
+                texto = texto.replace(ruta.name, cual)
+            raise ErrorObjeciones(texto) from exc
         except SystemExit as exc:
             # 24-10-2026. El bot de VCO, si no reconoce el Excel (un título
             # cambiado, una hoja sin filas), se despide como en la consola,
@@ -1091,7 +1148,7 @@ def procesar(
         avisos.extend(_avisos_de_valor_no_positivo(revision))
 
         _escribir_objeciones(bot, entidad.id, filas, salida_obj)
-        cruce.escribir_reporte_cruce(trazas, salida_cruce, entidad=entidad.nombre)
+        cruce.escribir_reporte_cruce(trazas, salida_cruce, entidad=entidad.nombre, fuera=fuera)
 
         sufijo = momento.strftime("%d%m%Y")
         corto = entidad.corto
@@ -1109,7 +1166,7 @@ def procesar(
             objeciones=len(filas),
             valor_total=sum(int(f["CROVALOBJ"] or 0) for f in filas),
             confianza={k: sum(1 for t in trazas if t["confianza"] == k) for k in CONFIANZAS},
-            revisar=_filas_revisar(trazas),
+            revisar=_filas_revisar(trazas) + _filas_revisar(fuera),
             por_factura=_por_factura(filas, trazas),
             reglas_ok=not fallas,
             fallas_reglas=fallas,

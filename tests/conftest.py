@@ -157,3 +157,14 @@ def _limite_de_analisis_en_cero():
         except Exception:  # pragma: no cover - según la versión de slowapi
             pass
     yield
+
+
+@pytest.fixture(autouse=True)
+def _resumen_de_la_bandeja_sin_guardar():
+    """23-11-2026 (T4.3 del encargo): el resumen de la bandeja se guarda 30 s en la
+    memoria del proceso. Una prueba no puede heredar las cifras que guardó otra, sobre
+    otra base: cada una empieza sin ellas."""
+    m = sys.modules.get("app.services.bandeja_glosas")
+    if m is not None and hasattr(m, "olvidar_resumen"):
+        m.olvidar_resumen()
+    yield

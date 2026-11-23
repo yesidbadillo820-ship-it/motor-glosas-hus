@@ -377,7 +377,11 @@ alucinación normativa y validación mecánica (chequeos de formato, totales).
   difiere de lo autorizado"): dosificación según técnica del estudio, peso y
   ficha técnica; emitida la autorización del apoyo diagnóstico, no procede
   objetar las unidades empleadas (actos propios); se aportan orden y registro
-  de administración.
+  de administración. **Desde el 23-11-2026 ese texto es solo para el medio de
+  contraste**, reconocido por la glosa o por el nombre del servicio. Otro
+  medicamento recibe un texto que no habla de contraste: lo ordenó el médico
+  tratante, y el uso y la cantidad se acreditan con la orden y el registro de
+  administración. Si la entidad alega precio, la glosa va como tarifa.
 - **INSUMO_FACTURA** (SO4201 pinza 30 % "en espera de conciliación"): el
   soporte de uso es la descripción quirúrgica + hoja de gasto; el valor por
   tarifa institucional; dispositivo de un solo uso no reprocesado (reúso

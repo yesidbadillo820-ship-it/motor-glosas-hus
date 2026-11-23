@@ -51,7 +51,6 @@ def _usuario(rol, email):
 
 
 GESTOR = _usuario("AUDITOR", "gestor@hus.test")
-OTRO = _usuario("AUDITOR", "otro@hus.test")
 COORD = _usuario("COORDINADOR", "coord@hus.test")
 CONSULTA = _usuario("VIEWER", "consulta@hus.test")
 
@@ -110,7 +109,7 @@ def _subir(c, contenido=None, nombre="GLOSAS_Y_DEVOLUCIONES_PRUEBA.xlsx"):
 
 
 def test_subir_el_libro_y_ver_el_resultado_completo(como):
-    c = como(GESTOR)
+    c = como(COORD)
     r = _subir(c)
     assert r.status_code == 202
     pid = r.json()["id"]
@@ -127,7 +126,7 @@ def test_subir_el_libro_y_ver_el_resultado_completo(como):
     acciones = [e["accion"] for e in d["historial"]]
     assert acciones[0] == "RECIBIDO" and acciones[-1] == "TERMINADO"
     assert {"PASO", "REGLAS", "INCIDENCIAS"} <= set(acciones)
-    assert all(e["usuario"] == GESTOR.email for e in d["historial"])
+    assert all(e["usuario"] == COORD.email for e in d["historial"])
 
 
 def test_el_mismo_archivo_otra_vez_se_reconoce_y_no_duplica_el_buzon(como, base):
@@ -135,7 +134,7 @@ def test_el_mismo_archivo_otra_vez_se_reconoce_y_no_duplica_el_buzon(como, base)
     # se guarda (docProps/core.xml): armarlo dos veces daba otro archivo, con
     # otra huella, cuando las dos subidas caían en segundos distintos. Pasaba
     # en la batería en paralelo (09-11-2026).
-    c = como(GESTOR)
+    c = como(COORD)
     libro = _libro_de_prueba()
     _subir(c, libro)
     antes = base.query(SugerenciaRecord).count()
@@ -151,22 +150,29 @@ def test_el_mismo_archivo_otra_vez_se_reconoce_y_no_duplica_el_buzon(como, base)
     [("libro.csv", b"a,b", 400), ("libro.xlsx", b"", 400)],
 )
 def test_lo_que_no_es_un_libro_no_entra(como, nombre, contenido, codigo):
-    r = _subir(como(GESTOR), contenido, nombre)
+    r = _subir(como(COORD), contenido, nombre)
     assert r.status_code == codigo
     assert r.json()["detail"]
 
 
-def test_consulta_no_sube_y_otro_gestor_no_ve_lo_ajeno(como):
+def test_consulta_y_el_gestor_no_suben_ni_ven_los_procesos(como):
+    """20-11-2026 (PN-63), Yesid: «Opciones que deben ocultarse al Gestor: Subir
+    Excel». Antes el gestor subía el libro y veía los suyos; ahora «Subir Excel»
+    es de coordinación y administración, y la ruta se lo dice al gestor."""
+    from app.api.deps import NO_ES_DEL_GESTOR
+
     assert _subir(como(CONSULTA)).status_code == 403
-    pid = _subir(como(GESTOR)).json()["id"]
-    assert como(OTRO).get(f"/entrada-unica/procesos/{pid}").status_code == 403
+    r = _subir(como(GESTOR))
+    assert r.status_code == 403 and r.json()["detail"] == NO_ES_DEL_GESTOR
+    pid = _subir(como(COORD)).json()["id"]
+    assert como(GESTOR).get(f"/entrada-unica/procesos/{pid}").status_code == 403
+    assert como(GESTOR).get("/entrada-unica/procesos").status_code == 403
     assert como(COORD).get(f"/entrada-unica/procesos/{pid}").status_code == 200
-    assert como(OTRO).get("/entrada-unica/procesos").json()["procesos"] == []
     assert len(como(COORD).get("/entrada-unica/procesos").json()["procesos"]) == 1
 
 
 def test_la_autorizacion_queda_en_el_historial_con_quien(como):
-    c = como(GESTOR)
+    c = como(COORD)
     pid = _subir(c).json()["id"]
     r = c.post(
         f"/entrada-unica/procesos/{pid}/decisiones",
@@ -178,7 +184,7 @@ def test_la_autorizacion_queda_en_el_historial_con_quien(como):
     )
     assert r.status_code == 200
     aut = [e for e in r.json()["historial"] if e["accion"] == "AUTORIZACION"]
-    assert len(aut) == 1 and aut[0]["usuario"] == GESTOR.email
+    assert len(aut) == 1 and aut[0]["usuario"] == COORD.email
     assert "N.° 42" in aut[0]["detalle"] and "libro de prueba" in aut[0]["detalle"]
     assert (
         c.post(
@@ -189,7 +195,7 @@ def test_la_autorizacion_queda_en_el_historial_con_quien(como):
 
 
 def test_el_reporte_en_excel(como):
-    c = como(GESTOR)
+    c = como(COORD)
     pid = _subir(c).json()["id"]
     r = c.get(f"/entrada-unica/procesos/{pid}/reporte")
     assert r.status_code == 200
@@ -205,7 +211,7 @@ def test_el_reporte_en_excel(como):
 def test_sin_terminar_no_hay_reporte_y_lo_interrumpido_se_dice(como, base):
     viejo = ProcesoEntradaRecord(
         codigo="PRC-PRUEBA",
-        usuario_email=GESTOR.email,
+        usuario_email=COORD.email,
         archivo_nombre="x.xlsx",
         archivo_sha256="0" * 64,
         estado="EN_CURSO",
@@ -213,7 +219,7 @@ def test_sin_terminar_no_hay_reporte_y_lo_interrumpido_se_dice(como, base):
     )
     base.add(viejo)
     base.commit()
-    c = como(GESTOR)
+    c = como(COORD)
     assert c.get(f"/entrada-unica/procesos/{viejo.id}/reporte").status_code == 409
     assert c.get(f"/entrada-unica/procesos/{viejo.id}").json()["estado"] == "INTERRUMPIDO"
 
@@ -223,7 +229,7 @@ def test_si_el_motor_falla_queda_en_error_y_va_al_buzon(como, base, monkeypatch)
         raise RuntimeError("falla de prueba")
 
     monkeypatch.setattr(procesos_entrada, "analizar_libro", revienta)
-    c = como(GESTOR)
+    c = como(COORD)
     d = c.get(f"/entrada-unica/procesos/{_subir(c).json()['id']}").json()
     assert d["estado"] == "ERROR" and "buzón" in d["error"]
     fila = base.query(SugerenciaRecord).filter(SugerenciaRecord.regla == "ERROR_DEL_MOTOR").one()
@@ -231,7 +237,7 @@ def test_si_el_motor_falla_queda_en_error_y_va_al_buzon(como, base, monkeypatch)
 
 
 def test_el_buzon_es_de_coordinacion(como):
-    _subir(como(GESTOR))
+    _subir(como(COORD))
     assert como(GESTOR).get("/buzon").status_code == 403
     c = como(COORD)
     r = c.get("/buzon")
@@ -244,7 +250,7 @@ def test_el_buzon_es_de_coordinacion(como):
 
 
 def test_cambiar_el_estado_y_volverla_tarea(como):
-    _subir(como(GESTOR))
+    _subir(como(COORD))
     c = como(COORD)
     item = c.get("/buzon").json()["items"][0]
     assert c.put(f"/buzon/{item['id']}", json={"estado": "RESUELTA", "nota": ""}).status_code == 400
@@ -261,7 +267,7 @@ def test_cambiar_el_estado_y_volverla_tarea(como):
 
 
 def test_la_ruta_de_siempre_del_buzon_filtra_las_incidencias(como, base):
-    _subir(como(GESTOR))
+    _subir(como(COORD))
     admin = _usuario("SUPER_ADMIN", "admin@hus.test")
     r = como(admin).get("/admin/sugerencias?tipo=INCIDENCIA")
     assert r.status_code == 200
@@ -270,7 +276,7 @@ def test_la_ruta_de_siempre_del_buzon_filtra_las_incidencias(como, base):
 
 
 def test_la_ocupacion_cuenta_los_procesos_en_curso(como):
-    r = como(GESTOR).get("/sistema/ocupacion")
+    r = como(COORD).get("/sistema/ocupacion")
     assert r.status_code == 200
     assert r.json()["procesos_entrada_en_curso"] == 0
 
@@ -281,13 +287,13 @@ def test_la_ocupacion_cuenta_los_procesos_en_curso(como):
 def test_las_horas_llegan_con_su_zona_para_que_el_pc_no_las_corra(como):
     """SQLite devuelve la hora UTC sin zona y el navegador la tomaba por la de
     Bogotá: el historial de «Subir Excel» y el buzón salían 5 horas corridos."""
-    pid = _subir(como(GESTOR)).json()["id"]
-    d = como(GESTOR).get(f"/entrada-unica/procesos/{pid}").json()
+    pid = _subir(como(COORD)).json()["id"]
+    d = como(COORD).get(f"/entrada-unica/procesos/{pid}").json()
     assert d["creado_en"].endswith("+00:00") and d["terminado_en"].endswith("+00:00")
     assert d["historial"] and all(e["en"].endswith("+00:00") for e in d["historial"])
     items = como(COORD).get("/buzon").json()["items"]
     assert items and all(i["ultima_vez"].endswith("+00:00") for i in items)
-    r = como(GESTOR).get(f"/entrada-unica/procesos/{pid}/reporte")
+    r = como(COORD).get(f"/entrada-unica/procesos/{pid}/reporte")
     datos = {row[0].value: row[1].value for row in load_workbook(BytesIO(r.content))["RESUMEN"]}
     assert "Fecha (hora de Bogotá)" in datos
 
@@ -296,7 +302,7 @@ def test_la_pantalla_vieja_de_sugerencias_no_borra_el_seguimiento(como, base):
     """La misma fila la trabajan el buzón y «Sugerencias» de Administración.
     Hasta el 10-11-2026, resolver desde ahí con la nota «listo» dejaba solo
     «listo»: se perdía quién la resolvió, cuándo se reabrió y cuándo se verificó."""
-    _subir(como(GESTOR))
+    _subir(como(COORD))
     coord = como(COORD)
     item = coord.get("/buzon").json()["items"][0]
     coord.put(f"/buzon/{item['id']}", json={"estado": "EN_REVISION", "nota": ""})
@@ -317,7 +323,7 @@ def test_los_avisos_de_plazo_no_van_al_buzon_pero_subir_excel_los_cuenta(como):
     El libro de prueba se recibió el 20-10-2026: desde el 06-11 sus glosas están
     a 3 días hábiles o menos, o vencidas."""
     plazos = {"VENCIDA", "VENCE_HOY", "POR_VENCER"}
-    c = como(GESTOR)
+    c = como(COORD)
     pid = _subir(c).json()["id"]
     d = c.get(f"/entrada-unica/procesos/{pid}").json()
     res = d["resultado"]

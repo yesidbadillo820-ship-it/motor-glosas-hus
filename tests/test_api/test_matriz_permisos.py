@@ -49,6 +49,9 @@ GUARDIAS_DE_ROL = {
     "get_coordinador_o_admin",
     "get_auditor_o_superior",
     "verificar_token_agente",
+    # 20-11-2026 (PN-63): «Subir Excel» e «Informes» ya no son del gestor.
+    "get_no_gestor",
+    "get_coordinador_o_admin_no_gestor",
 }
 
 # Cajón 2 — el usuario actuando sobre lo suyo. Un VIEWER también entra a

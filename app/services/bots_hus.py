@@ -1010,8 +1010,10 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         sistema="CARTERA",
         que_hace=(
             "Arma la carpeta de un GI o un GR: SOPORTES con el trámite de DGH de cada "
-            "factura (con el nombre corto) y el oficio. Si se pide, la deja en su ruta de "
-            "Z: sin reemplazar nada y llena una copia del control del mes (OT-10)."
+            "factura (con el nombre corto), el oficio y <GI>_SOPORTES.pdf, con los trámites "
+            "en un solo PDF como el GI-33-5738-2026: carátula y, al pie de cada hoja, el GI "
+            "y la factura (G-53). Si se pide, la deja en su ruta de Z: sin reemplazar nada "
+            "y llena una copia del control del mes (OT-10)."
         ),
         donde_corre="pc_hus",
         disparo="cola",

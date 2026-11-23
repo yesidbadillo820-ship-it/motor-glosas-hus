@@ -105,7 +105,7 @@ class TestLasFechasDelLote:
         import app.api.routers.glosas as rg
         from fastapi.testclient import TestClient
 
-        from app.api.deps import get_auditor_o_superior
+        from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin_no_gestor
         from app.database import get_db
         from app.main import app
         from app.models.db import UsuarioRecord
@@ -117,11 +117,13 @@ class TestLasFechasDelLote:
 
         monkeypatch.setattr(rg, "_procesar_fila_en_background", _fila)
         sesion = base_en_memoria()
+        # Desde el 20-11-2026 (PN-63) la Importación masiva es de coordinación.
         usuario = UsuarioRecord(
-            id=1, email="prueba@prueba.local", nombre="P", rol="AUDITOR", activo=1
+            id=1, email="prueba@prueba.local", nombre="P", rol="COORDINADOR", activo=1
         )
         app.dependency_overrides[get_db] = lambda: iter([sesion]).__next__()
         app.dependency_overrides[get_auditor_o_superior] = lambda: usuario
+        app.dependency_overrides[get_coordinador_o_admin_no_gestor] = lambda: usuario
         try:
             with TestClient(app) as cliente:
                 r = cliente.post(

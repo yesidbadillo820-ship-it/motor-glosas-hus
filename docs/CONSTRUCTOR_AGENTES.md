@@ -1,5 +1,14 @@
 # Constructor de Agentes
 
+> **RETIRADO el 19-08-2026** (commit `7f86c128`). Lo pidió Yesid: «solo funciona con
+> Anthropic, quitarlo, porque si no, entonces creditos, no hace nada, entonces para
+> que tenerlo». En su base había «Agentes creados: 0», y los dos agentes de prueba
+> devolvieron Error 502: el asistente solo habla con Anthropic, y la red del hospital
+> corta la salida hacia api.anthropic.com. Se borró el botón, la pantalla, el
+> router, el modelo y sus pruebas; `/agente/lotes/` (la cola de los bots) sigue viva.
+> Lo que sigue abajo describe el módulo como era, y queda como historia. El agente
+> que se está armando desde el 23-11-2026 está en PN-80.
+
 **Qué es.** Menú → Herramientas → **Agentes**. Un agente es una **ficha**,
 no código: nombre, misión (qué hace y para qué), instrucciones (cómo debe
 trabajar) y las herramientas del sistema que tiene permitidas. Se

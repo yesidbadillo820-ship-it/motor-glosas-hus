@@ -138,3 +138,36 @@ def get_auditor_o_superior(
     if current_user.rol not in (ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Se requiere rol AUDITOR o superior")
     return current_user
+
+
+#: Lo que dice el motor cuando el gestor llama una ruta de «Subir Excel» o de
+#: «Informes» (PN-63).
+NO_ES_DEL_GESTOR = (
+    "Esta función es de coordinación y administración: el gestor no la tiene (PN-63)."
+)
+
+
+def get_no_gestor(
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+) -> UsuarioRecord:
+    """Todos los roles menos el gestor (AUDITOR). 20-11-2026 (PN-63), Yesid:
+    «Opciones que deben ocultarse al Gestor: Subir Excel. Informes.» y «No basta
+    con ocultar botones visualmente». Las rutas de esas dos pantallas que antes
+    abrían a cualquiera con sesión siguen abiertas para consulta, coordinación y
+    administración, como antes; al gestor le responden 403."""
+    if current_user.rol == ROL_AUDITOR:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, NO_ES_DEL_GESTOR)
+    return current_user
+
+
+def get_coordinador_o_admin_no_gestor(
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+) -> UsuarioRecord:
+    """Coordinación y administración, con el mensaje de PN-63 para el gestor.
+    Para las rutas de «Subir Excel» que antes pedían AUDITOR o superior: el de
+    consulta ya no las tenía, y ahora tampoco el gestor."""
+    if current_user.rol == ROL_AUDITOR:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, NO_ES_DEL_GESTOR)
+    if current_user.rol not in (ROL_SUPER_ADMIN, ROL_COORDINADOR):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Se requiere rol COORDINADOR o superior")
+    return current_user
