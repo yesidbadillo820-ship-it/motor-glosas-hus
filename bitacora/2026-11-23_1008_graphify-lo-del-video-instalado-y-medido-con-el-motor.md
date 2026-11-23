@@ -64,10 +64,44 @@ servicios externos.
   escriben dentro del proyecto (en `CLAUDE.md`, en los ganchos y en `.git`).
 - **Graphify Cloud y su MCP en línea suben el código** a sus servidores: no se usan.
 
+**En el PC ya funciona (23-11, más tarde).** Yesid corrió los comandos en el PC de cartera:
+- el programa quedó aparte, en `D:\USUARIO CARTERA\Documents\GRAPHIFY\venv`;
+- el mapa del motor está en `D:\USUARIO CARTERA\Documents\GRAPHIFY\MAPA_MOTOR`;
+- `explain "verificar_reglas"` dio allá lo mismo que en la nube.
+
+Después preguntó: «esto tambien se puede usar en el chat de claude?». Se le contestó que sí,
+de tres formas:
+- **En el chat de Claude Code en la nube:** ya está, y desde la próxima sesión se instala solo.
+- **En cualquier chat:** se corre el comando en PowerShell y se pega el resultado.
+- **En el chat de la app de escritorio de Claude en ese PC,** conectado como servidor MCP local.
+  No sirve en el navegador ni en el celular.
+  - Se instala la parte MCP (`graphifyy[mcp]==0.9.104`) en la misma carpeta del programa.
+  - Un pequeño programa en Python, que se pega en PowerShell, agrega `graphify-motor` a la
+    configuración de la app (`%APPDATA%\Claude\claude_desktop_config.json`, la ruta de la guía
+    oficial de MCP). También la agrega en la copia de la versión de la tienda, si existe.
+  - Antes de escribir guarda un respaldo con fecha. Lo demás de la configuración no se toca, y
+    si el archivo está dañado no lo modifica.
+
+**Lo que se probó aquí, antes de dárselo:**
+- El servidor MCP arranca en 5 segundos, ocupa unos 260 MB de memoria y trae 10 herramientas.
+  `get_node` y `get_neighbors` contestaron bien sobre `verificar_reglas`.
+- El programa de la configuración se probó en cuatro casos y en los cuatro hizo lo debido:
+  - sin archivo: lo crea;
+  - con preferencias y otro servidor: los conserva y le quita la marca BOM, que la app no lee;
+  - con la copia de la tienda: arregla las dos;
+  - con el archivo dañado: no lo toca.
+- Rehacer el mapa con el código igual tardó 54 segundos, contra 164 la primera vez, porque solo
+  vuelve a leer lo que cambió.
+
+**Costos que se le dijeron:**
+- Mientras esté conectado, cada chat de la app carga la lista de sus herramientas, unos 1.500
+  tokens, aunque no la use.
+- El mapa no se pone al día solo: hay que volver a correr el comando del mapa.
+
 #### PENDIENTE
 
-- **En el PC, solo si Yesid va a usar allá Claude u OpenCode:** los comandos que se le dieron, en
-  sesión normal.
+- **Lo que no se ha comprobado en el PC:** que la app de escritorio abra en ese equipo y que se vea
+  `graphify-motor` en Configuración → Desarrollador.
 - **Lo que más cupo ahorraría sigue sin decidir:** que el arranque lea solo el «0) MAPA» y la
   carpeta `bitacora/`, y no los 27.217 renglones de `BITACORA.md`. Es la propuesta del 29-10.
 
