@@ -2278,6 +2278,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
     Se le preguntó «¿Las de Guane van igual?» y escogió «Como dijo la
     clínica»: RE9602 y el texto de la clínica. → *Sin preguntar:* estas 9 se
     cargan así. *(03-11-2026 · chat, preguntas con opciones)*
+  - **17-11-2026, Socorro, 2 de las 30.** Son DHMB1049970 y DHMB1057270
+    (AU2103, $1.997.046). En el archivo del 13-11, la clínica las cambió a
+    RE9701, que es un código de devolución y SIIFA no lo recibe en una glosa.
+    El texto decía «IPS ACEPTA GLOSA… SUBSANADA». Se le preguntó si iban con
+    RE9702 o con RE9901, y respondió: «RE9901 las dos de SURA». Van con el
+    texto de la clínica, sin cambios. → *Sin preguntar:* estas 2 se cargan
+    así. *(17-11-2026 · chat)*
+  - **23-11-2026, devoluciones de SANITAS en las 4 IPS.** SANITAS subió a
+    SIIFA, el domingo 22-11, 349 devoluciones por $347.888.859: 299 de
+    Socorro, 40 de Guane, 7 del HUS y 3 de Girón. Las formuló entre enero y
+    noviembre de 2026, y 91 las subió más de 20 días hábiles después. Se le
+    preguntó «¿Cómo van a SIIFA?» y escogió «Como diga la clínica»: cada
+    clínica pone el código, el texto y la fecha en que le contestó a SANITAS.
+    En el HUS van como en Dinámica, porque así lo decía esa opción. La otra
+    opción era RE9501 para las 91 tardías. → *Sin preguntar:* estas 349 se
+    cargan así. *(23-11-2026 · chat, pregunta con opciones)*
 
 - **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
   Yesid: «trabajemos este excel como se han trabajado los archivos de tramite
