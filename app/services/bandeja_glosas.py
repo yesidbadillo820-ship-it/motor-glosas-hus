@@ -168,6 +168,68 @@ def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     )
 
 
+def _para_aprobar():
+    """Los borradores del piloto automático (`auto_pilot_worker.ESTADO_CUARENTENA`):
+    la máquina los dejó listos y esperan el clic de una persona, que los libera o
+    los devuelve (PN-80, 23-11-2026)."""
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+
+    return GlosaRecord.workflow_state == ESTADO_CUARENTENA
+
+
+def es_de_quien(db: Session, usuario: UsuarioRecord, glosa_id: int) -> bool:
+    """¿La glosa es de lo que este usuario ve como «Las mías» (la regla de la
+    bandeja, con su equipo, PN-70)? Coordinación y administración, siempre."""
+    if es_coordinacion(usuario):
+        return True
+    return (
+        db.query(GlosaRecord.id)
+        .filter(GlosaRecord.id == glosa_id, _filtro_de_quien(db, usuario))
+        .first()
+        is not None
+    )
+
+
+def lo_que_decidio_el_piloto(db: Session, g: GlosaRecord) -> Optional[dict]:
+    """Lo que dejó escrito el piloto automático de un borrador: su última decisión
+    CANDIDATA en la bitácora (la regla, la confianza, el riesgo y el modelo).
+    None si la glosa no está en borradores.
+
+    El corte del OCR deja glosas en el mismo estado, sin fila CANDIDATA y con
+    «ERROR_OCR: …» en la nota: `detenida_por_ocr` lo dice. Si la glosa ya tenía
+    escrito (el corte fue al volver a analizarla), el escrito de antes se queda.
+    `se_puede_liberar` es la misma regla de `auto_pilot_worker.liberar()`: la
+    ficha no ofrece «Liberar» cuando el motor no lo dejaría. La ficha puede
+    mostrar un escrito de los conceptos o de una versión guardada, y ese no
+    cuenta: se libera el escrito de la glosa."""
+    from app.models.db import AutoPilotBitacoraRecord
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+    from app.services.pdf_service import ETIQUETA_ERROR_OCR
+
+    if g.workflow_state != ESTADO_CUARENTENA:
+        return None
+    b = (
+        db.query(AutoPilotBitacoraRecord)
+        .filter(
+            AutoPilotBitacoraRecord.glosa_id == g.id,
+            AutoPilotBitacoraRecord.decision == "CANDIDATA",
+        )
+        .order_by(AutoPilotBitacoraRecord.id.desc())
+        .first()
+    )
+    return {
+        "confianza": b.confianza if b else None,
+        "riesgo": (b.riesgo or "") if b else "",
+        "regla": (b.regla_aplicada or "") if b else "",
+        "modelo": ((b.modelo_utilizado or "") if b else "") or (g.modelo_ia or ""),
+        "cuando": _iso(b.creado_en) if b else None,
+        "nota": g.nota_workflow,
+        "detenida_por_ocr": (g.nota_workflow or "").startswith(ETIQUETA_ERROR_OCR),
+        "se_puede_liberar": not sin_dictamen_real(g.dictamen),
+    }
+
+
 def _cerrada():
     """Un estado vacío NO es cerrado (como en Mi día). En SQL, «vacío IN (…)»
     no da ni sí ni no, y con el NOT de «abiertas» la glosa se perdía: por eso
@@ -340,11 +402,14 @@ def lista(
     causal: str = "",
     vence: bool = False,
     vencidas: bool = False,
+    para_aprobar: bool = False,
 ) -> dict:
     """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
     abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
     ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
-    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026)."""
+    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026).
+    `para_aprobar`: los borradores del piloto automático, que esperan el clic
+    de una persona (PN-80, 23-11-2026)."""
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
 
     por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
@@ -381,6 +446,8 @@ def lista(
         query = query.filter(_por_vencer())
     if vencidas:
         query = query.filter(_vencidas())
+    if para_aprobar:
+        query = query.filter(_para_aprobar())
     if veredicto in (veredicto_guardado.LISTO, veredicto_guardado.NO_LISTO):
         query = query.filter(GlosaRecord.veredicto_radicar == veredicto)
     elif veredicto == "SIN":
@@ -744,6 +811,16 @@ def resumen(
     # de conciliación (por eso no cuentan como abiertas en «Mi día»). Inicio
     # las pone en «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas
     # mas importantes»).
+    # Los borradores del piloto automático, para aprobar (PN-80, 23-11-2026).
+    n_aprobar, valor_aprobar = (
+        todas.filter(_para_aprobar())
+        .with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .order_by(None)
+        .one()
+    )
+
     ratificadas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     ratificadas, _ = _de_quien(db, usuario, ratificadas, alcance)
     n_ratif, valor_ratif = (
@@ -774,6 +851,7 @@ def resumen(
             "con_escrito": int(n_sin_con_escrito or 0),
         },
         "ratificadas": {"glosas": int(n_ratif or 0), "valor": float(valor_ratif or 0)},
+        "para_aprobar": {"glosas": int(n_aprobar or 0), "valor": float(valor_aprobar or 0)},
         "entidades_con_abiertas": barras["entidades_con_abiertas"],
         "por_entidad": barras["entidades"],
         "total_entidades": barras["total_entidades"],
@@ -1103,6 +1181,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
                 [g.codigo_glosa] + [c["codigo"] for c in conceptos],
             ),
         },
+        # PN-80: si es un borrador del piloto automático, lo que decidió.
+        "piloto": lo_que_decidio_el_piloto(db, g),
         "veredicto": dict(
             veredicto_guardado.leer(g),
             confianza=g.confianza_score,

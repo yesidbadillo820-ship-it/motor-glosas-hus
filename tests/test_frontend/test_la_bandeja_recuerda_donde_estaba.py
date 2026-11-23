@@ -117,14 +117,16 @@ def test_la_fila_abierta_queda_a_la_vista_al_volver():
 # ── En el navegador, contra el motor de verdad ──────────────────────────────
 
 
-@pytest.fixture(scope="module")
-def motor_de_la_bandeja(tmp_path_factory):
+def arrancar_el_motor_de_la_bandeja(tmp_path_factory, **extra: str):
+    """El motor de la bandeja (`navegador/motor_de_la_bandeja.py`), con lo que
+    pida cada prueba en el entorno (`BANDEJA_CON_BORRADORES="1"`, PN-80)."""
     modulos = _modulos_de_node()
     if not modulos:
         pytest.skip("no hay node con Playwright en este equipo")
     carpeta = tmp_path_factory.mktemp("bandeja_direccion")
     puerto = _puerto_libre()
     entorno = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "COV_"))}
+    entorno.update(extra)
     motor = subprocess.Popen(
         [sys.executable, str(NAVEGADOR / "motor_de_la_bandeja.py"), str(carpeta), str(puerto)],
         env=entorno,
@@ -152,6 +154,11 @@ def motor_de_la_bandeja(tmp_path_factory):
             motor.wait(timeout=20)
         except subprocess.TimeoutExpired:  # pragma: no cover
             motor.kill()
+
+
+@pytest.fixture(scope="module")
+def motor_de_la_bandeja(tmp_path_factory):
+    yield from arrancar_el_motor_de_la_bandeja(tmp_path_factory)
 
 
 _GUION = r"""

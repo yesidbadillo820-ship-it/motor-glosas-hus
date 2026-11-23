@@ -28,6 +28,9 @@
   var esc = V2.esc;
   var api = V2.api;
   var icono = V2.icono;
+  // PN-80: el estado de los borradores del piloto automático
+  // (`auto_pilot_worker.ESTADO_CUARENTENA`).
+  var BORRADOR_DEL_PILOTO = 'PENDIENTE_APROBACION_HUMANA';
 
   var VEREDICTO = {
     LISTO: { texto: 'Listo para radicar', corto: 'Listo', tono: 'verde', ico: 'ok' },
@@ -59,6 +62,10 @@
     { k: 'listas', t: 'Listas para radicar', f: { vista: 'abiertas', veredicto: 'LISTO', vence: false }, cifra: function (r) { return r.listas.glosas; }, tono: 'verde' },
     { k: 'nolistas', t: 'No listas', f: { vista: 'abiertas', veredicto: 'NO_LISTO', vence: false }, cifra: function (r) { return r.no_listas.glosas; }, tono: 'rojo' },
     { k: 'sin', t: 'Sin calificar', f: { vista: 'abiertas', veredicto: 'SIN', vence: false }, cifra: function (r) { return r.sin_calificar ? r.sin_calificar.glosas : null; } },
+    // PN-80 (Yesid, 23-11-2026: el motor como agente; empieza por la auditoría de
+    // glosas). Los borradores del piloto automático esperan el clic de una
+    // persona: «Liberar» o «Devolver a revisión». Sale a la vista cuando hay.
+    { k: 'aprobar', t: 'Para aprobar', f: { vista: 'todas', veredicto: '', vence: false, para_aprobar: true }, cifra: function (r) { return r.para_aprobar ? r.para_aprobar.glosas : null; }, tono: 'verde' },
     // La entidad sostuvo la glosa: sigue la mesa de conciliación (Inicio las
     // pone en «Lo primero de hoy»).
     { k: 'ratificadas', t: 'Ratificadas', f: { vista: 'todas', veredicto: '', vence: false, estado: 'RATIFICADA' }, cifra: function (r) { return r.ratificadas ? r.ratificadas.glosas : null; }, tono: 'morado' },
@@ -67,7 +74,7 @@
   ];
 
   // Coordinación abre con todas; el gestor, con las suyas (P-149).
-  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
+  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, para_aprobar: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
   var elegida = null;
   // Al volver a la bandeja, la fila de la glosa abierta se deja a la vista (F-07).
   var restaurarFila = false;
@@ -88,6 +95,7 @@
     filtros.veredicto = p.f.veredicto;
     filtros.vence = p.f.vence;
     filtros.vencidas = !!p.f.vencidas;
+    filtros.para_aprobar = !!p.f.para_aprobar;
     filtros.estado = p.f.estado || '';
     filtros.pagina = 1;
   }
@@ -204,6 +212,7 @@
       (filtros.veredicto ? '&veredicto=' + filtros.veredicto : '') +
       (filtros.vence ? '&vence=true' : '') +
       (filtros.vencidas ? '&vencidas=true' : '') +
+      (filtros.para_aprobar ? '&para_aprobar=true' : '') +
       (filtros.estado ? '&estado=' + filtros.estado : '') +
       (filtros.causal ? '&causal=' + filtros.causal : '') +
       (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
@@ -339,7 +348,8 @@
       PESTANAS.map(function (p) {
         var t = p.k === 'vencen' && r ? 'Vencen en ≤ ' + r.por_vencer.umbral_dias + ' días' : p.t;
         var n = r && p.cifra ? p.cifra(r) : null;
-        var deMas = A_LA_VISTA.indexOf(p.k) < 0 && filtros.pestana !== p.k;
+        // «Para aprobar» sale a la vista cuando hay borradores (PN-80).
+        var deMas = A_LA_VISTA.indexOf(p.k) < 0 && filtros.pestana !== p.k && !(p.k === 'aprobar' && n > 0);
         if (deMas) detras++;
         return (
           '<button type="button" role="tab" class="bj-pestana' + (p.tono ? ' bj-pestana-' + p.tono : '') + '" data-pestana="' + p.k + '" aria-selected="' +
@@ -489,6 +499,9 @@
         'No hay glosas abiertas',
         (ratificadas === 1 ? 'Hay 1 glosa ratificada: está' : 'Hay ' + V2.num(ratificadas) + ' glosas ratificadas: están') + ' en la pestaña «Ratificadas».'
       );
+    }
+    if (!conFiltro && filtros.pestana === 'aprobar') {
+      return V2.vacio('Nada para aprobar', 'Cuando el piloto automático deje un escrito listo, sale aquí para que usted lo libere o lo devuelva.');
     }
     return V2.vacio(
       conFiltro ? 'Nada con esos filtros' : abiertas ? '¡Todo al día!' : 'Nada en esta pestaña',
@@ -838,11 +851,21 @@
     var wf = (c.workflow_state || '').toUpperCase();
     var principales = [];
     var mas = [];
+    // PN-80: un borrador del piloto automático se libera o se devuelve. Lo
+    // libera una persona: la máquina nunca lo deja respondido sola. Sin
+    // escrito en la glosa (lo detuvo el corte del OCR) no hay qué liberar: el
+    // motor dice si se puede, con la regla de liberar() (`piloto.se_puede_liberar`).
+    // «Liberar» hace lo de «Marcar respondida», que desde este estado no pasa
+    // (workflow_service no tiene esa transición).
+    var borrador = wf === BORRADOR_DEL_PILOTO;
+    var liberable = editor && borrador && !!(f.piloto && f.piloto.se_puede_liberar);
+    if (liberable) principales.push({ k: 'liberar', t: 'Liberar: queda respondida', ico: 'ok', primario: true });
+    if (editor && borrador) principales.push({ k: 'devolver', t: 'Devolver a revisión', ico: 'izquierda' });
     if (editor) {
-      principales.push({ k: 'responder', t: respondida || tieneEscrito ? 'Abrir en Analizar' : 'Responder en Analizar', ico: 'analizar', primario: true });
+      principales.push({ k: 'responder', t: respondida || tieneEscrito ? 'Abrir en Analizar' : 'Responder en Analizar', ico: 'analizar', primario: !liberable });
     }
     if (tieneEscrito) principales.push({ k: 'pdf', t: 'PDF radicable', ico: 'pdf' });
-    if (editor && tieneEscrito && !respondida) principales.push({ k: 'respondida', t: 'Marcar respondida', ico: 'ok' });
+    if (editor && tieneEscrito && !respondida && !borrador) principales.push({ k: 'respondida', t: 'Marcar respondida', ico: 'ok' });
     if (editor) principales.push({ k: 'radicada', t: 'Marcar radicada', ico: 'enviar' });
     if (tieneEscrito) mas.push({ k: 'copiar', t: 'Copiar el escrito', ico: 'copiar' });
     if (editor && wf === 'BORRADOR') mas.push({ k: 'wf:EN_REVISION', t: 'Enviar a revisión', ico: 'enviar' });
@@ -938,7 +961,7 @@
       (ver.confianza !== null && ver.confianza !== undefined
         ? '<div class="fx-confianza">Confianza ' + Math.round(ver.confianza) + ' %' + (ver.confianza_nivel ? ' · ' + esc(ver.confianza_nivel) : '') + QUE_ES_LA_CONFIANZA + '</div>'
         : '') +
-      '</div>' + detalle +
+      '</div>' + detalle + loQueDecidioElPiloto(f.piloto) +
       (ver.calificado_en ? '<p class="fx-banda-pie">Calificado por el motor el ' + esc(V2.fechaHora(ver.calificado_en)) + '</p>' : '') + '</section>' +
       // Acciones
       '<div class="fx-acciones" role="toolbar" aria-label="Acciones de la glosa">' +
@@ -1176,6 +1199,10 @@
       }
     } else if (k === 'respondida') {
       marcarRespondida(cont, f);
+    } else if (k === 'liberar') {
+      liberarBorrador(cont, f);
+    } else if (k === 'devolver') {
+      devolverBorrador(cont, f);
     } else if (k === 'radicada') {
       marcarRadicada(cont, f);
     } else if (k.indexOf('wf:') === 0) {
@@ -1229,6 +1256,62 @@
         });
     });
     return v;
+  }
+
+  function loQueDecidioElPiloto(p) {
+    if (!p) return '';
+    if (p.detenida_por_ocr) {
+      return (
+        '<p class="fx-piloto fx-piloto-ocr"><b>La detuvo el corte del OCR:</b> los soportes no se leyeron completos. ' +
+        (p.se_puede_liberar
+          ? 'El escrito que se ve es el que tenía de antes: si sirve, «Liberar»; si no, contéstela en Analizar o devuélvala a revisión.'
+          : 'No tiene escrito: contéstela en Analizar o devuélvala a revisión.') +
+        '</p>'
+      );
+    }
+    var datos = [];
+    if (p.confianza !== null && p.confianza !== undefined) datos.push('confianza ' + Math.round(p.confianza * 100) + ' %');
+    if (p.riesgo) datos.push('riesgo ' + esc(p.riesgo.toLowerCase()));
+    if (p.modelo) datos.push('escrito con ' + esc(p.modelo));
+    return (
+      '<p class="fx-piloto"><b>El piloto automático la dejó para aprobar.</b> ' +
+      (p.regla ? esc(p.regla) + ' ' : '') + (datos.length ? '(' + datos.join(' · ') + ')' : '') +
+      (p.se_puede_liberar
+        ? ' Revise el escrito: si está bien, «Liberar»; si no, «Devolver a revisión».'
+        : ' La glosa no tiene escrito guardado: contéstela en Analizar o devuélvala a revisión.') +
+      '</p>'
+    );
+  }
+
+  function liberarBorrador(cont, f) {
+    formulario(
+      'Liberar el borrador',
+      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Auditoría».</p>',
+      'Liberar',
+      function () {
+        return api('/autopilot/liberar/' + f.id, { method: 'POST' }).then(function () {
+          V2.aviso('Liberada: la glosa quedó respondida.', 'ok');
+          if (window.Glosin) Glosin.celebrar('¡Una menos para aprobar!');
+          recargar(cont, f);
+        });
+      }
+    );
+  }
+
+  function devolverBorrador(cont, f) {
+    formulario(
+      'Devolver a revisión',
+      '<p>La glosa sale de «Para aprobar» sin quedar respondida y vuelve a revisión, para que alguien la conteste a mano.</p>' +
+        '<label class="v2-campo">Por qué (opcional)<textarea name="motivo" maxlength="300" placeholder="Por ejemplo: el escrito no cita el contrato."></textarea></label>',
+      'Devolver',
+      function (form) {
+        var motivo = form.motivo.value.trim();
+        return api('/autopilot/devolver/' + f.id + (motivo ? '?motivo=' + encodeURIComponent(motivo) : ''), { method: 'POST' }).then(function () {
+          V2.aviso('Devuelta a revisión.', 'ok');
+          recargar(cont, f);
+        });
+      }
+    );
   }
 
   function marcarRespondida(cont, f) {

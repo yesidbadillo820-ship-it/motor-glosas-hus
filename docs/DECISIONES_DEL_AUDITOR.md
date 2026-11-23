@@ -6008,6 +6008,20 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     lote de la IA de la Importación masiva.
   - *Para no confundir:* G-38 («sin agentes ni flujos») es cómo trabaja Claude en
     este chat, no lo que hace el motor.
+  - *Paso 1, hecho el 23-11-2026 (lo propuso Claude):* los borradores del piloto se
+    aprueban en la Bandeja nueva, en la pestaña «Para aprobar», con «Liberar» y
+    «Devolver a revisión» en la ficha y lo que decidió el piloto a la vista.
+    - El gestor ve, libera y devuelve solo los suyos, con la regla de «Las mías» y
+      su equipo (PN-70). Coordinación y administración, los de todos. Antes
+      cualquiera liberaba los de cualquiera.
+    - Sin escrito no se libera. El corte del OCR deja glosas en el mismo estado pero
+      sin escrito, y «Liberar» las dejaba «respondidas» sin una palabra. Ahora el
+      motor lo impide (409) y la ficha lo explica.
+    - «Liberar» ya no pone la fecha de decisión de la entidad: la glosa liberada
+      salía en «Desde su última visita» como una decisión de la entidad, en blanco.
+
+    *(23-11-2026 · chat ·
+    `bitacora/2026-11-23_1002_el-agente-paso-1-para-aprobar-en-la-bandeja.md`)*
 
 ### Ya no se hace (cambiado después)
 
