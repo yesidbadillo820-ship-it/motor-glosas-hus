@@ -19,12 +19,23 @@ ninguna que no cuadre con el acta:
   4. Solo con todo eso en regla, arma <destino>/<NE>/ con NC_<NE>_HUS<n>.pdf,
      XML_<NE>_HUS<n>.xml (el AttachedDocument) y CUV_<NE>_HUS<n>.json (HUS
      corto, DS-23 paso 1) y la agrega a la lista que lee
-     cargar_soportes_simed.py.
+     cargar_soportes_simed.py. <NE> va con el número completo, como lo tiene
+     el Ministerio y como se llama la carpeta del share («NCDGH338192»): lo
+     pidió Yesid el 10-11-2026 (DS-23).
+
+SIN EL EXCEL DEL ACTA (23-11-2026, acta 918: «no tengo el excel del acta,
+hagalo con el reporte»): --reporte-dgh toma el reporte de notas del DGH
+(CRRPNOTA, Excel) y --numero-acta dice de qué acta. Entran las notas
+confirmadas cuya observación nombra esa acta («SEGÚN ACTA DE CONCILIACION Nº
+918»), con su factura, su valor y su número interno. Lo demás es igual, con
+una diferencia que la salida dice: el valor de cada nota se compara con su
+propio valor en el DGH, no con lo que el acta acepta.
 
 USO (PowerShell, sesión normal, sin administrador; cada comando en una línea):
 
     cd C:\\motor-glosas\\repo
     py tools\\notas_acta_dispensario.py --acta "<acta.xlsx>" --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+    py tools\\notas_acta_dispensario.py --reporte-dgh "<notas_dispensario.xlsx>" --numero-acta 918 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
 
     # y después, el robot con la lista que deja (piloto primero):
     py tools\\cargar_soportes_simed.py --destino "<carpeta NOTAS>" --solo <NE> --con-cabeza --reporte "<carpeta>\\rep_piloto.csv"
@@ -70,8 +81,8 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI.parent))
 
-from _dinero import a_texto  # noqa: E402  (el lector único de pesos de tools/)
-from cargar_soportes_simed import solo_digitos, valor_nota_xml  # noqa: E402
+from _dinero import a_entero, a_texto  # noqa: E402  (el lector único de pesos de tools/)
+from cargar_soportes_simed import numero_nota_xml, solo_digitos, valor_nota_xml  # noqa: E402
 from renombrar_y_organizar_notas import extraer_datos, extraer_texto_pdf, hus_corto  # noqa: E402
 from verificar_cuv_notas import (  # noqa: E402
     _rips_match,
@@ -99,6 +110,9 @@ class FacturaActa:
     renglones: int = 0
     nota_acta: str = ""  # el número que el área anotó a la derecha, si lo hay
     aviso: str = ""
+    # De dónde salen el aceptado y la nota: «el acta» o, sin el Excel del acta,
+    # «el reporte del DGH» (--reporte-dgh). Lo dicen los mensajes.
+    fuente: str = "el acta"
 
 
 @dataclass
@@ -119,6 +133,7 @@ class Resultado:
     aviso: str = ""
     ne: str = ""
     numero_completo: str = ""
+    numero_carpeta: str = ""  # con el que se arma la carpeta en NOTAS (DS-23)
     nota_credito: str = ""
     nota_acta: str = ""
     valor_nota: float | None = None
@@ -179,6 +194,100 @@ def leer_acta_y_notas(ruta: Path) -> tuple[str, list[FacturaActa]]:
                 break
     wb.close()
     return str(acta.numero_acta or ""), list(facturas.values())
+
+
+# ─── El reporte de notas del DGH, cuando no hay Excel del acta ────────────
+
+_COLUMNAS_REPORTE = (
+    "Consecutivo",
+    "Estado",
+    "Naturaleza",
+    "Valor",
+    "Observaciones",
+    "Facturas.CxC.Factura",
+    "Facturas.Valor",
+)
+
+
+def leer_reporte_dgh(ruta: Path, numero_acta: str) -> tuple[str, list[FacturaActa], list[str]]:
+    """(número del acta, facturas con su nota, avisos) sacados del reporte CRRPNOTA.
+
+    El reporte trae cada nota en varios renglones: el de la factura
+    (Facturas.CxC.Factura, Facturas.Valor) y los de los conceptos contables. La
+    nota entra si su observación nombra el acta («SEGÚN ACTA DE CONCILIACION Nº
+    918 DEL 18/11/2026»), está Confirmado y es crédito. Una que esté Registrado
+    no tiene número electrónico ni CUV todavía: no entra, y queda en los avisos.
+    """
+    import openpyxl
+
+    numero = solo_digitos(numero_acta)
+    nombra_el_acta = re.compile(
+        rf"ACTA\s+DE\s+CONCILIACI[OÓ]N\s*N[.º°O]*\s*{numero}\b", re.IGNORECASE
+    )
+    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        filas = None
+        for ws in wb.worksheets:
+            todas = list(ws.iter_rows(values_only=True))
+            if todas and all(c in todas[0] for c in _COLUMNAS_REPORTE):
+                filas = todas
+                break
+    finally:
+        wb.close()
+    if filas is None:
+        raise ValueError(
+            f"{ruta.name} no parece el reporte de notas del DGH (CRRPNOTA): le faltan las "
+            "columnas " + ", ".join(_COLUMNAS_REPORTE) + "."
+        )
+    ix = {h: i for i, h in enumerate(filas[0])}
+    notas: dict[str, dict] = {}
+    for f in filas[1:]:
+        consecutivo = solo_digitos(f[ix["Consecutivo"]])
+        if not consecutivo:
+            continue
+        n = notas.setdefault(
+            consecutivo,
+            {
+                "estado": str(f[ix["Estado"]] or "").strip(),
+                "naturaleza": str(f[ix["Naturaleza"]] or "").strip(),
+                "valor": a_entero(f[ix["Valor"]]),
+                "obs": " ".join(str(f[ix["Observaciones"]] or "").split()),
+                "facturas": [],
+            },
+        )
+        if f[ix["Facturas.CxC.Factura"]]:
+            n["facturas"].append(
+                (str(f[ix["Facturas.CxC.Factura"]]).strip(), a_entero(f[ix["Facturas.Valor"]]))
+            )
+    facturas: dict[str, FacturaActa] = {}
+    avisos: list[str] = []
+    for consecutivo, n in notas.items():
+        if not nombra_el_acta.search(n["obs"]):
+            continue
+        if n["estado"].upper() != "CONFIRMADO" or n["naturaleza"].upper() != "CREDITO":
+            avisos.append(
+                f"La nota {consecutivo} ({', '.join(x for x, _ in n['facturas']) or 'sin factura'}) "
+                f"es del acta {numero} y está {n['estado'] or 'sin estado'} "
+                f"({n['naturaleza'] or 'sin naturaleza'}): no entra."
+            )
+            continue
+        for factura, valor in n["facturas"]:
+            if len(n["facturas"]) == 1 and not valor:
+                valor = n["valor"]
+            clave = normalizar_factura(factura) or factura
+            fa = facturas.setdefault(
+                clave, FacturaActa(factura=factura, fuente="el reporte del DGH")
+            )
+            if fa.nota_acta:
+                fa.aviso = (
+                    f"La factura tiene más de una nota del acta {numero} en el reporte "
+                    f"({fa.nota_acta} y {consecutivo}): se suman, y el PDF tiene que ser uno solo."
+                )
+            else:
+                fa.nota_acta = consecutivo
+            fa.aceptado += valor
+            fa.renglones += 1
+    return numero, list(facturas.values()), avisos
 
 
 # ─── Los PDF de las notas ─────────────────────────────────────────────────
@@ -288,19 +397,20 @@ def _revisar_una(
         r.estado = "PDF_ILEGIBLE"
         r.detalle = f"{pdf.archivo.name}: no le pude leer la Nota Electrónica."
         return
+    fuente = fa.fuente[:1].upper() + fa.fuente[1:]
     if fa.nota_acta:
         # Solo cuenta lo que el PDF trae por dentro (DS-25), nunca su nombre.
         if not pdf.nota_credito and fa.nota_acta != solo_digitos(pdf.ne):
             r.estado = "SIN_NUMERO_EN_PDF"
             r.detalle = (
-                f"El acta dice nota {fa.nota_acta} y {pdf.archivo.name} no trae el número "
+                f"{fuente} dice nota {fa.nota_acta} y {pdf.archivo.name} no trae el número "
                 "interno («NOTA Crédito N°») con qué comprobarlo. Revíselo a mano."
             )
             return
         if fa.nota_acta not in {solo_digitos(pdf.nota_credito), solo_digitos(pdf.ne)}:
             r.estado = "NOTA_DISTINTA_AL_ACTA"
             r.detalle = (
-                f"El acta dice nota {fa.nota_acta} y {pdf.archivo.name} trae por dentro la "
+                f"{fuente} dice nota {fa.nota_acta} y {pdf.archivo.name} trae por dentro la "
                 f"{pdf.nota_credito or pdf.ne}."
             )
             return
@@ -350,19 +460,27 @@ def _revisar_una(
         return
     if abs(r.valor_nota - fa.aceptado) >= TOLERANCIA:
         r.estado = "VALOR_NO_CUADRA"
+        verbo = "acepta" if fa.fuente == "el acta" else "dice"
         r.detalle = (
-            f"La nota vale {a_texto(r.valor_nota)} y el acta acepta {a_texto(fa.aceptado)} "
-            "en esta factura."
+            f"La nota vale {a_texto(r.valor_nota)} y {fa.fuente} {verbo} "
+            f"{a_texto(fa.aceptado)} en esta factura."
         )
         return
     corta = hus_corto(fa.factura)
-    dest = destino / pdf.ne
+    # DS-23 (10-11-2026): la carpeta y los tres soportes llevan el número
+    # completo, como el Ministerio («NCDGH338192»): el del XML; si no, el de la
+    # carpeta del share; y si las dos vienen sin letras, el número solo.
+    numero = numero_nota_xml(xml, solo_digitos(pdf.ne)) or (
+        carpeta.name.upper() if not carpeta.name.isdigit() else pdf.ne
+    )
+    r.numero_carpeta = numero
+    dest = destino / numero
     try:
         dest.mkdir(parents=True, exist_ok=True)
         for origen, nombre in (
-            (pdf.archivo, f"NC_{pdf.ne}_{corta}.pdf"),
-            (xml, f"XML_{pdf.ne}_{corta}.xml"),
-            (cuv, f"CUV_{pdf.ne}_{corta}.json"),
+            (pdf.archivo, f"NC_{numero}_{corta}.pdf"),
+            (xml, f"XML_{numero}_{corta}.xml"),
+            (cuv, f"CUV_{numero}_{corta}.json"),
         ):
             shutil.copyfile(origen, dest / nombre)
             r.archivos.append(str(dest / nombre))
@@ -371,7 +489,12 @@ def _revisar_una(
         r.detalle = f"No pude copiar a {dest} ({e}). ¿Algún archivo abierto?"
         return
     r.estado = "LISTA"
-    r.detalle = "Con CUV, de la misma factura y por el valor que acepta el acta."
+    r.detalle = (
+        "Con CUV, de la misma factura y por el valor que acepta el acta."
+        if fa.fuente == "el acta"
+        else "Con CUV, de la misma factura y por su valor en el reporte del DGH "
+        "(sin el Excel del acta)."
+    )
 
 
 def revisar(
@@ -433,7 +556,7 @@ def escribir_salidas(
         w.writerow(["NOTA CREDITO", "FACTURA HUS"])
         for r in resultados:
             if r.estado == "LISTA":
-                w.writerow([r.ne, hus_corto(r.factura)])
+                w.writerow([r.numero_carpeta or r.ne, hus_corto(r.factura)])
     with reporte.open("w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(
@@ -501,7 +624,17 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--acta", type=Path, required=True, help="Excel del acta (hoja ACTA)")
+    de_donde = ap.add_mutually_exclusive_group(required=True)
+    de_donde.add_argument("--acta", type=Path, help="Excel del acta (hoja ACTA)")
+    de_donde.add_argument(
+        "--reporte-dgh",
+        type=Path,
+        help="Sin el Excel del acta: el reporte de notas del DGH (CRRPNOTA, Excel). "
+        "Va con --numero-acta.",
+    )
+    ap.add_argument(
+        "--numero-acta", default=None, help="Con --reporte-dgh: el número del acta (p. ej. 918)"
+    )
     ap.add_argument("--pdfs", type=Path, required=True, help="Carpeta con los PDF de las notas")
     ap.add_argument("--destino", type=Path, required=True, help="Carpeta NOTAS que se arma")
     ap.add_argument(
@@ -515,12 +648,42 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
 
-    numero_acta, facturas = leer_acta_y_notas(args.acta)
-    total = sum(f.aceptado for f in facturas)
-    print(
-        f"Acta {numero_acta}: {len(facturas)} facturas; la IPS acepta {a_texto(total)} en "
-        f"{sum(1 for f in facturas if f.aceptado > 0)} de ellas."
-    )
+    # 23-11-2026: sin el archivo se caía con un «FileNotFoundError» de Python.
+    if args.reporte_dgh and not solo_digitos(args.numero_acta or ""):
+        print("Con --reporte-dgh hace falta --numero-acta (el número del acta, p. ej. 918).")
+        return 2
+    entrada = args.acta or args.reporte_dgh
+    if not entrada.is_file():
+        print(f"No encuentro el archivo {entrada}. Revise la ruta y el nombre.")
+        return 2
+    if not args.pdfs.is_dir():
+        print(f"No encuentro la carpeta de los PDF de las notas: {args.pdfs}")
+        return 2
+
+    if args.acta:
+        numero_acta, facturas = leer_acta_y_notas(args.acta)
+        total = sum(f.aceptado for f in facturas)
+        print(
+            f"Acta {numero_acta}: {len(facturas)} facturas; la IPS acepta {a_texto(total)} en "
+            f"{sum(1 for f in facturas if f.aceptado > 0)} de ellas."
+        )
+    else:
+        try:
+            numero_acta, facturas, avisos = leer_reporte_dgh(args.reporte_dgh, args.numero_acta)
+        except ValueError as e:
+            print(str(e))
+            return 2
+        total = sum(f.aceptado for f in facturas)
+        print(
+            f"Reporte del DGH, acta {numero_acta}: {len(facturas)} facturas con nota confirmada, "
+            f"por {a_texto(total)}. Sin el Excel del acta, cada nota se compara con su valor "
+            "en el DGH, no con lo que acepta el acta."
+        )
+        for aviso in avisos:
+            print(f"  OJO: {aviso}")
+        if not facturas:
+            print(f"Ninguna nota confirmada del reporte nombra el acta {numero_acta}.")
+            return 1
     # Una sola pasada por la carpeta: en Windows «*.pdf» y «*.PDF» son los
     # mismos archivos, y con dos glob cada nota salía dos veces (VARIOS_PDF).
     pdfs = [

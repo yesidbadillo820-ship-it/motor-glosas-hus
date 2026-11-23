@@ -34,7 +34,12 @@ Para 25-100 notas por acta, hacerlo a mano es jornada completa. El bot
 automatiza las 3 pasadas con manejo de:
 
 - **Idempotencia**: si volvés a correrlo, las facturas ya cargadas detectan
-  el mensaje "YA_PROCESADA" y se saltan.
+  el mensaje "YA_PROCESADA" y se saltan. Antes de saltarla, recarga la
+  grilla y filtra otra vez (23-11-2026).
+- **Sesión nueva después de una falla** (23-11-2026): si una factura no
+  termina en OK, YA_PROCESADA o FALTAN_ARCHIVOS, cierra la sesión y vuelve a
+  entrar al portal antes de la siguiente. Las YA_PROCESADA que salen después
+  de una falla, sin un OK en medio, llevan un aviso y se listan al final.
 - **Validación de la NC contra el CUV**: si tipea con `fill()` el portal
   rechaza con "el código digitado no corresponde con el CUV" — el bot usa
   `page.keyboard.type()` para disparar la validación nativa.
@@ -192,16 +197,32 @@ Estado del reporte: `OK`.
 
 ## 4) Estados posibles del reporte
 
+Son los que escribe el robot (revisado contra el código el 23-11-2026; hasta
+ese día esta tabla traía `NO_EN_GRILLA` y `AMBIGUO`, que el robot no escribe).
+Solo `OK` quiere decir «enviada y confirmada». La misma tabla está en
+`docs/CONTEXTO_DISPENSARIO_NOTAS.md`, y una prueba revisa que las dos tengan
+todos los estados del código.
+
 | Estado | Significado |
 |---|---|
-| `OK` | Las 3 pasadas se ejecutaron y el portal devolvió "Registro completado". |
-| `YA_PROCESADA` | El portal dice que esta factura ya tiene NC + soportes cargados. El bot la salta limpio. |
+| `OK` | Las 3 pasadas se ejecutaron, el mensaje del portal no fue de rechazo (lo normal: "Registro completado") y la ventanita se cerró. En `rta-glosa`, además, el mensaje tiene que ser de éxito. |
+| `YA_PROCESADA` | Ni con la grilla recargada aparece la factura: ya se envió, o el acta no está en el portal. El bot no la toca. Si el detalle dice «Salió después de una falla», se confirma en el SIMED. |
 | `FALTAN_ARCHIVOS` | Falta el PDF, el XML o (si lo requiere) el JSON CUV en la carpeta. |
-| `NO_EN_GRILLA` | El filtro no devolvió ninguna fila — la factura no está en estado conciliado en el portal (puede que ya esté procesada por otra ruta o no exista). |
-| `AMBIGUO` | El filtro devolvió más de una fila — necesita revisión manual. |
+| `SIN_CARPETA` | La nota está en la `--lista`, pero no hay carpeta con su `NC_*.pdf`. |
+| `OK_NO_EN_GRID` | En la pasada 3 la factura ya no estaba en la grilla: se finalizó antes del botón verde. Se confirma en el SIMED. |
+| `OK_SIN_IFRAME` | Tras el botón verde no salió la ventanita de mensajes; el bot pulsó un «Confirmar» de la página. Se confirma en el SIMED. |
+| `OK_POPUP_ABIERTO` | Como `OK`, pero la ventanita del mensaje no se cerró. |
+| `SIN_CONFIRMACION` | Pulsó el botón verde y el portal no mostró ningún mensaje ni botón en 30 segundos: no se sabe si quedó enviada. Se confirma en el SIMED. (Hasta el 23-11-2026 esperaba 15, y así salió la HUS452537, que sí tenía «Registro completado».) |
+| `SIN_FILA` | En la pasada 3 no encontró la fila de la factura. |
+| `SIN_BOTON_VERDE` | No encontró el botón verde de la fila. |
+| `SIN_CONFIRMAR: <mensaje>` | (`rta-glosa`) El mensaje del portal no es de éxito; va tal cual. |
 | `RECHAZADA: <motivo>` | El portal rechazó la NC (típico: "el código digitado no corresponde con el CUV"). El bot capturó el texto del error para diagnóstico. |
+| `ACEPTADO_NO_CUADRA` | (`rta-glosa`) El aceptado del portal no es el valor de la nota; no se tocó nada. |
+| `SOPORTE_RECHAZADO` | El portal abrió su «RESULTADO DE ERRORES» al subir o al Confirmar la ventanita. La nota no se envió. |
+| `NOTA_CON_OTRO_NUMERO` | Una fila de la tabla ya tiene la nota escrita distinto (`337442` / `NCDGH337442`). No se tocó nada. |
 | `TIMEOUT` | Algún paso superó el límite de espera (portal lento o cuelgue). |
 | `ERROR` | Excepción no clasificada. Mirar el screenshot de `debug_screenshots\`. |
+| `SIN_INTENTAR` | El bot paró antes de llegar a ella (no pudo volver a entrar al portal después de una falla). Se corre otra vez con `--lista`. |
 
 ---
 
@@ -280,6 +301,8 @@ Sin `--con-cabeza` corre headless = más rápido.
 | **`page.keyboard.type()`** en lugar de `fill()` para la NC | GeneXus valida la NC contra el CUV solo cuando recibe `keyup` reales. Con `fill()` el portal devolvía "el código digitado no corresponde con el CUV" siempre. |
 | **Detección de "Soportes ya subidos"** | En la pasada 2, el modal de soportes se cierra solo si los archivos ya están — el bot detecta ese caso y salta la subida en vez de fallar. |
 | **`YA_PROCESADA` como estado válido** (no error) | Una corrida interrumpida puede dejar algunas notas a medias y otras ya completas. Al re-correr, el bot las salta sin contar como error. |
+| **La ventanita del botón verde se espera dos veces 15 s**, con el pantallazo de diagnóstico en medio | 23-11-2026, HUS452537: el pantallazo de diagnóstico, tomado a los 15 s, ya mostraba «Registro completado». El robot la dejó en `SIN_CONFIRMACION` sin pulsar Confirmar. Prueba: `tests/test_tools/test_simed_ventanita_tarde.py`. |
+| **Sesión nueva después de una falla, y aviso en las `YA_PROCESADA` que siguen** | 23-11-2026, acta 918: tras un `SIN_CONFIRMACION` y un `TIMEOUT`, cinco facturas salieron `YA_PROCESADA` («no aparece en la grilla») y eran falsas. Una segunda corrida, con el navegador nuevo, las envió. Prueba: `tests/test_tools/test_simed_sin_ya_procesada_falsa.py`. |
 | **Reporte CSV con flush cada N** | Si la red cae o el portal expira la sesión, querés saber hasta dónde llegó la corrida. |
 | **Ícono verde por imagen `ActionExportFile2.png`** | El portal usa imágenes sin texto en la columna de acciones — el bot busca por nombre del recurso para evitar romperse si cambia el alt-text. |
 
