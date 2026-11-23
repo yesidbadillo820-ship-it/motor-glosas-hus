@@ -2397,6 +2397,28 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **OT-14 · SIIFA Socorro: lo nuevo se revisa por fecha, no con la bajada completa.**
+  La frase es de Yesid, del 27-10-2026: **«entonces por fecha»**. La anotó la sesión
+  de OpenCode en su bitácora de ese día
+  (`bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`). La dijo
+  cuando le mostraron lo que OpenCode midió en el portal:
+  - la bajada completa de Socorro se cortaba a los 2.250 registros;
+  - mes por mes tardaba 26 segundos por página, y eran 1.442 páginas, más de 10
+    horas;
+  - el filtro por fecha de creación respondía rápido.
+
+  → *Sin preguntar:* cada mañana se baja lo creado desde la fecha del último
+  chequeo, con
+  `py tools\siifa_reporte_seguimientos.py --ips SOCORRO --desde AAAA-MM-DD --salida …`.
+  El comando lo dejó escrito OpenCode en la misma nota.
+  - *Lo dejó escrito OpenCode, no es decisión de Yesid:* si algún día hace falta
+    la bajada completa del histórico, se corre de noche y sin otros bots. Puede
+    durar horas, y si se corta no se retoma.
+
+  *(27-10-2026 · frase de Yesid, anotada por la sesión de OpenCode ·
+  `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`. La nota
+  estaba sin subir en `D:\motor-glosas\opencode`. Se rescató y se anotó aquí el
+  23-11-2026; ese día el chat precisó quién la había anotado.)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
