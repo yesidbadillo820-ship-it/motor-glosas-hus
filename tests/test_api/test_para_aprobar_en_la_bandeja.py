@@ -194,6 +194,7 @@ class TestLaFicha:
         assert p["modelo"] == "groq/llama-3.3-70b-versatile"
         assert p["cuando"]
         assert p["detenida_por_ocr"] is False
+        assert p["se_puede_liberar"] is True
 
     def test_una_glosa_que_no_es_borrador_no_trae_piloto(self, como, glosas):
         r = como(YO).get(f"/bandeja-glosas/{glosas['mia_abierta']}")
@@ -204,6 +205,33 @@ class TestLaFicha:
         assert p["detenida_por_ocr"] is True
         assert p["confianza"] is None and p["regla"] == ""
         assert p["nota"].startswith("ERROR_OCR")
+        assert p["se_puede_liberar"] is False
+
+    def test_la_del_ocr_con_el_escrito_de_antes_si_se_libera(self, como, db, glosas):
+        """El corte del OCR al volver a analizar una glosa deja el escrito que tenía:
+        la ficha lo dice, y se puede liberar (lo revisa una persona)."""
+        gid = _glosa(
+            db,
+            "HUS0000910011",
+            YO,
+            nota_workflow="ERROR_OCR: se cortó al volver a analizarla",
+        )
+        p = como(YO).get(f"/bandeja-glosas/{gid}").json()["piloto"]
+        assert p["detenida_por_ocr"] is True and p["se_puede_liberar"] is True
+        assert como(YO).post(f"/autopilot/liberar/{gid}").status_code == 200
+
+    def test_el_escrito_de_los_conceptos_no_cuenta_para_liberar(self, como, db, glosas):
+        """La ficha muestra el escrito de una versión guardada si la glosa no tiene,
+        pero se libera el de la glosa: sin ese, no se ofrece «Liberar»."""
+        from app.models.db import DictamenVersionRecord
+
+        gid = _glosa(db, "HUS0000910012", YO, dictamen=None)
+        db.add(DictamenVersionRecord(glosa_id=gid, dictamen_html=ESCRITO))
+        db.commit()
+        f = como(YO).get(f"/bandeja-glosas/{gid}").json()
+        assert f["escrito"]["parrafos"]  # la ficha sí muestra un escrito
+        assert f["piloto"]["se_puede_liberar"] is False
+        assert como(YO).post(f"/autopilot/liberar/{gid}").status_code == 409
 
 
 class TestCadaUnoLoSuyo:

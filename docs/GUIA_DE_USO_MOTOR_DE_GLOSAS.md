@@ -451,8 +451,10 @@ otra pantalla, y cualquiera aprobaba los de cualquiera. Ahora:
 - el gestor ve, libera y devuelve solo los suyos (la misma regla de «Las mías»);
   coordinación y administración, los de todos;
 - si el corte del OCR detuvo la glosa (los soportes no se leyeron completos), la ficha
-  lo dice en amarillo y **no** ofrece «Liberar»: no tiene escrito. Se contesta en
-  «Analizar» o se devuelve a revisión. El motor tampoco deja liberarla.
+  lo dice en amarillo. Si no tiene escrito, **no** ofrece «Liberar»: se contesta en
+  «Analizar» o se devuelve a revisión, y el motor tampoco deja liberarla. Si el corte
+  fue al volver a analizarla, se ve el escrito que tenía de antes, y ese sí se puede
+  liberar después de revisarlo.
 
 **La bandeja recuerda dónde estaba** (desde el 20-11-2026). La dirección de la página
 (#/bandeja?…) lleva la pestaña, la causal, la entidad, «Las mías / Todas», lo buscado,

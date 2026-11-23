@@ -17,11 +17,12 @@ Levanta el motor de verdad, como `motor_de_prueba.py`, con:
     contaban como suyas las glosas cuyo gestor contenía el comienzo de su
     correo, y con «OTRA GESTORA» le salían a «gestor@…». Desde PN-70 la regla
     es estricta (`GlosaRepository._condiciones_de_gestor`);
-- con `BANDEJA_CON_BORRADORES=1` en el entorno, además, tres borradores del
+- con `BANDEJA_CON_BORRADORES=1` en el entorno, además, cuatro borradores del
   piloto automático de FAMISANAR (PN-80, 23-11-2026): uno del gestor con su
-  escrito y lo que decidió el piloto, uno del gestor que detuvo el corte del OCR
-  (sin escrito) y uno de la otra persona. Sin la variable no se crean, y las
-  cifras de las demás pruebas no cambian.
+  escrito y lo que decidió el piloto, dos del gestor que detuvo el corte del OCR
+  (uno sin escrito y otro con el escrito que tenía de antes) y uno de la otra
+  persona. Sin la variable no se crean, y las cifras de las demás pruebas no
+  cambian.
 
 Lo usa `tests/test_frontend/test_la_bandeja_recuerda_donde_estaba.py`. Se corre así:
 
@@ -169,6 +170,15 @@ if os.environ.get("BANDEJA_CON_BORRADORES") == "1":
             "OTRA PERSONA DE PRUEBA",
             {"dictamen": "<p>ESE HUS NO ACEPTA LA GLOSA: el soporte está en la historia.</p>"},
         ),
+        (
+            "HUS0000940004",
+            GESTOR[1],
+            GESTOR[0],
+            {
+                "dictamen": "<p>ESE HUS NO ACEPTA LA GLOSA: el escrito de antes del corte.</p>",
+                "nota_workflow": "ERROR_OCR: el OCR se cortó al volver a analizarla",
+            },
+        ),
     ):
         _glosa(
             factura,
@@ -182,7 +192,10 @@ if os.environ.get("BANDEJA_CON_BORRADORES") == "1":
             **kw,
         )
     db.commit()
-    for g in db.query(GlosaRecord).filter(GlosaRecord.dictamen.isnot(None)).all():
+    # Lo que decidió el piloto: solo los dos que dejó él (no los del OCR).
+    for g in db.query(GlosaRecord).filter(
+        GlosaRecord.factura.in_(["HUS0000940001", "HUS0000940003"])
+    ):
         db.add(
             AutoPilotBitacoraRecord(
                 glosa_id=g.id,

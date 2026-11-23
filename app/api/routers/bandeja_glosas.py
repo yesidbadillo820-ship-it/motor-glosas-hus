@@ -201,6 +201,7 @@ class PilotoOut(BaseModel):
     cuando: Optional[str] = None
     nota: Optional[str] = None
     detenida_por_ocr: bool = False
+    se_puede_liberar: bool = False
 
 
 class FichaOut(BaseModel):

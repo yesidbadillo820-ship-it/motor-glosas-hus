@@ -195,11 +195,16 @@ def lo_que_decidio_el_piloto(db: Session, g: GlosaRecord) -> Optional[dict]:
     CANDIDATA en la bitácora (la regla, la confianza, el riesgo y el modelo).
     None si la glosa no está en borradores.
 
-    El corte del OCR deja glosas en el mismo estado, sin escrito y sin fila
-    CANDIDATA, con «ERROR_OCR: …» en la nota: `detenida_por_ocr` lo dice, para
-    que la ficha no ofrezca «Liberar» (el motor tampoco lo deja)."""
+    El corte del OCR deja glosas en el mismo estado, sin fila CANDIDATA y con
+    «ERROR_OCR: …» en la nota: `detenida_por_ocr` lo dice. Si la glosa ya tenía
+    escrito (el corte fue al volver a analizarla), el escrito de antes se queda.
+    `se_puede_liberar` es la misma regla de `auto_pilot_worker.liberar()`: la
+    ficha no ofrece «Liberar» cuando el motor no lo dejaría. La ficha puede
+    mostrar un escrito de los conceptos o de una versión guardada, y ese no
+    cuenta: se libera el escrito de la glosa."""
     from app.models.db import AutoPilotBitacoraRecord
     from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+    from app.services.detector_requiere_soportes import sin_dictamen_real
     from app.services.pdf_service import ETIQUETA_ERROR_OCR
 
     if g.workflow_state != ESTADO_CUARENTENA:
@@ -221,6 +226,7 @@ def lo_que_decidio_el_piloto(db: Session, g: GlosaRecord) -> Optional[dict]:
         "cuando": _iso(b.creado_en) if b else None,
         "nota": g.nota_workflow,
         "detenida_por_ocr": (g.nota_workflow or "").startswith(ETIQUETA_ERROR_OCR),
+        "se_puede_liberar": not sin_dictamen_real(g.dictamen),
     }
 
 

@@ -853,11 +853,12 @@
     var mas = [];
     // PN-80: un borrador del piloto automático se libera o se devuelve. Lo
     // libera una persona: la máquina nunca lo deja respondido sola. Sin
-    // escrito (lo detuvo el corte del OCR) no hay qué liberar: el motor
-    // tampoco lo deja. «Liberar» hace lo de «Marcar respondida», que desde
-    // este estado no pasa (workflow_service no tiene esa transición).
+    // escrito en la glosa (lo detuvo el corte del OCR) no hay qué liberar: el
+    // motor dice si se puede, con la regla de liberar() (`piloto.se_puede_liberar`).
+    // «Liberar» hace lo de «Marcar respondida», que desde este estado no pasa
+    // (workflow_service no tiene esa transición).
     var borrador = wf === BORRADOR_DEL_PILOTO;
-    var liberable = editor && borrador && tieneEscrito;
+    var liberable = editor && borrador && !!(f.piloto && f.piloto.se_puede_liberar);
     if (liberable) principales.push({ k: 'liberar', t: 'Liberar: queda respondida', ico: 'ok', primario: true });
     if (editor && borrador) principales.push({ k: 'devolver', t: 'Devolver a revisión', ico: 'izquierda' });
     if (editor) {
@@ -1261,8 +1262,11 @@
     if (!p) return '';
     if (p.detenida_por_ocr) {
       return (
-        '<p class="fx-piloto fx-piloto-ocr"><b>La detuvo el corte del OCR:</b> los soportes no se leyeron completos y no tiene escrito. ' +
-        'Contéstela en Analizar o devuélvala a revisión.</p>'
+        '<p class="fx-piloto fx-piloto-ocr"><b>La detuvo el corte del OCR:</b> los soportes no se leyeron completos. ' +
+        (p.se_puede_liberar
+          ? 'El escrito que se ve es el que tenía de antes: si sirve, «Liberar»; si no, contéstela en Analizar o devuélvala a revisión.'
+          : 'No tiene escrito: contéstela en Analizar o devuélvala a revisión.') +
+        '</p>'
       );
     }
     var datos = [];
@@ -1272,7 +1276,10 @@
     return (
       '<p class="fx-piloto"><b>El piloto automático la dejó para aprobar.</b> ' +
       (p.regla ? esc(p.regla) + ' ' : '') + (datos.length ? '(' + datos.join(' · ') + ')' : '') +
-      ' Revise el escrito: si está bien, «Liberar»; si no, «Devolver a revisión».</p>'
+      (p.se_puede_liberar
+        ? ' Revise el escrito: si está bien, «Liberar»; si no, «Devolver a revisión».'
+        : ' La glosa no tiene escrito guardado: contéstela en Analizar o devuélvala a revisión.') +
+      '</p>'
     );
   }
 

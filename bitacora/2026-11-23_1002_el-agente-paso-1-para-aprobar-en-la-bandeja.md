@@ -30,6 +30,11 @@ que lo que la máquina deja listo se apruebe donde se trabaja, en la Bandeja.
   letrero del importador («Pendiente de análisis…»). Ahora el motor no lo deja: dice
   «Esta glosa no tiene escrito…». La ficha lo explica en amarillo y no trae el
   botón. Se contesta en «Analizar» o se devuelve a revisión.
+  - Si el corte fue al volver a analizar una glosa que ya tenía escrito, el escrito
+    de antes se queda. La ficha lo dice, y esa sí se puede liberar después de
+    revisarla.
+  - La ficha decide con la misma regla del motor. Un escrito que solo está en los
+    conceptos o en una versión guardada se ve, pero no cuenta para liberar.
 - **Una decisión de la entidad que no existía.** «Liberar» le ponía a la glosa la
   fecha en que **decidió la entidad** (levantó, ratificó o aceptó), y la entidad no
   había decidido nada: el hospital apenas respondió. Con esa fecha y sin decisión,
@@ -38,14 +43,15 @@ que lo que la máquina deja listo se apruebe donde se trabaja, en la Bandeja.
   con el arreglo, no sale. «Liberar» ya no pone esa fecha.
 
 **Cómo se probó.**
-- 22 pruebas de las rutas (`tests/test_api/test_para_aprobar_en_la_bandeja.py`): la
+- 24 pruebas de las rutas (`tests/test_api/test_para_aprobar_en_la_bandeja.py`): la
   pestaña, su número, la ficha, cada uno lo suyo, sin escrito no se libera y no se
-  inventa la decisión. Sin el cambio fallan 17 de las 22; las otras 5 deben pasar
+  inventa la decisión. Sin el cambio fallan 19 de las 24; las otras 5 deben pasar
   en los dos casos.
-- 10 en el navegador (`tests/test_frontend/test_para_aprobar_en_el_navegador.py`),
+- 12 en el navegador (`tests/test_frontend/test_para_aprobar_en_el_navegador.py`),
   contra el motor de prueba con borradores:
   - la pestaña sale a la vista con su número y trae solo los del gestor;
-  - la ficha ofrece «Liberar» solo si hay escrito;
+  - la ficha ofrece «Liberar» solo si hay escrito, también en la que detuvo el
+    OCR con el escrito de antes;
   - «Liberar» y «Devolver» funcionan;
   - sin borradores, la pestaña vuelve detrás de «Más».
 
@@ -79,7 +85,8 @@ ni la página ni los bots. Si algún día se usa, hay que quitarle esa fecha, co
 #### CHANGELOG
 - `app/services/bandeja_glosas.py`:
   - funciones nuevas `_para_aprobar()`, `es_de_quien()` y
-    `lo_que_decidio_el_piloto()`, esta con `detenida_por_ocr`;
+    `lo_que_decidio_el_piloto()`, esta con `detenida_por_ocr` y
+    `se_puede_liberar` (la regla de `liberar()`);
   - `lista(..., para_aprobar)`;
   - `resumen()["para_aprobar"]`;
   - `ficha()["piloto"]`.
@@ -98,7 +105,7 @@ ni la página ni los bots. Si algún día se usa, hay que quitarle esa fecha, co
   - `loQueDecidioElPiloto()`, `BORRADOR_DEL_PILOTO` y el vacío propio;
   - `.fx-piloto` y `.fx-piloto-ocr`.
 - Pruebas:
-  - `navegador/motor_de_la_bandeja.py` siembra tres borradores con
+  - `navegador/motor_de_la_bandeja.py` siembra cuatro borradores con
     `BANDEJA_CON_BORRADORES=1`;
   - la fixture pasó a `arrancar_el_motor_de_la_bandeja()`;
   - `test_la_bandeja_filtra_mejor.py` cuenta diez pestañas y «Más (5)».

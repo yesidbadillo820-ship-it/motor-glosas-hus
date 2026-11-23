@@ -6017,6 +6017,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - Sin escrito no se libera. El corte del OCR deja glosas en el mismo estado pero
       sin escrito, y «Liberar» las dejaba «respondidas» sin una palabra. Ahora el
       motor lo impide (409) y la ficha lo explica.
+    - «Liberar» ya no pone la fecha de decisión de la entidad: la glosa liberada
+      salía en «Desde su última visita» como una decisión de la entidad, en blanco.
 
     *(23-11-2026 · chat ·
     `bitacora/2026-11-23_1002_el-agente-paso-1-para-aprobar-en-la-bandeja.md`)*
