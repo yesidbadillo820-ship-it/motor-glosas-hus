@@ -44,6 +44,27 @@ def test_el_numero_se_revisa_antes_de_borrar():
     assert revisa < borra, "el número se revisa antes de llamar al borrado"
 
 
+def test_el_numero_se_compara_sin_espacios_y_sin_mayusculas():
+    """Un espacio de más, o escribirlo en minúsculas, no impide borrar."""
+    assert (
+        "var limpio = function (x) { return String(x || '').replace(/\\s+/g, '').toUpperCase(); };"
+        in BANDEJA
+    )
+    assert "return limpio(escrito) === limpio(numero);" in BANDEJA
+
+
+def test_deshacer_recarga_la_lista_y_vuelve_a_abrir_la_ficha():
+    i = BANDEJA.index("api('/papelera/' + papeleraId + '/restaurar', { method: 'POST' })")
+    tramo = BANDEJA[i : BANDEJA.index(".catch(", i)]
+    for paso in (
+        "elegida = r && r.nuevo_id ? String(r.nuevo_id) : null;",
+        "cargarCifras(cont);",
+        "cargarLista(cont);",
+        "if (elegida) abrirFicha(cont, elegida);",
+    ):
+        assert paso in tramo, paso
+
+
 def test_sin_factura_se_confirma_con_el_numero_de_la_glosa():
     """El corte del OCR deja glosas con la factura «N/A»."""
     assert "return factura && factura.toUpperCase() !== 'N/A' ? factura : '#' + f.id;" in BANDEJA
@@ -136,6 +157,13 @@ let nav;
   salida.borrar = (await borrado).status();
   await g.waitForSelector('#bj-ficha .bj-deshacer [data-deshacer]', { timeout: 10000 });
   salida.barra = limpio(await g.textContent('#bj-ficha .bj-deshacer'));
+  // La barra va debajo del aviso de «Glosa eliminada», no al lado.
+  salida.la_barra_va_debajo = await g.evaluate(() => {
+    const caja = document.querySelector('#bj-ficha .bj-ficha-vacia');
+    const barra = caja.querySelector('.bj-deshacer');
+    const aviso = Array.from(caja.children).find((x) => x !== barra);
+    return caja.classList.contains('con-deshacer') && barra.getBoundingClientRect().top >= aviso.getBoundingClientRect().bottom;
+  });
 
   // 4. «Deshacer»: la glosa vuelve, con su mismo número.
   const restaurada = g.waitForResponse((r) => r.url().includes('/papelera/') && r.url().includes('/restaurar'), { timeout: 30000 });
@@ -147,14 +175,18 @@ let nav;
     const f = document.querySelector('#bj-ficha');
     return f && f.textContent.includes('HUS0000910045') && f.querySelector('[data-accion]');
   }, null, { timeout: 30000 });
+  // La lista se recarga: la fila vuelve, y es la que está abierta.
+  await g.waitForSelector('#bj-lista .bj-fila[data-glosa="45"]', { timeout: 30000 });
   salida.despues_de_deshacer = {
     direccion: await g.evaluate(() => location.hash),
     barra: (await g.$('#bj-ficha .bj-deshacer')) !== null,
+    fila: await g.getAttribute('#bj-lista .bj-fila[data-glosa="45"]', 'aria-selected'),
   };
 
-  // 5. Otra glosa, sin tocar «Deshacer»: a los 10 segundos la barra se va.
+  // 5. Otra glosa, con un espacio en medio del número y en minúsculas, y sin tocar
+  // «Deshacer»: a los 10 segundos la barra se va.
   await abrirEliminar(g, 46);
-  await g.fill('.v2-ventana input[name="confirmar"]', 'HUS0000910046');
+  await g.fill('.v2-ventana input[name="confirmar"]', 'hus 0000910046');
   await g.click('.v2-ventana [type="submit"]');
   await g.waitForSelector('#bj-ficha .bj-deshacer', { timeout: 10000 });
   const desde = Date.now();
@@ -197,6 +229,7 @@ def test_con_el_numero_bien_se_borra_y_se_ofrece_deshacer(salida):
     assert salida["borrar"] == 200
     assert "La glosa de la factura HUS0000910045 quedó en la papelera." in salida["barra"]
     assert "Deshacer" in salida["barra"]
+    assert salida["la_barra_va_debajo"] is True
 
 
 def test_deshacer_la_devuelve_con_su_mismo_numero(salida):
@@ -204,6 +237,8 @@ def test_deshacer_la_devuelve_con_su_mismo_numero(salida):
     assert salida["restaurada"]["nuevo_id"] == 45 and salida["restaurada"]["mismo_numero"] is True
     assert "glosa=45" in salida["despues_de_deshacer"]["direccion"]
     assert salida["despues_de_deshacer"]["barra"] is False
+    # La lista se recargó y la fila de la glosa es la abierta.
+    assert salida["despues_de_deshacer"]["fila"] == "true"
 
 
 def test_sin_tocarla_la_barra_se_va_a_los_10_segundos(salida):

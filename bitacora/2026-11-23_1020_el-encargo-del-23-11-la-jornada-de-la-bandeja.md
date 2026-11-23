@@ -66,17 +66,37 @@ deshacer.
   sigue en la Papelera.
 - Lo que el encargo pide no tocar sigue igual: el motivo, los avisos de antes, los
   30 días y la ruta del borrado.
-- Prueba: `tests/test_frontend/test_eliminar_pide_la_factura_y_se_deshace.py`.
-  Tiene 4 pruebas que leen el archivo y 6 en el navegador, con coordinación:
-  - un número equivocado no borra;
-  - el número bien, en minúsculas y con espacios, borra;
-  - «Deshacer» la devuelve con su número;
+- **Sale de `origin/motor-glosas` (14642f51), no del paso 1 del agente (G-52).** Lo
+  pidió Yesid el 23-11. No depende de él: lo único que lo ataba era el sitio de la
+  hoja de estilos, al lado de un comentario que solo trae el paso 1. La barra quedó
+  junto a `.bj-ficha-vacia`.
+- **La barra va debajo del aviso.** La ficha vacía pone lo suyo en fila, así que
+  con la barra se le pone `con-deshacer` y pasa a columna. Sin la barra, la ficha
+  vacía se ve como siempre.
+- **El número se compara sin espacios y sin distinguir mayúsculas.** Lo pidió Yesid
+  el 23-11: «que un espacio de más no impida borrar». Al deshacer, se recarga la
+  lista y se vuelve a abrir la ficha de esa glosa. Ya estaba así, y las pruebas
+  ahora lo vigilan.
+- Prueba: `tests/test_frontend/test_eliminar_pide_la_factura_y_se_deshace.py`, con
+  6 pruebas que leen el archivo y 6 en el navegador, con coordinación:
+  - un número equivocado no borra nada;
+  - con « hus0000910045 », en minúsculas y con espacios, sí borra;
+  - la barra queda debajo del aviso;
+  - «Deshacer» devuelve la glosa con su mismo número, la fila vuelve a la lista y
+    queda marcada;
+  - con «hus 0000910046», con un espacio en medio, sí borra;
   - sin tocarla, la barra se va a los 10 segundos.
-
-  Sin el cambio fallan 3, y las 6 del navegador no corren. La que lee lo que no se
-  toca pasa en los dos casos, como debe ser.
+- Contrapruebas:
+  - sin el cambio, fallan 5 y las 6 del navegador no corren; la que lee lo que no
+    se toca pasa en los dos casos, como debe ser;
+  - sin limpiar espacios y mayúsculas, falla la que lee el archivo y el recorrido
+    del navegador se cae, porque no borra.
 
 #### PENDIENTE
+- **La copia `D:\motor-glosas\opencode`.** Yesid mandó revisar si los tres archivos
+  están (`Test-Path`, la rama, `git status` y si `origin/motor-glosas` es ancestro).
+  Desde la nube no se puede correr, porque esta sesión no tiene carpetas del PC.
+  Falta que él pegue la salida.
 - **Lo que tiene que contestar Yesid:**
   - T0.3: ¿«Abiertas» siempre, o la pestaña de esa visita?
   - Sección 13 del encargo:

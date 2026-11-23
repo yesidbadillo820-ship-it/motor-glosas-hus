@@ -687,6 +687,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
   `app/services/soportes_autodiscovery_service.py`,
   `app/services/soportes_reindex_scheduler.py` ·
   `bitacora/2026-11-19_0849_el-reanalisis-que-se-cortaba-y-el-indice-que-se-rearmaba-en-.md`)*
+- **G-51 · Una batería que se muere no vale, y se anota el número real.** Yesid,
+  23-11-2026: «La batería: si se te muere por memoria, ese resultado no vale;
+  corréla con menos procesos y anotá el número real de pruebas que pasaron».
+  → *Sin preguntar:* una batería que se corta, por memoria o por lo que sea, no
+  cuenta ni como VERDE ni como ROJO. Se vuelve a correr con menos procesos. En la
+  bitácora y en el PR van los números que dio pytest (pasaron, saltadas,
+  fallaron), qué comprobación falló si dio ROJO y sobre qué versión corrió. No
+  basta con la palabra. *(23-11-2026 · chat ·
+  `bitacora/2026-11-23_1020_el-encargo-del-23-11-la-jornada-de-la-bandeja.md`)*
+- **G-52 · Cada tema sale de `origin/motor-glosas`.** Yesid, 23-11-2026, sobre
+  T3.2 del encargo: «T3.2 tiene que salir de origin/motor-glosas, no de "el paso
+  1". Si depende del paso 1, decilo por escrito y lo fusionamos en orden».
+  → *Sin preguntar:* cada tema se trabaja en una copia que sale de
+  `origin/motor-glosas`, no encima de otro tema que todavía no se fusionó. Si de
+  verdad depende de otro, se dice por escrito, con qué depende de qué, y se fusionan
+  en ese orden. *(23-11-2026 · chat · la misma bitácora)*
 
 ### Ya no se hace (cambiado después)
 
