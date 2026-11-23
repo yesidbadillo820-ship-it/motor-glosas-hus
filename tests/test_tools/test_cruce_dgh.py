@@ -343,6 +343,22 @@ class TestReporteCruce:
         assert "Revisar" in resumen[0][7]
         assert resumen[-1][0] == "TOTAL"
 
+    def test_lo_que_no_va_en_el_archivo_sale_solo_en_revisar(self, tmp_path):
+        """23-11-2026 (DGH-19): el renglón de la entidad que sale del archivo
+        (el servicio glosado más veces de las que está facturado) se ve al
+        final de REVISAR, y no cuenta en CRUCE ni en RESUMEN."""
+        trazas = self._trazas()
+        fuera = [dict(trazas[0], aviso="NO VA EN EL OBJECIONES: es otra glosa del mismo servicio")]
+        salida = tmp_path / "CRUCE.xlsx"
+        cd.escribir_reporte_cruce(trazas, salida, entidad="FAMISANAR", fuera=fuera)
+        wb = openpyxl.load_workbook(str(salida))
+        assert wb["CRUCE"].max_row == 3
+        revisar = list(wb["REVISAR"].iter_rows(min_row=2, values_only=True))
+        assert len(revisar) == 2
+        assert revisar[-1][13].startswith("NO VA EN EL OBJECIONES")
+        resumen = list(wb["RESUMEN"].iter_rows(min_row=2, values_only=True))
+        assert resumen[0][1] == 2 and resumen[0][2] == 285700
+
 
 # ─── Las reglas fijas del archivo de OBJECIONES ──────────────────────────────
 

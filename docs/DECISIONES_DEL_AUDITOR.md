@@ -1241,7 +1241,8 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - las dobles glosas de MUTUAL (OT-02);
   - en COOSALUD, la factura con saldo $0 y la que no está en la base (CO-20,
     CO-21);
-  - el ajuste al valor del servicio (DGH-09).
+  - el ajuste al valor del servicio (DGH-09);
+  - el servicio glosado más veces de las que está facturado (DGH-19).
 
   → *Sin preguntar:* sumar contra el total de la entidad y decir «cuadra» o «NO
   CUADRA por $X». *(04-09-2026 · `CLAUDE.md:226-229`; `BITACORA.md:10340-10361`)*
@@ -1252,6 +1253,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
   error. → *Sin preguntar:* poner el tope por renglón y por la suma del servicio,
   con el antes y el después en REVISAR. *(28-08-2026 · `BITACORA.md:14662-14668` y
   `:7014-7030`)*
+  - Lo repitió el 23-11-2026, con los errores de FAMISANAR: «El valor del
+    servicio en el archivo objeciones no puede superar al estipulado en el
+    excel llamado servicios facturados cada item debe corresponder al valor
+    facturado en el excel llamado servicios facturados dgh». Con copago, lo
+    que DGH acepta es lo que paga la EPS, menos que lo facturado (DGH-14,
+    P-241). Cada renglón queda con lo de su línea.
+  - Ese mismo día, al ver el archivo topado: «en el archivo que me envio lo
+    que hizo fue que quito los servicios y por ende ya no me coincide el valor
+    de lo glosado». Desde entonces, en FAMISANAR, lo que el tope baja se
+    completa en otros suministros de la misma factura, como en AXA (OT-06,
+    OT-11).
 - **DGH-10 · Orden del cruce.**
   - El nombre exacto, si es único en la factura, manda.
   - Si el nombre es distinto pero el valor es igual, cruza con confianza BAJA o
@@ -1290,6 +1302,16 @@ fue precisando. Lo propio de cada entidad está en su frente.
     entidad (columna VR ENT de la factura), no contra el valor unitario, y la
     base de DGH solo trae el unitario. En COOSALUD el tope sale del portal
     (valor_total del DETALLE) desde el 13-10 (CO-24).
+    - Con copago pasa lo mismo. En FAMISANAR (17-11-2026, `ERRORES_1.xlsx`)
+      la única factura del lote con copago, la HUS0000580335, devolvió 10
+      mensajes; las otras 15, ninguno. El export muestra el copago: el saldo
+      ($5.264.042) es menor que lo facturado ($5.637.742). FAMISANAR objeta
+      el 100 % de la línea, y en las líneas con copago la EPS paga el 88,5 %
+      (el paciente, el 11,5 %).
+    - Con varias líneas, el mensaje dice lo que paga la entidad por la
+      última; de las demás no dice nada (P-82). En FAMISANAR, desde el
+      23-11-2026, lo que no cabe se completa en otros suministros de la
+      factura (OT-11, P-241).
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
@@ -1330,6 +1352,36 @@ fue precisando. Lo propio de cada entidad está en su frente.
 - **DGH-18 · «No se acepta» en DGH va con RE9901**, hasta que el auditor decida
   otra cosa (P-07). No aplica a SIIFA (OT-03). → *Sin preguntar:* RE9901.
   *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:70-73`)*
+- **DGH-19 · El servicio glosado más veces de las que está facturado.** Lo dijo
+  Yesid el 23-11-2026, con los lotes de FAMISANAR: «Si definitivamente el
+  servicio esta doble vez cobrado y en el excel de servicios facturados dgh
+  solo esta una vez, que se tenga en cuenta el item que esta por el valor total
+  y dentro de la observacion se coloca una nota que diga que también esta
+  glosado por otro codigo pero no se encuentra facturada la cantidad
+  necesaria». La frase no nombra una entidad. MUTUAL tiene su propia regla
+  (OT-02).
+  - El caso: en la HUS0000577597 (lote del 11-NOV) FAMISANAR glosó cuatro
+    interconsultas de $159.900 con FA0201, y la factura tiene dos de ese valor
+    (890451H y 890474H, una línea cada una). Se le preguntó si se rehacía ese
+    archivo y escogió «Sí, rehágalo». Quedó un renglón por interconsulta, cada
+    uno con la nota, y el lote bajó $319.800 (P-161).
+  - *Lo propuso Claude, falta que lo confirme:*
+    - se cuenta por factura, servicio y valor: si hay más renglones con el
+      valor completo de una línea que líneas de ese valor en el export, quedan
+      tantos como líneas, los primeros del archivo;
+    - la nota lleva entre paréntesis el código y el valor del renglón que
+      sale: «NOTA: también está glosado por otro código (FA0201 $159.900), pero
+      no se encuentra facturada la cantidad necesaria.» Aquí FAMISANAR mandó
+      los cuatro con el mismo código, FA0201;
+    - lo que sale va en REVISAR («NO VA EN EL OBJECIONES»), y el total se dice
+      como «NO CUADRA por $X», con esa causa.
+
+  → *Sin preguntar:* hacerlo así. *(23-11-2026 · chat;
+  `bitacora/2026-11-23_1108_famisanar-errores-del-lote-del-18-nov-por-el-copago.md`)*
+  - Desde el 23-11-2026 la aplica el bot de FAMISANAR, en la pantalla y por
+    consola (`tools/_topes_dgh.py`). Los de las demás entidades todavía no.
+    *Lo propuso Claude:* ponérsela a cada uno con su próximo lote real, como
+    se hizo con la regla 3. *(`bitacora/2026-11-23_1433_famisanar-el-boton-pone-el-tope-del-copago.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2404,6 +2456,63 @@ fue precisando. Lo propio de cada entidad está en su frente.
     "CRUCE_FAMISANAR_<ddmmaaaa>.xlsx"`. Si él dice que llenó celdas a mano, sin
     `--recruzar`: solo se llenan las vacías y lo que no cuadra va a REVISAR.
     *(04-11-2026 · chat, pregunta con opciones)*
+  - **El copago: se completa en otros suministros (23-11-2026).** Cuando la
+    factura tiene copago, DGH solo deja objetar lo que paga FAMISANAR por cada
+    servicio (DGH-14), y FAMISANAR glosa el 100 %. Con el archivo topado del
+    lote del 18-NOV, Yesid: «en el archivo que me envio lo que hizo fue que
+    quito los servicios y por ende ya no me coincide el valor de lo glosado».
+    Se le preguntó y escogió «Completar en insumos (Recomendado)»: lo que no
+    cabe va en medicamentos e insumos de la misma factura que FAMISANAR no
+    glosó, como en AXA (OT-06), y el archivo da el total de FAMISANAR.
+    - *Lo propuso Claude, falta que lo confirme:*
+      - primero los de la misma clase (insumo o medicamento) del renglón
+        topado, y después el de más cupo; nunca un procedimiento;
+      - el cupo es lo mínimo que paga FAMISANAR por sus líneas: el 88,5 % por
+        unidad, hacia abajo;
+      - CO0601 en un insumo y CO0701 en un medicamento, los dos códigos que
+        FAMISANAR usó en esos lotes;
+      - esos renglones van en BAJA a REVISAR («COMPLETADO POR EL COPAGO»);
+      - se hizo también en la HUS0000580335 del lote del 11-NOV: $57.055 en la
+        HEPARINA y el HUMIFICADOR. La pregunta hablaba solo del 18-NOV, y se
+        le avisó.
+
+    → *Sin preguntar:* completar así cuando haya copago. *(23-11-2026 ·
+    chat, pregunta con opciones)*
+  - **El botón lo hace solo (23-11-2026).** Yesid: «dale, póngaselo al botón
+    de famisanar». La pantalla tiene la casilla «3. Errores de DGH
+    (opcional)». Con los mismos dos archivos del lote y el de errores, el
+    botón pone el tope y completa; sin él, avisa qué facturas tienen copago.
+    Por consola es `--errores-dgh`. Con los dos lotes reales dio lo mismo que
+    se entregó a mano: el del 18-NOV, celda por celda; el del 11-NOV, con los
+    mismos totales por servicio (cambia solo cómo se reparte el tope entre
+    los renglones de un mismo servicio, como en el del 18-NOV).
+    - *Lo propuso Claude, falta que lo confirme:*
+      - el porcentaje del copago sale de los mensajes de DGH (se prueban el
+        11,5 %, el 17,3 %, el 23 %, el 10 % y el 5 %); si ninguno cuadra, se
+        toma el 23 %, el más alto;
+      - lo completado va solo a insumos (FMQ, FMO, OPF) y a medicamentos con
+        su CUM; nunca a un procedimiento ni a un código que no se sabe qué es;
+      - si la factura no muestra copago (ni en el saldo ni en los mensajes),
+        el tope se pone, pero lo que baja no se completa: queda como NO
+        CUADRA, con su aviso;
+      - si los mensajes de una factura no se pueden ubicar con certeza en sus
+        servicios, no se usa ninguno, y se avisa;
+      - si con lo mínimo de cada línea el servicio cabe, no se le cambia nada,
+        y se avisa.
+
+    *(`bitacora/2026-11-23_1433_famisanar-el-boton-pone-el-tope-del-copago.md`)*
+  - **Cada lote va en su propio archivo, por el total de su glosa
+    (23-11-2026).** Al recibir los lotes del 11 y del 18-NOV en cuatro
+    archivos, Yesid escribió «unifiquelos en un solo» y «que todo quede como
+    siempre me envia». Claude lo entendió como juntar los dos lotes y le mandó
+    un OBJECIONES de 17 facturas por $12.426.362. Yesid: «ese ultimo que me
+    envio esta super mal la glosa es por 2 millones y algo y ahora me suman 12
+    millones». Se le volvió a mandar el del 18-NOV solo (1 factura, $2.939.600),
+    con el CRUCE de las tres hojas de siempre (CRUCE, REVISAR y RESUMEN).
+    → *Sin preguntar:* un OBJECIONES y un CRUCE por lote, que dan el total de
+    la glosa de ese lote. No se juntan lotes. Qué quiso decir con
+    «unifiquelos» no quedó claro: si vuelve a pedirlo, se pregunta.
+    *(23-11-2026 · chat)*
 - **OT-12 · POSITIVA (ARL): la notificación de glosa en PDF.** El 10-11-2026
   Yesid mandó `ESTADO_DE_GLOSA_INICIAL_2_1.pdf` y el export de servicios del
   DGH: «necesito armar el de obecciones de la entidad positiva». POSITIVA no
@@ -6137,6 +6246,11 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
 ### Ya no se hace (cambiado después)
 
+- FAMISANAR, 23-11-2026 (unas horas): juntar los lotes del 11 y del 18-NOV en
+  un solo OBJECIONES (`OBJECIONES_FAMISANAR_23112026.xlsx`, $12.426.362). Lo
+  entendió así Claude de «unifiquelos en un solo», y no era: «la glosa es por
+  2 millones y algo y ahora me suman 12 millones». Vale OT-11: cada lote va en
+  su propio archivo.
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
   no se cargaba y se listaba como NO CUADRA. Desde la tarde del mismo día vale
   OT-06: se completa hasta el total de AXA.
@@ -6945,7 +7059,10 @@ cuando se le preguntaron.
   - la regla 3 se quedó corta para el ADRES (AD-01);
   - la nota «Ojo con la regla 3» no nombra a NORSALUD, FAMILIAR ni AXA (DGH-06);
   - el mandamiento 1 y el ítem 10 del mapa (`BITACORA.md:6368`) dicen que los
-    bots no van al repositorio (P-02).
+    bots no van al repositorio (P-02);
+  - la regla 5 de OBJECIONES («nunca se borran filas», «nunca se cambian los
+    valores») no nombra las excepciones de DGH-08: OT-02, CO-20, CO-21,
+    DGH-09 y, desde el 23-11-2026, DGH-19.
 - `docs/CONTEXTO_COOSALUD.md`: está escrito de «vos» (G-16). (El usuario del
   portal que traía el ejemplo de `setx` se quitó el 09-10-2026, G-35.)
 - `docs/ENTREGA_MODULO_COOSALUD.md`:
@@ -7250,6 +7367,44 @@ aquí y pasa a su frente.
   `bitacora/2026-11-17_0947_positiva-la-hus573099-…` · lo propuso Claude ·
   decide Yesid)*
 
+- **P-241 · FAMISANAR: el tope con copago, cuando el servicio tiene varias
+  líneas.** El 17-11-2026 DGH rechazó la HUS0000580335 (documento 15 del lote
+  `FAMISANAR_11_NOV.xlsx`) con 10 «El VALOR OBJECION no puede ser mayor al
+  valor del servicio». Yesid: «subi estas a el motor y me salieron estos
+  errores son de famisanar».
+  - Con la regla de AXA (P-82) salen los 10 mensajes, en el orden del
+    archivo: DGH junta el servicio y la causal, y mide contra lo que paga
+    FAMISANAR por todas las líneas del código.
+  - Ese valor (VR ENT) está en la factura de la entidad en DGH, y el export
+    no lo trae. Del mensaje se sabe lo que se paga por una línea; de las
+    demás, no.
+
+  *Mientras tanto (lo propuso Claude):* en esas líneas se toma lo mínimo que
+  paga la EPS, el 88,5 %. Así DGH no lo rechaza, pero puede quedar corto: en
+  este lote, hasta $36.670, casi todo en el SULBACTAM ($28.152). Con la
+  factura de la entidad en DGH de esa cuenta (el reporte FCRPFacturaEntidad,
+  el mismo de AXA) sale exacto. ¿Se pide siempre ese reporte cuando hay
+  copago, o se sube con el 88,5 %? Es plata. *(17-11-2026 ·
+  `bitacora/2026-11-17_1716_famisanar-los-errores-de-dgh-por-el-copago.md` ·
+  decide Yesid)*
+  - **El segundo caso, el 23-11-2026:** la HUS0000580161, la única factura del
+    lote `FAMISANAR_18_NOV.xlsx`. Tiene $373.700 de copago, lo mismo que la
+    HUS0000580335, y DGH devolvió 11 mensajes (`ERRORES_2.xlsx`).
+    - Dos líneas llevan solo una parte del copago, y lo que paga la EPS queda
+      entre el 88,5 % y el 100 %: la HIOSCINA ($6.900 → $6.123) y el
+      PICOSULFATO ($281.200 → $260.881).
+    - Desde ese lote, cada renglón queda con lo que paga la EPS por su línea
+      (la del mismo valor facturado): las seis DIPIRONAS de $5.100 quedan en
+      $4.515 cada una, y no una sola en $1.590.
+    - Puede quedar corto hasta $10.991, en cinco servicios de varias líneas.
+
+  → *Resuelta el 23-11-2026.* Yesid escogió «Completar en insumos
+  (Recomendado)» (OT-11): lo que no cabe se completa en otros suministros de
+  la misma factura, y el archivo da el total de FAMISANAR. El reporte
+  FCRPFacturaEntidad ya no cambia la plata del lote, solo cuánto va en cada
+  renglón. *Lo propuso Claude:* no pedirlo, salvo que DGH rechace un tope.
+  Desde el 23-11-2026 lo hace el botón, con el archivo de errores (OT-11).
+
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
   por CL0801 y por SO0801, $131.500 cada una: suman $263.000 sobre $131.500.
@@ -7257,6 +7412,21 @@ aquí y pasa a su frente.
   AXA (19-10), DGH junta por código y causal, y así cada una cabe. ¿Se sube así,
   o se ajusta (DGH-09)? Ajustar baja lo objetado de FAMISANAR. *Mientras tanto:*
   se sube así, y va a REVISAR con la explicación. *(04-11-2026 · decide Yesid)*
+  - Un dato del 17-11-2026, del lote `FAMISANAR_11_NOV.xlsx`. En la
+    HUS0000577597 FAMISANAR objeta cuatro interconsultas de $159.900 con la
+    misma causal (FA0201). La factura tiene dos de ese valor, 890451H y
+    890474H, de una línea cada una, y el bot les puso dos a cada una.
+    `verificar_objeciones_dgh` da ROJO. DGH no las rechazó: los 10 mensajes
+    de ese cargue son todos de otra factura (P-241). No se sabe si las
+    rechaza al grabar.
+
+  → *Resuelta el 23-11-2026* con DGH-19. Yesid: «Si definitivamente el
+  servicio esta doble vez cobrado y en el excel de servicios facturados dgh
+  solo esta una vez, que se tenga en cuenta el item que esta por el valor
+  total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Falta ver si,
+  cuando los dos renglones van con códigos distintos (el CL0801 y el SO0801
+  de la HUS0000573073), se queda el primero del archivo, que es lo que hace
+  hoy el guion.
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:
