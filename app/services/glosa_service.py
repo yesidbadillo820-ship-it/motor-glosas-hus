@@ -13984,6 +13984,41 @@ def trae_la_formula_del_auditor(texto: str) -> bool:
     return bool(_RE_LA_FORMULA_DEL_AUDITOR.search(re.sub(r"<[^>]+>", " ", texto or "")))
 
 
+# ── Sin la fórmula, NO LISTO (23-11-2026, P-186, PN-77) ──────────────────────
+# Yesid escogió «NO LISTO (Recomendado)». En las corridas de la batería «al
+# límite», los 13 escritos que se quedaron sin la fórmula estaban mal (L002,
+# L011, L087…). El motor se la pide a la IA una vez (`defecto_del_caso_que_decide_
+# el_auditor`); si el escrito final sigue sin ella, queda NO LISTO con su recuadro.
+# Es una comprobación de lo que el escrito trae, no una red: no cambia el texto.
+def _sin_la_formula_del_auditor(dictamen_html: str) -> bool:
+    """¿El escrito del hospital (la argumentación, no los avisos) se quedó sin la
+    fórmula del 30-09?"""
+    from app.services.dictamen_secciones import argumentacion_html
+
+    argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
+    return not trae_la_formula_del_auditor(argumento)
+
+
+def _aviso_sin_la_formula(lo_que_precisa: str, oracion: str) -> str:
+    """El recuadro rojo de P-186: su título es la marca de `marcas_de_bloqueo`."""
+    from html import escape as html_escape
+
+    agregue = (
+        f" Agregue esta oración antes de radicar, o vuelva a analizar: «{html_escape(oracion)}»"
+        if oracion
+        else " Agréguelo antes de radicar, o vuelva a analizar."
+    )
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NO DICE QUÉ HARÁ EL '
+        "HOSPITAL SI SE CONFIRMA</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        f"La entidad precisa {lo_que_precisa}, y el escrito no dice qué hará el hospital "
+        "si se confirma, y no se leyó ningún registro." + agregue + "</p></div>"
+    )
+
+
 def _como_va_la_formula(oracion: str) -> str:
     """Los dos renglones que cierran la regla del caso desde el 13-11-2026: la
     oración de la fórmula, dictada, y lo que el hospital tampoco dice de sí mismo.
@@ -23752,6 +23787,12 @@ class GlosaService:
                         + " antes de radicar."
                         "</p></div>"
                     )
+                elif not tiene_pdf and _sin_la_formula_del_auditor(dictamen):
+                    # P-186 (PN-77): sin negar, pero sin la fórmula: NO LISTO.
+                    dictamen = dictamen + _aviso_sin_la_formula(
+                        "un cobro doble",
+                        oracion_de_la_formula(texto_base or "", str(codigo_det or "")),
+                    )
                 logger.info("[COBRO-DOBLE] la entidad precisa un cobro doble — decide el auditor")
         except Exception as _e_cd:
             logger.debug(f"[COBRO-DOBLE] aviso no agregado: {_e_cd}")
@@ -23813,6 +23854,12 @@ class GlosaService:
                         "pruebe), y no se leyó ningún registro del servicio. Quite esa frase "
                         "o anexe el registro antes de radicar."
                         "</p></div>"
+                    )
+                elif not tiene_pdf and _sin_la_formula_del_auditor(dictamen):
+                    # P-186 (PN-77): sin negar, pero sin la fórmula: NO LISTO.
+                    dictamen = dictamen + _aviso_sin_la_formula(
+                        "una diferencia de cantidades",
+                        oracion_de_la_formula(texto_base or "", str(codigo_det or "")),
                     )
                 logger.info(
                     "[CANTIDADES] la entidad precisa una diferencia de cantidades — decide el "
