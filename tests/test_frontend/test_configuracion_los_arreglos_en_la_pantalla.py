@@ -105,8 +105,12 @@ class TestMiCuentaYUsuarios:
         assert not re.search(r"'usuarios':\s*true", permitidas)
 
     def test_cada_pantalla_carga_lo_suyo(self):
+        """20-11-2026 (PN-68): «Mi cuenta» también pinta la casilla de Glosín."""
         cambio = _funcion("tab")
-        assert "if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); }" in cambio
+        assert (
+            "if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); pintarToggleGlosin(); }"
+            in cambio
+        )
         assert "if(id==='usuarios'){ loadUsuarios(); }" in cambio
 
     def test_el_atajo_de_vacaciones_lleva_a_mi_cuenta(self):

@@ -187,7 +187,9 @@ class TestDondeSiVienenAlCasoNadaCambia:
     def test_sin_fecha_en_una_glosa_de_tarifa_sigue_el_aviso_de_la_fecha(self):
         """14-10-2026 (H17 a): en la causal de tarifa sin fecha no cambia nada."""
         b1 = _bloque_1(_prompt(N10, "TA0801", "POLICIA NACIONAL", fecha=None))
-        assert NO_AFIRMAR_SIN_FECHA in b1
+        # 19-11-2026: el aviso de la fecha, sin la marca (la IA la copiaba).
+        assert "⚠ FALTA LA FECHA DEL SERVICIO" in b1
+        assert NO_AFIRMAR_SIN_FECHA not in b1
         assert "NO APLICA A ESTA CAUSAL" not in b1
 
 

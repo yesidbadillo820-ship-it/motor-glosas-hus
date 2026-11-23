@@ -53,7 +53,9 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from app.core import carpetas_del_servidor
 from app.services import evidencia_radicacion as ev
+from app.services.causales_devolucion import es_causal_de_devolucion
 
 logger = logging.getLogger("motor_glosas.informe_radicacion_y")
 
@@ -484,6 +486,56 @@ def _factura_de_carpeta(carpeta: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
+def archivos_de_la_factura(
+    clave: str,
+    carpetas: Iterable[str],
+    listado_de: Callable[[str], Iterable[Archivo]],
+    facturas_en: Callable[[str], int],
+    alias: Optional[dict[str, str]] = None,
+) -> tuple[dict[str, Archivo], set[str]]:
+    """Los archivos de esas carpetas que son de la factura `clave`.
+
+    Devuelve (ruta → archivo de la factura, rutas de los archivos que no traen
+    número de factura en el nombre).
+
+    De quién es un archivo SIN número de factura en el nombre:
+      · de la factura cuya carpeta lo tiene (HUS547475\\FACTURA.pdf);
+      · en la carpeta de un ENVÍO con una sola factura y sin subcarpeta de
+        factura (abril, ENV-225060-OK: el ad….xml y los FURIPS son de ella);
+      · lo demás —certificados y constancias del portal en la raíz del envío
+        cuando la factura tiene su propia subcarpeta, capturas, correos— es
+        del envío, no un soporte (revisión del 08-10, SANITAS ENV-226939-C).
+
+    `listado_de(carpeta)` da los archivos de una carpeta y `facturas_en(carpeta)`
+    cuántas facturas tienen archivos en ella. `alias` junta los números mal
+    escritos (`juntar_numeros_mal_escritos`).
+
+    17-11-2026: se sacó de `armar_informe` para que el detalle de una factura
+    («Radicación y plazos», `asistente_radicacion.detalle`) decida con la misma
+    regla, y no con otra parecida."""
+    alias = alias or {}
+    carpetas = list(carpetas)
+    tiene_propia = any(_factura_de_carpeta(c) == clave for c in carpetas)
+    mios: dict[str, Archivo] = {}
+    sin_numero: set[str] = set()
+    for carpeta in carpetas:
+        carpeta_fac = _factura_de_carpeta(carpeta)
+        es_envio = bool(_RE_ENVIO.match(os.path.basename(carpeta.rstrip("\\/"))))
+        unica = facturas_en(carpeta) == 1
+        for a in listado_de(carpeta):
+            numeros = {alias.get(m.group(1), m.group(1)) for m in _RE_FACTURA.finditer(a.nombre)}
+            if numeros:
+                if clave in numeros:
+                    mios[a.ruta] = a
+                continue
+            sin_numero.add(a.ruta)
+            if carpeta_fac == clave or (
+                carpeta_fac is None and es_envio and unica and not tiene_propia
+            ):
+                mios[a.ruta] = a
+    return mios, sin_numero
+
+
 def juntar_numeros_mal_escritos(facturas: dict[str, Factura], dgh: dict) -> dict[str, str]:
     """Junta la «factura fantasma» que sale de un número mal escrito.
 
@@ -551,25 +603,61 @@ def reunir_facturas(entradas: Iterable, raiz: str) -> dict[str, Factura]:
     return facturas
 
 
+#: La carpeta estaba en el índice y ya no está en Y:.
+YA_NO_EXISTE = "Ya no existe: la renombraron o la movieron después del recorrido del índice."
+
+
 def _motivo_ilegible(e: OSError) -> str:
     """Por qué no se pudo leer una carpeta, en palabras del auditor. En la
-    corrida real del 08-10 se perdía el motivo (una carpeta de COMFAORIENTE)."""
-    if isinstance(e, FileNotFoundError):
-        return "Ya no existe: la renombraron o la movieron después del recorrido del índice."
-    if isinstance(e, PermissionError):
-        return "El motor no tiene permiso para abrirla."
-    return f"Error del sistema: {e.strerror or e}"
+    corrida real del 08-10 se perdía el motivo (una carpeta de COMFAORIENTE).
+
+    18-11-2026: «el servidor no contesta» no es «la carpeta ya no existe»
+    (`carpetas_del_servidor.por_que_no_se_lee`)."""
+    return carpetas_del_servidor.por_que_no_se_lee(e, YA_NO_EXISTE)
+
+
+class SinServidor(carpetas_del_servidor.SinServidor):
+    """El servidor de soportes no contesta: el informe no se arma con lo que no
+    se pudo mirar, y el anterior sigue valiendo."""
+
+
+def _que_el_servidor_conteste(raiz: str, motivos: Iterable[str]) -> None:
+    """Corta el informe si el servidor de soportes dejó de contestar.
+
+    Una carpeta suelta que no se deja leer no detiene el informe: sale en su
+    lista de carpetas ilegibles. Pero si lo que no contesta es la carpeta de
+    soportes entera, el informe diría de miles de facturas que no tienen
+    evidencia o que les falta el RIPS, y con eso reemplazaría al bueno.
+    `motivos`: lo que contestó el sistema de las carpetas que no se dejaron
+    mirar (vacío si todas se leyeron, o si las que faltan ya no existen)."""
+    motivos = [m for m in motivos if m]
+    if not motivos:
+        return
+    mirada = carpetas_del_servidor.mirar(raiz)
+    if mirada.existe:
+        return
+    raise SinServidor(
+        "El motor no alcanza el servidor de soportes en este momento, así que el informe no "
+        f"se actualizó: sigue valiendo el anterior. {mirada.motivo or motivos[0]} Vuelva a "
+        "oprimir «Actualizar el informe» cuando el servidor conteste."
+    )
 
 
 def listar_carpetas(
     carpetas: list[str],
     avance: Callable[[str], None] = lambda _t: None,
     hilos: int = 8,
+    sin_mirar: Optional[dict[str, str]] = None,
 ) -> tuple[dict[str, list[Archivo]], dict[str, str]]:
     """Lista cada carpeta UNA vez (sin bajar a subcarpetas). Devuelve los
     archivos por carpeta y las carpetas que no se pudieron leer, con el
     motivo. Una carpeta ilegible no se pierde: la factura se cuenta con los
-    archivos que el índice tenía de ella."""
+    archivos que el índice tenía de ella.
+
+    `sin_mirar` (18-11-2026): si se pasa, recibe las carpetas que el SISTEMA no
+    dejó mirar (el servidor no contesta, o no hay permiso), con lo que
+    contestó. No es lo mismo que una carpeta que ya no existe: de estas no se
+    sabe qué tienen hoy, así que de ellas no se concluye que algo falta."""
     resultado: dict[str, list[Archivo]] = {}
     ilegibles: dict[str, str] = {}
     lock = threading.Lock()
@@ -587,14 +675,17 @@ def listar_carpetas(
                         continue
             return carpeta, filas
         except OSError as e:
-            return carpeta, _motivo_ilegible(e)
+            return carpeta, e
 
     with ThreadPoolExecutor(max_workers=max(1, hilos)) as pool:
         for carpeta, filas in pool.map(una, carpetas):
             with lock:
                 hechas[0] += 1
-                if isinstance(filas, str):
-                    ilegibles[carpeta] = filas
+                if isinstance(filas, OSError):
+                    ilegibles[carpeta] = _motivo_ilegible(filas)
+                    dicho = carpetas_del_servidor.motivo(filas)
+                    if sin_mirar is not None and dicho:
+                        sin_mirar[carpeta] = dicho
                 else:
                     resultado[carpeta] = filas
                 if hechas[0] % 500 == 0 or hechas[0] == len(carpetas):
@@ -724,9 +815,6 @@ def leer_radicacion_dgh(db) -> tuple[dict[str, dict], dict]:
     return por_clave, {"filas": len(filas), "ultima_carga": ultima}
 
 
-_DEVOLUCION = {"1", "S", "Y", "SI", "SÍ"}
-
-
 def _numero(texto) -> int:
     """El consecutivo del DGH como número, para saber cuál es el más reciente."""
     digitos = re.sub(r"\D", "", str(texto or ""))
@@ -774,7 +862,6 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         G.valor_objetado,
         G.valor_aceptado,
         G.estado,
-        G.es_devolucion,
         G.codigo_glosa,
         G.creado_en,
         G.consecutivo_dgh,
@@ -797,7 +884,11 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         d = por_clave[clave]
         valor = float(g.valor_objetado or 0)
         codigo = (g.codigo_glosa or "").strip().upper()
-        if (g.es_devolucion or "").strip().upper() in _DEVOLUCION:
+        # 23-11-2026 (P-227, PN-73; Yesid: «Como glosas, en todo»): la devolución
+        # se reconoce por su causal (DE…, Res. 2284), como en la recepción desde
+        # PN-45; la «S» de «DEVOLUCION S/N» en la hoja de glosas ya no la vuelve
+        # devolución.
+        if es_causal_de_devolucion(codigo):
             d["devuelta"] = True
             d["valor_devuelto"] = max(d["valor_devuelto"], valor)
             if codigo:
@@ -1017,8 +1108,14 @@ def leer_notificaciones(
         "archivos_sin_renglones": [],
         "tipo_por_hoja": [],
     }
-    if not carpeta or not os.path.isdir(carpeta):
-        meta["motivo"] = "No se encontró la carpeta (¿el motor tiene acceso a ella?)."
+    mirada = carpetas_del_servidor.mirar(carpeta)
+    if not mirada.es_carpeta:
+        # 18-11-2026: si el servidor no contesta, se dice eso y no «no se encontró».
+        meta["motivo"] = (
+            f"El motor no alcanza la carpeta de las notificaciones en este momento. {mirada.motivo}"
+            if mirada.motivo
+            else "No se encontró la carpeta (¿el motor tiene acceso a ella?)."
+        )
         return {}, meta
     from openpyxl import load_workbook
 
@@ -1198,6 +1295,7 @@ ESTADO_FUERA_DE_CARPETAS = "FUERA DE LAS CARPETAS DE MES"
 ESTADO_CON_INCONVENIENTES = "CON INCONVENIENTES"
 _RE_CON_INCONVENIENTES = re.compile(r"^\s*con\s+inconvenientes\b", re.IGNORECASE)
 LISTA_PARA_RADICAR = "LISTA PARA RADICAR"
+SIN_FECHA_DE_LA_FACTURA = "NO SE SABE LA FECHA DE LA FACTURA"
 FALTA_SOPORTE_MEDICO = "LE FALTA UN SOPORTE MÉDICO (está en «Con inconvenientes»)"
 # «OK» después del número del envío: «ENV-231356-OK-C-DGH», «ENV-233845-OKDGH».
 _RE_ENVIO_OK = re.compile(r"\d\D*OK", re.IGNORECASE)
@@ -1255,9 +1353,21 @@ def veredicto_antes_de_radicar(
 
     `con_inconvenientes` (RF-11): está en «Con inconvenientes», que quiere decir
     que le falta un soporte médico. Va primero.
+
+    Sin la fecha de la factura (17-11-2026) no sale LISTA. En la primera corrida
+    con las carpetas de verdad, las dos únicas «LISTAS» de 18.291 eran facturas
+    que llevaban desde febrero y marzo en la carpeta de Facturación: salían
+    «LISTA PARA RADICAR (el DGH no trae la fecha…)». De una factura de la que
+    no se sabe si está a tiempo no se dice que está lista: se dice que falta
+    confirmar la fecha.
     """
     partes = [FALTA_SOPORTE_MEDICO] if con_inconvenientes else []
-    if dias_desde_factura is not None and dias_desde_factura > PLAZO_DIAS_HABILES:
+    if dias_desde_factura is None:
+        partes.append(
+            f"{SIN_FECHA_DE_LA_FACTURA}: ni el DGH ni el XML de net22 la traen. Confirme que no "
+            f"pasaron {PLAZO_DIAS_HABILES} días hábiles antes de radicarla"
+        )
+    elif dias_desde_factura > PLAZO_DIAS_HABILES:
         partes.append(
             f"PASARON {dias_desde_factura} DÍAS HÁBILES DESDE LA FACTURA: la entidad la puede "
             f"devolver por DE56 (más de {PLAZO_DIAS_HABILES} días hábiles)"
@@ -1266,14 +1376,7 @@ def veredicto_antes_de_radicar(
         partes.append(f"LE FALTA: {faltan}")
     if n_no_cumple:
         partes.append(f"{n_no_cumple} NOMBRE(S) QUE NO CUMPLEN EL ANEXO TÉCNICO 2")
-    if partes:
-        return "; ".join(partes)
-    if dias_desde_factura is None:
-        return (
-            f"{LISTA_PARA_RADICAR} (el DGH no trae la fecha de la factura: confirme que no "
-            f"pasaron {PLAZO_DIAS_HABILES} días hábiles)"
-        )
-    return LISTA_PARA_RADICAR
+    return "; ".join(partes) or LISTA_PARA_RADICAR
 
 
 def _fecha_de_texto(valor) -> Optional[date]:
@@ -1494,7 +1597,9 @@ def armar_informe(
     if revisar_carpetas:
         carpetas = sorted({c for f in facturas.values() for c in f.carpetas})
         avance(f"Revisando los nombres de los soportes en {_es(len(carpetas))} carpetas…")
-        archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos)
+        sin_mirar: dict[str, str] = {}
+        archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos, sin_mirar)
+        _que_el_servidor_conteste(raiz, sin_mirar.values())
     rips_envio = rips_txt_por_envio(raiz, avance, hilos) if revisar_carpetas else {}
     comprimidos_mirados = 0
 
@@ -1530,13 +1635,7 @@ def armar_informe(
     else:
         notif, meta_notif = {}, {"leida": False, "motivo": "No se pidió.", "carpeta": None}
 
-    # De quién es un archivo SIN número de factura en el nombre:
-    #   · de la factura cuya carpeta lo tiene (HUS547475\\FACTURA.pdf);
-    #   · en la carpeta de un ENVÍO con una sola factura y sin subcarpeta de
-    #     factura (abril, ENV-225060-OK: el ad….xml y los FURIPS son de ella);
-    #   · lo demás —certificados y constancias del portal en la raíz del envío
-    #     cuando la factura tiene su propia subcarpeta, capturas, correos— es
-    #     del envío, no un soporte (revisión del 08-10, SANITAS ENV-226939-C).
+    # De quién es cada archivo lo dice `archivos_de_la_factura`.
     facturas_por_carpeta: dict[str, set[str]] = defaultdict(set)
     for f in facturas.values():
         for c in f.carpetas:
@@ -1551,28 +1650,19 @@ def armar_informe(
     conteo_codigos: Counter = Counter()
     for clave in sorted(facturas, key=lambda c: int(c)):
         f = facturas[clave]
-        tiene_propia = any(_factura_de_carpeta(c) == clave for c in f.carpetas)
-        mios: dict[str, Archivo] = {}
-        for carpeta in f.carpetas:
+
+        def listado_de(carpeta: str, f: Factura = f) -> list[Archivo]:
+            # Una carpeta que no se pudo listar no se pierde: se cuenta con
+            # los archivos que el índice tenía de ella.
             listados = archivos_por_carpeta.get(carpeta)
             if listados is None:
                 listados = [a for a in f.archivos.values() if os.path.dirname(a.ruta) == carpeta]
-            carpeta_fac = _factura_de_carpeta(carpeta)
-            es_envio = bool(_RE_ENVIO.match(os.path.basename(carpeta.rstrip("\\/"))))
-            unica = len(facturas_por_carpeta[carpeta]) == 1
-            for a in listados:
-                numeros = {
-                    alias.get(m.group(1), m.group(1)) for m in _RE_FACTURA.finditer(a.nombre)
-                }
-                if numeros:
-                    if clave in numeros:
-                        mios[a.ruta] = a
-                    continue
-                sin_numero.add(a.ruta)
-                if carpeta_fac == clave or (
-                    carpeta_fac is None and es_envio and unica and not tiene_propia
-                ):
-                    mios[a.ruta] = a
+            return listados
+
+        mios, sueltos = archivos_de_la_factura(
+            clave, f.carpetas, listado_de, lambda c: len(facturas_por_carpeta[c]), alias
+        )
+        sin_numero |= sueltos
         asignados.update(mios)
         revisiones = []
         for a in sorted(mios.values(), key=lambda x: x.nombre.upper()):
@@ -1650,7 +1740,12 @@ def armar_informe(
                 if c and not c.upper().startswith(_CAUSALES_DEVOLUCION)
             }
         )
-        entidad_carpeta = nombre_entidad.get(clave_entidad(u.entidad or ""), u.entidad or "")
+        # 17-11-2026: fuera de las carpetas de mes, la primera carpeta no
+        # siempre es una entidad («Radicacion Digital - Carpeta 2\\12. MALLAS
+        # SSS» salía como la entidad «12. MALLAS SSS»). Solo cuenta si también
+        # es entidad en alguna carpeta de mes («Con inconvenientes\\NUEVA EPS»):
+        # `nombre_entidad` trae justo esas.
+        entidad_carpeta = nombre_entidad.get(clave_entidad(u.entidad or ""), "")
         estado_rad, por_que_estado = estado_de_radicacion(f.ubicaciones, d)
         # Lo que falta radicar: la pendiente de Facturación y la que está en «Con
         # inconvenientes» (RF-11, 04-11-2026), que tampoco está radicada.
@@ -3527,6 +3622,13 @@ def generar(
             "El índice de soportes del motor está vacío: no hay nada que contar. "
             f"Carpeta configurada: {stats.get('raiz')}."
         )
+    if revisar_carpetas and stats.get("raiz_existe") is False:
+        # 18-11-2026: con el servidor sin contestar, el índice sigue (ya no se
+        # borra), pero ninguna carpeta se deja leer. No se arma un informe así.
+        _que_el_servidor_conteste(
+            stats.get("raiz") or "",
+            [stats.get("raiz_motivo") or "No encuentra la carpeta de soportes configurada."],
+        )
     datos = armar_informe(
         db,
         entradas,
@@ -3553,6 +3655,16 @@ def generar(
         radicar_facturas.guardar(datos)
     except (OSError, ValueError, TypeError):
         logger.exception("[INFORME Y] no se pudieron guardar las facturas por radicar")
+    # «Radicación y plazos» como asistente (17-11-2026, RF-16): las facturas de
+    # cada cifra, para pasar de la cifra a la lista y de la lista al detalle.
+    # Sin esta base el informe sigue sirviendo: por eso un fallo no lo tumba.
+    try:
+        from app.services import asistente_radicacion
+
+        avance("Guardando el detalle de cada factura para la pantalla…")
+        asistente_radicacion.guardar(datos)
+    except Exception:  # noqa: BLE001
+        logger.exception("[INFORME Y] no se pudo guardar el detalle para el asistente")
     _guardar_solo_los_ultimos(10)
     return ruta, datos["resumen"]
 

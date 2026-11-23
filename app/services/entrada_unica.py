@@ -24,7 +24,8 @@ LO QUE NO HACE, A PROPÓSITO.
   gestores. Queda como acción que el usuario autoriza (`plan` → AUTORIZACION).
 - No cambia ninguna cifra (regla 5 de OBJECIONES): si algo no cuadra, lo dice.
 - No revisa todavía las devoluciones (hoja DEVOLUCIONES y sus conceptos DE):
-  las cuenta y lo dice en `avisos`.
+  las cuenta y lo dice en `avisos`. La importación tampoco las carga como
+  glosas (`recepcion_service`, PN-45): una devolución no es una glosa.
 
 LAS LECCIONES DE LOS DOS LIBROS REALES (20-10 y 26-10), antes de escribir esto.
 - La columna `ValorObjecion` de DGH viene en 0 en todas las filas: no sirve para
@@ -33,10 +34,12 @@ LAS LECCIONES DE LOS DOS LIBROS REALES (20-10 y 26-10), antes de escribir esto.
   motor), en 156 de 158 y en 193 de 193 filas. Las que se salen de la regla de
   su propio libro se avisan (dos, de MUNDIAL SOAT y del Dispensario nivel, el
   20-10); no se dice cuál es la correcta.
-- La búsqueda de la ficha de entidades empata en 39 de 189 nombres reales (NUEVA
-  EPS cae en CAPITAL SALUD; MUNDIAL y LA PREVISORA SOAT, en AXA COLPATRIA). Aquí
-  no se adivina: el canal queda «por confirmar» y va al buzón como corrección
-  de código (regla FICHA_AMBIGUA).
+- La búsqueda de la ficha de entidades empataba en 39 de 189 nombres reales (NUEVA
+  EPS caía en CAPITAL SALUD; MUNDIAL y LA PREVISORA SOAT, en AXA COLPATRIA). Desde
+  el 17-11-2026 la ficha sale por el NIT del pagador, que trae el export de DGH
+  (`Tercero.Documento`): `radicacion_entidades.buscar_ficha`. Lo que todavía no
+  se distingue queda «por confirmar», con el motivo, y va al buzón para que
+  Cartera corrija la ficha (regla FICHA_AMBIGUA).
 """
 
 from __future__ import annotations
@@ -242,11 +245,13 @@ REGLAS: dict[str, Regla] = {
             "FICHA_AMBIGUA",
             "La ficha de entidades no distingue a la entidad",
             "CANAL",
-            "CODIGO",
+            # 17-11-2026: era CODIGO («hay que corregir la búsqueda»). La búsqueda ya
+            # va por el NIT; lo que queda lo arregla Cartera en la ficha.
+            "HUMANA",
             "MEDIA",
-            "La búsqueda por palabras empata entre varias fichas y hoy se queda con la "
-            "primera. Hay que corregir la búsqueda o darle a la ficha el nombre de DGH. "
-            "Mientras tanto, el canal de esa entidad queda por confirmar.",
+            "Revise la ficha de entidades (RADICAR_FACTURAS_ENTIDADES.xlsx): el NIT o el "
+            "nombre de esta entidad no deja escoger una sola ficha, o la ficha de ese NIT "
+            "tiene otro nombre. Mientras tanto, el canal de esa entidad queda por confirmar.",
         ),
     )
 }
@@ -381,6 +386,10 @@ class _Concepto:
     valor: float
     valor_factura: float
     observacion: str
+    # El pagador de la factura en DGH (`FacturaCartera.Tercero`): su NIT y su
+    # nombre. Con el NIT sale la ficha de entidades sin adivinar por el nombre.
+    nit: str = ""
+    tercero: str = ""
 
 
 # Cuántas facturas de una entidad con robot se guardan en el resultado.
@@ -450,6 +459,8 @@ def _leer(contenido: bytes) -> tuple[list[dict], list[_Glosa], list[_Concepto], 
                             valor=_a_float(_celda(f, idx_con, "concepto_valor")),
                             valor_factura=_a_float(_celda(f, idx_con, "valor_factura")),
                             observacion=_texto(_celda(f, idx_con, "concepto_observacion")),
+                            nit=re.sub(r"\D", "", _texto(_celda(f, idx_con, "tercero_nit"))),
+                            tercero=_texto(_celda(f, idx_con, "tercero_nombre")),
                         )
                     )
                 hojas.append({"nombre": ws.title, "tipo": "CONCEPTOS DE DGH", "filas": len(datos)})
@@ -496,27 +507,17 @@ def _leer(contenido: bytes) -> tuple[list[dict], list[_Glosa], list[_Concepto], 
 # ── El canal de respuesta de cada entidad ──────────────────────────────────
 
 
-def _canal(entidad: str) -> dict[str, Any]:
-    """Por dónde se contesta, sin usuario ni clave (`radicacion_entidades.canal_de`).
+def _canal(entidad: str, nits: Iterable[str] = (), nombres: Iterable[str] = ()) -> dict[str, Any]:
+    """Por dónde se contesta, sin usuario ni clave.
 
-    Si la ficha empata entre varias filas, no se adivina: `por_confirmar` y las
-    candidatas (regla FICHA_AMBIGUA)."""
-    from app.services.radicacion_entidades import _ficha, _palabras, canal_de
+    La ficha sale por el NIT del pagador que trae el export de DGH (`nits`, uno
+    por factura) y, sin NIT, por el nombre (`nombres`: los del libro y el del
+    tercero). Si no se distingue, no se adivina: `por_confirmar`, `candidatas` y
+    `motivo` (regla FICHA_AMBIGUA). Todo en `radicacion_entidades.canal_de_un_grupo`.
+    """
+    from app.services.radicacion_entidades import canal_de_un_grupo
 
-    canal = canal_de(entidad)
-    suyas = _palabras(entidad)
-    puntos = Counter()
-    for fila in _ficha():
-        comunes = len(suyas & fila["_palabras"])
-        if comunes:
-            puntos[fila["nombre"]] = comunes
-    if puntos:
-        tope = max(puntos.values())
-        empatadas = sorted(n for n, p in puntos.items() if p == tope)
-    else:
-        empatadas = []
-    canal["por_confirmar"] = len(empatadas) > 1
-    canal["candidatas"] = empatadas if len(empatadas) > 1 else []
+    canal = canal_de_un_grupo(entidad, nits, nombres)
     bot = _BOT_DEL_PORTAL.get(canal.get("portal_rpa") or "")
     canal["bot"] = bot
     if bot:
@@ -551,9 +552,9 @@ def _pasos(entidad: str, canal: dict[str, Any], n_glosas: int) -> list[dict[str,
     modo = canal.get("modo") or "SIN_DEFINIR"
     if canal.get("por_confirmar"):
         como = (
-            "La ficha de entidades no distingue a esta entidad (empata entre "
-            + ", ".join(canal.get("candidatas") or [])
-            + "): confirme por dónde se contesta."
+            "La ficha de entidades no deja claro el canal de esta entidad. "
+            + (canal.get("motivo") or "")
+            + " Confirme por dónde se contesta antes de enviar."
         )
     elif canal.get("bot"):
         # El robot llena; entrar al portal lo hace una persona (captcha o
@@ -976,7 +977,8 @@ def analizar_libro(
     if otras["devoluciones"] or otras["conceptos_de_devolucion"]:
         analisis.avisos.append(
             f"El libro trae {otras['devoluciones']} devolución(es) y {otras['conceptos_de_devolucion']} "
-            "concepto(s) de devolución. Esta entrada todavía no revisa las devoluciones."
+            "concepto(s) de devolución. No son glosas: esta entrada no las revisa, y al importar "
+            "no entran a la bandeja ni se les arma respuesta de glosa (PN-45)."
         )
 
     pares = {(g.factura, g.consecutivo) for g in glosas}
@@ -1051,24 +1053,37 @@ def analizar_libro(
             f["valor"] += c.valor
     cuenta_hallazgos = Counter((h.entidad, h.regla) for h in hallazgos)
     conceptos_por_factura: dict[str, Counter[str]] = defaultdict(Counter)
+    # El pagador de cada factura en DGH: su NIT y su nombre (uno por factura).
+    pagador_de: dict[str, tuple[str, str]] = {}
     for c in conceptos:
         conceptos_por_factura[c.factura][c.codigo or "?"] += 1
+        if c.nit and c.factura not in pagador_de:
+            pagador_de[c.factura] = (c.nit, c.tercero)
     entidades: list[dict[str, Any]] = []
     for nombre, e in sorted(por_entidad.items(), key=lambda x: -x[1]["valor"]):
+        pagadores = [pagador_de[f] for f in sorted(e["facturas"]) if f in pagador_de]
         canal = (
-            _canal(nombre)
+            _canal(
+                nombre,
+                [nit for nit, _ in pagadores],
+                [*sorted(e["nombres_en_el_libro"]), *(t for _, t in pagadores if t)],
+            )
             if nombre != "SIN ENTIDAD"
             else {"modo": "SIN_DEFINIR", "por_confirmar": False, "candidatas": []}
         )
         if canal.get("por_confirmar"):
+            nits_suyos = sorted({nit for nit, _ in pagadores})
             hallazgos.append(
                 Hallazgo(
                     "FICHA_AMBIGUA",
                     nombre,
-                    detalle="Empata entre: "
-                    + "; ".join(canal["candidatas"])
-                    + f". Hoy se toma «{canal.get('ficha')}».",
-                    evidencia="ficha de entidades (tools/suite_cartera_hus/config/entidades.json)",
+                    detalle=canal.get("motivo") or "",
+                    evidencia="ficha de entidades (tools/suite_cartera_hus/config/entidades.json)"
+                    + (
+                        f"; NIT del pagador en DGH: {', '.join(nits_suyos)}"
+                        if nits_suyos
+                        else "; el libro no trae el NIT del pagador de esta entidad"
+                    ),
                 )
             )
         elif nombre != "SIN ENTIDAD" and (canal.get("modo") or "SIN_DEFINIR") == "SIN_DEFINIR":
@@ -1108,6 +1123,10 @@ def analizar_libro(
                         "bot_nombre",
                         "por_confirmar",
                         "candidatas",
+                        "motivo",
+                        "hallada_por",
+                        # Lo que Cartera ya confirmó de esa ficha (OT-13).
+                        "nota",
                     )
                 },
                 "pasos": _pasos(nombre, canal, e["glosas"]),

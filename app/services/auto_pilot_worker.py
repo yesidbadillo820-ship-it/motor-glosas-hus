@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
@@ -344,9 +343,20 @@ def liberar(db: Any, glosa_id: int, usuario_email: str) -> dict:
         return {"estado": "no_existe"}
     if glosa.workflow_state != ESTADO_CUARENTENA:
         return {"estado": "no_esta_en_borradores", "workflow_state": glosa.workflow_state}
+    # 23-11-2026 (PN-80): el corte del OCR también deja glosas en este estado,
+    # pero SIN escrito (`analizar._marcar_glosa_error_ocr`). Liberarla la dejaba
+    # «respondida» sin una sola palabra: sin escrito no se libera; se devuelve
+    # a revisión o se contesta en Analizar.
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+
+    if sin_dictamen_real(getattr(glosa, "dictamen", None)):
+        return {"estado": "sin_escrito", "glosa_id": glosa_id}
     glosa.workflow_state = "RESPONDIDA"  # acción HUMANA: sí puede
-    if not getattr(glosa, "fecha_decision_eps", None):
-        glosa.fecha_decision_eps = datetime.now(timezone.utc)
+    # 23-11-2026 (PN-80): ya no se pone `fecha_decision_eps`. Es la fecha en
+    # que DECIDIÓ LA ENTIDAD (levantó, ratificó, aceptó), y aquí la entidad no
+    # ha decidido nada: el hospital apenas respondió. Con la fecha puesta y sin
+    # decisión, la glosa liberada salía en «Desde su última visita» como una
+    # decisión de la entidad, en blanco (`desde_la_ultima_visita`).
     glosa.nota_workflow = f"Liberada de borradores del piloto automático por {usuario_email}"
     _registrar(
         db,

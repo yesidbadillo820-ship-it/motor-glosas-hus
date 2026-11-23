@@ -29,6 +29,14 @@ Y, desde la revisión en contra del 14-10-2026:
 
 Nada de esto lee la red ni el índice real: cada prueba arma su carpeta de
 soportes de juguete y guarda el índice en su propia carpeta temporal.
+
+19-11-2026: el índice ya no se «enfría» a las 6 horas sino a las 26
+(`HORAS_QUE_VALE_EL_INDICE`). Yesid veía que cada despliegue lo volvía a armar:
+de día, cualquier análisis lo recorría entero y lo esperaba, y un despliegue a
+mitad lo hacía empezar otra vez. Ahora de día está al día y frío solo queda si
+el recorrido de la madrugada no se hizo. Lo que se prueba aquí sigue valiendo
+para ese caso, y para el índice vacío. Lo del despliegue está en
+`test_un_despliegue_no_rearma_el_indice.py`.
 """
 
 from __future__ import annotations
@@ -707,12 +715,13 @@ class TestLaFechaDelRipsSaleDelIndiceAlDia:
         from app.services import rips_fechas_atencion as rfa
 
         idx = _IndiceLento(carpeta, demora=0.05)
-        idx.rebuild()  # el recorrido de las 2 a. m.
+        idx.rebuild()  # el recorrido de las 2 a. m. de ayer
         # En la mañana facturación radica el RIPS de la factura…
         expediente = next(carpeta.rglob(f"FEV_900006037_{FACTURA}.pdf")).parent
         rips = _rips_json(expediente)
-        # …y a media mañana el índice ya está frío (más de 6 h).
-        idx._construido_en -= 7 * 3600
+        # …y el recorrido de esta madrugada no se hizo (el motor estaba
+        # apagado): el índice tiene más de 26 h y está frío.
+        idx._construido_en -= 27 * 3600
         assert not idx._esta_caliente()
         monkeypatch.setattr(sas, "get_indexer", lambda: idx)
         rfa._olvidar_lo_leido()

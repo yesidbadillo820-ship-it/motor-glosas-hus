@@ -29,6 +29,13 @@ mirar sin el análisis: los folios contra los PDF que se leyeron y los
 documentos que le llegaron a la IA. Por eso el veredicto queda marcado
 (`veredicto_origen = LOTE_SIN_IA`) y la ficha lo dice. Si la revisión de
 citas no corre, no se califica: queda «sin calificar».
+
+17-11-2026 (recorrido paso a paso). La respuesta que el motor escribe solo al
+importar (`auto_responder_service`) también lo guarda: con `guardar` cuando la
+escribió la IA, y con `calificar_sin_ia` cuando salió de un texto fijo o del
+escrito de una glosa gemela. Antes toda glosa recién importada llegaba «sin
+calificar», y la ficha decía que se había analizado «antes de que el motor
+guardara su veredicto».
 """
 
 from __future__ import annotations

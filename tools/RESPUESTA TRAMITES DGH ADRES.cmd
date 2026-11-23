@@ -7,6 +7,8 @@ REM  del tramite. Este bot toma el export de seguimiento de DGH (hoja
 REM  CRRPSEGUIMIENTORECEPCIONOBJECIO) y le llena las cuatro columnas:
 REM
 REM    FECHA DE CARGUE - CODIGO RESPUESTA - VALOR ACEPTADO - OBSERVACION
+REM    (cada una donde diga su encabezado; si la plantilla no trae
+REM    FECHA DE CARGUE, no se escribe fecha)
 REM
 REM  Las llena en TODOS los renglones: no deja ninguno vacio. Lo que no
 REM  tiene respuesta renglon por renglon (las glosas del formulario
@@ -110,8 +112,8 @@ echo.
 echo ------------------------------------------------------------
 echo   ANTES DE SUBIRLO A DGH
 echo ------------------------------------------------------------
-echo   1. Abra el archivo y mire las columnas AI a AL: ningun renglon
-echo      puede quedar vacio.
+echo   1. Abra el archivo y mire las columnas de la respuesta (las que
+echo      dice el resumen de arriba): ningun renglon puede quedar vacio.
 echo   2. Revise el resumen de arriba: cuanto se acepto en total y de
 echo      donde salio cada respuesta.
 echo   3. Haga el piloto de UNA factura antes del cargue masivo.

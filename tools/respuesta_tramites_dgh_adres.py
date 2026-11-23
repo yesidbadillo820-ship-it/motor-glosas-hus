@@ -13,6 +13,10 @@ del cargue, TODAS, en TODOS los renglones:
     OBSERVACION       la respuesta que se radicó ante la ADRES, o el porqué de
                       que no haya reconocimiento de valor en ese renglón
 
+Cada columna se halla por su ENCABEZADO, a la derecha de AH. La plantilla del
+31112 (18-11-2026) trajo tres, sin FECHA DE CARGUE: AI CODIGO DE RESPUESTA,
+AJ VALOR ACEPTADO, AK OBSERVACION. Si no trae encabezados, van AI..AL.
+
 EL PROBLEMA QUE RESUELVE: DGH y la ADRES no llaman igual a los servicios. DGH usa
 su código interno (FMQ0114) y la ADRES el del INVIMA o el CUPS (2016DM-0000215-R2),
 y encima una glosa de la ADRES puede venir partida en varios renglones de la
@@ -57,6 +61,8 @@ USO:
                firmada: cuando un renglón está en el PDF, su texto y su valor
                aceptado mandan sobre lo que traiga el export del motor.
     --revisar  vuelve a leer el archivo escrito y comprueba las reglas de plata.
+    --solo     solo estas facturas (HUS461980,HUS461905): el piloto de G-31.
+    --sin      todas menos estas: lo que se sube después del piloto.
 """
 
 from __future__ import annotations
@@ -86,6 +92,21 @@ COL_SERVICIO = "AE"
 COL_VALOR = "AF"
 COL_OBSERVACIONES = "AH"
 DESTINO = ("AI", "AJ", "AK", "AL")
+
+# Las columnas de la respuesta se buscan por su encabezado, a la derecha de AH.
+# Hasta el 31078 la plantilla traía cuatro: AI FECHA DE CARGUE, AJ CODIGO
+# RESPUESTA, AK VALOR ACEPTADO y AL OBSERVACION. La del 31112 (18-11-2026) trajo
+# tres, sin la fecha: AI CODIGO DE RESPUESTA, AJ VALOR ACEPTADO y AK OBSERVACION.
+# Con las letras fijas, cada dato caía en la columna de al lado.
+ENCABEZADOS_DESTINO = {
+    "FECHADECARGUE": "fecha",
+    "FECHACARGUE": "fecha",
+    "CODIGORESPUESTA": "codigo",
+    "CODIGODERESPUESTA": "codigo",
+    "VALORACEPTADO": "valor",
+    "OBSERVACION": "observacion",
+    "OBSERVACIONES": "observacion",
+}
 
 # Columnas del export del motor (Glosas ADRES → Exportar Excel), hoja «Hoja1».
 R_FACTURA, R_GLOSADO, R_CODIGO, R_SERVICIO = "C", "I", "M", "N"
@@ -295,6 +316,78 @@ def leer_tramite(ruta: str | Path, hoja: str = HOJA_TRAMITE) -> list[Renglon]:
     return fuera
 
 
+@dataclass(frozen=True)
+class Destino:
+    """Dónde va cada dato de la respuesta. `fecha` es None cuando la plantilla
+    no trae FECHA DE CARGUE (la del 31112, 18-11-2026)."""
+
+    fecha: str | None
+    codigo: str
+    valor: str
+    observacion: str
+
+    @property
+    def columnas(self) -> tuple[str, ...]:
+        return tuple(c for c in (self.fecha, self.codigo, self.valor, self.observacion) if c)
+
+
+DESTINO_DE_SIEMPRE = Destino(*DESTINO)
+
+
+def indice_columna(col: str) -> int:
+    """A=1, Z=26, AA=27, AH=34."""
+    n = 0
+    for letra in col:
+        n = n * 26 + ord(letra) - 64
+    return n
+
+
+def leer_destino(ruta: str | Path, hoja: str = HOJA_TRAMITE) -> Destino:
+    """Las columnas de la respuesta, por su encabezado: fila 1, a la derecha de AH.
+
+    Si la plantilla no trae ningún encabezado de respuesta, van las de siempre
+    (AI..AL). Si trae algunos y le falta el código, el valor o la observación,
+    no se adivina dónde va lo que falta: ValueError, y no se escribe nada.
+    """
+    filas = filas_de(ruta, hoja)
+    try:
+        cabecera = next((celdas for numero, celdas in filas if numero == 1), {})
+    finally:
+        filas.close()
+    hallados: dict[str, str] = {}
+    for col in sorted(cabecera, key=indice_columna):
+        if indice_columna(col) <= indice_columna(COL_OBSERVACIONES):
+            continue
+        papel = ENCABEZADOS_DESTINO.get(clave(cabecera[col]))
+        if papel is None:
+            continue
+        if papel in hallados:
+            raise ValueError(
+                f"la plantilla trae dos columnas de «{str(cabecera[col]).strip()}» "
+                f"({hallados[papel]} y {col}): no se adivina cuál es"
+            )
+        hallados[papel] = col
+    if not hallados:
+        return DESTINO_DE_SIEMPRE
+    faltan = [
+        nombre
+        for papel, nombre in (
+            ("codigo", "CODIGO RESPUESTA"),
+            ("valor", "VALOR ACEPTADO"),
+            ("observacion", "OBSERVACION"),
+        )
+        if papel not in hallados
+    ]
+    if faltan:
+        raise ValueError(
+            f"la plantilla no trae la columna {' ni la '.join(faltan)} después de "
+            f"{COL_OBSERVACIONES}: no se adivina dónde va"
+        )
+    return Destino(
+        hallados.get("fecha"), hallados["codigo"], hallados["valor"], hallados["observacion"]
+    )
+
+
 def leer_respuestas(ruta: str | Path, hoja: str = HOJA_RESPUESTAS) -> list[Respuesta]:
     """Los renglones ÍTEM del export del motor. Los de tipo GLOSA TOTAL se dejan
     fuera: son los servicios que arrastró una glosa de reclamación completa y no
@@ -457,6 +550,29 @@ def codigos_citados(observaciones: str) -> list[str]:
     return fuera
 
 
+def es_cirugia_bajo_soat(renglon: Renglon) -> bool:
+    """¿La propia observación de DGH dice que es una cirugía objetada bajo el
+    código SOAT, o enumera los códigos en que la ADRES la desglosó? (31078)"""
+    return bool(codigos_citados(renglon.observaciones)) or (
+        "CIRUGIAOBJETADABAJOELCODIGOSOAT" in renglon.observaciones_clave
+    )
+
+
+def lineas_citadas(texto: str) -> list[str]:
+    """Las líneas de la observación de DGH que terminan en «$valor»: una por cada
+    glosa del ADRES que el auditor pegó al objetar («…-Procedimientos-39005$371300»)."""
+    lineas = str(texto or "").replace("_x000D_", "\n").splitlines()
+    return [x.strip() for x in lineas if re.search(r"\$\d+\s*$", x)]
+
+
+def primera_linea(texto: str, largo: int = 200) -> str:
+    """La primera línea con texto, sin el «_x000D_» con que Excel guarda el salto."""
+    for linea in str(texto or "").replace("_x000D_", "\n").splitlines():
+        if linea.strip():
+            return linea.strip()[:largo]
+    return ""
+
+
 def decidir(
     renglones: list[Renglon], respuestas: list[Respuesta], radicado: str = ""
 ) -> dict[int, Decision]:
@@ -484,6 +600,55 @@ def decidir(
     base_reparto: dict[int, str] = {}
     marca = f"RADICADO {radicado}" if radicado else "RADICADO ADRES"
 
+    # 0. las glosas que nombra la propia observación de DGH. El auditor que objetó
+    #    escribió una línea por glosa del ADRES, con «código$valor» al final; si
+    #    esas glosas suman lo del renglón, ese renglón ES esas glosas, y lleva sus
+    #    respuestas tal cual, una tras otra (31112, 18-11-2026: la NASOSINUSCOPIA
+    #    de la HUS462027 son los honorarios y la sala, y llevaba solo una).
+    usadas: set[int] = set()
+    for renglon in renglones:
+        lineas = lineas_citadas(renglon.observaciones)
+        if not lineas:
+            continue
+        elegidas: list[Respuesta] = []
+        for linea in lineas:
+            candidatas = [
+                r
+                for r in por_factura[renglon.factura]
+                if r.decidida
+                and r.codigo
+                and r.fila not in usadas
+                and all(r.fila != e.fila for e in elegidas)
+                and linea.endswith(f"-{r.codigo}${r.glosado}")
+            ]
+            # El mismo servicio glosado por dos causales (HUS464606: 3209 y 4010):
+            # manda la causal que dice la línea.
+            de_su_causal = [
+                r for r in candidatas if r.causal and re.search(rf"(?<!\d){r.causal}\s*-", linea)
+            ]
+            resp = (de_su_causal or candidatas or [None])[0]
+            if resp is None:
+                elegidas = []
+                break
+            elegidas.append(resp)
+        if not elegidas or sum(r.glosado for r in elegidas) != renglon.valor:
+            continue
+        acepta = 0
+        for resp in elegidas:
+            usadas.add(resp.fila)
+            toma = min(resp.saldo, renglon.valor - acepta)
+            if toma > 0:
+                resp.saldo -= toma
+                acepta += toma
+                if (g := grupo_de_servicio(resp)) is not None:
+                    grupos_de_fila[renglon.fila].add(g)
+        fallo[renglon.fila] = Decision(
+            codigo_respuesta(acepta, renglon.valor),
+            acepta,
+            " || ".join(r.respuesta for r in elegidas),
+            "las glosas que nombra la observación de DGH",
+        )
+
     # 1. amarre directo, de mayor a menor prueba
     parejas = []
     for renglon in renglones:
@@ -493,7 +658,6 @@ def decidir(
                 if p >= PUNTAJE_MINIMO:
                     parejas.append((-p, renglon.fila, resp.fila, renglon, resp))
     parejas.sort(key=lambda x: x[:3])
-    usadas: set[int] = set()
     for _, fila, suya, renglon, resp in parejas:
         if fila in fallo or suya in usadas:
             continue
@@ -619,6 +783,13 @@ def decidir(
         "La ADRES glosó la reclamación COMPLETA por el formulario FURIPS, no servicio "
         "por servicio, de modo que esta glosa no tiene una respuesta de un solo renglón. "
     )
+    # Lo que se le contestó a la ADRES sobre la glosa de la reclamación completa.
+    # Va en la observación de cada servicio que esa glosa arrastró (31112: «2103-SE
+    # SUBSANA-… AJUSTE … PARA LA VALIDACION DEL FURIPS»).
+    de_la_reclamacion: dict[str, list[Respuesta]] = collections.defaultdict(list)
+    for r in respuestas:
+        if r.causal in RECLAMACION_COMPLETA and r.decidida:
+            de_la_reclamacion[r.factura].append(r)
     for renglon in renglones:
         if renglon.fila in fallo:
             continue
@@ -632,7 +803,7 @@ def decidir(
                 or f"Causal {renglon.causal} de la ADRES"
             )
             cabeza = f"{marca} — " + cabeza.rstrip(". ") + ". "
-        else:
+        elif es_cirugia_bajo_soat(renglon):
             citados = codigos_citados(renglon.observaciones)
             cabeza = (
                 f"{marca} — Cirugía objetada bajo el código SOAT del procedimiento, "
@@ -640,12 +811,35 @@ def decidir(
                 + (f"; la ADRES la glosó desglosada en {', '.join(citados)}" if citados else "")
                 + ". "
             )
+        else:
+            # Ni causal ni cirugía: se dice lo que dice la observación de DGH, sin
+            # suponer nada. En el 31112 este renglón era una terapia o una glosa
+            # ratificada, y el texto decía «Cirugía objetada…».
+            cabeza = f"{marca} — " + primera_linea(renglon.observaciones).rstrip(". ") + ". "
+        suyas = (
+            [
+                r
+                for r in de_la_reclamacion.get(renglon.factura, [])
+                if not renglon.causal or r.causal == renglon.causal
+            ]
+            if total
+            else []
+        )
+        if suyas:
+            # Lo que se le contestó al ADRES sobre la reclamación completa, tal
+            # cual, sin texto del bot: «el excel que me dio no tiene las mismas
+            # respuestas que le dimos en el portal del motor» (Yesid, 18-11-2026).
+            observacion = " || ".join(r.respuesta for r in suyas)
+        else:
+            observacion = (
+                cabeza
+                + (furips if total else "")
+                + cierre.format(servicio=renglon.servicio.strip(), valor=pesos(renglon.valor))
+            )
         fallo[renglon.fila] = Decision(
             "RE9901",
             0,
-            cabeza
-            + (furips if total else "")
-            + cierre.format(servicio=renglon.servicio.strip(), valor=pesos(renglon.valor)),
+            observacion,
             "glosa total del FURIPS" if total else "sin reconocimiento en la respuesta radicada",
         )
 
@@ -828,14 +1022,23 @@ def _celda(col: str, fila: int, valor: str | int, estilo: str) -> str:
     return f'<c r="{ref}"{estilo}><v>{valor}</v></c>'
 
 
+_CELDA = re.compile(r'<c r="([A-Z]+)\d+"(?: [^>]*?)?(?:/>|>.*?</c>)', re.S)
+
+
 def escribir(
     origen: str | Path,
     salida: str | Path,
     decisiones: dict[int, Decision],
     fecha_cargue: dt.date,
     hoja: str = HOJA_TRAMITE,
+    destino: Destino | None = None,
 ) -> None:
-    """Reescribe la hoja como texto por dentro del zip: lo demás queda idéntico."""
+    """Reescribe la hoja como texto por dentro del zip: lo demás queda idéntico.
+
+    Cada dato va en la columna que dice su encabezado (`leer_destino`). Las
+    celdas de la fila quedan en el orden de sus columnas, como lo exige Excel.
+    """
+    destino = destino or leer_destino(origen, hoja)
     interna = _hojas(origen)[hoja]
     fecha = serial_excel(fecha_cargue)
     z = zipfile.ZipFile(origen)
@@ -851,19 +1054,26 @@ def escribir(
             # las nuevas se vean igual que el resto.
             e = re.search(r'<c r="[A-Z]+%d"( s="\d+")' % fila, bloque)
             estilo = e.group(1) if e else ""
-            for col in DESTINO:  # por si el libro ya venía con algo escrito
-                bloque = re.sub(
-                    r'<c r="%s%d"(?: [^>]*)?(?:/>|>.*?</c>)' % (col, fila), "", bloque, flags=re.S
-                )
-            nuevas = (
-                _celda("AI", fila, fecha, estilo)
-                + _celda("AJ", fila, d.codigo, estilo)
-                + _celda("AK", fila, d.aceptado, estilo)
-                + _celda("AL", fila, d.observacion, estilo)
-            )
             if bloque.endswith("/>"):  # fila vacía autocerrada
-                return bloque[:-2] + ">" + nuevas + "</row>"
-            return bloque[: -len("</row>")] + nuevas + "</row>"
+                apertura, dentro = bloque[:-2] + ">", ""
+            else:
+                apertura = bloque[: bloque.index(">") + 1]
+                dentro = bloque[len(apertura) : -len("</row>")]
+            celdas = [(c.group(1), c.group(0)) for c in _CELDA.finditer(dentro)]
+            if "".join(x for _col, x in celdas) != dentro:
+                raise ValueError(f"la fila {fila} trae algo que no es una celda: no se reescribe")
+            # Lo que ya traía la plantilla en las columnas de la respuesta se cambia.
+            celdas = [(col, x) for col, x in celdas if col not in destino.columnas]
+            for col, valor in (
+                (destino.fecha, fecha),
+                (destino.codigo, d.codigo),
+                (destino.valor, d.aceptado),
+                (destino.observacion, d.observacion),
+            ):
+                if col:
+                    celdas.append((col, _celda(col, fila, valor, estilo)))
+            celdas.sort(key=lambda c: indice_columna(c[0]))
+            return apertura + "".join(x for _col, x in celdas) + "</row>"
 
         xml = re.sub(r'<row r="(\d+)"[^>]*?(?:/>|>.*?</row>)', rehacer, xml, flags=re.S)
         with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as sal:
@@ -873,8 +1083,103 @@ def escribir(
         z.close()
 
 
-def revisar(origen: str | Path, salida: str | Path, hoja: str = HOJA_TRAMITE) -> list[str]:
-    """Las reglas de plata, releídas del archivo escrito. Lista vacía = todo bien."""
+def _letra(indice: int) -> str:
+    """27 → AA. Lo contrario de `indice_columna`."""
+    letras = ""
+    while indice:
+        indice, resto = divmod(indice - 1, 26)
+        letras = chr(65 + resto) + letras
+    return letras
+
+
+def recortar(
+    origen: str | Path,
+    salida: str | Path,
+    facturas: set[str],
+    quedarse: bool = True,
+    hoja: str = HOJA_TRAMITE,
+) -> int:
+    """Copia del export de DGH con solo las filas de esas facturas (o sin ellas, con
+    `quedarse=False`). Es para el piloto de una factura antes del cargue (G-31).
+
+    Las filas que quedan se numeran seguidas desde la 2, porque una fila vacía en
+    medio puede cortar la lectura del cargue. Con ellas se ajustan el rango de la
+    hoja, el del filtro y el de los avisos de Excel; el resto del libro queda
+    igual. Un libro con celdas combinadas, formatos condicionales, listas o
+    vínculos no se recorta: no se adivina cómo moverlos. Devuelve cuántas filas
+    de datos quedaron.
+    """
+    quiero = {numero_factura(f) for f in facturas}
+    filas = {n: c for n, c in filas_de(origen, hoja)}
+    nuevo = {1: 1}
+    for n in sorted(filas):
+        if (
+            n != 1
+            and filas[n]
+            and (numero_factura(filas[n].get(COL_FACTURA)) in quiero) == quedarse
+        ):
+            nuevo[n] = len(nuevo) + 1
+    interna = _hojas(origen)[hoja]
+    z = zipfile.ZipFile(origen)
+    try:
+        xml = z.read(interna).decode("utf-8")
+        for etiqueta in (
+            "mergeCell",
+            "conditionalFormatting",
+            "dataValidation",
+            "hyperlink",
+            "tablePart",
+        ):
+            if re.search(r"<%s\b" % etiqueta, xml):
+                raise ValueError(f"el libro trae {etiqueta}: no se recorta")
+
+        def renumerar(m: re.Match) -> str:
+            viejo = int(m.group(1))
+            if viejo not in nuevo:
+                return ""
+            n = nuevo[viejo]
+            bloque = re.sub(r'(<c r="[A-Z]+)%d"' % viejo, lambda c: f'{c.group(1)}{n}"', m.group(0))
+            return f'<row r="{n}"' + bloque[len(f'<row r="{viejo}"') :]
+
+        xml = re.sub(r'<row r="(\d+)"[^>]*?(?:/>|>.*?</row>)', renumerar, xml, flags=re.S)
+        ultima = max(nuevo.values())
+        ancho = max((indice_columna(col) for c in filas.values() for col in c), default=1)
+        xml = re.sub(r'(<dimension ref=")[^"]*"', rf'\g<1>A1:{_letra(ancho)}{ultima}"', xml)
+        xml = re.sub(r'(<autoFilter ref="[A-Z]+1:[A-Z]+)\d+"', rf'\g<1>{ultima}"', xml)
+        if "<pane" not in xml:  # que abra arriba, y no en una fila que ya no existe
+            xml = re.sub(r"<selection\b[^>]*/>", '<selection activeCell="A1" sqref="A1"/>', xml)
+            xml = re.sub(r' topLeftCell="[A-Z]+\d+"', "", xml)
+        libro = z.read("xl/workbook.xml").decode("utf-8")
+        libro = re.sub(
+            r"(_xlnm\._FilterDatabase[^>]*>[^<]*!\$[A-Z]+\$1:\$[A-Z]+\$)\d+",
+            rf"\g<1>{ultima}",
+            libro,
+        )
+        with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as sal:
+            for nombre in z.namelist():
+                if nombre == interna:
+                    sal.writestr(nombre, xml.encode("utf-8"))
+                elif nombre == "xl/workbook.xml":
+                    sal.writestr(nombre, libro.encode("utf-8"))
+                else:
+                    sal.writestr(nombre, z.read(nombre))
+    finally:
+        z.close()
+    return len(nuevo) - 1
+
+
+def revisar(
+    origen: str | Path,
+    salida: str | Path,
+    hoja: str = HOJA_TRAMITE,
+    destino: Destino | None = None,
+) -> list[str]:
+    """Las reglas de plata, releídas del archivo escrito. Lista vacía = todo bien.
+
+    Las columnas de la respuesta se leen de los encabezados del ORIGEN, no de
+    letras fijas: así se caza un dato escrito en la columna de al lado.
+    """
+    destino = destino or leer_destino(origen, hoja)
     intocables = (
         "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG AH"
     ).split()
@@ -890,19 +1195,33 @@ def revisar(origen: str | Path, salida: str | Path, hoja: str = HOJA_TRAMITE) ->
     )
     if movidas:
         quejas.append(f"se movieron {movidas} celdas de las columnas A..AH")
+    if antes.get(1, {}) != ahora.get(1, {}):
+        quejas.append("cambió la fila de los encabezados")
+    fuera = sum(
+        1
+        for n in set(antes) | set(ahora)
+        for col in set(antes.get(n, {})) | set(ahora.get(n, {}))
+        if col not in intocables
+        and col not in destino.columnas
+        and str(antes.get(n, {}).get(col, "")) != str(ahora.get(n, {}).get(col, ""))
+    )
+    if fuera:
+        quejas.append(f"se escribieron {fuera} celdas fuera de las columnas de la respuesta")
 
     datos = [n for n in ahora if n != 1 and ahora[n]]
-    for col in DESTINO:
+    for col in destino.columnas:
         vacias = sum(1 for n in datos if not str(ahora[n].get(col, "")).strip())
         if vacias:
             quejas.append(f"quedaron {vacias} renglones sin {col}")
 
     for n in datos:
         objetado = a_entero(ahora[n].get(COL_VALOR))
-        acepta = a_entero(ahora[n].get("AK"))
+        acepta = a_entero(ahora[n].get(destino.valor))
+        if not re.fullmatch(r"\d+", str(ahora[n].get(destino.valor, "")).strip()):
+            quejas.append(f"la fila {n} no trae un número en {destino.valor} (VALOR ACEPTADO)")
         if acepta > objetado:
             quejas.append(f"la fila {n} acepta {pesos(acepta)} y solo objetó {pesos(objetado)}")
-        if str(ahora[n].get("AJ", "")).strip() != codigo_respuesta(acepta, objetado):
+        if str(ahora[n].get(destino.codigo, "")).strip() != codigo_respuesta(acepta, objetado):
             quejas.append(f"la fila {n} tiene un código que no concuerda con su valor")
 
     hojas_antes, hojas_ahora = zipfile.ZipFile(origen), zipfile.ZipFile(salida)
@@ -1037,12 +1356,50 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--radicado", default="", help="número del paquete, p. ej. 31078")
     p.add_argument("--pdfs", default="", help="carpeta con los RTA_ADRES_HUS*.pdf radicados")
     p.add_argument("--revisar", action="store_true", help="comprobar el archivo escrito")
+    p.add_argument(
+        "--solo",
+        default="",
+        help="solo estas facturas, separadas por coma: el piloto (p. ej. HUS461980)",
+    )
+    p.add_argument(
+        "--sin", default="", help="todas menos estas facturas: lo que sigue después del piloto"
+    )
     a = p.parse_args(argv)
+    if a.solo and a.sin:
+        print("Use --solo o --sin, no los dos.")
+        return 1
+    if not (a.solo or a.sin):
+        return _correr(a)
+    import tempfile
 
+    # El piloto (G-31): se recorta una copia del export y se trabaja sobre ella, así
+    # `--revisar` compara el archivo escrito con lo que de verdad le dio origen.
+    facturas = {f.strip() for f in (a.solo or a.sin).split(",") if f.strip()}
+    with tempfile.TemporaryDirectory() as carpeta:
+        recortado = Path(carpeta) / Path(a.tramite).name
+        try:
+            quedan = recortar(a.tramite, recortado, facturas, quedarse=bool(a.solo))
+        except ValueError as e:
+            print(f"No se escribió nada: {e}.")
+            return 1
+        print(
+            f"{'solo' if a.solo else 'sin'} {', '.join(sorted(facturas))}: "
+            f"quedan {quedan} renglones del trámite"
+        )
+        a.tramite = str(recortado)
+        return _correr(a)
+
+
+def _correr(a: argparse.Namespace) -> int:
     renglones = leer_tramite(a.tramite)
     respuestas = leer_respuestas(a.respuestas)
     if not renglones:
         print(f"El trámite no trae renglones: revise la hoja «{HOJA_TRAMITE}».")
+        return 1
+    try:
+        destino = leer_destino(a.tramite)
+    except ValueError as e:
+        print(f"No se escribió nada: {e}.")
         return 1
     if a.pdfs:
         print(
@@ -1053,12 +1410,28 @@ def main(argv: list[str] | None = None) -> int:
     # Antes de decidir: decidir gasta el saldo de cada respuesta al colocarlo.
     declarado = declarado_por_factura(respuestas)
     decisiones = decidir(renglones, respuestas, a.radicado)
-    escribir(a.tramite, a.salida, decisiones, a.fecha_cargue)
+    escribir(a.tramite, a.salida, decisiones, a.fecha_cargue, destino=destino)
 
     aceptado = sum(d.aceptado for d in decisiones.values())
     print(Path(a.salida).name)
     print(f"   renglones diligenciados : {len(decisiones)} de {len(renglones)}")
-    print(f"   fecha de cargue         : {a.fecha_cargue:%d/%m/%Y}")
+    print(
+        "   columnas de la respuesta: "
+        + " · ".join(
+            f"{col} {nombre}"
+            for col, nombre in (
+                (destino.fecha, "FECHA DE CARGUE"),
+                (destino.codigo, "CODIGO DE RESPUESTA"),
+                (destino.valor, "VALOR ACEPTADO"),
+                (destino.observacion, "OBSERVACION"),
+            )
+            if col
+        )
+    )
+    if destino.fecha:
+        print(f"   fecha de cargue         : {a.fecha_cargue:%d/%m/%Y}")
+    else:
+        print("   fecha de cargue         : la plantilla no trae FECHA DE CARGUE (no se escribe)")
     print(f"   valor aceptado total    : {pesos(aceptado)}")
     print(f"   valor objetado total    : {pesos(sum(r.valor for r in renglones))}")
     print()
@@ -1122,7 +1495,7 @@ def main(argv: list[str] | None = None) -> int:
                         )
 
     if a.revisar:
-        quejas = revisar(a.tramite, a.salida)
+        quejas = revisar(a.tramite, a.salida, destino=destino)
         for c in de_mas:
             quejas.append(
                 f"la factura {c.factura} acepta {pesos(c.colocado)} y el motor solo "

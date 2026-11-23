@@ -86,6 +86,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from app.core import carpetas_del_servidor
 from app.services import net22_facturas as n22
 from app.services import radicar_facturas as rf
 from app.services.informe_radicacion_y import _es, clave_factura
@@ -112,6 +113,9 @@ NIT_HUS = "900006037"
 ARMADA = "ARMADA"
 YA_ESTABA = "YA ESTABA ARMADA"
 REVISAR = "REVISAR"
+#: Así empieza lo que deja anotado la validación de «Preparar paquete de
+#: radicación» (`anotar`): en cada validación se cambia por lo nuevo.
+NOTA_DE_VALIDACION = f"{REVISAR}: en la validación del paquete: "
 #: Como sale en la lista la fila de una factura falsa.
 PILOTO = "PILOTO"
 _INVALIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -528,6 +532,78 @@ def para_revisar(manifiesto: dict) -> list[str]:
     ]
 
 
+def _guardar_manifiesto(dia: Path, nombre: str, manifiesto: dict) -> None:
+    """Escribe lo anotado de un paquete, de un solo golpe."""
+    anotado = _ruta_manifiesto(dia, nombre)
+    anotado.parent.mkdir(parents=True, exist_ok=True)
+    provisional = anotado.with_suffix(".tmp")
+    provisional.write_text(
+        json.dumps(manifiesto, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+    )
+    provisional.replace(anotado)
+
+
+def anotar(
+    dia: Path,
+    nombre: str,
+    renombres: Iterable[dict] = (),
+    quitados: Iterable[tuple[str, str]] = (),
+    dejados_fuera: Iterable[dict] = (),
+    validacion: Optional[dict] = None,
+    pendiente_de_la_validacion: Iterable[str] = (),
+) -> Optional[dict]:
+    """Deja en lo anotado de un paquete lo que le cambió «Preparar paquete de
+    radicación» (17-11-2026, `paquete_radicacion`), para que lo anotado siga
+    diciendo lo que hay en la carpeta y el paso 3 muestre lo que quedó pendiente:
+
+    - `renombres` (antes, despues, por_que): archivos de la copia a los que se
+      les corrigió el nombre. Queda el nombre con que se copió (`antes`);
+    - `quitados` (nombre, motivo): archivos que se sacaron de la copia;
+    - `dejados_fuera`: archivos de Y: que no se copiaron, con su motivo;
+    - `validacion`: cómo salió, y `pendiente_de_la_validacion`, lo que hay que
+      mirar. Lo de la validación anterior se cambia por lo de esta.
+
+    Devuelve lo anotado, o None si el paquete no está armado."""
+    m = leer_manifiesto(dia, nombre)
+    if m is None:
+        return None
+    archivos = [dict(a) for a in m.get("archivos") or []]
+    por_nombre = {str(a.get("nombre")): a for a in archivos}
+    for c in renombres:
+        a = por_nombre.pop(c["antes"], None)
+        if a is None:
+            continue  # lo agregó alguien a mano: no está anotado
+        a.setdefault("antes", c["antes"])
+        a["nombre"] = c["despues"]
+        a["cambio"] = " ".join(x for x in (a.get("cambio"), c.get("por_que")) if x)
+        por_nombre[c["despues"]] = a
+    omitidos = [dict(o) for o in m.get("omitidos") or []]
+    for nombre_archivo, motivo in quitados:
+        a = por_nombre.pop(nombre_archivo, None)
+        if a is None:
+            continue
+        archivos = [x for x in archivos if x is not a]
+        omitidos.append(
+            {
+                "nombre": a.get("antes") or nombre_archivo,
+                "origen": a.get("origen", ""),
+                "motivo": motivo,
+                "de": a.get("de", ""),
+            }
+        )
+    omitidos += [dict(o) for o in dejados_fuera]
+    notas = [str(n) for n in m.get("notas") or []]
+    if validacion is not None:
+        notas = [n for n in notas if not n.startswith(NOTA_DE_VALIDACION)]
+        notas += [NOTA_DE_VALIDACION + str(p) for p in pendiente_de_la_validacion]
+        m["validacion"] = validacion
+    m.update(archivos=archivos, omitidos=omitidos, notas=notas)
+    if m.get("estado") in (ARMADA, REVISAR):
+        m["estado"] = REVISAR if para_revisar(m) else ARMADA
+    _guardar_manifiesto(dia, nombre, m)
+    return m
+
+
 def paquetes_armados(
     entidad: str, base: Optional[Path] = None, alias: Optional[dict] = None
 ) -> list[dict]:
@@ -562,6 +638,23 @@ def _zips_de_y(fila: dict) -> list[Path]:
     return sorted(salida, key=lambda z: z.name.lower())
 
 
+def _que_y_deje_mirar(fila: dict) -> None:
+    """Lanza `SinServidor` si el sistema no deja mirar alguna de las carpetas
+    de Y: de donde salen los archivos de la factura.
+
+    18-11-2026: con el servidor sin contestar, el paquete se armaba vacío, se
+    ponía encima del que ya había y quedaba anotado como «ya armado». Una
+    carpeta que sencillamente no existe no cuenta: eso lo dice cada archivo."""
+    carpetas = sorted({os.path.dirname(str(r)) for r in fila.get("archivos") or [] if r})
+    dicho = carpetas_del_servidor.lo_que_impide_mirar(carpetas)
+    if dicho:
+        raise carpetas_del_servidor.SinServidor(
+            "El motor no alcanza la carpeta de esta factura en el servidor de soportes. "
+            f"{dicho} No se armó su paquete: si ya tenía uno, quedó como estaba.",
+            dicho,
+        )
+
+
 def armar_factura(
     fila: dict, destino_dia: Path, raiz_net22: str, cache: dict, de_nuevo: bool = False
 ) -> dict:
@@ -570,7 +663,11 @@ def armar_factura(
     estaba armada en esa carpeta se arma otra vez.
 
     El ZIP de la factura se toma de su carpeta de Y: y, si ahí no está, de
-    net22 (17-11-2026)."""
+    net22 (17-11-2026).
+
+    Si el sistema no deja mirar la carpeta de la factura en Y: (el servidor no
+    contesta), no se arma nada y lanza `carpetas_del_servidor.SinServidor`: el
+    paquete que hubiera queda como estaba (18-11-2026)."""
     factura = str(fila.get("factura") or "")
     nombre = sanitizar(factura, "SIN_NUMERO")
     final = destino_dia / nombre
@@ -594,10 +691,14 @@ def armar_factura(
             "notas": previo.get("notas", []),
             "omitidos": previo.get("omitidos", []),
         }
+    _que_y_deje_mirar(fila)
     temporal = destino_dia / f"{nombre}.armando"
     if temporal.exists():
         shutil.rmtree(temporal)
     temporal.mkdir(parents=True)
+    #: Lo de Y: que no se pudo leer. Si lo hay, antes de dejar el paquete se
+    #: vuelve a preguntar si el servidor sigue contestando.
+    fallo_de_y = False
     archivos: list[dict] = []
     faltantes: list[str] = []
     notas: list[str] = []
@@ -657,7 +758,13 @@ def armar_factura(
                     total += info.file_size
                     tipos_del_zip.add(Path(nombre_zip).suffix.lower())
                     archivos.append(
-                        {"nombre": destino.name, "origen": origen, "bytes": info.file_size}
+                        {
+                            "nombre": destino.name,
+                            "origen": origen,
+                            "bytes": info.file_size,
+                            # De dónde salió, para el índice del paquete (17-11-2026).
+                            "de": f"{zip_ruta} » {info.filename}",
+                        }
                     )
         except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, ValueError) as e:
             return f"no se pudo leer ({e})"
@@ -670,6 +777,7 @@ def armar_factura(
         problema = sacar(z_y, ZIP_DE_Y)
         if problema:
             sin_abrir[str(z_y)] = problema
+            fallo_de_y = True
         else:
             abiertos.add(str(z_y))
     # 2. Si en Y: no estaba (o no se pudo abrir), el de net22.
@@ -723,7 +831,9 @@ def armar_factura(
                 continue
             shutil.copy2(p, destino)
             total += tamano
-            archivos.append({"nombre": destino.name, "origen": SUELTO_DE_Y, "bytes": tamano})
+            archivos.append(
+                {"nombre": destino.name, "origen": SUELTO_DE_Y, "bytes": tamano, "de": str(p)}
+            )
             if str(ruta) in sin_abrir:
                 notas.append(
                     f"{REVISAR}: {p.name} (Y:) {sin_abrir[str(ruta)]}: quedó tal cual, "
@@ -731,6 +841,16 @@ def armar_factura(
                 )
         except OSError as e:
             faltantes.append(f"{p.name}: no se pudo copiar de Y: ({e.strerror or e})")
+            fallo_de_y = True
+
+    if fallo_de_y:
+        # ¿Fue un archivo, o el servidor dejó de contestar a la mitad? Si fue el
+        # servidor, lo copiado a medias no reemplaza al paquete que había.
+        try:
+            _que_y_deje_mirar(fila)
+        except carpetas_del_servidor.SinServidor:
+            shutil.rmtree(temporal, ignore_errors=True)
+            raise
 
     estado = REVISAR if (faltantes or any(n.startswith(REVISAR) for n in notas)) else ARMADA
     manifiesto = base | {
@@ -749,13 +869,7 @@ def armar_factura(
     # la carpeta queda sin su anotación y la próxima vez se arma de nuevo.
     _quitar_paquete(destino_dia, nombre)
     temporal.rename(final)
-    anotado = _ruta_manifiesto(destino_dia, nombre)
-    anotado.parent.mkdir(parents=True, exist_ok=True)
-    provisional = anotado.with_suffix(".tmp")
-    provisional.write_text(
-        json.dumps(manifiesto, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
-    )
-    provisional.replace(anotado)
+    _guardar_manifiesto(destino_dia, nombre, manifiesto)
     return manifiesto
 
 
@@ -906,7 +1020,8 @@ def escribir_lista(
         "Qué es: la lista de los paquetes que armó el Motor de Glosas para radicar facturas (paso 2 de «Radicar facturas nuevas»).",
         f"De dónde sale: las facturas LISTAS del informe de Y: del {generado_en or '—'}; de cada una, lo del ZIP que "
         "está en su carpeta de Y: (o, si ahí no está, el de net22: pdf\\AAAA\\MM\\DD\\HUS…) y sus soportes de Y:. "
-        "No se renombró nada.",
+        "El paso 2 no renombra nada. En un paquete preparado desde «Radicación y plazos» puede "
+        f"haber nombres corregidos: su validación (carpeta «{CARPETA_DEL_MOTOR}») dice cuáles.",
         f"Qué trae: todos los paquetes de la carpeta del {destino_dia.name}, así se hayan armado en varias tandas.",
         "Cómo se usa: el radicador sube cada carpeta a la entidad, a mano (RF-10). Lo que diga REVISAR se mira antes: "
         "la columna «Qué mirar» dice qué.",
@@ -937,6 +1052,19 @@ def _raiz_net22() -> str:
 def nombre_de(quien: str) -> str:
     """«Fulano» o «fulano@…»: como se le nombra a otro en la pantalla."""
     return (quien or "").strip() or "otra persona"
+
+
+def _no_armada(fila: dict, por_que: str) -> dict:
+    """La fila de una factura que no se pudo armar: no dejó carpeta, pero tiene
+    que salir en la lista del radicador con su porqué."""
+    return {
+        "factura": fila.get("factura"),
+        "estado": REVISAR,
+        "archivos": [],
+        "faltantes": [por_que],
+        "notas": [],
+        "carpeta": "",
+    }
 
 
 def armar(
@@ -1033,32 +1161,53 @@ def armar(
                 f"No se armó nada nuevo: de {cuantas}, " + " y ".join(partes) + "."
             )
         return resultado
-    destino_dia.mkdir(parents=True, exist_ok=True)
+    # La carpeta del día la crea el primer paquete que se arma: si el servidor
+    # no contesta desde el principio, no queda ni ella ni la de la entidad.
     cache: dict = {}
     hechos = []
+    sin_servidor: Optional[carpetas_del_servidor.SinServidor] = None
     for i, f in enumerate(por_armar, 1):
         avance(f"Armando {i} de {len(por_armar)}: {f.get('factura')}…")
         try:
             hechos.append(armar_factura(f, destino_dia, raiz_net22, cache, de_nuevo))
+        except carpetas_del_servidor.SinServidor as e:
+            logger.warning("[ARMAR] %s: %s", f.get("factura"), e)
+            if not carpetas_del_servidor.mirar(carpeta_de_soportes()).existe:
+                # No es esta factura: el servidor entero no contesta. Las que
+                # faltan fallarían igual, una por una; se para aquí y se dice.
+                sin_servidor = e
+                break
+            hechos.append(_no_armada(f, str(e)))
         except OSError as e:
             logger.exception("[ARMAR] %s", f.get("factura"))
-            hechos.append(
-                {
-                    "factura": f.get("factura"),
-                    "estado": REVISAR,
-                    "archivos": [],
-                    "faltantes": [f"no se pudo armar ({e.strerror or e})"],
-                    "notas": [],
-                    "carpeta": "",
-                }
-            )
+            hechos.append(_no_armada(f, f"no se pudo armar ({e.strerror or e})"))
+    faltaron = len(por_armar) - len(hechos)
+    if sin_servidor and not any(h.get("carpeta") for h in hechos):
+        # No se armó ninguna: no se escribe una lista sin paquetes. Lo que
+        # hubiera de antes sigue como estaba.
+        raise carpetas_del_servidor.SinServidor(
+            "El motor no alcanza el servidor de soportes en este momento. "
+            f"{sin_servidor.dicho} No se armó ningún paquete: los que ya había quedaron como "
+            "estaban. Vuelva a oprimir «Armar paquete» cuando el servidor conteste.",
+            sin_servidor.dicho,
+        )
     avance("Escribiendo la lista para el radicador…")
+    destino_dia.mkdir(parents=True, exist_ok=True)
     del_dia = paquetes_del_dia(destino_dia)
     # La que no se pudo armar no quedó en la carpeta, pero tiene que salir en la lista.
     del_dia += [h for h in hechos if not h.get("carpeta")]
     lista = escribir_lista(destino_dia, entidad, "", del_dia, contenido.get("generado_en"))
+    if sin_servidor:
+        resultado["mensaje"] = (
+            f"El servidor de soportes dejó de contestar: {_es(faltaron)} de las "
+            f"{_es(len(por_armar))} no se "
+            + ("armó" if faltaron == 1 else "armaron")
+            + f". {sin_servidor.dicho} Vuelva a oprimir «Armar paquete» cuando conteste: se "
+            "arman solo las que faltan."
+        )
     resultado.update(
-        armadas=sum(1 for h in hechos if h["estado"] in (ARMADA, REVISAR)),
+        # La que no se pudo armar no dejó carpeta: no cuenta como armada.
+        armadas=sum(1 for h in hechos if h["estado"] in (ARMADA, REVISAR) and h.get("carpeta")),
         # Ya armada hoy en esta carpeta por otra tanda que corría a la vez.
         ya_estaban=ya_tenian + sum(1 for h in hechos if h["estado"] == YA_ESTABA),
         revisar=sum(1 for p in del_dia if para_revisar(p)),
@@ -1255,8 +1404,35 @@ _ESTADO: dict = {
 }
 
 
+#: Un solo trabajo a la vez escribe en la carpeta de los paquetes: el «Armar
+#: paquete» de aquí o el «Preparar paquete» de «Radicación y plazos»
+#: (`paquete_radicacion`, 17-11-2026). El que va a arrancar toma este turno
+#: mientras mira si el otro está corriendo y anota que arrancó él.
+TURNO = threading.Lock()
+
+
 class Ocupado(RuntimeError):
     """Ya hay un armado corriendo, de otra entidad o de otro mes."""
+
+
+def ocupado() -> str:
+    """Si el «Armar paquete» del paso 2 está corriendo, de quién es; si no, «»."""
+    with _LOCK:
+        if _ESTADO["estado"] != "ARMANDO":
+            return ""
+        desde = str(_ESTADO.get("inicio") or "")[11:16]
+        return (
+            f"Ahora mismo se está armando el paquete de {_ESTADO.get('entidad')} "
+            f"({rf.mes_texto(_ESTADO.get('mes') or '')}) en «Radicar facturas nuevas», que pidió "
+            f"{nombre_de(_ESTADO.get('quien'))}" + (f" a las {desde}" if desde else "")
+        )
+
+
+def _el_otro_trabajo() -> str:
+    """Si «Preparar paquete» de «Radicación y plazos» está corriendo, de quién es."""
+    from app.services import paquete_radicacion  # aquí: ese módulo importa este
+
+    return paquete_radicacion.ocupado()
 
 
 def estado_actual() -> dict:
@@ -1301,7 +1477,7 @@ def iniciar(
     """Arranca el armado en segundo plano. Si ya corre el de esa misma entidad
     y ese mes, devuelve cómo va (un doble clic no arranca dos). Si corre el de
     otra entidad o de otro mes, no arranca y lo dice (`Ocupado`)."""
-    with _LOCK:
+    with TURNO, _LOCK:
         if _ESTADO["estado"] == "ARMANDO":
             mismo = (
                 rf._clave(_ESTADO.get("entidad") or "") == rf._clave(entidad)
@@ -1317,6 +1493,12 @@ def iniciar(
                 + (f" a las {desde}" if desde else "")
                 + f". El de {entidad} no arrancó: espere a que ese termine y vuelva a "
                 "oprimir el botón."
+            )
+        del_otro = _el_otro_trabajo()
+        if del_otro:
+            raise Ocupado(
+                f"{del_otro}. El de {entidad} no arrancó: espere a que ese termine y vuelva "
+                "a oprimir el botón."
             )
         _ESTADO.update(
             estado="ARMANDO",

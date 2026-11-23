@@ -39,6 +39,8 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_usuario_actual, get_auditor_o_superior
+from app.core import carpetas_del_servidor
+from app.core.errores_para_el_auditor import CODIGO_SIN_SERVIDOR
 from app.database import get_db
 from app.models.db import UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
@@ -200,7 +202,17 @@ def descargar_soporte(
         raise HTTPException(404, detalle)
 
     ruta = Path(str(coincide.get("ruta") or ""))
-    if not ruta.is_file():
+    # 18-11-2026: «no alcanzo el servidor» no es «el archivo ya no está». Con el
+    # PC del motor sin entrada al servidor, `Path.is_file()` lanzaba y esto salía
+    # como «error inesperado». Ahora se dice, con lo que contestó Windows.
+    mirada = carpetas_del_servidor.mirar(ruta)
+    if not mirada.es_archivo:
+        if mirada.motivo:
+            raise HTTPException(
+                CODIGO_SIN_SERVIDOR,
+                "El motor no alcanza el servidor de soportes en este momento, así que no "
+                f"puede abrir el archivo. {mirada.motivo}",
+            )
         raise HTTPException(404, "El archivo ya no está en la ruta que conocía el índice.")
 
     try:

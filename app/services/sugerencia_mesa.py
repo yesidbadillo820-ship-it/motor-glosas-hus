@@ -26,7 +26,11 @@ solo agregan razones:
      - RE9801, estado PARCIALMENTE_ACEPTADA o un valor aceptado menor que
        lo objetado → aceptar en parte, por lo que ya se aceptó;
      - RE9901 / RE9602 / RE9501 / RE9601 → no aceptar: el hospital ya la
-       defendió.
+       defendió;
+     - sin código de respuesta, pero con su escrito, sin nada aceptado y
+       RESPONDIDA o RATIFICADA → no aceptar: el hospital ya la defendió. Así
+       quedan las que el motor contesta solo: su escrito no guarda el código
+       (PN-54, 19-11-2026). A la glosa no se le escribe ningún código.
 2. **Si no hay trámite, la posición del motor según el tipo de glosa**:
      - pertinencia (CL) → la decide el médico auditor;
      - cobertura (CO) → no aceptar, que es lo que el motor responde por
@@ -67,6 +71,9 @@ _RE_EXTEMPORANEA = {"RE9502", "RE9501"}
 _RE_NO_ACEPTADA = {"RE9901", "RE9602", "RE9601"}
 _RE_ACEPTADA = {"RE9702", "RE9701"}
 _RE_PARCIAL = {"RE9801"}
+# PN-54: los estados de una glosa contestada (antes y después de que la entidad
+# ratifique). La que pide soportes o espera a una persona no se contestó.
+_CONTESTADA = {"RESPONDIDA", "RATIFICADA"}
 
 _TOL = 0.5
 
@@ -136,6 +143,21 @@ def _desde_el_tramite(glosa: dict, objetado: float) -> Optional[Sugerencia]:
             [
                 f"En el trámite, el hospital NO aceptó esta glosa ({codigo}), {gl}: "
                 "la defendió por escrito. En la mesa se sostiene esa respuesta."
+            ],
+        )
+    # PN-54 (Yesid, 19-11-2026): «La sugerencia de la mesa también mira lo que el
+    # motor contestó solo. No se le pone a la glosa un código que nadie
+    # escribió». El contestado automático solo defiende y no guarda el código.
+    escrito_del = str(glosa.get("escrito_en") or "")[:10]
+    if not codigo and escrito_del and estado in _CONTESTADA and aceptado <= _TOL:
+        return Sugerencia(
+            NO_ACEPTAR,
+            TITULOS[NO_ACEPTAR],
+            [
+                f"En el trámite, el hospital contestó esta glosa sin aceptar nada (escrito "
+                f"del {escrito_del}), {gl}: la defendió por escrito. El escrito no quedó con "
+                "código de respuesta, como pasa cuando el motor la contesta solo. En la mesa "
+                "se sostiene esa respuesta."
             ],
         )
     return None
@@ -318,6 +340,17 @@ def _historial(db: Any, mesa: Any, codigos: set[str]) -> dict[str, dict]:
     return salida
 
 
+def _dia_del_escrito(momento: Any) -> str:
+    """El día en Bogotá en que se hizo el escrito (AAAA-MM-DD), o vacío."""
+    from app.services.inicio_del_mes import dia_bogota
+
+    try:
+        dia = dia_bogota(momento)
+    except Exception:  # noqa: BLE001 — una fecha rara no tumba la mesa
+        dia = None
+    return dia.isoformat() if dia else ""
+
+
 def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
     """Las glosas del motor enlazadas, de una sola consulta. Se descarta el
     enlace si la factura de la glosa NO es la del renglón: el enlace viejo
@@ -332,11 +365,15 @@ def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
         salida[g.id] = {
             "id": g.id,
             "factura": g.factura or "",
+            "codigo_glosa": g.codigo_glosa or "",
             "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
             "estado": g.estado or "",
             "valor_objetado": g.valor_objetado or 0.0,
             "valor_aceptado": g.valor_aceptado or 0.0,
             "numero_nota_credito": getattr(g, "numero_nota_credito", "") or "",
+            # PN-54: de qué día es el escrito de la respuesta. La regla solo
+            # necesita saber que existe; el texto no viaja en la sugerencia.
+            "escrito_en": _dia_del_escrito(getattr(g, "dictamen_generado_en", None)),
         }
     return salida
 
@@ -344,6 +381,14 @@ def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
 def _sugerir_linea(x: Any, glosas: dict, historial: dict, soportes: dict) -> dict:
     glosa = glosas.get(x.glosa_id) if x.glosa_id else None
     if glosa and armador.clave_factura(glosa["factura"]) != x.factura_clave:
+        glosa = None
+    # 17-11-2026: el renglón puede estar enlazado por un CONCEPTO de la glosa
+    # (`mesa_conciliacion.glosa_del_motor`). Lo aceptado y el estado son de la
+    # glosa entera, y con varios conceptos no se sabe a cuál le tocan: la
+    # sugerencia «desde el trámite» se sigue dando solo cuando el código es el
+    # de la glosa misma, como hasta hoy. En el otro caso el panel muestra el
+    # dictamen, y la sugerencia sale del tipo de glosa.
+    if glosa and (glosa.get("codigo_glosa") or "") != (x.cod_glosa or ""):
         glosa = None
     return sugerir(
         x.cod_glosa or "",

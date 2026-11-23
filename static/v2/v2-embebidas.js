@@ -111,11 +111,15 @@
     document.body.classList.add('v2-con-marco');
     actual = { marco: marco, id: id };
     var e = estado[marco];
+    // PN-48 (19-11-2026): desde la ficha de una glosa, Conciliaciones llega con
+    // la entidad puesta en el calendario.
+    var entidad = (params && params.get('entidad')) || '';
     if (!e || !e.el) {
       crear(marco, id, params);
+      if (entidad && marco === 'clasica') estado[marco].pendiente = ['ir', { id: id, entidad: entidad }];
     } else if (marco === 'clasica') {
       var responder = params && params.get('responder');
-      var orden = responder && /^\d+$/.test(responder) ? ['responder', { id: responder }] : ['ir', { id: id }];
+      var orden = responder && /^\d+$/.test(responder) ? ['responder', { id: responder }] : ['ir', { id: id, entidad: entidad }];
       if (e.listo) avisar(marco, orden[0], orden[1]);
       else e.pendiente = orden; // se manda cuando la de adentro diga «lista»
     }

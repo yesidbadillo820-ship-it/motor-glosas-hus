@@ -42,6 +42,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Optional
 
+from app.core import carpetas_del_servidor
+
 CON_EVIDENCIA = "CON EVIDENCIA"
 SIN_EVIDENCIA = "SIN EVIDENCIA"
 POR_ACLARAR = "POR ACLARAR"
@@ -260,16 +262,10 @@ def listar_envios(
                             continue
             except OSError as e:
                 if c == carpeta:
-                    motivo = (
-                        "Ya no existe: la renombraron o la movieron."
-                        if isinstance(e, FileNotFoundError)
-                        else (
-                            "El motor no tiene permiso para abrirla."
-                            if isinstance(e, PermissionError)
-                            else f"Error del sistema: {e.strerror or e}"
-                        )
+                    # 18-11-2026: «el servidor no contesta» no es «ya no existe».
+                    return carpeta, carpetas_del_servidor.por_que_no_se_lee(
+                        e, "Ya no existe: la renombraron o la movieron."
                     )
-                    return carpeta, motivo
         return carpeta, nombres
 
     with ThreadPoolExecutor(max_workers=max(1, hilos)) as pool:

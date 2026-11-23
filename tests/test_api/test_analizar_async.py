@@ -234,7 +234,8 @@ class TestLaPantallaLanzaYRecoge:
 
         html = io.open("static/index.html", encoding="utf-8").read()
         assert "fetch('/analizar/async'" in html
-        assert "async function esperarResultadoAnalisis(traceId)" in html
+        # 18-11-2026: recibe además `alAvanzar`, que usa «Re-analizar».
+        assert "async function esperarResultadoAnalisis(traceId, alAvanzar)" in html
         assert "'/analizar/resultado/'+encodeURIComponent(traceId)" in html
 
     def test_analizar_ya_no_espera_la_respuesta_larga(self):

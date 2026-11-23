@@ -309,12 +309,21 @@ class TestElServicio:
                              ("00010", "INSUMOS MEDICOS")):  # fmt: skip
             assert bot.codigo_soat({"codigo_mundial": codigo, "descripcion": desc}) == ("", "")
 
-    def test_el_insumo_generico_sin_nombre_cruza_por_lo_cobrado_y_va_a_revisar(self, tmp_path):
+    def test_el_insumo_generico_sin_nombre_va_por_el_valor(self, tmp_path):
+        """17-11-2026, Yesid: «tener en cuenta por el valor con el archivo de
+        servicios facturados para saber que servicio estan glosando». Si un
+        solo insumo de la factura vale lo que MUNDIAL dice que se cobró, con la
+        misma cantidad, es ése. Hasta ese día iba a REVISAR aunque el valor lo
+        dijera."""
         bomba = ("00010", ["INSUMOS MEDICOS"], 1, 42800, 0, 42800,
                  ["6062 >> Los cargos por materiales >>", "(**elementos propios de sala**)."])  # fmt: skip
         _, _, filas, trazas = _armar(tmp_path, [bomba])
         assert filas[0]["SLNSERPRO"] == "FMQ0158"
-        assert trazas[0]["confianza"] != "ALTA" and "no nombra el ítem" in trazas[0]["aviso"]
+        assert trazas[0]["confianza"] == "ALTA" and not trazas[0]["aviso"]
+        assert trazas[0]["motivos"] == (
+            "MUNDIAL no le pone código al ítem (00010 «INSUMOS MEDICOS»): es el único "
+            "medicamento o insumo de la factura que vale $42.800"
+        )
 
     def test_si_la_factura_tiene_un_solo_codigo_de_suministros_es_ese(self, tmp_path):
         """La HUS0000551657 tiene en DGH todos sus medicamentos e insumos como
@@ -480,3 +489,201 @@ class TestLoQueEncontroLaRevision:
         assert bot.nombre_del_item({"texto": texto}) == "BAYONETA"
         texto = "6072 >> x >> Se objeta medicamento (**FENITOINA x 100 MG (EPAMIN) **), no."
         assert bot.nombre_del_item({"texto": texto}) == "FENITOINA x 100 MG (EPAMIN)"
+
+
+# ─── Lo que pidió Yesid el 17-11-2026 (LIQ-20261111012689) ───────────────────
+#
+# «algunos servicios no tienen código de servicio entonces tener en cuenta por
+# el valor con el archivo de servicios facturados para saber que servicio estan
+# glosando». En la HUS568369 MUNDIAL objeta los insumos de la tomografía como
+# «00010 INSUMOS MEDICOS» y «00000 MEDICAMENTO», con la observación de la
+# tomografía: el ítem sólo lo dice el valor.
+
+_TAC_ABDOMEN = ["6082 >> Los cargos por ayudas", "diagnosticas >> Se objeta tomografia",
+                "de abdomen no pertinente, ni justificado."]  # fmt: skip
+_LINEAS_TAC = [
+    (F, "FMQ0535", "EQUIPO DE ADMINISTRACION VOLUMETRICA DE SOLUCIONES BURETROL", 1, 6900),
+    (F, "224249-2", "IOBITRIDOL 300MG/50ML (XENETIX)", 2, 206000),
+    (F, "FMQ1352", "SISTEMA PARA ADMINISTRACION DE MEDIOS DE CONTRASTE CT 9000", 2, 291600),
+    (F, "FMQ0178-1", "JERINGA DESECHABLE 10 ML", 2, 2000),
+    (F, "FMQ0112", "CATETER INTRAVENOSO 18", 1, 5800),
+    (F, "879420", "TOMOGRAFIA COMPUTADA DE ABDOMEN Y PELVIS (ABDOMEN TOTAL)", 1, 1046700),
+]
+
+
+class TestPorElValor:
+    def test_los_insumos_de_la_tomografia_van_por_el_valor(self, tmp_path):
+        renglones = [
+            ("00010", ["INSUMOS MEDICOS"], 1, 6900, 0, 6900, _TAC_ABDOMEN),
+            ("00000", ["MEDICAMENTO"], 2, 206000, 0, 206000, _TAC_ABDOMEN),
+            ("00010", ["INSUMOS MEDICOS"], 2, 291600, 0, 291600, _TAC_ABDOMEN),
+        ]
+        reclamos = bot.leer_liquidaciones([_pdf(tmp_path, [{"factura": "HUS554066",
+                                                            "renglones": renglones}])])  # fmt: skip
+        objeciones = bot.objeciones_de(reclamos)
+        assert [o["nombre"] for o in objeciones] == ["", "", ""], "la tomografía no es el ítem"
+        trazas: list[dict] = []
+        avisos: list[str] = []
+        filas = bot.construir_filas(objeciones, _FECHA, _dgh(_LINEAS_TAC), trazas, avisos)
+        assert [f["SLNSERPRO"] for f in filas] == ["FMQ0535", "224249-2", "FMQ1352"]
+        assert all(t["confianza"] == "ALTA" and not t["aviso"] for t in trazas)
+        assert [f["CRDOBSERV"].split(":")[0] for f in filas] == [
+            "CL0801 INSUMOS MEDICOS", "CL0801 MEDICAMENTO", "CL0801 INSUMOS MEDICOS",
+        ], "la etiqueta es lo que escribe MUNDIAL, no la tomografía"  # fmt: skip
+        assert any("3 renglón(es) se ubicaron por el valor" in a for a in avisos)
+
+    def test_el_medicamento_que_nombra_despues_de_la_palabra_medicamento(self, tmp_path):
+        """HUS570805: «Se objeta medicamento Iobitridol 300mg/50 ml ( 2 )». El
+        ítem se perdía porque empezaba por «medicamento»."""
+        iobitridol = ("00000", ["MEDICAMENTO"], 2, 206000, 0, 206000,
+                      ["6072 >> Los cargos por medicamentos >>", "Se objeta medicamento Iobitridol",
+                       "300mg/50 ml ( 2 ) , no pertinente."])  # fmt: skip
+        _, objeciones, filas, trazas = _armar(tmp_path, [iobitridol], _LINEAS_TAC)
+        assert objeciones[0]["nombre"] == "Iobitridol 300mg/50 ml ( 2 )"
+        assert filas[0]["SLNSERPRO"] == "224249-2" and trazas[0]["confianza"] == "ALTA"
+        assert filas[0]["CRDOBSERV"].startswith("CL0701 Iobitridol 300mg/50 ml ( 2 ):")
+
+    def test_la_bureta_no_cae_en_la_jeringa_por_el_ml(self, tmp_path):
+        """HUS570805: «IC2510 Bureta 150ml» no cruzó por el nombre (el DGH la
+        llama BURETROL) y el bot la completó con la JERINGA DESECHABLE 10 ML,
+        porque las dos dicen «ML». Lo dice el valor: $6.900, el BURETROL. Va a
+        REVISAR, porque MUNDIAL sí le puso código y el nombre no cruzó."""
+        bureta = ("IC2510", ["Bureta 150ml"], 1, 6900, 5074, 1826,
+                  ["2063 >> Los cargos por materiales >>", "Se objeta MVC Buretrol ( 1) ,",
+                   "se reconoce."])  # fmt: skip
+        _, _, filas, trazas = _armar(tmp_path, [bureta], _LINEAS_TAC)
+        assert filas[0]["SLNSERPRO"] == "FMQ0535"
+        assert trazas[0]["confianza"] == "MEDIA"
+        assert trazas[0]["aviso"].startswith("cruzó por el valor: MUNDIAL lo llama «Bureta 150ml»")
+
+    def test_al_completar_el_ml_no_es_el_nombre(self):
+        lineas = _dgh([(F, "FMQ0178-1", "JERINGA DESECHABLE 10 ML", 2, 9000),
+                       (F, "FMQ1496", "GASA ESTERIL", 1, 6000)])[F]  # fmt: skip
+        o = {"descripcion": "Bureta 150ml", "reclamado": 5000, "valor": 5000}
+        elegido, por_que = bot._completar(o, "", lineas)
+        assert elegido.codigo == "FMQ1496" and por_que == "ninguno se parece"
+
+    def test_si_dos_insumos_valen_lo_mismo_decide_la_cantidad_y_va_a_revisar(self):
+        lineas = _dgh([(F, "FMQ0001", "GASA ESTERIL", 1, 6000),
+                       (F, "FMQ0002", "APOSITO TRANSPARENTE", 2, 6000)])[F]  # fmt: skip
+        o = {"codigo_mundial": "00010", "descripcion": "INSUMOS MEDICOS", "nombre": "",
+             "reclamado": 6000, "cantidad": 2}  # fmt: skip
+        cruce, aviso = bot._por_el_valor(o, lineas)
+        assert cruce.linea.codigo == "FMQ0002" and cruce.confianza == "MEDIA"
+        assert "es el único con la cantidad 2" in cruce.motivos and aviso
+
+    def test_si_nada_los_desempata_no_se_adivina(self, tmp_path):
+        lineas = [(F, "FMQ0001", "GASA ESTERIL", 1, 6000),
+                  (F, "FMQ0002", "APOSITO TRANSPARENTE", 1, 6000)]  # fmt: skip
+        o = {"codigo_mundial": "00010", "descripcion": "INSUMOS MEDICOS", "nombre": "",
+             "reclamado": 6000, "cantidad": 1}  # fmt: skip
+        assert bot._por_el_valor(o, _dgh(lineas)[F]) is None
+        insumo = ("00010", ["INSUMOS MEDICOS"], 1, 6000, 0, 6000, _TAC_ABDOMEN)
+        _, _, filas, trazas = _armar(tmp_path, [insumo], lineas)
+        assert filas[0]["SLNSERPRO"] in {"FMQ0001", "FMQ0002"}, "DGH-06: igual no queda vacío"
+        assert trazas[0]["confianza"] != "ALTA" and trazas[0]["aviso"]
+
+    def test_con_otra_cantidad_va_a_revisar(self):
+        lineas = _dgh([(F, "FMQ0158", "EQUIPO DE BOMBA DE INFUSION", 1, 42800)])[F]
+        o = {"codigo_mundial": "00010", "descripcion": "INSUMOS MEDICOS", "nombre": "",
+             "reclamado": 42800, "cantidad": 3}  # fmt: skip
+        cruce, aviso = bot._por_el_valor(o, lineas)
+        assert cruce.linea.codigo == "FMQ0158" and cruce.confianza == "MEDIA"
+        assert (
+            aviso
+            == "cruzó por el valor, pero MUNDIAL dice 3 y el renglón del DGH trae 1; confirmar"
+        )
+
+    def test_si_el_nombre_contradice_el_valor_va_a_revisar(self):
+        lineas = _dgh([(F, "FMQ0158", "EQUIPO DE BOMBA DE INFUSION", 1, 42800)])[F]
+        o = {"codigo_mundial": "00010", "descripcion": "INSUMOS MEDICOS",
+             "nombre": "JERINGA 10 ML", "reclamado": 42800, "cantidad": 1}  # fmt: skip
+        cruce, aviso = bot._por_el_valor(o, lineas)
+        assert cruce.linea.codigo == "FMQ0158" and cruce.confianza == "MEDIA"
+        assert aviso.startswith("cruzó por el valor: MUNDIAL lo llama «JERINGA 10 ML»")
+
+    def test_lo_que_se_ubico_por_el_valor_cuenta_como_usado(self, tmp_path):
+        """Al completar se prefiere el renglón menos usado: el que ya tomó un
+        genérico por el valor cuenta."""
+        lineas = [(F, "FMQ0001", "GASA ESTERIL", 1, 6000),
+                  (F, "FMQ0002", "APOSITO TRANSPARENTE", 1, 7000)]  # fmt: skip
+        gasa = ("00010", ["INSUMOS MEDICOS"], 1, 6000, 0, 6000, _TAC_ABDOMEN)
+        raro = ("IC9999", ["Elemento raro"], 1, 5000, 0, 5000,
+                ["6062 >> Los cargos por materiales >>", "Se objeta elemento raro."])  # fmt: skip
+        _, _, filas, _ = _armar(tmp_path, [gasa, raro], lineas)
+        assert [f["SLNSERPRO"] for f in filas] == ["FMQ0001", "FMQ0002"]
+
+    def test_ningun_insumo_vale_eso_y_sigue_el_camino_de_siempre(self):
+        lineas = _dgh(_LINEAS_TAC)[F]
+        o = {"codigo_mundial": "00010", "descripcion": "INSUMOS MEDICOS", "nombre": "",
+             "reclamado": 1234, "cantidad": 1}  # fmt: skip
+        assert bot._por_el_valor(o, lineas) is None
+
+    @pytest.mark.parametrize(
+        ("texto", "codigo", "nombre"),
+        [
+            ("6082 >> x >> Se objeta tomografia de abdomen no pertinente, ni.", "00010", ""),
+            ("6082 >> x >> Se objeta tomografia y cobros asociados no pertinente", "00000", ""),
+            ("6082 >> x >> Se objeta tomografia de abdomen no pertinente, ni.", "21715", "tomografia de abdomen"),
+            ("6062 >> x >> Se objeta sistema para administracion de medios ( 1 ) no pertinente", "00010",
+             "sistema para administracion de medios ( 1 )"),
+            ("1065 >> x >> SE OBJETA MATERIAL DE OSTEOSÍNTESIS, IPS FACTURA SIN", "00010", ""),
+        ],
+    )  # fmt: skip
+    def test_el_item_de_un_codigo_generico(self, texto, codigo, nombre):
+        assert bot.nombre_del_item({"texto": texto, "codigo": codigo}) == nombre
+
+
+class TestLasCausalesDelLoteDel11_11:
+    def test_las_tres_causales_nuevas(self):
+        """2022, 2062 y 6232 no estaban en la tabla: esos renglones salían sin
+        código de glosa y DGH rechazaba el archivo."""
+        t = bot.CODIGO_DE_CAUSAL
+        assert (t["2022"], t["2062"], t["6232"]) == ("TA0201", "TA0601", "CL2301")
+        # Yesid, 17-11-2026: «dale con las tres como las propusiste».
+        assert bot.CAUSALES_CONFIRMADAS == {"2022", "2062", "6232"}
+        assert not bot.CAUSALES_CONFIRMADAS & bot.CAUSALES_DUDOSAS
+
+    @pytest.mark.parametrize(
+        ("causal", "descripcion", "codigo"),
+        [
+            ("6232", "TOMOGRAFIA COMPUTARIZADA COLUMNA CERVICAL, DORSAL O LUMBAR", "CL0801"),
+            ("6232", "CURACION DE HERIDA MAYOR", "CL2301"),
+            ("2022", "CONSULTA DE URGENCIAS MEDICAS", "TA0201"),
+        ],
+    )
+    def test_la_6232_en_una_tomografia_es_la_del_apoyo_diagnostico(
+        self, causal, descripcion, codigo
+    ):
+        o = {"causal": causal, "descripcion": descripcion, "detalle": "no pertinente"}
+        assert bot.codigo_de_glosa(o, True) == codigo
+
+    def test_las_confirmadas_ya_no_van_a_revisar(self, tmp_path):
+        """La 2062 era dudosa y la 6232 en el TAC pedía confirmar el CL0801:
+        Yesid las confirmó el 17-11-2026."""
+        jeringa = ("IC7300", ["Jeringa 5 ml ag.21 x 1.1 /2"], 3, 2100, 993, 1107,
+                   ["2062 >> Los cargos por materiales estan", "incluidos en las estancia. >> Se objeta",
+                    "MVC IC7300 Jeringa 5 ml, se reconoce."])  # fmt: skip
+        tac = ("21708", _TAC[1], 1, 711500, 0, 711500,
+               ["6232 >> Los cargos por procedimientos", "no son pertinentes. >> Se objeta",
+                "Tomografia de columna."])  # fmt: skip
+        lineas = [(F, "FMQ0177", "JERINGA DESECHABLES 5ML", 3, 2100), *_LINEAS]
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [jeringa, tac], lineas)
+        assert [(f["CRNCONOBJ"], f["SLNSERPRO"]) for f in filas] == [
+            ("TA0601", "FMQ0177"), ("CL0801", "21708"),
+        ]  # fmt: skip
+        assert [t["aviso"] for t in trazas] == ["", ""]
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(lineas))
+        assert not any("falta que Yesid la confirme" in a for a in avisos)
+
+    def test_la_que_no_confirmo_sigue_yendo_a_revisar(self, tmp_path):
+        """La 6062 sobre un laboratorio va con CL0801, pero eso no lo ha
+        confirmado: sigue en REVISAR, y el lote lo dice."""
+        gluco = ("00014", ["OTROS CONCEPTOS"], 1, 711500, 0, 711500,
+                 ["6062 >> Los cargos por materiales", "no son pertinentes. >> Se objeta",
+                  "TAC de columna no pertinente."])  # fmt: skip
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [gluco])
+        assert filas[0]["CRNCONOBJ"] == "CL0801" and filas[0]["SLNSERPRO"] == "879201"
+        assert "MUNDIAL usa la causal 6062 en otro servicio" in trazas[0]["aviso"]
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(_LINEAS))
+        assert any("causales 6062 salen de la tabla" in a for a in avisos)

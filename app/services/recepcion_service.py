@@ -110,6 +110,56 @@ COLUMN_ALIASES: dict[str, list[str]] = {
     ],
 }
 
+# ─── La hoja DEVOLUCIONES del libro de Cartera (PN-45, 18-11-2026) ───────────
+# Yesid, al preguntarle si estaba bien contestar como glosa lo marcado como
+# devolución: «tiene que identificar las devoluciones y las glosas por eso el
+# excel biene con sus hojas donde detalla las ratificadas las glosas y las
+# devoluciones».
+#
+# En el libro del 17-11-2026 la hoja DEVOLUCIONES trae 26 facturas, las mismas
+# 26 de la hoja D (`Factura_Devuelta`, causales DE1601 y DE5601). La
+# importación las leía como hoja de glosas: no reconocía su fecha («FECHA
+# NOTIFICACION DEVOLUCION»), sacaba 26 avisos «fechas VENCE/RECEPCION
+# inválidas» y dejaba los 26 conceptos de la hoja D como «huérfanos». Y si la
+# factura ya tenía una glosa guardada, el concepto DE se le colgaba a esa glosa.
+#
+# Una devolución no es una glosa: no entra a la bandeja ni se contesta como
+# glosa. Aquí se reconoce, se cuenta y se dice, con su causal.
+DEVOLUCION_COLS: dict[str, list[str]] = {
+    "gestor": ["responsable", "gestor"],
+    "factura": ["numero de factura", "numero factura", "factura"],
+    "consecutivo_dgh": ["consecutivo dgh", "consecutivo"],
+    "entidad": ["empresa", "entidad", "eps"],
+    "valor_factura": ["valor factura", "valor de la factura", "valor"],
+    "fecha_notificacion": [
+        "fecha notificacion devolucion",
+        "fecha de notificacion devolucion",
+        "fecha notificacion de devolucion",
+    ],
+    "vence": ["fecha de vencimiento", "fecha vencimiento", "vence"],
+    "observaciones": ["observaciones", "observacion"],
+}
+
+#: La causal de una devolución en el DGH: «DE» y sus cifras (DE16, DE1601, DE5601).
+_RE_CAUSAL_DEVOLUCION = re.compile(r"^DE\d{2,4}$")
+
+
+def _solo_cifras_de_factura(factura) -> str:
+    """Las cifras de la factura sin los ceros de la izquierda («HUS0000571114»
+    y «571114» son la misma), para cruzar la hoja DEVOLUCIONES con la hoja D."""
+    return re.sub(r"\D", "", str(factura or "")).lstrip("0")
+
+
+def es_concepto_de_devolucion(estado_dgh: str, codigo: str) -> bool:
+    """True si el renglón de una hoja de conceptos del DGH es de una
+    DEVOLUCIÓN y no de una glosa: el DGH lo llama «Factura_Devuelta», o su
+    código es una causal de devolución (DE1601…)."""
+    estado = _normalizar(str(estado_dgh or "")).replace("_", " ")
+    return "devuelt" in estado or bool(
+        _RE_CAUSAL_DEVOLUCION.match(str(codigo or "").strip().upper())
+    )
+
+
 # ─── Columnas de las hojas DETALLE (I / R) del DGH ───────────────────────────
 # El DGH exporta los conceptos por factura en hojas con nombres literales
 # "I" (Glosa_Inicial) y "R" (Glosa_Ratificada). Estas columnas son las que
@@ -530,6 +580,15 @@ _TOKENS_EPS_CANONICA: tuple[tuple[str, str], ...] = (
 )
 
 
+# 17-11-2026, con las 15 facturas reales de Yesid: «U220371 - SEGUROS DE VIDA
+# SURAMERICANA S.A. ARL» quedó guardada como «SURA EPS», porque «SURA» está
+# dentro de «SURAMERICANA». La ARL y el SOAT del mismo grupo («SEGUROS GENERALES
+# SURAMERICANA S. A. SOAT UVB», libro del 26-10) no son la EPS: con ese nombre el
+# motor no las trata como aseguradoras (`_ratificada_va_al_analisis`, la tarifa
+# SOAT) y la ficha de entidades sale la de otra compañía.
+_ASEGURADORA_Y_NO_LA_EPS = re.compile(r"\b(?:SEGUROS|ARL|SOAT|RIESGOS)\b")
+
+
 def _normalizar_eps_canonica(entidad_raw: str) -> str:
     """Devuelve el nombre canónico corto si reconoce la entidad, o el
     nombre limpio (sin código Syscafe) en otro caso.
@@ -539,6 +598,8 @@ def _normalizar_eps_canonica(entidad_raw: str) -> str:
     "U240061 - FIDEICOMISOS PATRIMONIOS AUTONOMOS FIDUCIARIA LA PREVISORA
     S.A.  FOMAG" → "FOMAG".
     "U220251 - MUTUAL SER EPS" → "MUTUAL SER EPS".
+    "U220371 - SEGUROS DE VIDA SURAMERICANA S.A.   ARL" se queda con su nombre:
+    es la ARL, no «SURA EPS».
     """
     if not entidad_raw:
         return ""
@@ -547,6 +608,8 @@ def _normalizar_eps_canonica(entidad_raw: str) -> str:
     nombre_norm = re.sub(r"\s+", " ", nombre_up).strip()
     for token, canonico in _TOKENS_EPS_CANONICA:
         if token in nombre_norm:
+            if canonico == "SURA EPS" and _ASEGURADORA_Y_NO_LA_EPS.search(nombre_norm):
+                continue
             return canonico
     return nombre_norm or entidad_raw.strip()
 
@@ -1000,6 +1063,163 @@ def glosa_ya_trabajada(glosa) -> bool:
     return True
 
 
+# ── Lo que la importación guarda en el historial de versiones ────────────────
+#
+# 17-11-2026 (recorrido paso a paso, del paso 8 al 11). Cuando una glosa ya
+# contestada llega en la hoja de ratificadas, la fila le pone el texto fijo de
+# la ratificada ENCIMA del escrito de la primera respuesta (P-93: se hace así
+# mientras Yesid decide). Ese escrito no quedaba en ninguna parte: en la mesa
+# de conciliación, «Nuestro dictamen» mostraba «se mantiene la respuesta dada…»
+# y los argumentos de esa respuesta ya no estaban. Ahora, antes de pisarlo, se
+# guarda en el historial de versiones, con el radicado y la fecha que la fila
+# también borra. No cambia lo que queda en la glosa ni decide P-93: solo deja
+# de perderse lo ya hecho. Lo propuso Claude.
+
+#: El escrito que tenía la glosa antes de pasar a RATIFICADA.
+ACCION_ANTES_DE_RATIFICAR = "ANTES_DE_RATIFICAR"
+#: El texto fijo de ratificada que quedó después. Se guarda para que la última
+#: versión del historial siga siendo el escrito de hoy.
+ACCION_RATIFICADA_EN_RECEPCION = "RATIFICADA_EN_RECEPCION"
+AUTOR_DE_LA_IMPORTACION = "importación de recepción"
+
+
+#: Lo que la hoja de ratificadas no trae, o puede traer vacío, y es de la
+#: primera etapa. MC-24 (18-11-2026): Yesid, sobre qué se conserva de la primera
+#: respuesta cuando la glosa llega ratificada: «todo porque es lo que se va a
+#: llevar a conciliar». El vacío de la fila de la ratificación ya no lo borra.
+#:
+#: Comprobado con el libro de Cartera del 17-11-2026: la hoja RATIFICADA trae
+#: 11 columnas (responsable, entrega, documento del DGH, notificación, empresa,
+#: factura, consecutivo, valor, vencimiento, observación y técnico). No trae la
+#: fecha de radicación, el radicado, la referencia, el tipo de glosa, el
+#: médico, la marca de devolución ni los días.
+SE_CONSERVA_AL_RATIFICAR = (
+    "numero_radicado",
+    "radicado_info",
+    "referencia",
+    "fecha_radicacion_factura",
+    "dias_radicacion_dgh",
+    "tipo_glosa_excel",
+    "profesional_medico",
+    "observacion_tecnico",
+    "eps_codigo",
+    "es_devolucion",
+)
+
+
+def _se_conserva_al_ratificar(glosa, campo: str, nuevo) -> bool:
+    """True si ese dato de la glosa guardada no se cambia por el de la fila de
+    la ratificación: es de la primera etapa y la fila no lo trae.
+
+    Un dato que la fila sí trae se actualiza, como siempre. Los días de
+    «radicación a glosa» se conservan siempre que ya estén: la fila de la
+    ratificación los contaría hasta el documento de la ratificación (o los
+    dejaría en 0), y eso no es lo que tardó la entidad en glosar."""
+    if campo not in SE_CONSERVA_AL_RATIFICAR:
+        return False
+    guardado = getattr(glosa, campo, None)
+    if guardado is None or guardado == "":
+        return False
+    if campo == "dias_radicacion_dgh":
+        return True
+    return nuevo is None or nuevo == ""
+
+
+def _nota_de_la_respuesta_inicial(glosa) -> str:
+    """Lo que la fila de la ratificación cambia en la glosa, dicho en claro,
+    para que en la mesa se vea completo lo de la primera respuesta (MC-24)."""
+    from app.services.mesa_conciliacion import pesos_del_texto
+
+    partes = ["Respuesta a la glosa inicial, guardada al llegar la ratificación."]
+    recibida = getattr(glosa, "fecha_recepcion", None)
+    if recibida:
+        documento = getattr(glosa, "fecha_documento_dgh", None)
+        partes.append(
+            f"La glosa inicial se recibió el {recibida:%d/%m/%Y}"
+            + (f" (documento del DGH del {documento:%d/%m/%Y})." if documento else ".")
+        )
+    objetado = float(getattr(glosa, "valor_objetado", None) or 0)
+    aceptado = float(getattr(glosa, "valor_aceptado", None) or 0)
+    if objetado:
+        partes.append(
+            f"Valor objetado: {pesos_del_texto(objetado)}; aceptado en esa respuesta: "
+            f"{pesos_del_texto(aceptado)}."
+        )
+    radicado = (getattr(glosa, "numero_radicado", None) or "").strip()
+    if radicado:
+        cuando = getattr(glosa, "radicado_en", None)
+        partes.append(
+            f"Número de radicado que tenía: {radicado}"
+            + (f" (radicada el {cuando:%d/%m/%Y})." if cuando else ".")
+        )
+    fecha_factura = getattr(glosa, "fecha_radicacion_factura", None)
+    if fecha_factura:
+        partes.append(f"La factura se radicó el {fecha_factura:%d/%m/%Y}.")
+    codigo = (getattr(glosa, "codigo_respuesta", None) or "").strip()
+    if codigo:
+        partes.append(f"Código de respuesta: {codigo}.")
+    return " ".join(partes)
+
+
+def _guardar_la_respuesta_inicial(db, glosa) -> bool:
+    """Guarda en el historial el escrito que la ratificación va a pisar.
+
+    Solo si es una respuesta de verdad (no el letrero de «pendiente» ni un
+    texto vacío). Devuelve si guardó algo."""
+    from app.models.db import DictamenVersionRecord
+    from app.services.auto_responder_service import dictamen_ya_es_respuesta
+
+    if getattr(glosa, "id", None) is None or not dictamen_ya_es_respuesta(glosa.dictamen):
+        return False
+    db.add(
+        DictamenVersionRecord(
+            glosa_id=glosa.id,
+            dictamen_html=glosa.dictamen,
+            accion=ACCION_ANTES_DE_RATIFICAR,
+            mensaje_refinar=_nota_de_la_respuesta_inicial(glosa),
+            autor_email=AUTOR_DE_LA_IMPORTACION,
+        )
+    )
+    return True
+
+
+def _guardar_el_texto_de_ratificada(db, glosa) -> None:
+    """La versión del texto fijo que quedó, para que el historial termine en
+    el escrito de hoy (la ventana del historial marca la última como actual)."""
+    from app.models.db import DictamenVersionRecord
+
+    db.add(
+        DictamenVersionRecord(
+            glosa_id=glosa.id,
+            dictamen_html=glosa.dictamen or "",
+            accion=ACCION_RATIFICADA_EN_RECEPCION,
+            mensaje_refinar="La entidad ratificó la glosa: texto fijo de ratificada.",
+            autor_email=AUTOR_DE_LA_IMPORTACION,
+        )
+    )
+
+
+def _calificar_el_texto_fijo(glosa) -> None:
+    """Deja calificado el texto fijo que la importación acaba de escribir.
+
+    17-11-2026 (recorrido paso a paso, paso 8). La glosa que llega ratificada o
+    extemporánea trae su texto fijo y entraba «sin calificar». Y la que ya
+    estaba contestada salía con «El escrito cambió: se editó después de que el
+    motor lo calificó», cuando nadie lo editó: fue la entidad la que ratificó.
+    Se califica sin IA, como el botón «Calificar» de la bandeja, igual que las
+    demás respuestas que el motor escribe solo al importar (PN-41, P-219).
+
+    Nunca tumba la importación: si no se puede calificar, queda como antes."""
+    try:
+        from app.services import veredicto_guardado
+
+        veredicto_guardado.calificar_sin_ia(glosa)
+    except Exception as e:  # noqa: BLE001 — calificar es un extra del cargue
+        logger.warning(
+            f"[RECEPCION] glosa de la factura {getattr(glosa, 'factura', '?')} sin calificar: {e}"
+        )
+
+
 class ResumenImportacion:
     def __init__(self):
         self.total = 0
@@ -1041,6 +1261,15 @@ class ResumenImportacion:
         # significa "filas/hojas que no se pudieron importar").
         self.gestores_asignados: dict[str, str] = {}
         self.gestores_sin_usuario: list[str] = []
+        # 20-11-2026 (PN-65): el libro es la fuente de la asignación de cada
+        # factura. Lo que no cuadra se reporta, no se asigna a ciegas: el gestor
+        # que se parece a varios usuarios, los renglones sin gestor, la misma
+        # factura con gestores distintos, y cuántas glosas cambiaron de gestor.
+        self.gestores_ambiguos: list[str] = []
+        self.filas_sin_gestor: list[dict] = []
+        self.gestores_por_factura: dict[str, dict[str, str]] = {}
+        self.asignaciones_cambiadas = 0
+        self.asignaciones_nuevas_en_existentes = 0
         self.advertencias: list[str] = []
         # 31-08-2026 — PEDIR EL DATO QUE FALTA, DONDE FALTA.
         # En el export real de la base del hospital, 59 de las 135 glosas
@@ -1062,6 +1291,134 @@ class ResumenImportacion:
         self.contestadas_respetadas: int = 0
         self.contestadas_para_revisar: list[dict] = []
         self.contestadas_para_revisar_total: int = 0
+        # PN-45 (18-11-2026): las devoluciones del libro (hoja DEVOLUCIONES y
+        # su detalle, la hoja D). No son glosas: no entran a la bandeja.
+        self.devoluciones: list[dict] = []
+        self._causales_de_devolucion: dict[tuple[str, str], dict] = {}
+        # Filas de una hoja de GLOSAS que Cartera marcó «S» en «DEVOLUCION
+        # S/N». Entran como glosas, como antes; se cuentan para decirlo.
+        self.marcadas_devolucion_en_glosas: int = 0
+
+    def registrar_devolucion(self, **datos) -> None:
+        self.devoluciones.append(datos)
+
+    def registrar_causal_de_devolucion(
+        self, factura: str, consecutivo: str, codigo: str, nombre: str
+    ) -> None:
+        """La causal de una devolución, de la hoja D. La primera de cada documento."""
+        llave = (_solo_cifras_de_factura(factura), str(consecutivo or "").strip())
+        self._causales_de_devolucion.setdefault(llave, {"codigo": codigo, "nombre": nombre})
+
+    def devoluciones_con_su_causal(self) -> list[dict]:
+        """Cada devolución de la hoja DEVOLUCIONES con la causal que le pone la
+        hoja D (por factura y consecutivo; si no, por la factura sola). Las que
+        solo están en la hoja D también salen: son devoluciones igual."""
+        causales = self._causales_de_devolucion
+        por_factura: dict[str, dict] = {}
+        for (factura, _c), causal in causales.items():
+            por_factura.setdefault(factura, causal)
+        salida, vistas = [], set()
+        for d in self.devoluciones:
+            factura = _solo_cifras_de_factura(d.get("factura"))
+            llave = (factura, str(d.get("consecutivo") or "").strip())
+            causal = causales.get(llave) or por_factura.get(factura) or {}
+            vistas.add(llave)
+            vistas.add((factura, ""))
+            salida.append(
+                d | {"causal": causal.get("codigo", ""), "causal_nombre": causal.get("nombre", "")}
+            )
+        de_la_lista = {_solo_cifras_de_factura(d.get("factura")) for d in self.devoluciones}
+        for (factura, consecutivo), causal in causales.items():
+            if factura in de_la_lista:
+                continue
+            salida.append(
+                {
+                    "hoja": "",
+                    "fila": None,
+                    "factura": factura,
+                    "consecutivo": consecutivo,
+                    "entidad": "",
+                    "gestor": "",
+                    "valor_factura": 0.0,
+                    "fecha_notificacion": None,
+                    "vence": None,
+                    "causal": causal.get("codigo", ""),
+                    "causal_nombre": causal.get("nombre", ""),
+                }
+            )
+        return salida
+
+    def facturas_con_varios_gestores(self) -> list[dict]:
+        """PN-65 (20-11-2026): la misma factura asignada a usuarios distintos en el
+        mismo libro (puede ser a propósito, como un responsable distinto en la
+        ratificada, o un error del Excel). Se reporta para que coordinación lo mire;
+        se queda el gestor del último renglón, como siempre."""
+        return [
+            {"factura": factura, "gestores": sorted(set(por_correo.values()))}
+            for factura, por_correo in sorted(self.gestores_por_factura.items())
+            if len(por_correo) > 1
+        ]
+
+    def aviso_de_sin_gestor(self) -> str:
+        n = len(self.filas_sin_gestor)
+        if not n:
+            return ""
+        muestra = ", ".join(f"{f['hoja']} fila {f['fila']}" for f in self.filas_sin_gestor[:5])
+        return (
+            f"{n} renglón(es) del libro no traen GESTOR (o dicen «SIN ASIGNAR»): esas "
+            f"glosas no le aparecen a ningún gestor en «Radicar respuestas» hasta que "
+            f"se les asigne uno ({muestra}{'…' if n > 5 else ''})."
+        )
+
+    def aviso_de_varios_gestores(self) -> str:
+        varias = self.facturas_con_varios_gestores()
+        if not varias:
+            return ""
+        muestra = "; ".join(f"{v['factura']}: {' y '.join(v['gestores'])}" for v in varias[:5])
+        return (
+            f"{len(varias)} factura(s) aparecen en el libro con gestores distintos. Quedó "
+            f"el del último renglón; revise si es lo que quería ({muestra}"
+            f"{'…' if len(varias) > 5 else ''})."
+        )
+
+    def aviso_de_devoluciones(self) -> str:
+        """La frase del resumen: cuántas devoluciones trae el libro, con sus
+        causales, y que no son glosas. «» si no trae ninguna."""
+        todas = self.devoluciones_con_su_causal()
+        if not todas:
+            return ""
+        cuenta: dict[str, int] = {}
+        for d in todas:
+            cuenta[d["causal"] or "sin causal en la hoja D"] = (
+                cuenta.get(d["causal"] or "sin causal en la hoja D", 0) + 1
+            )
+        causales = ", ".join(f"{c} ({n})" for c, n in sorted(cuenta.items()))
+        n = len(todas)
+        return (
+            f"El libro trae {n} "
+            + ("devolución" if n == 1 else "devoluciones")
+            + f" (hoja DEVOLUCIONES). Causales: {causales}. No son glosas: no entraron a "
+            "la bandeja y el motor no les arma respuesta de glosa. Se trabajan aparte."
+        )
+
+    def aviso_de_marcadas_en_glosas(self) -> str:
+        n = self.marcadas_devolucion_en_glosas
+        if not n:
+            return ""
+        return (
+            f"{n} "
+            + (
+                "fila de la hoja de glosas viene marcada"
+                if n == 1
+                else "filas de la hoja de glosas vienen marcadas"
+            )
+            + " «S» en «DEVOLUCION S/N» (así marca Cartera lo que tiene como devolución). "
+            + ("Entró como glosa" if n == 1 else "Entraron como glosas")
+            + ", porque "
+            + ("viene" if n == 1 else "vienen")
+            + " en la hoja de glosas y no en la de devoluciones: "
+            + ("revísela antes de enviarla." if n == 1 else "revíselas antes de enviarlas.")
+        )
 
     def registrar_contestada_para_revisar(self, glosa, motivo: str, valor_del_archivo) -> None:
         """Anota una glosa ya trabajada que el gestor tiene que revisar.
@@ -1168,12 +1525,24 @@ class ResumenImportacion:
             "hojas_descartadas": self.hojas_descartadas,
             "gestores_asignados": self.gestores_asignados,
             "gestores_sin_usuario": self.gestores_sin_usuario,
+            "gestores_ambiguos": self.gestores_ambiguos,
+            "filas_sin_gestor": len(self.filas_sin_gestor),
+            "filas_sin_gestor_detalle": self.filas_sin_gestor[:100],
+            "facturas_con_varios_gestores": self.facturas_con_varios_gestores(),
+            "asignaciones_cambiadas": self.asignaciones_cambiadas,
+            "asignaciones_nuevas_en_existentes": self.asignaciones_nuevas_en_existentes,
             "advertencias": self.advertencias,
             "sin_causal": self.sin_causal,
             "sin_causal_detalle": self.sin_causal_detalle,
             "contestadas_respetadas": self.contestadas_respetadas,
             "contestadas_para_revisar": self.contestadas_para_revisar,
             "contestadas_para_revisar_total": self.contestadas_para_revisar_total,
+            # PN-45 (18-11-2026): las devoluciones del libro, que no son glosas.
+            "devoluciones": len(self.devoluciones_con_su_causal()),
+            "devoluciones_detalle": self.devoluciones_con_su_causal()[:100],
+            "devoluciones_aviso": self.aviso_de_devoluciones(),
+            "marcadas_devolucion_en_glosas": self.marcadas_devolucion_en_glosas,
+            "marcadas_devolucion_aviso": self.aviso_de_marcadas_en_glosas(),
         }
 
 
@@ -1213,8 +1582,62 @@ class RecepcionService:
                 f"Gestor '{gestor}' matchea varios usuarios distintos "
                 f"(¿equipo?) — no se asigna auditor_email a uno solo"
             )
+            # 20-11-2026 (PN-65): antes solo quedaba en el log. Coordinación lo
+            # ve en el resumen y no se asigna a ninguno a ciegas.
+            resumen.gestores_ambiguos.append(gestor)
+            resumen.advertencias.append(
+                f"El gestor '{gestor}' se parece a varios usuarios del sistema: sus "
+                f"glosas quedan sin asignar para no dárselas a quien no es. Escriba en "
+                f"el Excel el nombre completo, como está en el usuario."
+            )
         self._cache_gestor[clave] = email
         return email
+
+    def _anotar_asignacion(
+        self, glosa, correo_antes: str, gestor: str, hoja: str, fila: int, resumen
+    ) -> None:
+        """PN-65 (20-11-2026): cada vez que el libro le cambia (o le pone) el gestor
+        a una glosa que ya estaba, queda en «Auditoría»: la glosa, el gestor de
+        antes y el de ahora, y de qué hoja y renglón salió. Las glosas nuevas
+        llevan su gestor desde que nacen (`creado_en` y `modelo_ia` dicen de dónde
+        salieron)."""
+        ahora = (getattr(glosa, "auditor_email", "") or "").strip()
+        antes = (correo_antes or "").strip()
+        if not ahora or ahora.lower() == antes.lower() or getattr(glosa, "id", None) is None:
+            return
+        from app.models.db import AuditLogRecord
+
+        if antes:
+            resumen.asignaciones_cambiadas += 1
+        else:
+            resumen.asignaciones_nuevas_en_existentes += 1
+        self.db.add(
+            AuditLogRecord(
+                usuario_email="importacion:libro_de_recepcion",
+                accion="ASIGNACION_DEL_LIBRO",
+                tabla="glosas",
+                registro_id=glosa.id,
+                campo="auditor_email",
+                valor_anterior=antes,
+                valor_nuevo=ahora,
+                detalle=(
+                    f"Libro de recepción, hoja {hoja}, renglón {fila}: GESTOR «{gestor}» "
+                    f"(factura {getattr(glosa, 'factura', '') or '—'}, PN-65)."
+                )[:1000],
+            )
+        )
+
+    def _asignar(self, glosa, correo: Optional[str], gestor: str, hoja: str, fila: int, resumen):
+        """El renglón idéntico que trae OTRO gestor: se le cambia el gestor (y queda
+        anotado). Sin un usuario reconocido no se toca la asignación que había."""
+        if not correo or glosa is None:
+            return
+        antes = glosa.auditor_email or ""
+        if antes.strip().lower() == correo.strip().lower():
+            return
+        glosa.auditor_email = correo
+        glosa.gestor_nombre = gestor
+        self._anotar_asignacion(glosa, antes, gestor, hoja, fila, resumen)
 
     def procesar_excel(self, contenido: bytes) -> ResumenImportacion:
         """Procesa el archivo Excel completo (múltiples hojas).
@@ -1268,8 +1691,25 @@ class RecepcionService:
                 ws, max_filas=20, mapa=CONCEPTO_COLS, min_aciertos=4
             )
 
+            # PN-45 (18-11-2026): la hoja DEVOLUCIONES no es una hoja de glosas.
+            # Se reconoce por su fecha («FECHA NOTIFICACION DEVOLUCION») o por
+            # su nombre. La hoja INICIAL trae la columna «DEVOLUCION S/N», pero
+            # ni esa fecha ni ese nombre: no se confunde.
+            fila_h_dev, idx_dev = _buscar_fila_encabezado(
+                ws, max_filas=20, mapa=DEVOLUCION_COLS, min_aciertos=3
+            )
+            es_de_devoluciones = (
+                bool(idx_dev)
+                and "factura" in idx_dev
+                and (
+                    "fecha_notificacion" in idx_dev or "DEVOLUC" in _normalizar(nombre_hoja).upper()
+                )
+            )
+
             if idx_con and "concepto_codigo" in idx_con and "factura" in idx_con:
                 plan.append(("CONCEPTOS", nombre_hoja, fila_h_con, idx_con))
+            elif es_de_devoluciones:
+                plan.append(("DEVOLUCIONES", nombre_hoja, fila_h_dev, idx_dev))
             elif idx_rec and {"factura", "vence"}.issubset(set(idx_rec.keys())):
                 plan.append(("RECEPCION", nombre_hoja, fila_h_rec, idx_rec))
             else:
@@ -1335,6 +1775,15 @@ class RecepcionService:
                     encabezados_sin_valor=encabezados_sin_valor,
                     primera_fila=primera_fila,
                 )
+            elif tipo == "DEVOLUCIONES":
+                logger.info(f"Procesando hoja '{nombre_hoja}' como DEVOLUCIONES (no son glosas)")
+                self._procesar_filas_devoluciones(
+                    filas=filas,
+                    indices=indices,
+                    resumen=resumen,
+                    nombre_hoja=nombre_hoja,
+                    primera_fila=primera_fila,
+                )
             else:  # CONCEPTOS
                 logger.info(
                     f"Procesando hoja '{nombre_hoja}' como CONCEPTOS "
@@ -1354,6 +1803,14 @@ class RecepcionService:
                 "Ninguna hoja tiene columnas reconocibles. El parser busca hojas "
                 "tipo RECEPCION (con FACTURA+VENCE) o CONCEPTOS (con ListadoConceptos.*)."
             )
+        # PN-45 (18-11-2026): lo que el libro trae que NO es glosa, dicho una vez.
+        for aviso in (resumen.aviso_de_devoluciones(), resumen.aviso_de_marcadas_en_glosas()):
+            if aviso:
+                resumen.advertencias.append(aviso)
+        # PN-65 (20-11-2026): lo que no cuadra de la asignación, dicho una vez.
+        for aviso in (resumen.aviso_de_sin_gestor(), resumen.aviso_de_varios_gestores()):
+            if aviso:
+                resumen.advertencias.append(aviso)
 
         # Las hojas de resumen (INICIAL/RATIFICADA) no traen la causal: esa vive
         # en las hojas de detalle, que se leen después. Acá, ya con todo dentro,
@@ -1526,6 +1983,16 @@ class RecepcionService:
                 # (auditor_email). Si no hay match queda sin asignar y se
                 # reporta advertencia (una vez por gestor).
                 auditor_email_asignado = self._resolver_gestor(gestor, resumen)
+                # 20-11-2026 (PN-65): lo que el libro dice de la asignación de
+                # cada factura, para reportar lo que no cuadra.
+                if gestor == "SIN ASIGNAR":
+                    resumen.filas_sin_gestor.append(
+                        {"hoja": nombre_hoja, "fila": num_fila, "factura": factura}
+                    )
+                elif auditor_email_asignado:
+                    resumen.gestores_por_factura.setdefault(factura, {})[auditor_email_asignado] = (
+                        gestor
+                    )
                 radicado_info = str(_get("radicado") or "").strip()
                 referencia = str(_get("referencia") or "").strip()
                 observacion_tecnico = _fix_mojibake(str(_get("observacion_tecnico") or "").strip())
@@ -1544,6 +2011,11 @@ class RecepcionService:
                 if fecha_vence is None or fecha_rec is None:
                     resumen.errores.append(f"Fila {num_fila}: fechas VENCE/RECEPCION inválidas")
                     continue
+                # PN-45 (18-11-2026): la fila viene en una hoja de glosas y entra
+                # como glosa, como siempre. Si Cartera la marcó «S» en
+                # «DEVOLUCION S/N», se cuenta para decirlo en el resumen.
+                if devolucion == "S":
+                    resumen.marcadas_devolucion_en_glosas += 1
 
                 # 24-10-2026: un valor negativo o en $0 se avisa, fila por fila,
                 # pero la fila entra igual y con el valor que trae. Si a la hoja
@@ -1674,6 +2146,8 @@ class RecepcionService:
                 if auditor_email_asignado:
                     campos["auditor_email"] = auditor_email_asignado
 
+                # El gestor que tenía antes, para anotar si el libro se lo cambia.
+                correo_antes = (getattr(existente, "auditor_email", "") or "") if existente else ""
                 if existente:
                     # Detectar duplicado exacto (misma factura+consecutivo+valor+fecha)
                     es_duplicado_exacto = (
@@ -1682,6 +2156,16 @@ class RecepcionService:
                         and ((existente.consecutivo_dgh or "") == (consecutivo or ""))
                     )
                     if es_duplicado_exacto:
+                        # PN-65: el renglón idéntico que trae otro gestor sí cambia
+                        # la asignación (antes se saltaba entero).
+                        self._asignar(
+                            existente,
+                            auditor_email_asignado,
+                            gestor,
+                            nombre_hoja,
+                            num_fila,
+                            resumen,
+                        )
                         resumen.duplicadas += 1
                         resumen.duplicadas_detalle.append(
                             {
@@ -1703,6 +2187,7 @@ class RecepcionService:
                     # Distinto en algún campo → actualizar (posible reimportación con correcciones)
                     respetar = glosa_ya_trabajada(existente)
                     sin_etapa = False
+                    pasa_a_ratificada = False
                     if respetar and ratificada:
                         # Una glosa ya contestada que llega en la hoja R. «Es la
                         # misma etapa» se decide con la hoja por la que entró, no
@@ -1719,6 +2204,7 @@ class RecepcionService:
                                 existente, "ratificada", valor
                             )
                             respetar = False
+                            pasa_a_ratificada = True
                         elif etapa_guardada != "RATIFICADA":
                             # Sin la hoja anotada (cargada antes de este cambio o
                             # hecha en /analizar): no se sabe si es la misma
@@ -1751,22 +2237,48 @@ class RecepcionService:
                         estado = existente.estado or estado
                         valor = float(existente.valor_objetado or 0)
                     else:
+                        # La primera respuesta, al historial, antes de pisarla.
+                        respuesta_guardada = pasa_a_ratificada and _guardar_la_respuesta_inicial(
+                            self.db, existente
+                        )
                         for k, v in campos.items():
                             # 24-10-2026: si la hoja no trae la columna del
                             # valor, el $0 no es un dato de la entidad: no pisa
                             # el valor que la glosa ya tenía guardado.
                             if sin_valor and k == "valor_objetado":
                                 continue
+                            # MC-24 (18-11-2026). Yesid: de la primera
+                            # respuesta se conserva «todo porque es lo que se
+                            # va a llevar a conciliar». La hoja de ratificadas
+                            # no trae cuándo se radicó la factura, ni el
+                            # radicado, ni el tipo de glosa: ese vacío los
+                            # borraba. El 17-11 se probó conservar la fecha y
+                            # se quitó, porque con la recepción de la
+                            # ratificación daba 36 días y el escrito salía con
+                            # RE9502 en una glosa que llegó a tiempo. Ahora se
+                            # conserva y no entra a la cuenta del plazo
+                            # (`glosa_ratificada.radicacion_para_el_plazo`).
+                            if ratificada and _se_conserva_al_ratificar(existente, k, v):
+                                continue
                             setattr(existente, k, v)
                         if sin_valor:
                             valor = float(existente.valor_objetado or 0)
+                        if respuesta_guardada:
+                            _guardar_el_texto_de_ratificada(self.db, existente)
+                        if ratificada or es_extemporanea:
+                            _calificar_el_texto_fijo(existente)
                     resumen.actualizadas += 1
+                    self._anotar_asignacion(
+                        existente, correo_antes, gestor, nombre_hoja, num_fila, resumen
+                    )
                     if existente.id is not None:
                         if requiere_ia:
                             resumen.glosas_ids_para_auto_responder.append(existente.id)
                         resumen.glosas_ids_todas.append(existente.id)
                 else:
                     nueva = GlosaRecord(**campos)
+                    if ratificada or es_extemporanea:
+                        _calificar_el_texto_fijo(nueva)
                     self.db.add(nueva)
                     self.db.flush()  # asignar nueva.id antes del commit final
                     resumen.creadas += 1
@@ -1866,6 +2378,44 @@ class RecepcionService:
 
         return resumen
 
+    def _procesar_filas_devoluciones(
+        self,
+        filas,
+        indices: dict,
+        resumen: "ResumenImportacion",
+        nombre_hoja: str,
+        primera_fila: int = 2,
+    ):
+        """La hoja DEVOLUCIONES del libro de Cartera (PN-45, 18-11-2026).
+
+        Cada fila es una factura que la entidad devolvió. No es una glosa: no
+        se guarda en la bandeja ni se le arma respuesta. Se anota en el resumen,
+        con su fila del Excel, para que la importación diga cuántas son."""
+        for num_fila, fila in enumerate(filas, start=primera_fila):
+            if all(c is None or str(c).strip() == "" for c in fila):
+                continue
+
+            def _get(key: str):
+                i = indices.get(key)
+                return fila[i] if i is not None and i < len(fila) else None
+
+            factura = str(_get("factura") or "").strip()
+            if not _solo_cifras_de_factura(factura):
+                continue
+            notificada = _a_fecha(_get("fecha_notificacion"))
+            vence = _a_fecha(_get("vence"))
+            resumen.registrar_devolucion(
+                hoja=nombre_hoja,
+                fila=num_fila,
+                factura=factura,
+                consecutivo=str(_get("consecutivo_dgh") or "").strip(),
+                entidad=_fix_mojibake(str(_get("entidad") or "").strip()),
+                gestor=str(_get("gestor") or "").strip().upper(),
+                valor_factura=_a_float(_get("valor_factura")),
+                fecha_notificacion=notificada.date().isoformat() if notificada else None,
+                vence=vence.date().isoformat() if vence else None,
+            )
+
     def _procesar_filas_conceptos(
         self,
         filas,
@@ -1913,6 +2463,18 @@ class RecepcionService:
                     continue
 
                 nombre_glosa = _fix_mojibake(str(_get("concepto_nombre") or "").strip())
+
+                # PN-45 (18-11-2026): el renglón de una DEVOLUCIÓN (hoja D:
+                # «Factura_Devuelta», causal DE1601, DE5601…) no es el concepto
+                # de una glosa. Antes salía como «huérfano» o, peor, se le
+                # colgaba a la glosa más reciente de esa factura, y la IA lo
+                # contestaba como si fuera una glosa. Es la causal de la
+                # devolución: se anota con ella.
+                if es_concepto_de_devolucion(str(_get("estado_dgh") or ""), raw_codigo):
+                    resumen.registrar_causal_de_devolucion(
+                        factura, consecutivo, raw_codigo, nombre_glosa
+                    )
+                    continue
 
                 # Ronda 50 (Bug #4): distinguir código Syscafe numérico del
                 # canónico Res. 2284/2023. Si viene puramente numérico (ej.

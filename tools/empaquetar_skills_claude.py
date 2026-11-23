@@ -1,6 +1,6 @@
 """Arma los zip de las habilidades (skills) que se suben a claude.ai.
 
-Dos habilidades, para que cualquier chat de claude.ai trabaje igual que este
+Tres habilidades, para que cualquier chat de claude.ai trabaje igual que este
 repositorio:
 
 - ``oficios-sinac``: el membrete de SINAC SC SAS (``.claude/skills/oficios-sinac``).
@@ -9,6 +9,10 @@ repositorio:
   días, para que un chat nuevo ya sepa de qué se habla sin volver a subir nada.
   Lo pidió Yesid el 26-10-2026: «que cada vez que yo abra un chat no relea lo que
   ya se ha subido si no al contrario ya tenga clara esa información».
+- ``humanizar-texto``: que lo que él envía o firma no suene a IA, con el catálogo
+  de la página de Wikipedia «Signs of AI writing» pasado al español
+  (``docs/skills_claude_ai/humanizar-texto``). Lo pidió el 19-11-2026: «necesito
+  que me ayudes hacer esto para crear el skill y que empiece a funcionar ya».
 
 La memoria es una foto del día en que se arma. Cuando cambien las decisiones,
 se vuelve a correr y se reemplaza la habilidad en claude.ai.
@@ -103,6 +107,15 @@ def zip_oficios(raiz: Path, salida: Path) -> Path:
     return destino
 
 
+def zip_humanizar(raiz: Path, salida: Path) -> Path:
+    """El zip de la habilidad para humanizar textos, tal como está en el repositorio."""
+    nombre = "humanizar-texto"
+    destino = salida / f"{nombre}.zip"
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
+        _agregar_carpeta(z, raiz / "docs" / "skills_claude_ai" / nombre, nombre)
+    return destino
+
+
 def zip_contexto(raiz: Path, salida: Path, dias: int, hoy: date | None = None) -> tuple[Path, int]:
     """El zip de la memoria del trabajo. Devuelve la ruta y cuántas notas lleva."""
     nombre = "contexto-cartera-hus"
@@ -140,9 +153,11 @@ def main(argv: list[str] | None = None) -> int:
 
     oficios = zip_oficios(RAIZ, args.salida)
     contexto, n = zip_contexto(RAIZ, args.salida, args.dias)
+    humanizar = zip_humanizar(RAIZ, args.salida)
     print("Listo. Zip para subir a claude.ai:")
     print(f"  {oficios}  ({oficios.stat().st_size // 1024} KB)")
     print(f"  {contexto}  ({contexto.stat().st_size // 1024} KB, {n} notas de bitácora)")
+    print(f"  {humanizar}  ({max(1, humanizar.stat().st_size // 1024)} KB)")
     print()
     print("En claude.ai: Configuración → Skills. Si la habilidad ya estaba, bórrela")
     print("(menú de los tres puntos) y suba el zip nuevo.")

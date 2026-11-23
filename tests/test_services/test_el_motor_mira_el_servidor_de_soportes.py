@@ -73,10 +73,23 @@ class TestElNumeroDeFacturaSeRescataDelTexto:
         assert _factura_que_reconoce_el_servidor("", "test") == ""
 
     def test_esta_enganchado_antes_del_circuito_de_soportes(self):
+        """19-11-2026: la lectura de los soportes pasó a
+        `_sumar_los_soportes_del_servidor`, porque «Re-analizar» también la
+        usa. Lo que se vigila sigue igual: dentro del análisis, la factura se
+        rescata antes de leer los soportes, y la rescatada es la que se lee."""
         fuente = Path("app/api/routers/analizar.py").read_text(encoding="utf-8")
-        i_rescate = fuente.index("_factura_del_texto = _factura_que_reconoce_el_servidor")
-        i_uso = fuente.index("contexto_soportes_auto = await _extraer_soportes_del_servidor")
+        analizar = fuente[fuente.index("async def _analizar_impl(") :]
+        i_rescate = analizar.index("_factura_del_texto = _factura_que_reconoce_el_servidor")
+        i_uso = analizar.index("await _sumar_los_soportes_del_servidor(")
         assert i_rescate < i_uso
+        assert "numero_factura=numero_factura," in analizar[i_uso : i_uso + 200]
+        sumar = fuente[
+            fuente.index("async def _sumar_los_soportes_del_servidor(") : fuente.index(
+                "async def _analizar_impl("
+            )
+        ]
+        i_lee = sumar.index("contexto_soportes_auto = await _extraer_soportes_del_servidor(")
+        assert "numero_factura=numero_factura," in sumar[i_lee : i_lee + 200]
 
 
 class TestElCampoDeFacturaSalioDelAcordeon:

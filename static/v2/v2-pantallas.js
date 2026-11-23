@@ -104,21 +104,38 @@
     );
   }
 
-  function plazos(cont) {
+  // 17-11-2026 (RF-16), Yesid: «El sistema informa lo que está mal, pero no
+  // ayuda suficientemente a solucionarlo». Arriba va el asistente: lo que hay
+  // que resolver, con sus facturas y el detalle de cada una
+  // (v2-asistente-radicacion.js). Las cifras del informe siguen, plegadas:
+  // «No elimines información importante: reorganízala».
+  function plazos(cont, params) {
     cont.innerHTML =
       V2.cabeza(
         'Radicación y plazos',
-        'Lo que se radicó en Y:, qué soportes se enviaron y en qué se convirtió: glosa, ratificación o devolución. ' +
-          'Debajo, lo que vence y la cola del robot que radica en los portales.',
+        'Primero, lo que hay que resolver en la radicación de las facturas: cuáles son, qué les pasa y qué se puede hacer. ' +
+          'Debajo, las cifras del informe, lo que vence y la cola del robot que radica en los portales.',
         '<a class="btn-secondary" href="#/vencimientos">Vencimientos</a> <a class="btn-secondary" href="#/radicar-entidades">Radicar por entidad</a>'
       ) +
-      '<section class="v2-caja rd" id="rd" aria-labelledby="rd-t">' + V2.cargando('Leyendo el último informe de lo radicado…') + '</section>' +
+      '<section class="v2-caja ar" id="ar" aria-labelledby="ar-t">' + V2.cargando('Leyendo lo que encontró el último informe…') + '</section>' +
+      '<details class="v2-caja rd-plegado" id="rd-plegado"><summary>Las cifras del informe <small>lo radicado en Y: y en qué se convirtió, la evidencia, el recorrido y lo pendiente, por entidad</small></summary>' +
+      '<section class="rd" id="rd" aria-labelledby="rd-t">' + V2.cargando('Leyendo el último informe de lo radicado…') + '</section></details>' +
       '<h2 class="v2-seccion-titulo">Lo que vence</h2>' +
       '<div class="stat-grid" id="pl-tarjetas">' + V2.cargando() + '</div>' +
       '<div class="pl-cuenta" id="pl-cuenta"></div>' +
       '<h2 class="v2-seccion-titulo">Glosas en riesgo</h2><div class="v2-filtros" id="pl-filtro"></div><div id="pl-tabla">' + V2.cargando() + '</div>' +
       '<h2 class="v2-seccion-titulo">Cola del robot de radicación</h2><div id="pl-cola">' + V2.cargando() + '</div>';
     radicado(cont.querySelector('#rd'));
+    V2.asistenteRadicacion.montar(cont.querySelector('#ar'), {
+      // Un enlace de otra pantalla puede abrir de una vez una lista o una factura.
+      hallazgo: params && params.get('hallazgo'),
+      factura: params && params.get('factura'),
+      // Cuando el informe termina de actualizarse, las cifras se vuelven a leer.
+      alActualizar: function () {
+        var caja = cont.querySelector('#rd');
+        if (caja) radicado(caja);
+      },
+    });
     seguro(api('/alertas/vencimientos')).then(function (v) {
       var t = cont.querySelector('#pl-tarjetas');
       if (v._error) {
@@ -243,38 +260,18 @@
       caja.innerHTML = '<div class="v2-caja-cuerpo">' + V2.vacio('Solo para gestores y coordinación', 'El informe de lo radicado en Y: lo ven los que trabajan las glosas.') + '</div>';
       return;
     }
-    Promise.all([seguro(api('/radicacion-y/pantalla')), seguro(api('/radicacion-y/estado'))]).then(function (r) {
-      pintarRadicado(caja, r[0], r[1]);
+    seguro(api('/radicacion-y/pantalla')).then(function (d) {
+      pintarRadicado(caja, d);
     });
   }
-  function seguirElInforme(caja) {
-    var vuelta = setInterval(function () {
-      if (!caja.isConnected) {
-        clearInterval(vuelta);
-        return;
-      }
-      api('/radicacion-y/estado')
-        .then(function (e) {
-          var linea = caja.querySelector('#rd-avance');
-          if (e.estado === 'GENERANDO') {
-            if (linea) linea.textContent = e.avance || 'Trabajando…';
-            return;
-          }
-          clearInterval(vuelta);
-          if (e.estado === 'LISTO') V2.aviso('El informe de lo radicado quedó listo.', 'ok');
-          radicado(caja);
-        })
-        .catch(function () {});
-    }, 3000);
-  }
-  function pintarRadicado(caja, d, e) {
-    var generando = e && e.estado === 'GENERANDO';
+  // 17-11-2026 (RF-16): «Actualizar el informe» y su avance pasaron arriba, al
+  // asistente (un solo botón para lo mismo). Aquí queda el Excel, con el nombre
+  // que dice lo que es: el informe completo, con todas sus hojas.
+  function pintarRadicado(caja, d) {
     var acciones =
       '<div class="v2-caja-herr">' +
-      '<button type="button" class="btn-secondary btn-sm" id="rd-generar"' + (generando ? ' disabled' : '') +
-      ' title="Recorre las carpetas de Y:: tarda varios minutos. Se puede seguir trabajando mientras tanto.">' + V2.icono('regenerar') +
-      (d && d.hay ? 'Actualizar el informe' : 'Armar el informe') + '</button>' +
-      (d && d.hay ? '<button type="button" class="btn-secondary btn-sm" id="rd-excel">' + V2.icono('descargar') + 'Bajar el Excel</button>' : '') +
+      (d && d.hay ? '<button type="button" class="btn-secondary btn-sm" id="rd-excel" title="El Excel completo del informe, con todas sus hojas. Cada lista de arriba tiene además su propio Excel, más corto.">' +
+        V2.icono('descargar') + 'Bajar el informe completo (Excel)</button>' : '') +
       '</div>';
     var cabeza =
       '<div class="v2-caja-cabeza"><div class="v2-caja-titulo"><span data-icono="informes" class="v2-ico-azul"></span><div>' +
@@ -282,40 +279,20 @@
       '<p>' + (d && d.hay
         ? 'Carpetas del ' + V2.fechaDia(d.periodo[0]) + ' al ' + V2.fechaDia(d.periodo[1]) + ' · glosas según ' + esc(d.fuente_glosas) +
           ' · informe del ' + esc(V2.fechaHora(d.generado_en))
-        : 'Todavía no hay un informe guardado.') + '</p></div></div>' + acciones + '</div>' +
-      (generando ? '<p class="rd-avance" role="status"><span class="v2-rueda" aria-hidden="true"></span><span id="rd-avance">' + esc(e.avance || 'Trabajando…') + '</span></p>' : '') +
-      (e && e.estado === 'ERROR' ? '<p class="v2-error" style="margin:0 12px 12px">El último intento falló: ' + esc(e.error || '') + '</p>' : '') +
-      (e && e.estado === 'INTERRUMPIDO' ? '<p class="v2-error" style="margin:0 12px 12px">' + esc(e.error || 'El informe se cortó.') + '</p>' : '');
+        : 'Todavía no hay un informe guardado.') + '</p></div></div>' + acciones + '</div>';
     if (d && d._error) {
       caja.innerHTML = cabeza;
       V2.error(caja, d._error, function () { radicado(caja); });
     } else if (!d || !d.hay) {
-      caja.innerHTML = cabeza + '<div class="v2-caja-cuerpo">' + V2.vacio('Arme el primer informe', 'Recorre las carpetas de Y: (tarda varios minutos) y cruza lo radicado con las glosas, ratificaciones y devoluciones.') + '</div>';
+      caja.innerHTML = cabeza + '<div class="v2-caja-cuerpo">' + V2.vacio('Todavía no hay cifras', 'Salen del informe de lo radicado en Y:. Ármelo arriba, con «Armar el informe»: recorre las carpetas de Y: (tarda varios minutos) y cruza lo radicado con las glosas, ratificaciones y devoluciones.') + '</div>';
     } else {
       caja.innerHTML = cabeza + cuerpoRadicado(d);
       activarGrupos(caja, d);
     }
-    var gen = caja.querySelector('#rd-generar');
-    if (gen) gen.onclick = function () {
-      gen.disabled = true;
-      api('/radicacion-y/generar', { method: 'POST' })
-        .then(function () {
-          V2.aviso('Arrancó el informe: recorre las carpetas de Y: y tarda varios minutos. Puede seguir trabajando.', 'info');
-          return seguro(api('/radicacion-y/estado'));
-        })
-        .then(function (est) {
-          pintarRadicado(caja, d, est);
-        })
-        .catch(function (err) {
-          gen.disabled = false;
-          V2.aviso(err.message, 'error');
-        });
-    };
     var excel = caja.querySelector('#rd-excel');
     if (excel) excel.onclick = function () {
       bajar(excel, api('/radicacion-y/descargar', { blob: true }), 'INFORME_RADICACION_Y.xlsx');
     };
-    if (generando) seguirElInforme(caja);
     V2.pintarIconos(caja);
   }
   function cuerpoRadicado(d) {

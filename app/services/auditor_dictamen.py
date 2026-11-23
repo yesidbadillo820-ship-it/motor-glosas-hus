@@ -148,9 +148,13 @@ def auditar_dictamen(glosa, db) -> dict:
             _INDICADORES_RATIFICACION,
         )
 
+        from app.services.glosa_ratificada import es_ratificada
+
         dias = int(getattr(glosa, "dias_radicacion_dgh", 0) or 0)
         etapa = (getattr(glosa, "etapa", "") or "").upper()
-        if dias > 20 and _CANONICA_EXTEMPORANEA not in texto:
+        # No a la que la entidad ratificó: su escrito es el de ratificada, y
+        # conserva los días de la glosa inicial (MC-24, 18-11-2026).
+        if dias > 20 and _CANONICA_EXTEMPORANEA not in texto and not es_ratificada(glosa):
             hallazgos.append(
                 {
                     "severidad": "alta",

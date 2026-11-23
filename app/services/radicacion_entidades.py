@@ -17,7 +17,8 @@ QUÉ DICE, POR ENTIDAD:
 - cómo va su libro de radicación (V3 · Pilar 1, `RadicacionEpsRecord`).
 
 QUÉ NO HACE: no envía, no encola, no abre ningún navegador. Para eso están el
-libro (`/radicacion/encolar`, solo coordinación) y, después, la R2 (correo).
+libro (`/radicacion/encolar`: coordinación, y desde el 20-11-2026 también el
+gestor con sus facturas, PN-65) y, después, la R2 (correo).
 """
 
 from __future__ import annotations
@@ -25,9 +26,10 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Iterable, Optional
 from urllib.parse import urlsplit, urlunsplit
 
 from app.models.db import GlosaRecord, RadicacionEpsRecord
@@ -47,10 +49,35 @@ _COMUNES = frozenset(
 )
 
 
+#: Con qué apellida DGH a la entidad según el régimen o la tarifa del plan («SOAT
+#: UVB», «SUBSIDIADO»). No dicen quién es: con ellas solas no se escoge una
+#: ficha, y solo desempatan entre fichas que ya comparten el nombre («AXA
+#: COLPATRIA SEGUROS S.A. SOAT» y «AXA COLPATRIA SEGUROS DE VIDA S.A.»).
+_DEL_PLAN = frozenset("SOAT UVB UVT ARL REGIMEN SUBSIDIADO CONTRIBUTIVO".split())
+
+#: Con qué dice la ficha el canal después del nombre («FAMISANAR S A S - FTP
+#: FILEZILLA», «SALUD TOTAL - Por filezilla»). El canal no es la entidad.
+_DEL_CANAL = frozenset("FTP FILEZILLA PLATAFORMA POR".split())
+
+
 def _palabras(nombre: str) -> set[str]:
     t = unicodedata.normalize("NFD", str(nombre or "").upper())
     t = "".join(c for c in t if unicodedata.category(c) != "Mn")
     return {p for p in re.findall(r"[A-Z0-9]+", t) if p not in _COMUNES and len(p) > 2}
+
+
+def _propias(nombre: str) -> set[str]:
+    """Las palabras que dicen QUIÉN es la entidad: sin las del plan ni las del canal."""
+    return _palabras(nombre) - _DEL_PLAN - _DEL_CANAL
+
+
+def _del_nombre_de_dgh(nombre: str) -> str:
+    """El nombre como lo trae DGH, sin el código del plan ni «DIRECCION DE SANIDAD
+    EJERCITO -», y con la última palabra completa cuando DGH la corta
+    («…DISPENSARIO MEDICO BUCARAMANG»): `pagador_normalizer.nombre_corto`."""
+    from app.services.pagador_normalizer import nombre_corto
+
+    return nombre_corto(nombre) or str(nombre or "")
 
 
 _RE_DIRECCION = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
@@ -133,20 +160,215 @@ def _ficha() -> tuple[dict[str, Any], ...]:
                 # con el usuario y la clave del portal, y salían en /radicacion/entidades.
                 "observaciones": _sin_credenciales(g.get("observaciones")),
                 "_palabras": _palabras(e.get("nombre") or ""),
+                "_propias": _propias(e.get("nombre") or ""),
             }
         )
     return tuple(salida)
 
 
-def _de_la_ficha(entidad: str) -> Optional[dict[str, Any]]:
-    """La fila de la ficha que más palabras propias comparte con la entidad."""
-    suyas = _palabras(entidad)
-    mejor, puntos = None, 0
-    for fila in _ficha():
-        comunes = len(suyas & fila["_palabras"])
-        if comunes > puntos:
-            mejor, puntos = fila, comunes
-    return mejor
+# ── Qué ficha es la de la entidad ──────────────────────────────────────────
+#
+# 17-11-2026, con las 15 facturas reales que Yesid escogió «una de cada entidad
+# para probar todo el trabajo». La búsqueda contaba palabras en común y se
+# quedaba con la primera fila del empate: «SOAT» mandaba a MUNDIAL y a SEGUROS
+# DEL ESTADO a la ficha de AXA COLPATRIA, y «SUBSIDIADO» mandaba a PROTEGER y a
+# SALUD TOTAL a la de CAPITAL SALUD. «Radicar respuestas» mostraba ese correo y
+# ese portal sin avisar. Estaba anotado desde el 06-11 («se equivoca en 39 de
+# 189 nombres reales»), sin arreglar.
+#
+# La causa: se buscaba por el nombre, teniendo el NIT. El export de DGH trae el
+# NIT del pagador (`FacturaCartera.Tercero.Documento`), la glosa lo guarda
+# (`tercero_nit`) y la ficha también lo tiene. Con el NIT, los 32 nombres reales
+# de los libros del 26-10 y del 17-11 caen en su ficha. El nombre queda para
+# cuando no hay NIT, con dos cuidados: las palabras del plan no escogen ficha, y
+# la ficha cuyo nombre cabe entero en el de la entidad gana el empate.
+
+
+# ── Lo que Cartera ya confirmó de dos fichas (OT-13, 18-11-2026) ───────────
+#
+# La ficha del NIT que se llama distinto de la glosa queda «por confirmar»
+# (`buscar_ficha`). Con las 15 facturas del 17-11 quedaron así dos, y Yesid ya
+# las contestó:
+#
+#   · «cajacopi era como se llamaba ahora se llama proteger entonces se le
+#     contesta a proteger»: PROTEGER EPS es el nombre de hoy de la ficha
+#     «CAJACOPI EPS S.A.S.». Es la misma entidad y el mismo canal.
+#   · «ppl puede ser fomag o policia guiarse por el numero nit»: en una glosa
+#     de PPL manda el NIT del pagador.
+#
+# Lo demás sigue igual: otra ficha que se llame distinto se confirma primero.
+
+#: El NIT de la ficha que cambió de nombre → cómo se llama hoy la entidad.
+_SE_LLAMA_HOY = {"901543211": "PROTEGER"}
+_RE_PPL = re.compile(r"\bPPL\b")
+
+
+def _ya_confirmada(fila: dict[str, Any], nombres: Iterable[str]) -> str:
+    """«» si la duda de la ficha del NIT sigue. Si Cartera ya la resolvió, la
+    nota que se muestra en vez del «por confirmar»."""
+    juntos = " ".join(str(n or "").upper() for n in nombres)
+    for nit, hoy in _SE_LLAMA_HOY.items():
+        if nit in fila["nit"] and re.search(rf"\b{hoy}\b", juntos):
+            return f"{hoy} es el nombre de hoy de «{fila['nombre']}»: es la misma entidad."
+    if _RE_PPL.search(juntos):
+        return "En las glosas de PPL manda el NIT del pagador: esta es la ficha de ese NIT."
+    return ""
+
+
+def _fichas_del_nit(nit: str) -> list[dict[str, Any]]:
+    """Las filas de la ficha con ese NIT. El NIT va sin dígito de verificación;
+    en la ficha a veces hay más de uno en la celda («891700037 Y 830054904»)."""
+    buscado = re.sub(r"\D", "", str(nit or ""))[:9]
+    if len(buscado) < 6:
+        return []
+    return [f for f in _ficha() if f["nit"] and buscado in f["nit"]]
+
+
+def _con_canal_de_glosas(fila: dict[str, Any]) -> bool:
+    return bool(fila["medio"] or fila["direccion"] or fila["correo"])
+
+
+def _con_canal_de_radicacion(fila: dict[str, Any]) -> bool:
+    return bool(fila["rad_link"] or fila["rad_correo"])
+
+
+def _entre_las_de_un_nit(
+    filas: list[dict[str, Any]], con_canal: Callable[[dict[str, Any]], bool]
+) -> tuple[dict[str, Any], list[str]]:
+    """De las fichas de una misma entidad (un NIT, un canal por ficha), la que
+    dice el canal que se busca. Si lo dicen varias, no se escoge: van todas como
+    candidatas y queda la primera."""
+    dicen = [f for f in filas if con_canal(f)]
+    if len(dicen) == 1:
+        return dicen[0], []
+    varias = dicen or filas
+    return varias[0], ([f["nombre"] for f in varias] if len(varias) > 1 else [])
+
+
+def _las_de_un_nombre(nombre: str) -> list[dict[str, Any]]:
+    """Las fichas que mejor casan con UN nombre; varias si empatan. Cuentan las
+    palabras propias en común; las del plan solo desempatan, y entre las que
+    siguen empatadas ganan las que caben enteras en el nombre («SEGUROS DEL
+    ESTADO S.A.» y no «SEGUROS DE VIDA DEL ESTADO S.A.»)."""
+    limpio = _del_nombre_de_dgh(nombre)
+    suyas = _propias(limpio)
+    del_plan = _palabras(limpio) & _DEL_PLAN
+    puntos: dict[int, tuple[int, int]] = {}
+    for n, fila in enumerate(_ficha()):
+        fuertes = len(suyas & fila["_propias"])
+        if fuertes:
+            puntos[n] = (fuertes, len(del_plan & fila["_palabras"]))
+    if not puntos:
+        return []
+    tope = max(puntos.values())
+    empatadas = [_ficha()[n] for n, p in puntos.items() if p == tope]
+    enteras = [f for f in empatadas if f["_propias"] <= suyas]
+    return enteras or empatadas
+
+
+def _por_el_nombre(nombres: list[str]) -> list[dict[str, Any]]:
+    """Las fichas del primer nombre que encuentre alguna. Si empata, los demás
+    nombres solo sirven para desempatar: no se suman palabras de un nombre a
+    otro, porque el plan de DGH trae apellidos («SERVICIOS AMBULATORIOS»,
+    «POLICIA NACIONAL») que casan con fichas ajenas."""
+    for n, nombre in enumerate(nombres):
+        filas = _las_de_un_nombre(nombre)
+        if not filas:
+            continue
+        for otro in nombres[n + 1 :]:
+            if len(filas) == 1:
+                break
+            tambien = _las_de_un_nombre(otro)
+            filas = [f for f in filas if f in tambien] or filas
+        return filas
+    return []
+
+
+def buscar_ficha(
+    entidad: str,
+    nit: str = "",
+    otros_nombres: Iterable[str] = (),
+    *,
+    para: str = "glosas",
+) -> dict[str, Any]:
+    """Qué fila de la ficha es la de la entidad, y qué tan seguro es.
+
+    `nit` es el del pagador (el `tercero_nit` de la glosa). `otros_nombres`, los
+    demás nombres con que el motor conoce a la misma entidad (el plan de DGH, el
+    del tercero): sirven para buscar sin NIT y para ver si la ficha del NIT se
+    llama distinto. `para`: «glosas» (por dónde se contesta) o «radicacion» (por
+    dónde se radica la factura); solo cambia cuál de las fichas de un mismo NIT
+    se toma.
+
+    Devuelve `fila` (o None), `por` («NIT», «NOMBRE» o «»), `por_confirmar`,
+    `candidatas` y `motivo`. Nunca adivina en silencio: si escoge con duda, lo dice.
+    `nota`: lo que Cartera ya confirmó de esa ficha (OT-13), o «».
+    """
+    con_canal = _con_canal_de_radicacion if para == "radicacion" else _con_canal_de_glosas
+    nombres = [n for n in dict.fromkeys([entidad, *otros_nombres]) if str(n or "").strip()]
+    salida: dict[str, Any] = {
+        "fila": None,
+        "por": "",
+        "por_confirmar": False,
+        "candidatas": [],
+        "motivo": "",
+        "nota": "",
+    }
+
+    del_nit = _fichas_del_nit(nit)
+    if del_nit:
+        fila, candidatas = _entre_las_de_un_nit(del_nit, con_canal)
+        salida.update(fila=fila, por="NIT", candidatas=candidatas)
+        dichas: set[str] = set()
+        for nombre in nombres:
+            dichas |= _propias(_del_nombre_de_dgh(nombre))
+        ajenas = sorted(fila["_propias"] - dichas)
+        if candidatas:
+            salida["por_confirmar"] = True
+            salida["motivo"] = (
+                "Ese NIT tiene varias fichas, cada una con su canal: "
+                + "; ".join(candidatas)
+                + f". Hoy se toma «{fila['nombre']}»."
+            )
+        elif ajenas and dichas - fila["_propias"]:
+            # Cada nombre dice algo que el otro no: PROTEGER EPS trae el NIT de la
+            # ficha «CAJACOPI EPS S.A.S.», y el plan «… LA PREVISORA S.A. PPL 2024»
+            # el de la ficha «… - FOMAG». Si solo uno dice de más («NUEVA EPS» y
+            # «NUEVA EMPRESA PROMOTORA DE SALUD»), es el mismo nombre, más corto.
+            # Esas dos ya las contestó Cartera (`_ya_confirmada`): no se preguntan.
+            salida["nota"] = _ya_confirmada(fila, nombres)
+            if not salida["nota"]:
+                salida["por_confirmar"] = True
+                salida["candidatas"] = [fila["nombre"]]
+                salida["motivo"] = (
+                    f"La ficha con ese NIT es «{fila['nombre']}», y el nombre que trae la "
+                    f"glosa no dice «{' '.join(ajenas)}»: confirme que es la misma entidad "
+                    "y que se contesta por el mismo canal."
+                )
+        return salida
+
+    filas = _por_el_nombre(nombres)
+    if not filas:
+        return salida
+    nits = {f["nit"] for f in filas}
+    if len(filas) > 1 and len(nits) == 1 and "" not in nits:
+        fila, candidatas = _entre_las_de_un_nit(filas, con_canal)
+    else:
+        fila, candidatas = filas[0], ([f["nombre"] for f in filas] if len(filas) > 1 else [])
+    salida.update(fila=fila, por="NOMBRE", candidatas=candidatas)
+    if candidatas:
+        salida["por_confirmar"] = True
+        salida["motivo"] = (
+            "Por el nombre no se distingue entre: "
+            + "; ".join(candidatas)
+            + f". Hoy se toma «{fila['nombre']}»."
+        )
+    return salida
+
+
+def _de_la_ficha(entidad: str, nit: str = "", *, para: str = "glosas") -> Optional[dict[str, Any]]:
+    """La fila de la ficha de la entidad (`buscar_ficha`), sin lo que dice de la duda."""
+    return buscar_ficha(entidad, nit, para=para)["fila"]
 
 
 def entidad_por_nit(nit: str) -> Optional[str]:
@@ -158,10 +380,7 @@ def entidad_por_nit(nit: str) -> Optional[str]:
     ficha comparten el NIT (FAMISANAR PLATAFORMA y FTP), es la misma entidad: se
     devuelve el nombre sin la parte del canal («FAMISANAR S A S»).
     """
-    buscado = re.sub(r"\D", "", str(nit or ""))[:9]
-    if len(buscado) < 6:
-        return None
-    nombres = sorted(f["nombre"] for f in _ficha() if f["nit"] and buscado in f["nit"])
+    nombres = sorted(f["nombre"] for f in _fichas_del_nit(nit))
     if not nombres:
         return None
     if len(nombres) > 1:
@@ -170,16 +389,23 @@ def entidad_por_nit(nit: str) -> Optional[str]:
     return nombres[0]
 
 
-def canal_de(entidad: str) -> dict[str, Any]:
-    """Por dónde se radica la respuesta de glosa a esta entidad."""
+def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> dict[str, Any]:
+    """Por dónde se radica la respuesta de glosa a esta entidad.
+
+    Con el NIT del pagador, la ficha sale por el NIT (`buscar_ficha`). El portal
+    se reconoce en cualquiera de los nombres: la glosa de FOMAG se llama «FOMAG»
+    en `eps` y «FIDEICOMISOS … LA PREVISORA S.A.» en el tercero, que es el que
+    muestra la bandeja.
+    """
     from app.services.radicacion_eps import (
         PORTALES_AUTOMATIZABLES,
         PORTALES_HUMANO_REQUERIDO,
         portal_de,
     )
 
-    portal = portal_de(entidad)
-    fila = _de_la_ficha(entidad)
+    portal = next((p for p in map(portal_de, [entidad, *otros_nombres]) if p), "")
+    hallada = buscar_ficha(entidad, nit, otros_nombres)
+    fila = hallada["fila"]
     medio = fila["medio"] if fila else ""
     if portal in PORTALES_AUTOMATIZABLES:
         modo = "ROBOT"
@@ -201,13 +427,44 @@ def canal_de(entidad: str) -> dict[str, Any]:
         "observaciones": fila["observaciones"] if fila else "",
         "portal_rpa": portal,
         "ficha": fila["nombre"] if fila else None,
+        "hallada_por": hallada["por"],
+        "por_confirmar": hallada["por_confirmar"],
+        "candidatas": hallada["candidatas"],
+        "motivo": hallada["motivo"],
+        "nota": hallada["nota"],
     }
+
+
+def canal_de_un_grupo(
+    entidad: str, nits: Iterable[str], nombres: Iterable[str] = ()
+) -> dict[str, Any]:
+    """El canal de un grupo de glosas que el motor muestra con un mismo nombre.
+
+    `nits`: el NIT de cada glosa del grupo (el que más se repite manda). Si el
+    grupo trae NIT de fichas distintas, no es una sola entidad: queda por confirmar.
+    """
+    cuenta = Counter(n for n in (re.sub(r"\D", "", str(x or ""))[:9] for x in nits) if n)
+    otros = [n for n in dict.fromkeys(nombres) if n and n != entidad]
+    if not cuenta:
+        return canal_de(entidad, "", otros)
+    canales = [canal_de(entidad, nit, otros) for nit, _ in cuenta.most_common()]
+    canal = canales[0]
+    fichas = list(dict.fromkeys(c["ficha"] for c in canales if c["ficha"]))
+    if len(fichas) > 1:
+        canal["por_confirmar"] = True
+        canal["candidatas"] = fichas
+        canal["motivo"] = (
+            f"Las glosas de «{entidad}» traen {len(cuenta)} NIT, de fichas distintas: "
+            + "; ".join(fichas)
+            + f". Hoy se toma «{canal['ficha']}»."
+        )
+    return canal
 
 
 def canal_de_radicacion(entidad: str) -> dict[str, Any]:
     """Por dónde se radica la FACTURA ante esta entidad: el bloque «radicación»
     de la ficha (RADICAR FACTURAS ENTIDADES.xlsx). Sin usuario ni clave."""
-    fila = _de_la_ficha(entidad)
+    fila = _de_la_ficha(entidad, para="radicacion")
     if not fila:
         return {
             "ficha": None,
@@ -228,10 +485,20 @@ def canal_de_radicacion(entidad: str) -> dict[str, Any]:
 
 
 def _abiertas(db, usuario, alcance: str):
+    """Las glosas abiertas que el usuario ve aquí.
+
+    20-11-2026 (PN-65): el gestor ve solo las facturas que el libro de recepción
+    le asignó a él, con la regla estricta de `asignacion_de_facturas`. Antes
+    usaba la de «Mis glosas», que también trae las de su equipo y las que se le
+    parecen por el nombre. Coordinación, administración y consulta, como antes.
+    """
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import asignacion_de_facturas as asignacion
     from app.services.bandeja_glosas import _cerrada, _de_quien
 
     q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA).filter(~_cerrada())
+    if asignacion.es_gestor(usuario):
+        return asignacion.filtrar(q, usuario), "mias"
     return _de_quien(db, usuario, q, alcance)
 
 
@@ -266,6 +533,7 @@ def resumen(db, usuario, alcance: str = "todas") -> list[dict[str, Any]]:
         GlosaRecord.veredicto_radicar,
         GlosaRecord.valor_objetado,
         GlosaRecord.fecha_vencimiento,
+        GlosaRecord.tercero_nit,
     ).all()
     libro = _libro(db, [f[0] for f in filas])
 
@@ -274,7 +542,10 @@ def resumen(db, usuario, alcance: str = "todas") -> list[dict[str, Any]]:
             self.eps, self.tercero_nombre, self.eps_codigo = eps, tercero, codigo
 
     grupos: dict[str, dict[str, Any]] = {}
-    for gid, eps, tercero, codigo, veredicto, valor, vence in filas:
+    # El NIT y los nombres de las glosas de cada grupo: con ellos sale la ficha.
+    nits: dict[str, list[str]] = {}
+    nombres: dict[str, list[str]] = {}
+    for gid, eps, tercero, codigo, veredicto, valor, vence, nit in filas:
         nombre = (_entidad(_Fila(eps, tercero, codigo)) or "").strip() or "Sin entidad"
         gr = grupos.setdefault(
             nombre,
@@ -287,6 +558,8 @@ def resumen(db, usuario, alcance: str = "todas") -> list[dict[str, Any]]:
                 "en_el_libro": {},
             },
         )
+        nits.setdefault(nombre, []).append(nit or "")
+        nombres.setdefault(nombre, []).extend(n for n in (eps, tercero) if n)
         gr["abiertas"] += 1
         if veredicto == veredicto_guardado.LISTO:
             gr["listas"] += 1
@@ -298,7 +571,7 @@ def resumen(db, usuario, alcance: str = "todas") -> list[dict[str, Any]]:
     salida = []
     for gr in grupos.values():
         gr["vence_primero"] = _iso(gr["vence_primero"])
-        gr["canal"] = canal_de(gr["entidad"])
+        gr["canal"] = canal_de_un_grupo(gr["entidad"], nits[gr["entidad"]], nombres[gr["entidad"]])
         salida.append(gr)
     salida.sort(key=lambda g: (-g["listas"], g["vence_primero"] or "9999"))
     return salida
@@ -333,6 +606,12 @@ def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
         .all()
     )
     libro = _libro(db, sorted({g.id for g in glosas} | {g.id for g in calificadas}))
+    # El NIT y los nombres de TODAS las glosas de la entidad, no solo de las que caben.
+    suyas = (
+        _de_la_entidad(q, entidad)
+        .with_entities(GlosaRecord.tercero_nit, GlosaRecord.eps, GlosaRecord.tercero_nombre)
+        .all()
+    )
 
     def _fila(g) -> dict[str, Any]:
         return {
@@ -347,7 +626,11 @@ def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
 
     return {
         "entidad": entidad,
-        "canal": canal_de(entidad),
+        "canal": canal_de_un_grupo(
+            entidad,
+            [nit or "" for nit, _, _ in suyas],
+            [n for _, eps, tercero in suyas for n in (eps, tercero) if n],
+        ),
         "tope": TOPE_DEL_LOTE,
         "glosas": [_fila(g) for g in glosas],
         "listas": [_fila(g) for g in calificadas if not libro.get(g.id)],

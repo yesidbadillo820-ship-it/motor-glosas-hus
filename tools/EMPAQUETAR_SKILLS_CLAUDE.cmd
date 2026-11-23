@@ -2,11 +2,13 @@
 REM ====================================================================
 REM  EMPAQUETAR_SKILLS_CLAUDE.cmd - Los zip de las habilidades de claude.ai
 REM
-REM  Arma dos zip para subir en claude.ai (Configuracion -> Skills):
+REM  Arma tres zip para subir en claude.ai (Configuracion -> Skills):
 REM    - oficios-sinac.zip: el membrete de SINAC (Bookman Old Style).
 REM    - contexto-cartera-hus.zip: la memoria del trabajo (decisiones,
 REM      guias y bitacora de los ultimos 30 dias), para que un chat nuevo
 REM      ya sepa de que se habla sin volver a subir nada.
+REM    - humanizar-texto.zip: que lo que se envia o se firma no suene
+REM      a IA (catalogo de la pagina de Wikipedia, en espanol).
 REM  Se vuelve a correr cuando cambien las decisiones, y se reemplaza la
 REM  habilidad en claude.ai.
 REM

@@ -61,8 +61,6 @@ from app.services.acta_conciliacion_armar import clave_factura
 from app.services.agenda_conciliaciones import _normal
 from app.services.plata_recuperada import etiqueta_de_mes
 
-# «es_devolucion» como lo escribe la recepción (igual que el informe de Y:).
-_DEVOLUCION = {"1", "S", "Y", "SI", "SÍ"}
 # Las glosas que ya no tienen plata en discusión. La RATIFICADA sí la tiene:
 # espera la mesa.
 _SIN_DISCUSION = {"LEVANTADA", "ACEPTADA", "CONCILIADA", "ARCHIVADA", "ANULADA"}
@@ -115,8 +113,14 @@ def _pct(parte: float, todo: float) -> Optional[float]:
     return round(100.0 * parte / todo, 1) if todo else None
 
 
-def _es_devolucion(valor: Any) -> bool:
-    return str(valor or "").strip().upper() in _DEVOLUCION
+def _es_devolucion(codigo: Any) -> bool:
+    """Una devolución se reconoce por su causal (DE…, la lista oficial de la Res.
+    2284), como en la recepción desde PN-45. 23-11-2026 (P-227, PN-73; Yesid: «Como
+    glosas, en todo»): la «S» de «DEVOLUCION S/N» en la hoja de glosas ya no la
+    vuelve devolución; esas filas son glosas, y la «S» solo queda anotada."""
+    from app.services.causales_devolucion import es_causal_de_devolucion
+
+    return es_causal_de_devolucion(str(codigo or ""))
 
 
 def _de_la_entidad(query, entidad: str, *columnas):
@@ -180,7 +184,6 @@ def _glosas_del_mes(db: Session, entidad: str, inicio: date, fin: date) -> list:
         G.valor_objetado,
         G.valor_aceptado,
         G.estado,
-        G.es_devolucion,
         G.fecha_recepcion,
         G.fecha_radicacion_factura,
         G.creado_en,
@@ -197,7 +200,7 @@ def _glosas_del_mes(db: Session, entidad: str, inicio: date, fin: date) -> list:
     )
     filas = []
     for g in _de_la_entidad(q, entidad, G.eps, G.tercero_nombre).all():
-        if _es_devolucion(g.es_devolucion) or (g.estado or "").upper() == "ANULADA":
+        if _es_devolucion(g.codigo_glosa) or (g.estado or "").upper() == "ANULADA":
             continue
         llego = dia(g.fecha_recepcion) or dia_bogota(g.creado_en)
         if _en(llego, inicio, fin):
@@ -228,13 +231,13 @@ def _respondido(db: Session, entidad: str, inicio: date, fin: date) -> dict:
         G.fecha_recepcion,
         G.fecha_radicacion_factura,
         G.fecha_vencimiento,
-        G.es_devolucion,
+        G.codigo_glosa,
     ).filter(G.radicado_en >= desde, G.radicado_en < hasta)
     a_tiempo = tarde = sin_vencimiento = 0
     valor_a_tiempo = valor_tarde = 0.0
     for g in _de_la_entidad(q, entidad, G.eps, G.tercero_nombre).all():
         radicada = dia_bogota(g.radicado_en)
-        if not _en(radicada, inicio, fin) or _es_devolucion(g.es_devolucion):
+        if not _en(radicada, inicio, fin) or _es_devolucion(g.codigo_glosa):
             continue
         # La misma fecha de Vencimientos (10-11-2026): el VENCE guardado de
         # Cartera casi nunca está, y no siempre es el del plazo del motor.

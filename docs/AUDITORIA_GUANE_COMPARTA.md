@@ -1,0 +1,1261 @@
+# Auditoría de la demanda de Clínica Guane contra Comparta EPS
+
+**Qué es.** Una auditoría documental, financiera, médica y jurídica de los documentos
+de la demanda de Clínica Guane contra Comparta EPS, unos 250 GB. El objetivo es
+reconstruir con evidencia, factura por factura, lo que se reclama y preparar la
+conciliación. Lo pidió Yesid el 18-11-2026, y sus reglas están en
+`docs/DECISIONES_DEL_AUDITOR.md`, sección 5.12, de GC-01 a GC-08. Cuando esta guía y
+ese registro no digan lo mismo, manda el registro.
+
+**Dónde está todo (GC-01):**
+
+| Qué | Dónde | Cómo se usa |
+|---|---|---|
+| Originales, origen 1 | `D:\download_2026-11-18_08-34-58` | solo lectura |
+| Originales, origen 2 | `D:\download_2026-11-18_08-33-05` | solo lectura |
+| Originales, origen 3: el expediente judicial (desde el 19-11) | `D:\EXPEDIENTE DIGITAL 68001233300020230015700_T134394669174603534` | solo lectura; va de tercer `--origen` |
+| Resultados | `D:\AUDITORIA_GUANE_COMPARTA_2026` | carpeta nueva, con 15 subcarpetas |
+| Herramientas | `C:\motor-glosas\repo\tools\auditoria_documental\` | llegan con el autodespliegue |
+
+## La pregunta central (GC-07, 19-11-2026)
+
+Comparta glosó con este motivo: «ANEXO TÉCNICO N5 DE LA RESOLUCIÓN 3047 DE 2008. NO SE
+LOGRA EVIDENCIAR SOPORTES QUE VALIDEN LA PRESTACIÓN DEL SERVICIO». Yesid: «tenemos que
+identificar que efectivamente si se envio en la acredencias». Claude entiende
+«acreencias»: está sin confirmar.
+
+Por eso, de cada factura se establece:
+- si los soportes existen, y dónde están (origen, ZIP, archivo y página);
+- si hay constancia de que se enviaron con la reclamación;
+- si son los que pide el Anexo Técnico 5 para ese servicio.
+
+Donde no aparezcan, también se dice (GC-06). La lista del Anexo Técnico 5 no está
+cargada en el motor (`app/services/anexos_soportes.py`): se carga del texto oficial
+antes de calificar, no de memoria.
+
+## Estado
+
+| Etapa | Estado |
+|---|---|
+| 1. Reconocimiento | **Hecho el 19-11**, con los tres orígenes (versión 2026-11-19, a las 10:40). |
+| 2. Huellas, páginas y texto digital | **Hecha el 19-11, hasta las 12:16** (1:01:56): los 4.572 archivos, sin errores. Abajo, lo que mostró. |
+| 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
+| 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
+| 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
+| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
+
+## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
+
+Fuente: `028_28_ED_16RESOLUCIONRCG29.pdf` del expediente, 3.036 hojas con texto digital.
+Su texto quedó en `D:\AUDITORIA_GUANE_COMPARTA_2026\03_OCR_Y_TEXTO_EXTRAIDO\RESOLUCION_RCG29.txt`.
+Es la misma `Resolucion_RCG2964-20220607.pdf` del origen 2: pesa lo mismo (21,5 MB),
+aunque falta confirmarlo con la huella.
+
+- **Quién y cuándo:** el agente especial liquidador de Comparta EPS-S en liquidación,
+  el 07-06-2022 (hojas 1 y 3036).
+- **La reclamación:** D07-000086, de la E.S.E. Clínica Guane (NIT 804006936),
+  radicada el 24-09-2021 por **$585.828.601** (hojas 32 y 3035).
+- **La decisión:** se rechaza entera. Valor aceptado: **$0**, con las causales 1.1 y
+  8.1 (hoja 3035, artículo segundo).
+- **Los totales del cuadro** (hoja 3034):
+
+  | Concepto | Valor |
+  |---|---|
+  | Valor facturas | $1.139.502.216 |
+  | Valor reclamado | $585.828.601 |
+  | Valor glosas médicas | $0 |
+  | Valor glosado | $661.201.637 |
+  | Valor pagos | $478.300.579 |
+  | Valor aceptado | $0 |
+
+  Las facturas son lo glosado más los pagos, y eso cuadra. Lo reclamado y lo glosado
+  no son lo mismo: lo glosado pasa a lo reclamado en $75.373.036. Hay que ver de dónde
+  sale esa diferencia.
+- **Causal 8.1**, la que citó Yesid (hoja 34): «presenta 4.394 facturas reclamadas, las
+  cuales 1.741 no presentan los soportes requeridos que validan la prestación de los
+  servicios de salud contemplados en el anexo técnico N°5 de la Resolución 3047 de
+  2008». En la misma causal mete además:
+  - que no hay historia clínica ni RIPS;
+  - que no se identifica contrato;
+  - que no hay prueba de la afiliación;
+  - «430», la falta de autorización;
+  - «332», la falta de factura con detalle de cargos.
+- **Causal 1.1**, falta de legitimación. Va en todos los ítems: «no se avizora la
+  cédula de ciudadanía del gerente de la entidad reclamante».
+- **Lo que no cuadra dentro de la misma resolución:**
+  - el cuadro tiene 4.395 ítems (el último, en la hoja 3034), y el texto habla de
+    4.394 facturas (hoja 34);
+  - la hoja 32 dice que actuaron «mediante apoderado judicial», con poder
+    autenticado; el artículo primero (hoja 3035) dice que la acreencia «no fue
+    presentada a través de apoderado judicial».
+- **El cuadro, por factura** (hojas 34 a 3034) trae:
+  - el ítem y el número de factura («Concepto»);
+  - el valor del título, el reclamado y las glosas médicas;
+  - los pagos y retenciones, con su comprobante y fecha;
+  - el valor glosado, el aceptado, el código de glosa y la observación.
+
+  En Excel, `Sabana Calificacion Acreencia -D07-000086.xlsx` trae los mismos pagos, pero
+  no las glosas ni los códigos (comprobado el 19-11).
+- **En el texto, las vocales con tilde de mayúscula salen como «೦»** («REVISI೦N»,
+  «T೦CNICO»). Es la fuente del PDF; al buscar se tiene en cuenta.
+
+## Lo que dicen los papeles de la acreencia y del recurso (leídos el 19-11)
+
+Yesid los subió en `RAR_012.zip` (GC-08). Todo es preliminar: dice lo que escribió cada
+parte, no lo que muestran los soportes.
+
+- **La RRR0827 cambió la decisión.** Es del 15-11-2023 y se notificó el 29-11-2023.
+  Revocó la RCG2964 y reconoció **$7.701.420** (hojas 11 y 12). Levantó la causal 1.1 en
+  todas las facturas y dejó la 8.1 en las mismas 1.741.
+  - Lo reclamado en esas 1.741 facturas suma $347.753.399. De eso, $325.304.839 caben en
+    el saldo que registra Comparta. La cuenta es de Claude: el menor entre lo reclamado y
+    el saldo, que es la regla con que Comparta aceptó en el recurso.
+  - Los otros $230.373.782 no aceptados no son de soportes: Comparta da por pagadas esas
+    2.654 facturas.
+  - Las retenciones se levantaron ($17.465.091), porque la E.S.E. no paga renta.
+- **Hay dos versiones de la RRR0827.** La notificada, en PDF, dice «(15/11/2023)» y
+  «REVOCAR». La de Word dice «(12/12/2022)», «Dada… a los (10) días del mes de julio de
+  2023» y «Revocar Parcialmente», y trae el cuadro de las 4.395 facturas. Los valores son
+  los mismos.
+- **Cómo cayó la 8.1** (lo comprobó Claude con el cuadro de la RCG2964):
+  - en 1.741 de las 1.798 facturas con saldo, y en ninguna de las 2.597 que Comparta da
+    por pagadas;
+  - por fecha: todas las facturas con saldo hasta el 26-07-2021 la tienen. Las 57 del 27
+    al 31-07-2021 no la tienen, y en el recurso se aceptaron;
+  - con el mismo texto en las 1.741, palabra por palabra.
+- **Lo que hay sobre el envío:**
+  - el formulario, del 21/09/2021, está firmado, pero deja en blanco «No de folios» y «No
+    de medios (CD/DVD)», que su instructivo marca obligatorios;
+  - la constancia (022) tiene el sello de Comparta del 24 SEP 2021 y la nota «Se recibe
+    cuerpo cierto sin verificación de contenido 1 CD - magnético»;
+  - FileZilla (021) muestra el cargue al FTP el 23-09-2021, con 46 archivos borrados de
+    FACTURAS 2019, 2 envíos fallidos y 8 en cola. El título dice 2022;
+  - Comparta amplió el plazo hasta el 28-09-2021 por la lentitud del FTP (Resolución
+    L-005, citada en la RRR0827, hoja 4);
+  - el FUPD, de Comparta, dice «OPORTUNA», y de las 3 subcarpetas de soportes: «la primera
+    contiene 262 pdf y la segunda y tercera se encuentran vacias»;
+  - la copia del CD que aportó la Clínica (023) trae 2.764 PDF:
+    - «Facturas 2019»: 520;
+    - «Facturas 2020»: 681;
+    - «Facturas 2021 con anexos»: 496;
+    - «Facturas 2021 sin anexos»: 1.067.
+
+    Los de 2019 que alcanzan a verse pesan de 45 a 62 KB y tienen fecha de 2001;
+  - en el recurso, Comparta escribió que para 1.015 facturas de la 8.1 llegaron «listados
+    de radicación», no los soportes del Anexo 5. Para otras 726 dice que no llegó nada.
+- **Lo que no cuadra.** El FUPRR dice que el recurso fue «EXTEMPORÁNEA», pero la RRR0827 lo
+  tuvo por presentado a tiempo el 08-11-2022. Fue el décimo día hábil, porque el
+  07-11-2022 fue festivo. Lo demás está en el Excel del cruce, en la hoja
+  `Lo_que_no_cuadra`.
+- **Lo que decide la pregunta central es el CD.** Lo que traía no está en las descargas;
+  solo están los pantallazos de la Clínica. Hay que conseguir el CD o una copia completa.
+  - *20-11:* por las cifras, lo más probable es que sí esté. `SOPORTES.1` a `.5` traen
+    2.764 PDF, tantos como la copia del CD, y por año casi cuadran. Falta comprobarlo
+    archivo por archivo: ver «Lo que mostró la búsqueda de las pendientes».
+
+El Excel con todo esto, factura por factura, es `CRUCE_RCG2964_RRR0827_POR_FACTURA.xlsx`.
+Se le entregó a Yesid el 19-11, para guardarlo en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\08_CRUCE_DEMANDA_FACTURAS_SOPORTES\`. No está en el
+repositorio, porque trae los datos del caso.
+
+## El expediente judicial (origen 3, 19-11)
+
+- **Es el proceso 68001-23-33-000-2023-00157-00.** Su índice
+  (`Listado_….xlsx`) viene de SAMAI, el sistema de la Jurisdicción Contencioso
+  Administrativa.
+- **Cada documento trae su huella oficial en la columna «Certificado».** La etapa 2 la
+  compara con la que saca el PC: así queda probado que la copia del PC es la publicada.
+- **Los documentos 001 a 005 no están, ni en la carpeta ni en el índice.** La demanda
+  no está en esta descarga. Sus pretensiones se pueden leer en el auto admisorio
+  (006) y en la contestación (010).
+- **Las dos carpetas de descarga parecen dos trámites distintos** (sin comprobar):
+  - el origen 2 trae el formulario de la acreencia (`FUPD_D07-000086.pdf`), la RCG2964
+    con sus acuses y la sábana;
+  - el origen 1 trae el del recurso (`FUPRR__R07-000593.pdf`), la RRR0827 con sus
+    acuses y la ejecutoria DEJ4021-20231130;
+  - el origen 1 también trae los 4.454 ZIP «RADICACION_CUENTAS», la cédula del
+    representante legal y su acta de posesión. El origen 2 no los trae.
+
+## Lo que mostró el reconocimiento del 19-11 (orígenes 1 y 2)
+
+Fuente: `D:\AUDITORIA_GUANE_COMPARTA_2026\00_CONTROL_Y_BITACORA\RESUMEN_PARA_EL_CHAT_20261119_093348.txt`.
+
+- **4.495 archivos y 199,41 GB** (como cuenta Windows; en GB decimales son 214).
+  El origen 1 tiene 4.472 archivos y 199,06 GB; el origen 2, 23 archivos y 0,35 GB.
+- **4.454 son ZIP**, con 26.401 archivos adentro: 26.385 PDF (199,07 GB) y 16 ZIP
+  (0,54 GB). Ninguno está cifrado ni dañado. Los ZIP casi no comprimen: descomprimidos
+  pesarían 199,61 GB. Por eso no se descomprimen: los PDF se leen dentro del ZIP.
+- **41 archivos sueltos:** 35 PDF, 3 Word, 1 Excel y 2 CSV.
+- **No hay XML de factura electrónica ni RIPS**, ni sueltos ni dentro de los ZIP.
+- **Lo que no apareció:** archivos ilegibles, vacíos, con la extensión cambiada o con
+  rutas largas (la más larga tiene 98 caracteres).
+- **16 grupos de posibles duplicados** (mismo nombre y tamaño, 0,40 GB). Se confirman
+  con el SHA-256.
+- **Los 35 PDF sueltos:** 25 escaneados (71 %), 6 con texto (17 %), 2 mixtos (6 %) y
+  2 que abren sin páginas. Suman 3.132 páginas.
+  - Esa muestra **no dice nada de los 26.385 PDF de los ZIP**, que son el 99,97 % del
+    volumen. Por eso salió la versión 2026-11-19.
+- **El tiempo:** tardó 1:02:12. El inventario abrió los 4.472 archivos a unos
+  94 MB/s, lo mismo que lee el disco (97 MB/s). Es como si cada ZIP se leyera entero
+  al abrirlo, probablemente el antivirus (sin comprobar). Una pasada completa por
+  todo tardaría entonces de 40 minutos a hora y media.
+- **Las partes `D07_804006936_SOPORTES.1` a `.5`** están en los originales (búsqueda
+  `--buscar`). Lo que se borró del Temp el 18-11 eran 7 carpetas de 0,14 GB cada una,
+  del mismo minuto que la que tenía la parte `.5`. Lo más probable es que fueran copias
+  de esas partes, pero se borraron sin listarlas: no se puede comprobar.
+
+## Etapa 1: el reconocimiento
+
+**Qué hace** `tools\RECONOCIMIENTO_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/reconocimiento.py`:
+
+1. comprueba que existen los dos orígenes y que se pueden leer;
+2. crea el destino con sus 15 carpetas y prueba que se puede escribir. Si el destino
+   queda dentro de un origen, se detiene antes de escribir nada;
+3. mide el espacio libre de D: y de C:, y la memoria del equipo;
+4. revisa lo que ya está instalado, sin instalar nada:
+   - Windows, Python y Node;
+   - Tesseract y su idioma español, OCRmyPDF, Ghostscript, Poppler y qpdf;
+   - 7-Zip, WinRAR y LibreOffice;
+   - Excel y Word;
+   - las librerías de Python: PyMuPDF, pdfplumber, openpyxl, python-docx, OpenCV…;
+5. hace el inventario inicial. De cada archivo guarda la ruta, el nombre, la
+   extensión, el tamaño, la fecha, el tipo según su contenido y si se pudo leer:
+   - el tipo sale de los primeros bytes, no de la extensión, y se marca el archivo
+     cuya extensión no corresponde;
+   - reconoce las facturas electrónicas en XML y los RIPS en JSON;
+   - los ZIP se listan por dentro, sin descomprimirlos;
+6. toma una muestra de hasta 300 PDF sueltos y otra de hasta 300 de los que están
+   dentro de los ZIP. Los de adentro se leen en memoria, sin sacarlos al disco.
+   - de cada PDF mira hasta 6 páginas repartidas, para saber cuáles traen texto
+     digital y cuáles necesitarán OCR;
+   - con eso estima cuántas páginas hay y cuántas irían a OCR, con su rango
+     probable;
+   - la versión 2026-11-18 solo miraba los sueltos y las 3 primeras páginas;
+7. lista también los ZIP que vienen dentro de otro ZIP, en memoria;
+8. describe cómo se llaman los archivos, sin mostrar ningún nombre:
+   - su forma: «D07_804006936_SOPORTES.1.zip» queda «A99_999999999_AAAAAAAA.9.zip»;
+   - cuántos empiezan con un código de soporte que el motor conoce (FEV, HEV, EPI…);
+9. mide la velocidad de lectura del disco, para estimar cuánto tardará el SHA-256
+   de todo.
+
+**Lo que no hace** queda para la etapa 2: el SHA-256 de todo, las páginas de todos
+los PDF, el OCR y la clasificación. Un archivo inventariado no está auditado.
+
+**Cómo se corre.** En el PC del motor, PowerShell en sesión normal, sin
+administrador. Tarda de 10 minutos a una hora, según cuántos archivos sean y el
+disco. Avisa que sigue vivo cada 20 segundos. Si se corta con Ctrl+C, al volver a
+correrlo sigue donde quedó.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\RECONOCIMIENTO_AUDITORIA.cmd --origen "D:\download_2026-11-18_08-34-58" --origen "D:\download_2026-11-18_08-33-05" --origen "D:\EXPEDIENTE DIGITAL 68001233300020230015700_T134394669174603534" --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Los orígenes van siempre en ese orden: la base guarda cada uno con su número.
+
+Con la base que ya está en el PC, volver a correrlo no repite lo hecho:
+- no vuelve a abrir los 4.495 archivos ya inventariados, que tardaron 38 minutos;
+- lee el origen nuevo;
+- lista los ZIP de adentro;
+- toma la muestra nueva.
+
+**Lo que deja en el destino:**
+
+| Carpeta | Archivo |
+|---|---|
+| `14_BASE_DE_DATOS` | `auditoria.db`: la base SQLite, con todo el detalle |
+| `01_INVENTARIO_DOCUMENTAL` | `INVENTARIO_INICIAL_<fecha>.xlsx`, con las hojas Resumen, Archivos, Dentro_de_ZIP, ZIP_de_adentro, Muestra_PDF y Errores |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_<fecha>.txt`: solo cifras |
+| `00_CONTROL_Y_BITACORA` | `RECONOCIMIENTO_COMPLETO_<fecha>.json`: el ambiente y las cifras, que se quedan en el PC |
+| `00_CONTROL_Y_BITACORA` | `BITACORA_PROCESAMIENTO.md`: la bitácora del proyecto |
+| `13_HERRAMIENTAS_Y_SCRIPTS` | una copia del programa, con su huella, para saber con qué versión se hizo |
+
+Ningún informe pisa al anterior: si el nombre ya existe, le agrega un número.
+
+## Lo que mostró la etapa 2 (19-11, 12:16)
+
+Fuente: `D:\AUDITORIA_GUANE_COMPARTA_2026\00_CONTROL_Y_BITACORA\RESUMEN_PARA_EL_CHAT_ETAPA2_20261119_121633.txt`.
+
+- **De los 199,98 GB, solo 0,84 GB son distintos.** Hay 26.537 documentos, pero 2.903
+  distintos por la huella: los otros 23.634 son copias exactas. Los archivos de los
+  orígenes forman 24 grupos idénticos, con 4.449 copias de más (198,44 GB): casi todos
+  los ZIP del origen 1 repiten unos pocos.
+- **Los PDF distintos son 2.890, con 15.534 páginas:**
+  - 6.815 páginas con texto digital y 8.719 sin texto, que son las que necesitan OCR;
+  - 2.820 PDF escaneados, 48 con texto en todas sus páginas y 10 mixtos;
+  - 12 PDF sin páginas, y ninguno dañado ni con clave.
+
+  Contando las copias serían 763.977 páginas. El OCR pasa solo por las distintas: a
+  0,7 segundos por página, como en la prueba, serían unas 1,7 horas.
+- **La fecha que trae cada documento dentro de su ZIP:**
+
+  | Mes | Documentos | Distintos |
+  |---|---|---|
+  | 2021-11 | 274 | 15 |
+  | 2022-01 | 5.528 | 2.764 |
+  | 2022-11 | 20.614 | 20 |
+  | 2023-12 | 3 | 3 |
+  | 2024-01 | 2 | 2 |
+
+  Lo que sugiere, sin comprobar todavía (lo dice el cruce de la etapa 4):
+  - los 2.764 distintos de enero de 2022 son tantos como los PDF de la copia del CD
+    (2.764);
+  - los de noviembre de 2022, la época del recurso, son 20 documentos repetidos 20.614
+    veces. Encaja con lo que escribió Comparta: que se aportaron «listados de
+    radicación».
+- **El expediente es el publicado:** las huellas de sus 76 documentos coinciden con las
+  del índice de SAMAI.
+- **Hay 20 documentos vacíos**, de 0 bytes: todos iguales.
+- **El clasificador del motor no le puso clase a ninguno:** los nombres son números de
+  factura o «RADICACION CUENTAS». El tipo de cada soporte sale del OCR.
+
+## Etapa 2: huellas, páginas y texto digital (aprobada el 19-11, GC-08)
+
+**Qué hace** `tools\PROCESAR_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/procesar.py` sobre la base del reconocimiento. Los
+orígenes los lee de la base.
+
+1. Saca el SHA-256 de cada archivo de los orígenes.
+2. Abre cada ZIP en memoria, y los ZIP que vienen adentro también. De cada documento
+   saca su huella, su tipo, según el contenido, y la fecha que el ZIP guarda de él.
+3. Cuando la huella de un documento ya apareció, lo anota como copia del primero
+   (`igual_a`) y no vuelve a revisar sus páginas.
+4. De cada PDF distinto revisa todas las páginas: cuántos caracteres de texto
+   digital trae cada una y si trae imagen. El texto va a la base, con su camino al
+   original y el método.
+5. Clasifica por el nombre, la carpeta o el comienzo de la primera página, con las
+   reglas del motor. Es una clase preliminar.
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `01_INVENTARIO_DOCUMENTAL` | `INVENTARIO_DOCUMENTAL_<fecha>.xlsx`, con las hojas Resumen, Archivos, Documentos y Duplicados |
+| `12_PENDIENTES_DE_REVISION` | `DOCUMENTOS_PENDIENTES_DE_REVISION_<fecha>.xlsx`: lo dañado, lo protegido con clave y lo que no abre |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_ETAPA2_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+| `14_BASE_DE_DATOS` | en `auditoria.db`, las tablas `documentos` y `paginas`, y el buscador `paginas_texto` |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. Primero el piloto:
+procesa un ZIP de tamaño mediano y dice cuánto tardaría el resto. Después, todo; lo
+del piloto no se repite.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\PROCESAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --piloto 1
+.\tools\PROCESAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Se puede cortar con Ctrl+C. Al volver a correrlo, sigue donde quedó: cada archivo se
+guarda de una sola vez.
+
+## Etapa 4, primera parte: qué PDF hay de cada factura (19-11)
+
+**Qué hace** `tools\RELACIONAR_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/relacionar.py` sobre la base del reconocimiento:
+
+1. **Toma las facturas** del CSV de la acreencia (`D07_804006936_carpeta_….csv`). Si hay
+   dos listas distintas, no adivina: pide `--facturas`.
+2. **Toma lo que dijo Comparta**, de las sábanas D07 y R07: pagos, glosas, lo aceptado,
+   los códigos y lo que dijo en el recurso de cada factura.
+3. **Busca el PDF de cada factura** en los orígenes, dentro de los ZIP y de los ZIP de
+   adentro. Son los que llevan su número: `D07_<NIT>_[<prefijo>_]<número>[_<parte>].pdf`,
+   también con `.pdf.pdf`.
+4. **Le anota los acompañantes:** a una factura que va sola en su ZIP, los demás archivos
+   de ese ZIP. Por ejemplo, los listados de radicación del recurso.
+5. **Si ya corrió la etapa 2, suma las páginas y la fecha** de cada PDF dentro de su ZIP.
+   Esa fecha ayuda a separar lo que se armó para la acreencia (septiembre de 2021) de lo
+   que se armó para el recurso (noviembre de 2022). Es una pista, no una prueba de envío.
+6. **Con las huellas de la etapa 2, cuenta lo distinto:** cuántos PDF distintos hay de
+   cada factura, cuántos de los ZIP de cada origen son distintos y qué facturas traen
+   el mismo PDF que otra, byte por byte. Ese PDF repetido no es un soporte de esa factura:
+   hay que mirarlo.
+7. **Busca las sábanas también dentro de los ZIP** (19-11, en la tarde). La del recurso
+   (R07) llegó dentro del ZIP de la notificación, y la primera corrida no la vio: hubo
+   que dársela con `--sabana`. Ahora la encuentra sola y la lee en memoria, una sola vez
+   aunque el ZIP esté repetido.
+8. **Cuenta los PDF de factura por la carpeta de adentro del ZIP.** Sirve para ver si
+   los 2.763 PDF de enero de 2022 están repartidos como las carpetas del CD (520, 681,
+   496 y 1.067). En el resumen para el chat, las palabras de la carpeta que no son
+   conocidas salen cambiadas por «A», y los números largos, por «9».
+9. **Cuenta las facturas por el año de la factura:** reclamadas, con PDF en cada origen,
+   sin PDF y con la 8.1.
+10. **Cruza la 8.1 con lo que dijo Comparta en el recurso**, según si hay PDF con su
+    número en la descarga de la acreencia, con lo reclamado y lo que está en juego.
+11. **Cuenta aparte los PDF vacíos (0 bytes)** (versión 2, 19-11). Llevan el nombre de
+    la factura, pero no traen nada. En las tablas no cuentan como PDF de la factura, y
+    dos vacíos ya no se toman por «el mismo PDF bajo números distintos». En el Excel,
+    cada factura dice cuántos tiene.
+
+**Qué no hace:** no abre los PDF. Que haya un PDF con el número no prueba que traiga los
+soportes del Anexo 5. Y que no lo haya no prueba que no se envió: puede tener otro nombre
+(GC-06).
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `RELACION_FACTURA_SOPORTE_<fecha>.xlsx`, con las hojas Resumen, Facturas, PDF_de_facturas, Acompanantes, PDF_sin_reclamar y Con_el_NIT_sin_forma |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_CRUCE_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador; tarda un par de
+minutos. Abre la base en modo de solo consulta, así que puede correr mientras la etapa 2
+trabaja. Se vuelve a correr cuando la etapa 2 termine.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\RELACIONAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+## Etapa 4, segunda parte: buscar las pendientes por otros caminos (20-11)
+
+Lo pidió Yesid el 20-11, sobre las partes `D07_804006936_SOPORTES.1` a `.5` y el PDF
+suelto `D07_804006936_161171.pdf` de la carpeta `SoportesDetalle` de la descarga de la
+acreencia: «revisar bien en esta rutas ... si de esas 609 que quedaron pendientes se puede
+encontrar algo cualquier archivo y con nombre de su pdf nos sirve».
+
+**Por qué hacía falta.** El cruce de la primera parte solo reconoce los PDF que se llaman
+como pidió la liquidación: `D07_<NIT>_[prefijo_]número[_parte].pdf`. Un archivo con otro
+nombre («HISTORIA 150000.pdf»), una carpeta con el número adentro del ZIP, o el número
+dentro del texto de otro PDF, no los veía.
+
+**Qué hace** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/buscar_pendientes.py`:
+1. **Toma las pendientes:** las facturas con la 8.1 sin un PDF con su número en la descarga
+   de la acreencia. Con `--todas`, todas las reclamadas que no lo tienen.
+2. **Busca su número en el nombre de cada archivo** de los tres orígenes, suelto, dentro de
+   un ZIP o dentro de un ZIP de adentro, con cualquier forma de nombre. También lo busca en
+   las carpetas de adentro de los ZIP y en el nombre de los ZIP.
+3. **Lo busca en el texto de las páginas** que ya están en la base: el texto digital de la
+   etapa 2 y el OCR de la etapa 5.
+   - Un documento que nombra 20 o más facturas reclamadas se cuenta aparte, como «lista»:
+     la resolución, un listado de radicación. No es un soporte.
+   - De cada página dice qué es (por sus palabras), si el número tiene la palabra «factura»
+     al lado y si el documento es el PDF de otra factura. Eso último es un soporte guardado
+     junto con el de otra factura.
+4. **Anota los nombres parecidos.** Un PDF con forma de factura y un número que no está en
+   la lista puede ser un error de digitación: un dígito cambiado, dos al revés, uno de más
+   o uno de menos. Por ejemplo, el `161171` que señaló Yesid, si no está en la lista.
+5. **Hace el inventario de cada archivo de los orígenes.** En el resumen van los de la
+   descarga de la acreencia, entre ellos las cinco partes de `SoportesDetalle`: cuántos
+   archivos trae cada una, cuántos son PDF de factura, cuántos tienen otro nombre y
+   cuántos están vacíos.
+
+**Lo que no hace:**
+- No abre los ZIP ni los PDF: todo sale de la base, en modo de solo consulta.
+- No hace OCR. Las páginas escaneadas que la etapa 5 no leyó no tienen texto; el Excel las
+  lista en la hoja `Sin_texto`. Son sobre todo los PDF de las facturas sin la 8.1, que se
+  leen con `LEER_SOPORTES_AUDITORIA.cmd --todas`.
+- Que un archivo lleve el número no prueba que sea el soporte de esa factura, ni que se
+  entregara con la acreencia (GC-06, GC-07): se abre y se revisa.
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `PENDIENTES_BUSQUEDA_<fecha>.xlsx`, con estas hojas: Resumen; Pendientes (una fila por factura: lo que se halló y su estado); Por_el_nombre; En_el_texto (con el texto alrededor del número); Parecidos; Archivos_de_los_origenes; Sin_texto |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_PENDIENTES_<fecha>.txt`, solo cifras y nombres enmascarados, y la anotación en la bitácora |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. Tarda un par de minutos.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\BUSCAR_PENDIENTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+## Las glosadas con y sin soportes, para buscarlas (20-11)
+
+Lo pidió Yesid el 20-11, con el cruce del 19-11 a la 1 de la tarde en la mano: «aca sale
+esto chorro de facturas y supestamenta todas tienen soporte yo solo necesito las que me
+glosaron y de esas cuales tienen y cuales no para buscarlas».
+- Ese cruce (`RELACION_FACTURA_SOPORTE_20261119_130434.xlsx`) es de la versión 1. Ni trae la
+  columna de la glosa 8.1.
+- Además, el cruce solo dice si hay un PDF con el número de la factura. «Tiene PDF» no
+  quiere decir «tiene soporte»: lo que trae el PDF lo dice la etapa 5.
+
+**Qué hace** `tools\GLOSADAS_SOPORTES_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/glosadas_soportes.py`:
+1. **Toma solo las facturas con la 8.1.**
+2. **Pone cada una en un grupo** por el tipo de su PDF, el de la etapa 5:
+   - **A.** con soportes de la atención;
+   - **B.** solo papeles administrativos;
+   - **C.** solo la factura;
+   - **D.** sin PDF con su número en ningún origen.
+
+   Las que tuvieran PDF sin leer, o sin nada que se reconozca, van en hojas aparte. Hoy, en
+   la 8.1, no hay ninguna.
+3. **De cada una dice:**
+   - la plata reclamada y la que está en juego;
+   - lo que dijo Comparta en el recurso;
+   - qué trae el PDF y en qué página, y dónde está el PDF;
+   - si está en la descarga de la acreencia;
+   - qué hacer para buscarla.
+
+   A las que no tienen PDF en la descarga de la acreencia les suma lo que halló la búsqueda
+   de las pendientes, con las mismas reglas de `buscar_pendientes.py`.
+4. **El resumen para el chat** da la plata de cada grupo. El informe dejó «[en el Excel]» la
+   de los grupos B y C.
+
+**Qué no hace:** no vuelve a leer los PDF. Si falta la etapa 5, lo dice y para. Que una
+factura esté en el A no prueba que el soporte cumpla el Anexo 5. Que esté en el C o en el D no
+prueba que no se atendió (GC-06).
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `GLOSADAS_CON_Y_SIN_SOPORTES_<fecha>.xlsx`, con las hojas Resumen, Todas, A_Con_soportes, B_Solo_administrativos, C_Solo_la_factura y D_Sin_PDF. En cada hoja, lo que más plata tiene en juego va primero |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_GLOSADAS_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. Tarda un par de minutos.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\GLOSADAS_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Se probó con carpetas inventadas: 9 pruebas nuevas. Se dañó el código a propósito en 10
+partes, y las pruebas lo atraparon las 10 veces. La primera tanda atrapó 9. Faltaba una
+prueba con pagos, porque en las facturas de prueba lo en juego era igual a lo reclamado.
+
+## Etapa 5: qué trae cada página del PDF de cada factura (19-11)
+
+Lo pidió Yesid el 19-11: «si de las facturas glosadas que son tantas si trae el soporte
+en el pdf tal con folio tal».
+
+**Qué hace** `tools\LEER_SOPORTES_AUDITORIA.cmd`, que corre
+`tools/auditoria_documental/leer_soportes.py` sobre la base de las etapas 1 y 2:
+
+1. **Toma las facturas con la 8.1** (con `--todas`, también las demás) y el PDF que
+   lleva su número, con el mismo cruce de la etapa 4.
+2. **Lee cada página una sola vez.** Un PDF repetido se lee una vez, por la huella:
+   - la página con texto digital, con el texto que sacó la etapa 2;
+   - la escaneada, con OCR en el PC: PyMuPDF y el idioma español de Tesseract, sin
+     internet y sin IA. El texto queda en la base con el método «OCR», en el buscador
+     y con una medida de su calidad, de 0 a 1.
+3. **Dice qué es cada página por sus palabras.** Manda el título: si en las primeras
+   letras sale, por ejemplo, «EPICRISIS» o «FACTURA ELECTRÓNICA DE VENTA», esa es la
+   clase. Si no, gana la que más frases suma. Guarda la frase que lo muestra. Las
+   clases: factura, detalle de cargos, historia clínica, epicrisis, urgencias,
+   consentimiento, autorización, orden o fórmula, resultados de apoyo diagnóstico,
+   medicamentos, cirugía, anestesia, recibido del usuario, RIPS, listado de radicación,
+   documento de identidad, afiliación y contrato. Lo que no encaja queda «sin clase», y
+   lo que trae menos de 30 letras, «ilegible o en blanco».
+4. **Arma la respuesta por factura:** qué trae su PDF y en qué página, por ejemplo
+   «factura: pág. 1 · historia clínica: págs. 2-4 · autorización: pág. 5», y siete
+   preguntas de sí o no: factura, detalle de cargos, registros clínicos, autorización,
+   orden o fórmula, resultados y recibido del usuario.
+5. **Lo cruza con lo que dijo Comparta en el recurso**: «no se aportó nada» o «solo
+   listados de radicación», frente a lo que trae el PDF.
+
+**Qué no hace:**
+- La clase es PRELIMINAR: sale de palabras clave y se revisa a mano antes de usarla.
+- No compara con el Anexo Técnico 5: su texto oficial no está cargado.
+- No es una auditoría médica: no dice si el servicio se prestó (GC-06).
+- Que el PDF traiga un soporte no prueba que Comparta lo recibiera con la acreencia.
+- «Página» es la del PDF. El folio que trae sellado el papel puede ser otro.
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `FOLIOS_POR_FACTURA_<fecha>.xlsx`, con las hojas Resumen, Por_factura (una fila por factura, con el tipo de su PDF, las páginas por mirar, dónde está cada copia de su PDF y sus PDF vacíos), Paginas (una fila por página: clase, frase, cómo empieza, cómo se leyó y calidad), Comienzos_sin_clase (los formatos que no se reconocieron) y Palabras_sin_clase (las palabras que más se repiten en lo que no se reconoció, para afinar las clases) |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_FOLIOS_<fecha>.txt`, solo cifras, y la anotación en la bitácora |
+| `14_BASE_DE_DATOS` | en `auditoria.db`, el texto del OCR (tabla `paginas`, método «OCR»), la clase de cada página (`folios`) y lo terminado (`folios_hechos`) |
+
+**El idioma del OCR.** Va en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\tessdata\spa.traineddata`.
+Si falta, `--bajar-idioma` lo baja una sola vez del registro público de npm: el paquete
+`@tesseract.js-data/spa` 1.0.0, de unos 10 MB, el mismo que se probó el 19-11. Antes de
+guardarlo comprueba su huella (SHA-256 `0b0fcbb4…7c96`): si no es la del archivo
+probado, no lo guarda. Esa descarga es lo único que sale a internet, y no lleva nada
+del caso.
+
+**Cómo se corre.** PowerShell en sesión normal, sin administrador. El OCR corre en
+varios procesos a la vez (por defecto, los núcleos del PC menos uno, hasta 4). Primero el
+piloto, con 20 PDF repartidos en toda la lista: dice cuánto tardaría lo demás en ese PC.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --bajar-idioma --piloto 20
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Se puede cortar con Ctrl+C. Al volver a correrlo sigue donde quedó: cada PDF se guarda de
+una sola vez, y lo que ya se leyó no se repite. Si el OCR falla en las primeras páginas,
+para y dice por qué. Si un proceso se cae por falta de memoria, lo dice: se vuelve a
+correr con `--procesos 1`.
+
+**La versión 2 (19-11, después del piloto):**
+- **Las clases se afinan sin repetir el OCR.** El texto de cada página queda en la base.
+  Si cambian las reglas de las clases o de la calidad, al volver a correrla se
+  recalculan con ese texto, en segundos, y el resumen lo dice.
+- **En el Excel, cómo empieza cada página.** La hoja Paginas trae las primeras letras de
+  cada página, que casi siempre son el título. La hoja Comienzos_sin_clase junta las
+  páginas sin clase que empiezan igual, con los números cambiados por 9: son los
+  formatos que las reglas todavía no reconocen. El Excel no sale del PC.
+- **La calidad del OCR ya no castiga los números.** La primera medida solo contaba las
+  palabras de puras letras. Con el OCR de verdad, en el contenedor:
+  - una factura inventada, leída sin un error, daba 0,54 («regular»); ahora da 0,92;
+  - una historia clínica pasó de 0,85 a 1;
+  - una página de puro ruido da 0,23.
+- **Un PDF vacío (0 bytes) no se lee:** se anota aparte, con dónde está.
+- **Un PDF dañado o con clave no se vuelve a intentar** en cada corrida. Solo se reintenta
+  el OCR de una página que falló.
+- **Los avisos del OCR ya no salen en pantalla.** «Image too small to scale» y
+  «Line cannot be recognized» los escribe Tesseract cuando encuentra rayas de 1 o 2
+  puntos. No son errores, y en la primera corrida llenaron la pantalla.
+- **Frases nuevas:** evolución y notas médicas, signos vitales, control de líquidos,
+  interconsulta, valoración, atención inicial de urgencias, solicitud de autorización
+  (aparte de la autorización), referencia o traslado, órdenes médicas, tomografía,
+  resonancia, electrocardiograma, patología y química sanguínea.
+
+**La versión 3 (19-11): la segunda pasada de las ilegibles.** Lo pidió Yesid al ver la
+lectura completa: «necesito que esas 898 que son ilegibles se vuelvan legibles asi nos
+toque con otro lector de OCR». Con `--releer`, cada página que quedó ilegible, y cada
+una sin clase con texto malo (calidad menor de 0,5), se vuelve a leer en el PC, sin
+internet ni IA:
+1. derecha, con el contraste estirado: así salen las fotocopias muy claras;
+2. si no sale, de lado y de cabeza: el OCR de la primera pasada no endereza las páginas;
+3. si todavía no sale, con el modelo «best» de Tesseract, más preciso y más lento. Viene
+   en el mismo paquete público de npm; `--bajar-idioma` lo baja y comprueba su huella
+   (SHA-256 `00623777…a70`).
+
+Se queda con la lectura que más palabras limpias trae. Una página sin clase solo cambia
+si la lectura nueva es mejor que la primera. Lo que al final no tiene texto queda:
+- **«en blanco (sin tinta)»**, si no tiene tinta que se pueda medir (menos de 0,05 % de
+  la página);
+- **«con tinta, sin texto legible (revisar a mano)»**, si tiene algo: letra a mano,
+  sellos, firmas o fotos. Esas van en el Excel con factura, PDF y página, para mirarlas.
+
+La tinta no decide antes de leer: una fotocopia muy clara puede no tener tinta medible y
+sí leerse con el contraste estirado.
+
+Se probó con el OCR de verdad, en el contenedor y en dos procesos. Las páginas fueron
+inventadas:
+- una girada de lado se leyó entera, y quedó como historia clínica;
+- una fotocopia muy clara dio 23 palabras con el contraste estirado, y 0 sin él;
+- una en blanco quedó «en blanco».
+
+**Lo que no hace:** la letra a mano no la lee bien ningún OCR que corra en el PC. Un OCR
+de internet (Google, Microsoft) la leería mejor, pero son historias clínicas: solo con la
+autorización expresa de Yesid (regla 5 del encargo).
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --bajar-idioma --releer --piloto 50
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --releer
+```
+
+El piloto relee 50 páginas repartidas. Se puede cortar con Ctrl+C y sigue donde quedó.
+
+**La copia del programa es la que arrancó** (versión 3). La lectura de las 14:55 la hizo
+la versión 1, pero la copia que guardó al final era la versión 2: se fusionó mientras
+corría, y la copia se leía del disco al terminar. Lo comprobó Claude con las huellas:
+`leer_soportes_2026-11-19_73146b4a737c.py` es la versión 2 con finales de línea de
+Windows, y la versión 1 es la del piloto, `…_b1658d13d575.py`. Desde la versión 3, cada
+programa se guarda en memoria al arrancar, y la copia sale de ahí.
+
+**La versión 4 (19-11, con lo que mostró la segunda pasada).** Nada de esto repite el OCR:
+sale del texto y de la tinta que ya están en la base, y al correrla se recalcula solo.
+- **Las «casi en blanco» se separan de las que hay que mirar a mano.** De las 842 páginas
+  con tinta y sin texto, 662 tienen entre 0,05 % y 0,2 % de tinta. Eso suele ser una hoja
+  en blanco con motas del escáner, o una marca pequeña: un número, un sello chico, unas
+  iniciales. Ahora quedan «casi en blanco (motas o una marca pequeña)», y «con tinta, sin
+  texto legible (revisar a mano)» queda para las de 0,2 % o más: unas 180. Es una medida
+  de la tinta, no una mirada: está pendiente que Yesid abra unas cuantas. Si ve firmas o
+  sellos en las de 0,05 % a 0,2 %, el umbral (`UMBRAL_CASI_EN_BLANCO`) se baja, y las
+  páginas cambian solas en la siguiente corrida, con la tinta guardada.
+- **El tipo de PDF de cada factura** (lo propuso Claude), por las clases de sus páginas:
+  - **con soportes de la atención:** trae registros clínicos (historia, epicrisis,
+    urgencias, medicamentos, cirugía, anestesia, traslado o consentimiento), órdenes o
+    fórmulas, resultados de apoyo diagnóstico o el recibido del usuario;
+  - **solo papeles administrativos:** trae afiliación, documento de identidad,
+    autorización, solicitud de autorización, RIPS, listado de radicación o contrato, y
+    nada de lo anterior;
+  - **solo el cobro:** la factura o el detalle de cargos, y nada más que se reconozca;
+  - **nada que se reconozca.**
+
+  Al lado va cuántas páginas quedan **por mirar** (sin clase, ilegibles, sin leer o con
+  tinta sin texto legible) y cuántas casi en blanco: una factura de «solo el cobro» con
+  páginas por mirar todavía puede traer un soporte. El resumen trae la tabla de los
+  tipos, y los cruza con lo que dijo Comparta en el recurso, con la plata reclamada de
+  las que traen soportes. Es una clasificación preliminar por palabras: no dice si el
+  soporte cumple el Anexo Técnico 5, que no está cargado.
+- **La calidad del OCR solo cuenta las páginas con texto.** Una hoja en blanco no es un
+  OCR malo. La versión 3 contaba las 6.043 páginas del OCR, también las 895 sin texto,
+  que dan calidad 0 o un número sin sentido (en una prueba, una firma dio 1). De las 986
+  «malas», las páginas con texto mal leído eran 120 (versión 4, 16:48).
+- **Un PDF que abre bien y no tiene páginas cuenta como leído.** Era el «faltan: 1» del
+  resumen de las 15:54: la versión 3 solo contaba como leídos los PDF con páginas o con
+  error. Por las cifras, es uno de los 12 PDF sin páginas que encontró la etapa 2; no se
+  comprobó cuál en el PC. Ahora el resumen dice «leídos: N (sin páginas: K)».
+- **La tabla de las clases ya no se descuadra** con las etiquetas largas, y el resumen
+  cabe en la pantalla del PC, de unas 100 columnas.
+- **En el cruce (`relacionar.py`, versión 2026-11-19.3),** la tabla por año usa columnas
+  del ancho justo: con siete columnas pasaba de 100 y se partía en la pantalla.
+
+Se probó en el contenedor, también con el OCR de verdad: una base hecha con la versión 3
+pasó a la 4 sin releer nada. La hoja con motas (0,12 % de tinta) pasó de «para mirar a
+mano» a «casi en blanco», la blanca siguió en blanco y la de la firma (0,28 %) siguió para
+mirar a mano.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+.\tools\RELACIONAR_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Sesión normal, sin administrador. La lectura no tiene nada pendiente de OCR: solo
+recalcula, en segundos, y arma el resumen y el Excel nuevos.
+
+**La versión 2026-11-20 (con lo que mostró la corrida con `--todas` del 20-11, a las
+09:55):**
+- **El resumen dice aparte lo de ESTA CORRIDA:** cuántos PDF leyó de cada grupo y cuántas
+  páginas pasaron por el OCR. Los grupos son las facturas con la 8.1, las demás (con
+  `--todas`) y los demás PDF (con `--demas`).
+  - Antes esa línea quedaba debajo de las páginas de la 8.1.
+  - En la corrida de las 09:55, las 1.617 páginas de las facturas sin la 8.1 parecían de
+    la 8.1, y el resumen no decía nada más de lo que se leyó.
+- **Con `--todas`, el resumen trae las facturas sin la 8.1:** cuántas tienen PDF, cuántos
+  PDF se leyeron, sus páginas y el tipo de su PDF. Antes solo lo traía el Excel, en la
+  hoja `Por_factura` con «glosa 8.1» = no.
+- **`--demas` lee los demás PDF escaneados:** los que no son el PDF de ninguna factura
+  reclamada, con o sin la 8.1. Son listados, documentos del expediente y anexos de la
+  acreencia.
+  - No van al Excel por factura. Su texto queda en la base, y
+    `BUSCAR_PENDIENTES_AUDITORIA.cmd` busca también ahí.
+  - Después de la búsqueda de las 10:05 quedaban 1.934 páginas sin texto, en 197
+    documentos. Unas 895 son de la 8.1: ya pasaron por el OCR y no tienen texto. Las otras,
+    unas 1.039, son de esos documentos. La cuenta es de Claude; falta verla en la hoja
+    `Sin_texto`.
+
+Se probó con carpetas inventadas: 6 pruebas nuevas. Se dañó el código a propósito en 12
+partes, y las pruebas lo atraparon las 12 veces.
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --todas --demas
+.\tools\BUSCAR_PENDIENTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Sesión normal, sin administrador. La lectura solo pasa por el OCR lo que falta. A 0,45
+segundos por página con 4 procesos, unas 1.039 páginas son unos 8 minutos; el programa
+dice su cálculo antes de empezar.
+
+## El informe ejecutivo preliminar (19-11)
+
+Lo pidió Yesid: «preparar un buen informe y mirar que podemos salvar que podemos sacar de
+todo esto porque es un caso que queremos ganar todo no perder nada», y «sin el membrete de
+sinac» (GC-09).
+
+**Se le entregó** `INFORME_EJECUTIVO_AUDITORIA_COMPARTA.docx`, de 10 páginas, para guardarlo
+en `D:\AUDITORIA_GUANE_COMPARTA_2026\11_INFORMES_CONSOLIDADOS\`. No está en el repositorio,
+porque trae las cifras del caso. Tampoco el programa que lo armó, por la misma razón.
+
+**Qué trae:**
+- lo esencial, en una caja;
+- los valores por separado (GC-06), dónde está la plata y lo que pasó, en orden;
+- cómo se hizo, y el avance con cantidades reales;
+- lo que se encontró;
+- qué se puede salvar, grupo por grupo;
+- lo que puede hacer perder plata, y el plan para no perder nada;
+- las preguntas para la apoderada y lo que el informe no dice;
+- de dónde sale cada cifra.
+
+**Los grupos de la 8.1** (preliminar):
+
+| Grupo | Facturas | Plata | Cómo está hoy |
+|---|---:|---|---|
+| A. El PDF trae soportes de la atención | 397 | $27.127.841 reclamados | la más fuerte |
+| B. Solo papeles administrativos | 98 | por sumar en el Excel | media: pueden pasar al A |
+| C. El PDF trae solo la factura | 639 | por sumar en el Excel | débil por el lado del PDF |
+| D. Sin PDF con su número | 607 (609 en la descarga de la acreencia) | $226.556.482 en juego | débil hoy, y es la más grande |
+
+Fuera de la 8.1 quedan dos partidas:
+- $230.373.782 de las 2.654 facturas que Comparta da por pagadas, que están por auditar;
+- $7.701.420 que ya se reconocieron en el recurso.
+
+**Lo que más pesa para las 1.741:**
+- la 8.1 se puso en bloque;
+- Comparta recibió el CD «sin verificación de contenido»;
+- en 395 facturas dijo «no se aportó nada», y el PDF sí trae algo.
+
+**Lo que decide el resto** es el CD del 24-09-2021 (P-230).
+
+*20-11:* la búsqueda de las pendientes mostró que lo más probable es que el CD sea lo mismo
+que `SOPORTES.1` a `.5`. Si es así, el CD prueba la entrega de las 1.132 facturas con PDF,
+pero no saca facturas del grupo D. El informe entregado el 19-11 todavía no lo dice.
+
+**La versión 2 (20-11).** Yesid: «necesito un informe de todo esto a medio dia». Se le
+entregó `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261120.docx`, sin membrete (GC-09), para
+guardarlo junto al del 19-11, sin reemplazarlo. En la vista previa del contenedor son 11
+páginas; en Word, con la Bookman, salen más. Tampoco está en el repositorio, porque trae las
+cifras del caso. Lo nuevo:
+- en lo esencial, las 609: 601 solo en listas ($224.131.482) y 8 con pista ($2.425.000), y
+  que el CD ya no promete salvarlas;
+- la sección 4.7, con la búsqueda: las partes de `SoportesDetalle`, el resultado y el CD
+  frente a la descarga, año por año;
+- el grupo D, los riesgos y el plan, que ahora empieza por el archivo de la Clínica, las 8
+  pistas y la búsqueda por paciente;
+- dos preguntas más para la apoderada, y las fuentes nuevas en el anexo A;
+- la nota de que las partes se descomprimieron dentro de la descarga original el 20-11.
+
+Faltaban los resúmenes de la lectura con `--demas` y de la búsqueda que Yesid estaba
+corriendo. Si cambian algo, sale otra versión.
+
+**La versión 3 (20-11, mediodía).** Yesid subió los resúmenes de las 10:52 y las 10:59: «ahora
+si sacame el informe». Se le entregó `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261120_v3.docx`,
+con las mismas reglas: sin membrete, para guardarlo junto a los anteriores, sin
+reemplazarlos. Trae lo de abajo: 599 solo en listas, 10 con pista, la lectura de los 62 PDF
+que no son de ninguna factura, y que 1.599 de las 1.615 facturas sin la 8.1 con PDF traen
+solo la factura.
+
+## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
+
+Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_105205.txt` y
+`RESUMEN_PARA_EL_CHAT_PENDIENTES_20261120_105923.txt`, que subió Yesid. Todo es preliminar.
+
+- **La lectura de las 10:52** corrió con el programa fusionado: la copia que guardó es
+  `leer_soportes_2026-11-20_79f41e2d0107.py`.
+  - Leyó con OCR 62 PDF que no son de ninguna factura: 1.040 páginas en 12:00, con 4
+    procesos (0,69 segundos por página). La cuenta de Claude era de unas 1.039.
+  - Esos 62 PDF tienen 4.487 páginas: 4.330 quedaron con texto y 157 sin texto.
+  - El resumen ya trae lo de cada corrida y las facturas sin la 8.1. De esas 2.654, 1.615
+    tienen PDF: 1.599 traen solo la factura, 10 traen soportes de la atención, 2 solo
+    papeles administrativos y 4 nada que se reconozca.
+  - Quedan 167 páginas nuevas para la segunda pasada (`--releer`). Es opcional, porque la
+    primera vez dio texto en 19 de 1.028.
+- **La búsqueda de las 10:59**, con todo lo escaneado ya leído:
+  - las páginas con texto pasaron de 13.600 a 14.483. Las sin texto quedaron en 1.051, de
+    147 documentos: las 895 de la 8.1 y unas 157 de los otros PDF, en blanco, casi en blanco
+    o con tinta que el OCR no lee;
+  - las listas pasaron de 2 a 11: el OCR dejó leer los listados de radicación;
+  - 2 pendientes más salen en un documento que no es una lista, en páginas de listados de
+    radicación más cortos (3 páginas). No son soportes, pero pueden mostrar la radicación.
+
+  | Las 609 | A las 09:08 | A las 10:05 | A las 10:59 | En juego a las 10:59 |
+  |---|---:|---:|---:|---:|
+  | Solo salen en listas | 602 | 601 | 599 | $223.884.402 |
+  | Hay algo con su número: abrir y revisar | 4 | 5 | 7 | $730.430 |
+  | Su PDF está en la descarga del recurso | 2 | 2 | 2 | $1.938.250 |
+  | Un nombre parecido | 1 | 1 | 1 | $3.400 |
+
+  Con alguna pista quedan 10 facturas, con $2.672.080 en juego: el 1,2 % de lo que está en
+  juego en las 609.
+- **Con esto se cerró la búsqueda en lo que hay en el PC.** Lo que puede salvar las 599 está
+  fuera de las descargas: el archivo de la Clínica, la búsqueda por paciente y los
+  argumentos jurídicos. El Excel de la búsqueda dice en qué listas sale cada una: la hoja
+  `Pendientes`, en la columna «listas que lo nombran», y la hoja `En_el_texto`.
+
+## Lo que mostró la lectura con `--todas` y la búsqueda de las 10:05 (20-11)
+
+Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_095506.txt` y
+`RESUMEN_PARA_EL_CHAT_PENDIENTES_20261120_100514.txt`, que subió Yesid. Todo es preliminar.
+
+- **La lectura con `--todas` (09:55)** pasó por el OCR 1.617 páginas de los PDF de las
+  facturas sin la 8.1. Tardó 12:03 con 4 procesos: 0,45 segundos por página. El cálculo
+  de la nota de las 09:32 era de 20 a 30 minutos.
+  - Las cifras de la 8.1 son las mismas de la versión 4: no se releyó nada de ellas.
+  - El resumen no decía nada más de lo leído, y la línea de las 1.617 páginas quedó
+    debajo de las de la 8.1. Por eso salió la versión 2026-11-20 (en la etapa 5).
+- **La búsqueda de las 10:05,** con ese texto nuevo:
+  - las páginas con texto pasaron de 11.983 a 13.600, y las sin texto, de 3.551 en 1.812
+    documentos a 1.934 en 197;
+  - apareció **una pendiente más** con su número en un documento que no es una lista. Sale
+    en una página de factura, con la palabra «factura» al lado, y tiene $371.950 en juego.
+
+  | Las 609 | A las 09:08 | A las 10:05 | En juego a las 10:05 |
+  |---|---:|---:|---:|
+  | Solo salen en listas | 602 | 601 | $224.131.482 |
+  | Hay algo con su número: abrir y revisar | 4 | 5 | $483.350 |
+  | Su PDF está en la descarga del recurso | 2 | 2 | $1.938.250 |
+  | Un nombre parecido | 1 | 1 | $3.400 |
+
+  Con alguna pista quedan 8 facturas, con $2.425.000 en juego: el 1,1 % de lo que está en
+  juego en las 609.
+- **Lo que falta leer:** unas 1.039 páginas escaneadas de los PDF que no son de ninguna
+  factura. La cuenta es de Claude: las 1.934 sin texto, menos las 895 de la 8.1 que ya
+  pasaron por el OCR. Se leen con `--demas` (unos 8 minutos), y después se repite la
+  búsqueda.
+
+## Lo que mostró la búsqueda de las pendientes (20-11, 09:08)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_PENDIENTES_20261120_090821.txt`, que subió Yesid. El Excel es
+`D:\AUDITORIA_GUANE_COMPARTA_2026\08_CRUCE_DEMANDA_FACTURAS_SOPORTES\PENDIENTES_BUSQUEDA_20261120_090821.xlsx`.
+Corrió con el programa fusionado: las copias que guardó en `13_HERRAMIENTAS_Y_SCRIPTS` tienen
+la misma huella que el código de la rama principal. Todo es preliminar.
+
+- **En las partes de `SoportesDetalle` no hay nada de las 609**, ni con su número, ni con
+  otro nombre, ni en una carpeta de adentro:
+  - `SOPORTES.1` a `.5` traen 2.764 PDF (269, 1.000, 995, 150 y 350), todos de enero de
+    2022: 2.763 de facturas de la demanda que ya tenían su PDF contado, y 1 de un número que
+    no está en la demanda;
+  - el «`D07_804006936_161171.pdf`» es un ZIP (`…161171.pdf.zip`): Windows esconde el
+    `.zip`. Trae los 262 PDF del FTP, de noviembre de 2021: 260 de facturas de la demanda,
+    2 de números que no están en ella y 20 vacíos (0 bytes);
+  - en la raíz de la descarga hay otro ZIP, con 6 archivos de otro nombre de noviembre de
+    2021, y 16 archivos sueltos: 13 PDF, 1 Word, 1 Excel y 1 CSV.
+- **Las 609, según lo que se halló:**
+
+  | Lo que se halló | Facturas | En juego |
+  |---|---:|---:|
+  | Solo salen en listas (la resolución o los listados): no es un soporte | 602 | $224.503.432 |
+  | Su PDF está en la descarga del recurso (origen 1): revisar si sirve | 2 | $1.938.250 |
+  | Su número sale en otro documento, que no es una lista: abrir y revisar | 4 | $111.400 |
+  | Un PDF con un número casi igual: posible error al nombrarlo | 1 | $3.400 |
+  | **Total** | **609** | **$226.556.482** |
+
+  Se revisaron 31.038 nombres (4.456 ZIP y 26.582 archivos) y 11.983 páginas con texto.
+  Las listas son 2 documentos. Quedan 3.551 páginas sin texto, de 1.812 documentos, donde no
+  se pudo buscar (hoja `Sin_texto`).
+- **Lo que preguntó Yesid al verlo:** «es que tenemos alrededor de 3.000 facturas imposible
+  que solo hubieramos encontrado 200». Su búsqueda de Windows en `SoportesDetalle` da 3.028
+  elementos. Son los 3.026 PDF que contó el programa (2.764 + 262), más el ZIP del 161171 y
+  la carpeta donde se descomprimió. Esos 3.026 PDF son de 2.744 facturas de la demanda, y ya
+  estaban contados desde el cruce del 19-11:
+  - hay más PDF que facturas porque varias facturas vienen en dos partes (`_1` y `_2`), y
+    porque los del FTP repiten facturas de SOPORTES. 232 son el mismo archivo, byte por byte.
+    La cuenta es de Claude, con las huellas del cruce del 19-11: 2.763 + 241 distintos, y en
+    la descarga hay 2.772;
+  - de los 3.026, solo 3 llevan un número que no está en la demanda. No queda un PDF de sobra
+    donde puedan estar las 609 con otro número;
+  - de las 1.741 facturas con la 8.1, 1.132 tienen su PDF ahí. Las 609 son las otras.
+- **Por qué faltan, según las cifras** (lo vio Claude; falta comprobarlo archivo por archivo
+  con el CD, P-230). La copia del CD que aportó la Clínica (023) trae 2.764 PDF, tantos como
+  `SOPORTES.1` a `.5`, y por año casi cuadra:
+
+  | Año | Carpeta del CD | Facturas con PDF en la descarga de la acreencia | Facturas reclamadas |
+  |---|---:|---:|---:|
+  | 2019 | 520 | 519 | 622 |
+  | 2020 | 681 | 684 | 2.118 |
+  | 2021 | 1.563 (496 «con anexos» y 1.067 «sin anexos») | 1.541 | 1.655 |
+
+  Lo más probable es que `SOPORTES.1` a `.5` sea lo que traía el CD, y que el CD no llevara
+  las 609. De ellas, 470 son de 2020: para ese año el CD traía 681 PDF y se reclaman 2.118
+  facturas. Si es así, el CD prueba la entrega de las 1.132 que tienen PDF, pero no saca
+  facturas del grupo D. Nada de esto prueba que las 609 no se atendieron ni que no tengan
+  soportes (GC-06): dice que no están en lo que tiene Comparta.
+- **Lo que queda para las 609** (lo propuso Claude; cada paso lo decide Yesid):
+  1. **El archivo de la Clínica.** Con la hoja `Pendientes`, se le piden:
+     - los soportes de cada una;
+     - la constancia de cómo se radicaron ante Comparta, de 2019 a 2021;
+     - lo que intentó subir por el FTP en septiembre de 2021. El FUPD dice que dos de las
+       tres carpetas llegaron vacías.
+
+     Lo que entregue se lee como origen 4, solo para leer.
+  2. **Las 7 con pista** ($2.053.050), en las hojas `Por_el_nombre`, `En_el_texto` y
+     `Parecidos`. *A las 10:05 eran 8, con $2.425.000.*
+  3. **El OCR de lo que falta, con `LEER_SOPORTES_AUDITORIA.cmd --todas`.** Lee los PDF de
+     las facturas sin la 8.1, por si alguno trae otra factura adentro, y después se repite la
+     búsqueda.
+     - Rinde poco: en las 11.983 páginas ya leídas, solo 4 de las 609 aparecieron fuera de las
+       listas. Pero no sale nada del PC.
+     - Quedan a lo sumo unas 2.650 páginas sin texto sin pasar por el OCR: las 3.551, menos
+       las 895 de la 8.1, que ya pasaron y siguen sin texto. Son unos 20 a 30 minutos al ritmo
+       del 19-11.
+
+     *Hecho el 20-11, a las 09:55: 1.617 páginas en 12 minutos, y la búsqueda de las 10:05
+     encontró una más.*
+  4. **Por paciente.** La Clínica saca de su sistema la lista factura → documento del
+     paciente → fechas de atención. Con ella se busca si los soportes de alguna de las 609
+     están en el PDF de otra factura del mismo paciente y de las mismas fechas. La lista se
+     queda en el PC (GC-03).
+
+  No se recomienda renunciar a ninguna de las 609: lo decide la apoderada (GC-06).
+- **Lo que no cuadró: las partes se descomprimieron dentro de la descarga original.** En el
+  pantallazo de Yesid, los archivos de `SoportesDetalle` tienen fecha de modificación
+  20-11-2026, 8:11 a. m. Por eso las rutas que pasó no llevan `.zip`.
+  - No cambia lo hecho, porque la base es del 19-11.
+  - Si se vuelve a correr el reconocimiento sobre el origen 2, esas copias se cuentan.
+  - La etapa 5 lee los PDF dentro de los ZIP, así que los ZIP tienen que seguir ahí.
+
+  Lo próximo que se descomprima va en `D:\AUDITORIA_GUANE_COMPARTA_2026\`.
+
+## Lo que mostró la versión 4 de la etapa 5 (19-11, 16:48)
+
+Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261119_164823.txt` y
+`RESUMEN_PARA_EL_CHAT_CRUCE_20261119_164852.txt`, que subió Yesid. Todo es preliminar: la clase
+sale de palabras clave, no se comparó con el Anexo Técnico 5 y no es una auditoría médica.
+- **Corrió el programa fusionado.** Las copias que guardó en `13_HERRAMIENTAS_Y_SCRIPTS`
+  tienen la huella del código de GitHub con finales de línea de Windows:
+  `leer_soportes_2026-11-19.4_560c139a9dd3.py`, `relacionar_2026-11-19.3_1d20be2879c5.py`
+  y `reconocimiento_2026-11-19_396c987563e5.py`. Lo comprobó Claude.
+- **Salió lo que se esperaba, sin repetir el OCR:** recalculó las 6.062 páginas. De las 895
+  sin texto, 53 quedaron en blanco, 662 casi en blanco y 180 para mirar a mano. Ahora dice
+  «leídos: 1.154 (sin páginas: 1) · faltan: 0».
+- **La calidad del OCR, solo en las 5.167 páginas con texto:** buena 4.517, regular 530,
+  mala 120. La versión 3 decía 986 malas porque contaba las páginas sin texto.
+- **El tipo de PDF de las 1.134 facturas con la 8.1 y su PDF leído:**
+
+  | Tipo de PDF | Facturas | Con páginas por mirar | Con páginas casi en blanco |
+  |---|---:|---:|---:|
+  | con soportes de la atención | 397 | 367 | 113 |
+  | solo papeles administrativos | 98 | 98 | 17 |
+  | solo el cobro | 639 | 2 | 1 |
+  | nada que se reconozca | 0 | 0 | 0 |
+
+  - **En 637 de las 639 de «solo el cobro» no queda ninguna página por mirar:** según sus
+    palabras, el PDF trae solo la factura. Una página leída como «factura» puede ser otra
+    cosa: se confirma a mano con una muestra.
+  - **Las 98 de «solo papeles administrativos» tienen todas páginas por mirar.** Son las
+    primeras para revisar a mano: pueden traer hojas clínicas que las reglas no
+    reconocieron (escritas a mano, o con un formato que falta en las clases). Lo propuso
+    Claude.
+- **Frente a lo que dijo Comparta en el recurso:**
+
+  | Lo que dijo Comparta | Leídas | Con soportes de la atención (reclamado) | Solo papeles administrativos | Solo el cobro | Sin soportes, con páginas por mirar |
+  |---|---:|---:|---:|---:|---:|
+  | no se aportó nada para esta factura | 723 | 318 ($20.354.501) | 77 | 328 | 78 |
+  | listados de radicación, no los soportes del Anexo 5 | 411 | 79 ($6.773.340) | 21 | 311 | 22 |
+
+  De las 318, 274 traen registros clínicos; de las 79, 70. Que el PDF traiga un soporte no
+  prueba que Comparta lo recibiera con la acreencia.
+- **El cruce de las 16:48 dio las mismas cifras que el de las 16:03.** Lo único que cambió es
+  la tabla por año, que ahora tiene 81 columnas y cabe en la pantalla.
+- **En la consola del PC se partieron las filas de la tabla del tipo de PDF:** las cifras
+  quedaron en la línea de abajo. En el archivo del resumen están bien. Se compacta con el
+  próximo cambio del programa.
+
+## Lo que mostró la segunda pasada de la etapa 5 (19-11, 15:54)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261119_155450.txt`, que subió Yesid, de la versión 3.
+Todo es preliminar.
+- **Se releyeron 1.028 páginas en unos 8 minutos:** las 898 ilegibles y 130 sin clase con
+  texto malo.
+- **19 quedaron con texto:** 12 estaban giradas y 5 las leyó el modelo best.
+- **De las ilegibles, casi ninguna tiene texto que leer:**
+  - 53 quedaron en blanco, sin tinta que se pueda medir;
+  - 842 quedaron «con tinta, sin texto legible», pero la tinta dice que la mayoría casi no
+    tiene nada:
+
+    | Tinta de la página | Páginas | Lo que suele ser |
+    |---|---:|---|
+    | menos de 0,05 % | 53 | en blanco |
+    | de 0,05 % a 0,2 % | 662 | motas del escáner, o una marca pequeña |
+    | de 0,2 % a 0,5 % | 176 | una firma o un sello |
+    | más de 0,5 % | 4 | algo más grande: letra a mano, una foto |
+
+    Una firma sola dio 0,6 % en las pruebas, y una página con texto pasa del 1 %. La
+    columna de la derecha es lo que suele ser, no lo que se vio: falta que Yesid abra
+    unas cuantas.
+  - **114 sin clase no mejoraron** con la segunda pasada.
+- **Con las clases nuevas (versión 2), por factura:** 1.132 traen la factura; 344
+  registros clínicos; 161 orden o fórmula; 59 resultados; 29 autorización; 12 un
+  «recibido del usuario»; 15 una solicitud de autorización; 48 la atención de urgencias.
+- **Frente a lo que dijo Comparta:** de las 723 donde dijo «no se aportó nada», 274 traen
+  registros clínicos ($17.644.401 reclamados); de las 411 donde dijo «solo listados», 70
+  ($6.306.990).
+- **Dos cifras de ese resumen engañaban**, y la versión 4 las corrige: «calidad mala: 986»
+  incluía las páginas sin texto, y «faltan: 1» era un PDF sin páginas ya leído.
+- **El cruce de las 16:03** (`RESUMEN_PARA_EL_CHAT_CRUCE_20261119_160333.txt`) confirmó lo de
+  los vacíos: los 20 PDF de 0 bytes tienen fecha de noviembre de 2021 dentro del ZIP, y
+  las 20 facturas tienen otro PDF con contenido en el mismo origen.
+
+## Lo que mostró la lectura completa de la etapa 5 (19-11, 14:55)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261119_145559.txt`, que subió Yesid. Es la versión
+1 de las clases: preliminar, y se recalcula con la 2 sin repetir el OCR.
+- **1.155 PDF distintos de las facturas con la 8.1, de las 1.134 que tienen PDF:** se
+  leyeron 1.154. Uno no abre; por las cifras, parece el vacío de las 20 facturas, que la
+  versión 2 separa como «vacío».
+- **6.062 páginas, todas escaneadas:** el OCR tardó 49:48 con 4 procesos, 0,50 segundos
+  por página.
+- **Qué son las páginas:**
+
+  | Clase | Páginas | Facturas |
+  |---|---:|---:|
+  | sin clase | 1.490 | |
+  | historia clínica | 1.284 | 339 |
+  | factura | 1.263 | 1.132 |
+  | ilegible o en blanco | 898 | |
+  | afiliación | 489 | 483 |
+  | orden o fórmula médica | 210 | 160 |
+  | documento de identidad | 144 | 135 |
+  | resultado de apoyo diagnóstico | 104 | 59 |
+  | autorización | 67 | 30 |
+  | epicrisis | 53 | 38 |
+  | administración de medicamentos | 39 | 34 |
+  | atención de urgencias | 14 | 14 |
+  | consentimiento informado | 6 | 6 |
+  | RIPS | 1 | 1 |
+
+- **Por factura:** 1.132 traen la factura; 343 registros clínicos; 160 orden o fórmula;
+  59 resultados; 30 autorización; ninguna un «recibido del usuario». En 1.110 se lee el
+  número de la factura.
+- **640 traen solo la factura, o además páginas que no se reconocen.** No quiere decir
+  que no traigan soportes: hay 1.490 páginas sin clase y 898 ilegibles por mirar.
+- **Frente a lo que dijo Comparta en el recurso:**
+  - «no se aportó nada para esta factura»: 723 leídas. 273 traen registros clínicos,
+    con $17.613.501 reclamados; 18 traen autorización.
+  - «listados de radicación»: 411 leídas. 70 traen registros clínicos, con $6.306.990
+    reclamados; 12 traen autorización.
+- **Ojo con «recibido del usuario: 0».** Cada página lleva una sola clase. Una firma del
+  usuario en la misma hoja de la factura cuenta como factura, no como recibido.
+
+## Lo que mostró el piloto de la etapa 5 (19-11, 14:00)
+
+Fuente: el resumen que pegó Yesid en el chat ese día. Es una muestra de 20 PDF,
+repartidos en toda la lista: sirve para ver si la herramienta funciona, no para sacar
+porcentajes.
+- **El idioma se bajó** con la huella comprobada.
+- **Las facturas con la 8.1 tienen 1.155 PDF distintos.** Son las 1.134 que tienen PDF
+  con su número.
+- **El piloto leyó 20 PDF: 87 páginas, todas escaneadas**, en 53 segundos, con 4
+  procesos: 0,62 segundos por página. Lo demás (1.135 PDF, unas 5.975 páginas) se
+  calculó en una hora.
+- **Lo que trajeron, según la primera versión de las clases:**
+  - las 20 traen la factura, y en 19 se lee su número;
+  - 5 traen registros clínicos, y las 5 son de las que Comparta dijo «no se aportó
+    nada para esta factura»;
+  - ninguna trae una autorización que se reconozca;
+  - 24 páginas quedaron sin clase y 13 ilegibles o en blanco.
+- **La calidad** salió «buena» en 32 páginas, «regular» en 39 y «mala» en 16, con la
+  primera medida, que castigaba los números. La versión 2 la recalcula.
+
+## Lo que mostró el cruce del 19-11, a las 13:58
+
+Fuente: `RESUMEN_PARA_EL_CHAT_CRUCE_20261119_135857.txt`, que subió Yesid. Todo es
+preliminar.
+- **La sábana del recurso se encontró sola**, dentro del ZIP de la notificación.
+- **20 facturas tienen el PDF vacío (0 bytes)** en la descarga de la acreencia. Por las
+  cifras de las fechas, parecen del lote de noviembre de 2021: los 20 son copias de un
+  mismo contenido, y ese lote es el único del origen con 19 copias de más (260 PDF, 241
+  distintos). La versión 2 del cruce dice la fecha de los vacíos.
+- **La descarga de la acreencia trae 3.026 PDF de factura, que son 2.764 + 262.** Los
+  2.764 son tantos como los de la copia del CD, y los 262, tantos como los que el FUPD
+  dice que llegaron por el FTP. Es una coincidencia de cifras: no está comprobada
+  archivo por archivo.
+- **Por carpetas no se puede comparar con el CD.** Los PDF de factura vienen todos en
+  la raíz de los ZIP, sin las carpetas del CD.
+- **Faltan sobre todo los PDF de las facturas de 2020:**
+
+  | Año | Reclamadas | Sin PDF con su número | Con la 8.1 | 8.1 sin PDF |
+  |---|---:|---:|---:|---:|
+  | 2019 | 622 | 103 | 202 | 96 |
+  | 2020 | 2.118 | 1.431 | 567 | 469 |
+  | 2021 | 1.655 | 112 | 972 | 42 |
+
+- **La 8.1, según si hay PDF en la descarga de la acreencia y lo que dijo Comparta:**
+
+  | PDF | Lo que dijo Comparta | Facturas | Reclamado | En juego |
+  |---|---|---:|---:|---:|
+  | con PDF | no se aportó nada | 723 | $78.477.897 | $76.758.397 |
+  | con PDF | listados de radicación | 409 | $29.732.590 | $21.989.960 |
+  | sin PDF | listados de radicación | 606 | $239.496.212 | $226.536.232 |
+  | sin PDF | no se aportó nada | 3 | $46.700 | $20.250 |
+  | | **total** | **1.741** | **$347.753.399** | **$325.304.839** |
+
+  El 70 % de lo que está en juego por la 8.1 es de facturas sin PDF con su número en
+  la descarga de la acreencia. Que no lo haya no prueba que no se envió: puede tener
+  otro nombre o haber ido en papel (GC-06). Lo aclara la P-230, la copia del CD.
+
+## Qué sale del PC y qué no (GC-03)
+
+- **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR
+  externo ni IA. La única vez que uno sale a internet es `--bajar-idioma` de la etapa 5:
+  pide el archivo público del idioma español y no envía nada del caso.
+- **Lo que se pega en el chat es solo `RESUMEN_PARA_EL_CHAT`:** cifras, tipos de
+  archivo, extensiones, herramientas y la forma de los nombres, con las letras
+  cambiadas por «A» y los números por «9». No trae nombres de archivo ni rutas
+  internas, que pueden llevar el nombre de un paciente. La excepción es `--buscar`,
+  que lista los nombres del patrón que se le dé.
+- **Lo que se pega en el chat sí sale del PC:** lo lee Claude, y la IA de Claude
+  corre en servidores de Anthropic, no en el computador. Por eso, antes de las etapas
+  con análisis clínico o jurídico, se acuerda qué se le muestra a la IA:
+  - fragmentos con identificadores internos en vez de nombres y cédulas;
+  - solo lo necesario para cada pregunta;
+  - con la autorización de Yesid para cada tipo de documento.
+
+## Estrategia propuesta el 19-11 (lo propuso Claude; cada paso espera aprobación)
+
+Va ordenada alrededor de la pregunta central (GC-07).
+
+1. **Completar el reconocimiento** con la versión 2026-11-19 y los tres orígenes.
+   Solo lee. Toma de 15 minutos a una hora, según pese la carpeta legal.
+2. **Etapa 2: huellas y texto digital.** Corre en el PC, sin IA y sin instalar nada:
+   - el SHA-256 de cada archivo: confirma los duplicados y es la prueba de que los
+     originales no cambiaron;
+   - cada PDF de los ZIP se lee en memoria, sin descomprimirlo al disco: su huella,
+     sus páginas y cuáles tienen texto;
+   - el texto digital de cada página va a la base, con su camino al original
+     (origen → ZIP → archivo → página) y el método con que salió;
+   - la clasificación por el nombre, donde el nombre lo diga (FEV, HEV, EPI…);
+   - entrega `INVENTARIO_DOCUMENTAL.xlsx` y `DOCUMENTOS_PENDIENTES_DE_REVISION`.
+
+   Primero se corre un piloto con 1 ZIP (G-31). La corrida completa se estima en 2 a
+   4 horas de máquina; el piloto lo mide. Se puede cortar y sigue donde quedó.
+3. **Etapa 3: la parte legal** (origen 3). Se ubican:
+   - la demanda y sus pretensiones;
+   - la reclamación y su constancia de envío;
+   - la respuesta de Comparta con la glosa.
+
+   Con eso se arma la relación exacta de facturas reclamadas, con documento y página.
+4. **Etapa 4: el cruce.** De cada factura:
+   - qué soportes hay, por tipo;
+   - si están en lo que se envió;
+   - qué pide el Anexo Técnico 5 para ese servicio, tomado del texto oficial;
+   - qué falta.
+5. **OCR solo donde haga falta.** Antes se mide con un piloto. Yesid lo aprobó el 19-11
+   (GC-08) y quedó en la etapa 5, sin instalar Tesseract. Nada va a C:. Los datos
+   críticos de un OCR dudoso (números, valores, fechas) se marcan para revisarlos a
+   mano.
+6. **Después**, las etapas 7 a 11 del encargo:
+   - la auditoría económica y la de glosas;
+   - el cruce integral y el análisis probatorio;
+   - la preparación para conciliar, con los entregables de GC-05.
+
+**Lo que va a la IA, y cómo (GC-03):**
+- Lo que se puede hacer con un programa se hace en el PC: el inventario, las huellas,
+  el texto, el OCR local y los cruces de números.
+- A este chat solo llegan cifras y formas de nombres.
+- Para que Claude lea la demanda o la glosa, se muestra solo el texto necesario. Los
+  nombres y las cédulas de los pacientes van cambiados por un código interno
+  (P-00001), y la tabla de equivalencias se queda en el PC. Esto, solo con la
+  autorización de Yesid.
+- Ninguna historia clínica completa sale del PC. Si hace falta ver una página
+  clínica, se pide permiso para esa página, diciendo cuál es y por qué.
+- Cada envío se anota en `BITACORA_PROCESAMIENTO`: qué se mandó, cuántas páginas,
+  por qué y quién lo autorizó.
+- **El 19-11 Yesid autorizó que Claude lea los documentos legales (GC-08).** Ese día
+  subió al chat:
+  - los dos resúmenes del reconocimiento;
+  - la lista de los archivos que no son ZIP;
+  - el texto entero de la RCG2964;
+  - el índice del expediente;
+  - el paquete `RAR_012.zip`: la demanda, el FUPD y el FUPRR, la RRR0827 en PDF y en
+    Word, las dos sábanas, el CSV de la acreencia, el formulario de radicación, la
+    constancia, la evidencia de FileZilla y de la copia del CD, los acuses de notificación
+    y el auto admisorio.
+
+## Limitaciones conocidas
+
+- **Este chat es de la nube** (claude.ai/code): no ve D: (G-07). La herramienta la
+  corre Yesid en el PC, o una sesión local de la app de escritorio de Claude, que sí
+  ve el disco y pide permiso antes de cada comando.
+- **El C: del PC tiene poco espacio**: 6,80 GB libres el 18-11 y 16,99 GB el 19-11.
+  Nada del proyecto se escribe en C:. D: tenía 319,22 GB libres el 19-11.
+- **El OCR no necesita instalar Tesseract** (lo comprobó Claude el 19-11):
+  - el PyMuPDF 1.28.2 del PC trae el motor de OCR adentro y solo le falta el idioma
+    español, `spa.traineddata` (18 MB);
+  - se guarda en `D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\tessdata`,
+    y la etapa 5 lo baja sola con `--bajar-idioma`;
+  - en la prueba, una factura escaneada inventada salió completa en 0,7 segundos.
+  - Faltan Tesseract y OCRmyPDF, y también Ghostscript, Poppler, qpdf, 7-Zip,
+    LibreOffice, python-docx, pandas y OpenCV. Hay Python 3.12 con PyMuPDF,
+    pdfplumber, PyPDF2, openpyxl y Pillow, más Node 20, WinRAR, Excel y Word.
+  - 7-Zip no hace falta: Python abrió los 4.456 ZIP.
+- **Casi todos los PDF son escaneados.** La etapa 2 los contó: 2.820 de los 2.890
+  distintos. Ningún nombre de adentro empieza con un código de soporte (FEV, HEV,
+  EPI…): el tipo de cada soporte sale del OCR.
+- **Casi todo es copia.** La etapa 2 lo confirmó con las huellas: 0,84 GB distintos de
+  199,98 GB.
+- **No hay XML de factura ni RIPS** en los orígenes 1 y 2. Para «¿existe XML?» la
+  respuesta, por ahora, es «no está en estas carpetas».
+- **Lo que se adjunta en un chat de Claude sale del PC.** Las 8 carpetas del Temp del
+  18-11, de las 14:56, parecen copias que hizo la app de Claude al adjuntar archivos
+  en un chat (sin comprobar). Mejor no adjuntar soportes.

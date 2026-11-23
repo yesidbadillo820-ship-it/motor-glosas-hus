@@ -54,7 +54,13 @@ def _plano(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip().upper()
 
 
-def _excel(valor=35136, fecha_rec="08/09/2026", hoja="INICIAL", fecha_dgh="08/09/2026"):
+def _excel(
+    valor=35136,
+    fecha_rec="08/09/2026",
+    hoja="INICIAL",
+    fecha_dgh="08/09/2026",
+    fecha_rad="28/08/2026",
+):
     wb = Workbook()
     h1 = wb.active
     h1.title = hoja
@@ -63,7 +69,7 @@ def _excel(valor=35136, fecha_rec="08/09/2026", hoja="INICIAL", fecha_dgh="08/09
         [
             "YESID PEREZ",
             "16/09/2026",
-            "28/08/2026",
+            fecha_rad,
             fecha_dgh,
             fecha_rec,
             "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD",
@@ -711,3 +717,232 @@ def test_la_pantalla_avisa_la_glosa_sin_hoja_anotada(client, db_session, llamada
     assert "guardado $35.136 · el archivo trae $35.137" in html, html
     assert "Se pasaron a RATIFICADA" not in html
     assert "1 glosa ya estaba contestada." in html
+
+
+# ── 17-11-2026: una glosa ratificada no sale extemporánea al re-analizarla ───
+#
+# Recorrido paso a paso, paso 8. Se pasó una factura de prueba por toda la
+# cadena: radicada, glosada a tiempo, contestada y luego ratificada. La hoja de
+# ratificadas del libro de Cartera no trae la fecha en que se radicó la factura.
+#
+# El 17-11 esa fecha se borraba de la glosa al pasar a RATIFICADA. Se probó
+# conservarla y se quitó: la fecha de recepción pasa a ser la de la
+# ratificación, y «Re-analizar» contaba los días hábiles entre las dos. Con la
+# de radicación guardada escribía RE9502 («glosa no procede, aceptación
+# tácita») en una glosa que había llegado a tiempo.
+#
+# 18-11-2026 (MC-24). Yesid decidió qué se conserva de la primera respuesta:
+# «todo porque es lo que se va a llevar a conciliar». La fecha ya no se borra,
+# y lo que se cuida es otra cosa: que nadie la use para contar el plazo
+# (`glosa_ratificada.radicacion_para_el_plazo`). Estas pruebas cuidan que nadie
+# le quite esa regla a un camino sin mirar la extemporaneidad.
+
+
+def _contestada_y_luego_ratificada(client, db_session):  # noqa: F811
+    """La glosa llega a los 7 días hábiles de radicada la factura (28-08 →
+    08-09), se defiende, y la ratificación llega el 20-10: a más de 20 días
+    hábiles de la radicación. La fila de la ratificación no trae esa fecha."""
+    _importar(db_session)
+    _reanalizar(client, _la_glosa(db_session))
+    antes = _la_glosa(db_session)
+    assert antes.fecha_radicacion_factura is not None
+    assert "EXTEMPOR" not in _plano(antes.dictamen)
+    _importar(db_session, hoja="R", fecha_rec="20/10/2026", fecha_dgh="20/10/2026", fecha_rad=None)
+    return _la_glosa(db_session)
+
+
+def test_la_ratificada_conserva_la_radicacion_y_no_la_cuenta_en_el_plazo(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    from app.services.glosa_ratificada import radicacion_para_el_plazo
+    from app.services.glosa_service import DIAS_HABILES_LIMITE_EXTEMPORANEA
+    from app.services.recepcion_service import _dias_habiles
+
+    g = _contestada_y_luego_ratificada(client, db_session)
+    assert g.estado == "RATIFICADA"  # P-93: se hace como antes
+    # MC-24: la fecha de la primera etapa sigue en la glosa…
+    assert f"{g.fecha_radicacion_factura:%d/%m/%Y}" == "28/08/2026"
+    # …y con la recepción guardada, que ya es la de la ratificación, daría una
+    # extemporaneidad que no es: la glosa inicial llegó a los 7 días hábiles.
+    assert f"{g.fecha_recepcion:%d/%m/%Y}" == "20/10/2026"
+    dias = _dias_habiles(g.fecha_radicacion_factura, g.fecha_recepcion)
+    assert dias > DIAS_HABILES_LIMITE_EXTEMPORANEA, dias
+    # Por eso no entra a la cuenta del plazo.
+    assert radicacion_para_el_plazo(g) is None
+
+
+def test_re_analizar_la_ratificada_no_escribe_extemporaneidad(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    g = _contestada_y_luego_ratificada(client, db_session)
+
+    _reanalizar(client, g)
+
+    despues = _la_glosa(db_session)
+    assert despues.codigo_respuesta != "RE9502", despues.codigo_respuesta
+    papel = _plano(despues.dictamen)
+    assert "EXTEMPOR" not in papel and "ACEPTACIÓN TÁCITA" not in papel
+
+
+# ── 17-11-2026 (P-221): «Re-analizar» una ratificada la rehace como ratificada ──
+#
+# Yesid, 17-11-2026: «dale, arregle lo de P-221». La glosa que llega ratificada
+# queda con su texto fijo, pero la flecha de «Analizar» la rehacía con la etapa
+# guardada, «RESPUESTA A GLOSA»: el texto de ratificada se cambiaba por una
+# defensa de respuesta inicial. La regla está en `services/glosa_ratificada.py`.
+
+RATIFICADA_DEL_AREA = "SE MANTIENE LA RESPUESTA DADA"
+
+
+def _es_la_respuesta_de_ratificada(glosa) -> bool:
+    papel = _plano(glosa.dictamen)
+    return "GLOSA RATIFICADA" in papel and RATIFICADA_DEL_AREA in papel
+
+
+def test_re_analizar_la_ratificada_escribe_la_respuesta_de_ratificada(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    g = _contestada_y_luego_ratificada(client, db_session)
+    ia_antes = len(llamadas_ia)
+
+    _reanalizar(client, g)
+
+    despues = _la_glosa(db_session)
+    assert _es_la_respuesta_de_ratificada(despues), _plano(despues.dictamen)[:300]
+    # No es la defensa de respuesta inicial que escribía la IA de la prueba.
+    assert "SE SOLICITA EL LEVANTAMIENTO TOTAL" not in _plano(despues.dictamen)
+    assert (despues.estado, despues.codigo_respuesta) == ("RATIFICADA", "RE9901")
+    # La ratificada de una EPS va con el texto fijo del área: no gasta IA.
+    assert len(llamadas_ia) == ia_antes
+
+
+def test_la_ratificada_marcada_respondida_se_sigue_rehaciendo_como_ratificada(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Al marcarla respondida el estado deja de decir RATIFICADA. El motor
+    conserva por cuál hoja entró, y con eso la sigue tratando como ratificación."""
+    g = _contestada_y_luego_ratificada(client, db_session)
+    r = client.post(f"/workflow/{g.id}/transicionar", json={"hacia": "RESPONDIDA", "nota": "ok"})
+    assert r.status_code == 200, r.text
+    marcada = _la_glosa(db_session)
+    assert (marcada.estado, marcada.etapa_recepcion) == ("RESPONDIDA", "RATIFICADA")
+    ia_antes = len(llamadas_ia)
+
+    _reanalizar(client, marcada)
+
+    despues = _la_glosa(db_session)
+    assert _es_la_respuesta_de_ratificada(despues), _plano(despues.dictamen)[:300]
+    assert despues.estado == "RESPONDIDA" and len(llamadas_ia) == ia_antes
+
+
+def test_la_glosa_dice_con_que_etapa_se_va_a_rehacer(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Lo que la pantalla muestra en la pastilla «Etapa» antes de la flecha."""
+    _importar(db_session)
+    g = _la_glosa(db_session)
+    antes = client.get(f"/glosas/{g.id}").json()
+    assert (antes["etapa"], antes["etapa_al_reanalizar"]) == (
+        "RESPUESTA A GLOSA",
+        "RESPUESTA A GLOSA",
+    )
+
+    _reanalizar(client, g)
+    _importar(db_session, hoja="R", fecha_rec="20/10/2026", fecha_dgh="20/10/2026", fecha_rad=None)
+
+    despues = client.get(f"/glosas/{g.id}").json()
+    # Lo guardado no se toca: solo cambia con qué etapa se pide el escrito.
+    assert (despues["etapa"], despues["etapa_al_reanalizar"]) == (
+        "RESPUESTA A GLOSA",
+        "RATIFICACION",
+    )
+
+
+def test_una_glosa_sin_ratificar_se_rehace_como_antes(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    _importar(db_session)
+    g = _la_glosa(db_session)
+    ia_antes = len(llamadas_ia)
+
+    _reanalizar(client, g)
+
+    despues = _la_glosa(db_session)
+    assert len(llamadas_ia) > ia_antes
+    assert not _es_la_respuesta_de_ratificada(despues)
+    assert "SE SOLICITA EL LEVANTAMIENTO TOTAL" in _plano(despues.dictamen)
+
+
+def test_la_ratificada_de_una_aseguradora_se_analiza_como_ratificacion(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """Con una aseguradora la ratificación no va con el texto fijo: el motor
+    analiza el motivo (decisión del área, 25-08-2026). También ahí la flecha
+    la rehace como ratificación, y esa sí llama a la IA."""
+    g = _contestada_y_luego_ratificada(client, db_session)
+    g.eps = "COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT"
+    db_session.commit()
+    ia_antes = len(llamadas_ia)
+
+    _reanalizar(client, g)
+
+    despues = _la_glosa(db_session)
+    papel = _plano(despues.dictamen)
+    assert len(llamadas_ia) > ia_antes
+    assert "GLOSA RATIFICADA - SE MANTIENE RESPUESTA INICIAL" in papel, papel[:300]
+    assert (despues.estado, despues.codigo_respuesta) == ("RATIFICADA", "RE9901")
+
+
+def test_la_auditoria_previa_de_una_ratificada_sigue_siendo_un_diagnostico(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """«Auditoría previa» (panel «Reanalizar») es un análisis interno, no una
+    respuesta: va con la etapa guardada, como antes de P-221. Con la de
+    ratificación salía el texto fijo de ratificada bajo el título «Diagnóstico
+    neutral», y el gestor se quedaba sin diagnóstico."""
+    g = _contestada_y_luego_ratificada(client, db_session)
+    ia_antes = len(llamadas_ia)
+
+    _reanalizar(client, g, modo_respuesta="auditoria_previa")
+
+    despues = _la_glosa(db_session)
+    papel = _plano(despues.dictamen)
+    assert "AUDITORÍA PREVIA" in papel, papel[:300]
+    # Lo escribe la IA, como antes; no es el texto fijo de ratificada.
+    assert len(llamadas_ia) > ia_antes
+    assert despues.modelo_ia != "texto_fijo" and RATIFICADA_DEL_AREA not in papel, papel[:400]
+    # No es una respuesta: ni el estado ni el código cambian.
+    assert (despues.estado, despues.codigo_respuesta) == ("RATIFICADA", "RE9901")
+
+
+def test_el_lote_tambien_rehace_la_ratificada_como_ratificada(
+    client,  # noqa: F811
+    db_session,  # noqa: F811
+    llamadas_ia,  # noqa: F811
+):
+    """«Regenerar» en lote pasaba por el mismo hueco."""
+    g = _contestada_y_luego_ratificada(client, db_session)
+    ia_antes = len(llamadas_ia)
+
+    r = client.post("/glosas/generar-lote", json={"glosa_ids": [g.id], "sobrescribir": True})
+
+    assert r.status_code == 200, r.text
+    despues = _la_glosa(db_session)
+    assert _es_la_respuesta_de_ratificada(despues), (r.json(), _plano(despues.dictamen)[:300])
+    assert len(llamadas_ia) == ia_antes

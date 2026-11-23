@@ -13984,6 +13984,41 @@ def trae_la_formula_del_auditor(texto: str) -> bool:
     return bool(_RE_LA_FORMULA_DEL_AUDITOR.search(re.sub(r"<[^>]+>", " ", texto or "")))
 
 
+# ── Sin la fórmula, NO LISTO (23-11-2026, P-186, PN-77) ──────────────────────
+# Yesid escogió «NO LISTO (Recomendado)». En las corridas de la batería «al
+# límite», los 13 escritos que se quedaron sin la fórmula estaban mal (L002,
+# L011, L087…). El motor se la pide a la IA una vez (`defecto_del_caso_que_decide_
+# el_auditor`); si el escrito final sigue sin ella, queda NO LISTO con su recuadro.
+# Es una comprobación de lo que el escrito trae, no una red: no cambia el texto.
+def _sin_la_formula_del_auditor(dictamen_html: str) -> bool:
+    """¿El escrito del hospital (la argumentación, no los avisos) se quedó sin la
+    fórmula del 30-09?"""
+    from app.services.dictamen_secciones import argumentacion_html
+
+    argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
+    return not trae_la_formula_del_auditor(argumento)
+
+
+def _aviso_sin_la_formula(lo_que_precisa: str, oracion: str) -> str:
+    """El recuadro rojo de P-186: su título es la marca de `marcas_de_bloqueo`."""
+    from html import escape as html_escape
+
+    agregue = (
+        f" Agregue esta oración antes de radicar, o vuelva a analizar: «{html_escape(oracion)}»"
+        if oracion
+        else " Agréguelo antes de radicar, o vuelva a analizar."
+    )
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NO DICE QUÉ HARÁ EL '
+        "HOSPITAL SI SE CONFIRMA</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        f"La entidad precisa {lo_que_precisa}, y el escrito no dice qué hará el hospital "
+        "si se confirma, y no se leyó ningún registro." + agregue + "</p></div>"
+    )
+
+
 def _como_va_la_formula(oracion: str) -> str:
     """Los dos renglones que cierran la regla del caso desde el 13-11-2026: la
     oración de la fórmula, dictada, y lo que el hospital tampoco dice de sí mismo.
@@ -16060,6 +16095,8 @@ class GlosaService:
         # autodespliegue reiniciándolo por «muerto». Se calienta aquí, en un
         # hilo aparte, y se espera: las preguntas de abajo ven los mismos
         # soportes de siempre. Sin factura nadie le pregunta y no se recorre.
+        # (19-11-2026: frío es ya más de 26 h, `HORAS_QUE_VALE_EL_INDICE`: de
+        # día no se recorre, solo si el recorrido de la madrugada no se hizo.)
         # Va antes de escribir en `self`, por lo que explica la nota de abajo.
         # Un cambio que trae (revisión del 14-10): la fecha del RIPS de abajo
         # usa `auto_rebuild=False` y antes leía el índice viejo; ahora lo lee
@@ -18682,6 +18719,31 @@ class GlosaService:
                         )
             except Exception as _e_route:
                 logger.debug(f"[ROUTING-IA] error calculando complejidad: {_e_route}")
+
+            # 17-11-2026 — «IA de pago» para ESTE análisis (Yesid: «PASA ESTAS 15
+            # POR LA IA DE PAGO PARA QUE SU RESPUESTA SEA MAS CERTERA»). Lo pide
+            # el administrador en «Analizar glosa» (`preferencia_ia.PAGO`). Es un
+            # dato, no otra red: el caso se trata como el complejo, que ya
+            # escribe Claude, con su mismo respaldo y su misma caché. Si el
+            # enrutador ya escogió un Claude (Sonnet u Opus), se respeta; el
+            # Haiku de los casos livianos sube a Sonnet.
+            try:
+                from app.services import preferencia_ia as _pref_pago
+
+                if (
+                    _pref_pago.ia_de_pago()
+                    and self.anthropic_key
+                    and (not _modelo_override or "haiku" in str(_modelo_override))
+                ):
+                    _modelo_override = self.anthropic_model or "claude-sonnet-5"
+                    logger.warning(
+                        "[ROUTING-IA] IA DE PAGO — la pidió el administrador para este "
+                        f"análisis; escribe {_modelo_override}."
+                    )
+            except Exception as _e_pago:
+                logger.debug(
+                    f"[ROUTING-IA] no se pudo leer la preferencia de IA de pago: {_e_pago}"
+                )
 
             # ═══════════════════════════════════════════════════════════
             #  R-CEREBRO #10: Skip Claude (dictamen directo sin tokens).
@@ -23725,6 +23787,12 @@ class GlosaService:
                         + " antes de radicar."
                         "</p></div>"
                     )
+                elif not tiene_pdf and _sin_la_formula_del_auditor(dictamen):
+                    # P-186 (PN-77): sin negar, pero sin la fórmula: NO LISTO.
+                    dictamen = dictamen + _aviso_sin_la_formula(
+                        "un cobro doble",
+                        oracion_de_la_formula(texto_base or "", str(codigo_det or "")),
+                    )
                 logger.info("[COBRO-DOBLE] la entidad precisa un cobro doble — decide el auditor")
         except Exception as _e_cd:
             logger.debug(f"[COBRO-DOBLE] aviso no agregado: {_e_cd}")
@@ -23786,6 +23854,12 @@ class GlosaService:
                         "pruebe), y no se leyó ningún registro del servicio. Quite esa frase "
                         "o anexe el registro antes de radicar."
                         "</p></div>"
+                    )
+                elif not tiene_pdf and _sin_la_formula_del_auditor(dictamen):
+                    # P-186 (PN-77): sin negar, pero sin la fórmula: NO LISTO.
+                    dictamen = dictamen + _aviso_sin_la_formula(
+                        "una diferencia de cantidades",
+                        oracion_de_la_formula(texto_base or "", str(codigo_det or "")),
                     )
                 logger.info(
                     "[CANTIDADES] la entidad precisa una diferencia de cantidades — decide el "

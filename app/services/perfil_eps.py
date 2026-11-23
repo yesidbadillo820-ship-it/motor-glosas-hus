@@ -103,7 +103,7 @@ PERFILES_EPS: dict[str, dict] = {
         # día no había contrato. El contrato que rige lo pone la ficha por fecha.
         "tactica_recomendada": (
             "Si el BLOQUE 1 (DATOS DEL CASO) trae número de contrato, refiérelo; "
-            "si dice NO AFIRMAR o SIN CONTRATO, no nombres contrato. Dec. "
+            "si no trae número de contrato o dice SIN CONTRATO, no nombres contrato. Dec. "
             "1795/2000, Acuerdo 002/2001 FF.MM. Tono formal institucional entre "
             "entidades estatales."
         ),
@@ -120,7 +120,7 @@ PERFILES_EPS: dict[str, dict] = {
         ),
         "tactica_recomendada": (
             "Si el BLOQUE 1 (DATOS DEL CASO) trae número de contrato, refiérelo; "
-            "si dice NO AFIRMAR o SIN CONTRATO, no nombres contrato. Res. "
+            "si no trae número de contrato o dice SIN CONTRATO, no nombres contrato. Res. "
             "00011/2025, Ley 352/1997. Tono formal institucional."
         ),
         "evitar": "Confundir con normativa de EPS regulares.",

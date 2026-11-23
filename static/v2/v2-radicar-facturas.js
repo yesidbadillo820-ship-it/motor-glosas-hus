@@ -655,6 +655,9 @@
     }
     return (
       deQuien +
+      // 18-11-2026: si el servidor dejó de contestar a la mitad, se dice arriba
+      // cuántas quedaron sin armar. Antes ese aviso solo salía si no se armó nada.
+      (r.mensaje ? '<div class="rf-aviso" role="alert">' + esc(r.mensaje) + '</div>' : '') +
       '<div class="stat-grid">' +
       V2.tarjeta({ etiqueta: 'Armadas', valor: V2.num(r.armadas), tono: r.armadas ? 'verde' : 'gris', pie: 'Carpetas nuevas de este armado' }) +
       V2.tarjeta({ etiqueta: 'Ya tenían paquete', valor: V2.num(r.ya_estaban), tono: 'gris', pie: 'De hoy o de otro día: no se repiten' }) +

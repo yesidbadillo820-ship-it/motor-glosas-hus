@@ -358,7 +358,7 @@ def glosas_por_retomar(db, rec) -> list[int]:
     esperan soportes o al gestor: ver `ESTADOS_QUE_SE_RETOMAN`)."""
     from app.models.db import GlosaRecord
     from app.services.auto_responder_service import dictamen_ya_es_respuesta
-    from app.services.ia_auditora_proactiva import sin_dictamen_de_verdad
+    from app.services.ia_auditora_proactiva import con_su_valor, sin_dictamen_de_verdad
 
     ids = ids_de_la_importacion(rec)
     if not ids:
@@ -368,6 +368,8 @@ def glosas_por_retomar(db, rec) -> list[int]:
         .filter(GlosaRecord.id.in_(ids))
         .filter(GlosaRecord.estado.in_(sorted(ESTADOS_QUE_SE_RETOMAN)))
         .filter(sin_dictamen_de_verdad())
+        # PN-58: la glosa en $0 espera su valor; no se le paga un escrito.
+        .filter(con_su_valor())
         .order_by(GlosaRecord.id)
         .all()
     )

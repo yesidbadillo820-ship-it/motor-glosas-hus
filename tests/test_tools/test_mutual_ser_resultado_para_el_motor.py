@@ -522,9 +522,14 @@ def motor_de_verdad(monkeypatch):
         procesos_entrada, "lanzar", lambda pid, contenido: procesos_entrada.correr(pid, contenido)
     )
     monkeypatch.setattr(get_settings(), "agente_lotes_token", "llave-del-agente", raising=False)
-    gestor = UsuarioRecord(id=5, email="gestor@hus.test", nombre="Gestor", rol="AUDITOR", activo=1)
+    # 20-11-2026 (PN-63), Yesid: «Opciones que deben ocultarse al Gestor: Subir
+    # Excel». El libro de Cartera y la revisión previa son de «Subir Excel»: los
+    # hace coordinación, y al gestor el motor le contesta 403.
+    coordinacion = UsuarioRecord(
+        id=5, email="coord@hus.test", nombre="Coordinación", rol="COORDINADOR", activo=1
+    )
     app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_usuario_actual] = lambda: gestor
+    app.dependency_overrides[get_usuario_actual] = lambda: coordinacion
     cliente = TestClient(app)
 
     class _Puente(BaseHTTPRequestHandler):
@@ -568,7 +573,7 @@ def test_de_punta_a_punta_subir_el_excel_revisar_en_el_portal_y_ver_el_buzon(
     cliente, db, url = motor_de_verdad
     from app.models.db import SugerenciaRecord
 
-    # 1. El auditor sube el libro de Cartera.
+    # 1. Coordinación sube el libro de Cartera (PN-63: el gestor ya no lo sube).
     libro = _libro_de_cartera(
         tmp_path / "GLOSAS_Y_DEVOLUCIONES_06_NOVIEMBRE.xlsx",
         [("TA2901", "A1", 100000), ("TA2901", "A2", 29000), ("TA0201", "B1", 31000)],

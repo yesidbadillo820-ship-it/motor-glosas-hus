@@ -164,7 +164,10 @@ const REVISAR = {
   await page.selectOption('#rf-entidad', 'NUEVA EPS');
   await page.waitForSelector('#rf-lista table');
   await page.selectOption('#rf-mes', '2026-11');
-  await page.waitForSelector('#rf-armar-btn');
+  // El botón sale primero apagado, con «Revisando las facturas de…», y cambia
+  // cuando llega la respuesta: se espera a que esté prendido antes de leerlo
+  // (17-11-2026: con la máquina ocupada, la prueba lo leía antes de tiempo).
+  await page.waitForSelector('#rf-armar-btn:not([disabled])', { timeout: 15000 });
   salida.boton_armar = (await page.textContent('#rf-armar-btn')).trim();
   await page.click('#rf-armar-btn');
   await page.waitForSelector('#rf-lista-btn', { timeout: 15000 });

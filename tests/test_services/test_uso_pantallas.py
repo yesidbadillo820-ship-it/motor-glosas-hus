@@ -122,11 +122,17 @@ def test_anotar_no_toca_la_base_y_volcar_escribe_la_suma(db):
 def test_cuando_toca_escribir(db, monkeypatch):
     monkeypatch.setattr(uso_pantallas, "VOLCAR_DESDE", 3)
     uso_pantallas.volcar(db)  # deja el reloj en cero
+    # El reloj con que falló el gate del 18-11-2026: (970,83 + 60) - 970,83 da
+    # 59,999999999999886 y no 60, así que mirar justo en el borde falla en uno de
+    # cada cincuenta relojes. Se fija ese valor para que la prueba sea la misma
+    # en cada corrida.
+    monkeypatch.setattr(uso_pantallas, "_ultimo_volcado", [970.830138121])
     ahora = uso_pantallas._ultimo_volcado[0]
     assert uso_pantallas.toca_volcar(ahora + 1) is False  # no hay nada anotado
     uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
     assert uso_pantallas.toca_volcar(ahora + 1) is False
-    assert uso_pantallas.toca_volcar(ahora + uso_pantallas.VOLCAR_CADA_SEGUNDOS) is True
+    # Pasado el minuto, toca. Se mira un segundo después, no justo en el borde.
+    assert uso_pantallas.toca_volcar(ahora + uso_pantallas.VOLCAR_CADA_SEGUNDOS + 1) is True
     uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
     uso_pantallas.anotar("bandeja", "AUDITOR", hoy=HOY)
     assert uso_pantallas.toca_volcar(ahora + 1) is True  # ya se juntaron 3

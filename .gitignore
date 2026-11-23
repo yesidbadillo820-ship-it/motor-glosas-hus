@@ -143,6 +143,10 @@ static/noruego/
 # a partir del CSV que exporta el usuario. Es un archivo derivado, no se versiona.
 static/mercados/
 
+# Página del bot del oro: se genera con `python -m mercados.oro exportar` con los
+# datos del día. Es un archivo derivado, no se versiona.
+static/oro/
+
 # Credenciales de los gestores — NUNCA versionadas (11-09-2026).
 # `docs/usuarios_motor_glosas.xlsx` trae el nombre, el correo y la contraseña
 # inicial de cada uno de los 29 usuarios del HUS. Estuvo en el repositorio

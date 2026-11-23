@@ -209,6 +209,52 @@ def test_el_gestor_no_busca_por_el_nombre_de_un_paciente_que_no_ve(como, db_sess
     assert {ajena.id, propia.id} <= {i["id"] for i in todas["items"]}
 
 
+# ── F3 (revisión del 20-11-2026, 3.3): «No busca por código de glosa» ─────
+
+
+def test_se_busca_por_el_numero_de_la_glosa_con_numeral(como, db_session):
+    """«Acepta también #8814»: el número que sale en la ficha («Glosa #8814»)."""
+    una = _glosa(db_session, factura="HUS0000999141")
+    _glosa(db_session, factura="HUS0000999142")
+    for q in (f"#{una.id}", f"# {una.id}"):
+        r = como(GESTOR).get("/bandeja-glosas", params={"q": q}).json()
+        assert [i["id"] for i in r["items"]] == [una.id], q
+
+
+def test_el_numero_de_glosa_no_abre_lo_ajeno(como, db_session):
+    """El numeral no se salta la regla de quién ve qué."""
+    ajena = _glosa(
+        db_session,
+        factura="HUS0000999143",
+        auditor_email=OTRO["email"],
+        gestor_nombre="Gestora Dos",
+    )
+    assert como(GESTOR).get("/bandeja-glosas", params={"q": f"#{ajena.id}"}).json()["total"] == 0
+    todas = (
+        como(COORDINACION)
+        .get("/bandeja-glosas", params={"alcance": "todas", "q": f"#{ajena.id}"})
+        .json()
+    )
+    assert [i["id"] for i in todas["items"]] == [ajena.id]
+
+
+def test_se_busca_por_el_nit_de_la_entidad(como, db_session):
+    """«Acepta también […] el NIT». NIT inventados."""
+    con_nit = _glosa(db_session, factura="HUS0000999144", tercero_nit="900000001-1")
+    _glosa(db_session, factura="HUS0000999145", tercero_nit="800000002-2")
+    r = como(GESTOR).get("/bandeja-glosas", params={"q": "900000001"}).json()
+    assert [i["id"] for i in r["items"]] == [con_nit.id]
+
+
+@pytest.mark.parametrize("q", ["#", "#abc", "#12345678901234567890", "#²"])
+def test_un_numeral_que_no_es_un_numero_busca_como_texto(como, db_session, q):
+    """Sin reventar: un número larguísimo o raro no se le pasa a la base."""
+    _glosa(db_session, factura="HUS0000999146")
+    r = como(GESTOR).get("/bandeja-glosas", params={"q": q})
+    assert r.status_code == 200, r.text
+    assert r.json()["total"] == 0
+
+
 def test_filtros_de_entidad_estado_y_veredicto(como, db_session):
     a = _glosa(db_session, factura="HUS0000999101", eps="SANITAS")
     b = _glosa(db_session, factura="HUS0000999102", veredicto_radicar="LISTO")
@@ -518,6 +564,25 @@ def test_la_ficha_de_una_glosa_ajena_no_muestra_el_paciente(como, db_session):
     g = _glosa(db_session, auditor_email=OTRO["email"], gestor_nombre="Gestora Dos")
     f = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()
     assert f["caso"]["paciente"] != "PACIENTE DE PRUEBA" and f["caso"]["paciente_completo"] is False
+
+
+@pytest.mark.parametrize(
+    "datos,esperado",
+    [
+        (dict(dictamen=None), False),
+        (dict(dictamen="<p>GLOSA REQUIERE SOPORTES: PENDIENTE DE ANÁLISIS.</p>"), False),
+        (dict(dictamen="<p>LA ESE HUS NO ACEPTA LA GLOSA POR LA TARIFA PACTADA.</p>"), True),
+        (dict(dictamen=None, estado="RESPONDIDA"), True),
+        (dict(dictamen=None, workflow_state="APROBADA"), True),
+    ],
+)
+def test_la_ficha_dice_si_la_glosa_tiene_respuesta(como, db_session, datos, esperado):
+    """PN-69: sin respuesta en el motor (ni escrito ni la marca de respondida),
+    «Marcar radicada» pide el motivo. La ficha lo dice con la misma regla del
+    motor (`bandeja_glosas.tiene_respuesta`, que prueba test_marcar_radicada)."""
+    g = _glosa(db_session, **datos)
+    f = como(GESTOR).get(f"/bandeja-glosas/{g.id}").json()
+    assert f["caso"]["con_respuesta"] is esperado
 
 
 def test_la_ficha_que_no_existe(como, db_session):

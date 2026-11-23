@@ -644,6 +644,9 @@ class GlosaExpedienteOut(BaseModel):
     valor_objetado: Optional[float] = None
     valor_aceptado: Optional[float] = None
     etapa: Optional[str] = None
+    #: La etapa con que «Re-analizar» rehace el escrito: la guardada, o
+    #: RATIFICACION si la entidad ya ratificó la glosa (P-221, 17-11-2026).
+    etapa_al_reanalizar: Optional[str] = None
     estado: Optional[str] = None
     factura: Optional[str] = None
     creado_en: Optional[str] = None
@@ -661,6 +664,10 @@ class GlosaExpedienteOut(BaseModel):
     consecutivo_dgh: Optional[str] = None
     gestor_nombre: Optional[str] = None
     fecha_radicacion_factura: Optional[str] = None
+    #: La radicación de la factura que cuenta el plazo en «Analizar»: la misma
+    #: de arriba, o nada si la glosa pasó por la hoja de ratificadas (MC-24,
+    #: 18-11-2026: su fecha se conserva, pero no mide el plazo).
+    radicacion_para_el_plazo: Optional[str] = None
     fecha_documento_dgh: Optional[str] = None
     fecha_recepcion: Optional[str] = None
     fecha_entrega: Optional[str] = None

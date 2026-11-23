@@ -11,6 +11,7 @@ Lo que pidió Yesid y estas pruebas cuidan:
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -52,13 +53,23 @@ def _h(regla, entidad, factura="HUS0000000001", valor=1000.0):
     )
 
 
-def _registrar(db, hallazgos, corrieron=None, entidades=None, codigo="PRC-1"):
-    incs = buzon.agrupar(hallazgos, REGLAS, BOT)
+# 17-11-2026: ninguna regla de la entrada única es hoy de código. La de la ficha
+# lo fue hasta que la búsqueda pasó a ir por el NIT; ahora la arregla Cartera en
+# la ficha. El buzón sigue teniendo la categoría (la usan otros robots): se
+# prueba con una regla armada aquí.
+REGLAS_CON_UNA_DE_CODIGO = {
+    **REGLAS,
+    "REGLA_DE_CODIGO": replace(REGLAS["FICHA_AMBIGUA"], id="REGLA_DE_CODIGO", categoria="CODIGO"),
+}
+
+
+def _registrar(db, hallazgos, corrieron=None, entidades=None, codigo="PRC-1", reglas=REGLAS):
+    incs = buzon.agrupar(hallazgos, reglas, BOT)
     r = buzon.registrar(
         db,
         incidencias=incs,
         bot=BOT,
-        reglas_que_corrieron=corrieron if corrieron is not None else list(REGLAS),
+        reglas_que_corrieron=corrieron if corrieron is not None else list(reglas),
         entidades_revisadas=entidades
         if entidades is not None
         else sorted({h.entidad for h in hallazgos}),
@@ -192,7 +203,9 @@ def test_volverla_tarea_de_mejora(db):
 
 def test_los_indicadores_y_la_lista(db):
     _registrar(
-        db, [_h("VENCIDA", "FOMAG"), _h("VALOR_NO_CUADRA", "FOMAG"), _h("FICHA_AMBIGUA", "X")]
+        db,
+        [_h("VENCIDA", "FOMAG"), _h("VALOR_NO_CUADRA", "FOMAG"), _h("REGLA_DE_CODIGO", "X")],
+        reglas=REGLAS_CON_UNA_DE_CODIGO,
     )
     db.add(
         SugerenciaRecord(
@@ -212,7 +225,7 @@ def test_los_indicadores_y_la_lista(db):
     assert len(bots) == 3 and bots[0]["gravedad"] == "ALTA"
     personas = buzon.listar(db, origen="HUMANO")
     assert [p["tipo"] for p in personas] == ["BUG"]
-    assert [i["regla"] for i in buzon.listar(db, categoria="CODIGO")] == ["FICHA_AMBIGUA"]
+    assert [i["regla"] for i in buzon.listar(db, categoria="CODIGO")] == ["REGLA_DE_CODIGO"]
 
 
 def test_el_detalle_guardado_tiene_tope_y_lo_dice(db):

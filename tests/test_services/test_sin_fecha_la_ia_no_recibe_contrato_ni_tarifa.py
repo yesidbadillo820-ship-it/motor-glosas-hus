@@ -38,6 +38,7 @@ import pytest
 
 from app.services.glosa_ia_prompts import (
     NO_AFIRMAR_SIN_FECHA,
+    SIN_DATO_SIN_FECHA,
     SYSTEM_BASE,
     build_user_prompt,
     get_contrato,
@@ -71,9 +72,15 @@ class TestSinFechaLaIANoRecibeQueAfirmar:
     def test_contrato_y_tarifa_llegan_como_no_afirmar(self, eps_sin_fecha):
         eps, _ = eps_sin_fecha
         prompt = build_user_prompt(GLOSA, "", "TA0201", eps, valor_objetado="$ 100.000")
-        assert NO_AFIRMAR_SIN_FECHA in _renglon(prompt, "• Contrato")
-        assert NO_AFIRMAR_SIN_FECHA in _renglon(prompt, "• Tarifa pactada")
-        assert NO_AFIRMAR_SIN_FECHA in _renglon(prompt, "• Vigencia contrato")
+        # 19-11-2026 (decisión de Yesid, «Los dos»): en el lote del Dispensario la
+        # IA copió la marca en el escrito («EL CONTRATO Y LA TARIFA SE DECLARAN NO
+        # AFIRMAR (FALTA LA FECHA DEL SERVICIO)»). Ya no la recibe: los tres
+        # renglones llevan la raya y las casillas se piden vacías.
+        assert _renglon(prompt, "• Contrato").endswith(SIN_DATO_SIN_FECHA)
+        assert _renglon(prompt, "• Tarifa pactada").endswith(SIN_DATO_SIN_FECHA)
+        assert _renglon(prompt, "• Vigencia contrato").endswith(SIN_DATO_SIN_FECHA)
+        assert NO_AFIRMAR_SIN_FECHA not in prompt
+        assert "Deja vacíos <contrato> y <tarifa>" in prompt
 
     def test_la_ficha_del_papel_no_entra_al_prompt(self, eps_sin_fecha):
         eps, ficha = eps_sin_fecha
@@ -227,7 +234,11 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
         numero_factura="HUS0000999925",
     )
     resultado = await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
-    assert prompts and NO_AFIRMAR_SIN_FECHA in prompts[0]
+    # 19-11-2026: la IA ya no recibe la marca, sino el aviso de la fecha. La IA de
+    # mentiras de arriba la devuelve igual en las casillas, como una IA vieja: el
+    # papel no la lleva (abajo).
+    assert prompts and "⚠ FALTA LA FECHA DEL SERVICIO" in prompts[0]
+    assert NO_AFIRMAR_SIN_FECHA not in prompts[0]
     papel = resultado.dictamen or ""
     # 14-10-2026 (decisión de Yesid del 14-10, H17): esta prueba fijaba que el
     # recuadro salía con la ficha («CONTRATO CON VIGENCIA TERMINADA…», «…SE LIQUIDA A

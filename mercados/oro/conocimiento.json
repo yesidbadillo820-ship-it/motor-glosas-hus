@@ -1,0 +1,587 @@
+{
+  "titulo": "Base de conocimiento del bot del oro",
+  "armada": "2026-11-19",
+  "como_se_lee": "Cada ficha es UNA afirmación, con su fuente y su página para volver a ella. El campo «tipo» dice cuánto pesa: un estudio académico no vale lo mismo que la guía comercial de un bróker, que gana con cada operación de sus clientes. El campo «comprobacion» dice qué se verificó aparte o cómo lo mide el bot con los datos.",
+  "tipos": {
+    "verificado": "Dato confirmado con la fuente original o con varias fuentes independientes, con su fecha.",
+    "academico": "Estudio académico (revista o documento de trabajo de universidad).",
+    "analisis": "Análisis publicado por un banco o firma de investigación.",
+    "regulador": "Lo dice una autoridad (ESMA, Superintendencia Financiera de Colombia).",
+    "broker": "Guía comercial de un bróker. Útil para saber qué repiten los operadores, pero tiene conflicto de interés.",
+    "tesis": "Trabajo de grado universitario.",
+    "sin_verificar": "Viene de un documento de origen dudoso o mal traducido; la cifra se verificó aparte cuando se pudo."
+  },
+  "documentos": [
+    {
+      "archivo": "ORO.docx",
+      "que_es": "Página de Studocu: «Análisis completo del trading de oro: lógica y estrategias (FIN 2026)», de un curso de la Universidad Estatal de Morgan.",
+      "ojo": "Traducción automática defectuosa: «Delaware» = «de», «Naciones Unidas» = «un», «Alabama» = «al», «estafa» = «con», «paraca» = «para». El razonamiento se entiende; cada cifra se verificó aparte."
+    },
+    {
+      "archivo": "Comercio.docx",
+      "que_es": "VT Markets, «Guía Completa del Oro 2026: Precio, Inversión y Características» (04-02-2026).",
+      "ojo": "Guía comercial de un bróker, con enfoque en México. Sirve como introducción general."
+    },
+    {
+      "archivo": "ES.docx",
+      "que_es": "LiteFinance, «Estrategias de trading de oro: cómo operar XAU/USD con ganancias».",
+      "ojo": "Bróker. Según el pie de la propia página, LiteFinance Global LLC está registrada en San Vicente y las Granadinas."
+    },
+    {
+      "archivo": "c-mo-operar-oro.pdf",
+      "que_es": "FBS, «Cómo operar oro», por Tibisay Ramos Medina (28 páginas).",
+      "ojo": "Bróker. Vino dos veces en el ZIP («c-mo-operar-oro (1).pdf» es idéntico)."
+    },
+    {
+      "archivo": "Understanding-Gold-ESP.pdf",
+      "que_es": "Claude B. Erb y Campbell R. Harvey (Universidad de Duke y NBER), «Understanding Gold», versión del 06-10-2025.",
+      "ojo": "Traducción automática de Google. Es el documento académico más sólido del paquete."
+    },
+    {
+      "archivo": "Tesina-variables-relevantes-y-modelo-Tesina.pdf",
+      "que_es": "Gomis, Noguera y García (prof. Xavier Brun), Universidad Pompeu Fabra, Barcelona, 2012: «Análisis del mercado del oro: variables relevantes y modelo de estimación del precio».",
+      "ojo": "Sus modelos explican el precio en niveles, con R² de hasta 0,94 pero Durbin-Watson de 0,058 a 0,751: autocorrelación fuerte, que los propios autores reconocen."
+    },
+    {
+      "archivo": "T658.152 P153.pdf",
+      "que_es": "Manuela Palacio Pérez, Universidad Tecnológica de Pereira, 2021: «Análisis y estimación del precio del oro como refugio de valor» (ARIMA en SPSS, 2010 y 2020).",
+      "ojo": "Los pronósticos no se compararon contra lo que pasó después."
+    },
+    {
+      "archivo": "T-UIDE-1459.pdf",
+      "que_es": "Nicole Salomé Landeta, Universidad Internacional del Ecuador, 2021: «Gestión del XAUUSD (oro-dólar) en el trading».",
+      "ojo": "Su plan de ganar 4 % diario con tope de pérdida del 10 % exige acertar casi 73 de cada 100 días solo para no perder, y su tabla no cuadra (ver ficha R07)."
+    }
+  ],
+  "fichas": [
+    {
+      "id": "F01",
+      "tema": "factores",
+      "afirmacion": "El oro se cotiza en dólares: cuando el dólar sube, el oro suele bajar, y al revés.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "2",
+      "tipo": "broker",
+      "comprobacion": "El bot mide la correlación semanal entre el oro y el índice dólar (DXY): último año, últimos 3 años, 2006-2021 y desde 2022.",
+      "medida": "factor:dolar"
+    },
+    {
+      "id": "F02",
+      "tema": "factores",
+      "afirmacion": "La relación inversa con el dólar solo se cumple cuando la economía mundial está estable; en turbulencias, el dólar y el oro pueden subir al mismo tiempo.",
+      "fuente": "LiteFinance, «Estrategias de trading de oro»",
+      "documento": "ES.docx",
+      "pagina": "sección «Consejos para operar con XAU/USD»",
+      "tipo": "broker",
+      "comprobacion": "Se ve en la correlación por periodos que mide el bot.",
+      "medida": "factor:dolar"
+    },
+    {
+      "id": "F03",
+      "tema": "factores",
+      "afirmacion": "Que el dólar suba y el oro baje es una regla básica pero no absoluta: el verdadero motor son las tasas de interés reales, las expectativas de inflación y el sentimiento de riesgo. Si la inflación sube y el riesgo se intensifica, el oro no tiene por qué caer aunque el dólar suba.",
+      "fuente": "Studocu, «Análisis completo del trading de oro (FIN 2026)»",
+      "documento": "ORO.docx",
+      "pagina": "texto principal",
+      "tipo": "sin_verificar",
+      "comprobacion": "Coincide con el marco del Consejo Mundial del Oro (ficha F10). El bot mide cada uno de esos factores por separado.",
+      "medida": "factor:tasa_real"
+    },
+    {
+      "id": "F04",
+      "tema": "factores",
+      "afirmacion": "Cuando los rendimientos reales (lo que paga el bono menos la inflación) caen, el oro gana atractivo porque no paga intereses; cuando suben, lo pierde. Ignorarlos es nadar contra la corriente.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "2 y 24",
+      "tipo": "broker",
+      "comprobacion": "El bot mide la correlación semanal entre el oro y la tasa real a 10 años (FRED DFII10), por periodos. Ver la ficha F05: desde 2022 la relación se debilitó.",
+      "medida": "factor:tasa_real"
+    },
+    {
+      "id": "F05",
+      "tema": "factores",
+      "afirmacion": "La relación entre el oro y la tasa real de los bonos TIPS fue muy fuerte entre 2005 y 2021 (84 %), y se desplomó a cerca de 3 % en 2022-2023 y 7 % desde 2024, cuando los bancos centrales, que compran sin fijarse tanto en el precio, pasaron a ser el gran comprador.",
+      "fuente": "RBC Wealth Management, «Gold's regime change?», con datos del Consejo Mundial del Oro",
+      "documento": "https://www.rbcwealthmanagement.com/en-us/?p=22606",
+      "pagina": "",
+      "tipo": "analisis",
+      "comprobacion": "RBC mide sobre tramos de varios años y en niveles. El bot mide cambios semanales, con su margen de error, en 2006-2021 y desde 2022, para que usted vea la ruptura con sus propios datos.",
+      "medida": "factor:tasa_real"
+    },
+    {
+      "id": "F06",
+      "tema": "factores",
+      "afirmacion": "Los bancos centrales compraron más de 1.000 toneladas netas de oro al año en 2022, 2023 y 2024, el doble del promedio de 2010-2021. El cambio vino después de que Estados Unidos congelara las reservas en dólares de Rusia en 2022.",
+      "fuente": "Studocu (FIN 2026), confirmado por RBC Wealth Management",
+      "documento": "ORO.docx; https://www.rbcwealthmanagement.com/en-us/?p=22606",
+      "pagina": "texto principal",
+      "tipo": "verificado",
+      "comprobacion": "Las 1.000 toneladas por año y el «doble del promedio 2010-2021» los confirma RBC con datos del Consejo Mundial del Oro."
+    },
+    {
+      "id": "F07",
+      "tema": "factores",
+      "afirmacion": "En la encuesta de 2026 del Consejo Mundial del Oro, un récord del 45 % de los bancos centrales planea aumentar sus propias reservas de oro en los próximos 12 meses (43 % en 2025); el 89 % espera que las reservas de los bancos centrales del mundo suban y el 74 % espera que el dólar pese menos en las reservas dentro de cinco años.",
+      "fuente": "Consejo Mundial del Oro, Central Bank Gold Reserves Survey 2026 (publicada el 16-06-2026)",
+      "documento": "https://www.gold.org/download/file/20916/Central Banks Survey Press Release 2026",
+      "pagina": "",
+      "tipo": "verificado",
+      "comprobacion": "El 45 % que trae ORO.docx coincide con la encuesta."
+    },
+    {
+      "id": "F08",
+      "tema": "factores",
+      "afirmacion": "En el tercer trimestre de 2026 los bancos centrales compraron 321 toneladas (675 en lo que va del año, un 6 % más), los ETF de oro recibieron 211 toneladas y sus tenencias llegaron al récord de 4.256 toneladas; la compra de lingotes y monedas cayó 19 %. El precio promedio del trimestre (LBMA PM) fue 4.262 USD.",
+      "fuente": "Consejo Mundial del Oro, Gold Demand Trends Q3 2026 (03-11-2026)",
+      "documento": "https://www.gold.org/sites/default/files/downloads/2026-11/Gold-Demand-Trends-Q3-2026.pdf",
+      "pagina": "",
+      "tipo": "verificado",
+      "comprobacion": "Dato trimestral: no cambia día a día. El bot lo muestra con su fecha."
+    },
+    {
+      "id": "F09",
+      "tema": "factores",
+      "afirmacion": "Hay dos niveles: los bancos centrales compran por estrategia de largo plazo y dan un soporte de fondo; la dirección de corto plazo la deciden la trayectoria de las tasas de la Reserva Federal y el dólar. Separar los dos niveles evita desesperarse en una corrección normal o comprar solo porque un banco central compró.",
+      "fuente": "Studocu, «Análisis completo del trading de oro (FIN 2026)»",
+      "documento": "ORO.docx",
+      "pagina": "texto principal",
+      "tipo": "sin_verificar",
+      "comprobacion": "Es la lógica que sigue el informe del bot: arriba el corto plazo (tasas, dólar, miedo), abajo el soporte de fondo (bancos centrales, con su fecha)."
+    },
+    {
+      "id": "F10",
+      "tema": "factores",
+      "afirmacion": "El Consejo Mundial del Oro explica el rendimiento del oro con cuatro grupos de factores: expansión económica, riesgo e incertidumbre, costo de oportunidad (tasas de interés y dólar) e impulso (momentum). Su propio modelo deja a veces una parte sin explicar, que en 2023 atribuyó sobre todo a las compras de los bancos centrales.",
+      "fuente": "Consejo Mundial del Oro, Gold Return Attribution Model (GRAM)",
+      "documento": "https://www.gold.org/goldhub/tools/gold-return-attribution-model",
+      "pagina": "",
+      "tipo": "verificado",
+      "comprobacion": "El bot ordena los factores en esos grupos."
+    },
+    {
+      "id": "F11",
+      "tema": "factores",
+      "afirmacion": "Cuando el miedo se apodera del mercado (ventas masivas de acciones, problemas bancarios, recesiones), los inversores suelen recurrir al oro; las guerras, sanciones y crisis políticas lo empujan como refugio.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "3",
+      "tipo": "broker",
+      "comprobacion": "El bot mide la relación con el VIX y qué hizo el oro en los días de caída fuerte de la bolsa (ficha A07).",
+      "medida": "factor:vix"
+    },
+    {
+      "id": "F12",
+      "tema": "factores",
+      "afirmacion": "La inflación alta y una política monetaria moderada favorecen al oro como cobertura; las subidas agresivas de las tasas suelen presionarlo.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "2",
+      "tipo": "broker",
+      "comprobacion": "El bot mide la relación con la inflación esperada a 10 años (FRED T10YIE) y muestra la tasa de la Fed. Ojo con la ficha A01: en el corto plazo el oro protege poco contra la inflación.",
+      "medida": "factor:inflacion_esperada"
+    },
+    {
+      "id": "F13",
+      "tema": "factores",
+      "afirmacion": "Los datos de inflación (IPC), el informe de empleo (NFP) y las decisiones de la Reserva Federal (FOMC) pueden provocar movimientos fuertes del oro en el corto plazo; entrar justo después de la noticia suele sacar al operador antes de que se vea la tendencia.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "3 y 24",
+      "tipo": "broker",
+      "comprobacion": "No se mide todavía (necesita el calendario de noticias)."
+    },
+    {
+      "id": "F14",
+      "tema": "factores",
+      "afirmacion": "Los flujos de los ETF de oro van de la mano con las subidas del precio: los inversores compran más a medida que sube, la estrategia de «comprar caro y vender barato» que describía Warren Buffett.",
+      "fuente": "Erb y Harvey, «Understanding Gold» (2025)",
+      "documento": "Understanding-Gold-ESP.pdf",
+      "pagina": "42",
+      "tipo": "academico",
+      "comprobacion": "No se mide todavía (falta la serie diaria de tenencias de los ETF)."
+    },
+    {
+      "id": "F15",
+      "tema": "factores",
+      "afirmacion": "Después del pico, con el dólar y los rendimientos de los bonos subiendo y las expectativas de recortes de tasas desvanecidas, los especuladores con posiciones compradoras salieron a cerrar.",
+      "fuente": "Studocu, «Análisis completo del trading de oro (FIN 2026)»",
+      "documento": "ORO.docx",
+      "pagina": "texto principal",
+      "tipo": "sin_verificar",
+      "comprobacion": "El bot muestra la posición de los fondos especulativos del informe semanal de la CFTC y cuánto cambió.",
+      "medida": "cot"
+    },
+    {
+      "id": "F16",
+      "tema": "factores",
+      "afirmacion": "El oro suele moverse con el dólar australiano (Australia es uno de los mayores productores), pero la relación no es constante: también la mueven las tasas del banco central de Australia y la demanda china.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "14",
+      "tipo": "broker",
+      "comprobacion": "No se mide todavía."
+    },
+    {
+      "id": "A01",
+      "tema": "evidencia",
+      "afirmacion": "La inflación tiene una volatilidad cercana al 2 % anual y el oro cerca del 15 %. Ese desajuste hace que el oro sea una cobertura poco fiable contra la inflación en el corto plazo, aunque conserve su valor a muy largo plazo.",
+      "fuente": "Erb y Harvey, «Understanding Gold» (2025)",
+      "documento": "Understanding-Gold-ESP.pdf",
+      "pagina": "5",
+      "tipo": "academico",
+      "comprobacion": "El bot calcula la volatilidad anual del oro con los datos de hoy.",
+      "medida": "volatilidad"
+    },
+    {
+      "id": "A02",
+      "tema": "evidencia",
+      "afirmacion": "Entre enero de 1975 y agosto de 2025 el precio al contado del oro rindió 6,28 % anual compuesto.",
+      "fuente": "Erb y Harvey, «Understanding Gold» (2025)",
+      "documento": "Understanding-Gold-ESP.pdf",
+      "pagina": "6",
+      "tipo": "academico",
+      "comprobacion": ""
+    },
+    {
+      "id": "A03",
+      "tema": "evidencia",
+      "afirmacion": "A muy largo plazo el rendimiento real del oro es cero y su precio real tiende a volver a la media: precios reales altos se asocian con rendimientos reales bajos en los diez años siguientes. El «dilema» es que la demanda pudo cambiar de forma permanente (ETF, bancos centrales), y entonces la media también subió.",
+      "fuente": "Erb y Harvey, «Understanding Gold» (2025)",
+      "documento": "Understanding-Gold-ESP.pdf",
+      "pagina": "38-39",
+      "tipo": "academico",
+      "comprobacion": "El bot pasa el precio a dólares de hoy con el IPC y dice en qué percentil está desde el año 2000.",
+      "medida": "precio_real"
+    },
+    {
+      "id": "A04",
+      "tema": "evidencia",
+      "afirmacion": "Después de alcanzar máximos históricos, el oro históricamente ha tenido rendimientos de varios años bajos o negativos.",
+      "fuente": "Erb y Harvey, «Understanding Gold» (2025)",
+      "documento": "Understanding-Gold-ESP.pdf",
+      "pagina": "1 (resumen)",
+      "tipo": "academico",
+      "comprobacion": "El bot mide qué pasó 1, 3 y 12 meses después de cada mes con un máximo histórico nuevo, contra lo que pasó en todos los meses.",
+      "medida": "tras_maximo"
+    },
+    {
+      "id": "A05",
+      "tema": "evidencia",
+      "afirmacion": "En 2011 el oro hizo máximo histórico y a finales de 2015 su precio real había caído 39 %: es un activo volátil, porque la oferta de las minas casi no responde al precio y pequeños cambios de demanda lo mueven mucho.",
+      "fuente": "Erb y Harvey, «Understanding Gold» (2025)",
+      "documento": "Understanding-Gold-ESP.pdf",
+      "pagina": "43",
+      "tipo": "academico",
+      "comprobacion": "El bot muestra la caída desde el máximo con los datos de hoy."
+    },
+    {
+      "id": "A06",
+      "tema": "evidencia",
+      "afirmacion": "El oro ha sido una cobertura muy fiable contra las caídas de las acciones: en los 11 años anteriores al estudio rindió positivo en ocho y tuvo pérdidas pequeñas en los otros tres.",
+      "fuente": "Erb y Harvey, «Understanding Gold» (2025)",
+      "documento": "Understanding-Gold-ESP.pdf",
+      "pagina": "43",
+      "tipo": "academico",
+      "comprobacion": "El bot mide qué hizo el oro en los días de caída fuerte del S&P 500.",
+      "medida": "refugio_panico"
+    },
+    {
+      "id": "A07",
+      "tema": "evidencia",
+      "afirmacion": "El oro es una cobertura contra las acciones en promedio y un refugio solo en condiciones extremas; ese efecto refugio dura poco (unos 15 días hábiles después del golpe) y el oro no es refugio para los bonos.",
+      "fuente": "Baur y Lucey (2010), «Is gold a hedge or a safe haven?», The Financial Review 45(2), 217-229",
+      "documento": "https://econpapers.repec.org/RePEc:bla:finrev:v:45:y:2010:i:2:p:217-229",
+      "pagina": "",
+      "tipo": "academico",
+      "comprobacion": "El bot mide el rendimiento del oro el día de una caída del S&P 500 de 2 % o más y en los 15 días hábiles siguientes, contra un día cualquiera.",
+      "medida": "refugio_panico"
+    },
+    {
+      "id": "A08",
+      "tema": "evidencia",
+      "afirmacion": "Entre 1980 y 2010, septiembre y noviembre fueron los únicos meses con subidas del oro positivas y estadísticamente significativas («efecto otoño»).",
+      "fuente": "Baur (2013), «The autumn effect of gold», Research in International Business and Finance 27(1), 1-11",
+      "documento": "https://econpapers.repec.org/RePEc:eee:riibaf:v:27:y:2013:i:1:p:1-11",
+      "pagina": "",
+      "tipo": "academico",
+      "comprobacion": "El bot mide el rendimiento de cada mes contra el de un mes cualquiera, con la corrección por mirar 12 meses a la vez.",
+      "medida": "meses"
+    },
+    {
+      "id": "A09",
+      "tema": "evidencia",
+      "afirmacion": "Con más años de datos, otro estudio apoya solo en parte el «efecto otoño» y encuentra un «efecto invierno»: noviembre, enero y febrero positivos, y marzo, junio y julio negativos, que asocia a la temporada de bodas en la India y a la Navidad.",
+      "fuente": "«Turn-of-the-Year Affect in Gold Prices: Decomposition Analysis» (arXiv 2003.11027, documento sin revisión de pares)",
+      "documento": "https://arxiv.org/pdf/2003.11027",
+      "pagina": "",
+      "tipo": "academico",
+      "comprobacion": "Lo mismo que A08.",
+      "medida": "meses"
+    },
+    {
+      "id": "A10",
+      "tema": "evidencia",
+      "afirmacion": "Un modelo del precio del oro en niveles puede dar un R² de 0,94 y aun así no servir: un Durbin-Watson de 0,058 a 0,751 delata autocorrelación fuerte, es decir, una relación engañosa entre series que solo suben juntas con el tiempo.",
+      "fuente": "Tesina de la Universidad Pompeu Fabra (2012)",
+      "documento": "Tesina-variables-relevantes-y-modelo-Tesina.pdf",
+      "pagina": "61 y 68 del PDF",
+      "tipo": "tesis",
+      "comprobacion": "Por eso el bot nunca correlaciona niveles: solo cambios semanales, con su margen de error."
+    },
+    {
+      "id": "A11",
+      "tema": "evidencia",
+      "afirmacion": "El pronóstico ARIMA del precio del oro para los primeros meses de 2011 y de 2021 proyecta la tendencia reciente («sigue la tendencia en la que venía»), y no se comparó contra lo que pasó.",
+      "fuente": "Tesis de la Universidad Tecnológica de Pereira (2021)",
+      "documento": "T658.152 P153.pdf",
+      "pagina": "45-46 del PDF",
+      "tipo": "tesis",
+      "comprobacion": "Por eso el bot no pronostica: un pronóstico que no se compara contra «mañana igual que hoy» no demuestra nada."
+    },
+    {
+      "id": "A12",
+      "tema": "evidencia",
+      "afirmacion": "En las dos ventanas estudiadas (2010 y 2020) el oro actuó como activo refugio en periodos de turbulencia financiera.",
+      "fuente": "Tesis de la Universidad Tecnológica de Pereira (2021)",
+      "documento": "T658.152 P153.pdf",
+      "pagina": "47 del PDF",
+      "tipo": "tesis",
+      "comprobacion": "Ver A07 y la medición de días de pánico.",
+      "medida": "refugio_panico"
+    },
+    {
+      "id": "A13",
+      "tema": "evidencia",
+      "afirmacion": "Cuando los estudios corrigen por haber probado muchas reglas técnicas a la vez y restan los costos, la ganancia de esas reglas desaparece en algunos mercados (divisas emergentes) y sobrevive en otros (algunos índices de acciones). No se encontró un estudio del oro solo que haga las dos correcciones.",
+      "fuente": "Revisión de estudios publicados (búsqueda del 19-11-2026)",
+      "documento": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7327191",
+      "pagina": "",
+      "tipo": "analisis",
+      "comprobacion": "Por eso el bot mide cada estrategia de las guías con costos, contra entrar en un día cualquiera y con la corrección por probar varias a la vez.",
+      "medida": "estrategias"
+    },
+    {
+      "id": "E01",
+      "tema": "estrategias",
+      "afirmacion": "Seguimiento de tendencia en gráfico diario con tres medias exponenciales (20, 50 y 190): mientras el precio esté por encima de la de 190 se buscan solo compras; se espera que el precio retroceda hasta una de las medias y aparezca una vela de giro.",
+      "fuente": "LiteFinance, «Estrategias de trading de oro»",
+      "documento": "ES.docx",
+      "pagina": "sección «Estrategia de seguimiento de tendencia»",
+      "tipo": "broker",
+      "comprobacion": "El bot la mide con reglas fijas: tendencia ordenada 20 > 50 > 190, el mínimo del día toca la media de 20 o de 50 y el cierre queda encima; stop bajo el mínimo de ese día y objetivo de 2 veces el riesgo.",
+      "medida": "estrategia:retroceso"
+    },
+    {
+      "id": "E02",
+      "tema": "estrategias",
+      "afirmacion": "Ruptura en gráfico diario: comprar si el precio cierra por encima de un máximo clave, está sobre la media de 190 y el RSI está entre 50 y 70; vender al revés. Stop bajo la vela de la ruptura; primer objetivo a 2 veces el stop y segundo a 3.",
+      "fuente": "LiteFinance, «Estrategias de trading de oro»",
+      "documento": "ES.docx",
+      "pagina": "sección «Estrategia de ruptura para XAU/USD»",
+      "tipo": "broker",
+      "comprobacion": "El bot toma como «máximo clave» el de las 20 sesiones anteriores y mide los objetivos de 2 y de 3 veces el riesgo.",
+      "medida": "estrategia:ruptura"
+    },
+    {
+      "id": "E03",
+      "tema": "estrategias",
+      "afirmacion": "El cruce dorado (la media rápida cruza hacia arriba a la lenta) y el cruce de la muerte (al revés) suelen ser señales claras de cambio de tendencia.",
+      "fuente": "LiteFinance, «Estrategias de trading de oro»",
+      "documento": "ES.docx",
+      "pagina": "sección «Estrategia de seguimiento de tendencia»",
+      "tipo": "broker",
+      "comprobacion": "El bot mide estar comprado mientras la media de 50 esté sobre la de 190 y fuera en el resto del tiempo, contra comprar y mantener.",
+      "medida": "estrategia:cruce"
+    },
+    {
+      "id": "E04",
+      "tema": "estrategias",
+      "afirmacion": "El cruce ascendente de las líneas del MACD junto con un RSI en sobreventa puede indicar que la presión de compra está lista para aumentar.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "4",
+      "tipo": "broker",
+      "comprobacion": "El bot mide: RSI bajo 30 en alguna de las 3 últimas sesiones y cruce del MACD hacia arriba (y lo contrario para vender), con stop de 1,5 ATR y objetivo de 2 veces el riesgo.",
+      "medida": "estrategia:rsi_macd"
+    },
+    {
+      "id": "E05",
+      "tema": "estrategias",
+      "afirmacion": "Estacionalidad: el oro tiende a subir en enero y febrero; se compra en enero y se sale antes de que termine febrero, porque históricamente marzo es el peor mes.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "16-17",
+      "tipo": "broker",
+      "comprobacion": "El bot mide enero-febrero de cada año contra un bimestre cualquiera y el rendimiento de cada mes.",
+      "medida": "estrategia:enero_febrero"
+    },
+    {
+      "id": "E06",
+      "tema": "estrategias",
+      "afirmacion": "Correlación con el dólar en gráfico de una hora: si el DXY o el USDJPY rompen al alza, suele indicar debilidad del oro; se cancela la operación si el oro no reacciona en dos o tres velas.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "10-13",
+      "tipo": "broker",
+      "comprobacion": "No se mide: necesita datos por hora de los tres mercados."
+    },
+    {
+      "id": "E07",
+      "tema": "estrategias",
+      "afirmacion": "Scalping en 1 a 5 minutos con la media de 21 y el ATR, y trading intradía con niveles de Fibonacci y velas japonesas.",
+      "fuente": "LiteFinance, «Estrategias de trading de oro»",
+      "documento": "ES.docx",
+      "pagina": "secciones «Day trading» y «Scalping»",
+      "tipo": "broker",
+      "comprobacion": "No se mide: necesita datos por minuto, y ahí el diferencial y la comisión pesan mucho más que en el diario."
+    },
+    {
+      "id": "E08",
+      "tema": "estrategias",
+      "afirmacion": "Arriesgar entre el 1 % y el 2 % del capital por operación, usar siempre stop y buscar que la ganancia posible sea al menos 1,5 a 2 veces la pérdida posible.",
+      "fuente": "LiteFinance, «Estrategias de trading de oro»; FBS, «Cómo operar oro»",
+      "documento": "ES.docx; c-mo-operar-oro.pdf",
+      "pagina": "sección «Gestión del riesgo»; 12 y 20",
+      "tipo": "broker",
+      "comprobacion": "La calculadora de riesgo del bot parte de esa regla.",
+      "medida": "riesgo:tamano"
+    },
+    {
+      "id": "R01",
+      "tema": "riesgo",
+      "afirmacion": "En la Unión Europea y el Reino Unido el apalancamiento de un cliente minorista sobre el oro está limitado a 1:20; fuera de esos mercados hay cuentas que ofrecen 1:500 o más, que pueden borrar el saldo con un movimiento pequeño.",
+      "fuente": "FBS, «Cómo operar oro»; ESMA, medidas de intervención sobre CFD (2018)",
+      "documento": "c-mo-operar-oro.pdf; https://www.esma.europa.eu/press-news/esma-news/esma-adopts-final-product-intervention-measures-cfds-and-binary-options",
+      "pagina": "19",
+      "tipo": "regulador",
+      "comprobacion": "La calculadora del bot muestra qué movimiento borra la cuenta con cada apalancamiento y cuántas veces se ha movido así el oro en un día.",
+      "medida": "riesgo:movimientos"
+    },
+    {
+      "id": "R02",
+      "tema": "riesgo",
+      "afirmacion": "Los supervisores europeos encontraron que entre el 74 % y el 89 % de las cuentas minoristas de CFD pierden dinero, con pérdidas promedio de 1.600 a 29.000 euros por cliente.",
+      "fuente": "ESMA, medidas de intervención sobre CFD (2018)",
+      "documento": "https://www.esma.europa.eu/press-news/esma-news/esma-agrees-prohibit-binary-options-and-restrict-cfds-protect-retail-investors",
+      "pagina": "",
+      "tipo": "regulador",
+      "comprobacion": "Cifra de 2018; cada bróker regulado en Europa debe publicar su propio porcentaje."
+    },
+    {
+      "id": "R03",
+      "tema": "riesgo",
+      "afirmacion": "Con una cuenta de 10.000 USD, arriesgando el 1 % (100 USD) y un stop de 5 USD, se pueden operar 0,2 lotes de XAUUSD, porque cada dólar que se mueve el oro vale 10 USD por cada 0,1 lote.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "20",
+      "tipo": "broker",
+      "comprobacion": "La calculadora del bot da exactamente 0,2 lotes con esos datos (hay una prueba que lo exige).",
+      "medida": "riesgo:tamano"
+    },
+    {
+      "id": "R04",
+      "tema": "riesgo",
+      "afirmacion": "Un lote de oro son 100 onzas (0,10 lote = 10 onzas; 0,01 = 1 onza). A 4.000 USD la onza, un lote vale 400.000 USD y con apalancamiento 1:20 el margen es de unos 20.000 USD. En muchas plataformas un «pip» es 0,01 USD, pero algunas lo definen como 0,10 USD.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "21-22",
+      "tipo": "broker",
+      "comprobacion": "La calculadora usa 100 onzas por lote (se puede cambiar) y reproduce el margen de 20.000 USD.",
+      "medida": "riesgo:tamano"
+    },
+    {
+      "id": "R05",
+      "tema": "riesgo",
+      "afirmacion": "Costos de operar oro: el diferencial suele estar entre 0,10 y 0,30 USD por onza, algunas plataformas cobran de 6 a 10 USD de comisión por operación, y mantener una compra de un día para otro cuesta un «swap» (de 1 a 3 USD por día para 0,10 lotes en el ejemplo de la guía).",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "22-23",
+      "tipo": "broker",
+      "comprobacion": "La medición de estrategias del bot resta un diferencial de 0,30 USD por onza y un swap para las compras (los dos se pueden cambiar)."
+    },
+    {
+      "id": "R06",
+      "tema": "riesgo",
+      "afirmacion": "Con 100.000 USD y el multiplicador de 100 veces de las plataformas de forex, se participa en movimientos de precio por 10 millones de dólares: «la eficiencia del capital es otro nivel».",
+      "fuente": "Studocu, «Análisis completo del trading de oro (FIN 2026)»",
+      "documento": "ORO.docx",
+      "pagina": "texto principal",
+      "tipo": "sin_verificar",
+      "comprobacion": "La cuenta es correcta, y justo por eso es peligrosa: con 10 millones expuestos, un movimiento del 1 % en contra son 100.000 USD, es decir, toda la cuenta. La calculadora del bot muestra cuántos días el oro se ha movido 1 % o más.",
+      "medida": "riesgo:movimientos"
+    },
+    {
+      "id": "R07",
+      "tema": "riesgo",
+      "afirmacion": "Plan de trading de tres meses con interés compuesto: ganar 4 % cada día (de 200 a 2.104 USD en 60 días, con 50 pips y lotes de 0,02 a 0,16) y un límite de pérdida diaria del 10 %.",
+      "fuente": "Tesis de la Universidad Internacional del Ecuador (2021)",
+      "documento": "T-UIDE-1459.pdf",
+      "pagina": "47-48 del PDF",
+      "tipo": "tesis",
+      "comprobacion": "No resiste la cuenta. (1) Ganando 4 % y perdiendo 10 %, hay que acertar el 72,9 % de los días solo para quedar igual. (2) Un 4 % diario sostenido multiplica la cuenta por más de 19.000 en un año. (3) La tabla no cuadra: 50 pips con 0,02 lotes son 1 USD (pip de 0,01) o 10 USD (pip de 0,10), nunca los 8 USD que dice. El bot evalúa cualquier plan así con «python -m mercados.oro plan».",
+      "medida": "riesgo:plan"
+    },
+    {
+      "id": "R08",
+      "tema": "riesgo",
+      "afirmacion": "La Superintendencia Financiera advierte que las firmas del exterior sin su autorización no están vigiladas: el riesgo de contraparte lo asume todo el inversionista y ella no puede atender sus quejas. Algunas firmas extranjeras sí obtuvieron autorización (por ejemplo AvaTrade en 2024, según la prensa), así que antes de entregar plata hay que verificar en la lista de entidades vigiladas de superfinanciera.gov.co.",
+      "fuente": "Superintendencia Financiera de Colombia (advertencia sobre SmartSTP, octubre de 2025); Portafolio y Valora Analitik (autorización de AvaTrade)",
+      "documento": "https://www.superfinanciera.gov.co/publicaciones/10115845/firma-extranjera-smartstp-no-cuenta-con-autorizacion-para-ofrecer-sus-productos-o-servicios-dentro-del-territorio-colombiano/; https://www.portafolio.co/negocios/empresas/superfinanciera-autorizo-a-la-firma-extranjera-avatrade-hacer-operaciones-en-colombia-610920",
+      "pagina": "",
+      "tipo": "regulador",
+      "comprobacion": "Una frase vieja de la SFC dice que «no hay ninguna plataforma autorizada» para forex: ya no es exacta desde 2024. No se verificó si FBS, LiteFinance o VT Markets tienen autorización en Colombia."
+    },
+    {
+      "id": "R09",
+      "tema": "riesgo",
+      "afirmacion": "El par XAUUSD se mueve alrededor de 300 pips o más al día.",
+      "fuente": "Tesis de la Universidad Internacional del Ecuador (2021)",
+      "documento": "T-UIDE-1459.pdf",
+      "pagina": "46 del PDF",
+      "tipo": "tesis",
+      "comprobacion": "Depende de cómo defina el pip la plataforma. El bot da el rango diario promedio (ATR) en dólares, que no se presta a confusión.",
+      "medida": "riesgo:movimientos"
+    },
+    {
+      "id": "M01",
+      "tema": "mercado",
+      "afirmacion": "El máximo histórico del oro fue de unos 5.589 USD por onza, el 28-01-2026; según la hora y el contrato, las fuentes lo dan entre 5.589 y 5.608. Enero de 2026 fue su mejor mes desde 1999.",
+      "fuente": "CBS News, StoneX Bullion, Anadolu, Trading Economics",
+      "documento": "https://www.cbsnews.com/news/highest-gold-price-in-history-how-its-changed-from-2025-to-2026",
+      "pagina": "",
+      "tipo": "verificado",
+      "comprobacion": "ORO.docx dice «casi 5.600»: correcto. El bot calcula el máximo con sus propios datos (el futuro de COMEX puede diferir unos dólares del contado)."
+    },
+    {
+      "id": "M02",
+      "tema": "mercado",
+      "afirmacion": "A mediados de noviembre de 2026 el oro cayó a su menor nivel en más de un año (3.830 USD el 16-11) por rendimientos de bonos más altos, un dólar fuerte, inflación por encima de lo esperado y la expectativa de que la Reserva Federal suba las tasas en diciembre.",
+      "fuente": "Prensa con datos de LSEG (Nation Thailand, Khaleej Times, NST)",
+      "documento": "https://www.nationthailand.com/business/trading-investment/40073583",
+      "pagina": "",
+      "tipo": "verificado",
+      "comprobacion": "Coincide con la lógica de ORO.docx (tasas y dólar mandan en el corto plazo). El bot muestra los datos del día."
+    },
+    {
+      "id": "M03",
+      "tema": "mercado",
+      "afirmacion": "Operar XAU/USD en una plataforma de forex no es comprar oro físico: se negocia el precio. Se puede ganar o perder en las dos direcciones, y con apalancamiento la ganancia o la pérdida se calcula sobre todo el valor controlado.",
+      "fuente": "Studocu (FIN 2026); FBS, «Cómo operar oro»",
+      "documento": "ORO.docx; c-mo-operar-oro.pdf",
+      "pagina": "texto principal; 5",
+      "tipo": "broker",
+      "comprobacion": ""
+    },
+    {
+      "id": "M04",
+      "tema": "mercado",
+      "afirmacion": "Las subastas de la LBMA fijan el precio de referencia a las 10:30 y a las 15:00 GMT (una hora antes en el horario de verano); la mayor liquidez está en el solapamiento de Londres y Nueva York, de 12:00 a 16:00 GMT.",
+      "fuente": "FBS, «Cómo operar oro»",
+      "documento": "c-mo-operar-oro.pdf",
+      "pagina": "18",
+      "tipo": "broker",
+      "comprobacion": "En hora de Colombia (GMT-5, sin horario de verano): subastas a las 5:30 a. m. y 10:00 a. m. (4:30 y 9:00 a. m. durante el verano de Londres); solapamiento de 7:00 a. m. a 11:00 a. m."
+    }
+  ]
+}

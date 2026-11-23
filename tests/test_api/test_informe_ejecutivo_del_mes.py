@@ -199,23 +199,20 @@ def test_el_nombre_de_quien_lo_saca_tambien_va_como_texto(como, db_session):
 
 
 def test_cada_uno_saca_lo_que_puede_ver(como, db_session):
-    """En Gestión el gestor ve lo suyo, pero el informe ejecutivo de la misma
-    pantalla le daba el de todo el hospital."""
+    """Coordinación y consulta ven el de todo el hospital. Desde el 20-11-2026
+    (PN-63) el gestor no tiene «Informes», y la ruta se lo niega."""
+    from app.api.deps import NO_ES_DEL_GESTOR
+
     _septiembre(db_session)
     de_coordinacion = _texto(como(COORDINACION).get(SEPTIEMBRE).text)
-    del_gestor = _texto(como(GESTOR).get(SEPTIEMBRE).text)
+    r = como(GESTOR).get(SEPTIEMBRE)
+    assert r.status_code == 403 and r.json()["detail"] == NO_ES_DEL_GESTOR
     de_consulta = _texto(como(CONSULTA).get(SEPTIEMBRE).text)
     assert "Todas las glosas del hospital" in de_coordinacion
     assert "Valor glosado $ 2.400.000" in de_coordinacion
-    assert "Solo las glosas de Gestor Uno" in del_gestor
-    assert "Valor glosado $ 1.900.000 3 glosas" in del_gestor  # sin la de Gestora Dos
-    assert "Recuperado $ 0" in del_gestor
     # El de solo consulta ve todo, como en Gestión.
     assert "Todas las glosas del hospital" in de_consulta
     assert "Valor glosado $ 2.400.000" in de_consulta
-    # Dice el nombre, no el correo, y la hora de Colombia.
-    assert GESTOR["email"] not in del_gestor
-    assert "(hora de Colombia) por Gestor Uno" in del_gestor
 
 
 def test_trae_los_ultimos_seis_meses_con_lo_recuperado_de_verdad(como, db_session):

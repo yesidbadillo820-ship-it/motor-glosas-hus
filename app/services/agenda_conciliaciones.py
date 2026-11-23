@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.tz import ahora_utc
@@ -357,7 +358,7 @@ def listar(
     if not incluir_quitadas:
         q = q.filter(AgendaConciliacionRecord.eliminada_en.is_(None))
     if entidad and entidad.strip():
-        q = q.filter(AgendaConciliacionRecord.entidad.ilike(f"%{entidad.strip()}%"))
+        q = q.filter(_de_la_entidad(q, entidad.strip()))
     if tipo and tipo.strip():
         t = tipo.strip().upper()
         if t == "SIN":
@@ -376,6 +377,155 @@ def listar(
         .all()
     )
     return _con_actas(db, filas)
+
+
+def es_la_entidad_de_la_mesa(de_la_mesa: str, buscada: str) -> bool:
+    """¿La mesa es de la entidad que se busca, aunque esté escrita distinto?
+
+    Lo es cuando todas las palabras que distinguen a la entidad de la mesa
+    están en la que se busca: la mesa de «MUTUAL SER» es de «MUTUAL SER EPS», y
+    la de «COOSALUD», de «C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD». Es
+    la misma cuenta de `es_entidad_conocida`, en un solo sentido: de la mesa,
+    que se anota con el nombre corto, hacia el nombre largo que traen las
+    glosas."""
+    propias = _palabras(de_la_mesa)
+    return bool(propias) and propias <= _palabras(buscada)
+
+
+# ── La mesa en pantalla y su mesa agendada (19-11-2026, PN-48) ─────────────
+#
+# Yesid, al preguntarle por los pasos 10 y 11 del recorrido (P-222), escogió
+# «Unirlas solas»: «Al armar la mesa en pantalla, el motor busca la mesa
+# agendada de esa entidad y esa fecha y las une sola». Hasta ese día eran dos
+# cosas sueltas: el calendario seguía mostrando la mesa sin acta, y había que
+# unirlas a mano en su ficha.
+
+
+def _nit_base(nit: Any) -> str:
+    """Los dígitos del NIT sin el de verificación: «900.226.715-3» → «900226715»."""
+    return re.sub(r"\D", "", str(nit or "").split("-")[0])
+
+
+def es_la_mesa_de_esa_entidad(agenda: Any, mesa: Any) -> bool:
+    """¿La mesa del calendario es de la misma entidad que la mesa en pantalla?
+
+    Con los dos NIT manda el NIT, sin el dígito de verificación. Si falta uno,
+    el nombre, con la cuenta de `es_entidad_conocida`: las palabras que
+    distinguen a una están en la otra («COOSALUD» es «COOSALUD EPS S.A.»).
+    La razón social y el nombre corto de la mesa cuentan los dos."""
+    de_la_agenda_nit, de_la_mesa_nit = _nit_base(agenda.nit), _nit_base(mesa.nit)
+    if de_la_agenda_nit and de_la_mesa_nit:
+        return de_la_agenda_nit == de_la_mesa_nit or (
+            min(len(de_la_agenda_nit), len(de_la_mesa_nit)) >= 9
+            and de_la_agenda_nit[:9] == de_la_mesa_nit[:9]
+        )
+    de_la_agenda = _palabras(agenda.entidad or "")
+    if not de_la_agenda:
+        return False
+    for nombre in (getattr(mesa, "razon_social", None), getattr(mesa, "nombre_corto", None)):
+        de_la_mesa = _palabras(nombre or "")
+        if de_la_mesa and (de_la_agenda <= de_la_mesa or de_la_mesa <= de_la_agenda):
+            return True
+    return False
+
+
+def _fecha_de_la_mesa(mesa: Any) -> Optional[str]:
+    """«AAAA-MM-DD», como la muestra la pantalla de la mesa."""
+    fecha = getattr(mesa, "fecha_conciliacion", None)
+    return fecha.date().isoformat() if fecha else None
+
+
+def _la_unida(db: Session, mesa: Any) -> Optional[AgendaConciliacionRecord]:
+    return (
+        db.query(AgendaConciliacionRecord)
+        .filter(AgendaConciliacionRecord.mesa_id == mesa.id)
+        .filter(AgendaConciliacionRecord.eliminada_en.is_(None))
+        .order_by(AgendaConciliacionRecord.id)
+        .first()
+    )
+
+
+def agendadas_para_la_mesa(db: Session, mesa: Any) -> list[AgendaConciliacionRecord]:
+    """Las mesas del calendario que pueden ser la de esta mesa en pantalla: la
+    misma fecha y la misma entidad, sin acta unida, ni quitadas ni canceladas."""
+    fecha = _fecha_de_la_mesa(mesa)
+    if not fecha:
+        return []
+    filas = (
+        db.query(AgendaConciliacionRecord)
+        .filter(AgendaConciliacionRecord.fecha == fecha)
+        .filter(AgendaConciliacionRecord.eliminada_en.is_(None))
+        .filter(AgendaConciliacionRecord.mesa_id.is_(None))
+        .order_by(AgendaConciliacionRecord.id)
+        .all()
+    )
+    return [
+        f
+        for f in filas
+        if (f.estado or "PROGRAMADA") != "CANCELADA" and es_la_mesa_de_esa_entidad(f, mesa)
+    ]
+
+
+def unir_con_su_mesa_agendada(db: Session, mesa: Any, usuario: str = "") -> dict:
+    """Une la mesa en pantalla con su mesa del calendario, si hay una sola.
+
+    Devuelve qué pasó: `estado` es «unida», «ya_unida», «varias», «ninguna» o
+    «sin_fecha», con `agenda_id` y cuántas `candidatas` había. Con varias del
+    mismo día y la misma entidad no se adivina: se unen a mano en el calendario.
+    """
+    ya = _la_unida(db, mesa)
+    if ya is not None:
+        return {"estado": "ya_unida", "agenda_id": ya.id, "candidatas": 0}
+    if not _fecha_de_la_mesa(mesa):
+        return {"estado": "sin_fecha", "agenda_id": None, "candidatas": 0}
+    candidatas = agendadas_para_la_mesa(db, mesa)
+    if len(candidatas) != 1:
+        return {
+            "estado": "varias" if candidatas else "ninguna",
+            "agenda_id": None,
+            "candidatas": len(candidatas),
+        }
+    agenda = candidatas[0]
+    agenda.mesa_id = mesa.id
+    agenda.actualizado_por = (usuario or "")[:200] or agenda.actualizado_por
+    db.commit()
+    return {"estado": "unida", "agenda_id": agenda.id, "candidatas": 1}
+
+
+def de_la_mesa(db: Session, mesa: Any) -> dict:
+    """Lo que la pantalla de la mesa dice de su mesa agendada: la que quedó
+    unida, o el aviso si hay varias y hay que escoger a mano."""
+    ya = _la_unida(db, mesa)
+    if ya is not None:
+        return {"unida": a_dict(ya, mesa), "aviso": ""}
+    n = len(agendadas_para_la_mesa(db, mesa))
+    if n > 1:
+        return {
+            "unida": None,
+            "aviso": (
+                f"Hay {n} mesas agendadas de esta entidad para el {_fecha_de_la_mesa(mesa)}: el "
+                "motor no adivina cuál es. Únala a mano desde su ficha en el calendario."
+            ),
+        }
+    return {"unida": None, "aviso": ""}
+
+
+def _de_la_entidad(q, buscada: str):
+    """La condición del filtro por entidad.
+
+    17-11-2026 (recorrido paso a paso, paso 10). Con «MUTUAL SER EPS» escogida
+    arriba —el nombre que traen las glosas—, Inicio no encontraba la mesa
+    agendada como «MUTUAL SER», que es como la ofrece el catálogo: el filtro
+    solo miraba si lo escogido estaba DENTRO del nombre de la mesa. Sigue
+    valiendo eso (lo que se escribe en el buscador del calendario), y además
+    entran las mesas cuya entidad es la misma escrita más corto.
+
+    Los nombres se miran sobre las mesas de las fechas pedidas, que son pocas:
+    una consulta liviana más, solo cuando se filtra por entidad."""
+    condicion = AgendaConciliacionRecord.entidad.ilike(f"%{buscada}%")
+    nombres = [n for (n,) in q.with_entities(AgendaConciliacionRecord.entidad).distinct().all()]
+    mismas = [n for n in nombres if n and es_la_entidad_de_la_mesa(n, buscada)]
+    return or_(condicion, AgendaConciliacionRecord.entidad.in_(mismas)) if mismas else condicion
 
 
 def festivos_entre(desde: str, hasta: str) -> dict[str, str]:

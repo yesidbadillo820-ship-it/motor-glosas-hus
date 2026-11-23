@@ -7,8 +7,10 @@ devolvía 404. Este router lo reconecta reutilizando los filtros de la
 vista Historial (eps, estado, desde, hasta, solo_respondidas).
 """
 
+import json
 from datetime import datetime, timezone
 from typing import Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -19,7 +21,11 @@ from app.core.tz import ahora_utc
 from app.database import get_db
 from app.models.db import GlosaRecord, UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
-from app.services.exportar_dgh import generar_excel_dgh
+from app.services.exportar_dgh import (
+    ENCABEZADO_CON_INSTRUCCIONES,
+    ENCABEZADO_FACTURAS_CON_INSTRUCCIONES,
+    generar_excel_dgh,
+)
 
 router = APIRouter(prefix="/exportar", tags=["exportar"])
 
@@ -68,8 +74,11 @@ def exportar_formato_dgh(
         q = q.filter(GlosaRecord.creado_en < f_hasta.replace(hour=23, minute=59, second=59))
     glosas = q.order_by(GlosaRecord.creado_en.asc()).all()
 
+    # 19-11-2026: las glosas cuyo escrito trae instrucciones del motor no van; la
+    # pantalla dice cuántas y de qué facturas (ver `exportar_dgh`).
+    fuera: list[dict] = []
     try:
-        buf = generar_excel_dgh(db, glosas)
+        buf = generar_excel_dgh(db, glosas, fuera=fuera)
     except ImportError:
         raise HTTPException(status_code=503, detail="openpyxl no instalado en el servidor")
 
@@ -78,12 +87,25 @@ def exportar_formato_dgh(
         usuario_rol=current_user.rol,
         accion="EXPORT_DGH",
         tabla="historial",
-        detalle=f"eps={eps or 'todas'} estado={estado or 'auto'} · {len(glosas)} glosas",
+        detalle=(
+            f"eps={eps or 'todas'} estado={estado or 'auto'} · {len(glosas)} glosas"
+            + (f" · {len(fuera)} por fuera por instrucciones del motor" if fuera else "")
+        ),
     )
 
     filename = f"glosas_dgh_{ahora_utc().strftime('%Y%m%d')}.xlsx"
     return StreamingResponse(
         buf,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            ENCABEZADO_CON_INSTRUCCIONES: str(len(fuera)),
+            # Codificado (JSON y luego %XX): un encabezado HTTP no admite
+            # cualquier carácter. La pantalla lo lee con
+            # JSON.parse(decodeURIComponent(valor)).
+            ENCABEZADO_FACTURAS_CON_INSTRUCCIONES: quote(
+                json.dumps(sorted({f["factura"] or str(f["glosa_id"]) for f in fuera})),
+                safe="",
+            ),
+        },
     )

@@ -57,7 +57,10 @@ def test_se_leen_todos_los_botones():
     # 39 pantallas y los dos grupos plegados. La 39 es «Normas» (11-11-2026):
     # la biblioteca salió del liquidador y es pestaña de «Tarifas y normas».
     # 12-11-2026 (PN-33): 40 con «Mi cuenta», que salió de «Usuarios».
-    assert len(botones) == 42, len(botones)
+    # 20-11-2026 (PN-66): 43 con «Qué hacer», la primera pestaña de «Radicar
+    # respuestas a glosas», con su dibujo propio (`tareas`).
+    assert len(botones) == 43, len(botones)
+    assert ("Radicar respuestas a glosas", "tareas") in botones
     assert "Mi cuenta" in textos and "Usuarios" in textos
     assert "Normas" in textos and "Liquidador de tarifas" in textos
     assert 'data-icono="' not in HTML[HTML.index('<nav class="sn-lista"') :][:900], (

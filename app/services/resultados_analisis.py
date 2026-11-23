@@ -22,6 +22,14 @@ terminar. Ahora el resultado terminado se guarda también en disco (en la
 carpeta de datos del PC, como el historial; se borra a los 30 minutos), y la
 pantalla repite solo lo que de verdad quedó a medias. Sin esto, repetirlo
 podía dejar dos dictámenes del mismo concepto.
+
+18-11-2026 (glosa #9444) — «RE-ANALIZAR» TAMBIÉN PASA POR AQUÍ. Rehacer el
+escrito de una glosa guardada era una sola petición: con el motor recién
+arrancado y la IA de pago pasó de los 100 s, el túnel la cortó y la pantalla
+dijo «no se pudo… el dictamen anterior sigue vigente», mientras el motor seguía
+y lo cambiaba. Ahora corre aparte, con su número, como el análisis. Dos datos
+nuevos por entrada: de qué glosa es (para no lanzar dos a la vez sobre la misma
+glosa) y una nota de lo que el motor está haciendo mientras tanto.
 """
 
 from __future__ import annotations
@@ -191,12 +199,15 @@ def en_curso() -> int:
         return sum(1 for e in _RESULTADOS.values() if e.get("estado") == "en_curso")
 
 
-def abrir_si_no_existe(trace_id: str) -> bool:
+def abrir_si_no_existe(trace_id: str, rehace_la_glosa: Optional[int] = None) -> bool:
     """Registra el análisis si nadie lo registró antes; False si ya existía.
 
     Bajo el candado, de una vez: dos envíos con el mismo número no pueden
     arrancar dos análisis (ni en memoria, ni uno que ya terminó y está en
     disco tras un reinicio).
+
+    `rehace_la_glosa`: el número de la glosa guardada cuyo escrito se está
+    rehaciendo («Re-analizar»), para `el_que_rehace`.
     """
     with _CANDADO:
         _purgar()
@@ -214,8 +225,34 @@ def abrir_si_no_existe(trace_id: str) -> bool:
             "glosa_id": None,
             "detail": None,
             "status": None,
+            "rehace_la_glosa": rehace_la_glosa,
+            "nota": "",
         }
         return True
+
+
+def el_que_rehace(glosa_id: int) -> Optional[dict[str, Any]]:
+    """El re-análisis que está corriendo ahora sobre esa glosa, o None.
+
+    Devuelve su número (`trace_id`) y cuántos segundos lleva. Dos re-análisis a
+    la vez sobre la misma glosa escribirían el escrito uno encima del otro, y
+    con la IA de pago se cobrarían los dos.
+    """
+    with _CANDADO:
+        _purgar()
+        for trace_id, e in _RESULTADOS.items():
+            if e.get("estado") == "en_curso" and e.get("rehace_la_glosa") == glosa_id:
+                return {"trace_id": trace_id, "segundos": int(time.time() - e["creado"])}
+    return None
+
+
+def anotar(trace_id: str, nota: str) -> None:
+    """Lo que el motor está haciendo en este momento, para que la pantalla lo
+    diga mientras espera (mandamiento 6: lo que tarda avisa que sigue vivo)."""
+    with _CANDADO:
+        e = _RESULTADOS.get(trace_id)
+        if e is not None and e.get("estado") == "en_curso":
+            e["nota"] = (nota or "")[:300]
 
 
 def _vaciar_para_pruebas() -> None:

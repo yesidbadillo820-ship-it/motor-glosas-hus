@@ -488,6 +488,24 @@ function mostrarResultado(d){
     if(wrap) wrap.insertBefore(banner, wrap.children[1] || null);
   }
 
+  // PN-60 (19-11-2026): las glosas que seguían sin fecha de recepción y la
+  // encontraron en los libros ya subidos la recibieron al terminar esta carga.
+  var prevFechas = document.getElementById('fechas-del-libro-resultado');
+  if(prevFechas) prevFechas.remove();
+  var nFechas = Number(d.fechas_de_recepcion_puestas || 0);
+  if(nFechas > 0){
+    var cajaFechas = document.createElement('div');
+    cajaFechas.id = 'fechas-del-libro-resultado';
+    cajaFechas.className = 'sin-correo-aviso';
+    cajaFechas.style.margin = '15px 0';
+    cajaFechas.textContent = '📅 ' + (nFechas === 1
+        ? 'Una glosa que no tenía fecha de recepción la tomó'
+        : nFechas + ' glosas que no tenían fecha de recepción la tomaron')
+      + ' de los libros de recepción. Cada una quedó anotada en «Auditoría».';
+    var wrapFechas = document.getElementById('result');
+    if(wrapFechas) wrapFechas.insertBefore(cajaFechas, wrapFechas.children[1] || null);
+  }
+
   // ⬇ Descarga directa del Excel-respuesta anotado (RESPUESTA IA /
   // ESTADO IA / ID GLOSA). Disponible aunque el correo no llegue.
   if(d.recepcion_import_id){
@@ -602,6 +620,9 @@ function mostrarResultado(d){
   // Glosas ya contestadas que volvieron en el archivo (sexta revisión, 20-10).
   om.innerHTML += htmlContestadasParaRevisar(d);
 
+  // 18-11-2026 (PN-45): las devoluciones del libro, que no son glosas.
+  om.innerHTML += htmlDevoluciones(d);
+
   const errs = document.getElementById('errores');
   errs.innerHTML = '';
   if(d.errores && d.errores.length){
@@ -668,6 +689,38 @@ function pesos(v){
 // centavos: el formato de la página redondea a pesos, y dos valores que
 // difieren en centavos saldrían escritos iguales en un aviso que pide revisar
 // plata (séptima revisión en contra, 20-10-2026).
+// 18-11-2026 (PN-45). Yesid: «tiene que identificar las devoluciones y las
+// glosas por eso el excel biene con sus hojas donde detalla las ratificadas las
+// glosas y las devoluciones». La hoja DEVOLUCIONES no entra a la bandeja: antes
+// salía como 26 avisos «fechas VENCE/RECEPCION inválidas». Aquí se dice cuántas
+// son, con su causal, y cuántas filas de la hoja de glosas vienen marcadas «S».
+// Los dos textos los arma el motor (`devoluciones_aviso`, `marcadas_devolucion_aviso`).
+function htmlDevoluciones(d){
+  d = d || {};
+  var aviso = d.devoluciones_aviso || '';
+  var marcadas = d.marcadas_devolucion_aviso || '';
+  if(!aviso && !marcadas) return '';
+  var html = '<div id="devoluciones-aviso" style="background:var(--sds-blue-50,#EFF6FF);'
+    + 'border:1px solid var(--sds-blue-700,#1D4ED8);border-radius:8px;padding:12px;'
+    + 'color:var(--sds-blue-900,#1E3A8A);font-size:13px;line-height:1.6;margin-top:10px">';
+  if(aviso){
+    var lista = (d.devoluciones_detalle || []).slice(0, 8);
+    html += '<b>' + esc(aviso) + '</b>';
+    if(lista.length){
+      html += '<ul style="margin:4px 0 0 18px">' + lista.map(function(x){
+        return '<li>' + esc(x.factura)
+          + (x.entidad ? ' — ' + esc(x.entidad) : '')
+          + (x.causal ? ' — ' + esc(x.causal) : '')
+          + (x.vence ? ' — vence ' + esc(x.vence) : '') + '</li>';
+      }).join('') + '</ul>';
+      var mas = (d.devoluciones || 0) - lista.length;
+      if(mas > 0) html += '<span style="font-size:12px;opacity:.85">… y ' + mas + ' más.</span>';
+    }
+  }
+  if(marcadas) html += (aviso ? '<br>' : '') + esc(marcadas);
+  return html + '</div>';
+}
+
 function htmlContestadasParaRevisar(d){
   d = d || {};
   var lista = d.contestadas_para_revisar || [];
@@ -1013,8 +1066,12 @@ async function descargarExcelRadicable(id, btn){
     URL.revokeObjectURL(url);
     let sinArchivo = [];
     try{ sinArchivo = JSON.parse(decodeURIComponent(rr.headers.get('X-Entidades-Sin-Respuesta') || '%5B%5D')); }catch(_e){}
+    // 23-11-2026 (P-232): y las que traen instrucciones del motor, con sus facturas.
+    let factsInstr = [];
+    try{ factsInstr = JSON.parse(decodeURIComponent(rr.headers.get('X-Facturas-Con-Instrucciones') || '%5B%5D')); }catch(_e){}
     _avisosRadicable[id] = textoAvisoRadicable(
-      parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10), sinArchivo);
+      parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10), sinArchivo,
+      parseInt(rr.headers.get('X-Glosas-Con-Instrucciones') || '0', 10), factsInstr);
     pintarAvisoRadicable(id);
   }catch(e){
     alert('Error de red al descargar: '+e.message);
@@ -1148,16 +1205,28 @@ async function retomarIA(id, btn){
 // el aviso dice cuál.
 const _avisosRadicable = {};
 
-function textoAvisoRadicable(n, entidadesSinArchivo){
-  if(!(n > 0)) return '';
-  let t = n === 1
-    ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
-    : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.';
-  const ents = (entidadesSinArchivo || []).filter(Boolean);
-  if(ents.length){
-    t += ents.length === 1
-      ? ' Esta entidad se quedó sin archivo porque no tiene nada contestado: ' + ents[0] + '.'
-      : ' Estas ' + ents.length + ' entidades se quedaron sin archivo porque no tienen nada contestado: ' + ents.join(' · ') + '.';
+// 23-11-2026 (P-232, Yesid: «Dejarlo por fuera y avisar»): la glosa cuyo escrito
+// trae instrucciones del motor (NO LISTO) tampoco va, como en el Formato DGH.
+// `conInstr` y `facturasConInstr` son opcionales.
+function textoAvisoRadicable(n, entidadesSinArchivo, conInstr, facturasConInstr){
+  let t = '';
+  if(n > 0){
+    t = n === 1
+      ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+      : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.';
+    const ents = (entidadesSinArchivo || []).filter(Boolean);
+    if(ents.length){
+      t += ents.length === 1
+        ? ' Esta entidad se quedó sin archivo porque no tiene nada contestado: ' + ents[0] + '.'
+        : ' Estas ' + ents.length + ' entidades se quedaron sin archivo porque no tienen nada contestado: ' + ents.join(' · ') + '.';
+    }
+  }
+  if(conInstr > 0){
+    const f = (facturasConInstr || []).filter(Boolean);
+    const lista = f.slice(0, 6).join(', ') + (f.length > 6 ? ' y ' + (f.length - 6) + ' más' : '');
+    t += (t ? ' ' : '') + (conInstr === 1 ? '1 glosa no va en este archivo' : conInstr + ' glosas no van en este archivo')
+      + ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar'
+      + (lista ? ': ' + lista + '.' : '.');
   }
   return t;
 }

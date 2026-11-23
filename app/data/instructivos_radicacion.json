@@ -1,0 +1,274 @@
+{
+  "_meta": {
+    "que_es": "Cómo pide cada entidad el paquete de soportes al radicar una factura.",
+    "fuente": "Los instructivos de las radicadoras: los .txt del archivo «ASOCIACION INDIGENAS DEL CAUCA.zip» que mandó Yesid el 17-11-2026 (RF-17). Cada regla lleva, en «dice», el renglón del instructivo del que sale, tal como está escrito.",
+    "no_trae": "Usuarios, claves ni enlaces de los portales. Los .txt los traían y no se copiaron a ninguna parte.",
+    "quien_lo_usa": "app/services/paquete_radicacion.py, al preparar el paquete de radicación de una factura.",
+    "como_se_reconoce_la_entidad": "Por el NIT de la factura, contra «nits» (los de la ficha de entidades). Sin NIT, por el nombre, contra «nombres».",
+    "sin_regla": "La entidad que no está aquí no tiene regla propia: su paquete es la carpeta por factura, con los nombres del Anexo Técnico 2 (RF-10).",
+    "campos": {
+      "zip.nombre": "Cómo se llama el comprimido. {numero} es el número de la factura sin ceros y {nit_hus}, el NIT del hospital.",
+      "zip.lleva": "«pdf»: solo los soportes en PDF. «soportes»: todo lo de la carpeta menos el XML, el RIPS y el CUV, que se cargan aparte. «todo»: todo.",
+      "pdf_de_la_factura": "Cómo se llama el PDF de la factura: una abreviatura (FVS, FV, FDE) o «solo_numero» (HUS576677.pdf).",
+      "extensiones_en_minuscula": "true si la entidad no recibe extensiones en mayúscula (.PDF).",
+      "a_mano": "Lo que pide el instructivo y el motor no hace: lo hace el radicador.",
+      "por_confirmar": "Lo que el instructivo no dice con todas las letras y el motor supuso. Se muestra en la validación de cada paquete hasta que Cartera lo confirme.",
+      "confirmado": "Lo que estuvo por confirmar y Cartera ya confirmó, con la fecha de la decisión. No sale en la validación del paquete: queda para saber de dónde salió la regla."
+    }
+  },
+  "entidades": [
+    {
+      "id": "ASMET_SALUD",
+      "entidad": "ASMET SALUD",
+      "nits": [
+        "900935126"
+      ],
+      "nombres": [
+        "ASMET SALUD",
+        "ASMETSALUD",
+        "ASMET SALUD EPS S.A.S"
+      ],
+      "instructivo": "ASMETSALUD.txt",
+      "zip": {
+        "nombre": "{nit_hus}_HUS{numero}.zip",
+        "lleva": "pdf"
+      },
+      "pdf_de_la_factura": "solo_numero",
+      "extensiones_en_minuscula": true,
+      "dice": [
+        "7. Ahora se cargan los soportes los cuales no pueden tener extension en mayusculas, el soporte de la factura va tipificado solo con el numero de la factura, se comprimen todos los soportes pdf, 900006037_HUSXXXX.zip",
+        "6. Seleccionamos los rips, xml y cuv y damos en cargar archivos"
+      ],
+      "a_mano": [
+        "El RIPS (JSON), el XML y el CUV se cargan aparte, en el validador de RIPS del portal: no van en el comprimido."
+      ],
+      "por_confirmar": [
+        "El instructivo dice «solo con el numero de la factura»: el PDF de la factura se llamó HUS{numero}.pdf, con el prefijo, como en el nombre del comprimido del mismo instructivo."
+      ]
+    },
+    {
+      "id": "MUTUAL_SER",
+      "entidad": "MUTUAL SER",
+      "nits": [
+        "806008394"
+      ],
+      "nombres": [
+        "MUTUAL SER"
+      ],
+      "instructivo": "MUTUAL SER.txt",
+      "zip": {
+        "nombre": "HUS{numero}.zip",
+        "lleva": "soportes"
+      },
+      "pdf_de_la_factura": "FVS",
+      "extensiones_en_minuscula": true,
+      "dice": [
+        "los soportes deben estar comprimidos y el archivo nombrado con el #factura, el pdf FEV aqui se llama FVS, no pueden ir extensiones en mayusculas, una vez verificado esto comprimimos y cargamos los soportes en la nube"
+      ],
+      "a_mano": [
+        "El RIPS se mira aparte, en «Trazabilidad RIPS» del portal.",
+        "Al terminar se descarga el certificado de radicación."
+      ],
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo dice «el archivo nombrado con el #factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo. (Yesid lo confirmó el 23-11-2026: PN-76.)",
+        "El instructivo solo dice que el FEV se llama FVS: el PDF de la factura se llamó FVS_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes. (Yesid lo confirmó el 23-11-2026: PN-76.)"
+      ]
+    },
+    {
+      "id": "COMPENSAR",
+      "entidad": "COMPENSAR",
+      "nits": [
+        "860066942"
+      ],
+      "nombres": [
+        "COMPENSAR",
+        "CAJA DE COMPENSACION FAMILIAR COMPENSAR"
+      ],
+      "instructivo": "COMPENSAR.txt",
+      "zip": {
+        "nombre": "HUS{numero}.zip",
+        "lleva": "soportes"
+      },
+      "pdf_de_la_factura": "FV",
+      "extensiones_en_minuscula": false,
+      "dice": [
+        "1. Los json los carga facturacion",
+        "2. Los soportes se deben cargar en filezilla, el archivo FEV cambia por FV, se debe comprimir la carpeta con los soportes y se nombra con el numero de la factura."
+      ],
+      "a_mano": [
+        "Los JSON los carga Facturación: no van en el comprimido.",
+        "El comprimido se sube por FileZilla."
+      ],
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo dice «se nombra con el numero de la factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo. (Yesid lo confirmó el 23-11-2026: PN-76.)",
+        "El instructivo solo dice que el FEV se llama FV: el PDF de la factura se llamó FV_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes. (Yesid lo confirmó el 23-11-2026: PN-76.)"
+      ]
+    },
+    {
+      "id": "CAPITAL_SALUD",
+      "entidad": "CAPITAL SALUD",
+      "nits": [
+        "900298372"
+      ],
+      "nombres": [
+        "CAPITAL SALUD"
+      ],
+      "instructivo": "CAPITAL SALUD.txt",
+      "zip": {
+        "nombre": "HUS{numero}.zip",
+        "lleva": "soportes"
+      },
+      "pdf_de_la_factura": "",
+      "extensiones_en_minuscula": false,
+      "dice": [
+        "3. Ingresamos el numero del cuv del archivo json",
+        "4. Cargamos el rips",
+        "5. Cargmos los soportes comprimidos y el archivo lo nombramos con el #factura, damo en radicar"
+      ],
+      "a_mano": [
+        "El número del CUV se escribe en el portal: está en el archivo JSON del CUV.",
+        "El RIPS se carga aparte.",
+        "Se toma pantallazo del número de radicado y del estado «radicado»."
+      ],
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo dice «lo nombramos con el #factura»: el comprimido se llamó HUS{numero}.zip, con el prefijo. (Yesid lo confirmó el 23-11-2026: PN-76.)"
+      ]
+    },
+    {
+      "id": "CAJACOPI_PROTEGER",
+      "entidad": "PROTEGER - CAJACOPI",
+      "nits": [
+        "890102044",
+        "901543211"
+      ],
+      "nombres": [
+        "PROTEGER",
+        "CAJACOPI",
+        "CAJACOPI EPS S.A.S.",
+        "CAJA DE COMPENSACION FAMILIAR CAJACOPI"
+      ],
+      "instructivo": "PROTEGER - CAJACOPI.txt",
+      "zip": {
+        "nombre": "{nit_hus}_HUS{numero}.zip",
+        "lleva": "soportes"
+      },
+      "pdf_de_la_factura": "solo_numero",
+      "extensiones_en_minuscula": false,
+      "dice": [
+        "Para cargar los soportes (los cuales el archivo FEV se tipifica solo con el numero de la factura y se comprimen desde adentro con el nit_#factura), la plataforma maneja un recibo o id el cual esta en el certificado del cargue del rips"
+      ],
+      "a_mano": [
+        "Para cargar los soportes hace falta el recibo (id) que sale en el certificado del cargue del RIPS.",
+        "El certificado de radicación puede tardar un día: se baja en «Mis cargues»."
+      ],
+      "por_confirmar": [
+        "El instructivo dice «solo con el numero de la factura»: el PDF de la factura se llamó HUS{numero}.pdf, con el prefijo."
+      ],
+      "confirmado": [
+        "El instructivo dice «nit_#factura» y no dice cuál NIT: se usó el del hospital (900006037), como en el instructivo de ASMET SALUD. (Yesid lo confirmó el 23-11-2026: PN-76.)"
+      ]
+    },
+    {
+      "id": "AIC",
+      "entidad": "ASOCIACION INDIGENA DEL CAUCA (AIC)",
+      "nits": [
+        "817001773"
+      ],
+      "nombres": [
+        "ASOCIACION INDIGENA DEL CAUCA AIC.EPS",
+        "ASOCIACION INDIGENAS DEL CAUCA",
+        "AIC"
+      ],
+      "instructivo": "ASOCIACION INDIGENAS DEL CAUCA.txt",
+      "zip": null,
+      "pdf_de_la_factura": "FDE",
+      "extensiones_en_minuscula": false,
+      "dice": [
+        "1. Se deben comprimir los json renombrados como lo pide la entidad segun manual hoja 6.",
+        "3. Tener presente que el soporte de la factura FEV se cambia por FDE"
+      ],
+      "a_mano": [
+        "Los JSON se comprimen y se renombran como dice la hoja 6 del manual de la entidad. El motor todavía no lo hace: hágalo a mano, con el manual a la vista."
+      ],
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo solo dice que el FEV se llama FDE: el PDF de la factura se llamó FDE_{nit_hus}_HUS{numero}.pdf, con la misma forma de los demás soportes. (Yesid lo confirmó el 23-11-2026: PN-76.)"
+      ]
+    },
+    {
+      "id": "SUMIMEDICAL",
+      "entidad": "SUMIMEDICAL - MAISFEN",
+      "nits": [
+        "900033371"
+      ],
+      "nombres": [
+        "SUMIMEDICAL S.A.S",
+        "SUMIMEDICAL"
+      ],
+      "instructivo": "SUMIMEDICAL - MAISFEN.txt",
+      "zip": null,
+      "pdf_de_la_factura": "",
+      "extensiones_en_minuscula": false,
+      "dice": [
+        "4. Se carga el rips - el xml - el cuv - soportes (los soportes deben estar en un solo pdf), nada se comprime."
+      ],
+      "a_mano": [
+        "Los soportes van en UN SOLO PDF y nada se comprime. El motor deja la carpeta con cada soporte: únalos con «Unir PDF», de la caja de Herramientas PDF."
+      ],
+      "por_confirmar": [],
+      "confirmado": [
+        "El instructivo se llama «SUMIMEDICAL - MAISFEN». El motor solo lo aplica a SUMIMEDICAL (NIT 900033371): MAISFEN no está en la ficha de entidades. (Yesid lo confirmó el 23-11-2026: PN-76.)"
+      ]
+    },
+    {
+      "id": "SALUD_TOTAL",
+      "entidad": "SALUD TOTAL",
+      "nits": [
+        "800130907"
+      ],
+      "nombres": [
+        "SALUD TOTAL",
+        "SALUD TOTAL - Por filezilla"
+      ],
+      "instructivo": "SALUD TOTAL.txt",
+      "zip": null,
+      "pdf_de_la_factura": "",
+      "extensiones_en_minuscula": false,
+      "dice": [
+        "Se crean tres carpetas (soportes - rips - pantallazos)",
+        "soltamos los archivos .zip los cuales van nombrados Nit_#factura",
+        "6. Comprimimos por separados las carpetas de los soportes - rips y pantallazos"
+      ],
+      "a_mano": [
+        "Esta entidad se radica por envío, no factura por factura: tres carpetas (soportes, rips y pantallazos), cada una comprimida aparte, y un Excel con la relación de las facturas.",
+        "Los .zip de los RIPS se llaman Nit_#factura.",
+        "El motor deja la carpeta de cada factura: lo demás se arma a mano, con el instructivo a la vista."
+      ],
+      "por_confirmar": []
+    },
+    {
+      "id": "UIS",
+      "entidad": "UIS",
+      "nits": [],
+      "nombres": [
+        "UIS",
+        "UNIVERSIDAD INDUSTRIAL DE SANTANDER"
+      ],
+      "instructivo": "UIS.txt",
+      "zip": null,
+      "pdf_de_la_factura": "",
+      "extensiones_en_minuscula": false,
+      "dice": [
+        "con soporte de facturas y los respectivos rips, relaciono envío con las facturas"
+      ],
+      "a_mano": [
+        "Se radica por correo: los soportes, los RIPS (JSON) y un cuadro con el envío, la factura, la fecha, el valor, el NIT y la entidad.",
+        "Antes de radicar en el DGH se espera la respuesta con la fecha de radicación."
+      ],
+      "por_confirmar": []
+    }
+  ]
+}

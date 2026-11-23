@@ -109,6 +109,7 @@ def test_el_administrador_ve_el_detalle(como, con_clave_groq):
         "verificado_en",
         "aviso",
         "de_pago",
+        "pago_disponible",
     }
 
 
