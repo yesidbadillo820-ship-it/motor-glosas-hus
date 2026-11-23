@@ -155,6 +155,8 @@ from _cruce_dgh import (  # noqa: E402
     verificar_reglas,
 )
 from _dinero import a_entero, a_numero, a_texto  # noqa: E402
+from _topes_dgh import RE_TOPE_DGH as _RE_TOPE_DGH  # noqa: E402, F401
+from _topes_dgh import leer_errores_al_grabar  # noqa: E402
 
 logger = logging.getLogger("organizar_axa")
 
@@ -782,12 +784,6 @@ def tope_en_la_cuenta(codigo: str, info: dict, tope_dgh: int | None = None) -> i
     return info["ent"]
 
 
-_RE_TOPE_DGH = re.compile(
-    r"no\s+puede\s+ser\s+mayor\s+al\s+valor\s+del\s+servicio\s*\(\s*([\d.,]+)\s*\)",
-    re.IGNORECASE,
-)
-
-
 def _detalles_del_archivo(ruta: Path) -> dict[str, tuple[str, list[tuple[str, int]]]]:
     """{documento: (factura, [(SLNSERPRO, suma)…])} del OBJECIONES que se subió.
 
@@ -827,33 +823,11 @@ def _detalles_del_archivo(ruta: Path) -> dict[str, tuple[str, list[tuple[str, in
 
 def _mensajes_al_grabar(ruta: Path) -> tuple[dict[str, list[int]], dict[str, int]]:
     """({documento: [tope de cada «no puede ser mayor al valor del servicio»…]},
-    {documento: cuántos errores de otra clase trae})."""
-    from openpyxl import load_workbook
+    {documento: cuántos errores de otra clase trae}).
 
-    wb = load_workbook(str(ruta), read_only=True, data_only=True)
-    try:
-        filas = wb.worksheets[0].iter_rows(values_only=True)
-        cab = [norm_header(c) for c in (next(filas, ()) or ())]
-        try:
-            i_doc, i_msg = cab.index("DOCUMENTO"), cab.index("MENSAJEVALIDACION")
-        except ValueError:
-            raise ValueError(
-                f"{ruta.name} no parece la hoja VALIDACIONIMPORTACION de DGH: le falta "
-                "Documento o MensajeValidacion."
-            ) from None
-        salida: dict[str, list[int]] = defaultdict(list)
-        otros: dict[str, int] = defaultdict(int)
-        for f in filas:
-            if not f or f[i_doc] is None:
-                continue
-            m = _RE_TOPE_DGH.search(str(f[i_msg] or ""))
-            if m:
-                salida[_texto(f[i_doc])].append(a_entero(m.group(1)))
-            elif _texto(f[i_msg]):
-                otros[_texto(f[i_doc])] += 1
-    finally:
-        wb.close()
-    return dict(salida), dict(otros)
+    El lector es el mismo del copago de FAMISANAR (`tools/_topes_dgh.py`)."""
+    topes, otros = leer_errores_al_grabar([ruta])
+    return topes, {documento: len(mensajes) for documento, mensajes in otros.items()}
 
 
 def _alinear(detalles: list[tuple[str, int]], topes: list[int], items: dict[str, dict]):

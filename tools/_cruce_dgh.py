@@ -1189,10 +1189,19 @@ def _columnas_reporte(entidad: str) -> tuple[tuple[str, int], ...]:
     )
 
 
-def escribir_reporte_cruce(trazas: list[dict], salida: Path, entidad: str = "la entidad") -> None:
+def escribir_reporte_cruce(
+    trazas: list[dict],
+    salida: Path,
+    entidad: str = "la entidad",
+    fuera: list[dict] | None = None,
+) -> None:
     """Excel de trabajo del auditor: CRUCE (todo), REVISAR (lo que hay que
     confirmar a mano) y RESUMEN por factura. No es el archivo que se sube:
-    es el respaldo de por qué cada objeción quedó con ese servicio."""
+    es el respaldo de por qué cada objeción quedó con ese servicio.
+
+    `fuera` son los renglones de la entidad que no van en el archivo (el
+    servicio glosado más veces de las que está facturado, DGH-19): salen al
+    final de REVISAR, con su aviso, y no cuentan en CRUCE ni en RESUMEN."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
@@ -1244,6 +1253,7 @@ def escribir_reporte_cruce(trazas: list[dict], salida: Path, entidad: str = "la 
     ws2 = wb.create_sheet("REVISAR")
     encabezar(ws2, columnas)
     pendientes = [t for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE")]
+    pendientes += list(fuera or [])
     for i, t in enumerate(pendientes, start=2):
         for col, valor in enumerate(fila(t), start=1):
             ws2.cell(row=i, column=col, value=valor)

@@ -84,8 +84,19 @@ from _cruce_dgh import (  # noqa: E402
     verificar_reglas,
 )
 from _dinero import a_entero, a_texto  # noqa: E402
+from _topes_dgh import (  # noqa: E402
+    aplicar_dobles,
+    aviso_de_los_dobles,
+    avisos_del_copago,
+    facturas_con_copago,
+    leer_errores_al_grabar,
+    leer_saldos,
+    topar_y_completar,
+)
 
 logger = logging.getLogger("organizar_famisanar")
+
+ENTIDAD = "FAMISANAR"
 
 
 # ─── Formato de salida: layout de 16 columnas (hoja OBJECIONES) ──────────────
@@ -877,6 +888,70 @@ def construir_registros(
     return registros
 
 
+# ─── Lo que DGH no deja objetar: los dobles y el copago ──────────────────────
+#
+# 23-11-2026. Dos lotes seguidos (11-NOV y 18-NOV) volvieron de DGH con «El
+# VALOR OBJECION no puede ser mayor al valor del servicio»: eran facturas con
+# copago, y DGH no deja objetar más de lo que paga FAMISANAR. Se arreglaron a
+# mano, y Yesid pidió que el botón lo haga solo: «dale, póngaselo al botón de
+# famisanar». La lógica vive en `tools/_topes_dgh.py`.
+
+
+def ajustar_lo_que_dgh_no_deja(
+    registros: list[dict],
+    trazas: list[dict],
+    servicios_dgh: dict[str, list[LineaDgh]],
+    ruta_dgh: Path | None = None,
+    errores: list[Path] | None = None,
+    avisos: list[str] | None = None,
+    fuera: list[dict] | None = None,
+) -> None:
+    """Sobre los renglones recién armados (uno a uno con `trazas`):
+
+    1. los dobles (DGH-19): el servicio glosado más veces de las que está
+       facturado queda una vez por línea, con la nota; lo que sale va a
+       `fuera`, para la hoja REVISAR;
+    2. el copago: avisa las facturas con un saldo menor que lo facturado y,
+       con el archivo de errores de DGH (`errores`), pone el tope y completa
+       lo que no cabe en otros suministros de la factura (P-241, OT-11).
+
+    CROTIPOBJ se vuelve a calcular por factura, porque lo completado puede
+    traer otra clase de glosa. Lo que pasó va a `avisos`.
+    """
+    if len(trazas) != len(registros):
+        raise ValueError(
+            "Los renglones y su detalle del cruce no van uno a uno: no se puede ajustar el "
+            "copago ni los dobles."
+        )
+    if avisos is None:
+        avisos = []
+    salidas = aplicar_dobles(registros, trazas, servicios_dgh)
+    if fuera is not None:
+        fuera.extend(salidas)
+    avisos.extend(aviso_de_los_dobles(salidas, ENTIDAD))
+    saldos = leer_saldos(ruta_dgh) if ruta_dgh is not None else {}
+    con_copago = facturas_con_copago((r["CRNCXC"] for r in registros), servicios_dgh, saldos)
+    mensajes, otros = leer_errores_al_grabar(errores) if errores else ({}, {})
+    resultados = (
+        topar_y_completar(
+            registros, trazas, servicios_dgh, mensajes, ENTIDAD, con_copago=set(con_copago)
+        )
+        if mensajes
+        else []
+    )
+    documentos = {" ".join(str(r["CDCONSEC"]).split()) for r in registros}
+    avisos.extend(
+        avisos_del_copago(
+            con_copago, resultados, documentos, mensajes, otros, ENTIDAD, bool(errores)
+        )
+    )
+    grupos_por_factura: dict[str, set[str]] = defaultdict(set)
+    for reg in registros:
+        grupos_por_factura[reg["CRNCXC"]].add(str(reg["CRNCONOBJ"])[:2].upper())
+    for reg in registros:
+        reg["CROTIPOBJ"] = crotipobj_factura(grupos_por_factura[reg["CRNCXC"]])
+
+
 # ─── Completar un OBJECIONES ya armado (--completar) ──────────────────────────
 #
 # 04-11-2026. Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
@@ -1381,6 +1456,17 @@ def main(argv: list[str] | None = None) -> int:
         "RESUMEN). Requiere --servicios-dgh.",
     )
     parser.add_argument(
+        "--errores-dgh",
+        type=Path,
+        action="append",
+        default=None,
+        help="El archivo de errores que devolvió DGH al grabar (hoja "
+        "VALIDACIONIMPORTACION), del cargue que se armó con estos mismos archivos. "
+        "Con él se pone el tope del copago y lo que no cabe se completa en otros "
+        "insumos y medicamentos de la factura. Va con --entrada, --servicios-dgh y "
+        "--consolidado. Se puede repetir.",
+    )
+    parser.add_argument(
         "--sin-homologar",
         action="store_true",
         help="Deja en SLNSERPRO el código tal cual viene de FAMISANAR (sin quitar la "
@@ -1422,6 +1508,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.reporte_cruce is not None and args.servicios_dgh is None:
         logger.error("--reporte-cruce necesita --servicios-dgh (es el detalle de ese cruce).")
         return 1
+    if args.errores_dgh and (
+        args.entrada is None or args.servicios_dgh is None or not args.consolidado
+    ):
+        logger.error(
+            "--errores-dgh va con --entrada, --servicios-dgh y --consolidado: los errores "
+            "dicen el documento del archivo que se subió, que es el consolidado."
+        )
+        return 1
+    for ruta in args.errores_dgh or []:
+        if not ruta.is_file():
+            logger.error(f"No existe el archivo de errores de DGH: {ruta}")
+            return 1
 
     fecha = _parse_fecha(args.fecha)
     mapa = _cargar_mapa(args.mapa_codigos)
@@ -1444,6 +1542,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     trazas: list[dict] = []
+    fuera: list[dict] = []
     logger.info(f"Leyendo glosas de FAMISANAR: {entrada.name}")
     omitidos: list[dict] = []
     try:
@@ -1489,6 +1588,23 @@ def main(argv: list[str] | None = None) -> int:
                 trazas=trazas,
                 omitidos=omitidos,
             )
+            # El TOTAL del pie se compara con lo que glosó FAMISANAR, antes de
+            # los ajustes de DGH.
+            for aviso in avisos_de_omitidos(omitidos, sum(_num(r["CROVALOBJ"]) for r in registros)):
+                logger.warning("  ⚠ %s", aviso)
+            if servicios_dgh is not None:
+                avisos_lote: list[str] = []
+                ajustar_lo_que_dgh_no_deja(
+                    registros,
+                    trazas,
+                    servicios_dgh,
+                    ruta_dgh=args.servicios_dgh,
+                    errores=args.errores_dgh,
+                    avisos=avisos_lote,
+                    fuera=fuera,
+                )
+                for aviso in avisos_lote:
+                    logger.warning("  ⚠ %s", aviso)
     except ValueError as e:
         # Falta la factura o el valor por su nombre (24-10-2026): se dice
         # claro y no se escribe nada, en vez del volcado de Python. También le
@@ -1499,9 +1615,6 @@ def main(argv: list[str] | None = None) -> int:
     if not registros:
         logger.error("No se encontró ninguna objeción en el archivo de entrada.")
         return 1
-    for aviso in avisos_de_omitidos(omitidos, sum(_num(r["CROVALOBJ"]) for r in registros)):
-        logger.warning("  ⚠ %s", aviso)
-
     # Las reglas fijas del área se comprueban sobre lo que se va a entregar,
     # no de memoria (ver verificar_reglas en tools/_cruce_dgh.py).
     verificar_reglas(
@@ -1529,8 +1642,10 @@ def main(argv: list[str] | None = None) -> int:
         logger.info(f"\n{len(generados)} archivo(s) de FAMISANAR en: {args.salida}")
 
     if args.reporte_cruce is not None:
-        escribir_reporte_cruce(trazas, args.reporte_cruce, entidad="FAMISANAR")
-        pendientes = sum(1 for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE"))
+        escribir_reporte_cruce(trazas, args.reporte_cruce, entidad="FAMISANAR", fuera=fuera)
+        pendientes = len(fuera) + sum(
+            1 for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE")
+        )
         logger.info(
             f"Detalle del cruce: {args.reporte_cruce} "
             f"({pendientes} renglón(es) en la hoja REVISAR)."

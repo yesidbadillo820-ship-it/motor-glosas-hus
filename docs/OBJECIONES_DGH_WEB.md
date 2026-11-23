@@ -20,7 +20,7 @@ el detalle por factura.
 
 | Entidad | Qué archivo se sube |
 |---|---|
-| **FAMISANAR** | Export DEVYGLOSAS de 4 columnas; el servicio va escondido en el texto de la glosa. |
+| **FAMISANAR** | Export DEVYGLOSAS de 4 columnas; el servicio va escondido en el texto de la glosa. Si DGH devolvió el cargue por el copago, se sube también su archivo de errores (ver la sección 4.1). |
 | **Dispensario Médico** | Excel de glosa inicial de 5 columnas, con el servicio objetado en columna propia. |
 | **SAVIA SALUD** | Export de 8 columnas, con código y nombre del servicio. |
 | **SALUD TOTAL** | Export NotificacionGLS de 6 columnas. No manda código: el servicio se ubica por nombre y valor. |
@@ -61,7 +61,10 @@ idéntico a lo que sale por línea de comandos**:
 - `CROTIPOBJ` por factura (0 administrativa, 1 médica, 2 mixta);
 - `SLNSERPRO` sin códigos inventados: sin cruce confiable, celda vacía;
 - el archivo lleva **el 100% de los renglones**, para que los totales cuadren
-  con lo que reportó la entidad.
+  con lo que reportó la entidad. La excepción es el servicio glosado más veces
+  de las que está facturado (DGH-19, en FAMISANAR desde el 23-11-2026): queda
+  una vez por línea facturada, con la nota en la observación, y el que sobra
+  sale y va a la tabla de revisión como «NO VA EN EL OBJECIONES».
 
 La pantalla muestra el veredicto de esa verificación en verde o en rojo. Si sale
 en rojo, **no se sube**: se avisa qué regla se incumplió.
@@ -78,6 +81,32 @@ Lo que quede en la tabla de revisión se completa a mano en el Excel antes de
 subirlo: esas filas van con la celda del servicio vacía, nunca con un código
 adivinado.
 
+### 4.1) Cuando DGH devuelve el cargue por el copago (FAMISANAR)
+
+Si la factura tiene copago, el saldo del export (`SALDO_FACT`) es menor que lo
+facturado. DGH no deja objetar más de lo que paga la EPS por cada servicio y
+contesta «El VALOR OBJECION no puede ser mayor al valor del servicio (V)». La
+pantalla avisa desde el primer armado qué facturas tienen copago.
+
+Si DGH lo devuelve:
+
+1. Se vuelven a subir **los mismos dos archivos** del lote (el de FAMISANAR y el
+   export del DGH) y, en la casilla **3. Errores de DGH**, el archivo de errores
+   que devolvió DGH (la hoja `VALIDACIONIMPORTACION`).
+2. El motor pone el tope con los mensajes de DGH (P-241): cada servicio queda
+   con lo que paga la EPS por sus líneas. El porcentaje del copago lo sacan los
+   mensajes; en los lotes de noviembre de 2026 fue el 11,5 %.
+3. Lo que el tope baja se completa en insumos y medicamentos de la misma
+   factura que FAMISANAR no glosó (OT-11, como en AXA), para que el archivo dé
+   el total de FAMISANAR. Esos renglones nuevos van en BAJA a la tabla de
+   revisión como «COMPLETADO POR EL COPAGO»: se confirman antes de subir.
+4. Se sube el archivo **completo** que sale (DGH-01).
+
+Si los mensajes no cuadran con los servicios del lote (por ejemplo, el archivo
+de errores es de otro cargue), el motor no los usa y lo dice. Por consola es lo
+mismo: `--errores-dgh "<ERRORES>.xlsx"`, con `--entrada`, `--servicios-dgh` y
+`--consolidado`.
+
 ## 5) Cómo está hecho
 
 | Pieza | Dónde |
@@ -86,6 +115,7 @@ adivinado.
 | Rutas | `app/api/routers/objeciones_dgh.py` — acceso AUDITOR o superior |
 | Orquestación | `app/services/objeciones_dgh_service.py` |
 | El trabajo de verdad | `tools/organizar_objeciones_*.py` sobre `tools/_cruce_dgh.py` |
+| El copago y los dobles | `tools/_topes_dgh.py` (lo usa FAMISANAR; AXA, el lector del archivo de errores) |
 
 El servicio **no reimplementa nada**: importa los bots y recoge lo que
 producen. Si una regla cambia, cambia en el bot y la pantalla la hereda.
@@ -94,5 +124,5 @@ Los archivos armados quedan media hora en memoria esperando la descarga, y
 sólo los ve quien los armó. Después se sueltan solos: no quedan datos de
 pacientes guardados en el servidor.
 
-Pruebas: `tests/test_services/test_objeciones_dgh_service.py` y
-`tests/test_api/test_objeciones_dgh.py`.
+Pruebas: `tests/test_services/test_objeciones_dgh_service.py`,
+`tests/test_api/test_objeciones_dgh.py` y `tests/test_tools/test_topes_dgh.py`.
