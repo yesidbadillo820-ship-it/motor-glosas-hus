@@ -5961,6 +5961,33 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     el código usa 0,70 y 0,50. La ficha dice lo del código, y la prueba compara
     sus cifras con él.
   - Prueba: `tests/test_frontend/test_la_confianza_se_explica.py`.
+- **PN-80 · El motor se vuelve un agente de auditoría y de código; empieza por las
+  glosas.** Yesid, el 23-11-2026: «la idea es convertir este motor en un agente de
+  código y auditoria especializado y 100% practico y funcional». Escogió:
+  - por dónde empezar: «Auditoría de glosas (Recomendado)»;
+  - qué es «agente de código»: «Las dos», la codificación médica (CUPS, CIE-10 y los
+    códigos de glosa y de respuesta de la Res. 2284) y que arme bots y reglas desde
+    una ficha, con sus pruebas, que una persona aprueba antes de usarlos. Una
+    después de la otra.
+  - *Lo propuso Claude* (lo que aprendió del Constructor de Agentes, retirado el
+    19-08-2026 por la orden de Yesid: «solo funciona con Anthropic, quitarlo, porque
+    si no, entonces creditos, no hace nada, entonces para que tenerlo»):
+    - que corra con lo que funciona en el hospital, Groq y las reglas del motor, y
+      no con Anthropic;
+    - que haga el trabajo y no converse: en la Bandeja, «Trabajar esta lista» toma
+      las glosas que se están viendo, las pasa por el motor (califica sin IA las que
+      tienen escrito, el texto fijo para ratificadas y extemporáneas, la IA para las
+      que no lo tienen) y deja en «Para aprobar» las que pasan las reglas del piloto
+      automático (3-09-2026);
+    - que avise antes lo que cuesta y se pueda retomar si se corta;
+    - que lo que radica o compromete plata lo apruebe una persona. Todo queda en
+      «Auditoría».
+
+    Las piezas ya existen sueltas: «Preparar el día», el piloto automático y su
+    bandeja de borradores (solo en la página de siempre), «Calificar sin IA» y el
+    lote de la IA de la Importación masiva.
+  - *Para no confundir:* G-38 («sin agentes ni flujos») es cómo trabaja Claude en
+    este chat, no lo que hace el motor.
 
 ### Ya no se hace (cambiado después)
 

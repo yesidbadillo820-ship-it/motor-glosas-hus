@@ -56,15 +56,26 @@ código.
 - **En el PC (Yesid):** las pruebas con facturas reales, paso a paso. Primero
   `tools\concepto_en_su_glosa_del_libro.py` sin opciones (PN-62), y su resultado se
   pega en el chat.
-- **La propuesta que pidió Yesid el 23-11:** «la idea es convertir este motor en un
-  agente de código y auditoria especializado y 100% practico y funcional». Se arma con
-  lo que ya existe (`docs/SINAC_OS.md`, `docs/CONSTRUCTOR_AGENTES.md`, la arquitectura
-  V3) para que él escoja por dónde empezar.
+- **El agente (PN-80).** Yesid: «la idea es convertir este motor en un agente de
+  código y auditoria especializado y 100% practico y funcional». Escogió empezar por
+  la auditoría de glosas, y que «agente de código» sea las dos cosas: la codificación
+  médica y que arme bots y reglas.
+  - Lo que se vio al prepararlo: el Constructor de Agentes que describía
+    `docs/CONSTRUCTOR_AGENTES.md` se retiró el 19-08 por su orden («no hace nada»,
+    solo con Anthropic, «Agentes creados: 0»). El documento ya dice que fue retirado.
+  - Las piezas para el agente ya existen sueltas: «Preparar el día», el piloto
+    automático (encendido desde el 03-09) con su bandeja de borradores, «Calificar
+    sin IA» y el lote de la IA.
+- **La batería de estas decisiones** dio ROJO en 4 pruebas que fijaban lo de antes de
+  P-186 («hoy sale LISTO con REVISAR: es la pregunta P-186»). Se pusieron al día.
 
 #### LO QUE SIGUE
+- **El agente de auditoría de glosas (PN-80), paso a paso:**
+  1. la bandeja de aprobación en la página nueva, con «Liberar» y «Devolver»;
+  2. «Trabajar esta lista» en la Bandeja, con su ensayo y lo que cuesta;
+  3. el avance a la vista y que se retome si se corta.
 - Lo de la Bandeja (F3): la selección múltiple, los botones repetidos de la ficha y
   «Eliminar» con confirmación y «Deshacer».
-- La propuesta del agente.
 
 #### CHANGELOG
 - `app/services/glosa_service.py`: `_sin_la_formula_del_auditor` y
