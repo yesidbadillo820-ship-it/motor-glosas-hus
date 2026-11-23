@@ -1124,7 +1124,18 @@ def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str
     está vacío, el de sus conceptos; si tampoco, la última versión guardada
     (`dictamen_versiones`). Nada se inventa: sin ninguno, vacío."""
     from app.models.db import DictamenVersionRecord
+    from app.services import respuesta_del_concepto
 
+    # 23-11-2026 (PN-82): si sus conceptos se contestaron después que el escrito
+    # propio (o no tiene escrito propio), manda lo de los conceptos: «siempre
+    # dejar el concepto mas reciente».
+    if conceptos and respuesta_del_concepto.manda_lo_de_los_conceptos(g, conceptos):
+        partes = [
+            c.dictamen_html
+            for c in conceptos
+            if veredicto_guardado.tiene_texto(getattr(c, "dictamen_html", None))
+        ]
+        return "\n".join(partes), "los conceptos de la glosa"
     if veredicto_guardado.tiene_texto(g.dictamen):
         return g.dictamen, None
     partes = [

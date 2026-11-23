@@ -2255,7 +2255,7 @@ async def _persistir_y_responder(
         if str(concepto_id or "").strip():
             logger.info(
                 f"[{req_id}] [ANTI-DUP] renglón {concepto_id} de la factura "
-                f"{numero_factura}: fila propia, no se reutiliza ninguna"
+                f"{numero_factura}: fila propia, la que contesta ese concepto (PN-82)"
             )
         else:
             # La factura que el motor sacó del texto y está por confirmar no
@@ -2277,6 +2277,43 @@ async def _persistir_y_responder(
             )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
+
+    # 23-11-2026 (PN-82) — UNA FACTURA, UNA GLOSA. Yesid, con la HUS0000574652
+    # tres veces en la bandeja: «el motor debe reconocer la factura no duplicarla
+    # y siempre dejar el concepto mas reciente». Si este análisis contesta un
+    # concepto de la glosa del libro (el que escogió en la caja de conceptos, o
+    # el renglón del DGH pegado que nombra su número), la fila es la que ya
+    # contesta ESE concepto, o la más nueva de las que lo contestaban aparte con
+    # este mismo texto. Solo si no hay ninguna, sale una nueva. Al final,
+    # `respuesta_del_concepto.entregar` deja el escrito en el concepto y oculta
+    # esta fila: la que sale en la bandeja es la del libro.
+    from app.services import respuesta_del_concepto as _rdc
+
+    concepto_del_libro = None
+    ya_lo_contestaban: list = []
+    _estado_previo: dict = {}
+    try:
+        concepto_del_libro = (
+            _rdc.concepto_de_la_glosa_del_libro(db, concepto_id)
+            if str(concepto_id or "").strip()
+            else _rdc.concepto_que_nombra_el_texto(db, tabla_excel, numero_factura)
+        )
+        if concepto_del_libro is not None:
+            ya_lo_contestaban = _rdc.las_que_ya_lo_contestaban(db, concepto_del_libro, tabla_excel)
+            existente = _rdc.glosa_que_lo_contesta(db, concepto_del_libro) or (
+                ya_lo_contestaban[0] if ya_lo_contestaban else None
+            )
+            if existente is not None:
+                _estado_previo = {existente.id: existente.estado or ""}
+            logger.info(
+                f"[{req_id}] [PN-82] concepto {concepto_del_libro.id} de la glosa "
+                f"GL-{concepto_del_libro.glosa_id} del libro: "
+                f"{'reescribe GL-' + str(existente.id) if existente else 'glosa nueva'}"
+                f"{', y ' + str(len(ya_lo_contestaban)) + ' que salían aparte' if ya_lo_contestaban else ''}"
+            )
+    except Exception as _e_con:  # sin el concepto se guarda como siempre
+        logger.warning(f"[{req_id}] [PN-82] no se pudo ver el concepto: {_e_con}")
+        concepto_del_libro, ya_lo_contestaban, _estado_previo = None, [], {}
 
     _conf_score, _conf_nivel = _confianza_para_guardar(resultado)
 
@@ -2312,6 +2349,9 @@ async def _persistir_y_responder(
         # el campo vacío, la que ya tenía su factura la conserva.
         if numero_factura and not (existente.factura or "").strip():
             existente.factura = numero_factura
+        # PN-82: desde ya dice qué concepto contesta (así no vuelve a la vista).
+        if concepto_del_libro is not None:
+            existente.responde_concepto_id = concepto_del_libro.id
         existente.valor_objetado = val_obj
         existente.valor_aceptado = val_ac
         # El estado, el código y el sello, con la misma regla de re-analizar
@@ -2397,6 +2437,8 @@ async def _persistir_y_responder(
             concepto_glosa=_concepto_glosa(resultado.codigo_glosa),
             fecha_recepcion=data.fecha_recepcion,
             fecha_radicacion_factura=_radicacion_del_formulario,
+            # PN-82: nace diciendo qué concepto contesta, y oculta.
+            responde_concepto_id=concepto_del_libro.id if concepto_del_libro is not None else None,
         )
         if fecha_del_libro is not None:
             fecha_del_libro["puesta"] = True
@@ -2449,6 +2491,26 @@ async def _persistir_y_responder(
         )
 
     logger.info(f"[{req_id}] Glosa guardada ID={glosa.id} | estado={estado}")
+
+    # PN-82: el escrito queda en su concepto, esta fila se oculta (y las que lo
+    # contestaban aparte), y la glosa del libro queda al día. Si falla, el
+    # análisis ya está guardado: la pantalla no dice dónde quedó, y ya.
+    _glosa_del_libro = None
+    if concepto_del_libro is not None:
+        try:
+            _glosa_del_libro = _rdc.entregar(
+                db,
+                glosa,
+                concepto_del_libro,
+                quien=current_user.email,
+                rol=getattr(current_user, "rol", "") or "",
+                nombre=getattr(current_user, "nombre", "") or "",
+                otras=ya_lo_contestaban,
+                antes=_estado_previo,
+            )
+        except Exception as _e_ent:
+            db.rollback()
+            logger.warning(f"[{req_id}] [PN-82] no quedó en su concepto: {_e_ent}")
 
     # ── Expediente: la verificación contractual queda REGISTRADA ─────────
     # Regla del Contrato de Construcción: nada está terminado si no queda en
@@ -2525,6 +2587,10 @@ async def _persistir_y_responder(
     resultado.tipo = tipo_final
     resultado.dictamen = dictamen_final
     resultado.glosa_id = glosa.id
+    if _glosa_del_libro:
+        from app.models.schemas import GlosaDelLibro
+
+        resultado.glosa_del_libro = GlosaDelLibro(**_glosa_del_libro)
     if _aviso_de_fechas:
         resultado.correcciones = list(resultado.correcciones or []) + [_aviso_de_fechas]
     # La otra fila sin factura del mismo texto, si quedó aparte (segunda vuelta

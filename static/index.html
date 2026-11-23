@@ -8989,6 +8989,25 @@ function pintarGlosaSinFacturaDelMismoTexto(g){
     + '</div></div>';
 }
 
+// 23-11-2026 (PN-82) — DÓNDE QUEDÓ LA RESPUESTA DE UN CONCEPTO. Yesid: «me sale
+// tres veces en la bandeja deberia ser una sola». El concepto analizado queda en
+// la glosa del libro de la factura, que es la que sale en la bandeja; esta
+// respuesta no se cuenta aparte. Se le dice al gestor, para que no la busque
+// como una glosa más. No sale impreso.
+function pintarGlosaDelLibro(g){
+  var id = g ? parseInt(g.id, 10) : 0;
+  if(!id || id < 1) return '';
+  var cual = (g.concepto && g.de) ? ('en su concepto ' + g.concepto + ' de ' + g.de) : 'en su concepto';
+  var ocultas = (g.ocultas || []).filter(function(x){ return parseInt(x, 10) > 0; });
+  return '<div class="res-correcciones no-print res-glosa-del-libro" role="note">'
+    + '<div class="res-correcciones-hdr"><span class="sds-estado es-probado">Una sola vez</span>'
+    + '<b>Quedó en la glosa #' + id + ' de la factura, ' + cual + '</b></div>'
+    + '<ul class="res-correcciones-lista"><li>En la bandeja la factura sale una sola vez, con lo último que se respondió en cada concepto'
+    + (g.de ? ' (' + (g.contestados || 0) + ' de ' + g.de + ' ya tienen respuesta)' : '') + '.</li>'
+    + (ocultas.length ? '<li>Ya no salen aparte ' + ocultas.length + ' que contestaban este mismo concepto: GL-' + ocultas.join(', GL-') + '. No se borró nada.</li>' : '')
+    + '</ul></div>';
+}
+
 function escHtml(v){
   if(v===null||v===undefined) return '';
   return String(v)
@@ -14897,6 +14916,15 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
           + window._faltanDatosLote.map(function(x){ return '<li>' + escHtml(x) + '</li>'; }).join('')
           + '</ul></div>';
       }
+    }
+    // 23-11-2026 (PN-82): dónde quedaron. La factura sale una sola vez en la bandeja.
+    var _delLibro = null;
+    resultadosHtml.forEach(function(r){
+      var l = r.completo && r.completo.glosa_del_libro;
+      if(l && l.id) _delLibro = l;
+    });
+    if(_delLibro){
+      out += '<p class="lote-glosa-del-libro" style="margin:.5rem 0 0 0;font-size:.82rem;color:#334155;">📌 Las respuestas quedaron en la <b>glosa #' + parseInt(_delLibro.id, 10) + '</b> de la factura, cada una en su concepto. En la bandeja la factura sale <b>una sola vez</b>, con lo último que se respondió.</p>';
     }
     out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Consejo:</b> desplácese con la rueda del mouse (o Av Pág) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
@@ -25975,6 +26003,8 @@ function renderResult(d){
     + veredicto
     // 20-10-2026: la otra glosa sin factura del mismo texto, si quedó aparte.
     + pintarGlosaSinFacturaDelMismoTexto(d.glosa_sin_factura_del_mismo_texto)
+    // 23-11-2026 (PN-82): en qué glosa del libro quedó este concepto.
+    + pintarGlosaDelLibro(d.glosa_del_libro)
     + avisoCitasSinRevisar
     + evidencia
     // 31-08-2026 — lo que el motor corrigió solo, ANTES del escrito. No sale

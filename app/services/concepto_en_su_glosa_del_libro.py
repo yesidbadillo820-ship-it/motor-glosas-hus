@@ -24,6 +24,10 @@ QUÉ CAMBIA.
   - El concepto recibe la respuesta de la glosa del concepto (el escrito, cuándo,
     quién y la calificación), si no tenía una. Si el mismo concepto se contestó
     varias veces, recibe la más reciente.
+  - Desde el 23-11 (PN-82) la glosa del concepto queda enlazada a su concepto
+    (`responde_concepto_id`): si se vuelve a analizar, se reescribe esa misma.
+    Las que se analizan de ahora en adelante ya no quedan aparte
+    (`app/services/respuesta_del_concepto.py`).
   - La glosa del concepto queda como «duplicada oculta», el estado que el motor ya
     usa para las duplicadas: deja de contarse aparte, pero no se borra.
   - Cada cambio queda en «Auditoría». `deshacer()` lo devuelve.
@@ -45,6 +49,10 @@ from app.models.db import AuditLogRecord, ConceptoGlosaRecord, GlosaRecord
 from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
 from app.services import factura_del_concepto_dgh as _pn61
 from app.services import fecha_de_recepcion_del_libro as _fechas
+
+# PN-82: al importarse pone el oyente que lleva el escrito de la glosa enlazada a
+# su concepto (la herramienta del PC no carga las rutas del motor).
+from app.services import respuesta_del_concepto  # noqa: F401
 
 ACCION = "CONCEPTO_EN_SU_GLOSA_DEL_LIBRO"
 ACCION_DESHECHA = "CONCEPTO_EN_SU_GLOSA_DEL_LIBRO_DESHECHO"
@@ -436,6 +444,10 @@ def unir(db: Any, *, quien: str, solo_una: bool = False) -> dict:
                     paso = QUEDO_EN_EL_CONCEPTO
             antes = g.estado or ""
             g.estado = OCULTA
+            # PN-82 (23-11-2026): queda dicho qué concepto contesta. Así, si se
+            # vuelve a analizar ese concepto, se reescribe esta glosa y no sale
+            # otra; y lo que se le cambie al escrito pasa al concepto.
+            g.responde_concepto_id = u.concepto_id
             db.add(
                 _nota(
                     accion=ACCION,
@@ -482,6 +494,8 @@ def deshacer(db: Any, *, quien: str) -> dict:
         g = db.get(GlosaRecord, glosa_id)
         if g is None or (g.estado or "") != OCULTA or nota.valor_nuevo != OCULTA:
             continue
+        # Sin el enlace de PN-82: si no, el oyente la volvería a ocultar.
+        g.responde_concepto_id = None
         g.estado = nota.valor_anterior or None
         db.add(
             _nota(
