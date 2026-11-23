@@ -114,6 +114,25 @@ en el repositorio, porque trae datos reales.
   En los dos, la numeración va de 1 a N, no hay textos vacíos ni con «x000» y
   el más largo tiene 2.064 caracteres.
 
+**El GI y lo que siguió (23-11, tarde).**
+- Yesid dio el GI: «el GI es GI-33-5738-2026». Va tal cual (DS-20).
+- Se le dio el comando que arma la carpeta del GI, como en DS-21:
+  - `D:\USUARIO CARTERA\Documents\GI-33-5738-2026\SOPORTES\`, con los
+    pantallazos de cierre de las facturas del reporte del robot;
+  - el PDF `GI-33-5738-2026.pdf`, con carátula y el GI al pie de cada hoja.
+- No se le dio `armar_gi_notificacion.py`. Ese bot le pone el GI a todas las
+  filas de Yesid del Dispensario que tienen el GI vacío en el control del mes,
+  y le habría puesto el 5738 a las de los lotes del 11, 13 y 19-11, que siguen
+  sin GI. Se le ofreció agregarle un filtro por lista de facturas.
+- Corrió el comando del GI antes que el robot, y falló porque la carpeta del
+  lote no existía. Se le dio el orden: desempacar, piloto y todas, segunda
+  pasada y al final el GI. El paquete ya quedó desempacado en
+  `D:\USUARIO CARTERA\Documents\DISPENSARIO_RTA_23112026\`, con sus 5
+  archivos.
+- La batería local completa salió **VERDE** sobre fe049a4c: 31.779 pasan, 153
+  saltadas y 0 fallas, más 297 del juego dorado. Vale para el #1236, el #1237
+  y el #1238. GitHub no corrió nada: ningún trabajo tuvo máquina.
+
 #### PENDIENTE
 
 - Que Yesid corra el piloto, el masivo y la segunda pasada, y pegue la salida.
@@ -121,7 +140,7 @@ en el repositorio, porque trae datos reales.
 - Que mire la HUS0000572961 (CONFRONTAR CON LA HC) antes de correr.
 - Que mande el masivo al Ing. Nelson. Si lo sube otro día, se rehace completo
   con esa fecha (G-01).
-- El número de GI, para la carátula (DS-20).
+- Después de la segunda pasada, el comando de la carpeta del GI-33-5738-2026.
 - **P-239:** la extemporánea en el Dispensario.
 - Las 2 parciales:
   - completar y confirmar los trámites 197431 y 197469 en el DGH;
