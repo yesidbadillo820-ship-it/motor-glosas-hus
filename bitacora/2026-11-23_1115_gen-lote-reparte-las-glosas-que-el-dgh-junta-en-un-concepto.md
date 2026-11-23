@@ -68,16 +68,39 @@ pacientes):
 
 Con el `gen_lote.py` de antes fallan 4, las que corren el Excel completo.
 
+**El Excel de PARCIALES, rehecho (23-11).** Yesid lo pidió así: «rehaga el
+excel de parciales de la HUS0000574667».
+- Sale con el mismo nombre, `RESPUESTAS_DISPENSARIO_RTA_23112026_PARCIALES.xlsx`,
+  y reemplaza al de la mañana. Trae una hoja LEEME que explica qué cambió.
+- La HUS0000574667 pasa de 15 a 19 objeciones, como las da el `gen_lote.py`
+  nuevo. Se repartieron 4 conceptos en 2 cada uno: la CL0101, la TA0301, la
+  TA5701 y la última TA5801.
+- Lo que la médica aceptó de la CL0101 ($852.962) se reparte como lo escribe
+  ella misma: $426.481 del día de egreso (la #2, entera) y $426.481 de uno de
+  los días 27 y 28 (la #3). Eso lo propuso Claude, leyendo el texto de la
+  médica. Su texto va tal cual en las dos objeciones (DS-27).
+- No cambia nada más: los textos son los mismos letra por letra, los totales
+  son los mismos ($19.147.413 objetados y $1.279.443 aceptados), y siguen
+  igual la HUS0000574679 y la hoja PARA DGH A MANO.
+- El robot del SIMED lo lee bien (`leer_excel_respuestas`).
+- Sin comprobar: las objeciones #11 a #14 (TA5801) van enteras. Si en el
+  SIMED son 2 glosas cada una, el robot las deja sin contestar y no envía
+  la factura (OBJECION_NO_CUADRA). Con sus pantallazos se ajustan.
+- El script que lo armó es `rehacer_parciales_574667.py`, en el scratchpad
+  del lote. No se commitea, porque lleva datos reales.
+
 #### PENDIENTE
 
-- Batería completa (`bash scripts/verificar.sh`): ver el resultado en el PR.
+- Batería completa (`bash scripts/verificar.sh`) sobre `4cb57782`, el código del
+  #1240: seguía corriendo cuando Yesid fusionó el PR. El resultado va aquí.
 
 #### LO QUE SIGUE
 
-- Antes de correr el robot con las parciales, rehacer el Excel de la
-  HUS0000574667 con el `gen_lote.py` nuevo y la foto de la grilla del SIMED
-  de esa factura. Yesid decide cómo va lo aceptado de la CL0101 entre sus dos
-  objeciones. La HUS0000574679 no cambia: sus copias no traen valor.
+- Las parciales, cuando estén confirmados los trámites 197431 y 197469 en
+  el DGH y estén las notas crédito:
+  - correr el robot con el Excel de PARCIALES rehecho;
+  - si la HUS0000574667 sale con OBJECION_NO_CUADRA en las #11 a #14, ajustar
+    esas filas con los pantallazos de la grilla.
 - En el próximo lote, mirar en la salida la línea «REPARTIDAS» y, si
   aparece, la línea «OJO». La primera dice cuántos conceptos se repartieron.
   La segunda dice cuáles traen copias que no suman.

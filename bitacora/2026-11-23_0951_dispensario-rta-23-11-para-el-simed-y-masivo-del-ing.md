@@ -175,8 +175,9 @@ en el repositorio, porque trae datos reales.
   - completar y confirmar los trámites 197431 y 197469 en el DGH;
   - las notas de lo aceptado ($852.962 y $426.481);
   - con su número, el robot con el Excel de PARCIALES y `--pantalla rta-glosa`;
-  - ojo: el Excel de la HUS0000574667 hay que rehacerlo antes, con la foto de
-    su grilla del SIMED (ver `bitacora/2026-11-23_1115_…`).
+  - el Excel de PARCIALES se rehízo ese mismo 23-11 con la numeración del
+    SIMED: la HUS0000574667 pasó de 15 a 19 objeciones (ver
+    `bitacora/2026-11-23_1115_…`).
 - Lo que sigue abierto de los lotes del 11, 13 y 19-11 (ver sus notas).
 
 #### LO QUE SIGUE
