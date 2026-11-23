@@ -283,20 +283,29 @@ como lo hariamos para que todas las imagenes concuerde la una de la otra».
   es de él. Lo propuso Claude: si quiere que el libro quede parejo, hacer de nuevo en Gemini
   las 6 páginas de Pío con el Pío de la portada. De paso sale el dibujo del nido que falta.
 
+**El fondo de los cuentos 3, 4 y 5 (23-11, noche).** A la pregunta de si el fondo de Tito iba
+sencillo, como en Pío, o con mucho paisaje, como en Paco, Yesid contestó: «sencillo, como en
+Pío». Quedó como LC-02 en `docs/DECISIONES_DEL_AUDITOR.md`.
+- **Se le dieron en el chat las 7 indicaciones de Tito:** 6 páginas y la hoja de objetos.
+  Todas llevan el fondo sencillo, la frase «dibujo nuevo» y la edad de 3 a 6 años, la misma
+  de la cubierta.
+- **Cambios que hizo Claude** a las indicaciones del 23-11:
+  - en la hoja de objetos va un banano en vez de una manzana, porque en el cuento Tito come
+    banano, mango y fresas;
+  - en la página 4, el espejo va sin reflejo, para que no salgan dos Titos.
+
 #### PENDIENTE
 
 - **Que Yesid confirme** el título y la edad del círculo, que propuso Claude.
 - **Pío:** el dibujo del nido en alta resolución, o hacer de nuevo sus 6 páginas en Gemini con
   el Pío de la portada (lo propuso Claude).
-- **Que Yesid decida:**
-  - si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta personal;
-  - si los fondos de Tito, Chiga y Sami van sencillos, como los de Pío, o llenos, como los de
-    Paco.
+- **Que Yesid decida** si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta
+  personal.
 - **Las páginas de los cuentos 3, 4 y 5** (Tito, Chiga y Sami): las fichas ya están. Al final,
   la cubierta con el número real de páginas.
 
 #### LO QUE SIGUE
 
-- Las 6 páginas de Tito y su hoja de objetos, con la ficha nueva. Las indicaciones van en el
-  chat (G-54), apenas diga si el fondo va sencillo o lleno. Después, Chiga y Sami.
+- Las 6 páginas de Tito y su hoja de objetos: las indicaciones ya se le dieron en el chat.
+  Cuando lleguen, se revisan, se limpian y se arma el cuento 3. Después, Chiga y Sami.
 - Al final, sacar la cubierta con el número real de páginas.

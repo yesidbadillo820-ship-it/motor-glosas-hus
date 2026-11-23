@@ -7103,6 +7103,12 @@ está en `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-inves
   lomo) y en el campo de autor de KDP, que tiene que decir lo mismo que la
   cubierta.
   *(23-11-2026 · chat de ese día)*
+- **LC-02 · Las páginas de Tito, Chiga y Sami van con fondo sencillo, como las de
+  Pío.** Yesid, 23-11-2026, cuando Claude le mostró que los dibujos de Paco llevaban
+  el doble de tinta que los de Pío: «sencillo, como en Pío». → *Sin preguntar:* las
+  indicaciones para Gemini de esas páginas piden «fondo sencillo: pocas cosas
+  grandes y mucho espacio en blanco, sin hojitas ni detalles pequeños».
+  *(23-11-2026 · chat de ese día)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
