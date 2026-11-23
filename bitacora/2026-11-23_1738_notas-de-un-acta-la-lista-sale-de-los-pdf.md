@@ -54,6 +54,10 @@ pdfplumber 0.11.5, el mismo del PC, contra un share vacío:
   sin el nombre de quien la elaboró. Las 12 fallan con el bot de antes.
 - Las pruebas de los bots de notas y del SIMED: 239 pasan, 29 omitidas (las
   que necesitan navegador).
+- **Batería completa: VERDE**, sobre `e0205cac` (PR #1259):
+  - formato y errores, bien;
+  - juego dorado, 297 de 297;
+  - 32.138 pruebas pasaron y 153 se omitieron, en 15 minutos.
 
 #### PENDIENTE
 
