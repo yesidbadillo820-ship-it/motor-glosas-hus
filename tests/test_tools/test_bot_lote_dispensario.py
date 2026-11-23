@@ -420,3 +420,27 @@ def test_sin_pantallazos_de_hoy_no_hay_pdf_del_paquete(tmp_path, monkeypatch):
 
     assert bot.evidencias_a_pdf("GI-33-9999-2026", ["HUS0000000100"], carpeta) is None
     assert list(carpeta.iterdir()) == []
+
+
+def test_un_gi_pdf_que_ya_estaba_no_se_pisa(tmp_path, monkeypatch, capsys):
+    """Con el nombre nuevo, en la carpeta del GI ya puede haber un <GI>.pdf: el de
+    armar_gi_notificacion.py o el oficio de «Carpeta del GI o del GR». No se pisa
+    (PN-04): se aparta con la fecha y se dice."""
+    import time
+
+    import bot_lote_dispensario as bot
+
+    monkeypatch.setattr(bot, "REPO", tmp_path)
+    hoy = time.strftime("%Y%m%d")
+    _pantallazo(tmp_path / "evidencias_glosa" / f"HUS100_{hoy}_101200.png", "white")
+    carpeta = tmp_path / "GI-33-9999-2026"
+    carpeta.mkdir()
+    (carpeta / "GI-33-9999-2026.pdf").write_bytes(b"%PDF el oficio que ya estaba")
+
+    pdf = bot.evidencias_a_pdf("GI-33-9999-2026", ["HUS0000000100"], carpeta)
+
+    apartados = list(carpeta.glob("GI-33-9999-2026 (anterior *).pdf"))
+    assert len(apartados) == 1
+    assert apartados[0].read_bytes() == b"%PDF el oficio que ya estaba"
+    assert "EVIDENCIAS DE RESPUESTA EN EL PORTAL" in _textos(pdf)[0]
+    assert f"quedó como «{apartados[0].name}»" in capsys.readouterr().out

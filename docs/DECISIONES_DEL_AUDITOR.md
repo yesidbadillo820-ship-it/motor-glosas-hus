@@ -739,7 +739,11 @@ decida (mandamiento 9 de `CLAUDE.md`).
     fue: si está dañado o pide clave, queda por fuera; si una hoja no se deja
     copiar, en su lugar queda una hoja con el aviso;
   - si el PDF no se puede armar, el robot lo dice y sigue: la carpeta llega
-    a Z: igual.
+    a Z: igual;
+  - si en la carpeta del GI ya hay un `<GI>.pdf` (el de
+    `armar_gi_notificacion.py`, o el oficio que deja «Carpeta del GI o del
+    GR»), el robot del Dispensario no lo pisa: lo aparta como «`<GI>`
+    (anterior AAAAMMDD HHMMSS).pdf» y lo dice (PN-04).
 
   El Word de pantallazos de COOSALUD (`tools/evidencias_a_word.py`) no es el
   PDF del GI y no se tocó.

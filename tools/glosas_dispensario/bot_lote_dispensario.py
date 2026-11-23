@@ -895,6 +895,13 @@ def evidencias_a_pdf(gi: str, facturas: list[str], carpeta_gi: Path) -> Path | N
     if not elegidos:
         return None
     pdf = carpeta_gi / f"{gi}.pdf"
+    if pdf.exists():
+        # Con el nombre nuevo, en la carpeta del GI ya puede haber un <GI>.pdf: el
+        # de armar_gi_notificacion.py o el oficio que deja «Carpeta del GI o del GR».
+        # No se pisa (PN-04): se aparta con la fecha y la hora, y se dice.
+        aparte = carpeta_gi / f"{gi} (anterior {time.strftime('%Y%m%d %H%M%S')}).pdf"
+        pdf.rename(aparte)
+        print(f"    Ya había un {pdf.name} en la carpeta: quedó como «{aparte.name}».")
     consolidar(elegidos, pdf, gi)
     return pdf
 
