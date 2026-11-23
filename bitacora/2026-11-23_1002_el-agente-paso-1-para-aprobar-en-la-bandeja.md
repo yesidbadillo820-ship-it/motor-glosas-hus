@@ -58,6 +58,13 @@ que lo que la máquina deja listo se apruebe donde se trabaja, en la Bandeja.
   Sin el cambio de pantalla fallan todas.
 - La guía de uso lo explica: la sección 3.2, la tabla de la ficha y el pie de
   «Analizar».
+- **Batería (G-51): VERDE**, el 23-11, sobre 06e765a1, que es `motor-glosas`
+  14642f51 más el paso 1. Pasaron el formato, los errores y el juego dorado (297).
+  En la batería completa pasaron 31.901 y 58 quedaron saltadas, con 4 procesos, en
+  16 minutos.
+  - Una corrida anterior, sobre 80b8117d, dio **ROJO por el formato**: un renglón
+    largo en una prueba nueva. Ahí pasaron 31.869 y 58 quedaron saltadas.
+  - Ninguna se murió por memoria. Cada proceso usó entre 1,5 y 2,2 GB, de 16 GB.
 
 **Visto de paso, sin tocar.** La ruta `/autopilot/batch-aprobar`, que aprueba en lote,
 también pone la fecha de decisión de la entidad al marcar respondida. Nada la llama:
