@@ -55,6 +55,7 @@ from typing import Callable, Iterable, Optional
 
 from app.core import carpetas_del_servidor
 from app.services import evidencia_radicacion as ev
+from app.services.causales_devolucion import es_causal_de_devolucion
 
 logger = logging.getLogger("motor_glosas.informe_radicacion_y")
 
@@ -814,9 +815,6 @@ def leer_radicacion_dgh(db) -> tuple[dict[str, dict], dict]:
     return por_clave, {"filas": len(filas), "ultima_carga": ultima}
 
 
-_DEVOLUCION = {"1", "S", "Y", "SI", "SÍ"}
-
-
 def _numero(texto) -> int:
     """El consecutivo del DGH como número, para saber cuál es el más reciente."""
     digitos = re.sub(r"\D", "", str(texto or ""))
@@ -864,7 +862,6 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         G.valor_objetado,
         G.valor_aceptado,
         G.estado,
-        G.es_devolucion,
         G.codigo_glosa,
         G.creado_en,
         G.consecutivo_dgh,
@@ -887,7 +884,11 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         d = por_clave[clave]
         valor = float(g.valor_objetado or 0)
         codigo = (g.codigo_glosa or "").strip().upper()
-        if (g.es_devolucion or "").strip().upper() in _DEVOLUCION:
+        # 23-11-2026 (P-227, PN-73; Yesid: «Como glosas, en todo»): la devolución
+        # se reconoce por su causal (DE…, Res. 2284), como en la recepción desde
+        # PN-45; la «S» de «DEVOLUCION S/N» en la hoja de glosas ya no la vuelve
+        # devolución.
+        if es_causal_de_devolucion(codigo):
             d["devuelta"] = True
             d["valor_devuelto"] = max(d["valor_devuelto"], valor)
             if codigo:
