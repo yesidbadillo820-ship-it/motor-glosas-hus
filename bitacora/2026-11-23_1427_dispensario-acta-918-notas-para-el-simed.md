@@ -168,8 +168,9 @@ verdad.
 - La 338297 (HUS452537): **quedó enviada**. Su pantallazo de diagnóstico de
   las 15:36:29 muestra «Registro completado» (ver la nota
   `2026-11-23_1559_robot-de-notas-del-simed-sin-ya-procesada-falsas.md`).
-  Falta copiarlo a `EVIDENCIA\HUS452537_20261123_153629.png` con el comando
-  que se le dio. Con eso quedan las 17 de 17 con pantallazo.
+  Ya está en `EVIDENCIA\`: el conteo de la noche dio 22 de 22 pantallazos
+  para el acta entera (ver la nota
+  `2026-11-23_1658_dispensario-acta-918-las-5-notas-que-faltaban.md`).
 - ~~El robot: después de una falla, recargar la página antes de la siguiente
   factura, o no dar por buena una YA_PROCESADA sin volver a filtrar.~~
   Hecho el mismo 23-11: ver la nota

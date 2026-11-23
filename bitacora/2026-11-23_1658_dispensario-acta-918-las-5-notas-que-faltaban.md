@@ -95,16 +95,18 @@ pegó el final del PASO 3 (la lista de las 5, 3,5 minutos):
 - La salida del PASO 1 y la del piloto no se vieron en el chat: que las 5
   quedaron LISTAS se deduce de que el robot las encontró armadas.
 
+**El acta 918 quedó cerrada en el SIMED (23-11, noche).** El comando que
+cuenta los pantallazos de `EVIDENCIA\` contra las 22 facturas del acta dijo
+«Con pantallazo: 22 de 22». Antes copiaba el de la 338297 (HUS452537) si
+faltaba. Las 22 notas, por $33.401.492, están enviadas y con su prueba
+(DS-19).
+
 #### PENDIENTE
 
-- Contar los pantallazos del acta en `EVIDENCIA\`: tienen que ser 22, uno
-  por factura (DS-19). Se le dio un comando que copia el de la 338297 si
-  falta, cuenta los 22 y dice cuál no tiene.
+- Nada de esta acta.
 
 #### LO QUE SIGUE
 
-- Con el conteo de los pantallazos: si da 22 de 22, el acta 918 queda
-  cerrada en el SIMED; si falta alguno, se captura a mano en el SIMED (DS-19).
 - Lo propone Claude: que `notas_acta_dispensario.py` lea la lista de notas
   directamente de los PDF CRRPNota, sin Excel. Los PDF ya traen todo lo que
   usa del reporte: consecutivo, estado, naturaleza, valor, factura y la
