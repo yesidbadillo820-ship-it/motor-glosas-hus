@@ -7092,6 +7092,18 @@ cuando se le preguntaron.
 
   *(19-11-2026 · chat de ese día)*
 
+### 5.14 Libros para colorear (proyecto personal de Yesid, desde el 23-11-2026)
+
+No es del hospital: son libros para colorear para vender en Amazon KDP. El detalle
+está en `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-investigacion-y-prue.md`.
+
+- **LC-01 · El nombre del autor del libro es «Daniela Vega».** Yesid, 23-11-2026,
+  mientras se armaba la cubierta: «el nombre del autor sera Daniela Vega».
+  → *Sin preguntar:* va así, tal cual, en la cubierta (debajo del título y en el
+  lomo) y en el campo de autor de KDP, que tiene que decir lo mismo que la
+  cubierta.
+  *(23-11-2026 · chat de ese día)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:

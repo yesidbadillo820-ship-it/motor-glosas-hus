@@ -202,18 +202,84 @@ como lo hariamos para que todas las imagenes concuerde la una de la otra».
     sencillo, con pocas cosas grandes y mucho espacio blanco».
   - La decisión es de él.
 
+**La cubierta para Amazon (23-11, noche).**
+- **Lo que pidió:** «para el primer libro necesitamos las portadas que vamos a colocar en
+  amazon y una a color». El primer libro es la colección de los 5 cuentos.
+  - Mientras se armaba, mandó a Paco a color: Gemini coloreó la página 1.
+  - Preguntó por el recuadro del código de barras: «y eso de donde lo saco?». Se le
+    contestó que lo pone Amazon, gratis.
+  - Después escribió: «el nombre del autor sera Daniela Vega» y «vamos a sacar de una vez
+    esos personajes para dejar la portada con sentido».
+- **Las medidas, revisadas el 23-11 en las páginas oficiales de KDP** (la de la cubierta, la
+  del tamaño, la del código de barras y la del ISBN):
+  - la cubierta es un solo PDF con la contraportada, el lomo y la portada;
+  - lleva 0,125 pulgadas de sangrado;
+  - el lomo mide las páginas × 0,002252 pulgadas en papel blanco (× 0,0025 en crema);
+  - el lomo solo lleva letras si el libro pasa de 79 páginas, y las letras van a 0,0625
+    pulgadas de cada borde;
+  - el código de barras mide 2 × 1,2 pulgadas y va a 0,25 pulgadas del lomo y del borde.
+    Si la cubierta no trae uno, Amazon lo pone gratis;
+  - KDP solo dice en qué esquina va para los libros que se leen de derecha a izquierda: la
+    de abajo que da al lomo. En el nuestro eso es abajo a la derecha de la contraportada, y
+    esa esquina quedó libre;
+  - KDP da gratis el ISBN de la tapa blanda; con ese ISBN el libro sale como «Independently
+    published».
+- **Lo que se hizo:**
+  - la imagen a color llegó del chat en 1493 × 2000. Se agrandó al doble con un programa
+    nuevo (`agrandar_color.py`) que agranda por separado el color y la línea. Así la línea
+    queda nítida y del mismo grosor;
+  - la cubierta la arma un programa (`armar_cubierta.py`) a 300 puntos por pulgada:
+    - en la portada: franja crema con el título y el autor, Paco a color, el círculo
+      «3 a 6 años» y los nombres de los cinco amigos;
+    - en la contraportada: qué enseña cada cuento, cuatro páginas de muestra, lo que trae el
+      libro y un «antes y después» de colorear;
+    - en el lomo: el título y el autor, sobre azul.
+- **Se entregaron:**
+  - `CUBIERTA_KDP_borrador_108_paginas.pdf`, de 17,493 × 11,25 pulgadas;
+  - `PORTADA_frente.jpg`, la portada sola, de 2550 × 3300;
+  - `CUBIERTA_con_guias_NO_SUBIR.jpg`, que marca el corte, el lomo, el margen y el código de
+    barras.
+- **Lo propuso Claude, y falta que Yesid lo confirme:**
+  - el título, «Cuentos para colorear», con el subtítulo «5 cuentos para leer, colorear y
+    aprender»;
+  - la edad del círculo, «3 a 6 años», que sale del plan de los cuentos.
+- **El número de páginas es provisional:** se calculó con 108. Cuando el libro esté completo,
+  se saca otra vez la cubierta con el número real, porque el lomo cambia.
+- **Lo que se decidió:** el nombre del autor, «Daniela Vega», quedó como LC-01 en
+  `docs/DECISIONES_DEL_AUDITOR.md` (sección 5.14).
+- **Lo que no cuadra (mandamiento 8):** en el cuento, Paco termina con la cabeza roja, el
+  pecho amarillo, las alas azules y la cola verde. En la imagen a color de Gemini quedó como
+  una guacamaya roja de verdad. Se le avisó.
+- **Lo que viene, por pedido de Yesid:** sacar las fichas de Tito, Chiga y Sami y una portada
+  a color con los cinco juntos, que reemplaza la de Paco solo. Las cuatro indicaciones se le
+  dieron en el chat (G-54).
+- **El código nuevo también quedó solo en la carpeta temporal del chat:**
+  - `agrandar_color.py` y `armar_cubierta.py`;
+  - `a_pdf_kdp.py`, que vuelve la imagen un PDF del tamaño exacto;
+  - `imprimir_cubierta.js`;
+  - `colorear_plano.py`, que colorea por zonas un dibujo de línea. Quedó a medio usar,
+    porque la imagen de Gemini era mejor.
+
 #### PENDIENTE
 
+- **Las fichas de Tito, Chiga y Sami, y la portada a color con los cinco:**
+  - las indicaciones ya se le dieron en el chat;
+  - cuando lleguen, se revisa cada ficha: brazos, patas y cola, y que Tito no tenga gafas
+    de verdad;
+  - con la portada nueva se cambia la imagen de la cubierta.
+- **Que Yesid confirme** el título y la edad del círculo, que propuso Claude.
 - **Pío, el dibujo del nido en alta resolución:** descargarlo de su Canva (`MAHbxPe9NXA`) o, lo
   propuso Claude, hacerlo de nuevo en Gemini con la ficha de Pío.
 - **Que Yesid decida:**
   - si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta personal;
   - si los fondos de Tito, Chiga y Sami van sencillos, como los de Pío, o llenos, como los de
     Paco.
-- **Los cuentos 3, 4 y 5** (Tito, Chiga y Sami), la portada de la colección y la cubierta con lomo
-  para KDP.
+- **Las páginas de los cuentos 3, 4 y 5** (Tito, Chiga y Sami). Al final, la cubierta con el
+  número real de páginas.
 
 #### LO QUE SIGUE
 
-- Cuento 3 (Tito): se le dio en el chat la indicación de la ficha. Cuando la suba, se revisa y
-  siguen las 6 páginas y la hoja de objetos, con las indicaciones en el chat (G-54).
+- Con las tres fichas y la portada de los cinco: revisarlas, poner la portada nueva en la
+  cubierta y sacar otra vez el PDF.
+- Después, las 6 páginas de cada cuento nuevo, empezando por Tito, con las indicaciones en el
+  chat (G-54).
