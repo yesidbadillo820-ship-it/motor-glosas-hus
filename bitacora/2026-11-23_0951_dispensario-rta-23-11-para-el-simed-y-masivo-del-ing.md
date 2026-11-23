@@ -133,25 +133,58 @@ en el repositorio, porque trae datos reales.
   saltadas y 0 fallas, más 297 del juego dorado. Vale para el #1236, el #1237
   y el #1238. GitHub no corrió nada: ningún trabajo tuvo máquina.
 
+**El cargue en el SIMED (23-11, 10:22 a 10:57): las 56 enviadas.**
+- El piloto (HUS0000570228) salió OK, y el masivo tardó 21,6 minutos:
+  - 50 OK;
+  - 1 NO_PENDIENTE: el piloto, que ya se había enviado;
+  - 5 OBJECION_NO_CUADRA: HUS0000570851, HUS0000570858, HUS0000573903,
+    HUS0000573876 y HUS0000573454.
+- La HUS0000580939, con 3 glosas del mismo valor, subió en el orden previsto:
+  la #3 llevó el texto del cuidado intrahospitalario.
+- **Por qué no cuadraron las 5.** El DGH juntó en un solo concepto varias
+  glosas iguales que el SIMED tiene por separado. En el export, la
+  observación de ese concepto trae el texto una vez por cada glosa, cada copia
+  con su «$valor», y las copias suman lo del concepto. Lo confirmaron las
+  fotos de la grilla, valor por valor, y el «Total Glosas» de cada factura:
+  - HUS570851: 2 de $11.526;
+  - HUS570858: 6 de $11.526;
+  - HUS573903: 2 de $296.092, y las otras 9 corridas un lugar (la #11, en la
+    página 2, es la de $440.032);
+  - HUS573876: 4 de $8.527;
+  - HUS573454: 2 de $9.731.
+
+  En el 19-11 pasó lo mismo en 3 de las 4 (la HUS0000569406, la 569738 y la
+  570020).
+- `RESPUESTAS_DISPENSARIO_RTA_23112026_SEGUN_SIMED.xlsx`: 28 objeciones, por
+  $1.918.687. Cada objeción del SIMED lleva el texto de la del DGH de donde
+  sale su valor (como el 11-11 y el 19-11; lo propuso Claude). Son glosas de
+  tarifas, sin cifras, así que el texto sirve igual para cada parte.
+- Con ese Excel, el piloto (HUS0000570851) salió OK y las otras 4 también. El
+  robot se saltó la #1 de la HUS0000573876 y la de la HUS0000573454, que ya
+  estaban respondidas. Cada factura dejó su pantallazo de cierre.
+- No hizo falta la segunda pasada: lo único que quedaba abierto eran esas 5.
+
 #### PENDIENTE
 
-- Que Yesid corra el piloto, el masivo y la segunda pasada, y pegue la salida.
-  Vence mañana, 24-11.
-- Que mire la HUS0000572961 (CONFRONTAR CON LA HC) antes de correr.
+- El comando de la carpeta del GI-33-5738-2026 (debe decir 56 de 56).
+- Que mire la HUS0000572961 (CONFRONTAR CON LA HC): ya se subió defendida.
 - Que mande el masivo al Ing. Nelson. Si lo sube otro día, se rehace completo
   con esa fecha (G-01).
-- Después de la segunda pasada, el comando de la carpeta del GI-33-5738-2026.
 - **P-239:** la extemporánea en el Dispensario.
 - Las 2 parciales:
   - completar y confirmar los trámites 197431 y 197469 en el DGH;
   - las notas de lo aceptado ($852.962 y $426.481);
-  - con su número, el robot con el Excel de PARCIALES y `--pantalla rta-glosa`.
+  - con su número, el robot con el Excel de PARCIALES y `--pantalla rta-glosa`;
+  - ojo: el Excel de la HUS0000574667 hay que rehacerlo antes, con la foto de
+    su grilla del SIMED (ver `bitacora/2026-11-23_1115_…`).
 - Lo que sigue abierto de los lotes del 11, 13 y 19-11 (ver sus notas).
 
 #### LO QUE SIGUE
 
-- Leer los reportes del robot. Si sale OBJECION_NO_CUADRA, armar el Excel
-  «según el SIMED» con las fotos de la grilla, como el 19-11.
+- Que `gen_lote.py` reparta de una vez lo que el DGH juntó, con los «$valor»
+  de las copias de la observación. Así el Excel sale en el orden del SIMED, y
+  se ahorra la vuelta de OBJECION_NO_CUADRA. Se hizo el mismo 23-11
+  (`bitacora/2026-11-23_1115_…`).
 
 #### CHANGELOG
 
