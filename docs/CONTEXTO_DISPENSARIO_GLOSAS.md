@@ -436,7 +436,12 @@ Orquesta el lote completo en un solo comando (pide el GI en pantalla):
 6. **COTEJO DE COBRO** (ver abajo): compara lo que de verdad se facturó
    contra lo pactado y escribe el veredicto y la respuesta sugerida.
 7. Corre el robot del portal (`--piloto HUS...` primero, siempre) y deja las
-   evidencias de la corrida en `<GI>\<GI>_EVIDENCIAS.pdf`.
+   evidencias de la corrida en `<GI>\<GI>.pdf`. Desde el 23-11-2026 (G-53) sale
+   como el GI-33-5738-2026: una carátula con el GI, cuántos pantallazos trae y la
+   fecha, y al pie de cada hoja el GI, la factura y «Página N de M». Antes se
+   llamaba `<GI>_EVIDENCIAS.pdf` y no tenía carátula ni pie. Si en la carpeta
+   ya había un `<GI>.pdf` (el de `armar_gi_notificacion.py` o el del oficio),
+   no se pisa: queda como «`<GI>` (anterior AAAAMMDD HHMMSS).pdf».
 
 Con `--sin-cargue` prepara todo (carpeta, soportes, Excel enriquecido) sin
 tocar el portal. **Desde el 26-10-2026 (DS-09), sin `--con-contrato` el bot no
