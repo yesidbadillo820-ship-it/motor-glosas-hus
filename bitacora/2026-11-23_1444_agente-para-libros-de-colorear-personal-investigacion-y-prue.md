@@ -112,6 +112,29 @@ GitHub):
 
   La API de Gemini no tiene cupo gratis para imágenes. Ojo: en el manga, el contenedor se
   mantenía vivo con un agente vigilante, y desde la G-38 eso no se permite.
+
+**Gemini Pro (23-11, más tarde).** Yesid dijo: «tengo gemini pro se podrian hacer con ese y
+como lo hariamos para que todas las imagenes concuerde la una de la otra».
+- **Lo que se le contestó:** sí, en la app de Gemini.
+  - Según terceros, con ese plan salen unas 100 imágenes al día, de hasta 2K. Alcanza para la
+    colección en un día.
+  - No es automático desde el chat, porque el plan no trae la API: él genera, descarga y sube
+    las imágenes, y Claude las limpia, revisa las cantidades y arma el libro.
+- **Para que todo concuerde:**
+  - una imagen de estilo adjunta siempre: la página de Pío con las 3 flores, limpia;
+  - una ficha por personaje, que se aprueba primero y se adjunta en cada página;
+  - un chat por cuento;
+  - revisar cada dibujo antes de seguir y pedir «corrige solo esto».
+- **Se le entregaron:**
+  - `1_ESTILO_referencia_para_Gemini.png`;
+  - `2_PIO_personaje.png`;
+  - `3_INDICACIONES_GEMINI_colección.txt`: 33 indicaciones completas en español (4 fichas, 24
+    páginas, 4 hojas de objetos sueltos y la portada), cada una con el texto de estilo incluido.
+- **Lo que no está claro:**
+  - si la app de Gemini con el plan Pro pone la estrellita visible: las fuentes se
+    contradicen. Se le pidió avisar si sale;
+  - los términos de Google no prohíben vender las imágenes, pero tampoco lo autorizan de forma
+    expresa.
 - **El dibujo del nido en alta resolución:** se puede hacer copiando un diseño y cambiándole el
   dibujo, pero guardar el cambio necesita su aprobación. Si no, que lo descargue él de Canva.
 - **El código está solo en la carpeta temporal del chat** (lo decidió así). Si el chat se
