@@ -7500,6 +7500,22 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* RE9502, como el motor. *(23-11-2026 · lo propuso Claude ·
   decide Yesid)*
+- **P-240 · La plantilla de la glosa que cuestiona el código facturado.**
+  Desde el 23-11, el bot de lotes contesta así la glosa que dice que el
+  procedimiento o el código facturado «no guarda correspondencia» con la
+  historia clínica, o que pide aclararlo (HUS0000572961, bloqueo, $2.062.104).
+  El escrito dice que la objeción no alega que el servicio no se prestó, que
+  la propia objeción reconoce lo que registra la historia (si lo dice), que
+  el concepto FA de cantidades no señala ninguna (si es el caso), y que eso no
+  autoriza a descontar el valor total. No niega la historia clínica, y la glosa
+  queda en la hoja CONFRONTAR CON LA HC.
+  - Lo que se pregunta: si la plantilla le sirve así, o si prefiere otra
+    redacción.
+  - Si al mirar la historia el código está errado, aceptar y corregir con nota
+    crédito ya es decisión suya (DS-05).
+
+  *Mientras tanto:* así. *(23-11-2026 · lo propuso Claude · decide Yesid ·
+  `bitacora/2026-11-23_1003_las-fa-ya-no-caen-en-tarifas-por-el-encabezado-del-dgh.md`)*
 
 ### ADRES y demás
 
