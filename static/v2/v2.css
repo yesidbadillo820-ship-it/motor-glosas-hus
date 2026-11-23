@@ -551,6 +551,8 @@ a.v2-factura:hover { text-decoration: underline; }
 .bj-lista .v2-paginas-botones button { width: auto; min-width: 36px; height: 36px; padding: 0 8px; font-size: calc(.86rem * var(--letra, 1)); }
 .bj-lista .v2-paginas-botones .bj-pag-n[aria-current="page"] { background: var(--st-azul-vivo); border-color: var(--st-azul-vivo); color: #fff; font-weight: 700; }
 .bj-pag-hueco { color: var(--text2); padding: 0 2px; }
+/* T2.3: la glosa del enlace no está en esta lista. */
+.bj-no-esta { padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--st-ambar-fondo); color: var(--text); font-size: calc(.86rem * var(--letra, 1)); }
 
 /* ── Estados: cargando, error, vacío ────────────────────────────────── */
 .v2-estado { display: flex; align-items: center; gap: 10px; padding: 18px; border-radius: var(--r-lg); font-size: calc(.9rem * var(--letra, 1)); flex-wrap: wrap; }

@@ -229,6 +229,7 @@
   // ── La pantalla ─────────────────────────────────────────────────────
   function mostrar(cont, params) {
     leerLaDireccion(params);
+    buscadaEnSuPagina = null; // T2.3: una dirección nueva vuelve a buscar su glosa
     // La dirección queda en el formato nuevo, con todo el sitio (F-07).
     fijarDireccion();
     restaurarFila = true;
@@ -605,6 +606,11 @@
     if (filtros.q && d.items.length && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
       elegirFila(cont, caja, caja.querySelector('.bj-fila'));
     }
+    // T2.3 (encargo del 23-11-2026): al entrar por un enlace, la glosa que no está
+    // en esta página se busca en la suya, con los mismos filtros.
+    if (restaurarFila && elegida && !filtros.q && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
+      buscarLaElegida(cont, caja);
+    }
     caja.querySelectorAll('.bj-fila').forEach(function (a) {
       a.onclick = function (e) {
         e.preventDefault();
@@ -652,6 +658,35 @@
       var fila = caja.querySelector('.bj-elegida');
       if (fila) fila.scrollIntoView({ block: 'center' });
     }
+  }
+
+  // T2.3 (encargo del 23-11-2026): la glosa del enlace (`glosa=…`) que no está en la
+  // página que se pintó se busca en la suya (/bandeja-glosas/ubicacion, con los
+  // mismos filtros de la lista) y la lista va allá. Una sola vez por glosa, para no
+  // dar vueltas. Si no está en esta lista, se dice, y su ficha sigue abierta.
+  var buscadaEnSuPagina = null;
+  function buscarLaElegida(cont, caja) {
+    var id = String(elegida);
+    if (buscadaEnSuPagina === id) return;
+    buscadaEnSuPagina = id;
+    var ruta = rutaDeLaLista(30, filtros.pagina).replace('/bandeja-glosas?', '/bandeja-glosas/ubicacion?glosa=' + encodeURIComponent(id) + '&');
+    api(ruta)
+      .then(function (u) {
+        if (String(elegida) !== id) return; // ya abrió otra
+        if (u.pagina > 0 && u.pagina !== filtros.pagina) {
+          filtros.pagina = u.pagina;
+          restaurarFila = true;
+          fijarDireccion();
+          cargarLista(cont);
+        } else if (u.pagina === 0 && caja.isConnected) {
+          var aviso = document.createElement('div');
+          aviso.className = 'bj-no-esta';
+          aviso.setAttribute('role', 'status');
+          aviso.textContent = 'La glosa #' + id + ' no está en «' + pestanaDe(filtros.pestana).t + '» con estos filtros. Su ficha sigue abierta a la derecha.';
+          caja.insertBefore(aviso, caja.firstChild);
+        }
+      })
+      .catch(function () {}); // sin la ubicación, la lista queda como estaba
   }
 
   // La fila escogida: se marca y se abre su ficha.

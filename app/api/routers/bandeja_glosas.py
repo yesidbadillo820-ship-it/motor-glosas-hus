@@ -320,6 +320,51 @@ def lista(
     )
 
 
+class UbicacionOut(BaseModel):
+    """En qué página de la lista cae una glosa (T2.3). `pagina` es 0 si no está."""
+
+    pagina: int
+    total: int
+    por_pagina: int
+
+
+@router.get("/ubicacion", response_model=UbicacionOut)
+def ubicacion(
+    glosa: int = Query(..., ge=1),
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    vista: str = Query("abiertas", pattern="^(abiertas|cerradas|todas)$"),
+    entidad: str = "",
+    estado: str = "",
+    veredicto: str = Query("", pattern="^(|LISTO|NO_LISTO|SIN)$"),
+    q: str = Query("", max_length=80),
+    por_pagina: int = Query(30, ge=5, le=svc.POR_PAGINA_MAX),
+    causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
+    vence: bool = False,
+    vencidas: bool = False,
+    para_aprobar: bool = False,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """T2.3 del encargo del 23-11-2026: con los mismos filtros de la lista, en qué
+    página cae la glosa, para que un enlace a una glosa de otra página la muestre."""
+    return svc.ubicacion(
+        db,
+        current_user,
+        glosa,
+        por_pagina=por_pagina,
+        alcance=alcance,
+        vista=vista,
+        entidad=entidad,
+        estado=estado,
+        veredicto=veredicto,
+        q=q,
+        causal=causal,
+        vence=vence,
+        vencidas=vencidas,
+        para_aprobar=para_aprobar,
+    )
+
+
 @router.get("/resumen", response_model=ResumenOut)
 def resumen(
     alcance: str = Query("mias", pattern="^(mias|todas)$"),
