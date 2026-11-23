@@ -42,8 +42,9 @@ servicios externos.
   (unos 4,8 millones de tokens) en cada pregunta, cosa que nunca se hace. Con esa misma cuenta
   salen los «71 veces» del video.
 - **Contra lo que se hace de verdad,** que es buscar con grep:
-  - **¿Quién usa `verificar_reglas`?** Graphify contestó en 2,1 KB: la definición y los 15 bots
-    de OBJECIONES que la llaman, cada uno con su renglón. Con grep fueron 7,3 KB.
+  - **¿Quién usa `verificar_reglas`?** Graphify contestó en 2,1 KB: la definición y los 16 bots
+    de OBJECIONES que la llaman, cada uno con su renglón (la misma lista que da el código). Con
+    grep fueron 7,3 KB.
   - **¿Quién usa el `en_juego` de `relacionar.py`?** Graphify contestó en 0,7 KB, con los 4
     llamados exactos. Además separó las dos funciones que tienen ese nombre. Con grep fueron 4 KB,
     con las dos mezcladas.
