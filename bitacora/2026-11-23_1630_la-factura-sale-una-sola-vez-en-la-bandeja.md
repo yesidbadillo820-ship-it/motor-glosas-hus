@@ -138,7 +138,10 @@ La de la aseguradora, primero solo leyendo:
 | En total | 14 | $ 21.882.918 |
 
 - **El piloto:** la GL-1806 (factura HUS0000539419) quedó «SEGUROS DE VIDA
-  SURAMERICANA S.A.». Faltan 13 para `--arreglar`.
+  SURAMERICANA S.A.».
+- **Con `--arreglar` (17:22):** las otras 13 quedaron con su nombre, entre ellas
+  la #9444. No queda ninguna guardada como «SURA EPS» siendo aseguradora. Se puede
+  devolver con `--deshacer`.
 - El SOAT queda con el nombre de su tercero, sin «SOAT UVB», que es como lo
   importa el libro desde el 17-11. El motor lo trata como aseguradora (SEGUROS) y
   ya no como la EPS.
@@ -153,10 +156,7 @@ La de PN-62, con `--arreglar`:
 
 #### PENDIENTE
 - **Lo que sigue en el PC:**
-  1. Mirar la GL-1806 en Analizar. La entidad debe salir con su nombre nuevo.
-     Luego, `tools\aseguradora_guardada_como_eps.py --arreglar` para las otras 13,
-     entre ellas la #9444.
-  2. Volver a analizar la HUS0000574652 con «Analizar todos». En la bandeja debe
+  1. Volver a analizar la HUS0000574652 con «Analizar todos». En la bandeja debe
      quedar solo la #9444, a nombre de SEGUROS DE VIDA SURAMERICANA y con la
      etapa «Respuesta a la glosa».
 - **No radicar el PDF consolidado que se bajó hoy de la HUS0000574652.** Su
