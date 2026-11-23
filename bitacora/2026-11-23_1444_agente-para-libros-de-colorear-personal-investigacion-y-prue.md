@@ -345,6 +345,16 @@ kdp». Se le dio el paso a paso. Lo que se revisó ese día en las páginas ofic
   - el PDF del interior completo, con las primeras páginas y los reversos en blanco;
   - la cubierta con el número real de páginas.
 
+**La descripción en KDP no entraba (23-11, noche).** Yesid: «EN LA DESCRIPCION ME SALE QUE
+CONTIENEN UNA ETIQUETA HTML NO COMPATIBLE».
+- **La causa** (página G201189630 de la ayuda de KDP): al copiar de otro lado se pega también
+  código escondido. Esta vez se pegó desde el chat, y KDP solo acepta unas pocas etiquetas:
+  `br`, `p`, `b`, `em`, `i`, `u`, de `h4` a `h6`, `ol`, `ul` y `li`.
+- **El arreglo:** en la casilla Descripción se hace clic en el botón «Fuente», se borra todo y
+  se pega la descripción ya escrita con esas etiquetas. Se le dio así en el chat.
+- **Cambio que hizo Claude:** el «×» de la medida quedó como «x», para no meter caracteres
+  raros.
+
 #### PENDIENTE
 
 - **Que Yesid confirme** el título y la edad del círculo, que propuso Claude.
