@@ -534,14 +534,16 @@ _NEGADO = re.compile(
     r"(?:\bNO\s+(?:SE\s+TIENE|SE\s+EVIDENCIA|HAY|EXISTE|CUENTA\s+CON)|\bSIN|\bNI)\s+"
     r"(?:(?:UNA?|EL|LA|CONTRATACI[OÓ]N|CONTRATO|ACTUAL|O|NI)\s+)*"
     r"(?:TARIFAS?\s+PACTADAS?|(?:ACUERDO|CONVENIO)(?:\s+DE\s+(?:TARIFAS|VOLUNTADES))?)"
-    r"|NO\s+INCLUID[AO]S?\s+EN\s+(?:EL\s+)?CONTRATO(?:\s+NO\.?)?\s*440",
+    r"|NO\s+INCLUID[AO]S?\s+EN\s+(?:EL\s+)?CONTRATO(?:\s+(?:NO|VF)\.?)?\s*440",
     re.I,
 )
 # La entidad toma el valor de un anexo, una propuesta o un acuerdo de tarifas
 # de otra vigencia: el ajuste del año no se le puede negar en forma unilateral.
+# 23-11-2026: el Dispensario también escribe «CONTRATO VF 440 DE 2025» (38
+# glosas del lote del 23-11), y esa forma no entraba.
 _VALOR_DE_OTRA_VIGENCIA = re.compile(
     r"ANEXO\s+ECON[OÓ]MICO|PROPUESTA\s+ECON[OÓ]MICA|(?:ACUERDO|CONVENIO)\s+DE\s+TARIFAS|OFERTA\s+INSTITUCIONAL|"
-    r"RECONOCIMIENTO\s+DEL\s+GASTO|ACTA\s+DE\s+RECONOCIMI|CONTRATO\s+(?:NO\.?\s*)?440|TARIFA\s+PACTADA|"
+    r"RECONOCIMIENTO\s+DEL\s+GASTO|ACTA\s+DE\s+RECONOCIMI|CONTRATO\s+(?:(?:NO|VF)\.?\s*)?440|TARIFA\s+PACTADA|"
     r"TARIFA\s+CONTRACTUAL",
     re.I,
 )
@@ -766,8 +768,29 @@ def argumento(t, obs="", con_contrato=False) -> str:
     return _argumento(t, obs, con_contrato)[0]
 
 
+# 23-11-2026 (lote del Dispensario del 23-11, HUS0000576393 #4 y #5): la
+# entidad reconoce solo una parte del valor de un trocar porque dice que es
+# reutilizable. La plantilla de dispositivos defendía la tarifa, pero no
+# contestaba eso. No se afirma que el dispositivo sea de un solo uso: nadie
+# lo cotejó. Se contesta lo que la objeción no trae.
+_REUTILIZABLE = re.compile(r"\bREUTILIZABLES?\b|\bRE-?[UÚ]SO\b", re.I)
+RESPUESTA_REUTILIZABLE = (
+    "La objeción afirma que el dispositivo es reutilizable y reconoce solo una parte de su valor, pero no "
+    "aporta soporte de esa condición ni cita la norma, la cláusula o el acto que fije la parte que pretende "
+    "reconocer; el dispositivo se facturó como insumo de esa atención, con su código propio, y corresponde a "
+    "quien objeta motivar y soportar el valor que pretende aplicar (Resolución 2284 de 2023)."
+)
+
+
+def alega_reutilizable(obs) -> bool:
+    """¿La entidad paga una parte del dispositivo porque dice que es reutilizable?"""
+    return bool(_REUTILIZABLE.search(norm(obs)))
+
+
 def _argumento(t, obs, con_contrato) -> tuple[str, bool]:
     texto, con_peticion = (arg(t), False) if con_contrato else arg_sin_contrato(t, obs)
+    if t == "TARIFA_DISPOSITIVO" and alega_reutilizable(obs):
+        texto += " " + RESPUESTA_REUTILIZABLE
     return _poner_pruebas(texto, t), con_peticion
 
 

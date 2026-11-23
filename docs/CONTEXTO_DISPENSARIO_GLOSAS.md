@@ -362,6 +362,17 @@ Stop-Process -Name python, py -Force -ErrorAction SilentlyContinue
       están en PARA CONFIRMAR y las facturas que Cartera tiene como DEVOLUCIÓN
       y el DGH como glosa.
 
+    Dos ajustes del 23-11-2026 (lote ENTREGA_GLOSAS_YESID):
+    - «CONTRATO VF 440 DE 2025», como lo escribe el Dispensario, ya cuenta
+      como valor tomado de otro documento, igual que «CONTRATO 440».
+    - Si la entidad paga solo una parte de un dispositivo porque dice que es
+      reutilizable, la plantilla de dispositivos contesta eso. No afirma que
+      sea de un solo uso, porque nadie lo cotejó.
+11. **Las facturas que las médicas ya trabajaron en el DGH (DS-28).** No van
+    en el masivo del Ing., ni las que contestaron completas ni las parciales.
+    Las completas suben al SIMED con el texto de la médica (DS-27). Las
+    parciales esperan a que se complete el trámite y a la nota crédito.
+
 ## El bot RPA del paquete GI (`bot_lote_dispensario.py`, 04-09-2026)
 
 Orquesta el lote completo en un solo comando (pide el GI en pantalla):
