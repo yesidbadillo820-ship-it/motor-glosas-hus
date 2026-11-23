@@ -313,7 +313,9 @@ y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
 - No hay un robot que solo consulte el SIMED. A mano, en «Facturas
   Conciliadas» se filtra por la factura en formato corto. Si sale «No se
   encontraron registros», el robot la toma como YA_PROCESADA y no la toca: ya
-  se envió, o el acta todavía no está en el portal.
+  se envió, o el acta todavía no está en el portal. Antes de darla así,
+  recarga la grilla y filtra otra vez (desde el 23-11-2026, ver «Después de
+  una falla»).
 
 ### La página nueva de «Facturas Conciliadas» (09-11-2026)
 
@@ -381,21 +383,61 @@ Los nombres salen del volcado que hizo Yesid en el PC (HUS404136), con un
 comando de la consola del navegador que solo lee. Si el SIMED vuelve a cambiar
 la página, ese mismo volcado es lo primero que se pide.
 
+### Después de una falla (23-11-2026)
+
+Lo que pasó en el lote del acta 918: la 338297 salió SIN_CONFIRMACION (pulsó
+el botón verde y el portal no mostró ningún mensaje) y la 338298 salió TIMEOUT
+(«No encontré el input de búsqueda del filtro»). Desde ahí, de la 338299 a la
+338303, las cinco salieron YA_PROCESADA: «no aparece en la grilla». Eran
+falsas. Una segunda corrida, con el navegador nuevo, las encontró y las envió
+con «Registro completado». La sesión había quedado trabada, y el reporte las
+contaba como bien.
+
+Lo que hace el robot desde ese día:
+- después de cualquier factura que no termine en OK, YA_PROCESADA o
+  FALTAN_ARCHIVOS, **cierra esa sesión y vuelve a entrar al portal** antes de
+  la siguiente. Es lo mismo que hizo la segunda corrida. Una página nueva en
+  la misma sesión no se probó;
+- si la grilla dice «No se encontraron registros», **la recarga y filtra otra
+  vez** una sola vez antes de dar la factura por YA_PROCESADA;
+- las YA_PROCESADA que salen después de una falla, sin ninguna OK en medio,
+  llevan en el detalle «Salió después de una falla…», y el RESUMEN FINAL las
+  lista con un «OJO». **Esas se confirman en el SIMED** antes de darlas por
+  enviadas;
+- si no logra volver a entrar al portal, para ahí: las que faltan quedan en
+  el reporte como SIN_INTENTAR y se corren otra vez con `--lista`.
+
+Lo comprueban `tests/test_tools/test_simed_sin_ya_procesada_falsa.py`, sin
+navegador. La prueba de verdad es el próximo lote real.
+
 ### Estados posibles del cargue
+
+Son los que escribe `tools/cargar_soportes_simed.py` (revisado contra el
+código el 23-11-2026). Solo OK quiere decir «enviada y confirmada».
 
 | Estado | Significado |
 |---|---|
-| OK | las 3 pasadas se ejecutaron, "Registro completado" |
-| YA_PROCESADA | el portal dice que ya tiene NC + soportes; se salta limpio |
+| OK | las 3 pasadas se ejecutaron, el mensaje del portal no fue de rechazo (lo normal: «Registro completado») y la ventanita se cerró. En `rta-glosa`, además, el mensaje tiene que ser de éxito |
+| YA_PROCESADA | ni con la grilla recargada aparece la factura: ya se envió, o el acta no está en el portal. No se toca. Si el detalle dice «Salió después de una falla», se confirma en el SIMED |
 | FALTAN_ARCHIVOS | falta PDF, XML o JSON en la carpeta |
-| NO_EN_GRILLA | el filtro no devolvió la factura (ya procesada o no existe) |
-| AMBIGUO | filtro devolvió >1 fila |
+| SIN_CARPETA | la nota está en la `--lista`, pero no hay carpeta con su `NC_*.pdf` |
+| OK_NO_EN_GRID | en la pasada 3 la factura ya no estaba en la grilla: se finalizó antes del botón verde. Se confirma en el SIMED |
+| OK_SIN_IFRAME | tras el botón verde no salió la ventanita de mensajes; el robot pulsó un «Confirmar» de la página. Se confirma en el SIMED |
+| OK_POPUP_ABIERTO | como OK, pero la ventanita del mensaje no se cerró |
+| SIN_CONFIRMACION | pulsó el botón verde y el portal no mostró ningún mensaje ni botón: no se sabe si quedó enviada. Se confirma en el SIMED (la 338297 del 23-11) |
+| SIN_FILA | en la pasada 3 no encontró la fila de la factura |
+| SIN_BOTON_VERDE | no encontró el botón verde de la fila |
+| SIN_CONFIRMAR: <mensaje> | (`rta-glosa`) el mensaje del portal no es de éxito; va tal cual |
 | RECHAZADA: <motivo> | el portal rechazó la NC (típico: "no corresponde con el CUV"). Desde el 14-10-2026 también si el mensaje del botón verde dice "pendiente": la factura no quedó enviada |
 | ACEPTADO_NO_CUADRA | (`rta-glosa`) el aceptado del portal no es el valor de la nota; no se tocó nada |
 | SOPORTE_RECHAZADO | el portal abrió su «RESULTADO DE ERRORES» al subir o al Confirmar la ventanita (típico: el número de la nota no es el del Ministerio). La nota no se envió |
 | NOTA_CON_OTRO_NUMERO | (tabla nueva) una fila ya tiene la nota escrita distinto (`337442` / `NCDGH337442`). No se tocó nada: se borra a mano esa fila y se vuelve a correr |
 | TIMEOUT | algún paso superó el límite |
 | ERROR | excepción no clasificada (ver debug_screenshots\) |
+| SIN_INTENTAR | el robot paró antes de llegar a ella (no pudo volver a entrar al portal después de una falla). Se corre otra vez con `--lista` |
+
+Hasta el 23-11 esta tabla traía NO_EN_GRILLA y AMBIGUO, que el robot no
+escribe: ya no están.
 
 ## 6) Reglas críticas
 

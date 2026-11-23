@@ -123,11 +123,55 @@ verdad.
   Las 112 del robot siguen pasando.
 - Lo mismo pudo pasar el 09-11 con la 337442 del acta 910, que también dio
   TIMEOUT. Sin su pantallazo no se puede afirmar.
+- **Batería completa del arreglo (PR #1253): VERDE.** Corrió sobre
+  `998f06e6` y terminó después de la fusión:
+  - formato y errores, bien;
+  - juego dorado, 297 de 297;
+  - 32.004 pruebas pasaron y 153 se omitieron, en 16 minutos.
+
+**El piloto, con el robot nuevo: OK (23-11, 15:28).**
+- El primer reintento después de fusionar el #1253 (15:04) corrió todavía
+  el robot viejo: el autodespliegue se había lanzado 12 segundos después
+  de la fusión. Se le dio un comando que actualiza, muestra el registro y
+  solo corre el piloto si el robot ya es el nuevo.
+- Con el robot nuevo, la pasada 2 dijo: «la nota NCDGH338198 ya está en la
+  fila 0001; no se escribe otra vez».
+- La pasada 3 pulsó el botón verde, y el portal dijo «Registro completado».
+- El pantallazo quedó en `EVIDENCIA\HUS456714_20261123_152806.png`.
+- Es la prueba con el caso real del arreglo (mandamiento 12): la nota
+  guardada se reconoce y no se duplica.
+- A las 15:28 arrancó el resto, con las 17 de la lista. La 338198 sale
+  YA_PROCESADA.
+
+**El cargue de las 17 (23-11, 15:28 a 15:47).**
+- **Lote de las 17 (15:28 a 15:39, 11,5 min):**
+  - 9 OK con «Registro completado»: 338192 a 338197, 338293, 338294 y 338296;
+  - 6 YA_PROCESADA: la 338198, que ya estaba enviada en el piloto, y de la
+    338299 a la 338303;
+  - 1 SIN_CONFIRMACION y 1 TIMEOUT, en la 338297 y la 338298.
+- **Algo no cuadraba.** Desde la 338297, ninguna volvió a salir bien.
+- **Segunda pasada con las 7 sin pantallazo (15:42 a 15:47):**
+  - 6 OK, de la 338298 a la 338303, cada una con su pantallazo;
+  - la 338297 (HUS452537, $1.316.700) sigue «no aparece en la grilla».
+- Las cinco YA_PROCESADA de la 338299 a la 338303 **no estaban
+  procesadas**: después del SIN_CONFIRMACION y el TIMEOUT, la página quedó
+  trabada, y el filtro decía «No se encontraron registros» sin ser cierto.
+  Es un defecto del robot: tras una falla, una YA_PROCESADA no es confiable.
+- **Van 16 de 17 con pantallazo de cierre** en `EVIDENCIA\`.
+- La 338297 fue, muy probablemente, la del SIN_CONFIRMACION. Se pulsó el
+  botón verde, el portal no mostró mensaje y la factura salió de la grilla.
+  Lo más probable es que quedó enviada, pero sin el pantallazo, que es la
+  prueba (DS-19). Sin comprobar todavía.
 
 #### PENDIENTE
 
-- El cargue en «Facturas Conciliadas»: el piloto con la 338198 y, si sale
-  OK, el resto con `lista_notas_acta_918.csv`. Nunca `--todas` (DS-23).
+- La 338297 (HUS452537): confirmar en el SIMED o con el pantallazo
+  `sin_iframe_mensajes_post_verde` si quedó enviada, y guardar su pantallazo
+  de cierre.
+- ~~El robot: después de una falla, recargar la página antes de la siguiente
+  factura, o no dar por buena una YA_PROCESADA sin volver a filtrar.~~
+  Hecho el mismo 23-11: ver la nota
+  `2026-11-23_1559_robot-de-notas-del-simed-sin-ya-procesada-falsas.md`.
 - Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
   por subir. Se mencionan en la bitácora la 336132, la 336292, la 337493 y la
   337521.
