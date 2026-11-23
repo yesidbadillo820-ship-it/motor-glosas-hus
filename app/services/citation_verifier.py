@@ -575,7 +575,11 @@ PAT_CITA_ATRIBUIDA = re.compile(
     r"(?:ESTABLECE|DISPONE|SEÑALA|SENALA|CONSAGRA|REZA|INDICA|PRECEPT[ÚU]A|"
     # 06-08-2026: faltaban los verbos con que el motor introduce una cita
     # cuando no la atribuye a una norma concreta. Ver PAT_CITA_AUTOATRIBUIDA.
-    r"RECUERDA|PREV[ÉE]|CONTEMPLA|ORDENA|DETERMINA|ESTIPULA|PACTA)"
+    r"RECUERDA|PREV[ÉE]|CONTEMPLA|ORDENA|DETERMINA|ESTIPULA|PACTA|"
+    # 23-11-2026 (HUS0000574652): «EN VIRTUD DE LA LEY 1751/2015, ARTÍCULO 17,
+    # SE REAFIRMA QUE “LA AUTONOMÍA PROFESIONAL ES INALIENABLE…”». El art. 17 no
+    # dice eso, y la cita ni se revisaba: «REAFIRMA» no estaba en la lista.
+    r"REAFIRMAN?)"
     r"\s*(?:QUE\s*)?(?:TEXTUALMENTE\s*)?:?\s*"
     r"[\"“‘']([^\"“”‘’']{15,800})[\"”’']",
     re.IGNORECASE,
@@ -3240,6 +3244,19 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
         r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A|EN)\s+(?:LAS?\s+)?GLOSAS?\b",
         r"glosa",
     ),
+    # 23-11-2026 (HUS0000574652, SURA ARL). «EL ARTÍCULO 105 DE LA LEY 1438/2011
+    # PROHÍBE LA INTROMISIÓN EN EL ACTO MÉDICO» salió «VALIDADO». El 105 se llama
+    # «Autonomía profesional» y define esa autonomía; no prohíbe ninguna
+    # intromisión. El propio corpus lo dice desde el 25-08 (`normativa_completa`,
+    # Ley 1438 art. 105: «NO le atribuya la frase "las entidades no podrán
+    # interferir"»), y nadie lo comprobaba. El artículo que sí habla de presión o
+    # restricción sobre el profesional (el 17 de la Ley 1751: «se prohíbe todo
+    # constreñimiento, presión o restricción…») no se marca.
+    (
+        "la prohibición de intromisión o interferencia en el acto médico",
+        r"INTROMISI[ÓO]N|INJERENCIA|INTERFERENCIA|\bINTERFERIR\b",
+        r"intromision|injerencia|interfer|constrenimiento|presion|restriccion",
+    ),
 )
 
 # 25-08-2026 (3.ª auditoría). El dictamen GL-127 dijo «LA LEY 1438/2011 ART. 57
@@ -3900,6 +3917,112 @@ def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict
     return revisadas
 
 
+# ── La frase entre comillas existe, pero es de OTRA norma (23-11-2026) ──────
+#
+# POR QUÉ. HUS0000574652 (SURA ARL), concepto CL0101: «LA RESOLUCIÓN 2284/2023
+# DEL MINISTERIO DE SALUD ESTABLECE EL PROCEDIMIENTO DE GLOSA Y RECUERDA QUE “LA
+# AUDITORÍA ADMINISTRATIVA CARECE DE POTESTAD PARA NEGAR PROCEDIMIENTOS
+# MÉDICAMENTE INDICADOS…”». Salió «VALIDADO», con «0 hallazgos». La frase sí está
+# en el corpus, pero como `ratio_literal` de la Sentencia T-171 de 2018, no en la
+# Resolución 2284. La revisión de las citas literales busca la frase en TODO el
+# corpus junto, y así una frase de otra fuente pasaba por cita fiel de la norma
+# que el escrito nombra.
+#
+# LA REGLA. Si la oración nombra UNA norma antes de la cita, y esa norma está en
+# el corpus con texto, la frase tiene que estar en esa norma. Si no está ahí y sí
+# en otra, el hallazgo dice de cuál es.
+#
+# NO SE REVISA, para no acusar en falso:
+# - la cita que trae su referencia detrás («“…” (ART. 2 LEY 1751 DE 2015)»);
+# - la oración que nombra dos normas, o una que el corpus no tiene, o ninguna;
+# - lo que no se halla en ninguna otra norma (puede ser del contrato o de un
+#   anexo): de eso se encarga la revisión de siempre.
+# Solo marca: no reescribe nada. El hallazgo lleva `forma`, para que ninguna red
+# le quite las comillas, y deja el escrito NO LISTO.
+_REFERENCIA_DETRAS_DE_LA_CITA = re.compile(
+    r"^[\"”»’']?\s*\(\s*(?:ART|LEY|DECRETO|RESOLUCI|CIRCULAR|ACUERDO|SENTENCIA)",
+    re.IGNORECASE,
+)
+_CIERRE_DE_OTRA_CITA = re.compile(r"[\"”»’]")
+
+
+def _texto_de_la_entrada(entrada: dict) -> str:
+    """Todo el texto propio de una entrada del corpus, normalizado: el de la
+    norma, su ratio literal, su extracto y el de sus artículos. El mismo que
+    junta la revisión de las citas literales para el corpus entero."""
+    partes = [
+        _normalizar(entrada.get(campo, "") or "")
+        for campo in ("texto", "ratio_literal", "extracto_judicial")
+    ]
+    partes += [
+        _normalizar((a or {}).get("texto", "") or "")
+        for a in (entrada.get("articulos") or {}).values()
+        if isinstance(a, dict)
+    ]
+    return " ".join(p for p in partes if p)
+
+
+def _norma_que_nombra_antes(texto: str, ini: int, fin: int, normas: dict) -> Optional[str]:
+    """La clave de la ÚNICA norma que la oración nombra antes de la cita, o None."""
+    if _REFERENCIA_DETRAS_DE_LA_CITA.match(texto[fin : fin + 40]):
+        return None
+    desde, _ = _tramo_de_la_oracion(texto, ini, fin)
+    antes = texto[desde:ini]
+    # Si en la misma oración hubo otra cita, cuenta solo lo que va después de ella.
+    cierres = list(_CIERRE_DE_OTRA_CITA.finditer(antes[:-1]))
+    if cierres:
+        antes = antes[cierres[-1].end() :]
+    claves: set[str] = set()
+    for m in PAT_NORMA_ENTERA.finditer(antes):
+        tipo, numero, anio = m.group(1), m.group(2), m.group(3)
+        if len(anio) == 2:
+            anio = ("20" if int(anio) < 50 else "19") + anio
+        clave = _buscar_clave_norma(tipo[:3].lower(), numero, anio, normas)
+        if clave is None:
+            return None  # nombra una norma que el corpus no tiene: no se sabe
+        claves.add(clave)
+    return claves.pop() if len(claves) == 1 else None
+
+
+def _cita_de_otra_norma(
+    texto: str, cita: str, pedazos: list[str], normas: dict, textos: dict
+) -> Optional[tuple[str, str]]:
+    """(la norma que nombra el escrito, la fuente donde de verdad está la frase),
+    si la frase no está en la norma que se nombra y sí en otra. None si no."""
+    ini = texto.find(cita)
+    if ini < 0:
+        return None
+    clave = _norma_que_nombra_antes(texto, ini, ini + len(cita), normas)
+    if not clave:
+        return None
+
+    def _de(k: str) -> str:
+        if k not in textos:
+            textos[k] = _texto_de_la_entrada(normas.get(k) or {})
+        return textos[k]
+
+    propia = _de(clave)
+    if not propia or _pedazo_que_no_esta(pedazos, propia, entera=False) is None:
+        return None
+    for otra in normas:
+        if otra == clave:
+            continue
+        texto_otra = _de(otra)
+        if texto_otra and _pedazo_que_no_esta(pedazos, texto_otra, entera=False) is None:
+            return _con_articulo(normas, clave), _con_articulo(normas, otra)
+    return None
+
+
+def _con_articulo(normas: dict, clave: str) -> str:
+    """«la Resolución 2284 de 2023», «el Decreto 4747 de 2007»: para que el aviso
+    se lea como frase."""
+    nombre = str((normas.get(clave) or {}).get("nombre") or clave).strip()
+    primera = nombre.split(" ")[0].upper() if nombre else ""
+    if primera in ("DECRETO", "ACUERDO", "CÓDIGO", "CODIGO", "CONCEPTO", "AUTO"):
+        return "el " + nombre
+    return "la " + nombre
+
+
 def verificar_citas(
     dictamen_html: str,
     eps: Optional[str] = None,
@@ -4422,6 +4545,8 @@ def verificar_citas(
         # Los textos originales, con su nombre: solo se arman si alguna cita no
         # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
         _fuentes_armadas: list[list[tuple[str, str, str]]] = []
+        # El texto de cada norma, normalizado, cuando una cita lo necesita (23-11).
+        _textos_por_norma: dict[str, str] = {}
 
         def _fuentes() -> list[tuple[str, str, str]]:
             if not _fuentes_armadas:
@@ -4573,6 +4698,29 @@ def verificar_citas(
             # compara cada pedazo entre puntos suspensivos; lo que viene de la
             # glosa o los soportes no cuenta. Solo en la revisión final, con la
             # evidencia, y sin que ninguna red la reescriba (ver arriba).
+            # 23-11-2026: está en el corpus, pero ¿en la norma que se nombra?
+            if not _es_de_clausula:
+                ajena = _cita_de_otra_norma(texto, cita, pedazos, normas, _textos_por_norma)
+                if ajena:
+                    nombrada, de_verdad = ajena
+                    issues.append(
+                        {
+                            "tipo": "CITA_LITERAL_FALSA",
+                            "severidad": "ALTA",
+                            "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                            "detalle": (
+                                f"El escrito se la atribuye a {nombrada}, y esa frase no está "
+                                f"en ella: es de {de_verdad}. Así radicada, la entidad abre "
+                                f"{nombrada}, no la encuentra y desestima la defensa."
+                            ),
+                            "sugerencia": (
+                                f"Quítela, o cítela de {de_verdad} si de verdad sirve para este "
+                                f"caso. De {nombrada} deje solo lo que sí dice."
+                            ),
+                            "forma": "de_otra_norma",
+                        }
+                    )
+                    continue
             if evidencia is None:
                 continue
             fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, _leido, entera=True)
