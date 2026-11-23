@@ -109,11 +109,20 @@ deshacer.
     rescatar.
   - Para trabajar ahí se sale de lo de hoy:
     `git switch -c opencode/<tema> origin/motor-glosas`.
-  - Hay archivos sin versionar que no están en GitHub. Si no se suben, ninguna otra
-    sesión los ve. No se han leído:
-    - `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`;
-    - `AGENTS claude.md`;
-    - la carpeta `BITACORA_OPENCODE/`.
+  - Hay archivos sin versionar que no están en GitHub. Lo que se hizo con cada uno
+    (lo pidió el chat del 23-11):
+    - **`bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`**, de
+      OpenCode. Yesid pegó su texto y se rescató tal cual, en UTF-8, pero **en su
+      propia rama**: `opencode/bitacora-siifa-socorro-27-10`, PR #1241 en borrador. Con ella va OT-14, su
+      decisión: «entonces por fecha» es frase de Yesid del 27-10-2026, anotada por
+      la sesión de OpenCode. Lo que deja pendiente, las 303 de Sanitas, se cargó el
+      03-11 y entró, según las bitácoras del 03-11 y del 17-11.
+    - **`AGENTS claude.md`: no se sube** hasta saber qué es. No está en ninguna rama
+      de GitHub. Parece una copia suelta de `AGENTS.md` con un espacio en el nombre.
+      Se le pidió a Yesid comparar su tamaño y su huella (`git hash-object`) con
+      `AGENTS.md` y `CLAUDE.md` antes de tocarlo.
+    - **`BITACORA_OPENCODE/`: no se sube.** Tiene un `AGENTS.md` de 32.770 bytes y la
+      carpeta `anexo`, del 21-10. El `AGENTS.md` de GitHub tiene 9.345 bytes.
   - Ese día también corrió `conectar_claude.py`, que no es del repositorio y cambió
     `claude_desktop_config.json` de la app de escritorio.
 - **Lo que Yesid todavía no ha decidido.** Así lo dijo el 23-11, con la orden de no
