@@ -29,8 +29,17 @@ GR = "GR-19-2236-2026"
 
 
 def _pdf(ruta: Path, contenido: str) -> Path:
+    """Un PDF de verdad, de una hoja, con el contenido escrito. Siempre igual byte por
+    byte para el mismo contenido (`invariant=1`), porque se comparan huellas. Desde
+    G-53 (23-11-2026) el robot abre los trámites para unirlos en <GI>_SOPORTES.pdf:
+    un archivo que solo empieza por «%PDF» ya no sirve de trámite de prueba."""
+    from reportlab.pdfgen import canvas
+
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_bytes(b"%PDF-1.4\n" + contenido.encode() + b"\n%%EOF\n")
+    c = canvas.Canvas(str(ruta), invariant=1)
+    c.drawString(72, 720, contenido)
+    c.showPage()
+    c.save()
     return ruta
 
 
@@ -120,7 +129,7 @@ def test_dos_pdf_distintos_manda_la_carpeta_que_trae_mas_facturas(pc):
     )  # fmt: skip
     assert codigo == 0
     copiado = pc["documentos"] / GI / "SOPORTES" / "HUS554729.pdf"
-    assert b"version del lote" in copiado.read_bytes()
+    assert "version del lote" in _texto(copiado)[0]
 
 
 def test_si_no_hay_como_saber_no_escoge(pc, capsys):
@@ -420,7 +429,7 @@ def test_en_el_pc_de_cartera_sigue_con_sus_carpetas_de_siempre(tmp_path, monkeyp
     # Sin duda entre los dos PDF: la casa ni se mira.
     assert _correr_sin_carpetas() == 0
     copiado = cartera / "Documents" / GI / "SOPORTES" / "HUS554729.pdf"
-    assert b"tramite de cartera" in copiado.read_bytes()
+    assert "tramite de cartera" in _texto(copiado)[0]
     assert not (casa / "Documents" / GI).exists()
 
 
@@ -429,3 +438,74 @@ def test_sin_documentos_en_el_pc_pide_donde_dejarla(tmp_path, monkeypatch, capsy
     _casa(monkeypatch, tmp_path / "casa-vacia")
     assert _correr_sin_carpetas() == 1
     assert "«Dónde dejar la carpeta armada»" in capsys.readouterr().out
+
+
+# ── G-53: el PDF de SOPORTES con el formato del GI-33-5738-2026 ─────────────
+
+
+def _texto(ruta: Path) -> list[str]:
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        import fitz
+    with fitz.open(str(ruta)) as doc:
+        return [hoja.get_text() for hoja in doc]
+
+
+def test_el_gi_trae_sus_soportes_en_un_pdf_con_caratula_y_la_factura_al_pie(pc, capsys):
+    """Yesid, 23-11-2026: «que todos los GI que saquemos ya sean por comandos o por el
+    motor [...] tenga asi este mismo formato [...] con caractula con numero de factura».
+    El nombre, <GI>_SOPORTES.pdf, lo escogió él ese día."""
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000555612", "HUS0000554729",
+        "--oficio", str(pc["oficio"]),
+    )  # fmt: skip
+    assert codigo == 0
+    pdf = pc["documentos"] / GI / f"{GI}_SOPORTES.pdf"
+    hojas = _texto(pdf)
+    assert len(hojas) == 3, "la carátula y un folio por trámite"
+    assert GI in hojas[0] and "SOPORTES DE LA RESPUESTA A LAS GLOSAS" in hojas[0]
+    assert "2 facturas, 2 folios" in hojas[0]
+    assert "Cada folio lleva el código del paquete y el número de factura al pie." in hojas[0]
+    # En el orden de las facturas pedidas, con su trámite y su pie.
+    assert "tramite 555612" in hojas[1] and f"{GI}   ·   HUS555612" in hojas[1]
+    assert "Página 1 de 2" in hojas[1]
+    assert "tramite 554729" in hojas[2] and f"{GI}   ·   HUS554729" in hojas[2]
+    assert "Página 2 de 2" in hojas[2]
+    armado = (pc["documentos"] / GI / f"ARMADO {GI}.txt").read_text(encoding="utf-8-sig")
+    assert f"{GI}_SOPORTES.pdf: 2 tramites, 2 folios" in armado
+
+
+def test_el_ensayo_dice_que_lo_armaria_y_no_lo_escribe(pc, capsys):
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "--ensayo",
+    )  # fmt: skip
+    assert codigo == 0
+    assert not (pc["documentos"] / GI).exists()
+    assert f"{GI}_SOPORTES.pdf: se armaria con 1 tramites" in capsys.readouterr().out
+
+
+def test_con_copiar_el_pdf_de_soportes_tambien_llega_a_z(pc):
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "HUS0000555612", "--copiar",
+    )  # fmt: skip
+    assert codigo == 0
+    en_z = pc["z"] / "11. NOVIEMBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL" / GI
+    assert (en_z / f"{GI}_SOPORTES.pdf").is_file()
+    assert len(_texto(en_z / f"{GI}_SOPORTES.pdf")) == 3
+
+
+def test_un_tramite_que_no_abre_se_dice_y_el_resto_queda(pc, capsys):
+    (pc["descargas"] / "HUS0000556001.pdf").write_bytes(b"esto no es un PDF")
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "HUS0000556001",
+    )  # fmt: skip
+    assert codigo == 1, "falta algo: un trámite quedó por fuera"
+    salida = capsys.readouterr().out
+    assert "HUS556001.pdf no se pudo abrir y quedo fuera" in salida
+    hojas = _texto(pc["documentos"] / GI / f"{GI}_SOPORTES.pdf")
+    assert len(hojas) == 2 and "HUS554729" in hojas[1]
