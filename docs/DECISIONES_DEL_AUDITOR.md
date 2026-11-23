@@ -1189,6 +1189,12 @@ fue precisando. Lo propio de cada entidad está en su frente.
   error. → *Sin preguntar:* poner el tope por renglón y por la suma del servicio,
   con el antes y el después en REVISAR. *(28-08-2026 · `BITACORA.md:14662-14668` y
   `:7014-7030`)*
+  - Lo repitió el 23-11-2026, con los errores de FAMISANAR: «El valor del
+    servicio en el archivo objeciones no puede superar al estipulado en el
+    excel llamado servicios facturados cada item debe corresponder al valor
+    facturado en el excel llamado servicios facturados dgh». Con copago, lo
+    que DGH acepta es lo que paga la EPS, menos que lo facturado (DGH-14,
+    P-241). Cada renglón queda con lo de su línea.
 - **DGH-10 · Orden del cruce.**
   - El nombre exacto, si es único en la factura, manda.
   - Si el nombre es distinto pero el valor es igual, cruza con confianza BAJA o
@@ -1235,7 +1241,7 @@ fue precisando. Lo propio de cada entidad está en su frente.
       (el paciente, el 11,5 %).
     - Con varias líneas, el mensaje dice lo que paga la entidad por la
       última; de las demás no dice nada (P-82). Lo que falta por decidir de
-      FAMISANAR está en P-225.
+      FAMISANAR está en P-241.
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
@@ -7147,7 +7153,7 @@ aquí y pasa a su frente.
   `bitacora/2026-11-17_0947_positiva-la-hus573099-…` · lo propuso Claude ·
   decide Yesid)*
 
-- **P-225 · FAMISANAR: el tope con copago, cuando el servicio tiene varias
+- **P-241 · FAMISANAR: el tope con copago, cuando el servicio tiene varias
   líneas.** El 17-11-2026 DGH rechazó la HUS0000580335 (documento 15 del lote
   `FAMISANAR_11_NOV.xlsx`) con 10 «El VALOR OBJECION no puede ser mayor al
   valor del servicio». Yesid: «subi estas a el motor y me salieron estos
@@ -7167,6 +7173,16 @@ aquí y pasa a su frente.
   copago, o se sube con el 88,5 %? Es plata. *(17-11-2026 ·
   `bitacora/2026-11-17_1716_famisanar-los-errores-de-dgh-por-el-copago.md` ·
   decide Yesid)*
+  - **El segundo caso, el 23-11-2026:** la HUS0000580161, la única factura del
+    lote `FAMISANAR_18_NOV.xlsx`. Tiene $373.700 de copago, lo mismo que la
+    HUS0000580335, y DGH devolvió 11 mensajes (`ERRORES_2.xlsx`).
+    - Dos líneas llevan solo una parte del copago, y lo que paga la EPS queda
+      entre el 88,5 % y el 100 %: la HIOSCINA ($6.900 → $6.123) y el
+      PICOSULFATO ($281.200 → $260.881).
+    - Desde ese lote, cada renglón queda con lo que paga la EPS por su línea
+      (la del mismo valor facturado): las seis DIPIRONAS de $5.100 quedan en
+      $4.515 cada una, y no una sola en $1.590.
+    - Puede quedar corto hasta $10.991, en cinco servicios de varias líneas.
 
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
@@ -7180,7 +7196,7 @@ aquí y pasa a su frente.
     misma causal (FA0201). La factura tiene dos de ese valor, 890451H y
     890474H, de una línea cada una, y el bot les puso dos a cada una.
     `verificar_objeciones_dgh` da ROJO. DGH no las rechazó: los 10 mensajes
-    de ese cargue son todos de otra factura (P-225). No se sabe si las
+    de ese cargue son todos de otra factura (P-241). No se sabe si las
     rechaza al grabar.
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10

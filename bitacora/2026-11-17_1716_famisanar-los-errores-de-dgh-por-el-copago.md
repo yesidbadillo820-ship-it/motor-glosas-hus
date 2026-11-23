@@ -39,7 +39,7 @@ errores son de famisanar».
   después de los 10, el mensaje de DGH, las líneas del servicio y hasta dónde
   podría llegar cada tope.
 
-**Cómo se puso el tope** (lo propuso Claude, P-225):
+**Cómo se puso el tope** (lo propuso Claude, P-241):
 - La línea del mensaje vale lo que dice DGH.
 - Las demás líneas del código, lo mínimo que paga la EPS: el 88,5 % por
   unidad, hacia abajo.
@@ -53,7 +53,8 @@ con la misma causal (FA0201), y la factura tiene dos de ese valor. DGH no la
 rechazó en este cargue, y se dejó como está (regla 5; dato en P-161).
 
 #### PENDIENTE
-- P-225: si se pide la factura de DGH cada vez que haya copago, o se sube con
+- P-241 (era P-225; ese número lo usó otro chat): si se pide la factura de DGH
+  cada vez que haya copago, o se sube con
   el 88,5 %.
 - El resultado del nuevo cargue. Si DGH rechaza la HUS0000577597 al grabar,
   se ajusta con ese archivo de errores y se entrega otra vez completo.
