@@ -136,6 +136,8 @@ class CasoOut(BaseModel):
     dias: Optional[int] = None
     responsable: Optional[str] = None
     workflow_state: Optional[str] = None
+    # PN-69: sin respuesta en el motor, «Marcar radicada» pide el motivo.
+    con_respuesta: bool = False
     auditor_email: Optional[str] = None
     numero_nota_credito: Optional[str] = None
 

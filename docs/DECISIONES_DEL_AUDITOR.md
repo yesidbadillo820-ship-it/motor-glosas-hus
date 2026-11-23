@@ -5802,6 +5802,10 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - la selección múltiple;
     - lo de la ficha (botones repetidos, «Eliminar» con confirmación);
     - F-10 (P-238).
+  - *Cómo va (20-11-2026, «sigue con todo»):* con lo que decidió Yesid salieron
+    F-10 (PN-69), «Las mías» (PN-70) y la letra de la Bandeja (PN-71). De F3
+    falta la selección múltiple y lo de la ficha (botones repetidos, «Eliminar»
+    con confirmación).
 - **PN-68 · Glosín, el robotcito del motor.** Yesid, el 20-11-2026, con la
   captura de una mascota sentada sobre la caja de escribir de otro programa y la
   de «Analizar»: «como haria para tener una mascota interactiva en la pagina de
@@ -5826,10 +5830,73 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - «Mi cuenta» lo trae de vuelta.
 
     Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`.
+  - *Arreglo del mismo día:* Yesid mandó capturas del PC (glosas #5834 y #4675):
+    «no sale glosin cuando estan leyendo una glosa». Con una glosa abierta el
+    saludo de arriba se esconde y la caja queda pegada al borde, que recorta:
+    solo se le veían los pies. Ahora mide el sitio: encima si cabe; si no, al
+    lado de la caja, a la izquierda; si tampoco, la caja baja lo justo.
   - *Lo propuso Claude:*
     - las mejillas rosadas (la ternura) y el gorro rojo en Navidad, fuera de la
       paleta de SINAC;
     - la carita en la barra en vez de una esquina fija.
+  - *El nombre cambió el mismo día:* desde PN-72 se llama DAN.
+- **PN-69 · «Marcar radicada» sin respuesta pide el motivo.** Yesid, el
+  20-11-2026, a P-238 (F-10 de la revisión del 20-11): «Pedir el motivo
+  (Recomendado)». El botón sigue para todo el que puede editar (PN-04; P-192: lo
+  radicado a mano con una respuesta escrita por fuera del motor solo entra por
+  ahí). Si la glosa no tiene respuesta en el motor, la ventana pide el motivo y
+  sin él no se registra; el motivo queda en «Auditoría» y en la observación de la
+  radicación. El motor también lo exige (409), y la página de siempre lo pregunta.
+  - *Lo propuso Claude (lo que es «sin respuesta», sacado del texto de F-10: «no
+    haya escrito ni se haya marcado respondida»):*
+    - no hay escrito guardado: ni el de la glosa, ni el de sus conceptos, ni una
+      versión guardada; el letrero de «pendiente» no cuenta como escrito;
+    - y la glosa no está marcada respondida (RESPONDIDA, RADICADA_EN_EPS) ni
+      tiene el escrito aprobado (APROBADA).
+
+    Así, una glosa ACEPTADA sin escrito también pide el motivo.
+  - Prueba: `tests/test_api/test_marcar_radicada.py` y
+    `tests/test_frontend/test_marcar_radicada_pide_el_motivo.py`.
+- **PN-70 · «Las mías» con la regla estricta, y con el equipo.** Yesid, el
+  20-11-2026, a P-237: «Estricta, con el equipo (Recomendado)». «Mis glosas»,
+  «Mi día» y la Bandeja usan la regla de «Radicar respuestas» (PN-65):
+  - la glosa es del usuario si su correo es el de él o el de alguien de su
+    equipo;
+  - si no tiene correo, si su gestor es exactamente el nombre de él o el de
+    alguien de su equipo, sin mayúsculas ni espacios de más.
+
+  Ya no cuentan los parecidos: el gestor que «contiene» el nombre del usuario,
+  ni el comienzo de su correo.
+  - *Lo propuso Claude:* con el equipo entran también los nombres exactos de sus
+    miembros, no solo sus correos (la regla vieja buscaba sus glosas por el
+    comienzo del correo).
+  - *Arreglado de paso:* la consulta de PN-65 no reconocía ni el nombre idéntico
+    de un gestor con tilde o eñe. El lower() de SQLite deja «MARÍA» en «marÍa»,
+    y la regla de Python dice «maría». Lo comprobó Claude el 20-11-2026, en la
+    base de prueba. Ahora el nombre se compara en Python, para las dos.
+  - Prueba: `tests/test_api/test_las_mias_son_las_suyas.py` y la de las tildes en
+    `tests/test_api/test_el_gestor_ve_solo_sus_facturas.py`.
+- **PN-71 · La letra crece pantalla por pantalla, y el menú se queda.** Yesid,
+  el 20-11-2026, a P-236:
+  - la letra: «Empezar por la Bandeja (Recomendado)»;
+  - el menú y los nombres: «Dejar menú y nombres (Recomendado)». Siguen el menú
+    por etapas (PN-26) y sus nombres; no se hacen F-01, F-02, el cambio 6 ni
+    F-26.
+
+  La Bandeja y sus ventanas pasaron de 14 a 15 px. El menú, la barra de arriba
+  y las demás pantallas siguen en 14 px.
+  - *Lo propuso Claude:* 15 px, como dice la parte 2 de la revisión en la fase F1
+    (F-31 decía 16). Cada pantalla que siga se cambia con `--letra` en
+    `static/v2/v2.css`.
+  - Prueba: `tests/test_frontend/test_la_bandeja_con_letra_de_15.py`.
+- **PN-72 · El robotcito se llama DAN.** Yesid, el 20-11-2026: «quiero que glosin
+  se llame DAN». El nombre va tal cual, en mayúsculas, en todo lo que se ve y se
+  oye: el globo, «Esconder a DAN», los avisos, la casilla de «Mi cuenta» y lo que
+  lee el lector de pantalla.
+  - *Lo propuso Claude:* el código sigue diciendo Glosin (`window.Glosin`,
+    `static/glosin.js` y la preferencia «hus_glosin_escondido»), para que quien
+    ya lo escondió no lo vea volver.
+  - Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`.
 
 ### Ya no se hace (cambiado después)
 
@@ -9919,6 +9986,9 @@ Claude; nada está aprobado.
   4. **La «Confianza»:** esconderla si no cambia ninguna acción (F-14).
 
   *(20-11-2026 · lo propuso Claude · decide Yesid)*
+  → *20-11-2026:* Yesid escogió «Empezar por la Bandeja» y «Dejar menú y
+  nombres» (PN-71): los puntos 1 a 3 quedan decididos. El 4 («Confianza») sigue
+  abierto.
 
 - **P-237 · ¿«Las mías» de la Bandeja y «Mis glosas» deben usar la regla
   estricta de PN-65?** Hoy cuentan como del gestor las glosas de su correo, las
@@ -9934,7 +10004,8 @@ Claude; nada está aprobado.
   3. la regla estricta sin las del equipo.
 
   *Mientras tanto:* nada cambia. *(20-11-2026 · lo vio Claude en la prueba de F0
-  · decide Yesid)*
+  · decide Yesid)* → *20-11-2026:* Yesid escogió «Estricta, con el equipo»
+  (PN-70).
 
 - **P-238 · F-10: ¿«Marcar radicada» se esconde cuando la glosa no tiene
   respuesta, o pide confirmarlo con un motivo?** La revisión del 20-11 (F-10)
@@ -9948,7 +10019,7 @@ Claude; nada está aprobado.
   fecha no tiene por dónde entrar. *Lo propuso Claude:* la segunda (confirmar
   con motivo), que no quita el botón (PN-04) y deja el porqué en «Auditoría».
   *Mientras tanto:* el botón sigue como está. *(20-11-2026 · F3 de la revisión
-  · decide Yesid)*
+  · decide Yesid)* → *20-11-2026:* Yesid escogió «Pedir el motivo» (PN-69).
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

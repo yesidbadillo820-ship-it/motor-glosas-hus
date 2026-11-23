@@ -157,7 +157,8 @@ def _iso(v) -> Optional[str]:
 
 def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     """Las glosas del gestor (o de su equipo), con la misma regla de «Mis
-    glosas» (`GlosaRepository._condiciones_de_gestor`)."""
+    glosas» (`GlosaRepository._condiciones_de_gestor`): la estricta, con el
+    equipo (PN-70)."""
     from app.repositories.glosa_repository import GlosaRepository
 
     repo = GlosaRepository(db)
@@ -922,6 +923,39 @@ def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str
     return "", None
 
 
+#: «Marcada respondida» para «Marcar radicada» (PN-69): la glosa pasó por
+#: «Marcar respondida» (RESPONDIDA, y RADICADA_EN_EPS, que solo viene después
+#: en `workflow_service`) o su escrito ya se aprobó (APROBADA).
+_MARCADA_RESPONDIDA = frozenset({"RESPONDIDA", "RADICADA_EN_EPS", "APROBADA"})
+
+
+def _marcada_respondida(g: Any) -> bool:
+    return (g.estado or "").upper() in _MARCADA_RESPONDIDA or (
+        g.workflow_state or ""
+    ).upper() in _MARCADA_RESPONDIDA
+
+
+def _con_respuesta(g: Any, texto: str) -> bool:
+    """La regla de `tiene_respuesta` con el texto del escrito ya leído (la
+    ficha lo tiene a mano y no lo vuelve a buscar)."""
+    return _marcada_respondida(g) or (bool(texto) and escrito_pendiente(texto) is None)
+
+
+def tiene_respuesta(db: Session, g: GlosaRecord) -> bool:
+    """Si la glosa tiene respuesta en el motor (PN-69, 20-11-2026): un escrito
+    guardado que no sea el letrero de «pendiente», o la marca de respondida.
+
+    Sin ninguna de las dos, «Marcar radicada» pide el motivo. Es el caso de F-10
+    en la revisión del 20-11: «no haya escrito ni se haya marcado respondida».
+    El botón no se esconde (PN-04): lo radicado a mano con una respuesta escrita
+    por fuera del motor solo entra por ahí (P-192)."""
+    if _marcada_respondida(g):
+        return True
+    conceptos = db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.glosa_id == g.id).all()
+    escrito, _ = _escrito_guardado(db, g, conceptos)
+    return _con_respuesta(g, _texto_plano(escrito))
+
+
 def codigo_de_respuesta(g: Any, escrito: str) -> dict:
     """El código de respuesta (RE…) y de dónde salió (30-10-2026, Yesid:
     «"Código de respuesta: Sin dato": muéstralo o di dónde se escoge»). El
@@ -1038,6 +1072,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
             # Para los botones de la ficha (los mismos de «Mis glosas»).
             "workflow_state": g.workflow_state,
+            # Sin respuesta, «Marcar radicada» pide el motivo (PN-69).
+            "con_respuesta": _con_respuesta(g, texto),
             "auditor_email": g.auditor_email,
             "numero_nota_credito": g.numero_nota_credito,
         },

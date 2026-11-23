@@ -20,6 +20,13 @@ LA REGLA (estricta: no adivina):
     del gestor (sin mayúsculas ni espacios de más).
   Nunca por la entidad, ni por parecido de nombre, ni por equipo. Lo que no
   tiene dueño claro no lo ve ningún gestor: lo ve coordinación, que lo asigna.
+  El nombre se compara en Python (`nombres_tal_como_estan`), con tildes y eñes:
+  el lower() de SQLite no pasa «MARÍA» a «maría».
+
+LA MISMA REGLA, CON EL EQUIPO. Desde PN-70 (Yesid, 20-11-2026, a P-237:
+«Estricta, con el equipo»), «Mis glosas», «Mi día» y la Bandeja usan esta regla
+con los correos y los nombres de todo el equipo del usuario
+(`GlosaRepository._condiciones_de_gestor`, que llama a `condicion_de`).
 
 QUIÉN VE TODO. Coordinación, administración y consulta, como antes (PN-65).
 """
@@ -59,40 +66,65 @@ def _nombre(usuario: Any) -> str:
     return " ".join((getattr(usuario, "nombre", "") or "").split()).lower()
 
 
-def _nombre_en_sql(columna):
-    """El nombre como lo compara `es_suya`: sin mayúsculas y con un solo espacio
-    entre palabras. El libro de recepción guarda el GESTOR tal cual viene en el
-    Excel, y «Ana  Perez» (dos espacios) tiene que ser «Ana Perez» aquí también:
-    tres pasadas dejan en uno hasta ocho espacios seguidos."""
-    x = func.trim(columna)
-    for _ in range(3):
-        x = func.replace(x, "  ", " ")
-    return func.lower(x)
+def _normal(texto: Optional[str]) -> str:
+    """Sin mayúsculas y con un solo espacio entre palabras, como en `es_suya`."""
+    return " ".join((texto or "").split()).lower()
 
 
-def condicion_del_gestor(usuario: Any):
+def _sin_correo():
+    return func.coalesce(func.trim(GlosaRecord.auditor_email), "") == ""
+
+
+def nombres_tal_como_estan(db: Any, nombres: Iterable[Optional[str]]) -> list[str]:
+    """Los `gestor_nombre` de las glosas sin correo, tal como están guardados, que
+    sin mayúsculas y con un solo espacio son alguno de `nombres`.
+
+    El libro de recepción guarda el GESTOR tal cual viene en el Excel: «Ana  Perez»
+    (dos espacios) es «Ana Perez». Se compara en Python, como en `es_suya`, y no
+    con el lower() de la base: SQLite solo pasa a minúscula las letras sin tilde
+    («MARÍA GÓMEZ» → «marÍa gÓmez»), y la regla no reconocía ni el nombre idéntico
+    de un gestor con tilde o eñe (comprobado el 20-11-2026, al llevarla a «Las
+    mías»). Una consulta: los nombres distintos de las glosas sin correo."""
+    buscados = {_normal(n) for n in nombres} - {""}
+    if not buscados:
+        return []
+    filas = (
+        db.query(GlosaRecord.gestor_nombre)
+        .filter(GlosaRecord.gestor_nombre.isnot(None), _sin_correo())
+        .distinct()
+    )
+    return sorted({n for (n,) in filas if _normal(n) in buscados})
+
+
+def condicion_de(db: Any, correos: Iterable[Optional[str]], nombres: Iterable[Optional[str]]):
+    """La regla como condición de la consulta, para unos correos y unos nombres: el
+    correo asignado es uno de esos; o la glosa no tiene correo y su gestor es,
+    exacto, uno de esos nombres. Sin correos ni nombres, ninguna glosa."""
+    G = GlosaRecord
+    condiciones = []
+    correos = sorted({(c or "").strip().lower() for c in correos} - {""})
+    if correos:
+        condiciones.append(func.lower(func.trim(G.auditor_email)).in_(correos))
+    tal_cual = nombres_tal_como_estan(db, nombres)
+    if tal_cual:
+        condiciones.append(and_(_sin_correo(), G.gestor_nombre.in_(tal_cual)))
+    return or_(*condiciones) if condiciones else false()
+
+
+def condicion_del_gestor(usuario: Any, db: Any):
     """La regla como condición de la consulta sobre `GlosaRecord`."""
     if ve_todo(usuario):
         return true()
     if not es_gestor(usuario):
         return false()
-    G = GlosaRecord
-    condiciones = []
-    correo = _correo(usuario)
-    if correo:
-        condiciones.append(func.lower(func.trim(G.auditor_email)) == correo)
-    nombre = _nombre(usuario)
-    if nombre:
-        sin_correo = func.coalesce(func.trim(G.auditor_email), "") == ""
-        condiciones.append(and_(sin_correo, _nombre_en_sql(G.gestor_nombre) == nombre))
-    return or_(*condiciones) if condiciones else false()
+    return condicion_de(db, [_correo(usuario)], [_nombre(usuario)])
 
 
 def filtrar(query, usuario: Any):
     """La consulta (sobre `GlosaRecord`, o unida a ella) con lo que el usuario ve."""
     if ve_todo(usuario):
         return query
-    return query.filter(condicion_del_gestor(usuario))
+    return query.filter(condicion_del_gestor(usuario, query.session))
 
 
 def es_suya(usuario: Any, glosa: Any) -> bool:
@@ -114,10 +146,11 @@ def ids_suyos(db: Any, usuario: Any, glosa_ids: Iterable[int]) -> set[int]:
     if ve_todo(usuario):
         return set(ids)
     suyas: set[int] = set()
+    de_el = condicion_del_gestor(usuario, db)  # una vez, no por bloque
     for i in range(0, len(ids), 500):
         bloque = ids[i : i + 500]
-        q = db.query(GlosaRecord.id).filter(GlosaRecord.id.in_(bloque))
-        suyas |= {r[0] for r in filtrar(q, usuario).all()}
+        q = db.query(GlosaRecord.id).filter(GlosaRecord.id.in_(bloque), de_el)
+        suyas |= {r[0] for r in q.all()}
     return suyas
 
 
@@ -134,12 +167,13 @@ def facturas_suyas(db: Any, usuario: Any, facturas: Iterable[str]) -> tuple[set[
     # factura completa (abajo) deja solo las que son.
     numeros = sorted({n for n in (c.lstrip("HUS").lstrip("0") for c in canonicas) if n})
     tiene: set[str] = set()
+    de_el = condicion_del_gestor(usuario, db)  # una vez, no por bloque
     for i in range(0, len(numeros), 200):
         bloque = numeros[i : i + 200]
         q = db.query(GlosaRecord.factura).filter(
-            or_(*[GlosaRecord.factura.like(f"%{n}%") for n in bloque])
+            or_(*[GlosaRecord.factura.like(f"%{n}%") for n in bloque]), de_el
         )
-        for (f,) in filtrar(q, usuario).all():
+        for (f,) in q.all():
             c = factura_canonica(str(f or ""))
             if c in canonicas:
                 tiene.add(c)

@@ -58,7 +58,7 @@ pantalla; aquí va el resumen.
 | **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. Desde el 17-11-2026, el canal sale de la ficha del NIT del pagador, y dice «Por confirmar» cuando no la distingue. | 4.13 |
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
 | **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
-| **Glosín** | Desde el 20-11-2026, un robotcito con los colores de SINAC: en «Analizar», sobre la caja de la glosa; en lo demás, en la barra de arriba. Cuenta lo de hoy y reacciona a lo que pasa. Se esconde a un clic y vuelve desde «Mi cuenta». | 4.26 |
+| **DAN** | Desde el 20-11-2026, un robotcito con los colores de SINAC: en «Analizar», sobre la caja de la glosa; en lo demás, en la barra de arriba. Cuenta lo de hoy y reacciona a lo que pasa. Se esconde a un clic y vuelve desde «Mi cuenta». | 4.26 |
 | **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
 | **Pre-auditoría antes de facturar** | La hora de Bogotá; se busca por parte del número; consulta ya la puede leer; lo revisado a mano va marcado. | 4.17 |
 | **Salud Total** | El archivo de extemporaneidad sale con sus 12 columnas; la fecha se pide desde que se abre; la IA avisa lo que cuesta y no se paga dos veces. Consulta ya no la tiene. Desde el 20-11-2026 opera como las demás entidades: está en «3 · Enviar», ya no en «En prueba». | 4.18 |
@@ -414,7 +414,9 @@ dónde sale.**
 
 **Para qué sirve:** es la mesa de trabajo. Todas las glosas, con su ficha a la derecha
 y todo lo que se puede hacer con cada una. **Quién la ve:** todos los roles.
-Coordinación abre con «Todas»; el gestor, con «Las mías».
+Coordinación abre con «Todas»; el gestor, con «Las mías». Desde el 20-11-2026 su letra
+es más grande (15 px en vez de 14), en la lista, en la ficha y en sus ventanas; el menú
+y la barra de arriba siguen igual.
 
 ![Figura 4. La bandeja: la lista a la izquierda y la ficha a la derecha.](guia/img/04-bandeja.png)
 
@@ -425,7 +427,7 @@ Coordinación abre con «Todas»; el gestor, con «Las mías».
 | **Bajar la lista** | Baja la lista que se está viendo, con los filtros puestos, para abrirla en Excel. |
 | **Analizar una glosa nueva** | Abre «Analizar glosa» en blanco. |
 | **Las pestañas** | Cada una es un filtro, con su número al lado: **Abiertas**, **Vencidas**, **Vencen en ≤ 3 días**, **Listas para radicar**, **No listas**, **Sin calificar**, **Ratificadas** (la entidad sostuvo la glosa: sigue la mesa de conciliación), **Cerradas** y **Todas**. Desde el 20-11-2026 se ven las cinco que más se usan (Abiertas, Vencidas, Vencen pronto, Listas y Sin calificar) y las otras cuatro salen con **Más (4) ▾**; la que está escogida se ve siempre. |
-| **Las mías / Todas** | Solo las glosas a su nombre, o las de todos. |
+| **Las mías / Todas** | Solo las glosas a su nombre, o las de todos. Desde el 20-11-2026, «las mías» son las del correo suyo o de alguien de su equipo y, si la glosa no tiene correo, las que traen exactamente su nombre o el de alguien de su equipo (no importan las mayúsculas ni los espacios de más; las tildes sí). Ya no cuentan los parecidos. Es la misma regla de «Mis glosas» y «Mi día». |
 | **Todas las causales** | Filtra por la familia del código: FA facturación, TA tarifas, SO soportes, AU autorización, CO cobertura, CL calidad o pertinencia, SA seguimiento de acuerdos. |
 | **Entidad** | Filtra por entidad. Desde el 20-11-2026 trae la lista de las entidades que el motor conoce: se escoge de ahí o se escribe una parte del nombre. |
 | **Factura, radicado, paciente, NIT o #glosa** | Busca en la lista. Desde el 20-11-2026 acepta también el NIT de la entidad y el número de la glosa con numeral (**#8814**, el que sale en la ficha como «Glosa #8814»). Si en la pestaña abierta no está, dice en qué estado quedó y lleva a «Todas» con el botón **Ver en «Todas»**. |
@@ -482,7 +484,7 @@ Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
 | **Abrir en Analizar** | Igual, cuando la glosa ya tiene escrito o ya está respondida. | Gestor, coordinación y administración |
 | **PDF radicable** | Baja el escrito en PDF, listo para radicar. | Todos, si hay escrito |
 | **Marcar respondida** | Pasa la glosa a respondidas. | Gestor, coordinación y administración, si hay escrito y no está respondida |
-| **Marcar radicada** | Anota que ya se radicó ante la entidad. | Gestor, coordinación y administración |
+| **Marcar radicada** | Anota que ya se radicó ante la entidad, con el número que dio la entidad. Desde el 20-11-2026, si la glosa no tiene respuesta en el motor (ni escrito ni la marca de respondida), pide además el **motivo**, que queda en «Auditoría»; por ejemplo, «se respondió por fuera del motor». | Gestor, coordinación y administración |
 | **⋮ (Más acciones)** | Abre las demás acciones (tabla de abajo). | Todos |
 
 ![Figura 6. «Más acciones» de la ficha, como lo ve coordinación.](guia/img/06-bandeja-mas.png)
@@ -1491,7 +1493,8 @@ coordinación y administración.
 **En el menú:** pestaña «Mis glosas» de la bandeja (2 · Responder).
 
 **Para qué sirve:** la lista de trabajo del gestor, con vistas rápidas. **Quién la
-ve:** todos los roles.
+ve:** todos los roles. Salen las suyas y las de su equipo, con la regla de «Las mías» de
+la Bandeja (3.2).
 
 | Botón | Qué hace |
 |---|---|
@@ -2193,9 +2196,13 @@ Excel de respuestas que subió.
 La pantalla se pone al día sola cada 10 segundos mientras el robot trabaja, y cada
 minuto cuando no.
 
-### 4.26 Glosín, el robotcito
+### 4.26 DAN, el robotcito
 
-**Dónde está:** en «Analizar glosa», sentado sobre la caja donde se pega la glosa; en
+Se llamó Glosín hasta que Yesid, el mismo 20-11-2026, pidió: «quiero que glosin se llame
+DAN» (PN-72).
+
+**Dónde está:** en «Analizar glosa», sentado sobre la caja donde se pega la glosa (con
+una glosa abierta, al lado de la caja, porque encima no cabe); en
 las demás pantallas, su carita va en la barra de arriba, al lado del bombillo. **Quién lo
 ve:** todos, desde el 20-11-2026 (PN-68). Lleva los colores del logo de SINAC y, en
 Navidad, su gorro.
@@ -2210,7 +2217,7 @@ hoy:
 
 **Lo que hace solo:**
 
-| Qué pasa | Qué hace Glosín |
+| Qué pasa | Qué hace DAN |
 |---|---|
 | Entra al motor | Saluda con la mano. |
 | Se está analizando una glosa | Piensa (tres puntitos). |
@@ -2219,9 +2226,10 @@ hoy:
 | Marca una glosa radicada en la Bandeja | Celebra con corazones. |
 | Pasan 5 minutos sin usar el motor | Se duerme; despierta con cualquier movimiento. |
 
-**Esconder a Glosín** (en su globo) lo quita de las dos páginas. Para traerlo de vuelta:
-«Mi cuenta» → casilla **🤖 Glosín, el robotcito**. Queda guardado en ese navegador. Si
-el equipo tiene activado «reducir el movimiento», Glosín se queda quieto.
+**Esconder a DAN** (en su globo) lo quita de las dos páginas. Para traerlo de vuelta:
+«Mi cuenta» → casilla **🤖 DAN, el robotcito**. Queda guardado en ese navegador: quien
+lo escondió cuando se llamaba Glosín lo sigue teniendo escondido. Si el equipo tiene
+activado «reducir el movimiento», DAN se queda quieto.
 
 ## 5. Las pantallas que se abren desde otras
 

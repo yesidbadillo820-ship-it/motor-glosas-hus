@@ -681,6 +681,21 @@ F5, F6 y F7. Lo propuso Claude, para empezar:
   - los botones repetidos de la ficha;
   - «Eliminar» con confirmación y «Deshacer»;
   - F-10 (P-238).
+- **Lo que decidió Yesid el 20-11 («sigue con todo»):**
+  - **F-10 está hecho (PN-69).** «Marcar radicada» sigue, y sin respuesta en el
+    motor pide el motivo, que queda en «Auditoría».
+  - **«Las mías» (PN-70)** usa la regla estricta, con el equipo, en la Bandeja,
+    «Mis glosas» y «Mi día». La de las tildes también quedó arreglada.
+  - **F1, empezando por la Bandeja (PN-71).** Su letra pasó de 14 a 15 px. Las
+    demás pantallas siguen, una por una, con `--letra` en `static/v2/v2.css`.
+  - **El menú y los nombres se quedan (PN-71):** no se hacen F-01, F-02, el
+    cambio 6 ni F-26.
+  - Sigue abierto de P-236 el punto 4: esconder la «Confianza» (F-14).
+
+  Falta de F3:
+  - la selección múltiple;
+  - los botones repetidos de la ficha;
+  - «Eliminar» con confirmación y «Deshacer».
 
 ---
 

@@ -164,6 +164,29 @@ class TestLaRegla:
             por_regla = {g.id for g in glosas.values() if asignacion.es_suya(u, g)}
             assert por_sql == por_regla, correo
 
+    def test_con_tildes_y_enes_la_consulta_tambien_dice_lo_mismo(self, db):
+        """20-11-2026 (PN-70): el lower() de SQLite deja «MARÍA» en «marÍa», y la
+        consulta no reconocía ni el nombre idéntico de un gestor con tilde o eñe.
+        El nombre se compara en Python, como en `es_suya`."""
+        db.add(
+            UsuarioRecord(
+                id=20, email="maria@hus.test", nombre="MARÍA MUÑOZ", rol="AUDITOR", activo=1
+            )
+        )
+        db.commit()
+        maria = self._u(db, "maria@hus.test")
+        identica = _glosa(db, "HUS0000600001", auditor_email="", gestor_nombre="MARÍA MUÑOZ")
+        minusculas = _glosa(db, "HUS0000600002", auditor_email=None, gestor_nombre="maría  muñoz")
+        sin_tildes = _glosa(db, "HUS0000600003", auditor_email="", gestor_nombre="MARIA MUNOZ")
+        assert asignacion.es_suya(maria, identica) and asignacion.es_suya(maria, minusculas)
+        assert not asignacion.es_suya(maria, sin_tildes)  # exacto: la tilde cuenta
+        por_sql = {g.id for g in asignacion.filtrar(db.query(GlosaRecord), maria).all()}
+        assert por_sql == {identica.id, minusculas.id}
+        assert asignacion.ids_suyos(db, maria, [identica.id, minusculas.id, sin_tildes.id]) == {
+            identica.id,
+            minusculas.id,
+        }
+
     def test_coordinacion_y_consulta_ven_todo(self, db, glosas):
         for correo in (COORD, CONSULTA):
             u = self._u(db, correo)
