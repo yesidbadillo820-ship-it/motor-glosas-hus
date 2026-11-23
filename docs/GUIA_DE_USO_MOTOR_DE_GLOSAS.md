@@ -460,9 +460,17 @@ otra pantalla, y cualquiera aprobaba los de cualquiera. Ahora:
 (#/bandeja?…) lleva la pestaña, la causal, la entidad, «Las mías / Todas», lo buscado,
 la página y la glosa abierta. Al recargar, al volver de «Analizar glosa» o al pasarle
 el enlace a un compañero, la bandeja abre ahí mismo, con la fila de la glosa a la
-vista. Antes caía siempre en «Abiertas», página 1. Tres cosas que conviene saber:
+vista. Antes caía siempre en «Abiertas», página 1. Cinco cosas que conviene saber:
 - si se cambia la entidad en la barra de arriba, esa manda sobre la que traía el
   enlace;
+- desde el 23-11-2026, la casilla de la entidad de la bandeja y la barra de arriba
+  dicen lo mismo. Si en la casilla se escoge o se escribe una entidad completa de la
+  lista (no importan las mayúsculas ni las tildes), la barra la toma. Si se escribe
+  solo una parte del nombre, la bandeja busca por esa parte y la barra queda en
+  «Todas las entidades», porque solo tiene nombres completos;
+- desde el 23-11-2026, al entrar por el menú o por el buscador de arriba (sin pestaña
+  en la dirección), la bandeja abre en «Abiertas», aunque la última vez se hubiera
+  quedado en otra. El enlace que se copia de la bandeja sí trae su pestaña;
 - los enlaces de antes (los de Inicio y los de correos viejos) siguen sirviendo;
 - «Atrás» sale de la bandeja: lo que se hace adentro no suma pasos.
 
