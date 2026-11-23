@@ -234,6 +234,8 @@ def test_el_pdf_de_otra_nota_que_la_del_acta_no_pasa(tmp_path):
 
 
 def test_la_carpeta_del_share_puede_traer_el_prefijo(tmp_path):
+    """Y desde el 10-11-2026 la carpeta se arma con ese número completo (DS-23:
+    «deben quedar como esta el nombre de la carpeta con el NCDGH»)."""
     acta = _acta(tmp_path, [("HUS0000524009", 323900, 73940, 277116)])
     _pdf(tmp_path / "PDF_NC", "NC277116.pdf", "340116", "277116", "HUS0000524009")
     _nota_en_share(tmp_path / "share", "202610", "NCDGH340116", "HUS524009", "73940.00")
@@ -241,7 +243,12 @@ def test_la_carpeta_del_share_puede_traer_el_prefijo(tmp_path):
     codigo, destino = _correr(tmp_path, acta, "--periodos", "202610,202604")
 
     assert codigo == 0
-    assert (destino / "340116" / "XML_340116_HUS524009.xml").is_file()
+    assert sorted(p.name for p in (destino / "NCDGH340116").iterdir()) == [
+        "CUV_NCDGH340116_HUS524009.json",
+        "NC_NCDGH340116_HUS524009.pdf",
+        "XML_NCDGH340116_HUS524009.xml",
+    ]
+    assert not (destino / "340116").exists()
 
 
 def test_si_el_rips_es_de_otra_factura_no_pasa(tmp_path):
@@ -456,3 +463,265 @@ def test_si_no_puede_copiar_sigue_con_las_demas(tmp_path):
     rep = _reporte(destino)
     assert rep["HUS0000523846"]["estado"] == "ERROR_COPIA"
     assert rep["HUS0000523882"]["estado"] == "LISTA"
+
+
+# ── DS-23: la carpeta con el número completo de la nota (10-11-2026) ────────
+def _con_id_en_el_xml(carpeta_share: Path, numero: str) -> None:
+    """El AttachedDocument de verdad trae el número de la nota en su cbc:ID."""
+    xml = next(carpeta_share.glob("ad*.xml"))
+    texto = xml.read_text(encoding="utf-8")
+    xml.write_text(
+        texto.replace("<AttachedDocument>", f"<AttachedDocument><cbc:ID>{numero}</cbc:ID>"),
+        encoding="utf-8",
+    )
+
+
+def test_la_carpeta_lleva_el_numero_completo_del_xml(tmp_path):
+    acta = _acta(tmp_path, [("HUS0000523882", 3919, 3919, 277065)])
+    _pdf(tmp_path / "PDF_NC", "NC277065.pdf", "340115", "277065", "HUS0000523882")
+    c = _nota_en_share(tmp_path / "share", "202610", "340115", "HUS523882", "3919.00")
+    _con_id_en_el_xml(c, "NCDGH340115")
+
+    codigo, destino = _correr(tmp_path, acta)
+
+    assert codigo == 0
+    assert (destino / "NCDGH340115" / "NC_NCDGH340115_HUS523882.pdf").is_file()
+    import cargar_soportes_simed as css
+
+    lista = css.cargar_lista_notas(destino / "lista_notas_acta_910.csv")
+    assert lista == {"NCDGH340115"}
+    halladas = css.buscar_carpetas(destino, solo="340115")
+    assert [(h["nota"], h["factura"]) for h in halladas] == [("NCDGH340115", "HUS523882")]
+    assert halladas[0]["xml"] and halladas[0]["json"]
+
+
+# ── Sin el Excel del acta: el reporte de notas del DGH (23-11-2026) ─────────
+# Yesid, con el acta 918: «no tengo el excel del acta, hagalo con el reporte».
+# El reporte CRRPNOTA trae cada nota en un renglón de factura y otro de concepto.
+COLUMNAS_CRRPNOTA = [
+    "UsuarioCreacion.CodigoNombreUsuario",
+    "UsuarioConfirmacion.CodigoNombreUsuario",
+    "Consecutivo",
+    "Estado",
+    "Tercero.Documento",
+    "Tercero.NombreCompleto",
+    "Fecha",
+    "Naturaleza",
+    "Valor",
+    "Observaciones",
+    "ValorLetras",
+    "Facturas.Cude",
+    "Facturas.QrImpresion",
+    "Facturas.CxC.Factura",
+    "Facturas.CxC.Fecha",
+    "Facturas.CxC.FechaVencimiento",
+    "Facturas.CxC.Cuenta.Codigo",
+    "Facturas.Valor",
+    "Facturas.Cuotas.Oid",
+    "Conceptos.Concepto.Codigo",
+    "Conceptos.Concepto.Nombre",
+    "Conceptos.Cuenta.Codigo",
+    "Conceptos.Cuenta.Nombre",
+    "Conceptos.CentroCosto.Codigo",
+    "Conceptos.Naturaleza",
+    "Conceptos.Valor",
+    "Conceptos.ValorLetras",
+]
+ACTA_918 = (
+    "VIGENCIA ANTERIOR | ADMINISTRATIVO | SE REALIZA NC SEGÚN ACTA DE CONCILIACION Nº 918 DEL "
+    "18/11/2026 | EN CONCILIACION LA ESE HUS ACEPTA GLOSA PARCIAL POR VALOR DE $31.110"
+)
+
+
+def _reporte_dgh(tmp_path: Path, notas: list[tuple]) -> Path:
+    """notas: (consecutivo, nota electrónica, factura, valor, estado, observación[, naturaleza])."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "CRRPNOTA"
+    ws.append(COLUMNAS_CRRPNOTA)
+    ix = {h: i for i, h in enumerate(COLUMNAS_CRRPNOTA)}
+    for consecutivo, ne, factura, valor, estado, obs, *resto in notas:
+        naturaleza = resto[0] if resto else "Credito"
+        comun = [None] * len(COLUMNAS_CRRPNOTA)
+        for k, v in (
+            ("Consecutivo", consecutivo),
+            ("Estado", estado),
+            ("Tercero.NombreCompleto", "DISPENSARIO MEDICO BUCARAMANGA   "),
+            ("Naturaleza", naturaleza),
+            ("Valor", valor),
+            ("Observaciones", obs),
+        ):
+            comun[ix[k]] = v
+        de_factura = list(comun)
+        de_factura[ix["Facturas.QrImpresion"]] = f"NUMFAC:{ne} VALFAC:{valor}.00" if ne else None
+        de_factura[ix["Facturas.CxC.Factura"]] = factura
+        de_factura[ix["Facturas.Valor"]] = valor
+        de_concepto = list(comun)
+        de_concepto[ix["Conceptos.Concepto.Codigo"]] = "999"
+        de_concepto[ix["Conceptos.Valor"]] = valor
+        ws.append(de_factura)
+        ws.append(de_concepto)
+    ruta = tmp_path / "notas_dispensario.xlsx"
+    wb.save(ruta)
+    return ruta
+
+
+def _correr_con_reporte(tmp_path: Path, reporte: Path, *extra: str) -> tuple[int, Path]:
+    destino = tmp_path / "NOTAS"
+    codigo = nad.main(
+        [
+            "--reporte-dgh",
+            str(reporte),
+            "--pdfs",
+            str(tmp_path / "PDF_NC"),
+            "--destino",
+            str(destino),
+            "--share",
+            str(tmp_path / "share"),
+            *extra,
+        ]
+    )
+    return codigo, destino
+
+
+def test_sin_el_acta_lo_hace_con_el_reporte_del_dgh(tmp_path, capsys):
+    reporte = _reporte_dgh(
+        tmp_path,
+        [
+            (277838, "NCDGH338198", "HUS0000456714", 31110, "Confirmado", ACTA_918),
+            (277929, "NCDGH338293", "HUS0000457467", 1288699, "Confirmado", ACTA_918),
+            # De otra acta, en «Registrado» y una anulación: no entran.
+            (
+                277064,
+                "NCDGH337388",
+                "HUS0000523847",
+                1051720,
+                "Confirmado",
+                "SE REALIZA NC SEGÚN ACTA DE CONCILIACION N.º 910 DEL 29/10/2026",
+            ),
+            (277999, None, "HUS0000460000", 5000, "Registrado", ACTA_918),
+            (
+                277500,
+                "NCDGH337900",
+                "HUS0000460001",
+                9000,
+                "Confirmado",
+                "Anulación de Factura Nº:HUS0000460001",
+            ),
+        ],
+    )
+    pdfs = tmp_path / "PDF_NC"
+    _pdf(pdfs, "NC277838.pdf", "338198", "277838", "HUS0000456714")
+    _pdf(pdfs, "NC277929.pdf", "338293", "277929", "HUS0000457467")
+    share = tmp_path / "share"
+    _con_id_en_el_xml(
+        _nota_en_share(share, "202611", "NCDGH338198", "HUS456714", "31110.00"), "NCDGH338198"
+    )
+    _con_id_en_el_xml(
+        _nota_en_share(share, "202611", "NCDGH338293", "HUS457467", "1288699.00"), "NCDGH338293"
+    )
+
+    codigo, destino = _correr_con_reporte(tmp_path, reporte, "--numero-acta", "918")
+
+    assert codigo == 0
+    salida = capsys.readouterr().out
+    assert "Reporte del DGH, acta 918: 2 facturas con nota confirmada, por $1.319.809" in salida
+    assert "no con lo que acepta el acta" in salida
+    assert "OJO: La nota 277999 (HUS0000460000) es del acta 918 y está Registrado" in salida
+    with (destino / "reporte_notas_acta_918.csv").open(encoding="utf-8-sig") as fh:
+        rep = {r["factura"]: r for r in csv.DictReader(fh)}
+    assert set(rep) == {"HUS0000456714", "HUS0000457467"}
+    assert {r["estado"] for r in rep.values()} == {"LISTA"}
+    assert rep["HUS0000456714"]["nota_en_el_acta"] == "277838"
+    assert "reporte del DGH" in rep["HUS0000456714"]["detalle"]
+    assert (destino / "NCDGH338198" / "CUV_NCDGH338198_HUS456714.json").is_file()
+    import cargar_soportes_simed as css
+
+    lista = css.cargar_lista_notas(destino / "lista_notas_acta_918.csv")
+    assert lista == {"NCDGH338198", "NCDGH338293"}
+    assert "Piloto sugerido (la de menor valor sin avisos): nota 338198" in salida
+
+
+def test_con_el_reporte_el_valor_que_no_cuadra_lo_dice(tmp_path):
+    reporte = _reporte_dgh(
+        tmp_path, [(277838, "NCDGH338198", "HUS0000456714", 31110, "Confirmado", ACTA_918)]
+    )
+    _pdf(tmp_path / "PDF_NC", "NC277838.pdf", "338198", "277838", "HUS0000456714")
+    _nota_en_share(tmp_path / "share", "202611", "NCDGH338198", "HUS456714", "31111.00")
+
+    codigo, destino = _correr_con_reporte(tmp_path, reporte, "--numero-acta", "918")
+
+    assert codigo == 1
+    with (destino / "reporte_notas_acta_918.csv").open(encoding="utf-8-sig") as fh:
+        r = next(csv.DictReader(fh))
+    assert r["estado"] == "VALOR_NO_CUADRA"
+    assert r["detalle"] == "La nota vale $31.111 y el reporte del DGH dice $31.110 en esta factura."
+    assert not (destino / "NCDGH338198").exists()
+
+
+def test_el_pdf_de_otra_nota_que_la_del_reporte_no_pasa(tmp_path):
+    reporte = _reporte_dgh(
+        tmp_path, [(277838, "NCDGH338198", "HUS0000456714", 31110, "Confirmado", ACTA_918)]
+    )
+    _pdf(tmp_path / "PDF_NC", "NC277999.pdf", "338199", "277999", "HUS0000456714")
+    _nota_en_share(tmp_path / "share", "202611", "NCDGH338199", "HUS456714", "31110.00")
+
+    _, destino = _correr_con_reporte(tmp_path, reporte, "--numero-acta", "918")
+
+    with (destino / "reporte_notas_acta_918.csv").open(encoding="utf-8-sig") as fh:
+        r = next(csv.DictReader(fh))
+    assert r["estado"] == "NOTA_DISTINTA_AL_ACTA"
+    assert r["detalle"].startswith("El reporte del DGH dice nota 277838")
+
+
+def test_el_reporte_pide_el_numero_del_acta(tmp_path, capsys):
+    reporte = _reporte_dgh(tmp_path, [])
+    (tmp_path / "PDF_NC").mkdir()
+
+    codigo, _ = _correr_con_reporte(tmp_path, reporte)
+
+    assert codigo == 2
+    assert "hace falta --numero-acta" in capsys.readouterr().out
+
+
+def test_un_excel_que_no_es_el_reporte_lo_dice(tmp_path, capsys):
+    acta = _acta(tmp_path, [("HUS0000523846", 100, 100, None)])
+    (tmp_path / "PDF_NC").mkdir()
+
+    codigo, _ = _correr_con_reporte(tmp_path, acta, "--numero-acta", "918")
+
+    assert codigo == 2
+    assert "no parece el reporte de notas del DGH" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("opcion", ["--acta", "--reporte-dgh"])
+def test_un_archivo_que_no_esta_lo_dice_sin_caerse(tmp_path, capsys, opcion):
+    """23-11-2026: «py tools\\notas_acta_dispensario.py --acta …\\ACTA_918.xlsx» sin
+    el archivo terminaba en un FileNotFoundError de Python."""
+    (tmp_path / "PDF_NC").mkdir()
+    falta = tmp_path / "ACTA_918.xlsx"
+
+    codigo = nad.main(
+        [
+            opcion,
+            str(falta),
+            "--numero-acta",
+            "918",
+            "--pdfs",
+            str(tmp_path / "PDF_NC"),
+            "--destino",
+            str(tmp_path / "NOTAS"),
+        ]
+    )
+
+    assert codigo == 2
+    assert f"No encuentro el archivo {falta}" in capsys.readouterr().out
+
+
+def test_sin_la_carpeta_de_los_pdf_lo_dice(tmp_path, capsys):
+    reporte = _reporte_dgh(tmp_path, [])
+
+    codigo, _ = _correr_con_reporte(tmp_path, reporte, "--numero-acta", "918")
+
+    assert codigo == 2
+    assert "No encuentro la carpeta de los PDF" in capsys.readouterr().out

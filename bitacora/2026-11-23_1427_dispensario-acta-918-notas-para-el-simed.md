@@ -51,10 +51,33 @@ desempacar en `D:\USUARIO CARTERA\Documents\DISPENSARIO_ACTA_918\`. Trae:
 el acta acepta, y no deja LISTA la que no cuadra. Se le pidió guardar el
 Excel como `ACTA_918.xlsx` en esa carpeta.
 
+**Sin el Excel del acta, con el reporte (23-11, tarde).** Yesid corrió el
+paso 3 sin el Excel. El bot se cayó con un error de Python, porque no
+encontraba `ACTA_918.xlsx`. Él dijo: «no tengo el excel del acta, hagalo con
+el reporte». Se le hicieron tres cambios a `tools/notas_acta_dispensario.py`:
+- **`--reporte-dgh` y `--numero-acta`.** Lee el reporte CRRPNOTA en lugar del
+  acta. Toma las notas «Confirmado» de crédito cuya observación nombra el
+  acta, con su factura, su valor y su número interno. Todo lo demás es
+  igual: el PDF, el share, el RIPS, el CUV y la carpeta. La diferencia la
+  dice la salida: el valor de la nota (XML) se compara con su valor en el
+  DGH, no con lo que acepta el acta. Una nota del acta que siga «Registrado»
+  sale con «OJO» y no entra.
+- **Si falta el acta, el reporte o la carpeta de los PDF,** el bot lo dice y
+  para, en vez de caerse.
+- **Las carpetas van con el número completo** (`NCDGH338192\`,
+  `NC_NCDGH338192_HUS456714.pdf`…), como pide DS-23 desde el 10-11. Era un
+  pendiente de la nota del 10-11.
+
+Con los archivos reales (el reporte y los 17 PDF separados), el bot lee las
+17 notas del acta 918 por $26.125.821, y cada PDF cuadra con su factura y su
+número interno. Aquí no hay share, así que el CUV y el XML se comprueban en
+el PC. Las pruebas del bot pasaron de 24 a 34. Las 10 nuevas fallan con el
+bot de antes.
+
 #### PENDIENTE
 
-- Que Yesid desempaque el paquete y guarde `ACTA_918.xlsx`.
-- Que corra el paso 3 (`notas_acta_dispensario.py`) y pegue la salida.
+- Que se fusione el PR del cambio y Yesid corra el autodespliegue con YA.
+- Que corra el paso 3 con `--reporte-dgh` y pegue la salida.
 - Después, el piloto (338198 o la que sugiera el bot) y el resto con la
   lista. Nunca `--todas` (DS-23).
 - Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
@@ -70,3 +93,19 @@ Excel como `ACTA_918.xlsx` en esa carpeta.
 - Los scripts que armaron el paquete están en el scratchpad de la sesión
   (`notas_2311/scripts/`): `clasificar_notas.py`, `mapa_pdf.py` y
   `armar_acta_918.py`. No se commitean, porque llevan datos reales.
+
+#### CHANGELOG
+
+- `tools/notas_acta_dispensario.py`:
+  - `leer_reporte_dgh()`, más `--reporte-dgh` y `--numero-acta` (excluyente
+    con `--acta`);
+  - `FacturaActa.fuente`, para que los mensajes digan «el reporte del DGH»;
+  - `Resultado.numero_carpeta`: la carpeta y la lista llevan el número del
+    XML (`numero_nota_xml`) o el de la carpeta del share;
+  - avisa y para si falta el acta, el reporte o la carpeta de los PDF.
+- `tests/test_tools/test_notas_acta_dispensario.py`: 10 pruebas nuevas, y la
+  de la carpeta con prefijo ahora espera `NCDGH340116\` (DS-23).
+- `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: el modo sin acta y las carpetas
+  NCDGH.
+- `docs/DECISIONES_DEL_AUDITOR.md`: lo anterior, en DS-23, con la frase de
+  Yesid.
