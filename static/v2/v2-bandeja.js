@@ -162,9 +162,9 @@
   // Lo que dice la dirección al entrar. Una dirección con «pestana» es el sitio
   // completo (la escribió esta pantalla: un enlace compartido, «Atrás», una
   // recarga): lo que no trae vuelve a su valor de siempre. Sin «pestana» (el
-  // menú, el buscador de arriba, los enlaces de Inicio y de otras pantallas) se
-  // queda la pestaña, la causal, la entidad y el alcance de esta visita, como
-  // antes, y se toma lo que traiga.
+  // menú, el buscador de arriba, los enlaces de Inicio y de otras pantallas)
+  // abre en «Abiertas» (T0.3, encargo del 23-11), se quedan la causal, la
+  // entidad y el alcance de esta visita, y se toma lo que traiga.
   function leerLaDireccion(params) {
     if (!filtros.alcance) filtros.alcance = alcancePorDefecto();
     if (params.has('pestana')) {
@@ -172,15 +172,21 @@
       filtros.alcance = alcancePorDefecto();
       filtros.causal = '';
       filtros.entidad = V2.entidad();
-    } else if (params.get('veredicto') === 'LISTO') {
-      // Los enlaces de Inicio: «Revisar» (listas), «Ver los no listos» y «Priorizar».
-      aplicarPestana('listas');
-    } else if (params.get('veredicto') === 'NO_LISTO') {
-      aplicarPestana('nolistas');
-    } else if (params.get('vencidas')) {
-      aplicarPestana('vencidas');
-    } else if (params.get('vence')) {
-      aplicarPestana('vencen');
+    } else {
+      // T0.3 (encargo del 23-11-2026): sin pestaña en la dirección, la bandeja
+      // abre en «Abiertas». Antes se quedaba en la de esta visita (lo había
+      // propuesto Claude el 20-11). Los enlaces viejos la cambian, como siempre.
+      aplicarPestana('abiertas');
+      if (params.get('veredicto') === 'LISTO') {
+        // Los enlaces de Inicio: «Revisar» (listas), «Ver los no listos» y «Priorizar».
+        aplicarPestana('listas');
+      } else if (params.get('veredicto') === 'NO_LISTO') {
+        aplicarPestana('nolistas');
+      } else if (params.get('vencidas')) {
+        aplicarPestana('vencidas');
+      } else if (params.get('vence')) {
+        aplicarPestana('vencen');
+      }
     }
     var alcance = params.get('alcance');
     if (alcance === 'mias' || alcance === 'todas') filtros.alcance = alcance;
