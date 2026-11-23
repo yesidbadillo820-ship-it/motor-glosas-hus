@@ -135,6 +135,20 @@ como lo hariamos para que todas las imagenes concuerde la una de la otra».
     contradicen. Se le pidió avisar si sale;
   - los términos de Google no prohíben vender las imágenes, pero tampoco lo autorizan de forma
     expresa.
+
+**Los primeros dibujos de Gemini (23-11, noche):**
+- **La ficha de Paco quedó bien:** mismo estilo de Pío, cuatro poses, 2000 × 1500, sin
+  estrellita a la vista.
+- **La página 1 salió con tres alas:** las dos levantadas más una doblada en el cuerpo. Yesid lo
+  vio solo: «saque la segunda pero salio con tres alas».
+  - Se le dio la frase para corregirla en el mismo chat.
+  - Se le mandó `3_INDICACIONES_GEMINI_colección_v2.txt`: las 28 indicaciones con personaje
+    ahora dicen cuántas alas, patas y colas tiene cada uno.
+- **Lo que no cuadra (mandamiento 8):** el pantallazo dice «Tus conversaciones de Hospital
+  Universitario de Santander». Está usando el Gemini de la cuenta del hospital para un negocio
+  personal. Se le avisó que conviene una cuenta personal: las cuentas de trabajo suelen
+  prohibir el uso para fines propios, y lo creado ahí puede quedar como del hospital. La
+  decisión es de él.
 - **El dibujo del nido en alta resolución:** se puede hacer copiando un diseño y cambiándole el
   dibujo, pero guardar el cambio necesita su aprobación. Si no, que lo descargue él de Canva.
 - **El código está solo en la carpeta temporal del chat** (lo decidió así). Si el chat se
