@@ -19858,20 +19858,16 @@ async function responderGlosa(id){
     if(window.EMBEBIDA && EMBEBIDA.activa) EMBEBIDA.avisar('pantalla', {id: 'analizar'});
 
     // 2. Pre-rellenar campos
-    // EPS - intenta match en el select (incluye matches parciales porque la EPS puede venir con prefijo)
+    // EPS: la de la glosa, con la regla de la caja de conceptos
+    // (`seleccionarEntidadEnDesplegable`): primero el nombre tal cual, y una
+    // parecida solo si es UNA y tiene más de 4 letras. 23-11-2026: aquí se tomaba
+    // la primera opción que estuviera DENTRO del nombre, y «SURA» está dentro de
+    // «SEGUROS DE VIDA SURAMERICANA»: la glosa de la ARL salía a nombre de la EPS
+    // (el mismo defecto que tuvo la importación del libro hasta el 17-11).
     var epsSel = document.getElementById('eps-sel');
     if(epsSel && g.eps){
-      var matched = null;
-      var epsUpper = (g.eps || '').toUpperCase();
-      for(var i = 0; i < epsSel.options.length; i++){
-        var opt = epsSel.options[i];
-        var optUpper = opt.value.toUpperCase();
-        if(optUpper === epsUpper || epsUpper.indexOf(optUpper) !== -1 || optUpper.indexOf(epsUpper) !== -1){
-          matched = opt.value;
-          break;
-        }
-      }
-      epsSel.value = matched || 'OTRA / SIN DEFINIR';
+      epsSel.value = 'OTRA / SIN DEFINIR';
+      seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
     }
 
     // Etapa: si ratificada -> "RATIFIC", si no -> "RESPUESTA".
@@ -20718,7 +20714,10 @@ function paGuiaControl(p){
     return '<div class="pa-ops">'
       + _op('INICIAL', 'Respuesta inicial')
       + _op('RATIFICACION', 'Ratificación')
-      + _op('RESPUESTA', 'Segunda respuesta')
+      // 23-11-2026: RESPUESTA es la respuesta de siempre («RESPUESTA A GLOSA» para el
+      // motor, que la trata como la primera). Decía «Segunda respuesta», y así salía
+      // la HUS0000574652, una primera objeción.
+      + _op('RESPUESTA', 'Respuesta a la glosa')
       + '</div>' + pie;
   }
   if(p.tipo === 'tono'){
@@ -20780,7 +20779,7 @@ function paGuiaResponder(v){
     if(p.tipo === 'eps'){ d.eps = v; _set('eps-sel', v); eco = escHtml(v); }
     else if(p.tipo === 'etapa'){
       d.etapa = v; _set('etapa-v', v);
-      eco = {INICIAL:'Respuesta inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'}[v] || escHtml(v);
+      eco = {INICIAL:'Respuesta inicial', RATIFICACION:'Ratificación', RESPUESTA:'Respuesta a la glosa'}[v] || escHtml(v);
     }
     else if(p.tipo === 'tono'){ d.tono = v; _set('tono-v', v); eco = escHtml(v); }
     else if(p.tipo === 'fechas'){
@@ -21945,7 +21944,8 @@ function paPastillasHTML(d){
     h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>' + (d.f_rad || d.f_rec ? 'Falta una fecha' : 'Faltan las fechas') + ' <i>· deciden si llegó a tiempo</i></span>', 'pa-falta', ''));
   }
   // Etapa, valor aceptado y tono: siempre a la vista, con lo que va a salir.
-  var etapas = {INICIAL:'Inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'};
+  // RESPUESTA no es una segunda respuesta: es la de siempre (23-11-2026).
+  var etapas = {INICIAL:'Inicial', RATIFICACION:'Ratificación', RESPUESTA:'Respuesta a la glosa'};
   h.push(_paPastilla(fija ? '' : "paEditar('etapa')", '<span>Etapa: <b>' + escHtml(etapas[d.etapa] || d.etapa || 'Inicial') + '</b></span>', fija ? 'pa-fija' : '', fija ? '' : 'Cambiar la etapa'));
   var valor = Number(d.valor || 0);
   // Con la glosa abierta, /reanalizar recibe el modo y el valor desde el
