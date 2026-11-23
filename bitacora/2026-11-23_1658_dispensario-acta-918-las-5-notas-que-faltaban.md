@@ -80,22 +80,31 @@ Sobre el reporte y las carpetas:
 3. Las otras cuatro, con la lista. La 338310 sale YA_PROCESADA porque ya se
    envió en el piloto.
 
+**El cargue de las 5 (23-11, 17:04 a 17:07).** Yesid corrió los pasos y
+pegó el final del PASO 3 (la lista de las 5, 3,5 minutos):
+- **OK: 4**, de la 338306 a la 338309, cada una con «Registro completado» y
+  su pantallazo en `EVIDENCIA\` (la 338309, por ejemplo,
+  `HUS465842_20261123_170719.png`). La 338308, la de los 3 pesos, también
+  salió OK: el SIMED no la rechazó.
+- **YA_PROCESADA: 1**, la 338310 (HUS466783), que se envió en el piloto. El
+  robot nuevo la confirmó antes de darla por procesada: «No aparece en la
+  grilla: la recargo y filtro otra vez para confirmarlo». Es el primer caso
+  real de esa parte del #1254, y dio lo que tenía que dar.
+- Ninguna falla en el lote, así que la sesión nueva y la espera de la
+  ventanita tarde (#1254 y #1255) todavía no tienen caso real.
+- La salida del PASO 1 y la del piloto no se vieron en el chat: que las 5
+  quedaron LISTAS se deduce de que el robot las encontró armadas.
+
 #### PENDIENTE
 
-- Que Yesid corra los tres pasos y pegue la salida. Con eso se sabe si las
-  5 tienen CUV y si el SIMED las tiene en «Facturas Conciliadas».
-- La 338297 (HUS452537): copiar su pantallazo de las 15:36:29 a
-  `EVIDENCIA\HUS452537_20261123_153629.png`. El comando está en el LEEME.
-- El acta 918 queda cerrada con 22 pantallazos en `EVIDENCIA\`, uno por
-  factura (DS-19). El LEEME trae el comando que los cuenta.
+- Contar los pantallazos del acta en `EVIDENCIA\`: tienen que ser 22, uno
+  por factura (DS-19). Se le dio un comando que copia el de la 338297 si
+  falta, cuenta los 22 y dice cuál no tiene.
 
 #### LO QUE SIGUE
 
-- Con la salida del PASO 1:
-  - si alguna sale CUV_RECHAZADO o SIN_CUV, se clasifica (DS-24) y se le
-    escribe a SISTEMAS;
-  - si el piloto sale YA_PROCESADA («no aparece en la grilla»), esa factura
-    no está en el acta del SIMED, y se ve con el Dispensario.
+- Con el conteo de los pantallazos: si da 22 de 22, el acta 918 queda
+  cerrada en el SIMED; si falta alguno, se captura a mano en el SIMED (DS-19).
 - Lo propone Claude: que `notas_acta_dispensario.py` lea la lista de notas
   directamente de los PDF CRRPNota, sin Excel. Los PDF ya traen todo lo que
   usa del reporte: consecutivo, estado, naturaleza, valor, factura y la
