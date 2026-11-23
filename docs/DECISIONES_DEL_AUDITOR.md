@@ -710,6 +710,46 @@ decida (mandamiento 9 de `CLAUDE.md`).
     fusionan en ese orden.
 
   *(23-11-2026 · lo propuso Claude · la misma bitácora)*
+- **G-53 · Todos los GI salen con el formato del GI-33-5738-2026.** Yesid,
+  23-11-2026, con ese PDF en el chat: «que todos los GI que saquemos ya sean por
+  comandos o por el motor que es lo que vamos hacer ahora, tenga asi este mismo
+  formato que se vean asi, con caractula con numero de factura asi bien
+  organizado». → *Sin preguntar:*
+  - el PDF del GI lleva una carátula: el GI, qué trae, el hospital, cuántos
+    folios y la fecha;
+  - al pie de cada hoja van el GI y la factura, a la izquierda, y «Página N de
+    M», a la derecha;
+  - lo arma siempre `tools/evidencias_a_pdf.py`: `consolidar()` con
+    pantallazos y `consolidar_pdfs()` con PDF.
+
+  Los nombres los escogió él ese mismo día, cuando se le preguntó:
+  - **El GI del motor** («Centro de robots» → «Carpeta del GI o del GR»,
+    `tools/carpeta_gi_gr.py`) deja `<GI>_SOPORTES.pdf` al lado del oficio, con
+    el trámite de DGH de cada factura. Escogió «GI-…_SOPORTES.pdf
+    (Recomendado)», porque el oficio ya se llama `<GI>.pdf`.
+  - **El robot del lote del Dispensario** (`bot_lote_dispensario.py`) deja
+    `<GI>.pdf`, como el 5738, y ya no `<GI>_EVIDENCIAS.pdf`. Escogió «GI-….pdf,
+    como el 5738 (Recomendado)». Así queda resuelta P-27.
+  - **`armar_gi_notificacion.py`** (el GI de la notificación, del Dispensario y
+    de COOSALUD) ya salía así: de ahí salió el 5738. No cambió.
+
+  *Lo propuso Claude:*
+  - los trámites van en el orden de la lista de facturas del GI;
+  - nada de lo que traiga un trámite tumba el paquete, y siempre se dice cuál
+    fue: si está dañado o pide clave, queda por fuera; si una hoja no se deja
+    copiar, en su lugar queda una hoja con el aviso;
+  - si el PDF no se puede armar, el robot lo dice y sigue: la carpeta llega
+    a Z: igual;
+  - si en la carpeta del GI ya hay un `<GI>.pdf` (el de
+    `armar_gi_notificacion.py`, o el oficio que deja «Carpeta del GI o del
+    GR»), el robot del Dispensario no lo pisa: lo aparta como «`<GI>`
+    (anterior AAAAMMDD HHMMSS).pdf» y lo dice (PN-04).
+
+  El Word de pantallazos de COOSALUD (`tools/evidencias_a_word.py`) no es el
+  PDF del GI y no se tocó.
+
+  *(23-11-2026 · chat de ese día · `tools/evidencias_a_pdf.py`,
+  `tools/carpeta_gi_gr.py`, `tools/glosas_dispensario/bot_lote_dispensario.py`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2286,6 +2326,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
     Se le preguntó «¿Las de Guane van igual?» y escogió «Como dijo la
     clínica»: RE9602 y el texto de la clínica. → *Sin preguntar:* estas 9 se
     cargan así. *(03-11-2026 · chat, preguntas con opciones)*
+  - **17-11-2026, Socorro, 2 de las 30.** Son DHMB1049970 y DHMB1057270
+    (AU2103, $1.997.046). En el archivo del 13-11, la clínica las cambió a
+    RE9701, que es un código de devolución y SIIFA no lo recibe en una glosa.
+    El texto decía «IPS ACEPTA GLOSA… SUBSANADA». Se le preguntó si iban con
+    RE9702 o con RE9901, y respondió: «RE9901 las dos de SURA». Van con el
+    texto de la clínica, sin cambios. → *Sin preguntar:* estas 2 se cargan
+    así. *(17-11-2026 · chat)*
+  - **23-11-2026, devoluciones de SANITAS en las 4 IPS.** SANITAS subió a
+    SIIFA, el domingo 22-11, 349 devoluciones por $347.888.859: 299 de
+    Socorro, 40 de Guane, 7 del HUS y 3 de Girón. Las formuló entre enero y
+    noviembre de 2026, y 91 las subió más de 20 días hábiles después. Se le
+    preguntó «¿Cómo van a SIIFA?» y escogió «Como diga la clínica»: cada
+    clínica pone el código, el texto y la fecha en que le contestó a SANITAS.
+    En el HUS van como en Dinámica, porque así lo decía esa opción. La otra
+    opción era RE9501 para las 91 tardías. → *Sin preguntar:* estas 349 se
+    cargan así. *(23-11-2026 · chat, pregunta con opciones)*
 
 - **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
   Yesid: «trabajemos este excel como se han trabajado los archivos de tramite
@@ -7577,6 +7633,9 @@ aquí y pasa a su frente.
   deja `<GI>_EVIDENCIAS.pdf`, pero el modelo del 28-09 es `<GI>.pdf`. *Mientras
   tanto:* avisar la diferencia, sin cambiarla por cuenta propia. *(28-09-2026 ·
   `docs/CONTEXTO_DISPENSARIO_GLOSAS.md:324` · decide Yesid)*
+  → *Resuelta el 23-11-2026.* Yesid escogió «GI-….pdf, como el 5738
+  (Recomendado)». El PDF sale además con la carátula y el pie del
+  GI-33-5738-2026 (G-53).
 - **P-28 · GI de las 12 facturas del Dispensario que quedaron con #N/D.** Son la
   541223, 546722, 547328, 548588, 549063, 549713, 549861, 551425, 551822, 551985,
   548749 y 548558. Pidió el 5532, que el 28-09 fue el GI de COOSALUD. De ninguna
@@ -10358,6 +10417,46 @@ Claude; nada está aprobado.
   con motivo), que no quita el botón (PN-04) y deja el porqué en «Auditoría».
   *Mientras tanto:* el botón sigue como está. *(20-11-2026 · F3 de la revisión
   · decide Yesid)* → *20-11-2026:* Yesid escogió «Pedir el motivo» (PN-69).
+
+- **P-243 · El nombre del botón que abre Analizar.** En la ficha de la bandeja,
+  el botón dice «Abrir en Analizar» o «Responder en Analizar», según la glosa
+  tenga escrito o no. El encargo del 23-11 (sección 13) pregunta si se llama
+  «Responder», a secas, en toda la aplicación.
+
+  *Mientras tanto:* no se renombra. *(23-11-2026 · encargo del 23-11, sección
+  13 · decide Yesid)*
+
+- **P-244 · Los botones repetidos de la ficha.** «PDF radicable» y «Copiar el
+  escrito» están dos veces en la misma ficha: en la barra de arriba y en la
+  sección del escrito. Las opciones del encargo (T3.5) son dos:
+  - (a) dejar solo los de arriba y, en la sección del escrito, una nota «PDF y
+    copiar, arriba»;
+  - (b) dejarlos como están.
+
+  *Mientras tanto:* como están (PN-04: no se quita nada sin su visto bueno).
+  *(23-11-2026 · encargo del 23-11, T3.5 · decide Yesid ·
+  `bitacora/2026-11-23_1217_bloque-3-del-encargo-la-ficha-sin-trampas.md`)*
+
+- **P-245 · La nieve gruesa del menú de Navidad.** La capa fina de cada renglón
+  ya no raya los nombres (T1.1, #1245). La gruesa, la del mouse, el foco y el
+  renglón elegido, sigue de 10 px: el encargo la bajaba a 6 px, pero también
+  pedía no tocar `test_el_menu_v2_no_repite_iconos_y_lleva_nieve.py`, que exige
+  los 10 px. Las opciones:
+  - dejarla así;
+  - bajarla a 6 px y cambiar esa prueba.
+
+  *Mientras tanto:* 10 px. Va en un solo renglón a la vez y no toca la letra.
+  *(23-11-2026 · lo propuso Claude · decide Yesid ·
+  `bitacora/2026-11-23_1217_bloque-1-del-encargo-sistema-visual-y-nieve-del-menu.md`)*
+
+- **P-246 · Medir la bandeja con la base real.** El bloque 4 se midió solo con
+  8.000 glosas inventadas. Para el número del PC hace falta permiso para correr
+  el guion de medición sobre una COPIA de la base. El guion no escribe nada en
+  la base y no abre datos de pacientes.
+
+  *Mientras tanto:* solo con datos inventados, y así se dice. *(23-11-2026 ·
+  encargo del 23-11, sección 13 · decide Yesid ·
+  `bitacora/2026-11-23_1322_bloque-4-del-encargo-medir-la-bandeja-y-despues-mover.md`)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

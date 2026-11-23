@@ -460,13 +460,27 @@ otra pantalla, y cualquiera aprobaba los de cualquiera. Ahora:
 (#/bandeja?…) lleva la pestaña, la causal, la entidad, «Las mías / Todas», lo buscado,
 la página y la glosa abierta. Al recargar, al volver de «Analizar glosa» o al pasarle
 el enlace a un compañero, la bandeja abre ahí mismo, con la fila de la glosa a la
-vista. Antes caía siempre en «Abiertas», página 1. Tres cosas que conviene saber:
+vista. Antes caía siempre en «Abiertas», página 1. Cinco cosas que conviene saber:
 - si se cambia la entidad en la barra de arriba, esa manda sobre la que traía el
   enlace;
+- desde el 23-11-2026, la casilla de la entidad de la bandeja y la barra de arriba
+  dicen lo mismo. Si en la casilla se escoge o se escribe una entidad completa de la
+  lista (no importan las mayúsculas ni las tildes), la barra la toma. Si se escribe
+  solo una parte del nombre, la bandeja busca por esa parte y la barra queda en
+  «Todas las entidades», porque solo tiene nombres completos;
+- desde el 23-11-2026, al entrar por el menú o por el buscador de arriba (sin pestaña
+  en la dirección), la bandeja abre en «Abiertas», aunque la última vez se hubiera
+  quedado en otra. El enlace que se copia de la bandeja sí trae su pestaña;
 - los enlaces de antes (los de Inicio y los de correos viejos) siguen sirviendo;
 - «Atrás» sale de la bandeja: lo que se hace adentro no suma pasos.
 
 El gestor que abre un enlace con «Todas» ve las suyas, como siempre.
+
+**La glosa del enlace aparece aunque esté en otra página** (desde el 23-11-2026). Si
+el enlace dice página 1 y la glosa quedó en la 3 (porque entraron glosas nuevas, por
+ejemplo), la bandeja va a la página 3 y la marca. Si con esa pestaña y esos filtros la
+glosa no está en la lista (porque ya se cerró, o es de otra causal), lo dice arriba de
+la lista, y su ficha sigue abierta a la derecha.
 
 **Cada glosa de la lista** muestra:
 - la factura, la entidad, el código, el servicio y el valor;
@@ -481,8 +495,18 @@ siguen con la página de al lado. **Enter** sobre una fila la abre. Mientras se 
 en un campo (el buscador, la entidad), J y K son letras y no mueven nada. La tecla **?**
 muestra todos los atajos.
 
+Desde el 23-11-2026, la lista también se recorre con las flechas:
+- **↑** y **↓** pasan de fila en fila;
+- **Inicio** y **Fin** van a la primera y a la última;
+- la **barra espaciadora** abre la ficha, igual que Enter.
+
+El lector de pantalla dice en qué fila va. **Tab** sigue saltando como siempre.
+
 **Las páginas** (desde el 20-11-2026): abajo de la lista van los números («1 2 3 … 24»)
-para saltar a una página, además de las flechas.
+para saltar a una página, además de las flechas. Desde el 23-11-2026, al lado está
+**Ir a la página**: se escribe el número y se oprime Enter. Si el número pasa de la
+última página, va a la última. La dirección guarda la página, así que al recargar se
+queda ahí.
 
 **La ficha de la glosa:**
 
@@ -524,6 +548,10 @@ revisión, no para decidir si se radica**. Eso lo dice la banda.
 | **Mesa de conciliación ↗** | Abre la pantalla de conciliaciones, con el calendario filtrado por la entidad de la glosa (desde el 19-11-2026). | Todos |
 | **Reasignar** | Le pasa la glosa a otro gestor. | Coordinación y administración |
 | **Eliminar (a la papelera)** | La manda a la papelera, de donde coordinación puede restaurarla. Antes dice cuál glosa es, avisa lo que hay que saber (si ya se radicó, si la entidad ya decidió…) y pide la razón, que es obligatoria (4.22). Desde el 23-11-2026 pide además escribir el número de la factura (o el de la glosa, si no tiene factura): con otro número no borra nada. Y durante 10 segundos sale **Deshacer**, que la devuelve a la bandeja con su mismo número. | Coordinación y administración |
+
+Desde el 23-11-2026, **Reasignar** y **Eliminar** siguen al final del menú, pero debajo
+de una raya con el rótulo **Zona delicada**, para que no se escojan por error. Hacen lo
+mismo de antes. El gestor no las tiene, así que tampoco ve el rótulo.
 
 **Más abajo, la ficha trae:**
 

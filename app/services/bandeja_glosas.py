@@ -243,6 +243,13 @@ def _cerrada():
     )
 
 
+def _orden_de_la_bandeja() -> tuple:
+    """El orden de la lista: lo que más pronto vence arriba, lo que no tiene fecha
+    al final y, con la misma fecha, la más nueva primero. `ubicacion()` cuenta con
+    este mismo orden (T2.3)."""
+    return (_fecha_base().is_(None), _fecha_base().asc(), GlosaRecord.id.desc())
+
+
 def _fecha_base():
     """Desde dónde corre el plazo (`vencimiento_dinamico.dias_restantes_de`)."""
     return func.coalesce(GlosaRecord.fecha_recepcion, GlosaRecord.fecha_radicacion_factura)
@@ -387,7 +394,7 @@ def _primer_motivo(texto: Optional[str]) -> Optional[str]:
     return None
 
 
-def lista(
+def _consulta_de_la_bandeja(
     db: Session,
     usuario: UsuarioRecord,
     *,
@@ -397,28 +404,23 @@ def lista(
     estado: str = "",
     veredicto: str = "",
     q: str = "",
-    pagina: int = 1,
-    por_pagina: int = 30,
     causal: str = "",
     vence: bool = False,
     vencidas: bool = False,
     para_aprobar: bool = False,
-) -> dict:
-    """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
-    abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
-    ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
-    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026).
-    `para_aprobar`: los borradores del piloto automático, que esperan el clic
-    de una persona (PN-80, 23-11-2026)."""
+    columnas: tuple = (),
+):
+    """La consulta de la lista de la bandeja con todos sus filtros, sin orden ni
+    página: la usan `lista()` y `ubicacion()` (T2.3 del encargo del 23-11-2026), para
+    que la página que dice el motor sea la misma que muestra la lista. Devuelve la
+    consulta y el alcance que de verdad se aplicó."""
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
 
-    por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
-    pagina = max(1, int(pagina or 1))
-    query = (
-        db.query(GlosaRecord).options(load_only(*_COLUMNAS_LISTA)).filter(_NO_OCULTA_POR_DUPLICADA)
-    )
+    query = db.query(GlosaRecord)
+    if columnas:
+        query = query.options(load_only(*columnas))
+    query = query.filter(_NO_OCULTA_POR_DUPLICADA)
 
-    ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
     query, alcance = _de_quien(db, usuario, query, alcance)
 
     cerrada = _cerrada()
@@ -476,6 +478,51 @@ def lista(
             condiciones.append(and_(GlosaRecord.paciente.ilike(patron), _ve_al_paciente(usuario)))
         query = query.filter(or_(*condiciones))
 
+    return query, alcance
+
+
+def lista(
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    vista: str = "abiertas",
+    entidad: str = "",
+    estado: str = "",
+    veredicto: str = "",
+    q: str = "",
+    pagina: int = 1,
+    por_pagina: int = 30,
+    causal: str = "",
+    vence: bool = False,
+    vencidas: bool = False,
+    para_aprobar: bool = False,
+) -> dict:
+    """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
+    abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
+    ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
+    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026).
+    `para_aprobar`: los borradores del piloto automático, que esperan el clic
+    de una persona (PN-80, 23-11-2026)."""
+    por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
+    pagina = max(1, int(pagina or 1))
+    ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
+    query, alcance = _consulta_de_la_bandeja(
+        db,
+        usuario,
+        alcance=alcance,
+        vista=vista,
+        entidad=entidad,
+        estado=estado,
+        veredicto=veredicto,
+        q=q,
+        causal=causal,
+        vence=vence,
+        vencidas=vencidas,
+        para_aprobar=para_aprobar,
+        columnas=_COLUMNAS_LISTA,
+    )
+
     total = query.count()
     # Lo glosado de TODO lo filtrado (no solo de la página), en una consulta:
     # es la cifra de las tarjetas de Inicio.
@@ -491,11 +538,7 @@ def lista(
         # Es la misma fecha base de `dias_vivos`: la recepción y, sin ella, la
         # radicación de la factura (antes una glosa sin recepción quedaba al
         # final aunque su plazo, contado desde la radicación, ya corriera).
-        query.order_by(
-            _fecha_base().is_(None),
-            _fecha_base().asc(),
-            GlosaRecord.id.desc(),
-        )
+        query.order_by(*_orden_de_la_bandeja())
         .offset((pagina - 1) * por_pagina)
         .limit(por_pagina)
         .all()
@@ -746,7 +789,109 @@ def abiertas_y_plazos(todas, con_ids: int = 0) -> dict:
     }
 
 
+def ubicacion(
+    db: Session, usuario: UsuarioRecord, glosa_id: int, *, por_pagina: int = 30, **filtros
+) -> dict:
+    """En qué página de la lista cae una glosa, con los filtros y el orden de la lista
+    (T2.3 del encargo del 23-11-2026). Así un enlace con `pagina=1&glosa=…` puede
+    mostrar la fila de una glosa que está en otra página.
+
+    `pagina` es 0 si la glosa no está en esa lista: otra pestaña, otro filtro, o no
+    es de lo que este usuario ve. Cuenta las filas que van antes, con el mismo orden
+    de `_orden_de_la_bandeja()`, en dos consultas y sin traer la lista.
+    """
+    por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
+    query, _ = _consulta_de_la_bandeja(db, usuario, **filtros)
+    total = query.count()
+    base = _fecha_base()
+    fila = (
+        query.filter(GlosaRecord.id == glosa_id)
+        .with_entities(GlosaRecord.id, base.label("base"))
+        .order_by(None)
+        .first()
+    )
+    if fila is None:
+        return {"pagina": 0, "total": total, "por_pagina": por_pagina}
+    if fila.base is not None:
+        antes = query.filter(
+            or_(
+                and_(base.isnot(None), base < fila.base),
+                and_(base == fila.base, GlosaRecord.id > glosa_id),
+            )
+        )
+    else:
+        antes = query.filter(or_(base.isnot(None), GlosaRecord.id > glosa_id))
+    return {"pagina": antes.count() // por_pagina + 1, "total": total, "por_pagina": por_pagina}
+
+
+# ── La caché del resumen (T4.3 del encargo del 23-11-2026) ─────────────────
+#
+# El resumen se pide al abrir la bandeja, al abrir Inicio y en cada cambio de
+# filtro, y cada vez contaba todo de nuevo. Ahora se guarda 30 segundos en la
+# memoria del proceso. La caché guarda el resultado: no cambia la forma de contar.
+# - La llave lleva QUIÉN pregunta, no solo el alcance y la entidad: el gestor ve
+#   lo suyo aun en «Todas», y con la llave del encargo le saldrían las cifras de
+#   otro. Lleva también la base, para que dos bases no compartan cifras.
+# - Cualquier cambio a una glosa que pase por el motor la borra al confirmarse
+#   (los oyentes de abajo): responder, radicar, calificar, borrar, reasignar,
+#   subir glosas nuevas y los cambios en lote. Así la cifra cambia de inmediato.
+# - Con varios procesos, cada uno tiene su copia: el cambio que haga uno, el otro
+#   lo ve a los 30 segundos. En el PC de cartera el motor corre en un solo proceso.
+RESUMEN_SEGUNDOS = 30.0
+_resumen_guardado: dict[tuple, tuple[float, dict]] = {}
+_resumen_candado = threading.Lock()
+_resumen_generacion = 0
+
+
+def olvidar_resumen() -> None:
+    """Borra las cifras guardadas. Lo llaman los oyentes al confirmarse un cambio
+    a una glosa (y las pruebas, entre una y otra)."""
+    global _resumen_generacion
+    with _resumen_candado:
+        _resumen_guardado.clear()
+        _resumen_generacion += 1
+
+
+def _llave_del_resumen(db: Session, usuario, alcance: str, entidad: str) -> tuple:
+    try:
+        base = id(db.get_bind())
+    except Exception:  # noqa: BLE001 — sin base conocida, igual se separa por sesión
+        base = id(db)
+    return (
+        base,
+        getattr(usuario, "id", None),
+        (getattr(usuario, "email", "") or "").strip().lower(),
+        (getattr(usuario, "rol", "") or "").strip().upper(),
+        alcance,
+        entidad or "",
+    )
+
+
 def resumen(
+    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
+) -> dict:
+    """Las cifras de Inicio y de la bandeja, guardadas 30 segundos (T4.3). Las
+    cuenta `_resumen_sin_cache`."""
+    import copy
+    import time
+
+    llave = _llave_del_resumen(db, usuario, alcance, entidad)
+    ahora = time.monotonic()
+    with _resumen_candado:
+        guardado = _resumen_guardado.get(llave)
+        generacion = _resumen_generacion
+    if guardado is not None and ahora - guardado[0] < RESUMEN_SEGUNDOS:
+        return copy.deepcopy(guardado[1])
+    datos = _resumen_sin_cache(db, usuario, alcance=alcance, entidad=entidad)
+    with _resumen_candado:
+        # Si mientras se contaba se confirmó un cambio, estas cifras ya son viejas:
+        # se devuelven, pero no se guardan.
+        if generacion == _resumen_generacion:
+            _resumen_guardado[llave] = (ahora, copy.deepcopy(datos))
+    return datos
+
+
+def _resumen_sin_cache(
     db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
 ) -> dict:
     """Las cifras de Inicio (maqueta de Stitch del 29-10-2026), con la MISMA
@@ -1682,3 +1827,44 @@ def glosa_o_error(db: Session, glosa_id: int) -> GlosaRecord:
     if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
         raise GlosaNoEncontrada("Esa glosa no existe.")
     return g
+
+
+# ── Los oyentes que borran la caché del resumen (T4.3) ──────────────────────
+def _toca_glosas(estado) -> bool:
+    mapeo = getattr(estado, "bind_mapper", None)
+    return mapeo is not None and mapeo.class_ is GlosaRecord
+
+
+def _anotar_cambio_de_glosas(session, flush_context) -> None:
+    if any(isinstance(o, GlosaRecord) for o in (*session.new, *session.dirty, *session.deleted)):
+        session.info["bandeja_cambio_glosas"] = True
+
+
+def _anotar_cambio_en_lote(orm_execute_state) -> None:
+    if (
+        orm_execute_state.is_insert or orm_execute_state.is_update or orm_execute_state.is_delete
+    ) and _toca_glosas(orm_execute_state):
+        orm_execute_state.session.info["bandeja_cambio_glosas"] = True
+
+
+def _olvidar_si_cambiaron(session) -> None:
+    if session.info.pop("bandeja_cambio_glosas", False):
+        olvidar_resumen()
+
+
+def _descartar_al_deshacer(session, *args) -> None:
+    session.info.pop("bandeja_cambio_glosas", None)
+
+
+def _poner_oyentes() -> None:
+    from sqlalchemy import event
+
+    if event.contains(Session, "after_commit", _olvidar_si_cambiaron):
+        return
+    event.listen(Session, "after_flush", _anotar_cambio_de_glosas)
+    event.listen(Session, "do_orm_execute", _anotar_cambio_en_lote)
+    event.listen(Session, "after_commit", _olvidar_si_cambiaron)
+    event.listen(Session, "after_rollback", _descartar_al_deshacer)
+
+
+_poner_oyentes()
