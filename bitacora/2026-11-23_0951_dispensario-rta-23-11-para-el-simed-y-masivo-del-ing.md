@@ -164,9 +164,19 @@ en el repositorio, porque trae datos reales.
   estaban respondidas. Cada factura dejó su pantallazo de cierre.
 - No hizo falta la segunda pasada: lo único que quedaba abierto eran esas 5.
 
+**La carpeta del GI, armada (23-11).** Yesid corrió el comando y salió:
+«Con pantallazo de cierre: 56 de 56» y «OK: 56 paginas ->
+D:\USUARIO CARTERA\Documents\GI-33-5738-2026\GI-33-5738-2026.pdf, con el
+codigo GI-33-5738-2026 al pie y caratula».
+- En `GI-33-5738-2026\SOPORTES\` quedó el pantallazo de cierre de cada factura.
+  Es el más reciente de cada una: para las 5 que no cuadraban, el de la corrida
+  «según el SIMED»; para la piloto, el de su corrida.
+- El GI no quedó escrito en el control del mes de Cartera. Para eso hace falta
+  `armar_gi_notificacion.py` con un filtro por lista de facturas, que se le
+  ofreció.
+
 #### PENDIENTE
 
-- El comando de la carpeta del GI-33-5738-2026 (debe decir 56 de 56).
 - Que mire la HUS0000572961 (CONFRONTAR CON LA HC): ya se subió defendida.
 - Que mande el masivo al Ing. Nelson. Si lo sube otro día, se rehace completo
   con esa fecha (G-01).
