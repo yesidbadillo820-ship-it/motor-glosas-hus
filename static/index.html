@@ -4599,6 +4599,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El export con <code>FACTURA</code>, <code>SERVICIOS DGH</code> y <code>Vr_SERVICIO</code>. Sin él no hay cruce.</div>
               <input type="file" id="obj-file-dgh" accept=".xlsx,.xlsm" onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
             </div>
+            <div>
+              <label for="obj-file-errores" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">3. Errores de DGH (opcional)</label>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">Solo si DGH devolvió el cargue con «El VALOR OBJECION no puede ser mayor al valor del servicio». Súbalo con los mismos dos archivos de arriba: el motor pone el tope del copago y completa lo que no cabe en otros insumos y medicamentos de la factura. Por ahora, para FAMISANAR.</div>
+              <input type="file" id="obj-file-errores" accept=".xlsx,.xlsm" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
+            </div>
           </div>
           <div style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin-top:1rem">
             <div>
@@ -28872,6 +28877,9 @@ async function objProcesar(){
     // EMSSANAR manda un PDF por factura: van todos los que se hayan marcado.
     for(var i = 0; i < ent.files.length; i++) fd.append('archivo_entidad', ent.files[i]);
     fd.append('archivo_dgh', dgh.files[0]);
+    // 23-11-2026: el archivo de errores que devolvió DGH (FAMISANAR), si lo hay.
+    var errores = document.getElementById('obj-file-errores');
+    if(errores) for(var j = 0; j < errores.files.length; j++) fd.append('archivo_errores', errores.files[j]);
     fd.append('entidad', document.getElementById('obj-entidad').value || '');
     fd.append('fecha', document.getElementById('obj-fecha').value || '');
     var r = await fetch('/objeciones-dgh/procesar', {method:'POST', headers: authH(), body: fd});
@@ -28937,7 +28945,9 @@ var OBJ_COLOR = {'ALTA':'var(--c-green)','MEDIA':'var(--c-amber)','BAJA':'var(--
 // «Para revisar»).
 function objLoQueFaltaDelServicio(d){
   var vacias = (d.por_factura || []).reduce(function(s, f){ return s + (Number(f.sin_codigo) || 0); }, 0);
-  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO/.test(f.aviso || ''); }).length;
+  // Los «COMPLETADO POR EL COPAGO» no son de la regla 3: son renglones nuevos
+  // con lo que DGH no deja objetar (23-11-2026); los explica el aviso del lote.
+  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO(?! POR EL COPAGO)/.test(f.aviso || ''); }).length;
   var partes = ['El archivo lleva los ' + d.objeciones + ' renglones.'];
   if(vacias){
     partes.push('<b style="color:var(--c-red)">' + vacias + (vacias === 1 ? ' va' : ' van')
