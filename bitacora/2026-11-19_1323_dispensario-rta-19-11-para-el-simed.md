@@ -65,9 +65,37 @@ en el repositorio.
   ningún texto vacío. Ya no queda la nota, la otra factura, el valor mal
   escrito, el texto dañado ni el «x000D».
 
+**El cargue (19-11, hasta las 13:46).** La subida masiva tardó 17 minutos:
+- 23 OK;
+- 1 NO_PENDIENTE (el piloto);
+- 4 OBJECION_NO_CUADRA: HUS0000569406, HUS0000569738, HUS0000570020 y
+  HUS0000570843.
+
+Con pantallazo de cierre quedaron **24 de 28**, y el PDF de evidencias salió de
+24 hojas. A las 4 que faltan el SIMED les reparte el valor objetado distinto
+que el DGH. Se le pidió a Yesid el zip con los pantallazos de la grilla para
+armar su Excel «según el SIMED», como el 11-11.
+
+**Las 4 que no cuadran.** Con los pantallazos de la grilla del SIMED, las sumas
+cuadran al peso con el DGH:
+
+| Factura | DGH | SIMED |
+|---|---|---|
+| HUS0000569406 | #1 bloqueo $269.808 · #2 ecografía $42.747 | #1 y #2 de $134.904 · #3 $42.747 |
+| HUS0000569738 | #3 coloración $90.862 (de 5) | #3 y #4 de $45.431 (de 6) |
+| HUS0000570020 | #1 monitoría EEG $61.248 | 4 de $15.312 |
+| HUS0000570843 | #3 sodio $2.159 · #4 potasio $1.561 | #3 $1.561 · #4 $2.159 (al revés) |
+
+- Se armó `RESPUESTAS_DISPENSARIO_RTA_19112026_SEGUN_SIMED.xlsx`, con 17
+  objeciones y CONTROL. Cada objeción del SIMED lleva el texto, ya corregido,
+  de la del DGH de la que sale su valor (como el 11-11; lo propuso Claude).
+- El texto del bloqueo de la HUS0000569406 cita los $269.808, que es la suma de
+  las dos del SIMED (como la 567110 del 10-11).
+
 #### PENDIENTE
 
-- El cargue en el PC con los comandos del LEEME.
+- Correr las 4 «según el SIMED»: el piloto con la HUS0000570843 y después
+  `--todas` con ese Excel; luego rehacer el PDF de evidencias con las 28.
 - Si sale TEXTO_CORTADO en los textos de 2.700 caracteres, acortarlos.
 - Del lote del 13-11: el Excel «según el SIMED» de la HUS0000573458, que falta
   el zip con sus fotos, y qué pasó con la HUS0000571429.

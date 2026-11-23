@@ -54,6 +54,11 @@ MG-12.
 (`excel_radicable.py`) tiene la misma puerta abierta: le quita el recuadro y
 entrega el escrito. No entró en la decisión y quedó en P-232.
 
+**Fusionado y verificado (19-11).** Yesid fusionó el PR #1208 a las 18:49. GitHub
+no corrió nada: ningún job tuvo máquina. La verificación local, sobre el mismo
+código, dio **VERDE**: 31.033 pruebas pasadas y 56 saltadas, más 297 del juego
+dorado.
+
 #### PENDIENTE
 
 - P-232: el Excel radicable para la entidad, ¿también deja por fuera esos

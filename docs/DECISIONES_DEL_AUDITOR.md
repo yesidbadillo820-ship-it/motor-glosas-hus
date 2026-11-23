@@ -1616,6 +1616,26 @@ fue precisando. Lo propio de cada entidad está en su frente.
   texto salvo las letras con tilde.
   *(19-11-2026 · respuesta de Yesid en el chat ·
   `bitacora/2026-11-19_1323_dispensario-rta-19-11-para-el-simed.md`)*
+- **DS-28 · El masivo del Ing. no lleva las facturas que las médicas ya
+  trabajaron en el DGH.** Lo dijo Yesid el 23-11-2026, con el lote
+  ENTREGA_GLOSAS_YESID: «De estas glosas hay algunas que las medicas ya las
+  respondieron total y otras que las respondieron parcialmente, esas que ya
+  estan respondidas total no van en el masivo del ing y las parciales tampoco
+  ya que esas toca manualmente». Mandó el export del trámite de cada una
+  (`CRRPTRAMITEOBJECION`).
+  - Es «total» si todos los conceptos del trámite traen código de respuesta,
+    y «parcial» si a alguno le falta. El 23-11, las dos parciales estaban
+    «Registrado», sin confirmar.
+  - *Lo propuso Claude, y se le avisó en una línea (P-171):*
+    - las totales suben al SIMED con el texto de la médica tal cual (DS-27);
+    - las parciales esperan a que el trámite se complete y se confirme en el
+      DGH, y a la nota crédito de lo que aceptan;
+    - para completarlas a mano se le entregan los textos de los conceptos que
+      faltan (hoja PARA DGH A MANO).
+
+  → *Sin preguntar:* cruzar el lote con esos trámites y sacar del masivo las
+  dos clases. *(23-11-2026 · chat ·
+  `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7464,6 +7484,22 @@ aquí y pasa a su frente.
     va después de la descripción quirúrgica.
 
   Las dos páginas que miró Yesid se siguen citando igual.
+- **P-239 · ¿La glosa extemporánea (RE9502) vale también para el Dispensario?**
+  En el lote del 23-11, la HUS0000561967 y la HUS0000562421 se radicaron el 24
+  y el 25-09 y se glosaron el 04-11. Son 27 y 26 días hábiles: lo dice la hoja
+  de Cartera, y el calendario del motor da lo mismo.
+  - Se contestaron con RE9502 y el texto fijo de extemporaneidad, en el SIMED y
+    en el masivo. Es lo que hace el motor al importar la recepción, a toda
+    entidad que pase de 20 días y sin «NO APLICAR EXTEMPORANEIDAD» del técnico
+    (`recepcion_service`). En COOSALUD es CO-04.
+  - Lo que se pregunta: el Dispensario es un régimen del art. 279 de la Ley 100
+    (MG-09), aunque el cierre de sus escritos ya cita el art. 57 de la Ley 1438
+    (DS-07).
+  - Si no vale, esas dos van con RE9901 y la plantilla de tarifas, que ya está
+    escrita.
+
+  *Mientras tanto:* RE9502, como el motor. *(23-11-2026 · lo propuso Claude ·
+  decide Yesid)*
 
 ### ADRES y demás
 
