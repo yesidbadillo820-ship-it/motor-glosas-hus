@@ -1482,11 +1482,31 @@
   // antes (si la respuesta ya se radicó, si la entidad ya decidió, si está en
   // conciliación o si tiene nota crédito), y la razón es obligatoria: antes
   // era «recomendada».
+  // T3.2 del encargo del 23-11 (y F3 de la revisión del 20-11): «Eliminar» se
+  // confirma escribiendo el número de la factura (un clic errado ya no basta), y
+  // durante unos segundos se puede deshacer, con la restauración de la Papelera
+  // (POST /papelera/{id}/restaurar). El motivo, los avisos de antes y los días
+  // para restaurar siguen como estaban, y la ruta del borrado no cambia.
+  var SEGUNDOS_PARA_DESHACER = 10;
+
+  // El número que se escribe para confirmar: el de la factura, o el de la glosa
+  // si no tiene (el corte del OCR deja «N/A»).
+  function numeroParaConfirmar(d, f) {
+    var factura = String(d.factura || f.caso.factura || '').trim();
+    return factura && factura.toUpperCase() !== 'N/A' ? factura : '#' + f.id;
+  }
+  function esElMismoNumero(escrito, numero) {
+    var limpio = function (x) { return String(x || '').replace(/\s+/g, '').toUpperCase(); };
+    return limpio(escrito) === limpio(numero);
+  }
+
   function eliminar(cont, f) {
     api('/glosas/' + f.id + '/antes-de-eliminar')
       .then(function (d) {
         var minimo = d.largo_minimo_del_motivo || 3;
         var dias = d.dias_para_restaurar || 30;
+        var numero = numeroParaConfirmar(d, f);
+        var deFactura = numero.charAt(0) !== '#';
         var avisos = (d.avisos || []).length
           ? '<div class="v2-error" id="bj-elim-avisos"><b>Antes de eliminarla:</b><ul class="fx-motivos">' +
             d.avisos.map(function (a) { return '<li>' + icono('alerta') + '<span>' + esc(a) + '</span></li>'; }).join('') + '</ul></div>'
@@ -1499,18 +1519,25 @@
             ' · <b>' + V2.cop(d.valor_objetado) + '</b></p>' +
             avisos +
             '<p>Pasa a la <b>papelera</b> con todo lo suyo (conceptos, escrito, comentarios y conciliación). Se puede restaurar durante ' + dias + ' días; después se borra para siempre.</p>' +
-            '<label class="v2-campo">¿Por qué se elimina? (obligatorio)<input name="motivo" required minlength="' + minimo + '" maxlength="300" autocomplete="off" placeholder="Ej.: se cargó dos veces el mismo Excel"/></label>',
+            '<label class="v2-campo">¿Por qué se elimina? (obligatorio)<input name="motivo" required minlength="' + minimo + '" maxlength="300" autocomplete="off" placeholder="Ej.: se cargó dos veces el mismo Excel"/></label>' +
+            '<label class="v2-campo">Para confirmar, escriba el número de la ' + (deFactura ? 'factura' : 'glosa') + ': <b class="v2-mono">' + esc(numero) + '</b>' +
+            '<input name="confirmar" required maxlength="40" autocomplete="off" spellcheck="false"/></label>',
           'Eliminar',
           function (form) {
             var motivo = form.motivo.value.replace(/\s+/g, ' ').trim();
             if (motivo.length < minimo) {
               throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».');
             }
-            return api('/glosas/' + f.id + '?motivo=' + encodeURIComponent(motivo), { method: 'DELETE' }).then(function () {
+            if (!esElMismoNumero(form.confirmar.value, numero)) {
+              throw new Error('El número no coincide: para eliminar esta glosa escriba ' + numero + '. No se borró nada.');
+            }
+            return api('/glosas/' + f.id + '?motivo=' + encodeURIComponent(motivo), { method: 'DELETE' }).then(function (r) {
               V2.aviso('La glosa quedó en la papelera. Se puede restaurar durante ' + dias + ' días.', 'ok');
               elegida = null;
               fijarDireccion();
-              cont.querySelector('#bj-ficha').innerHTML = '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Glosa eliminada', 'Está en «Papelera», en el grupo Administración del menú.') + '</div>';
+              var ficha = cont.querySelector('#bj-ficha');
+              ficha.innerHTML = '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Glosa eliminada', 'Está en «Papelera», en el grupo Administración del menú.') + '</div>';
+              ofrecerDeshacer(cont, ficha.querySelector('.bj-ficha-vacia'), r && r.papelera_id, numero);
               cargarCifras(cont);
               cargarLista(cont);
             });
@@ -1521,6 +1548,51 @@
       .catch(function (e) {
         V2.aviso('No se puede eliminar: ' + ((e && e.message) || e), 'error');
       });
+  }
+
+  // La barra de «Deshacer» (T3.2): unos segundos para arrepentirse. Después
+  // queda el camino de siempre, la Papelera.
+  function ofrecerDeshacer(cont, caja, papeleraId, numero) {
+    if (!caja || !papeleraId) return;
+    var barra = document.createElement('div');
+    barra.className = 'bj-deshacer';
+    barra.setAttribute('role', 'status');
+    barra.innerHTML =
+      '<span>' + (numero.charAt(0) === '#' ? 'La glosa <b>' + esc(numero) + '</b>' : 'La glosa de la factura <b>' + esc(numero) + '</b>') +
+      ' quedó en la papelera.</span>' +
+      '<button type="button" class="btn-secondary btn-sm" data-deshacer>Deshacer</button>' +
+      '<span class="v2-tenue" data-cuenta>' + SEGUNDOS_PARA_DESHACER + ' s</span>';
+    caja.classList.add('con-deshacer');
+    caja.appendChild(barra);
+    var quedan = SEGUNDOS_PARA_DESHACER;
+    var reloj = setInterval(function () {
+      quedan -= 1;
+      var cuenta = barra.querySelector('[data-cuenta]');
+      if (cuenta) cuenta.textContent = quedan + ' s';
+      if (quedan <= 0) {
+        clearInterval(reloj);
+        barra.remove();
+      }
+    }, 1000);
+    barra.querySelector('[data-deshacer]').onclick = function () {
+      clearInterval(reloj);
+      this.disabled = true;
+      api('/papelera/' + papeleraId + '/restaurar', { method: 'POST' })
+        .then(function (r) {
+          barra.remove();
+          V2.aviso('Se deshizo: la glosa volvió a la bandeja.', 'ok');
+          elegida = r && r.nuevo_id ? String(r.nuevo_id) : null;
+          fijarDireccion();
+          cargarCifras(cont);
+          cargarLista(cont);
+          if (elegida) abrirFicha(cont, elegida);
+        })
+        .catch(function (e) {
+          // Por ejemplo, si la factura se volvió a cargar (409): se decide en la Papelera.
+          barra.classList.add('bj-deshacer-error');
+          barra.innerHTML = '<span>No se pudo deshacer: ' + esc((e && e.message) || String(e)) + ' Sigue en «Papelera».</span>';
+        });
+    };
   }
 
   // ── Los soportes: primero lo que la glosa necesita (PN-05) ──────────

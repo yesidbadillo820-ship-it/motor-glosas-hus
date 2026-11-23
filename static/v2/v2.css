@@ -674,6 +674,11 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 
 .v2-ficha { position: sticky; top: 8px; max-height: calc(100vh - var(--alto-barra) - 24px); overflow-y: auto; border-radius: var(--r-lg); }
 .bj-ficha-vacia { min-height: 240px; display: flex; align-items: center; justify-content: center; }
+/* T3.2 (encargo del 23-11): la barra de «Deshacer» después de eliminar una glosa, debajo
+   del aviso (la ficha vacía pone lo suyo en fila; con la barra, en columna). */
+.bj-ficha-vacia.con-deshacer { flex-direction: column; gap: 12px; }
+.bj-deshacer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; border-radius: var(--r); background: var(--st-ambar-fondo); border: 1px solid var(--st-ambar-borde); color: var(--text); font-size: calc(.9rem * var(--letra, 1)); }
+.bj-deshacer-error { background: var(--st-rojo-fondo); border-color: var(--st-rojo-borde); }
 .fx { overflow: visible; }
 .fx-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; flex-wrap: wrap; }
 /* F3: «‹ Anterior · 12 de 83 · Siguiente ›», arriba de la ficha. */
