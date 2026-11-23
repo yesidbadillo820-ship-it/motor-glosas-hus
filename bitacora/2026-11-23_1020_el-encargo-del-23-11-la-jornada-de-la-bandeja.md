@@ -67,16 +67,20 @@ deshacer.
   sigue en la Papelera.
 - Lo que el encargo pide no tocar sigue igual: el motivo, los avisos de antes, los
   30 días y la ruta del borrado.
-- **Sale de `origin/motor-glosas` (14642f51), no del paso 1 del agente (G-52).** Lo
-  pidió Yesid el 23-11. No depende de él: lo único que lo ataba era el sitio de la
+- **Sale de `origin/motor-glosas`, no del paso 1 del agente (G-52).** Se pidió en el
+  chat el 23-11. No depende del paso 1: lo único que lo ataba era el sitio de la
   hoja de estilos, al lado de un comentario que solo trae el paso 1. La barra quedó
   junto a `.bj-ficha-vacia`.
+  - Su rama es `opencode/bandeja-eliminar-con-deshacer`. Sale de `motor-glosas`
+    9448d277, que ya trae el paso 1 (#1239).
+  - Yesid autorizó el 23-11 las ramas `opencode/<tema>` del encargo, el push y los PR
+    en borrador. No autorizó fusionar.
 - **La barra va debajo del aviso.** La ficha vacía pone lo suyo en fila, así que
   con la barra se le pone `con-deshacer` y pasa a columna. Sin la barra, la ficha
   vacía se ve como siempre.
-- **El número se compara sin espacios y sin distinguir mayúsculas.** Lo pidió Yesid
-  el 23-11: «que un espacio de más no impida borrar». Al deshacer, se recarga la
-  lista y se vuelve a abrir la ficha de esa glosa. Ya estaba así, y las pruebas
+- **El número se compara sin espacios y sin distinguir mayúsculas.** Se pidió en el
+  chat el 23-11: «que un espacio de más no impida borrar». Al deshacer, se recarga
+  la lista y se vuelve a abrir la ficha de esa glosa. Ya estaba así, y las pruebas
   ahora lo vigilan.
 - Prueba: `tests/test_frontend/test_eliminar_pide_la_factura_y_se_deshace.py`, con
   6 pruebas que leen el archivo y 6 en el navegador, con coordinación:
@@ -112,21 +116,31 @@ deshacer.
     - la carpeta `BITACORA_OPENCODE/`.
   - Ese día también corrió `conectar_claude.py`, que no es del repositorio y cambió
     `claude_desktop_config.json` de la app de escritorio.
-- **Lo que tiene que contestar Yesid:**
-  - T0.3: ¿«Abiertas» siempre, o la pestaña de esa visita?
-  - Sección 13 del encargo:
-    - ¿«Responder» a secas en el botón de Analizar?
-    - ¿Un solo «PDF» y un solo «Copiar» en la ficha?
-    - ¿Se puede medir con la copia que tiene datos?
-  - Las ramas: `opencode/…` son las de OpenCode. Si lo hace Claude, va en su rama,
-    con un PR por bloque.
+- **Lo que Yesid todavía no ha decidido.** Así lo dijo el 23-11, con la orden de no
+  inventarlo:
+  1. el nombre del botón «Responder»;
+  2. si los duplicados «PDF radicable» y «Copiar el escrito» se dejan (a) o se
+     quitan (b);
+  3. si se puede medir con datos reales.
+
+  Las tareas que dependen de esto quedan para el final, y se avisa cuáles son.
+- **Lo que quedó claro el 23-11:**
+  - **Las ramas.** Yesid autorizó trabajar, commitear y subir las ramas
+    `opencode/<tema>` del encargo, y abrir su PR en borrador. Es una rama y un PR por
+    tema. No se fusiona nada, nunca se fuerza un push, y no se toca `motor-glosas`
+    directamente.
+  - **T0.3 se hace como dice el encargo**: abre siempre en «Abiertas». Lo de hoy, que
+    al volver por el menú conserva la pestaña, lo propuso Claude.
+  - **T1.2 y T3.1 no se hacen como dice el encargo, porque chocan con PN-71 y
+    PN-69**, que sí son decisiones de Yesid. Se aplica el registro (CLAUDE.md: «lo que
+    está ahí no se vuelve a preguntar: se hace»).
 - **Mirar en pantalla, en el PC:** «Eliminar» con su número y «Deshacer» (en la nube
   se probó con Chromium y datos inventados).
 
 #### LO QUE SIGUE
 El resto del encargo, en este orden:
 1. T3.4, la «Zona delicada», y T3.3, los oyentes del menú;
-2. T0.1 con el ajuste, y T0.3 según su respuesta;
+2. T0.1 con el ajuste, y T0.3 como dice el encargo;
 3. T1.1, T1.3, T1.4 y T1.6;
 4. T2.3, «Ir a página» y las flechas;
 5. el bloque 4, medir con datos inventados si no hay permiso.
