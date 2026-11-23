@@ -38,8 +38,14 @@ tarde empiezo a enviar en vivo y directo las 15 que tengo asignadas».
   `static/v2.html`, `static/v2/v2-bandeja.js` y `static/v2/v2-base.js`. Ese arreglo
   ya está fusionado. Si la copia es de la versión del #1219, commitearla encima de
   hoy deshace lo fusionado después. **No se commitean sin compararlos antes** con
-  `git diff --stat origin/motor-glosas -- <los tres>`. Muy probable, sin comprobar:
-  Claude no ve esa copia.
+  `git diff --stat origin/motor-glosas -- <los tres>`.
+  - **Comprobado el 23-11 con la salida de Yesid** en `D:\motor-glosas\opencode`.
+    La comparación dio 241, 1.676 y 1.434 líneas borradas y ninguna agregada. Son
+    justo los archivos enteros de GitHub (`origin/motor-glosas`, 14642f51). En esa
+    copia los tres están vacíos o no están. No hay nada que rescatar, y commitearlos
+    habría borrado la página nueva entera (3.351 líneas). P.3 no se ejecuta.
+    - Para limpiar la copia sin perder nada, `git stash push` de los tres.
+    - Para trabajar, se sale de `origin/motor-glosas`.
 
 **Para la tarde de las 15, lo que se le recomendó:**
 - fusionar antes del mediodía y no fusionar mientras manda, porque el
