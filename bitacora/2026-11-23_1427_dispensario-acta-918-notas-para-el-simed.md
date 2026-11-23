@@ -129,10 +129,23 @@ verdad.
   - juego dorado, 297 de 297;
   - 32.004 pruebas pasaron y 153 se omitieron, en 16 minutos.
 
+**El piloto, con el robot nuevo: OK (23-11, 15:28).**
+- El primer reintento después de fusionar el #1253 (15:04) corrió todavía
+  el robot viejo: el autodespliegue se había lanzado 12 segundos después
+  de la fusión. Se le dio un comando que actualiza, muestra el registro y
+  solo corre el piloto si el robot ya es el nuevo.
+- Con el robot nuevo, la pasada 2 dijo: «la nota NCDGH338198 ya está en la
+  fila 0001; no se escribe otra vez».
+- La pasada 3 pulsó el botón verde, y el portal dijo «Registro completado».
+- El pantallazo quedó en `EVIDENCIA\HUS456714_20261123_152806.png`.
+- Es la prueba con el caso real del arreglo (mandamiento 12): la nota
+  guardada se reconoce y no se duplica.
+- A las 15:28 arrancó el resto, con las 17 de la lista. La 338198 sale
+  YA_PROCESADA.
+
 #### PENDIENTE
 
-- El cargue en «Facturas Conciliadas»: el piloto con la 338198 y, si sale
-  OK, el resto con `lista_notas_acta_918.csv`. Nunca `--todas` (DS-23).
+- El resumen final del cargue de las otras 16 (arrancó a las 15:28).
 - Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
   por subir. Se mencionan en la bitácora la 336132, la 336292, la 337493 y la
   337521.
