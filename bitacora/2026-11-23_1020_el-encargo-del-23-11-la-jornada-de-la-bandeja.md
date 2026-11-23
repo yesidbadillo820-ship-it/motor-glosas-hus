@@ -1,0 +1,102 @@
+### El encargo del 23-11: la jornada de la Bandeja (23-11)
+
+**Qué se pidió.** Yesid subió el documento «Encargo para Claude Code · Motor de Glosas
+· 23-11-2026». Es el plan del día en bloques: 0, el enlace; 1, lo visual; 2, la
+navegación; 3, la ficha sin trampas; 4, la velocidad; 5, el cierre. Pidió: «este es
+todo el trabajo para hoy revisa y dame tu punto de vista, recuerda tambien la
+importancion del agente de codigo y auditor en salud muy importante ya que en la
+tarde empiezo a enviar en vivo y directo las 15 que tengo asignadas».
+
+**Lo que encontró la revisión.** Se comprobó en el código de `origin/motor-glosas`
+80b8117d del 23-11.
+- **El encargo describe una versión vieja.** Se escribió sobre f2ae7a90 (PR #1219).
+  Desde ahí entraron 23 fusiones, y `v2-bandeja.js` creció unas 500 líneas.
+- **Ya estaba hecho:**
+  - T0.2, el enlace de la fila con todo;
+  - T0.4, «Ver en Todas»;
+  - T0.5, con prueba en el navegador;
+  - T2.1, con «Sin calificar» como quinta pestaña, como la revisión del 20-11;
+  - T2.2;
+  - T2.4, menos la casilla «Ir a página»;
+  - T2.5.
+
+  T2.6 y T1.4 estaban a medias.
+- **Chocan con lo que decidió Yesid:**
+  - T1.2, toda la página a 15 px, contra PN-71 («Empezar por la Bandeja», «Dejar
+    menú y nombres»);
+  - T3.1, «Marcar radicada» apagado sin escrito, contra PN-69 («Pedir el motivo»).
+
+  Se aplica el registro mientras él no diga otra cosa.
+- **T0.3 contradice el diseño de F0.** El encargo quiere que, al volver por el menú,
+  la Bandeja abra siempre en «Abiertas». Hoy conserva la pestaña de esa visita, y eso
+  lo propuso Claude. Decide Yesid.
+- **T0.1 tiene una trampa.** La casilla de entidad acepta parte del nombre, y la barra
+  de arriba solo acepta nombres completos y filtra todas las pantallas. Se propone
+  copiar a la barra solo una entidad completa de la lista.
+- **PELIGRO en P.2 y P.3 (para OpenCode, o quien ejecute el encargo).** El encargo
+  pide commitear «tal como están» tres archivos modificados de una copia local:
+  `static/v2.html`, `static/v2/v2-bandeja.js` y `static/v2/v2-base.js`. Ese arreglo
+  ya está fusionado. Si la copia es de la versión del #1219, commitearla encima de
+  hoy deshace lo fusionado después. **No se commitean sin compararlos antes** con
+  `git diff --stat origin/motor-glosas -- <los tres>`. Muy probable, sin comprobar:
+  Claude no ve esa copia.
+
+**Para la tarde de las 15, lo que se le recomendó:**
+- fusionar antes del mediodía y no fusionar mientras manda, porque el
+  autodespliegue reinicia el motor;
+- mirar si alguna de las 15 quedó como borrador del piloto automático, porque esa
+  no sale sin el clic de una persona;
+- revisar cada escrito en el chat antes de mandarlo;
+- grabar cada caso real con `tools\grabar_caso_real.py --salida`.
+
+**Hecho del encargo.** T3.2: «Eliminar» pide el número de la factura y se puede
+deshacer.
+- La ventana pide escribir el número de la factura. Si la glosa no tiene factura,
+  como las que deja el corte del OCR con «N/A», pide el número de la glosa. Con
+  otro número no borra nada y lo dice.
+- Después de borrar, durante 10 segundos, una barra ofrece **Deshacer**. Usa la
+  restauración de la Papelera y la glosa vuelve con su mismo número. Si no se puede,
+  por ejemplo porque la factura se volvió a cargar, la barra lo dice y la glosa
+  sigue en la Papelera.
+- Lo que el encargo pide no tocar sigue igual: el motivo, los avisos de antes, los
+  30 días y la ruta del borrado.
+- Prueba: `tests/test_frontend/test_eliminar_pide_la_factura_y_se_deshace.py`.
+  Tiene 4 pruebas que leen el archivo y 6 en el navegador, con coordinación:
+  - un número equivocado no borra;
+  - el número bien, en minúsculas y con espacios, borra;
+  - «Deshacer» la devuelve con su número;
+  - sin tocarla, la barra se va a los 10 segundos.
+
+  Sin el cambio fallan 3, y las 6 del navegador no corren. La que lee lo que no se
+  toca pasa en los dos casos, como debe ser.
+
+#### PENDIENTE
+- **Lo que tiene que contestar Yesid:**
+  - T0.3: ¿«Abiertas» siempre, o la pestaña de esa visita?
+  - Sección 13 del encargo:
+    - ¿«Responder» a secas en el botón de Analizar?
+    - ¿Un solo «PDF» y un solo «Copiar» en la ficha?
+    - ¿Se puede medir con la copia que tiene datos?
+  - Las ramas: `opencode/…` son las de OpenCode. Si lo hace Claude, va en su rama,
+    con un PR por bloque.
+- **Mirar en pantalla, en el PC:** «Eliminar» con su número y «Deshacer» (en la nube
+  se probó con Chromium y datos inventados).
+
+#### LO QUE SIGUE
+El resto del encargo, en este orden:
+1. T3.4, la «Zona delicada», y T3.3, los oyentes del menú;
+2. T0.1 con el ajuste, y T0.3 según su respuesta;
+3. T1.1, T1.3, T1.4 y T1.6;
+4. T2.3, «Ir a página» y las flechas;
+5. el bloque 4, medir con datos inventados si no hay permiso.
+
+T1.5 queda para otro día, porque se cruza con PN-71.
+
+#### CHANGELOG
+- `static/v2/v2-bandeja.js`:
+  - `numeroParaConfirmar()`, `esElMismoNumero()` y `SEGUNDOS_PARA_DESHACER`;
+  - `eliminar()` con el campo `confirmar` y con `papelera_id` de la respuesta;
+  - `ofrecerDeshacer()`.
+- `static/v2/v2.css`: `.bj-deshacer` y `.bj-deshacer-error`.
+- `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`: la fila de «Eliminar» en 3.2.
+- Prueba nueva: `tests/test_frontend/test_eliminar_pide_la_factura_y_se_deshace.py`.
