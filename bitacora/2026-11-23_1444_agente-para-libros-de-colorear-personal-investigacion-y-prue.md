@@ -100,6 +100,18 @@ GitHub):
   - o esperar al 1 de diciembre.
 
   Con el plan gratis no alcanza.
+
+  Yesid preguntó qué se usó en el manga. Fue Animagine XL 4.0, un modelo gratuito que corre en
+  el contenedor (`bitacora/2026-10-05_1816_manga-arte-real-con-animagine.md`). Se le ofrecieron
+  más opciones:
+  - **el modelo gratuito aquí mismo:** SDXL con un complemento para páginas de colorear
+    (ColoringBookRedmond), con licencia que permite vender. Son unos 5 minutos por dibujo en esta
+    máquina, que tiene el acelerador AMX;
+  - **el sitio gratis de Hugging Face,** a mano;
+  - **la app de Gemini,** a mano, que pone una marca de agua.
+
+  La API de Gemini no tiene cupo gratis para imágenes. Ojo: en el manga, el contenedor se
+  mantenía vivo con un agente vigilante, y desde la G-38 eso no se permite.
 - **El dibujo del nido en alta resolución:** se puede hacer copiando un diseño y cambiándole el
   dibujo, pero guardar el cambio necesita su aprobación. Si no, que lo descargue él de Canva.
 - **El código está solo en la carpeta temporal del chat** (lo decidió así). Si el chat se
