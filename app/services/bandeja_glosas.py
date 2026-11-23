@@ -824,7 +824,74 @@ def ubicacion(
     return {"pagina": antes.count() // por_pagina + 1, "total": total, "por_pagina": por_pagina}
 
 
+# ── La caché del resumen (T4.3 del encargo del 23-11-2026) ─────────────────
+#
+# El resumen se pide al abrir la bandeja, al abrir Inicio y en cada cambio de
+# filtro, y cada vez contaba todo de nuevo. Ahora se guarda 30 segundos en la
+# memoria del proceso. La caché guarda el resultado: no cambia la forma de contar.
+# - La llave lleva QUIÉN pregunta, no solo el alcance y la entidad: el gestor ve
+#   lo suyo aun en «Todas», y con la llave del encargo le saldrían las cifras de
+#   otro. Lleva también la base, para que dos bases no compartan cifras.
+# - Cualquier cambio a una glosa que pase por el motor la borra al confirmarse
+#   (los oyentes de abajo): responder, radicar, calificar, borrar, reasignar,
+#   subir glosas nuevas y los cambios en lote. Así la cifra cambia de inmediato.
+# - Con varios procesos, cada uno tiene su copia: el cambio que haga uno, el otro
+#   lo ve a los 30 segundos. En el PC de cartera el motor corre en un solo proceso.
+RESUMEN_SEGUNDOS = 30.0
+_resumen_guardado: dict[tuple, tuple[float, dict]] = {}
+_resumen_candado = threading.Lock()
+_resumen_generacion = 0
+
+
+def olvidar_resumen() -> None:
+    """Borra las cifras guardadas. Lo llaman los oyentes al confirmarse un cambio
+    a una glosa (y las pruebas, entre una y otra)."""
+    global _resumen_generacion
+    with _resumen_candado:
+        _resumen_guardado.clear()
+        _resumen_generacion += 1
+
+
+def _llave_del_resumen(db: Session, usuario, alcance: str, entidad: str) -> tuple:
+    try:
+        base = id(db.get_bind())
+    except Exception:  # noqa: BLE001 — sin base conocida, igual se separa por sesión
+        base = id(db)
+    return (
+        base,
+        getattr(usuario, "id", None),
+        (getattr(usuario, "email", "") or "").strip().lower(),
+        (getattr(usuario, "rol", "") or "").strip().upper(),
+        alcance,
+        entidad or "",
+    )
+
+
 def resumen(
+    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
+) -> dict:
+    """Las cifras de Inicio y de la bandeja, guardadas 30 segundos (T4.3). Las
+    cuenta `_resumen_sin_cache`."""
+    import copy
+    import time
+
+    llave = _llave_del_resumen(db, usuario, alcance, entidad)
+    ahora = time.monotonic()
+    with _resumen_candado:
+        guardado = _resumen_guardado.get(llave)
+        generacion = _resumen_generacion
+    if guardado is not None and ahora - guardado[0] < RESUMEN_SEGUNDOS:
+        return copy.deepcopy(guardado[1])
+    datos = _resumen_sin_cache(db, usuario, alcance=alcance, entidad=entidad)
+    with _resumen_candado:
+        # Si mientras se contaba se confirmó un cambio, estas cifras ya son viejas:
+        # se devuelven, pero no se guardan.
+        if generacion == _resumen_generacion:
+            _resumen_guardado[llave] = (ahora, copy.deepcopy(datos))
+    return datos
+
+
+def _resumen_sin_cache(
     db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
 ) -> dict:
     """Las cifras de Inicio (maqueta de Stitch del 29-10-2026), con la MISMA
@@ -1760,3 +1827,44 @@ def glosa_o_error(db: Session, glosa_id: int) -> GlosaRecord:
     if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
         raise GlosaNoEncontrada("Esa glosa no existe.")
     return g
+
+
+# ── Los oyentes que borran la caché del resumen (T4.3) ──────────────────────
+def _toca_glosas(estado) -> bool:
+    mapeo = getattr(estado, "bind_mapper", None)
+    return mapeo is not None and mapeo.class_ is GlosaRecord
+
+
+def _anotar_cambio_de_glosas(session, flush_context) -> None:
+    if any(isinstance(o, GlosaRecord) for o in (*session.new, *session.dirty, *session.deleted)):
+        session.info["bandeja_cambio_glosas"] = True
+
+
+def _anotar_cambio_en_lote(orm_execute_state) -> None:
+    if (
+        orm_execute_state.is_insert or orm_execute_state.is_update or orm_execute_state.is_delete
+    ) and _toca_glosas(orm_execute_state):
+        orm_execute_state.session.info["bandeja_cambio_glosas"] = True
+
+
+def _olvidar_si_cambiaron(session) -> None:
+    if session.info.pop("bandeja_cambio_glosas", False):
+        olvidar_resumen()
+
+
+def _descartar_al_deshacer(session, *args) -> None:
+    session.info.pop("bandeja_cambio_glosas", None)
+
+
+def _poner_oyentes() -> None:
+    from sqlalchemy import event
+
+    if event.contains(Session, "after_commit", _olvidar_si_cambiaron):
+        return
+    event.listen(Session, "after_flush", _anotar_cambio_de_glosas)
+    event.listen(Session, "do_orm_execute", _anotar_cambio_en_lote)
+    event.listen(Session, "after_commit", _olvidar_si_cambiaron)
+    event.listen(Session, "after_rollback", _descartar_al_deshacer)
+
+
+_poner_oyentes()
