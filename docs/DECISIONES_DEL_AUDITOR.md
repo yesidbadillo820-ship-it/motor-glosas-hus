@@ -710,6 +710,36 @@ decida (mandamiento 9 de `CLAUDE.md`).
     fusionan en ese orden.
 
   *(23-11-2026 · lo propuso Claude · la misma bitácora)*
+- **G-53 · Todos los GI salen con el formato del GI-33-5738-2026.** Yesid,
+  23-11-2026, con ese PDF en el chat: «que todos los GI que saquemos ya sean por
+  comandos o por el motor que es lo que vamos hacer ahora, tenga asi este mismo
+  formato que se vean asi, con caractula con numero de factura asi bien
+  organizado». → *Sin preguntar:*
+  - el PDF del GI lleva una carátula: el GI, qué trae, el hospital, cuántos
+    folios y la fecha;
+  - al pie de cada hoja van el GI y la factura, a la izquierda, y «Página N de
+    M», a la derecha;
+  - lo arma siempre `tools/evidencias_a_pdf.py`: `consolidar()` con
+    pantallazos y `consolidar_pdfs()` con PDF.
+
+  Los nombres los escogió él ese mismo día, cuando se le preguntó:
+  - **El GI del motor** («Centro de robots» → «Carpeta del GI o del GR»,
+    `tools/carpeta_gi_gr.py`) deja `<GI>_SOPORTES.pdf` al lado del oficio, con
+    el trámite de DGH de cada factura. Escogió «GI-…_SOPORTES.pdf
+    (Recomendado)», porque el oficio ya se llama `<GI>.pdf`.
+  - **El robot del lote del Dispensario** (`bot_lote_dispensario.py`) deja
+    `<GI>.pdf`, como el 5738, y ya no `<GI>_EVIDENCIAS.pdf`. Escogió «GI-….pdf,
+    como el 5738 (Recomendado)». Así queda resuelta P-27.
+  - **`armar_gi_notificacion.py`** (el GI de la notificación, del Dispensario y
+    de COOSALUD) ya salía así: de ahí salió el 5738. No cambió.
+
+  *Lo propuso Claude:* los trámites van en el orden de la lista de facturas del
+  GI. Si un PDF está dañado, queda por fuera y se avisa cuál, sin tumbar el
+  paquete. El Word de pantallazos de COOSALUD (`tools/evidencias_a_word.py`)
+  no es el PDF del GI y no se tocó.
+
+  *(23-11-2026 · chat de ese día · `tools/evidencias_a_pdf.py`,
+  `tools/carpeta_gi_gr.py`, `tools/glosas_dispensario/bot_lote_dispensario.py`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7445,6 +7475,9 @@ aquí y pasa a su frente.
   deja `<GI>_EVIDENCIAS.pdf`, pero el modelo del 28-09 es `<GI>.pdf`. *Mientras
   tanto:* avisar la diferencia, sin cambiarla por cuenta propia. *(28-09-2026 ·
   `docs/CONTEXTO_DISPENSARIO_GLOSAS.md:324` · decide Yesid)*
+  → *Resuelta el 23-11-2026.* Yesid escogió «GI-….pdf, como el 5738
+  (Recomendado)». El PDF sale además con la carátula y el pie del
+  GI-33-5738-2026 (G-53).
 - **P-28 · GI de las 12 facturas del Dispensario que quedaron con #N/D.** Son la
   541223, 546722, 547328, 548588, 549063, 549713, 549861, 551425, 551822, 551985,
   548749 y 548558. Pidió el 5532, que el 28-09 fue el GI de COOSALUD. De ninguna
