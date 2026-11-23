@@ -755,6 +755,8 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 }
 .fx-menu-item:hover, .fx-menu-item:focus-visible { background: var(--bg-subtle); }
 .fx-menu-item .v2-ico { width: 16px; height: 16px; color: var(--text2); }
+/* T3.4 (encargo del 23-11-2026): lo delicado va separado, con su rótulo. */
+.fx-menu-zona { margin: 6px 8px 2px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--text2); font-size: calc(.8rem * var(--letra, 1)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .fx-peligro { color: var(--st-rojo); }
 .fx-peligro .v2-ico { color: var(--st-rojo); }
 .fx-sec { padding: 14px 18px; border-top: 1px solid var(--border); }
