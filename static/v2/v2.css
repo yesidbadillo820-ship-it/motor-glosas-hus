@@ -60,7 +60,10 @@
   --bg: var(--st-fondo); --bg-card: var(--st-papel); --bg-subtle: var(--st-papel-bajo);
   --bg-hover: var(--st-papel-medio);
   --border: #e4e6f2; --border2: var(--st-linea); --border-focus: var(--st-azul-vivo);
-  --text: var(--st-tinta); --text2: var(--st-tinta-2); --text3: #5b5d6b; --text4: #757682;
+  /* T1.3 (encargo del 23-11-2026): --text4 era #757682, con 4,27 : 1 sobre el fondo y
+     4,08 sobre el papel bajo, por debajo de 4,5. Queda como --text3, que da de 5,91
+     a 6,52. En oscuro, #7c8aa0 da de 4,65 a 5,47 y no se toca. */
+  --text: var(--st-tinta); --text2: var(--st-tinta-2); --text3: #5b5d6b; --text4: #5b5d6b;
   --link: var(--st-azul);
   --r: 8px; --r-lg: 12px; --r-sm: 4px;
   --sh: 0 1px 2px rgba(19, 27, 46, .05);
