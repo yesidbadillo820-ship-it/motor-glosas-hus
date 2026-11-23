@@ -143,9 +143,34 @@ verdad.
 - A las 15:28 arrancó el resto, con las 17 de la lista. La 338198 sale
   YA_PROCESADA.
 
+**El cargue de las 17 (23-11, 15:28 a 15:47).**
+- **Lote de las 17 (15:28 a 15:39, 11,5 min):**
+  - 9 OK con «Registro completado»: 338192 a 338197, 338293, 338294 y 338296;
+  - 6 YA_PROCESADA: la 338198, que ya estaba enviada en el piloto, y de la
+    338299 a la 338303;
+  - 1 SIN_CONFIRMACION y 1 TIMEOUT, en la 338297 y la 338298.
+- **Algo no cuadraba.** Desde la 338297, ninguna volvió a salir bien.
+- **Segunda pasada con las 7 sin pantallazo (15:42 a 15:47):**
+  - 6 OK, de la 338298 a la 338303, cada una con su pantallazo;
+  - la 338297 (HUS452537, $1.316.700) sigue «no aparece en la grilla».
+- Las cinco YA_PROCESADA de la 338299 a la 338303 **no estaban
+  procesadas**: después del SIN_CONFIRMACION y el TIMEOUT, la página quedó
+  trabada, y el filtro decía «No se encontraron registros» sin ser cierto.
+  Es un defecto del robot: tras una falla, una YA_PROCESADA no es confiable.
+- **Van 16 de 17 con pantallazo de cierre** en `EVIDENCIA\`.
+- La 338297 fue, muy probablemente, la del SIN_CONFIRMACION. Se pulsó el
+  botón verde, el portal no mostró mensaje y la factura salió de la grilla.
+  Lo más probable es que quedó enviada, pero sin el pantallazo, que es la
+  prueba (DS-19). Sin comprobar todavía.
+
 #### PENDIENTE
 
-- El resumen final del cargue de las otras 16 (arrancó a las 15:28).
+- La 338297 (HUS452537): confirmar en el SIMED o con el pantallazo
+  `sin_iframe_mensajes_post_verde` si quedó enviada, y guardar su pantallazo
+  de cierre.
+- El robot: después de una falla, recargar la página antes de la siguiente
+  factura, o no dar por buena una YA_PROCESADA sin volver a filtrar.
+  Propuesto como tarea aparte.
 - Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
   por subir. Se mencionan en la bitácora la 336132, la 336292, la 337493 y la
   337521.
