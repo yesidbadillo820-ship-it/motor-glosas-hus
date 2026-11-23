@@ -6243,6 +6243,37 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
     *(23-11-2026 · chat ·
     `bitacora/2026-11-23_1002_el-agente-paso-1-para-aprobar-en-la-bandeja.md`)*
+- **PN-81 · Las preguntas que quedaban del encargo del 23-11, delegadas en Claude.**
+  Yesid, el 23-11-2026, con la ficha de la bandeja y el menú de Navidad en la
+  pantalla: «mejor termina primero todo lo pendiente todo es todo que ya no nos
+  quede nada en la bolsa de dudas» y, al lado de P-246, «tienes luz verde para
+  empezar y analisar y corregir todo». Resuelve P-243 a P-246.
+  - **P-246, medir con la base real: lo autorizó él**, sobre una COPIA. → *Sin
+    preguntar:* se mide con `tools/medir_bandeja.py --copiar-de`:
+    - copia la base abriéndola solo para leer;
+    - mide la copia y la borra al final;
+    - no muestra datos de pacientes.
+
+  En las otras tres escogió Claude, por esa delegación. Lo que se veía en la
+  pantalla de Yesid ya funcionaba, y cambiarlo justo antes de trabajar en vivo
+  traía más riesgo que ganancia:
+  - **P-243, el botón que abre Analizar: se quedan los dos nombres.** Dice
+    «Responder en Analizar» cuando la glosa no tiene escrito y «Abrir en
+    Analizar» cuando ya lo tiene, como la HUS0000412949 de su pantalla. El nombre
+    dice lo que va a pasar. «Responder», a secas, le diría a una glosa ya
+    respondida que falta responderla.
+  - **P-244, los botones repetidos de la ficha: (b), como están.** El «Copiar»
+    que va al lado del escrito es el que se usa para pegarlo en los portales. Con
+    (a) quedaría escondido en «Más acciones», a dos clics. Los dos sirven y
+    ninguno estorba.
+  - **P-245, la nieve gruesa del menú: 10 px, como está.** Va en un solo renglón
+    a la vez y no toca la letra: top + height = 5, de los 8 de relleno. La prueba
+    del menú la exige. En su foto, la capa fina ya no raya los nombres.
+  - **El Word de pantallazos de COOSALUD (`tools/evidencias_a_word.py`) queda como
+    está.** No es el PDF del GI: el GI de COOSALUD sale de
+    `armar_gi_notificacion.py`, ya con el formato del 5738 (G-53).
+
+  *(23-11-2026 · chat de ese día · `bitacora/2026-11-23_1436_las-dudas-del-encargo-cerradas.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10485,7 +10516,8 @@ Claude; nada está aprobado.
   «Responder», a secas, en toda la aplicación.
 
   *Mientras tanto:* no se renombra. *(23-11-2026 · encargo del 23-11, sección
-  13 · decide Yesid)*
+  13 · decide Yesid)* → *Resuelta el 23-11-2026 (PN-81, delegada en Claude):* se
+  quedan los dos nombres.
 
 - **P-244 · Los botones repetidos de la ficha.** «PDF radicable» y «Copiar el
   escrito» están dos veces en la misma ficha: en la barra de arriba y en la
@@ -10497,6 +10529,7 @@ Claude; nada está aprobado.
   *Mientras tanto:* como están (PN-04: no se quita nada sin su visto bueno).
   *(23-11-2026 · encargo del 23-11, T3.5 · decide Yesid ·
   `bitacora/2026-11-23_1217_bloque-3-del-encargo-la-ficha-sin-trampas.md`)*
+  → *Resuelta el 23-11-2026 (PN-81, delegada en Claude):* (b), como están.
 
 - **P-245 · La nieve gruesa del menú de Navidad.** La capa fina de cada renglón
   ya no raya los nombres (T1.1, #1245). La gruesa, la del mouse, el foco y el
@@ -10509,6 +10542,7 @@ Claude; nada está aprobado.
   *Mientras tanto:* 10 px. Va en un solo renglón a la vez y no toca la letra.
   *(23-11-2026 · lo propuso Claude · decide Yesid ·
   `bitacora/2026-11-23_1217_bloque-1-del-encargo-sistema-visual-y-nieve-del-menu.md`)*
+  → *Resuelta el 23-11-2026 (PN-81, delegada en Claude):* 10 px, como está.
 
 - **P-246 · Medir la bandeja con la base real.** El bloque 4 se midió solo con
   8.000 glosas inventadas. Para el número del PC hace falta permiso para correr
@@ -10518,6 +10552,8 @@ Claude; nada está aprobado.
   *Mientras tanto:* solo con datos inventados, y así se dice. *(23-11-2026 ·
   encargo del 23-11, sección 13 · decide Yesid ·
   `bitacora/2026-11-23_1322_bloque-4-del-encargo-medir-la-bandeja-y-despues-mover.md`)*
+  → *Resuelta el 23-11-2026 (PN-81):* Yesid: «tienes luz verde para empezar y
+  analisar y corregir todo». Se mide con `tools/medir_bandeja.py --copiar-de`.
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
