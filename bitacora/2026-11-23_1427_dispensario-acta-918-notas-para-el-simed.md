@@ -74,12 +74,24 @@ número interno. Aquí no hay share, así que el CUV y el XML se comprueban en
 el PC. Las pruebas del bot pasaron de 24 a 34. Las 10 nuevas fallan con el
 bot de antes.
 
+**En el PC, con el reporte (23-11, PR #1250 fusionado).** El reporte no
+estaba en Descargas: se le devolvió el mismo `notas_dispensario.xlsx` y lo
+guardó ahí. Yesid corrió el bot con `--reporte-dgh` y salió:
+- «Reporte del DGH, acta 918: 17 facturas con nota confirmada, por
+  $26.125.821»;
+- los 17 PDF leídos, cada uno con su nota electrónica, su nota interna y su
+  factura;
+- **«LISTAS PARA SUBIR: 17 de 17 notas, por $26.125.821»**: todas con CUV,
+  con el RIPS de la misma factura y con el valor del XML igual al del DGH;
+- piloto sugerido: la 338198 (HUS0000456714, $31.110).
+
+Esa corrida es la prueba con el caso real del cambio nuevo, con el share de
+verdad.
+
 #### PENDIENTE
 
-- Que se fusione el PR del cambio y Yesid corra el autodespliegue con YA.
-- Que corra el paso 3 con `--reporte-dgh` y pegue la salida.
-- Después, el piloto (338198 o la que sugiera el bot) y el resto con la
-  lista. Nunca `--todas` (DS-23).
+- El cargue en «Facturas Conciliadas»: el piloto con la 338198 y, si sale
+  OK, el resto con `lista_notas_acta_918.csv`. Nunca `--todas` (DS-23).
 - Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
   por subir. Se mencionan en la bitácora la 336132, la 336292, la 337493 y la
   337521.
