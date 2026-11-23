@@ -567,21 +567,63 @@ def _es_campo_de_fecha(campo) -> bool:
     return "FEC" in ident or "/" in valor or ":" in valor
 
 
+# 23-11-2026 (acta 918, HUS456714): una nota ya GUARDADA no queda en una
+# casilla. El SIMED la pinta como texto en su renglón («x NCDGH338198», la x es
+# para borrarla), y su casilla queda escondida. Las demás filas siguen siendo
+# casillas vacías. Mirando solo las casillas visibles, el robot no la veía: el
+# 23-11 paró a tiempo, pero pudo haberla escrito otra vez en la fila 2.
+_SEL_SOPORTES_TABLA = "[id^='vCSOPORTES_']"
+_RE_NOTA_EN_TEXTO = re.compile(r"\b[A-Z]{0,10}\d{5,}\b")
+
+
+def _texto_del_renglon(page: Page, sufijo: str) -> str:
+    """Lo que se lee en el renglón de esa fila (la nota guardada, si la hay)."""
+    for sel in (f"#Gridlevel1ContainerRow_{sufijo}", f"#span_FCTNCNRO_{sufijo}"):
+        try:
+            renglon = page.locator(sel)
+            if renglon.count():
+                return renglon.first.inner_text(timeout=800) or ""
+        except Exception:
+            continue
+    try:
+        return (
+            page.locator(_sel_soportes_fila(sufijo))
+            .locator("xpath=ancestor::tr[1]")
+            .inner_text(timeout=800)
+            or ""
+        )
+    except Exception:
+        return ""
+
+
 def _filas_de_la_tabla(page: Page) -> list[FilaNota]:
+    filas: dict[str, FilaNota] = {}
     campos = page.locator(_SEL_NOTA_TABLA)
-    filas: list[FilaNota] = []
     for i in range(campos.count()):
         campo = campos.nth(i)
         try:
-            if not campo.is_visible():
-                continue
             sufijo = (campo.get_attribute("id") or "").rsplit("_", 1)[-1]
-            filas.append(
-                FilaNota(sufijo, campo.input_value(timeout=800) or "", campo.is_editable())
-            )
+            visible = campo.is_visible()
+            valor = campo.input_value(timeout=800) or ""
+            editable = visible and campo.is_editable()
         except Exception:
             continue
-    return filas
+        if not visible and not valor.strip():
+            continue  # escondida y vacía: no dice nada
+        filas[sufijo] = FilaNota(sufijo, valor, editable)
+    # La nota guardada como texto: se lee del renglón de cada botón de soportes.
+    botones = page.locator(_SEL_SOPORTES_TABLA)
+    for i in range(botones.count()):
+        try:
+            sufijo = (botones.nth(i).get_attribute("id") or "").rsplit("_", 1)[-1]
+        except Exception:
+            continue
+        if sufijo in filas and filas[sufijo].valor.strip():
+            continue
+        hallada = _RE_NOTA_EN_TEXTO.search(_texto_del_renglon(page, sufijo).upper())
+        if hallada:
+            filas[sufijo] = FilaNota(sufijo, hallada.group(0), False)
+    return [filas[s] for s in sorted(filas)]
 
 
 def fila_de_la_nota(page: Page, nota: str) -> tuple[str, bool] | None:
@@ -590,8 +632,10 @@ def fila_de_la_nota(page: Page, nota: str) -> tuple[str, bool] | None:
     None si la página no tiene la tabla (la de antes, con un solo campo).
     Si todas las filas tienen otra nota, pide «[Nueva fila]».
     """
+    # «attached» y no «visible»: con una nota guardada, la casilla de la fila 1
+    # queda escondida, y esperar a verla dejaba al robot sin tabla (23-11-2026).
     try:
-        page.locator(_SEL_NOTA_TABLA).first.wait_for(state="visible", timeout=5000)
+        page.locator(_SEL_NOTA_TABLA).first.wait_for(state="attached", timeout=10000)
     except PlaywrightTimeout:
         return None
     elegida = escoger_fila(_filas_de_la_tabla(page), nota)
@@ -838,7 +882,13 @@ def filtrar_por_factura(page: Page, factura_corta: str) -> None:
             "img[src*='Search']:visible"
         ).first.click(timeout=2000)
     except PlaywrightTimeout:
-        input_buscar.press("Enter")
+        # 23-11-2026 (acta 918): el portal aplicó el filtro solo y cerró el
+        # buscador. El Enter sobre la casilla ya cerrada esperaba 20 s y paraba
+        # todo con TIMEOUT, con la grilla filtrada en pantalla.
+        if input_buscar.is_visible():
+            input_buscar.press("Enter")
+        else:
+            logger.info("  El filtro se aplicó solo (el buscador ya se cerró)")
 
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1000)

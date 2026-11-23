@@ -360,7 +360,22 @@ Lo que hace el robot desde ese día:
   quedan subidos, da Confirmar a la ventanita y mira si sale el «RESULTADO DE
   ERRORES»; si sale, para esa nota con `SOPORTE_RECHAZADO` (antes seguía, la
   guardaba sin CUV y el botón verde decía «Pendiente soportes obligatorios»);
-- si una factura todavía muestra la página de antes, usa el campo único.
+- si una factura todavía muestra la página de antes, usa el campo único;
+- **una nota ya guardada no es una casilla** (23-11-2026, HUS456714): el
+  SIMED la pinta como texto en su renglón («x NCDGH338198», la x es para
+  borrarla) y esconde su casilla. El robot lee también las casillas
+  escondidas y el texto de cada renglón, por su botón de soportes
+  (`vCSOPORTES_0001`), y así la reconoce y no la escribe otra vez en la fila
+  2. Por la misma razón espera a que la tabla esté, no a ver la casilla de
+  la fila 1;
+- si al filtrar la grilla el portal aplica el filtro solo y cierra el
+  buscador, sigue. Antes insistía con Enter sobre la casilla cerrada, y a los
+  20 segundos paraba con TIMEOUT, con la grilla ya filtrada (23-11-2026,
+  pasada 3 de la HUS456714).
+
+Si una corrida para en la pasada 3, la nota ya quedó guardada (pasada 2), pero
+la factura no quedó enviada. Se vuelve a correr el mismo comando: no reescribe
+la nota ni duplica los soportes, y pulsa el botón verde.
 
 Los nombres salen del volcado que hizo Yesid en el PC (HUS404136), con un
 comando de la consola del navegador que solo lee. Si el SIMED vuelve a cambiar
