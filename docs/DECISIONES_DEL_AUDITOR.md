@@ -10286,6 +10286,46 @@ Claude; nada está aprobado.
   *Mientras tanto:* el botón sigue como está. *(20-11-2026 · F3 de la revisión
   · decide Yesid)* → *20-11-2026:* Yesid escogió «Pedir el motivo» (PN-69).
 
+- **P-243 · El nombre del botón que abre Analizar.** En la ficha de la bandeja,
+  el botón dice «Abrir en Analizar» o «Responder en Analizar», según la glosa
+  tenga escrito o no. El encargo del 23-11 (sección 13) pregunta si se llama
+  «Responder», a secas, en toda la aplicación.
+
+  *Mientras tanto:* no se renombra. *(23-11-2026 · encargo del 23-11, sección
+  13 · decide Yesid)*
+
+- **P-244 · Los botones repetidos de la ficha.** «PDF radicable» y «Copiar el
+  escrito» están dos veces en la misma ficha: en la barra de arriba y en la
+  sección del escrito. Las opciones del encargo (T3.5) son dos:
+  - (a) dejar solo los de arriba y, en la sección del escrito, una nota «PDF y
+    copiar, arriba»;
+  - (b) dejarlos como están.
+
+  *Mientras tanto:* como están (PN-04: no se quita nada sin su visto bueno).
+  *(23-11-2026 · encargo del 23-11, T3.5 · decide Yesid ·
+  `bitacora/2026-11-23_1217_bloque-3-del-encargo-la-ficha-sin-trampas.md`)*
+
+- **P-245 · La nieve gruesa del menú de Navidad.** La capa fina de cada renglón
+  ya no raya los nombres (T1.1, #1245). La gruesa, la del mouse, el foco y el
+  renglón elegido, sigue de 10 px: el encargo la bajaba a 6 px, pero también
+  pedía no tocar `test_el_menu_v2_no_repite_iconos_y_lleva_nieve.py`, que exige
+  los 10 px. Las opciones:
+  - dejarla así;
+  - bajarla a 6 px y cambiar esa prueba.
+
+  *Mientras tanto:* 10 px. Va en un solo renglón a la vez y no toca la letra.
+  *(23-11-2026 · lo propuso Claude · decide Yesid ·
+  `bitacora/2026-11-23_1217_bloque-1-del-encargo-sistema-visual-y-nieve-del-menu.md`)*
+
+- **P-246 · Medir la bandeja con la base real.** El bloque 4 se midió solo con
+  8.000 glosas inventadas. Para el número del PC hace falta permiso para correr
+  el guion de medición sobre una COPIA de la base. El guion no escribe nada en
+  la base y no abre datos de pacientes.
+
+  *Mientras tanto:* solo con datos inventados, y así se dice. *(23-11-2026 ·
+  encargo del 23-11, sección 13 · decide Yesid ·
+  `bitacora/2026-11-23_1322_bloque-4-del-encargo-medir-la-bandeja-y-despues-mover.md`)*
+
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146
