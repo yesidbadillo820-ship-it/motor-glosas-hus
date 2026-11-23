@@ -227,16 +227,20 @@ def consolidar_pdfs(
     salida: Path,
     gi: str,
     titulo: str = "SOPORTES DE LA RESPUESTA A LAS GLOSAS",
-) -> tuple[int, list[tuple[Path, str]]]:
+) -> tuple[int, int, list[tuple[Path, str]]]:
     """Une PDF, uno por factura, en el formato del GI-33-5738-2026 (G-53): la
     carátula y, al pie de cada hoja, el GI y la factura a la izquierda y «Página N
     de M» a la derecha. Cada hoja se achica lo justo para dejar libre la franja del
     pie: el pie no tapa nada del documento.
 
     `documentos` va en el orden en que se quieren las facturas: [(«HUS554729»,
-    ruta del PDF)]. Un PDF que no se puede abrir no tumba el paquete: queda por
-    fuera y se devuelve en la lista de dañados, para que se diga cuál fue.
-    Devuelve (hojas escritas sin contar la carátula, dañados).
+    ruta del PDF)]. Nada de lo que traiga un PDF tumba el paquete, y todo se
+    devuelve en la lista de dañados, con lo que pasó, para que se diga cuál fue:
+    - si no se puede abrir, o pide clave para leerlo, queda por fuera;
+    - si una hoja no se deja copiar, en su lugar queda una hoja con el aviso y con
+      su pie, para que la numeración no se corra.
+
+    Devuelve (hojas escritas sin contar la carátula, facturas que entraron, dañados).
     """
     import io
 
@@ -251,13 +255,21 @@ def consolidar_pdfs(
     for factura, ruta in documentos:
         try:
             doc = fitz.open(str(ruta))
+            # 23-11-2026: un PDF con clave de apertura se abría, pero al copiar su
+            # hoja PyMuPDF decía «document closed or encrypted» y se caía todo el
+            # paquete. Se prueba la clave vacía; si no basta, queda por fuera.
+            if doc.needs_pass and not doc.authenticate(""):
+                doc.close()
+                dañados.append((Path(ruta), "pide clave para abrirlo: quedó por fuera"))
+                continue
             if doc.page_count == 0:
                 raise ValueError("no tiene hojas")
             abiertos.append((factura, doc))
         except Exception as e:  # noqa: BLE001 — un PDF dañado no tumba el paquete
-            dañados.append((Path(ruta), str(e).split("\n")[0][:80]))
+            motivo = str(e).split("\n")[0][:80]
+            dañados.append((Path(ruta), f"no se pudo abrir ({motivo}): quedó por fuera"))
     if not abiertos:
-        return 0, dañados
+        return 0, 0, dañados
     total = sum(doc.page_count for _, doc in abiertos)
 
     # La carátula, del tamaño de la primera hoja (la misma de los pantallazos).
@@ -284,20 +296,46 @@ def consolidar_pdfs(
     for factura, doc in abiertos:
         for pno in range(doc.page_count):
             n += 1
-            w, h = doc[pno].rect.width, doc[pno].rect.height
+            try:
+                w, h = doc[pno].rect.width, doc[pno].rect.height
+            except Exception:  # noqa: BLE001 — la hoja no se deja leer: tamaño carta
+                w, h = r0.width, r0.height
             hoja = nuevo.new_page(width=w, height=h)
-            # Lo de arriba del pie: el documento entero, achicado y centrado.
-            hoja.show_pdf_page(fitz.Rect(0, 0, w, h - (MARGEN + ALTO_PIE - 6)), doc, pno)
+            # El pie va PRIMERO. Si el trámite trae su propia letra con el mismo nombre
+            # («helv», la que pone PyMuPDF), escribir el pie después de pegar la hoja
+            # reusaba esa letra sin anotarla en la hoja, y las tildes salían mal
+            # («PÆgina»). Escrito antes, el pie tiene su letra y la hoja la suya.
             base = h - (MARGEN + 8)
             hoja.insert_text((MARGEN, base), _pie(gi, factura), fontsize=8, fontname="helv")
             derecha = f"Página {n} de {total}"
             largo = fitz.get_text_length(derecha, fontname="helv", fontsize=8)
             hoja.insert_text((w - MARGEN - largo, base), derecha, fontsize=8, fontname="helv")
+            try:
+                # Lo de arriba del pie: el documento entero, achicado y centrado.
+                hoja.show_pdf_page(fitz.Rect(0, 0, w, h - (MARGEN + ALTO_PIE - 6)), doc, pno)
+            except Exception as e:  # noqa: BLE001 — una hoja mala no tumba el paquete
+                motivo = str(e).split("\n")[0][:80]
+                hoja.insert_text(
+                    (MARGEN, MARGEN + 40),
+                    f"La hoja {pno + 1} del trámite de {factura} no se pudo copiar aquí.",
+                    fontsize=12,
+                    fontname="helv",
+                )
+                hoja.insert_text(
+                    (MARGEN, MARGEN + 60),
+                    "Revise el PDF original del trámite.",
+                    fontsize=12,
+                    fontname="helv",
+                )
+                ruta = Path(getattr(doc, "name", "") or factura)
+                dañados.append(
+                    (ruta, f"la hoja {pno + 1} no se pudo copiar ({motivo}): quedó el aviso")
+                )
     nuevo.save(str(salida), garbage=3, deflate=True)
     nuevo.close()
     for _, doc in abiertos:
         doc.close()
-    return n, dañados
+    return n, len(abiertos), dañados
 
 
 def main(argv: list[str] | None = None) -> int:

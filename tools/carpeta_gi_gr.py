@@ -349,18 +349,24 @@ def armar_pdf_de_soportes(
     try:
         from evidencias_a_pdf import consolidar_pdfs
 
-        hojas, dañados = consolidar_pdfs(tramites, destino / nombre, consecutivo)
+        hojas, dentro, dañados = consolidar_pdfs(tramites, destino / nombre, consecutivo)
     except ImportError as e:
         inf.problema(
             f"   {nombre}: NO SE ARMO: a este Python le falta {e.name} "
             "(pip install -r requirements.txt)"
         )
         return
+    except Exception as e:  # noqa: BLE001 — este PDF es un extra: el robot sigue con Z:
+        motivo = str(e).split("\n")[0][:100] or type(e).__name__
+        inf.problema(
+            f"   {nombre}: NO SE ARMO ({motivo}). La carpeta queda sin ese PDF; lo demas sigue"
+        )
+        return
     for ruta, error in dañados:
-        inf.problema(f"   {nombre}: {ruta.name} no se pudo abrir y quedo fuera ({error})")
+        inf.problema(f"   {nombre}: {ruta.name}: {error}")
     if hojas:
         inf.decir(
-            f"   {nombre}: {len(tramites) - len(dañados)} tramites, {hojas} folios, "
+            f"   {nombre}: {dentro} tramites, {hojas} folios, "
             "con caratula y el GI y la factura al pie"
         )
         plan[Path(nombre)] = destino / nombre

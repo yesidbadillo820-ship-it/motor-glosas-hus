@@ -506,6 +506,27 @@ def test_un_tramite_que_no_abre_se_dice_y_el_resto_queda(pc, capsys):
     )  # fmt: skip
     assert codigo == 1, "falta algo: un trámite quedó por fuera"
     salida = capsys.readouterr().out
-    assert "HUS556001.pdf no se pudo abrir y quedo fuera" in salida
+    assert "HUS556001.pdf: no se pudo abrir" in salida
+    assert "quedó por fuera" in salida
     hojas = _texto(pc["documentos"] / GI / f"{GI}_SOPORTES.pdf")
     assert len(hojas) == 2 and "HUS554729" in hojas[1]
+
+
+def test_si_el_pdf_de_soportes_falla_el_robot_sigue_y_llega_a_z(pc, capsys, monkeypatch):
+    """El PDF de SOPORTES es un extra (G-53): si se cae por algo que nadie previó, el
+    robot lo dice y sigue. La carpeta del GI se arma igual y llega a Z:."""
+    import evidencias_a_pdf
+
+    def falla(*_a, **_k):
+        raise RuntimeError("algo que nadie previo")
+
+    monkeypatch.setattr(evidencias_a_pdf, "consolidar_pdfs", falla)
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "--copiar",
+    )  # fmt: skip
+    assert codigo == 1, "falta algo: el PDF de SOPORTES no se armó"
+    assert f"{GI}_SOPORTES.pdf: NO SE ARMO (algo que nadie previo)" in capsys.readouterr().out
+    en_z = pc["z"] / "11. NOVIEMBRE" / "MUTUAL SER" / "RESPUESTA GLOSA INICIAL" / GI
+    assert (en_z / "SOPORTES" / "HUS554729.pdf").is_file(), "la carpeta llegó a Z: igual"
+    assert not (en_z / f"{GI}_SOPORTES.pdf").exists()
