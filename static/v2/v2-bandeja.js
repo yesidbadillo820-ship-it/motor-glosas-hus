@@ -599,7 +599,12 @@
       '<span class="v2-paginas-botones"><span class="v2-mono" style="margin-right:6px">Pág ' + d.pagina + ' de ' + paginas + '</span>' +
       '<button type="button" data-pag="-1" aria-label="Página anterior"' + (d.pagina <= 1 ? ' disabled' : '') + '>' + icono('izquierda') + '</button>' +
       numerosDePagina(d.pagina, paginas) +
-      '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button></span></div></div>';
+      '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button>' +
+      // T2.4 (encargo del 23-11-2026): saltar a una página escribiendo su número.
+      (paginas > 1
+        ? '<label class="bj-ir-a">Ir a la página <input type="number" min="1" max="' + paginas + '" inputmode="numeric" data-ir-a aria-label="Ir a la página (1 a ' + paginas + ')"/></label>'
+        : '') +
+      '</span></div></div>';
     // 30-10-2026: con «HUS0000561312» buscado, la ficha seguía en otra factura
     // (la que estaba abierta antes de buscar). Si lo que se buscó no la trae,
     // se abre la primera de lo buscado.
@@ -617,6 +622,25 @@
         elegirFila(cont, caja, a);
       };
     });
+    // T2.4: «Ir a la página»: un número fuera de las páginas va a la más cercana.
+    var irA = caja.querySelector('[data-ir-a]');
+    if (irA) {
+      irA.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var n = parseInt(irA.value, 10);
+        if (!(n > 0)) n = 1;
+        n = Math.min(Math.max(n, 1), paginas);
+        if (n === filtros.pagina) {
+          irA.value = '';
+          return;
+        }
+        filtros.pagina = n;
+        fijarDireccion();
+        cargarLista(cont);
+        caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    }
     caja.querySelectorAll('[data-pag]').forEach(function (b) {
       b.onclick = function () {
         filtros.pagina += Number(b.getAttribute('data-pag'));
