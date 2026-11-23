@@ -34,9 +34,9 @@ para empezar y analisar y corregir todo». Quedó como PN-81 en
 - **«Vencidas» (7.313) sale más alto que «Abiertas» (7.007), y está bien.** «Vencidas»
   cuenta también las respondidas sin radicar: es la regla de Vencimientos del 30-10,
   escrita junto a la pestaña en `static/v2/v2-bandeja.js`. «Abiertas» no las cuenta.
-- **En la lista de entidades de la barra hay una que se llama «zz».** No es del código:
-  sale de una glosa de la base. Puede ser una prueba que quedó. Para verla: en la Bandeja,
-  escribir «zz» en la casilla de la entidad.
+- **El «zz» que sale al copiar la página no es una entidad.** Son las dos zetas de DAN
+  cuando está dormido (`static/glosin.js`), que se copian con el texto. La lista de
+  entidades pasa todos los nombres a mayúsculas.
 
 **Qué se probó:**
 - `tests/test_tools/test_medir_bandeja.py`: 5 pruebas nuevas, todas pasan:
