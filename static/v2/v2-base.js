@@ -778,7 +778,7 @@
     // 20-11-2026 (PN-68): Glosín, el robotcito, en la barra de arriba
     // (static/glosin.js). Antes de pintar la pantalla, para que se aparte si
     // la primera es «Analizar», donde se sienta sobre la caja de la glosa.
-    paso('glosín', function () {
+    paso('DAN', function () {
       if (!window.Glosin) return;
       Glosin.montar(document.getElementById('v2-glosin'), {
         modo: 'barra',

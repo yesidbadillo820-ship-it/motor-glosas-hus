@@ -24,6 +24,7 @@ glosas inventadas de tests/test_frontend/navegador/motor_de_la_bandeja.py):
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -89,7 +90,7 @@ def test_la_pagina_de_siempre_lo_sienta_sobre_la_caja_de_la_glosa():
 @pytest.mark.parametrize(
     "donde, que",
     [
-        ("btn.disabled && window.Glosin", "Glosin.estado('pensando')"),
+        ("function glosinPiensa(si){", "if(si) Glosin.estado('pensando');"),
         ("_paLastDictamenSeen = true;", "Glosin.estado('saluda', '¡Listo! Ya está el escrito."),
         ("function mostrarErrorAnalisis(titulo, motivo, otroValor){", "Glosin.estado('preocupada'"),
     ],
@@ -97,6 +98,36 @@ def test_la_pagina_de_siempre_lo_sienta_sobre_la_caja_de_la_glosa():
 def test_analizar_le_cuenta_lo_que_pasa(donde, que):
     i = CLASICA.index(donde)
     assert que in CLASICA[i : i + 400], que
+
+
+@pytest.mark.parametrize(
+    "espera",
+    [
+        "function iniciarNarracion(traceId){",
+        "function _esperaEnResultado(titulo){",
+        "async function paPreguntarALosSoportes(){",
+    ],
+)
+def test_piensa_en_cada_espera_del_motor(espera):
+    """23-11-2026. Yesid: «esta analizando la glosa pero no sale DAN pensando ni
+    nada». Pensaba con el clic en la flecha, y el análisis también arranca desde
+    la guía, con Ctrl+Enter o con «Analizar todos». Ahora piensa en la espera
+    misma (analizar, regenerar, preguntarle a los soportes) y deja de pensar al
+    cerrarla."""
+    i = CLASICA.index(espera)
+    cuerpo = CLASICA[i : CLASICA.index("\n}\n", i)]
+    assert "glosinPiensa(true);" in cuerpo and "glosinPiensa(false);" in cuerpo
+
+
+def test_ya_no_piensa_por_el_clic_de_la_flecha():
+    """El único que lo pone a pensar es `glosinPiensa`."""
+    assert CLASICA.count("Glosin.estado('pensando')") == 1
+    assert "btn.disabled && window.Glosin" not in CLASICA
+
+
+def test_dejar_de_pensar_no_pisa_lo_que_paso_despues():
+    """Si ya dijo que el escrito está listo o que algo falló, no vuelve al reposo."""
+    assert "if (caja && estadoActual === 'pensando') ponerEstado('reposo');" in GLOSIN
 
 
 def test_celebra_lo_radicado_en_la_bandeja():
@@ -135,10 +166,11 @@ def test_se_llama_dan_en_todo_lo_que_se_ve():
 
 @pytest.mark.parametrize("archivo", ["glosin.js", "index.html", "v2.html", "v2/v2-base.js"])
 def test_ningun_texto_que_se_ve_dice_glosin(archivo):
-    """Lo que dice «Glosín» solo queda en los comentarios del código."""
+    """Lo que dice «Glosín» solo queda en los comentarios del código. Sin mirar
+    las mayúsculas: el 23-11 el globo todavía decía «GLOSÍN» arriba."""
     codigo = (RAIZ / "static" / archivo).read_text(encoding="utf-8")
     for n, linea in enumerate(codigo.splitlines(), 1):
-        if "Glosín" not in linea:
+        if not re.search("glosín", linea, re.IGNORECASE):
             continue
         limpia = linea.strip()
         comentario = limpia.startswith(("//", "/*", "*", "<!--")) or not any(
@@ -291,6 +323,36 @@ let nav;
   // La página de siempre se volvió a cargar: su marco es otro.
   analizar = await marco(g, '#pa-caja #glosin .gl-boton');
   await g.waitForTimeout(800);
+  // 4c. Piensa mientras se analiza, aunque no se haya tocado la flecha: el
+  // análisis también arranca desde la guía, con Ctrl+Enter o con «Analizar
+  // todos» (Yesid, 23-11-2026). El motor se demora 2,5 s y contesta un error.
+  await g.route('**/analizar/async', async (route) => {
+    await new Promise((r) => setTimeout(r, 2500));
+    await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ detail: 'Prueba: el motor no pudo analizar.' }) });
+  });
+  const estadoDeDan = () => analizar.evaluate(() => document.querySelector('#pa-caja #glosin').dataset.estado);
+  salida.analiza = { antes: await estadoDeDan() };
+  await analizar.evaluate(() => {
+    const sel = document.getElementById('eps-sel');
+    if (![...sel.options].some((o) => o.value === 'COOSALUD')) sel.add(new Option('COOSALUD', 'COOSALUD'));
+    sel.value = 'COOSALUD';
+    document.getElementById('f-glosa').value = 'Glosa por tarifa: el valor cobrado no corresponde al contrato pactado.';
+    window.analizar();
+  });
+  salida.analiza.pensando = await analizar
+    .waitForFunction(() => document.querySelector('#pa-caja #glosin').dataset.estado === 'pensando', null, { timeout: 5000 })
+    .then(() => true, () => false);
+  salida.analiza.con_la_espera = await analizar.evaluate(() => !!document.querySelector('#result-area .res-espera'));
+  await analizar
+    .waitForFunction(() => document.querySelector('#pa-caja #glosin').dataset.estado !== 'pensando', null, { timeout: 20000 })
+    .catch(() => {});
+  salida.analiza.despues = await estadoDeDan();
+  salida.analiza.globo = limpio(await analizar.textContent('#pa-caja .gl-globo'));
+  await g.unroute('**/analizar/async');
+  // Una página nueva para lo que sigue: el globo del error queda abierto.
+  await g.goto(BASE + '/?festivo=navidad&p=otra2#/analizar');
+  analizar = await marco(g, '#pa-caja #glosin .gl-boton');
+  await g.waitForTimeout(800);
   // 5. Esconderlo desde la caja lo esconde en las dos páginas.
   await analizar.click('#pa-caja .gl-boton');
   await analizar.waitForSelector('#pa-caja .gl-globo:not([hidden]) [data-gl="esconder"]', { timeout: 15000 });
@@ -369,11 +431,27 @@ def test_su_nombre_es_dan_tambien_en_el_navegador(salida):
 
 def test_tocarlo_da_corazones_y_lo_de_hoy(salida):
     assert salida["mimos"] == 4
-    assert "Esconder a DAN" in salida["globo"] and "Glosín" not in salida["globo"]
-    assert "¡Buenas" in salida["globo"] and "Tiene 70 vencidas" in salida["globo"]
+    # El globo empieza con su nombre (el 23-11 todavía decía «GLOSÍN»).
+    assert salida["globo"].startswith("DAN¡") and "glosín" not in salida["globo"].lower()
+    assert "Esconder a DAN" in salida["globo"]
+    # El saludo depende de la hora: «¡Buenos días», «¡Buenas tardes» o «¡Buenas
+    # noches» (23-11: antes solo aceptaba «¡Buenas» y en la mañana fallaba).
+    assert re.search(r"¡Buen(os días|as tardes|as noches), ", salida["globo"])
+    assert "Tiene 70 vencidas" in salida["globo"]
     assert salida["boton_ir"] == {"texto": "Ver las vencidas", "ir": "#/bandeja?pestana=vencidas"}
     assert salida["otra"].startswith("Un truquito: en la Bandeja, la tecla J")
     assert salida["foco_en_otra"] == "otra"
+
+
+def test_piensa_mientras_se_analiza_aunque_no_toquen_la_flecha(salida):
+    """23-11-2026. Yesid: «esta analizando la glosa pero no sale DAN pensando ni
+    nada». El análisis arrancó sin el clic en la flecha, como desde la guía."""
+    a = salida["analiza"]
+    assert a["antes"] != "pensando"
+    assert a["pensando"] is True and a["con_la_espera"] is True
+    # Al terminar con un error, se preocupa y dice qué pasó: no se queda pensando.
+    assert a["despues"] == "preocupada"
+    assert a["globo"].startswith("DANUy, no se pudo analizar")
 
 
 def test_escape_cierra_el_globo(salida):

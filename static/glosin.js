@@ -257,7 +257,7 @@
       }, cerrarEn);
     }
     globo.innerHTML =
-      '<p class="gl-quien">GLOSÍN</p><p class="gl-texto">' + html + '</p><div class="gl-acciones">' +
+      '<p class="gl-quien">DAN</p><p class="gl-texto">' + html + '</p><div class="gl-acciones">' +
       (accion ? '<button type="button" class="gl-ir" data-ir="' + esc(accion.ir) + '">' + esc(accion.boton) + '</button>' : '') +
       '<button type="button" data-gl="otra">Otra cosa</button>' +
       '<button type="button" data-gl="esconder">Esconder a DAN</button></div>';
@@ -537,6 +537,12 @@
       ponerEstado('celebra');
       if (texto) hablar(esc(texto), null, 6000);
       mimos();
+    },
+    // Terminó la espera (23-11-2026): si sigue pensando, vuelve al reposo. Lo
+    // que pasó después (el escrito listo, un error) lo dice quien lo sabe, y no
+    // se pisa.
+    dejarDePensar: function () {
+      if (caja && estadoActual === 'pensando') ponerEstado('reposo');
     },
     // La página nueva lo aparta mientras «Analizar» muestra el suyo.
     pausar: function (si) {

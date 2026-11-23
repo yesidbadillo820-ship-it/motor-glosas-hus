@@ -9391,6 +9391,7 @@ function iniciarNarracion(traceId){
       + '<div class="narr-steps"></div>';
     var _area = document.getElementById('result-area');
     if(_area){ _area.innerHTML = ''; _area.appendChild(panel); } else { document.body.appendChild(panel); }
+    glosinPiensa(true);
     var _t0 = Date.now();
     var _reloj = setInterval(function(){
       if(!panel.isConnected){ clearInterval(_reloj); return; }
@@ -9447,6 +9448,7 @@ function iniciarNarracion(traceId){
     }
     function cerrar(){
       if(cerrado) return; cerrado = true;
+      glosinPiensa(false);
       detener();
       try{ clearInterval(_reloj); }catch(e){}
       setTimeout(function(){ if(panel && panel.parentNode) panel.parentNode.removeChild(panel); }, 900);
@@ -10580,6 +10582,18 @@ function toggleGlosin(activado){
     Glosin.esconder();
     toast('DAN se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
   }
+}
+// 23-11-2026 (Yesid: «esta analizando la glosa pero no sale DAN pensando ni
+// nada»): DAN piensa mientras se ve una espera del motor (analizar, regenerar,
+// preguntarle a los soportes) y deja de pensar cuando se cierra. Antes pensaba
+// con el clic en la flecha, y el análisis también arranca desde la guía, con
+// Ctrl+Enter o con «Analizar todos».
+function glosinPiensa(si){
+  try{
+    if(!window.Glosin) return;
+    if(si) Glosin.estado('pensando');
+    else if(Glosin.dejarDePensar) Glosin.dejarDePensar();
+  }catch(_){}
 }
 // Glosín se sienta sobre la caja de la glosa, en «Analizar».
 document.addEventListener('DOMContentLoaded', function(){
@@ -20037,6 +20051,7 @@ function _esperaEnResultado(titulo){
     + escHtml(titulo) + ' <span class="res-espera-reloj">0:00</span></div>'
     + '<div class="res-espera-nota"></div>';
   area.insertBefore(panel, area.firstChild);
+  glosinPiensa(true);
   var t0 = Date.now();
   var reloj = setInterval(function(){
     var seg = Math.floor((Date.now() - t0) / 1000);
@@ -20045,6 +20060,7 @@ function _esperaEnResultado(titulo){
   }, 1000);
   return { cerrar: function(){
     clearInterval(reloj);
+    glosinPiensa(false);
     if(panel.parentNode) panel.parentNode.removeChild(panel);
   },
   // 18-11-2026: lo que el motor está haciendo mientras tanto (como texto).
@@ -22891,6 +22907,7 @@ async function paPreguntarALosSoportes(){
   var boton = document.getElementById('btn-analizar');
   if(boton){ boton.disabled = true; boton.classList.add('loading'); }
   _paPintarRespuestaPdf(paPreguntaEsperaHTML(archivos.length, factura));
+  glosinPiensa(true);
   try{
     var r = await fetch('/consultas/soportes', {method:'POST', headers: authH(), body: fd, signal: ctrl ? ctrl.signal : undefined});
     var d = null;
@@ -22920,6 +22937,7 @@ async function paPreguntarALosSoportes(){
       PA_CONSULTA.enCurso = false;
       PA_CONSULTA.ctrl = null;
       if(boton){ boton.disabled = false; boton.classList.remove('loading'); }
+      glosinPiensa(false);
     }
   }
 }
@@ -39461,8 +39479,9 @@ document.addEventListener('keydown', (e) => {
           const prev = document.getElementById('pa-preview-vivo');
           if(prev && btn.disabled) prev.classList.remove('active');
         }catch(_){}
-        // Glosín piensa mientras se analiza (PN-68).
-        try{ if(btn.disabled && window.Glosin) Glosin.estado('pensando'); }catch(_){}
+        // 23-11-2026: DAN ya no piensa aquí: la flecha no siempre analiza, y
+        // el análisis también arranca sin ella. Piensa en la espera misma
+        // (glosinPiensa, en iniciarNarracion).
       }, 0);
     });
   };
