@@ -63,17 +63,49 @@ GitHub):
 - **Paquete para docentes y guía para el adulto.**
 - **Archivos para KDP y Etsy,** como Color Koala.
 
+**Lo que decidió Yesid (23-11, más tarde):**
+- A la pregunta de si el agente era para vender en Capafy o para sus libros: «para vender
+  libros». La herramienta es para hacer libros y venderlos en Amazon KDP o Etsy, no para vender
+  el agente.
+- **Con la tarjeta de preguntas escogió:**
+  - los dibujos, con Canva, su cuenta;
+  - el código, «solo en este chat por ahora»;
+  - el primer libro, la colección de los 5 cuentos. Claude la propone como un solo libro,
+    porque cada cuento solo no llega a las 24 páginas que pide Amazon.
+
+**El piloto del cuento de Pío con Canva (23-11):**
+- **Se generaron 6 dibujos con Pío como referencia:**
+  - 1 sol, 2 nubes, 3 flores, 4 mariposas, 5 gotas y el nido de la abuela;
+  - cada página tiene la cantidad exacta. Las mariposas y las gotas las contó el programa:
+    salieron como piezas separadas.
+- **El paso a alta resolución:** se pone el dibujo en un diseño carta de Canva y se exporta en
+  PNG de 2550 × 3300. Dentro del PDF quedan entre 350 y 386 puntos por pulgada.
+- **La limpieza:** pasa la línea a negro puro (0 % de gris) y borra las manchitas.
+- **El texto, el número para colorear y los números para repasar** los pone el programa.
+- **La página de unir** repite por programa un objeto recortado de cada dibujo, así que las
+  cantidades son exactas.
+- **Se entregaron:** `PIO_PILOTO_vista_previa.pdf`, de 10 páginas, y
+  `PIO_PILOTO_para_imprimir_KDP.pdf`, de 20 con los reversos en blanco.
+- **Lo que no cuadró: se acabaron los créditos de IA del plan gratis de Canva.** Según la ayuda
+  oficial de Canva, se renuevan el 1 de cada mes y Pro trae 10 veces más.
+  - Generar dibujos siguió funcionando, más despacio: así salió el del nido.
+  - Ponerlos en un diseño para sacarlos en alta resolución quedó bloqueado. Por eso el dibujo
+    del nido (`MAHbxPe9NXA` en su Canva) falta en el piloto.
+
 #### PENDIENTE
 
-- **Que Yesid decida:**
-  - si el agente es para vender en Capafy o solo para sus libros;
-  - qué modelo de imagen usar, con su propia clave y nunca con las del motor del hospital;
-  - dónde se guarda el código. Claude propuso un repositorio privado aparte: no va en este
-    repositorio del motor.
-- **Antes de vender en Capafy,** poner topes por suscriptor, porque las imágenes de cada uso las
-  paga quien publica.
+- **Que Yesid decida cómo seguir con los otros 30 dibujos de la colección:**
+  - Canva Pro;
+  - su propia clave de OpenAI, nunca las del motor;
+  - o esperar al 1 de diciembre.
+
+  Con el plan gratis no alcanza.
+- **El dibujo del nido en alta resolución:** se puede hacer copiando un diseño y cambiándole el
+  dibujo, pero guardar el cambio necesita su aprobación. Si no, que lo descargue él de Canva.
+- **El código está solo en la carpeta temporal del chat** (lo decidió así). Si el chat se
+  reinicia, se pierde. Son `limpiar_linea.py`, `recortar_objeto.py` y `armar_piloto_ia.py`.
 
 #### LO QUE SIGUE
 
-- Con esas tres decisiones, armar la primera versión de la habilidad y probarla con el libro de
-  Pío completo. Claude calculó de 1 a 2 días de trabajo en el chat.
+- Con el modo de seguir decidido: generar los dibujos de los otros 4 cuentos, la portada de la
+  colección y la cubierta con lomo para KDP.
