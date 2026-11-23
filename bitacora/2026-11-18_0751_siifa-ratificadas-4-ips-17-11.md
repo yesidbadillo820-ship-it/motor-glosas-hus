@@ -42,3 +42,15 @@ de 2 páginas, en la carpeta de trabajo del chat. Explica el alcance:
 - Si el auditor quiere saber cuántas ratificó la EPS en total, se necesitan
   los `INFORME_TODO_17NOV.xlsx`, o correr `siifa_estado_tramite.py` sin
   `--solo-accion-hus`.
+- **23-11: revisión de la semana.** El auditor pidió «dame los codigos para
+  ejecutar lo pendiente en siffa». Se le dieron los comandos de tres cosas:
+  - lo sin responder de las 4 IPS, de todas las fechas
+    (`PENDIENTES_23NOV.xlsx`);
+  - la verificación de las 2 de EPS SURA de Socorro, con su constancia;
+  - las ratificadas desde el 01-06 (`INFORME_TODO_23NOV.xlsx` y
+    `RATIFICADAS_23NOV.xlsx`).
+
+  Cuando lleguen, se cruzan con todo lo subido. Hay que confirmar tres
+  cosas: que las 763 de SANITAS del 17-11 ya no salen, qué código tienen las
+  devoluciones FE108237 y FE96275 de Girón, y si hay ratificadas por
+  subsanar.
