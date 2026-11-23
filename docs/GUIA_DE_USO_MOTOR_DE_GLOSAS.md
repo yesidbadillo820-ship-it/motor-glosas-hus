@@ -476,6 +476,12 @@ vista. Antes caía siempre en «Abiertas», página 1. Cinco cosas que conviene 
 
 El gestor que abre un enlace con «Todas» ve las suyas, como siempre.
 
+**La glosa del enlace aparece aunque esté en otra página** (desde el 23-11-2026). Si
+el enlace dice página 1 y la glosa quedó en la 3 (porque entraron glosas nuevas, por
+ejemplo), la bandeja va a la página 3 y la marca. Si con esa pestaña y esos filtros la
+glosa no está en la lista (porque ya se cerró, o es de otra causal), lo dice arriba de
+la lista, y su ficha sigue abierta a la derecha.
+
 **Cada glosa de la lista** muestra:
 - la factura, la entidad, el código, el servicio y el valor;
 - los días hábiles que le quedan;
@@ -489,8 +495,18 @@ siguen con la página de al lado. **Enter** sobre una fila la abre. Mientras se 
 en un campo (el buscador, la entidad), J y K son letras y no mueven nada. La tecla **?**
 muestra todos los atajos.
 
+Desde el 23-11-2026, la lista también se recorre con las flechas:
+- **↑** y **↓** pasan de fila en fila;
+- **Inicio** y **Fin** van a la primera y a la última;
+- la **barra espaciadora** abre la ficha, igual que Enter.
+
+El lector de pantalla dice en qué fila va. **Tab** sigue saltando como siempre.
+
 **Las páginas** (desde el 20-11-2026): abajo de la lista van los números («1 2 3 … 24»)
-para saltar a una página, además de las flechas.
+para saltar a una página, además de las flechas. Desde el 23-11-2026, al lado está
+**Ir a la página**: se escribe el número y se oprime Enter. Si el número pasa de la
+última página, va a la última. La dirección guarda la página, así que al recargar se
+queda ahí.
 
 **La ficha de la glosa:**
 
