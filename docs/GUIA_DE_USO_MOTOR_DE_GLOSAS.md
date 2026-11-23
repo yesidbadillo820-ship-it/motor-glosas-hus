@@ -2220,7 +2220,7 @@ hoy:
 | Qué pasa | Qué hace DAN |
 |---|---|
 | Entra al motor | Saluda con la mano. |
-| Se está analizando una glosa | Piensa (tres puntitos). |
+| El motor está trabajando: analiza una glosa (empiece como empiece: la flecha, la guía, Ctrl+Enter o «Analizar todos»), regenera el escrito o le pregunta a los soportes | Piensa (tres puntitos) mientras dura la espera. |
 | Sale el escrito | Se alegra: «¡Listo! Ya está el escrito. Revíselo antes de radicar». |
 | El análisis falla | Se preocupa (una gotita) y dice que abajo está qué pasó. |
 | Marca una glosa radicada en la Bandeja | Celebra con corazones. |

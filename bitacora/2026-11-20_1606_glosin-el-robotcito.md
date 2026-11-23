@@ -68,6 +68,25 @@ DAN».
 - Una prueba nueva revisa que ningún texto que se ve diga ya «Glosín». Con las
   páginas de antes falla.
 
+**Arreglo del 23-11: DAN piensa mientras se analiza.** Yesid mandó la captura de
+«Analizando la glosa… 0:04» con DAN quieto: «esta analizando la glosa pero no sale
+DAN pensando ni nada».
+- **Por qué:** pensaba con el clic en la flecha. Pero la flecha muchas veces no
+  analiza de una: primero abre la guía que pide los datos que faltan (la factura,
+  las fechas). El análisis arranca después, desde la guía, con Ctrl+Enter o con
+  «Analizar todos», sin ese clic.
+- **El arreglo:** piensa mientras está a la vista una espera del motor y deja de
+  pensar cuando se cierra. Vale para analizar, regenerar y preguntarle a los
+  soportes. Si el escrito sale, se alegra; si algo falla, se preocupa.
+- **De paso, dos cosas que se habían escapado:**
+  - el globo todavía decía «GLOSÍN» arriba; ya dice DAN;
+  - una prueba del saludo solo aceptaba «¡Buenas…»: en la mañana («¡Buenos
+    días») la batería habría salido ROJO.
+- **Cómo se comprobó:** en el navegador se lanza un análisis sin tocar la flecha,
+  con el motor demorado 2,5 segundos y contestando un error. DAN piensa durante
+  la espera y al final se preocupa. Con el código de antes, esa prueba y otras 9
+  fallan.
+
 #### PENDIENTE
 - **En el PC:** que los gestores lo vean y digan si acompaña o estorba. Se esconde
   a un clic, y el navegador recuerda esa elección.
@@ -99,3 +118,12 @@ DAN».
 - El nombre (PN-72): los textos de `static/glosin.js` y `static/index.html`, la
   guía (4.26) y `test_glosin_el_robotcito.py` (que se llama DAN y que ningún texto
   que se ve dice «Glosín»).
+- 23-11 (piensa al analizar):
+  - `static/index.html`: `glosinPiensa(si)`, llamada en `iniciarNarracion`,
+    `_esperaEnResultado` y `paPreguntarALosSoportes` (al abrir y al cerrar la
+    espera); el clic de la flecha ya no lo pone a pensar;
+  - `static/glosin.js`: `Glosin.dejarDePensar()`, que vuelve al reposo solo si
+    sigue pensando; el encabezado del globo dice DAN;
+  - `static/v2/v2-base.js`: el paso de arranque se llama `DAN`;
+  - `test_glosin_el_robotcito.py`: las tres esperas, el análisis sin clic en el
+    navegador, el nombre sin mirar mayúsculas y el saludo de cualquier hora.
