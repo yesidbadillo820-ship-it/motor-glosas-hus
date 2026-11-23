@@ -88,6 +88,12 @@ guardó ahí. Yesid corrió el bot con `--reporte-dgh` y salió:
 Esa corrida es la prueba con el caso real del cambio nuevo, con el share de
 verdad.
 
+**Batería completa: VERDE.** Corrió `bash scripts/verificar.sh` sobre
+`5b54e757`, que es el código del #1250. Terminó después de la fusión, así:
+- formato y errores, bien;
+- juego dorado, 297 de 297;
+- 31.937 pruebas pasaron y 153 se omitieron, en 16 minutos.
+
 #### PENDIENTE
 
 - El cargue en «Facturas Conciliadas»: el piloto con la 338198 y, si sale
