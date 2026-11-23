@@ -6293,10 +6293,16 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       reescribe esa misma glosa. Queda oculta, como las de PN-62.
     - Su escrito pasa al concepto también cuando después se re-analiza, se
       edita, se refina o se restaura una versión.
-    - Las que ya contestaban ese concepto aparte, con el mismo texto, se ocultan
-      al analizarlo otra vez. No se borra ninguna, y queda en «Auditoría».
-      - Si dos conceptos de la factura tienen los mismos datos, y por eso el
-        mismo texto, no se adivina de cuál era la vieja: queda como está.
+    - Las que ya contestaban ese concepto aparte se ocultan al analizarlo otra
+      vez. No se borra ninguna, y queda en «Auditoría». Son las de la misma
+      factura, el mismo código y la misma vuelta (una respuesta a la
+      ratificación no se junta con una primera respuesta), con el mismo texto o
+      el mismo valor del concepto.
+      - Si varios conceptos tienen el mismo código y el mismo valor (las dos VDRL
+        de la HUS0000574652), no se sabe de cuál era cada una. Se ocultan cuando
+        todos esos conceptos ya tienen su respuesta nueva: ahí sobran, sean de
+        cuál sean. Lo pidió la consulta de Yesid en el PC (#9475, #9477 y #9533 a
+        #9535).
       - Tampoco se toca una que ya se radicó en la EPS.
     - La glosa del libro queda RESPONDIDA cuando todos sus conceptos tienen
       respuesta, y LISTO solo si todos están listos. Si a uno le falta, queda NO
@@ -6311,6 +6317,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       valor completo, entre «los conceptos que este documento no responde».
     - PN-62 no cambia: su herramienta sigue sin tocar la glosa del libro. Ahora
       también deja enlazada cada glosa que une, y `--deshacer` la suelta.
+    - Con la misma factura salieron otros dos defectos, y se arreglaron igual:
+      - **La entidad.** La #9444 tenía guardado «SURA EPS», y es la ARL
+        (tercero SEGUROS DE VIDA SURAMERICANA S.A., NIT 890903790). Entró antes
+        del 17-11, cuando la importación todavía confundía «SURA» con
+        «SURAMERICANA». `tools/aseguradora_guardada_como_eps.py` les pone su
+        nombre a esas glosas: sin opciones solo lee; `--piloto`, una;
+        `--arreglar`, todas; `--deshacer` lo devuelve. Además:
+        - el motor reconoce SEGUROS DE VIDA SURAMERICANA como ARL;
+        - Analizar ya no escoge la primera entidad que esté dentro del nombre.
+      - **La etapa.** RESPUESTA se mostraba como «Segunda respuesta» y es la
+        respuesta de siempre: el motor la llama «RESPUESTA A GLOSA» y la trata
+        como la primera. Ahora dice «Respuesta a la glosa».
 
   *(23-11-2026 · chat de ese día · `app/services/respuesta_del_concepto.py` ·
   `bitacora/2026-11-23_1630_la-factura-sale-una-sola-vez-en-la-bandeja.md`)*
