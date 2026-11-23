@@ -595,6 +595,7 @@ def exportar_xlsx(
     from app.services.excel_radicable import (
         ENCABEZADO_SIN_RESPUESTA,
         SinRespuestasParaRadicar,
+        encabezados_con_instrucciones,
         generar_excel_radicable_detallado,
     )
 
@@ -632,12 +633,17 @@ def exportar_xlsx(
     # las glosas filtradas, contaba como exportadas las que quedaron por fuera
     # por seguir sin respuesta, y decía «exportado» aunque la respuesta fuera
     # un 409 sin archivo. Así cada número del registro se puede rastrear.
-    def _auditar(exportadas: int, sin_respuesta: int, hubo_archivo: bool = True) -> None:
+    def _auditar(
+        exportadas: int, sin_respuesta: int, hubo_archivo: bool = True, con_instrucciones: int = 0
+    ) -> None:
         detalle = f"Registros exportados: {exportadas} (formato radicable)"
         if sin_respuesta == 1:
             detalle += " · 1 glosa sin respuesta quedó por fuera"
         elif sin_respuesta:
             detalle += f" · {sin_respuesta} glosas sin respuesta quedaron por fuera"
+        # 23-11-2026 (P-232): las que traen instrucciones del motor, aparte.
+        if con_instrucciones:
+            detalle += f" · {con_instrucciones} por fuera por instrucciones del motor"
         if not hubo_archivo:
             detalle += " · no se generó archivo"
         AuditRepository(db).registrar(
@@ -653,7 +659,12 @@ def exportar_xlsx(
     except SinRespuestasParaRadicar as e:
         # 14-10-2026: todas las glosas filtradas siguen sin respuesta (dictamen
         # vacío o con el letrero del importador). No se baja un archivo vacío.
-        _auditar(0, e.glosas_sin_respuesta, hubo_archivo=False)
+        _auditar(
+            0,
+            e.glosas_sin_respuesta,
+            hubo_archivo=False,
+            con_instrucciones=len(e.con_instrucciones),
+        )
         raise HTTPException(status_code=409, detail=str(e)) from e
     except Exception as e:
         # Si el generador radicable falla por cualquier razón (lote vacío,
@@ -664,7 +675,11 @@ def exportar_xlsx(
             detail=f"No se pudo generar el Excel radicable: {e}",
         ) from e
 
-    _auditar(resultado.glosas_en_el_archivo, resultado.glosas_sin_respuesta)
+    _auditar(
+        resultado.glosas_en_el_archivo,
+        resultado.glosas_sin_respuesta,
+        con_instrucciones=len(resultado.con_instrucciones),
+    )
     return StreamingResponse(
         BytesIO(resultado.contenido),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -673,6 +688,8 @@ def exportar_xlsx(
             # Cuántas glosas quedaron por fuera por seguir sin respuesta: la
             # pantalla del historial lo avisa después de descargar.
             ENCABEZADO_SIN_RESPUESTA: str(resultado.glosas_sin_respuesta),
+            # Y las que traen instrucciones del motor (P-232), como el Formato DGH.
+            **encabezados_con_instrucciones(resultado.con_instrucciones),
         },
     )
 
@@ -6524,6 +6541,7 @@ def descargar_excel_radicable_recepcion(
         ENCABEZADO_SIN_RESPUESTA,
         NombresDelZip,
         SinRespuestasParaRadicar,
+        encabezados_con_instrucciones,
         entidades_del_lote,
         generar_excel_radicable_detallado,
         mensaje_sin_respuestas,
@@ -6565,10 +6583,13 @@ def descargar_excel_radicable_recepcion(
             headers={
                 "Content-Disposition": f'attachment; filename="{r.nombre}"',
                 ENCABEZADO_SIN_RESPUESTA: str(r.glosas_sin_respuesta),
+                # P-232: las que traen instrucciones del motor, como en el DGH.
+                **encabezados_con_instrucciones(r.con_instrucciones),
             },
         )
 
     sin_respuesta = 0
+    con_instrucciones: list[dict] = []
     archivos = 0
     # 14-10-2026 (revisión en contra): las entidades que se quedan sin archivo
     # se nombran en ENCABEZADO_ENTIDADES_SIN_RESPUESTA, y dos entidades con la
@@ -6585,13 +6606,15 @@ def descargar_excel_radicable_recepcion(
             except SinRespuestasParaRadicar as e:
                 # Esa entidad no tiene nada contestado: no se le arma archivo.
                 sin_respuesta += e.glosas_sin_respuesta
+                con_instrucciones += e.con_instrucciones
                 entidades_sin_archivo.append(ent["eps"])
                 continue
             sin_respuesta += r.glosas_sin_respuesta
+            con_instrucciones += r.con_instrucciones
             z.writestr(nombres.para(r.nombre, ent), r.contenido)
             archivos += 1
     if not archivos:
-        raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta))
+        raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta, len(con_instrucciones)))
     buffer.seek(0)
     zip_nombre = f"RADICABLES_{archivos}_ENTIDADES_HUS.zip"
     logger.info(
@@ -6607,6 +6630,7 @@ def descargar_excel_radicable_recepcion(
             "Content-Disposition": f'attachment; filename="{zip_nombre}"',
             ENCABEZADO_SIN_RESPUESTA: str(sin_respuesta),
             ENCABEZADO_ENTIDADES_SIN_RESPUESTA: valor_encabezado_entidades(entidades_sin_archivo),
+            **encabezados_con_instrucciones(con_instrucciones),
         },
     )
 
