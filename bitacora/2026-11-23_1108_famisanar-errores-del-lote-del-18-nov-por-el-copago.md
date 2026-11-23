@@ -28,40 +28,79 @@ servicios facturados dgh».
     PICOSULFATO $281.200 → $260.881.
 - Lo que no se toma por un tope: el 4.515 es la DIPIRONA (3 × 1.700, al 88,5 %
   con el redondeo de DGH) y no la DEXTROSA, que con copago daría 4.514.
+- El export del 18-NOV (`SERVICIOS_FACTURADOS_DGH_22.xlsx`) trae 4.436
+  facturas, entre ellas las 16 del lote del 11-NOV, con los mismos códigos,
+  valores y saldos. Solo cambian las tildes de algunos nombres CUPS.
 
-**Lo que se entregó** (en el chat, no en el repositorio):
-- `OBJECIONES_FAMISANAR_18112026.xlsx`, el archivo COMPLETO para volver a
-  subir (DGH-01): 62 renglones, $2.876.383, fechas del 23/11/2026 (el
-  cargue, G-01; el de antes traía el 18/11).
-  - Cambian 25 valores, todos con su texto en el CRDOBSERV.
-  - Cada renglón queda con lo que paga FAMISANAR por su línea, la del mismo
-    valor facturado. Por ejemplo, las seis DIPIRONAS de $5.100 quedan en
-    $4.515 cada una.
-  - Son $63.217 menos que lo que objetó FAMISANAR (DGH-09).
-- `CRUCE_FAMISANAR_18112026.xlsx`, con la hoja VALOR_AJUSTADO: los 25
-  renglones, con el antes, el después, el mensaje de DGH y hasta dónde podría
-  llegar cada servicio.
-- `verificar_objeciones_dgh` lo da VERDE, con 0 errores.
+**Primera entrega (topada), que no sirvió.** 62 renglones por $2.876.383: cada
+renglón quedó con lo que paga FAMISANAR por su línea, $63.217 menos que lo
+glosado. Yesid: «en el archivo que me envio lo que hizo fue que quito los
+servicios y por ende ya no me coincide el valor de lo glosado».
 
-**Lo que no se sabe:** en cinco servicios de varias líneas, de las líneas que
-DGH no nombra se tomó lo mínimo (88,5 %). El total puede quedar corto, hasta
-$10.991. Con la factura de la entidad en DGH (FCRPFacturaEntidad) sale exacto
-(P-241).
+**Sus decisiones de ese día** (están en el registro):
+- Los dobles (DGH-19): «Si definitivamente el servicio esta doble vez cobrado y
+  en el excel de servicios facturados dgh solo esta una vez, que se tenga en
+  cuenta el item que esta por el valor total y dentro de la observacion se
+  coloca una nota que diga que también esta glosado por otro codigo pero no se
+  encuentra facturada la cantidad necesaria». Lo mandó dos veces.
+- El copago (OT-11): se le preguntó y escogió «Completar en insumos
+  (Recomendado)». Lo que DGH no deja objetar va en insumos y medicamentos de la
+  misma factura que FAMISANAR no glosó, como en AXA (OT-06), y el archivo da el
+  total de FAMISANAR.
+- El lote del 11-NOV: su regla de los dobles le aplicaba a la HUS0000577597. Se
+  le preguntó y escogió «Sí, rehágalo».
+- Al recibir los cuatro archivos (los dos lotes, cada uno con su CRUCE):
+  «unifiquelos en un solo», «que todo quede como siempre me envia».
 
-**Cómo se hizo:** con un guion de trabajo, fuera del repositorio. Es el del
-17-11, con dos arreglos:
-- reconoce la línea con una parte del copago;
-- prefiere el servicio donde el tope cuadra exacto.
+**Lo que se entregó al final** (en el chat, no en el repositorio): un solo par
+de archivos para los dos lotes, que reemplaza a los anteriores.
+- `OBJECIONES_FAMISANAR_23112026.xlsx`: 17 facturas (CDCONSEC del 1 al 17),
+  270 renglones, $12.426.362, fechas del 23/11/2026 (el cargue, G-01).
+  `verificar_objeciones_dgh` lo da VERDE, con 0 errores, contra el export del
+  18-NOV.
+  - Lote del 18-NOV: 65 renglones por $2.939.600, **cuadra**. Los $63.217 del
+    copago van en tres insumos que FAMISANAR no glosó: EXTENSIÓN EN Y (FMQ1921)
+    $40.179, EXTENSIÓN BIFURCADA (FMQ3606) $15.045 y EXTENSIÓN MICRO (FMQ3605)
+    $7.993, con CO0601.
+  - Lote del 11-NOV: 205 renglones por $9.486.762. Es el archivo del 17-11, con
+    tres cambios:
+    - la HUS0000580335 ya no queda corta: los $57.055 del copago van en la
+      HEPARINA (CO0701, $48.740) y el HUMIFICADOR (CO0601, $8.315). La pregunta
+      solo hablaba del 18-NOV, y se le avisó;
+    - en la HUS0000577597 salen dos interconsultas de $159.900 (su regla de los
+      dobles), y las dos que quedan llevan la nota;
+    - las fechas pasan al 23/11/2026.
+    - **NO CUADRA por $319.800**: son esas dos interconsultas. En el cargue del
+      11-NOV DGH no había rechazado esa factura (era el documento 10, y los 10
+      mensajes fueron del 15), y se le avisó.
+- `CRUCE_FAMISANAR_23112026.xlsx`, con sus tres hojas de siempre:
+  - CRUCE: un renglón por cada renglón del OBJECIONES, con el valor que va;
+  - REVISAR: 49 renglones, cada uno con su explicación en «Qué revisar»: 35
+    ajustados por el copago, 5 completados en otros suministros, los 2 dobles
+    con nota, los 2 que no van en el archivo y los 5 que ya marcaba el botón;
+  - RESUMEN: por factura, y abajo lo glosado contra lo que va, lote por lote.
 
-Con el lote del 11-NOV da el mismo archivo que se entregó. El motor no cambió.
+**Cómo se hizo:** con cuatro guiones de trabajo, fuera del repositorio. El motor
+no cambió.
+- `topar2.py`: pone el tope que dice DGH, renglón por renglón.
+- `completar.py`: completa lo topado en otros suministros con cupo.
+- `dobles.py`: aplica la regla de los dobles.
+- `unificar.py`: junta los lotes en un solo par de archivos.
 
 #### PENDIENTE
-- P-241, que decida Yesid: si se pide la factura de DGH cuando hay copago, o
-  se sube con el 88,5 %.
-- El resultado del nuevo cargue.
+- El resultado del cargue del archivo único.
+- Detalles de DGH-19 que propuso Claude y Yesid no ha confirmado: qué renglón
+  se queda cuando los dos van por el valor completo con códigos distintos (hoy,
+  el primero del archivo).
+- Lo que propuso Claude en OT-11 para completar (la misma clase primero, el
+  cupo al 88,5 %, CO0601 y CO0701): falta que lo confirme.
 
 #### LO QUE SIGUE
 - Ya van dos lotes de FAMISANAR rechazados por el copago. Proponerle a Yesid
-  que el botón reciba el archivo de errores de DGH y ponga estos topes solo,
-  y que avise de una vez cuando una factura tiene copago (el saldo menor que
-  lo facturado).
+  que el botón haga solo lo que hicieron estos guiones:
+  - avisar de una vez cuando una factura tiene copago (el saldo menor que lo
+    facturado);
+  - recibir el archivo de errores de DGH y poner el tope;
+  - completar en otros suministros;
+  - aplicar la regla de los dobles.
+  Toca el bot de FAMISANAR, y hace falta su visto bueno.

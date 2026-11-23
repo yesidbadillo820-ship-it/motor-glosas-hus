@@ -58,6 +58,10 @@ rechazó en este cargue, y se dejó como está (regla 5; dato en P-161).
   el 88,5 %.
 - El resultado del nuevo cargue. Si DGH rechaza la HUS0000577597 al grabar,
   se ajusta con ese archivo de errores y se entrega otra vez completo.
+- **Cerrado el 23-11:** P-241 y P-161 los decidió Yesid (OT-11 y DGH-19). Este
+  lote se rehízo y se juntó con el del 18-NOV en un solo archivo,
+  `OBJECIONES_FAMISANAR_23112026.xlsx`. El detalle está en
+  `bitacora/2026-11-23_1108_famisanar-errores-del-lote-del-18-nov-por-el-copago.md`.
 
 #### LO QUE SIGUE
 - Proponerle a Yesid que el botón avise de una vez cuando una factura tiene
