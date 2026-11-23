@@ -294,6 +294,32 @@ Pío». Quedó como LC-02 en `docs/DECISIONES_DEL_AUDITOR.md`.
     banano, mango y fresas;
   - en la página 4, el espejo va sin reflejo, para que no salgan dos Titos.
 
+**El cuento de Tito armado (23-11, noche).**
+- **Lo que mandó:** un ZIP, sin texto, con las 6 páginas y la hoja de objetos, en tamaño
+  completo.
+- **La revisión:**
+  - Tito tiene dos brazos y dos patas en todas;
+  - en la página 3 hay un banano, un mango y tres fresas;
+  - en la 4 hay un solo Tito y el espejo no tiene reflejo;
+  - ninguna trae la estrellita de Gemini.
+- **El fondo sencillo funcionó:** la línea cubre entre el 10 % y el 14 % de la página, como en
+  Pío. En Paco cubría entre el 22 % y el 25 %.
+- **El cuento:**
+  - cada página lleva, para colorear, el dibujo del objeto del hábito: la toalla, el jabón,
+    el banano, el cepillo, el vaso y la almohada;
+  - la actividad «Mis buenos hábitos» es una tabla de la semana, de lunes a domingo, para
+    marcar cada hábito cumplido;
+  - en la actividad «Une cada cosa con lo que hace Tito» se une un dibujo con otro dibujo,
+    para los niños que todavía no leen;
+  - la página para el adulto trae un dato del oso de anteojos.
+- **Cambio que hizo Claude al texto de la página 5:** decía «juega en el parque con sus
+  amigos», pero en el dibujo Tito está solo con su pelota. Quedó «juega en el parque con su
+  pelota».
+- **Se entregaron** `TITO_vista_previa.pdf`, de 10 páginas, y `TITO_para_imprimir_KDP.pdf`, de
+  20. Los dibujos quedan entre 395 y 432 puntos por pulgada.
+- **Código nuevo, en la carpeta temporal del chat:** `armar_tito.py`.
+- **Se le dieron en el chat las 7 indicaciones de Chiga**, con el fondo sencillo (LC-02).
+
 #### PENDIENTE
 
 - **Que Yesid confirme** el título y la edad del círculo, que propuso Claude.
@@ -301,11 +327,11 @@ Pío». Quedó como LC-02 en `docs/DECISIONES_DEL_AUDITOR.md`.
   el Pío de la portada (lo propuso Claude).
 - **Que Yesid decida** si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta
   personal.
-- **Las páginas de los cuentos 3, 4 y 5** (Tito, Chiga y Sami): las fichas ya están. Al final,
-  la cubierta con el número real de páginas.
+- **Las páginas de los cuentos 4 y 5** (Chiga y Sami): las fichas ya están. Al final, la
+  cubierta con el número real de páginas.
 
 #### LO QUE SIGUE
 
-- Las 6 páginas de Tito y su hoja de objetos: las indicaciones ya se le dieron en el chat.
-  Cuando lleguen, se revisan, se limpian y se arma el cuento 3. Después, Chiga y Sami.
+- Las 6 páginas de Chiga y su hoja de objetos: las indicaciones ya se le dieron en el chat.
+  Cuando lleguen, se revisan, se limpian y se arma el cuento 4. Después, Sami.
 - Al final, sacar la cubierta con el número real de páginas.
