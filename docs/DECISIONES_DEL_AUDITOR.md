@@ -377,6 +377,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
     `--con-ia-de-pago`, y con esa orden dice antes cuántos casos van a Claude y
     cuánto costaría. **Con un comando que gaste en IA de pago se da la cuenta en
     dólares, además del tiempo.**
+- **G-54 · Lo que se copia y pega va en el chat, no en un .txt.** Yesid,
+  23-11-2026, con las indicaciones para Gemini de los cuentos para colorear:
+  «ahora que le digo desde este chat no me mande txt que no leere». → *Sin
+  preguntar:* lo que él tenga que pegar en otra herramienta (indicaciones,
+  textos, mensajes) se le da en el chat, en recuadros listos para copiar, uno
+  por paso. No se le manda en un archivo .txt.
+  *(23-11-2026 · chat de ese día ·
+  `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-investigacion-y-prue.md`)*
 
 ### 1.4 Cómo se trabaja y se entrega
 

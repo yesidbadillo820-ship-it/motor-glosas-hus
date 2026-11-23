@@ -149,6 +149,9 @@ como lo hariamos para que todas las imagenes concuerde la una de la otra».
   personal. Se le avisó que conviene una cuenta personal: las cuentas de trabajo suelen
   prohibir el uso para fines propios, y lo creado ahí puede quedar como del hospital. La
   decisión es de él.
+- **La página 1 ya salió bien con la corrección.** Yesid pidió: «ahora que le digo desde este
+  chat no me mande txt que no leere». Desde ahí, las indicaciones van en el chat, en recuadros
+  para copiar, y nunca en un .txt. Quedó como G-54 en `docs/DECISIONES_DEL_AUDITOR.md`.
 - **El dibujo del nido en alta resolución:** se puede hacer copiando un diseño y cambiándole el
   dibujo, pero guardar el cambio necesita su aprobación. Si no, que lo descargue él de Canva.
 - **El código está solo en la carpeta temporal del chat** (lo decidió así). Si el chat se
