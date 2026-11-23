@@ -859,6 +859,26 @@
     return { principales: principales, mas: mas };
   }
 
+  // P-236, punto 4 (PN-79; Yesid, 23-11-2026: «Explicarla (Recomendado)»). La
+  // revisión del 20-11 (F-14): la «Confianza 82 % · alto» salía sin decir de qué
+  // está hecha ni para qué sirve. Las siete piezas y sus pesos son los de
+  // `app/services/confidence_scorer.calcular_confianza`; los niveles, los del
+  // código (alto desde 0,70; medio desde 0,50) y el techo de 0,69 con el escrito
+  // NO LISTO (`bajar_por_bloqueo`).
+  var QUE_ES_LA_CONFIANZA =
+    '<details class="fx-que-es"><summary>¿Qué es?</summary><div>' +
+    '<p>Es la confianza del motor en el escrito, de 0 a 100. Se arma con siete piezas:</p><ul>' +
+    '<li>la cláusula del contrato vigente con la entidad (20);</li>' +
+    '<li>las normas y las citas legales verificadas (20);</li>' +
+    '<li>un precedente: una glosa parecida ya levantada (15);</li>' +
+    '<li>la calidad del escrito (15);</li>' +
+    '<li>los soportes adjuntados (10);</li>' +
+    '<li>los datos verificados contra la base, sin diferencias (10);</li>' +
+    '<li>los valores numéricos consistentes (10).</li></ul>' +
+    '<p>Alto, desde 70; medio, de 50 a 69; bajo, menos de 50. Si el motor no deja radicar el escrito, no pasa de 69.</p>' +
+    '<p><b>Sirve para priorizar la revisión, no para decidir si se radica:</b> eso lo dice «Listo / No listo».</p>' +
+    '</div></details>';
+
   function pintarFicha(cont, caja, f) {
     var c = f.caso, v = f.valores, ver = f.veredicto;
     var verd = VEREDICTO[ver.estado] || VEREDICTO.SIN_CALIFICAR;
@@ -915,7 +935,9 @@
       // Banda del veredicto
       '<section class="fx-banda fx-banda-' + verd.tono + '" aria-label="Lo que dice el motor del escrito">' +
       '<div class="fx-banda-cab">' + icono(verd.ico) + '<h2>' + esc(verd.texto) + '</h2>' +
-      (ver.confianza !== null && ver.confianza !== undefined ? '<span class="fx-confianza">Confianza ' + Math.round(ver.confianza) + ' %' + (ver.confianza_nivel ? ' · ' + esc(ver.confianza_nivel) : '') + '</span>' : '') +
+      (ver.confianza !== null && ver.confianza !== undefined
+        ? '<div class="fx-confianza">Confianza ' + Math.round(ver.confianza) + ' %' + (ver.confianza_nivel ? ' · ' + esc(ver.confianza_nivel) : '') + QUE_ES_LA_CONFIANZA + '</div>'
+        : '') +
       '</div>' + detalle +
       (ver.calificado_en ? '<p class="fx-banda-pie">Calificado por el motor el ' + esc(V2.fechaHora(ver.calificado_en)) + '</p>' : '') + '</section>' +
       // Acciones

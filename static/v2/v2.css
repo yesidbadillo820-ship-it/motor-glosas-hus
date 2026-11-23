@@ -693,6 +693,14 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 .fx-banda-cab .v2-ico { width: 20px; height: 20px; }
 .fx-banda-cab h2 { margin: 0; font-size: calc(1.14rem * var(--letra, 1)); font-weight: 700; letter-spacing: -0.01em; }
 .fx-confianza { margin-left: auto; font-family: var(--font-mono); font-size: calc(.79rem * var(--letra, 1)); font-weight: 600; }
+/* P-236.4 (PN-79): el «¿Qué es?» de la Confianza, que abre un recuadro debajo. */
+.fx-confianza { position: relative; }
+.fx-que-es { display: inline-block; margin-left: 6px; }
+.fx-que-es > summary { cursor: pointer; list-style: none; color: var(--link); font-family: var(--font); font-weight: 500; text-decoration: underline; }
+.fx-que-es > summary::-webkit-details-marker { display: none; }
+.fx-que-es > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(380px, 80vw); padding: 10px 12px; background: var(--bg-card); color: var(--text); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--sh); font-family: var(--font); font-weight: 400; font-size: calc(.86rem * var(--letra, 1)); line-height: 1.5; }
+.fx-que-es > div p { margin: 0 0 6px; }
+.fx-que-es > div ul { margin: 0 0 6px; padding-left: 18px; }
 .fx-banda p { margin: 6px 0 0; font-size: calc(.93rem * var(--letra, 1)); }
 .fx-motivos, .fx-faltan { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: calc(.93rem * var(--letra, 1)); }
 .fx-motivos li { display: flex; gap: 7px; align-items: flex-start; }
