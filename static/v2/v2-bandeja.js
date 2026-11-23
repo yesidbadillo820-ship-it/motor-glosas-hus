@@ -581,7 +581,7 @@
           var servicio = [g.cups, g.servicio].filter(Boolean).join(' · ');
           return (
             '<a class="bj-fila' + (String(g.id) === String(elegida) ? ' bj-elegida' : '') + '" role="option" aria-selected="' +
-            (String(g.id) === String(elegida)) + '" href="' + esc(direccion(String(g.id))) + '" data-glosa="' + g.id + '">' +
+            (String(g.id) === String(elegida)) + '" id="bj-fila-' + g.id + '" href="' + esc(direccion(String(g.id))) + '" data-glosa="' + g.id + '">' +
             '<span class="bj-f1"><b class="v2-factura">' + esc(g.factura || '—') + '</b><span class="bj-entidad" title="' +
             esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad_corta || g.entidad || '—') + '</span>' +
             '<span class="v2-plata">' + V2.cop(g.valor_objetado) + '</span></span>' +
@@ -622,6 +622,16 @@
         elegirFila(cont, caja, a);
       };
     });
+    // T2.6 (encargo del 23-11-2026): la lista se recorre con el teclado.
+    var listbox = caja.querySelector('[role="listbox"]');
+    if (listbox) {
+      listbox.addEventListener('keydown', function (e) {
+        teclaEnLaLista(cont, caja, e);
+      });
+      listbox.addEventListener('focusin', function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('bj-fila')) listbox.setAttribute('aria-activedescendant', e.target.id);
+      });
+    }
     // T2.4: «Ir a la página»: un número fuera de las páginas va a la más cercana.
     var irA = caja.querySelector('[data-ir-a]');
     if (irA) {
@@ -711,6 +721,32 @@
         }
       })
       .catch(function () {}); // sin la ubicación, la lista queda como estaba
+  }
+
+  // T2.6 (encargo del 23-11-2026): las flechas mueven el foco de fila en fila,
+  // Inicio y Fin van a la primera y a la última, y Enter (lo de siempre en un
+  // enlace) o la barra espaciadora abren la ficha. El lector de pantalla oye en qué
+  // fila va (aria-activedescendant). Tab no se toca, y la fila sigue siendo un
+  // enlace (el clic del medio y «copiar enlace» dependen de eso).
+  function teclaEnLaLista(cont, caja, e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var filas = Array.prototype.slice.call(caja.querySelectorAll('.bj-fila'));
+    var i = filas.indexOf(document.activeElement);
+    if (i < 0) return;
+    var destino = null;
+    if (e.key === 'ArrowDown') destino = filas[Math.min(i + 1, filas.length - 1)];
+    else if (e.key === 'ArrowUp') destino = filas[Math.max(i - 1, 0)];
+    else if (e.key === 'Home') destino = filas[0];
+    else if (e.key === 'End') destino = filas[filas.length - 1];
+    else if (e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      elegirFila(cont, caja, filas[i]);
+      return;
+    } else return;
+    e.preventDefault();
+    enfocarFila(destino);
+    var listbox = caja.querySelector('[role="listbox"]');
+    if (listbox) listbox.setAttribute('aria-activedescendant', destino.id);
   }
 
   // La fila escogida: se marca y se abre su ficha.
