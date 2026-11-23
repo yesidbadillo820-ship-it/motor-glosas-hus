@@ -260,7 +260,7 @@
       // Y el buscador acepta también el número de la glosa (#8814) y el NIT.
       '<input class="v2-control bj-buscar" id="bj-q" type="search" placeholder="Factura, radicado, paciente, NIT o #glosa" aria-label="Buscar" value="' + esc(filtros.q) + '"/>' +
       '</div>' +
-      '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + V2.cargando('Trayendo las glosas…') + '</div></section>' +
+      '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + esqueletoDeLaLista() + '</div></section>' +
       '<section class="v2-ficha" id="bj-ficha" aria-label="Ficha de la glosa" aria-live="polite">' +
       '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Escoja una glosa', 'A la derecha sale todo lo del caso, listo para responder o radicar.') + '</div>' +
       '</section></div></div>';
@@ -509,7 +509,7 @@
   function cargarLista(cont) {
     var caja = cont.querySelector('#bj-lista');
     var mio = ++pedidoLista;
-    caja.innerHTML = V2.cargando('Trayendo las glosas…');
+    caja.innerHTML = esqueletoDeLaLista();
     api(rutaDeLaLista(30, filtros.pagina))
       .then(function (d) {
         if (mio !== pedidoLista) return; // llegó tarde: ya se pidió otra
@@ -534,6 +534,14 @@
   // 17-11-2026 (recorrido, paso 8): con «Abiertas» vacía y glosas ratificadas,
   // la pantalla decía «¡Todo al día!». Una ratificada no cuenta como abierta
   // (va a conciliación), pero está ahí con su fecha: se dice dónde verla.
+  // T1.6 (encargo del 23-11-2026): mientras llegan las glosas, ocho renglones del
+  // alto de una fila, para que la pantalla no salte al llegar los datos. Llevan su
+  // propia clase y no .bj-fila: el teclado y las pruebas cuentan las filas de verdad.
+  function esqueletoDeLaLista() {
+    var renglon = '<div class="bj-fila-esqueleto" aria-hidden="true"><span></span><span></span><span></span></div>';
+    return '<div class="v2-panel bj-esqueleto" role="status"><span class="v2-sr">Trayendo las glosas…</span>' + new Array(9).join(renglon) + '</div>';
+  }
+
   function vacioDeLaLista() {
     var conFiltro = filtros.q || filtros.entidad || filtros.causal;
     var abiertas = filtros.pestana === 'abiertas';
