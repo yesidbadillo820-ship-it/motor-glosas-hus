@@ -269,6 +269,7 @@
         filtros.entidad = cont.querySelector('#bj-entidad').value.trim();
         filtros.q = cont.querySelector('#bj-q').value.trim();
         filtros.pagina = 1;
+        igualarLaBarra(cont);
         fijarDireccion();
         cargarCifras(cont);
         cargarLista(cont);
@@ -291,6 +292,43 @@
   // Las entidades que el motor conoce (las de las glosas, las de las actas y
   // el catálogo), para la lista del filtro de entidad. Se piden una vez por
   // visita a la página; si no llegan, el campo sigue sirviendo a mano.
+  // T0.1 (encargo del 23-11-2026): la casilla de la entidad y la barra de arriba
+  // dicen lo mismo. La barra solo tiene nombres completos, así que:
+  // - si lo escrito es una entidad de la lista (sin importar mayúsculas, tildes
+  //   ni espacios de más), la casilla queda con su nombre y la barra la toma;
+  // - si es parte de un nombre, o nada, la barra queda en «Todas las entidades»
+  //   y la casilla sigue buscando por la parte escrita (F3, 20-11).
+  // El camino de la barra a la casilla ya existía (v2:entidad-de-arriba).
+  function igualarLaBarra(cont) {
+    var escrito = filtros.entidad;
+    if (!escrito) {
+      V2.fijarEntidad('');
+      return;
+    }
+    (entidadesConocidas || Promise.resolve([])).then(function (nombres) {
+      if (filtros.entidad !== escrito) return; // ya escribió otra cosa
+      var exacto =
+        nombres.filter(function (n) {
+          return nombreLimpio(n) === nombreLimpio(escrito);
+        })[0] || '';
+      V2.fijarEntidad(exacto);
+      if (exacto && exacto !== escrito) {
+        var casilla = cont.querySelector('#bj-entidad');
+        if (casilla && casilla.value.trim() === escrito) casilla.value = exacto;
+        filtros.entidad = exacto;
+        fijarDireccion();
+      }
+    });
+  }
+  function nombreLimpio(t) {
+    return String(t || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+  }
+
   var entidadesConocidas = null;
   function llenarEntidades(cont) {
     if (!entidadesConocidas) {

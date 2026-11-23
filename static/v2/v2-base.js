@@ -1176,6 +1176,30 @@
       return '';
     }
   };
+  // T0.1 (encargo del 23-11-2026): una pantalla deja la barra de arriba con la
+  // entidad que escogió (la Bandeja, con su casilla). Guarda la entidad como lo
+  // hace el cambio de la barra, pero sin avisar ni volver a pintar: la pantalla
+  // que la llama ya se está pintando con ella. '' es «Todas las entidades».
+  // El encargo la nombraba como si existiera; no existía.
+  V2.fijarEntidad = function (nombre) {
+    nombre = String(nombre || '').trim();
+    try {
+      if (nombre) sessionStorage.setItem('v2_entidad', nombre);
+      else sessionStorage.removeItem('v2_entidad');
+    } catch (e) {}
+    var sel = document.getElementById('v2-entidad');
+    if (!sel) return;
+    var esta = Array.prototype.some.call(sel.options, function (o) {
+      return o.value === nombre;
+    });
+    if (nombre && !esta) {
+      var o = document.createElement('option');
+      o.value = nombre;
+      o.textContent = nombre;
+      sel.appendChild(o);
+    }
+    sel.value = nombre;
+  };
   var entidadesPuestas = false;
   function llenarEntidades() {
     var sel = document.getElementById('v2-entidad');
