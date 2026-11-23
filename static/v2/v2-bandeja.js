@@ -920,8 +920,9 @@
     if (editor && (f.valores.aceptado || 0) > 0) mas.push({ k: 'nota', t: c.numero_nota_credito ? 'Editar la nota crédito' : 'Agregar la nota crédito', ico: 'nota' });
     mas.push({ k: 'conciliacion', t: 'Mesa de conciliación ↗', ico: 'conciliaciones' });
     if (coord) {
-      mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario' });
-      mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true });
+      // T3.4 (encargo del 23-11-2026): van juntas, debajo del rótulo «Zona delicada».
+      mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario', delicada: true });
+      mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true, delicada: true });
     }
     return { principales: principales, mas: mas };
   }
@@ -1016,8 +1017,12 @@
         ? '<div class="fx-mas"><button type="button" class="btn-secondary btn-sm fx-mas-btn" id="fx-mas-btn" aria-haspopup="menu" aria-expanded="false" ' +
           'aria-label="Más acciones" title="Más acciones">' + icono('mas_opciones') + '</button>' +
           '<div class="fx-menu oculto" role="menu" id="fx-menu">' +
-          acc.mas.map(function (a) {
-            return '<button type="button" role="menuitem" class="fx-menu-item' + (a.peligro ? ' fx-peligro' : '') + '" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
+          acc.mas.map(function (a, i) {
+            // T3.4: antes de la primera delicada, el separador con su rótulo.
+            var zona = a.delicada && !(i > 0 && acc.mas[i - 1].delicada)
+              ? '<div class="fx-menu-zona" role="separator" aria-label="Zona delicada">Zona delicada</div>'
+              : '';
+            return zona + '<button type="button" role="menuitem" class="fx-menu-item' + (a.peligro ? ' fx-peligro' : '') + '" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
           }).join('') + '</div></div>'
         : '') +
       '</div>' +
