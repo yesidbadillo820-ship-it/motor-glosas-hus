@@ -123,6 +123,11 @@ verdad.
   Las 112 del robot siguen pasando.
 - Lo mismo pudo pasar el 09-11 con la 337442 del acta 910, que también dio
   TIMEOUT. Sin su pantallazo no se puede afirmar.
+- **Batería completa del arreglo (PR #1253): VERDE.** Corrió sobre
+  `998f06e6` y terminó después de la fusión:
+  - formato y errores, bien;
+  - juego dorado, 297 de 297;
+  - 32.004 pruebas pasaron y 153 se omitieron, en 16 minutos.
 
 #### PENDIENTE
 
