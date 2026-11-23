@@ -117,6 +117,10 @@ _DICE_QUE_NO_SE_HIZO = re.compile(
 )
 
 
+# Lo que la entidad escribe cuando discute el precio y no la cantidad.
+_ALEGA_PRECIO = re.compile(r"\bMVC\b|MAYOR\s+VALOR|\bSOAT\b|TARIFA|PRECIO|VALOR\s+PACTADO|\bUVB\b")
+
+
 def clasificar(code, obs):
     g = code.upper()
     o = norm(obs).upper()
@@ -225,13 +229,19 @@ def clasificar(code, obs):
     # 7. Agotamiento de saldo / cupo.
     if "AGOTAMIENTO" in o and ("SALDO" in o or "CUPO" in o):
         return "TARIFA_SALDO"
-    # 8. Medicamento / insumo: justificación de uso o cantidad.
-    if "MEDICAMENTO" in o and (
-        "NO SE JUSTIFICA" in o
-        or "CANTIDAD" in o
-        or "NO SE EVIDENCIA" in o
-        or "SUMONISTRAD" in o
-        or "SUMINISTRAD" in o
+    # 8. Medicamento / insumo: justificación de uso o cantidad. 23-11-2026: si lo
+    # que escribió la entidad alega precio, es tarifa (regla 13) aunque el
+    # encabezado del DGH de una FA0701 diga «MEDICAMENTOS … CANTIDADES».
+    if (
+        "MEDICAMENTO" in o
+        and (
+            "NO SE JUSTIFICA" in o
+            or "CANTIDAD" in o
+            or "NO SE EVIDENCIA" in o
+            or "SUMONISTRAD" in o
+            or "SUMINISTRAD" in o
+        )
+        and not _ALEGA_PRECIO.search(todo_lo_que_dice_la_entidad(obs).upper())
     ):
         return "INSUMO_MEDICAMENTO"
     # 9-pre (23-11-2026). La entidad cuestiona el código facturado («NO GUARDA
@@ -763,11 +773,49 @@ def arg_aclaracion_del_codigo(obs="") -> str:
     return " ".join(partes)
 
 
-def arg_sin_contrato(t, obs="") -> tuple[str, bool]:
+# 23-11-2026: la plantilla INSUMO_MEDICAMENTO se escribió para el medio de
+# contraste (la AU0701 de julio y el iobitridol del Dispensario, FA0701), y la
+# regla 8 la daba a cualquier medicamento. Con el encabezado de una FA0701
+# («MEDICAMENTOS … CANTIDADES»), toda glosa de medicamentos decía «el medio de
+# contraste facturado…». El texto del contraste queda para el contraste: se
+# reconoce por lo que dice la glosa o por el nombre del servicio.
+_MEDIO_DE_CONTRASTE = re.compile(
+    r"CONTRASTE|\bIO(?:BITRIDOL|HEXOL|PAMIDOL|PROMIDA|VERSOL|DIXANOL|MEPROL)\b"
+    r"|\bGADO(?:LINIO|BUTROL|TERATO|PENTETATO|XETATO|BENATO)\b|\bBARIO\b"
+)
+MEDICAMENTO_SIN_CONTRASTE = (
+    "el medicamento facturado fue ordenado por el médico tratante para la atención del paciente, en "
+    "ejercicio de la autonomía profesional (Artículo 17 de la Ley 1751 de 2015), y su uso y su cantidad "
+    "se acreditan con la orden médica y el registro de administración de la historia clínica, donde se "
+    "verifica cada unidad facturada. [[PRUEBAS]]"
+)
+
+
+def es_medio_de_contraste(obs="", servicio="") -> bool:
+    return bool(_MEDIO_DE_CONTRASTE.search(norm(f"{obs} {servicio}").upper()))
+
+
+def arg_insumo_medicamento(obs="", servicio="") -> str:
+    """El texto del medio de contraste solo si es un medio de contraste."""
+    if es_medio_de_contraste(obs, servicio):
+        return arg("INSUMO_MEDICAMENTO")
+    return MEDICAMENTO_SIN_CONTRASTE
+
+
+def _arg_con_dato(t, obs="", servicio="") -> str:
+    """La plantilla de las que cambian con lo que dice la glosa; las demás, `arg`."""
+    if t == "ACLARACION_CODIGO":
+        return arg_aclaracion_del_codigo(obs)
+    if t == "INSUMO_MEDICAMENTO":
+        return arg_insumo_medicamento(obs, servicio)
+    return arg(t)
+
+
+def arg_sin_contrato(t, obs="", servicio="") -> tuple[str, bool]:
     """(argumento, ¿trae su propia petición?) para servicios desde el 31-07-2026."""
     if t == "TARIFA":
         return arg_tarifa_sin_contrato(obs)
-    texto = arg_aclaracion_del_codigo(obs) if t == "ACLARACION_CODIGO" else arg(t)
+    texto = _arg_con_dato(t, obs, servicio)
     if t in _SIN_CONTRATO:
         viejo, nuevo = _SIN_CONTRATO[t]
         viejo, nuevo = " ".join(viejo.split()), " ".join(nuevo.split())
@@ -862,9 +910,9 @@ def _poner_pruebas(texto: str, tipo: str) -> str:
     return " ".join(texto.replace(MARCA_PRUEBAS, oracion_de_las_pruebas(tipo)).split())
 
 
-def argumento(t, obs="", con_contrato=False) -> str:
+def argumento(t, obs="", con_contrato=False, servicio="") -> str:
     """El argumento de la plantilla tal como va en el escrito (sin la apertura)."""
-    return _argumento(t, obs, con_contrato)[0]
+    return _argumento(t, obs, con_contrato, servicio)[0]
 
 
 # 23-11-2026 (lote del Dispensario del 23-11, HUS0000576393 #4 y #5): la
@@ -886,12 +934,11 @@ def alega_reutilizable(obs) -> bool:
     return bool(_REUTILIZABLE.search(norm(obs)))
 
 
-def _argumento(t, obs, con_contrato) -> tuple[str, bool]:
+def _argumento(t, obs, con_contrato, servicio="") -> tuple[str, bool]:
     if con_contrato:
-        texto = arg_aclaracion_del_codigo(obs) if t == "ACLARACION_CODIGO" else arg(t)
-        con_peticion = False
+        texto, con_peticion = _arg_con_dato(t, obs, servicio), False
     else:
-        texto, con_peticion = arg_sin_contrato(t, obs)
+        texto, con_peticion = arg_sin_contrato(t, obs, servicio)
     if t == "TARIFA_DISPOSITIVO" and alega_reutilizable(obs):
         texto += " " + RESPUESTA_REUTILIZABLE
     return _poner_pruebas(texto, t), con_peticion
@@ -908,7 +955,7 @@ def redactar(factura, code, cups, serv, valor, obs, con_contrato=False):
     (DS-09): cita el Contrato 440-DIGSA/DMBUG-2025. Por defecto, sin él.
     """
     t = clasificar(code, obs)
-    argumento_, con_peticion = _argumento(t, obs, con_contrato)
+    argumento_, con_peticion = _argumento(t, obs, con_contrato, servicio=serv)
     # DS-08: en las glosas de tarifas, ni siquiera el valor objetado; tampoco
     # cuando el escrito contesta además un mayor valor cobrado o la falta de acuerdo.
     sin_cifra = es_de_tarifas(code) or (
