@@ -168,9 +168,10 @@ verdad.
 - La 338297 (HUS452537): confirmar en el SIMED o con el pantallazo
   `sin_iframe_mensajes_post_verde` si quedó enviada, y guardar su pantallazo
   de cierre.
-- El robot: después de una falla, recargar la página antes de la siguiente
-  factura, o no dar por buena una YA_PROCESADA sin volver a filtrar.
-  Propuesto como tarea aparte.
+- ~~El robot: después de una falla, recargar la página antes de la siguiente
+  factura, o no dar por buena una YA_PROCESADA sin volver a filtrar.~~
+  Hecho el mismo 23-11: ver la nota
+  `2026-11-23_1559_robot-de-notas-del-simed-sin-ya-procesada-falsas.md`.
 - Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
   por subir. Se mencionan en la bitácora la 336132, la 336292, la 337493 y la
   337521.
