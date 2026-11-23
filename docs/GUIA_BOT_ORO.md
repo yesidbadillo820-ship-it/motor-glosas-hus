@@ -81,6 +81,7 @@ py -m mercados.oro actualizar      # vuelve a bajar todo aunque la copia esté v
 py -m mercados.oro exportar        # la página para el celular (static/oro)
 py -m mercados.oro banco           # 1.172 variantes de estrategias medidas en el oro (sección 10)
 py -m mercados.oro fondeo DON-55-20-intradia-ambos-s2   # el reto de una cuenta de fondeo
+py -m mercados.oro videos "D:\USUARIO CARTERA\Documents\ORO HistData"   # los videos (sección 11)
 ```
 
 Opciones que sirven en casi todos:
@@ -547,15 +548,160 @@ reto es una decisión con plata, y es del auditor (G-47).
    vigiladas.
 
 Las estrategias de una hora o de minutos (scalping, «smart money», ruptura de
-Londres…) no se pueden medir con velas diarias. Con el histórico de MetaTrader
-en M15 o H1 (`--csv`) sí, y ese sería el siguiente paso.
+Londres…) no se pueden medir con velas diarias. Desde el 23-11-2026 se miden con
+velas de 1 minuto: ver la sección 11.
 
-## 11. Lo que todavía no hace
+## 11. Las estrategias de los videos, medidas en minutos (23-11-2026)
+
+**Lo que pidió Yesid.** Analizar tres videos de YouTube «para aplicarlos en
+nuestro agente de análisis de mercado y hacerlo aún más eficiente y
+productivo»:
+
+1. «La mejor estrategia de trading con ICT en el oro» (15 minutos). Una
+   operación al día, entre las 20:00 y las 22:00 de Nueva York. Antes de las
+   20:00 se marcan el último máximo y el último mínimo de 15 minutos. Cuando el
+   precio barre uno de los dos, se baja a 1 minuto y se espera el cambio de
+   estructura. Se entra a mercado o en el order block, con objetivo a 2 veces el
+   riesgo y el stop a la entrada cuando va 1 vez a favor. El propio autor dice
+   al final que no le ha hecho la prueba histórica.
+2. «Cómo hacer scalping para ganar en el oro» (8 minutos, 1 minuto). Se espera
+   un cambio de movimiento y el retroceso al 61,8 % de Fibonacci del impulso, y
+   luego una vela de confirmación. El stop va un poco más allá de la mecha y el
+   objetivo en el final del impulso. El video invita a abrir cuenta en un bróker
+   con el enlace de la descripción (suele ser de afiliado; no se pudo
+   comprobar).
+3. «Manual del trader uniactivo XAUUSD», de Enigmatic Trading (72 minutos). No
+   trae una entrada, sino una forma de leer el oro: rangos, regímenes, el dólar
+   y la macro como filtros. Su base operativa es comprar después de una caída
+   rápida, cuando pierde fuerza, con un stop proporcional al rango (40 puntos
+   con un rango diario de 47), objetivo 1 a 1 y operaciones de 12 a 40 horas.
+
+**El comando.** Las tres se escribieron como reglas exactas en
+`mercados/oro/intradia.py`. Lo que cada video deja abierto (cuántas velas hacen
+un «máximo», qué es «caer demasiado rápido») está escrito en la ficha de cada
+regla. Como hay varias lecturas posibles, se prueban todas: 12 de ICT, 6 de
+Fibonacci y 6 de la caída. Todas cuentan para la corrección.
+
+```
+cd C:\motor-glosas\repo
+py -m mercados.oro videos "D:\USUARIO CARTERA\Documents\ORO HistData"
+```
+
+Se corre en una sesión normal, sin elevación. Con 17 años de velas de 1 minuto
+tarda unos 4 minutos, y avisa paso a paso. Deja dos CSV en la carpeta del día:
+
+- `videos_oro.csv`: una lectura por fila;
+- `videos_oro_operaciones.csv`: cada operación con su fecha y su hora de Nueva
+  York, para buscarla en el gráfico.
+
+Opciones: `--solo ict|fibo|caida`, `--azar 0` (sin las velas barajadas),
+`--diferencial` y `--swap`.
+
+**El histórico de minutos.** Yahoo solo da 30 días de velas de 1 minuto. El
+comando lee tres clases de archivo:
+
+- la exportación de MetaTrader 4;
+- la de MetaTrader 5 (Ver → Símbolos → Barras → Exportar);
+- los archivos gratuitos de HistData (`DAT_MT_XAUUSD_M1_<año>.csv`), uno por año
+  o una carpeta con todos.
+
+La medición del 23-11-2026 se hizo con los de HistData del 15-03-2009 al
+09-01-2026, 5,9 millones de velas. Se bajaron de una copia publicada en Hugging
+Face (`fokan/xauusd-2009-2026`): no es la página de HistData sino una copia que
+puso otra persona, pero los archivos traen la cabecera de HistData y la hora
+coincide con la de Yahoo (ver abajo). Para bajarlos en el PC, en PowerShell
+(unos 380 MB):
+
+```
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = 'SilentlyContinue'
+$destino = "D:\USUARIO CARTERA\Documents\ORO HistData"
+New-Item -ItemType Directory -Force $destino | Out-Null
+$base = "https://huggingface.co/datasets/fokan/xauusd-2009-2026/resolve/main"
+foreach ($a in @(2009..2025) + @("202601")) { Invoke-WebRequest "$base/DAT_MT_XAUUSD_M1_$a.csv" -OutFile "$destino\DAT_MT_XAUUSD_M1_$a.csv" -UseBasicParsing }
+```
+
+**La hora.** Ningún archivo dice en qué hora está, y la franja de ICT depende
+de eso. El oro cierra todos los días a las 17:00 de Nueva York (hasta 2014,
+a las 17:15), y el bot saca la hora de ese cierre, sesión por sesión. Con
+HistData salió:
+
+- la hora de Nueva York en 3.769 sesiones;
+- una hora menos en 149, las semanas en que Estados Unidos y Europa no han
+  cambiado de hora a la vez;
+- 56 cierres raros (caídas de los datos) que tomaron la hora de sus vecinos.
+
+La comprobación: las velas horarias del archivo coinciden con las de Yahoo en
+la misma hora, con una correlación de 0,96. Corridas una hora en cualquier
+sentido, la correlación da cerca de cero.
+
+**Cómo se mide.** Con la vara del banco (sección 10):
+
+- costo de 0,30 USD por onza en cada operación, y swap en las compras que pasan
+  la noche;
+- se escoge con 2009-2019 y se comprueba desde 2020;
+- la corrección por probar 24 lecturas a la vez: t de 3,08 o más;
+- dentro de una vela de 1 minuto, el stop cuenta antes que el objetivo.
+
+Las reglas de 1 y 15 minutos se comparan con las mismas velas barajadas dentro
+de cada hora. Así se conserva el precio de cada hora y se pierde el orden de
+los minutos, que es lo que dicen aprovechar. La de la caída se compara con
+comprar a cualquier hora con la misma salida, porque el oro subió de 900 a más
+de 4.000 dólares y casi cualquier compra ganó algo.
+
+Los resultados van en veces el riesgo (R): +2 R es ganar el doble de lo
+arriesgado y −1 R es tocar el stop. Arriesgando el 1 % de la cuenta por
+operación, 1 R es el 1 % de la cuenta.
+
+**Lo que dio (17 años, 23-11-2026).** Ninguna de las 24 lecturas pasa la
+corrección ni se sostiene desde 2020.
+
+- **ICT**: entre 30 y 192 operaciones al año, según la lectura. Llegan al
+  objetivo solo 25 a 28 de cada 100 (el video promete «un porcentaje de acierto
+  elevado»). Entrando a mercado, hasta 2019 dejaba +0,06 a +0,10 R por
+  operación antes de costos. En las velas barajadas daba +0,00 a +0,06, una
+  diferencia que no se distingue de la suerte. Desde 2020 ni eso: −0,06 a
+  −0,01 R aun sin costos. El stop mide apenas 1,13 a 1,27 USD, así que 0,30 de
+  costo son unos 0,25 R. Después de costos queda en −0,20 a −0,26 R por
+  operación, y en −0,19 a −0,27 desde 2020. Entrando en el order block, el stop
+  baja a unos 0,60 USD y queda en −0,57 a −0,69 R.
+- **Fibonacci 61,8 %**: entre 2.000 y 5.000 operaciones al año. Antes de costos
+  da −0,01 a −0,05 R, lo mismo que en las velas barajadas: no hay nada que
+  aprovechar ni sin costos. Después de costos, −0,37 a −0,94 R por operación.
+  Ganan 29 a 45 de cada 100, nunca 60.
+- **La caída rápida**: de 1 a 25 operaciones al año. Ganan 25 a 56 de cada 100
+  (la de 25 tiene solo 12 operaciones; casi todas rondan la mitad, y el video
+  habla de 55 a 60). Después de costos y swap deja −0,44 a +0,04 R por
+  operación hasta 2019 y −0,09 a +0,10 desde 2020. Comprar a cualquier hora con
+  la misma salida dio +0,02 y +0,07. Ninguna lectura le gana a eso: la mejor t
+  es 0,43.
+
+Esto no dice que nadie gane con estos videos. Dice que las reglas, tal como se
+explican, no tienen ventaja en 17 años de datos. Las cifras son repetibles:
+`py -m mercados.oro videos` con los mismos archivos da lo mismo.
+
+**Lo que sí se rescata del video largo (para leer el contexto, no para
+entrar):**
+
+- medir el oro por rangos: el stop tiene que ser proporcional a lo que se mueve
+  el oro en el plazo de la operación. El informe del día ya trae el ATR, la
+  volatilidad y el «stop por ATR»;
+- distinguir amplitud (cuánto va y viene) de desplazamiento (cuánto avanza en
+  una dirección). Eso se puede medir, y queda propuesto para el informe del día
+  (sección 12);
+- su advertencia de que el último año es «una anomalía estadística» dentro de
+  una serie más larga. Por eso el banco escoge con 2009-2019 y comprueba
+  después.
+
+## 12. Lo que todavía no hace
 
 - La relación con el dólar australiano (FBS, pág. 14) y los flujos diarios de
   los ETF de oro: faltan esas series.
-- Las estrategias de una hora o de minutos (FBS y LiteFinance): necesitan datos
-  intradía, y ahí los costos pesan mucho más.
+- Las estrategias de minutos de FBS y LiteFinance: el comando `videos` ya puede
+  medirlas, pero falta escribirlas como reglas.
+- El régimen del oro en el informe del día (expansión, normalización o
+  transición, con la proporción del movimiento que fue avance neto): lo
+  propuso Claude a partir del video largo; falta que Yesid lo pida.
 - El calendario de noticias (IPC, empleo, Reserva Federal).
 - Correr solo cada mañana: es una tarea programada, y esa decisión es del
   auditor (G-14).

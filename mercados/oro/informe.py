@@ -555,7 +555,13 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
 
 
 def _envolver(texto: str, ancho: int, sangria: str) -> list[str]:
-    palabras, lineas, actual = texto.split(), [], ""
+    palabras, lineas, actual = [], [], ""
+    for palabra in texto.split():
+        # El «%» no queda solo al comienzo de un renglón: va pegado a su número.
+        if palabras and palabra.startswith("%"):
+            palabras[-1] += " " + palabra
+        else:
+            palabras.append(palabra)
     for palabra in palabras:
         if actual and len(actual) + 1 + len(palabra) > ancho:
             lineas.append(sangria + actual)
@@ -800,3 +806,203 @@ def texto_fondeo(
         raya,
     ]
     return "\n".join(s)
+
+
+# ------------------------------------------------------- los videos (minutos)
+CABECERA_VIDEOS = (
+    "Lectura", "Video", "Regla", "Prueba: operaciones", "Prueba: % que gana",
+    "Prueba: R por operación (neto)", "Prueba: R por operación (antes de costos)", "Prueba: t",
+    "Prueba: % al año con 1 % de riesgo", "Prueba: riesgo mediano (USD por onza)",
+    "Prueba: R comprando a cualquier hora", "Comprobación: operaciones", "Comprobación: % que gana",
+    "Comprobación: R por operación (neto)", "Comprobación: R por operación (antes de costos)",
+    "Comprobación: t", "Comprobación: % al año con 1 % de riesgo",
+    "Comprobación: riesgo mediano (USD por onza)", "Comprobación: R comprando a cualquier hora",
+    "Pasa Bonferroni", "Pasa falsos descubrimientos", "Se sostiene en la comprobación",
+)  # fmt: skip
+CAMPOS_VIDEOS = (
+    "operaciones", "aciertos", "media_r", "media_r_bruta", "t", "anual", "riesgo_usd",
+    "media_r_referencia",
+)  # fmt: skip
+
+
+def csv_videos(ruta, filas: Sequence[dict]):
+    """Las lecturas de los videos, una por fila, para el Excel de Colombia."""
+    from pathlib import Path
+
+    from . import intradia
+
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    lineas = [";".join(CABECERA_VIDEOS)]
+    for f in filas:
+        celdas = [f["id"], intradia.FAMILIAS[f["familia"]], f["descripcion"]]
+        for periodo in ("prueba", "comprobacion"):
+            celdas += [f[periodo].get(c) for c in CAMPOS_VIDEOS]
+        celdas += [f.get("pasa_bonferroni"), f.get("pasa_fdr"), f.get("se_sostiene")]
+        lineas.append(";".join(_celda(c) for c in celdas))
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8-sig")
+    return ruta
+
+
+def csv_operaciones_videos(ruta, filas: Sequence[dict]):
+    """Cada operación de cada lectura, con la hora de Nueva York, para buscarla en el gráfico."""
+    from pathlib import Path
+
+    from . import intradia
+
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    lineas = [
+        "Lectura;Fecha (Nueva York);Hora de entrada;Lado;Entrada;Stop;Objetivo;Salida;"
+        "Fecha de salida;Hora de salida;Cómo salió;Riesgo (USD por onza);R neto;R antes de costos"
+    ]
+    for f in filas:
+        for o in f.get("operaciones", ()):
+            celdas = [
+                o.regla,
+                o.fecha.strftime("%d-%m-%Y"),
+                intradia.hora_de(o.entrada_ny),
+                "compra" if o.lado > 0 else "venta",
+                round(o.entrada, 3),
+                round(o.stop, 3),
+                round(o.objetivo, 3),
+                round(o.salida, 3),
+                intradia.fecha_de(o.salida_ny).strftime("%d-%m-%Y"),
+                intradia.hora_de(o.salida_ny),
+                o.motivo,
+                round(o.riesgo, 3),
+                round(o.r, 4),
+                round(o.r_bruto, 4),
+            ]
+            lineas.append(";".join(_celda(c) for c in celdas))
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8-sig")
+    return ruta
+
+
+def _minutos(paso: int) -> str:
+    return "1 minuto" if paso == 60 else f"{numero(paso / 60, 0)} minutos"
+
+
+def _rango(valores: Sequence[float], decimales: int = 2, con_signo: bool = True) -> str:
+    valores = [v for v in valores if v is not None]
+    if not valores:
+        return "—"
+    a, b = min(valores), max(valores)
+    f = (lambda x: signo(x, decimales, "")) if con_signo else (lambda x: numero(x, decimales))
+    return f(a) if round(a, decimales) == round(b, decimales) else f"{f(a)} a {f(b)}"
+
+
+def _al_anio(p: dict) -> str:
+    """El % al año con 1 % de riesgo por operación, dicho de forma que se entienda."""
+    if p["operaciones"] and p["anual"] <= -100:
+        return "la cuenta se pierde en menos de un año"
+    return f"{signo(p['anual'], 1)} al año"
+
+
+def texto_videos(resultado: dict) -> str:
+    """Las estrategias de los videos para la consola: por video, con lo que da la suerte al lado."""
+    from . import banco, intradia
+
+    raya = "─" * 70
+    filas, resumen = resultado["filas"], resultado["resumen"]
+    s = [
+        raya,
+        "  LAS ESTRATEGIAS DE LOS VIDEOS, MEDIDAS CON VELAS DE MINUTOS",
+        raya,
+        f"  {numero(resultado['velas'], 0)} velas de {_minutos(resultado['paso'])}, del "
+        f"{resultado['desde']:%d-%m-%Y} al {resultado['hasta']:%d-%m-%Y}. Datos: {resultado['origen']}.",
+        f"  Costo por operación: {numero(resultado['costo'])} USD por onza, ida y vuelta; las compras que",
+        f"  pasan la noche pagan un swap de {numero(resultado.get('swap', 0), 1)} % al año.",
+        "  Resultados en veces el riesgo (R): +2 R es ganar el doble de lo arriesgado; −1 R,",
+        "  tocar el stop. Arriesgando el 1 % de la cuenta por operación, 1 R es el 1 % de la cuenta.",
+        f"  Se escoge con {banco.PRUEBA[0].year}-{banco.PRUEBA[1].year} y se comprueba desde "
+        f"{banco.COMPROBACION[0].year}. Corrección por probar {numero(resumen['variantes'], 0)} lecturas a la vez:",
+        f"  t de {numero(resumen['z_bonferroni'])} o más (Bonferroni) o falsos descubrimientos al "
+        f"{numero(100 * resumen['fdr'], 0)} %.",
+        "",
+        f"  Pasan la corrección: {numero(resumen['pasan_bonferroni'], 0)} (Bonferroni) · "
+        f"{numero(resumen['pasan_fdr'], 0)} (falsos descubrimientos). Se sostienen desde "
+        f"{banco.COMPROBACION[0].year}: {numero(resumen['se_sostienen'], 0)}.",
+    ]
+    azar = resultado.get("azar") or []
+    for numero_video, (clave, nombre) in enumerate(intradia.FAMILIAS.items(), 1):
+        propias = [f for f in filas if f["familia"] == clave]
+        if not propias:
+            continue
+        prueba = [f["prueba"] for f in propias]
+        mejor = max(propias, key=lambda f: f["prueba"]["t"])
+        p, c = mejor["prueba"], mejor["comprobacion"]
+        s += [
+            "",
+            f"  {numero_video}. «{nombre}» — {len(propias)} lecturas",
+            f"     Ganan: {_rango([x['aciertos'] for x in prueba], 0, False)} de cada 100 operaciones · R por "
+            f"operación antes de costos: {_rango([x['media_r_bruta'] for x in prueba])}",
+            f"     y después de costos: {_rango([x['media_r'] for x in prueba])} "
+            f"(riesgo mediano: {_rango([x['riesgo_usd'] for x in prueba], 2, False)} USD por onza).",
+        ]
+        s += _envolver(
+            f"La de mayor t: {mejor['id']}: {numero(p['operaciones'], 0)} operaciones, gana el "
+            f"{numero(p['aciertos'], 1)} %, {signo(p['media_r'], 2, ' R')} cada una (t {numero(p['t'])}), "
+            f"{_al_anio(p)} | desde {banco.COMPROBACION[0].year}: {numero(c['operaciones'], 0)} operaciones, "
+            f"{signo(c['media_r'], 2, ' R')} cada una (t {numero(c['t'])}), {_al_anio(c)}.",
+            66,
+            "     ",
+        )
+        if clave == "caida":
+            refs = [x.get("media_r_referencia") for x in prueba]
+            ref_c = [f["comprobacion"].get("media_r_referencia") for f in propias]
+            s += _envolver(
+                f"Comprar a cualquier hora con la misma salida dio {_rango(refs)} R por operación entre "
+                f"{banco.PRUEBA[0].year} y {banco.PRUEBA[1].year} y {_rango(ref_c)} R desde "
+                f"{banco.COMPROBACION[0].year}: el oro subió. La t de esta familia mide cuánto le gana "
+                "la regla a eso.",
+                66,
+                "     ",
+            )
+        else:
+            suerte = [
+                f["prueba"]["media_r"] for a in azar for f in a["filas"] if f["familia"] == clave
+            ]
+            if suerte:
+                s += _envolver(
+                    f"Con las velas barajadas (la suerte), las mismas lecturas dan {_rango(suerte)} R por "
+                    "operación después de costos.",
+                    66,
+                    "     ",
+                )
+    s += ["", "  QUÉ QUIERE DECIR"]
+    s += _envolver(_veredicto_videos(resultado), 66, "    ")
+    s += [raya]
+    return "\n".join(s)
+
+
+def _veredicto_videos(resultado: dict) -> str:
+    """El veredicto, sacado de los números (no escrito de antemano)."""
+    from . import banco
+
+    filas, resumen = resultado["filas"], resultado["resumen"]
+    desde = banco.COMPROBACION[0].year
+    if resumen["se_sostienen"]:
+        nombres = ", ".join(f["id"] for f in filas if f.get("se_sostiene"))
+        return (
+            f"{nombres}: pasa la corrección y se sostiene desde {desde}. Antes de usarla con plata, "
+            "pruébela en una cuenta demo y compare lo que pasa con lo que dice aquí; la decisión es suya."
+        )
+    positivas = [
+        f["id"] for f in filas if f["prueba"]["media_r"] > 0 and f["comprobacion"]["media_r"] > 0
+    ]
+    texto = (
+        f"Ninguna de las {len(filas)} lecturas pasa la corrección ni se sostiene desde {desde}. "
+    )
+    if positivas:
+        texto += (
+            f"Algunas dejan algo después de costos en los dos periodos ({', '.join(positivas)}), "
+            "pero no lo bastante para distinguirlo de la suerte."
+        )
+    else:
+        texto += "Ninguna deja ganancia después de costos en los dos periodos."
+    anios = (resultado["hasta"] - resultado["desde"]).days / 365.25
+    return (
+        texto + f" Lo que prometen los videos no aparece en {numero(anios, 0)} años de velas. Esto "
+        "no dice que nadie gane con ellas: dice que las reglas, tal como se explican, no tienen ventaja."
+    )

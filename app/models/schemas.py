@@ -174,6 +174,18 @@ class GlosaGuardadaSinFactura(BaseModel):
     codigo_respuesta: Optional[str] = None
 
 
+class GlosaDelLibro(BaseModel):
+    """Dónde quedó la respuesta de un concepto (23-11-2026, PN-82): en la glosa
+    del libro de la factura, que es la que sale en la bandeja, una sola vez."""
+
+    id: int
+    factura: str = ""
+    concepto: int = 0  # cuál de sus conceptos es (1, 2, 3…)
+    de: int = 0  # cuántos conceptos tiene
+    contestados: int = 0  # cuántos ya tienen respuesta
+    ocultas: list[int] = []  # las glosas que salían aparte y se ocultaron
+
+
 class PistaDelSoporte(BaseModel):
     """Dónde PUEDE estar un soporte que el motor no nombró (MP-13).
 
@@ -360,6 +372,9 @@ class GlosaResult(BaseModel):
     # glosa guardada sin factura con el mismo texto, que este análisis no
     # reutilizó (`analizar.glosa_sin_factura_del_mismo_texto`). None si no hay.
     glosa_sin_factura_del_mismo_texto: Optional[GlosaGuardadaSinFactura] = None
+    # 23-11-2026 (PN-82): si este análisis contestó un concepto de la glosa del
+    # libro, cuál glosa y cuál concepto. La pantalla lo dice. None si no.
+    glosa_del_libro: Optional[GlosaDelLibro] = None
 
 
 class GlosaHistorialItem(BaseModel):
