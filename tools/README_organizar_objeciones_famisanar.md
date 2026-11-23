@@ -183,11 +183,15 @@ Con `--servicios-dgh`, el bot (y la pantalla «Objeciones DGH») hace además do
 cosas, con `tools/_topes_dgh.py`:
 
 - **Los dobles (DGH-19).** Si FAMISANAR glosó un servicio por su valor completo
-  más veces de las que está facturado en el export, queda un renglón por línea
-  facturada, con esta nota antes del `$valor` de `CRDOBSERV`: «NOTA: también
-  está glosado por otro código (FA0201 $159.900), pero no se encuentra
-  facturada la cantidad necesaria.» El que sobra sale del archivo y va al final
-  de la hoja REVISAR como «NO VA EN EL OBJECIONES».
+  y con la **misma** glosa más veces de las que está facturado en el export,
+  queda un renglón por línea facturada, con esta nota antes del `$valor` de
+  `CRDOBSERV`: «NOTA: también está glosado por otro código (FA0201 $159.900),
+  pero no se encuentra facturada la cantidad necesaria.» El que sobra sale del
+  archivo y va al final de la hoja REVISAR como «NO VA EN EL OBJECIONES». Con
+  glosas de códigos distintos van todas (23-11-2026).
+- **La glosa sin código** (las «AUD EXTRA») se completa primero con un servicio
+  de la clase que dice su código: 01 estancia, 02 consulta, 06 dispositivo, 07
+  medicamento (lote del 19-NOV, 23-11-2026).
 - **El copago.** Si el saldo de una factura (`SALDO_FACT`) es menor que lo
   facturado, avisa: DGH no deja objetar más de lo que paga FAMISANAR. Si DGH
   devolvió el cargue con «El VALOR OBJECION no puede ser mayor al valor del

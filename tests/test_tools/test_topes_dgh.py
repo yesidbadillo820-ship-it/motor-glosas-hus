@@ -263,18 +263,33 @@ class TestLosDobles:
         )
         assert trazas[0]["aviso"].startswith(td.AVISO_DOS_VECES)
 
-    def test_dos_codigos_de_glosa_en_un_servicio_de_una_linea(self):
-        """P-161: la HUS0000573073, por CL0801 y por SO0801, $131.500 cada una."""
+    def test_dos_codigos_de_glosa_en_un_servicio_de_una_linea_quedan_los_dos(self):
+        """P-161 y el lote FAMISANAR_19_NOV: el mismo estudio glosado por CL0801 y
+        por SO0801, por el valor completo cada uno. DGH mide cada glosa por
+        separado, y caben las dos. Yesid escogió «Dejar las dos glosas»
+        (23-11-2026): el archivo da el total de la entidad."""
         servicios = {FAC: [_linea("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)]}
         registros = [
             _registro("1", FAC, "CL0801", "954601H", 131500),
             _registro("1", FAC, "SO0801", "954601H", 131500),
         ]
         trazas = [_traza(r) for r in registros]
+        assert td.aplicar_dobles(registros, trazas, servicios) == []
+        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801", "SO0801"]
+        assert all("NOTA:" not in r["CRDOBSERV"] for r in registros)
+
+    def test_con_la_misma_glosa_repetida_y_otra_distinta_sale_solo_la_repetida(self):
+        servicios = {FAC: [_linea("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)]}
+        registros = [
+            _registro("1", FAC, "CL0801", "954601H", 131500),
+            _registro("1", FAC, "SO0801", "954601H", 131500),
+            _registro("1", FAC, "CL0801", "954601H", 131500),
+        ]
+        trazas = [_traza(r) for r in registros]
         salidas = td.aplicar_dobles(registros, trazas, servicios)
-        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801"]
-        assert "(SO0801 $131.500)" in registros[0]["CRDOBSERV"]
-        assert salidas[0]["codigo_objecion"] == "SO0801"
+        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801", "SO0801"]
+        assert [t["codigo_objecion"] for t in salidas] == ["CL0801"]
+        assert "(CL0801 $131.500)" in registros[0]["CRDOBSERV"]
 
     def test_dos_lineas_facturadas_no_es_doble(self):
         servicios = {

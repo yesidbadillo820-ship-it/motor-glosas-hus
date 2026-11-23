@@ -9,10 +9,14 @@ columnas del formato y, uno a uno, su traza del CRUCE. Hace tres cosas:
    una vez, que se tenga en cuenta el item que esta por el valor total y dentro
    de la observacion se coloca una nota que diga que también esta glosado por
    otro codigo pero no se encuentra facturada la cantidad necesaria».
-   Se cuenta por factura, servicio y valor: si hay más renglones con el valor
-   completo de una línea que líneas de ese valor en el export, quedan tantos
-   como líneas (los primeros del archivo), cada uno con la nota. Los demás
-   salen del archivo y van a REVISAR, con «NO VA EN EL OBJECIONES».
+   Se cuenta por factura, servicio, glosa y valor: si hay más renglones con el
+   valor completo de una línea que líneas de ese valor en el export, quedan
+   tantos como líneas (los primeros del archivo), cada uno con la nota. Los
+   demás salen del archivo y van a REVISAR, con «NO VA EN EL OBJECIONES».
+   Solo con la MISMA glosa: con dos códigos distintos (CL0801 y SO0801 sobre
+   el mismo estudio) DGH mide cada glosa por separado y caben las dos, y el
+   archivo da el total de la entidad. Lo escogió Yesid el 23-11-2026 («Dejar
+   las dos glosas», lote FAMISANAR_19_NOV).
 
 2. **El copago.** Cuando el paciente pagó copago, el saldo de la factura
    (`SALDO_FACT` del export) es menor que lo facturado, y DGH no deja objetar
@@ -263,15 +267,21 @@ def aplicar_dobles(
     for factura, suyas in servicios.items():
         for x in suyas:
             lineas[(factura, str(x.codigo or "").strip())][int(x.valor or 0)] += 1
-    grupos: dict[tuple[str, str, int], list[int]] = defaultdict(list)
+    # Solo la misma glosa: con códigos distintos caben las dos (23-11-2026).
+    grupos: dict[tuple[str, str, str, int], list[int]] = defaultdict(list)
     for p, r in enumerate(registros):
         if r.get("SLNSERPRO") in (None, ""):
             continue
-        clave = (str(r["CRNCXC"]), str(r["SLNSERPRO"]).strip(), int(r["CROVALOBJ"] or 0))
+        clave = (
+            str(r["CRNCXC"]),
+            str(r["SLNSERPRO"]).strip(),
+            str(r.get("CRNCONOBJ") or "").strip().upper(),
+            int(r["CROVALOBJ"] or 0),
+        )
         grupos[clave].append(p)
     sale: set[int] = set()
     salidas: list[dict] = []
-    for (factura, codigo, valor), posiciones in grupos.items():
+    for (factura, codigo, _glosa, valor), posiciones in grupos.items():
         hay = lineas[(factura, codigo)].get(valor, 0)
         if valor <= 0 or not hay or len(posiciones) <= hay:
             continue

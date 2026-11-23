@@ -2594,11 +2594,11 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 
 | Herramienta | Renglones | Qué hace (según el archivo) |
 |---|---:|---|
-| `_cruce_dgh` | 1342 | _cruce_dgh.py — Motor común para ubicar el servicio de una objeción en el DGH. |
+| `_cruce_dgh` | 1359 | _cruce_dgh.py — Motor común para ubicar el servicio de una objeción en el DGH. |
 | `_dinero` | 118 | Un solo lector de pesos colombianos para todos los bots de `tools/`. |
 | `_explorador_html` | 262 | Render del Explorador de Radicación (HTML autocontenido). |
 | `_tablero_html` | 472 | Render del tablero HTML de Radicación y Cartera (autocontenido). |
-| `_topes_dgh` | 870 | _topes_dgh.py — Lo que DGH no deja objetar: el copago y el servicio glosado de más. |
+| `_topes_dgh` | 880 | _topes_dgh.py — Lo que DGH no deja objetar: el copago y el servicio glosado de más. |
 | `adres/factura_lectura` | 145 | factura_lectura.py — Lectura de la Factura Electrónica DIAN (FEV XML). |
 | `adres/generar_fur_servicios` | 298 | generar_fur_servicios.py — Genera el Excel FUR SERVICIOS desde el RIPS. |
 | `adres/inspeccionar_soportes` | 307 | inspeccionar_soportes.py — Inventario y lectura de soportes de una factura (ADRES). |
@@ -2706,7 +2706,7 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `organizar_objeciones_dispensario` | 874 | organizar_objeciones_dispensario.py — PDF de auditoría del Dispensario → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_emssanar` | 1056 | organizar_objeciones_emssanar.py — Arma el Excel OBJECIONES (cargue DGH) desde los PDFs de objeción de EMSSANAR ("Objeción a Factura N° HUS..." generados por ripslink.app). |
 | `organizar_objeciones_familiar` | 1038 | organizar_objeciones_familiar.py — Objeciones de FAMILIAR → OBJECIONES (DGH). |
-| `organizar_objeciones_famisanar` | 1659 | organizar_objeciones_famisanar.py — Arma las objeciones de FAMISANAR en el formato de trabajo de 16 columnas (hoja OBJECIONES). |
+| `organizar_objeciones_famisanar` | 1712 | organizar_objeciones_famisanar.py — Arma las objeciones de FAMISANAR en el formato de trabajo de 16 columnas (hoja OBJECIONES). |
 | `organizar_objeciones_mundial` | 1197 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
 | `organizar_objeciones_mutual` | 809 | organizar_objeciones_mutual.py — Objeciones de MUTUAL SER → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_norsalud` | 848 | organizar_objeciones_norsalud.py — Objeciones de UT NORSALUD (PPL) → OBJECIONES (DGH). |
@@ -2800,7 +2800,7 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `verificar_detallado_ajustado` | 251 | verificar_detallado_ajustado.py — revisa el Excel que dejó el ajustador. |
 | `verificar_glosas` | 70 | Cuenta las glosas sin asumir el nombre de la tabla. |
 | `verificar_glosas_coosalud` | 234 | verificar_glosas_coosalud.py — ¿Qué facturas siguen pendientes en el portal? |
-| `verificar_objeciones_dgh` | 558 | verificar_objeciones_dgh.py — Revisa un OBJECIONES terminado antes de subirlo a DGH. |
+| `verificar_objeciones_dgh` | 564 | verificar_objeciones_dgh.py — Revisa un OBJECIONES terminado antes de subirlo a DGH. |
 | `verificar_radicacion` | 336 | verificar_radicacion.py — Verifica un lote ANTES de radicarlo ante la EPS, para PREVENIR glosas en vez de responderlas. |
 | `verificar_trabajo_hoy` | 485 | ¿Quedó bien instalado el trabajo del 19-08-2026? |
 
