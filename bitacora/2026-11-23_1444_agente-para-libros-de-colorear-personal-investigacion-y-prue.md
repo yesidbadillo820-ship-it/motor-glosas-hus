@@ -320,6 +320,31 @@ Pío». Quedó como LC-02 en `docs/DECISIONES_DEL_AUDITOR.md`.
 - **Código nuevo, en la carpeta temporal del chat:** `armar_tito.py`.
 - **Se le dieron en el chat las 7 indicaciones de Chiga**, con el fondo sencillo (LC-02).
 
+**Cómo publicar en KDP (23-11, noche).** Yesid preguntó «y ahora como publicar estos libro en
+kdp». Se le dio el paso a paso. Lo que se revisó ese día en las páginas oficiales:
+- **Regalías en Amazon.com** (página G201834330 de la ayuda de KDP): 50 % si el precio es de
+  9,98 dólares o menos, y 60 % desde 9,99. A eso se le resta lo que cuesta imprimirlo.
+- **Lo que cuesta imprimirlo** (G201834340): en tinta negra, de 24 a 110 páginas se paga solo
+  un valor fijo. En tamaño grande, como el carta, son 2,84 dólares por libro en Amazon.com.
+  - A 9,99 dólares quedan unos 3,15 dólares por libro, antes de impuestos.
+  - A 8,99 dólares quedan unos 1,66.
+  - Esas dos cuentas las hizo Claude con las tarifas de KDP.
+- **Impuestos** (G201274690 y la lista de tratados del IRS): las ventas de libros impresos en
+  Amazon.com tienen una retención del 30 % en Estados Unidos, salvo que el país tenga tratado.
+  Colombia no aparece en la lista de tratados del IRS, así que se le retiene el 30 %.
+- **Cómo pagan** (GJD7DFFX6X88AK46): Colombia no está en la lista de países de KDP. Para los
+  países que no están, KDP dice que «probablemente» no hace depósito ni transferencia, y que
+  paga con cheque de papel por correo.
+  - Lo propuso Claude, sin comprobar: hay autores que usan una cuenta en dólares a su nombre
+    en un país que sí tiene depósito. Hay que revisar las condiciones antes.
+- **Contenido hecho con IA** (G200672390): KDP pide declararlo. En este libro las dos cosas son
+  de IA: los textos los escribió Claude y los dibujos los hicieron Gemini y Canva.
+- **ISBN:** gratis para la tapa blanda (G201834170).
+- **Lo que falta del lado de Claude antes de publicar:**
+  - los cuentos de Chiga y Sami y el dibujo del nido de Pío;
+  - el PDF del interior completo, con las primeras páginas y los reversos en blanco;
+  - la cubierta con el número real de páginas.
+
 #### PENDIENTE
 
 - **Que Yesid confirme** el título y la edad del círculo, que propuso Claude.
@@ -335,3 +360,6 @@ Pío». Quedó como LC-02 en `docs/DECISIONES_DEL_AUDITOR.md`.
 - Las 6 páginas de Chiga y su hoja de objetos: las indicaciones ya se le dieron en el chat.
   Cuando lleguen, se revisan, se limpian y se arma el cuento 4. Después, Sami.
 - Al final, sacar la cubierta con el número real de páginas.
+- Cuando estén los cinco cuentos: armar el PDF del interior completo para KDP (portadilla,
+  página de derechos con la nota de IA, «Este libro pertenece a», índice, los 5 cuentos y los
+  reversos en blanco), y sacar la cubierta con ese número de páginas.
