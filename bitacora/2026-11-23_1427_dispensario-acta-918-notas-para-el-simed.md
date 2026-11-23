@@ -74,12 +74,60 @@ número interno. Aquí no hay share, así que el CUV y el XML se comprueban en
 el PC. Las pruebas del bot pasaron de 24 a 34. Las 10 nuevas fallan con el
 bot de antes.
 
+**En el PC, con el reporte (23-11, PR #1250 fusionado).** El reporte no
+estaba en Descargas: se le devolvió el mismo `notas_dispensario.xlsx` y lo
+guardó ahí. Yesid corrió el bot con `--reporte-dgh` y salió:
+- «Reporte del DGH, acta 918: 17 facturas con nota confirmada, por
+  $26.125.821»;
+- los 17 PDF leídos, cada uno con su nota electrónica, su nota interna y su
+  factura;
+- **«LISTAS PARA SUBIR: 17 de 17 notas, por $26.125.821»**: todas con CUV,
+  con el RIPS de la misma factura y con el valor del XML igual al del DGH;
+- piloto sugerido: la 338198 (HUS0000456714, $31.110).
+
+Esa corrida es la prueba con el caso real del cambio nuevo, con el share de
+verdad.
+
+**Batería completa: VERDE.** Corrió `bash scripts/verificar.sh` sobre
+`5b54e757`, que es el código del #1250. Terminó después de la fusión, así:
+- formato y errores, bien;
+- juego dorado, 297 de 297;
+- 31.937 pruebas pasaron y 153 se omitieron, en 16 minutos.
+
+**El piloto de la 338198 y el arreglo del robot del SIMED (23-11, tarde).**
+- **Primer intento (14:42):**
+  - La pasada 1 subió los tres soportes al 100 %. No quedaron «Activo»; el
+    robot dio Confirmar a la ventanita y no salió «RESULTADO DE ERRORES».
+  - La pasada 2 guardó la NCDGH338198 en la fila 1.
+  - La pasada 3 paró con TIMEOUT, porque el Enter sobre el buscador del
+    filtro no encontró la casilla.
+  - El pantallazo mostró la grilla ya filtrada en la HUS456714, con su fila
+    y el botón verde: el portal aplicó el filtro solo y cerró el buscador.
+- **Segundo intento (14:55):** paró en la pasada 1, buscando el campo de
+  antes. El pantallazo mostró la nota guardada como texto en la fila 1
+  («x NCDGH338198»), sin casilla, y las filas 2 a 6 como casillas vacías.
+  - El robot solo leía las casillas visibles y esperaba ver la de la fila 1.
+    Por eso creyó que la página no tenía tabla.
+  - Si la casilla escondida no hubiera estado, habría escrito la nota otra
+    vez en la fila 2. Habría quedado duplicada.
+- **El arreglo, en `tools/cargar_soportes_simed.py`:**
+  - lee también las casillas escondidas y el texto del renglón de cada botón
+    de soportes, para reconocer la nota guardada;
+  - espera a que la tabla esté, no a ver la primera casilla;
+  - si el portal aplica el filtro solo, sigue sin el Enter.
+- La HUS456714 quedó con la nota guardada y los soportes arriba, pero sin
+  enviar. La próxima corrida reconoce la nota, no la reescribe ni duplica los
+  soportes, y pulsa el botón verde.
+- Pruebas: 6 nuevas en `tests/test_tools/test_simed_tabla_de_notas.py`, con
+  la página como la mostraron las fotos. Las 6 fallan con el robot de antes.
+  Las 112 del robot siguen pasando.
+- Lo mismo pudo pasar el 09-11 con la 337442 del acta 910, que también dio
+  TIMEOUT. Sin su pantallazo no se puede afirmar.
+
 #### PENDIENTE
 
-- Que se fusione el PR del cambio y Yesid corra el autodespliegue con YA.
-- Que corra el paso 3 con `--reporte-dgh` y pegue la salida.
-- Después, el piloto (338198 o la que sugiera el bot) y el resto con la
-  lista. Nunca `--todas` (DS-23).
+- El cargue en «Facturas Conciliadas»: el piloto con la 338198 y, si sale
+  OK, el resto con `lista_notas_acta_918.csv`. Nunca `--todas` (DS-23).
 - Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
   por subir. Se mencionan en la bitácora la 336132, la 336292, la 337493 y la
   337521.
@@ -109,3 +157,12 @@ bot de antes.
   NCDGH.
 - `docs/DECISIONES_DEL_AUDITOR.md`: lo anterior, en DS-23, con la frase de
   Yesid.
+- `tools/cargar_soportes_simed.py`:
+  - `_filas_de_la_tabla()` lee las casillas escondidas con valor y el texto
+    del renglón de cada botón de soportes (`_texto_del_renglon`,
+    `_SEL_SOPORTES_TABLA`);
+  - `fila_de_la_nota()` espera la tabla «attached», hasta 10 s;
+  - `filtrar_por_factura()` no pulsa Enter si el buscador ya se cerró.
+- `tests/test_tools/test_simed_tabla_de_notas.py`: 6 pruebas nuevas.
+- `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: la nota guardada como texto y el
+  filtro que se aplica solo.
