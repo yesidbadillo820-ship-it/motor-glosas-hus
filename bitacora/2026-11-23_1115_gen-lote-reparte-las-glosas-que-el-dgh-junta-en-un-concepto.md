@@ -89,10 +89,16 @@ excel de parciales de la HUS0000574667».
 - El script que lo armó es `rehacer_parciales_574667.py`, en el scratchpad
   del lote. No se commitea, porque lleva datos reales.
 
+**Batería completa: VERDE.** Corrió `bash scripts/verificar.sh` sobre
+`4cb57782`, que es el código del #1240. Seguía corriendo cuando Yesid fusionó
+el PR, y terminó así:
+- formato y errores, bien;
+- juego dorado, 297 de 297;
+- 31.826 pruebas pasaron y 153 se omitieron, en 16 minutos.
+
 #### PENDIENTE
 
-- Batería completa (`bash scripts/verificar.sh`) sobre `4cb57782`, el código del
-  #1240: seguía corriendo cuando Yesid fusionó el PR. El resultado va aquí.
+- Nada de este frente. Lo de las parciales sigue en LO QUE SIGUE.
 
 #### LO QUE SIGUE
 
