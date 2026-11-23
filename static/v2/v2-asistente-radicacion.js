@@ -32,8 +32,10 @@
     saber: 'No pide una acción ahora.',
   };
   var TONO_DEL_DOCUMENTO = { 'VALIDADO': 'verde', 'CON OBSERVACIÓN': 'ambar', 'MAL NOMBRADO': 'rojo', 'DUPLICADO': 'morado', 'REVISIÓN HUMANA': 'ambar' };
-  var TONO_DEL_OBLIGATORIO = { 'ENCONTRADO': 'verde', 'DENTRO DEL ZIP': 'verde', 'VER LA NOTA': 'ambar', 'ES DE OTRA FACTURA': 'rojo', 'FALTA': 'rojo' };
-  var TONO_DEL_PAQUETE = { 'COMPLETO': 'verde', 'INCOMPLETO': 'rojo', 'PARA REVISAR': 'ambar', 'SIN ARCHIVOS EN Y:': 'ambar', 'NO SE PREPARÓ': 'ambar' };
+  // «NO SE PUDO MIRAR» y «NO SE PUDO REVISAR» (18-11-2026): el servidor no dejó
+  // abrir la carpeta de la factura. Van en ámbar, no en rojo: no es que falte.
+  var TONO_DEL_OBLIGATORIO = { 'ENCONTRADO': 'verde', 'DENTRO DEL ZIP': 'verde', 'VER LA NOTA': 'ambar', 'ES DE OTRA FACTURA': 'rojo', 'FALTA': 'rojo', 'NO SE PUDO MIRAR': 'ambar' };
+  var TONO_DEL_PAQUETE = { 'COMPLETO': 'verde', 'INCOMPLETO': 'rojo', 'PARA REVISAR': 'ambar', 'SIN ARCHIVOS EN Y:': 'ambar', 'NO SE PREPARÓ': 'ambar', 'NO SE PUDO REVISAR': 'ambar' };
   // Cuántas facturas se preparan de una vez (el mismo tope del motor).
   var TOPE_DE_PAQUETES = 100;
   // Cómo se le dice a cada estado del paquete, hablando de «sus soportes».

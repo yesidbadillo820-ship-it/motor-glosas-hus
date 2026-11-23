@@ -98,7 +98,7 @@ REM    de cada factura y saca de ahí lo demás (lo guarda; no lo borra).
 ```
 
 La primera línea de la pantalla dice `Expedientes del ADRES · versión
-17-11-2026-F`. Si dice otra, el PC todavía no tiene esta versión: se corre
+20-11-2026-H`. Si dice otra, el PC todavía no tiene esta versión: se corre
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal).
 
 Al terminar, la pantalla trae:
@@ -165,6 +165,13 @@ previa» del Explorador de Windows: mientras muestra un PDF, lo tiene ocupado.
 
 Para devolver una carpeta a como estaba: se pasan a mano los archivos de
 `4. SOPORTES - ANTERIOR <fecha>` a su carpeta, encima de los nuevos.
+
+En la corrida siguiente, el bot no confunde la carpeta de lo anterior con la de
+soportes (versión `20-11-2026-H`). Antes sí lo hacía cuando la de soportes no se
+llamaba exactamente `4. SOPORTES`. En el 31126 se llama `4.SOPORTES RADICA
+INICIAL`, y la corrida de las demás facturas, después del piloto, se frenaba con
+«hay 2 carpetas que pueden ser «4. SOPORTES»». Con una versión anterior se le
+da la carpeta con `--soportes`.
 
 ## Dejar la carpeta solo con los finales (`--limpiar`)
 
@@ -310,7 +317,12 @@ El folio nuevo queda igual, con el detallado vigente:
    primera hoja de nota hasta el final.
 
 Lo que frena la factura:
-- la nota del folio nombra **otra factura de este mismo paquete**;
+- una hoja de la nota del folio nombra **otra factura de este mismo paquete y
+  no esta**: es de esa otra factura (el motivo dice qué hoja). Una hoja que
+  nombra esta factura **y además** otra del paquete sí entra, con aviso: es un
+  documento de esta que menciona la otra (versión `17-11-2026-G`; así es la
+  nota de lo aceptado de la HUS462496, que copia la respuesta a una glosa que
+  habla de la HUS464255);
 - hay una nota crédito suelta de otra factura y el folio del gestor no trae
   ninguna nota: no hay cómo saber que sea de esta.
 
@@ -466,6 +478,18 @@ hojas de detallado y una «de más», y lo armaba otra vez, igual. Ahora compara
 el PDF de la carpeta con lo que armaría, hoja por hoja: si es exactamente eso,
 es el folio y se copia tal cual.
 
+**Lo que ya está publicado no se vuelve a armar** (versión `17-11-2026-G`).
+La nota del folio de la factura sale del folio que está en la carpeta de la
+factura, y ese, después de la primera vez, es el que dejó el mismo bot. Antes,
+la corrida siguiente lo veía «cambiado»: con `--solo` de otra factura salía
+«lista para armar», y si no, se armaba otra vez en resultados; y si una hoja
+había pasado pieza por pieza, hasta se volvía a publicar, cada vez. Ahora:
+- el folio que armó el bot se reconoce aunque una hoja no salga igual en el
+  dibujo de control, si es la misma pieza por pieza (la misma comprobación
+  del armado);
+- lo que se copia tal cual y ya está igual en resultados está al día, aunque
+  la vez anterior se hubiera armado de otra forma.
+
 En el PC de cartera el antivirus abre cada archivo recién escrito y, por un
 instante, Windows contesta «Acceso denegado». El bot espera y vuelve a
 intentar, igual que el de siempre. Si de verdad está bloqueado —el PDF abierto
@@ -537,7 +561,7 @@ la hora en el nombre (`CONTROL_EXPEDIENTES_153012.xlsx`).
 
 ## Pruebas
 
-`tests/test_tools/test_expedientes_adres.py` (189 pruebas). Arman paquetes de
+`tests/test_tools/test_expedientes_adres.py` (194 pruebas). Arman paquetes de
 mentiras con la misma forma de los de verdad y comprueban cada estado, el
 orden, lo repetido, la hoja del paciente equivocado, el detallado pegado, el
 XML, la segunda corrida, lo que pasa cuando algo falla y que los originales no

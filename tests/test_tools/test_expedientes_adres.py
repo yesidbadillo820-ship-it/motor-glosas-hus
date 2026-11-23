@@ -1354,6 +1354,30 @@ class TestLaPortadaYLasCarpetas:
         with pytest.raises(ValueError, match="--soportes"):
             ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES)
 
+    def test_la_carpeta_de_lo_anterior_que_deja_el_bot_no_es_otra_de_soportes(self, tmp_path):
+        """Paquete 31126 (20-11-2026): la carpeta se llama «4.SOPORTES RADICA INICIAL»,
+        no «4. SOPORTES». Después del piloto con --publicar quedó a su lado la de «…
+        - ANTERIOR 20-11-2026», y el bot ya no sabía cuál de las dos era la de soportes."""
+        soportes = tmp_path / "4.SOPORTES RADICA INICIAL"
+        soportes.mkdir()
+        ex.carpeta_de_lo_anterior(soportes).mkdir()
+        (tmp_path / "4.SOPORTES RADICA INICIAL - ANTERIOR 18-11-2026").mkdir()  # la de otro día
+        assert ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES) == soportes
+
+    def test_despues_del_piloto_la_corrida_siguiente_halla_sola_los_soportes(self, paq):
+        """Lo que pasó de verdad: el piloto pasó, y la corrida de las demás se frenaba con
+        «hay 2 carpetas que pueden ser «4. SOPORTES»» sin armar nada."""
+        con_sueltos(paq, "HUS100003")
+        con_sueltos(paq, "HUS100004")
+        paq.cuadre()
+        nueva = paq.raiz / "4.SOPORTES RADICA INICIAL"
+        paq.soportes.rename(nueva)
+        paq.soportes = nueva
+        assert paq.correr("--solo", "HUS100003", "--aplicar", "--publicar", "--limpiar") == 0
+        assert ex.carpeta_de_lo_anterior(nueva).is_dir()
+        assert paq.correr("--solo", "HUS100004", "--aplicar", "--publicar", "--limpiar") == 0
+        assert paq.control()["HUS100004"]["Estado final"] == "COMPLETO"
+
     def test_la_carpeta_se_puede_dar_por_su_nombre_dentro_del_paquete(self, paq):
         con_sueltos(paq)
         assert paq.correr("--soportes", "4. SOPORTES", "--aplicar") == 0
@@ -3092,6 +3116,31 @@ class TestLaNotaCreditoDeLaFacturaAnulada:
         libro.save(tmp_path / "original.xlsx")
         assert ex.leer_anuladas(tmp_path / "original.xlsx") == {}
 
+    def test_la_relacion_de_facturas_anteriores_del_31126_tambien_se_lee(self, tmp_path):
+        """Paquete 31126 (20-11-2026): el área no dejó la hoja «NUEVA - ANTIU» sino
+        la «RELACION FACT. ANTERIOR PAQUETE 31126.xlsx», con las columnas
+        «FACT. ANTERIOR» y «NUEVA FACTURA». El bot no la reconocía y armaba los
+        folios sin saber de qué factura viene cada una."""
+        libro = openpyxl.Workbook()
+        hoja = libro.active
+        for fila in (
+            [],
+            ["RELACION FACTURAS PAQUETE 31126"],
+            ["RADICADO OCTUBRE 15/2026"],
+            ["N°", "FACT. ANTERIOR ", "V/R FACTURA", "NUEVA FACTURA", "V/R REFACTURA", "N° NC"],
+            ["1", "HUS267378", "3811315", "HUS0000473958", "3811315", "160017"],
+            [None, None, None, None, None, "219141"],  # otra nota de la misma factura
+            ["2", None, None, "HUS0000473966", "1420000", None],  # sin factura anterior
+            ["3", "HUS286915", "19575983", "HUS0000474005", "19575983", "219139"],
+            ["8", "PAGO TOTAL ADRES", None, "HUS0000474043", "3197900", None],
+            [None, "Etiquetas de fila", "Suma de Valor Reclamado", "Suma de Valor Aprobado"],
+            [None, "HUS473958", "3811315", "0"],  # la tabla dinámica de abajo
+        ):
+            hoja.append(fila)
+        ruta = tmp_path / "RELACION FACT. ANTERIOR PAQUETE 31126.xlsx"
+        libro.save(ruta)
+        assert ex.leer_anuladas(ruta) == {"HUS473958": "HUS267378", "HUS474005": "HUS286915"}
+
     def test_la_nota_suelta_de_su_anulada_entra_al_folio(self, paq):
         """HUS464163: sin la hoja quedaba pendiente; con ella, su nota entra."""
         carpeta = self._carpeta(paq, "HUS100300", nota=False)
@@ -3223,3 +3272,121 @@ class TestLaNotaCreditoDeLaFacturaAnulada:
         assert fila["Estado final"] == "COMPLETO"
         assert "nota crédito de su factura anulada" not in (fila["Observaciones"] or "")
         assert "Anuladas   : (no hay" in (paq.salida / ex.NOMBRE_LEEME).read_text("utf-8")
+
+
+class TestLoQuePasoAlCorrerOtraVez:
+    """Las dos cosas que mostró la corrida completa del 17-11-2026 en la tarde,
+    con todo ya publicado:
+
+    1. La HUS462496 volvió a quedar pendiente: su nota crédito de lo aceptado
+       (N° 277294) nombra esta factura y, dentro del texto de una respuesta a
+       glosa, también la HUS464255. Ya publicada, esa nota está dentro del folio,
+       y el bot frenaba la nota del folio que nombra otra factura del paquete.
+    2. Facturas ya completas en el servidor salían «listas para armar», o se
+       armaban otra vez, porque la nota de su folio sale del folio que el mismo
+       bot publicó."""
+
+    @staticmethod
+    def _con_nota_de_lo_aceptado(paq: PaqueteDePrueba, factura: str, otra: str) -> Path:
+        carpeta = con_sueltos(paq, factura)
+        paq.origen(otra)
+        con_sueltos(paq, otra)
+        cufe = cufe_de(factura)
+        hojas = [
+            hoja_factura(factura, cufe) + "\n(impresa por el gestor)",
+            hoja_detallado(factura, "700.000,00"),
+            hoja_dian(factura, cufe) + "\n(impresa por el gestor)",
+            hoja_nota("HUS300800"),
+            f"NOTA CREDITO N 277294\nFactura {factura}\nObservaciones: SE OBJETA, LA FACTURA "
+            f"ANTERIOR HUS300800 ... CORRESPONDE A LA FACTURA HUS {otra[3:]}\nValor: CUATROCIENTOS",
+        ]
+        _pdf(carpeta / f"{NIT}_{factura}_FACTURA.pdf", hojas, productor="SAMBox 3.0.18")
+        xml(carpeta / f"{NIT}_{factura}_FACTURA.xml", factura, cufe=cufe)
+        return carpeta
+
+    def test_la_nota_que_nombra_esta_factura_y_otra_entra_con_aviso(self, paq):
+        carpeta = self._con_nota_de_lo_aceptado(paq, "HUS100800", "HUS100801")
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        fila = paq.control()["HUS100800"]
+        assert fila["Estado final"] == "COMPLETO", fila["Motivo por el que quedó pendiente"]
+        assert "nombra también la HUS100801" in fila["Observaciones"]
+        folio = ex.mirar_pdf(carpeta / f"{NIT}_HUS100800_FACTURA.pdf")
+        assert folio.partes()["NOTAS"] == (4, 5)
+        # Y a la corrida siguiente, ya publicada adentro del folio, sigue igual.
+        antes = paq.huella()
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        assert paq.control()["HUS100800"]["Estado final"] == "COMPLETO"
+        assert paq.huella() == antes
+
+    def test_la_hoja_que_nombra_solo_otra_factura_del_paquete_sigue_frenando(self, paq):
+        """Lo de la HUS462678: su hoja 18 era de la HUS465872 y no la nombraba a ella."""
+        carpeta = con_sueltos(paq, "HUS100810")
+        paq.origen("HUS100811")
+        con_sueltos(paq, "HUS100811")
+        cufe = cufe_de("HUS100810")
+        hojas = [
+            hoja_factura("HUS100810", cufe),
+            hoja_detallado("HUS100810", "700.000,00"),
+            hoja_dian("HUS100810", cufe),
+            hoja_nota("HUS300810"),
+            "NOTA CREDITO N 999\nFactura HUS100811\nValor: DOS MIL PESOS",
+        ]
+        _pdf(carpeta / f"{NIT}_HUS100810_FACTURA.pdf", hojas, productor="SAMBox 3.0.18")
+        xml(carpeta / f"{NIT}_HUS100810_FACTURA.xml", "HUS100810", cufe=cufe)
+        paq.correr("--aplicar")
+        fila = paq.control()["HUS100810"]
+        assert fila["Estado final"] == "PENDIENTE"
+        assert "la hoja 5" in fila["Motivo por el que quedó pendiente"]
+        assert "HUS100811" in fila["Motivo por el que quedó pendiente"]
+
+    def test_lo_publicado_no_sale_lista_para_armar_en_la_corrida_siguiente(self, paq):
+        """Corrida con --solo de otra factura: la ya publicada tiene que seguir COMPLETO."""
+        con_sueltos(paq, "HUS100820")
+        carpeta = paq.soportes / "CAROLINA" / "HUS100820"
+        folio_factura_del_gestor(carpeta / f"{NIT}_HUS100820_FACTURA.pdf", "HUS100820", "HUS300820")
+        xml(carpeta / f"{NIT}_HUS100820_FACTURA.xml", "HUS100820", cufe=cufe_de("HUS100820"))
+        con_sueltos(paq, "HUS100821")
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        assert paq.control()["HUS100820"]["Estado final"] == "COMPLETO"
+        paq.correr("--aplicar", "--publicar", "--limpiar", "--solo", "HUS100821")
+        fila = paq.control()["HUS100820"]
+        assert fila["Estado final"] == "COMPLETO", fila["Observaciones"]
+        assert "lo que hay en el servidor cambió" not in (fila["Observaciones"] or "")
+
+    def test_lo_publicado_no_se_vuelve_a_armar_ni_a_publicar(self, paq, caplog):
+        con_sueltos(paq, "HUS100830")
+        carpeta = paq.soportes / "CAROLINA" / "HUS100830"
+        folio_factura_del_gestor(carpeta / f"{NIT}_HUS100830_FACTURA.pdf", "HUS100830", "HUS300830")
+        xml(carpeta / f"{NIT}_HUS100830_FACTURA.xml", "HUS100830", cufe=cufe_de("HUS100830"))
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        caplog.clear()
+        with caplog.at_level("INFO"):
+            paq.correr("--aplicar", "--publicar", "--limpiar")
+        assert "HUS100830: ya estaba armada: se comprobó de nuevo" in caplog.text
+        assert "HUS100830: se armó" not in caplog.text
+
+    def test_con_una_hoja_comprobada_pieza_por_pieza_tampoco(self, paq, monkeypatch, caplog):
+        """Si una hoja de la factura pasó por sus piezas y no por el dibujo, el folio
+        publicado no es «igual» al plan por el dibujo: igual hay que reconocerlo."""
+        con_sueltos(paq, "HUS100840")
+        carpeta = paq.soportes / "CAROLINA" / "HUS100840"
+        folio_factura_del_gestor(carpeta / f"{NIT}_HUS100840_FACTURA.pdf", "HUS100840", "HUS300840")
+        xml(carpeta / f"{NIT}_HUS100840_FACTURA.xml", "HUS100840", cufe=cufe_de("HUS100840"))
+        de_verdad = ex._huella
+
+        def con_ruido(pagina, texto):
+            huella, de_texto = de_verdad(pagina, texto)
+            armado = ex.MARCA_FOLIO in ((pagina.parent.metadata or {}).get("producer") or "")
+            if armado and "Representación Gráfica" in texto:
+                return "p" + "0" * 32, de_texto
+            return huella, de_texto
+
+        monkeypatch.setattr(ex, "_huella", con_ruido)
+        paq.correr("--aplicar", "--publicar", "--limpiar")
+        assert paq.control()["HUS100840"]["Estado final"] == "COMPLETO"
+        antes = paq.huella()
+        caplog.clear()
+        with caplog.at_level("INFO"):
+            paq.correr("--aplicar", "--publicar", "--limpiar")
+        assert paq.huella() == antes
+        assert "HUS100840: ya estaba armada: se comprobó de nuevo" in caplog.text

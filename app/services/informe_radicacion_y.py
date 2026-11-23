@@ -53,7 +53,9 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from app.core import carpetas_del_servidor
 from app.services import evidencia_radicacion as ev
+from app.services.causales_devolucion import es_causal_de_devolucion
 
 logger = logging.getLogger("motor_glosas.informe_radicacion_y")
 
@@ -601,25 +603,61 @@ def reunir_facturas(entradas: Iterable, raiz: str) -> dict[str, Factura]:
     return facturas
 
 
+#: La carpeta estaba en el índice y ya no está en Y:.
+YA_NO_EXISTE = "Ya no existe: la renombraron o la movieron después del recorrido del índice."
+
+
 def _motivo_ilegible(e: OSError) -> str:
     """Por qué no se pudo leer una carpeta, en palabras del auditor. En la
-    corrida real del 08-10 se perdía el motivo (una carpeta de COMFAORIENTE)."""
-    if isinstance(e, FileNotFoundError):
-        return "Ya no existe: la renombraron o la movieron después del recorrido del índice."
-    if isinstance(e, PermissionError):
-        return "El motor no tiene permiso para abrirla."
-    return f"Error del sistema: {e.strerror or e}"
+    corrida real del 08-10 se perdía el motivo (una carpeta de COMFAORIENTE).
+
+    18-11-2026: «el servidor no contesta» no es «la carpeta ya no existe»
+    (`carpetas_del_servidor.por_que_no_se_lee`)."""
+    return carpetas_del_servidor.por_que_no_se_lee(e, YA_NO_EXISTE)
+
+
+class SinServidor(carpetas_del_servidor.SinServidor):
+    """El servidor de soportes no contesta: el informe no se arma con lo que no
+    se pudo mirar, y el anterior sigue valiendo."""
+
+
+def _que_el_servidor_conteste(raiz: str, motivos: Iterable[str]) -> None:
+    """Corta el informe si el servidor de soportes dejó de contestar.
+
+    Una carpeta suelta que no se deja leer no detiene el informe: sale en su
+    lista de carpetas ilegibles. Pero si lo que no contesta es la carpeta de
+    soportes entera, el informe diría de miles de facturas que no tienen
+    evidencia o que les falta el RIPS, y con eso reemplazaría al bueno.
+    `motivos`: lo que contestó el sistema de las carpetas que no se dejaron
+    mirar (vacío si todas se leyeron, o si las que faltan ya no existen)."""
+    motivos = [m for m in motivos if m]
+    if not motivos:
+        return
+    mirada = carpetas_del_servidor.mirar(raiz)
+    if mirada.existe:
+        return
+    raise SinServidor(
+        "El motor no alcanza el servidor de soportes en este momento, así que el informe no "
+        f"se actualizó: sigue valiendo el anterior. {mirada.motivo or motivos[0]} Vuelva a "
+        "oprimir «Actualizar el informe» cuando el servidor conteste."
+    )
 
 
 def listar_carpetas(
     carpetas: list[str],
     avance: Callable[[str], None] = lambda _t: None,
     hilos: int = 8,
+    sin_mirar: Optional[dict[str, str]] = None,
 ) -> tuple[dict[str, list[Archivo]], dict[str, str]]:
     """Lista cada carpeta UNA vez (sin bajar a subcarpetas). Devuelve los
     archivos por carpeta y las carpetas que no se pudieron leer, con el
     motivo. Una carpeta ilegible no se pierde: la factura se cuenta con los
-    archivos que el índice tenía de ella."""
+    archivos que el índice tenía de ella.
+
+    `sin_mirar` (18-11-2026): si se pasa, recibe las carpetas que el SISTEMA no
+    dejó mirar (el servidor no contesta, o no hay permiso), con lo que
+    contestó. No es lo mismo que una carpeta que ya no existe: de estas no se
+    sabe qué tienen hoy, así que de ellas no se concluye que algo falta."""
     resultado: dict[str, list[Archivo]] = {}
     ilegibles: dict[str, str] = {}
     lock = threading.Lock()
@@ -637,14 +675,17 @@ def listar_carpetas(
                         continue
             return carpeta, filas
         except OSError as e:
-            return carpeta, _motivo_ilegible(e)
+            return carpeta, e
 
     with ThreadPoolExecutor(max_workers=max(1, hilos)) as pool:
         for carpeta, filas in pool.map(una, carpetas):
             with lock:
                 hechas[0] += 1
-                if isinstance(filas, str):
-                    ilegibles[carpeta] = filas
+                if isinstance(filas, OSError):
+                    ilegibles[carpeta] = _motivo_ilegible(filas)
+                    dicho = carpetas_del_servidor.motivo(filas)
+                    if sin_mirar is not None and dicho:
+                        sin_mirar[carpeta] = dicho
                 else:
                     resultado[carpeta] = filas
                 if hechas[0] % 500 == 0 or hechas[0] == len(carpetas):
@@ -774,9 +815,6 @@ def leer_radicacion_dgh(db) -> tuple[dict[str, dict], dict]:
     return por_clave, {"filas": len(filas), "ultima_carga": ultima}
 
 
-_DEVOLUCION = {"1", "S", "Y", "SI", "SÍ"}
-
-
 def _numero(texto) -> int:
     """El consecutivo del DGH como número, para saber cuál es el más reciente."""
     digitos = re.sub(r"\D", "", str(texto or ""))
@@ -824,7 +862,6 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         G.valor_objetado,
         G.valor_aceptado,
         G.estado,
-        G.es_devolucion,
         G.codigo_glosa,
         G.creado_en,
         G.consecutivo_dgh,
@@ -847,7 +884,11 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         d = por_clave[clave]
         valor = float(g.valor_objetado or 0)
         codigo = (g.codigo_glosa or "").strip().upper()
-        if (g.es_devolucion or "").strip().upper() in _DEVOLUCION:
+        # 23-11-2026 (P-227, PN-73; Yesid: «Como glosas, en todo»): la devolución
+        # se reconoce por su causal (DE…, Res. 2284), como en la recepción desde
+        # PN-45; la «S» de «DEVOLUCION S/N» en la hoja de glosas ya no la vuelve
+        # devolución.
+        if es_causal_de_devolucion(codigo):
             d["devuelta"] = True
             d["valor_devuelto"] = max(d["valor_devuelto"], valor)
             if codigo:
@@ -1067,8 +1108,14 @@ def leer_notificaciones(
         "archivos_sin_renglones": [],
         "tipo_por_hoja": [],
     }
-    if not carpeta or not os.path.isdir(carpeta):
-        meta["motivo"] = "No se encontró la carpeta (¿el motor tiene acceso a ella?)."
+    mirada = carpetas_del_servidor.mirar(carpeta)
+    if not mirada.es_carpeta:
+        # 18-11-2026: si el servidor no contesta, se dice eso y no «no se encontró».
+        meta["motivo"] = (
+            f"El motor no alcanza la carpeta de las notificaciones en este momento. {mirada.motivo}"
+            if mirada.motivo
+            else "No se encontró la carpeta (¿el motor tiene acceso a ella?)."
+        )
         return {}, meta
     from openpyxl import load_workbook
 
@@ -1550,7 +1597,9 @@ def armar_informe(
     if revisar_carpetas:
         carpetas = sorted({c for f in facturas.values() for c in f.carpetas})
         avance(f"Revisando los nombres de los soportes en {_es(len(carpetas))} carpetas…")
-        archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos)
+        sin_mirar: dict[str, str] = {}
+        archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos, sin_mirar)
+        _que_el_servidor_conteste(raiz, sin_mirar.values())
     rips_envio = rips_txt_por_envio(raiz, avance, hilos) if revisar_carpetas else {}
     comprimidos_mirados = 0
 
@@ -3572,6 +3621,13 @@ def generar(
         raise RuntimeError(
             "El índice de soportes del motor está vacío: no hay nada que contar. "
             f"Carpeta configurada: {stats.get('raiz')}."
+        )
+    if revisar_carpetas and stats.get("raiz_existe") is False:
+        # 18-11-2026: con el servidor sin contestar, el índice sigue (ya no se
+        # borra), pero ninguna carpeta se deja leer. No se arma un informe así.
+        _que_el_servidor_conteste(
+            stats.get("raiz") or "",
+            [stats.get("raiz_motivo") or "No encuentra la carpeta de soportes configurada."],
         )
     datos = armar_informe(
         db,

@@ -404,17 +404,66 @@ def _base(proceso: ProcesoEntradaRecord) -> dict[str, Any]:
         "estado": _estado_visible(proceso),
         "paso_actual": proceso.paso_actual,
         "error": proceso.error,
+        "quitado_en": _iso(proceso.quitado_en),
+        "quitado_por": proceso.quitado_por,
+        "quitado_motivo": proceso.quitado_motivo,
     }
 
 
-def listar(db: Session, usuario: Any, limite: int = 20) -> list[dict[str, Any]]:
+def _primero_de_cada_libro(db: Session, huellas: Iterable[str]) -> dict[str, ProcesoEntradaRecord]:
+    """De cada libro (por su huella), el primer proceso que lo subió y que sigue
+    en la lista. Con eso se dice cuál es repetido: «un gestor subió tres veces
+    la misma información» (Yesid, 17-11-2026)."""
+    huellas = sorted({h for h in huellas if h})
+    if not huellas:
+        return {}
+    primeros: dict[str, ProcesoEntradaRecord] = {}
+    for p in (
+        db.query(ProcesoEntradaRecord)
+        .filter(
+            ProcesoEntradaRecord.archivo_sha256.in_(huellas),
+            ProcesoEntradaRecord.quitado_en.is_(None),
+        )
+        .order_by(ProcesoEntradaRecord.id.asc())
+        .all()
+    ):
+        primeros.setdefault(p.archivo_sha256, p)
+    return primeros
+
+
+def _mismo_libro_que(
+    proceso: ProcesoEntradaRecord, primeros: dict[str, ProcesoEntradaRecord]
+) -> Optional[dict[str, Any]]:
+    primero = primeros.get(proceso.archivo_sha256)
+    if primero is None or primero.id >= proceso.id:
+        return None
+    return {
+        "id": primero.id,
+        "codigo": primero.codigo,
+        "creado_en": _iso(primero.creado_en),
+        "usuario_nombre": primero.usuario_nombre or primero.usuario_email,
+    }
+
+
+def listar(
+    db: Session, usuario: Any, limite: int = 20, *, quitados: bool = False
+) -> list[dict[str, Any]]:
+    """Los procesos que ve el usuario, el más nuevo arriba. `quitados`: los que
+    coordinación quitó de la lista, en vez de los que siguen en ella."""
     q = db.query(ProcesoEntradaRecord)
     if usuario.rol not in (ROL_SUPER_ADMIN, ROL_COORDINADOR):
         q = q.filter(ProcesoEntradaRecord.usuario_email == usuario.email)
+    q = q.filter(
+        ProcesoEntradaRecord.quitado_en.isnot(None)
+        if quitados
+        else ProcesoEntradaRecord.quitado_en.is_(None)
+    )
     filas = q.order_by(ProcesoEntradaRecord.id.desc()).limit(max(1, min(int(limite), 100))).all()
+    primeros = _primero_de_cada_libro(db, [p.archivo_sha256 for p in filas])
     salida = []
     for p in filas:
         d = _base(p)
+        d["mismo_libro_que"] = _mismo_libro_que(p, primeros)
         try:
             r = json.loads(p.resumen_json) if p.resumen_json else {}
         except ValueError:
@@ -436,6 +485,9 @@ def listar(db: Session, usuario: Any, limite: int = 20) -> list[dict[str, Any]]:
 
 def detalle(db: Session, proceso: ProcesoEntradaRecord) -> dict[str, Any]:
     d = _base(proceso)
+    d["mismo_libro_que"] = _mismo_libro_que(
+        proceso, _primero_de_cada_libro(db, [proceso.archivo_sha256])
+    )
     try:
         r = json.loads(proceso.resumen_json) if proceso.resumen_json else None
     except ValueError:
@@ -521,6 +573,106 @@ class NoSePuede(ValueError):
     """Lo que se pidió no se puede hacer, y por qué (para la pantalla)."""
 
 
+# ── Quitar un proceso de la lista (17-11-2026) ─────────────────────────────
+#
+# Yesid, con la lista «Procesos anteriores» y el mismo libro subido cuatro veces:
+# «quiero aca colocar la opcion de poder quitar lo que se ha subido y que los
+# gestores no puedan ver esta opcion porque como se ve un gestor subio tres veces
+# la misma informacion».
+#
+# Quitar NO borra. El proceso sale de la lista de todos y queda con quién lo
+# quitó, cuándo y por qué; su historial sigue en `audit_log` (el mismo registro
+# de Auditoría) y coordinación lo puede devolver. No toca las glosas de la
+# bandeja ni las incidencias del buzón: otra subida del mismo libro no las
+# duplica (`buzon.registrar`), así que quitar la repetida no les quita nada.
+
+
+def puede_quitar(usuario: Any) -> bool:
+    """Coordinación y administración. El gestor no quita ni ve la opción."""
+    return getattr(usuario, "rol", None) in (ROL_SUPER_ADMIN, ROL_COORDINADOR)
+
+
+def cuantos_quitados(db: Session) -> int:
+    return (
+        db.query(ProcesoEntradaRecord).filter(ProcesoEntradaRecord.quitado_en.isnot(None)).count()
+    )
+
+
+def quitar(
+    db: Session, proceso: ProcesoEntradaRecord, usuario: Any, motivo: Optional[str] = None
+) -> None:
+    if not puede_quitar(usuario):
+        raise NoSePuede("Solo coordinación y administración pueden quitar un proceso.")
+    if proceso.quitado_en is not None:
+        raise NoSePuede(f"El proceso {proceso.codigo} ya estaba quitado.")
+    if _estado_visible(proceso) == EN_CURSO:
+        raise NoSePuede(
+            f"El proceso {proceso.codigo} todavía está revisando el libro. Espere a que termine."
+        )
+    from app.models.db import EnvioFacturaRecord
+
+    trabajando = [
+        e.trabajo_id
+        for e in db.query(EnvioFacturaRecord.trabajo_id)
+        .filter(EnvioFacturaRecord.proceso_id == proceso.id, EnvioFacturaRecord.en_curso == 1)
+        .all()
+        if e.trabajo_id
+    ]
+    if trabajando and envios_factura.trabajos_abiertos(db, trabajando):
+        raise NoSePuede(
+            f"Un robot está trabajando facturas del proceso {proceso.codigo}. "
+            "Espere a que termine para quitarlo."
+        )
+    motivo = " ".join(str(motivo or "").split())[:300]
+    proceso.quitado_en = ahora_utc()
+    proceso.quitado_por = _quien(usuario)[:200]
+    proceso.quitado_motivo = motivo or None
+    _evento(
+        db,
+        proceso,
+        "QUITADO",
+        f"{_quien(usuario)} lo quitó de la lista de procesos."
+        + (f" Motivo: {motivo}" if motivo else " Sin motivo escrito."),
+        email=usuario.email,
+        rol=getattr(usuario, "rol", "") or "",
+    )
+    db.commit()
+
+
+def devolver(db: Session, proceso: ProcesoEntradaRecord, usuario: Any) -> None:
+    if not puede_quitar(usuario):
+        raise NoSePuede("Solo coordinación y administración pueden devolver un proceso.")
+    if proceso.quitado_en is None:
+        raise NoSePuede(f"El proceso {proceso.codigo} no está quitado.")
+    proceso.quitado_en = None
+    proceso.quitado_por = None
+    proceso.quitado_motivo = None
+    _evento(
+        db,
+        proceso,
+        "DEVUELTO",
+        f"{_quien(usuario)} lo devolvió a la lista de procesos.",
+        email=usuario.email,
+        rol=getattr(usuario, "rol", "") or "",
+    )
+    db.commit()
+
+
+def _no_si_esta_quitado(proceso: ProcesoEntradaRecord) -> None:
+    """Un proceso quitado no lanza el robot: ni desde una pestaña que quedó abierta.
+
+    Sin esto, «no se quita el proceso con un robot trabajando» se podía saltar al
+    revés: primero se quitaba y después se lanzaba el robot desde él. El estado de
+    cada factura en el portal no se pierde: va por factura, no por proceso, y se
+    ve igual desde el otro proceso del mismo libro.
+    """
+    if proceso.quitado_en is not None:
+        raise NoSePuede(
+            f"El proceso {proceso.codigo} se quitó de la lista, así que desde él no se lanza "
+            "el robot. Use el otro proceso de ese libro, o pídale a coordinación que lo devuelva."
+        )
+
+
 def _resultado(proceso: ProcesoEntradaRecord) -> dict[str, Any]:
     try:
         return json.loads(proceso.resumen_json or "{}") or {}
@@ -602,6 +754,7 @@ def pedir_revision_previa(
     excel: str = "",
 ) -> dict[str, Any]:
     """Encola la revisión previa del robot (lee el portal sin llenar ni enviar)."""
+    _no_si_esta_quitado(proceso)
     if proceso.estado != TERMINADO:
         raise NoSePuede("La revisión previa se pide cuando el proceso termina.")
     pedidas: list[str] = []
@@ -687,6 +840,7 @@ def autorizar_envio(
 ) -> dict[str, Any]:
     """Encola el envío de UNA factura, con la autorización de quien lo pide. Queda
     en el historial del proceso y en el de la factura: quién, cuándo y con qué."""
+    _no_si_esta_quitado(proceso)
     if not autorizo:
         raise NoSePuede(
             "Marque «Autorizo el envío»: enviar a la entidad necesita su autorización expresa."

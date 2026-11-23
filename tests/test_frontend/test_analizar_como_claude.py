@@ -115,7 +115,19 @@ class TestSoloPreguntaLoQueFalta:
 
     def test_lo_que_ya_se_pregunto_no_se_vuelve_a_preguntar(self, tmp_path):
         """Si el gestor dijo «seguir sin el dato» u «OTRA», no se le pregunta en
-        bucle: la guía contesta y sigue."""
+        bucle: la guía contesta y sigue. Con la fecha de recepción puesta, la de
+        radicación tampoco se vuelve a pedir."""
+        falta = _json(
+            "paQueFalta({f_rec:'2026-01-02'}, {eps:true, factura:true, fechas:true, etapa:true,"
+            " valor:true})",
+            tmp_path,
+        )
+        assert falta == []
+
+    def test_la_fecha_de_recepcion_tambien_se_puede_saltar(self, tmp_path):
+        """19-11-2026 (PN-60): la fecha de recepción ya no es obligatoria; si queda
+        vacía, el motor la toma del libro de recepción. Cambia PN-51, que no la
+        dejaba saltar."""
         falta = _json(
             "paQueFalta({}, {eps:true, factura:true, fechas:true, etapa:true, valor:true})",
             tmp_path,
@@ -532,7 +544,9 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         assert "cuerpo.valor_aceptado = String(plata.valor || 0);" in cuerpo
         assert "cuerpo.valor_aceptado_parcial = Number(plata.parcial || 0);" in cuerpo
         assert "modo_respuesta: (plata && plata.modo) || 'defender'" in cuerpo
-        assert "body: JSON.stringify(cuerpo)" in cuerpo
+        # 18-11-2026: el cuerpo lo manda paRehacerPorDetras, con su número.
+        assert "var r = await paRehacerPorDetras(glosaId, cuerpo, _espera);" in cuerpo
+        assert "body: JSON.stringify(cuerpo)" in _funcion("paRehacerPorDetras")
 
     def test_la_flecha_le_pasa_la_plata_de_la_caja(self):
         assert "return reanalizarConIA(idActivo, true, plataAbierta);" in HTML
@@ -565,7 +579,7 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
     def test_mientras_se_rehace_la_flecha_no_lanza_otro(self):
         """Lo encontró la revisión: Ctrl+Enter abría otro análisis de la misma factura."""
         cuerpo = self._reanalizar()
-        assert cuerpo.index("_flecha.disabled = true") < cuerpo.index("fetch('/glosas/")
+        assert cuerpo.index("_flecha.disabled = true") < cuerpo.index("paRehacerPorDetras(")
         assert "if(_laApague) _flecha.disabled = false;" in cuerpo.split("}finally{", 1)[1]
 
     def test_el_panel_viejo_pide_cuanto_en_la_parcial(self):
@@ -1072,9 +1086,11 @@ class TestAutomaticoOPensarAFondo:
 
     def test_viaja_al_servidor_y_vuelve_a_automatico(self):
         cuerpo = HTML.split("var multimodalEl = document.getElementById('f-multimodal');", 1)[1][
-            :1400
+            :1800
         ]
-        assert "if(PA_IA.modo === 'profundo') fd.append('modo_ia', 'profundo');" in cuerpo
+        # 17-11-2026: viaja el modo de una vez que se escogió, «Pensar a fondo» o
+        # «IA de pago» (`paIAEsDeUnaVez`), y no solo el primero.
+        assert "if(paIAEsDeUnaVez(PA_IA.modo)) fd.append('modo_ia', PA_IA.modo);" in cuerpo
         assert "if(PA_IA.modelo) fd.append('modelo_groq', PA_IA.modelo);" in cuerpo
         # «Analizar todos» no usa «Pensar a fondo»; el modelo del administrador
         # sí va en el lote (MP-06: «vale hasta que lo cambie, y el botón lo
@@ -1085,11 +1101,9 @@ class TestAutomaticoOPensarAFondo:
         # análisis salió (revisión b: llegó el resultado, no apenas el 202), no
         # al armar el formulario: si un freno de tamaño o la IA lo paraban, la
         # opción ya se había perdido.
-        assert "_iaFondo = PA_IA.modo === 'profundo';" in cuerpo
+        assert "_iaFondo = paIAEsDeUnaVez(PA_IA.modo) ? PA_IA.modo : false;" in cuerpo
         analizar = HTML.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
-        vuelta = analizar.index(
-            "if(_iaFondo && PA_IA.modo === 'profundo'){ PA_IA.modo = 'automatico'; paIAReflejar(); }"
-        )
+        vuelta = analizar.index("if(_iaFondo && PA_IA.modo === _iaFondo) paIAVolverAAutomatico();")
         assert analizar.index("if(!r0.ok){") < vuelta
         assert analizar.index("if(files.length > 10){") < vuelta
         assert analizar.index("renderResult(d);") < vuelta

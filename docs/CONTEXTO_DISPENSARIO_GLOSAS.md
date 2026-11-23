@@ -362,6 +362,30 @@ Stop-Process -Name python, py -Force -ErrorAction SilentlyContinue
       están en PARA CONFIRMAR y las facturas que Cartera tiene como DEVOLUCIÓN
       y el DGH como glosa.
 
+    Cuatro ajustes del 23-11-2026 (lote ENTREGA_GLOSAS_YESID):
+    - «CONTRATO VF 440 DE 2025», como lo escribe el Dispensario, ya cuenta
+      como valor tomado de otro documento, igual que «CONTRATO 440».
+    - Si la entidad paga solo una parte de un dispositivo porque dice que es
+      reutilizable, la plantilla de dispositivos contesta eso. No afirma que
+      sea de un solo uso, porque nadie lo cotejó.
+    - Una glosa FA ya no sale como tarifa por el encabezado que antepone el
+      DGH («PRESENTAN DIFERENCIAS CON LAS CANTIDADES…»). En un código que no
+      es TA, las palabras de tarifa se buscan en lo que escribió la entidad.
+      La glosa que cuestiona el código facturado («NO GUARDA
+      CORRESPONDENCIA», «SE SOLICITA ACLARACIÓN DEL PROCEDIMIENTO FACTURADO»)
+      tiene su plantilla, que no niega la historia clínica. Queda además en
+      la hoja **CONFRONTAR CON LA HC**.
+    - El texto del medio de contraste (plantilla INSUMO_MEDICAMENTO) va solo
+      cuando la glosa o el servicio son de contraste («CONTRASTE», el
+      iobitridol, el iohexol, el gadolinio…). A cualquier otro medicamento le
+      va un texto que no lo nombra. Si la entidad alega precio, la glosa es
+      de tarifa aunque el encabezado de la FA0701 diga «MEDICAMENTOS…
+      CANTIDADES».
+11. **Las facturas que las médicas ya trabajaron en el DGH (DS-28).** No van
+    en el masivo del Ing., ni las que contestaron completas ni las parciales.
+    Las completas suben al SIMED con el texto de la médica (DS-27). Las
+    parciales esperan a que se complete el trámite y a la nota crédito.
+
 ## El bot RPA del paquete GI (`bot_lote_dispensario.py`, 04-09-2026)
 
 Orquesta el lote completo en un solo comando (pide el GI en pantalla):

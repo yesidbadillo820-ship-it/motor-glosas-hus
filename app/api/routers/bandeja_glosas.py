@@ -108,6 +108,8 @@ class ResumenOut(BaseModel):
     no_listas: CifraOut
     sin_calificar: SinCalificarOut
     ratificadas: CifraOut
+    # PN-80: los borradores del piloto automático, para aprobar.
+    para_aprobar: CifraOut = CifraOut(glosas=0, valor=0)
     entidades_con_abiertas: int
     por_entidad: list[EntidadGlosadaOut]
     total_entidades: int
@@ -136,6 +138,8 @@ class CasoOut(BaseModel):
     dias: Optional[int] = None
     responsable: Optional[str] = None
     workflow_state: Optional[str] = None
+    # PN-69: sin respuesta en el motor, «Marcar radicada» pide el motivo.
+    con_respuesta: bool = False
     auditor_email: Optional[str] = None
     numero_nota_credito: Optional[str] = None
 
@@ -187,6 +191,19 @@ class VeredictoOut(BaseModel):
     confianza_nivel: Optional[str] = None
 
 
+class PilotoOut(BaseModel):
+    """Lo que decidió el piloto automático de un borrador (PN-80)."""
+
+    confianza: Optional[float] = None
+    riesgo: str = ""
+    regla: str = ""
+    modelo: str = ""
+    cuando: Optional[str] = None
+    nota: Optional[str] = None
+    detenida_por_ocr: bool = False
+    se_puede_liberar: bool = False
+
+
 class FichaOut(BaseModel):
     id: int
     caso: CasoOut
@@ -194,6 +211,7 @@ class FichaOut(BaseModel):
     conceptos: list[ConceptoOut]
     escrito: EscritoOut
     veredicto: VeredictoOut
+    piloto: Optional[PilotoOut] = None
 
 
 class SoporteOut(BaseModel):
@@ -234,6 +252,8 @@ class SoportesOut(BaseModel):
     exige: list[str] = []
     repetidos: int = 0
     normas_del_hospital: list[NormaOut] = []
+    # 18-11-2026: el motor no alcanza el servidor de soportes; lo dice y por qué.
+    sin_servidor: Optional[str] = None
 
 
 class DocumentoOut(BaseModel):
@@ -278,6 +298,7 @@ def lista(
     causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
     vence: bool = False,
     vencidas: bool = False,
+    para_aprobar: bool = False,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -295,6 +316,7 @@ def lista(
         causal=causal,
         vence=vence,
         vencidas=vencidas,
+        para_aprobar=para_aprobar,
     )
 
 

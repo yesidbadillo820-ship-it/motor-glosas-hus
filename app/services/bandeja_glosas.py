@@ -157,7 +157,8 @@ def _iso(v) -> Optional[str]:
 
 def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     """Las glosas del gestor (o de su equipo), con la misma regla de «Mis
-    glosas» (`GlosaRepository._condiciones_de_gestor`)."""
+    glosas» (`GlosaRepository._condiciones_de_gestor`): la estricta, con el
+    equipo (PN-70)."""
     from app.repositories.glosa_repository import GlosaRepository
 
     repo = GlosaRepository(db)
@@ -165,6 +166,68 @@ def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     return or_(
         *repo._condiciones_de_gestor(usuario.email, getattr(usuario, "nombre", None), equipo)
     )
+
+
+def _para_aprobar():
+    """Los borradores del piloto automático (`auto_pilot_worker.ESTADO_CUARENTENA`):
+    la máquina los dejó listos y esperan el clic de una persona, que los libera o
+    los devuelve (PN-80, 23-11-2026)."""
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+
+    return GlosaRecord.workflow_state == ESTADO_CUARENTENA
+
+
+def es_de_quien(db: Session, usuario: UsuarioRecord, glosa_id: int) -> bool:
+    """¿La glosa es de lo que este usuario ve como «Las mías» (la regla de la
+    bandeja, con su equipo, PN-70)? Coordinación y administración, siempre."""
+    if es_coordinacion(usuario):
+        return True
+    return (
+        db.query(GlosaRecord.id)
+        .filter(GlosaRecord.id == glosa_id, _filtro_de_quien(db, usuario))
+        .first()
+        is not None
+    )
+
+
+def lo_que_decidio_el_piloto(db: Session, g: GlosaRecord) -> Optional[dict]:
+    """Lo que dejó escrito el piloto automático de un borrador: su última decisión
+    CANDIDATA en la bitácora (la regla, la confianza, el riesgo y el modelo).
+    None si la glosa no está en borradores.
+
+    El corte del OCR deja glosas en el mismo estado, sin fila CANDIDATA y con
+    «ERROR_OCR: …» en la nota: `detenida_por_ocr` lo dice. Si la glosa ya tenía
+    escrito (el corte fue al volver a analizarla), el escrito de antes se queda.
+    `se_puede_liberar` es la misma regla de `auto_pilot_worker.liberar()`: la
+    ficha no ofrece «Liberar» cuando el motor no lo dejaría. La ficha puede
+    mostrar un escrito de los conceptos o de una versión guardada, y ese no
+    cuenta: se libera el escrito de la glosa."""
+    from app.models.db import AutoPilotBitacoraRecord
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+    from app.services.pdf_service import ETIQUETA_ERROR_OCR
+
+    if g.workflow_state != ESTADO_CUARENTENA:
+        return None
+    b = (
+        db.query(AutoPilotBitacoraRecord)
+        .filter(
+            AutoPilotBitacoraRecord.glosa_id == g.id,
+            AutoPilotBitacoraRecord.decision == "CANDIDATA",
+        )
+        .order_by(AutoPilotBitacoraRecord.id.desc())
+        .first()
+    )
+    return {
+        "confianza": b.confianza if b else None,
+        "riesgo": (b.riesgo or "") if b else "",
+        "regla": (b.regla_aplicada or "") if b else "",
+        "modelo": ((b.modelo_utilizado or "") if b else "") or (g.modelo_ia or ""),
+        "cuando": _iso(b.creado_en) if b else None,
+        "nota": g.nota_workflow,
+        "detenida_por_ocr": (g.nota_workflow or "").startswith(ETIQUETA_ERROR_OCR),
+        "se_puede_liberar": not sin_dictamen_real(g.dictamen),
+    }
 
 
 def _cerrada():
@@ -339,11 +402,14 @@ def lista(
     causal: str = "",
     vence: bool = False,
     vencidas: bool = False,
+    para_aprobar: bool = False,
 ) -> dict:
     """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
     abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
     ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
-    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026)."""
+    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026).
+    `para_aprobar`: los borradores del piloto automático, que esperan el clic
+    de una persona (PN-80, 23-11-2026)."""
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
 
     por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
@@ -380,16 +446,27 @@ def lista(
         query = query.filter(_por_vencer())
     if vencidas:
         query = query.filter(_vencidas())
+    if para_aprobar:
+        query = query.filter(_para_aprobar())
     if veredicto in (veredicto_guardado.LISTO, veredicto_guardado.NO_LISTO):
         query = query.filter(GlosaRecord.veredicto_radicar == veredicto)
     elif veredicto == "SIN":
         query = query.filter(GlosaRecord.veredicto_radicar.is_(None))
-    if q.strip():
-        patron = f"%{q.strip()}%"
+    texto = q.strip()
+    # F3 (revisión del 20-11-2026, 3.3: «No busca por código de glosa»):
+    # «#8814» es el número de la glosa, el que sale en la ficha («Glosa
+    # #8814»): esa sola, y solo si es de lo que este usuario ve. Lo demás
+    # busca también en el NIT de la entidad.
+    numero = texto[1:].strip() if texto.startswith("#") else ""
+    if re.fullmatch(r"[0-9]{1,12}", numero):
+        query = query.filter(GlosaRecord.id == int(numero))
+    elif texto:
+        patron = f"%{texto}%"
         condiciones = [
             GlosaRecord.factura.ilike(patron),
             GlosaRecord.numero_radicado.ilike(patron),
             GlosaRecord.consecutivo_dgh.ilike(patron),
+            GlosaRecord.tercero_nit.ilike(patron),
         ]
         # Buscar por paciente solo donde el nombre se ve (la regla de
         # `_puede_ver_paciente`): si no, el gestor confirmaría el nombre de
@@ -734,6 +811,16 @@ def resumen(
     # de conciliación (por eso no cuentan como abiertas en «Mi día»). Inicio
     # las pone en «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas
     # mas importantes»).
+    # Los borradores del piloto automático, para aprobar (PN-80, 23-11-2026).
+    n_aprobar, valor_aprobar = (
+        todas.filter(_para_aprobar())
+        .with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .order_by(None)
+        .one()
+    )
+
     ratificadas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     ratificadas, _ = _de_quien(db, usuario, ratificadas, alcance)
     n_ratif, valor_ratif = (
@@ -764,6 +851,7 @@ def resumen(
             "con_escrito": int(n_sin_con_escrito or 0),
         },
         "ratificadas": {"glosas": int(n_ratif or 0), "valor": float(valor_ratif or 0)},
+        "para_aprobar": {"glosas": int(n_aprobar or 0), "valor": float(valor_aprobar or 0)},
         "entidades_con_abiertas": barras["entidades_con_abiertas"],
         "por_entidad": barras["entidades"],
         "total_entidades": barras["total_entidades"],
@@ -913,6 +1001,39 @@ def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str
     return "", None
 
 
+#: «Marcada respondida» para «Marcar radicada» (PN-69): la glosa pasó por
+#: «Marcar respondida» (RESPONDIDA, y RADICADA_EN_EPS, que solo viene después
+#: en `workflow_service`) o su escrito ya se aprobó (APROBADA).
+_MARCADA_RESPONDIDA = frozenset({"RESPONDIDA", "RADICADA_EN_EPS", "APROBADA"})
+
+
+def _marcada_respondida(g: Any) -> bool:
+    return (g.estado or "").upper() in _MARCADA_RESPONDIDA or (
+        g.workflow_state or ""
+    ).upper() in _MARCADA_RESPONDIDA
+
+
+def _con_respuesta(g: Any, texto: str) -> bool:
+    """La regla de `tiene_respuesta` con el texto del escrito ya leído (la
+    ficha lo tiene a mano y no lo vuelve a buscar)."""
+    return _marcada_respondida(g) or (bool(texto) and escrito_pendiente(texto) is None)
+
+
+def tiene_respuesta(db: Session, g: GlosaRecord) -> bool:
+    """Si la glosa tiene respuesta en el motor (PN-69, 20-11-2026): un escrito
+    guardado que no sea el letrero de «pendiente», o la marca de respondida.
+
+    Sin ninguna de las dos, «Marcar radicada» pide el motivo. Es el caso de F-10
+    en la revisión del 20-11: «no haya escrito ni se haya marcado respondida».
+    El botón no se esconde (PN-04): lo radicado a mano con una respuesta escrita
+    por fuera del motor solo entra por ahí (P-192)."""
+    if _marcada_respondida(g):
+        return True
+    conceptos = db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.glosa_id == g.id).all()
+    escrito, _ = _escrito_guardado(db, g, conceptos)
+    return _con_respuesta(g, _texto_plano(escrito))
+
+
 def codigo_de_respuesta(g: Any, escrito: str) -> dict:
     """El código de respuesta (RE…) y de dónde salió (30-10-2026, Yesid:
     «"Código de respuesta: Sin dato": muéstralo o di dónde se escoge»). El
@@ -1029,6 +1150,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
             # Para los botones de la ficha (los mismos de «Mis glosas»).
             "workflow_state": g.workflow_state,
+            # Sin respuesta, «Marcar radicada» pide el motivo (PN-69).
+            "con_respuesta": _con_respuesta(g, texto),
             "auditor_email": g.auditor_email,
             "numero_nota_credito": g.numero_nota_credito,
         },
@@ -1058,6 +1181,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
                 [g.codigo_glosa] + [c["codigo"] for c in conceptos],
             ),
         },
+        # PN-80: si es un borrador del piloto automático, lo que decidió.
+        "piloto": lo_que_decidio_el_piloto(db, g),
         "veredicto": dict(
             veredicto_guardado.leer(g),
             confianza=g.confianza_score,
@@ -1083,6 +1208,25 @@ NOMBRE_DEL_TIPO = {
     "cuv": "el CUV",
     "furips": "el FURIPS",
 }
+
+
+def aviso_sin_servidor(estado: dict) -> Optional[str]:
+    """Lo que se le dice al gestor cuando el motor no alcanza el servidor de
+    soportes, o None si lo alcanza. `estado` es `SoportesIndexer.stats()`.
+
+    18-11-2026. El PC del motor perdió la entrada a `\\\\Prime` y la ficha mostró
+    el error crudo, con su código y la ruta. El índice se guarda en el motor, así
+    que la lista de soportes se puede seguir mostrando: lo que no se puede es
+    abrir los archivos, y eso es lo que hay que decir."""
+    if estado.get("raiz_existe", True):
+        return None
+    motivo = str(estado.get("raiz_motivo") or "").strip()
+    return (
+        "El motor no alcanza el servidor de soportes en este momento."
+        + (f" {motivo}" if motivo else "")
+        + " La lista sale de lo que el motor ya conocía; los archivos no se pueden abrir"
+        " hasta que vuelva."
+    )
 
 
 def soportes_de(
@@ -1113,20 +1257,31 @@ def soportes_de(
             "motivo": "La glosa no tiene factura.",
             "exige": [],
             "repetidos": 0,
+            "sin_servidor": None,
         }
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
         indexer = get_indexer()
         filas = indexer.lookup(factura, auto_rebuild=False) or []
-        construyendo = bool(indexer.stats().get("construyendo"))
+        estado = indexer.stats()
+        construyendo = bool(estado.get("construyendo"))
+        sin_servidor = aviso_sin_servidor(estado)
     except Exception as exc:  # noqa: BLE001 — sin índice, se dice
+        # 18-11-2026: en palabras del gestor. Antes salía el error tal cual, con
+        # su código de Windows y la ruta del servidor entre comillas.
+        from app.core.carpetas_del_servidor import motivo as _motivo
+        from app.core.logging_utils import logger
+
+        logger.warning(f"[BANDEJA] No se pudo consultar el índice de soportes: {exc!r}")
         return {
             "soportes": [],
             "construyendo": False,
-            "motivo": f"No se pudo consultar el índice de soportes: {exc}",
+            "motivo": "No se pudo consultar el índice de soportes. "
+            + (_motivo(exc) or "El detalle quedó en el registro del motor."),
             "exige": [],
             "repetidos": 0,
+            "sin_servidor": None,
         }
     from app.services.catalogo_glosas import soportes_que_pide
 
@@ -1190,18 +1345,23 @@ def soportes_de(
             orden_exige.get(x["tipo"], 99),
         )
     )
+    if filas:
+        motivo = None
+    elif construyendo:
+        motivo = "El índice de soportes se está armando: todavía no se sabe."
+    elif sin_servidor:
+        # «No alcanzo el servidor» no es «no hay» (como el 27-08 con el índice a
+        # medio armar): solo se dice lo que el motor ya sabía.
+        motivo = "En lo que el motor ya conocía no hay soportes de esta factura."
+    else:
+        motivo = "No hay soportes de esta factura en el servidor de radicación."
     return {
         "soportes": soportes,
         "construyendo": construyendo,
-        "motivo": None
-        if filas
-        else (
-            "El índice de soportes se está armando: todavía no se sabe."
-            if construyendo
-            else "No hay soportes de esta factura en el servidor de radicación."
-        ),
+        "motivo": motivo,
         "exige": [NOMBRE_DEL_TIPO.get(t, t) for t in exige],
         "repetidos": len([f for f in filas if f.get("nombre_archivo")]) - len(soportes),
+        "sin_servidor": sin_servidor,
     }
 
 

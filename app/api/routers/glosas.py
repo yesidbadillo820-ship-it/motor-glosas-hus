@@ -11,6 +11,7 @@ from fastapi import (
     HTTPException,
     BackgroundTasks,
     Query,
+    Request,
     Response,
 )
 from sqlalchemy.orm import Session
@@ -25,10 +26,16 @@ from app.repositories.audit_repository import AuditRepository
 from app.services.glosa_service import GlosaService
 from app.core.config import get_settings
 from app.core.logging_utils import set_request_id, logger
-from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
+from app.api.deps import (
+    get_auditor_o_superior,
+    get_coordinador_o_admin,
+    get_coordinador_o_admin_no_gestor,
+    get_no_gestor,
+    get_usuario_actual,
+)
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
-from app.services.glosa_ratificada import etapa_para_rehacer
+from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
 from app.services.pagador_normalizer import nombra_otra_unidad
 from app.models.db import (
     UsuarioRecord,
@@ -54,6 +61,89 @@ class GlosaFilaInput(BaseModel):
     fecha_recepcion: Optional[str] = None
 
 
+# 19-11-2026 (PN-60). La fecha de recepción del lote ya no se pide (cambia PN-55).
+# Yesid: «quitar lo de las fechas mejor que no sea obligatorio colocarla en su
+# lugar como yo subo el excel ya deberia leer la fecha y traerla
+# automaticamente». Sin la del formulario, cada fila la toma del libro de
+# recepción por su factura (reglas de PN-53); la que no la encuentra se guarda
+# sin fecha y sin plazo. La vista previa lo cuenta antes de procesar.
+def fechas_del_libro_para_el_lote(db, filas: list[dict]) -> dict:
+    """Cuántas filas sin fecha la encuentran en el libro. Una sola consulta."""
+    from types import SimpleNamespace
+
+    from app.services import fecha_de_recepcion_del_libro as _fechas
+
+    libro = _fechas._del_libro(db)
+    hoy = _fechas._dia_del_momento(datetime.now(timezone.utc)) or date.today()
+    del_libro = 0
+    for f in filas:
+        g = SimpleNamespace(
+            id=0,
+            factura=f.get("factura") or "",
+            codigo_glosa=f.get("codigo") or "",
+            eps="",
+            valor_objetado=parse_valor_cop(f.get("valor") or "0"),
+            etapa="RESPUESTA A GLOSA",
+            dictamen_generado_en=None,
+            creado_en=None,
+        )
+        if _fechas.buscar(g, libro, hoy).fecha:
+            del_libro += 1
+    return {"sin_fecha": len(filas), "del_libro": del_libro}
+
+
+def aviso_de_las_fechas_del_lote(cuenta: dict) -> str:
+    sin, del_libro = cuenta["sin_fecha"], cuenta["del_libro"]
+    if not sin:
+        return ""
+    quedan = sin - del_libro
+    aviso = (
+        f"Sin «Fecha recepción», el motor la busca en el libro de recepción: la encontró "
+        f"para {del_libro} de {sin} filas."
+    )
+    if quedan:
+        aviso += (
+            f" {'La otra se guarda' if quedan == 1 else f'Las otras {quedan} se guardan'} "
+            "sin fecha y sin plazo. Si la sabe, escríbala en «Fecha recepción»."
+        )
+    return aviso
+
+
+def costo_del_lote(filas: int) -> dict:
+    """Cuánto cuesta en dólares mandar `filas` glosas a la IA, y si pasa del tope.
+
+    Una sola cuenta para la vista previa y para procesar (PN-56): lo que la
+    pantalla le muestra a quien confirma es lo mismo que el motor exige.
+    """
+    import os
+
+    por_glosa = 0.05  # Sonnet 4.5 promedio
+    multiplicador = 1.0
+    multi_agent_on = os.getenv("MULTI_AGENT_HABILITADO", "0").strip() in ("1", "true", "yes")
+    tool_use_on = os.getenv("TOOL_USE_HABILITADO", "0").strip() in ("1", "true", "yes")
+    if multi_agent_on:
+        multiplicador += 0.5  # +50% por Auditor agent extra
+    if tool_use_on:
+        multiplicador += 0.3  # +30% por turnos multi-tool
+    costo = round(filas * por_glosa * multiplicador, 2)
+    tope = float(os.getenv("IMPORT_MASIVO_COST_LIMIT_USD", "20"))
+    return {
+        "costo_estimado_usd": costo,
+        "costo_por_glosa_usd": round(por_glosa * multiplicador, 4),
+        "umbral_alerta_usd": tope,
+        "pasa_del_tope": costo > tope,
+        "flags_activos": {"multi_agent": multi_agent_on, "tool_use": tool_use_on},
+    }
+
+
+def sin_confirmar_el_costo(costo: dict) -> str:
+    return (
+        f"El costo estimado de la IA para este lote es ${costo['costo_estimado_usd']:.2f} de "
+        f"dólar, más que el tope de ${costo['umbral_alerta_usd']:.2f}. Para procesarlo hay que "
+        "confirmar ese costo con el botón rojo de la vista previa. No se analizó ninguna fila."
+    )
+
+
 class ImportacionMasivaRequest(BaseModel):
     # Si se deja vacío o "AUTO", la EPS se detecta de la primera columna de cada fila.
     eps: Optional[str] = None
@@ -64,6 +154,9 @@ class ImportacionMasivaRequest(BaseModel):
     # asignadas a ese gestor automáticamente. Si es None, quedan en
     # buzón colectivo (como antes).
     gestor_asignado_id: Optional[int] = None
+    # PN-56 (19-11-2026): quien procesa un lote que pasa del tope de costo de
+    # la IA lo confirmó en la pantalla («botón rojo»).
+    confirmar_costo: Optional[bool] = False
 
 
 # ─── Normalizador de nombres de EPS ──────────────────────────────────────────
@@ -163,6 +256,11 @@ class ReanalizarRequest(BaseModel):
     # MP-06: «Automático» o «Pensar a fondo», y el modelo (solo SUPER_ADMIN).
     modo_ia: Optional[str] = None
     modelo_groq: Optional[str] = None
+    # 18-11-2026: el número que la pantalla le pone a este re-análisis. Con él,
+    # la ruta contesta enseguida y el resultado se recoge con peticiones cortas
+    # (`GET /analizar/resultado/{trace_id}`). Solo letras, números y guiones:
+    # con él se nombra el archivo del resultado.
+    trace_id: Optional[str] = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class BulkActualizarEstadoRequest(BaseModel):
@@ -497,6 +595,7 @@ def exportar_xlsx(
     from app.services.excel_radicable import (
         ENCABEZADO_SIN_RESPUESTA,
         SinRespuestasParaRadicar,
+        encabezados_con_instrucciones,
         generar_excel_radicable_detallado,
     )
 
@@ -534,12 +633,17 @@ def exportar_xlsx(
     # las glosas filtradas, contaba como exportadas las que quedaron por fuera
     # por seguir sin respuesta, y decía «exportado» aunque la respuesta fuera
     # un 409 sin archivo. Así cada número del registro se puede rastrear.
-    def _auditar(exportadas: int, sin_respuesta: int, hubo_archivo: bool = True) -> None:
+    def _auditar(
+        exportadas: int, sin_respuesta: int, hubo_archivo: bool = True, con_instrucciones: int = 0
+    ) -> None:
         detalle = f"Registros exportados: {exportadas} (formato radicable)"
         if sin_respuesta == 1:
             detalle += " · 1 glosa sin respuesta quedó por fuera"
         elif sin_respuesta:
             detalle += f" · {sin_respuesta} glosas sin respuesta quedaron por fuera"
+        # 23-11-2026 (P-232): las que traen instrucciones del motor, aparte.
+        if con_instrucciones:
+            detalle += f" · {con_instrucciones} por fuera por instrucciones del motor"
         if not hubo_archivo:
             detalle += " · no se generó archivo"
         AuditRepository(db).registrar(
@@ -555,7 +659,12 @@ def exportar_xlsx(
     except SinRespuestasParaRadicar as e:
         # 14-10-2026: todas las glosas filtradas siguen sin respuesta (dictamen
         # vacío o con el letrero del importador). No se baja un archivo vacío.
-        _auditar(0, e.glosas_sin_respuesta, hubo_archivo=False)
+        _auditar(
+            0,
+            e.glosas_sin_respuesta,
+            hubo_archivo=False,
+            con_instrucciones=len(e.con_instrucciones),
+        )
         raise HTTPException(status_code=409, detail=str(e)) from e
     except Exception as e:
         # Si el generador radicable falla por cualquier razón (lote vacío,
@@ -566,7 +675,11 @@ def exportar_xlsx(
             detail=f"No se pudo generar el Excel radicable: {e}",
         ) from e
 
-    _auditar(resultado.glosas_en_el_archivo, resultado.glosas_sin_respuesta)
+    _auditar(
+        resultado.glosas_en_el_archivo,
+        resultado.glosas_sin_respuesta,
+        con_instrucciones=len(resultado.con_instrucciones),
+    )
     return StreamingResponse(
         BytesIO(resultado.contenido),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -575,6 +688,8 @@ def exportar_xlsx(
             # Cuántas glosas quedaron por fuera por seguir sin respuesta: la
             # pantalla del historial lo avisa después de descargar.
             ENCABEZADO_SIN_RESPUESTA: str(resultado.glosas_sin_respuesta),
+            # Y las que traen instrucciones del motor (P-232), como el Formato DGH.
+            **encabezados_con_instrucciones(resultado.con_instrucciones),
         },
     )
 
@@ -1429,11 +1544,9 @@ async def generar_lote(
                     # Pydantic v2 GlosaInput valida date estricto (sin hora).
                     # El campo del modelo es DateTime (trae T00:01:00 del DGH),
                     # así que tomamos solo la fecha con .date().
-                    fecha_radicacion=(
-                        g.fecha_radicacion_factura.date().isoformat()
-                        if g.fecha_radicacion_factura
-                        else None
-                    ),
+                    # La de radicación, solo si mide el plazo de esta glosa
+                    # (MC-24: la de una ratificada se conserva y no se cuenta).
+                    fecha_radicacion=_solo_la_fecha(radicacion_para_el_plazo(g)),
                     fecha_recepcion=(
                         g.fecha_recepcion.date().isoformat() if g.fecha_recepcion else None
                     ),
@@ -3667,6 +3780,10 @@ def obtener_glosa(
         "fecha_radicacion_factura": glosa.fecha_radicacion_factura.isoformat()
         if glosa.fecha_radicacion_factura
         else None,
+        # La que va al campo «F. Radicación» de «Analizar», que es el que
+        # cuenta el plazo. Vacía si la glosa pasó por la hoja de ratificadas
+        # (MC-24): su fecha se conserva arriba, pero no mide el plazo.
+        "radicacion_para_el_plazo": _solo_la_fecha(radicacion_para_el_plazo(glosa)),
         "fecha_documento_dgh": glosa.fecha_documento_dgh.isoformat()
         if glosa.fecha_documento_dgh
         else None,
@@ -3981,6 +4098,8 @@ class MarcarRadicadaInput(BaseModel):
     numero_radicado: str = Field(..., min_length=1, max_length=50)
     fecha_radicacion: Optional[date] = None  # default: hoy
     observacion: Optional[str] = Field(default=None, max_length=2000)
+    # PN-69 (20-11-2026): sin respuesta en el motor, el porqué es obligatorio.
+    motivo_sin_respuesta: Optional[str] = Field(default=None, max_length=500)
 
 
 @router.post("/{glosa_id}/marcar-radicada")
@@ -4002,6 +4121,12 @@ def marcar_radicada(
     Permisos: COORDINADOR/SUPER_ADMIN cualquier glosa; AUDITOR solo las
     suyas (asignadas a su email o sin asignar). El adjunto con la
     confirmación de la entidad (screenshot/PDF) queda como follow-up.
+
+    PN-69 (Yesid, 20-11-2026, «Pedir el motivo»): si la glosa no tiene
+    respuesta en el motor (ni escrito ni la marca de respondida,
+    `bandeja_glosas.tiene_respuesta`), sin `motivo_sin_respuesta` contesta 409
+    y no cambia nada. Con el motivo, se registra y el motivo queda en la
+    auditoría y en la observación de la radicación.
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -4017,6 +4142,19 @@ def marcar_radicada(
     numero = data.numero_radicado.strip()
     if not numero:
         raise HTTPException(400, "numero_radicado no puede estar vacío")
+
+    from app.services.bandeja_glosas import tiene_respuesta
+
+    motivo = (data.motivo_sin_respuesta or "").strip()
+    con_respuesta = tiene_respuesta(db, glosa)
+    if not con_respuesta and not motivo:
+        raise HTTPException(
+            409,
+            "Esta glosa no tiene respuesta en el motor: no hay escrito y no está "
+            "marcada respondida. Para marcarla radicada, escriba el motivo (por "
+            "ejemplo, «se respondió por fuera del motor»). Queda en la auditoría.",
+        )
+    sin_respuesta = f"Sin respuesta en el motor. Motivo: {motivo}" if not con_respuesta else ""
 
     radicado_anterior = glosa.numero_radicado
     workflow_anterior = glosa.workflow_state or "BORRADOR"
@@ -4035,8 +4173,9 @@ def marcar_radicada(
     glosa.numero_radicado = numero[:50]
     glosa.radicado_en = radicado_en
     glosa.radicado_por = current_user.email
-    if data.observacion:
-        glosa.radicado_observacion = data.observacion.strip()[:2000]
+    observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
+    if observacion:
+        glosa.radicado_observacion = observacion[:2000]
     glosa.workflow_state = "RADICADA"
     db.commit()
     db.refresh(glosa)
@@ -4044,8 +4183,8 @@ def marcar_radicada(
     detalle = f"Radicado N° {numero} ante {glosa.eps or 'entidad'}"
     if data.fecha_radicacion:
         detalle += f" el {data.fecha_radicacion.isoformat()}"
-    if data.observacion:
-        detalle += f" | {data.observacion.strip()}"
+    if observacion:
+        detalle += f" | {observacion}"
     AuditRepository(db).registrar(
         usuario_email=current_user.email,
         usuario_rol=current_user.rol,
@@ -4068,6 +4207,8 @@ def marcar_radicada(
         "observacion": glosa.radicado_observacion,
         "workflow_anterior": workflow_anterior,
         "workflow_state": glosa.workflow_state,
+        "con_respuesta": con_respuesta,
+        "motivo_sin_respuesta": motivo if not con_respuesta else None,
     }
 
 
@@ -4931,6 +5072,12 @@ async def _procesar_fila_en_background(
             fecha_radicacion=fila_data.get("fecha_radicacion") or None,
             fecha_recepcion=fila_data.get("fecha_recepcion") or None,
         )
+        # PN-60: sin la fecha del lote, la del libro de recepción, antes de la IA.
+        from app.api.routers.analizar import buscar_la_fecha_en_el_libro
+
+        fecha_del_libro, _ = buscar_la_fecha_en_el_libro(db, data, texto_glosa)
+        if fecha_del_libro is not None:
+            data.fecha_recepcion = date.fromisoformat(fecha_del_libro.fecha)
 
         from app.services.tarifa_lookup_service import pre_lookup_tarifa
 
@@ -4995,7 +5142,7 @@ async def _procesar_fila_en_background(
             "codigo_respuesta": _cod_papel.group(0) if _cod_papel else None,
         }
         try:
-            repo.crear(
+            nueva = repo.crear(
                 eps=eps_final,
                 paciente="N/A",
                 codigo_glosa=resultado.codigo_glosa,
@@ -5017,7 +5164,7 @@ async def _procesar_fila_en_background(
             )
         except TypeError:
             # Fallback si repo.crear no soporta los kwargs extra
-            repo.crear(
+            nueva = repo.crear(
                 eps=eps_final,
                 paciente="N/A",
                 codigo_glosa=resultado.codigo_glosa,
@@ -5035,6 +5182,15 @@ async def _procesar_fila_en_background(
                 **lo_que_dice_el_papel,
             )
 
+        if fecha_del_libro is not None and getattr(nueva, "id", None):
+            from app.services import fecha_de_recepcion_del_libro as _fechas
+
+            db.add(
+                _fechas.nota_de_la_fecha(
+                    nueva.id, fecha_del_libro, quien="motor:importacion_masiva", regla="PN-60"
+                )
+            )
+            db.commit()
         logger.info(f"[{req_id}] Fila {fila_data['fila']} procesada: {resultado.codigo_glosa}")
         fila_ok = True
     except Exception as e:
@@ -5096,7 +5252,7 @@ async def _procesar_fila_en_background(
 async def preview_importar_masiva(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """IM Fase 1.2: previsualiza el lote SIN procesar.
 
@@ -5114,7 +5270,6 @@ async def preview_importar_masiva(
     disparar /importar-masiva. Si el lote es muy chico (< 5 filas) o
     barato (< $1), se permite proceder sin confirmacion explicita.
     """
-    import os
     from app.models.db import GlosaRecord
 
     eps_formulario = (request.eps or "").strip()
@@ -5196,18 +5351,16 @@ async def preview_importar_masiva(
 
     # Estimacion de costo (USD) basada en flags activos
     n_validas = len(filas_validas)
-    costo_base_por_glosa = 0.05  # Sonnet 4.5 promedio
-    multiplicador = 1.0
-    multi_agent_on = os.getenv("MULTI_AGENT_HABILITADO", "0").strip() in ("1", "true", "yes")
-    tool_use_on = os.getenv("TOOL_USE_HABILITADO", "0").strip() in ("1", "true", "yes")
-    if multi_agent_on:
-        multiplicador += 0.5  # +50% por Auditor agent extra
-    if tool_use_on:
-        multiplicador += 0.3  # +30% por turnos multi-tool
-    costo_estimado_usd = round(n_validas * costo_base_por_glosa * multiplicador, 2)
-
-    umbral_usd = float(os.getenv("IMPORT_MASIVO_COST_LIMIT_USD", "20"))
-    bloquear = costo_estimado_usd > umbral_usd
+    costo = costo_del_lote(n_validas)
+    # PN-56 (Yesid, 19-11-2026, sobre P-231): por encima del tope no se bloquea:
+    # «El botón rojo sale encendido y, antes de procesar, pregunta si acepta
+    # ese costo en dólares». `bloquear` queda con su nombre de siempre: hoy
+    # quiere decir «pide confirmar el costo».
+    bloquear = costo["pasa_del_tope"]
+    if str(request.fecha_recepcion or "").strip():
+        fechas = {"sin_fecha": 0, "del_libro": 0}
+    else:
+        fechas = fechas_del_libro_para_el_lote(db, filas_validas)
 
     return {
         "total_lineas_pegadas": total_lineas,
@@ -5218,15 +5371,17 @@ async def preview_importar_masiva(
         "facturas_unicas": len(facturas_unicas),
         "posibles_duplicados": posibles_duplicados[:30],
         "posibles_duplicados_total": len(posibles_duplicados),
-        "costo_estimado_usd": costo_estimado_usd,
-        "costo_por_glosa_usd": round(costo_base_por_glosa * multiplicador, 4),
-        "flags_activos": {
-            "multi_agent": multi_agent_on,
-            "tool_use": tool_use_on,
-        },
-        "umbral_alerta_usd": umbral_usd,
+        "costo_estimado_usd": costo["costo_estimado_usd"],
+        "costo_por_glosa_usd": costo["costo_por_glosa_usd"],
+        "flags_activos": costo["flags_activos"],
+        "umbral_alerta_usd": costo["umbral_alerta_usd"],
         "bloquear": bloquear,
-        "ok_para_procesar": n_validas > 0 and not bloquear,
+        "pide_confirmar_costo": bloquear,
+        # PN-60: la fecha ya no se pide; la vista previa dice cuántas salen del libro.
+        "filas_sin_fecha_recepcion": fechas["sin_fecha"],
+        "filas_con_fecha_del_libro": fechas["del_libro"],
+        "aviso_fecha_recepcion": aviso_de_las_fechas_del_lote(fechas),
+        "ok_para_procesar": n_validas > 0,
     }
 
 
@@ -5235,7 +5390,7 @@ async def importar_glosas_masiva(
     request: ImportacionMasivaRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """
     Importa glosas masivamente desde texto pegado de Excel.
@@ -5258,6 +5413,10 @@ async def importar_glosas_masiva(
 
     if not filas:
         raise HTTPException(status_code=400, detail="No se detectaron filas válidas en el texto")
+    # PN-56: por encima del tope de costo, solo con la confirmación de la pantalla.
+    costo = costo_del_lote(len(filas))
+    if costo["pasa_del_tope"] and not request.confirmar_costo:
+        raise HTTPException(status_code=422, detail=sin_confirmar_el_costo(costo))
 
     # Detectar EPS/facturas únicas para dar feedback inmediato en el response
     eps_detectadas: dict[str, int] = {}
@@ -5340,7 +5499,7 @@ def listar_lotes_importacion(
     page: int = 1,
     per_page: int = 20,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.3: historial paginado de lotes anteriores.
 
@@ -5396,7 +5555,7 @@ def listar_lotes_importacion(
 def status_lote(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.3: estado actual de un lote — usado por el polling del
     frontend cada 3 segundos para actualizar la barra de progreso."""
@@ -5433,7 +5592,7 @@ def status_lote(
 def cancelar_lote(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.4: marca un lote como CANCELADO. Las filas que YA estaban
     en el queue de background_tasks van a seguir procesandose (FastAPI
@@ -5466,7 +5625,7 @@ def cancelar_lote(
 def exportar_lote_csv(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.4: exporta a CSV los detalles del lote (params + errores +
     glosas creadas) para forensia / reporte SuperSalud."""
@@ -5622,7 +5781,7 @@ async def retry_fila_lote(
     fila_payload: dict,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F2: re-ejecuta una fila específica que fallo en un lote
     anterior. El payload debe traer las 8 campos: eps, factura, valor,
@@ -5645,19 +5804,22 @@ async def retry_fila_lote(
     # Validar minimos
     if not fila_payload.get("codigo") or not fila_payload.get("eps"):
         raise HTTPException(400, "Faltan campos minimos: codigo, eps")
-
     # Asegurar que tenga 'fila' para tracking
     if "fila" not in fila_payload:
         fila_payload["fila"] = 999  # sentinel para retry
 
-    # Disparar background task con el lote_id existente
+    # Disparar background task con el lote_id existente.
+    # 19-11-2026: aquí iba `l.usuario_email` donde va la entidad, y la glosa
+    # reintentada quedaba con el correo de quien subió el lote como EPS. El lote
+    # no guarda la EPS que se escogió en el formulario: se toma la de la propia
+    # fila (su primera columna), como en el modo AUTO.
     req_id = f"retry-{l.batch_id}"
     background_tasks.add_task(
         _procesar_fila_en_background,
         fila_payload,
         l.batch_id,
         req_id,
-        l.usuario_email,  # mantener "AUTO" o eps
+        "AUTO",
         lote_id,
     )
 
@@ -5688,7 +5850,7 @@ async def retry_fila_lote(
 def check_lote_duplicado(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """IM F1.4: detecta si el texto pegado coincide con un lote
     procesado anteriormente (texto_hash matching). Permite advertir
@@ -5815,6 +5977,24 @@ async def _procesar_recepcion_bg(
         except Exception as e:
             logger.warning(f"[{req_id}] audit recepción falló: {e}")
 
+        # PN-60 (19-11-2026): las glosas que seguían sin fecha de recepción la
+        # reciben de los libros ya subidos, con las reglas de PN-53, sin que nadie
+        # corra la herramienta. Yesid: «como yo subo el excel ya deberia leer la
+        # fecha y traerla automaticamente».
+        fechas_puestas = 0
+        try:
+            from app.services import fecha_de_recepcion_del_libro as _fechas
+
+            _puestas = await _asyncio.to_thread(
+                _fechas.poner_fechas,
+                db,
+                quien=usuario_email or "motor:importar_recepcion",
+                regla="PN-60",
+            )
+            fechas_puestas = int(_puestas.get("puestas") or 0)
+        except Exception as e:  # noqa: BLE001 — la importación ya quedó; esto es aparte
+            logger.warning(f"[{req_id}] fechas de recepción tomadas del libro: {e}")
+
         glosas_para_auto = list(getattr(resumen, "glosas_ids_para_auto_responder", []) or [])
         glosas_todas = list(getattr(resumen, "glosas_ids_todas", []) or [])
         lotes_recepcion.anotar_glosas(rec_id, len(glosas_para_auto), glosas_para_auto)
@@ -5826,6 +6006,8 @@ async def _procesar_recepcion_bg(
         resumen_dict["glosas_en_auto_proceso"] = len(glosas_para_auto)
         # La pantalla lo lee para decir «no se envió ningún correo: así se pidió».
         resumen_dict["sin_correo"] = bool(sin_correo)
+        # PN-60: cuántas glosas que no tenían fecha de recepción la tomaron del libro.
+        resumen_dict["fechas_de_recepcion_puestas"] = fechas_puestas
 
         rec = (
             db.query(ImportacionRecepcionRecord)
@@ -6359,6 +6541,7 @@ def descargar_excel_radicable_recepcion(
         ENCABEZADO_SIN_RESPUESTA,
         NombresDelZip,
         SinRespuestasParaRadicar,
+        encabezados_con_instrucciones,
         entidades_del_lote,
         generar_excel_radicable_detallado,
         mensaje_sin_respuestas,
@@ -6400,10 +6583,13 @@ def descargar_excel_radicable_recepcion(
             headers={
                 "Content-Disposition": f'attachment; filename="{r.nombre}"',
                 ENCABEZADO_SIN_RESPUESTA: str(r.glosas_sin_respuesta),
+                # P-232: las que traen instrucciones del motor, como en el DGH.
+                **encabezados_con_instrucciones(r.con_instrucciones),
             },
         )
 
     sin_respuesta = 0
+    con_instrucciones: list[dict] = []
     archivos = 0
     # 14-10-2026 (revisión en contra): las entidades que se quedan sin archivo
     # se nombran en ENCABEZADO_ENTIDADES_SIN_RESPUESTA, y dos entidades con la
@@ -6420,13 +6606,15 @@ def descargar_excel_radicable_recepcion(
             except SinRespuestasParaRadicar as e:
                 # Esa entidad no tiene nada contestado: no se le arma archivo.
                 sin_respuesta += e.glosas_sin_respuesta
+                con_instrucciones += e.con_instrucciones
                 entidades_sin_archivo.append(ent["eps"])
                 continue
             sin_respuesta += r.glosas_sin_respuesta
+            con_instrucciones += r.con_instrucciones
             z.writestr(nombres.para(r.nombre, ent), r.contenido)
             archivos += 1
     if not archivos:
-        raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta))
+        raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta, len(con_instrucciones)))
     buffer.seek(0)
     zip_nombre = f"RADICABLES_{archivos}_ENTIDADES_HUS.zip"
     logger.info(
@@ -6442,6 +6630,7 @@ def descargar_excel_radicable_recepcion(
             "Content-Disposition": f'attachment; filename="{zip_nombre}"',
             ENCABEZADO_SIN_RESPUESTA: str(sin_respuesta),
             ENCABEZADO_ENTIDADES_SIN_RESPUESTA: valor_encabezado_entidades(entidades_sin_archivo),
+            **encabezados_con_instrucciones(con_instrucciones),
         },
     )
 
@@ -6770,10 +6959,230 @@ def _no_se_puede_reanalizar(glosa_id: int, e: Exception) -> HTTPException:
     )
 
 
+async def _soportes_para_rehacer(
+    glosa, texto: str, al_esperar_el_indice=None, al_leer_los_soportes=None
+) -> tuple[str, list, Optional[int], Optional[int]]:
+    """Lo que «Re-analizar» le da a la IA de los soportes de la factura.
+
+    Devuelve `(texto de los soportes, avisos, cuántos documentos se leyeron,
+    cuántos tiene el índice de esa factura)`. Los dos números son None cuando
+    la glosa no tiene factura guardada: no hubo qué buscar.
+
+    18-11-2026 (glosa #9444, fotos del PC). Dos cosas:
+
+    1. El índice de soportes, caliente ANTES de la IA y avisando mientras se
+       espera. El motor ya lo esperaba por dentro, callado: recién arrancado
+       son minutos, y la pantalla no decía por qué tardaba.
+    2. El motor lee los soportes de la factura igual que «Analizar»
+       (`_sumar_los_soportes_del_servidor`): el texto de los documentos, el
+       inventario y el mapa de folios. Antes «Re-analizar» le pasaba a la IA
+       los soportes vacíos. El 18-11 se hizo con la IA de pago (PN-44: «se
+       necesita que vea el soporte y saque un buen concepto»). Desde el
+       19-11-2026 también con «Automático»: Yesid, al preguntarle (P-228),
+       «si claro debe leer los soportes» (PN-47).
+
+    La cuenta del índice es para que la pantalla no diga «no encontró» de lo
+    que no pudo leer: con el servidor caído, el índice sí tiene los documentos,
+    pero no se abre ninguno. `al_leer_los_soportes()` se llama justo antes de
+    leerlos, para que quien espera sepa por qué tarda.
+    """
+    factura = (getattr(glosa, "factura", None) or "").strip()
+    if not factura:
+        return "", [], None, None
+    from app.services.soportes_autodiscovery_service import (
+        get_indexer,
+        indice_caliente_sin_congelar,
+    )
+
+    await indice_caliente_sin_congelar(al_esperar=al_esperar_el_indice)
+    try:
+        en_el_indice: Optional[int] = len(get_indexer().lookup(factura, auto_rebuild=False) or [])
+    except Exception:  # noqa: BLE001 — sin la cuenta, la pantalla dice lo general
+        en_el_indice = None
+    if al_leer_los_soportes:
+        al_leer_los_soportes()
+    from app.api.routers.analizar import ETIQUETA_ERROR_OCR, _sumar_los_soportes_del_servidor
+    from app.services.pdf_service import ErrorOCR
+
+    try:
+        contexto, leidos, avisos = await _sumar_los_soportes_del_servidor(
+            numero_factura=factura,
+            tabla_excel=texto,
+            contexto_pdf="",
+            archivos_procesados=0,
+            pdfs_raw=None,
+            huellas_de_lo_subido=None,
+            req_id=f"reanalizar-{glosa.id}",
+        )
+    except ErrorOCR as e:
+        # Como en «Analizar»: sin leer los soportes no hay escrito honesto. Aquí
+        # la glosa ya tiene el suyo, y se queda con ese.
+        logger.warning(f"[REANALIZAR] glosa {glosa.id}: la lectura de los soportes se cortó ({e})")
+        raise HTTPException(
+            503,
+            f"{ETIQUETA_ERROR_OCR}: la lectura de los soportes se cortó por la red, y la IA "
+            "no se llamó. El escrito anterior sigue igual. Vuelva a intentar cuando la "
+            "conexión esté estable.",
+        ) from e
+    return contexto, list(avisos or []), int(leidos or 0), en_el_indice
+
+
+# Las tareas de fondo que están corriendo. asyncio solo les guarda una
+# referencia débil: sin esto, una tarea podría desaparecer a medio camino.
+_REANALISIS_VIVOS: set = set()
+
+
+async def _lanzar_reanalisis_por_detras(
+    glosa_id: int,
+    data: ReanalizarRequest,
+    request: Request,
+    db: Session,
+    current_user: UsuarioRecord,
+) -> dict:
+    """«Re-analizar» sin que ninguna petición dure más que el túnel.
+
+    18-11-2026 (glosa #9444). Rehacer el escrito era una sola petición. Con el
+    motor recién arrancado (esperando la lista de soportes) y la IA de pago
+    pasó de 100 s: el túnel la cortó con «error 524» y la pantalla dijo «no se
+    pudo… el dictamen anterior sigue vigente». El motor siguió, llamó a la IA
+    y cambió el escrito (comprobado ese día cortando la conexión a mitad).
+
+    Cuando la pantalla manda su número (`trace_id`), se contesta enseguida y el
+    re-análisis corre aparte, con su propia sesión de base de datos. La
+    pantalla recoge el resultado con `GET /analizar/resultado/{trace_id}`,
+    igual que un análisis:
+
+    - el mismo número no arranca dos veces (la pantalla reintenta con él si el
+      motor no contesta);
+    - sobre una glosa corre un solo re-análisis a la vez: dos se pisarían, y
+      con la IA de pago se cobrarían los dos;
+    - mientras corre, el autodespliegue lo ve «en curso» y no reinicia el motor.
+    """
+    import asyncio
+
+    from app.services import resultados_analisis as _res
+
+    if not GlosaRepository(db).obtener_por_id(glosa_id):
+        raise HTTPException(404, "Glosa no encontrada")
+    _tid = (data.trace_id or "").strip()
+    _ya = _res.consultar(_tid)
+    if _ya is not None:
+        return {"trace_id": _tid, "estado": _ya.get("estado") or "en_curso"}
+    otro = _res.el_que_rehace(glosa_id)
+    if otro is not None:
+        raise HTTPException(
+            409,
+            f"La glosa #{glosa_id} ya se está re-analizando desde hace {otro['segundos']} s. "
+            "No se lanzó otra vez. Espere a que termine y ábrala de nuevo: el escrito nuevo "
+            "queda guardado en la glosa.",
+        )
+    if not _res.abrir_si_no_existe(_tid, rehace_la_glosa=glosa_id):
+        _ya = _res.consultar(_tid) or {}
+        return {"trace_id": _tid, "estado": _ya.get("estado") or "en_curso"}
+    # La sesión de la petición se cierra al contestar: a la tarea le va una
+    # copia suelta del usuario, con lo que el re-análisis usa de él.
+    usuario = UsuarioRecord(
+        id=current_user.id,
+        email=current_user.email,
+        nombre=getattr(current_user, "nombre", None),
+        rol=current_user.rol,
+        activo=getattr(current_user, "activo", 1),
+    )
+    tarea = asyncio.create_task(
+        _correr_reanalisis_en_fondo(
+            trace_id=_tid,
+            glosa_id=glosa_id,
+            data=data,
+            usuario=usuario,
+            overrides=dict(getattr(request.app, "dependency_overrides", {}) or {}),
+        )
+    )
+    _REANALISIS_VIVOS.add(tarea)
+    tarea.add_done_callback(_REANALISIS_VIVOS.discard)
+    return {"trace_id": _tid, "estado": "en_curso"}
+
+
+async def _correr_reanalisis_en_fondo(
+    *,
+    trace_id: str,
+    glosa_id: int,
+    data: ReanalizarRequest,
+    usuario: UsuarioRecord,
+    overrides: Optional[dict] = None,
+) -> None:
+    """Corre la MISMA función de la ruta de siempre y deja el resultado en
+    `resultados_analisis`. Nada de aquí puede escapar como excepción: un
+    re-análisis caído se registra como error con su causa, y ya."""
+    from fastapi.encoders import jsonable_encoder
+
+    from app.api.routers.analizar import ERROR_INTERNO_DEL_ANALISIS
+    from app.services import resultados_analisis as _res
+    from app.services.glosa_service import (
+        DictamenSinArgumentoError,
+        GlosaSinDatosError,
+        IANoDisponibleError,
+    )
+
+    fabrica = (overrides or {}).get(get_db, get_db)
+    hecho = fabrica()
+    if hasattr(hecho, "__next__"):
+        db = next(hecho)
+        cerrar = lambda: next(hecho, None)  # noqa: E731 — agota el generador (cierra)
+    else:
+        db = hecho
+        cerrar = getattr(db, "close", lambda: None)
+
+    def _esperando_el_indice(segundos: int) -> None:
+        _res.anotar(
+            trace_id,
+            "El motor está poniendo al día la lista de soportes del servidor"
+            + (f" (lleva {segundos} s)" if segundos else "")
+            + ": no se alcanzó a recorrer en la madrugada. Tarda; después sigue solo.",
+        )
+
+    def _leyendo_los_soportes() -> None:
+        _res.anotar(
+            trace_id,
+            "El motor está leyendo los soportes de la factura para el escrito nuevo. Si "
+            "tiene que leer los folios de la historia clínica, tarda 1 o 2 minutos más.",
+        )
+
+    try:
+        respuesta = await _reanalizar_impl(
+            glosa_id,
+            data,
+            db,
+            usuario,
+            al_esperar_el_indice=_esperando_el_indice,
+            al_leer_los_soportes=_leyendo_los_soportes,
+        )
+        _res.cerrar_ok(trace_id, jsonable_encoder(respuesta), glosa_id)
+    except HTTPException as e:
+        _res.cerrar_error(trace_id, str(e.detail), e.status_code)
+    except (GlosaSinDatosError, DictamenSinArgumentoError, IANoDisponibleError) as e:
+        # Los mismos avisos de «Analizar»: falta un dato de la glosa, la IA no
+        # devolvió argumento o no está disponible. No se guardó nada.
+        logger.warning(f"[{trace_id}] re-análisis de la glosa {glosa_id} sin escrito: {e}")
+        _res.cerrar_error(
+            trace_id,
+            getattr(e, "mensaje", "") or str(e),
+            422 if isinstance(e, GlosaSinDatosError) else 503,
+        )
+    except Exception as e:  # noqa: BLE001 — se registra, nunca se pierde en silencio
+        logger.error(f"[{trace_id}] re-análisis en fondo cayó: {e}", exc_info=True)
+        _res.cerrar_error(trace_id, ERROR_INTERNO_DEL_ANALISIS, 500)
+    finally:
+        try:
+            cerrar()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 @router.post("/{glosa_id}/reanalizar")
 async def reanalizar_glosa(
     glosa_id: int,
     data: ReanalizarRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
     _cupo_ia: None = Depends(_consumir_cupo_ia),
@@ -6787,6 +7196,35 @@ async def reanalizar_glosa(
 
     Reusa los datos persistidos: eps, texto_glosa_original, etapa,
     factura, radicado.
+
+    18-11-2026: si la petición trae su número (`trace_id`), se contesta
+    enseguida con 202 y el re-análisis corre por detrás
+    (`_lanzar_reanalisis_por_detras`): así lo pide la pantalla, porque el túnel
+    corta a los 100 s. Sin número espera hasta que el escrito está hecho, como
+    siempre: para las pruebas y para lo que no pasa por el túnel.
+    """
+    if (data.trace_id or "").strip():
+        from fastapi.responses import JSONResponse
+
+        acuse = await _lanzar_reanalisis_por_detras(glosa_id, data, request, db, current_user)
+        return JSONResponse(status_code=202, content=acuse)
+    return await _reanalizar_impl(glosa_id, data, db, current_user)
+
+
+async def _reanalizar_impl(
+    glosa_id: int,
+    data: ReanalizarRequest,
+    db: Session,
+    current_user: UsuarioRecord,
+    al_esperar_el_indice=None,
+    al_leer_los_soportes=None,
+) -> dict:
+    """Rehace el escrito de una glosa guardada y lo deja en la misma fila.
+
+    `al_esperar_el_indice(segundos)`: se llama mientras el motor recorre el
+    servidor de soportes (recién arrancado puede tardar minutos), para que
+    quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
+    los soportes de la factura, que con los folios tarda 1 o 2 minutos.
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -6885,7 +7323,13 @@ async def reanalizar_glosa(
     # «Pensar a fondo» y el modelo (MP-06) valen también para un re-análisis.
     from app.api.routers.analizar import _fijar_preferencia_ia
 
-    _fijar_preferencia_ia(data.modo_ia, data.modelo_groq, current_user, f"reanalizar-{glosa.id}")
+    _fijar_preferencia_ia(
+        data.modo_ia,
+        data.modelo_groq,
+        current_user,
+        f"reanalizar-{glosa.id}",
+        factura=glosa.factura,
+    )
 
     # Construir GlosaInput a partir de los campos persistidos
     from app.models.schemas import GlosaInput
@@ -6900,7 +7344,11 @@ async def reanalizar_glosa(
         glosa_input = GlosaInput(
             eps=glosa.eps or "",
             etapa=etapa_del_reanalisis,
-            fecha_radicacion=_solo_la_fecha(glosa.fecha_radicacion_factura),
+            # MC-24 (18-11-2026): la fecha de radicación de una glosa que pasó
+            # por la hoja de ratificadas se conserva, pero no mide su plazo (la
+            # recepción guardada ya es la de la ratificación). Vale también
+            # para «Auditoría previa», que va con la etapa guardada.
+            fecha_radicacion=_solo_la_fecha(radicacion_para_el_plazo(glosa)),
             fecha_recepcion=_solo_la_fecha(glosa.fecha_recepcion),
             valor_aceptado=_pesos_para_el_input(valor_para_el_motor),
             tabla_excel=texto_para_ia,
@@ -6955,6 +7403,15 @@ async def reanalizar_glosa(
     contrato_repo = ContratoRepository(db)
     contratos = contrato_repo.como_dict()
 
+    (
+        contexto_soportes,
+        avisos_de_los_soportes,
+        soportes_leidos,
+        soportes_en_el_indice,
+    ) = await _soportes_para_rehacer(
+        glosa, texto_para_ia, al_esperar_el_indice, al_leer_los_soportes
+    )
+
     # Pre-lookup de tarifa pactada antes de invocar al LLM. Sin esto el
     # motor produce el argumento genérico "no existe contrato" aunque sí
     # exista en BD — bug crítico que afectaba a #2513 y otras TA-DMBUG.
@@ -6965,7 +7422,7 @@ async def reanalizar_glosa(
         cod_pref=glosa.codigo_glosa or "",
         eps=glosa.eps or "",
         tabla_excel=texto_para_ia,
-        contexto_pdf="",
+        contexto_pdf=contexto_soportes,
         req_id=f"reanalizar-{glosa.id}",
     )
     # Memoria del gestor: hint de estilo personal aprendido del histórico
@@ -6986,11 +7443,17 @@ async def reanalizar_glosa(
         pass
     resultado = await service.analizar(
         glosa_input,
-        "",
+        contexto_soportes,
         contratos,
         info_tarifa=info_tarifa_pre,
         hint_gestor=hint_gestor,
     )
+    # Lo que no se pudo leer de los soportes y lo que pasó con el mapa de
+    # folios va en la respuesta (`avisos`), y la pantalla lo pinta en la
+    # tarjeta «Los soportes de este re-análisis» (`paNotaDeSoportes`). El
+    # 18-11 se sumaba también a `resultado.correcciones`, como en «Analizar»,
+    # pero aquí eso no se guarda ni se devuelve: no llegaba a ningún lado
+    # (revisado el 19-11-2026).
 
     # La plata, con la MISMA regla de /analizar (MP-08): el valor aceptado,
     # el estado, el código y el papel de aceptación salen de aquí.
@@ -7011,6 +7474,8 @@ async def reanalizar_glosa(
             eps=glosa.eps or "",
             valor_aceptado=glosa_input.valor_aceptado,
             tabla_excel=texto_para_ia,
+            # La plata y el papel de aceptación siguen como antes, sin el texto
+            # de los soportes: lo que cambió el 18-11 es lo que lee la IA.
             contexto_pdf="",
             req_id=f"reanalizar-{glosa.id}",
             db=db,
@@ -7094,6 +7559,14 @@ async def reanalizar_glosa(
         "valor_aceptado": plata["val_ac"],
         "estado": glosa.estado,
         "codigo_respuesta": glosa.codigo_respuesta,
+        # 18-11-2026: cuántos documentos de los soportes leyó el motor para
+        # este escrito y lo que no pudo leer. Desde el 19-11 (PN-47) los lee
+        # también en «Automático»; None solo si la glosa no tiene factura.
+        # Con la cuenta del índice la pantalla distingue «el índice no tiene
+        # ninguno» de «tiene N y no se leyó ninguno» (el servidor caído).
+        "soportes_leidos": soportes_leidos,
+        "soportes_en_el_indice": soportes_en_el_indice,
+        "avisos": avisos_de_los_soportes,
     }
 
 

@@ -38,7 +38,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from glosa_motor import CIERRE_MESA, disp, money, norm, redactar
+from glosa_motor import CIERRE_MESA, disp, lo_que_dice_la_entidad, money, norm, redactar
 
 # El espacio que el texto del 17-09 deja para un documento que falta (P-24):
 # «[ANEXAR EL ACTO ADMINISTRATIVO…]». Otros corchetes son del nombre del
@@ -110,17 +110,9 @@ def es_cl_para_medicos(tipo_tramite: str, code: str) -> bool:
     return (t.startswith("MEDIC") or t == "MIXTA") and norm(code).upper().startswith("CL")
 
 
-# Lo que escribió el auditor de la entidad, sin el encabezado del concepto que
-# antepone el DGH («SO4201 SOPORTES-LISTA DE PRECIOS - EXISTE AUSENCIA …:»), sin
-# el «$valor» del final y sin las copias que trae a veces separadas por _x000D_.
-_ENCABEZADO_DGH = re.compile(r"^[A-Z]{2}\d{4}\s.*?:\s+")
-_VALOR_FINAL = re.compile(r"\$\s*\d[\d.,]*\s*$")
-
-
-def lo_que_dice_la_entidad(obs) -> str:
-    primero = str(obs or "").split("_x000D_")[0]
-    t = _ENCABEZADO_DGH.sub("", norm(primero), count=1)
-    return _VALOR_FINAL.sub("", t).strip()
+# `lo_que_dice_la_entidad` (lo que escribió la entidad, sin el encabezado del
+# concepto que antepone el DGH) vive en glosa_motor.py desde el 23-11-2026:
+# también lo usa `clasificar`.
 
 
 def es_dispositivo(cups: str) -> bool:
@@ -168,7 +160,15 @@ i_fecha = H.index("FacturaCartera.Fecha") if "FacturaCartera.Fecha" in H else No
 
 seq = defaultdict(int)
 out_rows, tally, dump, excluidas = [], Counter(), [], []
-confirmar, control = [], []
+confirmar, control, confrontar = [], [], []
+# 23-11-2026 (DS-04 y DS-05): la glosa que cuestiona el código facturado frente a
+# lo que registra la historia clínica sube defendida, sin negar la historia, y
+# queda aparte para que el auditor la mire antes de correr el robot.
+MIRAR_EN_LA_HC = (
+    "La entidad cuestiona el código facturado frente a lo que registra la historia clínica. Mírela "
+    "antes de correr el robot: si el código está errado, aceptar y corregir con nota crédito lo decide "
+    "usted (DS-05). Mientras tanto sube defendida (DS-03 y DS-04), sin negar lo que dice la historia."
+)
 for r in det.iter_rows(min_row=2, values_only=True):
     if not r[c["fac"]] or not disp(norm(r[c["ent"]])):
         continue
@@ -229,6 +229,13 @@ for r in det.iter_rows(min_row=2, values_only=True):
             aviso = " ".join(x for x in (aviso, "Confirmar: ver la hoja PARA CONFIRMAR.") if x)
     else:
         det_txt, t = redactar(fac, code, cups, serv, valor, obs, con_contrato=con_contrato)
+    if t.split("->")[-1].strip() == "ACLARACION_CODIGO":
+        confrontar.append(
+            [fac, seq[fac], code, f"{cups} - {serv}", valor, MIRAR_EN_LA_HC, norm(obs)]
+        )
+        aviso = " ".join(
+            x for x in (aviso, "Confrontar con la HC: ver la hoja CONFRONTAR CON LA HC.") if x
+        )
     tally[t] += 1
     control.append([fac, seq[fac], code, valor, t, "Respuestas Glosa", aviso])
     out_rows.append([fac, seq[fac], code, f"{cups} - {serv}", valor, 0, "RE9901", det_txt])
@@ -332,6 +339,34 @@ if confirmar:
             rr[k].alignment = Alignment(wrap_text=True, vertical="top")
     rv.freeze_panes = "A2"
 
+# Lo que hay que confrontar con la historia clínica (DS-04): ya va en
+# «Respuestas Glosa», defendido. El robot no lee esta hoja.
+if confrontar:
+    hc = owb.create_sheet("CONFRONTAR CON LA HC")
+    hc.append(
+        [
+            "Factura",
+            "# Objeción (grilla portal)",
+            "Cód.",
+            "Servicio",
+            "Valor Objetado",
+            "Qué hay que mirar",
+            "Observación de la EPS",
+        ]
+    )
+    for i, _ in enumerate(hc[1], 1):
+        x = hc.cell(row=1, column=i)
+        x.font = Font(bold=True, color="FFFFFF")
+        x.fill = PatternFill("solid", fgColor="9C0006")
+    for row in confrontar:
+        hc.append(row)
+    for i, w in enumerate([16, 12, 9, 40, 14, 70, 90], 1):
+        hc.column_dimensions[get_column_letter(i)].width = w
+    for rr in hc.iter_rows(min_row=2):
+        for k in (5, 6):
+            rr[k].alignment = Alignment(wrap_text=True, vertical="top")
+    hc.freeze_panes = "A2"
+
 # Cada objeción del lote, en qué hoja quedó y con qué plantilla: para rastrearla.
 ct = owb.create_sheet("CONTROL")
 ct.append(["Factura", "# Objeción", "Cód.", "Valor Objetado", "Plantilla", "Hoja", "Aviso"])
@@ -360,6 +395,12 @@ if confirmar:
         f"PARA CONFIRMAR: {len(confirmar)} objeciones de {len({e[0] for e in confirmar})} facturas "
         f"por {money(sum(e[4] for e in confirmar))} — ya van en 'Respuestas Glosa' (DS-04); "
         "mírelas antes de correr el robot."
+    )
+if confrontar:
+    print(
+        f"CONFRONTAR CON LA HC: {len(confrontar)} objeciones de {len({e[0] for e in confrontar})} "
+        f"facturas por {money(sum(e[4] for e in confrontar))} — ya van en 'Respuestas Glosa', "
+        "defendidas; mírelas en la historia clínica antes de correr el robot."
     )
 dev_en_lote = sorted({r[0] for r in out_rows} & devolucion)
 if dev_en_lote:

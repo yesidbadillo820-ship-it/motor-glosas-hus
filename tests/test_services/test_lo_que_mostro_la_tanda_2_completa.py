@@ -657,15 +657,22 @@ class TestLaDiferenciaDeCantidades:
         assert r.accion_ia == "REVISAR"
 
     @pytest.mark.parametrize("caso", ["M094", "M149"])
-    def test_sin_negar_pero_sin_la_formula_se_pide_una_vez_y_no_frena(self, monkeypatch, caso):
+    def test_sin_negar_pero_sin_la_formula_se_pide_una_vez_y_queda_no_listo(
+        self, monkeypatch, caso
+    ):
         r, recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
         assert len(recibido) == 2, "Se pide una sola vez."
         pedido = recibido[1][1]
         assert "el escrito no dice qué hará el hospital si se confirma" in pedido
         assert "si se confirma la diferencia, reconoce ese valor" in pedido
-        # Lo que frena es negar (decisiones del 30-09, 09-10 y 13-10), no esto.
+        # Negar frena por su lado (30-09, 09-10 y 13-10). Desde P-186 (PN-77,
+        # 23-11-2026; Yesid: «NO LISTO»), quedarse sin la fórmula también.
         assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
-        assert not r.bloqueado_para_radicar
+        assert r.bloqueado_para_radicar
+        assert (
+            "No dice qué hará el hospital si se confirma lo que precisa la entidad (la fórmula del 30-09)"
+            in (r.motivos_bloqueo or [])
+        )
         assert r.accion_ia == "REVISAR"
 
     def test_con_la_formula_no_se_pide_nada(self, monkeypatch):

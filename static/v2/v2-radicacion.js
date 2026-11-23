@@ -8,8 +8,10 @@
    dónde se radica (ficha de entidades, sin usuarios ni claves) y cómo va el
    libro de radicación. Al abrir una entidad: sus glosas, el paquete de PDF
    radicables de lo LISTO (/glosas/lote/pdf-zip, de a 50) y, solo donde hay
-   robot o portal con persona, «Mandar al libro» (/radicacion/encolar, solo
-   coordinación). Nada de esto envía un correo ni abre un portal.
+   robot o portal con persona, «Mandar al libro» (/radicacion/encolar:
+   coordinación y, desde el 20-11-2026, el gestor con SUS facturas, PN-65).
+   Nada de esto envía un correo ni abre un portal. El gestor ve aquí solo las
+   facturas que el libro de recepción le asignó (lo filtra el motor).
    Datos: GET /radicacion/entidades y /radicacion/entidades/lote
    (app/services/radicacion_entidades.py). */
 (function () {
@@ -47,6 +49,9 @@
     var donde = [c.direccion, c.correo].filter(function (x) { return x; }).join(' · ');
     return dudaHtml(c) + '<span class="rd-modo rd-modo-' + esc(String(c.modo || '').toLowerCase()) + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</span>' +
       (c.ficha ? '<div class="v2-tenue rd-donde">Ficha: ' + esc(c.ficha) + '</div>' : '') +
+      // 18-11-2026 (OT-13): lo que Cartera ya confirmó de esa ficha (PROTEGER es
+      // la antigua CAJACOPI; en PPL manda el NIT). Va donde antes salía la duda.
+      (c.nota ? '<div class="v2-tenue rd-donde rd-nota">' + esc(c.nota) + '</div>' : '') +
       (donde ? '<div class="v2-tenue rd-donde">' + esc(donde) + '</div>' : '');
   }
 
@@ -117,7 +122,9 @@
           ? d.listas
           : gl.filter(function (g) { return g.veredicto === 'LISTO' && !g.en_el_libro; });
         var c = d.canal || {};
-        var alLibro = (c.modo === 'ROBOT' || c.modo === 'PERSONA') && V2.esCoordinacion();
+        // 20-11-2026 (PN-65): el gestor también manda al libro lo suyo; el motor
+        // rechaza, con su motivo, la factura que no le asignaron.
+        var alLibro = (c.modo === 'ROBOT' || c.modo === 'PERSONA') && V2.puedeEditar();
         div.innerHTML =
           '<section class="v2-caja"><h2 class="v2-seccion-titulo">' + esc(ent.entidad) + '</h2>' +
           '<div>' + canalHtml(c) + '</div>' +

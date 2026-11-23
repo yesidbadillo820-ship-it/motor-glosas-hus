@@ -35,7 +35,7 @@ def test_la_pagina_carga_la_pantalla_y_trae_sus_botones():
     menu = BASE[BASE.index("var MENU = [") :]
     menu = menu[: menu.index("];")]
     assert (
-        "{ id: 'entrada', g: 'recibir', t: 'Subir Excel', ico: 'excel', gestor: true, propia: true, prueba: true }"
+        "{ id: 'entrada', g: 'recibir', t: 'Subir Excel', ico: 'excel', propia: true, prueba: true }"
         in menu
     )
     assert (

@@ -127,7 +127,8 @@ class TestLoAceptadoDeMasEnUnAnalisisNuevo:
             + ", valor: "
             + str(objetado_previo)
             + "};"
-            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '');"
+            # PN-51 (19-11-2026): sin la fecha de recepción, «Analizar» no lanza.
+            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '2026-11-03');"
             + "_campo('f-valacp', '900000'); _campo('f-factura', 'HUS1'); _campo('f-radicado', '');"
             + "_campo('tono-v', 'conciliador'); _el2('f-pdf', {files: []}); _el2('result-area');"
             + "_el2('pa-guia', {hidden: true}); _el2('pa-guia-hilo'); _el2('pa-guia-paso');"
@@ -308,6 +309,8 @@ def _abrir_la_glosa(tmp_path: Path, cambios: dict, luego: str = ""):
         # 17-11-2026 (P-221): responderGlosa pregunta si la glosa se rehace
         # como ratificación con esta función de la página.
         + _si_hay("paEsRatificacion")
+        # 18-11-2026 (MC-24): y qué fecha va al campo que cuenta el plazo.
+        + _si_hay("paRadicacionParaElPlazo")
         + _async("responderGlosa")
         + _async("reanalizarConIA")
         + "function _mostrarBannerAutopilot(){} function _cargarNotaPrivada(){}"

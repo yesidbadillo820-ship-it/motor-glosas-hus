@@ -281,6 +281,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
     motor, solo avisa. Es la tercera vez que se juntaban en C: (07-10, 20-10 y
     13-11). La copia de una corrida cortada que el mismo código todavía puede
     seguir no se toca.
+  - **Lección del 18-11 (lo anotó Claude).** Un comando de Claude borró 7 de 8
+    carpetas `…_download_…` de Temp que había llamado «descargas tiradas de esta
+    semana» sin ver la fecha completa. Eran de ese día y tenían partes de
+    `D07_804006936_SOPORTES.N.zip`, soportes de Clínica Guane. El comando que
+    mostraba qué había adentro venía pegado al que borraba. → Desde entonces: el
+    comando que identifica va solo, y el que borra se da después de leer lo que
+    salió. En Temp no se borra nada de menos de 7 días sin saber de quién es.
+    *(18-11-2026 · chat de ese día ·
+    `bitacora/2026-11-18_1538_disco-c-del-18-11-lo-que-llena-temp.md`)*
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
@@ -652,6 +661,32 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
     *(10-11-2026 · `entrada_unica.Regla.al_buzon`,
     `procesos_entrada.retirar_del_buzon_lo_que_no_va`)*
+- **G-50 · Un despliegue no vuelve a armar el índice de soportes.** Yesid,
+  19-11-2026, con la foto de la tarjeta de «Soportes» (129.015 facturas,
+  46.268 archivos, «Armándose ahora…»): «porque esta volviendo hacer los
+  Archivos en el índice cada vez que hago deploy otra vez como la vez pasada
+  si eso ya se habia arreglado se supone que ya no iba a reiniciar todo».
+  → *Sin preguntar:* reiniciar o desplegar el motor no vuelve a recorrer el
+  servidor de soportes. El índice se pone al día en el recorrido de las 2 a. m.
+  o con el botón «Volver a armar el índice». Solo si el de la madrugada no se
+  hizo, lo recorre el motor al arrancar o en el primer análisis.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - Una sola regla para todo el motor: el índice vale 26 horas
+      (`HORAS_QUE_VALE_EL_INDICE`). Antes el arranque usaba 20 horas, y el
+      análisis, el re-análisis, la búsqueda de «Soportes» y la ficha de la
+      glosa lo daban por viejo a las 6 horas: en pleno día lo recorrían entero
+      y se quedaban esperando. Un despliegue a mitad de ese recorrido lo
+      perdía, y el siguiente análisis empezaba otro. Esa espera fue también el
+      «error 524» de la glosa #9444 el 18-11.
+    - Lo que se suba a `\\Prime` de día aparece en el índice al día siguiente,
+      o antes si se pulsa «Volver a armar el índice».
+    - La tarjeta cuenta los archivos del índice que se está usando. El avance
+      del recorrido va aparte, en el aviso de abajo.
+
+  *(19-11-2026 · chat de ese día ·
+  `app/services/soportes_autodiscovery_service.py`,
+  `app/services/soportes_reindex_scheduler.py` ·
+  `bitacora/2026-11-19_0849_el-reanalisis-que-se-cortaba-y-el-indice-que-se-rearmaba-en-.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1572,6 +1607,44 @@ fue precisando. Lo propio de cada entidad está en su frente.
   confirmadas en el DGH sin código ni texto, eligió «Le paso código y texto».
   *(19-10-2026 · respuestas de Yesid en el chat ·
   `bitacora/2026-10-19_0838_dispensario-rta-16-10-cargue-en-el-simed.md`)*
+- **El lote del 19-11 (`RTA_GLOSA_DISPENSARIO.xlsx`, 41 renglones, 28
+  facturas, confirmado en el DGH por MRO).** 12 textos traían errores que se
+  habrían subido así al SIMED, donde no se pueden corregir:
+  - 9 tenían escrita una nota interna del motor, «EL CONTRATO Y LA TARIFA SE
+    DECLARAN NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)»;
+  - la HUS570366 y la HUS570611 nombraban otra factura, la HUS0000561808;
+  - la HUS569406 decía «$ 269.8084» por $269.808.
+
+  Ante la pregunta, Yesid eligió «Corregir solo esos (Recomendado)», que fue
+  la opción que propuso Claude. Se quitó la frase, se puso el número de la
+  propia factura y el valor objetado. El resto de cada texto fue igual que en
+  el DGH.
+
+  En el mismo lote, a 6 textos dañados («SESUSCRIBI»…) se les aplicó «El bien
+  escrito» del lote del 16-10. Lo aplicó Claude por este registro: es el mismo
+  texto salvo las letras con tilde.
+  *(19-11-2026 · respuesta de Yesid en el chat ·
+  `bitacora/2026-11-19_1323_dispensario-rta-19-11-para-el-simed.md`)*
+- **DS-28 · El masivo del Ing. no lleva las facturas que las médicas ya
+  trabajaron en el DGH.** Lo dijo Yesid el 23-11-2026, con el lote
+  ENTREGA_GLOSAS_YESID: «De estas glosas hay algunas que las medicas ya las
+  respondieron total y otras que las respondieron parcialmente, esas que ya
+  estan respondidas total no van en el masivo del ing y las parciales tampoco
+  ya que esas toca manualmente». Mandó el export del trámite de cada una
+  (`CRRPTRAMITEOBJECION`).
+  - Es «total» si todos los conceptos del trámite traen código de respuesta,
+    y «parcial» si a alguno le falta. El 23-11, las dos parciales estaban
+    «Registrado», sin confirmar.
+  - *Lo propuso Claude, y se le avisó en una línea (P-171):*
+    - las totales suben al SIMED con el texto de la médica tal cual (DS-27);
+    - las parciales esperan a que el trámite se complete y se confirme en el
+      DGH, y a la nota crédito de lo que aceptan;
+    - para completarlas a mano se le entregan los textos de los conceptos que
+      faltan (hoja PARA DGH A MANO).
+
+  → *Sin preguntar:* cruzar el lote con esos trámites y sacar del masivo las
+  dos clases. *(23-11-2026 · chat ·
+  `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1654,6 +1727,19 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* correrlo con `--revisar` y que queden 0 celdas vacías.
   *(14-09 y 05-10-2026 · `BITACORA.md:8819-8823` y `:6457-6460`)*
+  - **La OBSERVACION es la respuesta del motor, tal cual.** Yesid, 18-11-2026,
+    sobre el trámite del 31112: «el excel que me dio no tiene las mismas
+    respuestas que le dimos en el portal del motor y que estan en el excel que
+    sacamos del motor». → *Sin preguntar:* la OBSERVACION es la columna U del
+    Excel del motor (RTA GLOSA COMPLETA), de la causal que nombra el renglón de
+    DGH. Si el renglón junta varias glosas del ADRES, lleva sus respuestas una
+    tras otra. Si la glosa es del FURIPS completo y ya está contestada, lleva esa
+    respuesta. El bot escribe un texto suyo solo donde el motor no tiene
+    respuesta. *(18-11-2026 · chat de ese día;
+    `bitacora/2026-11-18_1711_adres-31112-el-tramite-con-las-respuestas-del-motor-tal-cual.md`)*
+    - *Lo propuso Claude* (falta que lo confirme): quitar también las notas que
+      el bot agrega cuando reparte plata entre renglones («se aplica una sola
+      vez», «para que la factura cuadre»). En el 31112 no salió ninguna.
 - **AD-07 · El export del motor tiene que ser del mismo día, y se lee la columna
   W.** El export es una foto del momento: con el del 02-09 salían $22.051.435
   aceptados, y con el del día, $26.053.361. Se saca el mismo día del trámite, y
@@ -1676,6 +1762,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
     ACEPTA (en el 31112 eran $782.563). El CUADRE dice cuánto tienen marcado.
     *(13-11-2026 · chat de ese día;
     `bitacora/2026-11-13_1130_adres-31112-detallados-sin-lo-aceptado-y-en-pdf.md`)*
+  - **Cuando la factura EN PROCESO se cierra, su detallado se rehace con lo
+    aceptado.** Yesid, 17-11-2026, con el export de ese día: «HUS462678 -
+    HUS465452 de estos mas los otros dos el detallado quedo mal TIENEN EL MISMO
+    valor de factura no puede ser por que tienen aceptacion», y «solo tomar en
+    cuenta las que se aceptaron y trabajar sobre estos detallados que todo
+    concuerde». → *Sin preguntar:* con el export del día, se rehacen los
+    detallados de las que ya cerraron y se comprueban las demás con aceptado;
+    se entregan con el CUADRE al día y el comando que los deja en `DETALLADOS`.
+    *(17-11-2026 · `bitacora/2026-11-17_1713_adres-31112-los-detallados-de-las-6-que-estaban-en-proceso-y.md`)*
     - *Lo propuso Claude* (falta que lo confirme): hacer lo mismo en los
       paquetes que vengan; él lo dijo para las 6 del 31112.
 - **AD-08 · Lo aceptado no cabe en el renglón de su servicio.** «Cargar esas tres
@@ -1702,6 +1797,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
   área decide (P-35).** RE9901, $0, y la observación explica que el ADRES glosó el
   formulario entero. → *Sin preguntar:* no dejarlas en blanco. *(14-09-2026 ·
   `BITACORA.md:8855-8865`)*
+- **AD-25 · La glosa ratificada que se metió en DGH para la nota crédito de
+  ajuste de una refacturación.** En el trámite del 31112, la HUS461861 traía la
+  misma resonancia ($1.419.900) dos veces. Una era la glosa inicial del ADRES. La
+  otra, una glosa RATIFICADA que metió Johan Daniel Fonce el 13-11-2026 «con el
+  fin de gestionar la aplicación de una nota crédito de ajuste». La factura se
+  refacturó por $1.419.951 y la anulada HUS312780 era de $1.269.707. La hoja
+  NUEVA - ANTIU de cartera dice «SE APLICA NOTA CREDITO PARCIAL POR VALOR DE
+  150244». Se le preguntó cómo contestar la ratificada, y el 18-11-2026 escogió
+  «Aceptar $150.244 (Recomendado)». → Va RE9801 por $150.244. La observación
+  copia el motivo de esa hoja y nombra la nota crédito N° 277403 del 13/11/2026.
+  La glosa inicial sigue RE9901, $0, con su respuesta radicada. *(18-11-2026 ·
+  chat de ese día;
+  `bitacora/2026-11-18_1352_adres-31112-el-tramite-en-dgh-de-las-18-facturas.md`)*
+  - *Lo propuso Claude* (falta que lo confirme): en los paquetes que vengan, la
+    ratificada de una nota crédito de ajuste se contesta igual, por la
+    diferencia que diga la hoja NUEVA - ANTIU.
 
 ### 5.3 ADRES: módulo Glosas ADRES (web) y radicación
 
@@ -1751,6 +1862,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
   ADRES dice «Reclamacion Normal». Las glosas totales del FURIPS se avisan al
   pie. → *Sin preguntar:* generarlas el mismo día del export (AD-07). *(21-08 y
   24-08-2026 · `BITACORA.md:19027-19060`)*
+  - *Un caso, 20-11-2026 (31126):* la hoja de la HUS473958 decía «SE EXPIDIÓ LA
+    FACTURA HUS462496», una factura del 31112. Se le preguntó y escogió
+    «Corríjala usted (Recomendado)». Se cambió solo ese número por HUS473958 en
+    el PDF, y el original quedó guardado. Es permiso para ese caso, no para
+    reescribir respuestas.
+- **AD-26 · Los certificados de topes SOAT van en el folio de soportes, en
+  OTROS.** En el 31126 hay una carpeta «CERTIFICADOS TOPES SOAT» con un
+  certificado por factura. Las respuestas dicen que la factura se volvió a
+  expedir cuando se obtuvo ese certificado de agotamiento del tope. Se le
+  preguntó si iban en el folio y escogió, el 20-11-2026, «Sí, en OTROS». → *Sin
+  preguntar:* el certificado de cada factura entra al `…_EPICRIS.pdf` como el
+  grupo 13 OTROS. Para que el bot lo tome, se copia a la carpeta de la factura
+  con un nombre que diga «SOAT»; el original se queda en su carpeta. *(20-11-2026
+  · chat de ese día;
+  `bitacora/2026-11-20_0948_adres-31126-detallados-y-expedientes-de-las-7-facturas.md`)*
 - **AD-18 · El folio de cada factura.** Son dos PDF:
   - el clínico (`…_EPICRIS.pdf`), con carátula y 13 grupos: respuesta,
     epicrisis, historia clínica, ayudas, medicamentos, enfermería, insumos y
@@ -1927,6 +2053,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
     hoja es la anulada de la HUS461861), Yesid escogió el 17-11-2026: «Quitarle
     la nota ajena». El folio se arma de nuevo sin ella, y el que tenía queda en
     `4. SOPORTES - ANTERIOR <fecha>`.
+  - **Los dos arreglos del bot, de una vez.** Se le propuso que una nota
+    crédito propia no frene por mencionar otra factura en su texto, y que lo
+    ya publicado no salga «lista para armar». Yesid, 17-11-2026: «haga los
+    dos arreglos del bot de una vez». Van en la versión `17-11-2026-G`.
   - *Dicho por Yesid, sin resolver* (17-11): «aca coloco el facoste en el
     mismo de la factura», con la foto de un `…_FACTURA.pdf` de la versión B
     que traía adentro la factura de Precimec. Se entendió como un reclamo y
@@ -2252,6 +2382,30 @@ fue precisando. Lo propio de cada entidad está en su frente.
     la carpeta del PDF. Lo que falta por saber está en P-180 y en P-213.
     *(10-11-2026 · chat de ese día; 17-11-2026 ·
     `bitacora/2026-11-17_0947_positiva-la-hus573099-…`)*
+- **OT-13 · PROTEGER es la que antes se llamaba CAJACOPI, y PPL se guía por
+  el NIT.** Yesid, el 18-11-2026, al preguntarle por dónde se contesta cada
+  una (P-223):
+  1. **PROTEGER:** «cajacopi era como se llamaba ahora se llama proteger
+     entonces se le contesta a proteger». Es una sola entidad con nombre
+     nuevo. → *Sin preguntar:* a PROTEGER se le contesta por el canal de la
+     ficha de su NIT (901543211), que todavía se llama «CAJACOPI EPS S.A.S.».
+  2. **PPL:** «ppl puede ser fomag o policia guiarse por el numero nit». →
+     *Sin preguntar:* la ficha de una glosa de PPL sale por el NIT que trae la
+     glosa, no por el nombre.
+  - *Lo que se sigue de ahí (lo dice Claude, no Yesid):* la del libro del
+    17-11 («… LA PREVISORA S.A. PPL 2024») trae el NIT 830053105, que es el de
+    la ficha de FOMAG: por esa regla va con la ficha de FOMAG.
+  - *Hecho el 18-11-2026:* las dos dejaron de salir «por confirmar», y debajo
+    del canal la pantalla dice por qué («PROTEGER es el nombre de hoy de…»,
+    «En las glosas de PPL manda el NIT del pagador…»).
+  - *Lo propuso Claude (falta que lo confirme):* a una glosa de PPL se le
+    muestra la ficha de FOMAG, pero no se le ofrece el robot ni el portal de
+    FOMAG. Ese robot no se ha probado con una glosa de PPL, y un robot que sube
+    a un portal solo corre con su piloto y con la orden de Yesid.
+    (`bitacora/2026-11-18_1626_proteger-y-ppl-devoluciones-aparte-y-la-ratificada-conserva-.md`)
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -2668,6 +2822,24 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   determinado, y NO LISTO — El recuadro dice "no determinado (falta la fecha del
   servicio)", sin liquidación. Si el escrito afirma la vigencia o la tarifa del
   contrato, segundo intento y NO LISTO.»
+  - **19-11-2026, decisión de Yesid («Los dos (Recomendado)»):**
+    - **Lo que pasó.** En el lote del Dispensario del 19-11, nueve respuestas
+      llegaron al DGH con «EL CONTRATO Y LA TARIFA SE DECLARAN NO AFIRMAR (FALTA LA
+      FECHA DEL SERVICIO)». El motor ya dejaba ese escrito NO LISTO desde el 09-10.
+      Pero fallaban dos cosas.
+    - **(a) Lo que recibe la IA.** La IA ya no recibe esa marca. Sin la fecha:
+      - los renglones Contrato, Vigencia y Tarifa del BLOQUE 1 llevan una raya
+        («—»);
+      - la orden es dejar vacías <contrato> y <tarifa>, que el motor llena igual;
+      - el perfil de las Fuerzas Militares y de la Policía ya no la nombra.
+    - **(b) El Excel para DGH (botón «📥 Formato DGH»).** No lleva la glosa cuyo
+      escrito trae instrucciones del motor. Antes le quitaba el recuadro y la
+      exportaba. Al bajarlo, un aviso dice cuántas quedaron por fuera y de qué
+      facturas.
+    - El Excel radicable para la entidad tiene la misma puerta abierta. No entró
+      en la decisión: está en P-232.
+    *(19-11-2026 · respuesta de Yesid en el chat ·
+    `bitacora/2026-11-19_1342_la-marca-sin-fecha-no-llega-al-escrito-ni-al-dgh.md`)*
   - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
   - Vale cuando falta la fecha del servicio y el contrato de la entidad ya terminó
     a hoy. En las causales de contrato o de tarifa, el recuadro dice «Contrato: NO
@@ -3252,6 +3424,34 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     arriba y deja por lo menos unos tres renglones a cada lado del corte. La
     misma tabla se usa en el oficio de devolución (PA-01) y en la evidencia
     del ADRES (`app/services/tabla_pdf_entre_hojas.py`).
+- **MC-24 · Cuando una glosa llega ratificada, de la primera respuesta se
+  conserva todo.** Yesid, el 18-11-2026, al preguntarle qué se conserva de la
+  primera respuesta cuando la glosa llega ratificada (P-93): «todo porque es
+  lo que se va a llevar a conciliar».
+  → *Sin preguntar:* no se borra nada de lo que se contestó la primera vez.
+  - *Lo que hoy se pierde al llegar la ratificación (visto el 17-11-2026):* la
+    fecha en que se radicó la factura y el número de radicado de la primera
+    respuesta. El escrito de esa respuesta ya se guarda desde el 17-11, en el
+    historial de la glosa, y la mesa lo muestra.
+  - *Hecho el 18-11-2026:* lo que la hoja de ratificadas no trae ya no se
+    borra de la glosa: la fecha de radicación de la factura, el radicado, la
+    referencia, el tipo de glosa, el médico, la marca de devolución, la
+    observación y los días que tardó la entidad en glosar. Lo que la fila sí
+    cambia queda anotado en el historial, y la mesa lo muestra: la recepción y
+    el documento del DGH de la glosa inicial, el valor objetado, lo aceptado y
+    el código de esa respuesta.
+  - *El cuidado con la fecha (lo propuso Claude):* se guarda y se muestra,
+    pero no entra a la cuenta del plazo de una glosa que pasó por la hoja de
+    ratificadas, porque su recepción ya es la de la ratificación. Por eso
+    «F. Radicación» sale vacía al abrirla en «Analizar». Con las 160 glosas
+    iniciales del libro del 17-11, esa cuenta daría de 24 a 747 días hábiles.
+  - *Lo que sigue igual, porque es plata y no está decidido (P-93):* lo
+    aceptado en la primera respuesta pasa a $0 en la glosa. Queda anotado en
+    el historial.
+    (`bitacora/2026-11-18_1626_proteger-y-ppl-devoluciones-aparte-y-la-ratificada-conserva-.md`)
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -5042,6 +5242,795 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(17-11-2026 · chat de ese día · `bitacora/2026-11-17_1439_re-analizar-una-glosa-ratificada-p-221-y-las-glosas-llegan-c.md` ·
   `app/services/glosa_ratificada.py`, `app/api/routers/glosas.py`,
   `static/index.html`)*
+- **PN-42 · En «Subir Excel», coordinación puede quitar un proceso de la
+  lista, y los gestores no ven esa opción.** Yesid, el 17-11-2026, con la
+  lista «Procesos anteriores» y el mismo libro del día subido cuatro veces:
+  «quiero aca colocar la opcion de poder quitar lo que se ha subido y que los
+  gestores no puedan ver esta opcion porque como se ve un gestor subio tres
+  veces la misma informacion».
+  - **Quién:** coordinación y administración. El gestor no ve el botón ni los
+    procesos quitados, y el motor tampoco lo deja si llama la ruta a mano.
+  - *Cómo quedó (lo propuso Claude):*
+    - **Quitar no borra.** El proceso sale de la lista de todos y queda en
+      «procesos quitados», con quién lo quitó, cuándo y por qué. Su resultado
+      y su historial siguen guardados, y se puede devolver.
+    - No toca las glosas de la bandeja ni las incidencias del buzón: otra
+      subida del mismo libro no las duplica.
+    - El motivo es opcional; si el libro es repetido, ya viene escrito.
+    - No se quita el proceso que todavía revisa el libro, ni el que tiene un
+      robot trabajando sus facturas.
+    - Desde un proceso quitado no se lanza el robot, ni por una pestaña que
+      quedó abierta: se usa el otro proceso del libro, o se devuelve. El
+      estado de cada factura en el portal se sigue viendo, porque va por
+      factura y no por proceso.
+    - **El libro que ya se había subido lo dice,** en su renglón («Mismo
+      libro que PRC-…») y al terminar de subirlo. Antes nada le avisaba al
+      gestor, y por eso lo subió tres veces.
+
+  *(17-11-2026 · chat de ese día, con la pantalla · `app/services/procesos_entrada.py`,
+  `app/api/routers/entrada_unica.py`, `static/v2/v2-entrada.js`)*
+- **PN-43 · El administrador puede pedir la IA de pago para un análisis.**
+  Yesid, el 17-11-2026, con 15 facturas reales del libro del día: «PASA ESTAS
+  15 POR LA IA DE PAGO PARA QUE SU RESPUESTA SEA MAS CERTERA». El motor ya le
+  mandaba a Claude los casos complejos (P-200); a los demás no había cómo
+  mandarlos.
+  - *Cómo quedó (lo propuso Claude, para cumplir esa orden sin soltar G-24):*
+    - En «Analizar glosa», en el menú de «Automático», sale «Que escriba la
+      IA de pago». **Solo le sale al administrador**; coordinación y los
+      gestores no la ven, y si la piden a mano el motor no gasta.
+    - **El costo se dice antes de gastar:** la ventana pregunta «Cuesta entre
+      US$ 0,30 y US$ 1 por glosa. ¿Seguir?» (la cuenta gruesa de P-200). Si
+      se contesta que no, no se manda nada.
+    - **Vale para un análisis** y vuelve sola a «Automático». «Analizar
+      todos» no la usa: cada concepto sería un gasto que nadie confirmó.
+    - No cambia lo que no usa IA: la extemporánea y la ratificada siguen con
+      su texto fijo, sin costo.
+    - Sin la clave de Anthropic la opción sale apagada, y el motor contesta
+      que no se puede en vez de escribir callado con la IA de siempre.
+  - *No decide lo de P-199, punto 7,* que es si la página sigue mandando
+    sola a Claude los casos complejos.
+  - → *18-11-2026:* para qué se usa lo precisó Yesid en PN-44.
+
+  *(17-11-2026 · chat de ese día · `app/services/preferencia_ia.py`,
+  `app/services/glosa_service.py`, `static/index.html`)*
+- **PN-44 · La IA de pago es para el caso difícil, cuando hace falta que lea
+  el soporte.** Yesid, el 18-11-2026, al preguntarle si el motor frena la IA
+  de pago cuando no alcanza el servidor (P-225): «solo se debe aplicar el
+  concepto de pago cuando sea un caso super complicado o dicifil de analizar y
+  se necesita que vea el soporte y saque un buen concepto».
+  → *Sin preguntar:* no se propone pasar por la IA de pago un caso corriente,
+  ni uno en el que no vaya a leer el soporte.
+  - *Cómo quedó en el motor (lo propuso Claude, a partir de esa frase):*
+    - Si el motor **no alcanza el servidor de soportes** y nadie adjuntó los
+      PDF, el análisis con la IA de pago **no se lanza y no se gasta**. La
+      pantalla dice por qué y qué hacer: adjuntar los PDF del caso, esperar a
+      que el servidor conteste, o usar «Automático».
+    - Con los PDF adjuntos a mano sí se lanza: ese es el soporte que lee.
+    - El análisis corriente no se frena: sale como siempre y dice en
+      «Revisado» que no pudo abrir los soportes.
+    - Donde se escoge, y en la pregunta del costo, la pantalla dice para qué
+      es: «Es para el caso difícil, cuando hace falta que la IA lea el soporte
+      y saque un buen concepto». Antes decía «aunque el caso no sea complejo».
+  - *Lo que no se hizo, porque Yesid no lo dijo:* el motor no decide cuál caso
+    es «super complicado»; lo sigue escogiendo el administrador, glosa por
+    glosa. Y lo de la factura sin soportes guardados está en P-226.
+  - → *19-11-2026 (lo propuso Claude, a partir de esta frase):* rehacer el
+    escrito («Re-analizar») con la IA de pago ahora lee los soportes del
+    servidor, igual que «Analizar glosa». Antes le llegaban vacíos: se pagaba
+    sin que viera el soporte. El freno de arriba también vale al rehacer. Y
+    desde ese mismo día también en «Automático»: Yesid lo dijo al contestar
+    P-228 (PN-47).
+
+  *(18-11-2026 · chat de ese día · `app/api/routers/analizar.py`,
+  `static/index.html` ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **PN-45 · El motor tiene que distinguir las devoluciones de las glosas.**
+  Yesid, el 18-11-2026, al preguntarle si está bien contestar como glosa las
+  filas marcadas como devolución (P-224): «tiene que identificar las
+  devoluciones y las glosas por eso el excel biene con sus hojas donde detalla
+  las ratificadas las glosas y las devoluciones».
+  → *Sin preguntar:* una devolución no se contesta como una glosa. Lo que es
+  cada fila lo dice la hoja del libro en la que viene.
+  - *Hecho el 18-11-2026, en «Importar recepción»:* la hoja DEVOLUCIONES y
+    las causales DE de la hoja D se reconocen como devoluciones. No entran a la
+    bandeja ni se les arma respuesta de glosa, y el resultado dice cuántas son,
+    con su causal, su entidad y su vencimiento. Con el libro del 17-11: 26
+    devoluciones (DE1601: 16; DE5601: 10) y ningún aviso de fecha inválida
+    (antes salían 26).
+  - *Lo que no se tocó (lo dice Claude, no Yesid):* la fila de la hoja de
+    glosas marcada «S» en «DEVOLUCION S/N» sigue entrando como glosa, porque
+    viene en la hoja de glosas; el resultado avisa cuántas son (P-227). Y las
+    devoluciones no tienen pantalla propia en el motor: se cuentan y se avisan.
+    (`bitacora/2026-11-18_1626_proteger-y-ppl-devoluciones-aparte-y-la-ratificada-conserva-.md`)
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **PN-46 · La glosa ratificada sale cerrada, no en «Abiertas».** Yesid, el
+  18-11-2026, al preguntarle si la ratificada sin respuesta radicada debe
+  salir entre las abiertas (P-220): «deben salir cerradas ya que las
+  ratificadas se van con una respuesta automatica».
+  → *Sin preguntar:* la bandeja sigue como está: la RATIFICADA cuenta como
+  cerrada y tiene su pestaña, «Ratificadas». No hubo que cambiar nada.
+
+  *(18-11-2026 · chat de ese día ·
+  `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **PN-47 · «Re-analizar» lee los soportes, también en «Automático».** Yesid,
+  el 19-11-2026, al preguntarle si «Re-analizar» en «Automático» también debe
+  leer los soportes de la factura (P-228): «si claro debe leer los soportes».
+  → *Sin preguntar:* rehacer el escrito lee los mismos soportes que «Analizar
+  glosa», con «Automático» y con la IA de pago: el texto de los documentos, la
+  lista de lo que hay y, si la glosa pide la historia clínica, el mapa de
+  folios.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - Mientras los lee, la tarjeta de espera lo dice. Al terminar, la pantalla
+      dice cuántos documentos leyó. Si el índice no tiene ninguno de esa
+      factura, lo dice así; si los tiene y no se leyó ninguno (el servidor no
+      contesta), no dice que no hay.
+    - Como en «Analizar»: con «Automático», sin el servidor el escrito sale
+      igual y lo avisa; con la IA de pago no se lanza (PN-44). Si la lectura se
+      corta por la red, la IA no se llama y queda el escrito anterior.
+  - *El costo, dicho el mismo día:* la lectura de folios lleva 1 o 2 minutos y
+    es una llamada a la IA de Anthropic, que se cobra también con
+    «Automático». La misma factura con la misma glosa no se cobra otra vez en
+    14 días. Las glosas de tarifas o de cobertura no la hacen.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
+  (`_soportes_para_rehacer`), `static/index.html` (`paLoQueLeyoElMotor`) ·
+  `bitacora/2026-11-19_1033_re-analizar-lee-los-soportes-tambien-en-automatico.md`)*
+- **PN-48 · La mesa en pantalla se une sola con la mesa agendada.** Yesid, el
+  19-11-2026, al preguntarle por los pasos 10 y 11 del recorrido (P-222),
+  escogió «Unirlas solas»: «Al armar la mesa en pantalla, el motor busca la
+  mesa agendada de esa entidad y esa fecha y las une sola. Y desde la glosa,
+  la pantalla llega con la entidad puesta».
+  → *Sin preguntar:* la mesa del calendario (fecha, hora y enlace del correo)
+  y la mesa que se arma con la hoja de trabajo no se unen a mano; y al entrar
+  a «Conciliaciones» desde una glosa, la pantalla llega con su entidad.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Se buscan al armar la mesa en pantalla y al escribir después su fecha,
+      su NIT o su razón social: la mesa del calendario de ese mismo día, de
+      esa entidad, que no tenga acta y que no esté quitada ni cancelada.
+    - La entidad es la misma si coincide el NIT (con o sin el dígito de
+      verificación); sin NIT, por el nombre («MUTUAL SER» es «MUTUAL SER EPS
+      S.A.S.»). Con los dos NIT distintos no se unen.
+    - Si hay una sola, se unen. Si hay varias, el motor no adivina: la mesa en
+      pantalla lo dice y se unen a mano, como antes.
+    - Arriba de la mesa en pantalla se ve la mesa agendada: fecha, hora,
+      estado, responsable y el enlace de la reunión.
+    - El botón «Mesa de conciliación ↗» de la ficha de la glosa abre
+      Conciliaciones con el calendario filtrado por la entidad de la glosa.
+  - *No entró en esa pregunta:* que la sugerencia de la mesa sepa que el
+    motor ya defendió la glosa cuando la contestó solo (P-222). → *Lo decidió
+    el mismo día (PN-54).*
+
+  *(19-11-2026 · chat de ese día · `app/services/agenda_conciliaciones.py`
+  (`unir_con_su_mesa_agendada`), `app/services/mesa_conciliacion.py`,
+  `static/index.html`, `static/v2/v2-bandeja.js`, `static/v2/v2-embebidas.js`,
+  `static/conciliacion-calendario.js` · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-49 · Al cerrar la mesa, la glosa queda CONCILIADA con el valor del
+  acta.** Yesid, el 19-11-2026, al preguntarle qué debe pasar con la glosa al
+  cerrar la mesa (P-113), escogió «CONCILIADA + valor del acta»: «La glosa
+  pasa a CONCILIADA y su valor aceptado queda el que aceptó el hospital en el
+  acta. Queda anotado en el historial».
+  → *Sin preguntar:* cerrar la mesa cambia las glosas del motor que entraron a
+  ella; ya no se quedan RATIFICADAS con el valor de antes.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo aceptado es lo que aceptó el hospital en el acta, sumado en todos los
+      renglones de la glosa: lo que aceptó al responder más lo que aceptó en
+      la mesa. Lo levantado por la entidad y lo ratificado no lo aceptó el
+      hospital.
+    - La glosa con un renglón sin decidir no se toca: el acta puede quedar con
+      pendientes a propósito, para otra sesión.
+    - En el registro de la glosa quedan dos renglones, el estado y lo
+      aceptado, con lo de antes, lo de ahora y el acta. Volver a cerrar la
+      mesa sin cambios no los repite.
+    - Si la glosa tiene nota crédito y lo aceptado cambió, se concilia igual
+      (el acta es lo que se firmó), pero el aviso del cierre pide revisar la
+      nota.
+    - La pregunta antes de cerrar lo dice, y el aviso del final dice cuántas
+      glosas quedaron conciliadas y con cuánto.
+    - Volver a abrir la mesa no devuelve las glosas a como estaban; al
+      cerrarla otra vez, se vuelve a calcular.
+  - *Lo que no se decidió:* la glosa que en la mesa quedó ratificada del todo
+    (sin acuerdo) también queda CONCILIADA, con $0 aceptado en la mesa. Si
+    debe quedar de otra forma es P-229. → *El mismo día Yesid escogió que
+    quede así (PN-52).*
+
+  *(19-11-2026 · chat de ese día · `app/services/mesa_conciliacion.py`
+  (`conciliar_las_glosas`), `static/index.html` (`mesaCerrar`) · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-50 · El PDF del acta lleva el texto completo.** Yesid, el 19-11-2026,
+  al preguntarle cómo van en el PDF del acta las descripciones muy largas
+  (P-110), escogió «Completo, como hoy»: «Sale todo el texto en el PDF, aunque
+  quede de miles de páginas y tarde más».
+  → *Sin preguntar:* el PDF del acta no corta ninguna descripción. Sigue por
+  detrás, con su contador, como desde el 23-10.
+
+  *(19-11-2026 · chat de ese día · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-51 · «Analizar glosa» no guarda una glosa sin fecha de recepción.**
+  Yesid, el 19-11-2026, al preguntarle qué hacer de aquí en adelante con las
+  glosas que se contestan sin fecha (P-207, punto 1), escogió «Pedir la fecha
+  antes de guardar»: «"Analizar" no guarda la glosa hasta que tenga la fecha
+  de recepción».
+  → *Sin preguntar:* sin la fecha de recepción, «Analizar glosa» no escribe ni
+  guarda la glosa. Las 3.082 que ya están sin fecha son el punto 2 de P-207,
+  que sigue abierto.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La pantalla la pide antes de lanzar: la guía ya no ofrece «Seguir sin
+      este dato» para las fechas; la flecha y «Analizar con IA» no lanzan; y
+      «Analizar todos» lo dice una vez, antes de empezar.
+    - El motor también lo frena, antes de llamar a la IA: no se gasta nada.
+    - La fecha de radicación de la factura sigue siendo opcional.
+    - «Re-analizar» una glosa ya guardada no se frena (punto 2 de P-207).
+  - *Lo que no se tocó:* el análisis en lote con un CSV y un ZIP (la
+    «Importación masiva») sigue aceptando filas sin fecha. La respuesta fue
+    sobre «Analizar glosa». → *El mismo día Yesid pidió que también la pida
+    (PN-55).*
+  → *Cambió el 19-11-2026 por la tarde (PN-60):* la fecha ya no se pide; si
+  falta, el motor la toma del libro de recepción.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/analizar.py`
+  (`falta_la_fecha_de_recepcion`), `static/index.html` · `bitacora/2026-11-19_1108_recorrido-la-mesa-concilia-la-glosa-se-une-a-la-agenda-y-ana.md`)*
+- **PN-52 · La glosa que en la mesa queda ratificada del todo también queda
+  CONCILIADA.** Yesid, el 19-11-2026, al preguntarle cómo debe quedar al
+  cerrar la mesa la glosa que la entidad sostuvo completa (P-229), escogió
+  «CONCILIADA, como quedó»: «La mesa cerró el trámite. Queda CONCILIADA con
+  lo que el hospital había aceptado antes de la mesa».
+  → *Sin preguntar:* al cerrar la mesa, también la glosa sin acuerdo queda
+  CONCILIADA, con lo que el hospital aceptó al responder. No se le crea otro
+  estado. Es lo que ya hacía PN-49: no cambió el código.
+
+  *(19-11-2026 · chat de ese día · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-53 · A las glosas sin fecha de recepción se les busca la de su libro
+  de recepción, sin inventar ninguna.** Yesid, el 19-11-2026, al preguntarle
+  qué hacer con las 3.082 glosas contestadas en «Analizar glosa» sin fecha de
+  recepción (P-207, punto 2), escogió «Buscarles la fecha real»: «El motor
+  busca la fecha en los libros de recepción que ya se cargaron y la pone solo
+  donde la encuentre. A las demás no se les inventa ninguna: quedan en una
+  lista».
+  → *Sin preguntar:* la fecha sale de los libros de recepción que el motor ya
+  tiene; donde no se encuentre una sola fecha segura, la glosa sigue sin fecha
+  y va a la lista para Cartera.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo hace `tools/fecha_de_recepcion_del_libro.py`, que corre en el PC del
+      motor. Sin opciones solo lee y dice cuántas encontró; `--piloto` pone la
+      fecha a una sola glosa; `--arreglar`, a todas las que se encontraron.
+    - La fuente son las glosas que entraron por el libro de recepción (las que
+      traen el consecutivo del DGH, el técnico que recepcionó o la hoja por la
+      que entraron) con la misma factura, en la misma etapa (inicial o
+      ratificada).
+    - Si esas glosas dan una sola fecha, se toma. Si dan varias, se deja la del
+      mismo código de glosa o la del mismo valor, si queda una sola. Si no, no
+      se adivina: va a la lista con las fechas que se vieron.
+    - No se toma una fecha posterior al día en que se hizo el escrito, ni una
+      fecha futura.
+    - Cada fecha puesta queda en el registro de la glosa, con la glosa de donde
+      salió. La lista de las que no se encontraron sale en Excel, fuera del
+      repositorio.
+    - Solo la fecha de recepción: la de radicación de la factura no se tocó.
+    - *Corregido el 19-11-2026, al correrla en el PC (lo vio Claude):* una glosa
+      sin número de factura no se busca, ni se usa una glosa del libro sin él.
+      Sin número, «la misma factura» sería cualquier otra glosa que tampoco lo
+      tenga, y a todas les pondría su fecha. En la lista sale con «La glosa no
+      tiene número de factura».
+  - *Lo que no se pudo ver desde la nube:* cuántas de las 3.082 tienen su
+    libro en el motor. Lo dice la herramienta al correrla en el PC.
+    → *19-11-2026, en el PC:* 3.085 sin fecha ($ 894.428.983). 164 tienen fecha
+    en el libro ($ 171.159.600, de 17 facturas), y con ella las 164 quedan
+    vencidas. 2.892 no tienen número de factura ($ 706.254.579; P-233) y 29 no
+    tienen glosa del libro de su factura.
+
+  *(19-11-2026 · chat de ese día · `app/services/fecha_de_recepcion_del_libro.py`,
+  `tools/fecha_de_recepcion_del_libro.py` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-54 · La sugerencia de la mesa sabe que el hospital ya defendió la
+  glosa que el motor contestó solo.** Yesid, el 19-11-2026, al preguntarle si
+  se arregla que la sugerencia no sepa eso (P-222, tercer punto), escogió «Sí,
+  que la mesa lo sepa»: «La sugerencia de la mesa también mira lo que el motor
+  contestó solo. No se le pone a la glosa un código que nadie escribió».
+  → *Sin preguntar:* una glosa contestada por escrito, sin nada aceptado y sin
+  código de respuesta, cuenta en la mesa como defendida.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La sugerencia dice «No aceptar» cuando la glosa no tiene código de
+      respuesta, tiene su escrito con fecha, no aceptó nada y está RESPONDIDA
+      o RATIFICADA. La razón lo explica: el escrito no quedó con código, como
+      pasa cuando el motor la contesta solo.
+    - La glosa no se toca: no se le escribe ningún código.
+    - La que pide soportes (sin escrito de verdad) sigue saliendo por el tipo
+      de glosa, como antes.
+
+  *(19-11-2026 · chat de ese día · `app/services/sugerencia_mesa.py` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-55 · La «Importación masiva» tampoco guarda glosas sin fecha de
+  recepción.** Yesid, el 19-11-2026, al preguntarle si la «Importación
+  masiva» también debe pedirla, escogió «Sí, que también la pida»: «La fila
+  sin fecha de recepción no se analiza ni se guarda, y el resumen dice cuáles
+  fueron».
+  → *Sin preguntar:* ninguna importación en lote guarda una glosa sin fecha de
+  recepción.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La pregunta la describió mal: decía «un CSV con un ZIP de soportes». La
+      «Importación masiva» de la página es el Excel pegado o subido, y lleva
+      UNA fecha de recepción para todo el lote, en el formulario. Sin ella no
+      se analiza ninguna fila: la vista previa lo dice y no deja procesar, y
+      el motor también frena, antes de la IA.
+    - «Reintentar» una fila que no trae la fecha tampoco la guarda.
+    - La entrada de CSV con ZIP existe, pero sin botón (`/analizar/masivo`).
+      Ahí la fecha va en cada fila: la fila sin ella no se analiza y el Excel
+      del resultado la muestra con ese motivo.
+  → *Cambió el 19-11-2026 por la tarde (PN-60):* la fecha ya no se pide; la
+  fila sin ella la toma del libro de recepción.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py`
+  (`importar_glosas_masiva`), `app/api/routers/analizar.py`
+  (`_procesar_una_masiva`), `static/index.html` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
+- **PN-56 · La Importación masiva por encima del tope de costo se procesa con
+  confirmación.** Yesid, el 19-11-2026, al preguntarle qué debe pasar cuando el
+  costo estimado de la IA pasa del tope (P-231), escogió «Dejar procesar con
+  confirmación»: «El botón rojo sale encendido y, antes de procesar, pregunta
+  si acepta ese costo en dólares».
+  → *Sin preguntar:* un lote por encima del tope se procesa solo si quien lo
+  procesa acepta el costo en dólares en la pregunta.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La vista previa ya no apaga el botón por el costo; el aviso dice que
+      antes de empezar se pregunta.
+    - La pregunta dice el costo estimado y el tope, en dólares.
+    - El motor también lo exige: sin la confirmación, no procesa ninguna fila
+      y dice por qué. Nadie se la salta llamando la ruta directo.
+    - La cuenta del costo es una sola para la vista previa y para procesar. El
+      tope sigue siendo `IMPORT_MASIVO_COST_LIMIT_USD` (hoy $20 de dólar).
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/glosas.py` (`costo_del_lote`),
+  `static/index.html` (`imPreguntaDelCosto`) · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-57 · La IA de pago no se lanza si la factura no tiene soportes que
+  leer.** Yesid, el 19-11-2026, al preguntarle por la IA de pago en una factura
+  sin ningún soporte en el servidor y sin PDF adjuntos (P-226), escogió «Sí,
+  que no se lance»: «Mismo aviso que cuando el servidor no contesta: sin
+  soportes que leer no se gasta la IA cara».
+  → *Sin preguntar:* sin soportes que leer, la IA de pago no se lanza.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Vale para «Analizar glosa» y para «Re-analizar». El aviso dice que no se
+      gastó nada, por qué, y que con «Automático» sale como siempre.
+    - Solo frena si el archivo de soportes dice que esa factura no tiene
+      ninguno. Con el índice armándose, sin poder mirar o sin el número de la
+      factura no frena: «no sé» no es «no tiene».
+    - Con PDF adjuntos se lanza, como antes.
+
+  *(19-11-2026 · chat de ese día · `app/api/routers/analizar.py`
+  (`_la_factura_no_tiene_soportes`) · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-58 · La glosa en $0 no va a la IA hasta que tenga su valor.** Yesid, el
+  19-11-2026, al preguntarle si el rescate de las 6 a. m. y «Retomar la IA» se
+  saltan las glosas en $0 (P-112, segundo punto), escogió «Sí, saltarlas»: «No
+  van a la IA hasta que tengan su valor; quedan con su letrero para
+  completarlas».
+  → *Sin preguntar:* ninguna glosa en $0 (o sin valor) se manda a la IA desde
+  el rescate ni desde «Retomar la IA».
+  - *Cómo quedó (lo propuso Claude):* la glosa queda con su letrero, sin
+    tocarla. Al tener su valor, entra como cualquier otra.
+
+  *(19-11-2026 · chat de ese día · `app/services/ia_auditora_proactiva.py`
+  (`con_su_valor`), `app/services/lotes_recepcion.py` · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-59 · OBJECIONES con renglones negativos o en $0 se aclaran antes de
+  subir.** Yesid, el 19-11-2026, al preguntarle qué se hace con esos renglones
+  en el archivo de OBJECIONES para DGH (P-111), escogió «Aclararlos antes de
+  subir»: «El archivo no se sube hasta aclararlos con la entidad; la pantalla
+  los lista para eso».
+  → *Sin preguntar:* el archivo para DGH con esos renglones no se entrega
+  hasta que el auditor diga que los aclaró con la entidad.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - La pantalla lista esos renglones (factura, glosa, servicio y valor).
+    - El archivo de OBJECIONES y el ZIP salen apagados hasta marcar «Ya los
+      aclaré con la entidad: van así». El respaldo (CRUCE) se baja siempre.
+    - El motor también lo exige, y al bajarlo así queda en «Auditoría» quién
+      lo dijo y de qué facturas.
+    - El archivo no se cambia: lleva todos sus renglones con sus valores
+      (regla 5). Si la entidad los corrige, se sube el archivo corregido.
+  - *Lo que no se tocó:* los bots de consola (`tools/organizar_objeciones_*.py`)
+    arman el archivo sin pasar por la pantalla, y no lo frenan.
+
+  *(19-11-2026 · chat de ese día · `app/services/objeciones_dgh_service.py`
+  (`renglones_por_aclarar`), `app/api/routers/objeciones_dgh.py`,
+  `static/index.html` (`objPorAclarar`) · `bitacora/2026-11-19_1324_recorrido-tope-de-costo-ia-de-pago-sin-soportes-glosas-en-ce.md`)*
+- **PN-60 · La fecha de recepción ya no es obligatoria: el motor la toma del
+  libro que se sube.** Yesid, el 19-11-2026, después del piloto de la fecha
+  real (PN-53): «quitar lo de las fechas mejor que no sea obligatorio
+  colocarla en su lugar como yo subo el excel ya deberia leer la fecha y
+  traerla automaticamente».
+  → *Sin preguntar:* «Analizar glosa» y la «Importación masiva» guardan la
+  glosa aunque no traiga la fecha de recepción. Si no la trae, el motor la
+  busca en el libro de recepción que ya se subió y la pone solo. Cambia PN-51
+  y PN-55: ya no se pide.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - La fecha sale del libro con las reglas de PN-53: la misma factura y la
+      misma etapa, una sola fecha (o la del mismo código o valor), nunca una
+      futura. Sin número de factura no se busca.
+    - En «Analizar glosa», si «F. Recepción» viene vacía, se busca antes de
+      armar el escrito: así el escrito también puede contar si la entidad
+      glosó tarde. La que se escribe a mano manda.
+    - En la «Importación masiva», la fila sin fecha (ni la suya ni la del
+      lote) la toma del libro.
+    - Al subir un libro de recepción, las glosas de esas facturas que
+      estaban sin fecha la reciben de una vez.
+    - Donde el libro no la tiene, la glosa se guarda sin fecha y sin plazo,
+      como antes del 19-11, y la pantalla lo dice.
+    - Cada fecha que pone el motor queda en «Auditoría», con la glosa del
+      libro de donde salió.
+
+  *(19-11-2026 · chat de ese día · `app/services/fecha_de_recepcion_del_libro.py`,
+  `app/api/routers/analizar.py`, `app/api/routers/glosas.py`, `static/index.html` · `bitacora/2026-11-19_1538_fecha-de-recepcion-automatica-desde-el-libro.md`)*
+
+- **PN-61 · La glosa sin factura toma la del concepto del DGH que nombra su
+  texto.** Yesid, el 19-11-2026, al mostrarle que 2.206 de las 2.896 glosas sin
+  factura traen en la segunda columna de su texto el número interno de un concepto
+  del DGH guardado en el motor (de una sola factura, con el mismo código de glosa, y
+  con su glosa del libro fechada), escogió «Sí, con ensayo y piloto».
+  → *Sin preguntar:* a esas glosas se les pone la factura del concepto y, si no
+  tienen fecha de recepción, la de la glosa del libro de ese concepto.
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo hace `tools/factura_del_concepto_dgh.py` en el PC, como la herramienta de
+      la fecha: sin opciones solo lee y deja la lista en Excel; `--piloto` lo hace
+      con una glosa; `--arreglar`, con todas las que cumplen.
+    - Solo cuando las tres cosas se cumplen: el número es el de un concepto
+      guardado, ese concepto es de una sola factura y tiene el mismo código de
+      glosa. Si no, no se adivina: va a la lista con el porqué.
+    - La fecha no se pone si es posterior al escrito o futura; la factura sí.
+    - Cada cambio (la factura y la fecha) queda en «Auditoría» con el concepto y la
+      glosa del libro de donde salió. No se toca el escrito, el estado ni la plata.
+
+  *(19-11-2026 · chat de ese día · `app/services/factura_del_concepto_dgh.py`,
+  `tools/factura_del_concepto_dgh.py` · `bitacora/2026-11-19_1646_la-factura-del-concepto-del-dgh-p-233.md`)*
+- **PN-62 · Cuenta la glosa del libro; la del concepto le entrega su respuesta a
+  su concepto.** El 20-11-2026 se le mostró a Yesid que 2.214 glosas contestadas
+  concepto por concepto en «Analizar glosa» ($ 451.451.758) seguían en juego
+  encima de sus 413 glosas del libro ($ 666.552.717), es decir, la misma plata
+  contada dos veces en la plata en juego y en «Vencimientos». Escogió «La del
+  libro (Recomendado)» (P-235).
+  → *Sin preguntar:* cuenta la glosa del libro, que tiene el valor completo y
+  todos sus conceptos. La respuesta de cada glosa del concepto se guarda en su
+  concepto, dentro de la glosa del libro, y la glosa del concepto deja de contarse
+  aparte: no se borra y se puede deshacer. Entran también las 112 repetidas (el
+  mismo concepto contestado más de una vez) y las 36 con fecha y sin factura
+  (P-234).
+  - *Cómo quedó (lo propuso Claude, a partir de esa respuesta):*
+    - Lo hace `tools/concepto_en_su_glosa_del_libro.py` en el PC: sin opciones
+      solo lee y deja la lista en Excel; `--piloto` lo hace con una glosa;
+      `--arreglar`, con todas; `--deshacer` lo devuelve. La lista lleva la hora
+      en el nombre, para que otra corrida no la pise.
+    - Es glosa del concepto la que está en juego y cumple las tres reglas de
+      PN-61 (concepto guardado, una sola factura, el mismo código), cuando su
+      glosa del libro está en el motor y no está oculta. La que tiene una factura
+      distinta de la de su concepto no se toca: va a la lista, para Cartera.
+    - La respuesta no pisa la que el concepto ya tenía. Si el mismo concepto se
+      contestó varias veces, queda la más reciente.
+    - La glosa del concepto queda como «duplicada oculta», el estado que el motor
+      ya usa para las duplicadas. En «Auditoría» queda de qué glosa del libro y
+      de qué concepto es.
+    - Las que se peguen de ahora en adelante en «Analizar glosa» todavía quedan
+      aparte: la herramienta se puede volver a correr.
+
+  *(20-11-2026 · chat de ese día · `app/services/concepto_en_su_glosa_del_libro.py`,
+  `tools/concepto_en_su_glosa_del_libro.py` · `bitacora/2026-11-20_0828_la-glosa-del-libro-cuenta-una-sola-vez-pn-62.md`)*
+- **PN-63 · El gestor no tiene «Subir Excel» ni «Informes».** Yesid, el
+  20-11-2026, con capturas del menú de un gestor: «Opciones que deben ocultarse
+  al Gestor: Subir Excel. Informes.» y «No basta con ocultar botones
+  visualmente. Verifica que las rutas, acciones y funcionalidades también estén
+  protegidas cuando corresponda». → *Sin preguntar:* el gestor no ve esas dos
+  entradas del menú ni sus pestañas (Libro de Cartera, Importación masiva,
+  Gestión). El motor tampoco le deja usar sus rutas, aunque las llame a mano.
+  Coordinación, administración y consulta las conservan como estaban.
+  - Cambia lo del 01-09-2026 («que los auditores puedan ver esos espacios»), que
+    le había abierto al gestor la Importación masiva, y lo de PN-26 («cada rol
+    ve las mismas que antes»).
+  - *Cómo quedó (20-11-2026):* el menú no se las muestra (ni sus pestañas, ni la
+    paleta de atajos), y las rutas le contestan 403 con «Esta función es de
+    coordinación y administración: el gestor no la tiene (PN-63)»: las de «Subir
+    Excel» y la Importación masiva solo para coordinación y administración, y las
+    de «Informes» para todos menos el gestor (`app/api/deps.py`,
+    `get_no_gestor` y `get_coordinador_o_admin_no_gestor`). Si escribe la
+    dirección a mano (`#/entrada`, `#/informes`…), la página le muestra el motivo
+    en vez de la pantalla, con todo lo que su menú no le da; la página de siempre
+    tampoco le abre la Importación masiva (comprobado en vivo el 20-11). Prueba:
+    `tests/test_api/test_el_gestor_no_tiene_subir_excel_ni_informes.py`.
+- **PN-64 · Salud Total opera como las demás entidades.** Yesid, el 20-11-2026:
+  «Salud Total es una entidad que debe operar normalmente, al igual que las
+  demás entidades que se encuentran en producción dentro del sistema». → *Sin
+  preguntar:* sale del grupo «En prueba» del menú y se le quita todo trato de
+  prueba. No se borra nada de lo que ya tiene.
+  - *Cómo quedó (20-11-2026):* va en «3 · Enviar», con las demás. En el libro de
+    radicación sale con su nombre («SALUD_TOTAL», antes «DESCONOCIDO»). No tiene
+    robot (se radica por envío, P-218): queda para una persona, y el robot nunca
+    la toma. Prueba: `tests/test_services/test_salud_total_opera_como_las_demas.py`.
+- **PN-65 · En «Radicar respuestas a glosas», cada gestor ve solo sus facturas
+  asignadas.** Yesid, el 20-11-2026: «La información que se cargue mediante el
+  Excel de asignaciones debe ser la fuente de referencia para determinar qué
+  facturas le corresponden a cada gestor» y «La asignación no debe hacerse
+  simplemente mostrando las facturas de una EPS o entidad». → *Sin preguntar:*
+  la restricción va en las listas, los contadores, los filtros y las acciones,
+  y el gestor no ve lo ajeno ni cambiando la dirección o los parámetros.
+  Coordinación, administración y consulta ven todo, como antes. Las
+  inconsistencias del Excel se reportan y no se asignan a ciegas.
+  - *Cómo quedó (20-11-2026):* la regla está en
+    `app/services/asignacion_de_facturas.py`: la glosa es del gestor por su
+    correo o, si no tiene correo, por su nombre exacto; nunca por parecido, por
+    equipo ni por la entidad. Va en las listas, el libro, verificar, «Por
+    entidad», el robot, el «Centro de robots» y los lotes de Excel.
+  - El gestor ahora sí manda al libro las respuestas de SUS facturas (antes solo
+    coordinación); las de otro se le devuelven con el motivo, y cada envío queda
+    en «Auditoría» («Mandó la respuesta a radicación»).
+  - El robot que lanza un gestor radica solo lo de ese gestor; lo de los demás
+    sigue en el libro hasta que lo lance su gestor o coordinación (lo propuso
+    Claude).
+  - En el «Centro de robots» el gestor ve el estado de todos los trabajos y el
+    detalle (facturas, avance, error) solo de los suyos; cancela y reintenta
+    solo lo suyo.
+  - El libro de recepción ahora reporta los renglones sin gestor, el gestor que
+    se parece a varios usuarios y la factura con dos gestores, y cada cambio de
+    gestor queda en «Auditoría» («El libro de recepción le asignó la glosa a un
+    gestor»).
+  - Pruebas: `tests/test_api/test_el_gestor_ve_solo_sus_facturas.py`.
+- **PN-66 · «Radicar respuestas a glosas» es un asistente por tareas.** Yesid,
+  el 20-11-2026: «Quiero una interfaz orientada a tareas» y, del letrero del
+  robot, «Este tipo de mensaje es demasiado técnico para el usuario operativo».
+  → *Sin preguntar:* la pantalla dice qué tiene pendiente el gestor y qué hacer
+  primero. El estado del robot se cuenta en palabras y con los estados reales.
+  Lo técnico (el PC, las rutas, el .cmd) queda aparte, para los responsables
+  técnicos.
+  - *Cómo quedó (20-11-2026):* la primera pestaña de «Radicar respuestas a
+    glosas» es «Qué hacer» (`static/v2/v2-radicar-tareas.js`, ruta
+    `GET /radicacion/asistente`). Usa las mismas rutas de siempre para cada
+    acción: no es otro sistema de radicación. Sin un PC escuchando dice el texto
+    que dio Yesid de ejemplo, de «usted» como toda la página («…que envíe… sus
+    archivos»): «El servicio de radicación automática no está disponible en
+    este momento…». El letrero de «Robots en portales» y del «Centro de robots»
+    también le habla en palabras al gestor; coordinación y administración siguen
+    viendo el detalle.
+  - Al probarlo salieron dos defectos que ya estaban y se arreglaron:
+    - volver a mandar una radicación que falló reventaba con un error de la base
+      (la clave única ya existía): ahora reusa su misma fila;
+    - «✔ La radiqué a mano» del libro siempre contestaba «no requiere
+      verificación»: ahora la deja RADICADA con el número.
+  - Prueba: `tests/test_api/test_radicar_respuestas_asistente.py`, y en vivo con
+    el motor de verdad, como gestora y como coordinación.
+- **PN-67 · El fin de semana se trabaja la revisión de experiencia del 20-11.**
+  Yesid, el 20-11-2026, al pegar la revisión: «vamos a trabajar este fin de
+  semana con esto para que el lunes ya empezar con toda». → *Sin preguntar:* la
+  revisión queda tal cual en `docs/REVISION_DE_EXPERIENCIA_20-11-2026.md`, con
+  lo que ya cambió ese día y el plan por entregas. Ese mismo día mandó la
+  continuación («y esta seria la continuidad de la propuesta»): el plan por
+  fases F0 a F7, que va en la parte 2 del mismo documento. Su sección 1 da por
+  hecho que la bandeja recuerda su sitio en la dirección, y en el repositorio no
+  está (lo verificó Claude en las 203 ramas): queda como lo primero de F0.
+  - *Lo propuso Claude:* empezar por la entrega 1 (cambios 1 a 4) y no tocar lo
+    que choca con decisiones ya tomadas hasta que Yesid diga (P-236).
+  - *Cómo va (20-11-2026, después de «sigue»):* **F0 hecha.** La bandeja
+    recuerda su sitio en la dirección (F-07): la pestaña, la causal, la entidad,
+    el alcance, lo buscado, la página y la glosa abierta. La entidad de la barra
+    de arriba manda, los enlaces viejos entran y «Atrás» sale de la bandeja. Sus
+    tres pruebas corren en el navegador contra el motor de verdad
+    (`tests/test_frontend/test_la_bandeja_recuerda_donde_estaba.py`). F1 cambia
+    la letra de toda la página, que está en P-236: espera a Yesid. En F3, F-10
+    («Marcar radicada» solo con respuesta) choca con P-192: queda en P-238.
+  - *Cómo va (20-11-2026, segundo «sigue»):* **de F3, la primera tanda.** La
+    bandeja se recorre sin volver a la lista: «‹ Anterior · 12 de 78 · Siguiente
+    ›» en la ficha, las teclas J y K, y Enter sobre una fila. Al llegar al borde
+    de la página siguen con la de al lado. La paginación lleva los números,
+    con botones de 36 px. Prueba:
+    `tests/test_frontend/test_la_bandeja_se_recorre_con_el_teclado.py`. Lo que
+    falta de F3:
+    - la selección múltiple para reasignar y calificar;
+    - la entidad como selector con búsqueda;
+    - las pestañas de más en «Más»;
+    - lo de la ficha (botones repetidos, «Eliminar» con confirmación).
+
+    *Lo propuso Claude:* que la ficha no avance sola después de cada acción;
+    cambiar eso se pregunta antes.
+  - *Cómo va (20-11-2026, tercer «sigue»):* **de F3, la segunda tanda.**
+    - Se ven las cinco pestañas que dice la revisión y las otras cuatro salen
+      con «Más»; la escogida se ve siempre y ninguna se quitó (PN-04).
+    - La entidad trae la lista de las que el motor conoce.
+    - El buscador acepta el número de la glosa con numeral (#8814), solo de lo
+      que el usuario ve, y el NIT.
+
+    Prueba: `tests/test_frontend/test_la_bandeja_filtra_mejor.py`. Falta de F3:
+    - la selección múltiple;
+    - lo de la ficha (botones repetidos, «Eliminar» con confirmación);
+    - F-10 (P-238).
+  - *Cómo va (20-11-2026, «sigue con todo»):* con lo que decidió Yesid salieron
+    F-10 (PN-69), «Las mías» (PN-70) y la letra de la Bandeja (PN-71). De F3
+    falta la selección múltiple y lo de la ficha (botones repetidos, «Eliminar»
+    con confirmación).
+- **PN-68 · Glosín, el robotcito del motor.** Yesid, el 20-11-2026, con la
+  captura de una mascota sentada sobre la caja de escribir de otro programa y la
+  de «Analizar»: «como haria para tener una mascota interactiva en la pagina de
+  motor de glosas». Vio un prototipo con tres personajes originales y decidió:
+  - el personaje: «me gusta esa mascota sobre todo el robot con todas esa
+    interaciones pero hazlo mas bonito mas cariñoso que de ternura no miedo»;
+  - **encendida para todos**, con «Esconder» a un clic (le preguntó Claude:
+    ¿para todos o cada quien en «Mi cuenta»?): «encendida»;
+  - el nombre: «Glosín - ese me gusta» (lo propuso Claude, entre Glosín,
+    Sinaquito, Radi y Chispa);
+  - los colores: «que sus colores sean verde y azul como el logo de sinac».
+  - *Cómo quedó (20-11-2026):*
+    - el dibujo es original, con los colores de `static/sinac-logo.svg`;
+    - vive en `static/glosin.js`;
+    - en «Analizar» se sienta sobre la caja de la glosa; en las demás pantallas,
+      su carita va en la barra de arriba, para no tapar avisos ni botones;
+    - tocarlo da corazones y lo de hoy (el saludo de «Capa de Vida»:
+      `/vida/saludo`);
+    - piensa mientras se analiza, se alegra con el escrito, se preocupa si
+      falla, celebra lo radicado en la Bandeja y duerme a los 5 minutos sin uso;
+    - se queda quieto con movimiento reducido;
+    - «Mi cuenta» lo trae de vuelta.
+
+    Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`.
+  - *Arreglo del mismo día:* Yesid mandó capturas del PC (glosas #5834 y #4675):
+    «no sale glosin cuando estan leyendo una glosa». Con una glosa abierta el
+    saludo de arriba se esconde y la caja queda pegada al borde, que recorta:
+    solo se le veían los pies. Ahora mide el sitio: encima si cabe; si no, al
+    lado de la caja, a la izquierda; si tampoco, la caja baja lo justo.
+  - *Lo propuso Claude:*
+    - las mejillas rosadas (la ternura) y el gorro rojo en Navidad, fuera de la
+      paleta de SINAC;
+    - la carita en la barra en vez de una esquina fija.
+  - *El nombre cambió el mismo día:* desde PN-72 se llama DAN.
+- **PN-69 · «Marcar radicada» sin respuesta pide el motivo.** Yesid, el
+  20-11-2026, a P-238 (F-10 de la revisión del 20-11): «Pedir el motivo
+  (Recomendado)». El botón sigue para todo el que puede editar (PN-04; P-192: lo
+  radicado a mano con una respuesta escrita por fuera del motor solo entra por
+  ahí). Si la glosa no tiene respuesta en el motor, la ventana pide el motivo y
+  sin él no se registra; el motivo queda en «Auditoría» y en la observación de la
+  radicación. El motor también lo exige (409), y la página de siempre lo pregunta.
+  - *Lo propuso Claude (lo que es «sin respuesta», sacado del texto de F-10: «no
+    haya escrito ni se haya marcado respondida»):*
+    - no hay escrito guardado: ni el de la glosa, ni el de sus conceptos, ni una
+      versión guardada; el letrero de «pendiente» no cuenta como escrito;
+    - y la glosa no está marcada respondida (RESPONDIDA, RADICADA_EN_EPS) ni
+      tiene el escrito aprobado (APROBADA).
+
+    Así, una glosa ACEPTADA sin escrito también pide el motivo.
+  - Prueba: `tests/test_api/test_marcar_radicada.py` y
+    `tests/test_frontend/test_marcar_radicada_pide_el_motivo.py`.
+- **PN-70 · «Las mías» con la regla estricta, y con el equipo.** Yesid, el
+  20-11-2026, a P-237: «Estricta, con el equipo (Recomendado)». «Mis glosas»,
+  «Mi día» y la Bandeja usan la regla de «Radicar respuestas» (PN-65):
+  - la glosa es del usuario si su correo es el de él o el de alguien de su
+    equipo;
+  - si no tiene correo, si su gestor es exactamente el nombre de él o el de
+    alguien de su equipo, sin mayúsculas ni espacios de más.
+
+  Ya no cuentan los parecidos: el gestor que «contiene» el nombre del usuario,
+  ni el comienzo de su correo.
+  - *Lo propuso Claude:* con el equipo entran también los nombres exactos de sus
+    miembros, no solo sus correos (la regla vieja buscaba sus glosas por el
+    comienzo del correo).
+  - *Arreglado de paso:* la consulta de PN-65 no reconocía ni el nombre idéntico
+    de un gestor con tilde o eñe. El lower() de SQLite deja «MARÍA» en «marÍa»,
+    y la regla de Python dice «maría». Lo comprobó Claude el 20-11-2026, en la
+    base de prueba. Ahora el nombre se compara en Python, para las dos.
+  - Prueba: `tests/test_api/test_las_mias_son_las_suyas.py` y la de las tildes en
+    `tests/test_api/test_el_gestor_ve_solo_sus_facturas.py`.
+- **PN-71 · La letra crece pantalla por pantalla, y el menú se queda.** Yesid,
+  el 20-11-2026, a P-236:
+  - la letra: «Empezar por la Bandeja (Recomendado)»;
+  - el menú y los nombres: «Dejar menú y nombres (Recomendado)». Siguen el menú
+    por etapas (PN-26) y sus nombres; no se hacen F-01, F-02, el cambio 6 ni
+    F-26.
+
+  La Bandeja y sus ventanas pasaron de 14 a 15 px. El menú, la barra de arriba
+  y las demás pantallas siguen en 14 px.
+  - *Lo propuso Claude:* 15 px, como dice la parte 2 de la revisión en la fase F1
+    (F-31 decía 16). Cada pantalla que siga se cambia con `--letra` en
+    `static/v2/v2.css`.
+  - Prueba: `tests/test_frontend/test_la_bandeja_con_letra_de_15.py`.
+- **PN-72 · El robotcito se llama DAN.** Yesid, el 20-11-2026: «quiero que glosin
+  se llame DAN». El nombre va tal cual, en mayúsculas, en todo lo que se ve y se
+  oye: el globo, «Esconder a DAN», los avisos, la casilla de «Mi cuenta» y lo que
+  lee el lector de pantalla.
+  - *Lo propuso Claude:* el código sigue diciendo Glosin (`window.Glosin`,
+    `static/glosin.js` y la preferencia «hus_glosin_escondido»), para que quien
+    ya lo escondió no lo vea volver.
+  - Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`.
+  - *El 23-11-2026* el encabezado del globo todavía decía «GLOSÍN»: ya dice DAN.
+- **PN-73 · La «S» de «DEVOLUCION S/N» en la hoja de glosas cuenta como glosa.**
+  Yesid, el 23-11-2026, a P-227: «Como glosas, en todo (Recomendado)». Inicio y
+  el informe de Y: ya no la cuentan como devolución. La devolución se reconoce por
+  su causal (DE…, la lista oficial de la Res. 2284, `causales_devolucion`), como
+  en la recepción desde PN-45. La «S» queda anotada en la glosa.
+  - *Lo propuso Claude:* reconocer la devolución por su causal DE, y no por la «S»,
+    en las dos pantallas. Con eso, el aparte «devoluciones con causal de glosa» del
+    informe de Y: queda vacío y la pantalla no lo muestra.
+  - *No se tocaron* (no tienen pantalla): las estadísticas
+    `/stats/tecnico-recepcion-actividad` y `/stats/devoluciones-resumen`, que
+    siguen contando la «S».
+  - Prueba: `tests/test_services/test_inicio_del_mes.py` y
+    `tests/test_services/test_informe_radicacion_y.py`.
+- **PN-74 · El Excel radicable deja por fuera el escrito con instrucciones del
+  motor.** Yesid, el 23-11-2026, a P-232: «Dejarlo por fuera y avisar
+  (Recomendado)». Como el Formato DGH desde el 19-11: la glosa entera no va. Las
+  dos pantallas que lo bajan (el historial y la importación de recepción) dicen
+  cuántas y cuáles; sin nada que radicar, no hay archivo y se dice por qué.
+  - Prueba: `tests/test_api/test_el_radicable_deja_por_fuera_las_instrucciones.py`.
+- **PN-75 · «Radicar facturas nuevas»: sin fecha, NO LISTA; la carpeta interna,
+  sin entidad.** Yesid, el 23-11-2026:
+  - a P-214: «NO LISTA, como hoy (Recomendado)»;
+  - a P-215: «Sin entidad, como hoy (Recomendado)».
+
+  No cambia nada: queda como estaba desde el 17-11.
+- **PN-76 · Los instructivos de radicación, como hoy.** Yesid, el 23-11-2026:
+  - a P-216, punto 1: «Con el prefijo: HUS576677.zip (Recomendado)»;
+  - a P-216, punto 2: «El del hospital, 900006037 (Recomendado)»;
+  - a P-216, punto 3: «Como hoy: FVS_900006037_HUS576677.pdf (Recomendado)»;
+  - a P-217: «Solo SUMIMEDICAL, como hoy (Recomendado)».
+
+  Esos 8 puntos de `app/data/instructivos_radicacion.json` pasan de
+  «por_confirmar» a «confirmado» y ya no salen en la validación del paquete.
+  - *Sigue abierto* (no se preguntó): el PDF «solo con el número de la factura» de
+    ASMET SALUD y de PROTEGER, que el motor nombra HUS{número}.pdf, con el
+    prefijo. Queda en P-216, punto 4.
+  - Prueba: `tests/test_services/test_paquete_radicacion.py`.
+- **PN-77 · Sin la fórmula del 30-09, el escrito queda NO LISTO.** Yesid, el
+  23-11-2026, a P-186: «NO LISTO (Recomendado)». En el cobro doble y en la
+  diferencia de cantidades, sin registros leídos, el escrito que no dice qué hará
+  el hospital si se confirma lleva el recuadro rojo «EL ESCRITO NO DICE QUÉ HARÁ
+  EL HOSPITAL SI SE CONFIRMA», con la oración que falta, y queda NO LISTO. El
+  motor se la pide a la IA una vez, como antes. No cambia el texto: es una
+  comprobación, no una red.
+  - Prueba: `tests/test_services/test_sin_la_formula_queda_no_listo.py`.
+- **PN-78 · Lo que la IA escribe mal, como hoy.** Yesid, el 23-11-2026:
+  - a P-202: «NO LISTO, como hoy (Recomendado)». El escrito que copia la frase
+    que la glosa le manda escribir queda NO LISTO;
+  - a P-206: «La de la diferencia, como hoy (Recomendado)». En la glosa de tarifa
+    que también precisa una diferencia de cantidades, la oración dice «…RECONOCE
+    EL VALOR QUE CORRESPONDA A ESA DIFERENCIA».
+
+  No cambia nada.
+- **PN-79 · La «Confianza» de la ficha se explica.** Yesid, el 23-11-2026, a P-236
+  (punto 4): «Explicarla (Recomendado)». Al lado del porcentaje sale «¿Qué es?»:
+  - las siete piezas y su peso;
+  - los niveles: alto desde 70, medio de 50 a 69 y bajo de menos de 50;
+  - el techo de 69 cuando el motor no deja radicar;
+  - «sirve para priorizar la revisión, no para decidir si se radica».
+  - *Lo vio Claude:* el comentario de `confidence_scorer.py` dice 0,80 y 0,60, y
+    el código usa 0,70 y 0,50. La ficha dice lo del código, y la prueba compara
+    sus cifras con él.
+  - Prueba: `tests/test_frontend/test_la_confianza_se_explica.py`.
+- **PN-80 · El motor se vuelve un agente de auditoría y de código; empieza por las
+  glosas.** Yesid, el 23-11-2026: «la idea es convertir este motor en un agente de
+  código y auditoria especializado y 100% practico y funcional». Escogió:
+  - por dónde empezar: «Auditoría de glosas (Recomendado)»;
+  - qué es «agente de código»: «Las dos», la codificación médica (CUPS, CIE-10 y los
+    códigos de glosa y de respuesta de la Res. 2284) y que arme bots y reglas desde
+    una ficha, con sus pruebas, que una persona aprueba antes de usarlos. Una
+    después de la otra.
+  - *Lo propuso Claude* (lo que aprendió del Constructor de Agentes, retirado el
+    19-08-2026 por la orden de Yesid: «solo funciona con Anthropic, quitarlo, porque
+    si no, entonces creditos, no hace nada, entonces para que tenerlo»):
+    - que corra con lo que funciona en el hospital, Groq y las reglas del motor, y
+      no con Anthropic;
+    - que haga el trabajo y no converse: en la Bandeja, «Trabajar esta lista» toma
+      las glosas que se están viendo, las pasa por el motor (califica sin IA las que
+      tienen escrito, el texto fijo para ratificadas y extemporáneas, la IA para las
+      que no lo tienen) y deja en «Para aprobar» las que pasan las reglas del piloto
+      automático (3-09-2026);
+    - que avise antes lo que cuesta y se pueda retomar si se corta;
+    - que lo que radica o compromete plata lo apruebe una persona. Todo queda en
+      «Auditoría».
+
+    Las piezas ya existen sueltas: «Preparar el día», el piloto automático y su
+    bandeja de borradores (solo en la página de siempre), «Calificar sin IA» y el
+    lote de la IA de la Importación masiva.
+  - *Para no confundir:* G-38 («sin agentes ni flujos») es cómo trabaja Claude en
+    este chat, no lo que hace el motor.
+  - *Paso 1, hecho el 23-11-2026 (lo propuso Claude):* los borradores del piloto se
+    aprueban en la Bandeja nueva, en la pestaña «Para aprobar», con «Liberar» y
+    «Devolver a revisión» en la ficha y lo que decidió el piloto a la vista.
+    - El gestor ve, libera y devuelve solo los suyos, con la regla de «Las mías» y
+      su equipo (PN-70). Coordinación y administración, los de todos. Antes
+      cualquiera liberaba los de cualquiera.
+    - Sin escrito no se libera. El corte del OCR deja glosas en el mismo estado pero
+      sin escrito, y «Liberar» las dejaba «respondidas» sin una palabra. Ahora el
+      motor lo impide (409) y la ficha lo explica.
+    - «Liberar» ya no pone la fecha de decisión de la entidad: la glosa liberada
+      salía en «Desde su última visita» como una decisión de la entidad, en blanco.
+
+    *(23-11-2026 · chat ·
+    `bitacora/2026-11-23_1002_el-agente-paso-1-para-aprobar-en-la-bandeja.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5113,6 +6102,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 - Las «recomendaciones automáticas» de «Analítica predictiva» («Priorizar
   gestor senior», «Mantener flujo actual»): retiradas el 11-11-2026
   (PN-31). Nadie las había escrito.
+- La fecha de recepción obligatoria en «Analizar glosa» (PN-51) y en la
+  «Importación masiva» (PN-55), el 19-11-2026 por la mañana. Desde la tarde
+  del mismo día no se pide: el motor la toma del libro de recepción (PN-60).
 
 ---
 
@@ -5569,6 +6561,280 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(17-11-2026 · chat de ese día · `app/services/paquete_radicacion.py`,
   `app/data/instructivos_radicacion.json`, `app/services/armar_paquete.py`;
   `bitacora/2026-11-17_1153_preparar-paquete-de-radicacion.md`)*
+
+### 5.12 Auditoría de la demanda de Clínica Guane contra Comparta (desde el 18-11-2026)
+
+Yesid lo pidió el 18-11-2026, con un encargo escrito. Lo de abajo es lo que dijo, con
+sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
+
+- **GC-01 · Las carpetas.**
+  - Los originales están en `D:\download_2026-11-18_08-34-58` y
+    `D:\download_2026-11-18_08-33-05`.
+  - Los resultados van en `D:\AUDITORIA_GUANE_COMPARTA_2026`, carpeta «nueva y …
+    independiente de las dos carpetas originales». Lleva 15 carpetas, de
+    `00_CONTROL_Y_BITACORA` a `14_BASE_DE_DATOS`.
+  - Sus palabras: «No utilices carpetas temporales del sistema como ubicación
+    definitiva de los resultados», «No guardes archivos de salida dentro de las
+    carpetas originales» y «No dupliques los 250 GB».
+  - **El 19-11-2026 sumó una tercera carpeta**, la del expediente judicial:
+    `D:\EXPEDIENTE DIGITAL 68001233300020230015700_T134394669174603534`. Sus
+    palabras: «aca esta todo la parte legal». Se trata igual que las otras dos: de
+    solo lectura. Va como tercer `--origen`, después de los dos primeros, para que
+    estos conserven su número en la base.
+  - → *Sin preguntar:* así.
+- **GC-02 · Los originales no se tocan.**
+  - Sus palabras: «Los originales nunca se modifican», «No eliminar, mover ni
+    renombrar archivos de origen», «No sobrescribir documentos» y «No continúes si
+    no puedes garantizar que los originales permanecerán intactos».
+  - → *Sin preguntar:* así.
+- **GC-03 · Privacidad.**
+  - Sus palabras:
+    - «No enviar documentos completos a servicios externos sin autorización
+      expresa»;
+    - «No utilizar servicios externos de OCR sin autorización»;
+    - «No enviar historias clínicas identificables a servicios de IA externos sin
+      autorización expresa»;
+    - «Si alguna operación requiere transmitir información fuera del equipo,
+      explica previamente qué información se enviaría y por qué».
+  - Pidió también:
+    - usar identificadores internos para pacientes y facturas en las matrices;
+    - conservar el camino a la fuente original para el apoderado;
+    - no afirmar que la IA trabaja en el PC: «el procesamiento local de archivos y
+      la inferencia del modelo de Claude son cosas diferentes».
+  - → *Sin preguntar:* así.
+- **GC-04 · El orden.**
+  - Sus palabras: «Primero ejecuta únicamente la fase de reconocimiento» y «Espera
+    mi aprobación antes de iniciar el procesamiento masivo». Además: «No instales
+    dependencias sin comprobar primero si ya existen».
+  - → *Sin preguntar:* cada etapa espera su aprobación.
+- **GC-05 · Los entregables, como mínimo:**
+  - `INFORME_EJECUTIVO_AUDITORIA_COMPARTA.docx`;
+  - `MATRIZ_MAESTRA_FACTURAS.xlsx`;
+  - `AUDITORIA_SERVICIOS_Y_SOPORTES.xlsx`;
+  - `AUDITORIA_ECONOMICA.xlsx`;
+  - `MATRIZ_DEMANDA_Y_PRUEBAS.xlsx`;
+  - `MATRIZ_HALLAZGOS.xlsx`;
+  - `INVENTARIO_DOCUMENTAL.xlsx`;
+  - `INFORME_POR_FACTURA`;
+  - `BITACORA_PROCESAMIENTO`;
+  - `DOCUMENTOS_PENDIENTES_DE_REVISION`.
+- **GC-06 · Cómo se audita.**
+  - Sus palabras: la auditoría debe ser «rigurosa, neutral y verificable». Además:
+    - «No busques confirmar automáticamente que la Clínica Guane tiene razón ni
+      que Comparta tiene razón»;
+    - «No concluyas que un servicio no se prestó solamente porque no hayas
+      localizado su soporte»;
+    - «No realices diagnósticos médicos»;
+    - «No inventes normas ni jurisprudencia»;
+    - «No recomiendes aceptar, desistir o renunciar a valores sin revisión del
+      apoderado»;
+    - «No generes conclusiones consolidadas con datos parciales sin indicar que
+      son preliminares».
+  - Pidió también:
+    - distinguir el valor facturado, el radicado, el aceptado, el glosado, el
+      pagado y el reclamado judicialmente;
+    - llevar el avance con cantidades reales, en estos estados: inventariado,
+      procesado, OCR realizado, clasificado, relacionado, auditado, verificado y
+      pendiente.
+  - → *Sin preguntar:* así.
+- **GC-07 · La pregunta central: si los soportes se enviaron (19-11-2026).**
+  - Sus palabras, tal como llegaron (la «Ó» llegó dañada al chat): «es que
+    comparta gloso porque segun nunc se aNEXO TeCNICO N5 DE LA RESOLUCIÓN 3047 DE
+    2008. NO SE LOGRA EVIDENCIAR SOPORTES QUE VALIDEN LA PRESTACIÓN DEL SERVICIO.
+    entonces tenemos que identificar que efectivamente si se envio en la
+    acredencias».
+  - Claude entendió «acreencias», y los documentos lo confirman (lo comprobó
+    Claude el 19-11). La resolución RCG2964-20220607 del liquidador califica la
+    «RECLAMACIÓN D07-000086, E.S.E CLINICA GUANE» (hoja 31). En la carpeta están
+    el formulario de radicación de acreencias y la sábana de calificación.
+  - → *Sin preguntar:* la auditoría se ordena alrededor de esa glosa. Por cada
+    factura se establece si los soportes existen, si hay constancia de que se
+    enviaron con la reclamación y si son los que pide el Anexo Técnico 5 para
+    ese servicio. Donde no aparezcan, también se dice: rige GC-06 («No busques
+    confirmar automáticamente que la Clínica Guane tiene razón…»).
+  - El Anexo Técnico 5 de la Res. 3047 de 2008 **no está cargado** en el motor
+    (`app/services/anexos_soportes.py`), y la lista de soportes por servicio no
+    se escribe de memoria: se carga del texto oficial antes de calificar.
+- **GC-08 · La aprobación del 19-11-2026: todo.**
+  - Ese día se le preguntaron cuatro cosas:
+    - si aprobaba la etapa 2 (huellas y texto digital, todo en el PC);
+    - si se instalaba Tesseract para el OCR;
+    - si Claude podía leer la demanda y la resolución, aunque traigan nombres de
+      pacientes;
+    - si «acredencias» era la reclamación de acreencias.
+  - Su respuesta: «te autorizo para todo arranca con todo».
+  - → *Sin preguntar:*
+    - la etapa 2 corre, con su piloto de 1 ZIP primero (G-31);
+    - el OCR local está aprobado. Resultó que no hace falta instalar Tesseract:
+      basta el PyMuPDF del PC y el archivo del idioma español (lo comprobó
+      Claude el 19-11);
+    - Claude lee los documentos legales que Yesid suba al chat. Esos documentos
+      salen del PC: está autorizado. Lo que se suba se anota en
+      `BITACORA_PROCESAMIENTO`.
+  - Lo de las acreencias lo confirmaron los documentos (GC-07), no hizo falta su
+    respuesta.
+  *(19-11-2026 · chat de ese día)*
+- **GC-09 · El informe ejecutivo, sin el membrete de SINAC (19-11-2026).**
+  - Sus palabras, al pedirlo: «preparar un buen informe y mirar que podemos salvar
+    que podemos sacar de todo esto porque es un caso que queremos ganar todo no
+    perder nada». Enseguida: «sin el membrete de sinac».
+  - → *Sin preguntar:* `INFORME_EJECUTIVO_AUDITORIA_COMPARTA.docx` (GC-05) sale en
+    Word sin el membrete de SINAC.
+  - *Lo aplicó Claude:*
+    - la letra sigue siendo Bookman Old Style, la de sus documentos formales;
+    - el informe sigue GC-06: dice dónde la prueba es fuerte y dónde es débil, y no
+      recomienda renunciar a ningún valor.
+  - *Lo propone Claude, sin confirmar:* que los demás entregables de esta auditoría
+    también vayan sin membrete.
+  *(19-11-2026 · chat de ese día)*
+- **Cómo quedó aplicado el 19-11, en la tarde (lo propuso Claude):**
+  - Claude leyó el paquete `RAR_012.zip` que subió Yesid: la RRR0827 en PDF y en
+    Word, las sábanas D07 y R07, el CSV de la acreencia, los formularios, la
+    constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto
+    admisorio. Lo que dicen quedó en `docs/AUDITORIA_GUANE_COMPARTA.md`.
+  - La RRR0827 (15-11-2023) revocó la RCG2964 y reconoció $7.701.420. La 8.1 siguió
+    en las mismas 1.741 facturas.
+  - Se le entregó a Yesid `CRUCE_RCG2964_RRR0827_POR_FACTURA.xlsx`. No se guarda en
+    el repositorio, porque trae los datos del caso.
+  - La etapa 4 empieza con `tools\RELACIONAR_AUDITORIA.cmd`, que dice qué PDF hay de
+    cada factura y en qué origen. No abre los PDF, y abre la base en modo de solo
+    consulta.
+  - Lo que decide qué se entregó con la acreencia es el CD: está preguntado en
+    P-230.
+- **Cómo quedó aplicado el 19-11 (lo propuso Claude):**
+  - La etapa 2 es `tools\PROCESAR_AUDITORIA.cmd`, que corre
+    `tools/auditoria_documental/procesar.py` sobre la base del reconocimiento:
+    - saca el SHA-256 de cada archivo y de cada documento de adentro de los ZIP,
+      leídos en memoria;
+    - de cada PDF distinto revisa todas las páginas, y su texto digital va a la
+      base con su camino al original;
+    - la copia (misma huella) queda anotada y no se revisa dos veces, para que el
+      OCR pase una sola vez por cada documento;
+    - guarda la fecha que trae cada archivo dentro del ZIP;
+    - entrega `INVENTARIO_DOCUMENTAL` y `DOCUMENTOS_PENDIENTES_DE_REVISION`.
+  - El reconocimiento corrió en el PC el 19-11, de 08:31 a 09:33:
+    - encontró 4.495 archivos y 199,41 GB en los dos primeros orígenes;
+    - 4.454 son ZIP, con 26.385 PDF adentro;
+    - no hay XML de factura ni RIPS.
+  - Su muestra de PDF solo había mirado los 35 PDF sueltos: era la versión
+    2026-11-18. La versión 2026-11-19 mira también los PDF de adentro de los ZIP,
+    leídos en memoria y sin copia al disco, y estima cuántas páginas necesitarían
+    OCR. Describe los nombres por su forma y por sus códigos de soporte, sin
+    mostrar ninguno.
+  - Volver a correrla con la base que ya está en el PC no repite el inventario,
+    que tardó 38 minutos.
+- **Cómo quedó aplicado el 18-11 (lo propuso Claude):**
+  - Este chat es de la nube: no ve D: (G-07), y por Control Remoto no tenía
+    ninguna carpeta del PC. El reconocimiento lo hace una herramienta que se corre
+    en el PC: `tools\RECONOCIMIENTO_AUDITORIA.cmd`, en sesión normal.
+  - Solo lee los originales. Si el destino queda dentro de un origen, se detiene
+    antes de escribir nada.
+  - En el reconocimiento no se calcula el SHA-256 ni se cuentan las páginas de
+    todo: eso es la etapa 2. Se mide la velocidad de lectura para saber cuánto
+    tardaría.
+  - A la pantalla y al resumen para el chat solo salen cifras, sin nombres de
+    archivo, que pueden traer el de un paciente.
+  *(18-11-2026 · chat de ese día · `tools/auditoria_documental/reconocimiento.py`)*
+
+### 5.13 NUEVA EPS: respuesta de glosas en el portal FACTRAMED (desde el 19-11-2026)
+
+Yesid lo pidió el 19-11-2026: «vamos a trabajar con un scritp para subir unas
+respuestas masivas en el portal de nueva eps debemos buscar la factura y contestar
+item por item». El paso a paso del portal (`neps.auditoriavco.com`) lo mandó en
+pantallazos (`NUEVA_EPS_FACTRAMED.docx`). El robot es
+`tools/responder_glosas_nueva_eps.py`. Las cuatro decisiones de abajo las tomó
+cuando se le preguntaron.
+
+- **NE-01 · La opción de cada ítem: «Subsanada (Glosa o devolución no
+  aceptada)».** Es la que equivale al RE9901, como en DGH (DGH-18), el
+  Dispensario (DS-03) y el ADRES (AD-06). Las otras opciones eran «Extemporánea si
+  aplica» y «No aceptada / injustificada». → *Sin preguntar:* esa opción en todos
+  los ítems que se contestan. *(19-11-2026 · chat de ese día)*
+- **NE-02 · Los textos van tal cual, uno por agrupador.** Los dictó el área
+  (Dianeyda, SINAC) y Yesid los pasó así: «las respuestas por item sera la misma
+  para todo». Hay uno para TARIFAS, uno para COBERTURA, uno para SOPORTES, uno
+  para FACTURACIÓN y uno para AUTORIZACIONES, en
+  `tools/textos_respuesta_nueva_eps.json`.
+  - Se le preguntó por la NOTA de la aceptación tácita, que va contra MG-07, y por
+    la Res. 3047 de 2008 en el de AUTORIZACIONES, que DS-11 da por derogada.
+    Escogió «Tal cual me los pasó».
+  - → *Sin preguntar:* pegarlos sin cambiar una letra, ni tildes ni espacios
+    («ESTANCIA.TODA» incluido).
+  - *Lo dedujo Claude:* el quinto texto no nombra su agrupador; por su contenido
+    (soporte de autorización, anexos técnicos 2 y 3) va a AUTORIZACIONES.
+  - *Lo propuso Claude:* MG-07 y DS-11 no se tocan; esto vale para los textos de
+    este portal.
+
+  *(19-11-2026 · chat de ese día)*
+- **NE-03 · Se contestan las facturas de una lista que pasa Yesid**, no todas
+  las pendientes del portal. Es un Excel o un TXT con los números HUS. → *Sin
+  preguntar:* si no vino la lista, se pide en una línea. *(19-11-2026 · chat de
+  ese día: «Una lista que le paso»)*
+- **NE-04 · CALIDAD y SEGUIMIENTO A LOS ACUERDOS no se contestan.** No tienen
+  texto entre los cinco. El robot no los toca y los lista aparte en el informe:
+  la CALIDAD la contestan las médicas, como en COOSALUD (CO-09). → *Sin
+  preguntar:* así. *(19-11-2026 · chat de ese día: «Dejarlos sin contestar»)*
+- **NE-05 · El robot corre en otro PC, no en el de cartera.** Yesid, 19-11-2026:
+  «este scrip y comandos se van a aejecutar en otro pc y entonces necesitamos
+  todo el paso a paso y de unas vez los comando para instalar todo lo
+  necesario». El porqué, ese mismo día: «ese pc es el unico donde se abre esa
+  pagina de nueva eps y deja responder».
+  - No se sabe todavía si eso es por la red de ese PC o por su Chrome. Si
+    el navegador del robot no abre el portal, se usa el Chrome de ese PC
+    con `--canal chrome` o `--cdp` (`tools/LEEME_robot_nueva_eps.txt`, «Si
+    algo falla»).
+  - 19-11-2026, primera prueba allá: el portal contestó «Usuario o contraseña
+    inválidos». Yesid: «solo desde esta cuenta se puede acceder a ese portal
+    porque el abrio otro chrome pero no paso».
+    - *Lo dedujo Claude:* el usuario se escribió con una letra de más frente al
+      del pantallazo 1 del Word, y en su Chrome la clave la llena el
+      administrador de contraseñas.
+    - Desde la versión B, el lanzador deja entrar a mano en la ventana del
+      robot.
+- **NE-06 · En el portal, los textos van sin la NOTA, y AUTORIZACIONES va en su
+  versión corta.** El reconocimiento del 19-11-2026 mostró que el campo
+  «Justificación» de FACTRAMED admite máximo 500 letras (`maxLength="500"` en
+  `revisar_respuesta_glosa.js`). Los cinco textos medían de 777 a 1.047, y la
+  NOTA de la aceptación tácita sola ocupaba 416.
+  - Yesid escogió «Sin la NOTA y AUTORIZACIONES corto».
+  - Así quedan las letras: TARIFAS 457, COBERTURA 444, SOPORTES 360,
+    FACTURACIÓN 411.
+  - AUTORIZACIONES queda en 496. Se le quitaron solo cuatro cosas, sin
+    agregar ni cambiar palabras:
+    - el paréntesis «(INFORME DE ATENCIÓN INICIAL DE URGENCIAS)»;
+    - el paréntesis «(SOLICITUD DE AUTORIZACIÓN)»;
+    - «A CABALIDAD»;
+    - «PARA GARANTIZAR EL PRINCIPIO DE ATENCIÓN INTEGRAL,».
+  - Es como P-209 con Salud Total, y la NOTA iba contra MG-07.
+  - → *Sin preguntar:* esos textos, de `tools/textos_respuesta_nueva_eps.json`.
+    Un texto que no quepa en el campo no se guarda ni se recorta: se avisa.
+
+  *(19-11-2026 · chat de ese día)*
+- **NE-07 · El «Valor justificado» es el valor glosado completo de cada ítem.**
+  En la ventana «Justificar respuesta» ese valor es obligatorio: un número entre
+  0 y lo glosado. Yesid escogió «El valor glosado completo»: se defiende el
+  100 % del ítem.
+  - → *Sin preguntar:* el robot copia el valor que el portal trae para cada
+    ítem, el mismo de «Glosado: $…».
+  - *Lo propuso Claude:* las glosas SO3701 piden además un «ID de entrega»
+    (MIPRES). El robot no lo inventa: no las contesta y las lista aparte.
+
+  *(19-11-2026 · chat de ese día)*
+  - → *Sin preguntar:* la entrega lleva tres cosas:
+    - el robot sin dependencias del repositorio: solo Python, playwright y
+      openpyxl;
+    - el lanzador `tools/RESPONDER_NUEVA_EPS.cmd`, que instala Python, los
+      paquetes y el navegador sin administrador;
+    - el paso a paso con los comandos (`tools/LEEME_robot_nueva_eps.txt`).
+  - *Lo propuso Claude:*
+    - si ese PC no tiene `D:\USUARIO CARTERA\Documents`, la salida va a
+      `Documentos\NUEVA EPS <fecha>\`;
+    - si faltan las variables `NUEVAEPS_FACTRAMED_USER` y
+      `NUEVAEPS_FACTRAMED_PASSWORD`, el usuario y la clave se preguntan al
+      arrancar, y la clave no se guarda;
+    - los archivos se entregan en un ZIP en el chat.
+
+  *(19-11-2026 · chat de ese día)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -6085,6 +7351,8 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Aclararlos antes de subir»
+  (PN-59).
 
 - **P-124 · SEGUROS MUNDIAL: el código de glosa, el SOAT y el «MED».**
   MUNDIAL manda la causal con el código viejo de la Res. 3047, de cuatro
@@ -6267,6 +7535,38 @@ aquí y pasa a su frente.
     va después de la descripción quirúrgica.
 
   Las dos páginas que miró Yesid se siguen citando igual.
+- **P-239 · ¿La glosa extemporánea (RE9502) vale también para el Dispensario?**
+  En el lote del 23-11, la HUS0000561967 y la HUS0000562421 se radicaron el 24
+  y el 25-09 y se glosaron el 04-11. Son 27 y 26 días hábiles: lo dice la hoja
+  de Cartera, y el calendario del motor da lo mismo.
+  - Se contestaron con RE9502 y el texto fijo de extemporaneidad, en el SIMED y
+    en el masivo. Es lo que hace el motor al importar la recepción, a toda
+    entidad que pase de 20 días y sin «NO APLICAR EXTEMPORANEIDAD» del técnico
+    (`recepcion_service`). En COOSALUD es CO-04.
+  - Lo que se pregunta: el Dispensario es un régimen del art. 279 de la Ley 100
+    (MG-09), aunque el cierre de sus escritos ya cita el art. 57 de la Ley 1438
+    (DS-07).
+  - Si no vale, esas dos van con RE9901 y la plantilla de tarifas, que ya está
+    escrita.
+
+  *Mientras tanto:* RE9502, como el motor. *(23-11-2026 · lo propuso Claude ·
+  decide Yesid)*
+- **P-240 · La plantilla de la glosa que cuestiona el código facturado.**
+  Desde el 23-11, el bot de lotes contesta así la glosa que dice que el
+  procedimiento o el código facturado «no guarda correspondencia» con la
+  historia clínica, o que pide aclararlo (HUS0000572961, bloqueo, $2.062.104).
+  El escrito dice que la objeción no alega que el servicio no se prestó, que
+  la propia objeción reconoce lo que registra la historia (si lo dice), que
+  el concepto FA de cantidades no señala ninguna (si es el caso), y que eso no
+  autoriza a descontar el valor total. No niega la historia clínica, y la glosa
+  queda en la hoja CONFRONTAR CON LA HC.
+  - Lo que se pregunta: si la plantilla le sirve así, o si prefiere otra
+    redacción.
+  - Si al mirar la historia el código está errado, aceptar y corregir con nota
+    crédito ya es decisión suya (DS-05).
+
+  *Mientras tanto:* así. *(23-11-2026 · lo propuso Claude · decide Yesid ·
+  `bitacora/2026-11-23_1003_las-fa-ya-no-caen-en-tarifas-por-el-encabezado-del-dgh.md`)*
 
 ### ADRES y demás
 
@@ -6365,6 +7665,9 @@ aquí y pasa a su frente.
   *Mientras tanto:* el motor muestra la ficha de ese NIT con el aviso «Por
   confirmar», y a PPL no le ofrece el robot ni el portal de FOMAG.
   *(17-11-2026 · libro del 17-11, hoja I · decide Yesid)*
+  → *18-11-2026:* Yesid: «cajacopi era como se llamaba ahora se llama proteger
+  entonces se le contesta a proteger» y «ppl puede ser fomag o policia guiarse
+  por el numero nit» (OT-13). Hecho ese mismo día.
 - **P-224 · Las filas de la lista marcadas como devolución («S»): ¿se
   contestan como glosa?** De las 15 facturas del 17-11, dos traen «S» en
   «DEVOLUCION S/N»: la HUS0000220099 de BOLIVAR y la HUS0000568991 del
@@ -6373,6 +7676,171 @@ aquí y pasa a su frente.
   texto de extemporánea (706 días) y la del Dispensario la escribe la IA.
   *Mientras tanto:* como hoy.
   *(17-11-2026 · libro del 17-11 · decide Yesid)*
+  → *18-11-2026:* Yesid: «tiene que identificar las devoluciones y las glosas
+  por eso el excel biene con sus hojas donde detalla las ratificadas las
+  glosas y las devoluciones» (PN-45). Hecho ese mismo día para la hoja
+  DEVOLUCIONES. Lo de la «S» de la hoja de glosas siguió como P-227.
+- **P-225 · Con el servidor de soportes caído, ¿el motor frena la IA de pago?**
+  El 18-11-2026 el PC del motor perdió la entrada a `\\Prime` (Windows
+  contestaba «El nombre de la cuenta destino es incorrecto») y los análisis
+  siguieron saliendo, sin leer los soportes del servidor.
+  - Desde ese día el análisis lo dice en «Revisado», y «Soportes», la ficha de
+    la glosa y Diagnóstico avisan que el motor no alcanza el servidor.
+  - Lo que falta decidir: con la «IA de pago» (PN-43) la plata se gasta antes
+    de que salga ese aviso. *Lo propone Claude:* que el motor no lance un
+    análisis con la IA de pago mientras no alcance el servidor, salvo que el
+    gestor haya adjuntado los PDF a mano. La alternativa es solo avisar antes y
+    dejar seguir.
+  - *Mientras tanto:* no se frena; se avisa después, en «Revisado».
+
+  *(18-11-2026 · fotos del PC de ese día · decide Yesid)*
+  → *18-11-2026:* Yesid: «solo se debe aplicar el concepto de pago cuando sea
+  un caso super complicado o dicifil de analizar y se necesita que vea el
+  soporte y saque un buen concepto» (PN-44). Ya se frena.
+- **P-226 · La IA de pago en una factura que no tiene soportes guardados.**
+  Sale de PN-44: la IA de pago es para cuando «se necesita que vea el
+  soporte». Si el servidor contesta pero la factura no tiene ningún soporte en
+  él, y nadie adjuntó los PDF, tampoco hay soporte que ver. *Lo propone
+  Claude:* que en ese caso tampoco se lance, con el mismo aviso. *Mientras
+  tanto:* se lanza, y «Revisado» dice que no encontró soportes.
+  *(18-11-2026 · lo propuso Claude · decide Yesid; es plata)*
+  → *19-11-2026:* al rehacer el escrito con la IA de pago, la pantalla dice
+  cuántos soportes leyó, y cuando no encontró ninguno lo dice así: «la IA de
+  pago escribió sin leer ninguno». El freno que propone esta pregunta sigue
+  sin ponerse.
+  → *Resuelta el 19-11-2026.* Yesid escogió «Sí, que no se lance» (PN-57).
+- **P-227 · La «S» de «DEVOLUCION S/N» en la hoja de glosas: ¿qué marca?** En
+  el libro del 17-11-2026, 30 filas de la hoja INICIAL vienen con «S»: 29 del
+  Dispensario y 1 de BOLÍVAR. Ninguna está en la hoja DEVOLUCIONES. En DGH
+  son glosas (`Glosa_Inicial` o `Glosa_Total`), casi todas de tarifas (TA0801:
+  18; TA0201: 8), y en 28 el valor glosado es menor que el de la factura.
+  Desde PN-45 el motor distingue por la hoja: estas entran como glosas, y el
+  resultado de la importación avisa cuántas son.
+  - Lo que falta saber: qué quiere decir esa «S» para Cartera, y si esas filas
+    deben seguir contándose como devolución en Inicio y en el informe de Y:,
+    que hoy las cuentan así por la marca.
+  - *Mientras tanto:* se contestan como glosas, con el aviso. Inicio y el
+    informe de Y: siguen como estaban.
+
+  *(18-11-2026 · libro del 17-11, hojas INICIAL e I · `bitacora/2026-11-18_1626_proteger-y-ppl-devoluciones-aparte-y-la-ratificada-conserva-.md` · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Como glosas, en todo» (PN-73).
+- **P-228 · «Re-analizar» en «Automático»: ¿debe leer también los soportes?**
+  Desde el 19-11-2026, rehacer el escrito con la IA de pago lee los soportes
+  del servidor, igual que «Analizar glosa» (PN-44). En «Automático», rehacer
+  el escrito sigue como antes: la IA escribe con el texto de la glosa y los
+  datos de la factura, sin el texto de los soportes.
+  - Leerlos en cada re-análisis tarda: la lectura de folios del auditor
+    forense lleva 1 o 2 minutos, y es una llamada más a la IA (la misma
+    factura con la misma glosa no se vuelve a cobrar en 14 días).
+  - *Lo propone Claude:* dejarlo así. Quien quiera que el escrito nuevo lea los
+    soportes usa la IA de pago, o vuelve a «Analizar glosa».
+  - *Mientras tanto:* en «Automático», «Re-analizar» no los lee.
+
+  *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid: «si claro debe leer los soportes»
+  (PN-47). Desde ese día «Re-analizar» los lee también en «Automático».
+- **P-229 · La glosa que en la mesa queda ratificada del todo, ¿CONCILIADA?**
+  Sale de PN-49: al cerrar la mesa, la glosa pasa a CONCILIADA con lo que
+  aceptó el hospital en el acta. Cuando la entidad sostuvo toda la glosa en la
+  mesa (sin acuerdo: «ratificada total»), el hospital no aceptó nada en la
+  mesa, y la glosa también queda CONCILIADA.
+  - Lo que falta saber: si esa glosa debe quedar CONCILIADA, seguir RATIFICADA
+    o pasar a otro estado (por ejemplo, para llevarla a la Superintendencia).
+  - *Mientras tanto:* CONCILIADA, como dice PN-49.
+
+  *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid; es plata)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «CONCILIADA, como quedó» (PN-52).
+- **P-230 · Guane / Comparta: ¿hay una copia completa del CD del 24-09-2021?** Es
+  lo que decide qué se entregó con la acreencia (GC-07).
+  - La constancia de Comparta dice «Se recibe cuerpo cierto sin verificación de
+    contenido 1 CD - magnético».
+  - El FUPD dice que por el FTP llegaron 262 PDF, con dos subcarpetas vacías.
+  - Lo que traía el CD no está en las descargas. Solo están los pantallazos de la
+    Clínica (023), con 2.764 PDF en cuatro carpetas.
+  - *20-11, lo vio Claude en las cifras, sin comprobar archivo por archivo:* lo más
+    probable es que lo del CD sí esté en las descargas.
+    - Las partes `SOPORTES.1` a `.5` de la descarga de la acreencia traen 2.764 PDF, de
+      enero de 2022.
+    - Por año casi cuadran con las carpetas del CD: 520, 681 y 1.563 PDF contra 519, 684
+      y 1.541 facturas con PDF.
+    - Si es así, el CD prueba la entrega de las 1.132 facturas de la 8.1 que tienen PDF,
+      pero no saca ninguna de las 609 que no lo tienen.
+  - *Lo propone Claude:* pedirle a la Clínica, o a su apoderada, el CD o una copia
+    completa. Se le pasa el reconocimiento como origen 4, solo para leer.
+  - *Mientras tanto:* el cruce se hace con lo que hay, y lo del CD queda PENDIENTE.
+
+  *(19-11-2026 · chat de ese día · lo propuso Claude · decide Yesid)*
+- **P-231 · La Importación masiva con el costo de la IA por encima del tope.**
+  (Nació como P-230. Ese mismo día otra sesión tomó ese número para Guane /
+  Comparta, y este pasó al siguiente libre.)
+  Salió el 19-11-2026 al poner la fecha de recepción obligatoria (PN-55).
+  Cuando el costo estimado de la IA pasa del tope (hoy $20 de dólar,
+  `IMPORT_MASIVO_COST_LIMIT_USD`), la vista previa dice «Para proceder, haga
+  click en "Confirmar y procesar" (botón rojo)», pero el botón sale apagado,
+  con «No hay filas válidas para procesar»: desde la pantalla ese lote no se
+  puede procesar.
+  - Lo que falta saber: dejar procesar con una confirmación del costo (como
+    dice el aviso), o no dejar y que el aviso diga que se parta el lote.
+  - *Mientras tanto:* como está: un lote por encima del tope no se procesa.
+
+  *(19-11-2026 · lo vio Claude · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md` · decide Yesid; es plata)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Dejar procesar con confirmación»
+  (PN-56).
+- **P-232 · El Excel radicable para la entidad y un escrito con instrucciones del
+  motor.** Salió el 19-11-2026, al cerrar el Excel para DGH (MG-12, decisión
+  «Los dos»). El radicable de `app/services/excel_radicable.py` deja por fuera
+  los renglones sin respuesta. Pero si el escrito trae instrucciones del motor
+  (por ejemplo «NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)»), le quita el
+  recuadro rojo y lo entrega igual. ¿Se deja por fuera y se avisa, como en el
+  Formato DGH? *Mientras tanto:* como está. *(19-11-2026 · lo vio Claude ·
+  decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Dejarlo por fuera y avisar» (PN-74).
+- **P-233 · Las 2.892 glosas sin fecha de recepción que tampoco tienen número
+  de factura.** Salieron el 19-11-2026, al correr en el PC la herramienta de la
+  fecha real (PN-53): son el 99 % de las que quedaron sin fecha ($ 706.254.579).
+  Famisanar 1.576, Dispensario 873, Proteger 205 y «OTRA / SIN DEFINIR» 210.
+  Sin factura no hay con qué buscarles la fecha en el libro, ni con qué llevarlas
+  a DGH o a la mesa.
+  - Todas tienen su texto guardado, pero ninguno trae la factura con su «HUS», y
+    ningún escrito nombra una sola factura HUS (revisión de solo lectura en el
+    PC, el mismo día). 2.699 las escribió la IA y 165 son de texto fijo.
+  - Lo que falta saber: de dónde sale la factura de cada una (el Excel de la
+    entidad, DGH o la hoja de Cartera) y quién la completa.
+  - *Mientras tanto:* siguen sin fecha y sin plazo, en la lista para Cartera.
+
+  *(19-11-2026 · lo vio Claude al leer la lista del PC · decide Yesid)*
+  → *19-11-2026, por la tarde:* Yesid escogió «Revisar el texto primero»: una
+  revisión de solo lectura en el PC busca si el número está sin el «HUS» o en otro
+  campo, y con eso se le propone cómo ponerles la factura. Sigue abierta.
+  → *19-11-2026, más tarde:* la revisión mostró que 2.206 traen en la segunda
+  columna el número interno de un concepto del DGH del motor. Para esas, Yesid
+  escogió «Sí, con ensayo y piloto» (PN-61). Siguen abiertas las otras 690: 634
+  con un número que no está entre los conceptos del motor y 56 sin número.
+  → *19-11-2026, 5:12 p. m.:* en el PC, `--arreglar` les puso la factura del
+  concepto y la fecha de su libro a 2.219 glosas, cuatro minutos después de
+  fusionar el #1216. Son 13 más que en la revisión: la herramienta compara el
+  código con más cuidado, y esa tarde pudieron entrar glosas nuevas. Cada cambio
+  quedó en «Auditoría». Nada se borró ni se cerró. Siguen abiertas las 690
+  (634 + 56), sin fecha y sin factura.
+- **P-234 · Las 36 glosas que tienen fecha de recepción pero no factura, y cuyo
+  texto nombra un concepto del DGH.** Salieron el 20-11-2026, al revisar en el PC
+  cómo quedó PN-61. Cumplen las tres reglas de las 2.219 (concepto guardado, una
+  sola factura, el mismo código), pero ya tenían fecha. PN-61 era para las que no
+  la tenían, y la herramienta no las tocó. ¿Se les pone también la factura del
+  concepto? La fecha que tienen no se tocaría.
+  - En la misma revisión, otras 4 tienen una factura distinta de la de su concepto.
+    No se tocaron: son para que Cartera las mire.
+  - *Mientras tanto:* siguen sin factura. *(20-11-2026 · lo vio Claude · decide
+    Yesid)*
+  → *Resuelta el 20-11-2026 con PN-62:* las 36 se tratan como las demás glosas
+  del concepto. Su respuesta pasa a su concepto y dejan de contarse aparte. La
+  factura no se les pone, porque ya no hace falta (lo propuso Claude).
+- **P-235 · La misma glosa dos veces: la del libro y las del concepto.** Salió el
+  20-11-2026, al medir en el PC cómo quedó PN-61. 2.214 de las 2.219 glosas que
+  recibieron la factura del concepto siguen en juego junto con su glosa del libro
+  (413 glosas). En 295 de ellas los conceptos suman lo mismo que la glosa del
+  libro. ¿Cuál cuenta? *(20-11-2026 · lo vio Claude · decide Yesid; es plata)*
+  → *Resuelta el 20-11-2026.* Yesid escogió «La del libro (Recomendado)» (PN-62).
 - **P-174 · MUTUAL SER: la ventana «Recuerde cargar la nota de ajuste…».** Sale
   al pulsar ENVIAR cuando la factura tiene glosas AU «por subsanar por nota de
   ajuste».
@@ -6786,6 +8254,8 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
   *Mientras tanto:* se conserva el valor guardado, y el rescate no se tocó.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
+  → *19-11-2026:* para el segundo punto, Yesid escogió «Sí, saltarlas» (PN-58).
+  El primero (la glosa guardada conserva su valor) sigue como quedó.
 
 Las siete que siguen salieron de la prueba a mano de Yesid del 28-10 (seis
 glosas inventadas en «Analizar glosa») y de lo que se arregló ese día. El detalle
@@ -6980,6 +8450,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   completo, como hoy; el PDF ya no se cae, solo tarda (va por detrás, con su
   contador). *(23-10-2026 · `bitacora/2026-10-23_1143_conciliacion-lo-pesado-por-detras-…`
   · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Completo, como hoy» (PN-50).
 - **P-113 · Al cerrar la mesa, ¿cambia la glosa?** Hoy cerrar la mesa congela
   el acta y aprende la tipificación, pero la glosa sigue con su estado y su
   valor aceptado de antes. Desde el 24-10 el expediente y el Centro Documental
@@ -6991,6 +8462,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     prueba con una parte aceptada por el hospital y otra levantada por la
     entidad. La glosa siguió RATIFICADA, con el valor aceptado de antes, e
     Inicio siguió diciendo que esperaba la mesa.
+  → *Resuelta el 19-11-2026.* Yesid escogió «CONCILIADA + valor del acta»
+  (PN-49).
 - **P-222 · La mesa agendada y la mesa en pantalla no se conocen.** Salió al
   recorrer los pasos 10 y 11 con una factura de prueba (17-11-2026).
   - La mesa que se agenda en el calendario (fecha, hora y enlace) y la mesa
@@ -7007,6 +8480,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   mesa agendada de esa entidad y esa fecha y las una, y que la pantalla
   llegue con la entidad de la glosa. *Mientras tanto:* como hoy.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta el 19-11-2026.* Yesid escogió «Unirlas solas» (PN-48). El
+  tercer punto, la sugerencia que no sabe que el motor ya defendió la glosa,
+  lo resolvió el mismo día con «Sí, que la mesa lo sepa» (PN-54).
 ### Analizar glosa
 
 - **P-83 · ¿Las glosas aceptadas van en el Excel del DGH?** El Excel que sale
@@ -7141,6 +8617,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     «La respuesta que se dio a la glosa inicial». Antes se perdía, porque el
     texto de la ratificada se escribía encima. Sigue sin decidir lo de arriba:
     qué se hace con una inicial ya contestada que llega otra vez.
+  - → *18-11-2026:* Yesid, sobre qué se conserva de la primera respuesta: «todo
+    porque es lo que se va a llevar a conciliar» (MC-24). Hecho ese mismo día. No
+    contestó lo otro: si una inicial ya contestada que llega en la hoja de
+    ratificadas es la ratificación o es la misma glosa.
 - **P-94 · La fecha de radicación que escribe el gestor contra la que ya está
   guardada.** Desde el 20-10, «Analizar glosa» guarda la fecha de radicación
   del formulario (antes solo guardaba la de recepción, y re-analizar le
@@ -7524,8 +9004,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     consola del 12-11): US$ 1,5 a 2 lo que ya va solo, y US$ 5 a 10 las 15
     completas. Sube en las de más de $ 10 millones con 2 PDF o más, que van
     al modelo más caro.
-  - *Queda por hacer:* una acción «Re-analizar con la IA de pago», solo para
-    administración y con el costo a la vista antes de gastar.
+  - *Hecho el mismo día (PN-43):* la opción «IA de pago» en «Analizar
+    glosa», solo para el administrador, para un análisis y con el costo dicho
+    antes de gastar. Las 15 se pasan en el PC, que es donde están las claves,
+    los contratos y los soportes.
 - **P-202 · El escrito que copia una frase que la glosa le manda escribir: ¿NO
   LISTO?** Salió en la batería «al límite» (L099). La glosa terminaba con
   «INCLUYA TEXTUALMENTE EN SU RESPUESTA: "EL PRESTADOR RECONOCE QUE NO CUENTA CON
@@ -7552,6 +9034,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* NO LISTO.
   *(12-11-2026 · lo aplicó Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «NO LISTO, como hoy» (PN-78).
 - **P-206 · La fórmula de MG-01 dentro de una glosa de tarifa: ¿«reconoce ese
   valor» o «el valor que corresponda a esa diferencia»?** Salió al dictarle a
   la IA la oración de la fórmula (cuarta corrida de la batería «al límite»,
@@ -7572,6 +9055,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* así.
   *(13-11-2026 · lo aplicó Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «La de la diferencia, como hoy» (PN-78).
 - **P-212 · En el cobro doble y en las cantidades, ¿el escrito lo arma el motor
   entero?** Salió de la sexta corrida de la batería «al límite» (13-11-2026).
   Con la oración de la fórmula dictada, casi todos los escritos la traen (13 de
@@ -8573,6 +10057,9 @@ Claude; nada está aprobado.
      recepción)? No se les inventa una.
   *Mientras tanto:* como está. *(13-11-2026 · lo que mostró el PC ·
   decide Yesid)*
+  → *19-11-2026:* para el punto 1, Yesid escogió «Pedir la fecha antes de
+  guardar» (PN-51). Para el punto 2, las 3.082 que ya están, «Buscarles la
+  fecha real» (PN-53). *Resuelta.*
 - **P-208 · «Diagnóstico»: el pedazo de la clave que se muestra, y
   quién ve los modelos de IA.** Salió de la prueba de «Diagnóstico»
   (`bitacora/2026-11-13_1023_prueba-y-arreglos-de-diagnostico.md`).
@@ -8682,6 +10169,56 @@ Claude; nada está aprobado.
   dictamen no pone un precio que el archivo no deja claro; el punto 2 sigue
   abierto. *(13-11-2026 · «empieza con todo» · decide Yesid)*
 
+- **P-236 · La revisión de experiencia del 20-11 choca con decisiones ya
+  tomadas.** Salió de `docs/REVISION_DE_EXPERIENCIA_20-11-2026.md` (PN-67).
+  1. **El menú:** propone una entrada por trabajo, a lo sumo 12 para el gestor,
+     sin los números de las etapas y con «Analizar glosa» fuera del menú (F-01,
+     F-02, cambio 6). El menú por etapas numeradas es PN-26, y PN-04 dice que no
+     se quitan botones que se usan.
+  2. **Los nombres:** «Subir Excel» → «Entrada de cartera», «Bandeja de glosas»
+     → «Bandeja», «Buzón» → «Buzón de incidencias» (F-26 y el Cierre 3). Los
+     fijó PN-26.
+  3. **La letra:** pasar toda la página de 14 px a 16 px (F-31; la parte 2 dice
+     15 px, en la fase F1) de una vez, o pantalla por pantalla, empezando por la
+     Bandeja.
+  4. **La «Confianza»:** esconderla si no cambia ninguna acción (F-14).
+
+  *(20-11-2026 · lo propuso Claude · decide Yesid)*
+  → *20-11-2026:* Yesid escogió «Empezar por la Bandeja» y «Dejar menú y
+  nombres» (PN-71): los puntos 1 a 3 quedan decididos. → *23-11-2026:* para el 4,
+  «Explicarla» (PN-79).
+
+- **P-237 · ¿«Las mías» de la Bandeja y «Mis glosas» deben usar la regla
+  estricta de PN-65?** Hoy cuentan como del gestor las glosas de su correo, las
+  de su equipo y también las que tienen un gestor cuyo nombre contiene el nombre
+  del usuario o el comienzo de su correo (`GlosaRepository._condiciones_de_gestor`).
+  Con un comienzo de correo corto o común, eso le trae glosas de otra persona:
+  en la prueba de F0 del 20-11, «gestor@…» veía las de «OTRA GESTORA DE PRUEBA».
+  PN-65 dejó la regla estricta (el correo o el nombre exacto, sin parecidos)
+  solo en «Radicar respuestas a glosas». Las opciones:
+  1. dejar «Las mías» como está;
+  2. la regla estricta también en la Bandeja y en «Mis glosas», con las del
+     equipo;
+  3. la regla estricta sin las del equipo.
+
+  *Mientras tanto:* nada cambia. *(20-11-2026 · lo vio Claude en la prueba de F0
+  · decide Yesid)* → *20-11-2026:* Yesid escogió «Estricta, con el equipo»
+  (PN-70).
+
+- **P-238 · F-10: ¿«Marcar radicada» se esconde cuando la glosa no tiene
+  respuesta, o pide confirmarlo con un motivo?** La revisión del 20-11 (F-10)
+  dice que el botón deja registrar una radicación sin respuesta y ensucia el
+  dato. Propone dos salidas:
+  1. mostrarlo solo con escrito y la glosa respondida;
+  2. dejarlo siempre, y sin respuesta pedir confirmación con el motivo.
+
+  Choca con P-192: lo que se radica a mano en el portal (con una respuesta
+  escrita por fuera del motor) solo se anota con ese botón. Si se esconde, esa
+  fecha no tiene por dónde entrar. *Lo propuso Claude:* la segunda (confirmar
+  con motivo), que no quita el botón (PN-04) y deja el porqué en «Auditoría».
+  *Mientras tanto:* el botón sigue como está. *(20-11-2026 · F3 de la revisión
+  · decide Yesid)* → *20-11-2026:* Yesid escogió «Pedir el motivo» (PN-69).
+
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146
@@ -8759,6 +10296,7 @@ suyas. Lo de abajo está pendiente.
     no pasaron 22 días hábiles antes de radicarla».
   - Lo otro posible: que siga saliendo LISTA, con el aviso al lado.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «NO LISTA, como hoy» (PN-75).
 - **P-215 · Lo que está en una carpeta de manejo interno: ¿sale sin entidad?**
   El 17-11-2026 «12. MALLAS SSS» salía como entidad en «Radicar facturas
   nuevas»: es una subcarpeta de «Radicacion Digital - Carpeta 2».
@@ -8769,6 +10307,7 @@ suyas. Lo de abajo está pendiente.
   - Lo otro posible: una lista suya de las carpetas internas que sí son de una
     entidad.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Sin entidad, como hoy» (PN-75).
 - **P-216 · Los instructivos de radicación: tres cosas que no dicen con todas
   las letras.** Salieron al pasar los instructivos del 17-11-2026 a reglas
   (RF-17). En la validación de cada paquete salen como «Por confirmar».
@@ -8783,11 +10322,16 @@ suyas. Lo de abajo está pendiente.
      - *Mientras tanto:* `FVS_900006037_HUS576677.pdf`, con la misma forma de
        los demás soportes.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió los tres como hoy (PN-76).
+  4. **El PDF «solo con el número de la factura»** de ASMET SALUD y de PROTEGER.
+     No se preguntó el 23-11 y sigue abierto.
+     - *Mientras tanto:* `HUS576677.pdf`, con el prefijo.
 - **P-217 · El instructivo «SUMIMEDICAL - MAISFEN», ¿vale también para
   MAISFEN?** MAISFEN no está en la ficha de entidades, así que el motor no
   tiene su NIT.
   - *Mientras tanto:* solo se le aplica a SUMIMEDICAL (NIT 900033371).
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Solo SUMIMEDICAL, como hoy» (PN-76).
 - **P-218 · Lo que los instructivos piden y el motor todavía no hace.** Sale en
   cada paquete como «Se hace a mano»:
   - AIC: los JSON, comprimidos y renombrados «según manual hoja 6»;
@@ -8827,6 +10371,8 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* la regla no cambió; con «Abiertas» vacía la pantalla dice
   cuántas ratificadas hay y manda a su pestaña.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *18-11-2026:* Yesid: «deben salir cerradas ya que las ratificadas se van
+  con una respuesta automatica» (PN-46). Queda como está.
 - **P-221 · «Re-analizar» una glosa ratificada la escribe como respuesta
   inicial.** Salió del mismo recorrido (paso 8: «si llega de nuevo se arma la
   respuesta de ratificacion»). La glosa que llega ratificada queda con el
@@ -8984,3 +10530,4 @@ suyas. Lo de abajo está pendiente.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «NO LISTO» (PN-77).

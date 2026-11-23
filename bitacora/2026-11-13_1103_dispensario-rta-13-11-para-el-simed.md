@@ -49,6 +49,11 @@ en el repositorio, porque trae datos reales.
   ningún texto vacío y ninguno con «x000D». El más largo tiene 899
   caracteres.
 
+**El arreglo del robot quedó fusionado (13-11).** Yesid fusionó el PR #1153
+a las 16:07. GitHub no corrió nada: ningún job tuvo máquina y todos terminaron
+en 3 segundos. La verificación local dio **VERDE**: 25.733 pruebas pasadas, 56
+saltadas y 297 del juego dorado. El PC lo baja con el autodespliegue.
+
 #### PENDIENTE
 
 - El cargue en el PC con los comandos del LEEME, y sus reportes.

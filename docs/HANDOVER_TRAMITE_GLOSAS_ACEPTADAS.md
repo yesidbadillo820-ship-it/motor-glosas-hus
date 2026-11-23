@@ -31,6 +31,9 @@ cambió respecto de lo que se lee más abajo:
 | Toda diferencia nota/acta salía igual | **(09-oct) Saneamiento explicado:** si la nota dice «SE ACREDITA $X LA DIFERENCIA ESTÁ APLICADA COMO SANEAMIENTO» y $X es lo acreditado, la novedad lo dice. Sep-2026: 40 notas del Departamento de Santander |
 | El chequeo de redacción miraba solo la primera cifra | **(09-oct)** También cuadra si las cifras que siguen a «ACEPTA» suman el valor. En toda la circularización solo dejó de marcar 5 renglones, los 5 correctos |
 | — | **(09-oct)** El reporte avisa la **fecha** de la fila que no coincide con la circularización y el **acta sin gestor** |
+| Un solo formato de consolidado por mes | **(19-nov)** También lee el **GFI-CAR-FO-18** de octubre: encabezado en dos renglones, respuesta en W, sin columna de tipo (el trámite se reconoce por el consecutivo de DGH en «Nº TRAMITE Y/O ACTA»). El gestor y la novedad van al final (AZ y BA) |
+| El párrafo «RATIFICA» dentro de un renglón aceptado se quitaba a mano | **(19-nov)** Se quita solo y queda escrito en la novedad. Oct-2026: acta 904, HUS0000344052, tres líneas ($96.838, $604.574 y $8.399) |
+| Una fila de TRÁMITE con la respuesta vacía entraba | **(19-nov)** No se trabaja nunca: va al reporte |
 
 **El Anexo A ya está regenerado con el código actual.** Las secciones §3 y §4
 describen el diseño de julio: la arquitectura por capas y la cascada de

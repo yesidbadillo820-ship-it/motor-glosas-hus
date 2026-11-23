@@ -432,12 +432,12 @@ def _archivos(base: str, no_leidas: list[str]):
 
 
 def _no_se_alcanza(base: Path, e: OSError | None = None) -> dict[str, Any]:
-    if isinstance(e, PermissionError):
-        motivo = " La cuenta con la que corre el motor no tiene permiso sobre esa carpeta."
-    elif e is not None and not isinstance(e, FileNotFoundError):
-        motivo = f" Windows contestó: {e.strerror or e}."
-    else:
-        motivo = ""
+    # 18-11-2026: el porqué se dice igual en todas las pantallas
+    # (`carpetas_del_servidor.motivo`); esta fue la que lo dijo bien primero.
+    from app.core.carpetas_del_servidor import motivo as _motivo
+
+    motivo = _motivo(e)
+    motivo = f" {motivo}" if motivo else ""
     return {
         "accesible": False,
         "carpeta": str(base),

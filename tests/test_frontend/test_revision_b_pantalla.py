@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from test_analizar_como_claude import HTML, _PAGINA, _funcion, _json
 from test_revision_pantalla_1910 import _MAS, _async, _esperar
 
@@ -91,15 +92,36 @@ class TestElReanalisisQueFallaNoReabreLaGlosa:
         assert r["abierta"] is None
 
     def test_con_la_glosa_todavia_abierta_ofrece_volver_a_intentar(self, tmp_path):
+        """Con un error que contestó el propio motor: el escrito anterior sigue."""
         r = _abierta(
             tmp_path,
-            "_respuestas.push(_contesta(504, {}));",
+            "_respuestas.push(_contesta(500, {detail: 'El motor tuvo un error interno'}));",
             "await reanalizarConIA(1, true, {modo: 'defender', valor: 300000, parcial: 0});",
         )
         assert r["abierta"] == 1
         err = r["errores"][0]
         assert err["titulo"] == "No se pudo regenerar el dictamen de la glosa #1"
+        assert "El dictamen anterior sigue vigente" in err["motivo"]
         assert err["reintento"] == "paReintentarReanalisis(1)"
+
+    @pytest.mark.parametrize("estado", [504, 524])
+    def test_si_la_corto_el_tunel_no_dice_que_el_escrito_sigue(self, tmp_path, estado):
+        """18-11-2026 (glosa #9444). Un 504 o un 524 es el túnel cortando una
+        petición que el motor pudo seguir atendiendo: antes la pantalla decía
+        «el dictamen anterior sigue vigente» y ofrecía repetir, y el motor
+        mientras tanto lo cambiaba (y la IA de pago se cobraba)."""
+        r = _abierta(
+            tmp_path,
+            f"_respuestas.push(_contesta({estado}, {{}}));",
+            "await reanalizarConIA(1, true, {modo: 'defender', valor: 300000, parcial: 0});",
+        )
+        assert len(r["pedidos"]) == 1, "un pedido que la cortó el túnel no se repite solo"
+        err = r["errores"][0]
+        assert err["titulo"] == "No llegó el resultado del re-análisis de la glosa #1"
+        assert "El dictamen anterior sigue vigente" not in err["motivo"]
+        assert "No se sabe si el motor alcanzó a cambiar el escrito" in err["motivo"]
+        assert "abra la glosa #1 desde «Mis glosas» y mire la fecha del escrito" in err["motivo"]
+        assert not err["reintento"], "no se ofrece repetir lo que pudo haber terminado"
 
     def test_el_exito_no_reabre_si_el_gestor_ya_esta_en_otra(self, tmp_path):
         r = _abierta(
@@ -157,7 +179,8 @@ class TestUnSoloLectorDePesos:
             + "function _motivoDelError(d){ return String(d); } function renderResult(){}"
             + "_campo('eps-sel', 'COOSALUD EPS');"
             + "_campo('f-glosa', 'TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA $ 850.000');"
-            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '');"
+            # PN-51 (19-11-2026): sin la fecha de recepción, «Analizar» no lanza.
+            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '2026-11-03');"
             + "_campo('f-valacp', "
             + json.dumps(valor)
             + "); _campo('f-factura', 'HUS1'); _campo('f-radicado', ''); _campo('tono-v', 'conciliador');"
@@ -380,7 +403,8 @@ class TestPensarAFondoHastaQueSalga:
             + "function _motivoDelError(d){ return String(d); } function renderResult(){}"
             + "_campo('eps-sel', 'COOSALUD EPS');"
             + "_campo('f-glosa', 'TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA $ 85.000');"
-            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '');"
+            # PN-51 (19-11-2026): sin la fecha de recepción, «Analizar» no lanza.
+            + "_el2('btn-analizar'); _campo('etapa-v', 'INICIAL'); _campo('f-rad', ''); _campo('f-rec', '2026-11-03');"
             + "_campo('f-valacp', '0'); _campo('f-factura', ''); _campo('f-radicado', '');"
             + "_campo('tono-v', 'conciliador'); _el2('f-pdf', {files: []});"
             + "_el2('pa-modelo-txt'); _el2('pa-modelo-corto'); _el2('pa-modelo');"

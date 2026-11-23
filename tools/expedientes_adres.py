@@ -105,7 +105,7 @@ from unir_soportes_adres import (  # noqa: E402
 logger = logging.getLogger("expedientes_adres")
 
 # Para saber, en la pantalla, que el PC ya tiene esta versión (G-09).
-VERSION = "17-11-2026-F"
+VERSION = "20-11-2026-H"
 
 # Las carpetas del paquete, con el nombre que dio Yesid el 17-11-2026. Si en
 # otro paquete cambia el número de adelante («3. SOPORTES»), igual se hallan.
@@ -114,6 +114,10 @@ CARPETA_FACTURAS = "2.FACTURA-XML"
 CARPETA_DETALLADOS = "DETALLADOS"
 # «aca en esta ruta esta la repsuesta de la glosa …\RTA_ADRES_EVIDENCIAS» (Yesid, 17-11-2026).
 CARPETA_RESPUESTAS = "RTA_ADRES_EVIDENCIAS"
+# La que deja el bot al lado de la de soportes al publicar (`carpeta_de_lo_anterior`):
+# «4.SOPORTES RADICA INICIAL - ANTERIOR 20-11-2026». No es otra carpeta del paquete.
+MARCA_ANTERIOR = " - ANTERIOR "
+_RE_DE_LO_ANTERIOR = re.compile(re.escape(MARCA_ANTERIOR) + r"\d{2}-\d{2}-\d{4}$", re.I)
 
 NOMBRE_CONTROL = "CONTROL_EXPEDIENTES.xlsx"
 NOMBRE_INVENTARIO = "INVENTARIO_EXPEDIENTES.json"
@@ -1149,8 +1153,16 @@ def buscar_carpeta(paquete: Path, nombre: str) -> Path | None:
     en el 31112 había además una «SOPORTES» vieja. Si no está, la que se llame
     parecido («3. SOPORTES», «4.FACTURAS CON XML»). Si hay dos parecidas y
     ninguna exacta, no se adivina: se pide que la digan.
+
+    La de «… - ANTERIOR <fecha>» que deja el mismo bot no cuenta. En el 31126
+    la de soportes se llama «4.SOPORTES RADICA INICIAL», y después del piloto
+    la corrida de las demás se frenaba: veía dos parecidas (20-11-2026).
     """
-    carpetas = [p for p in sorted(paquete.iterdir()) if p.is_dir()]
+    carpetas = [
+        p
+        for p in sorted(paquete.iterdir())
+        if p.is_dir() and not _RE_DE_LO_ANTERIOR.search(p.name.strip())
+    ]
     exactas = [p for p in carpetas if p.name.strip().upper() == nombre.upper()]
     if exactas:
         return exactas[0]
@@ -1342,13 +1354,19 @@ def leer_anuladas(ruta: Path) -> dict[str, str]:
                 if fila is None:
                     break
                 titulos = [_norm(c) for c in fila]
+                # «FACT. ANTERIOR» es la anulada en la RELACION FACT. ANTERIOR del
+                # 31126 (20-11-2026); en el 31112 la hoja decía «ANTIGUA FACTURA ANULADA».
                 de_factura = [
                     (i, c)
                     for i, c in enumerate(titulos)
-                    if "FACTURA" in c and "DIFERENCIA" not in c
+                    if ("FACTURA" in c or "FACT" in c.split()) and "DIFERENCIA" not in c
                 ]
                 nuevas = [i for i, c in de_factura if "NUEVA" in c]
-                anuladas = [i for i, c in de_factura if "ANULADA" in c or "ANTIGUA" in c]
+                anuladas = [
+                    i
+                    for i, c in de_factura
+                    if "ANULADA" in c or "ANTIGUA" in c or "ANTERIOR" in c.split()
+                ]
                 if nuevas and anuladas:
                     columnas = (nuevas[0], anuladas[0])
                     break
@@ -2153,14 +2171,40 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
         ajena, del_gestor = del_gestor, None
     if del_gestor is not None:
         folio, desde, nombradas = del_gestor
-        hermanas = nombradas & exp.del_paquete
-        if hermanas:
+        # Hoja por hoja (17-11-2026). La que nombra otra factura del paquete y no esta
+        # es de esa otra factura, y frena: así venía la hoja 18 de la HUS462678, de la
+        # HUS465872. La que nombra esta y además otra es un documento de esta que
+        # menciona la otra, y entra: la nota de lo aceptado de la HUS462496 copia la
+        # respuesta a una glosa que habla de la HUS464255.
+        ajenas: list[tuple[int, set[str]]] = []
+        mencionadas: set[str] = set()
+        for numero in range(desde, folio.datos.paginas + 1):
+            suyas = (
+                set(folio.datos.facturas[numero - 1])
+                if numero <= len(folio.datos.facturas)
+                else set()
+            )
+            otras = suyas & exp.del_paquete
+            if otras and exp.factura in suyas:
+                mencionadas |= otras
+            elif otras:
+                ajenas.append((numero, otras))
+        if ajenas:
+            todas = ", ".join(sorted({f for _n, o in ajenas for f in o}))
+            hojas = ", ".join(str(n) for n, _o in ajenas)
+            donde = f"en la hoja {hojas}" if len(ajenas) == 1 else f"en las hojas {hojas}"
             exp.pendiente(
                 f"la nota crédito que trae {folio.nombre} nombra otra factura de este paquete "
-                f"({', '.join(sorted(hermanas))}): no se usó",
+                f"({todas}) y no esta, {donde}: no se usó",
                 inconsistencia=True,
             )
             return
+        if mencionadas:
+            exp.aviso(
+                f"la nota crédito que trae {folio.nombre} nombra también la "
+                f"{', '.join(sorted(mencionadas))}, en una hoja que nombra esta factura: es de "
+                "esta y la menciona, así que entró"
+            )
         piezas.append(Pieza(folio.ruta, desde, folio.datos.paginas, "NOTAS"))
         ya |= set(folio.datos.huellas[desde - 1 :])
         de_cual = f", que nombra la {', '.join(sorted(nombradas))}" if nombradas else ""
@@ -2225,6 +2269,7 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
             for f in locales
             if (f.datos.abre and f.datos.huellas == planeado)
             or _es_el_folio(f.datos, sin_detallado, antes, en_folio, vale, exp.esperado)
+            or _es_el_que_armo_el_bot(f, piezas, mirador)
         ),
         None,
     )
@@ -2277,6 +2322,36 @@ def planear_factura(exp: Expediente, mirador: Mirador) -> None:
 
 def _posicion_del_detallado(piezas: list[Pieza]) -> int:
     return next((i for i, p in enumerate(piezas) if p.etiqueta == "DETALLADO"), len(piezas))
+
+
+def _es_el_que_armo_el_bot(fuente: Fuente, piezas: list[Pieza], mirador: Mirador) -> bool:
+    """¿Es el folio que este bot armó con estas mismas piezas, aunque alguna hoja no
+    salga igual en el dibujo de control?
+
+    Al armar, una hoja cuyo dibujo no sale idéntico al del original se da por
+    buena si es la misma pieza por pieza. En la corrida siguiente ese folio, ya
+    publicado, no era «igual» al plan por el dibujo, y se armaba y se publicaba
+    otra vez, cada vez (paquete 31112, 17-11-2026). Aquí se hace la misma
+    comprobación del armado: las mismas hojas, en su orden, con el mismo texto, y
+    las que no salen iguales en el dibujo, iguales pieza por pieza.
+    """
+    datos = fuente.datos
+    if datos is None or not datos.abre or not datos.firmado:
+        return False
+    lugares = [(p.ruta, n) for p in piezas for n in range(p.desde, p.hasta + 1)]
+    if datos.paginas != len(lugares) or len(datos.textos) != len(lugares):
+        return False
+    malas: list[tuple[int, Path, int, bool]] = []
+    for lugar, (ruta, numero) in enumerate(lugares):
+        suyo = mirador.ver(ruta)
+        if numero > len(suyo.textos) or datos.textos[lugar] != suyo.textos[numero - 1]:
+            return False
+        if datos.huellas[lugar] != suyo.huellas[numero - 1]:
+            malas.append((lugar, ruta, numero, True))
+    if not malas:
+        return True
+    mismas, _cambia = las_mismas_por_contenido(fuente.ruta, malas)
+    return len(mismas) == len(malas)
 
 
 def _es_el_folio(
@@ -3283,7 +3358,7 @@ SUFIJO_PUBLICANDO = ".pasando"
 def carpeta_de_lo_anterior(soportes: Path) -> Path:
     """Dónde se guarda lo que los finales reemplazan: al lado de `4. SOPORTES`, no adentro."""
     hoy = datetime.date.today().strftime("%d-%m-%Y")
-    return soportes.parent / f"{soportes.name} - ANTERIOR {hoy}"
+    return soportes.parent / f"{soportes.name}{MARCA_ANTERIOR}{hoy}"
 
 
 def _sin_pisar(ruta: Path) -> Path:
@@ -3424,6 +3499,26 @@ def limpiar(exp: Expediente, soportes: Path, anterior: Path) -> str:
     return f"{carpeta.name} quedó limpia: {len(exp.sacados)} archivo(s) pasaron a {anterior.name}"
 
 
+def _al_dia(manifiesto: Manifiesto, t: Trabajo) -> bool:
+    """¿Lo que hay en resultados es lo que se dejaría hoy?
+
+    Por el plan, como siempre. Y además: si hoy el plan es copiar tal cual un
+    archivo y en resultados ya está ese mismo archivo, está al día aunque la vez
+    anterior el plan se haya escrito distinto. Pasa con el folio que el bot ya
+    publicó: la corrida siguiente lo toma como el folio de la factura y lo copia,
+    y antes salía «lista para armar» aunque en el servidor ya estuviera bien
+    (paquete 31112, 17-11-2026).
+    """
+    if manifiesto.al_dia(t.destino, t.firma):
+        return True
+    origen = t.origen if t.plan is None else (t.plan.origen if t.plan.modo == "COPIAR" else None)
+    if origen is None or not manifiesto.es_nuestro(t.destino):
+        return False
+    with contextlib.suppress(OSError):
+        return _sha1(t.destino) == _sha1(origen)
+    return False
+
+
 def asentar(
     exp: Expediente,
     manifiesto: Manifiesto,
@@ -3504,7 +3599,7 @@ def asentar(
     trabajos = [t for t in todos if t.lado in listos]
     if not trabajos:
         return ""
-    al_dia = all(manifiesto.al_dia(t.destino, t.firma) for t in trabajos)
+    al_dia = all(_al_dia(manifiesto, t) for t in trabajos)
     if not al_dia and not construir:
         if any(manifiesto.es_nuestro(t.destino) for t in trabajos):
             exp.aviso(
@@ -3543,9 +3638,13 @@ def asentar(
             continue
         fallas: list[str] = []
         try:
-            hecho = manifiesto.al_dia(t.destino, t.firma) or (
+            hecho = _al_dia(manifiesto, t) or (
                 not manifiesto.puede_escribir(t.destino)  # idéntico al original, de antes
             )
+            if hecho and construir and manifiesto.es_nuestro(t.destino):
+                # Se anota con el plan de hoy: la próxima vez está al día de una.
+                if not manifiesto.al_dia(t.destino, t.firma):
+                    manifiesto.anotar(t.destino, t.firma, _sha1(t.destino))
             archivo = t.destino
             titulo = f"{exp.factura} {t.campo.upper()}"
             if not hecho:

@@ -17,7 +17,8 @@ QUÉ DICE, POR ENTIDAD:
 - cómo va su libro de radicación (V3 · Pilar 1, `RadicacionEpsRecord`).
 
 QUÉ NO HACE: no envía, no encola, no abre ningún navegador. Para eso están el
-libro (`/radicacion/encolar`, solo coordinación) y, después, la R2 (correo).
+libro (`/radicacion/encolar`: coordinación, y desde el 20-11-2026 también el
+gestor con sus facturas, PN-65) y, después, la R2 (correo).
 """
 
 from __future__ import annotations
@@ -183,6 +184,37 @@ def _ficha() -> tuple[dict[str, Any], ...]:
 # la ficha cuyo nombre cabe entero en el de la entidad gana el empate.
 
 
+# ── Lo que Cartera ya confirmó de dos fichas (OT-13, 18-11-2026) ───────────
+#
+# La ficha del NIT que se llama distinto de la glosa queda «por confirmar»
+# (`buscar_ficha`). Con las 15 facturas del 17-11 quedaron así dos, y Yesid ya
+# las contestó:
+#
+#   · «cajacopi era como se llamaba ahora se llama proteger entonces se le
+#     contesta a proteger»: PROTEGER EPS es el nombre de hoy de la ficha
+#     «CAJACOPI EPS S.A.S.». Es la misma entidad y el mismo canal.
+#   · «ppl puede ser fomag o policia guiarse por el numero nit»: en una glosa
+#     de PPL manda el NIT del pagador.
+#
+# Lo demás sigue igual: otra ficha que se llame distinto se confirma primero.
+
+#: El NIT de la ficha que cambió de nombre → cómo se llama hoy la entidad.
+_SE_LLAMA_HOY = {"901543211": "PROTEGER"}
+_RE_PPL = re.compile(r"\bPPL\b")
+
+
+def _ya_confirmada(fila: dict[str, Any], nombres: Iterable[str]) -> str:
+    """«» si la duda de la ficha del NIT sigue. Si Cartera ya la resolvió, la
+    nota que se muestra en vez del «por confirmar»."""
+    juntos = " ".join(str(n or "").upper() for n in nombres)
+    for nit, hoy in _SE_LLAMA_HOY.items():
+        if nit in fila["nit"] and re.search(rf"\b{hoy}\b", juntos):
+            return f"{hoy} es el nombre de hoy de «{fila['nombre']}»: es la misma entidad."
+    if _RE_PPL.search(juntos):
+        return "En las glosas de PPL manda el NIT del pagador: esta es la ficha de ese NIT."
+    return ""
+
+
 def _fichas_del_nit(nit: str) -> list[dict[str, Any]]:
     """Las filas de la ficha con ese NIT. El NIT va sin dígito de verificación;
     en la ficha a veces hay más de uno en la celda («891700037 Y 830054904»)."""
@@ -270,6 +302,7 @@ def buscar_ficha(
 
     Devuelve `fila` (o None), `por` («NIT», «NOMBRE» o «»), `por_confirmar`,
     `candidatas` y `motivo`. Nunca adivina en silencio: si escoge con duda, lo dice.
+    `nota`: lo que Cartera ya confirmó de esa ficha (OT-13), o «».
     """
     con_canal = _con_canal_de_radicacion if para == "radicacion" else _con_canal_de_glosas
     nombres = [n for n in dict.fromkeys([entidad, *otros_nombres]) if str(n or "").strip()]
@@ -279,6 +312,7 @@ def buscar_ficha(
         "por_confirmar": False,
         "candidatas": [],
         "motivo": "",
+        "nota": "",
     }
 
     del_nit = _fichas_del_nit(nit)
@@ -301,13 +335,16 @@ def buscar_ficha(
             # ficha «CAJACOPI EPS S.A.S.», y el plan «… LA PREVISORA S.A. PPL 2024»
             # el de la ficha «… - FOMAG». Si solo uno dice de más («NUEVA EPS» y
             # «NUEVA EMPRESA PROMOTORA DE SALUD»), es el mismo nombre, más corto.
-            salida["por_confirmar"] = True
-            salida["candidatas"] = [fila["nombre"]]
-            salida["motivo"] = (
-                f"La ficha con ese NIT es «{fila['nombre']}», y el nombre que trae la "
-                f"glosa no dice «{' '.join(ajenas)}»: confirme que es la misma entidad "
-                "y que se contesta por el mismo canal."
-            )
+            # Esas dos ya las contestó Cartera (`_ya_confirmada`): no se preguntan.
+            salida["nota"] = _ya_confirmada(fila, nombres)
+            if not salida["nota"]:
+                salida["por_confirmar"] = True
+                salida["candidatas"] = [fila["nombre"]]
+                salida["motivo"] = (
+                    f"La ficha con ese NIT es «{fila['nombre']}», y el nombre que trae la "
+                    f"glosa no dice «{' '.join(ajenas)}»: confirme que es la misma entidad "
+                    "y que se contesta por el mismo canal."
+                )
         return salida
 
     filas = _por_el_nombre(nombres)
@@ -394,6 +431,7 @@ def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> 
         "por_confirmar": hallada["por_confirmar"],
         "candidatas": hallada["candidatas"],
         "motivo": hallada["motivo"],
+        "nota": hallada["nota"],
     }
 
 
@@ -447,10 +485,20 @@ def canal_de_radicacion(entidad: str) -> dict[str, Any]:
 
 
 def _abiertas(db, usuario, alcance: str):
+    """Las glosas abiertas que el usuario ve aquí.
+
+    20-11-2026 (PN-65): el gestor ve solo las facturas que el libro de recepción
+    le asignó a él, con la regla estricta de `asignacion_de_facturas`. Antes
+    usaba la de «Mis glosas», que también trae las de su equipo y las que se le
+    parecen por el nombre. Coordinación, administración y consulta, como antes.
+    """
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import asignacion_de_facturas as asignacion
     from app.services.bandeja_glosas import _cerrada, _de_quien
 
     q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA).filter(~_cerrada())
+    if asignacion.es_gestor(usuario):
+        return asignacion.filtrar(q, usuario), "mias"
     return _de_quien(db, usuario, q, alcance)
 
 

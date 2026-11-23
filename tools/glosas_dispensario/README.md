@@ -27,8 +27,10 @@ Guía operativa del flujo: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
   esa fecha, y vuelve a citar el contrato. Además de «Respuestas Glosa» y
   «PARA GESTION MEDICA», deja las hojas «PARA CONFIRMAR» (factura de compra
   que el texto del 17-09 no puede afirmar: sube igual por DS-04, y se mira
-  antes de correr el robot) y «CONTROL» (todas las objeciones, para cuadrar al
-  peso). Detalle: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`, punto 10.
+  antes de correr el robot), «CONFRONTAR CON LA HC» (la glosa que cuestiona el
+  código facturado frente a la historia clínica: sube defendida y se mira
+  antes) y «CONTROL» (todas las objeciones, para cuadrar al peso). Detalle:
+  `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`, punto 10.
 - **`diagnosticar_soportes.py`** — solo lectura (P-117, 27-10-2026). Mide por
   qué el paso 3b del bot del lote no halla en los PDF los soportes que nombra
   la respuesta: qué PDF tiene cada factura, cuántas páginas tienen texto, en qué

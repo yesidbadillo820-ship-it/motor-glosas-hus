@@ -127,4 +127,10 @@ def test_con_el_mapa_de_groq_se_dice_que_no_incluye_escaneados(client, monkeypat
 @pytest.mark.parametrize("evidencia", [{"evidencia": "• EPI, PÁG 1: …", "error": None}])
 def test_con_el_mapa_normal_no_se_agrega_nada(client, monkeypatch, evidencia):
     datos = _analizar(client, monkeypatch, evidencia)
-    assert datos["correcciones"] == ["La fecha del servicio no venía en el formulario."]
+    # El aviso de la fecha de recepción (PN-60, la glosa va sin ella) no es del forense.
+    del_forense = [
+        c
+        for c in datos["correcciones"]
+        if not c.startswith("La glosa queda sin fecha de recepción")
+    ]
+    assert del_forense == ["La fecha del servicio no venía en el formulario."]

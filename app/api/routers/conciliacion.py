@@ -875,6 +875,7 @@ def _mesa_o_404(db, mesa_id: int):
 
 
 def _mesa_json(db, mesa) -> dict:
+    from app.services import agenda_conciliaciones as agenda_svc
     from app.services import mesa_conciliacion as svc_mesa
     from app.services.acta_conciliacion_excel import sin_retornos_de_excel
 
@@ -901,6 +902,9 @@ def _mesa_json(db, mesa) -> dict:
         "creado_por": mesa.creado_por or "",
         "facturas_en_lista": mesa.facturas_en_lista or 0,
         "faltan_en_el_acta": svc_mesa.faltan_en_el_acta(mesa),
+        # PN-48 (19-11-2026): la mesa agendada que quedó unida, o el aviso si
+        # hay varias de esa entidad ese día y hay que escoger a mano.
+        "agenda": agenda_svc.de_la_mesa(db, mesa),
         "firmas": svc_mesa.firmas_de(mesa),
         "casillas_de_firma": list(svc_mesa.CASILLAS_DE_FIRMA),
         "resumen": svc_mesa.resumen(db, mesa.id),
