@@ -183,19 +183,37 @@ como lo hariamos para que todas las imagenes concuerde la una de la otra».
     detenerse;
   - la opción `--escala` de `limpiar_linea.py`.
 
+**Paco completo (23-11, noche).**
+- **Lo que mandó:** pegó en el chat, sin texto, la página 4 (el sol) y una página 6 nueva, con
+  Paco en otra pose. Es la frase que se le dio para que la 6 no repitiera la pose de la 5.
+- **La revisión:** Paco tiene dos alas en las dos, la 4 tiene un solo sol y ninguna trae la
+  estrellita de Gemini.
+- **El tamaño:** las imágenes pegadas en el chat llegan de 1493 × 2000, más pequeñas que las del
+  ZIP. Se agrandaron 1,8 veces antes de limpiarlas, y comparadas a tamaño de impresión la línea
+  quedó igual de nítida que la de las páginas del ZIP.
+- **La página 6 anterior** quedó guardada aparte (`c2_p6_anterior.png`), sin usar.
+- **Se entregaron otra vez** `PACO_vista_previa.pdf` (10 páginas) y `PACO_para_imprimir_KDP.pdf`
+  (20), ya sin recuadros. Los dibujos quedan entre 423 y 439 puntos por pulgada.
+- **Lo que no cuadra (mandamiento 8):** los dibujos de Paco llevan el doble de tinta que los de
+  Pío: entre el 22 % y el 25 % de la página, contra el 7 % al 14 % (medido sobre los dibujos
+  limpios). Gemini llena el fondo de selva y Canva lo dejaba sencillo. En un mismo libro se nota,
+  y para niños de 3 a 6 años un fondo sencillo es más fácil de colorear.
+  - Lo propuso Claude: de Tito en adelante, agregar a las indicaciones de las páginas «fondo
+    sencillo, con pocas cosas grandes y mucho espacio blanco».
+  - La decisión es de él.
+
 #### PENDIENTE
 
-- **Paco, la página 4 (el sol):** se le dio la indicación en el chat. Cuando la suba, se limpia
-  y se sacan otra vez los dos PDF; el programa la pone sola.
 - **Pío, el dibujo del nido en alta resolución:** descargarlo de su Canva (`MAHbxPe9NXA`) o, lo
   propuso Claude, hacerlo de nuevo en Gemini con la ficha de Pío.
-- **Que Yesid decida** si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta
-  personal.
+- **Que Yesid decida:**
+  - si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta personal;
+  - si los fondos de Tito, Chiga y Sami van sencillos, como los de Pío, o llenos, como los de
+    Paco.
 - **Los cuentos 3, 4 y 5** (Tito, Chiga y Sami), la portada de la colección y la cubierta con lomo
   para KDP.
 
 #### LO QUE SIGUE
 
-- Con la página 4 de Paco: revisar que tenga un solo sol y dos alas, y sacar los PDF.
-- Empezar el cuento 3 (Tito): primero la ficha, luego las 6 páginas y la hoja de objetos. Las
-  indicaciones van en el chat (G-54).
+- Cuento 3 (Tito): se le dio en el chat la indicación de la ficha. Cuando la suba, se revisa y
+  siguen las 6 páginas y la hoja de objetos, con las indicaciones en el chat (G-54).
