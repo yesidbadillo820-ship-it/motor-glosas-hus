@@ -80,6 +80,15 @@ de archivos para los dos lotes, que reemplaza a los anteriores.
     con nota, los 2 que no van en el archivo y los 5 que ya marcaba el botón;
   - RESUMEN: por factura, y abajo lo glosado contra lo que va, lote por lote.
 
+**Corrección, esa misma tarde.** El archivo único estaba mal. Yesid: «ese
+ultimo que me envio esta super mal la glosa es por 2 millones y algo y ahora
+me suman 12 millones». Claude había entendido «unifiquelos en un solo» como
+juntar los dos lotes, y no era eso. Se le volvió a mandar el del 18-NOV solo:
+`OBJECIONES_FAMISANAR_18112026.xlsx` (1 factura, 65 renglones, $2.939.600,
+VERDE). Va con `CRUCE_FAMISANAR_18112026.xlsx`, con las tres hojas de siempre
+(CRUCE, REVISAR y RESUMEN), y salió del botón nuevo. El archivo de $12.426.362
+no se sube. En el registro quedó: cada lote va en su propio archivo (OT-11).
+
 **Cómo se hizo:** con cuatro guiones de trabajo, fuera del repositorio. El motor
 no cambió.
 - `topar2.py`: pone el tope que dice DGH, renglón por renglón.
