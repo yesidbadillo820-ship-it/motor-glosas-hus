@@ -1608,6 +1608,23 @@ def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliad
     logger.info("  ✓ Pasada 2: NC guardada")
 
 
+def ventanita_llego_tarde(page: Page, espera_ms: int = 15000) -> bool:
+    """La ventanita de mensajes del botón verde llegó después de los primeros 15 s.
+
+    23-11-2026, HUS452537 (nota 338297 del acta 918): el portal se demoró en
+    contestar el botón verde. El robot dejó de esperar a los 15 s, y el
+    pantallazo que tomó en ese momento ya mostraba «Registro completado». Salió
+    SIN_CONFIRMACION sin pulsar Confirmar: la nota quedó enviada, pero sin
+    pantallazo de cierre.
+    """
+    try:
+        page.wait_for_selector("iframe[src*='mensajes']", timeout=espera_ms)
+    except PlaywrightTimeout:
+        return False
+    page.wait_for_timeout(1500)
+    return True
+
+
 def enviar_y_confirmar(
     page: Page,
     factura_corta: str,
@@ -1663,16 +1680,19 @@ def enviar_y_confirmar(
     except PlaywrightTimeout:
         logger.warning("  No apareció iframe de mensajes tras el botón verde")
         _screenshot_debug(page, "sin_iframe_mensajes_post_verde")
-        # Plan B: buscar un Confirmar visible en la página (popup no en iframe)
-        try:
-            page.locator(
-                "button:has-text('Confirmar'):visible, input[value='Confirmar']:visible"
-            ).last.click(timeout=3000)
-            logger.info("  Click Confirmar (sin iframe)")
-            page.wait_for_timeout(2000)
-            return "OK_SIN_IFRAME"
-        except PlaywrightTimeout:
-            return "SIN_CONFIRMACION"
+        if ventanita_llego_tarde(page):
+            logger.info("  La ventanita de mensajes llegó tarde: sigo con ella")
+        else:
+            # Plan B: buscar un Confirmar visible en la página (popup no en iframe)
+            try:
+                page.locator(
+                    "button:has-text('Confirmar'):visible, input[value='Confirmar']:visible"
+                ).last.click(timeout=3000)
+                logger.info("  Click Confirmar (sin iframe)")
+                page.wait_for_timeout(2000)
+                return "OK_SIN_IFRAME"
+            except PlaywrightTimeout:
+                return "SIN_CONFIRMACION"
 
     # 5. Leer el contenido del popup para distinguir éxito vs error. El portal
     # pinta primero el título («Información») y después el mensaje: se espera

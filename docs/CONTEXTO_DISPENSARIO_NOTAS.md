@@ -405,10 +405,27 @@ Lo que hace el robot desde ese día:
   lista con un «OJO». **Esas se confirman en el SIMED** antes de darlas por
   enviadas;
 - si no logra volver a entrar al portal, para ahí: las que faltan quedan en
-  el reporte como SIN_INTENTAR y se corren otra vez con `--lista`.
+  el reporte como SIN_INTENTAR y se corren otra vez con `--lista`;
+- **la ventanita del botón verde se espera aunque llegue tarde.** La 338297
+  no fue una falla: su pantallazo de diagnóstico de las 15:36:29
+  (`153629_sin_iframe_mensajes_post_verde.png`) muestra «Registro
+  completado» con la HUS 452537 en la grilla. La ventanita llegó apenas
+  después de los 15 segundos que esperaba el robot, que buscó un Confirmar
+  fuera de ella y la dejó en SIN_CONFIRMACION. Ahora, después de ese
+  pantallazo, espera otros 15 segundos. Si llega, la lee como siempre: si es
+  un rechazo, la marca RECHAZADA; si no, toma el pantallazo de cierre y pulsa
+  Confirmar.
 
-Lo comprueban `tests/test_tools/test_simed_sin_ya_procesada_falsa.py`, sin
-navegador. La prueba de verdad es el próximo lote real.
+Al recargar la página para la 338298, la grilla volvió con el filtro de la
+455491 ya puesto, y el buscador quedó cargando, con el círculo girando
+(pantallazos `153803_filtro_no_encontrado_455491.png` y
+`153811_timeout_NCDGH338298.png`). El portal recuerda el filtro de una carga
+de página a otra: por eso se vuelve a entrar con el navegador limpio, y no
+basta con otra página.
+
+Lo comprueban `tests/test_tools/test_simed_sin_ya_procesada_falsa.py` y
+`tests/test_tools/test_simed_ventanita_tarde.py`, sin navegador. La prueba
+de verdad es el próximo lote real.
 
 ### Estados posibles del cargue
 
@@ -424,7 +441,7 @@ código el 23-11-2026). Solo OK quiere decir «enviada y confirmada».
 | OK_NO_EN_GRID | en la pasada 3 la factura ya no estaba en la grilla: se finalizó antes del botón verde. Se confirma en el SIMED |
 | OK_SIN_IFRAME | tras el botón verde no salió la ventanita de mensajes; el robot pulsó un «Confirmar» de la página. Se confirma en el SIMED |
 | OK_POPUP_ABIERTO | como OK, pero la ventanita del mensaje no se cerró |
-| SIN_CONFIRMACION | pulsó el botón verde y el portal no mostró ningún mensaje ni botón: no se sabe si quedó enviada. Se confirma en el SIMED (la 338297 del 23-11) |
+| SIN_CONFIRMACION | pulsó el botón verde y el portal no mostró ningún mensaje ni botón en 30 segundos: no se sabe si quedó enviada. Se confirma en el SIMED. Hasta el 23-11 esperaba 15: la 338297 de ese día salió así, y su «Registro completado» llegó apenas después |
 | SIN_FILA | en la pasada 3 no encontró la fila de la factura |
 | SIN_BOTON_VERDE | no encontró el botón verde de la fila |
 | SIN_CONFIRMAR: <mensaje> | (`rta-glosa`) el mensaje del portal no es de éxito; va tal cual |

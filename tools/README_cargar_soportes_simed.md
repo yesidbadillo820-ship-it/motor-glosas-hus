@@ -212,7 +212,7 @@ todos los estados del código.
 | `OK_NO_EN_GRID` | En la pasada 3 la factura ya no estaba en la grilla: se finalizó antes del botón verde. Se confirma en el SIMED. |
 | `OK_SIN_IFRAME` | Tras el botón verde no salió la ventanita de mensajes; el bot pulsó un «Confirmar» de la página. Se confirma en el SIMED. |
 | `OK_POPUP_ABIERTO` | Como `OK`, pero la ventanita del mensaje no se cerró. |
-| `SIN_CONFIRMACION` | Pulsó el botón verde y el portal no mostró ningún mensaje ni botón: no se sabe si quedó enviada. Se confirma en el SIMED. |
+| `SIN_CONFIRMACION` | Pulsó el botón verde y el portal no mostró ningún mensaje ni botón en 30 segundos: no se sabe si quedó enviada. Se confirma en el SIMED. (Hasta el 23-11-2026 esperaba 15, y así salió la HUS452537, que sí tenía «Registro completado».) |
 | `SIN_FILA` | En la pasada 3 no encontró la fila de la factura. |
 | `SIN_BOTON_VERDE` | No encontró el botón verde de la fila. |
 | `SIN_CONFIRMAR: <mensaje>` | (`rta-glosa`) El mensaje del portal no es de éxito; va tal cual. |
@@ -301,6 +301,7 @@ Sin `--con-cabeza` corre headless = más rápido.
 | **`page.keyboard.type()`** en lugar de `fill()` para la NC | GeneXus valida la NC contra el CUV solo cuando recibe `keyup` reales. Con `fill()` el portal devolvía "el código digitado no corresponde con el CUV" siempre. |
 | **Detección de "Soportes ya subidos"** | En la pasada 2, el modal de soportes se cierra solo si los archivos ya están — el bot detecta ese caso y salta la subida en vez de fallar. |
 | **`YA_PROCESADA` como estado válido** (no error) | Una corrida interrumpida puede dejar algunas notas a medias y otras ya completas. Al re-correr, el bot las salta sin contar como error. |
+| **La ventanita del botón verde se espera dos veces 15 s**, con el pantallazo de diagnóstico en medio | 23-11-2026, HUS452537: el pantallazo de diagnóstico, tomado a los 15 s, ya mostraba «Registro completado». El robot la dejó en `SIN_CONFIRMACION` sin pulsar Confirmar. Prueba: `tests/test_tools/test_simed_ventanita_tarde.py`. |
 | **Sesión nueva después de una falla, y aviso en las `YA_PROCESADA` que siguen** | 23-11-2026, acta 918: tras un `SIN_CONFIRMACION` y un `TIMEOUT`, cinco facturas salieron `YA_PROCESADA` («no aparece en la grilla») y eran falsas. Una segunda corrida, con el navegador nuevo, las envió. Prueba: `tests/test_tools/test_simed_sin_ya_procesada_falsa.py`. |
 | **Reporte CSV con flush cada N** | Si la red cae o el portal expira la sesión, querés saber hasta dónde llegó la corrida. |
 | **Ícono verde por imagen `ActionExportFile2.png`** | El portal usa imágenes sin texto en la columna de acciones — el bot busca por nombre del recurso para evitar romperse si cambia el alt-text. |

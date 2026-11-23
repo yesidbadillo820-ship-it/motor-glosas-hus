@@ -59,12 +59,45 @@ tengan todos los estados del código, y solo esos.
 página de mentira. La prueba de verdad es el próximo lote real de notas en
 el SIMED, sobre todo si una factura falla en medio del lote.
 
+**PR #1254: fusionado el 23-11 a las 21:02.** Yesid lo fusionó apenas se
+abrió, antes de que terminara la batería. El resultado de la batería va
+abajo, cuando termine.
+
+**Las fotos de la 338297 y la 338298 (23-11, noche).** Yesid mandó los tres
+pantallazos de diagnóstico del lote:
+- **`153629_sin_iframe_mensajes_post_verde.png` (338297, HUS452537):** la
+  grilla con la HUS 452537 (acta AC001778, aceptado $1.316.700,00) y la
+  ventanita del portal con **«Registro completado»**. La nota sí quedó
+  enviada. El portal se demoró en contestar el botón verde: el robot esperó
+  15 segundos, tomó el pantallazo, y la ventanita llegó apenas después.
+  Buscó un Confirmar fuera de ella y la dejó en SIN_CONFIRMACION, sin pulsar
+  Confirmar. Esa foto sirve de pantallazo de cierre: se le dio el comando
+  que la copia a `EVIDENCIA\HUS452537_20261123_153629.png`.
+- **`153803_filtro_no_encontrado_455491.png` y
+  `153811_timeout_NCDGH338298.png` (338298, HUS455491), iguales:** al
+  recargar la página, la grilla volvió con el filtro de la 455491 ya puesto,
+  y el buscador quedó cargando, con el círculo girando. El portal recuerda
+  el filtro de una carga de página a otra. Eso confirma que no bastaba con
+  abrir otra página: había que entrar de nuevo con el navegador limpio,
+  como hace el #1254.
+
+**El arreglo de la ventanita que llega tarde.** Es la causa de la primera
+falla del lote, y la 338297 no fue una falla de verdad. En
+`enviar_y_confirmar()`, después del pantallazo de diagnóstico, el robot
+espera otros 15 segundos la ventanita. Si llega, la lee como siempre: si es
+un rechazo, RECHAZADA; si no, pantallazo de cierre y Confirmar. Si no llega,
+sigue el plan B de antes y, si tampoco, SIN_CONFIRMACION.
+- Pruebas: 4 en `tests/test_tools/test_simed_ventanita_tarde.py`, con una
+  página de mentira donde la ventanita aparece al tomar el pantallazo de
+  diagnóstico, como en la foto. Las 2 de la ventanita tarde fallan con el
+  robot de antes. Las 2 de control (a tiempo y nunca) pasan con los dos: en
+  esos casos el robot hace lo mismo que antes.
+
 #### PENDIENTE
 
-- La 338297 (HUS452537, $1.316.700) sigue sin pantallazo de cierre. Hay que
-  confirmar en el SIMED si quedó enviada. El pantallazo
-  `153629_sin_iframe_mensajes_post_verde.png` de `debug_screenshots\`
-  muestra cómo quedó después del botón verde. Está pedido, no ha llegado.
+- ~~La 338297 (HUS452537, $1.316.700) sigue sin pantallazo de cierre.~~ Su
+  pantallazo de diagnóstico muestra «Registro completado»: quedó enviada.
+  Falta que Yesid corra el comando que lo copia a EVIDENCIA.
 - El README del robot dice «Reporte CSV con flush cada N», pero el robot
   escribe el reporte solo al final. Si la corrida se cae por un error, igual
   lo escribe. Si se cierra la ventana, no queda. No se tocó.
@@ -93,6 +126,11 @@ el SIMED, sobre todo si una factura falla en medio del lote.
     nueva.
 - `tests/test_tools/test_simed_sin_ya_procesada_falsa.py`: 13 pruebas nuevas.
 - `tests/test_tools/test_simed_estados_documentados.py`: 5 pruebas nuevas.
+- `tools/cargar_soportes_simed.py` (segundo cambio, después de las fotos):
+  `ventanita_llego_tarde()`. Después del pantallazo
+  `sin_iframe_mensajes_post_verde`, espera otros 15 s el `iframe` de
+  mensajes antes del plan B.
+- `tests/test_tools/test_simed_ventanita_tarde.py`: 4 pruebas nuevas.
 - `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: la sección «Después de una falla» y
   la tabla de estados revisada contra el código.
 - `tools/README_cargar_soportes_simed.md`: lo mismo, más la fila del porqué
