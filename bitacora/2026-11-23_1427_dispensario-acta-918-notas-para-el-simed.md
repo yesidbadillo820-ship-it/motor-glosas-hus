@@ -1,0 +1,111 @@
+### Dispensario: las 17 notas del acta 918 para el SIMED (23-11)
+
+**Qué llegó.** Yesid mandó dos archivos, sin texto:
+- `CRRPNota.pdf`, de 137 páginas;
+- `notas_dispensario.xlsx`, el reporte CRRPNOTA del DGH.
+
+Son las mismas 120 notas del Dispensario, del 13-10 al 23-11-2026. Se
+clasificaron así:
+
+| Grupo | Notas | Qué se hace |
+|---|---|---|
+| Anulación de factura | 61 | No van al SIMED |
+| Acta 918 (18-11-2026) | 17 | Este paquete |
+| Glosa aceptada en trámite | 16 | Van en «Respuesta Glosa» (`--pantalla rta-glosa`) |
+| Devolución (refacturación) | 12 | No van al SIMED |
+| Trámite en «Registrado», sin número electrónico | 8 | Esperan a Facturación |
+| Acta 910 | 5 | Ya se trabajaron (30-10 y 09-11) |
+| Débito que reversa la 248222 (HUS0000486731) | 1 | Es la del acta 910 |
+
+Se le preguntó cuáles armar, y escogió «Las 17 del acta 918 (Recomendado)»,
+que fue la opción que propuso Claude.
+
+**Las 2 parciales del 23-11, en el mismo reporte:**
+- HUS0000574667: la nota interna 277940, por $852.962, del trámite 197431,
+  está «Registrado», todavía sin número electrónico. No se puede subir hasta
+  que Facturación la confirme y tenga CUV.
+- HUS0000574679: no tiene nota en el reporte.
+
+**Lo que se armó.** Es el paquete `DISPENSARIO_ACTA_918.zip`, para
+desempacar en `D:\USUARIO CARTERA\Documents\DISPENSARIO_ACTA_918\`. Trae:
+- `PDF_NC\NC<nota interna>.pdf`: las 17 notas, una por archivo. Cada una es
+  su hoja del CRRPNota.pdf, sin cambios.
+- `NOTAS_ACTA_918_CONTROL.xlsx`: las 17 notas con factura, nota electrónica,
+  valor y lo que dice cada una que acepta. En total son $26.125.821.
+- `LEEME_DISPENSARIO_ACTA_918.txt`, con los pasos.
+
+**Lo que se comprobó:**
+- Las 17 están «Confirmado» en el DGH.
+- En las 17, el número de nota, la factura y el valor del PDF son los del
+  reporte del DGH.
+- El lector del bot del acta lee bien los 17 PDF separados: nota
+  electrónica, nota interna y factura.
+- 15 nombran en su texto el valor que aceptan, y cuadra. Dos no nombran un
+  valor: la 338197 (HUS0000458682, $659.100) y la 338302 (HUS0000461923,
+  $66.105). Esas se comprueban contra el acta en el paso 3.
+- En la numeración del 23-11 falta la NCDGH338295, que no está en el reporte
+  del Dispensario. Si el acta tiene 18 facturas, puede ser esa.
+
+**Lo que falta: el Excel del acta 918.** El bot de las notas de un acta
+(`tools/notas_acta_dispensario.py`) compara el valor de cada nota con lo que
+el acta acepta, y no deja LISTA la que no cuadra. Se le pidió guardar el
+Excel como `ACTA_918.xlsx` en esa carpeta.
+
+**Sin el Excel del acta, con el reporte (23-11, tarde).** Yesid corrió el
+paso 3 sin el Excel. El bot se cayó con un error de Python, porque no
+encontraba `ACTA_918.xlsx`. Él dijo: «no tengo el excel del acta, hagalo con
+el reporte». Se le hicieron tres cambios a `tools/notas_acta_dispensario.py`:
+- **`--reporte-dgh` y `--numero-acta`.** Lee el reporte CRRPNOTA en lugar del
+  acta. Toma las notas «Confirmado» de crédito cuya observación nombra el
+  acta, con su factura, su valor y su número interno. Todo lo demás es
+  igual: el PDF, el share, el RIPS, el CUV y la carpeta. La diferencia la
+  dice la salida: el valor de la nota (XML) se compara con su valor en el
+  DGH, no con lo que acepta el acta. Una nota del acta que siga «Registrado»
+  sale con «OJO» y no entra.
+- **Si falta el acta, el reporte o la carpeta de los PDF,** el bot lo dice y
+  para, en vez de caerse.
+- **Las carpetas van con el número completo** (`NCDGH338192\`,
+  `NC_NCDGH338192_HUS456714.pdf`…), como pide DS-23 desde el 10-11. Era un
+  pendiente de la nota del 10-11.
+
+Con los archivos reales (el reporte y los 17 PDF separados), el bot lee las
+17 notas del acta 918 por $26.125.821, y cada PDF cuadra con su factura y su
+número interno. Aquí no hay share, así que el CUV y el XML se comprueban en
+el PC. Las pruebas del bot pasaron de 24 a 34. Las 10 nuevas fallan con el
+bot de antes.
+
+#### PENDIENTE
+
+- Que se fusione el PR del cambio y Yesid corra el autodespliegue con YA.
+- Que corra el paso 3 con `--reporte-dgh` y pegue la salida.
+- Después, el piloto (338198 o la que sugiera el bot) y el resto con la
+  lista. Nunca `--todas` (DS-23).
+- Las 16 notas de glosas aceptadas en trámite: quedó por ver cuáles faltan
+  por subir. Se mencionan en la bitácora la 336132, la 336292, la 337493 y la
+  337521.
+
+#### LO QUE SIGUE
+
+- Con la salida del paso 3:
+  - si alguna sale CUV_RECHAZADO, clasificar el rechazo (DS-24) y redactar
+    el correo a SISTEMAS;
+  - si alguna sale VALOR_NO_CUADRA, mirar la diferencia contra el acta.
+- Los scripts que armaron el paquete están en el scratchpad de la sesión
+  (`notas_2311/scripts/`): `clasificar_notas.py`, `mapa_pdf.py` y
+  `armar_acta_918.py`. No se commitean, porque llevan datos reales.
+
+#### CHANGELOG
+
+- `tools/notas_acta_dispensario.py`:
+  - `leer_reporte_dgh()`, más `--reporte-dgh` y `--numero-acta` (excluyente
+    con `--acta`);
+  - `FacturaActa.fuente`, para que los mensajes digan «el reporte del DGH»;
+  - `Resultado.numero_carpeta`: la carpeta y la lista llevan el número del
+    XML (`numero_nota_xml`) o el de la carpeta del share;
+  - avisa y para si falta el acta, el reporte o la carpeta de los PDF.
+- `tests/test_tools/test_notas_acta_dispensario.py`: 10 pruebas nuevas, y la
+  de la carpeta con prefijo ahora espera `NCDGH340116\` (DS-23).
+- `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: el modo sin acta y las carpetas
+  NCDGH.
+- `docs/DECISIONES_DEL_AUDITOR.md`: lo anterior, en DS-23, con la frase de
+  Yesid.

@@ -248,7 +248,9 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
   - el valor de la nota (XML) es lo que acepta el acta.
 - Para cada nota lista arma `<NOTAS>\<NE>\` con NC_, XML_ (el
   AttachedDocument `ad*.xml`) y CUV_ (HUS corto), y la anota en
-  `lista_notas_acta_<N>.csv`. La que no cuadra queda en
+  `lista_notas_acta_<N>.csv`. Desde el 23-11-2026 `<NE>` va con el número
+  completo, como el Ministerio y la carpeta del share (`NCDGH338192\`,
+  `NC_NCDGH338192_HUS456714.pdf`…), como pide DS-23 desde el 10-11. La que no cuadra queda en
   `reporte_notas_acta_<N>.csv` con el porqué y no se copia. Los estados son
   VALOR_NO_CUADRA, CUV_RECHAZADO, SIN_RIPS, NOTA_DISTINTA_AL_ACTA,
   SIN_NOTA_EN_SHARE, PDF_ILEGIBLE, NOTA_SIN_ACEPTADO_EN_EL_ACTA, entre otros;
@@ -258,6 +260,23 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
 - Si el acta dice que lo aceptado ya salió en un trámite anterior (acta 910,
   HUS0000486731, nota 248222 de abril), la nota sale con un «OJO».
 - Al final sugiere el piloto: la nota de menor valor sin avisos.
+
+**Sin el Excel del acta (23-11-2026, acta 918).** Yesid no lo tenía y pidió:
+«hagalo con el reporte». El bot lee entonces el reporte de notas del DGH
+(CRRPNOTA, el Excel que exporta Cartera) en lugar del acta:
+
+    cd C:\motor-glosas\repo
+    py tools\notas_acta_dispensario.py --reporte-dgh "<notas_dispensario.xlsx>" --numero-acta 918 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+
+- Entran las notas cuya observación nombra el acta («SEGÚN ACTA DE
+  CONCILIACION Nº 918»), si están «Confirmado» y son crédito.
+- Una que siga «Registrado» no tiene número electrónico ni CUV. Sale con un
+  «OJO» y no entra.
+- Todo lo demás es igual: el PDF, el share, el RIPS, el CUV y las carpetas.
+- La diferencia es una sola, y la salida la dice: sin el acta, el valor de la
+  nota (XML) se compara con su valor en el DGH, no con lo que acepta el acta.
+- Si falta el archivo (el acta o el reporte) o la carpeta de los PDF, el bot
+  lo dice y para. Antes se caía con un error de Python.
 
 Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
 `--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`

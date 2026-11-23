@@ -1603,7 +1603,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `CUV_NCDGH337521_…json`. Lo pidió Yesid al ver la carpeta armada con
   `337521`: «pero deben quedar como esta el nombre de la carpeta con el
   NCDGH». El robot del SIMED los lee igual, y la nota se sigue pidiendo con
-  `--solo 337521`.
+  `--solo 337521`. Desde el 23-11-2026, `notas_acta_dispensario.py` ya arma
+  así las carpetas. Hasta ese día las armaba con el número solo.
+
+  **Sin el Excel del acta, con el reporte del DGH** (23-11-2026, acta 918).
+  Ante el «no encuentro ACTA_918.xlsx», Yesid dijo: «no tengo el excel del
+  acta, hagalo con el reporte».
+  - El reporte es el CRRPNOTA que exporta Cartera (`notas_dispensario.xlsx`).
+  - `notas_acta_dispensario.py --reporte-dgh <reporte> --numero-acta 918`
+    toma las notas confirmadas que nombran el acta.
+  - El valor de cada nota se compara con su valor en el DGH, no con el acta.
+  - Que valga para las actas siguientes cuando falte el Excel lo propuso
+    Claude.
   → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
@@ -7634,6 +7645,18 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* así. *(23-11-2026 · lo propuso Claude · decide Yesid ·
   `bitacora/2026-11-23_1003_las-fa-ya-no-caen-en-tarifas-por-el-encabezado-del-dgh.md`)*
+- **P-242 · El nombre de los pantallazos en `<GI>\SOPORTES\`.** Con el
+  GI-33-5738-2026, Yesid pidió: «necesito de estas quitarles el numero al final
+  que solo quede el prefijo y numero de factura». Es decir, `HUS570247.png` y no
+  `HUS570247_20261123_102904.png`, que es como los guarda el robot del SIMED.
+  - Lo que se pregunta: si es para todos los GI. En ese caso, el comando de la
+    carpeta del GI los copiaría ya con ese nombre.
+  - El PDF del GI no cambia: su pie toma el número de factura del nombre, y
+    ese número es el mismo.
+
+  *Mientras tanto:* se renombran solo cuando lo pida. *(23-11-2026 · chat ·
+  decide Yesid ·
+  `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
 
 ### ADRES y demás
 

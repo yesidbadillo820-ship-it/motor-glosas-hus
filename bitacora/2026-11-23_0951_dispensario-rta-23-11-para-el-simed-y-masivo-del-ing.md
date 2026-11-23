@@ -164,9 +164,53 @@ en el repositorio, porque trae datos reales.
   estaban respondidas. Cada factura dejó su pantallazo de cierre.
 - No hizo falta la segunda pasada: lo único que quedaba abierto eran esas 5.
 
+**La carpeta del GI, armada (23-11).** Yesid corrió el comando y salió:
+«Con pantallazo de cierre: 56 de 56» y «OK: 56 paginas ->
+D:\USUARIO CARTERA\Documents\GI-33-5738-2026\GI-33-5738-2026.pdf, con el
+codigo GI-33-5738-2026 al pie y caratula».
+- En `GI-33-5738-2026\SOPORTES\` quedó el pantallazo de cierre de cada factura.
+  Es el más reciente de cada una: para las 5 que no cuadraban, el de la corrida
+  «según el SIMED»; para la piloto, el de su corrida.
+- El GI no quedó escrito en el control del mes de Cartera. Para eso hace falta
+  `armar_gi_notificacion.py` con un filtro por lista de facturas, que se le
+  ofreció.
+- Después pidió dejar los 56 pantallazos con el nombre corto: «necesito de
+  estas quitarles el numero al final que solo quede el prefijo y numero de
+  factura».
+  - Se le dio el comando que los renombra de `HUS570247_20261123_102904.png`
+    a `HUS570247.png` y corrige igual `lista_evidencias.txt`. Si ya existe un
+    archivo con el nombre nuevo, no lo pisa y lo avisa.
+  - Uno ya venía a medias, `HUS570052_20261123.png`, sin la hora: queda igual
+    que los demás.
+  - El PDF no se rehace: su pie toma el número de factura del nombre, y es el
+    mismo.
+  - Si es para todos los GI quedó como P-242.
+
+**Una sola respuesta para las 16 TA que faltan en el DGH (23-11).** Yesid
+preguntó qué quedaba para subir a mano al DGH. Se le dieron los 16 conceptos
+de tarifas de los trámites 197431 (HUS0000574667, 14) y 197469 (HUS0000574679,
+2), todos con RE9901 y aceptado 0. Luego pidió: «dame una sola respuesta para
+estas TA… para dar una respuesta masiva».
+- Se le dio un texto de 1.967 caracteres, sin factura ni código, para pegarlo
+  igual en los 16.
+- Está armado solo con frases de las plantillas que ya tenían esos conceptos:
+  - TARIFA: la tarifa institucional, y el valor tomado de otro documento;
+  - la de SOAT sin contrato: «sustituirla… por el esquema SOAT carece de
+    título»;
+  - PROC_INDEPENDIENTE: el 50 % «por la misma vía» de las TA5801;
+  - la de complejidad: la «mediana complejidad» de las dos TA0101 de la
+    HUS0000574679.
+- No lleva cifras (DS-08) ni nombra el contrato 440 (DS-09).
+- Queda por preguntarle si el Excel de PARCIALES para el SIMED debe llevar
+  este mismo texto en esas filas, para que diga lo mismo que el DGH. Hoy
+  lleva el texto propio de cada concepto.
+
+El texto:
+
+> ESE HUS NO ACEPTA LA GLOSA DE TARIFAS APLICADA POR LA DIRECCIÓN DE SANIDAD DEL EJÉRCITO – DISPENSARIO MÉDICO DE BUCARAMANGA. EL VALOR FACTURADO CORRESPONDE A LA TARIFA INSTITUCIONAL PROPIA DE LA ESE HOSPITAL UNIVERSITARIO DE SANTANDER, ADOPTADA MEDIANTE EL ACTO ADMINISTRATIVO TARIFARIO INSTITUCIONAL VIGENTE A LA FECHA DE CADA PRESTACIÓN (RESOLUCIONES HUS 054 Y 124 DE 2026, O LA RESOLUCIÓN QUE CORRESPONDA A DICHA FECHA), Y NO A UN MAYOR VALOR COBRADO. LA ENTIDAD PAGADORA SUSTITUYE ESA TARIFA POR UN VALOR QUE ELLA MISMA ESCOGE Y LO APLICA DE MANERA UNILATERAL, SIN TÍTULO QUE LA HABILITE PARA FIJAR EL VALOR DE LAS ATENCIONES PRESTADAS NI PARA DESCONTAR DIFERENCIA ALGUNA SOBRE LO FACTURADO; Y CORRESPONDE A QUIEN OBJETA MOTIVAR Y SOPORTAR EL VALOR QUE PRETENDE APLICAR (RESOLUCIÓN 2284 DE 2023), LO QUE LA OBJECIÓN NO HACE. LIQUIDAR CON UN VALOR TOMADO DE OTRO DOCUMENTO —UN ANEXO, UNA PROPUESTA, UN ACUERDO DE TARIFAS O UN ACTA PROPIA— O CON EL ESQUEMA SOAT NO LA HABILITA PARA DESCONOCER LA TARIFA INSTITUCIONAL VIGENTE A LA FECHA DE LA PRESTACIÓN, QUE SE ACTUALIZA POR ACTO ADMINISTRATIVO EN CADA ANUALIDAD. SI LA OBJECIÓN RECONOCE SOLO UN PORCENTAJE DE UN PROCEDIMIENTO REALIZADO POR LA MISMA VÍA, CADA PROCEDIMIENTO FACTURADO ES UN ACTO ASISTENCIAL CON CUPS PROPIO QUE LA TARIFA INSTITUCIONAL LIQUIDA POR RENGLÓN SEPARADO. Y SI RECONOCE LA ESTANCIA EN UNA COMPLEJIDAD INFERIOR, EL HUS ESTÁ HABILITADO COMO INSTITUCIÓN DE ALTA COMPLEJIDAD PARA PRESTAR EL SERVICIO EN EL NIVEL FACTURADO, Y LA OBJECIÓN NO SEÑALA EL CRITERIO CLÍNICO NI EL SOPORTE PARA RECONOCERLO EN UN NIVEL INFERIOR. EN CONSECUENCIA, NO PROCEDE EL DESCUENTO DE LA DIFERENCIA GLOSADA, Y SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO. DE PERSISTIR DIFERENCIAS, LA ESE HUS MANIFIESTA SU DISPOSICIÓN A MESA DE CONCILIACIÓN DE GLOSAS (ART. 23, DECRETO 4747 DE 2007; LEY 1438 DE 2011, ART. 57). COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.
+
 #### PENDIENTE
 
-- El comando de la carpeta del GI-33-5738-2026 (debe decir 56 de 56).
 - Que mire la HUS0000572961 (CONFRONTAR CON LA HC): ya se subió defendida.
 - Que mande el masivo al Ing. Nelson. Si lo sube otro día, se rehace completo
   con esa fecha (G-01).
@@ -175,8 +219,9 @@ en el repositorio, porque trae datos reales.
   - completar y confirmar los trámites 197431 y 197469 en el DGH;
   - las notas de lo aceptado ($852.962 y $426.481);
   - con su número, el robot con el Excel de PARCIALES y `--pantalla rta-glosa`;
-  - ojo: el Excel de la HUS0000574667 hay que rehacerlo antes, con la foto de
-    su grilla del SIMED (ver `bitacora/2026-11-23_1115_…`).
+  - el Excel de PARCIALES se rehízo ese mismo 23-11 con la numeración del
+    SIMED: la HUS0000574667 pasó de 15 a 19 objeciones (ver
+    `bitacora/2026-11-23_1115_…`).
 - Lo que sigue abierto de los lotes del 11, 13 y 19-11 (ver sus notas).
 
 #### LO QUE SIGUE
