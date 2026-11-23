@@ -113,7 +113,7 @@ deshacer.
     (lo pidió el chat del 23-11):
     - **`bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`**, de
       OpenCode. Yesid pegó su texto y se rescató tal cual, en UTF-8, pero **en su
-      propia rama**: `opencode/bitacora-siifa-socorro-27-10`, PR #1241 en borrador. Con ella va OT-14, su
+      propia rama**: `opencode/bitacora-siifa-socorro-27-10`, PR #1241, que Yesid fusionó el 23-11. Con ella va OT-14, su
       decisión: «entonces por fecha» es frase de Yesid del 27-10-2026, anotada por
       la sesión de OpenCode. Lo que deja pendiente, las 303 de Sanitas, se cargó el
       03-11 y entró, según las bitácoras del 03-11 y del 17-11.
