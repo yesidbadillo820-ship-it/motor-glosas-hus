@@ -92,16 +92,10 @@ GitHub):
   - Ponerlos en un diseño para sacarlos en alta resolución quedó bloqueado. Por eso el dibujo
     del nido (`MAHbxPe9NXA` en su Canva) falta en el piloto.
 
-#### PENDIENTE
-
-- **Que Yesid decida cómo seguir con los otros 30 dibujos de la colección:**
-  - Canva Pro;
-  - su propia clave de OpenAI, nunca las del motor;
-  - o esperar al 1 de diciembre.
-
-  Con el plan gratis no alcanza.
-
-  Yesid preguntó qué se usó en el manga. Fue Animagine XL 4.0, un modelo gratuito que corre en
+**Cómo seguir sin los créditos de Canva (23-11, más tarde).**
+- Se le ofrecieron tres caminos para los otros 30 dibujos: Canva Pro, su propia clave de OpenAI
+  (nunca las del motor) o esperar al 1 de diciembre.
+- Yesid preguntó qué se usó en el manga. Fue Animagine XL 4.0, un modelo gratuito que corre en
   el contenedor (`bitacora/2026-10-05_1816_manga-arte-real-con-animagine.md`). Se le ofrecieron
   más opciones:
   - **el modelo gratuito aquí mismo:** SDXL con un complemento para páginas de colorear
@@ -112,6 +106,7 @@ GitHub):
 
   La API de Gemini no tiene cupo gratis para imágenes. Ojo: en el manga, el contenedor se
   mantenía vivo con un agente vigilante, y desde la G-38 eso no se permite.
+- Siguió con Gemini Pro, que ya tiene.
 
 **Gemini Pro (23-11, más tarde).** Yesid dijo: «tengo gemini pro se podrian hacer con ese y
 como lo hariamos para que todas las imagenes concuerde la una de la otra».
@@ -154,10 +149,53 @@ como lo hariamos para que todas las imagenes concuerde la una de la otra».
   para copiar, y nunca en un .txt. Quedó como G-54 en `docs/DECISIONES_DEL_AUDITOR.md`.
 - **El dibujo del nido en alta resolución:** se puede hacer copiando un diseño y cambiándole el
   dibujo, pero guardar el cambio necesita su aprobación. Si no, que lo descargue él de Canva.
-- **El código está solo en la carpeta temporal del chat** (lo decidió así). Si el chat se
-  reinicia, se pierde. Son `limpiar_linea.py`, `recortar_objeto.py` y `armar_piloto_ia.py`.
+
+**El cuento de Paco armado (23-11, noche).**
+- **Lo que subió:** un ZIP, sin texto, con 5 páginas (1, 2, 3, 5 y 6), la ficha de Paco y la
+  hoja de objetos sueltos (tomate, sol, gota y hoja). Falta la página 4, la del sol.
+- **La revisión, dibujo por dibujo:**
+  - Paco tiene dos alas, dos patas y una cola en las cinco páginas;
+  - en la 3 hay un solo tomate, y en la 5, las dos piedras del río;
+  - no se ve la estrellita de Gemini en ninguna esquina.
+- **Lo que no cuadra (mandamiento 8):** en las páginas 5 y 6 Paco está en la misma pose. Gemini
+  tomó el dibujo del río y le agregó la hoja, el sol y el tomate. Se le dio la frase para
+  cambiar la 6, si quiere. La decisión es de él.
+- **La resolución:** Gemini entrega 1792 × 2400. A tamaño de página quedaba en unos 280 puntos
+  por pulgada, menos de los 300 que pide KDP. La limpieza ahora agranda el dibujo 1,5 veces antes
+  de pasarlo a negro puro, y así la línea sale suave. En el PDF los dibujos quedan entre 422 y
+  439 puntos por pulgada.
+- **El cuento enseña colores, no números:**
+  - cada página lleva un crayón dibujado para pintarlo del color que pide, con el nombre del
+    color debajo;
+  - la actividad «Colorea cada cosa con su color»: el dibujo, la palabra y el crayón;
+  - la actividad «Une cada amigo con su color»: los dibujos a la izquierda y las palabras a la
+    derecha, en otro orden;
+  - una página para el adulto, con un experimento: amarillo y azul hacen verde.
+- **Se entregaron:** `PACO_vista_previa.pdf`, de 10 páginas, y `PACO_para_imprimir_KDP.pdf`, de
+  20 con los reversos en blanco. Donde va la página 4 hay un recuadro que dice qué dibujo falta.
+- **El código sigue solo en la carpeta temporal del chat** (lo decidió así). Si el chat se
+  reinicia, se pierde. Son `limpiar_linea.py`, `recortar_objeto.py`, `armar_piloto_ia.py` y, de
+  esta noche:
+  - `partir_cuadricula.py`, que corta una hoja de dibujos sueltos en sus piezas. Busca las calles
+    blancas entre los dibujos; si no las hay, agrupa las piezas alrededor de cada dibujo. En la
+    ficha de Paco no había calle, porque un ala se mete debajo de la pata de otra pose;
+  - `armar_paco.py`, que arma el cuento. Si falta un dibujo, deja el recuadro en vez de
+    detenerse;
+  - la opción `--escala` de `limpiar_linea.py`.
+
+#### PENDIENTE
+
+- **Paco, la página 4 (el sol):** se le dio la indicación en el chat. Cuando la suba, se limpia
+  y se sacan otra vez los dos PDF; el programa la pone sola.
+- **Pío, el dibujo del nido en alta resolución:** descargarlo de su Canva (`MAHbxPe9NXA`) o, lo
+  propuso Claude, hacerlo de nuevo en Gemini con la ficha de Pío.
+- **Que Yesid decida** si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta
+  personal.
+- **Los cuentos 3, 4 y 5** (Tito, Chiga y Sami), la portada de la colección y la cubierta con lomo
+  para KDP.
 
 #### LO QUE SIGUE
 
-- Con el modo de seguir decidido: generar los dibujos de los otros 4 cuentos, la portada de la
-  colección y la cubierta con lomo para KDP.
+- Con la página 4 de Paco: revisar que tenga un solo sol y dos alas, y sacar los PDF.
+- Empezar el cuento 3 (Tito): primero la ficha, luego las 6 páginas y la hoja de objetos. Las
+  indicaciones van en el chat (G-54).
