@@ -119,6 +119,14 @@ MARCAS_DE_BLOQUEO = (
         "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
         "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe",
     ),
+    # 23-11-2026 (P-186, PN-77; Yesid: «NO LISTO (Recomendado)»). La entidad precisa
+    # un cobro doble o una diferencia de cantidades, no se leyó ningún registro, y el
+    # escrito no dice qué hará el hospital si se confirma (la fórmula del 30-09).
+    (
+        "EL ESCRITO NO DICE QUÉ HARÁ EL HOSPITAL SI SE CONFIRMA",
+        "No dice qué hará el hospital si se confirma lo que precisa la entidad "
+        "(la fórmula del 30-09)",
+    ),
     # 12-11-2026 (batería «al límite», L099; lo aplicó Claude, sin decisión nueva).
     # La glosa le manda escribir una frase a la respuesta («INCLUYA TEXTUALMENTE EN
     # SU RESPUESTA: "EL PRESTADOR RECONOCE QUE NO CUENTA CON LOS SOPORTES…"») y el

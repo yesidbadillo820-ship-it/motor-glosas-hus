@@ -31455,11 +31455,25 @@ async function exportXLSX(){
     // (dictamen vacío o con el aviso «Pendiente de análisis» del importador).
     // El servidor dice cuántas en X-Glosas-Sin-Respuesta.
     var sinResp=parseInt(r.headers.get('X-Glosas-Sin-Respuesta')||'0',10)||0;
+    var partes=[];
     if(sinResp>0){
-      toast('Descarga lista, pero incompleta',
-        (sinResp===1 ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
-                     : sinResp+' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.'),
-        'warning',{duracion:15000});
+      partes.push(sinResp===1 ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+                              : sinResp+' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.');
+    }
+    // 23-11-2026 (P-232, Yesid: «Dejarlo por fuera y avisar»): la glosa cuyo
+    // escrito trae instrucciones del motor (NO LISTO) tampoco va, como en el
+    // Formato DGH, y se dice cuáles.
+    var conInstr=parseInt(r.headers.get('X-Glosas-Con-Instrucciones')||'0',10)||0;
+    if(conInstr>0){
+      var factsI=[];
+      try{ factsI=JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Con-Instrucciones')||'%5B%5D')); }catch(_e){ factsI=[]; }
+      var listaI=factsI.slice(0,6).join(', ')+(factsI.length>6 ? ' y '+(factsI.length-6)+' más' : '');
+      partes.push((conInstr===1 ? '1 glosa no va en este archivo' : conInstr+' glosas no van en este archivo')+
+        ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar'+
+        (listaI ? ': '+listaI+'.' : '.'));
+    }
+    if(partes.length){
+      toast('Descarga lista, pero incompleta', partes.join(' '), 'warning', {duracion: conInstr>0 ? 20000 : 15000});
     } else {
       toast('Descarga lista','Excel generado correctamente','success');
     }

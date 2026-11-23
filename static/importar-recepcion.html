@@ -1066,8 +1066,12 @@ async function descargarExcelRadicable(id, btn){
     URL.revokeObjectURL(url);
     let sinArchivo = [];
     try{ sinArchivo = JSON.parse(decodeURIComponent(rr.headers.get('X-Entidades-Sin-Respuesta') || '%5B%5D')); }catch(_e){}
+    // 23-11-2026 (P-232): y las que traen instrucciones del motor, con sus facturas.
+    let factsInstr = [];
+    try{ factsInstr = JSON.parse(decodeURIComponent(rr.headers.get('X-Facturas-Con-Instrucciones') || '%5B%5D')); }catch(_e){}
     _avisosRadicable[id] = textoAvisoRadicable(
-      parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10), sinArchivo);
+      parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10), sinArchivo,
+      parseInt(rr.headers.get('X-Glosas-Con-Instrucciones') || '0', 10), factsInstr);
     pintarAvisoRadicable(id);
   }catch(e){
     alert('Error de red al descargar: '+e.message);
@@ -1201,16 +1205,28 @@ async function retomarIA(id, btn){
 // el aviso dice cuál.
 const _avisosRadicable = {};
 
-function textoAvisoRadicable(n, entidadesSinArchivo){
-  if(!(n > 0)) return '';
-  let t = n === 1
-    ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
-    : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.';
-  const ents = (entidadesSinArchivo || []).filter(Boolean);
-  if(ents.length){
-    t += ents.length === 1
-      ? ' Esta entidad se quedó sin archivo porque no tiene nada contestado: ' + ents[0] + '.'
-      : ' Estas ' + ents.length + ' entidades se quedaron sin archivo porque no tienen nada contestado: ' + ents.join(' · ') + '.';
+// 23-11-2026 (P-232, Yesid: «Dejarlo por fuera y avisar»): la glosa cuyo escrito
+// trae instrucciones del motor (NO LISTO) tampoco va, como en el Formato DGH.
+// `conInstr` y `facturasConInstr` son opcionales.
+function textoAvisoRadicable(n, entidadesSinArchivo, conInstr, facturasConInstr){
+  let t = '';
+  if(n > 0){
+    t = n === 1
+      ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+      : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.';
+    const ents = (entidadesSinArchivo || []).filter(Boolean);
+    if(ents.length){
+      t += ents.length === 1
+        ? ' Esta entidad se quedó sin archivo porque no tiene nada contestado: ' + ents[0] + '.'
+        : ' Estas ' + ents.length + ' entidades se quedaron sin archivo porque no tienen nada contestado: ' + ents.join(' · ') + '.';
+    }
+  }
+  if(conInstr > 0){
+    const f = (facturasConInstr || []).filter(Boolean);
+    const lista = f.slice(0, 6).join(', ') + (f.length > 6 ? ' y ' + (f.length - 6) + ' más' : '');
+    t += (t ? ' ' : '') + (conInstr === 1 ? '1 glosa no va en este archivo' : conInstr + ' glosas no van en este archivo')
+      + ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar'
+      + (lista ? ': ' + lista + '.' : '.');
   }
   return t;
 }

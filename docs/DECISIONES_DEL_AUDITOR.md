@@ -5897,6 +5897,97 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     `static/glosin.js` y la preferencia «hus_glosin_escondido»), para que quien
     ya lo escondió no lo vea volver.
   - Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`.
+  - *El 23-11-2026* el encabezado del globo todavía decía «GLOSÍN»: ya dice DAN.
+- **PN-73 · La «S» de «DEVOLUCION S/N» en la hoja de glosas cuenta como glosa.**
+  Yesid, el 23-11-2026, a P-227: «Como glosas, en todo (Recomendado)». Inicio y
+  el informe de Y: ya no la cuentan como devolución. La devolución se reconoce por
+  su causal (DE…, la lista oficial de la Res. 2284, `causales_devolucion`), como
+  en la recepción desde PN-45. La «S» queda anotada en la glosa.
+  - *Lo propuso Claude:* reconocer la devolución por su causal DE, y no por la «S»,
+    en las dos pantallas. Con eso, el aparte «devoluciones con causal de glosa» del
+    informe de Y: queda vacío y la pantalla no lo muestra.
+  - *No se tocaron* (no tienen pantalla): las estadísticas
+    `/stats/tecnico-recepcion-actividad` y `/stats/devoluciones-resumen`, que
+    siguen contando la «S».
+  - Prueba: `tests/test_services/test_inicio_del_mes.py` y
+    `tests/test_services/test_informe_radicacion_y.py`.
+- **PN-74 · El Excel radicable deja por fuera el escrito con instrucciones del
+  motor.** Yesid, el 23-11-2026, a P-232: «Dejarlo por fuera y avisar
+  (Recomendado)». Como el Formato DGH desde el 19-11: la glosa entera no va. Las
+  dos pantallas que lo bajan (el historial y la importación de recepción) dicen
+  cuántas y cuáles; sin nada que radicar, no hay archivo y se dice por qué.
+  - Prueba: `tests/test_api/test_el_radicable_deja_por_fuera_las_instrucciones.py`.
+- **PN-75 · «Radicar facturas nuevas»: sin fecha, NO LISTA; la carpeta interna,
+  sin entidad.** Yesid, el 23-11-2026:
+  - a P-214: «NO LISTA, como hoy (Recomendado)»;
+  - a P-215: «Sin entidad, como hoy (Recomendado)».
+
+  No cambia nada: queda como estaba desde el 17-11.
+- **PN-76 · Los instructivos de radicación, como hoy.** Yesid, el 23-11-2026:
+  - a P-216, punto 1: «Con el prefijo: HUS576677.zip (Recomendado)»;
+  - a P-216, punto 2: «El del hospital, 900006037 (Recomendado)»;
+  - a P-216, punto 3: «Como hoy: FVS_900006037_HUS576677.pdf (Recomendado)»;
+  - a P-217: «Solo SUMIMEDICAL, como hoy (Recomendado)».
+
+  Esos 8 puntos de `app/data/instructivos_radicacion.json` pasan de
+  «por_confirmar» a «confirmado» y ya no salen en la validación del paquete.
+  - *Sigue abierto* (no se preguntó): el PDF «solo con el número de la factura» de
+    ASMET SALUD y de PROTEGER, que el motor nombra HUS{número}.pdf, con el
+    prefijo. Queda en P-216, punto 4.
+  - Prueba: `tests/test_services/test_paquete_radicacion.py`.
+- **PN-77 · Sin la fórmula del 30-09, el escrito queda NO LISTO.** Yesid, el
+  23-11-2026, a P-186: «NO LISTO (Recomendado)». En el cobro doble y en la
+  diferencia de cantidades, sin registros leídos, el escrito que no dice qué hará
+  el hospital si se confirma lleva el recuadro rojo «EL ESCRITO NO DICE QUÉ HARÁ
+  EL HOSPITAL SI SE CONFIRMA», con la oración que falta, y queda NO LISTO. El
+  motor se la pide a la IA una vez, como antes. No cambia el texto: es una
+  comprobación, no una red.
+  - Prueba: `tests/test_services/test_sin_la_formula_queda_no_listo.py`.
+- **PN-78 · Lo que la IA escribe mal, como hoy.** Yesid, el 23-11-2026:
+  - a P-202: «NO LISTO, como hoy (Recomendado)». El escrito que copia la frase
+    que la glosa le manda escribir queda NO LISTO;
+  - a P-206: «La de la diferencia, como hoy (Recomendado)». En la glosa de tarifa
+    que también precisa una diferencia de cantidades, la oración dice «…RECONOCE
+    EL VALOR QUE CORRESPONDA A ESA DIFERENCIA».
+
+  No cambia nada.
+- **PN-79 · La «Confianza» de la ficha se explica.** Yesid, el 23-11-2026, a P-236
+  (punto 4): «Explicarla (Recomendado)». Al lado del porcentaje sale «¿Qué es?»:
+  - las siete piezas y su peso;
+  - los niveles: alto desde 70, medio de 50 a 69 y bajo de menos de 50;
+  - el techo de 69 cuando el motor no deja radicar;
+  - «sirve para priorizar la revisión, no para decidir si se radica».
+  - *Lo vio Claude:* el comentario de `confidence_scorer.py` dice 0,80 y 0,60, y
+    el código usa 0,70 y 0,50. La ficha dice lo del código, y la prueba compara
+    sus cifras con él.
+  - Prueba: `tests/test_frontend/test_la_confianza_se_explica.py`.
+- **PN-80 · El motor se vuelve un agente de auditoría y de código; empieza por las
+  glosas.** Yesid, el 23-11-2026: «la idea es convertir este motor en un agente de
+  código y auditoria especializado y 100% practico y funcional». Escogió:
+  - por dónde empezar: «Auditoría de glosas (Recomendado)»;
+  - qué es «agente de código»: «Las dos», la codificación médica (CUPS, CIE-10 y los
+    códigos de glosa y de respuesta de la Res. 2284) y que arme bots y reglas desde
+    una ficha, con sus pruebas, que una persona aprueba antes de usarlos. Una
+    después de la otra.
+  - *Lo propuso Claude* (lo que aprendió del Constructor de Agentes, retirado el
+    19-08-2026 por la orden de Yesid: «solo funciona con Anthropic, quitarlo, porque
+    si no, entonces creditos, no hace nada, entonces para que tenerlo»):
+    - que corra con lo que funciona en el hospital, Groq y las reglas del motor, y
+      no con Anthropic;
+    - que haga el trabajo y no converse: en la Bandeja, «Trabajar esta lista» toma
+      las glosas que se están viendo, las pasa por el motor (califica sin IA las que
+      tienen escrito, el texto fijo para ratificadas y extemporáneas, la IA para las
+      que no lo tienen) y deja en «Para aprobar» las que pasan las reglas del piloto
+      automático (3-09-2026);
+    - que avise antes lo que cuesta y se pueda retomar si se corta;
+    - que lo que radica o compromete plata lo apruebe una persona. Todo queda en
+      «Auditoría».
+
+    Las piezas ya existen sueltas: «Preparar el día», el piloto automático y su
+    bandeja de borradores (solo en la página de siempre), «Calificar sin IA» y el
+    lote de la IA de la Importación masiva.
+  - *Para no confundir:* G-38 («sin agentes ni flujos») es cómo trabaja Claude en
+    este chat, no lo que hace el motor.
 
 ### Ya no se hace (cambiado después)
 
@@ -7529,6 +7620,7 @@ aquí y pasa a su frente.
     informe de Y: siguen como estaban.
 
   *(18-11-2026 · libro del 17-11, hojas INICIAL e I · `bitacora/2026-11-18_1626_proteger-y-ppl-devoluciones-aparte-y-la-ratificada-conserva-.md` · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Como glosas, en todo» (PN-73).
 - **P-228 · «Re-analizar» en «Automático»: ¿debe leer también los soportes?**
   Desde el 19-11-2026, rehacer el escrito con la IA de pago lee los soportes
   del servidor, igual que «Analizar glosa» (PN-44). En «Automático», rehacer
@@ -7599,6 +7691,7 @@ aquí y pasa a su frente.
   recuadro rojo y lo entrega igual. ¿Se deja por fuera y se avisa, como en el
   Formato DGH? *Mientras tanto:* como está. *(19-11-2026 · lo vio Claude ·
   decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Dejarlo por fuera y avisar» (PN-74).
 - **P-233 · Las 2.892 glosas sin fecha de recepción que tampoco tienen número
   de factura.** Salieron el 19-11-2026, al correr en el PC la herramienta de la
   fecha real (PN-53): son el 99 % de las que quedaron sin fecha ($ 706.254.579).
@@ -8838,6 +8931,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* NO LISTO.
   *(12-11-2026 · lo aplicó Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «NO LISTO, como hoy» (PN-78).
 - **P-206 · La fórmula de MG-01 dentro de una glosa de tarifa: ¿«reconoce ese
   valor» o «el valor que corresponda a esa diferencia»?** Salió al dictarle a
   la IA la oración de la fórmula (cuarta corrida de la batería «al límite»,
@@ -8858,6 +8952,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* así.
   *(13-11-2026 · lo aplicó Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «La de la diferencia, como hoy» (PN-78).
 - **P-212 · En el cobro doble y en las cantidades, ¿el escrito lo arma el motor
   entero?** Salió de la sexta corrida de la batería «al límite» (13-11-2026).
   Con la oración de la fórmula dictada, casi todos los escritos la traen (13 de
@@ -9987,8 +10082,8 @@ Claude; nada está aprobado.
 
   *(20-11-2026 · lo propuso Claude · decide Yesid)*
   → *20-11-2026:* Yesid escogió «Empezar por la Bandeja» y «Dejar menú y
-  nombres» (PN-71): los puntos 1 a 3 quedan decididos. El 4 («Confianza») sigue
-  abierto.
+  nombres» (PN-71): los puntos 1 a 3 quedan decididos. → *23-11-2026:* para el 4,
+  «Explicarla» (PN-79).
 
 - **P-237 · ¿«Las mías» de la Bandeja y «Mis glosas» deben usar la regla
   estricta de PN-65?** Hoy cuentan como del gestor las glosas de su correo, las
@@ -10098,6 +10193,7 @@ suyas. Lo de abajo está pendiente.
     no pasaron 22 días hábiles antes de radicarla».
   - Lo otro posible: que siga saliendo LISTA, con el aviso al lado.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «NO LISTA, como hoy» (PN-75).
 - **P-215 · Lo que está en una carpeta de manejo interno: ¿sale sin entidad?**
   El 17-11-2026 «12. MALLAS SSS» salía como entidad en «Radicar facturas
   nuevas»: es una subcarpeta de «Radicacion Digital - Carpeta 2».
@@ -10108,6 +10204,7 @@ suyas. Lo de abajo está pendiente.
   - Lo otro posible: una lista suya de las carpetas internas que sí son de una
     entidad.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Sin entidad, como hoy» (PN-75).
 - **P-216 · Los instructivos de radicación: tres cosas que no dicen con todas
   las letras.** Salieron al pasar los instructivos del 17-11-2026 a reglas
   (RF-17). En la validación de cada paquete salen como «Por confirmar».
@@ -10122,11 +10219,16 @@ suyas. Lo de abajo está pendiente.
      - *Mientras tanto:* `FVS_900006037_HUS576677.pdf`, con la misma forma de
        los demás soportes.
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió los tres como hoy (PN-76).
+  4. **El PDF «solo con el número de la factura»** de ASMET SALUD y de PROTEGER.
+     No se preguntó el 23-11 y sigue abierto.
+     - *Mientras tanto:* `HUS576677.pdf`, con el prefijo.
 - **P-217 · El instructivo «SUMIMEDICAL - MAISFEN», ¿vale también para
   MAISFEN?** MAISFEN no está en la ficha de entidades, así que el motor no
   tiene su NIT.
   - *Mientras tanto:* solo se le aplica a SUMIMEDICAL (NIT 900033371).
   *(17-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «Solo SUMIMEDICAL, como hoy» (PN-76).
 - **P-218 · Lo que los instructivos piden y el motor todavía no hace.** Sale en
   cada paquete como «Se hace a mano»:
   - AIC: los JSON, comprimidos y renombrados «según manual hoja 6»;
@@ -10325,3 +10427,4 @@ suyas. Lo de abajo está pendiente.
 
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*
+  → *23-11-2026:* Yesid escogió «NO LISTO» (PN-77).

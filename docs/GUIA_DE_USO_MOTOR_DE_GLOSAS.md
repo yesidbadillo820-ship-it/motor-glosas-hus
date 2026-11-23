@@ -476,7 +476,11 @@ que las teclas K y J. En la primera de todas, «Anterior» está apagado; en la 
 
 Arriba van la factura, el radicado, el número de la glosa, cuánto le queda y la
 **banda del veredicto**. La banda dice LISTO, LISTO con datos por completar, NO LISTO o
-Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar.
+Sin calificar, con la confianza en porcentaje y lo que falta antes de radicar. Desde el
+23-11-2026, al lado de la confianza sale **¿Qué es?**: de qué piezas está hecha (la
+cláusula del contrato, las normas verificadas, un precedente, la calidad del escrito, los
+soportes, los datos y los valores), los niveles y para qué sirve: **para priorizar la
+revisión, no para decidir si se radica**. Eso lo dice la banda.
 
 | Botón | Qué hace | Quién lo ve |
 |---|---|---|
@@ -1140,7 +1144,8 @@ hoja D) para las facturas devueltas. El motor ya las distingue:
   devolución, ni sus conceptos quedan colgados de una glosa de la misma factura;
 - si una fila de la hoja de glosas viene marcada **«S» en «DEVOLUCION S/N»**, entra
   como glosa, porque viene en la hoja de glosas, y el resultado avisa cuántas son para
-  que se revisen antes de enviarlas.
+  que se revisen antes de enviarlas. Desde el 23-11-2026 cuenta como glosa también en
+  Inicio y en el informe de Y:: la devolución se reconoce por su causal (DE…).
 
 **Cuando una glosa llega ratificada** (desde el 18-11-2026), lo que la hoja RATIFICADA
 no trae **no se borra**: la fecha en que se radicó la factura, el radicado, el tipo de
@@ -1537,7 +1542,7 @@ los roles.
 | **Las entidades** y **los estados** | Filtran la lista. Los estados son sin responder, requiere soportes, ratificada, conciliada y otros. |
 | **Filtros avanzados ▾** | Más filtros. |
 | **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. |
-| **Exportar XLSX** | Excel simple, con los filtros puestos. |
+| **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. |
 | **CSV** | La lista en CSV. |
 
 ### 4.8 Vencimientos
