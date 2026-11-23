@@ -14,7 +14,7 @@ from datetime import datetime
 
 from ..dominio import Vela
 from ..patrones import buscar
-from . import ADVERTENCIA, conocimiento, factores, planes, riesgo
+from . import ADVERTENCIA, conocimiento, factores, planes, regimen, riesgo
 from . import indicadores as ind
 from .fuentes import DatosOro
 
@@ -192,6 +192,7 @@ def foto(datos: DatosOro, ahora: datetime, medicion: dict | None = None) -> dict
         },
         "maximo": maximo_historico(velas),
         "tecnico": tecnico(velas),
+        "regimen": regimen.de_hoy(velas),
         "entradas": planes.de_hoy(velas, medicion),
         "velas": velas_recientes(velas),
         "factores": lecturas,

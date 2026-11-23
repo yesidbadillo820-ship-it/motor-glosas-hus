@@ -65,7 +65,7 @@ FICHAS). Cite la ficha entre corchetes, por ejemplo [F04].
 7. Párrafos cortos. Sin tablas ni listas largas."""
 
 TAREA_LECTURA = """Escriba la LECTURA DEL DÍA en un máximo de 280 palabras, en cinco párrafos:
-1) qué pasó con el precio;
+1) qué pasó con el precio, en qué régimen está según el curso y si ese régimen anticipó algo;
 2) el corto plazo: tasas, dólar y miedo en la bolsa, qué dice la regla de las guías y si se \
 está cumpliendo en los datos;
 3) el fondo: bancos centrales y fondos especulativos, con la fecha de cada dato;

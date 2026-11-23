@@ -92,6 +92,7 @@ def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
         f"Techo y piso de las últimas 20 sesiones: {numero(t['techo20'])} y {numero(t['piso20'])}; "
         f"de las últimas 55: {numero(t['techo55'])} y {numero(t['piso55'])}.",
     ]
+    lineas += lineas_de_regimen(foto.get("regimen"))
     for f in foto["factores"]:
         lineas.append(
             f"Factor «{f['nombre']}» ({f['grupo']}, {f['fuente']}, dato del {fecha(f['fecha'])}): {f['lectura']}"
@@ -153,6 +154,105 @@ def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
 
 def _plural(lado: str) -> str:
     return "compras" if lado == "compra" else "ventas"
+
+
+# ---------------------------------------------------------------- el régimen
+def frase_regimen(r: dict) -> str:
+    """El régimen del último mes, con las dos cuentas que lo deciden (ver regimen.py)."""
+    avance = r["avance_usd"] or 0
+    if avance:
+        neto = (
+            f"{'subió' if avance > 0 else 'bajó'} {numero(abs(avance))} USD en neto "
+            f"({signo(r['avance_pct'])})"
+        )
+    else:
+        neto = "terminó donde empezó"
+    return (
+        f"En el último mes ({r['sesiones']} sesiones), el oro recorrió {numero(r['recorrido_usd'])} USD "
+        f"sumando lo que se movió cada día ({numero(r['recorrido_pct'])} % del precio, más que en el "
+        f"{numero(r['recorrido_percentil'], 1)} % de los días desde el {fecha(r['desde'])}) y {neto}: "
+        f"el {numero(r['eficiencia'], 1)} % de lo que recorrió fue avance neto. Repartida su historia "
+        f"en tercios, eso es {r['regimen']} (normalización por debajo de {numero(r['corte_bajo'], 1)} %; "
+        f"expansión desde {numero(r['corte_alto'], 1)} %)."
+    )
+
+
+def frase_racha(r: dict) -> str:
+    """Cuánto lleva en el régimen y de dónde viene."""
+    lleva = r["lleva"]
+    texto = (
+        f"Lleva {lleva} {'sesión' if lleva == 1 else 'sesiones'} en {r['regimen']} (desde el "
+        f"{fecha(r['desde_fecha'])})"
+    )
+    antes = r.get("antes")
+    if antes:
+        texto += f"; antes estaba en {antes}"
+        if r["regimen"] == "transición":
+            texto += (
+                ": se sigue moviendo, pero con menos avance neto"
+                if antes == "expansión"
+                else ": el avance neto está creciendo"
+            )
+    return texto + "."
+
+
+def frase_despues(r: dict) -> str:
+    """Qué pasó en el mes siguiente a los días del mismo régimen, contra un día cualquiera."""
+    d = r.get("despues") or {}
+    s, e = d.get("sigue"), d.get("eficiencia")
+    if not s or not e:
+        return ""
+    return (
+        f"Desde el {fecha(r['desde'])} hubo {numero(s['casos'], 0)} días de {r['regimen']}, en "
+        f"{s['episodios']} episodios. En el mes siguiente, el oro siguió en la dirección del mes "
+        f"anterior el {numero(s['sigue_pct'], 1)} % de las veces, con {signo(s['media'])} en promedio "
+        f"a favor (margen {signo(s['bajo'])} a {signo(s['alto'])}); después de un día cualquiera, el "
+        f"{numero(s['base_sigue_pct'], 1)} % y {signo(s['base_media'])}. Veredicto: "
+        f"{s['veredicto'].lower()}. La eficiencia del mes siguiente fue {numero(e['media'], 1)} % en "
+        f"promedio (margen {numero(e['bajo'], 1)} a {numero(e['alto'], 1)} %), contra "
+        f"{numero(e['base_media'], 1)} % después de un día cualquiera, y el mes siguiente también fue "
+        f"de {r['regimen']} el {numero(e['mismo_pct'], 1)} % de las veces (después de un día "
+        f"cualquiera, el {numero(e['base_mismo_pct'], 1)} %). Veredicto: {e['veredicto'].lower()}."
+    )
+
+
+def lineas_de_regimen(r: dict | None) -> list[str]:
+    """El régimen para la IA, en una sola línea corta.
+
+    El cupo gratis de Groq es de unos 8.000 tokens por minuto, contando los
+    1.400 que se reservan para la respuesta. El 23-11-2026 la lectura del día
+    ya usaba 6.210 de entrada: con el régimen completo (la racha, las palabras
+    del curso y todo el detalle de lo que vino después) se pasaba del cupo, y la
+    IA no habría contestado. El detalle va en la consola y en la página.
+    """
+    if not r:
+        return []
+    curso = (
+        "Régimen del oro según la regla del curso «Manual del trader uniactivo XAUUSD» (ficha M05)"
+    )
+    if not r.get("regimen"):
+        return [f"{curso}: {r['motivo']}"]
+    return [
+        f"{curso}, medida por el bot en las últimas {r['sesiones']} sesiones: {r['regimen']} (el "
+        f"{numero(r['eficiencia'], 1)} % del recorrido fue avance neto; normalización por debajo de "
+        f"{numero(r['corte_bajo'], 1)} %, expansión desde {numero(r['corte_alto'], 1)} %). "
+        f"{r['conclusion']}"
+    ]
+
+
+def texto_regimen(r: dict | None) -> list[str]:
+    """La sección de la consola."""
+    s = ["", "  RÉGIMEN DEL ORO (curso «Manual del trader uniactivo XAUUSD») [M05]"]
+    if not r or not r.get("regimen"):
+        return s + _envolver((r or {}).get("motivo") or "No hay datos para medirlo.", 66, "    ")
+    s += _envolver(f"{r['regimen'].upper()}. {frase_regimen(r)}", 66, "    ")
+    s += _envolver(frase_racha(r), 66, "    ")
+    s += _envolver(f"El curso: {r['del_curso']}", 66, "    ")
+    despues = frase_despues(r)
+    if despues:
+        s += _envolver(despues, 66, "    ")
+    s += _envolver(r["conclusion"], 66, "    ")
+    return s
 
 
 def texto_niveles(n: dict) -> str:
@@ -310,6 +410,13 @@ def fichas_para_ia(ids: Sequence[str], con_comprobacion: bool = False) -> str:
 
 
 def fichas_de_la_foto(foto: dict) -> list[str]:
+    """Las fichas que van con la lectura del día.
+
+    La del régimen (M05) no va: la línea del régimen ya nombra el curso y la
+    ficha, y el cupo gratis de Groq no alcanza para las dos (ver
+    ``lineas_de_regimen``). En las preguntas sí sale, cuando la búsqueda la
+    encuentra.
+    """
     ids: list[str] = []
     for f in foto["factores"]:
         ids += f["fichas"]
@@ -340,6 +447,14 @@ def lectura_por_reglas(foto: dict) -> str:
         f"por debajo de su cierre más alto ({numero(m['cierre_maximo'])}, el {fecha(m['fecha_cierre_maximo'])}). "
         f"{t['tendencia_texto']}"
     )
+    rg = foto.get("regimen") or {}
+    if rg.get("regimen"):
+        parrafos.append(
+            f"Régimen. Con la regla del curso «Manual del trader uniactivo XAUUSD», el último mes fue "
+            f"de {rg['regimen']}: el {numero(rg['eficiencia'], 1)} % de lo que recorrió el oro fue "
+            f"avance neto (normalización por debajo de {numero(rg['corte_bajo'], 1)} %; expansión desde "
+            f"{numero(rg['corte_alto'], 1)} %). {rg['conclusion']}"
+        )
     b = foto["balance"]
     contra = ", ".join(b["en_contra"]) or "ninguno"
     favor = ", ".join(b["a_favor"]) or "ninguno"
@@ -469,6 +584,9 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
         f"200: {numero(t['ema']['200'])}",
         f"    RSI 14: {numero(t['rsi14'], 1)}   ATR 14: {numero(t['atr14'])} USD ({numero(t['atr14_pct'])} %)",
         f"    {t['tendencia_texto']}",
+    ]
+    s += texto_regimen(foto.get("regimen"))
+    s += [
         "",
         "  FACTORES — qué hicieron y si la regla de las guías se está cumpliendo",
     ]

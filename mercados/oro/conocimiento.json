@@ -582,6 +582,17 @@
       "pagina": "18",
       "tipo": "broker",
       "comprobacion": "En hora de Colombia (GMT-5, sin horario de verano): subastas a las 5:30 a. m. y 10:00 a. m. (4:30 y 9:00 a. m. durante el verano de Londres); solapamiento de 7:00 a. m. a 11:00 a. m."
+    },
+    {
+      "id": "M05",
+      "tema": "mercado",
+      "afirmacion": "Antes de buscar una entrada hay que saber en cuál de tres regímenes está el oro: expansión («cuando se mueve, el desplazamiento se mantiene»), normalización (los movimientos «se neutralizan entre sí» y el precio no avanza) o transición (deja de comportarse como en expansión, pero aún no normaliza). En expansión tiene sentido buscar recorrido; en normalización, «no esperes expansiones claras».",
+      "fuente": "Enigmatic Trading, curso en video «Manual del trader uniactivo XAUUSD», min. 19:24 a 28:45",
+      "documento": "videoplayback.mp4 (su audio lo subió Yesid al chat el 23-11-2026)",
+      "pagina": "min. 19:24 a 22:07 y 27:39 a 28:45",
+      "tipo": "sin_verificar",
+      "comprobacion": "El autor lee los regímenes a ojo: dice que su gráfico «no es 100 % objetivo». El bot los mide con la proporción del recorrido del último mes que fue avance neto (la eficiencia de Kaufman), con los tercios de la historia del oro como cortes. Al lado, el informe del día pone qué pasó en el mes siguiente a los días del mismo régimen, contra un día cualquiera.",
+      "medida": "regimen"
     }
   ]
 }
