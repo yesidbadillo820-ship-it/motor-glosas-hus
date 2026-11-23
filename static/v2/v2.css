@@ -230,7 +230,7 @@ body.dark .v2-login .login-hero { background: radial-gradient(60% 50% at 18% 18%
 
 /* ── Botones (DESIGN.md: «Action Buttons») ──────────────────────────── */
 .btn-primary, .btn-secondary, .btn-peligro {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px;
   border-radius: var(--r); padding: 0 14px; font-weight: 500; font-size: calc(.93rem * var(--letra, 1)); cursor: pointer;
   border: 1px solid transparent; text-decoration: none; line-height: 1.2; white-space: nowrap;
   transition: background-color .12s, border-color .12s, color .12s;
@@ -242,18 +242,20 @@ body.dark .v2-login .login-hero { background: radial-gradient(60% 50% at 18% 18%
 .btn-peligro { background: transparent; color: var(--st-rojo); border-color: var(--st-rojo-borde); }
 .btn-peligro:hover { background: var(--st-rojo-fondo); }
 .btn-primary:disabled, .btn-secondary:disabled, .btn-peligro:disabled { opacity: .55; cursor: not-allowed; }
-.btn-sm { height: 30px; padding: 0 10px; font-size: calc(.86rem * var(--letra, 1)); }
+/* T1.4 (encargo del 23-11-2026): los botones de trabajo miden 36 px como mínimo
+   (el normal, 40): antes, 30 el chico, 28 el de las filas y 26 la paginación. */
+.btn-sm { height: 36px; padding: 0 10px; font-size: calc(.86rem * var(--letra, 1)); }
 .btn-primary .v2-ico, .btn-secondary .v2-ico { width: 16px; height: 16px; }
 a.btn-primary, body.dark a.btn-primary { color: #fff; }
 a.btn-secondary, body.dark a.btn-secondary { color: var(--text); }
 /* El botón chico de las filas («Abrir →»). */
 .v2-btn-fila {
-  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: var(--r-sm);
+  display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px; border-radius: var(--r-sm);
   background: var(--st-papel-alto); color: var(--st-azul); border: none; font-size: calc(.79rem * var(--letra, 1)); font-weight: 600;
   cursor: pointer; text-decoration: none; white-space: nowrap;
 }
 .v2-btn-fila:hover { background: var(--st-azul-boton); color: #fff; }
-.v2-btn-fila .v2-ico { width: 14px; height: 14px; }
+.v2-btn-fila .v2-ico { width: 16px; height: 16px; }
 
 /* ── La aplicación: el menú de arriba abajo, la barra solo sobre el contenido */
 #app {
@@ -544,11 +546,11 @@ a.v2-factura:hover { text-decoration: underline; }
 .v2-paginas { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-size: calc(.79rem * var(--letra, 1)); color: var(--text2); flex-wrap: wrap; background: color-mix(in srgb, var(--bg-subtle) 70%, var(--bg-card)); }
 .v2-paginas-botones { display: flex; align-items: center; gap: 4px; }
 .v2-paginas-botones button {
-  width: 26px; height: 26px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+  width: 36px; height: 36px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
 }
 .v2-paginas-botones button:disabled { opacity: .4; cursor: default; }
-.v2-paginas-botones .v2-ico { width: 14px; height: 14px; }
+.v2-paginas-botones .v2-ico { width: 16px; height: 16px; }
 /* F3 (revisión del 20-11): en la bandeja, botones de 36 px y los números de
    página («1 2 3 … 24»). */
 .bj-lista .v2-paginas-botones button { width: auto; min-width: 36px; height: 36px; padding: 0 8px; font-size: calc(.86rem * var(--letra, 1)); }
