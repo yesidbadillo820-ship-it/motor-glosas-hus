@@ -260,26 +260,43 @@ como lo hariamos para que todas las imagenes concuerde la una de la otra».
   - `colorear_plano.py`, que colorea por zonas un dibujo de línea. Quedó a medio usar,
     porque la imagen de Gemini era mejor.
 
+**Los cinco en la portada (23-11, noche).**
+- **Lo que mandó:** un ZIP, sin texto, con las fichas de Tito, Chiga y Sami (2400 × 1792) y la
+  portada con los cinco a color (1792 × 2400). La portada venía dos veces, idéntica.
+- **La revisión:**
+  - Tito tiene dos brazos y dos patas en las cuatro poses, y los anteojos son manchas del
+    pelo, no gafas de verdad;
+  - Chiga tiene cuatro patas, y Sami cuatro patas y una cola;
+  - ninguna trae la estrellita de Gemini.
+- **La cubierta nueva:**
+  - la portada lleva a los cinco: Pío y Paco volando, y Tito, Sami y Chiga abajo. La imagen se
+    agrandó al doble con `agrandar_color.py`;
+  - lo más alto de los personajes quedó justo debajo de la franja del título;
+  - el círculo «3 a 6 años» subió a la franja del título, a la derecha;
+  - los nombres salieron de la portada, porque ya se ven los cinco;
+  - en la contraportada, cada nombre lleva la carita del personaje, recortada de la misma
+    imagen;
+  - se entregaron otra vez los tres archivos: el PDF para KDP, la portada sola y la copia con
+    guías.
+- **Lo que no cuadra (mandamiento 8):** el Pío de la portada (verde y de pico recto) no es igual
+  al Pío del cuento 1, que se hizo en Canva y tiene el pico curvo. Se le avisó, y la decisión
+  es de él. Lo propuso Claude: si quiere que el libro quede parejo, hacer de nuevo en Gemini
+  las 6 páginas de Pío con el Pío de la portada. De paso sale el dibujo del nido que falta.
+
 #### PENDIENTE
 
-- **Las fichas de Tito, Chiga y Sami, y la portada a color con los cinco:**
-  - las indicaciones ya se le dieron en el chat;
-  - cuando lleguen, se revisa cada ficha: brazos, patas y cola, y que Tito no tenga gafas
-    de verdad;
-  - con la portada nueva se cambia la imagen de la cubierta.
 - **Que Yesid confirme** el título y la edad del círculo, que propuso Claude.
-- **Pío, el dibujo del nido en alta resolución:** descargarlo de su Canva (`MAHbxPe9NXA`) o, lo
-  propuso Claude, hacerlo de nuevo en Gemini con la ficha de Pío.
+- **Pío:** el dibujo del nido en alta resolución, o hacer de nuevo sus 6 páginas en Gemini con
+  el Pío de la portada (lo propuso Claude).
 - **Que Yesid decida:**
   - si sigue con el Gemini de la cuenta del hospital o pasa a una cuenta personal;
   - si los fondos de Tito, Chiga y Sami van sencillos, como los de Pío, o llenos, como los de
     Paco.
-- **Las páginas de los cuentos 3, 4 y 5** (Tito, Chiga y Sami). Al final, la cubierta con el
-  número real de páginas.
+- **Las páginas de los cuentos 3, 4 y 5** (Tito, Chiga y Sami): las fichas ya están. Al final,
+  la cubierta con el número real de páginas.
 
 #### LO QUE SIGUE
 
-- Con las tres fichas y la portada de los cinco: revisarlas, poner la portada nueva en la
-  cubierta y sacar otra vez el PDF.
-- Después, las 6 páginas de cada cuento nuevo, empezando por Tito, con las indicaciones en el
-  chat (G-54).
+- Las 6 páginas de Tito y su hoja de objetos, con la ficha nueva. Las indicaciones van en el
+  chat (G-54), apenas diga si el fondo va sencillo o lleno. Después, Chiga y Sami.
+- Al final, sacar la cubierta con el número real de páginas.
