@@ -7575,6 +7575,18 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* así. *(23-11-2026 · lo propuso Claude · decide Yesid ·
   `bitacora/2026-11-23_1003_las-fa-ya-no-caen-en-tarifas-por-el-encabezado-del-dgh.md`)*
+- **P-242 · El nombre de los pantallazos en `<GI>\SOPORTES\`.** Con el
+  GI-33-5738-2026, Yesid pidió: «necesito de estas quitarles el numero al final
+  que solo quede el prefijo y numero de factura». Es decir, `HUS570247.png` y no
+  `HUS570247_20261123_102904.png`, que es como los guarda el robot del SIMED.
+  - Lo que se pregunta: si es para todos los GI. En ese caso, el comando de la
+    carpeta del GI los copiaría ya con ese nombre.
+  - El PDF del GI no cambia: su pie toma el número de factura del nombre, y
+    ese número es el mismo.
+
+  *Mientras tanto:* se renombran solo cuando lo pida. *(23-11-2026 · chat ·
+  decide Yesid ·
+  `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
 
 ### ADRES y demás
 

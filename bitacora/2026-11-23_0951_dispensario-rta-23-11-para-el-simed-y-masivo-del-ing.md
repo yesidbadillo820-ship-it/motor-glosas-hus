@@ -174,6 +174,17 @@ codigo GI-33-5738-2026 al pie y caratula».
 - El GI no quedó escrito en el control del mes de Cartera. Para eso hace falta
   `armar_gi_notificacion.py` con un filtro por lista de facturas, que se le
   ofreció.
+- Después pidió dejar los 56 pantallazos con el nombre corto: «necesito de
+  estas quitarles el numero al final que solo quede el prefijo y numero de
+  factura».
+  - Se le dio el comando que los renombra de `HUS570247_20261123_102904.png`
+    a `HUS570247.png` y corrige igual `lista_evidencias.txt`. Si ya existe un
+    archivo con el nombre nuevo, no lo pisa y lo avisa.
+  - Uno ya venía a medias, `HUS570052_20261123.png`, sin la hora: queda igual
+    que los demás.
+  - El PDF no se rehace: su pie toma el número de factura del nombre, y es el
+    mismo.
+  - Si es para todos los GI quedó como P-242.
 
 #### PENDIENTE
 
