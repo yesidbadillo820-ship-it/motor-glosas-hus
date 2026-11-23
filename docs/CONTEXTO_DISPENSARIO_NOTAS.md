@@ -278,6 +278,40 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
 - Si falta el archivo (el acta o el reporte) o la carpeta de los PDF, el bot
   lo dice y para. Antes se caía con un error de Python.
 
+**Sin ningún Excel, con los PDF (23-11-2026, acta 918).** Esa noche llegaron
+las notas con un Excel propio (`NOTAS.xlsx`), que no tenía ni el formato del
+acta ni el del reporte, y hubo que armar a mano un reporte para el bot. Los
+PDF CRRPNota ya traen todo lo que el bot usa: el consecutivo, el estado, la
+naturaleza, el valor, el tercero, la factura y la observación que nombra el
+acta. Yesid lo pidió así: «si hagalo, que lea las notas de los PDF».
+
+    cd C:\motor-glosas\repo
+    py tools\notas_acta_dispensario.py --desde-los-pdf --numero-acta 918 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+
+- Entran las notas crédito «Confirmado» del Dispensario (tercero 901541137)
+  cuya observación nombra el acta. Es la misma regla del reporte del DGH.
+- Una del acta que siga «Registrado», que sea débito o de otro tercero sale
+  con un «OJO» y no entra. Las que no nombran el acta se cuentan en una línea.
+- El valor de la nota (XML) se compara con el valor de su PDF.
+- Si la misma nota viene en dos PDF, se usa la primera y se avisa.
+
+**Un PDF con muchas notas.** El CRRPNota.pdf de un rango de fechas trae todas
+las notas juntas: el del 23-11 traía 120 notas en 137 hojas, y esa tarde hubo
+que partirlo a mano. Desde ese día el bot lo parte solo, en las tres formas
+de correrlo:
+- Cada hoja del reporte repite el consecutivo de su nota. Así se juntan las
+  hojas de una nota de dos o tres hojas.
+- A la carpeta de la nota se copian solo sus hojas, sin cambios.
+- Con `--desde-los-pdf` basta con poner ese PDF en la carpeta `--pdfs`: el
+  bot toma las del acta y cuenta las demás.
+- Con el PDF de 137 hojas tarda medio minuto en leerlo.
+
+Se comprobó con los PDF reales del acta 918. Con los 22 PDF sueltos dio
+22 facturas por $33.401.492, el total del Excel de Yesid. Con el CRRPNota.pdf
+de 137 hojas dio las 17 del paquete de esa tarde, por $26.125.821, y la nota
+de prueba quedó con su única hoja. Lo prueban
+`tests/test_tools/test_notas_acta_desde_los_pdf.py`.
+
 Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
 `--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`
 (nunca `--todas`, DS-23). A las dos corridas se les pone

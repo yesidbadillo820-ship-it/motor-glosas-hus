@@ -107,11 +107,10 @@ faltaba. Las 22 notas, por $33.401.492, están enviadas y con su prueba
 
 #### LO QUE SIGUE
 
-- Lo propone Claude: que `notas_acta_dispensario.py` lea la lista de notas
-  directamente de los PDF CRRPNota, sin Excel. Los PDF ya traen todo lo que
-  usa del reporte: consecutivo, estado, naturaleza, valor, factura y la
-  observación con el acta. Así no hace falta armar un reporte a mano cuando
-  llegue otro Excel como este. Falta que Yesid diga si se hace.
+- ~~Lo propone Claude: que `notas_acta_dispensario.py` lea la lista de notas
+  directamente de los PDF CRRPNota, sin Excel.~~ Yesid dijo «si hagalo, que
+  lea las notas de los PDF», y se hizo esa misma noche: ver la nota
+  `2026-11-23_1738_notas-de-un-acta-la-lista-sale-de-los-pdf.md`.
 - Los scripts que armaron el paquete están en el scratchpad de la sesión
   (`notas_2311c/scripts/`: `leer_pdfs.py` y `armar_918_nuevas.py`). No se
   commitean, porque llevan datos reales.
