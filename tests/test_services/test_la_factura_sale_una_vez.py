@@ -253,14 +253,15 @@ class TestElMismoConceptoVariasVeces:
 # ── 2. Las que ya salían aparte ──────────────────────────────────────────────
 
 
-def _vieja(db, concepto, *, texto=None, hace_dias=3, dictamen=None) -> GlosaRecord:
+def _vieja(db, concepto, *, texto=None, hace_dias=3, dictamen=None, valor=None,
+           etapa="INICIAL") -> GlosaRecord:  # fmt: skip
     """Una glosa como las que creaba «Analizar» antes del 23-11: aparte, sin enlace."""
     g = GlosaRecord(
         eps="SURA EPS",
         factura=FACTURA,
         codigo_glosa=concepto.codigo_glosa,
-        valor_objetado=concepto.valor_objetado,
-        etapa="INICIAL",
+        valor_objetado=concepto.valor_objetado if valor is None else valor,
+        etapa=etapa,
         estado="RESPONDIDA",
         texto_glosa_original=texto if texto is not None else _texto_de_la_caja(concepto),
         dictamen=dictamen or _escrito(0, "VIEJA"),
@@ -303,25 +304,65 @@ class TestLasQueYaSalianAparte:
         _analizar(db, c1, _escrito(1))
         assert len(_de_la_factura(db)) == antes  # la vieja se reescribe; ninguna se borra
 
-    def test_con_otro_texto_no_se_toca(self, db, libro):
-        """Otro texto puede ser otra glosa: no se adivina."""
+    def test_con_otro_texto_y_otro_valor_no_se_toca(self, db, libro):
+        """Otro texto y otro valor pueden ser otra glosa: no se adivina."""
         c1 = _conceptos(db, libro)[0]
-        otra = _vieja(db, c1, texto="CL0101 - OTRO TEXTO ESCRITO A MANO")
+        otra = _vieja(db, c1, texto="CL0101 - OTRO TEXTO ESCRITO A MANO", valor=99000.0)
         _analizar(db, c1, _escrito(1))
         db.refresh(otra)
         assert otra.estado == "RESPONDIDA" and otra.responde_concepto_id is None
 
-    def test_si_dos_conceptos_dan_el_mismo_texto_no_se_adivina(self, db, libro):
-        """Los dos VDRL tienen los mismos datos: el texto no dice de cuál era."""
+    def test_con_otro_texto_y_el_mismo_valor_si(self, db, libro):
+        """Ningún otro concepto tiene CL0101 por $210.100: es de este concepto.
+        Así quedaron la #9475 y la #9477 de la HUS0000574652."""
+        c1 = _conceptos(db, libro)[0]
+        otra = _vieja(db, c1, texto="CL0101 - PEGADO A MANO EN ANALIZAR GLOSA")
+        _analizar(db, c1, _escrito(1))
+        db.refresh(otra)
+        assert otra.estado == OCULTA and otra.responde_concepto_id == c1.id
+
+    def test_una_respuesta_a_la_ratificacion_no_se_junta_con_la_primera(self, db, libro):
+        c1 = _conceptos(db, libro)[0]
+        ratificada = _vieja(db, c1, etapa="RATIFICACION")
+        _analizar(db, c1, _escrito(1))
+        db.refresh(ratificada)
+        assert ratificada.estado == "RESPONDIDA" and ratificada.responde_concepto_id is None
+
+    def test_con_dos_conceptos_iguales_espera_a_que_los_dos_tengan_respuesta(self, db, libro):
+        """Las dos VDRL tienen el mismo código y el mismo valor: no se sabe de cuál
+        era cada vieja. Con el primero contestado siguen a la vista; con los dos,
+        sobran, sean de cuál sean."""
         c2, c3 = _conceptos(db, libro)[1:]
-        assert _texto_de_la_caja(c2) == _texto_de_la_caja(c3)
-        vieja = _vieja(db, c2)
+        viejas = [_vieja(db, c2, hace_dias=2), _vieja(db, c3, hace_dias=1)]
         r2 = _analizar(db, c2, _escrito(2))
+        for v in viejas:
+            db.refresh(v)
+            assert v.estado == "RESPONDIDA" and v.responde_concepto_id is None
         r3 = _analizar(db, c3, _escrito(3))
-        db.refresh(vieja)
-        assert vieja.estado == "RESPONDIDA" and vieja.responde_concepto_id is None
+        for v in viejas:
+            db.refresh(v)
+            assert v.estado == OCULTA
         assert r2.glosa_id != r3.glosa_id  # cada VDRL con la suya
-        assert vieja.id not in (r2.glosa_id, r3.glosa_id)
+        db.refresh(c2)
+        db.refresh(c3)
+        assert "NÚMERO 2" in c2.dictamen_html and "NÚMERO 3" in c3.dictamen_html
+
+    def test_la_factura_de_sura_queda_una_sola_vez(self, db, libro):
+        """Lo que había en el PC el 23-11 (consulta de Yesid): #9475 y #9477 del
+        concepto 1 con etapa INICIAL; #9533 a #9535 del lote, con RESPUESTA. Se
+        vuelve a analizar con «Analizar todos»: en la bandeja queda la del libro."""
+        c1, c2, c3 = _conceptos(db, libro)
+        _vieja(db, c1, texto="CL0101 - TEXTO PEGADO", hace_dias=6)
+        _vieja(db, c1, texto="CL0101 - OTRO TEXTO PEGADO", hace_dias=5)
+        _vieja(db, c1, etapa="RESPUESTA", hace_dias=1)
+        _vieja(db, c2, etapa="RESPUESTA", hace_dias=1)
+        _vieja(db, c3, etapa="RESPUESTA", hace_dias=1)
+        assert len(_ids_en_la_bandeja(db)) == 6
+        for c in (c1, c2, c3):
+            _analizar(db, c, _escrito(1, c.oid_dgh))
+        assert _ids_en_la_bandeja(db) == [libro.id]
+        db.refresh(libro)
+        assert libro.veredicto_radicar == "LISTO"
 
     def test_una_ya_radicada_en_la_eps_no_se_toca(self, db, libro):
         c1 = _conceptos(db, libro)[0]

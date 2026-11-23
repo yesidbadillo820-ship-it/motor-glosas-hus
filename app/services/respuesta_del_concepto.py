@@ -26,10 +26,12 @@ CÓMO QUEDA.
      duplicadas (PN-62): no se cuenta aparte ni sale en la bandeja. La que sale
      es la del libro, una sola vez, con todos sus conceptos.
   4. Las que ya contestaban ese mismo concepto aparte, sin decirlo (antes de
-     hoy), se enlazan y se ocultan también, si son de la misma factura, del
-     mismo código y con el mismo texto de este análisis. Si otro concepto de la
-     factura tiene los mismos datos, el texto no dice de cuál era, y no se toca
-     ninguna: no se adivina.
+     hoy), se enlazan y se ocultan también: de la misma factura, del mismo
+     código, de la misma vuelta (primera respuesta o ratificación), y con el
+     mismo texto de este análisis o el mismo valor del concepto. Si otros
+     conceptos de la factura tienen el mismo código y el mismo valor, no se sabe
+     de cuál era cada una: se ocultan solo cuando todos esos conceptos ya tienen
+     su propia respuesta (`las_que_ya_lo_contestaban`).
   5. La glosa del libro queda al día: RESPONDIDA cuando todos sus conceptos
      tienen respuesta, y LISTO solo si todos están listos. Si a uno le falta la
      respuesta, queda NO LISTO y dice cuál.
@@ -47,7 +49,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Any, Iterable, Optional
 
-from sqlalchemy import event
+from sqlalchemy import event, func
 from sqlalchemy.orm import Session, attributes
 
 from app.core.tz import ahora_utc
@@ -139,61 +141,88 @@ def glosa_que_lo_contesta(db: Session, concepto: ConceptoGlosaRecord) -> Optiona
     )
 
 
-def _datos(c: ConceptoGlosaRecord) -> tuple:
-    return (
-        (c.codigo_glosa or "").strip().upper(),
-        (c.nombre_glosa or "").strip(),
-        (c.cups_codigo or "").strip(),
-        (c.cups_descripcion or "").strip(),
-        round(float(c.valor_objetado or 0), 2),
-        (c.observacion_eps or "").strip(),
-    )
+def _de_ratificacion(*valores: Any) -> bool:
+    return any("RATIF" in str(v or "").upper() for v in valores)
 
 
-def tiene_gemelo(db: Session, concepto: ConceptoGlosaRecord) -> bool:
-    """¿Otro concepto de la misma glosa del libro tiene los mismos datos? Entonces
-    el texto que arma la pantalla es igual para los dos."""
-    for otro in (
-        db.query(ConceptoGlosaRecord)
+def _llave_del_concepto(c: Any) -> tuple:
+    from app.services import fecha_de_recepcion_del_libro as _fechas
+
+    return (_fechas._codigo(c.codigo_glosa), round(float(c.valor_objetado or 0)))
+
+
+def los_de_la_misma_llave(db: Session, concepto: ConceptoGlosaRecord) -> list[ConceptoGlosaRecord]:
+    """Los conceptos de la misma glosa del libro con el mismo código y el mismo
+    valor (él incluido). Si son varios, una glosa vieja con ese código y ese
+    valor puede ser de cualquiera de ellos."""
+    llave = _llave_del_concepto(concepto)
+    return [
+        c
+        for c in db.query(ConceptoGlosaRecord)
         .filter(ConceptoGlosaRecord.glosa_id == concepto.glosa_id)
-        .filter(ConceptoGlosaRecord.id != concepto.id)
+        .order_by(ConceptoGlosaRecord.id)
         .all()
-    ):
-        if _datos(otro) == _datos(concepto):
-            return True
-    return False
+        if _llave_del_concepto(c) == llave
+    ]
 
 
 def las_que_ya_lo_contestaban(
-    db: Session, concepto: ConceptoGlosaRecord, texto: Optional[str]
+    db: Session, concepto: ConceptoGlosaRecord, texto: Optional[str], etapa: str = ""
 ) -> list[GlosaRecord]:
     """Las glosas que ya contestaban este concepto aparte, sin decirlo: las de
-    antes del 23-11. Son de la misma factura, tienen el mismo código y el MISMO
-    texto de este análisis, están a la vista y en juego, y no tienen conceptos
-    propios. La más nueva primero. Si otro concepto de la factura da el mismo
-    texto, ninguna: no se sabe de cuál era."""
+    antes del 23-11. La más nueva primero. No se adivina:
+      - están a la vista y en juego, sin enlace y sin conceptos propios;
+      - son de la misma factura y tienen el mismo código;
+      - son de la misma vuelta que este análisis: una respuesta a la
+        ratificación no se junta con una primera respuesta;
+      - y son de este concepto: tienen el MISMO texto de este análisis o, si
+        ningún otro concepto de la glosa del libro tiene el mismo código y el
+        mismo valor, el mismo valor.
+    Si varios conceptos tienen el mismo código y el mismo valor (las dos VDRL de
+    la HUS0000574652), no se sabe de cuál era cada glosa vieja. Entonces se
+    juntan solo cuando todos esos conceptos ya tienen su propia respuesta: ahí
+    las viejas sobran, sean de cuál sean."""
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
     from app.services import bandeja_glosas
     from app.services import fecha_de_recepcion_del_libro as _fechas
 
-    if not (texto or "").strip() or tiene_gemelo(db, concepto):
+    codigo, valor = _llave_del_concepto(concepto)
+    if not codigo:
         return []
-    factura = _fechas._canonica(concepto.factura)
-    codigo = _fechas._codigo(concepto.codigo_glosa)
+    iguales = los_de_la_misma_llave(db, concepto)
+    if any(glosa_que_lo_contesta(db, c) is None for c in iguales if c.id != concepto.id):
+        return []
+    libro = db.get(GlosaRecord, concepto.glosa_id)
+    facturas = {
+        str(f).strip().upper()
+        for f in (concepto.factura, getattr(libro, "factura", None))
+        if str(f or "").strip()
+    }
+    if not facturas:
+        return []
+    canonica = _fechas._canonica(concepto.factura or libro.factura)
     filas = (
         db.query(GlosaRecord)
         .filter(_NO_OCULTA_POR_DUPLICADA)
         .filter(bandeja_glosas.en_juego())
         .filter(GlosaRecord.responde_concepto_id.is_(None))
-        .filter(GlosaRecord.texto_glosa_original == texto)
+        .filter(func.upper(func.trim(GlosaRecord.factura)).in_(sorted(facturas)))
         .filter(GlosaRecord.id != concepto.glosa_id)
         .order_by(GlosaRecord.id.desc())
         .all()
     )
+    ratificacion = _de_ratificacion(etapa)
+    texto = (texto or "").strip()
     filas = [
         g
         for g in filas
-        if _fechas._canonica(g.factura) == factura and _fechas._codigo(g.codigo_glosa) == codigo
+        if _fechas._canonica(g.factura) == canonica
+        and _fechas._codigo(g.codigo_glosa) == codigo
+        and _de_ratificacion(g.etapa, g.estado) == ratificacion
+        and (
+            (texto and (g.texto_glosa_original or "").strip() == texto)
+            or round(float(g.valor_objetado or 0)) == valor
+        )
     ]
     if not filas:
         return []

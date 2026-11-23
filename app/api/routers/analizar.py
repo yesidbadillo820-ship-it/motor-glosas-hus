@@ -2299,7 +2299,9 @@ async def _persistir_y_responder(
             else _rdc.concepto_que_nombra_el_texto(db, tabla_excel, numero_factura)
         )
         if concepto_del_libro is not None:
-            ya_lo_contestaban = _rdc.las_que_ya_lo_contestaban(db, concepto_del_libro, tabla_excel)
+            ya_lo_contestaban = _rdc.las_que_ya_lo_contestaban(
+                db, concepto_del_libro, tabla_excel, etapa
+            )
             existente = _rdc.glosa_que_lo_contesta(db, concepto_del_libro) or (
                 ya_lo_contestaban[0] if ya_lo_contestaban else None
             )
