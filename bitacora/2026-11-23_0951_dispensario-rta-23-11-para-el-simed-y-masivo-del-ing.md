@@ -174,15 +174,17 @@ en el repositorio, porque trae datos reales.
 - Las 2 parciales:
   - completar y confirmar los trámites 197431 y 197469 en el DGH;
   - las notas de lo aceptado ($852.962 y $426.481);
-  - con su número, el robot con el Excel de PARCIALES y `--pantalla rta-glosa`.
+  - con su número, el robot con el Excel de PARCIALES y `--pantalla rta-glosa`;
+  - ojo: el Excel de la HUS0000574667 hay que rehacerlo antes, con la foto de
+    su grilla del SIMED (ver `bitacora/2026-11-23_1115_…`).
 - Lo que sigue abierto de los lotes del 11, 13 y 19-11 (ver sus notas).
 
 #### LO QUE SIGUE
 
 - Que `gen_lote.py` reparta de una vez lo que el DGH juntó, con los «$valor»
   de las copias de la observación. Así el Excel sale en el orden del SIMED, y
-  se ahorra la vuelta de OBJECION_NO_CUADRA. Quedó propuesto como tarea
-  aparte.
+  se ahorra la vuelta de OBJECION_NO_CUADRA. Se hizo el mismo 23-11
+  (`bitacora/2026-11-23_1115_…`).
 
 #### CHANGELOG
 
