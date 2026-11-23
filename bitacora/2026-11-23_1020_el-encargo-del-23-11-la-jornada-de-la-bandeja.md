@@ -93,10 +93,24 @@ deshacer.
     del navegador se cae, porque no borra.
 
 #### PENDIENTE
-- **La copia `D:\motor-glosas\opencode`.** Yesid mandó revisar si los tres archivos
-  están (`Test-Path`, la rama, `git status` y si `origin/motor-glosas` es ancestro).
-  Desde la nube no se puede correr, porque esta sesión no tiene carpetas del PC.
-  Falta que él pegue la salida.
+- **La copia `D:\motor-glosas\opencode` (revisada el 23-11 con la salida de Yesid).**
+  - Está en la rama `opencode/informe-sep-oct-giron`, que no trae `origin/motor-glosas`
+    (`ancestro=1`). Su último commit en GitHub es del 22-10, de antes de la página
+    nueva.
+  - Por eso `static\v2` no existe y los tres archivos dan `False`. Nunca estuvieron en
+    esa rama: `git log --diff-filter=D` no muestra ningún borrado.
+  - No hay ningún archivo modificado. Los «3 archivos modificados sin commit» del
+    encargo no son de esta copia. P.3 no tiene nada que commitear, y no hay nada que
+    rescatar.
+  - Para trabajar ahí se sale de lo de hoy:
+    `git switch -c opencode/<tema> origin/motor-glosas`.
+  - Hay archivos sin versionar que no están en GitHub. Si no se suben, ninguna otra
+    sesión los ve. No se han leído:
+    - `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`;
+    - `AGENTS claude.md`;
+    - la carpeta `BITACORA_OPENCODE/`.
+  - Ese día también corrió `conectar_claude.py`, que no es del repositorio y cambió
+    `claude_desktop_config.json` de la app de escritorio.
 - **Lo que tiene que contestar Yesid:**
   - T0.3: ¿«Abiertas» siempre, o la pestaña de esa visita?
   - Sección 13 del encargo:
