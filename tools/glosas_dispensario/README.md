@@ -30,7 +30,9 @@ Guía operativa del flujo: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
   antes de correr el robot), «CONFRONTAR CON LA HC» (la glosa que cuestiona el
   código facturado frente a la historia clínica: sube defendida y se mira
   antes) y «CONTROL» (todas las objeciones, para cuadrar al peso). Detalle:
-  `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`, punto 10.
+  `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`, punto 10. Desde el 23-11-2026, el
+  concepto donde el DGH juntó varias glosas que el SIMED tiene por separado
+  sale en una fila por glosa (punto 12 de esa guía).
 - **`diagnosticar_soportes.py`** — solo lectura (P-117, 27-10-2026). Mide por
   qué el paso 3b del bot del lote no halla en los PDF los soportes que nombra
   la respuesta: qué PDF tiene cada factura, cuántas páginas tienen texto, en qué
@@ -61,6 +63,10 @@ Guía operativa del flujo: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
   Valor Aceptado (0) | Cod Respuesta (RE9901) | Detalle Respuesta`; hoja
   "Respuestas Glosa".
 - La numeración `# Objeción` es **1..N por factura en el orden del export**
-  (el portal numera por línea de concepto, no por trámite `Oid`).
+  (el portal numera por línea de concepto, no por trámite `Oid`). Excepción
+  (23-11-2026): si la observación de un concepto trae varias copias, cada una
+  con su «$valor», y suman exacto el valor del concepto, cada copia es una
+  objeción del SIMED y las siguientes se corren de número
+  (`glosas_que_junto_el_dgh` en `glosa_motor.py`).
 - Apertura exacta: `ESE HUS NO ACEPTA LA GLOSA APLICADA A LA FACTURA …`.
 - Solo entidad Dispensario/DSE Ejército; las demás se omiten.

@@ -687,6 +687,29 @@ decida (mandamiento 9 de `CLAUDE.md`).
   `app/services/soportes_autodiscovery_service.py`,
   `app/services/soportes_reindex_scheduler.py` ·
   `bitacora/2026-11-19_0849_el-reanalisis-que-se-cortaba-y-el-indice-que-se-rearmaba-en-.md`)*
+- **G-51 · Una batería que se muere no vale, y se anota el número real.** *Lo
+  propuso Claude; no es decisión de Yesid. Así lo pidió marcar él el 23-11-2026.*
+  Salió de un mensaje del chat de ese día sobre la batería.
+  - Una batería que se corta, por memoria o por lo que sea, no cuenta ni como
+    VERDE ni como ROJO. Se vuelve a correr con menos procesos.
+  - En la bitácora y en el PR van:
+    - los números que dio pytest: pasaron, saltadas y fallaron;
+    - qué comprobación falló, si dio ROJO;
+    - sobre qué versión corrió.
+
+    No basta con la palabra.
+
+  *(23-11-2026 · lo propuso Claude ·
+  `bitacora/2026-11-23_1020_el-encargo-del-23-11-la-jornada-de-la-bandeja.md`)*
+- **G-52 · Cada tema sale de `origin/motor-glosas`.** *Lo propuso Claude; no es
+  decisión de Yesid. Así lo pidió marcar él el 23-11-2026.* Salió del mismo
+  mensaje del chat, sobre T3.2 del encargo.
+  - Cada tema se trabaja en su propia rama, que sale de `origin/motor-glosas` y
+    no de otro tema que todavía no se fusionó.
+  - Si de verdad depende de otro, se dice por escrito qué depende de qué, y se
+    fusionan en ese orden.
+
+  *(23-11-2026 · lo propuso Claude · la misma bitácora)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2412,6 +2435,28 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **OT-14 · SIIFA Socorro: lo nuevo se revisa por fecha, no con la bajada completa.**
+  La frase es de Yesid, del 27-10-2026: **«entonces por fecha»**. La anotó la sesión
+  de OpenCode en su bitácora de ese día
+  (`bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`). La dijo
+  cuando le mostraron lo que OpenCode midió en el portal:
+  - la bajada completa de Socorro se cortaba a los 2.250 registros;
+  - mes por mes tardaba 26 segundos por página, y eran 1.442 páginas, más de 10
+    horas;
+  - el filtro por fecha de creación respondía rápido.
+
+  → *Sin preguntar:* cada mañana se baja lo creado desde la fecha del último
+  chequeo, con
+  `py tools\siifa_reporte_seguimientos.py --ips SOCORRO --desde AAAA-MM-DD --salida …`.
+  El comando lo dejó escrito OpenCode en la misma nota.
+  - *Lo dejó escrito OpenCode, no es decisión de Yesid:* si algún día hace falta
+    la bajada completa del histórico, se corre de noche y sin otros bots. Puede
+    durar horas, y si se corta no se retoma.
+
+  *(27-10-2026 · frase de Yesid, anotada por la sesión de OpenCode ·
+  `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`. La nota
+  estaba sin subir en `D:\motor-glosas\opencode`. Se rescató y se anotó aquí el
+  23-11-2026; ese día el chat precisó quién la había anotado.)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
