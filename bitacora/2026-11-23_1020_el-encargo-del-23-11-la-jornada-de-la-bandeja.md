@@ -117,10 +117,22 @@ deshacer.
       decisión: «entonces por fecha» es frase de Yesid del 27-10-2026, anotada por
       la sesión de OpenCode. Lo que deja pendiente, las 303 de Sanitas, se cargó el
       03-11 y entró, según las bitácoras del 03-11 y del 17-11.
-    - **`AGENTS claude.md`: no se sube** hasta saber qué es. No está en ninguna rama
-      de GitHub. Parece una copia suelta de `AGENTS.md` con un espacio en el nombre.
-      Se le pidió a Yesid comparar su tamaño y su huella (`git hash-object`) con
-      `AGENTS.md` y `CLAUDE.md` antes de tocarlo.
+    - **`AGENTS claude.md`: no se sube.** Se identificó el 23-11 con la salida que
+      pegó Yesid:
+      - **no es una copia del `AGENTS.md` del repositorio.** Tiene 31.463 bytes, del
+        21-10 a las 2:07 p. m., con la huella `0b30b12c…`. El `AGENTS.md` de esa copia
+        tiene 9.345 bytes y la huella `4a5b1a1f…`, idéntica a la de GitHub;
+      - es un borrador de un «archivo de contexto para OpenCode», armado con la
+        memoria y los chats de Claude de julio a octubre;
+      - **trae datos personales**: nombre, cargo y NIT de la empresa. **El nombre
+        que trae no es el de Yesid**: puede ser el perfil de otra persona. Por eso no
+        se copia aquí;
+      - cuatro minutos después se guardó `BITACORA_OPENCODE/AGENTS.md`, de 32.770
+        bytes y otra huella (`d7bea7cc…`). Muy probable, sin comprobar: es la versión
+        siguiente del mismo borrador.
+
+      Lo que sirve de ahí ya vive en `CLAUDE.md`, `AGENTS.md`, el registro y la
+      bitácora. Lo que se haga con esos dos archivos lo decide Yesid; no se tocan.
     - **`BITACORA_OPENCODE/`: no se sube.** Tiene un `AGENTS.md` de 32.770 bytes y la
       carpeta `anexo`, del 21-10. El `AGENTS.md` de GitHub tiene 9.345 bytes.
   - Ese día también corrió `conectar_claude.py`, que no es del repositorio y cambió
