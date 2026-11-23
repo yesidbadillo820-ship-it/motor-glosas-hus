@@ -693,6 +693,9 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 .fx-banda-cab .v2-ico { width: 20px; height: 20px; }
 .fx-banda-cab h2 { margin: 0; font-size: calc(1.14rem * var(--letra, 1)); font-weight: 700; letter-spacing: -0.01em; }
 .fx-confianza { margin-left: auto; font-family: var(--font-mono); font-size: calc(.79rem * var(--letra, 1)); font-weight: 600; }
+/* PN-80: lo que decidió el piloto automático de un borrador, en la banda. */
+.fx-piloto { margin: 8px 0 0; padding: 8px 10px; border-radius: var(--r); background: var(--st-verde-fondo, #ecfdf5); color: var(--text); font-size: calc(.86rem * var(--letra, 1)); }
+.fx-piloto-ocr { background: var(--st-ambar-fondo, #fef3c7); }
 /* P-236.4 (PN-79): el «¿Qué es?» de la Confianza, que abre un recuadro debajo. */
 .fx-confianza { position: relative; }
 .fx-que-es { display: inline-block; margin-left: 6px; }

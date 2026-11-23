@@ -11,7 +11,9 @@ lista de la Bandeja:
 - «Buscar: no busca por código de glosa» → «acepta también #8814 y el NIT».
 
 Ninguna pestaña se quitó (PN-04): las de «Más» siguen ahí, y la escogida se ve
-siempre, aunque sea de esas. Lo del buscador, en el motor, se prueba también en
+siempre, aunque sea de esas. Desde el 23-11-2026 son diez: «Para aprobar», los
+borradores del piloto automático (PN-80), va detrás de «Más» cuando no hay
+ninguno y sale a la vista cuando hay (`test_para_aprobar_en_el_navegador.py`). Lo del buscador, en el motor, se prueba también en
 tests/test_api/test_bandeja_de_glosas.py.
 """
 
@@ -42,7 +44,8 @@ def test_las_cinco_a_la_vista_son_las_de_la_revision():
 
 
 def test_ninguna_pestana_se_quito():
-    """PN-04: las nueve siguen en PESTANAS; solo se esconden detrás de «Más»."""
+    """PN-04: las nueve siguen en PESTANAS; solo se esconden detrás de «Más».
+    La décima, «Para aprobar», llegó el 23-11-2026 (PN-80)."""
     for k in (
         "abiertas",
         "vencidas",
@@ -50,6 +53,7 @@ def test_ninguna_pestana_se_quito():
         "listas",
         "nolistas",
         "sin",
+        "aprobar",
         "ratificadas",
         "cerradas",
         "todas",
@@ -191,13 +195,14 @@ def test_la_pagina_no_da_errores(salida):
 def test_al_entrar_se_ven_cinco_y_mas(salida):
     s = salida["al_entrar"]
     assert s["a_la_vista"] == ["abiertas", "vencidas", "vencen", "listas", "sin"]
-    assert s["escondidas"] == ["nolistas", "ratificadas", "cerradas", "todas"]
-    assert s["mas"] == "Más (4) ▾" and s["mas_abierto"] == "false"
+    # Sin borradores, «Para aprobar» también va detrás (PN-80).
+    assert s["escondidas"] == ["nolistas", "aprobar", "ratificadas", "cerradas", "todas"]
+    assert s["mas"] == "Más (5) ▾" and s["mas_abierto"] == "false"
 
 
 def test_mas_las_muestra_todas_y_deja_el_foco(salida):
     s = salida["con_mas"]
-    assert len(s["a_la_vista"]) == 9 and s["escondidas"] == []
+    assert len(s["a_la_vista"]) == 10 and s["escondidas"] == []
     assert s["mas"] == "Menos ▴" and s["mas_abierto"] == "true"
     assert salida["foco_en_mas"] == "bj-mas"
 
@@ -205,7 +210,7 @@ def test_mas_las_muestra_todas_y_deja_el_foco(salida):
 def test_una_de_mas_escogida_se_queda_a_la_vista(salida):
     s = salida["nolistas_con_menos"]
     assert s["escogida"] == "nolistas" and "nolistas" in s["a_la_vista"]
-    assert s["mas"] == "Más (3) ▾"
+    assert s["mas"] == "Más (4) ▾"
 
 
 def test_el_enlace_a_ratificadas_la_muestra(salida):

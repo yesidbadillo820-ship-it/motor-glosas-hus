@@ -16,7 +16,12 @@ Levanta el motor de verdad, como `motor_de_prueba.py`, con:
     parece al del gestor: hasta el 20-11-2026, «Mis glosas» y la bandeja
     contaban como suyas las glosas cuyo gestor contenía el comienzo de su
     correo, y con «OTRA GESTORA» le salían a «gestor@…». Desde PN-70 la regla
-    es estricta (`GlosaRepository._condiciones_de_gestor`).
+    es estricta (`GlosaRepository._condiciones_de_gestor`);
+- con `BANDEJA_CON_BORRADORES=1` en el entorno, además, tres borradores del
+  piloto automático de FAMISANAR (PN-80, 23-11-2026): uno del gestor con su
+  escrito y lo que decidió el piloto, uno del gestor que detuvo el corte del OCR
+  (sin escrito) y uno de la otra persona. Sin la variable no se crean, y las
+  cifras de las demás pruebas no cambian.
 
 Lo usa `tests/test_frontend/test_la_bandeja_recuerda_donde_estaba.py`. Se corre así:
 
@@ -80,7 +85,7 @@ Base.metadata.create_all(bind=engine)
 
 from app.auth import get_password_hash  # noqa: E402
 from app.core.tz import ahora_utc  # noqa: E402
-from app.models.db import GlosaRecord, UsuarioRecord  # noqa: E402
+from app.models.db import AutoPilotBitacoraRecord, GlosaRecord, UsuarioRecord  # noqa: E402
 
 GESTOR = ("GESTOR DE PRUEBA", "gestor@prueba.local")
 db = SessionLocal()
@@ -142,6 +147,55 @@ for i in range(1, 6):
         gestor="OTRA PERSONA DE PRUEBA",
     )
 db.commit()
+if os.environ.get("BANDEJA_CON_BORRADORES") == "1":
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+
+    for factura, email, gestor, kw in (
+        (
+            "HUS0000940001",
+            GESTOR[1],
+            GESTOR[0],
+            {"dictamen": "<p>ESE HUS NO ACEPTA LA GLOSA: la tarifa es la del contrato.</p>"},
+        ),
+        (
+            "HUS0000940002",
+            GESTOR[1],
+            GESTOR[0],
+            {"nota_workflow": "ERROR_OCR: el OCR se cortó en la página 3 de la epicrisis"},
+        ),
+        (
+            "HUS0000940003",
+            "otra@prueba.local",
+            "OTRA PERSONA DE PRUEBA",
+            {"dictamen": "<p>ESE HUS NO ACEPTA LA GLOSA: el soporte está en la historia.</p>"},
+        ),
+    ):
+        _glosa(
+            factura,
+            "FAMISANAR",
+            "TA0801",
+            hoy,
+            email=email,
+            gestor=gestor,
+            workflow_state=ESTADO_CUARENTENA,
+            modelo_ia="groq/llama-3.3-70b-versatile",
+            **kw,
+        )
+    db.commit()
+    for g in db.query(GlosaRecord).filter(GlosaRecord.dictamen.isnot(None)).all():
+        db.add(
+            AutoPilotBitacoraRecord(
+                glosa_id=g.id,
+                decision="CANDIDATA",
+                regla_aplicada="Confianza 93% · valor bajo · riesgo BAJO",
+                confianza=0.93,
+                riesgo="BAJO",
+                soportes_analizados="[]",
+                actor="auto-pilot",
+                modelo_utilizado="groq/llama-3.3-70b-versatile",
+            )
+        )
+    db.commit()
 db.close()
 # La clave se escribe al final: es la señal de que todo quedó listo.
 (CARPETA / "clave.txt").write_text(clave, encoding="utf-8")
