@@ -533,6 +533,10 @@ revisión, no para decidir si se radica**. Eso lo dice la banda.
 | **Reasignar** | Le pasa la glosa a otro gestor. | Coordinación y administración |
 | **Eliminar (a la papelera)** | La manda a la papelera, de donde coordinación puede restaurarla. Antes dice cuál glosa es, avisa lo que hay que saber (si ya se radicó, si la entidad ya decidió…) y pide la razón, que es obligatoria (4.22). Desde el 23-11-2026 pide además escribir el número de la factura (o el de la glosa, si no tiene factura): con otro número no borra nada. Y durante 10 segundos sale **Deshacer**, que la devuelve a la bandeja con su mismo número. | Coordinación y administración |
 
+Desde el 23-11-2026, **Reasignar** y **Eliminar** siguen al final del menú, pero debajo
+de una raya con el rótulo **Zona delicada**, para que no se escojan por error. Hacen lo
+mismo de antes. El gestor no las tiene, así que tampoco ve el rótulo.
+
 **Más abajo, la ficha trae:**
 
 | Parte | Qué muestra | Botones |
