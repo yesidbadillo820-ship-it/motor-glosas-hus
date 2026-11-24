@@ -377,6 +377,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
     `--con-ia-de-pago`, y con esa orden dice antes cuántos casos van a Claude y
     cuánto costaría. **Con un comando que gaste en IA de pago se da la cuenta en
     dólares, además del tiempo.**
+- **G-54 · Lo que se copia y pega va en el chat, no en un .txt.** Yesid,
+  23-11-2026, con las indicaciones para Gemini de los cuentos para colorear:
+  «ahora que le digo desde este chat no me mande txt que no leere». → *Sin
+  preguntar:* lo que él tenga que pegar en otra herramienta (indicaciones,
+  textos, mensajes) se le da en el chat, en recuadros listos para copiar, uno
+  por paso. No se le manda en un archivo .txt.
+  *(23-11-2026 · chat de ese día ·
+  `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-investigacion-y-prue.md`)*
 
 ### 1.4 Cómo se trabaja y se entrega
 
@@ -7212,6 +7220,24 @@ cuando se le preguntaron.
     - los archivos se entregan en un ZIP en el chat.
 
   *(19-11-2026 · chat de ese día)*
+
+### 5.14 Libros para colorear (proyecto personal de Yesid, desde el 23-11-2026)
+
+No es del hospital: son libros para colorear para vender en Amazon KDP. El detalle
+está en `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-investigacion-y-prue.md`.
+
+- **LC-01 · El nombre del autor del libro es «Daniela Vega».** Yesid, 23-11-2026,
+  mientras se armaba la cubierta: «el nombre del autor sera Daniela Vega».
+  → *Sin preguntar:* va así, tal cual, en la cubierta (debajo del título y en el
+  lomo) y en el campo de autor de KDP, que tiene que decir lo mismo que la
+  cubierta.
+  *(23-11-2026 · chat de ese día)*
+- **LC-02 · Las páginas de Tito, Chiga y Sami van con fondo sencillo, como las de
+  Pío.** Yesid, 23-11-2026, cuando Claude le mostró que los dibujos de Paco llevaban
+  el doble de tinta que los de Pío: «sencillo, como en Pío». → *Sin preguntar:* las
+  indicaciones para Gemini de esas páginas piden «fondo sencillo: pocas cosas
+  grandes y mucho espacio en blanco, sin hojitas ni detalles pequeños».
+  *(23-11-2026 · chat de ese día)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

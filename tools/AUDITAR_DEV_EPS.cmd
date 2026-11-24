@@ -338,9 +338,13 @@ _MAX_LADO_OCR = 2500
 _MAX_LADO_OCR_FINO = 3600
 
 
-def _ocr_pagina(pg, dpi: int = 200) -> str | None:
+def _ocr_pagina(pg, dpi: int = 200, config: str = "") -> str | None:
     """OCR de una página (imagen). '' si no hay Tesseract/Pillow o la hoja no
-    trae letras; None si el OCR falló (falta de memoria, Tesseract caído)."""
+    trae letras; None si el OCR falló (falta de memoria, Tesseract caído).
+
+    `config`: opciones de Tesseract. El cruce de autorizaciones relee con
+    «--psm 6» (la hoja como un solo bloque), que deja cada renglón de una tabla
+    en un solo renglón de texto."""
     lang = _lang_ocr()
     if not lang:
         return ""
@@ -357,7 +361,8 @@ def _ocr_pagina(pg, dpi: int = 200) -> str | None:
         # En gris y sin pasar por PNG: un tercio de la memoria y el mismo texto.
         pix = pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csGRAY, alpha=False)
         img = Image.frombytes("L", (pix.width, pix.height), pix.samples)
-        return pytesseract.image_to_string(img, lang=lang)
+        opciones = {"config": config} if config else {}  # sin modo, la llamada de siempre
+        return pytesseract.image_to_string(img, lang=lang, **opciones)
     except Exception:
         return None
 
@@ -368,12 +373,18 @@ def _texto_pdf(
     max_ocr_pag: int = 20,
     fallas: list[str] | None = None,
     dpi: int = 200,
+    separador: str = "\n",
+    config: str = "",
 ) -> str:
     """Texto del PDF. Si una página no trae capa de texto pero sí imágenes,
     se lee con OCR (hasta max_ocr_pag páginas, que es lo lento).
 
     Lo que no se pudo leer (el PDF no abre, el OCR de una hoja falló) se anota
-    en `fallas`, para no guardar esa lectura como si el PDF no dijera nada."""
+    en `fallas`, para no guardar esa lectura como si el PDF no dijera nada.
+
+    `separador` va entre una hoja y la siguiente. El cruce de autorizaciones
+    (`cruzar_autorizaciones_eps.py`) usa «\f» para saber qué autoriza cada hoja.
+    `config` va a Tesseract (ver `_ocr_pagina`)."""
     try:
         import fitz
     except ImportError:
@@ -399,7 +410,7 @@ def _texto_pdf(
                 except Exception:
                     tiene_img = False
                 if tiene_img:
-                    t_ocr = _ocr_pagina(pg, dpi)
+                    t_ocr = _ocr_pagina(pg, dpi, config)
                     if t_ocr is None:
                         fallas.append(f"{ruta.name}: falló el OCR de la hoja {n}")
                     elif t_ocr.strip():
@@ -408,7 +419,7 @@ def _texto_pdf(
             partes.append(t)
     finally:
         doc.close()
-    return "\n".join(partes)
+    return separador.join(partes)
 
 
 # --------------------------------------------------------------------------
@@ -435,6 +446,26 @@ def _autoriz_json_bruto(s: dict) -> str:
     if valor is None:
         return "null"
     return str(valor).strip()
+
+
+def _cantidad_json(s: dict) -> float | None:
+    """La cantidad del servicio en el JSON (otros servicios y medicamentos la
+    traen; consultas y procedimientos no: cada renglón es uno). None si no hay.
+
+    En el JSON de la Res. 2275 la cantidad es un número, no un texto con
+    separadores: no hace falta un lector de pesos. Un texto que no sea un número
+    limpio queda en None (cantidad desconocida) en vez de adivinarlo."""
+    for campo in ("cantidadOS", "cantidadMedicamento"):
+        valor = s.get(campo)
+        if valor is None or isinstance(valor, bool) or valor == "":
+            continue
+        if isinstance(valor, (int, float)):
+            return float(valor)
+        try:
+            return float(str(valor).strip())
+        except ValueError:
+            continue
+    return None
 
 
 def leer_rips(ruta: Path) -> dict:
@@ -494,6 +525,16 @@ def leer_rips(ruta: Path) -> dict:
                                 "codServicio": str(s.get("codServicio") or "").strip(),
                                 "valor": s.get("vrServicio") or s.get("vrServicios") or "",
                                 "dx": str(s.get("codDiagnosticoPrincipal") or "").strip(),
+                                # para el cruce de autorizaciones por servicio
+                                "cantidad": _cantidad_json(s),
+                                "nombre": str(s.get("nomTecnologiaSalud") or "").strip(),
+                                "fecha": str(
+                                    s.get("fechaInicioAtencion")
+                                    or s.get("fechaDispensAdmon")
+                                    or s.get("fechaSuministroTecnologia")
+                                    or ""
+                                ).strip(),
+                                "fecha_egreso": str(s.get("fechaEgreso") or "").strip(),
                             }
                         )
             datos["usuarios"].append(usuario)
@@ -562,18 +603,29 @@ def _pegar_cifras(m: re.Match) -> str:
     return "".join(grupos)
 
 
-def extraer_autorizaciones(texto: str) -> list[str]:
-    """TODAS las autorizaciones del soporte, cada una reducida a sus últimos 9
-    dígitos, sin repetir y en orden de aparición."""
+def autorizaciones_en(texto: str) -> list[tuple[int, str]]:
+    """Cada vez que el soporte nombra una autorización: (dónde, sus últimos 9
+    dígitos), en orden y con las repetidas. El cruce de autorizaciones lo usa
+    para saber a qué número pertenece cada renglón de la tabla."""
     hallazgos = [(m.start(), m.group(1)) for m in _RE_AUT.finditer(texto)]
     for m in _RE_POS.finditer(texto):
         numero = _RE_NUM_AUT.search(_RE_CIFRAS_PARTIDAS.sub(_pegar_cifras, m.group(1)))
         if numero:
             hallazgos.append((m.start(), numero.group(0)))
-    vistas, out = set(), []
-    for _pos, token in sorted(hallazgos):
+    out = []
+    for pos, token in sorted(hallazgos):
         v = _ultimos9(token)
-        if v and v not in _INSTITUCIONALES and v not in vistas:
+        if v and v not in _INSTITUCIONALES:
+            out.append((pos, v))
+    return out
+
+
+def extraer_autorizaciones(texto: str) -> list[str]:
+    """TODAS las autorizaciones del soporte, cada una reducida a sus últimos 9
+    dígitos, sin repetir y en orden de aparición."""
+    vistas, out = set(), []
+    for _pos, v in autorizaciones_en(texto):
+        if v not in vistas:
             vistas.add(v)
             out.append(v)
     return out
@@ -1951,13 +2003,17 @@ def _leer_trabajo(trabajo: tuple) -> tuple[str, str, list[str]]:
     return llave, texto, fallas
 
 
-def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int):
+def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int, lector=None):
     """Entrega (llave, texto, lo que falló) de cada trabajo, a medida que van
     terminando.
 
     Si el PC no deja abrir procesos aparte, o uno se cae, lo que falte se lee
     uno por uno: nunca se pierde una lectura por intentar ir más rápido.
+
+    `lector`: la función que lee un trabajo (por defecto `_leer_trabajo`). El
+    cruce de autorizaciones pasa la suya, que guarda el texto hoja por hoja.
     """
+    lector = lector or _leer_trabajo
     hechos: set[str] = set()
     caidos = 0
     if trabajadores > 1 and len(trabajos) > 1:
@@ -1969,7 +2025,7 @@ def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int):
             with ProcessPoolExecutor(
                 max_workers=trabajadores, mp_context=contexto, initializer=_iniciar_trabajador
             ) as grupo:
-                futuros = {grupo.submit(_leer_trabajo, tr): tr[0] for tr in trabajos}
+                futuros = {grupo.submit(lector, tr): tr[0] for tr in trabajos}
                 for futuro in as_completed(futuros):
                     try:
                         llave, texto, fallas = futuro.result()
@@ -1984,7 +2040,7 @@ def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int):
         print(f"  [i] {caidos} lectura(s) en paralelo se cayeron: las leo una por una.", flush=True)
     for tr in trabajos:
         if tr[0] not in hechos:
-            yield _leer_trabajo(tr)
+            yield lector(tr)
 
 
 # --- El Excel ------------------------------------------------------------
