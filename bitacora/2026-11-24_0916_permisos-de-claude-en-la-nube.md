@@ -4,7 +4,8 @@
 de la bitácora («Destructive or Unwanted Actions»). Yesid: «permitir a todo». Se
 le preguntó qué dejar permitido y escogió «Lo del trabajo diario
 (Recomendado)»: git add, commit y push normales, la batería (verificar.sh,
-pytest, ruff) y los scripts de `tools/`. Quedó como G-54.
+pytest, ruff) y los scripts de `tools/`. Quedó como G-55: el número G-54 ya lo
+había tomado otra sesión ese mismo día.
 
 **Lo que se encontró antes de hacerlo.** La forma corriente es una regla
 `allow` en `.claude/settings.json`, pero esa regla la lee también una sesión
@@ -57,4 +58,4 @@ Con la regla, un robot de `tools/` habría corrido allí sin preguntar.
 - `.claude/settings.json` (nuevo): `permissions.deny` y el gancho `PreToolUse`
   de Bash.
 - `tests/test_tools/test_permitir_en_la_nube.py` (nuevo).
-- `docs/DECISIONES_DEL_AUDITOR.md`: G-54.
+- `docs/DECISIONES_DEL_AUDITOR.md`: G-55.

@@ -1,4 +1,4 @@
-"""Permiso para el trabajo diario de Claude, solo en la nube (G-54, 24-11-2026).
+"""Permiso para el trabajo diario de Claude, solo en la nube (G-55, 24-11-2026).
 
 Yesid, 24-11-2026. Se le preguntó qué dejar permitido para que el sistema no
 frene a Claude, como pasó tres veces con el commit de la bitácora, y escogió
@@ -35,7 +35,7 @@ import os
 import re
 import sys
 
-MOTIVO = "Trabajo diario de Claude en la nube (G-54, decisión de Yesid del 24-11-2026)"
+MOTIVO = "Trabajo diario de Claude en la nube (G-55, decisión de Yesid del 24-11-2026)"
 
 # Lo que Claude corre cada día. Cada parte del comando tiene que ser una de estas.
 _PERMITIDO = tuple(

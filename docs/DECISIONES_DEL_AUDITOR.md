@@ -758,7 +758,7 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(23-11-2026 · chat de ese día · `tools/evidencias_a_pdf.py`,
   `tools/carpeta_gi_gr.py`, `tools/glosas_dispensario/bot_lote_dispensario.py`)*
-- **G-54 · En la nube, Claude corre sin preguntar lo del trabajo diario; en el PC
+- **G-55 · En la nube, Claude corre sin preguntar lo del trabajo diario; en el PC
   sigue pidiendo permiso.** Yesid, 24-11-2026: «permitir a todo». Se le preguntó
   qué dejar permitido y escogió «Lo del trabajo diario (Recomendado)»:
   - git add, commit y push normales;

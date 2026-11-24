@@ -1,4 +1,4 @@
-"""El permiso del trabajo diario de Claude, solo en la nube (G-54, 24-11-2026).
+"""El permiso del trabajo diario de Claude, solo en la nube (G-55, 24-11-2026).
 
 Yesid escogió «Lo del trabajo diario» para que el sistema no frene a Claude, como
 pasó tres veces con el commit de la bitácora. Lo hace el gancho
