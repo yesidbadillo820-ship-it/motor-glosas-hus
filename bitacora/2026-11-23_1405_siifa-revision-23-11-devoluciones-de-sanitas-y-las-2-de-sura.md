@@ -95,6 +95,20 @@ RATIFICARON CORTO Y CONSISO».
   `SIIFA_PENDIENTE_GUANE_24NOV.xlsx` (40). Del HUS sigue sirviendo el
   anterior. «Entidad» se entendió como cada una de las tres clínicas, igual
   que en su pedido anterior.
+- Después pidió que salieran «con el formato que me pasas que nos dice el
+  motivo de la glosa y la devolucion para que sepan que responder». Se
+  rehicieron los cuatro (Socorro, Girón, Guane y HUS) con el mismo nombre. A
+  cada renglón se le agregó:
+  - la causal y su descripción;
+  - lo que escribió la EPS. Lo traen todos los renglones, y del texto se
+    quitaron las marcas «_x000D_».
+
+  Al final van tres columnas amarillas para responder: código, texto y fecha.
+  El RESUMEN dice qué significa cada código de SIIFA (devolución: RE9701,
+  RE9601 y RE9501; glosa: RE9901, RE9602, RE9702, RE9801 y RE9502). A las
+  clínicas les dice que, si ya están llenando el archivo DEVOLUCIONES del
+  23-11, sigan con ese. Los dos llevan el ID de SIIFA, así que cualquiera de
+  los dos se puede cargar.
 
 #### PENDIENTE
 - Que las clínicas devuelvan los tres archivos diligenciados, y armar el
