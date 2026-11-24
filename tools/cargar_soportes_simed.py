@@ -3,7 +3,10 @@
 Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
 (NC_<NE>_HUS<n>.pdf, XML_<NE>_HUS<n>.xml, CUV_<NE>_HUS<n>.json):
 
-1. Hace login al portal (una sola vez, mantiene sesión).
+1. Hace login al portal una vez y mantiene la sesión. Si una factura no
+   termina limpia (cualquier estado que no sea OK, YA_PROCESADA o
+   FALTAN_ARCHIVOS), cierra esa sesión y vuelve a entrar antes de la
+   siguiente: el 23-11-2026 la sesión trabada dio cinco YA_PROCESADA falsas.
 2. Por cada factura, en 3 pasadas (el portal exige re-entrar al editor
    para persistir la NC tras subir soportes):
    - PASADA 1: filtra → abre editor (lápiz) → escribe NC → Soportes NC →
@@ -14,7 +17,9 @@ Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
    - PASADA 3: vuelve a la grilla → filtra → click botón verde
      (Enviar/Finalizar, ActionExportFile2.png) de la fila → confirma el
      popup "Registro completado".
-3. Genera un reporte CSV con el estado de cada factura.
+3. Genera un reporte CSV con el estado de cada factura. Las YA_PROCESADA que
+   salen después de una falla, sin un OK en medio, llevan un aviso en el
+   detalle y se listan al final del resumen: se confirman en el SIMED.
 
 DOS PANTALLAS (`--pantalla`):
 
@@ -950,6 +955,118 @@ def abrir_factura(page: Page, factura_corta: str) -> None:
     page.wait_for_selector("text=Información General", timeout=10000)
 
 
+def abrir_factura_confirmando(page: Page, factura_corta: str, pantalla: str) -> None:
+    """Abre la factura. Si la grilla dice «No se encontraron registros», lo
+    confirma una vez con la grilla recargada antes de darla por procesada.
+
+    23-11-2026 (acta 918): después de un SIN_CONFIRMACION y un TIMEOUT, la
+    grilla dijo «No se encontraron registros» de cinco facturas que SÍ estaban
+    (338299 a 338303). Salieron YA_PROCESADA, que el reporte cuenta como bien,
+    y una segunda corrida las encontró y las envió.
+    """
+    try:
+        abrir_factura(page, factura_corta)
+        return
+    except FacturaYaProcesada:
+        logger.info("  No aparece en la grilla: la recargo y filtro otra vez para confirmarlo")
+    ir_a_pantalla(page, pantalla)
+    filtrar_por_factura(page, factura_corta)
+    abrir_factura(page, factura_corta)  # si sigue sin aparecer, ahora sí YA_PROCESADA
+
+
+# Lo que deja el navegador como estaba: después de cualquier otro estado, la
+# página puede haber quedado trabada (un modal abierto, el buscador del filtro
+# perdido) y la factura siguiente sale mal aunque esté bien (23-11-2026).
+_ESTADOS_LIMPIOS = frozenset({"OK", "YA_PROCESADA", "FALTAN_ARCHIVOS"})
+AVISO_TRAS_FALLA = (
+    "Salió después de una falla, sin ninguna factura OK en medio: "
+    "confírmela en el SIMED antes de darla por enviada."
+)
+SIN_INTENTAR = "SIN_INTENTAR"
+
+
+def sesion_nueva(browser, page: Page, user: str, password: str) -> Page:
+    """Cierra la sesión que quedó trabada y vuelve a entrar al portal, en limpio.
+
+    Es lo que arregló el lote del 23-11-2026: la segunda corrida, con un
+    navegador nuevo, encontró y envió las cinco facturas que la primera había
+    dado por procesadas. Una página nueva en la misma sesión no está probada,
+    y si el portal guarda en la sesión el estado de la grilla (lo normal en
+    GeneXus, sin comprobar en el SIMED) seguiría trabada.
+    """
+    logger.info("  Vuelvo a entrar al portal antes de la factura siguiente (la anterior falló)")
+    try:
+        page.context.close()
+    except Exception:
+        pass
+    context = browser.new_context(accept_downloads=False)
+    nueva = context.new_page()
+    nueva.set_default_timeout(20000)
+    login(nueva, user, password)
+    return nueva
+
+
+def procesar_lote(
+    page: Page,
+    carpetas: list[dict],
+    pantalla: str,
+    evidencias_dir: Path | None,
+    resultados: list[dict],
+    limpiar,
+) -> Page:
+    """Procesa las facturas una por una y deja cada resultado en `resultados`.
+
+    `limpiar(page) -> page` se llama después de cada factura que no terminó
+    limpia (ver `_ESTADOS_LIMPIOS`). Las YA_PROCESADA que llegan después de
+    una falla salen con `AVISO_TRAS_FALLA` en el detalle, todas, hasta que una
+    factura salga OK: el 23-11 fueron cinco seguidas, y solo un OK demuestra
+    que la sesión volvió a funcionar.
+
+    Si no logra volver a entrar al portal, para ahí: las que faltan quedan en
+    el reporte como SIN_INTENTAR, para correrlas otra vez con --lista.
+    """
+    tras_falla = False
+    for i, info in enumerate(carpetas, 1):
+        logger.info(
+            f"[{i}/{len(carpetas)}] nota {info['nota']} ({info['factura']}) — gestor: {info['gestor']}"
+        )
+        r = procesar_una(page, info, pantalla, evidencias_dir)
+        if r["estado"] == "YA_PROCESADA" and tras_falla:
+            r["detalle"] = " ".join(x for x in (r["detalle"], AVISO_TRAS_FALLA) if x)
+        logger.info(f"  → {r['estado']} {('— ' + r['detalle']) if r['detalle'] else ''}")
+        resultados.append(r)
+        if r["estado"] not in _ESTADOS_LIMPIOS:
+            tras_falla = True
+            try:
+                page = limpiar(page)
+            except Exception as e:
+                motivo = f"{type(e).__name__}: {str(e)[:150]}"
+                logger.error(f"  No pude volver a entrar al portal ({motivo}). Paro aquí.")
+                for resto in carpetas[i:]:
+                    resultados.append(
+                        {
+                            "nota": resto["nota"],
+                            "factura": resto["factura"],
+                            "gestor": resto["gestor"],
+                            "carpeta": str(resto["carpeta"]),
+                            "estado": SIN_INTENTAR,
+                            "detalle": "El robot paró: no pudo volver a entrar al portal "
+                            f"después de una falla ({motivo}). Córrala otra vez con --lista.",
+                        }
+                    )
+                return page
+        elif r["estado"] == "OK":
+            tras_falla = False
+        # Pequeña pausa entre facturas para no saturar
+        page.wait_for_timeout(1500)
+    return page
+
+
+def dudosas_tras_falla(resultados: list[dict]) -> list[str]:
+    """Las facturas que salieron YA_PROCESADA después de una falla."""
+    return [r["factura"] for r in resultados if AVISO_TRAS_FALLA in (r.get("detalle") or "")]
+
+
 def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas") -> str:
     """Llena el campo de la nota, sube los 3 archivos en el iframe."""
     nota = numero_para_el_portal(info, pantalla)
@@ -1491,6 +1608,23 @@ def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliad
     logger.info("  ✓ Pasada 2: NC guardada")
 
 
+def ventanita_llego_tarde(page: Page, espera_ms: int = 15000) -> bool:
+    """La ventanita de mensajes del botón verde llegó después de los primeros 15 s.
+
+    23-11-2026, HUS452537 (nota 338297 del acta 918): el portal se demoró en
+    contestar el botón verde. El robot dejó de esperar a los 15 s, y el
+    pantallazo que tomó en ese momento ya mostraba «Registro completado». Salió
+    SIN_CONFIRMACION sin pulsar Confirmar: la nota quedó enviada, pero sin
+    pantallazo de cierre.
+    """
+    try:
+        page.wait_for_selector("iframe[src*='mensajes']", timeout=espera_ms)
+    except PlaywrightTimeout:
+        return False
+    page.wait_for_timeout(1500)
+    return True
+
+
 def enviar_y_confirmar(
     page: Page,
     factura_corta: str,
@@ -1546,16 +1680,19 @@ def enviar_y_confirmar(
     except PlaywrightTimeout:
         logger.warning("  No apareció iframe de mensajes tras el botón verde")
         _screenshot_debug(page, "sin_iframe_mensajes_post_verde")
-        # Plan B: buscar un Confirmar visible en la página (popup no en iframe)
-        try:
-            page.locator(
-                "button:has-text('Confirmar'):visible, input[value='Confirmar']:visible"
-            ).last.click(timeout=3000)
-            logger.info("  Click Confirmar (sin iframe)")
-            page.wait_for_timeout(2000)
-            return "OK_SIN_IFRAME"
-        except PlaywrightTimeout:
-            return "SIN_CONFIRMACION"
+        if ventanita_llego_tarde(page):
+            logger.info("  La ventanita de mensajes llegó tarde: sigo con ella")
+        else:
+            # Plan B: buscar un Confirmar visible en la página (popup no en iframe)
+            try:
+                page.locator(
+                    "button:has-text('Confirmar'):visible, input[value='Confirmar']:visible"
+                ).last.click(timeout=3000)
+                logger.info("  Click Confirmar (sin iframe)")
+                page.wait_for_timeout(2000)
+                return "OK_SIN_IFRAME"
+            except PlaywrightTimeout:
+                return "SIN_CONFIRMACION"
 
     # 5. Leer el contenido del popup para distinguir éxito vs error. El portal
     # pinta primero el título («Información») y después el mensaje: se espera
@@ -1716,7 +1853,7 @@ def procesar_una(
         # PASADA 1: subir los soportes
         ir_a_pantalla(page, pantalla)
         filtrar_por_factura(page, factura_corta)
-        abrir_factura(page, factura_corta)
+        abrir_factura_confirmando(page, factura_corta, pantalla)
         ingresar_nota_y_subir(page, info, pantalla)
 
         # PASADA 2: re-entrar, retipear NC y guardar con Confirmar form principal.
@@ -1883,17 +2020,16 @@ def main() -> int:
 
             login(page, user, password)
 
-            for i, info in enumerate(carpetas, 1):
-                logger.info(
-                    f"[{i}/{len(carpetas)}] nota {info['nota']} ({info['factura']}) — gestor: {info['gestor']}"
-                )
-                r = procesar_una(page, info, args.pantalla, args.evidencias_dir)
-                logger.info(f"  → {r['estado']} {('— ' + r['detalle']) if r['detalle'] else ''}")
-                resultados.append(r)
-                # Pequeña pausa entre facturas para no saturar
-                page.wait_for_timeout(1500)
+            procesar_lote(
+                page,
+                carpetas,
+                args.pantalla,
+                args.evidencias_dir,
+                resultados,
+                lambda vieja: sesion_nueva(browser, vieja, user, password),
+            )
 
-            context.close()
+            # Cierra también la sesión nueva, si hubo que volver a entrar.
             browser.close()
     finally:
         escribir_reporte(resultados, args.reporte)
@@ -1906,6 +2042,12 @@ def main() -> int:
         logger.info(f"  Facturas procesadas: {len(resultados)} en {dur / 60:.1f} min")
         for k, n in sorted(resumen.items(), key=lambda kv: -kv[1]):
             logger.info(f"    {k}: {n}")
+        dudosas = dudosas_tras_falla(resultados)
+        if dudosas:
+            logger.warning(
+                f"  OJO: {len(dudosas)} YA_PROCESADA llegaron después de una falla. "
+                f"Confírmelas en el SIMED antes de darlas por enviadas: {', '.join(dudosas)}"
+            )
 
     problemas = sum(n for k, n in resumen.items() if k != "OK")
     return 0 if problemas == 0 else 1

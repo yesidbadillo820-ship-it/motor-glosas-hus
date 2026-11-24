@@ -51,8 +51,9 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..datos import ArchivoIlegible, leer_texto
 from ..dominio import Vela
@@ -348,6 +349,30 @@ class Velas:
     avisos: list[str] = field(default_factory=list)
 
 
+def zona_de_la_bolsa(meta: dict) -> tuple[tzinfo, str | None]:
+    """La hora de la bolsa con su horario de verano, y un aviso si no se pudo usar.
+
+    Yahoo marca cada vela diaria a la medianoche de Nueva York: 05:00 UTC en
+    invierno y 04:00 UTC en verano. ``gmtoffset`` es el desfase de HOY, no el
+    de cada fecha: con el de invierno (−5 h), las marcas de verano caían a las
+    11 de la noche del día anterior. Así, de marzo a noviembre cada vela salía
+    con la fecha del día anterior y la sesión abierta entraba a las cuentas
+    como si hubiera cerrado (comprobado el 23-11-2026: 800 sesiones del oro con
+    fecha de domingo desde el año 2000, unas 30 por año).
+    """
+    nombre = meta.get("exchangeTimezoneName")
+    fija = timezone(timedelta(seconds=int(meta.get("gmtoffset") or 0)))
+    if not nombre:
+        return fija, None
+    try:
+        return ZoneInfo(nombre), None
+    except (ZoneInfoNotFoundError, ValueError):
+        return fija, (
+            f"no se encontró la zona horaria «{nombre}»; en horario de verano las fechas pueden "
+            "quedar corridas un día"
+        )
+
+
 def velas_de_yahoo(contenido: bytes, nombre: str, ahora: datetime) -> Velas:
     """Convierte la respuesta de Yahoo en velas diarias, descartando lo dañado.
 
@@ -356,6 +381,9 @@ def velas_de_yahoo(contenido: bytes, nombre: str, ahora: datetime) -> Velas:
     encima del máximo del día (3.759,5). No es un error del archivo, es una
     vela que no ha terminado: se aparta como «en curso» y solo se muestra su
     último precio.
+
+    La fecha de cada vela es la de la bolsa, con su horario de verano
+    (``zona_de_la_bolsa``).
     """
     try:
         datos = json.loads(contenido)
@@ -366,8 +394,8 @@ def velas_de_yahoo(contenido: bytes, nombre: str, ahora: datetime) -> Velas:
     except (ValueError, KeyError, IndexError, TypeError) as error:
         raise FuenteCaida(f"{nombre}: Yahoo devolvió algo que no se entiende ({error}).") from error
 
-    desfase = int(meta.get("gmtoffset") or 0)
-    hoy_local = (ahora + timedelta(seconds=desfase)).date()
+    zona, aviso_zona = zona_de_la_bolsa(meta)
+    hoy_local = ahora.astimezone(zona).date()
     fin_sesion = ((meta.get("currentTradingPeriod") or {}).get("regular") or {}).get("end")
     abierta = fin_sesion is None or ahora.timestamp() < float(fin_sesion)
 
@@ -378,7 +406,7 @@ def velas_de_yahoo(contenido: bytes, nombre: str, ahora: datetime) -> Velas:
     en_curso: tuple[date, float] | None = None
     for i, marca in enumerate(marcas):
         fila = [(precios.get(k) or vacio)[i] for k in ("open", "high", "low", "close")]
-        fecha = datetime.fromtimestamp(marca + desfase, tz=UTC).date()
+        fecha = datetime.fromtimestamp(marca, tz=zona).date()
         if fecha == hoy_local and abierta:
             cierre = fila[3]
             if cierre is not None and cierre > 0:
@@ -399,7 +427,7 @@ def velas_de_yahoo(contenido: bytes, nombre: str, ahora: datetime) -> Velas:
             fecha, apertura, maximo, minimo, cierre, volumen=(precios.get("volume") or vacio)[i]
         )
 
-    avisos = []
+    avisos = [f"{nombre}: {aviso_zona}."] if aviso_zona else []
     if sin_precio:
         avisos.append(
             f"{nombre}: {sin_precio} "

@@ -173,6 +173,16 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "CONCEPTO_EN_SU_GLOSA_DEL_LIBRO_DESHECHO": (
         "Deshizo el paso de la glosa del concepto a su glosa del libro"
     ),
+    # 23-11-2026 (PN-82): Analizar deja la respuesta en su concepto.
+    "RESPUESTA_DEL_CONCEPTO": (
+        "Dejó la respuesta en su concepto, en la glosa del libro: esta no se cuenta aparte"
+    ),
+    "ASEGURADORA_GUARDADA_COMO_EPS": (
+        "Le devolvió a la aseguradora su nombre: estaba guardada como «SURA EPS»"
+    ),
+    "ASEGURADORA_GUARDADA_COMO_EPS_DESHECHO": (
+        "Deshizo el nombre de la aseguradora: vuelve a «SURA EPS»"
+    ),
     "OBJECIONES_ACLARADAS": (
         "Bajó OBJECIONES con renglones negativos o en cero que dijo haber aclarado con la entidad"
     ),

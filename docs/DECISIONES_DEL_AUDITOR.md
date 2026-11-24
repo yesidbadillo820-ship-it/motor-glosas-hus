@@ -1390,6 +1390,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
     consola (`tools/_topes_dgh.py`). Los de las demás entidades todavía no.
     *Lo propuso Claude:* ponérsela a cada uno con su próximo lote real, como
     se hizo con la regla 3. *(`bitacora/2026-11-23_1433_famisanar-el-boton-pone-el-tope-del-copago.md`)*
+  - **Solo con la misma glosa (23-11-2026).** Con el lote FAMISANAR_19_NOV
+    Yesid escribió «subi otro de famisanar y me salio mal». En la
+    HUS0000583140, FAMISANAR glosó tres servicios dos veces cada uno, por el
+    valor completo y con dos códigos distintos: las EMISIONES OTOACÚSTICAS y
+    el TAMIZAJE NEONATAL (CL0801 y SO0801) y la CONSULTA DE URGENCIAS (CL0201
+    y SO0201). Con la regla salía la segunda glosa, y el archivo quedaba
+    $474.800 por debajo de FAMISANAR. Se le preguntó y escogió «Dejar las dos
+    glosas (Recomendado)». Con códigos distintos, DGH mide cada glosa por
+    separado contra el servicio (P-82), y cada una cabe.
+    → *Sin preguntar:* la regla de los dobles solo saca el renglón cuando la
+    glosa repetida es del mismo código, como las interconsultas FA0201 del
+    11-NOV. Con códigos distintos van todas, y el archivo da el total de la
+    entidad. `verificar_objeciones_dgh` mide el tope por factura, servicio y
+    glosa. *(23-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1675,6 +1689,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - El valor de cada nota se compara con su valor en el DGH, no con el acta.
   - Que valga para las actas siguientes cuando falte el Excel lo propuso
     Claude.
+
+  **Sin ningún Excel, con los PDF de las notas** (23-11-2026, noche, acta
+  918). Esa noche las notas llegaron con un Excel propio (`NOTAS.xlsx`) que el
+  bot no leía. Claude propuso que la lista saliera de los mismos PDF CRRPNota,
+  y Yesid dijo: «si hagalo, que lea las notas de los PDF».
+  - `notas_acta_dispensario.py --desde-los-pdf --numero-acta 918 --pdfs …
+    --destino …`: entran las notas crédito confirmadas que nombran el acta, y
+    el valor de cada una se compara con el de su PDF.
+  - *Lo propuso Claude, como parte del mismo pedido:*
+    - un PDF con muchas notas (el CRRPNota.pdf de un rango de fechas) se
+      parte solo, por el consecutivo de cada hoja, también con `--acta` y
+      `--reporte-dgh`;
+    - con `--desde-los-pdf` solo entran las del tercero del Dispensario
+      (901541137), por DS-01.
   → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
@@ -2486,6 +2514,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
     → *Sin preguntar:* completar así cuando haya copago. *(23-11-2026 ·
     chat, pregunta con opciones)*
+  - **La glosa sin código va a un servicio de su clase (23-11-2026).** En el
+    lote FAMISANAR_19_NOV, tres glosas de la HUS0000583140 decían «ESTANCIA …
+    POR INOPORTUNIDAD EN VALORACION POR PSIQUIATRIA…»: la CL0101 de
+    $1.315.200, y la CL0201 y la SO0201 de $85.500. El botón las completó en
+    la VALORACION POR PSICOLOGO de $35.500, y el verificador dio ROJO. Eran 3
+    días de la INTERNACION y la CONSULTA DE URGENCIAS. *Lo propuso Claude,
+    falta que lo confirme:* el código de glosa dice la clase del servicio (01
+    estancia, 02 consulta, 06 dispositivo, 07 medicamento). Si la factura
+    tiene renglones de esa clase, se escoge entre ellos, y en la clase pesa
+    tanto que valga lo mismo como que el texto lo nombre. Con los lotes del 11
+    y del 18-NOV no cambió nada. *(`bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
   - **El botón lo hace solo (23-11-2026).** Yesid: «dale, póngaselo al botón
     de famisanar». La pantalla tiene la casilla «3. Errores de DGH
     (opcional)». Con los mismos dos archivos del lote y el de errores, el
@@ -5923,6 +5962,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       de qué concepto es.
     - Las que se peguen de ahora en adelante en «Analizar glosa» todavía quedan
       aparte: la herramienta se puede volver a correr.
+      → *Cambió el 23-11-2026 (PN-82):* ya no quedan aparte. La respuesta pasa a
+      su concepto al analizar, y la glosa queda oculta y enlazada.
 
   *(20-11-2026 · chat de ese día · `app/services/concepto_en_su_glosa_del_libro.py`,
   `tools/concepto_en_su_glosa_del_libro.py` · `bitacora/2026-11-20_0828_la-glosa-del-libro-cuenta-una-sola-vez-pn-62.md`)*
@@ -6282,6 +6323,62 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     `armar_gi_notificacion.py`, ya con el formato del 5738 (G-53).
 
   *(23-11-2026 · chat de ese día · `bitacora/2026-11-23_1436_las-dudas-del-encargo-cerradas.md`)*
+- **PN-82 · Una factura sale una sola vez en la bandeja, con lo último de cada
+  concepto.** Yesid, el 23-11-2026, con la HUS0000574652 (SURA ARL) tres veces en
+  la bandeja (la #9444 del libro, y la #9475 y la #9477 que había creado
+  «Analizar»): «corregir porque me sale tres veces en la bandeja deberia ser una
+  sola asi yo la hubiese reanalizado mil veces asi la hubiera subido por error 10
+  veces el motor debe reconocer la factura no duplicarla y siempre dejar el
+  concepto mas reciente facil de entender si yo fuera nuevo ya con solo ver esa
+  tres ya estaria perdido».
+  → *Sin preguntar:* analizar un concepto de la glosa del libro (o pegar el
+  renglón del DGH que lo nombra) no crea otra glosa en la bandeja. La respuesta
+  queda en ese concepto, siempre la más reciente, y la factura sale una vez.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - La glosa que guarda la respuesta de un concepto dice cuál concepto contesta
+      (`historial.responde_concepto_id`). Volver a analizar ese concepto
+      reescribe esa misma glosa. Queda oculta, como las de PN-62.
+    - Su escrito pasa al concepto también cuando después se re-analiza, se
+      edita, se refina o se restaura una versión.
+    - Las que ya contestaban ese concepto aparte se ocultan al analizarlo otra
+      vez. No se borra ninguna, y queda en «Auditoría». Son las de la misma
+      factura, el mismo código y la misma vuelta (una respuesta a la
+      ratificación no se junta con una primera respuesta), con el mismo texto o
+      el mismo valor del concepto.
+      - Si varios conceptos tienen el mismo código y el mismo valor (las dos VDRL
+        de la HUS0000574652), no se sabe de cuál era cada una. Se ocultan cuando
+        todos esos conceptos ya tienen su respuesta nueva: ahí sobran, sean de
+        cuál sean. Lo pidió la consulta de Yesid en el PC (#9475, #9477 y #9533 a
+        #9535).
+      - Tampoco se toca una que ya se radicó en la EPS.
+    - La glosa del libro queda RESPONDIDA cuando todos sus conceptos tienen
+      respuesta, y LISTO solo si todos están listos. Si a uno le falta, queda NO
+      LISTO y dice cuál.
+      - No se toca la que tiene decisión de la EPS, nota crédito o está
+        ratificada o extemporánea.
+      - No se toca su plata.
+    - El PDF de la ficha de la glosa del libro trae todos sus conceptos, como el
+      consolidado del lote. Los dos salen con la entidad, la factura y el
+      radicado de la glosa del libro.
+    - La portada del consolidado ya no pone la propia glosa del libro, por el
+      valor completo, entre «los conceptos que este documento no responde».
+    - PN-62 no cambia: su herramienta sigue sin tocar la glosa del libro. Ahora
+      también deja enlazada cada glosa que une, y `--deshacer` la suelta.
+    - Con la misma factura salieron otros dos defectos, y se arreglaron igual:
+      - **La entidad.** La #9444 tenía guardado «SURA EPS», y es la ARL
+        (tercero SEGUROS DE VIDA SURAMERICANA S.A., NIT 890903790). Entró antes
+        del 17-11, cuando la importación todavía confundía «SURA» con
+        «SURAMERICANA». `tools/aseguradora_guardada_como_eps.py` les pone su
+        nombre a esas glosas: sin opciones solo lee; `--piloto`, una;
+        `--arreglar`, todas; `--deshacer` lo devuelve. Además:
+        - el motor reconoce SEGUROS DE VIDA SURAMERICANA como ARL;
+        - Analizar ya no escoge la primera entidad que esté dentro del nombre.
+      - **La etapa.** RESPUESTA se mostraba como «Segunda respuesta» y es la
+        respuesta de siempre: el motor la llama «RESPUESTA A GLOSA» y la trata
+        como la primera. Ahora dice «Respuesta a la glosa».
+
+  *(23-11-2026 · chat de ese día · `app/services/respuesta_del_concepto.py` ·
+  `bitacora/2026-11-23_1630_la-factura-sale-una-sola-vez-en-la-bandeja.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -7480,10 +7577,10 @@ aquí y pasa a su frente.
   → *Resuelta el 23-11-2026* con DGH-19. Yesid: «Si definitivamente el
   servicio esta doble vez cobrado y en el excel de servicios facturados dgh
   solo esta una vez, que se tenga en cuenta el item que esta por el valor
-  total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Falta ver si,
-  cuando los dos renglones van con códigos distintos (el CL0801 y el SO0801
-  de la HUS0000573073), se queda el primero del archivo, que es lo que hace
-  hoy el guion.
+  total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Con códigos
+  distintos (el CL0801 y el SO0801 de la HUS0000573073), Yesid escogió el
+  23-11-2026 «Dejar las dos glosas» (DGH-19, lote FAMISANAR_19_NOV): van las
+  dos.
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:

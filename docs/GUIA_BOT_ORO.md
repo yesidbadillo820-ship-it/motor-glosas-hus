@@ -76,11 +76,12 @@ py -m mercados.oro medir           # ¿funcionan las estrategias de las guías?
 py -m mercados.oro riesgo --capital 1000 --riesgo 1 --stop 140
 py -m mercados.oro plan --meta 4 --perdida 10 --dias 60 --pips 50 --lotes 0.02
 py -m mercados.oro preguntar "¿por qué baja el oro si los bancos centrales compran?"
-py -m mercados.oro fuentes         # los documentos y las 50 fichas
+py -m mercados.oro fuentes         # los documentos y las 51 fichas
 py -m mercados.oro actualizar      # vuelve a bajar todo aunque la copia esté vigente
 py -m mercados.oro exportar        # la página para el celular (static/oro)
 py -m mercados.oro banco           # 1.172 variantes de estrategias medidas en el oro (sección 10)
 py -m mercados.oro fondeo DON-55-20-intradia-ambos-s2   # el reto de una cuenta de fondeo
+py -m mercados.oro videos "D:\USUARIO CARTERA\Documents\ORO HistData"   # los videos (sección 11)
 ```
 
 Opciones que sirven en casi todos:
@@ -171,6 +172,23 @@ Todas son públicas, sin clave. Dos cosas comprobadas el 19-11-2026:
 
 **La sesión de hoy**, mientras el mercado está abierto, no entra en las cuentas:
 se muestra aparte como «sin cerrar». Yahoo la manda a medio armar.
+
+**Las fechas en horario de verano (arreglado el 23-11-2026).** Yahoo marca
+cada vela a la medianoche de Nueva York: 05:00 UTC en invierno y 04:00 UTC en
+verano. El bot usaba para todo el año el desfase de invierno (−5 horas), y por
+eso, de marzo a noviembre:
+
+- cada vela salía con la fecha del día anterior (800 sesiones del oro con fecha
+  de domingo desde el año 2000, unas 30 por año);
+- la sesión abierta no se reconocía como «sin cerrar» y entraba a las cuentas
+  con su precio a medio armar.
+
+Ahora la fecha sale de la hora de la bolsa, con su horario de verano. Los
+precios no cambian. Se recupera además la sesión del 04-07-2025, que se perdía
+porque caía en la misma fecha que la del 03-07-2025. Los informes armados
+desde el 19-11-2026 no tuvieron el problema de la sesión abierta, porque ya
+era horario de invierno; lo que sí pudo salir corrido un día es la fecha de
+algún dato viejo de verano (un «peor día», por ejemplo).
 
 ---
 
@@ -270,6 +288,57 @@ Una prueba recorre la historia y comprueba, día por día, que «se cumple hoy»
 coincide con la señal que se mide: si no coincidiera, la historia que se muestra
 al lado no sería la de esa regla.
 
+### El régimen del oro (en «Hoy», antes de las posibles entradas)
+
+Lo pidió Yesid el 23-11-2026: «sí, ponga el régimen del oro en el informe del
+día». Sale del curso «Manual del trader uniactivo XAUUSD» (ficha M05). Según
+el curso, antes de buscar una entrada hay que preguntarse si el oro «tiene
+razones para desarrollar recorrido o no», y para eso lo lee en tres regímenes:
+expansión, normalización y transición. El autor los lee a ojo; el bot los mide
+con tres cuentas sobre el último mes (21 sesiones, el mismo «mes» del resto del
+informe):
+
+| Cuenta | Qué es |
+|---|---|
+| **Recorrido** | Lo que se movió el oro sumando cada día, de cierre a cierre, sin importar si subió o bajó. |
+| **Avance neto** | La diferencia entre el cierre de hoy y el de hace 21 sesiones. |
+| **Eficiencia** | Avance neto ÷ recorrido. Es 100 % si subió (o bajó) todos los días, y 0 % si fue y vino y terminó donde empezó. Es la «eficiencia» de Kaufman. |
+
+Los cortes no se inventan: los días del oro desde el año 2000 se reparten en
+tres partes iguales.
+
+- El tercio menos eficiente es **normalización**.
+- El del medio es **transición**.
+- El más eficiente es **expansión**.
+
+Los cortes quedan cerca de 13 % y 29 %, y casi no cambian entre 2000-2008,
+2009-2019 y 2020 en adelante. La página lo muestra en una barra de tres
+tercios, con una marca en el día de hoy. También dice cuántas sesiones lleva
+en ese régimen y en cuál estaba antes.
+
+Debajo va **qué pasó en el mes siguiente** a los días que estaban en el mismo
+régimen, contra un día cualquiera:
+
+- si el oro siguió en la dirección del mes anterior, y cuánto;
+- si el mes siguiente fue igual de eficiente, y cuántas veces cayó en el mismo
+  régimen.
+
+Se cuenta por episodios (rachas separadas por más de un mes), con la corrección
+por mirar dos cosas a la vez. Con menos de 30 episodios dice «muestra
+insuficiente». La frase final sale de esos veredictos; no está escrita a mano.
+
+El régimen describe el último mes. Si en la historia no anticipó nada, el
+informe lo dice así: «describe el último mes, no el que viene». No es una
+señal de compra ni de venta. Lo que dio con los datos reales está en la
+sección 12.
+
+**Lo que le llega a la IA es más corto:** el régimen, su eficiencia, los cortes
+y la conclusión, en una sola línea. La lectura del día ya usaba 6.210 tokens
+de entrada (medido el 23-11-2026). El cupo gratis de Groq es de 8.000 por
+minuto, contando los 1.400 que se reservan para la respuesta. Con el régimen
+completo se pasaba, y la IA no habría contestado. Con la línea corta queda en
+7.726. El detalle completo sigue en la consola y en la página.
+
 ### Los colores de la página
 
 Desde el 20-11-2026 la página es **azul noche** («cámbiale el color», pidió el
@@ -361,7 +430,7 @@ problema de Yahoo.
 
 ## 8. Los documentos del pedido, y lo que no cuadró
 
-`py -m mercados.oro fuentes` los lista con sus 50 fichas. Lo que hay que saber:
+`py -m mercados.oro fuentes` los lista con sus 51 fichas. Lo que hay que saber:
 
 | Documento | Qué es | Ojo |
 |---|---|---|
@@ -547,15 +616,216 @@ reto es una decisión con plata, y es del auditor (G-47).
    vigiladas.
 
 Las estrategias de una hora o de minutos (scalping, «smart money», ruptura de
-Londres…) no se pueden medir con velas diarias. Con el histórico de MetaTrader
-en M15 o H1 (`--csv`) sí, y ese sería el siguiente paso.
+Londres…) no se pueden medir con velas diarias. Desde el 23-11-2026 se miden con
+velas de 1 minuto: ver la sección 11.
 
-## 11. Lo que todavía no hace
+## 11. Las estrategias de los videos, medidas en minutos (23-11-2026)
+
+**Lo que pidió Yesid.** Analizar tres videos de YouTube «para aplicarlos en
+nuestro agente de análisis de mercado y hacerlo aún más eficiente y
+productivo»:
+
+1. «La mejor estrategia de trading con ICT en el oro» (15 minutos). Una
+   operación al día, entre las 20:00 y las 22:00 de Nueva York. Antes de las
+   20:00 se marcan el último máximo y el último mínimo de 15 minutos. Cuando el
+   precio barre uno de los dos, se baja a 1 minuto y se espera el cambio de
+   estructura. Se entra a mercado o en el order block, con objetivo a 2 veces el
+   riesgo y el stop a la entrada cuando va 1 vez a favor. El propio autor dice
+   al final que no le ha hecho la prueba histórica.
+2. «Cómo hacer scalping para ganar en el oro» (8 minutos, 1 minuto). Se espera
+   un cambio de movimiento y el retroceso al 61,8 % de Fibonacci del impulso, y
+   luego una vela de confirmación. El stop va un poco más allá de la mecha y el
+   objetivo en el final del impulso. El video invita a abrir cuenta en un bróker
+   con el enlace de la descripción (suele ser de afiliado; no se pudo
+   comprobar).
+3. «Manual del trader uniactivo XAUUSD», de Enigmatic Trading (72 minutos). No
+   trae una entrada, sino una forma de leer el oro: rangos, regímenes, el dólar
+   y la macro como filtros. Su base operativa es comprar después de una caída
+   rápida, cuando pierde fuerza, con un stop proporcional al rango (40 puntos
+   con un rango diario de 47), objetivo 1 a 1 y operaciones de 12 a 40 horas.
+
+**El comando.** Las tres se escribieron como reglas exactas en
+`mercados/oro/intradia.py`. Lo que cada video deja abierto (cuántas velas hacen
+un «máximo», qué es «caer demasiado rápido») está escrito en la ficha de cada
+regla. Como hay varias lecturas posibles, se prueban todas: 12 de ICT, 6 de
+Fibonacci y 6 de la caída. Todas cuentan para la corrección.
+
+```
+cd C:\motor-glosas\repo
+py -m mercados.oro videos "D:\USUARIO CARTERA\Documents\ORO HistData"
+```
+
+Se corre en una sesión normal, sin elevación. Con 17 años de velas de 1 minuto
+tarda unos 4 minutos, y avisa paso a paso. Deja dos CSV en la carpeta del día:
+
+- `videos_oro.csv`: una lectura por fila;
+- `videos_oro_operaciones.csv`: cada operación con su fecha y su hora de Nueva
+  York, para buscarla en el gráfico.
+
+Opciones: `--solo ict|fibo|caida`, `--azar 0` (sin las velas barajadas),
+`--diferencial` y `--swap`.
+
+**El histórico de minutos.** Yahoo solo da 30 días de velas de 1 minuto. El
+comando lee tres clases de archivo:
+
+- la exportación de MetaTrader 4;
+- la de MetaTrader 5 (Ver → Símbolos → Barras → Exportar);
+- los archivos gratuitos de HistData (`DAT_MT_XAUUSD_M1_<año>.csv`), uno por año
+  o una carpeta con todos.
+
+La medición del 23-11-2026 se hizo con los de HistData del 15-03-2009 al
+09-01-2026, 5,9 millones de velas. Se bajaron de una copia publicada en Hugging
+Face (`fokan/xauusd-2009-2026`): no es la página de HistData sino una copia que
+puso otra persona, pero los archivos traen la cabecera de HistData y la hora
+coincide con la de Yahoo (ver abajo). Para bajarlos en el PC, en PowerShell
+(unos 380 MB):
+
+```
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = 'SilentlyContinue'
+$destino = "D:\USUARIO CARTERA\Documents\ORO HistData"
+New-Item -ItemType Directory -Force $destino | Out-Null
+$base = "https://huggingface.co/datasets/fokan/xauusd-2009-2026/resolve/main"
+foreach ($a in @(2009..2025) + @("202601")) { Invoke-WebRequest "$base/DAT_MT_XAUUSD_M1_$a.csv" -OutFile "$destino\DAT_MT_XAUUSD_M1_$a.csv" -UseBasicParsing }
+```
+
+**La hora.** Ningún archivo dice en qué hora está, y la franja de ICT depende
+de eso. El oro cierra todos los días a las 17:00 de Nueva York (hasta 2014,
+a las 17:15), y el bot saca la hora de ese cierre, sesión por sesión. Con
+HistData salió:
+
+- la hora de Nueva York en 3.769 sesiones;
+- una hora menos en 149, las semanas en que Estados Unidos y Europa no han
+  cambiado de hora a la vez;
+- 56 cierres raros (caídas de los datos) que tomaron la hora de sus vecinos.
+
+La comprobación: las velas horarias del archivo coinciden con las de Yahoo en
+la misma hora, con una correlación de 0,96. Corridas una hora en cualquier
+sentido, la correlación da cerca de cero.
+
+**Cómo se mide.** Con la vara del banco (sección 10):
+
+- costo de 0,30 USD por onza en cada operación, y swap en las compras que pasan
+  la noche;
+- se escoge con 2009-2019 y se comprueba desde 2020;
+- la corrección por probar 24 lecturas a la vez: t de 3,08 o más;
+- dentro de una vela de 1 minuto, el stop cuenta antes que el objetivo.
+
+Las reglas de 1 y 15 minutos se comparan con las mismas velas barajadas dentro
+de cada hora. Así se conserva el precio de cada hora y se pierde el orden de
+los minutos, que es lo que dicen aprovechar. La de la caída se compara con
+comprar a cualquier hora con la misma salida, porque el oro subió de 900 a más
+de 4.000 dólares y casi cualquier compra ganó algo.
+
+Los resultados van en veces el riesgo (R): +2 R es ganar el doble de lo
+arriesgado y −1 R es tocar el stop. Arriesgando el 1 % de la cuenta por
+operación, 1 R es el 1 % de la cuenta.
+
+**Lo que dio (17 años, 23-11-2026).** Ninguna de las 24 lecturas pasa la
+corrección ni se sostiene desde 2020.
+
+- **ICT**: entre 30 y 192 operaciones al año, según la lectura. Llegan al
+  objetivo solo 25 a 28 de cada 100 (el video promete «un porcentaje de acierto
+  elevado»). Entrando a mercado, hasta 2019 dejaba +0,06 a +0,10 R por
+  operación antes de costos. En las velas barajadas daba +0,00 a +0,06, una
+  diferencia que no se distingue de la suerte. Desde 2020 ni eso: −0,06 a
+  −0,01 R aun sin costos. El stop mide apenas 1,13 a 1,27 USD, así que 0,30 de
+  costo son unos 0,25 R. Después de costos queda en −0,20 a −0,26 R por
+  operación, y en −0,19 a −0,27 desde 2020. Entrando en el order block, el stop
+  baja a unos 0,60 USD y queda en −0,57 a −0,69 R.
+- **Fibonacci 61,8 %**: entre 2.000 y 5.000 operaciones al año. Antes de costos
+  da −0,01 a −0,05 R, lo mismo que en las velas barajadas: no hay nada que
+  aprovechar ni sin costos. Después de costos, −0,37 a −0,94 R por operación.
+  Ganan 29 a 45 de cada 100, nunca 60.
+- **La caída rápida**: de 1 a 25 operaciones al año. Ganan 25 a 56 de cada 100
+  (la de 25 tiene solo 12 operaciones; casi todas rondan la mitad, y el video
+  habla de 55 a 60). Después de costos y swap deja −0,44 a +0,04 R por
+  operación hasta 2019 y −0,09 a +0,10 desde 2020. Comprar a cualquier hora con
+  la misma salida dio +0,02 y +0,07. Ninguna lectura le gana a eso: la mejor t
+  es 0,43.
+
+Esto no dice que nadie gane con estos videos. Dice que las reglas, tal como se
+explican, no tienen ventaja en 17 años de datos. Las cifras son repetibles:
+`py -m mercados.oro videos` con los mismos archivos da lo mismo.
+
+**Lo que sí se rescata del video largo (para leer el contexto, no para
+entrar):**
+
+- medir el oro por rangos: el stop tiene que ser proporcional a lo que se mueve
+  el oro en el plazo de la operación. El informe del día ya trae el ATR, la
+  volatilidad y el «stop por ATR»;
+- distinguir amplitud (cuánto va y viene) de desplazamiento (cuánto avanza en
+  una dirección). Eso se puede medir, y desde el 23-11-2026 está en el informe
+  del día como el régimen del oro (sección 12);
+- su advertencia de que el último año es «una anomalía estadística» dentro de
+  una serie más larga. Por eso el banco escoge con 2009-2019 y comprueba
+  después.
+
+## 12. El régimen del oro, con los datos reales (23-11-2026)
+
+Cómo se lee: sección 5. Todo sale de `mercados/oro/regimen.py`, con el oro de
+Yahoo del 30-08-2000 al 20-11-2026 (6.583 sesiones, ya con las fechas de
+verano corregidas).
+
+**Hoy (cierre del 20-11-2026): expansión, a la baja.**
+
+- En el último mes el oro recorrió 1.269,60 USD sumando cada día. Es el
+  36,12 % del precio: más que en el 97,2 % de los días desde el año 2000.
+- Bajó 545,00 USD en neto (−13,42 %). El 42,9 % de lo que recorrió fue avance
+  neto. Los cortes son 13,2 % y 28,6 %.
+- Lleva 3 sesiones en expansión; antes estaba en transición.
+
+**Lo que vino después, en la historia: nada que se distinga.** En el mes
+siguiente a cada régimen, contra un día cualquiera:
+
+| Régimen | Días (episodios) | Siguió en la misma dirección | A favor, en promedio | Eficiencia del mes siguiente | El mes siguiente, mismo régimen |
+|---|---|---|---|---|---|
+| Expansión | 2.181 (74) | 47,7 % | −0,12 % | 22,8 % | 31,5 % |
+| Transición | 2.177 (24) | 52,0 % | +0,32 % | 23,1 % | 32,8 % |
+| Normalización | 2.177 (74) | 50,6 % | +0,19 % | 24,2 % | 32,5 % |
+| Un día cualquiera | | 50,1 % | +0,13 % | 23,4 % | 33,3 a 33,4 % |
+
+- En expansión y en normalización, el veredicto de las dos preguntas es «no se
+  distingue de lo normal».
+- En transición es «muestra insuficiente». Esos días están tan repartidos que
+  se juntan en solo 24 episodios, y para concluir hacen falta 30.
+- La eficiencia del mes siguiente queda en la que da el puro azar: cerca de
+  1 ÷ √21, unos 22 %.
+
+El régimen tampoco dura. Una racha de expansión dura 3 sesiones (mediana; la
+más larga, 42), una de transición 2 y una de normalización 3. Las «fases de
+semanas o meses» del curso se ven en el gráfico mirando hacia atrás, pero hacia
+adelante no se sostienen. Lo mismo dio la exploración con ventanas de 20, 40 y
+60 sesiones y plazos de 5 a 60.
+
+**El ejemplo del propio curso.** El autor grabó en diciembre de 2025 y mostró
+en su gráfico tres fases:
+
+1. una normalización (a la izquierda);
+2. una expansión (al lado);
+3. una transición «en el momento actual», con el oro en 4.460 USD.
+
+El bot, día por día y con la historia que había cada día:
+
+- coincide en la normalización: de mayo a agosto de 2025, el 71, 60, 78 y 52 %
+  de los días;
+- coincide en la expansión: el 100 % de septiembre y el 61 % de octubre;
+- no coincide en la transición. Del 16 al 26 de diciembre dice expansión; el
+  23-12-2025, por ejemplo, el mes había subido 10,45 % con el 67,4 % de
+  eficiencia. Marca transición recién el 29 y el 30, y normalización el 31.
+
+La diferencia tiene explicación. El autor compara con la expansión anterior;
+el bot compara el último mes con 26 años de historia.
+
+Nada de esto es una recomendación de operar o de no operar: es plata, y es
+decisión de Yesid (G-47).
+
+## 13. Lo que todavía no hace
 
 - La relación con el dólar australiano (FBS, pág. 14) y los flujos diarios de
   los ETF de oro: faltan esas series.
-- Las estrategias de una hora o de minutos (FBS y LiteFinance): necesitan datos
-  intradía, y ahí los costos pesan mucho más.
+- Las estrategias de minutos de FBS y LiteFinance: el comando `videos` ya puede
+  medirlas, pero falta escribirlas como reglas.
 - El calendario de noticias (IPC, empleo, Reserva Federal).
 - Correr solo cada mañana: es una tarea programada, y esa decisión es del
   auditor (G-14).
