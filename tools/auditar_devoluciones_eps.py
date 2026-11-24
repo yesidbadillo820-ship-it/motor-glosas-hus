@@ -257,13 +257,19 @@ def _autoriz_json_bruto(s: dict) -> str:
 
 def _cantidad_json(s: dict) -> float | None:
     """La cantidad del servicio en el JSON (otros servicios y medicamentos la
-    traen; consultas y procedimientos no: cada renglón es uno). None si no hay."""
+    traen; consultas y procedimientos no: cada renglón es uno). None si no hay.
+
+    En el JSON de la Res. 2275 la cantidad es un número, no un texto con
+    separadores: no hace falta un lector de pesos. Un texto que no sea un número
+    limpio queda en None (cantidad desconocida) en vez de adivinarlo."""
     for campo in ("cantidadOS", "cantidadMedicamento"):
         valor = s.get(campo)
-        if valor in (None, ""):
+        if valor is None or isinstance(valor, bool) or valor == "":
             continue
+        if isinstance(valor, (int, float)):
+            return float(valor)
         try:
-            return float(str(valor).replace(",", "."))
+            return float(str(valor).strip())
         except ValueError:
             continue
     return None

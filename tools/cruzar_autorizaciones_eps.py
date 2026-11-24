@@ -65,6 +65,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auditar_devoluciones_eps as ade  # noqa: E402
+from _dinero import a_numero  # noqa: E402  (la regla de los números vive en un solo sitio)
 
 BASE_POR_DEFECTO = r"\\Prime\radicacion_2026"
 SEP_HOJA = "\f"  # entre una hoja del PDE y la siguiente
@@ -209,12 +210,13 @@ _RE_UBICACION = re.compile(r"Ubicaci\S*n\s+del\s+paciente\W{0,3}([A-ZÁÉÍÓÚ�
 
 
 def _cantidad(texto: str) -> float:
+    """La cantidad de la columna CANT. El OCR lee el «1» como «l» o «I». El resto
+    se lee con el lector común (`_dinero.a_numero`): «3» es 3 y «1,5» es 1,5. El
+    renglón solo acepta hasta cuatro cifras con uno o dos decimales, así que la
+    regla de los miles nunca se confunde aquí."""
     if texto.upper() in ("L", "I"):
         return 1.0
-    try:
-        return float(texto.replace(",", "."))
-    except ValueError:
-        return 1.0
+    return a_numero(texto)
 
 
 def _codigo(crudo: str) -> str:
@@ -481,7 +483,8 @@ def mismo_codigo(a: str, b: str) -> bool:
 
 
 def _num(valor: float) -> str:
-    return str(int(valor)) if float(valor).is_integer() else f"{valor:g}".replace(".", ",")
+    """Una cantidad para mostrarla: 5 y no «5.0»; 1,5 con coma. Solo formatea."""
+    return f"{valor:.10g}".replace(".", ",")
 
 
 def _lista(auts) -> str:

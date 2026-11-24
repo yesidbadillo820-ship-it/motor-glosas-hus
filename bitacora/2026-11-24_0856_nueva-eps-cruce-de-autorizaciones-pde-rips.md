@@ -78,6 +78,20 @@ prueba con los 5 días partidos en 3 y 2, y da el rojo con su explicación. Se
 salta en un equipo sin Tesseract. No se usó IA de pago: es solo lectura de PDF
 y OCR.
 
+**Lo que atajó el semáforo.** La primera corrida completa dio ROJO por una
+sola prueba: la guardia de que los números se leen en un solo sitio
+(`tools/_dinero.py`). El bot nuevo y el de devoluciones traían su propia forma
+de leer la cantidad. La regla existe porque llegaron a convivir diez copias y
+cuatro estaban mal. Se corrigió:
+
+- la cantidad del PDE se lee con `_dinero.a_numero`;
+- la del RIPS ya viene como número en el JSON, así que no necesita lector;
+- la función que solo muestra la cantidad dejó de convertir números.
+
+El CI de GitHub, en cambio, salió rojo en todo sin alcanzar a correr: no tiene
+minutos, y en `motor-glosas` pasa igual con todas las fusiones de hoy. Se dejó
+dicho una vez en el PR #1263.
+
 #### PENDIENTE
 
 - **El piloto en el PC con 3 facturas.** Es el único que dice si la tabla de los
@@ -113,13 +127,17 @@ y OCR.
     cual), autorización sin usar contada por código;
   - `LECTURAS`: NORMAL 200 dpi `--psm 4`; relecturas FINA 300 dpi `--psm 6` y
     AUTO 200 dpi `--psm 3`;
-  - hasta 100 hojas con OCR por PDF; caché por lectura; `--sin-relectura`.
+  - hasta 100 hojas con OCR por PDF; caché por lectura; `--sin-relectura`;
+  - `_cantidad` lee con `_dinero.a_numero`; `_num` solo formatea (guardia de
+    `tests/test_tools/test_un_solo_lector_de_pesos.py`).
 - `tools/auditar_devoluciones_eps.py`: cambios compatibles, que no alteran lo
   que ya hacía:
   - `_ocr_pagina` y `_texto_pdf` aceptan `config` (el modo solo se pasa si
     viene);
   - `_texto_pdf` acepta `separador`;
-  - `leer_rips` agrega cantidad, nombre y fechas de cada servicio;
+  - `leer_rips` agrega cantidad, nombre y fechas de cada servicio. La
+    cantidad (`_cantidad_json`) se toma como número del JSON, sin lector de
+    pesos;
   - `autorizaciones_en` devuelve dónde está cada número;
   - `_leer_en_paralelo` acepta otro lector.
 
