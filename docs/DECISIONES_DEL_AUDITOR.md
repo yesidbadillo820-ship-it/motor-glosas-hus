@@ -2687,6 +2687,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
     a un portal solo corre con su piloto y con la orden de Yesid.
     (`bitacora/2026-11-18_1626_proteger-y-ppl-devoluciones-aparte-y-la-ratificada-conserva-.md`)
 
+  - *24-11-2026, el portal:* Yesid mandó las fotos de GENESIS
+    (`genesis.protegereps.com`, perfil IPS): «y le envie las fotos para que
+    supiera de como es la pagina de proteger».
+    - La glosa llega en «Cuentas Médicas → Notificación Glosa».
+    - Se contesta en «Ver detalle» → «Gestionar», con valor aceptado IPS,
+      observaciones, CUV, un .zip y un .json, y el botón GUARDAR.
+    - La ficha del motor todavía dice correo a `cajacopieps.com`: P-252.
+    (`bitacora/2026-11-24_1420_proteger-el-escrito-de-quemados-lo-arma-el-motor-y-su-portal.md`)
+
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
 - **OT-14 · SIIFA Socorro: lo nuevo se revisa por fecha, no con la bajada completa.**
@@ -9787,6 +9796,18 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
   *(24-11-2026 · decide Yesid)*
 
+- **P-252 · PROTEGER: ¿la ficha pasa de correo al portal GENESIS?** Salió de la
+  HUS0000574344. La ficha de su NIT («CAJACOPI EPS S.A.S.», OT-13) dice CORREO, a
+  direcciones de `cajacopieps.com`. Las fotos que mandó Yesid el 24-11 muestran que
+  la glosa se notifica y se contesta en GENESIS («Gestionar»).
+  - *Mientras tanto:* esta glosa se contesta en GENESIS. La ficha no se cambió:
+    vive en `tools/suite_cartera_hus/config/entidades.json`, que tiene claves.
+  - Lo que falta saber: si el correo sigue sirviendo para algo, y qué espera el
+    portal en el CUV y el .json cuando no se acepta nada (Claude supone que los
+    de la factura).
+
+  `bitacora/2026-11-24_1420_proteger-el-escrito-de-quemados-lo-arma-el-motor-y-su-portal.md`
+  *(24-11-2026 · decide Yesid)*
 - **P-250 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
   electrónica»?** Salió de la misma HUS0000574344. Para una glosa TA (y FA, DE) el
   motor exige «la factura electrónica», y solo cuenta el PDF `FEV_…`. En la
