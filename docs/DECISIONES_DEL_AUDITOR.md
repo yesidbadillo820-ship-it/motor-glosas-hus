@@ -290,6 +290,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
     salió. En Temp no se borra nada de menos de 7 días sin saber de quién es.
     *(18-11-2026 · chat de ese día ·
     `bitacora/2026-11-18_1538_disco-c-del-18-11-lo-que-llena-temp.md`)*
+  - **24-11-2026: lo que se limpió con C: en 7,60 GB.** Se le preguntó qué más
+    limpiar, y marcó las cuatro opciones:
+    - la limpieza de Windows con DISM (`/StartComponentCleanup`, sin
+      `/ResetBase`);
+    - los restos de las actualizaciones de OpenCode (`Programs\OpenCode.update-*`
+      y `@opencodedesktop-updater`);
+    - las herramientas que el motor no usa: se borraron Puppeteer, `.rustup`, la
+      caché `Pub` de Flutter y `C:\SamFwTool`, y `C:\dev` se pasó a
+      `D:\USUARIO CARTERA\Documents\MOVIDO DE C 24-11-2026\dev`;
+    - la caché de Edge.
+
+    *Lo propuso Claude:* que esas mismas cosas se puedan volver a limpiar sin
+    preguntar cuando C: baje de 10 GB, porque vuelven a crecer: la caché de Edge y
+    los restos de OpenCode con cada actualización. Chrome sigue sin tocarse.
+    *(24-11-2026 · chat de ese día ·
+    `bitacora/2026-11-24_1548_disco-c-del-24-11-herramientas-opencode-y-dism.md`)*
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
