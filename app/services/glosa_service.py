@@ -8893,6 +8893,13 @@ def _parrafo_tarifario_determinista(
         # EXISTE ACUERDO DE VOLUNTADES SUSCRITO»— al Dispensario y a NUEVA EPS.
         partes.append(_premisa_del_contrato(eps, fecha_hecho).strip())
     elif sin_contrato:
+        # 24-11-2026 (HUS0000574344, PROTEGER): si la entidad ya paga el SOAT
+        # pleno, este párrafo le da la razón («a falta de pacto se liquidan a
+        # tarifa SOAT plena») y dice algo falso («la entidad tampoco señala la
+        # norma»): la glosa nombró el manual y el valor. No va. Lo decide el
+        # auditor (`soat_pleno_reconocido`).
+        if la_entidad_reconoce_el_soat_pleno(texto_glosa):
+            return ""
         sin_acuerdo = True
         partes.append(
             "NO EXISTE ACUERDO DE VOLUNTADES SUSCRITO CON LA ENTIDAD, DE MODO QUE "
@@ -17917,6 +17924,19 @@ class GlosaService:
                     system_prompt, texto_ia or "", _hechos_sin_hc, str(data.eps or "")
                 )
                 logger.info(f"[HECHO-SIN-HC] {codigo_det}: regla del caso {_hechos_sin_hc}")
+            # 24-11-2026 (HUS0000574344, PROTEGER): sin contrato y con la entidad
+            # pagando ya el SOAT pleno, la regla del caso (`soat_pleno_reconocido`).
+            if (
+                prefijo == "TA"
+                and not tiene_contrato
+                and modo_resp == "defender"
+                and not _parcial
+                and la_entidad_reconoce_el_soat_pleno(texto_ia or texto_base or "")
+            ):
+                from app.services.soat_pleno_reconocido import regla_para_la_ia
+
+                system_prompt = system_prompt + "\n\n" + regla_para_la_ia()
+                logger.info(f"[SOAT-PLENO-RECONOCIDO] {codigo_det}: la IA recibe la regla")
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
@@ -21338,6 +21358,25 @@ class GlosaService:
                 numero_radicado=data.numero_radicado,
             )
         else:
+            # 24-11-2026 (HUS0000574344, PROTEGER): sin contrato y con la entidad
+            # pagando ya el SOAT pleno, el recuadro del papel no dice «Tarifa
+            # aplicada: SOAT PLENO». El hospital cobró más que ese manual: la
+            # casilla la llena la IA (<tarifa>) y era falsa. Se deja vacía.
+            try:
+                if (
+                    re.search(r"\bSOAT\b|\bUVB\b", str(tarifa_ia or ""), re.IGNORECASE)
+                    and locals().get("es_tarifa")
+                    and not locals().get("tiene_contrato")
+                    and la_entidad_reconoce_el_soat_pleno(str(locals().get("texto_base") or ""))
+                ):
+                    tarifa_ia = ""
+                    _correcciones_previas.append(
+                        "El recuadro decía que la tarifa aplicada es el SOAT pleno. La "
+                        "entidad ya paga ese manual y el hospital cobró más: la casilla "
+                        "se dejó vacía."
+                    )
+            except Exception as _e_tsp:  # noqa: BLE001 — sin el freno, como antes
+                logger.debug(f"[SOAT-PLENO-RECONOCIDO] casilla no revisada: {_e_tsp}")
             dictamen = self._generar_dictamen_html(
                 codigo_det,
                 valor_raw,

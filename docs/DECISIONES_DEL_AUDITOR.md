@@ -758,6 +758,28 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(23-11-2026 · chat de ese día · `tools/evidencias_a_pdf.py`,
   `tools/carpeta_gi_gr.py`, `tools/glosas_dispensario/bot_lote_dispensario.py`)*
+- **G-55 · En la nube, Claude corre sin preguntar lo del trabajo diario; en el PC
+  sigue pidiendo permiso.** Yesid, 24-11-2026: «permitir a todo». Se le preguntó
+  qué dejar permitido y escogió «Lo del trabajo diario (Recomendado)»:
+  - git add, commit y push normales;
+  - la batería (`scripts/verificar.sh`, pytest, ruff);
+  - los scripts de `tools/`.
+
+  Quedan prohibidos push --force, fusionar PR, leer las claves y usar agentes.
+  - *Cómo quedó (lo armó Claude):* un gancho, `.claude/hooks/permitir_en_la_nube.py`,
+    que solo actúa en la nube (`CLAUDE_CODE_REMOTE=true`). Una regla `allow` en
+    `.claude/settings.json` habría valido también en el PC, donde la sesión local
+    pide permiso antes de cada comando y los robots de los portales solo corren
+    con la orden de Yesid.
+  - Lo prohibido va en `permissions.deny` y vale en la nube y en el PC:
+    - push --force o a `motor-glosas`, y borrar ramas;
+    - fusionar un PR o dejarle la fusión automática;
+    - leer `.env`, `config/entidades.credenciales.json` y `data/github_token.txt`;
+    - los agentes y flujos (G-38).
+  - → *Sin preguntar:* así. Un permiso nuevo que valga para todas las sesiones se
+    pregunta antes.
+
+  *(24-11-2026 · chat de ese día · `.claude/settings.json`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -8088,6 +8110,31 @@ aquí y pasa a su frente.
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
   decide Yesid)*
+- **P-248 · NUEVA EPS, cruce de autorizaciones: qué va en amarillo y qué no es
+  hallazgo.** Lo propuso Claude con la corrida real de las 38 facturas:
+  - el insumo o medicamento cobrado con la autorización de un procedimiento que
+    el PDE sí autoriza va en amarillo («para mirar a ojo»), no en rojo. Ejemplo:
+    en HUS564073, el catéter y la jeringa se cobraron con la autorización de la
+    resonancia;
+  - el servicio que el RIPS trae sin autorización, cuando el PDE tampoco la trae
+    para ese código, no sale en la hoja HALLAZGOS: se cuenta en el RESUMEN. Así
+    va casi todo lo de adentro de una hospitalización. En la corrida del 24-11
+    eran 1.180 servicios del RIPS, que llenaban 630 renglones de la hoja
+    HALLAZGOS (los días repetidos iban una vez). Con la versión nueva, 5 de
+    ellos siguen siendo hallazgo, porque el PDE sí trae una autorización para
+    ese código, y los otros 1.175 se cuentan en el RESUMEN.
+
+  *Mientras tanto:* así. *(24-11-2026 ·
+  `bitacora/2026-11-24_0856_nueva-eps-cruce-de-autorizaciones-pde-rips.md` ·
+  decide Yesid)*
+- **P-249 · NUEVA EPS: la consulta de urgencias de especialista con la
+  autorización de urgencias por medicina general.** En cuatro facturas de la
+  corrida del 24-11 (HUS563031, HUS563996, HUS568173 y HUS569436), el PDE
+  autoriza 890701 (consulta de urgencias por medicina general), y el RIPS cobra
+  una de especialista: 890750, 890793 o 890783. El bot lo marca en rojo como «la
+  autorización es de otro servicio». Falta que Yesid diga si NUEVA EPS lo acepta
+  así (y entonces pasa a amarillo) o si es hallazgo. *Mientras tanto:* rojo.
+  *(24-11-2026 · decide Yesid)*
 - **P-160 · Por dónde se contestan las glosas de SANITAS y de UISALUD.** No lo
   dijo Yesid: sale de los correos ya enviados, que él subió el 03-11-2026.
   - **SANITAS**, inicial y ratificada: por correo a `glosas@colsanitas.com`,
@@ -9601,9 +9648,31 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     catálogo, también deja el escrito NO LISTO. Lo decide el auditor en cada
     factura.
   - El 106M02 no está en los Excel de las resoluciones 054, 124 ni 283 de 2026. La
-    054 habla en su página 17 de tarifas creadas para la unidad de quemados.
+    054 habla en su página 17 de tarifas creadas para la unidad de quemados, pero
+    son curaciones (869501H), no estancias.
+  - **24-11-2026, sobre esta factura:** después de ver lo que sacó el motor,
+    Yesid: «no vamos aceptar nada, sigue con los arreglos pertinentes». La
+    HUS0000574344 se defiende. Para defenderla falta saber de dónde sale el
+    106M02 a $ 1.553.800 (Facturación). La regla general sigue abierta.
 
-  `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`
+  `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`,
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
+  *(24-11-2026 · decide Yesid)*
+
+- **P-248 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
+  electrónica»?** Salió de la misma HUS0000574344. Para una glosa TA (y FA, DE) el
+  motor exige «la factura electrónica», y solo cuenta el PDF `FEV_…`. En la
+  carpeta de esa factura no hay `FEV_`, pero están el XML de la factura
+  (`ad0900…xml`, el documento legal ante la DIAN) y el ZIP
+  `900006037_HUS574344.zip` (14 MB). El escrito sale con «Falta la factura
+  electrónica… anéxela antes de radicar» y, en el mismo papel, pone el XML en la
+  lista de soportes aportados.
+  - Lo que falta saber: si el XML cuenta como la factura, y si el ZIP trae el PDF
+    de la factura (en ese caso el motor tendría que mirar adentro).
+  - *Mientras tanto:* como está. Es un dato que falta, no un defecto del escrito:
+    no lo deja NO LISTO.
+
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
