@@ -105,11 +105,19 @@ OBSERVACIONES Y VALORES.xlsx»:
 - En la I va la fecha y en la J el valor de la nota que anula cada factura. Los
   dos datos salen del XML de la nota, con centavos.
   - En las 22 filas de la F equivocada, es la nota correcta.
-  - En las 8 filas con dos notas, es la de la G, la de saneamiento. La de la F
-    es una nota parcial de 2025, y su valor y su fecha quedaron en un comentario
-    en la J. Esto lo propuso Claude: la J tiene una sola columna, y así cada
-    factura queda con la nota que la anula.
-- J155 suma la J: **$802.451.588,50**, contra $802.451.589 de lo reclamado (E).
+  - **Columna P nueva, «VALOR NOTA CREDITO 2»**, con el valor de las 8 notas de
+    la G. La pidió Yesid: «en la columna P sacar el valor de esa segundas notas
+    de las que estan en la columna G». La fecha de cada una va en un
+    comentario. En esas 8 filas, la I y la J quedaron con la nota 1 (la de la
+    F), igual que la N y la O.
+  - Antes, en esas 8 filas, la J tenía la nota de la G y la de la F iba en un
+    comentario. Fue una propuesta de Claude, y se cambió con este pedido.
+- J155 y P155 suman cada columna:
+  - nota 1: **$736.312.597,50**;
+  - nota 2: **$72.346.761**;
+  - las dos juntas, $808.659.358,50, contra $802.451.589 de lo reclamado (E).
+  La diferencia son las 8 notas parciales de 2025 de la F ($6.207.770), menos los
+  50 centavos de la fila 56.
 - La única diferencia es la fila 56, HUS311535, nota 322170: la nota vale
   $3.351.412,50 y lo reclamado es $3.351.413.
 
