@@ -107,12 +107,23 @@ en el historial.
 
 ### 3.0 Login (una sola vez)
 
-`GET` a `https://auditool25.tool.com.co/gamexamplelogin.aspx` →
-escribe usuario y password → Enter (si no submitea, click en el botón;
-si sigue disabled, fuerza submit por JS).
+`GET` a la página de entrada del portal (`gamexamplelogin.aspx`). El robot
+escribe el usuario y la clave y oprime Enter. Si a los 20 segundos sigue en la
+entrada, oprime «Ingresar»: el botón `BTNENTER`, que en los dos portales es un
+`<input type="button">`.
 
-Espera el menú lateral con `Procesos` como señal de éxito. La sesión queda
-abierta para todas las facturas del lote.
+La señal de que entró es `index.aspx` o el menú lateral con `Procesos`. La sesión
+queda abierta para todas las facturas del lote.
+
+Si no entra, el robot no sube nada y lo dice: deja cada nota en `SIN_INTENTAR`
+con el porqué, con lo que mostró el portal, y un pantallazo en
+`debug_screenshots\` (`*_no_entro.png`). Termina con código 2.
+
+Hasta el 24-11-2026 esperaba 3 segundos, buscaba un `<button>` «Ingresar»
+que no existe y al final enviaba el formulario por JS, que en GeneXus no entra.
+En el SIMED no se notaba, porque el Enter entraba rápido. En el primer piloto
+de la Armada, más lenta, el robot se rindió con un error largo de Python, y
+Yesid entró a mano con la misma clave.
 
 ### 3.1 PASADA 1 — Filtrar + Editor + NC + Subir soportes
 
