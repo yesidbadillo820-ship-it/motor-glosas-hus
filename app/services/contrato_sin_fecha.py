@@ -353,6 +353,27 @@ _NO_SON_NOMBRE = frozenset(
         "NACIONAL",
     }
 )
+# La última palabra del nombre tampoco sirve si es una de estas: el régimen
+# («COOSALUD SUBSIDIADO»), la clase de entidad («COLMENA SEGUROS») o una palabra del
+# nombre del propio hospital («… DE SANTANDER»).
+_NO_SON_NOMBRE_AL_FINAL = frozenset(
+    {
+        "SUBSIDIADO",
+        "CONTRIBUTIVO",
+        "SEGUROS",
+        "CENTRAL",
+        "DEFINIR",
+        "SANTANDER",
+        "UNIVERSITARIO",
+        "HOSPITAL",
+        "FAMILIAR",
+        "PREPAGADA",
+        "INTEGRAL",
+        "ESPECIAL",
+        "COLOMBIA",
+        "BUCARAMANGA",
+    }
+)
 # Lo que la entidad dice o alega. Solo los verbos de decir y de objetar: lo que la
 # entidad HACE («NO RECONOCE LA TARIFA PACTADA DE SOAT -15 %», «NO APLICÓ EL
 # CONTRATO VIGENTE») lo describe el hospital y sí afirma (14-10-2026, R3).
@@ -441,6 +462,18 @@ def _lo_de_la_entidad(eps: str) -> tuple["re.Pattern[str]", "re.Pattern[str]"]:
         primera = palabras[0]
         if len(primera) >= 6 and primera not in _NO_SON_NOMBRE:
             nombres.append(_patron_sin_tildes(primera))
+        # 24-11-2026 (UISALUD). La entidad llega como «UNIVERSIDAD INDUSTRIAL DE
+        # SANTANDER UISALUD» y el escrito la llama «UISALUD»: «UISALUD AFIRMA QUE LA
+        # TARIFA PACTADA…» contaba como dicho por el hospital. La última palabra
+        # también es nombre, si no es una de las comunes.
+        ultima = palabras[-1]
+        if (
+            len(palabras) > 1
+            and len(ultima) >= 6
+            and ultima not in _NO_SON_NOMBRE
+            and ultima not in _NO_SON_NOMBRE_AL_FINAL
+        ):
+            nombres.append(_patron_sin_tildes(ultima))
     sujeto = "(?:" + "|".join(nombres) + ")"
     dice = re.compile(
         r"\b(?:(?:AFIRMACI[ÓO]N|ALEGACI[ÓO]N|ARGUMENTO|PRETENSI[ÓO]N|POSICI[ÓO]N|TESIS"
@@ -482,6 +515,47 @@ _LA_DE_LA_ENTIDAD_DETRAS = re.compile(
     r"|SUPONE|OPONE|ESGRIME|CREE)\w*\b",
     re.IGNORECASE,
 )
+
+
+# 24-11-2026 (UISALUD, factura HUS0000550157, respuesta GI-30-5502-2026). Con una
+# entidad SIN contrato, la IA escribió «LA LISTA DE PRECIOS… SE ENCUENTRA INTEGRADA
+# EN EL ANEXO TARIFARIO ADJUNTO AL CONTRATO, HA SIDO VALIDADA POR EL MINISTERIO DE
+# SALUD». Ese anexo no existe. `_AFIRMA` no lo veía: no habla de la vigencia ni de
+# la tarifa del contrato, sino de que el contrato EXISTE y trae su anexo. Solo se
+# busca con la entidad sin contrato (`afirmaciones_de_un_contrato`): con contrato,
+# nombrar su anexo es correcto.
+_AFIRMA_QUE_HAY_CONTRATO = re.compile(
+    "|".join(
+        (
+            # «EL ANEXO TARIFARIO ADJUNTO AL CONTRATO», «…DEL CONTRATO», «…ANEXO AL
+            # CONTRATO», «…INTEGRADO AL CONTRATO», «LOS ANEXOS TARIFARIOS DE LOS
+            # CONTRATOS».
+            r"\bANEXOS?\s+TARIFARIOS?\s+(?:(?:ADJUNTOS?|ANEXOS?|INTEGRADOS?|INCORPORADOS?)"
+            rf"\s+A(?:L|\s+LOS)|DE(?:L|\s+LOS))\s+{_CONTRATO}\b",
+            # «EL ANEXO TARIFARIO CONTRACTUAL».
+            r"\bANEXOS?\s+TARIFARIOS?\s+CONTRACTUAL(?:ES)?\b",
+            # «EL CONTRATO INSTITUCIONAL», «EL CONTRATO SUSCRITO CON LA ENTIDAD».
+            rf"\b(?:EL|LOS|DICHO|ESTE|ESE|SU|SUS)\s+{_CONTRATO}\s+(?:INSTITUCIONAL(?:ES)?"
+            r"|SUSCRITOS?|FIRMADOS?|CELEBRADOS?)\b",
+        )
+    ),
+    re.IGNORECASE,
+)
+
+
+def es_ficha_sin_contrato(ficha) -> bool:
+    """¿La ficha del contrato es la de la entidad SIN contrato?
+
+    Es la que arma `glosa_ia_prompts._contrato_sin_pacto` cuando ni el catálogo, ni
+    la tabla de contratos, ni las cláusulas conocen a la entidad. Quien la use mira
+    además la malla y el contrato que confirmó coordinación
+    (`glosa_service._entidad_sin_contrato`).
+    """
+    if not isinstance(ficha, dict):
+        return False
+    numero = str(ficha.get("numero") or "").strip().upper()
+    tipo = str(ficha.get("tipo") or "").strip().upper()
+    return numero == "SIN CONTRATO PACTADO" or tipo == "SIN RELACIÓN CONTRACTUAL"
 
 
 def es_ficha_sin_fecha(ficha) -> bool:
@@ -648,16 +722,33 @@ def afirmaciones_del_contrato(texto: str, eps: str = "") -> list[str]:
     sentido sin la fecha del servicio: con ella, el contrato que regía se sabe y
     nombrarlo es correcto.
     """
+    return _frases_que_afirman(texto, eps, (_AFIRMA,))
+
+
+def afirmaciones_de_un_contrato(texto: str, eps: str = "") -> list[str]:
+    """Con la entidad SIN contrato: las frases del escrito que dicen que lo hay.
+
+    24-11-2026 (UISALUD, HUS0000550157). Lo de `afirmaciones_del_contrato` (la
+    vigencia, la tarifa, «conforme a lo pactado») y, además, que el contrato existe
+    y trae su anexo tarifario (`_AFIRMA_QUE_HAY_CONTRATO`). Con las mismas
+    excepciones: lo negado, lo condicionado, lo de la entidad, lo citado y lo que
+    dice una norma no cuentan. Es la regla del proyecto de no inventar contratos.
+    """
+    return _frases_que_afirman(texto, eps, (_AFIRMA, _AFIRMA_QUE_HAY_CONTRATO))
+
+
+def _frases_que_afirman(texto: str, eps: str, patrones) -> list[str]:
     if not texto:
         return []
     frases: list[str] = []
     for oracion in _oraciones(_sin_la_abreviatura_de_numero(_tapar_comillas(texto))):
-        for m in _AFIRMA.finditer(oracion):
-            if _no_lo_afirma(oracion, m, eps or ""):
-                continue
-            ini, fin = _sin_partir_palabras(oracion, max(0, m.start() - 40), m.end() + 40)
-            frase = " ".join(oracion[ini:fin].split()).rstrip(",;:")
-            frase = ("…" if ini else "") + frase + ("…" if fin < len(oracion) else "")
-            if frase not in frases:
-                frases.append(frase)
+        for patron in patrones:
+            for m in patron.finditer(oracion):
+                if _no_lo_afirma(oracion, m, eps or ""):
+                    continue
+                ini, fin = _sin_partir_palabras(oracion, max(0, m.start() - 40), m.end() + 40)
+                frase = " ".join(oracion[ini:fin].split()).rstrip(",;:")
+                frase = ("…" if ini else "") + frase + ("…" if fin < len(oracion) else "")
+                if frase not in frases:
+                    frases.append(frase)
     return frases

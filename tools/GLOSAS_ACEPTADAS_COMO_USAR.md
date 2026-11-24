@@ -98,6 +98,16 @@ Además de las novedades, el reporte avisa:
 - el **acta que no está** en la hoja CONCILIACIONES REALIZADAS (queda sin
   gestor).
 
+## Si el archivo tiene varias hojas
+
+Se trabaja la hoja que está **visible**, empezando por la que estaba abierta
+(la activa). Las hojas ocultas no se tocan, y la herramienta lo dice al
+terminar. Así pasó en octubre de 2026: la hoja vieja «FORMATO» venía oculta y
+se trabajó la «FORMATO (2)», la de los ítems.
+
+Para escoger otra hoja a mano, desde la línea de comandos:
+`--hoja="NOMBRE DE LA HOJA"`.
+
 ## Si algo falla
 
 - **"No se encontró Python"**: instálelo desde python.org y marque la casilla

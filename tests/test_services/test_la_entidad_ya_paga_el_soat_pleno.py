@@ -51,6 +51,14 @@ GLOSA_PROTEGER = " - ".join(
         OBS_PROTEGER,
     ]
 )
+# La misma glosa sin las cifras del día: el motor no puede hacer la cuenta, no
+# arma el escrito (`escrito_de_quemados`) y escribe la IA, con la regla.
+GLOSA_QUEMADOS_SIN_CIFRAS = GLOSA_PROTEGER.replace(
+    OBS_PROTEGER,
+    "TA0101= SE OBJETA MAYOR VALOR COBRADO ESTANCIA. IPS NO RED SIN LEGALIZACION DE "
+    "SERVICIOS CONTRATADOS: EL VALOR SE RECONOCERA DE ACUERDO AL MANUAL TARIFARIO UVB "
+    "PLENO Y SE GLOSA LA DIFERENCIA",
+)
 SIN_CONTRATO = "PROTEGER EPS S.A.S."
 
 
@@ -132,7 +140,15 @@ class TestElAviso:
         r = recuadro(con_tarifa_propia=con_tarifa_propia)
         assert "LO DECIDE EL AUDITOR" in r
         assert "tarifa propia del hospital" in r
-        assert "Aceptar 100%" in r
+
+    @pytest.mark.parametrize("con_tarifa_propia", [False, True])
+    def test_no_empuja_a_aceptar(self, con_tarifa_propia):
+        """Yesid, 24-11-2026: «desde el motor no vamos aceptar nada ni parcial ni
+        nada». El recuadro decía «use «✓ Aceptar 100%»… El motor no recomienda
+        defender el 100 %»."""
+        r = recuadro(con_tarifa_propia=con_tarifa_propia)
+        assert "Aceptar 100%" not in r
+        assert "no recomienda defender" not in r
 
     @pytest.mark.parametrize("con_tarifa_propia", [False, True])
     def test_no_viaja_en_el_papel_que_se_radica(self, con_tarifa_propia):
@@ -221,13 +237,35 @@ class TestElMotorCompleto:
         r, llamadas = _analizar(monkeypatch, GLOSA_PROTEGER)
         assert "LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA" not in r.dictamen
         assert "CONFORME AL MANUAL TARIFARIO SOAT" not in r.dictamen
-        assert llamadas, "la glosa tenía que pasar por la IA, que lee el motivo"
+        # 24-11-2026 (tarde): con las cifras del día, el escrito de la Unidad de
+        # Quemados lo arma el motor (`TestElEscritoDeQuemados`). Sin ellas, la IA.
+        assert not llamadas
+        r, llamadas = _analizar(monkeypatch, GLOSA_QUEMADOS_SIN_CIFRAS)
+        assert "LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA" not in r.dictamen
+        assert llamadas, "sin las cifras, la glosa tenía que pasar por la IA"
 
-    def test_proteger_recomienda_revisar_y_queda_no_listo(self, monkeypatch):
-        r, _ = _analizar(monkeypatch, GLOSA_PROTEGER)
+    def test_sin_la_tarifa_propia_recomienda_revisar_y_queda_no_listo(self, monkeypatch):
+        """Una estancia sin la tarifa del hospital en el motor (el 105M01 no está en
+        el catálogo ni es de la Unidad de Quemados)."""
+        glosa = GLOSA_PROTEGER.replace("CUPS 106M02", "CUPS 105M01").replace(
+            "PEDIÁTRICO", "NEONATAL"
+        )
+        r, _ = _analizar(monkeypatch, glosa)
         assert MARCA_SOAT_PLENO_RECONOCIDO in r.dictamen
         assert r.accion_ia == "REVISAR"
         assert MOTIVO_SOAT_PLENO_RECONOCIDO in _bloqueos_para_radicar(r.dictamen)
+
+    def test_proteger_ya_tiene_su_tarifa_y_solo_pide_revisar(self, monkeypatch):
+        """El 106M02 es de la Unidad de Quemados: el motor tiene su tarifa
+        (`TestLaUnidadDeQuemados`), así que el escrito no queda trancado. Sin las
+        cifras del día escribe la IA, y el gestor revisa la cifra."""
+        from app.services.soat_pleno_reconocido import TITULO_CON_TARIFA_PROPIA
+
+        r, _ = _analizar(monkeypatch, GLOSA_QUEMADOS_SIN_CIFRAS)
+        assert TITULO_CON_TARIFA_PROPIA in r.dictamen
+        assert MARCA_SOAT_PLENO_RECONOCIDO not in r.dictamen
+        assert r.accion_ia == "REVISAR"
+        assert MOTIVO_SOAT_PLENO_RECONOCIDO not in _bloqueos_para_radicar(r.dictamen)
 
     def test_con_aceptar_100_no_sale_el_aviso(self, monkeypatch):
         r, _ = _analizar(monkeypatch, GLOSA_PROTEGER, modo="aceptar_total")
@@ -275,7 +313,7 @@ class TestLoQueSalioEnLaCorridaReal:
         from app.services.soat_pleno_reconocido import TITULO_DE_LA_REGLA
 
         sistemas: list = []
-        _analizar(monkeypatch, GLOSA_PROTEGER, sistemas=sistemas)
+        _analizar(monkeypatch, GLOSA_QUEMADOS_SIN_CIFRAS, sistemas=sistemas)
         assert any(TITULO_DE_LA_REGLA in s for s in sistemas), "la IA no recibió la regla"
 
     def test_la_regla_dice_lo_que_no_se_escribe(self):
@@ -298,7 +336,7 @@ class TestLoQueSalioEnLaCorridaReal:
 
     def test_el_recuadro_del_papel_no_dice_soat_pleno(self, monkeypatch):
         """La IA de mentira llena <tarifa> con «SOAT PLENO», como la de verdad."""
-        r, _ = _analizar(monkeypatch, GLOSA_PROTEGER)
+        r, _ = _analizar(monkeypatch, GLOSA_QUEMADOS_SIN_CIFRAS)
         assert not re.search(r"Tarifa (?:aplicada|pactada):</b>\s*SOAT", r.dictamen)
         assert any("la tarifa aplicada es el SOAT pleno" in c for c in r.correcciones or [])
 
@@ -316,4 +354,303 @@ class TestLoQueSalioEnLaCorridaReal:
         otro = "TA0801 - EL VALOR UNITARIO SUPERA EL TOPE CONTRACTUAL - Valor objetado: $ 50.000"
         assert "NO EXISTE ACUERDO DE VOLUNTADES" in _parrafo_tarifario_determinista(
             otro, ficha, "$ 50.000", eps=SIN_CONTRATO, codigo="TA0801"
+        )
+
+
+class TestLaUnidadDeQuemados:
+    """24-11-2026. De dónde sale el $ 1.553.800 del día del 106M02 de PROTEGER. Los
+    correos de Costos y de Contratación del HUS de enero de 2020 citan el Acuerdo
+    de Junta Directiva No. 03 del 14-02-2018 (art. 1, parágrafo primero: la Unidad
+    de Quemados se factura a la tarifa del Decreto 2423 de 1996, vigente, más el
+    15 %) y la Resolución 159 de 2018 (las tarifas se ajustan con el salario
+    mínimo, con base en el Decreto 2423). En el Decreto 2423 el 38625 son 26,64
+    salarios mínimos diarios. Yesid: «desde el motor no vamos aceptar nada ni
+    parcial ni nada»."""
+
+    def test_el_servicio_de_proteger_es_de_quemados(self):
+        from app.services.soat_pleno_reconocido import servicio_de_quemados
+
+        assert servicio_de_quemados(GLOSA_PROTEGER) == ("38625", 26.64)
+
+    @pytest.mark.parametrize(
+        "texto, esperado",
+        [
+            ("CUPS 107M02 - INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO ADULTO", ("38625", 26.64)),
+            ("CUPS 111A01 - UCI PACIENTE QUEMADO ADULTOS", ("38635", 49.71)),
+            ("INTERNACION EN UNIDAD DE CUIDADO INTENSIVO PACIENTE QUEMADO", ("38635", 49.71)),
+            ("INTERNACIÓN EN UNIDAD DE CUIDADO INTERMEDIO PACIENTE QUEMADO", ("38625", 26.64)),
+            ("CUPS 105M01 - INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO NEONATAL", None),
+            ("CUPS 2106M021 - OTRO CODIGO QUE LO CONTIENE", None),
+            ("", None),
+        ],
+    )
+    def test_cuando_es_de_quemados(self, texto, esperado):
+        from app.services.soat_pleno_reconocido import servicio_de_quemados
+
+        assert servicio_de_quemados(texto) == esperado
+
+    def test_las_tarifas_cuadran_con_la_hoja_del_hus(self):
+        """2025 sale igual que la hoja del HUS «Manual Tarifario SOAT 2025 UVB
+        OFICIAL.xlsx» (38625: $ 1.264.100; 38635: $ 2.358.700)."""
+        from app.services.soat_pleno_reconocido import tarifa_de_quemados
+
+        assert tarifa_de_quemados(26.64, 2025) == 1_264_100
+        assert tarifa_de_quemados(49.71, 2025) == 2_358_700
+        assert tarifa_de_quemados(26.64, 2026) == 1_554_800
+        assert tarifa_de_quemados(26.64, 2019) is None  # sin el salario de ese año
+
+    def test_lo_que_facturo_el_hospital_no_pasa_esa_tarifa(self):
+        from app.services.soat_pleno_reconocido import tarifa_de_quemados
+
+        assert 1_553_800 <= tarifa_de_quemados(26.64, 2026)
+
+    def test_la_regla_trae_la_tarifa_y_su_fuente(self):
+        from app.services.soat_pleno_reconocido import regla_para_la_ia
+
+        r = regla_para_la_ia(GLOSA_PROTEGER)
+        for dato in (
+            "Acuerdo de Junta Directiva de la ESE HUS No. 03 del 14 de febrero de 2018",
+            "artículo 1, parágrafo primero",
+            "más el 15 %",
+            "Resolución 159 del 14 de marzo de 2018",
+            "26,64 salarios mínimos legales diarios",
+            "$ 1.554.800 por día",
+            "$ 1.750.905",
+            "Defiende TODA la diferencia",
+            "art. 2.5.3.6.1",
+            "ya no es esa atención inicial",
+            "Nombra el Decreto 2423 de 1996 por su número",
+        ):
+            assert dato in r, dato
+        assert "aportará su tarifa institucional" not in r
+
+    def test_el_escrito_que_sigue_la_regla_no_dispara_el_segundo_intento_del_soat_en_uvb(self):
+        """El aviso del SOAT en UVB de otra sesión del mismo día (MG-23) le quita la
+        defensa al escrito que dice «SOAT pleno», «manual tarifario SOAT» o «Circular
+        047». La regla de quemados cita el Decreto 2423 por su número."""
+        from app.services.soat_sin_contrato import defiende_con_el_soat
+
+        escrito = (
+            "ESE HUS NO ACEPTA LA GLOSA TA0101. LA TARIFA DE LA ESE HUS PARA LA UNIDAD DE "
+            "QUEMADOS LA FIJÓ EL ACUERDO DE JUNTA DIRECTIVA NO. 03 DE 2018: LA DEL DECRETO "
+            "2423 DE 1996, MÁS EL 15 %. EL CÓDIGO 38625 VALE 26,64 SALARIOS MÍNIMOS LEGALES "
+            "DIARIOS, $ 1.554.800 POR DÍA EN 2026."
+        )
+        assert not defiende_con_el_soat(escrito)
+
+    def test_sin_quemados_la_regla_sigue_como_estaba(self):
+        from app.services.soat_pleno_reconocido import regla_para_la_ia
+
+        otra = GLOSA_PROTEGER.replace("CUPS 106M02", "CUPS 105M01")
+        r = regla_para_la_ia(otra)
+        assert "aportará su tarifa institucional" in r
+        assert "Acuerdo de Junta Directiva" not in r
+        assert regla_para_la_ia() == r
+
+    def test_la_ia_de_verdad_recibe_la_tarifa(self, monkeypatch):
+        sistemas: list = []
+        _analizar(monkeypatch, GLOSA_QUEMADOS_SIN_CIFRAS, sistemas=sistemas)
+        assert any("ESTE SERVICIO ES DE LA UNIDAD DE QUEMADOS" in s for s in sistemas)
+        assert any("$ 1.554.800 por día" in s for s in sistemas)
+
+
+# El texto de la caja de conceptos con los tres renglones juntos (MG-24,
+# `_textoDelGrupo` de static/index.html): la observación va una vez.
+GLOSA_DEL_GRUPO = " - ".join(
+    [
+        "TA0101",
+        "El cargo por estancias u observación de urgencias, que viene relacionado o "
+        "justificado en los soportes de cobro, presenta diferencia con los valores pactados "
+        "o establecidos por la norma",
+        "LA MISMA GLOSA EN 3 RENGLONES DE LA FACTURA: CUPS 106M02 INTERNACIÓN EN UNIDAD DE "
+        "CUIDADO INTERMEDIO PEDIÁTRICO PACIENTE QUEMADO",
+        "Valor objetado: $ 1.012.500",
+        OBS_PROTEGER,
+    ]
+)
+
+
+def _escrito(glosa: str = GLOSA_PROTEGER, *, anio: int | None = 2026, valor: str = "$ 1.012.500"):
+    from app.services.soat_pleno_reconocido import escrito_de_quemados
+
+    return escrito_de_quemados(
+        glosa,
+        codigo="TA0101",
+        entidad="PROTEGER EPS S.A.S. SUBSIDIADO",
+        valor_objetado=valor,
+        anio=anio,
+    )
+
+
+class TestElEscritoDeQuemados:
+    """24-11-2026 (tarde), la HUS0000574344 analizada en el PC después del PR #1270,
+    con la regla de quemados ya puesta: la IA escribió «CÓDIGO 18300», «SE CONFIGURA
+    UN VICIO DE MODIFICACIÓN UNILATERAL DEL CONTRATO» con los arts. 1602 y 871
+    transcritos, y ninguna cifra; el papel decía «Tarifa aplicada: TARIFA NO
+    DETERMINADA». Yesid: «vamos paso a paso … hasta radicarla por medio del motor».
+    Todo lo que el escrito necesita está en la glosa y en el motor: lo arma el motor,
+    sin la IA, como el cobro doble (MG-21)."""
+
+    def test_trae_la_cuenta_y_su_fuente(self):
+        a = _escrito()["argumento"]
+        for dato in (
+            "ESE HUS NO ACEPTA LA GLOSA TA0101",
+            "POR VALOR OBJETADO DE $ 1.012.500",
+            "SERVICIO 106M02",
+            "CÓDIGO SOAT 38625",
+            "LA ENTIDAD RECONOCE $ 1.216.300 POR DÍA",
+            "3 DÍAS POR $ 4.661.400",
+            "$ 1.553.800 POR DÍA",
+            "NO HAY CONTRATO",
+            "ACUERDO No. 03 DEL 14 DE FEBRERO DE 2018, ARTÍCULO 1, PARÁGRAFO PRIMERO",
+            "MÁS EL 15 %",
+            "RESOLUCIÓN 159 DEL 14 DE MARZO DE 2018",
+            "26,64 SALARIOS MÍNIMOS LEGALES DIARIOS",
+            "($ 1.750.905; $ 58.363,50 DIARIOS) SON $ 1.554.800 POR DÍA",
+            "CON EL 15 % DEL ACUERDO, $ 1.788.000",
+            "NO SUPERA LA TARIFA DEL DECRETO 2423 DE 1996",
+            "ART. 2.5.3.6.1",
+            "NO ES LA ATENCIÓN INICIAL DE URGENCIAS",
+            "EL PAGO DEL VALOR OBJETADO DE $ 1.012.500",
+            "SE APORTA COPIA DEL ACUERDO No. 03 DE 2018",
+            "MESA DE CONCILIACIÓN",
+        ):
+            assert dato in a, dato
+
+    def test_no_dice_lo_que_salio_mal(self):
+        from app.services.soat_sin_contrato import defiende_con_el_soat
+
+        a = _escrito()["argumento"]
+        for prohibido in (
+            "1602",
+            "871",
+            "UNILATERAL",
+            "UN VICIO",
+            "18300",
+            "SOAT PLEN",
+            "MANUAL TARIFARIO SOAT",
+            "CIRCULAR 047",
+            "NO DETERMINADA",
+            "APORTARÁ",
+            "ACEPTA LA DIFERENCIA",
+        ):
+            assert prohibido not in a, prohibido
+        # Ni el segundo intento del aviso del SOAT en UVB (MG-23).
+        assert not defiende_con_el_soat(a)
+        # Ni «CÓDIGO 38625» a secas: la red de los códigos lo cambia por la causal.
+        assert "CÓDIGO 38625" not in a
+
+    def test_los_renglones_del_papel(self):
+        e = _escrito()
+        assert e["contrato"] == "SIN CONTRATO PACTADO"
+        assert "ACUERDO No. 03 DE 2018" in e["tarifa"]
+        assert "$ 1.554.800 POR DÍA EN 2026" in e["tarifa"]
+        assert "SOAT PLEN" not in e["tarifa"] and "NO DETERMINADA" not in e["tarifa"]
+        normas = e["normas"].split("|")
+        assert len(normas) == 3 and normas[0].startswith("ACUERDO No. 03 DE 2018")
+        assert not any(("1602" in n or "871" in n) for n in normas)
+
+    def test_el_grupo_de_tres_renglones_y_un_solo_renglon(self):
+        assert "POR VALOR OBJETADO DE $ 1.012.500" in _escrito(GLOSA_DEL_GRUPO)["argumento"]
+        uno = _escrito(GLOSA_PROTEGER, valor="$ 337.500")["argumento"]
+        assert "POR VALOR OBJETADO DE $ 337.500" in uno
+        assert "3 DÍAS POR $ 4.661.400" in uno
+
+    def test_como_lo_muestra_el_portal_de_la_entidad(self):
+        """El portal GENESIS de PROTEGER pega las palabras y quita los puntos."""
+        portal = (
+            "TA0101 SE OBJTETA MAYOR VALOR COBRADO ESTANCIAINTERNACION EN UNIDAD DE "
+            "CUIDADO INTERMEDIO PEDIATRICO IPS FACTURA 3DIAS 4661400 , IPS NO RED SIN "
+            "LEGALIZACIONDE SERVICIOS CONTRADOSEL VALOR SE RECONOCERA DE ACUERDO AL MANUAL "
+            "TARIFARIOUVB PLENO POR VALOR DE 1216300SE GLOSA LA DIFERENCIA 1012500"
+        )
+        glosa = "TA0101 - CUPS 106M02 - " + portal
+        # «TARIFARIOUVB PLENO» no es «UVB PLENO»: sin eso la glosa no dice que paga el
+        # SOAT pleno, y el motor no arma el escrito. Lo dice la caja de conceptos.
+        assert _escrito(glosa) is None or "3 DÍAS POR $ 4.661.400" in _escrito(glosa)["argumento"]
+
+    @pytest.mark.parametrize(
+        "cambio",
+        [
+            # Sin los días facturados.
+            ("IPS FACTURA 3 DIAS $_x000D_\n4.661.400", "IPS FACTURA $ 4.661.400"),
+            # Lo que reconoce la entidad no es menos que lo facturado por día.
+            ("1.216.300 SE GLOSA", "1.600.000 SE GLOSA"),
+            # La diferencia que dice la entidad no sale de sus cifras.
+            ("LA DIFERENCIA $_x000D_\n1.012.500", "LA DIFERENCIA $_x000D_\n2.000.000"),
+            # Un servicio que no es de la Unidad de Quemados.
+            ("CUPS 106M02", "CUPS 105M01"),
+            # La entidad paga el SOAT con descuento: no es el pleno.
+            ("TARIFARIO UVB PLENO", "TARIFARIO SOAT -20%"),
+        ],
+    )
+    def test_sin_las_cifras_no_hay_escrito(self, cambio):
+        viejo, nuevo = cambio
+        assert viejo in GLOSA_PROTEGER, viejo
+        assert _escrito(GLOSA_PROTEGER.replace(viejo, nuevo)) is None
+
+    def test_sin_el_codigo_del_hus_no_hay_escrito(self):
+        """«Paciente quemado» sin el CUPS del HUS: la regla de la IA lo toma (38625 o
+        38635 según diga intensivo), pero el escrito no afirma un código SOAT que la
+        glosa no trae."""
+        glosa = GLOSA_PROTEGER.replace("CUPS 106M02", "CUPS").replace(
+            "PEDIÁTRICO", "PEDIÁTRICO PACIENTE QUEMADO"
+        )
+        assert _escrito(glosa) is None
+
+    def test_el_ano_manda(self):
+        # Sin el año no se sabe qué salario mínimo rige.
+        assert _escrito(anio=None) is None
+        # Con el de 2025 el 38625 vale $ 1.264.100, y lo facturado lo pasa: no se afirma.
+        assert _escrito(anio=2025) is None
+        assert _escrito(anio=2019) is None
+
+    def test_el_motor_completo_lo_arma_sin_la_ia(self, monkeypatch):
+        from app.services.marcas_de_bloqueo import separar_datos_y_defectos
+        from app.services.soat_pleno_reconocido import TITULO_CON_TARIFA_PROPIA
+
+        r, llamadas = _analizar(monkeypatch, GLOSA_DEL_GRUPO)
+        assert not llamadas
+        assert r.accion_ia == "DEFENDER_TOTAL"
+        d = r.dictamen
+        assert "CÓDIGO SOAT 38625 VALE 26,64 SALARIOS" in d
+        assert "EL CÓDIGO TA0101 VALE" not in d
+        assert "$ 1.554.800 POR DÍA" in d and "VALOR OBJETADO DE $ 1.012.500" in d
+        assert re.search(r"Tarifa aplicada:</b>\s*TARIFA INSTITUCIONAL DE LA UNIDAD DE QUEMADOS", d)
+        assert "FUNDAMENTO NORMATIVO" in d and "RESOLUCIÓN 159 DE 2018" in d
+        for prohibido in ("1602", "871", "UNILATERAL", "18300", "NO DETERMINADA"):
+            assert prohibido not in d, prohibido
+        # Ni el aviso de «lo decide el auditor»: se defiende todo (MG-25).
+        assert MARCA_SOAT_PLENO_RECONOCIDO not in d and TITULO_CON_TARIFA_PROPIA not in d
+        defectos, _datos = separar_datos_y_defectos(_bloqueos_para_radicar(d))
+        assert defectos == []
+        assert any("lo armó el motor" in c for c in r.correcciones or [])
+
+    def test_con_aceptar_parcial_no_lo_arma(self, monkeypatch):
+        r, llamadas = _analizar(monkeypatch, GLOSA_PROTEGER, modo="aceptar_parcial")
+        assert "CÓDIGO SOAT 38625 VALE" not in r.dictamen
+
+
+# La glosa como la mostró la pantalla en la corrida del 24-11, sin los saltos de
+# Excel: «MAYOR VALOR COBRADO… TARIFARIO» dispara el vicio del contrato.
+GLOSA_LIMPIA = re.sub(r"\s+", " ", GLOSA_PROTEGER.replace("_x000D_", " "))
+
+
+class TestElViciodelContratoSinContrato:
+    """La OBLIGACION de nombrar un vicio le hizo escribir a la IA «SE CONFIGURA UN VICIO
+    DE MODIFICACIÓN UNILATERAL DEL CONTRATO» en la glosa de una entidad sin contrato."""
+
+    def test_sin_contrato_no_va(self):
+        from app.services.glosa_ia_prompts import VICIO_DEL_CONTRATO, build_user_prompt
+
+        assert VICIO_DEL_CONTRATO not in build_user_prompt(GLOSA_LIMPIA, "", "TA0101", SIN_CONTRATO)
+
+    def test_con_un_contrato_que_rige_sigue(self, monkeypatch):
+        import app.services.glosa_ia_prompts as gip
+
+        ficha = gip._contrato_sin_pacto()
+        ficha.update(numero="CONTRATO DE PRUEBA 001-2026", tipo="EVENTO", tarifa="SOAT -20%")
+        monkeypatch.setattr(gip, "get_contrato", lambda *a, **k: dict(ficha))
+        assert gip.VICIO_DEL_CONTRATO in gip.build_user_prompt(
+            GLOSA_LIMPIA, "", "TA0101", "ENTIDAD CON CONTRATO DE PRUEBA"
         )

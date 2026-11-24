@@ -252,6 +252,20 @@ class TestSinContrato:
         arg = fdc.respuesta_para_el_motor(FMQ5120, "2026-08-11", None)["argumento"]
         assert arg.endswith(acuerdo_de_voluntades.TEXTO.upper())
 
+    def test_sin_un_contrato_conocido_no_va(self, indice):
+        """24-11-2026 — decisión de Yesid (UISALUD): el párrafo de Cartera sale solo
+        si la malla o coordinación tienen un contrato con la entidad."""
+        from app.services import acuerdo_de_voluntades
+
+        uis = fdc.respuesta_para_el_motor(
+            FMQ5120, "2026-08-11", None, eps="UNIVERSIDAD INDUSTRIAL DE SANTANDER UISALUD"
+        )["argumento"]
+        assert "ADICIONES PRESUPUESTALES" not in uis
+        dispensario = fdc.respuesta_para_el_motor(
+            FMQ5120, "2026-08-11", None, eps="DISPENSARIO MEDICO"
+        )["argumento"]
+        assert dispensario.endswith(acuerdo_de_voluntades.TEXTO.upper())
+
     def test_el_material_del_anexo_no(self, indice):
         """Excepción del área: la osteosíntesis se defiende con el precio."""
         con = FMO01718 + " SIN CONTRATO"
