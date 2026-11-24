@@ -52,6 +52,13 @@ salió bien. Lo que mostró:
 
   Que `--tipo` filtre de verdad en SIIFA no está comprobado. La primera
   página lo muestra: si vuelve a decir 54.586, no filtró.
+
+  **Resultado (15:05):** `--tipo` sí filtra. SIIFA da **51.983 devoluciones
+  sin responder** (520 páginas de a 100). Las glosas serían, por resta, unas
+  2.603; falta confirmarlo con su propio informe. Sin fechas y de a 100, cada
+  página tardó entre 16 y 18 segundos. Con fechas y de a 10 se tardaba 45 a 60
+  segundos por página. A ese ritmo, las devoluciones son unas 2 horas y media,
+  y las glosas, unos 10 minutos.
 - **Las ratificadas se dejan para después.** El informe desde enero bajaría
   otra vez los 54.586. Antes hay que ver cuántos tienen respuesta: el
   diagnóstico da el total del ISABU, y a ese total se le restan los 54.586.
