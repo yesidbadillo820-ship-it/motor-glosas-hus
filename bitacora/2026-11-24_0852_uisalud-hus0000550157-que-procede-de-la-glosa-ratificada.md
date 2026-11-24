@@ -131,12 +131,34 @@ no van al repositorio porque llevan datos de la paciente:
     UISALUD en DGH sigue así, cada atención de urgencias va a recibir la misma
     glosa. Lo debe revisar Facturación: no es una decisión del motor.
 
+**La pregunta de Yesid (24-11): «si no tenemos contrato, ¿no se aplican las tarifas
+propias del HUS?»**
+- **En la atención inicial de urgencias, no.** Sin acuerdo, el SOAT es obligatorio
+  (Decreto 887 de 2001, art. 1). La tarifa propia solo sirve para lo que el SOAT no
+  tiene (Decreto 2423, art. 87), con la comprobación del médico tratante: aquí, la
+  troponina I.
+- **Qué es la atención inicial de urgencias**, leído en el normograma de la
+  Supersalud: Decreto 412 de 1992, art. 3, num. 2 (hoy art. 2.5.3.2.3 del Decreto
+  780 de 2016). Son las acciones que tienden a «estabilizarla en sus signos vitales,
+  realizar un diagnóstico de impresión y definirle el destino inmediato». Esta
+  factura lo es: 2 h 29 min en urgencias, y egreso.
+- **Fuera de eso** (consulta externa, la hospitalización después de estabilizar, lo
+  programado), el SOAT es solo de referencia (parágrafo del mismo art. 1), y el HUS
+  factura con sus tarifas propias. La norma no dice qué precio rige si no hay
+  acuerdo: si la entidad glosa, se discute en conciliación.
+- **En esta factura no habría ayudado.** El HUS no la facturó con tarifas propias.
+  - En el catálogo del motor, la consulta de urgencias, la sala de observación y
+    el electro no tienen tarifa propia.
+  - Los laboratorios y la Rx solo tienen tarifa ambulatoria, más baja que el SOAT:
+    Rx de tórax $62.200 contra $109.800; hemograma $19.700 contra $37.900.
+  - La única más alta es la troponina I: $172.700.
+
 #### PENDIENTE
 
 - El resultado de la conciliación del 24-11: qué se aceptó y qué se levantó.
 - Desde qué día rige la Res. 283 de 2026 (la de la tarifa propia de la troponina I).
-- Que se revise por qué la respuesta inicial afirmó un contrato que no existe. Ya
-  está en curso: «Que el motor no invente contrato con UISALUD», en este mismo chat.
+- Por qué la respuesta inicial afirmó un contrato que no existe: **hecho**. El motor
+  ya no lo inventa (PR #1269, fusionado el 24-11; MG-22 y MG-23).
 
 #### LO QUE SIGUE
 
