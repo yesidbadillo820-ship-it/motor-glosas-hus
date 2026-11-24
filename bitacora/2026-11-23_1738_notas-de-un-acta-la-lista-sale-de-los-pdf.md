@@ -59,6 +59,18 @@ pdfplumber 0.11.5, el mismo del PC, contra un share vacío:
   - juego dorado, 297 de 297;
   - 32.138 pruebas pasaron y 153 se omitieron, en 15 minutos.
 
+**24-11: el PR #1259 se fusionó, y el PC ya tiene el bot nuevo.** Yesid
+corrió el comando de ejemplo que se le dio para «la próxima acta», con
+`DISPENSARIO_ACTA_919`, tal cual. El bot aceptó `--desde-los-pdf`, cosa que
+la versión vieja no habría hecho, y paró en «No encuentro la carpeta de los
+PDF de las notas»: esa carpeta no existe. **Fue un error de Claude:** el
+comando llevaba una ruta inventada, y G-02 dice que nunca se dan rutas de
+ejemplo. Se le dieron dos comandos:
+- uno que lista las carpetas de actas y los CRRPNota.pdf de Descargas, para
+  armar el de verdad;
+- uno que prueba el modo nuevo con el share real sobre el acta 918, en una
+  carpeta aparte (`PRUEBA_DESDE_LOS_PDF`) y sin subir nada.
+
 #### PENDIENTE
 
 - La prueba con un acta de verdad en el PC, con el share. Es la próxima acta
