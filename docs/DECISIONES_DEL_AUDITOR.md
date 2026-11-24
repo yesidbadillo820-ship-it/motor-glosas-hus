@@ -9845,6 +9845,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     de la factura (en ese caso el motor tendría que mirar adentro).
   - *Mientras tanto:* como está. Es un dato que falta, no un defecto del escrito:
     no lo deja NO LISTO.
+  - *24-11-2026, lo aplicó Claude (G-56; falta que lo confirme):* el XML de la DIAN
+    (`xml_cufe`) cuenta como la factura electrónica en el escrito, en el panel de
+    «Analizar», en la bandeja y en el prompt (`catalogo_glosas.LO_CUMPLE_TAMBIEN`).
+    Yesid, ese día: «para mañana no quiero trabas ni peros». Lo del ZIP no se
+    tocó.
+    (`bitacora/2026-11-24_1534_medir-el-libro-sin-ia-y-lo-que-trababa-las-glosas-de-tarifa.md`)
 
   `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
