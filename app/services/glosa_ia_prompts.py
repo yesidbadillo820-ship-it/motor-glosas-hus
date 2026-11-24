@@ -874,6 +874,10 @@ def _la_glosa_toca_contrato_o_tarifa(
 _RE_CODIGO_DE_CAUSAL = re.compile(r"\b(TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX)\s*\d{2,4}\b")
 
 
+# El vicio que solo cabe con un contrato que rija (`build_user_prompt`).
+VICIO_DEL_CONTRATO = "MODIFICACION UNILATERAL DEL CONTRATO"
+
+
 def el_contrato_rige(contrato: dict | None) -> bool:
     """¿La ficha da un contrato que regía el día del servicio?
 
@@ -5355,7 +5359,7 @@ def build_user_prompt(
     if re.search(r"TARIFA NO PACTADA|MAYOR VALOR COBRADO.*TARIFA|APLICAR.*MANUAL.*SOAT", texto_up):
         vicios_detectados.append(
             {
-                "nombre": "MODIFICACION UNILATERAL DEL CONTRATO",
+                "nombre": VICIO_DEL_CONTRATO,
                 "ataque": "La EPS pretende aplicar tarifa distinta a la pactada en via de glosa. Vulnera "
                 "PACTA SUNT SERVANDA (Art. 1602 C.C.) y buena fe contractual (Art. 871 C.Co.).",
             }
@@ -5400,6 +5404,23 @@ def build_user_prompt(
             "4. NO afirmes que el silencio de la entidad equivale a aceptación.\n"
         )
 
+    # Datos contractuales — resueltos a la FECHA DEL HECHO. Si ese día no
+    # había contrato vigente, la ficha llega con SOAT pleno y la nota que lo
+    # explica, y el dictamen se arma sobre esa base en vez de citar un
+    # contrato muerto que la EPS verifica en segundos.
+    contrato = get_contrato(eps, fecha_hecho)
+    numero_contrato = contrato["numero"]
+    tarifa = contrato["tarifa"]
+
+    # 24-11-2026 (HUS0000574344, PROTEGER, sin contrato): sin un contrato que
+    # rija no hay contrato que modificar. Con «MAYOR VALOR COBRADO… TARIFARIO» el
+    # vicio de abajo salía igual, y la OBLIGACION de nombrar al menos uno le
+    # hizo escribir a la IA «SE CONFIGURA UN VICIO DE MODIFICACIÓN UNILATERAL
+    # DEL CONTRATO» y transcribir los arts. 1602 del C.C. y 871 del C.Co. en
+    # el escrito de una entidad sin contrato. Por eso la ficha va antes.
+    if not el_contrato_rige(contrato):
+        vicios_detectados = [v for v in vicios_detectados if v["nombre"] != VICIO_DEL_CONTRATO]
+
     bloque_vicios_str = ""
     if vicios_detectados:
         lineas_v = []
@@ -5413,14 +5434,6 @@ def build_user_prompt(
             + "\n".join(lineas_v)
             + "\n"
         )
-
-    # Datos contractuales — resueltos a la FECHA DEL HECHO. Si ese día no
-    # había contrato vigente, la ficha llega con SOAT pleno y la nota que lo
-    # explica, y el dictamen se arma sobre esa base en vez de citar un
-    # contrato muerto que la EPS verifica en segundos.
-    contrato = get_contrato(eps, fecha_hecho)
-    numero_contrato = contrato["numero"]
-    tarifa = contrato["tarifa"]
 
     # Datos del PDF (si hay)
     datos = extraer_datos_soporte(contexto_pdf)

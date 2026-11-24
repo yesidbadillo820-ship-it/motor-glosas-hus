@@ -71,6 +71,7 @@ _NEGACION_ENTRE = re.compile(r"\b(?:NO|NI)\b")
 _DESCUENTO_SOAT = re.compile(r"\b(?:SOAT|UVB)\b[^.;]{0,25}?(?:-|MENOS)\s*\d+(?:,\d+)?\s*%")
 # 1.216.300 → 1216300: el punto de miles no corta la oración.
 _PUNTO_DE_MILES = re.compile(r"(?<=\d)[.,](?=\d{3}\b)")
+_X000D = re.compile(r"\bX000D\b")
 
 
 def _normalizado(texto: str | None) -> str:
@@ -79,6 +80,9 @@ def _normalizado(texto: str | None) -> str:
     t = "".join(c for c in t if not unicodedata.combining(c)).upper()
     t = t.replace("−", "-")
     t = _PUNTO_DE_MILES.sub("", t)
+    # El salto de Excel que otra limpieza ya dejó sin los guiones («VALOR X000D
+    # COBRADO»): sin esto, «$ X000D 4661400» no es una cifra.
+    t = _X000D.sub(" ", t)
     return re.sub(r"\s+", " ", t)
 
 
@@ -301,3 +305,158 @@ def recuadro(*, con_tarifa_propia: bool = False) -> str:
         '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
         f"{escape(texto)}</p></div>"
     )
+
+
+# ── El escrito de la Unidad de Quemados lo arma el motor (24-11-2026) ────────
+#
+# La corrida real de la HUS0000574344 después del PR #1270, ya con la regla de
+# arriba: la IA (gpt-oss-120b, en Groq) escribió «CÓDIGO 18300», un «vicio de
+# modificación unilateral del contrato» con los arts. 1602 del C.C. y 871 del
+# C.Co. (no hay contrato) y ninguna cifra, y el motor dejó el escrito NO LISTO.
+# Todo lo que el escrito necesita está en la glosa (los días, lo facturado y lo
+# que reconoce la entidad) y en este módulo (el acuerdo, la resolución y los
+# salarios mínimos diarios). Yesid: «vamos paso a paso … hasta radicarla por
+# medio del motor». Como el cobro doble (MG-21), el escrito lo arma el motor, sin
+# la IA. Si falta un dato o las cifras no cuadran, no hay escrito: escribe la IA,
+# con la regla.
+#
+# Lo que no se sabe no se escribe: el código SOAT sale del CUPS del HUS (no de
+# «paciente quemado»), el año del salario mínimo lo da el análisis y, si lo que
+# facturó el hospital pasa la tarifa del Decreto 2423 de ese año, el motor no
+# afirma que no la pasa: escribe la IA.
+
+_SERVICIO_SOAT: dict[str, str] = {
+    "38625": "CUIDADO INTERMEDIO EN LA UNIDAD DE QUEMADOS",
+    "38635": "CUIDADO INTENSIVO EN LA UNIDAD DE QUEMADOS",
+}
+# «IPS FACTURA 3 DIAS $ 4.661.400» (y «FACTURA 3DIAS 4661400», como lo muestra el
+# portal de la entidad).
+_FACTURADO_POR_DIAS = re.compile(
+    r"\bFACTUR\w*\s+(?P<dias>\d{1,3})\s*DIAS?\b[^$\d]{0,15}\$?\s*(?P<valor>\d{5,})"
+)
+# «EL VALOR SE RECONOCERA DE ACUERDO AL MANUAL TARIFARIO UVB PLENO POR VALOR DE
+# $ 1.216.300»: el valor que sigue al verbo, en la misma oración.
+_RECONOCIDO_POR_DIA = re.compile(
+    r"\bRECONOC\w*[^.;$]{0,120}?\bVALOR\s+DE\s*\$?\s*(?P<valor>\d{5,})"
+)
+# «SE GLOSA LA DIFERENCIA $ 1.012.500»
+_DIFERENCIA_GLOSADA = re.compile(r"\bDIFERENCIA\s*(?:DE\s*)?\$?\s*(?P<valor>\d{4,})")
+
+NORMAS_DE_QUEMADOS = (
+    "ACUERDO No. 03 DE 2018 DE LA JUNTA DIRECTIVA DE LA ESE HUS, ART. 1, PARÁGRAFO 1",
+    "RESOLUCIÓN 159 DE 2018 DE LA ESE HUS (AJUSTE ANUAL DE LAS TARIFAS INSTITUCIONALES)",
+    "DECRETO 2423 DE 1996 Y DECRETO 780 DE 2016, ART. 2.5.3.6.1",
+)
+
+
+def _pesos_con_centavos(valor: float) -> str:
+    entero, decimales = f"{valor:,.2f}".split(".")
+    return "$ " + entero.replace(",", ".") + ("," + decimales if decimales != "00" else "")
+
+
+# «CÓDIGO SOAT 38625», nunca «CÓDIGO 38625»: la red de los códigos de la glosa
+# (`glosa_service._normalizar_codigo_dictamen`) cambia un número que no es CUPS
+# por la causal, y el escrito decía «EL CÓDIGO TA0101 VALE 26,64 SALARIOS».
+def escrito_de_quemados(
+    texto_glosa: str | None,
+    *,
+    codigo: str,
+    entidad: str,
+    valor_objetado: str,
+    anio: int | None,
+) -> dict[str, str] | None:
+    """El escrito para la glosa de tarifa de un servicio de la Unidad de Quemados,
+    sin contrato, cuando la entidad reconoce el SOAT pleno y glosa la diferencia.
+
+    Devuelve el argumento y los renglones del papel (servicio, contrato, tarifa,
+    normas), o None si falta un dato o las cifras de la glosa no cuadran."""
+    t = _normalizado(texto_glosa)
+    if not t or not anio or not la_entidad_reconoce_el_soat_pleno(texto_glosa):
+        return None
+    m_cups = _CUPS_DE_QUEMADOS.search(t)
+    m_fac = _FACTURADO_POR_DIAS.search(t)
+    m_rec = _RECONOCIDO_POR_DIA.search(t)
+    if not (m_cups and m_fac and m_rec):
+        return None
+    cups = m_cups.group(1)
+    soat, salarios_diarios = SOAT_DE_QUEMADOS[cups]
+    dias = int(m_fac.group("dias"))
+    facturado = int(m_fac.group("valor"))
+    reconocido = int(m_rec.group("valor"))
+    if not 1 <= dias <= 90:
+        return None
+    por_dia = round(facturado / dias)
+    # Lo facturado tiene que ser días enteros de una misma tarifa (a un peso por día).
+    if abs(por_dia * dias - facturado) > dias or not 0 < reconocido < por_dia:
+        return None
+    m_dif = _DIFERENCIA_GLOSADA.search(t)
+    if m_dif and abs(int(m_dif.group("valor")) - (por_dia - reconocido) * dias) > 100 * dias:
+        return None
+    tarifa = tarifa_de_quemados(salarios_diarios, anio)
+    if not tarifa or por_dia > tarifa:
+        return None
+    smlmv = SMLMV[anio]
+    con_el_15 = int(round(salarios_diarios * smlmv / 30 * 1.15 / 100)) * 100
+    factor = f"{salarios_diarios:.2f}".replace(".", ",")
+    servicio = _SERVICIO_SOAT[soat]
+    glosa = f"LA GLOSA {codigo}" if codigo else "LA GLOSA"
+    valor = str(valor_objetado or "").strip()
+    por_valor = (
+        f"POR VALOR OBJETADO DE {valor}"
+        if valor and valor not in ("$ 0.00", "$0.00", "$ 0", "0")
+        else "POR EL VALOR OBJETADO QUE CONSTA EN EL EXPEDIENTE"
+    )
+    pide = (
+        f"DEL VALOR OBJETADO DE {valor}"
+        if por_valor.startswith("POR VALOR")
+        else "DEL VALOR OBJETADO"
+    )
+    unidad = "DÍA" if dias == 1 else "DÍAS"
+    no_es_la_inicial = (
+        f"UNA ESTANCIA DE {dias} DÍAS EN {servicio} NO ES LA ATENCIÓN INICIAL DE URGENCIAS: "
+        "PARA ESTE SERVICIO RIGE LA TARIFA INSTITUCIONAL DEL HOSPITAL. "
+        if dias >= 2
+        else ""
+    )
+    argumento = (
+        f"ESE HUS NO ACEPTA {glosa} APLICADA POR CONCEPTO DE TARIFAS, INTERPUESTA POR "
+        f"{entidad}, {por_valor}, SOBRE EL SERVICIO {cups} ({servicio}, CÓDIGO SOAT {soat}). "
+        f"LA ENTIDAD RECONOCE {_pesos(reconocido)} POR DÍA, CON LA TARIFA SOAT EN UVB, Y GLOSA "
+        f"LA DIFERENCIA CON LO FACTURADO: {dias} {unidad} POR {_pesos(facturado)}, ES DECIR, "
+        f"{_pesos(por_dia)} POR DÍA. "
+        "ENTRE EL HOSPITAL Y LA ENTIDAD NO HAY CONTRATO. SIN CONTRATO, EL SERVICIO SE "
+        "FACTURA A LA TARIFA INSTITUCIONAL DEL HOSPITAL, Y LA DE LA UNIDAD DE QUEMADOS LA "
+        "FIJÓ LA JUNTA DIRECTIVA DE LA ESE HUS EN EL ACUERDO No. 03 DEL 14 DE FEBRERO DE "
+        "2018, ARTÍCULO 1, PARÁGRAFO PRIMERO: LOS SERVICIOS DE LA UNIDAD DE QUEMADOS SE "
+        "FACTURAN A LA TARIFA ESTABLECIDA EN EL DECRETO 2423 DE 1996 (SOAT), COMPILADO EN "
+        "EL DECRETO 780 DE 2016, TÍTULO 3, CAPÍTULO 6, ANEXO TÉCNICO 1, VIGENTE, MÁS EL 15 %. "
+        "LA RESOLUCIÓN 159 DEL 14 DE MARZO DE 2018 DE LA ESE HUS AJUSTA CADA AÑO LAS "
+        "TARIFAS INSTITUCIONALES CON EL INCREMENTO DEL SALARIO MÍNIMO LEGAL MENSUAL "
+        "VIGENTE, CON BASE EN EL DECRETO 2423 DE 1996. "
+        f"EN ESE DECRETO, EL CÓDIGO SOAT {soat} VALE {factor} SALARIOS MÍNIMOS LEGALES DIARIOS. "
+        f"CON EL SALARIO MÍNIMO DE {anio} ({_pesos(smlmv)}; "
+        f"{_pesos_con_centavos(smlmv / 30)} DIARIOS) SON {_pesos(tarifa)} POR DÍA, Y CON EL "
+        f"15 % DEL ACUERDO, {_pesos(con_el_15)}. "
+        f"EL HOSPITAL FACTURÓ {_pesos(por_dia)} POR DÍA: NO SUPERA LA TARIFA DEL DECRETO "
+        "2423 DE 1996 Y NO INCLUYE EL 15 % ADICIONAL QUE EL ACUERDO AUTORIZA PARA LA "
+        "UNIDAD DE QUEMADOS. "
+        "LA TARIFA SOAT ES OBLIGATORIA SIN ACUERDO ENTRE LAS PARTES EN LOS ACCIDENTES DE "
+        "TRÁNSITO, EN LOS EVENTOS CATASTRÓFICOS Y EN LA ATENCIÓN INICIAL DE URGENCIAS "
+        "(DECRETO 780 DE 2016, ART. 2.5.3.6.1, ANTES DECRETO 887 DE 2001, ART. 1). "
+        f"{no_es_la_inicial}"
+        f"POR LO ANTERIOR, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO {pide}. "
+        "SE APORTA COPIA DEL ACUERDO No. 03 DE 2018. DE PERSISTIR LA OBJECIÓN, SE INVITA "
+        "A MESA DE CONCILIACIÓN DE AUDITORÍA (ART. 23 DEC. 4747/2007). COMUNICACIONES: "
+        "CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO."
+    )
+    return {
+        "argumento": argumento,
+        "servicio": f"{cups} — {servicio} (CÓDIGO SOAT {soat})",
+        "contrato": "SIN CONTRATO PACTADO",
+        "tarifa": (
+            "TARIFA INSTITUCIONAL DE LA UNIDAD DE QUEMADOS (ACUERDO No. 03 DE 2018 DE LA "
+            f"JUNTA DIRECTIVA DE LA ESE HUS): DECRETO 2423 DE 1996, CÓDIGO SOAT {soat}, {factor} "
+            f"SALARIOS MÍNIMOS DIARIOS = {_pesos(tarifa)} POR DÍA EN {anio}, MÁS EL 15 %"
+        ),
+        "normas": "|".join(NORMAS_DE_QUEMADOS),
+    }
