@@ -127,6 +127,7 @@ except ImportError:
 PORTAL_LOGIN = "https://auditool25.tool.com.co/gamexamplelogin.aspx"
 PORTAL_FACTURAS = "https://auditool25.tool.com.co/glosasfacturaconww.aspx"
 PORTAL_RTA_GLOSA = "https://auditool25.tool.com.co/glosasfacturaww.aspx"
+PORTAL_NOMBRE = "SIMED"
 
 # El mismo programa (SIMED, de AUDITOOL) en dos portales. El 24-11-2026 las dos
 # páginas de entrada eran iguales campo por campo (vUSERNAME, vUSERPASSWORD,
@@ -192,8 +193,9 @@ PANTALLAS: dict[str, dict[str, str]] = {
 
 def usar_portal(nombre: str) -> None:
     """Apunta el robot a ese portal (PORTALES): la entrada y las dos pantallas."""
-    global PORTAL_LOGIN, PORTAL_FACTURAS, PORTAL_RTA_GLOSA
+    global PORTAL_LOGIN, PORTAL_FACTURAS, PORTAL_RTA_GLOSA, PORTAL_NOMBRE
     base = PORTALES[nombre]["base"]
+    PORTAL_NOMBRE = PORTALES[nombre]["nombre"]
     PORTAL_LOGIN = f"{base}/gamexamplelogin.aspx"
     PORTAL_FACTURAS = f"{base}/glosasfacturaconww.aspx"
     PORTAL_RTA_GLOSA = f"{base}/glosasfacturaww.aspx"
@@ -415,6 +417,46 @@ def buscar_carpetas(
 # ─── Playwright: login y navegación ─────────────────────────────────────────
 
 
+class LoginFallido(Exception):
+    """No se pudo entrar al portal: el aviso dice qué mostró y dónde quedó el pantallazo."""
+
+
+# Cuánto se espera a que el portal entre, después del Enter y después de
+# «Ingresar». El 24-11-2026 el portal de la Armada no había entrado a los 3
+# segundos del Enter, y el robot se rindió (nota 277775). Lo que hacía
+# después tampoco podía entrar:
+# - buscaba un <button> «Ingresar», y en los dos portales es un
+#   <input type="button" id="BTNENTER">;
+# - el envío del formulario por JS no dispara el evento de GeneXus.
+# Yesid entró a mano con la misma clave, y salió el menú con «Procesos».
+ESPERA_ENTRADA_MS = 20000
+SEL_INGRESAR = "#BTNENTER"
+_SEL_MENSAJES_GX = "#gxErrorViewer, .gx-warning-message, .gx-error-message, .ErrorViewer"
+
+
+def _salio_de_la_entrada(page: Page, timeout_ms: int) -> bool:
+    """True si el portal dejó la página de entrada antes de `timeout_ms`."""
+    try:
+        page.wait_for_url(lambda url: "gamexamplelogin" not in url.lower(), timeout=timeout_ms)
+        return True
+    except PlaywrightTimeout:
+        return False
+
+
+def _por_que_no_entro(page: Page, que_paso: str) -> str:
+    """El aviso de LoginFallido: qué pasó, qué dijo el portal y el pantallazo."""
+    try:
+        textos = page.locator(_SEL_MENSAJES_GX).all_inner_texts()
+    except Exception:
+        textos = []
+    dijo = " ".join(" ".join(t.split()) for t in textos if t and t.strip())[:300]
+    ruta = _screenshot_debug(page, "no_entro")
+    aviso = f"No pude entrar al portal {PORTAL_NOMBRE}: {que_paso}."
+    if dijo:
+        aviso += f" El portal dijo: «{dijo}»."
+    return aviso + f" Pantallazo: {ruta.resolve()}"
+
+
 def login(page: Page, user: str, password: str) -> None:
     logger.info("Login al portal...")
     page.goto(PORTAL_LOGIN, wait_until="networkidle")
@@ -437,36 +479,28 @@ def login(page: Page, user: str, password: str) -> None:
     pwd_input.fill("")
     pwd_input.type(password, delay=30)
 
-    # Estrategia 1: presionar Enter en el password (la forma más común de
-    # submitir en GeneXus, evita lidiar con el botón que puede estar disabled).
+    # Enter en la clave: la forma de entrar en GeneXus. Si no entra, el
+    # botón «Ingresar» (ver ESPERA_ENTRADA_MS).
     pwd_input.press("Enter")
-
-    # Estrategia 2 (fallback): si después de 2s no se redirigió, esperar a
-    # que el botón se habilite y darle click.
-    try:
-        page.wait_for_url(lambda url: "gamexamplelogin" not in url, timeout=3000)
-    except PlaywrightTimeout:
-        logger.info("  (Enter no submiteó, probando click en el botón)")
-        boton = page.locator(
-            "button:has-text('Iniciar'):not([disabled]), "
-            "button:has-text('Ingresar'):not([disabled]), "
-            "button:has-text('Aceptar'):not([disabled]), "
-            "input[type='submit']:not([disabled])"
-        ).first
+    if not _salio_de_la_entrada(page, ESPERA_ENTRADA_MS):
+        logger.info("  (Enter no entró; oprimo «Ingresar»)")
         try:
-            boton.wait_for(state="visible", timeout=5000)
-            boton.click(timeout=10000)
+            page.locator(SEL_INGRESAR).first.click(timeout=10000)
         except PlaywrightTimeout:
-            # Último recurso: forzar submit del form via JS
-            logger.info("  (botón sigue disabled, forzando submit por JS)")
-            page.evaluate("document.forms[0] && document.forms[0].submit()")
+            pass
+        if not _salio_de_la_entrada(page, ESPERA_ENTRADA_MS):
+            raise LoginFallido(_por_que_no_entro(page, "seguía en la página de entrada"))
 
-    # Esperar a que cargue index o cualquier página interna
+    # Adentro: index.aspx o el menú lateral con «Procesos».
     try:
-        page.wait_for_url("**/index.aspx", timeout=15000)
+        page.wait_for_url("**/index.aspx", timeout=ESPERA_ENTRADA_MS)
     except PlaywrightTimeout:
-        # Quizá no redirige a index, esperá el sidebar
-        page.wait_for_selector("text=Procesos", timeout=10000)
+        try:
+            page.wait_for_selector("text=Procesos", timeout=ESPERA_ENTRADA_MS)
+        except PlaywrightTimeout:
+            raise LoginFallido(
+                _por_que_no_entro(page, "salió de la entrada, pero no apareció el menú «Procesos»")
+            ) from None
 
     logger.info("Login OK")
 
@@ -2092,6 +2126,7 @@ def main() -> int:
                 )
 
     resultados: list[dict] = list(faltan_carpeta)
+    no_entro = ""
     inicio = time.time()
     try:
         with sync_playwright() as p:
@@ -2103,16 +2138,30 @@ def main() -> int:
             page = context.new_page()
             page.set_default_timeout(20000)
 
-            login(page, user, password)
-
-            procesar_lote(
-                page,
-                carpetas,
-                args.pantalla,
-                args.evidencias_dir,
-                resultados,
-                lambda vieja: sesion_nueva(browser, vieja, user, password),
-            )
+            try:
+                login(page, user, password)
+            except LoginFallido as e:
+                no_entro = str(e)
+                for c in carpetas:
+                    resultados.append(
+                        {
+                            "nota": c["nota"],
+                            "factura": c["factura"],
+                            "gestor": c["gestor"],
+                            "carpeta": str(c["carpeta"]),
+                            "estado": SIN_INTENTAR,
+                            "detalle": no_entro,
+                        }
+                    )
+            else:
+                procesar_lote(
+                    page,
+                    carpetas,
+                    args.pantalla,
+                    args.evidencias_dir,
+                    resultados,
+                    lambda vieja: sesion_nueva(browser, vieja, user, password),
+                )
 
             # Cierra también la sesión nueva, si hubo que volver a entrar.
             browser.close()
@@ -2134,6 +2183,10 @@ def main() -> int:
                 f"Confírmelas en el SIMED antes de darlas por enviadas: {', '.join(dudosas)}"
             )
 
+    if no_entro:
+        logger.error(no_entro)
+        logger.error("No se subió ninguna nota. Cuando entre, se corre el mismo comando.")
+        return 2
     problemas = sum(n for k, n in resumen.items() if k != "OK")
     return 0 if problemas == 0 else 1
 
