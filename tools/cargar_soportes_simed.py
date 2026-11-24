@@ -55,6 +55,24 @@ CREDENCIALES (en variables de entorno, NO en el código):
     setx SIMED_PASSWORD "<la clave del SIMED>"
     # cerrá y reabrí PowerShell para que tome las variables
 
+DOS PORTALES (`--portal`), del mismo programa de AUDITOOL:
+
+    simed   (el de siempre) el del Dispensario, auditool25.tool.com.co. La
+            clave va solo en SIMED_USER y SIMED_PASSWORD (DS-17).
+    armada  el de la Armada, armada.tool.com.co (24-11-2026: la nota 277775
+            del Hospital Naval de Cartagena, acta 920). El usuario y la clave
+            salen de ARMADA_USER y ARMADA_PASSWORD; si no están, el robot los
+            pregunta al arrancar, la clave sin que se vea, y no los guarda en
+            ningún archivo.
+
+    py cargar_soportes_simed.py --portal armada --destino "<carpeta NOTAS>" ^
+        --solo 338135 --con-cabeza --reporte "<carpeta>\\rep_piloto.csv"
+
+    El 24-11-2026 las dos páginas de entrada eran iguales, campo por campo,
+    y las dos pantallas del robot existían con el mismo nombre en los dos
+    portales. El primer cargue en la Armada es un piloto de una nota con
+    --con-cabeza.
+
 USO:
 
     # Test inicial con UNA factura
@@ -81,6 +99,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import getpass
 import html
 import logging
 import os
@@ -108,6 +127,26 @@ except ImportError:
 PORTAL_LOGIN = "https://auditool25.tool.com.co/gamexamplelogin.aspx"
 PORTAL_FACTURAS = "https://auditool25.tool.com.co/glosasfacturaconww.aspx"
 PORTAL_RTA_GLOSA = "https://auditool25.tool.com.co/glosasfacturaww.aspx"
+
+# El mismo programa (SIMED, de AUDITOOL) en dos portales. El 24-11-2026 las dos
+# páginas de entrada eran iguales campo por campo (vUSERNAME, vUSERPASSWORD,
+# BTNENTER, compiladas el mismo 14-10-2026), y las dos pantallas del robot
+# existían con el mismo nombre en los dos: las dos pedían entrar. El portal se
+# escoge con --portal (usar_portal).
+PORTALES: dict[str, dict[str, str]] = {
+    "simed": {
+        "nombre": "SIMED",
+        "base": "https://auditool25.tool.com.co",
+        "usuario": "SIMED_USER",
+        "clave": "SIMED_PASSWORD",
+    },
+    "armada": {
+        "nombre": "ARMADA",
+        "base": "https://armada.tool.com.co",
+        "usuario": "ARMADA_USER",
+        "clave": "ARMADA_PASSWORD",
+    },
+}
 
 # El número de la carpeta puede venir solo (336292) o completo (NCDGH336292):
 # el 14-10-2026 hubo que renombrar así los soportes de la 552402.
@@ -149,6 +188,18 @@ PANTALLAS: dict[str, dict[str, str]] = {
         "boton_soportes": "primero",
     },
 }
+
+
+def usar_portal(nombre: str) -> None:
+    """Apunta el robot a ese portal (PORTALES): la entrada y las dos pantallas."""
+    global PORTAL_LOGIN, PORTAL_FACTURAS, PORTAL_RTA_GLOSA
+    base = PORTALES[nombre]["base"]
+    PORTAL_LOGIN = f"{base}/gamexamplelogin.aspx"
+    PORTAL_FACTURAS = f"{base}/glosasfacturaconww.aspx"
+    PORTAL_RTA_GLOSA = f"{base}/glosasfacturaww.aspx"
+    PANTALLAS["conciliadas"]["url"] = PORTAL_FACTURAS
+    PANTALLAS["rta-glosa"]["url"] = PORTAL_RTA_GLOSA
+
 
 # La etiqueta del campo en «Glosas Factura». El id del campo no se conoce
 # todavía (no hay volcado del DOM de esa pantalla): por eso se busca primero
@@ -253,18 +304,43 @@ def setup_logging(log_file: Path | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format=fmt, handlers=handlers)
 
 
-def cargar_credenciales() -> tuple[str, str]:
-    user = os.environ.get("SIMED_USER", "").strip()
-    password = os.environ.get("SIMED_PASSWORD", "").strip()
-    if not user or not password:
-        sys.stderr.write(
-            "ERROR: faltan credenciales. Setealas con:\n"
-            "    setx SIMED_USER 900006037\n"
-            "    setx SIMED_PASSWORD <tu_password>\n"
-            "Después cerrá y reabrí PowerShell.\n"
+def cargar_credenciales(portal: str = "simed", preguntar: bool | None = None) -> tuple[str, str]:
+    """El usuario y la clave del portal, de sus variables de entorno.
+
+    En el SIMED van solo en las variables (DS-17). En el de la Armada, si
+    faltan y hay una ventana, se preguntan al arrancar: la clave sin que se
+    vea, y ninguno de los dos se guarda en ningún archivo.
+    """
+    conf = PORTALES[portal]
+    user = os.environ.get(conf["usuario"], "").strip()
+    password = os.environ.get(conf["clave"], "").strip()
+    if user and password:
+        return user, password
+    if preguntar is None:
+        preguntar = portal != "simed" and bool(sys.stdin and sys.stdin.isatty())
+    if preguntar:
+        print(
+            f"\nNo encontré guardados el usuario y la clave del portal {conf['nombre']}.\n"
+            "Escríbalos ahora. La clave no se ve al escribirla y no se guarda en ningún archivo."
         )
-        sys.exit(2)
-    return user, password
+        try:
+            if not user:
+                user = input("  Usuario: ").strip()
+            if not password:
+                password = getpass.getpass("  Clave: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            password = ""
+        if user and password:
+            return user, password
+    # El SIMED, con el mensaje de siempre; el usuario de otro portal no se escribe aquí.
+    usuario = "900006037" if portal == "simed" else "<usuario>"
+    sys.stderr.write(
+        "ERROR: faltan credenciales. Setealas con:\n"
+        f"    setx {conf['usuario']} {usuario}\n"
+        f"    setx {conf['clave']} <tu_password>\n"
+        "Después cerrá y reabrí PowerShell.\n"
+    )
+    sys.exit(2)
 
 
 # ─── Búsqueda de carpetas ───────────────────────────────────────────────────
@@ -1932,6 +2008,13 @@ def main() -> int:
         "'rta-glosa' (nota de aceptación de un trámite de objeción: va en "
         "«Glosas Factura», campo «Nota Credito Rta Glosa»).",
     )
+    parser.add_argument(
+        "--portal",
+        choices=sorted(PORTALES),
+        default="simed",
+        help="A qué portal se sube: 'simed' (el del Dispensario, el de siempre) o "
+        "'armada' (armada.tool.com.co, el mismo programa).",
+    )
     parser.add_argument("--lento", action="store_true", help="Frenar 500ms entre acciones (debug)")
     parser.add_argument("--reporte", type=Path, default=Path("reporte_carga_simed.csv"))
     parser.add_argument(
@@ -1973,8 +2056,10 @@ def main() -> int:
             return 1
         logger.info(f"Lista del lote: {len(solo_set)} notas a procesar")
 
-    user, password = cargar_credenciales()
-    logger.info(f"Usuario SIMED: {user}")
+    usar_portal(args.portal)
+    conf_portal = PORTALES[args.portal]
+    user, password = cargar_credenciales(args.portal)
+    logger.info(f"Portal {conf_portal['nombre']} ({conf_portal['base']}), usuario {user}")
 
     carpetas = buscar_carpetas(args.destino, solo=args.solo, solo_set=solo_set)
     if not carpetas:
