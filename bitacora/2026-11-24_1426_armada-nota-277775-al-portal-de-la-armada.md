@@ -57,7 +57,9 @@ PC de cartera, con su piloto, como las del Dispensario (AR-01, DS-23, G-31).
   - el SIMED que pregunta la clave;
   - el `--tercero` que no se usa;
   - el `--portal` que no llega al robot.
-- **Semáforo completo** (`bash scripts/verificar.sh`): se corre antes de abrir el PR.
+- **Semáforo completo** (`bash scripts/verificar.sh`): VERDE, con 32.491 pruebas que
+  pasaron y 151 saltadas. Ya incluía lo que otras sesiones fusionaron ese día en
+  `motor-glosas`.
 
 #### PENDIENTE
 
