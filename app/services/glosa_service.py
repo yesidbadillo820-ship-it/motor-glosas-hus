@@ -21983,7 +21983,7 @@ class GlosaService:
 
                 _cuenta_fin = (
                     _la_cuenta_fin(
-                        str(locals().get("cups_verificado") or ""),
+                        str(cups_verificado or ""),
                         getattr(_fecha_servicio_cierta, "year", None),
                         str(locals().get("texto_ia") or texto_base or ""),
                     )

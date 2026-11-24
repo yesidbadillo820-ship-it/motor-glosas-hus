@@ -99,3 +99,8 @@ del registro de decisiones):
   `test_el_soat_en_uvb_sin_contrato.py`. Casos agregados en
   `test_sin_acuerdo_de_voluntades.py` y en `test_la_factura_de_compra_del_17_09.py`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-22 y MG-23.
+- La primera batería salió ROJA, con 2 fallas de este cambio, y se arreglaron:
+  - `test_los_datos_que_faltan_no_son_no_listo.py` cuenta los motivos que son datos.
+    Ahora son siete;
+  - el aviso leía el CUPS con `locals()`, que una prueba prohíbe desde el 09-09
+    (`test_no_se_abstiene_teniendo_el_servicio.py`). Ahora lee la variable.
