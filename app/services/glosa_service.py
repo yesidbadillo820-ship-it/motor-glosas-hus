@@ -6145,10 +6145,16 @@ def _numero_es_codigo_verificable(codigo: str) -> bool:
     if not c:
         return False
     try:
-        from app.services.cups_soat_service import descripcion_cups
+        from app.services.cups_soat_service import descripcion_cups, descripcion_soat
         from app.services.tarifas_oficiales import buscar_tarifa_propia_hus
 
-        return bool(descripcion_cups(c)) or bool(buscar_tarifa_propia_hus(c))
+        # 24-11-2026 (HUS0000574344): un código del manual SOAT también es real.
+        # «EL CÓDIGO 38625 VALE 26,64 SALARIOS» salía «EL CÓDIGO TA0101 VALE…».
+        return (
+            bool(descripcion_cups(c))
+            or bool(buscar_tarifa_propia_hus(c))
+            or bool(descripcion_soat(c))
+        )
     except Exception:  # pragma: no cover - sin catálogo no se reemplaza nada
         return True
 
@@ -25887,7 +25893,10 @@ class GlosaService:
             hallados = {str((s or {}).get("tipo") or "").strip().lower() for s in _encontrados}
             # Basta con UNO de los soportes que sirven para la causal: la
             # epicrisis y la hoja de urgencias prueban lo mismo según el caso.
-            if hallados & set(pedidos):
+            # 24-11-2026 (P-250): el XML de la factura cumple «la factura electrónica».
+            from app.services.catalogo_glosas import la_causal_tiene_su_soporte
+
+            if la_causal_tiene_su_soporte(pedidos, hallados):
                 return []
             nombres = {
                 "historia_clinica": "la historia clínica",

@@ -1439,7 +1439,7 @@ def soportes_de(
             "repetidos": 0,
             "sin_servidor": None,
         }
-    from app.services.catalogo_glosas import soportes_que_pide
+    from app.services.catalogo_glosas import cumple_el_pedido, soportes_que_pide
 
     # 03-11-2026: lo que pide cada causal de la glosa, no solo la primera (la
     # HUS0000569920 tiene CL, CO, SO y TA en 49 conceptos). Cada tipo dice qué
@@ -1467,15 +1467,15 @@ def soportes_de(
         vistos.add(clave)
         tipo = s.get("tipo")
         citado = clave in paginas
-        exigido = bool(tipo) and tipo in exige
+        # 24-11-2026 (P-250): el XML de la factura cumple «la factura electrónica».
+        pedido = cumple_el_pedido(tipo, exige)
+        exigido = bool(pedido)
         if citado:
             por_que = "Lo cita el escrito" + (
                 f" ({documentos[clave].lower()})" if documentos.get(clave) else ""
             )
         elif exigido:
-            por_que = (
-                f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {causal_del_tipo[tipo]}"
-            )
+            por_que = f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {causal_del_tipo[pedido]}"
         else:
             por_que = None
         soportes.append(

@@ -3659,9 +3659,12 @@ def _evidencia_de_los_soportes(
     # los soportes que sirven para la causal: la epicrisis y la hoja de
     # urgencias prueban lo mismo según el caso.
     tipos_presentes = {s["tipo"] for s in hay}
+    from app.services.catalogo_glosas import la_causal_tiene_su_soporte
+
     if construyendo or not pide:
         faltan: list[str] = []
-    elif tipos_presentes & set(pide):
+    # 24-11-2026 (P-250): el XML de la factura cumple «la factura electrónica».
+    elif la_causal_tiene_su_soporte(pide, tipos_presentes):
         faltan = []
     else:
         faltan = [_NOMBRE_DEL_SOPORTE.get(x, x) for x in pide]
