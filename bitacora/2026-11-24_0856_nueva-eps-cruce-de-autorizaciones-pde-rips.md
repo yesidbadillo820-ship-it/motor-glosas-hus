@@ -213,10 +213,9 @@ PR.
 
 #### LO QUE SIGUE
 
-- Correr `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión
-  normal, sin bots corriendo), para que el PC tenga el #1267. Para las 38 de
-  hoy no hace falta volver a correr: el Excel oficial sirve, y lo único que
-  cambia son esos 3 renglones.
+- El PC ya tiene el #1267: Yesid corrió el autodespliegue (YA) el 24-11. Para
+  las 38 de hoy no hace falta volver a correr: el Excel oficial sirve, y lo
+  único que cambia son esos 3 renglones.
 - El próximo lote de NUEVA EPS ya sale con esta versión.
 
 #### CHANGELOG
