@@ -67,19 +67,43 @@ escaneado (5 páginas) y la 450 (3 páginas, dos copias iguales).
   el 130A02 (habitación múltiple) a 8,40 salarios diarios ($ 364.000 en 2024).
   - Cita el Acuerdo 03 de 2018 como el acuerdo vigente.
   - Su art. 4 repite el ajuste anual con el salario mínimo.
-- El escrito ahora cita el art. 4 del acuerdo, el art. 4 de la 450 y el Decreto
-  887. Escribe «ACUERDO 03» y no «ACUERDO No. 03», que en mayúsculas se leía «NO.».
+- El escrito escribe «ACUERDO 03» y no «ACUERDO No. 03», que en mayúsculas se leía
+  «NO.». Lo que cita quedó como dice el punto siguiente: la 450 resultó derogada por
+  la 054 de 2026.
 
-**Lo que todavía puede cambiar la defensa: la Resolución 054 de 2026, que «unifica
-las tarifas institucionales».**
-- En el catálogo de 2026 del motor (Res. 054, 124 y 283), el 129A02 vale
-  $ 438.400. Es 36,20 UVB × $ 12.110, no los 8,40 salarios mínimos de la 450
-  ($ 490.300 en 2026). Puede que en 2026 el HUS haya pasado sus tarifas a UVB.
-- Si es así, la tarifa de quemados de 2026 sería el SOAT en UVB más el 15 %, unos
-  $ 1.398.700 el día, menos de los $ 1.553.800 que se facturaron. La propuesta del
-  HUS a la Policía usa esa misma lectura ($ 1.399.090).
-- Yesid copió la 054 (33 MB), la 124 y la 283 a sus Documentos. Falta que suba los
-  recortes. No se radica PROTEGER sin leer la 054.
+**Las resoluciones de 2026, leídas: el acuerdo de 2018 sigue vigente.** Yesid subió la
+124 (25-03-2026, completa), la 283 (06-08-2026, completa) y un recorte de la 054
+(30-01-2026, 71 páginas: las 10 primeras y las 3 últimas).
+- **054 de 2026, «por medio de la cual se realiza la unificación de las
+  Resoluciones de tarifas Institucionales… y se adopta el Manual de Tarifas
+  Institucionales»:**
+  - su considerando 7 cita el Acuerdo 03 del 14 de febrero de 2018;
+  - el parágrafo primero del art. 2 dice que en tránsito, catástrofes y atención
+    inicial de urgencias se factura con el Decreto 2423;
+  - el art. 36 (derogatoria integral) deroga las resoluciones que crearon
+    tarifas institucionales, entre ellas la 159 de 2018 y la 450 de 2024;
+  - el **art. 38**: «Las tarifas institucionales serán ajustadas… de acuerdo con
+    el porcentaje de incremento del SMLMV… de conformidad con el Acuerdo de
+    Junta Directiva No. 003 de 2018».
+- **124 y 283 de 2026:** el mismo ajuste, con la misma frase (arts. 26 y 37). Todas
+  sus tarifas van en «FACTOR SMLDV»: 21,46 × $ 58.363,50 = $ 1.252.500. **En 2026 el
+  HUS no pasó sus tarifas a UVB.** La sospecha de la mañana queda descartada.
+- Las dos nombran en un considerando un «Acuerdo de Junta Directiva Número 002 de
+  enero 30 de 2026». No está en la carpeta de normatividad del HUS, donde solo hay
+  tres acuerdos: el 03 de 2007, el 019 de 2014 y el 03 de 2018. La 054, del mismo
+  día, cita en ese lugar el de 2018. Parece una confusión con la «Resolución 054
+  de enero 30 de 2026», pero no se pudo comprobar.
+- El escrito de PROTEGER cita ahora:
+  - el art. 1, parágrafo primero, y el art. 4 del Acuerdo 03 de 2018;
+  - que el acuerdo sigue vigente (054 de 2026, art. 38, y 283 de 2026, art. 37);
+  - el art. 1 del Decreto 887 de 2001.
+  Ya no cita la 450 de 2024, que está derogada.
+- **Lo que sigue débil, y se le dijo a Yesid:**
+  - el parágrafo dice «SOAT vigente, más el 15%». La entidad puede leer «vigente»
+    como el SOAT en UVB: $ 1.216.300 + 15 % ≈ $ 1.398.700 el día, que es la cifra de
+    la propuesta del HUS a la Policía;
+  - la defensa del 100 % (MG-25) se sostiene con el art. 4: el HUS ajusta sus
+    tarifas cada año con el salario mínimo, y así cobra el DGH.
 
 **Comprobado:**
 - `test_el_papel_sale_limpio_como_el_del_dgh.py` (nueva): pasan sus 40 pruebas.
@@ -99,17 +123,15 @@ las tarifas institucionales».**
   pleno pasan.
 
 #### PENDIENTE
-- **La Resolución 054 de 2026:** leerla antes de radicar PROTEGER. Si pasó las
-  tarifas a UVB, la defensa del 100 % choca con el acto del propio hospital, y eso
-  se le dice a Yesid antes de radicar.
+- El «Acuerdo 002 de 2026» que nombran la 124 y la 283: no está en la carpeta. Si
+  aparece y cambió la regla de quemados, el escrito se corrige.
 - La norma de cada soporte. Si Yesid la quiere en el papel, va corta, sin las
   condiciones.
 - «Copiar texto» todavía lleva la relación de soportes con el marco legal. Para las
   observaciones de GENESIS se pega solo la respuesta.
 
 #### LO QUE SIGUE
-- Yesid sube los recortes de la 054, la 124 y la 283 de 2026.
-- Con la 054 leída: fusionar, autodespliegue y volver a analizar PROTEGER. Después,
+- Fusionar, autodespliegue y volver a analizar PROTEGER. Después,
   PDF limpio, GI del gestor, carpeta con la copia del acuerdo, GENESIS con $ 0,
   «Ya la radiqué» y DGH.
 
@@ -120,8 +142,8 @@ las tarifas institucionales».**
     los soportes;
   - el pie y la portada, sin los avisos del gestor.
 - `app/services/soat_pleno_reconocido.py`: el escrito, la regla y
-  `NORMAS_DE_QUEMADOS` citan el art. 4 del acuerdo, el art. 4 de la Res. 450 de
-  2024 y el Decreto 887; «ACUERDO 03» sin «No.».
+  `NORMAS_DE_QUEMADOS` citan el art. 4 del acuerdo, la Res. 054 de 2026 (art. 38),
+  la 283 de 2026 (art. 37) y el Decreto 887; «ACUERDO 03» sin «No.».
 - Pruebas: `test_el_papel_sale_limpio_como_el_del_dgh.py` (nueva) y las cinco que
   cambian a propósito.
 - `docs/DECISIONES_DEL_AUDITOR.md`: G-57.

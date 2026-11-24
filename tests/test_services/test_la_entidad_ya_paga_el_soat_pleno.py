@@ -413,7 +413,8 @@ class TestLaUnidadDeQuemados:
             "artículo 1, parágrafo primero",
             "más el 15 %",
             "el artículo 4 del mismo acuerdo",
-            "Resolución 450 del 14 de noviembre de 2024",
+            "Resolución 054 del 30 de enero de 2026",
+            "Resolución 283 del 6 de agosto de 2026",
             "26,64 salarios mínimos legales diarios",
             "$ 1.554.800 por día",
             "$ 1.750.905",
@@ -505,9 +506,13 @@ class TestElEscritoDeQuemados:
             "NO HAY CONTRATO",
             "ACUERDO 03 DEL 14 DE FEBRERO DE 2018, ARTÍCULO 1, PARÁGRAFO PRIMERO",
             "MÁS EL 15 %",
-            # El ajuste anual: art. 4 del acuerdo y art. 4 de la Res. 450 de 2024 (leídos).
+            # El ajuste anual: art. 4 del acuerdo; sigue vigente según la Res. 054 de 2026
+            # (art. 38) y la 283 de 2026 (art. 37). La 450 de 2024 la derogó la 054.
             "EL ARTÍCULO 4 DEL MISMO ACUERDO",
-            "ARTÍCULO 4 DE LA RESOLUCIÓN 450 DEL 14 DE NOVIEMBRE DE 2024",
+            "EL ACUERDO SIGUE VIGENTE",
+            "RESOLUCIÓN 054 DEL 30 DE ENERO DE 2026",
+            "RESOLUCIÓN 283 DEL 6 DE AGOSTO DE 2026",
+            "DE CONFORMIDAD CON EL ACUERDO 003 DE 2018",
             "SOLO SE UTILIZAN COMO TARIFAS DE REFERENCIA",
             "26,64 SALARIOS MÍNIMOS LEGALES DIARIOS",
             "($ 1.750.905; $ 58.363,50 DIARIOS) SON $ 1.554.800 POR DÍA",
@@ -537,6 +542,8 @@ class TestElEscritoDeQuemados:
             "NO DETERMINADA",
             "APORTARÁ",
             "ACEPTA LA DIFERENCIA",
+            # La Resolución 450 de 2024 la derogó la 054 de 2026 (art. 36).
+            "RESOLUCIÓN 450",
             # La 159 de 2018 es el listado de tarifas, no el ajuste anual.
             "RESOLUCIÓN 159",
             # «No. 03» en mayúsculas se lee «NO.».
@@ -556,7 +563,7 @@ class TestElEscritoDeQuemados:
         assert "SOAT PLEN" not in e["tarifa"] and "NO DETERMINADA" not in e["tarifa"]
         normas = e["normas"].split("|")
         assert len(normas) == 3 and normas[0].startswith("ACUERDO 03 DE 2018")
-        assert "RESOLUCIÓN 450 DE 2024" in normas[1]
+        assert "RESOLUCIÓN 054 DE 2026" in normas[1] and "RESOLUCIÓN 283 DE 2026" in normas[1]
         assert not any(("1602" in n or "871" in n) for n in normas)
 
     def test_el_grupo_de_tres_renglones_y_un_solo_renglon(self):
@@ -626,7 +633,7 @@ class TestElEscritoDeQuemados:
         assert "EL CÓDIGO TA0101 VALE" not in d
         assert "$ 1.554.800 POR DÍA" in d and "VALOR OBJETADO DE $ 1.012.500" in d
         assert re.search(r"Tarifa aplicada:</b>\s*TARIFA INSTITUCIONAL DE LA UNIDAD DE QUEMADOS", d)
-        assert "FUNDAMENTO NORMATIVO" in d and "RESOLUCIÓN 450 DE 2024" in d
+        assert "FUNDAMENTO NORMATIVO" in d and "RESOLUCIÓN 054 DE 2026" in d
         for prohibido in ("1602", "871", "UNILATERAL", "18300", "NO DETERMINADA"):
             assert prohibido not in d, prohibido
         # Ni el aviso de «lo decide el auditor»: se defiende todo (MG-25).

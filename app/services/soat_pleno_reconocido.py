@@ -218,10 +218,12 @@ def _parrafo_de_quemados(soat: str, salarios_diarios: float) -> str:
         "facturan a la tarifa establecida en el Decreto 2423 de 1996 (SOAT), compilado "
         "en el Decreto 780 de 2016, Título 3, Capítulo 6, Anexo Técnico 1, vigente, más "
         "el 15 %;\n"
-        "   - el artículo 4 del mismo acuerdo, y el artículo 4 de la Resolución 450 del 14 "
-        "de noviembre de 2024 de la ESE HUS: las tarifas institucionales se ajustan cada "
+        "   - el artículo 4 del mismo acuerdo: las tarifas institucionales se ajustan cada "
         "año con el incremento del salario mínimo legal mensual vigente, con base en el "
-        "Decreto 2423 de 1996;\n"
+        "Decreto 2423 de 1996. El acuerdo sigue vigente: la Resolución 054 del 30 de enero "
+        "de 2026 de la ESE HUS (art. 38), que adopta el Manual de Tarifas Institucionales, "
+        "y la Resolución 283 del 6 de agosto de 2026 (art. 37) hacen ese ajuste «de "
+        "conformidad con el Acuerdo de Junta Directiva No. 003 de 2018»;\n"
         f"   - en el Decreto 2423 de 1996, el código SOAT {soat} vale {factor} salarios "
         f"mínimos legales diarios. Con el salario mínimo del año de la atención: "
         f"{valores};\n"
@@ -345,13 +347,17 @@ _RECONOCIDO_POR_DIA = re.compile(
 # «SE GLOSA LA DIFERENCIA $ 1.012.500»
 _DIFERENCIA_GLOSADA = re.compile(r"\bDIFERENCIA\s*(?:DE\s*)?\$?\s*(?P<valor>\d{4,})")
 
-# 24-11-2026 (tarde): con el acuerdo y la Resolución 450 de 2024 leídos (los subió
-# Yesid). El ajuste anual con el salario mínimo está en el art. 4 del propio acuerdo
-# y en el art. 4 de la 450; antes se le atribuía a la Resolución 159 de 2018, que es
-# el listado de las tarifas institucionales (lo dice el parágrafo 1 de la 450).
+# 24-11-2026 (tarde): con los actos leídos (los subió Yesid). El ajuste anual con el
+# salario mínimo está en el art. 4 del propio acuerdo; la Resolución 054 del 30-01-2026
+# (art. 38), que unifica las tarifas institucionales y deroga las resoluciones que las
+# crearon (art. 36: la 159 de 2018, la 450 de 2024), y la 283 del 06-08-2026 (art. 37)
+# lo hacen «de conformidad con el Acuerdo de Junta Directiva No. 003 de 2018». La 124
+# y la 283 de 2026 nombran además un «Acuerdo 002 de enero 30 de 2026» que no está en
+# la carpeta de normatividad del HUS; la 054, del mismo día, cita en ese lugar el de 2018.
 NORMAS_DE_QUEMADOS = (
     "ACUERDO 03 DE 2018 DE LA JUNTA DIRECTIVA DE LA ESE HUS, ART. 1, PARÁGRAFO PRIMERO, Y ART. 4",
-    "RESOLUCIÓN 450 DE 2024 DE LA ESE HUS, ART. 4 (AJUSTE ANUAL CON EL SALARIO MÍNIMO)",
+    "RESOLUCIÓN 054 DE 2026 DE LA ESE HUS (MANUAL DE TARIFAS INSTITUCIONALES), ART. 38, Y "
+    "RESOLUCIÓN 283 DE 2026, ART. 37 (AJUSTE ANUAL CON EL SALARIO MÍNIMO)",
     "DECRETO 2423 DE 1996 Y DECRETO 887 DE 2001, ART. 1 (HOY DECRETO 780 DE 2016, ART. 2.5.3.6.1)",
 )
 
@@ -439,8 +445,11 @@ def escrito_de_quemados(
         "EL DECRETO 780 DE 2016, TÍTULO 3, CAPÍTULO 6, ANEXO TÉCNICO 1, VIGENTE, MÁS EL 15 %. "
         "EL ARTÍCULO 4 DEL MISMO ACUERDO DISPONE QUE LAS TARIFAS INSTITUCIONALES SE "
         "AJUSTAN CADA AÑO DE ACUERDO CON EL INCREMENTO DEL SALARIO MÍNIMO LEGAL MENSUAL "
-        "VIGENTE, CON BASE EN EL DECRETO 2423 DE 1996, Y ASÍ LO REITERA EL ARTÍCULO 4 DE LA "
-        "RESOLUCIÓN 450 DEL 14 DE NOVIEMBRE DE 2024 DE LA ESE HUS. "
+        "VIGENTE, CON BASE EN EL DECRETO 2423 DE 1996. EL ACUERDO SIGUE VIGENTE: LA "
+        "RESOLUCIÓN 054 DEL 30 DE ENERO DE 2026 DE LA ESE HUS, QUE ADOPTA EL MANUAL DE "
+        "TARIFAS INSTITUCIONALES (ART. 38), Y LA RESOLUCIÓN 283 DEL 6 DE AGOSTO DE 2026 "
+        "(ART. 37) AJUSTAN LAS TARIFAS CADA AÑO CON EL INCREMENTO DEL SALARIO MÍNIMO, DE "
+        "CONFORMIDAD CON EL ACUERDO 003 DE 2018. "
         f"EN ESE DECRETO, EL CÓDIGO SOAT {soat} VALE {factor} SALARIOS MÍNIMOS LEGALES DIARIOS. "
         f"CON EL SALARIO MÍNIMO DE {anio} ({_pesos(smlmv)}; "
         f"{_pesos_con_centavos(smlmv / 30)} DIARIOS) SON {_pesos(tarifa)} POR DÍA, Y CON EL "
