@@ -7239,6 +7239,42 @@ está en `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-inves
   grandes y mucho espacio en blanco, sin hojitas ni detalles pequeños».
   *(23-11-2026 · chat de ese día)*
 
+### 5.15 NUEVA EPS: cruce de autorizaciones del PDE con el RIPS (desde el 24-11-2026)
+
+Yesid lo pidió el 24-11-2026, con 38 facturas: comparar el número de autorización
+del PDE con el del RIPS, y que la autorización concuerde con el servicio, porque
+«hay vecess que dan 5 dias de estancia pero dan 3 dias con un coodigo de
+autorizacion y dan 2 con otro numero pero en los rips solo colocan el de un solo
+codigo». El bot es `tools/cruzar_autorizaciones_eps.py`, y su guía,
+`tools/README_CRUZAR_AUTORIZACIONES_EPS.md`. El detalle está en
+`bitacora/2026-11-24_0856_nueva-eps-cruce-de-autorizaciones-pde-rips.md`.
+
+- **CA-01 · Qué va en amarillo y qué no es hallazgo.** Lo propuso Claude con la
+  corrida real de las 38 facturas. Se le preguntó «¿Le sirve así?», y Yesid
+  contestó «si»:
+  - el insumo o medicamento cobrado con la autorización de un procedimiento que
+    el PDE sí autoriza va en amarillo («para mirar a ojo»), no en rojo. Ejemplo:
+    en HUS564073, el catéter y la jeringa se cobraron con la autorización de la
+    resonancia;
+  - el servicio que el RIPS trae sin autorización, cuando el PDE tampoco la trae
+    para ese código, no va en la hoja HALLAZGOS. Se cuenta en la columna «SIN
+    AUTORIZACIÓN (EL PDE TAMPOCO LA TRAE)» del RESUMEN. Así va casi todo lo de
+    adentro de una hospitalización: en la corrida del 24-11 fueron 1.175
+    servicios. Si el PDE sí trae una autorización para ese código, es hallazgo
+    en rojo (5 en esa corrida).
+
+  → *Sin preguntar:* así. Era la P-248 de la sección 7. Ese número quedó para la
+  pregunta del XML de la factura, que otra sesión anotó el mismo día.
+  *(24-11-2026 · chat de ese día: «si»)*
+- **CA-02 · La consulta de urgencias de especialista cobrada con la autorización
+  de urgencias por medicina general es hallazgo.** En cuatro facturas de la
+  corrida del 24-11 (HUS563031, HUS563996, HUS568173 y HUS569436), el PDE
+  autoriza la 890701, consulta de urgencias por medicina general, y el RIPS cobra
+  una de especialista: 890750, 890793 o 890783. Se le preguntó si NUEVA EPS lo
+  acepta así, y pasa a amarillo, o si es hallazgo. Yesid contestó «hallazgo».
+  → *Sin preguntar:* va en rojo, como «LA AUTORIZACIÓN ES DE OTRO SERVICIO». Era
+  la P-249 de la sección 7. *(24-11-2026 · chat de ese día: «hallazgo»)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -8052,31 +8088,6 @@ aquí y pasa a su frente.
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
   decide Yesid)*
-- **P-248 · NUEVA EPS, cruce de autorizaciones: qué va en amarillo y qué no es
-  hallazgo.** Lo propuso Claude con la corrida real de las 38 facturas:
-  - el insumo o medicamento cobrado con la autorización de un procedimiento que
-    el PDE sí autoriza va en amarillo («para mirar a ojo»), no en rojo. Ejemplo:
-    en HUS564073, el catéter y la jeringa se cobraron con la autorización de la
-    resonancia;
-  - el servicio que el RIPS trae sin autorización, cuando el PDE tampoco la trae
-    para ese código, no sale en la hoja HALLAZGOS: se cuenta en el RESUMEN. Así
-    va casi todo lo de adentro de una hospitalización. En la corrida del 24-11
-    eran 1.180 servicios del RIPS, que llenaban 630 renglones de la hoja
-    HALLAZGOS (los días repetidos iban una vez). Con la versión nueva, 5 de
-    ellos siguen siendo hallazgo, porque el PDE sí trae una autorización para
-    ese código, y los otros 1.175 se cuentan en el RESUMEN.
-
-  *Mientras tanto:* así. *(24-11-2026 ·
-  `bitacora/2026-11-24_0856_nueva-eps-cruce-de-autorizaciones-pde-rips.md` ·
-  decide Yesid)*
-- **P-249 · NUEVA EPS: la consulta de urgencias de especialista con la
-  autorización de urgencias por medicina general.** En cuatro facturas de la
-  corrida del 24-11 (HUS563031, HUS563996, HUS568173 y HUS569436), el PDE
-  autoriza 890701 (consulta de urgencias por medicina general), y el RIPS cobra
-  una de especialista: 890750, 890793 o 890783. El bot lo marca en rojo como «la
-  autorización es de otro servicio». Falta que Yesid diga si NUEVA EPS lo acepta
-  así (y entonces pasa a amarillo) o si es hallazgo. *Mientras tanto:* rojo.
-  *(24-11-2026 · decide Yesid)*
 - **P-160 · Por dónde se contestan las glosas de SANITAS y de UISALUD.** No lo
   dijo Yesid: sale de los correos ya enviados, que él subió el 03-11-2026.
   - **SANITAS**, inicial y ratificada: por correo a `glosas@colsanitas.com`,
