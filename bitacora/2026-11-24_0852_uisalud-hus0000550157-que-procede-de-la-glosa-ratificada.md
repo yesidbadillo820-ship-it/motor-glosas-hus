@@ -82,13 +82,61 @@ contradice.
 Además, que quede en el acta que se pagan el LDL ($12.500) y el tapabocas ($500): no
 se ratificaron.
 
+**El informe para la mesa (24-11, a media mañana).** Yesid preguntó: «bueno ya me
+tiene el informe de todo con soportes y demas?». Se le entregaron dos archivos, que
+no van al repositorio porque llevan datos de la paciente:
+- `INFORME_CONCILIACION_UISALUD_HUS0000550157_24112026.docx`, con el membrete de
+  SINAC (G-36), de 10 hojas. Lleva la propuesta, los datos de la cuenta, las normas
+  citadas textualmente, cada renglón con su cuenta, lo que prueba cada soporte, lo
+  que no cuadra y los valores para el acta. El nombre y el cargo de quien firma
+  quedaron entre corchetes.
+- `ANEXOS_SOPORTES_UISALUD_HUS0000550157.pdf`, de 37 páginas: solo las hojas
+  citadas, con un índice. Cada hoja dice de qué archivo sale y su página.
+
+**Lo que se leyó hoy en la fuente, y lo que cambió por eso:**
+- **El art. 87 del Decreto 2423, completo** (normograma de la Supersalud). Dice lo
+  que cita la Res. 100, con una condición: que el médico tratante compruebe que el
+  procedimiento no está en el decreto «ni siquiera bajo otra denominación». El art.
+  89 es el del ajuste a la centena.
+- **El art. 40, parágrafo 1:** la dotación básica de enfermería excluye «los
+  elementos y materiales utilizados en la administración de medicamentos por vía
+  parenteral». La nota de enfermería de las 4:00 p. m. dice que la piel se limpió
+  con «isopañiles impregnados de alcohol» y el catéter se fijó «con tegader
+  trasparente».
+  - Por eso **las toallas pasan de «a su criterio» a «no aceptar»**, igual que el
+    apósito. Si UISALUD discute la cantidad (10), es lo primero que se cede.
+- **La troponina I pasa de «defender» a «decide el gestor, con riesgo alto».** Lo
+  comprobó Claude con el Decreto 2423:
+  - el HUS facturó todos los renglones glosados con el factor en salarios mínimos
+    del decreto por el salario mínimo diario de 2026;
+  - la troponina I la facturó con el factor de la troponina T (2,56). Es decir, el
+    propio HUS la trató como el código 19959 del SOAT;
+  - además, la respuesta inicial dijo en ese renglón «TARIFA SOAT PLENO VIGENTE Y
+    SIN CONTRATO PACTADO»;
+  - y no se sabe desde qué día rige la Res. 283 de 2026, que es la de la tarifa
+    propia de $172.700.
+  - Se sugirió plantear el art. 87 y, si UISALUD responde con lo facturado, aceptar
+    los $32.200.
+- **Las dos diferencias de $100 tienen explicación.** La Circular 047 de 2025 da
+  7,44 UVB a la consulta (39145) y 3,85 al colesterol total (19242). UISALUD
+  reconoció lo que da la tabla de 2025 (7,43 y 3,84) multiplicada por la UVB de
+  2026. Las UVB de 2026 se comprobaron en la Circular misma (copia de Fasecolda).
+  Las de 2025 salen de la tabla del motor.
+- **Lo que no cuadra, y se le avisó en el informe:**
+  - la nota de enfermería dice catéter #20 y la factura, catéter 22 (UISALUD no lo
+    glosó);
+  - la factura y la glosa llaman FMQ5103 a la toalla, y DGH la registró en la glosa
+    como FMQ5029;
+  - esta factura se liquidó con el SOAT en salarios mínimos. Si el plan C240101 de
+    UISALUD en DGH sigue así, cada atención de urgencias va a recibir la misma
+    glosa. Lo debe revisar Facturación: no es una decisión del motor.
+
 #### PENDIENTE
 
 - El resultado de la conciliación del 24-11: qué se aceptó y qué se levantó.
-- El texto del art. 87 del Decreto 2423, leído en la fuente, antes de volver a
-  citarlo.
-- Que se revise por qué la respuesta inicial afirmó un contrato que no existe. Se
-  propuso como tarea aparte.
+- Desde qué día rige la Res. 283 de 2026 (la de la tarifa propia de la troponina I).
+- Que se revise por qué la respuesta inicial afirmó un contrato que no existe. Ya
+  está en curso: «Que el motor no invente contrato con UISALUD», en este mismo chat.
 
 #### LO QUE SIGUE
 
