@@ -3575,7 +3575,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       la Circular 047, hay segundo intento. Si insiste, el aviso lo dice;
     - el motor no sabe si la atención fue la inicial de urgencias: el aviso lo
       pregunta;
-    - el texto fijo de tarifa sin contrato no se cambió; también lleva el aviso.
+    - el texto fijo de tarifa sin contrato no se cambió; también lleva el aviso;
+    - en una glosa de tarifa (TA) en que la entidad escribe «SOAT/UVB PLENO» sale
+      además el recuadro de PROTEGER del mismo día (`soat_pleno_reconocido`,
+      P-247). Los dos dicen que decide el gestor, y este trae la cuenta. La glosa
+      SO4201 de UISALUD solo dispara este.
   *(24-11-2026 · cuadro de preguntas del chat · `app/services/soat_sin_contrato.py`;
   `GlosaService.analizar`)*
 

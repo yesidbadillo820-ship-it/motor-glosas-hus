@@ -53,6 +53,12 @@ del registro de decisiones):
 - Los 22 escritos reales del juego dorado son todos de FAMISANAR: con contrato, el
   freno no aplica.
 
+**Con lo de PROTEGER, de otra sesión del mismo día** (`soat_pleno_reconocido`,
+PR #1262 y #1266): ese recuadro sale en las glosas de tarifa (TA) en que la entidad
+escribe «SOAT/UVB PLENO». La glosa SO4201 de UISALUD no lo dispara. Si una glosa
+dispara los dos, los dos dicen que decide el gestor, y el de este cambio trae la
+cuenta. Las pruebas de las dos sesiones pasan juntas.
+
 #### PENDIENTE
 
 - **Lo propuso Claude y falta que Yesid lo confirme** (está en MG-22 y MG-23):
