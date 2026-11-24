@@ -804,6 +804,31 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`)*
+- **G-57 · El papel que se radica sale limpio, como el del DGH.** Yesid,
+  24-11-2026, con el PDF de la HUS0000574344 (PROTEGER) y, como modelo, el
+  trámite de objeción que saca el DGH (HUS550157): «cosas que no pueden salir
+  porque debe salir un texto limpio tipo como el que saca DGH pero mas optimizado
+  mejor preparado visualemente».
+  - → *Sin preguntar:* el PDF de cada concepto y el consolidado no llevan lo que
+    es para el gestor:
+    - la nota «Verificar antes de radicar»;
+    - «Generado por IA»;
+    - «Glosa interna #… hora Colombia»;
+    - las etiquetas y los títulos de la pantalla.
+    En pantalla se siguen viendo.
+  - *Lo propuso Claude (falta que lo confirme):* el orden del papel y que la
+    columna «Marco legal» de cada soporte no vaya. El orden es:
+    - la ficha;
+    - el detalle como el del DGH (concepto de la objeción, concepto de la
+      respuesta, servicio, valor objetado, valor aceptado);
+    - la respuesta, contrato y tarifa, el fundamento y los soportes con su nombre;
+    - la firma y los correos.
+
+    La regla del 21-09 («todos los campos, normativas y requisitos legales
+    obligatorios») se cumple: el marco legal de cada soporte no es un requisito
+    para radicar.
+  *(24-11-2026 · chat de ese día · `app/services/dictamen_pdf.py` ·
+  `bitacora/2026-11-24_1511_el-papel-radicable-sale-limpio-como-el-del-dgh-y-el-acuerdo-.md`)*
 
 ### Ya no se hace (cambiado después)
 

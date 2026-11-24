@@ -177,7 +177,10 @@ class TestLosCincoBloquesQueElPapelViejoPerdia:
         [
             ("la relación de soportes", "RELACIÓN DE SOPORTES"),
             ("el nombre del soporte", "FEV_900006037"),
-            ("el marco legal del soporte", "948/2026"),
+            # 24-11-2026: la columna «Marco legal» de cada soporte ya no va al papel.
+            # Yesid, con el PDF de PROTEGER: «cosas que no pueden salir porque debe
+            # salir un texto limpio tipo como el que saca DGH». No es un requisito
+            # para radicar; el fundamento normativo del caso sí va, entero.
             ("el fundamento normativo", "FUNDAMENTO NORMATIVO"),
             ("la norma citada", "1438"),
             ("el servicio objetado", "BILIRRUBINAS"),
@@ -217,12 +220,16 @@ class TestElPieDelDocumento:
     def test_trae_el_espacio_de_firma(self, pie):
         assert "Firma y sello" in pie
 
-    def test_trae_el_aviso_de_verificar(self, pie):
-        assert "verificar antes de radicar" in pie.lower()
+    def test_no_trae_los_avisos_del_gestor(self, pie):
+        """24-11-2026. Yesid: «debe salir un texto limpio tipo como el que saca DGH».
+        «Verificar antes de radicar» es para el gestor, no para la entidad."""
+        assert "verificar antes de radicar" not in pie.lower()
+        assert "Generado por IA" not in pie
 
-    def test_trae_el_consecutivo_real_y_la_hora_de_colombia(self, pie):
-        assert "#4359" in pie
-        assert "hora Colombia" in pie
+    def test_trae_el_consecutivo_real(self, pie):
+        assert "GL-4359" in pie
+        assert "Glosa interna" not in pie
+        assert "hora Colombia" not in pie
 
 
 class TestElBotonUsaElGeneradorDelServidor:

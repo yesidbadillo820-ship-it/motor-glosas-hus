@@ -12,8 +12,11 @@ dictamen (que se guarda como HTML) en un documento formal:
   - Cuerpo: la tabla de cabecera del dictamen se reconstruye como
     Table de reportlab; el resto del HTML pasa a párrafos limpios vía
     app/utils/html_a_texto (sin tags crudos).
-  - Pie: aviso "Generado por IA GLOSAS SINAC SC — verificar antes de
-    radicar" + espacio para firma y sello.
+  - Detalle como el trámite de objeción del DGH, la respuesta, los datos
+    del servicio, el fundamento y los soportes (24-11-2026,
+    `_contenido_del_papel`).
+  - Pie: espacio para firma y sello y los correos institucionales. Sin los
+    avisos para el gestor («verificar antes de radicar», «Glosa interna»).
 
 Distinto de app/api/routers/dictamen_pdf.py (PDF interno con hash de
 integridad): este es el documento que se RADICA ante la entidad.
@@ -101,6 +104,175 @@ def _esc(texto) -> str:
 def _parrafo_multilinea(texto: str) -> str:
     """Texto plano con \\n → markup de Paragraph con <br/>."""
     return _esc(texto).replace("\n", "<br/>")
+
+
+# ── El papel que se radica, limpio como el del DGH (24-11-2026) ─────────────
+#
+# Yesid, con el PDF de la HUS0000574344 (PROTEGER) y, como modelo, el trámite
+# de objeción que saca el DGH (HUS550157): «cosas que no pueden salir porque
+# debe salir un texto limpio tipo como el que saca DGH pero mas optimizado mejor
+# preparado visualemente». Al papel llegaban:
+#   - la nota del gestor («Texto fijo del área, sin IA. Verificar antes de
+#     radicar ante la EPS»; `nota_del_pie`);
+#   - el «Marco legal» de cada soporte, con las condiciones que el motor se
+#     anota a sí mismo («… si el servicio es anterior al 01-04-2026, cuando la
+#     derogó la Res. 2335/2023»);
+#   - las etiquetas de la pantalla (la entidad, «TA TARIFA») y el título
+#     «ARGUMENTACIÓN JURÍDICA», sueltos encima del escrito;
+#   - la tabla del código, el valor y la respuesta, repetida con la ficha;
+#   - en el pie, «Generado por IA… verificar antes de radicar» y «Glosa interna
+#     #… Documento generado el…».
+# En pantalla todo eso se sigue viendo: es para el gestor. El papel lleva la
+# ficha, el detalle como el del DGH (concepto de la objeción, concepto de la
+# respuesta, servicio, valor objetado, valor aceptado), la respuesta, los datos
+# del servicio, el fundamento, los soportes, la firma y los correos.
+_ETIQUETAS_DE_LA_PANTALLA = re.compile(
+    r'<div style="display:flex;gap:10px;margin-bottom:15px;">\s*'
+    r"(?:<span[^>]*>[^<]*</span>\s*){1,3}</div>",
+    re.IGNORECASE,
+)
+_TITULO_ARGUMENTACION = re.compile(
+    r"<h4[^>]*>\s*ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA\s*</h4>", re.IGNORECASE
+)
+# Un emoji o una marca suelta al comienzo del renglón («📎 RELACIÓN DE…»): la
+# letra del PDF no los tiene y salían como «I».
+_MARCA_AL_COMIENZO = re.compile(r"^[^\w$#(¿¡\"«'.,:;—–-]+", re.UNICODE)
+_DATO_DEL_SERVICIO = re.compile(
+    r"^(Servicio objetado|Contrato|Tarifa aplicada|Tarifa pactada):\s*(.+)$", re.IGNORECASE
+)
+_TITULO_NORMAS = re.compile(r"^FUNDAMENTO\s+NORMATIVO\b", re.IGNORECASE)
+_TITULO_SOPORTES = re.compile(
+    r"^(?:RELACI[ÓO]N\s+DE\s+)?SOPORTES\s+(?:APORTADOS|ANEXOS)\b", re.IGNORECASE
+)
+# Un renglón de la tabla de soportes en texto: «#: 1 | Documento: X | Marco legal: Y».
+_FILA_DE_SOPORTE = re.compile(
+    r"^#\s*:\s*\d+\s*\|\s*Documento\s*:\s*(?P<doc>.+?)(?:\s*\|\s*Marco legal\s*:.*)?$",
+    re.IGNORECASE,
+)
+_ARCHIVO_AL_FINAL = re.compile(
+    r"^(?P<que>.*\S)\s+(?P<archivo>\S+\.(?:pdf|json|xml|zip|xlsx?|docx?|txt|jpe?g|png|tiff?))$",
+    re.IGNORECASE,
+)
+
+
+def _el_soporte(documento: str) -> str:
+    """«Historia clínica HEV_….pdf» → «Historia clínica (HEV_….pdf)»; sin el
+    nombre repetido («x.zip x.zip» → «x.zip»)."""
+    d = re.sub(r"^(\S+)\s+\1$", r"\1", documento.strip())
+    m = _ARCHIVO_AL_FINAL.match(d)
+    if m and m.group("que").strip() != m.group("archivo"):
+        return f"{m.group('que').strip()} ({m.group('archivo')})"
+    return d
+
+
+def _contenido_del_papel(html: str) -> tuple[list[list[str]] | None, dict]:
+    """La cabecera del dictamen y lo que va al papel, por partes.
+
+    Devuelve (filas de la cabecera, {respuesta, servicio, datos, normas,
+    soportes}). Un renglón que no es de ninguna parte conocida queda en la
+    respuesta, tal cual: no se pierde nada del escrito."""
+    from app.services import nota_del_pie
+
+    limpio = quitar_cuadros_de_trabajo(html or "")
+    limpio = _ETIQUETAS_DE_LA_PANTALLA.sub("", limpio)
+    limpio = _TITULO_ARGUMENTACION.sub("", limpio)
+    filas, resto = extraer_tabla_cabecera(limpio)
+    texto = dictamen_a_texto_plano(resto) or dictamen_a_texto_plano(limpio)
+    texto = nota_del_pie.quitar(texto)
+
+    papel: dict = {"respuesta": [], "servicio": "", "datos": [], "normas": [], "soportes": []}
+    parrafo: list[str] = []
+    seccion = "respuesta"
+
+    def _cerrar() -> None:
+        if parrafo:
+            papel["respuesta"].append("\n".join(parrafo))
+            parrafo.clear()
+
+    for crudo in texto.split("\n"):
+        linea = _MARCA_AL_COMIENZO.sub("", crudo.strip()).strip()
+        if not linea:
+            _cerrar()
+            # Una lista termina en el primer renglón en blanco después de su
+            # primer elemento.
+            if seccion == "normas" and papel["normas"]:
+                seccion = "respuesta"
+            if seccion == "soportes" and papel["soportes"]:
+                seccion = "respuesta"
+            continue
+        m = _DATO_DEL_SERVICIO.match(linea)
+        if m:
+            _cerrar()
+            etiqueta, valor = m.group(1).strip(), m.group(2).strip()
+            if etiqueta.lower().startswith("servicio"):
+                papel["servicio"] = valor
+            else:
+                papel["datos"].append((etiqueta[0].upper() + etiqueta[1:].lower(), valor))
+            continue
+        if _TITULO_NORMAS.match(linea):
+            _cerrar()
+            seccion = "normas"
+            continue
+        if _TITULO_SOPORTES.match(linea):
+            _cerrar()
+            seccion = "soportes"
+            continue
+        if seccion == "normas":
+            papel["normas"].append(linea)
+            continue
+        if seccion == "soportes":
+            m = _FILA_DE_SOPORTE.match(linea)
+            if m:
+                papel["soportes"].append(_el_soporte(m.group("doc")))
+                continue
+            seccion = "respuesta"
+        parrafo.append(linea)
+    _cerrar()
+    return filas, papel
+
+
+def _filas_del_detalle(
+    filas_cabecera: list[list[str]] | None, glosa, servicio: str
+) -> tuple[list[list[str]], list[str] | None]:
+    """Los renglones del detalle, como los del trámite de objeción del DGH:
+    concepto de la objeción, concepto de la respuesta, servicio, valor objetado
+    y valor aceptado. Con varias causales, el total va en su propio renglón."""
+    from app.services.catalogo_glosas import CATALOGO_COMPLETO
+
+    def _concepto(codigo: str) -> str:
+        codigo = (codigo or "").strip()
+        resumen = CATALOGO_COMPLETO.get(codigo.upper(), "")
+        return f"{codigo} — {resumen}" if codigo and resumen else (codigo or "—")
+
+    def _respuesta(texto: str) -> str:
+        return re.sub(r"^(RE\d{4})\s+", r"\1 — ", (texto or "").strip()) or "—"
+
+    aceptado = formatear_cop(getattr(glosa, "valor_aceptado", 0))
+    encab = [c.upper() for c in (filas_cabecera or [[]])[0]]
+    datos = [f for f in (filas_cabecera or [])[1:] if len(f) >= 3]
+    if encab and "GLOSA" in encab[0] and datos:
+        if len(datos) == 1:
+            f = datos[0]
+            # El valor de la glosa, con el formato del resto del papel ($ 36.402).
+            objetado = (
+                formatear_cop(glosa.valor_objetado)
+                if getattr(glosa, "valor_objetado", None)
+                else f[1].strip()
+            )
+            return [[_concepto(f[0]), _respuesta(f[2]), servicio or "—", objetado, aceptado]], None
+        filas = [[_concepto(f[0]), _respuesta(f[2]), "—", f[1].strip(), "—"] for f in datos]
+        total = ["TOTAL", "", "", formatear_cop(getattr(glosa, "valor_objetado", 0)), aceptado]
+        return filas, total
+    # Sin la tabla del dictamen (escritos viejos en texto): con los datos de la glosa.
+    return [
+        [
+            _concepto(getattr(glosa, "codigo_glosa", "") or ""),
+            _respuesta(getattr(glosa, "codigo_respuesta", "") or ""),
+            servicio or "—",
+            formatear_cop(getattr(glosa, "valor_objetado", 0)),
+            aceptado,
+        ]
+    ], None
 
 
 def generar_pdf_dictamen(glosa) -> bytes:
@@ -207,6 +379,11 @@ def generar_pdf_dictamen(glosa) -> bytes:
         textColor=GRAY_LIGHT,
         alignment=TA_CENTER,
     )
+    st_celda_izq = ParagraphStyle("CeldaIzqHUS", parent=st_celda, alignment=0, fontSize=8.5)
+    st_celda_der = ParagraphStyle("CeldaDerHUS", parent=st_celda, alignment=2, fontSize=8.5)
+    st_lista = ParagraphStyle(
+        "ListaHUS", parent=st_cuerpo, leftIndent=12, firstLineIndent=-12, spaceAfter=2
+    )
 
     factura = getattr(glosa, "factura", None) or f"#{getattr(glosa, 'id', '')}"
     buf = BytesIO()
@@ -243,7 +420,19 @@ def generar_pdf_dictamen(glosa) -> bytes:
     story.append(linea)
     story.append(Spacer(1, 12))
 
-    # ── Bloque de datos de la glosa ─────────────────────────────────
+    # ── Lo que va al papel ──────────────────────────────────────────
+    # 21-09-2026 — LOS AVISOS INTERNOS NO VAN EN EL PAPEL QUE SE RADICA.
+    # El dictamen guardado trae antepuestos los recuadros de trabajo (el cruce
+    # de la tarifa, «conceptos sin responder», «cláusulas sin responder»,
+    # «defensa clínica débil», «entidad pagadora corregida»). En pantalla son
+    # justo lo que el auditor tiene que ver; impresos, le entregan al pagador
+    # nuestra deliberación interna —y, en dos de ellos, una confesión—.
+    # Se quitan ACÁ y no en el conversor: el conversor también alimenta la
+    # pantalla, donde los avisos sí deben salir.
+    # 24-11-2026 — Y EL PAPEL SALE LIMPIO, COMO EL DEL DGH (`_contenido_del_papel`).
+    filas_cabecera, papel = _contenido_del_papel(glosa.dictamen or "")
+
+    # ── La ficha ────────────────────────────────────────────────────
     try:
         from app.services.resolver_entidad import resolver_entidad_mostrar
 
@@ -257,11 +446,8 @@ def generar_pdf_dictamen(glosa) -> bytes:
     entidad = entidad_para_el_papel(entidad)
 
     datos = [
-        ["EPS / Entidad", entidad[:90]],
+        ["Entidad", entidad[:90]],
         ["Factura", factura],
-        ["Código glosa", getattr(glosa, "codigo_glosa", None) or "—"],
-        ["Valor objetado", formatear_cop(getattr(glosa, "valor_objetado", 0))],
-        ["Código respuesta", getattr(glosa, "codigo_respuesta", None) or "—"],
     ]
     paciente = getattr(glosa, "paciente", None)
     if paciente:
@@ -269,16 +455,17 @@ def generar_pdf_dictamen(glosa) -> bytes:
     numero_radicado = getattr(glosa, "numero_radicado", None)
     if numero_radicado:
         datos.append(["N° Radicado", str(numero_radicado)[:50]])
+    if getattr(glosa, "id", None):
+        datos.append(["Consecutivo", f"GL-{glosa.id}"])
 
     t_datos = Table(
-        [[k, _esc(v)] for k, v in datos],
-        colWidths=[4.2 * cm, doc.width - 4.2 * cm],
+        [[k, Paragraph(_esc(v), st_celda_izq)] for k, v in datos],
+        colWidths=[3.6 * cm, doc.width - 3.6 * cm],
     )
     t_datos.setStyle(
         TableStyle(
             [
                 ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-                ("FONTNAME", (1, 0), (1, -1), "Helvetica"),
                 ("FONTSIZE", (0, 0), (-1, -1), 9),
                 ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
                 ("BACKGROUND", (0, 0), (0, -1), BG),
@@ -286,63 +473,106 @@ def generar_pdf_dictamen(glosa) -> bytes:
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 6),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
             ]
         )
     )
     story.append(t_datos)
-    story.append(Spacer(1, 14))
+    story.append(Spacer(1, 12))
 
-    # ── Cuerpo: dictamen (HTML → tabla reportlab + párrafos) ────────
-    # 21-09-2026 — LOS AVISOS INTERNOS NO VAN EN EL PAPEL QUE SE RADICA.
-    # El dictamen guardado trae antepuestos los recuadros de trabajo (el cruce
-    # de la tarifa, «conceptos sin responder», «cláusulas sin responder»,
-    # «defensa clínica débil», «entidad pagadora corregida»). En pantalla son
-    # justo lo que el auditor tiene que ver; impresos, le entregan al pagador
-    # nuestra deliberación interna —y, en dos de ellos, una confesión—.
-    # Se quitan ACÁ y no en el conversor: el conversor también alimenta la
-    # pantalla, donde los avisos sí deben salir.
-    _html_dictamen = quitar_cuadros_de_trabajo(glosa.dictamen or "")
-    filas_cabecera, html_resto = extraer_tabla_cabecera(_html_dictamen)
-    if filas_cabecera:
-        n_cols = max(len(f) for f in filas_cabecera)
+    # ── El detalle, como el trámite de objeción del DGH ─────────────
+    detalle, total = _filas_del_detalle(filas_cabecera, glosa, papel["servicio"])
+    encab = [
+        "Concepto de la objeción",
+        "Concepto de la respuesta",
+        "Servicio",
+        "Valor objetado",
+        "Valor aceptado",
+    ]
+    filas_pdf = [[Paragraph(f"<font color='white'><b>{c}</b></font>", st_celda) for c in encab]]
+    for fila in detalle + ([total] if total else []):
+        filas_pdf.append(
+            [Paragraph(_esc(c), st_celda_izq) for c in fila[:3]]
+            + [Paragraph(_esc(c), st_celda_der) for c in fila[3:]]
+        )
+    t_det = Table(
+        filas_pdf, colWidths=[4.6 * cm, 4.2 * cm, 3.9 * cm, 2.25 * cm, 2.25 * cm], repeatRows=1
+    )
+    estilo_det = [
+        ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+    ]
+    if total:
+        estilo_det += [("BACKGROUND", (0, -1), (-1, -1), BG), ("SPAN", (0, -1), (2, -1))]
+    t_det.setStyle(TableStyle(estilo_det))
+    story.append(t_det)
 
-        def _fila_pdf(fila: list, es_encabezado: bool) -> list:
-            celdas = [
-                Paragraph(
-                    f"<font color='white'><b>{_esc(c)}</b></font>" if es_encabezado else _esc(c),
-                    st_celda,
-                )
-                for c in fila
-            ]
-            # Filas con menos celdas (trazabilidad colspan=3) → rellenar
-            celdas += [Paragraph("", st_celda)] * (n_cols - len(celdas))
-            return celdas
+    # ── La respuesta del hospital ───────────────────────────────────
+    story.append(Paragraph("RESPUESTA DEL HOSPITAL", st_seccion))
+    for parrafo in papel["respuesta"]:
+        story.append(Paragraph(_parrafo_multilinea(parrafo), st_cuerpo))
 
-        filas_pdf = [_fila_pdf(f, es_encabezado=(i == 0)) for i, f in enumerate(filas_cabecera)]
-        t_cab = Table(filas_pdf, colWidths=[doc.width / n_cols] * n_cols)
-        t_cab.setStyle(
+    if papel["datos"]:
+        t_srv = Table(
+            [[k, Paragraph(_esc(v), st_celda_izq)] for k, v in papel["datos"]],
+            colWidths=[3.6 * cm, doc.width - 3.6 * cm],
+        )
+        t_srv.setStyle(
             TableStyle(
                 [
+                    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                    ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
+                    ("BACKGROUND", (0, 0), (0, -1), BG),
                     ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
                     ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("TOPPADDING", (0, 0), (-1, -1), 5),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                    ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                 ]
             )
         )
-        story.append(t_cab)
-        story.append(Spacer(1, 10))
+        story.append(Spacer(1, 4))
+        story.append(t_srv)
 
-    story.append(Paragraph("RESPUESTA DEL HOSPITAL", st_seccion))
-    texto_dictamen = dictamen_a_texto_plano(html_resto)
-    if not texto_dictamen:
-        texto_dictamen = dictamen_a_texto_plano(_html_dictamen)
-    for parrafo in texto_dictamen.split("\n\n"):
-        if parrafo.strip():
-            story.append(Paragraph(_parrafo_multilinea(parrafo.strip()), st_cuerpo))
+    if papel["normas"]:
+        story.append(Paragraph("FUNDAMENTO NORMATIVO", st_seccion))
+        for i, norma in enumerate(papel["normas"], 1):
+            story.append(Paragraph(f"{i}. {_esc(norma)}", st_lista))
+
+    if papel["soportes"]:
+        story.append(Paragraph("RELACIÓN DE SOPORTES APORTADOS", st_seccion))
+        t_sop = Table(
+            [["#", "Documento"]]
+            + [
+                [str(i), Paragraph(_esc(s), st_celda_izq)]
+                for i, s in enumerate(papel["soportes"], 1)
+            ],
+            colWidths=[1.0 * cm, doc.width - 1.0 * cm],
+            repeatRows=1,
+        )
+        t_sop.setStyle(
+            TableStyle(
+                [
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                    ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
+                    ("BACKGROUND", (0, 0), (-1, 0), BG),
+                    ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
+                    ("ALIGN", (0, 0), (0, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        story.append(t_sop)
 
     # ── Espacio de firma y sello ────────────────────────────────────
     story.append(Spacer(1, 34))
@@ -370,22 +600,12 @@ def generar_pdf_dictamen(glosa) -> bytes:
     story.append(t_firma)
 
     # ── Pie ─────────────────────────────────────────────────────────
+    # 24-11-2026 — sin «Generado por IA… verificar antes de radicar» ni
+    # «Glosa interna #… Documento generado el…»: son para el gestor, y el papel
+    # es de la entidad (`_contenido_del_papel`). El consecutivo va en la ficha.
     story.append(Spacer(1, 16))
     story.append(linea)
     story.append(Spacer(1, 5))
-    story.append(
-        Paragraph(
-            "Generado por IA GLOSAS SINAC SC — verificar antes de radicar.",
-            st_pie,
-        )
-    )
-    story.append(
-        Paragraph(
-            f"Glosa interna #{getattr(glosa, 'id', '—')} · Documento generado el "
-            f"{ahora_bogota().strftime('%d/%m/%Y %H:%M')} hora Colombia.",
-            st_pie,
-        )
-    )
     # 21-09-2026 (Fase 1) — LOS CORREOS DONDE LA ENTIDAD CONTESTA.
     # Único campo que el papel del navegador traía y este no. Se comparó campo
     # por campo contra los 22 escritos reales que el motor ya había producido,
@@ -636,9 +856,10 @@ def _portada_del_consolidado(
     story.append(Spacer(1, 14))
     story.append(
         Paragraph(
-            "Cada concepto va en su propia página, con su argumentación, su "
-            "fundamento normativo y la relación de soportes aportados. "
-            "Generado por IA GLOSAS SINAC SC — verificar y firmar antes de radicar. "
+            # 24-11-2026: sin «Generado por IA… verificar y firmar antes de
+            # radicar», que es para el gestor (`_contenido_del_papel`).
+            "Cada concepto va en su propia página, con su respuesta, su "
+            "fundamento normativo y los soportes aportados. "
             "Información: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
             st_b,
         )
