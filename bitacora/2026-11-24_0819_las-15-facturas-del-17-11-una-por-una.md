@@ -84,8 +84,12 @@ con «soporte de mundial». Se cruzó con la glosa:
   con la cadena accidente → parálisis del VI par → toxina, y qué se hace con el
   electrodo de $ 2.400.
 - **PROTEGER, lo decide Yesid (es plata):** con qué tarifa le cobra el HUS a una
-  EPS sin contrato. Si es UVB pleno y el día vale $ 1.216.300, la glosa tiene
-  razón. Desde la nube no se puede comprobar: no está el tarifario del PC.
+  EPS sin contrato. Comprobado: los $ 1.216.300 del día son el SOAT 38625
+  (cuidado intermedio en la unidad de quemados, 100,44 UVB × $ 12.110), y los 3
+  renglones son del centro de costo de quemados. El 106M02 a $ 1.553.800 no está
+  en el catálogo del motor: Yesid lo busca en el ZIP de la Resolución 124 de 2026.
+  El texto fijo que el motor tenía para esta glosa decía cosas falsas; se arregló
+  en `bitacora/2026-11-24_0843_…` (P-247).
 - **SURA (la 2):** falta el «Refinar» del concepto 1, la decisión de la VDRL y
   radicar a más tardar el 27-11.
 - **Las de muchos renglones (4, 5, 11, 12, 14 y 15):** no se les da «Analizar

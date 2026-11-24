@@ -66,6 +66,20 @@ MOTIVO_CIFRA_SOAT_CAMBIADA = (
     "valor objetado consignado en el expediente»: escríbala bien o quítela antes de radicar"
 )
 
+# 24-11-2026 (HUS0000574344, PROTEGER; Yesid: «prueba, error, corrección,
+# implementación»). Sin contrato, la entidad reconoce el servicio a la tarifa SOAT
+# (UVB) plena y glosa lo que el hospital cobró por encima. El texto fijo de tarifa
+# sin contrato decía que se facturó a SOAT pleno y pedía el pago «conforme al
+# manual tarifario SOAT», que es lo que la entidad ya pagó. La diferencia solo se
+# defiende con la tarifa propia del hospital (MG-06), y eso lo decide el auditor
+# (`soat_pleno_reconocido`). Es un defecto, no un dato que falta: el escrito, diga
+# lo que diga, no se radica sin esa decisión.
+MARCA_SOAT_PLENO_RECONOCIDO = "LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA"
+MOTIVO_SOAT_PLENO_RECONOCIDO = (
+    "La entidad ya paga la tarifa SOAT plena y no hay contrato: la diferencia solo se "
+    "defiende con la tarifa propia del hospital. Lo decide el auditor"
+)
+
 MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     # 12-11-2026 (prueba y error de «Analizar glosa», punto 5). Con dos códigos
@@ -194,6 +208,8 @@ MARCAS_DE_BLOQUEO = (
         "EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA RECONOCIÓ",
         "Reclama la tarifa del contrato, que es menor a lo que ya le pagaron",
     ),
+    # 24-11-2026. Ver `MARCA_SOAT_PLENO_RECONOCIDO`.
+    (MARCA_SOAT_PLENO_RECONOCIDO, MOTIVO_SOAT_PLENO_RECONOCIDO),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
         "Jura cumplir un anexo técnico de soportes que no está cargado",
