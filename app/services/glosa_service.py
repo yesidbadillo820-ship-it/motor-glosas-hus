@@ -14891,6 +14891,26 @@ def _hay_contrato_confirmado(eps: str) -> bool:
         return False
 
 
+def _entidad_sin_contrato(eps: str, ficha) -> bool:
+    """¿El motor no le conoce ningún contrato a esta entidad?
+
+    24-11-2026 (UISALUD, factura HUS0000550157). La ficha es la de «sin contrato
+    pactado» (`contrato_sin_fecha.es_ficha_sin_contrato`) y ni la malla ni
+    coordinación tienen uno, vencido o vigente. Con UISALUD el escrito afirmó un
+    «ANEXO TARIFARIO ADJUNTO AL CONTRATO» que no existe. Con un contrato vencido
+    (NUEVA EPS, el Dispensario) la ficha también dice «sin relación contractual»,
+    pero el contrato existe: esto da False.
+    """
+    try:
+        from app.services.contrato_sin_fecha import es_ficha_sin_contrato
+
+        if not es_ficha_sin_contrato(ficha):
+            return False
+    except Exception:  # noqa: BLE001 — sin el detector, como antes
+        return False
+    return not (_hay_contrato_en_la_malla(eps) or _hay_contrato_confirmado(eps))
+
+
 def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
     """De qué contrato se parte. Nunca se niega uno que existe.
 
@@ -15014,7 +15034,9 @@ def _frase_uvb_segun_fecha(fecha_hecho) -> str:
     )
 
 
-def _con_el_acuerdo_de_voluntades(argumento: str, texto_glosa: str) -> tuple[str, bool]:
+def _con_el_acuerdo_de_voluntades(
+    argumento: str, texto_glosa: str, eps: str | None = None
+) -> tuple[str, bool]:
     """Si la entidad objeta «no hay contrato», el escrito deja de concedérselo.
 
     17-09-2026, texto y criterio del área de Cartera. Devuelve el argumento y
@@ -15024,6 +15046,11 @@ def _con_el_acuerdo_de_voluntades(argumento: str, texto_glosa: str) -> tuple[str
     la premisa —«NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES»— y DESPUÉS entra
     el párrafo que la rebate. Al revés, el escrito diría las dos cosas y la
     entidad lo tumba sin entrar al fondo: «el documento se contradice solo».
+
+    24-11-2026 — decisión de Yesid (UISALUD): solo si el motor le conoce un
+    contrato a la entidad (`acuerdo_de_voluntades.la_entidad_tiene_contrato`).
+    Si no le conoce ninguno, la premisa «NO EXISTE CONTRATO PACTADO» es cierta y
+    se queda.
     """
     if not argumento:
         return argumento, False
@@ -15031,6 +15058,9 @@ def _con_el_acuerdo_de_voluntades(argumento: str, texto_glosa: str) -> tuple[str
         from app.services import acuerdo_de_voluntades as _adv
 
         if not _adv.objeta_falta_de_contrato(texto_glosa or ""):
+            return argumento, False
+        if not _adv.la_entidad_tiene_contrato(eps):
+            logger.info("[ACUERDO-VOLUNTADES] el motor no le conoce contrato a la entidad.")
             return argumento, False
         if _adv.TEXTO[:60] in argumento:
             return argumento, False
@@ -15112,9 +15142,12 @@ def generar_texto_injustificada(
         else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo, _hay_pactada)
     )
     _premisa = _premisa_del_contrato(eps, fecha_hecho)
+    # 24-11-2026: si el motor no le conoce contrato a la entidad, el párrafo de
+    # Cartera no entra y la premisa es cierta: se queda (decisión de Yesid).
     if (
         _regimen
         and _adv_tx.objeta_falta_de_contrato(texto_contextual or "")
+        and _adv_tx.la_entidad_tiene_contrato(eps)
         and _adv_tx._CONCESION.search(_premisa)
         and not _adv_tx._REBATE.search(_premisa)
     ):
@@ -15177,7 +15210,7 @@ def generar_texto_injustificada(
     )
     # 17-09-2026 — cuando la objeción es «no hay acuerdo de voluntades», este
     # texto abría concediéndoselo. Ver `_con_el_acuerdo_de_voluntades`.
-    return _con_el_acuerdo_de_voluntades(texto, texto_contextual)[0]
+    return _con_el_acuerdo_de_voluntades(texto, texto_contextual, eps)[0]
 
 
 # ─── El dictamen no puede negar un contrato que el motor SÍ encontró ─────────
@@ -19171,6 +19204,25 @@ class GlosaService:
                         logger.debug(f"[CONTRATO-SIN-FECHA] ficha no leída: {_e_sf}")
                         _ficha_sf_ia = None
 
+                    # 24-11-2026 — decisión de Yesid (UISALUD): con la entidad sin
+                    # contrato, la cuenta del SOAT en UVB contra lo facturado. Si lo
+                    # facturado lo pasa, el escrito no lo defiende con el SOAT.
+                    try:
+                        from app.services.soat_sin_contrato import la_cuenta as _la_cuenta_sc
+
+                        _cuenta_soat_sc = (
+                            _la_cuenta_sc(
+                                str(cups_verificado or ""),
+                                getattr(_fecha_servicio_cierta, "year", None),
+                                str(texto_ia or texto_base or ""),
+                            )
+                            if _entidad_sin_contrato(str(data.eps or ""), _ficha_sf_ia)
+                            else None
+                        )
+                    except Exception as _e_csc:  # noqa: BLE001 — sin la cuenta, como antes
+                        logger.debug(f"[SOAT-SIN-CONTRATO] cuenta no hecha: {_e_csc}")
+                        _cuenta_soat_sc = None
+
                     def _defectos_que_bloquean(_texto: str) -> list[dict]:
                         # Solo en una defensa, como los frenos del final: en la
                         # auditoría previa la IA no contesta una objeción.
@@ -19560,6 +19612,62 @@ class GlosaService:
                                     )
                         except Exception as _e_sf2:  # noqa: BLE001 — sin el freno, como antes
                             logger.debug(f"[CONTRATO-SIN-FECHA] no revisado: {_e_sf2}")
+                        # ── 24-11-2026 (UISALUD, HUS0000550157, GI-30-5502-2026). Con
+                        # una entidad sin contrato, el escrito dijo que la lista de
+                        # precios «SE ENCUENTRA INTEGRADA EN EL ANEXO TARIFARIO ADJUNTO
+                        # AL CONTRATO, HA SIDO VALIDADA POR EL MINISTERIO DE SALUD». Ese
+                        # anexo no existe. Regla del proyecto: no inventar contratos.
+                        # Segundo intento y, si insiste, NO LISTO (el freno del final).
+                        try:
+                            from app.services.contrato_sin_fecha import (
+                                afirmaciones_de_un_contrato as _afirma_un_ctr,
+                            )
+
+                            if _entidad_sin_contrato(str(data.eps or ""), _ficha_sf_ia):
+                                _frases_sc = _afirma_un_ctr(
+                                    re.sub(r"<[^>]+>", " ", _arg), eps=str(data.eps or "")
+                                )
+                                if _frases_sc:
+                                    _bloq.append(
+                                        {
+                                            "regla": "afirma_un_contrato_que_no_existe",
+                                            "mensaje": (
+                                                "El motor no conoce ningún contrato con esta "
+                                                "entidad, y el escrito afirma uno: «"
+                                                + " / ".join(_frases_sc)[:400]
+                                                + "»."
+                                            ),
+                                            "sugerencia": (
+                                                "Quita esas frases. No digas que hay un "
+                                                "contrato, un anexo tarifario o una tarifa "
+                                                "pactada con esta entidad, ni que el servicio "
+                                                "se facturó conforme a lo pactado. Defiende la "
+                                                "glosa con el manual tarifario que rige sin "
+                                                "contrato y con los hechos."
+                                            ),
+                                        }
+                                    )
+                        except Exception as _e_sc:  # noqa: BLE001 — sin el freno, como antes
+                            logger.debug(f"[CONTRATO-INVENTADO] no revisado: {_e_sc}")
+                        # 24-11-2026 — decisión de Yesid (UISALUD): «El motor deja de
+                        # defender lo facturado como "SOAT pleno de la Circular 047"».
+                        try:
+                            from app.services.soat_sin_contrato import (
+                                defiende_con_el_soat as _defiende_soat,
+                                para_la_ia as _para_la_ia_sc,
+                            )
+
+                            if _cuenta_soat_sc and _defiende_soat(_arg):
+                                _msg_sc, _sug_sc = _para_la_ia_sc(_cuenta_soat_sc)
+                                _bloq.append(
+                                    {
+                                        "regla": "defiende_lo_facturado_con_el_soat",
+                                        "mensaje": _msg_sc,
+                                        "sugerencia": _sug_sc,
+                                    }
+                                )
+                        except Exception as _e_ds:  # noqa: BLE001 — sin el aviso, como antes
+                            logger.debug(f"[SOAT-SIN-CONTRATO] no revisado: {_e_ds}")
                         # 28-10-2026 (batería del 28-10, N15): la entidad cita un
                         # artículo que no existe y el escrito no lo dice.
                         try:
@@ -20919,7 +21027,9 @@ class GlosaService:
             # párrafos sobre lo mismo se estorban.
             try:
                 if arg_ia and not _parr_maos:
-                    arg_ia, _puso_adv = _con_el_acuerdo_de_voluntades(arg_ia, texto_base)
+                    arg_ia, _puso_adv = _con_el_acuerdo_de_voluntades(
+                        arg_ia, texto_base, str(data.eps or "")
+                    )
                     if _puso_adv:
                         _correcciones_previas.append(
                             "La entidad objetaba que no hay acuerdo de voluntades vigente "
@@ -21899,6 +22009,39 @@ class GlosaService:
                     dictamen = dictamen.rstrip() + "\n\n" + _confirma_mat
             except Exception as _e_p99:  # noqa: BLE001 — sin el aviso, como antes
                 logger.debug(f"[P-99] aviso no aplicado: {_e_p99}")
+            # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): «El papel
+            # trae un aviso con la norma y la cuenta, y el gestor decide si acepta
+            # antes de radicar.» Con la entidad sin contrato y la fecha cierta del
+            # servicio. Es un dato que decide el gestor, no un defecto del texto
+            # (`marcas_de_bloqueo.MOTIVOS_QUE_SON_DATOS`). Va también con el texto
+            # fijo, que pide el valor facturado «conforme al manual tarifario SOAT».
+            try:
+                from app.services.soat_sin_contrato import (
+                    aviso as _aviso_sc,
+                    defiende_con_el_soat as _defiende_soat_fin,
+                    la_cuenta as _la_cuenta_fin,
+                )
+
+                _cuenta_fin = (
+                    _la_cuenta_fin(
+                        str(cups_verificado or ""),
+                        getattr(_fecha_servicio_cierta, "year", None),
+                        str(locals().get("texto_ia") or texto_base or ""),
+                    )
+                    if _entidad_sin_contrato(str(data.eps or ""), locals().get("_ficha_vig"))
+                    else None
+                )
+                if _cuenta_fin:
+                    dictamen = dictamen.rstrip() + _aviso_sc(
+                        _cuenta_fin,
+                        _defiende_soat_fin(_solo_texto_argumento(dictamen) or ""),
+                    )
+                    logger.info(
+                        f"[SOAT-SIN-CONTRATO] {_cuenta_fin['cups']}: facturado "
+                        f"{_cuenta_fin['facturado']}, SOAT {_cuenta_fin['valor_pleno']}"
+                    )
+            except Exception as _e_asc:  # noqa: BLE001 — sin el aviso, como antes
+                logger.debug(f"[SOAT-SIN-CONTRATO] aviso no aplicado: {_e_asc}")
 
             # ── Sin la fecha del servicio no se afirma el contrato (14-10-2026) ──
             # Decisión de Yesid del 14-10 (batería b5dd0fd1, H07 y H17): «No
@@ -21952,6 +22095,49 @@ class GlosaService:
                     logger.warning(f"[CONTRATO-SIN-FECHA] {_detalle_sf[:300]}")
             except Exception as _e_sf3:
                 logger.debug(f"[CONTRATO-SIN-FECHA] freno no aplicado: {_e_sf3}")
+
+            # ── Con una entidad sin contrato, el escrito no afirma uno (24-11-2026) ──
+            # UISALUD, factura HUS0000550157: la respuesta GI-30-5502-2026 habló de un
+            # «ANEXO TARIFARIO ADJUNTO AL CONTRATO» que no existe. El segundo intento
+            # ya se pidió (`_defectos_que_bloquean`); si el escrito sigue afirmándolo,
+            # esto lo deja NO LISTO. Solo lo que escribió la IA, como el freno de
+            # arriba. No reescribe nada (no es una red).
+            try:
+                from app.services.contrato_sin_fecha import (
+                    afirmaciones_de_un_contrato as _afirma_un_ctr_fin,
+                )
+
+                _frases_sc_fin = (
+                    _afirma_un_ctr_fin(_todo_el_escrito(dictamen), eps=str(data.eps or ""))
+                    if _escrito_de_la_ia
+                    and _entidad_sin_contrato(str(data.eps or ""), locals().get("_ficha_vig"))
+                    else []
+                )
+                if _frases_sc_fin:
+                    from html import escape as _esc_sc
+
+                    _detalle_sc = " / ".join(f"«{f}»" for f in _frases_sc_fin)
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO AFIRMA UN '
+                        "CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        # Sin la palabra «argumentación» (ver el recuadro de arriba).
+                        "Ni la malla ni coordinación tienen un contrato con esta entidad, y "
+                        f"el escrito afirma uno: {_esc_sc(_detalle_sc)}. <b>Quite esas "
+                        "frases antes de radicar.</b> Si el contrato sí existe, hay que "
+                        "cargarlo en el motor y volver a analizar."
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el motor no conoce ningún contrato con esta entidad y el "
+                        "escrito afirma uno. El dictamen quedó marcado como NO listo para "
+                        "radicar."
+                    )
+                    logger.warning(f"[CONTRATO-INVENTADO] {_detalle_sc[:300]}")
+            except Exception as _e_sc3:  # noqa: BLE001 — sin el freno, como antes
+                logger.debug(f"[CONTRATO-INVENTADO] freno no aplicado: {_e_sc3}")
 
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y

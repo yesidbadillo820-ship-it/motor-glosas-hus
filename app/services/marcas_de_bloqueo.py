@@ -121,6 +121,14 @@ MARCAS_DE_BLOQUEO = (
         "EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO",
         "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio",
     ),
+    # 24-11-2026 (UISALUD, factura HUS0000550157). Con una entidad sin contrato,
+    # el escrito afirmó un «ANEXO TARIFARIO ADJUNTO AL CONTRATO» que no existe.
+    # Es un defecto del texto: la frase hay que quitarla. Si el contrato sí
+    # existe, se carga en el motor y se vuelve a analizar.
+    (
+        "EL ESCRITO AFIRMA UN CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD",
+        "Afirma un contrato que el motor no conoce con esta entidad",
+    ),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
@@ -297,6 +305,14 @@ MARCAS_DE_BLOQUEO = (
         "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
     ),
+    # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): con la entidad sin
+    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato: el
+    # gestor decide si acepta la diferencia antes de radicar
+    # (`soat_sin_contrato.MARCA` y `.MOTIVO`, que una prueba compara con estos).
+    (
+        "DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB",
+        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+    ),
     # 14-10-2026 (batería b5dd0fd1, L04): el escrito nombra el plan de
     # beneficios y el motor no tiene el año de la atención (sin el RIPS).
     (
@@ -333,6 +349,7 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
         "Falta el año de la atención para saber qué plan de beneficios rige",
+        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
     }
 )
 

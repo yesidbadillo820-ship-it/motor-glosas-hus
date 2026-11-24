@@ -149,8 +149,12 @@ EXPLICACION_CON_TARIFA_PROPIA = _LO_QUE_DICE_LA_GLOSA + (
 # intensivo) 49,71 (hoja del HUS «VARIACION SOAT 2020_2023.xlsx»). La hoja del HUS
 # «Manual Tarifario SOAT 2025 UVB OFICIAL.xlsx» pone el 106M02 y el 107M02 con el
 # 38625, y el 111A01 y el 125A01 con el 38635.
-# Yesid, 24-11-2026: «desde el motor no vamos aceptar nada ni parcial ni nada».
-# Con estos datos la IA defiende la diferencia completa sin inventar la tarifa.
+# Yesid, 24-11-2026: «desde el motor no vamos aceptar nada ni parcial ni nada»
+# (MG-25). Con estos datos la IA defiende la diferencia completa sin inventar la
+# tarifa. El mismo día otra sesión dejó el aviso del SOAT en UVB (MG-23,
+# `soat_sin_contrato`): su segundo intento se dispara si el escrito defiende con
+# «SOAT pleno», «manual tarifario SOAT» o «Circular 047». Por eso la regla pide
+# nombrar el Decreto 2423 por su número.
 SOAT_DE_QUEMADOS: dict[str, tuple[str, float]] = {
     # CUPS del HUS: (código SOAT, salarios mínimos legales diarios del Decreto 2423)
     "106M02": ("38625", 26.64),
@@ -216,10 +220,16 @@ def _parrafo_de_quemados(soat: str, salarios_diarios: float) -> str:
         f"{valores};\n"
         "   - compara lo que facturó el hospital por día con esa tarifa. Si no la "
         "supera, dilo: el hospital facturó sin el 15 % adicional que el acuerdo "
-        "autoriza para la Unidad de Quemados.\n"
-        "   No escribas que el hospital aportará su tarifa después: ya está aquí. Pide "
-        "el pago de toda la diferencia glosada y, si persiste la glosa, la mesa de "
-        "conciliación."
+        "autoriza para la Unidad de Quemados;\n"
+        "   - el SOAT que el Decreto 780 de 2016, art. 2.5.3.6.1 (antes Decreto 887 de "
+        "2001, art. 1) hace obligatorio sin acuerdo es el de la atención inicial de "
+        "urgencias. Una estancia de varios días en la Unidad de Quemados ya no es esa "
+        "atención inicial: dilo, salvo que la glosa diga que fue la atención inicial de "
+        "urgencias.\n"
+        "   Nombra el Decreto 2423 de 1996 por su número: no escribas «manual tarifario "
+        "SOAT», «SOAT pleno» ni «Circular 047» para la tarifa del hospital. No escribas "
+        "que el hospital aportará su tarifa después: ya está aquí. Pide el pago de toda "
+        "la diferencia glosada y, si persiste la glosa, la mesa de conciliación."
     )
 
 

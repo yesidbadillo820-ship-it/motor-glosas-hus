@@ -163,6 +163,48 @@ def test_el_helper_avisa_cuando_toco_el_escrito():
     assert salida2 == "ESE HUS NO ACEPTA."
 
 
+# ── Solo si el motor le conoce un contrato a la entidad (24-11-2026) ──
+#
+# Decisión de Yesid con UISALUD (factura HUS0000550157), con la que no hay
+# contrato: «Sale cuando la malla o coordinación tienen un contrato con esa
+# entidad. Si no tiene ninguno, no sale.» El párrafo dice que «la relación
+# contractual se ha mantenido activa»: sin contrato, eso es inventarlo.
+
+UISALUD = "UNIVERSIDAD INDUSTRIAL DE SANTANDER UISALUD"
+
+
+def test_la_entidad_tiene_contrato():
+    for eps in ("DISPENSARIO MEDICO", "DISPENSARIO MEDICO BUCARAMANGA MEBUG", "NUEVA EPS"):
+        assert adv.la_entidad_tiene_contrato(eps), eps
+    for eps in (UISALUD, "UISALUD", "SANITAS"):
+        assert not adv.la_entidad_tiene_contrato(eps), eps
+    # Sin entidad (el bot del Dispensario, la consulta de precios), como antes.
+    assert adv.la_entidad_tiene_contrato(None)
+    assert adv.la_entidad_tiene_contrato("")
+    # Sin definir no se sabe si tiene contrato: como antes (lo propuso Claude). La
+    # GL-4961 del 06-10 era del Dispensario con la entidad sin definir.
+    assert adv.la_entidad_tiene_contrato("OTRA / SIN DEFINIR")
+
+
+def test_sin_un_contrato_conocido_el_parrafo_no_va():
+    salida, toco = _con_el_acuerdo_de_voluntades(
+        "ESE HUS NO ACEPTA LA GLOSA.", GLOSA_548558, UISALUD
+    )
+    assert not toco
+    assert TEXTO_DEL_AREA not in salida
+    # Con el Dispensario, que tiene contrato, sigue saliendo.
+    _, toco = _con_el_acuerdo_de_voluntades(
+        "ESE HUS NO ACEPTA LA GLOSA.", GLOSA_548558, "DISPENSARIO MEDICO"
+    )
+    assert toco
+
+
+def test_sin_un_contrato_conocido_la_premisa_cierta_se_queda():
+    out = generar_texto_injustificada(UISALUD, "TA0101", "$ 120.000", GLOSA_548558)
+    assert TEXTO_DEL_AREA not in out
+    assert "NO EXISTE CONTRATO PACTADO" in out
+
+
 # ── La excepción de osteosíntesis ────────────────────────────────────
 
 

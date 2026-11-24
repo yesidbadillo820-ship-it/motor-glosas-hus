@@ -2,7 +2,7 @@
 
 **La decisión.** Claude propuso aceptar $ 465.300 de PROTEGER (lo que pasaba la
 tarifa del Acuerdo 03 de 2018) y las dos VDRL de SURA ($ 53.400). Yesid: «desde el
-motor no vamos aceptar nada ni parcial ni nada». Quedó como **MG-23**: Claude no
+motor no vamos aceptar nada ni parcial ni nada». Quedó como **MG-25**: Claude no
 propone aceptar, los escritos defienden toda la glosa y, si falta con qué, Claude
 busca el dato (G-56).
 
@@ -59,6 +59,17 @@ salarios mínimos diarios.
 - `test_el_prompt_no_le_atribuye_a_la_norma_lo_que_no_dice.py`: pasan sus 6
   pruebas; con el prompt de antes fallan las 6.
 
+**Lo que hizo otra sesión el mismo día (UISALUD).** Tomó MG-22 (no inventar un
+contrato) y MG-23 (el aviso «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB», con
+la norma: el SOAT es obligatorio sin acuerdo «en la atención inicial de urgencias»,
+Decreto 780 de 2016, art. 2.5.3.6.1). Por eso las de esta nota son MG-24 y MG-25.
+Su segundo intento le dice a la IA «Esa diferencia la decide el gestor»: choca con
+MG-25 y lo decide Yesid (P-251). Para que no le quite la defensa a PROTEGER, la
+regla de quemados le pide a la IA nombrar el Decreto 2423 por su número, sin «manual
+tarifario SOAT», «SOAT pleno» ni «Circular 047», que es lo que dispara ese segundo
+intento. Una estancia de varios días en la Unidad de Quemados no es la atención
+inicial de urgencias; si la glosa dice que lo fue, la regla le pide no escribirlo.
+
 **Otra cosa del mismo día:** el número P-248 lo usaron dos sesiones. La pregunta
 del XML de la factura (de esta sesión) pasó a **P-250**; P-248 y P-249 son las de
 NUEVA EPS.
@@ -72,12 +83,12 @@ NUEVA EPS.
 - El acuerdo escaneado y la Resolución 159 no los leyó Claude. El texto es el de
   los correos del HUS que los citan. Si Yesid sube
   `TARIFA_106M02_ESCANEADOS.pdf`, se confirma.
-- El análisis agrupado (MG-22): en construcción, PR aparte.
+- El análisis agrupado (MG-24): en construcción, PR aparte.
 
 #### LO QUE SIGUE
 - Que Yesid fusione el PR, corra `tools\autodeploy_motor_local.cmd YA` y analice
   SURA y PROTEGER con «⚡ Analizar todos», todo en «⚖ Defender».
-- Terminar el análisis agrupado (MG-22) para las facturas grandes.
+- Terminar el análisis agrupado (MG-24) para las facturas grandes.
 
 #### CHANGELOG
 - `app/services/soat_pleno_reconocido.py`:
@@ -92,5 +103,5 @@ NUEVA EPS.
   `TestLaUnidadDeQuemados` y dos pruebas cambiadas) y
   `tests/test_services/test_el_prompt_no_le_atribuye_a_la_norma_lo_que_no_dice.py`
   (nueva).
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-22, MG-23, P-247 decidida, P-63, P-250
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-24, MG-25, P-247 decidida, P-63, P-250
   (antes P-248) y P-251.

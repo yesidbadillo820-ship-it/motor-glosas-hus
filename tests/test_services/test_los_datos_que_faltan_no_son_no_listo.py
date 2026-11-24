@@ -40,7 +40,9 @@ class TestLaClasificacion:
     def test_son_cuatro_los_motivos_que_son_datos(self):
         """14-10-2026 (batería b5dd0fd1, L04): cinco. El año de la atención para el
         plan de beneficios es un dato que falta, como la fecha del servicio.
-        03-11-2026 (P-99): seis, con confirmar el precio del material en el contrato."""
+        03-11-2026 (P-99): seis, con confirmar el precio del material en el contrato.
+        24-11-2026 (MG-23, UISALUD): siete, con la diferencia con el SOAT en UVB de
+        una entidad sin contrato, que decide el gestor."""
         from app.services.marcas_de_bloqueo import MOTIVOS_QUE_SON_DATOS
 
         assert MOTIVOS_QUE_SON_DATOS == {
@@ -51,6 +53,9 @@ class TestLaClasificacion:
             "Falta el año de la atención para saber qué plan de beneficios rige",
             # P-99, decisión de Yesid del 03-11-2026: lo confirma el gestor en el contrato.
             "Falta confirmar que el contrato no le pone precio propio al material de osteosíntesis",
+            # MG-23, decisión de Yesid del 24-11-2026: «el gestor decide si acepta antes
+            # de radicar».
+            "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
         }
 
     def test_cada_dato_tiene_su_marca(self):

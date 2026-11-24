@@ -135,7 +135,7 @@ del libro. Resultado:
   3. PN-82: «Refinar» y «Re-analizar» en la tarjeta de una glosa del libro cuyos
      conceptos ya tienen respuesta cambian el escrito que va al PDF sin avisar;
   4. la frase neutra pegada a «DEL».
-- Lo que ya estaba: el análisis agrupado (MG-22) a medias; el asistente del 91 %
+- Lo que ya estaba: el análisis agrupado (MG-24) a medias; el asistente del 91 %
   con 0 casos.
 
 #### LO QUE SIGUE

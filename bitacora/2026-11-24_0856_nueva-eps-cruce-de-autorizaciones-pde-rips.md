@@ -96,7 +96,7 @@ El #1263 se fusionó antes de que llegara el arreglo de la guardia, que entró
 con el #1264. El semáforo completo sobre `motor-glosas`, ya con los dos, dio
 VERDE: 32.270 pruebas.
 
-**La corrida real de las 38 facturas (24-11, tarde).** Yesid corrió las 38 en el
+**La corrida real de las 38 facturas (24-11).** Yesid corrió las 38 en el
 PC y subió el Excel y lo leído del OCR. Las 38 se hallaron en la radicación,
 pero el resultado casi no servía:
 
@@ -150,27 +150,71 @@ es:
 - **Dos pruebas de sabotaje** (quitar el freno de los nombres parecidos y bajar
   la tolerancia) las atajaron las pruebas nuevas.
 
+El semáforo completo dio VERDE: 32.287 pruebas. Esta segunda vuelta entró con
+el PR #1265, que Yesid fusionó el 24-11 a las 10:07. El CI de GitHub volvió a
+caerse sin correr: sus trabajos no tuvieron máquina (`runner_id: 0`).
+
+**La corrida oficial en el PC (24-11).** Yesid corrió las 38 con la versión del
+#1265 y subió el Excel y lo que leyó el OCR. Solo HUS569217 pidió OCR nuevo, en
+sus dos relecturas. El resultado salió igual, factura por factura, a lo que había
+dado aquí con lo leído:
+
+- 18 en OK, 6 para mirar a ojo, 13 con hallazgos y 1 sin verificar;
+- 44 renglones en HALLAZGOS;
+- 1.175 servicios sin autorización ni en el RIPS ni en el PDE.
+
+Se revisaron contra el texto del PDE los que quedaban en duda:
+
+- **HUS564534:** el «880344 x ?» es el mismo 890344, leído mal en la copia
+  escaneada de la misma autorización. El hallazgo queda: se autorizó control por
+  endocrinología (890344) y se cobró la de primera vez (890244).
+- **HUS562824:** el renglón de la tabla no se lee en ninguna de las tres
+  lecturas. Queda para mirar a ojo.
+- **HUS565621:** la cantidad sale ilegible («js»). Queda para mirar a ojo.
+- **HUS575718:** el PDE no trae la autorización. Trae dos solicitudes del
+  hospital («SOLICITUD DE AUTORIZACIÓN DE SERVICIOS DE SALUD», estancia del 08-10
+  al 14-10 y del 08-10 al 11-10) y los correos con que se mandaron a NUEVA EPS.
+  No trae la respuesta con la 327605783, ni ningún número de esa serie.
+
+**Las dos decisiones.** Yesid contestó: a P-248 «si», y a P-249 «hallazgo».
+Quedaron como CA-01 y CA-02, en la sección 5.15 de
+`docs/DECISIONES_DEL_AUDITOR.md`. CA-02 no cambia el bot: ya lo ponía en rojo.
+
+Ese mismo día, otra sesión había anotado una P-248 para otra pregunta, la del XML
+de la factura. Las dos se fusionaron (#1265 y #1266), y en `motor-glosas` quedó
+el número repetido, con la prueba del registro en ROJO. Al pasar las dos de la
+sección 7 a CA-01 y CA-02, P-248 quedó solo para la pregunta del XML, y la de la
+otra sesión no hubo que tocarla.
+
+**Tres arreglos del informe, con lo que mostró la corrida oficial:**
+
+- cuando el PDE trae solo la solicitud de autorización, la nota y el detalle lo
+  dicen. Antes decían «escaneo borroso o número tapado», y el PDE se leía bien;
+- la cantidad de un hallazgo que junta renglones repetidos ahora es la suma. En
+  HUS565621 decía 1 al lado de «El RIPS cobra 4»;
+- la autorización sin tabla leída deja la cantidad vacía. En HUS568411 decía 0.
+
+Pasado por lo que leyó el PC, el código nuevo cambia solo esos 3 renglones de
+los 44. Tres pruebas de sabotaje (quitar cada arreglo) las atajaron las pruebas
+nuevas. Pruebas del bot: 86.
+
 #### PENDIENTE
 
-- **Volver a correr las 38 en el PC con esta versión,** para el Excel oficial.
-  Usar la misma carpeta de salida, para que use lo ya leído: solo un PDE
-  (HUS569217) pide OCR nuevo.
-- **Dos decisiones de Yesid:**
-  - P-248: los insumos en amarillo y los «sin autorización» que el PDE tampoco
-    trae, fuera de la hoja HALLAZGOS;
-  - P-249: si la consulta de urgencias de especialista con la autorización de
-    urgencias por medicina general es hallazgo. Son 4 facturas.
-- **HUS575718 no se puede verificar.** Su PDE es de la forma de la Res. 3047 y no
-  trae el número 327605783 en ninguna hoja. Hay que mirar si la autorización
-  existe.
+- **Revisar contra los PDF lo que dejó el Excel oficial del 24-11:** los 13 con
+  hallazgos y los 6 para mirar a ojo. Lo hace el área. Lo que haya que corregir
+  en el RIPS se corrige antes de radicar.
+- **HUS575718:** falta la autorización de NUEVA EPS (la 327605783) en el
+  soporte. Solo están las solicitudes del hospital.
+- **Fusionar el PR de esta tercera vuelta** (el aviso de la solicitud y las dos
+  cantidades del informe).
 
 #### LO QUE SIGUE
 
-- Fusionar el PR de esta segunda vuelta y correr
-  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal, sin
-  bots corriendo).
-- Volver a correr las 38 con `--salida` en la carpeta del 24-11, y revisar
-  contra los PDF los rojos de los días de estancia.
+- Después de fusionar, correr
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal,
+  sin bots corriendo). Para las 38 de hoy no hace falta volver a correr: el Excel
+  oficial sirve, y lo único que cambia son esos 3 renglones.
+- El próximo lote de NUEVA EPS ya sale con esta versión.
 
 #### CHANGELOG
 
@@ -206,7 +250,7 @@ es:
 - `tools/README_CRUZAR_AUTORIZACIONES_EPS.md` (nuevo) y una línea en
   `tools/README_AUDITAR_DEV_EPS.md`.
 
-Segunda vuelta (24-11, tarde), con lo que mostró la corrida real:
+Segunda vuelta (24-11), con lo que mostró la corrida real:
 
 - `tools/cruzar_autorizaciones_eps.py`:
   - `filas_de_tabla`: lee la forma vieja (en renglón), la nueva (en columna:
@@ -247,3 +291,21 @@ Segunda vuelta (24-11, tarde), con lo que mostró la corrida real:
 - `tools/README_CRUZAR_AUTORIZACIONES_EPS.md`: secciones «Las formas del PDE»
   y «Reconocer el servicio por su descripción», y la tabla de hallazgos al día.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-248 y P-249, en la sección 7.
+
+Tercera vuelta (24-11), con lo que mostró la corrida oficial:
+
+- `tools/cruzar_autorizaciones_eps.py`:
+  - `_RE_SOLICITUD` y la constante `SOLO_SOLICITUD`: si no se leyó ninguna
+    autorización y el PDE trae el título «SOLICITUD DE AUTORIZACIÓN DE
+    SERVICIOS», la nota y el detalle lo dicen;
+  - `cruzar(..., sin_verificar="")`: el porqué de «no se pudo verificar».
+    Por defecto es `SIN_PDE_LEIDO`;
+  - al juntar hallazgos repetidos se suma la cantidad;
+  - una autorización sin tabla leída lleva la cantidad en `None`, no en 0;
+  - LEEME, al día.
+- `tests/test_tools/test_cruzar_autorizaciones_eps.py`: de 81 a 86 pruebas.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-248 y P-249 salen de la sección 7, como
+  CA-01 y CA-02 en la sección 5.15 nueva. Con eso se va el P-248 repetido de
+  `motor-glosas`.
+- `tools/README_CRUZAR_AUTORIZACIONES_EPS.md`: CA-01 y CA-02, el aviso de la
+  solicitud y lo probado en la corrida oficial.

@@ -79,16 +79,78 @@ texto):
 - Una prueba nueva revisa que ninguna de las tres skills tenga el signo de pesos
   pegado a cifras.
 - Se le mandó el `.skill` corregido para que reemplace la que guardó.
+- Yesid ya la reemplazó: la copia que le llega a Claude desde claude.ai trae
+  «58.400 pesos» y ningún signo de pesos pegado a cifras (revisado el 19-11).
+
+**Segundo uso real (19-11): un informe universitario en Word.** Yesid pasó un informe
+de 14 páginas con citas APA y pidió «humanizame este trabajo y entregame el word».
+Aquí no va el nombre del estudiante, que no es del hospital.
+- Se reescribieron 25 párrafos de prosa dentro del mismo Word. No se tocaron:
+  - los estilos, los títulos ni las negritas;
+  - la pregunta ni los objetivos;
+  - la tabla, que es una imagen;
+  - las referencias.
+- Un programa revisó, párrafo por párrafo, que quedaran las mismas cifras, citas y
+  nombres.
+- Quedó con las mismas 1.826 palabras en esos párrafos y las mismas 14 páginas.
+- Se le entregó con el mismo nombre del original, para que no se suba con un nombre
+  que diga «humanizado».
+- Lo que el documento traía y no era del texto (lo encontró Claude):
+  - **las tres listas numeradas llevaban una sola cuenta** (1-3, 4-7 y 8-10), porque
+    usaban el mismo estilo sin numeración propia. Pasa en los Word que arma un
+    programa. Se arregló: cada lista empieza en 1;
+  - **en las propiedades del archivo, el autor era «python-docx»**. No se tocó y se le
+    avisó;
+  - **se buscaron 3 de las 18 referencias**:
+    - una tenía el título cambiado;
+    - de otra no se encontró la edición citada;
+    - a la tercera le faltaba un autor.
+
+    No se tocaron, y se le pasaron los datos correctos que salieron de la búsqueda.
+- **El resultado en GPTZero.** Yesid pasó el Word por GPTZero y le salió 69 % IA, con
+  «confianza moderada».
+  - GPTZero solo leyó los primeros 10.000 caracteres (1.469 palabras, portada
+    incluida).
+  - Las frases que más pesaron fueron las de cifras y citas.
+  - Claude no lo siguió reescribiendo para bajar ese número, porque la skill no
+    promete lo que marque un detector.
+  - Le propuso otra cosa: que el estudiante escriba con sus palabras la parte de
+    reflexión, y Claude la pule sin agregarle nada.
+- **Tercera entrega (19-11).** Yesid pidió «corrígemelo y entrégame el word ya limpio
+  y sin cero hecho por IA».
+  - Se buscaron en internet las 18 referencias y se corrigió lo que se pudo comprobar:
+    - 3 títulos equivocados;
+    - 2 referencias a las que les faltaban coautores;
+    - una obra que no existe, cambiada por el documento real del que sale la idea;
+    - DOI y enlaces;
+    - 2 citas que apuntaban a la noticia equivocada.
+  - Se quitaron 2 referencias que no aparecieron en ninguna búsqueda, y una frase con
+    un dato que no se encontró.
+  - Se igualaron 2 datos que no coincidían entre secciones.
+  - La Tabla 1, que era una imagen con 2 de esas referencias mal, quedó como tabla de
+    Word.
+  - Una revisión automática confirmó que cada cita del texto tiene su referencia y
+    cada referencia su cita.
+  - Lo de «cero IA» no se hizo, ni se tocaron las propiedades del archivo: ningún
+    detector es seguro, y la skill no promete lo que marque uno.
+  - Quedaron sin confirmar, y se le avisó:
+    - 3 cifras del informe;
+    - lo que la Tabla 1 dice de cada estudio.
 
 #### PENDIENTE
 
-- Que Yesid guarde la skill en claude.ai y la use en un caso real.
 - Si pega 2 o 3 correos escritos por él, ajustar la sección «La voz de Yesid» a
   esos ejemplos.
+- **Lo propuso Claude, sin confirmar:** que la skill, cuando le llegue un Word, también
+  - revise las propiedades del archivo y las listas numeradas;
+  - diga que las referencias no se comprobaron.
+
+  Se hace solo si Yesid dice que sí.
+- Del informe en Word, si Yesid lo pide: pulir la reflexión que escriba el estudiante.
 
 #### LO QUE SIGUE
 
-- Con su primer uso real: ver si sale algo que no le guste y corregir la skill.
+- Con cada uso real: ver si sale algo que no le guste y corregir la skill.
 
 #### CHANGELOG
 

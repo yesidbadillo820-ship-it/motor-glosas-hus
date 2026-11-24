@@ -403,9 +403,26 @@ class TestLaUnidadDeQuemados:
             "$ 1.554.800 por día",
             "$ 1.750.905",
             "Defiende TODA la diferencia",
+            "art. 2.5.3.6.1",
+            "ya no es esa atención inicial",
+            "Nombra el Decreto 2423 de 1996 por su número",
         ):
             assert dato in r, dato
         assert "aportará su tarifa institucional" not in r
+
+    def test_el_escrito_que_sigue_la_regla_no_dispara_el_segundo_intento_del_soat_en_uvb(self):
+        """El aviso del SOAT en UVB de otra sesión del mismo día (MG-23) le quita la
+        defensa al escrito que dice «SOAT pleno», «manual tarifario SOAT» o «Circular
+        047». La regla de quemados cita el Decreto 2423 por su número."""
+        from app.services.soat_sin_contrato import defiende_con_el_soat
+
+        escrito = (
+            "ESE HUS NO ACEPTA LA GLOSA TA0101. LA TARIFA DE LA ESE HUS PARA LA UNIDAD DE "
+            "QUEMADOS LA FIJÓ EL ACUERDO DE JUNTA DIRECTIVA NO. 03 DE 2018: LA DEL DECRETO "
+            "2423 DE 1996, MÁS EL 15 %. EL CÓDIGO 38625 VALE 26,64 SALARIOS MÍNIMOS LEGALES "
+            "DIARIOS, $ 1.554.800 POR DÍA EN 2026."
+        )
+        assert not defiende_con_el_soat(escrito)
 
     def test_sin_quemados_la_regla_sigue_como_estaba(self):
         from app.services.soat_pleno_reconocido import regla_para_la_ia
