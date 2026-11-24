@@ -84,6 +84,24 @@ Yesid.
       «tarifa contratada con FAMISANAR…». El control lo toma como si el hospital
       afirmara el contrato.
 
+**En el PC no arrancó (24-11, 16:26).** Yesid fusionó el PR #1275, corrió el
+autodespliegue («deploy aplicado», a1686eb) y la medición se cayó antes de medir
+nada: «ConnectionRefusedError: medir_bateria: la red está apagada a propósito»,
+dentro de `socket.socketpair()` al crear el bucle de asyncio.
+- La causa: en Windows, ese par une dos sockets del mismo proceso por 127.0.0.1,
+  y `apagar_la_red` (de `tools/medir_bateria_sin_ia.py`) cortaba también esa
+  conexión, que no sale a ninguna red.
+- En Linux el par es nativo y no se conecta. Por eso la prueba de punta a punta
+  en la nube no lo vio: la lógica estaba probada, el encaje con el PC no
+  (mandamiento 12).
+- La misma falla tenía la batería de 58 casos en Windows.
+- El arreglo: mientras se arma el par, y solo para 127.0.0.1, la conexión pasa.
+  Cualquier otra, incluida una IA local en 127.0.0.1, sigue cortada y queda
+  anotada.
+- `test_la_red_apagada_deja_arrancar_el_bucle_en_windows.py` (4 pruebas) usa en
+  Linux el par de Windows (`socket._fallback_socketpair`). Con el código de antes,
+  la primera falla con el mismo error del PC.
+
 #### PENDIENTE
 - La medición del libro real: la corre Yesid en el PC (abajo) y sube el Excel. De
   ahí sale el orden de trabajo de mañana.

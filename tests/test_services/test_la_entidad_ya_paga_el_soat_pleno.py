@@ -640,7 +640,12 @@ class TestElEscritoDeQuemados:
         assert MARCA_SOAT_PLENO_RECONOCIDO not in d and TITULO_CON_TARIFA_PROPIA not in d
         defectos, _datos = separar_datos_y_defectos(_bloqueos_para_radicar(d))
         assert defectos == []
-        assert any("lo armó el motor" in c for c in r.correcciones or [])
+        aviso = next(c for c in r.correcciones or [] if "lo armó el motor" in c)
+        # 24-11-2026, en el PC: el aviso seguía diciendo «Resolución 159 de 2018»,
+        # que el escrito ya no cita. Nombra lo mismo que el escrito.
+        assert "159" not in aviso
+        assert "art. 4" in aviso and "054 y 283 de 2026" in aviso
+        assert "RESOLUCIÓN 159" not in d.upper()
 
     def test_con_aceptar_parcial_no_lo_arma(self, monkeypatch):
         r, llamadas = _analizar(monkeypatch, GLOSA_PROTEGER, modo="aceptar_parcial")
