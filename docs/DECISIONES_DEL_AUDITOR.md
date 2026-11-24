@@ -3520,6 +3520,68 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(17-11-2026 · cuadro de preguntas del chat ·
   `app/services/cobro_doble_y_cantidades.py`; `GlosaService.analizar`;
   `multi_codigo.generar_secciones_adicionales`)*
+- **MG-22 · Con una entidad sin contrato, el escrito no afirma uno, y el párrafo
+  de Cartera sale solo si el motor le conoce un contrato.**
+  - El caso: la conciliación de UISALUD del 24-11-2026, factura HUS0000550157.
+    Yesid: «con ellos no hay contracto». La respuesta GI-30-5502-2026 decía que
+    la lista de precios «SE ENCUENTRA INTEGRADA EN EL ANEXO TARIFARIO ADJUNTO AL
+    CONTRATO, HA SIDO VALIDADA POR EL MINISTERIO DE SALUD». Pidió la tarea así:
+    «Que el motor no invente contrato con UISALUD».
+  - El párrafo de Cartera de las «adiciones presupuestales» (17-09): a la
+    pregunta, escogió «Solo si el motor conoce un contrato (Recomendado)»: «Sale
+    cuando la malla o coordinación tienen un contrato con esa entidad. Si no
+    tiene ninguno, no sale.»
+  - → *Sin preguntar:* sin un contrato en la malla (vencido o vigente) ni uno
+    confirmado por coordinación, el párrafo no va. Tampoco en el texto de factura
+    de compra. La premisa «NO EXISTE CONTRATO PACTADO…», que es cierta, se queda.
+  - Cómo quedó aplicado (lo propuso Claude; falta que lo confirme):
+    - si el escrito de la IA afirma un contrato con una entidad a la que el motor
+      no le conoce ninguno, hay segundo intento. Si la IA insiste, queda NO LISTO:
+      «EL ESCRITO AFIRMA UN CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD». Es
+      como el freno del contrato sin fecha (MG-12);
+    - con la entidad sin definir («OTRA / SIN DEFINIR»), el párrafo sale como
+      antes, porque no se sabe si tiene contrato. La corrida GL-4961 era del
+      Dispensario con la entidad sin definir;
+    - «UISALUD AFIRMA QUE…» cuenta como lo que dice la entidad: también la última
+      palabra del nombre, salvo las comunes («SANTANDER», «SUBSIDIADO»…).
+  *(24-11-2026 · chat y cuadro de preguntas del chat ·
+  `app/services/contrato_sin_fecha.py`, `afirmaciones_de_un_contrato`;
+  `glosa_service._entidad_sin_contrato`;
+  `acuerdo_de_voluntades.la_entidad_tiene_contrato`)*
+- **MG-23 · Con una entidad sin contrato que reconoce el SOAT en UVB: un aviso
+  con la norma y la cuenta, y decide el gestor.**
+  - A la pregunta, Yesid escogió «Avisar y que decida el gestor (Recomendado)»:
+    «El motor deja de defender lo facturado como "SOAT pleno de la Circular
+    047". El papel trae un aviso con la norma y la cuenta, y el gestor decide si
+    acepta antes de radicar.»
+  - La norma, leída: Decreto 887 de 2001, art. 1 (hoy art. 2.5.3.6.1 del Decreto
+    780 de 2016). El SOAT es obligatorio en el accidente de tránsito y en los
+    eventos catastróficos, «y también en la atención inicial de urgencias de otra
+    naturaleza, si no hay acuerdo entre las partes».
+  - → *Sin preguntar:* el aviso «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN
+    UVB» trae la norma, la cuenta del código (UVB × valor de la UVB), lo
+    facturado, la diferencia y lo que reconoce la entidad.
+  - Cómo quedó aplicado (lo propuso Claude; falta que lo confirme):
+    - es un dato que decide el gestor («LISTO — antes de radicar…»), no un NO
+      LISTO;
+    - sale solo cuando se cumplen cuatro cosas:
+      - la fecha del servicio sale del RIPS (P-45);
+      - el CUPS tiene un solo código SOAT. La Rx de tórax 871121 tiene dos
+        (21201 y 21205), y no sale;
+      - la glosa trae las cifras de ese servicio («VR FACTURADO… VR A
+        RECONOCER…»);
+      - lo facturado pasa el SOAT en más de $100;
+    - si el escrito de la IA defiende lo facturado con el SOAT pleno, el manual o
+      la Circular 047, hay segundo intento. Si insiste, el aviso lo dice;
+    - el motor no sabe si la atención fue la inicial de urgencias: el aviso lo
+      pregunta;
+    - el texto fijo de tarifa sin contrato no se cambió; también lleva el aviso;
+    - en una glosa de tarifa (TA) en que la entidad escribe «SOAT/UVB PLENO» sale
+      además el recuadro de PROTEGER del mismo día (`soat_pleno_reconocido`,
+      P-247). Los dos dicen que decide el gestor, y este trae la cuenta. La glosa
+      SO4201 de UISALUD solo dispara este.
+  *(24-11-2026 · cuadro de preguntas del chat · `app/services/soat_sin_contrato.py`;
+  `GlosaService.analizar`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
