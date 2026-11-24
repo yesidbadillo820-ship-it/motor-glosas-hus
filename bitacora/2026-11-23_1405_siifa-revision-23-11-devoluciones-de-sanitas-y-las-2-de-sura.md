@@ -65,9 +65,31 @@ chat):
   propuso Claude. Se comprobó que el revisor del bot (`revisar()`) lee los tres
   archivos.
 
+**24-11: lo pendiente en dos Excel.** El auditor mandó los
+`RATIFICADAS_23NOV.xlsx` de las 4 IPS y un zip con los `INFORME_TODO_23NOV` y
+el recargue de las 2 de SURA. Pidió «EL EXCEL DE LAS TRES ENTIDADES Y UNO
+APARTE DE HUS CON LO PENDIENTE A RESPONDER DE GLOSA Y LO PENDIENTE QUE
+RATIFICARON CORTO Y CONSISO».
+- **Las 2 de EPS SURA de Socorro ya entraron:** REGISTRADAS el 23-11 con
+  RE9901.
+- **Ratificadas por subsanar: ninguna**, y tampoco devoluciones reiteradas,
+  en lo formulado desde el 01-06. Se pasaron los 4 informes completos por
+  `evaluar()` con corte del 24-11. Lo ya respondido sigue esperando la
+  decisión de la EPS (25.392 glosas en Socorro, 636 en el HUS, 245 en Girón y
+  105 en Guane). Lo formulado de enero a mayo no se ha revisado, porque el
+  auditor no ha corrido ese comando.
+- Se entregaron dos Excel (fuera del repositorio), cada uno con tres hojas:
+  RESUMEN, POR_RESPONDER y RATIFICADAS.
+  - `SIIFA_PENDIENTE_CLINICAS_24NOV.xlsx`: solo devoluciones, 351 por
+    $220.850.784. Son 308 de Socorro, 40 de Guane y 3 de Girón, y 34 de
+    Socorro vencen el 25-11.
+  - `SIIFA_PENDIENTE_HUS_24NOV.xlsx`: 65 glosas por $11.165.095 y 7
+    devoluciones por $128.510.809, con lo que le falta a cada grupo.
+
+  Entre el pendiente del 23-11 en la mañana y el informe completo no se
+  respondió nada ni llegó nada nuevo.
+
 #### PENDIENTE
-- Subir las 2 de EPS SURA de Socorro: piloto, la otra y la verificación con
-  constancia.
 - Que las clínicas devuelvan los tres archivos diligenciados, y armar el
   cargue de cada una.
 - HUS: el archivo de Dinámica con las respuestas de las 7 devoluciones
