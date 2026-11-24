@@ -2991,6 +2991,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     recuadro («LA TARIFA DEPENDE DE LA FECHA DEL SERVICIO: LO DECIDE EL AUDITOR»):
     antes la concedía en el papel. Sin ninguna fecha no se tocó (P-71).
     `bitacora/2026-11-11_1123_tanda-3-de-la-bateria-masiva-y-sus-arreglos.md`
+  - 24-11-2026, HUS0000574344 de PROTEGER (*lo aplicó Claude*; no es decisión
+    nueva): la glosa decía que la entidad reconoce el servicio a la tarifa SOAT
+    (UVB) plena, y el texto fijo de tarifa sin contrato decía «LA FACTURACIÓN SE
+    REALIZÓ BAJO TARIFA SOAT PLENA» y pedía el pago «conforme al manual tarifario
+    SOAT», que es lo que la entidad ya pagó. Ahora, si la glosa dice eso, el texto
+    fijo no se usa y el motor recomienda REVISAR. Si el catálogo del motor no trae
+    la tarifa propia del servicio, además deja el escrito NO LISTO, con el
+    recuadro «LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA: LO DECIDE EL AUDITOR».
+    Qué se hace cuando chocan las dos tarifas es P-247.
+    `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`
 - **MG-07 · El silencio de la entidad no es aceptación.** Si el escrito dice qué
   pasa cuando la entidad no responde, la frase es: «DE NO HACERLO, SE ACUDIRÁ A
   LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD».
@@ -9518,6 +9528,25 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   → *Resuelta el 17-11-2026: MG-21 (Yesid escogió «Sí, que lo arme el motor» y
   «Sí, una fija»).*
+
+- **P-247 · Sin contrato, la entidad ya paga el SOAT pleno y el HUS cobró su
+  tarifa propia, más alta: ¿se defiende o se acepta?** Salió de la HUS0000574344
+  (PROTEGER, TA0101, 24-11-2026):
+  - La entidad reconoce el día de cuidado intermedio a «UVB pleno», $ 1.216.300.
+    Es el código SOAT 38625 (100,44 UVB × $ 12.110).
+  - El HUS lo cobró a $ 1.553.800 con su código propio 106M02.
+  - MG-06 dice que, sin contrato, la tarifa del hospital es la institucional, como
+    referencia, y que el SOAT rige supletoriamente. No dice qué pasa cuando las
+    dos chocan.
+  - *Mientras tanto (lo aplicó Claude):* el motor no escribe el texto fijo de
+    tarifa y recomienda REVISAR. Si no tiene la tarifa propia del servicio en su
+    catálogo, también deja el escrito NO LISTO. Lo decide el auditor en cada
+    factura.
+  - El 106M02 no está en los Excel de las resoluciones 054, 124 ni 283 de 2026. La
+    054 habla en su página 17 de tarifas creadas para la unidad de quemados.
+
+  `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`
+  *(24-11-2026 · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
