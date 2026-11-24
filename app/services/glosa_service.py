@@ -24499,22 +24499,30 @@ class GlosaService:
         # ── Sin contrato, la entidad ya paga el SOAT pleno: lo decide el auditor ──
         # 24-11-2026 (HUS0000574344, PROTEGER). Ver `soat_pleno_reconocido`: la
         # diferencia solo se defiende con la tarifa propia del hospital, y eso es
-        # plata. REVISAR y NO LISTO (el título del recuadro es una marca de
-        # `marcas_de_bloqueo`). Con «Aceptar 100%» o una parte aceptada no sale.
+        # plata. Siempre REVISAR. Si el catálogo no trae esa tarifa, también NO
+        # LISTO (el título es una marca de `marcas_de_bloqueo`). Con «Aceptar
+        # 100%» o una parte aceptada no sale.
         try:
+            _texto_sp = str(locals().get("texto_base") or "")
             if (
                 locals().get("es_tarifa")
                 and not locals().get("tiene_contrato")
                 and not argumento_fijo
                 and modo_resp == "defender"
                 and not _parcial
-                and la_entidad_reconoce_el_soat_pleno(str(locals().get("texto_base") or ""))
+                and la_entidad_reconoce_el_soat_pleno(_texto_sp)
             ):
+                _con_tarifa_propia = bool(_frase_de_la_tarifa_institucional(_texto_sp))
                 accion_ia = "REVISAR"
                 valor_defender_ia = 0.0
                 valor_aceptar_ia = 0.0
-                dictamen = dictamen + _recuadro_soat_pleno_reconocido()
-                logger.info("[SOAT-PLENO-RECONOCIDO] sin contrato y la entidad paga el SOAT pleno")
+                dictamen = dictamen + _recuadro_soat_pleno_reconocido(
+                    con_tarifa_propia=_con_tarifa_propia
+                )
+                logger.info(
+                    "[SOAT-PLENO-RECONOCIDO] sin contrato y la entidad paga el SOAT pleno "
+                    f"(tarifa propia en el catálogo: {_con_tarifa_propia})"
+                )
         except Exception as _e_sp:  # noqa: BLE001 — sin el aviso, como antes
             logger.debug(f"[SOAT-PLENO-RECONOCIDO] aviso no agregado: {_e_sp}")
 

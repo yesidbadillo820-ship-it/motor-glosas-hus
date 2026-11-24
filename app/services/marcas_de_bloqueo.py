@@ -72,12 +72,14 @@ MOTIVO_CIFRA_SOAT_CAMBIADA = (
 # sin contrato decía que se facturó a SOAT pleno y pedía el pago «conforme al
 # manual tarifario SOAT», que es lo que la entidad ya pagó. La diferencia solo se
 # defiende con la tarifa propia del hospital (MG-06), y eso lo decide el auditor
-# (`soat_pleno_reconocido`). Es un defecto, no un dato que falta: el escrito, diga
-# lo que diga, no se radica sin esa decisión.
+# (`soat_pleno_reconocido`). Esta marca va solo cuando el catálogo del motor no
+# trae esa tarifa: el escrito no tiene con qué defender la diferencia. Es un
+# defecto, no un dato que falta. Con la tarifa en el catálogo, el recuadro es otro
+# y solo pide REVISAR.
 MARCA_SOAT_PLENO_RECONOCIDO = "LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA"
 MOTIVO_SOAT_PLENO_RECONOCIDO = (
-    "La entidad ya paga la tarifa SOAT plena y no hay contrato: la diferencia solo se "
-    "defiende con la tarifa propia del hospital. Lo decide el auditor"
+    "La entidad ya paga la tarifa SOAT plena, no hay contrato y el motor no tiene la "
+    "tarifa propia del hospital para ese servicio. Lo decide el auditor"
 )
 
 MARCAS_DE_BLOQUEO = (

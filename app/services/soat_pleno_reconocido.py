@@ -29,9 +29,14 @@ el auditor. Por eso:
   dato, no otra red que reescribe el texto;
 - con él, el texto fijo no se usa (`glosa_service.analizar`, como la glosa de
   pertinencia de OT-003);
-- el motor recomienda REVISAR y deja el escrito NO LISTO con el recuadro de
-  abajo, cuyo título es una marca de `marcas_de_bloqueo` (no viaja en el papel
-  que se radica).
+- el motor recomienda REVISAR con el recuadro de abajo, que no viaja en el papel
+  que se radica;
+- si el catálogo de tarifas propias del motor no trae el servicio (el 106M02 de
+  PROTEGER no está), el título del recuadro es una marca de `marcas_de_bloqueo`
+  y el escrito queda NO LISTO: no tiene con qué defender la diferencia. Si lo
+  trae, el escrito la puede citar como referencia y queda solo el REVISAR, como
+  los demás avisos de tarifa «LO DECIDE EL AUDITOR». Así no se tranca al que
+  decide defenderla y corrige con «Refinar».
 
 No cuenta si la entidad paga el SOAT con un descuento («SOAT −20 %»): ahí el texto
 fijo dice lo cierto, que sin contrato no cabe el descuento.
@@ -96,27 +101,49 @@ def la_entidad_reconoce_el_soat_pleno(texto_glosa: str | None) -> bool:
     return False
 
 
-EXPLICACION = (
+_LO_QUE_DICE_LA_GLOSA = (
     "La glosa dice que la entidad reconoce el servicio a la tarifa SOAT (UVB) plena, "
     "y no hay contrato que rija. Sin contrato, ese es el manual que rige: un escrito "
     "que diga que se facturó a SOAT pleno, o que pida el pago conforme al manual "
     "SOAT, le da la razón a la entidad. La diferencia solo se defiende con la tarifa "
     "propia del hospital para ese servicio. Antes de decidir, compruebe que el código "
     "SOAT y la UVB que usó la entidad son los del servicio y los del año de la "
-    "atención. Si el hospital tiene esa tarifa, el escrito tiene que citarla, con su "
-    "resolución y su valor. Si no la tiene, use «✓ Aceptar 100%» y vuelva a analizar. "
-    "El motor no recomienda defender el 100 %."
+    "atención. "
+)
+# Sin la tarifa propia en el catálogo del motor: el escrito no tiene con qué
+# defender la diferencia (como el «sin la tarifa se pierde» del 16-09). NO LISTO.
+EXPLICACION = _LO_QUE_DICE_LA_GLOSA + (
+    "El catálogo de tarifas propias del motor no trae ese servicio. Si el hospital "
+    "tiene la tarifa, avise para cargarla en el catálogo y vuelva a analizar; sin "
+    "ella, el escrito no la puede citar. Si no la tiene, use «✓ Aceptar 100%» y vuelva "
+    "a analizar. El motor no recomienda defender el 100 %."
+)
+# Con la tarifa propia en el catálogo: el escrito la puede citar, como referencia
+# (MG-06). Si se defiende o se acepta es plata (P-247): REVISAR, sin frenar el
+# escrito. El título no lleva la marca de arriba; sale del papel por el apellido
+# «LO DECIDE EL AUDITOR» (`html_a_texto._CUADROS_DE_TRABAJO`).
+TITULO_CON_TARIFA_PROPIA = "LA ENTIDAD PAGA EL SOAT PLENO Y EL HOSPITAL COBRA SU TARIFA PROPIA"
+EXPLICACION_CON_TARIFA_PROPIA = _LO_QUE_DICE_LA_GLOSA + (
+    "El catálogo del motor sí trae la tarifa propia del hospital para ese servicio, y "
+    "el escrito la puede citar como referencia. Si se defiende esa tarifa o se acepta "
+    "la diferencia lo decide el auditor: si la acepta, use «✓ Aceptar 100%» y vuelva "
+    "a analizar. El motor no recomienda defender el 100 %."
 )
 
 
-def recuadro() -> str:
-    """El aviso para el gestor. No viaja en el papel que se radica: su título es
-    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita."""
+def recuadro(*, con_tarifa_propia: bool = False) -> str:
+    """El aviso para el gestor. No viaja en el papel que se radica:
+    `quitar_cuadros_de_trabajo` lo quita por su título.
+
+    Sin la tarifa propia en el catálogo, el título es la marca de
+    `marcas_de_bloqueo` y el escrito queda NO LISTO. Con ella, solo REVISAR."""
+    titulo = TITULO_CON_TARIFA_PROPIA if con_tarifa_propia else MARCA_SOAT_PLENO_RECONOCIDO
+    texto = EXPLICACION_CON_TARIFA_PROPIA if con_tarifa_propia else EXPLICACION
     return (
         '<div style="background:#fef3c7;border-left:4px solid #d97706;'
         'padding:16px;margin:15px 0;border-radius:8px;">'
-        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_SOAT_PLENO_RECONOCIDO}: '
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {titulo}: '
         "LO DECIDE EL AUDITOR</h4>"
         '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-        f"{escape(EXPLICACION)}</p></div>"
+        f"{escape(texto)}</p></div>"
     )

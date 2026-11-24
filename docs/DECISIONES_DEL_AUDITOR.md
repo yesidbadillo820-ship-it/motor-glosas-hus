@@ -2988,7 +2988,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     (UVB) plena, y el texto fijo de tarifa sin contrato decía «LA FACTURACIÓN SE
     REALIZÓ BAJO TARIFA SOAT PLENA» y pedía el pago «conforme al manual tarifario
     SOAT», que es lo que la entidad ya pagó. Ahora, si la glosa dice eso, el texto
-    fijo no se usa. El motor recomienda REVISAR y deja el escrito NO LISTO con el
+    fijo no se usa y el motor recomienda REVISAR. Si el catálogo del motor no trae
+    la tarifa propia del servicio, además deja el escrito NO LISTO, con el
     recuadro «LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA: LO DECIDE EL AUDITOR».
     Qué se hace cuando chocan las dos tarifas es P-247.
     `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`
@@ -9512,8 +9513,11 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     referencia, y que el SOAT rige supletoriamente. No dice qué pasa cuando las
     dos chocan.
   - *Mientras tanto (lo aplicó Claude):* el motor no escribe el texto fijo de
-    tarifa, recomienda REVISAR y deja el escrito NO LISTO. Lo decide el auditor en
-    cada factura.
+    tarifa y recomienda REVISAR. Si no tiene la tarifa propia del servicio en su
+    catálogo, también deja el escrito NO LISTO. Lo decide el auditor en cada
+    factura.
+  - El 106M02 no está en los Excel de las resoluciones 054, 124 ni 283 de 2026. La
+    054 habla en su página 17 de tarifas creadas para la unidad de quemados.
 
   `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`
   *(24-11-2026 · decide Yesid)*

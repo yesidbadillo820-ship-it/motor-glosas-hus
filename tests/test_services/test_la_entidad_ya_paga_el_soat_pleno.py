@@ -112,18 +112,36 @@ class TestElTextoFijoNoSirveAhi:
 
 
 class TestElAviso:
-    def test_su_titulo_deja_el_escrito_no_listo(self):
+    def test_sin_la_tarifa_propia_deja_el_escrito_no_listo(self):
         assert MOTIVO_SOAT_PLENO_RECONOCIDO in _bloqueos_para_radicar("ESCRITO." + recuadro())
+
+    def test_con_la_tarifa_propia_solo_pide_revisar(self):
+        """Así no se tranca al que decide defenderla y corrige con «Refinar»: el
+        veredicto guardado relee el escrito con todo y avisos."""
+        r = recuadro(con_tarifa_propia=True)
+        assert MOTIVO_SOAT_PLENO_RECONOCIDO not in _bloqueos_para_radicar("ESCRITO." + r)
+        assert MARCA_SOAT_PLENO_RECONOCIDO not in r
+        assert "LO DECIDE EL AUDITOR" in r
 
     def test_es_un_defecto_y_no_un_dato_que_falta(self):
         assert MOTIVO_SOAT_PLENO_RECONOCIDO not in MOTIVOS_QUE_SON_DATOS
 
-    def test_dice_que_hacer(self):
-        r = recuadro()
-        assert MARCA_SOAT_PLENO_RECONOCIDO in r
+    @pytest.mark.parametrize("con_tarifa_propia", [False, True])
+    def test_dice_que_hacer(self, con_tarifa_propia):
+        r = recuadro(con_tarifa_propia=con_tarifa_propia)
         assert "LO DECIDE EL AUDITOR" in r
         assert "tarifa propia del hospital" in r
         assert "Aceptar 100%" in r
+
+    @pytest.mark.parametrize("con_tarifa_propia", [False, True])
+    def test_no_viaja_en_el_papel_que_se_radica(self, con_tarifa_propia):
+        from app.utils.html_a_texto import quitar_cuadros_de_trabajo
+
+        papel = quitar_cuadros_de_trabajo(
+            "<p>ESE HUS NO ACEPTA LA GLOSA.</p>" + recuadro(con_tarifa_propia=con_tarifa_propia)
+        )
+        assert "LO DECIDE EL AUDITOR" not in papel
+        assert "ESE HUS NO ACEPTA LA GLOSA." in papel
 
 
 # ── El motor completo, con la IA de mentira ────────────────────────────────
@@ -207,6 +225,20 @@ class TestElMotorCompleto:
         assert "ESE HUS ACEPTA LA GLOSA" in r.dictamen.upper()
         assert "NO ACEPTA" not in r.dictamen.upper()
         assert r.accion_ia != "REVISAR"
+
+    def test_con_la_tarifa_propia_en_el_catalogo_solo_revisar(self, monkeypatch):
+        """876802H, mamografía bilateral: $ 119.500 en el catálogo del HUS. El
+        escrito la puede citar; si se defiende o se acepta lo decide el auditor."""
+        from app.services.soat_pleno_reconocido import TITULO_CON_TARIFA_PROPIA
+
+        glosa = (
+            "TA2901 MAYOR VALOR COBRADO EN SERVICIO (876802H-MAMOGRAFIA BILATERAL)$20300 - "
+            "IPS SIN CONTRATO, SE RECONOCE A TARIFA SOAT PLENA Y SE GLOSA LA DIFERENCIA"
+        )
+        r, _ = _analizar(monkeypatch, glosa)
+        assert TITULO_CON_TARIFA_PROPIA in r.dictamen
+        assert r.accion_ia == "REVISAR"
+        assert MOTIVO_SOAT_PLENO_RECONOCIDO not in _bloqueos_para_radicar(r.dictamen)
 
     def test_con_un_descuento_sobre_el_soat_sigue_el_texto_fijo(self, monkeypatch):
         """El control: sin contrato, un SOAT −20 % es un descuento sin soporte, y
