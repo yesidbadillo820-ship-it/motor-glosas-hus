@@ -60,8 +60,11 @@ página de mentira. La prueba de verdad es el próximo lote real de notas en
 el SIMED, sobre todo si una factura falla en medio del lote.
 
 **PR #1254: fusionado el 23-11 a las 21:02.** Yesid lo fusionó apenas se
-abrió, antes de que terminara la batería. El resultado de la batería va
-abajo, cuando termine.
+abrió, antes de que terminara la batería. **La batería salió VERDE** sobre
+`f7e7ccc5`:
+- formato y errores, bien;
+- juego dorado, 297 de 297;
+- 32.027 pruebas pasaron y 153 se omitieron, en 16 minutos.
 
 **Las fotos de la 338297 y la 338298 (23-11, noche).** Yesid mandó los tres
 pantallazos de diagnóstico del lote:
@@ -92,6 +95,12 @@ sigue el plan B de antes y, si tampoco, SIN_CONFIRMACION.
   diagnóstico, como en la foto. Las 2 de la ventanita tarde fallan con el
   robot de antes. Las 2 de control (a tiempo y nunca) pasan con los dos: en
   esos casos el robot hace lo mismo que antes.
+- **PR #1255: fusionado el 23-11 a las 21:15**, también antes de que
+  terminara la batería. **La batería salió VERDE** sobre `5b7fd9d4`:
+  - formato y errores, bien;
+  - juego dorado, 297 de 297;
+  - 32.031 pruebas pasaron y 153 se omitieron, en 16 minutos. Son las
+    32.027 del #1254 más las 4 nuevas.
 
 #### PENDIENTE
 

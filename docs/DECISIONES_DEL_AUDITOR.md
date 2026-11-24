@@ -1681,6 +1681,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - El valor de cada nota se compara con su valor en el DGH, no con el acta.
   - Que valga para las actas siguientes cuando falte el Excel lo propuso
     Claude.
+
+  **Sin ningún Excel, con los PDF de las notas** (23-11-2026, noche, acta
+  918). Esa noche las notas llegaron con un Excel propio (`NOTAS.xlsx`) que el
+  bot no leía. Claude propuso que la lista saliera de los mismos PDF CRRPNota,
+  y Yesid dijo: «si hagalo, que lea las notas de los PDF».
+  - `notas_acta_dispensario.py --desde-los-pdf --numero-acta 918 --pdfs …
+    --destino …`: entran las notas crédito confirmadas que nombran el acta, y
+    el valor de cada una se compara con el de su PDF.
+  - *Lo propuso Claude, como parte del mismo pedido:*
+    - un PDF con muchas notas (el CRRPNota.pdf de un rango de fechas) se
+      parte solo, por el consecutivo de cada hoja, también con `--acta` y
+      `--reporte-dgh`;
+    - con `--desde-los-pdf` solo entran las del tercero del Dispensario
+      (901541137), por DS-01.
   → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**

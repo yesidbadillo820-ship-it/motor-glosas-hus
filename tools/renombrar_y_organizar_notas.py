@@ -87,24 +87,27 @@ def _cargar_backend() -> str:
     sys.exit(2)
 
 
-def extraer_texto_pdf(ruta: Path) -> str:
+def extraer_textos_por_hoja(ruta: Path) -> list[str]:
+    """El texto de cada hoja del PDF, en orden."""
     backend = _cargar_backend()
     if backend == "pdfplumber":
         import pdfplumber
 
         with pdfplumber.open(str(ruta)) as pdf:
-            return "\n".join(p.extract_text() or "" for p in pdf.pages)
+            return [p.extract_text() or "" for p in pdf.pages]
     if backend == "pypdf":
         from pypdf import PdfReader
 
-        reader = PdfReader(str(ruta))
-        return "\n".join((p.extract_text() or "") for p in reader.pages)
+        return [(p.extract_text() or "") for p in PdfReader(str(ruta)).pages]
     if backend == "pypdf2":
         from PyPDF2 import PdfReader
 
-        reader = PdfReader(str(ruta))
-        return "\n".join((p.extract_text() or "") for p in reader.pages)
-    return ""
+        return [(p.extract_text() or "") for p in PdfReader(str(ruta)).pages]
+    return []
+
+
+def extraer_texto_pdf(ruta: Path) -> str:
+    return "\n".join(extraer_textos_por_hoja(ruta))
 
 
 # ─── Extracción de campos ──────────────────────────────────────────────────
