@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push --delete*)",
+      "Bash(git push * --delete*)",
+      "Bash(git push * motor-glosas)",
+      "Bash(git push * HEAD:motor-glosas)",
+      "mcp__github__merge_pull_request",
+      "mcp__github__enable_pr_auto_merge",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./config/entidades.credenciales.json)",
+      "Read(./data/github_token.txt)",
+      "Agent",
+      "Workflow"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/permitir_en_la_nube.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

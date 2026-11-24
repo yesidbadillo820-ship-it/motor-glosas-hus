@@ -85,10 +85,15 @@ a PROTEGER.
     cuatro Excel;
   - **el 106M02 no está en ningún Excel.** Las hojas de la 054 son las mismas 4
     con que se armó el catálogo del motor;
-  - la única pista es el PDF de la Resolución 054, página 17: «Unidad de QUEMADOS
-    Y CIRUGIA PLÁSTICA, creadas en razón a que la tarifa definida en los…». Las
-    tablas de ese PDF parecen escaneadas. Se le pidió sacar las páginas 15 a 20
-    en un PDF pequeño para leerlas.
+  - la única pista era el PDF de la Resolución 054, página 17: «Unidad de
+    QUEMADOS Y CIRUGIA PLÁSTICA, creadas en razón a que la tarifa definida en
+    los…».
+  - **Leído el 24-11 en el PC:** el PDF de la 054 tiene 71 páginas, todas con
+    texto. Lo de la página 17 son **curaciones** de la unidad de quemados
+    (869501H, H1 y H2: $ 412.600, $ 152.900 y $ 109.100), no estancias. En la 054
+    no aparecen ni «106M02» ni «INTERMEDIO». En estas resoluciones no hay una
+    tarifa propia que sostenga los $ 1.553.800 del día. Puede que el texto
+    escaneado tenga errores de lectura; eso no se ha descartado.
 
 #### LO QUE SIGUE
 - Que Yesid fusione el PR y corra `tools\autodeploy_motor_local.cmd YA`.

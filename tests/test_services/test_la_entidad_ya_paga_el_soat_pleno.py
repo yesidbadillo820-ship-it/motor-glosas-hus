@@ -17,6 +17,7 @@ de estas pruebas es de un paciente.
 from __future__ import annotations
 
 import asyncio
+import re
 
 import pytest
 
@@ -162,7 +163,7 @@ ESCRITO_DE_LA_IA = (
 )
 
 
-def _analizar(monkeypatch, glosa: str, *, modo: str | None = None):
+def _analizar(monkeypatch, glosa: str, *, modo: str | None = None, sistemas: list | None = None):
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
     import app.services.glosa_service as gs
@@ -183,10 +184,20 @@ def _analizar(monkeypatch, glosa: str, *, modo: str | None = None):
 
     async def fake_ia(self, system, user, eps="", codigo="", **k):
         llamadas.append(user)
-        return (f"<accion>DEFENDER_TOTAL</accion><argumento>{ESCRITO_DE_LA_IA}</argumento>", "stub")
+        if sistemas is not None:
+            sistemas.append(system)
+        # La casilla <tarifa> como la llenó la IA en la corrida real del 24-11.
+        return (
+            "<accion>DEFENDER_TOTAL</accion><contrato>SIN CONTRATO PACTADO</contrato>"
+            "<tarifa>SOAT PLENO - MANUAL TARIFARIO SOAT 2026</tarifa>"
+            f"<argumento>{ESCRITO_DE_LA_IA}</argumento>",
+            "stub",
+        )
 
     async def fake_qg(**kwargs):
         llamadas.append(kwargs.get("user_prompt", ""))
+        if sistemas is not None:
+            sistemas.append(kwargs.get("system_prompt", ""))
         return QualityGateResult(estado="APROBADO", dictamen_final=ESCRITO_DE_LA_IA, score_final=90)
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
@@ -250,3 +261,59 @@ class TestElMotorCompleto:
         r, _ = _analizar(monkeypatch, glosa)
         assert MARCA_SOAT_PLENO_RECONOCIDO not in r.dictamen
         assert "LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA" in r.dictamen
+
+
+class TestLoQueSalioEnLaCorridaReal:
+    """24-11-2026, la HUS0000574344 analizada en el PC con el arreglo anterior ya
+    puesto: la IA escribió «aplicada con tarifa supletoria SOAT pleno», invocó los
+    arts. 1602 y 871 diciendo que no hay contrato, el recuadro del papel decía
+    «Tarifa aplicada: SOAT PLENO» y el párrafo que pega el motor decía «la
+    entidad tampoco señala la norma». Yesid: «no vamos aceptar nada, sigue con los
+    arreglos pertinentes»."""
+
+    def test_la_ia_recibe_la_regla_del_caso(self, monkeypatch):
+        from app.services.soat_pleno_reconocido import TITULO_DE_LA_REGLA
+
+        sistemas: list = []
+        _analizar(monkeypatch, GLOSA_PROTEGER, sistemas=sistemas)
+        assert any(TITULO_DE_LA_REGLA in s for s in sistemas), "la IA no recibió la regla"
+
+    def test_la_regla_dice_lo_que_no_se_escribe(self):
+        from app.services.soat_pleno_reconocido import regla_para_la_ia
+
+        r = regla_para_la_ia()
+        for prohibido in ("SOAT pleno", "1602", "871", "modificación unilateral", "<tarifa>"):
+            assert prohibido in r, prohibido
+
+    def test_con_un_descuento_la_ia_no_recibe_la_regla(self, monkeypatch):
+        from app.services.soat_pleno_reconocido import TITULO_DE_LA_REGLA
+
+        sistemas: list = []
+        glosa = (
+            "TA0101 - MAYOR VALOR COBRADO EN ESTANCIA - Valor objetado: $ 337.500 - "
+            "IPS FACTURA A SOAT PLENO; SE RECONOCE SOAT -20% Y SE GLOSA LA DIFERENCIA"
+        )
+        _analizar(monkeypatch, glosa, sistemas=sistemas)
+        assert not any(TITULO_DE_LA_REGLA in s for s in sistemas)
+
+    def test_el_recuadro_del_papel_no_dice_soat_pleno(self, monkeypatch):
+        """La IA de mentira llena <tarifa> con «SOAT PLENO», como la de verdad."""
+        r, _ = _analizar(monkeypatch, GLOSA_PROTEGER)
+        assert not re.search(r"Tarifa (?:aplicada|pactada):</b>\s*SOAT", r.dictamen)
+        assert any("la tarifa aplicada es el SOAT pleno" in c for c in r.correcciones or [])
+
+    def test_el_parrafo_del_tope_solo(self):
+        from app.services.glosa_service import _parrafo_tarifario_determinista
+
+        ficha = {"numero": "SIN CONTRATO PACTADO", "tarifa": "SOAT PLENO"}
+        assert (
+            _parrafo_tarifario_determinista(
+                GLOSA_PROTEGER, ficha, "$ 337.500", eps=SIN_CONTRATO, codigo="TA0101"
+            )
+            == ""
+        )
+        # El control: un tope sin el SOAT pleno de la entidad sigue con su párrafo.
+        otro = "TA0801 - EL VALOR UNITARIO SUPERA EL TOPE CONTRACTUAL - Valor objetado: $ 50.000"
+        assert "NO EXISTE ACUERDO DE VOLUNTADES" in _parrafo_tarifario_determinista(
+            otro, ficha, "$ 50.000", eps=SIN_CONTRATO, codigo="TA0801"
+        )
