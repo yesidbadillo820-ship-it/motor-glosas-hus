@@ -1252,9 +1252,77 @@ class TestValoresNegativosOEnCero:
         aviso = [a for a in r.avisos if "negativo" in a]
         assert aviso == [
             "2 renglones con valor negativo o en cero (facturas HUS0000548556, "
-            "HUS0000999999): revíselos antes de subir el archivo a DGH."
+            "HUS0000999999): aclárelos con la entidad antes de subir el archivo a DGH."
         ]
 
     def test_un_lote_sano_no_lleva_ese_aviso(self):
         r = svc.procesar(_famisanar(), _dgh(), fecha="2026-09-04")
         assert not any("negativo" in a for a in r.avisos)
+
+
+# ─── El archivo de errores de DGH y los dobles (FAMISANAR, 23-11-2026) ───────
+
+
+def _errores_dgh(documento: str = "1", valor: str = "5.133,00") -> bytes:
+    return _excel(
+        "VALIDACIONIMPORTACION",
+        ["Documento", "Validacion", "MensajeValidacion", "FilaValidacion"],
+        [
+            [
+                documento,
+                f"Detalle Objeción {documento}",
+                f"El VALOR OBJECION no puede ser mayor al valor del servicio ({valor}).",
+                None,
+            ]
+        ],
+    )
+
+
+def _dgh_con_copago() -> bytes:
+    """El catéter y un insumo que FAMISANAR no glosó; el saldo tiene copago."""
+    return _dgh(
+        [
+            ["FMQ0113", "CATETER INTRAVENOSO 20", "FMQ0113", "", "FMQ0113", "HUS0000548556", 1, 5800, 15000],
+            ["FMQ0977", "HUMIFICADOR", "FMQ0977", "", "FMQ0977", "HUS0000548556", 1, 13200, 15000],
+        ]
+    )  # fmt: skip
+
+
+class TestLoQueDghNoDejaObjetar:
+    def test_con_el_archivo_de_errores_el_total_sigue_siendo_el_glosado(self):
+        r = svc.procesar(
+            _famisanar(), _dgh_con_copago(), fecha="2026-11-23", errores=[_errores_dgh()]
+        )
+        assert (r.objeciones, r.valor_total, r.reglas_ok) == (2, 5800, True)
+        completado = [f for f in r.revisar if f["aviso"].startswith("COMPLETADO POR EL COPAGO")]
+        assert [(f["codigo_dgh"], f["valor"]) for f in completado] == [("FMQ0977", 667)]
+
+    def test_sin_el_archivo_de_errores_solo_se_avisa(self):
+        r = svc.procesar(_famisanar(), _dgh_con_copago(), fecha="2026-11-23")
+        assert r.valor_total == 5800 and r.objeciones == 1
+        assert any(a.startswith("HUS0000548556 tiene copago") for a in r.avisos)
+
+    def test_el_doble_sale_y_se_ve_en_revisar(self):
+        entidad = _excel(
+            "CONSOLIDADO",
+            ["NRO_FACTURA", "CODIGO_DEVOLUCION", "VALOR DEVOLUCION", "OBSERVACION"],
+            [["HUS0000548556", "CO0601", 5800, OBS_FAMISANAR]] * 2,
+        )
+        r = svc.procesar(entidad, _dgh(), fecha="2026-11-23")
+        assert (r.objeciones, r.valor_total) == (1, 5800)
+        assert sum(f["aviso"].startswith("NO VA EN EL OBJECIONES") for f in r.revisar) == 1
+        import openpyxl
+
+        revisar = openpyxl.load_workbook(io.BytesIO(r.cruce_xlsx))["REVISAR"]
+        assert any(str(c.value or "").startswith("NO VA EN EL") for c in revisar["N"])
+
+    def test_otra_entidad_no_recibe_el_archivo_de_errores(self):
+        with pytest.raises(svc.ErrorObjeciones, match="solo lo usa FAMISANAR"):
+            svc.procesar(_sanitas(), _dgh(), fecha="2026-11-23", errores=[_errores_dgh()])
+
+    def test_un_documento_que_no_es_del_lote_se_avisa_y_no_se_usa(self):
+        r = svc.procesar(
+            _famisanar(), _dgh_con_copago(), fecha="2026-11-23", errores=[_errores_dgh("7")]
+        )
+        assert r.valor_total == 5800 and r.objeciones == 1
+        assert any("trae el documento 7, que no está en este lote" in a for a in r.avisos)

@@ -203,7 +203,9 @@ class TestElContextoContractualSigueAlBloque1:
         """Decisión del 09-10: sin la fecha del servicio la IA no recibe contrato
         ni tarifa para afirmarlos. Tampoco por el contexto enriquecido."""
         p = _prompt(N16, "TA0201", "NUEVA EPS", fecha=None)
-        assert NO_AFIRMAR_SIN_FECHA in _bloque_1(p)
+        # 19-11-2026: el aviso de la fecha, sin la marca (la IA la copiaba).
+        assert "⚠ FALTA LA FECHA DEL SERVICIO" in _bloque_1(p)
+        assert NO_AFIRMAR_SIN_FECHA not in p
         assert CONTRATO_VIGENTE not in p
         assert "02-01-06-00077-2017" not in p
         assert CLAUSULAS_LEGADAS not in p
@@ -423,7 +425,9 @@ class TestLaSeccionAdicionalConLaFecha:
         secciones = _secciones(monkeypatch, None)
         assert secciones
         _system, user = secciones[0]
-        assert NO_AFIRMAR_SIN_FECHA in _bloque_1(user)
+        # 19-11-2026: el aviso de la fecha, sin la marca (la IA la copiaba).
+        assert "⚠ FALTA LA FECHA DEL SERVICIO" in _bloque_1(user)
+        assert NO_AFIRMAR_SIN_FECHA not in user
 
 
 # ═══════════════════════════════════════════════════════════════════════

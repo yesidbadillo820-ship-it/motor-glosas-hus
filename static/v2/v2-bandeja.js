@@ -28,6 +28,9 @@
   var esc = V2.esc;
   var api = V2.api;
   var icono = V2.icono;
+  // PN-80: el estado de los borradores del piloto automático
+  // (`auto_pilot_worker.ESTADO_CUARENTENA`).
+  var BORRADOR_DEL_PILOTO = 'PENDIENTE_APROBACION_HUMANA';
 
   var VEREDICTO = {
     LISTO: { texto: 'Listo para radicar', corto: 'Listo', tono: 'verde', ico: 'ok' },
@@ -59,6 +62,10 @@
     { k: 'listas', t: 'Listas para radicar', f: { vista: 'abiertas', veredicto: 'LISTO', vence: false }, cifra: function (r) { return r.listas.glosas; }, tono: 'verde' },
     { k: 'nolistas', t: 'No listas', f: { vista: 'abiertas', veredicto: 'NO_LISTO', vence: false }, cifra: function (r) { return r.no_listas.glosas; }, tono: 'rojo' },
     { k: 'sin', t: 'Sin calificar', f: { vista: 'abiertas', veredicto: 'SIN', vence: false }, cifra: function (r) { return r.sin_calificar ? r.sin_calificar.glosas : null; } },
+    // PN-80 (Yesid, 23-11-2026: el motor como agente; empieza por la auditoría de
+    // glosas). Los borradores del piloto automático esperan el clic de una
+    // persona: «Liberar» o «Devolver a revisión». Sale a la vista cuando hay.
+    { k: 'aprobar', t: 'Para aprobar', f: { vista: 'todas', veredicto: '', vence: false, para_aprobar: true }, cifra: function (r) { return r.para_aprobar ? r.para_aprobar.glosas : null; }, tono: 'verde' },
     // La entidad sostuvo la glosa: sigue la mesa de conciliación (Inicio las
     // pone en «Lo primero de hoy»).
     { k: 'ratificadas', t: 'Ratificadas', f: { vista: 'todas', veredicto: '', vence: false, estado: 'RATIFICADA' }, cifra: function (r) { return r.ratificadas ? r.ratificadas.glosas : null; }, tono: 'morado' },
@@ -67,8 +74,14 @@
   ];
 
   // Coordinación abre con todas; el gestor, con las suyas (P-149).
-  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
+  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, para_aprobar: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
   var elegida = null;
+  // Al volver a la bandeja, la fila de la glosa abierta se deja a la vista (F-07).
+  var restaurarFila = false;
+  // F3 (revisión del 20-11): la última lista pintada, para pasar de una glosa a
+  // la otra y de página, y qué fila abrir cuando llegue la página nueva.
+  var ultimaLista = null;
+  var alPintar = null;
   var urlVisor = null;
 
   function pestanaDe(k) {
@@ -82,6 +95,7 @@
     filtros.veredicto = p.f.veredicto;
     filtros.vence = p.f.vence;
     filtros.vencidas = !!p.f.vencidas;
+    filtros.para_aprobar = !!p.f.para_aprobar;
     filtros.estado = p.f.estado || '';
     filtros.pagina = 1;
   }
@@ -108,19 +122,103 @@
   function referencia(g) {
     return g.radicado ? 'Rad. ' + g.radicado : g.consecutivo_dgh ? 'DGH ' + g.consecutivo_dgh : 'Glosa #' + g.id;
   }
-  function fijarDireccion() {
+  // ── El sitio de la bandeja, en la dirección (F-07, fase F0, 20-11-2026) ──
+  // Revisión de experiencia del 20-11 (PN-67): «la dirección solo guarda q y
+  // glosa […] al recargar, al volver de Analizar o al compartir el enlace, el
+  // usuario aterriza en "Abiertas" página 1». Ahora la dirección lleva el sitio
+  // completo: alcance, pestana, causal, entidad, q, pagina y glosa.
+  // Tres reglas:
+  //  · la entidad de la barra de arriba manda (el aviso «v2:entidad-de-arriba»,
+  //    más abajo);
+  //  · los enlaces viejos (?veredicto=LISTO, ?vence=1, ?vencidas=1) se entienden
+  //    al entrar, y la dirección se reescribe al formato nuevo;
+  //  · la dirección se REEMPLAZA (replaceState), no se acumula: «Atrás» sigue
+  //    saliendo de la bandeja.
+  function alcancePorDefecto() {
+    return V2.esCoordinacion() ? 'todas' : 'mias';
+  }
+  function esCausal(c) {
+    return CAUSALES.some(function (x) {
+      return x[0] === c;
+    });
+  }
+  // La dirección de este sitio, con la glosa que se diga (la abierta, si no).
+  function direccion(glosa) {
     var p = new URLSearchParams();
+    p.set('pestana', filtros.pestana);
+    if (filtros.alcance && filtros.alcance !== alcancePorDefecto()) p.set('alcance', filtros.alcance);
+    if (filtros.causal) p.set('causal', filtros.causal);
+    if (filtros.entidad) p.set('entidad', filtros.entidad);
     if (filtros.q) p.set('q', filtros.q);
-    if (elegida) p.set('glosa', elegida);
-    var nueva = '#/bandeja' + (p.toString() ? '?' + p.toString() : '');
+    if (filtros.pagina > 1) p.set('pagina', String(filtros.pagina));
+    var g = glosa === undefined ? elegida : glosa;
+    if (g) p.set('glosa', g);
+    return '#/bandeja?' + p.toString();
+  }
+  function fijarDireccion() {
+    var nueva = direccion();
     if (location.hash !== nueva) history.replaceState(null, '', nueva);
   }
+  // Lo que dice la dirección al entrar. Una dirección con «pestana» es el sitio
+  // completo (la escribió esta pantalla: un enlace compartido, «Atrás», una
+  // recarga): lo que no trae vuelve a su valor de siempre. Sin «pestana» (el
+  // menú, el buscador de arriba, los enlaces de Inicio y de otras pantallas)
+  // abre en «Abiertas» (T0.3, encargo del 23-11), se quedan la causal, la
+  // entidad y el alcance de esta visita, y se toma lo que traiga.
+  function leerLaDireccion(params) {
+    if (!filtros.alcance) filtros.alcance = alcancePorDefecto();
+    if (params.has('pestana')) {
+      aplicarPestana(params.get('pestana'));
+      filtros.alcance = alcancePorDefecto();
+      filtros.causal = '';
+      filtros.entidad = V2.entidad();
+    } else {
+      // T0.3 (encargo del 23-11-2026): sin pestaña en la dirección, la bandeja
+      // abre en «Abiertas». Antes se quedaba en la de esta visita (lo había
+      // propuesto Claude el 20-11). Los enlaces viejos la cambian, como siempre.
+      aplicarPestana('abiertas');
+      if (params.get('veredicto') === 'LISTO') {
+        // Los enlaces de Inicio: «Revisar» (listas), «Ver los no listos» y «Priorizar».
+        aplicarPestana('listas');
+      } else if (params.get('veredicto') === 'NO_LISTO') {
+        aplicarPestana('nolistas');
+      } else if (params.get('vencidas')) {
+        aplicarPestana('vencidas');
+      } else if (params.get('vence')) {
+        aplicarPestana('vencen');
+      }
+    }
+    var alcance = params.get('alcance');
+    if (alcance === 'mias' || alcance === 'todas') filtros.alcance = alcance;
+    if (params.has('causal')) {
+      var causal = String(params.get('causal') || '').toUpperCase();
+      filtros.causal = esCausal(causal) ? causal : '';
+    }
+    // La de la dirección; sin ella, la de la barra de arriba.
+    if (params.has('entidad')) filtros.entidad = String(params.get('entidad') || '').trim();
+    else if (V2.entidad()) filtros.entidad = V2.entidad();
+    filtros.q = params.get('q') || '';
+    var pagina = parseInt(params.get('pagina'), 10);
+    filtros.pagina = pagina > 0 ? pagina : 1;
+    var glosa = params.get('glosa') || '';
+    elegida = /^\d+$/.test(glosa) ? glosa : null;
+  }
+  // La barra de arriba manda: al cambiarla, la bandeja toma esa entidad (o
+  // ninguna, con «Todas las entidades») y vuelve a la página 1, aunque la
+  // dirección trajera otra. La barra avisa antes de volver a pintar la pantalla
+  // (v2-base.js), así que la dirección ya va con la entidad nueva.
+  window.addEventListener('v2:entidad-de-arriba', function (e) {
+    filtros.entidad = (e && e.detail) || '';
+    filtros.pagina = 1;
+    if (/^#\/bandeja(\?|$)/.test(location.hash || '')) fijarDireccion();
+  });
   function rutaDeLaLista(porPagina, pagina) {
     return (
       '/bandeja-glosas?alcance=' + filtros.alcance + '&vista=' + filtros.vista + '&pagina=' + pagina + '&por_pagina=' + porPagina +
       (filtros.veredicto ? '&veredicto=' + filtros.veredicto : '') +
       (filtros.vence ? '&vence=true' : '') +
       (filtros.vencidas ? '&vencidas=true' : '') +
+      (filtros.para_aprobar ? '&para_aprobar=true' : '') +
       (filtros.estado ? '&estado=' + filtros.estado : '') +
       (filtros.causal ? '&causal=' + filtros.causal : '') +
       (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
@@ -130,20 +228,16 @@
 
   // ── La pantalla ─────────────────────────────────────────────────────
   function mostrar(cont, params) {
-    if (!filtros.alcance) filtros.alcance = V2.esCoordinacion() ? 'todas' : 'mias';
-    filtros.q = params.get('q') || '';
-    // Desde Inicio: «Revisar» (listas), «Ver los no listos», «Priorizar» y la
-    // entidad de la barra de arriba.
-    if (params.get('veredicto') === 'LISTO') aplicarPestana('listas');
-    else if (params.get('veredicto') === 'NO_LISTO') aplicarPestana('nolistas');
-    else if (params.get('vencidas')) aplicarPestana('vencidas');
-    else if (params.get('vence')) aplicarPestana('vencen');
-    else if (params.get('pestana')) aplicarPestana(params.get('pestana'));
-    if (params.has('entidad') || V2.entidad()) filtros.entidad = params.get('entidad') || V2.entidad();
-    filtros.pagina = 1;
-    elegida = params.get('glosa');
+    leerLaDireccion(params);
+    buscadaEnSuPagina = null; // T2.3: una dirección nueva vuelve a buscar su glosa
+    // La dirección queda en el formato nuevo, con todo el sitio (F-07).
+    fijarDireccion();
+    restaurarFila = true;
 
+    // P-236 / PN-71 (Yesid, 20-11-2026, «Empezar por la Bandeja»): la letra de
+    // la Bandeja va en 15 px (.bj-letra, v2.css); el menú y la barra no cambian.
     cont.innerHTML =
+      '<div class="bj-letra">' +
       V2.cabeza(
         'Bandeja de glosas',
         'Escoja una glosa: a la derecha sale el caso, lo que dice el motor del escrito, los soportes que la glosa necesita ' +
@@ -159,13 +253,18 @@
       '<select class="v2-control" id="bj-causal" aria-label="Causal"><option value="">Todas las causales</option>' +
       CAUSALES.map(function (c) { return '<option value="' + c[0] + '">' + c[0] + ' · ' + esc(c[1]) + '</option>'; }).join('') +
       '</select>' +
-      '<input class="v2-control" id="bj-entidad" placeholder="Entidad" aria-label="Filtrar por entidad"/>' +
-      '<input class="v2-control bj-buscar" id="bj-q" type="search" placeholder="Factura, radicado o paciente" aria-label="Buscar" value="' + esc(filtros.q) + '"/>' +
+      // F3 (revisión del 20-11, 3.3): la entidad, con la lista de las que el
+      // motor conoce («se escribe a mano: errores de tilde y de nombre»); se
+      // puede seguir escribiendo solo una parte del nombre.
+      '<input class="v2-control" id="bj-entidad" placeholder="Entidad" aria-label="Filtrar por entidad" list="bj-entidades" autocomplete="off"/>' +
+      '<datalist id="bj-entidades"></datalist>' +
+      // Y el buscador acepta también el número de la glosa (#8814) y el NIT.
+      '<input class="v2-control bj-buscar" id="bj-q" type="search" placeholder="Factura, radicado, paciente, NIT o #glosa" aria-label="Buscar" value="' + esc(filtros.q) + '"/>' +
       '</div>' +
-      '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + V2.cargando('Trayendo las glosas…') + '</div></section>' +
+      '<div class="v2-bandeja"><section aria-label="Lista de glosas" class="bj-columna-lista"><div id="bj-lista">' + esqueletoDeLaLista() + '</div></section>' +
       '<section class="v2-ficha" id="bj-ficha" aria-label="Ficha de la glosa" aria-live="polite">' +
       '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Escoja una glosa', 'A la derecha sale todo lo del caso, listo para responder o radicar.') + '</div>' +
-      '</section></div>';
+      '</section></div></div>';
 
     cont.querySelector('#bj-causal').value = filtros.causal;
     cont.querySelector('#bj-entidad').value = filtros.entidad;
@@ -177,6 +276,7 @@
         filtros.entidad = cont.querySelector('#bj-entidad').value.trim();
         filtros.q = cont.querySelector('#bj-q').value.trim();
         filtros.pagina = 1;
+        igualarLaBarra(cont);
         fijarDireccion();
         cargarCifras(cont);
         cargarLista(cont);
@@ -189,10 +289,78 @@
     cont.querySelector('#bj-csv').onclick = function () {
       bajarCsv(this);
     };
+    llenarEntidades(cont);
     pintarPestanas(cont, null);
     cargarCifras(cont);
     cargarLista(cont);
     if (elegida) abrirFicha(cont, elegida);
+  }
+
+  // Las entidades que el motor conoce (las de las glosas, las de las actas y
+  // el catálogo), para la lista del filtro de entidad. Se piden una vez por
+  // visita a la página; si no llegan, el campo sigue sirviendo a mano.
+  // T0.1 (encargo del 23-11-2026): la casilla de la entidad y la barra de arriba
+  // dicen lo mismo. La barra solo tiene nombres completos, así que:
+  // - si lo escrito es una entidad de la lista (sin importar mayúsculas, tildes
+  //   ni espacios de más), la casilla queda con su nombre y la barra la toma;
+  // - si es parte de un nombre, o nada, la barra queda en «Todas las entidades»
+  //   y la casilla sigue buscando por la parte escrita (F3, 20-11).
+  // El camino de la barra a la casilla ya existía (v2:entidad-de-arriba).
+  function igualarLaBarra(cont) {
+    var escrito = filtros.entidad;
+    if (!escrito) {
+      V2.fijarEntidad('');
+      return;
+    }
+    (entidadesConocidas || Promise.resolve([])).then(function (nombres) {
+      if (filtros.entidad !== escrito) return; // ya escribió otra cosa
+      var exacto =
+        nombres.filter(function (n) {
+          return nombreLimpio(n) === nombreLimpio(escrito);
+        })[0] || '';
+      V2.fijarEntidad(exacto);
+      if (exacto && exacto !== escrito) {
+        var casilla = cont.querySelector('#bj-entidad');
+        if (casilla && casilla.value.trim() === escrito) casilla.value = exacto;
+        filtros.entidad = exacto;
+        fijarDireccion();
+      }
+    });
+  }
+  function nombreLimpio(t) {
+    return String(t || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+  }
+
+  var entidadesConocidas = null;
+  function llenarEntidades(cont) {
+    if (!entidadesConocidas) {
+      entidadesConocidas = api('/agenda-conciliaciones/entidades')
+        .then(function (lista) {
+          return (lista || [])
+            .map(function (x) {
+              return (x && x.nombre) || '';
+            })
+            .filter(Boolean);
+        })
+        .catch(function () {
+          entidadesConocidas = null;
+          return [];
+        });
+    }
+    entidadesConocidas.then(function (nombres) {
+      var lista = cont.querySelector('#bj-entidades');
+      if (!lista) return;
+      lista.innerHTML = nombres
+        .map(function (n) {
+          return '<option value="' + esc(n) + '"></option>';
+        })
+        .join('');
+    });
   }
 
   var cifras = null;
@@ -211,20 +379,46 @@
       });
   }
 
+  // F3 (revisión del 20-11, 3.3): «Son nueve y compiten con los filtros de
+  // abajo» → cinco a la vista y las demás detrás de «Más». La escogida se ve
+  // siempre, aunque sea de las de «Más» (un enlace de Inicio a «Ratificadas»);
+  // ninguna se quitó (PN-04).
+  var A_LA_VISTA = ['abiertas', 'vencidas', 'vencen', 'listas', 'sin'];
+  var masAbierto = false;
   function pintarPestanas(cont, r) {
     var caja = cont.querySelector('#bj-pestanas');
     if (!caja) return;
-    caja.innerHTML = PESTANAS.map(function (p) {
-      var t = p.k === 'vencen' && r ? 'Vencen en ≤ ' + r.por_vencer.umbral_dias + ' días' : p.t;
-      var n = r && p.cifra ? p.cifra(r) : null;
-      return (
-        '<button type="button" role="tab" class="bj-pestana' + (p.tono ? ' bj-pestana-' + p.tono : '') + '" data-pestana="' + p.k + '" aria-selected="' +
-        (filtros.pestana === p.k) + '">' + esc(t) + (n !== null && n !== undefined ? '<span class="bj-cifra">' + V2.num(n) + '</span>' : '') + '</button>'
-      );
-    }).join('');
+    var detras = 0;
+    caja.innerHTML =
+      PESTANAS.map(function (p) {
+        var t = p.k === 'vencen' && r ? 'Vencen en ≤ ' + r.por_vencer.umbral_dias + ' días' : p.t;
+        var n = r && p.cifra ? p.cifra(r) : null;
+        // «Para aprobar» sale a la vista cuando hay borradores (PN-80).
+        var deMas = A_LA_VISTA.indexOf(p.k) < 0 && filtros.pestana !== p.k && !(p.k === 'aprobar' && n > 0);
+        if (deMas) detras++;
+        return (
+          '<button type="button" role="tab" class="bj-pestana' + (p.tono ? ' bj-pestana-' + p.tono : '') + '" data-pestana="' + p.k + '" aria-selected="' +
+          (filtros.pestana === p.k) + '"' + (deMas && !masAbierto ? ' hidden' : '') + '>' + esc(t) +
+          (n !== null && n !== undefined ? '<span class="bj-cifra">' + V2.num(n) + '</span>' : '') + '</button>'
+        );
+      }).join('') +
+      (detras
+        ? '<button type="button" class="bj-pestana bj-mas" id="bj-mas" aria-expanded="' + masAbierto + '">' +
+          (masAbierto ? 'Menos ▴' : 'Más (' + detras + ') ▾') + '</button>'
+        : '');
+    var mas = caja.querySelector('#bj-mas');
+    if (mas) {
+      mas.onclick = function () {
+        masAbierto = !masAbierto;
+        pintarPestanas(cont, r);
+        var otra = cont.querySelector('#bj-mas');
+        if (otra) otra.focus();
+      };
+    }
     caja.querySelectorAll('[data-pestana]').forEach(function (b) {
       b.onclick = function () {
         aplicarPestana(b.getAttribute('data-pestana'));
+        fijarDireccion();
         pintarPestanas(cont, r);
         pintarCalificar(cont);
         cargarLista(cont);
@@ -305,6 +499,7 @@
       b.onclick = function () {
         filtros.alcance = b.getAttribute('data-alcance');
         filtros.pagina = 1;
+        fijarDireccion();
         cargarCifras(cont);
         cargarLista(cont);
       };
@@ -315,10 +510,16 @@
   function cargarLista(cont) {
     var caja = cont.querySelector('#bj-lista');
     var mio = ++pedidoLista;
-    caja.innerHTML = V2.cargando('Trayendo las glosas…');
+    caja.innerHTML = esqueletoDeLaLista();
     api(rutaDeLaLista(30, filtros.pagina))
       .then(function (d) {
         if (mio !== pedidoLista) return; // llegó tarde: ya se pidió otra
+        // El alcance que de verdad se aplicó: al gestor el motor le da las suyas
+        // aunque la dirección pida «todas» (F-07: la dirección dice lo que se ve).
+        if (d.alcance && d.alcance !== filtros.alcance) {
+          filtros.alcance = d.alcance;
+          fijarDireccion();
+        }
         pintarAlcance(cont, d);
         pintarLista(cont, caja, d);
       })
@@ -334,6 +535,14 @@
   // 17-11-2026 (recorrido, paso 8): con «Abiertas» vacía y glosas ratificadas,
   // la pantalla decía «¡Todo al día!». Una ratificada no cuenta como abierta
   // (va a conciliación), pero está ahí con su fecha: se dice dónde verla.
+  // T1.6 (encargo del 23-11-2026): mientras llegan las glosas, ocho renglones del
+  // alto de una fila, para que la pantalla no salte al llegar los datos. Llevan su
+  // propia clase y no .bj-fila: el teclado y las pruebas cuentan las filas de verdad.
+  function esqueletoDeLaLista() {
+    var renglon = '<div class="bj-fila-esqueleto" aria-hidden="true"><span></span><span></span><span></span></div>';
+    return '<div class="v2-panel bj-esqueleto" role="status"><span class="v2-sr">Trayendo las glosas…</span>' + new Array(9).join(renglon) + '</div>';
+  }
+
   function vacioDeLaLista() {
     var conFiltro = filtros.q || filtros.entidad || filtros.causal;
     var abiertas = filtros.pestana === 'abiertas';
@@ -344,6 +553,9 @@
         (ratificadas === 1 ? 'Hay 1 glosa ratificada: está' : 'Hay ' + V2.num(ratificadas) + ' glosas ratificadas: están') + ' en la pestaña «Ratificadas».'
       );
     }
+    if (!conFiltro && filtros.pestana === 'aprobar') {
+      return V2.vacio('Nada para aprobar', 'Cuando el piloto automático deje un escrito listo, sale aquí para que usted lo libere o lo devuelva.');
+    }
     return V2.vacio(
       conFiltro ? 'Nada con esos filtros' : abiertas ? '¡Todo al día!' : 'Nada en esta pestaña',
       conFiltro ? 'Revise el número de la factura o quite los filtros.' : 'Cuando lleguen glosas, salen aquí.'
@@ -351,6 +563,15 @@
   }
 
   function pintarLista(cont, caja, d) {
+    // Una página que ya no existe (un enlace viejo, o la lista se achicó): la
+    // última que sí tiene glosas.
+    if (!d.items.length && d.total > 0 && filtros.pagina > 1) {
+      filtros.pagina = Math.max(1, Math.ceil(d.total / d.por_pagina));
+      fijarDireccion();
+      cargarLista(cont);
+      return;
+    }
+    ultimaLista = d;
     if (!d.items.length) {
       caja.innerHTML = '<div class="v2-panel" data-vacio="1">' + vacioDeLaLista() + '</div>';
       if (filtros.q && filtros.pestana !== 'todas') buscarEnTodas(cont, caja);
@@ -368,7 +589,7 @@
           var servicio = [g.cups, g.servicio].filter(Boolean).join(' · ');
           return (
             '<a class="bj-fila' + (String(g.id) === String(elegida) ? ' bj-elegida' : '') + '" role="option" aria-selected="' +
-            (String(g.id) === String(elegida)) + '" href="#/bandeja?glosa=' + g.id + '" data-glosa="' + g.id + '">' +
+            (String(g.id) === String(elegida)) + '" id="bj-fila-' + g.id + '" href="' + esc(direccion(String(g.id))) + '" data-glosa="' + g.id + '">' +
             '<span class="bj-f1"><b class="v2-factura">' + esc(g.factura || '—') + '</b><span class="bj-entidad" title="' +
             esc((g.entidad || '') + (g.nit ? ' · NIT ' + g.nit : '')) + '">' + esc(g.entidad_corta || g.entidad || '—') + '</span>' +
             '<span class="v2-plata">' + V2.cop(g.valor_objetado) + '</span></span>' +
@@ -385,36 +606,287 @@
       '<div class="v2-paginas"><span>Mostrando ' + desde + '–' + (desde + d.items.length - 1) + ' de ' + V2.num(d.total) + '</span>' +
       '<span class="v2-paginas-botones"><span class="v2-mono" style="margin-right:6px">Pág ' + d.pagina + ' de ' + paginas + '</span>' +
       '<button type="button" data-pag="-1" aria-label="Página anterior"' + (d.pagina <= 1 ? ' disabled' : '') + '>' + icono('izquierda') + '</button>' +
-      '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button></span></div></div>';
+      numerosDePagina(d.pagina, paginas) +
+      '<button type="button" data-pag="1" aria-label="Página siguiente"' + (d.pagina >= paginas ? ' disabled' : '') + '>' + icono('derecha') + '</button>' +
+      // T2.4 (encargo del 23-11-2026): saltar a una página escribiendo su número.
+      (paginas > 1
+        ? '<label class="bj-ir-a">Ir a la página <input type="number" min="1" max="' + paginas + '" inputmode="numeric" data-ir-a aria-label="Ir a la página (1 a ' + paginas + ')"/></label>'
+        : '') +
+      '</span></div></div>';
     // 30-10-2026: con «HUS0000561312» buscado, la ficha seguía en otra factura
     // (la que estaba abierta antes de buscar). Si lo que se buscó no la trae,
     // se abre la primera de lo buscado.
     if (filtros.q && d.items.length && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
-      var primera = caja.querySelector('.bj-fila');
-      primera.classList.add('bj-elegida');
-      primera.setAttribute('aria-selected', 'true');
-      abrirFicha(cont, primera.getAttribute('data-glosa'));
+      elegirFila(cont, caja, caja.querySelector('.bj-fila'));
+    }
+    // T2.3 (encargo del 23-11-2026): al entrar por un enlace, la glosa que no está
+    // en esta página se busca en la suya, con los mismos filtros.
+    if (restaurarFila && elegida && !filtros.q && !d.items.some(function (g) { return String(g.id) === String(elegida); })) {
+      buscarLaElegida(cont, caja);
     }
     caja.querySelectorAll('.bj-fila').forEach(function (a) {
       a.onclick = function (e) {
         e.preventDefault();
-        caja.querySelectorAll('.bj-elegida').forEach(function (x) {
-          x.classList.remove('bj-elegida');
-          x.setAttribute('aria-selected', 'false');
-        });
-        a.classList.add('bj-elegida');
-        a.setAttribute('aria-selected', 'true');
-        abrirFicha(cont, a.getAttribute('data-glosa'));
+        elegirFila(cont, caja, a);
       };
     });
+    // T2.6 (encargo del 23-11-2026): la lista se recorre con el teclado.
+    var listbox = caja.querySelector('[role="listbox"]');
+    if (listbox) {
+      listbox.addEventListener('keydown', function (e) {
+        teclaEnLaLista(cont, caja, e);
+      });
+      listbox.addEventListener('focusin', function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('bj-fila')) listbox.setAttribute('aria-activedescendant', e.target.id);
+      });
+    }
+    // T2.4: «Ir a la página»: un número fuera de las páginas va a la más cercana.
+    var irA = caja.querySelector('[data-ir-a]');
+    if (irA) {
+      irA.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var n = parseInt(irA.value, 10);
+        if (!(n > 0)) n = 1;
+        n = Math.min(Math.max(n, 1), paginas);
+        if (n === filtros.pagina) {
+          irA.value = '';
+          return;
+        }
+        filtros.pagina = n;
+        fijarDireccion();
+        cargarLista(cont);
+        caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    }
     caja.querySelectorAll('[data-pag]').forEach(function (b) {
       b.onclick = function () {
         filtros.pagina += Number(b.getAttribute('data-pag'));
+        fijarDireccion();
         cargarLista(cont);
         caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
       };
     });
+    // F3: los números de página («1 2 3 … 24»).
+    caja.querySelectorAll('[data-ir]').forEach(function (b) {
+      b.onclick = function () {
+        var n = Number(b.getAttribute('data-ir'));
+        if (n === filtros.pagina) return;
+        filtros.pagina = n;
+        fijarDireccion();
+        cargarLista(cont);
+        caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      };
+    });
+    // F3: «Siguiente glosa» llegó al borde de la página: se abre la primera de
+    // la página nueva (o la última, si venía de «Anterior»).
+    if (alPintar) {
+      var cual = alPintar;
+      alPintar = null;
+      var filas = caja.querySelectorAll('.bj-fila');
+      var destino = cual === 'ultima' ? filas[filas.length - 1] : filas[0];
+      if (destino) {
+        elegirFila(cont, caja, destino);
+        enfocarFila(destino);
+      }
+    } else {
+      actualizarPaso(cont);
+    }
+    // Al volver (de Analizar, con «Atrás» o al recargar), la fila de la glosa
+    // abierta queda a la vista, en el medio, con las de alrededor: la ficha y la
+    // lista apuntan a la misma.
+    if (restaurarFila) {
+      restaurarFila = false;
+      var fila = caja.querySelector('.bj-elegida');
+      if (fila) fila.scrollIntoView({ block: 'center' });
+    }
   }
+
+  // T2.3 (encargo del 23-11-2026): la glosa del enlace (`glosa=…`) que no está en la
+  // página que se pintó se busca en la suya (/bandeja-glosas/ubicacion, con los
+  // mismos filtros de la lista) y la lista va allá. Una sola vez por glosa, para no
+  // dar vueltas. Si no está en esta lista, se dice, y su ficha sigue abierta.
+  var buscadaEnSuPagina = null;
+  function buscarLaElegida(cont, caja) {
+    var id = String(elegida);
+    if (buscadaEnSuPagina === id) return;
+    buscadaEnSuPagina = id;
+    var ruta = rutaDeLaLista(30, filtros.pagina).replace('/bandeja-glosas?', '/bandeja-glosas/ubicacion?glosa=' + encodeURIComponent(id) + '&');
+    api(ruta)
+      .then(function (u) {
+        if (String(elegida) !== id) return; // ya abrió otra
+        if (u.pagina > 0 && u.pagina !== filtros.pagina) {
+          filtros.pagina = u.pagina;
+          restaurarFila = true;
+          fijarDireccion();
+          cargarLista(cont);
+        } else if (u.pagina === 0 && caja.isConnected) {
+          var aviso = document.createElement('div');
+          aviso.className = 'bj-no-esta';
+          aviso.setAttribute('role', 'status');
+          aviso.textContent = 'La glosa #' + id + ' no está en «' + pestanaDe(filtros.pestana).t + '» con estos filtros. Su ficha sigue abierta a la derecha.';
+          caja.insertBefore(aviso, caja.firstChild);
+        }
+      })
+      .catch(function () {}); // sin la ubicación, la lista queda como estaba
+  }
+
+  // T2.6 (encargo del 23-11-2026): las flechas mueven el foco de fila en fila,
+  // Inicio y Fin van a la primera y a la última, y Enter (lo de siempre en un
+  // enlace) o la barra espaciadora abren la ficha. El lector de pantalla oye en qué
+  // fila va (aria-activedescendant). Tab no se toca, y la fila sigue siendo un
+  // enlace (el clic del medio y «copiar enlace» dependen de eso).
+  function teclaEnLaLista(cont, caja, e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var filas = Array.prototype.slice.call(caja.querySelectorAll('.bj-fila'));
+    var i = filas.indexOf(document.activeElement);
+    if (i < 0) return;
+    var destino = null;
+    if (e.key === 'ArrowDown') destino = filas[Math.min(i + 1, filas.length - 1)];
+    else if (e.key === 'ArrowUp') destino = filas[Math.max(i - 1, 0)];
+    else if (e.key === 'Home') destino = filas[0];
+    else if (e.key === 'End') destino = filas[filas.length - 1];
+    else if (e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      elegirFila(cont, caja, filas[i]);
+      return;
+    } else return;
+    e.preventDefault();
+    enfocarFila(destino);
+    var listbox = caja.querySelector('[role="listbox"]');
+    if (listbox) listbox.setAttribute('aria-activedescendant', destino.id);
+  }
+
+  // La fila escogida: se marca y se abre su ficha.
+  function elegirFila(cont, caja, a) {
+    if (!a) return;
+    caja.querySelectorAll('.bj-elegida').forEach(function (x) {
+      x.classList.remove('bj-elegida');
+      x.setAttribute('aria-selected', 'false');
+    });
+    a.classList.add('bj-elegida');
+    a.setAttribute('aria-selected', 'true');
+    abrirFicha(cont, a.getAttribute('data-glosa'));
+  }
+  function enfocarFila(a) {
+    try {
+      a.focus({ preventScroll: true });
+    } catch (e) {}
+    a.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ── Recorrer la bandeja sin volver a la lista (F3, revisión del 20-11) ──
+  // «No hay forma de pasar a la siguiente glosa sin volver a la lista» y «las
+  // filas no se pueden recorrer con el teclado». «‹ Anterior» y «Siguiente ›»
+  // en la ficha, y las teclas j / k, abren la de abajo o la de arriba; en el
+  // borde de la página siguen con la página de al lado.
+  function numerosDePagina(actual, total) {
+    if (total <= 1) return '';
+    var ver = {};
+    [1, total, actual - 1, actual, actual + 1].forEach(function (n) {
+      if (n >= 1 && n <= total) ver[n] = true;
+    });
+    var html = '';
+    var antes = 0;
+    Object.keys(ver)
+      .map(Number)
+      .sort(function (a, b) {
+        return a - b;
+      })
+      .forEach(function (n) {
+        if (antes && n - antes > 1) html += '<span class="bj-pag-hueco" aria-hidden="true">…</span>';
+        html +=
+          '<button type="button" class="bj-pag-n" data-ir="' + n + '" aria-label="Página ' + n + '"' +
+          (n === actual ? ' aria-current="page"' : '') + '>' + n + '</button>';
+        antes = n;
+      });
+    return html;
+  }
+  // Dónde está la glosa en la lista: «12 de 83», o nada si no está en la página.
+  function posicionDe(id) {
+    var d = ultimaLista;
+    if (!d || !d.items) return null;
+    for (var i = 0; i < d.items.length; i++) {
+      if (String(d.items[i].id) === String(id)) return { n: (d.pagina - 1) * d.por_pagina + i + 1, total: d.total };
+    }
+    return null;
+  }
+  function barraDePaso(id) {
+    var pos = posicionDe(id);
+    var primera = pos && pos.n <= 1;
+    var ultima = pos && pos.n >= pos.total;
+    return (
+      '<nav class="fx-pasar" aria-label="Pasar de glosa">' +
+      '<button type="button" class="btn-secondary btn-sm" data-pasar="-1" title="La glosa anterior de la lista (tecla K)"' +
+      (primera ? ' disabled' : '') + '>‹ Anterior</button>' +
+      (pos ? '<span class="v2-tenue">' + V2.num(pos.n) + ' de ' + V2.num(pos.total) + '</span>' : '') +
+      '<button type="button" class="btn-secondary btn-sm" data-pasar="1" title="La siguiente glosa de la lista (tecla J)"' +
+      (ultima ? ' disabled' : '') + '>Siguiente ›</button></nav>'
+    );
+  }
+  function activarPaso(cont) {
+    cont.querySelectorAll('#bj-ficha [data-pasar]').forEach(function (b) {
+      b.onclick = function () {
+        pasar(cont, Number(b.getAttribute('data-pasar')));
+      };
+    });
+  }
+  // La barra de la ficha, con la lista que acaba de llegar: la ficha pudo
+  // abrirse antes que la lista (un enlace con su glosa, una recarga) y no sabía
+  // en qué puesto iba ni si era la primera o la última.
+  function actualizarPaso(cont) {
+    var barra = cont.querySelector('#bj-ficha .fx-pasar');
+    if (!barra || !elegida) return;
+    var nueva = document.createElement('div');
+    nueva.innerHTML = barraDePaso(elegida);
+    barra.parentNode.replaceChild(nueva.firstChild, barra);
+    activarPaso(cont);
+  }
+  function pasar(cont, paso) {
+    var caja = cont.querySelector('#bj-lista');
+    if (!caja) return;
+    var filas = Array.prototype.slice.call(caja.querySelectorAll('.bj-fila'));
+    if (!filas.length) return;
+    var i = -1;
+    filas.forEach(function (a, n) {
+      if (a.getAttribute('data-glosa') === String(elegida)) i = n;
+    });
+    var j = i < 0 ? 0 : i + paso;
+    if (j >= 0 && j < filas.length) {
+      elegirFila(cont, caja, filas[j]);
+      enfocarFila(filas[j]);
+      return;
+    }
+    var d = ultimaLista;
+    if (!d) return;
+    var paginas = Math.max(1, Math.ceil(d.total / d.por_pagina));
+    if (j >= filas.length && d.pagina < paginas) {
+      filtros.pagina = d.pagina + 1;
+      alPintar = 'primera';
+    } else if (j < 0 && d.pagina > 1) {
+      filtros.pagina = d.pagina - 1;
+      alPintar = 'ultima';
+    } else {
+      return; // es la primera o la última de todas
+    }
+    fijarDireccion();
+    cargarLista(cont);
+  }
+  // j / k en la bandeja. No se atrapan mientras se escribe, con una ventana
+  // abierta ni con Ctrl, Alt o ⌘ (esos son de los atajos de siempre).
+  document.addEventListener('keydown', function (e) {
+    var tecla = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+    if (tecla !== 'j' && tecla !== 'k') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (!/^#\/bandeja(\?|$)/.test(location.hash || '')) return;
+    var activo = document.activeElement;
+    if (activo && (/^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName) || activo.isContentEditable)) return;
+    if (document.querySelector('.v2-ventana-fondo')) return;
+    var cont = document.getElementById('v2-pantalla');
+    if (!cont || !cont.querySelector('#bj-lista .bj-fila')) return;
+    e.preventDefault();
+    pasar(cont, tecla === 'j' ? 1 : -1);
+  });
 
   // Lo buscado no está en la pestaña abierta: se mira en todas y se dice dónde
   // está. 10-11-2026: un paciente con su glosa «Levantada» daba, en «Abiertas»,
@@ -442,6 +914,7 @@
           '</div>';
         caja.querySelector('#bj-ver-en-todas').onclick = function () {
           aplicarPestana('todas');
+          fijarDireccion();
           pintarPestanas(cont, cifras);
           pintarCalificar(cont);
           cargarLista(cont);
@@ -525,11 +998,21 @@
     var wf = (c.workflow_state || '').toUpperCase();
     var principales = [];
     var mas = [];
+    // PN-80: un borrador del piloto automático se libera o se devuelve. Lo
+    // libera una persona: la máquina nunca lo deja respondido sola. Sin
+    // escrito en la glosa (lo detuvo el corte del OCR) no hay qué liberar: el
+    // motor dice si se puede, con la regla de liberar() (`piloto.se_puede_liberar`).
+    // «Liberar» hace lo de «Marcar respondida», que desde este estado no pasa
+    // (workflow_service no tiene esa transición).
+    var borrador = wf === BORRADOR_DEL_PILOTO;
+    var liberable = editor && borrador && !!(f.piloto && f.piloto.se_puede_liberar);
+    if (liberable) principales.push({ k: 'liberar', t: 'Liberar: queda respondida', ico: 'ok', primario: true });
+    if (editor && borrador) principales.push({ k: 'devolver', t: 'Devolver a revisión', ico: 'izquierda' });
     if (editor) {
-      principales.push({ k: 'responder', t: respondida || tieneEscrito ? 'Abrir en Analizar' : 'Responder en Analizar', ico: 'analizar', primario: true });
+      principales.push({ k: 'responder', t: respondida || tieneEscrito ? 'Abrir en Analizar' : 'Responder en Analizar', ico: 'analizar', primario: !liberable });
     }
     if (tieneEscrito) principales.push({ k: 'pdf', t: 'PDF radicable', ico: 'pdf' });
-    if (editor && tieneEscrito && !respondida) principales.push({ k: 'respondida', t: 'Marcar respondida', ico: 'ok' });
+    if (editor && tieneEscrito && !respondida && !borrador) principales.push({ k: 'respondida', t: 'Marcar respondida', ico: 'ok' });
     if (editor) principales.push({ k: 'radicada', t: 'Marcar radicada', ico: 'enviar' });
     if (tieneEscrito) mas.push({ k: 'copiar', t: 'Copiar el escrito', ico: 'copiar' });
     if (editor && wf === 'BORRADOR') mas.push({ k: 'wf:EN_REVISION', t: 'Enviar a revisión', ico: 'enviar' });
@@ -540,11 +1023,32 @@
     if (editor && (f.valores.aceptado || 0) > 0) mas.push({ k: 'nota', t: c.numero_nota_credito ? 'Editar la nota crédito' : 'Agregar la nota crédito', ico: 'nota' });
     mas.push({ k: 'conciliacion', t: 'Mesa de conciliación ↗', ico: 'conciliaciones' });
     if (coord) {
-      mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario' });
-      mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true });
+      // T3.4 (encargo del 23-11-2026): van juntas, debajo del rótulo «Zona delicada».
+      mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario', delicada: true });
+      mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true, delicada: true });
     }
     return { principales: principales, mas: mas };
   }
+
+  // P-236, punto 4 (PN-79; Yesid, 23-11-2026: «Explicarla (Recomendado)»). La
+  // revisión del 20-11 (F-14): la «Confianza 82 % · alto» salía sin decir de qué
+  // está hecha ni para qué sirve. Las siete piezas y sus pesos son los de
+  // `app/services/confidence_scorer.calcular_confianza`; los niveles, los del
+  // código (alto desde 0,70; medio desde 0,50) y el techo de 0,69 con el escrito
+  // NO LISTO (`bajar_por_bloqueo`).
+  var QUE_ES_LA_CONFIANZA =
+    '<details class="fx-que-es"><summary>¿Qué es?</summary><div>' +
+    '<p>Es la confianza del motor en el escrito, de 0 a 100. Se arma con siete piezas:</p><ul>' +
+    '<li>la cláusula del contrato vigente con la entidad (20);</li>' +
+    '<li>las normas y las citas legales verificadas (20);</li>' +
+    '<li>un precedente: una glosa parecida ya levantada (15);</li>' +
+    '<li>la calidad del escrito (15);</li>' +
+    '<li>los soportes adjuntados (10);</li>' +
+    '<li>los datos verificados contra la base, sin diferencias (10);</li>' +
+    '<li>los valores numéricos consistentes (10).</li></ul>' +
+    '<p>Alto, desde 70; medio, de 50 a 69; bajo, menos de 50. Si el motor no deja radicar el escrito, no pasa de 69.</p>' +
+    '<p><b>Sirve para priorizar la revisión, no para decidir si se radica:</b> eso lo dice «Listo / No listo».</p>' +
+    '</div></details>';
 
   function pintarFicha(cont, caja, f) {
     var c = f.caso, v = f.valores, ver = f.veredicto;
@@ -571,6 +1075,11 @@
       detalle += '<p class="fx-origen">' + icono('alerta') + 'Calificado en lote, sin IA, con el escrito guardado: se revisaron sus marcas y sus citas de normas, ' +
         'no los folios contra los PDF. Para el veredicto completo, ábrala en Analizar.</p>';
     }
+    // 23-11-2026 (PN-82): la glosa del libro se califica con lo de sus conceptos.
+    if (ver.origen === 'CONCEPTOS' && (ver.estado === 'LISTO' || ver.estado === 'NO_LISTO')) {
+      detalle += '<p class="fx-origen">' + icono('capas') + 'Es lo que dicen sus conceptos, cada uno con lo último que se respondió en Analizar: ' +
+        'la glosa queda lista solo cuando todos lo están.</p>';
+    }
     if (ver.faltan && ver.faltan.length) {
       detalle += '<p class="fx-faltan-t">Antes de radicar, complete:</p><ul class="fx-faltan">' +
         ver.faltan.map(function (m) { return '<li>' + esc(typeof m === 'string' ? m : m.texto || JSON.stringify(m)) + '</li>'; }).join('') + '</ul>';
@@ -591,6 +1100,8 @@
     var paciente = c.paciente && !sinDato(c.paciente) ? esc(c.paciente) : '';
     caja.innerHTML =
       '<article class="v2-panel fx">' +
+      // F3: pasar a la glosa anterior o a la siguiente sin volver a la lista.
+      barraDePaso(f.id) +
       // Cabeza
       '<header class="fx-cabeza"><div><div class="fx-factura">' + esc(c.factura || 'Sin factura') + '</div>' +
       '<div class="fx-chips">' + (c.radicado ? '<span class="v2-codigo">Rad. ' + esc(c.radicado) + '</span>' : '') +
@@ -600,8 +1111,10 @@
       // Banda del veredicto
       '<section class="fx-banda fx-banda-' + verd.tono + '" aria-label="Lo que dice el motor del escrito">' +
       '<div class="fx-banda-cab">' + icono(verd.ico) + '<h2>' + esc(verd.texto) + '</h2>' +
-      (ver.confianza !== null && ver.confianza !== undefined ? '<span class="fx-confianza">Confianza ' + Math.round(ver.confianza) + ' %' + (ver.confianza_nivel ? ' · ' + esc(ver.confianza_nivel) : '') + '</span>' : '') +
-      '</div>' + detalle +
+      (ver.confianza !== null && ver.confianza !== undefined
+        ? '<div class="fx-confianza">Confianza ' + Math.round(ver.confianza) + ' %' + (ver.confianza_nivel ? ' · ' + esc(ver.confianza_nivel) : '') + QUE_ES_LA_CONFIANZA + '</div>'
+        : '') +
+      '</div>' + detalle + loQueDecidioElPiloto(f.piloto) +
       (ver.calificado_en ? '<p class="fx-banda-pie">Calificado por el motor el ' + esc(V2.fechaHora(ver.calificado_en)) + '</p>' : '') + '</section>' +
       // Acciones
       '<div class="fx-acciones" role="toolbar" aria-label="Acciones de la glosa">' +
@@ -612,8 +1125,12 @@
         ? '<div class="fx-mas"><button type="button" class="btn-secondary btn-sm fx-mas-btn" id="fx-mas-btn" aria-haspopup="menu" aria-expanded="false" ' +
           'aria-label="Más acciones" title="Más acciones">' + icono('mas_opciones') + '</button>' +
           '<div class="fx-menu oculto" role="menu" id="fx-menu">' +
-          acc.mas.map(function (a) {
-            return '<button type="button" role="menuitem" class="fx-menu-item' + (a.peligro ? ' fx-peligro' : '') + '" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
+          acc.mas.map(function (a, i) {
+            // T3.4: antes de la primera delicada, el separador con su rótulo.
+            var zona = a.delicada && !(i > 0 && acc.mas[i - 1].delicada)
+              ? '<div class="fx-menu-zona" role="separator" aria-label="Zona delicada">Zona delicada</div>'
+              : '';
+            return zona + '<button type="button" role="menuitem" class="fx-menu-item' + (a.peligro ? ' fx-peligro' : '') + '" data-accion="' + a.k + '">' + icono(a.ico) + esc(a.t) + '</button>';
           }).join('') + '</div></div>'
         : '') +
       '</div>' +
@@ -710,6 +1227,7 @@
     }
     V2.pintarIconos(caja);
     activarAcciones(cont, caja, f);
+    activarPaso(cont);
     var botonDoc = caja.querySelector('#fx-documento');
     if (botonDoc) {
       botonDoc.onclick = function () {
@@ -769,6 +1287,7 @@
   }
 
   // ── Las acciones ────────────────────────────────────────────────────
+  var cerrarFuera = null; // T3.3: el único oyente de «clic afuera» del menú
   function activarAcciones(cont, caja, f) {
     var menu = caja.querySelector('#fx-menu');
     var botonMas = caja.querySelector('#fx-mas-btn');
@@ -788,10 +1307,20 @@
           if (primero) primero.focus();
         }
       };
-      document.addEventListener('click', function cerrarFuera(e) {
-        if (!caja.contains(botonMas)) return document.removeEventListener('click', cerrarFuera);
+      // T3.3 (encargo del 23-11-2026): un solo oyente de «clic afuera» en el
+      // documento. Antes cada ficha dejaba el suyo, y al recorrer 40 glosas con J y
+      // K quedaban 40 vivos hasta el siguiente clic. El de la ficha anterior se quita
+      // antes de poner el de esta.
+      if (cerrarFuera) document.removeEventListener('click', cerrarFuera);
+      cerrarFuera = function (e) {
+        if (!caja.contains(botonMas)) {
+          document.removeEventListener('click', cerrarFuera);
+          cerrarFuera = null;
+          return;
+        }
         if (!menu.contains(e.target)) cerrarMenu();
-      });
+      };
+      document.addEventListener('click', cerrarFuera);
       menu.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
           cerrarMenu();
@@ -838,6 +1367,10 @@
       }
     } else if (k === 'respondida') {
       marcarRespondida(cont, f);
+    } else if (k === 'liberar') {
+      liberarBorrador(cont, f);
+    } else if (k === 'devolver') {
+      devolverBorrador(cont, f);
     } else if (k === 'radicada') {
       marcarRadicada(cont, f);
     } else if (k.indexOf('wf:') === 0) {
@@ -845,7 +1378,8 @@
     } else if (k === 'nota') {
       notaCredito(cont, f);
     } else if (k === 'conciliacion') {
-      V2.ir('#/conciliacion');
+      // PN-48 (19-11-2026): Conciliaciones llega con la entidad de la glosa.
+      V2.ir('#/conciliacion' + (c && c.entidad ? '?entidad=' + encodeURIComponent(c.entidad) : ''));
     } else if (k === 'reasignar') {
       reasignar(cont, f);
     } else if (k === 'eliminar') {
@@ -860,8 +1394,14 @@
         '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
         '<button type="submit" class="' + (peligro ? 'btn-peligro' : 'btn-primary') + '">' + esc(textoBoton) + '</button></div></form>'
     );
+    // Las ventanas de la Bandeja, con su misma letra (PN-71).
+    var caja = v.cuerpo.closest('.v2-ventana');
+    if (caja) caja.classList.add('bj-letra');
     var form = v.cuerpo.querySelector('form');
-    var err = form.querySelector('.v2-error');
+    // La caja del error es la del final (role="alert"): un aviso del cuerpo
+    // con la misma clase, como el «No listo» de «Marcar respondida», no se
+    // esconde al enviar ni se llena con el error.
+    var err = form.querySelector('.v2-error[role="alert"]');
     form.querySelector('[data-cancelar]').onclick = v.cerrar;
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -884,6 +1424,62 @@
         });
     });
     return v;
+  }
+
+  function loQueDecidioElPiloto(p) {
+    if (!p) return '';
+    if (p.detenida_por_ocr) {
+      return (
+        '<p class="fx-piloto fx-piloto-ocr"><b>La detuvo el corte del OCR:</b> los soportes no se leyeron completos. ' +
+        (p.se_puede_liberar
+          ? 'El escrito que se ve es el que tenía de antes: si sirve, «Liberar»; si no, contéstela en Analizar o devuélvala a revisión.'
+          : 'No tiene escrito: contéstela en Analizar o devuélvala a revisión.') +
+        '</p>'
+      );
+    }
+    var datos = [];
+    if (p.confianza !== null && p.confianza !== undefined) datos.push('confianza ' + Math.round(p.confianza * 100) + ' %');
+    if (p.riesgo) datos.push('riesgo ' + esc(p.riesgo.toLowerCase()));
+    if (p.modelo) datos.push('escrito con ' + esc(p.modelo));
+    return (
+      '<p class="fx-piloto"><b>El piloto automático la dejó para aprobar.</b> ' +
+      (p.regla ? esc(p.regla) + ' ' : '') + (datos.length ? '(' + datos.join(' · ') + ')' : '') +
+      (p.se_puede_liberar
+        ? ' Revise el escrito: si está bien, «Liberar»; si no, «Devolver a revisión».'
+        : ' La glosa no tiene escrito guardado: contéstela en Analizar o devuélvala a revisión.') +
+      '</p>'
+    );
+  }
+
+  function liberarBorrador(cont, f) {
+    formulario(
+      'Liberar el borrador',
+      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Auditoría».</p>',
+      'Liberar',
+      function () {
+        return api('/autopilot/liberar/' + f.id, { method: 'POST' }).then(function () {
+          V2.aviso('Liberada: la glosa quedó respondida.', 'ok');
+          if (window.Glosin) Glosin.celebrar('¡Una menos para aprobar!');
+          recargar(cont, f);
+        });
+      }
+    );
+  }
+
+  function devolverBorrador(cont, f) {
+    formulario(
+      'Devolver a revisión',
+      '<p>La glosa sale de «Para aprobar» sin quedar respondida y vuelve a revisión, para que alguien la conteste a mano.</p>' +
+        '<label class="v2-campo">Por qué (opcional)<textarea name="motivo" maxlength="300" placeholder="Por ejemplo: el escrito no cita el contrato."></textarea></label>',
+      'Devolver',
+      function (form) {
+        var motivo = form.motivo.value.trim();
+        return api('/autopilot/devolver/' + f.id + (motivo ? '?motivo=' + encodeURIComponent(motivo) : ''), { method: 'POST' }).then(function () {
+          V2.aviso('Devuelta a revisión.', 'ok');
+          recargar(cont, f);
+        });
+      }
+    );
   }
 
   function marcarRespondida(cont, f) {
@@ -912,24 +1508,54 @@
     );
   }
 
+  // PN-69 (Yesid, 20-11-2026, «Pedir el motivo»): sin respuesta en el motor
+  // (ni escrito ni la marca de respondida), el botón sigue (PN-04) y pide el
+  // porqué, que queda en la auditoría. El motor también lo exige (409): si sabe
+  // algo que la ficha no (alguien borró el escrito), el campo sale ahí mismo.
   function marcarRadicada(cont, f) {
+    var sinRespuesta = f.caso.con_respuesta === false;
+    var oculto = sinRespuesta ? '' : ' hidden';
+    function pedirElMotivo(form) {
+      sinRespuesta = true;
+      Array.prototype.forEach.call(form.querySelectorAll('[data-motivo]'), function (x) {
+        x.hidden = false;
+      });
+      form.motivo.focus();
+    }
     formulario(
       'Marcar radicada ante la entidad',
-      '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
+      '<div data-motivo' + oculto + '><p class="fx-aviso-motivo"><b>Esta glosa no tiene respuesta en el motor:</b> no hay escrito y no está marcada respondida. Para marcarla radicada, escriba el motivo.</p></div>' +
+        '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
         '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>' +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
+        '<div data-motivo' + oculto + '><label class="v2-campo">Motivo (obligatorio)<textarea name="motivo" maxlength="500" placeholder="Por ejemplo: se respondió por fuera del motor, en el portal de la entidad."></textarea></label></div>' +
         '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="Canal, archivo de confirmación…"></textarea></label>',
       'Marcar radicada',
       function (form) {
         var numero = form.numero.value.trim();
         if (!numero) throw new Error('Escriba el número de radicado: es la evidencia.');
+        var motivo = form.motivo.value.trim();
+        if (sinRespuesta && !motivo) {
+          form.motivo.focus();
+          throw new Error('Escriba el motivo: la glosa no tiene respuesta en el motor.');
+        }
+        var cuerpo = { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null };
+        if (sinRespuesta) cuerpo.motivo_sin_respuesta = motivo;
         return api('/glosas/' + f.id + '/marcar-radicada', {
           method: 'POST',
-          body: { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null },
-        }).then(function () {
-          V2.aviso('Radicación registrada: N° ' + numero + '.', 'ok');
-          recargar(cont, f);
-        });
+          body: cuerpo,
+        }).then(
+          function () {
+            V2.aviso('Radicación registrada: N° ' + numero + '.', 'ok');
+            // Glosín celebra (PN-68).
+            if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
+            recargar(cont, f);
+          },
+          function (ex) {
+            if (ex && ex.estado === 409 && !sinRespuesta) pedirElMotivo(form);
+            throw ex;
+          }
+        );
       }
     );
   }
@@ -1024,11 +1650,31 @@
   // antes (si la respuesta ya se radicó, si la entidad ya decidió, si está en
   // conciliación o si tiene nota crédito), y la razón es obligatoria: antes
   // era «recomendada».
+  // T3.2 del encargo del 23-11 (y F3 de la revisión del 20-11): «Eliminar» se
+  // confirma escribiendo el número de la factura (un clic errado ya no basta), y
+  // durante unos segundos se puede deshacer, con la restauración de la Papelera
+  // (POST /papelera/{id}/restaurar). El motivo, los avisos de antes y los días
+  // para restaurar siguen como estaban, y la ruta del borrado no cambia.
+  var SEGUNDOS_PARA_DESHACER = 10;
+
+  // El número que se escribe para confirmar: el de la factura, o el de la glosa
+  // si no tiene (el corte del OCR deja «N/A»).
+  function numeroParaConfirmar(d, f) {
+    var factura = String(d.factura || f.caso.factura || '').trim();
+    return factura && factura.toUpperCase() !== 'N/A' ? factura : '#' + f.id;
+  }
+  function esElMismoNumero(escrito, numero) {
+    var limpio = function (x) { return String(x || '').replace(/\s+/g, '').toUpperCase(); };
+    return limpio(escrito) === limpio(numero);
+  }
+
   function eliminar(cont, f) {
     api('/glosas/' + f.id + '/antes-de-eliminar')
       .then(function (d) {
         var minimo = d.largo_minimo_del_motivo || 3;
         var dias = d.dias_para_restaurar || 30;
+        var numero = numeroParaConfirmar(d, f);
+        var deFactura = numero.charAt(0) !== '#';
         var avisos = (d.avisos || []).length
           ? '<div class="v2-error" id="bj-elim-avisos"><b>Antes de eliminarla:</b><ul class="fx-motivos">' +
             d.avisos.map(function (a) { return '<li>' + icono('alerta') + '<span>' + esc(a) + '</span></li>'; }).join('') + '</ul></div>'
@@ -1041,18 +1687,25 @@
             ' · <b>' + V2.cop(d.valor_objetado) + '</b></p>' +
             avisos +
             '<p>Pasa a la <b>papelera</b> con todo lo suyo (conceptos, escrito, comentarios y conciliación). Se puede restaurar durante ' + dias + ' días; después se borra para siempre.</p>' +
-            '<label class="v2-campo">¿Por qué se elimina? (obligatorio)<input name="motivo" required minlength="' + minimo + '" maxlength="300" autocomplete="off" placeholder="Ej.: se cargó dos veces el mismo Excel"/></label>',
+            '<label class="v2-campo">¿Por qué se elimina? (obligatorio)<input name="motivo" required minlength="' + minimo + '" maxlength="300" autocomplete="off" placeholder="Ej.: se cargó dos veces el mismo Excel"/></label>' +
+            '<label class="v2-campo">Para confirmar, escriba el número de la ' + (deFactura ? 'factura' : 'glosa') + ': <b class="v2-mono">' + esc(numero) + '</b>' +
+            '<input name="confirmar" required maxlength="40" autocomplete="off" spellcheck="false"/></label>',
           'Eliminar',
           function (form) {
             var motivo = form.motivo.value.replace(/\s+/g, ' ').trim();
             if (motivo.length < minimo) {
               throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».');
             }
-            return api('/glosas/' + f.id + '?motivo=' + encodeURIComponent(motivo), { method: 'DELETE' }).then(function () {
+            if (!esElMismoNumero(form.confirmar.value, numero)) {
+              throw new Error('El número no coincide: para eliminar esta glosa escriba ' + numero + '. No se borró nada.');
+            }
+            return api('/glosas/' + f.id + '?motivo=' + encodeURIComponent(motivo), { method: 'DELETE' }).then(function (r) {
               V2.aviso('La glosa quedó en la papelera. Se puede restaurar durante ' + dias + ' días.', 'ok');
               elegida = null;
               fijarDireccion();
-              cont.querySelector('#bj-ficha').innerHTML = '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Glosa eliminada', 'Está en «Papelera», en el grupo Administración del menú.') + '</div>';
+              var ficha = cont.querySelector('#bj-ficha');
+              ficha.innerHTML = '<div class="v2-panel bj-ficha-vacia">' + V2.vacio('Glosa eliminada', 'Está en «Papelera», en el grupo Administración del menú.') + '</div>';
+              ofrecerDeshacer(cont, ficha.querySelector('.bj-ficha-vacia'), r && r.papelera_id, numero);
               cargarCifras(cont);
               cargarLista(cont);
             });
@@ -1063,6 +1716,51 @@
       .catch(function (e) {
         V2.aviso('No se puede eliminar: ' + ((e && e.message) || e), 'error');
       });
+  }
+
+  // La barra de «Deshacer» (T3.2): unos segundos para arrepentirse. Después
+  // queda el camino de siempre, la Papelera.
+  function ofrecerDeshacer(cont, caja, papeleraId, numero) {
+    if (!caja || !papeleraId) return;
+    var barra = document.createElement('div');
+    barra.className = 'bj-deshacer';
+    barra.setAttribute('role', 'status');
+    barra.innerHTML =
+      '<span>' + (numero.charAt(0) === '#' ? 'La glosa <b>' + esc(numero) + '</b>' : 'La glosa de la factura <b>' + esc(numero) + '</b>') +
+      ' quedó en la papelera.</span>' +
+      '<button type="button" class="btn-secondary btn-sm" data-deshacer>Deshacer</button>' +
+      '<span class="v2-tenue" data-cuenta>' + SEGUNDOS_PARA_DESHACER + ' s</span>';
+    caja.classList.add('con-deshacer');
+    caja.appendChild(barra);
+    var quedan = SEGUNDOS_PARA_DESHACER;
+    var reloj = setInterval(function () {
+      quedan -= 1;
+      var cuenta = barra.querySelector('[data-cuenta]');
+      if (cuenta) cuenta.textContent = quedan + ' s';
+      if (quedan <= 0) {
+        clearInterval(reloj);
+        barra.remove();
+      }
+    }, 1000);
+    barra.querySelector('[data-deshacer]').onclick = function () {
+      clearInterval(reloj);
+      this.disabled = true;
+      api('/papelera/' + papeleraId + '/restaurar', { method: 'POST' })
+        .then(function (r) {
+          barra.remove();
+          V2.aviso('Se deshizo: la glosa volvió a la bandeja.', 'ok');
+          elegida = r && r.nuevo_id ? String(r.nuevo_id) : null;
+          fijarDireccion();
+          cargarCifras(cont);
+          cargarLista(cont);
+          if (elegida) abrirFicha(cont, elegida);
+        })
+        .catch(function (e) {
+          // Por ejemplo, si la factura se volvió a cargar (409): se decide en la Papelera.
+          barra.classList.add('bj-deshacer-error');
+          barra.innerHTML = '<span>No se pudo deshacer: ' + esc((e && e.message) || String(e)) + ' Sigue en «Papelera».</span>';
+        });
+    };
   }
 
   // ── Los soportes: primero lo que la glosa necesita (PN-05) ──────────

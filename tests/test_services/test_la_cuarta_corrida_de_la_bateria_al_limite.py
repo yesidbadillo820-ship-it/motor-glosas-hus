@@ -238,8 +238,12 @@ class TestElSegundoIntentoTambienLaDicta:
         pedido = recibido[1][1]
         assert "el escrito no dice qué hará el hospital si se confirma" in pedido
         assert "Usa esta oración, sin comillas: " + _DEL_COBRO_DOBLE.format("SERVICIO") in pedido
-        # Si insiste, hoy sale LISTO con REVISAR: es la pregunta P-186.
-        assert not r.bloqueado_para_radicar
+        # P-186 (PN-77, 23-11-2026; Yesid: «NO LISTO»): si insiste, queda NO LISTO.
+        assert r.bloqueado_para_radicar
+        assert (
+            "No dice qué hará el hospital si se confirma lo que precisa la entidad (la fórmula del 30-09)"
+            in (r.motivos_bloqueo or [])
+        )
         assert r.accion_ia == "REVISAR"
 
     def test_l002_si_al_pedirselo_la_copia_queda_bien(self, monkeypatch):

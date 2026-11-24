@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Oro — análisis del día</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<style>
+/* Azul noche por defecto: lo pidió el auditor el 20-11-2026 («cámbiale el
+   color»; antes era crema y dorado). El botón «Claro / oscuro» pasa al claro y
+   la elección se recuerda. El color nunca lleva el significado solo: toda
+   etiqueta de dirección lleva además ▲ o ▼ y su palabra, y cada condición ✓ o ✗. */
+:root{
+  --fondo:#0b1220; --papel:#111a2e; --papel2:#18233b;
+  --tinta:#e8eef9; --tinta2:#aebbd3; --tinta3:#7d8aa6;
+  --linea:#22304d; --linea2:#2f4066;
+  --oro:#f2c14e; --oro-suave:#2a2410;
+  --serie1:#f2c14e; --serie2:#4ea1ff; --serie3:#8b97b3;
+  --bien:#3ccf7a; --mal:#ff6b6b; --aviso:#ffd166; --aviso-fondo:#2a2410;
+  --r:14px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --fondo:#f4f7fc; --papel:#ffffff; --papel2:#eaf0f8;
+  --tinta:#0d1b33; --tinta2:#3d4f6e; --tinta3:#6b7a94;
+  --linea:#d9e2ef; --linea2:#c2cfe2;
+  --oro:#a87400; --oro-suave:#fbf1d6;
+  --serie1:#b07d00; --serie2:#1f6fd1; --serie3:#7a869c;
+  --bien:#14804a; --mal:#c62828; --aviso:#8a5a00; --aviso-fondo:#fff5dc;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fondo);color:var(--tinta)}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+main{max-width:920px;margin:0 auto;padding:16px}
+h1{font-size:1.15rem;margin:0}
+h2{font-size:1.02rem;margin:24px 0 8px}
+h3{font-size:.92rem;margin:16px 0 6px;color:var(--tinta2)}
+p{margin:.4rem 0}
+.tarjeta{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:14px 16px;margin:12px 0}
+.cabeza{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.precio{font:600 2rem/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.chico{font-size:.82rem;color:var(--tinta3)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--linea2);border-radius:99px;padding:2px 10px;font-size:.8rem;background:var(--papel2)}
+.sube{color:var(--bien)} .baja{color:var(--mal)}
+.aviso{background:var(--aviso-fondo);border:1px solid var(--linea2);border-radius:var(--r);padding:10px 14px;font-size:.88rem;color:var(--tinta)}
+.aviso b{color:var(--aviso)}
+.lectura p{margin:.6rem 0}
+.etq{display:inline-block;font-size:.72rem;font-weight:600;border-radius:6px;padding:1px 7px;border:1px solid var(--linea2);white-space:nowrap}
+.etq.si{color:var(--bien);border-color:currentColor}
+.etq.no{color:var(--mal);border-color:currentColor}
+.etq.cero{color:var(--tinta3)}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+th,td{padding:7px 6px;border-bottom:1px solid var(--linea);text-align:right;vertical-align:top}
+th:first-child,td:first-child{text-align:left}
+th{font-size:.72rem;color:var(--tinta3);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+.envoltura{overflow-x:auto;-webkit-overflow-scrolling:touch}
+svg{display:block;width:100%;height:auto}
+svg text{fill:var(--tinta3);font:11px var(--mono)}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--tinta2)}
+.leyenda i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.factor{border-top:1px solid var(--linea);padding:12px 0}
+.factor:first-child{border-top:0}
+.ficha{border-left:3px solid var(--linea2);padding:4px 0 4px 10px;margin:10px 0}
+.ficha .id{font:600 .78rem var(--mono);color:var(--oro)}
+details summary{cursor:pointer;font-weight:600}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--papel);border-top:1px solid var(--linea);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-width:0;max-width:160px;min-height:56px;background:none;border:0;color:var(--tinta3);font:600 .74rem system-ui,sans-serif;cursor:pointer;padding:6px 1px;overflow-wrap:anywhere}
+nav button[aria-current="page"]{color:var(--oro);box-shadow:inset 0 3px 0 var(--oro)}
+button:focus-visible,summary:focus-visible,.ir:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
+.chequeo{list-style:none;padding:0;margin:8px 0}
+.chequeo li{display:flex;gap:8px;align-items:baseline;padding:3px 0}
+.chequeo li > b{flex:0 0 1.1em;text-align:center}
+.chequeo li.si > b{color:var(--bien)} .chequeo li.no > b{color:var(--mal)}
+.par{margin:8px 0}
+.par .fila{display:grid;grid-template-columns:7.5em 1fr 4.2em;gap:8px;align-items:center;font-size:.84rem;margin:3px 0}
+.par .barra{height:10px;background:var(--papel2);border:1px solid var(--linea);border-radius:99px;overflow:hidden}
+.par .barra i{display:block;height:100%;background:var(--serie1)}
+.par .barra.base i{background:var(--serie3)}
+.par .fila b{text-align:right}
+.nw{white-space:nowrap}
+/* El termómetro del régimen: cada tercio de la barra es un tercio de los días de
+   la historia, y la marca es hoy. Los nombres van escritos: el color solo acompaña. */
+.termo{margin:10px 0 4px}
+.termo .tercios{display:grid;grid-template-columns:1fr 1fr 1fr;font-size:.74rem;color:var(--tinta3);text-align:center}
+.termo .riel{position:relative;height:12px;border-radius:99px;margin:4px 0;border:1px solid var(--linea);background:linear-gradient(90deg,var(--papel2) 0 33.33%,var(--linea2) 33.33% 66.66%,var(--oro-suave) 66.66% 100%)}
+.termo .riel i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;background:var(--oro);border-radius:2px}
+.termo .cortes{position:relative;height:1.3em}
+.termo .cortes span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ir{background:none;border:1px solid var(--oro);color:var(--oro);border-radius:99px;padding:6px 14px;font:600 .84rem system-ui,sans-serif;cursor:pointer;margin-top:8px}
+.modo{background:var(--papel2);border:1px solid var(--linea2);border-radius:99px;color:var(--tinta2);padding:4px 10px;font-size:.78rem;cursor:pointer}
+@media print{nav,.modo,.ir{display:none} body{padding:0}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<nav id="nav" aria-label="Secciones"></nav>
+<script>
+const D = /*<DATOS>*/{}/*</DATOS>*/;
+
+/* ---------------------------------------------------------------- formato */
+function num(x, d = 2) {
+  if (x === null || x === undefined || Number.isNaN(x)) return "sin dato";
+  const s = Math.abs(x).toFixed(d).split(".");
+  s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return (x < 0 ? "−" : "") + s.join(",");
+}
+function sgn(x, d = 2, u = " %") {
+  if (x === null || x === undefined) return "sin dato";
+  const flecha = x > 0 ? "▲ " : x < 0 ? "▼ " : "";
+  /* Espacio que no se parte: el «%» no debe quedar solo en la línea de abajo. */
+  return flecha + (x > 0 ? "+" : "") + num(x, d) + u.replace(" ", " ");
+}
+function clase(x) { return x > 0 ? "sube" : x < 0 ? "baja" : ""; }
+function conSigno(x, d = 2) { return (x > 0 ? "+" : "") + num(x, d); }
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+function mesTexto(iso) { const [a, m] = iso.slice(0, 7).split("-"); return `${MESES[Number(m) - 1]} de ${a}`; }
+function fecha(iso) { if (!iso) return "sin fecha"; const [a, m, d] = iso.slice(0, 10).split("-"); return `${d}-${m}-${a}`; }
+function esc(t) { return String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function h(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content; }
+/* La IA marca títulos con **negrita**: se muestran en negrita, no con asteriscos.
+   Va después de esc(), así que nada de lo que escriba la IA se vuelve HTML. */
+function negritas(t) { return t.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>"); }
+
+/* --------------------------------------------------------------- gráficos */
+/* Cada gráfica se dibuja al ancho real de la pantalla, en píxeles: si se
+   dibujara a 640 y se encogiera, en un celular los rótulos quedarían de
+   5 píxeles. Al girar el celular o cambiar el tamaño, se vuelve a dibujar. */
+function anchoUtil() {
+  const app = document.getElementById("app");
+  /* main tiene 16 px de margen a cada lado y la tarjeta 1 de borde y 16 de relleno. */
+  return Math.max(260, Math.min(860, (app ? app.clientWidth : 640) - 66));
+}
+function lineas(series, alto = 220, fechas = D.grafico.f) {
+  const ancho = anchoUtil(), izq = 6, der = 64, arr = 10, aba = 22;
+  const todos = series.flatMap(s => s.v.filter(v => v !== null));
+  if (!todos.length) return "";
+  let min = Math.min(...todos), max = Math.max(...todos);
+  const pad = (max - min) * 0.05 || 1; min -= pad; max += pad;
+  const n = series[0].v.length;
+  const X = i => izq + (ancho - izq - der) * (n <= 1 ? 0 : i / (n - 1));
+  const Y = v => arr + (alto - arr - aba) * (1 - (v - min) / (max - min));
+  let svg = `<svg viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="${esc(series[0].nombre)}">`;
+  for (const k of [0, 0.5, 1]) {
+    const v = min + (max - min) * k, y = Y(v);
+    svg += `<line x1="${izq}" x2="${ancho - der}" y1="${y}" y2="${y}" stroke="var(--linea)"/>`;
+    svg += `<text x="${ancho - der + 6}" y="${y + 4}">${num(v, 0)}</text>`;
+  }
+  for (const s of series) {
+    let d = "", abierto = false;
+    s.v.forEach((v, i) => {
+      if (v === null) { abierto = false; return; }
+      d += (abierto ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); abierto = true;
+    });
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.grosor || 1.6}" stroke-linejoin="round"/>`;
+  }
+  const f = fechas;
+  svg += `<text x="${izq}" y="${alto - 5}">${fecha(f[0])}</text>`;
+  svg += `<text x="${ancho - der}" y="${alto - 5}" text-anchor="end">${fecha(f[f.length - 1])}</text>`;
+  return svg + "</svg>";
+}
+
+function bosque(correlaciones) {
+  /* Cada correlación con su margen: un punto y una raya de bajo a alto.
+     Si la raya cruza el cero, la relación no se distingue del azar. */
+  const filas = [["ultimo_anio", "Último año"], ["ultimos_3_anios", "Últimos 3 años"], ["2006_2021", "2006–2021"], ["desde_2022", "Desde 2022"]];
+  const ancho = anchoUtil(), alto = 26 * filas.length + 26, izq = 104, der = 34;
+  const X = r => izq + (ancho - izq - der) * (r + 1) / 2;
+  let svg = `<svg viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Correlación con el oro por periodo">`;
+  svg += `<line x1="${X(0)}" x2="${X(0)}" y1="4" y2="${alto - 20}" stroke="var(--linea2)" stroke-dasharray="3 3"/>`;
+  for (const r of [-1, -0.5, 0, 0.5, 1]) svg += `<text x="${X(r)}" y="${alto - 4}" text-anchor="middle">${num(r, 1)}</text>`;
+  filas.forEach(([k, nombre], i) => {
+    const y = 18 + i * 26, c = correlaciones[k];
+    svg += `<text x="0" y="${y + 4}">${nombre}</text>`;
+    if (!c) { svg += `<text x="${izq}" y="${y + 4}">sin datos suficientes</text>`; return; }
+    const color = c.distinta_de_cero ? "var(--serie1)" : "var(--serie3)";
+    svg += `<line x1="${X(c.bajo)}" x2="${X(c.alto)}" y1="${y}" y2="${y}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`;
+    svg += `<circle cx="${X(c.r)}" cy="${y}" r="5" fill="${color}"/>`;
+    svg += `<text x="${Math.min(X(c.alto) + 8, ancho - 40)}" y="${y + 4}">${num(c.r, 2)}</text>`;
+  });
+  return svg + "</svg>";
+}
+
+function barrasMeses(meses) {
+  const ancho = anchoUtil(), alto = 220, izq = 34, der = 8, arr = 12, aba = 34;
+  const vals = meses.flatMap(m => [m.media_bajo, m.media_alto, m.base_media]).filter(v => v !== null && v !== undefined);
+  const min = Math.min(0, ...vals), max = Math.max(0, ...vals);
+  const Y = v => arr + (alto - arr - aba) * (1 - (v - min) / ((max - min) || 1));
+  const paso = (ancho - izq - der) / 12;
+  let svg = `<svg viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Rendimiento promedio de cada mes con su margen">`;
+  svg += `<line x1="${izq}" x2="${ancho - der}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--linea2)"/>`;
+  const base = meses[0].base_media;
+  svg += `<line x1="${izq}" x2="${ancho - der}" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--serie2)" stroke-dasharray="4 3"/>`;
+  svg += `<text x="${ancho - der}" y="${Y(base) - 4}" text-anchor="end">mes cualquiera ${num(base, 2)} %</text>`;
+  for (const v of [min, max]) svg += `<text x="0" y="${Y(v) + 4}">${num(v, 0)}%</text>`;
+  meses.forEach((m, i) => {
+    const x = izq + paso * i + paso / 2;
+    if (m.media === null || m.media === undefined) return;
+    svg += `<line x1="${x}" x2="${x}" y1="${Y(m.media_bajo)}" y2="${Y(m.media_alto)}" stroke="var(--serie3)" stroke-width="2"/>`;
+    svg += `<rect x="${x - paso * 0.28}" y="${Math.min(Y(m.media), Y(0))}" width="${paso * 0.56}" height="${Math.abs(Y(m.media) - Y(0))}" fill="var(--serie1)" opacity=".85"/>`;
+    svg += `<text x="${x}" y="${alto - 18}" text-anchor="middle">${m.nombre.slice(0, 3)}</text>`;
+  });
+  return svg + "</svg>";
+}
+
+/* ---------------------------------------------------------------- secciones */
+const F = D.foto;
+function cabecera(compacta = true) {
+  const p = F.precio, c = p.cambios, m = F.maximo;
+  if (compacta) {
+    return `<div class="tarjeta"><div class="cabeza"><div><b>Oro</b> <span class="num">${num(p.cierre)}</span> <span class="chico">USD · ${fecha(p.fecha)} · mes</span> <span class="num ${clase(c.mes)}">${sgn(c.mes)}</span></div><button class="modo" id="modo" type="button">Claro / oscuro</button></div></div>`;
+  }
+  return `<div class="tarjeta"><div class="cabeza"><div>
+      <h1>Oro · ${esc(F.origen_oro)}</h1>
+      <div class="precio">${num(p.cierre)} <span class="chico">USD/onza</span></div>
+      <div class="chico">Cierre del ${fecha(p.fecha)}${p.en_curso ? ` · sin cerrar ${fecha(p.en_curso.fecha)}: <span class="num">${num(p.en_curso.precio)}</span>` : ""}</div>
+    </div><button class="modo" id="modo" type="button">Claro / oscuro</button></div>
+    <div class="chips">
+      ${[["Día", c.dia], ["Semana", c.semana], ["Mes", c.mes], ["Año", c.anio], ["En el año", c.en_el_anio]].map(([n, v]) => `<span class="chip">${n} <b class="num ${clase(v)}">${sgn(v)}</b></span>`).join("")}
+    </div>
+    <p class="chico">Máximo histórico en estos datos: <span class="num">${num(m.maximo)}</span> (${fecha(m.fecha_maximo)}) · desde el cierre más alto: <span class="num ${clase(m.caida_desde_cierre_maximo_pct)}">${sgn(m.caida_desde_cierre_maximo_pct)}</span></p>
+  </div>`;
+}
+
+function seccionHoy() {
+  const l = D.lectura || {}, t = F.tecnico;
+  const texto = l.texto || D.lectura_reglas;
+  const quitadas = (l.guardia && l.guardia.quitadas) || [];
+  const g = D.grafico;
+  return `${cabecera(false)}
+  <div class="aviso"><b>Qué es y qué no es.</b> ${esc(F.advertencia)}</div>
+  <h2>Lectura del día ${l.modelo && l.texto ? `<span class="chico">(redactada por la IA, ${esc(l.modelo)}, revisada por la guardia)</span>` : `<span class="chico">(armada por reglas${l.motivo ? ": " + esc(l.motivo) : ""})</span>`}</h2>
+  <div class="tarjeta lectura">${texto.split(/\n\s*\n/).map(x => `<p>${negritas(esc(x))}</p>`).join("")}
+    ${quitadas.length ? `<details><summary>La guardia borró ${quitadas.length} frase(s)</summary>${quitadas.map(q => `<p class="chico">${esc(q.motivo)}: «${esc(q.frase)}»</p>`).join("")}</details>` : ""}
+  </div>
+  ${tarjetaRegimen()}
+  ${avisoEntradas()}
+  <h2>El precio y sus medias</h2>
+  <div class="tarjeta">
+    <div class="leyenda"><span><i style="background:var(--serie1)"></i>cierre</span><span><i style="background:var(--serie2)"></i>media de 50 días</span><span><i style="background:var(--serie3)"></i>media de 190 días</span></div>
+    ${lineas([{nombre: "Precio del oro", v: g.c, color: "var(--serie1)", grosor: 1.8}, {nombre: "Media 50", v: g.e50, color: "var(--serie2)"}, {nombre: "Media 190", v: g.e190, color: "var(--serie3)"}])}
+    <p>${esc(t.tendencia_texto)}</p>
+    <p class="chico">RSI 14: <span class="num">${num(t.rsi14, 1)}</span> · ATR 14: <span class="num">${num(t.atr14)}</span> USD (${num(t.atr14_pct)} %) · Techo/piso de 20 sesiones: <span class="num">${num(t.techo20)} / ${num(t.piso20)}</span> · Números redondos cerca: <span class="num">${t.numeros_redondos.map(x => num(x, 0)).join(" y ")}</span></p>
+  </div>
+  <h2>Cuánto ha caído desde su máximo, en toda la historia</h2>
+  <div class="tarjeta">${lineas([{nombre: "Caída desde el máximo (%)", v: D.caida.v, color: "var(--mal)"}], 150, D.caida.f)}
+    <p class="chico">0 = en máximos. Erb y Harvey [A05]: tras el máximo de 2011, el precio real cayó 39 % hasta 2015.</p></div>
+  ${F.velas.length ? `<h2>Velas de los últimos días</h2><div class="tarjeta">${F.velas.map(v => `<p>${fecha(v.fecha)} · <b>${esc(v.patron)}</b> (${esc(v.sentido)}). El libro le pone fiabilidad ${esc(v.fiabilidad_del_libro)}, sin publicar cuánto acierta.</p>`).join("")}<p class="chico">Con 16 años de EUR/USD ningún patrón le ganó al azar (bitácora del 04-09-2026). Para medirlos en el oro: <span class="num">python -m mercados medir</span> con su CSV.</p></div>` : ""}`;
+}
+
+/* ------------------------------------------------------------- el régimen */
+function mayus(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+function termometro(r) {
+  const p = Math.max(0, Math.min(100, r.percentil));
+  return `<div class="termo" role="img" aria-label="Eficiencia de ${num(r.eficiencia, 1)} %, más alta que en el ${num(r.percentil, 1)} % de los días: ${esc(r.regimen)}">
+    <div class="tercios"><span>normalización</span><span>transición</span><span>expansión</span></div>
+    <div class="riel"><i style="left:${p}%"></i></div>
+    <div class="cortes chico"><span style="left:33.33%">${num(r.corte_bajo, 1)}&nbsp;%</span><span style="left:66.66%">${num(r.corte_alto, 1)}&nbsp;%</span></div>
+  </div>`;
+}
+function tarjetaRegimen() {
+  const r = F.regimen;
+  if (!r) return "";
+  const titulo = `<h2>Régimen del oro <span class="chico">(regla del curso «Manual del trader uniactivo XAUUSD», medida por el bot) [M05]</span></h2>`;
+  if (!r.regimen) return `${titulo}<div class="tarjeta"><p>${esc(r.motivo)}</p></div>`;
+  const d = r.despues || {}, s = d.sigue, e = d.eficiencia;
+  const sentido = r.avance_usd > 0 ? "▲ al alza" : r.avance_usd < 0 ? "▼ a la baja" : "sin avance neto";
+  const neto = r.avance_usd ? `${r.avance_usd > 0 ? "subió" : "bajó"} <b class="num ${clase(r.avance_usd)}">${num(Math.abs(r.avance_usd))}</b> USD en neto (<span class="num ${clase(r.avance_pct)}">${sgn(r.avance_pct)}</span>)` : "terminó donde empezó";
+  return `${titulo}<div class="tarjeta">
+    <div class="cabeza"><b>${esc(mayus(r.regimen))}</b><span class="etq cero">${sentido}</span></div>
+    <p>En el último mes (${r.sesiones} sesiones), el oro recorrió <b class="num">${num(r.recorrido_usd)}</b> USD sumando lo que se movió cada día y ${neto}: el <b class="num">${num(r.eficiencia, 1)}&nbsp;%</b> de lo que recorrió fue avance neto.</p>
+    ${termometro(r)}
+    <p class="chico">Cada tercio de la barra es un tercio de los días desde el ${fecha(r.desde)}: debajo de ${num(r.corte_bajo, 1)}&nbsp;%, normalización; desde ${num(r.corte_alto, 1)}&nbsp;%, expansión. La marca es hoy. Lleva ${r.lleva} ${r.lleva === 1 ? "sesión" : "sesiones"} así (desde el ${fecha(r.desde_fecha)})${r.antes ? `; antes, ${esc(r.antes)}` : ""}. Lo que recorrió en el mes fue el ${num(r.recorrido_pct)}&nbsp;% del precio, más que en el ${num(r.recorrido_percentil, 1)}&nbsp;% de los días.</p>
+    <p class="chico"><b>El curso:</b> ${esc(r.del_curso)}</p>
+    ${s && e ? `<h3>Qué pasó en el mes siguiente, en la historia</h3>
+      <p class="chico">De cada 100 veces, en cuántas el oro siguió en la dirección del mes anterior:</p>${barraPar(s.sigue_pct, s.base_sigue_pct, "Días así")}
+      <p class="chico">En promedio <span class="num ${clase(s.media)}">${sgn(s.media)}</span> a favor (margen ${conSigno(s.bajo)} a ${conSigno(s.alto)}&nbsp;%), contra <span class="num">${sgn(s.base_media)}</span> de un día cualquiera. ${etiquetaVeredicto(s.veredicto)}</p>
+      <p class="chico">De cada 100 veces, en cuántas el mes siguiente también fue de ${esc(r.regimen)}:</p>${barraPar(e.mismo_pct, e.base_mismo_pct, "Días así")}
+      <p class="chico">Eficiencia del mes siguiente: <span class="num">${num(e.media, 1)}&nbsp;%</span> en promedio (margen ${num(e.bajo, 1)} a ${num(e.alto, 1)}&nbsp;%), contra <span class="num">${num(e.base_media, 1)}&nbsp;%</span> de un día cualquiera. ${etiquetaVeredicto(e.veredicto)}</p>
+      <p class="chico"><span class="num">${num(s.casos, 0)}</span> días en <span class="num">${s.episodios}</span> episodios. Se entra a la apertura del día siguiente. Un episodio es una racha, no un día, y el margen lleva la corrección por mirar dos cosas a la vez.</p>` : ""}
+    <p><b>${esc(r.conclusion)}</b></p>
+  </div>`;
+}
+
+/* ----------------------------------------------------- posibles entradas */
+function avisoEntradas() {
+  const e = F.entradas;
+  if (!e) return "";
+  const cumplen = e.planes.filter(p => p.se_da_hoy);
+  const resumen = cumplen.length
+    ? `Hoy se cumple ${cumplen.map(p => `«${esc(p.nombre)}» (${esc(p.lado)})`).join(" y ")}.`
+    : `Hoy no se cumple ninguna de las ${e.planes.length} reglas de las guías. Cada una dice qué le falta, con el nivel exacto.`;
+  return `<h2>Posibles entradas</h2><div class="tarjeta"><p>${resumen}</p><p class="chico">${esc(e.veredicto || "")} No son recomendaciones.</p><button class="ir" type="button" data-ir="entradas">Ver las posibles entradas</button></div>`;
+}
+function etiquetaPlan(p) {
+  if (!p.lado) return `<span class="etq cero">hoy no busca entradas</span>`;
+  return p.se_da_hoy ? `<span class="etq si">✓ se cumple hoy</span>` : `<span class="etq cero">no se cumple hoy</span>`;
+}
+function lado(p) { return p.lado === "compra" ? "▲ compra" : "▼ venta"; }
+function barraPar(regla, base, nombreRegla = "Esta regla") {
+  const b = x => `<div class="barra${x === base ? " base" : ""}"><i style="width:${Math.max(0, Math.min(100, x || 0))}%"></i></div>`;
+  return `<div class="par"><div class="fila"><span>${nombreRegla}</span>${b(regla)}<b class="num">${num(regla, 1)}&nbsp;%</b></div><div class="fila"><span>Cualquier día</span>${b(base)}<b class="num">${num(base, 1)}&nbsp;%</b></div></div>`;
+}
+function escalera(n, ahora) {
+  /* Los niveles de la regla sobre una recta: stop, entrada, objetivos y el precio
+     de ahora. Cada rótulo busca un renglón libre (dos arriba y dos abajo) para no
+     montarse sobre el de al lado, y en los bordes se alinea hacia adentro. */
+  const ancho = anchoUtil(), alto = 100, izq = 4, der = 4, eje = 50, letra = 6.7;
+  const marcas = [["stop", n.stop, "var(--mal)"], ["entrada", n.entrada, "var(--tinta2)"], ...n.objetivos.map(o => [`${num(o.veces, 0)}R`, o.precio, "var(--bien)"])];
+  if (ahora) marcas.push(["ahora", ahora, "var(--oro)"]);
+  marcas.sort((a, b) => a[1] - b[1]);
+  const vals = marcas.map(m => m[1]);
+  const min = Math.min(...vals), max = Math.max(...vals), pad = (max - min) * 0.04 || 1;
+  const X = v => izq + (ancho - izq - der) * (v - min + pad) / (max - min + 2 * pad);
+  const renglones = [16, 84, 32, 68], libre = renglones.map(() => -Infinity);
+  let svg = `<svg viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Niveles de la regla: ${marcas.map(m => `${m[0]} ${num(m[1])}`).join(", ")}">`;
+  svg += `<line x1="${izq}" x2="${ancho - der}" y1="${eje}" y2="${eje}" stroke="var(--linea2)" stroke-width="2"/>`;
+  for (const [nombre, v, color] of marcas) {
+    const x = X(v), rotulo = `${nombre} ${num(v, 0)}`, w = rotulo.length * letra;
+    let desde = x - w / 2, ancla = "middle", tx = x;
+    if (desde < izq) { desde = izq; ancla = "start"; tx = izq; }
+    if (desde + w > ancho - der) { desde = ancho - der - w; ancla = "end"; tx = ancho - der; }
+    let r = libre.findIndex(fin => fin + 6 <= desde);
+    if (r < 0) r = libre.indexOf(Math.min(...libre));
+    libre[r] = desde + w;
+    const y = renglones[r], arriba = y < eje;
+    svg += `<line x1="${x}" x2="${x}" y1="${arriba ? y + 4 : eje - 8}" y2="${arriba ? eje + 8 : y - 12}" stroke="${color}" stroke-width="${nombre === "ahora" ? 2 : 3}"${nombre === "ahora" ? ' stroke-dasharray="3 2"' : ""}/>`;
+    svg += `<text x="${tx}" y="${y}" text-anchor="${ancla}" style="fill:${color}">${rotulo}</text>`;
+  }
+  return svg + "</svg>";
+}
+function tarjetaPlan(p) {
+  const n = p.niveles;
+  let html = `<div class="tarjeta"><div class="cabeza"><b>${esc(p.nombre)}</b>${etiquetaPlan(p)}</div>
+    <p class="chico">${esc(p.guia)} · ${p.fichas.map(i => `[${i}]`).join(" ")}${p.lado ? ` · <b>${lado(p)}</b>` : ""} · ${esc(p.por_que)}</p>`;
+  if (p.condiciones.length) {
+    html += `<ul class="chequeo">${p.condiciones.map(c => `<li class="${c.cumple ? "si" : "no"}"><b>${c.cumple ? "✓" : "✗"}</b><span>${esc(c.texto)} <span class="chico num">${esc(c.valor)}</span></span></li>`).join("")}</ul>`;
+  }
+  if (p.falta.length) html += `<p><b>Le falta:</b> ${esc(p.falta.join("; "))}.</p>`;
+  if (n) {
+    html += `<h3>${n.hipotetico ? "Si se cumpliera hoy, la regla pondría" : "Los niveles de la regla"}</h3>${escalera(n, F.precio.en_curso ? F.precio.en_curso.precio : null)}
+    <div class="envoltura"><table><tr><th>Referencia (cierre)</th><th>Stop</th>${n.objetivos.map(o => `<th>Objetivo ${num(o.veces, 0)}R</th>`).join("")}</tr>
+    <tr><td class="num">${num(n.entrada)}</td><td class="num baja">${num(n.stop)}</td>${n.objetivos.map(o => `<td class="num sube">${num(o.precio)}</td>`).join("")}</tr></table></div>
+    <p class="chico">Riesgo <b class="num">${num(n.riesgo_onza)}</b> USD por onza: es lo que arriesga el lote mínimo (0,01). Para que eso sea el 1 % de la cuenta, hace falta una de <b class="num">${num(n.capital_para_1pct, 0)}</b> USD. La entrada de verdad sería la apertura del día siguiente, no el cierre.</p>`;
+  } else if (p.lado && !p.se_da_hoy) {
+    html += `<p class="chico">El stop de esta regla va más allá de la vela del día de la señal: mientras la señal no aparezca, no hay niveles que dar.</p>`;
+  }
+  for (const x of p.historia) {
+    const plural = p.lado === "compra" ? "compras" : "ventas";
+    html += `<h3>Sus ${plural} en la historia <span class="chico">(desde ${fecha(x.desde)}, objetivo a ${num(x.veces, 0)} veces el riesgo)</span></h3>`;
+    if (!x.casos) { html += `<p>Ninguna.</p>`; continue; }
+    html += `<p class="chico">De cada 100, en cuántas el precio tocó primero el objetivo que el stop:</p>${barraPar(x.objetivo_primero, x.base_objetivo_primero)}
+      <p class="chico"><span class="num">${x.casos}</span> casos · resultado medio <span class="num ${clase(x.media)}">${sgn(x.media)}</span> por operación, contra <span class="num">${sgn(x.base_media)}</span> de entrar cualquier día con la misma salida.${x.pocos ? " <b>Son muy pocos casos para sacar conclusiones: hacen falta 30.</b>" : ""}</p>`;
+  }
+  return html + "</div>";
+}
+function seccionEntradas() {
+  const e = F.entradas;
+  if (!e) return `${cabecera()}<p>No hay datos para las posibles entradas.</p>`;
+  const d = e.dias_como_hoy;
+  return `${cabecera()}
+  <h2>Posibles entradas hoy <span class="chico">(con el cierre del <span class="nw">${fecha(e.fecha)}</span>)</span></h2>
+  <div class="aviso"><b>Ojo:</b> ${esc(e.aviso)}</div>
+  ${e.planes.map(tarjetaPlan).join("")}
+  ${d ? `<h2>Qué pasó después de días como hoy</h2><div class="tarjeta">
+    <p>${esc(d.descripcion)}: <span class="num">${num(d.dias, 0)}</span> días desde ${fecha(d.desde)}, en <span class="num">${d.episodios}</span> episodios.</p>
+    ${d.horizontes.map(x => `<h3>A ${x.sesiones} sesiones</h3>
+      <p>En promedio <b class="num ${clase(x.media)}">${sgn(x.media)}</b> <span class="chico">(margen ${conSigno(x.bajo)} a ${conSigno(x.alto)}&nbsp;%)</span>, contra <span class="num">${sgn(x.base_media)}</span> de un día cualquiera.</p>
+      <p class="chico">De cada 100 veces, en cuántas subió:</p>${barraPar(x.sube_pct, x.base_sube_pct, "Días como hoy")}`).join("")}
+    <p>${[...new Set(d.horizontes.map(x => x.veredicto))].map(etiquetaVeredicto).join(" ")}</p>
+    <p class="chico">Se entra a la apertura del día siguiente y se sale al cierre de ese plazo. Un episodio es una racha: diez días seguidos así cuentan como un caso, no como diez. Hacen falta 30 episodios para concluir, y el margen lleva la corrección por mirar ${d.horizontes.length} plazos a la vez.</p></div>` : ""}
+  <p class="chico">Para medir su propio stop y su objetivo con la volatilidad de hoy: <span class="num">python -m mercados.oro riesgo --capital 1000 --riesgo 1 --stop ${num(F.riesgo.stop_atr ? F.riesgo.stop_atr.stop_usd : 100, 0)}</span></p>`;
+}
+
+function etiquetaRegla(f) {
+  const c = (f.correlaciones || {}).ultimos_3_anios;
+  if (f.signo_clasico === 0 || !c) return `<span class="etq cero">sin regla de promedio</span>`;
+  if (!c.distinta_de_cero) return `<span class="etq cero">≈ 0: no se distingue</span>`;
+  return (c.r > 0) === (f.signo_clasico > 0) ? `<span class="etq si">✓ se cumple</span>` : `<span class="etq no">✗ al revés</span>`;
+}
+
+function seccionFactores() {
+  const b = F.balance, pos = F.posicionamiento, real = F.precio_real;
+  return `${cabecera()}
+  <h2>Corto plazo: lo que mueve el precio</h2>
+  <p class="chico">La regla de cada factor sale de las guías. Si se está cumpliendo lo decide la correlación de los cambios semanales, con su margen (raya). Si la raya cruza el cero, la relación no se distingue del azar. Se mide en cambios y nunca en niveles: un modelo en niveles puede dar R² de 0,94 y no servir [A10].</p>
+  <div class="tarjeta">${F.factores.map(f => `<div class="factor">
+      <div class="cabeza"><div><b>${esc(f.nombre)}</b> <span class="chico">· ${esc(f.grupo)} · ${esc(f.fuente)} · ${fecha(f.fecha)}</span></div>${etiquetaRegla(f)}</div>
+      <p class="num">${num(f.valor)}${f.unidad === "%" ? " %" : ""} · semana ${sgn(f.cambios.semana, 1, " " + f.unidad_cambio)} · mes ${sgn(f.cambios.mes, 1, " " + f.unidad_cambio)} · trimestre ${sgn(f.cambios.trimestre, 1, " " + f.unidad_cambio)}</p>
+      <p>${esc(f.lectura)}</p>
+      ${Object.keys(f.correlaciones || {}).length ? bosque(f.correlaciones) : ""}
+      <p class="chico">Fichas: ${f.fichas.map(i => `[${i}]`).join(" ")}</p></div>`).join("")}
+    <p><b>Este mes, según las reglas de las guías:</b> a favor del oro ${b.a_favor.length ? esc(b.a_favor.join(", ")) : "ninguno"}; en contra ${b.en_contra.length ? esc(b.en_contra.join(", ")) : "ninguno"}. Es un conteo, no un modelo: no se les pone peso porque sería inventado.</p>
+  </div>
+  <h2>Fondo: quién compra para quedarse</h2>
+  <div class="tarjeta">${F.fondo.texto.map(t => `<p>${esc(t)}</p>`).join("")}<p class="chico">${esc(F.fondo.fuentes.join(" · "))}. Dato trimestral: no cambia día a día [F09].</p></div>
+  ${pos ? `<h2>Fondos especulativos (CFTC)</h2><div class="tarjeta"><p>Semana del ${fecha(pos.fecha)}: <span class="num">${num(pos.fondos_largos, 0)}</span> contratos comprados y <span class="num">${num(pos.fondos_cortos, 0)}</span> vendidos. Neto <b class="num">${num(pos.fondos_neto, 0)}</b> (${num(pos.fondos_neto_pct_interes, 1)} % del interés abierto), percentil <span class="num">${num(pos.percentil_3_anios, 0)}</span> de los últimos 3 años (rango ${num(pos.neto_pct_min_3_anios, 1)} % a ${num(pos.neto_pct_max_3_anios, 1)} %).</p><p class="chico">Cambio del neto: 4 semanas <span class="${clase(pos.cambio_neto_4_semanas)}">${sgn(pos.cambio_neto_4_semanas, 0, "")}</span> · 13 semanas <span class="${clase(pos.cambio_neto_13_semanas)}">${sgn(pos.cambio_neto_13_semanas, 0, "")}</span> [F15]</p></div>` : ""}
+  ${real ? `<h2>El precio en dólares de hoy</h2><div class="tarjeta"><p>Con la inflación descontada (IPC de ${mesTexto(real.ipc_usado)}), el oro vale <b class="num">${num(real.precio_real_hoy)}</b>: percentil <b class="num">${num(real.percentil_desde_2000, 1)}</b> desde el año 2000. El más alto fue <span class="num">${num(real.maximo_real)}</span> en ${mesTexto(real.mes_maximo_real)}.</p><p class="chico">Erb y Harvey [A03]: un precio real alto se ha asociado con rendimientos reales bajos en los 10 años siguientes, salvo que la demanda haya cambiado para siempre (el «dilema»).</p></div>` : ""}`;
+}
+
+function etiquetaVeredicto(v) {
+  if (!v) return "";
+  const k = /MEJOR/.test(v) ? "si" : /PEOR/.test(v) ? "no" : "cero";
+  return `<span class="etq ${k}">${esc(v.toLowerCase())}</span>`;
+}
+
+function seccionEstrategias() {
+  const m = D.medicion;
+  if (!m) return `${cabecera()}<p>No hay medición.</p>`;
+  const cr = m.cruce || {}, ef = m.enero_febrero || {}, tm = m.tras_maximo || {}, rf = m.refugio;
+  return `${cabecera()}
+  <h2>¿Funcionan las estrategias de las guías?</h2>
+  <p class="chico">Medido desde ${fecha(m.desde_senales)} con costos (diferencial ${num(m.costos.diferencial_usd)} USD por onza y swap ${num(m.costos.swap_anual_pct, 1)} % al año en compras). Cada estrategia se compara con <b>entrar cualquier día con la misma salida</b>: en un mercado que sube, cualquier estrategia compradora «gana», y eso no es mérito de la señal. Márgenes corregidos por ${m.pruebas} comparaciones a la vez [A13].</p>
+  ${m.senales.map(s => `<div class="tarjeta"><div class="cabeza"><b>${esc(s.nombre)}</b>${etiquetaVeredicto(s.veredicto)}</div>
+    <p class="chico">${s.fichas.map(i => `[${i}]`).join(" ")} · ${esc(s.regla)}</p>
+    ${s.media === null || s.media === undefined ? `<p>Sin casos.</p>` : `<p><span class="num">${s.casos}</span> operaciones · <b class="num">${sgn(s.media)}</b> por operación (margen <span class="num">${num(s.media_bajo)} a ${num(s.media_alto)}</span>) · acierta el <span class="num">${num(s.aciertos, 1)} %</span></p>
+    <p class="chico">Entrar cualquier día con la misma salida: <span class="num">${sgn(s.base_media)}</span> por operación, acierta el <span class="num">${num(s.base_aciertos, 1)} %</span>. Por periodos: ${(s.por_tramo || []).map(t => `${t.desde}–${t.hasta} <span class="num">${sgn(t.media)}</span> (${t.casos})`).join(" · ")}</p>`}
+  </div>`).join("")}
+  ${cr.rendimiento_anual !== undefined ? `<div class="tarjeta"><b>${esc(cr.nombre)}</b> [E03]<p class="num">${num(cr.rendimiento_anual)} % al año contra ${num(cr.rendimiento_anual_mantener)} % de comprar y mantener · peor caída ${num(cr.peor_caida, 1)} % contra ${num(cr.peor_caida_mantener, 1)} % · ${cr.casos} operaciones · dentro el ${num(cr.tiempo_dentro, 1)} % del tiempo</p><p>${etiquetaVeredicto(cr.veredicto)} Con tan pocas operaciones no se puede concluir: se muestra para comparar.</p></div>` : ""}
+  <h2>Mes por mes</h2>
+  <div class="tarjeta">${barrasMeses(m.meses)}
+    <p class="chico">Barra = promedio de ese mes; raya = su margen. Baur [A08] encontró septiembre y noviembre; otro estudio, noviembre a febrero [A09]; la guía de FBS dice que marzo es el peor [E05]. Con ${m.meses[0].casos} años, ningún mes alcanza los 30 casos que hacen falta para concluir.</p>
+    ${ef.casos ? `<p><b>Enero y febrero</b> [E05]: <span class="num">${sgn(ef.media)}</span> en promedio en ${ef.casos} años contra <span class="num">${sgn(ef.base_media)}</span> de un bimestre cualquiera. ${etiquetaVeredicto(ef.veredicto)}</p>` : ""}
+  </div>
+  <h2>Después de un máximo histórico</h2>
+  <div class="tarjeta">${(tm.horizontes || []).map(x => `<p>A ${esc(x.nombre)}: <span class="num ${clase(x.media)}">${sgn(x.media)}</span> contra <span class="num">${sgn(x.base_media)}</span> normal (${x.casos} meses) ${etiquetaVeredicto(x.veredicto)}</p>`).join("")}<p class="chico">${esc(tm.nota || "")} Erb y Harvey [A04] dicen que tras los récords vinieron años flojos.</p></div>
+  ${rf ? `<h2>¿Protege el oro en los días de pánico?</h2><div class="tarjeta">${rf.horizontes.map(x => `<p>${esc(x.nombre)} tras una caída del S&amp;P 500 de 2 % o más: <span class="num ${clase(x.media)}">${sgn(x.media)}</span> contra <span class="num">${sgn(x.base_media)}</span> de un día cualquiera (${x.casos} casos desde ${fecha(rf.desde)}) ${etiquetaVeredicto(x.veredicto)}</p>`).join("")}<p class="chico">Baur y Lucey [A07]: refugio solo en condiciones extremas y por unos 15 días.</p></div>` : ""}`;
+}
+
+function seccionRiesgo() {
+  const r = F.riesgo, mov = r.movimientos, s = r.stop_atr;
+  return `${cabecera()}
+  <h2>Lo que el apalancamiento hace con un movimiento normal del oro</h2>
+  <div class="aviso"><b>ORO.docx</b> pone de ejemplo 100.000 USD con 100 veces de multiplicador: «es como si participaran en movimientos por 10 millones». La cuenta está bien, y por eso es peligrosa: con 10 millones expuestos, un 1 % en contra son los 100.000 [R06]. En Europa el tope para el oro es 1:20 y entre el 74 % y el 89 % de las cuentas minoristas de CFD pierden dinero [R01, R02].</div>
+  <div class="tarjeta envoltura"><table>
+    <tr><th>Apalancamiento</th><th>La borra una caída de</th><th>Veces al cierre</th><th>Veces dentro del día</th></tr>
+    ${r.apalancamiento.map(a => `<tr><td>1:${a.apalancamiento}</td><td class="num">${num(a.movimiento_que_borra_pct)}&nbsp;%</td><td class="num">${num(a.dias_que_lo_borraron_al_cierre, 0)}</td><td class="num">${num(a.dias_que_lo_borraron_dentro_del_dia, 0)}</td></tr>`).join("")}
+  </table><p class="chico">Con todo el capital como margen, de ${num(r.apalancamiento[0].sesiones, 0)} sesiones (${fecha(mov.desde)} a ${fecha(mov.hasta)}).</p></div>
+  <h2>Cuánto se mueve el oro en un día</h2>
+  <div class="tarjeta envoltura"><table>
+    <tr><th>Movimiento</th><th>De cierre a cierre</th><th>Dentro del día</th></tr>
+    ${mov.umbrales.map(u => `<tr><td>${num(u.pct, 1)} % o más</td><td class="num">${num(u.pct_dias_cierre, 1)} % de los días</td><td class="num">${num(u.pct_dias_rango, 1)} % de los días</td></tr>`).join("")}
+  </table><p class="chico">Peor día: <span class="num baja">${sgn(mov.peor_dia.pct)}</span> el ${fecha(mov.peor_dia.fecha)} · mejor día: <span class="num sube">${sgn(mov.mejor_dia.pct)}</span> el ${fecha(mov.mejor_dia.fecha)}.</p></div>
+  ${s ? `<h2>El stop según la volatilidad de hoy</h2><div class="tarjeta"><p>El oro se mueve en promedio <b class="num">${num(s.atr)}</b> USD por sesión (ATR de 14, ${num(s.atr_pct)} % del precio). Un stop de 1,5 ATR queda a <b class="num">${num(s.stop_usd)}</b> USD. Un stop más corto que el ATR suele saltar por puro ruido [R03].</p><p class="chico">Para su caso: <span class="num">python -m mercados.oro riesgo --capital 1000 --riesgo 1 --stop ${num(s.stop_usd, 0)}</span></p></div>` : ""}
+  <h2>Los planes de «ganar X % diario»</h2>
+  <div class="tarjeta"><p>La tesis de la UIDE propone ganar 4 % cada día con un tope de pérdida del 10 %. Para quedar igual hay que acertar el <b>72,9 %</b> de los días; sostenido un año, la cuenta se multiplicaría por más de 19.000, y su tabla no cuadra: 50 pips con 0,02 lotes son 1 o 10 USD, nunca 8 [R07].</p><p class="chico"><span class="num">python -m mercados.oro plan --meta 4 --perdida 10 --dias 60 --pips 50 --lotes 0.02</span></p></div>`;
+}
+
+function seccionFuentes() {
+  const temas = {factores: "Factores", evidencia: "Evidencia académica", estrategias: "Estrategias de las guías", riesgo: "Riesgo", mercado: "Mercado"};
+  const cal = F.calidad;
+  return `${cabecera()}
+  <h2>Los documentos del pedido</h2>
+  <div class="tarjeta">${D.documentos.map(d => `<p><b>${esc(d.archivo)}</b> — ${esc(d.que_es)}<br><span class="chico">Ojo: ${esc(d.ojo)}</span></p>`).join("")}</div>
+  <h2>Las fichas</h2>
+  <p class="chico">Una afirmación por ficha, con su fuente. El tipo dice cuánto pesa: un estudio académico no vale lo mismo que la guía de un bróker, que gana con cada operación de sus clientes.</p>
+  ${Object.entries(temas).map(([k, n]) => `<details class="tarjeta"><summary>${n}</summary>${D.fichas.filter(f => f.tema === k).map(f => `<div class="ficha"><span class="id">[${f.id}]</span> ${esc(f.afirmacion)}<div class="chico">${esc(f.cita)} · ${esc(D.tipos[f.tipo] || f.tipo)}</div>${f.comprobacion ? `<div class="chico"><b>Comprobación:</b> ${esc(f.comprobacion)}</div>` : ""}</div>`).join("")}</details>`).join("")}
+  <h2>De dónde salió cada número</h2>
+  <div class="tarjeta envoltura"><table><tr><th>Dato</th><th>Fuente</th><th>Origen</th><th>Fecha</th></tr>
+    ${F.fuentes.map(t => `<tr><td>${esc(t.nombre)}</td><td>${esc(t.fuente)}</td><td>${esc(t.origen)}</td><td class="num">${esc((t.fecha || "").slice(0, 16).replace("T", " "))}</td></tr>`).join("")}</table></div>
+  ${cal.avisos.length || cal.faltantes.length ? `<h2>Calidad de los datos</h2><div class="tarjeta">${cal.faltantes.map(a => `<p class="baja">Faltó: ${esc(a)}</p>`).join("")}${cal.avisos.map(a => `<p class="chico">${esc(a)}</p>`).join("")}</div>` : ""}
+  <p class="chico">Generado el ${esc(F.generado.replace("T", " "))} (hora UTC) por <span class="num">python -m mercados.oro</span>. Guía: docs/GUIA_BOT_ORO.md.</p>`;
+}
+
+/* ---------------------------------------------------------------- navegación */
+const SECCIONES = [["hoy", "Hoy", seccionHoy], ["entradas", "Entradas", seccionEntradas], ["factores", "Factores", seccionFactores], ["estrategias", "Estrate&shy;gias", seccionEstrategias], ["riesgo", "Riesgo", seccionRiesgo], ["fuentes", "Fuentes", seccionFuentes]];
+let actual = "hoy";
+function ir(clave) {
+  const s = SECCIONES.find(x => x[0] === clave) || SECCIONES[0];
+  actual = s[0];
+  document.getElementById("app").replaceChildren(h(s[2]()));
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.s === s[0] ? "page" : "false"));
+  try { localStorage.setItem("oro-seccion", s[0]); } catch (e) {}
+  const m = document.getElementById("modo");
+  if (m) m.onclick = () => {
+    const raiz = document.documentElement;
+    tema((raiz.dataset.theme || "dark") === "dark" ? "light" : "dark");
+    try { localStorage.setItem(CLAVE_TEMA, raiz.dataset.theme); } catch (e) {}
+  };
+  document.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => ir(b.dataset.ir)));
+  window.scrollTo(0, 0);
+}
+document.getElementById("nav").replaceChildren(h(SECCIONES.map(([k, n]) => `<button type="button" data-s="${k}">${n}</button>`).join("")));
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => ir(b.dataset.s)));
+/* Clave nueva con el azul: quien había escogido el claro con los colores viejos
+   vuelve a ver la página nueva en azul noche. */
+const CLAVE_TEMA = "oro-tema-azul";
+function tema(t) {
+  document.documentElement.dataset.theme = t;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = t === "light" ? "#f4f7fc" : "#0b1220";
+}
+try { const t = localStorage.getItem(CLAVE_TEMA); if (t) tema(t); } catch (e) {}
+let inicial = "hoy"; try { inicial = localStorage.getItem("oro-seccion") || "hoy"; } catch (e) {}
+ir(inicial);
+let espera = null;
+window.addEventListener("resize", () => { clearTimeout(espera); espera = setTimeout(() => { const y = window.scrollY; ir(actual); window.scrollTo(0, y); }, 200); });
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
+</script>
+</body>
+</html>

@@ -750,7 +750,29 @@ def abrir_con(
         f"[MESA] abierta id={mesa.id} acta={mesa.numero_acta} "
         f"lineas={len(resultado.acta.lineas)} por={usuario}"
     )
+    _unir_con_la_agenda(db, mesa, usuario)
     return mesa
+
+
+def _unir_con_la_agenda(db: Any, mesa: MesaConciliacionRecord, usuario: str = "") -> dict:
+    """PN-48 (Yesid, 19-11-2026, sobre P-222): «Al armar la mesa en pantalla, el
+    motor busca la mesa agendada de esa entidad y esa fecha y las une sola».
+
+    Unirla es un extra: si falla, la mesa queda abierta igual y se anota."""
+    from app.services.agenda_conciliaciones import unir_con_su_mesa_agendada
+
+    try:
+        hecho = unir_con_su_mesa_agendada(db, mesa, usuario)
+    except Exception as e:  # noqa: BLE001
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        logger.warning(f"[MESA] no se pudo unir la mesa {mesa.id} con la agenda: {e}")
+        return {"estado": "error", "agenda_id": None, "candidatas": 0}
+    if hecho.get("estado") == "unida":
+        logger.info(f"[MESA] mesa {mesa.id} unida con la agenda {hecho['agenda_id']} por={usuario}")
+    return hecho
 
 
 def _decidido(linea: Any) -> bool:
@@ -1342,8 +1364,14 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
                 _rehacer_texto(linea, tipo_ahora)
     db.commit()
     logger.info(f"[MESA] datos del acta de la mesa {mesa_id} por={usuario}")
+    # PN-48: con la fecha o la entidad recién escritas, se busca su mesa agendada.
+    if any(k in datos for k in ("fecha_conciliacion", "nit", "razon_social", "nombre_corto")):
+        _unir_con_la_agenda(db, mesa, usuario)
+    from app.services.agenda_conciliaciones import de_la_mesa
+
     return {
         "estado": "guardado",
+        "agenda": de_la_mesa(db, mesa),
         "faltan": faltan_en_el_acta(mesa),
         "nombre_del_archivo": nombre_del_archivo(mesa),
         "nombre_corto": mesa.nombre_corto or "",
@@ -1448,7 +1476,131 @@ def cerrar(db: Any, mesa_id: int, usuario: str = "") -> dict:
             "La mesa quedó cerrada, pero no se pudo guardar la tipificación para "
             f"la próxima vez ({error_memoria})."
         )
+    # PN-49: las glosas del motor que entraron a la mesa quedan CONCILIADAS con
+    # lo que aceptó el hospital en el acta. Como lo aprendido: si falla, la mesa
+    # queda cerrada igual y se dice.
+    try:
+        salida["glosas"] = conciliar_las_glosas(db, mesa, usuario)
+    except Exception as e:  # noqa: BLE001
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        logger.error(f"[MESA] no se pudieron conciliar las glosas de la mesa {mesa_id}: {e}")
+        salida["aviso_glosas"] = (
+            "La mesa quedó cerrada, pero las glosas del motor no quedaron conciliadas "
+            f"({type(e).__name__}: {e}). Vuelva a abrir la mesa y ciérrela otra vez."
+        )
     return salida
+
+
+#: Lo que queda en el registro cuando la mesa cerrada concilia la glosa (PN-49).
+ACCION_CONCILIADA_EN_MESA = "CONCILIADA_EN_MESA"
+
+
+def conciliar_las_glosas(db: Any, mesa: MesaConciliacionRecord, usuario: str = "") -> dict:
+    """Al cerrar la mesa, cada glosa del motor que entró a ella queda conciliada.
+
+    19-11-2026 (PN-49). Yesid, al preguntarle qué debe pasar con la glosa al
+    cerrar la mesa (P-113), escogió «CONCILIADA + valor del acta»: «La glosa
+    pasa a CONCILIADA y su valor aceptado queda el que aceptó el hospital en el
+    acta. Queda anotado en el historial». Hasta ese día la glosa seguía
+    RATIFICADA con el valor de antes, e Inicio decía que esperaba la mesa.
+
+    Por cada glosa con renglones en la mesa (`linea.glosa_id`):
+    - lo aceptado es lo que aceptó el hospital en el acta, sumado en todos sus
+      renglones: lo que aceptó al responder (`valor_aceptado_tramite`) más lo
+      que aceptó en la mesa (`acepta_ips`). Lo levantado y lo ratificado no lo
+      aceptó el hospital;
+    - el estado pasa a CONCILIADA;
+    - en el registro queda lo de antes y lo de ahora, con el acta.
+
+    No se toca la glosa que tiene un renglón sin decidir: el acta puede quedar
+    con pendientes a propósito, para otra sesión (`cerrar` no exige que todo
+    esté repartido). Una glosa con nota crédito se concilia igual, porque el
+    acta es lo que se firmó; pero si su valor cambió, se dice para que se
+    revise la nota. Volver a cerrar la misma mesa no repite el registro si
+    nada cambió.
+    """
+    from app.models.db import AuditLogRecord, GlosaRecord
+
+    por_glosa: dict[int, list] = {}
+    renglones_sin_glosa = 0
+    for linea in lineas_de(db, mesa.id):
+        if linea.glosa_id:
+            por_glosa.setdefault(int(linea.glosa_id), []).append(linea)
+        else:
+            renglones_sin_glosa += 1
+    glosas = {}
+    if por_glosa:
+        glosas = {
+            g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(list(por_glosa))).all()
+        }
+    acta = mesa.numero_acta or f"de la mesa {mesa.id}"
+    conciliadas: list[int] = []
+    con_pendientes: list[int] = []
+    revisar_la_nota: list[dict] = []
+    total = 0.0
+    for glosa_id, renglones in sorted(por_glosa.items()):
+        glosa = glosas.get(glosa_id)
+        if glosa is None:  # la glosa ya no está (se borró): no hay qué cambiar
+            continue
+        if any(sin_decidir(x) for x in renglones):
+            con_pendientes.append(glosa_id)
+            continue
+        en_el_tramite = round(sum((x.valor_aceptado_tramite or 0.0) for x in renglones), 2)
+        en_la_mesa = round(sum((x.acepta_ips or 0.0) for x in renglones), 2)
+        nuevo = round(en_el_tramite + en_la_mesa, 2)
+        antes_estado = (glosa.estado or "").upper()
+        antes_valor = round(float(glosa.valor_aceptado or 0.0), 2)
+        conciliadas.append(glosa_id)
+        total += nuevo
+        if antes_estado == "CONCILIADA" and abs(antes_valor - nuevo) < 0.005:
+            continue
+        glosa.estado = "CONCILIADA"
+        glosa.workflow_state = "CONCILIADA"
+        glosa.valor_aceptado = nuevo
+        nota = (getattr(glosa, "numero_nota_credito", None) or "").strip()
+        if nota and abs(antes_valor - nuevo) >= 0.005:
+            revisar_la_nota.append({"glosa_id": glosa_id, "nota": nota})
+        detalle = (
+            f"Se cerró la mesa de conciliación (acta {acta}). El hospital aceptó "
+            f"{pesos_del_texto(en_el_tramite)} al responder y "
+            f"{pesos_del_texto(en_la_mesa)} en la mesa (PN-49)."
+        )
+        # Dos renglones, como los demás cambios de la glosa: el del estado sale
+        # también en el historial de estados (`/glosas/{id}/historial-workflow`).
+        cambios = []
+        if antes_estado != "CONCILIADA":
+            cambios.append(("estado", antes_estado or "—", "CONCILIADA"))
+        if abs(antes_valor - nuevo) >= 0.005:
+            cambios.append(("valor_aceptado", pesos_del_texto(antes_valor), pesos_del_texto(nuevo)))
+        for campo, antes, ahora in cambios:
+            db.add(
+                AuditLogRecord(
+                    usuario_email=(usuario or "")[:200] or None,
+                    accion=ACCION_CONCILIADA_EN_MESA,
+                    tabla="glosas",
+                    registro_id=glosa_id,
+                    campo=campo,
+                    valor_anterior=antes,
+                    valor_nuevo=ahora,
+                    detalle=detalle,
+                )
+            )
+    db.commit()
+    if conciliadas:
+        logger.info(
+            f"[MESA] mesa {mesa.id}: {len(conciliadas)} glosa(s) CONCILIADA(s), "
+            f"{len(con_pendientes)} con renglones sin decidir, por={usuario}"
+        )
+    return {
+        "conciliadas": len(conciliadas),
+        "valor_aceptado": round(total, 2),
+        "con_pendientes": len(con_pendientes),
+        "renglones_sin_glosa": renglones_sin_glosa,
+        "revisar_la_nota": revisar_la_nota,
+    }
 
 
 def reabrir(db: Any, mesa_id: int, usuario: str = "") -> dict:

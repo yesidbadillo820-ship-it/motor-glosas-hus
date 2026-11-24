@@ -33,6 +33,11 @@ def test_los_dos_formatos_de_numero_dan_lo_mismo(bruto, esperado):
         ("15/03/2024", date(2024, 3, 15)),
         ("2024-03-15 00:00:00", date(2024, 3, 15)),
         ("2024-03-15T09:30:00Z", date(2024, 3, 15)),
+        # MetaTrader 4 y 5 (el histórico del XAUUSD de los brókers).
+        ("2026.11.19", date(2026, 11, 19)),
+        ("2026.11.19 13:00", date(2026, 11, 19)),
+        # El formato europeo con puntos sigue entrando igual.
+        ("19.11.2026", date(2026, 11, 19)),
     ],
 )
 def test_formatos_de_fecha(bruto, esperado):

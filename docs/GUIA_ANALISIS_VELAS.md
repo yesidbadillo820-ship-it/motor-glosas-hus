@@ -33,6 +33,9 @@ Exporte el CSV desde su bróker o desde TradingView. Se aceptan:
 - **Separador** coma, punto y coma o tabulador (Excel en español usa `;`).
 - **Decimales** con punto o con coma: `1.234,56` y `1,234.56` entran igual.
 - **Orden** de nuevo a viejo o al revés: se reordena solo.
+- **Fechas de MetaTrader 4 y 5** (`2026.11.19`), además de las de siempre
+  (desde el 19-11-2026, cuando se armó el bot del oro: casi todos los brókers
+  de XAUUSD exportan así).
 
 Si falta una columna, el programa dice **cuál** y muestra la cabecera que
 encontró, en vez de fallar sin explicación.

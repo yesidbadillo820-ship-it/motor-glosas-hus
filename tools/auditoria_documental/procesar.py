@@ -79,6 +79,8 @@ if str(AQUI) not in sys.path:
     sys.path.insert(0, str(AQUI))
 import reconocimiento as rc  # noqa: E402
 
+rc.recordar_este_programa(__file__)
+
 VERSION = "2026-11-19"
 MIN_CARACTERES = 30  # una página «trae texto» desde 30 caracteres, como en el reconocimiento
 BLOQUE = 1024 * 1024

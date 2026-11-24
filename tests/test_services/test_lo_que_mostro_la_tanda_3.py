@@ -417,7 +417,9 @@ class TestLoQueRecibeLaIaConElContratoQueNoRegia:
             fecha_radicacion=None,
         )
         _system, user = recibido[0]
-        assert "NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)" in user
+        # 19-11-2026: la IA ya no recibe la marca, sino el aviso de la fecha.
+        assert "⚠ FALTA LA FECHA DEL SERVICIO" in user
+        assert "NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)" not in user
         assert "• Valor pactado     : $2.651.032" in user
         assert not [c for c in (r.correcciones or []) if "no se usó como pactada" in c]
 

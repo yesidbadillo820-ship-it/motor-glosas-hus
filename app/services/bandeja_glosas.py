@@ -157,7 +157,8 @@ def _iso(v) -> Optional[str]:
 
 def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     """Las glosas del gestor (o de su equipo), con la misma regla de «Mis
-    glosas» (`GlosaRepository._condiciones_de_gestor`)."""
+    glosas» (`GlosaRepository._condiciones_de_gestor`): la estricta, con el
+    equipo (PN-70)."""
     from app.repositories.glosa_repository import GlosaRepository
 
     repo = GlosaRepository(db)
@@ -165,6 +166,68 @@ def _filtro_de_quien(db: Session, usuario: UsuarioRecord):
     return or_(
         *repo._condiciones_de_gestor(usuario.email, getattr(usuario, "nombre", None), equipo)
     )
+
+
+def _para_aprobar():
+    """Los borradores del piloto automático (`auto_pilot_worker.ESTADO_CUARENTENA`):
+    la máquina los dejó listos y esperan el clic de una persona, que los libera o
+    los devuelve (PN-80, 23-11-2026)."""
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+
+    return GlosaRecord.workflow_state == ESTADO_CUARENTENA
+
+
+def es_de_quien(db: Session, usuario: UsuarioRecord, glosa_id: int) -> bool:
+    """¿La glosa es de lo que este usuario ve como «Las mías» (la regla de la
+    bandeja, con su equipo, PN-70)? Coordinación y administración, siempre."""
+    if es_coordinacion(usuario):
+        return True
+    return (
+        db.query(GlosaRecord.id)
+        .filter(GlosaRecord.id == glosa_id, _filtro_de_quien(db, usuario))
+        .first()
+        is not None
+    )
+
+
+def lo_que_decidio_el_piloto(db: Session, g: GlosaRecord) -> Optional[dict]:
+    """Lo que dejó escrito el piloto automático de un borrador: su última decisión
+    CANDIDATA en la bitácora (la regla, la confianza, el riesgo y el modelo).
+    None si la glosa no está en borradores.
+
+    El corte del OCR deja glosas en el mismo estado, sin fila CANDIDATA y con
+    «ERROR_OCR: …» en la nota: `detenida_por_ocr` lo dice. Si la glosa ya tenía
+    escrito (el corte fue al volver a analizarla), el escrito de antes se queda.
+    `se_puede_liberar` es la misma regla de `auto_pilot_worker.liberar()`: la
+    ficha no ofrece «Liberar» cuando el motor no lo dejaría. La ficha puede
+    mostrar un escrito de los conceptos o de una versión guardada, y ese no
+    cuenta: se libera el escrito de la glosa."""
+    from app.models.db import AutoPilotBitacoraRecord
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+    from app.services.pdf_service import ETIQUETA_ERROR_OCR
+
+    if g.workflow_state != ESTADO_CUARENTENA:
+        return None
+    b = (
+        db.query(AutoPilotBitacoraRecord)
+        .filter(
+            AutoPilotBitacoraRecord.glosa_id == g.id,
+            AutoPilotBitacoraRecord.decision == "CANDIDATA",
+        )
+        .order_by(AutoPilotBitacoraRecord.id.desc())
+        .first()
+    )
+    return {
+        "confianza": b.confianza if b else None,
+        "riesgo": (b.riesgo or "") if b else "",
+        "regla": (b.regla_aplicada or "") if b else "",
+        "modelo": ((b.modelo_utilizado or "") if b else "") or (g.modelo_ia or ""),
+        "cuando": _iso(b.creado_en) if b else None,
+        "nota": g.nota_workflow,
+        "detenida_por_ocr": (g.nota_workflow or "").startswith(ETIQUETA_ERROR_OCR),
+        "se_puede_liberar": not sin_dictamen_real(g.dictamen),
+    }
 
 
 def _cerrada():
@@ -178,6 +241,13 @@ def _cerrada():
             GlosaRecord.workflow_state.in_(sorted(WORKFLOW_CERRADOS)),
         ),
     )
+
+
+def _orden_de_la_bandeja() -> tuple:
+    """El orden de la lista: lo que más pronto vence arriba, lo que no tiene fecha
+    al final y, con la misma fecha, la más nueva primero. `ubicacion()` cuenta con
+    este mismo orden (T2.3)."""
+    return (_fecha_base().is_(None), _fecha_base().asc(), GlosaRecord.id.desc())
 
 
 def _fecha_base():
@@ -324,7 +394,7 @@ def _primer_motivo(texto: Optional[str]) -> Optional[str]:
     return None
 
 
-def lista(
+def _consulta_de_la_bandeja(
     db: Session,
     usuario: UsuarioRecord,
     *,
@@ -334,25 +404,23 @@ def lista(
     estado: str = "",
     veredicto: str = "",
     q: str = "",
-    pagina: int = 1,
-    por_pagina: int = 30,
     causal: str = "",
     vence: bool = False,
     vencidas: bool = False,
-) -> dict:
-    """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
-    abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
-    ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
-    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026)."""
+    para_aprobar: bool = False,
+    columnas: tuple = (),
+):
+    """La consulta de la lista de la bandeja con todos sus filtros, sin orden ni
+    página: la usan `lista()` y `ubicacion()` (T2.3 del encargo del 23-11-2026), para
+    que la página que dice el motor sea la misma que muestra la lista. Devuelve la
+    consulta y el alcance que de verdad se aplicó."""
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
 
-    por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
-    pagina = max(1, int(pagina or 1))
-    query = (
-        db.query(GlosaRecord).options(load_only(*_COLUMNAS_LISTA)).filter(_NO_OCULTA_POR_DUPLICADA)
-    )
+    query = db.query(GlosaRecord)
+    if columnas:
+        query = query.options(load_only(*columnas))
+    query = query.filter(_NO_OCULTA_POR_DUPLICADA)
 
-    ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
     query, alcance = _de_quien(db, usuario, query, alcance)
 
     cerrada = _cerrada()
@@ -380,16 +448,27 @@ def lista(
         query = query.filter(_por_vencer())
     if vencidas:
         query = query.filter(_vencidas())
+    if para_aprobar:
+        query = query.filter(_para_aprobar())
     if veredicto in (veredicto_guardado.LISTO, veredicto_guardado.NO_LISTO):
         query = query.filter(GlosaRecord.veredicto_radicar == veredicto)
     elif veredicto == "SIN":
         query = query.filter(GlosaRecord.veredicto_radicar.is_(None))
-    if q.strip():
-        patron = f"%{q.strip()}%"
+    texto = q.strip()
+    # F3 (revisión del 20-11-2026, 3.3: «No busca por código de glosa»):
+    # «#8814» es el número de la glosa, el que sale en la ficha («Glosa
+    # #8814»): esa sola, y solo si es de lo que este usuario ve. Lo demás
+    # busca también en el NIT de la entidad.
+    numero = texto[1:].strip() if texto.startswith("#") else ""
+    if re.fullmatch(r"[0-9]{1,12}", numero):
+        query = query.filter(GlosaRecord.id == int(numero))
+    elif texto:
+        patron = f"%{texto}%"
         condiciones = [
             GlosaRecord.factura.ilike(patron),
             GlosaRecord.numero_radicado.ilike(patron),
             GlosaRecord.consecutivo_dgh.ilike(patron),
+            GlosaRecord.tercero_nit.ilike(patron),
         ]
         # Buscar por paciente solo donde el nombre se ve (la regla de
         # `_puede_ver_paciente`): si no, el gestor confirmaría el nombre de
@@ -398,6 +477,51 @@ def lista(
         if usuario.rol != ROL_VIEWER:
             condiciones.append(and_(GlosaRecord.paciente.ilike(patron), _ve_al_paciente(usuario)))
         query = query.filter(or_(*condiciones))
+
+    return query, alcance
+
+
+def lista(
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    vista: str = "abiertas",
+    entidad: str = "",
+    estado: str = "",
+    veredicto: str = "",
+    q: str = "",
+    pagina: int = 1,
+    por_pagina: int = 30,
+    causal: str = "",
+    vence: bool = False,
+    vencidas: bool = False,
+    para_aprobar: bool = False,
+) -> dict:
+    """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
+    abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
+    ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
+    ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026).
+    `para_aprobar`: los borradores del piloto automático, que esperan el clic
+    de una persona (PN-80, 23-11-2026)."""
+    por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
+    pagina = max(1, int(pagina or 1))
+    ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
+    query, alcance = _consulta_de_la_bandeja(
+        db,
+        usuario,
+        alcance=alcance,
+        vista=vista,
+        entidad=entidad,
+        estado=estado,
+        veredicto=veredicto,
+        q=q,
+        causal=causal,
+        vence=vence,
+        vencidas=vencidas,
+        para_aprobar=para_aprobar,
+        columnas=_COLUMNAS_LISTA,
+    )
 
     total = query.count()
     # Lo glosado de TODO lo filtrado (no solo de la página), en una consulta:
@@ -414,11 +538,7 @@ def lista(
         # Es la misma fecha base de `dias_vivos`: la recepción y, sin ella, la
         # radicación de la factura (antes una glosa sin recepción quedaba al
         # final aunque su plazo, contado desde la radicación, ya corriera).
-        query.order_by(
-            _fecha_base().is_(None),
-            _fecha_base().asc(),
-            GlosaRecord.id.desc(),
-        )
+        query.order_by(*_orden_de_la_bandeja())
         .offset((pagina - 1) * por_pagina)
         .limit(por_pagina)
         .all()
@@ -669,7 +789,109 @@ def abiertas_y_plazos(todas, con_ids: int = 0) -> dict:
     }
 
 
+def ubicacion(
+    db: Session, usuario: UsuarioRecord, glosa_id: int, *, por_pagina: int = 30, **filtros
+) -> dict:
+    """En qué página de la lista cae una glosa, con los filtros y el orden de la lista
+    (T2.3 del encargo del 23-11-2026). Así un enlace con `pagina=1&glosa=…` puede
+    mostrar la fila de una glosa que está en otra página.
+
+    `pagina` es 0 si la glosa no está en esa lista: otra pestaña, otro filtro, o no
+    es de lo que este usuario ve. Cuenta las filas que van antes, con el mismo orden
+    de `_orden_de_la_bandeja()`, en dos consultas y sin traer la lista.
+    """
+    por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
+    query, _ = _consulta_de_la_bandeja(db, usuario, **filtros)
+    total = query.count()
+    base = _fecha_base()
+    fila = (
+        query.filter(GlosaRecord.id == glosa_id)
+        .with_entities(GlosaRecord.id, base.label("base"))
+        .order_by(None)
+        .first()
+    )
+    if fila is None:
+        return {"pagina": 0, "total": total, "por_pagina": por_pagina}
+    if fila.base is not None:
+        antes = query.filter(
+            or_(
+                and_(base.isnot(None), base < fila.base),
+                and_(base == fila.base, GlosaRecord.id > glosa_id),
+            )
+        )
+    else:
+        antes = query.filter(or_(base.isnot(None), GlosaRecord.id > glosa_id))
+    return {"pagina": antes.count() // por_pagina + 1, "total": total, "por_pagina": por_pagina}
+
+
+# ── La caché del resumen (T4.3 del encargo del 23-11-2026) ─────────────────
+#
+# El resumen se pide al abrir la bandeja, al abrir Inicio y en cada cambio de
+# filtro, y cada vez contaba todo de nuevo. Ahora se guarda 30 segundos en la
+# memoria del proceso. La caché guarda el resultado: no cambia la forma de contar.
+# - La llave lleva QUIÉN pregunta, no solo el alcance y la entidad: el gestor ve
+#   lo suyo aun en «Todas», y con la llave del encargo le saldrían las cifras de
+#   otro. Lleva también la base, para que dos bases no compartan cifras.
+# - Cualquier cambio a una glosa que pase por el motor la borra al confirmarse
+#   (los oyentes de abajo): responder, radicar, calificar, borrar, reasignar,
+#   subir glosas nuevas y los cambios en lote. Así la cifra cambia de inmediato.
+# - Con varios procesos, cada uno tiene su copia: el cambio que haga uno, el otro
+#   lo ve a los 30 segundos. En el PC de cartera el motor corre en un solo proceso.
+RESUMEN_SEGUNDOS = 30.0
+_resumen_guardado: dict[tuple, tuple[float, dict]] = {}
+_resumen_candado = threading.Lock()
+_resumen_generacion = 0
+
+
+def olvidar_resumen() -> None:
+    """Borra las cifras guardadas. Lo llaman los oyentes al confirmarse un cambio
+    a una glosa (y las pruebas, entre una y otra)."""
+    global _resumen_generacion
+    with _resumen_candado:
+        _resumen_guardado.clear()
+        _resumen_generacion += 1
+
+
+def _llave_del_resumen(db: Session, usuario, alcance: str, entidad: str) -> tuple:
+    try:
+        base = id(db.get_bind())
+    except Exception:  # noqa: BLE001 — sin base conocida, igual se separa por sesión
+        base = id(db)
+    return (
+        base,
+        getattr(usuario, "id", None),
+        (getattr(usuario, "email", "") or "").strip().lower(),
+        (getattr(usuario, "rol", "") or "").strip().upper(),
+        alcance,
+        entidad or "",
+    )
+
+
 def resumen(
+    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
+) -> dict:
+    """Las cifras de Inicio y de la bandeja, guardadas 30 segundos (T4.3). Las
+    cuenta `_resumen_sin_cache`."""
+    import copy
+    import time
+
+    llave = _llave_del_resumen(db, usuario, alcance, entidad)
+    ahora = time.monotonic()
+    with _resumen_candado:
+        guardado = _resumen_guardado.get(llave)
+        generacion = _resumen_generacion
+    if guardado is not None and ahora - guardado[0] < RESUMEN_SEGUNDOS:
+        return copy.deepcopy(guardado[1])
+    datos = _resumen_sin_cache(db, usuario, alcance=alcance, entidad=entidad)
+    with _resumen_candado:
+        # Si mientras se contaba se confirmó un cambio, estas cifras ya son viejas:
+        # se devuelven, pero no se guardan.
+        if generacion == _resumen_generacion:
+            _resumen_guardado[llave] = (ahora, copy.deepcopy(datos))
+    return datos
+
+
+def _resumen_sin_cache(
     db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
 ) -> dict:
     """Las cifras de Inicio (maqueta de Stitch del 29-10-2026), con la MISMA
@@ -734,6 +956,16 @@ def resumen(
     # de conciliación (por eso no cuentan como abiertas en «Mi día»). Inicio
     # las pone en «Lo primero de hoy» (Yesid, 29-10-2026: «que tenga cosas
     # mas importantes»).
+    # Los borradores del piloto automático, para aprobar (PN-80, 23-11-2026).
+    n_aprobar, valor_aprobar = (
+        todas.filter(_para_aprobar())
+        .with_entities(
+            func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
+        )
+        .order_by(None)
+        .one()
+    )
+
     ratificadas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     ratificadas, _ = _de_quien(db, usuario, ratificadas, alcance)
     n_ratif, valor_ratif = (
@@ -764,6 +996,7 @@ def resumen(
             "con_escrito": int(n_sin_con_escrito or 0),
         },
         "ratificadas": {"glosas": int(n_ratif or 0), "valor": float(valor_ratif or 0)},
+        "para_aprobar": {"glosas": int(n_aprobar or 0), "valor": float(valor_aprobar or 0)},
         "entidades_con_abiertas": barras["entidades_con_abiertas"],
         "por_entidad": barras["entidades"],
         "total_entidades": barras["total_entidades"],
@@ -891,7 +1124,18 @@ def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str
     está vacío, el de sus conceptos; si tampoco, la última versión guardada
     (`dictamen_versiones`). Nada se inventa: sin ninguno, vacío."""
     from app.models.db import DictamenVersionRecord
+    from app.services import respuesta_del_concepto
 
+    # 23-11-2026 (PN-82): si sus conceptos se contestaron después que el escrito
+    # propio (o no tiene escrito propio), manda lo de los conceptos: «siempre
+    # dejar el concepto mas reciente».
+    if conceptos and respuesta_del_concepto.manda_lo_de_los_conceptos(g, conceptos):
+        partes = [
+            c.dictamen_html
+            for c in conceptos
+            if veredicto_guardado.tiene_texto(getattr(c, "dictamen_html", None))
+        ]
+        return "\n".join(partes), "los conceptos de la glosa"
     if veredicto_guardado.tiene_texto(g.dictamen):
         return g.dictamen, None
     partes = [
@@ -911,6 +1155,39 @@ def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str
             cuando = v.creado_en.strftime("%d/%m/%Y") if v.creado_en else ""
             return v.dictamen_html, ("la versión guardada del " + cuando).strip()
     return "", None
+
+
+#: «Marcada respondida» para «Marcar radicada» (PN-69): la glosa pasó por
+#: «Marcar respondida» (RESPONDIDA, y RADICADA_EN_EPS, que solo viene después
+#: en `workflow_service`) o su escrito ya se aprobó (APROBADA).
+_MARCADA_RESPONDIDA = frozenset({"RESPONDIDA", "RADICADA_EN_EPS", "APROBADA"})
+
+
+def _marcada_respondida(g: Any) -> bool:
+    return (g.estado or "").upper() in _MARCADA_RESPONDIDA or (
+        g.workflow_state or ""
+    ).upper() in _MARCADA_RESPONDIDA
+
+
+def _con_respuesta(g: Any, texto: str) -> bool:
+    """La regla de `tiene_respuesta` con el texto del escrito ya leído (la
+    ficha lo tiene a mano y no lo vuelve a buscar)."""
+    return _marcada_respondida(g) or (bool(texto) and escrito_pendiente(texto) is None)
+
+
+def tiene_respuesta(db: Session, g: GlosaRecord) -> bool:
+    """Si la glosa tiene respuesta en el motor (PN-69, 20-11-2026): un escrito
+    guardado que no sea el letrero de «pendiente», o la marca de respondida.
+
+    Sin ninguna de las dos, «Marcar radicada» pide el motivo. Es el caso de F-10
+    en la revisión del 20-11: «no haya escrito ni se haya marcado respondida».
+    El botón no se esconde (PN-04): lo radicado a mano con una respuesta escrita
+    por fuera del motor solo entra por ahí (P-192)."""
+    if _marcada_respondida(g):
+        return True
+    conceptos = db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.glosa_id == g.id).all()
+    escrito, _ = _escrito_guardado(db, g, conceptos)
+    return _con_respuesta(g, _texto_plano(escrito))
 
 
 def codigo_de_respuesta(g: Any, escrito: str) -> dict:
@@ -1029,6 +1306,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
             # Para los botones de la ficha (los mismos de «Mis glosas»).
             "workflow_state": g.workflow_state,
+            # Sin respuesta, «Marcar radicada» pide el motivo (PN-69).
+            "con_respuesta": _con_respuesta(g, texto),
             "auditor_email": g.auditor_email,
             "numero_nota_credito": g.numero_nota_credito,
         },
@@ -1058,6 +1337,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
                 [g.codigo_glosa] + [c["codigo"] for c in conceptos],
             ),
         },
+        # PN-80: si es un borrador del piloto automático, lo que decidió.
+        "piloto": lo_que_decidio_el_piloto(db, g),
         "veredicto": dict(
             veredicto_guardado.leer(g),
             confianza=g.confianza_score,
@@ -1557,3 +1838,44 @@ def glosa_o_error(db: Session, glosa_id: int) -> GlosaRecord:
     if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
         raise GlosaNoEncontrada("Esa glosa no existe.")
     return g
+
+
+# ── Los oyentes que borran la caché del resumen (T4.3) ──────────────────────
+def _toca_glosas(estado) -> bool:
+    mapeo = getattr(estado, "bind_mapper", None)
+    return mapeo is not None and mapeo.class_ is GlosaRecord
+
+
+def _anotar_cambio_de_glosas(session, flush_context) -> None:
+    if any(isinstance(o, GlosaRecord) for o in (*session.new, *session.dirty, *session.deleted)):
+        session.info["bandeja_cambio_glosas"] = True
+
+
+def _anotar_cambio_en_lote(orm_execute_state) -> None:
+    if (
+        orm_execute_state.is_insert or orm_execute_state.is_update or orm_execute_state.is_delete
+    ) and _toca_glosas(orm_execute_state):
+        orm_execute_state.session.info["bandeja_cambio_glosas"] = True
+
+
+def _olvidar_si_cambiaron(session) -> None:
+    if session.info.pop("bandeja_cambio_glosas", False):
+        olvidar_resumen()
+
+
+def _descartar_al_deshacer(session, *args) -> None:
+    session.info.pop("bandeja_cambio_glosas", None)
+
+
+def _poner_oyentes() -> None:
+    from sqlalchemy import event
+
+    if event.contains(Session, "after_commit", _olvidar_si_cambiaron):
+        return
+    event.listen(Session, "after_flush", _anotar_cambio_de_glosas)
+    event.listen(Session, "do_orm_execute", _anotar_cambio_en_lote)
+    event.listen(Session, "after_commit", _olvidar_si_cambiaron)
+    event.listen(Session, "after_rollback", _descartar_al_deshacer)
+
+
+_poner_oyentes()

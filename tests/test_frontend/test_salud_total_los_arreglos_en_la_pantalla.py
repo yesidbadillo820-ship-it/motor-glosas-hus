@@ -490,6 +490,6 @@ def test_a_consulta_ya_no_le_sale_en_el_menu():
     menu = V2_BASE[V2_BASE.index("var MENU = [") :]
     menu = menu[: menu.index("];")]
     assert (
-        "{ id: 'salud-total', g: 'prueba', t: 'Salud Total', ico: 'corazon', gestor: true, sinConsulta: true }"
+        "{ id: 'salud-total', g: 'enviar', t: 'Salud Total', ico: 'corazon', gestor: true, sinConsulta: true }"
         in menu
     )

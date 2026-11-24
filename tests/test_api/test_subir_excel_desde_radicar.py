@@ -36,6 +36,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.models.db import LoteRecord, UsuarioRecord
 from app.services import lotes_service, perfiles_lote
+from tests.asignaciones_de_prueba import asignar
 from tests.test_services.test_lotes_service import excel_bytes
 
 RAIZ = Path(__file__).resolve().parent.parent.parent
@@ -85,6 +86,8 @@ def cliente(db_session, monkeypatch):
     u = UsuarioRecord(id=1, email="auditor@hus.gov.co", nombre="A", rol="AUDITOR", activo=1)
     app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
     app.dependency_overrides[get_usuario_actual] = lambda: u
+    # PN-65: el gestor sube las respuestas de SUS facturas (las de los Excel de prueba).
+    asignar(db_session, u.email, ["HUS100", "HUS200", "HUS0000452150", "HUS0000460001"])
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

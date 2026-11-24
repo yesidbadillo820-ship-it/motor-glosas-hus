@@ -1687,6 +1687,89 @@ def fecha_que_esta_en_el_futuro(fecha_radicacion, fecha_recepcion, hoy=None) -> 
     return None
 
 
+# 19-11-2026 (PN-60). La fecha de recepción ya no se pide: cambia PN-51 y PN-55,
+# del mismo día. Yesid: «quitar lo de las fechas mejor que no sea obligatorio
+# colocarla en su lugar como yo subo el excel ya deberia leer la fecha y
+# traerla automaticamente». Si no viene, el motor la busca en el libro de
+# recepción que ya se subió, con las reglas de PN-53, ANTES de armar el escrito:
+# con ella el escrito también cuenta si la entidad glosó tarde. La que se
+# escribe a mano manda.
+FACTURA_SIN_CONFIRMAR_PARA_LA_FECHA = (
+    "La factura se leyó del texto y no está confirmada: escríbala en «N° Factura» "
+    "para que el motor busque la fecha en el libro."
+)
+
+
+def buscar_la_fecha_en_el_libro(db, data, texto: str = ""):
+    """(hallazgo, motivo): la fecha del libro para la glosa que llegó sin ella.
+
+    `hallazgo` trae la fecha y la glosa del libro de donde salió, o es None.
+    `motivo` dice, en claro, por qué no se encontró. No cambia nada.
+    """
+    from app.services import fecha_de_recepcion_del_libro as _fechas
+
+    if getattr(data, "fecha_recepcion", None) is not None:
+        return None, ""
+    # La que el motor leyó de un rótulo del texto y no está confirmada puede ser
+    # la OTRA factura (la que la entidad nombra en una FA2702): no se usa.
+    if getattr(data, "factura_por_confirmar", False):
+        return None, FACTURA_SIN_CONFIRMAR_PARA_LA_FECHA
+    causales = causales_del_texto(texto)
+    try:
+        h = _fechas.fecha_para(
+            db,
+            factura=getattr(data, "numero_factura", "") or "",
+            etapa=getattr(data, "etapa", "") or "",
+            codigo_glosa=causales[0] if len(causales) == 1 else "",
+            valor_objetado=objetado_del_texto(texto),
+        )
+    except Exception as e:  # noqa: BLE001 — sin la búsqueda sigue sin fecha, como antes
+        logger.warning(f"[FECHA-LIBRO] no se pudo buscar la fecha en el libro: {e}")
+        return None, "No se pudo mirar el libro de recepción."
+    if not h.fecha:
+        return None, h.motivo
+    dia = date.fromisoformat(h.fecha)
+    radicacion = getattr(data, "fecha_radicacion", None)
+    if radicacion and dia < radicacion:
+        return None, (
+            f"La fecha del libro ({dia:%d/%m/%Y}) es anterior a la radicación de la "
+            f"factura ({radicacion:%d/%m/%Y}): no se usó."
+        )
+    return h, ""
+
+
+def avisar_de_la_fecha(
+    db, resultado, hallazgo, motivo: str, quien: str, puesta: bool = False
+) -> None:
+    """Después de guardar (PN-60): lo que se le dice al gestor sale de lo que
+    pasó al guardar. `puesta` es True solo si el motor le puso a la glosa la
+    fecha del libro (una fila que ya tenía la suya no cuenta). Entonces queda
+    en «Auditoría» con la glosa de donde salió. Si la glosa quedó sin fecha,
+    se dice por qué."""
+    from app.models.db import GlosaRecord as _GR
+    from app.services import fecha_de_recepcion_del_libro as _fechas
+
+    gid = getattr(resultado, "glosa_id", None)
+    if not gid:
+        return
+    try:
+        guardada = db.query(_GR.fecha_recepcion).filter(_GR.id == gid).scalar()
+        dia = _fechas._dia_de_calendario(guardada)
+        aviso = ""
+        if dia is None:
+            aviso = _fechas.QUEDA_SIN_FECHA.format(motivo=motivo or _fechas.SIN_LIBRO)
+        elif puesta and hallazgo is not None and hallazgo.fecha == dia.isoformat():
+            db.add(_fechas.nota_de_la_fecha(gid, hallazgo, quien=quien, regla="PN-60"))
+            db.commit()
+            aviso = _fechas.TOMADA_DEL_LIBRO.format(
+                fecha=f"{dia:%d/%m/%Y}", de_la_glosa=hallazgo.de_la_glosa
+            )
+        if aviso:
+            resultado.correcciones = list(getattr(resultado, "correcciones", None) or []) + [aviso]
+    except Exception as e:  # noqa: BLE001 — un aviso no tumba un análisis ya guardado
+        logger.warning(f"[FECHA-LIBRO] glosa {gid}: no se pudo avisar de la fecha: {e}")
+
+
 # Los textos con que se niega la plata que no se adivina (MP-08). Son los
 # mismos en /analizar y en «Re-analizar» (`glosas._frenar_plata_del_reanalisis`).
 FALTA_CUANTO_SE_ACEPTA = "Para aceptar una parte, escriba cuánto se acepta (más de $0)."
@@ -2040,6 +2123,7 @@ async def _persistir_y_responder(
     current_user,
     req_id: str,
     concepto_id: Optional[str] = None,
+    fecha_del_libro: Optional[dict] = None,
 ):
     """Cierra el flujo: aplica banner de tarifa, decide estado, construye
     dictamen final, persiste GlosaRecord, guarda snapshot de versión.
@@ -2171,7 +2255,7 @@ async def _persistir_y_responder(
         if str(concepto_id or "").strip():
             logger.info(
                 f"[{req_id}] [ANTI-DUP] renglón {concepto_id} de la factura "
-                f"{numero_factura}: fila propia, no se reutiliza ninguna"
+                f"{numero_factura}: fila propia, la que contesta ese concepto (PN-82)"
             )
         else:
             # La factura que el motor sacó del texto y está por confirmar no
@@ -2193,6 +2277,45 @@ async def _persistir_y_responder(
             )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
+
+    # 23-11-2026 (PN-82) — UNA FACTURA, UNA GLOSA. Yesid, con la HUS0000574652
+    # tres veces en la bandeja: «el motor debe reconocer la factura no duplicarla
+    # y siempre dejar el concepto mas reciente». Si este análisis contesta un
+    # concepto de la glosa del libro (el que escogió en la caja de conceptos, o
+    # el renglón del DGH pegado que nombra su número), la fila es la que ya
+    # contesta ESE concepto, o la más nueva de las que lo contestaban aparte con
+    # este mismo texto. Solo si no hay ninguna, sale una nueva. Al final,
+    # `respuesta_del_concepto.entregar` deja el escrito en el concepto y oculta
+    # esta fila: la que sale en la bandeja es la del libro.
+    from app.services import respuesta_del_concepto as _rdc
+
+    concepto_del_libro = None
+    ya_lo_contestaban: list = []
+    _estado_previo: dict = {}
+    try:
+        concepto_del_libro = (
+            _rdc.concepto_de_la_glosa_del_libro(db, concepto_id)
+            if str(concepto_id or "").strip()
+            else _rdc.concepto_que_nombra_el_texto(db, tabla_excel, numero_factura)
+        )
+        if concepto_del_libro is not None:
+            ya_lo_contestaban = _rdc.las_que_ya_lo_contestaban(
+                db, concepto_del_libro, tabla_excel, etapa
+            )
+            existente = _rdc.glosa_que_lo_contesta(db, concepto_del_libro) or (
+                ya_lo_contestaban[0] if ya_lo_contestaban else None
+            )
+            if existente is not None:
+                _estado_previo = {existente.id: existente.estado or ""}
+            logger.info(
+                f"[{req_id}] [PN-82] concepto {concepto_del_libro.id} de la glosa "
+                f"GL-{concepto_del_libro.glosa_id} del libro: "
+                f"{'reescribe GL-' + str(existente.id) if existente else 'glosa nueva'}"
+                f"{', y ' + str(len(ya_lo_contestaban)) + ' que salían aparte' if ya_lo_contestaban else ''}"
+            )
+    except Exception as _e_con:  # sin el concepto se guarda como siempre
+        logger.warning(f"[{req_id}] [PN-82] no se pudo ver el concepto: {_e_con}")
+        concepto_del_libro, ya_lo_contestaban, _estado_previo = None, [], {}
 
     _conf_score, _conf_nivel = _confianza_para_guardar(resultado)
 
@@ -2228,6 +2351,9 @@ async def _persistir_y_responder(
         # el campo vacío, la que ya tenía su factura la conserva.
         if numero_factura and not (existente.factura or "").strip():
             existente.factura = numero_factura
+        # PN-82: desde ya dice qué concepto contesta (así no vuelve a la vista).
+        if concepto_del_libro is not None:
+            existente.responde_concepto_id = concepto_del_libro.id
         existente.valor_objetado = val_obj
         existente.valor_aceptado = val_ac
         # El estado, el código y el sello, con la misma regla de re-analizar
@@ -2254,8 +2380,14 @@ async def _persistir_y_responder(
         # 10-11-2026: un relleno («N/A», «PACIENTE NO IDENTIFICADO…») no pisa el
         # nombre que traía la glosa (glosa_service.paciente_a_guardar).
         existente.paciente = paciente_a_guardar(resultado.paciente, existente.paciente)
+        # La escrita a mano se pone como siempre. La del libro (PN-60) solo si la
+        # fila no tenía ninguna: no pisa la suya.
         if data and getattr(data, "fecha_recepcion", None):
-            existente.fecha_recepcion = data.fecha_recepcion
+            if fecha_del_libro is None:
+                existente.fecha_recepcion = data.fecha_recepcion
+            elif existente.fecha_recepcion is None:
+                existente.fecha_recepcion = data.fecha_recepcion
+                fecha_del_libro["puesta"] = True
         # La de radicación, solo si la fila no la tiene: la que trajo la
         # importación de recepción no se pisa. Si la del formulario es otra,
         # queda la guardada, se deja constancia en el registro del servidor y
@@ -2307,7 +2439,11 @@ async def _persistir_y_responder(
             concepto_glosa=_concepto_glosa(resultado.codigo_glosa),
             fecha_recepcion=data.fecha_recepcion,
             fecha_radicacion_factura=_radicacion_del_formulario,
+            # PN-82: nace diciendo qué concepto contesta, y oculta.
+            responde_concepto_id=concepto_del_libro.id if concepto_del_libro is not None else None,
         )
+        if fecha_del_libro is not None:
+            fecha_del_libro["puesta"] = True
 
     # El LISTO / NO LISTO queda guardado con la huella del escrito (29-10-2026,
     # paso 3.1 del plan de la página nueva): la bandeja lo muestra sin
@@ -2357,6 +2493,26 @@ async def _persistir_y_responder(
         )
 
     logger.info(f"[{req_id}] Glosa guardada ID={glosa.id} | estado={estado}")
+
+    # PN-82: el escrito queda en su concepto, esta fila se oculta (y las que lo
+    # contestaban aparte), y la glosa del libro queda al día. Si falla, el
+    # análisis ya está guardado: la pantalla no dice dónde quedó, y ya.
+    _glosa_del_libro = None
+    if concepto_del_libro is not None:
+        try:
+            _glosa_del_libro = _rdc.entregar(
+                db,
+                glosa,
+                concepto_del_libro,
+                quien=current_user.email,
+                rol=getattr(current_user, "rol", "") or "",
+                nombre=getattr(current_user, "nombre", "") or "",
+                otras=ya_lo_contestaban,
+                antes=_estado_previo,
+            )
+        except Exception as _e_ent:
+            db.rollback()
+            logger.warning(f"[{req_id}] [PN-82] no quedó en su concepto: {_e_ent}")
 
     # ── Expediente: la verificación contractual queda REGISTRADA ─────────
     # Regla del Contrato de Construcción: nada está terminado si no queda en
@@ -2433,6 +2589,10 @@ async def _persistir_y_responder(
     resultado.tipo = tipo_final
     resultado.dictamen = dictamen_final
     resultado.glosa_id = glosa.id
+    if _glosa_del_libro:
+        from app.models.schemas import GlosaDelLibro
+
+        resultado.glosa_del_libro = GlosaDelLibro(**_glosa_del_libro)
     if _aviso_de_fechas:
         resultado.correcciones = list(resultado.correcciones or []) + [_aviso_de_fechas]
     # La otra fila sin factura del mismo texto, si quedó aparte (segunda vuelta
@@ -2489,12 +2649,30 @@ def _por_que_no_alcanza_los_soportes() -> Optional[str]:
     return None if mirada.existe else mirada.motivo
 
 
+def _la_factura_no_tiene_soportes(factura: Optional[str]) -> bool:
+    """True solo si el archivo de soportes dice que esa factura NO tiene ninguno.
+
+    «Todavía se está armando el índice», «no se pudo mirar» o «contestó algo
+    raro» no son «no tiene»: con esos no se frena (`soportes_contrato`). Sin el
+    número de la factura tampoco: el motor puede sacarlo del texto de la glosa.
+    """
+    from app.services.soportes_contrato import EstadoSoportes, leer_soportes
+
+    if not str(factura or "").strip():
+        return False
+    try:
+        return leer_soportes(str(factura)).estado == EstadoSoportes.SIN_SOPORTES
+    except Exception:  # noqa: BLE001 — sin poder mirar no se frena
+        return False
+
+
 def _fijar_preferencia_ia(
     modo_ia: Optional[str],
     modelo_groq: Optional[str],
     current_user,
     req_id: str,
     con_adjuntos: bool = False,
+    factura: Optional[str] = None,
 ) -> None:
     """MP-06 (19-10-2026, «P-77 - si»): lo escogido para este análisis.
 
@@ -2504,6 +2682,8 @@ def _fijar_preferencia_ia(
 
     `con_adjuntos`: el gestor adjuntó a mano los PDF del caso. Sin ellos, y sin
     alcanzar el servidor de soportes, la IA de pago tampoco se lanza (PN-44).
+    Tampoco si el servidor contesta pero la factura no tiene ningún soporte en
+    él (PN-57): no hay soporte que leer.
     """
     from app.services import modelos_groq, preferencia_ia
     from app.services.estado_ia_modelos import es_admin
@@ -2544,6 +2724,19 @@ def _fijar_preferencia_ia(
                 f"lea los soportes del caso.{' ' + dicho if dicho else ''} Adjunte los PDF del "
                 "caso o espere a que el servidor conteste. Con «Automático» el análisis sale "
                 "como siempre.",
+            )
+        # 19-11-2026 (PN-57, respuesta de Yesid a P-226): «Mismo aviso que cuando
+        # el servidor no contesta: sin soportes que leer no se gasta la IA cara».
+        if _la_factura_no_tiene_soportes(factura):
+            from app.core.errores_para_el_auditor import CODIGO_SIN_SERVIDOR
+
+            raise HTTPException(
+                CODIGO_SIN_SERVIDOR,
+                "El análisis con la IA de pago no se lanzó y no se gastó nada. El servidor de "
+                f"soportes contesta, pero la factura {factura} no tiene ningún soporte guardado "
+                "en él, y no se adjuntó ningún PDF: la IA de pago es para que lea los soportes "
+                "del caso, y no tendría ninguno que leer. Adjunte los PDF del caso. Con "
+                "«Automático» el análisis sale como siempre.",
             )
     modo, modelo = preferencia_ia.fijar(modo_ia, modelo_groq, es_admin=admin, cadena=cadena)
     if pidio_pago and not admin:
@@ -2634,7 +2827,9 @@ async def analizar_async(
     _overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
     # Se fija ANTES de crear la tarea: `create_task` copia el contexto.
     try:
-        _fijar_preferencia_ia(modo_ia, modelo_groq, current_user, _tid, bool(_archivos))
+        _fijar_preferencia_ia(
+            modo_ia, modelo_groq, current_user, _tid, bool(_archivos), numero_factura
+        )
     except HTTPException as e:
         # El análisis no arrancó: su número no queda «en curso» media hora.
         _res.cerrar_error(_tid, str(e.detail), e.status_code)
@@ -2961,7 +3156,6 @@ def _procesar_una_masiva(
             job_id, {**base, "estado": "error", "error": "fila sin texto de glosa"}, es_error=True
         )
         return
-
     _fab_db = overrides.get(get_db, get_db)
     _fab_svc = overrides.get(get_glosa_service, get_glosa_service)
     _gen_db = _fab_db()
@@ -3220,6 +3414,7 @@ async def analizar(
         current_user,
         trace_id or "",
         any(a is not None and a.filename for a in archivos or []),
+        numero_factura,
     )
     return await _analizar_impl(
         eps=eps,
@@ -3997,6 +4192,19 @@ async def _analizar_impl(
                     }
                 )
 
+        # PN-60: sin fecha de recepción, la del libro, antes de armar el escrito.
+        # Aquí, y no antes: la factura ya es la del campo o la que se rescató de
+        # la fila (campo vacío y campo lleno tienen que dar lo mismo).
+        _fecha_del_libro, _sin_fecha_porque = buscar_la_fecha_en_el_libro(db, data, tabla_excel)
+        # El guardado dice si de verdad la puso (una fila que ya tenía la suya no).
+        _puesta = {"puesta": False} if _fecha_del_libro is not None else None
+        if _fecha_del_libro is not None:
+            data.fecha_recepcion = date.fromisoformat(_fecha_del_libro.fecha)
+            logger.info(
+                f"[{req_id}] [FECHA-LIBRO] fecha de recepción {_fecha_del_libro.fecha} "
+                f"tomada del libro (GL-{_fecha_del_libro.de_la_glosa})"
+            )
+
         # La nota crédito o el veredicto de la fila que se va a reutilizar,
         # apenas se sabe la factura: antes del OCR de los soportes, del auditor
         # forense y de la IA (tercera revisión del 19-10). Solo si la fila no
@@ -4125,6 +4333,15 @@ async def _analizar_impl(
             current_user,
             req_id,
             concepto_id=concepto_id,
+            fecha_del_libro=_puesta,
+        )
+        avisar_de_la_fecha(
+            db,
+            respuesta,
+            _fecha_del_libro,
+            _sin_fecha_porque,
+            current_user.email or "",
+            puesta=bool(_puesta and _puesta.get("puesta")),
         )
         _publicar_progreso(
             _tid,

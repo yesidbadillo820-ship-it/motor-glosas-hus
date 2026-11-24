@@ -100,6 +100,8 @@ def _glosa(gid: int, dictamen, estado: str = "RADICADA") -> GlosaRecord:
         estado=estado,
         dictamen=dictamen,
         modelo_ia="importacion_recepcion",
+        # PN-58 (19-11-2026): la que está en $0 espera su valor y no va a la IA.
+        valor_objetado=125_000,
     )
 
 

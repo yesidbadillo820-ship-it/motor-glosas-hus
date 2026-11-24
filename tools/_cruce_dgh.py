@@ -1027,14 +1027,23 @@ def avisos_de_valor(
 
     **No cambia el archivo**: el archivo lleva el 100% de los renglones, como
     manda la regla. Sólo le avisa al auditor para que lo reclame.
+
+    Si la glosa repetida va con códigos distintos y cada uno cabe solo en el
+    servicio, el aviso lo dice: DGH junta por servicio y glosa (P-82), y el
+    archivo las lleva todas (Yesid, 23-11-2026: «Dejar las dos glosas»).
     """
     if not servicios_dgh:
         return []
     glosado: dict[tuple[str, str], int] = defaultdict(int)
+    por_glosa: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for r in renglones:
         cod = str(r.get("slnserpro") or "").strip()
         if cod:
-            glosado[(str(r.get("factura") or ""), cod)] += int(r.get("valor") or 0)
+            clave = (str(r.get("factura") or ""), cod)
+            glosado[clave] += int(r.get("valor") or 0)
+            glosa = str(r.get("codigo_glosa") or "").strip().upper()
+            if glosa:
+                por_glosa[clave][glosa] += int(r.get("valor") or 0)
 
     avisos: list[str] = []
     for (factura, cod), suma in sorted(glosado.items()):
@@ -1043,11 +1052,19 @@ def avisos_de_valor(
             linea.valor for linea in servicios_dgh.get(factura, []) if variantes & linea.codigos
         )
         if facturado and suma > facturado:
-            avisos.append(
+            aviso = (
                 f"{factura} · servicio {cod}: la entidad objeta ${suma:,} y el hospital "
                 f"facturó ${facturado:,} — ${suma - facturado:,} de más. Revisar si "
                 "glosaron dos veces el mismo renglón."
             )
+            glosas = por_glosa.get((factura, cod), {})
+            if len(glosas) > 1 and all(v <= facturado for v in glosas.values()):
+                aviso += (
+                    f" Van con códigos de glosa distintos ({' y '.join(sorted(glosas))}) y "
+                    "cada uno cabe solo en el servicio: DGH junta por servicio y glosa, así "
+                    "que el archivo las lleva todas."
+                )
+            avisos.append(aviso)
     return avisos
 
 
@@ -1189,10 +1206,19 @@ def _columnas_reporte(entidad: str) -> tuple[tuple[str, int], ...]:
     )
 
 
-def escribir_reporte_cruce(trazas: list[dict], salida: Path, entidad: str = "la entidad") -> None:
+def escribir_reporte_cruce(
+    trazas: list[dict],
+    salida: Path,
+    entidad: str = "la entidad",
+    fuera: list[dict] | None = None,
+) -> None:
     """Excel de trabajo del auditor: CRUCE (todo), REVISAR (lo que hay que
     confirmar a mano) y RESUMEN por factura. No es el archivo que se sube:
-    es el respaldo de por qué cada objeción quedó con ese servicio."""
+    es el respaldo de por qué cada objeción quedó con ese servicio.
+
+    `fuera` son los renglones de la entidad que no van en el archivo (el
+    servicio glosado más veces de las que está facturado, DGH-19): salen al
+    final de REVISAR, con su aviso, y no cuentan en CRUCE ni en RESUMEN."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
@@ -1244,6 +1270,7 @@ def escribir_reporte_cruce(trazas: list[dict], salida: Path, entidad: str = "la 
     ws2 = wb.create_sheet("REVISAR")
     encabezar(ws2, columnas)
     pendientes = [t for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE")]
+    pendientes += list(fuera or [])
     for i, t in enumerate(pendientes, start=2):
         for col, valor in enumerate(fila(t), start=1):
             ws2.cell(row=i, column=col, value=valor)

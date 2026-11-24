@@ -248,7 +248,9 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
   - el valor de la nota (XML) es lo que acepta el acta.
 - Para cada nota lista arma `<NOTAS>\<NE>\` con NC_, XML_ (el
   AttachedDocument `ad*.xml`) y CUV_ (HUS corto), y la anota en
-  `lista_notas_acta_<N>.csv`. La que no cuadra queda en
+  `lista_notas_acta_<N>.csv`. Desde el 23-11-2026 `<NE>` va con el número
+  completo, como el Ministerio y la carpeta del share (`NCDGH338192\`,
+  `NC_NCDGH338192_HUS456714.pdf`…), como pide DS-23 desde el 10-11. La que no cuadra queda en
   `reporte_notas_acta_<N>.csv` con el porqué y no se copia. Los estados son
   VALOR_NO_CUADRA, CUV_RECHAZADO, SIN_RIPS, NOTA_DISTINTA_AL_ACTA,
   SIN_NOTA_EN_SHARE, PDF_ILEGIBLE, NOTA_SIN_ACEPTADO_EN_EL_ACTA, entre otros;
@@ -258,6 +260,57 @@ La carpeta `--pdfs` debe tener solo las notas del acta, copiadas allí
 - Si el acta dice que lo aceptado ya salió en un trámite anterior (acta 910,
   HUS0000486731, nota 248222 de abril), la nota sale con un «OJO».
 - Al final sugiere el piloto: la nota de menor valor sin avisos.
+
+**Sin el Excel del acta (23-11-2026, acta 918).** Yesid no lo tenía y pidió:
+«hagalo con el reporte». El bot lee entonces el reporte de notas del DGH
+(CRRPNOTA, el Excel que exporta Cartera) en lugar del acta:
+
+    cd C:\motor-glosas\repo
+    py tools\notas_acta_dispensario.py --reporte-dgh "<notas_dispensario.xlsx>" --numero-acta 918 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+
+- Entran las notas cuya observación nombra el acta («SEGÚN ACTA DE
+  CONCILIACION Nº 918»), si están «Confirmado» y son crédito.
+- Una que siga «Registrado» no tiene número electrónico ni CUV. Sale con un
+  «OJO» y no entra.
+- Todo lo demás es igual: el PDF, el share, el RIPS, el CUV y las carpetas.
+- La diferencia es una sola, y la salida la dice: sin el acta, el valor de la
+  nota (XML) se compara con su valor en el DGH, no con lo que acepta el acta.
+- Si falta el archivo (el acta o el reporte) o la carpeta de los PDF, el bot
+  lo dice y para. Antes se caía con un error de Python.
+
+**Sin ningún Excel, con los PDF (23-11-2026, acta 918).** Esa noche llegaron
+las notas con un Excel propio (`NOTAS.xlsx`), que no tenía ni el formato del
+acta ni el del reporte, y hubo que armar a mano un reporte para el bot. Los
+PDF CRRPNota ya traen todo lo que el bot usa: el consecutivo, el estado, la
+naturaleza, el valor, el tercero, la factura y la observación que nombra el
+acta. Yesid lo pidió así: «si hagalo, que lea las notas de los PDF».
+
+    cd C:\motor-glosas\repo
+    py tools\notas_acta_dispensario.py --desde-los-pdf --numero-acta 918 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+
+- Entran las notas crédito «Confirmado» del Dispensario (tercero 901541137)
+  cuya observación nombra el acta. Es la misma regla del reporte del DGH.
+- Una del acta que siga «Registrado», que sea débito o de otro tercero sale
+  con un «OJO» y no entra. Las que no nombran el acta se cuentan en una línea.
+- El valor de la nota (XML) se compara con el valor de su PDF.
+- Si la misma nota viene en dos PDF, se usa la primera y se avisa.
+
+**Un PDF con muchas notas.** El CRRPNota.pdf de un rango de fechas trae todas
+las notas juntas: el del 23-11 traía 120 notas en 137 hojas, y esa tarde hubo
+que partirlo a mano. Desde ese día el bot lo parte solo, en las tres formas
+de correrlo:
+- Cada hoja del reporte repite el consecutivo de su nota. Así se juntan las
+  hojas de una nota de dos o tres hojas.
+- A la carpeta de la nota se copian solo sus hojas, sin cambios.
+- Con `--desde-los-pdf` basta con poner ese PDF en la carpeta `--pdfs`: el
+  bot toma las del acta y cuenta las demás.
+- Con el PDF de 137 hojas tarda medio minuto en leerlo.
+
+Se comprobó con los PDF reales del acta 918. Con los 22 PDF sueltos dio
+22 facturas por $33.401.492, el total del Excel de Yesid. Con el CRRPNota.pdf
+de 137 hojas dio las 17 del paquete de esa tarde, por $26.125.821, y la nota
+de prueba quedó con su única hoja. Lo prueban
+`tests/test_tools/test_notas_acta_desde_los_pdf.py`.
 
 Después, el robot de siempre en «Facturas Conciliadas»: el piloto con
 `--solo <NE> --con-cabeza` y luego `--lista "<NOTAS>\lista_notas_acta_<N>.csv"`
@@ -294,7 +347,9 @@ y entonces `buscar_gi_facturas.py` no tiene cómo mostrar la nota como subida
 - No hay un robot que solo consulte el SIMED. A mano, en «Facturas
   Conciliadas» se filtra por la factura en formato corto. Si sale «No se
   encontraron registros», el robot la toma como YA_PROCESADA y no la toca: ya
-  se envió, o el acta todavía no está en el portal.
+  se envió, o el acta todavía no está en el portal. Antes de darla así,
+  recarga la grilla y filtra otra vez (desde el 23-11-2026, ver «Después de
+  una falla»).
 
 ### La página nueva de «Facturas Conciliadas» (09-11-2026)
 
@@ -341,27 +396,99 @@ Lo que hace el robot desde ese día:
   quedan subidos, da Confirmar a la ventanita y mira si sale el «RESULTADO DE
   ERRORES»; si sale, para esa nota con `SOPORTE_RECHAZADO` (antes seguía, la
   guardaba sin CUV y el botón verde decía «Pendiente soportes obligatorios»);
-- si una factura todavía muestra la página de antes, usa el campo único.
+- si una factura todavía muestra la página de antes, usa el campo único;
+- **una nota ya guardada no es una casilla** (23-11-2026, HUS456714): el
+  SIMED la pinta como texto en su renglón («x NCDGH338198», la x es para
+  borrarla) y esconde su casilla. El robot lee también las casillas
+  escondidas y el texto de cada renglón, por su botón de soportes
+  (`vCSOPORTES_0001`), y así la reconoce y no la escribe otra vez en la fila
+  2. Por la misma razón espera a que la tabla esté, no a ver la casilla de
+  la fila 1;
+- si al filtrar la grilla el portal aplica el filtro solo y cierra el
+  buscador, sigue. Antes insistía con Enter sobre la casilla cerrada, y a los
+  20 segundos paraba con TIMEOUT, con la grilla ya filtrada (23-11-2026,
+  pasada 3 de la HUS456714).
+
+Si una corrida para en la pasada 3, la nota ya quedó guardada (pasada 2), pero
+la factura no quedó enviada. Se vuelve a correr el mismo comando: no reescribe
+la nota ni duplica los soportes, y pulsa el botón verde.
 
 Los nombres salen del volcado que hizo Yesid en el PC (HUS404136), con un
 comando de la consola del navegador que solo lee. Si el SIMED vuelve a cambiar
 la página, ese mismo volcado es lo primero que se pide.
 
+### Después de una falla (23-11-2026)
+
+Lo que pasó en el lote del acta 918: la 338297 salió SIN_CONFIRMACION (pulsó
+el botón verde y el portal no mostró ningún mensaje) y la 338298 salió TIMEOUT
+(«No encontré el input de búsqueda del filtro»). Desde ahí, de la 338299 a la
+338303, las cinco salieron YA_PROCESADA: «no aparece en la grilla». Eran
+falsas. Una segunda corrida, con el navegador nuevo, las encontró y las envió
+con «Registro completado». La sesión había quedado trabada, y el reporte las
+contaba como bien.
+
+Lo que hace el robot desde ese día:
+- después de cualquier factura que no termine en OK, YA_PROCESADA o
+  FALTAN_ARCHIVOS, **cierra esa sesión y vuelve a entrar al portal** antes de
+  la siguiente. Es lo mismo que hizo la segunda corrida. Una página nueva en
+  la misma sesión no se probó;
+- si la grilla dice «No se encontraron registros», **la recarga y filtra otra
+  vez** una sola vez antes de dar la factura por YA_PROCESADA;
+- las YA_PROCESADA que salen después de una falla, sin ninguna OK en medio,
+  llevan en el detalle «Salió después de una falla…», y el RESUMEN FINAL las
+  lista con un «OJO». **Esas se confirman en el SIMED** antes de darlas por
+  enviadas;
+- si no logra volver a entrar al portal, para ahí: las que faltan quedan en
+  el reporte como SIN_INTENTAR y se corren otra vez con `--lista`;
+- **la ventanita del botón verde se espera aunque llegue tarde.** La 338297
+  no fue una falla: su pantallazo de diagnóstico de las 15:36:29
+  (`153629_sin_iframe_mensajes_post_verde.png`) muestra «Registro
+  completado» con la HUS 452537 en la grilla. La ventanita llegó apenas
+  después de los 15 segundos que esperaba el robot, que buscó un Confirmar
+  fuera de ella y la dejó en SIN_CONFIRMACION. Ahora, después de ese
+  pantallazo, espera otros 15 segundos. Si llega, la lee como siempre: si es
+  un rechazo, la marca RECHAZADA; si no, toma el pantallazo de cierre y pulsa
+  Confirmar.
+
+Al recargar la página para la 338298, la grilla volvió con el filtro de la
+455491 ya puesto, y el buscador quedó cargando, con el círculo girando
+(pantallazos `153803_filtro_no_encontrado_455491.png` y
+`153811_timeout_NCDGH338298.png`). El portal recuerda el filtro de una carga
+de página a otra: por eso se vuelve a entrar con el navegador limpio, y no
+basta con otra página.
+
+Lo comprueban `tests/test_tools/test_simed_sin_ya_procesada_falsa.py` y
+`tests/test_tools/test_simed_ventanita_tarde.py`, sin navegador. La prueba
+de verdad es el próximo lote real.
+
 ### Estados posibles del cargue
+
+Son los que escribe `tools/cargar_soportes_simed.py` (revisado contra el
+código el 23-11-2026). Solo OK quiere decir «enviada y confirmada».
 
 | Estado | Significado |
 |---|---|
-| OK | las 3 pasadas se ejecutaron, "Registro completado" |
-| YA_PROCESADA | el portal dice que ya tiene NC + soportes; se salta limpio |
+| OK | las 3 pasadas se ejecutaron, el mensaje del portal no fue de rechazo (lo normal: «Registro completado») y la ventanita se cerró. En `rta-glosa`, además, el mensaje tiene que ser de éxito |
+| YA_PROCESADA | ni con la grilla recargada aparece la factura: ya se envió, o el acta no está en el portal. No se toca. Si el detalle dice «Salió después de una falla», se confirma en el SIMED |
 | FALTAN_ARCHIVOS | falta PDF, XML o JSON en la carpeta |
-| NO_EN_GRILLA | el filtro no devolvió la factura (ya procesada o no existe) |
-| AMBIGUO | filtro devolvió >1 fila |
+| SIN_CARPETA | la nota está en la `--lista`, pero no hay carpeta con su `NC_*.pdf` |
+| OK_NO_EN_GRID | en la pasada 3 la factura ya no estaba en la grilla: se finalizó antes del botón verde. Se confirma en el SIMED |
+| OK_SIN_IFRAME | tras el botón verde no salió la ventanita de mensajes; el robot pulsó un «Confirmar» de la página. Se confirma en el SIMED |
+| OK_POPUP_ABIERTO | como OK, pero la ventanita del mensaje no se cerró |
+| SIN_CONFIRMACION | pulsó el botón verde y el portal no mostró ningún mensaje ni botón en 30 segundos: no se sabe si quedó enviada. Se confirma en el SIMED. Hasta el 23-11 esperaba 15: la 338297 de ese día salió así, y su «Registro completado» llegó apenas después |
+| SIN_FILA | en la pasada 3 no encontró la fila de la factura |
+| SIN_BOTON_VERDE | no encontró el botón verde de la fila |
+| SIN_CONFIRMAR: <mensaje> | (`rta-glosa`) el mensaje del portal no es de éxito; va tal cual |
 | RECHAZADA: <motivo> | el portal rechazó la NC (típico: "no corresponde con el CUV"). Desde el 14-10-2026 también si el mensaje del botón verde dice "pendiente": la factura no quedó enviada |
 | ACEPTADO_NO_CUADRA | (`rta-glosa`) el aceptado del portal no es el valor de la nota; no se tocó nada |
 | SOPORTE_RECHAZADO | el portal abrió su «RESULTADO DE ERRORES» al subir o al Confirmar la ventanita (típico: el número de la nota no es el del Ministerio). La nota no se envió |
 | NOTA_CON_OTRO_NUMERO | (tabla nueva) una fila ya tiene la nota escrita distinto (`337442` / `NCDGH337442`). No se tocó nada: se borra a mano esa fila y se vuelve a correr |
 | TIMEOUT | algún paso superó el límite |
 | ERROR | excepción no clasificada (ver debug_screenshots\) |
+| SIN_INTENTAR | el robot paró antes de llegar a ella (no pudo volver a entrar al portal después de una falla). Se corre otra vez con `--lista` |
+
+Hasta el 23-11 esta tabla traía NO_EN_GRILLA y AMBIGUO, que el robot no
+escribe: ya no están.
 
 ## 6) Reglas críticas
 

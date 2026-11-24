@@ -48,6 +48,9 @@ def _correr_guion(final: str, tmp_path: Path, antes: str = "") -> str:
         "var document = {addEventListener:function(){}, getElementById:function(){return null;},"
         " querySelector:function(){return null;}, querySelectorAll:function(){return [];}};\n"
         "var window = {};\n"
+        # 23-11-2026: DAN piensa mientras se pregunta (glosinPiensa, en la página);
+        # aquí se anota cada llamada para poder mirarla.
+        "var _dan = []; function glosinPiensa(si){ _dan.push(!!si); }\n"
     )
     guia = _trozo("var PA_GUIA = { i: 0, datos: {}, arrancada: false };", "// ─── CONTRATOS ───")
     caja = _trozo(MARCA_CAJA, MARCA_FIN)
@@ -1206,6 +1209,29 @@ class TestLoQueContestaElServidor:
             _PAGINA + f"_conGlosa({json.dumps(GLOSA)}); _pegar({json.dumps(PREGUNTA)});",
         )
         assert "No se pudo conectar con el motor" in h
+
+
+class TestDanPiensaMientrasPregunta:
+    """23-11-2026. Yesid: «esta analizando la glosa pero no sale DAN pensando ni
+    nada». DAN piensa mientras se espera la respuesta de los soportes, y deja de
+    pensar al terminar, haya respuesta o se haya caído la red."""
+
+    def test_con_respuesta(self, tmp_path):
+        r = correr_async(
+            "_contestar = function(){ return _json({estado:'no_aparece', documentos:[]}); };"
+            "await paPreguntarALosSoportes(); return _dan;",
+            tmp_path,
+            _PAGINA + f"_conGlosa({json.dumps(GLOSA)}); _pegar({json.dumps(PREGUNTA)});",
+        )
+        assert r == [True, False]
+
+    def test_con_la_red_caida(self, tmp_path):
+        r = correr_async(
+            "await paPreguntarALosSoportes(); return _dan;",
+            tmp_path,
+            _PAGINA + f"_conGlosa({json.dumps(GLOSA)}); _pegar({json.dumps(PREGUNTA)});",
+        )
+        assert r == [True, False]
 
 
 class TestElTecladoYElLector:

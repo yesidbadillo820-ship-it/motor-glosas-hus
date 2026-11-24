@@ -2327,6 +2327,10 @@ _TOKENS_ARL_CANONICAS = (
     "MAPFRE ARL",
     "ARL MAPFRE",
     "ARL AURORA",
+    # 23-11-2026: el nombre legal de la ARL de SURA, como lo trae el libro
+    # («U220371 - SEGUROS DE VIDA SURAMERICANA S.A. ARL», NIT 890903790). Sin la
+    # palabra ARL en el nombre, la HUS0000574652 no se trataba como ARL.
+    "SEGUROS DE VIDA SURAMERICANA",
     # Frases genéricas que indican régimen
     "SURA RIESGOS LABORALES",
     "AURORA RIESGOS",
@@ -4793,6 +4797,18 @@ _RE_EL_DOCUMENTO_COMO_PRUEBA = re.compile(
 # ahí la IA no afirmó nada, solo devolvió lo que se le dio.
 NO_AFIRMAR_SIN_FECHA = "NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)"
 
+# 19-11-2026 — decisión de Yesid del 19-11 («Los dos (Recomendado)»). La marca de
+# arriba ya no se le da a la IA: en el lote del Dispensario del 19-11, nueve
+# escritos decían «EL CONTRATO Y LA TARIFA SE DECLARAN NO AFIRMAR (FALTA LA FECHA
+# DEL SERVICIO)». La IA la copiaba de los renglones Contrato, Vigencia y Tarifa
+# del BLOQUE 1 y de la orden de escribirla en <contrato> y <tarifa>. Desde ese día
+# esos renglones llevan esta raya, que no se puede volver frase, y la orden es
+# dejar vacías las dos casillas, que de todas formas las llena el motor con
+# CONTRATO_SIN_FECHA y TARIFA_SIN_FECHA (decisión del 14-10, H17). La marca sigue
+# existiendo para reconocerla si aparece en un escrito o en una casilla
+# (`anotaciones_del_prompt`, `_no_afirmo`).
+SIN_DATO_SIN_FECHA = "—"
+
 # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H17): «El recuadro
 # dice "no determinado (falta la fecha del servicio)", sin liquidación.» Es lo que
 # `analizar` escribe en los renglones Contrato y Tarifa del recuadro del papel
@@ -6706,13 +6722,13 @@ def build_user_prompt(
     # esta y el recuadro del papel salía con la ficha del contrato vencido.
     if _contrato_sin_fecha and _la_causal_toca_el_contrato:
         _etiqueta_contrato = "Contrato         "
-        numero_contrato = tarifa = _vigencia_contrato = NO_AFIRMAR_SIN_FECHA
+        numero_contrato = tarifa = _vigencia_contrato = SIN_DATO_SIN_FECHA
         _nota_contrato = (
             "\n  ⚠ FALTA LA FECHA DEL SERVICIO: sin ella no se sabe qué contrato ni qué "
             "tarifa regían. En el <argumento> NO escribas número de contrato, ni que un "
             "contrato está vigente o vencido, ni que no lo hay, ni qué tarifa se pactó o "
-            "si está determinada: el recuadro del papel dirá que no están determinados. En "
-            f"<contrato> y <tarifa> escribe «{NO_AFIRMAR_SIN_FECHA}».\n"
+            "si está determinada: el recuadro del papel dirá que no están determinados. "
+            "Deja vacíos <contrato> y <tarifa>.\n"
             + _molde_sin_contrato
             + " Defiende la glosa con los hechos y las normas."
         )

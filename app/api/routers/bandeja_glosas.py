@@ -108,6 +108,8 @@ class ResumenOut(BaseModel):
     no_listas: CifraOut
     sin_calificar: SinCalificarOut
     ratificadas: CifraOut
+    # PN-80: los borradores del piloto automático, para aprobar.
+    para_aprobar: CifraOut = CifraOut(glosas=0, valor=0)
     entidades_con_abiertas: int
     por_entidad: list[EntidadGlosadaOut]
     total_entidades: int
@@ -136,6 +138,8 @@ class CasoOut(BaseModel):
     dias: Optional[int] = None
     responsable: Optional[str] = None
     workflow_state: Optional[str] = None
+    # PN-69: sin respuesta en el motor, «Marcar radicada» pide el motivo.
+    con_respuesta: bool = False
     auditor_email: Optional[str] = None
     numero_nota_credito: Optional[str] = None
 
@@ -187,6 +191,19 @@ class VeredictoOut(BaseModel):
     confianza_nivel: Optional[str] = None
 
 
+class PilotoOut(BaseModel):
+    """Lo que decidió el piloto automático de un borrador (PN-80)."""
+
+    confianza: Optional[float] = None
+    riesgo: str = ""
+    regla: str = ""
+    modelo: str = ""
+    cuando: Optional[str] = None
+    nota: Optional[str] = None
+    detenida_por_ocr: bool = False
+    se_puede_liberar: bool = False
+
+
 class FichaOut(BaseModel):
     id: int
     caso: CasoOut
@@ -194,6 +211,7 @@ class FichaOut(BaseModel):
     conceptos: list[ConceptoOut]
     escrito: EscritoOut
     veredicto: VeredictoOut
+    piloto: Optional[PilotoOut] = None
 
 
 class SoporteOut(BaseModel):
@@ -280,6 +298,7 @@ def lista(
     causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
     vence: bool = False,
     vencidas: bool = False,
+    para_aprobar: bool = False,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -297,6 +316,52 @@ def lista(
         causal=causal,
         vence=vence,
         vencidas=vencidas,
+        para_aprobar=para_aprobar,
+    )
+
+
+class UbicacionOut(BaseModel):
+    """En qué página de la lista cae una glosa (T2.3). `pagina` es 0 si no está."""
+
+    pagina: int
+    total: int
+    por_pagina: int
+
+
+@router.get("/ubicacion", response_model=UbicacionOut)
+def ubicacion(
+    glosa: int = Query(..., ge=1),
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    vista: str = Query("abiertas", pattern="^(abiertas|cerradas|todas)$"),
+    entidad: str = "",
+    estado: str = "",
+    veredicto: str = Query("", pattern="^(|LISTO|NO_LISTO|SIN)$"),
+    q: str = Query("", max_length=80),
+    por_pagina: int = Query(30, ge=5, le=svc.POR_PAGINA_MAX),
+    causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
+    vence: bool = False,
+    vencidas: bool = False,
+    para_aprobar: bool = False,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """T2.3 del encargo del 23-11-2026: con los mismos filtros de la lista, en qué
+    página cae la glosa, para que un enlace a una glosa de otra página la muestre."""
+    return svc.ubicacion(
+        db,
+        current_user,
+        glosa,
+        por_pagina=por_pagina,
+        alcance=alcance,
+        vista=vista,
+        entidad=entidad,
+        estado=estado,
+        veredicto=veredicto,
+        q=q,
+        causal=causal,
+        vence=vence,
+        vencidas=vencidas,
+        para_aprobar=para_aprobar,
     )
 
 

@@ -254,3 +254,93 @@ class TestDejarFueraLosFoliosAjenos:
         fuera.write_text("HUS999999\n", encoding="utf-8")
         main(["--carpeta", str(car), "--salida", str(tmp_path / "s.pdf"), "--excluir", str(fuera)])
         assert "ninguno de los que figuran en la lista" in capsys.readouterr().out
+
+
+class TestUnirTramitesEnPDF:
+    """`consolidar_pdfs()` (G-53, 23-11-2026): une PDF, uno por factura, con la carátula
+    y el pie del GI-33-5738-2026. Nada de lo que traiga un PDF tumba el paquete."""
+
+    @staticmethod
+    def _tramite(ruta: Path, texto: str, **cifrado) -> Path:
+        fitz = pytest.importorskip("pymupdf")
+        doc = fitz.open()
+        doc.new_page().insert_text((72, 72), texto)
+        doc.save(str(ruta), **cifrado)
+        doc.close()
+        return ruta
+
+    @staticmethod
+    def _hojas(ruta: Path) -> list[str]:
+        import pymupdf as fitz
+
+        with fitz.open(str(ruta)) as doc:
+            return [h.get_text() for h in doc]
+
+    def test_el_que_pide_clave_queda_por_fuera_y_se_dice(self, tmp_path):
+        """23-11-2026: un trámite con clave de apertura tumbaba el paquete entero
+        («document closed or encrypted») y, con él, la copia del GI a Z:."""
+        import pymupdf as fitz
+
+        from evidencias_a_pdf import consolidar_pdfs
+
+        normal = self._tramite(tmp_path / "HUS100.pdf", "tramite 100")
+        con_clave = self._tramite(
+            tmp_path / "HUS200.pdf",
+            "tramite 200",
+            encryption=fitz.PDF_ENCRYPT_AES_256,
+            user_pw="clave",
+            owner_pw="dueno",
+        )
+        salida = tmp_path / "GI-33-9999-2026_SOPORTES.pdf"
+        hojas, dentro, danados = consolidar_pdfs(
+            [("HUS100", normal), ("HUS200", con_clave)], salida, "GI-33-9999-2026"
+        )
+        assert (hojas, dentro) == (1, 1)
+        assert danados == [(con_clave, "pide clave para abrirlo: quedó por fuera")]
+        texto = self._hojas(salida)
+        assert len(texto) == 2 and "tramite 100" in texto[1]
+        assert "1 factura, 1 folio" in texto[0]
+
+    def test_una_hoja_que_no_se_copia_deja_su_aviso_y_la_cuenta_no_se_corre(
+        self, tmp_path, monkeypatch
+    ):
+        import pymupdf as fitz
+
+        from evidencias_a_pdf import consolidar_pdfs
+
+        a = self._tramite(tmp_path / "HUS100.pdf", "tramite 100")
+        b = self._tramite(tmp_path / "HUS200.pdf", "tramite 200")
+        original = fitz.Page.show_pdf_page
+        llamadas = []
+
+        def falla_la_primera(self, *args, **kw):
+            llamadas.append(1)
+            if len(llamadas) == 1:
+                raise RuntimeError("hoja rota")
+            return original(self, *args, **kw)
+
+        monkeypatch.setattr(fitz.Page, "show_pdf_page", falla_la_primera)
+        salida = tmp_path / "GI.pdf"
+        hojas, dentro, danados = consolidar_pdfs(
+            [("HUS100", a), ("HUS200", b)], salida, "GI-33-9999-2026"
+        )
+        assert (hojas, dentro) == (2, 2)
+        assert len(danados) == 1 and "la hoja 1 no se pudo copiar (hoja rota)" in danados[0][1]
+        texto = self._hojas(salida)
+        assert "La hoja 1 del trámite de HUS100 no se pudo copiar aquí." in texto[1]
+        assert "GI-33-9999-2026   ·   HUS100" in texto[1] and "Página 1 de 2" in texto[1]
+        assert "tramite 200" in texto[2] and "Página 2 de 2" in texto[2]
+
+    def test_el_pie_sale_bien_aunque_el_tramite_traiga_la_misma_letra(self, tmp_path):
+        """23-11-2026: con un trámite hecho con PyMuPDF (su letra se llama «helv», como
+        la del pie), el pie salía «GI · HUS…  PÆgina 1 de 1»: reusaba esa letra sin
+        anotarla en la hoja. Ahora el pie se escribe antes de pegar la hoja."""
+        from evidencias_a_pdf import consolidar_pdfs
+
+        tramite = self._tramite(tmp_path / "HUS300.pdf", "tramite 300")
+        salida = tmp_path / "GI.pdf"
+        consolidar_pdfs([("HUS300", tramite)], salida, "GI-33-9999-2026")
+        hoja = self._hojas(salida)[1]
+        assert "GI-33-9999-2026   ·   HUS300" in hoja
+        assert "Página 1 de 1" in hoja
+        assert "tramite 300" in hoja

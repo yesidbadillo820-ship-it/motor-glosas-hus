@@ -115,7 +115,19 @@ class TestSoloPreguntaLoQueFalta:
 
     def test_lo_que_ya_se_pregunto_no_se_vuelve_a_preguntar(self, tmp_path):
         """Si el gestor dijo «seguir sin el dato» u «OTRA», no se le pregunta en
-        bucle: la guía contesta y sigue."""
+        bucle: la guía contesta y sigue. Con la fecha de recepción puesta, la de
+        radicación tampoco se vuelve a pedir."""
+        falta = _json(
+            "paQueFalta({f_rec:'2026-01-02'}, {eps:true, factura:true, fechas:true, etapa:true,"
+            " valor:true})",
+            tmp_path,
+        )
+        assert falta == []
+
+    def test_la_fecha_de_recepcion_tambien_se_puede_saltar(self, tmp_path):
+        """19-11-2026 (PN-60): la fecha de recepción ya no es obligatoria; si queda
+        vacía, el motor la toma del libro de recepción. Cambia PN-51, que no la
+        dejaba saltar."""
         falta = _json(
             "paQueFalta({}, {eps:true, factura:true, fechas:true, etapa:true, valor:true})",
             tmp_path,

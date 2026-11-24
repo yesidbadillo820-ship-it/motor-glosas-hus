@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.tz import ahora_bogota
 from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.api.deps import get_usuario_actual
+from app.api.deps import get_no_gestor
 from app.repositories.audit_repository import AuditRepository
 from app.services import informe_ejecutivo
 from app.services import informe_gestion as gestion
@@ -27,7 +27,7 @@ def ejecutivo_mensual(
     year: Optional[int] = Query(None, ge=2020, le=2100),
     month: Optional[int] = Query(None, ge=1, le=12),
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """El informe ejecutivo del mes, para imprimir o guardar en PDF. Sin año
     ni mes, el mes en curso (con la fecha de Colombia).
@@ -179,7 +179,7 @@ def _filtros_de_gestion(
 def informe_de_gestion(
     filtros: dict = Depends(_filtros_de_gestion),
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """Las cifras de la pantalla Informes de la página nueva."""
     return gestion.informe(db, current_user, **filtros)
@@ -189,7 +189,7 @@ def informe_de_gestion(
 def informe_de_gestion_excel(
     filtros: dict = Depends(_filtros_de_gestion),
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """El mismo informe en Excel, con todas las entidades (la pantalla muestra
     las ocho de más glosado). La descarga queda en la auditoría."""

@@ -35,6 +35,10 @@ FORMATOS_FECHA = (
     "%m/%d/%Y",
     "%d-%m-%Y",
     "%Y/%m/%d",
+    # MetaTrader 4 y 5 —la plataforma de casi todos los brókers que ofrecen el
+    # oro (XAUUSD)— exportan «2026.11.19». Sin este formato, su histórico no
+    # entraba: «no reconozco la fecha» en la primera fila.
+    "%Y.%m.%d",
     "%d.%m.%Y",
     "%b %d, %Y",
     "%d %b %Y",

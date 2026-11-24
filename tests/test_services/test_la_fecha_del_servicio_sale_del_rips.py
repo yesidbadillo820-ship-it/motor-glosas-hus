@@ -346,7 +346,9 @@ async def test_sin_rips_todo_sigue_como_antes(monkeypatch):
     from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
 
     assert "VIGENCIA TERMINADA" not in prompt
-    assert NO_AFIRMAR_SIN_FECHA in prompt
+    # 19-11-2026: el aviso de la fecha, sin la marca (la IA la copiaba).
+    assert "⚠ FALTA LA FECHA DEL SERVICIO" in prompt
+    assert NO_AFIRMAR_SIN_FECHA not in prompt
     assert "VIGENCIA TERMINADA" in _texto(r)
     assert "VERIFICAR LA FECHA DEL SERVICIO" not in _texto(r)
     assert "RIPS del expediente" not in _revisado(r)

@@ -190,7 +190,13 @@ def test_dias_habiles_entre_saltan_fines_de_semana_y_festivos():
 # ── Quién ve qué ─────────────────────────────────────────────────────────
 
 
-def test_el_gestor_ve_lo_suyo_y_no_la_tabla_de_gestores(como, db_session):
+def test_el_gestor_no_tiene_el_informe_y_consulta_si(como, db_session):
+    """20-11-2026 (PN-63), Yesid: «Opciones que deben ocultarse al Gestor: Subir
+    Excel. Informes.» Antes el gestor veía su parte del informe; ahora la ruta se
+    lo niega aunque la llame a mano. El VIEWER ve las cifras de todos, sin la
+    tabla de gestores, como antes."""
+    from app.api.deps import NO_ES_DEL_GESTOR
+
     _glosa(db_session, factura="F1", valor_objetado=100000)
     _glosa(
         db_session,
@@ -199,14 +205,9 @@ def test_el_gestor_ve_lo_suyo_y_no_la_tabla_de_gestores(como, db_session):
         auditor_email=OTRO["email"],
         gestor_nombre="Gestora Dos",
     )
-    d = como(GESTOR).get("/informes/gestion").json()
-    assert d["alcance"] == "mias" and d["puede_ver_gestores"] is False
-    assert d["totales"]["glosado"] == 100000
-    assert d["por_gestor"] is None
-    # Aunque pida otro gestor, sigue viendo lo suyo.
-    d = como(GESTOR).get("/informes/gestion?gestor=" + OTRO["email"]).json()
-    assert d["totales"]["glosado"] == 100000
-    # El VIEWER ve las cifras de todos, sin la tabla de gestores.
+    for ruta in ("/informes/gestion", "/informes/gestion?gestor=" + OTRO["email"]):
+        r = como(GESTOR).get(ruta)
+        assert r.status_code == 403 and r.json()["detail"] == NO_ES_DEL_GESTOR, ruta
     d = como(CONSULTA).get("/informes/gestion").json()
     assert d["totales"]["glosado"] == 1000000 and d["por_gestor"] is None
 
@@ -349,8 +350,8 @@ def test_el_excel_trae_las_hojas_y_queda_en_la_auditoria(como, db_session):
         "Cómo se cuenta",
     ]
     assert db_session.query(AuditLogRecord).filter_by(accion="INFORME_GESTION_EXCEL").count() == 1
-    # El del gestor no lleva la hoja de los gestores.
-    r = como(GESTOR).get("/informes/gestion.xlsx")
+    # El de consulta no lleva la hoja de los gestores (el gestor ya no lo baja, PN-63).
+    r = como(CONSULTA).get("/informes/gestion.xlsx")
     assert "Por gestor" not in load_workbook(BytesIO(r.content)).sheetnames
 
 
@@ -506,16 +507,13 @@ def test_el_excel_dice_las_anuladas_aparte(como, db_session):
     assert resumen["Valor de las anuladas"] == 70000
 
 
-def test_el_excel_del_gestor_dice_que_son_solo_las_suyas(como, db_session):
-    from openpyxl import load_workbook
+def test_el_excel_del_gestor_ya_no_sale(como, db_session):
+    """20-11-2026 (PN-63): el gestor no tiene «Informes», tampoco su Excel."""
+    from app.api.deps import NO_ES_DEL_GESTOR
 
     _glosa(db_session, factura="F1")
     r = como(GESTOR).get("/informes/gestion.xlsx")
-    resumen = {
-        f[0]: f[1]
-        for f in load_workbook(BytesIO(r.content))["Resumen"].iter_rows(min_row=2, values_only=True)
-    }
-    assert resumen["Lo que ve"] == "Solo las glosas de quien lo bajó"
+    assert r.status_code == 403 and r.json()["detail"] == NO_ES_DEL_GESTOR
 
 
 def test_la_cuenta_que_se_presta_es_la_misma_de_la_pantalla(como, db_session):

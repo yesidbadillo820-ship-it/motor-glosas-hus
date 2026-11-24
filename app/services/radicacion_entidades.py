@@ -17,7 +17,8 @@ QUÉ DICE, POR ENTIDAD:
 - cómo va su libro de radicación (V3 · Pilar 1, `RadicacionEpsRecord`).
 
 QUÉ NO HACE: no envía, no encola, no abre ningún navegador. Para eso están el
-libro (`/radicacion/encolar`, solo coordinación) y, después, la R2 (correo).
+libro (`/radicacion/encolar`: coordinación, y desde el 20-11-2026 también el
+gestor con sus facturas, PN-65) y, después, la R2 (correo).
 """
 
 from __future__ import annotations
@@ -484,10 +485,20 @@ def canal_de_radicacion(entidad: str) -> dict[str, Any]:
 
 
 def _abiertas(db, usuario, alcance: str):
+    """Las glosas abiertas que el usuario ve aquí.
+
+    20-11-2026 (PN-65): el gestor ve solo las facturas que el libro de recepción
+    le asignó a él, con la regla estricta de `asignacion_de_facturas`. Antes
+    usaba la de «Mis glosas», que también trae las de su equipo y las que se le
+    parecen por el nombre. Coordinación, administración y consulta, como antes.
+    """
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import asignacion_de_facturas as asignacion
     from app.services.bandeja_glosas import _cerrada, _de_quien
 
     q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA).filter(~_cerrada())
+    if asignacion.es_gestor(usuario):
+        return asignacion.filtrar(q, usuario), "mias"
     return _de_quien(db, usuario, q, alcance)
 
 

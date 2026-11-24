@@ -14,6 +14,7 @@ import logging
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -157,12 +158,17 @@ def crear_lote(
     incluir_calidad: bool,
     creado_por: str,
     piloto: bool = False,
+    usuario: Any = None,
 ) -> LoteRecord:
     """Parsea el Excel, crea el lote con sus facturas y encola la tarea.
 
     Con `piloto`, el lote lleva una sola factura —la más chica con glosas por
     responder— y el robot sube solo esa (`--solo`). El Excel se guarda entero,
     para que «Subir el resto» no pida volver a subirlo.
+
+    Con `usuario` gestor (PN-65, 20-11-2026), cada factura del Excel tiene que
+    estar asignada a él: si trae alguna ajena no se sube nada y se dice cuáles
+    (`asignacion_de_facturas.FacturasAjenas`).
     """
     pagador = pagador.strip().upper()
     perfil = perfiles_lote.obtener(pagador)
@@ -174,6 +180,12 @@ def crear_lote(
     facturas = parsear_excel(perfil, contenido, hoja, incluir_calidad)
     if not facturas:
         raise ValueError("El Excel no tiene facturas con glosas para responder.")
+    if usuario is not None:
+        from app.services import asignacion_de_facturas as asignacion
+
+        _, ajenas = asignacion.facturas_suyas(db, usuario, facturas.keys())
+        if ajenas:
+            raise asignacion.FacturasAjenas(ajenas)
     solo = factura_del_piloto(facturas) if piloto else None
     if solo is not None:
         facturas = {solo: facturas[solo]}

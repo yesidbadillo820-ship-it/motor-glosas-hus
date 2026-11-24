@@ -35,7 +35,6 @@ from tests.test_api.test_entrada_unica_api import (  # noqa: F401 — `base` y `
     CONSULTA,
     COORD,
     GESTOR,
-    OTRO,
     _libro_de_prueba,
     _subir,
     _usuario,
@@ -47,9 +46,10 @@ ADMIN = _usuario("SUPER_ADMIN", "admin@hus.test")
 
 
 def _tres_veces_el_mismo_libro(como):  # noqa: F811
-    """Un gestor sube tres veces los mismos bytes, como en la pantalla del 17-11."""
+    """Coordinación sube tres veces los mismos bytes, como en la pantalla del 17-11.
+    Desde el 20-11-2026 (PN-63) el gestor ya no sube el libro."""
     libro = _libro_de_prueba()
-    c = como(GESTOR)
+    c = como(COORD)
     return [_subir(c, libro).json()["id"] for _ in range(3)]
 
 
@@ -58,14 +58,17 @@ def _lista(c, **params):
 
 
 class TestElGestorNoQuitaNiVeLaOpcion:
-    def test_la_lista_le_dice_a_la_pantalla_que_no_puede(self, como):  # noqa: F811
-        _tres_veces_el_mismo_libro(como)
-        r = _lista(como(GESTOR))
-        assert r["puede_quitar"] is False
-        assert r["quitados"] is None, "el gestor no sabe cuántos se quitaron"
-        assert len(r["procesos"]) == 3
+    """Desde el 20-11-2026 (PN-63) el gestor no tiene «Subir Excel»: ni la lista de
+    procesos le responde."""
 
-    @pytest.mark.parametrize("quien", [GESTOR, OTRO, CONSULTA], ids=["gestor", "otro", "consulta"])
+    def test_la_lista_no_le_responde(self, como):  # noqa: F811
+        from app.api.deps import NO_ES_DEL_GESTOR
+
+        _tres_veces_el_mismo_libro(como)
+        r = como(GESTOR).get("/entrada-unica/procesos")
+        assert r.status_code == 403 and r.json()["detail"] == NO_ES_DEL_GESTOR
+
+    @pytest.mark.parametrize("quien", [GESTOR, CONSULTA], ids=["gestor", "consulta"])
     def test_la_ruta_no_lo_deja(self, como, base, quien):  # noqa: F811
         ids = _tres_veces_el_mismo_libro(como)
         c = como(quien)
@@ -74,11 +77,11 @@ class TestElGestorNoQuitaNiVeLaOpcion:
         assert c.get("/entrada-unica/procesos", params={"quitados": True}).status_code == 403
         assert base.get(ProcesoEntradaRecord, ids[0]).quitado_en is None
 
-    def test_ni_siquiera_el_suyo(self, como, base):  # noqa: F811
-        """Es su proceso y lo puede ver, pero quitarlo es de coordinación."""
+    def test_tampoco_el_detalle(self, como, base):  # noqa: F811
+        """Antes veía su proceso y no lo podía quitar; ahora no lo ve (PN-63)."""
         ids = _tres_veces_el_mismo_libro(como)
         c = como(GESTOR)
-        assert c.get(f"/entrada-unica/procesos/{ids[0]}").status_code == 200
+        assert c.get(f"/entrada-unica/procesos/{ids[0]}").status_code == 403
         assert c.post(f"/entrada-unica/procesos/{ids[0]}/quitar", json={}).status_code == 403
 
     def test_el_servicio_tampoco_aunque_alguien_se_salte_la_ruta(self, como, base):  # noqa: F811
@@ -103,7 +106,9 @@ class TestCoordinacionQuita:
             assert r.status_code == 200, r.text
         assert r.json()["quitados"] == 2
         assert [p["id"] for p in _lista(c)["procesos"]] == [ids[0]]
-        assert [p["id"] for p in _lista(como(GESTOR))["procesos"]] == [ids[0]]
+        # Y el otro rol de coordinación también deja de verlos.
+        otro = como(ADMIN if quien is COORD else COORD)
+        assert [p["id"] for p in _lista(otro)["procesos"]] == [ids[0]]
 
     def test_queda_quien_cuando_y_por_que(self, como, base):  # noqa: F811
         ids = _tres_veces_el_mismo_libro(como)
@@ -242,13 +247,13 @@ class TestElLibroRepetidoLoDice:
 
     def test_el_resultado_y_la_lista_dicen_de_cual_es_copia(self, como, base):  # noqa: F811
         ids = _tres_veces_el_mismo_libro(como)
-        c = como(GESTOR)
+        c = como(COORD)
         primero = base.get(ProcesoEntradaRecord, ids[0])
         assert c.get(f"/entrada-unica/procesos/{ids[0]}").json()["mismo_libro_que"] is None
         for pid in ids[1:]:
             m = c.get(f"/entrada-unica/procesos/{pid}").json()["mismo_libro_que"]
             assert m["codigo"] == primero.codigo and m["id"] == ids[0]
-            assert m["usuario_nombre"] == GESTOR.nombre and m["creado_en"]
+            assert m["usuario_nombre"] == COORD.nombre and m["creado_en"]
         por_id = {p["id"]: p["mismo_libro_que"] for p in _lista(c)["procesos"]}
         assert por_id[ids[0]] is None
         assert por_id[ids[1]]["codigo"] == por_id[ids[2]]["codigo"] == primero.codigo
@@ -256,7 +261,7 @@ class TestElLibroRepetidoLoDice:
     def test_otro_libro_no_es_repetido(self, como):  # noqa: F811
         from tests.test_services.test_entrada_unica import _fila_inicial, _libro
 
-        c = como(GESTOR)
+        c = como(COORD)
         _subir(c, _libro_de_prueba())
         otro = _libro(inicial=[_fila_inicial("HUS0000000009", 109, 7000, datetime(2030, 1, 31))])
         pid = _subir(c, otro).json()["id"]
@@ -333,7 +338,7 @@ class TestElQuitadoNoLanzaElRobot:
         assert (
             como(COORD).post(f"/entrada-unica/procesos/{ids[1]}/quitar", json={}).status_code == 200
         )
-        c = como(GESTOR)
+        c = como(COORD)
         r = c.post(
             f"/entrada-unica/procesos/{ids[1]}/revision-previa", json={"facturas": [self.F1]}
         )
@@ -351,7 +356,7 @@ class TestElQuitadoNoLanzaElRobot:
     def test_desde_el_que_sigue_en_la_lista_si(self, como, base):  # noqa: F811
         ids = _tres_veces_el_mismo_libro(como)
         como(COORD).post(f"/entrada-unica/procesos/{ids[1]}/quitar", json={})
-        r = como(GESTOR).post(
+        r = como(COORD).post(
             f"/entrada-unica/procesos/{ids[0]}/revision-previa", json={"facturas": [self.F1]}
         )
         assert r.status_code == 202, r.text
@@ -362,7 +367,7 @@ class TestElQuitadoNoLanzaElRobot:
         c = como(COORD)
         c.post(f"/entrada-unica/procesos/{ids[1]}/quitar", json={})
         c.post(f"/entrada-unica/procesos/{ids[1]}/devolver")
-        r = como(GESTOR).post(
+        r = como(COORD).post(
             f"/entrada-unica/procesos/{ids[1]}/revision-previa", json={"facturas": [self.F1]}
         )
         assert r.status_code == 202, r.text
@@ -371,6 +376,6 @@ class TestElQuitadoNoLanzaElRobot:
         """Quitar no esconde cómo va cada factura en el portal: va por factura."""
         ids = _tres_veces_el_mismo_libro(como)
         como(COORD).post(f"/entrada-unica/procesos/{ids[1]}/quitar", json={})
-        r = como(GESTOR).get(f"/entrada-unica/procesos/{ids[1]}/envios")
+        r = como(COORD).get(f"/entrada-unica/procesos/{ids[1]}/envios")
         assert r.status_code == 200
         assert [e["bot"] for e in r.json()["entidades"]] == ["mutual-responder"]

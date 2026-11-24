@@ -138,6 +138,8 @@ def _retomar(Session, rec_id: int):
 
 
 def _glosa(gid: int, dictamen, estado: str = "RADICADA", **kw) -> GlosaRecord:
+    # PN-58 (19-11-2026): la que está en $0 espera su valor y no va a la IA.
+    kw.setdefault("valor_objetado", 125_000)
     return GlosaRecord(
         id=gid,
         eps="NUEVA EPS",

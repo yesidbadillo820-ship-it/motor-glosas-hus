@@ -266,3 +266,85 @@ def test_el_resultado_es_de_quien_lo_armo(client, db_session):
     app.dependency_overrides[get_usuario_actual] = lambda: otro
     r = client.get(f"/objeciones-dgh/{d['id']}/objeciones.xlsx")
     assert r.status_code == 403
+
+
+# ─── El archivo de errores de DGH (FAMISANAR, 23-11-2026) ────────────────────
+
+
+def _errores_dgh() -> bytes:
+    return _excel(
+        "VALIDACIONIMPORTACION",
+        ["Documento", "Validacion", "MensajeValidacion", "FilaValidacion"],
+        [
+            [
+                "1",
+                "Detalle Objeción 1",
+                "El VALOR OBJECION no puede ser mayor al valor del servicio (5.133,00).",
+                None,
+            ]
+        ],
+    )
+
+
+def _dgh_con_copago() -> bytes:
+    """El catéter glosado y un insumo que FAMISANAR no glosó; saldo con copago."""
+    return _excel(
+        "DGDATATABLE",
+        [
+            "SERVICIOS DGH",
+            "DESCRIPCION INSTITUCIONAL",
+            "CODIGO_MEDICAMENTO",
+            "FACTURA",
+            "CAT_SERVICIOS",
+            "Vr_SERVICIO",
+            "SALDO_FACT",
+        ],
+        [
+            ["FMQ0113", "CATETER INTRAVENOSO 20", "FMQ0113", "HUS0000548556", 1, 5800, 15000],
+            ["FMQ0977", "HUMIFICADOR", "FMQ0977", "HUS0000548556", 1, 13200, 15000],
+        ],
+    )
+
+
+def test_con_el_archivo_de_errores_pone_el_tope_y_completa(client):
+    archivos = [
+        ("archivo_entidad", ("glosas.xlsx", _famisanar())),
+        ("archivo_dgh", ("dgh.xlsx", _dgh_con_copago())),
+        ("archivo_errores", ("ERRORES_1.xlsx", _errores_dgh())),
+    ]
+    r = client.post("/objeciones-dgh/procesar", files=archivos, data={"fecha": "2026-11-23"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["valor_total"] == 5800 and d["objeciones"] == 2
+    assert any("se completaron en 1 insumo" in a for a in d["avisos"])
+    assert any(f["aviso"].startswith("COMPLETADO POR EL COPAGO") for f in d["revisar"])
+
+
+def test_sin_el_archivo_de_errores_avisa_el_copago(client):
+    r = _subir(client, bytes_dgh=_dgh_con_copago(), fecha="2026-11-23")
+    assert r.status_code == 200
+    assert any("tiene copago" in a for a in r.json()["avisos"])
+
+
+def test_el_archivo_de_errores_tiene_que_ser_excel(client):
+    archivos = [
+        ("archivo_entidad", ("glosas.xlsx", _famisanar())),
+        ("archivo_dgh", ("dgh.xlsx", _dgh())),
+        ("archivo_errores", ("ERRORES.pdf", b"%PDF-1.4")),
+    ]
+    r = client.post("/objeciones-dgh/procesar", files=archivos)
+    assert r.status_code == 400
+    assert "errores de DGH debe ser un Excel" in r.json()["detail"]
+
+
+def test_un_archivo_de_errores_que_no_es_el_de_dgh(client):
+    archivos = [
+        ("archivo_entidad", ("glosas.xlsx", _famisanar())),
+        ("archivo_dgh", ("dgh.xlsx", _dgh())),
+        ("archivo_errores", ("ERRORES.xlsx", _dgh())),
+    ]
+    r = client.post("/objeciones-dgh/procesar", files=archivos)
+    assert r.status_code == 400
+    assert r.json()["detail"].startswith(
+        "El archivo de errores de DGH no parece la hoja VALIDACIONIMPORTACION"
+    )

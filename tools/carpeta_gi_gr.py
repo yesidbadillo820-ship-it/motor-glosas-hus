@@ -13,6 +13,9 @@ Que hace, en este orden:
        SOPORTES\\HUS<numero>.pdf  el tramite de objecion del DGH de cada factura,
                                   con el nombre corto (OT-10)
        el oficio del GI o del GR   el Word y el PDF que se le den con --oficio
+       <consecutivo>_SOPORTES.pdf  los tramites de SOPORTES en un solo PDF, con el
+                                   formato del GI-33-5738-2026: caratula y, al pie
+                                   de cada hoja, el GI y la factura (G-53, 23-11-2026)
        ARMADO <consecutivo>.txt    que entro, de donde salio y que falta
      Busca los tramites en Descargas y en Documentos (o donde diga --buscar-en):
      un PDF cuyo nombre trae la factura (HUS0000554729.pdf, HUS554729.pdf...).
@@ -313,6 +316,62 @@ def armar(
     return destino, plan
 
 
+def armar_pdf_de_soportes(
+    consecutivo: str,
+    nums: list[str],
+    destino: Path,
+    plan: dict[Path, Path],
+    ensayo: bool,
+    inf: Informe,
+) -> None:
+    """G-53 (Yesid, 23-11-2026: «que todos los GI que saquemos ya sean por comandos o
+    por el motor [...] tenga asi este mismo formato»). El GI que arma el motor lleva
+    también los trámites de SOPORTES en un solo PDF, como el GI-33-5738-2026:
+    carátula y, al pie de cada hoja, el GI y la factura. Se llama
+    `<consecutivo>_SOPORTES.pdf`, para no chocar con el PDF del oficio (lo escogió
+    Yesid ese día). Va en el orden de las facturas pedidas. Entra al plan, así que
+    con --copiar también llega a Z:."""
+    nombre = f"{consecutivo}_SOPORTES.pdf"
+    tramites = [
+        (f"HUS{num}", plan[Path("SOPORTES") / f"HUS{num}.pdf"])
+        for num in nums
+        if Path("SOPORTES") / f"HUS{num}.pdf" in plan
+    ]
+    if not tramites:
+        inf.decir(f"   {nombre}: no se arma, SOPORTES no tiene tramites")
+        return
+    if ensayo:
+        inf.decir(
+            f"   {nombre}: se armaria con {len(tramites)} tramites, con caratula y el GI "
+            "y la factura al pie"
+        )
+        return
+    try:
+        from evidencias_a_pdf import consolidar_pdfs
+
+        hojas, dentro, dañados = consolidar_pdfs(tramites, destino / nombre, consecutivo)
+    except ImportError as e:
+        inf.problema(
+            f"   {nombre}: NO SE ARMO: a este Python le falta {e.name} "
+            "(pip install -r requirements.txt)"
+        )
+        return
+    except Exception as e:  # noqa: BLE001 — este PDF es un extra: el robot sigue con Z:
+        motivo = str(e).split("\n")[0][:100] or type(e).__name__
+        inf.problema(
+            f"   {nombre}: NO SE ARMO ({motivo}). La carpeta queda sin ese PDF; lo demas sigue"
+        )
+        return
+    for ruta, error in dañados:
+        inf.problema(f"   {nombre}: {ruta.name}: {error}")
+    if hojas:
+        inf.decir(
+            f"   {nombre}: {dentro} tramites, {hojas} folios, "
+            "con caratula y el GI y la factura al pie"
+        )
+        plan[Path(nombre)] = destino / nombre
+
+
 def _subcarpetas(carpeta: Path) -> list[Path]:
     try:
         return sorted(d for d in carpeta.iterdir() if d.is_dir())
@@ -596,6 +655,7 @@ def main(argv: list[str] | None = None) -> int:
             "tramites del DGH (--buscar-en)."
         )
     local, plan = armar(consecutivo, nums, buscar_en, a.oficio, carpeta_local, a.ensayo, inf)
+    armar_pdf_de_soportes(consecutivo, nums, local, plan, a.ensayo, inf)
     if a.copiar:
         inf.decir("2. EN Z:")
         try:

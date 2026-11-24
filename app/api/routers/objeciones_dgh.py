@@ -8,6 +8,10 @@ del cruce, para decidir con datos y no a ciegas.
 Casi todas las entidades mandan un Excel; EMSSANAR manda PDF, uno por
 factura, y por eso el archivo de la entidad admite varios.
 
+Si DGH devolvió el cargue con errores de valor, se puede subir también su
+archivo de errores (FAMISANAR, desde el 23-11-2026): el motor pone el tope del
+copago y completa lo que no cabe en otros suministros de la factura.
+
 El trabajo lo hacen los bots de `tools/` a través de
 `app/services/objeciones_dgh_service.py`: acá no hay reglas de negocio, solo
 recibir, validar y responder.
@@ -29,13 +33,14 @@ import uuid
 import zipfile
 
 from cachetools import TTLCache
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_auditor_o_superior
 from app.core.logging_utils import logger
-from app.models.db import UsuarioRecord
+from app.database import get_db
+from app.models.db import AuditLogRecord, UsuarioRecord
 from app.services import objeciones_dgh_service as svc
 
 router = APIRouter(prefix="/objeciones-dgh", tags=["Objeciones DGH"])
@@ -50,6 +55,9 @@ _RESULTADOS: TTLCache = TTLCache(maxsize=32, ttl=30 * 60)
 # EMSSANAR manda un PDF por factura. 300 es el tope de facturas que recibe el
 # DGH en un archivo, así que más que eso tampoco serviría.
 MAX_ARCHIVOS_ENTIDAD = 300
+
+# Los archivos de errores de DGH de un mismo lote: uno por cada cargue fallido.
+MAX_ARCHIVOS_ERRORES = 10
 
 
 class EntidadFicha(BaseModel):
@@ -82,6 +90,8 @@ class RespuestaProceso(BaseModel):
     reglas_ok: bool
     fallas_reglas: list[str]
     avisos: list[str]
+    # PN-59: los renglones negativos o en cero, para aclararlos con la entidad.
+    por_aclarar: list[dict] = []
     nombre_objeciones: str
     nombre_cruce: str
 
@@ -117,6 +127,13 @@ async def procesar(
         description="Glosas de la entidad: un Excel, o los PDF de EMSSANAR (uno por factura)",
     ),
     archivo_dgh: UploadFile = File(..., description="Export de servicios facturados del DGH"),
+    archivo_errores: list[UploadFile] | None = File(
+        None,
+        description=(
+            "Opcional: el archivo de errores que devolvió DGH al grabar el cargue de este "
+            "mismo lote (hoja VALIDACIONIMPORTACION). Por ahora, FAMISANAR."
+        ),
+    ),
     entidad: str = Form("", description="id de la entidad; vacío = detectarla sola"),
     fecha: str = Form("", description="Fecha de la objeción (AAAA-MM-DD); vacío = hoy"),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -132,6 +149,14 @@ async def procesar(
         )
     datos_entidad = [await _leer(a, "de la entidad", admite_pdf=True) for a in archivo_entidad]
     datos_dgh = await _leer(archivo_dgh, "del DGH")
+    errores = [a for a in (archivo_errores or []) if a is not None and (a.filename or "")]
+    if len(errores) > MAX_ARCHIVOS_ERRORES:
+        raise HTTPException(
+            400,
+            f"Son demasiados archivos de errores ({len(errores)}). El tope es "
+            f"{MAX_ARCHIVOS_ERRORES}: suba solo los del cargue de este lote.",
+        )
+    datos_errores = [await _leer(a, "de errores de DGH") for a in errores]
 
     try:
         resultado = svc.procesar(
@@ -139,6 +164,7 @@ async def procesar(
             datos_dgh,
             entidad_id=entidad.strip() or None,
             fecha=fecha.strip() or None,
+            errores=datos_errores,
         )
     except svc.ErrorObjeciones as e:
         raise HTTPException(400, str(e)) from e
@@ -185,12 +211,59 @@ def _descarga(contenido: bytes, nombre: str, tipo: str) -> StreamingResponse:
     )
 
 
+#: Lo que queda en «Auditoría» cuando se baja el archivo con renglones aclarados.
+ACCION_ACLARADAS = "OBJECIONES_ACLARADAS"
+
+
+def _solo_si_esta_aclarado(r, aclarado: bool, usuario: UsuarioRecord, db) -> None:
+    """19-11-2026 (PN-59). Yesid, sobre P-111: «El archivo no se sube hasta
+    aclararlos con la entidad; la pantalla los lista para eso». Con renglones
+    negativos o en cero, el archivo para DGH solo sale con «Ya los aclaré con
+    la entidad», y queda anotado quién lo dijo. El archivo no se cambia."""
+    if not r.por_aclarar:
+        return
+    if not aclarado:
+        raise HTTPException(409, svc.sin_aclarar(r.por_aclarar))
+    facturas = sorted({x["factura"] for x in r.por_aclarar if x["factura"]})
+    try:
+        db.add(
+            AuditLogRecord(
+                usuario_email=(usuario.email or "")[:200] or None,
+                accion=ACCION_ACLARADAS,
+                tabla="objeciones_dgh",
+                campo="renglones_por_aclarar",
+                valor_nuevo=str(len(r.por_aclarar)),
+                detalle=(
+                    f"Bajó {r.nombre_objeciones} con {len(r.por_aclarar)} renglón(es) con valor "
+                    "negativo o en cero, que dijo haber aclarado con la entidad. Facturas: "
+                    + (", ".join(facturas[:20]) or "sin número")
+                    + (f" y {len(facturas) - 20} más" if len(facturas) > 20 else "")
+                    + " (PN-59)."
+                )[:2000],
+            )
+        )
+        db.commit()
+    except Exception:  # noqa: BLE001 — la nota no frena la descarga ya confirmada
+        db.rollback()
+        logger.exception("Objeciones DGH: no se anotó la descarga con renglones aclarados")
+    logger.info(
+        "Objeciones DGH: %s bajó %s con %s renglones aclarados",
+        usuario.email,
+        r.nombre_objeciones,
+        len(r.por_aclarar),
+    )
+
+
 @router.get("/{identificador}/objeciones.xlsx")
 def descargar_objeciones(
-    identificador: str, current_user: UsuarioRecord = Depends(get_auditor_o_superior)
+    identificador: str,
+    aclarado: bool = Query(False, description="«Ya los aclaré con la entidad» (PN-59)"),
+    db=Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """El archivo que se sube al DGH."""
     r = _recuperar(identificador, current_user)
+    _solo_si_esta_aclarado(r, aclarado, current_user, db)
     return _descarga(r.objeciones_xlsx, r.nombre_objeciones, XLSX)
 
 
@@ -205,10 +278,14 @@ def descargar_cruce(
 
 @router.get("/{identificador}/paquete.zip")
 def descargar_paquete(
-    identificador: str, current_user: UsuarioRecord = Depends(get_auditor_o_superior)
+    identificador: str,
+    aclarado: bool = Query(False, description="«Ya los aclaré con la entidad» (PN-59)"),
+    db=Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Los dos archivos juntos, para guardarlos de una."""
     r = _recuperar(identificador, current_user)
+    _solo_si_esta_aclarado(r, aclarado, current_user, db)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(r.nombre_objeciones, r.objeciones_xlsx)

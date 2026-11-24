@@ -72,11 +72,15 @@ BANCO = """
 var _area = { innerHTML: '', querySelector: function(){ return { scrollTop: 0, addEventListener: function(){} }; } };
 var _textarea = { value: '' };
 var _factura = { value: 'HUS0000999950' };
+// PN-60 (19-11-2026): sin la fecha de recepción, «Analizar todos» arranca igual
+// (el motor la toma del libro de recepción).
+var _recepcion = { value: '2026-11-03' };
 var document = {
   getElementById: function(id){
     if(id === 'result-area') return _area;
     if(id === 'f-glosa') return _textarea;
     if(id === 'f-factura') return _factura;
+    if(id === 'f-rec') return _recepcion;
     return null;   // sin lista de conceptos: el tablero no pinta, pero cuenta
   },
   querySelector: function(){ return null; },
@@ -243,6 +247,22 @@ class TestLoQueNoSeDebePermitir:
         )
         assert r["llamadas"] == ["c1", "c2", "c3"]
         assert "Ya hay un lote analizándose" in r["avisos"]
+
+    def test_sin_la_fecha_de_recepcion_arranca_igual(self, tmp_path):
+        """PN-60 (19-11-2026): la fecha ya no es obligatoria; el motor la toma del
+        libro de recepción. Cambia PN-51, que no dejaba arrancar el lote."""
+        r = _correr(
+            tmp_path,
+            """
+  window._factura_conceptos = conceptos(3);
+  _recepcion.value = '';
+  responderTodosLosConceptos();
+  await new Promise(function(r){ setTimeout(r, 20); });
+  process.stdout.write(JSON.stringify(informe()));
+""",
+        )
+        assert r["llamadas"] == ["c1", "c2", "c3"]
+        assert "Falta la fecha de recepción" not in r["avisos"]
 
     def test_un_lote_nuevo_no_hereda_los_dictamenes_de_otra_factura(self, tmp_path):
         r = _correr(
