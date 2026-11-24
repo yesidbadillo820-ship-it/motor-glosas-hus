@@ -88,6 +88,13 @@ RATIFICARON CORTO Y CONSISO».
 
   Entre el pendiente del 23-11 en la mañana y el informe completo no se
   respondió nada ni llegó nada nuevo.
+- Después pidió «SACAME LO PENDIENTE POR RESPONDER EN EXCEL APARTE DE CADA
+  ENTIDAD». Se le entregó un Excel por clínica, con las hojas RESUMEN y
+  POR_RESPONDER: `SIIFA_PENDIENTE_SOCORRO_24NOV.xlsx` (308),
+  `SIIFA_PENDIENTE_GIRON_24NOV.xlsx` (3) y
+  `SIIFA_PENDIENTE_GUANE_24NOV.xlsx` (40). Del HUS sigue sirviendo el
+  anterior. «Entidad» se entendió como cada una de las tres clínicas, igual
+  que en su pedido anterior.
 
 #### PENDIENTE
 - Que las clínicas devuelvan los tres archivos diligenciados, y armar el
