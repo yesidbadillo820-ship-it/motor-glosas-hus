@@ -3544,6 +3544,36 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(17-11-2026 · cuadro de preguntas del chat ·
   `app/services/cobro_doble_y_cantidades.py`; `GlosaService.analizar`;
   `multi_codigo.generar_secciones_adicionales`)*
+- **MG-22 · «Analizar todos» analiza una sola vez cada glosa igual.** Yesid,
+  24-11-2026, en el cuadro de preguntas del chat. A «¿Cómo quiere que el motor
+  responda los renglones con la misma glosa?» escogió «Una vez por glosa igual
+  (Recomendado)»: «El motor junta los renglones con el mismo código y la misma
+  observación, analiza una sola vez y esa respuesta, que nombra todos los servicios
+  del grupo, queda en cada renglón.»
+  - Por qué: la HUS0000574344 tardó 10 minutos en 3 conceptos. Con el libro del
+    17-11, las 15 facturas son unos 2.000 renglones (unas 100 horas de análisis) y
+    unos 445 grupos. SANITAS pasa de 40 a 1, SEGUROS DEL ESTADO de 136 a 1,
+    FAMISANAR de 110 a 40 y SALUD TOTAL contributivo de 1.328 a 203.
+  - *Lo propuso Claude, dentro de lo que decidió Yesid:* en las de tarifa (TA), el
+    grupo también tiene que ser del mismo servicio; un renglón sin código o sin
+    observación va solo; el PDF lleva una hoja por grupo, con la suma de los
+    renglones.
+  - *Cómo va:* en construcción, en un PR aparte.
+  *(24-11-2026 · cuadro de preguntas del chat)*
+- **MG-23 · Desde el motor no se acepta nada, ni total ni parcial.** Yesid,
+  24-11-2026, cuando Claude propuso aceptar $ 465.300 de la HUS0000574344
+  (PROTEGER) y las dos VDRL de la HUS0000574652 (SURA, $ 53.400): «desde el motor
+  no vamos aceptar nada ni parcial ni nada». Antes, sobre PROTEGER: «no vamos
+  aceptar nada, sigue con los arreglos pertinentes».
+  - → *Sin preguntar:* Claude no propone aceptar, ni total ni parcial. Los
+    escritos defienden toda la glosa. Si falta con qué defenderla, Claude busca el
+    dato (G-56); si no aparece, el escrito pide la mesa de conciliación.
+  - *Cómo quedó (lo aplicó Claude, 24-11):* el recuadro de «la entidad ya paga el
+    SOAT pleno» ya no dice «use «✓ Aceptar 100%»… El motor no recomienda defender
+    el 100 %».
+  - Lo que falta revisar con esta regla está en P-251.
+  *(24-11-2026 · chat de ese día ·
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -8617,6 +8647,9 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     texto del Anexo 3. Propuesta: quitar esa orden del prompt
     (`glosa_ia_prompts.py`) hasta tener el texto que la respalde.
     `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`
+  - *24-11-2026 (lo aplicó Claude, G-56):* se quitó del prompt. Queda decidido si
+    Yesid fusiona el PR; si no está de acuerdo, se devuelve.
+    `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
 - **P-64 · El artículo que no existe, dicho sin su número.** La batería exige que
   el escrito nombre el artículo 30 y diga que la Ley 1751 llega hasta el 26 (el
   «dilo así» del 01-10). ¿Basta con «cita un artículo inexistente de la Ley
@@ -9627,12 +9660,47 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     Yesid: «no vamos aceptar nada, sigue con los arreglos pertinentes». La
     HUS0000574344 se defiende. Para defenderla falta saber de dónde sale el
     106M02 a $ 1.553.800 (Facturación). La regla general sigue abierta.
+  - **Decidido el 24-11-2026: se defiende siempre (MG-23).** Yesid: «desde el
+    motor no vamos aceptar nada ni parcial ni nada».
+  - De dónde sale el $ 1.553.800: lo encontró el comando que Yesid corrió sobre
+    las 404 resoluciones del HUS en `\\Prime`. Los correos de Costos y de
+    Contratación del HUS de enero de 2020 citan dos actos:
+    - el **Acuerdo de Junta Directiva No. 03 del 14-02-2018, art. 1, parágrafo
+      primero**: «Los servicios de la Unidad de Quemados serán facturados a la
+      tarifa establecida en el Decreto 2423 de 1996 (SOAT) (Compilado en el
+      Decreto 780 de 2016…, Anexo técnico 1.) vigente, más el 15%.»;
+    - la **Resolución 159 del 14-03-2018**: las tarifas institucionales se ajustan
+      cada año con el incremento del SMLMV, «con base en lo establecido en el
+      Decreto 2423 de 1996».
+    En el Decreto 2423 el 38625 son 26,64 salarios mínimos diarios: con el de
+    2026 ($ 1.750.905 al mes) dan $ 1.554.800 por día. El HUS cobró $ 1.553.800,
+    sin el 15 % adicional.
+  - *Lo aplicó Claude (24-11):* con un servicio de la Unidad de Quemados (106M02,
+    107M02, 111A01, 125A01) la regla de la IA trae esa tarifa y su fuente, y el
+    escrito ya no queda NO LISTO. El acuerdo escaneado y la Resolución 159 no los
+    leyó Claude: el texto es el que citan los correos del HUS.
 
   `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`,
-  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`,
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
   *(24-11-2026 · decide Yesid)*
 
-- **P-248 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
+- **P-251 · Lo que queda en el motor de la época en que proponía aceptar (MG-23).**
+  *Lo propuso Claude, para que Yesid lo confirme:*
+  - otros recuadros «LO DECIDE EL AUDITOR» siguen diciendo «El motor no recomienda
+    defender el 100 %»: el cobro doble, la fecha del servicio, la tarifa de
+    referencia, el excedente del contrato apartado y la causal señalada
+    (`glosa_service.py`). Propuesta: quitarles esa frase;
+  - el texto fijo del cobro doble (MG-21) dice «SI SE CONFIRMA LA DIFERENCIA,
+    RECONOCE ESE VALOR»;
+  - los botones «✓ Aceptar 100%» y «◐ Aceptar parcial» de «Analizar» siguen.
+    Propuesta: dejarlos, porque sirven para registrar lo que se acepte después en
+    la conciliación, pero que «Analizar todos» no los use.
+  *Mientras tanto:* como están.
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
+  *(24-11-2026 · decide Yesid)*
+
+- **P-250 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
   electrónica»?** Salió de la misma HUS0000574344. Para una glosa TA (y FA, DE) el
   motor exige «la factura electrónica», y solo cuenta el PDF `FEV_…`. En la
   carpeta de esa factura no hay `FEV_`, pero están el XML de la factura

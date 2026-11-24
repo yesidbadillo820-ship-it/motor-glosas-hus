@@ -4692,6 +4692,7 @@ from app.services import hecho_sin_historia_clinica as _hecho_sin_hc  # noqa: E4
 from app.services.soat_pleno_reconocido import (  # noqa: E402
     la_entidad_reconoce_el_soat_pleno,
     recuadro as _recuadro_soat_pleno_reconocido,
+    servicio_de_quemados,
 )
 
 _RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
@@ -17902,7 +17903,8 @@ class GlosaService:
             ):
                 from app.services.soat_pleno_reconocido import regla_para_la_ia
 
-                system_prompt = system_prompt + "\n\n" + regla_para_la_ia()
+                # 24-11-2026: con la Unidad de Quemados, la regla trae la tarifa.
+                system_prompt = system_prompt + "\n\n" + regla_para_la_ia(texto_ia or texto_base)
                 logger.info(f"[SOAT-PLENO-RECONOCIDO] {codigo_det}: la IA recibe la regla")
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
@@ -24551,7 +24553,9 @@ class GlosaService:
                 and not _parcial
                 and la_entidad_reconoce_el_soat_pleno(_texto_sp)
             ):
-                _con_tarifa_propia = bool(_frase_de_la_tarifa_institucional(_texto_sp))
+                _con_tarifa_propia = bool(_frase_de_la_tarifa_institucional(_texto_sp)) or (
+                    servicio_de_quemados(_texto_sp) is not None
+                )
                 accion_ia = "REVISAR"
                 valor_defender_ia = 0.0
                 valor_aceptar_ia = 0.0
