@@ -1797,12 +1797,26 @@ async def refinar_dictamen_endpoint(
             "<b>REFINADO:</b><br/>" + argumento_html + "</div>"
         )
 
+    gemelos = 0
     if data.guardar:
         from datetime import datetime, timezone as _tz
 
+        antes = glosa.dictamen
         glosa.dictamen = nuevo_html
         glosa.dictamen_generado_en = datetime.now(_tz.utc)
         db.commit()
+        # MG-24 (24-11-2026): la glosa analizada por todo su grupo pasa el escrito
+        # refinado a los renglones que tenían su mismo escrito.
+        if getattr(glosa, "responde_concepto_id", None):
+            try:
+                from app.services import respuesta_del_concepto as _rdc
+
+                gemelos = _rdc.pasar_el_cambio_a_los_gemelos(
+                    db, glosa, antes=antes, quien=current_user.email
+                )
+            except Exception as _e_gem:  # noqa: BLE001 — el refinado ya quedó guardado
+                db.rollback()
+                logger.warning(f"[MG-24] el refinado no pasó a los gemelos: {_e_gem}")
         AuditRepository(db).registrar(
             usuario_email=current_user.email,
             usuario_rol=current_user.rol,
@@ -1831,6 +1845,7 @@ async def refinar_dictamen_endpoint(
         "argumento_refinado": nuevo_argumento,
         "dictamen_html": nuevo_html,
         "guardado": data.guardar,
+        "gemelos": gemelos,  # renglones del mismo grupo que recibieron el refinado
     }
 
 

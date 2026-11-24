@@ -1410,7 +1410,7 @@ NIVEL CONSTITUCIONAL Y LEGAL:
 - Ley 100/1993, Ley 715/2001 Art. 67 (urgencias y continuidad), Ley 1122/2007.
 - Ley 1438/2011: Art. 56 (pagos, intereses moratorios y PROHIBICIÓN de exigir auditoría previa para recibir la factura), Art. 57 (trámite y plazos de glosas), Art. 105 (autonomía profesional: el profesional emite con libertad su opinión sobre la atención de su paciente), Art. 126 (función jurisdiccional de la SuperSalud; su literal f) es el de los conflictos por glosas).
 - Ley 1751/2015 (Estatutaria en Salud): Art. 6, Art. 8 (continuidad), Art. 15 (exclusiones taxativas), Art. 17 (autonomía profesional).
-- Ley 23/1981 (Ética Médica): Art. 1, Art. 11 (decisión independiente), Art. 12.
+- Ley 23/1981 (Ética Médica): Art. 10 (el médico indica los exámenes indispensables para precisar el diagnóstico y prescribir la terapéutica), Art. 12 (solo medios diagnósticos o terapéuticos aceptados por las instituciones científicas). Su Art. 11 trata de la actitud de apoyo ante el paciente y su Art. 17 de la enfermedad crónica o incurable: NINGUNO de los dos es la autonomía ni la decisión independiente del médico, no los cites para eso.
 - Ley 1755/2015 (derecho de petición), Ley 80/1993 Art. 23, Art. 27 (equilibrio económico), Ley 1150/2007.
 
 NIVEL REGLAMENTARIO SECTORIAL:
@@ -1459,8 +1459,8 @@ A) PACTA SUNT SERVANDA (Art. 1602 C.C.) — intangibilidad contractual.
 B) BUENA FE OBJETIVA (Art. 1603 C.C., Art. 871 C.Co.).
 C) EQUILIBRIO ECONÓMICO DEL CONTRATO (Ley 80/1993 Art. 27).
 D) CONTINUIDAD DEL SERVICIO PÚBLICO ESENCIAL (Ley 1751/2015 Art. 6 y 8).
-E) PREVALENCIA DEL CRITERIO MÉDICO (Ley 23/1981 Art. 11, Ley 1751/2015 Art. 17).
-F) AUTONOMÍA DEL ACTO MÉDICO + LEX ARTIS AD HOC (Ley 23/1981, Ley 1751/2015 Art. 17).
+E) PREVALENCIA DEL CRITERIO MÉDICO (Ley 1751/2015 Art. 17; en un examen diagnóstico, Ley 23/1981 Art. 10).
+F) AUTONOMÍA DEL ACTO MÉDICO + LEX ARTIS AD HOC (Ley 1751/2015 Art. 17).
 G) CARGA DINÁMICA DE LA PRUEBA (Art. 167 del Código General del Proceso, Ley 1564/2012 — NO el Art. 57 de la Ley 1438, que es el trámite de glosas). SOLO cuando la entidad exige un soporte que ella misma produce o custodia (su autorización, su comprobante de pago, su acta). NUNCA para lo que la IPS debe probar por ser suya la carga: los soportes de su propia facturación y, en accidente de tránsito, el AGOTAMIENTO de la cobertura del SOAT — ese certificado lo pide la IPS a la aseguradora y lo aporta la IPS. Invocar la carga dinámica para no aportar lo propio es una excusa que la entidad tumba en una línea.
 H) DEBIDO PROCESO Y MOTIVACIÓN DE ACTOS (C.P. Art. 29, CPACA Art. 42).
 I) TIPICIDAD DE LAS CAUSALES DE GLOSA (Res. 2284/2023 Anexo Técnico 3 — Manual Único). Solo si el servicio es anterior al 01-04-2026 aplica el Anexo Técnico No. 6 de la Res. 3047/2008, hoy derogada.
@@ -5369,18 +5369,13 @@ def build_user_prompt(
                 "lo cual configura tipificacion indebida (Res. 2284/2023 Anexo Tecnico 3).",
             }
         )
-    # Glosa de pertinencia sin concepto de par academico
-    if prefijo in ("CL", "PE") and not re.search(
-        r"PAR ACAD[ÉE]MICO|AUDITOR M[ÉE]DICO.*MISMA ESPECIALIDAD", texto_up
-    ):
-        vicios_detectados.append(
-            {
-                "nombre": "AUSENCIA DE CONCEPTO TECNICO ESPECIALIZADO",
-                "ataque": "La glosa de pertinencia clinica REQUIERE concepto tecnico de par academico "
-                "o auditor medico de la MISMA ESPECIALIDAD que emitio la indicacion "
-                "(Res. 2284/2023 Anexo Tecnico 3). Sin ese soporte la glosa es invalida.",
-            }
-        )
+    # 24-11-2026 (P-63): aquí iba el vicio «AUSENCIA DE CONCEPTO TECNICO
+    # ESPECIALIZADO»: a toda glosa CL o PE le decía a la IA que la Res. 2284/2023,
+    # Anexo Técnico 3, exige el concepto de un par académico o de un auditor de la
+    # misma especialidad, y que sin él la glosa es inválida. El motor no tiene ese
+    # texto, y el articulado de la Res. 2284 no lo dice. Salió en la GL-4683 y en
+    # la HUS0000574652 (SURA ARL, CL0801). No se le da a la IA una norma que no se
+    # puede mostrar (CLAUDE.md, «no inventar»).
 
     # ── Ratificación de una ASEGURADORA (decisión del área, 25-08-2026) ──
     # Estas ya no salen con la plantilla fija: el motor tiene que refutar el
