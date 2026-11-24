@@ -9565,9 +9565,31 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     catálogo, también deja el escrito NO LISTO. Lo decide el auditor en cada
     factura.
   - El 106M02 no está en los Excel de las resoluciones 054, 124 ni 283 de 2026. La
-    054 habla en su página 17 de tarifas creadas para la unidad de quemados.
+    054 habla en su página 17 de tarifas creadas para la unidad de quemados, pero
+    son curaciones (869501H), no estancias.
+  - **24-11-2026, sobre esta factura:** después de ver lo que sacó el motor,
+    Yesid: «no vamos aceptar nada, sigue con los arreglos pertinentes». La
+    HUS0000574344 se defiende. Para defenderla falta saber de dónde sale el
+    106M02 a $ 1.553.800 (Facturación). La regla general sigue abierta.
 
-  `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`
+  `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`,
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
+  *(24-11-2026 · decide Yesid)*
+
+- **P-248 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
+  electrónica»?** Salió de la misma HUS0000574344. Para una glosa TA (y FA, DE) el
+  motor exige «la factura electrónica», y solo cuenta el PDF `FEV_…`. En la
+  carpeta de esa factura no hay `FEV_`, pero están el XML de la factura
+  (`ad0900…xml`, el documento legal ante la DIAN) y el ZIP
+  `900006037_HUS574344.zip` (14 MB). El escrito sale con «Falta la factura
+  electrónica… anéxela antes de radicar» y, en el mismo papel, pone el XML en la
+  lista de soportes aportados.
+  - Lo que falta saber: si el XML cuenta como la factura, y si el ZIP trae el PDF
+    de la factura (en ese caso el motor tendría que mirar adentro).
+  - *Mientras tanto:* como está. Es un dato que falta, no un defecto del escrito:
+    no lo deja NO LISTO.
+
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas

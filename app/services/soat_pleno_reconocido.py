@@ -131,6 +131,49 @@ EXPLICACION_CON_TARIFA_PROPIA = _LO_QUE_DICE_LA_GLOSA + (
 )
 
 
+# ── La regla para la IA ─────────────────────────────────────────────────────
+# 24-11-2026, la corrida real de la HUS0000574344 con el arreglo anterior ya
+# puesto. Sin el texto fijo escribió la IA, y escribió lo mismo con otras
+# palabras: «aplicada con tarifa supletoria SOAT pleno», «la entidad intenta una
+# modificación unilateral del contrato» (con «no existe contrato» en la misma
+# frase), los arts. 1602 del C.C. y 871 del C.Co., y «la normativa exige cumplir
+# los topes del manual SOAT». Era el motor el que se lo decía: la calculadora
+# del prompt de tarifas trae «Sin contrato pactado: aplica SOAT PLENO… cualquier
+# descuento de la EPS es UNILATERAL». Yesid: «no vamos aceptar nada, sigue con
+# los arreglos pertinentes». La regla es un dato del caso, como la del cobro
+# doble: va al final del prompt del sistema y manda sobre esa calculadora.
+TITULO_DE_LA_REGLA = (
+    "LA ENTIDAD YA RECONOCE EL SERVICIO A TARIFA SOAT (UVB) PLENA. ESTE DATO MANDA "
+    "SOBRE LA CALCULADORA TARIFARIA DE ARRIBA."
+)
+
+
+def regla_para_la_ia() -> str:
+    """La regla del caso para la IA cuando, sin contrato, la entidad ya paga el
+    SOAT pleno y glosa lo que el hospital cobró por encima."""
+    return (
+        f"{TITULO_DE_LA_REGLA}\n"
+        "La glosa dice que la entidad liquida el servicio con el manual tarifario SOAT "
+        "(UVB) pleno y glosa la diferencia con lo que cobró el hospital. No hay contrato "
+        "que rija.\n"
+        "REGLA DE ESTE CASO:\n"
+        "1. No escribas que el hospital facturó a SOAT pleno, a tarifa supletoria SOAT "
+        "ni conforme al manual SOAT: cobró más que ese manual, y decirlo le da la razón "
+        "a la entidad. En la casilla <tarifa> no escribas SOAT ni UVB.\n"
+        "2. No escribas que la entidad aplicó un descuento, que no señala la norma o que "
+        "no aporta el desglose: la entidad nombró el manual y el valor que reconoce.\n"
+        "3. Sin contrato, no invoques los principios de un contrato: ni el art. 1602 del "
+        "Código Civil, ni el art. 871 del Código de Comercio, ni la buena fe "
+        "contractual, ni una modificación unilateral del contrato.\n"
+        "4. La diferencia solo se sostiene con la tarifa propia del hospital para ese "
+        "servicio. Si el contexto trae esa tarifa (su resolución y su valor), cítala tal "
+        "cual y compárala con lo que reconoce la entidad. Si no la trae, no la inventes "
+        "ni afirmes que el valor cobrado se ajusta a una tarifa: escribe que el hospital "
+        "aportará su tarifa institucional del servicio y solicita la mesa de "
+        "conciliación."
+    )
+
+
 def recuadro(*, con_tarifa_propia: bool = False) -> str:
     """El aviso para el gestor. No viaja en el papel que se radica:
     `quitar_cuadros_de_trabajo` lo quita por su título.
