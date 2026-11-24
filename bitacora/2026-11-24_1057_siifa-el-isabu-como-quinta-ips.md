@@ -25,11 +25,47 @@ Se le dieron al auditor los comandos de lo que sigue. Las claves de SIIFA del
 ISABU las pone él en su PC (`setx SIIFA_USER_ISABU` y
 `setx SIIFA_PASSWORD_ISABU`); nunca pasan por el chat ni por el repositorio.
 
+**El primer informe (24-11, 12:13 a 13:08).** El PR #1268 se fusionó y el PC
+tomó el cambio. El auditor guardó las claves del ISABU, y el ingreso a SIIFA
+salió bien. Lo que mostró:
+- **SIIFA dice que el ISABU tiene 54.586 seguimientos sin responder.** Es su
+  propio conteo, en la primera página de la consulta completa
+  (`--sin-respuesta`, 5.459 páginas de a 10).
+- **Todos se formularon en 2026:** los 12 meses de 2025 salieron vacíos, y
+  enero de 2026 tiene 1.188. El filtro de fechas del informe cuenta desde la
+  formulación.
+- **A ese paso no termina:**
+  - La consulta completa se cortó a los pocos minutos. En las primeras páginas
+    iba a 5 a 15 segundos por página de 10.
+  - El bot pasó entonces a bajar mes por mes, y con filtro de fechas SIIFA
+    tardó unos 55 segundos por consulta, aun en los meses vacíos. El límite de
+    espera del bot es de 60 segundos, así que hubo muchas fallas por tiempo.
+  - Cuando se le cae un mes, lo parte en dos y bota lo que ya llevaba de ese
+    mes: perdió 230 registros de enero.
+  - A ese ritmo, los 54.586 tardarían unas 90 horas.
+- **Se le dijo que lo parara con Ctrl+C.** El bot guarda lo bajado aparte,
+  como informe incompleto, sin pisar nada. Otra forma de bajarlo, sin tocar el
+  código, la propuso Claude:
+  - por tipo, primero devoluciones y después glosas;
+  - sin fechas, con tandas de 100;
+  - lo grande, de noche, cuando SIIFA contesta mejor según el propio bot.
+
+  Que `--tipo` filtre de verdad en SIIFA no está comprobado. La primera
+  página lo muestra: si vuelve a decir 54.586, no filtró.
+- **Las ratificadas se dejan para después.** El informe desde enero bajaría
+  otra vez los 54.586. Antes hay que ver cuántos tienen respuesta: el
+  diagnóstico da el total del ISABU, y a ese total se le restan los 54.586.
+
 #### PENDIENTE
-- Fusionar el PR y correr el autodespliegue con `YA`.
-- Que el auditor defina las dos variables con las claves del ISABU.
-- Correr primero el diagnóstico y después el informe de lo pendiente
-  (`PENDIENTES_24NOV.xlsx`) y el de ratificadas desde el 01-01-2026.
+- Las devoluciones sin responder del ISABU (`PENDIENTES_DEV_24NOV.xlsx`) y
+  después las glosas (`PENDIENTES_GLOSA_24NOV.xlsx`), de noche si son muchas.
+- El total del diagnóstico, para saber cuántos tienen respuesta y si hace
+  falta bajar algo para las ratificadas. Si son pocos, conviene una opción
+  `--con-respuesta` en el bot, para no bajar otra vez los 54.586.
+- Si el bot vuelve a pasar a «mes por mes» con el ISABU, arreglarlo de raíz:
+  - que una falla por tiempo achique la tanda en vez de pasar a meses;
+  - que no bote lo ya bajado de un mes que se parte;
+  - que se pueda retomar donde quedó.
 - Confirmar la razón social con el primer informe y ajustarla si es distinta.
 - El correo y la dirección del ISABU, para la frase de contacto de sus
   respuestas. Hoy el campo `contacto` va vacío, como en las otras clínicas.
