@@ -96,7 +96,7 @@ El #1263 se fusionó antes de que llegara el arreglo de la guardia, que entró
 con el #1264. El semáforo completo sobre `motor-glosas`, ya con los dos, dio
 VERDE: 32.270 pruebas.
 
-**La corrida real de las 38 facturas (24-11, tarde).** Yesid corrió las 38 en el
+**La corrida real de las 38 facturas (24-11).** Yesid corrió las 38 en el
 PC y subió el Excel y lo leído del OCR. Las 38 se hallaron en la radicación,
 pero el resultado casi no servía:
 
@@ -150,6 +150,10 @@ es:
 - **Dos pruebas de sabotaje** (quitar el freno de los nombres parecidos y bajar
   la tolerancia) las atajaron las pruebas nuevas.
 
+El semáforo completo dio VERDE: 32.287 pruebas. Esta segunda vuelta entró con
+el PR #1265, que Yesid fusionó el 24-11 a las 10:07. El CI de GitHub volvió a
+caerse sin correr: sus trabajos no tuvieron máquina (`runner_id: 0`).
+
 #### PENDIENTE
 
 - **Volver a correr las 38 en el PC con esta versión,** para el Excel oficial.
@@ -166,9 +170,8 @@ es:
 
 #### LO QUE SIGUE
 
-- Fusionar el PR de esta segunda vuelta y correr
-  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal, sin
-  bots corriendo).
+- Correr `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión
+  normal, sin bots corriendo), para que el PC tenga el #1265.
 - Volver a correr las 38 con `--salida` en la carpeta del 24-11, y revisar
   contra los PDF los rojos de los días de estancia.
 
@@ -206,7 +209,7 @@ es:
 - `tools/README_CRUZAR_AUTORIZACIONES_EPS.md` (nuevo) y una línea en
   `tools/README_AUDITAR_DEV_EPS.md`.
 
-Segunda vuelta (24-11, tarde), con lo que mostró la corrida real:
+Segunda vuelta (24-11), con lo que mostró la corrida real:
 
 - `tools/cruzar_autorizaciones_eps.py`:
   - `filas_de_tabla`: lee la forma vieja (en renglón), la nueva (en columna:
