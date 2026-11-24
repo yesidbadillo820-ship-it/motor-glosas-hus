@@ -61,10 +61,17 @@ PC de cartera, con su piloto, como las del Dispensario (AR-01, DS-23, G-31).
   pasaron y 151 saltadas. Ya incluía lo que otras sesiones fusionaron ese día en
   `motor-glosas`.
 
+Entró con el PR #1273, que Yesid fusionó el 24-11 a las 14:45. El CI de GitHub se
+cayó otra vez sin máquina; se dejó dicho una vez en el PR.
+
+El PDF de la nota no estaba en el PC, ni en Descargas ni en Documentos: se le
+devolvió por el chat la copia que había subido, idéntica (la misma huella
+SHA-256).
+
 #### PENDIENTE
 
 - **El piloto de la 277775 en el portal de la Armada**, en el PC, con la orden
-  de Yesid. Antes hay que fusionar el PR y correr el autodespliegue.
+  de Yesid. Antes, el autodespliegue con el #1273 y el PDF en `PDF_NC`.
 - **Que la HUS0000551353 esté en «Facturas Conciliadas» del portal de la
   Armada.** La carga el Hospital Naval con el acta 920. Si no está, el robot
   dice YA_PROCESADA y no toca nada.
