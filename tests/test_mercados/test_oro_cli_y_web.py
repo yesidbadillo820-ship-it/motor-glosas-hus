@@ -116,6 +116,9 @@ def test_analizar_sin_ia_y_sin_red_arma_el_informe_y_la_pagina(con_cache, tmp_pa
     planes = datos["foto"]["entradas"]["planes"]
     assert [p["clave"] for p in planes] == ["retroceso", "ruptura", "rsi_macd"]
     assert all(p["historia"] for p in planes if p["lado"])
+    # El régimen del oro (lo pidió el auditor el 23-11-2026), en la consola y en la página.
+    assert "RÉGIMEN DEL ORO" in texto
+    assert datos["foto"]["regimen"]["regimen"] in ("expansión", "normalización", "transición")
 
 
 def test_las_entradas_llegan_a_la_ia_y_a_la_lectura_por_reglas(oro_cache):
@@ -257,6 +260,10 @@ def test_la_plantilla_trae_las_marcas_y_las_seis_secciones():
         assert seccion in plantilla
     # «Entradas» va de segunda, al lado de «Hoy»: es lo que el auditor no encontraba.
     assert plantilla.index('["entradas", "Entradas"') < plantilla.index('["factores", "Factores"')
+    # El régimen va en «Hoy», antes de las posibles entradas: primero el contexto,
+    # después la entrada (lo dice el curso; lo pidió Yesid el 23-11-2026).
+    hoy = plantilla[plantilla.index("function seccionHoy") : plantilla.index("function mayus")]
+    assert hoy.index("${tarjetaRegimen()}") < hoy.index("${avisoEntradas()}")
 
 
 def test_el_color_es_azul_noche_y_el_boton_pasa_al_claro():

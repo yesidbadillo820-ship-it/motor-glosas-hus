@@ -82,6 +82,14 @@ button:focus-visible,summary:focus-visible,.ir:focus-visible{outline:2px solid v
 .par .barra.base i{background:var(--serie3)}
 .par .fila b{text-align:right}
 .nw{white-space:nowrap}
+/* El termómetro del régimen: cada tercio de la barra es un tercio de los días de
+   la historia, y la marca es hoy. Los nombres van escritos: el color solo acompaña. */
+.termo{margin:10px 0 4px}
+.termo .tercios{display:grid;grid-template-columns:1fr 1fr 1fr;font-size:.74rem;color:var(--tinta3);text-align:center}
+.termo .riel{position:relative;height:12px;border-radius:99px;margin:4px 0;border:1px solid var(--linea);background:linear-gradient(90deg,var(--papel2) 0 33.33%,var(--linea2) 33.33% 66.66%,var(--oro-suave) 66.66% 100%)}
+.termo .riel i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;background:var(--oro);border-radius:2px}
+.termo .cortes{position:relative;height:1.3em}
+.termo .cortes span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .ir{background:none;border:1px solid var(--oro);color:var(--oro);border-radius:99px;padding:6px 14px;font:600 .84rem system-ui,sans-serif;cursor:pointer;margin-top:8px}
 .modo{background:var(--papel2);border:1px solid var(--linea2);border-radius:99px;color:var(--tinta2);padding:4px 10px;font-size:.78rem;cursor:pointer}
 @media print{nav,.modo,.ir{display:none} body{padding:0}}
@@ -228,6 +236,7 @@ function seccionHoy() {
   <div class="tarjeta lectura">${texto.split(/\n\s*\n/).map(x => `<p>${negritas(esc(x))}</p>`).join("")}
     ${quitadas.length ? `<details><summary>La guardia borró ${quitadas.length} frase(s)</summary>${quitadas.map(q => `<p class="chico">${esc(q.motivo)}: «${esc(q.frase)}»</p>`).join("")}</details>` : ""}
   </div>
+  ${tarjetaRegimen()}
   ${avisoEntradas()}
   <h2>El precio y sus medias</h2>
   <div class="tarjeta">
@@ -240,6 +249,40 @@ function seccionHoy() {
   <div class="tarjeta">${lineas([{nombre: "Caída desde el máximo (%)", v: D.caida.v, color: "var(--mal)"}], 150, D.caida.f)}
     <p class="chico">0 = en máximos. Erb y Harvey [A05]: tras el máximo de 2011, el precio real cayó 39 % hasta 2015.</p></div>
   ${F.velas.length ? `<h2>Velas de los últimos días</h2><div class="tarjeta">${F.velas.map(v => `<p>${fecha(v.fecha)} · <b>${esc(v.patron)}</b> (${esc(v.sentido)}). El libro le pone fiabilidad ${esc(v.fiabilidad_del_libro)}, sin publicar cuánto acierta.</p>`).join("")}<p class="chico">Con 16 años de EUR/USD ningún patrón le ganó al azar (bitácora del 04-09-2026). Para medirlos en el oro: <span class="num">python -m mercados medir</span> con su CSV.</p></div>` : ""}`;
+}
+
+/* ------------------------------------------------------------- el régimen */
+function mayus(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+function termometro(r) {
+  const p = Math.max(0, Math.min(100, r.percentil));
+  return `<div class="termo" role="img" aria-label="Eficiencia de ${num(r.eficiencia, 1)} %, más alta que en el ${num(r.percentil, 1)} % de los días: ${esc(r.regimen)}">
+    <div class="tercios"><span>normalización</span><span>transición</span><span>expansión</span></div>
+    <div class="riel"><i style="left:${p}%"></i></div>
+    <div class="cortes chico"><span style="left:33.33%">${num(r.corte_bajo, 1)}&nbsp;%</span><span style="left:66.66%">${num(r.corte_alto, 1)}&nbsp;%</span></div>
+  </div>`;
+}
+function tarjetaRegimen() {
+  const r = F.regimen;
+  if (!r) return "";
+  const titulo = `<h2>Régimen del oro <span class="chico">(regla del curso «Manual del trader uniactivo XAUUSD», medida por el bot) [M05]</span></h2>`;
+  if (!r.regimen) return `${titulo}<div class="tarjeta"><p>${esc(r.motivo)}</p></div>`;
+  const d = r.despues || {}, s = d.sigue, e = d.eficiencia;
+  const sentido = r.avance_usd > 0 ? "▲ al alza" : r.avance_usd < 0 ? "▼ a la baja" : "sin avance neto";
+  const neto = r.avance_usd ? `${r.avance_usd > 0 ? "subió" : "bajó"} <b class="num ${clase(r.avance_usd)}">${num(Math.abs(r.avance_usd))}</b> USD en neto (<span class="num ${clase(r.avance_pct)}">${sgn(r.avance_pct)}</span>)` : "terminó donde empezó";
+  return `${titulo}<div class="tarjeta">
+    <div class="cabeza"><b>${esc(mayus(r.regimen))}</b><span class="etq cero">${sentido}</span></div>
+    <p>En el último mes (${r.sesiones} sesiones), el oro recorrió <b class="num">${num(r.recorrido_usd)}</b> USD sumando lo que se movió cada día y ${neto}: el <b class="num">${num(r.eficiencia, 1)}&nbsp;%</b> de lo que recorrió fue avance neto.</p>
+    ${termometro(r)}
+    <p class="chico">Cada tercio de la barra es un tercio de los días desde el ${fecha(r.desde)}: debajo de ${num(r.corte_bajo, 1)}&nbsp;%, normalización; desde ${num(r.corte_alto, 1)}&nbsp;%, expansión. La marca es hoy. Lleva ${r.lleva} ${r.lleva === 1 ? "sesión" : "sesiones"} así (desde el ${fecha(r.desde_fecha)})${r.antes ? `; antes, ${esc(r.antes)}` : ""}. Lo que recorrió en el mes fue el ${num(r.recorrido_pct)}&nbsp;% del precio, más que en el ${num(r.recorrido_percentil, 1)}&nbsp;% de los días.</p>
+    <p class="chico"><b>El curso:</b> ${esc(r.del_curso)}</p>
+    ${s && e ? `<h3>Qué pasó en el mes siguiente, en la historia</h3>
+      <p class="chico">De cada 100 veces, en cuántas el oro siguió en la dirección del mes anterior:</p>${barraPar(s.sigue_pct, s.base_sigue_pct, "Días así")}
+      <p class="chico">En promedio <span class="num ${clase(s.media)}">${sgn(s.media)}</span> a favor (margen ${conSigno(s.bajo)} a ${conSigno(s.alto)}&nbsp;%), contra <span class="num">${sgn(s.base_media)}</span> de un día cualquiera. ${etiquetaVeredicto(s.veredicto)}</p>
+      <p class="chico">De cada 100 veces, en cuántas el mes siguiente también fue de ${esc(r.regimen)}:</p>${barraPar(e.mismo_pct, e.base_mismo_pct, "Días así")}
+      <p class="chico">Eficiencia del mes siguiente: <span class="num">${num(e.media, 1)}&nbsp;%</span> en promedio (margen ${num(e.bajo, 1)} a ${num(e.alto, 1)}&nbsp;%), contra <span class="num">${num(e.base_media, 1)}&nbsp;%</span> de un día cualquiera. ${etiquetaVeredicto(e.veredicto)}</p>
+      <p class="chico"><span class="num">${num(s.casos, 0)}</span> días en <span class="num">${s.episodios}</span> episodios. Se entra a la apertura del día siguiente. Un episodio es una racha, no un día, y el margen lleva la corrección por mirar dos cosas a la vez.</p>` : ""}
+    <p><b>${esc(r.conclusion)}</b></p>
+  </div>`;
 }
 
 /* ----------------------------------------------------- posibles entradas */
