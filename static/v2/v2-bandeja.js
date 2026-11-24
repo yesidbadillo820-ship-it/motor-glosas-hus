@@ -1027,6 +1027,8 @@
       mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario', delicada: true });
       mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true, delicada: true });
     }
+    // 24-11-2026: el GI llega después de radicar (lo da el gestor).
+    if (editor && wf === 'RADICADA') principales.push({ k: 'carpeta-gi', t: 'Carpeta del GI', ico: 'descargar' });
     return { principales: principales, mas: mas };
   }
 
@@ -1373,6 +1375,8 @@
       devolverBorrador(cont, f);
     } else if (k === 'radicada') {
       marcarRadicada(cont, f);
+    } else if (k === 'carpeta-gi') {
+      carpetaDelGI(cont, f);
     } else if (k.indexOf('wf:') === 0) {
       cambiarFlujo(cont, f, k.slice(3), boton.textContent.trim());
     } else if (k === 'nota') {
@@ -1529,7 +1533,8 @@
         '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>' +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
         '<div data-motivo' + oculto + '><label class="v2-campo">Motivo (obligatorio)<textarea name="motivo" maxlength="500" placeholder="Por ejemplo: se respondió por fuera del motor, en el portal de la entidad."></textarea></label></div>' +
-        '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="Canal, archivo de confirmación…"></textarea></label>',
+        '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="Canal, archivo de confirmación…"></textarea></label>' +
+        camposDelGI(),
       'Marcar radicada',
       function (form) {
         var numero = form.numero.value.trim();
@@ -1539,6 +1544,7 @@
           form.motivo.focus();
           throw new Error('Escriba el motivo: la glosa no tiene respuesta en el motor.');
         }
+        var gi = datosDelGI(form, false);
         var cuerpo = { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null };
         if (sinRespuesta) cuerpo.motivo_sin_respuesta = motivo;
         return api('/glosas/' + f.id + '/marcar-radicada', {
@@ -1549,13 +1555,82 @@
             V2.aviso('Radicación registrada: N° ' + numero + '.', 'ok');
             // Glosín celebra (PN-68).
             if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
-            recargar(cont, f);
+            if (!gi) return recargar(cont, f);
+            return armarCarpetaDelGI(f, gi).then(
+              function () {
+                recargar(cont, f);
+              },
+              function (ex) {
+                recargar(cont, f);
+                throw new Error('La radicación sí quedó registrada, pero la carpeta del GI no se armó: ' + ((ex && ex.message) || ex) + ' Vuelva a intentarlo con «Carpeta del GI».');
+              }
+            );
           },
           function (ex) {
             if (ex && ex.estado === 409 && !sinRespuesta) pedirElMotivo(form);
             throw ex;
           }
         );
+      }
+    );
+  }
+
+  // Yesid, 24-11-2026: «LA IDEA ES QUE EL MOTOR PIDA ESE DATO CUANDO YA RADIQUE
+  // LA RESPUESTA ANTE LA ENTIDAD Y TENGA LA CARPETA CON LOS SOPORTE DE EVIDENCIA
+  // TAL CUAL SE LOS PASAMOS EN EL FORMATO QUE SACO LO DE LOS DISPENSARIO». El
+  // motor guarda lo subido en <GI>\SOPORTES y arma <GI>.pdf con carátula y pie
+  // (G-53); la carpeta baja en un ZIP (app/services/carpeta_del_gi.py).
+  function camposDelGI(obligatorio) {
+    return (
+      '<fieldset class="fx-gi"><legend>Carpeta del GI' + (obligatorio ? '' : ' (si ya tiene el consecutivo)') + '</legend>' +
+      '<label class="v2-campo">Consecutivo del GI o del GR, el que dio el gestor<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-33-5751-2026"' + (obligatorio ? ' required' : '') + '/></label>' +
+      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal o del correo, el PDF de la respuesta, el ZIP…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls"' + (obligatorio ? ' required' : '') + '/></label>' +
+      '<p class="v2-tenue">Queda en la carpeta del GI con su SOPORTES y su PDF, con carátula y el GI y la factura al pie de cada hoja, como los del Dispensario.</p>' +
+      '</fieldset>'
+    );
+  }
+
+  function datosDelGI(form, obligatorio) {
+    var gi = form.gi.value.trim();
+    var archivos = form.evidencia.files;
+    if (!gi && !archivos.length) {
+      if (obligatorio) throw new Error('Escriba el consecutivo del GI y adjunte lo que se radicó.');
+      return null;
+    }
+    if (!gi) throw new Error('Escriba el consecutivo del GI o del GR que le dio el gestor: el motor no lo inventa.');
+    if (!archivos.length) throw new Error('Adjunte lo que se radicó: el pantallazo del portal o del correo, o el PDF de la respuesta.');
+    return { consecutivo: gi, archivos: archivos };
+  }
+
+  function armarCarpetaDelGI(f, gi) {
+    var datos = new FormData();
+    datos.append('consecutivo', gi.consecutivo);
+    Array.prototype.forEach.call(gi.archivos, function (a) {
+      datos.append('archivos', a);
+    });
+    return api('/glosas/' + f.id + '/carpeta-gi', { method: 'POST', body: datos, blob: true }).then(function (r) {
+      var nombre = r.nombre || gi.consecutivo + '.zip';
+      V2.bajar(r.blob, nombre);
+      var donde = r.cabecera('X-Carpeta-GI');
+      var fuera = r.cabecera('X-Fuera-Del-PDF');
+      var malos = r.cabecera('X-Danados-GI');
+      var texto = 'Carpeta del GI armada' + (donde ? ' en ' + decodeURIComponent(donde) : '') + ', con ' + V2.num(+r.cabecera('X-Hojas-GI') || 0) + ' hoja(s) en su PDF. Se descargó ' + nombre + '.';
+      if (fuera) texto += ' Quedaron solo en SOPORTES (no van en el PDF): ' + decodeURIComponent(fuera) + '.';
+      if (malos) texto += ' Revise: ' + decodeURIComponent(malos) + '.';
+      V2.aviso(texto, malos ? 'aviso' : 'ok', 12000);
+    });
+  }
+
+  function carpetaDelGI(cont, f) {
+    formulario(
+      'Carpeta del GI',
+      '<p>La respuesta ya está radicada. Escriba el consecutivo que le dio el gestor y adjunte lo que se radicó. Si el GI ya tiene carpeta (otra factura del mismo GI), esto se agrega y su PDF se vuelve a armar con todo.</p>' +
+        camposDelGI(true),
+      'Armar la carpeta del GI',
+      function (form) {
+        return armarCarpetaDelGI(f, datosDelGI(form, true)).then(function () {
+          recargar(cont, f);
+        });
       }
     );
   }

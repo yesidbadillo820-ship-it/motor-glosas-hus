@@ -161,7 +161,6 @@ class TestElDocumentoCompleto:
             ("el espacio de firma", "Firma y sello"),
             ("los correos institucionales", "glosasydevoluciones@hus.gov.co"),
             ("el consecutivo real", "GL-4338"),
-            ("el aviso de verificar", "verificar antes de radicar"),
         ],
     )
     def test_cada_concepto_hereda_lo_del_generador_unico(self, pdf, bloque, aguja):

@@ -6153,6 +6153,21 @@ def _numero_es_codigo_verificable(codigo: str) -> bool:
         return True
 
 
+def _es_codigo_soat(codigo: str) -> bool:
+    """True si ese número es un código del manual SOAT (Decreto 2423 de 1996).
+
+    24-11-2026 (HUS0000574344): «EL CÓDIGO 38625 VALE 26,64 SALARIOS» salía «EL
+    CÓDIGO TA0101 VALE…». Solo cuenta donde el número nombra el servicio: puesto
+    como código de la glosa («LA GLOSA CÓDIGO 2230») se corrige igual, porque hay
+    códigos SOAT de cuatro cifras (el 2230 es una blefarorrafia)."""
+    try:
+        from app.services.cups_soat_service import descripcion_soat
+
+        return bool(descripcion_soat((codigo or "").strip()))
+    except Exception:  # pragma: no cover - sin catálogo, decide la regla de siempre
+        return False
+
+
 def _es_mencion_de_la_glosa(m: "re.Match[str]") -> bool:
     """¿Esa mención de _PAT_CODIGO_EN_DICTAMEN nombra el código DE LA GLOSA?
 
@@ -6227,7 +6242,10 @@ def _normalizar_codigo_dictamen(
             # 17-09-2026 — un número que el catálogo reconoce NO es un
             # código inventado: es el CUPS del servicio. Cambiarlo por la
             # causal deja al escrito citando un código que no existe.
-            if cod_visto.isdigit() and _numero_es_codigo_verificable(cod_visto):
+            if cod_visto.isdigit() and (
+                _numero_es_codigo_verificable(cod_visto)
+                or (not _es_mencion_de_la_glosa(m) and _es_codigo_soat(cod_visto))
+            ):
                 return m.group(0)
             n_sub += 1
             return m.group(0).replace(m.group(1), codigo_real_up)
@@ -25887,7 +25905,10 @@ class GlosaService:
             hallados = {str((s or {}).get("tipo") or "").strip().lower() for s in _encontrados}
             # Basta con UNO de los soportes que sirven para la causal: la
             # epicrisis y la hoja de urgencias prueban lo mismo según el caso.
-            if hallados & set(pedidos):
+            # 24-11-2026 (P-250): el XML de la factura cumple «la factura electrónica».
+            from app.services.catalogo_glosas import la_causal_tiene_su_soporte
+
+            if la_causal_tiene_su_soporte(pedidos, hallados):
                 return []
             nombres = {
                 "historia_clinica": "la historia clínica",

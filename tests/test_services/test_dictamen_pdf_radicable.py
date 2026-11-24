@@ -80,9 +80,12 @@ class TestGenerarPdfDictamen:
         assert "tarifa pactada en el contrato vigente" in txt
 
     def test_pie_y_firma(self):
+        """24-11-2026. Yesid: «cosas que no pueden salir porque debe salir un texto
+        limpio tipo como el que saca DGH». Los avisos del gestor no van al papel."""
         txt = _texto_pdf(generar_pdf_dictamen(_glosa()))
-        assert "IA GLOSAS SINAC SC" in txt
-        assert "verificar antes de radicar" in txt
+        assert "IA GLOSAS SINAC SC" not in txt
+        assert "verificar antes de radicar" not in txt.lower()
+        assert "Generado con asistencia" not in txt
         assert "Firma y sello" in txt
 
     def test_sin_dictamen_lanza_value_error(self):

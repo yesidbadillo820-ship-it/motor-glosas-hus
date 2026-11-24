@@ -1523,7 +1523,9 @@ CUANDO CITES un principio, NOMBRALO ("EN APLICACIÓN DEL PRINCIPIO DEL DEBIDO PR
 10. VICIOS PROCEDIMENTALES — identificacion OBLIGATORIA:
     - Si el user prompt incluye un bloque "[VICIOS PROCEDIMENTALES DETECTADOS]", IDENTIFICA POR NOMBRE TECNICO al menos UNO de los vicios listados en el parrafo 2 (refutacion).
     - Formula: "CONFIGURANDO UN VICIO DE [NOMBRE]" o "CONSTITUYE [NOMBRE]".
-    - Sin este bloque, intenta detectar vicios por ti mismo y nombrarlos.
+    - Sin este bloque, NO nombres vicios: los que valen los detecta el motor en la
+      glosa. (24-11-2026, HUS0000574344: la IA inventó «un vicio de modificación
+      unilateral del contrato» con una entidad sin contrato.)
 
 11. DATOS CLÍNICOS DEL CASO (12-jun-2026): si el texto de la glosa menciona datos clínicos concretos (clasificaciones NYHA/Glasgow/Kellgren, fracción de eyección, días de estancia o de UCI, diagnósticos, edad, lista de trasplante), INCORPÓRALOS LITERALMENTE en la argumentación — son la prueba de la pertinencia del servicio. Un dictamen que ignora los datos clínicos del caso es plantilla y será rechazado. Si el user prompt trae el bloque "[DATOS CLÍNICOS DEL CASO — ÚSALOS EN LA ARGUMENTACIÓN]", citar al menos uno de esos datos es OBLIGATORIO.
 

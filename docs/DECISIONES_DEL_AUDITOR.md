@@ -804,6 +804,58 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`)*
+- **G-57 · El papel que se radica sale limpio, como el del DGH.** Yesid,
+  24-11-2026, con el PDF de la HUS0000574344 (PROTEGER) y, como modelo, el
+  trámite de objeción que saca el DGH (HUS550157): «cosas que no pueden salir
+  porque debe salir un texto limpio tipo como el que saca DGH pero mas optimizado
+  mejor preparado visualemente».
+  - → *Sin preguntar:* el PDF de cada concepto y el consolidado no llevan lo que
+    es para el gestor:
+    - la nota «Verificar antes de radicar»;
+    - «Generado por IA»;
+    - «Glosa interna #… hora Colombia»;
+    - las etiquetas y los títulos de la pantalla.
+    En pantalla se siguen viendo.
+  - *Lo propuso Claude (falta que lo confirme):* el orden del papel y que la
+    columna «Marco legal» de cada soporte no vaya. El orden es:
+    - la ficha;
+    - el detalle como el del DGH (concepto de la objeción, concepto de la
+      respuesta, servicio, valor objetado, valor aceptado);
+    - la respuesta, contrato y tarifa, el fundamento y los soportes con su nombre;
+    - la firma y los correos.
+
+    La regla del 21-09 («todos los campos, normativas y requisitos legales
+    obligatorios») se cumple: el marco legal de cada soporte no es un requisito
+    para radicar.
+  *(24-11-2026 · chat de ese día · `app/services/dictamen_pdf.py` ·
+  `bitacora/2026-11-24_1511_el-papel-radicable-sale-limpio-como-el-del-dgh-y-el-acuerdo-.md`)*
+- **G-58 · Al marcar radicada, el motor pide el GI y arma su carpeta como la del
+  Dispensario.** Yesid, 24-11-2026, al dar el GI-33-5751-2026 de la HUS0000574344
+  (PROTEGER): «PERO LA IDEA ES QUE EL MOTOR PIDA ESE DATO CUANDO YA RADIQUE LA
+  RESPUESTA ANTE LA ENTIDAD Y TENGA LA CARPETA CON LOS SOPORTE DE EVIDENCIA TAL
+  CUAL SE LOS PASAMOS EN EL FORMATO QUE SACO LO DE LOS DISPENSARIO».
+  - → *Sin preguntar:* «Marcar radicada» (Bandeja nueva) pide el consecutivo
+    del GI o del GR y lo que se radicó. El consecutivo lo da el gestor: el
+    motor no lo inventa, y uno que no tenga la forma de un GI o un GR no pasa.
+  - La carpeta es la del Dispensario (G-53): `<GI>\SOPORTES` con lo que se
+    subió, y `<GI>.pdf` con carátula y, al pie de cada hoja, el GI y la factura
+    y «Página N de M».
+  - *Lo propuso Claude (falta que lo confirme):*
+    - el GI se puede dar después, con el botón «Carpeta del GI» de las ya
+      radicadas;
+    - van al PDF los pantallazos (cada uno en una hoja carta horizontal) y los
+      PDF. El ZIP, el JSON, el correo, el Word y el Excel quedan solo en
+      SOPORTES;
+    - la carátula dice «EVIDENCIAS DE LA RADICACIÓN ANTE LA ENTIDAD» y cuenta
+      facturas, no documentos;
+    - la carpeta queda en `D:\USUARIO CARTERA\Documents\<GI>` del PC donde corre
+      el motor, y baja también en un ZIP;
+    - varias facturas con el mismo GI van en la misma carpeta, y su PDF se
+      vuelve a armar con todo. El anterior se aparta, no se pisa (PN-04);
+    - el GI queda en la observación de la radicación y en la auditoría
+      (CARPETA_GI).
+  *(24-11-2026 · chat de ese día · `app/services/carpeta_del_gi.py` ·
+  `bitacora/2026-11-24_1611_al-marcar-radicada-el-motor-pide-el-gi-y-arma-su-carpeta.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9851,6 +9903,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     de la factura (en ese caso el motor tendría que mirar adentro).
   - *Mientras tanto:* como está. Es un dato que falta, no un defecto del escrito:
     no lo deja NO LISTO.
+  - *24-11-2026, lo aplicó Claude (G-56; falta que lo confirme):* el XML de la DIAN
+    (`xml_cufe`) cuenta como la factura electrónica en el escrito, en el panel de
+    «Analizar», en la bandeja y en el prompt (`catalogo_glosas.LO_CUMPLE_TAMBIEN`).
+    Yesid, ese día: «para mañana no quiero trabas ni peros». Lo del ZIP no se
+    tocó.
+    (`bitacora/2026-11-24_1534_medir-el-libro-sin-ia-y-lo-que-trababa-las-glosas-de-tarifa.md`)
 
   `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
