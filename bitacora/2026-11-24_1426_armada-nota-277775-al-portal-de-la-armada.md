@@ -118,6 +118,8 @@ El del botón no lo atajaba la primera prueba, porque la página de prueba acept
 cualquier botón. Ahora solo entra con el `BTNENTER`, el botón que traen las dos
 páginas reales.
 
+El semáforo completo dio VERDE, con 32.498 pruebas que pasaron y 151 saltadas.
+
 #### PENDIENTE
 
 - **Repetir el piloto de la 277775** cuando se fusione el arreglo de la entrada
