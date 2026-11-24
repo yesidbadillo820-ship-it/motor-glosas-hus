@@ -1,0 +1,98 @@
+### ARMADA: la nota 277775 al portal de la Armada (24-11)
+
+**El pedido (24-11-2026).** Yesid mandó el PDF de la nota crédito 277775 y
+escribió:
+
+> «necesito subir una nota a la pagina de la armada
+> https://armada.tool.com.co/gamexamplelogin.aspx»
+
+El usuario y la clave los mandó SINAC por WhatsApp. No se escriben en ningún
+archivo del repositorio.
+
+**La nota.** Es el reporte CRRPNota del DGH, confirmada y crédito:
+
+- Nota Electrónica 338135; en el share es la NCDGH338135;
+- tercero 901541021, HOSPITAL NAVAL NIVEL III DE CARTAGENA;
+- acta de conciliación 920 del 19-11-2026: «LA ESE HUS ACEPTA GLOSA TOTAL POR
+  VALOR DE $215.700, POR CONCEPTO DE MVC EN EL SERVICIO»;
+- factura HUS0000551353, por $215.700.
+
+**El portal de la Armada es el mismo programa del SIMED del Dispensario.** Se
+comprobó desde aquí sin entrar, sin usar la clave:
+
+- la página de entrada de los dos portales (`gamexamplelogin.aspx`, la entrada
+  normal de GeneXus) es igual campo por campo. Las dos se compilaron el
+  14-10-2026; solo cambia la hora de compilación;
+- las pantallas que usa el robot, «Facturas Conciliadas» y «Respuesta Glosa»,
+  existen con el mismo nombre en los dos portales: las dos piden entrar. Una
+  página que no existe responde distinto.
+
+Desde la nube no se entra al portal con la clave. La nota la sube el robot en el
+PC de cartera, con su piloto, como las del Dispensario (AR-01, DS-23, G-31).
+
+**Lo que se cambió:**
+
+- **`cargar_soportes_simed.py --portal armada`** lleva el robot al portal de la
+  Armada.
+  - El usuario y la clave salen de `ARMADA_USER` y `ARMADA_PASSWORD`. Si no
+    están, el robot los pregunta al arrancar: la clave no se ve al escribirla y
+    no se guarda.
+  - Sin `--portal`, todo sigue igual: el SIMED del Dispensario, con su clave
+    solo en sus variables (DS-17).
+- **`notas_acta_dispensario.py --tercero 901541021`**, con `--desde-los-pdf`,
+  deja entrar las notas del Hospital Naval. Antes las dejaba por fuera con un
+  «OJO», porque no eran del Dispensario (DS-01). Lo demás es igual: el XML y el
+  CUV del share, el CUV validado y el valor comparado con el del PDF.
+
+**Cómo se probó:**
+
+- **Con el PDF real de la nota.** El bot la lee entera: la 338135, el
+  consecutivo 277775, el tercero, la factura, el valor y el acta 920.
+  - Con un share de prueba, deja la carpeta `NCDGH338135` con sus tres
+    archivos.
+  - El robot la halla con `--solo 338135`, y el valor del XML es $215.700.
+- **15 pruebas nuevas:** 10 del robot y 5 del bot de la carpeta.
+- **Cuatro sabotajes, uno por cada cambio quitado, los atajaron las pruebas:**
+  - la pantalla que se queda en el SIMED;
+  - el SIMED que pregunta la clave;
+  - el `--tercero` que no se usa;
+  - el `--portal` que no llega al robot.
+- **Semáforo completo** (`bash scripts/verificar.sh`): VERDE, con 32.491 pruebas que
+  pasaron y 151 saltadas. Ya incluía lo que otras sesiones fusionaron ese día en
+  `motor-glosas`.
+
+#### PENDIENTE
+
+- **El piloto de la 277775 en el portal de la Armada**, en el PC, con la orden
+  de Yesid. Antes hay que fusionar el PR y correr el autodespliegue.
+- **Que la HUS0000551353 esté en «Facturas Conciliadas» del portal de la
+  Armada.** La carga el Hospital Naval con el acta 920. Si no está, el robot
+  dice YA_PROCESADA y no toca nada.
+- La clave del SIMED sigue sin cambiarse (DS-17).
+
+#### LO QUE SIGUE
+
+- Con el reporte del piloto:
+  - si salió OK, las demás notas del acta 920, si las hay, con `--lista`;
+  - si el portal de la Armada tiene alguna pantalla distinta, ajustar el robot
+    con el pantallazo y la lista de campos que deja en `debug_screenshots\`.
+
+#### CHANGELOG
+
+- `tools/cargar_soportes_simed.py`:
+  - `PORTALES` (simed, armada) y `usar_portal()`, que apunta la entrada y las dos
+    pantallas;
+  - `cargar_credenciales(portal, preguntar)`: variables por portal. La Armada
+    pregunta al arrancar si faltan; el SIMED no (DS-17);
+  - la opción `--portal`, que por defecto es `simed`.
+- `tools/notas_acta_dispensario.py`:
+  - `NIT_HONAC` y `_DE_QUIEN`;
+  - `--tercero`;
+  - `_facturas_de_las_notas(..., tercero_esperado)` y
+    `leer_notas_de_los_pdf(..., tercero)`.
+- `tests/test_tools/test_simed_portal_armada.py`: nuevo, con 10 pruebas.
+- `tests/test_tools/test_notas_acta_desde_los_pdf.py`: 5 pruebas nuevas. La
+  hoja de prueba acepta el nombre del tercero.
+- `tools/README_cargar_soportes_simed.md`: la sección «El portal de la Armada».
+- `docs/CONTEXTO_DISPENSARIO_NOTAS.md`: una línea en «Plataforma».
+- `docs/DECISIONES_DEL_AUDITOR.md`: la sección 5.16, con AR-01.

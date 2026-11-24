@@ -293,6 +293,41 @@ Sin `--con-cabeza` corre headless = más rápido.
 
 ---
 
+### El portal de la Armada (`--portal armada`, desde el 24-11-2026)
+
+Yesid pidió subir la nota 277775 del Hospital Naval de Cartagena (acta 920) a
+`armada.tool.com.co`. Es el mismo programa del SIMED, de AUDITOOL. El 24-11-2026
+se comprobó así, sin entrar:
+
+- las dos páginas de entrada (`gamexamplelogin.aspx`) son iguales, campo por
+  campo, y fueron compiladas el mismo 14-10-2026;
+- las pantallas que usa el robot (`glosasfacturaconww.aspx` y
+  `glosasfacturaww.aspx`) existen con el mismo nombre en los dos portales.
+
+Por eso es el mismo robot, con `--portal armada`:
+
+- **La clave.** El usuario y la clave salen de `ARMADA_USER` y
+  `ARMADA_PASSWORD`. Si no están, el robot los pregunta al arrancar: la clave no
+  se ve al escribirla y no queda guardada en ningún archivo. Nunca se escribe en
+  el comando.
+- **La carpeta de la nota** se arma igual que en el Dispensario, con
+  `notas_acta_dispensario.py --desde-los-pdf`. Hay que agregar
+  `--tercero 901541021`, el tercero del Hospital Naval en el DGH; sin eso, el bot
+  la deja por fuera porque no es del Dispensario.
+
+Los comandos, en sesión normal y sin administrador:
+
+```cmd
+cd C:\motor-glosas\repo
+py tools\notas_acta_dispensario.py --desde-los-pdf --numero-acta 920 --tercero 901541021 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+py tools\cargar_soportes_simed.py --portal armada --destino "<carpeta NOTAS>" --solo 338135 --con-cabeza --reporte "<carpeta>\reporte_carga_armada.csv" --evidencias-dir "<carpeta>\EVIDENCIA"
+```
+
+El primer cargue en la Armada es un piloto de una nota, con `--con-cabeza`. Si
+el portal de la Armada tiene alguna pantalla distinta, el robot para y deja en
+`debug_screenshots\` el pantallazo y la lista de campos, que es lo que hace
+falta para ajustarlo.
+
 ## 7) Soportes y evidencia de cada decisión
 
 | Decisión de diseño | Por qué — caso real que la motivó |

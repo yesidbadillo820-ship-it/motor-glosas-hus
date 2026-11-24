@@ -7410,6 +7410,37 @@ codigo». El bot es `tools/cruzar_autorizaciones_eps.py`, y su guía,
   → *Sin preguntar:* va en rojo, como «LA AUTORIZACIÓN ES DE OTRO SERVICIO». Era
   la P-249 de la sección 7. *(24-11-2026 · chat de ese día: «hallazgo»)*
 
+### 5.16 ARMADA: notas crédito en el portal de la Armada (desde el 24-11-2026)
+
+Yesid mandó el 24-11-2026 el PDF de la nota 277775 del Hospital Naval de
+Cartagena, con el portal donde se sube. Los datos de la nota:
+
+- tercero 901541021 en el DGH;
+- acta de conciliación 920 del 19-11-2026;
+- $215.700, a la factura HUS0000551353;
+- Nota Electrónica 338135.
+
+El usuario y la clave los mandó SINAC, y aquí no se escriben (regla 6). El
+detalle está en
+`bitacora/2026-11-24_1426_armada-nota-277775-al-portal-de-la-armada.md`.
+
+- **AR-01 · Las notas de la Armada se suben en `armada.tool.com.co`.** Yesid,
+  24-11-2026: «necesito subir una nota a la pagina de la armada
+  https://armada.tool.com.co/gamexamplelogin.aspx». No es el SIMED del
+  Dispensario (`auditool25.tool.com.co`), aunque es el mismo programa, y no se
+  confunden (DS-01). → *Sin preguntar:* `cargar_soportes_simed.py --portal
+  armada`. *(24-11-2026 · chat de ese día)*
+  - *Lo propuso Claude:*
+    - usar el mismo robot del SIMED. El 24-11 las dos páginas de entrada eran
+      iguales campo por campo, y las pantallas del robot existían con el mismo
+      nombre en los dos portales;
+    - el usuario y la clave van en `ARMADA_USER` y `ARMADA_PASSWORD`, o el
+      robot los pregunta al arrancar. Nunca en un archivo ni en el comando;
+    - la carpeta de la nota se arma con `notas_acta_dispensario.py
+      --desde-los-pdf --tercero 901541021`, con los mismos pasos de DS-23: el
+      XML y el CUV del share, y el CUV validado;
+    - el primer cargue es un piloto de esta nota con `--con-cabeza` (G-31).
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:

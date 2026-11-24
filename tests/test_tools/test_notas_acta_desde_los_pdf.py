@@ -51,7 +51,8 @@ def _hoja(c, nota: dict, hoja: int, de: int) -> None:
         f"Confirmó : USUARIO DE PRUEBA Nota Electronica: {nota['ne']}",
         f"NOTA Credito N° {nota['consecutivo']}",
         f"Consecutivo: {nota['consecutivo']} Estado: {nota.get('estado', 'Confirmado')}",
-        f"Tercero: {nota.get('tercero', DISPENSARIO)} DISPENSARIO MEDICO BUCARAMANGA",
+        f"Tercero: {nota.get('tercero', DISPENSARIO)} "
+        f"{nota.get('nombre_tercero', 'DISPENSARIO MEDICO BUCARAMANGA')}",
         f"Fecha: 23/11/2026 Naturaleza: {nota.get('naturaleza', 'Credito')}",
         f"Estado {nota.get('estado', 'Confirmado')} Valor: $ {_pesos(nota['valor'])}",
         *nota["observacion"],
@@ -372,3 +373,109 @@ def test_la_naturaleza_se_lee_con_o_sin_tilde(tmp_path, naturaleza):
 
     assert [f.factura for f in facturas] == ["HUS0000465618"] and not avisos
     assert [p.consecutivo for p in del_acta] == ["277942"]
+
+
+# ── Otra entidad del mismo programa: el Hospital Naval de Cartagena (24-11-2026) ──
+# Yesid pidió subir la nota 277775 (acta 920) al portal de la Armada
+# (armada.tool.com.co), el mismo programa del SIMED. La nota es del tercero
+# 901541021, y sin --tercero el bot la dejaba por fuera, como manda DS-01 para
+# el Dispensario.
+
+HONAC = "901541021"
+
+
+def _del_920(ne: str, consecutivo: str, factura: str, valor: int) -> dict:
+    """Una nota del acta 920 con la observación del PDF de la 277775."""
+    pesos = f"{valor:,}".replace(",", ".")
+    return {
+        "ne": ne,
+        "consecutivo": consecutivo,
+        "factura": factura,
+        "valor": valor,
+        "tercero": HONAC,
+        "nombre_tercero": "HOSPITAL NAVAL NIVEL III DE CARTAGENA",
+        "observacion": [
+            "Observaciones:VIGENCIA ACTUAL | ADMINISTRATIVO | SE REALIZA NC SEGUN ACTA DE",
+            "CONCILIACION Nº 920 DE 19/11/2026 | EN CONCILIACION LA ESE HUS ACEPTA GLOSA TOTAL",
+            f"POR VALOR DE ${pesos}, POR CONCEPTO DE MVC EN EL SERVICIO.",
+        ],
+    }
+
+
+def test_la_nota_del_hospital_naval_entra_con_su_tercero(tmp_path, capsys):
+    _crrpnota(
+        tmp_path / "PDF_NC",
+        "NOTA_277775.pdf",
+        [_del_920("338135", "277775", "HUS0000551353", 215700)],
+    )
+    _en_share(tmp_path, "NCDGH338135", "HUS551353", "215700.00")
+
+    codigo, destino = _correr(tmp_path, "--numero-acta", "920", "--tercero", HONAC)
+
+    assert codigo == 0, capsys.readouterr().out
+    carpeta = destino / "NCDGH338135"
+    for nombre in (
+        "NC_NCDGH338135_HUS551353.pdf",
+        "XML_NCDGH338135_HUS551353.xml",
+        "CUV_NCDGH338135_HUS551353.json",
+    ):
+        assert (carpeta / nombre).is_file(), nombre
+    with (destino / "reporte_notas_acta_920.csv").open(encoding="utf-8-sig") as fh:
+        reporte = {r["factura"]: r for r in csv.DictReader(fh)}
+    assert reporte["HUS0000551353"]["estado"] == "LISTA"
+    import cargar_soportes_simed as css
+
+    assert css.cargar_lista_notas(destino / "lista_notas_acta_920.csv") == {"NCDGH338135"}
+    halladas = css.buscar_carpetas(destino, solo="338135")
+    assert [(h["nota"], h["factura"]) for h in halladas] == [("NCDGH338135", "HUS551353")]
+
+
+def test_sin_tercero_la_del_hospital_naval_no_entra(tmp_path, capsys):
+    _crrpnota(
+        tmp_path / "PDF_NC",
+        "NOTA_277775.pdf",
+        [_del_920("338135", "277775", "HUS0000551353", 215700)],
+    )
+    (tmp_path / "share").mkdir()
+
+    codigo, _ = _correr(tmp_path, "--numero-acta", "920")
+
+    salida = capsys.readouterr().out
+    assert codigo == 1
+    assert "es del tercero 901541021, no del Dispensario (901541137): no entra." in salida
+
+
+def test_con_el_tercero_del_hospital_naval_la_del_dispensario_no_entra(tmp_path, capsys):
+    _crrpnota(
+        tmp_path / "PDF_NC", "NC.pdf", [_del_918("338306", "277942", "HUS0000465618", 101344)]
+    )
+    (tmp_path / "share").mkdir()
+
+    codigo, _ = _correr(tmp_path, "--numero-acta", "918", "--tercero", HONAC)
+
+    salida = capsys.readouterr().out
+    assert codigo == 1
+    assert (
+        "es del tercero 901541137, no del Hospital Naval de Cartagena (901541021): no entra."
+        in salida
+    )
+
+
+def test_un_tercero_que_no_se_conoce_se_nombra_por_su_nit(tmp_path, capsys):
+    _crrpnota(
+        tmp_path / "PDF_NC", "NC.pdf", [_del_918("338306", "277942", "HUS0000465618", 101344)]
+    )
+    (tmp_path / "share").mkdir()
+
+    _correr(tmp_path, "--numero-acta", "918", "--tercero", "800000000")
+
+    assert "no del tercero pedido (800000000): no entra." in capsys.readouterr().out
+
+
+def test_el_tercero_tiene_que_ser_un_nit(tmp_path, capsys):
+    (tmp_path / "PDF_NC").mkdir()
+
+    codigo, _ = _correr(tmp_path, "--numero-acta", "920", "--tercero", "armada")
+
+    assert codigo == 2
+    assert "--tercero tiene que ser un NIT, por ejemplo 901541021." in capsys.readouterr().out
