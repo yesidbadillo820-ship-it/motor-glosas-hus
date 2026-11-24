@@ -16807,6 +16807,47 @@ class GlosaService:
             except Exception as _e_mg21:
                 logger.warning(f"[MG-21] el motor no armó el escrito, escribe la IA: {_e_mg21}")
                 _escrito_mg21 = ""
+        # 24-11-2026 (G-60, FAMISANAR CO0701 y CO0601) — LA COBERTURA DEL PLAN DE
+        # BENEFICIOS LA MIRA EL MOTOR, EN LA NORMA. Yesid: «si claro revisar en
+        # normatima que todo tenga la cobertura». Cada medicamento con su fila del
+        # Anexo 1 de la Res. 2765 de 2025 y cada insumo con el art. 53
+        # (`cobertura_pbs`). Solo con una EPS del régimen de salud (los regímenes
+        # propios, el SOAT y el ADRES tienen otro plan), con el servicio de 2026 según
+        # el RIPS (para 2025 rige la Res. 2718 de 2024, que no está cargada) y si todo
+        # lo objetado se puede afirmar. Si no, escribe la IA, como antes.
+        _fijo_cobertura: dict | None = None
+        if (
+            _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and _anio_del_plan == 2026
+            and str(codigo_det or "").upper()[:4] in ("CO06", "CO07")
+            and all(str(c).upper()[:4] in ("CO06", "CO07") for c in (codigos_detectados or []))
+            and not aceptacion_parcial_pedida(
+                _modo_pre,
+                getattr(data, "valor_aceptado", None),
+                getattr(data, "valor_aceptado_parcial", None),
+                valor_raw,
+            )
+        ):
+            try:
+                from app.services import cobertura_pbs as _cpbs
+                from app.services.glosa_ia_prompts import regimen_propio as _regimen_propio
+
+                _eps_txt = str(data.eps or "")
+                if (
+                    not _regimen_propio(_eps_txt, texto_base)
+                    and not _es_aseguradora_soat(_eps_txt)
+                    and not re.search(r"\bADRES\b|FOSYGA", _eps_txt, re.IGNORECASE)
+                ):
+                    _fijo_cobertura = _cpbs.escrito(
+                        texto_base,
+                        entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
+                        valor_objetado=str(valor_raw or ""),
+                    )
+            except Exception as _e_cob:  # noqa: BLE001 — sin el escrito, escribe la IA
+                logger.warning(f"[COBERTURA-PBS] el motor no armó el escrito: {_e_cob}")
+                _fijo_cobertura = None
         # 24-11-2026 (HUS0000574344, PROTEGER) — LA UNIDAD DE QUEMADOS, SIN
         # CONTRATO, CUANDO LA ENTIDAD YA PAGA EL SOAT PLENO: el escrito lo arma el
         # motor con las cifras de la glosa y la tarifa del Acuerdo 03 de 2018
@@ -16892,6 +16933,17 @@ class GlosaService:
                 "reconoce ese valor."
             )
             logger.info(f"[MG-21] {codigo_det}: escrito armado por el motor, sin la IA")
+        elif _fijo_cobertura and _fijo_cobertura.get("argumento") and not _forzado:
+            # G-60 (24-11-2026): la cobertura del plan de beneficios, con la norma.
+            argumento_fijo = _fijo_cobertura["argumento"]
+            tipo_glosa = "CO_PLAN_DE_BENEFICIOS"
+            _correcciones_previas.append(
+                "El escrito de cobertura lo armó el motor, sin la IA (G-60): cada "
+                "medicamento con su fila del Anexo 1 de la Resolución 2765 de 2025 "
+                f"({_fijo_cobertura.get('filas_del_anexo') or 'sin medicamentos'}) y cada "
+                "insumo con el artículo 53. Las filas se pueden comprobar en la página del PDF."
+            )
+            logger.info(f"[COBERTURA-PBS] {codigo_det}: escrito armado por el motor, sin la IA")
         elif (
             es_tarifa
             and _es_dispensario_medico(eps_key)
@@ -17279,6 +17331,8 @@ class GlosaService:
                 "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
                 # 17-11-2026 (MG-21): lo decide el auditor, como con la IA (MG-01).
                 "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
+                # G-60 (24-11-2026): la cobertura del plan se defiende entera (MG-25).
+                "CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL",
             }
             accion_ia = _mapa_accion.get(tipo_glosa, "")
             # 24-11-2026: el escrito de la Unidad de Quemados defiende todo (MG-25).
@@ -17320,6 +17374,8 @@ class GlosaService:
                 "SO_FACTURA_DE_COMPRA",
                 # MG-21: copia tal cual lo que precisa la entidad; tampoco.
                 "COBRO_DOBLE_O_CANTIDADES",
+                # G-60: cita los artículos de la Res. 2765 de 2025 entre comillas.
+                "CO_PLAN_DE_BENEFICIOS",
             )
             # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
             _saltar_suavizar = _saltar_suavizar or _usa_quemados
@@ -17350,6 +17406,9 @@ class GlosaService:
                 contrato_ia = _quemados_fijo["contrato"]
                 tarifa_ia = _quemados_fijo["tarifa"]
                 normas_clave = _quemados_fijo["normas"]
+            elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
+                servicio_ia = _fijo_cobertura["servicio"]
+                normas_clave = _fijo_cobertura["normas"]
         elif _abstenerse:
             # 01-09-2026 (PRUEBA 5, FA0205) — SIN EVIDENCIA NO SE LLAMA A LA IA.
             # Ver _glosa_sin_elementos. El texto es fijo: lo único que puede

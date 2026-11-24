@@ -1,0 +1,635 @@
+"""La cobertura del plan de beneficios: ¿lo que la EPS objeta «sin cobertura» está financiado con la UPC?
+
+LA GLOSA QUE ESTO CONTESTA. FAMISANAR objeta con CO0701 y CO0601 los
+medicamentos y los insumos más corrientes de una hospitalización. El texto
+real (libro del 17-11-2026, 239 grupos):
+
+    «CO0701 Los medicamentos o APME relacionados en los soportes de cobro no
+    están incluidos en la respectiva cobertura SERVICIO SIN COBERTURA OMEPRAZOL
+    (FC) CAPSULA 20 MG CÓDIGO U41072-10 VALOR UNITARIO FACTURADO POR IPS$200»
+
+    «CO0601 Los dispositivos médicos que vienen relacionados o justificados en
+    los soportes de cobro no están incluidos en la respectiva cobertura
+    SERVICIO SIN COBERTURA FMQ0177-1 JERINGA DESECHABLES 5ML …»
+
+Todas iban a la IA, y la IA escribía «el servicio está incluido en el Plan de
+Beneficios» sin haberlo mirado. Yesid, 24-11-2026 (G-60): «si claro revisar en
+normatima que todo tenga la cobertura».
+
+LO QUE SE MIRA, Y DE DÓNDE SALE.
+- **La norma.** La Resolución 2765 del 30-12-2025 del Ministerio de Salud, que
+  rige desde el 1-1-2026 (art. 113). Su Anexo 1 está en
+  `app/data/pbs_res2765_2025_anexo1.json`, leído del escaneo firmado: la
+  sección A1 (1.132 principios activos por su nombre), la A2 (79 subgrupos
+  ATC, revisados uno por uno contra la imagen de la página), la A3 (grupos por
+  criterio) y la B.
+- **El código ATC de un medicamento.** La sección A2 no nombra los principios
+  activos: dice «todos los del subgrupo ATC A02BC». Qué ATC tiene el omeprazol
+  lo dice el INVIMA en el Código Único de Medicamentos (CUM): el código de la
+  factura del HUS es el CUM («41072-10» = expediente 41072), y el expediente
+  da el ATC (A02BC01). Está en `app/data/atc_cum_invima.json.gz`, de los
+  cuatro conjuntos del CUM en datos.gov.co.
+- **Los dispositivos médicos no van en un listado.** Los cubre el art. 53: la
+  EPS debe garantizar «todos los dispositivos médicos … sin excepción,
+  necesarios e insustituibles», salvo excepción expresa de la resolución. Para
+  los de administrar medicamentos (jeringas, equipos de infusión, catéteres),
+  además el parágrafo del art. 40.
+
+CUÁNDO EL MOTOR LO AFIRMA (y si no, escribe la IA, como antes):
+- la entidad es una EPS del régimen de salud (no la Policía, el Dispensario, el
+  FOMAG, el PPL, una ARL ni una aseguradora del SOAT: tienen su propio plan);
+- el servicio es de 2026 (para uno de 2025 rige la Res. 2718 de 2024, que el
+  motor no tiene cargada);
+- la observación dice que lo facturado no está en la cobertura, y nada más:
+  si habla de la tarifa, la estancia, un paquete, el contrato, la autorización,
+  el MIPRES, los soportes, la pertinencia o el SOAT, la contestación es otra;
+- cada medicamento coincide letra por letra con una fila del Anexo 1 que lo
+  financia sin condiciones («INCLUYE TODAS LAS CONCENTRACIONES Y FORMAS
+  FARMACÉUTICAS», sin aclaración). Una fila con un uso restringido, una sal
+  distinta (art. 33, parágrafo 2) o una forma exceptuada no se afirma;
+- cada dispositivo es un insumo del hospital (código FMQ o AG) que no está
+  entre las excepciones expresas que el motor conoce (arts. 54 y 55).
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import re
+import unicodedata
+from dataclasses import dataclass
+from functools import lru_cache
+from itertools import product
+from pathlib import Path
+from typing import Any
+
+_DATOS = Path(__file__).resolve().parent.parent / "data"
+ARCHIVO_DEL_ANEXO = "pbs_res2765_2025_anexo1.json"
+ARCHIVO_DEL_INVIMA = "atc_cum_invima.json.gz"
+ANIO_QUE_CUBRE = 2026
+
+FINANCIACION_GENERAL = "INCLUYE TODAS LAS CONCENTRACIONES Y FORMAS FARMACÉUTICAS"
+
+# El texto de los artículos, copiado del escaneo firmado y cotejado con la
+# transcripción del normograma de la JEP (24-11-2026). Va igual en la biblioteca
+# de normas (`normativa_completa`, «RESOLUCION 2765 DE 2025»).
+ART_14 = (
+    "LOS SERVICIOS Y TECNOLOGÍAS DE SALUD FINANCIADOS CON RECURSOS DE LA UPC, CONTENIDOS EN EL "
+    "PRESENTE ACTO ADMINISTRATIVO, DEBERÁN SER GARANTIZADOS POR LAS EPS O LAS ENTIDADES QUE "
+    "HAGAN SUS VECES Y LAS ENTIDADES ADAPTADAS, CON CARGO A LOS RECURSOS QUE RECIBEN PARA TAL "
+    "FIN, EN TODAS LAS FASES DE LA ATENCIÓN, PARA TODAS LAS ENFERMEDADES Y CONDICIONES "
+    "CLÍNICAS, SIN QUE TRÁMITES DE CARÁCTER ADMINISTRATIVO SE CONVIERTAN EN BARRERAS PARA EL "
+    "ACCESO EFECTIVO AL DERECHO A LA SALUD"
+)
+ART_53 = (
+    "EN DESARROLLO DEL PRINCIPIO DE INTEGRALIDAD ESTABLECIDO EN EL NUMERAL 1 DEL ARTÍCULO 3 "
+    "DEL PRESENTE ACTO ADMINISTRATIVO, LAS EPS Y ENTIDADES ADAPTADAS DEBEN GARANTIZAR TODOS "
+    "LOS DISPOSITIVOS MÉDICOS, ESTO ES, INSUMOS, SUMINISTROS Y MATERIALES, INCLUYENDO EL "
+    "MATERIAL DE SUTURA, OSTEOSÍNTESIS Y DE CURACIÓN, SIN EXCEPCIÓN, NECESARIOS E "
+    "INSUSTITUIBLES PARA LA PRESTACIÓN DE LOS SERVICIOS Y TECNOLOGÍAS DE SALUD FINANCIADOS "
+    "CON RECURSOS DE LA UPC, EN EL CAMPO DE LA ATENCIÓN DE URGENCIAS, ATENCIÓN AMBULATORIA O "
+    "ATENCIÓN CON INTERNACIÓN, SALVO QUE EXISTA EXCEPCIÓN EXPRESA PARA ELLAS EN ESTE ACTO "
+    "ADMINISTRATIVO"
+)
+ART_40_PARAGRAFO = (
+    "LOS SERVICIOS Y TECNOLOGÍAS DE SALUD FINANCIADOS CON RECURSOS DE LA UPC INCLUYEN TODO "
+    "EQUIPO O DISPOSITIVO MÉDICO PARA TODA FORMA DE ADMINISTRACIÓN, COMO INFUSIÓN, PARENTERAL "
+    "O ENTERAL, CONTROLADA O REGULADA, ENTRE OTRAS, DE MEDICAMENTOS FINANCIADOS CON RECURSOS "
+    "DE LA UPC, TALES COMO, LAS BOMBAS DE INSULINA, JERINGAS PRE LLENADAS, CARTUCHOS O PLUMAS "
+    "PRECARGADAS, DE ACUERDO CON LA PRESCRIPCIÓN MÉDICA, EJEMPLOS QUE NO SON TAXATIVOS, SINO "
+    "ENUNCIATIVOS"
+)
+ART_33_INCISO_2 = (
+    "LOS MEDICAMENTOS CONTENIDOS EN EL ANEXO 1 … DEBEN SER GARANTIZADOS DE MANERA EFECTIVA Y "
+    "OPORTUNA POR LAS EPS O LAS ENTIDADES QUE HAGAN SUS VECES Y LAS ENTIDADES ADAPTADAS"
+)
+ART_50 = (
+    "CUANDO EN EL ARTICULADO O EN EL LISTADO DE MEDICAMENTOS DEFINIDOS COMO SERVICIOS Y "
+    "TECNOLOGÍAS DE SALUD FINANCIADOS CON RECURSOS DE LA UPC, SE DEFINE UN SUBGRUPO DE "
+    "REFERENCIA, SE DEBEN CONSIDERAR FINANCIADOS CON RECURSOS DE LA UPC, TODOS LOS "
+    "MEDICAMENTOS QUE CONTENGAN LOS PRINCIPIOS ACTIVOS PERTENECIENTES A DICHO SUBGRUPO, SEGÚN "
+    "LA CLASIFICACIÓN INTERNACIONAL ATC, EN LAS CONCENTRACIONES, FORMAS FARMACÉUTICAS Y USOS "
+    "QUE SE DEFINEN PARA ELLOS EN EL ANEXO 1"
+)
+NORMAS = (
+    "Resolución 2765 de 2025 del Ministerio de Salud (rige desde el 1-1-2026, art. 113)",
+    "Res. 2765 de 2025, art. 14 (las EPS garantizan lo financiado con la UPC)",
+    "Res. 2765 de 2025, art. 33 (medicamentos del Anexo 1) y art. 50 (subgrupos ATC)",
+    "Res. 2765 de 2025, art. 53 (dispositivos médicos) y art. 40, parágrafo (dispositivos de administración)",
+    "Res. 2765 de 2025, Anexo 1 (medicamentos financiados con recursos de la UPC)",
+)
+
+
+# ── Los datos ───────────────────────────────────────────────────────────────
+
+
+@lru_cache(maxsize=1)
+def anexo() -> dict[str, Any]:
+    with open(_DATOS / ARCHIVO_DEL_ANEXO, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+@lru_cache(maxsize=1)
+def _expedientes() -> dict[str, list]:
+    with gzip.open(_DATOS / ARCHIVO_DEL_INVIMA, "rt", encoding="utf-8") as fh:
+        return json.load(fh)["expedientes"]
+
+
+def normal(texto: Any) -> str:
+    """Mayúsculas, sin tildes, el guion como espacio y un solo espacio."""
+    s = "".join(
+        c
+        for c in unicodedata.normalize("NFD", str(texto or "").upper())
+        if unicodedata.category(c) != "Mn"
+    )
+    s = s.replace("-", " ").replace(",", " , ")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+@dataclass(frozen=True)
+class Fila:
+    """Una fila del Anexo 1."""
+
+    seccion: str  # «A1» o «A2»
+    n: int
+    nombre: str  # A1: el principio activo; A2: el nombre del subgrupo
+    financiacion: str
+    aclaracion: str
+    pagina: int
+    atc: str = ""  # solo en A2: el código del subgrupo
+
+    @property
+    def sin_condiciones(self) -> bool:
+        return self.financiacion.strip() == FINANCIACION_GENERAL and not self.aclaracion.strip()
+
+    def cita(self) -> str:
+        """La fila como se nombra en el escrito, sin comillas: el control de citas
+        solo conoce los artículos, y el número de la fila basta para comprobarla en
+        el PDF. Sin la página: el control de folios la toma por un folio del
+        expediente («FOLIO_INVENTADO»); va en la nota para el auditor. Solo se
+        nombran filas sin condiciones."""
+        if self.seccion == "A2":
+            return (
+                f"ANEXO 1, SECCIÓN A2, N.° {self.n}: TODOS LOS PRINCIPIOS "
+                f"ACTIVOS DEL SUBGRUPO DE REFERENCIA ATC {self.atc} ({self.nombre}), EN TODAS LAS "
+                "CONCENTRACIONES Y FORMAS FARMACÉUTICAS"
+            )
+        return (
+            f"ANEXO 1, SECCIÓN A1, N.° {self.n}: {self.nombre}, EN TODAS "
+            "LAS CONCENTRACIONES Y FORMAS FARMACÉUTICAS"
+        )
+
+
+@dataclass(frozen=True)
+class Hallazgo:
+    """Dónde financia el Anexo 1 un medicamento de la factura, y cómo se supo."""
+
+    fila: Fila
+    por: str  # «nombre» o «atc»
+    expediente: str = ""
+    atc: str = ""
+    descripcion_atc: str = ""
+
+
+_SAL_EQUIVALE = {
+    "CLORHIDRATO": ("CLORHIDRATO", "HCL"),
+    "SODICA": ("SODICA", "SODICO", "SODIO", "DISODICA"),
+    "SODICO": ("SODICA", "SODICO", "SODIO", "DISODICA"),
+    "SULFATO": ("SULFATO",),
+    "DIPROPIONATO": ("DIPROPIONATO",),
+    "FOSFATO": ("FOSFATO",),
+    "ACETATO": ("ACETATO",),
+    "BROMHIDRATO": ("BROMHIDRATO", "HIDROBROMURO"),
+    "POTASICA": ("POTASICA", "POTASICO", "POTASIO"),
+    "MALEATO": ("MALEATO",),
+    "TARTRATO": ("TARTRATO",),
+    "SUCCINATO": ("SUCCINATO",),
+    "CITRATO": ("CITRATO",),
+    "VALERATO": ("VALERATO",),
+    "PROPIONATO": ("PROPIONATO",),
+    "MESILATO": ("MESILATO",),
+    "BESILATO": ("BESILATO",),
+    "FUMARATO": ("FUMARATO",),
+}
+_SALES = tuple(_SAL_EQUIVALE)
+
+
+def _componentes(nombre_normal: str) -> list[str]:
+    return [p.strip() for p in nombre_normal.split("+") if p.strip()]
+
+
+def _llave(componentes: list[str]) -> str:
+    return " + ".join(sorted(componentes))
+
+
+def _quitar_sal(componente: str) -> tuple[str, str]:
+    """(el nombre sin la sal del final, la sal) — «TRAMADOL CLORHIDRATO» → («TRAMADOL», «CLORHIDRATO»)."""
+    palabras = componente.split()
+    if len(palabras) >= 2 and palabras[-1] in _SALES:
+        return " ".join(palabras[:-1]), palabras[-1]
+    return componente, ""
+
+
+@lru_cache(maxsize=1)
+def _indice_a1() -> dict[str, list[tuple[Fila, str]]]:
+    """Llave de nombre (componentes en orden) → [(fila, sal que exige o "")]."""
+    indice: dict[str, list[tuple[Fila, str]]] = {}
+
+    def poner(llave: str, fila: Fila, sal: str = "") -> None:
+        if llave:
+            indice.setdefault(llave, []).append((fila, sal))
+
+    for f in anexo()["a1"]:
+        fila = Fila(
+            "A1", f["n"], f["principio_activo"], f["financiacion"], f["aclaracion"], f["pagina"]
+        )
+        nombre = normal(f["principio_activo"])
+        m = re.match(r"^(?P<base>[^()]+?)\s*\((?P<par>[^()]*)\)\s*$", nombre)
+        if not m:
+            comps = _componentes(nombre)
+            poner(_llave(comps), fila)
+            if len(comps) == 1:
+                base, sal = _quitar_sal(comps[0])
+                if sal:
+                    poner(base, fila, sal)
+            continue
+        base, par = m.group("base").strip(), m.group("par").strip()
+        sales = [s.strip() for s in re.split(r"\s*,\s*|\s+O\s+", par) if s.strip()]
+        if sales and all(
+            s in _SALES or s in ("GLUCONATO", "SACARATO", "LEVULINATO") for s in sales
+        ):
+            if len(sales) == 1:
+                poner(base, fila, sales[0])  # «KETAMINA (CLORHIDRATO)»
+            for s in sales:
+                poner(f"{base} {s}", fila)  # «CALCIO (GLUCONATO, …)» → «CALCIO GLUCONATO»
+        elif par.startswith("SAL "):
+            poner(base, fila, par.split()[-1])  # «CEFTRIAXONA (SAL SÓDICA)»
+        else:
+            poner(_llave(_componentes(base)), fila)  # «LACTATO RINGER (SOLUCIÓN HARTMANN)»
+            if len(par.split()) <= 3 and not re.search(r"\b(?:CON|SIN|INCLUYE|Y|O)\b", par):
+                poner(par, fila)  # «COLECALCIFEROL (VITAMINA D3)» → «VITAMINA D3»
+    return indice
+
+
+@lru_cache(maxsize=1)
+def _subgrupos() -> dict[str, Fila]:
+    return {
+        f["atc"]: Fila("A2", f["n"], f["subgrupo"], f["financiacion"], "", f["pagina"], f["atc"])
+        for f in anexo()["a2"]
+    }
+
+
+# ── Los nombres de lo facturado ─────────────────────────────────────────────
+
+_FORMA = re.compile(
+    r"\b(?:TABLETAS?|TAB|CAPSULAS?|CAP|SOLUCION|SOL|AMPOLLAS?|AMP|VIAL|POLVO|SUSPENSION|SUSP|"
+    r"JARABE|CREMA|UNGUENTO|GEL|GOTAS|INHALADOR|AEROSOL|BOLSA|FRASCO|SOBRE|PARCHE|OVULO|"
+    r"SUPOSITORIO|JERINGA|INYECTABLE|EMULSION|ELIXIR|GRAGEAS?|X|POR|AL|USP|IV|I\.V\.|"
+    r"EQUIVALENTE|PELLETS|CON\s+CUBIERTA|LIBERACION|ORAL|BASE)\b|\b\d"
+)
+
+
+def nombres_del_producto(texto: Any) -> list[str]:
+    """Los nombres que puede tener lo facturado, de su descripción.
+
+    «OMEPRAZOL (FC) CAPSULA 20 MG» → [«OMEPRAZOL»]; «CLORURO DE SODIO AL 0.9% USP
+    (BTX) …» → [«CLORURO DE SODIO», «SODIO CLORURO», «CLORURO SODIO»]; «MCE-MORFINA
+    SULFATO …» → [«MORFINA SULFATO», «MORFINA»]; «PIPERACILINA-TAZOBACTAM …» →
+    [«PIPERACILINA + TAZOBACTAM»].
+    """
+    crudo = str(texto or "").upper()
+    crudo = re.sub(r"(?<=[A-ZÁÉÍÓÚÑ]{5})-(?=[A-ZÁÉÍÓÚÑ]{5})", " + ", crudo)
+    t = normal(crudo)
+    t = re.sub(r"^(?:\S*\d\S*\s+)+", "", t)  # el código delante: «1C1016781004101 CEFAZOLINA»
+    t = re.sub(r"^MCE\s+", "", t)  # medicamento de control especial
+    t = t.split("(")[0]
+    # «/» separa una combinación solo entre dos nombres, no en «MG/ML».
+    t = re.sub(r"(?<=[A-Z]{4})\s*/\s*(?=[A-Z]{4})", " + ", t)
+    # Cada componente de la combinación hasta su forma o su concentración:
+    # «CALCIO 600 MG + VITAMINA D 200 UI TAB» → «CALCIO + VITAMINA D».
+    comps = []
+    for parte in t.split("+"):
+        parte = _FORMA.split(parte)[0]
+        parte = re.sub(r"[^A-Z0-9 ]", " ", parte)
+        parte = re.sub(r"\s+", " ", parte).strip()
+        if parte:
+            comps.append(parte)
+    t = " + ".join(comps)
+    if not t:
+        return []
+    variantes_por_comp = []
+    for comp in _componentes(t):
+        vs = [comp]
+        m = re.fullmatch(r"(?P<a>.+?) DE (?P<b>.+)", comp)
+        if m and " DE " not in m.group("b"):
+            vs.append(f"{m.group('b')} {m.group('a')}")  # CLORURO DE SODIO → SODIO CLORURO
+            vs.append(f"{m.group('a')} {m.group('b')}")  # LACTATO DE RINGER → LACTATO RINGER
+        base, sal = _quitar_sal(comp)
+        if sal:
+            vs.append(base)
+        variantes_por_comp.append(list(dict.fromkeys(vs)))
+    salida = [_llave(list(c)) for c in product(*variantes_por_comp)]
+    return list(dict.fromkeys(salida))[:30]
+
+
+def expediente_del_codigo(codigo: Any) -> str:
+    """El expediente del CUM en el código de la factura («41072-10» → «41072»)."""
+    m = re.fullmatch(r"U?(\d{3,9})-\d{1,4}", str(codigo or "").strip().upper())
+    return m.group(1) if m else ""
+
+
+def _del_invima(expediente: str) -> tuple[list[tuple[str, str]], list[str]]:
+    datos = _expedientes().get(expediente)
+    if not datos:
+        return [], []
+    return [(a, d) for a, d in datos[0]], list(datos[1])
+
+
+def _hay_la_sal(sal: str, evidencias: list[str]) -> bool:
+    equivalentes = _SAL_EQUIVALE.get(sal, (sal,))
+    return any(re.search(rf"\b{e}\b", ev) for ev in evidencias for e in equivalentes)
+
+
+def fila_del_medicamento(
+    codigo: Any, descripcion: Any, nombre_en_la_glosa: Any = ""
+) -> Hallazgo | None:
+    """La fila del Anexo 1 que financia el medicamento, o None si no se puede afirmar.
+
+    Primero por el nombre (sección A1: el principio activo, letra por letra, con
+    la sal cuando la fila la exige). Si no está, por el ATC del CUM (sección A2).
+    Devuelve el hallazgo aunque la fila tenga condiciones: `Fila.sin_condiciones`
+    dice si se puede afirmar sin más.
+    """
+    expediente = expediente_del_codigo(codigo)
+    atcs, principios = _del_invima(expediente) if expediente else ([], [])
+    evidencias = [normal(x) for x in (descripcion, nombre_en_la_glosa, *principios) if x]
+    candidatos: list[str] = []
+    for fuente in (nombre_en_la_glosa, descripcion):
+        candidatos.extend(nombres_del_producto(fuente))
+    candidatos = list(dict.fromkeys(candidatos))
+
+    indice = _indice_a1()
+    encontradas: dict[int, Fila] = {}
+    for c in candidatos:
+        for fila, sal in indice.get(c, []):
+            if not sal or _hay_la_sal(sal, evidencias):
+                encontradas[fila.n] = fila
+    if len(encontradas) == 1:
+        return Hallazgo(next(iter(encontradas.values())), "nombre")
+    if len(encontradas) > 1:
+        return None  # dos filas distintas: no se adivina
+
+    # Por el ATC del INVIMA, si el expediente es de verdad este medicamento.
+    if not atcs:
+        return None
+    palabras = {w for c in candidatos for w in c.replace("+", " ").split() if len(w) >= 5}
+    subgrupos = _subgrupos()
+    for atc, desc in atcs:
+        texto_invima = normal(" ".join([desc, *principios]))
+        if not palabras or not any(re.search(rf"\b{w}", texto_invima) for w in palabras):
+            continue
+        for largo in (5, 4):
+            fila = subgrupos.get(atc[:largo])
+            if fila:
+                return Hallazgo(fila, "atc", expediente, atc, desc)
+    return None
+
+
+# ── Los dispositivos médicos ────────────────────────────────────────────────
+
+_CODIGO_DE_INSUMO = re.compile(r"^(?:FMQ|AG)\d", re.IGNORECASE)
+# Las excepciones expresas de la resolución que el motor conoce: art. 54,
+# parágrafo (lentes) y art. 55, parágrafo 2 (ayudas técnicas).
+_EXCEPCION_EXPRESA = re.compile(
+    r"LENTES?\s+DE\s+CONTACTO|LIQUIDOS?\s+PARA\s+LENTES|PELICULAS?\s+ESPECIAL|FILTROS?\s+O\s+COLOR|"
+    r"SILLAS?\s+DE\s+RUEDAS|PLANTILLAS?|ZAPATOS?\s+ORTOPEDIC"
+)
+_DE_ADMINISTRACION = re.compile(
+    r"JERINGA|AGUJA|CATETER\s+INTRAVENOSO|CATETER\s+VENOSO|EQUIPO\s+DE\s+(?:BOMBA|INFUSION|"
+    r"ADMINISTRACION|VENOCLISIS|MACROGOTEO|MICROGOTEO)|BURETROL|EXTENSION|EXTENCION|"
+    r"LLAVE\s+DE\s+TRES\s+VIAS|ADMINISTRACION\s+DE"
+)
+
+
+def es_insumo(codigo: Any, descripcion: Any) -> bool:
+    return bool(_CODIGO_DE_INSUMO.match(str(codigo or "").strip()))
+
+
+def excepcion_expresa(descripcion: Any) -> bool:
+    return bool(_EXCEPCION_EXPRESA.search(normal(descripcion)))
+
+
+def es_de_administracion(descripcion: Any) -> bool:
+    return bool(_DE_ADMINISTRACION.search(normal(descripcion)))
+
+
+# ── La glosa ────────────────────────────────────────────────────────────────
+
+_SIN_COBERTURA = re.compile(
+    r"NO\s+ESTAN?\s+INCLUID[OA]S?\s+EN\s+LA\s+RESPECTIVA\s+COBERTURA|SIN\s+COBERTURA|"
+    r"NO\s+(?:TIENEN?|CUENTAN?\s+CON)\s+COBERTURA|NO\s+CUBIERT[OA]S?\s+POR\s+EL\s+PLAN"
+)
+_HABLA_DE_OTRA_COSA = re.compile(
+    r"TARIFA|ESTANCIA|PAQUETE|CONTRATO|PACTAD|MIPRES|AUTORIZ|PERTINEN|SOPORTE|SOAT|TOPE|ADRES|"
+    r"ACCIDENTE|DUPLIC|CANTIDAD|INCLUID[OA]S?\s+(?:DENTRO\s+)?(?:EN|DE)\s+(?:LA|EL|LOS|LAS)\s+"
+    r"(?!RESPECTIVA)|NO\s+PBS|EXCLUID|PRESUPUESTO|MAXIMO"
+)
+_NOMBRE_EN_LA_OBSERVACION = re.compile(
+    r"SIN\s+COBERTURA\s+(?P<nombre>.+?)\s+CODIGO\b", re.IGNORECASE
+)
+
+
+# La definición del Manual Único de Glosas que la entidad copia después del
+# código (CO06 y CO07): habla de «los soportes de cobro», y eso no es objetar los
+# soportes.
+_DEFINICION_DEL_MANUAL = re.compile(
+    r"(?:LOS|LAS)\s+(?:MEDICAMENTOS|DISPOSITIVOS)[^.]{0,60}?\s+(?:RELACIONAD[OA]S|JUSTIFICAD[OA]S)"
+    r"(?:\s+O\s+(?:RELACIONAD[OA]S|JUSTIFICAD[OA]S))?\s+EN\s+LOS\s+SOPORTES\s+DE\s+COBRO\s+NO\s+"
+    r"ESTAN\s+INCLUID[OA]S\s+EN\s+LA\s+RESPECTIVA\s+COBERTURA"
+)
+
+
+def observacion_de_cobertura(observacion: Any) -> bool:
+    """¿La observación dice que lo facturado no está en la cobertura, y nada más?"""
+    obs = normal(observacion)
+    obs = re.sub(r"VALOR\s+UNITARIO\s+FACTURADO\s+POR\s+IPS.*$", "", obs)
+    con_la_definicion = bool(_DEFINICION_DEL_MANUAL.search(obs))
+    resto = _DEFINICION_DEL_MANUAL.sub(" ", obs)
+    # El nombre de lo objetado tampoco cuenta: «SIN COBERTURA <nombre> CODIGO <código>».
+    resto = re.sub(r"(SIN\s+COBERTURA)\s+.+?\s+CODIGO\b\s*\S*", r"\1", resto)
+    resto = re.sub(r"\bCO0[67]\d{2}\b", " ", resto)
+    dice_que_no_cubre = con_la_definicion or bool(_SIN_COBERTURA.search(resto))
+    return dice_que_no_cubre and not _HABLA_DE_OTRA_COSA.search(resto)
+
+
+def nombre_en_la_observacion(observacion: Any) -> str:
+    m = _NOMBRE_EN_LA_OBSERVACION.search(normal(observacion))
+    return m.group("nombre").strip() if m else ""
+
+
+def _pesos(valor: Any) -> str:
+    from app.services.dictamen_pdf import formatear_cop
+
+    return formatear_cop(valor)
+
+
+def _respuesta_de_un_renglon(r: dict[str, Any]) -> dict[str, Any] | None:
+    causal = str(r.get("causal") or "").upper()
+    codigo = str(r.get("codigo") or "").strip()
+    descripcion = str(r.get("descripcion") or "").strip()
+    if not observacion_de_cobertura(r.get("observacion")):
+        return None
+    nombre_glosa = nombre_en_la_observacion(r.get("observacion"))
+    if causal.startswith("CO07"):
+        h = fila_del_medicamento(codigo, descripcion, nombre_glosa)
+        if not h or not h.fila.sin_condiciones:
+            return None
+        return {
+            "tipo": "medicamento",
+            "renglon": r,
+            "hallazgo": h,
+            "nombre": nombre_glosa or descripcion,
+        }
+    if causal.startswith("CO06"):
+        if not es_insumo(codigo, descripcion) or excepcion_expresa(f"{descripcion} {nombre_glosa}"):
+            return None
+        return {
+            "tipo": "dispositivo",
+            "renglon": r,
+            "nombre": descripcion or nombre_glosa,
+            "administracion": es_de_administracion(f"{descripcion} {nombre_glosa}"),
+        }
+    return None
+
+
+def _lo_facturado(r: dict[str, Any]) -> str:
+    """«OMEPRAZOL CAP X 20 MG, CÓDIGO 41072-10 DE LA FACTURA»."""
+    descripcion = normal(r.get("descripcion")) or "EL SERVICIO FACTURADO"
+    return f"{descripcion}, CÓDIGO {str(r.get('codigo') or '').strip()} DE LA FACTURA"
+
+
+def _el_medicamento(p: dict[str, Any]) -> str:
+    r, h = p["renglon"], p["hallazgo"]
+    frase = f"{_lo_facturado(r)}, ESTÁ EN EL {h.fila.cita()}"
+    if h.por == "atc":
+        frase += (
+            f"; ESE CÓDIGO ES EL EXPEDIENTE {h.expediente} DEL CÓDIGO ÚNICO DE MEDICAMENTOS DEL "
+            f"INVIMA, CUYO CÓDIGO ATC ES {h.atc} ({normal(h.descripcion_atc)}), DEL SUBGRUPO "
+            f"{h.fila.atc}"
+        )
+    return frase
+
+
+def escrito(
+    texto_glosa: str,
+    entidad: str,
+    valor_objetado: Any = None,
+) -> dict[str, Any] | None:
+    """El escrito de cobertura para una glosa CO0601/CO0701, o None si no se puede afirmar.
+
+    Quien llama ya comprobó que la entidad es una EPS del régimen de salud y que el
+    servicio es de 2026.
+    """
+    from app.services.factura_de_compra import renglones_de_la_glosa
+
+    renglones = renglones_de_la_glosa(texto_glosa)
+    if not renglones or len(renglones) > 40:
+        return None
+    partes = [_respuesta_de_un_renglon(r) for r in renglones]
+    if any(p is None for p in partes):
+        return None
+    medicamentos = [p for p in partes if p["tipo"] == "medicamento"]
+    dispositivos = [p for p in partes if p["tipo"] == "dispositivo"]
+    causales = sorted({str(r["causal"]).upper() for r in renglones})
+    glosa = ("LA GLOSA " if len(causales) == 1 else "LAS GLOSAS ") + " Y ".join(causales)
+    aplicada = "APLICADA" if len(causales) == 1 else "APLICADAS"
+    valor = str(valor_objetado or "").strip()
+    if not valor or valor in ("0", "$0", "$ 0", "$ 0.00", "$0.00"):
+        total = sum(int(r.get("objetado") or 0) for r in renglones)
+        valor = _pesos(total) if total else ""
+    por_valor = (
+        f"POR VALOR OBJETADO DE {valor}"
+        if valor
+        else "POR EL VALOR OBJETADO QUE CONSTA EN EL EXPEDIENTE"
+    )
+    varios = len(partes) > 1
+    if medicamentos and dispositivos:
+        lo_objetado = "LOS MEDICAMENTOS Y DISPOSITIVOS MÉDICOS FACTURADOS NO ESTÁN INCLUIDOS"
+    elif medicamentos:
+        lo_objetado = (
+            "LOS MEDICAMENTOS FACTURADOS NO ESTÁN INCLUIDOS"
+            if varios
+            else "EL MEDICAMENTO FACTURADO NO ESTÁ INCLUIDO"
+        )
+    else:
+        lo_objetado = (
+            "LOS DISPOSITIVOS MÉDICOS FACTURADOS NO ESTÁN INCLUIDOS"
+            if varios
+            else "EL DISPOSITIVO MÉDICO FACTURADO NO ESTÁ INCLUIDO"
+        )
+    texto = [
+        f"ESE HUS NO ACEPTA {glosa} {aplicada} POR CONCEPTO DE COBERTURA, INTERPUESTA POR "
+        f"{entidad}, {por_valor}, CON LA QUE LA ENTIDAD AFIRMA QUE {lo_objetado} EN LA RESPECTIVA "
+        "COBERTURA. "
+        "PARA LOS SERVICIOS PRESTADOS DESDE EL 1 DE ENERO DE 2026, LOS SERVICIOS Y TECNOLOGÍAS DE "
+        "SALUD FINANCIADOS CON RECURSOS DE LA UNIDAD DE PAGO POR CAPITACIÓN (UPC) SON LOS DE LA "
+        "RESOLUCIÓN 2765 DEL 30 DE DICIEMBRE DE 2025 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL "
+        f"(ART. 113), CUYO ARTÍCULO 14 DISPONE: «{ART_14}». "
+    ]
+    if medicamentos:
+        lista = "; ".join(_el_medicamento(p) for p in medicamentos)
+        if len(medicamentos) > 1:
+            texto.append(
+                f"LOS MEDICAMENTOS OBJETADOS ESTÁN FINANCIADOS CON RECURSOS DE LA UPC: {lista}. "
+            )
+        else:
+            texto.append(
+                f"EL MEDICAMENTO OBJETADO ESTÁ FINANCIADO CON RECURSOS DE LA UPC: {lista}. "
+            )
+        texto.append(f"EL ARTÍCULO 33 DISPONE QUE «{ART_33_INCISO_2}»")
+        if any(p["hallazgo"].por == "atc" for p in medicamentos):
+            texto.append(f", Y EL ARTÍCULO 50, QUE «{ART_50}»")
+        texto.append(". ")
+    if dispositivos:
+        nombres = "; ".join(_lo_facturado(p["renglon"]) for p in dispositivos)
+        if len(dispositivos) > 1:
+            texto.append(
+                f"LOS DISPOSITIVOS MÉDICOS OBJETADOS SON INSUMOS DE LA ATENCIÓN FACTURADA: {nombres}. "
+            )
+        else:
+            texto.append(
+                f"EL DISPOSITIVO MÉDICO OBJETADO ES UN INSUMO DE LA ATENCIÓN FACTURADA: {nombres}. "
+            )
+        texto.append(
+            "EN EL PLAN DE BENEFICIOS LOS DISPOSITIVOS MÉDICOS NO VAN EN UN LISTADO: LOS CUBRE EL "
+            f"ARTÍCULO 53 DE LA MISMA RESOLUCIÓN: «{ART_53}». "
+        )
+        if any(p["administracion"] for p in dispositivos):
+            texto.append(
+                "LOS QUE SIRVEN PARA ADMINISTRAR LOS MEDICAMENTOS LOS INCLUYE, ADEMÁS, EL PARÁGRAFO "
+                f"DEL ARTÍCULO 40: «{ART_40_PARAGRAFO}». "
+            )
+    texto.append(
+        "LA ENTIDAD NO SEÑALA LA NORMA NI LA EXCEPCIÓN EXPRESA QUE DEJARÍA LO FACTURADO POR FUERA "
+        "DE LA FINANCIACIÓN CON RECURSOS DE LA UPC. "
+        "POR LO ANTERIOR, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO "
+        f"{'DEL VALOR OBJETADO DE ' + valor if valor else 'DEL VALOR OBJETADO'}. "
+        "DE PERSISTIR LA OBJECIÓN, SE INVITA A MESA DE CONCILIACIÓN DE AUDITORÍA (ART. 23 DEC. "
+        "4747/2007). COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO."
+    )
+    servicios = "; ".join(
+        f"{p['renglon'].get('codigo')} {normal(p['renglon'].get('descripcion'))}".strip()
+        for p in partes
+    )
+    filas = "; ".join(
+        f"Anexo 1, {p['hallazgo'].fila.seccion}, n.° {p['hallazgo'].fila.n} (p. {p['hallazgo'].fila.pagina})"
+        for p in medicamentos
+    )
+    return {
+        "argumento": "".join(texto),
+        "servicio": servicios,
+        "normas": "|".join(NORMAS),
+        "filas_del_anexo": filas,
+        "medicamentos": len(medicamentos),
+        "dispositivos": len(dispositivos),
+    }

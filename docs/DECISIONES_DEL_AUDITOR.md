@@ -896,6 +896,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - → *Sin preguntar:* el motor arma esos escritos con lo que encuentra en el
     expediente y en la norma. Si el soporte o la norma no lo respaldan, no lo
     afirma: lo dice como un dato que falta.
+  - *Lo propuso Claude* (24-11-2026, noche): cómo se hizo la parte de FAMISANAR
+    (`app/services/cobertura_pbs.py`):
+    - **la norma:** la Resolución 2765 de 2025, con su Anexo 1 leído del escaneo
+      firmado. La sección de subgrupos ATC (79 filas) se revisó fila por fila
+      contra la imagen de la página;
+    - **el ATC de cada medicamento:** sale del CUM del INVIMA (datos.gov.co), y el
+      CUM es el código de la factura;
+    - **los insumos:** el art. 53, sin listado, y el parágrafo del art. 40 para
+      los de administrar medicamentos;
+    - **solo se afirma** con una EPS del régimen de salud, con el servicio de
+      2026 según el RIPS, con una observación que habla solo de la cobertura y
+      con cada medicamento en una fila sin condiciones. Si falta algo, escribe la
+      IA, como antes;
+    - **se defiende el 100 %** (MG-25).
+
+    Falta que lo confirme.
 - **G-61 · Trabajar toda la noche en todo el motor.** Yesid, 24-11-2026, al salir:
   «trabaja toda la noche, implementando mejoras visuales de automatizacion de
   correciones de todo no pares y tienes permiso para todo confio en tus

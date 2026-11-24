@@ -2685,8 +2685,130 @@ RESOLUCIONES = {
         ),
         "verificada": (
             "05-10-2026 texto de la resolución (copia publicada por ConsultorSalud: título, "
-            "fecha y art. 113) y presentación oficial del Ministerio de Salud «vigencia 2026»"
+            "fecha y art. 113) y presentación oficial del Ministerio de Salud «vigencia 2026». "
+            "24-11-2026: los artículos de abajo, del escaneo firmado con sus cuatro anexos "
+            "(normograma.com, R_MSPS_2765_2025.pdf, 151 páginas) cotejado con la transcripción "
+            "del normograma de la JEP"
         ),
+        # 24-11-2026 (G-60, FAMISANAR CO0701 y CO0601): los artículos que cita el escrito
+        # de cobertura del motor (`cobertura_pbs`), copiados del escaneo firmado.
+        "ultimo_articulo": 113,
+        "ultimo_articulo_fuente": (
+            "escaneo firmado, página 33 de 151: «Artículo 113. Vigencia y derogatoria. El "
+            "presente acto administrativo rige a partir del 1 de enero de 2026 y deroga la "
+            "Resolución 2718 de 2024» (cargado el 24-11-2026)"
+        ),
+        "articulos": {
+            "3": {
+                "titulo": "Principios generales (numeral 1: integralidad)",
+                "texto": (
+                    "1. Integralidad. Todos los servicios y tecnologías de salud financiados con "
+                    "recursos de la UPC para la promoción de la salud, prevención, diagnóstico, "
+                    "tratamiento, rehabilitación y paliación de la enfermedad deben incluir lo "
+                    "necesario para su realización, de tal forma que se cumpla con la finalidad "
+                    "del servicio, según lo prescrito por el profesional tratante."
+                ),
+                "aplicacion": "Lo necesario para el servicio va con él (insumos, dispositivos)",
+                "keywords": ["integralidad", "UPC", "lo necesario"],
+            },
+            "14": {
+                "titulo": "Servicios y tecnologías de salud",
+                "texto": (
+                    "Los servicios y tecnologías de salud financiados con recursos de la UPC, "
+                    "contenidos en el presente acto administrativo, deberán ser garantizados por "
+                    "las EPS o las entidades que hagan sus veces y las entidades adaptadas, con "
+                    "cargo a los recursos que reciben para tal fin, en todas las fases de la "
+                    "atención, para todas las enfermedades y condiciones clínicas, sin que "
+                    "trámites de carácter administrativo se conviertan en barreras para el acceso "
+                    "efectivo al derecho a la salud."
+                ),
+                "aplicacion": "La EPS garantiza lo financiado con la UPC",
+                "keywords": ["EPS", "garantizar", "UPC", "barreras"],
+            },
+            "33": {
+                "titulo": "Medicamentos",
+                "texto": (
+                    "Los servicios y tecnologías de salud financiados con recursos de la UPC "
+                    "incluyen los medicamentos de acuerdo con las siguientes condiciones: "
+                    "principio activo, concentración, forma farmacéutica y uso específico, en "
+                    "los casos en que se encuentren descritos en el Anexo 1 «Listado de "
+                    "medicamentos financiados con recursos de la Unidad de Pago por "
+                    "Capitación», que hace parte integral de este acto administrativo. Para la "
+                    "financiación deben coincidir todas estas condiciones, según como se "
+                    "encuentren descritas en el listado. Los medicamentos contenidos en el Anexo "
+                    "1 «Listado de Medicamentos financiados con recursos de la UPC», al igual "
+                    "que otros que también se consideren financiados con dichos recursos de la "
+                    "UPC, atendiendo a lo dispuesto en el artículo 109 de la presente "
+                    "resolución, deben ser garantizados de manera efectiva y oportuna por las "
+                    "EPS o las entidades que hagan sus veces y las entidades adaptadas. […] "
+                    "Parágrafo 2. En los casos en que la descripción del medicamento del Anexo 1 "
+                    "«Listado de Medicamentos financiados con recursos de la UPC», que hace parte "
+                    "integral del presente acto administrativo, contenga una sal o un éster "
+                    "determinados, la financiación con recursos de la UPC es específica para "
+                    "dicha composición y no para otras sales o ésteres del medicamento que "
+                    "existan en el mercado."
+                ),
+                "aplicacion": "Medicamentos del Anexo 1: la EPS los garantiza; la sal descrita manda",
+                "keywords": ["medicamentos", "Anexo 1", "UPC", "sal", "éster"],
+            },
+            "40": {
+                "titulo": "Administración de medicamentos",
+                "texto": (
+                    "Para el acceso efectivo a los medicamentos financiados con recursos de la "
+                    "UPC, está incluida toda forma de administración de los mismos, conforme con "
+                    "la prescripción del profesional de la salud tratante. Parágrafo. Los "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC "
+                    "incluyen todo equipo o dispositivo médico para toda forma de "
+                    "administración, como infusión, parenteral o enteral, controlada o regulada, "
+                    "entre otras, de medicamentos financiados con recursos de la UPC, tales "
+                    "como, las bombas de insulina, jeringas pre llenadas, cartuchos o plumas "
+                    "precargadas, de acuerdo con la prescripción médica, ejemplos que no son "
+                    "taxativos, sino enunciativos."
+                ),
+                "aplicacion": "Jeringas, equipos de infusión y demás dispositivos de administración",
+                "keywords": ["administración", "infusión", "jeringa", "dispositivo"],
+            },
+            "50": {
+                "titulo": "Subgrupos de referencia",
+                "texto": (
+                    "Cuando en el articulado o en el listado de medicamentos definidos como "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC, se "
+                    "define un subgrupo de referencia, se deben considerar financiados con "
+                    "recursos de la UPC, todos los medicamentos que contengan los principios "
+                    "activos pertenecientes a dicho subgrupo, según la clasificación "
+                    "internacional ATC, en las concentraciones, formas farmacéuticas y usos que "
+                    "se definen para ellos en el Anexo 1 «Listado de medicamentos financiados "
+                    "con recursos de la UPC», del presente acto administrativo."
+                ),
+                "aplicacion": "Sección A2 del Anexo 1: todo el subgrupo ATC",
+                "keywords": ["subgrupo", "ATC", "Anexo 1"],
+            },
+            "53": {
+                "titulo": "Dispositivos médicos",
+                "texto": (
+                    "En desarrollo del principio de integralidad establecido en el numeral 1 del "
+                    "artículo 3 del presente acto administrativo, las EPS y entidades adaptadas "
+                    "deben garantizar todos los dispositivos médicos, esto es, insumos, "
+                    "suministros y materiales, incluyendo el material de sutura, osteosíntesis y "
+                    "de curación, sin excepción, necesarios e insustituibles para la prestación "
+                    "de los servicios y tecnologías de salud financiados con recursos de la UPC, "
+                    "en el campo de la atención de urgencias, atención ambulatoria o atención "
+                    "con internación, salvo que exista excepción expresa para ellas en este acto "
+                    "administrativo."
+                ),
+                "aplicacion": "Insumos y dispositivos: cubiertos sin listado, salvo excepción expresa",
+                "keywords": ["dispositivos médicos", "insumos", "osteosíntesis", "integralidad"],
+            },
+            "113": {
+                "titulo": "Vigencia y derogatoria",
+                "texto": (
+                    "El presente acto administrativo rige a partir del 1 de enero de 2026 y "
+                    "deroga la Resolución 2718 de 2024."
+                ),
+                "aplicacion": "Rige para los servicios desde el 1-1-2026",
+                "keywords": ["vigencia", "derogatoria", "2718"],
+            },
+        },
         "keywords": ["PBS", "UPC", "2765", "cobertura", "plan de beneficios", "2026"],
     },
     "RESOLUCION 2481 DE 2020": {

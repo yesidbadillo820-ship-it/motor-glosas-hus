@@ -63,11 +63,10 @@ borrador, con su batería. No se fusiona sin él.
 - los 7 `open` en funciones asíncronas, que leen archivos chicos.
 
 #### PENDIENTE
-- **Cobertura de FAMISANAR (CO0701 y CO0601).** Yesid pidió «revisar en
-  normativa que todo tenga la cobertura». El motor no tiene los listados oficiales
-  del plan de beneficios: el Anexo 1 de la Res. 2765 de 2025, que es el de la UPC
-  de 2026, ni el de exclusiones. Sin ellos, cada «está incluido» sería inventado.
-  Hay que cargar esos listados primero.
+- ~~**Cobertura de FAMISANAR (CO0701 y CO0601).**~~ Hecho esa misma noche: el
+  Anexo 1 de la Res. 2765 de 2025 y el ATC del INVIMA quedaron como datos del motor,
+  y el motor arma 236 de los 239 escritos. Ver
+  `bitacora/2026-11-24_1841_la-cobertura-de-famisanar-la-mira-el-motor-en-la-norma.md`.
 - **El tope SOAT de SALUD TOTAL con las cifras.** Las cifras que relaciona la
   propia entidad apuntan a que el tope sí se agotó:
   - la factura del HUS de $ 35.009.352 pasa el tope de 2025 (701,68 UVT ×
