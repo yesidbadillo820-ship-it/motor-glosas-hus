@@ -1,4 +1,4 @@
-### Observación de las notas crédito del ANEXO del paquete 31124 (24-11)
+### Observación de las notas crédito del ANEXO del paquete 31124 (24-11, cerrado)
 
 **Qué pidió Yesid.** Con «ANEXO_CUADRO_NOTAS_CREDITO_31124.xlsx» (hoja CUADRO
 DETALLADO): sacar la observación de cada nota crédito y ponerla en las columnas
@@ -80,14 +80,34 @@ el servidor. 134 eran de su factura; la mayoría está en `202607`, y las «212�
   153) y las 8 de la G. Se le dijo como dato; si eso importa para la ADRES lo
   decide él.
 
+**Cerrado (24-11, con el segundo CSV).** Se ubicó la nota crédito de las 22
+facturas, todas en `202607`:
+- **22 de 22**, una por factura, todas del 29/07/2026;
+- todas valen justo lo reclamado (E);
+- ninguna estaba en otra fila del cuadro.
+
+Algunas eran un dígito mal escrito: en la fila 9 dice 302065 y la nota es la
+322065; en la fila 25 dice 322126 y es la 322186. Las demás, en
+«ANEXO_CUADRO_NOTAS_CREDITO_31124 - CON OBSERVACIONES.xlsx»:
+- **N con las 148 observaciones y O con las 8**, comprobadas una por una contra
+  el XML de cada nota.
+- **La columna F no se cambió.** Las 22 celdas equivocadas van en rojo y con un
+  comentario que dice la nota correcta y de quién es el número que estaba.
+- Cada factura tiene una sola nota de saneamiento (148):
+  - 104 van con el concepto DIAN 2, «Anulación de factura electrónica»;
+  - 44 van con el 1, «Devolución parcial…», aunque son por el valor completo:
+    36 de la F y las 8 de la G.
+
 #### PENDIENTE
-- Encontrar la nota crédito correcta de las 22 facturas. Se le dio un segundo
-  bloque, también probado contra un servidor armado a propósito. El bloque
-  recorre `202607`, luego `202608` y `202606`, y se queda con las notas cuyo XML
-  dice anular cada factura. El resultado queda en
-  `D:\USUARIO CARTERA\Documents\NOTAS_CREDITO_31124\NOTAS_DE_LAS_22_FACTURAS_31124.csv`.
-  Con ese archivo se completa la N de esas filas. La F no se cambia; el número
-  correcto se le dice aparte.
+- Que Yesid diga si se pone en la F el número correcto de las 22 notas. Se le
+  ofreció; no se hizo sin su orden.
+- Que decida si importan para la ADRES las 44 notas de saneamiento con el
+  concepto 1, «Devolución parcial», y no el 2, «Anulación», aunque son por el
+  valor completo. Son las filas 6, 8, 9, 12, 14(G), 20, 26(G), 28, 33, 35, 36(G),
+  39, 40(G), 42, 43, 45(G), 46, 48, 49, 50, 51, 53, 54, 55(G), 56, 61, 62(G), 66,
+  69, 72, 74, 75, 77, 83(G), 87, 96, 98, 100, 106, 107, 112, 113, 114 y 153.
+- Se le ofreció llenar también las columnas I (fecha) y J (valor) de las
+  notas, que ya salieron de los XML.
 
 #### LO QUE SIGUE
 - Si este pedido se repite, pasar el script a `tools/` como un modo de
