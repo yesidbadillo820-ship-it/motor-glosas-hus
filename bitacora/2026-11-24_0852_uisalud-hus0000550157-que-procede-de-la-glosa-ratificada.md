@@ -96,6 +96,15 @@ no van al repositorio porque llevan datos de la paciente:
   `RESUMEN_MESA_UISALUD_HUS0000550157_24112026.docx`, de 2 hojas, con la misma
   propuesta, la tabla renglón por renglón, la troponina (a favor y en contra), los
   insumos y lo que va al acta. Sin datos de la paciente.
+- Y pidió «el informe en excel desde lo que se glosa con lo que se va a conciliar
+  valores»: `CONCILIACION_UISALUD_HUS0000550157_24112026.xlsx`, con tres hojas.
+  - CONCILIACION: los 13 renglones, de la glosa inicial a la ratificada y a lo que
+    se concilia (acepta ESE HUS, levanta EPS, por decidir), con los totales y las dos
+    salidas de la troponina en fórmulas. La columna Postura se puede cambiar en la
+    mesa y los totales se recalculan.
+  - SOAT 2026: la cuenta de cada código, y cómo salen las cifras de UISALUD.
+  - FUENTES: de qué documento o norma sale cada dato.
+  - Comprobado: 105 fórmulas sin error, y los valores cuadran con el informe.
 
 **Lo que se leyó hoy en la fuente, y lo que cambió por eso:**
 - **El art. 87 del Decreto 2423, completo** (normograma de la Supersalud). Dice lo
