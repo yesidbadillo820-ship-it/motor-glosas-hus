@@ -848,6 +848,63 @@ def test_dos_autorizaciones_seguidas_no_son_la_misma():
     assert (mod.PDE_SIN_USAR, "327461310") in {(h["tipo"], h["aut"]) for h in hallazgos}
 
 
+# ------------- lo que mostró la corrida oficial del 24-11-2026 --------------
+
+
+def test_los_renglones_repetidos_suman_su_cantidad_en_el_hallazgo():
+    """HUS565621: cuatro renglones de 869501 de a 1 con la misma autorización, y en el
+    PDE la cantidad ilegible. El hallazgo va una vez, con 4 al lado de «El RIPS cobra
+    4», no con 1."""
+    mod = _cargar()
+    # Así lo dejó el OCR: la cantidad ilegible, y el servicio se reconoce por su
+    # descripción.
+    regs = _registros(
+        mod,
+        _hoja("321933421", ["869501 js ~ CURAGION DE LESION EN PIEL O TEJIDO CELULAR SUBCUTANEO"]),
+    )
+    servicios = [_servicio("869501", "321933421", cantidad=1.0) for _ in range(4)]
+    _f, hallazgos = mod.cruzar(servicios, regs, True)
+    assert [(h["tipo"], h["cant"]) for h in hallazgos] == [(mod.CANTIDAD_SIN_LEER, 4.0)]
+    assert "El RIPS cobra 4 con la 321933421" in hallazgos[0]["detalle"]
+
+
+def test_los_dias_cobrados_de_a_uno_suman_en_el_hallazgo():
+    """Cinco renglones de un día de estancia: un solo hallazgo, por los 5 días."""
+    mod = _cargar()
+    regs = _registros(
+        mod,
+        _hoja("322000111", ["S12101 | 3 | ESTANCIA"]),
+        _hoja("322000222", ["S12101 | 2 | ESTANCIA"]),
+    )
+    servicios = [
+        _servicio("S12101", "322000111", cantidad=1.0, grupo="otrosServicios") for _ in range(5)
+    ]
+    _f, hallazgos = mod.cruzar(servicios, regs, True)
+    mayor = [h for h in hallazgos if h["tipo"] == mod.CANTIDAD_MAYOR]
+    assert [h["cant"] for h in mayor] == [5.0]
+    assert "cobra 5 con la 322000111" in mayor[0]["detalle"]
+
+
+def test_la_autorizacion_sin_tabla_leida_no_dice_cero():
+    """HUS568411: la autorización leída distinto en otra hoja no trae tabla. Su
+    cantidad va vacía; un 0 diría que no autoriza nada."""
+    mod = _cargar()
+    regs = _registros(
+        mod, _hoja("322891061", ["871121 | 1 | RADIOGRAFIA DE TORAX"]), _hoja("322899061", [])
+    )
+    _f, hallazgos = mod.cruzar([_servicio("871121", "322891061")], regs, True)
+    assert [(h["tipo"], h["cant"]) for h in hallazgos] == [(mod.PARECIDA, None)]
+
+
+def test_dice_por_que_no_se_pudo_verificar():
+    mod = _cargar()
+    filas, hallazgos = mod.cruzar([_servicio("129A02", "327605783")], [], False)
+    assert filas[0]["detalle"] == hallazgos[0]["detalle"] == mod.SIN_PDE_LEIDO
+    filas, hallazgos = mod.cruzar([_servicio("129A02", "327605783")], [], False, mod.SOLO_SOLICITUD)
+    assert filas[0]["estado"] == mod.NO_VERIFICABLE and not filas[0]["grave"]
+    assert filas[0]["detalle"] == hallazgos[0]["detalle"] == mod.SOLO_SOLICITUD
+
+
 # --------------------------- la corrida entera ------------------------------
 
 
@@ -1054,6 +1111,40 @@ def test_sin_relectura_no_relee(tmp_path, monkeypatch):
     argv = ["--facturas", "HUS562297", "--base", str(base), "--salida", str(tmp_path / "s")]
     assert mod.main([*argv, "--trabajadores", "1", "--sin-relectura"]) == 0
     assert lecturas == [("HUS562297", "NORMAL")]
+
+
+# La solicitud con que el hospital pide la autorización (HUS575718, 24-11-2026): el
+# PDE traía dos de estas y los correos a NUEVA EPS, pero no la respuesta.
+_SOLICITUD = """SOLICITUD DE AUTORIZACIÓN DE SERVICIOS DE SALUD
+No. Solicitud 4455
+Ubicacion del Paciente al momento de la Solicitud de Autorización HOSPITALIZACION
+AUTORIZACION POR SERVICIOS DE ESTANCIA DEL 08/10/2026 AL 14/10/2026
+Codigo CUPS Cantidad Descripcion
+129A02 1 INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE"""
+
+
+def test_el_pde_con_solo_la_solicitud_lo_dice(tmp_path):
+    """Sin ninguna autorización leída, la nota dice si el PDE trae solo la solicitud
+    del hospital, y si no la trae, lo de siempre (escaneo borroso)."""
+    pytest.importorskip("fitz")
+    mod = _cargar()
+    base = tmp_path / "radicacion_2026"
+    env = _envio(base) / "ENV-1"
+    _pdf(env / "PDE_900006037_HUS0000575718.pdf", [_SOLICITUD])
+    _rips(env / "Rips_HUS0000575718.json", "HUS575718", otros=[("129A02", 1, "327605783")])
+    env = _envio(base) / "ENV-2"
+    _pdf(env / "PDE_900006037_HUS0000562297.pdf", ["UNA HOJA SIN NADA LEGIBLE"])
+    _rips(env / "Rips_HUS0000562297.json", "HUS562297", procedimientos=[("881332", "322000444")])
+    salida = mod.correr(["HUS575718", "HUS562297"], base, tmp_path / "salida", trabajadores=1)
+    hojas = _leer_excel(salida)
+    notas = {f[0]: f[11] for f in hojas["RESUMEN"][1:]}
+    assert {f[0]: f[1] for f in hojas["RESUMEN"][1:]} == dict.fromkeys(notas, mod.NO_VERIFICABLE)
+    assert "trae la solicitud de autorización del hospital" in notas["HUS575718"]
+    assert "escaneo borroso" not in notas["HUS575718"]
+    assert "ninguna hoja del PDE trae el número del RIPS (327605783)" in notas["HUS575718"]
+    assert "escaneo borroso" in notas["HUS562297"]
+    detalle = {f[0]: f[7] for f in hojas["HALLAZGOS"][1:]}
+    assert detalle == {"HUS575718": mod.SOLO_SOLICITUD, "HUS562297": mod.SIN_PDE_LEIDO}
 
 
 def _escanear(ruta: Path, autorizaciones) -> None:
