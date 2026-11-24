@@ -51,6 +51,7 @@ echo     [1] HUS      - E.S.E. Hospital Universitario de Santander
 echo     [2] SOCORRO  - Clinica Socorro
 echo     [3] GIRON    - Clinica Giron
 echo     [4] GUANE    - Clinica Guane
+echo     [5] ISABU    - E.S.E. Instituto de Salud de Bucaramanga
 echo.
 set "IPS="
 set /p "IPS=  Numero (o el nombre corto): "
@@ -59,12 +60,14 @@ if "%IPS%"=="1" set "IPS=HUS"
 if "%IPS%"=="2" set "IPS=SOCORRO"
 if "%IPS%"=="3" set "IPS=GIRON"
 if "%IPS%"=="4" set "IPS=GUANE"
+if "%IPS%"=="5" set "IPS=ISABU"
 if /i "%IPS%"=="HUS" goto ipsok
 if /i "%IPS%"=="SOCORRO" goto ipsok
 if /i "%IPS%"=="GIRON" goto ipsok
 if /i "%IPS%"=="GUANE" goto ipsok
+if /i "%IPS%"=="ISABU" goto ipsok
 echo.
-echo   [!] Elegi 1, 2, 3 o 4 (o escribi HUS, SOCORRO, GIRON o GUANE).
+echo   [!] Elegi 1, 2, 3, 4 o 5 (o escribi HUS, SOCORRO, GIRON, GUANE o ISABU).
 goto elegirips
 
 :ipsok
