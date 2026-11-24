@@ -4220,6 +4220,89 @@ def marcar_radicada(
     }
 
 
+@router.post("/{glosa_id}/carpeta-gi")
+def carpeta_del_gi(
+    glosa_id: int,
+    consecutivo: str = Form(...),
+    archivos: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """La carpeta del GI de una respuesta ya radicada, como la del Dispensario.
+
+    Yesid, 24-11-2026: «LA IDEA ES QUE EL MOTOR PIDA ESE DATO CUANDO YA RADIQUE LA
+    RESPUESTA ANTE LA ENTIDAD Y TENGA LA CARPETA CON LOS SOPORTE DE EVIDENCIA TAL
+    CUAL SE LOS PASAMOS EN EL FORMATO QUE SACO LO DE LOS DISPENSARIO».
+
+    Recibe el consecutivo que dio el gestor y lo que se subió a la entidad (el
+    pantallazo, el PDF…). Lo guarda en `<GI>\\SOPORTES`, vuelve a armar `<GI>.pdf`
+    con carátula y pie (G-53) y devuelve la carpeta en un ZIP. La lógica vive en
+    `app/services/carpeta_del_gi.py`.
+    """
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if (
+        current_user.rol == "AUDITOR"
+        and glosa.auditor_email
+        and (glosa.auditor_email != current_user.email)
+    ):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    if (glosa.workflow_state or "").upper() != "RADICADA":
+        raise HTTPException(
+            409,
+            "Primero márquela radicada ante la entidad, con el número de radicado: el "
+            "GI es la evidencia de una respuesta que ya se radicó.",
+        )
+    try:
+        gi = cg.consecutivo_valido(consecutivo)
+        recibidos = [(a.filename or "archivo", a.file.read()) for a in archivos or []]
+        hecho = cg.agregar_a_la_carpeta(gi, glosa.factura or "", recibidos)
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except OSError as e:
+        raise HTTPException(
+            500, f"No se pudo escribir la carpeta del GI en el disco del motor: {e}"
+        )
+
+    observacion = glosa.radicado_observacion or ""
+    if gi not in observacion:
+        glosa.radicado_observacion = " | ".join(t for t in (observacion, gi) if t)[:2000]
+        db.commit()
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="CARPETA_GI",
+        tabla="historial",
+        registro_id=glosa_id,
+        campo="consecutivo_gi",
+        valor_anterior=None,
+        valor_nuevo=gi,
+        detalle=(
+            f"{gi}: {len(hecho.guardados)} archivo(s) de {glosa.factura} en "
+            f"{hecho.carpeta}; {gi}.pdf con {hecho.hojas} hoja(s)"
+        ),
+    )
+    logger.info(f"Glosa {glosa_id}: carpeta {gi} en {hecho.carpeta} ({hecho.hojas} hojas)")
+    return Response(
+        content=cg.zip_de_la_carpeta(hecho.carpeta),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{gi}.zip"',
+            "X-Carpeta-GI": quote(str(hecho.carpeta)),
+            "X-Hojas-GI": str(hecho.hojas),
+            "X-Fuera-Del-PDF": quote("; ".join(hecho.fuera_del_pdf)),
+            "X-Danados-GI": quote("; ".join(hecho.danados)),
+        },
+    )
+
+
 @router.patch("/{glosa_id}/decision-eps")
 def registrar_decision_eps(
     glosa_id: int,

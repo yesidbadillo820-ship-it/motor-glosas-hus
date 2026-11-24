@@ -829,6 +829,33 @@ decida (mandamiento 9 de `CLAUDE.md`).
     para radicar.
   *(24-11-2026 · chat de ese día · `app/services/dictamen_pdf.py` ·
   `bitacora/2026-11-24_1511_el-papel-radicable-sale-limpio-como-el-del-dgh-y-el-acuerdo-.md`)*
+- **G-58 · Al marcar radicada, el motor pide el GI y arma su carpeta como la del
+  Dispensario.** Yesid, 24-11-2026, al dar el GI-33-5751-2026 de la HUS0000574344
+  (PROTEGER): «PERO LA IDEA ES QUE EL MOTOR PIDA ESE DATO CUANDO YA RADIQUE LA
+  RESPUESTA ANTE LA ENTIDAD Y TENGA LA CARPETA CON LOS SOPORTE DE EVIDENCIA TAL
+  CUAL SE LOS PASAMOS EN EL FORMATO QUE SACO LO DE LOS DISPENSARIO».
+  - → *Sin preguntar:* «Marcar radicada» (Bandeja nueva) pide el consecutivo
+    del GI o del GR y lo que se radicó. El consecutivo lo da el gestor: el
+    motor no lo inventa, y uno que no tenga la forma de un GI o un GR no pasa.
+  - La carpeta es la del Dispensario (G-53): `<GI>\SOPORTES` con lo que se
+    subió, y `<GI>.pdf` con carátula y, al pie de cada hoja, el GI y la factura
+    y «Página N de M».
+  - *Lo propuso Claude (falta que lo confirme):*
+    - el GI se puede dar después, con el botón «Carpeta del GI» de las ya
+      radicadas;
+    - van al PDF los pantallazos (cada uno en una hoja carta horizontal) y los
+      PDF. El ZIP, el JSON, el correo, el Word y el Excel quedan solo en
+      SOPORTES;
+    - la carátula dice «EVIDENCIAS DE LA RADICACIÓN ANTE LA ENTIDAD» y cuenta
+      facturas, no documentos;
+    - la carpeta queda en `D:\USUARIO CARTERA\Documents\<GI>` del PC donde corre
+      el motor, y baja también en un ZIP;
+    - varias facturas con el mismo GI van en la misma carpeta, y su PDF se
+      vuelve a armar con todo. El anterior se aparta, no se pisa (PN-04);
+    - el GI queda en la observación de la radicación y en la auditoría
+      (CARPETA_GI).
+  *(24-11-2026 · chat de ese día · `app/services/carpeta_del_gi.py` ·
+  `bitacora/2026-11-24_1611_al-marcar-radicada-el-motor-pide-el-gi-y-arma-su-carpeta.md`)*
 
 ### Ya no se hace (cambiado después)
 

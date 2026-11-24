@@ -227,6 +227,9 @@ def consolidar_pdfs(
     salida: Path,
     gi: str,
     titulo: str = "SOPORTES DE LA RESPUESTA A LAS GLOSAS",
+    *,
+    cuantas_facturas: int | None = None,
+    que_trae: str = "el de cada factura, en orden",
 ) -> tuple[int, int, list[tuple[Path, str]]]:
     """Une PDF, uno por factura, en el formato del GI-33-5738-2026 (G-53): la
     carátula y, al pie de cada hoja, el GI y la factura a la izquierda y «Página N
@@ -241,6 +244,11 @@ def consolidar_pdfs(
       su pie, para que la numeración no se corra.
 
     Devuelve (hojas escritas sin contar la carátula, facturas que entraron, dañados).
+
+    24-11-2026: la carpeta del GI que arma el motor al radicar
+    (`app/services/carpeta_del_gi.py`) trae varios documentos de una misma factura
+    (el pantallazo y el PDF de la respuesta). `cuantas_facturas` y `que_trae`
+    hacen que la carátula diga cuántas facturas son de verdad y qué trae.
     """
     import io
 
@@ -276,7 +284,7 @@ def consolidar_pdfs(
     r0 = abiertos[0][1][0].rect
     tapa = io.BytesIO()
     c = canvas.Canvas(tapa, pagesize=(r0.width, r0.height))
-    facturas = len(abiertos)
+    facturas = cuantas_facturas or len(abiertos)
     _caratula(
         c,
         gi,
@@ -285,7 +293,7 @@ def consolidar_pdfs(
         r0.height,
         titulo=titulo,
         detalle=f"{facturas} {'factura' if facturas == 1 else 'facturas'}, "
-        f"{total} {'folio' if total == 1 else 'folios'}: el de cada factura, en orden",
+        f"{total} {'folio' if total == 1 else 'folios'}: {que_trae}",
     )
     c.save()
 
