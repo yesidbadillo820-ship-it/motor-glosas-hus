@@ -856,6 +856,31 @@ decida (mandamiento 9 de `CLAUDE.md`).
       (CARPETA_GI).
   *(24-11-2026 · chat de ese día · `app/services/carpeta_del_gi.py` ·
   `bitacora/2026-11-24_1611_al-marcar-radicada-el-motor-pide-el-gi-y-arma-su-carpeta.md`)*
+- **G-59 · Todo se radica desde el motor, sin entrar a otras páginas.** Yesid,
+  24-11-2026. Claude le había dicho que la NG-454-68001 de PROTEGER se gestionaba
+  a mano en GENESIS, porque el motor no tiene ese robot. Su respuesta: «pues por
+  eso le estoy diciendo que el motor debe tener ese robot porque la idea es que
+  todo absolutamente todo se radique desde hay sin entrar a otras paginas».
+  - → *Sin preguntar:* cada portal donde se contesta una glosa tiene su robot en
+    el motor, y el siguiente es el de GENESIS (PROTEGER).
+  - El gestor no entra al portal. El motor:
+    - radica;
+    - toma el pantallazo;
+    - marca la respuesta radicada;
+    - arma la carpeta del GI (G-58).
+  - Siguen las reglas de todo robot de portal: corre con la orden de Yesid y
+    primero con un piloto de 1 factura.
+  - *Lo propuso Claude (falta que lo confirme):* el orden para GENESIS.
+    1. Reconocimiento en el PC: el robot entra con la clave del archivo local,
+       abre una glosa y el formulario «Gestionar Glosa», y guarda la página y los
+       pantallazos. No toca GUARDAR.
+    2. El robot, con lo que se vio.
+    3. El piloto con 1 glosa.
+    4. El robot queda en «Radicar respuestas», junto a los demás.
+  - *Lo dedujo Claude de esa frase:* P-252 se resuelve con el robot, porque el
+    canal de PROTEGER es GENESIS. La ficha se cambia cuando el robot exista.
+  *(24-11-2026 · chat de ese día ·
+  `bitacora/2026-11-24_1633_el-robot-de-genesis-proteger-todo-se-radica-desde-el-motor.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9888,6 +9913,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - Lo que falta saber: si el correo sigue sirviendo para algo, y qué espera el
     portal en el CUV y el .json cuando no se acepta nada (Claude supone que los
     de la factura).
+  - *24-11-2026:* Yesid pidió el robot de GENESIS (G-59). Claude deduce de eso que
+    el canal es el portal; la ficha se cambia con el robot.
 
   `bitacora/2026-11-24_1420_proteger-el-escrito-de-quemados-lo-arma-el-motor-y-su-portal.md`
   *(24-11-2026 · decide Yesid)*

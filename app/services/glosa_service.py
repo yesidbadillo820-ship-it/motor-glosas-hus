@@ -16970,7 +16970,8 @@ class GlosaService:
             # en el papel, como el texto fijo de abajo.
             _correcciones_previas.append(
                 "El escrito lo armó el motor, sin la IA: la tarifa de la Unidad de "
-                "Quemados (Acuerdo 03 de 2018 y Resolución 159 de 2018 de la ESE HUS) "
+                "Quemados (Acuerdo 03 de 2018 de la ESE HUS, art. 1, parágrafo "
+                "primero, y art. 4, vigente según las Resoluciones 054 y 283 de 2026) "
                 "con las cifras de la glosa. El escrito dice que se aporta copia del "
                 "Acuerdo 03 de 2018: póngala en la carpeta del GI."
             )
