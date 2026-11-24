@@ -56,11 +56,15 @@ menos completo).
 from __future__ import annotations
 
 import argparse
+import gzip
+import json
 import re
 import sys
 import time
+import unicodedata
 from collections import defaultdict
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -77,6 +81,8 @@ SIN_AUT_RIPS = "SIN AUTORIZACIÓN EN EL RIPS"
 NO_ESTA_EN_PDE = "LA AUTORIZACIÓN DEL RIPS NO ESTÁ EN EL PDE"
 PARECIDA = "AUTORIZACIÓN PARECIDA EN EL PDE"
 OTRO_SERVICIO = "LA AUTORIZACIÓN ES DE OTRO SERVICIO"
+INSUMO_CON_OTRA = "INSUMO O MEDICAMENTO CON LA AUTORIZACIÓN DE OTRO SERVICIO"
+CANTIDAD_SIN_LEER = "NO SE LEYÓ LA CANTIDAD AUTORIZADA"
 CANTIDAD_MAYOR = "CANTIDAD MAYOR A LA AUTORIZADA"
 PDE_SIN_USAR = "AUTORIZACIÓN DEL PDE QUE NO ESTÁ EN EL RIPS"
 OTRO_PACIENTE = "EL PDE ES DE OTRO PACIENTE"
@@ -177,34 +183,63 @@ def hojas_de(texto: str) -> list[tuple[str, int, str]]:
     return out
 
 
-# Un renglón de la tabla CODIGO / CANT / DESCRIPCION: «881332 | 1 | ECOGRAFIA DE
-# VIAS URINARIAS (RIÑONES…)». El código puede ser CUPS (881332), CUM con su
-# consecutivo (19942234-01) o llevar letras delante (S12101). El OCR mete «|», «[»,
-# «]», «_» o «!» entre las columnas (las rayas de la tabla), lee el «1» de la
-# cantidad como «l» o «I», la S del código como «$» (así salió S12101 en la hoja
-# escaneada de prueba) y alguna cifra del código como O o l.
+# --- La tabla de servicios de cada hoja -----------------------------------
+# El PDE de NUEVA EPS viene de varias formas. La corrida real del 24-11-2026 (38
+# facturas, PDE de verdad) mostró tres:
+# 1. La vieja, casi siempre escaneada: «CODIGO | CANT | DESCRIPCION» y cada
+#    servicio en un renglón: «881332 | 1 | ECOGRAFIA DE VIAS URINARIAS…».
+# 2. La nueva, en PDF con texto: «Código / Cantidad / Descripción Servicio» y cada
+#    dato en su propio renglón: «902045», «1», «TIEMPO DE PROTROMBINA [TP]».
+# 3. Las estancias, sin tabla, en una frase: «Estancia de 10 día por INTERNACIÓN
+#    ADULTOS COMPLEJIDAD ALTA HABITACION MÚLTIPLE [129A02]».
+# La tabla solo se lee debajo de su encabezado. Leída desde arriba, tomaba por un
+# servicio el NIT del hospital («900006037 - 4»), el diagnóstico («R688» leído
+# «59688») o el valor de la lista de chequeo de la factura («$101.500»).
+# El OCR mete «|», «[», «]», «_» o «!» entre las columnas (las rayas de la tabla),
+# lee el «1» de la cantidad como «l» o «I», la S del código como «$» y alguna
+# cifra del código como O o l.
 _SEP = r"[^0-9A-Za-zÁÉÍÓÚÑáéíóúñ\n]"  # lo que no es letra ni cifra
 _SEP_INICIO = r"[^0-9A-Za-zÁÉÍÓÚÑáéíóúñ$\n]"  # lo mismo, menos el «$» (una S)
+# El código: CUPS (881332), CUM con su consecutivo (19942234-01), con letras
+# delante (S12101, FMQ0114) o en medio (129A02, la estancia).
+_COD_PATRON = r"[A-Z$]{0,3}\d[\dOIl]{2,9}(?:[A-Z]\d{1,3})?(?:-\d{1,3})?[A-Z]?"
+_CANT_PATRON = r"\d{1,4}(?:[.,]\d{1,2})?"
 _RE_FILA = re.compile(
-    rf"^{_SEP_INICIO}{{0,4}}"
-    r"(?P<cod>[A-Z$]{0,3}\d[\dOIl]{2,9}(?:-\d{1,3})?[A-Z]?)"
-    rf"{_SEP}{{1,6}}"
-    rf"(?P<cant>\d{{1,4}}(?:[.,]\d{{1,2}})?|[lI](?={_SEP}))"
-    rf"{_SEP}{{1,6}}"
+    rf"^{_SEP_INICIO}{{0,4}}(?P<cod>{_COD_PATRON}){_SEP}{{1,6}}"
+    rf"(?P<cant>{_CANT_PATRON}|[lI](?={_SEP})){_SEP}{{1,6}}"
     r"(?P<desc>[A-ZÁÉÍÓÚÑ(][^\n]{2,})$",
-    re.I | re.M,
+    re.I,
+)
+_RE_SOLO_COD = re.compile(rf"^{_SEP_INICIO}{{0,3}}(?P<cod>{_COD_PATRON}){_SEP}{{0,3}}$", re.I)
+_RE_SOLO_CANT = re.compile(rf"^{_SEP}{{0,3}}(?P<cant>{_CANT_PATRON}|[lI]){_SEP}{{0,3}}$")
+_RE_CANT_Y_DESC = re.compile(
+    rf"^{_SEP}{{0,3}}(?P<cant>{_CANT_PATRON}|[lI]){_SEP}{{1,6}}(?P<desc>[A-ZÁÉÍÓÚÑ(].{{2,}})$", re.I
+)
+_RE_ESTANCIA = re.compile(
+    r"Estancia\s+de\s+(?P<cant>\d{1,3})\s*d\S*\s(?P<resto>[^\[\]\n]{0,240}?)\[\s*(?P<cod>[A-Z0-9]{5,8})",
+    re.I,
 )
 _CIFRAS_DEL_OCR = str.maketrans({"O": "0", "o": "0", "I": "1", "i": "1", "l": "1", "L": "1"})
-# La cabecera de esa tabla. Si la hoja la trae, solo se leen los renglones de
-# abajo: así no se confunde con un teléfono o una dirección de más arriba.
-# Basta con dos de sus tres palabras, y el OCR puede leer «GODIGO» (así salió la
-# imagen del 24-11) o perder la tercera.
-_COD = r"[CG][O0Q]D[I1l][GC][O0Q]"
-_RE_CABECERA = re.compile(
-    rf"^.*(?:{_COD}.*CANT|CANT.*DESCRIP|{_COD}.*DESCRIP).*$",
-    re.I | re.M,
+# El encabezado: basta con dos de sus tres palabras en hasta cuatro renglones
+# seguidos. El OCR lo daña: «GODIGO», «rICANT», «, DESCRIPCION», «TT ESCRIPCION».
+_RE_P_COD = re.compile(r"[CG][O0Q]D[I1lÍí][GC][O0Q]|C[oó]digo", re.I)
+_RE_P_CANT = re.compile(r"CANT|\bANT\b", re.I)
+_RE_P_DESC = re.compile(r"ESCRIP", re.I)
+# Donde termina la tabla: el pie de la autorización, o el bloque del formulario
+# cuando la tabla va primero. En la capa de texto que deja la aplicación de
+# escaneo, la tabla sale al comienzo de la hoja y el título («AUTORIZACIÓN DE
+# SERVICIOS», «No. Solicitud:», «Código EPS: EPS037») debajo (HUS569430).
+_RE_PIE = re.compile(
+    r"cancela|Moderador|Copago|Manejo\s+Integral|Autorizador|^\W*Estancia\s+de|Firma\s+Afiliado|"
+    r"Esta\s+autorizaci|\bDE\s+SERVICIOS\b|Solicitud\s*:|Autorizaci\S*n\s*:|Solicitada\s+el|"
+    r"Autorizada\s+el|C[oó]digo\s+EPS",
+    re.I,
 )
-# «Autorizada el 25/08/2026», aunque el OCR lea «Autonzada’él-25/08/2026».
+_MAX_RENGLONES_DESC = 3  # una descripción en columna ocupa a lo sumo tres renglones
+# La hoja es una autorización (y no un anexo) si lo dice su título o su etiqueta.
+_RE_ES_AUTORIZACION = re.compile(r"AUTORIZACI\S*N\s+(?:DE\s+)?SERVICIOS|\bN[°º.o]*\s*Autori", re.I)
+# Lo que va antes de la tabla, cuando no se halla su encabezado.
+_RE_DX = re.compile(r"^\W*(?:Dx|Origen)\b", re.I)
 _RE_FECHA_AUT = re.compile(r"Aut[o0](?:ri|rl|r1|n)\w*[^\d\n]{0,8}(\d{1,2}/\d{1,2}/\d{4})", re.I)
 _RE_UBICACION = re.compile(r"Ubicaci\S*n\s+del\s+paciente\W{0,3}([A-ZÁÉÍÓÚÑ ]{4,40})", re.I)
 
@@ -226,23 +261,121 @@ def _codigo(crudo: str) -> str:
     return (letras.replace("$", "S") + resto).upper()
 
 
-def filas_de_tabla(hoja: str) -> list[tuple[int, dict]]:
-    """(dónde, {cod, cant, desc}) de cada renglón de la tabla de la hoja."""
-    cabecera = _RE_CABECERA.search(hoja)  # la primera: una hoja puede traer dos tablas
-    desde = cabecera.end() if cabecera else 0
-    out = []
-    for m in _RE_FILA.finditer(hoja, desde):
-        out.append(
-            (
-                m.start(),
-                {
-                    "cod": _codigo(m.group("cod")),
-                    "cant": _cantidad(m.group("cant")),
-                    "desc": re.sub(r"\s+", " ", m.group("desc")).strip(" |"),
-                },
-            )
-        )
+def _fila(cod: str, cant: str | None, desc: str) -> dict | None:
+    """Un servicio de la tabla. None si el «código» es un NIT, un documento o un
+    teléfono (nueve cifras o más, sin guion) y no un servicio."""
+    codigo = _codigo(cod)
+    if re.fullmatch(r"\d{7}|\d{9,}|EPS[S\d]\d{2,3}", codigo) or codigo in ade._INSTITUCIONALES:
+        return None  # un teléfono (6912010), un NIT, un documento o el código de la EPS
+    return {
+        "cod": codigo,
+        "cant": _cantidad(cant) if cant is not None else None,
+        "desc": re.sub(r"\s+", " ", desc).strip(" |_-—"),
+    }
+
+
+def _renglones(hoja: str) -> list[tuple[int, str]]:
+    """(dónde empieza, texto) de cada renglón con algo escrito."""
+    out, pos = [], 0
+    for linea in hoja.split("\n"):
+        if linea.strip():
+            out.append((pos, linea.strip()))
+        pos += len(linea) + 1
     return out
+
+
+def _fin_de_cabecera(lineas: list[str]) -> int | None:
+    """El renglón donde termina el encabezado de la tabla (la primera), o None."""
+    for i, linea in enumerate(lineas):
+        if not (_RE_P_DESC.search(linea) or (_RE_P_COD.search(linea) and _RE_P_CANT.search(linea))):
+            continue
+        ventana = " ".join(lineas[max(0, i - 3) : i + 1])
+        if sum(bool(r.search(ventana)) for r in (_RE_P_COD, _RE_P_CANT, _RE_P_DESC)) >= 2:
+            return i
+    return None
+
+
+def _zona(hoja: str) -> list[tuple[int, str]]:
+    """Los renglones de la tabla: debajo del encabezado y hasta el pie."""
+    renglones = _renglones(hoja)
+    fin = _fin_de_cabecera([t for _p, t in renglones])
+    if fin is None:
+        return []
+    zona = []
+    for pos, texto in renglones[fin + 1 :]:
+        if _RE_PIE.search(texto):
+            break
+        zona.append((pos, texto))
+    return zona
+
+
+def _filas_de_zona(zona: list[tuple[int, str]]) -> list[tuple[int, dict]]:
+    """Los servicios de la tabla, en renglón (código, cantidad y descripción
+    juntos) o en columna (cada dato en su renglón, la forma nueva del PDE)."""
+    out: list[tuple[int, dict | None]] = []
+    i = 0
+    while i < len(zona):
+        pos, texto = zona[i]
+        m = _RE_FILA.match(texto)
+        if m:
+            out.append((pos, _fila(m.group("cod"), m.group("cant"), m.group("desc"))))
+            i += 1
+            continue
+        m = _RE_SOLO_COD.match(texto)
+        if not m:
+            i += 1
+            continue
+        cant, desc, j = None, [], i + 1
+        if j < len(zona):
+            mc = _RE_SOLO_CANT.match(zona[j][1])
+            md = _RE_CANT_Y_DESC.match(zona[j][1])
+            if mc:
+                cant, j = mc.group("cant"), j + 1
+            elif md:
+                cant, j = md.group("cant"), j + 1
+                desc.append(md.group("desc"))
+        while (
+            j < len(zona)
+            and len(desc) < _MAX_RENGLONES_DESC
+            and not (_RE_SOLO_COD.match(zona[j][1]) or _RE_FILA.match(zona[j][1]))
+        ):
+            desc.append(zona[j][1])
+            j += 1
+        out.append((pos, _fila(m.group("cod"), cant, " ".join(desc))))
+        i = j
+    return [(p, f) for p, f in out if f]
+
+
+def filas_de_tabla(hoja: str) -> list[tuple[int, dict]]:
+    """(dónde, {cod, cant, desc}) de cada servicio que autoriza la hoja: los
+    renglones de su tabla y las estancias («Estancia de 3 día … [129A02]»). La
+    cantidad queda en None si no se pudo leer."""
+    out = _filas_de_zona(_zona(hoja))
+    for m in _RE_ESTANCIA.finditer(hoja):
+        desc = re.split(r"\bpor\b", m.group("resto"), flags=re.I)[-1]
+        fila = _fila(m.group("cod"), m.group("cant"), desc)
+        if fila:
+            out.append((m.start(), fila))
+    return sorted(out, key=lambda x: x[0])
+
+
+def texto_de_servicios(hoja: str) -> str:
+    """Donde la hoja dice qué autoriza, para reconocer un servicio por su
+    descripción: la tabla y, si no se halla su encabezado, lo que va después del
+    diagnóstico. Las frases de estancia quedan dentro."""
+    zona = _zona(hoja)
+    if zona:
+        return "\n".join(t for _p, t in zona)
+    renglones = [t for _p, t in _renglones(hoja)]
+    desde = next((i for i, t in enumerate(renglones) if _RE_DX.match(t)), None)
+    if desde is None:
+        return "\n".join(t for t in renglones if _RE_ESTANCIA.search(t))
+    out = []
+    for texto in renglones[desde + 1 :]:
+        if _RE_PIE.search(texto) and not _RE_ESTANCIA.search(texto):
+            break
+        out.append(texto)
+    return "\n".join(out)
 
 
 # --- La búsqueda del número del RIPS en la hoja ---------------------------
@@ -282,7 +415,10 @@ def menciones_de(hoja: str, esperadas=()) -> list[tuple[int, str, bool]]:
     la hoja no nombra otra. Lo que se había leído en ese renglón era el mismo
     número mal leído (en la imagen del 24-11, «32247828318» daba 247828318), y
     se quita."""
-    menciones = [(p, a, False) for p, a in ade.autorizaciones_en(hoja)]
+    # Los números de NUEVA EPS tienen nueve cifras. Con menos, es otra cosa: en
+    # la corrida del 24-11 se coló «438101», un código CUPS que venía en el
+    # nombre de un archivo («autorizacion 438101_323819466.pdf»).
+    menciones = [(p, a, False) for p, a in ade.autorizaciones_en(hoja) if len(a) == 9]
     for numero in sorted(set(esperadas) - {a for _p, a, _r in menciones}):
         if len(numero) < 8:
             continue
@@ -312,7 +448,8 @@ def _registro(
     archivo: str, hoja_n: int, aut: str, textos: list[str], directa: bool, relectura: bool
 ) -> dict:
     """El registro de una autorización. Los datos del paciente salen de la
-    primera lectura de la hoja que los trae."""
+    primera lectura de la hoja que los trae. `texto` junta, de todas las
+    lecturas, la parte de la hoja que dice qué se autoriza (`texto_de_servicios`)."""
     tipo, doc = "", ""
     for t in textos:
         tipo, doc = ade.extraer_documento(t)
@@ -329,13 +466,23 @@ def _registro(
         "ubicacion": _primero(_RE_UBICACION, textos),
         "directa": directa,  # False: solo salió buscando el número del RIPS
         "relectura": relectura,  # True: algo de esta autorización salió de una relectura
+        "texto": "",
     }
 
 
 def _agregar(registro: dict, fila: dict) -> None:
-    """La misma fila dos veces (la hoja se escaneó dos veces) se cuenta una."""
-    if fila not in registro["servicios"]:
+    """El mismo servicio con la misma cantidad se cuenta una vez: la hoja venía
+    repetida. En el PDE de HUS567320 la misma autorización estaba impresa tres
+    veces, con «Estancia de 1 día(s)» cada una: sumadas, darían 3 días."""
+    if not any(
+        f["cod"] == fila["cod"] and f["cant"] == fila["cant"] for f in registro["servicios"]
+    ):
         registro["servicios"].append(fila)
+
+
+def _sumar_texto(registro: dict, texto: str) -> None:
+    if texto.strip() and texto not in registro["texto"]:
+        registro["texto"] += "\n" + texto
 
 
 def _lo_mejor_de_la_hoja(lecturas: list[str], esperadas) -> tuple[list, list, list[str], bool]:
@@ -384,8 +531,10 @@ def leer_autorizaciones_pde(texto: str, esperadas=(), otras=()) -> list[dict]:
 
     Cada renglón de la tabla va con la última autorización nombrada antes de él
     en la hoja (o con la primera, si la tabla va arriba). Una hoja sin número
-    pero con tabla sigue a la autorización de la hoja anterior del mismo PDF; si
-    no hay, queda con la autorización en blanco, para mirarla a ojo.
+    pero con tabla sigue a la autorización de la hoja anterior del mismo PDF,
+    salvo que diga ser una autorización («N° Autorización:» sin el número, como
+    dos hojas de HUS567320): esa es otra, y queda con el número en blanco para
+    mirarla a ojo. También queda en blanco la tabla sin hoja anterior.
 
     `esperadas`: los números del RIPS, que se buscan aunque el OCR los haya
     dañado (ver `menciones_de`). `otras`: las relecturas del mismo PDE; de cada
@@ -404,16 +553,20 @@ def leer_autorizaciones_pde(texto: str, esperadas=(), otras=()) -> list[dict]:
     for archivo, hoja_n, hoja in hojas:
         lecturas = [hoja] + [lectura.get((archivo, hoja_n), "") for lectura in por_hoja]
         menciones, filas, textos, relectura = _lo_mejor_de_la_hoja(lecturas, esperadas)
+        zona = "\n".join(texto_de_servicios(t) for t in lecturas if str(t or "").strip())
         if not menciones:
             if not filas:
                 continue
             previo = registros[-1] if registros and registros[-1]["archivo"] == archivo else None
+            if any(_RE_ES_AUTORIZACION.search(t) for t in lecturas if t):
+                previo = None  # otra autorización, con el número ilegible
             if previo is None:
                 previo = _registro(archivo, hoja_n, "", textos, True, relectura)
                 registros.append(previo)
             elif hoja_n not in previo["hojas"]:
                 previo["hojas"].append(hoja_n)
             previo["relectura"] = previo["relectura"] or relectura
+            _sumar_texto(previo, zona)
             for _pos, fila in filas:
                 _agregar(previo, fila)
             continue
@@ -429,6 +582,7 @@ def leer_autorizaciones_pde(texto: str, esperadas=(), otras=()) -> list[dict]:
                 elif hoja_n not in existente["hojas"]:
                     existente["hojas"].append(hoja_n)
                 existente["relectura"] = existente["relectura"] or relectura
+                _sumar_texto(existente, zona)
                 de_la_hoja[aut] = existente
             if not rescatada:
                 de_la_hoja[aut]["directa"] = True
@@ -482,8 +636,11 @@ def mismo_codigo(a: str, b: str) -> bool:
     return len(a) >= 7 and len(b) >= 7 and (a.startswith(b) or b.startswith(a))
 
 
-def _num(valor: float) -> str:
-    """Una cantidad para mostrarla: 5 y no «5.0»; 1,5 con coma. Solo formatea."""
+def _num(valor: float | None) -> str:
+    """Una cantidad para mostrarla: 5 y no «5.0»; 1,5 con coma; «?» si no se leyó.
+    Solo formatea."""
+    if valor is None:
+        return "?"
     return f"{valor:.10g}".replace(".", ",")
 
 
@@ -514,6 +671,130 @@ def _cifras(n: int) -> str:
     return "una cifra" if n == 1 else f"{'dos' if n == 2 else n} cifras"
 
 
+# --- Reconocer un servicio por su descripción --------------------------------
+# El OCR daña más el código que la descripción. En la corrida del 24-11 salió
+# «820344» por 890344, «887401» por 881401 y «840283» por 890283 (este último en
+# la capa de texto que dejó la aplicación de escaneo), con la descripción bien
+# leída. El servicio se reconoce por el nombre que le da el catálogo CUPS del
+# motor (app/data) o por el que trae el RIPS, con dos frenos para no confundirlo
+# con otro parecido:
+# - se toleran pocos errores: una letra de cada ocho (al menos dos). Con la
+#   capa de texto de la aplicación de escaneo, «CONSULTA DE PRIMERA VEZ POR
+#   ESPECIALISTA» salió «CONSU[ TA PRIMERA VEZ POR ESPFCIAI IOTA»;
+# - no vale si otro código del catálogo que empieza igual encaja igual o mejor y
+#   es más largo («…EN ENDOCRINOLOGIA» frente a «…EN ENDOCRINOLOGIA PEDIATRICA»)
+#   o encaja mejor («…EN PEDIATRIA» frente a «…EN PSIQUIATRIA»).
+_CATALOGOS = (
+    ("cups_soat_homologacion.json.gz", "cups_a_soat", "desc_cups"),
+    ("tarifas_propias_hus.json.gz", "tarifas", "descripcion"),
+)
+_COMIENZO = 15  # letras con que se agrupan los nombres «hermanos»
+
+
+def _plano(texto: str) -> str:
+    """En mayúsculas, sin tildes, espacios ni signos: «Ecografía pélvica» → ECOGRAFIAPELVICA."""
+    sin_tildes = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Z0-9]", "", sin_tildes.upper())
+
+
+@lru_cache(maxsize=1)
+def _catalogo() -> dict[str, tuple[str, ...]]:
+    """código → sus nombres en el catálogo, planos. Vacío si el PC no tiene la
+    carpeta app/data: entonces solo se compara por código."""
+    datos = Path(__file__).resolve().parent.parent / "app" / "data"
+    nombres: dict[str, set[str]] = defaultdict(set)
+    for archivo, raiz, campo in _CATALOGOS:
+        try:
+            with gzip.open(datos / archivo, "rt", encoding="utf-8") as f:
+                tabla = json.load(f)[raiz]
+        except Exception:
+            continue
+        for cod, valor in tabla.items():
+            for v in valor if isinstance(valor, list) else [valor]:
+                nombre = _plano(v.get(campo, "")) if isinstance(v, dict) else ""
+                if len(nombre) >= 8:
+                    nombres[_norm_cod(cod)].add(nombre)
+    return {c: tuple(sorted(n)) for c, n in nombres.items()}
+
+
+@lru_cache(maxsize=1)
+def _hermanos() -> dict[str, tuple[tuple[str, str], ...]]:
+    grupos: dict[str, list] = defaultdict(list)
+    for cod, nombres in _catalogo().items():
+        for n in nombres:
+            grupos[n[:_COMIENZO]].append((cod, n))
+    return {k: tuple(v) for k, v in grupos.items()}
+
+
+def _mejor_dentro(patron: str, texto: str) -> tuple[int, int]:
+    """(errores, dónde termina) del lugar de `texto` donde mejor aparece `patron`,
+    contando letras cambiadas, de más o de menos."""
+    i = texto.find(patron)
+    if i >= 0:
+        return 0, i + len(patron)
+    previa = [0] * (len(texto) + 1)
+    for k, cp in enumerate(patron, 1):
+        actual = [k]
+        for j, ct in enumerate(texto, 1):
+            actual.append(min(previa[j] + 1, actual[j - 1] + 1, previa[j - 1] + (cp != ct)))
+        previa = actual
+    fin = min(range(len(previa)), key=previa.__getitem__)
+    return previa[fin], fin
+
+
+def _tope(nombre: str) -> int:
+    return max(2, len(nombre) // 8)
+
+
+def _pista(nombre: str, texto: str) -> bool:
+    """Filtro rápido antes de la cuenta larga: algún pedazo de seis letras del
+    nombre está tal cual en el texto."""
+    return any(nombre[i : i + 6] in texto for i in range(0, max(1, len(nombre) - 5), 3))
+
+
+def describe(cod: str, texto: str, otros_nombres=()) -> bool:
+    """¿El texto (lo que la hoja del PDE dice que autoriza) trae la descripción de
+    este código? Usa el catálogo y los nombres que se le pasen (los del RIPS)."""
+    plano = _plano(texto)
+    codn = _norm_cod(cod)
+    nombres = set(_catalogo().get(codn, ())) | {
+        n for n in (_plano(x) for x in otros_nombres) if len(n) >= 8
+    }
+    for nombre in sorted(nombres, key=len, reverse=True):
+        if len(nombre) < 12:  # muy corto para tolerarle errores
+            if nombre in plano:
+                return True
+            continue
+        if not _pista(nombre, plano):
+            continue
+        errores, fin = _mejor_dentro(nombre, plano)
+        if errores > _tope(nombre):
+            continue
+        ventana = plano[max(0, fin - len(nombre) - 20) : fin + 30]
+        rival = False
+        for cod2, otro in _hermanos().get(nombre[:_COMIENZO], ()):
+            if cod2 == codn or otro == nombre or not _pista(otro, ventana):
+                continue
+            e2, _f = _mejor_dentro(otro, ventana)
+            if e2 <= _tope(otro) and (e2 < errores or (e2 == errores and len(otro) > len(nombre))):
+                rival = True
+                break
+        if not rival:
+            return True
+    return False
+
+
+# Las estancias tienen código como 129A02 (Res. 2275); el resto de «otros
+# servicios» son insumos (FMQ0114, MAT0053).
+_RE_COD_ESTANCIA = re.compile(r"^\d{3}[A-Z]\d{2}$")
+
+
+def _es_insumo(s: dict) -> bool:
+    return s.get("grupo") == "medicamentos" or (
+        s.get("grupo") == "otrosServicios" and not _RE_COD_ESTANCIA.match(_norm_cod(s.get("cod")))
+    )
+
+
 def cruzar(
     servicios: list[dict], registros: list[dict], pde_leido: bool
 ) -> tuple[list[dict], list[dict]]:
@@ -522,17 +803,57 @@ def cruzar(
     `pde_leido`: hay PDE y se leyó al menos una autorización. Sin eso, lo que el
     RIPS trae no se puede comprobar y se dice así, sin dar nada por bueno.
 
-    Un número del RIPS que no está tal cual en el PDE, pero sí uno a una o dos
-    cifras que autoriza ese código, va como PARECIDA (amarillo), y la cantidad
-    se compara con lo que autoriza ese otro. Las del PDE que otro servicio del
-    RIPS usa tal cual no cuentan como parecidas: son otra autorización."""
+    - Un renglón del PDE con el código mal leído se reconoce por su descripción
+      (`describe`), y un servicio que su autorización describe sin que se leyera
+      su código también cuenta, con la cantidad sin leer. Los renglones así
+      reconocidos se anotan en el registro («reconocido»), para la hoja
+      AUTORIZACIONES PDE.
+    - Un número del RIPS que no está tal cual en el PDE, pero sí uno a una o dos
+      cifras que autoriza ese código, va como PARECIDA (amarillo), y la cantidad
+      se compara con lo que autoriza ese otro. Las del PDE que otro servicio del
+      RIPS usa tal cual no cuentan como parecidas: son otra autorización.
+    - El servicio sin autorización en el RIPS solo es hallazgo si el PDE sí la
+      trae para su código: los demás (casi todos, lo de adentro de una
+      hospitalización) se cuentan aparte."""
+    nombres_rips: dict[str, set[str]] = defaultdict(set)
+    for s in servicios:
+        if s.get("nombre"):
+            nombres_rips[_norm_cod(s["cod"])].add(s["nombre"])
+    codigos_rips = sorted({_norm_cod(s["cod"]) for s in servicios if s.get("cod")})
+
+    def por_descripcion(desc: str) -> str:
+        hallados = [c for c in codigos_rips if describe(c, desc, nombres_rips.get(c, ()))]
+        return hallados[0] if len(hallados) == 1 else ""
+
     autoriza: dict[str, list[dict]] = {}
+    texto_de: dict[str, str] = defaultdict(str)
+    registro_de: dict[str, dict] = {}
     for r in registros:
-        if r["aut"]:
-            lista = autoriza.setdefault(r["aut"], [])
-            for f in r["servicios"]:
-                if f not in lista:
-                    lista.append(f)
+        if not r["aut"]:
+            continue
+        lista = autoriza.setdefault(r["aut"], [])
+        registro_de.setdefault(r["aut"], r)
+        texto_de[r["aut"]] += "\n" + r.get("texto", "")
+        for f in r["servicios"]:
+            vista = f
+            if not any(mismo_codigo(f["cod"], c) for c in codigos_rips):
+                c = por_descripcion(f["desc"])
+                if c:
+                    f["reconocido"] = c
+                    vista = {**f, "cod": c}
+            if not any(
+                mismo_codigo(vista["cod"], g["cod"]) and vista["cant"] == g["cant"] for g in lista
+            ):
+                lista.append(vista)
+    for s in servicios:
+        a = s["aut9"]
+        if a not in autoriza or any(mismo_codigo(s["cod"], f["cod"]) for f in autoriza[a]):
+            continue
+        if describe(s["cod"], texto_de[a], nombres_rips.get(_norm_cod(s["cod"]), ())):
+            fila = {"cod": s["cod"], "cant": None, "desc": "(se reconoció por la descripción)",
+                    "reconocido": s["cod"]}  # fmt: skip
+            autoriza[a].append(fila)
+            registro_de[a]["servicios"].append(fila)
     exactas = {s["aut9"] for s in servicios if s["aut9"] in autoriza}
 
     def del_codigo(cod: str) -> list[str]:
@@ -540,8 +861,10 @@ def cruzar(
             a for a, filas in autoriza.items() if any(mismo_codigo(cod, f["cod"]) for f in filas)
         ]
 
-    def autorizada(aut: str, cod: str) -> float:
-        return sum(f["cant"] for f in autoriza.get(aut, []) if mismo_codigo(cod, f["cod"]))
+    def autorizada(aut: str, cod: str) -> float | None:
+        """Lo que la autorización da para ese código; None si no se leyó la cantidad."""
+        cants = [f["cant"] for f in autoriza.get(aut, []) if mismo_codigo(cod, f["cod"])]
+        return None if any(c is None for c in cants) else sum(cants)
 
     def parecidas_a(aut: str) -> list[tuple[int, str]]:
         """(cifras distintas, número) de las del PDE a una o dos cifras; la más cercana primero."""
@@ -609,8 +932,16 @@ def cruzar(
                 f"La {aut} está en el PDE, pero no se leyó su tabla de servicios: mirarla a ojo."
             )
         elif aut not in con_este_codigo:
-            estado, grave = OTRO_SERVICIO, True
-            detalle = f"En el PDE, la {aut} autoriza {_que_autoriza(autoriza[aut])}."
+            if _es_insumo(s):
+                estado, grave = INSUMO_CON_OTRA, False
+                detalle = (
+                    f"En el PDE, la {aut} autoriza {_que_autoriza(autoriza[aut])}; este insumo o"
+                    " medicamento va cobrado con ella. Revisar si NUEVA EPS lo exige con"
+                    " autorización propia."
+                )
+            else:
+                estado, grave = OTRO_SERVICIO, True
+                detalle = f"En el PDE, la {aut} autoriza {_que_autoriza(autoriza[aut])}."
             if con_este_codigo:
                 detalle += f" Este código está autorizado con {_lista(con_este_codigo)}."
         else:
@@ -624,8 +955,24 @@ def cruzar(
 
     usadas = {a for a, _c in cobrado}
     for (aut, codn), total in cobrado.items():
+        if aut not in autoriza:
+            continue
         tope = autorizada(aut, codn)
-        if aut not in autoriza or not tope or total <= tope + 1e-9:
+        if tope is None:  # el servicio está, pero no se leyó la cantidad
+            if total > 1 + 1e-9:
+                detalle = (
+                    f"El RIPS cobra {_num(total)} con la {aut}. En el PDE esa autorización trae"
+                    " este servicio, pero no se leyó la cantidad: mírela en el PDE."
+                )
+                for f in filas:
+                    if (
+                        f["aut_pde"] == aut
+                        and _norm_cod(f["cod"]) == codn
+                        and f["estado"] in (OK, PARECIDA)
+                    ):
+                        f.update(estado=CANTIDAD_SIN_LEER, grave=False, detalle=detalle)
+            continue
+        if not tope or total <= tope + 1e-9:
             continue
         del_rips = sorted(con_que_numero[(aut, codn)])
         if del_rips == [aut]:
@@ -660,10 +1007,29 @@ def cruzar(
         {"tipo": f["estado"], "grave": f["grave"], "aut": f["aut9"] or f["autoriz"], "cod": f["cod"],
          "nombre": f.get("nombre", ""), "grupo": f["grupo"], "cant": f["cant"], "detalle": f["detalle"]}
         for f in filas
-        if f["estado"] != OK
+        if f["estado"] != OK and not (f["estado"] == SIN_AUT_RIPS and not f["grave"])
     ]  # fmt: skip
     for aut, lo_que_autoriza in autoriza.items():
         if aut in usadas:
+            continue
+        codigos = ", ".join(f["cod"] for f in lo_que_autoriza)
+        cant = sum(f["cant"] for f in lo_que_autoriza if f["cant"] is not None)
+        # Leída distinto en otra hoja: una cifra de diferencia con una que el RIPS
+        # sí usa, y las tres últimas iguales (dos autorizaciones seguidas, como la
+        # de 3 días y la de 2, cambian al final). En la corrida del 24-11:
+        # 322899061 en una hoja escaneada y 322891061 en el RIPS.
+        gemela = next(
+            (u for u in sorted(exactas) if cifras_distintas(aut, u) == 1 and aut[-3:] == u[-3:]),
+            "",
+        )
+        if gemela:
+            hallazgos.append(
+                {"tipo": PARECIDA, "grave": False, "aut": aut, "cod": codigos, "nombre": "",
+                 "grupo": "", "cant": cant,
+                 "detalle": f"El PDE trae la {aut}, que difiere en una cifra de la {gemela}, la que"
+                            " usa el RIPS, y termina igual: lo más probable es que sea la misma"
+                            " autorización leída distinto por el OCR en otra hoja. Mírelo en el PDE."}
+            )  # fmt: skip
             continue
         detalle = f"El PDE trae la {aut}"
         detalle += (
@@ -682,9 +1048,8 @@ def cruzar(
         if cobrada_con:
             detalle += f" El RIPS cobra ese código con {', '.join(cobrada_con)}."
         hallazgos.append(
-            {"tipo": PDE_SIN_USAR, "grave": True, "aut": aut,
-             "cod": ", ".join(f["cod"] for f in lo_que_autoriza), "nombre": "", "grupo": "",
-             "cant": sum(f["cant"] for f in lo_que_autoriza), "detalle": detalle}
+            {"tipo": PDE_SIN_USAR, "grave": True, "aut": aut, "cod": codigos, "nombre": "",
+             "grupo": "", "cant": cant, "detalle": detalle}
         )  # fmt: skip
     # Cinco renglones de un día con la misma autorización darían cinco veces el
     # mismo hallazgo: va una vez.
@@ -877,6 +1242,17 @@ def correr(
                 "en el PDE no se leyó ninguna autorización (escaneo borroso o número tapado):"
                 " mírelo a ojo"
             )
+            todo = [t for t in [texto, *otras] if t]
+            ausentes = [
+                n
+                for n in sorted(esperadas)
+                if not any(_patron_tolerante(n).search(t) for t in todo)
+            ]
+            if esperadas and len(ausentes) == len(esperadas):
+                res["notas"].append(
+                    f"ninguna hoja del PDE trae el número del RIPS ({', '.join(ausentes)}):"
+                    " puede que la autorización no esté en el PDE"
+                )
         filas, hallazgos = cruzar(res["servicios"], registros, pde_leido)
         otro = documento_distinto(res["servicios"], registros)
         if otro:
@@ -936,8 +1312,10 @@ _LEEME = [
     (
         SIN_AUT_RIPS,
         "El servicio va en el RIPS sin número de autorización (vacío, null o un"
-        " número corto como «0»). En rojo si el PDE sí trae una para ese código; en amarillo si no"
-        " (hay servicios, como urgencias, que no la necesitan).",
+        " número corto como «0») y el PDE sí trae una para ese código: va en rojo. Si el PDE"
+        " tampoco la trae (casi todo lo de adentro de una hospitalización), no es hallazgo: se"
+        " cuenta en la columna «SIN AUTORIZACIÓN (EL PDE TAMPOCO LA TRAE)» del RESUMEN y se ve en"
+        " la hoja SERVICIOS RIPS.",
     ),  # fmt: skip
     (
         NO_ESTA_EN_PDE,
@@ -953,6 +1331,17 @@ _LEEME = [
         " cantidad mayor.",
     ),  # fmt: skip
     (OTRO_SERVICIO, "El número del RIPS está en el PDE, pero allí autoriza otro código."),
+    (
+        INSUMO_CON_OTRA,
+        "Un insumo o medicamento cobrado con la autorización de un procedimiento que"
+        " el PDE sí autoriza. Es lo usual, pero se deja para revisar si NUEVA EPS lo exige con"
+        " autorización propia.",
+    ),  # fmt: skip
+    (
+        CANTIDAD_SIN_LEER,
+        "El PDE trae el servicio con esa autorización, pero no se leyó cuánto"
+        " autoriza, y el RIPS cobra más de uno: se mira el PDE.",
+    ),  # fmt: skip
     (
         CANTIDAD_MAYOR,
         "El RIPS cobra con ese número más cantidad de la que el PDE autoriza. Si"
@@ -981,11 +1370,28 @@ _LEEME = [
         " número de la lectura que lo halló y la tabla de la que la leyó.",
     ),  # fmt: skip
     (
+        "Cómo se lee qué autoriza",
+        "El PDE viene de tres formas: la tabla «CODIGO | CANT | DESCRIPCION» en un"
+        " renglón por servicio; la forma nueva, con el código, la cantidad y la descripción cada"
+        " uno en su renglón; y las estancias, en una frase («Estancia de 3 día por … [129A02]»)."
+        " La tabla solo se lee debajo de su encabezado. Si el OCR daña el código («820344» por"
+        " 890344), el servicio se reconoce por su descripción con el catálogo CUPS del motor;"
+        " la hoja AUTORIZACIONES PDE lo dice («es el 890344, por la descripción»).",
+    ),  # fmt: skip
+    (
         "Lo que no se da por bueno",
         "El OCR puede leer mal una cifra: por eso existe «parecida», en amarillo."
         " Cada hallazgo dice el archivo y la hoja del PDE (hoja AUTORIZACIONES PDE).",
     ),  # fmt: skip
 ]
+
+
+def _codigo_leido(fila: dict) -> str:
+    """El código como se leyó y, si se reconoció por la descripción, cuál es."""
+    otro = fila.get("reconocido")
+    if otro and otro != fila["cod"]:
+        return f"{fila['cod']} (es el {otro}, por la descripción)"
+    return fila["cod"]
 
 
 def escribir_excel(resultados: list[dict], salida: Path) -> None:
@@ -1021,9 +1427,9 @@ def escribir_excel(resultados: list[dict], salida: Path) -> None:
     resumen = hoja(
         "RESUMEN",
         ["FACTURA", "ESTADO", "HALLAZGOS EN ROJO", "PARA MIRAR A OJO", "SERVICIOS EN EL RIPS",
-         "AUTORIZACIONES EN EL RIPS", "AUTORIZACIONES EN EL PDE", "CARPETA USADA", "PDE",
-         "RIPS (JSON)", "NOTAS"],
-        [14, 24, 12, 12, 12, 30, 30, 40, 40, 34, 50],
+         "SIN AUTORIZACIÓN (EL PDE TAMPOCO LA TRAE)", "AUTORIZACIONES EN EL RIPS",
+         "AUTORIZACIONES EN EL PDE", "CARPETA USADA", "PDE", "RIPS (JSON)", "NOTAS"],
+        [14, 24, 12, 12, 12, 16, 30, 30, 40, 40, 34, 50],
     )  # fmt: skip
     hallazgos = hoja(
         "HALLAZGOS",
@@ -1053,8 +1459,11 @@ def escribir_excel(resultados: list[dict], salida: Path) -> None:
             dict.fromkeys(s["aut9"] or s["autoriz"] or "(vacía)" for s in r["servicios"])
         )
         auts_pde = list(dict.fromkeys(g["aut"] for g in r["registros"] if g["aut"]))
+        sin_aut = sum(
+            1 for s in r["servicios"] if s.get("estado") == SIN_AUT_RIPS and not s.get("grave")
+        )
         resumen.append(
-            [r["factura"], r["estado"], graves, len(h) - graves, len(r["servicios"]),
+            [r["factura"], r["estado"], graves, len(h) - graves, len(r["servicios"]), sin_aut,
              ", ".join(auts_rips), ", ".join(auts_pde),
              str(paq["paquete"]) if paq["paquete"] else "",
              ", ".join(p.name for p in paq["pde"]), paq["json"].name if paq["json"] else "",
@@ -1098,7 +1507,7 @@ def escribir_excel(resultados: list[dict], salida: Path) -> None:
                 autorizaciones.append(
                     [r["factura"], g["archivo"], ", ".join(str(n) for n in g["hojas"]),
                      g["aut"] or "(no se leyó)", g["fecha"], g["ubicacion"],
-                     f"{g['tipo_doc']} {g['doc']}".strip(), f["cod"],
+                     f"{g['tipo_doc']} {g['doc']}".strip(), _codigo_leido(f),
                      _num(f["cant"]) if f["cant"] != "" else "", f["desc"], usa, como]
                 )  # fmt: skip
                 if usa != "sí":

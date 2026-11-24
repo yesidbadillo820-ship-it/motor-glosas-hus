@@ -61,13 +61,58 @@ archivo se puede borrar: el bot vuelve a leer todo.
 | LA AUTORIZACIÓN DEL RIPS NO ESTÁ EN EL PDE | rojo | Ni ese número ni uno parecido que autorice ese código. |
 | LA AUTORIZACIÓN ES DE OTRO SERVICIO | rojo | El número está en el PDE, pero allí autoriza otro código. |
 | EL PDE ES DE OTRO PACIENTE | rojo | El documento del PDE no es el del RIPS. |
-| SIN AUTORIZACIÓN EN EL RIPS | rojo o amarillo | Rojo si el PDE sí trae una para ese código; amarillo si no (urgencias, por ejemplo, no la necesita). |
-| AUTORIZACIÓN PARECIDA EN EL PDE | amarillo | En el PDE hay un número que difiere en una o dos cifras del RIPS. Casi siempre es el OCR; puede ser un error de digitación. Se mira el PDE. |
+| SIN AUTORIZACIÓN EN EL RIPS | rojo | El servicio va sin autorización en el RIPS, y el PDE sí trae una para ese código. Si el PDE tampoco la trae (casi todo lo de adentro de una hospitalización), no es hallazgo: se cuenta en el RESUMEN (P-248). |
+| AUTORIZACIÓN PARECIDA EN EL PDE | amarillo | En el PDE hay un número que difiere en una o dos cifras del RIPS. Casi siempre es el OCR; puede ser un error de digitación. Se mira el PDE. También la del PDE que difiere en una cifra de la que el RIPS usa y termina igual: la misma, leída distinto en otra hoja. |
+| INSUMO O MEDICAMENTO CON LA AUTORIZACIÓN DE OTRO SERVICIO | amarillo | Un insumo o medicamento cobrado con la autorización de un procedimiento que el PDE sí autoriza (P-248). |
+| NO SE LEYÓ LA CANTIDAD AUTORIZADA | amarillo | El PDE trae el servicio con esa autorización, pero no se leyó cuánto, y el RIPS cobra más de uno. |
 | NO SE LEYÓ QUÉ AUTORIZA | amarillo | El número está en el PDE, pero su tabla no se pudo leer. |
-| NO SE PUDO VERIFICAR | amarillo | No hay PDE, o no se leyó ningún número en él. |
+| NO SE PUDO VERIFICAR | amarillo | No hay PDE, o no se leyó ningún número en él. Si ninguna hoja trae el número del RIPS, la nota lo dice. |
 
 Los números se comparan por sus **últimos 9 dígitos**, como en AUDITAR_DEV_EPS:
 «(POS - 13484) P016-322478283» y «322478283» son el mismo.
+
+## Las formas del PDE
+
+La corrida real del 24-11-2026 (38 facturas) mostró que el PDE de NUEVA EPS no
+viene de una sola forma:
+
+1. **La vieja, casi siempre escaneada:** «CODIGO | CANT | DESCRIPCION» y cada
+   servicio en un renglón.
+2. **La nueva, en PDF con texto:** «Código / Cantidad / Descripción Servicio», y
+   el código, la cantidad y la descripción cada uno en su renglón.
+3. **Las estancias, sin tabla, en una frase:** «Estancia de 10 día por
+   INTERNACIÓN ADULTOS COMPLEJIDAD ALTA HABITACION MÚLTIPLE [129A02]». De ahí
+   salen los días y el código; es lo que deja ver los días partidos en dos
+   autorizaciones.
+
+Además:
+
+- **La tabla solo se lee debajo de su encabezado.** Leída desde arriba, el bot
+  tomaba por un servicio el NIT del hospital, el diagnóstico o el valor de la
+  lista de chequeo de la factura.
+- **La tabla termina en el pie de la autorización o en el título del
+  formulario.** En la capa de texto que deja la aplicación de escaneo, la tabla
+  sale arriba y el formulario debajo.
+- **La misma autorización impresa varias veces no suma:** el mismo código con la
+  misma cantidad cuenta una vez.
+- **Solo valen números de 9 cifras;** «438101» venía en el nombre de un archivo.
+- **Una hoja que dice «N° Autorización:» sin número legible es otra
+  autorización**, no la continuación de la anterior.
+
+## Reconocer el servicio por su descripción
+
+El OCR daña más el código que la descripción («820344» por 890344, «E9224» por
+890247). Cuando el código no cuadra, el servicio se reconoce por su nombre en el
+catálogo CUPS del motor (`app/data`) o por el que trae el RIPS:
+
+- se toleran pocos errores, una letra de cada ocho;
+- no vale si otro código del catálogo que empieza igual encaja igual o mejor y
+  es más largo («…ENDOCRINOLOGIA» frente a «…ENDOCRINOLOGIA PEDIATRICA»), o si
+  encaja mejor («…PEDIATRIA» frente a «…PSIQUIATRIA»).
+
+En la corrida real se reconocieron así 12 servicios, y los 12 eran los del RIPS.
+La hoja AUTORIZACIONES PDE lo dice: «820344 (es el 890344, por la
+descripción)».
 
 ## Cómo lee el PDE
 
@@ -102,14 +147,18 @@ salió de la lectura directa o buscando el del RIPS, y si se usó la relectura.
 
 ## Lo que está probado y lo que no
 
-- **Probado:** 64 pruebas con datos armados. Una de ellas corre el camino
-  entero con Tesseract de verdad sobre un PDE escaneado de prueba con los 5
-  días de estancia (3 + 2), y da el hallazgo en rojo con su explicación. Se
-  salta en un equipo sin Tesseract.
-- **Con la imagen real del 24-11** (una captura de pantalla): el número sale
-  con la relectura; la tabla no, porque en la captura la letra mide unos 5
-  píxeles. **Falta el piloto con los PDE de verdad en el PC**: es el que dice
-  si la tabla se lee bien en los escaneos reales.
+- **Pruebas:** 81, con datos armados en la forma de las hojas reales. Una corre
+  el camino entero con Tesseract de verdad, sobre un PDE escaneado de prueba con
+  los 5 días de estancia (3 + 2); se salta en un equipo sin Tesseract.
+- **Con los PDE de verdad (corrida del 24-11, 38 facturas).** La primera
+  versión casi no leía las tablas (15 renglones en 38 PDE), porque solo conocía
+  la forma vieja. Con lo que ya había leído el PC, la versión nueva da:
+  - 18 facturas en OK, 6 para mirar a ojo y 13 con hallazgos;
+  - una sin verificar: su PDE no trae el número del RIPS en ninguna hoja;
+  - 36 hallazgos en rojo, revisados uno por uno contra el texto del PDE.
+
+  Entre ellos están los días de estancia partidos, como los pidió Yesid: 6
+  facturas con más días cobrados que los autorizados con ese número.
 
 ## Archivos
 

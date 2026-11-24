@@ -563,6 +563,291 @@ def test_la_de_los_dos_dias_trae_tambien_otro_servicio():
     assert "la 322000222 (2), que el RIPS no usa para este código" in hallazgos[0]["detalle"]
 
 
+# --------------------------- las formas reales del PDE ----------------------
+# Salen de la corrida real del 24-11-2026 (38 facturas). Los datos del paciente
+# están cambiados; la forma de cada hoja es la que trajo el PDE.
+
+_HOJA_NUEVA = """Autorizada el:
+1
+N° Autorización: (POS) 5251-{aut}
+Código Eps:
+Código:
+Código:
+Ubicación del paciente:
+HOSPITALIZACION
+Origen:
+ENFERMEDAD GENERAL
+Dx:
+I679
+ENFERMEDAD CEREBROVASCULAR, NO ESPECIFICADA
+{cuerpo}
+Afiliado No Cancela Ningun Valor por concepto de Pago Moderador o Copago
+Autorizador: FULANO DE TAL
+Autorización Servicios"""
+
+
+def _nueva(aut, cuerpo):
+    return _HOJA_NUEVA.format(aut=aut, cuerpo=cuerpo)
+
+
+def _columna(*servicios, estancia_vacia=True):
+    """La tabla de la forma nueva: código, cantidad y descripción en renglones."""
+    renglones = ["Código", "Cantidad", "Descripción Servicio"]
+    for cod, cant, *desc in servicios:
+        renglones += [cod, cant, *desc]
+    if estancia_vacia:
+        renglones.append("Estancia de  día(s) desde el  por   []")
+    return "\n".join(renglones)
+
+
+def _estancia(dias, desde="", cod="129A02"):
+    desde = f"(s) desde el {desde}" if desde else ""
+    return f"Estancia de {dias} día{desde} por INTERNACIÓN ADULTOS COMPLEJIDAD ALTA HABITACION MÚLTIPLE [{cod}]"
+
+
+def test_la_tabla_en_columna_de_la_forma_nueva():
+    mod = _cargar()
+    hoja = _nueva(
+        "322071164",
+        _columna(
+            ("902045", "1", "TIEMPO DE PROTROMBINA [TP]"),
+            ("902210", "1", "HEMOGRAMA IV (HEMOGLOBINA HEMATOCRITO RECUENTO DE ERITROCITOS",
+             "ERITROCITARIOS LEUCOGRAMA RECUENTO DE PLAQUETAS INDICES PLAQUETARIOS Y",
+             "MORFOLOGIA ELECTRONICA E HISTOGRAMA)"),
+            ("906606", "2", "ANTIGENO DE CANCER DE TUBO DIGESTIVO [CA 19-9]"),
+        ),
+    )  # fmt: skip
+    filas = [f for _p, f in mod.filas_de_tabla(hoja)]
+    assert [(f["cod"], f["cant"]) for f in filas] == [
+        ("902045", 1.0),
+        ("902210", 1.0),
+        ("906606", 2.0),
+    ]
+    assert filas[1]["desc"].endswith("E HISTOGRAMA)")  # la descripción de tres renglones
+
+
+def test_la_estancia_en_una_frase():
+    mod = _cargar()
+    hoja = _nueva("324102465", _estancia(10))
+    assert [(f["cod"], f["cant"]) for _p, f in mod.filas_de_tabla(hoja)] == [("129A02", 10.0)]
+    # «día(s) desde el …» y el corchete sin cerrar, como venía en una hoja
+    hoja = _nueva("323533681", _estancia(1, "02/09/2026").rstrip("]"))
+    assert [(f["cod"], f["cant"]) for _p, f in mod.filas_de_tabla(hoja)] == [("129A02", 1.0)]
+    # la frase vacía que trae la forma nueva debajo de la tabla no es un servicio
+    assert mod.filas_de_tabla(_nueva("1", "Estancia de  día(s) desde el  por   []")) == []
+
+
+def test_los_dias_de_estancia_partidos_como_en_la_corrida_real():
+    """HUS568173: el PDE da 1 día con una autorización y 5 con otra; el RIPS cobra
+    los 6 con la primera."""
+    mod = _cargar()
+    regs = mod.leer_autorizaciones_pde(
+        _texto_pde(
+            mod, _nueva("324990259", _estancia(1, "14/09/2026")), _nueva("325560014", _estancia(5))
+        )
+    )
+    servicios = [_servicio("129A02", "324990259", cantidad=6.0, grupo="otrosServicios")]
+    filas, hallazgos = mod.cruzar(servicios, regs, True)
+    assert filas[0]["estado"] == mod.CANTIDAD_MAYOR
+    assert (
+        "El RIPS cobra 6 con la 324990259, y en el PDE esa autorización es por 1"
+        in filas[0]["detalle"]
+    )
+    assert "la 325560014 (5), que el RIPS no usa" in filas[0]["detalle"]
+    assert {h["tipo"] for h in hallazgos} == {mod.CANTIDAD_MAYOR, mod.PDE_SIN_USAR}
+
+
+def test_la_misma_autorizacion_impresa_tres_veces_no_suma_dias():
+    """HUS567320 traía la misma hoja de 1 día tres veces: sigue siendo 1 día."""
+    mod = _cargar()
+    hoja = _nueva("323533681", _estancia(1, "02/09/2026"))
+    regs = mod.leer_autorizaciones_pde(_texto_pde(mod, hoja, hoja, hoja))
+    assert [(f["cod"], f["cant"]) for f in regs[0]["servicios"]] == [("129A02", 1.0)]
+    servicios = [_servicio("129A02", "323533681", cantidad=2.0, grupo="otrosServicios")]
+    filas, _h = mod.cruzar(servicios, regs, True)
+    assert filas[0]["estado"] == mod.CANTIDAD_MAYOR and "es por 1" in filas[0]["detalle"]
+
+
+def test_sin_encabezado_no_se_lee_la_tabla_desde_arriba():
+    """Leída desde arriba, tomaba el NIT del hospital por un servicio («900006037 × 4»)."""
+    mod = _cargar()
+    hoja = "900006037 - 4 Codigo 680010079201\nRemitido a HOSPITAL\n$101.500 Fecha factura:\n881332 1 ECOGRAFIA"
+    assert mod.filas_de_tabla(hoja) == []
+
+
+def test_ni_el_nit_ni_el_telefono_ni_la_eps_son_servicios():
+    mod = _cargar()
+    hoja = "CODIGO | CANT | DESCRIPCION\n900006037 | 4 | Codigo 680010079201\n6912010 | 1 | TELEFONO\n881332 | 1 | ECOGRAFIA"
+    assert [f["cod"] for _p, f in mod.filas_de_tabla(hoja)] == ["881332"]
+
+
+def test_la_tabla_que_va_antes_del_titulo():
+    """En la capa de texto que deja la aplicación de escaneo, la tabla sale arriba
+    y el formulario debajo (HUS569430): la tabla termina en el título, y «EPS037»
+    (el código de la EPS) no es un servicio."""
+    mod = _cargar()
+    hoja = (
+        "Do K295\nGASTRITIS CRONICA, NO ESPECIFICADA\nCONGO\nCANT'1\nDESCRIPCION\nE9224,\n1\n"
+        "CONSU[ TA\nPRIMERA VEZ POR ESPFCIAI IOTA EN GASTROENTEROLOGIA PEDIATRICA\nt/\n"
+        "AUIVRIZACICIN DE SERVICIOS\nNo. Solicitud:\nNO REPORTADO\n"
+        "No. Autorización: (POS - 5014) P082 • 311717241\nCódigo EPS:\nEPS037\nnueva\n"
+        "Solicitada el: 06/05/2026 14:27:02"
+    )
+    filas = [f for _p, f in mod.filas_de_tabla(hoja)]
+    assert [f["cod"] for f in filas] == ["E9224"]
+    assert "AUIVRIZACICIN" not in filas[0]["desc"]
+    # y el servicio se reconoce por su descripción, aunque el código salió dañado
+    regs = mod.leer_autorizaciones_pde(_texto_pde(mod, hoja))
+    filas_rips, hallazgos = mod.cruzar([_servicio("890247", "311717241")], regs, True)
+    assert filas_rips[0]["estado"] == mod.OK and hallazgos == []
+    assert regs[0]["servicios"][0]["reconocido"] == "890247"
+
+
+def test_solo_numeros_de_nueve_cifras():
+    """«438101» era un CUPS en el nombre de un archivo, no una autorización."""
+    mod = _cargar()
+    assert mod.menciones_de("7.18 autorizacion 438101_323819466.pdf") == []
+
+
+def test_la_hoja_con_etiqueta_y_sin_numero_es_otra_autorizacion():
+    mod = _cargar()
+    otra = _nueva("", _columna(("890201", "1", "CONSULTA DE PRIMERA VEZ"))).replace(
+        "N° Autorización: (POS) 5251-", "N° Autorización:"
+    )
+    regs = mod.leer_autorizaciones_pde(
+        _texto_pde(mod, _nueva("322000111", _columna(("881332", "1", "ECOGRAFIA"))), otra)
+    )
+    assert [(r["aut"], [f["cod"] for f in r["servicios"]]) for r in regs] == [
+        ("322000111", ["881332"]),
+        ("", ["890201"]),
+    ]
+
+
+# --------------------------- reconocer por la descripción --------------------
+
+
+def test_el_codigo_mal_leido_se_reconoce_por_la_descripcion():
+    """HUS562297: el OCR leyó «820344» y la descripción es la del 890344."""
+    mod = _cargar()
+    regs = _registros(
+        mod,
+        _hoja(
+            "317272884",
+            ["820344} 1 CONSULTA DE CONTROL O DE SEGUIMIENTO POR ESPECIAUSTAENENDOCRINOLOGIA"],
+        ),
+    )
+    filas, hallazgos = mod.cruzar([_servicio("890344", "317272884")], regs, True)
+    assert filas[0]["estado"] == mod.OK and hallazgos == []
+    assert regs[0]["servicios"][0]["reconocido"] == "890344"
+
+
+def test_no_confunde_endocrinologia_con_la_pediatrica():
+    mod = _cargar()
+    hoja = _hoja(
+        "321989902",
+        [
+            "880000 | 1 | CONSULTA DE CONTROL O DE SEGUIMIENTO POR ESPECIALISTA EN ENDOCRINOLOGIA PEDIATRICA"
+        ],
+    )
+    filas, _h = mod.cruzar([_servicio("890344", "321989902")], _registros(mod, hoja), True)
+    assert filas[0]["estado"] == mod.OTRO_SERVICIO  # el RIPS cobra la de adultos
+    filas, _h = mod.cruzar([_servicio("890345", "321989902")], _registros(mod, hoja), True)
+    assert filas[0]["estado"] == mod.OK
+
+
+def test_no_confunde_pediatria_con_psiquiatria():
+    mod = _cargar()
+    hoja = _hoja(
+        "324181874", ["8402B3 | 1 | CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN PEDIATRIA"]
+    )
+    filas, _h = mod.cruzar([_servicio("890284", "324181874")], _registros(mod, hoja), True)
+    assert filas[0]["estado"] == mod.OTRO_SERVICIO  # psiquiatría no es pediatría
+    filas, _h = mod.cruzar([_servicio("890283", "324181874")], _registros(mod, hoja), True)
+    assert filas[0]["estado"] == mod.OK
+
+
+def test_reconocido_por_la_descripcion_sin_la_cantidad():
+    """HUS571843: el OCR dañó el código y la cantidad («aarti 7»), no la descripción."""
+    mod = _cargar()
+    hoja = (
+        "No. Autorizacion (POS - 13484) P016-320447079\nOrigen: ENFERMEDAD GENERAL\n"
+        "[Eo eObIGO ICANT) BAECS DESCRIPCION\naarti 7 ECOGRAFIA PELVICA GNECOLOGICA TRANSVAGINAL\n"
+        "Afiliado no cancela ningun valor por concepto de Pago Moderador o Copago"
+    )
+    filas, hallazgos = mod.cruzar([_servicio("881401", "320447079")], _registros(mod, hoja), True)
+    assert filas[0]["estado"] == mod.OK and hallazgos == []
+    # si el RIPS cobra más de uno, no se puede dar por bueno
+    servicios = [_servicio("881401", "320447079", cantidad=4.0)]
+    filas, _h = mod.cruzar(servicios, _registros(mod, hoja), True)
+    assert filas[0]["estado"] == mod.CANTIDAD_SIN_LEER and not filas[0]["grave"]
+
+
+# --------------------------- lo que no va en rojo ----------------------------
+
+
+def test_el_insumo_con_la_autorizacion_del_procedimiento_va_en_amarillo():
+    """HUS564073: el catéter y la jeringa cobrados con la autorización de la
+    resonancia. Un procedimiento con esa autorización sí va en rojo."""
+    mod = _cargar()
+    regs = _registros(
+        mod, _nueva("321607870", _columna(("883101", "1", "RESONANCIA MAGNETICA DE CEREBRO")))
+    )
+    servicios = [_servicio("883101", "321607870"),
+                 _servicio("FMQ0114", "321607870", grupo="otrosServicios"),
+                 _servicio("890201", "321607870")]  # fmt: skip
+    filas, _h = mod.cruzar(servicios, regs, True)
+    assert [(f["estado"], f["grave"]) for f in filas] == [
+        (mod.OK, False),
+        (mod.INSUMO_CON_OTRA, False),
+        (mod.OTRO_SERVICIO, True),
+    ]
+
+
+def test_sin_autorizacion_y_el_pde_tampoco_no_es_hallazgo():
+    """Lo de adentro de una hospitalización va sin autorización: se cuenta aparte."""
+    mod = _cargar()
+    regs = _registros(mod, _nueva("324102465", _estancia(10)))
+    servicios = [_servicio("129A02", "324102465", cantidad=10.0, grupo="otrosServicios"),
+                 _servicio("902045", "null"), _servicio("129A02", "null", grupo="otrosServicios")]  # fmt: skip
+    filas, hallazgos = mod.cruzar(servicios, regs, True)
+    assert [f["estado"] for f in filas] == [mod.OK, mod.SIN_AUT_RIPS, mod.SIN_AUT_RIPS]
+    assert [f["grave"] for f in filas] == [False, False, True]
+    assert [(h["tipo"], h["cod"]) for h in hallazgos] == [(mod.SIN_AUT_RIPS, "129A02")]
+
+
+def test_la_misma_autorizacion_leida_distinto_en_otra_hoja():
+    """HUS568411: 322899061 en una hoja escaneada y 322891061 en el RIPS y en la
+    otra hoja. Una cifra en medio y el final igual: es el OCR, no otra."""
+    mod = _cargar()
+    regs = _registros(
+        mod, _hoja("322891061", ["871121 | 1 | RADIOGRAFIA DE TORAX"]), _hoja("322899061", [])
+    )
+    _f, hallazgos = mod.cruzar([_servicio("871121", "322891061")], regs, True)
+    assert [(h["tipo"], h["grave"]) for h in hallazgos] == [(mod.PARECIDA, False)]
+
+
+def test_dos_autorizaciones_seguidas_no_son_la_misma():
+    """HUS575921: 327461309 y 327461310 cambian al final: son dos autorizaciones,
+    y la que el RIPS no usa va en rojo."""
+    mod = _cargar()
+    regs = _registros(
+        mod,
+        _nueva(
+            "327461309",
+            "Estancia de 2 día por INTERNACION EN UNIDAD DE CUIDADO INTENSIVO NEONATAL [108A01]",
+        ),
+        _nueva(
+            "327461310",
+            "Estancia de 3 día por INTERNACION EN UNIDAD DE CUIDADO BASICO NEONATAL [120B01]",
+        ),
+    )
+    servicios = [_servicio("120B01", "327461309", cantidad=3.0, grupo="otrosServicios")]
+    filas, hallazgos = mod.cruzar(servicios, regs, True)
+    assert filas[0]["estado"] == mod.OTRO_SERVICIO
+    assert "Este código está autorizado con la 327461310" in filas[0]["detalle"]
+    assert (mod.PDE_SIN_USAR, "327461310") in {(h["tipo"], h["aut"]) for h in hallazgos}
+
+
 # --------------------------- la corrida entera ------------------------------
 
 

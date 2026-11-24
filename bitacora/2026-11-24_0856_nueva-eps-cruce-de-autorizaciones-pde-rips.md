@@ -92,26 +92,85 @@ El CI de GitHub, en cambio, salió rojo en todo sin alcanzar a correr: no tiene
 minutos, y en `motor-glosas` pasa igual con todas las fusiones de hoy. Se dejó
 dicho una vez en el PR #1263.
 
+El #1263 se fusionó antes de que llegara el arreglo de la guardia, que entró
+con el #1264. El semáforo completo sobre `motor-glosas`, ya con los dos, dio
+VERDE: 32.270 pruebas.
+
+**La corrida real de las 38 facturas (24-11, tarde).** Yesid corrió las 38 en el
+PC y subió el Excel y lo leído del OCR. Las 38 se hallaron en la radicación,
+pero el resultado casi no servía:
+
+- solo 3 en OK;
+- 51 avisos de «no se leyó qué autoriza»;
+- varios rojos falsos.
+
+Con el texto que había sacado el PC salieron las causas:
+
+- **El PDE viene de tres formas, y el bot solo conocía una.**
+  - La forma nueva, en PDF con texto, pone el código, la cantidad y la
+    descripción cada uno en su renglón.
+  - Las estancias no traen tabla: lo dicen en una frase, «Estancia de 10 día
+    por INTERNACIÓN … [129A02]».
+- **El OCR, y también la capa de texto que deja la aplicación de escaneo, daña
+  el código pero no la descripción:** «820344» por 890344, «E9224» por 890247.
+- **Leída desde arriba de la hoja, la tabla tomaba basura:**
+  - el NIT del hospital («900006037 × 4»);
+  - el diagnóstico;
+  - el valor de la lista de chequeo («S101 × 500»);
+  - el código de la EPS («EPS037»);
+  - un nombre de archivo («438101») tomado por número de autorización.
+
+Se arregló todo:
+
+- el bot lee las tres formas;
+- reconoce el servicio por su descripción con el catálogo CUPS del motor, sin
+  confundir los parecidos (pediatría y psiquiatría, endocrinología y
+  endocrinología pediátrica);
+- lee la tabla solo debajo de su encabezado;
+- la misma autorización impresa varias veces no suma días;
+- los servicios sin autorización que el PDE tampoco trae se cuentan aparte, y
+  los insumos cobrados con la autorización del procedimiento van en amarillo
+  (P-248).
+
+Corrido aquí con lo que ya había leído el PC, sin repetir el OCR, el resultado
+es:
+
+- **18 facturas en OK**, 6 para mirar a ojo, 13 con hallazgos y 1 sin verificar.
+  La sin verificar es HUS575718: su PDE no trae el número del RIPS en ninguna
+  hoja.
+- **«No se leyó qué autoriza» bajó de 51 a 1.**
+- **Los días de estancia partidos, el caso de Yesid, aparecen en 6 facturas.**
+  Por ejemplo, en HUS568173 el RIPS cobra 6 días con la 324990259, que autoriza
+  1; los otros 5 están autorizados con la 325560014, que el RIPS no usa.
+  - En HUS575921, los 3 días de cuidado básico neonatal (120B01) se cobraron
+    con la 327461309, que es la de cuidado intensivo; la de los 3 días es la
+    327461310.
+- **Los 36 rojos se revisaron contra el texto del PDE.**
+- **Los 12 servicios reconocidos por su descripción eran los del RIPS.**
+- **Dos pruebas de sabotaje** (quitar el freno de los nombres parecidos y bajar
+  la tolerancia) las atajaron las pruebas nuevas.
+
 #### PENDIENTE
 
-- **El piloto en el PC con 3 facturas.** Es el único que dice si la tabla de los
-  PDE de verdad se lee bien, porque la imagen de prueba era una captura de
-  pantalla. Hasta entonces, el bot está probado con datos armados y con una
-  sola imagen real.
-- **Las 38 facturas completas**, después del piloto.
-- **No se sabe todavía con qué código va la estancia en el RIPS.** En el PDE de
-  prueba se usó S12101. Si el RIPS la trae con otro código (un CUPS de
-  estancia, por ejemplo), el bot la marcaría «de otro servicio» aunque esté
-  bien. El piloto lo muestra en la hoja SERVICIOS RIPS. Si pasa, se agrega la
-  equivalencia con el dato real, no antes.
+- **Volver a correr las 38 en el PC con esta versión,** para el Excel oficial.
+  Usar la misma carpeta de salida, para que use lo ya leído: solo un PDE
+  (HUS569217) pide OCR nuevo.
+- **Dos decisiones de Yesid:**
+  - P-248: los insumos en amarillo y los «sin autorización» que el PDE tampoco
+    trae, fuera de la hoja HALLAZGOS;
+  - P-249: si la consulta de urgencias de especialista con la autorización de
+    urgencias por medicina general es hallazgo. Son 4 facturas.
+- **HUS575718 no se puede verificar.** Su PDE es de la forma de la Res. 3047 y no
+  trae el número 327605783 en ninguna hoja. Hay que mirar si la autorización
+  existe.
 
 #### LO QUE SIGUE
 
-- Fusionar el PR, correr `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd
-  YA` (sesión normal, sin bots corriendo) y el piloto con `--limite 3`.
-- Con el Excel del piloto: mirar contra los PDF dos o tres hallazgos y la
-  columna CÓMO SE LEYÓ, y ajustar con lo que muestre.
-- Después, las 38, con `--trabajadores 5`.
+- Fusionar el PR de esta segunda vuelta y correr
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal, sin
+  bots corriendo).
+- Volver a correr las 38 con `--salida` en la carpeta del 24-11, y revisar
+  contra los PDF los rojos de los días de estancia.
 
 #### CHANGELOG
 
@@ -146,3 +205,45 @@ dicho una vez en el PR #1263.
   datos de pacientes reales).
 - `tools/README_CRUZAR_AUTORIZACIONES_EPS.md` (nuevo) y una línea en
   `tools/README_AUDITAR_DEV_EPS.md`.
+
+Segunda vuelta (24-11, tarde), con lo que mostró la corrida real:
+
+- `tools/cruzar_autorizaciones_eps.py`:
+  - `filas_de_tabla`: lee la forma vieja (en renglón), la nueva (en columna:
+    «Código / Cantidad / Descripción Servicio») y la frase de la estancia
+    (`_RE_ESTANCIA`). Solo lee debajo del encabezado (`_fin_de_cabecera`: dos
+    de las tres palabras en cuatro renglones). Termina en el pie (`_RE_PIE`) o
+    en el título del formulario (`_RE_ES_AUTORIZACION`). Toma hasta tres
+    renglones de descripción;
+  - `_fila` descarta los números de 7 cifras (teléfono), los de 9 o más (NIT,
+    documento), el código de la EPS y los institucionales;
+  - `menciones_de` solo toma números de 9 cifras;
+  - la hoja con la etiqueta y sin número abre otra autorización;
+  - `_agregar` no repite el mismo (código, cantidad);
+  - `describe`: reconoce el servicio por su descripción. Busca en los
+    catálogos de `app/data` (`cups_soat_homologacion.json.gz`,
+    `tarifas_propias_hus.json.gz`) y en el nombre del RIPS:
+    - distancia de Sellers;
+    - tope `max(2, largo // 8)`;
+    - freno de los hermanos: los nombres que empiezan igual en sus primeros
+      15 caracteres;
+  - `cruzar`:
+    - estados nuevos, los dos en amarillo: `INSUMO_CON_OTRA` y
+      `CANTIDAD_SIN_LEER`;
+    - «sin autorización» es hallazgo solo si el PDE trae una para ese
+      código;
+    - la del PDE sin usar que difiere en una cifra de una usada, y termina
+      igual, pasa a «parecida»;
+  - `correr`: nota cuando ninguna hoja trae el número del RIPS;
+  - Excel:
+    - RESUMEN tiene la columna «SIN AUTORIZACIÓN (EL PDE TAMPOCO LA TRAE)»;
+    - AUTORIZACIONES PDE muestra «820344 (es el 890344, por la
+      descripción)»;
+    - LEEME, al día.
+  - Las claves del caché no cambiaron: la corrida nueva usa lo ya leído en el
+    PC.
+- `tests/test_tools/test_cruzar_autorizaciones_eps.py`: de 64 a 81 pruebas,
+  con las formas reales del PDE armadas sin datos de pacientes.
+- `tools/README_CRUZAR_AUTORIZACIONES_EPS.md`: secciones «Las formas del PDE»
+  y «Reconocer el servicio por su descripción», y la tabla de hallazgos al día.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-248 y P-249, en la sección 7.
