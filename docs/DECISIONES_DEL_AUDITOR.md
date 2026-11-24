@@ -881,6 +881,35 @@ decida (mandamiento 9 de `CLAUDE.md`).
     canal de PROTEGER es GENESIS. La ficha se cambia cuando el robot exista.
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1633_el-robot-de-genesis-proteger-todo-se-radica-desde-el-motor.md`)*
+- **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
+  Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
+  piden la IA en la medición del libro del 17-11:
+  - **SO3601 de SALUD TOTAL** («se solicita factura tope SOAT»: 181 grupos y
+    $ 170.905.649 en una sola factura): «El debe buscar en los soportes haber si se
+    tiene el tope SOAT porque la idea es que el motor de una respuesta acorde a lo
+    que tambien esta en los soportes es importe verificar los soportes y sacar las
+    respuestas».
+  - **CO0701 y CO0601 de FAMISANAR** (medicamentos y dispositivos «no incluidos en
+    la cobertura»: 239 grupos): «si claro revisar en normatima que todo tenga la
+    cobertura».
+  - **¿Cuándo?** «de una vez».
+  - → *Sin preguntar:* el motor arma esos escritos con lo que encuentra en el
+    expediente y en la norma. Si el soporte o la norma no lo respaldan, no lo
+    afirma: lo dice como un dato que falta.
+- **G-61 · Trabajar toda la noche en todo el motor.** Yesid, 24-11-2026, al salir:
+  «trabaja toda la noche, implementando mejoras visuales de automatizacion de
+  correciones de todo no pares y tienes permiso para todo confio en tus
+  decisiones», y después: «no solo trabaja en esas tres respuestas, trabaja en
+  todo el MOTOR COMO TAL revisa codigo por codigo y que salga todo bien».
+  - *Lo propuso Claude:* eso no cambia los límites que dan seguridad:
+    - no se fusiona sin él, porque el autodespliegue cambiaría el motor del PC sin
+      nadie presente;
+    - no se fuerza nada en el repositorio;
+    - no se leen claves;
+    - no se sube nada a un portal.
+    Todo queda en un PR en borrador, con su batería.
+  *(24-11-2026 · chat de ese día · `bitacora/2026-11-24_1633_…` y la bitácora de la
+  noche)*
 
 ### Ya no se hace (cambiado después)
 

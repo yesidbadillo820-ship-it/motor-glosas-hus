@@ -11,7 +11,24 @@ POR QUÉ EXISTE. Yesid, 24-11-2026 (G-59): «el motor debe tener ese robot porqu
 idea es que todo absolutamente todo se radique desde hay sin entrar a otras
 paginas».
 
-ESTADO: v0 — SOLO RECONOCIMIENTO (--explorar). Todavía no radica nada.
+ESTADO: v1 — RADICA UNA GLOSA POR CORRIDA (--radicar), y pide permiso antes de GUARDAR.
+    Lo arma con los nombres internos del reconocimiento del 24-11-2026 17:13
+    (GENESIS_RECONOCIMIENTO_20261124_171338). PENDIENTE DE PILOTO.
+    - Abre la NG en «Notificación Glosa», busca la factura en «Ver detalle» y le da
+      «Gestionar».
+    - Llena el valor aceptado (0 por defecto, MG-25), el escrito en Observaciones
+      (hasta 4.000 letras), el CUV, el .zip y el .json, y espera el visto verde con
+      el que el portal dice que leyó cada archivo.
+    - Toma la foto de lo lleno y PREGUNTA en la consola: solo si usted escribe
+      GUARDAR, guarda. Si no, lo deja lleno y sin guardar.
+    - A «¿Desea actualizar su correo de Notificación de Glosa?» le dice Cancelar.
+    - Comprueba en la lista que la NG ya no esté pendiente, y deja las fotos con el
+      nombre del Dispensario (HUS574344_AAAAMMDD_HHMMSS_<etapa>.png): son la
+      evidencia para «Marcar radicada» con el GI (G-58).
+    Todavía no toma glosas de la cola del motor («Radicar respuestas»): eso va
+    después del piloto.
+
+    v0 (--explorar), EL RECONOCIMIENTO. Sigue disponible para volver a calibrar.
     Las fotos del portal no traen lo que un robot necesita para no equivocarse: el
     nombre interno de cada casilla y de cada botón. El reconocimiento lo saca de las
     pantallas de verdad, con el auditor al lado:
@@ -32,6 +49,17 @@ USO (PowerShell, sesión normal, sin administrador):
        venv\\Scripts\\python.exe tools\\responder_glosas_genesis.py --explorar
     4) Siga los pasos de la consola. Al final dice dónde quedó el ZIP para subirlo
        al chat (D:\\USUARIO CARTERA\\Documents\\GENESIS_RECONOCIMIENTO).
+
+    RADICAR UNA GLOSA (mismos pasos 1 y 2, y después):
+       venv\\Scripts\\python.exe tools\\responder_glosas_genesis.py --radicar ^
+           --ng NG-454-68001 --factura HUS0000574344 ^
+           --observaciones-archivo "D:\\...\\HUS574344_escrito.txt" ^
+           --cuv-de "Y:\\...\\ResultadosDoker_HUS574344_....json" ^
+           --adjuntos "D:\\...\\respuesta.pdf" "D:\\...\\ACUERDO_03_DE_2018.pdf" ^
+           --json "Y:\\...\\Rips_HUS574344.json"
+       (en PowerShell, cada renglón termina en ` y no en ^). Con --zip se le da un
+       .zip ya armado en lugar de --adjuntos. Las fotos quedan en
+       D:\\USUARIO CARTERA\\Documents\\GENESIS_EVIDENCIA.
 """
 
 from __future__ import annotations
@@ -39,12 +67,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import re
 import shutil
 import sys
 import tempfile
 import time
+import zipfile
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -309,6 +340,356 @@ def explorar(cdp: str, salida: Path, preguntar=input) -> Path:  # noqa: ANN001
     return Path(shutil.make_archive(str(zip_base), "zip", root_dir=carpeta))
 
 
+# ─── v1: radicar UNA glosa ──────────────────────────────────────────────
+# Los nombres salen del reconocimiento del 24-11-2026 17:13
+# (GENESIS_RECONOCIMIENTO_20261124_171338): el portal es AngularJS, y los
+# atributos ng-* son lo que no cambia entre una glosa y otra.
+LISTA_FILAS = 'tr[ng-repeat^="X in listadoNotificacionesTemp"]'
+LISTA_FILTRO = 'input[ng-model="filtroNotificaciones"]'
+VER_DETALLE = 'i[ng-click^="verNotificacionesDetalle"]'
+DETALLE_FILAS = 'tr[ng-repeat^="X in listadoNotificacionesDetalle"]'
+GESTIONAR = 'i[ng-click^="obtenerDetalleGlosas"]'
+MODAL = "#modalGestion"
+FILAS_SERVICIO = 'tr[ng-repeat^="x in modalGestion.listadoServicios"]'
+VALOR_ACEPTADO = "#Valor_Glosar_IPS_{n}"
+OBSERVACIONES = 'textarea[ng-model="x.COMENTARIO"]'
+CASILLA_CUV = 'input[ng-model="modalGestion.cuv"]'
+ARCHIVO_ZIP = "#fileSoporte"
+ARCHIVO_JSON = "#fileSoporte_JSON"
+VISTO_ZIP = 'i[ng-show="modalGestion.soporteB64"]'
+VISTO_JSON = 'i[ng-show="modalGestion.soporteB64_JSON"]'
+BOTON_GUARDAR = 'input[ng-click="guardarGestion()"]'
+REFRESCAR_LISTA = 'i[ng-click="verNotificaciones()"]'
+VOLVER_A_LA_LISTA = 'i[ng-click^="Atras"]'
+MAXIMO_OBSERVACION = 4000  # el maxlength de la casilla
+_NG = re.compile(r"^NG-\d+-\d+$")
+_EVIDENCIA_DEL_PC = _DOCUMENTOS_DEL_PC / "GENESIS_EVIDENCIA"
+
+# Las ventanas que el portal abre al guardar (la pregunta del correo, el aviso de
+# que quedó). No se sabe todavía cómo son: se buscan las de siempre, y lo que se
+# ve queda escrito en el resultado.
+VENTANAS_JS = r"""
+() => {
+  const visible = el => {
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+  };
+  const sel = '.swal2-popup, .sweet-alert, .swal-modal, .jconfirm-box, [role=alertdialog], ' +
+              '[role=dialog], .modal.open, #toast-container .toast';
+  return Array.from(document.querySelectorAll(sel))
+    .filter(el => el.id !== 'modalGestion' && !el.closest('#modalGestion') && visible(el))
+    .map(el => ({
+      texto: (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500),
+      botones: Array.from(el.querySelectorAll('button, a, input[type=button], input[type=submit]'))
+        .filter(visible).map(b => (b.innerText || b.value || '').trim()).filter(Boolean),
+    }));
+}
+"""
+
+
+class DatoMalo(ValueError):
+    """Lo que se le dio al robot no sirve para radicar; se dice por qué."""
+
+
+@dataclass
+class Respuesta:
+    ng: str
+    factura: str
+    observaciones: str
+    cuv: str
+    zip: Path
+    json: Path
+    valor_aceptado: int = 0
+    glosa: str = ""
+
+
+@dataclass
+class Resultado:
+    estado: str  # RADICADA, POR_VERIFICAR, SIN_GUARDAR o ERROR
+    detalle: str
+    fotos: list[str] = field(default_factory=list)
+    mensajes: list[str] = field(default_factory=list)
+
+
+def factura_corta(factura: str) -> str:
+    """HUS0000574344 → HUS574344, como la escribe GENESIS."""
+    m = re.match(r"^\s*HUS0*(\d+)\s*$", str(factura or ""), re.IGNORECASE)
+    return f"HUS{m.group(1)}" if m else str(factura or "").strip().upper()
+
+
+def leer_cuv(ruta: Path) -> str:
+    """El CUV de la respuesta del Ministerio (ResultadosDoker_….json)."""
+    try:
+        datos = json.loads(Path(ruta).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        raise DatoMalo(f"No pude leer el CUV de {ruta}: {e}") from None
+    cuv = (
+        str((datos or {}).get("CodigoUnicoValidacion") or "").strip()
+        if isinstance(datos, dict)
+        else ""
+    )
+    if not cuv:
+        raise DatoMalo(f"{Path(ruta).name} no trae el CUV (CodigoUnicoValidacion).")
+    return cuv
+
+
+def armar_zip(adjuntos: list[Path], destino: Path) -> Path:
+    """Los adjuntos en un .zip, con su nombre y sin carpetas."""
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
+        for a in adjuntos:
+            z.write(a, a.name)
+    return destino
+
+
+def validar(r: Respuesta) -> list[str]:
+    """Lo que falta o está mal, en palabras. Vacío si se puede radicar."""
+    malos = []
+    if not _NG.match(r.ng or ""):
+        malos.append(f"La NG «{r.ng}» no tiene la forma de GENESIS (NG-454-68001).")
+    if not re.match(r"^HUS\d+$", factura_corta(r.factura)):
+        malos.append(f"La factura «{r.factura}» no es del hospital (HUS…).")
+    texto = (r.observaciones or "").strip()
+    if not texto:
+        malos.append("El escrito (Observaciones) está vacío.")
+    elif len(texto) > MAXIMO_OBSERVACION:
+        malos.append(
+            f"El escrito tiene {len(texto)} letras y la casilla de GENESIS recibe "
+            f"{MAXIMO_OBSERVACION}: no se corta a ciegas."
+        )
+    if not (r.cuv or "").strip():
+        malos.append("Falta el CUV.")
+    if r.valor_aceptado < 0:
+        malos.append("El valor aceptado no puede ser negativo.")
+    for nombre, ruta, ext in (("el .zip", r.zip, ".zip"), ("el .json", r.json, ".json")):
+        if not ruta or not Path(ruta).is_file():
+            malos.append(f"No encuentro {nombre}: {ruta}")
+        elif Path(ruta).suffix.lower() != ext:
+            malos.append(f"{Path(ruta).name} no es {ext}.")
+    return malos
+
+
+def _foto(page: Any, carpeta: Path, corta: str, etapa: str, fotos: list[str]) -> None:
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / f"{corta}_{time.strftime('%Y%m%d_%H%M%S')}_{etapa}.png"
+    with contextlib.suppress(Exception):
+        page.screenshot(path=str(ruta), full_page=True)
+        fotos.append(str(ruta))
+
+
+def _columna(tabla_filas: Any, encabezado: str) -> int:
+    """Qué columna es la de ese encabezado, en la tabla de esas filas."""
+    tabla = tabla_filas.first.locator("xpath=ancestor::table[1]")
+    cabezas = tabla.locator("thead th").all_inner_texts() or tabla.locator("th").all_inner_texts()
+    for n, c in enumerate(cabezas):
+        if c.strip().upper() == encabezado:
+            return n
+    raise RuntimeError(f"La tabla no tiene la columna «{encabezado}»: {cabezas}")
+
+
+def _ir_a_la_lista(page: Any) -> bool:
+    """Deja la pantalla en la lista de pendientes. False si la lista quedó vacía."""
+    if "#/notglosa" not in (page.url or ""):
+        page.evaluate("location.hash = '#/notglosa'")
+    with contextlib.suppress(Exception):
+        if page.locator(VOLVER_A_LA_LISTA).first.is_visible():
+            page.locator(VOLVER_A_LA_LISTA).first.click()
+    try:
+        page.locator(LISTA_FILAS).first.wait_for(state="visible", timeout=20000)
+        return True
+    except Exception:  # noqa: BLE001
+        if page.get_by_text("No hay notificaciones para mostrar").first.is_visible():
+            return False
+        raise
+
+
+def fila_de_la_ng(page: Any, ng: str) -> Any:
+    if not _ir_a_la_lista(page):
+        raise DatoMalo(f"La lista de pendientes de GENESIS está vacía: la {ng} no está.")
+    filas = page.locator(LISTA_FILAS)
+    col = _columna(filas, "NUMERO NG")  # antes de filtrar, mientras hay filas
+    with contextlib.suppress(Exception):
+        page.locator(LISTA_FILTRO).first.fill(ng)
+        page.wait_for_timeout(300)
+    for n in range(filas.count()):
+        fila = filas.nth(n)
+        if not fila.is_visible():
+            continue
+        if fila.locator("td, th").nth(col).inner_text().strip() == ng:
+            return fila
+    raise DatoMalo(f"La {ng} no está en la lista de glosas pendientes de GENESIS.")
+
+
+def fila_de_la_factura(page: Any, factura: str, glosa: str = "") -> Any:
+    filas = page.locator(DETALLE_FILAS)
+    filas.first.wait_for(state="visible", timeout=30000)
+    col_fac = _columna(filas, "FACTURA")
+    col_glosa = _columna(filas, "NUMERO GLOSA")
+    corta = factura_corta(factura)
+    halladas = []
+    for n in range(filas.count()):
+        fila = filas.nth(n)
+        celdas = fila.locator("td, th")
+        if factura_corta(celdas.nth(col_fac).inner_text()) != corta:
+            continue
+        if glosa and celdas.nth(col_glosa).inner_text().strip() != glosa:
+            continue
+        halladas.append(fila)
+    if len(halladas) != 1:
+        raise DatoMalo(
+            f"En el detalle hay {len(halladas)} glosas de {corta}"
+            + (f" con el número {glosa}" if glosa else "")
+            + ": el robot no escoge. Dígale cuál con --glosa (FD-…)."
+        )
+    return halladas[0]
+
+
+def llenar(page: Any, r: Respuesta) -> None:
+    """El formulario «Gestionar Glosa», con el visto verde de cada archivo."""
+    modal = page.locator(MODAL)
+    servicios = modal.locator(FILAS_SERVICIO)
+    servicios.first.wait_for(state="visible", timeout=30000)
+    if servicios.count() != 1:
+        raise DatoMalo(
+            f"Esta glosa trae {servicios.count()} servicios en GENESIS. La v1 del robot "
+            "radica las de un solo servicio; esta va a mano por ahora."
+        )
+    valor = modal.locator(VALOR_ACEPTADO.format(n=0))
+    valor.fill(str(int(r.valor_aceptado)))
+    valor.dispatch_event("keyup")
+    servicios.first.locator(OBSERVACIONES).fill(r.observaciones.strip())
+    modal.locator(CASILLA_CUV).fill(r.cuv.strip())
+    modal.locator(ARCHIVO_ZIP).set_input_files(str(r.zip))
+    modal.locator(ARCHIVO_JSON).set_input_files(str(r.json))
+    for visto, nombre in ((VISTO_ZIP, "el .zip"), (VISTO_JSON, "el .json")):
+        try:
+            modal.locator(visto).wait_for(state="visible", timeout=30000)
+        except Exception:  # noqa: BLE001
+            raise RuntimeError(
+                f"GENESIS no mostró el visto verde de {nombre}: no lo leyó."
+            ) from None
+    escrito = servicios.first.locator(OBSERVACIONES).input_value()
+    if escrito.strip() != r.observaciones.strip():
+        raise RuntimeError("El escrito no quedó completo en Observaciones.")
+
+
+def guardar(page: Any, esperar_ms: int = 20000) -> list[str]:
+    """Guarda, le dice Cancelar a la pregunta del correo y devuelve lo que dijo el portal."""
+    mensajes: list[str] = []
+
+    def _dialogo(d: Any) -> None:  # una ventana del navegador (alert o confirm)
+        mensajes.append(f"[{d.type}] {d.message}")
+        if re.search(r"correo", d.message or "", re.IGNORECASE):
+            d.dismiss()
+        else:
+            d.accept()
+
+    page.on("dialog", _dialogo)
+    page.locator(BOTON_GUARDAR).click()
+    vistos: set[str] = set()
+    fin = time.monotonic() + esperar_ms / 1000
+    cerrado_desde = 0.0  # cuándo se cerró el formulario: un rato más para leer el aviso
+    while time.monotonic() < fin:
+        page.wait_for_timeout(500)
+        for v in page.evaluate(VENTANAS_JS) or []:
+            texto = v.get("texto") or ""
+            if texto and texto not in vistos:
+                vistos.add(texto)
+                mensajes.append(texto)
+            if re.search(r"correo", texto, re.IGNORECASE):
+                boton = (
+                    page.locator(
+                        ".swal2-popup, .sweet-alert, .swal-modal, .jconfirm-box, "
+                        "[role=alertdialog], [role=dialog], .modal.open"
+                    )
+                    .filter(has_text=re.compile("correo", re.IGNORECASE))
+                    .locator("button, a, input[type=button]")
+                    .filter(has_text=re.compile(r"cancelar|^\s*no\s*$", re.IGNORECASE))
+                )
+                if boton.count():
+                    boton.first.click()
+                    mensajes.append("→ El robot le dio Cancelar a la pregunta del correo.")
+        if page.locator(MODAL).first.is_visible():
+            cerrado_desde = 0.0
+        elif not cerrado_desde:
+            cerrado_desde = time.monotonic()
+        elif time.monotonic() - cerrado_desde > 1.5:
+            break
+    with contextlib.suppress(Exception):
+        page.remove_listener("dialog", _dialogo)
+    return mensajes
+
+
+def sigue_pendiente(page: Any, ng: str) -> bool:
+    """¿La NG sigue en la lista de pendientes después de refrescarla?"""
+    _ir_a_la_lista(page)
+    with contextlib.suppress(Exception):
+        page.locator(REFRESCAR_LISTA).first.click()
+        page.wait_for_timeout(2500)
+    try:
+        fila_de_la_ng(page, ng)
+        return True
+    except DatoMalo:
+        return False
+
+
+def radicar_en_pagina(
+    page: Any,
+    r: Respuesta,
+    evidencias: Path,
+    preguntar: Callable[[str], str] = input,
+) -> Resultado:
+    """Toda la radicación de UNA glosa en la pestaña de GENESIS ya abierta."""
+    corta = factura_corta(r.factura)
+    fotos: list[str] = []
+    fila = fila_de_la_ng(page, r.ng)
+    fila.locator(VER_DETALLE).first.click()
+    fila_de_la_factura(page, r.factura, r.glosa).locator(GESTIONAR).first.click()
+    page.locator(MODAL).first.wait_for(state="visible", timeout=30000)
+    llenar(page, r)
+    _foto(page, evidencias, corta, "lleno", fotos)
+    respuesta = preguntar(
+        f"\nQuedó lleno el formulario de {r.ng} ({corta}). Revíselo en el Chrome de GENESIS.\n"
+        "Para GUARDAR escriba GUARDAR y Enter. Con cualquier otra cosa queda lleno y sin "
+        "guardar… "
+    )
+    if (respuesta or "").strip().upper() != "GUARDAR":
+        return Resultado(
+            "SIN_GUARDAR", "Usted no escribió GUARDAR: quedó lleno, sin guardar.", fotos
+        )
+    mensajes = guardar(page)
+    _foto(page, evidencias, corta, "guardado", fotos)
+    if sigue_pendiente(page, r.ng):
+        _foto(page, evidencias, corta, "lista", fotos)
+        return Resultado(
+            "POR_VERIFICAR",
+            f"Se le dio Guardar, pero la {r.ng} sigue en la lista de pendientes. Mírela en "
+            "el portal antes de volver a intentarlo: radicar dos veces le hace daño al hospital.",
+            fotos,
+            mensajes,
+        )
+    _foto(page, evidencias, corta, "lista", fotos)
+    return Resultado(
+        "RADICADA", f"La {r.ng} ya no está en la lista de pendientes.", fotos, mensajes
+    )
+
+
+def radicar(cdp: str, r: Respuesta, evidencias: Path, preguntar=input) -> Resultado:  # noqa: ANN001
+    from playwright.sync_api import sync_playwright
+
+    from radicador_comun import conectar_cdp
+
+    with sync_playwright() as pw:
+        browser = conectar_cdp(pw, cdp)
+        page = _pagina_de_genesis(browser)
+        if PORTAL not in (page.url or ""):
+            raise DatoMalo(
+                f"La pestaña que veo no es de GENESIS ({page.url or 'vacía'}). Entre a GENESIS "
+                "en el Chrome que abrió ABRIR_CHROME_GENESIS.cmd."
+            )
+        return radicar_en_pagina(page, r, evidencias, preguntar)
+
+
 def main(argv: list[str] | None = None) -> int:
     for flujo in (sys.stdout, sys.stderr):
         with contextlib.suppress(Exception):
@@ -321,11 +702,30 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--cdp", default=CDP_POR_DEFECTO, help="el Chrome de ABRIR_CHROME_GENESIS.cmd")
     p.add_argument("--salida", default=str(salida_por_defecto()))
+    p.add_argument(
+        "--radicar", action="store_true", help="radicar UNA glosa (pide permiso antes de guardar)"
+    )
+    p.add_argument("--ng", default="", help="NG-454-68001")
+    p.add_argument("--factura", default="", help="HUS0000574344")
+    p.add_argument("--glosa", default="", help="FD-1139-68001, si la NG trae varias de esa factura")
+    p.add_argument("--observaciones-archivo", default="", help="el escrito, en un .txt")
+    p.add_argument("--valor-aceptado", type=int, default=0)
+    p.add_argument("--cuv", default="")
+    p.add_argument("--cuv-de", default="", help="ResultadosDoker_….json, de donde se lee el CUV")
+    p.add_argument("--zip", default="", help="el .zip ya armado")
+    p.add_argument("--adjuntos", nargs="*", default=[], help="o los archivos para armarlo")
+    p.add_argument("--json", default="", help="el .json de la factura (RIPS)")
+    p.add_argument(
+        "--evidencias",
+        default=str(_EVIDENCIA_DEL_PC if _DOCUMENTOS_DEL_PC.is_dir() else salida_por_defecto()),
+    )
     args = p.parse_args(argv)
+    if args.radicar:
+        return _main_radicar(p, args)
     if not args.explorar:
         p.error(
-            "Por ahora el robot de GENESIS solo hace el reconocimiento: use --explorar. "
-            "Radicar viene después, con el piloto de 1 glosa (G-59)."
+            "Diga qué hacer: --explorar (el reconocimiento) o --radicar (una glosa, con su "
+            "piloto: G-59)."
         )
     salida = Path(args.salida).resolve()
     if salida == _RAIZ_DEL_REPO or _RAIZ_DEL_REPO in salida.parents:
@@ -338,6 +738,59 @@ def main(argv: list[str] | None = None) -> int:
         flush=True,
     )
     return 0
+
+
+def _main_radicar(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    evidencias = Path(args.evidencias).resolve()
+    if evidencias == _RAIZ_DEL_REPO or _RAIZ_DEL_REPO in evidencias.parents:
+        p.error("Las fotos no pueden quedar dentro del repositorio del motor.")
+    try:
+        texto = ""
+        if args.observaciones_archivo:
+            texto = Path(args.observaciones_archivo).read_text(encoding="utf-8-sig")
+        cuv = args.cuv or (leer_cuv(Path(args.cuv_de)) if args.cuv_de else "")
+        if args.zip and args.adjuntos:
+            raise DatoMalo("Dele el .zip armado (--zip) o los archivos (--adjuntos), no los dos.")
+        zip_ruta = Path(args.zip) if args.zip else None
+        if args.adjuntos:
+            faltan = [a for a in args.adjuntos if not Path(a).is_file()]
+            if faltan:
+                raise DatoMalo(f"No encuentro estos adjuntos: {faltan}")
+            corta = factura_corta(args.factura)
+            zip_ruta = armar_zip(
+                [Path(a) for a in args.adjuntos],
+                evidencias / f"{corta}_RESPUESTA_{time.strftime('%Y%m%d_%H%M%S')}.zip",
+            )
+            print(f"Armé el .zip con {len(args.adjuntos)} archivo(s): {zip_ruta}", flush=True)
+        r = Respuesta(
+            ng=args.ng.strip().upper(),
+            factura=args.factura,
+            observaciones=texto,
+            cuv=cuv,
+            zip=zip_ruta or Path(""),
+            json=Path(args.json) if args.json else Path(""),
+            valor_aceptado=args.valor_aceptado,
+            glosa=args.glosa.strip().upper(),
+        )
+        malos = validar(r)
+        if malos:
+            raise DatoMalo("\n  - ".join(["No se radica:"] + malos))
+        res = radicar(args.cdp, r, evidencias)
+    except DatoMalo as e:
+        print(f"\n[!] {e}", file=sys.stderr, flush=True)
+        return 2
+    print(f"\n{res.estado}: {res.detalle}", flush=True)
+    for m in res.mensajes:
+        print(f"   El portal dijo: {m}", flush=True)
+    for f in res.fotos:
+        print(f"   Foto: {f}", flush=True)
+    if res.estado == "RADICADA":
+        print(
+            "\nEn el motor (Bandeja nueva), «Marcar radicada» de esta glosa: en «Carpeta del "
+            "GI», el consecutivo del gestor y la foto «_guardado», el PDF y el .zip (G-58).",
+            flush=True,
+        )
+    return 0 if res.estado == "RADICADA" else 1
 
 
 if __name__ == "__main__":

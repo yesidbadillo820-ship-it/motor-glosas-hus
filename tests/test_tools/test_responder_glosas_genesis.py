@@ -150,10 +150,11 @@ class TestElReconocimientoGuiado:
 
 
 class TestLaOrden:
-    def test_sin_explorar_no_hace_nada(self, capsys):
+    def test_sin_orden_no_hace_nada(self, capsys):
         with pytest.raises(SystemExit):
             gen.main([])
-        assert "solo hace el reconocimiento" in capsys.readouterr().err
+        err = capsys.readouterr().err
+        assert "--explorar" in err and "--radicar" in err
 
     def test_la_salida_no_va_dentro_del_repositorio(self, capsys):
         with pytest.raises(SystemExit):
@@ -178,3 +179,203 @@ class TestElLanzador:
         texto = LANZADOR.read_text("utf-8")
         assert r"venv\Scripts\python.exe tools\responder_glosas_genesis.py --explorar" in texto
         assert "sin administrador" in texto
+
+
+# ── v1: radicar UNA glosa, sobre la copia de GENESIS armada a propósito ──────
+# `genesis_de_prueba.html` tiene la estructura y los nombres internos del
+# reconocimiento del 24-11-2026 (GENESIS_RECONOCIMIENTO_20261124_171338).
+
+COPIA = Path(__file__).resolve().parent / "genesis_de_prueba.html"
+ESCRITO = "ESE HUS NO ACEPTA LA GLOSA TA0101 " + "POR EL ACUERDO 03 DE 2018. " * 40
+
+
+@pytest.fixture
+def archivos(tmp_path):
+    zip_ = tmp_path / "HUS574344_RESPUESTA.zip"
+    gen.armar_zip([Path(__file__)], zip_)
+    json_ = tmp_path / "Rips_HUS574344.json"
+    json_.write_text('{"numFactura": "HUS0000574344", "usuarios": []}', encoding="utf-8")
+    return zip_, json_
+
+
+def _respuesta(archivos, **cambios):
+    zip_, json_ = archivos
+    datos = dict(
+        ng="NG-454-68001",
+        factura="HUS0000574344",
+        observaciones=ESCRITO,
+        cuv="CUV-DE-PRUEBA-123",
+        zip=zip_,
+        json=json_,
+    )
+    datos.update(cambios)
+    return gen.Respuesta(**datos)
+
+
+@pytest.fixture
+def genesis():
+    """Abre la copia de GENESIS con las variantes que se pidan."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    with playwright.sync_playwright() as pw:
+        browser = _lanzar(pw)
+
+        def _abrir(**variantes):
+            page = browser.new_page()
+            consulta = "&".join(f"{k}={v}" for k, v in variantes.items())
+            page.goto(COPIA.as_uri() + (f"?{consulta}" if consulta else ""))
+            return page
+
+        yield _abrir
+        browser.close()
+
+
+class TestRadicar:
+    def test_de_punta_a_punta_con_la_ventana_del_correo(self, genesis, archivos, tmp_path):
+        page = genesis()
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA", res
+        guardado = page.evaluate("estado.guardado")
+        assert guardado["ng"] == "NG-454-68001" and guardado["glosa"] == "FD-1139-68001"
+        assert guardado["valor"] == "0"
+        assert guardado["observaciones"] == ESCRITO.strip()
+        assert guardado["cuv"] == "CUV-DE-PRUEBA-123"
+        assert guardado["zip"] == "HUS574344_RESPUESTA.zip"
+        assert guardado["json"] == "Rips_HUS574344.json"
+        # A «¿Desea actualizar su correo…?» se le dice Cancelar.
+        assert page.evaluate("estado.correo") is False
+        assert any("correctamente" in m for m in res.mensajes)
+
+    def test_las_fotos_llevan_el_nombre_del_dispensario(self, genesis, archivos, tmp_path):
+        import re
+
+        res = gen.radicar_en_pagina(
+            genesis(), _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        nombres = [Path(f).name for f in res.fotos]
+        assert [n.rsplit("_", 1)[1] for n in nombres] == ["lleno.png", "guardado.png", "lista.png"]
+        # El mismo patrón con que armar_gi_notificacion.py busca la evidencia (G-53).
+        from armar_gi_notificacion import RE_SIMED
+
+        assert all(RE_SIMED.match(n) for n in nombres), nombres
+        assert all(re.match(r"^HUS574344_\d{8}_\d{6}_", n) for n in nombres)
+
+    def test_con_la_ventana_del_navegador_tambien_cancela(self, genesis, archivos, tmp_path):
+        page = genesis(pregunta="nativa")
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA"
+        assert page.evaluate("estado.correo") is False
+        assert any("correo" in m for m in res.mensajes)
+
+    def test_sin_escribir_guardar_queda_lleno_y_sin_guardar(self, genesis, archivos, tmp_path):
+        page = genesis()
+        res = gen.radicar_en_pagina(page, _respuesta(archivos), tmp_path / "ev", lambda _: "")
+        assert res.estado == "SIN_GUARDAR"
+        assert page.evaluate("estado.guardado") is None
+        assert [Path(f).name.rsplit("_", 1)[1] for f in res.fotos] == ["lleno.png"]
+        assert page.locator("#modalGestion").is_visible()
+
+    def test_si_la_ng_sigue_pendiente_queda_por_verificar(self, genesis, archivos, tmp_path):
+        res = gen.radicar_en_pagina(
+            genesis(nosequita=1), _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "POR_VERIFICAR"
+        assert "radicar dos veces" in res.detalle
+
+    def test_si_el_portal_no_lee_el_archivo_no_guarda(self, genesis, archivos, tmp_path):
+        page = genesis(nolee=1)
+        with pytest.raises(RuntimeError, match="visto verde"):
+            gen.radicar_en_pagina(page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR")
+        assert page.evaluate("estado.guardado") is None
+
+    def test_varios_servicios_van_a_mano_por_ahora(self, genesis, archivos, tmp_path):
+        page = genesis(servicios=2)
+        with pytest.raises(gen.DatoMalo, match="2 servicios"):
+            gen.radicar_en_pagina(page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR")
+        assert page.evaluate("estado.guardado") is None
+
+    def test_una_ng_que_no_esta(self, genesis, archivos, tmp_path):
+        with pytest.raises(gen.DatoMalo, match="no está en la lista"):
+            gen.radicar_en_pagina(
+                genesis(),
+                _respuesta(archivos, ng="NG-999-68001"),
+                tmp_path / "ev",
+                lambda _: "GUARDAR",
+            )
+
+    def test_dos_glosas_de_la_misma_factura_no_se_adivina(self, genesis, archivos, tmp_path):
+        page = genesis(dos=1)
+        with pytest.raises(gen.DatoMalo, match="no escoge"):
+            gen.radicar_en_pagina(page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR")
+        page = genesis(dos=1)
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos, glosa="FD-1141-68001"), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert page.evaluate("estado.guardado")["glosa"] == "FD-1141-68001"
+        assert res.estado in {"RADICADA", "POR_VERIFICAR"}
+
+
+class TestLosDatos:
+    def test_lo_que_esta_bien_pasa(self, archivos):
+        assert gen.validar(_respuesta(archivos)) == []
+
+    @pytest.mark.parametrize(
+        "cambio,dice",
+        [
+            ({"ng": "454"}, "no tiene la forma"),
+            ({"factura": "ABC123"}, "no es del hospital"),
+            ({"observaciones": "  "}, "vacío"),
+            ({"observaciones": "X" * 4001}, "4000"),
+            ({"cuv": ""}, "Falta el CUV"),
+            ({"valor_aceptado": -1}, "negativo"),
+            ({"zip": Path("/no/existe.zip")}, "No encuentro el .zip"),
+        ],
+    )
+    def test_lo_que_no_sirve_se_dice(self, archivos, cambio, dice):
+        assert any(dice in m for m in gen.validar(_respuesta(archivos, **cambio)))
+
+    def test_el_json_tiene_que_ser_json(self, archivos, tmp_path):
+        otro = tmp_path / "Rips.txt"
+        otro.write_text("{}", encoding="utf-8")
+        assert any("no es .json" in m for m in gen.validar(_respuesta(archivos, json=otro)))
+
+    def test_el_cuv_sale_de_la_respuesta_del_ministerio(self, tmp_path):
+        ruta = tmp_path / "ResultadosDoker_HUS574344_1.json"
+        ruta.write_text(
+            '{"ResultState": true, "CodigoUnicoValidacion": "abc123"}', encoding="utf-8"
+        )
+        assert gen.leer_cuv(ruta) == "abc123"
+        ruta.write_text('{"ResultState": false}', encoding="utf-8")
+        with pytest.raises(gen.DatoMalo, match="no trae el CUV"):
+            gen.leer_cuv(ruta)
+
+    def test_el_zip_lleva_los_adjuntos_sin_carpetas(self, tmp_path):
+        a = tmp_path / "sub" / "respuesta.pdf"
+        a.parent.mkdir()
+        a.write_bytes(b"%PDF")
+        hecho = gen.armar_zip([a], tmp_path / "x.zip")
+        with zipfile.ZipFile(hecho) as z:
+            assert z.namelist() == ["respuesta.pdf"]
+
+    def test_la_factura_corta_como_la_escribe_genesis(self):
+        assert gen.factura_corta("HUS0000574344") == "HUS574344"
+        assert gen.factura_corta("hus574344") == "HUS574344"
+
+    def test_con_datos_malos_no_abre_el_portal(self, capsys, tmp_path):
+        codigo = gen.main(
+            [
+                "--radicar",
+                "--ng",
+                "454",
+                "--factura",
+                "HUS0000574344",
+                "--evidencias",
+                str(tmp_path),
+            ]
+        )
+        assert codigo == 2
+        err = capsys.readouterr().err
+        assert "No se radica" in err and "no tiene la forma" in err and "Falta el CUV" in err
