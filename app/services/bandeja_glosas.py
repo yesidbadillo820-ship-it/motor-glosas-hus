@@ -1363,7 +1363,17 @@ NOMBRE_DEL_TIPO = {
     "rips": "el RIPS",
     "cuv": "el CUV",
     "furips": "el FURIPS",
+    # 24-11-2026: en el panel de «Analizar» salían crudos («pde (PDE_….pdf)», «otro
+    # (….zip)»). El PDE, con el nombre que lleva en el papel radicable.
+    "pde": "la evidencia del envío del trámite",
+    "otro": "otro documento",
 }
+
+
+def nombre_del_tipo(tipo: Optional[str]) -> str:
+    """El nombre, para el gestor, de un tipo del índice de soportes. Nunca la clave
+    cruda: un tipo que no se conoce sale como «otro documento»."""
+    return NOMBRE_DEL_TIPO.get(str(tipo or "otro"), "otro documento")
 
 
 def aviso_sin_servidor(estado: dict) -> Optional[str]:

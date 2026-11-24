@@ -370,6 +370,14 @@ def _pesos_con_centavos(valor: float) -> str:
 # «CÓDIGO SOAT 38625», nunca «CÓDIGO 38625»: la red de los códigos de la glosa
 # (`glosa_service._normalizar_codigo_dictamen`) cambia un número que no es CUPS
 # por la causal, y el escrito decía «EL CÓDIGO TA0101 VALE 26,64 SALARIOS».
+# Lo que dice «Lo que el motor leyó en la glosa» cuando el escrito es el de quemados
+# (24-11-2026): sin cifras, porque ahí todavía no se sabe el año del servicio.
+TARIFA_DE_QUEMADOS_EN_LA_PANTALLA = (
+    "TARIFA INSTITUCIONAL DE LA UNIDAD DE QUEMADOS (ACUERDO 03 DE 2018 DE LA JUNTA "
+    "DIRECTIVA DE LA ESE HUS, ART. 1, PARÁGRAFO PRIMERO): SOAT VIGENTE MÁS EL 15 %"
+)
+
+
 def escrito_de_quemados(
     texto_glosa: str | None,
     *,

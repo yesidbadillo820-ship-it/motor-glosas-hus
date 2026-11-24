@@ -111,3 +111,25 @@ class TestLosDosDanosDelMotor:
         prompt = get_system_prompt("TA", "PROTEGER EPS S.A.S.")
         assert "intenta detectar vicios por ti mismo" not in prompt
         assert "NO nombres vicios" in prompt
+
+
+class TestLosNombresDelPanel:
+    """24-11-2026, la pantalla de la HUS0000574344: «Hay en el expediente: xml_cufe
+    (ad09….xml)», «pde (PDE_….pdf)», «otro (….zip)». El gestor ve nombres, no claves."""
+
+    def test_ningun_tipo_sale_crudo(self, monkeypatch):
+        import app.services.soportes_autodiscovery_service as sas
+        from app.api.routers.analizar import _evidencia_de_los_soportes
+
+        otros = [
+            {"tipo": "pde", "nombre_archivo": "PDE_1.pdf", "ruta": "Y:/x/PDE_1.pdf"},
+            {"tipo": "otro", "nombre_archivo": "1.zip", "ruta": "Y:/x/1.zip"},
+            {"tipo": "raro_nuevo", "nombre_archivo": "R.pdf", "ruta": "Y:/x/R.pdf"},
+        ]
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice([XML, HC, *otros]))
+        d = _evidencia_de_los_soportes(None, "HUS0000574344", "TA0101", None)
+        nombres = {h["tipo"]: h["nombre"] for h in d["hay_en_el_expediente"]}
+        assert nombres["xml_cufe"] == "el XML de la factura"
+        assert nombres["pde"] == "la evidencia del envío del trámite"
+        assert nombres["otro"] == nombres["raro_nuevo"] == "otro documento"
+        assert not any("_" in n for n in nombres.values())
