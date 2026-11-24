@@ -14571,7 +14571,7 @@ function _loteClave(g){
 // solo si es el valor del renglón. Igual que `_sin_el_valor_del_renglon` del servidor.
 function _loteObservacion(t, valor){
   var o = String(t || '').replace(/_x000D_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
-  var pegado = o.match(/([A-ZÁÉÍÓÚÑ])\$[\d.,]+\s*$/);
+  var pegado = o.match(/([^\s\d$])\$[\d.,]+\s*$/);
   if(pegado) return o.slice(0, pegado.index + 1).replace(/\s+$/, '');
   var m = o.match(/\s*\$\s*([\d.,]+)\s*$/);
   var pesos = Math.round(Number(valor) || 0);
@@ -14605,19 +14605,26 @@ function _textoDelGrupo(g, gemelos){
   var MAX = 60;   // servicios nombrados en el texto; los demás se cuentan
   var todos = [g].concat(gemelos || []);
   var total = todos.reduce(function(a, x){ return a + (Number(x.valor_objetado) || 0); }, 0);
-  var servicios = [];
+  // 24-11-2026: cada servicio con su valor. El texto de la factura de compra (DS-10)
+  // lo necesita para cuadrar el porcentaje con el precio del anexo, y la IA también.
+  var servicios = [], valorDe = {};
   todos.forEach(function(x){
     var s = ((x.cups ? 'CUPS ' + x.cups + ' ' : '') + (x.servicio || '')).trim();
-    if(s && servicios.indexOf(s) === -1) servicios.push(s);
+    if(!s) return;
+    if(servicios.indexOf(s) === -1){ servicios.push(s); valorDe[s] = 0; }
+    valorDe[s] += Number(x.valor_objetado) || 0;
   });
-  var lista = servicios.slice(0, MAX).join('; ')
+  var lista = servicios.slice(0, MAX).map(function(s){
+      return valorDe[s] > 0 ? s + ' (' + fmtCOP(valorDe[s]) + ')' : s;
+    }).join('; ')
     + (servicios.length > MAX ? '; y ' + (servicios.length - MAX) + ' servicios más' : '');
   var partes = [];
   if(g.codigo_glosa) partes.push(g.codigo_glosa);
   if(g.nombre_glosa) partes.push(g.nombre_glosa);
   partes.push('LA MISMA GLOSA EN ' + todos.length + ' RENGLONES DE LA FACTURA' + (lista ? ': ' + lista : ''));
   if(total > 0) partes.push('Valor objetado: ' + fmtCOP(total));
-  if(g.observacion_eps) partes.push(g.observacion_eps);
+  // La cifra que la entidad pega al final es de un renglón, no del grupo.
+  if(g.observacion_eps) partes.push(String(g.observacion_eps).replace(/([^\s\d$])\$[\d.,]+\s*$/, '$1'));
   return partes.filter(function(p){ return p && String(p).trim(); }).join(' - ');
 }
 async function _loteCopiarAlGrupo(glosaId, gemelos){

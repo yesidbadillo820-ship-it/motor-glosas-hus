@@ -286,8 +286,18 @@ def _observacion_del_renglon(texto: Any) -> str:
 # uno: va PEGADA a la palabra («SOAT$222800»), como una columna de valor que el
 # sistema de la entidad le pega al texto. Pegada, se quita siempre; con espacio
 # («POR VALOR DE $ 35.009.352»), solo si es el valor del mismo renglón.
+# Pegada también tras un punto: el Dispensario escribe «…FACTURA DE COMPRA.$1010725».
 _VALOR_AL_FINAL = re.compile(r"\s*\$\s*([\d.,]+)\s*$")
-_VALOR_PEGADO_AL_FINAL = re.compile(r"(?<=[A-ZÁÉÍÓÚÑ])\$[\d.,]+\s*$")
+_VALOR_PEGADO_AL_FINAL = re.compile(r"(?<=[^\s\d$])\$[\d.,]+\s*$")
+
+
+def sin_la_cifra_pegada(observacion: str) -> str:
+    """La observación sin la cifra que el sistema de la entidad le pega al final
+    («…TOPE SOAT$47800»), con sus mayúsculas y minúsculas. Para el texto del grupo:
+    esa cifra es de un renglón, no del grupo."""
+    texto = str(observacion or "")
+    m = _VALOR_PEGADO_AL_FINAL.search(texto)
+    return texto[: m.start()].rstrip() if m else texto
 
 
 def _sin_el_valor_del_renglon(observacion: str, valor: Any) -> str:
