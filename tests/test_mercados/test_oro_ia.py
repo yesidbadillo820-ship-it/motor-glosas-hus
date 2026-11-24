@@ -71,6 +71,54 @@ def test_ee_uu_no_parte_la_frase():
     assert g.quitadas == [] and "EE. UU." in g.texto
 
 
+# El caso real del 20-11-2026 (corrida en el PC de cartera, IA openai/gpt-oss-120b).
+# La IA escribió los miles con espacio angosto (U+202F) y las fechas con un guion
+# que no se corta (U+2011); la guardia borró estas tres frases, que estaban bien.
+DATOS_PC_20_11 = """\
+- Precio del oro al cierre del 19-11-2026: 3.685,50 USD por onza.
+- Sesión en curso del 20-11-2026 (sin cerrar): 3.579,80 USD.
+- Cambio del oro: en el día -1,51 %; en la semana -5,14 %; en el mes -11,19 %.
+- Máximo histórico en estos datos: 5.586,20 USD el 29-01-2026; cierre más alto 5.318,40 el 29-01-2026; hoy está -30,70 % por debajo de ese cierre.
+- Fondos especulativos (CFTC, semana del 10-11-2026): 127.406 contratos comprados y 15.065 vendidos; neto 112.341 (27,8 % del interés abierto), percentil 43 de los últimos 3 años. Cambio del neto en 4 semanas: 5.252; en 13 semanas: -25.321."""
+FRASES_PC_20_11 = [
+    "El oro cerró el 19‑11‑2026 a 3 685,50 USD por onza y, en la sesión de hoy "
+    "(20‑11‑2026), cotiza a 3 579,80 USD, una caída del 1,51 % en el día.",
+    "El precio está ‑30,70 % por debajo del cierre histórico de 5 318,40 USD del 29‑01‑2026.",
+    "Los fondos especulativos netos fueron 112 341 contratos (27,8 % del interés "
+    "abierto) al 10‑11‑2026, con un aumento neto de 5 252 contratos en las "
+    "últimas 4 semanas.",
+]
+
+
+def test_caso_real_los_miles_con_espacio_angosto_y_los_guiones_finos_pasan():
+    g = ia.vigilar(" ".join(FRASES_PC_20_11), DATOS_PC_20_11)
+    assert g.quitadas == []
+    # La frase se muestra como la escribió la IA: solo se normaliza para revisarla.
+    assert g.texto == " ".join(FRASES_PC_20_11)
+
+
+def test_caso_real_una_cifra_o_una_fecha_inventada_con_esa_tipografia_se_sigue_borrando():
+    inventada = FRASES_PC_20_11[0].replace("3 685,50", "3 695,50")
+    g = ia.vigilar(inventada, DATOS_PC_20_11)
+    assert len(g.quitadas) == 1 and "3.695,50" in g.quitadas[0]["motivo"]
+    otra_fecha = FRASES_PC_20_11[2].replace("10‑11‑2026", "12‑11‑2026")
+    g = ia.vigilar(otra_fecha, DATOS_PC_20_11)
+    assert len(g.quitadas) == 1 and "fecha" in g.quitadas[0]["motivo"]
+
+
+def test_una_orden_escrita_con_espacios_raros_tambien_se_borra():
+    g = ia.vigilar("Le recomiendo comprar ya.", DATOS)
+    assert len(g.quitadas) == 1 and "orden" in g.quitadas[0]["motivo"]
+
+
+def test_normalizar_solo_junta_grupos_de_tres_cifras():
+    assert ia.normalizar("a 3 685,50 USD") == "a 3.685,50 USD"
+    assert ia.normalizar("subió 5 252.") == "subió 5.252."
+    assert ia.normalizar("En 2024 1 045 toneladas") == "En 2024 1.045 toneladas"
+    assert ia.normalizar("las últimas 4 semanas y 12 meses") == "las últimas 4 semanas y 12 meses"
+    assert ia.normalizar("19‑11‑2026") == "19-11-2026"
+
+
 # ------------------------------------------------------------------ la llamada
 class FalsoGroq:
     """Contesta como Groq, según el modelo, sin red."""
@@ -78,10 +126,15 @@ class FalsoGroq:
     def __init__(self, por_modelo):
         self.por_modelo = por_modelo
         self.cuerpos = []
+        self.cabeceras = []
 
     def __call__(self, url, cuerpo, cabeceras, espera):
         self.cuerpos.append(cuerpo)
+        self.cabeceras.append(cabeceras)
         respuesta = self.por_modelo[cuerpo["model"]]
+        if isinstance(respuesta, tuple):  # (código, lo que trae la respuesta)
+            codigo, texto = respuesta
+            raise urllib.error.HTTPError(url, codigo, "error", {}, io.BytesIO(texto))
         if isinstance(respuesta, int):
             raise urllib.error.HTTPError(url, respuesta, "error", {}, io.BytesIO(b""))
         return {"choices": [{"message": {"content": respuesta}}]}
@@ -151,3 +204,52 @@ def test_si_la_guardia_borra_todo_se_dice_y_no_se_rotula_como_ia():
     assert r["texto"] is None and r["modelo"] == "openai/gpt-oss-120b"
     assert "la guardia borró todo" in r["motivo"]
     assert len(r["guardia"]["quitadas"]) == 2
+
+
+# ------------------------------------------------------------------ el 403 del 20-11
+def test_el_bot_se_presenta_ante_groq():
+    """Sin identificación, el escudo de Cloudflare de Groq contesta 403 (código
+    1010) antes de mirar la clave. Pasó en la primera corrida real en el PC."""
+    falso = FalsoGroq({"openai/gpt-oss-120b": "texto"})
+    ia.preguntar("s", "u", "clave", enviar=falso)
+    agente = falso.cabeceras[0]["User-Agent"]
+    assert agente == ia.AGENTE and "urllib" not in agente.lower()
+
+
+def test_la_identificacion_llega_de_verdad_a_la_peticion(monkeypatch):
+    vistas = []
+
+    class Respuesta:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return b'{"choices": [{"message": {"content": "hola"}}]}'
+
+    def urlopen(peticion, timeout):
+        vistas.append(peticion)
+        return Respuesta()
+
+    monkeypatch.setattr(ia.urllib.request, "urlopen", urlopen)
+    texto, _ = ia.preguntar("s", "u", "clave")
+    assert texto == "hola"
+    assert vistas[0].get_header("User-agent") == ia.AGENTE
+
+
+def test_el_motivo_dice_que_paso_con_cada_modelo():
+    bloqueo = (403, b"error code: 1010\n")
+    falso = FalsoGroq({"openai/gpt-oss-120b": bloqueo, "openai/gpt-oss-20b": 429})
+    with pytest.raises(ia.SinIA) as error:
+        ia.preguntar("s", "u", "clave", enviar=falso)
+    mensaje = str(error.value)
+    assert "openai/gpt-oss-120b: 403, el escudo de Cloudflare" in mensaje
+    assert "openai/gpt-oss-20b: 429, se acabó el cupo gratis" in mensaje
+
+
+def test_la_lectura_pide_las_posibles_entradas_sin_recomendar_ninguna():
+    assert "posibles entradas" in ia.TAREA_LECTURA
+    assert "no recomiende ninguna" in ia.TAREA_LECTURA
+    assert "Sin títulos ni negritas" in ia.TAREA_LECTURA

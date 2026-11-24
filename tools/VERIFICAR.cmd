@@ -47,7 +47,7 @@ REM --- 2) Dependencias (una sola vez) ---------------------------------
 echo [i] Instalando lo que falta por unica vez. Esto tarda unos minutos...
 %PYEXE% -m pip install --quiet --upgrade pip setuptools wheel >nul 2>&1
 %PYEXE% -m pip install --quiet -r requirements-dev.txt
-%PYEXE% -m pip install --quiet "cryptography>=42.0.0" pytest-xdist pdfplumber ruff
+%PYEXE% -m pip install --quiet "cryptography>=42.0.0" pytest-xdist pdfplumber "ruff==0.16.0"
 %PYEXE% -c "import fastapi" >nul 2>&1 || (
   echo [ERROR] No quedaron las dependencias. Revise su conexion e intente de nuevo.
   goto fin
@@ -57,6 +57,10 @@ echo.
 
 :listo
 set "FALLOS=0"
+
+REM La version de ruff es la que fija el CI (.github/workflows/ci.yml): con otra,
+REM el formato puede salir distinto al del repositorio (paso el 19-11-2026, #1216).
+%PYEXE% -m pip install --quiet "ruff==0.16.0" >nul 2>&1 || echo [!] No se pudo poner ruff 0.16.0: el formato puede salir distinto al del repositorio.
 
 echo -- Formato del codigo -----------------------------------------
 %PYEXE% -m ruff format --check . >nul 2>&1 || ruff format --check . >nul 2>&1

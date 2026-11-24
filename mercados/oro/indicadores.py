@@ -206,3 +206,119 @@ def volatilidad_anual(cierres: Sequence[float], n: int) -> float | None:
     if len(rend) < 2:
         return None
     return statistics.stdev(rend) * math.sqrt(252) * 100.0
+
+
+# ------------------------------------------------- los del banco de estrategias
+def estocastico(velas: Sequence[Vela], n: int = 14, d: int = 3) -> tuple[Valores, Valores]:
+    """Estocástico rápido de George Lane: (%K, %D).
+
+    %K dice dónde cerró el día dentro del rango de las últimas `n` sesiones
+    (0 = en el mínimo, 100 = en el máximo); %D es su media simple de `d`.
+    Si el rango es cero, %K vale 50.
+    """
+    k: Valores = [None] * len(velas)
+    for i in range(n - 1, len(velas)):
+        tramo = velas[i - n + 1 : i + 1]
+        alto, bajo = max(v.maximo for v in tramo), min(v.minimo for v in tramo)
+        k[i] = 50.0 if alto == bajo else 100.0 * (velas[i].cierre - bajo) / (alto - bajo)
+    inicio = n - 1
+    media: Valores = [None] * len(velas)
+    if len(velas) > inicio:
+        tramo_d = sma([x for x in k[inicio:] if x is not None], d)
+        for j, x in enumerate(tramo_d):
+            media[inicio + j] = x
+    return k, media
+
+
+def dmi(velas: Sequence[Vela], n: int = 14) -> tuple[Valores, Valores, Valores]:
+    """El ADX y los DI de Wilder: (ADX, +DI, −DI).
+
+    +DI y −DI dicen cuánto del movimiento fue hacia arriba o hacia abajo; el
+    ADX, cuánta tendencia hay (sin decir hacia dónde). Suavizado de Wilder,
+    como el ATR.
+    """
+    largo = len(velas)
+    adx: Valores = [None] * largo
+    mas: Valores = [None] * largo
+    menos: Valores = [None] * largo
+    if largo <= 2 * n:
+        return adx, mas, menos
+    rangos = rango_verdadero(velas)
+    dm_mas, dm_menos = [0.0], [0.0]
+    for i in range(1, largo):
+        sube = velas[i].maximo - velas[i - 1].maximo
+        baja = velas[i - 1].minimo - velas[i].minimo
+        dm_mas.append(sube if sube > baja and sube > 0 else 0.0)
+        dm_menos.append(baja if baja > sube and baja > 0 else 0.0)
+    s_tr = sum(rangos[1 : n + 1])
+    s_mas = sum(dm_mas[1 : n + 1])
+    s_menos = sum(dm_menos[1 : n + 1])
+    dxs: list[float] = []
+    for i in range(n, largo):
+        if i > n:
+            s_tr += rangos[i] - s_tr / n
+            s_mas += dm_mas[i] - s_mas / n
+            s_menos += dm_menos[i] - s_menos / n
+        p = 100.0 * s_mas / s_tr if s_tr else 0.0
+        q = 100.0 * s_menos / s_tr if s_tr else 0.0
+        mas[i], menos[i] = p, q
+        dxs.append(100.0 * abs(p - q) / (p + q) if (p + q) else 0.0)
+        if len(dxs) == n:
+            adx[i] = sum(dxs) / n
+        elif len(dxs) > n:
+            adx[i] = (adx[i - 1] * (n - 1) + dxs[-1]) / n  # type: ignore[operator]
+    return adx, mas, menos
+
+
+def sar(
+    velas: Sequence[Vela], paso: float = 0.02, maximo: float = 0.2
+) -> tuple[Valores, list[int]]:
+    """El parabólico SAR de Wilder: (el stop que rige cada sesión, el lado después del cierre).
+
+    `valor[i]` sale con los datos hasta la sesión anterior: es el stop puesto
+    antes de que abra la sesión `i`. `lado[i]` es +1 o −1 después de ver si la
+    sesión `i` lo tocó. Cada vez que el precio marca un extremo nuevo, el stop
+    acelera `paso`, hasta `maximo`; nunca se pone dentro del rango de las dos
+    sesiones anteriores.
+    """
+    largo = len(velas)
+    valor: Valores = [None] * largo
+    lado = [0] * largo
+    if largo < 3:
+        return valor, lado
+    compra = velas[1].cierre >= velas[0].cierre
+    actual = (
+        min(velas[0].minimo, velas[1].minimo) if compra else max(velas[0].maximo, velas[1].maximo)
+    )
+    extremo = velas[1].maximo if compra else velas[1].minimo
+    acelera = paso
+    lado[1] = 1 if compra else -1
+    for i in range(2, largo):
+        v = velas[i]
+        siguiente = actual + acelera * (extremo - actual)
+        if compra:
+            siguiente = min(siguiente, velas[i - 1].minimo, velas[i - 2].minimo)
+        else:
+            siguiente = max(siguiente, velas[i - 1].maximo, velas[i - 2].maximo)
+        valor[i] = siguiente
+        if compra and v.minimo <= siguiente:
+            compra, actual, extremo, acelera = False, extremo, v.minimo, paso
+        elif not compra and v.maximo >= siguiente:
+            compra, actual, extremo, acelera = True, extremo, v.maximo, paso
+        else:
+            actual = siguiente
+            if compra and v.maximo > extremo:
+                extremo, acelera = v.maximo, min(acelera + paso, maximo)
+            elif not compra and v.minimo < extremo:
+                extremo, acelera = v.minimo, min(acelera + paso, maximo)
+        lado[i] = 1 if compra else -1
+    return valor, lado
+
+
+def rango_estrecho(velas: Sequence[Vela], n: int = 7) -> list[bool]:
+    """NR4 / NR7 de Toby Crabel: la sesión es más angosta que cada una de las `n − 1` anteriores."""
+    rangos = [v.maximo - v.minimo for v in velas]
+    return [
+        i >= n - 1 and all(rangos[i] < rangos[k] for k in range(i - n + 1, i))
+        for i in range(len(velas))
+    ]

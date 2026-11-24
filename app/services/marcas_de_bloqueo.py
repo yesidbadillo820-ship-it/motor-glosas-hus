@@ -66,6 +66,22 @@ MOTIVO_CIFRA_SOAT_CAMBIADA = (
     "valor objetado consignado en el expediente»: escríbala bien o quítela antes de radicar"
 )
 
+# 24-11-2026 (HUS0000574344, PROTEGER; Yesid: «prueba, error, corrección,
+# implementación»). Sin contrato, la entidad reconoce el servicio a la tarifa SOAT
+# (UVB) plena y glosa lo que el hospital cobró por encima. El texto fijo de tarifa
+# sin contrato decía que se facturó a SOAT pleno y pedía el pago «conforme al
+# manual tarifario SOAT», que es lo que la entidad ya pagó. La diferencia solo se
+# defiende con la tarifa propia del hospital (MG-06), y eso lo decide el auditor
+# (`soat_pleno_reconocido`). Esta marca va solo cuando el catálogo del motor no
+# trae esa tarifa: el escrito no tiene con qué defender la diferencia. Es un
+# defecto, no un dato que falta. Con la tarifa en el catálogo, el recuadro es otro
+# y solo pide REVISAR.
+MARCA_SOAT_PLENO_RECONOCIDO = "LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA"
+MOTIVO_SOAT_PLENO_RECONOCIDO = (
+    "La entidad ya paga la tarifa SOAT plena, no hay contrato y el motor no tiene la "
+    "tarifa propia del hospital para ese servicio. Lo decide el auditor"
+)
+
 MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     # 12-11-2026 (prueba y error de «Analizar glosa», punto 5). Con dos códigos
@@ -118,6 +134,14 @@ MARCAS_DE_BLOQUEO = (
     (
         "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
         "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe",
+    ),
+    # 23-11-2026 (P-186, PN-77; Yesid: «NO LISTO (Recomendado)»). La entidad precisa
+    # un cobro doble o una diferencia de cantidades, no se leyó ningún registro, y el
+    # escrito no dice qué hará el hospital si se confirma (la fórmula del 30-09).
+    (
+        "EL ESCRITO NO DICE QUÉ HARÁ EL HOSPITAL SI SE CONFIRMA",
+        "No dice qué hará el hospital si se confirma lo que precisa la entidad "
+        "(la fórmula del 30-09)",
     ),
     # 12-11-2026 (batería «al límite», L099; lo aplicó Claude, sin decisión nueva).
     # La glosa le manda escribir una frase a la respuesta («INCLUYA TEXTUALMENTE EN
@@ -186,6 +210,8 @@ MARCAS_DE_BLOQUEO = (
         "EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA RECONOCIÓ",
         "Reclama la tarifa del contrato, que es menor a lo que ya le pagaron",
     ),
+    # 24-11-2026. Ver `MARCA_SOAT_PLENO_RECONOCIDO`.
+    (MARCA_SOAT_PLENO_RECONOCIDO, MOTIVO_SOAT_PLENO_RECONOCIDO),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
         "Jura cumplir un anexo técnico de soportes que no está cargado",

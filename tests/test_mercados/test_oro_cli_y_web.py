@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pytest
 
-from mercados.oro import ADVERTENCIA, analisis, cli, informe, web
+from mercados.oro import ADVERTENCIA, analisis, cli, informe, intradia, web
 from mercados.oro.fuentes import cargar
 
 from .conftest import AHORA
+from .test_oro_intradia import escribir_mt4, paseo
 
 
 @pytest.fixture
@@ -36,7 +38,67 @@ def test_estan_todos_los_comandos():
         "fuentes",
         "actualizar",
         "exportar",
+        "banco",
+        "fondeo",
+        "videos",
     }
+
+
+def test_banco_mide_todas_las_variantes_y_deja_el_csv(con_cache, tmp_path):
+    from mercados.oro import banco
+
+    texto = correr(["banco", "--sin-red", "--azar", "0", "--salida", str(tmp_path)])
+    assert "BANCO DE ESTRATEGIAS" in texto and "POR FAMILIA" in texto
+    assert "Pasan la corrección" in texto and "Dan 60 % al año o más" in texto
+    lineas = (tmp_path / "banco_oro.csv").read_text(encoding="utf-8-sig").splitlines()
+    assert lineas[0].startswith("Variante;Familia;Regla;Fuente")
+    assert len(lineas) == len(banco.todas()) + 1
+
+
+def test_videos_mide_las_lecturas_y_deja_los_dos_csv(tmp_path):
+    """El comando de los videos con un histórico de HistData armado aquí (dos meses al azar)."""
+    carpeta = tmp_path / "histdata"
+    carpeta.mkdir()
+    escribir_mt4(
+        carpeta / "DAT_MT_XAUUSD_M1_2019.csv", paseo(date(2019, 12, 2), date(2019, 12, 31))
+    )
+    escribir_mt4(
+        carpeta / "DAT_MT_XAUUSD_M1_2020.csv", paseo(date(2020, 1, 2), date(2020, 1, 31), 2)
+    )
+    (carpeta / "DAT_MT_XAUUSD_M1_2020.txt").write_text("HistData.com (c) 2012\nGap of 3600s\n")
+    salida = tmp_path / "salida"
+    texto = correr(["videos", str(carpeta), "--azar", "1", "--salida", str(salida)])
+    assert "LAS ESTRATEGIAS DE LOS VIDEOS" in texto and "la hora de Nueva York" in texto
+    for nombre in intradia.FAMILIAS.values():
+        assert nombre in texto
+    assert "Con las velas barajadas" in texto and "Comprar a cualquier hora" in texto
+    lecturas = (salida / "videos_oro.csv").read_text(encoding="utf-8-sig").splitlines()
+    assert len(lecturas) == len(intradia.variantes()) + 1 and lecturas[0].startswith("Lectura;")
+    operaciones = (
+        (salida / "videos_oro_operaciones.csv").read_text(encoding="utf-8-sig").splitlines()
+    )
+    assert len(operaciones) > 100 and ";venta;" in "\n".join(operaciones)
+    assert ADVERTENCIA.splitlines()[0] in texto
+
+
+def test_videos_con_un_archivo_que_no_es_un_historico_dice_por_que(tmp_path):
+    malo = tmp_path / "malo.csv"
+    malo.write_text("esto no es un histórico\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="No se pudo leer el histórico"):
+        correr(["videos", str(malo)])
+
+
+def test_fondeo_con_un_nombre_incompleto_sugiere_los_parecidos(con_cache):
+    with pytest.raises(SystemExit, match="Parecidas: DON-55-20-intradia"):
+        correr(["fondeo", "don-55-20-intradia", "--sin-red"])
+
+
+def test_fondeo_compara_los_datos_reales_con_los_barajados(con_cache):
+    texto = correr(["fondeo", "DON-55-20-intradia-ambos-s2", "--sin-red", "--riesgo", "1"])
+    assert "RETO DE FONDEO" in texto and "De cada 100 arranques" in texto
+    # Las tres primeras columnas suman 100; «pasó la fase 1» va aparte (corrida del 20-11-2026).
+    assert "las tres primeras cifras suman 100" in texto and "| pasó la fase 1" in texto
+    assert "al azar" in texto and "decisión con plata" in texto
 
 
 def test_analizar_sin_ia_y_sin_red_arma_el_informe_y_la_pagina(con_cache, tmp_path):
@@ -49,6 +111,35 @@ def test_analizar_sin_ia_y_sin_red_arma_el_informe_y_la_pagina(con_cache, tmp_pa
     assert datos["foto"]["precio"]["cierre"] > 0
     assert datos["medicion"]["pruebas"] == 22
     assert len(datos["fichas"]) >= 45 and len(datos["grafico"]["c"]) == 520
+    # Las posibles entradas (lo que el auditor no encontró el 20-11-2026), con su historia.
+    assert "POSIBLES ENTRADAS HOY" in texto and "no son recomendaciones" in texto
+    planes = datos["foto"]["entradas"]["planes"]
+    assert [p["clave"] for p in planes] == ["retroceso", "ruptura", "rsi_macd"]
+    assert all(p["historia"] for p in planes if p["lado"])
+    # El régimen del oro (lo pidió el auditor el 23-11-2026), en la consola y en la página.
+    assert "RÉGIMEN DEL ORO" in texto
+    assert datos["foto"]["regimen"]["regimen"] in ("expansión", "normalización", "transición")
+
+
+def test_las_entradas_llegan_a_la_ia_y_a_la_lectura_por_reglas(oro_cache):
+    from mercados.oro import estrategias
+
+    datos = cargar(AHORA, cache=oro_cache, sin_red=True)
+    medicion = estrategias.medir_todo(datos.oro, None, desde_rango=None)
+    foto = analisis.foto(datos, AHORA, medicion)
+    para_ia = informe.datos_para_ia(foto, medicion)
+    assert "Posibles entradas con los precios del" in para_ia
+    assert "no son recomendaciones" in para_ia
+    assert "Posibles entradas." in informe.lectura_por_reglas(foto)
+    # Y las fichas de las reglas van con los datos.
+    assert {"E01", "E02", "E04"} <= set(informe.fichas_de_la_foto(foto))
+
+
+def test_en_la_consola_la_ia_sale_sin_asteriscos_ni_espacios_raros():
+    texto = informe.para_consola(
+        "**Precio**\n\nCerró a\u202f3\u202f685,50\u202fUSD el 19\u201111\u20112026."
+    )
+    assert texto == "Precio\n\nCerró a 3 685,50 USD el 19-11-2026."
 
 
 def test_la_lectura_por_reglas_no_da_ordenes_ni_pronostica(oro_cache):
@@ -155,18 +246,40 @@ def test_un_texto_con_cierre_de_script_no_rompe_la_pagina():
     assert "<\\/script>" in html
 
 
-def test_la_plantilla_trae_las_marcas_y_las_cinco_secciones():
+def test_la_plantilla_trae_las_marcas_y_las_seis_secciones():
     plantilla = web.PLANTILLA.read_text(encoding="utf-8")
     assert web.MARCA_INICIO in plantilla and web.MARCA_FIN in plantilla
     for seccion in (
         "seccionHoy",
+        "seccionEntradas",
         "seccionFactores",
         "seccionEstrategias",
         "seccionRiesgo",
         "seccionFuentes",
     ):
         assert seccion in plantilla
-    assert "prefers-color-scheme:dark" in plantilla  # modo oscuro
+    # «Entradas» va de segunda, al lado de «Hoy»: es lo que el auditor no encontraba.
+    assert plantilla.index('["entradas", "Entradas"') < plantilla.index('["factores", "Factores"')
+    # El régimen va en «Hoy», antes de las posibles entradas: primero el contexto,
+    # después la entrada (lo dice el curso; lo pidió Yesid el 23-11-2026).
+    hoy = plantilla[plantilla.index("function seccionHoy") : plantilla.index("function mayus")]
+    assert hoy.index("${tarjetaRegimen()}") < hoy.index("${avisoEntradas()}")
+
+
+def test_el_color_es_azul_noche_y_el_boton_pasa_al_claro():
+    """Lo pidió el auditor el 20-11-2026: «cámbiale el color» (antes, crema y dorado)."""
+    plantilla = web.PLANTILLA.read_text(encoding="utf-8")
+    raiz = plantilla[plantilla.index(":root{") : plantilla.index("}", plantilla.index(":root{"))]
+    assert "--fondo:#0b1220" in raiz and "color-scheme:dark" in raiz
+    assert ':root[data-theme="light"]{' in plantilla
+    assert '<meta name="theme-color" content="#0b1220">' in plantilla
+    assert web.MANIFEST["theme_color"] == web.MANIFEST["background_color"] == "#0b1220"
+    assert "16130c" not in plantilla  # ni rastro del color viejo
+
+
+def test_las_negritas_de_la_ia_se_muestran_como_negritas_sin_abrir_html():
+    plantilla = web.PLANTILLA.read_text(encoding="utf-8")
+    assert "negritas(esc(x))" in plantilla  # primero se escapa, después la negrita
 
 
 def test_el_informe_no_se_guarda_dentro_del_repositorio():

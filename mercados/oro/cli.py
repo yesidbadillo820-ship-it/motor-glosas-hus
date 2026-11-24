@@ -8,6 +8,9 @@ python -m mercados.oro preguntar "¿por qué baja el oro si los bancos centrales
 python -m mercados.oro fuentes                  # los documentos y las fichas
 python -m mercados.oro actualizar               # vuelve a bajar todos los datos
 python -m mercados.oro exportar                 # la página para el celular
+python -m mercados.oro banco                    # más de 1.000 estrategias medidas en el oro
+python -m mercados.oro fondeo DON-55-20-intradia-ambos-s2   # el reto de una cuenta de fondeo
+python -m mercados.oro videos "D:\\carpeta\\con\\HistData"  # las estrategias de los videos, en minutos
 
 Con ``--csv su_archivo.csv`` se usa el histórico del XAUUSD que usted exporte
 de su plataforma (MetaTrader, TradingView…) en vez del futuro de Yahoo.
@@ -19,12 +22,25 @@ import argparse
 import os
 import webbrowser
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..datos import ArchivoIlegible
 from ..enlace import enlace_celular
-from . import ADVERTENCIA, analisis, conocimiento, estrategias, ia, informe, riesgo, web
+from . import (
+    ADVERTENCIA,
+    analisis,
+    banco,
+    conocimiento,
+    estrategias,
+    fondeo,
+    ia,
+    informe,
+    intradia,
+    riesgo,
+    web,
+)
 from .fuentes import FuenteCaida, cargar
 
 Salida = Callable[[str], None]
@@ -72,8 +88,8 @@ def _medicion(datos, args) -> dict:
 # ------------------------------------------------------------------ comandos
 def cmd_analizar(args, salida: Salida, ahora: datetime) -> int:
     datos = _cargar(args, salida, ahora)
-    foto = analisis.foto(datos, ahora)
     medicion = _medicion(datos, args)
+    foto = analisis.foto(datos, ahora, medicion)
     if args.sin_ia:
         lectura = {"texto": None, "motivo": "se pidió sin IA (--sin-ia)."}
     else:
@@ -198,7 +214,8 @@ def cmd_preguntar(args, salida: Salida, ahora: datetime) -> int:
     if not pregunta:
         raise SystemExit("Escriba la pregunta entre comillas.")
     datos = _cargar(args, salida, ahora)
-    foto = analisis.foto(datos, ahora)
+    medicion = _medicion(datos, args)
+    foto = analisis.foto(datos, ahora, medicion)
     encontradas = [f.id for f in conocimiento.buscar(pregunta, 8)]
     ids = encontradas + ["F09", "F10"]
     if args.sin_ia:
@@ -206,13 +223,13 @@ def cmd_preguntar(args, salida: Salida, ahora: datetime) -> int:
     else:
         salida("Preguntándole a la IA (Groq, gratis)…")
         respuesta = ia.redactar(
-            informe.datos_para_ia(foto),
+            informe.datos_para_ia(foto, medicion),
             informe.fichas_para_ia(ids, con_comprobacion=True),
             f"PREGUNTA DE USTED: {pregunta}\nResponda en un máximo de 200 palabras.",
         )
     salida("")
     if respuesta.get("texto"):
-        salida(respuesta["texto"])
+        salida(informe.para_consola(respuesta["texto"]))
         for q in (respuesta.get("guardia") or {}).get("quitadas", []):
             salida(f"  (la guardia borró una frase: {q['motivo']})")
     else:
@@ -261,8 +278,8 @@ def cmd_actualizar(args, salida: Salida, ahora: datetime) -> int:
 
 def cmd_exportar(args, salida: Salida, ahora: datetime) -> int:
     datos = _cargar(args, salida, ahora)
-    foto = analisis.foto(datos, ahora)
     medicion = _medicion(datos, args)
+    foto = analisis.foto(datos, ahora, medicion)
     lectura = {"texto": None, "motivo": "la página del celular usa la lectura por reglas."}
     destino = Path(args.salida) if args.salida else DESTINO_CELULAR
     indice = web.exportar(destino, foto, lectura, medicion)
@@ -274,6 +291,130 @@ def cmd_exportar(args, salida: Salida, ahora: datetime) -> int:
         salida(
             "\nEsa carpeta no la publica el motor: ábrala en el PC con doble clic sobre index.html."
         )
+    return 0
+
+
+def _macro(datos) -> dict:
+    return {k: datos.series[k].puntos for k in ("tasa_real", "dolar") if k in datos.series}
+
+
+def cmd_banco(args, salida: Salida, ahora: datetime) -> int:
+    datos = _cargar(args, salida, ahora)
+    variantes = banco.todas()
+    salida(
+        f"\nMidiendo {informe.numero(len(variantes), 0)} variantes de {len(banco.FAMILIAS)} familias "
+        "con la historia real del oro (unos 15 segundos por serie)…"
+    )
+    costos = _costos(args)
+    m = banco.Mercado(datos.oro, _macro(datos))
+    filas = banco.correr(m, variantes, costos, avisar=salida)
+    resumen = banco.calificar(filas)
+    # «Más del 60 %»: con cuánto apalancamiento lo habrían dado las de mayor ventaja, y a qué costo.
+    por_id = {v.id: v for v in variantes}
+    p0, p1 = banco._indices(m, banco.PRUEBA)
+    for f in sorted(filas, key=lambda x: -x["prueba"]["t"])[:5]:
+        if p1 >= p0:
+            sim = banco.simular(m, por_id[f["id"]].armar(m), costos, p0)
+            f["apalancamiento_60"] = banco.apalancamiento_para(m, sim, p0, p1)
+    azar = []
+    if args.azar:
+        salida("\nAhora lo mismo con las velas barajadas, para ver cuánto da la pura suerte…")
+        azar = banco.al_azar(datos.oro, _macro(datos), variantes, args.azar, costos, avisar=salida)
+    carpeta = Path(args.salida) if args.salida else carpeta_de_salida(ahora)
+    ruta = informe.csv_del_banco(carpeta / "banco_oro.csv", filas)
+    salida("")
+    salida(informe.texto_banco(resumen, filas, azar))
+    salida(f"\nTodas las variantes, una por fila (se abre con Excel): {ruta}")
+    salida("\n" + ADVERTENCIA)
+    return 0
+
+
+def cmd_fondeo(args, salida: Salida, ahora: datetime) -> int:
+    por_id = {v.id.lower(): v for v in banco.todas()}
+    v = por_id.get(args.variante.lower())
+    if v is None:
+        parecidas = [x.id for k, x in por_id.items() if args.variante.lower() in k][:10]
+        raise SystemExit(
+            f"No hay una variante «{args.variante}». "
+            + (
+                f"Parecidas: {', '.join(parecidas)}"
+                if parecidas
+                else "Vea los nombres con: python -m mercados.oro banco"
+            )
+        )
+    datos = _cargar(args, salida, ahora)
+    base = fondeo.ReglasFondeo(
+        meta_fase1=args.meta,
+        meta_fase2=args.fase2,
+        perdida_diaria=args.diaria,
+        perdida_total=args.total,
+        dias_minimos=args.dias_minimos,
+    )
+    resultados = []
+    comprobacion = None
+    for nombre, velas in (("real", datos.oro), ("al azar", banco.barajar(datos.oro, 1))):
+        m = banco.Mercado(velas, _macro(datos))
+        sim = banco.simular(m, v.armar(m), _costos(args), m.indice(banco.PRUEBA[0]))
+        desde = m.indice(banco.COMPROBACION[0])
+        hasta = max(desde, m.indice(m.fechas[-1] - timedelta(days=365)))
+        if comprobacion is None:
+            comprobacion = banco.resumen(m, sim, desde, m.n - 1)
+        for riesgo_pct in args.riesgo:
+            for plazo in (None, (args.plazo1, args.plazo2)):
+                reglas = replace(
+                    base,
+                    riesgo=riesgo_pct,
+                    sesiones_fase1=plazo[0] if plazo else None,
+                    sesiones_fase2=plazo[1] if plazo else None,
+                )
+                r = fondeo.reto(m, sim, desde, hasta, reglas)
+                resultados.append({"datos": nombre, "riesgo": riesgo_pct, "plazo": plazo, **r})
+    salida("")
+    salida(informe.texto_fondeo(v, resultados, base, comprobacion))
+    return 0
+
+
+def cmd_videos(args, salida: Salida, ahora: datetime) -> int:
+    salida("Leyendo el histórico de minutos…")
+    try:
+        m1 = intradia.leer(args.archivo)
+    except (ArchivoIlegible, OSError) as error:
+        raise SystemExit(f"\nNo se pudo leer el histórico: {error}\n") from error
+    salida(
+        f"Leídas {informe.numero(len(m1), 0)} velas de {informe._minutos(m1.paso)}, "
+        f"del {m1.desde:%d-%m-%Y} al {m1.hasta:%d-%m-%Y}."
+    )
+    for aviso in m1.avisos:
+        salida("  " + aviso)
+    if m1.paso > 15 * 60:
+        raise SystemExit(
+            "\nLas reglas de los videos son de 1 y de 15 minutos: hace falta un histórico de velas de "
+            "15 minutos o menos (lo ideal, de 1 minuto).\n"
+        )
+    if m1.paso > 60:
+        salida(
+            f"  Ojo: las reglas son de 1 minuto; con velas de {informe.numero(m1.paso / 60, 0)} minutos solo "
+            "se aproximan."
+        )
+    salida("Con 17 años de velas de 1 minuto tarda unos 4 minutos; cada paso avisa al terminar.")
+    resultado = intradia.medir(
+        m1,
+        costo=args.diferencial,
+        series_al_azar=args.azar,
+        solo=args.solo,
+        avisar=salida,
+        swap_anual_pct=args.swap,
+    )
+    carpeta = Path(args.salida) if args.salida else carpeta_de_salida(ahora)
+    lecturas = informe.csv_videos(carpeta / "videos_oro.csv", resultado["filas"])
+    operaciones = informe.csv_operaciones_videos(
+        carpeta / "videos_oro_operaciones.csv", resultado["filas"]
+    )
+    salida("")
+    salida(informe.texto_videos(resultado))
+    salida(f"\nLas lecturas, una por fila (se abre con Excel): {lecturas}")
+    salida(f"Cada operación, para revisarla en el gráfico: {operaciones}")
+    salida("\n" + ADVERTENCIA)
     return 0
 
 
@@ -344,6 +485,62 @@ def construir_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("exportar", help="la página para el celular")
     _comunes(p)
     p.add_argument("--salida", help=f"carpeta (por defecto {DESTINO_CELULAR})")
+
+    p = sub.add_parser("banco", help="más de 1.000 estrategias de profesionales, medidas en el oro")
+    _comunes(p)
+    p.add_argument("--salida", help="carpeta donde dejar el CSV con todas las variantes")
+    p.add_argument(
+        "--azar",
+        type=int,
+        default=3,
+        help="series al azar para comparar (por defecto 3; 0 = ninguna)",
+    )
+    p.add_argument("--diferencial", type=float, default=0.30)
+    p.add_argument("--swap", type=float, default=2.0)
+
+    p = sub.add_parser("fondeo", help="¿con qué probabilidad pasa una variante el reto de fondeo?")
+    _comunes(p)
+    p.add_argument("variante", help="el nombre de la variante, como sale en el banco")
+    p.add_argument(
+        "--riesgo",
+        type=float,
+        nargs="+",
+        default=[0.5, 1.0, 2.0],
+        help="%% del saldo por operación",
+    )
+    p.add_argument("--meta", type=float, default=10.0, help="%% de la fase 1 (por defecto 10)")
+    p.add_argument("--fase2", type=float, default=5.0, help="%% de la fase 2 (0 = una sola fase)")
+    p.add_argument("--diaria", type=float, default=5.0, help="pérdida máxima en un día, %%")
+    p.add_argument("--total", type=float, default=10.0, help="pérdida máxima total, %%")
+    p.add_argument("--dias-minimos", type=int, default=4, dest="dias_minimos")
+    p.add_argument(
+        "--plazo1", type=int, default=21, help="sesiones de la fase 1 en el escenario con plazo"
+    )
+    p.add_argument(
+        "--plazo2", type=int, default=42, help="sesiones de la fase 2 en el escenario con plazo"
+    )
+    p.add_argument("--diferencial", type=float, default=0.30)
+    p.add_argument("--swap", type=float, default=2.0)
+
+    p = sub.add_parser(
+        "videos", help="las estrategias de los videos (ICT, scalping, caída rápida), en minutos"
+    )
+    p.add_argument(
+        "archivo",
+        help="el histórico de 1 minuto del XAUUSD: un CSV de MetaTrader o la carpeta con los de HistData",
+    )
+    p.add_argument("--solo", choices=sorted(intradia.FAMILIAS), help="solo un video")
+    p.add_argument(
+        "--azar",
+        type=int,
+        default=3,
+        help="series barajadas para comparar (por defecto 3; 0 = ninguna)",
+    )
+    p.add_argument("--salida", help="carpeta donde dejar los CSV")
+    p.add_argument(
+        "--diferencial", type=float, default=0.30, help="USD por onza (por defecto 0,30)"
+    )
+    p.add_argument("--swap", type=float, default=2.0, help="%% al año en compras (por defecto 2)")
     return parser
 
 
@@ -356,6 +553,9 @@ COMANDOS = {
     "fuentes": cmd_fuentes,
     "actualizar": cmd_actualizar,
     "exportar": cmd_exportar,
+    "banco": cmd_banco,
+    "fondeo": cmd_fondeo,
+    "videos": cmd_videos,
 }
 
 

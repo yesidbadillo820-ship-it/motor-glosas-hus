@@ -26,9 +26,19 @@ from app.repositories.audit_repository import AuditRepository
 from app.services.glosa_service import GlosaService
 from app.core.config import get_settings
 from app.core.logging_utils import set_request_id, logger
-from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
+from app.api.deps import (
+    get_auditor_o_superior,
+    get_coordinador_o_admin,
+    get_coordinador_o_admin_no_gestor,
+    get_no_gestor,
+    get_usuario_actual,
+)
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
 from app.services.detector_requiere_soportes import sin_dictamen_real
+
+# PN-82 (23-11-2026): al importarse pone el oyente que lleva el escrito de la
+# glosa que contesta un concepto a su glosa del libro (cualquier camino que lo cambie).
+from app.services import respuesta_del_concepto as _rdc
 from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
 from app.services.pagador_normalizer import nombra_otra_unidad
 from app.models.db import (
@@ -589,6 +599,7 @@ def exportar_xlsx(
     from app.services.excel_radicable import (
         ENCABEZADO_SIN_RESPUESTA,
         SinRespuestasParaRadicar,
+        encabezados_con_instrucciones,
         generar_excel_radicable_detallado,
     )
 
@@ -626,12 +637,17 @@ def exportar_xlsx(
     # las glosas filtradas, contaba como exportadas las que quedaron por fuera
     # por seguir sin respuesta, y decía «exportado» aunque la respuesta fuera
     # un 409 sin archivo. Así cada número del registro se puede rastrear.
-    def _auditar(exportadas: int, sin_respuesta: int, hubo_archivo: bool = True) -> None:
+    def _auditar(
+        exportadas: int, sin_respuesta: int, hubo_archivo: bool = True, con_instrucciones: int = 0
+    ) -> None:
         detalle = f"Registros exportados: {exportadas} (formato radicable)"
         if sin_respuesta == 1:
             detalle += " · 1 glosa sin respuesta quedó por fuera"
         elif sin_respuesta:
             detalle += f" · {sin_respuesta} glosas sin respuesta quedaron por fuera"
+        # 23-11-2026 (P-232): las que traen instrucciones del motor, aparte.
+        if con_instrucciones:
+            detalle += f" · {con_instrucciones} por fuera por instrucciones del motor"
         if not hubo_archivo:
             detalle += " · no se generó archivo"
         AuditRepository(db).registrar(
@@ -647,7 +663,12 @@ def exportar_xlsx(
     except SinRespuestasParaRadicar as e:
         # 14-10-2026: todas las glosas filtradas siguen sin respuesta (dictamen
         # vacío o con el letrero del importador). No se baja un archivo vacío.
-        _auditar(0, e.glosas_sin_respuesta, hubo_archivo=False)
+        _auditar(
+            0,
+            e.glosas_sin_respuesta,
+            hubo_archivo=False,
+            con_instrucciones=len(e.con_instrucciones),
+        )
         raise HTTPException(status_code=409, detail=str(e)) from e
     except Exception as e:
         # Si el generador radicable falla por cualquier razón (lote vacío,
@@ -658,7 +679,11 @@ def exportar_xlsx(
             detail=f"No se pudo generar el Excel radicable: {e}",
         ) from e
 
-    _auditar(resultado.glosas_en_el_archivo, resultado.glosas_sin_respuesta)
+    _auditar(
+        resultado.glosas_en_el_archivo,
+        resultado.glosas_sin_respuesta,
+        con_instrucciones=len(resultado.con_instrucciones),
+    )
     return StreamingResponse(
         BytesIO(resultado.contenido),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -667,6 +692,8 @@ def exportar_xlsx(
             # Cuántas glosas quedaron por fuera por seguir sin respuesta: la
             # pantalla del historial lo avisa después de descargar.
             ENCABEZADO_SIN_RESPUESTA: str(resultado.glosas_sin_respuesta),
+            # Y las que traen instrucciones del motor (P-232), como el Formato DGH.
+            **encabezados_con_instrucciones(resultado.con_instrucciones),
         },
     )
 
@@ -3162,23 +3189,11 @@ def descargar_consolidado_de_la_factura(
         raise HTTPException(404, "Ninguno de los conceptos tiene dictamen generado")
 
     # ── Lo que NO va en el documento, buscado en la base, no adivinado ──
-    faltantes: list[dict] = []
-    vistos = {g.id for g in con_escrito}
+    # 23-11-2026 (PN-82): de la glosa del libro cuentan sus conceptos. Antes la
+    # portada ponía como «no responde» a la propia glosa del libro, por el valor
+    # completo, y a las copias repetidas de los conceptos que sí iban.
     factura = (con_escrito[0].factura or "").strip()
-    if factura:
-        hermanas = db.query(GlosaRecord).filter(GlosaRecord.factura == factura).all()
-        for h in hermanas:
-            if h.id in vistos:
-                continue
-            faltantes.append(
-                {
-                    "codigo_glosa": h.codigo_glosa or "",
-                    "cups": getattr(h, "cups", "") or "",
-                    "descripcion": (getattr(h, "descripcion_servicio", "") or "")
-                    or (h.codigo_glosa or ""),
-                    "valor_objetado": float(h.valor_objetado or 0),
-                }
-            )
+    faltantes: list[dict] = _rdc.faltantes_del_consolidado(db, con_escrito)
     # Los pedidos que ni siquiera están en la base: también se dicen.
     for i in ids_list:
         if i not in encontradas:
@@ -3192,7 +3207,8 @@ def descargar_consolidado_de_la_factura(
 
     try:
         pdf = generar_pdf_consolidado(
-            con_escrito,
+            # Con los datos de la factura de la glosa del libro (PN-82).
+            _rdc.hojas_del_consolidado(db, con_escrito),
             faltantes,
             elaborado=(current_user.nombre or current_user.email or ""),
         )
@@ -4075,6 +4091,8 @@ class MarcarRadicadaInput(BaseModel):
     numero_radicado: str = Field(..., min_length=1, max_length=50)
     fecha_radicacion: Optional[date] = None  # default: hoy
     observacion: Optional[str] = Field(default=None, max_length=2000)
+    # PN-69 (20-11-2026): sin respuesta en el motor, el porqué es obligatorio.
+    motivo_sin_respuesta: Optional[str] = Field(default=None, max_length=500)
 
 
 @router.post("/{glosa_id}/marcar-radicada")
@@ -4096,6 +4114,12 @@ def marcar_radicada(
     Permisos: COORDINADOR/SUPER_ADMIN cualquier glosa; AUDITOR solo las
     suyas (asignadas a su email o sin asignar). El adjunto con la
     confirmación de la entidad (screenshot/PDF) queda como follow-up.
+
+    PN-69 (Yesid, 20-11-2026, «Pedir el motivo»): si la glosa no tiene
+    respuesta en el motor (ni escrito ni la marca de respondida,
+    `bandeja_glosas.tiene_respuesta`), sin `motivo_sin_respuesta` contesta 409
+    y no cambia nada. Con el motivo, se registra y el motivo queda en la
+    auditoría y en la observación de la radicación.
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -4111,6 +4135,19 @@ def marcar_radicada(
     numero = data.numero_radicado.strip()
     if not numero:
         raise HTTPException(400, "numero_radicado no puede estar vacío")
+
+    from app.services.bandeja_glosas import tiene_respuesta
+
+    motivo = (data.motivo_sin_respuesta or "").strip()
+    con_respuesta = tiene_respuesta(db, glosa)
+    if not con_respuesta and not motivo:
+        raise HTTPException(
+            409,
+            "Esta glosa no tiene respuesta en el motor: no hay escrito y no está "
+            "marcada respondida. Para marcarla radicada, escriba el motivo (por "
+            "ejemplo, «se respondió por fuera del motor»). Queda en la auditoría.",
+        )
+    sin_respuesta = f"Sin respuesta en el motor. Motivo: {motivo}" if not con_respuesta else ""
 
     radicado_anterior = glosa.numero_radicado
     workflow_anterior = glosa.workflow_state or "BORRADOR"
@@ -4129,8 +4166,9 @@ def marcar_radicada(
     glosa.numero_radicado = numero[:50]
     glosa.radicado_en = radicado_en
     glosa.radicado_por = current_user.email
-    if data.observacion:
-        glosa.radicado_observacion = data.observacion.strip()[:2000]
+    observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
+    if observacion:
+        glosa.radicado_observacion = observacion[:2000]
     glosa.workflow_state = "RADICADA"
     db.commit()
     db.refresh(glosa)
@@ -4138,8 +4176,8 @@ def marcar_radicada(
     detalle = f"Radicado N° {numero} ante {glosa.eps or 'entidad'}"
     if data.fecha_radicacion:
         detalle += f" el {data.fecha_radicacion.isoformat()}"
-    if data.observacion:
-        detalle += f" | {data.observacion.strip()}"
+    if observacion:
+        detalle += f" | {observacion}"
     AuditRepository(db).registrar(
         usuario_email=current_user.email,
         usuario_rol=current_user.rol,
@@ -4162,6 +4200,8 @@ def marcar_radicada(
         "observacion": glosa.radicado_observacion,
         "workflow_anterior": workflow_anterior,
         "workflow_state": glosa.workflow_state,
+        "con_respuesta": con_respuesta,
+        "motivo_sin_respuesta": motivo if not con_respuesta else None,
     }
 
 
@@ -5205,7 +5245,7 @@ async def _procesar_fila_en_background(
 async def preview_importar_masiva(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """IM Fase 1.2: previsualiza el lote SIN procesar.
 
@@ -5343,7 +5383,7 @@ async def importar_glosas_masiva(
     request: ImportacionMasivaRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """
     Importa glosas masivamente desde texto pegado de Excel.
@@ -5452,7 +5492,7 @@ def listar_lotes_importacion(
     page: int = 1,
     per_page: int = 20,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.3: historial paginado de lotes anteriores.
 
@@ -5508,7 +5548,7 @@ def listar_lotes_importacion(
 def status_lote(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.3: estado actual de un lote — usado por el polling del
     frontend cada 3 segundos para actualizar la barra de progreso."""
@@ -5545,7 +5585,7 @@ def status_lote(
 def cancelar_lote(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.4: marca un lote como CANCELADO. Las filas que YA estaban
     en el queue de background_tasks van a seguir procesandose (FastAPI
@@ -5578,7 +5618,7 @@ def cancelar_lote(
 def exportar_lote_csv(
     lote_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F1.4: exporta a CSV los detalles del lote (params + errores +
     glosas creadas) para forensia / reporte SuperSalud."""
@@ -5734,7 +5774,7 @@ async def retry_fila_lote(
     fila_payload: dict,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_no_gestor),
 ):
     """IM F2: re-ejecuta una fila específica que fallo en un lote
     anterior. El payload debe traer las 8 campos: eps, factura, valor,
@@ -5803,7 +5843,7 @@ async def retry_fila_lote(
 def check_lote_duplicado(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     """IM F1.4: detecta si el texto pegado coincide con un lote
     procesado anteriormente (texto_hash matching). Permite advertir
@@ -6494,6 +6534,7 @@ def descargar_excel_radicable_recepcion(
         ENCABEZADO_SIN_RESPUESTA,
         NombresDelZip,
         SinRespuestasParaRadicar,
+        encabezados_con_instrucciones,
         entidades_del_lote,
         generar_excel_radicable_detallado,
         mensaje_sin_respuestas,
@@ -6535,10 +6576,13 @@ def descargar_excel_radicable_recepcion(
             headers={
                 "Content-Disposition": f'attachment; filename="{r.nombre}"',
                 ENCABEZADO_SIN_RESPUESTA: str(r.glosas_sin_respuesta),
+                # P-232: las que traen instrucciones del motor, como en el DGH.
+                **encabezados_con_instrucciones(r.con_instrucciones),
             },
         )
 
     sin_respuesta = 0
+    con_instrucciones: list[dict] = []
     archivos = 0
     # 14-10-2026 (revisión en contra): las entidades que se quedan sin archivo
     # se nombran en ENCABEZADO_ENTIDADES_SIN_RESPUESTA, y dos entidades con la
@@ -6555,13 +6599,15 @@ def descargar_excel_radicable_recepcion(
             except SinRespuestasParaRadicar as e:
                 # Esa entidad no tiene nada contestado: no se le arma archivo.
                 sin_respuesta += e.glosas_sin_respuesta
+                con_instrucciones += e.con_instrucciones
                 entidades_sin_archivo.append(ent["eps"])
                 continue
             sin_respuesta += r.glosas_sin_respuesta
+            con_instrucciones += r.con_instrucciones
             z.writestr(nombres.para(r.nombre, ent), r.contenido)
             archivos += 1
     if not archivos:
-        raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta))
+        raise HTTPException(409, mensaje_sin_respuestas(sin_respuesta, len(con_instrucciones)))
     buffer.seek(0)
     zip_nombre = f"RADICABLES_{archivos}_ENTIDADES_HUS.zip"
     logger.info(
@@ -6577,6 +6623,7 @@ def descargar_excel_radicable_recepcion(
             "Content-Disposition": f'attachment; filename="{zip_nombre}"',
             ENCABEZADO_SIN_RESPUESTA: str(sin_respuesta),
             ENCABEZADO_ENTIDADES_SIN_RESPUESTA: valor_encabezado_entidades(entidades_sin_archivo),
+            **encabezados_con_instrucciones(con_instrucciones),
         },
     )
 
@@ -7855,6 +7902,26 @@ def descargar_dictamen_pdf_radicable(
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
+    # 23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
+    # «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
+    # lote, con lo último que se respondió en cada uno.
+    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
+    if papel is not None and papel[0]:
+        from app.services.dictamen_pdf import generar_pdf_consolidado, nombre_archivo_consolidado
+
+        hojas, faltan = papel
+        pdf_bytes = generar_pdf_consolidado(
+            hojas, faltan, elaborado=(current_user.nombre or current_user.email or "")
+        )
+        return StreamingResponse(
+            iter([pdf_bytes]),
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{nombre_archivo_consolidado(glosa.factura or "")}"'
+                )
+            },
+        )
     # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
     # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
     if sin_dictamen_real(glosa.dictamen):

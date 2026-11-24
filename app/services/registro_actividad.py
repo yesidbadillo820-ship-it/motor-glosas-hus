@@ -167,6 +167,22 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "CONCILIADA_EN_MESA": "Cerró la mesa de conciliación: la glosa quedó conciliada",
     "FECHA_RECEPCION_DEL_LIBRO": "Le puso a la glosa la fecha de recepción de su libro",
     "FACTURA_DEL_CONCEPTO_DGH": "Le puso a la glosa la factura del concepto del DGH que nombra su texto",
+    "CONCEPTO_EN_SU_GLOSA_DEL_LIBRO": (
+        "Pasó la glosa del concepto a su glosa del libro: deja de contarse aparte"
+    ),
+    "CONCEPTO_EN_SU_GLOSA_DEL_LIBRO_DESHECHO": (
+        "Deshizo el paso de la glosa del concepto a su glosa del libro"
+    ),
+    # 23-11-2026 (PN-82): Analizar deja la respuesta en su concepto.
+    "RESPUESTA_DEL_CONCEPTO": (
+        "Dejó la respuesta en su concepto, en la glosa del libro: esta no se cuenta aparte"
+    ),
+    "ASEGURADORA_GUARDADA_COMO_EPS": (
+        "Le devolvió a la aseguradora su nombre: estaba guardada como «SURA EPS»"
+    ),
+    "ASEGURADORA_GUARDADA_COMO_EPS_DESHECHO": (
+        "Deshizo el nombre de la aseguradora: vuelve a «SURA EPS»"
+    ),
     "OBJECIONES_ACLARADAS": (
         "Bajó OBJECIONES con renglones negativos o en cero que dijo haber aclarado con la entidad"
     ),
@@ -183,6 +199,8 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "AGENDA_IMPORTAR_EXCEL": "Agenda: importó un Excel",
     "AGENDA_NOTA_MES": "Agenda: anotó la nota del mes",
     # Robots y herramientas
+    "RADICACION_ENCOLADA": "Mandó la respuesta a radicación (libro de radicación)",
+    "ASIGNACION_DEL_LIBRO": "El libro de recepción le asignó la glosa a un gestor",
     "BOT_ENCOLADO": "Robot: quedó en la cola",
     "BOT_TERMINADO": "Robot: terminó",
     "BOT_ERROR": "Robot: terminó con error",
@@ -213,6 +231,7 @@ NOMBRE_DE_LA_TABLA: dict[str, str] = {
     "procesos_entrada": "Subir Excel",
     "importaciones_recepcion": "Importación de recepción",
     "trabajos_bot": "Robot",
+    "radicaciones_eps": "Libro de radicación",
     "agentes": "Agente de los robots",
     "herramientas_pdf": "Herramientas PDF",
     "rutas_factura": "Rutas de facturas",

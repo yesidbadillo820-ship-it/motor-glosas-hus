@@ -507,13 +507,14 @@ def borradores_auto_pilot(
     from app.services import vencimiento_dinamico
     from app.services.auto_pilot_worker import ESTADO_CUARENTENA
 
-    filas = (
-        db.query(GlosaRecord)
-        .filter(GlosaRecord.workflow_state == ESTADO_CUARENTENA)
-        .order_by(GlosaRecord.id.desc())
-        .limit(limite)
-        .all()
-    )
+    consulta = db.query(GlosaRecord).filter(GlosaRecord.workflow_state == ESTADO_CUARENTENA)
+    # 23-11-2026 (PN-80): el gestor ve los borradores de lo suyo, con la regla de
+    # «Las mías» de la Bandeja (PN-70). Antes los veía todos.
+    if (getattr(current_user, "rol", "") or "") == "AUDITOR":
+        from app.services.bandeja_glosas import _filtro_de_quien
+
+        consulta = consulta.filter(_filtro_de_quien(db, current_user))
+    filas = consulta.order_by(GlosaRecord.id.desc()).limit(limite).all()
 
     # Tablero Kanban (03-09-2026): cada tarjeta muestra la confianza, el
     # riesgo y el modelo que decidió — vienen de la ÚLTIMA fila CANDIDATA
@@ -560,6 +561,22 @@ def borradores_auto_pilot(
     return {"total": len(filas), "borradores": [_fila(g) for g in filas]}
 
 
+def _solo_lo_suyo(db: Session, usuario: UsuarioRecord, glosa_id: int) -> None:
+    """23-11-2026 (PN-80): el gestor libera o devuelve solo los borradores de lo
+    suyo («Las mías», con su equipo, PN-70); coordinación y administración,
+    cualquiera. La que no existe sigue con su 404."""
+    from app.services.bandeja_glosas import es_de_quien
+
+    if (getattr(usuario, "rol", "") or "") != "AUDITOR":
+        return
+    existe = db.query(GlosaRecord.id).filter(GlosaRecord.id == glosa_id).first()
+    if existe and not es_de_quien(db, usuario, glosa_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Ese borrador es de otra persona: lo libera su gestor o coordinación.",
+        )
+
+
 @router.post("/liberar/{glosa_id}", summary="Clic humano afirmativo: liberar un borrador")
 def liberar_borrador(
     glosa_id: int,
@@ -568,6 +585,7 @@ def liberar_borrador(
 ):
     from app.services.auto_pilot_worker import liberar
 
+    _solo_lo_suyo(db, current_user, glosa_id)
     resultado = liberar(db, glosa_id, str(getattr(current_user, "email", "") or "humano"))
     if resultado["estado"] == "no_existe":
         raise HTTPException(status_code=404, detail="No existe una glosa con ese id.")
@@ -575,6 +593,14 @@ def liberar_borrador(
         raise HTTPException(
             status_code=409,
             detail=f"La glosa no está en borradores (estado: {resultado['workflow_state']}).",
+        )
+    if resultado["estado"] == "sin_escrito":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Esta glosa no tiene escrito (la detuvo el corte del OCR): no se puede "
+                "liberar. Contéstela en Analizar o devuélvala a revisión."
+            ),
         )
     return resultado
 
@@ -591,6 +617,7 @@ def devolver_borrador(
     manual, con el motivo en la nota y la devolución en la bitácora."""
     from app.services.auto_pilot_worker import devolver
 
+    _solo_lo_suyo(db, current_user, glosa_id)
     resultado = devolver(db, glosa_id, str(getattr(current_user, "email", "") or "humano"), motivo)
     if resultado["estado"] == "no_existe":
         raise HTTPException(status_code=404, detail="No existe una glosa con ese id.")

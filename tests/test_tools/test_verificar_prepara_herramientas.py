@@ -87,11 +87,25 @@ def _gate(
     sudo_sin_clave: bool = False,
     preparar_falla: bool = False,
     entorno_revienta: bool = False,
+    ruff_fijo: str = "",
+    version_ruff: str = "",
+    version_python_ruff: str = "",
+    pip_falla: bool = False,
 ) -> tuple[subprocess.CompletedProcess, list[str], list[str]]:
     """Corre verificar.sh y devuelve la corrida, las llamadas a la preparación
-    y las de pytest."""
+    y las de pytest.
+
+    `ruff_fijo` escribe la versión fija del CI; `version_ruff` y
+    `version_python_ruff` son lo que contestan `ruff --version` y
+    `python3 -m ruff --version` (vacío: el primero no dice versión y el segundo
+    no está). Las instalaciones de ruff con pip quedan en `pip.log`."""
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
+    if ruff_fijo:
+        (repo / ".github" / "workflows").mkdir(parents=True)
+        (repo / ".github" / "workflows" / "ci.yml").write_text(
+            f"      - run: pip install ruff=={ruff_fijo}\n"
+        )
     shutil.copy2(VERIFICAR, repo / "scripts" / "verificar.sh")
     _guion(repo / "scripts" / "preparar_entorno_pruebas.sh", PREPARAR_DE_MENTIRAS)
     (repo / "tests" / "test_tools").mkdir(parents=True)
@@ -100,7 +114,12 @@ def _gate(
     (repo / "tests" / "test_tools" / "_entorno.py").write_text(ENTORNO_DE_MENTIRAS)
 
     bin_ = tmp_path / "bin"
-    _guion(bin_ / "ruff", "#!/bin/sh\nexit 0\n")
+    _guion(
+        bin_ / "ruff",
+        "#!/bin/sh\n"
+        f'if [ "$1" = "--version" ] && [ -n "{version_ruff}" ]; then echo "ruff {version_ruff}"; fi\n'
+        "exit 0\n",
+    )
     _guion(bin_ / "id", f"#!/bin/sh\necho {uid}\n")  # el gate solo pregunta `id -u`
     _guion(
         bin_ / "sudo",
@@ -113,6 +132,17 @@ def _gate(
         '  echo "$*" >> "$REGISTRO_PYTEST"\n'
         "  exit 0\n"
         "fi\n"
+        'if [ "$1" = "-m" ] && [ "$2" = "ruff" ]; then\n'
+        '  if [ "$3" = "--version" ]; then\n'
+        f'    [ -n "{version_python_ruff}" ] || exit 1\n'
+        f'    echo "ruff {version_python_ruff}"\n'
+        "  fi\n"
+        "  exit 0\n"
+        "fi\n"
+        'if [ "$1" = "-m" ] && [ "$2" = "pip" ] && echo "$*" | grep -q ruff; then\n'
+        '  echo "$*" >> "$REGISTRO_PIP"\n'
+        f"  exit {1 if pip_falla else 0}\n"
+        "fi\n"
         f'exec "{sys.executable}" "$@"\n',
     )
 
@@ -124,6 +154,7 @@ def _gate(
         REGISTRO_PREPARAR=str(tmp_path / "preparar.log"),
         SALIDA_PREPARAR="1" if preparar_falla else "0",
         REGISTRO_PYTEST=str(tmp_path / "pytest.log"),
+        REGISTRO_PIP=str(tmp_path / "pip.log"),
     )
     if entorno_revienta:
         entorno["ENTORNO_REVIENTA"] = "1"
@@ -209,3 +240,63 @@ class TestSinSerAdministrador:
         assert corrida.returncode == 0, _todo(corrida)
         assert preparar == ["PYTHON=python3"], preparar
         assert "Preparando lo que falta para las pruebas: extract-msg" in corrida.stdout
+
+
+class TestLaVersionDeRuff:
+    """La versión de ruff es la que fija el CI (20-11-2026, PN-62).
+
+    El 19-11-2026 este gate dio VERDE con ruff 0.11.8 sobre un archivo que con la
+    0.16.0 del repositorio estaba mal acomodado, y así llegó a la rama principal
+    con el #1216: otra sesión tuvo que arreglarlo después."""
+
+    def test_con_otra_version_pone_la_que_fija_el_ci(self, tmp_path):
+        corrida, _, _ = _gate(
+            tmp_path,
+            "--rapido",
+            ruff_fijo="0.16.0",
+            version_ruff="0.11.8",
+            version_python_ruff="0.11.8",
+        )
+        assert corrida.returncode == 0, _todo(corrida)
+        assert "Instalando ruff 0.16.0 (la versión que fija el CI)" in corrida.stdout
+        assert any("install -q ruff==0.16.0" in linea for linea in _lineas(tmp_path / "pip.log"))
+
+    def test_con_la_version_fija_no_instala_nada(self, tmp_path):
+        corrida, _, _ = _gate(tmp_path, "--rapido", ruff_fijo="0.16.0", version_ruff="0.16.0")
+        assert corrida.returncode == 0, _todo(corrida)
+        assert "Instalando ruff" not in corrida.stdout
+        assert _lineas(tmp_path / "pip.log") == []
+
+    def test_la_del_modulo_de_python_tambien_sirve(self, tmp_path):
+        corrida, _, _ = _gate(
+            tmp_path,
+            "--rapido",
+            ruff_fijo="0.16.0",
+            version_ruff="0.11.8",
+            version_python_ruff="0.16.0",
+        )
+        assert corrida.returncode == 0, _todo(corrida)
+        assert _lineas(tmp_path / "pip.log") == []
+
+    def test_si_no_se_puede_poner_sale_rojo(self, tmp_path):
+        """Mejor ROJO que un VERDE con el formato de otra versión."""
+        corrida, _, _ = _gate(
+            tmp_path, "--rapido", ruff_fijo="0.16.0", version_ruff="0.11.8", pip_falla=True
+        )
+        assert corrida.returncode != 0, _todo(corrida)
+        assert "No se pudo poner ruff 0.16.0" in corrida.stdout, _todo(corrida)
+        assert "ROJO" in corrida.stdout
+
+
+def test_las_dos_baterias_usan_la_version_que_fija_el_ci():
+    """`tools\\VERIFICAR.cmd` (Windows) dice la versión a mano: tiene que ser la del CI."""
+    import re
+
+    ci = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    (fija,) = set(re.findall(r"pip install ruff==([0-9][0-9.]*)", ci))
+    cmd = (RAIZ / "tools" / "VERIFICAR.cmd").read_text(encoding="utf-8")
+    assert set(re.findall(r"ruff==([0-9][0-9.]*)", cmd)) == {fija}
+    assert re.search(r"pdfplumber ruff\s*$", cmd, re.M) is None, "ruff sin versión fija"
+    sh = VERIFICAR.read_text(encoding="utf-8")
+    assert ".github/workflows/ci.yml" in sh and "ruff==" in sh
+    assert "pip install -q ruff &&" not in sh, "ruff sin versión fija"

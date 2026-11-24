@@ -56,6 +56,16 @@ una marca pequeña) de las que hay que mirar a mano; de cada factura dice el tip
 PDF (con soportes de la atención, solo papeles administrativos, solo el cobro o nada
 que se reconozca); la calidad del OCR se cuenta solo en las páginas con texto, y un
 PDF sin páginas cuenta como leído. Nada de eso repite el OCR: sale de lo guardado.
+LA VERSIÓN 2026-11-20 (con lo que mostró la corrida con `--todas` del 20-11, a las 09:55):
+- el resumen dice aparte lo de ESTA CORRIDA: cuántos PDF leyó de cada grupo y cuántas
+  páginas pasaron por el OCR. Antes esa línea quedaba debajo de las páginas de la 8.1,
+  y las 1.617 páginas de las facturas sin la 8.1 parecían de ellas;
+- con `--todas`, el resumen trae también las facturas sin la 8.1: cuántas tienen PDF,
+  sus páginas y el tipo de su PDF. Antes solo lo traía el Excel;
+- `--demas` lee también los demás PDF escaneados de los orígenes, los que no son el PDF
+  de una factura (listados, documentos del expediente, anexos de la acreencia). No van
+  al Excel por factura: su texto queda en la base, para que la búsqueda de las
+  pendientes (`buscar_pendientes.py`) busque también ahí.
 SE PUEDE CORTAR (Ctrl+C) Y SEGUIR: cada PDF se guarda de una sola vez.
 VARIOS A LA VEZ: el OCR corre en varios procesos (`--procesos`; por defecto, los
 núcleos del PC menos uno, hasta 4).
@@ -94,7 +104,7 @@ import reconocimiento as rc  # noqa: E402
 rc.recordar_este_programa(__file__)
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-11-19.4"
+VERSION = "2026-11-20"
 METODO_OCR = "OCR"
 METODO_DIGITAL = "TEXTO_DIGITAL"  # el de la etapa 2
 SIN_LEER = "SIN_LEER"
@@ -896,6 +906,35 @@ def objetivos(
     return lista, por_factura, lugares, vacios
 
 
+def otros_escaneados(con: sqlite3.Connection, rel: dict) -> list[int]:
+    """Los PDF distintos (por la huella) con páginas sin texto digital que no son el PDF
+    de ninguna factura reclamada, con o sin la 8.1: listados, documentos del expediente,
+    anexos de la acreencia. Van por ZIP, como los demás. Un PDF vacío, dañado o con clave
+    no está: el OCR no lo cambia."""
+    canonico: dict[tuple[int, str], int] = {}
+    escaneados: list[tuple[int, str, int]] = []
+    for i, a, r, igual, paginas, con_texto, protegido, error, tamano in con.execute(
+        "SELECT id, archivo_id, ruta_interna, igual_a, paginas, paginas_con_texto, protegido,"
+        " error, tamano FROM documentos"
+    ):
+        canonico[(a, r)] = igual or i
+        if (
+            igual is None
+            and (paginas or 0) > 0
+            and (con_texto or 0) < paginas
+            and not protegido
+            and error is None
+            and (tamano or 0) > 0
+        ):
+            escaneados.append((a, r, i))
+    de_facturas = {
+        canonico.get((d["archivo_id"], d["ruta_interna"]))
+        for docs in rel["pdf_de"].values()
+        for d in docs
+    }
+    return [i for _a, _r, i in sorted(escaneados) if i not in de_facturas]
+
+
 def _en_lotes(con: sqlite3.Connection, sql: str, ids: list[int]):
     """Corre `sql` (con «{marcas}» donde van los ids) en lotes de 500."""
     for i in range(0, len(ids), 500):
@@ -1685,6 +1724,128 @@ def _seccion_del_tipo_de_pdf(resumenes: list[dict]) -> list[str]:
     return L
 
 
+def _seccion_de_esta_corrida(corrida: dict) -> list[str]:
+    """Lo que hizo esta corrida, aparte de lo que ya estaba leído (20-11). Con `--todas`,
+    las 1.617 páginas con OCR de las facturas sin la 8.1 salían debajo de las páginas de
+    la 8.1, como si fueran de ellas."""
+    pdf = corrida.get("documentos", 0)
+    L = [""]
+    if not pdf:
+        L.append("ESTA CORRIDA: no quedaba ningún PDF por leer; las cifras son de lo ya leído")
+    else:
+        L.append(f"ESTA CORRIDA: {rc._miles(pdf)} PDF leídos")
+        L.append(f"  de las facturas con la 8.1: {rc._miles(corrida.get('pdf_81', 0))}")
+        if corrida.get("todas"):
+            L.append(
+                f"  de las facturas sin la 8.1 (--todas): {rc._miles(corrida.get('pdf_resto', 0))}"
+            )
+        if corrida.get("demas"):
+            L.append(
+                f"  de los demás PDF escaneados (--demas): {rc._miles(corrida.get('pdf_otros', 0))}"
+            )
+    if corrida.get("con_ocr"):
+        L.append(
+            f"  páginas con OCR: {rc._miles(corrida['con_ocr'])} en"
+            f" {rc._duracion(corrida['segundos'])}, con {corrida['procesos']} proceso(s):"
+            f" {rc._decimal(corrida['segundos'] / corrida['con_ocr'], 2)} segundos por página"
+        )
+    if corrida.get("faltan_ocr"):
+        ritmo = (
+            corrida["segundos"] / corrida["con_ocr"]
+            if corrida.get("con_ocr")
+            else SEGUNDOS_POR_PAGINA / max(1, corrida.get("procesos", 1))
+        )
+        L.append(
+            f"  faltan ≈ {rc._miles(corrida['faltan_ocr'])} páginas para OCR:"
+            f" ≈ {rc._duracion(corrida['faltan_ocr'] * ritmo)} a este ritmo"
+        )
+    if corrida.get("reclasificadas"):
+        L.append(
+            f"  clases y calidad recalculadas con el texto guardado, sin repetir el OCR:"
+            f" {rc._miles(corrida['reclasificadas'])} páginas"
+        )
+    return L
+
+
+def _con_texto(pagina: tuple) -> bool:
+    """Si una página de `folios_de` trae texto con que buscar (el mismo mínimo que usa la
+    búsqueda de las pendientes)."""
+    return len((pagina[5] or "").strip()) >= MIN_CARACTERES
+
+
+def _seccion_de_las_demas(
+    resto: list[dict],
+    por_factura: dict[str, list[int]],
+    resumenes: dict[str, dict],
+    folios: dict[int, list[tuple]],
+    errores: dict[int, str],
+    leidos: set[int],
+) -> list[str]:
+    """Las facturas sin la 8.1, leídas con `--todas` (20-11): antes solo las traía el
+    Excel."""
+    con_pdf = [f for f in resto if por_factura.get(f["numero"])]
+    leidas = [f for f in con_pdf if resumenes[f["numero"]]["leidas"]]
+    docs = sorted({d for f in con_pdf for d in por_factura[f["numero"]]})
+    hechos = [d for d in docs if d in leidos]
+    L = ["", f"LAS FACTURAS SIN LA 8.1 (leídas con --todas): {rc._miles(len(resto))}"]
+    L.append(
+        f"  con PDF con su número: {rc._miles(len(con_pdf))} · sin él:"
+        f" {rc._miles(len(resto) - len(con_pdf))} · con su PDF ya leído: {rc._miles(len(leidas))}"
+    )
+    L.append(
+        f"  PDF distintos de esas facturas: {rc._miles(len(docs))} · leídos:"
+        f" {rc._miles(len(hechos))} · faltan: {rc._miles(len(docs) - len(hechos))}"
+    )
+    en_docs = set(docs)
+    problemas = Counter(_problema(e) for d, e in errores.items() if d in en_docs)
+    if problemas:
+        L.append(
+            "  con algún problema: "
+            + ", ".join(f"{k}: {rc._miles(v)}" for k, v in sorted(problemas.items()))
+        )
+    paginas = [h for d in hechos for h in folios.get(d, [])]
+    metodos = Counter(h[3] for h in paginas)
+    L.append(
+        f"  páginas: {rc._miles(len(paginas))} · con texto digital:"
+        f" {rc._miles(metodos[METODO_DIGITAL])} · con OCR:"
+        f" {rc._miles(metodos[METODO_OCR] + metodos[METODO_OCR2])} · sin texto:"
+        f" {rc._miles(sum(1 for h in paginas if not _con_texto(h)))}"
+    )
+    tipos = Counter(resumenes[f["numero"]]["tipo_de_pdf"] for f in leidas)
+    L.append("  el tipo de su PDF (preliminar):")
+    L += [f"    {t}: {rc._miles(tipos[t])}" for t in TIPOS_DE_PDF]
+    L.append("  el detalle está en el Excel: hoja Por_factura, con «glosa 8.1» = no")
+    return L
+
+
+def _seccion_de_los_otros(
+    otros: list[int], folios: dict[int, list[tuple]], errores: dict[int, str], leidos: set[int]
+) -> list[str]:
+    """Los demás PDF escaneados, leídos con `--demas` (20-11)."""
+    hechos = [d for d in otros if d in leidos]
+    paginas = [h for d in hechos for h in folios.get(d, [])]
+    con_texto = sum(1 for h in paginas if _con_texto(h))
+    L = [
+        "",
+        f"LOS DEMÁS PDF ESCANEADOS (--demas): {rc._miles(len(otros))}",
+        "  son los que no son el PDF de una factura: listados, expediente, anexos",
+        f"  leídos: {rc._miles(len(hechos))} · faltan: {rc._miles(len(otros) - len(hechos))}",
+    ]
+    en_otros = set(otros)
+    problemas = Counter(_problema(e) for d, e in errores.items() if d in en_otros)
+    if problemas:
+        L.append(
+            "  con algún problema: "
+            + ", ".join(f"{k}: {rc._miles(v)}" for k, v in sorted(problemas.items()))
+        )
+    L.append(
+        f"  páginas: {rc._miles(len(paginas))} · con texto: {rc._miles(con_texto)}"
+        f" · sin texto: {rc._miles(len(paginas) - con_texto)}"
+    )
+    L.append("  su texto quedó en la base: BUSCAR_PENDIENTES_AUDITORIA.cmd ya busca ahí")
+    return L
+
+
 def armar_resumen(
     facturas: list[dict],
     primero: set[str],
@@ -1696,9 +1857,11 @@ def armar_resumen(
     corrida: dict,
     vacios: dict[str, list[str]] | None = None,
     leidos: set[int] | None = None,
+    otros: list[int] | None = None,
 ) -> str:
     """El resumen para el chat, solo con cifras. `leidos` son los documentos que ya
-    pasaron por la lectura (sin él, los que tienen páginas o un error)."""
+    pasaron por la lectura (sin él, los que tienen páginas o un error). `otros` son los
+    demás PDF escaneados que se leyeron con `--demas`."""
     vacios = vacios or {}
     if leidos is None:
         leidos = set(folios) | set(errores)
@@ -1707,6 +1870,7 @@ def armar_resumen(
     L.append(f"Hecho: {dt.datetime.now():%d-%m-%Y %H:%M}")
     if corrida.get("piloto"):
         L.append(f"PILOTO: en esta corrida se leyeron {rc._miles(corrida['documentos'])} PDF.")
+    L += _seccion_de_esta_corrida(corrida)
     glosadas = [f for f in facturas if f["numero"] in primero]
     con_pdf = [f for f in glosadas if por_factura.get(f["numero"])]
     solo_vacio = [
@@ -1771,11 +1935,6 @@ def armar_resumen(
         )
         + f" · sin leer: {rc._miles(metodos[SIN_LEER])}"
     )
-    if corrida.get("reclasificadas"):
-        L.append(
-            f"  clases y calidad recalculadas con el texto guardado, sin repetir el OCR:"
-            f" {rc._miles(corrida['reclasificadas'])} páginas"
-        )
     # La calidad solo se mide donde hay texto: una página en blanco no es un OCR malo.
     calidades = [
         h[4]
@@ -1793,22 +1952,6 @@ def armar_resumen(
             f" {rc._miles(len(calidades) - buena - mala)} · mala {rc._miles(mala)}"
         )
         L.append("    (la mala se revisa a mano; las páginas sin texto no cuentan)")
-    if corrida.get("con_ocr"):
-        L.append(
-            f"  en esta corrida: {rc._miles(corrida['con_ocr'])} páginas con OCR en"
-            f" {rc._duracion(corrida['segundos'])}, con {corrida['procesos']} proceso(s):"
-            f" {rc._decimal(corrida['segundos'] / corrida['con_ocr'], 2)} segundos por página"
-        )
-    if corrida.get("faltan_ocr"):
-        ritmo = (
-            corrida["segundos"] / corrida["con_ocr"]
-            if corrida.get("con_ocr")
-            else SEGUNDOS_POR_PAGINA / max(1, corrida.get("procesos", 1))
-        )
-        L.append(
-            f"  faltan ≈ {rc._miles(corrida['faltan_ocr'])} páginas para OCR:"
-            f" ≈ {rc._duracion(corrida['faltan_ocr'] * ritmo)} a este ritmo"
-        )
     L += _seccion_de_la_segunda_pasada(corrida, set(hechos))
     L.append("")
     L.append("QUÉ SON LAS PÁGINAS (por sus palabras; es preliminar y se revisa a mano)")
@@ -1858,6 +2001,11 @@ def armar_resumen(
                 f"      de las que no traen soportes de la atención, con páginas por mirar:"
                 f" {rc._miles(sin_soportes_por_mirar)}"
             )
+    resto = [f for f in facturas if f["numero"] not in primero and f["numero"] in por_factura]
+    if resto:
+        L += _seccion_de_las_demas(resto, por_factura, resumenes, folios, errores, leidos)
+    if otros:
+        L += _seccion_de_los_otros(otros, folios, errores, leidos)
     L.append("")
     L.append("LO QUE ESTO NO DICE")
     L.append("  - La clase sale de palabras clave: se revisa a mano antes de usarla.")
@@ -2045,6 +2193,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--todas", action="store_true", help="leer también las facturas sin la glosa 8.1"
     )
+    ap.add_argument(
+        "--demas",
+        action="store_true",
+        help="leer también los demás PDF escaneados, los que no son el PDF de una factura",
+    )
     ap.add_argument("--piloto", type=int, default=0, help="leer solo N PDF y estimar el resto")
     ap.add_argument(
         "--procesos",
@@ -2152,7 +2305,8 @@ def main(argv: list[str] | None = None) -> int:
                 "OR error NOT LIKE '%sin OCR'"
             )
         }
-        pendientes = [d for d in lista_docs if d not in bien]
+        otros = otros_escaneados(con, rel) if a.demas else []
+        pendientes = [d for d in lista_docs + otros if d not in bien]
         faltan_todos = paginas_sin_texto(con, pendientes)
         if a.piloto:
             pendientes = repartidos(pendientes, a.piloto)
@@ -2161,6 +2315,11 @@ def main(argv: list[str] | None = None) -> int:
             f"  {rc._miles(len(lista_docs))} PDF distintos de esas facturas; ya leídos:"
             f" {rc._miles(len(lista_docs) - len([d for d in lista_docs if d not in bien]))}."
         )
+        if a.demas:
+            avance.decir(
+                f"  Con --demas, además: {rc._miles(len(otros))} PDF escaneados que no son el PDF"
+                f" de una factura; ya leídos: {rc._miles(sum(1 for d in otros if d in bien))}."
+            )
         avance.decir(
             f"  En esta corrida: {rc._miles(len(pendientes))} PDF, con ≈ {rc._miles(por_ocr)} páginas"
             f" para OCR (≈ {rc._duracion(por_ocr * SEGUNDOS_POR_PAGINA / procesos)} al ritmo de la"
@@ -2196,7 +2355,15 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         corrida["piloto"] = bool(a.piloto)
         corrida["faltan_ocr"] = max(0, faltan_todos - por_ocr) if a.piloto else 0
-        todos = sorted({d for docs in por_factura.values() for d in docs})
+        # De qué grupo era lo que se leyó en esta corrida. Un PDF que comparten una factura
+        # con la 8.1 y otra sin ella cuenta con la 8.1, que se lee primero.
+        de_la_81 = {d for n, docs in por_factura.items() if n in primero for d in docs}
+        de_otros = set(otros)
+        corrida["pdf_81"] = sum(1 for d in pendientes if d in de_la_81)
+        corrida["pdf_otros"] = sum(1 for d in pendientes if d in de_otros and d not in de_la_81)
+        corrida["pdf_resto"] = len(pendientes) - corrida["pdf_81"] - corrida["pdf_otros"]
+        corrida["todas"], corrida["demas"] = a.todas, a.demas
+        todos = sorted({d for docs in por_factura.values() for d in docs} | de_otros)
         corrida["reclasificadas"] = reclasificar(con, todos)
         if corrida["reclasificadas"]:
             avance.decir(
@@ -2261,7 +2428,17 @@ def main(argv: list[str] | None = None) -> int:
         con.close()
     resumenes = {n: resumen_de_factura(n, docs, folios) for n, docs in por_factura.items()}
     resumen = armar_resumen(
-        facturas, primero, recurso, por_factura, resumenes, folios, errores, corrida, vacios, leidos
+        facturas,
+        primero,
+        recurso,
+        por_factura,
+        resumenes,
+        folios,
+        errores,
+        corrida,
+        vacios,
+        leidos,
+        otros,
     )
     marca = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     control = destino / "00_CONTROL_Y_BITACORA"

@@ -185,12 +185,23 @@ class TestLoQueSeOfrece:
 
 
 class TestDeLaPantallaAlRobot:
-    def test_el_gestor_ve_lo_listo_pero_no_lo_manda_al_libro(self, db_session, limpiar):
-        g = _glosa(db_session)
+    def test_el_gestor_ve_y_manda_al_libro_solo_lo_suyo(self, db_session, limpiar):
+        """20-11-2026 (PN-65). Antes: el gestor veía TODO lo listo del hospital y
+        no podía mandarlo al libro. Yesid pidió lo contrario: que cada gestor vea
+        solo las facturas que le asignaron y que pueda «enviar las respuestas al
+        proceso de radicación». La de otro no la ve, y si la pide igual, se la
+        rechazan con el motivo."""
+        from app.services.asignacion_de_facturas import NO_ES_SUYA
+
+        suya = _glosa(db_session, auditor_email="auditor@hus.gov.co")
+        ajena = _glosa(db_session, factura="HUS777002", auditor_email="otro@hus.gov.co")
         c = _como(db_session, "AUDITOR")
         r = c.get("/radicacion/listas")
-        assert r.status_code == 200 and r.json()["glosas"][0]["glosa_id"] == g.id
-        assert c.post("/radicacion/encolar", json={"glosa_ids": [g.id]}).status_code == 403
+        assert r.status_code == 200
+        assert [x["glosa_id"] for x in r.json()["glosas"]] == [suya.id]
+        d = c.post("/radicacion/encolar", json={"glosa_ids": [suya.id, ajena.id]}).json()
+        assert d["encoladas"] == 1
+        assert d["rechazadas"] == [{"glosa_id": ajena.id, "motivo": NO_ES_SUYA}]
 
     def test_un_dictamen_que_no_pasa_los_escudos_vuelve_con_su_motivo(self, db_session, limpiar):
         g = _glosa(db_session, dictamen="<div>No acepta.</div>")
@@ -246,7 +257,7 @@ class TestPantalla:
     def test_las_fechas_del_libro_llevan_su_zona(self, db_session, limpiar):
         """Sin la zona, el navegador las tomaba como hora de Colombia: 5 horas
         corridas."""
-        g = _glosa(db_session)
+        g = _glosa(db_session, auditor_email="auditor@hus.gov.co")  # la suya (PN-65)
         _en_libro(db_session, g, RAD_RADICADA)
         filas = _como(db_session, "AUDITOR").get("/radicacion/cola").json()["filas"]
         assert filas[0]["creado_en"].endswith("+00:00")

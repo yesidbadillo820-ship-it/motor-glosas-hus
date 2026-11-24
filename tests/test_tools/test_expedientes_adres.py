@@ -1354,6 +1354,30 @@ class TestLaPortadaYLasCarpetas:
         with pytest.raises(ValueError, match="--soportes"):
             ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES)
 
+    def test_la_carpeta_de_lo_anterior_que_deja_el_bot_no_es_otra_de_soportes(self, tmp_path):
+        """Paquete 31126 (20-11-2026): la carpeta se llama «4.SOPORTES RADICA INICIAL»,
+        no «4. SOPORTES». Después del piloto con --publicar quedó a su lado la de «…
+        - ANTERIOR 20-11-2026», y el bot ya no sabía cuál de las dos era la de soportes."""
+        soportes = tmp_path / "4.SOPORTES RADICA INICIAL"
+        soportes.mkdir()
+        ex.carpeta_de_lo_anterior(soportes).mkdir()
+        (tmp_path / "4.SOPORTES RADICA INICIAL - ANTERIOR 18-11-2026").mkdir()  # la de otro día
+        assert ex.buscar_carpeta(tmp_path, ex.CARPETA_SOPORTES) == soportes
+
+    def test_despues_del_piloto_la_corrida_siguiente_halla_sola_los_soportes(self, paq):
+        """Lo que pasó de verdad: el piloto pasó, y la corrida de las demás se frenaba con
+        «hay 2 carpetas que pueden ser «4. SOPORTES»» sin armar nada."""
+        con_sueltos(paq, "HUS100003")
+        con_sueltos(paq, "HUS100004")
+        paq.cuadre()
+        nueva = paq.raiz / "4.SOPORTES RADICA INICIAL"
+        paq.soportes.rename(nueva)
+        paq.soportes = nueva
+        assert paq.correr("--solo", "HUS100003", "--aplicar", "--publicar", "--limpiar") == 0
+        assert ex.carpeta_de_lo_anterior(nueva).is_dir()
+        assert paq.correr("--solo", "HUS100004", "--aplicar", "--publicar", "--limpiar") == 0
+        assert paq.control()["HUS100004"]["Estado final"] == "COMPLETO"
+
     def test_la_carpeta_se_puede_dar_por_su_nombre_dentro_del_paquete(self, paq):
         con_sueltos(paq)
         assert paq.correr("--soportes", "4. SOPORTES", "--aplicar") == 0
@@ -3091,6 +3115,31 @@ class TestLaNotaCreditoDeLaFacturaAnulada:
         libro.active.append(["HUS0000464163", "1010"])
         libro.save(tmp_path / "original.xlsx")
         assert ex.leer_anuladas(tmp_path / "original.xlsx") == {}
+
+    def test_la_relacion_de_facturas_anteriores_del_31126_tambien_se_lee(self, tmp_path):
+        """Paquete 31126 (20-11-2026): el área no dejó la hoja «NUEVA - ANTIU» sino
+        la «RELACION FACT. ANTERIOR PAQUETE 31126.xlsx», con las columnas
+        «FACT. ANTERIOR» y «NUEVA FACTURA». El bot no la reconocía y armaba los
+        folios sin saber de qué factura viene cada una."""
+        libro = openpyxl.Workbook()
+        hoja = libro.active
+        for fila in (
+            [],
+            ["RELACION FACTURAS PAQUETE 31126"],
+            ["RADICADO OCTUBRE 15/2026"],
+            ["N°", "FACT. ANTERIOR ", "V/R FACTURA", "NUEVA FACTURA", "V/R REFACTURA", "N° NC"],
+            ["1", "HUS267378", "3811315", "HUS0000473958", "3811315", "160017"],
+            [None, None, None, None, None, "219141"],  # otra nota de la misma factura
+            ["2", None, None, "HUS0000473966", "1420000", None],  # sin factura anterior
+            ["3", "HUS286915", "19575983", "HUS0000474005", "19575983", "219139"],
+            ["8", "PAGO TOTAL ADRES", None, "HUS0000474043", "3197900", None],
+            [None, "Etiquetas de fila", "Suma de Valor Reclamado", "Suma de Valor Aprobado"],
+            [None, "HUS473958", "3811315", "0"],  # la tabla dinámica de abajo
+        ):
+            hoja.append(fila)
+        ruta = tmp_path / "RELACION FACT. ANTERIOR PAQUETE 31126.xlsx"
+        libro.save(ruta)
+        assert ex.leer_anuladas(ruta) == {"HUS473958": "HUS267378", "HUS474005": "HUS286915"}
 
     def test_la_nota_suelta_de_su_anulada_entra_al_folio(self, paq):
         """HUS464163: sin la hoja quedaba pendiente; con ella, su nota entra."""

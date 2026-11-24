@@ -158,6 +158,10 @@ class GlosaRepository:
         # email se guarda en gestor_nombre y auditor_email para que la
         # vista "Mis glosas" la encuentre por ambos caminos).
         asignado_a_email: Optional[str] = None,
+        # 23-11-2026 (PN-82): el concepto de la glosa del libro que contesta. Con
+        # él, la glosa nace oculta y su escrito pasa al concepto
+        # (`app/services/respuesta_del_concepto.py`).
+        responde_concepto_id: Optional[int] = None,
     ) -> GlosaRecord:
         from datetime import datetime, timezone as _tz
 
@@ -191,6 +195,7 @@ class GlosaRepository:
             fecha_radicacion_factura=fecha_radicacion_factura,
             gestor_nombre=asignado_a_email,
             auditor_email=asignado_a_email,
+            responde_concepto_id=responde_concepto_id,
         )
         self.db.add(record)
         self.db.commit()
@@ -488,10 +493,8 @@ class GlosaRepository:
     ) -> list[GlosaRecord]:
         """Glosas asignadas a un gestor o a su equipo completo.
 
-        Matches, en orden:
-        - glosa.auditor_email == gestor_email (o cualquiera de emails_equipo)
-        - glosa.gestor_nombre ILIKE '%<nombre del usuario>%'
-        - glosa.gestor_nombre ILIKE '%<prefijo-email>%' (fallback para cada email)
+        De quién son: `_condiciones_de_gestor` (la regla estricta, con el
+        equipo, PN-70).
 
         Cuando emails_equipo se pasa (ej. EQUIPO_ASEGURADORAS con 4 correos),
         la consulta agrupa las asignaciones de todos esos correos en una
@@ -568,25 +571,40 @@ class GlosaRepository:
             self.db.query(GlosaRecord).filter(or_(*condiciones), _NO_OCULTA_POR_DUPLICADA).count()
         )
 
-    @staticmethod
     def _condiciones_de_gestor(
-        gestor_email: str, gestor_nombre: Optional[str], emails_equipo: Optional[list[str]]
+        self,
+        gestor_email: str,
+        gestor_nombre: Optional[str],
+        emails_equipo: Optional[list[str]],
     ) -> list:
-        condiciones = []
-        # Incluir el email del usuario + todos los emails del equipo
-        emails_a_incluir = [gestor_email]
-        if emails_equipo:
-            for e in emails_equipo:
-                if e and e != gestor_email:
-                    emails_a_incluir.append(e)
-        condiciones.append(GlosaRecord.auditor_email.in_(emails_a_incluir))
-        if gestor_nombre:
-            condiciones.append(GlosaRecord.gestor_nombre.ilike(f"%{gestor_nombre.strip()}%"))
-        # Fallback: prefijo de cada email del equipo
-        for e in emails_a_incluir:
-            prefijo = e.split("@")[0] if "@" in e else e
-            condiciones.append(GlosaRecord.gestor_nombre.ilike(f"%{prefijo}%"))
-        return condiciones
+        """De quién son las glosas en «Mis glosas», «Mi día» y la Bandeja.
+
+        PN-70 (Yesid, 20-11-2026, a P-237: «Estricta, con el equipo»): la regla
+        estricta de «Radicar respuestas» (PN-65, `asignacion_de_facturas`), con
+        el equipo. La glosa es del usuario si su correo es el de él o el de
+        alguien de su equipo; o, si no tiene correo, si su gestor es exactamente
+        el nombre de él o el de alguien de su equipo (sin mayúsculas ni espacios
+        de más).
+
+        Antes contaban también los parecidos: el gestor que «contenía» el nombre
+        del usuario o el comienzo de su correo. Con un comienzo corto o común,
+        eso le traía glosas de otra persona: en la prueba de F0 del 20-11,
+        «gestor@…» veía las de «OTRA GESTORA DE PRUEBA»."""
+        from app.models.db import UsuarioRecord
+        from app.services.asignacion_de_facturas import condicion_de
+
+        propio = (gestor_email or "").strip().lower()
+        correos = [propio] + [(e or "").strip().lower() for e in (emails_equipo or [])]
+        del_equipo = sorted({c for c in correos if c and c != propio})
+        nombres = [gestor_nombre]
+        if del_equipo:
+            nombres += [
+                n
+                for (n,) in self.db.query(UsuarioRecord.nombre).filter(
+                    func.lower(func.trim(UsuarioRecord.email)).in_(del_equipo)
+                )
+            ]
+        return [condicion_de(self.db, correos, nombres)]
 
     def emails_del_mismo_equipo(self, equipo: Optional[str]) -> list[str]:
         """Retorna la lista de emails de todos los usuarios de un equipo dado."""

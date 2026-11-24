@@ -1261,6 +1261,15 @@ class ResumenImportacion:
         # significa "filas/hojas que no se pudieron importar").
         self.gestores_asignados: dict[str, str] = {}
         self.gestores_sin_usuario: list[str] = []
+        # 20-11-2026 (PN-65): el libro es la fuente de la asignación de cada
+        # factura. Lo que no cuadra se reporta, no se asigna a ciegas: el gestor
+        # que se parece a varios usuarios, los renglones sin gestor, la misma
+        # factura con gestores distintos, y cuántas glosas cambiaron de gestor.
+        self.gestores_ambiguos: list[str] = []
+        self.filas_sin_gestor: list[dict] = []
+        self.gestores_por_factura: dict[str, dict[str, str]] = {}
+        self.asignaciones_cambiadas = 0
+        self.asignaciones_nuevas_en_existentes = 0
         self.advertencias: list[str] = []
         # 31-08-2026 — PEDIR EL DATO QUE FALTA, DONDE FALTA.
         # En el export real de la base del hospital, 59 de las 135 glosas
@@ -1338,6 +1347,39 @@ class ResumenImportacion:
                 }
             )
         return salida
+
+    def facturas_con_varios_gestores(self) -> list[dict]:
+        """PN-65 (20-11-2026): la misma factura asignada a usuarios distintos en el
+        mismo libro (puede ser a propósito, como un responsable distinto en la
+        ratificada, o un error del Excel). Se reporta para que coordinación lo mire;
+        se queda el gestor del último renglón, como siempre."""
+        return [
+            {"factura": factura, "gestores": sorted(set(por_correo.values()))}
+            for factura, por_correo in sorted(self.gestores_por_factura.items())
+            if len(por_correo) > 1
+        ]
+
+    def aviso_de_sin_gestor(self) -> str:
+        n = len(self.filas_sin_gestor)
+        if not n:
+            return ""
+        muestra = ", ".join(f"{f['hoja']} fila {f['fila']}" for f in self.filas_sin_gestor[:5])
+        return (
+            f"{n} renglón(es) del libro no traen GESTOR (o dicen «SIN ASIGNAR»): esas "
+            f"glosas no le aparecen a ningún gestor en «Radicar respuestas» hasta que "
+            f"se les asigne uno ({muestra}{'…' if n > 5 else ''})."
+        )
+
+    def aviso_de_varios_gestores(self) -> str:
+        varias = self.facturas_con_varios_gestores()
+        if not varias:
+            return ""
+        muestra = "; ".join(f"{v['factura']}: {' y '.join(v['gestores'])}" for v in varias[:5])
+        return (
+            f"{len(varias)} factura(s) aparecen en el libro con gestores distintos. Quedó "
+            f"el del último renglón; revise si es lo que quería ({muestra}"
+            f"{'…' if len(varias) > 5 else ''})."
+        )
 
     def aviso_de_devoluciones(self) -> str:
         """La frase del resumen: cuántas devoluciones trae el libro, con sus
@@ -1483,6 +1525,12 @@ class ResumenImportacion:
             "hojas_descartadas": self.hojas_descartadas,
             "gestores_asignados": self.gestores_asignados,
             "gestores_sin_usuario": self.gestores_sin_usuario,
+            "gestores_ambiguos": self.gestores_ambiguos,
+            "filas_sin_gestor": len(self.filas_sin_gestor),
+            "filas_sin_gestor_detalle": self.filas_sin_gestor[:100],
+            "facturas_con_varios_gestores": self.facturas_con_varios_gestores(),
+            "asignaciones_cambiadas": self.asignaciones_cambiadas,
+            "asignaciones_nuevas_en_existentes": self.asignaciones_nuevas_en_existentes,
             "advertencias": self.advertencias,
             "sin_causal": self.sin_causal,
             "sin_causal_detalle": self.sin_causal_detalle,
@@ -1534,8 +1582,62 @@ class RecepcionService:
                 f"Gestor '{gestor}' matchea varios usuarios distintos "
                 f"(¿equipo?) — no se asigna auditor_email a uno solo"
             )
+            # 20-11-2026 (PN-65): antes solo quedaba en el log. Coordinación lo
+            # ve en el resumen y no se asigna a ninguno a ciegas.
+            resumen.gestores_ambiguos.append(gestor)
+            resumen.advertencias.append(
+                f"El gestor '{gestor}' se parece a varios usuarios del sistema: sus "
+                f"glosas quedan sin asignar para no dárselas a quien no es. Escriba en "
+                f"el Excel el nombre completo, como está en el usuario."
+            )
         self._cache_gestor[clave] = email
         return email
+
+    def _anotar_asignacion(
+        self, glosa, correo_antes: str, gestor: str, hoja: str, fila: int, resumen
+    ) -> None:
+        """PN-65 (20-11-2026): cada vez que el libro le cambia (o le pone) el gestor
+        a una glosa que ya estaba, queda en «Auditoría»: la glosa, el gestor de
+        antes y el de ahora, y de qué hoja y renglón salió. Las glosas nuevas
+        llevan su gestor desde que nacen (`creado_en` y `modelo_ia` dicen de dónde
+        salieron)."""
+        ahora = (getattr(glosa, "auditor_email", "") or "").strip()
+        antes = (correo_antes or "").strip()
+        if not ahora or ahora.lower() == antes.lower() or getattr(glosa, "id", None) is None:
+            return
+        from app.models.db import AuditLogRecord
+
+        if antes:
+            resumen.asignaciones_cambiadas += 1
+        else:
+            resumen.asignaciones_nuevas_en_existentes += 1
+        self.db.add(
+            AuditLogRecord(
+                usuario_email="importacion:libro_de_recepcion",
+                accion="ASIGNACION_DEL_LIBRO",
+                tabla="glosas",
+                registro_id=glosa.id,
+                campo="auditor_email",
+                valor_anterior=antes,
+                valor_nuevo=ahora,
+                detalle=(
+                    f"Libro de recepción, hoja {hoja}, renglón {fila}: GESTOR «{gestor}» "
+                    f"(factura {getattr(glosa, 'factura', '') or '—'}, PN-65)."
+                )[:1000],
+            )
+        )
+
+    def _asignar(self, glosa, correo: Optional[str], gestor: str, hoja: str, fila: int, resumen):
+        """El renglón idéntico que trae OTRO gestor: se le cambia el gestor (y queda
+        anotado). Sin un usuario reconocido no se toca la asignación que había."""
+        if not correo or glosa is None:
+            return
+        antes = glosa.auditor_email or ""
+        if antes.strip().lower() == correo.strip().lower():
+            return
+        glosa.auditor_email = correo
+        glosa.gestor_nombre = gestor
+        self._anotar_asignacion(glosa, antes, gestor, hoja, fila, resumen)
 
     def procesar_excel(self, contenido: bytes) -> ResumenImportacion:
         """Procesa el archivo Excel completo (múltiples hojas).
@@ -1703,6 +1805,10 @@ class RecepcionService:
             )
         # PN-45 (18-11-2026): lo que el libro trae que NO es glosa, dicho una vez.
         for aviso in (resumen.aviso_de_devoluciones(), resumen.aviso_de_marcadas_en_glosas()):
+            if aviso:
+                resumen.advertencias.append(aviso)
+        # PN-65 (20-11-2026): lo que no cuadra de la asignación, dicho una vez.
+        for aviso in (resumen.aviso_de_sin_gestor(), resumen.aviso_de_varios_gestores()):
             if aviso:
                 resumen.advertencias.append(aviso)
 
@@ -1877,6 +1983,16 @@ class RecepcionService:
                 # (auditor_email). Si no hay match queda sin asignar y se
                 # reporta advertencia (una vez por gestor).
                 auditor_email_asignado = self._resolver_gestor(gestor, resumen)
+                # 20-11-2026 (PN-65): lo que el libro dice de la asignación de
+                # cada factura, para reportar lo que no cuadra.
+                if gestor == "SIN ASIGNAR":
+                    resumen.filas_sin_gestor.append(
+                        {"hoja": nombre_hoja, "fila": num_fila, "factura": factura}
+                    )
+                elif auditor_email_asignado:
+                    resumen.gestores_por_factura.setdefault(factura, {})[auditor_email_asignado] = (
+                        gestor
+                    )
                 radicado_info = str(_get("radicado") or "").strip()
                 referencia = str(_get("referencia") or "").strip()
                 observacion_tecnico = _fix_mojibake(str(_get("observacion_tecnico") or "").strip())
@@ -2030,6 +2146,8 @@ class RecepcionService:
                 if auditor_email_asignado:
                     campos["auditor_email"] = auditor_email_asignado
 
+                # El gestor que tenía antes, para anotar si el libro se lo cambia.
+                correo_antes = (getattr(existente, "auditor_email", "") or "") if existente else ""
                 if existente:
                     # Detectar duplicado exacto (misma factura+consecutivo+valor+fecha)
                     es_duplicado_exacto = (
@@ -2038,6 +2156,16 @@ class RecepcionService:
                         and ((existente.consecutivo_dgh or "") == (consecutivo or ""))
                     )
                     if es_duplicado_exacto:
+                        # PN-65: el renglón idéntico que trae otro gestor sí cambia
+                        # la asignación (antes se saltaba entero).
+                        self._asignar(
+                            existente,
+                            auditor_email_asignado,
+                            gestor,
+                            nombre_hoja,
+                            num_fila,
+                            resumen,
+                        )
                         resumen.duplicadas += 1
                         resumen.duplicadas_detalle.append(
                             {
@@ -2140,6 +2268,9 @@ class RecepcionService:
                         if ratificada or es_extemporanea:
                             _calificar_el_texto_fijo(existente)
                     resumen.actualizadas += 1
+                    self._anotar_asignacion(
+                        existente, correo_antes, gestor, nombre_hoja, num_fila, resumen
+                    )
                     if existente.id is not None:
                         if requiere_ia:
                             resumen.glosas_ids_para_auto_responder.append(existente.id)

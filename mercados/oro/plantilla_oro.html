@@ -5,40 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Oro — análisis del día</title>
 <link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#16130c">
+<meta name="theme-color" content="#0b1220">
 <style>
-/* Colores en :root (claro) y redefinidos en los dos ámbitos oscuros: el del
-   sistema operativo y el del interruptor. El color nunca lleva el significado
-   solo: toda etiqueta de dirección lleva además ▲ o ▼ y su palabra. */
+/* Azul noche por defecto: lo pidió el auditor el 20-11-2026 («cámbiale el
+   color»; antes era crema y dorado). El botón «Claro / oscuro» pasa al claro y
+   la elección se recuerda. El color nunca lleva el significado solo: toda
+   etiqueta de dirección lleva además ▲ o ▼ y su palabra, y cada condición ✓ o ✗. */
 :root{
-  --fondo:#f7f5f0; --papel:#ffffff; --papel2:#f0ece2;
-  --tinta:#17140c; --tinta2:#4f4a3d; --tinta3:#857e6c;
-  --linea:#e4dfd2; --linea2:#cfc8b6;
-  --oro:#9a6b00; --oro-suave:#f6ecd2;
-  --serie1:#9a6b00; --serie2:#2a6fdb; --serie3:#7a7466;
-  --bien:#1a7f37; --mal:#b42318; --aviso:#8a5a00; --aviso-fondo:#fdf3dc;
+  --fondo:#0b1220; --papel:#111a2e; --papel2:#18233b;
+  --tinta:#e8eef9; --tinta2:#aebbd3; --tinta3:#7d8aa6;
+  --linea:#22304d; --linea2:#2f4066;
+  --oro:#f2c14e; --oro-suave:#2a2410;
+  --serie1:#f2c14e; --serie2:#4ea1ff; --serie3:#8b97b3;
+  --bien:#3ccf7a; --mal:#ff6b6b; --aviso:#ffd166; --aviso-fondo:#2a2410;
   --r:14px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  color-scheme:light;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --fondo:#14120d; --papel:#1d1a13; --papel2:#262218;
-    --tinta:#f3efe4; --tinta2:#c2baa6; --tinta3:#8f8873;
-    --linea:#332e22; --linea2:#463f2f;
-    --oro:#e0b04a; --oro-suave:#2e2612;
-    --serie1:#e0b04a; --serie2:#6ea2f0; --serie3:#9a937f;
-    --bien:#4cc36b; --mal:#f0705f; --aviso:#f0c14b; --aviso-fondo:#2b2311;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --fondo:#14120d; --papel:#1d1a13; --papel2:#262218;
-  --tinta:#f3efe4; --tinta2:#c2baa6; --tinta3:#8f8873;
-  --linea:#332e22; --linea2:#463f2f;
-  --oro:#e0b04a; --oro-suave:#2e2612;
-  --serie1:#e0b04a; --serie2:#6ea2f0; --serie3:#9a937f;
-  --bien:#4cc36b; --mal:#f0705f; --aviso:#f0c14b; --aviso-fondo:#2b2311;
   color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --fondo:#f4f7fc; --papel:#ffffff; --papel2:#eaf0f8;
+  --tinta:#0d1b33; --tinta2:#3d4f6e; --tinta3:#6b7a94;
+  --linea:#d9e2ef; --linea2:#c2cfe2;
+  --oro:#a87400; --oro-suave:#fbf1d6;
+  --serie1:#b07d00; --serie2:#1f6fd1; --serie3:#7a869c;
+  --bien:#14804a; --mal:#c62828; --aviso:#8a5a00; --aviso-fondo:#fff5dc;
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--fondo);color:var(--tinta)}
@@ -78,11 +68,31 @@ svg text{fill:var(--tinta3);font:11px var(--mono)}
 .ficha .id{font:600 .78rem var(--mono);color:var(--oro)}
 details summary{cursor:pointer;font-weight:600}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--papel);border-top:1px solid var(--linea);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;max-width:184px;min-height:56px;background:none;border:0;color:var(--tinta3);font:600 .78rem system-ui,sans-serif;cursor:pointer;padding:6px 2px}
+nav button{flex:1;min-width:0;max-width:160px;min-height:56px;background:none;border:0;color:var(--tinta3);font:600 .74rem system-ui,sans-serif;cursor:pointer;padding:6px 1px;overflow-wrap:anywhere}
 nav button[aria-current="page"]{color:var(--oro);box-shadow:inset 0 3px 0 var(--oro)}
-button:focus-visible,summary:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
+button:focus-visible,summary:focus-visible,.ir:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
+.chequeo{list-style:none;padding:0;margin:8px 0}
+.chequeo li{display:flex;gap:8px;align-items:baseline;padding:3px 0}
+.chequeo li > b{flex:0 0 1.1em;text-align:center}
+.chequeo li.si > b{color:var(--bien)} .chequeo li.no > b{color:var(--mal)}
+.par{margin:8px 0}
+.par .fila{display:grid;grid-template-columns:7.5em 1fr 4.2em;gap:8px;align-items:center;font-size:.84rem;margin:3px 0}
+.par .barra{height:10px;background:var(--papel2);border:1px solid var(--linea);border-radius:99px;overflow:hidden}
+.par .barra i{display:block;height:100%;background:var(--serie1)}
+.par .barra.base i{background:var(--serie3)}
+.par .fila b{text-align:right}
+.nw{white-space:nowrap}
+/* El termómetro del régimen: cada tercio de la barra es un tercio de los días de
+   la historia, y la marca es hoy. Los nombres van escritos: el color solo acompaña. */
+.termo{margin:10px 0 4px}
+.termo .tercios{display:grid;grid-template-columns:1fr 1fr 1fr;font-size:.74rem;color:var(--tinta3);text-align:center}
+.termo .riel{position:relative;height:12px;border-radius:99px;margin:4px 0;border:1px solid var(--linea);background:linear-gradient(90deg,var(--papel2) 0 33.33%,var(--linea2) 33.33% 66.66%,var(--oro-suave) 66.66% 100%)}
+.termo .riel i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;background:var(--oro);border-radius:2px}
+.termo .cortes{position:relative;height:1.3em}
+.termo .cortes span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ir{background:none;border:1px solid var(--oro);color:var(--oro);border-radius:99px;padding:6px 14px;font:600 .84rem system-ui,sans-serif;cursor:pointer;margin-top:8px}
 .modo{background:var(--papel2);border:1px solid var(--linea2);border-radius:99px;color:var(--tinta2);padding:4px 10px;font-size:.78rem;cursor:pointer}
-@media print{nav,.modo{display:none} body{padding:0}}
+@media print{nav,.modo,.ir{display:none} body{padding:0}}
 </style>
 </head>
 <body>
@@ -105,11 +115,15 @@ function sgn(x, d = 2, u = " %") {
   return flecha + (x > 0 ? "+" : "") + num(x, d) + u.replace(" ", " ");
 }
 function clase(x) { return x > 0 ? "sube" : x < 0 ? "baja" : ""; }
+function conSigno(x, d = 2) { return (x > 0 ? "+" : "") + num(x, d); }
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 function mesTexto(iso) { const [a, m] = iso.slice(0, 7).split("-"); return `${MESES[Number(m) - 1]} de ${a}`; }
 function fecha(iso) { if (!iso) return "sin fecha"; const [a, m, d] = iso.slice(0, 10).split("-"); return `${d}-${m}-${a}`; }
 function esc(t) { return String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function h(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content; }
+/* La IA marca títulos con **negrita**: se muestran en negrita, no con asteriscos.
+   Va después de esc(), así que nada de lo que escriba la IA se vuelve HTML. */
+function negritas(t) { return t.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>"); }
 
 /* --------------------------------------------------------------- gráficos */
 /* Cada gráfica se dibuja al ancho real de la pantalla, en píxeles: si se
@@ -219,9 +233,11 @@ function seccionHoy() {
   return `${cabecera(false)}
   <div class="aviso"><b>Qué es y qué no es.</b> ${esc(F.advertencia)}</div>
   <h2>Lectura del día ${l.modelo && l.texto ? `<span class="chico">(redactada por la IA, ${esc(l.modelo)}, revisada por la guardia)</span>` : `<span class="chico">(armada por reglas${l.motivo ? ": " + esc(l.motivo) : ""})</span>`}</h2>
-  <div class="tarjeta lectura">${texto.split(/\n\s*\n/).map(x => `<p>${esc(x)}</p>`).join("")}
+  <div class="tarjeta lectura">${texto.split(/\n\s*\n/).map(x => `<p>${negritas(esc(x))}</p>`).join("")}
     ${quitadas.length ? `<details><summary>La guardia borró ${quitadas.length} frase(s)</summary>${quitadas.map(q => `<p class="chico">${esc(q.motivo)}: «${esc(q.frase)}»</p>`).join("")}</details>` : ""}
   </div>
+  ${tarjetaRegimen()}
+  ${avisoEntradas()}
   <h2>El precio y sus medias</h2>
   <div class="tarjeta">
     <div class="leyenda"><span><i style="background:var(--serie1)"></i>cierre</span><span><i style="background:var(--serie2)"></i>media de 50 días</span><span><i style="background:var(--serie3)"></i>media de 190 días</span></div>
@@ -233,6 +249,130 @@ function seccionHoy() {
   <div class="tarjeta">${lineas([{nombre: "Caída desde el máximo (%)", v: D.caida.v, color: "var(--mal)"}], 150, D.caida.f)}
     <p class="chico">0 = en máximos. Erb y Harvey [A05]: tras el máximo de 2011, el precio real cayó 39 % hasta 2015.</p></div>
   ${F.velas.length ? `<h2>Velas de los últimos días</h2><div class="tarjeta">${F.velas.map(v => `<p>${fecha(v.fecha)} · <b>${esc(v.patron)}</b> (${esc(v.sentido)}). El libro le pone fiabilidad ${esc(v.fiabilidad_del_libro)}, sin publicar cuánto acierta.</p>`).join("")}<p class="chico">Con 16 años de EUR/USD ningún patrón le ganó al azar (bitácora del 04-09-2026). Para medirlos en el oro: <span class="num">python -m mercados medir</span> con su CSV.</p></div>` : ""}`;
+}
+
+/* ------------------------------------------------------------- el régimen */
+function mayus(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+function termometro(r) {
+  const p = Math.max(0, Math.min(100, r.percentil));
+  return `<div class="termo" role="img" aria-label="Eficiencia de ${num(r.eficiencia, 1)} %, más alta que en el ${num(r.percentil, 1)} % de los días: ${esc(r.regimen)}">
+    <div class="tercios"><span>normalización</span><span>transición</span><span>expansión</span></div>
+    <div class="riel"><i style="left:${p}%"></i></div>
+    <div class="cortes chico"><span style="left:33.33%">${num(r.corte_bajo, 1)}&nbsp;%</span><span style="left:66.66%">${num(r.corte_alto, 1)}&nbsp;%</span></div>
+  </div>`;
+}
+function tarjetaRegimen() {
+  const r = F.regimen;
+  if (!r) return "";
+  const titulo = `<h2>Régimen del oro <span class="chico">(regla del curso «Manual del trader uniactivo XAUUSD», medida por el bot) [M05]</span></h2>`;
+  if (!r.regimen) return `${titulo}<div class="tarjeta"><p>${esc(r.motivo)}</p></div>`;
+  const d = r.despues || {}, s = d.sigue, e = d.eficiencia;
+  const sentido = r.avance_usd > 0 ? "▲ al alza" : r.avance_usd < 0 ? "▼ a la baja" : "sin avance neto";
+  const neto = r.avance_usd ? `${r.avance_usd > 0 ? "subió" : "bajó"} <b class="num ${clase(r.avance_usd)}">${num(Math.abs(r.avance_usd))}</b> USD en neto (<span class="num ${clase(r.avance_pct)}">${sgn(r.avance_pct)}</span>)` : "terminó donde empezó";
+  return `${titulo}<div class="tarjeta">
+    <div class="cabeza"><b>${esc(mayus(r.regimen))}</b><span class="etq cero">${sentido}</span></div>
+    <p>En el último mes (${r.sesiones} sesiones), el oro recorrió <b class="num">${num(r.recorrido_usd)}</b> USD sumando lo que se movió cada día y ${neto}: el <b class="num">${num(r.eficiencia, 1)}&nbsp;%</b> de lo que recorrió fue avance neto.</p>
+    ${termometro(r)}
+    <p class="chico">Cada tercio de la barra es un tercio de los días desde el ${fecha(r.desde)}: debajo de ${num(r.corte_bajo, 1)}&nbsp;%, normalización; desde ${num(r.corte_alto, 1)}&nbsp;%, expansión. La marca es hoy. Lleva ${r.lleva} ${r.lleva === 1 ? "sesión" : "sesiones"} así (desde el ${fecha(r.desde_fecha)})${r.antes ? `; antes, ${esc(r.antes)}` : ""}. Lo que recorrió en el mes fue el ${num(r.recorrido_pct)}&nbsp;% del precio, más que en el ${num(r.recorrido_percentil, 1)}&nbsp;% de los días.</p>
+    <p class="chico"><b>El curso:</b> ${esc(r.del_curso)}</p>
+    ${s && e ? `<h3>Qué pasó en el mes siguiente, en la historia</h3>
+      <p class="chico">De cada 100 veces, en cuántas el oro siguió en la dirección del mes anterior:</p>${barraPar(s.sigue_pct, s.base_sigue_pct, "Días así")}
+      <p class="chico">En promedio <span class="num ${clase(s.media)}">${sgn(s.media)}</span> a favor (margen ${conSigno(s.bajo)} a ${conSigno(s.alto)}&nbsp;%), contra <span class="num">${sgn(s.base_media)}</span> de un día cualquiera. ${etiquetaVeredicto(s.veredicto)}</p>
+      <p class="chico">De cada 100 veces, en cuántas el mes siguiente también fue de ${esc(r.regimen)}:</p>${barraPar(e.mismo_pct, e.base_mismo_pct, "Días así")}
+      <p class="chico">Eficiencia del mes siguiente: <span class="num">${num(e.media, 1)}&nbsp;%</span> en promedio (margen ${num(e.bajo, 1)} a ${num(e.alto, 1)}&nbsp;%), contra <span class="num">${num(e.base_media, 1)}&nbsp;%</span> de un día cualquiera. ${etiquetaVeredicto(e.veredicto)}</p>
+      <p class="chico"><span class="num">${num(s.casos, 0)}</span> días en <span class="num">${s.episodios}</span> episodios. Se entra a la apertura del día siguiente. Un episodio es una racha, no un día, y el margen lleva la corrección por mirar dos cosas a la vez.</p>` : ""}
+    <p><b>${esc(r.conclusion)}</b></p>
+  </div>`;
+}
+
+/* ----------------------------------------------------- posibles entradas */
+function avisoEntradas() {
+  const e = F.entradas;
+  if (!e) return "";
+  const cumplen = e.planes.filter(p => p.se_da_hoy);
+  const resumen = cumplen.length
+    ? `Hoy se cumple ${cumplen.map(p => `«${esc(p.nombre)}» (${esc(p.lado)})`).join(" y ")}.`
+    : `Hoy no se cumple ninguna de las ${e.planes.length} reglas de las guías. Cada una dice qué le falta, con el nivel exacto.`;
+  return `<h2>Posibles entradas</h2><div class="tarjeta"><p>${resumen}</p><p class="chico">${esc(e.veredicto || "")} No son recomendaciones.</p><button class="ir" type="button" data-ir="entradas">Ver las posibles entradas</button></div>`;
+}
+function etiquetaPlan(p) {
+  if (!p.lado) return `<span class="etq cero">hoy no busca entradas</span>`;
+  return p.se_da_hoy ? `<span class="etq si">✓ se cumple hoy</span>` : `<span class="etq cero">no se cumple hoy</span>`;
+}
+function lado(p) { return p.lado === "compra" ? "▲ compra" : "▼ venta"; }
+function barraPar(regla, base, nombreRegla = "Esta regla") {
+  const b = x => `<div class="barra${x === base ? " base" : ""}"><i style="width:${Math.max(0, Math.min(100, x || 0))}%"></i></div>`;
+  return `<div class="par"><div class="fila"><span>${nombreRegla}</span>${b(regla)}<b class="num">${num(regla, 1)}&nbsp;%</b></div><div class="fila"><span>Cualquier día</span>${b(base)}<b class="num">${num(base, 1)}&nbsp;%</b></div></div>`;
+}
+function escalera(n, ahora) {
+  /* Los niveles de la regla sobre una recta: stop, entrada, objetivos y el precio
+     de ahora. Cada rótulo busca un renglón libre (dos arriba y dos abajo) para no
+     montarse sobre el de al lado, y en los bordes se alinea hacia adentro. */
+  const ancho = anchoUtil(), alto = 100, izq = 4, der = 4, eje = 50, letra = 6.7;
+  const marcas = [["stop", n.stop, "var(--mal)"], ["entrada", n.entrada, "var(--tinta2)"], ...n.objetivos.map(o => [`${num(o.veces, 0)}R`, o.precio, "var(--bien)"])];
+  if (ahora) marcas.push(["ahora", ahora, "var(--oro)"]);
+  marcas.sort((a, b) => a[1] - b[1]);
+  const vals = marcas.map(m => m[1]);
+  const min = Math.min(...vals), max = Math.max(...vals), pad = (max - min) * 0.04 || 1;
+  const X = v => izq + (ancho - izq - der) * (v - min + pad) / (max - min + 2 * pad);
+  const renglones = [16, 84, 32, 68], libre = renglones.map(() => -Infinity);
+  let svg = `<svg viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Niveles de la regla: ${marcas.map(m => `${m[0]} ${num(m[1])}`).join(", ")}">`;
+  svg += `<line x1="${izq}" x2="${ancho - der}" y1="${eje}" y2="${eje}" stroke="var(--linea2)" stroke-width="2"/>`;
+  for (const [nombre, v, color] of marcas) {
+    const x = X(v), rotulo = `${nombre} ${num(v, 0)}`, w = rotulo.length * letra;
+    let desde = x - w / 2, ancla = "middle", tx = x;
+    if (desde < izq) { desde = izq; ancla = "start"; tx = izq; }
+    if (desde + w > ancho - der) { desde = ancho - der - w; ancla = "end"; tx = ancho - der; }
+    let r = libre.findIndex(fin => fin + 6 <= desde);
+    if (r < 0) r = libre.indexOf(Math.min(...libre));
+    libre[r] = desde + w;
+    const y = renglones[r], arriba = y < eje;
+    svg += `<line x1="${x}" x2="${x}" y1="${arriba ? y + 4 : eje - 8}" y2="${arriba ? eje + 8 : y - 12}" stroke="${color}" stroke-width="${nombre === "ahora" ? 2 : 3}"${nombre === "ahora" ? ' stroke-dasharray="3 2"' : ""}/>`;
+    svg += `<text x="${tx}" y="${y}" text-anchor="${ancla}" style="fill:${color}">${rotulo}</text>`;
+  }
+  return svg + "</svg>";
+}
+function tarjetaPlan(p) {
+  const n = p.niveles;
+  let html = `<div class="tarjeta"><div class="cabeza"><b>${esc(p.nombre)}</b>${etiquetaPlan(p)}</div>
+    <p class="chico">${esc(p.guia)} · ${p.fichas.map(i => `[${i}]`).join(" ")}${p.lado ? ` · <b>${lado(p)}</b>` : ""} · ${esc(p.por_que)}</p>`;
+  if (p.condiciones.length) {
+    html += `<ul class="chequeo">${p.condiciones.map(c => `<li class="${c.cumple ? "si" : "no"}"><b>${c.cumple ? "✓" : "✗"}</b><span>${esc(c.texto)} <span class="chico num">${esc(c.valor)}</span></span></li>`).join("")}</ul>`;
+  }
+  if (p.falta.length) html += `<p><b>Le falta:</b> ${esc(p.falta.join("; "))}.</p>`;
+  if (n) {
+    html += `<h3>${n.hipotetico ? "Si se cumpliera hoy, la regla pondría" : "Los niveles de la regla"}</h3>${escalera(n, F.precio.en_curso ? F.precio.en_curso.precio : null)}
+    <div class="envoltura"><table><tr><th>Referencia (cierre)</th><th>Stop</th>${n.objetivos.map(o => `<th>Objetivo ${num(o.veces, 0)}R</th>`).join("")}</tr>
+    <tr><td class="num">${num(n.entrada)}</td><td class="num baja">${num(n.stop)}</td>${n.objetivos.map(o => `<td class="num sube">${num(o.precio)}</td>`).join("")}</tr></table></div>
+    <p class="chico">Riesgo <b class="num">${num(n.riesgo_onza)}</b> USD por onza: es lo que arriesga el lote mínimo (0,01). Para que eso sea el 1 % de la cuenta, hace falta una de <b class="num">${num(n.capital_para_1pct, 0)}</b> USD. La entrada de verdad sería la apertura del día siguiente, no el cierre.</p>`;
+  } else if (p.lado && !p.se_da_hoy) {
+    html += `<p class="chico">El stop de esta regla va más allá de la vela del día de la señal: mientras la señal no aparezca, no hay niveles que dar.</p>`;
+  }
+  for (const x of p.historia) {
+    const plural = p.lado === "compra" ? "compras" : "ventas";
+    html += `<h3>Sus ${plural} en la historia <span class="chico">(desde ${fecha(x.desde)}, objetivo a ${num(x.veces, 0)} veces el riesgo)</span></h3>`;
+    if (!x.casos) { html += `<p>Ninguna.</p>`; continue; }
+    html += `<p class="chico">De cada 100, en cuántas el precio tocó primero el objetivo que el stop:</p>${barraPar(x.objetivo_primero, x.base_objetivo_primero)}
+      <p class="chico"><span class="num">${x.casos}</span> casos · resultado medio <span class="num ${clase(x.media)}">${sgn(x.media)}</span> por operación, contra <span class="num">${sgn(x.base_media)}</span> de entrar cualquier día con la misma salida.${x.pocos ? " <b>Son muy pocos casos para sacar conclusiones: hacen falta 30.</b>" : ""}</p>`;
+  }
+  return html + "</div>";
+}
+function seccionEntradas() {
+  const e = F.entradas;
+  if (!e) return `${cabecera()}<p>No hay datos para las posibles entradas.</p>`;
+  const d = e.dias_como_hoy;
+  return `${cabecera()}
+  <h2>Posibles entradas hoy <span class="chico">(con el cierre del <span class="nw">${fecha(e.fecha)}</span>)</span></h2>
+  <div class="aviso"><b>Ojo:</b> ${esc(e.aviso)}</div>
+  ${e.planes.map(tarjetaPlan).join("")}
+  ${d ? `<h2>Qué pasó después de días como hoy</h2><div class="tarjeta">
+    <p>${esc(d.descripcion)}: <span class="num">${num(d.dias, 0)}</span> días desde ${fecha(d.desde)}, en <span class="num">${d.episodios}</span> episodios.</p>
+    ${d.horizontes.map(x => `<h3>A ${x.sesiones} sesiones</h3>
+      <p>En promedio <b class="num ${clase(x.media)}">${sgn(x.media)}</b> <span class="chico">(margen ${conSigno(x.bajo)} a ${conSigno(x.alto)}&nbsp;%)</span>, contra <span class="num">${sgn(x.base_media)}</span> de un día cualquiera.</p>
+      <p class="chico">De cada 100 veces, en cuántas subió:</p>${barraPar(x.sube_pct, x.base_sube_pct, "Días como hoy")}`).join("")}
+    <p>${[...new Set(d.horizontes.map(x => x.veredicto))].map(etiquetaVeredicto).join(" ")}</p>
+    <p class="chico">Se entra a la apertura del día siguiente y se sale al cierre de ese plazo. Un episodio es una racha: diez días seguidos así cuentan como un caso, no como diez. Hacen falta 30 episodios para concluir, y el margen lleva la corrección por mirar ${d.horizontes.length} plazos a la vez.</p></div>` : ""}
+  <p class="chico">Para medir su propio stop y su objetivo con la volatilidad de hoy: <span class="num">python -m mercados.oro riesgo --capital 1000 --riesgo 1 --stop ${num(F.riesgo.stop_atr ? F.riesgo.stop_atr.stop_usd : 100, 0)}</span></p>`;
 }
 
 function etiquetaRegla(f) {
@@ -326,7 +466,7 @@ function seccionFuentes() {
 }
 
 /* ---------------------------------------------------------------- navegación */
-const SECCIONES = [["hoy", "Hoy", seccionHoy], ["factores", "Factores", seccionFactores], ["estrategias", "Estrategias", seccionEstrategias], ["riesgo", "Riesgo", seccionRiesgo], ["fuentes", "Fuentes", seccionFuentes]];
+const SECCIONES = [["hoy", "Hoy", seccionHoy], ["entradas", "Entradas", seccionEntradas], ["factores", "Factores", seccionFactores], ["estrategias", "Estrate&shy;gias", seccionEstrategias], ["riesgo", "Riesgo", seccionRiesgo], ["fuentes", "Fuentes", seccionFuentes]];
 let actual = "hoy";
 function ir(clave) {
   const s = SECCIONES.find(x => x[0] === clave) || SECCIONES[0];
@@ -337,15 +477,23 @@ function ir(clave) {
   const m = document.getElementById("modo");
   if (m) m.onclick = () => {
     const raiz = document.documentElement;
-    const oscuro = raiz.dataset.theme ? raiz.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    raiz.dataset.theme = oscuro ? "light" : "dark";
-    try { localStorage.setItem("oro-tema", raiz.dataset.theme); } catch (e) {}
+    tema((raiz.dataset.theme || "dark") === "dark" ? "light" : "dark");
+    try { localStorage.setItem(CLAVE_TEMA, raiz.dataset.theme); } catch (e) {}
   };
+  document.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => ir(b.dataset.ir)));
   window.scrollTo(0, 0);
 }
 document.getElementById("nav").replaceChildren(h(SECCIONES.map(([k, n]) => `<button type="button" data-s="${k}">${n}</button>`).join("")));
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => ir(b.dataset.s)));
-try { const t = localStorage.getItem("oro-tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+/* Clave nueva con el azul: quien había escogido el claro con los colores viejos
+   vuelve a ver la página nueva en azul noche. */
+const CLAVE_TEMA = "oro-tema-azul";
+function tema(t) {
+  document.documentElement.dataset.theme = t;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = t === "light" ? "#f4f7fc" : "#0b1220";
+}
+try { const t = localStorage.getItem(CLAVE_TEMA); if (t) tema(t); } catch (e) {}
 let inicial = "hoy"; try { inicial = localStorage.getItem("oro-seccion") || "hoy"; } catch (e) {}
 ir(inicial);
 let espera = null;

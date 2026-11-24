@@ -24,6 +24,7 @@ MEDIDAS_CONOCIDAS = {
     "riesgo:tamano",
     "riesgo:movimientos",
     "riesgo:plan",
+    "regimen",
 }
 
 

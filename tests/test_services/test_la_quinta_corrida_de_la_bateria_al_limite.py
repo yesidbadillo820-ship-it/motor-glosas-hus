@@ -266,8 +266,13 @@ class TestLaRespuestaQueTrajoLaFormulaNoSeBota:
         r, _recibido = _correr(monkeypatch, "L005", [ESCRITOS["L005"], niega])
         assert "NO EXISTE DIFERENCIA ALGUNA" not in r.dictamen
         assert "SE RECHAZA LA OBJECIÓN POR DIFERENCIA DE CANTIDADES" in r.dictamen
-        # Sin la fórmula y sin negar: LISTO con REVISAR. Es la pregunta P-186.
-        assert not r.bloqueado_para_radicar
+        # Sin la fórmula y sin negar: NO LISTO desde P-186 (PN-77, 23-11-2026; Yesid:
+        # «NO LISTO»). Antes salía LISTO con REVISAR.
+        assert r.bloqueado_para_radicar
+        assert (
+            "No dice qué hará el hospital si se confirma lo que precisa la entidad (la fórmula del 30-09)"
+            in (r.motivos_bloqueo or [])
+        )
         assert r.accion_ia == "REVISAR"
 
 

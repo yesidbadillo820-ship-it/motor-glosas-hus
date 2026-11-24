@@ -32,6 +32,14 @@ suelta: medido con las mismas imágenes, **38 MB planos** con 50, 150 y 300
 páginas. Además permite escribir el GI encima, que con Pillow no se podía.
 
 Requiere reportlab (ya está en requirements.txt).
+
+23-11-2026 — TODOS LOS GI CON ESTE FORMATO. Yesid, con el GI-33-5738-2026 en la mano:
+«que todos los GI que saquemos ya sean por comandos o por el motor [...] tenga asi
+este mismo formato que se vean asi, con caractula con numero de factura asi bien
+organizado». `consolidar_pdfs()` hace lo mismo con PDF (uno por factura) en vez de
+pantallazos: la misma carátula y, al pie de cada hoja, el GI y la factura y «Página N
+de M». Lo usa el GI del motor (`tools/carpeta_gi_gr.py`, `<GI>_SOPORTES.pdf`), y el
+robot del lote del Dispensario usa `consolidar()` (G-53).
 """
 
 from __future__ import annotations
@@ -110,18 +118,28 @@ def factura_de(ruta: Path) -> str:
     return m.group(1).upper() if m else ""
 
 
-def _caratula(c, gi: str, total: int, ancho: float, alto: float) -> None:
+def _caratula(
+    c,
+    gi: str,
+    total: int,
+    ancho: float,
+    alto: float,
+    titulo: str = "EVIDENCIAS DE RESPUESTA EN EL PORTAL",
+    detalle: str = "",
+) -> None:
+    """La carátula del GI (la del GI-33-5738-2026): el código, qué trae, el hospital,
+    cuántos folios y la fecha."""
     y = alto - 150
     c.setFont("Helvetica-Bold", 26)
     c.drawCentredString(ancho / 2, y, gi)
     y -= 46
     c.setFont("Helvetica", 14)
-    c.drawCentredString(ancho / 2, y, "EVIDENCIAS DE RESPUESTA EN EL PORTAL")
+    c.drawCentredString(ancho / 2, y, titulo)
     y -= 22
     c.drawCentredString(ancho / 2, y, "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER")
     y -= 60
     c.setFont("Helvetica", 11)
-    c.drawCentredString(ancho / 2, y, f"{total} pantallazos de cierre, uno por factura")
+    c.drawCentredString(ancho / 2, y, detalle or f"{total} pantallazos de cierre, uno por factura")
     y -= 20
     c.drawCentredString(ancho / 2, y, f"Documento generado el {date.today().strftime('%d/%m/%Y')}")
     c.setFont("Helvetica-Oblique", 9)
@@ -181,9 +199,7 @@ def consolidar(paginas: list[Path], salida: Path, gi: str = "") -> int:
             continue
         if gi:
             c.setFont("Helvetica", 8)
-            fac = factura_de(p)
-            izq = f"{gi}   ·   {fac}" if fac else gi
-            c.drawString(MARGEN, MARGEN + 8, izq)
+            c.drawString(MARGEN, MARGEN + 8, _pie(gi, factura_de(p)))
             c.drawRightString(ancho - MARGEN, MARGEN + 8, f"Página {i} de {len(paginas)}")
         c.showPage()
         hechas += 1
@@ -200,6 +216,126 @@ def consolidar(paginas: list[Path], salida: Path, gi: str = "") -> int:
             print(f"    ... y {len(dañadas) - 15} mas")
         print("  Revise esas facturas antes de entregar el expediente.")
     return hechas
+
+
+def _pie(gi: str, factura: str) -> str:
+    return f"{gi}   ·   {factura}" if factura else gi
+
+
+def consolidar_pdfs(
+    documentos: list[tuple[str, Path]],
+    salida: Path,
+    gi: str,
+    titulo: str = "SOPORTES DE LA RESPUESTA A LAS GLOSAS",
+) -> tuple[int, int, list[tuple[Path, str]]]:
+    """Une PDF, uno por factura, en el formato del GI-33-5738-2026 (G-53): la
+    carátula y, al pie de cada hoja, el GI y la factura a la izquierda y «Página N
+    de M» a la derecha. Cada hoja se achica lo justo para dejar libre la franja del
+    pie: el pie no tapa nada del documento.
+
+    `documentos` va en el orden en que se quieren las facturas: [(«HUS554729»,
+    ruta del PDF)]. Nada de lo que traiga un PDF tumba el paquete, y todo se
+    devuelve en la lista de dañados, con lo que pasó, para que se diga cuál fue:
+    - si no se puede abrir, o pide clave para leerlo, queda por fuera;
+    - si una hoja no se deja copiar, en su lugar queda una hoja con el aviso y con
+      su pie, para que la numeración no se corra.
+
+    Devuelve (hojas escritas sin contar la carátula, facturas que entraron, dañados).
+    """
+    import io
+
+    try:
+        import pymupdf as fitz  # type: ignore[import-not-found]
+    except ImportError:  # PyMuPDF viejo
+        import fitz  # type: ignore[import-not-found,no-redef]
+    from reportlab.pdfgen import canvas
+
+    abiertos = []
+    dañados: list[tuple[Path, str]] = []
+    for factura, ruta in documentos:
+        try:
+            doc = fitz.open(str(ruta))
+            # 23-11-2026: un PDF con clave de apertura se abría, pero al copiar su
+            # hoja PyMuPDF decía «document closed or encrypted» y se caía todo el
+            # paquete. Se prueba la clave vacía; si no basta, queda por fuera.
+            if doc.needs_pass and not doc.authenticate(""):
+                doc.close()
+                dañados.append((Path(ruta), "pide clave para abrirlo: quedó por fuera"))
+                continue
+            if doc.page_count == 0:
+                raise ValueError("no tiene hojas")
+            abiertos.append((factura, doc))
+        except Exception as e:  # noqa: BLE001 — un PDF dañado no tumba el paquete
+            motivo = str(e).split("\n")[0][:80]
+            dañados.append((Path(ruta), f"no se pudo abrir ({motivo}): quedó por fuera"))
+    if not abiertos:
+        return 0, 0, dañados
+    total = sum(doc.page_count for _, doc in abiertos)
+
+    # La carátula, del tamaño de la primera hoja (la misma de los pantallazos).
+    r0 = abiertos[0][1][0].rect
+    tapa = io.BytesIO()
+    c = canvas.Canvas(tapa, pagesize=(r0.width, r0.height))
+    facturas = len(abiertos)
+    _caratula(
+        c,
+        gi,
+        total,
+        r0.width,
+        r0.height,
+        titulo=titulo,
+        detalle=f"{facturas} {'factura' if facturas == 1 else 'facturas'}, "
+        f"{total} {'folio' if total == 1 else 'folios'}: el de cada factura, en orden",
+    )
+    c.save()
+
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    nuevo = fitz.open()
+    nuevo.insert_pdf(fitz.open("pdf", tapa.getvalue()))
+    n = 0
+    for factura, doc in abiertos:
+        for pno in range(doc.page_count):
+            n += 1
+            try:
+                w, h = doc[pno].rect.width, doc[pno].rect.height
+            except Exception:  # noqa: BLE001 — la hoja no se deja leer: tamaño carta
+                w, h = r0.width, r0.height
+            hoja = nuevo.new_page(width=w, height=h)
+            # El pie va PRIMERO. Si el trámite trae su propia letra con el mismo nombre
+            # («helv», la que pone PyMuPDF), escribir el pie después de pegar la hoja
+            # reusaba esa letra sin anotarla en la hoja, y las tildes salían mal
+            # («PÆgina»). Escrito antes, el pie tiene su letra y la hoja la suya.
+            base = h - (MARGEN + 8)
+            hoja.insert_text((MARGEN, base), _pie(gi, factura), fontsize=8, fontname="helv")
+            derecha = f"Página {n} de {total}"
+            largo = fitz.get_text_length(derecha, fontname="helv", fontsize=8)
+            hoja.insert_text((w - MARGEN - largo, base), derecha, fontsize=8, fontname="helv")
+            try:
+                # Lo de arriba del pie: el documento entero, achicado y centrado.
+                hoja.show_pdf_page(fitz.Rect(0, 0, w, h - (MARGEN + ALTO_PIE - 6)), doc, pno)
+            except Exception as e:  # noqa: BLE001 — una hoja mala no tumba el paquete
+                motivo = str(e).split("\n")[0][:80]
+                hoja.insert_text(
+                    (MARGEN, MARGEN + 40),
+                    f"La hoja {pno + 1} del trámite de {factura} no se pudo copiar aquí.",
+                    fontsize=12,
+                    fontname="helv",
+                )
+                hoja.insert_text(
+                    (MARGEN, MARGEN + 60),
+                    "Revise el PDF original del trámite.",
+                    fontsize=12,
+                    fontname="helv",
+                )
+                ruta = Path(getattr(doc, "name", "") or factura)
+                dañados.append(
+                    (ruta, f"la hoja {pno + 1} no se pudo copiar ({motivo}): quedó el aviso")
+                )
+    nuevo.save(str(salida), garbage=3, deflate=True)
+    nuevo.close()
+    for _, doc in abiertos:
+        doc.close()
+    return n, len(abiertos), dañados
 
 
 def main(argv: list[str] | None = None) -> int:

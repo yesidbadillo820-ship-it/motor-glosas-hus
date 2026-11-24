@@ -143,10 +143,20 @@ _INDICES_HISTORIAL = [
     ("ix_historial_factura", "factura"),
     ("ix_historial_workflow_state", "workflow_state"),
     ("ix_historial_numero_radicado", "numero_radicado"),
+    ("ix_historial_responde_concepto", "responde_concepto_id"),
 ]
 
 SQL_INDICE_FACTURA_NORMALIZADA = (
     "CREATE INDEX IF NOT EXISTS ix_historial_factura_norm ON historial (upper(trim(factura)))"
+)
+
+# 23-11-2026 (T4.2 del encargo): el orden de la bandeja, con las MISMAS tres partes
+# del ORDER BY de `bandeja_glosas.lista`. Es el mismo Index() de
+# GlosaRecord.__table_args__ («ix_glosa_orden_bandeja»), que lo crea en las bases nuevas.
+SQL_INDICE_ORDEN_BANDEJA = (
+    "CREATE INDEX IF NOT EXISTS ix_glosa_orden_bandeja ON historial ("
+    "coalesce(fecha_recepcion, fecha_radicacion_factura) IS NULL, "
+    "coalesce(fecha_recepcion, fecha_radicacion_factura), id DESC)"
 )
 
 # El chequeo de motores duplicados corre UNA vez por proceso: en las pruebas
@@ -444,6 +454,9 @@ async def lifespan(app: FastAPI):
         ("veredicto_huella", "VARCHAR(64)"),
         # Cómo se calificó (30-10-2026): vacío al analizar, LOTE_SIN_IA después.
         ("veredicto_origen", "VARCHAR(20)"),
+        # El concepto de la glosa del libro que contesta (23-11-2026, PN-82).
+        # Las glosas viejas quedan vacías.
+        ("responde_concepto_id", "INTEGER"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:
@@ -708,6 +721,22 @@ async def lifespan(app: FastAPI):
         except Exception:
             pass
         logger.warning(f"MIGRACIÓN índice ix_historial_factura_norm: {e}")
+    # El del orden de la bandeja (T4.2 del encargo del 23-11-2026), también de
+    # expresiones. Solo acelera la lectura: no cambia ningún dato.
+    try:
+        if (
+            _tiene_tabla("historial")
+            and _tiene_columna("historial", "fecha_recepcion")
+            and _tiene_columna("historial", "fecha_radicacion_factura")
+        ):
+            db.execute(text(SQL_INDICE_ORDEN_BANDEJA))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice ix_glosa_orden_bandeja: {e}")
 
     # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
     # enviar cruza `preaud_fuente_radicacion` contra `preaud_facturas` por
