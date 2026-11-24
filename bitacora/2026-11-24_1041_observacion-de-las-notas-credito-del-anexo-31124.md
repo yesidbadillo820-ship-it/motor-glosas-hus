@@ -137,8 +137,12 @@ PowerShell para la sesión normal, solo de lectura del servidor. El bloque:
 Las 134 carpetas que ya se habían listado traen un solo `nc…pdf`; las de las 22
 notas corregidas no se habían listado.
 
+**Corrido en el PC (24-11):** «RESUMEN: 156 de 156 PDF copiados (11.7 MB) en
+D:\USUARIO CARTERA\Documents\NOTAS_CREDITO_31124\PDF_NOTAS_CREDITO». No hubo
+ninguna excepción: cada carpeta tenía un solo PDF de la nota, también las de
+las 22 notas corregidas.
+
 #### PENDIENTE
-- Que Yesid corra el bloque de los PDF y diga si salieron los 156.
 - Que Yesid diga si se pone en la F el número correcto de las 22 notas. Se le
   ofreció; no se hizo sin su orden.
 - Que decida si importan para la ADRES las 44 notas de saneamiento con el
