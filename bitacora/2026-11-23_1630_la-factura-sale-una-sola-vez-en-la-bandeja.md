@@ -126,14 +126,37 @@ HUS0000541592) y dejó de contarse aparte. Quedan 2.260 ($ 504.317.633) para
   siempre: el motor la llama «RESPUESTA A GLOSA» y la trata como la primera.
   Ahora dice «Respuesta a la glosa».
 
+**En el PC, después de fusionar (23-11, 17:18).** Yesid fusionó el #1258, corrió
+el autodespliegue y luego las dos herramientas.
+
+La de la aseguradora, primero solo leyendo:
+
+| Glosas guardadas como «SURA EPS» | Cuántas | Plata |
+|---|---|---|
+| Quedan como SEGUROS DE VIDA SURAMERICANA S.A. (la ARL) | 10 | |
+| Quedan como SEGUROS GENERALES SURAMERICANA S. A. (el SOAT) | 4 | |
+| En total | 14 | $ 21.882.918 |
+
+- **El piloto:** la GL-1806 (factura HUS0000539419) quedó «SEGUROS DE VIDA
+  SURAMERICANA S.A.».
+- **Con `--arreglar` (17:22):** las otras 13 quedaron con su nombre, entre ellas
+  la #9444. No queda ninguna guardada como «SURA EPS» siendo aseguradora. Se puede
+  devolver con `--deshacer`.
+- El SOAT queda con el nombre de su tercero, sin «SOAT UVB», que es como lo
+  importa el libro desde el 17-11. El motor lo trata como aseguradora (SEGUROS) y
+  ya no como la EPS.
+
+La de PN-62, con `--arreglar`:
+- 2.260 glosas del concepto dejaron de contarse aparte, por $ 504.317.633.
+- 2.141 respuestas pasaron a su concepto.
+- Quedan 5 que no se tocan: 4 son de otra factura que su concepto y 1 tiene otro
+  código.
+- Las glosas viejas de SURA no estaban ahí, porque no traen el número del
+  concepto. Se ocultan al volver a analizar la factura.
+
 #### PENDIENTE
-- **Que Yesid fusione el PR** y actualice el motor (`autodeploy_motor_local.cmd YA`).
-- **En el PC, con su orden, y en este orden:**
-  1. `tools\aseguradora_guardada_como_eps.py`, primero solo leyendo, luego
-     `--piloto` y luego `--arreglar`. Así la #9444 queda a nombre de la ARL.
-  2. `tools\concepto_en_su_glosa_del_libro.py --arreglar`. Pasa las 2.141
-     respuestas que faltan a su concepto, y deja de contar aparte $ 504 millones.
-  3. Volver a analizar la HUS0000574652 con «Analizar todos». En la bandeja debe
+- **Lo que sigue en el PC:**
+  1. Volver a analizar la HUS0000574652 con «Analizar todos». En la bandeja debe
      quedar solo la #9444, a nombre de SEGUROS DE VIDA SURAMERICANA y con la
      etapa «Respuesta a la glosa».
 - **No radicar el PDF consolidado que se bajó hoy de la HUS0000574652.** Su
