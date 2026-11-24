@@ -615,3 +615,49 @@ class TestLoRatificadoDentroDeUnRenglonAceptado:
     def test_sin_aceptacion_no_se_quita_nada(self):
         texto = "EN CONCILIACION SE RATIFICA GLOSA POR $96.838"
         assert herramienta.sin_lo_ratificado(texto) == (texto, [])
+
+
+class TestLaHojaOcultaNoSeLlena:
+    """Oct-2026 (_1): el área dejó oculta la hoja vieja «FORMATO» (139 filas) y
+    trabajó en «FORMATO (2)» (267 filas por ítem), visible y activa. En el
+    orden del libro la oculta va primero, y la herramienta la llenaba a ella."""
+
+    def _libro(self):
+        wb = _fo18([TestElFormatoGfiCarFo18.ACTA])
+        vieja = wb["FORMATO"]
+        nueva = wb.copy_worksheet(vieja)
+        nueva.title = "FORMATO (2)"
+        vieja.sheet_state = "hidden"
+        wb.active = wb.index(nueva)
+        return wb
+
+    def test_las_visibles_van_primero_con_la_activa_adelante(self):
+        wb = self._libro()
+        assert [ws.title for ws in herramienta.hojas_en_orden(wb)] == ["FORMATO (2)", "FORMATO"]
+        ws, _, _ = localizar_hoja_y_encabezados(wb)
+        assert ws.title == "FORMATO (2)"
+
+    def _correr(self, tmp_path, monkeypatch, *extra):
+        self._libro().save(tmp_path / "fo18.xlsx")
+        renglones = [("HUS0000900001", 449576, 352738, 904, datetime(2026, 7, 1), CONCEPTO_904)]
+        _circularizacion(renglones, [(904, "IVAN ARCINIEGAS")]).save(tmp_path / "circ.xlsx")
+        salida = tmp_path / "salida.xlsx"
+        argv = ["x", str(tmp_path / "fo18.xlsx"), str(tmp_path / "circ.xlsx"), str(salida), *extra]
+        monkeypatch.setattr(sys, "argv", argv)
+        herramienta.main()
+        return openpyxl.load_workbook(salida)
+
+    def test_se_llena_la_visible_y_la_oculta_queda_igual(self, tmp_path, monkeypatch):
+        wb = self._correr(tmp_path, monkeypatch)
+        assert wb["FORMATO (2)"]["W8"].value.startswith("EN CONCILIACION ESE HUS ACEPTA")
+        assert wb["FORMATO"]["W8"].value == " "
+        assert wb["FORMATO"].sheet_state == "hidden"
+
+    def test_con_hoja_se_trabaja_la_que_se_pide(self, tmp_path, monkeypatch):
+        wb = self._correr(tmp_path, monkeypatch, "--hoja=FORMATO")
+        assert wb["FORMATO"]["W8"].value.startswith("EN CONCILIACION ESE HUS ACEPTA")
+        assert wb["FORMATO (2)"]["W8"].value == " "
+
+    def test_una_hoja_que_no_existe_se_dice_claro(self):
+        with pytest.raises(SystemExit, match="no tiene la hoja"):
+            localizar_hoja_y_encabezados(self._libro(), "FORMATO (3)")
