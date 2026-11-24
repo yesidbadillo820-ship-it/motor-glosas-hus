@@ -8610,6 +8610,13 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   el motor le ofrece a la IA en toda glosa CL, ¿se puede afirmar sin saber si la
   entidad tuvo ese concepto? *Mientras tanto:* como está. *(14-10-2026 · batería
   b5dd0fd1, L05 · decide Yesid)*
+  - *24-11-2026 (lo propuso Claude):* volvió a salir, ahora en la HUS0000574652
+    (SURA ARL, CL0801). El escrito dice que la Res. 2284 de 2023 «exige un informe
+    de par académico o auditor médico de la misma especialidad». El articulado
+    de la Res. 2284 que se pudo leer no dice nada de eso, y el motor no tiene el
+    texto del Anexo 3. Propuesta: quitar esa orden del prompt
+    (`glosa_ia_prompts.py`) hasta tener el texto que la respalde.
+    `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`
 - **P-64 · El artículo que no existe, dicho sin su número.** La batería exige que
   el escrito nombre el artículo 30 y diga que la Ley 1751 llega hasta el 26 (el
   «dilo así» del 01-10). ¿Basta con «cita un artículo inexistente de la Ley
