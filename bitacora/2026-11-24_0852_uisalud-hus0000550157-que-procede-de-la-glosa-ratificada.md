@@ -92,6 +92,10 @@ no van al repositorio porque llevan datos de la paciente:
   quedaron entre corchetes.
 - `ANEXOS_SOPORTES_UISALUD_HUS0000550157.pdf`, de 37 páginas: solo las hojas
   citadas, con un índice. Cada hoja dice de qué archivo sale y su página.
+- Después pidió «el informe corto detallado con lo que vamos a llevar a la mesa»:
+  `RESUMEN_MESA_UISALUD_HUS0000550157_24112026.docx`, de 2 hojas, con la misma
+  propuesta, la tabla renglón por renglón, la troponina (a favor y en contra), los
+  insumos y lo que va al acta. Sin datos de la paciente.
 
 **Lo que se leyó hoy en la fuente, y lo que cambió por eso:**
 - **El art. 87 del Decreto 2423, completo** (normograma de la Supersalud). Dice lo
