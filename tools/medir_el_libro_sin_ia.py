@@ -93,12 +93,10 @@ def salida_por_defecto() -> Path:
 # El texto de la pantalla (static/index.html), en Python
 # ─────────────────────────────────────────────────────────────────────────
 def pesos(valor: Any) -> str:
-    """Como `fmtCOP` de la pantalla: «$ 1.012.500»."""
-    try:
-        v = round(float(valor or 0))
-    except (TypeError, ValueError):
-        v = 0
-    return "$ " + f"{v:,}".replace(",", ".")
+    """Como `fmtCOP` de la pantalla: «$ 1.012.500». Es el formato del papel."""
+    from app.services.dictamen_pdf import formatear_cop
+
+    return formatear_cop(valor)
 
 
 def texto_del_concepto(c: Any) -> str:
@@ -425,6 +423,11 @@ def base_del_motor(repo: Path, indicada: str) -> Path:
     )
 
 
+def archivo_de_la_base(url: str) -> Path:
+    """De `sqlite:///C:/…/motor.db` al archivo."""
+    return Path(url.replace("sqlite:///", "", 1)).resolve()
+
+
 def copiar_la_base(origen: Path, destino: Path) -> None:
     """Copia consistente aunque el motor esté escribiendo (copia de seguridad de SQLite)."""
     for sufijo in ("", "-wal", "-shm", "-journal"):
@@ -500,7 +503,7 @@ def correr(args: argparse.Namespace) -> int:
         raise SystemExit("La base del motor ya estaba abierta: no se corre nada.")
     import app.database as database
 
-    usada = Path(str(database.engine.url).replace("sqlite:///", "", 1)).resolve()
+    usada = archivo_de_la_base(str(database.engine.url))
     if usada != copia.resolve():
         raise SystemExit(f"El motor no quedó apuntando a la copia ({usada}).")
 
