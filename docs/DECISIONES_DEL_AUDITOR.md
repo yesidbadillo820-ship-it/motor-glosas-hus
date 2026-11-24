@@ -750,6 +750,28 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(23-11-2026 · chat de ese día · `tools/evidencias_a_pdf.py`,
   `tools/carpeta_gi_gr.py`, `tools/glosas_dispensario/bot_lote_dispensario.py`)*
+- **G-54 · En la nube, Claude corre sin preguntar lo del trabajo diario; en el PC
+  sigue pidiendo permiso.** Yesid, 24-11-2026: «permitir a todo». Se le preguntó
+  qué dejar permitido y escogió «Lo del trabajo diario (Recomendado)»:
+  - git add, commit y push normales;
+  - la batería (`scripts/verificar.sh`, pytest, ruff);
+  - los scripts de `tools/`.
+
+  Quedan prohibidos push --force, fusionar PR, leer las claves y usar agentes.
+  - *Cómo quedó (lo armó Claude):* un gancho, `.claude/hooks/permitir_en_la_nube.py`,
+    que solo actúa en la nube (`CLAUDE_CODE_REMOTE=true`). Una regla `allow` en
+    `.claude/settings.json` habría valido también en el PC, donde la sesión local
+    pide permiso antes de cada comando y los robots de los portales solo corren
+    con la orden de Yesid.
+  - Lo prohibido va en `permissions.deny` y vale en la nube y en el PC:
+    - push --force o a `motor-glosas`, y borrar ramas;
+    - fusionar un PR o dejarle la fusión automática;
+    - leer `.env`, `config/entidades.credenciales.json` y `data/github_token.txt`;
+    - los agentes y flujos (G-38).
+  - → *Sin preguntar:* así. Un permiso nuevo que valga para todas las sesiones se
+    pregunta antes.
+
+  *(24-11-2026 · chat de ese día · `.claude/settings.json`)*
 
 ### Ya no se hace (cambiado después)
 
