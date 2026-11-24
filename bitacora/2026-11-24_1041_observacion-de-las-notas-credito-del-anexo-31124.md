@@ -121,7 +121,24 @@ OBSERVACIONES Y VALORES.xlsx»:
 - La única diferencia es la fila 56, HUS311535, nota 322170: la nota vale
   $3.351.412,50 y lo reclamado es $3.351.413.
 
+**Los PDF de las notas (24-11, tarde).** Yesid pidió, con la lista de las 148
+facturas (la misma del ANEXO y en el mismo orden): «me traigas solo el PDF de la
+nota credito que se realizo a estas facturas». Se le dio un bloque de
+PowerShell para la sesión normal, solo de lectura del servidor. El bloque:
+- copia **156 PDF**: uno por factura, y dos en las 8 facturas que tienen nota 1
+  (de 2025) y nota 2 (de 2026);
+- en las 22 facturas con la F equivocada, trae la nota correcta;
+- los saca de la carpeta exacta de cada nota (`<AAAAMM>\FACTURAS_NOTA\<nota>\nc…pdf`;
+  202607, y 202507 para las «212…»);
+- los deja en `D:\USUARIO CARTERA\Documents\NOTAS_CREDITO_31124\PDF_NOTAS_CREDITO\`,
+  nombrados `NC_<nota>_<factura>.pdf` como manda DS-23;
+- deja un reporte, `PDF_NOTAS_CREDITO_reporte.csv`.
+
+Las 134 carpetas que ya se habían listado traen un solo `nc…pdf`; las de las 22
+notas corregidas no se habían listado.
+
 #### PENDIENTE
+- Que Yesid corra el bloque de los PDF y diga si salieron los 156.
 - Que Yesid diga si se pone en la F el número correcto de las 22 notas. Se le
   ofreció; no se hizo sin su orden.
 - Que decida si importan para la ADRES las 44 notas de saneamiento con el
