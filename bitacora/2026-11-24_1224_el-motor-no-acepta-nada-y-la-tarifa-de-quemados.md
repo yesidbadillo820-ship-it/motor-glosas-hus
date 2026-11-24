@@ -83,12 +83,12 @@ NUEVA EPS.
 - El acuerdo escaneado y la Resolución 159 no los leyó Claude. El texto es el de
   los correos del HUS que los citan. Si Yesid sube
   `TARIFA_106M02_ESCANEADOS.pdf`, se confirma.
-- El análisis agrupado (MG-24): en construcción, PR aparte.
+- El análisis agrupado (MG-24) va en el mismo PR: `bitacora/2026-11-24_1233_…`.
 
 #### LO QUE SIGUE
 - Que Yesid fusione el PR, corra `tools\autodeploy_motor_local.cmd YA` y analice
   SURA y PROTEGER con «⚡ Analizar todos», todo en «⚖ Defender».
-- Terminar el análisis agrupado (MG-24) para las facturas grandes.
+- Con el mismo PR, «⚡ Analizar todos» en las facturas grandes (FAMISANAR vence el 27-11).
 
 #### CHANGELOG
 - `app/services/soat_pleno_reconocido.py`:

@@ -3620,8 +3620,15 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     grupo también tiene que ser del mismo servicio; un renglón sin código o sin
     observación va solo; el PDF lleva una hoja por grupo, con la suma de los
     renglones.
-  - *Cómo va:* en construcción, en un PR aparte.
-  *(24-11-2026 · cuadro de preguntas del chat)*
+  - *Cómo quedó (lo construyó Claude, 24-11):*
+    - «⚡ Analizar todos» analiza un renglón por grupo, con el texto del grupo;
+    - el servidor (`/analizar/copiar-al-grupo`) le pasa la respuesta a los demás, cada
+      uno con su plata;
+    - el PDF lleva una hoja por grupo;
+    - «Refinar» pasa el cambio al grupo.
+    Detalle en la bitácora.
+  *(24-11-2026 · cuadro de preguntas del chat ·
+  `bitacora/2026-11-24_1233_analizar-todos-una-vez-por-glosa-igual.md`)*
 - **MG-25 · Desde el motor no se acepta nada, ni total ni parcial.** Yesid,
   24-11-2026, cuando Claude propuso aceptar $ 465.300 de la HUS0000574344
   (PROTEGER) y las dos VDRL de la HUS0000574652 (SURA, $ 53.400): «desde el motor

@@ -14555,6 +14555,70 @@ function _loteClave(g){
   return g.concepto_id != null ? ('c' + g.concepto_id) : ('g' + g.id);
 }
 
+// ═══ «Analizar todos» una vez por glosa igual (MG-24, 24-11-2026) ═══
+// Yesid, a «¿Cómo quiere que el motor responda los renglones con la misma
+// glosa?»: «Una vez por glosa igual (Recomendado)». La HUS0000574344 tardó 10
+// minutos en 3 conceptos; las 15 facturas del 17-11 son unos 2.000 renglones y
+// unas 445 glosas distintas. El lote analiza un renglón por grupo, con todos
+// sus servicios y el valor del grupo, y el servidor le pasa la respuesta a los
+// demás renglones (/analizar/copiar-al-grupo), cada uno con su plata.
+// La regla del grupo es la del servidor (`respuesta_del_concepto.llave_del_grupo`):
+// la misma glosa del libro, el mismo código, la misma observación y, en las de
+// tarifa (TA), el mismo servicio. Solo los renglones en «⚖ Defender».
+function _loteObservacion(t){
+  return String(t || '').replace(/_x000D_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+}
+function _loteLlaveDelGrupo(g){
+  var codigo = String(g.codigo_glosa || '').trim().toUpperCase();
+  var obs = _loteObservacion(g.observacion_eps);
+  if(g.concepto_id == null || !codigo || !obs) return null;
+  var modo = (typeof paModoDeLaFila === 'function') ? paModoDeLaFila(_loteClave(g), g) : 'defender';
+  if(modo !== 'defender') return null;
+  var servicio = codigo.indexOf('TA') === 0 ? String(g.cups || '').trim().toUpperCase() : '';
+  return [g.id, codigo, obs, servicio].join('\u0001');
+}
+function _loteAgrupar(lista){
+  var porLlave = {}, salida = [];
+  lista.forEach(function(g){
+    g._gemelos = [];
+    var llave = _loteLlaveDelGrupo(g);
+    if(llave && porLlave[llave]){ porLlave[llave]._gemelos.push(g); return; }
+    if(llave) porLlave[llave] = g;
+    salida.push(g);
+  });
+  return salida;
+}
+function _textoDelGrupo(g, gemelos){
+  var MAX = 60;   // servicios nombrados en el texto; los demás se cuentan
+  var todos = [g].concat(gemelos || []);
+  var total = todos.reduce(function(a, x){ return a + (Number(x.valor_objetado) || 0); }, 0);
+  var servicios = [];
+  todos.forEach(function(x){
+    var s = ((x.cups ? 'CUPS ' + x.cups + ' ' : '') + (x.servicio || '')).trim();
+    if(s && servicios.indexOf(s) === -1) servicios.push(s);
+  });
+  var lista = servicios.slice(0, MAX).join('; ')
+    + (servicios.length > MAX ? '; y ' + (servicios.length - MAX) + ' servicios más' : '');
+  var partes = [];
+  if(g.codigo_glosa) partes.push(g.codigo_glosa);
+  if(g.nombre_glosa) partes.push(g.nombre_glosa);
+  partes.push('LA MISMA GLOSA EN ' + todos.length + ' RENGLONES DE LA FACTURA' + (lista ? ': ' + lista : ''));
+  if(total > 0) partes.push('Valor objetado: ' + fmtCOP(total));
+  if(g.observacion_eps) partes.push(g.observacion_eps);
+  return partes.filter(function(p){ return p && String(p).trim(); }).join(' - ');
+}
+async function _loteCopiarAlGrupo(glosaId, gemelos){
+  var r = await fetch('/analizar/copiar-al-grupo', {
+    method: 'POST',
+    headers: Object.assign({'Content-Type': 'application/json'}, authH()),
+    body: JSON.stringify({glosa_id: glosaId, conceptos: gemelos.map(function(x){ return x.concepto_id; })}),
+  });
+  var d = {};
+  try{ d = await r.json(); }catch(_){}
+  if(!r.ok) throw new Error(d.detail || ('el servidor contestó ' + r.status));
+  return d;
+}
+
 function _loteMarcar(g, n, estado, motivo){
   var L = window._lote;
   if(L && L.estados) L.estados[n] = estado;
@@ -14639,7 +14703,8 @@ function _correrLote(lista, previos){
   var caja = document.getElementById('f-factura-conceptos');
   if(caja) caja.style.display = 'block';
   lista.forEach(function(g){ _loteMarcar(g, g._lote_n, 'cola'); });
-  return procesarConceptosSecuencial(lista, 0, L.total, previos).finally(function(){
+  // MG-24: un análisis por glosa igual.
+  return procesarConceptosSecuencial(_loteAgrupar(lista), 0, L.total, previos).finally(function(){
     L.activo = false;
     L.actual = null;
     _lotePintarProgreso();
@@ -14680,7 +14745,12 @@ function responderTodosLosConceptos(){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
     return;
   }
-  if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\nEl sistema procesará cada uno y generará su dictamen individual.')) return;
+  var _analisis = _loteAgrupar(conceptos.slice()).length;
+  if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\n'
+    + (_analisis < conceptos.length
+      ? 'Los renglones con la misma glosa se analizan una sola vez: serán ' + _analisis
+        + ' análisis, y la respuesta de cada uno queda en todos los renglones de su glosa.'
+      : 'El sistema procesará cada uno y generará su dictamen individual.'))) return;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
@@ -14729,6 +14799,13 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
                     motivo: motivo || 'el motor no devolvió un dictamen' });
     _marcar(g, n, estado || 'fallo', motivo || 'el motor no devolvió un dictamen');
   }
+  // MG-24: los renglones del grupo de un concepto corren su misma suerte.
+  function _fallanLosGemelos(g, motivo, estado){
+    (g._gemelos || []).forEach(function(x){
+      fallidos++;
+      _anotarFalta(x, x._lote_n, motivo, estado);
+    });
+  }
   function _cajaDeLoQueFalto(lista){
     var escF = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
     var h = '<div class="lote-faltaron" style="margin:0 0 14px 0;padding:10px 12px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font-size:.85rem;">';
@@ -14757,9 +14834,12 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var key = g.concepto_id != null ? ('c'+g.concepto_id) : ('g'+g.id);
     cargarConceptoDeFactura(key);
     var editor = document.getElementById('f-glosa');
+    var gemelos = g._gemelos || [];
+    if(gemelos.length && editor) editor.value = _textoDelGrupo(g, gemelos);
     if(!editor || !editor.value || editor.value.trim().length < 15){
       fallidos++;
       _anotarFalta(g, n, 'el texto de la glosa quedó vacío o incompleto');
+      _fallanLosGemelos(g, 'su glosa es la misma del concepto ' + n + ', que no se pudo analizar');
       toast('⚠ Concepto '+n+'/'+total+' saltado', 'Texto insuficiente: ' + (g.codigo_glosa||'?'), 'warning');
       continue;
     }
@@ -14810,10 +14890,35 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
             tipo: lastResult.tipo || '',
             glosa_id: lastResult.glosa_id || null,
           } : null,
+          // MG-24: cuántos renglones contesta este dictamen (él y su grupo).
+          renglones: 1,
         });
         procesados++;
-        _marcar(g, n, (lastResult && lastResult.bloqueado_para_radicar) ? 'no_listo'
-          : ((lastResult && (lastResult.faltan_datos || []).length) ? 'falta_dato' : 'listo'));
+        var _estado = (lastResult && lastResult.bloqueado_para_radicar) ? 'no_listo'
+          : ((lastResult && (lastResult.faltan_datos || []).length) ? 'falta_dato' : 'listo');
+        _marcar(g, n, _estado);
+        if(gemelos.length){
+          var _item = resultadosHtml[resultadosHtml.length - 1];
+          try{
+            var _copia = await _loteCopiarAlGrupo(_idAhora, gemelos);
+            var _copiados = {}, _saltados = {};
+            (_copia.copiados || []).forEach(function(x){ _copiados[x.concepto_id] = true; });
+            (_copia.saltados || []).forEach(function(x){ _saltados[x.concepto_id] = x.motivo; });
+            gemelos.forEach(function(x){
+              if(_copiados[x.concepto_id]){
+                _marcar(x, x._lote_n, _estado);
+                _item.renglones++;
+                _item.valor += (Number(x.valor_objetado) || 0);
+              } else {
+                fallidos++;
+                _anotarFalta(x, x._lote_n, 'no recibió la respuesta de su glosa: '
+                  + (_saltados[x.concepto_id] || 'el servidor no la copió'));
+              }
+            });
+          }catch(eCopia){
+            _fallanLosGemelos(g, 'no recibió la respuesta de su glosa: ' + ((eCopia && eCopia.message) || eCopia));
+          }
+        }
         _idPrevio = _idAhora;
         _htmlPrevio = htmlGenerado;
       } else {
@@ -14822,6 +14927,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
           || (_pintoAlgo === true
             ? 'el motor devolvió el mismo dictamen del concepto anterior'
             : 'el motor no devolvió un dictamen'));
+        _fallanLosGemelos(g, 'su glosa es la misma del concepto ' + n + ', que falló');
         console.error('Concepto ' + n + ': el motor no devolvió un dictamen '
           + 'propio de este renglón; se descarta para no radicar el del '
           + 'concepto anterior.');
@@ -14829,6 +14935,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     }catch(e){
       fallidos++;
       _anotarFalta(g, n, 'falló la pantalla: ' + ((e && e.message) || e));
+      _fallanLosGemelos(g, 'su glosa es la misma del concepto ' + n + ', que falló');
       console.error('Error procesando concepto ' + n + ':', e);
     }
     // 05-10-2026 — si el servidor no volvió en 3 minutos, el lote se detiene:
@@ -14838,6 +14945,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       for(var k = i + 1; k < conceptos.length; k++){
         fallidos++;
         _anotarFalta(conceptos[k], conceptos[k]._lote_n || (k + 1), 'no se intentó: el servidor no volvió en 3 minutos', 'no_intentado');
+        _fallanLosGemelos(conceptos[k], 'no se intentó: el servidor no volvió en 3 minutos', 'no_intentado');
       }
       toast('Lote detenido','El servidor no volvió en 3 minutos. Los conceptos que faltan quedaron en la lista roja.','error');
       break;
@@ -14848,6 +14956,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       for(var k2 = i + 1; k2 < conceptos.length; k2++){
         fallidos++;
         _anotarFalta(conceptos[k2], conceptos[k2]._lote_n || (k2 + 1), 'no se intentó: el lote se detuvo a pedido del auditor', 'no_intentado');
+        _fallanLosGemelos(conceptos[k2], 'no se intentó: el lote se detuvo a pedido del auditor', 'no_intentado');
       }
       break;
     }
@@ -14879,6 +14988,10 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
 
     var _noListos = resultadosHtml.filter(function(r){ return r.bloqueado; }).length;
+    // MG-24: un dictamen puede contestar varios renglones de su glosa.
+    var _renglonesConRespuesta = resultadosHtml.reduce(function(a, r){ return a + (r.renglones || 1); }, 0);
+    var _paraRenglones = _renglonesConRespuesta > resultadosHtml.length
+      ? ' para ' + _renglonesConRespuesta + ' renglones' : '';
     // 07-10-2026: los conceptos LISTOS a los que solo les falta un dato (el
     // soporte, la fecha, la cifra de la tarifa). La factura se puede marcar
     // respondida, pero confirmando que esos datos se completaron.
@@ -14894,17 +15007,17 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     if(faltaron.length){
       // La lista va DEBAJO de este encabezado fijo, no adentro: con muchas
       // fallas, adentro tapaba los dictámenes que sí salieron.
-      out += '<h3 style="margin:0 0 8px 0;color:#b91c1c;">⚠ Lote incompleto — ' + resultadosHtml.length + ' de ' + total + ' dictámenes generados</h3>';
+      out += '<h3 style="margin:0 0 8px 0;color:#b91c1c;">⚠ Lote incompleto — ' + _renglonesConRespuesta + ' de ' + total + ' renglones con dictamen</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Los dictámenes de abajo sí quedaron guardados en Historial / Mis Glosas. Los de la lista roja, no.</p>';
     } else if(_noListos){
       // 06-10-2026 (plan de estética, etapa 8): con un bloqueo, ningún
       // indicador dice listo (decisión del 28-09). Antes salía el visto bueno
       // verde y «listo para radicar ante la EPS» con los conceptos en «NO
       // LISTO PARA RADICAR».
-      out += '<h3 style="margin:0 0 8px 0;color:#b45309;">⚠ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
+      out += '<h3 style="margin:0 0 8px 0;color:#b45309;">⚠ Lote completado — ' + resultadosHtml.length + ' dictámenes generados' + _paraRenglones + '</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Todos quedaron guardados en Historial / Mis Glosas, pero <b>' + _noListos + ' de ellos dicen «NO LISTO PARA RADICAR»</b>: ábralos y arregle lo que dice cada uno antes de radicar.</p>';
     } else {
-      out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
+      out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados' + _paraRenglones + '</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Cada concepto abajo tiene su propio dictamen. Haga clic en la barra para expandir/colapsar. Todos quedaron guardados en Historial / Mis Glosas.</p>';
       // 08-10-2026 (revisión del cambio del 07-10): los conceptos listos con un
       // dato pendiente se nombran aquí, en la tarjeta que queda fija arriba. El
@@ -14961,7 +15074,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       var colOpen = (j === resultadosHtml.length - 1) ? 'open' : '';  // último abierto por defecto
       out += '<details data-lote-idx="' + j + '" ' + colOpen + ' style="margin-bottom:14px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">';
       out += '<summary style="padding:12px 16px;background:linear-gradient(90deg,#1e3a8a,#0369a1);color:#fff;cursor:pointer;font-weight:600;font-size:.95rem;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;">';
-      out += '<span>📋 Concepto ' + r.n + '/' + total + ' · <b>' + esc(r.codigo) + '</b>' + (r.cups ? ' · CUPS ' + esc(r.cups) : '') + '</span>';
+      out += '<span>📋 Concepto ' + r.n + '/' + total + ' · <b>' + esc(r.codigo) + '</b>'
+        + ((r.renglones || 1) > 1 ? ' · la misma glosa en <b>' + r.renglones + ' renglones</b>'
+          : (r.cups ? ' · CUPS ' + esc(r.cups) : '')) + '</span>';
       out += '<span style="background:rgba(255,255,255,.2);padding:4px 10px;border-radius:20px;font-size:.8rem;">' + valorFmt + '</span>';
       out += '</summary>';
       out += '<div style="padding:14px;background:#fff" id="lote-body-'+j+'">' + r.html + '</div>';
@@ -26188,7 +26303,9 @@ async function aplicarRefinarLote(glosaId, indice){
       window._lote_resultados[indice].html = d.dictamen_html;
     }
     st.style.color = '#059669';
-    st.textContent = guardar ? '✓ Refinado y guardado' : '✓ Refinado (no guardado)';
+    st.textContent = guardar
+      ? '✓ Refinado y guardado' + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '')
+      : '✓ Refinado (no guardado)';
     msgEl.value = '';
     if(guardar) toast('Concepto actualizado','Cambios guardados','success');
   }catch(e){

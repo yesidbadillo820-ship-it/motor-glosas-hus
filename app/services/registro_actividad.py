@@ -177,6 +177,10 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "RESPUESTA_DEL_CONCEPTO": (
         "Dejó la respuesta en su concepto, en la glosa del libro: esta no se cuenta aparte"
     ),
+    # 24-11-2026 (MG-24): «Analizar todos» contesta una vez cada glosa igual.
+    "RESPUESTA_DEL_GRUPO": (
+        "Le pasó a este renglón la respuesta de otro renglón con la misma glosa, sin otro análisis"
+    ),
     "ASEGURADORA_GUARDADA_COMO_EPS": (
         "Le devolvió a la aseguradora su nombre: estaba guardada como «SURA EPS»"
     ),
