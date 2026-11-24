@@ -97,3 +97,19 @@ usuarios.
 Las figuras de «Analizar glosa» (`07`, `08` y `10`) no se volvieron a tomar: lo que
 cambió ahí son textos y qué botones ve cada rol, y la guía lo dice.
 
+
+## La figura 6, con «Zona delicada» (23-11-2026)
+
+Se volvió a tomar `06-bandeja-mas.png`, para que se vea el rótulo «Zona delicada» de
+«Más acciones» (#1247).
+- **De dónde:** del motor de prueba de la bandeja
+  (`tests/test_frontend/navegador/motor_de_la_bandeja.py`), con sus cuentas y sus glosas
+  inventadas: «COORDINADOR DE PRUEBA», «PACIENTE DE PRUEBA», facturas
+  `HUS00009100nn`.
+- **Cómo:** como coordinación, con `?festivo=off`, en una ventana de 1366 × 820 con
+  escala 1,25. Se redujo a 1366 px de ancho y 128 colores, como las demás.
+- **Revisada antes de subirla:** no trae nombres ni cuentas reales.
+
+Esa glosa de prueba no tiene escrito, y por eso el menú no trae «Copiar el escrito»: la
+tabla de la guía dice que sale «si hay escrito». El menú de la izquierda ya es el de las
+etapas.

@@ -343,6 +343,22 @@ class TestReporteCruce:
         assert "Revisar" in resumen[0][7]
         assert resumen[-1][0] == "TOTAL"
 
+    def test_lo_que_no_va_en_el_archivo_sale_solo_en_revisar(self, tmp_path):
+        """23-11-2026 (DGH-19): el renglón de la entidad que sale del archivo
+        (el servicio glosado más veces de las que está facturado) se ve al
+        final de REVISAR, y no cuenta en CRUCE ni en RESUMEN."""
+        trazas = self._trazas()
+        fuera = [dict(trazas[0], aviso="NO VA EN EL OBJECIONES: es otra glosa del mismo servicio")]
+        salida = tmp_path / "CRUCE.xlsx"
+        cd.escribir_reporte_cruce(trazas, salida, entidad="FAMISANAR", fuera=fuera)
+        wb = openpyxl.load_workbook(str(salida))
+        assert wb["CRUCE"].max_row == 3
+        revisar = list(wb["REVISAR"].iter_rows(min_row=2, values_only=True))
+        assert len(revisar) == 2
+        assert revisar[-1][13].startswith("NO VA EN EL OBJECIONES")
+        resumen = list(wb["RESUMEN"].iter_rows(min_row=2, values_only=True))
+        assert resumen[0][1] == 2 and resumen[0][2] == 285700
+
 
 # ─── Las reglas fijas del archivo de OBJECIONES ──────────────────────────────
 
@@ -686,6 +702,25 @@ class TestAvisosDeValor:
 
     def test_sin_export_del_dgh_no_inventa_avisos(self):
         assert cd.avisos_de_valor([{"factura": "HUS1", "slnserpro": "X", "valor": 1}], None) == []
+
+    def test_con_codigos_de_glosa_distintos_dice_que_caben(self):
+        """Lote FAMISANAR_19_NOV (23-11-2026): el estudio glosado por CL0801 y por
+        SO0801. El aviso sigue, pero dice que cada glosa cabe sola."""
+        dgh = {"HUS1": _factura([("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)])}
+        renglones = [
+            {"factura": "HUS1", "slnserpro": "954601H", "valor": 131500, "codigo_glosa": c}
+            for c in ("CL0801", "SO0801")
+        ]
+        avisos = cd.avisos_de_valor(renglones, dgh)
+        assert len(avisos) == 1
+        assert "códigos de glosa distintos (CL0801 y SO0801)" in avisos[0]
+
+    def test_con_la_misma_glosa_no_dice_que_caben(self):
+        dgh = {"HUS1": _factura([("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)])}
+        renglones = [
+            {"factura": "HUS1", "slnserpro": "954601H", "valor": 131500, "codigo_glosa": "CL0801"}
+        ] * 2
+        assert "distintos" not in cd.avisos_de_valor(renglones, dgh)[0]
 
 
 # ─── La regla 6: si empatan y el nombre no desempata, NO se adivina ──────────

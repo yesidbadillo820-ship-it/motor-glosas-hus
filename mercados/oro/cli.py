@@ -10,6 +10,7 @@ python -m mercados.oro actualizar               # vuelve a bajar todos los datos
 python -m mercados.oro exportar                 # la página para el celular
 python -m mercados.oro banco                    # más de 1.000 estrategias medidas en el oro
 python -m mercados.oro fondeo DON-55-20-intradia-ambos-s2   # el reto de una cuenta de fondeo
+python -m mercados.oro videos "D:\\carpeta\\con\\HistData"  # las estrategias de los videos, en minutos
 
 Con ``--csv su_archivo.csv`` se usa el histórico del XAUUSD que usted exporte
 de su plataforma (MetaTrader, TradingView…) en vez del futuro de Yahoo.
@@ -36,6 +37,7 @@ from . import (
     fondeo,
     ia,
     informe,
+    intradia,
     riesgo,
     web,
 )
@@ -372,6 +374,50 @@ def cmd_fondeo(args, salida: Salida, ahora: datetime) -> int:
     return 0
 
 
+def cmd_videos(args, salida: Salida, ahora: datetime) -> int:
+    salida("Leyendo el histórico de minutos…")
+    try:
+        m1 = intradia.leer(args.archivo)
+    except (ArchivoIlegible, OSError) as error:
+        raise SystemExit(f"\nNo se pudo leer el histórico: {error}\n") from error
+    salida(
+        f"Leídas {informe.numero(len(m1), 0)} velas de {informe._minutos(m1.paso)}, "
+        f"del {m1.desde:%d-%m-%Y} al {m1.hasta:%d-%m-%Y}."
+    )
+    for aviso in m1.avisos:
+        salida("  " + aviso)
+    if m1.paso > 15 * 60:
+        raise SystemExit(
+            "\nLas reglas de los videos son de 1 y de 15 minutos: hace falta un histórico de velas de "
+            "15 minutos o menos (lo ideal, de 1 minuto).\n"
+        )
+    if m1.paso > 60:
+        salida(
+            f"  Ojo: las reglas son de 1 minuto; con velas de {informe.numero(m1.paso / 60, 0)} minutos solo "
+            "se aproximan."
+        )
+    salida("Con 17 años de velas de 1 minuto tarda unos 4 minutos; cada paso avisa al terminar.")
+    resultado = intradia.medir(
+        m1,
+        costo=args.diferencial,
+        series_al_azar=args.azar,
+        solo=args.solo,
+        avisar=salida,
+        swap_anual_pct=args.swap,
+    )
+    carpeta = Path(args.salida) if args.salida else carpeta_de_salida(ahora)
+    lecturas = informe.csv_videos(carpeta / "videos_oro.csv", resultado["filas"])
+    operaciones = informe.csv_operaciones_videos(
+        carpeta / "videos_oro_operaciones.csv", resultado["filas"]
+    )
+    salida("")
+    salida(informe.texto_videos(resultado))
+    salida(f"\nLas lecturas, una por fila (se abre con Excel): {lecturas}")
+    salida(f"Cada operación, para revisarla en el gráfico: {operaciones}")
+    salida("\n" + ADVERTENCIA)
+    return 0
+
+
 # ------------------------------------------------------------------ armado
 def _comunes(p: argparse.ArgumentParser, con_ia: bool = False) -> None:
     p.add_argument(
@@ -475,6 +521,26 @@ def construir_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--diferencial", type=float, default=0.30)
     p.add_argument("--swap", type=float, default=2.0)
+
+    p = sub.add_parser(
+        "videos", help="las estrategias de los videos (ICT, scalping, caída rápida), en minutos"
+    )
+    p.add_argument(
+        "archivo",
+        help="el histórico de 1 minuto del XAUUSD: un CSV de MetaTrader o la carpeta con los de HistData",
+    )
+    p.add_argument("--solo", choices=sorted(intradia.FAMILIAS), help="solo un video")
+    p.add_argument(
+        "--azar",
+        type=int,
+        default=3,
+        help="series barajadas para comparar (por defecto 3; 0 = ninguna)",
+    )
+    p.add_argument("--salida", help="carpeta donde dejar los CSV")
+    p.add_argument(
+        "--diferencial", type=float, default=0.30, help="USD por onza (por defecto 0,30)"
+    )
+    p.add_argument("--swap", type=float, default=2.0, help="%% al año en compras (por defecto 2)")
     return parser
 
 
@@ -489,6 +555,7 @@ COMANDOS = {
     "exportar": cmd_exportar,
     "banco": cmd_banco,
     "fondeo": cmd_fondeo,
+    "videos": cmd_videos,
 }
 
 

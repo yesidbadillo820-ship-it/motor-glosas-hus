@@ -92,6 +92,7 @@ def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
         f"Techo y piso de las últimas 20 sesiones: {numero(t['techo20'])} y {numero(t['piso20'])}; "
         f"de las últimas 55: {numero(t['techo55'])} y {numero(t['piso55'])}.",
     ]
+    lineas += lineas_de_regimen(foto.get("regimen"))
     for f in foto["factores"]:
         lineas.append(
             f"Factor «{f['nombre']}» ({f['grupo']}, {f['fuente']}, dato del {fecha(f['fecha'])}): {f['lectura']}"
@@ -153,6 +154,105 @@ def datos_para_ia(foto: dict, medicion: dict | None = None) -> str:
 
 def _plural(lado: str) -> str:
     return "compras" if lado == "compra" else "ventas"
+
+
+# ---------------------------------------------------------------- el régimen
+def frase_regimen(r: dict) -> str:
+    """El régimen del último mes, con las dos cuentas que lo deciden (ver regimen.py)."""
+    avance = r["avance_usd"] or 0
+    if avance:
+        neto = (
+            f"{'subió' if avance > 0 else 'bajó'} {numero(abs(avance))} USD en neto "
+            f"({signo(r['avance_pct'])})"
+        )
+    else:
+        neto = "terminó donde empezó"
+    return (
+        f"En el último mes ({r['sesiones']} sesiones), el oro recorrió {numero(r['recorrido_usd'])} USD "
+        f"sumando lo que se movió cada día ({numero(r['recorrido_pct'])} % del precio, más que en el "
+        f"{numero(r['recorrido_percentil'], 1)} % de los días desde el {fecha(r['desde'])}) y {neto}: "
+        f"el {numero(r['eficiencia'], 1)} % de lo que recorrió fue avance neto. Repartida su historia "
+        f"en tercios, eso es {r['regimen']} (normalización por debajo de {numero(r['corte_bajo'], 1)} %; "
+        f"expansión desde {numero(r['corte_alto'], 1)} %)."
+    )
+
+
+def frase_racha(r: dict) -> str:
+    """Cuánto lleva en el régimen y de dónde viene."""
+    lleva = r["lleva"]
+    texto = (
+        f"Lleva {lleva} {'sesión' if lleva == 1 else 'sesiones'} en {r['regimen']} (desde el "
+        f"{fecha(r['desde_fecha'])})"
+    )
+    antes = r.get("antes")
+    if antes:
+        texto += f"; antes estaba en {antes}"
+        if r["regimen"] == "transición":
+            texto += (
+                ": se sigue moviendo, pero con menos avance neto"
+                if antes == "expansión"
+                else ": el avance neto está creciendo"
+            )
+    return texto + "."
+
+
+def frase_despues(r: dict) -> str:
+    """Qué pasó en el mes siguiente a los días del mismo régimen, contra un día cualquiera."""
+    d = r.get("despues") or {}
+    s, e = d.get("sigue"), d.get("eficiencia")
+    if not s or not e:
+        return ""
+    return (
+        f"Desde el {fecha(r['desde'])} hubo {numero(s['casos'], 0)} días de {r['regimen']}, en "
+        f"{s['episodios']} episodios. En el mes siguiente, el oro siguió en la dirección del mes "
+        f"anterior el {numero(s['sigue_pct'], 1)} % de las veces, con {signo(s['media'])} en promedio "
+        f"a favor (margen {signo(s['bajo'])} a {signo(s['alto'])}); después de un día cualquiera, el "
+        f"{numero(s['base_sigue_pct'], 1)} % y {signo(s['base_media'])}. Veredicto: "
+        f"{s['veredicto'].lower()}. La eficiencia del mes siguiente fue {numero(e['media'], 1)} % en "
+        f"promedio (margen {numero(e['bajo'], 1)} a {numero(e['alto'], 1)} %), contra "
+        f"{numero(e['base_media'], 1)} % después de un día cualquiera, y el mes siguiente también fue "
+        f"de {r['regimen']} el {numero(e['mismo_pct'], 1)} % de las veces (después de un día "
+        f"cualquiera, el {numero(e['base_mismo_pct'], 1)} %). Veredicto: {e['veredicto'].lower()}."
+    )
+
+
+def lineas_de_regimen(r: dict | None) -> list[str]:
+    """El régimen para la IA, en una sola línea corta.
+
+    El cupo gratis de Groq es de unos 8.000 tokens por minuto, contando los
+    1.400 que se reservan para la respuesta. El 23-11-2026 la lectura del día
+    ya usaba 6.210 de entrada: con el régimen completo (la racha, las palabras
+    del curso y todo el detalle de lo que vino después) se pasaba del cupo, y la
+    IA no habría contestado. El detalle va en la consola y en la página.
+    """
+    if not r:
+        return []
+    curso = (
+        "Régimen del oro según la regla del curso «Manual del trader uniactivo XAUUSD» (ficha M05)"
+    )
+    if not r.get("regimen"):
+        return [f"{curso}: {r['motivo']}"]
+    return [
+        f"{curso}, medida por el bot en las últimas {r['sesiones']} sesiones: {r['regimen']} (el "
+        f"{numero(r['eficiencia'], 1)} % del recorrido fue avance neto; normalización por debajo de "
+        f"{numero(r['corte_bajo'], 1)} %, expansión desde {numero(r['corte_alto'], 1)} %). "
+        f"{r['conclusion']}"
+    ]
+
+
+def texto_regimen(r: dict | None) -> list[str]:
+    """La sección de la consola."""
+    s = ["", "  RÉGIMEN DEL ORO (curso «Manual del trader uniactivo XAUUSD») [M05]"]
+    if not r or not r.get("regimen"):
+        return s + _envolver((r or {}).get("motivo") or "No hay datos para medirlo.", 66, "    ")
+    s += _envolver(f"{r['regimen'].upper()}. {frase_regimen(r)}", 66, "    ")
+    s += _envolver(frase_racha(r), 66, "    ")
+    s += _envolver(f"El curso: {r['del_curso']}", 66, "    ")
+    despues = frase_despues(r)
+    if despues:
+        s += _envolver(despues, 66, "    ")
+    s += _envolver(r["conclusion"], 66, "    ")
+    return s
 
 
 def texto_niveles(n: dict) -> str:
@@ -310,6 +410,13 @@ def fichas_para_ia(ids: Sequence[str], con_comprobacion: bool = False) -> str:
 
 
 def fichas_de_la_foto(foto: dict) -> list[str]:
+    """Las fichas que van con la lectura del día.
+
+    La del régimen (M05) no va: la línea del régimen ya nombra el curso y la
+    ficha, y el cupo gratis de Groq no alcanza para las dos (ver
+    ``lineas_de_regimen``). En las preguntas sí sale, cuando la búsqueda la
+    encuentra.
+    """
     ids: list[str] = []
     for f in foto["factores"]:
         ids += f["fichas"]
@@ -340,6 +447,14 @@ def lectura_por_reglas(foto: dict) -> str:
         f"por debajo de su cierre más alto ({numero(m['cierre_maximo'])}, el {fecha(m['fecha_cierre_maximo'])}). "
         f"{t['tendencia_texto']}"
     )
+    rg = foto.get("regimen") or {}
+    if rg.get("regimen"):
+        parrafos.append(
+            f"Régimen. Con la regla del curso «Manual del trader uniactivo XAUUSD», el último mes fue "
+            f"de {rg['regimen']}: el {numero(rg['eficiencia'], 1)} % de lo que recorrió el oro fue "
+            f"avance neto (normalización por debajo de {numero(rg['corte_bajo'], 1)} %; expansión desde "
+            f"{numero(rg['corte_alto'], 1)} %). {rg['conclusion']}"
+        )
     b = foto["balance"]
     contra = ", ".join(b["en_contra"]) or "ninguno"
     favor = ", ".join(b["a_favor"]) or "ninguno"
@@ -469,6 +584,9 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
         f"200: {numero(t['ema']['200'])}",
         f"    RSI 14: {numero(t['rsi14'], 1)}   ATR 14: {numero(t['atr14'])} USD ({numero(t['atr14_pct'])} %)",
         f"    {t['tendencia_texto']}",
+    ]
+    s += texto_regimen(foto.get("regimen"))
+    s += [
         "",
         "  FACTORES — qué hicieron y si la regla de las guías se está cumpliendo",
     ]
@@ -555,7 +673,13 @@ def texto(foto: dict, lectura: dict | None = None) -> str:
 
 
 def _envolver(texto: str, ancho: int, sangria: str) -> list[str]:
-    palabras, lineas, actual = texto.split(), [], ""
+    palabras, lineas, actual = [], [], ""
+    for palabra in texto.split():
+        # El «%» no queda solo al comienzo de un renglón: va pegado a su número.
+        if palabras and palabra.startswith("%"):
+            palabras[-1] += " " + palabra
+        else:
+            palabras.append(palabra)
     for palabra in palabras:
         if actual and len(actual) + 1 + len(palabra) > ancho:
             lineas.append(sangria + actual)
@@ -800,3 +924,203 @@ def texto_fondeo(
         raya,
     ]
     return "\n".join(s)
+
+
+# ------------------------------------------------------- los videos (minutos)
+CABECERA_VIDEOS = (
+    "Lectura", "Video", "Regla", "Prueba: operaciones", "Prueba: % que gana",
+    "Prueba: R por operación (neto)", "Prueba: R por operación (antes de costos)", "Prueba: t",
+    "Prueba: % al año con 1 % de riesgo", "Prueba: riesgo mediano (USD por onza)",
+    "Prueba: R comprando a cualquier hora", "Comprobación: operaciones", "Comprobación: % que gana",
+    "Comprobación: R por operación (neto)", "Comprobación: R por operación (antes de costos)",
+    "Comprobación: t", "Comprobación: % al año con 1 % de riesgo",
+    "Comprobación: riesgo mediano (USD por onza)", "Comprobación: R comprando a cualquier hora",
+    "Pasa Bonferroni", "Pasa falsos descubrimientos", "Se sostiene en la comprobación",
+)  # fmt: skip
+CAMPOS_VIDEOS = (
+    "operaciones", "aciertos", "media_r", "media_r_bruta", "t", "anual", "riesgo_usd",
+    "media_r_referencia",
+)  # fmt: skip
+
+
+def csv_videos(ruta, filas: Sequence[dict]):
+    """Las lecturas de los videos, una por fila, para el Excel de Colombia."""
+    from pathlib import Path
+
+    from . import intradia
+
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    lineas = [";".join(CABECERA_VIDEOS)]
+    for f in filas:
+        celdas = [f["id"], intradia.FAMILIAS[f["familia"]], f["descripcion"]]
+        for periodo in ("prueba", "comprobacion"):
+            celdas += [f[periodo].get(c) for c in CAMPOS_VIDEOS]
+        celdas += [f.get("pasa_bonferroni"), f.get("pasa_fdr"), f.get("se_sostiene")]
+        lineas.append(";".join(_celda(c) for c in celdas))
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8-sig")
+    return ruta
+
+
+def csv_operaciones_videos(ruta, filas: Sequence[dict]):
+    """Cada operación de cada lectura, con la hora de Nueva York, para buscarla en el gráfico."""
+    from pathlib import Path
+
+    from . import intradia
+
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    lineas = [
+        "Lectura;Fecha (Nueva York);Hora de entrada;Lado;Entrada;Stop;Objetivo;Salida;"
+        "Fecha de salida;Hora de salida;Cómo salió;Riesgo (USD por onza);R neto;R antes de costos"
+    ]
+    for f in filas:
+        for o in f.get("operaciones", ()):
+            celdas = [
+                o.regla,
+                o.fecha.strftime("%d-%m-%Y"),
+                intradia.hora_de(o.entrada_ny),
+                "compra" if o.lado > 0 else "venta",
+                round(o.entrada, 3),
+                round(o.stop, 3),
+                round(o.objetivo, 3),
+                round(o.salida, 3),
+                intradia.fecha_de(o.salida_ny).strftime("%d-%m-%Y"),
+                intradia.hora_de(o.salida_ny),
+                o.motivo,
+                round(o.riesgo, 3),
+                round(o.r, 4),
+                round(o.r_bruto, 4),
+            ]
+            lineas.append(";".join(_celda(c) for c in celdas))
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8-sig")
+    return ruta
+
+
+def _minutos(paso: int) -> str:
+    return "1 minuto" if paso == 60 else f"{numero(paso / 60, 0)} minutos"
+
+
+def _rango(valores: Sequence[float], decimales: int = 2, con_signo: bool = True) -> str:
+    valores = [v for v in valores if v is not None]
+    if not valores:
+        return "—"
+    a, b = min(valores), max(valores)
+    f = (lambda x: signo(x, decimales, "")) if con_signo else (lambda x: numero(x, decimales))
+    return f(a) if round(a, decimales) == round(b, decimales) else f"{f(a)} a {f(b)}"
+
+
+def _al_anio(p: dict) -> str:
+    """El % al año con 1 % de riesgo por operación, dicho de forma que se entienda."""
+    if p["operaciones"] and p["anual"] <= -100:
+        return "la cuenta se pierde en menos de un año"
+    return f"{signo(p['anual'], 1)} al año"
+
+
+def texto_videos(resultado: dict) -> str:
+    """Las estrategias de los videos para la consola: por video, con lo que da la suerte al lado."""
+    from . import banco, intradia
+
+    raya = "─" * 70
+    filas, resumen = resultado["filas"], resultado["resumen"]
+    s = [
+        raya,
+        "  LAS ESTRATEGIAS DE LOS VIDEOS, MEDIDAS CON VELAS DE MINUTOS",
+        raya,
+        f"  {numero(resultado['velas'], 0)} velas de {_minutos(resultado['paso'])}, del "
+        f"{resultado['desde']:%d-%m-%Y} al {resultado['hasta']:%d-%m-%Y}. Datos: {resultado['origen']}.",
+        f"  Costo por operación: {numero(resultado['costo'])} USD por onza, ida y vuelta; las compras que",
+        f"  pasan la noche pagan un swap de {numero(resultado.get('swap', 0), 1)} % al año.",
+        "  Resultados en veces el riesgo (R): +2 R es ganar el doble de lo arriesgado; −1 R,",
+        "  tocar el stop. Arriesgando el 1 % de la cuenta por operación, 1 R es el 1 % de la cuenta.",
+        f"  Se escoge con {banco.PRUEBA[0].year}-{banco.PRUEBA[1].year} y se comprueba desde "
+        f"{banco.COMPROBACION[0].year}. Corrección por probar {numero(resumen['variantes'], 0)} lecturas a la vez:",
+        f"  t de {numero(resumen['z_bonferroni'])} o más (Bonferroni) o falsos descubrimientos al "
+        f"{numero(100 * resumen['fdr'], 0)} %.",
+        "",
+        f"  Pasan la corrección: {numero(resumen['pasan_bonferroni'], 0)} (Bonferroni) · "
+        f"{numero(resumen['pasan_fdr'], 0)} (falsos descubrimientos). Se sostienen desde "
+        f"{banco.COMPROBACION[0].year}: {numero(resumen['se_sostienen'], 0)}.",
+    ]
+    azar = resultado.get("azar") or []
+    for numero_video, (clave, nombre) in enumerate(intradia.FAMILIAS.items(), 1):
+        propias = [f for f in filas if f["familia"] == clave]
+        if not propias:
+            continue
+        prueba = [f["prueba"] for f in propias]
+        mejor = max(propias, key=lambda f: f["prueba"]["t"])
+        p, c = mejor["prueba"], mejor["comprobacion"]
+        s += [
+            "",
+            f"  {numero_video}. «{nombre}» — {len(propias)} lecturas",
+            f"     Ganan: {_rango([x['aciertos'] for x in prueba], 0, False)} de cada 100 operaciones · R por "
+            f"operación antes de costos: {_rango([x['media_r_bruta'] for x in prueba])}",
+            f"     y después de costos: {_rango([x['media_r'] for x in prueba])} "
+            f"(riesgo mediano: {_rango([x['riesgo_usd'] for x in prueba], 2, False)} USD por onza).",
+        ]
+        s += _envolver(
+            f"La de mayor t: {mejor['id']}: {numero(p['operaciones'], 0)} operaciones, gana el "
+            f"{numero(p['aciertos'], 1)} %, {signo(p['media_r'], 2, ' R')} cada una (t {numero(p['t'])}), "
+            f"{_al_anio(p)} | desde {banco.COMPROBACION[0].year}: {numero(c['operaciones'], 0)} operaciones, "
+            f"{signo(c['media_r'], 2, ' R')} cada una (t {numero(c['t'])}), {_al_anio(c)}.",
+            66,
+            "     ",
+        )
+        if clave == "caida":
+            refs = [x.get("media_r_referencia") for x in prueba]
+            ref_c = [f["comprobacion"].get("media_r_referencia") for f in propias]
+            s += _envolver(
+                f"Comprar a cualquier hora con la misma salida dio {_rango(refs)} R por operación entre "
+                f"{banco.PRUEBA[0].year} y {banco.PRUEBA[1].year} y {_rango(ref_c)} R desde "
+                f"{banco.COMPROBACION[0].year}: el oro subió. La t de esta familia mide cuánto le gana "
+                "la regla a eso.",
+                66,
+                "     ",
+            )
+        else:
+            suerte = [
+                f["prueba"]["media_r"] for a in azar for f in a["filas"] if f["familia"] == clave
+            ]
+            if suerte:
+                s += _envolver(
+                    f"Con las velas barajadas (la suerte), las mismas lecturas dan {_rango(suerte)} R por "
+                    "operación después de costos.",
+                    66,
+                    "     ",
+                )
+    s += ["", "  QUÉ QUIERE DECIR"]
+    s += _envolver(_veredicto_videos(resultado), 66, "    ")
+    s += [raya]
+    return "\n".join(s)
+
+
+def _veredicto_videos(resultado: dict) -> str:
+    """El veredicto, sacado de los números (no escrito de antemano)."""
+    from . import banco
+
+    filas, resumen = resultado["filas"], resultado["resumen"]
+    desde = banco.COMPROBACION[0].year
+    if resumen["se_sostienen"]:
+        nombres = ", ".join(f["id"] for f in filas if f.get("se_sostiene"))
+        return (
+            f"{nombres}: pasa la corrección y se sostiene desde {desde}. Antes de usarla con plata, "
+            "pruébela en una cuenta demo y compare lo que pasa con lo que dice aquí; la decisión es suya."
+        )
+    positivas = [
+        f["id"] for f in filas if f["prueba"]["media_r"] > 0 and f["comprobacion"]["media_r"] > 0
+    ]
+    texto = (
+        f"Ninguna de las {len(filas)} lecturas pasa la corrección ni se sostiene desde {desde}. "
+    )
+    if positivas:
+        texto += (
+            f"Algunas dejan algo después de costos en los dos periodos ({', '.join(positivas)}), "
+            "pero no lo bastante para distinguirlo de la suerte."
+        )
+    else:
+        texto += "Ninguna deja ganancia después de costos en los dos periodos."
+    anios = (resultado["hasta"] - resultado["desde"]).days / 365.25
+    return (
+        texto + f" Lo que prometen los videos no aparece en {numero(anios, 0)} años de velas. Esto "
+        "no dice que nadie gane con ellas: dice que las reglas, tal como se explican, no tienen ventaja."
+    )

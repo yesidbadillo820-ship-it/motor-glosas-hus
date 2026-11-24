@@ -377,6 +377,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
     `--con-ia-de-pago`, y con esa orden dice antes cuántos casos van a Claude y
     cuánto costaría. **Con un comando que gaste en IA de pago se da la cuenta en
     dólares, además del tiempo.**
+- **G-54 · Lo que se copia y pega va en el chat, no en un .txt.** Yesid,
+  23-11-2026, con las indicaciones para Gemini de los cuentos para colorear:
+  «ahora que le digo desde este chat no me mande txt que no leere». → *Sin
+  preguntar:* lo que él tenga que pegar en otra herramienta (indicaciones,
+  textos, mensajes) se le da en el chat, en recuadros listos para copiar, uno
+  por paso. No se le manda en un archivo .txt.
+  *(23-11-2026 · chat de ese día ·
+  `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-investigacion-y-prue.md`)*
 
 ### 1.4 Cómo se trabaja y se entrega
 
@@ -750,6 +758,28 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(23-11-2026 · chat de ese día · `tools/evidencias_a_pdf.py`,
   `tools/carpeta_gi_gr.py`, `tools/glosas_dispensario/bot_lote_dispensario.py`)*
+- **G-55 · En la nube, Claude corre sin preguntar lo del trabajo diario; en el PC
+  sigue pidiendo permiso.** Yesid, 24-11-2026: «permitir a todo». Se le preguntó
+  qué dejar permitido y escogió «Lo del trabajo diario (Recomendado)»:
+  - git add, commit y push normales;
+  - la batería (`scripts/verificar.sh`, pytest, ruff);
+  - los scripts de `tools/`.
+
+  Quedan prohibidos push --force, fusionar PR, leer las claves y usar agentes.
+  - *Cómo quedó (lo armó Claude):* un gancho, `.claude/hooks/permitir_en_la_nube.py`,
+    que solo actúa en la nube (`CLAUDE_CODE_REMOTE=true`). Una regla `allow` en
+    `.claude/settings.json` habría valido también en el PC, donde la sesión local
+    pide permiso antes de cada comando y los robots de los portales solo corren
+    con la orden de Yesid.
+  - Lo prohibido va en `permissions.deny` y vale en la nube y en el PC:
+    - push --force o a `motor-glosas`, y borrar ramas;
+    - fusionar un PR o dejarle la fusión automática;
+    - leer `.env`, `config/entidades.credenciales.json` y `data/github_token.txt`;
+    - los agentes y flujos (G-38).
+  - → *Sin preguntar:* así. Un permiso nuevo que valga para todas las sesiones se
+    pregunta antes.
+
+  *(24-11-2026 · chat de ese día · `.claude/settings.json`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1241,7 +1271,8 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - las dobles glosas de MUTUAL (OT-02);
   - en COOSALUD, la factura con saldo $0 y la que no está en la base (CO-20,
     CO-21);
-  - el ajuste al valor del servicio (DGH-09).
+  - el ajuste al valor del servicio (DGH-09);
+  - el servicio glosado más veces de las que está facturado (DGH-19).
 
   → *Sin preguntar:* sumar contra el total de la entidad y decir «cuadra» o «NO
   CUADRA por $X». *(04-09-2026 · `CLAUDE.md:226-229`; `BITACORA.md:10340-10361`)*
@@ -1252,6 +1283,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
   error. → *Sin preguntar:* poner el tope por renglón y por la suma del servicio,
   con el antes y el después en REVISAR. *(28-08-2026 · `BITACORA.md:14662-14668` y
   `:7014-7030`)*
+  - Lo repitió el 23-11-2026, con los errores de FAMISANAR: «El valor del
+    servicio en el archivo objeciones no puede superar al estipulado en el
+    excel llamado servicios facturados cada item debe corresponder al valor
+    facturado en el excel llamado servicios facturados dgh». Con copago, lo
+    que DGH acepta es lo que paga la EPS, menos que lo facturado (DGH-14,
+    P-241). Cada renglón queda con lo de su línea.
+  - Ese mismo día, al ver el archivo topado: «en el archivo que me envio lo
+    que hizo fue que quito los servicios y por ende ya no me coincide el valor
+    de lo glosado». Desde entonces, en FAMISANAR, lo que el tope baja se
+    completa en otros suministros de la misma factura, como en AXA (OT-06,
+    OT-11).
 - **DGH-10 · Orden del cruce.**
   - El nombre exacto, si es único en la factura, manda.
   - Si el nombre es distinto pero el valor es igual, cruza con confianza BAJA o
@@ -1290,6 +1332,16 @@ fue precisando. Lo propio de cada entidad está en su frente.
     entidad (columna VR ENT de la factura), no contra el valor unitario, y la
     base de DGH solo trae el unitario. En COOSALUD el tope sale del portal
     (valor_total del DETALLE) desde el 13-10 (CO-24).
+    - Con copago pasa lo mismo. En FAMISANAR (17-11-2026, `ERRORES_1.xlsx`)
+      la única factura del lote con copago, la HUS0000580335, devolvió 10
+      mensajes; las otras 15, ninguno. El export muestra el copago: el saldo
+      ($5.264.042) es menor que lo facturado ($5.637.742). FAMISANAR objeta
+      el 100 % de la línea, y en las líneas con copago la EPS paga el 88,5 %
+      (el paciente, el 11,5 %).
+    - Con varias líneas, el mensaje dice lo que paga la entidad por la
+      última; de las demás no dice nada (P-82). En FAMISANAR, desde el
+      23-11-2026, lo que no cabe se completa en otros suministros de la
+      factura (OT-11, P-241).
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
@@ -1330,6 +1382,50 @@ fue precisando. Lo propio de cada entidad está en su frente.
 - **DGH-18 · «No se acepta» en DGH va con RE9901**, hasta que el auditor decida
   otra cosa (P-07). No aplica a SIIFA (OT-03). → *Sin preguntar:* RE9901.
   *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:70-73`)*
+- **DGH-19 · El servicio glosado más veces de las que está facturado.** Lo dijo
+  Yesid el 23-11-2026, con los lotes de FAMISANAR: «Si definitivamente el
+  servicio esta doble vez cobrado y en el excel de servicios facturados dgh
+  solo esta una vez, que se tenga en cuenta el item que esta por el valor total
+  y dentro de la observacion se coloca una nota que diga que también esta
+  glosado por otro codigo pero no se encuentra facturada la cantidad
+  necesaria». La frase no nombra una entidad. MUTUAL tiene su propia regla
+  (OT-02).
+  - El caso: en la HUS0000577597 (lote del 11-NOV) FAMISANAR glosó cuatro
+    interconsultas de $159.900 con FA0201, y la factura tiene dos de ese valor
+    (890451H y 890474H, una línea cada una). Se le preguntó si se rehacía ese
+    archivo y escogió «Sí, rehágalo». Quedó un renglón por interconsulta, cada
+    uno con la nota, y el lote bajó $319.800 (P-161).
+  - *Lo propuso Claude, falta que lo confirme:*
+    - se cuenta por factura, servicio y valor: si hay más renglones con el
+      valor completo de una línea que líneas de ese valor en el export, quedan
+      tantos como líneas, los primeros del archivo;
+    - la nota lleva entre paréntesis el código y el valor del renglón que
+      sale: «NOTA: también está glosado por otro código (FA0201 $159.900), pero
+      no se encuentra facturada la cantidad necesaria.» Aquí FAMISANAR mandó
+      los cuatro con el mismo código, FA0201;
+    - lo que sale va en REVISAR («NO VA EN EL OBJECIONES»), y el total se dice
+      como «NO CUADRA por $X», con esa causa.
+
+  → *Sin preguntar:* hacerlo así. *(23-11-2026 · chat;
+  `bitacora/2026-11-23_1108_famisanar-errores-del-lote-del-18-nov-por-el-copago.md`)*
+  - Desde el 23-11-2026 la aplica el bot de FAMISANAR, en la pantalla y por
+    consola (`tools/_topes_dgh.py`). Los de las demás entidades todavía no.
+    *Lo propuso Claude:* ponérsela a cada uno con su próximo lote real, como
+    se hizo con la regla 3. *(`bitacora/2026-11-23_1433_famisanar-el-boton-pone-el-tope-del-copago.md`)*
+  - **Solo con la misma glosa (23-11-2026).** Con el lote FAMISANAR_19_NOV
+    Yesid escribió «subi otro de famisanar y me salio mal». En la
+    HUS0000583140, FAMISANAR glosó tres servicios dos veces cada uno, por el
+    valor completo y con dos códigos distintos: las EMISIONES OTOACÚSTICAS y
+    el TAMIZAJE NEONATAL (CL0801 y SO0801) y la CONSULTA DE URGENCIAS (CL0201
+    y SO0201). Con la regla salía la segunda glosa, y el archivo quedaba
+    $474.800 por debajo de FAMISANAR. Se le preguntó y escogió «Dejar las dos
+    glosas (Recomendado)». Con códigos distintos, DGH mide cada glosa por
+    separado contra el servicio (P-82), y cada una cabe.
+    → *Sin preguntar:* la regla de los dobles solo saca el renglón cuando la
+    glosa repetida es del mismo código, como las interconsultas FA0201 del
+    11-NOV. Con códigos distintos van todas, y el archivo da el total de la
+    entidad. `verificar_objeciones_dgh` mide el tope por factura, servicio y
+    glosa. *(23-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1603,7 +1699,32 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `CUV_NCDGH337521_…json`. Lo pidió Yesid al ver la carpeta armada con
   `337521`: «pero deben quedar como esta el nombre de la carpeta con el
   NCDGH». El robot del SIMED los lee igual, y la nota se sigue pidiendo con
-  `--solo 337521`.
+  `--solo 337521`. Desde el 23-11-2026, `notas_acta_dispensario.py` ya arma
+  así las carpetas. Hasta ese día las armaba con el número solo.
+
+  **Sin el Excel del acta, con el reporte del DGH** (23-11-2026, acta 918).
+  Ante el «no encuentro ACTA_918.xlsx», Yesid dijo: «no tengo el excel del
+  acta, hagalo con el reporte».
+  - El reporte es el CRRPNOTA que exporta Cartera (`notas_dispensario.xlsx`).
+  - `notas_acta_dispensario.py --reporte-dgh <reporte> --numero-acta 918`
+    toma las notas confirmadas que nombran el acta.
+  - El valor de cada nota se compara con su valor en el DGH, no con el acta.
+  - Que valga para las actas siguientes cuando falte el Excel lo propuso
+    Claude.
+
+  **Sin ningún Excel, con los PDF de las notas** (23-11-2026, noche, acta
+  918). Esa noche las notas llegaron con un Excel propio (`NOTAS.xlsx`) que el
+  bot no leía. Claude propuso que la lista saliera de los mismos PDF CRRPNota,
+  y Yesid dijo: «si hagalo, que lea las notas de los PDF».
+  - `notas_acta_dispensario.py --desde-los-pdf --numero-acta 918 --pdfs …
+    --destino …`: entran las notas crédito confirmadas que nombran el acta, y
+    el valor de cada una se compara con el de su PDF.
+  - *Lo propuso Claude, como parte del mismo pedido:*
+    - un PDF con muchas notas (el CRRPNota.pdf de un rango de fechas) se
+      parte solo, por el consecutivo de cada hoja, también con `--acta` y
+      `--reporte-dgh`;
+    - con `--desde-los-pdf` solo entran las del tercero del Dispensario
+      (901541137), por DS-01.
   → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
@@ -2393,6 +2514,74 @@ fue precisando. Lo propio de cada entidad está en su frente.
     "CRUCE_FAMISANAR_<ddmmaaaa>.xlsx"`. Si él dice que llenó celdas a mano, sin
     `--recruzar`: solo se llenan las vacías y lo que no cuadra va a REVISAR.
     *(04-11-2026 · chat, pregunta con opciones)*
+  - **El copago: se completa en otros suministros (23-11-2026).** Cuando la
+    factura tiene copago, DGH solo deja objetar lo que paga FAMISANAR por cada
+    servicio (DGH-14), y FAMISANAR glosa el 100 %. Con el archivo topado del
+    lote del 18-NOV, Yesid: «en el archivo que me envio lo que hizo fue que
+    quito los servicios y por ende ya no me coincide el valor de lo glosado».
+    Se le preguntó y escogió «Completar en insumos (Recomendado)»: lo que no
+    cabe va en medicamentos e insumos de la misma factura que FAMISANAR no
+    glosó, como en AXA (OT-06), y el archivo da el total de FAMISANAR.
+    - *Lo propuso Claude, falta que lo confirme:*
+      - primero los de la misma clase (insumo o medicamento) del renglón
+        topado, y después el de más cupo; nunca un procedimiento;
+      - el cupo es lo mínimo que paga FAMISANAR por sus líneas: el 88,5 % por
+        unidad, hacia abajo;
+      - CO0601 en un insumo y CO0701 en un medicamento, los dos códigos que
+        FAMISANAR usó en esos lotes;
+      - esos renglones van en BAJA a REVISAR («COMPLETADO POR EL COPAGO»);
+      - se hizo también en la HUS0000580335 del lote del 11-NOV: $57.055 en la
+        HEPARINA y el HUMIFICADOR. La pregunta hablaba solo del 18-NOV, y se
+        le avisó.
+
+    → *Sin preguntar:* completar así cuando haya copago. *(23-11-2026 ·
+    chat, pregunta con opciones)*
+  - **La glosa sin código va a un servicio de su clase (23-11-2026).** En el
+    lote FAMISANAR_19_NOV, tres glosas de la HUS0000583140 decían «ESTANCIA …
+    POR INOPORTUNIDAD EN VALORACION POR PSIQUIATRIA…»: la CL0101 de
+    $1.315.200, y la CL0201 y la SO0201 de $85.500. El botón las completó en
+    la VALORACION POR PSICOLOGO de $35.500, y el verificador dio ROJO. Eran 3
+    días de la INTERNACION y la CONSULTA DE URGENCIAS. *Lo propuso Claude,
+    falta que lo confirme:* el código de glosa dice la clase del servicio (01
+    estancia, 02 consulta, 06 dispositivo, 07 medicamento). Si la factura
+    tiene renglones de esa clase, se escoge entre ellos, y en la clase pesa
+    tanto que valga lo mismo como que el texto lo nombre. Con los lotes del 11
+    y del 18-NOV no cambió nada. *(`bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
+  - **El botón lo hace solo (23-11-2026).** Yesid: «dale, póngaselo al botón
+    de famisanar». La pantalla tiene la casilla «3. Errores de DGH
+    (opcional)». Con los mismos dos archivos del lote y el de errores, el
+    botón pone el tope y completa; sin él, avisa qué facturas tienen copago.
+    Por consola es `--errores-dgh`. Con los dos lotes reales dio lo mismo que
+    se entregó a mano: el del 18-NOV, celda por celda; el del 11-NOV, con los
+    mismos totales por servicio (cambia solo cómo se reparte el tope entre
+    los renglones de un mismo servicio, como en el del 18-NOV).
+    - *Lo propuso Claude, falta que lo confirme:*
+      - el porcentaje del copago sale de los mensajes de DGH (se prueban el
+        11,5 %, el 17,3 %, el 23 %, el 10 % y el 5 %); si ninguno cuadra, se
+        toma el 23 %, el más alto;
+      - lo completado va solo a insumos (FMQ, FMO, OPF) y a medicamentos con
+        su CUM; nunca a un procedimiento ni a un código que no se sabe qué es;
+      - si la factura no muestra copago (ni en el saldo ni en los mensajes),
+        el tope se pone, pero lo que baja no se completa: queda como NO
+        CUADRA, con su aviso;
+      - si los mensajes de una factura no se pueden ubicar con certeza en sus
+        servicios, no se usa ninguno, y se avisa;
+      - si con lo mínimo de cada línea el servicio cabe, no se le cambia nada,
+        y se avisa.
+
+    *(`bitacora/2026-11-23_1433_famisanar-el-boton-pone-el-tope-del-copago.md`)*
+  - **Cada lote va en su propio archivo, por el total de su glosa
+    (23-11-2026).** Al recibir los lotes del 11 y del 18-NOV en cuatro
+    archivos, Yesid escribió «unifiquelos en un solo» y «que todo quede como
+    siempre me envia». Claude lo entendió como juntar los dos lotes y le mandó
+    un OBJECIONES de 17 facturas por $12.426.362. Yesid: «ese ultimo que me
+    envio esta super mal la glosa es por 2 millones y algo y ahora me suman 12
+    millones». Se le volvió a mandar el del 18-NOV solo (1 factura, $2.939.600),
+    con el CRUCE de las tres hojas de siempre (CRUCE, REVISAR y RESUMEN).
+    → *Sin preguntar:* un OBJECIONES y un CRUCE por lote, que dan el total de
+    la glosa de ese lote. No se juntan lotes. Qué quiso decir con
+    «unifiquelos» no quedó claro: si vuelve a pedirlo, se pregunta.
+    *(23-11-2026 · chat)*
 - **OT-12 · POSITIVA (ARL): la notificación de glosa en PDF.** El 10-11-2026
   Yesid mandó `ESTADO_DE_GLOSA_INICIAL_2_1.pdf` y el export de servicios del
   DGH: «necesito armar el de obecciones de la entidad positiva». POSITIVA no
@@ -2824,6 +3013,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     recuadro («LA TARIFA DEPENDE DE LA FECHA DEL SERVICIO: LO DECIDE EL AUDITOR»):
     antes la concedía en el papel. Sin ninguna fecha no se tocó (P-71).
     `bitacora/2026-11-11_1123_tanda-3-de-la-bateria-masiva-y-sus-arreglos.md`
+  - 24-11-2026, HUS0000574344 de PROTEGER (*lo aplicó Claude*; no es decisión
+    nueva): la glosa decía que la entidad reconoce el servicio a la tarifa SOAT
+    (UVB) plena, y el texto fijo de tarifa sin contrato decía «LA FACTURACIÓN SE
+    REALIZÓ BAJO TARIFA SOAT PLENA» y pedía el pago «conforme al manual tarifario
+    SOAT», que es lo que la entidad ya pagó. Ahora, si la glosa dice eso, el texto
+    fijo no se usa y el motor recomienda REVISAR. Si el catálogo del motor no trae
+    la tarifa propia del servicio, además deja el escrito NO LISTO, con el
+    recuadro «LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA: LO DECIDE EL AUDITOR».
+    Qué se hace cuando chocan las dos tarifas es P-247.
+    `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`
 - **MG-07 · El silencio de la entidad no es aceptación.** Si el escrito dice qué
   pasa cuando la entidad no responde, la frase es: «DE NO HACERLO, SE ACUDIRÁ A
   LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD».
@@ -5795,6 +5994,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       de qué concepto es.
     - Las que se peguen de ahora en adelante en «Analizar glosa» todavía quedan
       aparte: la herramienta se puede volver a correr.
+      → *Cambió el 23-11-2026 (PN-82):* ya no quedan aparte. La respuesta pasa a
+      su concepto al analizar, y la glosa queda oculta y enlazada.
 
   *(20-11-2026 · chat de ese día · `app/services/concepto_en_su_glosa_del_libro.py`,
   `tools/concepto_en_su_glosa_del_libro.py` · `bitacora/2026-11-20_0828_la-glosa-del-libro-cuenta-una-sola-vez-pn-62.md`)*
@@ -6123,9 +6324,101 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
     *(23-11-2026 · chat ·
     `bitacora/2026-11-23_1002_el-agente-paso-1-para-aprobar-en-la-bandeja.md`)*
+- **PN-81 · Las preguntas que quedaban del encargo del 23-11, delegadas en Claude.**
+  Yesid, el 23-11-2026, con la ficha de la bandeja y el menú de Navidad en la
+  pantalla: «mejor termina primero todo lo pendiente todo es todo que ya no nos
+  quede nada en la bolsa de dudas» y, al lado de P-246, «tienes luz verde para
+  empezar y analisar y corregir todo». Resuelve P-243 a P-246.
+  - **P-246, medir con la base real: lo autorizó él**, sobre una COPIA. → *Sin
+    preguntar:* se mide con `tools/medir_bandeja.py --copiar-de`:
+    - copia la base abriéndola solo para leer;
+    - mide la copia y la borra al final;
+    - no muestra datos de pacientes.
+
+  En las otras tres escogió Claude, por esa delegación. Lo que se veía en la
+  pantalla de Yesid ya funcionaba, y cambiarlo justo antes de trabajar en vivo
+  traía más riesgo que ganancia:
+  - **P-243, el botón que abre Analizar: se quedan los dos nombres.** Dice
+    «Responder en Analizar» cuando la glosa no tiene escrito y «Abrir en
+    Analizar» cuando ya lo tiene, como la HUS0000412949 de su pantalla. El nombre
+    dice lo que va a pasar. «Responder», a secas, le diría a una glosa ya
+    respondida que falta responderla.
+  - **P-244, los botones repetidos de la ficha: (b), como están.** El «Copiar»
+    que va al lado del escrito es el que se usa para pegarlo en los portales. Con
+    (a) quedaría escondido en «Más acciones», a dos clics. Los dos sirven y
+    ninguno estorba.
+  - **P-245, la nieve gruesa del menú: 10 px, como está.** Va en un solo renglón
+    a la vez y no toca la letra: top + height = 5, de los 8 de relleno. La prueba
+    del menú la exige. En su foto, la capa fina ya no raya los nombres.
+  - **El Word de pantallazos de COOSALUD (`tools/evidencias_a_word.py`) queda como
+    está.** No es el PDF del GI: el GI de COOSALUD sale de
+    `armar_gi_notificacion.py`, ya con el formato del 5738 (G-53).
+
+  *(23-11-2026 · chat de ese día · `bitacora/2026-11-23_1436_las-dudas-del-encargo-cerradas.md`)*
+- **PN-82 · Una factura sale una sola vez en la bandeja, con lo último de cada
+  concepto.** Yesid, el 23-11-2026, con la HUS0000574652 (SURA ARL) tres veces en
+  la bandeja (la #9444 del libro, y la #9475 y la #9477 que había creado
+  «Analizar»): «corregir porque me sale tres veces en la bandeja deberia ser una
+  sola asi yo la hubiese reanalizado mil veces asi la hubiera subido por error 10
+  veces el motor debe reconocer la factura no duplicarla y siempre dejar el
+  concepto mas reciente facil de entender si yo fuera nuevo ya con solo ver esa
+  tres ya estaria perdido».
+  → *Sin preguntar:* analizar un concepto de la glosa del libro (o pegar el
+  renglón del DGH que lo nombra) no crea otra glosa en la bandeja. La respuesta
+  queda en ese concepto, siempre la más reciente, y la factura sale una vez.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - La glosa que guarda la respuesta de un concepto dice cuál concepto contesta
+      (`historial.responde_concepto_id`). Volver a analizar ese concepto
+      reescribe esa misma glosa. Queda oculta, como las de PN-62.
+    - Su escrito pasa al concepto también cuando después se re-analiza, se
+      edita, se refina o se restaura una versión.
+    - Las que ya contestaban ese concepto aparte se ocultan al analizarlo otra
+      vez. No se borra ninguna, y queda en «Auditoría». Son las de la misma
+      factura, el mismo código y la misma vuelta (una respuesta a la
+      ratificación no se junta con una primera respuesta), con el mismo texto o
+      el mismo valor del concepto.
+      - Si varios conceptos tienen el mismo código y el mismo valor (las dos VDRL
+        de la HUS0000574652), no se sabe de cuál era cada una. Se ocultan cuando
+        todos esos conceptos ya tienen su respuesta nueva: ahí sobran, sean de
+        cuál sean. Lo pidió la consulta de Yesid en el PC (#9475, #9477 y #9533 a
+        #9535).
+      - Tampoco se toca una que ya se radicó en la EPS.
+    - La glosa del libro queda RESPONDIDA cuando todos sus conceptos tienen
+      respuesta, y LISTO solo si todos están listos. Si a uno le falta, queda NO
+      LISTO y dice cuál.
+      - No se toca la que tiene decisión de la EPS, nota crédito o está
+        ratificada o extemporánea.
+      - No se toca su plata.
+    - El PDF de la ficha de la glosa del libro trae todos sus conceptos, como el
+      consolidado del lote. Los dos salen con la entidad, la factura y el
+      radicado de la glosa del libro.
+    - La portada del consolidado ya no pone la propia glosa del libro, por el
+      valor completo, entre «los conceptos que este documento no responde».
+    - PN-62 no cambia: su herramienta sigue sin tocar la glosa del libro. Ahora
+      también deja enlazada cada glosa que une, y `--deshacer` la suelta.
+    - Con la misma factura salieron otros dos defectos, y se arreglaron igual:
+      - **La entidad.** La #9444 tenía guardado «SURA EPS», y es la ARL
+        (tercero SEGUROS DE VIDA SURAMERICANA S.A., NIT 890903790). Entró antes
+        del 17-11, cuando la importación todavía confundía «SURA» con
+        «SURAMERICANA». `tools/aseguradora_guardada_como_eps.py` les pone su
+        nombre a esas glosas: sin opciones solo lee; `--piloto`, una;
+        `--arreglar`, todas; `--deshacer` lo devuelve. Además:
+        - el motor reconoce SEGUROS DE VIDA SURAMERICANA como ARL;
+        - Analizar ya no escoge la primera entidad que esté dentro del nombre.
+      - **La etapa.** RESPUESTA se mostraba como «Segunda respuesta» y es la
+        respuesta de siempre: el motor la llama «RESPUESTA A GLOSA» y la trata
+        como la primera. Ahora dice «Respuesta a la glosa».
+
+  *(23-11-2026 · chat de ese día · `app/services/respuesta_del_concepto.py` ·
+  `bitacora/2026-11-23_1630_la-factura-sale-una-sola-vez-en-la-bandeja.md`)*
 
 ### Ya no se hace (cambiado después)
 
+- FAMISANAR, 23-11-2026 (unas horas): juntar los lotes del 11 y del 18-NOV en
+  un solo OBJECIONES (`OBJECIONES_FAMISANAR_23112026.xlsx`, $12.426.362). Lo
+  entendió así Claude de «unifiquelos en un solo», y no era: «la glosa es por
+  2 millones y algo y ahora me suman 12 millones». Vale OT-11: cada lote va en
+  su propio archivo.
 - AXA, 19-10-2026 (mañana): lo que AXA glosaba de más de lo que daban los ítems
   no se cargaba y se listaba como NO CUADRA. Desde la tarde del mismo día vale
   OT-06: se completa hasta el total de AXA.
@@ -6928,13 +7221,70 @@ cuando se le preguntaron.
 
   *(19-11-2026 · chat de ese día)*
 
+### 5.14 Libros para colorear (proyecto personal de Yesid, desde el 23-11-2026)
+
+No es del hospital: son libros para colorear para vender en Amazon KDP. El detalle
+está en `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-investigacion-y-prue.md`.
+
+- **LC-01 · El nombre del autor del libro es «Daniela Vega».** Yesid, 23-11-2026,
+  mientras se armaba la cubierta: «el nombre del autor sera Daniela Vega».
+  → *Sin preguntar:* va así, tal cual, en la cubierta (debajo del título y en el
+  lomo) y en el campo de autor de KDP, que tiene que decir lo mismo que la
+  cubierta.
+  *(23-11-2026 · chat de ese día)*
+- **LC-02 · Las páginas de Tito, Chiga y Sami van con fondo sencillo, como las de
+  Pío.** Yesid, 23-11-2026, cuando Claude le mostró que los dibujos de Paco llevaban
+  el doble de tinta que los de Pío: «sencillo, como en Pío». → *Sin preguntar:* las
+  indicaciones para Gemini de esas páginas piden «fondo sencillo: pocas cosas
+  grandes y mucho espacio en blanco, sin hojitas ni detalles pequeños».
+  *(23-11-2026 · chat de ese día)*
+
+### 5.15 NUEVA EPS: cruce de autorizaciones del PDE con el RIPS (desde el 24-11-2026)
+
+Yesid lo pidió el 24-11-2026, con 38 facturas: comparar el número de autorización
+del PDE con el del RIPS, y que la autorización concuerde con el servicio, porque
+«hay vecess que dan 5 dias de estancia pero dan 3 dias con un coodigo de
+autorizacion y dan 2 con otro numero pero en los rips solo colocan el de un solo
+codigo». El bot es `tools/cruzar_autorizaciones_eps.py`, y su guía,
+`tools/README_CRUZAR_AUTORIZACIONES_EPS.md`. El detalle está en
+`bitacora/2026-11-24_0856_nueva-eps-cruce-de-autorizaciones-pde-rips.md`.
+
+- **CA-01 · Qué va en amarillo y qué no es hallazgo.** Lo propuso Claude con la
+  corrida real de las 38 facturas. Se le preguntó «¿Le sirve así?», y Yesid
+  contestó «si»:
+  - el insumo o medicamento cobrado con la autorización de un procedimiento que
+    el PDE sí autoriza va en amarillo («para mirar a ojo»), no en rojo. Ejemplo:
+    en HUS564073, el catéter y la jeringa se cobraron con la autorización de la
+    resonancia;
+  - el servicio que el RIPS trae sin autorización, cuando el PDE tampoco la trae
+    para ese código, no va en la hoja HALLAZGOS. Se cuenta en la columna «SIN
+    AUTORIZACIÓN (EL PDE TAMPOCO LA TRAE)» del RESUMEN. Así va casi todo lo de
+    adentro de una hospitalización: en la corrida del 24-11 fueron 1.175
+    servicios. Si el PDE sí trae una autorización para ese código, es hallazgo
+    en rojo (5 en esa corrida).
+
+  → *Sin preguntar:* así. Era la P-248 de la sección 7. Ese número quedó para la
+  pregunta del XML de la factura, que otra sesión anotó el mismo día.
+  *(24-11-2026 · chat de ese día: «si»)*
+- **CA-02 · La consulta de urgencias de especialista cobrada con la autorización
+  de urgencias por medicina general es hallazgo.** En cuatro facturas de la
+  corrida del 24-11 (HUS563031, HUS563996, HUS568173 y HUS569436), el PDE
+  autoriza la 890701, consulta de urgencias por medicina general, y el RIPS cobra
+  una de especialista: 890750, 890793 o 890783. Se le preguntó si NUEVA EPS lo
+  acepta así, y pasa a amarillo, o si es hallazgo. Yesid contestó «hallazgo».
+  → *Sin preguntar:* va en rojo, como «LA AUTORIZACIÓN ES DE OTRO SERVICIO». Era
+  la P-249 de la sección 7. *(24-11-2026 · chat de ese día: «hallazgo»)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
   - la regla 3 se quedó corta para el ADRES (AD-01);
   - la nota «Ojo con la regla 3» no nombra a NORSALUD, FAMILIAR ni AXA (DGH-06);
   - el mandamiento 1 y el ítem 10 del mapa (`BITACORA.md:6368`) dicen que los
-    bots no van al repositorio (P-02).
+    bots no van al repositorio (P-02);
+  - la regla 5 de OBJECIONES («nunca se borran filas», «nunca se cambian los
+    valores») no nombra las excepciones de DGH-08: OT-02, CO-20, CO-21,
+    DGH-09 y, desde el 23-11-2026, DGH-19.
 - `docs/CONTEXTO_COOSALUD.md`: está escrito de «vos» (G-16). (El usuario del
   portal que traía el ejemplo de `setx` se quitó el 09-10-2026, G-35.)
 - `docs/ENTREGA_MODULO_COOSALUD.md`:
@@ -7239,6 +7589,44 @@ aquí y pasa a su frente.
   `bitacora/2026-11-17_0947_positiva-la-hus573099-…` · lo propuso Claude ·
   decide Yesid)*
 
+- **P-241 · FAMISANAR: el tope con copago, cuando el servicio tiene varias
+  líneas.** El 17-11-2026 DGH rechazó la HUS0000580335 (documento 15 del lote
+  `FAMISANAR_11_NOV.xlsx`) con 10 «El VALOR OBJECION no puede ser mayor al
+  valor del servicio». Yesid: «subi estas a el motor y me salieron estos
+  errores son de famisanar».
+  - Con la regla de AXA (P-82) salen los 10 mensajes, en el orden del
+    archivo: DGH junta el servicio y la causal, y mide contra lo que paga
+    FAMISANAR por todas las líneas del código.
+  - Ese valor (VR ENT) está en la factura de la entidad en DGH, y el export
+    no lo trae. Del mensaje se sabe lo que se paga por una línea; de las
+    demás, no.
+
+  *Mientras tanto (lo propuso Claude):* en esas líneas se toma lo mínimo que
+  paga la EPS, el 88,5 %. Así DGH no lo rechaza, pero puede quedar corto: en
+  este lote, hasta $36.670, casi todo en el SULBACTAM ($28.152). Con la
+  factura de la entidad en DGH de esa cuenta (el reporte FCRPFacturaEntidad,
+  el mismo de AXA) sale exacto. ¿Se pide siempre ese reporte cuando hay
+  copago, o se sube con el 88,5 %? Es plata. *(17-11-2026 ·
+  `bitacora/2026-11-17_1716_famisanar-los-errores-de-dgh-por-el-copago.md` ·
+  decide Yesid)*
+  - **El segundo caso, el 23-11-2026:** la HUS0000580161, la única factura del
+    lote `FAMISANAR_18_NOV.xlsx`. Tiene $373.700 de copago, lo mismo que la
+    HUS0000580335, y DGH devolvió 11 mensajes (`ERRORES_2.xlsx`).
+    - Dos líneas llevan solo una parte del copago, y lo que paga la EPS queda
+      entre el 88,5 % y el 100 %: la HIOSCINA ($6.900 → $6.123) y el
+      PICOSULFATO ($281.200 → $260.881).
+    - Desde ese lote, cada renglón queda con lo que paga la EPS por su línea
+      (la del mismo valor facturado): las seis DIPIRONAS de $5.100 quedan en
+      $4.515 cada una, y no una sola en $1.590.
+    - Puede quedar corto hasta $10.991, en cinco servicios de varias líneas.
+
+  → *Resuelta el 23-11-2026.* Yesid escogió «Completar en insumos
+  (Recomendado)» (OT-11): lo que no cabe se completa en otros suministros de
+  la misma factura, y el archivo da el total de FAMISANAR. El reporte
+  FCRPFacturaEntidad ya no cambia la plata del lote, solo cuánto va en cada
+  renglón. *Lo propuso Claude:* no pedirlo, salvo que DGH rechace un tope.
+  Desde el 23-11-2026 lo hace el botón, con el archivo de errores (OT-11).
+
 - **P-161 · FAMISANAR: la misma glosa dos veces en un servicio.** En la
   HUS0000573073 FAMISANAR objeta las EMISIONES OTOACÚSTICAS (954601H, $131.500)
   por CL0801 y por SO0801, $131.500 cada una: suman $263.000 sobre $131.500.
@@ -7246,6 +7634,21 @@ aquí y pasa a su frente.
   AXA (19-10), DGH junta por código y causal, y así cada una cabe. ¿Se sube así,
   o se ajusta (DGH-09)? Ajustar baja lo objetado de FAMISANAR. *Mientras tanto:*
   se sube así, y va a REVISAR con la explicación. *(04-11-2026 · decide Yesid)*
+  - Un dato del 17-11-2026, del lote `FAMISANAR_11_NOV.xlsx`. En la
+    HUS0000577597 FAMISANAR objeta cuatro interconsultas de $159.900 con la
+    misma causal (FA0201). La factura tiene dos de ese valor, 890451H y
+    890474H, de una línea cada una, y el bot les puso dos a cada una.
+    `verificar_objeciones_dgh` da ROJO. DGH no las rechazó: los 10 mensajes
+    de ese cargue son todos de otra factura (P-241). No se sabe si las
+    rechaza al grabar.
+
+  → *Resuelta el 23-11-2026* con DGH-19. Yesid: «Si definitivamente el
+  servicio esta doble vez cobrado y en el excel de servicios facturados dgh
+  solo esta una vez, que se tenga en cuenta el item que esta por el valor
+  total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Con códigos
+  distintos (el CL0801 y el SO0801 de la HUS0000573073), Yesid escogió el
+  23-11-2026 «Dejar las dos glosas» (DGH-19, lote FAMISANAR_19_NOV): van las
+  dos.
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:
@@ -7634,6 +8037,18 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* así. *(23-11-2026 · lo propuso Claude · decide Yesid ·
   `bitacora/2026-11-23_1003_las-fa-ya-no-caen-en-tarifas-por-el-encabezado-del-dgh.md`)*
+- **P-242 · El nombre de los pantallazos en `<GI>\SOPORTES\`.** Con el
+  GI-33-5738-2026, Yesid pidió: «necesito de estas quitarles el numero al final
+  que solo quede el prefijo y numero de factura». Es decir, `HUS570247.png` y no
+  `HUS570247_20261123_102904.png`, que es como los guarda el robot del SIMED.
+  - Lo que se pregunta: si es para todos los GI. En ese caso, el comando de la
+    carpeta del GI los copiaría ya con ese nombre.
+  - El PDF del GI no cambia: su pie toma el número de factura del nombre, y
+    ese número es el mismo.
+
+  *Mientras tanto:* se renombran solo cuando lo pida. *(23-11-2026 · chat ·
+  decide Yesid ·
+  `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
 
 ### ADRES y demás
 
@@ -9172,6 +9587,47 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   → *Resuelta el 17-11-2026: MG-21 (Yesid escogió «Sí, que lo arme el motor» y
   «Sí, una fija»).*
 
+- **P-247 · Sin contrato, la entidad ya paga el SOAT pleno y el HUS cobró su
+  tarifa propia, más alta: ¿se defiende o se acepta?** Salió de la HUS0000574344
+  (PROTEGER, TA0101, 24-11-2026):
+  - La entidad reconoce el día de cuidado intermedio a «UVB pleno», $ 1.216.300.
+    Es el código SOAT 38625 (100,44 UVB × $ 12.110).
+  - El HUS lo cobró a $ 1.553.800 con su código propio 106M02.
+  - MG-06 dice que, sin contrato, la tarifa del hospital es la institucional, como
+    referencia, y que el SOAT rige supletoriamente. No dice qué pasa cuando las
+    dos chocan.
+  - *Mientras tanto (lo aplicó Claude):* el motor no escribe el texto fijo de
+    tarifa y recomienda REVISAR. Si no tiene la tarifa propia del servicio en su
+    catálogo, también deja el escrito NO LISTO. Lo decide el auditor en cada
+    factura.
+  - El 106M02 no está en los Excel de las resoluciones 054, 124 ni 283 de 2026. La
+    054 habla en su página 17 de tarifas creadas para la unidad de quemados, pero
+    son curaciones (869501H), no estancias.
+  - **24-11-2026, sobre esta factura:** después de ver lo que sacó el motor,
+    Yesid: «no vamos aceptar nada, sigue con los arreglos pertinentes». La
+    HUS0000574344 se defiende. Para defenderla falta saber de dónde sale el
+    106M02 a $ 1.553.800 (Facturación). La regla general sigue abierta.
+
+  `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`,
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
+  *(24-11-2026 · decide Yesid)*
+
+- **P-248 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
+  electrónica»?** Salió de la misma HUS0000574344. Para una glosa TA (y FA, DE) el
+  motor exige «la factura electrónica», y solo cuenta el PDF `FEV_…`. En la
+  carpeta de esa factura no hay `FEV_`, pero están el XML de la factura
+  (`ad0900…xml`, el documento legal ante la DIAN) y el ZIP
+  `900006037_HUS574344.zip` (14 MB). El escrito sale con «Falta la factura
+  electrónica… anéxela antes de radicar» y, en el mismo papel, pone el XML en la
+  lista de soportes aportados.
+  - Lo que falta saber: si el XML cuenta como la factura, y si el ZIP trae el PDF
+    de la factura (en ese caso el motor tendría que mirar adentro).
+  - *Mientras tanto:* como está. Es un dato que falta, no un defecto del escrito:
+    no lo deja NO LISTO.
+
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
+  *(24-11-2026 · decide Yesid)*
+
 ### Consulta Normativa y Liquidador de tarifas
 
 - **P-119 · La lista de 132 normas sin verificar de la biblioteca.**
@@ -10285,6 +10741,51 @@ Claude; nada está aprobado.
   con motivo), que no quita el botón (PN-04) y deja el porqué en «Auditoría».
   *Mientras tanto:* el botón sigue como está. *(20-11-2026 · F3 de la revisión
   · decide Yesid)* → *20-11-2026:* Yesid escogió «Pedir el motivo» (PN-69).
+
+- **P-243 · El nombre del botón que abre Analizar.** En la ficha de la bandeja,
+  el botón dice «Abrir en Analizar» o «Responder en Analizar», según la glosa
+  tenga escrito o no. El encargo del 23-11 (sección 13) pregunta si se llama
+  «Responder», a secas, en toda la aplicación.
+
+  *Mientras tanto:* no se renombra. *(23-11-2026 · encargo del 23-11, sección
+  13 · decide Yesid)* → *Resuelta el 23-11-2026 (PN-81, delegada en Claude):* se
+  quedan los dos nombres.
+
+- **P-244 · Los botones repetidos de la ficha.** «PDF radicable» y «Copiar el
+  escrito» están dos veces en la misma ficha: en la barra de arriba y en la
+  sección del escrito. Las opciones del encargo (T3.5) son dos:
+  - (a) dejar solo los de arriba y, en la sección del escrito, una nota «PDF y
+    copiar, arriba»;
+  - (b) dejarlos como están.
+
+  *Mientras tanto:* como están (PN-04: no se quita nada sin su visto bueno).
+  *(23-11-2026 · encargo del 23-11, T3.5 · decide Yesid ·
+  `bitacora/2026-11-23_1217_bloque-3-del-encargo-la-ficha-sin-trampas.md`)*
+  → *Resuelta el 23-11-2026 (PN-81, delegada en Claude):* (b), como están.
+
+- **P-245 · La nieve gruesa del menú de Navidad.** La capa fina de cada renglón
+  ya no raya los nombres (T1.1, #1245). La gruesa, la del mouse, el foco y el
+  renglón elegido, sigue de 10 px: el encargo la bajaba a 6 px, pero también
+  pedía no tocar `test_el_menu_v2_no_repite_iconos_y_lleva_nieve.py`, que exige
+  los 10 px. Las opciones:
+  - dejarla así;
+  - bajarla a 6 px y cambiar esa prueba.
+
+  *Mientras tanto:* 10 px. Va en un solo renglón a la vez y no toca la letra.
+  *(23-11-2026 · lo propuso Claude · decide Yesid ·
+  `bitacora/2026-11-23_1217_bloque-1-del-encargo-sistema-visual-y-nieve-del-menu.md`)*
+  → *Resuelta el 23-11-2026 (PN-81, delegada en Claude):* 10 px, como está.
+
+- **P-246 · Medir la bandeja con la base real.** El bloque 4 se midió solo con
+  8.000 glosas inventadas. Para el número del PC hace falta permiso para correr
+  el guion de medición sobre una COPIA de la base. El guion no escribe nada en
+  la base y no abre datos de pacientes.
+
+  *Mientras tanto:* solo con datos inventados, y así se dice. *(23-11-2026 ·
+  encargo del 23-11, sección 13 · decide Yesid ·
+  `bitacora/2026-11-23_1322_bloque-4-del-encargo-medir-la-bandeja-y-despues-mover.md`)*
+  → *Resuelta el 23-11-2026 (PN-81):* Yesid: «tienes luz verde para empezar y
+  analisar y corregir todo». Se mide con `tools/medir_bandeja.py --copiar-de`.
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

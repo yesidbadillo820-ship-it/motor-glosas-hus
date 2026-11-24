@@ -2327,6 +2327,10 @@ _TOKENS_ARL_CANONICAS = (
     "MAPFRE ARL",
     "ARL MAPFRE",
     "ARL AURORA",
+    # 23-11-2026: el nombre legal de la ARL de SURA, como lo trae el libro
+    # («U220371 - SEGUROS DE VIDA SURAMERICANA S.A. ARL», NIT 890903790). Sin la
+    # palabra ARL en el nombre, la HUS0000574652 no se trataba como ARL.
+    "SEGUROS DE VIDA SURAMERICANA",
     # Frases genéricas que indican régimen
     "SURA RIESGOS LABORALES",
     "AURORA RIESGOS",

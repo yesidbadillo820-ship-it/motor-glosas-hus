@@ -1075,6 +1075,11 @@
       detalle += '<p class="fx-origen">' + icono('alerta') + 'Calificado en lote, sin IA, con el escrito guardado: se revisaron sus marcas y sus citas de normas, ' +
         'no los folios contra los PDF. Para el veredicto completo, ábrala en Analizar.</p>';
     }
+    // 23-11-2026 (PN-82): la glosa del libro se califica con lo de sus conceptos.
+    if (ver.origen === 'CONCEPTOS' && (ver.estado === 'LISTO' || ver.estado === 'NO_LISTO')) {
+      detalle += '<p class="fx-origen">' + icono('capas') + 'Es lo que dicen sus conceptos, cada uno con lo último que se respondió en Analizar: ' +
+        'la glosa queda lista solo cuando todos lo están.</p>';
+    }
     if (ver.faltan && ver.faltan.length) {
       detalle += '<p class="fx-faltan-t">Antes de radicar, complete:</p><ul class="fx-faltan">' +
         ver.faltan.map(function (m) { return '<li>' + esc(typeof m === 'string' ? m : m.texto || JSON.stringify(m)) + '</li>'; }).join('') + '</ul>';

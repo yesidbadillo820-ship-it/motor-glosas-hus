@@ -26,6 +26,9 @@ INDICES_ESPERADOS = {
     # 11-11-2026: el mes de las cuentas va por la fecha de llegada de la glosa,
     # y el encabezado lo pide cada 30 s.
     "ix_historial_fecha_recepcion": ["fecha_recepcion"],
+    # 23-11-2026 (PN-82): cada análisis de un concepto busca la glosa que ya lo
+    # contesta.
+    "ix_historial_responde_concepto": ["responde_concepto_id"],
 }
 
 
@@ -166,3 +169,83 @@ class TestLasConsultasQueLosNecesitan:
             c.exec_driver_sql(SQL_INDICE_FACTURA_NORMALIZADA)  # cada arranque: sin error
             nombres = {f[1] for f in c.exec_driver_sql("PRAGMA index_list('historial')").fetchall()}
         assert "ix_historial_factura_norm" in nombres
+
+
+class TestElOrdenDeLaBandeja:
+    """23-11-2026, T4.2 del encargo del 23-11: la lista de la bandeja ordena por
+    (fecha base vacía), fecha base, id DESC. Sin un índice con esas MISMAS tres partes,
+    SQLite ordenaba toda la tabla en cada página («USE TEMP B-TREE FOR ORDER BY»). El
+    índice que traía el encargo, sin la primera parte, tampoco lo usaba la base: se
+    comprobó con el mismo EXPLAIN."""
+
+    @pytest.fixture
+    def en_disco(self, tmp_path):
+        eng = create_engine(f"sqlite:///{tmp_path / 'motor.db'}")
+        Base.metadata.create_all(bind=eng)
+        try:
+            yield eng
+        finally:
+            eng.dispose()
+
+    @staticmethod
+    def _plan_de_la_lista(engine) -> str:
+        from sqlalchemy import event
+
+        from app.models.db import UsuarioRecord
+        from app.services import bandeja_glosas as svc
+
+        s = sessionmaker(bind=engine)()
+        s.add(
+            UsuarioRecord(email="coord@prueba.local", nombre="COORD", rol="COORDINADOR", activo=1)
+        )
+        s.commit()
+        coord = s.query(UsuarioRecord).one()
+        capturadas = []
+
+        def anotar(conn, cursor, sql, params, *a):
+            if "ORDER BY" in sql and "LIMIT" in sql and "historial" in sql:
+                capturadas.append((sql, params))
+
+        event.listen(engine, "before_cursor_execute", anotar)
+        try:
+            svc.lista(s, coord, alcance="todas", vista="abiertas", pagina=1, por_pagina=30)
+        finally:
+            event.remove(engine, "before_cursor_execute", anotar)
+            s.close()
+        sql, params = capturadas[0]
+        with engine.connect() as c:
+            return " | ".join(
+                str(f[-1]) for f in c.exec_driver_sql("EXPLAIN QUERY PLAN " + sql, params)
+            )
+
+    def test_la_lista_usa_el_indice_y_no_ordena_toda_la_tabla(self, en_disco):
+        plan = self._plan_de_la_lista(en_disco)
+        assert "ix_glosa_orden_bandeja" in plan, plan
+        assert "TEMP B-TREE" not in plan, plan
+
+    def test_sin_el_indice_ordenaba_toda_la_tabla(self, en_disco):
+        """La prueba de que el índice es lo que cambia el plan."""
+        with en_disco.begin() as c:
+            c.exec_driver_sql("DROP INDEX ix_glosa_orden_bandeja")
+        assert "USE TEMP B-TREE FOR ORDER BY" in self._plan_de_la_lista(en_disco)
+
+    def test_el_lifespan_lo_crea_en_una_base_que_ya_existe(self, en_disco):
+        from app.main import SQL_INDICE_ORDEN_BANDEJA
+
+        with en_disco.begin() as c:
+            c.exec_driver_sql("DROP INDEX ix_glosa_orden_bandeja")
+            c.exec_driver_sql(SQL_INDICE_ORDEN_BANDEJA)
+            c.exec_driver_sql(SQL_INDICE_ORDEN_BANDEJA)  # cada arranque: sin error
+        assert "ix_glosa_orden_bandeja" in self._plan_de_la_lista(en_disco)
+
+    def test_el_del_arranque_es_el_mismo_del_modelo(self):
+        """Los dos caminos tienen que dar el mismo índice: si uno cambia y el otro no,
+        las bases viejas y las nuevas quedarían distintas."""
+        from sqlalchemy.schema import CreateIndex
+
+        from app.main import SQL_INDICE_ORDEN_BANDEJA
+
+        (ix,) = [i for i in GlosaRecord.__table__.indexes if i.name == "ix_glosa_orden_bandeja"]
+        del_modelo = str(CreateIndex(ix).compile(create_engine("sqlite://")))
+        del_arranque = SQL_INDICE_ORDEN_BANDEJA.replace("IF NOT EXISTS ", "")
+        assert " ".join(del_modelo.split()) == " ".join(del_arranque.split())

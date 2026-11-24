@@ -1,5 +1,10 @@
 # AUDITAR_DEV_EPS — audita las devoluciones de Nueva EPS (DGH vs RIPS vs soportes)
 
+> **Servicio por servicio (24-11-2026):** para saber si cada autorización del
+> PDE cubre el código y la cantidad que cobra el RIPS (el caso de los 5 días de
+> estancia con dos autorizaciones), está `cruzar_autorizaciones_eps.py`. Ver
+> `README_CRUZAR_AUTORIZACIONES_EPS.md`. Usa el buscador y el OCR de este bot.
+
 ## Formato 2026 (desde el 06-10-2026)
 
 El Excel de devoluciones de NUEVA EPS cambió. Después de **FACTURA DGH**
