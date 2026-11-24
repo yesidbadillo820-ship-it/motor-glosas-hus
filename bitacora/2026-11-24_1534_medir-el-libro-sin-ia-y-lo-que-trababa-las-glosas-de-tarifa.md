@@ -49,6 +49,20 @@ Y después: «dale de aca hasta las 5:30… para mañana no quiero trabas ni per
    prompt le dice «NO nombres vicios», y ya no «intenta detectar vicios por ti
    mismo».
 
+5. **La objeción citada de la entidad no es del hospital.** «LA ENTIDAD OBJETA:
+   TARIFA CONTRATADA CON…» ya no se toma como si el hospital afirmara el contrato
+   (N05 a N07 de la batería). El detector partía la oración en los dos puntos.
+
+**Lo que no se hizo, a propósito:** extender el escrito armado con datos (el de
+quemados) a toda glosa de tarifa sin contrato. En la atención inicial de urgencias
+el SOAT sí es obligatorio sin contrato:
+- Decreto 887 de 2001, art. 1;
+- Acuerdo 03 de 2018, art. 3;
+- Resolución 054 de 2026, art. 2, parágrafo primero.
+Muchas glosas de entidades sin contrato son de urgencias. Se hace con la medición
+del libro, separando urgencias de estancias y cirugías, y lo de plata lo decide
+Yesid.
+
 **Comprobado:**
 - `test_medir_el_libro_sin_ia.py` (13 pruebas):
   - corre la herramienta de punta a punta;
@@ -59,7 +73,11 @@ Y después: «dale de aca hasta las 5:30… para mañana no quiero trabas ni per
 - La batería de 58 casos sin IA (`medir_bateria_sin_ia.py`), en 20 segundos:
   - 6 LISTO y 44 LISTO con un dato que falta (en su mayoría el soporte, porque
     corre sin expediente);
-  - 7 NO LISTO y 1 error a propósito (fechas al revés).
+  - 7 NO LISTO y 1 error a propósito (fechas al revés). Con el arreglo 5, 4 NO
+    LISTO, todos legítimos:
+    - dos sin entidad;
+    - dos en que la entidad cita un artículo que no existe (el 450 de la Ley
+      1438) y el escrito no lo dice.
   - De los 7 NO LISTO:
     - dos no tienen entidad, y está bien que frenen;
     - tres (N05, N06, N07) los causa la IA de mentira, que repite la objeción
@@ -67,8 +85,6 @@ Y después: «dale de aca hasta las 5:30… para mañana no quiero trabas ni per
       afirmara el contrato.
 
 #### PENDIENTE
-- El control «afirma el contrato sin la fecha del servicio» no debería contar la
-  objeción de la entidad citada en el escrito (N05, N06, N07 de la batería 2).
 - La medición del libro real: la corre Yesid en el PC (abajo) y sube el Excel. De
   ahí sale el orden de trabajo de mañana.
 - El escrito armado con datos para toda glosa de tarifa sin contrato con tarifa
@@ -95,4 +111,6 @@ Y después: «dale de aca hasta las 5:30… para mañana no quiero trabas ni per
   `app/services/anexos_soportes.py`: la regla nueva.
 - `app/services/glosa_ia_prompts.py`: «NO nombres vicios» sin el bloque.
 - `tests/test_services/test_el_xml_es_la_factura_electronica.py` (nueva).
+- `app/services/contrato_sin_fecha.py`: `_ANTES_DE_LO_QUE_SE_DICE` en `_oraciones`;
+  `tests/test_services/test_la_objecion_citada_no_es_del_hospital.py` (nueva).
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-250 aplicada por Claude.
