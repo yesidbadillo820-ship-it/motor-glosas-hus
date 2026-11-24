@@ -781,6 +781,30 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(24-11-2026 · chat de ese día · `.claude/settings.json`)*
 
+- **G-56 · Un dato que le falte al motor lo busca Claude: no se le pide a otra
+  área. Y cuando falta decidir, Claude llega con la resolución.** Yesid,
+  24-11-2026. Se le propuso pedirle a Facturación de dónde sale la tarifa del
+  106M02 de PROTEGER, y contestó: «no me pida que le pida a otros que hagan un
+  trabajo que se supone que despues de un año de trabajo arduo dia dia mas de
+  1265 pr y aun no tener claro una simple tarifa eso es inaceptable puesto la
+  cantidad de soportes que te he enviado con dicha informacion en este chat como
+  en otros los cuales estan en la bitacora». Sobre la VDRL de SURA: «sorprendeme
+  con una resolutiva sorprendente, tu como agente de codigo y auditor que harias
+  que es lo que yo pedi y se supone que ya hiciste».
+  - *Cómo lo aplica Claude:*
+    - un dato que falte (una tarifa, una resolución, un soporte) se busca primero
+      en la bitácora, en `docs/`, en los catálogos del motor (`app/data/`) y en lo
+      que Yesid ya subió;
+    - si no está, se entrega el comando para buscarlo en el PC (`\\Prime` es de
+      solo lectura), y se le dice en una línea dónde ya se buscó;
+    - cuando falte una decisión de él, se le entrega la resolución completa, con
+      la fuente de cada dato, para que la apruebe. No se le hace una pregunta
+      abierta. Lo de plata lo sigue aprobando él (mandamiento 9).
+  - → *Sin preguntar:* nunca «pídaselo a Facturación» ni «consulte con el área».
+
+  *(24-11-2026 · chat de ese día ·
+  `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
@@ -3520,6 +3544,108 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(17-11-2026 · cuadro de preguntas del chat ·
   `app/services/cobro_doble_y_cantidades.py`; `GlosaService.analizar`;
   `multi_codigo.generar_secciones_adicionales`)*
+- **MG-22 · Con una entidad sin contrato, el escrito no afirma uno, y el párrafo
+  de Cartera sale solo si el motor le conoce un contrato.**
+  - El caso: la conciliación de UISALUD del 24-11-2026, factura HUS0000550157.
+    Yesid: «con ellos no hay contracto». La respuesta GI-30-5502-2026 decía que
+    la lista de precios «SE ENCUENTRA INTEGRADA EN EL ANEXO TARIFARIO ADJUNTO AL
+    CONTRATO, HA SIDO VALIDADA POR EL MINISTERIO DE SALUD». Pidió la tarea así:
+    «Que el motor no invente contrato con UISALUD».
+  - El párrafo de Cartera de las «adiciones presupuestales» (17-09): a la
+    pregunta, escogió «Solo si el motor conoce un contrato (Recomendado)»: «Sale
+    cuando la malla o coordinación tienen un contrato con esa entidad. Si no
+    tiene ninguno, no sale.»
+  - → *Sin preguntar:* sin un contrato en la malla (vencido o vigente) ni uno
+    confirmado por coordinación, el párrafo no va. Tampoco en el texto de factura
+    de compra. La premisa «NO EXISTE CONTRATO PACTADO…», que es cierta, se queda.
+  - Cómo quedó aplicado (lo propuso Claude; falta que lo confirme):
+    - si el escrito de la IA afirma un contrato con una entidad a la que el motor
+      no le conoce ninguno, hay segundo intento. Si la IA insiste, queda NO LISTO:
+      «EL ESCRITO AFIRMA UN CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD». Es
+      como el freno del contrato sin fecha (MG-12);
+    - con la entidad sin definir («OTRA / SIN DEFINIR»), el párrafo sale como
+      antes, porque no se sabe si tiene contrato. La corrida GL-4961 era del
+      Dispensario con la entidad sin definir;
+    - «UISALUD AFIRMA QUE…» cuenta como lo que dice la entidad: también la última
+      palabra del nombre, salvo las comunes («SANTANDER», «SUBSIDIADO»…).
+  *(24-11-2026 · chat y cuadro de preguntas del chat ·
+  `app/services/contrato_sin_fecha.py`, `afirmaciones_de_un_contrato`;
+  `glosa_service._entidad_sin_contrato`;
+  `acuerdo_de_voluntades.la_entidad_tiene_contrato`)*
+- **MG-23 · Con una entidad sin contrato que reconoce el SOAT en UVB: un aviso
+  con la norma y la cuenta, y decide el gestor.**
+  - A la pregunta, Yesid escogió «Avisar y que decida el gestor (Recomendado)»:
+    «El motor deja de defender lo facturado como "SOAT pleno de la Circular
+    047". El papel trae un aviso con la norma y la cuenta, y el gestor decide si
+    acepta antes de radicar.»
+  - La norma, leída: Decreto 887 de 2001, art. 1 (hoy art. 2.5.3.6.1 del Decreto
+    780 de 2016). El SOAT es obligatorio en el accidente de tránsito y en los
+    eventos catastróficos, «y también en la atención inicial de urgencias de otra
+    naturaleza, si no hay acuerdo entre las partes».
+  - → *Sin preguntar:* el aviso «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN
+    UVB» trae la norma, la cuenta del código (UVB × valor de la UVB), lo
+    facturado, la diferencia y lo que reconoce la entidad.
+  - Cómo quedó aplicado (lo propuso Claude; falta que lo confirme):
+    - es un dato que decide el gestor («LISTO — antes de radicar…»), no un NO
+      LISTO;
+    - sale solo cuando se cumplen cuatro cosas:
+      - la fecha del servicio sale del RIPS (P-45);
+      - el CUPS tiene un solo código SOAT. La Rx de tórax 871121 tiene dos
+        (21201 y 21205), y no sale;
+      - la glosa trae las cifras de ese servicio («VR FACTURADO… VR A
+        RECONOCER…»);
+      - lo facturado pasa el SOAT en más de $100;
+    - si el escrito de la IA defiende lo facturado con el SOAT pleno, el manual o
+      la Circular 047, hay segundo intento. Si insiste, el aviso lo dice;
+    - el motor no sabe si la atención fue la inicial de urgencias: el aviso lo
+      pregunta;
+    - el texto fijo de tarifa sin contrato no se cambió; también lleva el aviso;
+    - en una glosa de tarifa (TA) en que la entidad escribe «SOAT/UVB PLENO» sale
+      además el recuadro de PROTEGER del mismo día (`soat_pleno_reconocido`,
+      P-247). Los dos dicen que decide el gestor, y este trae la cuenta. La glosa
+      SO4201 de UISALUD solo dispara este.
+  *(24-11-2026 · cuadro de preguntas del chat · `app/services/soat_sin_contrato.py`;
+  `GlosaService.analizar`)*
+- **MG-24 · «Analizar todos» analiza una sola vez cada glosa igual.** Yesid,
+  24-11-2026, en el cuadro de preguntas del chat. A «¿Cómo quiere que el motor
+  responda los renglones con la misma glosa?» escogió «Una vez por glosa igual
+  (Recomendado)»: «El motor junta los renglones con el mismo código y la misma
+  observación, analiza una sola vez y esa respuesta, que nombra todos los servicios
+  del grupo, queda en cada renglón.»
+  - Por qué: la HUS0000574344 tardó 10 minutos en 3 conceptos. Con el libro del
+    17-11, las 15 facturas son unos 2.000 renglones (unas 100 horas de análisis) y
+    unos 445 grupos. SANITAS pasa de 40 a 1, SEGUROS DEL ESTADO de 136 a 1,
+    FAMISANAR de 110 a 40 y SALUD TOTAL contributivo de 1.328 a 203.
+  - *Lo propuso Claude, dentro de lo que decidió Yesid:* en las de tarifa (TA), el
+    grupo también tiene que ser del mismo servicio; un renglón sin código o sin
+    observación va solo; el PDF lleva una hoja por grupo, con la suma de los
+    renglones.
+  - *Cómo quedó (lo construyó Claude, 24-11):*
+    - «⚡ Analizar todos» analiza un renglón por grupo, con el texto del grupo;
+    - el servidor (`/analizar/copiar-al-grupo`) le pasa la respuesta a los demás, cada
+      uno con su plata;
+    - el PDF lleva una hoja por grupo;
+    - «Refinar» pasa el cambio al grupo.
+    Detalle en la bitácora.
+  *(24-11-2026 · cuadro de preguntas del chat ·
+  `bitacora/2026-11-24_1233_analizar-todos-una-vez-por-glosa-igual.md`)*
+- **MG-25 · Desde el motor no se acepta nada, ni total ni parcial.** Yesid,
+  24-11-2026, cuando Claude propuso aceptar $ 465.300 de la HUS0000574344
+  (PROTEGER) y las dos VDRL de la HUS0000574652 (SURA, $ 53.400): «desde el motor
+  no vamos aceptar nada ni parcial ni nada». Antes, sobre PROTEGER: «no vamos
+  aceptar nada, sigue con los arreglos pertinentes».
+  - → *Sin preguntar:* Claude no propone aceptar, ni total ni parcial. Los
+    escritos defienden toda la glosa. Si falta con qué defenderla, Claude busca el
+    dato (G-56); si no aparece, el escrito pide la mesa de conciliación.
+  - *Cómo quedó (lo aplicó Claude, 24-11):* el recuadro de «la entidad ya paga el
+    SOAT pleno» ya no dice «use «✓ Aceptar 100%»… El motor no recomienda defender
+    el 100 %».
+  - Choca con MG-23 (UISALUD, del mismo día, decidida antes): ese aviso pide decidir
+    si se acepta la diferencia con el SOAT en UVB, y su segundo intento le dice a la
+    IA «Esa diferencia la decide el gestor». Lo decide Yesid (P-251).
+  - Lo que falta revisar con esta regla está en P-251.
+  *(24-11-2026 · chat de ese día ·
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -7239,6 +7365,42 @@ está en `bitacora/2026-11-23_1444_agente-para-libros-de-colorear-personal-inves
   grandes y mucho espacio en blanco, sin hojitas ni detalles pequeños».
   *(23-11-2026 · chat de ese día)*
 
+### 5.15 NUEVA EPS: cruce de autorizaciones del PDE con el RIPS (desde el 24-11-2026)
+
+Yesid lo pidió el 24-11-2026, con 38 facturas: comparar el número de autorización
+del PDE con el del RIPS, y que la autorización concuerde con el servicio, porque
+«hay vecess que dan 5 dias de estancia pero dan 3 dias con un coodigo de
+autorizacion y dan 2 con otro numero pero en los rips solo colocan el de un solo
+codigo». El bot es `tools/cruzar_autorizaciones_eps.py`, y su guía,
+`tools/README_CRUZAR_AUTORIZACIONES_EPS.md`. El detalle está en
+`bitacora/2026-11-24_0856_nueva-eps-cruce-de-autorizaciones-pde-rips.md`.
+
+- **CA-01 · Qué va en amarillo y qué no es hallazgo.** Lo propuso Claude con la
+  corrida real de las 38 facturas. Se le preguntó «¿Le sirve así?», y Yesid
+  contestó «si»:
+  - el insumo o medicamento cobrado con la autorización de un procedimiento que
+    el PDE sí autoriza va en amarillo («para mirar a ojo»), no en rojo. Ejemplo:
+    en HUS564073, el catéter y la jeringa se cobraron con la autorización de la
+    resonancia;
+  - el servicio que el RIPS trae sin autorización, cuando el PDE tampoco la trae
+    para ese código, no va en la hoja HALLAZGOS. Se cuenta en la columna «SIN
+    AUTORIZACIÓN (EL PDE TAMPOCO LA TRAE)» del RESUMEN. Así va casi todo lo de
+    adentro de una hospitalización: en la corrida del 24-11 fueron 1.175
+    servicios. Si el PDE sí trae una autorización para ese código, es hallazgo
+    en rojo (5 en esa corrida).
+
+  → *Sin preguntar:* así. Era la P-248 de la sección 7. Ese número quedó para la
+  pregunta del XML de la factura, que otra sesión anotó el mismo día.
+  *(24-11-2026 · chat de ese día: «si»)*
+- **CA-02 · La consulta de urgencias de especialista cobrada con la autorización
+  de urgencias por medicina general es hallazgo.** En cuatro facturas de la
+  corrida del 24-11 (HUS563031, HUS563996, HUS568173 y HUS569436), el PDE
+  autoriza la 890701, consulta de urgencias por medicina general, y el RIPS cobra
+  una de especialista: 890750, 890793 o 890783. Se le preguntó si NUEVA EPS lo
+  acepta así, y pasa a amarillo, o si es hallazgo. Yesid contestó «hallazgo».
+  → *Sin preguntar:* va en rojo, como «LA AUTORIZACIÓN ES DE OTRO SERVICIO». Era
+  la P-249 de la sección 7. *(24-11-2026 · chat de ese día: «hallazgo»)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -8052,31 +8214,6 @@ aquí y pasa a su frente.
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
   decide Yesid)*
-- **P-248 · NUEVA EPS, cruce de autorizaciones: qué va en amarillo y qué no es
-  hallazgo.** Lo propuso Claude con la corrida real de las 38 facturas:
-  - el insumo o medicamento cobrado con la autorización de un procedimiento que
-    el PDE sí autoriza va en amarillo («para mirar a ojo»), no en rojo. Ejemplo:
-    en HUS564073, el catéter y la jeringa se cobraron con la autorización de la
-    resonancia;
-  - el servicio que el RIPS trae sin autorización, cuando el PDE tampoco la trae
-    para ese código, no sale en la hoja HALLAZGOS: se cuenta en el RESUMEN. Así
-    va casi todo lo de adentro de una hospitalización. En la corrida del 24-11
-    eran 1.180 servicios del RIPS, que llenaban 630 renglones de la hoja
-    HALLAZGOS (los días repetidos iban una vez). Con la versión nueva, 5 de
-    ellos siguen siendo hallazgo, porque el PDE sí trae una autorización para
-    ese código, y los otros 1.175 se cuentan en el RESUMEN.
-
-  *Mientras tanto:* así. *(24-11-2026 ·
-  `bitacora/2026-11-24_0856_nueva-eps-cruce-de-autorizaciones-pde-rips.md` ·
-  decide Yesid)*
-- **P-249 · NUEVA EPS: la consulta de urgencias de especialista con la
-  autorización de urgencias por medicina general.** En cuatro facturas de la
-  corrida del 24-11 (HUS563031, HUS563996, HUS568173 y HUS569436), el PDE
-  autoriza 890701 (consulta de urgencias por medicina general), y el RIPS cobra
-  una de especialista: 890750, 890793 o 890783. El bot lo marca en rojo como «la
-  autorización es de otro servicio». Falta que Yesid diga si NUEVA EPS lo acepta
-  así (y entonces pasa a amarillo) o si es hallazgo. *Mientras tanto:* rojo.
-  *(24-11-2026 · decide Yesid)*
 - **P-160 · Por dónde se contestan las glosas de SANITAS y de UISALUD.** No lo
   dijo Yesid: sale de los correos ya enviados, que él subió el 03-11-2026.
   - **SANITAS**, inicial y ratificada: por correo a `glosas@colsanitas.com`,
@@ -8586,6 +8723,16 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   el motor le ofrece a la IA en toda glosa CL, ¿se puede afirmar sin saber si la
   entidad tuvo ese concepto? *Mientras tanto:* como está. *(14-10-2026 · batería
   b5dd0fd1, L05 · decide Yesid)*
+  - *24-11-2026 (lo propuso Claude):* volvió a salir, ahora en la HUS0000574652
+    (SURA ARL, CL0801). El escrito dice que la Res. 2284 de 2023 «exige un informe
+    de par académico o auditor médico de la misma especialidad». El articulado
+    de la Res. 2284 que se pudo leer no dice nada de eso, y el motor no tiene el
+    texto del Anexo 3. Propuesta: quitar esa orden del prompt
+    (`glosa_ia_prompts.py`) hasta tener el texto que la respalde.
+    `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`
+  - *24-11-2026 (lo aplicó Claude, G-56):* se quitó del prompt. Queda decidido si
+    Yesid fusiona el PR; si no está de acuerdo, se devuelve.
+    `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
 - **P-64 · El artículo que no existe, dicho sin su número.** La batería exige que
   el escrito nombre el artículo 30 y diga que la Ley 1751 llega hasta el 26 (el
   «dilo así» del 01-10). ¿Basta con «cita un artículo inexistente de la Ley
@@ -9596,12 +9743,51 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     Yesid: «no vamos aceptar nada, sigue con los arreglos pertinentes». La
     HUS0000574344 se defiende. Para defenderla falta saber de dónde sale el
     106M02 a $ 1.553.800 (Facturación). La regla general sigue abierta.
+  - **Decidido el 24-11-2026: se defiende siempre (MG-25).** Yesid: «desde el
+    motor no vamos aceptar nada ni parcial ni nada».
+  - De dónde sale el $ 1.553.800: lo encontró el comando que Yesid corrió sobre
+    las 404 resoluciones del HUS en `\\Prime`. Los correos de Costos y de
+    Contratación del HUS de enero de 2020 citan dos actos:
+    - el **Acuerdo de Junta Directiva No. 03 del 14-02-2018, art. 1, parágrafo
+      primero**: «Los servicios de la Unidad de Quemados serán facturados a la
+      tarifa establecida en el Decreto 2423 de 1996 (SOAT) (Compilado en el
+      Decreto 780 de 2016…, Anexo técnico 1.) vigente, más el 15%.»;
+    - la **Resolución 159 del 14-03-2018**: las tarifas institucionales se ajustan
+      cada año con el incremento del SMLMV, «con base en lo establecido en el
+      Decreto 2423 de 1996».
+    En el Decreto 2423 el 38625 son 26,64 salarios mínimos diarios: con el de
+    2026 ($ 1.750.905 al mes) dan $ 1.554.800 por día. El HUS cobró $ 1.553.800,
+    sin el 15 % adicional.
+  - *Lo aplicó Claude (24-11):* con un servicio de la Unidad de Quemados (106M02,
+    107M02, 111A01, 125A01) la regla de la IA trae esa tarifa y su fuente, y el
+    escrito ya no queda NO LISTO. El acuerdo escaneado y la Resolución 159 no los
+    leyó Claude: el texto es el que citan los correos del HUS.
 
   `bitacora/2026-11-24_0843_el-texto-fijo-de-tarifa-no-se-usa-si-la-entidad-ya-paga-el-s.md`,
-  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
+  `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`,
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
   *(24-11-2026 · decide Yesid)*
 
-- **P-248 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
+- **P-251 · Lo que queda en el motor de la época en que proponía aceptar (MG-25).**
+  *Lo propuso Claude, para que Yesid lo confirme:*
+  - otros recuadros «LO DECIDE EL AUDITOR» siguen diciendo «El motor no recomienda
+    defender el 100 %»: el cobro doble, la fecha del servicio, la tarifa de
+    referencia, el excedente del contrato apartado y la causal señalada
+    (`glosa_service.py`). Propuesta: quitarles esa frase;
+  - el texto fijo del cobro doble (MG-21) dice «SI SE CONFIRMA LA DIFERENCIA,
+    RECONOCE ESE VALOR»;
+  - el aviso «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB» (MG-23, de otra
+    sesión del mismo día) pide decidir si se acepta, y su segundo intento le dice a
+    la IA «Esa diferencia la decide el gestor. Defiende solo lo que la cuenta no
+    cubre». Con MG-25 la respuesta sería siempre defender;
+  - los botones «✓ Aceptar 100%» y «◐ Aceptar parcial» de «Analizar» siguen.
+    Propuesta: dejarlos, porque sirven para registrar lo que se acepte después en
+    la conciliación, pero que «Analizar todos» no los use.
+  *Mientras tanto:* como están.
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
+  *(24-11-2026 · decide Yesid)*
+
+- **P-250 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
   electrónica»?** Salió de la misma HUS0000574344. Para una glosa TA (y FA, DE) el
   motor exige «la factura electrónica», y solo cuenta el PDF `FEV_…`. En la
   carpeta de esa factura no hay `FEV_`, pero están el XML de la factura

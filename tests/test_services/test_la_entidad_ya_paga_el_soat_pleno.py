@@ -132,7 +132,15 @@ class TestElAviso:
         r = recuadro(con_tarifa_propia=con_tarifa_propia)
         assert "LO DECIDE EL AUDITOR" in r
         assert "tarifa propia del hospital" in r
-        assert "Aceptar 100%" in r
+
+    @pytest.mark.parametrize("con_tarifa_propia", [False, True])
+    def test_no_empuja_a_aceptar(self, con_tarifa_propia):
+        """Yesid, 24-11-2026: «desde el motor no vamos aceptar nada ni parcial ni
+        nada». El recuadro decía «use «✓ Aceptar 100%»… El motor no recomienda
+        defender el 100 %»."""
+        r = recuadro(con_tarifa_propia=con_tarifa_propia)
+        assert "Aceptar 100%" not in r
+        assert "no recomienda defender" not in r
 
     @pytest.mark.parametrize("con_tarifa_propia", [False, True])
     def test_no_viaja_en_el_papel_que_se_radica(self, con_tarifa_propia):
@@ -223,11 +231,27 @@ class TestElMotorCompleto:
         assert "CONFORME AL MANUAL TARIFARIO SOAT" not in r.dictamen
         assert llamadas, "la glosa tenía que pasar por la IA, que lee el motivo"
 
-    def test_proteger_recomienda_revisar_y_queda_no_listo(self, monkeypatch):
-        r, _ = _analizar(monkeypatch, GLOSA_PROTEGER)
+    def test_sin_la_tarifa_propia_recomienda_revisar_y_queda_no_listo(self, monkeypatch):
+        """Una estancia sin la tarifa del hospital en el motor (el 105M01 no está en
+        el catálogo ni es de la Unidad de Quemados)."""
+        glosa = GLOSA_PROTEGER.replace("CUPS 106M02", "CUPS 105M01").replace(
+            "PEDIÁTRICO", "NEONATAL"
+        )
+        r, _ = _analizar(monkeypatch, glosa)
         assert MARCA_SOAT_PLENO_RECONOCIDO in r.dictamen
         assert r.accion_ia == "REVISAR"
         assert MOTIVO_SOAT_PLENO_RECONOCIDO in _bloqueos_para_radicar(r.dictamen)
+
+    def test_proteger_ya_tiene_su_tarifa_y_solo_pide_revisar(self, monkeypatch):
+        """El 106M02 es de la Unidad de Quemados: el motor tiene su tarifa
+        (`TestLaUnidadDeQuemados`), así que el escrito no queda trancado."""
+        from app.services.soat_pleno_reconocido import TITULO_CON_TARIFA_PROPIA
+
+        r, _ = _analizar(monkeypatch, GLOSA_PROTEGER)
+        assert TITULO_CON_TARIFA_PROPIA in r.dictamen
+        assert MARCA_SOAT_PLENO_RECONOCIDO not in r.dictamen
+        assert r.accion_ia == "REVISAR"
+        assert MOTIVO_SOAT_PLENO_RECONOCIDO not in _bloqueos_para_radicar(r.dictamen)
 
     def test_con_aceptar_100_no_sale_el_aviso(self, monkeypatch):
         r, _ = _analizar(monkeypatch, GLOSA_PROTEGER, modo="aceptar_total")
@@ -317,3 +341,100 @@ class TestLoQueSalioEnLaCorridaReal:
         assert "NO EXISTE ACUERDO DE VOLUNTADES" in _parrafo_tarifario_determinista(
             otro, ficha, "$ 50.000", eps=SIN_CONTRATO, codigo="TA0801"
         )
+
+
+class TestLaUnidadDeQuemados:
+    """24-11-2026. De dónde sale el $ 1.553.800 del día del 106M02 de PROTEGER. Los
+    correos de Costos y de Contratación del HUS de enero de 2020 citan el Acuerdo
+    de Junta Directiva No. 03 del 14-02-2018 (art. 1, parágrafo primero: la Unidad
+    de Quemados se factura a la tarifa del Decreto 2423 de 1996, vigente, más el
+    15 %) y la Resolución 159 de 2018 (las tarifas se ajustan con el salario
+    mínimo, con base en el Decreto 2423). En el Decreto 2423 el 38625 son 26,64
+    salarios mínimos diarios. Yesid: «desde el motor no vamos aceptar nada ni
+    parcial ni nada»."""
+
+    def test_el_servicio_de_proteger_es_de_quemados(self):
+        from app.services.soat_pleno_reconocido import servicio_de_quemados
+
+        assert servicio_de_quemados(GLOSA_PROTEGER) == ("38625", 26.64)
+
+    @pytest.mark.parametrize(
+        "texto, esperado",
+        [
+            ("CUPS 107M02 - INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO ADULTO", ("38625", 26.64)),
+            ("CUPS 111A01 - UCI PACIENTE QUEMADO ADULTOS", ("38635", 49.71)),
+            ("INTERNACION EN UNIDAD DE CUIDADO INTENSIVO PACIENTE QUEMADO", ("38635", 49.71)),
+            ("INTERNACIÓN EN UNIDAD DE CUIDADO INTERMEDIO PACIENTE QUEMADO", ("38625", 26.64)),
+            ("CUPS 105M01 - INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO NEONATAL", None),
+            ("CUPS 2106M021 - OTRO CODIGO QUE LO CONTIENE", None),
+            ("", None),
+        ],
+    )
+    def test_cuando_es_de_quemados(self, texto, esperado):
+        from app.services.soat_pleno_reconocido import servicio_de_quemados
+
+        assert servicio_de_quemados(texto) == esperado
+
+    def test_las_tarifas_cuadran_con_la_hoja_del_hus(self):
+        """2025 sale igual que la hoja del HUS «Manual Tarifario SOAT 2025 UVB
+        OFICIAL.xlsx» (38625: $ 1.264.100; 38635: $ 2.358.700)."""
+        from app.services.soat_pleno_reconocido import tarifa_de_quemados
+
+        assert tarifa_de_quemados(26.64, 2025) == 1_264_100
+        assert tarifa_de_quemados(49.71, 2025) == 2_358_700
+        assert tarifa_de_quemados(26.64, 2026) == 1_554_800
+        assert tarifa_de_quemados(26.64, 2019) is None  # sin el salario de ese año
+
+    def test_lo_que_facturo_el_hospital_no_pasa_esa_tarifa(self):
+        from app.services.soat_pleno_reconocido import tarifa_de_quemados
+
+        assert 1_553_800 <= tarifa_de_quemados(26.64, 2026)
+
+    def test_la_regla_trae_la_tarifa_y_su_fuente(self):
+        from app.services.soat_pleno_reconocido import regla_para_la_ia
+
+        r = regla_para_la_ia(GLOSA_PROTEGER)
+        for dato in (
+            "Acuerdo de Junta Directiva de la ESE HUS No. 03 del 14 de febrero de 2018",
+            "artículo 1, parágrafo primero",
+            "más el 15 %",
+            "Resolución 159 del 14 de marzo de 2018",
+            "26,64 salarios mínimos legales diarios",
+            "$ 1.554.800 por día",
+            "$ 1.750.905",
+            "Defiende TODA la diferencia",
+            "art. 2.5.3.6.1",
+            "ya no es esa atención inicial",
+            "Nombra el Decreto 2423 de 1996 por su número",
+        ):
+            assert dato in r, dato
+        assert "aportará su tarifa institucional" not in r
+
+    def test_el_escrito_que_sigue_la_regla_no_dispara_el_segundo_intento_del_soat_en_uvb(self):
+        """El aviso del SOAT en UVB de otra sesión del mismo día (MG-23) le quita la
+        defensa al escrito que dice «SOAT pleno», «manual tarifario SOAT» o «Circular
+        047». La regla de quemados cita el Decreto 2423 por su número."""
+        from app.services.soat_sin_contrato import defiende_con_el_soat
+
+        escrito = (
+            "ESE HUS NO ACEPTA LA GLOSA TA0101. LA TARIFA DE LA ESE HUS PARA LA UNIDAD DE "
+            "QUEMADOS LA FIJÓ EL ACUERDO DE JUNTA DIRECTIVA NO. 03 DE 2018: LA DEL DECRETO "
+            "2423 DE 1996, MÁS EL 15 %. EL CÓDIGO 38625 VALE 26,64 SALARIOS MÍNIMOS LEGALES "
+            "DIARIOS, $ 1.554.800 POR DÍA EN 2026."
+        )
+        assert not defiende_con_el_soat(escrito)
+
+    def test_sin_quemados_la_regla_sigue_como_estaba(self):
+        from app.services.soat_pleno_reconocido import regla_para_la_ia
+
+        otra = GLOSA_PROTEGER.replace("CUPS 106M02", "CUPS 105M01")
+        r = regla_para_la_ia(otra)
+        assert "aportará su tarifa institucional" in r
+        assert "Acuerdo de Junta Directiva" not in r
+        assert regla_para_la_ia() == r
+
+    def test_la_ia_de_verdad_recibe_la_tarifa(self, monkeypatch):
+        sistemas: list = []
+        _analizar(monkeypatch, GLOSA_PROTEGER, sistemas=sistemas)
+        assert any("ESTE SERVICIO ES DE LA UNIDAD DE QUEMADOS" in s for s in sistemas)
+        assert any("$ 1.554.800 por día" in s for s in sistemas)

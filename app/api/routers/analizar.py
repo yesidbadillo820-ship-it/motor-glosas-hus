@@ -26,6 +26,8 @@ from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models.db import UsuarioRecord
 from app.models.schemas import (
+    CopiaAlGrupoIn,
+    CopiaAlGrupoOut,
     EscritoParaCopiar,
     EscritoParaCopiarEntrada,
     GlosaGuardadaSinFactura,
@@ -4403,6 +4405,28 @@ async def _analizar_impl(
 # ════════════════════════════════════════════════════════════════════
 # Endpoints de soporte para el rediseno del panel "Analizar glosa"
 # ════════════════════════════════════════════════════════════════════
+
+
+@router.post("/analizar/copiar-al-grupo", response_model=CopiaAlGrupoOut)
+async def copiar_respuesta_al_grupo(
+    payload: CopiaAlGrupoIn,
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    db: Session = Depends(get_db),
+):
+    """«Analizar todos» una vez por glosa igual (MG-24, 24-11-2026): la respuesta
+    del primer renglón del grupo pasa a los demás renglones con la misma glosa, sin
+    otra llamada a la IA. La regla de quién es del grupo la pone el servicio
+    (`respuesta_del_concepto.llave_del_grupo`), no la pantalla."""
+    from app.models.db import GlosaRecord
+    from app.services import respuesta_del_concepto as _rdc
+
+    origen = db.get(GlosaRecord, payload.glosa_id)
+    if origen is None:
+        raise HTTPException(404, f"No existe la glosa GL-{payload.glosa_id}.")
+    try:
+        return _rdc.copiar_al_grupo(db, origen, payload.conceptos, quien=current_user.email)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 @router.post("/analizar/preview")

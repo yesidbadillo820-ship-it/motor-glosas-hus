@@ -59,14 +59,14 @@ archivo se puede borrar: el bot vuelve a leer todo.
 | CANTIDAD MAYOR A LA AUTORIZADA | rojo | El RIPS cobra con ese número más de lo que el PDE autoriza. Si el resto está autorizado con otro número que el RIPS no usa para ese código, lo dice. Es el caso de los 5 días de estancia. |
 | AUTORIZACIÓN DEL PDE QUE NO ESTÁ EN EL RIPS | rojo | El PDE trae un número que ningún servicio del RIPS usa. |
 | LA AUTORIZACIÓN DEL RIPS NO ESTÁ EN EL PDE | rojo | Ni ese número ni uno parecido que autorice ese código. |
-| LA AUTORIZACIÓN ES DE OTRO SERVICIO | rojo | El número está en el PDE, pero allí autoriza otro código. |
+| LA AUTORIZACIÓN ES DE OTRO SERVICIO | rojo | El número está en el PDE, pero allí autoriza otro código. También la consulta de urgencias de especialista (890750, 890793, 890783…) cobrada con la autorización de urgencias por medicina general (890701): es hallazgo (CA-02, la decidió Yesid el 24-11-2026). |
 | EL PDE ES DE OTRO PACIENTE | rojo | El documento del PDE no es el del RIPS. |
-| SIN AUTORIZACIÓN EN EL RIPS | rojo | El servicio va sin autorización en el RIPS, y el PDE sí trae una para ese código. Si el PDE tampoco la trae (casi todo lo de adentro de una hospitalización), no es hallazgo: se cuenta en el RESUMEN (P-248). |
+| SIN AUTORIZACIÓN EN EL RIPS | rojo | El servicio va sin autorización en el RIPS, y el PDE sí trae una para ese código. Si el PDE tampoco la trae (casi todo lo de adentro de una hospitalización), no es hallazgo: se cuenta en el RESUMEN (CA-01, la decidió Yesid el 24-11-2026). |
 | AUTORIZACIÓN PARECIDA EN EL PDE | amarillo | En el PDE hay un número que difiere en una o dos cifras del RIPS. Casi siempre es el OCR; puede ser un error de digitación. Se mira el PDE. También la del PDE que difiere en una cifra de la que el RIPS usa y termina igual: la misma, leída distinto en otra hoja. |
-| INSUMO O MEDICAMENTO CON LA AUTORIZACIÓN DE OTRO SERVICIO | amarillo | Un insumo o medicamento cobrado con la autorización de un procedimiento que el PDE sí autoriza (P-248). |
+| INSUMO O MEDICAMENTO CON LA AUTORIZACIÓN DE OTRO SERVICIO | amarillo | Un insumo o medicamento cobrado con la autorización de un procedimiento que el PDE sí autoriza (CA-01). |
 | NO SE LEYÓ LA CANTIDAD AUTORIZADA | amarillo | El PDE trae el servicio con esa autorización, pero no se leyó cuánto, y el RIPS cobra más de uno. |
 | NO SE LEYÓ QUÉ AUTORIZA | amarillo | El número está en el PDE, pero su tabla no se pudo leer. |
-| NO SE PUDO VERIFICAR | amarillo | No hay PDE, o no se leyó ningún número en él. Si ninguna hoja trae el número del RIPS, la nota lo dice. |
+| NO SE PUDO VERIFICAR | amarillo | No hay PDE, o no se leyó ningún número en él. Si ninguna hoja trae el número del RIPS, la nota lo dice. Si el PDE trae solo la solicitud de autorización del hospital («SOLICITUD DE AUTORIZACIÓN DE SERVICIOS DE SALUD») y no la respuesta de la EPS, también lo dice: así venía HUS575718 el 24-11-2026. |
 
 Los números se comparan por sus **últimos 9 dígitos**, como en AUDITAR_DEV_EPS:
 «(POS - 13484) P016-322478283» y «322478283» son el mismo.
@@ -147,18 +147,28 @@ salió de la lectura directa o buscando el del RIPS, y si se usó la relectura.
 
 ## Lo que está probado y lo que no
 
-- **Pruebas:** 81, con datos armados en la forma de las hojas reales. Una corre
+- **Pruebas:** 86, con datos armados en la forma de las hojas reales. Una corre
   el camino entero con Tesseract de verdad, sobre un PDE escaneado de prueba con
   los 5 días de estancia (3 + 2); se salta en un equipo sin Tesseract.
 - **Con los PDE de verdad (corrida del 24-11, 38 facturas).** La primera
   versión casi no leía las tablas (15 renglones en 38 PDE), porque solo conocía
-  la forma vieja. Con lo que ya había leído el PC, la versión nueva da:
+  la forma vieja. La corrida oficial en el PC, con la versión del PR #1265, dio:
   - 18 facturas en OK, 6 para mirar a ojo y 13 con hallazgos;
-  - una sin verificar: su PDE no trae el número del RIPS en ninguna hoja;
-  - 36 hallazgos en rojo, revisados uno por uno contra el texto del PDE.
+  - una sin verificar: su PDE trae solo la solicitud de autorización del
+    hospital, no la autorización;
+  - 44 renglones en HALLAZGOS. Los 36 rojos se revisaron uno por uno contra el
+    texto del PDE.
 
   Entre ellos están los días de estancia partidos, como los pidió Yesid: 6
   facturas con más días cobrados que los autorizados con ese número.
+- **Después de esa corrida** se arreglaron tres cosas del informe:
+  - la nota de la solicitud sin autorización;
+  - la cantidad de un hallazgo que junta renglones repetidos: es la suma, la
+    misma que dice el detalle;
+  - la cantidad vacía, y no 0, cuando no se leyó la tabla.
+
+  Pasado por lo que leyó el PC, el código nuevo cambia solo esos 3 renglones de
+  los 44.
 
 ## Archivos
 

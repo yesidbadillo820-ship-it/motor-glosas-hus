@@ -60,7 +60,7 @@ tiene ahora 33 pruebas.
   preguntarle a Facturación de dónde sale. Con la resolución y el valor, se carga
   en el catálogo y el motor la cita; mientras tanto el escrito sigue NO LISTO,
   como debe ser.
-- **«Falta la factura electrónica»** (P-248): en la carpeta están el XML de la
+- **«Falta la factura electrónica»** (P-250; se anotó como P-248, número que otra sesión usó el mismo día): en la carpeta están el XML de la
   factura (`ad0900…xml`) y el ZIP de la DIAN (`900006037_HUS574344.zip`, 14 MB),
   y el mismo escrito los pone en la lista de soportes aportados. El motor solo
   cuenta como factura el PDF `FEV_`. Lo decide Yesid.
@@ -90,4 +90,4 @@ tiene ahora 33 pruebas.
     la entidad ya paga el SOAT pleno.
 - `tests/test_services/test_la_entidad_ya_paga_el_soat_pleno.py`: la clase
   `TestLoQueSalioEnLaCorridaReal`.
-- `docs/DECISIONES_DEL_AUDITOR.md`: lo de Yesid bajo P-247, y P-248.
+- `docs/DECISIONES_DEL_AUDITOR.md`: lo de Yesid bajo P-247, y P-250 (antes P-248).

@@ -88,6 +88,11 @@ PDE_SIN_USAR = "AUTORIZACIÓN DEL PDE QUE NO ESTÁ EN EL RIPS"
 OTRO_PACIENTE = "EL PDE ES DE OTRO PACIENTE"
 NO_SE_LEYO_TABLA = "NO SE LEYÓ QUÉ AUTORIZA"
 NO_VERIFICABLE = "NO SE PUDO VERIFICAR"
+SIN_PDE_LEIDO = "No hay PDE, o no se leyó ninguna autorización en él."
+SOLO_SOLICITUD = (
+    "El PDE trae la solicitud de autorización del hospital («SOLICITUD DE AUTORIZACIÓN"
+    " DE SERVICIOS DE SALUD»), pero no se ve la autorización de la EPS."
+)
 OK = "OK"
 
 # --------------------------------------------------------------------------
@@ -238,6 +243,10 @@ _RE_PIE = re.compile(
 _MAX_RENGLONES_DESC = 3  # una descripción en columna ocupa a lo sumo tres renglones
 # La hoja es una autorización (y no un anexo) si lo dice su título o su etiqueta.
 _RE_ES_AUTORIZACION = re.compile(r"AUTORIZACI\S*N\s+(?:DE\s+)?SERVICIOS|\bN[°º.o]*\s*Autori", re.I)
+# El formato con que el hospital PIDE la autorización. HUS575718 (24-11-2026): el
+# PDE traía dos de estas y los correos con que se mandaron a NUEVA EPS, pero no la
+# respuesta con el número del RIPS.
+_RE_SOLICITUD = re.compile(r"SOLICITUD\s+DE\s+AUTORIZACI\S*N\s+DE\s+SERVICIOS", re.I)
 # Lo que va antes de la tabla, cuando no se halla su encabezado.
 _RE_DX = re.compile(r"^\W*(?:Dx|Origen)\b", re.I)
 _RE_FECHA_AUT = re.compile(r"Aut[o0](?:ri|rl|r1|n)\w*[^\d\n]{0,8}(\d{1,2}/\d{1,2}/\d{4})", re.I)
@@ -796,12 +805,14 @@ def _es_insumo(s: dict) -> bool:
 
 
 def cruzar(
-    servicios: list[dict], registros: list[dict], pde_leido: bool
+    servicios: list[dict], registros: list[dict], pde_leido: bool, sin_verificar: str = ""
 ) -> tuple[list[dict], list[dict]]:
     """Cada servicio del RIPS con su estado, y la lista de hallazgos.
 
     `pde_leido`: hay PDE y se leyó al menos una autorización. Sin eso, lo que el
     RIPS trae no se puede comprobar y se dice así, sin dar nada por bueno.
+    `sin_verificar`: por qué no se pudo, si se sabe (`SOLO_SOLICITUD`); si no,
+    `SIN_PDE_LEIDO`.
 
     - Un renglón del PDE con el código mal leído se reconoce por su descripción
       (`describe`), y un servicio que su autorización describe sin que se leyera
@@ -892,11 +903,7 @@ def cruzar(
                 else "Y el PDE no trae autorización para este código."
             )
         elif not pde_leido:
-            estado, grave, detalle = (
-                NO_VERIFICABLE,
-                False,
-                "No hay PDE, o no se leyó ninguna autorización en él.",
-            )
+            estado, grave, detalle = NO_VERIFICABLE, False, sin_verificar or SIN_PDE_LEIDO
         elif aut not in autoriza:
             cercanas = parecidas_a(aut)
             de_este = [(d, a) for d, a in cercanas if not autoriza[a] or a in con_este_codigo]
@@ -1013,7 +1020,10 @@ def cruzar(
         if aut in usadas:
             continue
         codigos = ", ".join(f["cod"] for f in lo_que_autoriza)
-        cant = sum(f["cant"] for f in lo_que_autoriza if f["cant"] is not None)
+        conocidas = [f["cant"] for f in lo_que_autoriza if f["cant"] is not None]
+        # Sin tabla leída, la cantidad va vacía: un 0 diría que no autoriza nada
+        # (HUS568411, 24-11-2026).
+        cant = sum(conocidas) if conocidas else None
         # Leída distinto en otra hoja: una cifra de diferencia con una que el RIPS
         # sí usa, y las tres últimas iguales (dos autorizaciones seguidas, como la
         # de 3 días y la de 2, cambian al final). En la corrida del 24-11:
@@ -1052,13 +1062,19 @@ def cruzar(
              "grupo": "", "cant": cant, "detalle": detalle}
         )  # fmt: skip
     # Cinco renglones de un día con la misma autorización darían cinco veces el
-    # mismo hallazgo: va una vez.
-    vistos, unicos = set(), []
+    # mismo hallazgo: va una vez, con la cantidad de los cinco, que es la que
+    # dice el detalle. En HUS565621 (24-11-2026) decía 1 al lado de «El RIPS
+    # cobra 4».
+    vistos: dict[tuple, dict] = {}
+    unicos = []
     for x in hallazgos:
         llave = (x["tipo"], x["aut"], x["cod"], x["detalle"])
-        if llave not in vistos:
-            vistos.add(llave)
+        primero = vistos.get(llave)
+        if primero is None:
+            vistos[llave] = x
             unicos.append(x)
+        elif isinstance(primero["cant"], (int, float)) and isinstance(x["cant"], (int, float)):
+            primero["cant"] += x["cant"]
     return filas, unicos
 
 
@@ -1237,12 +1253,20 @@ def correr(
             res["notas"].append("se usó la relectura del PDE")
         res["registros"] = registros
         pde_leido = any(r["aut"] for r in registros)
+        sin_verificar = ""
         if paq["pde"] and not pde_leido:
-            res["notas"].append(
-                "en el PDE no se leyó ninguna autorización (escaneo borroso o número tapado):"
-                " mírelo a ojo"
-            )
             todo = [t for t in [texto, *otras] if t]
+            if any(_RE_SOLICITUD.search(t) for t in todo):
+                sin_verificar = SOLO_SOLICITUD
+                res["notas"].append(
+                    "el PDE trae la solicitud de autorización del hospital, pero no se ve"
+                    " la autorización de la EPS: mírelo a ojo"
+                )
+            else:
+                res["notas"].append(
+                    "en el PDE no se leyó ninguna autorización (escaneo borroso o número"
+                    " tapado): mírelo a ojo"
+                )
             ausentes = [
                 n
                 for n in sorted(esperadas)
@@ -1253,7 +1277,7 @@ def correr(
                     f"ninguna hoja del PDE trae el número del RIPS ({', '.join(ausentes)}):"
                     " puede que la autorización no esté en el PDE"
                 )
-        filas, hallazgos = cruzar(res["servicios"], registros, pde_leido)
+        filas, hallazgos = cruzar(res["servicios"], registros, pde_leido, sin_verificar)
         otro = documento_distinto(res["servicios"], registros)
         if otro:
             hallazgos.insert(0, {"tipo": OTRO_PACIENTE, "grave": True, "aut": "", "cod": "",
@@ -1358,7 +1382,9 @@ _LEEME = [
     (
         NO_VERIFICABLE,
         "No hay PDE, o ni con la relectura se leyó ninguna autorización en él:"
-        " lo del RIPS no se pudo comprobar. Hay que mirar el PDE.",
+        " lo del RIPS no se pudo comprobar. Hay que mirar el PDE. Si el PDE trae solo la"
+        " solicitud de autorización del hospital, y no la respuesta de la EPS, el detalle lo"
+        " dice.",
     ),  # fmt: skip
     (
         "Cómo se busca el número",
