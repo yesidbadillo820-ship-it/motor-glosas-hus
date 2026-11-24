@@ -781,6 +781,30 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(24-11-2026 · chat de ese día · `.claude/settings.json`)*
 
+- **G-56 · Un dato que le falte al motor lo busca Claude: no se le pide a otra
+  área. Y cuando falta decidir, Claude llega con la resolución.** Yesid,
+  24-11-2026. Se le propuso pedirle a Facturación de dónde sale la tarifa del
+  106M02 de PROTEGER, y contestó: «no me pida que le pida a otros que hagan un
+  trabajo que se supone que despues de un año de trabajo arduo dia dia mas de
+  1265 pr y aun no tener claro una simple tarifa eso es inaceptable puesto la
+  cantidad de soportes que te he enviado con dicha informacion en este chat como
+  en otros los cuales estan en la bitacora». Sobre la VDRL de SURA: «sorprendeme
+  con una resolutiva sorprendente, tu como agente de codigo y auditor que harias
+  que es lo que yo pedi y se supone que ya hiciste».
+  - *Cómo lo aplica Claude:*
+    - un dato que falte (una tarifa, una resolución, un soporte) se busca primero
+      en la bitácora, en `docs/`, en los catálogos del motor (`app/data/`) y en lo
+      que Yesid ya subió;
+    - si no está, se entrega el comando para buscarlo en el PC (`\\Prime` es de
+      solo lectura), y se le dice en una línea dónde ya se buscó;
+    - cuando falte una decisión de él, se le entrega la resolución completa, con
+      la fuente de cada dato, para que la apruebe. No se le hace una pregunta
+      abierta. Lo de plata lo sigue aprobando él (mandamiento 9).
+  - → *Sin preguntar:* nunca «pídaselo a Facturación» ni «consulte con el área».
+
+  *(24-11-2026 · chat de ese día ·
+  `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
