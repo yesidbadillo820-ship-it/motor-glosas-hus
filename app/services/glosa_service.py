@@ -4687,6 +4687,13 @@ from app.services.marcas_de_bloqueo import (  # noqa: E402
 # accidente; la autorización que es de otro estudio). Como MG-01.
 from app.services import hecho_sin_historia_clinica as _hecho_sin_hc  # noqa: E402
 
+# 24-11-2026 (HUS0000574344, PROTEGER): sin contrato, la entidad ya paga la
+# tarifa SOAT plena. El texto fijo de tarifa no sirve ahí: lo decide el auditor.
+from app.services.soat_pleno_reconocido import (  # noqa: E402
+    la_entidad_reconoce_el_soat_pleno,
+    recuadro as _recuadro_soat_pleno_reconocido,
+)
+
 _RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
 # La factura con que arranca el texto, sola o con su rótulo: «HUS0000538275 …»,
 # «FACTURA HUS548170 - …», «N° FACTURA: HUS538275 …» (cuarta revisión en
@@ -16860,6 +16867,8 @@ class GlosaService:
             # "TAC de abdomen no pertinente" contestado con SOAT y UVB. Esas
             # van al motor, que sí lee el motivo y pasa por control de calidad.
             and not _glosa_es_de_pertinencia(texto_base)
+            # 24-11-2026: si ya paga el SOAT pleno, lo decide el auditor.
+            and not la_entidad_reconoce_el_soat_pleno(texto_base)
         ):
             # La exclusión del Dispensario evita que una glosa TA suya que
             # no calzó con el tema caiga en el OTRO texto fijo ("no hay
@@ -24486,6 +24495,36 @@ class GlosaService:
                 )
         except Exception as _e_tr:
             logger.debug(f"[TARIFA-REFERENCIA] aviso no agregado: {_e_tr}")
+
+        # ── Sin contrato, la entidad ya paga el SOAT pleno: lo decide el auditor ──
+        # 24-11-2026 (HUS0000574344, PROTEGER). Ver `soat_pleno_reconocido`: la
+        # diferencia solo se defiende con la tarifa propia del hospital, y eso es
+        # plata. Siempre REVISAR. Si el catálogo no trae esa tarifa, también NO
+        # LISTO (el título es una marca de `marcas_de_bloqueo`). Con «Aceptar
+        # 100%» o una parte aceptada no sale.
+        try:
+            _texto_sp = str(locals().get("texto_base") or "")
+            if (
+                locals().get("es_tarifa")
+                and not locals().get("tiene_contrato")
+                and not argumento_fijo
+                and modo_resp == "defender"
+                and not _parcial
+                and la_entidad_reconoce_el_soat_pleno(_texto_sp)
+            ):
+                _con_tarifa_propia = bool(_frase_de_la_tarifa_institucional(_texto_sp))
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + _recuadro_soat_pleno_reconocido(
+                    con_tarifa_propia=_con_tarifa_propia
+                )
+                logger.info(
+                    "[SOAT-PLENO-RECONOCIDO] sin contrato y la entidad paga el SOAT pleno "
+                    f"(tarifa propia en el catálogo: {_con_tarifa_propia})"
+                )
+        except Exception as _e_sp:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[SOAT-PLENO-RECONOCIDO] aviso no agregado: {_e_sp}")
 
         # ── El contrato apartado daría un excedente: lo decide el auditor ──
         # 11-11-2026 (batería masiva, tanda 3, M269 y M300). La tarifa del
