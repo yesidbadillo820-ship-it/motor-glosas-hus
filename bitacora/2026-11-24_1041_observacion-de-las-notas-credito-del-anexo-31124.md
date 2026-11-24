@@ -98,6 +98,21 @@ Algunas eran un dígito mal escrito: en la fila 9 dice 302065 y la nota es la
   - 44 van con el 1, «Devolución parcial…», aunque son por el valor completo:
     36 de la F y las 8 de la G.
 
+**Valores (24-11, tarde).** Yesid devolvió el archivo («pero antes de seguir
+colocale los valores»). Su copia era igual a la entregada; solo la había vuelto a
+guardar en Excel. Se entregó «ANEXO_CUADRO_NOTAS_CREDITO_31124 - CON
+OBSERVACIONES Y VALORES.xlsx»:
+- En la I va la fecha y en la J el valor de la nota que anula cada factura. Los
+  dos datos salen del XML de la nota, con centavos.
+  - En las 22 filas de la F equivocada, es la nota correcta.
+  - En las 8 filas con dos notas, es la de la G, la de saneamiento. La de la F
+    es una nota parcial de 2025, y su valor y su fecha quedaron en un comentario
+    en la J. Esto lo propuso Claude: la J tiene una sola columna, y así cada
+    factura queda con la nota que la anula.
+- J155 suma la J: **$802.451.588,50**, contra $802.451.589 de lo reclamado (E).
+- La única diferencia es la fila 56, HUS311535, nota 322170: la nota vale
+  $3.351.412,50 y lo reclamado es $3.351.413.
+
 #### PENDIENTE
 - Que Yesid diga si se pone en la F el número correcto de las 22 notas. Se le
   ofreció; no se hizo sin su orden.
@@ -106,8 +121,6 @@ Algunas eran un dígito mal escrito: en la fila 9 dice 302065 y la nota es la
   valor completo. Son las filas 6, 8, 9, 12, 14(G), 20, 26(G), 28, 33, 35, 36(G),
   39, 40(G), 42, 43, 45(G), 46, 48, 49, 50, 51, 53, 54, 55(G), 56, 61, 62(G), 66,
   69, 72, 74, 75, 77, 83(G), 87, 96, 98, 100, 106, 107, 112, 113, 114 y 153.
-- Se le ofreció llenar también las columnas I (fecha) y J (valor) de las
-  notas, que ya salieron de los XML.
 
 #### LO QUE SIGUE
 - Si este pedido se repite, pasar el script a `tools/` como un modo de
