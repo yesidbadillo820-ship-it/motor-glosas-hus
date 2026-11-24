@@ -992,7 +992,11 @@ def _respuesta_de_un_renglon(
     if caso["tipo"] == "FUERA DEL ANEXO":
         from app.services import acuerdo_de_voluntades
 
-        if acuerdo_de_voluntades.objeta_falta_de_contrato(obs):
+        # 24-11-2026 — decisión de Yesid: solo si el motor le conoce un contrato a
+        # la entidad (`la_entidad_tiene_contrato`).
+        if acuerdo_de_voluntades.objeta_falta_de_contrato(
+            obs
+        ) and acuerdo_de_voluntades.la_entidad_tiene_contrato(eps):
             argumento = argumento + " " + acuerdo_de_voluntades.parrafo().upper()
             contesta_el_contrato = True
             con_cartera = True
