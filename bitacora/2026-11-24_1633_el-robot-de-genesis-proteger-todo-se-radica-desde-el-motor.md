@@ -27,8 +27,43 @@ interno de cada casilla y de cada botón. Ese dato sale del reconocimiento.
 texto y los archivos que se le dieron en el chat, y la marca radicada en el
 motor con el GI-33-5751-2026 (G-58).
 
+**El reconocimiento ya está hecho (v0).** Yesid: «dale con el robot de GENESIS de
+una vez». El patrón es el del robot de MUTUAL SER, que ya funciona.
+- `tools/ABRIR_CHROME_GENESIS.cmd`, de doble clic, sesión normal:
+  - abre un Chrome aparte, con su perfil en
+    `D:\USUARIO CARTERA\Documents\GENESIS CHROME` y el puerto 9224;
+  - no cierra los demás Chrome (el de Zona Ser sí, por el cortafuegos de MUTUAL
+    SER).
+- Yesid entra a GENESIS a mano en esa ventana. El robot nunca ve ni escribe la
+  clave: no lee el archivo de credenciales.
+- `tools/responder_glosas_genesis.py --explorar` se engancha a esa ventana y lo
+  guía en tres pasos: la lista de Notificación Glosa, «Ver detalle» y «Gestionar».
+  En cada uno guarda:
+  - la foto;
+  - la página de cada marco, sin lo escrito en las casillas ni la clave;
+  - la lista de casillas y botones con su nombre interno y su etiqueta.
+- Mientras corre, GUARDAR, ENVIAR, RADICAR y FINALIZAR quedan bloqueados, también
+  en los marcos y con Enter, y una franja roja lo dice. Al terminar, el bloqueo se
+  quita.
+- Deja `GENESIS_RECONOCIMIENTO_<fecha>.zip` en
+  `D:\USUARIO CARTERA\Documents\GENESIS_RECONOCIMIENTO`, para subirlo al chat.
+- Sin `--explorar` no hace nada: radicar viene en la v1, con el piloto.
+- Comprobado con un Chromium de verdad, sobre una página armada a propósito
+  (`test_responder_glosas_genesis.py`, 12 pruebas):
+  - el bloqueo, en la página, en el marco y con Enter;
+  - lo demás sí funciona;
+  - el bloqueo se quita al terminar;
+  - el volcado, con los nombres y sin lo escrito;
+  - el recorrido completo hasta el ZIP;
+  - la orden;
+  - el lanzador.
+
+  La prueba en contra: sin el bloqueo fallan 2 pruebas, y sin limpiar lo escrito
+  falla 1.
+- No se probó contra GENESIS: eso es el reconocimiento mismo.
+
 #### PENDIENTE
-- El robot de GENESIS no existe todavía.
+- El robot que radica (v1): se arma con el ZIP del reconocimiento.
 - P-252 (la ficha de PROTEGER dice correo): se cambia cuando exista el robot.
 - Las citas del escrito de quemados salen «sin verificar» en el control de citas,
   porque el corpus del motor no trae el Acuerdo 03 de 2018, las Resoluciones 054 y
@@ -37,13 +72,13 @@ motor con el GI-33-5751-2026 (G-58).
   24-11, así que se pueden cargar al corpus con su texto.
 
 #### LO QUE SIGUE
-1. El reconocimiento de GENESIS, que se corre en el PC con la orden de Yesid
-   (sesión normal):
-   - entra con la clave del archivo local, que Claude no lee;
-   - abre una glosa y el formulario «Gestionar Glosa»;
-   - guarda la página y los pantallazos en
-     `D:\USUARIO CARTERA\Documents\GENESIS_RECONOCIMIENTO`;
-   - no toca GUARDAR.
+1. Correr el reconocimiento en el PC, después de fusionar (sesión normal, sin
+   administrador):
+   - doble clic en `C:\motor-glosas\repo\tools\ABRIR_CHROME_GENESIS.cmd`;
+   - entrar a GENESIS a mano en esa ventana;
+   - `cd C:\motor-glosas\repo`, y después
+     `venv\Scripts\python.exe tools\responder_glosas_genesis.py --explorar`;
+   - subir el ZIP al chat.
 2. Con eso, el robot, que corre desde «Radicar respuestas»:
    - pone el valor aceptado y pega el escrito;
    - sube el .zip y el .json, pone el CUV y guarda;
