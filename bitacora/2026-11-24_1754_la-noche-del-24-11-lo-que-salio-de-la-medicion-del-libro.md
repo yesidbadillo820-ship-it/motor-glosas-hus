@@ -79,9 +79,9 @@ borrador, con su batería. No se fusiona sin él.
   contrato» dice «SOAT PLENA» de un insumo, y el control lo frena bien. El
   precio de los insumos lo fija un acto de la Gerencia (Acuerdo 03, art. 1,
   parágrafo segundo) que el motor no tiene. Qué se contesta lo decide Yesid.
-- `test_seed_clausulas_al_arranque.py` falla cuando se corre solo, también en
-  `motor-glosas` limpio. Dentro de la batería completa pasa. Ya estaba así: hay
-  que hacerla independiente del orden.
+- ~~`test_seed_clausulas_al_arranque.py` falla cuando se corre solo.~~ Arreglado
+  esa noche. Dos pruebas leían la base del proceso de pruebas y no la que siembra
+  el arranque. Ahora leen su propia base: corrida sola, 10 de 10.
 
 #### LO QUE SIGUE
 - Yesid revisa y fusiona el #1277 si la batería da VERDE, y corre el

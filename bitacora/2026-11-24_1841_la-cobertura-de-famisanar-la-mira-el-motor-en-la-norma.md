@@ -73,6 +73,12 @@ la página de la fila, la leía el control de folios como un folio del expedient
 no existe, y dejaba el escrito NO LISTO. La página quedó solo en la nota para el
 auditor.
 
+**La batería** dio primero ROJO, con 2 fallas, y eran efecto del cambio. La N01 de
+la batería del 14-10 (la cánula nasal de FAMISANAR), con el RIPS de 2026, ya la
+contesta el motor y no llega a la IA. Las dos pruebas que miran lo que recibe la IA
+pasaron a la N02, una dextrosa que el motor no puede afirmar, y una prueba nueva deja
+dicho el cambio. Después dio **VERDE** sobre `cbea37e0`: 32.787 pruebas, 0 fallas.
+
 #### PENDIENTE
 - **Que Yesid confirme cómo quedó** (anotado en G-60 como «lo propuso Claude»).
 - **Los servicios de 2025.** Rige la Res. 2718 de 2024 y su anexo, que no están
