@@ -3442,6 +3442,24 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   anexo tarifario del contrato. Que en ese anexo una consulta vaya con tarifa
   propia ($254.500 para la 890202) y no con SOAT −5 % es lo que pacta el
   anexo, y el renglón manda sobre la modalidad general del contrato.
+  - *25-11-2026, lo comprobó Claude con el contrato y los anexos que mandó Yesid
+    (`FAMISANAR_PARA_CLAUDE_20261125_1623.zip`, del share):*
+    - El **Anexo 3.0 firmado** no trae pesos para los CUPS que van por UVB. Dice
+      «SOAT UVB VIGENTE −5 %, se aplican las condiciones establecidas en el manual
+      tarifario SOAT vigente». Igual el Excel de anexos de FAMISANAR.
+    - La **propuesta** lo pasa a pesos con la UVB de 2026 ($ 12.110) y redondea a la
+      centena. Por ejemplo, el 890602: 52,99 UVB son $ 641.700, y con el −5 % quedan
+      $ 609.600.
+    - Lo que se cita del contrato en una glosa de tarifa es la **cláusula CUARTA –
+      TARIFAS**: «El valor por pagar al PRESTADOR por concepto de los servicios aquí
+      establecidos corresponde a lo definido en el Anexo - Tarifas y Servicios y en
+      el Anexo Tarifas Medicamentos…».
+    - La **SEXTA** es la del trámite de facturación, glosas, pago y devoluciones. Es
+      real, pero nombra las Res. 3047 de 2008, 4331 de 2012 y 2275 de 2023, y no
+      sirve para defender una tarifa.
+    - Lo de agosto en el share no es un anexo nuevo: Contratación reenvió el
+      06-08-2026 el mismo juego de abril «como soporte para defendernos de la
+      glosa».
 
 - **MG-14 · Cada glosa de soportes recibe la plantilla de su documento, y
   ninguna que cite una norma ya derogada.** Yesid probó en «Analizar glosa»
