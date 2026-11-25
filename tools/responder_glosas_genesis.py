@@ -585,6 +585,9 @@ def _columna(tabla_filas: Any, encabezado: str) -> int:
 
 def _ir_a_la_lista(page: Any) -> bool:
     """Deja la pantalla en la lista de pendientes. False si la lista quedó vacía."""
+    # El «No existen glosas para mostrar» que deja GENESIS al guardar tapa el botón de
+    # volver (25-11-2026): primero se le da OK.
+    contestar_ventanas(page, [])
     if "#/notglosa" not in (page.url or ""):
         page.evaluate("location.hash = '#/notglosa'")
     with contextlib.suppress(Exception):
@@ -675,8 +678,57 @@ def llenar(page: Any, r: Respuesta) -> None:
         )
 
 
+# Lo que GENESIS pregunta o avisa al guardar, y qué se le contesta. Lo mostró el piloto
+# de la NG-454-68001 (25-11-2026): primero puede preguntar por el correo, después pide
+# «Confirmar ¿Guardar gestion realizada?» (Continuar / Cancelar) y, ya guardada, dice
+# «No existen glosas para mostrar» (OK). El robot solo llega aquí si la persona escribió
+# GUARDAR: contestar «Continuar» es lo que ella autorizó. Ese día el robot no conocía
+# esa pregunta y se quedó esperando; el «Continuar» lo dio Yesid a mano.
+VENTANAS_AL_GUARDAR = (
+    (
+        re.compile(r"correo", re.IGNORECASE),
+        re.compile(r"cancelar|^\s*no\s*$", re.IGNORECASE),
+        "→ El robot le dio Cancelar a la pregunta del correo.",
+    ),
+    (
+        re.compile(r"guardar\s+gesti", re.IGNORECASE),
+        re.compile(r"continuar|^\s*s[ií]\s*$|aceptar", re.IGNORECASE),
+        "→ El robot le dio Continuar a «¿Guardar gestión realizada?».",
+    ),
+    (
+        re.compile(r"no\s+existen\s+glosas", re.IGNORECASE),
+        re.compile(r"^\s*ok\s*$|aceptar|cerrar", re.IGNORECASE),
+        "→ GENESIS avisó que la NG ya no tiene glosas pendientes; el robot le dio OK.",
+    ),
+)
+_VENTANAS = (
+    ".swal2-popup, .sweet-alert, .swal-modal, .jconfirm-box, [role=alertdialog], "
+    "[role=dialog]:not(#modalGestion), .modal.open:not(#modalGestion)"
+)
+
+
+def contestar_ventanas(page: Any, mensajes: list[str]) -> bool:
+    """Contesta las ventanas conocidas de GENESIS que estén a la vista. True si contestó."""
+    contesto = False
+    for patron, boton, nota in VENTANAS_AL_GUARDAR:
+        try:
+            caja = page.locator(_VENTANAS).filter(has_text=patron)
+            if not caja.count() or not caja.first.is_visible():
+                continue
+            botones = caja.first.locator("button, a, input[type=button]").filter(has_text=boton)
+            if not botones.count():
+                continue
+            botones.first.click(timeout=5000)
+        except Exception:  # noqa: BLE001 — una ventana que se cerró sola no tumba nada
+            continue
+        contesto = True
+        if nota not in mensajes:
+            mensajes.append(nota)
+    return contesto
+
+
 def guardar(page: Any, esperar_ms: int = 20000) -> list[str]:
-    """Guarda, le dice Cancelar a la pregunta del correo y devuelve lo que dijo el portal."""
+    """Guarda, contesta las preguntas de GENESIS y devuelve lo que dijo el portal."""
     mensajes: list[str] = []
 
     def _dialogo(d: Any) -> None:  # una ventana del navegador (alert o confirm)
@@ -698,19 +750,9 @@ def guardar(page: Any, esperar_ms: int = 20000) -> list[str]:
             if texto and texto not in vistos:
                 vistos.add(texto)
                 mensajes.append(texto)
-            if re.search(r"correo", texto, re.IGNORECASE):
-                boton = (
-                    page.locator(
-                        ".swal2-popup, .sweet-alert, .swal-modal, .jconfirm-box, "
-                        "[role=alertdialog], [role=dialog], .modal.open"
-                    )
-                    .filter(has_text=re.compile("correo", re.IGNORECASE))
-                    .locator("button, a, input[type=button]")
-                    .filter(has_text=re.compile(r"cancelar|^\s*no\s*$", re.IGNORECASE))
-                )
-                if boton.count():
-                    boton.first.click()
-                    mensajes.append("→ El robot le dio Cancelar a la pregunta del correo.")
+        if contestar_ventanas(page, mensajes):
+            cerrado_desde = 0.0  # contestó algo: el portal sigue trabajando
+            continue
         if page.locator(MODAL).first.is_visible():
             cerrado_desde = 0.0
         elif not cerrado_desde:

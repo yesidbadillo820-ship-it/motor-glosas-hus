@@ -263,6 +263,13 @@
     if (estado === 429) return 'Demasiadas consultas seguidas: espere un minuto y vuelva a intentar.';
     if (estado >= 500) {
       var hora = new Date().toTimeString().slice(0, 5);
+      // 25-11-2026, HUS0000574344: el motor sí decía qué pasó con la carpeta del GI
+      // y la pantalla lo tapaba con el letrero de siempre. Si el motor lo dijo, se
+      // muestra, con la hora para buscarlo en el registro.
+      if (det) return det.slice(0, 400) + ' (' + hora + ')';
+      if (estado === 502 || estado === 503 || estado === 504 || estado === 524) {
+        return 'El motor no contestó a tiempo (' + hora + '): puede que se esté reiniciando. Espere un minuto y vuelva a intentar.';
+      }
       return 'El motor tuvo un problema al responder (' + hora + '). Intente de nuevo; si se repite, avise con esa hora.';
     }
     return det || 'El motor no aceptó la consulta (' + estado + ').';

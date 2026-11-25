@@ -317,6 +317,35 @@ class TestRadicar:
         assert page.evaluate("estado.guardado")["glosa"] == "FD-1141-68001"
         assert res.estado in {"RADICADA", "POR_VERIFICAR"}
 
+    def test_contesta_continuar_y_el_ok_como_el_portal_de_verdad(self, genesis, archivos, tmp_path):
+        """25-11-2026, NG-454-68001: al guardar, GENESIS pidió «Confirmar ¿Guardar gestion
+        realizada?» y, ya guardada, dijo «No existen glosas para mostrar». El robot no
+        conocía esas dos ventanas: se quedó esperando, el Continuar lo dio Yesid a mano y
+        no quedó la foto de la lista. Ahora el robot las contesta y termina RADICADA."""
+        page = genesis()
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA", res
+        assert page.evaluate("estado.confirmado") is True
+        assert page.evaluate("estado.guardado")["ng"] == "NG-454-68001"
+        assert any("Continuar" in m for m in res.mensajes)
+        assert any("ya no tiene glosas" in m for m in res.mensajes)
+        assert [Path(f).name.rsplit("_", 1)[1] for f in res.fotos] == [
+            "lleno.png",
+            "guardado.png",
+            "lista.png",
+        ]
+
+    def test_sin_la_pregunta_del_correo_tambien(self, genesis, archivos, tmp_path):
+        page = genesis(sincorreo=1)
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA"
+        assert page.evaluate("estado.correo") is None
+        assert page.evaluate("estado.confirmado") is True
+
     def test_si_la_casilla_borra_un_signo_para_sin_guardar(self, genesis, archivos, tmp_path):
         """25-11-2026, piloto de la NG-454-68001: GENESIS borró el «$» del escrito. El
         robot para sin guardar, dice qué borró, que no se oprima GUARDAR, y deja la foto."""

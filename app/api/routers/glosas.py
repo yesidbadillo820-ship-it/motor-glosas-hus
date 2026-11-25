@@ -4267,8 +4267,17 @@ def carpeta_del_gi(
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))
     except OSError as e:
+        # 25-11-2026: el error del disco se dice en una frase y con qué hacer (PRI-06).
+        logger.warning(f"Glosa {glosa_id}: la carpeta del GI no se pudo escribir: {e!r}")
+        raise HTTPException(500, cg.explicar_error_de_disco(e))
+    except cg.NoSeArmoElPDF as e:
+        logger.exception(f"Glosa {glosa_id}: el PDF del GI no se armó")
+        n = len(e.guardados) + len(e.ya_estaban)
         raise HTTPException(
-            500, f"No se pudo escribir la carpeta del GI en el disco del motor: {e}"
+            500,
+            f"Los {n} archivo(s) quedaron en SOPORTES de {gi}, pero el PDF del GI no se "
+            f"armó ({e.causa}). Avise con la hora: volver a intentarlo no repite los "
+            "archivos.",
         )
 
     observacion = glosa.radicado_observacion or ""
@@ -4299,6 +4308,7 @@ def carpeta_del_gi(
             "X-Hojas-GI": str(hecho.hojas),
             "X-Fuera-Del-PDF": quote("; ".join(hecho.fuera_del_pdf)),
             "X-Danados-GI": quote("; ".join(hecho.danados)),
+            "X-Ya-Estaban-GI": quote("; ".join(hecho.ya_estaban)),
         },
     )
 

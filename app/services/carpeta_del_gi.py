@@ -30,9 +30,11 @@ anterior se aparta como «<GI> (anterior AAAAMMDD HHMMSS).pdf».
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import re
+import shutil
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
@@ -63,6 +65,60 @@ class DatoMalo(ValueError):
     """Lo que mandó el gestor no sirve para armar la carpeta (se le dice por qué)."""
 
 
+class NoSeArmoElPDF(RuntimeError):
+    """Los archivos quedaron en SOPORTES, pero el `<GI>.pdf` no se pudo armar.
+
+    25-11-2026, HUS0000574344: la carpeta del GI falló a las 13:16 en el PC de cartera y
+    la pantalla solo dijo «El motor tuvo un problema al responder». Ahora se dice qué
+    quedó guardado y qué falta, y volver a intentarlo no duplica nada.
+    """
+
+    def __init__(self, carpeta: Path, guardados: list[str], ya_estaban: list[str], causa: str):
+        self.carpeta = carpeta
+        self.guardados = guardados
+        self.ya_estaban = ya_estaban
+        self.causa = causa
+        super().__init__(causa)
+
+
+def explicar_error_de_disco(e: OSError) -> str:
+    """Un error del disco en una frase, con qué hacer (PRI-06)."""
+    nombre = Path(str(getattr(e, "filename", "") or "")).name
+    archivo = f"«{nombre}»" if nombre else "un archivo de la carpeta del GI"
+    if getattr(e, "winerror", None) == 32:  # Windows: el archivo está abierto en otro programa
+        return (
+            f"Windows no dejó tocar {archivo} porque está abierto en otro programa. "
+            "Ciérrelo y vuelva a intentarlo con «Carpeta del GI»: lo que ya se guardó no se "
+            "repite."
+        )
+    if isinstance(e, PermissionError):
+        return (
+            f"El motor no tiene permiso para escribir {archivo} en la carpeta del GI. Si "
+            "está abierto en otro programa, ciérrelo y vuelva a intentarlo con «Carpeta del "
+            "GI»; si no, avise con la hora."
+        )
+    if getattr(e, "errno", None) == 28:  # ENOSPC
+        return "El disco del motor está lleno: no cupo la carpeta del GI. Avise con la hora."
+    motivo = (getattr(e, "strerror", "") or str(e))[:120]
+    return f"No se pudo escribir la carpeta del GI en el disco del motor ({motivo}). Avise con la hora."
+
+
+def huella(datos: bytes) -> str:
+    return hashlib.sha256(datos).hexdigest()
+
+
+def _huellas_de(soportes: Path) -> dict[str, str]:
+    """{huella: nombre} de lo que ya está en SOPORTES."""
+    vistas: dict[str, str] = {}
+    for p in soportes.glob("*") if soportes.is_dir() else []:
+        if p.is_file():
+            try:
+                vistas.setdefault(huella(p.read_bytes()), p.name)
+            except OSError:
+                continue
+    return vistas
+
+
 @dataclass
 class CarpetaDelGI:
     consecutivo: str
@@ -74,6 +130,9 @@ class CarpetaDelGI:
     fuera_del_pdf: list[str] = field(default_factory=list)
     danados: list[str] = field(default_factory=list)
     apartado: str = ""
+    # Lo que se volvió a subir y ya estaba en SOPORTES, con el mismo contenido: no se
+    # guarda dos veces, y el PDF no repite hojas.
+    ya_estaban: list[str] = field(default_factory=list)
 
 
 def consecutivo_valido(texto: str | None) -> str:
@@ -186,7 +245,12 @@ def armar_el_pdf(carpeta: Path, consecutivo: str) -> tuple[Path | None, int, int
             anterior = _libre(carpeta / f"{consecutivo} (anterior {sello}).pdf")
             salida.rename(anterior)
             apartado = anterior.name
-        nuevo.replace(salida)
+        # 25-11-2026, GI-33-5751-2026 en el PC de cartera: el PDF se arma en la carpeta
+        # temporal de Windows (C:) y la del GI está en D:. `Path.replace` no mueve entre
+        # unidades («No se puede mover el archivo a una unidad de disco distinta»): la
+        # carpeta quedó sin su PDF y la pantalla solo dijo que el motor tuvo un problema.
+        # `shutil.move` copia cuando son discos distintos.
+        shutil.move(str(nuevo), str(salida))
     return salida, hojas, facturas or 0, danados, apartado
 
 
@@ -226,17 +290,32 @@ def agregar_a_la_carpeta(
     soportes = carpeta / "SOPORTES"
     soportes.mkdir(parents=True, exist_ok=True)
     sello = (ahora or datetime.now()).strftime("%Y%m%d_%H%M%S")
+    vistas = _huellas_de(soportes)
     guardados: list[str] = []
+    ya_estaban: list[str] = []
     fuera: list[str] = []
     for n, (nombre, datos) in enumerate(archivos, 1):
         raiz_nombre, ext = _nombre_limpio(nombre)
+        h = huella(datos)
+        if h in vistas:
+            # Un reintento (o el mismo archivo subido dos veces) no duplica la evidencia.
+            ya_estaban.append(vistas[h])
+            continue
         destino = _libre(soportes / f"{corta}_{sello}_{n}_{raiz_nombre}{ext}")
         destino.write_bytes(datos)
+        vistas[h] = destino.name
         guardados.append(destino.name)
         if ext not in EN_EL_PDF:
             fuera.append(destino.name)
 
-    pdf, hojas, facturas, danados, apartado = armar_el_pdf(carpeta, gi)
+    try:
+        pdf, hojas, facturas, danados, apartado = armar_el_pdf(carpeta, gi)
+    except OSError:
+        raise
+    except Exception as e:  # noqa: BLE001 — lo guardado queda, y se dice qué faltó
+        raise NoSeArmoElPDF(
+            carpeta, guardados, ya_estaban, f"{type(e).__name__}: {str(e)[:160]}"
+        ) from e
     return CarpetaDelGI(
         consecutivo=gi,
         carpeta=carpeta,
@@ -247,6 +326,7 @@ def agregar_a_la_carpeta(
         fuera_del_pdf=fuera,
         danados=danados,
         apartado=apartado,
+        ya_estaban=ya_estaban,
     )
 
 
