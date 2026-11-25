@@ -84,13 +84,15 @@ excel». Lo que mostraron:
     560 facturas**, por $115.025.039 (el valor de cada factura una vez). Hay
     devoluciones repetidas hasta 170 veces; casi todas son de SANITAS, subidas
     otra vez en 49 días distintos, sobre todo en junio;
-  - glosas: 2.603 registros, que son 1.778 distintas;
+  - glosas: 2.603 registros, que son 1.777 distintas;
   - se tuvieron por iguales las que coinciden en tipo, EPS, factura, causal,
-    valor y texto de la EPS. La fecha de formulación de cada grupo es una sola.
-- **El valor de las glosas va de $404.399.378, sin repetir, a $464.549.746,
+    valor con centavos y texto de la EPS, sin contar mayúsculas ni espacios.
+    La fecha de formulación de cada grupo es una sola.
+- **El valor de las glosas va de $404.365.162, sin repetir, a $464.549.784,
   contando los repetidos.** Algunos repetidos del mismo día pueden ser ítems
   distintos de la factura con igual valor y texto, y SIIFA no trae el servicio
-  para distinguirlos.
+  para distinguirlos. De los 542 grupos de glosas con repetidos, 378 se
+  subieron en días distintos y 164 solo el mismo día.
 - **Todo está vencido contando desde la formulación.** Las devoluciones se
   volvieron a subir hasta el 22-11; contado desde esa última vez, vencen el
   27-11.
@@ -106,11 +108,30 @@ excel». Lo que mostraron:
 repositorio, con tres hojas:
 - RESUMEN: lo que hay, por EPS, las causales que más se repiten, por mes y
   cómo responder;
-- POR_RESPONDER: 2.375 filas, una por cada glosa o devolución distinta, con el
+- POR_RESPONDER: 2.374 filas, una por cada glosa o devolución distinta, con el
   motivo de la EPS, cuántas veces está en SIIFA, lo que ya dijo la EPS y las
   tres columnas amarillas para responder;
 - REGISTROS_SIIFA: los 54.586 registros, cada uno con su ID y unido a su fila
   por el N.º.
+
+**Revisión independiente del Excel (25-11).** Un script aparte, que no usa el
+que armó el archivo, lo recalculó todo desde los dos informes de SIIFA:
+- cada ID está una vez;
+- cada renglón coincide con su registro;
+- las filas, las veces y las fechas cuadran;
+- los totales del resumen salen de los informes.
+
+La primera versión ya se le había enviado al auditor, y la revisión le
+encontró dos fallas:
+- **Recortaba los centavos.** 89 glosas los traen; eran $38 en total. Pasa
+  también en la hoja RESUMEN de `siifa_reporte_seguimientos.py`, que da
+  $464.549.746 para las glosas, cuando la suma exacta es $464.549.784.
+- **Partía en dos filas una misma glosa:** la de la factura ISFE7186964
+  (TA0201, $34.241), cuyo texto la EPS subió con otras mayúsculas o espacios.
+
+Se corrigieron las dos y se le envió la segunda versión, que pasó la revisión
+completa sin problemas: 1.777 glosas y 597 devoluciones, 2.374 por responder,
+$519.390.201 sin repetir.
 
 #### PENDIENTE
 - Que el ISABU llene POR_RESPONDER. Al cargar, cada respuesta va a todos sus
@@ -128,6 +149,9 @@ repositorio, con tres hojas:
   - que se pueda retomar donde quedó.
 - El correo y la dirección del ISABU, para la frase de contacto de sus
   respuestas. Hoy el campo `contacto` va vacío, como en las otras clínicas.
+- La hoja RESUMEN de `siifa_reporte_seguimientos.py` recorta los centavos del
+  valor: en las glosas del ISABU da $38 menos. Es poco, pero esa cifra se le
+  muestra al auditor.
 
 #### LO QUE SIGUE
 - Con el primer informe, sacar lo pendiente del ISABU por EPS y por
