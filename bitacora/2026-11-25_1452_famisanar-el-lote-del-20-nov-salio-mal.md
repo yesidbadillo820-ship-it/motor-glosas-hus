@@ -70,7 +70,9 @@ confirme):
   `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-de-un-servicio.md`.*
 
 #### PENDIENTE
-- El resultado del cargue en DGH de este lote.
+- ~~El resultado del cargue en DGH de este lote.~~ Pasó sin errores el mismo
+  día, después de corregir los errores de DGH (ver
+  `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-de-un-servicio.md`).
 - Que Yesid confirme lo que propuso Claude: la clase de la glosa también contra
   el cruce débil, el IUM como medicamento, y la FA0102 y la FA0105.
 - Las clases todavía no conocen otros códigos de los exports: las vendas y

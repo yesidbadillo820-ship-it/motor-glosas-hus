@@ -82,8 +82,15 @@ quitar servicios».
 - En el chat se le habían mandado antes dos versiones que ya no sirven: el
   20-NOV por $15.199.228 y el 19-NOV por $5.802.200.
 
+**El cargue pasó.** Yesid subió el OBJECIONES del 20-NOV de 303 renglones y
+mandó el archivo: «esta paso sin errores». Es el mismo que se le entregó, celda
+por celda. DGH recibió:
+- lo completado en las tomografías y la estancia;
+- el copago al 88,5 %;
+- el POTASIO del IUM;
+- la estancia que había caído en el catéter.
+
 #### PENDIENTE
-- El resultado del nuevo cargue del 20-NOV en DGH.
 - Saber si el lote del 19-NOV ya se había subido. Si no, va el de hoy.
 - Que Yesid confirme lo que propuso Claude:
   - la regla para todo servicio glosado así, no solo la rizotomía;

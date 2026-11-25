@@ -1629,6 +1629,16 @@ fue precisando. Lo propio de cada entidad está en su frente.
         SO0801 de las EMISIONES y del TAMIZAJE y la SO0201 de la CONSULTA DE
         URGENCIAS ($474.800) se completaron en la estancia 129A02H. Se le
         volvió a mandar.
+    - **El cargue pasó.** Yesid subió ese OBJECIONES del 20-NOV (303
+      renglones, $19.943.568, el mismo que se le entregó) y escribió «esta paso
+      sin errores» (25-11-2026). Quedó probado en DGH:
+      - lo completado en procedimientos y en la estancia;
+      - el copago al 88,5 %;
+      - el POTASIO del IUM;
+      - la estancia de la HUS0000581682.
+
+      Que completar así sea la regla para todos los lotes sigue siendo
+      propuesta de Claude, hasta que él lo confirme.
     - `verificar_objeciones_dgh` da ROJO cuando la suma de los códigos de un
       servicio pasa lo que vale.
 
