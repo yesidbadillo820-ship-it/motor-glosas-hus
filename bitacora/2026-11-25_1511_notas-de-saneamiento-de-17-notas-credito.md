@@ -91,9 +91,20 @@ de las otras asi no tengan». Se le dio un bloque de PowerShell que copia el PDF
 de las 17 notas a `…\NOTAS SANEAMIENTO 25-11-2026\PDF DE LAS 17 NOTAS\`, con el
 nombre `NC_<nota>_HUS<factura>.pdf` (DS-23), o `ND_…` para las dos notas débito.
 
+Corrió el bloque: quedaron los 17 PDF. En la carpeta apareció además un
+`NC_312454_HUS357338.zip`, que el bloque no hace (solo copia PDF); se le
+preguntó si lo puso él.
+
+Después escribió: «aca no estan las de saneamiento». Estaban en la otra carpeta,
+`NOTAS DE SANEAMIENTO`. Se le dio otro bloque que copia las 3 a
+`PDF DE LAS 17 NOTAS`, cada una al lado de su nota:
+`NC_308845_HUS309211_SANEAMIENTO_330490.pdf`,
+`NC_309183_HUS263047_SANEAMIENTO_330088.pdf` y
+`ND_313040_HUS389134_SANEAMIENTO_COOSALUD_295007.pdf`.
+
 #### PENDIENTE
 
-- Que Yesid corra el bloque de los PDF y diga si salió alguno «SIN PDF».
+- Que Yesid confirme que las 3 de saneamiento quedaron al lado de su nota.
 - Si necesita el saneamiento de las 5 facturas anuladas, hace falta saber qué
   factura reemplazó a cada una; la nota no lo dice.
 
