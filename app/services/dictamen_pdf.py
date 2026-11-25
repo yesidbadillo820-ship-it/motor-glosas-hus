@@ -24,6 +24,7 @@ integridad): este es el documento que se RADICA ante la entidad.
 
 import re
 from io import BytesIO
+from typing import Any
 from xml.sax.saxutils import escape as _xml_escape
 
 from app.core.tz import ahora_bogota
@@ -658,6 +659,33 @@ def nombre_archivo_pdf(glosa) -> str:
 # antes de radicar.
 
 
+# Hasta este número de conceptos, la carátula los lista uno por uno; con más, los
+# agrupa por código de glosa (MG-27: «una factura con 1000 items»).
+LIMITE_DEL_INDICE = 25
+
+
+def _aceptado(g: Any) -> float:
+    return float(getattr(g, "valor_aceptado", 0) or 0)
+
+
+def _renglones(g: Any) -> int:
+    """Cuántos renglones de la factura responde esa hoja (MG-24 los suma)."""
+    return int(getattr(g, "renglones", 1) or 1)
+
+
+def _miles(n: int) -> str:
+    """1328 → «1.328»."""
+    return f"{n:,}".replace(",", ".")
+
+
+def _por_codigo(incluidos: list) -> list[tuple[str, list]]:
+    """Los conceptos agrupados por código de glosa, en el orden en que aparecen."""
+    grupos: dict[str, list] = {}
+    for g in incluidos:
+        grupos.setdefault((getattr(g, "codigo_glosa", "") or "—").strip() or "—", []).append(g)
+    return list(grupos.items())
+
+
 def _portada_del_consolidado(
     factura: str,
     entidad: str,
@@ -748,13 +776,26 @@ def _portada_del_consolidado(
 
     total_contestado = sum(float(getattr(g, "valor_objetado", 0) or 0) for g in incluidos)
     total_sin = sum(float(f.get("valor_objetado") or 0) for f in faltantes)
+    # MG-27 (25-11-2026): «al principio de la respuesta llevar como una caratula con
+    # los valores aceptados y no». Lo aceptado sale de cada concepto; lo no aceptado
+    # es lo que queda en discusión.
+    total_aceptado = sum(_aceptado(g) for g in incluidos)
+    total_no_aceptado = max(total_contestado - total_aceptado, 0.0)
+    renglones = sum(_renglones(g) for g in incluidos)
 
     ficha = [
         ["N° Factura", _esc(factura or "—")],
         ["Entidad pagadora", _esc(entidad or "—")],
-        ["Conceptos de la factura", str(len(incluidos) + len(faltantes))],
-        ["Conceptos en este documento", str(len(incluidos))],
+        ["Conceptos de la factura", _miles(len(incluidos) + len(faltantes))],
+        ["Conceptos en este documento", _miles(len(incluidos))],
+    ]
+    if renglones != len(incluidos):
+        # MG-24: los renglones con la misma respuesta van en una sola hoja.
+        ficha.append(["Renglones que responde", _miles(renglones)])
+    ficha += [
         ["Valor que este documento responde", formatear_cop(total_contestado)],
+        ["Valor aceptado", formatear_cop(total_aceptado)],
+        ["Valor no aceptado", formatear_cop(total_no_aceptado)],
     ]
     if faltantes:
         ficha.append(["Valor SIN responder", formatear_cop(total_sin)])
@@ -821,34 +862,88 @@ def _portada_del_consolidado(
         )
         story.append(tf)
 
-    # ── El índice de lo que sí trae
+    # ── El resumen contable de lo que sí trae (MG-27). Con pocos conceptos, uno
+    # por renglón; con muchos («una factura con 1000 items»), agrupado por código
+    # de glosa, para que quepa en la carátula.
+    st_celda = ParagraphStyle(
+        "cc", parent=st_b, fontSize=7.5, leading=9, textColor=GRAY, spaceBefore=0
+    )
+    totales = [
+        formatear_cop(total_contestado),
+        formatear_cop(total_aceptado),
+        formatear_cop(total_no_aceptado),
+    ]
     story.append(Spacer(1, 14))
-    story.append(Paragraph("CONCEPTOS RESPONDIDOS EN ESTE DOCUMENTO", st_h))
-    filas = [["#", "Código", "Valor objetado", "Respuesta", "Consecutivo"]]
-    for i, g in enumerate(incluidos, 1):
-        filas.append(
-            [
-                str(i),
-                _esc(getattr(g, "codigo_glosa", "") or "—"),
-                formatear_cop(getattr(g, "valor_objetado", 0)),
-                _esc(getattr(g, "codigo_respuesta", "") or "—"),
-                f"GL-{getattr(g, 'id', '—')}",
-            ]
+    if len(incluidos) <= LIMITE_DEL_INDICE:
+        story.append(Paragraph("CONCEPTOS RESPONDIDOS EN ESTE DOCUMENTO", st_h))
+        filas = [["#", "Código", "Objetado", "Aceptado", "No aceptado", "Respuesta", "Consecutivo"]]
+        for i, g in enumerate(incluidos, 1):
+            objetado = float(getattr(g, "valor_objetado", 0) or 0)
+            filas.append(
+                [
+                    str(i),
+                    getattr(g, "codigo_glosa", "") or "—",
+                    formatear_cop(objetado),
+                    formatear_cop(_aceptado(g)),
+                    formatear_cop(max(objetado - _aceptado(g), 0.0)),
+                    getattr(g, "codigo_respuesta", "") or "—",
+                    f"GL-{getattr(g, 'id', '—')}",
+                ]
+            )
+        filas.append(["TOTAL", "", *totales, "", ""])
+        anchos = [0.8, 2.0, 2.9, 2.9, 2.9, 1.9, 2.4]
+        estilo_extra = [("SPAN", (0, -1), (1, -1))]
+        nota = (
+            "Cada concepto va en su propia página, con su respuesta, su fundamento "
+            "normativo y los soportes aportados."
         )
-    ti = Table(filas, colWidths=[1.1 * cm, 2.8 * cm, 4.0 * cm, 3.0 * cm, 5.1 * cm])
+    else:
+        story.append(Paragraph("RESUMEN POR CÓDIGO DE GLOSA", st_h))
+        filas = [["Código", "Renglones", "Objetado", "Aceptado", "No aceptado", "Respuesta"]]
+        for codigo, grupo in _por_codigo(incluidos):
+            objetado = sum(float(getattr(g, "valor_objetado", 0) or 0) for g in grupo)
+            aceptado = sum(_aceptado(g) for g in grupo)
+            respuestas = sorted({(getattr(g, "codigo_respuesta", "") or "—") for g in grupo})
+            filas.append(
+                [
+                    codigo,
+                    _miles(sum(_renglones(g) for g in grupo)),
+                    formatear_cop(objetado),
+                    formatear_cop(aceptado),
+                    formatear_cop(max(objetado - aceptado, 0.0)),
+                    # Varias respuestas en un código: el renglón crece, no se sale.
+                    Paragraph(_esc(", ".join(respuestas)), st_celda),
+                ]
+            )
+        filas.append(["TOTAL", _miles(renglones), *totales, ""])
+        anchos = [2.2, 2.0, 3.0, 3.0, 3.0, 2.6]
+        estilo_extra = [("ALIGN", (1, 1), (1, -1), "RIGHT")]
+        nota = f"Son {_miles(len(incluidos))} hojas de respuesta, en las páginas siguientes."
+        if renglones != len(incluidos):
+            nota += (
+                " Los renglones con la misma respuesta van en una sola hoja, con su valor sumado."
+            )
+    # Las columnas 2 a 4 son plata en las dos tablas: van a la derecha.
+    numeros_desde = 2
+    ti = Table(filas, colWidths=[a * cm for a in anchos], repeatRows=1)
     ti.setStyle(
         TableStyle(
             [
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                 ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
                 ("BACKGROUND", (0, 0), (-1, 0), BG),
+                ("BACKGROUND", (0, -1), (-1, -1), BG),
                 ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
                 ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
-                ("ALIGN", (2, 1), (2, -1), "RIGHT"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("ALIGN", (numeros_desde, 1), (4, -1), "RIGHT"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                *estilo_extra,
             ]
         )
     )
@@ -858,9 +953,7 @@ def _portada_del_consolidado(
         Paragraph(
             # 24-11-2026: sin «Generado por IA… verificar y firmar antes de
             # radicar», que es para el gestor (`_contenido_del_papel`).
-            "Cada concepto va en su propia página, con su respuesta, su "
-            "fundamento normativo y los soportes aportados. "
-            "Información: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+            f"{nota} Información: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
             st_b,
         )
     )

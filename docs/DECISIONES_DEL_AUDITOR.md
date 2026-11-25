@@ -3829,6 +3829,68 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - Lo que falta revisar con esta regla está en P-251.
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`)*
+- **MG-26 · En las glosas CL va la respuesta de la médica, también en el MASIVO y en
+  lo que se le entrega a la entidad.** Yesid, 25-11-2026, con el trámite de objeción
+  de DGH de la HUS0000574652 (SURA ARL): «como es CL las medicas dan su propia
+  respuesta, los gestores se encargan de las demas, pero al motor igual cuando
+  descarguemos el excel de tramite que requiere el ingeniero para subir el masivo
+  igual debe ir esa respuesta y para darsela a la entidad tambien».
+  - → *Sin preguntar:* el motor no escribe la respuesta de una glosa CL. Toma la de
+    la médica, que está en su trámite de DGH, y la usa en el MASIVO para el
+    ingeniero y en lo que va a la entidad: el PDF del motor (MG-27), el texto del
+    portal o el Excel de SANITAS.
+  - Si la médica todavía no contestó, la calidad va sin respuesta en el MASIVO, como
+    dice CO-29. P-10 ya decía «si las médicas contestaron, va su texto».
+  - No choca con MG-25. El motor sigue sin proponer aceptar. Lo que la médica acepta
+    en una CL es una decisión clínica suya, y va tal cual. En SURA aceptó la
+    observación ($ 210.100) y no aceptó las dos VDRL ($ 53.400).
+  - *Lo vio Claude en ese trámite (N.º 197616, 25-11), y lo decide Yesid con la
+    médica:*
+    - el texto de las VDRL trae el nombre y el documento del paciente fuente, con
+      su diagnóstico de VIH y su carga viral. Es un dato sensible de un tercero (Ley
+      1581 de 2012; reserva de la historia clínica, Res. 1995 de 1999);
+    - las VDRL dicen RE9801 («aceptada y subsanada parcialmente») con $ 0 aceptado y
+      el texto «NO ACEPTA»;
+    - hay errores de digitación y una fecha imposible («37/07/2026»).
+  - *Lo propuso Claude:* el motor recibe el trámite (el PDF de DGH o el Excel que
+    exporta DGH) en la ficha de la glosa. Antes de radicar, avisa si encuentra el
+    nombre o el documento de otra persona, o un código que no cuadra con el valor.
+    Avisa y no corrige: el texto es de la médica.
+  *(25-11-2026 · chat de ese día)*
+- **MG-27 · El papel que se radica es el PDF del motor, en todas las entidades, y
+  empieza con un resumen contable.** Yesid, 25-11-2026: «la idea es que se vayan
+  con el pdf del MOTOR DE GLOSAS para todas las entidades hasta las de correo, al
+  principio de la respuesta llevar como una caratula con los valores aceptados y no,
+  porque si tenemos una factura con 1000 items y de igual el del GI al principio
+  tenga en su caractula las facturas lo que se acepto com un resumen pequeño
+  contable del envio».
+  - → *Sin preguntar:*
+    - el PDF del motor va a todas las entidades, las de portal y las de correo, y
+      no el trámite de DGH;
+    - la carátula de la respuesta lleva los valores aceptados y los no aceptados;
+    - la carátula del PDF del GI lleva las facturas del envío con lo que se aceptó,
+      como un resumen contable pequeño.
+  - *Lo propuso Claude, y así quedó hecho el 25-11 (falta que Yesid lo vea en un
+    PDF de verdad):*
+    - la ficha de la carátula de la respuesta dice lo que responde, lo aceptado y
+      lo no aceptado (lo objetado menos lo aceptado);
+    - hasta 25 conceptos, la carátula los lista uno por renglón (código, objetado,
+      aceptado, no aceptado, respuesta y consecutivo), con el total;
+    - con más de 25, los agrupa por código de glosa: cuántos renglones son, lo
+      objetado, lo aceptado, lo no aceptado y las respuestas. Así una factura de
+      1.000 renglones cabe en una hoja;
+    - el consolidado del lote acepta hasta 1.500 conceptos. Antes se cortaba en 50,
+      y una factura de SALUD TOTAL contributivo trae 1.328 renglones;
+    - la carátula del GI lleva primero un cuadro con los totales del envío
+      (facturas, objetado, aceptado, no aceptado) y debajo el detalle por factura.
+      Lo que el motor no sabe sale «sin dato», no en cero: una factura marcada
+      radicada sin respuesta en el motor, o una que tiene soportes en la carpeta y
+      en el motor no está con ese GI.
+  - → *Sin preguntar:* la carátula del GI va **sin el párrafo de notas** debajo del
+    cuadro (de dónde salen los valores, qué es «sin responder», qué es «sin dato»).
+    Yesid, 25-11-2026, con la foto de ese párrafo en la muestra: «quitale este
+    parrafo».
+  *(25-11-2026 · chat de ese día)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -7744,6 +7806,32 @@ inventes ni lo des por hecho».
     - GENESIS no dio un número de radicado. Para «Marcar radicada» se le propuso
       usar la NG como identificador del portal (PRI-15), con la observación.
   - «Con eso respondido, arranca por la NG-454 y después la parte 1» (25-11, PRI-19).
+- **PRI-26 · Las entidades que se responden por correo (SANITAS y otras).** Yesid,
+  25-11-2026: «sanitas o algunas que son por correo y toca enviarles la misma hoja de
+  excel que ellos nos envian estos son solo para que ya desde ahora vayas sacando
+  como el plan de accion para cuando lleguemos a sanitas y otras que toca correos».
+  - *Lo propuso Claude (el plan, falta confirmarlo cuando se llegue a SANITAS):*
+    - el motor llena solo las tres últimas columnas del Excel de la entidad (ACEPTA,
+      NO_ACEPTA, OBSERVACIONES_RESPUESTA_GLOSA), sin borrar renglones, sin cambiar
+      valores y sin pisar lo escrito. Una glosa repetida se analiza una vez;
+    - el correo sale como los de Yesid: el asunto «SANITAS_NOTIFICACIÓN RESPUESTA A
+      GLOSA INICIAL/RATIFICADA» con el GI o el GR (P-160), el texto de siempre y la
+      firma, y los adjuntos;
+    - el GI va antes de enviar, porque viaja en el asunto;
+    - la evidencia es el correo enviado, con su fecha y su identificador.
+  - *Falta saber:* si cada gestor envía desde su propio buzón (abril:
+    `glosashus09@sinacsc.com`; noviembre: `radicadevoluciones@sinacsc.com`), lo que
+    haría la clave del correo una por gestor (PRI-12), y qué era el PNG del envío de
+    abril.
+- **PRI-27 · Primero las EPS; las aseguradoras no se tramitan por ahí.** Yesid,
+  25-11-2026, cuando se iba a radicar la de SURA ARL (HUS0000574652): «vamos a dejar
+  esa de sura para despues esas de aseguradoras no se van a tramitar por hay entonces
+  enfoquemonos en las eps».
+  - → *Sin preguntar:* de las 15 del 17-11 se trabajan primero las de EPS, y SURA
+    queda para después.
+  - *Lo dedujo Claude, sin confirmar:* son aseguradoras SURA ARL, BOLÍVAR, MUNDIAL,
+    SEGUROS DEL ESTADO y POSITIVA. FOMAG, PPL y el Dispensario no son EPS ni
+    aseguradoras, y van en la cola después de las EPS mientras él no diga otra cosa.
 
 - **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la
   propuesta. La apruebo en lo general: el orden de las partes, el paso del caso
@@ -8682,6 +8770,14 @@ aquí y pasa a su frente.
   completa la ficha de entidades con esto.
   *(03-11-2026 · `bitacora/2026-11-03_1056_canal-de-respuesta-de-glosas-sanitas-y-uisalud.md` ·
   decide Yesid)*
+  - *25-11-2026, Yesid confirmó lo de SANITAS:* «sanitas o algunas que son por correo
+    y toca enviarles la misma hoja de excel que ellos nos envian». Mandó la
+    notificación de la HUS570465 (`900006037.xlsx`, hoja «Glosa», 66 columnas, las
+    tres últimas vacías) y la foto de un envío de abril. Ese envío iba desde
+    `glosashus09@sinacsc.com` para glosas@colsanitas.com,
+    glosascuentasmedicas@colsanitas.com y recepcionfecm@fe.epssanitas.com, con el
+    Excel y un PNG. El plan está en PRI-26. Desde ahí, el PDF que va es el del motor
+    (MG-27).
 - **P-223 · La ficha de PROTEGER y la de PPL 2024 quedaron «por
   confirmar».** Yesid, el 17-11-2026, con 15 facturas del libro del día: «YA
   TENGO LAS FACTURAS A TRABAJAR UNA DE CADA ENTIDAD PARA PROBAR TODO EL

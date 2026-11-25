@@ -1617,11 +1617,14 @@
       var fuera = r.cabecera('X-Fuera-Del-PDF');
       var malos = r.cabecera('X-Danados-GI');
       var yaEstaban = r.cabecera('X-Ya-Estaban-GI');
+      // MG-27: si la carátula salió sin el resumen de valores, se dice.
+      var sinResumen = r.cabecera('X-Sin-Resumen-GI');
       var texto = 'Carpeta del GI armada' + (donde ? ' en ' + decodeURIComponent(donde) : '') + ', con ' + V2.num(+r.cabecera('X-Hojas-GI') || 0) + ' hoja(s) en su PDF. Se descargó ' + nombre + '.';
       if (yaEstaban) texto += ' Ya estaban en SOPORTES y no se repitieron: ' + decodeURIComponent(yaEstaban) + '.';
       if (fuera) texto += ' Quedaron solo en SOPORTES (no van en el PDF): ' + decodeURIComponent(fuera) + '.';
       if (malos) texto += ' Revise: ' + decodeURIComponent(malos) + '.';
-      V2.aviso(texto, malos ? 'aviso' : 'ok', 12000);
+      if (sinResumen) texto += ' ' + decodeURIComponent(sinResumen);
+      V2.aviso(texto, malos || sinResumen ? 'aviso' : 'ok', 12000);
     });
   }
 
