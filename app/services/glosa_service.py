@@ -14550,6 +14550,22 @@ def _es_aseguradora_soat(nombre: str) -> bool:
     return any(k in n for k in _KEYWORDS_ASEGURADORAS_SOAT)
 
 
+def _es_eps_del_regimen_de_salud(eps: str, texto_glosa: str) -> bool:
+    """¿El plan de beneficios de la UPC es el de este pagador? (G-60 y P-253.)
+
+    No lo es para los regímenes propios (Policía, Fuerzas Militares, FOMAG, PPL, ARL:
+    `regimen_propio`), las aseguradoras del SOAT ni el ADRES.
+    """
+    from app.services.glosa_ia_prompts import regimen_propio
+
+    eps = str(eps or "")
+    return (
+        not regimen_propio(eps, texto_glosa)
+        and not _es_aseguradora_soat(eps)
+        and not re.search(r"\bADRES\b|FOSYGA", eps, re.IGNORECASE)
+    )
+
+
 def _extraer_nombre_entidad_real(texto: str) -> str:
     """Extrae el nombre de entidad de un texto que venga en formato
     "CÓDIGO - NOMBRE" (típico del Excel de recepción o de la hoja I/R).
@@ -16832,14 +16848,8 @@ class GlosaService:
         ):
             try:
                 from app.services import cobertura_pbs as _cpbs
-                from app.services.glosa_ia_prompts import regimen_propio as _regimen_propio
 
-                _eps_txt = str(data.eps or "")
-                if (
-                    not _regimen_propio(_eps_txt, texto_base)
-                    and not _es_aseguradora_soat(_eps_txt)
-                    and not re.search(r"\bADRES\b|FOSYGA", _eps_txt, re.IGNORECASE)
-                ):
+                if _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base):
                     _fijo_cobertura = _cpbs.escrito(
                         texto_base,
                         entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
@@ -18088,6 +18098,34 @@ class GlosaService:
                 # 24-11-2026: con la Unidad de Quemados, la regla trae la tarifa.
                 system_prompt = system_prompt + "\n\n" + regla_para_la_ia(texto_ia or texto_base)
                 logger.info(f"[SOAT-PLENO-RECONOCIDO] {codigo_det}: la IA recibe la regla")
+            # 25-11-2026 (P-253; Yesid: «dale con la P-253»). En una glosa de cobertura
+            # que el motor no escribe solo (G-60), la IA recibe lo que el motor encontró
+            # en el Anexo 1 de la Res. 2765 de 2025 de cada servicio objetado, y el
+            # argumento central que le mandaba afirmar la inclusión sin mirarla se cambia
+            # por el que manda leer ese dato. Con una EPS del régimen de salud y el
+            # servicio de 2026 (el Anexo que el motor tiene), en una defensa.
+            if (
+                modo_resp == "defender"
+                and _anio_del_plan == 2026
+                and any(
+                    str(c).upper()[:4] in ("CO06", "CO07")
+                    for c in (codigos_detectados or [codigo_det])
+                )
+                and _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base)
+            ):
+                try:
+                    from app.services.cobertura_pbs import dato_para_la_ia
+                    from app.services.glosa_ia_prompts import con_lo_que_encontro_el_motor
+
+                    _dato_del_plan = dato_para_la_ia(texto_ia or texto_base)
+                    if _dato_del_plan:
+                        system_prompt = con_lo_que_encontro_el_motor(system_prompt, _dato_del_plan)
+                        logger.info(
+                            f"[COBERTURA-PBS] {codigo_det}: la IA recibe lo que el motor "
+                            "encontró en el Anexo 1 (P-253)"
+                        )
+                except Exception as _e_p253:  # noqa: BLE001 — sin el dato, como antes
+                    logger.debug(f"[COBERTURA-PBS] dato no inyectado: {_e_p253}")
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía

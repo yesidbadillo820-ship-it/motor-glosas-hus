@@ -8,9 +8,14 @@ tenga la cobertura».
 
 Ahora el motor busca cada medicamento en el Anexo 1 de la Resolución 2765 de 2025
 (por su nombre o por el ATC de su CUM en el INVIMA) y cada insumo lo defiende con
-el art. 53. Con los 239 grupos reales, el motor arma 236 escritos; los 3 que no
-arma son los que no se pueden afirmar (una fila con condiciones, un nombre que no
-coincide y un procedimiento bajo CO0601).
+el art. 53. Con los 239 grupos reales, el motor arma 236 escritos. Los 3 que no
+arma son los que no se pueden afirmar sin más:
+- dos filas con condiciones: el bicarbonato, «no efervescentes», y la dextrosa
+  «A.D.», con su aclaración;
+- un procedimiento bajo CO0601.
+
+Esos los escribe la IA con lo que el motor encontró (P-253,
+`test_la_ia_recibe_lo_que_encontro_el_motor.py`).
 
 Los textos de las glosas son los del libro del 17-11 (sin datos de pacientes).
 """
@@ -176,12 +181,19 @@ class TestElMedicamento:
         )
 
     def test_un_nombre_que_no_coincide_no_se_adivina(self):
-        assert (
-            C.fila_del_medicamento(
-                "", "DEXTROSA A.D. AL 10% BOLSA X 500ML", "DEXTROSA AL 10% (BXT)"
-            )
-            is None
+        assert C.fila_del_medicamento("", "PRODUCTO RARO TAB", "PRODUCTO RARO (XX)") is None
+        # «DEXTROSA AL 10%» no es ninguna fila: hay «DEXTROSA EN AGUA DESTILADA» y
+        # combinaciones, y no se escoge una.
+        assert C.fila_del_medicamento("", "DEXTROSA AL 10% BOLSA", "DEXTROSA AL 10% (BXT)") is None
+
+    def test_la_dextrosa_a_d_es_la_347_pero_no_la_escribe_el_motor_solo(self):
+        """25-11-2026 (P-253): «A.D.» es «en agua destilada», la fila 347. Su
+        aclaración (remite al art. 49) la deja fuera del escrito que el motor arma
+        solo, que exige una fila sin aclaración (G-60); la escribe la IA con el dato."""
+        h = C.fila_del_medicamento(
+            "", "DEXTROSA A.D. AL 10% BOLSA X 500ML", "DEXTROSA AL 10% (BXT)"
         )
+        assert h and h.fila.n == 347 and not h.fila.sin_condiciones
 
     def test_el_cum_de_otro_medicamento_no_cuenta(self):
         """El ATC del INVIMA solo vale si el expediente es de ese medicamento."""

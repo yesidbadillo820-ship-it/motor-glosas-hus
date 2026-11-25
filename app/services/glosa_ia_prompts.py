@@ -1877,6 +1877,27 @@ _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA = (
     "que el servicio está excluido. En el accidente de tránsito (CO4601, topes SOAT/ADRES) "
     "esa carga no aplica: manda la regla de ese código, más abajo."
 )
+# 25-11-2026 (P-253; Yesid: «dale con la P-253»). Cuando el motor buscó en el Anexo 1
+# de la Res. 2765 de 2025 lo que la entidad objeta como «sin cobertura» y no pudo
+# escribir solo el escrito, la IA recibe lo que encontró (`cobertura_pbs.dato_para_la_ia`).
+# Este argumento reemplaza al del plan, que le ordenaba afirmar la inclusión sin mirarla.
+_CO_ARGUMENTO_CENTRAL_CON_EL_DATO = (
+    "ARGUMENTO CENTRAL: la cobertura de cada servicio objetado se discute con lo que el "
+    "motor encontró en el Anexo 1 de la Res. 2765/2025 (el bloque «LO QUE EL MOTOR ENCONTRÓ "
+    "EN EL PLAN DE BENEFICIOS», al final): afirma la inclusión solo donde ese bloque lo "
+    "permite. Las exclusiones son taxativas (Art. 15 Ley 1751/2015)."
+)
+
+
+def con_lo_que_encontro_el_motor(system_prompt: str, dato: str) -> str:
+    """El system prompt de una glosa de cobertura con lo que el motor encontró en el
+    Anexo 1 (P-253): el argumento central que manda afirmar la inclusión se cambia por
+    el que manda leer el dato, y el dato va al final. Sin dato, no cambia nada."""
+    if not dato:
+        return system_prompt
+    base = system_prompt.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _CO_ARGUMENTO_CENTRAL_CON_EL_DATO)
+    return base + "\n\n" + dato
+
 
 SYSTEM_CO = (
     SYSTEM_BASE

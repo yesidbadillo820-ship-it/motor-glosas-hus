@@ -896,8 +896,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
   - → *Sin preguntar:* el motor arma esos escritos con lo que encuentra en el
     expediente y en la norma. Si el soporte o la norma no lo respaldan, no lo
     afirma: lo dice como un dato que falta.
-  - *Lo propuso Claude* (24-11-2026, noche): cómo se hizo la parte de FAMISANAR
-    (`app/services/cobertura_pbs.py`):
+  - **Cómo se hizo la parte de FAMISANAR** (`app/services/cobertura_pbs.py`). Lo
+    propuso Claude la noche del 24-11, y Yesid lo confirmó el 25-11-2026:
+    «confirmo la G-60».
     - **la norma:** la Resolución 2765 de 2025, con su Anexo 1 leído del escaneo
       firmado. La sección de subgrupos ATC (79 filas) se revisó fila por fila
       contra la imagen de la página;
@@ -911,7 +912,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
       IA, como antes;
     - **se defiende el 100 %** (MG-25).
 
-    Falta que lo confirme.
+    → *Sin preguntar:* así.
+  - **Cuando el motor no puede afirmar la cobertura, la IA recibe lo que encontró
+    (era P-253).** Yesid, 25-11-2026: «dale con la P-253».
+    - Pasa en una fila con condición, en un nombre que no coincide o en una glosa
+      de cobertura que el motor no escribe solo.
+    - La IA recibe, de cada servicio objetado, lo que el motor encontró en el
+      Anexo 1:
+      - la fila y su condición;
+      - o que con ese nombre no está;
+      - o, si es un insumo, el art. 53.
+    - Solo afirma la inclusión hasta donde llega ese dato.
+    - El «argumento central» que le ordenaba decir «el servicio está incluido en el
+      Plan de Beneficios» sin mirarlo se cambia, en ese caso, por el que manda leer
+      el dato.
+
+    → *Sin preguntar:* así.
 - **G-61 · Trabajar toda la noche en todo el motor.** Yesid, 24-11-2026, al salir:
   «trabaja toda la noche, implementando mejoras visuales de automatizacion de
   correciones de todo no pares y tienes permiso para todo confio en tus
@@ -9984,26 +10000,6 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
-- **P-253 · Cobertura: cuando el motor no puede afirmarla, ¿la IA recibe lo que
-  encontró en el Anexo 1?** Salió de G-60 (24-11-2026).
-  - Hoy el motor arma solo el escrito de cobertura cuando cada medicamento está en
-    una fila sin condiciones del Anexo 1 de la Res. 2765 de 2025: así salen 236 de
-    los 239 grupos de FAMISANAR del libro del 17-11.
-  - En lo demás escribe la IA:
-    - una fila con condición, como el bicarbonato, que solo se financia en las formas
-      «no efervescentes»;
-    - un nombre que no coincide con el Anexo;
-    - las glosas de cobertura de otras EPS.
-  - El módulo de cobertura de la IA le ordena: «El servicio está incluido en el Plan
-    de Beneficios…», sin que nadie lo haya mirado.
-  - *Lo propone Claude:* darle a la IA, como dato del caso, lo que el motor encontró
-    (la fila y su condición, o que con ese nombre no está), y que no afirme la
-    inclusión más allá de eso. Toca el prompt de todas las glosas CO, por eso no se
-    hizo sin su palabra.
-  - *Mientras tanto:* como está.
-
-  `bitacora/2026-11-24_1841_la-cobertura-de-famisanar-la-mira-el-motor-en-la-norma.md`
-  *(25-11-2026 · decide Yesid)*
 - **P-254 · POSITIVA: la ratificación que no trae motivo, ¿texto fijo o análisis?**
   - La regla del área (25-08-2026): la ratificada lleva su texto fijo, salvo con
     las aseguradoras y las ARL, donde se analiza el motivo para refutarlo.
