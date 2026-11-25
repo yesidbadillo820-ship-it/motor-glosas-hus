@@ -186,6 +186,32 @@ class GlosaDelLibro(BaseModel):
     ocultas: list[int] = []  # las glosas que salían aparte y se ocultaron
 
 
+class CopiaAlGrupoIn(BaseModel):
+    """«Analizar todos» una vez por glosa igual (MG-24, 24-11-2026): la glosa que
+    contestó el primer renglón del grupo y los demás renglones del grupo."""
+
+    glosa_id: int
+    conceptos: list[int] = Field(min_length=1, max_length=5000)
+
+
+class RenglonCopiado(BaseModel):
+    concepto_id: int
+    glosa_id: int  # la glosa oculta que lo contesta: va al PDF consolidado del lote
+
+
+class RenglonSaltado(BaseModel):
+    concepto_id: int
+    motivo: str
+
+
+class CopiaAlGrupoOut(BaseModel):
+    """Los renglones que quedaron con la respuesta del grupo y los que no, con el
+    motivo."""
+
+    copiados: list[RenglonCopiado] = []
+    saltados: list[RenglonSaltado] = []
+
+
 class PistaDelSoporte(BaseModel):
     """Dónde PUEDE estar un soporte que el motor no nombró (MP-13).
 

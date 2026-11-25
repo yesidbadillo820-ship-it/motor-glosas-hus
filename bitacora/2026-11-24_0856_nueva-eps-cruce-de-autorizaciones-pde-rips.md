@@ -198,6 +198,11 @@ Pasado por lo que leyó el PC, el código nuevo cambia solo esos 3 renglones de
 los 44. Tres pruebas de sabotaje (quitar cada arreglo) las atajaron las pruebas
 nuevas. Pruebas del bot: 86.
 
+El semáforo completo dio VERDE: 32.334 pruebas, ya con el #1266 de la otra sesión.
+Esta tercera vuelta entró con el PR #1267, que Yesid fusionó el 24-11 a las
+10:46. El CI de GitHub volvió a caerse sin máquina; se dejó dicho una vez en el
+PR.
+
 #### PENDIENTE
 
 - **Revisar contra los PDF lo que dejó el Excel oficial del 24-11:** los 13 con
@@ -205,15 +210,12 @@ nuevas. Pruebas del bot: 86.
   en el RIPS se corrige antes de radicar.
 - **HUS575718:** falta la autorización de NUEVA EPS (la 327605783) en el
   soporte. Solo están las solicitudes del hospital.
-- **Fusionar el PR de esta tercera vuelta** (el aviso de la solicitud y las dos
-  cantidades del informe).
 
 #### LO QUE SIGUE
 
-- Después de fusionar, correr
-  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal,
-  sin bots corriendo). Para las 38 de hoy no hace falta volver a correr: el Excel
-  oficial sirve, y lo único que cambia son esos 3 renglones.
+- El PC ya tiene el #1267: Yesid corrió el autodespliegue (YA) el 24-11. Para
+  las 38 de hoy no hace falta volver a correr: el Excel oficial sirve, y lo
+  único que cambia son esos 3 renglones.
 - El próximo lote de NUEVA EPS ya sale con esta versión.
 
 #### CHANGELOG

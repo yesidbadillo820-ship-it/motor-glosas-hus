@@ -23,6 +23,10 @@
 - DMBUG usa el portal **SIMED** en `auditool25.tool.com.co`.
 - **ESTO ES PARA DISPENSARIO MEDICO, NO PARA COOSALUD.** COOSALUD usa
   `vco.ctamedicas.com` (otra guía aparte).
+- **La Armada usa el mismo programa en otro portal**, `armada.tool.com.co`
+  (24-11-2026, Hospital Naval de Cartagena). Es el mismo robot con
+  `--portal armada`, y su carpeta se arma con `--tercero 901541021`. Lo explica
+  `tools/README_cargar_soportes_simed.md`, en «El portal de la Armada».
 - En este flujo subimos **notas crédito** (NC) con sus 3 archivos:
   PDF + XML + CUV (JSON del MinSalud).
 

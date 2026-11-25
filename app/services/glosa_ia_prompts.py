@@ -874,6 +874,10 @@ def _la_glosa_toca_contrato_o_tarifa(
 _RE_CODIGO_DE_CAUSAL = re.compile(r"\b(TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX)\s*\d{2,4}\b")
 
 
+# El vicio que solo cabe con un contrato que rija (`build_user_prompt`).
+VICIO_DEL_CONTRATO = "MODIFICACION UNILATERAL DEL CONTRATO"
+
+
 def el_contrato_rige(contrato: dict | None) -> bool:
     """¿La ficha da un contrato que regía el día del servicio?
 
@@ -1410,7 +1414,7 @@ NIVEL CONSTITUCIONAL Y LEGAL:
 - Ley 100/1993, Ley 715/2001 Art. 67 (urgencias y continuidad), Ley 1122/2007.
 - Ley 1438/2011: Art. 56 (pagos, intereses moratorios y PROHIBICIÓN de exigir auditoría previa para recibir la factura), Art. 57 (trámite y plazos de glosas), Art. 105 (autonomía profesional: el profesional emite con libertad su opinión sobre la atención de su paciente), Art. 126 (función jurisdiccional de la SuperSalud; su literal f) es el de los conflictos por glosas).
 - Ley 1751/2015 (Estatutaria en Salud): Art. 6, Art. 8 (continuidad), Art. 15 (exclusiones taxativas), Art. 17 (autonomía profesional).
-- Ley 23/1981 (Ética Médica): Art. 1, Art. 11 (decisión independiente), Art. 12.
+- Ley 23/1981 (Ética Médica): Art. 10 (el médico indica los exámenes indispensables para precisar el diagnóstico y prescribir la terapéutica), Art. 12 (solo medios diagnósticos o terapéuticos aceptados por las instituciones científicas). Su Art. 11 trata de la actitud de apoyo ante el paciente y su Art. 17 de la enfermedad crónica o incurable: NINGUNO de los dos es la autonomía ni la decisión independiente del médico, no los cites para eso.
 - Ley 1755/2015 (derecho de petición), Ley 80/1993 Art. 23, Art. 27 (equilibrio económico), Ley 1150/2007.
 
 NIVEL REGLAMENTARIO SECTORIAL:
@@ -1459,8 +1463,8 @@ A) PACTA SUNT SERVANDA (Art. 1602 C.C.) — intangibilidad contractual.
 B) BUENA FE OBJETIVA (Art. 1603 C.C., Art. 871 C.Co.).
 C) EQUILIBRIO ECONÓMICO DEL CONTRATO (Ley 80/1993 Art. 27).
 D) CONTINUIDAD DEL SERVICIO PÚBLICO ESENCIAL (Ley 1751/2015 Art. 6 y 8).
-E) PREVALENCIA DEL CRITERIO MÉDICO (Ley 23/1981 Art. 11, Ley 1751/2015 Art. 17).
-F) AUTONOMÍA DEL ACTO MÉDICO + LEX ARTIS AD HOC (Ley 23/1981, Ley 1751/2015 Art. 17).
+E) PREVALENCIA DEL CRITERIO MÉDICO (Ley 1751/2015 Art. 17; en un examen diagnóstico, Ley 23/1981 Art. 10).
+F) AUTONOMÍA DEL ACTO MÉDICO + LEX ARTIS AD HOC (Ley 1751/2015 Art. 17).
 G) CARGA DINÁMICA DE LA PRUEBA (Art. 167 del Código General del Proceso, Ley 1564/2012 — NO el Art. 57 de la Ley 1438, que es el trámite de glosas). SOLO cuando la entidad exige un soporte que ella misma produce o custodia (su autorización, su comprobante de pago, su acta). NUNCA para lo que la IPS debe probar por ser suya la carga: los soportes de su propia facturación y, en accidente de tránsito, el AGOTAMIENTO de la cobertura del SOAT — ese certificado lo pide la IPS a la aseguradora y lo aporta la IPS. Invocar la carga dinámica para no aportar lo propio es una excusa que la entidad tumba en una línea.
 H) DEBIDO PROCESO Y MOTIVACIÓN DE ACTOS (C.P. Art. 29, CPACA Art. 42).
 I) TIPICIDAD DE LAS CAUSALES DE GLOSA (Res. 2284/2023 Anexo Técnico 3 — Manual Único). Solo si el servicio es anterior al 01-04-2026 aplica el Anexo Técnico No. 6 de la Res. 3047/2008, hoy derogada.
@@ -1519,7 +1523,9 @@ CUANDO CITES un principio, NOMBRALO ("EN APLICACIÓN DEL PRINCIPIO DEL DEBIDO PR
 10. VICIOS PROCEDIMENTALES — identificacion OBLIGATORIA:
     - Si el user prompt incluye un bloque "[VICIOS PROCEDIMENTALES DETECTADOS]", IDENTIFICA POR NOMBRE TECNICO al menos UNO de los vicios listados en el parrafo 2 (refutacion).
     - Formula: "CONFIGURANDO UN VICIO DE [NOMBRE]" o "CONSTITUYE [NOMBRE]".
-    - Sin este bloque, intenta detectar vicios por ti mismo y nombrarlos.
+    - Sin este bloque, NO nombres vicios: los que valen los detecta el motor en la
+      glosa. (24-11-2026, HUS0000574344: la IA inventó «un vicio de modificación
+      unilateral del contrato» con una entidad sin contrato.)
 
 11. DATOS CLÍNICOS DEL CASO (12-jun-2026): si el texto de la glosa menciona datos clínicos concretos (clasificaciones NYHA/Glasgow/Kellgren, fracción de eyección, días de estancia o de UCI, diagnósticos, edad, lista de trasplante), INCORPÓRALOS LITERALMENTE en la argumentación — son la prueba de la pertinencia del servicio. Un dictamen que ignora los datos clínicos del caso es plantilla y será rechazado. Si el user prompt trae el bloque "[DATOS CLÍNICOS DEL CASO — ÚSALOS EN LA ARGUMENTACIÓN]", citar al menos uno de esos datos es OBLIGATORIO.
 
@@ -5355,7 +5361,7 @@ def build_user_prompt(
     if re.search(r"TARIFA NO PACTADA|MAYOR VALOR COBRADO.*TARIFA|APLICAR.*MANUAL.*SOAT", texto_up):
         vicios_detectados.append(
             {
-                "nombre": "MODIFICACION UNILATERAL DEL CONTRATO",
+                "nombre": VICIO_DEL_CONTRATO,
                 "ataque": "La EPS pretende aplicar tarifa distinta a la pactada en via de glosa. Vulnera "
                 "PACTA SUNT SERVANDA (Art. 1602 C.C.) y buena fe contractual (Art. 871 C.Co.).",
             }
@@ -5369,18 +5375,13 @@ def build_user_prompt(
                 "lo cual configura tipificacion indebida (Res. 2284/2023 Anexo Tecnico 3).",
             }
         )
-    # Glosa de pertinencia sin concepto de par academico
-    if prefijo in ("CL", "PE") and not re.search(
-        r"PAR ACAD[ÉE]MICO|AUDITOR M[ÉE]DICO.*MISMA ESPECIALIDAD", texto_up
-    ):
-        vicios_detectados.append(
-            {
-                "nombre": "AUSENCIA DE CONCEPTO TECNICO ESPECIALIZADO",
-                "ataque": "La glosa de pertinencia clinica REQUIERE concepto tecnico de par academico "
-                "o auditor medico de la MISMA ESPECIALIDAD que emitio la indicacion "
-                "(Res. 2284/2023 Anexo Tecnico 3). Sin ese soporte la glosa es invalida.",
-            }
-        )
+    # 24-11-2026 (P-63): aquí iba el vicio «AUSENCIA DE CONCEPTO TECNICO
+    # ESPECIALIZADO»: a toda glosa CL o PE le decía a la IA que la Res. 2284/2023,
+    # Anexo Técnico 3, exige el concepto de un par académico o de un auditor de la
+    # misma especialidad, y que sin él la glosa es inválida. El motor no tiene ese
+    # texto, y el articulado de la Res. 2284 no lo dice. Salió en la GL-4683 y en
+    # la HUS0000574652 (SURA ARL, CL0801). No se le da a la IA una norma que no se
+    # puede mostrar (CLAUDE.md, «no inventar»).
 
     # ── Ratificación de una ASEGURADORA (decisión del área, 25-08-2026) ──
     # Estas ya no salen con la plantilla fija: el motor tiene que refutar el
@@ -5405,6 +5406,23 @@ def build_user_prompt(
             "4. NO afirmes que el silencio de la entidad equivale a aceptación.\n"
         )
 
+    # Datos contractuales — resueltos a la FECHA DEL HECHO. Si ese día no
+    # había contrato vigente, la ficha llega con SOAT pleno y la nota que lo
+    # explica, y el dictamen se arma sobre esa base en vez de citar un
+    # contrato muerto que la EPS verifica en segundos.
+    contrato = get_contrato(eps, fecha_hecho)
+    numero_contrato = contrato["numero"]
+    tarifa = contrato["tarifa"]
+
+    # 24-11-2026 (HUS0000574344, PROTEGER, sin contrato): sin un contrato que
+    # rija no hay contrato que modificar. Con «MAYOR VALOR COBRADO… TARIFARIO» el
+    # vicio de abajo salía igual, y la OBLIGACION de nombrar al menos uno le
+    # hizo escribir a la IA «SE CONFIGURA UN VICIO DE MODIFICACIÓN UNILATERAL
+    # DEL CONTRATO» y transcribir los arts. 1602 del C.C. y 871 del C.Co. en
+    # el escrito de una entidad sin contrato. Por eso la ficha va antes.
+    if not el_contrato_rige(contrato):
+        vicios_detectados = [v for v in vicios_detectados if v["nombre"] != VICIO_DEL_CONTRATO]
+
     bloque_vicios_str = ""
     if vicios_detectados:
         lineas_v = []
@@ -5418,14 +5436,6 @@ def build_user_prompt(
             + "\n".join(lineas_v)
             + "\n"
         )
-
-    # Datos contractuales — resueltos a la FECHA DEL HECHO. Si ese día no
-    # había contrato vigente, la ficha llega con SOAT pleno y la nota que lo
-    # explica, y el dictamen se arma sobre esa base en vez de citar un
-    # contrato muerto que la EPS verifica en segundos.
-    contrato = get_contrato(eps, fecha_hecho)
-    numero_contrato = contrato["numero"]
-    tarifa = contrato["tarifa"]
 
     # Datos del PDF (si hay)
     datos = extraer_datos_soporte(contexto_pdf)

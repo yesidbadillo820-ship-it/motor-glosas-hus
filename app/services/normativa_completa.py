@@ -1502,6 +1502,47 @@ DECRETOS = {
         "verificada": "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se corrigió",
         "keywords": ["FF.MM.", "policía", "sanidad militar"],
     },
+    # 24-11-2026: el escrito de la Unidad de Quemados (HUS0000574344, PROTEGER) cita
+    # su art. 1 y el revisor lo marcaba «sin verificar». El texto del art. 1 es el
+    # que transcribe el considerando 5 del Acuerdo 03 de 2018 de la Junta Directiva
+    # de la ESE HUS (escaneo que subió Yesid ese día). El título oficial del decreto
+    # y su último artículo no se cargaron: de eso no se afirma nada.
+    "DECRETO 887 DE 2001": {
+        "nombre": "Decreto 887 de 2001",
+        "titulo": "Cuándo son obligatorias las tarifas del Decreto 2423 de 1996 (art. 1)",
+        "ambito": (
+            "Las tarifas SOAT son obligatorias en accidentes de tránsito, eventos "
+            "catastróficos y la atención inicial de urgencias sin acuerdo; en lo demás son "
+            "solo de referencia. Hoy en el Decreto 780 de 2016, art. 2.5.3.6.1."
+        ),
+        "vigente": True,
+        "verificada": (
+            "24-11-2026, art. 1 tal como lo transcribe el considerando 5 del Acuerdo 03 de "
+            "2018 de la ESE HUS"
+        ),
+        "keywords": ["887", "SOAT", "tarifas de referencia", "obligatorio cumplimiento"],
+        "articulos": {
+            "1": {
+                "titulo": "Cuándo son obligatorias las tarifas del Decreto 2423 de 1996",
+                "texto": (
+                    "Las tarifas establecidas en el Decreto 2423 de 1996 (Compilado en el "
+                    "Decreto 780 de 2016 del Ministerio de Salud y protección social, Título 3, "
+                    "Capítulo 6, Anexo técnico 1.), serán de obligatorio cumplimiento en los "
+                    "casos originados por accidente de tránsito, desastres naturales, atentados "
+                    "terroristas y los demás eventos catastróficos definidos por el Consejo "
+                    "Nacional de Seguridad Social en Salud; también en la atención inicial de "
+                    "urgencias de otra naturaleza si no hay acuerdo entre las partes; en las "
+                    "demás prestaciones de servicios de salud sólo se utilizarán como tarifas "
+                    "de referencia."
+                ),
+                "aplicacion": (
+                    "Sin contrato y fuera de tránsito, catástrofes y atención inicial de "
+                    "urgencias, el SOAT no es la tarifa obligatoria"
+                ),
+                "keywords": ["tarifas de referencia", "atención inicial de urgencias"],
+            },
+        },
+    },
     "DECRETO 2423 DE 1996": {
         "nombre": "Decreto 2423 de 1996",
         "titulo": "Manual de Tarifas SOAT",
@@ -2293,11 +2334,60 @@ RESOLUCIONES = {
         "vigente": True,
         "keywords": ["SOAT", "tarifa 2026", "UVB", "047", "circular externa", "manual tarifario"],
     },
+    # 24-11-2026: el título y los artículos 36 a 41, del escaneo firmado que subió
+    # Yesid ese día (CORTO_054_2026.pdf, la hoja 71 del acto). El escrito de la
+    # Unidad de Quemados cita el art. 38 y el revisor no tenía ningún artículo.
     "RESOLUCION 054 DE 2026": {
         "nombre": "Resolución 054 de enero 30 de 2026 (ESE HUS)",
-        "titulo": "Listado unificado de tarifas institucionales propias del HUS",
+        "titulo": (
+            "Por Medio de la cual se realiza la unificación de las Resoluciones de tarifas "
+            "Institucionales de la Empresa Social del Estado Hospital Universitario de "
+            "Santander, y se adopta el Manual de Tarifas Institucionales"
+        ),
         "ambito": "Tarifas propias expresadas en FACTOR SMDLV. Aplica cuando el contrato dice 'TIPO TARIFA = PROPIAS'",
         "vigente": True,
+        "verificada": "24-11-2026, escaneo del acto firmado (arts. 36 a 41)",
+        "ultimo_articulo": 41,
+        "ultimo_articulo_fuente": (
+            "escaneo del acto firmado, hoja 71: «ARTÍCULO CUARENTA Y UNO: La presente "
+            "Resolución quedará en firme…» (cargado el 24-11-2026)"
+        ),
+        "articulos": {
+            "36": {
+                "titulo": "Derogatoria integral",
+                "texto": (
+                    "Esta Resolución regula íntegramente las tarifas institucionales "
+                    "contempladas en la misma, por consiguiente, quedan derogados todos los "
+                    "actos administrativos con los cuales se crearon códigos y tarifas "
+                    "institucionales para la E.S.E. Hospital Universitario de Santander, "
+                    "quedando compiladas en la presente Resolución con la cual se unificaron "
+                    "las tarifas y se establece el Manual de Tarifas Institucional."
+                ),
+                "aplicacion": "Las resoluciones de tarifas anteriores (159/2018, 450/2024) no se citan",
+                "keywords": ["derogatoria integral", "manual de tarifas institucional"],
+            },
+            "38": {
+                "titulo": "Ajuste tarifario",
+                "texto": (
+                    "AJUSTE TARIFARIO. Las tarifas institucionales serán ajustadas a partir del "
+                    "1° de Enero de cada anualidad de acuerdo con el porcentaje de incremento "
+                    "del SMLMV (Salario mínimo legal mensual vigente) de conformidad con el "
+                    "Acuerdo de Junta Directiva No. 003 de 2018."
+                ),
+                "aplicacion": "Ajuste anual con el salario mínimo; el Acuerdo 03 de 2018 sigue vigente",
+                "keywords": ["ajuste tarifario", "SMLMV", "Acuerdo 003 de 2018"],
+            },
+            "41": {
+                "titulo": "Firmeza",
+                "texto": (
+                    "La presente Resolución quedará en firme desde el día siguiente a su "
+                    "publicación, comunicación o notificación de acuerdo con lo dispuesto en el "
+                    "artículo 87 de la Ley 1437 de 2011."
+                ),
+                "aplicacion": "Vigencia",
+                "keywords": ["firmeza", "vigencia"],
+            },
+        },
         "keywords": [
             "tarifas propias",
             "HUS",
@@ -2322,6 +2412,48 @@ RESOLUCIONES = {
             "laboratorio",
             "quirurgicos",
         ],
+    },
+    # 24-11-2026: del escaneo firmado que subió Yesid ese día
+    # (RESOLUCION_283_DE_2026_0001.pdf, 25 hojas; la 25 trae los arts. 36 a 40). El
+    # escrito de la Unidad de Quemados cita el art. 37 y el revisor no la tenía.
+    "RESOLUCION 283 DE 2026": {
+        "nombre": "Resolución 283 de agosto 6 de 2026 (ESE HUS)",
+        "titulo": (
+            "Por medio de la cual se crean códigos y tarifas institucionales en la Empresa "
+            "Social del Estado Hospital Universitario de Santander"
+        ),
+        "ambito": "Códigos y tarifas institucionales nuevos del HUS (FACTOR SMDLV)",
+        "vigente": True,
+        "verificada": "24-11-2026, escaneo del acto firmado (arts. 36 a 40)",
+        "ultimo_articulo": 40,
+        "ultimo_articulo_fuente": (
+            "escaneo del acto firmado, hoja 25: «ARTÍCULO CUADRAGÉSIMO: La presente "
+            "Resolución quedará en firme…» (cargado el 24-11-2026)"
+        ),
+        "articulos": {
+            "37": {
+                "titulo": "Ajuste tarifario",
+                "texto": (
+                    "AJUSTE TARIFARIO. Las tarifas institucionales serán ajustadas a partir del "
+                    "1° de Enero de cada anualidad de acuerdo con el porcentaje de incremento "
+                    "del SMLMV (Salario mínimo legal mensual vigente), de conformidad con el "
+                    "Acuerdo de Junta Directiva No. 003 de 2018."
+                ),
+                "aplicacion": "Ajuste anual con el salario mínimo; el Acuerdo 03 de 2018 sigue vigente",
+                "keywords": ["ajuste tarifario", "SMLMV", "Acuerdo 003 de 2018"],
+            },
+            "40": {
+                "titulo": "Firmeza",
+                "texto": (
+                    "La presente Resolución quedará en firme desde el día siguiente a su "
+                    "publicación, de acuerdo con lo dispuesto en el artículo 87 de la Ley 1437 "
+                    "de 2011."
+                ),
+                "aplicacion": "Vigencia",
+                "keywords": ["firmeza", "vigencia"],
+            },
+        },
+        "keywords": ["tarifas propias", "HUS", "283", "institucional", "SMDLV", "ajuste tarifario"],
     },
     # CORREGIDA EL 28-08-2026 CONTRA EL TEXTO OFICIAL — ver el comentario largo
     # en normativa.py. El corpus la daba como «procedimiento de conciliación de
@@ -2553,8 +2685,130 @@ RESOLUCIONES = {
         ),
         "verificada": (
             "05-10-2026 texto de la resolución (copia publicada por ConsultorSalud: título, "
-            "fecha y art. 113) y presentación oficial del Ministerio de Salud «vigencia 2026»"
+            "fecha y art. 113) y presentación oficial del Ministerio de Salud «vigencia 2026». "
+            "24-11-2026: los artículos de abajo, del escaneo firmado con sus cuatro anexos "
+            "(normograma.com, R_MSPS_2765_2025.pdf, 151 páginas) cotejado con la transcripción "
+            "del normograma de la JEP"
         ),
+        # 24-11-2026 (G-60, FAMISANAR CO0701 y CO0601): los artículos que cita el escrito
+        # de cobertura del motor (`cobertura_pbs`), copiados del escaneo firmado.
+        "ultimo_articulo": 113,
+        "ultimo_articulo_fuente": (
+            "escaneo firmado, página 33 de 151: «Artículo 113. Vigencia y derogatoria. El "
+            "presente acto administrativo rige a partir del 1 de enero de 2026 y deroga la "
+            "Resolución 2718 de 2024» (cargado el 24-11-2026)"
+        ),
+        "articulos": {
+            "3": {
+                "titulo": "Principios generales (numeral 1: integralidad)",
+                "texto": (
+                    "1. Integralidad. Todos los servicios y tecnologías de salud financiados con "
+                    "recursos de la UPC para la promoción de la salud, prevención, diagnóstico, "
+                    "tratamiento, rehabilitación y paliación de la enfermedad deben incluir lo "
+                    "necesario para su realización, de tal forma que se cumpla con la finalidad "
+                    "del servicio, según lo prescrito por el profesional tratante."
+                ),
+                "aplicacion": "Lo necesario para el servicio va con él (insumos, dispositivos)",
+                "keywords": ["integralidad", "UPC", "lo necesario"],
+            },
+            "14": {
+                "titulo": "Servicios y tecnologías de salud",
+                "texto": (
+                    "Los servicios y tecnologías de salud financiados con recursos de la UPC, "
+                    "contenidos en el presente acto administrativo, deberán ser garantizados por "
+                    "las EPS o las entidades que hagan sus veces y las entidades adaptadas, con "
+                    "cargo a los recursos que reciben para tal fin, en todas las fases de la "
+                    "atención, para todas las enfermedades y condiciones clínicas, sin que "
+                    "trámites de carácter administrativo se conviertan en barreras para el acceso "
+                    "efectivo al derecho a la salud."
+                ),
+                "aplicacion": "La EPS garantiza lo financiado con la UPC",
+                "keywords": ["EPS", "garantizar", "UPC", "barreras"],
+            },
+            "33": {
+                "titulo": "Medicamentos",
+                "texto": (
+                    "Los servicios y tecnologías de salud financiados con recursos de la UPC "
+                    "incluyen los medicamentos de acuerdo con las siguientes condiciones: "
+                    "principio activo, concentración, forma farmacéutica y uso específico, en "
+                    "los casos en que se encuentren descritos en el Anexo 1 «Listado de "
+                    "medicamentos financiados con recursos de la Unidad de Pago por "
+                    "Capitación», que hace parte integral de este acto administrativo. Para la "
+                    "financiación deben coincidir todas estas condiciones, según como se "
+                    "encuentren descritas en el listado. Los medicamentos contenidos en el Anexo "
+                    "1 «Listado de Medicamentos financiados con recursos de la UPC», al igual "
+                    "que otros que también se consideren financiados con dichos recursos de la "
+                    "UPC, atendiendo a lo dispuesto en el artículo 109 de la presente "
+                    "resolución, deben ser garantizados de manera efectiva y oportuna por las "
+                    "EPS o las entidades que hagan sus veces y las entidades adaptadas. […] "
+                    "Parágrafo 2. En los casos en que la descripción del medicamento del Anexo 1 "
+                    "«Listado de Medicamentos financiados con recursos de la UPC», que hace parte "
+                    "integral del presente acto administrativo, contenga una sal o un éster "
+                    "determinados, la financiación con recursos de la UPC es específica para "
+                    "dicha composición y no para otras sales o ésteres del medicamento que "
+                    "existan en el mercado."
+                ),
+                "aplicacion": "Medicamentos del Anexo 1: la EPS los garantiza; la sal descrita manda",
+                "keywords": ["medicamentos", "Anexo 1", "UPC", "sal", "éster"],
+            },
+            "40": {
+                "titulo": "Administración de medicamentos",
+                "texto": (
+                    "Para el acceso efectivo a los medicamentos financiados con recursos de la "
+                    "UPC, está incluida toda forma de administración de los mismos, conforme con "
+                    "la prescripción del profesional de la salud tratante. Parágrafo. Los "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC "
+                    "incluyen todo equipo o dispositivo médico para toda forma de "
+                    "administración, como infusión, parenteral o enteral, controlada o regulada, "
+                    "entre otras, de medicamentos financiados con recursos de la UPC, tales "
+                    "como, las bombas de insulina, jeringas pre llenadas, cartuchos o plumas "
+                    "precargadas, de acuerdo con la prescripción médica, ejemplos que no son "
+                    "taxativos, sino enunciativos."
+                ),
+                "aplicacion": "Jeringas, equipos de infusión y demás dispositivos de administración",
+                "keywords": ["administración", "infusión", "jeringa", "dispositivo"],
+            },
+            "50": {
+                "titulo": "Subgrupos de referencia",
+                "texto": (
+                    "Cuando en el articulado o en el listado de medicamentos definidos como "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC, se "
+                    "define un subgrupo de referencia, se deben considerar financiados con "
+                    "recursos de la UPC, todos los medicamentos que contengan los principios "
+                    "activos pertenecientes a dicho subgrupo, según la clasificación "
+                    "internacional ATC, en las concentraciones, formas farmacéuticas y usos que "
+                    "se definen para ellos en el Anexo 1 «Listado de medicamentos financiados "
+                    "con recursos de la UPC», del presente acto administrativo."
+                ),
+                "aplicacion": "Sección A2 del Anexo 1: todo el subgrupo ATC",
+                "keywords": ["subgrupo", "ATC", "Anexo 1"],
+            },
+            "53": {
+                "titulo": "Dispositivos médicos",
+                "texto": (
+                    "En desarrollo del principio de integralidad establecido en el numeral 1 del "
+                    "artículo 3 del presente acto administrativo, las EPS y entidades adaptadas "
+                    "deben garantizar todos los dispositivos médicos, esto es, insumos, "
+                    "suministros y materiales, incluyendo el material de sutura, osteosíntesis y "
+                    "de curación, sin excepción, necesarios e insustituibles para la prestación "
+                    "de los servicios y tecnologías de salud financiados con recursos de la UPC, "
+                    "en el campo de la atención de urgencias, atención ambulatoria o atención "
+                    "con internación, salvo que exista excepción expresa para ellas en este acto "
+                    "administrativo."
+                ),
+                "aplicacion": "Insumos y dispositivos: cubiertos sin listado, salvo excepción expresa",
+                "keywords": ["dispositivos médicos", "insumos", "osteosíntesis", "integralidad"],
+            },
+            "113": {
+                "titulo": "Vigencia y derogatoria",
+                "texto": (
+                    "El presente acto administrativo rige a partir del 1 de enero de 2026 y "
+                    "deroga la Resolución 2718 de 2024."
+                ),
+                "aplicacion": "Rige para los servicios desde el 1-1-2026",
+                "keywords": ["vigencia", "derogatoria", "2718"],
+            },
+        },
         "keywords": ["PBS", "UPC", "2765", "cobertura", "plan de beneficios", "2026"],
     },
     "RESOLUCION 2481 DE 2020": {
@@ -3761,6 +4015,153 @@ ACUERDOS = {
         "reemplazado_por": "Resolución 5267 de 2017 (luego Resolución 2292 de 2021)",
         "notas": "Norma de transición — el contenido fue subrogado pero algunas EPS aún la invocan en glosas. Cuando la EPS la cite, contrarrestar con la norma vigente del PBS.",
         "keywords": ["Acuerdo 029", "POS", "PBS", "CRES", "derogado"],
+    },
+    # 24-11-2026: del escaneo firmado que subió Yesid ese día
+    # (ACUERDO_03_DE_2018_UNIDAD_DE_QUEMADOS.pdf, 5 hojas, los 8 artículos). El
+    # escrito de la Unidad de Quemados (HUS0000574344, PROTEGER) lo cita, y el
+    # revisor lo marcaba «sin verificar»: la factura salió con 57 % de confianza y
+    # el piloto automático pedía intervenir. La clave «003» sirve también para el
+    # «Acuerdo 03» (`citation_verifier._buscar_clave_norma`).
+    "ACUERDO 003 DE 2018": {
+        "nombre": "Acuerdo 03 de febrero 14 de 2018 (Junta Directiva de la ESE HUS)",
+        "titulo": "Por el cual se actualizan las tarifas de la ESE Hospital Universitario de Santander",
+        "ambito": (
+            "Tarifas de la ESE HUS: SOAT vigente o tarifas institucionales; la Unidad de "
+            "Quemados a SOAT vigente más el 15 %; SOAT en tránsito, catástrofes y atención "
+            "inicial de urgencias; ajuste anual con el SMLMV"
+        ),
+        "vigente": True,
+        "verificada": "24-11-2026, escaneo del acto firmado (los 8 artículos)",
+        "ultimo_articulo": 8,
+        "ultimo_articulo_fuente": (
+            "escaneo del acto firmado: «ARTICULO OCTAVO: El presente Acuerdo entra en "
+            "vigencia a partir de su expedición…» (cargado el 24-11-2026)"
+        ),
+        "articulos_completos": True,
+        "articulos": {
+            "1": {
+                "titulo": "Adopción de las tarifas (con la Unidad de Quemados)",
+                "texto": (
+                    "Adoptar las tarifas de la Empresa Social del Estado, Hospital "
+                    "Universitario de Santander, teniendo en cuenta el Portafolio de servicios, "
+                    "de la siguiente manera: ENTIDADES RESPONSABLES DE PAGO: 1. Decreto 2423 de "
+                    "1996 - SOAT Vigente (Compilado en el Decreto 780 de 2016 del Ministerio de "
+                    "Salud y protección social - Anexo técnico 1), con un máximo descuento del "
+                    "15%, de acuerdo a negociación. 2. Tarifas institucionales ESE HUS. "
+                    "Parágrafo Primero: Los servicios de la Unidad de Quemados serán facturados "
+                    "a la tarifa establecida en el Decreto 2423 de 1996 (SOAT) (Compilado en el "
+                    "Decreto 780 de 2016 del Ministerio de Salud y protección social, Título 3, "
+                    "Capítulo 6, Anexo técnico 1.) vigente, más el 15%. Parágrafo Segundo: Se "
+                    "generará un listado propio de tarifas de medicamentos, dispositivos "
+                    "médicos e insumos, garantizando unos márgenes razonables para la ESE HUS, "
+                    "que se actualizará cuando se presenten variaciones en los precios de "
+                    "compra y/o cambios en la normatividad vigente, mediante Acto "
+                    "administrativo suscrito por la Gerencia. Parágrafo Tercero: Las tarifas "
+                    "del material de osteosíntesis se definirán de acuerdo al precio de compra "
+                    "más un porcentaje de incremento, que garantice márgenes razonables para "
+                    "la ESE HUS, y que sean competitivas en el mercado."
+                ),
+                "aplicacion": (
+                    "La Unidad de Quemados, a SOAT vigente más el 15 %; los insumos y la "
+                    "osteosíntesis, por acto de la Gerencia o precio de compra"
+                ),
+                "keywords": ["unidad de quemados", "15%", "parágrafo primero", "insumos"],
+            },
+            "2": {
+                "titulo": "Tarifas institucionales propias",
+                "texto": (
+                    "Para aquellos procedimientos que no se encuentren en los manuales "
+                    "tarifarios, que por motivos de las nuevas tecnologías, los costos sean "
+                    "superiores a los valores establecidos en los manuales tarifarios vigentes, "
+                    "la ESE HUS establecerá TARIFAS INSTITUCIONALES propias, mediante acto "
+                    "administrativo suscrito por la Gerencia, tomando como base los estudios de "
+                    "costos unitarios que se adelanten por el área de Costos de la Entidad, y "
+                    "el análisis del mercado."
+                ),
+                "aplicacion": "Tarifas institucionales por acto de la Gerencia",
+                "keywords": ["tarifas institucionales", "costos unitarios"],
+            },
+            "3": {
+                "titulo": "SOAT en tránsito, catástrofes y atención inicial de urgencias",
+                "texto": (
+                    "Las tarifas descritas en el artículo primero del presente acuerdo, no "
+                    "serán aplicadas en los casos de atenciones originadas por accidentes de "
+                    "tránsito, desastres naturales, atentados terroristas y los demás eventos "
+                    "catastróficos, así como también en la atención inicial de urgencias de "
+                    "otra naturaleza, las cuales serán facturadas a las tarifas establecidas en "
+                    "el Decreto 2423 de 1996 (SOAT) vigente (Compilado en el Decreto 780 de 2016 "
+                    "del Ministerio de Salud y protección social, Título 3, Capítulo 6, Anexo "
+                    "técnico 1)."
+                ),
+                "aplicacion": "En tránsito y en la atención inicial de urgencias, el SOAT vigente",
+                "keywords": ["atención inicial de urgencias", "accidente de tránsito"],
+            },
+            "4": {
+                "titulo": "Ajuste anual",
+                "texto": (
+                    "Las Tarifas institucionales serán ajustadas anualmente de acuerdo al "
+                    "incremento del SMLMV (Salario mínimo legal mensual vigente), con base en lo "
+                    "establecido en el Decreto 2423 de 1996 (Compilado en el Decreto 780 de 2016 "
+                    "del Ministerio de Salud y protección social, Título 3, Capítulo 6, Anexo "
+                    "técnico 1), a excepción de las tarifas de medicamentos, dispositivos "
+                    "médicos e insumos, que se actualizarán de acuerdo a las variaciones en los "
+                    "precios de compra."
+                ),
+                "aplicacion": "Ajuste anual con el salario mínimo; los insumos, por precio de compra",
+                "keywords": ["ajuste anual", "SMLMV", "precios de compra"],
+            },
+            "5": {
+                "titulo": "Cuotas de recuperación",
+                "texto": (
+                    "Cuotas de recuperación. Son los dineros que debe pagar el usuario "
+                    "directamente a las instituciones prestadoras de servicios de salud en los "
+                    "siguientes casos: (numerales 1 a 5, según el nivel del SISBEN y la "
+                    "afiliación)."
+                ),
+                "aplicacion": "Cuotas de recuperación",
+                "keywords": ["cuotas de recuperación"],
+            },
+            "6": {
+                "titulo": "Cumplimiento de la normatividad",
+                "texto": (
+                    "La ESE HUS dará cumplimiento a lo definido en la normatividad vigente en "
+                    "lo relacionado con tarifas y realizará las actualizaciones que se "
+                    "requieran de acuerdo a los cambios que se presenten en la misma."
+                ),
+                "aplicacion": "Actualización por cambios normativos",
+                "keywords": ["normatividad vigente"],
+            },
+            "7": {
+                "titulo": "Implementación por la Gerencia",
+                "texto": (
+                    "La Gerencia de la Empresa Social del Estado, Hospital Universitario de "
+                    "Santander, establecerá e implementará los procesos administrativos "
+                    "necesarios para la aplicación de las presentes tarifas, así como los "
+                    "estudios de mercado que correspondan y que permitan mayor competitividad "
+                    "en el mismo."
+                ),
+                "aplicacion": "Implementación",
+                "keywords": ["gerencia"],
+            },
+            "8": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "El presente Acuerdo entra en vigencia a partir de su expedición, y deroga "
+                    "todas las disposiciones que le sean contrarias."
+                ),
+                "aplicacion": "Vigencia",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": [
+            "acuerdo 03",
+            "acuerdo 003",
+            "junta directiva",
+            "tarifas institucionales",
+            "unidad de quemados",
+            "15%",
+            "SMLMV",
+        ],
     },
 }
 

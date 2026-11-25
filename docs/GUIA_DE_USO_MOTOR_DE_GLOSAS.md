@@ -285,6 +285,21 @@ El detalle está en el capítulo 4.1.
 
    Si no, corríjalo o vuelva a pedirlo.
 
+**Una factura con varios renglones: «⚡ Analizar todos».** Al abrir la factura
+desde la bandeja salen sus conceptos a la izquierda, cada uno en «⚖ Defender».
+«⚡ Analizar todos» los contesta en fila. Desde el 24-11-2026 (MG-24) analiza **una
+sola vez** los renglones que traen la misma glosa:
+- es la misma glosa si trae el mismo código y la misma observación de la entidad;
+  en las de tarifa (TA), también el mismo servicio;
+- ese análisis nombra todos sus servicios y el valor de todos, y la respuesta
+  queda en cada renglón, con la plata de cada uno;
+- el aviso antes de empezar dice cuántos análisis serán;
+- el PDF lleva una hoja por glosa, con la suma de sus renglones;
+- si después refina ese escrito, el cambio pasa también a los demás renglones de
+  su glosa.
+
+Un renglón sin observación, o que no va en «⚖ Defender», se analiza solo.
+
 El detalle está en el capítulo 3.5.
 
 ### 2.5 Armar el archivo de OBJECIONES para Dinámica Gerencial
