@@ -317,6 +317,82 @@ class TestRadicar:
         assert page.evaluate("estado.guardado")["glosa"] == "FD-1141-68001"
         assert res.estado in {"RADICADA", "POR_VERIFICAR"}
 
+    def test_si_la_casilla_borra_un_signo_para_sin_guardar(self, genesis, archivos, tmp_path):
+        """25-11-2026, piloto de la NG-454-68001: GENESIS borró el «$» del escrito. El
+        robot para sin guardar, dice qué borró, que no se oprima GUARDAR, y deja la foto."""
+        page = genesis(sinpesos=1)
+        con_signo = _respuesta(archivos, observaciones="POR VALOR OBJETADO DE $ 1.012.500.")
+        with pytest.raises(gen.PortalNoAcepto, match=r"GENESIS borró «\$»") as e:
+            gen.radicar_en_pagina(page, con_signo, tmp_path / "ev", lambda _: "GUARDAR")
+        assert "No oprima GUARDAR" in str(e.value) and "_sin_guardar.png" in str(e.value)
+        assert page.evaluate("estado.guardado") is None
+
+    def test_con_los_signos_en_letras_queda_igual_y_guarda(self, genesis, archivos, tmp_path):
+        page = genesis(sinpesos=1)
+        texto = gen.texto_para_genesis("POR VALOR OBJETADO DE $ 1.012.500, MÁS EL 15 %.")
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos, observaciones=texto), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA"
+        assert page.evaluate("estado.guardado")["observaciones"] == (
+            "POR VALOR OBJETADO DE 1.012.500 PESOS, MÁS EL 15 POR CIENTO."
+        )
+
+
+class TestElEscritoParaGenesis:
+    """La casilla de GENESIS borra el «$» (25-11-2026): los signos van en letras."""
+
+    @pytest.mark.parametrize(
+        "antes,despues",
+        [
+            ("DE $ 1.012.500.", "DE 1.012.500 PESOS."),
+            ("($ 1.750.905; $ 58.363,50 DIARIOS)", "(1.750.905 PESOS; 58.363,50 PESOS DIARIOS)"),
+            ("$1.553.800 POR DÍA", "1.553.800 PESOS POR DÍA"),
+            ("DE $ 5 Y", "DE 5 PESOS Y"),
+            ("MÁS EL 15 %.", "MÁS EL 15 POR CIENTO."),
+            ("EL 15% ADICIONAL", "EL 15 POR CIENTO ADICIONAL"),
+            (
+                "ART. 23 DEC. 4747/2007; CARTERA@HUS.GOV.CO",
+                "ART. 23 DEC. 4747/2007; CARTERA@HUS.GOV.CO",
+            ),
+        ],
+    )
+    def test_los_signos_van_en_letras(self, antes, despues):
+        assert gen.texto_para_genesis(antes) == despues
+
+    def test_lo_que_cambio_se_dice_en_palabras(self):
+        assert gen.lo_que_cambio("DE $ 1.012.500", "DE  1.012.500") == "GENESIS borró «$»."
+        assert gen.lo_que_cambio("ABAB", "AB") == "GENESIS lo cortó: quedaron 2 de 4 letras."
+
+    def test_el_robot_avisa_que_los_pone_en_letras(self, capsys, tmp_path, archivos):
+        pytest.importorskip("playwright.sync_api")
+        txt = tmp_path / "escrito.txt"
+        txt.write_text("POR VALOR OBJETADO DE $ 1.012.500.", encoding="utf-8")
+        zip_, json_ = archivos
+        codigo = gen.main(
+            [
+                "--radicar",
+                "--ng",
+                "NG-454-68001",
+                "--factura",
+                "HUS0000574344",
+                "--observaciones-archivo",
+                str(txt),
+                "--cuv",
+                "CUV-DE-PRUEBA-123",
+                "--zip",
+                str(zip_),
+                "--json",
+                str(json_),
+                "--evidencias",
+                str(tmp_path / "fotos"),
+                "--cdp",
+                "http://127.0.0.1:9",
+            ]
+        )
+        assert codigo == 2  # nadie escucha en ese puerto: no hay Chrome de GENESIS
+        assert "la casilla borra el «$»" in capsys.readouterr().out
+
 
 class TestLosDatos:
     def test_lo_que_esta_bien_pasa(self, archivos):

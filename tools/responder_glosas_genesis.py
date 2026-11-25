@@ -409,6 +409,33 @@ class DatoMalo(ValueError):
     """Lo que se le dio al robot no sirve para radicar; se dice por qué."""
 
 
+class PortalNoAcepto(RuntimeError):
+    """El portal no dejó el formulario como se llenó; el robot para sin guardar."""
+
+
+def texto_para_genesis(texto: str) -> str:
+    """El escrito como lo recibe la casilla «Observaciones» de GENESIS.
+
+    25-11-2026, piloto de la NG-454-68001: la casilla borró el signo «$» («VALOR
+    OBJETADO DE  1.012.500»). Los valores van con «PESOS». El «%» va como «POR
+    CIENTO» por precaución: ese día no se alcanzó a ver si también lo borra. El PDF
+    que va en el .zip los sigue llevando con su signo.
+    """
+    t = re.sub(r"\$\s?(\d(?:[\d.,]*\d)?)", r"\1 PESOS", texto or "")
+    return re.sub(r"\s?%", " POR CIENTO", t)
+
+
+def lo_que_cambio(esperado: str, quedo: str) -> str:
+    """En palabras, qué le hizo la casilla al escrito."""
+    borrados = sorted(set(esperado) - set(quedo))
+    if borrados:
+        return "GENESIS borró " + ", ".join(f"«{c}»" for c in borrados) + "."
+    esperado, quedo = esperado.strip(), quedo.strip()
+    if len(quedo) < len(esperado):
+        return f"GENESIS lo cortó: quedaron {len(quedo)} de {len(esperado)} letras."
+    return "GENESIS lo cambió."
+
+
 @dataclass
 class Respuesta:
     ng: str
@@ -634,12 +661,18 @@ def llenar(page: Any, r: Respuesta) -> None:
         try:
             modal.locator(visto).wait_for(state="visible", timeout=30000)
         except Exception:  # noqa: BLE001
-            raise RuntimeError(
-                f"GENESIS no mostró el visto verde de {nombre}: no lo leyó."
+            raise PortalNoAcepto(
+                f"GENESIS no mostró el visto verde de {nombre}: no lo leyó. El robot se "
+                "detuvo sin guardar."
             ) from None
     escrito = servicios.first.locator(OBSERVACIONES).input_value()
     if escrito.strip() != r.observaciones.strip():
-        raise RuntimeError("El escrito no quedó completo en Observaciones.")
+        raise PortalNoAcepto(
+            "El escrito no quedó igual en Observaciones: "
+            + lo_que_cambio(r.observaciones, escrito)
+            + " El robot se detuvo sin guardar. No oprima GUARDAR en Chrome: recargue la "
+            "página (F5)."
+        )
 
 
 def guardar(page: Any, esperar_ms: int = 20000) -> list[str]:
@@ -715,7 +748,11 @@ def radicar_en_pagina(
     fila.locator(VER_DETALLE).first.click()
     fila_de_la_factura(page, r.factura, r.glosa).locator(GESTIONAR).first.click()
     page.locator(MODAL).first.wait_for(state="visible", timeout=30000)
-    llenar(page, r)
+    try:
+        llenar(page, r)
+    except PortalNoAcepto as e:
+        _foto(page, evidencias, corta, "sin_guardar", fotos)
+        raise PortalNoAcepto(f"{e} Foto: {fotos[-1]}" if fotos else str(e)) from None
     _foto(page, evidencias, corta, "lleno", fotos)
     respuesta = preguntar(
         f"\nQuedó lleno el formulario de {r.ng} ({corta}). Revíselo en el Chrome de GENESIS.\n"
@@ -818,7 +855,14 @@ def _main_radicar(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     try:
         texto = ""
         if args.observaciones_archivo:
-            texto = leer_escrito(ruta_que_abre(Path(args.observaciones_archivo)))
+            original = leer_escrito(ruta_que_abre(Path(args.observaciones_archivo)))
+            texto = texto_para_genesis(original)
+            if texto != original:
+                print(
+                    "En GENESIS los valores van con «PESOS» y el porcentaje con «POR CIENTO»: "
+                    "la casilla borra el «$». El PDF del .zip los lleva con su signo.",
+                    flush=True,
+                )
         cuv = args.cuv or (leer_cuv(ruta_que_abre(Path(args.cuv_de))) if args.cuv_de else "")
         if args.zip and args.adjuntos:
             raise DatoMalo("Dele el .zip armado (--zip) o los archivos (--adjuntos), no los dos.")
@@ -851,6 +895,9 @@ def _main_radicar(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     except DatoMalo as e:
         print(f"\n[!] {e}", file=sys.stderr, flush=True)
         return 2
+    except PortalNoAcepto as e:
+        print(f"\n[!] {e}", file=sys.stderr, flush=True)
+        return 1
     print(f"\n{res.estado}: {res.detalle}", flush=True)
     for m in res.mensajes:
         print(f"   El portal dijo: {m}", flush=True)

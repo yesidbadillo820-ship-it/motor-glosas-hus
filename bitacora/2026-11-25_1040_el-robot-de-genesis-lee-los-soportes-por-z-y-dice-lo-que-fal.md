@@ -20,6 +20,17 @@ tropezó tres veces antes de llegar al portal:
 3. **Si el Chrome de GENESIS no está abierto**, el mensaje común de los robots hablaba del
    puerto 9222 y de la carpeta de Zona Ser. Ahora dice que se abra con
    `tools\ABRIR_CHROME_GENESIS.cmd`.
+4. **Ya en el portal, la casilla «Observaciones» borró el signo «$»** del escrito (en la
+   foto de Yesid: «VALOR OBJETADO DE  1.012.500»). El robot comparó lo que quedó con el
+   escrito, vio que no era igual y paró antes de pedir GUARDAR: no guardó nada.
+   - Ahora el robot escribe los valores con «PESOS» y el porcentaje con «POR CIENTO». Que
+     el «%» también se borre no se alcanzó a ver: va así por precaución. El PDF del .zip
+     sigue con sus signos.
+   - Si la casilla vuelve a cambiar el escrito, el robot dice qué signo borró, avisa que
+     no se oprima GUARDAR en Chrome (que se recargue con F5) y deja la foto.
+   - En la segunda foto de Yesid salía la pregunta del correo, que solo aparece al oprimir
+     GUARDAR. A él se le dijo que recargara sin contestarla y que mirara si la NG seguía
+     en la lista, para no radicar dos veces.
 
 **El PDF consolidado del motor** (`respuesta-consolidada-HUS0000574344 (3).pdf`) sirve para
 el .zip: TA0101, RE9602, objetado $ 1.012.500, aceptado $ 0. Comparado palabra por palabra
@@ -53,3 +64,8 @@ S.A.S.». A Yesid le pasé el texto del PDF, para que GENESIS y el PDF digan lo 
 - `tests/test_tools/test_responder_glosas_genesis.py`: 16 pruebas nuevas, entre ellas
   una de punta a punta con las rutas `\\Prime` del índice, que llega hasta el Chrome.
   Sin el arreglo fallan las 16.
+- `tools/responder_glosas_genesis.py`: `texto_para_genesis` (los signos en letras),
+  `lo_que_cambio` y `PortalNoAcepto`, que sale en una línea con la foto `_sin_guardar`.
+  La copia de GENESIS de las pruebas (`genesis_de_prueba.html`) tiene la variante
+  `?sinpesos=1`, que borra el «$» como el portal. 11 pruebas más, que sin el arreglo
+  fallan; pasan las 61 del robot.
