@@ -73,8 +73,9 @@ mandó la pantalla a las 4:00 p. m. del 25-11 y lanzó «⚡ Analizar todos (44)
     contrato sobre «la facturación, pago, glosas y devoluciones», que nombra las
     Res. 3047 de 2008, 4331 de 2012 y 2275 de 2023, derogadas para un servicio del
     10-09-2026. Trae además un «TERCERO, EL DOCUMENTO SOLICITADO…» que no pidió nadie,
-    y dice que FAMISANAR aplicó el código SOAT 39130, cosa que hay que comprobar en
-    el texto de la glosa.
+    y dice que FAMISANAR aplicó el código SOAT 39130. *Comprobado después (17:49):*
+    el 39130 se lo dio el motor a la IA, en la homologación CUPS → SOAT; es el SOAT
+    del mismo servicio. Lo falso era atribuírselo a la entidad.
 - **Lo que se comprobó:**
   - la tarifa de $ 609.600 sale del anexo firmado, decisión del 28-10;
   - RE9901 es el código correcto, porque está dentro de términos (7 días hábiles);
@@ -83,6 +84,9 @@ mandó la pantalla a las 4:00 p. m. del 25-11 y lanzó «⚡ Analizar todos (44)
   Después, el PDF desde la Bandeja.
 
 #### PENDIENTE
+- *25-11, 17:49:* lo del motor de abajo (tareas 52 y 53, «Marcar radicada», el nombre
+  del PDF) quedó hecho en el PR unificado:
+  `bitacora/2026-11-25_1749_el-motor-frena-solo-y-dice-como-se-manda-el-correo-de-famisa.md`.
 - El «Refinar» del TA0201 y el PDF de la contributivo. Después, la subsidiado
   (HUS0000576192, 66 renglones).
 - **Para el motor, en el próximo PR:**
