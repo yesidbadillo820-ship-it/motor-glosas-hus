@@ -133,15 +133,20 @@ Se corrigieron las dos y se le envió la segunda versión, que pasó la revisió
 completa sin problemas: 1.777 glosas y 597 devoluciones, 2.374 por responder,
 $519.390.201 sin repetir.
 
+**El diagnóstico del ISABU (25-11, 10:01):** «el hospital tiene 54587 registros», y
+54.586 estaban sin respuesta el 24-11. **En SIIFA el ISABU no ha respondido nada,
+o a lo sumo un registro** (la diferencia puede ser uno que llegó después). Sin
+respuesta no hay ratificadas que bajar. Lo más cercano son las 37 glosas y las 46
+devoluciones que la EPS ya marcó como reiteradas en alguno de sus registros, y esas
+ya están en el Excel. Que el ISABU les haya respondido por fuera de SIIFA es una
+suposición, sin comprobar.
+
 #### PENDIENTE
 - Que el ISABU llene POR_RESPONDER. Al cargar, cada respuesta va a todos sus
   registros: son 54.586 respuestas a SIIFA, que línea por línea toman horas.
   Antes de un cargue así, mirar la puerta `Respuesta/Masivo` de las
   devoluciones, que existe y nunca se ha usado, y correr un piloto. Tampoco se
   sabe si responder un registro cierra sus repetidos.
-- El total del diagnóstico, para saber cuántos tienen respuesta y si hace
-  falta bajar algo para las ratificadas. Si son pocos, conviene una opción
-  `--con-respuesta` en el bot, para no bajar otra vez los 54.586.
 - Arreglar de raíz el paso a «mes por mes». Con las devoluciones volvió a
   pasar y bajó dos veces 42.500 registros. Hay que lograr tres cosas:
   - que una falla por tiempo achique la tanda en vez de pasar a meses;
