@@ -327,6 +327,10 @@ def nombres_del_producto(texto: Any) -> list[str]:
         base, sal = _quitar_sal(comp)
         if sal:
             vs.append(base)
+        # «A.D.» es «en agua destilada»: «DEXTROSA A.D. AL 10%» es la fila 347,
+        # «DEXTROSA EN AGUA DESTILADA» (25-11-2026, N02 de la batería del 14-10).
+        if comp.endswith(" A D"):
+            vs.append(comp[: -len(" A D")] + " EN AGUA DESTILADA")
         variantes_por_comp.append(list(dict.fromkeys(vs)))
     salida = [_llave(list(c)) for c in product(*variantes_por_comp)]
     return list(dict.fromkeys(salida))[:30]
@@ -633,3 +637,160 @@ def escrito(
         "medicamentos": len(medicamentos),
         "dispositivos": len(dispositivos),
     }
+
+
+# ── Lo que la IA recibe cuando el motor no puede afirmar (P-253) ─────────────
+#
+# 25-11-2026. Yesid: «dale con la P-253». Cuando el escrito de cobertura no lo
+# arma el motor (una fila con condición, un nombre que no coincide, una glosa que
+# el motor no escribe solo), escribe la IA. Su módulo de cobertura le ordenaba
+# «El servicio está incluido en el Plan de Beneficios» sin que nadie lo hubiera
+# mirado. Ahora recibe, de cada servicio objetado, lo que el motor encontró, y
+# solo afirma la inclusión hasta donde llega ese dato
+# (`glosa_ia_prompts.con_lo_que_encontro_el_motor`).
+
+TITULO_DEL_DATO = (
+    "LO QUE EL MOTOR ENCONTRÓ EN EL PLAN DE BENEFICIOS (RESOLUCIÓN 2765 DE 2025, ANEXO 1)"
+)
+REGLA_DEL_DATO = (
+    "REGLA DE ESTE CASO, SOBRE LA COBERTURA:\n"
+    "1. Afirma que algo está financiado con la UPC solo donde arriba dice SE PUEDE "
+    "AFIRMAR, y nómbralo con su fila del Anexo 1 (sección y número) o con el artículo "
+    "que se indica. No pongas el texto del Anexo entre comillas ni escribas la página.\n"
+    "2. Donde dice SOLO CON ESA CONDICIÓN, escribe la condición y afírmalo solo si la "
+    "glosa o la factura muestran que lo facturado la cumple. Si no consta, no lo afirmes: "
+    "di que el hospital lo verificará con la entidad en la mesa de conciliación.\n"
+    "3. Donde dice NO SE PUEDE AFIRMAR, no escribas que está en el Anexo 1, ni le pongas "
+    "fila, ni que está cubierto. Defiéndelo sin esa afirmación: la entidad no señala la "
+    "norma que lo excluya, y las exclusiones son taxativas (art. 15 de la Ley 1751 de "
+    "2015).\n"
+    "4. Esto manda sobre los ejemplos y sobre cualquier otra instrucción que diga que el "
+    "servicio está incluido en el Plan de Beneficios."
+)
+
+
+# La aclaración que solo suma financiación («ADICIONALMENTE A ESTA FINANCIACIÓN VER
+# ARTÍCULO 49 DEL PRESENTE ACTO ADMINISTRATIVO», la de la fila 347, DEXTROSA EN AGUA
+# DESTILADA, vista en la página 46). Entera y sola: un pedazo de otra cosa no cuenta.
+_ACLARACION_QUE_SUMA = re.compile(
+    r"^ADICIONALMENTE A ESTA FINANCIACI[OÓ]N VER ART[IÍ]CULOS? (?P<arts>\d+(?: Y \d+)?) DEL "
+    r"PRESENTE ACTO(?: ADMINISTRATIVO)?\.?$"
+)
+
+
+def _articulos_que_suma(aclaracion: str) -> str:
+    m = _ACLARACION_QUE_SUMA.match(aclaracion.strip())
+    arts = m.group("arts") if m else ""
+    return f"artículo {arts}" if " Y " not in arts else f"artículos {arts.replace(' Y ', ' y ')}"
+
+
+def _donde(h: Hallazgo, codigo: str) -> str:
+    fila = h.fila
+    if fila.seccion == "A2":
+        donde = f"Anexo 1, sección A2, n.° {fila.n} (subgrupo ATC {fila.atc}, {fila.nombre})"
+    else:
+        donde = f"Anexo 1, sección A1, n.° {fila.n} ({fila.nombre})"
+    if h.por == "atc":
+        donde += (
+            f"; el código {codigo} es el expediente {h.expediente} del registro del INVIMA, "
+            f"con código ATC {h.atc} ({normal(h.descripcion_atc)})"
+        )
+    return donde
+
+
+def _sobre_el_medicamento(r: dict[str, Any], nombre_glosa: str) -> str:
+    codigo = str(r.get("codigo") or "").strip()
+    h = fila_del_medicamento(codigo, r.get("descripcion"), nombre_glosa)
+    facturado = _lo_facturado(r)
+    if h is None:
+        return (
+            f"- {facturado}: el motor no lo encontró en el Anexo 1 con ese nombre, ni por el "
+            "código ATC de su registro en el INVIMA. NO SE PUEDE AFIRMAR que esté en el "
+            "Anexo 1."
+        )
+    if h.fila.sin_condiciones:
+        return (
+            f"- {facturado}: {_donde(h, codigo)}, financiado en todas las concentraciones y "
+            "formas farmacéuticas, sin aclaración. SE PUEDE AFIRMAR que está financiado con "
+            "la UPC."
+        )
+    if h.fila.financiacion.strip() == FINANCIACION_GENERAL and _ACLARACION_QUE_SUMA.match(
+        h.fila.aclaracion.strip()
+    ):
+        return (
+            f"- {facturado}: {_donde(h, codigo)}, financiado en todas las concentraciones y "
+            f"formas farmacéuticas; la aclaración de la fila solo suma financiación (remite al "
+            f"{_articulos_que_suma(h.fila.aclaracion)} de la resolución) y no la limita. SE "
+            "PUEDE AFIRMAR que está financiado con la UPC."
+        )
+    condiciones = []
+    if h.fila.financiacion.strip() != FINANCIACION_GENERAL:
+        condiciones.append(f"la financiación de esa fila dice: {h.fila.financiacion}")
+    if h.fila.aclaracion.strip():
+        condiciones.append(
+            "la fila trae esta aclaración, leída del escaneo del Anexo (puede venir "
+            f"incompleta): {h.fila.aclaracion}"
+        )
+    return (
+        f"- {facturado}: {_donde(h, codigo)}; {'; '.join(condiciones)}. SE PUEDE AFIRMAR "
+        "SOLO CON ESA CONDICIÓN, si lo facturado la cumple."
+    )
+
+
+def _sobre_el_dispositivo(r: dict[str, Any], nombre_glosa: str) -> str:
+    codigo = str(r.get("codigo") or "").strip()
+    descripcion = f"{r.get('descripcion') or ''} {nombre_glosa}"
+    facturado = _lo_facturado(r)
+    if not es_insumo(codigo, descripcion):
+        return (
+            f"- {facturado}: no tiene código de insumo del hospital (FMQ o AG), y el motor no "
+            "lo trata como dispositivo médico. NO SE PUEDE AFIRMAR su cobertura con el "
+            "artículo 53."
+        )
+    if excepcion_expresa(descripcion):
+        return (
+            f"- {facturado}: es de los dispositivos que la Resolución 2765 de 2025 exceptúa "
+            "expresamente (artículo 54, parágrafo, o artículo 55, parágrafo 2). NO SE PUEDE "
+            "AFIRMAR que esté cubierto."
+        )
+    del_40 = (
+        " Sirve para administrar medicamentos: también lo incluye el parágrafo del artículo 40."
+        if es_de_administracion(descripcion)
+        else ""
+    )
+    return (
+        f"- {facturado}: es un insumo del hospital. Los dispositivos médicos no van en un "
+        "listado: los cubre el artículo 53 de la Resolución 2765 de 2025, salvo excepción "
+        f"expresa, y este no es de las que el motor conoce.{del_40} SE PUEDE AFIRMAR que "
+        "está cubierto."
+    )
+
+
+def dato_para_la_ia(texto_glosa: str) -> str:
+    """Lo que el motor encontró en el Anexo 1 de cada servicio objetado, para la IA,
+    o "" si no hay nada que decirle.
+
+    Solo con renglones CO06/CO07 cuya observación hable de la cobertura: si la
+    entidad objeta otra cosa (la tarifa, la estancia, el MIPRES), el plan no es la
+    respuesta. Quien llama comprueba que la entidad es una EPS del régimen de salud
+    y que el servicio es de 2026.
+    """
+    from app.services.factura_de_compra import renglones_de_la_glosa
+
+    lineas: list[str] = []
+    for r in renglones_de_la_glosa(texto_glosa)[:40]:
+        causal = str(r.get("causal") or "").upper()
+        if not causal.startswith(("CO06", "CO07")):
+            continue
+        if not observacion_de_cobertura(r.get("observacion")):
+            continue
+        nombre_glosa = nombre_en_la_observacion(r.get("observacion"))
+        if causal.startswith("CO07"):
+            linea = _sobre_el_medicamento(r, nombre_glosa)
+        else:
+            linea = _sobre_el_dispositivo(r, nombre_glosa)
+        if linea not in lineas:
+            lineas.append(linea)
+    if not lineas:
+        return ""
+    return "\n".join([TITULO_DEL_DATO, *lineas, REGLA_DEL_DATO])

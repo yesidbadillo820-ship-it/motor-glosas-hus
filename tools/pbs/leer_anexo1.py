@@ -18,10 +18,15 @@ mirarlas. Después, `tools/pbs/armar_datos.py`.
 
 CÓMO SE LEE UNA FILA. Cada palabra va a la fila cuyo número está más cerca en la
 vertical (las celdas vienen centradas). Una celda alta puede soltar un renglón a la
-fila vecina: la financiación de la sección A1 empieza siempre por «INCLUYE», y lo
-que quede antes se le devuelve a la fila anterior. El motor solo afirma filas sin
-condiciones, así que un renglón suelto en la vecina la vuelve «con condiciones»
-(no se afirma), nunca al revés.
+fila vecina:
+- la financiación de la sección A1 empieza siempre por «INCLUYE», y lo que quede
+  antes se le devuelve a la fila anterior;
+- la aclaración se lee por celda entera (25-11-2026, `_aclaraciones_por_celda`):
+  los renglones seguidos (a menos de 9,5 puntos) forman una celda, y la celda va a
+  la fila más cercana a su centro.
+
+El motor solo afirma filas sin condiciones, así que un renglón suelto en la vecina
+la vuelve «con condiciones» (no se afirma), nunca al revés.
 """
 
 from __future__ import annotations
@@ -139,6 +144,56 @@ def main() -> None:
     print(len(filas), "filas")
 
 
+# Dentro de una celda de la aclaración, los renglones van a 7-8 puntos; entre una
+# celda y la siguiente, a 28 o más (medido en las 33 páginas de la sección A1).
+SALTO_ENTRE_CELDAS = 9.5
+
+
+def _aclaraciones_por_celda(celdas: dict, centros: list[float]) -> None:
+    """La aclaración se asigna por celda entera, no renglón por renglón.
+
+    25-11-2026 (P-253): una aclaración alta, centrada en su fila, soltaba sus
+    primeros o últimos renglones a la fila vecina. La 348 (DIACEREÍNA), que no
+    tiene aclaración, salía con «ADMINISTRATIVO EXCLUIDO DE LA FINANCIACIÓN CON»:
+    la cola de la 347 y la cabeza de la 349 (página 46). Aquí los renglones
+    seguidos forman una celda, y la celda va a la fila más cercana a su centro.
+    """
+    palabras = [w for i in celdas for w in celdas[i]["aclaracion"]]
+    for i in celdas:
+        celdas[i]["aclaracion"] = []
+    renglones: list[list] = []
+    for w in sorted(palabras, key=lambda w: ((w[1] + w[3]) / 2, w[0])):
+        yc = (w[1] + w[3]) / 2
+        if renglones and abs(renglones[-1][0] - yc) <= 3.5:
+            renglones[-1][1].append(w)
+        else:
+            renglones.append([yc, [w]])
+    grupos: list[list] = []
+    for yc, ws_ in renglones:
+        if grupos and yc - grupos[-1][-1][0] <= SALTO_ENTRE_CELDAS:
+            grupos[-1].append((yc, ws_))
+        else:
+            grupos.append([(yc, ws_)])
+
+    # Dos celdas altas, una encima de la otra, pueden quedar a menos del salto (la
+    # 23 y la 24 de la página 36). Una celda está dentro de su fila: un grupo que
+    # abarca el centro de dos filas son dos celdas, y se parte en su mayor salto.
+    def _partir(g: list) -> list[list]:
+        dentro = [c for c in centros if g[0][0] - 2 <= c <= g[-1][0] + 2]
+        if len(dentro) < 2 or len(g) < 2:
+            return [g]
+        saltos = [g[k + 1][0] - g[k][0] for k in range(len(g) - 1)]
+        k = max(range(len(saltos)), key=lambda j: saltos[j])
+        return _partir(g[: k + 1]) + _partir(g[k + 1 :])
+
+    grupos = [parte for g in grupos for parte in _partir(g)]
+    for g in grupos:
+        centro = (g[0][0] + g[-1][0]) / 2
+        i = min(range(len(centros)), key=lambda k: abs(centros[k] - centro))
+        for _, ws_ in g:
+            celdas[i]["aclaracion"].extend(ws_)
+
+
 def leer_tramo(ws, sec: str, pag: int) -> list[dict]:
     if not ws:
         return [], {}
@@ -239,6 +294,8 @@ def leer_tramo(ws, sec: str, pag: int) -> list[dict]:
             continue
         i = min(range(len(nums)), key=lambda k: abs(centros[k] - yc))
         celdas[i][col].append(w)
+    if "aclaracion" in cols:
+        _aclaraciones_por_celda(celdas, centros)
     salida = []
     for i, n in enumerate(nums):
         fila = {"n": int(n[4]), "seccion": sec, "pagina": pag}
