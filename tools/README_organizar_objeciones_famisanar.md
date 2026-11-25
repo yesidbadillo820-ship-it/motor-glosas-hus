@@ -188,10 +188,25 @@ cosas, con `tools/_topes_dgh.py`:
   `CRDOBSERV`: «NOTA: también está glosado por otro código (FA0201 $159.900),
   pero no se encuentra facturada la cantidad necesaria.» El que sobra sale del
   archivo y va al final de la hoja REVISAR como «NO VA EN EL OBJECIONES». Con
-  glosas de códigos distintos van todas (23-11-2026).
+  otro código por el mismo valor pasa igual si entre todos pasan lo facturado:
+  queda el primero, con la nota, porque DGH suma los códigos de un servicio
+  («El TOTAL de conceptos objetados al servicio…», lote del 20-NOV,
+  25-11-2026). Lo de la que sale se completa en la misma factura: primero el
+  mismo servicio, hasta su valor completo, y después el servicio de más cupo
+  (con copago, a lo mínimo que paga la EPS). Así el archivo da lo que glosó
+  FAMISANAR. Con valores distintos no se adivina: se avisa.
 - **La glosa sin código** (las «AUD EXTRA») se completa primero con un servicio
   de la clase que dice su código: 01 estancia, 02 consulta, 06 dispositivo, 07
-  medicamento (lote del 19-NOV, 23-11-2026).
+  medicamento (lote del 19-NOV, 23-11-2026). La FA0102 es de consulta y la
+  FA0105 no dice clase: son lo «incluido en la estancia», no la estancia.
+  Medicamento es el renglón con código CUM («211363-3») o IUM
+  («1P1061681002100»).
+- **El cruce débil que contradice la clase** (BAJA, con un renglón de otra
+  clase, cuando la factura sí tiene de la clase del código) no vale: se
+  completa con uno de su clase, y REVISAR dice qué cruce se descartó. Un cruce
+  ALTA o MEDIA no se toca (lote del 20-NOV, 25-11-2026: la «ESTANCIA DEL 22
+  OCT» había caído en el CATETER INTRAVENOSO 22). Vale también con
+  `--completar --recruzar`.
 - **El copago.** Si el saldo de una factura (`SALDO_FACT`) es menor que lo
   facturado, avisa: DGH no deja objetar más de lo que paga FAMISANAR. Si DGH
   devolvió el cargue con «El VALOR OBJECION no puede ser mayor al valor del

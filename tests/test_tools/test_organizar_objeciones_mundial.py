@@ -67,11 +67,17 @@ def _pagina(doc, reclamo: dict) -> None:
         for x0, x1 in zip(_BORDES, _BORDES[1:]):
             p.draw_rect(pymupdf.Rect(x0, y, x1 + 1, y + 1), color=(0, 0, 0), fill=(0, 0, 0))
 
+    # La ratificación (lote del 19-11-2026) cambia los títulos de la quinta y
+    # la sexta columna y los totales de abajo.
+    ratificada = reclamo.get("ratificada", False)
+    quinta, sexta = (
+        ("Objetado Inicial", "Objetado Actual") if ratificada else ("Aprobado", "Objetado")
+    )
     y = 120
     raya(y)
     for x, t in zip(
         (32, 113, 215, 244, 306, 367, 464),
-        ("Código", "Descripción", "Cant", "Reclamado", "Aprobado", "Objetado", "Observación"),
+        ("Código", "Descripción", "Cant", "Reclamado", quinta, sexta, "Observación"),
     ):
         p.insert_text((x, y + 15), t, fontsize=7)
     y += 25
@@ -98,6 +104,11 @@ def _pagina(doc, reclamo: dict) -> None:
         p.insert_text((x, y + 12), _plata(v), fontsize=7)
     raya(y + 18)
     p.insert_text((40, y + 40), f"Valor de Reclamación: ${_plata(recl)}", fontsize=7)
+    if ratificada:
+        p.insert_text((40, y + 50), f"Valor Objetado Anterior: ${_plata(apr)}", fontsize=7)
+        p.insert_text((40, y + 60), f"Valor Objetado Actual: ${_plata(obj)}", fontsize=7)
+        p.insert_text((40, y + 70), "Valor Pagado Acumulado : $0.00", fontsize=7)
+        return
     p.insert_text((40, y + 50), f"Valor objetado: ${_plata(obj)}", fontsize=7)
     p.insert_text((40, y + 60), f"Valor Pagado: ${_plata(apr)}", fontsize=7)
 
@@ -641,7 +652,7 @@ class TestLasCausalesDelLoteDel11_11:
         t = bot.CODIGO_DE_CAUSAL
         assert (t["2022"], t["2062"], t["6232"]) == ("TA0201", "TA0601", "CL2301")
         # Yesid, 17-11-2026: «dale con las tres como las propusiste».
-        assert bot.CAUSALES_CONFIRMADAS == {"2022", "2062", "6232"}
+        assert {"2022", "2062", "6232"} <= bot.CAUSALES_CONFIRMADAS
         assert not bot.CAUSALES_CONFIRMADAS & bot.CAUSALES_DUDOSAS
 
     @pytest.mark.parametrize(
@@ -687,3 +698,153 @@ class TestLasCausalesDelLoteDel11_11:
         assert "MUNDIAL usa la causal 6062 en otro servicio" in trazas[0]["aviso"]
         avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(_LINEAS))
         assert any("causales 6062 salen de la tabla" in a for a in avisos)
+
+
+# ─── El lote del 19-11-2026 (LIQ-20261119014286, revisado el 25-11) ─────────
+#
+# Trajo 4 reclamaciones. Dos son glosas nuevas (HUS575593 y HUS569913). Las
+# otras dos (HUS556325 y HUS555686, $79.100 cada una, la consulta de
+# cardiología) son RATIFICACIONES: «9991 >> El prestador … informa que la
+# objeción o devolución no ha sido aceptada. >> SE RATIFICA OBJECION…». No
+# traen «Valor objetado» sino «Valor Objetado Anterior» y «Actual», y el lector
+# paraba todo. Yesid, 25-11-2026: las ratificadas «No, aparte»; las causales
+# 3022 y 3033, «SO0201 y SO0301».
+
+# En dos líneas, como en el PDF real: en una sola se monta sobre la cantidad.
+_CONSULTA = ["CONSULTA AMBULATORIA DE", "MEDICINA ESPECIALIZADA"]
+_RATIFICA = [
+    "9991 >> El prestador de servicios de salud",
+    "informa a la entidad que la objeción o",
+    "devolución no ha sido aceptada. >> SE",
+    "RATIFICA OBJECION CONSULTA SIN ORDEN.",
+]
+
+
+def _ratificada(factura="HUS556325", inicial=79100, actual=79100):
+    return {
+        "factura": factura,
+        "siniestro": "14-2025-9",
+        "ratificada": True,
+        "renglones": [("39143", _CONSULTA, 1, 79100, inicial, actual, _RATIFICA)],
+    }
+
+
+def _sangre(causal, codigo, nombre, valor):
+    return (codigo, [nombre], 1, valor, 0, valor,
+            [f"{causal} >> Los cargos por honorarios no", f"tienen soporte. >> Se objeta {codigo}",
+             "sin soporte."])  # fmt: skip
+
+
+class TestElLoteDel19_11:
+    def test_la_ratificacion_se_lee_con_su_objetado_actual(self, tmp_path):
+        """Lo que sigue objetado es el «Actual», aunque MUNDIAL ya haya
+        levantado una parte del «Inicial»."""
+        pdf = _pdf(tmp_path, [_ratificada(inicial=79100, actual=50000)])
+        (r,) = bot.leer_liquidacion(pdf)
+        assert r["ratificada"] is True
+        assert (r["t_objetado_anterior"], r["t_objetado_actual"]) == (79100, 50000)
+        assert r["t_objetado"] == 50000 and bot.comprobar_reclamo(r) == []
+        assert r["renglones"][0]["causal"] == "9991"
+
+    def test_la_liquidacion_de_siempre_no_es_ratificada(self, tmp_path):
+        (r,) = bot.leer_liquidacion(_pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_TAC]}]))
+        assert "ratificada" not in r
+
+    def test_la_ratificada_no_va_en_el_objeciones_y_el_lote_lo_dice(self, tmp_path):
+        pdf = _pdf(
+            tmp_path,
+            [
+                {"factura": "HUS554066", "renglones": [_TAC]},
+                _ratificada("HUS556325"),
+                _ratificada("HUS555686", actual=50000),
+                _ratificada("HUS556325"),  # el mismo PDF subido dos veces
+            ],
+        )
+        avisos: list[str] = []
+        ratificadas: list[dict] = []
+        reclamos = bot.leer_liquidaciones([pdf], avisos, ratificadas)
+        assert [r["factura"] for r in reclamos] == ["HUS0000554066"]
+        assert [r["factura"] for r in ratificadas] == ["HUS0000556325", "HUS0000555686"]
+        (aviso,) = avisos
+        assert "2 reclamación(es) del PDF son RATIFICACIONES" in aviso
+        assert "HUS0000555686 ($50.000)" in aviso and "$129.100 en total" in aviso
+        assert "No van en el OBJECIONES (Yesid, 25-11-2026)" in aviso
+
+    def test_dos_ratificaciones_distintas_de_la_misma_factura_salen_las_dos(self, tmp_path):
+        otra = {**_ratificada(actual=50000), "siniestro": "14-2025-8"}
+        ratificadas: list[dict] = []
+        bot.leer_liquidaciones([_pdf(tmp_path, [_ratificada(), otra])], [], ratificadas)
+        assert [r["t_objetado"] for r in ratificadas] == [79100, 50000]
+
+    def test_la_ratificada_queda_en_revisar_con_lo_que_sigue_objetado(self, tmp_path):
+        ratificadas: list[dict] = []
+        bot.leer_liquidaciones([_pdf(tmp_path, [_ratificada(actual=50000)])], [], ratificadas)
+        (t,) = bot.trazas_de_ratificadas(ratificadas)
+        assert (t["factura"], t["valor"], t["cod_entidad"]) == ("HUS0000556325", 50000, "39143")
+        assert t["codigo_objecion"] == "" and t["cod_dgh"] == ""
+        assert t["aviso"].startswith("RATIFICADA:")
+        assert "objetado inicial $79.100, actual $50.000" in t["motivos"]
+        assert "SE RATIFICA OBJECION" in t["observacion"]
+        # Tiene todo lo que pide la hoja REVISAR.
+        assert set(t) >= {
+            "factura", "codigo_objecion", "valor", "cod_entidad", "desc_entidad",
+            "unitario_entidad", "cod_dgh", "servicio_dgh", "unitario_dgh", "centro_costo",
+            "confianza", "motivos", "puntaje", "aviso", "observacion",
+        }  # fmt: skip
+
+    def test_las_causales_3022_y_3033_van_con_la_cuenta_de_siempre(self, tmp_path):
+        """Sin mirar el servicio: MUNDIAL las puso sobre la sangre."""
+        t = bot.CODIGO_DE_CAUSAL
+        assert (t["3022"], t["3033"]) == ("SO0201", "SO0301")
+        assert {"3022", "3033"} <= bot.CAUSALES_CONFIRMADAS
+        unidad = _sangre("3022", "30105", "UNIDAD DE SANGRE POBRE EN LEUCOCITOS", 591800)
+        aplicacion = _sangre("3033", "30202", "APLICACION DE GLOBULOS ROJOS", 122300)
+        lineas = [(F, "30105", "UNIDAD DE SANGRE POBRE EN LEUCOCITOS", 1, 591800),
+                  (F, "30202", "APLICACION DE GLOBULOS ROJOS", 1, 122300), *_LINEAS]  # fmt: skip
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [unidad, aplicacion], lineas)
+        assert [(f["CRNCONOBJ"], f["SLNSERPRO"]) for f in filas] == [
+            ("SO0201", "30105"), ("SO0301", "30202"),
+        ]  # fmt: skip
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(lineas))
+        assert not any("falta que Yesid la confirme" in a for a in avisos)
+
+    def test_por_la_linea_de_comandos_la_ratificada_va_al_cruce(self, tmp_path):
+        pdf = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_TAC]}, _ratificada()])
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
+        salida, cruce = tmp_path / "O.xlsx", tmp_path / "C.xlsx"
+        assert bot.main(["--pdf", str(pdf), "--servicios-dgh", str(dgh), "--salida", str(salida),
+                         "--reporte-cruce", str(cruce), "--fecha", "2026-11-25"]) == 0  # fmt: skip
+        ws = openpyxl.load_workbook(str(salida)).active
+        assert [r[2] for r in ws.iter_rows(min_row=2, values_only=True)] == ["HUS0000554066"]
+        revisar = openpyxl.load_workbook(str(cruce))["REVISAR"]
+        textos = [" ".join(str(c) for c in r if c) for r in revisar.iter_rows(values_only=True)]
+        (fila,) = [x for x in textos if "HUS0000556325" in x]
+        assert "RATIFICADA:" in fila
+
+    def test_si_solo_trae_ratificadas_no_se_entrega_nada(self, tmp_path):
+        pdf = _pdf(tmp_path, [_ratificada()])
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
+        salida = tmp_path / "O.xlsx"
+        assert bot.main(["--pdf", str(pdf), "--servicios-dgh", str(dgh),
+                         "--salida", str(salida)]) == 1  # fmt: skip
+        assert not salida.exists()
+
+    def test_en_la_pantalla(self, tmp_path):
+        from app.services import objeciones_dgh_service as svc
+
+        pdf = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_TAC]}, _ratificada()])
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
+        r = svc.procesar([pdf.read_bytes()], dgh, fecha="2026-11-25")
+        assert r.entidad_id == "mundial" and r.objeciones == 1 and r.valor_total == 711500
+        assert r.reglas_ok, r.fallas_reglas
+        (fila,) = [x for x in r.revisar if x["factura"] == "HUS0000556325"]
+        assert fila["aviso"].startswith("RATIFICADA:") and fila["valor"] == 79100
+        assert any("RATIFICACIONES" in a for a in r.avisos)
+
+    def test_en_la_pantalla_si_solo_trae_ratificadas(self, tmp_path):
+        from app.services import objeciones_dgh_service as svc
+
+        pdf = _pdf(tmp_path, [_ratificada()]).read_bytes()
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
+        with pytest.raises(svc.ErrorObjeciones, match="solo trae ratificaciones"):
+            svc.procesar([pdf], dgh, fecha="2026-11-25")

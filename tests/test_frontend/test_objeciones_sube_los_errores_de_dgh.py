@@ -63,10 +63,12 @@ def test_lo_completado_por_el_copago_no_es_de_la_regla_3():
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
     d = {
-        "objeciones": 3,
+        "objeciones": 4,
         "por_factura": [{"sin_codigo": 0}],
         "revisar": [
             {"aviso": "COMPLETADO POR EL COPAGO: aquí van $667 que FAMISANAR glosó de más…"},
+            # 25-11-2026: lo de la glosa repetida con otro código, tampoco.
+            {"aviso": "COMPLETADO POR LA GLOSA REPETIDA: aquí van $619.860 de la SO2301…"},
             {"aviso": "COMPLETADO (regla 3): el texto no identificó el servicio…"},
         ],
     }

@@ -1520,6 +1520,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
       última; de las demás no dice nada (P-82). En FAMISANAR, desde el
       23-11-2026, lo que no cabe se completa en otros suministros de la
       factura (OT-11, P-241).
+    - «El TOTAL de conceptos objetados al servicio X (T) es mayor que el valor
+      del servicio (V)»: DGH suma todos los códigos de glosa de un servicio.
+      Así devolvió el lote FAMISANAR del 20-NOV (25-11-2026), por la RIZOTOMIA
+      glosada con CL2301 y con SO2301 (DGH-19).
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
@@ -1598,15 +1602,69 @@ fue precisando. Lo propio de cada entidad está en su frente.
     y SO0201). Con la regla salía la segunda glosa, y el archivo quedaba
     $474.800 por debajo de FAMISANAR. Se le preguntó y escogió «Dejar las dos
     glosas (Recomendado)». Con códigos distintos, DGH mide cada glosa por
-    separado contra el servicio (P-82), y cada una cabe.
+    separado contra el servicio (P-82), y cada una cabe. *No es así: DGH suma
+    los códigos. Cambió el 25-11-2026 (abajo).*
     → *Sin preguntar:* la regla de los dobles solo saca el renglón cuando la
     glosa repetida es del mismo código, como las interconsultas FA0201 del
     11-NOV. Con códigos distintos van todas, y el archivo da el total de la
     entidad. `verificar_objeciones_dgh` mide el tope por factura, servicio y
     glosa. *(23-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
+  - **También con otro código, cuando entre los dos pasan lo facturado
+    (25-11-2026).** Yesid subió el lote FAMISANAR del 20-NOV y DGH lo devolvió
+    (`errores_3.xlsx`): «El TOTAL de conceptos objetados al servicio 031102H
+    (9.488.680,00) es mayor que el valor del servicio (5.364.200,00)».
+    FAMISANAR había glosado la RIZOTOMIA de la HUS0000582643 dos veces por
+    $4.744.340, con CL2301 y con SO2301, y su texto dice que reconoce $619.860.
+    DGH sí suma los códigos de un servicio: lo que se le dijo el 23-11 (que
+    medía cada glosa por separado) fue un error de Claude. Yesid pidió
+    «corrigelo sin quitar servicios». Se le preguntó cómo dejar la rizotomía y
+    escogió «Una, con la nota (Recomendado)»: queda la CL2301 por $4.744.340,
+    con la nota «también está glosado por otro código (SO2301 $4.744.340), pero
+    no se encuentra facturada la cantidad necesaria», y la SO2301 sale a
+    REVISAR. Lo del copago de esa factura se completó sin quitar nada (OT-11).
+    → *Sin preguntar:* así con la rizotomía.
+    - Al ver el archivo, Yesid: «la glosa es por 19 y me da un archivo por
+      15». → *Sin preguntar:* el archivo da lo que glosó la entidad: lo de la
+      glosa que sale se completa en la misma factura, como el copago (OT-11).
+    - *Lo propuso Claude, falta que lo confirme:*
+      - que valga para todo servicio glosado por el mismo valor con otro
+        código, cuando entre todos pasan lo facturado: queda el primero del
+        archivo y salen los demás hasta que quepa;
+      - cómo se completa: primero el mismo servicio, hasta su valor completo
+        (así mide DGH el total de los códigos: «es mayor que el valor del
+        servicio (5.364.200,00)»); después los demás servicios de la factura,
+        el de más cupo primero, también procedimientos y estancias, porque en
+        los insumos no cabe; con copago, a lo mínimo que paga la EPS por sus
+        líneas. Cada renglón nuevo lleva el código de la glosa que salió y va
+        en BAJA a REVISAR («COMPLETADO POR LA GLOSA REPETIDA»);
+      - en la rizotomía: $619.860 en la misma rizotomía, $2.990.855 en las
+        tomografías 879201, $775.968 en la estancia 129A02H y $357.657 en la
+        tomografía 879205. El lote da $19.943.568, igual a FAMISANAR;
+      - con valores distintos no se adivina cuál bajar: se avisa;
+      - con eso, el lote del 19-NOV volvió a dar $6.277.000 (76 renglones): la
+        SO0801 de las EMISIONES y del TAMIZAJE y la SO0201 de la CONSULTA DE
+        URGENCIAS ($474.800) se completaron en la estancia 129A02H. Se le
+        volvió a mandar.
+    - **El cargue pasó.** Yesid subió ese OBJECIONES del 20-NOV (303
+      renglones, $19.943.568, el mismo que se le entregó) y escribió «esta paso
+      sin errores» (25-11-2026). Quedó probado en DGH:
+      - lo completado en procedimientos y en la estancia;
+      - el copago al 88,5 %;
+      - el POTASIO del IUM;
+      - la estancia de la HUS0000581682.
+
+      Que completar así sea la regla para todos los lotes sigue siendo
+      propuesta de Claude, hasta que él lo confirme.
+    - `verificar_objeciones_dgh` da ROJO cuando la suma de los códigos de un
+      servicio pasa lo que vale.
+
+    *(25-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-…`)*
 
 ### Ya no se hace (cambiado después)
 
+- Dejar las dos glosas de códigos distintos de un servicio cuando entre las dos
+  pasan lo facturado (del 23 al 25-11-2026): DGH suma los códigos de un
+  servicio, y vale DGH-19 («Una, con la nota»).
 - Dejar SLNSERPRO vacío «para llenar a mano» (del 21-08 al 14-09): desde el 17-09
   vale DGH-06.
 - Llenar CTNCENCOS con el centro de costo (ADRES, 28-08): se quitó en septiembre
@@ -2475,12 +2533,37 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - medicamentos: MVC → TA0701, no pertinente (paracetamol) → CL0701,
     incluido en el procedimiento (bupivacaína) → FA0705;
   - materiales: prótesis no pertinente → CL0601, MVC → TA0601, Art. 49
-    (derechos de sala) → FA0502.
+    (derechos de sala) → FA0502;
+  - interconsulta que derivó en procedimiento («se trató de una interconsulta,
+    que derivó en procedimiento»: la que originó el procedimiento del mismo
+    prestador) → FA0206;
+  - MVC de una consulta (la de urgencias cobrada en $90.100 que AXA reconoce en
+    $90.000) → TA0201, el mismo de MUNDIAL (OT-07).
+
+  Estas dos últimas las agregó Yesid el 25-11-2026, con la liquidación en PDF
+  (`Liquidacion_23191148.pdf`), para ese lote y los que vengan. La FA0202
+  sigue para las consultas posteriores a la cirugía, incluidas en los
+  honorarios (Art. 75).
 
   Una causal que no está en la lista no recibe código: el bot lo avisa y se le
   pregunta. → *Sin preguntar:* `tools/organizar_objeciones_axa.py` o el botón
   «Objeciones DGH». *(19-10-2026 · chat, pregunta «AXA no trae código de
-  glosa…» → «Usar la propuesta»)*
+  glosa…» → «Usar la propuesta». 25-11-2026 · chat, preguntas «AXA, factura
+  HUS0000556664. Objeta 1 de las 2 interconsultas…» → «FA0206 (Recomendado)»
+  y «AXA, misma factura. Cobramos la consulta de urgencias…» → «TA0201
+  (Recomendado)»)*
+
+  **Sin la causal de trabajo** (la liquidación en PDF no la trae), el código
+  sale del texto de AXA:
+  - lo que «hace parte integral de la cirugía mayor» es lo incluido en la
+    cirugía principal (FA5802);
+  - un RX o un TAC objetado por un porqué clínico («no son pertinentes», el
+    examen físico normal, «no se cumplen criterios de costo eficiencia») es
+    apoyo diagnóstico no pertinente (CL0801);
+  - si el porqué es que falta un soporte, no lleva código.
+
+  Esto lo propuso Claude el 25-11-2026 sobre las causales ya aprobadas; falta
+  que Yesid lo confirme.
 - **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
   total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
   un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su
@@ -2564,6 +2647,34 @@ fue precisando. Lo propio de cada entidad está en su frente.
          con el del ítem (CL0601 o CL0701).
 
     *(17-11-2026 · `bitacora/2026-11-17_1049_mundial-los-insumos-…`)*
+  - **El 25-11-2026, con la liquidación `LIQ-20261119014286.pdf`** («vamos
+    hacer esta de mundial»). Trajo 4 reclamaciones. Dos eran
+    **ratificaciones**: la HUS0000556325 y la HUS0000555686, $79.100 cada
+    una, la consulta 39143. MUNDIAL escribe «9991 >> El prestador … informa
+    que la objeción o devolución no ha sido aceptada» y «SE RATIFICA
+    OBJECION». Esa liquidación no trae «Valor objetado», sino «Valor Objetado
+    Anterior» y «Actual», y el bot paraba todo. La HUS0000555686 es la glosa
+    #5119, que ya se había contestado (MG-18). Se le preguntó dos cosas:
+    1. Si las ratificaciones van en el OBJECIONES. Escogió «No, aparte
+       (Recomendado)». → *Sin preguntar:* la ratificación no va en el archivo.
+       Sale en el aviso del lote y en REVISAR, con lo que sigue objetado (el
+       «Actual»), para trabajarla como ratificada. Si el PDF solo trae
+       ratificaciones, no se entrega OBJECIONES.
+    2. Qué código llevan la 3022 y la 3033, que no estaban en la tabla.
+       MUNDIAL las puso sobre la sangre de la HUS0000569913 (dos renglones de la
+       unidad de sangre, de $591.800 cada uno, con la 3022, y la aplicación de
+       $122.300 con la 3033). Escogió
+       «SO0201 y SO0301», la cuenta de siempre, sin mirar el servicio. La
+       otra opción, SO2301, la había recomendado Claude. → *Sin preguntar:*
+
+       | Causal | Código | Qué dice MUNDIAL |
+       |---|---|---|
+       | 3022 | SO0201 | «Se objeta 30105) sin soporte de su realización en la historia clínica» |
+       | 3033 | SO0301 | «Se objetan 30202 sin soporte de su realización en la historia clínica» |
+
+       Ya no van a REVISAR.
+    *(25-11-2026 · chat, preguntas con opciones ·
+    `bitacora/2026-11-25_1049_mundial-las-ratificaciones-…`)*
 - **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
   el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
   formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas la de
@@ -2745,6 +2856,31 @@ fue precisando. Lo propio de cada entidad está en su frente.
     tiene renglones de esa clase, se escoge entre ellos, y en la clase pesa
     tanto que valga lo mismo como que el texto lo nombre. Con los lotes del 11
     y del 18-NOV no cambió nada. *(`bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
+    - **El lote del 20-NOV (25-11-2026).** Yesid: «famisanar me sigue
+      saliendo mal ayudame con esta». El botón entregó 298 renglones por
+      $19.939.768, y la glosa era de 299 por $19.943.568. El verificador dio
+      ROJO en dos servicios:
+      - el POTASIO CLORURO de la HUS0000583234, que el DGH tiene con dos
+        códigos, el CUM 211363-3 y el IUM 1P1061681002100. Los dos renglones
+        del de SICMAFARMA ($3.800 y $7.600) se completaron en el del CUM, que
+        ya estaba glosado entero, y la regla de los dobles sacó uno;
+      - la CL0101 de $438.400 de la HUS0000581682 («ESTANCIA DEL 22 OCT POR
+        INOPORTUNIDAD EN REALIZACION DE RMN»), que cruzó débil con el CATETER
+        INTRAVENOSO 22 por el «22» de la fecha. Era un día de la INTERNACION.
+
+      *Lo propuso Claude, falta que lo confirme:*
+      - el código IUM (una cifra, una letra y 13 o 14 cifras) cuenta como
+        medicamento, igual que el CUM;
+      - un cruce débil (BAJA) con un renglón que no es de la clase del código
+        de glosa no vale, si la factura tiene renglones de esa clase: se
+        completa con uno de su clase, y REVISAR dice qué cruce se descartó. Un
+        cruce ALTA o MEDIA no se toca (en el lote del 11-NOV, FAMISANAR glosó
+        con TA0201 la SALA DE OBSERVACION, y así es);
+      - la FA0102 es de consulta, y la FA0105 no dice clase: las dos glosan
+        lo «incluido en la estancia», no la estancia. En el lote del 11-NOV,
+        la FA0105 de la HUS0000579049 era la GLUCOMETRIA.
+
+      Con los lotes del 11, del 18 y del 19-NOV no cambió nada. *(`bitacora/2026-11-25_1452_famisanar-el-lote-del-20-nov-…`)*
   - **El botón lo hace solo (23-11-2026).** Yesid: «dale, póngaselo al botón
     de famisanar». La pantalla tiene la casilla «3. Errores de DGH
     (opcional)». Con los mismos dos archivos del lote y el de errores, el
@@ -8297,7 +8433,9 @@ aquí y pasa a su frente.
   total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Con códigos
   distintos (el CL0801 y el SO0801 de la HUS0000573073), Yesid escogió el
   23-11-2026 «Dejar las dos glosas» (DGH-19, lote FAMISANAR_19_NOV): van las
-  dos.
+  dos. *Cambió el 25-11-2026:* DGH suma los códigos («El TOTAL de conceptos
+  objetados…», lote del 20-NOV), y por el mismo valor queda una, con la nota
+  (DGH-19).
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:
@@ -8509,7 +8647,8 @@ aquí y pasa a su frente.
 
     Las tres causales que trajo el lote del 11-11-2026 (2022, 2062 y 6232) y
     los insumos de la tomografía ya los decidió Yesid el 17-11-2026: están en
-    OT-07. Lo de esta tabla sigue pendiente.
+    OT-07. Las dos del lote del 19-11 (3022 y 3033) las decidió el
+    25-11-2026, y también están en OT-07. Lo de esta tabla sigue pendiente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
