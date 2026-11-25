@@ -4131,7 +4131,8 @@ def marcar_radicada(
     evidencia auditable.
 
     Extiende el botón "Marcar radicada" (que solo movía workflow_state
-    vía PATCH /workflow): además de pasar la glosa a RADICADA, persiste
+    vía PATCH /workflow): además de pasar la glosa a RADICADA_EN_EPS (desde
+    el 25-11-2026; antes la dejaba en RADICADA, el estado de recibida), persiste
     el número de radicado que asignó la EPS, la fecha, quién dejó la
     constancia y una observación opcional — y escribe la entrada
     MARCAR_RADICADA en el audit log (visible en /glosas/{id}/timeline).
@@ -4194,7 +4195,12 @@ def marcar_radicada(
     observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
     if observacion:
         glosa.radicado_observacion = observacion[:2000]
-    glosa.workflow_state = "RADICADA"
+    # 25-11-2026 (#9449, PROTEGER; tarea 50): RADICADA_EN_EPS, como el robot. Ponía
+    # «RADICADA», el estado con que nace toda glosa, y la ya radicada seguía en el
+    # reloj de plazos («crítica» en «Lo urgente de hoy»).
+    from app.services.radicacion_eps import ESTADO_GLOSA_RADICADA
+
+    glosa.workflow_state = ESTADO_GLOSA_RADICADA
     db.commit()
     db.refresh(glosa)
 
@@ -4264,7 +4270,11 @@ def carpeta_del_gi(
         and (glosa.auditor_email != current_user.email)
     ):
         raise HTTPException(403, "Esta glosa está asignada a otro gestor")
-    if (glosa.workflow_state or "").upper() != "RADICADA":
+    from app.services.radicacion_eps import esta_radicada_ante_la_entidad
+
+    # 25-11-2026 (tarea 50): miraba «RADICADA», el estado con que nace toda glosa, y
+    # dejaba armar el GI de una que nadie había radicado.
+    if not esta_radicada_ante_la_entidad(glosa):
         raise HTTPException(
             409,
             "Primero márquela radicada ante la entidad, con el número de radicado: el "

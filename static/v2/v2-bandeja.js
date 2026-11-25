@@ -1027,8 +1027,11 @@
       mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario', delicada: true });
       mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true, delicada: true });
     }
-    // 24-11-2026: el GI llega después de radicar (lo da el gestor).
-    if (editor && wf === 'RADICADA') principales.push({ k: 'carpeta-gi', t: 'Carpeta del GI', ico: 'descargar' });
+    // 24-11-2026: el GI llega después de radicar (lo da el gestor). 25-11-2026
+    // (tarea 50): radicada ante la entidad es RADICADA_EN_EPS, la del robot y la de
+    // «Marcar radicada». «RADICADA» es el estado con que nace toda glosa: el botón
+    // salía en las recién recibidas.
+    if (editor && wf === 'RADICADA_EN_EPS') principales.push({ k: 'carpeta-gi', t: 'Carpeta del GI', ico: 'descargar' });
     return { principales: principales, mas: mas };
   }
 
