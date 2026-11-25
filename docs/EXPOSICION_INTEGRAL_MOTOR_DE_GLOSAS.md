@@ -2598,7 +2598,7 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `_dinero` | 118 | Un solo lector de pesos colombianos para todos los bots de `tools/`. |
 | `_explorador_html` | 262 | Render del Explorador de Radicación (HTML autocontenido). |
 | `_tablero_html` | 472 | Render del tablero HTML de Radicación y Cartera (autocontenido). |
-| `_topes_dgh` | 1206 | _topes_dgh.py — Lo que DGH no deja objetar: el copago y el servicio glosado de más. |
+| `_topes_dgh` | 1212 | _topes_dgh.py — Lo que DGH no deja objetar: el copago y el servicio glosado de más. |
 | `adres/factura_lectura` | 145 | factura_lectura.py — Lectura de la Factura Electrónica DIAN (FEV XML). |
 | `adres/generar_fur_servicios` | 298 | generar_fur_servicios.py — Genera el Excel FUR SERVICIOS desde el RIPS. |
 | `adres/inspeccionar_soportes` | 307 | inspeccionar_soportes.py — Inventario y lectura de soportes de una factura (ADRES). |
@@ -2700,14 +2700,14 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `organizar_correos_glosas` | 1617 | organizar_correos_glosas.py — Archiva correos de glosas/devoluciones en el servidor Z:. |
 | `organizar_objeciones_adres` | 1763 | organizar_objeciones_adres.py — pasa las glosas del ADRES al formato OBJECIONES. |
 | `organizar_objeciones_adres_base` | 2239 | organizar_objeciones_adres_base.py — Glosas del ADRES ya codificadas → formato OBJECIONES de DGH (16 columnas). |
-| `organizar_objeciones_axa` | 3065 | organizar_objeciones_axa.py — Glosas de AXA COLPATRIA (SOAT) → OBJECIONES (DGH). |
+| `organizar_objeciones_axa` | 3543 | organizar_objeciones_axa.py — Glosas de AXA COLPATRIA (SOAT) → OBJECIONES (DGH). |
 | `organizar_objeciones_cajacopi` | 607 | organizar_objeciones_cajacopi.py — Objeciones de CAJACOPI → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_capital` | 600 | organizar_objeciones_capital.py — Objeciones de CAPITAL SALUD → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_dispensario` | 874 | organizar_objeciones_dispensario.py — PDF de auditoría del Dispensario → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_emssanar` | 1056 | organizar_objeciones_emssanar.py — Arma el Excel OBJECIONES (cargue DGH) desde los PDFs de objeción de EMSSANAR ("Objeción a Factura N° HUS..." generados por ripslink.app). |
 | `organizar_objeciones_familiar` | 1038 | organizar_objeciones_familiar.py — Objeciones de FAMILIAR → OBJECIONES (DGH). |
 | `organizar_objeciones_famisanar` | 1823 | organizar_objeciones_famisanar.py — Arma las objeciones de FAMISANAR en el formato de trabajo de 16 columnas (hoja OBJECIONES). |
-| `organizar_objeciones_mundial` | 1300 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
+| `organizar_objeciones_mundial` | 1305 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
 | `organizar_objeciones_mutual` | 809 | organizar_objeciones_mutual.py — Objeciones de MUTUAL SER → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_norsalud` | 848 | organizar_objeciones_norsalud.py — Objeciones de UT NORSALUD (PPL) → OBJECIONES (DGH). |
 | `organizar_objeciones_positiva` | 1118 | organizar_objeciones_positiva.py — Notificación de glosa de POSITIVA (PDF) → OBJECIONES (DGH). |

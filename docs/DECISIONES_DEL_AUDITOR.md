@@ -2497,12 +2497,37 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - medicamentos: MVC → TA0701, no pertinente (paracetamol) → CL0701,
     incluido en el procedimiento (bupivacaína) → FA0705;
   - materiales: prótesis no pertinente → CL0601, MVC → TA0601, Art. 49
-    (derechos de sala) → FA0502.
+    (derechos de sala) → FA0502;
+  - interconsulta que derivó en procedimiento («se trató de una interconsulta,
+    que derivó en procedimiento»: la que originó el procedimiento del mismo
+    prestador) → FA0206;
+  - MVC de una consulta (la de urgencias cobrada en $90.100 que AXA reconoce en
+    $90.000) → TA0201, el mismo de MUNDIAL (OT-07).
+
+  Estas dos últimas las agregó Yesid el 25-11-2026, con la liquidación en PDF
+  (`Liquidacion_23191148.pdf`), para ese lote y los que vengan. La FA0202
+  sigue para las consultas posteriores a la cirugía, incluidas en los
+  honorarios (Art. 75).
 
   Una causal que no está en la lista no recibe código: el bot lo avisa y se le
   pregunta. → *Sin preguntar:* `tools/organizar_objeciones_axa.py` o el botón
   «Objeciones DGH». *(19-10-2026 · chat, pregunta «AXA no trae código de
-  glosa…» → «Usar la propuesta»)*
+  glosa…» → «Usar la propuesta». 25-11-2026 · chat, preguntas «AXA, factura
+  HUS0000556664. Objeta 1 de las 2 interconsultas…» → «FA0206 (Recomendado)»
+  y «AXA, misma factura. Cobramos la consulta de urgencias…» → «TA0201
+  (Recomendado)»)*
+
+  **Sin la causal de trabajo** (la liquidación en PDF no la trae), el código
+  sale del texto de AXA:
+  - lo que «hace parte integral de la cirugía mayor» es lo incluido en la
+    cirugía principal (FA5802);
+  - un RX o un TAC objetado por un porqué clínico («no son pertinentes», el
+    examen físico normal, «no se cumplen criterios de costo eficiencia») es
+    apoyo diagnóstico no pertinente (CL0801);
+  - si el porqué es que falta un soporte, no lleva código.
+
+  Esto lo propuso Claude el 25-11-2026 sobre las causales ya aprobadas; falta
+  que Yesid lo confirme.
 - **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
   total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
   un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su

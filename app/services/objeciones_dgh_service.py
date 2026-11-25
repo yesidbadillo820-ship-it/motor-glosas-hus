@@ -36,8 +36,11 @@ Entidades que sabe leer hoy:
                  su texto.
     POSITIVA     la ARL: la «Notificación de glosa» en PDF («ESTADO_DE_GLOSA_
                  INICIAL…»), con un cuadro por cada glosa. Se reconoce por su
-                 texto; un PDF que no es de MUNDIAL ni de POSITIVA es de
-                 EMSSANAR.
+                 texto.
+    AXA          el Excel de la hoja GLOSA o, desde el 25-11-2026, la
+    COLPATRIA    «Liquidación de reclamación SOAT» en PDF, una por
+                 reclamación. Se reconoce por su texto; un PDF que no es de
+                 MUNDIAL, de POSITIVA ni de AXA es de EMSSANAR.
 
 Las reglas fijas del formato (CTNCENCOS vacía, CROTIPOBJ por factura,
 SLNSERPRO sin códigos inventados, el 100% de los renglones) están en CLAUDE.md
@@ -322,11 +325,12 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
         columnas=9,
         ayuda=(
-            "Glosa de AXA COLPATRIA (SOAT), hoja GLOSA, y si viene, la hoja DETALLE ITEMS "
-            "con los medicamentos y materiales. AXA no manda el código de glosa (sale de "
-            "la clasificación por causal que aprobó Yesid el 19-10-2026) y cobra por "
-            "código SOAT: cada renglón se ubica por la homologación CUPS→SOAT, por los "
-            "pedazos de cada cirugía o por el nombre."
+            "Glosa de AXA COLPATRIA (SOAT): la liquidación de reclamación en PDF, una o "
+            "varias, o el Excel con la hoja GLOSA y, si viene, la hoja DETALLE ITEMS con "
+            "los medicamentos y materiales. AXA no manda el código de glosa (sale de la "
+            "clasificación por causal que aprobó Yesid, OT-05) y cobra por código "
+            "SOAT: los procedimientos van con ese código, y los medicamentos y materiales "
+            "con el del DGH, por el nombre."
         ),
     ),
     Entidad(
@@ -428,16 +432,19 @@ def detectar_entidad(datos: bytes) -> Entidad:
     lector equivocado (que es como salen los archivos malos sin que se note).
 
     Un PDF es de SEGUROS MUNDIAL si es su liquidación de siniestros SOAT, de
-    POSITIVA si es su notificación de glosa, y si no, de EMSSANAR: son las tres
-    entidades que no mandan Excel. Hasta el 28-10-2026 todo PDF se tomaba como
-    de EMSSANAR, y la liquidación de MUNDIAL no pasaba; con la notificación de
-    POSITIVA pasaba lo mismo hasta el 10-11-2026.
+    POSITIVA si es su notificación de glosa, de AXA COLPATRIA si es su
+    liquidación de reclamación SOAT, y si no, de EMSSANAR. Hasta el 28-10-2026
+    todo PDF se tomaba como de EMSSANAR, y la liquidación de MUNDIAL no pasaba;
+    con la notificación de POSITIVA pasaba lo mismo hasta el 10-11-2026, y con
+    la liquidación de AXA hasta el 25-11-2026.
     """
     if es_pdf(datos):
         if _cargar("organizar_objeciones_mundial").es_liquidacion_mundial(datos):
             return entidad_por_id("mundial")
         if _cargar("organizar_objeciones_positiva").es_notificacion_positiva(datos):
             return entidad_por_id("positiva")
+        if _cargar("organizar_objeciones_axa").es_liquidacion_axa(datos):
+            return entidad_por_id("axa")
         return entidad_por_id("emssanar")
 
     cabecera = set(_encabezados(datos))
@@ -872,8 +879,20 @@ def _filas_axa(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     omitidos: list[dict] = []
-    objeciones = bot.leer_axa(_uno(rutas), omitidos=omitidos)
-    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    pdfs = [r for r in rutas if r.suffix.lower() == ".pdf"]
+    if pdfs and len(pdfs) != len(rutas):
+        raise ErrorObjeciones(
+            "De AXA suba las liquidaciones en PDF o el Excel de la hoja GLOSA, no los dos."
+        )
+    if pdfs:
+        # La liquidación en PDF (25-11-2026), una o varias: el bot se para si
+        # una no cuadra con sus propios totales.
+        objeciones = bot.leer_axa_pdf(pdfs, avisos)
+        if not objeciones:
+            raise ValueError("Las liquidaciones de AXA no traen ningún renglón objetado.")
+    else:
+        objeciones = bot.leer_axa(_uno(rutas), omitidos=omitidos)
+        _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
     # La pantalla dice cuánto de la glosa de AXA no cabe en el DGH (NO CUADRA)
     # y de dónde salen los códigos de glosa, que AXA no manda.
     filas = bot.construir_filas(objeciones, fecha, servicios, trazas, avisos)
