@@ -18315,6 +18315,9 @@ class GlosaService:
                 # 14-10-2026 (batería b5dd0fd1, N06-C): ver `_con_las_unidades`.
                 facturado_es_unitario=bool((info_tarifa or {}).get("facturado_es_unitario")),
                 unidades=int((info_tarifa or {}).get("unidades") or 0),
+                # 25-11-2026 (tarea 52): el primer día de la atención, el mismo con
+                # que el revisor de citas mira las normas derogadas.
+                primer_dia_del_servicio=_primera_del_rips,
             )
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
@@ -21753,6 +21756,8 @@ class GlosaService:
                     # código principal; sin ella la sección decidía el contrato
                     # con la fecha de hoy.
                     fecha_hecho=_fecha_servicio,
+                    # 25-11-2026 (tarea 52): ver `clausulas_que_se_pueden_citar`.
+                    primer_dia_del_servicio=locals().get("_primera_del_rips"),
                     # 03-11-2026: las del texto del 17-09 de la factura de compra.
                     fecha_del_anexo=locals().get("_fecha_del_anexo"),
                     fecha_limite=locals().get("_fecha_limite"),

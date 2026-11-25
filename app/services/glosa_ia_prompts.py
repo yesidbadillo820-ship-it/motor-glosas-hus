@@ -4150,6 +4150,66 @@ def get_clausulas_para_glosa(eps: str, codigo_glosa: str, max_clausulas: int = 5
         return []
 
 
+def clausulas_que_se_pueden_citar(clausulas, primer_dia) -> tuple[list, list]:
+    """(las que se le dan a la IA para citar entre comillas, las que no).
+
+    25-11-2026 (HUS0000577566, FAMISANAR, tarea 52). La cláusula SEXTA del
+    contrato S-13-1-03-1-04958, la del trámite de «la facturación, pago, glosas y
+    devoluciones», nombra las Res. 3047 de 2008, 4331 de 2012 y 2275 de 2023. En
+    las cláusulas semilla va con el tema «NN» (general), así que le llegaba a la
+    IA en las glosas de tarifa y de cobertura, con la orden de citarla al pie de
+    la letra. La IA la copió entera en el TA0201 y en el CO0701. Esas normas ya no
+    regían el primer día de la atención, y el revisor de citas dejó el escrito
+    NO LISTO.
+
+    Una cláusula así no se puede citar entre comillas sin que el escrito quede
+    NO LISTO. Por eso a la IA no le llega su texto: solo su número y su tema, sin
+    esas normas. La regla es la del revisor
+    (`citation_verifier.normas_que_ya_no_regian`). Sin el primer día de la
+    atención no se sabe, y la cláusula va como antes.
+    """
+    from app.services.citation_verifier import normas_que_ya_no_regian
+
+    citables: list = []
+    retenidas: list = []
+    for cl in clausulas or []:
+        texto = str((cl or {}).get("texto_literal") or "")
+        normas = normas_que_ya_no_regian(texto, primer_dia)
+        if not normas:
+            citables.append(cl)
+            continue
+        titulo = str(cl.get("titulo") or "")
+        for ini, fin, _n in reversed(normas_que_ya_no_regian(titulo, primer_dia)):
+            titulo = titulo[:ini] + titulo[fin:]
+        titulo = re.sub(r"\(\s*[,;y]?\s*\)", "", titulo)
+        titulo = re.sub(r"\s{2,}", " ", titulo).strip(" ,;—-")
+        retenidas.append(
+            {
+                **cl,
+                "titulo": titulo,
+                "normas_que_no_regian": list(dict.fromkeys(n for *_, n in normas)),
+            }
+        )
+    return citables, retenidas
+
+
+def _las_que_no_se_citan(retenidas: list) -> str:
+    """El bloque del prompt con las cláusulas que no se citan: número y tema."""
+    if not retenidas:
+        return ""
+    lineas = []
+    for cl in retenidas:
+        num = (cl.get("numero_clausula") or "").strip() or "—"
+        titulo = (cl.get("titulo") or "").strip()
+        lineas.append(f"  • CLÁUSULA {num}" + (f" — {titulo}" if titulo else ""))
+    return (
+        "\n[CLÁUSULAS DEL CONTRATO QUE NO SE CITAN ENTRE COMILLAS]\n"
+        "Nombran normas que ya no regían el primer día de la atención: copiadas, el escrito "
+        "queda NO LISTO. Si una viene al caso, nómbrala solo por su número y su tema, sin "
+        "comillas y sin las normas que nombra.\n" + "\n".join(lineas) + "\n"
+    )
+
+
 # ── El material del prompt se elegía solo por el prefijo del código (OT-007) ──
 # Visto en producción el 05-08-2026, dos dictámenes seguidos:
 #
@@ -4986,8 +5046,13 @@ def build_user_prompt(
     facturado_es_unitario: bool = False,
     unidades: int = 0,
     hecho_sin_historia: bool = False,
+    primer_dia_del_servicio=None,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `primer_dia_del_servicio` (25-11-2026, tarea 52): el primer día de la atención
+    según el RIPS. Con él, la cláusula del contrato que nombra una norma que ese
+    día ya no regía no se le da a la IA para citarla (`clausulas_que_se_pueden_citar`).
 
     `hecho_sin_historia` (14-10-2026, decisión de Yesid, batería b5dd0fd1, H08 y
     N09-B): el caso trae la «REGLA DE ESTE CASO» de un hecho que la entidad
@@ -5928,7 +5993,18 @@ def build_user_prompt(
     bloque_clausulas_contrato_str = ""
     if clausulas_contrato and _el_contrato_rige:
         lineas_cc = []
-        for cl in clausulas_contrato[:5]:  # Max 5 para no saturar el prompt
+        # 25-11-2026 (tarea 52): la que nombra una norma que ya no regía el primer
+        # día de la atención va aparte, con su número y su tema, sin el texto.
+        _citables, _retenidas = clausulas_que_se_pueden_citar(
+            clausulas_contrato[:5], primer_dia_del_servicio
+        )
+        for cl in _retenidas:
+            logger.info(
+                f"[CLAUSULAS-CONTRATO] {eps} cláusula {cl.get('numero_clausula')}: no se da "
+                f"para citar, nombra {', '.join(cl['normas_que_no_regian'])}, que ya no "
+                f"regía(n) el {primer_dia_del_servicio}"
+            )
+        for cl in _citables:  # Max 5 para no saturar el prompt
             num = (cl.get("numero_clausula") or "").strip() or "—"
             titulo = (cl.get("titulo") or "").strip()
             texto = (cl.get("texto_literal") or "").strip()
@@ -5976,6 +6052,7 @@ def build_user_prompt(
                     clausulas_contrato[:5], prefijo, fecha_hecho
                 )
             )
+        bloque_clausulas_contrato_str += _las_que_no_se_citan(_retenidas)
 
     # Contexto contractual ENRIQUECIDO — auditoría 10-jun-2026: la "otra IA"
     # produce dictámenes 9/10 porque su prompt incluye CUPS específico +
@@ -5995,6 +6072,10 @@ def build_user_prompt(
             familia=prefijo,
             fecha_hecho=fecha_hecho,
         )
+        # 25-11-2026 (tarea 52): aquí la SEXTA de FAMISANAR llegaba otra vez, con
+        # «USO OBLIGATORIO: cita LITERALMENTE». La que no se puede citar no va en
+        # este bloque (su número y su tema van en el de arriba).
+        _ctx.clausulas, _ = clausulas_que_se_pueden_citar(_ctx.clausulas, primer_dia_del_servicio)
         if not _ctx.es_vacio():
             bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt(
                 sin_soportes=sin_soportes,

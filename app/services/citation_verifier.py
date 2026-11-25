@@ -4023,6 +4023,53 @@ def _con_articulo(normas: dict, clave: str) -> str:
     return "la " + nombre
 
 
+_PATRONES_DE_NORMA: tuple[tuple["re.Pattern[str]", str], ...] = (
+    (PAT_RESOLUCION, "Resolución"),
+    (PAT_DECRETO, "Decreto"),
+    (PAT_LEY, "Ley"),
+    (PAT_ACUERDO, "Acuerdo"),
+    (PAT_CIRCULAR, "Circular"),
+)
+
+
+def normas_que_ya_no_regian(texto: str, primer_dia) -> list[tuple[int, int, str]]:
+    """Las normas que `texto` nombra y que ya estaban derogadas el primer día de la
+    atención: (inicio, fin, «Resolución 3047 de 2008»), en el orden del texto.
+
+    Es la regla con que `verificar_citas` marca NORMA_DEROGADA en ALTA, que deja el
+    escrito NO LISTO (05-10-2026, GL-4917): la fecha de la derogatoria del corpus
+    (`derogada_desde`) contra el primer día que consta en el RIPS. Sin ese día, o
+    sin la fecha de la derogatoria, no se sabe, y la norma no se cuenta.
+
+    25-11-2026 (HUS0000577566, FAMISANAR, tarea 52): con esto se sabe, antes de
+    armar el prompt, qué cláusula del contrato no se puede citar entre comillas.
+    """
+    dia = _como_fecha(primer_dia)
+    if dia is None or not texto:
+        return []
+    try:
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS as normas
+    except Exception:  # noqa: BLE001 - sin corpus no se sabe; el revisor ya lo avisa
+        return []
+    halladas: list[tuple[int, int, str]] = []
+    for pat, tipo_label in _PATRONES_DE_NORMA:
+        for m in pat.finditer(texto):
+            grupos = [g for g in m.groups() if g]
+            if len(grupos) < 2:
+                continue
+            numero, anio = grupos[0], grupos[1]
+            if len(anio) == 2:
+                anio = "20" + anio if int(anio) < 50 else "19" + anio
+            clave = _buscar_clave_norma(tipo_label[:3].lower(), numero, anio, normas)
+            ficha = (normas.get(clave) or {}) if clave else {}
+            if ficha.get("vigente") is not False:
+                continue
+            desde = _como_fecha(ficha.get("derogada_desde"))
+            if desde and dia >= desde:
+                halladas.append((m.start(), m.end(), f"{tipo_label} {numero} de {anio}"))
+    return sorted(halladas)
+
+
 def verificar_citas(
     dictamen_html: str,
     eps: Optional[str] = None,
