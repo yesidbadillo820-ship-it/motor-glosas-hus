@@ -54,8 +54,73 @@ ACTOR_BOT = "radicador-rpa"
 # manda a «En espera de EPS».
 ESTADO_GLOSA_RADICADA = "RADICADA_EN_EPS"
 
+# El estado con que nace toda glosa: «recién recibida, esperando respuesta HUS»
+# (`/glosas/estados`). No es «radicada ante la entidad».
+ESTADO_GLOSA_RECIBIDA = "RADICADA"
+
 # Solo se radica lo que un humano dejó listo.
 ESTADO_GLOSA_EXIGIDO = "RESPONDIDA"
+
+
+def esta_radicada_ante_la_entidad(glosa: Any) -> bool:
+    """¿La respuesta de esta glosa ya se radicó ante la entidad? Con el robot o con
+    «Marcar radicada», la glosa queda en RADICADA_EN_EPS."""
+    return (getattr(glosa, "workflow_state", "") or "").strip().upper() == ESTADO_GLOSA_RADICADA
+
+
+def corregir_las_marcadas_a_mano(db: Any) -> int:
+    """Las glosas que «Marcar radicada» dejó en el estado con que nacen (tarea 50).
+
+    25-11-2026 (#9449, PROTEGER): el botón ponía `workflow_state = "RADICADA"`, el
+    estado de toda glosa recién recibida. La glosa ya radicada seguía en el reloj de
+    plazos: salía «crítica» en «Lo urgente de hoy», en Vencimientos, en el Inicio y
+    en los correos. Desde ese día el botón la deja en RADICADA_EN_EPS, como el robot.
+
+    Las que ya se marcaron se corrigen aquí: estado de trabajo RADICADA, con la fecha
+    y el autor de la radicación, que solo pone el botón (el robot no pone el autor y
+    deja la glosa en RADICADA_EN_EPS). Cada una queda en la auditoría, y la segunda
+    pasada ya no encuentra nada. Devuelve cuántas corrigió.
+    """
+    from sqlalchemy import func
+
+    from app.repositories.audit_repository import AuditRepository
+
+    filas = (
+        db.query(GlosaRecord)
+        .filter(func.upper(func.trim(GlosaRecord.workflow_state)) == ESTADO_GLOSA_RECIBIDA)
+        .filter(GlosaRecord.radicado_en.isnot(None))
+        .filter(GlosaRecord.radicado_por.isnot(None))
+        .all()
+    )
+    for g in filas:
+        g.workflow_state = ESTADO_GLOSA_RADICADA
+    if not filas:
+        return 0
+    db.commit()
+    auditoria = AuditRepository(db)
+    for g in filas:
+        auditoria.registrar(
+            usuario_email="motor",
+            usuario_rol="SISTEMA",
+            accion="ESTADO_CORREGIDO",
+            tabla="historial",
+            registro_id=g.id,
+            campo="workflow_state",
+            valor_anterior=ESTADO_GLOSA_RECIBIDA,
+            valor_nuevo=ESTADO_GLOSA_RADICADA,
+            detalle=(
+                f"Marcada radicada por {g.radicado_por} (radicado {g.numero_radicado or 'sin número'}"
+                "): el botón la había dejado como recién recibida, y el reloj de plazos la "
+                "seguía contando (25-11-2026)."
+            ),
+            ip="motor",
+        )
+    logger.info(
+        f"[RADICACION] {len(filas)} glosa(s) marcadas radicadas a mano pasan a "
+        f"{ESTADO_GLOSA_RADICADA}: el reloj de plazos ya no las cuenta"
+    )
+    return len(filas)
+
 
 # Cuántas veces se deja que una fila vuelva a la cola tras una caída temprana
 # del bot. A la tercera deja de rebotar y la mira una persona: si un PC se

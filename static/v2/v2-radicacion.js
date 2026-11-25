@@ -22,7 +22,7 @@
   var MODOS = {
     ROBOT: ['Portal con robot', 'El robot del PC lo radica desde el libro, con su piloto.'],
     PERSONA: ['Portal con persona', 'El portal pide captcha o token: lo radica una persona desde el libro.'],
-    CORREO: ['Por correo', 'Se radica por correo con el paquete (el envío desde el motor es la R2).'],
+    CORREO: ['Por correo', 'Se radica por correo con el paquete. Al abrir la entidad, el motor dice a quién, el asunto y el texto (el envío desde el motor es la R2).'],
     PORTAL: ['Portal sin robot', 'Se radica a mano en el portal de la entidad.'],
     FISICO: ['Físico', 'Se radica en físico.'],
     SIN_DEFINIR: ['Sin canal en la ficha', 'La ficha de entidades no dice por dónde: complétela en la Suite.'],
@@ -53,6 +53,78 @@
       // la antigua CAJACOPI; en PPL manda el NIT). Va donde antes salía la duda.
       (c.nota ? '<div class="v2-tenue rd-donde rd-nota">' + esc(c.nota) + '</div>' : '') +
       (donde ? '<div class="v2-tenue rd-donde">' + esc(donde) + '</div>' : '');
+  }
+
+  // 25-11-2026 (FAMISANAR, P-160). Yesid: «famisanar es radicar ya y por correo… la
+  // IA que nos tiene que decir respecto a esto». La pantalla decía «Por correo» y
+  // nada más. Ahora dice a quién, el asunto con el GI, el texto con las facturas y
+  // los valores de las calificadas LISTO, y los adjuntos
+  // (app/data/correo_de_respuesta_de_glosas.json). El motor no envía nada.
+  function lasFacturas(listas) {
+    var f = [];
+    listas.forEach(function (g) { if (g.factura && f.indexOf(g.factura) < 0) f.push(g.factura); });
+    return f.length < 2 ? f.join('') : f.slice(0, -1).join(', ') + ' y ' + f[f.length - 1];
+  }
+
+  function pesos(v) {
+    return '$ ' + V2.num(v);
+  }
+
+  function conLosDatos(plantilla, gi, listas) {
+    var glosado = 0;
+    var aceptado = 0;
+    listas.forEach(function (g) {
+      glosado += Number(g.valor) || 0;
+      aceptado += Number(g.aceptado) || 0;
+    });
+    return String(plantilla || '')
+      .split('{gi}').join(gi || 'GI-__-____-2026')
+      .split('{facturas}').join(lasFacturas(listas) || '[sin facturas calificadas LISTO]')
+      .split('{glosado}').join(pesos(glosado))
+      .split('{aceptado}').join(pesos(aceptado));
+  }
+
+  function correoHtml(cr, listas) {
+    if (!cr) return '';
+    return '<section class="v2-caja rd-correo"><h3 class="v2-seccion-titulo">Así se manda el correo · ' + esc(cr.etapa || '') + '</h3>' +
+      '<p class="v2-tenue">El motor no lo envía: cópielo en su correo. Lleva las ' + V2.num(listas.length) +
+      ' glosa(s) calificadas LISTO de arriba. Sale de ' + esc(cr.fuente || 'el registro de decisiones') + '.</p>' +
+      (listas.length ? '' : '<p class="rd-correo-aviso">⚠️ No hay calificadas LISTO: el texto queda sin facturas.</p>') +
+      '<dl class="rd-correo-datos">' +
+      '<dt>Desde</dt><dd>' + esc(cr.desde || '') + '</dd>' +
+      '<dt>Para</dt><dd><span id="rd-correo-para">' + esc((cr.para || []).join('; ')) + '</span> ' +
+      '<button type="button" class="v2-btn-fila" data-copiar="rd-correo-para">Copiar</button></dd>' +
+      '<dt><label for="rd-correo-gi">GI</label></dt><dd><input id="rd-correo-gi" class="v2-input" placeholder="GI-__-____-2026" autocomplete="off"> ' +
+      '<span class="v2-tenue">Va en el asunto y en el texto. Lo pone usted: el motor no lo inventa.</span></dd>' +
+      '<dt>Asunto</dt><dd><span id="rd-correo-asunto"></span> <button type="button" class="v2-btn-fila" data-copiar="rd-correo-asunto">Copiar</button></dd>' +
+      '<dt>Texto</dt><dd><pre id="rd-correo-texto" class="rd-correo-texto"></pre> <button type="button" class="v2-btn-fila" data-copiar="rd-correo-texto">Copiar</button></dd>' +
+      '<dt>Adjuntos</dt><dd>' + esc(cr.adjuntos || '') + '</dd>' +
+      '</dl></section>';
+  }
+
+  function prenderElCorreo(div, cr, listas) {
+    if (!cr) return;
+    var gi = div.querySelector('#rd-correo-gi');
+    var pintar = function () {
+      var v = (gi.value || '').trim().toUpperCase();
+      div.querySelector('#rd-correo-asunto').textContent = conLosDatos(cr.asunto, v, listas);
+      div.querySelector('#rd-correo-texto').textContent = conLosDatos(cr.texto, v, listas);
+    };
+    gi.oninput = pintar;
+    pintar();
+    div.querySelectorAll('[data-copiar]').forEach(function (b) {
+      b.onclick = function () {
+        var texto = div.querySelector('#' + b.getAttribute('data-copiar')).textContent;
+        try {
+          navigator.clipboard.writeText(texto).then(
+            function () { V2.aviso('Copiado.', 'ok'); },
+            function () { V2.aviso('El navegador no dejó copiar: seleccione el texto.', 'error'); }
+          );
+        } catch (e) {
+          V2.aviso('El navegador no dejó copiar: seleccione el texto.', 'error');
+        }
+      };
+    });
   }
 
   function libroHtml(l) {
@@ -145,8 +217,10 @@
               '</td><td>' + esc(g.en_el_libro ? g.en_el_libro.toLowerCase().replace(/_/g, ' ') : '—') + '</td></tr>';
           }).join('') +
           '</tbody></table>' + (gl.length >= d.tope ? '<p class="v2-tenue fx-nota">Se muestran las primeras ' + V2.num(d.tope) + '.</p>' : '') +
-          '</section>';
+          '</section>' +
+          (c.modo === 'CORREO' ? correoHtml(c.correo_de_respuesta, listas) : '');
         V2.pintarIconos(div);
+        if (c.modo === 'CORREO') prenderElCorreo(div, c.correo_de_respuesta, listas);
         var bz = div.querySelector('#rd-zip');
         if (bz) bz.onclick = function () { bajarPaquete(bz, ent.entidad, listas); };
         var bl = div.querySelector('#rd-libro');

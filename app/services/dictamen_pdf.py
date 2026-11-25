@@ -1013,5 +1013,12 @@ def generar_pdf_consolidado(
 
 
 def nombre_archivo_consolidado(factura: str) -> str:
-    limpio = re.sub(r"[^A-Za-z0-9_-]", "", str(factura or "")) or "sin-factura"
-    return f"respuesta-consolidada-{limpio}.pdf"
+    """El nombre del PDF de la factura: su número (`HUS0000577566.pdf`).
+
+    25-11-2026: decía `respuesta-consolidada-HUS…pdf`, y había que cambiarlo a mano
+    antes de mandarlo. FAMISANAR lo recibe con el número de la factura (P-160, el
+    correo del 06-11-2026 que mostró Yesid), y así va también en la carpeta del GI
+    (OT-10, `HUS<n>.pdf`).
+    """
+    limpio = re.sub(r"[^A-Za-z0-9_-]", "", str(factura or ""))
+    return f"{limpio}.pdf" if limpio else "respuesta-consolidada-sin-factura.pdf"

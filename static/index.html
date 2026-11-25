@@ -9410,7 +9410,12 @@ function iniciarNarracion(traceId){
     panel.setAttribute('role', 'status');
     panel.setAttribute('aria-live', 'polite');
     var _prev = document.getElementById('pa-preview-vivo');
-    var _deteccion = (_prev && _prev.classList.contains('active')) ? _prev.querySelector('.pa-prev-card') : null;
+    // 25-11-2026 (tarea 51, HUS0000577566): solo si el recuadro es del texto que se
+    // va a analizar. En «Analizar todos» copiaba el del concepto anterior: el
+    // recuadro se pone al día 450 ms después de cargar el concepto.
+    var _alDia = !!_prev && typeof _paClaveActual === 'function'
+      && _prev.getAttribute('data-clave') === _paClaveActual();
+    var _deteccion = (_prev && _alDia && _prev.classList.contains('active')) ? _prev.querySelector('.pa-prev-card') : null;
     // 06-10-2026 (etapa 7): dentro de «Analizar todos», cuál concepto es.
     var _lote = (window._lote && window._lote.activo && window._lote.actual) ? window._lote : null;
     panel.innerHTML = '<div class="res-espera-titulo"><span class="res-espera-giro" aria-hidden="true"></span>'
@@ -14869,6 +14874,14 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       continue;
     }
     await new Promise(function(r){ setTimeout(r, 300); });
+    // 25-11-2026 (tarea 51, HUS0000577566): el recuadro «Lo que el motor leyó en
+    // la glosa» se pone al día con ESTE concepto antes de analizarlo. Esperaba
+    // 450 ms (`paPreviewLiveDebounced`) y el lote arrancaba a los 300: la espera
+    // mostraba el concepto anterior. Lo que se analiza siempre fue lo de la caja.
+    if(typeof paPreviewLive === 'function'){
+      if(typeof _paPreviewTimer !== 'undefined' && _paPreviewTimer) clearTimeout(_paPreviewTimer);
+      try{ await paPreviewLive(); }catch(_){ /* sin el recuadro, se analiza igual */ }
+    }
     // 06-10-2026 (etapa 7): ya no sale un aviso por concepto que se borra
     // solo; el tablero de la izquierda dice cuál va y cómo va cada uno.
     _L.actual = n;
@@ -39168,6 +39181,14 @@ function paPreviewLiveDebounced(){
   _paPreviewTimer = setTimeout(paPreviewLive, 450);
 }
 
+// El texto que hay ahora en la caja y la entidad: la clave del recuadro «Lo que el
+// motor leyó en la glosa» (25-11-2026, tarea 51).
+function _paClaveActual(){
+  const ta = document.getElementById('f-glosa');
+  const epsSel = document.getElementById('eps-sel');
+  return ((ta && ta.value) || '').trim() + '\u0001' + (epsSel ? epsSel.value : '');
+}
+
 // 06-10-2026 (plan de estética, etapa 9): el recuadro de la «detección
 // automática» vive arriba en la zona del resultado, y el primer resultado lo
 // borraba (la zona se reescribe entera): desde la segunda glosa de la sesión
@@ -39227,8 +39248,14 @@ async function paPreviewLive(){
     }
     // Mientras contestaba, la glosa se cambió por una pregunta a los PDF.
     if(typeof paDebePreguntar === 'function' && paDebePreguntar()){ _paLastPreviewText = ''; return; }
+    // 25-11-2026 (tarea 51, HUS0000577566): si mientras contestaba la caja cambió
+    // de texto (el lote ya cargó el concepto siguiente), la respuesta es de otro
+    // concepto y no se pinta. El recuadro guarda de qué texto es
+    // (`_paClaveActual`, que lee la espera de `iniciarNarracion`).
+    if((ta.value || '').trim() + '\u0001' + (epsSel ? epsSel.value : '') !== clave) return;
     paRenderPreview(d);
     panel.classList.add('active');
+    if(typeof panel.setAttribute === 'function') panel.setAttribute('data-clave', clave);
   }catch(e){ /* silencioso, no rompe la UI */ }
 }
 

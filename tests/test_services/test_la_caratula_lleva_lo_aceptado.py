@@ -273,7 +273,8 @@ def _glosa(db, **kw):
         valor_aceptado=0.0,
         etapa="OBJECION",
         estado="RESPONDIDA",
-        workflow_state="RADICADA",
+        # Como la deja «Marcar radicada» desde el 25-11-2026 (tarea 50).
+        workflow_state="RADICADA_EN_EPS",
         numero_radicado="NG-454-68001",
         creado_en=ahora_utc(),
     )

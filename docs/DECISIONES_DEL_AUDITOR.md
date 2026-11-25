@@ -944,6 +944,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
       el dato.
 
     → *Sin preguntar:* así.
+  - *25-11-2026, lo propuso Claude (HUS0000577566, el bicarbonato del concepto
+    37):* la fila 974, SODIO BICARBONATO, financia «… FORMAS FARMACÉUTICAS NO
+    EFERVESCENTES». Una presentación inyectable (ampolla, vial, «inyectable») no es
+    efervescente: con eso en la factura, el motor la afirma con su fila, sin IA.
+    Una tableta, o lo que diga «efervescente», sigue para la IA con el dato. Solo
+    esa condición: las demás filas con condición siguen como en P-253.
+  - *25-11-2026, lo propuso Claude (MG-29):* si la IA recibió la fila y el escrito
+    no la nombra, queda NO LISTO.
 - **G-61 · Trabajar toda la noche en todo el motor.** Yesid, 24-11-2026, al salir:
   «trabaja toda la noche, implementando mejoras visuales de automatizacion de
   correciones de todo no pares y tienes permiso para todo confio en tus
@@ -3578,6 +3586,24 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   anexo tarifario del contrato. Que en ese anexo una consulta vaya con tarifa
   propia ($254.500 para la 890202) y no con SOAT −5 % es lo que pacta el
   anexo, y el renglón manda sobre la modalidad general del contrato.
+  - *25-11-2026, lo comprobó Claude con el contrato y los anexos que mandó Yesid
+    (`FAMISANAR_PARA_CLAUDE_20261125_1623.zip`, del share):*
+    - El **Anexo 3.0 firmado** no trae pesos para los CUPS que van por UVB. Dice
+      «SOAT UVB VIGENTE −5 %, se aplican las condiciones establecidas en el manual
+      tarifario SOAT vigente». Igual el Excel de anexos de FAMISANAR.
+    - La **propuesta** lo pasa a pesos con la UVB de 2026 ($ 12.110) y redondea a la
+      centena. Por ejemplo, el 890602: 52,99 UVB son $ 641.700, y con el −5 % quedan
+      $ 609.600.
+    - Lo que se cita del contrato en una glosa de tarifa es la **cláusula CUARTA –
+      TARIFAS**: «El valor por pagar al PRESTADOR por concepto de los servicios aquí
+      establecidos corresponde a lo definido en el Anexo - Tarifas y Servicios y en
+      el Anexo Tarifas Medicamentos…».
+    - La **SEXTA** es la del trámite de facturación, glosas, pago y devoluciones. Es
+      real, pero nombra las Res. 3047 de 2008, 4331 de 2012 y 2275 de 2023, y no
+      sirve para defender una tarifa.
+    - Lo de agosto en el share no es un anexo nuevo: Contratación reenvió el
+      06-08-2026 el mismo juego de abril «como soporte para defendernos de la
+      glosa».
 
 - **MG-14 · Cada glosa de soportes recibe la plantilla de su documento, y
   ninguna que cite una norma ya derogada.** Yesid probó en «Analizar glosa»
@@ -4026,7 +4052,56 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     cuadro (de dónde salen los valores, qué es «sin responder», qué es «sin dato»).
     Yesid, 25-11-2026, con la foto de ese párrafo en la muestra: «quitale este
     parrafo».
+  - *25-11-2026, lo propuso Claude:* el PDF de la factura se llama con su número
+    (`HUS0000577566.pdf`), como lo recibe FAMISANAR (P-160) y como va en la carpeta
+    del GI (OT-10). Antes era `respuesta-consolidada-HUS….pdf`.
   *(25-11-2026 · chat de ese día)*
+- **MG-28 · Lo facturado por debajo de lo pactado lo escribe el motor, sin IA.**
+  Claude le preguntó, con el TA0201 de la HUS0000577566 (FAMISANAR; facturado
+  $ 522.000, pactado $ 609.600): «Cuando lo facturado está POR DEBAJO de lo pactado
+  (…), escribe la IA, y por eso salió con errores. ¿Qué hace el motor en ese caso?».
+  Yesid, 25-11-2026: «Lo escribe el motor (Recomendado)».
+  - → *Sin preguntar:* con la tarifa pactada leída del anexo del contrato que regía
+    el día del servicio, lo facturado leído (no supuesto) y la fecha del servicio
+    del RIPS, el motor escribe el escrito: la cuenta (pactado, facturado, lo que
+    reconoció la entidad), «NO EXISTE, POR TANTO, MAYOR VALOR COBRADO», el desglose
+    aritmético que se le pide a la entidad, los arts. 871 del C. de Co. y 1602 del
+    C. C., y el levantamiento y el pago de lo objetado. Son las mismas condiciones
+    del texto fijo de «coincide exacto» (01-10-2026). Sin alguna de ellas, escribe
+    la IA, como antes. Lo facturado por encima de lo pactado lo sigue decidiendo el
+    auditor.
+  *(25-11-2026 · chat de ese día · `app/services/glosa_service.py`,
+  `generar_texto_tarifa_por_debajo` ·
+  `bitacora/2026-11-25_1550_famisanar-x2-del-17-11-y-como-se-manda-su-correo.md`)*
+- **MG-29 · Lo que la IA no puede dejar en un escrito, y el motor frena solo.**
+  Yesid, 25-11-2026, con el lote de la HUS0000577566: «como se supone que yo no se
+  nada si estuviera en estos mismos momentos trabajando en el motor hubiera enviado
+  eso que salio a la entidad, entonces como saber que si efectivamente estaba mal sin
+  tener que copiar 43 conceptos». *Lo propuso Claude y lo hizo el 25-11 (falta que
+  Yesid lo vea en un lote de verdad).* Siguen la regla de MP-13 («Frenar, no
+  corregir», Yesid, 28-10): el escrito queda NO LISTO con el motivo en una frase, y
+  el texto no se toca.
+  - **La cláusula del contrato que nombra una norma que ya no regía** el primer día
+    de la atención no se le da a la IA para citarla entre comillas: va con su número
+    y su tema, sin el texto. Así se colaba la SEXTA de FAMISANAR (la del trámite,
+    con las Res. 3047 de 2008, 4331 de 2012 y 2275 de 2023) en el TA0201 y en el
+    CO0701. Con las cláusulas semilla y la fecha de esa factura quedan sin texto 4
+    de 29: FAMISANAR Sexta y Quinta, Dispensario Tercera parágrafo 8 y SALUD MIA
+    Novena parágrafo sexto.
+  - **El código que el escrito le atribuye a la entidad** («la EPS aplicó el código
+    SOAT 39130») y la glosa no trae. El 39130 no lo inventó la IA: el motor se lo dio
+    en la homologación CUPS → SOAT (es el SOAT del mismo servicio que el 890602). Lo
+    falso era decir que lo aplicó la entidad.
+  - **El código que no sale de ninguna parte**: ni de la glosa, ni de los soportes
+    leídos, ni de lo que el motor le dio a la IA.
+  - **El «documento solicitado»** en una glosa de tarifa o de cobertura que no pide
+    ningún documento.
+  - **La fila del Anexo 1 que el motor le dio a la IA** (P-253) y que el escrito no
+    nombra.
+  - Ninguno salió en los 22 papeles reales ni en los 11 dictámenes con defectos del
+    juego dorado.
+  *(25-11-2026 · chat de ese día · `app/services/frenos_del_escrito.py`,
+  `glosa_ia_prompts.clausulas_que_se_pueden_citar`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -7958,7 +8033,8 @@ inventes ni lo des por hecho».
   - *Falta saber:* si cada gestor envía desde su propio buzón (abril:
     `glosashus09@sinacsc.com`; noviembre: `radicadevoluciones@sinacsc.com`), lo que
     haría la clave del correo una por gestor (PRI-12), y qué era el PNG del envío de
-    abril.
+    abril. *25-11:* el correo a FAMISANAR del 06-11 (GI-33-5678-2026) salió de
+    `glosashus09@`. Va en P-160.
 - **PRI-27 · Primero las EPS; las aseguradoras no se tramitan por ahí.** Yesid,
   25-11-2026, cuando se iba a radicar la de SURA ARL (HUS0000574652): «vamos a dejar
   esa de sura para despues esas de aseguradoras no se van a tramitar por hay entonces
@@ -8904,6 +8980,39 @@ aquí y pasa a su frente.
     Las devoluciones van a `respuestadevoluciones@famisanar.com.co`.
     FAMISANAR sí registra glosas del HUS en SIIFA: hay que mirar cada factura
     allá.
+  - **Lo de FAMISANAR de arriba quedó corregido el 25-11-2026** con la foto que
+    mandó Yesid del correo del 06-11 (GI-33-5678-2026). Así se manda la glosa inicial
+    de FAMISANAR (lo mostró Yesid; no es una frase suya):
+    - **sale del buzón del gestor**, `glosashus09@sinacsc.com`, y no de
+      `radicadevoluciones@`;
+    - **va a cuatro direcciones:** `respuestaglosas@famisanar.com.co`,
+      `auditoriactasintra@famisanar.com.co`, `respaldo.glosas@famisanar.com.co` y
+      `notificacion.glosas@famisanar.com.co`;
+    - **el asunto:** «NOTIFICACION RESPUESTA GLOSA INICIAL FAMISANAR <GI>»;
+    - **el texto:** «Cordial saludo, / Señores FAMISANAR EPS, / De acuerdo al asunto
+      me permito remitir la respuesta de la E.S.E. Hospital Universitario de
+      Santander a las glosas iniciales de las facturas <facturas> (<GI>), con el
+      trámite de objeción de cada factura. / Valor glosado: $ <total>. Valor
+      aceptado: $ 0. / Quedo atento.»;
+    - **los adjuntos:** un PDF por factura, con el número de la factura por nombre
+      (`HUS0000568718.pdf`), sin .zip y sin el oficio GI. Desde MG-27 (25-11) el PDF
+      es el del motor y no el trámite de objeción de DGH.
+  - *Lo dedujo Claude, sin confirmar:* el GI-33 sale del buzón `glosashus09@`, y los
+    GI-19 y GI-30 de octubre salieron de `radicadevoluciones@`. Puede ser que cada
+    gestor mande desde su buzón y con su serie de GI (va con PRI-26).
+  - **25-11-2026, el motor lo dice.** Yesid: «famisanar es radicar ya y por correo
+    al dia de hoy la IA que nos tiene que decir respecto a esto». La pantalla
+    «Radicar respuestas por entidad» decía «Por correo» y nada más: la ficha de
+    entidades no trae las direcciones. *Lo propuso Claude, y así quedó:* al abrir
+    FAMISANAR, el motor dice desde dónde, a quién, el asunto con el GI (lo pone el
+    gestor), el texto con las facturas calificadas LISTO y sus valores, y los
+    adjuntos, con un botón para copiar cada uno
+    (`app/data/correo_de_respuesta_de_glosas.json`). No envía nada. La ficha de
+    entidades no se tocó.
+  - **25-11-2026, el paquete de esa pantalla bajaba el escrito viejo.** Armaba el
+    PDF con el dictamen de la glosa del libro (en la HUS0000577566, el del 17-11),
+    y no con las respuestas de sus conceptos, que sí bajaba la Bandeja (PN-82).
+    Desde ese día los dos bajan el mismo, con el número de la factura por nombre.
 
   *Mientras tanto:* contestar así. Falta que Yesid lo confirme, y decir si se
   completa la ficha de entidades con esto.
@@ -11532,6 +11641,9 @@ Claude; nada está aprobado.
   «Analizar glosa» con escritos reales · decide Yesid)*
   → *13-11-2026:* para el punto 1, Yesid escogió «Dejarlo así» (PN-39).
   El punto 2, los papeles que ya salieron, sigue abierto.
+  → *25-11-2026:* el botón «PDF radicable» de la Bandeja también pregunta antes, con
+  las mismas palabras y hasta tres motivos. Lo bajaba sin decir nada (HUS0000577566,
+  con su TA0201 NO LISTO).
 - **P-211 · Tarifarios del share: el mismo CUPS con varios precios, y las
   resoluciones de 2022 a 2025.** Salió al pasar por el lector de tarifas
   del motor las muestras reales que Yesid subió el 27-10-2026

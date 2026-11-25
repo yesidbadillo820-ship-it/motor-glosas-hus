@@ -4793,6 +4793,124 @@ def _bloqueos_para_radicar(dictamen: str, verificacion_citas=None) -> list[str]:
     return vistos
 
 
+def _recuadro_del_freno(titulo: str, cuerpo_html: str) -> str:
+    """El recuadro rojo de un freno, como los de los demás frenos del final.
+
+    Sin la palabra «argumentación» ni «código glosa»: con ellas el papel que se
+    radica (`quitar_cuadros_de_trabajo`) toma el recuadro por el escrito y no lo quita.
+    """
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#991b1b;margin:0 0 8px 0;">{titulo}</h4>'
+        f'<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">{cuerpo_html}</p>'
+        "</div>"
+    )
+
+
+def _con_los_frenos_del_escrito(
+    dictamen: str,
+    *,
+    texto_glosa: str,
+    fuentes: str,
+    codigo: str,
+    filas_del_plan: list[tuple[int, str]],
+    correcciones: list[str],
+) -> str:
+    """El dictamen con el recuadro de cada freno del escrito de la IA que salió.
+
+    25-11-2026 (HUS0000577566, FAMISANAR; tarea 55). Los de `frenos_del_escrito`:
+    el código que no sale de ninguna parte, el que se le atribuye a la entidad sin
+    estar en su glosa, el documento que la glosa no pide y la fila del plan que el
+    escrito no nombra. No tocan el escrito; cada uno deja NO LISTO con su motivo y
+    lo anota en `correcciones`.
+    """
+    from html import escape
+
+    from app.services import frenos_del_escrito as F
+
+    escrito = _todo_el_escrito(dictamen)
+    recuadros: list[str] = []
+
+    codigos = F.codigos_sin_fuente(escrito, fuentes)
+    if codigos:
+        lista = ", ".join(codigos)
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_CODIGO_SIN_FUENTE,
+                f"El escrito nombra {'los códigos' if len(codigos) > 1 else 'el código'} "
+                f"{escape(lista)}, y no {'salen' if len(codigos) > 1 else 'sale'} en la "
+                "glosa, ni en los soportes que se leyeron, ni en lo que el motor le dio a la "
+                "IA. La entidad lo busca, no lo encuentra y ratifica. <b>Quítelo, o "
+                "escriba el que trae la glosa o la factura, antes de radicar.</b>",
+            )
+        )
+        correcciones.append(
+            f"OJO: el escrito nombra {lista}, que no sale de la glosa ni del expediente. "
+            "El dictamen quedó marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] código sin fuente: {lista}")
+
+    # El 39130 del TA0201: el motor se lo dio a la IA (es el SOAT del mismo servicio),
+    # y el escrito dijo que la EPS «aplicó un código SOAT diferente».
+    atribuidos = [c for c in F.codigos_que_le_atribuye(escrito, texto_glosa) if c not in codigos]
+    if atribuidos:
+        lista = ", ".join(atribuidos)
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_CODIGO_DE_LA_ENTIDAD,
+                f"El escrito dice que la entidad aplicó, liquidó o usó {escape(lista)}, y "
+                "su glosa no lo trae. Lo que hizo la entidad solo consta en su glosa. Si es "
+                "la homologación SOAT que el motor le dio a la IA, es el mismo servicio, "
+                "no un código distinto de la entidad. <b>Quite esa frase, o escríbala con "
+                "lo que dice la glosa, antes de radicar.</b>",
+            )
+        )
+        correcciones.append(
+            f"OJO: el escrito le atribuye a la entidad {lista}, que su glosa no trae. El "
+            "dictamen quedó marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] código atribuido a la entidad: {lista}")
+
+    frase = F.documento_que_nadie_pidio(escrito, texto_glosa, codigo)
+    if frase:
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+                f"El escrito dice «{escape(frase)}», y esta glosa no pide ningún documento: "
+                "objeta otra cosa. <b>Quite esa frase y conteste lo que la entidad "
+                "objeta.</b>",
+            )
+        )
+        correcciones.append(
+            "OJO: el escrito habla de un documento que la glosa no pide. El dictamen quedó "
+            "marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] documento que nadie pidió: {frase}")
+
+    faltan = F.filas_que_no_nombra(escrito, filas_del_plan)
+    if faltan:
+        lista = "; ".join(f"n.° {n} ({nombre})" for n, nombre in faltan)
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_FILA_QUE_NO_NOMBRA,
+                "El motor encontró lo objetado en el Anexo 1 de la Resolución 2765 de 2025 y "
+                f"se lo dio a la IA, pero el escrito no nombra la fila: {escape(lista)}. Sin "
+                "la fila, el escrito no muestra por qué está financiado. <b>Nómbrela con su "
+                "sección y su número, o vuelva a analizar.</b>",
+            )
+        )
+        correcciones.append(
+            f"OJO: el escrito no nombra la fila del Anexo 1 ({lista}). El dictamen quedó "
+            "marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] fila del plan sin nombrar: {lista}")
+
+    if not recuadros:
+        return dictamen
+    return dictamen.rstrip() + "".join(recuadros)
+
+
 def _avisos_de_soportes_no_leidos(
     dictamen: str, tiene_soportes: bool, texto_soportes: str, texto_glosa: str = ""
 ) -> tuple[bool, list[str]]:
@@ -11383,6 +11501,52 @@ def generar_texto_tarifa_match(
     )
 
 
+def generar_texto_tarifa_por_debajo(
+    codigo_glosa: str,
+    valor_objetado: float,
+    info_tarifa: dict,
+    cuenta_texto: str,
+) -> str:
+    """El escrito sin IA cuando lo facturado está POR DEBAJO de lo pactado (MG-28).
+
+    Yesid, 25-11-2026, a «¿qué hace el motor cuando lo facturado está por debajo de
+    lo pactado?»: «Lo escribe el motor». El TA0201 de la HUS0000577566 (FAMISANAR)
+    lo escribió la IA y salió con la cláusula de trámite del contrato y sus normas
+    derogadas, un «documento solicitado» que nadie pidió y un código SOAT que no
+    salía de ninguna parte.
+
+    Lo pactado, lo facturado y lo reconocido son los de `cuenta_texto`, la cuenta
+    comprobada del motor (`generador.tarifas.cuenta_de_tarifa`): el anexo del
+    contrato que regía el día del servicio y lo facturado leído, no supuesto. Las
+    mismas condiciones de la plantilla de «coincide exacto» (01-10-2026).
+    """
+    t = info_tarifa.get("tarifa") or {}
+    val_obj_fmt = f"$ {int(valor_objetado):,}".replace(",", ".")
+    eps = _nombre_visible(t.get("eps") or "") or "LA ENTIDAD PAGADORA"
+    _lo_que_se_pide = (
+        f"EL PAGO DE LOS {val_obj_fmt} OBJETADOS"
+        if valor_objetado and valor_objetado > 0
+        else "EL PAGO DEL VALOR OBJETADO"
+    )
+    desglose = (
+        f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {val_obj_fmt} OBJETADOS: EL VALOR "
+        "UNITARIO QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA. "
+        if valor_objetado and valor_objetado > 0
+        else ""
+    )
+    return (
+        f"ESE HUS NO ACEPTA LA GLOSA {codigo_glosa} INTERPUESTA POR {eps.upper()} "
+        f"POR VALOR DE {val_obj_fmt}. {cuenta_texto.strip()} "
+        "NO EXISTE, POR TANTO, MAYOR VALOR COBRADO: LO FACTURADO NO SUPERA LO QUE LAS "
+        f"PARTES PACTARON. {desglose}"
+        "LA ENTIDAD PAGADORA NO PUEDE DESCONOCER UNILATERALMENTE EL VALOR QUE ELLA MISMA "
+        "PACTÓ, POR APLICACIÓN DEL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO («LOS CONTRATOS "
+        "DEBERÁN CELEBRARSE Y EJECUTARSE DE BUENA FE») Y DEL ARTÍCULO 1602 DEL CÓDIGO "
+        "CIVIL («TODO CONTRATO LEGALMENTE CELEBRADO ES UNA LEY PARA LOS CONTRATANTES»). "
+        f"EN CONSECUENCIA, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y {_lo_que_se_pide}."
+    )
+
+
 def generar_texto_aceptacion_total(
     codigo_glosa: str = "", valor: str = "", servicio: str = ""
 ) -> str:
@@ -17144,26 +17308,63 @@ class GlosaService:
             # se cumple, contesta la IA y la cuenta la mira el auditor.
             from app.services.generador.tarifas import tarifa_pactada_comprobada
 
-            if (
+            _tarifa_comprobada = (
                 rec.get("accion") == "DEFENDER_TOTAL"
                 and pact > 0
                 and fact > 0
                 and not info_tarifa.get("facturado_asumido")
-                and abs(fact - pact) <= 1.0
                 and tarifa_pactada_comprobada(
                     info_tarifa, eps=str(data.eps or ""), fecha_servicio=_fecha_servicio
                 )
-            ):
-                val_obj_mt = 0.0
-                try:
-                    import re as _rem
+            )
+            val_obj_mt = 0.0
+            try:
+                import re as _rem
 
-                    sin_dec_m = _rem.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
-                    nums_m = _rem.findall(r"\d+", sin_dec_m)
-                    if nums_m:
-                        val_obj_mt = float("".join(nums_m))
-                except Exception:
-                    pass
+                sin_dec_m = _rem.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
+                nums_m = _rem.findall(r"\d+", sin_dec_m)
+                if nums_m:
+                    val_obj_mt = float("".join(nums_m))
+            except Exception:
+                pass
+            # MG-28 (25-11-2026, Yesid: «Lo escribe el motor»): lo facturado POR
+            # DEBAJO de lo pactado tampoco va a la IA. Con las mismas condiciones
+            # de arriba y, además, la fecha del servicio del RIPS (P-45): la cuenta
+            # afirma la vigencia del contrato. El texto lleva la cuenta comprobada
+            # del motor (`cuenta_de_tarifa`), la misma del párrafo de tarifa.
+            _cuenta_por_debajo = ""
+            if _tarifa_comprobada and fact < pact - 1.0 and _fecha_servicio_cierta is not None:
+                try:
+                    from app.services.generador.tarifas import cuenta_de_tarifa
+
+                    _cta_pd = cuenta_de_tarifa(
+                        info_tarifa,
+                        str(codigo_det or ""),
+                        eps=str(data.eps or ""),
+                        fecha_servicio=_fecha_servicio,
+                        valor_objetado=str(valor_raw or ""),
+                    )
+                    if (
+                        _cta_pd is not None
+                        and not _cta_pd.decide_el_auditor
+                        and "ES INFERIOR AL PACTADO" in _cta_pd.texto()
+                    ):
+                        _cuenta_por_debajo = _cta_pd.texto()
+                except Exception as _e_pd:  # noqa: BLE001 — sin la cuenta, contesta la IA
+                    logger.debug(f"[TARIFA-POR-DEBAJO] sin cuenta: {_e_pd}")
+            if _cuenta_por_debajo:
+                argumento_fijo = generar_texto_tarifa_por_debajo(
+                    codigo_glosa=codigo_det,
+                    valor_objetado=val_obj_mt,
+                    info_tarifa=info_tarifa,
+                    cuenta_texto=_cuenta_por_debajo,
+                )
+                tipo_glosa = "TARIFA_POR_DEBAJO_DE_LO_PACTADO"
+                logger.info(
+                    f"[AHORRO-IA] Facturado por debajo de lo pactado: pactado=${pact:,.0f} "
+                    f"facturado=${fact:,.0f} — plantilla fija usada (MG-28, 0 tokens)"
+                )
+            elif _tarifa_comprobada and abs(fact - pact) <= 1.0:
                 argumento_fijo = generar_texto_tarifa_match(
                     codigo_glosa=codigo_det,
                     valor_objetado=val_obj_mt,
@@ -17329,6 +17530,8 @@ class GlosaService:
                 "RATIFICADA": "DEFENDER_TOTAL",
                 "EXTEMPORANEA": "DEFENDER_TOTAL",
                 "TARIFA_MATCH_PERFECTO": "DEFENDER_TOTAL",
+                # MG-28 (25-11-2026): lo facturado está por debajo de lo pactado.
+                "TARIFA_POR_DEBAJO_DE_LO_PACTADO": "DEFENDER_TOTAL",
                 "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
                 "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
                 # Casos forzados (02-09-2026): la acción la fija _rcf.
@@ -17373,6 +17576,7 @@ class GlosaService:
                 "ACEPTADA_TOTAL",
                 "ACEPTADA_PARCIAL",
                 "TARIFA_MATCH_PERFECTO",
+                "TARIFA_POR_DEBAJO_DE_LO_PACTADO",
                 # Casos forzados: texto curado en Python, no se retoca.
                 "ACEPTADA_ERROR_FACTURA",
                 "ACEPTADA_FECHA_INVERTIDA",
@@ -18229,6 +18433,9 @@ class GlosaService:
                 # 14-10-2026 (batería b5dd0fd1, N06-C): ver `_con_las_unidades`.
                 facturado_es_unitario=bool((info_tarifa or {}).get("facturado_es_unitario")),
                 unidades=int((info_tarifa or {}).get("unidades") or 0),
+                # 25-11-2026 (tarea 52): el primer día de la atención, el mismo con
+                # que el revisor de citas mira las normas derogadas.
+                primer_dia_del_servicio=_primera_del_rips,
             )
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
@@ -21667,6 +21874,8 @@ class GlosaService:
                     # código principal; sin ella la sección decidía el contrato
                     # con la fecha de hoy.
                     fecha_hecho=_fecha_servicio,
+                    # 25-11-2026 (tarea 52): ver `clausulas_que_se_pueden_citar`.
+                    primer_dia_del_servicio=locals().get("_primera_del_rips"),
                     # 03-11-2026: las del texto del 17-09 de la factura de compra.
                     fecha_del_anexo=locals().get("_fecha_del_anexo"),
                     fecha_limite=locals().get("_fecha_limite"),
@@ -22327,6 +22536,41 @@ class GlosaService:
                     logger.warning(f"[CONTRATO-INVENTADO] {_detalle_sc[:300]}")
             except Exception as _e_sc3:  # noqa: BLE001 — sin el freno, como antes
                 logger.debug(f"[CONTRATO-INVENTADO] freno no aplicado: {_e_sc3}")
+
+            # ── Los frenos del escrito de la IA, sin IA (25-11-2026, tarea 55) ──
+            # HUS0000577566 (FAMISANAR): «LA EPS APLICÓ UN CÓDIGO SOAT DIFERENTE
+            # (CÓDIGO 39130)» —el 39130 se lo dio el motor: es el SOAT del mismo
+            # servicio—, «EL DOCUMENTO SOLICITADO» en una glosa de tarifa y el escrito
+            # sin la fila del Anexo 1 que el motor le dio a la IA. Frenan y no
+            # corrigen (`frenos_del_escrito`). Solo lo que escribió la IA.
+            if _escrito_de_la_ia:
+                try:
+                    from app.services.cobertura_pbs import filas_que_se_le_dieron
+
+                    # Lo que el escrito puede mostrar: la glosa, los soportes leídos y
+                    # lo que el motor le dio a la IA (el prompt y la tarifa).
+                    _fuentes_del_escrito = [
+                        texto_base,
+                        contexto_pdf,
+                        locals().get("user_prompt"),
+                        info_tarifa,
+                        locals().get("cups_verificado"),
+                    ]
+                    _filas_dadas = (
+                        filas_que_se_le_dieron(locals().get("texto_ia") or texto_base)
+                        if locals().get("_dato_del_plan")
+                        else []
+                    )
+                    dictamen = _con_los_frenos_del_escrito(
+                        dictamen,
+                        texto_glosa=texto_base,
+                        fuentes="\n".join(str(x or "") for x in _fuentes_del_escrito),
+                        codigo=str(codigo_det or ""),
+                        filas_del_plan=_filas_dadas,
+                        correcciones=_correcciones,
+                    )
+                except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
+                    logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
 
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y

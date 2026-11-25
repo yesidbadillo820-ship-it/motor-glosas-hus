@@ -218,7 +218,7 @@ def test_con_el_motivo_queda_radicada_y_el_motivo_en_el_motor(salida):
     assert s["ventana"] is None
     (e,) = s["enviados"]
     assert e["estado"] == 200 and e["pedido"]["motivo_sin_respuesta"] == MOTIVO
-    assert e["respuesta"]["workflow_state"] == "RADICADA"
+    assert e["respuesta"]["workflow_state"] == "RADICADA_EN_EPS"
     assert e["respuesta"]["observacion"] == f"Sin respuesta en el motor. Motivo: {MOTIVO}"
 
 

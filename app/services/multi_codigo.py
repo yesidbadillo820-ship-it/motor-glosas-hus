@@ -811,8 +811,13 @@ async def _generar_seccion_codigo(
     con_regla_del_auditor: bool = False,
     fecha_hecho=None,
     correcciones: list[str] | None = None,
+    primer_dia_del_servicio=None,
 ) -> str | None:
     """Genera el HTML de la sección de UN código adicional.
+
+    `primer_dia_del_servicio` (25-11-2026, tarea 52): el del RIPS, el mismo del
+    código principal. Con él la sección no recibe para citar la cláusula que nombra
+    una norma que ya no regía (`glosa_ia_prompts.clausulas_que_se_pueden_citar`).
 
     `correcciones` (12-11-2026): la lista de «lo que el motor corrigió» del
     escrito. Aquí se le anotan las palabras mal escritas que se arreglaron en
@@ -994,6 +999,7 @@ async def _generar_seccion_codigo(
         # La misma fecha del servicio del código principal: con ella, el mismo
         # contrato (o la misma nota de que no regía) en las dos secciones.
         fecha_hecho=fecha_hecho,
+        primer_dia_del_servicio=primer_dia_del_servicio,
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
@@ -1402,6 +1408,7 @@ async def generar_secciones_adicionales(
     fecha_del_anexo=None,
     fecha_limite=None,
     correcciones: list[str] | None = None,
+    primer_dia_del_servicio=None,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
 
@@ -1468,6 +1475,7 @@ async def generar_secciones_adicionales(
                 con_regla_del_auditor=con_regla_del_auditor,
                 fecha_hecho=fecha_hecho,
                 correcciones=correcciones,
+                primer_dia_del_servicio=primer_dia_del_servicio,
             )
         except Exception as e:
             logger.warning(f"[MULTI-CODIGO] {codigo}: falló la sección adicional: {e}")

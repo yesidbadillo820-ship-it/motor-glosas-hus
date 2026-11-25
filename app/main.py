@@ -1783,6 +1783,18 @@ async def lifespan(app: FastAPI):
             logger.warning(f"Seed de cláusulas falló (no crítico): {_e_cl}")
             db.rollback()
 
+        # ── Las marcadas radicadas a mano que quedaron como recibidas (25-11-2026) ──
+        # «Marcar radicada» las dejaba en RADICADA, el estado con que nace toda glosa,
+        # y el reloj de plazos las seguía contando (#9449, PROTEGER). Una sola vez
+        # cada una, con su renglón en la auditoría (`radicacion_eps`).
+        try:
+            from app.services.radicacion_eps import corregir_las_marcadas_a_mano
+
+            corregir_las_marcadas_a_mano(db)
+        except Exception as _e_rad:  # noqa: BLE001 — no impide arrancar
+            logger.warning(f"[RADICACION] no se corrigieron las marcadas a mano: {_e_rad}")
+            db.rollback()
+
         db.commit()
         logger.info("Base de datos inicializada correctamente")
     except Exception as e:

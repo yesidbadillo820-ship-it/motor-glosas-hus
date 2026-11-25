@@ -1027,8 +1027,11 @@
       mas.push({ k: 'reasignar', t: 'Reasignar', ico: 'usuario', delicada: true });
       mas.push({ k: 'eliminar', t: 'Eliminar (a la papelera)', ico: 'papelera', peligro: true, delicada: true });
     }
-    // 24-11-2026: el GI llega después de radicar (lo da el gestor).
-    if (editor && wf === 'RADICADA') principales.push({ k: 'carpeta-gi', t: 'Carpeta del GI', ico: 'descargar' });
+    // 24-11-2026: el GI llega después de radicar (lo da el gestor). 25-11-2026
+    // (tarea 50): radicada ante la entidad es RADICADA_EN_EPS, la del robot y la de
+    // «Marcar radicada». «RADICADA» es el estado con que nace toda glosa: el botón
+    // salía en las recién recibidas.
+    if (editor && wf === 'RADICADA_EN_EPS') principales.push({ k: 'carpeta-gi', t: 'Carpeta del GI', ico: 'descargar' });
     return { principales: principales, mas: mas };
   }
 
@@ -1338,15 +1341,42 @@
     });
   }
 
+  // La pregunta antes de bajar el PDF de un escrito NO LISTO (P-210), con hasta tres
+  // motivos; "" si el escrito no está NO LISTO. Las mismas palabras de «Analizar
+  // glosa» (static/index.html, imprimirDictamen).
+  function mensajeDelPdfNoListo(ver) {
+    if (!ver || ver.estado !== 'NO_LISTO') return '';
+    var motivos = (ver.motivos || [])
+      .map(function (m) {
+        return typeof m === 'string' ? m : (m && m.texto) || '';
+      })
+      .filter(Boolean)
+      .slice(0, 3);
+    return (
+      'Este escrito está NO LISTO PARA RADICAR' +
+      (motivos.length ? ':\n• ' + motivos.join('\n• ') : '.') +
+      '\n\nEl PDF le sirve para revisarlo, no para radicarlo. ¿Bajarlo de todas formas?'
+    );
+  }
+
   function hacer(cont, boton, f, k) {
     var c = f.caso;
     if (k === 'responder') {
       V2.ir('#/analizar?responder=' + encodeURIComponent(f.id));
     } else if (k === 'pdf') {
+      // P-210 (Yesid, 13-11-2026: «Dejarlo así»), también aquí (25-11-2026,
+      // HUS0000577566): el PDF de un escrito NO LISTO pregunta antes de bajarse y
+      // avisa que es para revisar, como en «Analizar glosa». La Bandeja lo bajaba
+      // sin decir nada, con la firma del hospital.
+      var noListo = mensajeDelPdfNoListo(f.veredicto);
+      if (noListo && !window.confirm(noListo)) return;
       boton.disabled = true;
       api('/glosas/' + f.id + '/dictamen.pdf', { blob: true })
         .then(function (r) {
           V2.bajar(r.blob, r.nombre || 'RESPUESTA_' + (c.factura || f.id) + '.pdf');
+          if (noListo) {
+            V2.aviso('PDF descargado. Es para revisarlo: el escrito está NO LISTO PARA RADICAR. Arréglelo antes de radicar.', 'aviso', 12000);
+          }
         })
         .catch(function (e) {
           V2.aviso(e.message, 'error');

@@ -338,7 +338,8 @@ def _glosa(db, **kw):
         valor_objetado=1012500,
         etapa="OBJECION",
         estado="RESPONDIDA",
-        workflow_state="RADICADA",
+        # Radicada ante la entidad: como la deja «Marcar radicada» desde el 25-11-2026.
+        workflow_state="RADICADA_EN_EPS",
         numero_radicado="NG-454-68001",
         creado_en=ahora_utc(),
     )
@@ -375,8 +376,15 @@ class TestLaRuta:
         log = db_session.query(AuditLogRecord).filter_by(accion="CARPETA_GI").one()
         assert log.valor_nuevo == GI and log.registro_id == g.id
 
-    def test_sin_radicar_no_se_arma(self, client, db_session, tmp_path):
-        g = _glosa(db_session, workflow_state="APROBADA")
+    @pytest.mark.parametrize(
+        "workflow",
+        # «RADICADA» es el estado con que nace toda glosa: la ruta lo tomaba por
+        # radicada ante la entidad (tarea 50, 25-11-2026).
+        ["APROBADA", "RADICADA"],
+        ids=["aprobada", "recien_recibida"],
+    )
+    def test_sin_radicar_no_se_arma(self, client, db_session, tmp_path, workflow):
+        g = _glosa(db_session, workflow_state=workflow)
         r = _subir(client, g.id)
         assert r.status_code == 409
         assert "radicada" in r.json()["detail"]
@@ -446,7 +454,7 @@ class TestLaBandeja:
         assert "blob: true" in bloque and "V2.bajar(" in bloque
 
     def test_el_boton_sale_solo_en_las_radicadas(self):
-        assert "wf === 'RADICADA') principales.push({ k: 'carpeta-gi'" in BANDEJA
+        assert "wf === 'RADICADA_EN_EPS') principales.push({ k: 'carpeta-gi'" in BANDEJA
         assert "k === 'carpeta-gi'" in BANDEJA
 
     def test_el_gi_no_se_inventa(self):
