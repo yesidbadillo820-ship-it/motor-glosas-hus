@@ -884,10 +884,29 @@ def _filas_axa(
 
 
 def _filas_mundial(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+    bot,
+    rutas: list[Path],
+    ruta_dgh: Path,
+    fecha: datetime,
+    servicios,
+    trazas,
+    avisos,
+    fuera: list[dict] | None = None,
 ) -> list[dict]:
-    """Las liquidaciones de SEGUROS MUNDIAL, todas juntas (varias por PDF)."""
-    reclamos = bot.leer_liquidaciones(rutas, avisos)
+    """Las liquidaciones de SEGUROS MUNDIAL, todas juntas (varias por PDF).
+
+    Las ratificaciones no van en el archivo (Yesid, 25-11-2026): salen en
+    «Para revisar» y en la hoja REVISAR."""
+    ratificadas: list[dict] = []
+    reclamos = bot.leer_liquidaciones(rutas, avisos, ratificadas)
+    if fuera is not None:
+        fuera.extend(bot.trazas_de_ratificadas(ratificadas))
+    if not reclamos and ratificadas:
+        raise ValueError(
+            "El PDF solo trae ratificaciones de MUNDIAL ("
+            + ", ".join(r["factura"] for r in ratificadas)
+            + "): no hay glosas nuevas para el OBJECIONES. Se trabajan como ratificadas."
+        )
     objeciones = bot.objeciones_de(reclamos)
     if not objeciones:
         return []
@@ -941,6 +960,9 @@ _FACTURAS_EN_EL_AVISO = 10
 # Las entidades cuyo bot sabe leer el archivo de errores de DGH (la hoja
 # VALIDACIONIMPORTACION) para poner el tope del copago. 23-11-2026: FAMISANAR.
 CON_ERRORES_DGH = frozenset({"famisanar"})
+# Las que pueden dejar renglones de la entidad fuera del archivo, a la vista en
+# «Para revisar»: FAMISANAR (DGH-19) y MUNDIAL (las ratificaciones, 25-11-2026).
+CON_FUERA = frozenset({"famisanar", "mundial"})
 
 
 def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
@@ -1088,10 +1110,15 @@ def procesar(
             raise ErrorObjeciones(str(exc)) from exc
 
         trazas: list[dict] = []
-        # Los renglones de la entidad que no van en el archivo (DGH-19): se
-        # muestran en «Para revisar» y en la hoja REVISAR.
+        # Los renglones de la entidad que no van en el archivo (los dobles de
+        # FAMISANAR, DGH-19, y las ratificaciones de MUNDIAL): se muestran en
+        # «Para revisar» y en la hoja REVISAR.
         fuera: list[dict] = []
-        extra = {"errores": rutas_errores, "fuera": fuera} if entidad.id in CON_ERRORES_DGH else {}
+        extra: dict[str, Any] = {}
+        if entidad.id in CON_ERRORES_DGH:
+            extra["errores"] = rutas_errores
+        if entidad.id in CON_FUERA:
+            extra["fuera"] = fuera
         try:
             filas = _ARMADORES[entidad.id](
                 bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos, **extra

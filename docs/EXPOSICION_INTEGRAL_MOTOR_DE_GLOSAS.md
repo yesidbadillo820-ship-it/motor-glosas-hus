@@ -2507,7 +2507,7 @@ Cada fila es un archivo de `app/services/`, con su tamaño en renglones y la pri
 | `normativa_completa` | 4158 | normativa_completa.py — Biblioteca comprehensiva de normativa colombiana ========================================================================= Base de conocimiento para consulta de auditores y motor de respuestas a glosas. |
 | `normativa_grafo` | 290 | normativa_grafo.py — Foundation del Knowledge Graph de normativa. |
 | `notificaciones_usuario` | 182 | Notificaciones consolidadas del usuario logueado (Ronda 25). |
-| `objeciones_dgh_service` | 1248 | Objeciones para DGH — armar el archivo de cargue desde la aplicación. |
+| `objeciones_dgh_service` | 1275 | Objeciones para DGH — armar el archivo de cargue desde la aplicación. |
 | `oficio_devolucion_pdf` | 485 | PDF del oficio de devolución de pre-auditoría (DEV-PRE-AUD-####-AAAA). |
 | `pagador_normalizer` | 183 | Normaliza el nombre de la EPS / entidad pagadora. |
 | `palabras_mal_escritas` | 172 | Las palabras del escrito que la IA escribió mal. |
@@ -2707,7 +2707,7 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `organizar_objeciones_emssanar` | 1056 | organizar_objeciones_emssanar.py — Arma el Excel OBJECIONES (cargue DGH) desde los PDFs de objeción de EMSSANAR ("Objeción a Factura N° HUS..." generados por ripslink.app). |
 | `organizar_objeciones_familiar` | 1038 | organizar_objeciones_familiar.py — Objeciones de FAMILIAR → OBJECIONES (DGH). |
 | `organizar_objeciones_famisanar` | 1712 | organizar_objeciones_famisanar.py — Arma las objeciones de FAMISANAR en el formato de trabajo de 16 columnas (hoja OBJECIONES). |
-| `organizar_objeciones_mundial` | 1197 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
+| `organizar_objeciones_mundial` | 1300 | organizar_objeciones_mundial.py — Liquidación SOAT de SEGUROS MUNDIAL (PDF) → OBJECIONES (DGH). |
 | `organizar_objeciones_mutual` | 809 | organizar_objeciones_mutual.py — Objeciones de MUTUAL SER → Excel OBJECIONES (DGH). |
 | `organizar_objeciones_norsalud` | 848 | organizar_objeciones_norsalud.py — Objeciones de UT NORSALUD (PPL) → OBJECIONES (DGH). |
 | `organizar_objeciones_positiva` | 1118 | organizar_objeciones_positiva.py — Notificación de glosa de POSITIVA (PDF) → OBJECIONES (DGH). |

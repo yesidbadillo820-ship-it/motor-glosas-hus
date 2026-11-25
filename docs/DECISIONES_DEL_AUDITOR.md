@@ -2528,6 +2528,34 @@ fue precisando. Lo propio de cada entidad está en su frente.
          con el del ítem (CL0601 o CL0701).
 
     *(17-11-2026 · `bitacora/2026-11-17_1049_mundial-los-insumos-…`)*
+  - **El 25-11-2026, con la liquidación `LIQ-20261119014286.pdf`** («vamos
+    hacer esta de mundial»). Trajo 4 reclamaciones. Dos eran
+    **ratificaciones**: la HUS0000556325 y la HUS0000555686, $79.100 cada
+    una, la consulta 39143. MUNDIAL escribe «9991 >> El prestador … informa
+    que la objeción o devolución no ha sido aceptada» y «SE RATIFICA
+    OBJECION». Esa liquidación no trae «Valor objetado», sino «Valor Objetado
+    Anterior» y «Actual», y el bot paraba todo. La HUS0000555686 es la glosa
+    #5119, que ya se había contestado (MG-18). Se le preguntó dos cosas:
+    1. Si las ratificaciones van en el OBJECIONES. Escogió «No, aparte
+       (Recomendado)». → *Sin preguntar:* la ratificación no va en el archivo.
+       Sale en el aviso del lote y en REVISAR, con lo que sigue objetado (el
+       «Actual»), para trabajarla como ratificada. Si el PDF solo trae
+       ratificaciones, no se entrega OBJECIONES.
+    2. Qué código llevan la 3022 y la 3033, que no estaban en la tabla.
+       MUNDIAL las puso sobre la sangre de la HUS0000569913 (dos renglones de la
+       unidad de sangre, de $591.800 cada uno, con la 3022, y la aplicación de
+       $122.300 con la 3033). Escogió
+       «SO0201 y SO0301», la cuenta de siempre, sin mirar el servicio. La
+       otra opción, SO2301, la había recomendado Claude. → *Sin preguntar:*
+
+       | Causal | Código | Qué dice MUNDIAL |
+       |---|---|---|
+       | 3022 | SO0201 | «Se objeta 30105) sin soporte de su realización en la historia clínica» |
+       | 3033 | SO0301 | «Se objetan 30202 sin soporte de su realización en la historia clínica» |
+
+       Ya no van a REVISAR.
+    *(25-11-2026 · chat, preguntas con opciones ·
+    `bitacora/2026-11-25_1049_mundial-las-ratificaciones-…`)*
 - **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
   el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
   formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas la de
@@ -8164,7 +8192,8 @@ aquí y pasa a su frente.
 
     Las tres causales que trajo el lote del 11-11-2026 (2022, 2062 y 6232) y
     los insumos de la tomografía ya los decidió Yesid el 17-11-2026: están en
-    OT-07. Lo de esta tabla sigue pendiente.
+    OT-07. Las dos del lote del 19-11 (3022 y 3033) las decidió el
+    25-11-2026, y también están en OT-07. Lo de esta tabla sigue pendiente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
