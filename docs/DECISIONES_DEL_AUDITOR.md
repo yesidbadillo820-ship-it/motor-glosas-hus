@@ -7678,14 +7678,118 @@ inventes ni lo des por hecho».
   usa la ruta de red.» Él confirma con `net use` qué letra es qué.
   - *Lo que no cuadra:* el 25-11, en su PC, `Z:\` mostró las carpetas de
     `\\Prime\radicacion_2026`, mientras que G-10 y RF-06 dicen que esa es Y: y que Z:
-    es `\\Prime\servidor_cartera_glosas`. Queda pendiente de su `net use`.
+    es `\\Prime\servidor_cartera_glosas`.
+  - *Confirmado el 25-11:* en la ventana de archivos de su PC, la unidad se llama
+    «radicacion_2026 (\\Prime) (Z:)». Hoy, en el PC de cartera, Z: es
+    `\\Prime\radicacion_2026`. Falta saber con qué letra está
+    `\\Prime\servidor_cartera_glosas`, si está mapeada. El diseño no depende de eso.
 - **PRI-18 · El caso de hoy va primero.** «Quiero cerrar ese radicado antes de empezar
   /prime, porque es el primer caso real y va a servir de prueba de todo el flujo:
   carpeta, radicado, GI y evidencia.» Es la NG-454-68001 de PROTEGER
   (HUS0000574344, GI-33-5751-2026).
-  - *Lo propuso Claude, y Yesid volvió a correr el robot con ese texto el 25-11:* en
-    GENESIS los valores van con «PESOS» y el porcentaje con «POR CIENTO», porque la
-    casilla de Observaciones borró el «$». El PDF del .zip los lleva con su signo.
+  - *Lo propuso Claude el 25-11:* en GENESIS los valores van con «PESOS» y el
+    porcentaje con «POR CIENTO», porque la casilla de Observaciones borró el «$». El
+    PDF del .zip los lleva con su signo.
+  - *Lo que se sabe del caso (25-11):*
+    - Yesid dijo: «Le pasé el escrito sin signos para volver a radicar». Pero en
+      `GENESIS_EVIDENCIA` solo quedó el .zip de la primera corrida, la de las 11:06,
+      así que la segunda corrida no llegó a armar el suyo. Eso es lo más probable,
+      sin comprobar.
+    - A las 11:07 se oprimió GUARDAR a mano: salió la pregunta del correo.
+    - Si GENESIS guardó, se ve en la lista de «Notificación Glosa». Se le pidió
+      mirarla antes de «Marcar radicada».
+  - «Con eso respondido, arranca por la NG-454 y después la parte 1» (25-11, PRI-19).
+
+- **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la
+  propuesta. La apruebo en lo general: el orden de las partes, el paso del caso
+  calculado y no guardado aparte, la huella del PDF, el piloto con foto en cada tanda,
+  el «En espera» en amarillo y PRI-18 primero. No la apruebo todavía en cinco
+  puntos.» Los cinco son PRI-20 a PRI-25 (el primero trae dos cosas: dónde queda la
+  carpeta y la copia de cada noche). La versión 2 de la página los trae (copia en
+  `docs/ARQUITECTURA_PRIME_PROPUESTA.html`). → *Sin preguntar:* «Con eso respondido,
+  arranca por la NG-454 y después la parte 1.»
+- **PRI-20 · La carpeta de los casos, en el servidor del área.** «¿por qué no puede
+  quedar en \\Prime, junto a la carpeta del GI, que ya es donde vive la información
+  del área? Si es por velocidad, dime cuánto se gana y cuál es el respaldo.»
+  - *Lo que contestó Claude:* no era por velocidad, porque un caso pesa pocos megas y
+    por la red se copia en segundos. Las razones eran la regla de solo lectura
+    (G-46) y que el share a veces no contesta. Las carpetas del GI ya van al
+    servidor del área por su ruta del 11-11-2026 (`…\RESPUESTA GLOSAS
+    (GI-GR-DEV)\<MES>\<ENTIDAD>`), y las de los casos van al lado.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - la carpeta es `\\Prime\servidor_cartera_glosas\…\2. TRAMITE DE GLOSAS\2026\CASOS
+      PRIME\<ENTIDAD>\<FACTURA>`, y se puede cambiar en Ajustes;
+    - el motor arma el caso primero en su copia de trabajo y enseguida lo copia al
+      servidor. Si el servidor no contesta, el caso dice «copia al servidor
+      pendiente» y el motor lo vuelve a intentar solo;
+    - en el servidor solo agrega: no reemplaza ni borra (PN-04).
+- **PRI-21 · Una copia cada noche de la base y de las carpetas de los casos.** «Y sin
+  importar dónde quede: necesito una copia nocturna de la base y de las carpetas de
+  casos, y quiero verla en la propuesta.»
+  - *Lo propuso Claude:*
+    - las copias van cruzadas: la base, que vive en el PC, va al servidor del área
+      (`…\COPIAS DEL MOTOR\`), y las carpetas de los casos, que viven en el servidor,
+      van al D: del PC;
+    - se hacen a las 3:30 a. m., después de la copia de las 3:00 y del índice de las
+      2:00;
+    - la llave de la bóveda nunca va junto a la copia de la base;
+    - Ajustes y el Inicio de administración muestran la copia con una luz: verde si
+      salió bien, amarilla si lleva más de 26 horas sin copia y roja si falló;
+    - el README dice cómo se recupera;
+    - la copia de la base va desde la parte 1, y la de las carpetas desde la parte 3.
+- **PRI-22 · La clave en uso sigue hasta que la nueva entre.** «Escríbelo explícito:
+  hasta que no salga «la clave entró», el robot sigue usando la anterior. Si no, un
+  gestor escribe mal una clave y deja a todo el mundo sin poder entrar.» → *Sin
+  preguntar:* cada entidad tiene dos casillas, «la clave en uso» y «la clave nueva,
+  por probar». La nueva se prueba una sola vez. Si no entra, la anterior sigue en uso,
+  y la página dice quién escribió la que falló y cuándo.
+- **PRI-23 · Lotes de 10 en las primeras semanas.** «Con cien casos eso es demasiado
+  sin mirar. Para las primeras semanas: lotes de 10, revisión de una persona entre
+  lote y lote, y que coordinación pueda fijar el máximo. Cuando haya historial
+  limpio, se sube.»
+  - *Lo propuso Claude:*
+    - el máximo es por entidad;
+    - la página muestra el historial («PROTEGER: 120 seguidos sin novedad»);
+    - el máximo nunca sube solo.
+- **PRI-24 · La llave de la bóveda, en dos sitios.** «¿Ya está configurada en ese PC?
+  ¿Dónde va la copia? Si se pierde, no es un trámite: hay que pedirle a cada portal el
+  restablecimiento del usuario. Que quede en dos sitios, uno fuera del hospital, y que
+  Ajustes avise si no hay copia configurada.»
+  - *Lo que se sabe (25-11):* el arranque (`tools/servidor_motor_local.cmd`) carga el
+    `.env` del motor como variables, y la bóveda lee `CRED_VAULT_KEY`. Yesid corrió en
+    el PC una búsqueda que solo contesta True o False, sin mostrar la llave, y salió
+    **False**: el `.env` no la tiene. Lo más probable es que la bóveda nunca se
+    configuró en ese PC. Sin comprobar: que no esté como variable de Windows de la
+    cuenta del motor. Se configura una vez en la parte 3, con sus dos copias.
+  - *Lo propuso Claude:*
+    - Ajustes le muestra la llave una sola vez a administración, para copiarla, y eso
+      queda en la auditoría;
+    - se escribe dónde quedó cada copia (el sitio, nunca la llave) y se confirma con
+      los primeros caracteres de su huella;
+    - Ajustes la marca en rojo, «Falta la copia de la llave», hasta que haya dos sitios
+      y uno esté fuera del hospital;
+    - cada seis meses pide confirmar las copias;
+    - los dos sitios los escoge Yesid. Por ejemplo, un sobre sellado en coordinación y
+      su gestor de contraseñas personal.
+- **PRI-25 · La respuesta radicada queda congelada.** «Tiene que quedar congelada: sin
+  forma de regenerar el PDF, para que nunca se radique una versión distinta a la
+  aprobada. Si hay que corregir algo, se reabre con motivo y queda claro qué se envió
+  y qué cambió.»
+  - *Lo vio Claude en el código (25-11):* hoy no existe.
+    - Las dos rutas que entregan el PDF (`/lote/consolidado.pdf` y
+      `/{glosa_id}/dictamen.pdf`, en `app/api/routers/glosas.py`) lo arman otra vez en
+      cada descarga.
+    - Una glosa radicada se puede volver a analizar.
+  - *Lo propuso Claude:*
+    - la respuesta se congela cuando el caso entra a la cola, y la descarga entrega el
+      archivo guardado;
+    - el robot compara la huella del PDF que va en el .zip con la del aprobado, y si no
+      son iguales no radica;
+    - «Reabrir», con motivo, crea la versión 2 y deja la 1 intacta. La ficha muestra
+      lado a lado «lo que se envió» y «lo que cambió»;
+    - mandar la versión 2 a la entidad es un envío nuevo, con su confirmación.
+
+    Es la regla de G-29.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

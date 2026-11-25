@@ -181,14 +181,16 @@ html { scroll-behavior: smooth; }
     <h1>Del PDF al caso cerrado, sin salir del navegador</h1>
     <p class="lead">El gestor entra a <b>/prime</b>, abre su caso y la página lo lleva paso a paso hasta cerrarlo. El motor y los robots hacen el trabajo en el PC de cartera. El gestor solo revisa, decide y confirma.</p>
     <div class="chips">
-      <span class="chip espera">Esperando el OK de Yesid</span>
+      <span class="chip espera">Aprobada en lo general · 5 puntos corregidos (versión 2)</span>
       <span class="chip">Todavía no se ha escrito código</span>
-      <span class="chip marca">Decisiones PRI-01 a PRI-18 del registro</span>
+      <span class="chip marca">Decisiones PRI-01 a PRI-25 del registro</span>
     </div>
     <ul class="indice" aria-label="Contenido">
       <li><a href="#cambio">Qué cambia</a></li>
       <li><a href="#donde">Dónde vive cada cosa</a></li>
+      <li><a href="#copias">Copias de seguridad</a></li>
       <li><a href="#recorrido">El recorrido del caso</a></li>
+      <li><a href="#congelada">La respuesta congelada</a></li>
       <li><a href="#pantallas">Pantallas</a></li>
       <li><a href="#separados">Motor e interfaz</a></li>
       <li><a href="#datos">Los datos</a></li>
@@ -217,7 +219,7 @@ html { scroll-behavior: smooth; }
         <ul>
           <li>Una sola dirección y nada que instalar. El gestor no ve rutas ni comandos.</li>
           <li>Cada caso muestra en qué paso va y qué hacer ahora. Si vuelve mañana, sigue donde lo dejó.</li>
-          <li>«Radicar» manda el trabajo al robot. El gestor ve «Respondiendo 3 de 12…» y, al final, el radicado guardado con su foto.</li>
+          <li>«Radicar» manda el trabajo al robot. El gestor ve «Respondiendo 3 de 10…» y, al final, el radicado guardado con su foto.</li>
           <li>Las claves viven en un solo sitio, cifradas. Se actualizan desde «Entidades» y se prueban en ese momento.</li>
         </ul>
       </div>
@@ -234,20 +236,54 @@ html { scroll-behavior: smooth; }
       <div class="flecha" aria-hidden="true">→</div>
       <div class="zona pc">
         <div class="eyebrow">PC de cartera · prendido todo el día (PRI-09)</div>
-        <div class="nodo"><b>El motor</b><span>La página, la base de datos, la bóveda de claves y las carpetas de los casos.</span></div>
+        <div class="nodo"><b>El motor</b><span>La página, la base de datos y la bóveda de claves. Una copia de trabajo de cada caso mientras se arma.</span></div>
         <div class="nodo"><b>El agente de robots</b><span>Arranca solo con Windows, sin ventana, con la cuenta del motor. Toma los trabajos de la cola y maneja el Chrome de los portales.</span></div>
       </div>
       <div class="flecha" aria-hidden="true">→</div>
       <div class="zona">
-        <div class="eyebrow">Afuera</div>
-        <div class="nodo"><b>Portales de las entidades</b><span>GENESIS, VCO, SIMED, Zona Ser…</span></div>
+        <div class="eyebrow">Red del hospital y afuera</div>
+        <div class="nodo"><b>Servidor del área (\\Prime)</b><span>Las carpetas de los casos, junto a las del GI, donde ya vive la información del área (PRI-20).</span></div>
         <div class="nodo"><b>Carpetas de red del hospital</b><span>Soportes y facturación electrónica. Solo lectura, por la ruta de red (PRI-17).</span></div>
+        <div class="nodo"><b>Portales de las entidades</b><span>GENESIS, VCO, SIMED, Zona Ser…</span></div>
       </div>
     </div>
     <div class="aviso" role="note">
       <div class="punto" aria-hidden="true"></div>
       <p><b>Si el PC de cartera se apaga</b>, los casos que se manden a radicar quedan «En espera». El gestor ve en amarillo: «El PC de los robots no está conectado. Sus casos se radican cuando vuelva; no tiene que hacer nada». No sale ningún error rojo. El latido del agente ya existe (cada 10 segundos) y es el que lo detecta.</p>
     </div>
+    <h3>Dónde quedan las carpetas de los casos (PRI-20)</h3>
+    <p>En el servidor del área, junto a las del GI. Usted ya dejó ahí las respuestas con GI el 11-11, y es donde vive la información del área. En la versión 1 yo había propuesto el disco D: del PC, y tenía razón en objetarlo: un solo disco es un solo punto de falla.</p>
+    <div class="tabla"><table>
+      <thead><tr><th>Qué</th><th>Dónde (ruta de red, sin letra)</th></tr></thead>
+      <tbody>
+        <tr><td>La carpeta de cada caso</td><td><code>\\Prime\servidor_cartera_glosas\…\2. TRAMITE DE GLOSAS\2026\CASOS PRIME\&lt;ENTIDAD&gt;\&lt;FACTURA&gt;</code> <span class="tag nuevo">propuesta: usted confirma la carpeta</span></td></tr>
+        <tr><td>La carpeta del GI</td><td><code>…\2. TRAMITE DE GLOSAS\2026\RESPUESTA GLOSAS (GI-GR-DEV)\&lt;MES&gt;\&lt;ENTIDAD&gt;\&lt;GI&gt;</code> <span class="tag ya">su regla del 11-11</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="nota"><b>No era por velocidad.</b> Un caso pesa pocos megas, y por la red del hospital se copia en segundos. Había dos razones de verdad, y las dos se resuelven así:</p>
+    <ul class="reglas">
+      <li><span class="marca">Se cuelga</span><p>El share a veces no contesta: la lección del índice del 11-09, y el «Errno 22» de hoy desde su sesión. Por eso el motor arma el caso primero en su copia de trabajo y enseguida lo copia al servidor. Si el servidor no contesta, el caso dice «copia al servidor pendiente», el gestor sigue trabajando y el motor la vuelve a intentar solo. Nada queda esperando.</p></li>
+      <li><span class="marca">Solo agrega</span><p>Su regla de que <code>\\Prime</code> es de solo lectura (G-46) tiene la excepción que usted le puso a las carpetas del GI. En el servidor del área el motor solo agrega: no reemplaza ni borra, como ya se hace con los GI. Un archivo que ya existe se aparta con su fecha; no se pisa (PN-04).</p></li>
+    </ul>
+  </section>
+
+  <section id="copias">
+    <h2>Copias de seguridad, cada noche (PRI-21)</h2>
+    <p>Las copias van cruzadas: cada cosa se copia al sitio donde no está su original. Si se daña el disco del PC, la base está en el servidor. Si se daña el servidor, los casos están en el PC. Ninguna copia comparte disco con su original.</p>
+    <div class="tabla"><table>
+      <thead><tr><th>Qué</th><th>Vive en</th><th>Copia de cada noche</th><th>Hora</th></tr></thead>
+      <tbody>
+        <tr><td>La base del motor: casos, versiones, auditoría y bóveda cifrada</td><td>PC de cartera</td><td>Al servidor del área, en <code>…\COPIAS DEL MOTOR\</code>. Siguen además las que ya quedan en el PC: 3 en C: y 60 en D: (G-11)</td><td>3:30 a. m., después de la copia de las 3:00 y del índice de las 2:00</td></tr>
+        <tr><td>Las carpetas de los casos</td><td>Servidor del área</td><td>Al PC, en <code>D:\motor-glosas\copias\casos</code>. Solo lo nuevo o cambiado</td><td>3:30 a. m.</td></tr>
+        <tr><td>La llave de la bóveda</td><td>PC de cartera</td><td><b>Nunca junto a la base.</b> Va en sus dos sitios (ver «Las claves»). Así, una copia de la base robada no abre ninguna contraseña</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <div class="semaforo" aria-label="Cómo se ve la copia en Ajustes">
+      <span class="luz verde">Copia de anoche: 3:31 a. m. · OK</span>
+      <span class="luz amarilla">Más de 26 horas sin copia</span>
+      <span class="luz roja">La copia falló: qué pasó y qué hacer</span>
+    </div>
+    <p class="nota">En Ajustes y en el Inicio de administración se ve la última copia de cada lado: cuándo fue, cuántos archivos y si salió bien. El README trae cómo se recupera la base y una carpeta desde la copia, paso a paso. Si sistemas también respalda <code>\\Prime</code>, mejor, pero no lo sé y el diseño no cuenta con eso.</p>
   </section>
 
   <section id="recorrido">
@@ -262,11 +298,11 @@ html { scroll-behavior: smooth; }
       </div></li>
       <li class="paso"><div class="cuerpo">
         <h3>Revisar y aprobar</h3>
-        <p>El gestor lee la respuesta y oprime «Aprobar». Queda guardada la versión exacta del PDF (su huella), quién y cuándo. Si la respuesta cambia después, la página pide aprobarla otra vez. <span class="tag ya">«Para aprobar» ya existe</span> <span class="tag nuevo">se agrega la versión aprobada</span></p>
+        <p>El gestor lee la respuesta y oprime «Aprobar». El PDF aprobado se guarda como archivo, con su huella, quién lo aprobó y cuándo. Ese archivo es el que se radica: el motor no lo vuelve a armar. Si la respuesta cambia antes de radicar, la aprobación se cae y hay que aprobar otra vez. <span class="tag ya">«Para aprobar» ya existe</span> <span class="tag nuevo">se agrega la versión aprobada</span></p>
       </div></li>
       <li class="paso"><div class="cuerpo">
         <h3>Armar la carpeta del caso</h3>
-        <p>El servidor junta el PDF aprobado, los soportes de la factura (los encuentra el índice) y lo que pide el portal: en GENESIS, el .zip y el RIPS en .json. Los nombres son fijos. Los documentos fijos del hospital entran solos cuando el escrito dice que se aportan, como el Acuerdo 03 de 2018. Si falta algo, «Agregar documento». <span class="tag nuevo">se agrega</span></p>
+        <p>El motor junta el PDF aprobado, los soportes de la factura (los encuentra el índice) y lo que pide el portal: en GENESIS, el .zip y el RIPS en .json. Todo queda en la carpeta del caso, en el servidor del área. Los nombres son fijos. Los documentos fijos del hospital entran solos cuando el escrito dice que se aportan, como el Acuerdo 03 de 2018. Si falta algo, «Agregar documento». <span class="tag nuevo">se agrega</span></p>
         <div class="ejemplo">HUS574344_RESPUESTA.pdf · ACUERDO_03_DE_2018.pdf · HUS574344_RESPUESTA.zip · Rips_HUS574344.json</div>
       </div></li>
       <li class="paso"><div class="cuerpo">
@@ -291,6 +327,17 @@ html { scroll-behavior: smooth; }
     </div>
   </section>
 
+  <section id="congelada">
+    <h2>La respuesta radicada queda congelada (PRI-25)</h2>
+    <p><b>Hoy no existe.</b> Las dos rutas que entregan el PDF de la respuesta lo vuelven a armar en cada descarga (por eso salen «(1)», «(2)», «(3)»), y una glosa ya radicada se puede volver a analizar. Una descarga de mañana podría no ser lo que se radicó.</p>
+    <ul class="reglas">
+      <li><span class="marca">Desde la cola</span><p>Cuando el caso entra a la cola, la respuesta se congela: «Analizar», «Regenerar» y editar el escrito quedan apagados en ese caso, con el letrero «Esta respuesta ya se mandó a radicar. Para cambiarla, reabra el caso». La descarga entrega el archivo guardado, no uno nuevo.</p></li>
+      <li><span class="marca">Al radicar</span><p>El robot compara la huella del PDF que va dentro del .zip con la del PDF aprobado. Si no son iguales, no radica. La versión radicada queda escrita una sola vez, y ninguna puerta del motor la puede cambiar.</p></li>
+      <li><span class="marca">Reabrir</span><p>Con motivo escrito. Se crea la versión 2 como borrador, y la 1 queda intacta. La ficha muestra lado a lado «Lo que se envió» (versión 1, fecha, radicado) y «Lo que cambió» (el texto y los valores que difieren). La versión 2 pasa otra vez por aprobar. Si hay que mandarla a la entidad, es un envío nuevo, con su confirmación y su evidencia, y queda al lado del primero.</p></li>
+    </ul>
+    <p class="nota">Es la misma regla de G-29: lo radicado no se vuelve a calcular.</p>
+  </section>
+
   <section id="pantallas">
     <h2>Las pantallas</h2>
     <div class="pantallas">
@@ -302,7 +349,7 @@ html { scroll-behavior: smooth; }
         <div class="botones"><span class="boton">Aprobar</span><span class="boton">Descargar carpeta</span></div>
       </div></div>
       <div class="pantalla"><div class="barra"><span>/prime · radicar</span><i>Radicar varios</i></div><div class="adentro">
-        <ul><li>Escoge los casos listos de una entidad y confirma.</li><li>El primero va de piloto: la página muestra la foto del formulario y pregunta si se guarda.</li><li>Después: «Respondiendo 4 de 12… espere», caso por caso.</li><li>Si el portal pide captcha, aparece ahí mismo el recuadro con el portal (PRI-11).</li></ul>
+        <ul><li>Escoge los casos listos de una entidad y confirma.</li><li>El primero va de piloto: la página muestra la foto del formulario y pregunta si se guarda.</li><li>Después: «Respondiendo 4 de 10… espere», caso por caso, en lotes de 10 con una revisión entre lote y lote.</li><li>Si el portal pide captcha, aparece ahí mismo el recuadro con el portal (PRI-11).</li></ul>
       </div></div>
       <div class="pantalla"><div class="barra"><span>/prime · entidades</span><i>Entidades</i></div><div class="adentro">
         <ul><li>Por entidad: portal, usuario (se ve una parte), notas, última actualización y quién la hizo.</li><li>El estado de la clave: verde, amarillo o rojo.</li><li>La última prueba: «entró» o «no entró».</li></ul>
@@ -348,9 +395,10 @@ html { scroll-behavior: smooth; }
         <tr><td><code>trabajos_bot</code> · <code>agentes_pc</code></td><td>Los trabajos del agente y su latido</td><td><span class="tag ya">se reusa</span></td></tr>
         <tr><td><code>entidad_credenciales</code> · <code>credencial_acceso_log</code></td><td>La bóveda cifrada y quién reveló qué</td><td><span class="tag ya">se reusa</span> · se agregan portal, días de aviso, fecha de vencimiento, última prueba y «usuario por gestor» (preparado, PRI-12)</td></tr>
         <tr><td><code>audit_log</code> · <code>usuarios</code></td><td>Quién hizo qué y cuándo; los gestores y sus permisos</td><td><span class="tag ya">se reusa</span></td></tr>
-        <tr><td><code>casos</code></td><td>Lo que no está en otra parte: la versión aprobada (huella, quién, cuándo), el cierre y la reapertura con su motivo</td><td><span class="tag nuevo">nueva</span></td></tr>
-        <tr><td><code>caso_archivos</code></td><td>Cada archivo del caso: qué es, nombre, huella, tamaño, quién y cuándo. La ruta del disco la conoce solo el servidor</td><td><span class="tag nuevo">nueva</span></td></tr>
-        <tr><td><code>ajustes</code></td><td>Carpetas, documentos fijos y días de aviso, con quién los cambió</td><td><span class="tag nuevo">nueva</span></td></tr>
+        <tr><td><code>casos</code></td><td>Lo que no está en otra parte: el cierre, la reapertura con su motivo y si la copia al servidor está pendiente</td><td><span class="tag nuevo">nueva</span></td></tr>
+        <tr><td><code>caso_versiones</code></td><td>Cada versión de la respuesta (1, 2…): su PDF guardado, la huella, quién la aprobó, cuándo se envió, el radicado y, si la hubo, el motivo de la reapertura. Una versión enviada no se modifica</td><td><span class="tag nuevo">nueva</span></td></tr>
+        <tr><td><code>caso_archivos</code></td><td>Cada archivo del caso: qué es, nombre, huella, tamaño, quién y cuándo. Se escribe una vez. La ruta la conoce solo el servidor</td><td><span class="tag nuevo">nueva</span></td></tr>
+        <tr><td><code>ajustes</code></td><td>Carpetas, documentos fijos, días de aviso, tamaño máximo del lote por entidad, estado de las copias y de la copia de la llave, con quién cambió cada cosa</td><td><span class="tag nuevo">nueva</span></td></tr>
       </tbody>
     </table></div>
     <p class="nota">La huella (sha256) es la forma de probar qué versión se envió: la del PDF aprobado tiene que ser la misma que la del PDF que va dentro del .zip radicado (PRI-07).</p>
@@ -359,9 +407,17 @@ html { scroll-behavior: smooth; }
   <section id="claves">
     <h2>Las claves de las entidades</h2>
     <ul class="reglas">
-      <li><span class="marca">Dónde</span><p>En la base del motor, cifradas, en la bóveda que ya existe. La llave que las abre vive en el archivo de configuración del motor en el PC de cartera: ni en el repositorio ni en el navegador. Usted guarda una copia de esa llave fuera del PC. Si se pierde, las claves se vuelven a escribir.</p></li>
+      <li><span class="marca">Dónde</span><p>En la base del motor, cifradas, en la bóveda que ya existe. La llave que las abre vive en el archivo de configuración del motor, en el PC de cartera. El arranque del motor carga ese archivo. La llave no va ni en el repositorio ni en el navegador.</p></li>
+      <li><span class="marca">La llave</span><p>Se guarda en dos sitios, y uno queda fuera del hospital (PRI-24).
+        <br>Si se pierde, no es un trámite: hay que pedirle a cada portal que restablezca el usuario.
+        <br>Ajustes se la muestra una sola vez a administración, para copiarla, y lo deja en la auditoría. Administración escribe dónde quedó cada copia y confirma que la tiene con los primeros caracteres de su huella.
+        <br>Ajustes muestra en rojo «Falta la copia de la llave» hasta que haya dos sitios registrados, uno de ellos fuera del hospital. Cada seis meses pide confirmarlas.
+        <br>La llave nunca va junto a la copia de la base.</p></li>
       <li><span class="marca">Quién</span><p>Cualquier gestor la actualiza, y nadie la ve completa en pantalla. Verla completa queda para coordinación y administración, con motivo. La auditoría guarda quién, cuándo y qué entidad, nunca el valor (PRI-13).</p></li>
-      <li><span class="marca">Actualizar</span><p>La clave nueva se guarda como «por probar». El robot entra una sola vez con ella y la página dice «la clave entró» o «no entró». Si entró, queda como la buena. Si no entró, sigue la anterior y no se vuelve a intentar sola, para no bloquear el usuario del hospital. Si el PC de los robots está en espera, dice «queda sin probar» y prueba una vez cuando vuelva.</p></li>
+      <li><span class="marca">Actualizar</span><p>Cada entidad tiene dos casillas: «la clave en uso» y «la clave nueva, por probar» (PRI-22). <b>Hasta que salga «la clave entró», el robot sigue usando la anterior.</b>
+        <br>La nueva se prueba una sola vez. Si entra, pasa a ser la clave en uso. Si no entra, la anterior sigue en uso, y la página dice quién escribió la que falló y cuándo. No se vuelve a intentar sola, para no bloquear el usuario del hospital.
+        <br>Si el PC de los robots está en espera, la nueva queda «por probar» y se prueba una vez cuando vuelva. Mientras tanto se radica con la anterior.
+        <br>Una clave mal escrita nunca deja a nadie sin entrar.</p></li>
       <li><span class="marca">Aviso</span><div class="semaforo"><span class="luz verde">Al día</span><span class="luz amarilla">45 días</span><span class="luz roja">60 días</span></div></li>
       <li><span class="marca">Vence</span><p>Los días se pueden cambiar por entidad. Si el portal anuncia la fecha de vencimiento, el gestor la escribe y la página cuenta desde ahí (PRI-14).</p></li>
       <li><span class="marca">Robot</span><p>El robot le pide la clave a la bóveda en el mismo PC, justo al entrar. La tiene en memoria mientras dura la entrada y la escribe solo en la casilla del portal (PRI-10 a).</p></li>
@@ -375,10 +431,11 @@ html { scroll-behavior: smooth; }
   <section id="radicar">
     <h2>Radicar con el robot</h2>
     <ol class="pasos">
-      <li class="paso"><div class="cuerpo"><h3>El gestor confirma</h3><p>«Va a enviar 12 respuestas a PROTEGER EPS. El primero va de piloto y se lo muestro antes de seguir.» Queda quién oprimió, la entidad, la hora y el usuario del portal (PRI-10 b, G-47).</p></div></li>
+      <li class="paso"><div class="cuerpo"><h3>El gestor confirma</h3><p>«Va a enviar 30 respuestas a PROTEGER EPS, en 3 lotes de 10. El primero va de piloto y se lo muestro antes de seguir.» Queda quién oprimió, la entidad, la hora y el usuario del portal (PRI-10 b, G-47).</p></div></li>
       <li class="paso"><div class="cuerpo"><h3>El robot entra y llena el primero</h3><p>Llena el primero, revisa que el escrito quedó igual y que salieron los vistos verdes, y toma la foto. La página muestra la foto: «¿Se guarda?». Ese botón reemplaza el GUARDAR que hoy se escribe en la consola (G-31).</p></div></li>
-      <li class="paso"><div class="cuerpo"><h3>Sigue con los demás</h3><p>«Respondiendo 4 de 12… espere.» Cada caso se llena, se revisa, se guarda y se confirma en la lista del portal, con su radicado y su foto. Lo que no cuadre detiene la tanda y lo dice en una frase.</p></div></li>
-      <li class="paso"><div class="cuerpo"><h3>Termina</h3><p>«12 radicados. Falta escribir el GI.» Cada caso queda en el paso «Radicado y GI».</p></div></li>
+      <li class="paso"><div class="cuerpo"><h3>Sigue con el resto del lote</h3><p>«Respondiendo 4 de 10… espere.» Cada caso se llena, se revisa, se guarda y se confirma en la lista del portal, con su radicado y su foto. Lo que no cuadre detiene la tanda y lo dice en una frase.</p></div></li>
+      <li class="paso"><div class="cuerpo"><h3>Para entre lote y lote (PRI-23)</h3><p>Los lotes son de 10. Al terminar cada uno, la página para y muestra el resumen con las fotos: «Lote 1 de 3: 10 radicados». Una persona lo revisa y oprime «Seguir con el lote 2». El máximo de cada entidad lo fija coordinación. La página muestra el historial («PROTEGER: 120 seguidos sin novedad»), coordinación decide subirlo y nunca sube solo.</p></div></li>
+      <li class="paso"><div class="cuerpo"><h3>Termina</h3><p>«30 radicados. Falta escribir el GI.» Cada caso queda en el paso «Radicado y GI».</p></div></li>
     </ol>
     <p><b>Agregar una entidad nueva no cambia el recorrido.</b> Cada portal es una pieza con las mismas seis acciones: entrar, abrir el caso, llenar, revisar, guardar y leer el radicado. Una entidad con API usa una pieza que habla con la API en vez de con Chrome, y la ficha, la cola y las pantallas siguen iguales (PRI-05). Cada pieza nueva llega con su reconocimiento y su piloto, como GENESIS.</p>
     <p class="nota">El recuadro del captcha es la imagen en vivo del Chrome del robot. Los clics y las letras del gestor llegan al portal, y el robot espera sin cerrar la sesión (PRI-11). Se prueba con Mutual Ser, que es el portal que lo pide.</p>
@@ -390,17 +447,17 @@ html { scroll-behavior: smooth; }
     <ol class="partes">
       <li class="parte">
         <div class="cabeza"><span class="num">Parte 1</span><h3>La puerta y los casos</h3></div>
-        <ul><li>/prime, y «/» y «/v2» que llevan ahí.</li><li>«Mis casos» por paso, la ficha con el paso calculado y la búsqueda del historial.</li><li>El README corto para quien no es desarrollador.</li></ul>
-        <div class="prueba"><b>Prueba de 2 minutos:</b> escriba la dirección sin /prime y llegue a /prime. Abra un caso, cierre el navegador, vuelva a entrar: está en el mismo paso. Busque la HUS0000574344.</div>
+        <ul><li>/prime, y «/» y «/v2» que llevan ahí.</li><li>«Mis casos» por paso, la ficha con el paso calculado y la búsqueda del historial.</li><li>La copia nocturna de la base al servidor del área, con su luz en el Inicio de administración. Va desde la parte 1 porque protege todo lo demás.</li><li>El README corto para quien no es desarrollador, con la recuperación paso a paso.</li></ul>
+        <div class="prueba"><b>Prueba de 2 minutos:</b> escriba la dirección sin /prime y llegue a /prime. Abra un caso, cierre el navegador, vuelva a entrar: está en el mismo paso. Busque la HUS0000574344. Al día siguiente, mire la luz de la copia de anoche.</div>
       </li>
       <li class="parte">
         <div class="cabeza"><span class="num">Parte 2</span><h3>Respuesta, PDF y aprobación en la ficha</h3></div>
-        <ul><li>Ver y descargar el PDF desde la ficha.</li><li>«Aprobar» guarda la versión. Si la respuesta cambia, pide aprobar otra vez.</li></ul>
+        <ul><li>Ver y descargar el PDF desde la ficha.</li><li>«Aprobar» guarda el PDF como archivo, con su huella. Si la respuesta cambia antes de radicar, pide aprobar otra vez.</li></ul>
         <div class="prueba"><b>Prueba de 2 minutos:</b> apruebe un caso y vea «Aprobada por usted, versión …». Cambie una palabra de la respuesta y vea que vuelve a pedir la aprobación.</div>
       </li>
       <li class="parte">
         <div class="cabeza"><span class="num">Parte 3</span><h3>Carpeta y radicación de PROTEGER</h3></div>
-        <ul><li>La carpeta del caso con nombres fijos, el Acuerdo 03 cuando el escrito lo cita y «Descargar carpeta».</li><li>El agente arranca solo con Windows, y el aviso «En espera» cuando el PC no está.</li><li>GENESIS entra a la cola, con el piloto en pantalla, el radicado o «sin número», el GI, la carpeta del GI y el cierre.</li><li>Lo único de la parte 4 que hace falta aquí: el robot lee la clave de PROTEGER de la bóveda.</li></ul>
+        <ul><li>La carpeta del caso en el servidor del área, con nombres fijos, el Acuerdo 03 cuando el escrito lo cita y «Descargar carpeta». La copia nocturna de las carpetas al PC.</li><li>La respuesta se congela al entrar a la cola. «Reabrir» con motivo crea la versión 2.</li><li>El agente arranca solo con Windows, y el aviso «En espera» cuando el PC no está.</li><li>GENESIS entra a la cola en lotes de 10, con el piloto en pantalla, la revisión entre lotes, el radicado o «sin número», el GI, la carpeta del GI y el cierre.</li><li>Lo que hace falta aquí de la parte 4: el robot lee la clave de PROTEGER de la bóveda, con la clave en uso y la nueva por probar, y la copia de la llave queda registrada antes de la primera radicación.</li></ul>
         <div class="prueba"><b>Prueba de 2 minutos:</b> primero en la copia de GENESIS de las pruebas, y después con 1 glosa real. Radicar, ver la foto del piloto, Guardar, ver el radicado, escribir el GI, Cerrar y descargar la carpeta del GI.</div>
       </li>
       <li class="parte">
@@ -425,22 +482,22 @@ html { scroll-behavior: smooth; }
       <li><b>No se sabe.</b> Qué identificador muestra GENESIS al guardar. Lo dice el piloto de hoy. Si no hay ninguno, queda «sin número» con motivo (PRI-15).</li>
       <li><b>Supuesto.</b> La cuenta del motor abre <code>\\Prime</code> por la ruta de red cuando el agente corre solo. El índice de soportes ya lo hace cada noche con esa cuenta (G-50). Se prueba en la parte 3.</li>
       <li><b>Riesgo.</b> El captcha de Mutual Ser puede rechazar el recuadro. Se prueba en la parte 5, y si falla se busca otra salida antes de seguir.</li>
-      <li><b>No se sabe.</b> Si la llave de la bóveda ya está configurada en el PC de cartera. Si no lo está, la pantalla de Entidades lo dice, y se configura una vez en la parte 3.</li>
-      <li><b>Pendiente.</b> Qué letra es cada unidad. Usted lo confirma con <code>net use</code>, y el diseño no depende de eso (PRI-17).</li>
+      <li><b>Resuelto el 25-11.</b> La bóveda no está configurada en el PC de cartera: el archivo de configuración del motor no tiene la llave (la búsqueda dio False). Sin comprobar: que esté como variable de Windows de la cuenta del motor. Se configura una vez en la parte 3, con sus dos copias (PRI-24).</li>
+      <li><b>Supuesto.</b> Que la cuenta de Windows del motor puede escribir en la carpeta del área. «Probar» en Ajustes lo comprueba antes del primer caso. Si no puede, se pide el permiso para esa carpeta, y mientras tanto el caso queda con «copia al servidor pendiente».</li>
+      <li><b>Resuelto el 25-11.</b> En el PC de cartera, Z: es <code>\\Prime\radicacion_2026</code>: así se llama la unidad en su ventana de archivos. El diseño no depende de la letra (PRI-17).</li>
       <li><b>Tiempo.</b> El robot hace un portal y un caso a la vez. La página dice cuánto falta, según lo que tardaron los anteriores, sin inventar una cifra antes.</li>
     </ul>
   </section>
 
   <section id="ok">
     <div class="cierre">
-      <h2>Lo que necesito para empezar</h2>
-      <p>Su OK, o lo que quiera cambiar. Hay tres puntos que propongo yo y que no están en sus respuestas:</p>
+      <h2>Lo que queda por confirmar</h2>
+      <p>Usted la aprobó en lo general el 25-11. Esta versión 2 trae sus cinco puntos: la carpeta en el servidor con copias cruzadas, la clave en uso hasta que la nueva entre, lotes de 10, la llave en dos sitios y la respuesta congelada. Quedan dos datos suyos:</p>
       <ol>
-        <li><b>La carpeta de cada caso</b> queda en el servidor, en <code>D:\USUARIO CARTERA\Documents\CASOS PRIME\&lt;ENTIDAD&gt;\&lt;FACTURA&gt;</code>, y se puede cambiar en Ajustes. Las carpetas del GI siguen donde están (G-58).</li>
-        <li><b>La clave de PROTEGER se lee de la bóveda desde la parte 3</b>, antes de la pantalla de Entidades de la parte 4. Sin eso, el robot de la parte 3 no puede entrar solo.</li>
-        <li><b>En cada tanda, el piloto se revisa en la página</b> con la foto y «¿Se guarda?». Los demás casos siguen solos.</li>
+        <li><b>La carpeta exacta de los casos</b> en el servidor del área. Propongo <code>…\2. TRAMITE DE GLOSAS\2026\CASOS PRIME\</code>, al lado de «RESPUESTA GLOSAS (GI-GR-DEV)». Se puede cambiar en Ajustes.</li>
+        <li><b>Los dos sitios de la copia de la llave</b>, uno fuera del hospital. Por ejemplo, un sobre sellado en coordinación y su gestor de contraseñas personal. Lo escoge usted, y en Ajustes solo queda escrito dónde está, nunca la llave.</li>
       </ol>
-      <p class="nota">Antes de eso va el cierre de la NG-454-68001 (PRI-18): es la prueba real de la carpeta, el radicado, el GI y la evidencia.</p>
+      <p class="nota">El orden sigue: primero se cierra la NG-454-68001 (PRI-18), que es la prueba real de la carpeta, el radicado, el GI y la evidencia, y después la parte 1.</p>
     </div>
   </section>
 
