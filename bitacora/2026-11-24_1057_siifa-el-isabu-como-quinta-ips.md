@@ -59,6 +59,18 @@ salió bien. Lo que mostró:
   página tardó entre 16 y 18 segundos. Con fechas y de a 10 se tardaba 45 a 60
   segundos por página. A ese ritmo, las devoluciones son unas 2 horas y media,
   y las glosas, unos 10 minutos.
+
+  **Las devoluciones terminaron a las 21:47 del 24-11, completas:**
+  `PENDIENTES_DEV_24NOV.xlsx`, con 51.983 filas. El bot comparó el total con el
+  de SIIFA: «SIIFA dice que hay 51983 seguimientos; el informe trae 51983».
+  - En algún momento de la tarde la consulta completa se cortó y el bot pasó
+    a mes por mes. De noche SIIFA contestaba mucho más rápido: unos 15
+    segundos por página de 100.
+  - Lo ya bajado se volvió a bajar: se quitaron 42.500 repetidos. Es la falla
+    anotada abajo: el bot no retoma donde iba.
+  - Por formulación, en lo que mostró la pantalla: mayo, 2.349; junio, 29;
+    julio, 110; agosto, 75; septiembre, 29; octubre, 5; noviembre, 16. Por
+    resta, unas 49.370 son de enero a abril.
 - **Las ratificadas se dejan para después.** El informe desde enero bajaría
   otra vez los 54.586. Antes hay que ver cuántos tienen respuesta: el
   diagnóstico da el total del ISABU, y a ese total se le restan los 54.586.
