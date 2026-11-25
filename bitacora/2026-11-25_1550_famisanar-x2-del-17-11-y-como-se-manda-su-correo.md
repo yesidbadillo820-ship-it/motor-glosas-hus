@@ -53,9 +53,46 @@ mandó la pantalla a las 4:00 p. m. del 25-11 y lanzó «⚡ Analizar todos (44)
   (la flecha o «Re-analizar con IA»), vuelve el escrito de todos los códigos
   juntos. Por eso, lo que haya que arreglar se arregla concepto por concepto.
 
+**El lote de la contributivo (25-11, de 4:00 a 4:15 p. m.).** «Lote terminado: 44 de
+44 con dictamen, 43 listos, 1 no listo». Salieron 15 escritos para los 44 renglones
+(MG-24):
+- **12 los escribió el motor, sin la IA:**
+  - las tres jeringas (CO0601), con los arts. 14 y 53 y el parágrafo del 40;
+  - siete medicamentos (CO0701), cada uno con su fila del Anexo 1: albendazol 45,
+    calcio + vitamina D 196, furosemida 505, hidroclorotiazida 542, prednisona 899,
+    omeprazol 1134 (A02BC) y espironolactona 1151 (C03DA). Las revisé contra
+    `app/data/pbs_res2765_2025_anexo1.json` y están bien;
+  - los dos TA0801: lo facturado es igual a lo pactado en el anexo firmado. Las
+    diferencias de $ 200 y $ 100 son el redondeo de la UVB −5 %.
+- **3 los escribió la IA:**
+  - el bicarbonato: es genérico y no nombra la fila 974, «formas no
+    efervescentes», que la ampolla cumple;
+  - el ionograma (CO0801): es genérico, porque el motor no tiene el anexo de
+    procedimientos;
+  - el TA0201, $ 435.000: **NO LISTO**. Copió entre comillas la cláusula del
+    contrato sobre «la facturación, pago, glosas y devoluciones», que nombra las
+    Res. 3047 de 2008, 4331 de 2012 y 2275 de 2023, derogadas para un servicio del
+    10-09-2026. Trae además un «TERCERO, EL DOCUMENTO SOLICITADO…» que no pidió nadie,
+    y dice que FAMISANAR aplicó el código SOAT 39130, cosa que hay que comprobar en
+    el texto de la glosa.
+- **Lo que se comprobó:**
+  - la tarifa de $ 609.600 sale del anexo firmado, decisión del 28-10;
+  - RE9901 es el código correcto, porque está dentro de términos (7 días hábiles);
+  - el recuadro de la tarifa no llega al PDF (`quitar_cuadros_de_trabajo`).
+- Lo que se le dijo a Yesid: «Refinar» el TA0201, y el bicarbonato si quiere.
+  Después, el PDF desde la Bandeja.
+
 #### PENDIENTE
-- Que Yesid corra «⚡ Analizar todos» en las dos y mande el resultado y los PDF.
-  Yo reviso los escritos contra la glosa y la norma.
+- El «Refinar» del TA0201 y el PDF de la contributivo. Después, la subsidiado
+  (HUS0000576192, 66 renglones).
+- **Para el motor, en el próximo PR:**
+  - no darle a la IA la cláusula de trámite del contrato (tarea 52);
+  - que el motor afirme la fila «no efervescentes» (tarea 53);
+  - más grande, y con aviso del costo antes: cargar los anexos de procedimientos
+    y de laboratorio (tarea 54).
+- Detalle menor: la tarjeta de cada escrito dice «Quedó… en su concepto N de 44»
+  con el orden del servidor, y la lista de la izquierda usa otro. El ionograma es
+  el 41 en la lista y el 15 en la tarjeta.
 - **«Marcar radicada» deja la glosa como si no la hubiera contestado nadie.**
   - Lo que se vio: la #9449 (PROTEGER, radicada el 25-11) sale «crítica» en «Lo
     urgente de hoy».
