@@ -343,6 +343,12 @@ footer a{color:#B9CADD}
 .skip{position:absolute;left:-9999px}
 .skip:focus{left:12px;top:12px;background:#fff;padding:10px 16px;border-radius:8px;z-index:100}
 </style>
+<!-- 25-11-2026: las dos piezas que cargan todas las páginas de static/, como
+     presentacion-ia.html. La plata de la calculadora sale con el formato único
+     (window.SDS_FMT, de sinac-ux.js), y al llegar una versión nueva del motor
+     la página se recarga sola (MP-14). Sin esto, el semáforo daba ROJO. -->
+<script src="/static/sinac-ux.js" defer></script>
+<script src="/static/version-nueva.js"></script>
 </head>
 <body>
 <a class="skip" href="#oferta">Ir a la oferta</a>
@@ -961,7 +967,9 @@ document.querySelectorAll('[data-precio]').forEach(function (el) {
 });
 
 /* Calculadora */
-const fmt = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+/* La plata, con el formato único del portal (window.SDS_FMT). Si sinac-ux.js
+   todavía no cargó o no cargó, el respaldo escribe lo mismo: $ 1.234.567. */
+const fmt = { format: function (v) { return window.SDS_FMT ? window.SDS_FMT.cop(v) : '$ ' + Math.round(v || 0).toLocaleString('es-CO'); } };
 const nGlosas = document.getElementById('nGlosas');
 const valor = document.getElementById('valor');
 const capacidad = document.getElementById('capacidad');

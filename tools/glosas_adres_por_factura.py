@@ -234,6 +234,43 @@ def tope_del_item(glosados, causales) -> float:
     return round(items_reales(causales) * max(glosados), 2)
 
 
+def marcar_conteo_por_servicio(claves, causales) -> list[bool]:
+    """Como `marcar_conteo`, pero el servicio se reconoce aunque venga salteado.
+
+    25-11-2026. Factura HUS314460, paquete 31142: el ADRES le glosó
+    $1.126.808,50 y la pantalla decía $1.168.742. El reporte trae cuatro CLENOX
+    de $13.978, cada uno dos veces (causales 3107 y 4307), y los ocho renglones
+    llegan regados entre las filas 31 y 72. `marcar_conteo` solo junta los
+    renglones que vienen seguidos: encontró una de las cuatro parejas y contó
+    tres CLENOX de más ($41.934).
+
+    Acá el grupo es el servicio entero, con la cuenta de `items_reales`, que es
+    la misma que desde el 15-09-2026 pone el tope de lo aceptado. Así el
+    glosado y el aceptado salen de una sola regla.
+
+    `claves[i]` dice de qué servicio es el renglón i y `causales[i]` cuál es su
+    causal. En cada servicio cuentan los renglones de UNA causal, la del primer
+    renglón que trae el reporte: son tantos como servicios de verdad. Si el
+    ciclo de causales no está completo cuentan todos, como en `items_reales`:
+    ante la duda el glosado queda alto, nunca bajo, y la cifra del ADRES lo
+    dice.
+    """
+    if len(claves) != len(causales):
+        raise ValueError("Cada renglón necesita su clave y su causal.")
+    grupos: dict = {}
+    for i, clave in enumerate(claves):
+        grupos.setdefault(clave, []).append(i)
+    marcas = [True] * len(claves)
+    for indices in grupos.values():
+        propias = [str(causales[i] or "").strip() for i in indices]
+        if items_reales(propias) >= len(indices):
+            continue  # cada renglón es un servicio: cuentan todos
+        primera = propias[0]
+        for i, causal in zip(indices, propias, strict=True):
+            marcas[i] = causal == primera
+    return marcas
+
+
 def aceptado_sin_duplicar(renglones) -> float:
     """La plata aceptada de una factura, sin declararla dos veces al ADRES.
 
