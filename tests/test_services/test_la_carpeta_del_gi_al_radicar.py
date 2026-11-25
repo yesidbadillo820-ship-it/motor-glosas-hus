@@ -147,6 +147,38 @@ class TestLaCarpeta:
             "HUS574344_20261124_160509_1_p.png",
         ]
 
+    def test_el_pdf_llega_aunque_la_carpeta_temporal_este_en_otro_disco(
+        self, tmp_path, monkeypatch
+    ):
+        """25-11-2026, GI-33-5751-2026 en el PC de cartera: el PDF se arma en la carpeta
+        temporal (C:) y la del GI está en D:. Mover un archivo entre discos con
+        `replace` o `rename` falla («No se puede mover el archivo a una unidad de disco
+        distinta»; en Linux, «Invalid cross-device link»). Aquí se simula: nada se deja
+        mover de la carpeta temporal a la del GI sin copiarlo."""
+        import errno
+        import os
+        import tempfile
+
+        temporal = tmp_path / "C_temporal"
+        disco_d = tmp_path / "D_documentos"
+        temporal.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(temporal))
+        reales = {"replace": os.replace, "rename": os.rename}
+
+        def entre_discos(nombre):
+            def mover(src, dst, *a, **k):
+                if str(src).startswith(str(temporal)) and not str(dst).startswith(str(temporal)):
+                    raise OSError(errno.EXDEV, "Invalid cross-device link", str(src))
+                return reales[nombre](src, dst, *a, **k)
+
+            return mover
+
+        monkeypatch.setattr(os, "replace", entre_discos("replace"))
+        monkeypatch.setattr(os, "rename", entre_discos("rename"))
+        hecho = cg.agregar_a_la_carpeta(GI, "HUS0000574344", [("lleno.png", _png())], raiz=disco_d)
+        assert hecho.pdf == disco_d / GI / f"{GI}.pdf"
+        assert hecho.pdf.is_file() and len(_texto(hecho.pdf)) == 2
+
     def test_volver_a_subir_lo_mismo_no_lo_repite(self, tmp_path):
         """25-11-2026, HUS0000574344: la carpeta falló a las 13:16 y la pantalla decía
         «vuelva a intentarlo». Un reintento con los mismos archivos no los duplica, y el

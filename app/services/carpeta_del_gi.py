@@ -34,6 +34,7 @@ import hashlib
 import io
 import os
 import re
+import shutil
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
@@ -244,7 +245,12 @@ def armar_el_pdf(carpeta: Path, consecutivo: str) -> tuple[Path | None, int, int
             anterior = _libre(carpeta / f"{consecutivo} (anterior {sello}).pdf")
             salida.rename(anterior)
             apartado = anterior.name
-        nuevo.replace(salida)
+        # 25-11-2026, GI-33-5751-2026 en el PC de cartera: el PDF se arma en la carpeta
+        # temporal de Windows (C:) y la del GI está en D:. `Path.replace` no mueve entre
+        # unidades («No se puede mover el archivo a una unidad de disco distinta»): la
+        # carpeta quedó sin su PDF y la pantalla solo dijo que el motor tuvo un problema.
+        # `shutil.move` copia cuando son discos distintos.
+        shutil.move(str(nuevo), str(salida))
     return salida, hojas, facturas or 0, danados, apartado
 
 
