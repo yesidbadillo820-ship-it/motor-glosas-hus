@@ -4155,12 +4155,13 @@ def clausulas_que_se_pueden_citar(clausulas, primer_dia) -> tuple[list, list]:
 
     25-11-2026 (HUS0000577566, FAMISANAR, tarea 52). La cláusula SEXTA del
     contrato S-13-1-03-1-04958, la del trámite de «la facturación, pago, glosas y
-    devoluciones», nombra las Res. 3047 de 2008, 4331 de 2012 y 2275 de 2023. En
-    las cláusulas semilla va con el tema «NN» (general), así que le llegaba a la
-    IA en las glosas de tarifa y de cobertura, con la orden de citarla al pie de
-    la letra. La IA la copió entera en el TA0201 y en el CO0701. Esas normas ya no
-    regían el primer día de la atención, y el revisor de citas dejó el escrito
-    NO LISTO.
+    devoluciones», nombra la Res. 3047 de 2008 y la 4331 de 2012 (derogadas desde el
+    1 de abril de 2026 por la Res. 2335 de 2023) y la 2275 de 2023 (derogada por la
+    Res. 948 de 2026, desde el 14-05-2026). En las cláusulas semilla va con el tema
+    «NN» (general), así que le llegaba a la IA en las glosas de tarifa y de
+    cobertura, con la orden de citarla al pie de la letra. La IA la copió entera en
+    el TA0201 y en el CO0701. Esas normas ya no regían el primer día de la atención
+    (el 10-09-2026), y el revisor de citas dejó el escrito NO LISTO.
 
     Una cláusula así no se puede citar entre comillas sin que el escrito quede
     NO LISTO. Por eso a la IA no le llega su texto: solo su número y su tema, sin
