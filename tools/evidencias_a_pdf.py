@@ -79,10 +79,10 @@ class ResumenDelEnvio:
     total: list[str] = field(default_factory=list)
     # Desde esta columna del detalle, los valores van a la derecha (la plata).
     numeros_desde: int = 2
-    # Un renglón sobre el cuadro, por ejemplo «Entidad: PROTEGER».
+    # Un renglón sobre el cuadro, por ejemplo «Entidad: PROTEGER». Debajo del cuadro
+    # no va ningún párrafo de notas: Yesid, 25-11-2026, con la muestra de la carátula,
+    # «quitale este parrafo».
     encabezado: str = ""
-    # Debajo del cuadro: de dónde salen las cifras y lo que no cuadra.
-    notas: list[str] = field(default_factory=list)
 
 
 def _exigir_reportlab():
@@ -188,9 +188,9 @@ def _caratula_con_resumen(
 
     Arriba va lo mismo que en `_caratula` (el código, qué trae, el hospital, los
     folios y la fecha), un poco más arriba para que quepa el resumen. Después, el
-    cuadro con los totales y sus notas, que caben en la primera hoja, y el detalle
-    por factura. Si las facturas no caben, el detalle sigue en la hoja siguiente con
-    sus títulos. Devuelve el PDF de la carátula, de una o más hojas.
+    cuadro con los totales, que cabe en la primera hoja, y el detalle por factura. Si
+    las facturas no caben, el detalle sigue en la hoja siguiente con sus títulos.
+    Devuelve el PDF de la carátula, de una o más hojas.
     """
     import io
 
@@ -245,7 +245,6 @@ def _caratula_con_resumen(
         "rt", fontName="Helvetica-Bold", fontSize=11, leading=14, textColor=gris, spaceAfter=4
     )
     st_linea = ParagraphStyle("rl", fontName="Helvetica", fontSize=9.5, leading=12, textColor=gris)
-    st_nota = ParagraphStyle("rn", fontName="Helvetica", fontSize=8, leading=10.5, textColor=gris)
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -282,8 +281,6 @@ def _caratula_con_resumen(
         )
     )
     story.append(cuadro)
-    for nota in resumen.notas:
-        story += [Spacer(1, 4), Paragraph(_escapar(nota), st_nota)]
 
     # ── El detalle por factura, en renglones compactos.
     story += [Spacer(1, 10), Paragraph("DETALLE POR FACTURA", st_titulo)]

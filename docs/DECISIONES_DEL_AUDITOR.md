@@ -3886,6 +3886,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       Lo que el motor no sabe sale «sin dato», no en cero: una factura marcada
       radicada sin respuesta en el motor, o una que tiene soportes en la carpeta y
       en el motor no está con ese GI.
+  - → *Sin preguntar:* la carátula del GI va **sin el párrafo de notas** debajo del
+    cuadro (de dónde salen los valores, qué es «sin responder», qué es «sin dato»).
+    Yesid, 25-11-2026, con la foto de ese párrafo en la muestra: «quitale este
+    parrafo».
   *(25-11-2026 · chat de ese día)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)

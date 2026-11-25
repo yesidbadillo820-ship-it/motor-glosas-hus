@@ -346,7 +346,6 @@ class TestElResumenDelEnvio:
         ]
         assert r.total == ["", "TOTAL", "$ 1.512.500", "$ 100.000", "$ 1.412.500"]
         assert r.encabezado == "Entidad: PROTEGER EPS S.A.S."
-        assert "Valores del motor de glosas" in r.notas[0]
 
     def test_con_una_sola_factura_el_detalle_no_repite_el_total(self):
         r = cg.resumen_del_envio(DOS_FACTURAS[:1], set())
@@ -359,13 +358,11 @@ class TestElResumenDelEnvio:
         assert r.filas[2] == ["3", "HUS0000561111", "$ 300.000", "sin dato", "sin dato"]
         # Lo objetado sí suma; lo aceptado y lo no aceptado, solo lo que se sabe.
         assert r.total == ["", "TOTAL", "$ 1.812.500", "$ 100.000", "$ 1.412.500"]
-        assert any("sin respuesta en el motor" in n for n in r.notas)
 
     def test_una_factura_de_soportes_que_el_motor_no_tiene_tambien_sale(self):
         r = cg.resumen_del_envio(DOS_FACTURAS, {"HUS574344", "HUS570392", "HUS569000"})
         assert len(r.filas) == 3, "La HUS574344 es la HUS0000574344: no se repite."
         assert r.filas[2] == ["3", "HUS569000", "sin dato", "sin dato", "sin dato"]
-        assert any("no está radicada con este GI" in n for n in r.notas)
 
     def test_lo_sin_responder_va_en_su_columna_solo_si_hay(self):
         assert "Sin responder" not in cg.resumen_del_envio(DOS_FACTURAS, set()).columnas
@@ -406,6 +403,39 @@ class TestLaCaratulaDelPDFDelGI:
         assert "TOTAL" not in tapa, "Con una factura, el cuadro ya dice el total."
         assert "Cada folio lleva el código del paquete" in tapa
         assert f"{GI} · HUS574344" in paginas[1]
+
+    def test_debajo_del_cuadro_no_va_el_parrafo_de_notas(self, tmp_path):
+        """Yesid, 25-11-2026, con la muestra de la carátula: «quitale este parrafo»
+        (las notas de debajo del cuadro: de dónde salen los valores, qué es «sin
+        responder» y qué es «sin dato»)."""
+        filas = [
+            *DOS_FACTURAS,
+            cg.FilaDelGI("HUS0000561111", "PROTEGER EPS S.A.S.", 300_000.0),
+            cg.FilaDelGI(FACTURA, ENTIDAD, 95_000.0, 0.0, sin_responder=20_000.0),
+        ]
+        hecho = cg.agregar_a_la_carpeta(
+            GI,
+            "HUS0000574344",
+            [("genesis.png", _png())],
+            raiz=tmp_path,
+            ahora=HORA,
+            resumen=filas,
+        )
+        tapa = _paginas(hecho.pdf.read_bytes())[0]
+        # El cuadro, las cuatro facturas y su «sin dato» sí van.
+        assert "RESUMEN DEL ENVÍO" in tapa and "DETALLE POR FACTURA" in tapa
+        assert "HUS0000561111 $ 300.000 sin dato sin dato" in tapa
+        for frase in (
+            "Valores del motor de glosas",
+            "No aceptado es lo que el hospital no acepta",
+            "conceptos que no llevan respuesta en el motor",
+            "lo da por aceptado",
+            "«sin dato» en lo aceptado",
+            "«sin dato» en lo objetado",
+        ):
+            assert frase not in tapa, f"Volvió el párrafo: «{frase}»."
+        # El texto de abajo de la hoja es el de siempre en todos los GI, no es ese párrafo.
+        assert "Cada folio lleva el código del paquete" in tapa
 
     def test_sin_resumen_la_caratula_es_la_de_siempre(self, tmp_path):
         """Los demás GI (`tools/carpeta_gi_gr.py`, el robot del Dispensario) no cambian."""

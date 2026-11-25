@@ -205,12 +205,16 @@ def filas_del_gi(db, gi: str, glosa) -> list[FilaDelGI]:
 
 
 def resumen_del_envio(filas: list[FilaDelGI], en_soportes: set[str]) -> ResumenDelEnvio:
-    """Las filas del GI en pesos: el cuadro de los totales, el detalle por factura y
-    lo que no cuadra, dicho (MG-27).
+    """Las filas del GI en pesos: el cuadro de los totales y el detalle por factura
+    (MG-27).
 
     `en_soportes` son las facturas que tienen archivos en SOPORTES. Una que no esté
     entre las filas también sale, con «sin dato»: el resumen nombra todo lo que va en
-    el PDF."""
+    el PDF. «sin dato» en lo aceptado es una factura marcada radicada sin respuesta
+    en el motor (P-238): lo que no se sabe no suma en el total.
+
+    La carátula no lleva notas debajo del cuadro. Yesid, 25-11-2026, con la muestra:
+    «quitale este parrafo»."""
     from app.services.dictamen_pdf import formatear_cop
 
     filas = list(filas)
@@ -258,32 +262,8 @@ def resumen_del_envio(filas: list[FilaDelGI], en_soportes: set[str]) -> ResumenD
     encabezado = ""
     if entidades:
         encabezado = ("Entidad: " if len(entidades) == 1 else "Entidades: ") + ", ".join(entidades)
-    notas = [
-        "Valores del motor de glosas: lo que objetó la entidad y lo que se aceptó en la "
-        "respuesta de cada factura. No aceptado es lo que el hospital no acepta."
-    ]
-    if con_sin_responder:
-        notas.append(
-            "Sin responder: conceptos que no llevan respuesta en el motor. Lo que no se "
-            "contesta la entidad lo da por aceptado."
-        )
-    if any(f.objetado is not None and f.aceptado is None for f in filas):
-        notas.append(
-            "«sin dato» en lo aceptado: la factura se marcó radicada sin respuesta en el "
-            "motor; lo aceptado no está en el motor y no suma en el total."
-        )
-    if any(f.objetado is None for f in filas):
-        notas.append(
-            "«sin dato» en lo objetado: la factura tiene soportes en esta carpeta, pero en "
-            "el motor no está radicada con este GI."
-        )
     return ResumenDelEnvio(
-        cifras=cifras,
-        columnas=columnas,
-        filas=renglones,
-        total=total,
-        encabezado=encabezado,
-        notas=notas,
+        cifras=cifras, columnas=columnas, filas=renglones, total=total, encabezado=encabezado
     )
 
 

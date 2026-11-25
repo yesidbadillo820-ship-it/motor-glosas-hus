@@ -31,22 +31,28 @@ las facturas lo que se acepto com un resumen pequeño contable del envio».
      títulos, y las hojas de la carátula no cambian la numeración de las demás.
    - Las facturas son la que se está radicando y las que ya llevan ese GI. El dato
      sale de la observación de la radicación, donde lo anota «Carpeta del GI».
-   - Lo que el motor no sabe sale «sin dato» y no en cero, con una nota que dice
-     por qué. Pasa en dos casos:
+   - Lo que el motor no sabe sale «sin dato» y no en cero. Pasa en dos casos:
      - una factura que se marcó radicada sin respuesta en el motor (P-238);
      - una factura que tiene soportes en la carpeta, pero que en el motor no está
        con ese GI.
+   - **Sin párrafo de notas debajo del cuadro.** La primera muestra traía tres
+     renglones que explicaban de dónde salen los valores, qué es «sin responder» y
+     qué es «sin dato». Yesid los vio y dijo: «quitale este parrafo». Quedó en el
+     registro, dentro de MG-27.
    - Si el resumen no se puede armar, la carpeta igual se arma. La Bandeja avisa
      que el PDF salió sin el resumen.
    - Los demás GI no cambian: el de `tools/carpeta_gi_gr.py` y el robot del
      Dispensario.
 
 **Cómo se comprobó:**
-- 32 pruebas nuevas. Sin el arreglo fallan 29; las otras 2 cuidan lo que no debía
-  cambiar.
+- 33 pruebas nuevas. Contra el motor de antes (`859f8f8c`) fallan 31; las otras 2
+  cuidan lo que no debía cambiar. Una de las 33 comprueba que el párrafo de notas no
+  vuelve a la carátula del GI.
 - Se miraron con los ojos las carátulas de 4 conceptos, de 66 conceptos y del GI con
   3 y con 60 facturas.
-- Pasan las 3.091 pruebas de los 112 archivos que tocan estos módulos.
+- Antes de quitar el párrafo, pasaban las 3.091 pruebas de los 112 archivos que
+  tocan estos módulos. La batería completa se corrió después, sobre el último
+  cambio (el resultado está en el PR).
 
 **En el registro** (`docs/DECISIONES_DEL_AUDITOR.md`):
 - MG-26: la respuesta de la médica en las CL, también en el MASIVO;
@@ -88,4 +94,4 @@ las facturas lo que se acepto com un resumen pequeño contable del envio».
 - `tools/evidencias_a_pdf.py`: `ResumenDelEnvio` y `_caratula_con_resumen`;
   `consolidar_pdfs` recibe `resumen`. Sin él, la carátula es la de siempre.
 - `static/v2/v2-bandeja.js`: el aviso de `X-Sin-Resumen-GI`.
-- `tests/test_services/test_la_caratula_lleva_lo_aceptado.py`: 32 pruebas.
+- `tests/test_services/test_la_caratula_lleva_lo_aceptado.py`: 33 pruebas.
