@@ -88,7 +88,12 @@ dicho el cambio. Después dio **VERDE** sobre `cbea37e0`: 32.787 pruebas, 0 fall
 - **El módulo de la IA para la cobertura** sigue diciendo «el servicio está
   incluido en el Plan de Beneficios». Cuando el motor no puede afirmarlo, podría
   decirle a la IA lo que encontró (la fila con condiciones, el nombre que no
-  coincide), en vez de dejarla afirmar sin mirar.
+  coincide), en vez de dejarla afirmar sin mirar. Toca el prompt de todas las
+  glosas CO: quedó como pregunta para Yesid, **P-253**.
+- **Las ratificaciones de POSITIVA que solo traen la fórmula** («…ha sido
+  ratificado… entra al PROCESO DE CONCILIACIÓN»), sin motivo: van a la IA por la
+  regla de las aseguradoras (25-08), y la IA no tiene qué refutar. Son 12 grupos
+  del libro ($ 4.687.471). Quedó como pregunta, **P-254**.
 
 #### LO QUE SIGUE
 - Yesid revisa y fusiona el #1277 si la batería da VERDE, y corre el autodespliegue.

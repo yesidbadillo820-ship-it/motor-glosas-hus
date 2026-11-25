@@ -9984,6 +9984,40 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
+- **P-253 · Cobertura: cuando el motor no puede afirmarla, ¿la IA recibe lo que
+  encontró en el Anexo 1?** Salió de G-60 (24-11-2026).
+  - Hoy el motor arma solo el escrito de cobertura cuando cada medicamento está en
+    una fila sin condiciones del Anexo 1 de la Res. 2765 de 2025: así salen 236 de
+    los 239 grupos de FAMISANAR del libro del 17-11.
+  - En lo demás escribe la IA:
+    - una fila con condición, como el bicarbonato, que solo se financia en las formas
+      «no efervescentes»;
+    - un nombre que no coincide con el Anexo;
+    - las glosas de cobertura de otras EPS.
+  - El módulo de cobertura de la IA le ordena: «El servicio está incluido en el Plan
+    de Beneficios…», sin que nadie lo haya mirado.
+  - *Lo propone Claude:* darle a la IA, como dato del caso, lo que el motor encontró
+    (la fila y su condición, o que con ese nombre no está), y que no afirme la
+    inclusión más allá de eso. Toca el prompt de todas las glosas CO, por eso no se
+    hizo sin su palabra.
+  - *Mientras tanto:* como está.
+
+  `bitacora/2026-11-24_1841_la-cobertura-de-famisanar-la-mira-el-motor-en-la-norma.md`
+  *(25-11-2026 · decide Yesid)*
+- **P-254 · POSITIVA: la ratificación que no trae motivo, ¿texto fijo o análisis?**
+  - La regla del área (25-08-2026): la ratificada lleva su texto fijo, salvo con
+    las aseguradoras y las ARL, donde se analiza el motivo para refutarlo.
+  - POSITIVA ratifica con una fórmula sin motivo: «De manera atenta se informa que
+    el valor glosado de la factura del asunto ha sido ratificado, si requiere
+    información adicional por favor comuníquese directamente con el auditor médico
+    ya que esta factura entra al PROCESO DE CONCILIACIÓN».
+  - En el libro del 17-11 son 12 grupos con solo esa fórmula ($ 4.687.471, 2
+    facturas). Van a la IA, que no tiene qué refutar.
+  - *Lo propone Claude:* cuando la ratificación de una aseguradora o ARL no trae
+    motivo (solo la fórmula), el texto fijo de ratificada.
+  - *Mientras tanto:* van al análisis, como dice la regla.
+
+  *(25-11-2026 · medición del libro del 17-11 · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
