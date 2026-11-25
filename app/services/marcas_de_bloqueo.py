@@ -27,6 +27,17 @@ misma lista que el freno, sin cargar el motor entero.
 
 from __future__ import annotations
 
+from app.services.frenos_del_escrito import (
+    MARCA_CODIGO_DE_LA_ENTIDAD,
+    MARCA_CODIGO_SIN_FUENTE,
+    MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+    MARCA_FILA_QUE_NO_NOMBRA,
+    MOTIVO_CODIGO_DE_LA_ENTIDAD,
+    MOTIVO_CODIGO_SIN_FUENTE,
+    MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO,
+    MOTIVO_FILA_QUE_NO_NOMBRA,
+)
+
 # 20-10-2026 (novena revisión en contra). La partición por dosis
 # (`glosa_service._particion_por_dosis`) acepta una parte con RE9801 y la base
 # quedaba con $0 aceptados. Si la partición guarda sola esa plata no lo ha
@@ -129,6 +140,14 @@ MARCAS_DE_BLOQUEO = (
         "EL ESCRITO AFIRMA UN CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD",
         "Afirma un contrato que el motor no conoce con esta entidad",
     ),
+    # 25-11-2026 (HUS0000577566, FAMISANAR; tarea 55). Los frenos del escrito de la
+    # IA en `frenos_del_escrito`: el código que no sale de ninguna parte, el que se le
+    # atribuye a la entidad sin estar en su glosa, el documento que la glosa no pide
+    # y la fila del plan que el escrito no nombra. Son defectos del texto.
+    (MARCA_CODIGO_SIN_FUENTE, MOTIVO_CODIGO_SIN_FUENTE),
+    (MARCA_CODIGO_DE_LA_ENTIDAD, MOTIVO_CODIGO_DE_LA_ENTIDAD),
+    (MARCA_DOCUMENTO_QUE_NADIE_PIDIO, MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO),
+    (MARCA_FILA_QUE_NO_NOMBRA, MOTIVO_FILA_QUE_NO_NOMBRA),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.

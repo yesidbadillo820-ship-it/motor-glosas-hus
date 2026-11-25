@@ -4793,6 +4793,124 @@ def _bloqueos_para_radicar(dictamen: str, verificacion_citas=None) -> list[str]:
     return vistos
 
 
+def _recuadro_del_freno(titulo: str, cuerpo_html: str) -> str:
+    """El recuadro rojo de un freno, como los de los demás frenos del final.
+
+    Sin la palabra «argumentación» ni «código glosa»: con ellas el papel que se
+    radica (`quitar_cuadros_de_trabajo`) toma el recuadro por el escrito y no lo quita.
+    """
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#991b1b;margin:0 0 8px 0;">{titulo}</h4>'
+        f'<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">{cuerpo_html}</p>'
+        "</div>"
+    )
+
+
+def _con_los_frenos_del_escrito(
+    dictamen: str,
+    *,
+    texto_glosa: str,
+    fuentes: str,
+    codigo: str,
+    filas_del_plan: list[tuple[int, str]],
+    correcciones: list[str],
+) -> str:
+    """El dictamen con el recuadro de cada freno del escrito de la IA que salió.
+
+    25-11-2026 (HUS0000577566, FAMISANAR; tarea 55). Los de `frenos_del_escrito`:
+    el código que no sale de ninguna parte, el que se le atribuye a la entidad sin
+    estar en su glosa, el documento que la glosa no pide y la fila del plan que el
+    escrito no nombra. No tocan el escrito; cada uno deja NO LISTO con su motivo y
+    lo anota en `correcciones`.
+    """
+    from html import escape
+
+    from app.services import frenos_del_escrito as F
+
+    escrito = _todo_el_escrito(dictamen)
+    recuadros: list[str] = []
+
+    codigos = F.codigos_sin_fuente(escrito, fuentes)
+    if codigos:
+        lista = ", ".join(codigos)
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_CODIGO_SIN_FUENTE,
+                f"El escrito nombra {'los códigos' if len(codigos) > 1 else 'el código'} "
+                f"{escape(lista)}, y no {'salen' if len(codigos) > 1 else 'sale'} en la "
+                "glosa, ni en los soportes que se leyeron, ni en lo que el motor le dio a la "
+                "IA. La entidad lo busca, no lo encuentra y ratifica. <b>Quítelo, o "
+                "escriba el que trae la glosa o la factura, antes de radicar.</b>",
+            )
+        )
+        correcciones.append(
+            f"OJO: el escrito nombra {lista}, que no sale de la glosa ni del expediente. "
+            "El dictamen quedó marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] código sin fuente: {lista}")
+
+    # El 39130 del TA0201: el motor se lo dio a la IA (es el SOAT del mismo servicio),
+    # y el escrito dijo que la EPS «aplicó un código SOAT diferente».
+    atribuidos = [c for c in F.codigos_que_le_atribuye(escrito, texto_glosa) if c not in codigos]
+    if atribuidos:
+        lista = ", ".join(atribuidos)
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_CODIGO_DE_LA_ENTIDAD,
+                f"El escrito dice que la entidad aplicó, liquidó o usó {escape(lista)}, y "
+                "su glosa no lo trae. Lo que hizo la entidad solo consta en su glosa. Si es "
+                "la homologación SOAT que el motor le dio a la IA, es el mismo servicio, "
+                "no un código distinto de la entidad. <b>Quite esa frase, o escríbala con "
+                "lo que dice la glosa, antes de radicar.</b>",
+            )
+        )
+        correcciones.append(
+            f"OJO: el escrito le atribuye a la entidad {lista}, que su glosa no trae. El "
+            "dictamen quedó marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] código atribuido a la entidad: {lista}")
+
+    frase = F.documento_que_nadie_pidio(escrito, texto_glosa, codigo)
+    if frase:
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+                f"El escrito dice «{escape(frase)}», y esta glosa no pide ningún documento: "
+                "objeta otra cosa. <b>Quite esa frase y conteste lo que la entidad "
+                "objeta.</b>",
+            )
+        )
+        correcciones.append(
+            "OJO: el escrito habla de un documento que la glosa no pide. El dictamen quedó "
+            "marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] documento que nadie pidió: {frase}")
+
+    faltan = F.filas_que_no_nombra(escrito, filas_del_plan)
+    if faltan:
+        lista = "; ".join(f"n.° {n} ({nombre})" for n, nombre in faltan)
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_FILA_QUE_NO_NOMBRA,
+                "El motor encontró lo objetado en el Anexo 1 de la Resolución 2765 de 2025 y "
+                f"se lo dio a la IA, pero el escrito no nombra la fila: {escape(lista)}. Sin "
+                "la fila, el escrito no muestra por qué está financiado. <b>Nómbrela con su "
+                "sección y su número, o vuelva a analizar.</b>",
+            )
+        )
+        correcciones.append(
+            f"OJO: el escrito no nombra la fila del Anexo 1 ({lista}). El dictamen quedó "
+            "marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] fila del plan sin nombrar: {lista}")
+
+    if not recuadros:
+        return dictamen
+    return dictamen.rstrip() + "".join(recuadros)
+
+
 def _avisos_de_soportes_no_leidos(
     dictamen: str, tiene_soportes: bool, texto_soportes: str, texto_glosa: str = ""
 ) -> tuple[bool, list[str]]:
@@ -22418,6 +22536,41 @@ class GlosaService:
                     logger.warning(f"[CONTRATO-INVENTADO] {_detalle_sc[:300]}")
             except Exception as _e_sc3:  # noqa: BLE001 — sin el freno, como antes
                 logger.debug(f"[CONTRATO-INVENTADO] freno no aplicado: {_e_sc3}")
+
+            # ── Los frenos del escrito de la IA, sin IA (25-11-2026, tarea 55) ──
+            # HUS0000577566 (FAMISANAR): «LA EPS APLICÓ UN CÓDIGO SOAT DIFERENTE
+            # (CÓDIGO 39130)» —el 39130 se lo dio el motor: es el SOAT del mismo
+            # servicio—, «EL DOCUMENTO SOLICITADO» en una glosa de tarifa y el escrito
+            # sin la fila del Anexo 1 que el motor le dio a la IA. Frenan y no
+            # corrigen (`frenos_del_escrito`). Solo lo que escribió la IA.
+            if _escrito_de_la_ia:
+                try:
+                    from app.services.cobertura_pbs import filas_que_se_le_dieron
+
+                    # Lo que el escrito puede mostrar: la glosa, los soportes leídos y
+                    # lo que el motor le dio a la IA (el prompt y la tarifa).
+                    _fuentes_del_escrito = [
+                        texto_base,
+                        contexto_pdf,
+                        locals().get("user_prompt"),
+                        info_tarifa,
+                        locals().get("cups_verificado"),
+                    ]
+                    _filas_dadas = (
+                        filas_que_se_le_dieron(locals().get("texto_ia") or texto_base)
+                        if locals().get("_dato_del_plan")
+                        else []
+                    )
+                    dictamen = _con_los_frenos_del_escrito(
+                        dictamen,
+                        texto_glosa=texto_base,
+                        fuentes="\n".join(str(x or "") for x in _fuentes_del_escrito),
+                        codigo=str(codigo_det or ""),
+                        filas_del_plan=_filas_dadas,
+                        correcciones=_correcciones,
+                    )
+                except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
+                    logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
 
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
