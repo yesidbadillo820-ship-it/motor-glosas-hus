@@ -29112,9 +29112,10 @@ var OBJ_COLOR = {'ALTA':'var(--c-green)','MEDIA':'var(--c-amber)','BAJA':'var(--
 // «Para revisar»).
 function objLoQueFaltaDelServicio(d){
   var vacias = (d.por_factura || []).reduce(function(s, f){ return s + (Number(f.sin_codigo) || 0); }, 0);
-  // Los «COMPLETADO POR EL COPAGO» no son de la regla 3: son renglones nuevos
-  // con lo que DGH no deja objetar (23-11-2026); los explica el aviso del lote.
-  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO(?! POR EL COPAGO)/.test(f.aviso || ''); }).length;
+  // Los «COMPLETADO POR EL COPAGO» y «COMPLETADO POR LA GLOSA REPETIDA» no son
+  // de la regla 3: son renglones nuevos con lo que DGH no deja objetar
+  // (23-11-2026 y 25-11-2026); los explica el aviso del lote.
+  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO(?! POR EL COPAGO| POR LA GLOSA REPETIDA)/.test(f.aviso || ''); }).length;
   var partes = ['El archivo lleva los ' + d.objeciones + ' renglones.'];
   if(vacias){
     partes.push('<b style="color:var(--c-red)">' + vacias + (vacias === 1 ? ' va' : ' van')

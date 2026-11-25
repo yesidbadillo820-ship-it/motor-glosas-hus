@@ -303,7 +303,8 @@ class TestAlVolverACruzarElArchivoDelBoton:
 # «El TOTAL de conceptos objetados al servicio 031102H (9.488.680,00) es mayor
 # que el valor del servicio(5.364.200,00)». FAMISANAR glosó la RIZOTOMIA dos
 # veces por $4.744.340, con CL2301 y con SO2301. Yesid, 25-11-2026: «Una, con la
-# nota».
+# nota». Y al ver el archivo: «la glosa es por 19 y me da un archivo por 15»:
+# lo de la SO2301 se completa en la misma factura, como el copago.
 
 FAC_RIZOTOMIA = "HUS0000900024"
 _RIZOTOMIA = (
@@ -323,12 +324,16 @@ def _lote_rizotomia(tmp_path: Path) -> tuple[bytes, bytes, bytes]:
     dgh.active.append(["SERVICIOS DGH", "DESCRIPCION INSTITUCIONAL", "SLNSERPRO_CUPS",
                        "DESCRIPCION CUPS", "CODIGO_MEDICAMENTO", "FACTURA", "CAT_SERVICIOS",
                        "Vr_SERVICIO", "SALDO_FACT"])  # fmt: skip
-    for codigo, nombre, cant, valor in (
+    lineas = [
         ("031102H", "RIZOTOMIA DE RAIZ NERVIO ESPINAL VIA PERCUTANEA", 1, 5364200),
         ("873501", "FLUOROSCOPIA COMO GUÍA PARA PROCEDIMIENTOS", 1, 330300),
-    ):
+        *[("879201", "TOMOGRAFIA COMPUTADA DE COLUMNA", 1, 675900)] * 5,
+        *[("879205", "TOMOGRAFIA COMPUTADA DE COLUMNA, COMPLEMENTO A MIELOGRAFIA", 1, 397500)] * 2,
+    ]
+    saldo = sum(v for *_, v in lineas)  # sin copago
+    for codigo, nombre, cant, valor in lineas:
         dgh.active.append([codigo, nombre, codigo, nombre, None, FAC_RIZOTOMIA, cant, valor,
-                           5694500])  # fmt: skip
+                           saldo])  # fmt: skip
     dgh.save(str(tmp_path / "dgh.xlsx"))
     errores = openpyxl.Workbook()
     errores.active.title = "VALIDACIONIMPORTACION"
@@ -344,22 +349,31 @@ def _lote_rizotomia(tmp_path: Path) -> tuple[bytes, bytes, bytes]:
     return tuple((tmp_path / n).read_bytes() for n in ("fam.xlsx", "dgh.xlsx", "errores.xlsx"))
 
 
-def test_la_rizotomia_queda_una_vez_con_la_nota(tmp_path):
+def test_la_rizotomia_va_una_vez_con_la_nota_y_el_archivo_da_el_total(tmp_path):
     from app.services import objeciones_dgh_service as svc
 
     fam, dgh, errores = _lote_rizotomia(tmp_path)
     r = svc.procesar([fam], dgh, entidad_id="famisanar", fecha="2026-11-25", errores=[errores])
     assert r.reglas_ok, r.fallas_reglas
-    assert r.objeciones == 1 and r.valor_total == 4744340
+    assert r.valor_total == 2 * 4744340, "el archivo da lo que glosó FAMISANAR"
     ws = openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active
-    (fila,) = list(ws.iter_rows(min_row=2, values_only=True))
-    assert (fila[9], fila[10], fila[13]) == ("CL2301", "031102H", 4744340)
-    assert fila[14].endswith(
+    filas = list(ws.iter_rows(min_row=2, values_only=True))
+    assert [(f[9], f[10], f[13]) for f in filas] == [
+        ("CL2301", "031102H", 4744340),
+        # La SO2301: lo que le queda a la rizotomía, y lo demás en la factura.
+        ("SO2301", "031102H", 619860),
+        ("SO2301", "879201", 3379500),
+        ("SO2301", "879205", 744980),
+    ]
+    assert filas[0][14].endswith(
         "NOTA: también está glosado por otro código (SO2301 $4.744.340), pero no se "
         "encuentra facturada la cantidad necesaria.$4744340"
     )
-    (sale,) = [x for x in r.revisar if x["codigo_glosa"] == "SO2301"]
-    assert sale["aviso"].startswith("NO VA EN EL OBJECIONES")
-    assert any("Ahora va por $4.744.340" in a for a in r.avisos)
+    completados = [x for x in r.revisar if x["aviso"].startswith("COMPLETADO POR LA GLOSA")]
+    assert len(completados) == 3
+    (sale,) = [x for x in r.revisar if x["aviso"].startswith("NO VA EN EL OBJECIONES")]
+    assert sale["codigo_glosa"] == "SO2301"
+    assert any("El archivo da lo que glosó FAMISANAR" in a for a in r.avisos)
+    assert any("Ahora va por $5.364.200, dentro de lo que vale" in a for a in r.avisos)
     # El mensaje de DGH ya está resuelto: no se repite como «no lo corrige».
     assert not any("que no son de valor" in a for a in r.avisos)

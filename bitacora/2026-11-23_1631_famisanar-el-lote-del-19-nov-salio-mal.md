@@ -33,7 +33,8 @@ una cabe. Quedó en el registro (DGH-19).
 
 *Corregido el 25-11-2026: no es así. DGH suma los códigos de un servicio (lo
 devolvió en el lote del 20-NOV). El lote del 19-NOV se volvió a armar con una
-glosa por servicio y la nota: 74 renglones, $5.802.200. Ver
+glosa por servicio y la nota, y lo de la otra se completó en la estancia de la
+misma factura: 76 renglones, $6.277.000. Ver
 `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-de-un-servicio.md`.*
 
 **Lo que se arregló en el motor:**

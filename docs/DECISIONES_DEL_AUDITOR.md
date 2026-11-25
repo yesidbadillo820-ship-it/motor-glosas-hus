@@ -1607,14 +1607,28 @@ fue precisando. Lo propio de cada entidad está en su frente.
     no se encuentra facturada la cantidad necesaria», y la SO2301 sale a
     REVISAR. Lo del copago de esa factura se completó sin quitar nada (OT-11).
     → *Sin preguntar:* así con la rizotomía.
+    - Al ver el archivo, Yesid: «la glosa es por 19 y me da un archivo por
+      15». → *Sin preguntar:* el archivo da lo que glosó la entidad: lo de la
+      glosa que sale se completa en la misma factura, como el copago (OT-11).
     - *Lo propuso Claude, falta que lo confirme:*
       - que valga para todo servicio glosado por el mismo valor con otro
         código, cuando entre todos pasan lo facturado: queda el primero del
         archivo y salen los demás hasta que quepa;
+      - cómo se completa: primero el mismo servicio, hasta su valor completo
+        (así mide DGH el total de los códigos: «es mayor que el valor del
+        servicio (5.364.200,00)»); después los demás servicios de la factura,
+        el de más cupo primero, también procedimientos y estancias, porque en
+        los insumos no cabe; con copago, a lo mínimo que paga la EPS por sus
+        líneas. Cada renglón nuevo lleva el código de la glosa que salió y va
+        en BAJA a REVISAR («COMPLETADO POR LA GLOSA REPETIDA»);
+      - en la rizotomía: $619.860 en la misma rizotomía, $2.990.855 en las
+        tomografías 879201, $775.968 en la estancia 129A02H y $357.657 en la
+        tomografía 879205. El lote da $19.943.568, igual a FAMISANAR;
       - con valores distintos no se adivina cuál bajar: se avisa;
-      - con eso, el lote del 19-NOV quedó en 74 renglones y $5.802.200 (salen
-        la SO0801 de las EMISIONES y del TAMIZAJE y la SO0201 de la CONSULTA
-        DE URGENCIAS, $474.800), y se le volvió a mandar.
+      - con eso, el lote del 19-NOV volvió a dar $6.277.000 (76 renglones): la
+        SO0801 de las EMISIONES y del TAMIZAJE y la SO0201 de la CONSULTA DE
+        URGENCIAS ($474.800) se completaron en la estancia 129A02H. Se le
+        volvió a mandar.
     - `verificar_objeciones_dgh` da ROJO cuando la suma de los códigos de un
       servicio pasa lo que vale.
 

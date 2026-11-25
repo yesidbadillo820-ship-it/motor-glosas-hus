@@ -89,6 +89,7 @@ from _topes_dgh import (  # noqa: E402
     aviso_de_los_dobles,
     avisos_del_copago,
     avisos_del_total,
+    completar_los_dobles,
     facturas_con_copago,
     leer_errores_al_grabar,
     leer_saldos,
@@ -1036,7 +1037,9 @@ def ajustar_lo_que_dgh_no_deja(
 
     1. los dobles (DGH-19): el servicio glosado más veces de las que está
        facturado, con la misma glosa o con otra por el mismo valor, queda con
-       lo que cabe y la nota; lo que sale va a `fuera`, para la hoja REVISAR;
+       lo que cabe y la nota; lo que sale va a `fuera`, para la hoja REVISAR.
+       Lo de la glosa repetida con otro código se completa en otros servicios
+       de la factura (`completar_los_dobles`), después del copago;
     2. el copago: avisa las facturas con un saldo menor que lo facturado y,
        con el archivo de errores de DGH (`errores`), pone el tope y completa
        lo que no cabe en otros suministros de la factura (P-241, OT-11).
@@ -1051,10 +1054,10 @@ def ajustar_lo_que_dgh_no_deja(
         )
     if avisos is None:
         avisos = []
-    salidas = aplicar_dobles(registros, trazas, servicios_dgh)
+    repetidos: list[tuple[dict, dict]] = []
+    salidas = aplicar_dobles(registros, trazas, servicios_dgh, repetidos)
     if fuera is not None:
         fuera.extend(salidas)
-    avisos.extend(aviso_de_los_dobles(salidas, ENTIDAD))
     saldos = leer_saldos(ruta_dgh) if ruta_dgh is not None else {}
     con_copago = facturas_con_copago((r["CRNCXC"] for r in registros), servicios_dgh, saldos)
     mensajes, otros = leer_errores_al_grabar(errores) if errores else ({}, {})
@@ -1065,6 +1068,19 @@ def ajustar_lo_que_dgh_no_deja(
         if mensajes
         else []
     )
+    # Lo de la glosa repetida con otro código se completa en otros servicios de
+    # la factura, después del copago: «la glosa es por 19 y me da un archivo
+    # por 15» (Yesid, 25-11-2026).
+    completado, _ = completar_los_dobles(
+        registros,
+        trazas,
+        servicios_dgh,
+        repetidos,
+        ENTIDAD,
+        {r.factura: r.tasa for r in resultados if r.tasa is not None},
+        con_copago,
+    )
+    avisos.extend(aviso_de_los_dobles(salidas, ENTIDAD, completado))
     documentos = {" ".join(str(r["CDCONSEC"]).split()) for r in registros}
     del_total, otros = avisos_del_total(registros, otros, ENTIDAD)
     avisos.extend(

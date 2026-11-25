@@ -67,7 +67,10 @@ idéntico a lo que sale por línea de comandos**:
   valor (CL2301 y SO2301 sobre la misma rizotomía), queda la primera si entre
   las dos pasan lo facturado, porque DGH suma los códigos de un servicio
   (25-11-2026). La que queda lleva la nota en la observación, y la que sobra
-  sale y va a la tabla de revisión como «NO VA EN EL OBJECIONES».
+  sale y va a la tabla de revisión como «NO VA EN EL OBJECIONES». Lo de la que
+  sale con otro código se completa en la misma factura, para que el archivo dé
+  lo que glosó la entidad: primero en el mismo servicio, hasta lo que vale, y
+  después en los demás («COMPLETADO POR LA GLOSA REPETIDA», en BAJA).
 
 La pantalla muestra el veredicto de esa verificación en verde o en rojo. Si sale
 en rojo, **no se sube**: se avisa qué regla se incumplió.
