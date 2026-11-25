@@ -7731,9 +7731,18 @@ inventes ni lo des por hecho».
       `GENESIS_EVIDENCIA` solo quedó el .zip de la primera corrida, la de las 11:06,
       así que la segunda corrida no llegó a armar el suyo. Eso es lo más probable,
       sin comprobar.
-    - A las 11:07 se oprimió GUARDAR a mano: salió la pregunta del correo.
-    - Si GENESIS guardó, se ve en la lista de «Notificación Glosa». Se le pidió
-      mirarla antes de «Marcar radicada».
+    - A las 11:07 se oprimió GUARDAR a mano: salió la pregunta del correo. A las 12:00
+      la NG seguía pendiente, así que ese intento no guardó.
+    - **12:01 p. m.: GENESIS guardó.** Las fotos de Yesid muestran el formulario con
+      «PESOS», el CUV y los vistos verdes del .zip y del .json. Luego salió
+      «Confirmar ¿Guardar gestion realizada?» (Continuar / Cancelar), después
+      «Guardando Soporte…» y al final «No existen glosas para mostrar».
+    - **1:05 p. m.:** con el robot nuevo, ya fusionado el PR #1283, se volvió a
+      correr. El robot dijo «La NG-454-68001 no está en la lista de glosas
+      pendientes de GENESIS» y no abrió el formulario: no hubo doble radicación. Su
+      .zip (`…_130550.zip`) no se subió.
+    - GENESIS no dio un número de radicado. Para «Marcar radicada» se le propuso
+      usar la NG como identificador del portal (PRI-15), con la observación.
   - «Con eso respondido, arranca por la NG-454 y después la parte 1» (25-11, PRI-19).
 
 - **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la
