@@ -2206,6 +2206,26 @@ fue precisando. Lo propio de cada entidad está en su frente.
   «CÓMO LEER» de primera. El GESTOR sale del rastro del sistema y nunca se
   inventa. → *Sin preguntar:* los bots buscan «Hoja1» por su nombre, nunca «la
   primera hoja». *(31-08 y 02-09-2026 · `BITACORA.md:23016-23035` y `:6103-6106`)*
+- **AD-27 · La glosa de cada factura cuadra con la del ADRES.** Yesid, con la
+  HUS314460 del paquete 31142 abierta en la pantalla: decía «Valor glosado
+  $1.168.742», y el aviso, «El ADRES dice $1.923.804». Escribió «necesito que me
+  cuadre» y «deberian ser 1.126.808,50». Es la glosa que le pone el ADRES en el
+  «Reporte detalle reclamaciones» del portal (Reclamaciones → Reportes Lupa al
+  giro). → *Sin preguntar:* la glosa de la factura en el motor se cuadra contra
+  la que el ADRES le pone a esa factura. Si no cuadra, se busca la causa y se
+  arregla en el motor, no a mano. *(25-11-2026 · chat de ese día;
+  `bitacora/2026-11-25_1152_adres-31142-la-glosa-de-la-hus314460-cuadra-con-el-adres.md`)*
+  - *Lo propuso Claude* (falta que lo confirme): un servicio que el reporte
+    trae repetido por causal se reconoce aunque sus renglones lleguen
+    salteados. Cuentan los de una sola causal, tantos como servicios de verdad:
+    es la misma cuenta del tope de lo aceptado (AD-12). Las facturas CERRADAS
+    conservan la cuenta con la que se respondieron.
+  - *Lo propuso Claude:* la cifra del ADRES se sube con el botón «Cifra oficial
+    del ADRES», sin recargar el paquete. Cambian solo las facturas que vienen en
+    el archivo. Las glosadas completas no salen en el detalle de pagos y se
+    quedan con la cifra que tenían.
+  - *Lo propuso Claude:* si el detalle y la cifra del ADRES difieren en menos de
+    un peso, la pantalla muestra la del ADRES, con sus centavos.
 
 ### 5.4 ADRES: respuestas, folios, SIA y planos
 
