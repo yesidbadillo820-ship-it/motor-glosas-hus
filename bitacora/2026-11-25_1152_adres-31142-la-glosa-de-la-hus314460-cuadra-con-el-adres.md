@@ -84,6 +84,14 @@ original del ADRES.
 - **11 sabotajes**, uno por cada cosa cambiada, y todos los atajaron las
   pruebas.
 - Las 262 pruebas que ya tenía el ADRES siguen pasando.
+- **Semáforo completo** (`bash scripts/verificar.sh`), con `motor-glosas`
+  fusionado:
+  - el primero dio **ROJO**, con 18 fallas. 16 eran pruebas de la pantalla que
+    no conocían la tarjeta con centavos, y se pusieron al día. Las otras 2 eran
+    de la página «Glosas a tiempo», que ya fallaban en `motor-glosas` (ver su
+    nota de bitácora del mismo día);
+  - el segundo dio **VERDE**, con 32.751 pruebas que pasaron y 167 saltadas, en
+    18 minutos.
 
 #### PENDIENTE
 
@@ -139,3 +147,7 @@ original del ADRES.
 - `docs/DECISIONES_DEL_AUDITOR.md`: AD-27.
 - `tests/test_services/test_adres_hus314460_cuadra_con_el_adres.py`: nuevo, 36
   pruebas.
+- `tests/test_frontend/test_glosas_adres_cantidades.py`: el banco que ejecuta
+  `gaPintar` en node trae `_paPesos`.
+- `tests/test_frontend/test_lo_que_salio_en_la_prueba_de_glosas_adres.py`: la
+  tarjeta usa `_paPesos(gaValorGlosadoAdres(r))`.
