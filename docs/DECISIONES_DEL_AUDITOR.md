@@ -820,6 +820,144 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1025_la-tarifa-del-106m02-y-la-vdrl-de-sura.md`)*
+- **G-57 · El papel que se radica sale limpio, como el del DGH.** Yesid,
+  24-11-2026, con el PDF de la HUS0000574344 (PROTEGER) y, como modelo, el
+  trámite de objeción que saca el DGH (HUS550157): «cosas que no pueden salir
+  porque debe salir un texto limpio tipo como el que saca DGH pero mas optimizado
+  mejor preparado visualemente».
+  - → *Sin preguntar:* el PDF de cada concepto y el consolidado no llevan lo que
+    es para el gestor:
+    - la nota «Verificar antes de radicar»;
+    - «Generado por IA»;
+    - «Glosa interna #… hora Colombia»;
+    - las etiquetas y los títulos de la pantalla.
+    En pantalla se siguen viendo.
+  - *Lo propuso Claude (falta que lo confirme):* el orden del papel y que la
+    columna «Marco legal» de cada soporte no vaya. El orden es:
+    - la ficha;
+    - el detalle como el del DGH (concepto de la objeción, concepto de la
+      respuesta, servicio, valor objetado, valor aceptado);
+    - la respuesta, contrato y tarifa, el fundamento y los soportes con su nombre;
+    - la firma y los correos.
+
+    La regla del 21-09 («todos los campos, normativas y requisitos legales
+    obligatorios») se cumple: el marco legal de cada soporte no es un requisito
+    para radicar.
+  *(24-11-2026 · chat de ese día · `app/services/dictamen_pdf.py` ·
+  `bitacora/2026-11-24_1511_el-papel-radicable-sale-limpio-como-el-del-dgh-y-el-acuerdo-.md`)*
+- **G-58 · Al marcar radicada, el motor pide el GI y arma su carpeta como la del
+  Dispensario.** Yesid, 24-11-2026, al dar el GI-33-5751-2026 de la HUS0000574344
+  (PROTEGER): «PERO LA IDEA ES QUE EL MOTOR PIDA ESE DATO CUANDO YA RADIQUE LA
+  RESPUESTA ANTE LA ENTIDAD Y TENGA LA CARPETA CON LOS SOPORTE DE EVIDENCIA TAL
+  CUAL SE LOS PASAMOS EN EL FORMATO QUE SACO LO DE LOS DISPENSARIO».
+  - → *Sin preguntar:* «Marcar radicada» (Bandeja nueva) pide el consecutivo
+    del GI o del GR y lo que se radicó. El consecutivo lo da el gestor: el
+    motor no lo inventa, y uno que no tenga la forma de un GI o un GR no pasa.
+  - La carpeta es la del Dispensario (G-53): `<GI>\SOPORTES` con lo que se
+    subió, y `<GI>.pdf` con carátula y, al pie de cada hoja, el GI y la factura
+    y «Página N de M».
+  - *Lo propuso Claude (falta que lo confirme):*
+    - el GI se puede dar después, con el botón «Carpeta del GI» de las ya
+      radicadas;
+    - van al PDF los pantallazos (cada uno en una hoja carta horizontal) y los
+      PDF. El ZIP, el JSON, el correo, el Word y el Excel quedan solo en
+      SOPORTES;
+    - la carátula dice «EVIDENCIAS DE LA RADICACIÓN ANTE LA ENTIDAD» y cuenta
+      facturas, no documentos;
+    - la carpeta queda en `D:\USUARIO CARTERA\Documents\<GI>` del PC donde corre
+      el motor, y baja también en un ZIP;
+    - varias facturas con el mismo GI van en la misma carpeta, y su PDF se
+      vuelve a armar con todo. El anterior se aparta, no se pisa (PN-04);
+    - el GI queda en la observación de la radicación y en la auditoría
+      (CARPETA_GI).
+  *(24-11-2026 · chat de ese día · `app/services/carpeta_del_gi.py` ·
+  `bitacora/2026-11-24_1611_al-marcar-radicada-el-motor-pide-el-gi-y-arma-su-carpeta.md`)*
+- **G-59 · Todo se radica desde el motor, sin entrar a otras páginas.** Yesid,
+  24-11-2026. Claude le había dicho que la NG-454-68001 de PROTEGER se gestionaba
+  a mano en GENESIS, porque el motor no tiene ese robot. Su respuesta: «pues por
+  eso le estoy diciendo que el motor debe tener ese robot porque la idea es que
+  todo absolutamente todo se radique desde hay sin entrar a otras paginas».
+  - → *Sin preguntar:* cada portal donde se contesta una glosa tiene su robot en
+    el motor, y el siguiente es el de GENESIS (PROTEGER).
+  - El gestor no entra al portal. El motor:
+    - radica;
+    - toma el pantallazo;
+    - marca la respuesta radicada;
+    - arma la carpeta del GI (G-58).
+  - Siguen las reglas de todo robot de portal: corre con la orden de Yesid y
+    primero con un piloto de 1 factura.
+  - *Lo propuso Claude (falta que lo confirme):* el orden para GENESIS.
+    1. Reconocimiento en el PC: el robot entra con la clave del archivo local,
+       abre una glosa y el formulario «Gestionar Glosa», y guarda la página y los
+       pantallazos. No toca GUARDAR.
+    2. El robot, con lo que se vio.
+    3. El piloto con 1 glosa.
+    4. El robot queda en «Radicar respuestas», junto a los demás.
+  - *Lo dedujo Claude de esa frase:* P-252 se resuelve con el robot, porque el
+    canal de PROTEGER es GENESIS. La ficha se cambia cuando el robot exista.
+  *(24-11-2026 · chat de ese día ·
+  `bitacora/2026-11-24_1633_el-robot-de-genesis-proteger-todo-se-radica-desde-el-motor.md`)*
+- **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
+  Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
+  piden la IA en la medición del libro del 17-11:
+  - **SO3601 de SALUD TOTAL** («se solicita factura tope SOAT»: 181 grupos y
+    $ 170.905.649 en una sola factura): «El debe buscar en los soportes haber si se
+    tiene el tope SOAT porque la idea es que el motor de una respuesta acorde a lo
+    que tambien esta en los soportes es importe verificar los soportes y sacar las
+    respuestas».
+  - **CO0701 y CO0601 de FAMISANAR** (medicamentos y dispositivos «no incluidos en
+    la cobertura»: 239 grupos): «si claro revisar en normatima que todo tenga la
+    cobertura».
+  - **¿Cuándo?** «de una vez».
+  - → *Sin preguntar:* el motor arma esos escritos con lo que encuentra en el
+    expediente y en la norma. Si el soporte o la norma no lo respaldan, no lo
+    afirma: lo dice como un dato que falta.
+  - **Cómo se hizo la parte de FAMISANAR** (`app/services/cobertura_pbs.py`). Lo
+    propuso Claude la noche del 24-11, y Yesid lo confirmó el 25-11-2026:
+    «confirmo la G-60».
+    - **la norma:** la Resolución 2765 de 2025, con su Anexo 1 leído del escaneo
+      firmado. La sección de subgrupos ATC (79 filas) se revisó fila por fila
+      contra la imagen de la página;
+    - **el ATC de cada medicamento:** sale del CUM del INVIMA (datos.gov.co), y el
+      CUM es el código de la factura;
+    - **los insumos:** el art. 53, sin listado, y el parágrafo del art. 40 para
+      los de administrar medicamentos;
+    - **solo se afirma** con una EPS del régimen de salud, con el servicio de
+      2026 según el RIPS, con una observación que habla solo de la cobertura y
+      con cada medicamento en una fila sin condiciones. Si falta algo, escribe la
+      IA, como antes;
+    - **se defiende el 100 %** (MG-25).
+
+    → *Sin preguntar:* así.
+  - **Cuando el motor no puede afirmar la cobertura, la IA recibe lo que encontró
+    (era P-253).** Yesid, 25-11-2026: «dale con la P-253».
+    - Pasa en una fila con condición, en un nombre que no coincide o en una glosa
+      de cobertura que el motor no escribe solo.
+    - La IA recibe, de cada servicio objetado, lo que el motor encontró en el
+      Anexo 1:
+      - la fila y su condición;
+      - o que con ese nombre no está;
+      - o, si es un insumo, el art. 53.
+    - Solo afirma la inclusión hasta donde llega ese dato.
+    - El «argumento central» que le ordenaba decir «el servicio está incluido en el
+      Plan de Beneficios» sin mirarlo se cambia, en ese caso, por el que manda leer
+      el dato.
+
+    → *Sin preguntar:* así.
+- **G-61 · Trabajar toda la noche en todo el motor.** Yesid, 24-11-2026, al salir:
+  «trabaja toda la noche, implementando mejoras visuales de automatizacion de
+  correciones de todo no pares y tienes permiso para todo confio en tus
+  decisiones», y después: «no solo trabaja en esas tres respuestas, trabaja en
+  todo el MOTOR COMO TAL revisa codigo por codigo y que salga todo bien».
+  - *Lo propuso Claude:* eso no cambia los límites que dan seguridad:
+    - no se fusiona sin él, porque el autodespliegue cambiaría el motor del PC sin
+      nadie presente;
+    - no se fuerza nada en el repositorio;
+    - no se leen claves;
+    - no se sube nada a un portal.
+    Todo queda en un PR en borrador, con su batería.
+  *(24-11-2026 · chat de ese día · `bitacora/2026-11-24_1633_…` y la bitácora de la
+  noche)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9852,6 +9990,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - Lo que falta saber: si el correo sigue sirviendo para algo, y qué espera el
     portal en el CUV y el .json cuando no se acepta nada (Claude supone que los
     de la factura).
+  - *24-11-2026:* Yesid pidió el robot de GENESIS (G-59). Claude deduce de eso que
+    el canal es el portal; la ficha se cambia con el robot.
 
   `bitacora/2026-11-24_1420_proteger-el-escrito-de-quemados-lo-arma-el-motor-y-su-portal.md`
   *(24-11-2026 · decide Yesid)*
@@ -9867,9 +10007,29 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     de la factura (en ese caso el motor tendría que mirar adentro).
   - *Mientras tanto:* como está. Es un dato que falta, no un defecto del escrito:
     no lo deja NO LISTO.
+  - *24-11-2026, lo aplicó Claude (G-56; falta que lo confirme):* el XML de la DIAN
+    (`xml_cufe`) cuenta como la factura electrónica en el escrito, en el panel de
+    «Analizar», en la bandeja y en el prompt (`catalogo_glosas.LO_CUMPLE_TAMBIEN`).
+    Yesid, ese día: «para mañana no quiero trabas ni peros». Lo del ZIP no se
+    tocó.
+    (`bitacora/2026-11-24_1534_medir-el-libro-sin-ia-y-lo-que-trababa-las-glosas-de-tarifa.md`)
 
   `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
+- **P-254 · POSITIVA: la ratificación que no trae motivo, ¿texto fijo o análisis?**
+  - La regla del área (25-08-2026): la ratificada lleva su texto fijo, salvo con
+    las aseguradoras y las ARL, donde se analiza el motivo para refutarlo.
+  - POSITIVA ratifica con una fórmula sin motivo: «De manera atenta se informa que
+    el valor glosado de la factura del asunto ha sido ratificado, si requiere
+    información adicional por favor comuníquese directamente con el auditor médico
+    ya que esta factura entra al PROCESO DE CONCILIACIÓN».
+  - En el libro del 17-11 son 12 grupos con solo esa fórmula ($ 4.687.471, 2
+    facturas). Van a la IA, que no tiene qué refutar.
+  - *Lo propone Claude:* cuando la ratificación de una aseguradora o ARL no trae
+    motivo (solo la fórmula), el texto fijo de ratificada.
+  - *Mientras tanto:* van al análisis, como dice la regla.
+
+  *(25-11-2026 · medición del libro del 17-11 · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

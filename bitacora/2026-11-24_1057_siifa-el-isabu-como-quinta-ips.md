@@ -25,12 +25,107 @@ Se le dieron al auditor los comandos de lo que sigue. Las claves de SIIFA del
 ISABU las pone él en su PC (`setx SIIFA_USER_ISABU` y
 `setx SIIFA_PASSWORD_ISABU`); nunca pasan por el chat ni por el repositorio.
 
+**El primer informe (24-11, 12:13 a 13:08).** El PR #1268 se fusionó y el PC
+tomó el cambio. El auditor guardó las claves del ISABU, y el ingreso a SIIFA
+salió bien. Lo que mostró:
+- **SIIFA dice que el ISABU tiene 54.586 seguimientos sin responder.** Es su
+  propio conteo, en la primera página de la consulta completa
+  (`--sin-respuesta`, 5.459 páginas de a 10).
+- **Todos se formularon en 2026:** los 12 meses de 2025 salieron vacíos, y
+  enero de 2026 tiene 1.188. El filtro de fechas del informe cuenta desde la
+  formulación.
+- **A ese paso no termina:**
+  - La consulta completa se cortó a los pocos minutos. En las primeras páginas
+    iba a 5 a 15 segundos por página de 10.
+  - El bot pasó entonces a bajar mes por mes, y con filtro de fechas SIIFA
+    tardó unos 55 segundos por consulta, aun en los meses vacíos. El límite de
+    espera del bot es de 60 segundos, así que hubo muchas fallas por tiempo.
+  - Cuando se le cae un mes, lo parte en dos y bota lo que ya llevaba de ese
+    mes: perdió 230 registros de enero.
+  - A ese ritmo, los 54.586 tardarían unas 90 horas.
+- **Se le dijo que lo parara con Ctrl+C.** El bot guarda lo bajado aparte,
+  como informe incompleto, sin pisar nada. Otra forma de bajarlo, sin tocar el
+  código, la propuso Claude:
+  - por tipo, primero devoluciones y después glosas;
+  - sin fechas, con tandas de 100;
+  - lo grande, de noche, cuando SIIFA contesta mejor según el propio bot.
+
+  Que `--tipo` filtre de verdad en SIIFA no está comprobado. La primera
+  página lo muestra: si vuelve a decir 54.586, no filtró.
+
+  **Resultado (15:05):** `--tipo` sí filtra. SIIFA da **51.983 devoluciones
+  sin responder** (520 páginas de a 100). Las glosas serían, por resta, unas
+  2.603; falta confirmarlo con su propio informe. Sin fechas y de a 100, cada
+  página tardó entre 16 y 18 segundos. Con fechas y de a 10 se tardaba 45 a 60
+  segundos por página. A ese ritmo, las devoluciones son unas 2 horas y media,
+  y las glosas, unos 10 minutos.
+
+  **Las devoluciones terminaron a las 21:47 del 24-11, completas:**
+  `PENDIENTES_DEV_24NOV.xlsx`, con 51.983 filas. El bot comparó el total con el
+  de SIIFA: «SIIFA dice que hay 51983 seguimientos; el informe trae 51983».
+  - En algún momento de la tarde la consulta completa se cortó y el bot pasó
+    a mes por mes. De noche SIIFA contestaba mucho más rápido: unos 15
+    segundos por página de 100.
+  - Lo ya bajado se volvió a bajar: se quitaron 42.500 repetidos. Es la falla
+    anotada abajo: el bot no retoma donde iba.
+  - Por formulación, en lo que mostró la pantalla: mayo, 2.349; junio, 29;
+    julio, 110; agosto, 75; septiembre, 29; octubre, 5; noviembre, 16. Por
+    resta, unas 49.370 son de enero a abril.
+- **Las ratificadas se dejan para después.** El informe desde enero bajaría
+  otra vez los 54.586. Antes hay que ver cuántos tienen respuesta: el
+  diagnóstico da el total del ISABU, y a ese total se le restan los 54.586.
+
+**El Excel del ISABU (25-11).** El auditor subió `PENDIENTES_DEV_24NOV.xlsx` y
+`PENDIENTES_GLOSA_24NOV.xlsx` y pidió: «vamos a unir la informacion en un solo
+excel». Lo que mostraron:
+- **Las glosas son 2.603 en SIIFA.** Confirma la resta del 24-11.
+- **SIIFA trae lo mismo muchas veces, cada vez con su propio ID:**
+  - devoluciones: 51.983 registros, que son **597 devoluciones distintas en
+    560 facturas**, por $115.025.039 (el valor de cada factura una vez). Hay
+    devoluciones repetidas hasta 170 veces; casi todas son de SANITAS, subidas
+    otra vez en 49 días distintos, sobre todo en junio;
+  - glosas: 2.603 registros, que son 1.778 distintas;
+  - se tuvieron por iguales las que coinciden en tipo, EPS, factura, causal,
+    valor y texto de la EPS. La fecha de formulación de cada grupo es una sola.
+- **El valor de las glosas va de $404.399.378, sin repetir, a $464.549.746,
+  contando los repetidos.** Algunos repetidos del mismo día pueden ser ítems
+  distintos de la factura con igual valor y texto, y SIIFA no trae el servicio
+  para distinguirlos.
+- **Todo está vencido contando desde la formulación.** Las devoluciones se
+  volvieron a subir hasta el 22-11; contado desde esa última vez, vencen el
+  27-11.
+- **La EPS ya marcó algunas en alguno de sus registros:** levantadas, 40
+  glosas y 163 devoluciones; reiteradas, 37 glosas y 46 devoluciones.
+- **El ID de las devoluciones viene en `id_seguimiento_factura_glosa`**, y
+  `id_seguimiento_factura_devolucion` llega vacío. No estorba: el bot de
+  cargue usa ese mismo ID para responder una devolución.
+- **La razón social en SIIFA es «INSTITUTO DE SALUD DE BUCARAMANGA E.S.E.
+  ISABU»,** no la del REPS. Se corrigió el perfil (ver CHANGELOG).
+
+**Lo que se entregó:** `SIIFA_PENDIENTE_ISABU_25NOV.xlsx`, fuera del
+repositorio, con tres hojas:
+- RESUMEN: lo que hay, por EPS, las causales que más se repiten, por mes y
+  cómo responder;
+- POR_RESPONDER: 2.375 filas, una por cada glosa o devolución distinta, con el
+  motivo de la EPS, cuántas veces está en SIIFA, lo que ya dijo la EPS y las
+  tres columnas amarillas para responder;
+- REGISTROS_SIIFA: los 54.586 registros, cada uno con su ID y unido a su fila
+  por el N.º.
+
 #### PENDIENTE
-- Fusionar el PR y correr el autodespliegue con `YA`.
-- Que el auditor defina las dos variables con las claves del ISABU.
-- Correr primero el diagnóstico y después el informe de lo pendiente
-  (`PENDIENTES_24NOV.xlsx`) y el de ratificadas desde el 01-01-2026.
-- Confirmar la razón social con el primer informe y ajustarla si es distinta.
+- Que el ISABU llene POR_RESPONDER. Al cargar, cada respuesta va a todos sus
+  registros: son 54.586 respuestas a SIIFA, que línea por línea toman horas.
+  Antes de un cargue así, mirar la puerta `Respuesta/Masivo` de las
+  devoluciones, que existe y nunca se ha usado, y correr un piloto. Tampoco se
+  sabe si responder un registro cierra sus repetidos.
+- El total del diagnóstico, para saber cuántos tienen respuesta y si hace
+  falta bajar algo para las ratificadas. Si son pocos, conviene una opción
+  `--con-respuesta` en el bot, para no bajar otra vez los 54.586.
+- Arreglar de raíz el paso a «mes por mes». Con las devoluciones volvió a
+  pasar y bajó dos veces 42.500 registros. Hay que lograr tres cosas:
+  - que una falla por tiempo achique la tanda en vez de pasar a meses;
+  - que no bote lo ya bajado de un mes que se parte;
+  - que se pueda retomar donde quedó.
 - El correo y la dirección del ISABU, para la frase de contacto de sus
   respuestas. Hoy el campo `contacto` va vacío, como en las otras clínicas.
 
@@ -50,3 +145,6 @@ ISABU las pone él en su PC (`setx SIIFA_USER_ISABU` y
 - `tests/test_tools/test_cargar_siifa_cmd.py`: nueva
   `test_el_menu_ofrece_todas_las_ips_configuradas`.
 - `docs/CONTEXTO_SIIFA.md` y `tools/README_siifa.md`: la tabla con el ISABU.
+- 25-11: `tools/siifa_perfiles.py`, `nombre_legal` del ISABU = «INSTITUTO DE
+  SALUD DE BUCARAMANGA E.S.E. ISABU», la razón social que trae SIIFA. Antes
+  tenía la del REPS. Su prueba en `test_siifa_perfiles.py`.

@@ -54,6 +54,9 @@ def test_estan_las_ips_con_su_nit():
     assert perfiles.IPS["GUANE"].nit == "804006936"
     # ISABU (24-11-2026): el NIT del REPS, igual al de la ficha de la Suite.
     assert perfiles.IPS["ISABU"].nit == "800084206"
+    # La razón social es la que trae SIIFA en razon_social_emisor (24-11-2026),
+    # no la del REPS: es la que va dentro de las respuestas a la EPS.
+    assert perfiles.IPS["ISABU"].nombre_legal == "INSTITUTO DE SALUD DE BUCARAMANGA E.S.E. ISABU"
 
 
 def test_cada_ips_tiene_su_carpeta_y_sus_variables():

@@ -96,13 +96,14 @@ IPS: dict[str, Ips] = {
     ),
     # Cliente nuevo desde el 24-11-2026. El NIT es el del REPS (datos.gov.co,
     # corte 12-03-2026), y coincide con la ficha de la Suite Cartera
-    # (config/entidades.json). La razón social también es la del REPS, en
-    # mayúsculas: falta confirmarla con la columna razon_social_emisor de su
-    # primer informe de SIIFA, que es la que ve la EPS.
+    # (config/entidades.json). La razón social es la de razon_social_emisor en
+    # sus primeros informes de SIIFA (24-11-2026, 54.586 renglones, todos
+    # iguales): no es la del REPS («EMPRESA SOCIAL DEL ESTADO INSTITUTO DE
+    # SALUD DE BUCARAMANGA»), que fue la que se puso primero.
     "ISABU": Ips(
         "ISABU",
         "E.S.E. ISABU (Instituto de Salud de Bucaramanga)",
-        "EMPRESA SOCIAL DEL ESTADO INSTITUTO DE SALUD DE BUCARAMANGA",
+        "INSTITUTO DE SALUD DE BUCARAMANGA E.S.E. ISABU",
         "800084206",
     ),
 }

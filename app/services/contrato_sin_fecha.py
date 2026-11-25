@@ -614,10 +614,21 @@ def con_la_fecha_que_falta(ficha, fecha_servicio, codigo: str = "", texto_glosa:
     return {**ficha, "_sin_fecha_del_servicio": True}
 
 
+# 24-11-2026 (batería 2, N05 a N07): «LA ENTIDAD OBJETA: TARIFA CONTRATADA CON EPS
+# FAMISANAR…». Partida en los dos puntos, la frase de la entidad quedaba sin su «la
+# entidad objeta» y se leía como si la afirmara el hospital. Los dos puntos que
+# cierran un verbo de decir no parten la oración: lo que sigue es lo que se dice.
+_ANTES_DE_LO_QUE_SE_DICE = re.compile(rf"\b{_VERBOS_DE_DECIR}\s*$", re.IGNORECASE)
+
+
 def _oraciones(texto: str):
     ini = 0
     for fin in _FIN_DE_ORACION.finditer(texto):
         if fin.group(0).startswith(":") and _NOMBRE_DE_LA_CAUSAL_ABIERTO.search(
+            texto[ini : fin.start()]
+        ):
+            continue
+        if fin.group(0).startswith(":") and _ANTES_DE_LO_QUE_SE_DICE.search(
             texto[ini : fin.start()]
         ):
             continue

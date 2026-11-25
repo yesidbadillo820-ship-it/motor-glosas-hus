@@ -239,6 +239,25 @@ class TestLoQueNoSeJunta:
             ("[renglon(1, 'CO0701', ''), renglon(2, 'CO0701', '')]", ["c1", "c2"]),
             # Otra observación.
             ("[renglon(1, 'CO0701', 'UNA'), renglon(2, 'CO0701', 'OTRA')]", ["c1", "c2"]),
+            # 24-11-2026: el valor del propio renglón al final no separa (SALUD TOTAL,
+            # SO3601: 181 grupos de una sola objeción).
+            (
+                "[renglon(1, 'SO3601', 'FACTURA TOPE SOAT$47800', '', 47800), "
+                "renglon(2, 'SO3601', 'FACTURA TOPE SOAT$111400', '', 111400)]",
+                ["c1"],
+            ),
+            # Pegada a la palabra, aunque sea la suma de varios renglones, no separa.
+            (
+                "[renglon(1, 'SO3601', 'FACTURA TOPE SOAT$47800', '', 47800), "
+                "renglon(2, 'SO3601', 'FACTURA TOPE SOAT$222800', '', 111400)]",
+                ["c1"],
+            ),
+            # Con espacio y sin ser el valor del renglón, sí separa: no se adivina.
+            (
+                "[renglon(1, 'SO3601', 'FACTURA TOPE SOAT $ 47800', '', 47800), "
+                "renglon(2, 'SO3601', 'FACTURA TOPE SOAT $ 99', '', 111400)]",
+                ["c1", "c2"],
+            ),
         ],
     )
     def test_cuando_se_junta(self, tmp_path, conceptos, llamadas):

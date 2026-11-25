@@ -939,7 +939,6 @@ _EPS_PALABRAS_NO_NOMBRE: frozenset[str] = frozenset(
         "PAGARÁN",
         "ESTABLECE",
         "ESTABLECEN",
-        "ESTABLECEN",
         "ESTABLECER",
         "ESTABLECIO",
         "ESTABLECIÓ",
@@ -4913,7 +4912,6 @@ _SIGLAS_CONSERVAR_UPPER = frozenset(
         "DVA",
         "CTC",
         "GPC",
-        "OMS",
         "TEC",
         "TEA",
         "TEVAR",
@@ -6153,6 +6151,21 @@ def _numero_es_codigo_verificable(codigo: str) -> bool:
         return True
 
 
+def _es_codigo_soat(codigo: str) -> bool:
+    """True si ese número es un código del manual SOAT (Decreto 2423 de 1996).
+
+    24-11-2026 (HUS0000574344): «EL CÓDIGO 38625 VALE 26,64 SALARIOS» salía «EL
+    CÓDIGO TA0101 VALE…». Solo cuenta donde el número nombra el servicio: puesto
+    como código de la glosa («LA GLOSA CÓDIGO 2230») se corrige igual, porque hay
+    códigos SOAT de cuatro cifras (el 2230 es una blefarorrafia)."""
+    try:
+        from app.services.cups_soat_service import descripcion_soat
+
+        return bool(descripcion_soat((codigo or "").strip()))
+    except Exception:  # pragma: no cover - sin catálogo, decide la regla de siempre
+        return False
+
+
 def _es_mencion_de_la_glosa(m: "re.Match[str]") -> bool:
     """¿Esa mención de _PAT_CODIGO_EN_DICTAMEN nombra el código DE LA GLOSA?
 
@@ -6227,7 +6240,10 @@ def _normalizar_codigo_dictamen(
             # 17-09-2026 — un número que el catálogo reconoce NO es un
             # código inventado: es el CUPS del servicio. Cambiarlo por la
             # causal deja al escrito citando un código que no existe.
-            if cod_visto.isdigit() and _numero_es_codigo_verificable(cod_visto):
+            if cod_visto.isdigit() and (
+                _numero_es_codigo_verificable(cod_visto)
+                or (not _es_mencion_de_la_glosa(m) and _es_codigo_soat(cod_visto))
+            ):
                 return m.group(0)
             n_sub += 1
             return m.group(0).replace(m.group(1), codigo_real_up)
@@ -14534,6 +14550,22 @@ def _es_aseguradora_soat(nombre: str) -> bool:
     return any(k in n for k in _KEYWORDS_ASEGURADORAS_SOAT)
 
 
+def _es_eps_del_regimen_de_salud(eps: str, texto_glosa: str) -> bool:
+    """¿El plan de beneficios de la UPC es el de este pagador? (G-60 y P-253.)
+
+    No lo es para los regímenes propios (Policía, Fuerzas Militares, FOMAG, PPL, ARL:
+    `regimen_propio`), las aseguradoras del SOAT ni el ADRES.
+    """
+    from app.services.glosa_ia_prompts import regimen_propio
+
+    eps = str(eps or "")
+    return (
+        not regimen_propio(eps, texto_glosa)
+        and not _es_aseguradora_soat(eps)
+        and not re.search(r"\bADRES\b|FOSYGA", eps, re.IGNORECASE)
+    )
+
+
 def _extraer_nombre_entidad_real(texto: str) -> str:
     """Extrae el nombre de entidad de un texto que venga en formato
     "CÓDIGO - NOMBRE" (típico del Excel de recepción o de la hoja I/R).
@@ -16791,6 +16823,41 @@ class GlosaService:
             except Exception as _e_mg21:
                 logger.warning(f"[MG-21] el motor no armó el escrito, escribe la IA: {_e_mg21}")
                 _escrito_mg21 = ""
+        # 24-11-2026 (G-60, FAMISANAR CO0701 y CO0601) — LA COBERTURA DEL PLAN DE
+        # BENEFICIOS LA MIRA EL MOTOR, EN LA NORMA. Yesid: «si claro revisar en
+        # normatima que todo tenga la cobertura». Cada medicamento con su fila del
+        # Anexo 1 de la Res. 2765 de 2025 y cada insumo con el art. 53
+        # (`cobertura_pbs`). Solo con una EPS del régimen de salud (los regímenes
+        # propios, el SOAT y el ADRES tienen otro plan), con el servicio de 2026 según
+        # el RIPS (para 2025 rige la Res. 2718 de 2024, que no está cargada) y si todo
+        # lo objetado se puede afirmar. Si no, escribe la IA, como antes.
+        _fijo_cobertura: dict | None = None
+        if (
+            _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and _anio_del_plan == 2026
+            and str(codigo_det or "").upper()[:4] in ("CO06", "CO07")
+            and all(str(c).upper()[:4] in ("CO06", "CO07") for c in (codigos_detectados or []))
+            and not aceptacion_parcial_pedida(
+                _modo_pre,
+                getattr(data, "valor_aceptado", None),
+                getattr(data, "valor_aceptado_parcial", None),
+                valor_raw,
+            )
+        ):
+            try:
+                from app.services import cobertura_pbs as _cpbs
+
+                if _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base):
+                    _fijo_cobertura = _cpbs.escrito(
+                        texto_base,
+                        entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
+                        valor_objetado=str(valor_raw or ""),
+                    )
+            except Exception as _e_cob:  # noqa: BLE001 — sin el escrito, escribe la IA
+                logger.warning(f"[COBERTURA-PBS] el motor no armó el escrito: {_e_cob}")
+                _fijo_cobertura = None
         # 24-11-2026 (HUS0000574344, PROTEGER) — LA UNIDAD DE QUEMADOS, SIN
         # CONTRATO, CUANDO LA ENTIDAD YA PAGA EL SOAT PLENO: el escrito lo arma el
         # motor con las cifras de la glosa y la tarifa del Acuerdo 03 de 2018
@@ -16876,6 +16943,17 @@ class GlosaService:
                 "reconoce ese valor."
             )
             logger.info(f"[MG-21] {codigo_det}: escrito armado por el motor, sin la IA")
+        elif _fijo_cobertura and _fijo_cobertura.get("argumento") and not _forzado:
+            # G-60 (24-11-2026): la cobertura del plan de beneficios, con la norma.
+            argumento_fijo = _fijo_cobertura["argumento"]
+            tipo_glosa = "CO_PLAN_DE_BENEFICIOS"
+            _correcciones_previas.append(
+                "El escrito de cobertura lo armó el motor, sin la IA (G-60): cada "
+                "medicamento con su fila del Anexo 1 de la Resolución 2765 de 2025 "
+                f"({_fijo_cobertura.get('filas_del_anexo') or 'sin medicamentos'}) y cada "
+                "insumo con el artículo 53. Las filas se pueden comprobar en la página del PDF."
+            )
+            logger.info(f"[COBERTURA-PBS] {codigo_det}: escrito armado por el motor, sin la IA")
         elif (
             es_tarifa
             and _es_dispensario_medico(eps_key)
@@ -16952,7 +17030,8 @@ class GlosaService:
             # en el papel, como el texto fijo de abajo.
             _correcciones_previas.append(
                 "El escrito lo armó el motor, sin la IA: la tarifa de la Unidad de "
-                "Quemados (Acuerdo 03 de 2018 y Resolución 159 de 2018 de la ESE HUS) "
+                "Quemados (Acuerdo 03 de 2018 de la ESE HUS, art. 1, parágrafo "
+                "primero, y art. 4, vigente según las Resoluciones 054 y 283 de 2026) "
                 "con las cifras de la glosa. El escrito dice que se aporta copia del "
                 "Acuerdo 03 de 2018: póngala en la carpeta del GI."
             )
@@ -17262,6 +17341,8 @@ class GlosaService:
                 "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
                 # 17-11-2026 (MG-21): lo decide el auditor, como con la IA (MG-01).
                 "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
+                # G-60 (24-11-2026): la cobertura del plan se defiende entera (MG-25).
+                "CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL",
             }
             accion_ia = _mapa_accion.get(tipo_glosa, "")
             # 24-11-2026: el escrito de la Unidad de Quemados defiende todo (MG-25).
@@ -17303,6 +17384,8 @@ class GlosaService:
                 "SO_FACTURA_DE_COMPRA",
                 # MG-21: copia tal cual lo que precisa la entidad; tampoco.
                 "COBRO_DOBLE_O_CANTIDADES",
+                # G-60: cita los artículos de la Res. 2765 de 2025 entre comillas.
+                "CO_PLAN_DE_BENEFICIOS",
             )
             # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
             _saltar_suavizar = _saltar_suavizar or _usa_quemados
@@ -17333,6 +17416,9 @@ class GlosaService:
                 contrato_ia = _quemados_fijo["contrato"]
                 tarifa_ia = _quemados_fijo["tarifa"]
                 normas_clave = _quemados_fijo["normas"]
+            elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
+                servicio_ia = _fijo_cobertura["servicio"]
+                normas_clave = _fijo_cobertura["normas"]
         elif _abstenerse:
             # 01-09-2026 (PRUEBA 5, FA0205) — SIN EVIDENCIA NO SE LLAMA A LA IA.
             # Ver _glosa_sin_elementos. El texto es fijo: lo único que puede
@@ -18012,6 +18098,34 @@ class GlosaService:
                 # 24-11-2026: con la Unidad de Quemados, la regla trae la tarifa.
                 system_prompt = system_prompt + "\n\n" + regla_para_la_ia(texto_ia or texto_base)
                 logger.info(f"[SOAT-PLENO-RECONOCIDO] {codigo_det}: la IA recibe la regla")
+            # 25-11-2026 (P-253; Yesid: «dale con la P-253»). En una glosa de cobertura
+            # que el motor no escribe solo (G-60), la IA recibe lo que el motor encontró
+            # en el Anexo 1 de la Res. 2765 de 2025 de cada servicio objetado, y el
+            # argumento central que le mandaba afirmar la inclusión sin mirarla se cambia
+            # por el que manda leer ese dato. Con una EPS del régimen de salud y el
+            # servicio de 2026 (el Anexo que el motor tiene), en una defensa.
+            if (
+                modo_resp == "defender"
+                and _anio_del_plan == 2026
+                and any(
+                    str(c).upper()[:4] in ("CO06", "CO07")
+                    for c in (codigos_detectados or [codigo_det])
+                )
+                and _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base)
+            ):
+                try:
+                    from app.services.cobertura_pbs import dato_para_la_ia
+                    from app.services.glosa_ia_prompts import con_lo_que_encontro_el_motor
+
+                    _dato_del_plan = dato_para_la_ia(texto_ia or texto_base)
+                    if _dato_del_plan:
+                        system_prompt = con_lo_que_encontro_el_motor(system_prompt, _dato_del_plan)
+                        logger.info(
+                            f"[COBERTURA-PBS] {codigo_det}: la IA recibe lo que el motor "
+                            "encontró en el Anexo 1 (P-253)"
+                        )
+                except Exception as _e_p253:  # noqa: BLE001 — sin el dato, como antes
+                    logger.debug(f"[COBERTURA-PBS] dato no inyectado: {_e_p253}")
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
@@ -25887,7 +26001,10 @@ class GlosaService:
             hallados = {str((s or {}).get("tipo") or "").strip().lower() for s in _encontrados}
             # Basta con UNO de los soportes que sirven para la causal: la
             # epicrisis y la hoja de urgencias prueban lo mismo según el caso.
-            if hallados & set(pedidos):
+            # 24-11-2026 (P-250): el XML de la factura cumple «la factura electrónica».
+            from app.services.catalogo_glosas import la_causal_tiene_su_soporte
+
+            if la_causal_tiene_su_soporte(pedidos, hallados):
                 return []
             nombres = {
                 "historia_clinica": "la historia clínica",
