@@ -90,6 +90,14 @@ RE_TOPE_DGH = re.compile(
     r"no\s+puede\s+ser\s+mayor\s+al\s+valor\s+del\s+servicio\s*\(\s*([\d.,]+)\s*\)",
     re.IGNORECASE,
 )
+# «El TOTAL de conceptos objetados al servicio 031102H (9.488.680,00) es mayor
+# que el valor del servicio(5.364.200,00).» DGH suma todos los códigos de glosa
+# de un servicio (lote FAMISANAR del 20-NOV, 25-11-2026).
+RE_TOTAL_DGH = re.compile(
+    r"TOTAL\s+de\s+conceptos\s+objetados\s+al\s+servicio\s+(\S+)\s*\(\s*([\d.,]+)\s*\)"
+    r"\s*es\s+mayor\s+que\s+el\s+valor\s+del\s+servicio\s*\(\s*([\d.,]+)\s*\)",
+    re.IGNORECASE,
+)
 _RE_VALOR_FINAL = re.compile(r"\$\s*[\d.,]+\s*$")
 _RE_CODIGO_GLOSA = re.compile(r"([A-Z]{2})(\d{2})(\d{2})")
 _RE_CUM = re.compile(r"\d+-\d+")
@@ -260,6 +268,12 @@ def aplicar_dobles(
     """Saca los renglones de un servicio glosado más veces de las que está
     facturado, y deja la nota en los que quedan (DGH-19).
 
+    1. Con la misma glosa: si hay más renglones con el valor completo de una
+       línea que líneas de ese valor, quedan tantos como líneas.
+    2. Con otro código por el mismo valor, si entre todos pasan lo facturado
+       del servicio: queda el primero y los demás salen hasta que quepa. DGH
+       suma los códigos de un servicio (lote FAMISANAR del 20-NOV).
+
     Cambia `registros` y `trazas` (uno a uno) en el sitio. Devuelve las trazas
     de los renglones que salieron, con su aviso, para la hoja REVISAR.
     """
@@ -267,7 +281,7 @@ def aplicar_dobles(
     for factura, suyas in servicios.items():
         for x in suyas:
             lineas[(factura, str(x.codigo or "").strip())][int(x.valor or 0)] += 1
-    # Solo la misma glosa: con códigos distintos caben las dos (23-11-2026).
+    # 1. La misma glosa repetida.
     grupos: dict[tuple[str, str, str, int], list[int]] = defaultdict(list)
     for p, r in enumerate(registros):
         if r.get("SLNSERPRO") in (None, ""):
@@ -317,9 +331,91 @@ def aplicar_dobles(
                 if x
             )
             salidas.append(t)
+    salidas += _con_otro_codigo(registros, trazas, lineas, sale)
     if sale:
         registros[:] = [r for p, r in enumerate(registros) if p not in sale]
         trazas[:] = [t for p, t in enumerate(trazas) if p not in sale]
+    return salidas
+
+
+def _glosa_de(registro: dict) -> str:
+    return str(registro.get("CRNCONOBJ") or "").strip().upper()
+
+
+def _con_otro_codigo(
+    registros: list[dict],
+    trazas: list[dict],
+    lineas: dict[tuple[str, str], Counter],
+    sale: set[int],
+) -> list[dict]:
+    """El paso 2 de `aplicar_dobles`: la misma glosa con otro código.
+
+    Lote FAMISANAR del 20-NOV (25-11-2026). FAMISANAR glosó la RIZOTOMIA de la
+    HUS0000582643 ($5.364.200) dos veces por $4.744.340, con CL2301 y con
+    SO2301, y DGH devolvió el cargue: «El TOTAL de conceptos objetados al
+    servicio 031102H (9.488.680,00) es mayor que el valor del servicio
+    (5.364.200,00)». El 23-11 se había dicho que DGH medía cada glosa por
+    separado, y no es así. Yesid escogió «Una, con la nota»: queda la primera,
+    con la nota del otro código, y la otra sale. Que valga para todo servicio
+    glosado así lo propuso Claude. Con valores distintos no se adivina cuál
+    bajar: lo avisa `avisos_de_valor`.
+
+    Agrega a `sale` las posiciones que salen y devuelve sus trazas.
+    """
+    facturado = {clave: sum(v * n for v, n in c.items()) for clave, c in lineas.items()}
+    por_servicio: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for p, r in enumerate(registros):
+        if p not in sale and r.get("SLNSERPRO") not in (None, ""):
+            por_servicio[(str(r["CRNCXC"]), str(r["SLNSERPRO"]).strip())].append(p)
+    salidas: list[dict] = []
+    for clave, posiciones in por_servicio.items():
+        tope = facturado.get(clave, 0)
+        total = sum(int(registros[p]["CROVALOBJ"] or 0) for p in posiciones)
+        if tope <= 0 or total <= tope:
+            continue
+        por_valor: dict[int, list[int]] = defaultdict(list)
+        for p in posiciones:
+            por_valor[int(registros[p]["CROVALOBJ"] or 0)].append(p)
+        for valor, iguales in por_valor.items():
+            queda, sobran = iguales[0], []
+            for p in iguales[1:]:
+                if valor <= 0 or total <= tope:
+                    break
+                if _glosa_de(registros[p]) != _glosa_de(registros[queda]):
+                    sobran.append(p)
+                    total -= valor
+            if not sobran:
+                continue
+            otros = ", ".join(f"{_glosa_de(registros[p])} {_pesos(valor)}" for p in sobran)
+            registros[queda]["CRDOBSERV"] = _poner_antes_del_valor(
+                registros[queda]["CRDOBSERV"],
+                f" NOTA: también está glosado por otro código ({otros}), pero no se encuentra "
+                "facturada la cantidad necesaria.",
+            )
+            _agregar_aviso(
+                trazas[queda],
+                f"{AVISO_DOS_VECES}: la entidad glosó este servicio por {_pesos(valor)} también "
+                f"con otro código ({otros}), y entre todos pasan lo que tiene facturado en el "
+                f"DGH ({_pesos(tope)}): DGH suma los códigos de un servicio. Queda este renglón, "
+                "con la nota en la observación; el otro sale del archivo (Yesid, 25-11-2026, "
+                "DGH-19).",
+            )
+            for p in sobran:
+                sale.add(p)
+                t = dict(trazas[p])
+                t["aviso"] = _SEPARADOR.join(
+                    x
+                    for x in (
+                        f"{AVISO_NO_VA}: es la misma glosa del servicio por {_pesos(valor)}, con "
+                        f"otro código ({_glosa_de(registros[p])}). Con las dos, el servicio pasa "
+                        f"lo que tiene facturado en el DGH ({_pesos(tope)}), y DGH suma los "
+                        "códigos («El TOTAL de conceptos objetados al servicio…»). El renglón que "
+                        "queda lleva la nota (Yesid, 25-11-2026, DGH-19).",
+                        t.get("aviso") or "",
+                    )
+                    if x
+                )
+                salidas.append(t)
     return salidas
 
 
@@ -873,8 +969,61 @@ def aviso_de_los_dobles(salidas: list[dict], entidad: str) -> list[str]:
     )
     return [
         f"{len(salidas)} renglón(es) salen del archivo ({cuales}): {entidad} glosó el mismo "
-        "servicio más veces de las que está facturado en el DGH. Queda uno por cada línea "
-        "facturada, con la nota en la observación (regla de Yesid, 23-11-2026). El archivo queda "
+        "servicio más veces de las que está facturado en el DGH, con el mismo código o con otro "
+        "por el mismo valor (DGH suma los códigos de un servicio). Queda lo que cabe en lo "
+        "facturado, con la nota en la observación (regla de Yesid, DGH-19). El archivo queda "
         f"{_pesos(total)} por debajo de lo que glosó {entidad}. Están en «Para revisar» como "
         f"«{AVISO_NO_VA}»."
     ]
+
+
+def avisos_del_total(
+    registros: list[dict], otros: dict[str, list[str]], entidad: str
+) -> tuple[list[str], dict[str, list[str]]]:
+    """Los «El TOTAL de conceptos objetados al servicio X (T) es mayor que el
+    valor del servicio (V)» del archivo de errores: dice si con el archivo de
+    ahora el servicio ya cabe. Devuelve esos avisos y los demás mensajes, que
+    siguen sin corregirse."""
+    factura_de = {" ".join(str(r["CDCONSEC"]).split()): str(r["CRNCXC"]) for r in registros}
+    resto: dict[str, list[str]] = {}
+    vistos: set[tuple[str, str]] = set()
+    avisos: list[str] = []
+    for documento, mensajes in otros.items():
+        for mensaje in mensajes:
+            m = RE_TOTAL_DGH.search(mensaje)
+            if not m:
+                resto.setdefault(documento, []).append(mensaje)
+                continue
+            servicio, antes, vale = m.group(1), a_entero(m.group(2)), a_entero(m.group(3))
+            if (documento, servicio) in vistos:
+                continue
+            vistos.add((documento, servicio))
+            factura = factura_de.get(documento, "")
+            if not factura:
+                avisos.append(
+                    f"El archivo de errores trae el documento {documento} («El TOTAL de "
+                    f"conceptos objetados al servicio {servicio}…»), que no está en este lote: "
+                    "¿es el archivo de errores de este mismo lote? No se usó."
+                )
+                continue
+            ahora = sum(
+                int(r["CROVALOBJ"] or 0)
+                for r in registros
+                if str(r["CRNCXC"]) == factura and str(r["SLNSERPRO"] or "").strip() == servicio
+            )
+            texto = (
+                f"{factura} (documento {documento}): DGH dijo que el servicio {servicio} pasaba lo que vale con todos sus "
+                f"códigos de glosa ({_pesos(antes)} de {_pesos(vale)})."
+            )
+            if ahora <= vale:
+                texto += (
+                    f" Ahora va por {_pesos(ahora)}: {entidad} lo glosó por el mismo valor con "
+                    "otro código, y queda una sola glosa, con la nota (DGH-19)."
+                )
+            else:
+                texto += (
+                    f" Sigue en {_pesos(ahora)}: las glosas no son del mismo valor y el motor no "
+                    "adivina cuál bajar. Revíselo antes de subirlo."
+                )
+            avisos.append(texto)
+    return avisos, resto

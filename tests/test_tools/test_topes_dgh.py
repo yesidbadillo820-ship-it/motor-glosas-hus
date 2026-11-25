@@ -263,22 +263,29 @@ class TestLosDobles:
         )
         assert trazas[0]["aviso"].startswith(td.AVISO_DOS_VECES)
 
-    def test_dos_codigos_de_glosa_en_un_servicio_de_una_linea_quedan_los_dos(self):
-        """P-161 y el lote FAMISANAR_19_NOV: el mismo estudio glosado por CL0801 y
-        por SO0801, por el valor completo cada uno. DGH mide cada glosa por
-        separado, y caben las dos. Yesid escogió «Dejar las dos glosas»
-        (23-11-2026): el archivo da el total de la entidad."""
+    def test_dos_codigos_de_glosa_que_pasan_lo_facturado_queda_uno_con_la_nota(self):
+        """Lote FAMISANAR_19_NOV: el mismo estudio glosado por CL0801 y por
+        SO0801, por el valor completo cada uno. El 23-11 se dijo que DGH medía
+        cada glosa por separado («Dejar las dos glosas»), y no es así: DGH suma
+        los códigos de un servicio (lote del 20-NOV, la rizotomía). Yesid,
+        25-11-2026: «Una, con la nota»."""
         servicios = {FAC: [_linea("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)]}
         registros = [
             _registro("1", FAC, "CL0801", "954601H", 131500),
             _registro("1", FAC, "SO0801", "954601H", 131500),
         ]
         trazas = [_traza(r) for r in registros]
-        assert td.aplicar_dobles(registros, trazas, servicios) == []
-        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801", "SO0801"]
-        assert all("NOTA:" not in r["CRDOBSERV"] for r in registros)
+        salidas = td.aplicar_dobles(registros, trazas, servicios)
+        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801"]
+        assert [t["codigo_objecion"] for t in salidas] == ["SO0801"]
+        assert registros[0]["CRDOBSERV"].endswith(
+            "NOTA: también está glosado por otro código (SO0801 $131.500), pero no se "
+            "encuentra facturada la cantidad necesaria.$131500"
+        )
+        assert salidas[0]["aviso"].startswith(td.AVISO_NO_VA)
+        assert "DGH suma los códigos" in salidas[0]["aviso"]
 
-    def test_con_la_misma_glosa_repetida_y_otra_distinta_sale_solo_la_repetida(self):
+    def test_con_la_misma_glosa_repetida_y_otra_distinta_queda_una(self):
         servicios = {FAC: [_linea("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)]}
         registros = [
             _registro("1", FAC, "CL0801", "954601H", 131500),
@@ -287,9 +294,49 @@ class TestLosDobles:
         ]
         trazas = [_traza(r) for r in registros]
         salidas = td.aplicar_dobles(registros, trazas, servicios)
-        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801", "SO0801"]
-        assert [t["codigo_objecion"] for t in salidas] == ["CL0801"]
+        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801"]
+        assert [t["codigo_objecion"] for t in salidas] == ["CL0801", "SO0801"]
         assert "(CL0801 $131.500)" in registros[0]["CRDOBSERV"]
+        assert "(SO0801 $131.500)" in registros[0]["CRDOBSERV"]
+
+    def test_la_rizotomia_del_20_nov(self):
+        """La glosa no es del valor completo de la línea: $4.744.340 de
+        $5.364.200, con CL2301 y con SO2301. DGH: «El TOTAL de conceptos
+        objetados al servicio 031102H (9.488.680,00) es mayor que el valor del
+        servicio (5.364.200,00)»."""
+        servicios = {FAC: [_linea("031102H", "RIZOTOMIA", 1, 5364200)]}
+        registros = [
+            _registro("1", FAC, "CL2301", "031102H", 4744340),
+            _registro("1", FAC, "SO2301", "031102H", 4744340),
+        ]
+        trazas = [_traza(r) for r in registros]
+        salidas = td.aplicar_dobles(registros, trazas, servicios)
+        assert [(r["CRNCONOBJ"], r["CROVALOBJ"]) for r in registros] == [("CL2301", 4744340)]
+        assert [t["codigo_objecion"] for t in salidas] == ["SO2301"]
+        assert "(SO2301 $4.744.340)" in registros[0]["CRDOBSERV"]
+        assert trazas[0]["aviso"].startswith(td.AVISO_DOS_VECES)
+
+    def test_dos_codigos_que_caben_entre_los_dos_quedan(self):
+        """La PCR del 20-NOV: CL0801 y CO0801 por $73.200, y la factura tiene
+        dos PCR de $73.200."""
+        servicios = {FAC: [_linea("906913S1", "PROTEINA C REACTIVA", 1, 73200)] * 2}
+        registros = [
+            _registro("1", FAC, "CL0801", "906913S1", 73200),
+            _registro("1", FAC, "CO0801", "906913S1", 73200),
+        ]
+        trazas = [_traza(r) for r in registros]
+        assert td.aplicar_dobles(registros, trazas, servicios) == []
+        assert len(registros) == 2 and all("NOTA:" not in r["CRDOBSERV"] for r in registros)
+
+    def test_con_valores_distintos_no_se_adivina_cual_bajar(self):
+        servicios = {FAC: [_linea("031102H", "RIZOTOMIA", 1, 5364200)]}
+        registros = [
+            _registro("1", FAC, "CL2301", "031102H", 4744340),
+            _registro("1", FAC, "SO2301", "031102H", 1000000),
+        ]
+        trazas = [_traza(r) for r in registros]
+        assert td.aplicar_dobles(registros, trazas, servicios) == []
+        assert len(registros) == 2
 
     def test_dos_lineas_facturadas_no_es_doble(self):
         servicios = {
@@ -585,3 +632,36 @@ class TestSinCopagoNoSeCompleta:
         )
         assert sum(r["CROVALOBJ"] for r in registros) == 8800
         assert resultados[0].completados == 1 and not resultados[0].sin_copago
+
+
+class TestElTotalDeLosCodigos:
+    """El mensaje «El TOTAL de conceptos objetados al servicio X (T) es mayor que
+    el valor del servicio (V)» del archivo de errores (lote del 20-NOV)."""
+
+    _MENSAJE = (
+        "ENTIDAD: (DG.Entidades.Cartera.CRENRecepcionObjecionDetalle) El TOTAL de conceptos "
+        "objetados al servicio 031102H (9.488.680,00) es mayor que el valor del "
+        "servicio(5.364.200,00)."
+    )
+
+    def test_si_ya_cabe_lo_dice(self):
+        registros = [_registro("10", FAC, "CL2301", "031102H", 4744340)]
+        otros = {"10": [self._MENSAJE, self._MENSAJE, "Otro mensaje"]}
+        avisos, resto = td.avisos_del_total(registros, otros, "FAMISANAR")
+        (aviso,) = avisos
+        assert aviso.startswith(f"{FAC} (documento 10)")
+        assert "($9.488.680 de $5.364.200)" in aviso and "Ahora va por $4.744.340" in aviso
+        assert resto == {"10": ["Otro mensaje"]}
+
+    def test_si_sigue_pasando_lo_dice(self):
+        registros = [
+            _registro("10", FAC, "CL2301", "031102H", 4744340),
+            _registro("10", FAC, "SO2301", "031102H", 1000000),
+        ]
+        avisos, resto = td.avisos_del_total(registros, {"10": [self._MENSAJE]}, "FAMISANAR")
+        assert "Sigue en $5.744.340" in avisos[0] and resto == {}
+
+    def test_si_el_documento_no_es_del_lote_no_se_usa(self):
+        registros = [_registro("10", FAC, "CL2301", "031102H", 4744340)]
+        avisos, _ = td.avisos_del_total(registros, {"99": [self._MENSAJE]}, "FAMISANAR")
+        assert "documento 99" in avisos[0] and "No se usó" in avisos[0]

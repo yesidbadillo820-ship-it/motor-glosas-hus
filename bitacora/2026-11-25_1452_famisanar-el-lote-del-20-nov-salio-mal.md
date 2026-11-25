@@ -64,9 +64,10 @@ confirme):
   DGH devuelve el cargue con «El VALOR OBJECION no puede ser mayor al valor del
   servicio», se arma otra vez con el archivo de errores en la casilla 3.
 - En la HUS0000582643, FAMISANAR glosó la RIZOTOMIA ($5.364.200) por CL2301 y
-  por SO2301, $4.744.340 cada una. Van las dos, porque son códigos distintos y
-  cada una cabe (DGH-19). El cargue del 19-NOV es el que dice si DGH lo
-  recibe.
+  por SO2301, $4.744.340 cada una. Iban las dos, porque así quedó el 23-11
+  (DGH-19). *Ese mismo día DGH devolvió el cargue por esto: suma los códigos
+  de un servicio. Se corrigió en
+  `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-de-un-servicio.md`.*
 
 #### PENDIENTE
 - El resultado del cargue en DGH de este lote.

@@ -88,6 +88,7 @@ from _topes_dgh import (  # noqa: E402
     aplicar_dobles,
     aviso_de_los_dobles,
     avisos_del_copago,
+    avisos_del_total,
     facturas_con_copago,
     leer_errores_al_grabar,
     leer_saldos,
@@ -1034,8 +1035,8 @@ def ajustar_lo_que_dgh_no_deja(
     """Sobre los renglones recién armados (uno a uno con `trazas`):
 
     1. los dobles (DGH-19): el servicio glosado más veces de las que está
-       facturado queda una vez por línea, con la nota; lo que sale va a
-       `fuera`, para la hoja REVISAR;
+       facturado, con la misma glosa o con otra por el mismo valor, queda con
+       lo que cabe y la nota; lo que sale va a `fuera`, para la hoja REVISAR;
     2. el copago: avisa las facturas con un saldo menor que lo facturado y,
        con el archivo de errores de DGH (`errores`), pone el tope y completa
        lo que no cabe en otros suministros de la factura (P-241, OT-11).
@@ -1065,11 +1066,13 @@ def ajustar_lo_que_dgh_no_deja(
         else []
     )
     documentos = {" ".join(str(r["CDCONSEC"]).split()) for r in registros}
+    del_total, otros = avisos_del_total(registros, otros, ENTIDAD)
     avisos.extend(
         avisos_del_copago(
             con_copago, resultados, documentos, mensajes, otros, ENTIDAD, bool(errores)
         )
     )
+    avisos.extend(del_total)
     grupos_por_factura: dict[str, set[str]] = defaultdict(set)
     for reg in registros:
         grupos_por_factura[reg["CRNCXC"]].add(str(reg["CRNCONOBJ"])[:2].upper())
@@ -1264,9 +1267,11 @@ def completar_objeciones_armadas(
 
 AVISO_DOBLE_GLOSA = (
     "LA ENTIDAD GLOSA DOS VECES EL MISMO SERVICIO ({causales}): suman {suma} y el "
-    "DGH tiene facturado {tope}. Cada causal cabe sola (DGH junta por código y "
-    "causal, como se vio con AXA el 19-10-2026), pero verificar_objeciones_dgh lo "
-    "marca. No se cambió el valor: si DGH lo rechaza, se ajusta (DGH-09)"
+    "DGH tiene facturado {tope}. DGH suma los códigos de un servicio y devuelve el "
+    "archivo («El TOTAL de conceptos objetados al servicio…», lote FAMISANAR del "
+    "20-NOV). Aquí no se quita ningún renglón (DGH-08): si es la misma glosa con otro "
+    "código, arme el lote otra vez desde el archivo de FAMISANAR, que deja una, con la "
+    "nota (DGH-19)"
 )
 
 

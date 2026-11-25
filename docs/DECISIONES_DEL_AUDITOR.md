@@ -1504,6 +1504,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
       última; de las demás no dice nada (P-82). En FAMISANAR, desde el
       23-11-2026, lo que no cabe se completa en otros suministros de la
       factura (OT-11, P-241).
+    - «El TOTAL de conceptos objetados al servicio X (T) es mayor que el valor
+      del servicio (V)»: DGH suma todos los códigos de glosa de un servicio.
+      Así devolvió el lote FAMISANAR del 20-NOV (25-11-2026), por la RIZOTOMIA
+      glosada con CL2301 y con SO2301 (DGH-19).
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
@@ -1582,15 +1586,45 @@ fue precisando. Lo propio de cada entidad está en su frente.
     y SO0201). Con la regla salía la segunda glosa, y el archivo quedaba
     $474.800 por debajo de FAMISANAR. Se le preguntó y escogió «Dejar las dos
     glosas (Recomendado)». Con códigos distintos, DGH mide cada glosa por
-    separado contra el servicio (P-82), y cada una cabe.
+    separado contra el servicio (P-82), y cada una cabe. *No es así: DGH suma
+    los códigos. Cambió el 25-11-2026 (abajo).*
     → *Sin preguntar:* la regla de los dobles solo saca el renglón cuando la
     glosa repetida es del mismo código, como las interconsultas FA0201 del
     11-NOV. Con códigos distintos van todas, y el archivo da el total de la
     entidad. `verificar_objeciones_dgh` mide el tope por factura, servicio y
     glosa. *(23-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
+  - **También con otro código, cuando entre los dos pasan lo facturado
+    (25-11-2026).** Yesid subió el lote FAMISANAR del 20-NOV y DGH lo devolvió
+    (`errores_3.xlsx`): «El TOTAL de conceptos objetados al servicio 031102H
+    (9.488.680,00) es mayor que el valor del servicio (5.364.200,00)».
+    FAMISANAR había glosado la RIZOTOMIA de la HUS0000582643 dos veces por
+    $4.744.340, con CL2301 y con SO2301, y su texto dice que reconoce $619.860.
+    DGH sí suma los códigos de un servicio: lo que se le dijo el 23-11 (que
+    medía cada glosa por separado) fue un error de Claude. Yesid pidió
+    «corrigelo sin quitar servicios». Se le preguntó cómo dejar la rizotomía y
+    escogió «Una, con la nota (Recomendado)»: queda la CL2301 por $4.744.340,
+    con la nota «también está glosado por otro código (SO2301 $4.744.340), pero
+    no se encuentra facturada la cantidad necesaria», y la SO2301 sale a
+    REVISAR. Lo del copago de esa factura se completó sin quitar nada (OT-11).
+    → *Sin preguntar:* así con la rizotomía.
+    - *Lo propuso Claude, falta que lo confirme:*
+      - que valga para todo servicio glosado por el mismo valor con otro
+        código, cuando entre todos pasan lo facturado: queda el primero del
+        archivo y salen los demás hasta que quepa;
+      - con valores distintos no se adivina cuál bajar: se avisa;
+      - con eso, el lote del 19-NOV quedó en 74 renglones y $5.802.200 (salen
+        la SO0801 de las EMISIONES y del TAMIZAJE y la SO0201 de la CONSULTA
+        DE URGENCIAS, $474.800), y se le volvió a mandar.
+    - `verificar_objeciones_dgh` da ROJO cuando la suma de los códigos de un
+      servicio pasa lo que vale.
+
+    *(25-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-…`)*
 
 ### Ya no se hace (cambiado después)
 
+- Dejar las dos glosas de códigos distintos de un servicio cuando entre las dos
+  pasan lo facturado (del 23 al 25-11-2026): DGH suma los códigos de un
+  servicio, y vale DGH-19 («Una, con la nota»).
 - Dejar SLNSERPRO vacío «para llenar a mano» (del 21-08 al 14-09): desde el 17-09
   vale DGH-06.
 - Llenar CTNCENCOS con el centro de costo (ADRES, 28-08): se quitó en septiembre
@@ -8005,7 +8039,9 @@ aquí y pasa a su frente.
   total…». La HUS0000577597 se rehízo así («Sí, rehágalo»). Con códigos
   distintos (el CL0801 y el SO0801 de la HUS0000573073), Yesid escogió el
   23-11-2026 «Dejar las dos glosas» (DGH-19, lote FAMISANAR_19_NOV): van las
-  dos.
+  dos. *Cambió el 25-11-2026:* DGH suma los códigos («El TOTAL de conceptos
+  objetados…», lote del 20-NOV), y por el mismo valor queda una, con la nota
+  (DGH-19).
 
 - **P-74 · Las facturas viejas de COOSALUD que DGH no deja objetar.** El 19-10
   Yesid las miró en DGH: «ESTAN ASI EN DGH». Hay dos grupos:

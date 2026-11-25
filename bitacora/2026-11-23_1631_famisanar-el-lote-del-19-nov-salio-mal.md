@@ -31,6 +31,11 @@ segunda, y escogió «Dejar las dos glosas (Recomendado)». Con códigos
 distintos, DGH mide cada glosa por separado contra el servicio (P-82), y cada
 una cabe. Quedó en el registro (DGH-19).
 
+*Corregido el 25-11-2026: no es así. DGH suma los códigos de un servicio (lo
+devolvió en el lote del 20-NOV). El lote del 19-NOV se volvió a armar con una
+glosa por servicio y la nota: 74 renglones, $5.802.200. Ver
+`bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-de-un-servicio.md`.*
+
 **Lo que se arregló en el motor:**
 - La glosa sin código se completa primero con un servicio de la clase que
   dice su código (01 estancia, 02 consulta, 06 dispositivo, 07 medicamento).

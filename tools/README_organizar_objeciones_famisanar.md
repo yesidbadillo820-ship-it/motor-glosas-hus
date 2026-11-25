@@ -188,7 +188,10 @@ cosas, con `tools/_topes_dgh.py`:
   `CRDOBSERV`: «NOTA: también está glosado por otro código (FA0201 $159.900),
   pero no se encuentra facturada la cantidad necesaria.» El que sobra sale del
   archivo y va al final de la hoja REVISAR como «NO VA EN EL OBJECIONES». Con
-  glosas de códigos distintos van todas (23-11-2026).
+  otro código por el mismo valor pasa igual si entre todos pasan lo facturado:
+  queda el primero, con la nota, porque DGH suma los códigos de un servicio
+  («El TOTAL de conceptos objetados al servicio…», lote del 20-NOV,
+  25-11-2026). Con valores distintos no se adivina: se avisa.
 - **La glosa sin código** (las «AUD EXTRA») se completa primero con un servicio
   de la clase que dice su código: 01 estancia, 02 consulta, 06 dispositivo, 07
   medicamento (lote del 19-NOV, 23-11-2026). La FA0102 es de consulta y la
