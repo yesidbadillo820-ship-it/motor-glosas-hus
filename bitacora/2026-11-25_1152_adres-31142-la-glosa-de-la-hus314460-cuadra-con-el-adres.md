@@ -81,7 +81,7 @@ original del ADRES.
 - **36 pruebas nuevas** en
   `tests/test_services/test_adres_hus314460_cuadra_con_el_adres.py`, con los 35
   renglones reales de la factura (sin datos del paciente).
-- **10 sabotajes**, uno por cada cosa cambiada, y todos los atajaron las
+- **11 sabotajes**, uno por cada cosa cambiada, y todos los atajaron las
   pruebas.
 - Las 262 pruebas que ya tenía el ADRES siguen pasando.
 
@@ -120,7 +120,8 @@ original del ADRES.
     `marcar_conteo_por_servicio`, con la clave `_clave_item`. Las que ya
     estaban CERRADAS siguen con `marcar_conteo`;
   - `recalcular_conteo(db, paquete_id=, factura_clave=)`: vuelve a sacar la
-    marca de las facturas abiertas y devuelve cuántos renglones cambió. Escribe
+    marca de las facturas abiertas y devuelve cuántos renglones cambió. Va un
+    paquete a la vez y no carga los renglones de las facturas cerradas. Escribe
     lo pendiente antes de leer, porque la sesión no lo hace sola;
   - `importar_cifras_oficiales(db, contenido, paquete_id=)`;
   - `_glosado_para_mostrar()`, en la tarjeta (`valor_glosado_adres`) y en la

@@ -773,12 +773,18 @@ def recalcular_conteo(
     # Las sesiones del motor no escriben solas antes de consultar (autoflush
     # apagado): una factura recién reabierta se leería todavía CERRADA.
     db.flush()
-    qf = db.query(
-        FacturaAdresRecord.paquete_id, FacturaAdresRecord.factura_clave, FacturaAdresRecord.estado
+    if not paquete_id:
+        # Al arrancar se recorre la base entera: un paquete a la vez, para no
+        # tener todos los renglones en memoria.
+        return sum(
+            recalcular_conteo(db, paquete_id=p, factura_clave=factura_clave)
+            for (p,) in db.query(PaqueteAdresRecord.id).order_by(PaqueteAdresRecord.id).all()
+        )
+    qf = db.query(FacturaAdresRecord.factura_clave, FacturaAdresRecord.estado).filter(
+        FacturaAdresRecord.paquete_id == paquete_id
     )
     qg = db.query(
         GlosaAdresRecord.id,
-        GlosaAdresRecord.paquete_id,
         GlosaAdresRecord.factura_clave,
         GlosaAdresRecord.codigo,
         GlosaAdresRecord.valor_glosado,
@@ -786,21 +792,19 @@ def recalcular_conteo(
         GlosaAdresRecord.descripcion,
         GlosaAdresRecord.causal_codigo,
         GlosaAdresRecord.cuenta_valor,
-    )
-    if paquete_id:
-        qf = qf.filter(FacturaAdresRecord.paquete_id == paquete_id)
-        qg = qg.filter(GlosaAdresRecord.paquete_id == paquete_id)
+    ).filter(GlosaAdresRecord.paquete_id == paquete_id)
     if factura_clave:
         qf = qf.filter(FacturaAdresRecord.factura_clave == factura_clave)
         qg = qg.filter(GlosaAdresRecord.factura_clave == factura_clave)
-    cerradas = {(p, c) for p, c, estado in qf.all() if (estado or "").strip().upper() == "CERRADA"}
-    grupos: dict[tuple, list] = defaultdict(list)
+    cerradas = {c for c, estado in qf.all() if (estado or "").strip().upper() == "CERRADA"}
+    if cerradas:  # un paquete viejo, todo cerrado, no carga ni un renglón
+        qg = qg.filter(GlosaAdresRecord.factura_clave.notin_(sorted(cerradas)))
+    grupos: dict[str, list] = defaultdict(list)
     for fila in qg.order_by(GlosaAdresRecord.id).all():
-        if (fila.paquete_id, fila.factura_clave) not in cerradas:
-            grupos[(fila.paquete_id, fila.factura_clave)].append(fila)
+        grupos[fila.factura_clave].append(fila)
 
     cambian: dict[bool, list[int]] = {True: [], False: []}
-    for (_paquete, clave_factura), filas in grupos.items():
+    for clave_factura, filas in grupos.items():
         marcas = marcar_conteo_por_servicio(
             [
                 _clave_item(clave_factura, f.codigo, f.valor_glosado, f.consecutivo, f.descripcion)
