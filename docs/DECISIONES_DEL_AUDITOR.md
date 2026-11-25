@@ -2737,6 +2737,31 @@ fue precisando. Lo propio de cada entidad está en su frente.
     tiene renglones de esa clase, se escoge entre ellos, y en la clase pesa
     tanto que valga lo mismo como que el texto lo nombre. Con los lotes del 11
     y del 18-NOV no cambió nada. *(`bitacora/2026-11-23_1631_famisanar-el-lote-del-19-nov-salio-mal.md`)*
+    - **El lote del 20-NOV (25-11-2026).** Yesid: «famisanar me sigue
+      saliendo mal ayudame con esta». El botón entregó 298 renglones por
+      $19.939.768, y la glosa era de 299 por $19.943.568. El verificador dio
+      ROJO en dos servicios:
+      - el POTASIO CLORURO de la HUS0000583234, que el DGH tiene con dos
+        códigos, el CUM 211363-3 y el IUM 1P1061681002100. Los dos renglones
+        del de SICMAFARMA ($3.800 y $7.600) se completaron en el del CUM, que
+        ya estaba glosado entero, y la regla de los dobles sacó uno;
+      - la CL0101 de $438.400 de la HUS0000581682 («ESTANCIA DEL 22 OCT POR
+        INOPORTUNIDAD EN REALIZACION DE RMN»), que cruzó débil con el CATETER
+        INTRAVENOSO 22 por el «22» de la fecha. Era un día de la INTERNACION.
+
+      *Lo propuso Claude, falta que lo confirme:*
+      - el código IUM (una cifra, una letra y 13 o 14 cifras) cuenta como
+        medicamento, igual que el CUM;
+      - un cruce débil (BAJA) con un renglón que no es de la clase del código
+        de glosa no vale, si la factura tiene renglones de esa clase: se
+        completa con uno de su clase, y REVISAR dice qué cruce se descartó. Un
+        cruce ALTA o MEDIA no se toca (en el lote del 11-NOV, FAMISANAR glosó
+        con TA0201 la SALA DE OBSERVACION, y así es);
+      - la FA0102 es de consulta, y la FA0105 no dice clase: las dos glosan
+        lo «incluido en la estancia», no la estancia. En el lote del 11-NOV,
+        la FA0105 de la HUS0000579049 era la GLUCOMETRIA.
+
+      Con los lotes del 11, del 18 y del 19-NOV no cambió nada. *(`bitacora/2026-11-25_1452_famisanar-el-lote-del-20-nov-…`)*
   - **El botón lo hace solo (23-11-2026).** Yesid: «dale, póngaselo al botón
     de famisanar». La pantalla tiene la casilla «3. Errores de DGH
     (opcional)». Con los mismos dos archivos del lote y el de errores, el
