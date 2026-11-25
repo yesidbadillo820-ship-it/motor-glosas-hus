@@ -41,6 +41,19 @@ el formato, y esa era la oculta. Habría llenado la hoja vieja.
   - las demás son diferencias de redacción que se miraron a mano, más lo de
     PENDIENTE.
 
+**El _2 (25-11).** Yesid subió «…OCT_2026_2.xlsx» con una circularización nueva:
+«trabajaremos con este ahora».
+- **El _2 es el mismo archivo del _1, byte a byte.** Si debía traer cambios o
+  correcciones, no los trae.
+- La circularización nueva solo agrega el **acta 918** del Dispensario
+  (18-11-2026, gestor Iván Arciniegas): 130 renglones de 47 facturas. Ninguna es
+  de este octubre, y lo demás de la circularización no cambió.
+- Las actas 896 y 914 siguen sin aparecer.
+- Se corrió todo otra vez y **sale idéntico a la entrega del 24-11**: 0 celdas
+  distintas y los mismos 66 avisos de la herramienta.
+- Entregado: «…OCT_2026_2 - DILIGENCIADO.xlsx» y «GFI-CAR-FO-18 OCT 2026_2 -
+  REVISAR.xlsx», con los mismos 16 puntos.
+
 #### PENDIENTE
 - **Fila 145, HUS0000570678:** el servicio es interconsulta por anestesiología y
   la respuesta dice psiquiatría. La nota crédito también nombra psiquiatría dos
