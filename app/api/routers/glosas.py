@@ -3150,9 +3150,15 @@ def exportar_paquete_multi_zip(
     )
 
 
+# MG-27 (25-11-2026): el tope era 50 y una factura de SALUD TOTAL contributivo trae
+# 1.328 renglones. Cada hoja tarda unas 0,03 s, así que 1.500 son unos 45 s,
+# dentro de los 100 s que espera el túnel.
+TOPE_DEL_CONSOLIDADO = 1500
+
+
 @router.get("/lote/consolidado.pdf")
 def descargar_consolidado_de_la_factura(
-    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 50)"),
+    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 1.500)"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -3188,8 +3194,12 @@ def descargar_consolidado_de_la_factura(
         raise HTTPException(400, "ids debe ser CSV de enteros")
     if not ids_list:
         raise HTTPException(400, "ids no puede estar vacío")
-    if len(ids_list) > 50:
-        raise HTTPException(400, "máximo 50 conceptos por consolidado")
+    if len(ids_list) > TOPE_DEL_CONSOLIDADO:
+        son = f"{len(ids_list):,}".replace(",", ".")
+        tope = f"{TOPE_DEL_CONSOLIDADO:,}".replace(",", ".")
+        raise HTTPException(
+            400, f"Son {son} conceptos y el consolidado se arma con máximo {tope} por vez."
+        )
 
     encontradas = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids_list))}
     # Se respeta el orden en que el auditor los pidió.
@@ -4260,10 +4270,23 @@ def carpeta_del_gi(
             "Primero márquela radicada ante la entidad, con el número de radicado: el "
             "GI es la evidencia de una respuesta que ya se radicó.",
         )
+    sin_resumen = ""
     try:
         gi = cg.consecutivo_valido(consecutivo)
         recibidos = [(a.filename or "archivo", a.file.read()) for a in archivos or []]
-        hecho = cg.agregar_a_la_carpeta(gi, glosa.factura or "", recibidos)
+        # MG-27: la carátula del PDF del GI lleva sus facturas con lo aceptado y lo
+        # no aceptado. Si eso falla, la carpeta igual se arma, y se dice.
+        try:
+            filas = cg.filas_del_gi(db, gi, glosa)
+        except Exception as e:  # noqa: BLE001 — la evidencia vale más que el resumen
+            logger.exception(f"Glosa {glosa_id}: el resumen de la carátula de {gi} no se armó")
+            db.rollback()
+            filas = None
+            sin_resumen = (
+                f"El PDF del GI salió sin el resumen de valores en la carátula "
+                f"({type(e).__name__}). Avise con la hora."
+            )
+        hecho = cg.agregar_a_la_carpeta(gi, glosa.factura or "", recibidos, resumen=filas)
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))
     except OSError as e:
@@ -4309,6 +4332,7 @@ def carpeta_del_gi(
             "X-Fuera-Del-PDF": quote("; ".join(hecho.fuera_del_pdf)),
             "X-Danados-GI": quote("; ".join(hecho.danados)),
             "X-Ya-Estaban-GI": quote("; ".join(hecho.ya_estaban)),
+            "X-Sin-Resumen-GI": quote(sin_resumen),
         },
     )
 

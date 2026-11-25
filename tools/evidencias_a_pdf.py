@@ -47,13 +47,42 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from xml.sax.saxutils import escape as _escapar
 
 EXTS = {".png", ".jpg", ".jpeg"}
 # Margen de la hoja y alto reservado al pie donde va el GI.
 MARGEN = 28
 ALTO_PIE = 26
+NOTA_DE_LA_CARATULA = "Cada folio lleva el código del paquete y el número de factura al pie."
+
+
+@dataclass
+class ResumenDelEnvio:
+    """El resumen contable que va en la carátula del GI (MG-27, 25-11-2026).
+
+    Yesid: «el del GI al principio tenga en su caractula las facturas lo que se
+    acepto com un resumen pequeño contable del envio». Las cifras las calcula quien
+    las conoce, el motor (`app/services/carpeta_del_gi.py`). Esta herramienta solo
+    las dibuja: arriba, el cuadro con los totales del envío, que siempre cabe en la
+    primera hoja; debajo, el detalle por factura, que sigue en otra hoja si son muchas.
+    """
+
+    # El cuadro de los totales: [(«Objetado», «$ 1.512.500»), …].
+    cifras: list[tuple[str, str]]
+    columnas: list[str]
+    filas: list[list[str]]
+    # El renglón TOTAL al final del detalle; vacío, no va (con una sola factura, el
+    # cuadro de arriba ya lo dice).
+    total: list[str] = field(default_factory=list)
+    # Desde esta columna del detalle, los valores van a la derecha (la plata).
+    numeros_desde: int = 2
+    # Un renglón sobre el cuadro, por ejemplo «Entidad: PROTEGER».
+    encabezado: str = ""
+    # Debajo del cuadro: de dónde salen las cifras y lo que no cuadra.
+    notas: list[str] = field(default_factory=list)
 
 
 def _exigir_reportlab():
@@ -143,12 +172,145 @@ def _caratula(
     y -= 20
     c.drawCentredString(ancho / 2, y, f"Documento generado el {date.today().strftime('%d/%m/%Y')}")
     c.setFont("Helvetica-Oblique", 9)
-    c.drawCentredString(
-        ancho / 2,
-        70,
-        "Cada folio lleva el código del paquete y el número de factura al pie.",
-    )
+    c.drawCentredString(ancho / 2, 70, NOTA_DE_LA_CARATULA)
     c.showPage()
+
+
+def _caratula_con_resumen(
+    gi: str,
+    titulo: str,
+    detalle: str,
+    resumen: ResumenDelEnvio,
+    ancho: float,
+    alto: float,
+) -> bytes:
+    """La carátula del GI con el resumen del envío debajo (MG-27).
+
+    Arriba va lo mismo que en `_caratula` (el código, qué trae, el hospital, los
+    folios y la fecha), un poco más arriba para que quepa el resumen. Después, el
+    cuadro con los totales y sus notas, que caben en la primera hoja, y el detalle
+    por factura. Si las facturas no caben, el detalle sigue en la hoja siguiente con
+    sus títulos. Devuelve el PDF de la carátula, de una o más hojas.
+    """
+    import io
+
+    from reportlab.lib import colors
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    gris = colors.HexColor("#334155")
+    fondo = colors.HexColor("#f1f5f9")
+    linea = colors.HexColor("#cbd5e1")
+    rejilla = [
+        ("FONTNAME", (0, 0), (-1, -1), "Helvetica"),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("TEXTCOLOR", (0, 0), (-1, -1), gris),
+        ("BACKGROUND", (0, 0), (-1, 0), fondo),
+        ("GRID", (0, 0), (-1, -1), 0.4, linea),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]
+
+    def nota_de_abajo(c) -> None:
+        c.setFont("Helvetica-Oblique", 9)
+        c.drawCentredString(ancho / 2, 70, NOTA_DE_LA_CARATULA)
+
+    def primera(c, _doc) -> None:
+        c.saveState()
+        y = alto - 90
+        c.setFont("Helvetica-Bold", 26)
+        c.drawCentredString(ancho / 2, y, gi)
+        y -= 34
+        c.setFont("Helvetica", 14)
+        c.drawCentredString(ancho / 2, y, titulo)
+        y -= 20
+        c.drawCentredString(ancho / 2, y, "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER")
+        y -= 30
+        c.setFont("Helvetica", 11)
+        c.drawCentredString(ancho / 2, y, detalle)
+        y -= 18
+        c.drawCentredString(
+            ancho / 2, y, f"Documento generado el {date.today().strftime('%d/%m/%Y')}"
+        )
+        nota_de_abajo(c)
+        c.restoreState()
+
+    def siguientes(c, _doc) -> None:
+        c.saveState()
+        c.setFont("Helvetica-Bold", 12)
+        c.drawCentredString(ancho / 2, alto - 50, f"{gi} · resumen del envío (continuación)")
+        nota_de_abajo(c)
+        c.restoreState()
+
+    st_titulo = ParagraphStyle(
+        "rt", fontName="Helvetica-Bold", fontSize=11, leading=14, textColor=gris, spaceAfter=4
+    )
+    st_linea = ParagraphStyle("rl", fontName="Helvetica", fontSize=9.5, leading=12, textColor=gris)
+    st_nota = ParagraphStyle("rn", fontName="Helvetica", fontSize=8, leading=10.5, textColor=gris)
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=(ancho, alto),
+        leftMargin=2 * MARGEN,
+        rightMargin=2 * MARGEN,
+        topMargin=70,
+        bottomMargin=90,
+        title=f"{gi} - carátula",
+    )
+    # La primera hoja deja libre lo que ocupa el encabezado que dibuja `primera`.
+    story: list = [Spacer(1, 130), Paragraph("RESUMEN DEL ENVÍO", st_titulo)]
+    if resumen.encabezado:
+        story += [Paragraph(_escapar(resumen.encabezado), st_linea), Spacer(1, 6)]
+
+    # ── El cuadro de los totales: títulos arriba, cifras abajo, en negrita.
+    cuadro = Table(
+        [[t for t, _ in resumen.cifras], [v for _, v in resumen.cifras]],
+        colWidths=[60.0] + [105.0] * (len(resumen.cifras) - 1),
+        hAlign="LEFT",
+    )
+    cuadro.setStyle(
+        TableStyle(
+            rejilla
+            + [
+                ("FONTNAME", (0, 1), (-1, 1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8.5),
+                ("FONTSIZE", (0, 1), (-1, 1), 10),
+                ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    story.append(cuadro)
+    for nota in resumen.notas:
+        story += [Spacer(1, 4), Paragraph(_escapar(nota), st_nota)]
+
+    # ── El detalle por factura, en renglones compactos.
+    story += [Spacer(1, 10), Paragraph("DETALLE POR FACTURA", st_titulo)]
+    datos = [resumen.columnas, *resumen.filas] + ([resumen.total] if resumen.total else [])
+    n = len(resumen.columnas)
+    # «#» angosta, la factura más ancha y la plata en partes iguales.
+    angostas = {0: 24.0, 1: 100.0}
+    resto = n - len([i for i in angostas if i < n])
+    libre = ancho - 4 * MARGEN - sum(v for i, v in angostas.items() if i < n)
+    cada = min(95.0, libre / resto) if resto else 0.0
+    anchos = [angostas.get(i, cada) for i in range(n)]
+    estilo = rejilla + [
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("ALIGN", (resumen.numeros_desde, 1), (-1, -1), "RIGHT"),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]
+    if resumen.total:
+        estilo += [
+            ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+            ("BACKGROUND", (0, -1), (-1, -1), fondo),
+        ]
+    detalle_tabla = Table(datos, colWidths=anchos, repeatRows=1, hAlign="LEFT")
+    detalle_tabla.setStyle(TableStyle(estilo))
+    story.append(detalle_tabla)
+    doc.build(story, onFirstPage=primera, onLaterPages=siguientes)
+    return buf.getvalue()
 
 
 def consolidar(paginas: list[Path], salida: Path, gi: str = "") -> int:
@@ -230,6 +392,7 @@ def consolidar_pdfs(
     *,
     cuantas_facturas: int | None = None,
     que_trae: str = "el de cada factura, en orden",
+    resumen: ResumenDelEnvio | None = None,
 ) -> tuple[int, int, list[tuple[Path, str]]]:
     """Une PDF, uno por factura, en el formato del GI-33-5738-2026 (G-53): la
     carátula y, al pie de cada hoja, el GI y la factura a la izquierda y «Página N
@@ -249,6 +412,10 @@ def consolidar_pdfs(
     (`app/services/carpeta_del_gi.py`) trae varios documentos de una misma factura
     (el pantallazo y el PDF de la respuesta). `cuantas_facturas` y `que_trae`
     hacen que la carátula diga cuántas facturas son de verdad y qué trae.
+
+    25-11-2026 (MG-27): con `resumen`, la carátula lleva además la tabla de las
+    facturas con lo objetado, lo aceptado y lo no aceptado (`ResumenDelEnvio`).
+    Sin él, la carátula es la de siempre.
     """
     import io
 
@@ -282,24 +449,23 @@ def consolidar_pdfs(
 
     # La carátula, del tamaño de la primera hoja (la misma de los pantallazos).
     r0 = abiertos[0][1][0].rect
-    tapa = io.BytesIO()
-    c = canvas.Canvas(tapa, pagesize=(r0.width, r0.height))
     facturas = cuantas_facturas or len(abiertos)
-    _caratula(
-        c,
-        gi,
-        total,
-        r0.width,
-        r0.height,
-        titulo=titulo,
-        detalle=f"{facturas} {'factura' if facturas == 1 else 'facturas'}, "
-        f"{total} {'folio' if total == 1 else 'folios'}: {que_trae}",
+    detalle = (
+        f"{facturas} {'factura' if facturas == 1 else 'facturas'}, "
+        f"{total} {'folio' if total == 1 else 'folios'}: {que_trae}"
     )
-    c.save()
+    if resumen is not None:
+        tapa_pdf = _caratula_con_resumen(gi, titulo, detalle, resumen, r0.width, r0.height)
+    else:
+        tapa = io.BytesIO()
+        c = canvas.Canvas(tapa, pagesize=(r0.width, r0.height))
+        _caratula(c, gi, total, r0.width, r0.height, titulo=titulo, detalle=detalle)
+        c.save()
+        tapa_pdf = tapa.getvalue()
 
     salida.parent.mkdir(parents=True, exist_ok=True)
     nuevo = fitz.open()
-    nuevo.insert_pdf(fitz.open("pdf", tapa.getvalue()))
+    nuevo.insert_pdf(fitz.open("pdf", tapa_pdf))
     n = 0
     for factura, doc in abiertos:
         for pno in range(doc.page_count):

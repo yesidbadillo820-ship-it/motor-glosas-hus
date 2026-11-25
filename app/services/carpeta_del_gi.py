@@ -41,7 +41,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from tools.evidencias_a_pdf import MARGEN, consolidar_pdfs, factura_de, normalizar_factura
+from tools.evidencias_a_pdf import (
+    MARGEN,
+    ResumenDelEnvio,
+    consolidar_pdfs,
+    factura_de,
+    normalizar_factura,
+)
 
 # El PC de cartera (G-10). En otro PC o en la nube, la carpeta `data` del motor.
 DOCUMENTOS_DEL_PC = Path(r"D:\USUARIO CARTERA\Documents")
@@ -135,6 +141,152 @@ class CarpetaDelGI:
     ya_estaban: list[str] = field(default_factory=list)
 
 
+@dataclass
+class FilaDelGI:
+    """Una factura del GI en el resumen contable de su carátula (MG-27, 25-11-2026).
+
+    Los valores salen del motor. `None` quiere decir que el motor no lo sabe, y en la
+    carátula sale «sin dato»: no se pone un cero que nadie calculó."""
+
+    factura: str
+    entidad: str = ""
+    # None: la factura tiene soportes en la carpeta, pero en el motor no está
+    # radicada con este GI.
+    objetado: float | None = None
+    # None: se marcó radicada sin respuesta en el motor (P-238).
+    aceptado: float | None = None
+    # Lo de los conceptos que no llevan respuesta.
+    sin_responder: float = 0.0
+
+
+def filas_del_gi(db, gi: str, glosa) -> list[FilaDelGI]:
+    """Las facturas radicadas con este GI, con lo objetado y lo aceptado (MG-27).
+
+    Son la glosa que se está radicando y las que ya llevan el GI en la observación
+    de la radicación, que es donde lo anota «Carpeta del GI». De cada una, lo mismo
+    que dice la carátula de su respuesta: con sus conceptos contestados, la suma de
+    sus hojas y lo que quedó sin responder; si no, lo de la glosa."""
+    from app.models.db import GlosaRecord
+    from app.services import respuesta_del_concepto as rdc
+    from app.services.dictamen_pdf import entidad_para_el_papel
+
+    glosas = {glosa.id: glosa}
+    for g in db.query(GlosaRecord).filter(GlosaRecord.radicado_observacion.contains(gi)):
+        glosas.setdefault(g.id, g)
+    filas: list[FilaDelGI] = []
+    # Una consulta por glosa: un GI trae las facturas que se radicaron con él, una
+    # por cada «Carpeta del GI».
+    for g in glosas.values():
+        entidad = entidad_para_el_papel(getattr(g, "tercero_nombre", None) or g.eps)
+        papel = rdc.papel_de_la_glosa_del_libro(db, g)
+        if papel is not None and papel[0]:
+            hojas, faltan = papel
+            sin = sum(float(f.get("valor_objetado") or 0) for f in faltan)
+            filas.append(
+                FilaDelGI(
+                    factura=g.factura or "",
+                    entidad=entidad,
+                    objetado=sum(float(h.valor_objetado or 0) for h in hojas) + sin,
+                    aceptado=sum(float(getattr(h, "valor_aceptado", 0) or 0) for h in hojas),
+                    sin_responder=sin,
+                )
+            )
+            continue
+        por_fuera = "sin respuesta en el motor" in (g.radicado_observacion or "").lower()
+        filas.append(
+            FilaDelGI(
+                factura=g.factura or "",
+                entidad=entidad,
+                objetado=float(g.valor_objetado or 0),
+                aceptado=None if por_fuera else float(g.valor_aceptado or 0),
+            )
+        )
+    return sorted(filas, key=lambda f: normalizar_factura(f.factura))
+
+
+def resumen_del_envio(filas: list[FilaDelGI], en_soportes: set[str]) -> ResumenDelEnvio:
+    """Las filas del GI en pesos: el cuadro de los totales, el detalle por factura y
+    lo que no cuadra, dicho (MG-27).
+
+    `en_soportes` son las facturas que tienen archivos en SOPORTES. Una que no esté
+    entre las filas también sale, con «sin dato»: el resumen nombra todo lo que va en
+    el PDF."""
+    from app.services.dictamen_pdf import formatear_cop
+
+    filas = list(filas)
+    conocidas = {normalizar_factura(f.factura) for f in filas}
+    for factura in sorted(en_soportes):
+        if factura and normalizar_factura(factura) not in conocidas:
+            filas.append(FilaDelGI(factura=factura))
+            conocidas.add(normalizar_factura(factura))
+    con_sin_responder = any(f.sin_responder for f in filas)
+
+    def plata(valor: float | None) -> str:
+        return "sin dato" if valor is None else formatear_cop(valor)
+
+    columnas = ["#", "Factura", "Objetado", "Aceptado", "No aceptado"]
+    if con_sin_responder:
+        columnas.append("Sin responder")
+    renglones: list[list[str]] = []
+    objetado = aceptado = no_aceptado = sin = 0.0
+    for i, f in enumerate(filas, 1):
+        sabido = f.objetado is not None and f.aceptado is not None
+        no = max(f.objetado - f.aceptado - f.sin_responder, 0.0) if sabido else None
+        renglon = [str(i), f.factura, plata(f.objetado), plata(f.aceptado), plata(no)]
+        if con_sin_responder:
+            renglon.append(formatear_cop(f.sin_responder))
+        renglones.append(renglon)
+        objetado += f.objetado or 0.0
+        if sabido:
+            aceptado += f.aceptado or 0.0
+            no_aceptado += no or 0.0
+        sin += f.sin_responder
+    cifras = [
+        ("Facturas", str(len(filas))),
+        ("Objetado", formatear_cop(objetado)),
+        ("Aceptado", formatear_cop(aceptado)),
+        ("No aceptado", formatear_cop(no_aceptado)),
+    ]
+    if con_sin_responder:
+        cifras.append(("Sin responder", formatear_cop(sin)))
+    # Con una sola factura, el cuadro de arriba ya dice el total.
+    total: list[str] = []
+    if len(filas) > 1:
+        total = ["", "TOTAL", *(v for _, v in cifras[1:])]
+
+    entidades = sorted({f.entidad for f in filas if f.entidad})
+    encabezado = ""
+    if entidades:
+        encabezado = ("Entidad: " if len(entidades) == 1 else "Entidades: ") + ", ".join(entidades)
+    notas = [
+        "Valores del motor de glosas: lo que objetó la entidad y lo que se aceptó en la "
+        "respuesta de cada factura. No aceptado es lo que el hospital no acepta."
+    ]
+    if con_sin_responder:
+        notas.append(
+            "Sin responder: conceptos que no llevan respuesta en el motor. Lo que no se "
+            "contesta la entidad lo da por aceptado."
+        )
+    if any(f.objetado is not None and f.aceptado is None for f in filas):
+        notas.append(
+            "«sin dato» en lo aceptado: la factura se marcó radicada sin respuesta en el "
+            "motor; lo aceptado no está en el motor y no suma en el total."
+        )
+    if any(f.objetado is None for f in filas):
+        notas.append(
+            "«sin dato» en lo objetado: la factura tiene soportes en esta carpeta, pero en "
+            "el motor no está radicada con este GI."
+        )
+    return ResumenDelEnvio(
+        cifras=cifras,
+        columnas=columnas,
+        filas=renglones,
+        total=total,
+        encabezado=encabezado,
+        notas=notas,
+    )
+
+
 def consecutivo_valido(texto: str | None) -> str:
     """«gi 33 5751 2026» → «GI-33-5751-2026». Si no tiene la forma de un GI o de un
     GR (GI-33-5751-2026, GR-19-2236-2026), no pasa: el motor no lo corrige a ojo."""
@@ -197,8 +349,13 @@ def _pantallazo_en_carta(ruta: Path, destino: Path) -> None:
     doc.close()
 
 
-def armar_el_pdf(carpeta: Path, consecutivo: str) -> tuple[Path | None, int, int, list[str], str]:
+def armar_el_pdf(
+    carpeta: Path, consecutivo: str, resumen: list[FilaDelGI] | None = None
+) -> tuple[Path | None, int, int, list[str], str]:
     """Vuelve a armar `<GI>.pdf` con todo lo de SOPORTES. Aparta el anterior.
+
+    Con `resumen`, la carátula lleva las facturas del GI con lo objetado, lo aceptado
+    y lo no aceptado (MG-27).
 
     Devuelve (el PDF o None si no hay qué poner, hojas, facturas, dañados, el
     nombre con que se apartó el anterior)."""
@@ -229,6 +386,9 @@ def armar_el_pdf(carpeta: Path, consecutivo: str) -> tuple[Path | None, int, int
         # La carátula cuenta facturas, no documentos: una factura trae el pantallazo
         # y el PDF de la respuesta.
         facturas = len({f for f, _ in documentos}) or None
+        envio = None
+        if resumen is not None:
+            envio = resumen_del_envio(resumen, {f for f, _ in documentos if f})
         hojas, _, malos = consolidar_pdfs(
             documentos,
             nuevo,
@@ -236,6 +396,7 @@ def armar_el_pdf(carpeta: Path, consecutivo: str) -> tuple[Path | None, int, int
             TITULO_DEL_PDF,
             cuantas_facturas=facturas,
             que_trae="lo que se radicó de cada factura, en orden",
+            resumen=envio,
         )
         danados += [f"{Path(r).name}: {motivo}" for r, motivo in malos]
         if not hojas:
@@ -261,8 +422,11 @@ def agregar_a_la_carpeta(
     *,
     raiz: Path | None = None,
     ahora: datetime | None = None,
+    resumen: list[FilaDelGI] | None = None,
 ) -> CarpetaDelGI:
-    """Guarda lo que se subió en `<GI>\\SOPORTES` y vuelve a armar `<GI>.pdf`."""
+    """Guarda lo que se subió en `<GI>\\SOPORTES` y vuelve a armar `<GI>.pdf`.
+
+    `resumen` son las facturas del GI para la carátula (`filas_del_gi`, MG-27)."""
     gi = consecutivo_valido(consecutivo)
     corta = normalizar_factura(factura or "")
     if not re.match(r"^HUS\d+$", corta):
@@ -309,7 +473,7 @@ def agregar_a_la_carpeta(
             fuera.append(destino.name)
 
     try:
-        pdf, hojas, facturas, danados, apartado = armar_el_pdf(carpeta, gi)
+        pdf, hojas, facturas, danados, apartado = armar_el_pdf(carpeta, gi, resumen)
     except OSError:
         raise
     except Exception as e:  # noqa: BLE001 — lo guardado queda, y se dice qué faltó
