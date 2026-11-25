@@ -7822,7 +7822,8 @@ inventes ni lo des por hecho».
   - *Falta saber:* si cada gestor envía desde su propio buzón (abril:
     `glosashus09@sinacsc.com`; noviembre: `radicadevoluciones@sinacsc.com`), lo que
     haría la clave del correo una por gestor (PRI-12), y qué era el PNG del envío de
-    abril.
+    abril. *25-11:* el correo a FAMISANAR del 06-11 (GI-33-5678-2026) salió de
+    `glosashus09@`. Va en P-160.
 - **PRI-27 · Primero las EPS; las aseguradoras no se tramitan por ahí.** Yesid,
   25-11-2026, cuando se iba a radicar la de SURA ARL (HUS0000574652): «vamos a dejar
   esa de sura para despues esas de aseguradoras no se van a tramitar por hay entonces
@@ -8765,6 +8766,26 @@ aquí y pasa a su frente.
     Las devoluciones van a `respuestadevoluciones@famisanar.com.co`.
     FAMISANAR sí registra glosas del HUS en SIIFA: hay que mirar cada factura
     allá.
+  - **Lo de FAMISANAR de arriba quedó corregido el 25-11-2026** con la foto que
+    mandó Yesid del correo del 06-11 (GI-33-5678-2026). Así se manda la glosa inicial
+    de FAMISANAR (lo mostró Yesid; no es una frase suya):
+    - **sale del buzón del gestor**, `glosashus09@sinacsc.com`, y no de
+      `radicadevoluciones@`;
+    - **va a cuatro direcciones:** `respuestaglosas@famisanar.com.co`,
+      `auditoriactasintra@famisanar.com.co`, `respaldo.glosas@famisanar.com.co` y
+      `notificacion.glosas@famisanar.com.co`;
+    - **el asunto:** «NOTIFICACION RESPUESTA GLOSA INICIAL FAMISANAR <GI>»;
+    - **el texto:** «Cordial saludo, / Señores FAMISANAR EPS, / De acuerdo al asunto
+      me permito remitir la respuesta de la E.S.E. Hospital Universitario de
+      Santander a las glosas iniciales de las facturas <facturas> (<GI>), con el
+      trámite de objeción de cada factura. / Valor glosado: $ <total>. Valor
+      aceptado: $ 0. / Quedo atento.»;
+    - **los adjuntos:** un PDF por factura, con el número de la factura por nombre
+      (`HUS0000568718.pdf`), sin .zip y sin el oficio GI. Desde MG-27 (25-11) el PDF
+      es el del motor y no el trámite de objeción de DGH.
+  - *Lo dedujo Claude, sin confirmar:* el GI-33 sale del buzón `glosashus09@`, y los
+    GI-19 y GI-30 de octubre salieron de `radicadevoluciones@`. Puede ser que cada
+    gestor mande desde su buzón y con su serie de GI (va con PRI-26).
 
   *Mientras tanto:* contestar así. Falta que Yesid lo confirme, y decir si se
   completa la ficha de entidades con esto.
