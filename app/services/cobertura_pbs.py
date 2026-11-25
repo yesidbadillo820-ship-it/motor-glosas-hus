@@ -69,6 +69,21 @@ ARCHIVO_DEL_INVIMA = "atc_cum_invima.json.gz"
 ANIO_QUE_CUBRE = 2026
 
 FINANCIACION_GENERAL = "INCLUYE TODAS LAS CONCENTRACIONES Y FORMAS FARMACÉUTICAS"
+# 25-11-2026 (HUS0000577566, FAMISANAR, tarea 53): la fila 974, SODIO BICARBONATO,
+# financia «… FORMAS FARMACÉUTICAS NO EFERVESCENTES». Lo facturado era «BICARBONATO DE
+# SODIO AMP X 10 MEQ/10 ML» y lo escribió la IA, sin la fila. Una presentación
+# inyectable no es efervescente: la condición se cumple con un dato de la factura.
+# Solo esta condición y solo con esa prueba; las demás filas con condición siguen
+# para la IA, con el dato (P-253).
+FINANCIACION_NO_EFERVESCENTES = FINANCIACION_GENERAL + " NO EFERVESCENTES"
+_RE_INYECTABLE = re.compile(r"\bAMP\b|\bAMPOLLAS?\b|\bINYECTABLES?\b|\bVIAL(ES)?\b")
+
+
+def presentacion_inyectable(texto: Any) -> bool:
+    """¿Lo facturado es inyectable (ampolla, vial, «inyectable») y no dice «efervescente»?"""
+    t = normal(texto)
+    return "EFERVESC" not in t and bool(_RE_INYECTABLE.search(t))
+
 
 # El texto de los artículos, copiado del escaneo firmado y cotejado con la
 # transcripción del normograma de la JEP (24-11-2026). Va igual en la biblioteca
@@ -162,6 +177,14 @@ class Fila:
     def sin_condiciones(self) -> bool:
         return self.financiacion.strip() == FINANCIACION_GENERAL and not self.aclaracion.strip()
 
+    @property
+    def solo_no_efervescentes(self) -> bool:
+        """La única condición de la fila es «… NO EFERVESCENTES» (hoy, solo la 974)."""
+        return (
+            self.financiacion.strip() == FINANCIACION_NO_EFERVESCENTES
+            and not self.aclaracion.strip()
+        )
+
     def cita(self) -> str:
         """La fila como se nombra en el escrito, sin comillas: el control de citas
         solo conoce los artículos, y el número de la fila basta para comprobarla en
@@ -177,6 +200,7 @@ class Fila:
         return (
             f"ANEXO 1, SECCIÓN A1, N.° {self.n}: {self.nombre}, EN TODAS "
             "LAS CONCENTRACIONES Y FORMAS FARMACÉUTICAS"
+            + (" NO EFERVESCENTES" if self.solo_no_efervescentes else "")
         )
 
 
@@ -486,13 +510,20 @@ def _respuesta_de_un_renglon(r: dict[str, Any]) -> dict[str, Any] | None:
     nombre_glosa = nombre_en_la_observacion(r.get("observacion"))
     if causal.startswith("CO07"):
         h = fila_del_medicamento(codigo, descripcion, nombre_glosa)
-        if not h or not h.fila.sin_condiciones:
+        if not h:
+            return None
+        # La fila «no efervescentes» se cumple con una presentación inyectable.
+        no_efervescente = h.fila.solo_no_efervescentes and presentacion_inyectable(
+            f"{descripcion} {nombre_glosa}"
+        )
+        if not h.fila.sin_condiciones and not no_efervescente:
             return None
         return {
             "tipo": "medicamento",
             "renglon": r,
             "hallazgo": h,
             "nombre": nombre_glosa or descripcion,
+            "no_efervescente": no_efervescente,
         }
     if causal.startswith("CO06"):
         if not es_insumo(codigo, descripcion) or excepcion_expresa(f"{descripcion} {nombre_glosa}"):
@@ -515,6 +546,11 @@ def _lo_facturado(r: dict[str, Any]) -> str:
 def _el_medicamento(p: dict[str, Any]) -> str:
     r, h = p["renglon"], p["hallazgo"]
     frase = f"{_lo_facturado(r)}, ESTÁ EN EL {h.fila.cita()}"
+    if p.get("no_efervescente"):
+        frase += (
+            "; LO FACTURADO ES UNA PRESENTACIÓN INYECTABLE, QUE NO ES UNA FORMA FARMACÉUTICA "
+            "EFERVESCENTE"
+        )
     if h.por == "atc":
         frase += (
             f"; ESE CÓDIGO ES EL EXPEDIENTE {h.expediente} DEL CÓDIGO ÚNICO DE MEDICAMENTOS DEL "

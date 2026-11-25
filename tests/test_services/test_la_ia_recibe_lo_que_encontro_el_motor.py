@@ -37,6 +37,11 @@ BICARBONATO = glosa_med(
     "BICARBONATO DE SODIO AMP X 10 MEQ/10 ML",
     "BICARBONATO DE SODIO (PRC) SOLUCION INYECTABLE AMPOLLA POR 10 MEQ/10ML",
 )
+BICARBONATO_TABLETA = glosa_med(
+    "20004032-4",
+    "BICARBONATO DE SODIO TAB X 500 MG",
+    "BICARBONATO DE SODIO (PRC) TABLETA POR 500MG",
+)
 DEXTROSA = glosa_med(
     "1982214-2",
     "DEXTROSA A.D. AL 10% BOLSA X 500ML",
@@ -221,13 +226,22 @@ def _motor(monkeypatch, glosa: str, *, eps: str = "FAMISANAR EPS", anio: int | N
 
 class TestElMotorCompleto:
     def test_la_fila_con_condicion_va_a_la_ia_con_el_dato(self, monkeypatch):
-        _r, llamadas = _motor(monkeypatch, BICARBONATO)
-        assert llamadas, "el bicarbonato tiene condición: lo escribe la IA"
+        """Una tableta: nada en la factura prueba que no sea efervescente."""
+        _r, llamadas = _motor(monkeypatch, BICARBONATO_TABLETA)
+        assert llamadas, "sin prueba de la condición, lo escribe la IA"
         system = llamadas[0][0]
         assert C.TITULO_DEL_DATO in system
         assert "n.° 974 (SODIO BICARBONATO)" in system
         assert _CO_ARGUMENTO_CENTRAL_CON_EL_DATO in system
         assert _CO_ARGUMENTO_CENTRAL_DEL_PLAN not in system
+
+    def test_la_ampolla_la_escribe_el_motor(self, monkeypatch):
+        """HUS0000577566 (FAMISANAR, 25-11-2026, tarea 53): la ampolla cumple la fila
+        «no efervescentes» y el motor escribe el escrito con la fila 974, sin la IA."""
+        r, llamadas = _motor(monkeypatch, BICARBONATO)
+        assert not llamadas
+        assert "N.° 974: SODIO BICARBONATO" in (r.dictamen or "")
+        assert "NO ES UNA FORMA FARMACÉUTICA EFERVESCENTE" in (r.dictamen or "")
 
     def test_la_dextrosa_de_nueva_eps(self, monkeypatch):
         """La N02 de la batería del 14-10 (NUEVA EPS): antes la IA no sabía de la 347."""
