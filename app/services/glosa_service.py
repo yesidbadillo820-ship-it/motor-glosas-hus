@@ -11383,6 +11383,52 @@ def generar_texto_tarifa_match(
     )
 
 
+def generar_texto_tarifa_por_debajo(
+    codigo_glosa: str,
+    valor_objetado: float,
+    info_tarifa: dict,
+    cuenta_texto: str,
+) -> str:
+    """El escrito sin IA cuando lo facturado está POR DEBAJO de lo pactado (MG-28).
+
+    Yesid, 25-11-2026, a «¿qué hace el motor cuando lo facturado está por debajo de
+    lo pactado?»: «Lo escribe el motor». El TA0201 de la HUS0000577566 (FAMISANAR)
+    lo escribió la IA y salió con la cláusula de trámite del contrato y sus normas
+    derogadas, un «documento solicitado» que nadie pidió y un código SOAT que no
+    salía de ninguna parte.
+
+    Lo pactado, lo facturado y lo reconocido son los de `cuenta_texto`, la cuenta
+    comprobada del motor (`generador.tarifas.cuenta_de_tarifa`): el anexo del
+    contrato que regía el día del servicio y lo facturado leído, no supuesto. Las
+    mismas condiciones de la plantilla de «coincide exacto» (01-10-2026).
+    """
+    t = info_tarifa.get("tarifa") or {}
+    val_obj_fmt = f"$ {int(valor_objetado):,}".replace(",", ".")
+    eps = _nombre_visible(t.get("eps") or "") or "LA ENTIDAD PAGADORA"
+    _lo_que_se_pide = (
+        f"EL PAGO DE LOS {val_obj_fmt} OBJETADOS"
+        if valor_objetado and valor_objetado > 0
+        else "EL PAGO DEL VALOR OBJETADO"
+    )
+    desglose = (
+        f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {val_obj_fmt} OBJETADOS: EL VALOR "
+        "UNITARIO QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA. "
+        if valor_objetado and valor_objetado > 0
+        else ""
+    )
+    return (
+        f"ESE HUS NO ACEPTA LA GLOSA {codigo_glosa} INTERPUESTA POR {eps.upper()} "
+        f"POR VALOR DE {val_obj_fmt}. {cuenta_texto.strip()} "
+        "NO EXISTE, POR TANTO, MAYOR VALOR COBRADO: LO FACTURADO NO SUPERA LO QUE LAS "
+        f"PARTES PACTARON. {desglose}"
+        "LA ENTIDAD PAGADORA NO PUEDE DESCONOCER UNILATERALMENTE EL VALOR QUE ELLA MISMA "
+        "PACTÓ, POR APLICACIÓN DEL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO («LOS CONTRATOS "
+        "DEBERÁN CELEBRARSE Y EJECUTARSE DE BUENA FE») Y DEL ARTÍCULO 1602 DEL CÓDIGO "
+        "CIVIL («TODO CONTRATO LEGALMENTE CELEBRADO ES UNA LEY PARA LOS CONTRATANTES»). "
+        f"EN CONSECUENCIA, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y {_lo_que_se_pide}."
+    )
+
+
 def generar_texto_aceptacion_total(
     codigo_glosa: str = "", valor: str = "", servicio: str = ""
 ) -> str:
@@ -17144,26 +17190,63 @@ class GlosaService:
             # se cumple, contesta la IA y la cuenta la mira el auditor.
             from app.services.generador.tarifas import tarifa_pactada_comprobada
 
-            if (
+            _tarifa_comprobada = (
                 rec.get("accion") == "DEFENDER_TOTAL"
                 and pact > 0
                 and fact > 0
                 and not info_tarifa.get("facturado_asumido")
-                and abs(fact - pact) <= 1.0
                 and tarifa_pactada_comprobada(
                     info_tarifa, eps=str(data.eps or ""), fecha_servicio=_fecha_servicio
                 )
-            ):
-                val_obj_mt = 0.0
-                try:
-                    import re as _rem
+            )
+            val_obj_mt = 0.0
+            try:
+                import re as _rem
 
-                    sin_dec_m = _rem.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
-                    nums_m = _rem.findall(r"\d+", sin_dec_m)
-                    if nums_m:
-                        val_obj_mt = float("".join(nums_m))
-                except Exception:
-                    pass
+                sin_dec_m = _rem.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
+                nums_m = _rem.findall(r"\d+", sin_dec_m)
+                if nums_m:
+                    val_obj_mt = float("".join(nums_m))
+            except Exception:
+                pass
+            # MG-28 (25-11-2026, Yesid: «Lo escribe el motor»): lo facturado POR
+            # DEBAJO de lo pactado tampoco va a la IA. Con las mismas condiciones
+            # de arriba y, además, la fecha del servicio del RIPS (P-45): la cuenta
+            # afirma la vigencia del contrato. El texto lleva la cuenta comprobada
+            # del motor (`cuenta_de_tarifa`), la misma del párrafo de tarifa.
+            _cuenta_por_debajo = ""
+            if _tarifa_comprobada and fact < pact - 1.0 and _fecha_servicio_cierta is not None:
+                try:
+                    from app.services.generador.tarifas import cuenta_de_tarifa
+
+                    _cta_pd = cuenta_de_tarifa(
+                        info_tarifa,
+                        str(codigo_det or ""),
+                        eps=str(data.eps or ""),
+                        fecha_servicio=_fecha_servicio,
+                        valor_objetado=str(valor_raw or ""),
+                    )
+                    if (
+                        _cta_pd is not None
+                        and not _cta_pd.decide_el_auditor
+                        and "ES INFERIOR AL PACTADO" in _cta_pd.texto()
+                    ):
+                        _cuenta_por_debajo = _cta_pd.texto()
+                except Exception as _e_pd:  # noqa: BLE001 — sin la cuenta, contesta la IA
+                    logger.debug(f"[TARIFA-POR-DEBAJO] sin cuenta: {_e_pd}")
+            if _cuenta_por_debajo:
+                argumento_fijo = generar_texto_tarifa_por_debajo(
+                    codigo_glosa=codigo_det,
+                    valor_objetado=val_obj_mt,
+                    info_tarifa=info_tarifa,
+                    cuenta_texto=_cuenta_por_debajo,
+                )
+                tipo_glosa = "TARIFA_POR_DEBAJO_DE_LO_PACTADO"
+                logger.info(
+                    f"[AHORRO-IA] Facturado por debajo de lo pactado: pactado=${pact:,.0f} "
+                    f"facturado=${fact:,.0f} — plantilla fija usada (MG-28, 0 tokens)"
+                )
+            elif _tarifa_comprobada and abs(fact - pact) <= 1.0:
                 argumento_fijo = generar_texto_tarifa_match(
                     codigo_glosa=codigo_det,
                     valor_objetado=val_obj_mt,
@@ -17329,6 +17412,8 @@ class GlosaService:
                 "RATIFICADA": "DEFENDER_TOTAL",
                 "EXTEMPORANEA": "DEFENDER_TOTAL",
                 "TARIFA_MATCH_PERFECTO": "DEFENDER_TOTAL",
+                # MG-28 (25-11-2026): lo facturado está por debajo de lo pactado.
+                "TARIFA_POR_DEBAJO_DE_LO_PACTADO": "DEFENDER_TOTAL",
                 "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
                 "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
                 # Casos forzados (02-09-2026): la acción la fija _rcf.
@@ -17373,6 +17458,7 @@ class GlosaService:
                 "ACEPTADA_TOTAL",
                 "ACEPTADA_PARCIAL",
                 "TARIFA_MATCH_PERFECTO",
+                "TARIFA_POR_DEBAJO_DE_LO_PACTADO",
                 # Casos forzados: texto curado en Python, no se retoca.
                 "ACEPTADA_ERROR_FACTURA",
                 "ACEPTADA_FECHA_INVERTIDA",
