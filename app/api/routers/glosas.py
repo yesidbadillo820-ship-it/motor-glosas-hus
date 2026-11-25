@@ -3280,8 +3280,6 @@ def exportar_pdfs_radicables_zip(
 
     from fastapi.responses import StreamingResponse
 
-    from app.services.dictamen_pdf import generar_pdf_dictamen, nombre_archivo_pdf
-
     try:
         ids_list = [int(x.strip()) for x in ids.split(",") if x.strip()]
     except ValueError:
@@ -3302,19 +3300,26 @@ def exportar_pdfs_radicables_zip(
     con_pdf: list[str] = []
 
     buf = io.BytesIO()
+    elaborado = current_user.nombre or current_user.email or ""
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for g in glosas:
-            # 14-10-2026: el letrero del importador cuenta como sin dictamen.
-            if sin_dictamen_real(g.dictamen):
-                sin_dictamen.append(g.id)
-                continue
+            # 25-11-2026 (HUS0000577566): el mismo PDF de la Bandeja. Con la glosa
+            # del libro, el de sus conceptos; antes, su dictamen viejo.
             try:
-                fname = nombre_archivo_pdf(g)
-                zf.writestr(fname, generar_pdf_dictamen(g))
-                con_pdf.append(fname)
+                hecho = _pdf_radicable(db, g, elaborado=elaborado)
             except Exception as e:
                 logger.warning(f"[pdf-zip] glosa {g.id}: PDF falló: {e}")
+                hecho = None
+            # 14-10-2026: el letrero del importador cuenta como sin dictamen.
+            if hecho is None:
                 sin_dictamen.append(g.id)
+                continue
+            pdf_bytes, fname = hecho
+            # Dos glosas de la misma factura no se pisan en el paquete.
+            if fname in con_pdf:
+                fname = fname[: -len(".pdf")] + f"_{g.id}.pdf"
+            zf.writestr(fname, pdf_bytes)
+            con_pdf.append(fname)
         indice = (
             f"PDFs RADICABLES — RESPUESTA A GLOSA / OBJECIÓN\n"
             f"Generado: {ahora_utc().isoformat()}\n"
@@ -8039,47 +8044,55 @@ def descargar_dictamen_pdf_radicable(
     """
     from fastapi.responses import StreamingResponse
 
-    from app.services.dictamen_pdf import generar_pdf_dictamen, nombre_archivo_pdf
-
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    # 23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
-    # «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
-    # lote, con lo último que se respondió en cada uno.
-    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
-    if papel is not None and papel[0]:
-        from app.services.dictamen_pdf import generar_pdf_consolidado, nombre_archivo_consolidado
-
-        hojas, faltan = papel
-        pdf_bytes = generar_pdf_consolidado(
-            hojas, faltan, elaborado=(current_user.nombre or current_user.email or "")
-        )
-        return StreamingResponse(
-            iter([pdf_bytes]),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": (
-                    f'attachment; filename="{nombre_archivo_consolidado(glosa.factura or "")}"'
-                )
-            },
-        )
+    hecho = _pdf_radicable(db, glosa, elaborado=(current_user.nombre or current_user.email or ""))
     # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
     # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
-    if sin_dictamen_real(glosa.dictamen):
+    if hecho is None:
         raise HTTPException(
             404,
             "La glosa no tiene dictamen generado (el campo está vacío o tiene el aviso "
             "«Pendiente de análisis») — genera la respuesta antes de descargar el PDF radicable",
         )
-
-    pdf_bytes = generar_pdf_dictamen(glosa)
-    fname = nombre_archivo_pdf(glosa)
+    pdf_bytes, fname = hecho
     return StreamingResponse(
         iter([pdf_bytes]),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
+
+
+def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
+    """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
+
+    El mismo para el botón «PDF radicable» de la Bandeja y para el paquete de
+    «Radicar respuestas por entidad» (`/lote/pdf-zip`).
+
+    23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
+    «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
+    lote, con lo último que se respondió en cada uno. 25-11-2026 (HUS0000577566,
+    FAMISANAR): el paquete no lo sabía y metía el dictamen viejo de la glosa del
+    libro (el del 17-11, con todos los códigos en $ 435.000).
+    """
+    from app.services.dictamen_pdf import (
+        generar_pdf_consolidado,
+        generar_pdf_dictamen,
+        nombre_archivo_consolidado,
+        nombre_archivo_pdf,
+    )
+
+    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
+    if papel is not None and papel[0]:
+        hojas, faltan = papel
+        return (
+            generar_pdf_consolidado(hojas, faltan, elaborado=elaborado),
+            nombre_archivo_consolidado(glosa.factura or ""),
+        )
+    if sin_dictamen_real(glosa.dictamen):
+        return None
+    return generar_pdf_dictamen(glosa), nombre_archivo_pdf(glosa)
 
 
 @router.get("/stats/por-codigo-respuesta")
