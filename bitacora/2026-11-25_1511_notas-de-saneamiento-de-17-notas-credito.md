@@ -102,9 +102,33 @@ Después escribió: «aca no estan las de saneamiento». Estaban en la otra carp
 `NC_309183_HUS263047_SANEAMIENTO_330088.pdf` y
 `ND_313040_HUS389134_SANEAMIENTO_COOSALUD_295007.pdf`.
 
+**La búsqueda estaba mal planteada (25-11, tarde).** Yesid mandó la foto del
+cuadro de donde salió la lista («esas mismas son estas mismas facturas»), con
+las columnas FACTURA ANULADA, VALOR RECLAMADO, NO. NOTA CREDITO DIAN y NO. NOTA
+CREDITO DGH:
+
+- **en la columna de la nota DIAN está el número de la misma factura** en 16 de
+  las 17 filas (HUS312560 dice «312560»). En la de la HUS307998 dice 302065;
+- es el cuadro del anexo 31124, y son las mismas 17 filas que la nota del 24-11
+  ya había encontrado así: 16 con el número de la factura, y la fila 9 con la
+  302065, que es la 322065. Las celdas tienen el triángulo rojo del comentario
+  que les puso ese chat, con la nota correcta;
+- por eso la primera búsqueda encontró notas de **otras** facturas que por
+  casualidad tienen ese número. Las 2 «de saneamiento» de la primera vuelta
+  (330490 y 330088) son de la HUS309211 y la HUS263047, no de estas facturas;
+- la columna DGH parece sacada de esas mismas notas equivocadas: sus números
+  van con ellas, y las dos cortas son las dos notas débito.
+
+Se le dio un segundo bloque que busca por la FACTURA ANULADA en 202607, y si
+falta en 202608 y 202606. Compara el valor de cada nota con el VALOR RECLAMADO
+del cuadro y copia los PDF a `PDF SANEAMIENTO DE LAS 17 FACTURAS\` como
+`NC_<nota>_HUS<factura>.pdf`. Se probó contra un servidor armado con la nota
+equivocada 312560 al lado, y no la tomó. La carpeta `PDF DE LAS 17 NOTAS` tiene
+notas de otras facturas: se le dijo que no las use.
+
 #### PENDIENTE
 
-- Que Yesid confirme que las 3 de saneamiento quedaron al lado de su nota.
+- Que Yesid corra el segundo bloque, unos 3 minutos, y mande el resultado.
 - Si necesita el saneamiento de las 5 facturas anuladas, hace falta saber qué
   factura reemplazó a cada una; la nota no lo dice.
 
