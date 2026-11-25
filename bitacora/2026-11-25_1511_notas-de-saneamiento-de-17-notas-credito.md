@@ -57,19 +57,49 @@ ayuda tenía `\<` y con Python 3.12 habría mostrado un aviso de sintaxis.
 El script vive solo en este chat y no se subió al repositorio, como el del
 31124.
 
+**Resultado (25-11, 15:32, corrida de Yesid en el PC).** Tardó unos 17
+minutos. Revisó 10 meses, de 202602 a 202611; el 202602 tiene 24.141 carpetas y
+el 202607, 16.407. Las 17 notas estaban en el servidor, entre 202602 y 202607.
+En esas 17 facturas hay 27 notas. Mandó el `cache.zip` y el Excel.
+
+- **2 tienen su nota de saneamiento del Acuerdo 020**, las dos del 29-07-2026:
+  - 308845 (DGH 250751, HUS309211): la 330490, por $643.800;
+  - 309183 (DGH 251064, HUS263047): la 330088, por $688.500.
+- **La 313040 (DGH 36262) es una nota débito**: reversa un pago aplicado con
+  la TR 27027. Su factura, la HUS389134, tiene una nota que dice «saneamiento»:
+  la 295007 del 12-02-2026, por $50.319. Pero es de la depuración de cartera con
+  COOSALUD (reunión del 20-10-2025) y es anterior a la nota débito; no es del
+  Acuerdo 020.
+- **Las otras 14 no tienen nota de saneamiento en el servidor:**
+  - 5 anulan la factura: 302065 (para refacturar a NUEVA EPS), 312560, 312454,
+    309677 y 310827. Si hubo saneamiento, sería en la factura que reemplazó a
+    cada una, y la nota no dice cuál es;
+  - la 310493 (DGH 35824) también es nota débito: reversa la NC 248571 del
+    DGH. Las dos de número DGH corto son las notas débito;
+  - 8 son glosas aceptadas en actas o trámites de objeción: 308171 y 307943
+    (acta 453, ASMET SALUD), 309429 y 309527 (acta 786), 310708, 310995 y
+    310846 (trámites 178501, 178773 y 178682) y 311203 (acta 709). La 311203
+    reemplaza a las NC 302004 y 302005, que se reversaron el 22-06-2026 con las
+    notas débito 311200 y 311201 por falta de CUV.
+
+Se le devolvió su Excel con una hoja nueva, «RESUMEN», al principio: una fila
+por nota, con si tiene nota de saneamiento y lo que dice la nota. Verde, las 2
+del Acuerdo 020; ámbar, la 313040. Sus hojas no se tocaron.
+
+**El PDF de las 17.** Yesid, al ver el resultado: «pero no importa dame los pdf
+de las otras asi no tengan». Se le dio un bloque de PowerShell que copia el PDF
+de las 17 notas a `…\NOTAS SANEAMIENTO 25-11-2026\PDF DE LAS 17 NOTAS\`, con el
+nombre `NC_<nota>_HUS<factura>.pdf` (DS-23), o `ND_…` para las dos notas débito.
+
 #### PENDIENTE
 
-- **Que Yesid corra el bloque** en el PC y mande el resultado de la pantalla o
-  el Excel. Puede tardar entre 5 y 15 minutos: lee el RIPS de unas 30.000
-  carpetas de notas en la red.
-- Si «nota de saneamiento» quería decir otra cosa (por ejemplo, la nota débito
-  que reversa una nota crédito), la hoja TODAS LAS NOTAS trae todas las notas
-  de esas facturas, de saneamiento o no.
+- Que Yesid corra el bloque de los PDF y diga si salió alguno «SIN PDF».
+- Si necesita el saneamiento de las 5 facturas anuladas, hace falta saber qué
+  factura reemplazó a cada una; la nota no lo dice.
 
 #### LO QUE SIGUE
 
-- Con el resultado, decir para cada una de las 17 cuál es su nota de saneamiento
-  y cuáles no tienen.
+- Nada más de este pedido, salvo lo que diga Yesid de lo de arriba.
 - *Lo propuso Claude:* es la segunda vez que se pide leer notas del servidor
   (la primera fue el 31124). Ya vale la pena pasar el script a `tools/`, como un
   modo de `tools/extraer_notas_credito.py`, con sus pruebas. Falta que Yesid
