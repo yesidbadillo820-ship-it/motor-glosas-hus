@@ -154,6 +154,84 @@ class ColaMotor:
 # ─── Engancharse al Chrome del auditor (CDP) ────────────────────────────
 
 
+# Una ruta \\Prime que la sesión del auditor no abre, sí abre por la letra mapeada con la
+# clave guardada, y al revés. El 25-11-2026, el CUV de la HUS0000574344 no abrió por
+# \\Prime ([Errno 22]); el índice de soportes del motor guarda las rutas así. La letra
+# cambia de un PC a otro: en el de cartera, \\Prime\radicacion_2026 es Z: (lo mostró
+# Yesid ese día), y en el que corrió el bot de COOSALUD era Y:. Por eso primero se le
+# pregunta a Windows (unidades_de_red) y la tabla queda de respaldo.
+# La misma tabla vive en clasificar_regimen_coosalud.py, que se copia solo junto al Excel
+# y no puede importar este módulo: si cambia una, se cambia la otra.
+EQUIVALENCIAS_DE_RADICACION: tuple[tuple[str, str], ...] = (
+    (r"\\Prime\radicacion_2026", "Y:"),
+    ("\\\\Prime\\servidor_radicación", "X:"),
+)
+
+
+def unidades_de_red() -> dict[str, str]:
+    """Las letras mapeadas de este PC y su carpeta de red: {"Z:": "\\\\Prime\\radicacion_2026"}.
+
+    Fuera de Windows, o si Windows no responde, vacío.
+    """
+    if os.name != "nt":
+        return {}
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        conexion = ctypes.WinDLL("mpr").WNetGetConnectionW
+        conexion.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        conexion.restype = wintypes.DWORD
+    except (OSError, AttributeError):
+        return {}
+    unidades = {}
+    for letra in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        buf = ctypes.create_unicode_buffer(1024)
+        largo = wintypes.DWORD(len(buf))
+        # 0: conectada; 1201: recordada pero desconectada (abrirla la vuelve a conectar).
+        if conexion(f"{letra}:", buf, ctypes.byref(largo)) in (0, 1201) and buf.value:
+            unidades[f"{letra}:"] = buf.value
+    return unidades
+
+
+def _empieza(ruta: str, raiz: str) -> bool:
+    """La ruta está dentro de esa raíz (sin mirar mayúsculas)."""
+    n = len(raiz.rstrip("\\/"))
+    return n > 0 and ruta[:n].lower() == raiz[:n].lower() and (len(ruta) == n or ruta[n] in "\\/")
+
+
+def _sin_servidor(ruta: str) -> str | None:
+    """\\\\servidor\\share\\resto → \\share\\resto. None si no es una ruta de red."""
+    if not ruta.startswith("\\\\"):
+        return None
+    i = ruta.find("\\", 2)
+    return ruta[i:] if i > 2 else None
+
+
+def rutas_equivalentes(ruta: str | Path) -> list[str]:
+    """La ruta tal cual y la misma por las otras vías de este PC.
+
+    Primero, las letras que Windows tiene mapeadas: la que apunta a esa carpeta de red,
+    aunque el servidor se escriba distinto (\\\\Prime o su número), y la carpeta de red
+    de la letra. Después, la tabla de arriba.
+    """
+    s = str(ruta)
+    rutas = [s]
+    resto = _sin_servidor(s)
+    for letra, red in unidades_de_red().items():
+        raiz = _sin_servidor(red)
+        if resto is not None and raiz is not None and _empieza(resto, raiz):
+            rutas.append(letra + resto[len(raiz.rstrip("\\/")) :])
+        elif _empieza(s, letra):
+            rutas.append(red.rstrip("\\/") + s[len(letra) :])
+    for red, letra in EQUIVALENCIAS_DE_RADICACION:
+        if _empieza(s, red):
+            rutas.append(letra + s[len(red) :])
+        elif _empieza(s, letra):
+            rutas.append(red + s[len(letra) :])
+    return list(dict.fromkeys(rutas))
+
+
 def conectar_cdp(pw, url: str):
     """Se conecta al Chrome NORMAL del auditor, ya autenticado.
 

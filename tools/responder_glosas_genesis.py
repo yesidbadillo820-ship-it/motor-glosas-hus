@@ -54,12 +54,18 @@ USO (PowerShell, sesión normal, sin administrador):
        venv\\Scripts\\python.exe tools\\responder_glosas_genesis.py --radicar ^
            --ng NG-454-68001 --factura HUS0000574344 ^
            --observaciones-archivo "D:\\...\\HUS574344_escrito.txt" ^
-           --cuv-de "Y:\\...\\ResultadosDoker_HUS574344_....json" ^
+           --cuv-de "Z:\\...\\ResultadosDoker_HUS574344_....json" ^
            --adjuntos "D:\\...\\respuesta.pdf" "D:\\...\\ACUERDO_03_DE_2018.pdf" ^
-           --json "Y:\\...\\Rips_HUS574344.json"
+           --json "Z:\\...\\Rips_HUS574344.json"
        (en PowerShell, cada renglón termina en ` y no en ^). Con --zip se le da un
        .zip ya armado en lugar de --adjuntos. Las fotos quedan en
        D:\\USUARIO CARTERA\\Documents\\GENESIS_EVIDENCIA.
+       - En el PC de cartera, el share de radicación (\\\\Prime\\radicacion_2026) es
+         Z:. Si se le da la ruta con \\\\Prime, como la lista el índice de soportes del
+         motor, y no abre, el robot prueba solo la letra que Windows tiene mapeada
+         (25-11-2026: el CUV de la HUS0000574344 no abrió por \\\\Prime).
+       - Si falta el .txt, un archivo o el Chrome de GENESIS, lo dice en una línea y no
+         abre el portal.
 """
 
 from __future__ import annotations
@@ -276,16 +282,28 @@ def _pagina_de_genesis(browser: Any) -> Any:
     return page
 
 
+def conectar_a_genesis(pw, cdp: str):  # noqa: ANN001, ANN201
+    """El Chrome que abrió ABRIR_CHROME_GENESIS.cmd. Si no está, lo dice en una línea."""
+    from radicador_comun import SesionNoDisponible, conectar_cdp
+
+    try:
+        return conectar_cdp(pw, cdp)
+    except SesionNoDisponible:
+        raise DatoMalo(
+            f"No encuentro el Chrome de GENESIS en {cdp}. Ábralo con "
+            "tools\\ABRIR_CHROME_GENESIS.cmd (sesión normal), entre a GENESIS y vuelva a "
+            "correr el robot."
+        ) from None
+
+
 def explorar(cdp: str, salida: Path, preguntar=input) -> Path:  # noqa: ANN001
     """El reconocimiento guiado. Devuelve el ZIP que hay que subir al chat."""
     from playwright.sync_api import sync_playwright
 
-    from radicador_comun import conectar_cdp
-
     sello = time.strftime("%Y%m%d_%H%M%S")
     carpeta = salida / sello
     with sync_playwright() as pw:
-        browser = conectar_cdp(pw, cdp)
+        browser = conectar_a_genesis(pw, cdp)
         page = _pagina_de_genesis(browser)
         if PORTAL not in (page.url or ""):
             print(
@@ -391,6 +409,33 @@ class DatoMalo(ValueError):
     """Lo que se le dio al robot no sirve para radicar; se dice por qué."""
 
 
+class PortalNoAcepto(RuntimeError):
+    """El portal no dejó el formulario como se llenó; el robot para sin guardar."""
+
+
+def texto_para_genesis(texto: str) -> str:
+    """El escrito como lo recibe la casilla «Observaciones» de GENESIS.
+
+    25-11-2026, piloto de la NG-454-68001: la casilla borró el signo «$» («VALOR
+    OBJETADO DE  1.012.500»). Los valores van con «PESOS». El «%» va como «POR
+    CIENTO» por precaución: ese día no se alcanzó a ver si también lo borra. El PDF
+    que va en el .zip los sigue llevando con su signo.
+    """
+    t = re.sub(r"\$\s?(\d(?:[\d.,]*\d)?)", r"\1 PESOS", texto or "")
+    return re.sub(r"\s?%", " POR CIENTO", t)
+
+
+def lo_que_cambio(esperado: str, quedo: str) -> str:
+    """En palabras, qué le hizo la casilla al escrito."""
+    borrados = sorted(set(esperado) - set(quedo))
+    if borrados:
+        return "GENESIS borró " + ", ".join(f"«{c}»" for c in borrados) + "."
+    esperado, quedo = esperado.strip(), quedo.strip()
+    if len(quedo) < len(esperado):
+        return f"GENESIS lo cortó: quedaron {len(quedo)} de {len(esperado)} letras."
+    return "GENESIS lo cambió."
+
+
 @dataclass
 class Respuesta:
     ng: str
@@ -431,6 +476,57 @@ def leer_cuv(ruta: Path) -> str:
     if not cuv:
         raise DatoMalo(f"{Path(ruta).name} no trae el CUV (CodigoUnicoValidacion).")
     return cuv
+
+
+def ruta_que_abre(ruta: Path) -> Path:
+    """La ruta, o la misma por la otra vía del share de radicación si la escrita no abre.
+
+    25-11-2026: el CUV de la HUS0000574344 no abrió por \\\\Prime ([Errno 22]) en la
+    sesión de Yesid, y la misma carpeta por Y: sí. Si no abre por ninguna, se devuelve la
+    escrita, y el que la lee dice por qué.
+    """
+    from radicador_comun import rutas_equivalentes
+
+    candidatas = rutas_equivalentes(ruta)
+    for c in candidatas:
+        try:
+            with open(c, "rb"):
+                pass
+        except OSError:
+            continue
+        if c != str(ruta):
+            print(f"{ruta} no abrió; uso {c}", flush=True)
+        return Path(c)
+    if len(candidatas) > 1:
+        print(f"[!] {ruta} no abre, ni por {candidatas[1]}.", file=sys.stderr, flush=True)
+    return Path(ruta)
+
+
+def leer_escrito(ruta: Path) -> str:
+    """El escrito para «Observaciones», del .txt que se le da al robot.
+
+    Si el .txt no está o no se deja leer, el robot lo dice en una línea y no abre el
+    portal. El 25-11-2026 le llegó una ruta de ejemplo, con corchetes, y soltó un error
+    largo de Python.
+    """
+    ruta = Path(ruta)
+    try:
+        return ruta.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        pista = (
+            " Esa ruta trae corchetes: es un ejemplo, cámbiela por la del .txt."
+            if "[" in str(ruta)
+            else ""
+        )
+        raise DatoMalo(
+            f"No encuentro el escrito (--observaciones-archivo): {ruta}.{pista}"
+        ) from None
+    except UnicodeDecodeError:
+        raise DatoMalo(
+            f"El escrito de {ruta} no está en UTF-8: guárdelo con Set-Content … -Encoding UTF8."
+        ) from None
+    except OSError as e:
+        raise DatoMalo(f"No pude leer el escrito de {ruta}: {e}") from None
 
 
 def armar_zip(adjuntos: list[Path], destino: Path) -> Path:
@@ -565,12 +661,18 @@ def llenar(page: Any, r: Respuesta) -> None:
         try:
             modal.locator(visto).wait_for(state="visible", timeout=30000)
         except Exception:  # noqa: BLE001
-            raise RuntimeError(
-                f"GENESIS no mostró el visto verde de {nombre}: no lo leyó."
+            raise PortalNoAcepto(
+                f"GENESIS no mostró el visto verde de {nombre}: no lo leyó. El robot se "
+                "detuvo sin guardar."
             ) from None
     escrito = servicios.first.locator(OBSERVACIONES).input_value()
     if escrito.strip() != r.observaciones.strip():
-        raise RuntimeError("El escrito no quedó completo en Observaciones.")
+        raise PortalNoAcepto(
+            "El escrito no quedó igual en Observaciones: "
+            + lo_que_cambio(r.observaciones, escrito)
+            + " El robot se detuvo sin guardar. No oprima GUARDAR en Chrome: recargue la "
+            "página (F5)."
+        )
 
 
 def guardar(page: Any, esperar_ms: int = 20000) -> list[str]:
@@ -646,7 +748,11 @@ def radicar_en_pagina(
     fila.locator(VER_DETALLE).first.click()
     fila_de_la_factura(page, r.factura, r.glosa).locator(GESTIONAR).first.click()
     page.locator(MODAL).first.wait_for(state="visible", timeout=30000)
-    llenar(page, r)
+    try:
+        llenar(page, r)
+    except PortalNoAcepto as e:
+        _foto(page, evidencias, corta, "sin_guardar", fotos)
+        raise PortalNoAcepto(f"{e} Foto: {fotos[-1]}" if fotos else str(e)) from None
     _foto(page, evidencias, corta, "lleno", fotos)
     respuesta = preguntar(
         f"\nQuedó lleno el formulario de {r.ng} ({corta}). Revíselo en el Chrome de GENESIS.\n"
@@ -677,10 +783,8 @@ def radicar_en_pagina(
 def radicar(cdp: str, r: Respuesta, evidencias: Path, preguntar=input) -> Resultado:  # noqa: ANN001
     from playwright.sync_api import sync_playwright
 
-    from radicador_comun import conectar_cdp
-
     with sync_playwright() as pw:
-        browser = conectar_cdp(pw, cdp)
+        browser = conectar_a_genesis(pw, cdp)
         page = _pagina_de_genesis(browser)
         if PORTAL not in (page.url or ""):
             raise DatoMalo(
@@ -730,7 +834,11 @@ def main(argv: list[str] | None = None) -> int:
     salida = Path(args.salida).resolve()
     if salida == _RAIZ_DEL_REPO or _RAIZ_DEL_REPO in salida.parents:
         p.error("La salida no puede quedar dentro del repositorio del motor.")
-    zip_hecho = explorar(args.cdp, salida)
+    try:
+        zip_hecho = explorar(args.cdp, salida)
+    except DatoMalo as e:
+        print(f"\n[!] {e}", file=sys.stderr, flush=True)
+        return 2
     print(f"\nListo. Suba este archivo al chat:\n   {zip_hecho}", flush=True)
     print(
         "El bloqueo de GUARDAR ya se quitó. Si va a seguir a mano en GENESIS, recargue "
@@ -747,18 +855,26 @@ def _main_radicar(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     try:
         texto = ""
         if args.observaciones_archivo:
-            texto = Path(args.observaciones_archivo).read_text(encoding="utf-8-sig")
-        cuv = args.cuv or (leer_cuv(Path(args.cuv_de)) if args.cuv_de else "")
+            original = leer_escrito(ruta_que_abre(Path(args.observaciones_archivo)))
+            texto = texto_para_genesis(original)
+            if texto != original:
+                print(
+                    "En GENESIS los valores van con «PESOS» y el porcentaje con «POR CIENTO»: "
+                    "la casilla borra el «$». El PDF del .zip los lleva con su signo.",
+                    flush=True,
+                )
+        cuv = args.cuv or (leer_cuv(ruta_que_abre(Path(args.cuv_de))) if args.cuv_de else "")
         if args.zip and args.adjuntos:
             raise DatoMalo("Dele el .zip armado (--zip) o los archivos (--adjuntos), no los dos.")
-        zip_ruta = Path(args.zip) if args.zip else None
+        zip_ruta = ruta_que_abre(Path(args.zip)) if args.zip else None
         if args.adjuntos:
-            faltan = [a for a in args.adjuntos if not Path(a).is_file()]
+            adjuntos = [ruta_que_abre(Path(a)) for a in args.adjuntos]
+            faltan = [str(a) for a in adjuntos if not a.is_file()]
             if faltan:
                 raise DatoMalo(f"No encuentro estos adjuntos: {faltan}")
             corta = factura_corta(args.factura)
             zip_ruta = armar_zip(
-                [Path(a) for a in args.adjuntos],
+                adjuntos,
                 evidencias / f"{corta}_RESPUESTA_{time.strftime('%Y%m%d_%H%M%S')}.zip",
             )
             print(f"Armé el .zip con {len(args.adjuntos)} archivo(s): {zip_ruta}", flush=True)
@@ -768,7 +884,7 @@ def _main_radicar(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             observaciones=texto,
             cuv=cuv,
             zip=zip_ruta or Path(""),
-            json=Path(args.json) if args.json else Path(""),
+            json=ruta_que_abre(Path(args.json)) if args.json else Path(""),
             valor_aceptado=args.valor_aceptado,
             glosa=args.glosa.strip().upper(),
         )
@@ -779,6 +895,9 @@ def _main_radicar(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     except DatoMalo as e:
         print(f"\n[!] {e}", file=sys.stderr, flush=True)
         return 2
+    except PortalNoAcepto as e:
+        print(f"\n[!] {e}", file=sys.stderr, flush=True)
+        return 1
     print(f"\n{res.estado}: {res.detalle}", flush=True)
     for m in res.mensajes:
         print(f"   El portal dijo: {m}", flush=True)
