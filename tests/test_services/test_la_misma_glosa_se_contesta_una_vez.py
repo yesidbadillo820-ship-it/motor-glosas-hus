@@ -372,3 +372,60 @@ class TestElRefinarDeLaPantalla:
         for c in (c2, c4):
             db.refresh(c)
             assert "ARGUMENTO REFINADO PARA TODO EL GRUPO" in c.dictamen_html
+
+
+class TestElValorDelRenglonAlFinal:
+    """24-11-2026, la medición del libro del 17-11: SALUD TOTAL le pega al final de la
+    objeción SO3601 el valor de cada renglón («…FACTURA TOPE SOAT$47800»), y la misma
+    objeción quedaba en 181 grupos de la HUS0000566818: 181 análisis por una."""
+
+    OBS = (
+        "SO3601 Se solicita factura tope soat ya que al verificarla no cumple con "
+        "estandares establecidos en el articulo 617 del Estatuto Tributario"
+    )
+
+    def _c(self, obs, valor, codigo="SO3601", cups="890308", glosa_id=1):
+        return SimpleNamespace(
+            id=valor,
+            glosa_id=glosa_id,
+            codigo_glosa=codigo,
+            observacion_eps=obs,
+            cups_codigo=cups,
+            valor_objetado=valor,
+        )
+
+    def test_el_valor_del_renglon_no_separa(self):
+        from app.services.respuesta_del_concepto import llave_del_grupo
+
+        a = llave_del_grupo(self._c(self.OBS + "$47800", 47800))
+        b = llave_del_grupo(self._c(self.OBS + "$111400", 111400, cups="890426"))
+        c = llave_del_grupo(self._c(self.OBS + " $ 222.800,00", 222800.0))
+        assert a == b == c
+
+    def test_pegada_a_la_palabra_no_separa_aunque_sea_la_suma(self):
+        """En 129 de los 181 grupos la cifra es la suma de varios renglones."""
+        from app.services.respuesta_del_concepto import llave_del_grupo
+
+        a = llave_del_grupo(self._c(self.OBS + "$47800", 47800))
+        b = llave_del_grupo(self._c(self.OBS + "$222800", 111400))
+        assert a == b
+
+    def test_con_espacio_y_otra_cifra_si_separa(self):
+        from app.services.respuesta_del_concepto import llave_del_grupo
+
+        a = llave_del_grupo(self._c(self.OBS + " $ 47800", 47800))
+        b = llave_del_grupo(self._c(self.OBS + " $ 99", 111400))
+        assert a != b
+
+    def test_en_las_de_tarifa_sigue_contando_el_servicio(self):
+        from app.services.respuesta_del_concepto import llave_del_grupo
+
+        a = llave_del_grupo(self._c("MAYOR VALOR$5000", 5000, codigo="TA0101", cups="106M02"))
+        b = llave_del_grupo(self._c("MAYOR VALOR$6000", 6000, codigo="TA0101", cups="107M02"))
+        assert a != b
+
+    def test_la_cifra_en_medio_no_se_toca(self):
+        from app.services.respuesta_del_concepto import _sin_el_valor_del_renglon
+
+        texto = "FACTURA PARCIAL POR VALOR DE $35.009.352 QUE NO AGOTA EL TOPE"
+        assert _sin_el_valor_del_renglon(texto, 35009352) == texto

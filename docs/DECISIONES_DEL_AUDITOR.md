@@ -881,6 +881,51 @@ decida (mandamiento 9 de `CLAUDE.md`).
     canal de PROTEGER es GENESIS. La ficha se cambia cuando el robot exista.
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1633_el-robot-de-genesis-proteger-todo-se-radica-desde-el-motor.md`)*
+- **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
+  Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
+  piden la IA en la medición del libro del 17-11:
+  - **SO3601 de SALUD TOTAL** («se solicita factura tope SOAT»: 181 grupos y
+    $ 170.905.649 en una sola factura): «El debe buscar en los soportes haber si se
+    tiene el tope SOAT porque la idea es que el motor de una respuesta acorde a lo
+    que tambien esta en los soportes es importe verificar los soportes y sacar las
+    respuestas».
+  - **CO0701 y CO0601 de FAMISANAR** (medicamentos y dispositivos «no incluidos en
+    la cobertura»: 239 grupos): «si claro revisar en normatima que todo tenga la
+    cobertura».
+  - **¿Cuándo?** «de una vez».
+  - → *Sin preguntar:* el motor arma esos escritos con lo que encuentra en el
+    expediente y en la norma. Si el soporte o la norma no lo respaldan, no lo
+    afirma: lo dice como un dato que falta.
+  - *Lo propuso Claude* (24-11-2026, noche): cómo se hizo la parte de FAMISANAR
+    (`app/services/cobertura_pbs.py`):
+    - **la norma:** la Resolución 2765 de 2025, con su Anexo 1 leído del escaneo
+      firmado. La sección de subgrupos ATC (79 filas) se revisó fila por fila
+      contra la imagen de la página;
+    - **el ATC de cada medicamento:** sale del CUM del INVIMA (datos.gov.co), y el
+      CUM es el código de la factura;
+    - **los insumos:** el art. 53, sin listado, y el parágrafo del art. 40 para
+      los de administrar medicamentos;
+    - **solo se afirma** con una EPS del régimen de salud, con el servicio de
+      2026 según el RIPS, con una observación que habla solo de la cobertura y
+      con cada medicamento en una fila sin condiciones. Si falta algo, escribe la
+      IA, como antes;
+    - **se defiende el 100 %** (MG-25).
+
+    Falta que lo confirme.
+- **G-61 · Trabajar toda la noche en todo el motor.** Yesid, 24-11-2026, al salir:
+  «trabaja toda la noche, implementando mejoras visuales de automatizacion de
+  correciones de todo no pares y tienes permiso para todo confio en tus
+  decisiones», y después: «no solo trabaja en esas tres respuestas, trabaja en
+  todo el MOTOR COMO TAL revisa codigo por codigo y que salga todo bien».
+  - *Lo propuso Claude:* eso no cambia los límites que dan seguridad:
+    - no se fusiona sin él, porque el autodespliegue cambiaría el motor del PC sin
+      nadie presente;
+    - no se fuerza nada en el repositorio;
+    - no se leen claves;
+    - no se sube nada a un portal.
+    Todo queda en un PR en borrador, con su batería.
+  *(24-11-2026 · chat de ese día · `bitacora/2026-11-24_1633_…` y la bitácora de la
+  noche)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9939,6 +9984,40 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   `bitacora/2026-11-24_0950_proteger-en-vivo-lo-que-la-ia-escribia-con-el-soat-pleno.md`
   *(24-11-2026 · decide Yesid)*
+- **P-253 · Cobertura: cuando el motor no puede afirmarla, ¿la IA recibe lo que
+  encontró en el Anexo 1?** Salió de G-60 (24-11-2026).
+  - Hoy el motor arma solo el escrito de cobertura cuando cada medicamento está en
+    una fila sin condiciones del Anexo 1 de la Res. 2765 de 2025: así salen 236 de
+    los 239 grupos de FAMISANAR del libro del 17-11.
+  - En lo demás escribe la IA:
+    - una fila con condición, como el bicarbonato, que solo se financia en las formas
+      «no efervescentes»;
+    - un nombre que no coincide con el Anexo;
+    - las glosas de cobertura de otras EPS.
+  - El módulo de cobertura de la IA le ordena: «El servicio está incluido en el Plan
+    de Beneficios…», sin que nadie lo haya mirado.
+  - *Lo propone Claude:* darle a la IA, como dato del caso, lo que el motor encontró
+    (la fila y su condición, o que con ese nombre no está), y que no afirme la
+    inclusión más allá de eso. Toca el prompt de todas las glosas CO, por eso no se
+    hizo sin su palabra.
+  - *Mientras tanto:* como está.
+
+  `bitacora/2026-11-24_1841_la-cobertura-de-famisanar-la-mira-el-motor-en-la-norma.md`
+  *(25-11-2026 · decide Yesid)*
+- **P-254 · POSITIVA: la ratificación que no trae motivo, ¿texto fijo o análisis?**
+  - La regla del área (25-08-2026): la ratificada lleva su texto fijo, salvo con
+    las aseguradoras y las ARL, donde se analiza el motivo para refutarlo.
+  - POSITIVA ratifica con una fórmula sin motivo: «De manera atenta se informa que
+    el valor glosado de la factura del asunto ha sido ratificado, si requiere
+    información adicional por favor comuníquese directamente con el auditor médico
+    ya que esta factura entra al PROCESO DE CONCILIACIÓN».
+  - En el libro del 17-11 son 12 grupos con solo esa fórmula ($ 4.687.471, 2
+    facturas). Van a la IA, que no tiene qué refutar.
+  - *Lo propone Claude:* cuando la ratificación de una aseguradora o ARL no trae
+    motivo (solo la fórmula), el texto fijo de ratificada.
+  - *Mientras tanto:* van al análisis, como dice la regla.
+
+  *(25-11-2026 · medición del libro del 17-11 · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

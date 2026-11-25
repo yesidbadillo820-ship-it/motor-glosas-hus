@@ -277,13 +277,57 @@ def _observacion_del_renglon(texto: Any) -> str:
     return re.sub(r"\s+", " ", str(texto or "").replace("_x000D_", " ")).strip().upper()
 
 
+# 24-11-2026, la medición del libro del 17-11: SALUD TOTAL repite la misma
+# objeción SO3601 en los 1.140 renglones de la HUS0000566818 y le pega al final el
+# valor de cada renglón («…FACTURA TOPE SOAT$47800»). Eran 181 grupos, 181
+# análisis, para una sola objeción. Ese valor, cuando es el del mismo renglón, no
+# cambia lo que se objeta: el grupo ya suma el valor de cada renglón.
+# En 129 de esos 181 grupos la cifra es la suma de varios renglones y no la de
+# uno: va PEGADA a la palabra («SOAT$222800»), como una columna de valor que el
+# sistema de la entidad le pega al texto. Pegada, se quita siempre; con espacio
+# («POR VALOR DE $ 35.009.352»), solo si es el valor del mismo renglón.
+# Pegada también tras un punto: el Dispensario escribe «…FACTURA DE COMPRA.$1010725».
+_VALOR_AL_FINAL = re.compile(r"\s*\$\s*([\d.,]+)\s*$")
+_VALOR_PEGADO_AL_FINAL = re.compile(r"(?<=[^\s\d$])\$[\d.,]+\s*$")
+
+
+def sin_la_cifra_pegada(observacion: str) -> str:
+    """La observación sin la cifra que el sistema de la entidad le pega al final
+    («…TOPE SOAT$47800»), con sus mayúsculas y minúsculas. Para el texto del grupo:
+    esa cifra es de un renglón, no del grupo."""
+    texto = str(observacion or "")
+    m = _VALOR_PEGADO_AL_FINAL.search(texto)
+    return texto[: m.start()].rstrip() if m else texto
+
+
+def _sin_el_valor_del_renglon(observacion: str, valor: Any) -> str:
+    pegado = _VALOR_PEGADO_AL_FINAL.search(observacion)
+    if pegado:
+        return observacion[: pegado.start()].rstrip()
+    m = _VALOR_AL_FINAL.search(observacion)
+    if not m:
+        return observacion
+    try:
+        pesos = round(float(valor or 0))
+    except (TypeError, ValueError):
+        return observacion
+    cifra = re.sub(r"[.,]", "", re.sub(r"[.,]\d{1,2}$", "", m.group(1)))  # sin centavos
+    if pesos > 0 and cifra.isdigit() and int(cifra) == pesos:
+        return observacion[: m.start()].rstrip()
+    return observacion
+
+
 def llave_del_grupo(concepto: Any) -> tuple:
     """Los renglones que se contestan con un solo análisis: la misma glosa del
     libro, el mismo código y la misma observación de la entidad. En las de tarifa
     (TA), además el mismo servicio, porque la tarifa es de cada servicio. Sin
-    código o sin observación, el renglón va solo: no se adivina."""
+    código o sin observación, el renglón va solo: no se adivina. El valor del
+    propio renglón al final de la observación no cuenta como diferencia."""
     codigo = (getattr(concepto, "codigo_glosa", None) or "").strip().upper()
-    observacion = _observacion_del_renglon(getattr(concepto, "observacion_eps", None))
+    observacion = _sin_el_valor_del_renglon(
+        _observacion_del_renglon(getattr(concepto, "observacion_eps", None)),
+        getattr(concepto, "valor_objetado", None),
+    )
     if not codigo or not observacion:
         return ("SOLO", getattr(concepto, "id", None))
     servicio = (

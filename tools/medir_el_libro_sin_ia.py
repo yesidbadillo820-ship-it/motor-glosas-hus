@@ -116,25 +116,32 @@ def texto_del_concepto(c: Any) -> str:
 
 def texto_del_grupo(primero: Any, gemelos: list) -> str:
     """El texto de un grupo, como `_textoDelGrupo` en la pantalla (MG-24)."""
+    from app.services.respuesta_del_concepto import sin_la_cifra_pegada
+
     todos = [primero, *gemelos]
     total = sum(float(getattr(x, "valor_objetado", 0) or 0) for x in todos)
-    servicios: list[str] = []
+    valor_de: dict[str, float] = {}  # cada servicio con su valor, en orden
     for x in todos:
         cups = getattr(x, "cups_codigo", None)
         s = (
             (f"CUPS {cups} " if cups else "") + (getattr(x, "cups_descripcion", None) or "")
         ).strip()
-        if s and s not in servicios:
-            servicios.append(s)
-    lista = "; ".join(servicios[:MAXIMO_DE_SERVICIOS_EN_EL_TEXTO])
+        if s:
+            valor_de[s] = valor_de.get(s, 0.0) + float(getattr(x, "valor_objetado", 0) or 0)
+    servicios = list(valor_de)
+    lista = "; ".join(
+        f"{s} ({pesos(valor_de[s])})" if valor_de[s] > 0 else s
+        for s in servicios[:MAXIMO_DE_SERVICIOS_EN_EL_TEXTO]
+    )
     if len(servicios) > MAXIMO_DE_SERVICIOS_EN_EL_TEXTO:
         lista += f"; y {len(servicios) - MAXIMO_DE_SERVICIOS_EN_EL_TEXTO} servicios más"
+    observacion = getattr(primero, "observacion_eps", None)
     partes = [
         getattr(primero, "codigo_glosa", None),
         getattr(primero, "nombre_glosa", None),
         f"LA MISMA GLOSA EN {len(todos)} RENGLONES DE LA FACTURA" + (f": {lista}" if lista else ""),
         f"Valor objetado: {pesos(total)}" if total > 0 else None,
-        getattr(primero, "observacion_eps", None),
+        sin_la_cifra_pegada(observacion) if observacion else None,
     ]
     return " - ".join(str(p) for p in partes if p and str(p).strip())
 
@@ -345,6 +352,7 @@ def tablas_del_mapa(filas: list[dict]) -> dict[str, list[list]]:
             "Segundos",
             "Servicio",
             "Observación de la entidad",
+            "Escrito del motor (sin la IA)",
         ]
     ]
     for f in filas:
@@ -364,6 +372,9 @@ def tablas_del_mapa(filas: list[dict]) -> dict[str, list[list]]:
                 f["segundos"],
                 f["servicio"],
                 f["observacion"][:500],
+                # 24-11-2026: lo que escribió el motor, para ver por qué sale NO LISTO
+                # sin abrir la factura. Lo de la IA de mentira no se muestra.
+                (f.get("escrito") or "")[:3000] if f["camino"] == "MOTOR" else "",
             ]
         )
     return {
@@ -373,6 +384,24 @@ def tablas_del_mapa(filas: list[dict]) -> dict[str, list[list]]:
         "POR ENTIDAD": entidades,
         "GRUPOS": grupos,
     }
+
+
+def escrito_plano(r: dict) -> str:
+    """El escrito del resultado en texto plano (el argumento, sin las marcas)."""
+    for clave in ("argumento", "dictamen_texto"):
+        if r.get(clave):
+            return str(r[clave])
+    html = str(r.get("dictamen") or "")
+    if not html:
+        return ""
+    try:
+        from app.utils.html_a_texto import dictamen_a_texto_plano
+
+        return dictamen_a_texto_plano(html)
+    except Exception:  # noqa: BLE001 — sin conversor, el texto sin etiquetas
+        import re as _re
+
+        return _re.sub(r"<[^>]+>", " ", html)
 
 
 def _causal(codigo: str) -> str:
@@ -664,6 +693,7 @@ def correr(args: argparse.Namespace) -> int:
                 "motivos": [str(m) for m in (r.get("motivos_bloqueo") or [])],
                 "faltan": [str(m) for m in (r.get("faltan_datos") or [])],
                 "segundos": seg,
+                "escrito": escrito_plano(r),
             }
             filas.append(fila)
             print(

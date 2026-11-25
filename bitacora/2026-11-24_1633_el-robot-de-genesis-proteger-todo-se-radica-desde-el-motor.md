@@ -62,9 +62,61 @@ una vez». El patrón es el del robot de MUTUAL SER, que ya funciona.
   falla 1.
 - No se probó contra GENESIS: eso es el reconocimiento mismo.
 
+**El reconocimiento en el PC (24-11, 17:13) y la v1, que radica.** Yesid corrió el
+reconocimiento y subió `GENESIS_RECONOCIMIENTO_20261124_171338.zip`. Lo que se vio:
+- el portal es AngularJS, y cada cosa tiene su nombre fijo;
+- la lista: las filas `X in listadoNotificacionesTemp` (NUMERO NG) y el ojo
+  `verNotificacionesDetalle(X)`;
+- el detalle: las filas `X in listadoNotificacionesDetalle` (NG, NUMERO GLOSA,
+  FACTURA en forma corta, `HUS574344`) y «Gestionar» `obtenerDetalleGlosas(X)`;
+- el formulario `#modalGestion`, en la tabla `#tabla_detalleglosa`, con una fila por
+  servicio (la NG-454 trae una, «999 - INDEFINIDO»):
+  - el valor aceptado en `#Valor_Glosar_IPS_0`;
+  - las Observaciones en `x.COMENTARIO`, que admite hasta 4.000 letras, y el
+    escrito de quemados tiene 2.650;
+  - el CUV en `modalGestion.cuv`;
+  - el .zip en `#fileSoporte` y el .json en `#fileSoporte_JSON`, cada uno con un visto
+    verde cuando el portal lo leyó (`soporteB64`);
+  - y «Guardar», `guardarGestion()`.
+
+Con eso, la v1 de `tools/responder_glosas_genesis.py --radicar` radica UNA glosa por
+corrida:
+- busca la NG y la factura;
+- llena el valor (0 por defecto), el escrito y el CUV (o lo lee del
+  `ResultadosDoker_….json` con `--cuv-de`);
+- sube el .zip (o lo arma con `--adjuntos`) y el .json, y espera los dos vistos
+  verdes;
+- toma la foto y pregunta en la consola. Solo si se escribe GUARDAR, guarda;
+- a la pregunta del correo le dice Cancelar;
+- comprueba en la lista que la NG ya no esté pendiente;
+- deja las fotos `HUS574344_AAAAMMDD_HHMMSS_<etapa>.png`, con el nombre del
+  Dispensario.
+
+Se frena sin guardar en estos casos:
+- datos malos: la NG, la factura, el escrito vacío o de más de 4.000 letras, el CUV,
+  o los archivos;
+- la NG no está en la lista;
+- hay dos glosas de la misma factura y no se dijo cuál;
+- la glosa trae varios servicios: la v1 no los radica;
+- el portal no mostró el visto verde de un archivo.
+
+Si después de guardar la NG sigue pendiente, queda «POR VERIFICAR» y no se reintenta.
+
+Comprobado sobre una copia de GENESIS armada con los nombres del reconocimiento
+(`tests/test_tools/genesis_de_prueba.html`), con un Chromium de verdad:
+- 34 pruebas, con la pregunta del correo en ventana de la página y en ventana del
+  navegador;
+- la prueba en contra: sin pedir GUARDAR, contestando «Aceptar» al correo o sin
+  esperar el visto verde, falla su prueba.
+
+No se sabe todavía cómo son de verdad la pregunta del correo ni el aviso de que
+quedó: se ven en el piloto.
+
 #### PENDIENTE
-- El robot que radica (v1): se arma con el ZIP del reconocimiento.
-- P-252 (la ficha de PROTEGER dice correo): se cambia cuando exista el robot.
+- El piloto de la v1: una glosa de un solo servicio. La NG-454 si no se radicó a
+  mano; si no, la NG-456 o la NG-457.
+- Que el robot tome las glosas de la cola del motor («Radicar respuestas»), y la
+  ficha de PROTEGER (P-252): después del piloto.
 - Las citas del escrito de quemados salen «sin verificar» en el control de citas,
   porque el corpus del motor no trae el Acuerdo 03 de 2018, las Resoluciones 054 y
   283 de 2026 ni el Decreto 887 de 2001. Por eso la confianza de la HUS0000574344

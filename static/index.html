@@ -14565,12 +14565,25 @@ function _loteClave(g){
 // La regla del grupo es la del servidor (`respuesta_del_concepto.llave_del_grupo`):
 // la misma glosa del libro, el mismo código, la misma observación y, en las de
 // tarifa (TA), el mismo servicio. Solo los renglones en «⚖ Defender».
-function _loteObservacion(t){
-  return String(t || '').replace(/_x000D_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+// 24-11-2026: el valor del propio renglón al final de la observación no cuenta
+// como diferencia («…FACTURA TOPE SOAT$47800» de SALUD TOTAL: 181 grupos de una
+// sola objeción). Pegada a la palabra, la cifra se quita siempre; con espacio,
+// solo si es el valor del renglón. Igual que `_sin_el_valor_del_renglon` del servidor.
+function _loteObservacion(t, valor){
+  var o = String(t || '').replace(/_x000D_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  var pegado = o.match(/([^\s\d$])\$[\d.,]+\s*$/);
+  if(pegado) return o.slice(0, pegado.index + 1).replace(/\s+$/, '');
+  var m = o.match(/\s*\$\s*([\d.,]+)\s*$/);
+  var pesos = Math.round(Number(valor) || 0);
+  if(m && pesos > 0){
+    var cifra = m[1].replace(/[.,]\d{1,2}$/, '').replace(/[.,]/g, '');
+    if(/^\d+$/.test(cifra) && Number(cifra) === pesos) o = o.slice(0, m.index).replace(/\s+$/, '');
+  }
+  return o;
 }
 function _loteLlaveDelGrupo(g){
   var codigo = String(g.codigo_glosa || '').trim().toUpperCase();
-  var obs = _loteObservacion(g.observacion_eps);
+  var obs = _loteObservacion(g.observacion_eps, g.valor_objetado);
   if(g.concepto_id == null || !codigo || !obs) return null;
   var modo = (typeof paModoDeLaFila === 'function') ? paModoDeLaFila(_loteClave(g), g) : 'defender';
   if(modo !== 'defender') return null;
@@ -14592,19 +14605,26 @@ function _textoDelGrupo(g, gemelos){
   var MAX = 60;   // servicios nombrados en el texto; los demás se cuentan
   var todos = [g].concat(gemelos || []);
   var total = todos.reduce(function(a, x){ return a + (Number(x.valor_objetado) || 0); }, 0);
-  var servicios = [];
+  // 24-11-2026: cada servicio con su valor. El texto de la factura de compra (DS-10)
+  // lo necesita para cuadrar el porcentaje con el precio del anexo, y la IA también.
+  var servicios = [], valorDe = {};
   todos.forEach(function(x){
     var s = ((x.cups ? 'CUPS ' + x.cups + ' ' : '') + (x.servicio || '')).trim();
-    if(s && servicios.indexOf(s) === -1) servicios.push(s);
+    if(!s) return;
+    if(servicios.indexOf(s) === -1){ servicios.push(s); valorDe[s] = 0; }
+    valorDe[s] += Number(x.valor_objetado) || 0;
   });
-  var lista = servicios.slice(0, MAX).join('; ')
+  var lista = servicios.slice(0, MAX).map(function(s){
+      return valorDe[s] > 0 ? s + ' (' + fmtCOP(valorDe[s]) + ')' : s;
+    }).join('; ')
     + (servicios.length > MAX ? '; y ' + (servicios.length - MAX) + ' servicios más' : '');
   var partes = [];
   if(g.codigo_glosa) partes.push(g.codigo_glosa);
   if(g.nombre_glosa) partes.push(g.nombre_glosa);
   partes.push('LA MISMA GLOSA EN ' + todos.length + ' RENGLONES DE LA FACTURA' + (lista ? ': ' + lista : ''));
   if(total > 0) partes.push('Valor objetado: ' + fmtCOP(total));
-  if(g.observacion_eps) partes.push(g.observacion_eps);
+  // La cifra que la entidad pega al final es de un renglón, no del grupo.
+  if(g.observacion_eps) partes.push(String(g.observacion_eps).replace(/([^\s\d$])\$[\d.,]+\s*$/, '$1'));
   return partes.filter(function(p){ return p && String(p).trim(); }).join(' - ');
 }
 async function _loteCopiarAlGrupo(glosaId, gemelos){
