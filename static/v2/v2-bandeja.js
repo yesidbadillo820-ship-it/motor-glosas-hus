@@ -1583,7 +1583,9 @@
   function camposDelGI(obligatorio) {
     return (
       '<fieldset class="fx-gi"><legend>Carpeta del GI' + (obligatorio ? '' : ' (si ya tiene el consecutivo)') + '</legend>' +
-      '<label class="v2-campo">Consecutivo del GI o del GR, el que dio el gestor<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-33-5751-2026"' + (obligatorio ? ' required' : '') + '/></label>' +
+      // 25-11-2026: el ejemplo era un GI de verdad (GI-33-5751-2026) y se veía como si
+      // ya estuviera escrito. Ahora es un molde con rayas, que no se confunde.
+      '<label class="v2-campo">Consecutivo del GI o del GR, el que dio el gestor<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____"' + (obligatorio ? ' required' : '') + '/></label>' +
       '<label class="v2-campo">Lo que se radicó: el pantallazo del portal o del correo, el PDF de la respuesta, el ZIP…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls"' + (obligatorio ? ' required' : '') + '/></label>' +
       '<p class="v2-tenue">Queda en la carpeta del GI con su SOPORTES y su PDF, con carátula y el GI y la factura al pie de cada hoja, como los del Dispensario.</p>' +
       '</fieldset>'
@@ -1614,7 +1616,9 @@
       var donde = r.cabecera('X-Carpeta-GI');
       var fuera = r.cabecera('X-Fuera-Del-PDF');
       var malos = r.cabecera('X-Danados-GI');
+      var yaEstaban = r.cabecera('X-Ya-Estaban-GI');
       var texto = 'Carpeta del GI armada' + (donde ? ' en ' + decodeURIComponent(donde) : '') + ', con ' + V2.num(+r.cabecera('X-Hojas-GI') || 0) + ' hoja(s) en su PDF. Se descargó ' + nombre + '.';
+      if (yaEstaban) texto += ' Ya estaban en SOPORTES y no se repitieron: ' + decodeURIComponent(yaEstaban) + '.';
       if (fuera) texto += ' Quedaron solo en SOPORTES (no van en el PDF): ' + decodeURIComponent(fuera) + '.';
       if (malos) texto += ' Revise: ' + decodeURIComponent(malos) + '.';
       V2.aviso(texto, malos ? 'aviso' : 'ok', 12000);

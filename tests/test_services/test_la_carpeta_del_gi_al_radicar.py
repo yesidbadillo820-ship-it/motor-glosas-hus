@@ -31,9 +31,9 @@ RAIZ = Path(__file__).resolve().parents[2]
 BANDEJA = (RAIZ / "static" / "v2" / "v2-bandeja.js").read_text(encoding="utf-8")
 
 
-def _png() -> bytes:
+def _png(tono: int = 210) -> bytes:
     pix = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 320, 180), 0)
-    pix.clear_with(210)
+    pix.clear_with(tono)
     return pix.tobytes("png")
 
 
@@ -137,15 +137,60 @@ class TestLaCarpeta:
         assert apartados == [hecho.apartado]
 
     def test_un_archivo_con_el_mismo_nombre_no_se_pisa(self, tmp_path):
-        for _ in range(2):
+        for tono in (210, 120):  # el mismo nombre, otro contenido
             cg.agregar_a_la_carpeta(
-                GI, "HUS0000574344", [("p.png", _png())], raiz=tmp_path, ahora=HORA
+                GI, "HUS0000574344", [("p.png", _png(tono))], raiz=tmp_path, ahora=HORA
             )
         nombres = sorted(p.name for p in (tmp_path / GI / "SOPORTES").iterdir())
         assert nombres == [
             "HUS574344_20261124_160509_1_p (2).png",
             "HUS574344_20261124_160509_1_p.png",
         ]
+
+    def test_volver_a_subir_lo_mismo_no_lo_repite(self, tmp_path):
+        """25-11-2026, HUS0000574344: la carpeta falló a las 13:16 y la pantalla decía
+        «vuelva a intentarlo». Un reintento con los mismos archivos no los duplica, y el
+        PDF del GI no repite hojas."""
+        archivos = [("lleno.png", _png()), ("respuesta.pdf", _pdf())]
+        primero = cg.agregar_a_la_carpeta(GI, "HUS0000574344", archivos, raiz=tmp_path)
+        otra_vez = cg.agregar_a_la_carpeta(GI, "HUS0000574344", archivos, raiz=tmp_path)
+        assert otra_vez.guardados == []
+        assert sorted(otra_vez.ya_estaban) == sorted(primero.guardados)
+        assert len(list((tmp_path / GI / "SOPORTES").iterdir())) == 2
+        assert len(_texto(otra_vez.pdf)) == len(_texto(primero.pdf)) == 3
+
+    def test_si_el_pdf_no_se_arma_lo_guardado_queda_y_se_dice(self, tmp_path, monkeypatch):
+        def falla(*a, **k):
+            raise ValueError("una letra que no se deja leer")
+
+        monkeypatch.setattr(cg, "consolidar_pdfs", falla)
+        respuesta = _pdf()  # el mismo archivo en los dos intentos, como al resubirlo
+        with pytest.raises(cg.NoSeArmoElPDF) as e:
+            cg.agregar_a_la_carpeta(GI, "HUS0000574344", [("r.pdf", respuesta)], raiz=tmp_path)
+        assert len(e.value.guardados) == 1 and "ValueError" in e.value.causa
+        assert (tmp_path / GI / "SOPORTES" / e.value.guardados[0]).is_file()
+        # Cuando se arregla, el reintento arma el PDF sin repetir el archivo.
+        monkeypatch.undo()
+        hecho = cg.agregar_a_la_carpeta(GI, "HUS0000574344", [("r.pdf", respuesta)], raiz=tmp_path)
+        assert hecho.guardados == [] and len(hecho.ya_estaban) == 1
+        assert hecho.pdf is not None and hecho.pdf.is_file()
+
+    @pytest.mark.parametrize(
+        "error,dice",
+        [
+            (OSError(13, "El proceso no tiene acceso", "GI-33-5751-2026.pdf"), "abierto en otro"),
+            (PermissionError(13, "Acceso denegado", "SOPORTES"), "no tiene permiso"),
+            (OSError(28, "No queda espacio"), "lleno"),
+            (OSError(5, "Error de E/S"), "Avise con la hora"),
+        ],
+    )
+    def test_el_error_del_disco_va_en_una_frase(self, error, dice):
+        if "abierto" in dice:
+            error = PermissionError(13, "El proceso no tiene acceso", "GI-33-5751-2026.pdf")
+            error.winerror = 32  # así lo dice Windows cuando el archivo está abierto
+        texto = cg.explicar_error_de_disco(error)
+        assert dice in texto
+        assert "Traceback" not in texto and "Errno" not in texto
 
     def test_el_zip_va_a_soportes_pero_no_al_pdf(self, tmp_path):
         hecho = cg.agregar_a_la_carpeta(
@@ -326,6 +371,29 @@ class TestLaRuta:
     def test_la_glosa_que_no_existe(self, client):
         assert _subir(client, 99999).status_code == 404
 
+    def test_el_archivo_abierto_se_dice_en_una_frase(self, client, db_session, monkeypatch):
+        def abierto(*a, **k):
+            e = PermissionError(13, "El proceso no tiene acceso", f"{GI}.pdf")
+            e.winerror = 32
+            raise e
+
+        monkeypatch.setattr(cg, "agregar_a_la_carpeta", abierto)
+        r = _subir(client, _glosa(db_session).id)
+        assert r.status_code == 500
+        assert "abierto en otro programa" in r.json()["detail"]
+        assert f"«{GI}.pdf»" in r.json()["detail"]
+
+    def test_si_el_pdf_no_se_arma_dice_que_lo_subido_quedo(self, client, db_session, monkeypatch):
+        def sin_pdf(*a, **k):
+            raise cg.NoSeArmoElPDF(Path("x"), ["a.png", "b.zip"], ["c.png"], "ValueError: x")
+
+        monkeypatch.setattr(cg, "agregar_a_la_carpeta", sin_pdf)
+        r = _subir(client, _glosa(db_session).id)
+        assert r.status_code == 500
+        detalle = r.json()["detail"]
+        assert "Los 3 archivo(s) quedaron en SOPORTES" in detalle
+        assert "no repite" in detalle
+
 
 # ── La pantalla ──────────────────────────────────────────────────────────────
 
@@ -352,3 +420,23 @@ class TestLaBandeja:
     def test_el_gi_no_se_inventa(self):
         bloque = BANDEJA[BANDEJA.index("function datosDelGI(") :][:900]
         assert "el motor no lo inventa" in bloque
+
+    def test_el_ejemplo_del_campo_no_es_un_gi_de_verdad(self):
+        """25-11-2026: el ejemplo gris «GI-33-5751-2026» se veía como si ya estuviera
+        escrito."""
+        campos = BANDEJA[BANDEJA.index("function camposDelGI(") :][:1500]
+        assert 'placeholder="GI-__-____-____"' in campos
+        assert 'placeholder="GI-33-5751-2026"' not in BANDEJA
+
+    def test_dice_lo_que_ya_estaba_y_no_se_repitio(self):
+        bloque = BANDEJA[BANDEJA.index("function armarCarpetaDelGI(") :][:2000]
+        assert "X-Ya-Estaban-GI" in bloque
+
+    def test_un_error_grave_muestra_el_motivo_que_dio_el_motor(self):
+        """La pantalla tapaba con «El motor tuvo un problema al responder» el motivo que
+        el motor sí mandaba (25-11-2026, la carpeta del GI de la HUS0000574344)."""
+        base = (RAIZ / "static" / "v2" / "v2-base.js").read_text(encoding="utf-8")
+        bloque = base[base.index("function mensajeDe(") :][:1500]
+        quinientos = bloque[bloque.index("estado >= 500") :]
+        assert quinientos.index("if (det) return det") < quinientos.index("tuvo un problema")
+        assert "no contestó a tiempo" in quinientos
