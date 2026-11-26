@@ -7,7 +7,8 @@ después de ver lo del buzón: «pero por ahora solo nos vamos a enfocar en que 
 respuesta de la glosa». Queda como PN-85 en el registro. La guía para el PC está en
 `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`.
 
-**Lo que quedó hecho (rama `claude/fix-import-audit-issues-xRJw7`, PR #1289):**
+**Lo que quedó hecho (rama `claude/fix-import-audit-issues-xRJw7`; el envío entró con el
+PR #1292 y la autorización de Google con el #1294, los dos fusionados el 26-11):**
 
 - **En «Marcar radicada» de FAMISANAR**, si el motor tiene la clave del buzón, el paso
   2 trae dos botones:
