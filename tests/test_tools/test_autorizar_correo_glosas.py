@@ -182,6 +182,49 @@ def test_si_nadie_acepta_avisa_y_no_queda_colgado(tmp_path, google, cliente):
     assert "sin respuesta" in str(e.value) and not salida.exists()
 
 
+@pytest.mark.parametrize(
+    "como_llega",
+    ["'{r}'", '"{r}"', "& '{r}'", "  {r}  ", "{r}"],
+    ids=[
+        "comillas_sencillas_de_powershell",
+        "comillas_dobles",
+        "con_ampersand",
+        "espacios",
+        "limpia",
+    ],
+)
+def test_la_ruta_arrastrada_a_la_ventana_se_lee(tmp_path, cliente, como_llega):
+    """26-11-2026, en el PC de cartera: al arrastrar el archivo, PowerShell pegó la ruta
+    entre comillas sencillas y el bot dijo que no era el archivo."""
+    carpeta = tmp_path / "USUARIO CARTERA" / "Downloads"
+    carpeta.mkdir(parents=True)
+    destino = carpeta / "client_secret_88179664744-prueba.apps.googleusercontent.com.json"
+    destino.write_text(cliente.read_text(encoding="utf-8"), encoding="utf-8")
+    datos = bot.leer_el_cliente(como_llega.format(r=destino))
+    assert datos["client_id"] == CLIENTE_ID
+
+
+def test_una_carpeta_no_se_confunde_con_un_archivo_malo(tmp_path):
+    with pytest.raises(bot.NoSeAutorizo) as e:
+        bot.leer_el_cliente(tmp_path)
+    assert "No pude abrir" in str(e.value) or "No encontré" in str(e.value)
+
+
+def test_por_consola_acepta_lo_que_pega_powershell(tmp_path, cliente, google, monkeypatch, capsys):
+    """El mismo caso, por la ventana: la ruta escrita con comillas sencillas."""
+    monkeypatch.setattr("builtins.input", lambda _texto="": f"'{cliente}'")
+    llamado = {}
+
+    def autorizar_falso(archivo, cuenta, salida, **kw):
+        llamado["archivo"] = archivo
+        return {"cuenta": cuenta, "salida": str(salida)}
+
+    monkeypatch.setattr(bot, "autorizar", autorizar_falso)
+    assert bot.main(["--salida", str(tmp_path / "g.json")]) == 0
+    assert llamado["archivo"] == cliente
+    assert "[OK] Listo" in capsys.readouterr().out
+
+
 def test_el_archivo_del_cliente_tiene_que_ser_de_escritorio(tmp_path):
     web = tmp_path / "client_secret_web.json"
     web.write_text(json.dumps({"web": {"client_id": "x", "client_secret": "y"}}), encoding="utf-8")

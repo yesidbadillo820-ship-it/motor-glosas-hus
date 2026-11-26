@@ -68,14 +68,36 @@ def salida_por_omision() -> Path:
     return Path(propia) if propia else RAIZ.parent / NOMBRE
 
 
+def ruta_limpia(texto: object) -> Path:
+    """La ruta tal como llega al arrastrar el archivo a la ventana.
+
+    26-11-2026, en el PC de cartera: PowerShell la pegó entre comillas SENCILLAS
+    ('D:\\USUARIO CARTERA\\Downloads\\client_secret_….json'), y el bot solo quitaba las
+    dobles. Dijo que no era el archivo, cuando sí lo era. Se quitan las dos, y el «& »
+    que PowerShell a veces pone delante."""
+    t = str(texto or "").strip()
+    if t.startswith("& "):
+        t = t[2:].strip()
+    while len(t) >= 2 and t[0] == t[-1] and t[0] in "'\"":
+        t = t[1:-1].strip()
+    return Path(t.strip("'\""))
+
+
 def leer_el_cliente(ruta: Path) -> dict:
     """El ID de cliente de Google (el .json que empieza por «client_secret»)."""
-    ruta = Path(str(ruta).strip().strip('"'))
+    ruta = ruta_limpia(ruta)
     try:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        texto = ruta.read_text(encoding="utf-8")
     except FileNotFoundError as e:
         raise NoSeAutorizo(f"No encontré el archivo {ruta}.") from e
-    except (OSError, ValueError) as e:
+    except OSError as e:
+        raise NoSeAutorizo(
+            f"No pude abrir {ruta} ({e.strerror or type(e).__name__}). Revise la ruta, o "
+            "arrastre otra vez el archivo a la ventana."
+        ) from e
+    try:
+        datos = json.loads(texto)
+    except ValueError as e:
         raise NoSeAutorizo(
             f"{ruta.name} no es el archivo del ID de cliente de Google: es un .json que "
             "se baja de Google Cloud y su nombre empieza por «client_secret»."
@@ -351,8 +373,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     cliente = a.cliente
     if cliente is None:
         print("Arrastre a esta ventana el archivo .json del ID de cliente de Google y pulse")
-        texto = input("Enter: ").strip().strip('"')
-        cliente = Path(texto)
+        cliente = ruta_limpia(input("Enter: "))
     salida = a.salida or salida_por_omision()
     if RAIZ in salida.resolve().parents:
         print(

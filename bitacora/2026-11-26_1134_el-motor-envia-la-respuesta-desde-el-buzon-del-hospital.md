@@ -69,6 +69,13 @@ el buzón y el número registrado es de sistemas. Se le dieron dos salidas (P-25
   de escritorio), está en `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`;
 - se probó contra un Google falso: 57 pruebas del envío y 11 del bot.
 
+**El caso real ya encontró un error (26-11, en el PC de cartera).** Al arrastrar el
+`client_secret_….json` a la ventana del bot, PowerShell pegó la ruta entre comillas
+sencillas. El bot solo quitaba las dobles y dijo «no es el archivo del ID de cliente»,
+cuando sí lo era. Ahora quita las dos, y el «& » que a veces pone PowerShell delante. Si
+no puede abrir el archivo, lo dice así y no lo confunde con un archivo malo. Tiene su
+prueba. Mientras llega el arreglo, se le pasa la ruta con `--cliente "…"`.
+
 #### PENDIENTE
 - Crear, con la cuenta del buzón, la aplicación del motor en Google Cloud. Si Google no
   deja, sistemas lo habilita una vez.
