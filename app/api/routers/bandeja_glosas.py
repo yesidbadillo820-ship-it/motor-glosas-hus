@@ -204,6 +204,19 @@ class PilotoOut(BaseModel):
     se_puede_liberar: bool = False
 
 
+class CorreoDeRespuestaOut(BaseModel):
+    """Cómo se manda por correo la respuesta a esta entidad (P-160, 26-11-2026)."""
+
+    entidad: str
+    etapa: Optional[str] = None
+    desde: Optional[str] = None
+    para: list[str] = []
+    asunto: str
+    texto: str
+    adjuntos: Optional[str] = None
+    fuente: Optional[str] = None
+
+
 class FichaOut(BaseModel):
     id: int
     caso: CasoOut
@@ -212,6 +225,7 @@ class FichaOut(BaseModel):
     escrito: EscritoOut
     veredicto: VeredictoOut
     piloto: Optional[PilotoOut] = None
+    correo_de_respuesta: Optional[CorreoDeRespuestaOut] = None
 
 
 class SoporteOut(BaseModel):

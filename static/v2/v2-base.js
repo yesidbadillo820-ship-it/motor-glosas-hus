@@ -102,6 +102,16 @@
   V2.num = function (v) {
     return window.SDS_FMT ? SDS_FMT.num(v) : String(Math.round(Number(v) || 0));
   };
+  // 26-11-2026 (P-160): el correo de respuesta de glosa con sus datos puestos
+  // (`app/data/correo_de_respuesta_de_glosas.json`). Lo usan «Radicar respuestas
+  // por entidad» y «Marcar radicada» de la Bandeja: un solo molde para los dos.
+  V2.correoConLosDatos = function (plantilla, gi, facturas, glosado, aceptado) {
+    return String(plantilla || '')
+      .split('{gi}').join(gi || 'GI-__-____-2026')
+      .split('{facturas}').join(facturas || '[sin facturas]')
+      .split('{glosado}').join('$ ' + V2.num(glosado || 0))
+      .split('{aceptado}').join('$ ' + V2.num(aceptado || 0));
+  };
   // Una fecha «AAAA-MM-DD» (o el comienzo de una fecha con hora) como
   // «DD/MM/AAAA», sin pasar por la zona horaria: new Date('2026-11-03') es la
   // medianoche de Greenwich, que en Bogotá todavía es el 2 de noviembre.

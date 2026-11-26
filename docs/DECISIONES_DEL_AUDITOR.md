@@ -6755,8 +6755,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       paleta de SINAC;
     - la carita en la barra en vez de una esquina fija.
   - *El nombre cambió el mismo día:* desde PN-72 se llama DAN.
-  - *26-11-2026:* Yesid lo quiere más tierno y de cuerpo completo. El boceto
-    espera su aprobación (P-255).
+  - *26-11-2026:* Yesid lo quiso más tierno y de cuerpo completo, y aprobó el
+    boceto el mismo día: desde PN-83 es el dibujo nuevo.
 - **PN-69 · «Marcar radicada» sin respuesta pide el motivo.** Yesid, el
   20-11-2026, a P-238 (F-10 de la revisión del 20-11): «Pedir el motivo
   (Recomendado)». El botón sigue para todo el que puede editar (PN-04; P-192: lo
@@ -7006,6 +7006,54 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(23-11-2026 · chat de ese día · `app/services/respuesta_del_concepto.py` ·
   `bitacora/2026-11-23_1630_la-factura-sale-una-sola-vez-en-la-bandeja.md`)*
+- **PN-83 · DAN, más tierno y de cuerpo completo.** Yesid, el 26-11-2026, con la
+  imagen de un personaje de caricatura: «me gustaria que DAN fuera mas asi mas
+  vomo amigable mas tierno, claro que de cuerpo completo». Con el boceto de los
+  seis estados y la barra: «me gusta DAN, hazlo así».
+  - → *Sin preguntar:* DAN es el del boceto, en `static/glosin.js`:
+    - sigue siendo el robot verde y azul de SINAC (PN-68);
+    - cabeza grande, ojos con dos brillos, mejillas rosadas, los audífonos a los
+      lados, la antena con el corazón y el cuerpo con el suyo;
+    - cada estado tiene su postura y su boca: en reposo, los bracitos abajo;
+      saluda con la mano arriba; piensa mirando hacia arriba; celebra con los dos
+      brazos arriba y estrellitas; preocupado, con las manos juntas, las cejas y
+      la gota; duerme con los ojos cerrados y las zetas;
+    - en la barra de arriba va de cuerpo completo, de 40 px de alto. Antes el
+      recorte solo dejaba ver la cabeza;
+    - en «Analizar» se sienta sobre la caja como antes, del mismo tamaño;
+    - el gorro de Navidad, en diciembre.
+  - *Lo propuso Claude (en el boceto que aprobó):* el dibujo es original; de la
+    imagen se tomó el estilo y no el personaje.
+  - Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`, también en el
+    navegador contra el motor.
+
+  *(26-11-2026 · chat de ese día · `static/glosin.js` ·
+  `bitacora/2026-11-26_1002_dan-mas-tierno-y-de-cuerpo-completo.md`)*
+- **PN-84 · «Marcar radicada» de una entidad por correo: el correo listo, la
+  evidencia del envío y la carpeta del GI.** Yesid, el 26-11-2026, con la ventana
+  de «Marcar radicada» de la HUS0000577566 (FAMISANAR): «no lo veo que arma un
+  correo que deje el correo listo para copiarlo y pegarlo luego que pida la
+  evidencia de que se envio el correo y con eso arma el GI con la evidencia del
+  envio del correo a la entidad».
+  - → *Sin preguntar:* si la entidad se contesta por correo
+    (`app/data/correo_de_respuesta_de_glosas.json`, P-160), la ventana va en tres
+    pasos:
+    1. el GI que dio el gestor;
+    2. el correo listo para copiar: para, asunto y texto con el GI, la factura y
+       los valores, y el botón para bajar el PDF (`HUS….pdf`);
+    3. la evidencia del envío, obligatoria.
+
+    Con eso queda radicada, con la observación del envío, y se arma la carpeta del
+    GI con la evidencia y el PDF que se mandó. El motor no envía nada (eso es
+    P-258). Las demás entidades siguen con la ventana de siempre.
+  - *Lo propuso Claude:* el GI como número de la radicación, porque la entidad no
+    da uno por correo (P-257), y guardar en la carpeta, sin pedirlo, el PDF que se
+    mandó.
+  - Prueba: `tests/test_frontend/test_marcar_radicada_por_correo.py`, también en el
+    navegador contra el motor de prueba.
+
+  *(26-11-2026 · chat de ese día · `static/v2/v2-bandeja.js` ·
+  `bitacora/2026-11-26_1046_el-correo-dentro-de-marcar-radicada.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10648,6 +10696,82 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
+- **P-257 · «Marcar radicada» de lo que se manda por correo: ¿qué va en el número de
+  radicado?** La ventana lo pide obligatorio («el número que dio la entidad al
+  recibir la respuesta»). FAMISANAR no da número cuando la respuesta llega por correo
+  (HUS0000577566, 26-11-2026).
+  - *Lo propone Claude:* el GI del correo, que es lo que identifica el envío en el
+    asunto («NOTIFICACION RESPUESTA GLOSA INICIAL FAMISANAR GI-…»). En la
+    observación, el canal y la fecha. Si la entidad contesta después con su número,
+    se agrega en la observación.
+  - *Mientras tanto:* así, para las de correo. Las de portal llevan el número del
+    portal (en GENESIS, la NG: PRI-15). Desde PN-84 la ventana lo hace sola.
+
+  *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
+- **P-258 · ¿El motor envía el correo desde glosasydevoluciones@hus.gov.co?** Yesid,
+  26-11-2026: «si yo le dijera al motor de glosas que se conecte a una cuenta de
+  gmail en este caso la del hus glosasydevoluciones@hus.gov.co y que desde hay
+  prepare el correo lo envie y saque ella misma la evidencia de que se envio se
+  podria hacer, asi no necesitamos que un gestor lo envie el motor lo hace el
+  mismo».
+  - *Lo propone Claude:*
+    - se puede, si ese buzón es de Google (Workspace): el motor se conecta con la
+      API de Gmail, con una autorización que se hace una vez en el PC de cartera. La
+      credencial queda en el PC, nunca en el repositorio;
+    - en la ventana de PN-84, un botón «Enviar desde glosasydevoluciones@». El
+      motor arma el correo con el PDF, lo envía y guarda la evidencia: el correo
+      enviado tal cual (.eml, con la fecha, los destinatarios y el identificador
+      del mensaje) y una constancia en PDF. Con eso marca radicada y arma la
+      carpeta del GI;
+    - que el gestor vea el correo y le dé «Enviar» (un clic), al menos al
+      principio: un correo a la entidad no se puede devolver;
+    - primero, un piloto a un buzón propio; después, uno real con la orden de Yesid.
+  - *Falta:*
+    - que sistemas del HUS confirme que el buzón es de Google y autorice que el
+      motor envíe desde él;
+    - que Yesid decida el clic o el envío solo;
+    - hoy los correos a FAMISANAR salen del buzón del gestor
+      (glosashus09@sinacsc.com): con esto saldrían del buzón del hospital.
+
+  *Mientras tanto:* el gestor envía el correo y adjunta la evidencia (PN-84).
+  *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_1046_el-correo-dentro-de-marcar-radicada.md`)*
+- **P-259 · ¿El motor baja del buzón las glosas que llegan y las lleva a la
+  Bandeja y al archivo de OBJECIONES?** Yesid, 26-11-2026: «tambien se podria que
+  el motor entre a ese correo y que busque la glosa y la lleve al motor es lo
+  mismo que se hace desde el chat archivo de objecciones porque lo que hace el
+  gestor es que abre el correo mira lo que llega descarga lo que envian y eso es
+  lo que yo te subo para que me hagas el archivo de objecciones». Ese mismo día lo
+  dejó para después: «pero por ahora solo nos vamos a enfocar en que envie la
+  respuesta de la glosa».
+  - *Lo que ya existe (lo revisó Claude en el código el 26-11):*
+    - `tools/organizar_correos_glosas.py` entra al buzón, clasifica cada correo
+      (INICIAL, RATIFICADA, DEVOLUCIONES, CONCILIACIONES o 0-REVISAR) y guarda el
+      correo en PDF y sus adjuntos en la carpeta del día. No borra, no mueve ni
+      marca como leído (lee con `BODY.PEEK`). Solo pone la etiqueta
+      «Archivado-Glosas», que se ve en el Gmail del buzón: ya corrió alguna vez;
+    - `tools/extraer_detalle_glosas.py` arma, con esa carpeta, el Excel de
+      recepción (INICIAL, RATIFICADA y DEVOLUCIONES, una fila por factura). Lee
+      nueve formatos de entidad;
+    - «Importar recepción» del motor lee ese Excel. De sus columnas reconoce todas
+      las que usa. Tres informativas no las lee: DEVOLUCION SI/NO, DIAS RADICACION
+      VS RECEPCIO y NUMERO RADICADO.
+  - *Lo que salió en el PC el 26-11 (`--dry-run --dias 1`):*
+    - el buzón rechazó la clave guardada en el PC («Invalid credentials»). Hace
+      falta una contraseña de aplicación nueva;
+    - el robot archiva en `D:\USUARIO CARTERA\Documents\PRUEBAS MAIL` (la variable
+      `GLOSAS_BASE` de ese PC), no en el servidor;
+    - la ruta del 2026 dentro de `Z:\SERVIDOR GLOSAS\…\03-GLOSAS ESCANEADAS 2.0
+      (NO ELIMINAR CARPETA )` no existe así en ese PC.
+  - *Falta, cuando Yesid lo retome:* la clave nueva; correr el lector contra una
+    carpeta de día de verdad, que está pendiente desde el 04-11; y unir los tres
+    pasos. Para las OBJECIONES, el reporte de servicios del DGH no llega por
+    correo. Lo que llega como enlace, como los avisos de correo certificado, o lo
+    que está en portales, no se baja del correo.
+
+  *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_1105_el-buzon-de-glosas-al-motor-queda-para-despues.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -11833,6 +11957,7 @@ Claude; nada está aprobado.
   *Mientras tanto:* DAN como está, hasta que Yesid apruebe el boceto o pida
   cambios. *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
+  → *Resuelta el 26-11-2026 (PN-83):* Yesid: «me gusta DAN, hazlo así».
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
