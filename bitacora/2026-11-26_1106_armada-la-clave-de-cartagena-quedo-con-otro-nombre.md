@@ -70,10 +70,16 @@ no subió los soportes. Eso sigue en
 `bitacora/2026-11-26_1131_robot-de-notas-la-pagina-de-un-solo-campo-sube-con-iniciar-s.md`,
 con el arreglo del robot y el del aviso de la clave.
 
+**Enviada (26-11, antes de las 11:45).** Yesid escribió: «bueno eso ya se
+envio». No dijo si la subió a mano o con el robot arreglado, ni si el portal
+aceptó el número solo (338135) o pidió el completo (NCDGH338135). Se le pidió
+guardar el pantallazo del mensaje final y contarlo.
+
 #### PENDIENTE
 
-- Los tres soportes de la 277775, a mano o con el robot arreglado, y el
-  pantallazo final (DS-19).
+- El pantallazo final de la 277775 (DS-19), y cómo se subió: a mano o con el
+  robot, y con qué número. Con eso se sabe qué número va en la página de un
+  solo campo de la Armada.
 - Que Yesid confirme que el «dispensario cartagena» es el Hospital Naval. Si es
   otra entidad, hacen falta su portal, su usuario y su nota.
 - Que la HUS0000551353 esté en «Facturas Conciliadas» del portal de la Armada.
