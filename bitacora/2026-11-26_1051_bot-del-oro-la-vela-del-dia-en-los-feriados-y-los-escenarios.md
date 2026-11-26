@@ -371,8 +371,27 @@ días por ventana desde 2020.
 hacia dónde: «más arriba a las 11:30» o «a las 12:00» es una moneda al aire. No
 es una señal de compra ni de venta (G-47).
 
+**10. El informe en Word.** Yesid pidió: «sí, arme el informe en Word sin el
+membrete de SINAC». Se entregó por el chat
+`Informe_rondas_oro_26112026.docx`: 12 páginas en carta, letra Bookman Old
+Style y sin membrete. Trae lo esencial, lo que se pidió, el método, la tabla de
+las ocho rondas, una página por ronda con su gráfica, las estrategias en 17
+años, lo que no se pudo medir, los pendientes y de dónde sale cada número.
+
+Las tablas se llenaron leyendo los archivos de cada ronda, no a mano. Va con
+`rondas_oro_26112026_respaldo.zip` (176 archivos, 3,1 MB): los pronósticos
+congelados, los resultados, las estrategias, las velas, las gráficas y los
+programas, con un LEEME. No viene la historia de HistData (282 MB), que se
+rehace con los programas.
+
+Los dos archivos se armaron en la carpeta temporal del chat y no entran al
+repositorio: si se pierden, se rehacen con los programas del ZIP. La excepción
+al membrete quedó en `docs/DECISIONES_DEL_AUDITOR.md` (G-36). Si vale para
+todos los informes del oro, queda pendiente en P-260.
+
 #### PENDIENTE
 
+- P-260: ¿todos los informes del oro van sin membrete, o solo este?
 - Decidir si el bot corrige el salto del cambio de contrato de GC=F. Se puede
   empalmar la serie o avisar el día del cambio.
 - Lo nota Claude: el arreglo de los feriados (PR #1290) da por cerrada la vela
