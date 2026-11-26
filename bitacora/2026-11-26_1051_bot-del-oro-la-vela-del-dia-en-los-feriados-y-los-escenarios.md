@@ -241,24 +241,48 @@ Lo que pasó (Dukascopy, corrido −0,085):
 
   Hoy el de 9 estaba 0,49 USD arriba del de 21: compraba.
 
-Lo que pasó: se califica a las 2:00.
+Lo que pasó (Dukascopy, corrido −0,085):
 
-**Las cinco rondas juntas** (la sexta, cuando se califique):
+- **A las 2:00: 3.568,01.** Quedó dentro de los tres rangos y 0,29 USD más
+  abajo que a la 1:30 (el modelo daba un 50,1 % a «más arriba»).
+- **Lo más alto: 3.569,70 a la 1:33.** Al 3.570 le faltaron 0,30: empate.
+  Esos dos minutos, hacia la 1:33, fueron los únicos fuera de la banda del
+  50 %.
+- **Lo más bajo: 3.567,73 a la 1:56.** Al 3.566 le faltaron 1,73.
+- **La estrategia:** compró a la 1:30 en 3.568,30 y vendió a las 2:00 en
+  3.568,01: −0,37 USD por onza, ya con el spread.
+- **El oro se movió 1,97 USD de punta a punta,** la media hora más quieta del
+  día.
 
-- el rango del 50 % se cumplió 4 de 5 veces; el del 80 % y el del 95 %, 5 de 5;
-- «más arriba al final» acertó 3 de 5: una moneda al aire;
-- de los niveles, el modelo esperaba unos 14,7 toques entre las cinco rondas
-  (3,8 + 2,0 + 1,9 + 3,1 + 3,9) y hubo de 1 a 6, contando los empates. El
-  feriado estuvo más quieto que lo normal. Aquí decía antes que en cuatro
-  rondas hubo «de 1 a 3»: la cuenta correcta era de 1 a 4 (uno seguro en la
-  tercera ronda y tres empates).
+**Las seis rondas juntas:**
+
+- el rango del 50 % se cumplió 5 de 6 veces, cuando lo esperable era unas 3;
+  el del 80 % y el del 95 %, 6 de 6. Los rangos quedaron anchos: el feriado se
+  movió menos de lo que calculaba el modelo;
+- el modelo le daba a «más arriba al final» entre 48 y 52 %, y pasó 3 de 6
+  veces: una moneda al aire. Si se cuenta el lado que el modelo favorecía por
+  poco, acertó 4 de 6; tampoco es ventaja. (En las versiones de cuatro y cinco
+  rondas, «acertó 2 de 4» y «3 de 5» contaban las veces que terminó más
+  arriba, no los aciertos.)
+- de los niveles, el modelo esperaba unos 17,4 toques entre las seis rondas
+  (3,8 + 2,0 + 1,9 + 3,1 + 3,9 + 2,7) y hubo de 1 a 7, contando los empates.
+  Aquí decía antes que en cuatro rondas hubo «de 1 a 3»: la cuenta correcta era
+  de 1 a 4 (uno seguro en la tercera ronda y tres empates).
 - **Ninguna de las estrategias de minutos tiene ventaja medida:** los planes
   con stop y objetivo, seguir o ir en contra de la media hora, el RSI de 1
   minuto, la ruptura del rango (ganaba en 2009-2019 y pierde desde 2020) y el
   cruce de medias (pierde en los dos tramos).
+- **Lo que hizo hoy cada estrategia en su ronda** (un solo día no prueba nada):
+  - los planes con stop y objetivo (11:35 a 12:00) no tocaron ni el stop ni el
+    objetivo: las compras salieron a las 12:00 con +0,81 USD por onza y las
+    ventas con −0,97;
+  - seguir la media hora (12:05 a 12:30) perdió 2,96 e ir en contra ganó 2,80;
+  - el RSI (12:40 a 1:00) no dio señal;
+  - la ruptura (1:05 a 1:30) perdió 0,30;
+  - el cruce de medias (1:30 a 2:00) perdió 0,37.
 
-Cinco rondas no alcanzan para juzgar el modelo; para eso están los más de
-1.400 días por ventana desde 2020.
+Seis rondas no alcanzan para juzgar el modelo; para eso están los más de 1.400
+días por ventana desde 2020.
 
 **Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
 hacia dónde: «más arriba a las 11:30» o «a las 12:00» es una moneda al aire. No
@@ -279,6 +303,10 @@ es una señal de compra ni de venta (G-47).
   su propio precio, se vuelven un comando del bot.
   Para eso hacen falta el histórico de HistData (sección 11 de la guía) y el
   precio del momento.
+- Lo propone Claude, sin confirmar: medir en los días de Acción de Gracias de
+  2009 a 2025 si el modelo exagera el movimiento, como pasó hoy (rangos del
+  50 % cumplidos 5 de 6 veces y unos 17 toques esperados contra 1 a 7). Si se
+  confirma, en los feriados de EE. UU. se achica la escala.
 
 #### CHANGELOG
 
