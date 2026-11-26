@@ -2044,6 +2044,33 @@ fue precisando. Lo propio de cada entidad está en su frente.
   texto salvo las letras con tilde.
   *(19-11-2026 · respuesta de Yesid en el chat ·
   `bitacora/2026-11-19_1323_dispensario-rta-19-11-para-el-simed.md`)*
+- **El lote del 26-11 (`Document.xlsx`, 50 renglones, 41 facturas, confirmado
+  en el DGH por RASJ).** 11 textos traían errores que se habrían subido así al
+  SIMED:
+  - 9 decían «ACEPTA GLOSA PARCIAL POR VALOR DE $2.334 POR MVC EN SERVICIO».
+    Era la misma cifra en servicios de $2.889 a $707.133, y en el DGH esas 9
+    están con aceptado $0 y RE9901;
+  - la HUS573751 decía «EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE» en vez
+    de la cifra;
+  - la HUS578320 empezaba «A E.S.E.».
+
+  Ante la pregunta, Yesid eligió «Corregir esos 11 (Recomendado)», la opción
+  que propuso Claude. Las 9 dicen ahora «NO ACEPTA LA GLOSA FORMULADA EN
+  SERVICIO», la HUS573751 lleva $2.547.918 y la HUS578320 «LA E.S.E.». El resto
+  de cada texto fue igual que en el DGH.
+
+  Para la nota de lo aceptado (la NCDGH338052, de la HUS0000573927) eligió «Con
+  los bots de siempre (Recomendado)», que también propuso Claude, y no
+  «Agregar la opción al bot de las actas».
+
+  *Lo aplicó Claude por este registro, y se le avisó:*
+  - los 3 textos de la médica de la HUS0000573927 van tal cual (DS-27);
+  - 37 textos dicen «SE ANEXA COPIA DE LA RESOLUCIÓN TARIFARIA», y ningún PDF
+    la trae. Van así, como el 11-11 («que vayan así, sin esperar la
+    resolución», para ese lote) y el 13-11.
+
+  *(26-11-2026 · respuestas de Yesid en el chat ·
+  `bitacora/2026-11-26_1103_dispensario-rta-26-11-para-el-simed.md`)*
 - **DS-28 · El masivo del Ing. no lleva las facturas que las médicas ya
   trabajaron en el DGH.** Lo dijo Yesid el 23-11-2026, con el lote
   ENTREGA_GLOSAS_YESID: «De estas glosas hay algunas que las medicas ya las
