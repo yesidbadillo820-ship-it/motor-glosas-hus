@@ -87,12 +87,24 @@ fecha del pantallazo 07/10». Se le dio un bloque para el PC (P-11):
   - el PDF del Dispensario y el control siguieron intactos;
   - el pantallazo de la HUS545287, que estaba en la misma carpeta, no entró.
 
+**Armada en el PC (26-11).** Yesid corrió el bloque:
+- el script tomó las 9 del control, en las filas 1083, 1092, 1104, 1105,
+  1108, 1120, 1122, 1124 y 1357;
+- el bot dio 9 filas con GI, 9 con evidencia (fecha y PLATAFORMA puestas) y 0
+  sin evidencia. Ninguna quedó marcada para revisar;
+- en `D:\USUARIO CARTERA\Documents\GI COOSALUD 07-10-2026\GI-33-5531-2026\`
+  quedaron SOPORTES, con 9 pantallazos, y `GI-33-5531-2026.pdf`, con «OK: 9
+  paginas» más la carátula;
+- al lado quedaron `9 FACTURAS COOSALUD 07-10-2026_GI.xlsx` y `_GI_CONTROL.xlsx`.
+
+La carpeta del Dispensario no se tocó: el bot solo escribió en `GI COOSALUD
+07-10-2026`.
+
 #### PENDIENTE
 
-- Que Yesid corra el bloque y suba la salida: 9 con evidencia y «OK: 9
-  paginas».
-- Que pase las celdas al control de Z:. Allí la fecha dice hoy 24/09/2026 y
-  va 07/10/2026.
+- Que Yesid pase al control de Z: las celdas de las 9, en esas filas:
+  - el GI: va GI-33-5531-2026 donde hoy dice «#N/A»;
+  - la fecha: va 07/10/2026 donde hoy dice 24/09/2026.
 - La copia de la carpeta en Z:, en la carpeta de COOSALUD del mes de la
   respuesta (octubre). Va cuando él lo pida.
 - La HUS0000545287, la décima del grupo, no se incluyó: no estaba en su
