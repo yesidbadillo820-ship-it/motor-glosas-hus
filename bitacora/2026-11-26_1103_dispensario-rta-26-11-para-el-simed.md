@@ -181,10 +181,21 @@ revisaba el nuevo y decía OK. Es el error que deja la nota mal radicada
 
 Como el 23-11, no escribe el GI en el control del mes de Cartera.
 
+**El GI que escribió Yesid: 0000.**
+- La primera vez, el comando pedía el GI completo, y 0000 no pasó.
+- Se cambió para aceptar solo el número (lo completa a GI-33-NNNN-2026). Además
+  rechazaba los puros ceros, una protección que puso Claude. Yesid volvió a
+  escribir 0000.
+- Un GI que el auditor da de forma explícita se usa tal cual, con un aviso si
+  parece raro (regla del repo y DS-20). Por eso se le dio el comando con
+  GI-33-0000-2026 y se le avisó que parece provisional. Si lo es, el PDF se
+  vuelve a armar con el número real, porque el GI va en la carátula y al pie de
+  cada hoja.
+
 #### PENDIENTE
 
-- **El número del GI y la salida del comando de la carpeta.** Con eso, anotar
-  aquí el GI.
+- La salida del comando con GI-33-0000-2026. Si ese número es provisional:
+  cuando llegue el real, volver a armar la carpeta y el PDF con él.
 - Que el robot de notas reconozca como subidos los archivos que quedan en la
   lista de la ventanita con su tamaño (`estado_de_la_cola()`). Hace falta un
   volcado de la ventanita justo después de subir; sin eso, no se toca.
