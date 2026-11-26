@@ -106,16 +106,18 @@ motor lo comprueba:
 - `GI-33-5755-2026.pdf` tiene 37 hojas: la carátula (1 factura, $ 523.009 / $ 0 /
   $ 523.009) y 36 folios con el GI y la factura al pie.
 
+**«Radicar respuestas por entidad», con las cifras de la carátula (26-11).** Yesid:
+«arregle lo de radicar respuestas por entidad». El correo del paquete sumaba lo de la
+ficha de cada glosa lista. Ahora cada glosa del paquete trae `papel`: lo glosado y lo
+aceptado de la carátula de su PDF, con la misma cuenta del correo de la Bandeja. La
+pantalla suma eso, y la tabla sigue mostrando lo de la ficha. Lo que cuesta, medido:
+una consulta para todo el paquete, y 3 por cada glosa que tenga conceptos (unos 1,4 ms
+cada una en la prueba). Las que no tienen conceptos no consultan nada más.
+
 #### PENDIENTE
 - Borrar del `.env` el renglón `GLOSAS_CORREO_CLAVE=` que se guardó el 26-11: no sirve, y
   es una clave escrita a la vista.
-- «Radicar respuestas por entidad» todavía suma lo de la ficha para el correo del paquete.
-  Hay que pasarla a la misma cuenta, midiendo antes con un paquete grande (una consulta
-  por glosa).
 - El piloto con «Enviar una prueba al buzón» y una glosa de verdad.
-- «Radicar respuestas por entidad» todavía suma lo de la ficha para el correo del paquete.
-  Hay que pasarla a la misma cuenta, midiendo antes con un paquete grande (una consulta
-  por glosa).
 
 #### LO QUE SIGUE
 - Con la clave puesta y el PR fusionado: el piloto, en el PC, con la HUS0000577566 u otra
