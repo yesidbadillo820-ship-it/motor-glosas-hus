@@ -62,12 +62,18 @@ Se le pidió:
 guardados el usuario y la clave» aunque solo falte uno de los dos. Hoy faltaba
 el usuario y la clave sí estaba.
 
+**Ya entró (26-11, 11:21).** Yesid volvió a guardar la clave con el comando que
+la pide dos veces. La primera vez no coincidieron, y la segunda sí: lo más
+probable es que la de la mañana tuviera un error de dedo. El usuario era el
+mismo. Con eso el robot entró («Login OK»), escribió la nota y la guardó, pero
+no subió los soportes. Eso sigue en
+`bitacora/2026-11-26_1131_robot-de-notas-la-pagina-de-un-solo-campo-sube-con-iniciar-s.md`,
+con el arreglo del robot y el del aviso de la clave.
+
 #### PENDIENTE
 
-- La prueba a mano en el portal de la Armada y, si entra, el piloto de la
-  277775 otra vez.
-- Que el aviso de `cargar_credenciales()` diga cuál falta: el usuario, la
-  clave o los dos. Va con el próximo cambio de código del robot, con su prueba.
+- Los tres soportes de la 277775, a mano o con el robot arreglado, y el
+  pantallazo final (DS-19).
 - Que Yesid confirme que el «dispensario cartagena» es el Hospital Naval. Si es
   otra entidad, hacen falta su portal, su usuario y su nota.
 - Que la HUS0000551353 esté en «Facturas Conciliadas» del portal de la Armada.

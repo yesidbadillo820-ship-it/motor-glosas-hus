@@ -10,7 +10,8 @@ Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
 2. Por cada factura, en 3 pasadas (el portal exige re-entrar al editor
    para persistir la NC tras subir soportes):
    - PASADA 1: filtra → abre editor (lápiz) → escribe NC → Soportes NC →
-     sube los 3 archivos → click Confirmar (verde) del modal.
+     sube los 3 archivos con «Iniciar subida» y espera verlos «Activo» →
+     click Confirmar (verde) del modal.
    - PASADA 2: vuelve a la grilla → filtra → abre editor de nuevo → reescribe
      la NC (los soportes ya están subidos, no se vuelven a subir) →
      Confirmar (form principal) para PERSISTIR la NC.
@@ -306,6 +307,30 @@ def setup_logging(log_file: Path | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format=fmt, handlers=handlers)
 
 
+def _lo_que_falta_guardado(user: str, password: str, nombre: str) -> str:
+    """El aviso antes de preguntar: dice cuál de los dos falta.
+
+    26-11-2026, Armada: la clave estaba guardada y faltaba el usuario, y el
+    aviso decía «No encontré guardados el usuario y la clave». Parecía que la
+    clave guardada no se iba a usar, y sí se usó.
+    """
+    if not user and not password:
+        return (
+            f"No encontré guardados el usuario y la clave del portal {nombre}.\n"
+            "Escríbalos ahora. La clave no se ve al escribirla y no se guarda en ningún archivo."
+        )
+    if not user:
+        return (
+            f"No encontré guardado el usuario del portal {nombre}. La clave sí está "
+            "guardada, y se usa esa.\nEscriba el usuario. No se guarda en ningún archivo."
+        )
+    return (
+        f"No encontré guardada la clave del portal {nombre}. El usuario sí está "
+        "guardado, y se usa ese.\nEscriba la clave. No se ve al escribirla y no se guarda "
+        "en ningún archivo."
+    )
+
+
 def cargar_credenciales(portal: str = "simed", preguntar: bool | None = None) -> tuple[str, str]:
     """El usuario y la clave del portal, de sus variables de entorno.
 
@@ -321,10 +346,7 @@ def cargar_credenciales(portal: str = "simed", preguntar: bool | None = None) ->
     if preguntar is None:
         preguntar = portal != "simed" and bool(sys.stdin and sys.stdin.isatty())
     if preguntar:
-        print(
-            f"\nNo encontré guardados el usuario y la clave del portal {conf['nombre']}.\n"
-            "Escríbalos ahora. La clave no se ve al escribirla y no se guarda en ningún archivo."
-        )
+        print(f"\n{_lo_que_falta_guardado(user, password, conf['nombre'])}")
         try:
             if not user:
                 user = input("  Usuario: ").strip()
@@ -1278,37 +1300,16 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
 
     iframe = _esperar_iframe_soportes(page)
 
+    # La página de un solo campo sube igual que las otras dos: lo agregado se
+    # queda en cola hasta «Iniciar subida», y solo cuenta lo que sale «Activo».
+    # 26-11-2026, portal de la Armada, nota 338135: esta página confirmaba sin
+    # pulsar «Iniciar subida», después de esperar 25 s un nombre («NC_338135_»)
+    # que las carpetas con el NCDGH no traen. Los tres se quedaron en cola, y el
+    # botón verde dijo «pendiente por cargar soportes obligatorios … CUV, NC, XML».
     file_input = iframe.locator("input[type='file']").first
-    if pantalla == "rta-glosa":
-        subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
-        _confirmar_modal_soportes(page, iframe, nota)
-        _revisar_errores_al_confirmar(page, nota)
-        return "soportes_subidos"
-
-    # Subir los 3 archivos en un solo set (Playwright maneja el batch)
-    archivos = [str(info["pdf"]), str(info["xml"]), str(info["json"])]
-    file_input.set_input_files(archivos)
-
-    # Esperar a que los 3 archivos aparezcan listados o el mensaje OK.
-    # Cualquiera de los dos confirma que la subida terminó.
-    espera_total = 0
-    while espera_total < 25000:
-        page.wait_for_timeout(1000)
-        espera_total += 1000
-        try:
-            # ¿Aparecieron los 3 nombres de archivo en la grilla del modal?
-            count = iframe.locator(f"text=NC_{nota}_").count()
-            if count >= 1:
-                # Esperar un poquito más para que termine la última subida
-                page.wait_for_timeout(2000)
-                logger.info(f"  Subida lista (después de {espera_total // 1000}s)")
-                break
-        except Exception:
-            pass
-    else:
-        logger.info("  (subida tardó >25s, continuando igual)")
-
+    subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
     _confirmar_modal_soportes(page, iframe, nota)
+    _revisar_errores_al_confirmar(page, nota)
     return "soportes_subidos"
 
 
