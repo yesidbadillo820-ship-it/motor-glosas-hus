@@ -4429,6 +4429,16 @@ aquí y pasa a su frente.
       cerraron el 07-10.
     - El bot del GI no toma filas con «#N/A». Para ponérselo hay que darle
       otro Excel de entrada, como el del GI-33-5701-2026, o llenarlo a mano.
+    - **Lo que decidió:** al ofrecerle armar la carpeta GI-33-5531-2026 de
+      COOSALUD aparte de la del Dispensario, contestó «armala con la fecha del
+      pantallazo 07/10».
+      - Se arma en `D:\USUARIO CARTERA\Documents\GI COOSALUD 07-10-2026\`.
+      - El Excel de entrada sale de la copia del control; el control no se
+        toca.
+      - Él pasa al control de Z: las celdas del GI, la fecha y el medio.
+
+      → *Sin preguntar:* en estas facturas, la fecha de notificación es la del
+      pantallazo de cierre, no la que ya traía el control.
 
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-12 · La copia del paquete del GI en Z:.** En julio iba en la carpeta del
