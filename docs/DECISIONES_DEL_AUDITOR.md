@@ -6755,8 +6755,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       paleta de SINAC;
     - la carita en la barra en vez de una esquina fija.
   - *El nombre cambió el mismo día:* desde PN-72 se llama DAN.
-  - *26-11-2026:* Yesid lo quiere más tierno y de cuerpo completo. El boceto
-    espera su aprobación (P-255).
+  - *26-11-2026:* Yesid lo quiso más tierno y de cuerpo completo, y aprobó el
+    boceto el mismo día: desde PN-83 es el dibujo nuevo.
 - **PN-69 · «Marcar radicada» sin respuesta pide el motivo.** Yesid, el
   20-11-2026, a P-238 (F-10 de la revisión del 20-11): «Pedir el motivo
   (Recomendado)». El botón sigue para todo el que puede editar (PN-04; P-192: lo
@@ -7006,6 +7006,29 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(23-11-2026 · chat de ese día · `app/services/respuesta_del_concepto.py` ·
   `bitacora/2026-11-23_1630_la-factura-sale-una-sola-vez-en-la-bandeja.md`)*
+- **PN-83 · DAN, más tierno y de cuerpo completo.** Yesid, el 26-11-2026, con la
+  imagen de un personaje de caricatura: «me gustaria que DAN fuera mas asi mas
+  vomo amigable mas tierno, claro que de cuerpo completo». Con el boceto de los
+  seis estados y la barra: «me gusta DAN, hazlo así».
+  - → *Sin preguntar:* DAN es el del boceto, en `static/glosin.js`:
+    - sigue siendo el robot verde y azul de SINAC (PN-68);
+    - cabeza grande, ojos con dos brillos, mejillas rosadas, los audífonos a los
+      lados, la antena con el corazón y el cuerpo con el suyo;
+    - cada estado tiene su postura y su boca: en reposo, los bracitos abajo;
+      saluda con la mano arriba; piensa mirando hacia arriba; celebra con los dos
+      brazos arriba y estrellitas; preocupado, con las manos juntas, las cejas y
+      la gota; duerme con los ojos cerrados y las zetas;
+    - en la barra de arriba va de cuerpo completo, de 40 px de alto. Antes el
+      recorte solo dejaba ver la cabeza;
+    - en «Analizar» se sienta sobre la caja como antes, del mismo tamaño;
+    - el gorro de Navidad, en diciembre.
+  - *Lo propuso Claude (en el boceto que aprobó):* el dibujo es original; de la
+    imagen se tomó el estilo y no el personaje.
+  - Prueba: `tests/test_frontend/test_glosin_el_robotcito.py`, también en el
+    navegador contra el motor.
+
+  *(26-11-2026 · chat de ese día · `static/glosin.js` ·
+  `bitacora/2026-11-26_1002_dan-mas-tierno-y-de-cuerpo-completo.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11833,6 +11856,7 @@ Claude; nada está aprobado.
   *Mientras tanto:* DAN como está, hasta que Yesid apruebe el boceto o pida
   cambios. *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
+  → *Resuelta el 26-11-2026 (PN-83):* Yesid: «me gusta DAN, hazlo así».
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
