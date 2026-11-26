@@ -70,8 +70,11 @@
     var glosado = 0;
     var aceptado = 0;
     listas.forEach(function (g) {
-      glosado += Number(g.valor) || 0;
-      aceptado += Number(g.aceptado) || 0;
+      // 26-11-2026: las cifras de la carátula del PDF de cada glosa (`papel`), las
+      // mismas que dice el PDF del paquete; las de la ficha, solo si no vinieron.
+      var p = g.papel || { glosado: g.valor, aceptado: g.aceptado };
+      glosado += Number(p.glosado) || 0;
+      aceptado += Number(p.aceptado) || 0;
     });
     // El molde es el mismo de «Marcar radicada» en la Bandeja (V2.correoConLosDatos).
     return V2.correoConLosDatos(plantilla, gi, lasFacturas(listas) || '[sin facturas calificadas LISTO]', glosado, aceptado);

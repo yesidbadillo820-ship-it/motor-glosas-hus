@@ -92,25 +92,32 @@ Ahora el correo que envía el motor, el que muestra la ventana para copiar y la 
 del GI salen de la misma cuenta (`respuesta_del_concepto.valores_del_papel`). Tiene su
 prueba con una factura de cuatro conceptos y $ 10.000 aceptados en uno.
 
+**El primer envío de verdad (26-11, 13:59, PC de cartera).** Yesid puso
+`GLOSAS_CORREO_MODO=real` en el `.env`, reinició el motor y envió la respuesta de la
+HUS0000577566 a FAMISANAR con «Enviar a FAMISANAR» (GI-33-5755-2026). El ZIP que bajó el
+motor lo comprueba:
+- el `.eml` va de glosasydevoluciones@hus.gov.co a las cuatro direcciones de FAMISANAR,
+  sin copias. Lleva el asunto con el GI, el texto de la plantilla y «Valor glosado:
+  $ 523.009. Valor aceptado: $ 0.», igual que la carátula del PDF;
+- el adjunto es `HUS0000577566.pdf` (88.755 bytes), y es el mismo archivo que quedó en
+  SOPORTES;
+- en la constancia, Gmail contestó «200 OK · Gmail lo recibió con el identificador …
+  (SENT)», a las 13:59:45, hora de Colombia;
+- `GI-33-5755-2026.pdf` tiene 37 hojas: la carátula (1 factura, $ 523.009 / $ 0 /
+  $ 523.009) y 36 folios con el GI y la factura al pie.
+
+**«Radicar respuestas por entidad», con las cifras de la carátula (26-11).** Yesid:
+«arregle lo de radicar respuestas por entidad». El correo del paquete sumaba lo de la
+ficha de cada glosa lista. Ahora cada glosa del paquete trae `papel`: lo glosado y lo
+aceptado de la carátula de su PDF, con la misma cuenta del correo de la Bandeja. La
+pantalla suma eso, y la tabla sigue mostrando lo de la ficha. Lo que cuesta, medido:
+una consulta para todo el paquete, y 3 por cada glosa que tenga conceptos (unos 1,4 ms
+cada una en la prueba). Las que no tienen conceptos no consultan nada más.
+
 #### PENDIENTE
-- Crear, con la cuenta del buzón, la aplicación del motor en Google Cloud. Si Google no
-  deja, sistemas lo habilita una vez.
-- Correr `AUTORIZAR_CORREO_GLOSAS.cmd` y hacer el piloto con «Enviar una prueba al buzón».
 - Borrar del `.env` el renglón `GLOSAS_CORREO_CLAVE=` que se guardó el 26-11: no sirve, y
   es una clave escrita a la vista.
-- La orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic (P-258).
-- Que Yesid mire en la carátula del PDF de la prueba el «Valor aceptado». Si no es $ 0, el
-  correo de prueba tenía la cifra mala, que es lo que se arregló.
-- «Radicar respuestas por entidad» todavía suma lo de la ficha para el correo del paquete.
-  Hay que pasarla a la misma cuenta, midiendo antes con un paquete grande (una consulta
-  por glosa).
 - El piloto con «Enviar una prueba al buzón» y una glosa de verdad.
-- La orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic (P-258).
-- Que Yesid mire en la carátula del PDF de la prueba el «Valor aceptado». Si no es $ 0, el
-  correo de prueba tenía la cifra mala, que es lo que se arregló.
-- «Radicar respuestas por entidad» todavía suma lo de la ficha para el correo del paquete.
-  Hay que pasarla a la misma cuenta, midiendo antes con un paquete grande (una consulta
-  por glosa).
 
 #### LO QUE SIGUE
 - Con la clave puesta y el PR fusionado: el piloto, en el PC, con la HUS0000577566 u otra

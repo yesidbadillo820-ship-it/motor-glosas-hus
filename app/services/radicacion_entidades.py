@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 from urllib.parse import urlsplit, urlunsplit
 
-from app.models.db import GlosaRecord, RadicacionEpsRecord
+from app.models.db import ConceptoGlosaRecord, GlosaRecord, RadicacionEpsRecord
 
 FICHA = (
     Path(__file__).resolve().parents[2]
@@ -665,6 +665,7 @@ def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
             "en_el_libro": libro.get(g.id),
         }
 
+    listas = [g for g in calificadas if not libro.get(g.id)]
     return {
         "entidad": entidad,
         "canal": canal_de_un_grupo(
@@ -674,5 +675,36 @@ def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
         ),
         "tope": TOPE_DEL_LOTE,
         "glosas": [_fila(g) for g in glosas],
-        "listas": [_fila(g) for g in calificadas if not libro.get(g.id)],
+        "listas": [dict(_fila(g), papel=papel) for g, papel in zip(listas, _papeles(db, listas))],
     }
+
+
+def _papeles(db, glosas: list) -> list[dict[str, float]]:
+    """Lo glosado y lo aceptado que dice la carátula del PDF de cada glosa del paquete
+    (`respuesta_del_concepto.valores_del_papel`), para el correo.
+
+    26-11-2026, Yesid: «arregle lo de radicar respuestas por entidad». El correo del
+    paquete sumaba lo de la ficha de cada glosa. Los PDF del paquete suman concepto por
+    concepto (MG-27), y si un concepto aceptaba plata, el correo decía otra cifra. La
+    cuenta de los conceptos se hace solo para las glosas que los tienen: se averigua
+    cuáles en una sola consulta, y las demás usan lo de su ficha sin consultar nada."""
+    if not glosas:
+        return []
+    from app.services.respuesta_del_concepto import valores_del_papel
+
+    con_conceptos = {
+        gid
+        for (gid,) in db.query(ConceptoGlosaRecord.glosa_id)
+        .filter(ConceptoGlosaRecord.glosa_id.in_([g.id for g in glosas]))
+        .distinct()
+    }
+    salida = []
+    for g in glosas:
+        if g.id in con_conceptos:
+            v = valores_del_papel(db, g)
+            salida.append({"glosado": v.objetado, "aceptado": v.aceptado})
+        else:
+            salida.append(
+                {"glosado": float(g.valor_objetado or 0), "aceptado": float(g.valor_aceptado or 0)}
+            )
+    return salida

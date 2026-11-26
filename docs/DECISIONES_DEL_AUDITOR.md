@@ -10907,6 +10907,16 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
       motor entra al buzón.
 
     **Yesid escogió B el mismo 26-11-2026: «B. No activarla».** Queda en PN-86.
+  - *Lo que pasó después, el mismo 26-11 (hechos, no decisiones nuevas):*
+    - 13:01, la autorización de Google en el PC: «[OK] Listo»;
+    - 13:06, la prueba al buzón con la HUS0000577566: llegó, con «[PRUEBA]», el texto y el
+      PDF;
+    - 13:59, Yesid puso `GLOSAS_CORREO_MODO=real` y envió de verdad la respuesta de la
+      HUS0000577566 a FAMISANAR (GI-33-5755-2026), con el clic y la pregunta de antes.
+      Gmail la recibió (200 OK, SENT). La carpeta del GI quedó con la constancia, el
+      `.eml` y el PDF;
+    - P-258 queda resuelto en lo que preguntaba: el motor envía desde el buzón (PN-85,
+      PN-86), con el clic del gestor y solo con `GLOSAS_CORREO_MODO=real`.
 
   *Mientras tanto:* el gestor envía el correo y adjunta la evidencia (PN-84).
   *(26-11-2026 · chat de ese día · decide Yesid ·

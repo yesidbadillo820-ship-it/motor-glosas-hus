@@ -117,3 +117,75 @@ def test_una_glosa_sin_conceptos_sigue_con_lo_de_la_ficha(db, libro):  # noqa: F
     db.commit()
     v = rdc.valores_del_papel(db, libro)
     assert (v.objetado, v.aceptado, v.por_conceptos) == (95000.0, 2500.0, False)
+
+
+# ─── «Radicar respuestas por entidad» (Yesid, 26-11-2026: «arregle lo de radicar
+#     respuestas por entidad») ───────────────────────────────────────────────
+
+
+def _lote_de_famisanar(db, glosa):  # noqa: F811
+    from app.services.bandeja_glosas import _entidad
+    from app.services.radicacion_entidades import lote
+
+    return lote(db, YO, _entidad(glosa), "todas")
+
+
+def test_el_paquete_trae_las_cifras_de_la_caratula_de_cada_pdf(db, contestada):  # noqa: F811
+    contestada.veredicto_radicar = "LISTO"
+    db.commit()
+    listas = _lote_de_famisanar(db, contestada)["listas"]
+    fila = next(f for f in listas if f["id"] == contestada.id)
+    assert fila["papel"] == {"glosado": 95000.0, "aceptado": 10000.0}
+    # Lo de la ficha sigue igual en su sitio: la tabla no cambia.
+    assert (fila["valor"], fila["aceptado"]) == (95000.0, 0.0)
+
+
+def test_una_glosa_sin_conceptos_lleva_lo_de_su_ficha_sin_consultar_mas(db):  # noqa: F811
+    from sqlalchemy import event
+
+    from app.models.db import GlosaRecord
+    from app.services.radicacion_entidades import _papeles
+
+    glosas = []
+    for i in range(20):
+        g = GlosaRecord(
+            eps="FAMISANAR EPS", tercero_nit="830003564-7", factura=f"HUS00009988{i:02d}",
+            codigo_glosa="TA0201", valor_objetado=1000 * (i + 1), valor_aceptado=100,
+            etapa="INICIAL", estado="RADICADA", workflow_state="RADICADA", veredicto_radicar="LISTO",
+            dictamen="<p>ESE HUS NO ACEPTA LA GLOSA.</p>",
+        )  # fmt: skip
+        db.add(g)
+        glosas.append(g)
+    db.commit()
+    # Como las trae `lote`: recién leídas de la base (no vencidas por el commit).
+    glosas = (
+        db.query(GlosaRecord)
+        .filter(GlosaRecord.factura.like("HUS00009988%"))
+        .order_by(GlosaRecord.factura)
+        .all()
+    )
+    consultas = []
+    motor = db.get_bind()
+
+    def contar(*_a, **_k):
+        consultas.append(1)
+
+    event.listen(motor, "before_cursor_execute", contar)
+    try:
+        papeles = _papeles(db, glosas)
+    finally:
+        event.remove(motor, "before_cursor_execute", contar)
+    assert len(consultas) == 1, "una sola consulta para saber cuáles tienen conceptos"
+    assert papeles[4] == {"glosado": 5000.0, "aceptado": 100.0}
+
+
+def test_la_pantalla_suma_las_cifras_de_la_caratula():
+    from pathlib import Path
+
+    pantalla = (
+        Path(__file__).resolve().parents[2] / "static" / "v2" / "v2-radicacion.js"
+    ).read_text(encoding="utf-8")
+    i = pantalla.index("function conLosDatos(")
+    f = pantalla[i : pantalla.index("\n  }\n", i)]
+    assert "var p = g.papel || { glosado: g.valor, aceptado: g.aceptado };" in f
+    assert "glosado += Number(p.glosado) || 0;" in f and "aceptado += Number(p.aceptado) || 0;" in f
