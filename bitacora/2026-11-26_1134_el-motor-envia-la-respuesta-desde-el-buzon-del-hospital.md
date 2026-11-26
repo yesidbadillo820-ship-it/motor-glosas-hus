@@ -54,9 +54,27 @@ el buzón y el número registrado es de sistemas. Se le dieron dos salidas (P-25
 - **B.** No activarla, y que el motor pida permiso a Google una sola vez. Sistemas lo
   habilita una vez y hay que cambiar cómo el motor entra al buzón.
 
+**Yesid escogió B: «B. No activarla» (PN-86).** Quedó hecho:
+- el motor envía con la API de Gmail y la autorización de Google, con el permiso de solo
+  enviar (`gmail.send`). No puede leer el buzón;
+- la autorización se da una sola vez con `tools/AUTORIZAR_CORREO_GLOSAS.cmd`, en el PC del
+  motor y con la sesión normal. Se abre Chrome, se escoge glosasydevoluciones@ y se pulsa
+  «Permitir». Queda en `C:\motor-glosas\gmail_glosas.json`, fuera del repositorio, y el
+  motor la toma sin reiniciarse;
+- si quien acepta no es glosasydevoluciones@, el bot no guarda nada y retira ese permiso;
+- si se cambia la clave del buzón, Google retira el permiso: el motor lo dice y se vuelve
+  a correr el bot;
+- la guía, con los pasos de Google Cloud (el proyecto, la API de Gmail y el ID de cliente
+  de escritorio), está en `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`;
+- se probó contra un Google falso: 57 pruebas del envío y 11 del bot.
+
 #### PENDIENTE
-- Que Yesid escoja A o B (con sistemas). Con A: crear la contraseña de aplicación y
-  ponerla en `GLOSAS_CORREO_CLAVE`. Con B: el cambio en el motor.
+- Crear, con la cuenta del buzón, la aplicación del motor en Google Cloud. Si Google no
+  deja, sistemas lo habilita una vez.
+- Correr `AUTORIZAR_CORREO_GLOSAS.cmd` y hacer el piloto con «Enviar una prueba al buzón».
+- Borrar del `.env` el renglón `GLOSAS_CORREO_CLAVE=` que se guardó el 26-11: no sirve, y
+  es una clave escrita a la vista.
+- La orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic (P-258).
 - El piloto con «Enviar una prueba al buzón» y una glosa de verdad.
 - La orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic (P-258).
 
@@ -84,3 +102,8 @@ el buzón y el número registrado es de sistemas. Se le dieron dos salidas (P-25
   respondida en `tests/test_frontend/navegador/motor_de_la_bandeja.py`
   (`BANDEJA_CON_CORREO`).
 - Docs: `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`; PN-85 y P-258 en el registro.
+- PN-86: `envio_de_la_respuesta.py` (`AutorizacionDeGoogle`, `leer_la_autorizacion`,
+  `entregar_por_google`, `entregar`), `tools/autorizar_correo_glosas.py`,
+  `tools/AUTORIZAR_CORREO_GLOSAS.cmd`, `GLOSAS_CORREO_CREDENCIALES` en `config.py`,
+  `gmail_glosas.json` y `client_secret_*.json` en `.gitignore`, el Google falso en
+  `tests/correo_falso.py` y `tests/test_tools/test_autorizar_correo_glosas.py`.

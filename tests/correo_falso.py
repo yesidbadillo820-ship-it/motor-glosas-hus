@@ -1,4 +1,8 @@
-"""Un servidor de correo de mentiras, para probar el envío del motor sin Gmail (P-258).
+"""Un servidor de correo y un Google de mentiras, para probar el envío del motor sin
+Gmail (P-258, PN-85, PN-86). Abajo, `ServidorDeGoogleFalso`: el permiso, el envío por la
+API de Gmail y el retiro del permiso, con la llave PKCE comprobada.
+
+El servidor de correo:
 
 Habla el mismo protocolo que Gmail en el puerto 587: saluda, ofrece STARTTLS, después
 pide la clave (AUTH PLAIN) y recibe el correo. Lo que recibe queda en `recibidos`, con
@@ -19,11 +23,15 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
+import http.server
 import ipaddress
+import json
 import socket
 import socketserver
 import ssl
 import threading
+import urllib.parse
 from pathlib import Path
 
 USUARIO = "buzon@prueba.local"
@@ -233,3 +241,146 @@ def puerto_cerrado() -> int:
     puerto = s.getsockname()[1]
     s.close()
     return puerto
+
+
+# ─── Google de mentiras (PN-86): el permiso, el envío y el retiro del permiso ──
+
+CLIENTE_ID = "cliente-de-prueba.apps.googleusercontent.com"
+CLIENTE_SECRETO = "secreto-del-cliente-de-prueba"
+PERMISO_DURADERO = "permiso-duradero-de-prueba"
+PERMISO_DE_UN_RATO = "permiso-de-un-rato-de-prueba"
+CODIGO = "codigo-de-prueba"
+ALCANCE = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.send"
+
+
+def id_token_de(correo: str) -> str:
+    """Un id_token con el correo de quien aceptó (sin firma de verdad)."""
+
+    def parte(d: dict) -> str:
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+
+    return f"{parte({'alg': 'RS256'})}.{parte({'email': correo, 'email_verified': True})}.firma"
+
+
+class ServidorDeGoogleFalso:
+    """Atiende /token, /revoke y el envío de Gmail en 127.0.0.1, como Google.
+
+    Uso: `with ServidorDeGoogleFalso() as g:` … `g.url_token`, `g.url_enviar`,
+    `g.enviados` (los .eml recibidos), `g.revocados`."""
+
+    def __init__(self, *, cuenta: str = "glosasydevoluciones@hus.gov.co") -> None:
+        self.cuenta_que_acepta = cuenta
+        self.alcance_que_da = ALCANCE
+        self.permiso_que_da = PERMISO_DURADERO
+        self.reto: str | None = None
+        self.enviados: list[bytes] = []
+        self.revocados: list[str] = []
+        self.pedidos_de_permiso = 0
+        self.responder_envio: tuple[int, dict] | None = None
+        self.cortar_envio = False
+        self.vencido_una_vez = False
+        falso = self
+
+        class _Manejador(http.server.BaseHTTPRequestHandler):
+            def _json(self, estado: int, datos: dict) -> None:
+                cuerpo = json.dumps(datos).encode()
+                self.send_response(estado)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(cuerpo)))
+                self.end_headers()
+                self.wfile.write(cuerpo)
+
+            def do_POST(self) -> None:  # noqa: N802
+                largo = int(self.headers.get("Content-Length") or 0)
+                crudo = self.rfile.read(largo)
+                if self.path == "/token":
+                    f = {k: v[0] for k, v in urllib.parse.parse_qs(crudo.decode()).items()}
+                    if (f.get("client_id"), f.get("client_secret")) != (
+                        CLIENTE_ID,
+                        CLIENTE_SECRETO,
+                    ):
+                        return self._json(401, {"error": "invalid_client"})
+                    if f.get("grant_type") == "refresh_token":
+                        falso.pedidos_de_permiso += 1
+                        if f.get("refresh_token") != PERMISO_DURADERO:
+                            return self._json(
+                                400,
+                                {
+                                    "error": "invalid_grant",
+                                    "error_description": "Token has been expired or revoked.",
+                                },
+                            )
+                        return self._json(
+                            200,
+                            {
+                                "access_token": PERMISO_DE_UN_RATO,
+                                "expires_in": 3599,
+                                "token_type": "Bearer",
+                            },
+                        )
+                    if f.get("grant_type") == "authorization_code":
+                        verificador = f.get("code_verifier", "")
+                        reto = (
+                            base64.urlsafe_b64encode(hashlib.sha256(verificador.encode()).digest())
+                            .decode()
+                            .rstrip("=")
+                        )
+                        if f.get("code") != CODIGO or (falso.reto and reto != falso.reto):
+                            return self._json(400, {"error": "invalid_grant"})
+                        if not f.get("redirect_uri", "").startswith("http://127.0.0.1:"):
+                            return self._json(400, {"error": "redirect_uri_mismatch"})
+                        datos = {
+                            "access_token": PERMISO_DE_UN_RATO,
+                            "expires_in": 3599,
+                            "scope": falso.alcance_que_da,
+                            "id_token": id_token_de(falso.cuenta_que_acepta),
+                        }
+                        if falso.permiso_que_da:
+                            datos["refresh_token"] = falso.permiso_que_da
+                        return self._json(200, datos)
+                    return self._json(400, {"error": "unsupported_grant_type"})
+                if self.path == "/revoke":
+                    f = {k: v[0] for k, v in urllib.parse.parse_qs(crudo.decode()).items()}
+                    falso.revocados.append(f.get("token", ""))
+                    return self._json(200, {})
+                if self.path == "/gmail/v1/users/me/messages/send":
+                    if (
+                        self.headers.get("Authorization") != f"Bearer {PERMISO_DE_UN_RATO}"
+                        or falso.vencido_una_vez
+                    ):
+                        falso.vencido_una_vez = False
+                        return self._json(
+                            401, {"error": {"code": 401, "message": "Invalid Credentials"}}
+                        )
+                    if falso.cortar_envio:
+                        self.close_connection = True
+                        return
+                    if falso.responder_envio:
+                        return self._json(*falso.responder_envio)
+                    raw = json.loads(crudo)["raw"]
+                    falso.enviados.append(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
+                    return self._json(
+                        200, {"id": "18c0prueba", "threadId": "18c0prueba", "labelIds": ["SENT"]}
+                    )
+                self._json(404, {"error": "not_found"})
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        self._servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Manejador)
+        self._servidor.daemon_threads = True
+        self.puerto = self._servidor.server_address[1]
+        base = f"http://127.0.0.1:{self.puerto}"
+        self.url_token = base + "/token"
+        self.url_revocar = base + "/revoke"
+        self.url_enviar = base + "/gmail/v1/users/me/messages/send"
+        self.url_autorizar = base + "/o/oauth2/v2/auth"
+        self._hilo = threading.Thread(target=self._servidor.serve_forever, daemon=True)
+
+    def __enter__(self) -> "ServidorDeGoogleFalso":
+        self._hilo.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._servidor.shutdown()
+        self._servidor.server_close()

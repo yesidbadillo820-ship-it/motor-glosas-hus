@@ -7116,6 +7116,29 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(26-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
   `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md` ·
   `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
+- **PN-86 · El buzón no lleva verificación en dos pasos: el motor entra con la
+  autorización de Google.** Yesid, el 26-11-2026, preguntó si la verificación era
+  obligatoria: «varios gestores usan este correo y ese numero es de sistemas y para
+  no tener que estar molestando a los de sistemas». Con las dos salidas delante
+  (P-258), escogió: «B. No activarla».
+  - → *Sin preguntar:* el motor envía con la API de Gmail, con el permiso de solo
+    enviar (`gmail.send`), y no con una contraseña de aplicación:
+    - la autorización se da una sola vez en el PC del motor
+      (`tools/AUTORIZAR_CORREO_GLOSAS.cmd`): Google pregunta si deja que el motor
+      envíe correos desde el buzón, y se acepta;
+    - lo que queda es una credencial fuera del repositorio
+      (`C:\motor-glosas\gmail_glosas.json`). No se lee, no se sube y no sale en la
+      pantalla;
+    - si se cambia la clave del buzón, Google retira la autorización y hay que darla
+      otra vez con el mismo bot.
+  - *Lo propuso Claude:* pedir solo el permiso de enviar, no el de leer el buzón, y
+    que el bot no guarde nada si quien autoriza no es glosasydevoluciones@hus.gov.co.
+  - La contraseña de aplicación (PN-85) sigue sirviendo para otro buzón que sí tenga
+    la verificación en dos pasos. Si están las dos, manda la autorización de Google.
+
+  *(26-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
+  `tools/autorizar_correo_glosas.py` · `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md` ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10818,6 +10841,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
       desde el PC del motor). Hace falta una aplicación de Google dentro de la cuenta
       del hospital, que normalmente habilita sistemas una vez, y un cambio en cómo el
       motor entra al buzón.
+
+    **Yesid escogió B el mismo 26-11-2026: «B. No activarla».** Queda en PN-86.
 
   *Mientras tanto:* el gestor envía el correo y adjunta la evidencia (PN-84).
   *(26-11-2026 · chat de ese día · decide Yesid ·
