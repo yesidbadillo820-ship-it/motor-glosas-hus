@@ -67,11 +67,36 @@ hoja INICIAL: la copia del control de Z: que se sacó el 11-11 a las 17:07.
   entrada propio, como el del GI-33-5701-2026, en otra carpeta para no rehacer
   el PDF del Dispensario (P-11).
 
+**La carpeta, con la fecha del pantallazo (26-11).** Yesid: «armala con la
+fecha del pantallazo 07/10». Se le dio un bloque para el PC (P-11):
+- Un script copia de la copia del control (`GI NOVIEMBRE 11-11-2026\CONTROL\09
+  SEPTIEMBRE.xlsx`) los renglones de las 9, tal cual. Deja vacíos el GI, la
+  fecha y el medio, y agrega la fila del control. Si una factura no está una
+  sola vez, o no es de COOSALUD o de YESID, no arma nada.
+- `armar_gi_notificacion.py` corre con `--gi-coosalud GI-33-5531-2026`,
+  `--raiz "D:\USUARIO CARTERA\Documents\GI COOSALUD 07-10-2026"` y
+  `--buscar-tambien` sobre `CIERRES VCO 07-10-2026`. La carpeta del Dispensario
+  (`Documents\GI-33-5531-2026`) no se toca.
+- Queda:
+  - `GI COOSALUD 07-10-2026\GI-33-5531-2026\SOPORTES` con los 9 pantallazos;
+  - el PDF de 10 hojas;
+  - `9 FACTURAS COOSALUD 07-10-2026_GI.xlsx`, con el GI, el 07/10/2026,
+    PLATAFORMA y la fila del control, para pasar las celdas al control de Z:.
+- Se probó con un control y carpetas simulados:
+  - las 9 quedaron con GI-33-5531-2026, 07/10/2026 y PLATAFORMA;
+  - el PDF del Dispensario y el control siguieron intactos;
+  - el pantallazo de la HUS545287, que estaba en la misma carpeta, no entró.
+
 #### PENDIENTE
 
-- P-11: si se les arma la carpeta GI-33-5531-2026 de COOSALUD (aparte de la
-  del Dispensario) y qué fecha de notificación va: la del control (24/09) o
-  la del pantallazo (07/10). La décima del grupo es la HUS0000545287.
+- Que Yesid corra el bloque y suba la salida: 9 con evidencia y «OK: 9
+  paginas».
+- Que pase las celdas al control de Z:. Allí la fecha dice hoy 24/09/2026 y
+  va 07/10/2026.
+- La copia de la carpeta en Z:, en la carpeta de COOSALUD del mes de la
+  respuesta (octubre). Va cuando él lo pida.
+- La HUS0000545287, la décima del grupo, no se incluyó: no estaba en su
+  lista.
 
 #### LO QUE SIGUE
 
