@@ -4062,7 +4062,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       proponen aceptar se cambian.
   *(24-11-2026 y 26-11-2026 · chats de esos días ·
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
-  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
+  `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`)*
 - **MG-26 · En las glosas CL va la respuesta de la médica, también en el MASIVO y en
   lo que se le entrega a la entidad.** Yesid, 25-11-2026, con el trámite de objeción
   de DGH de la HUS0000574652 (SURA ARL): «como es CL las medicas dan su propia
@@ -10843,8 +10844,40 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     - Salió en la HUS0000576192, en la Rx de tórax: el recuadro «LA CUENTA DE LA
       TARIFA FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR» terminaba en «El motor no
       recomienda defender el 100 %».
-  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
-  *(24-11-2026 · decide Yesid)*
+    - *Cómo quedó (lo aplicó Claude el 26-11-2026; las palabras nuevas las propuso
+      Claude):*
+      - **El reparto por dosis** (los soportes prueban menos dosis que las
+        facturadas) ya no acepta las que faltan ni pone RE9801. El escrito dice
+        cuántas prueban los soportes y que el hospital verificará las restantes en el
+        registro de administración y lo pondrá a disposición de la entidad en la mesa
+        de conciliación. La cuenta va en un aviso «LO DECIDE EL AUDITOR», que no frena.
+      - **Los tres casos que el motor aceptaba solo, con RE9702:** el procedimiento
+        que no corresponde al sexo registrado, la fecha de egreso anterior a la de
+        ingreso y el tope SOAT que la entidad dice que no se agotó. Ahora el escrito
+        dice qué verificará el hospital y lo lleva a la mesa de conciliación, con
+        RE9901 y la recomendación REVISAR. El aviso le dice al auditor qué encontró
+        el motor. La corrección de la factura (nota crédito, refacturación o cobrarle
+        a la aseguradora) la decide él.
+      - **La IA** ya no aprende la «aceptación parcial estratégica»: solo puede
+        recomendar defender o revisar. Si igual escribe que el hospital acepta, o
+        pide ACEPTAR_*, y nadie escribió nada en «Valor aceptado», el escrito queda NO
+        LISTO y la recomendación pasa a REVISAR con $ 0 aceptados.
+      - **La recomendación de la tarifa** (lo facturado pasa lo pactado) ya no dice
+        «Aceptar parcial» ni sugiere una nota crédito interna: dice REVISAR, o
+        defender íntegro. El auditor previo ya no le dice a la IA «aceptar
+        parcialmente el excedente».
+      - **El escrito que todavía ofrece reconocer el valor** (la oración de antes, o
+        «RECONOCERÁ LO QUE CORRESPONDA», «RECONOCERÁ EL VALOR CORRECTO», «HARÁ EL
+        AJUSTE», «SE ACEPTARÁ») queda NO LISTO, igual que el que no trae la oración.
+      - **La batería de la IA** (`tools/generar_bateria_ia_masiva.py`,
+        `tools/generar_bateria_ia_limite.py` y `tools/bateria_ia_casos_3.json`) pide
+        la oración nueva y marca la vieja como falla.
+      - **No se tocó:** lo que acepta el auditor (los botones, «Valor aceptado» y lo
+        que aceptan las médicas en una CL). Tampoco la sugerencia de la mesa de
+        conciliación, que es P-260.
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
+  `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`
+  *(24-11-2026 y 26-11-2026 · decide Yesid)*
 
 - **P-252 · PROTEGER: ¿la ficha pasa de correo al portal GENESIS?** Salió de la
   HUS0000574344. La ficha de su NIT («CAJACOPI EPS S.A.S.», OT-13) dice CORREO, a
@@ -11026,6 +11059,18 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_1105_el-buzon-de-glosas-al-motor-queda-para-despues.md`)*
+- **P-260 · La sugerencia de la mesa de conciliación todavía puede decir «Aceptar en
+  parte».** Salió al quitar del motor lo que proponía aceptar (P-251, MG-25). La
+  sugerencia la pidió Yesid el 06-10-2026, con la mesa de S.O.S. abierta: «que le
+  sugiera al gestor si debe aceptar o no debe aceptar»
+  (`app/services/sugerencia_mesa.py`). Si lo facturado pasa lo pactado, sugiere
+  «Aceptar solo $ …». Si la glosa ya se aceptó en el trámite, sugiere «Aceptar».
+  - *Mientras tanto:* se queda como está. Es la conciliación, no la respuesta a la
+    glosa, y no llena ningún valor ni cambia el acta: lo escribe el gestor.
+  - Lo que falta saber: si MG-25 también vale para la mesa, o si allá el motor sigue
+    sugiriendo.
+  `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`
+  *(26-11-2026 · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
