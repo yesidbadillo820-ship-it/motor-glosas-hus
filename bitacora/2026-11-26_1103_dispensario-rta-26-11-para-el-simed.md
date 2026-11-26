@@ -160,13 +160,31 @@ revisaba el nuevo y decía OK. Es el error que deja la nota mal radicada
   la factura. Si la grilla tiene menos objeciones, para en la última que
   existe.
 
+**La HUS0000577433 «según el SIMED» (26-11, 13:35 a 13:40).** Salió OK en
+4,5 minutos:
+- el robot comparó las 10 objeciones con la grilla, y las 10 eran de $13.871.
+  El supuesto quedó confirmado así, contra el portal, sin la foto: si una no
+  hubiera cuadrado, el robot no habría enviado la factura;
+- el portal dijo «Registro de respuesta a glosa completado», y quedó el
+  pantallazo `HUS577433_20261126_133958.png`.
+
+**Lote cerrado: 41 de 41 con pantallazo de cierre (DS-19).**
+
+**El GI.** Se le dio el comando de la carpeta, como el 23-11 (G-53):
+- pide el número del GI al correrlo (DS-20: lo da Yesid). Si no tiene la forma
+  GI-33-NNNN-2026, o si ya existe una carpeta con ese GI, no hace nada;
+- copia a `D:\USUARIO CARTERA\Documents\<GI>\SOPORTES\` el último pantallazo
+  de cada factura, con el nombre que les pone el robot. Se renombran solo si
+  lo pide (P-242);
+- arma `<GI>.pdf` con `evidencias_a_pdf.py --gi`, con la carátula y, al pie de
+  cada hoja, el GI y la factura.
+
+Como el 23-11, no escribe el GI en el control del mes de Cartera.
+
 #### PENDIENTE
 
-- **La HUS0000577433 con el Excel «según el SIMED»**, con el navegador a la
-  vista. Si no sale OK, hace falta la foto
-  `debug_screenshots\132406_objetado_no_cuadra_1.png`.
-- **El número de GI** del lote (DS-20). El lote queda cerrado cuando `EVIDENCIA`
-  tenga un pantallazo por cada una de las 41 facturas (DS-19).
+- **El número del GI y la salida del comando de la carpeta.** Con eso, anotar
+  aquí el GI.
 - Que el robot de notas reconozca como subidos los archivos que quedan en la
   lista de la ventanita con su tamaño (`estado_de_la_cola()`). Hace falta un
   volcado de la ventanita justo después de subir; sin eso, no se toca.
