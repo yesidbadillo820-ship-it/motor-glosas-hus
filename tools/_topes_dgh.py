@@ -60,7 +60,14 @@ from dataclasses import dataclass
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from _cruce_dgh import COLUMNAS_DGH_SERVICIOS, LineaDgh, factura_larga, norm_header
+from _cruce_dgh import (
+    COLUMNAS_DGH_SERVICIOS,
+    LineaDgh,
+    factura_larga,
+    norm_desc,
+    norm_header,
+    variantes_codigo,
+)
 from _dinero import a_entero, a_texto
 
 # El Manual Único (Res. 2284): con él se sabe si existe la glosa de la otra
@@ -110,6 +117,8 @@ AVISO_DOS_VECES = "GLOSADO DOS VECES"
 AVISO_AJUSTADO = "VALOR AJUSTADO POR EL COPAGO"
 AVISO_COMPLETADO = "COMPLETADO POR EL COPAGO"
 AVISO_COMPLETADO_DOBLE = "COMPLETADO POR LA GLOSA REPETIDA"
+AVISO_TOPE = "VALOR AJUSTADO A LO FACTURADO"
+AVISO_COMPLETADO_TOPE = "COMPLETADO POR EL TOPE DEL SERVICIO"
 MARCA_COMPLETADO = "se completa en este servicio para cuadrar con la glosa"
 
 
@@ -287,6 +296,9 @@ def aplicar_dobles(
     for factura, suyas in servicios.items():
         for x in suyas:
             lineas[(factura, str(x.codigo or "").strip())][int(x.valor or 0)] += 1
+    # 0. El mismo servicio puede estar en el DGH con dos códigos: lo que sobra
+    #    de uno pasa al otro antes de contar (DGH-19 cuenta por servicio).
+    _repartir_entre_hermanos(registros, trazas, servicios, lineas)
     # 1. La misma glosa repetida.
     grupos: dict[tuple[str, str, str, int], list[int]] = defaultdict(list)
     for p, r in enumerate(registros):
@@ -346,6 +358,85 @@ def aplicar_dobles(
 
 def _glosa_de(registro: dict) -> str:
     return str(registro.get("CRNCONOBJ") or "").strip().upper()
+
+
+def _repartir_entre_hermanos(
+    registros: list[dict],
+    trazas: list[dict],
+    servicios: dict[str, list[LineaDgh]],
+    lineas: dict[tuple[str, str], Counter],
+) -> None:
+    """El paso 0 de `aplicar_dobles`: lo que sobra de un código pasa a otro
+    código de la misma factura con renglones libres de ese valor: primero el
+    que nombra la entidad en su texto, y si no, el mismo servicio con otro
+    código (el mismo nombre en el DGH).
+
+    DGH-19 cuenta por servicio, y el DGH puede tener el mismo servicio con dos
+    códigos. En la HUS0000580615 (FAMISANAR 23-NOV, 26-11-2026) la APLICACION
+    DE CRIOPRECIPITADOS de $65.800 está dos veces con 912003S1 y una con
+    912005S1. FAMISANAR la glosó seis veces y el cruce las puso todas en el
+    912005S1, así que la regla sacaba cinco, cuando el servicio está facturado
+    tres veces. Ahora quedan tres, una en cada renglón, y salen tres. En la
+    HUS0000580254 FAMISANAR glosó tres DICLOFENACO con su código U19934768-18,
+    que está tres veces en la factura, y el cruce las puso en el 32375-3 (el
+    nombre se parecía más): ahora van a su código.
+
+    Cambia el SLNSERPRO de los que pasan, y su traza lo dice.
+    """
+    nombre: dict[tuple[str, str], str] = {}
+    por_nombre: dict[tuple[str, str], list[str]] = defaultdict(list)
+    codigos: dict[str, list[tuple[str, set[str]]]] = defaultdict(list)
+    for factura, suyas in servicios.items():
+        for x in suyas:
+            codigos[factura].append((str(x.codigo or "").strip(), x.codigos))
+        for x in suyas:
+            codigo = str(x.codigo or "").strip()
+            if not codigo or (factura, codigo) in nombre:
+                continue
+            nombre[(factura, codigo)] = norm_desc(x.descripcion)
+            por_nombre[(factura, nombre[(factura, codigo)])].append(codigo)
+    grupos: dict[tuple[str, str, str, int], list[int]] = defaultdict(list)
+    for p, r in enumerate(registros):
+        codigo = str(r.get("SLNSERPRO") or "").strip()
+        if codigo:
+            grupos[(str(r["CRNCXC"]), codigo, _glosa_de(r), int(r["CROVALOBJ"] or 0))].append(p)
+    usados = {clave: len(posiciones) for clave, posiciones in grupos.items()}
+    for (factura, codigo, glosa, valor), posiciones in list(grupos.items()):
+        hay = lineas[(factura, codigo)].get(valor, 0)
+        servicio = nombre.get((factura, codigo), "")
+        if valor <= 0 or not hay or len(posiciones) <= hay:
+            continue
+        sobran = posiciones[hay:]
+
+        def mover(p: int, otro: str, porque: str) -> bool:
+            if otro == codigo or lineas[(factura, otro)].get(valor, 0) <= usados.get(
+                (factura, otro, glosa, valor), 0
+            ):
+                return False
+            registros[p]["SLNSERPRO"] = otro
+            trazas[p]["cod_dgh"] = otro
+            _agregar_aviso(
+                trazas[p],
+                f"pasa al {otro}, {porque}: el {codigo} ya tiene {hay} glosa(s) {glosa} por "
+                f"{_pesos(valor)}, una por renglón facturado (DGH-19 cuenta por servicio)",
+            )
+            usados[(factura, otro, glosa, valor)] = usados.get((factura, otro, glosa, valor), 0) + 1
+            usados[(factura, codigo, glosa, valor)] -= 1
+            return True
+
+        for p in list(sobran):
+            dicho = variantes_codigo(trazas[p].get("cod_entidad") if p < len(trazas) else "")
+            for otro, suyos in codigos[factura] if dicho else ():
+                if dicho & suyos and mover(p, otro, "el código que nombra la entidad"):
+                    sobran.remove(p)
+                    break
+        for otro in por_nombre[(factura, servicio)] if servicio else ():
+            for p in list(sobran):
+                if not mover(
+                    p, otro, "el mismo servicio con otro código en el DGH y por el mismo valor"
+                ):
+                    break
+                sobran.remove(p)
 
 
 def _con_otro_codigo(
@@ -493,12 +584,14 @@ def completar_los_dobles(
         # en otro, hasta lo que paga la EPS (el renglón nuevo, solo).
         libre_total = {k: vale[k] - objetado[k] for k in vale}
         libre_eps = {k: cupo[k] - objetado[k] for k in cupo}
-        puestos: dict[tuple[str, str], int] = defaultdict(int)
-        origen: dict[tuple[str, str], list[tuple[str, int]]] = defaultdict(list)
+        puestos: dict[tuple[str, str, str], int] = defaultdict(int)
+        origen: dict[tuple[str, str, str], list[tuple[str, int]]] = defaultdict(list)
         for registro, traza in suyos:
             servicio = str(registro["SLNSERPRO"]).strip()
             glosa = _glosa_de(registro)
             resto = int(registro["CROVALOBJ"] or 0)
+            por = registro.get("_por") or "doble"
+            etiqueta = AVISO_COMPLETADO_TOPE if por == "tope" else AVISO_COMPLETADO_DOBLE
 
             def libre(k: str, servicio: str = servicio) -> int:
                 if k == servicio:
@@ -518,15 +611,15 @@ def completar_los_dobles(
                 libre_total[k] = libre_total.get(k, 0) - pone
                 libre_eps[k] = libre_eps.get(k, 0) - pone
                 resto -= pone
-                puestos[(k, glosa)] += pone
-                origen[(k, glosa)].append((servicio, int(registro["CROVALOBJ"] or 0)))
+                puestos[(k, glosa, por)] += pone
+                origen[(k, glosa, por)].append((servicio, int(registro["CROVALOBJ"] or 0)))
                 a_donde.append((k, pone))
             completado += int(registro["CROVALOBJ"] or 0) - resto
             falta += resto
             destino = (
                 "lo suyo se completa en "
                 + ", ".join(f"{k} ({_pesos(v)})" for k, v in a_donde)
-                + f" («{AVISO_COMPLETADO_DOBLE}»)"
+                + f" («{etiqueta}»)"
                 if a_donde
                 else ""
             )
@@ -537,16 +630,20 @@ def completar_los_dobles(
             _agregar_aviso(traza, destino[:1].upper() + destino[1:] + ".")
         origen_servicios = {str(r["SLNSERPRO"]).strip() for r, _ in suyos}
         plantilla = next(r for r in reversed(registros) if str(r["CRNCXC"]) == factura)
-        for (k, glosa), valor in puestos.items():
-            de_donde = ", ".join(dict.fromkeys(s for s, _ in origen[(k, glosa)]))
+        for (k, glosa, por), valor in puestos.items():
+            de_donde = ", ".join(dict.fromkeys(s for s, _ in origen[(k, glosa, por)]))
             registro = dict(plantilla)
             registro["CRNCONOBJ"] = glosa
             registro["SLNSERPRO"] = k
             registro["CROVALOBJ"] = valor
             registro["CRDOBSERV"] = (
-                f"{glosa} {nombre.get(k, k)}: {entidad} glosó {de_donde} también por {glosa}, y DGH "
-                "no deja que los códigos de glosa de un servicio pasen lo que vale: se completa en "
-                f"este servicio para cuadrar con la glosa${valor}"
+                f"{glosa} {nombre.get(k, k)}: {entidad} glosó {de_donde} por más de lo que tiene "
+                "facturado en el DGH, y DGH no deja que la glosa de un servicio pase lo que vale: "
+                f"{MARCA_COMPLETADO}${valor}"
+                if por == "tope"
+                else f"{glosa} {nombre.get(k, k)}: {entidad} glosó {de_donde} también por {glosa}, "
+                "y DGH no deja que los códigos de glosa de un servicio pasen lo que vale: se "
+                f"completa en este servicio para cuadrar con la glosa${valor}"
             )
             nuevos_por_factura[factura].append(
                 (
@@ -563,13 +660,25 @@ def completar_los_dobles(
                         "unitario_dgh": "",
                         "centro_costo": "",
                         "confianza": "BAJA",
-                        "motivos": f"completado por la glosa repetida de {de_donde}",
+                        "motivos": (
+                            f"completado por el tope de {de_donde}"
+                            if por == "tope"
+                            else f"completado por la glosa repetida de {de_donde}"
+                        ),
                         "puntaje": 0,
                         "aviso": (
-                            f"{AVISO_COMPLETADO_DOBLE}: aquí van {_pesos(valor)} de la {glosa} de "
-                            f"{de_donde}, que {entidad} glosó por el mismo valor con otro código; "
-                            "con los dos, ese servicio pasa lo que vale, y DGH suma los códigos. "
-                            "Se completa aquí para que el archivo dé el total de la glosa. Cupo: "
+                            f"{AVISO_COMPLETADO_TOPE}: aquí van {_pesos(valor)} de la {glosa} de "
+                            f"{de_donde}, que {entidad} glosó por más de lo que ese servicio tiene "
+                            "facturado en el DGH (DGH-09). Se completa aquí para que el archivo dé "
+                            "el total de la glosa. Cupo: "
+                            f"{_pesos(vale[k] if k in origen_servicios else cupo[k])}. Confirmar "
+                            "antes de subir."
+                            if por == "tope"
+                            else f"{AVISO_COMPLETADO_DOBLE}: aquí van {_pesos(valor)} de la {glosa} "
+                            f"de {de_donde}, que {entidad} glosó por el mismo valor con otro "
+                            "código; con los dos, ese servicio pasa lo que vale, y DGH suma los "
+                            "códigos. Se completa aquí para que el archivo dé el total de la "
+                            "glosa. Cupo: "
                             f"{_pesos(vale[k] if k in origen_servicios else cupo[k])}. Confirmar "
                             "antes de subir."
                         ),
@@ -592,6 +701,117 @@ def completar_los_dobles(
         registros[:] = regs
         trazas[:] = trs
     return completado, falta
+
+
+def topar_al_facturado(
+    registros: list[dict],
+    trazas: list[dict],
+    servicios: dict[str, list[LineaDgh]],
+) -> tuple[list[tuple[dict, dict]], list[dict]]:
+    """Lo objetado de un servicio no pasa lo que tiene facturado en el DGH, ni
+    en un renglón ni en la suma de sus códigos de glosa (DGH-09; DGH suma los
+    códigos).
+
+    Yesid lo repitió el 23-11-2026 con FAMISANAR: «El valor del servicio en el
+    archivo objeciones no puede superar al estipulado en el excel llamado
+    servicios facturados». Va después de los dobles y del copago, para lo que
+    ellos no arreglan: valores distintos, o un solo código que pasa el servicio.
+    En el lote FAMISANAR del 23-NOV (26-11-2026), la METILPREDNISOLONA de la
+    HUS0000582560 ($538.288, 8 unidades) glosada por $564.869 con SO0701, y la
+    sala de yesos de la HUS0000578870 ($100.300) glosada con CO0601 por $100.300
+    y con TA0501 por $100.
+
+    Lo que sobra se baja del último renglón del servicio hacia atrás. Un
+    renglón que quedaría en cero sale entero: DGH no recibe una objeción en
+    cero. Devuelve (lo bajado, las trazas de los que salieron): lo bajado va
+    como (renglón con ese valor, su traza), marcado `_por="tope"`, para que
+    `completar_los_dobles` lo ponga en otro servicio de la misma factura, como
+    pidió Yesid al ver un archivo topado: «ya no me coincide el valor de lo
+    glosado». Cambia `registros` y `trazas` (uno a uno) en el sitio.
+    """
+    facturado: dict[tuple[str, str], int] = defaultdict(int)
+    for factura, suyas in servicios.items():
+        for x in suyas:
+            facturado[(factura, str(x.codigo or "").strip())] += int(x.valor or 0)
+    por_servicio: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for p, r in enumerate(registros):
+        codigo = str(r.get("SLNSERPRO") or "").strip()
+        if codigo:
+            por_servicio[(str(r["CRNCXC"]), codigo)].append(p)
+    bajado: list[tuple[dict, dict]] = []
+    salidas: list[dict] = []
+    sale: set[int] = set()
+    for clave, posiciones in por_servicio.items():
+        tope = facturado.get(clave, 0)
+        total = sum(int(registros[p]["CROVALOBJ"] or 0) for p in posiciones)
+        if tope <= 0 or total <= tope:
+            continue
+        sobra = total - tope
+        for p in reversed(posiciones):
+            if sobra <= 0:
+                break
+            antes = int(registros[p]["CROVALOBJ"] or 0)
+            baja = min(antes, sobra)
+            if baja <= 0:
+                continue
+            sobra -= baja
+            copia = dict(registros[p])
+            copia["CROVALOBJ"] = baja
+            copia["_por"] = "tope"
+            if baja == antes:
+                sale.add(p)
+                t = dict(trazas[p])
+                t["aviso"] = _SEPARADOR.join(
+                    x
+                    for x in (
+                        f"{AVISO_NO_VA}: con este renglón, lo objetado del servicio "
+                        f"({_pesos(total)}) pasa lo que tiene facturado en el DGH "
+                        f"({_pesos(tope)}). Sale entero y lo suyo se completa en otro servicio "
+                        "de la factura (DGH-09).",
+                        t.get("aviso") or "",
+                    )
+                    if x
+                )
+                salidas.append(t)
+                bajado.append((copia, t))
+                continue
+            despues = antes - baja
+            registros[p]["CROVALOBJ"] = despues
+            registros[p]["CRDOBSERV"] = _cambiar_valor_final(registros[p]["CRDOBSERV"], despues)
+            trazas[p]["valor"] = despues
+            _agregar_aviso(
+                trazas[p],
+                f"{AVISO_TOPE}: antes {_pesos(antes)}, ahora {_pesos(despues)}. Lo objetado del "
+                f"servicio ({_pesos(total)}) pasaba lo que tiene facturado en el DGH "
+                f"({_pesos(tope)}), y DGH lo devuelve; los {_pesos(baja)} que se bajaron se "
+                "completan en otro servicio de la factura (DGH-09).",
+            )
+            bajado.append((copia, trazas[p]))
+    if sale:
+        registros[:] = [r for p, r in enumerate(registros) if p not in sale]
+        trazas[:] = [t for p, t in enumerate(trazas) if p not in sale]
+    return bajado, salidas
+
+
+def aviso_del_tope(bajado: list[tuple[dict, dict]], entidad: str, no_cabe: int = 0) -> list[str]:
+    """El aviso del lote para la pantalla: qué servicios se ajustaron a lo
+    facturado, y lo que no cupo en ningún otro servicio de su factura."""
+    if not bajado:
+        return []
+    servicios = {(str(r["CRNCXC"]), str(r["SLNSERPRO"]).strip()) for r, _ in bajado}
+    total = sum(int(r["CROVALOBJ"] or 0) for r, _ in bajado)
+    cuales = ", ".join(f"{f} {s}" for f, s in sorted(servicios)[:6])
+    fin = (
+        f" De eso, {_pesos(no_cabe)} no caben en ningún servicio de su factura: NO CUADRA."
+        if no_cabe
+        else ""
+    )
+    return [
+        f"{len(servicios)} servicio(s) glosados por más de lo que tienen facturado en el DGH "
+        f"({cuales}): {entidad} los glosó por {_pesos(total)} de más, y DGH no deja pasar lo que "
+        "vale el servicio. Se ajustaron a lo facturado y esa plata se completa en otros servicios "
+        f"de la misma factura («{AVISO_COMPLETADO_TOPE}», en «Para revisar») (DGH-09).{fin}"
+    ]
 
 
 # ─── 2. El tope por el copago ───────────────────────────────────────────────

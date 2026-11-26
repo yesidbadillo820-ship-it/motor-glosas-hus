@@ -1124,7 +1124,9 @@ def procesar(
             rutas_entidad.append(ruta)
 
         try:
-            servicios = cruce.leer_servicios_dgh(ruta_dgh, avisar=avisos.append)
+            # Sin la columna del código del DGH se para (DGH-13): con el CUPS, DGH
+            # rechaza los procedimientos (FAMISANAR 23-NOV, 26-11-2026).
+            servicios = cruce.leer_servicios_dgh(ruta_dgh, avisar=avisos.append, exigir_codigo=True)
         except ValueError as exc:
             raise ErrorObjeciones(str(exc)) from exc
 

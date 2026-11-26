@@ -1509,6 +1509,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
     de lo glosado». Desde entonces, en FAMISANAR, lo que el tope baja se
     completa en otros suministros de la misma factura, como en AXA (OT-06,
     OT-11).
+  - Desde el 26-11-2026 el bot de FAMISANAR pone ese tope también sin el
+    archivo de errores, con lo facturado del export: por renglón y por la suma
+    de los códigos de un servicio. Baja del último renglón hacia atrás, y uno
+    que quedaría en cero sale entero (DGH no recibe una objeción en cero). Lo
+    bajado se completa en otro servicio de la factura, en BAJA a REVISAR
+    («COMPLETADO POR EL TOPE DEL SERVICIO»). En el lote del 23-NOV: la
+    METILPREDNISOLONA de la HUS0000582560 ($564.869 sobre $538.288) y la sala
+    de yesos de la HUS0000578870 (CO0601 por $100.300 y TA0501 por $100, sobre
+    $100.300). *Cómo se hace lo propuso Claude.*
 - **DGH-10 · Orden del cruce.**
   - El nombre exacto, si es único en la factura, manda.
   - Si el nombre es distinto pero el valor es igual, cruza con confianza BAJA o
@@ -1537,6 +1546,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
   sufijo (H, AMB) y DGH lo rechaza. → *Sin preguntar:* avisar el rango que falta,
   o agregar el nombre nuevo. *(22-09 y 30-09-2026 · `BITACORA.md:23586-23592` y
   `:6486-6525`)*
+  - El 26-11-2026 llegó el nombre quinto: el export de FAMISANAR del 23-NOV
+    trae «SERVICIOS SGH», con S. El botón solo lo avisaba y armó el archivo
+    con el CUPS, y DGH rechazó 178 renglones (897011 por 897011S1, 5DSA01 por
+    5DSA01S1). Se agregó el nombre, y desde ese día **el botón se para** si
+    el export no trae la columna del código: dice qué encabezados leyó y que
+    se le pase el export a Claude. Por consola sigue el aviso.
+    *(`bitacora/2026-11-26_1734_famisanar-el-lote-del-23-nov.md`)*
 - **DGH-14 · Qué quiere decir cada error de DGH.**
   - «la cuenta por cobrar no tiene asociado el servicio»: ese código no está en
     esa cuenta. También pasa con el código de un export viejo, con uno que DGH
@@ -1696,6 +1712,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
       servicio pasa lo que vale.
 
     *(25-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-…`)*
+  - **Por servicio, aunque el DGH lo tenga con dos códigos (26-11-2026).** En
+    el lote del 23-NOV la APLICACION DE CRIOPRECIPITADOS de la HUS0000580615
+    está dos veces con 912003S1 y una con 912005S1, y la AMINOTRANSFERASAS
+    cuatro veces con 903866S1 y una con 903867S1. El cruce ponía todas las
+    glosas en un solo código, y la regla sacaba las que sí estaban
+    facturadas. Ahora, antes de contar, lo que sobra de un código pasa:
+    - al código que nombra la entidad en su texto, si la factura lo tiene
+      con renglones libres de ese valor (los tres DICLOFENACO U19934768-18 de
+      la HUS0000580254, que el cruce había puesto en el 32375-3);
+    - si no, al mismo servicio con otro código (el mismo nombre en el DGH).
+
+    Lo que sigue sobrando con la misma glosa sale, como el 23-11: en ese lote
+    $454.300 (los CRIOPRECIPITADOS y los GLOBULOS ROJOS que FAMISANAR mandó
+    dos veces, aunque su texto dice «F3 G3» y «F2 G2», y siete soluciones
+    salinas). *Lo propuso Claude, como lectura de «por servicio».*
 
 ### Ya no se hace (cambiado después)
 
