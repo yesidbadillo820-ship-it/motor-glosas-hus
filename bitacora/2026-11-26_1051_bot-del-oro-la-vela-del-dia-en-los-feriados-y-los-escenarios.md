@@ -411,6 +411,22 @@ Falta saber el apalancamiento y la comisión de su cuenta. Con 1:500, la
 operación mínima pide unos 7 USD de margen; con 1:20, unos 178, que no caben
 en 100.
 
+**12. La tarde, minuto a minuto, hasta las 5:30.** Yesid pidió «ahora sigue el
+minuto a minuto hasta las 5:30». El oro al contado no volvió a abrir:
+Dukascopy siguió sin velas después de las 2:29, y Swissquote publicó desde las
+3:18:24 una cotización suelta. Se grabó cada 5 segundos, de 3:20 a 5:30 (1.435
+consultas, ninguna con error):
+
+- la cotización cambió 61 veces, y desde las 4:55 no cambió más;
+- el precio medio se movió entre 3.567,07 y 3.567,47, y a las 5:30 quedó en
+  3.567,19;
+- entre compra y venta hubo en promedio 6,17 USD, con un máximo de 12,09 (lo
+  normal es menos de 0,50).
+
+No se hizo pronóstico, porque el modelo se armó con días normales y esto era
+un mercado cerrado con una cotización indicativa. La gráfica
+`oro_tarde_26112026.png` se entregó por el chat.
+
 #### PENDIENTE
 
 - P-260: ¿todos los informes del oro van sin membrete, o solo este?
