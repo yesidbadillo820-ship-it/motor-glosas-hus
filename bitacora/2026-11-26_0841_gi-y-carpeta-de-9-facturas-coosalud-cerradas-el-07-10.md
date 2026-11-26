@@ -100,6 +100,16 @@ fecha del pantallazo 07/10». Se le dio un bloque para el PC (P-11):
 La carpeta del Dispensario no se tocó: el bot solo escribió en `GI COOSALUD
 07-10-2026`.
 
+**Otras 4 (26-11, tarde).** Yesid preguntó: «que GI le dimos a estas facturas
+HUS0000366685 HUS0000366738 HUS0000366960 HUS0000367516».
+- En el registro no consta ningún GI para ellas.
+- La HUS366738 y la HUS366960 son del LOTE 03 del paquete del 09-10 (DGH
+  196260 a 196270). Ese lote fue en el MASIVO del 19-10, todo con RE9502. En
+  VCO, la planilla del 14-10 les puso RE9502 con la fecha de la factura (P-58).
+- La HUS366685 y la HUS367516 no salen en ningún archivo del proyecto.
+- Se le dio el mismo bloque de búsqueda, con estas 4: el control del mes y las
+  carpetas GI de Documentos y de Z:.
+
 #### PENDIENTE
 
 - Que Yesid pase al control de Z: las celdas de las 9, en esas filas:
