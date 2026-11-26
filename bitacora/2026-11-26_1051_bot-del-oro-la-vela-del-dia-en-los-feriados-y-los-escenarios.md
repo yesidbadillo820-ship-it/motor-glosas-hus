@@ -1,0 +1,110 @@
+### bot del oro: la vela del día en los feriados y los escenarios de media hora (26-11)
+
+**Lo que pidió Yesid.** Mandó su gráfico de TradingView (XAUUSD de Tickmill,
+velas de 5 minutos, 10:25 a. m.) y, después de la lectura, pidió: «sí,
+arréglelo y haz escenarios probabilísticos con un recorrido de acá a las 11:00
+de este gráfico, a ver cuántas veces se cumplen esas probabilidades». Luego:
+«mejor hasta las 11:30».
+
+**1. El arreglo: la vela del día en los feriados.** El 26-11-2026 fue Acción de
+Gracias, feriado en EE. UU. Yahoo dejó como sesión vigente la del día anterior,
+que terminaba a las 23:59 del 25. Por eso, a las 10:17 de la mañana, el bot
+tomó la vela del 26 como cerrada y el informe decía «cierre del 26-11:
+3.601,50». Ahora, antes de las 5 p. m. de Nueva York, la vela del día siempre
+va aparte como «sin cerrar», diga lo que diga Yahoo. A esa hora terminan la
+sesión del oro (CME) y la del índice dólar (ICE). Se comprobó con la respuesta
+real de Yahoo de ese día: sin el arreglo, la prueba falla; con él, el informe
+dice «cierre del 25-11: 3.535,80» y deja el 26 aparte.
+
+**Lo que no cuadraba (y queda pendiente).** El mismo 26-11, Yahoo pasó GC=F del
+contrato de diciembre al de febrero, que vale unos 29 USD más. Hasta el 25,
+GC=F es idéntico al de diciembre; el 26, al de febrero. Por eso «Ahora
+3.601,50» no se compara con el «Cierre 3.535,80» de ayer: en el mismo
+contrato, el oro subía ese día unos 34 USD (+0,96 %), no 66. Las cuentas del
+bot todavía no corrigen ese salto, que se repite cada vez que Yahoo cambia de
+contrato.
+
+**2. Los escenarios de 10:25 a 11:30.** Yesid pidió primero hasta las 11:00 y
+luego hasta las 11:30. Se tomó la hora de Colombia, que en noviembre es la
+misma de Nueva York. Su gráfico de TradingView está en UTC+1: allá esas 11:30
+son las 17:30.
+
+Cómo se armaron:
+
+- Con los 17 años de velas de 1 minuto de HistData (los mismos de los videos),
+  qué hizo el oro de 10:25 a 11:30 de Nueva York en cada día: 4.209 días con
+  la ventana completa.
+- Una escala de volatilidad que se conoce a las 10:25. Combina cuánto se movió
+  el oro de 8:00 a 10:00 ese día con cuánto se movió en esta misma ventana los
+  20 días anteriores (media geométrica). Se escogió entre cinco escalas: la de
+  menor error en 2009-2019.
+- La forma de lo que pasó, medida en esa escala, sale de 2009-2019. Se
+  comprueba con 2020 a enero de 2026, que el modelo no vio.
+- Para hoy: el precio de Yesid a las 10:25 (3.573,32, Tickmill), la volatilidad
+  de 8:00 a 10:00 (Dukascopy, tick por tick) y la de los 20 días anteriores
+  (Yahoo, velas de 1 minuto). El pronóstico quedó guardado a las 10:48, antes de
+  saber cómo terminaba.
+
+El pronóstico:
+
+- a las 11:30, entre 3.567,86 y 3.579,51 con 50 %; entre 3.560,52 y 3.586,21
+  con 80 %; entre 3.547,08 y 3.597,55 con 95 %;
+- más arriba que a las 10:25: 52 %, una moneda al aire;
+- tocar antes de las 11:30: 3.580, 50 %; 3.587, 19 %; 3.600, 4 %; 3.565,
+  39 %; 3.560, 21 %; 3.552, 8 %;
+- con 10 USD a cada lado: no toca ninguno 38 %, solo +10 30 %, solo −10 29 %,
+  los dos 2 %.
+
+**¿Cuántas veces se cumplen?** En 1.434 días, de 2020 a enero de 2026:
+
+- el rango del 80 % se cumplió el 78,7 % de las veces y el del 95 %, el 96,2 %.
+  El del 50 % quedó corto: 45,0 %;
+- «más arriba a las 11:30»: dijo 52,3 % y pasó el 52,7 %;
+- tocar +10 y −10: dijo 32 y 31 %, y pasó el 34 y el 34 %;
+- en toda la escala de probabilidades, para tocar un nivel: cuando dijo entre
+  30 y 40 %, pasó el 36 %; entre 50 y 60 %, el 55 %; entre 80 y 90 %, el 84,5 %.
+
+Que el modelo toque los dos lados solo el 2 % de las veces se comprobó contando
+otra vez, directo desde las velas: da lo mismo.
+
+Tampoco depende de si el oro anda quieto o movido. Desde 2020, repartidos los
+días en cinco grupos según su escala, el rango del 80 % se cumplió entre el
+75,6 y el 82,2 % de las veces. La escala de hoy está en el percentil 75; en ese
+grupo, el rango del 80 % se cumplió el 79,4 % de las veces y el del 95 %, el
+97,2 %.
+
+**Las Acciones de Gracias** (16, de 2009 a 2025, menos 2010, que no tiene la
+ventana). La mañana venía quieta: la mitad de la volatilidad de los 20 días
+anteriores, contra 1,15 veces en los demás días. El oro se movió todavía menos
+de lo que decía el modelo:
+
+- el rango del 50 % se cumplió 11 de 16 veces;
+- tocó +10 una vez y −10 tres veces, cuando el modelo daba un 32 % a cada uno.
+
+Hoy la mañana no estuvo quieta: 1,06 veces lo de los 20 días anteriores, como
+un día normal.
+
+**Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
+hacia dónde: «más arriba a las 11:30» es una moneda al aire. No es una señal de
+compra ni de venta (G-47).
+
+#### PENDIENTE
+
+- Decidir si el bot corrige el salto del cambio de contrato de GC=F. Se puede
+  empalmar la serie o avisar el día del cambio.
+
+#### LO QUE SIGUE
+
+- Que Yesid corra `py -m mercados.oro analizar` cuando este cambio esté
+  fusionado. En un feriado, antes de las 5 p. m. de Nueva York, debe decir
+  «sin cerrar» para la sesión del día.
+
+#### CHANGELOG
+
+- `mercados/oro/fuentes.py`: `HORA_DE_CIERRE = 17`; `velas_de_yahoo()` trata
+  como abierta la vela del día antes de las 5 p. m. de Nueva York, aunque el
+  horario que manda Yahoo ya haya terminado.
+- `tests/test_mercados/test_oro_fuentes.py`: 2 pruebas con la respuesta real
+  de Yahoo del 26-11-2026. A las 10:27 la vela del 26 va aparte; a las 5:30 p. m.
+  ya cuenta.
+- `docs/GUIA_BOT_ORO.md`, sección 4: los feriados y el cambio de contrato.
