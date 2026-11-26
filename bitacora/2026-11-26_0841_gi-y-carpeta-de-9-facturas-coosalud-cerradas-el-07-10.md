@@ -140,30 +140,56 @@ no hay ninguna repetida.
   (`10. OCTUBRE\COOSALUD\RESPUESTA GLOSA INICIAL`), con los cierres del
   09/10/2026. Las cerradas después (14/10, como la HUS366738 y la HUS366960)
   no están en ninguna carpeta GI.
-- Se le dio un bloque que solo lee (`gi_paquete_0910.py`). Para cada factura:
-  - busca el primer pantallazo desde el 09-10-2026 y la carpeta GI donde está
-    (Documentos y Z:);
-  - busca su fila en la copia del 11-11 del control de octubre.
+- **Lo que ya decía la bitácora del 11-11:** en el control de Z: sus 390 de
+  octubre quedaron «con fecha 29/10/2026 y PLATAFORMA, sin GI. El número lo da
+  él (CO-31)». Ese día el otro chat no sabía de la carpeta GI-33-5595-2026.
+  - Por DS-21, la fecha y el medio que ya están escritos no se tocan; solo
+    falta el GI.
+  - Las que no estén en ninguna carpeta GI llevan el número que él dé (DS-20).
+- Se le dio un bloque que solo lee (`gi_paquete_0910.py`, 328 renglones, con
+  las 390 adentro). Para cada factura busca:
+  - su primer pantallazo de cierre de VCO entre el 09-10 y el 08-11-2026, y la
+    carpeta GI donde está, en Documentos y en Z:;
+  - su fila en la copia del 11-11 del control de octubre.
 
-  Deja `D:\USUARIO CARTERA\Documents\GI COOSALUD 09-10-2026\GI PAQUETE
-  COOSALUD 09-10-2026 - FACTURA POR FACTURA.xlsx`, con los tramos de filas
-  seguidas que llevan cada GI, para pasarlos al control de Z:.
-  - No inventa números. La que no está en una carpeta GI sale «SIN GI»; la
-    que ya tiene GI en el control no se toca.
-  - Avisa cuando la fecha del control no es la del pantallazo.
-- Se probó con una simulación de las 390. El resultado fue el esperado:
-  - un pantallazo viejo de otro GI no contó;
-  - uno posterior quedó en «otros pantallazos»;
-  - los tramos se cortaron en la fila de otro gestor, en la que ya tenía GI y
-    en las que no tienen GI.
+  *Lo propuso Claude:* los pantallazos del 09-11 en adelante son del paquete
+  siguiente (GI-33-5701-2026). Se muestran, pero no dan el GI.
+
+  Deja en `D:\USUARIO CARTERA\Documents\GI COOSALUD 09-10-2026\`:
+  - `GI PAQUETE COOSALUD 09-10-2026 - FACTURA POR FACTURA.xlsx`, con estas hojas:
+    - RANGOS: las celdas de la columna del GI, en tramos de filas seguidas, con
+      la primera y la última factura de cada tramo. Así se comprueba que la copia
+      del 11-11 sigue alineada con el control de Z: antes de escribir;
+    - FACTURAS, CARPETAS GI y LEEME;
+  - si hay facturas «SIN GI», `SIN GI - ENTRADA DEL BOT DEL GI.xlsx`: sus
+    renglones del control, tal cual. En pantalla sale el comando del bot del GI
+    con `GI-33-NNNN-2026`, que se cambia por el número que él dé.
+  - No toca el control, ni Z:, ni las carpetas. No escribe en filas que ya
+    tienen GI, ni en las de otro gestor o de otra entidad.
+  - Mientras recorre Z:, avisa cada 30 segundos que sigue buscando.
+- **Cómo se probó.** Con un PC y un Z: de ensayo, con las 390 y el GI en la
+  columna T. Todo salió como se esperaba:
+  - un pantallazo viejo (07/09) no contó;
+  - uno del 11/11 quedó aparte, y la que solo tiene ese salió «SOLO HAY
+    PANTALLAZOS DESDE EL 09-11»;
+  - dos carpetas GI el mismo día salieron «VARIOS GI», sin escoger;
+  - los tramos se cortaron en la fila de otro gestor, en la que ya tenía GI y en
+    las que no llevan el 5595;
+  - la fila sin fecha ni medio salió con la fecha del pantallazo y PLATAFORMA;
+  - el bot del GI (el de la rama principal), corrido con el comando que da la
+    pantalla, armó la carpeta, sus 3 pantallazos y el PDF. Dejó el 29/10 que
+    traían.
 
 #### PENDIENTE
 
-- El paquete del 09-10 (390): que Yesid corra el bloque y suba la salida.
+- El paquete del 09-10 (390): que Yesid corra el bloque y pegue la salida.
   Con eso:
-  - el GI-33-5595-2026 va en los tramos de filas del control;
-  - él da el número para las que salgan «SIN GI», o decide si entran al 5595;
-  - decide qué fecha va donde el control dice otra (por ejemplo 29/10).
+  - él escribe el GI-33-5595-2026 en los tramos de RANGOS del control de Z:,
+    después de mirar la primera y la última factura de cada tramo;
+  - para las que salgan «SIN GI», él da el número (o decide si entran al 5595)
+    y corre el comando que da la pantalla;
+  - el 29/10 de la fecha se queda (DS-21) mientras él no diga otra cosa. Los
+    pantallazos dicen 09/10 o 14/10.
 
 - Que Yesid pase al control de Z: las celdas de las 9, en esas filas:
   - el GI: va GI-33-5531-2026 donde hoy dice «#N/A»;
