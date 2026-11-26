@@ -109,6 +109,24 @@ HUS0000366685 HUS0000366738 HUS0000366960 HUS0000367516».
 - La HUS366685 y la HUS367516 no salen en ningún archivo del proyecto.
 - Se le dio el mismo bloque de búsqueda, con estas 4: el control del mes y las
   carpetas GI de Documentos y de Z:.
+- **Lo que mostró el PC:**
+  - **HUS366685 y HUS367516: GI-33-5595-2026.** Su pantallazo de cierre, del
+    09/10/2026, está en `D:\USUARIO CARTERA\Documents\GI-33-5595-2026\SOPORTES`
+    y en Z:, en `…\RESPUESTA GLOSAS (GI-GR-DEV)\10. OCTUBRE\COOSALUD\RESPUESTA
+    GLOSA INICIAL\GI-33-5595-2026\SOPORTES`.
+    - Ese GI no estaba en la bitácora. Es el de los cierres del 09-10 del
+      paquete del 09-10.
+  - **HUS366738 y HUS366960: sin GI.** Se cerraron en VCO el 14/10/2026: son
+    del LOTE 03 y se contestaron después del resto. Su pantallazo solo está en
+    `CIERRES VCO 09-10-2026\SOPORTES` y no entraron al GI-33-5595-2026.
+  - **En el control de octubre, las 4 tienen el GI vacío** (filas 974 a 977).
+    Son dos copias del 11-11:
+    - `Downloads\_ORGANIZADO\01_EXCEL\10 OCTUBRE_GI.xlsx`, sin fecha ni medio;
+    - `GI NOVIEMBRE 11-11-2026\CONTROL\10 OCTUBRE.xlsx`, la copia de Z:, con
+      «notificada 29/10/2026, PLATAFORMA».
+
+    Esa fecha no cuadra con los pantallazos, que son del 09/10 y del 14/10.
+- La ruta del GI-33-5595-2026 en Z: se anotó en P-12 como ejemplo real.
 
 #### PENDIENTE
 
@@ -119,6 +137,11 @@ HUS0000366685 HUS0000366738 HUS0000366960 HUS0000367516».
   respuesta (octubre). Va cuando él lo pida.
 - La HUS0000545287, la décima del grupo, no se incluyó: no estaba en su
   lista.
+- Las 4 de octubre (Yesid decide):
+  - si en el control de Z: se pone el GI-33-5595-2026 a la HUS366685 y la
+    HUS367516, y con qué fecha;
+  - qué GI llevan la HUS366738 y la HUS366960. Con el número que él dé se les
+    arma la carpeta, como la del GI-33-5531-2026.
 
 #### LO QUE SIGUE
 

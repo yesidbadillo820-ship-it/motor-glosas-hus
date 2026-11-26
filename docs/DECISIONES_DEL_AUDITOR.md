@@ -4447,6 +4447,13 @@ aquí y pasa a su frente.
   `docs/ENTREGA_MODULO_COOSALUD.md:203`). No está confirmado si ahora va SOPORTES,
   ni cuál es la ruta de los meses siguientes. *Mientras tanto:* preguntar una vez
   la ruta del mes y la subcarpeta. *(28-09-2026 · decide Yesid)*
+  - *Lo vio Claude en el PC el 26-11-2026, falta que él lo confirme como
+    regla:* el GI-33-5595-2026 de COOSALUD está en Z: así:
+    `\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026\RESPUESTA GLOSAS (GI-GR-DEV)\10. OCTUBRE\COOSALUD\RESPUESTA GLOSA INICIAL\GI-33-5595-2026\SOPORTES\HUS…_cierre.png`.
+    La copia local está en `D:\USUARIO CARTERA\Documents\GI-33-5595-2026\`.
+    O sea: en el mes del cierre, dentro de COOSALUD y de «RESPUESTA GLOSA
+    INICIAL», con la subcarpeta SOPORTES.
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-13 · El código real del catéter de la HUS362378.** DGH rechazó 9 renglones
   del LOTE 01 del 09-10:
   - el 37915AV, que la base trae con un espacio especial pegado y que DGH no
