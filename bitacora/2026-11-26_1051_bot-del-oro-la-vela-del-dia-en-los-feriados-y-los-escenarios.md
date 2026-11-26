@@ -84,6 +84,25 @@ de lo que decía el modelo:
 Hoy la mañana no estuvo quieta: 1,06 veces lo de los 20 días anteriores, como
 un día normal.
 
+**Lo que pasó hoy, de 10:25 a 11:30.** Se midió con las velas de 1 minuto de
+Dukascopy, oro al contado (precio de compra), comprobadas contra sus ticks de
+10:00 a 11:00. A las 10:25:35, Tickmill marcaba 0,555 USD más que Dukascopy;
+los precios de abajo ya están corridos a los de Tickmill.
+
+- **A las 11:30: 3.572,30.** Quedó dentro de los tres rangos (50, 80 y 95 %).
+  Terminó 1,02 USD por debajo de las 10:25; el modelo daba 52 % a que
+  terminara más arriba.
+- **Lo más alto: 3.578,69, a las 11:14.** Subió 5,37 USD: tocó el +5 por 37
+  centavos. No tocó 3.580; le faltaron 1,31.
+- **Lo más bajo: 3.569,48, a las 10:54.** No tocó el −5 (3.568,32) ni 3.565.
+- **Recorrido con 10 USD a cada lado:** «no toca ninguno», el más probable de
+  los cuatro (38 %).
+
+De los 16 niveles, el modelo esperaba unos 3,8 toques y hubo uno. El oro se
+movió 9,21 USD de punta a punta. Es lo típico de una Acción de Gracias (9,7 con
+la escala de hoy), no de un día normal (15,6). Un solo día no dice si el modelo
+acierta; para eso están los 1.434 días de 2020-2026.
+
 **Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
 hacia dónde: «más arriba a las 11:30» es una moneda al aire. No es una señal de
 compra ni de venta (G-47).
@@ -95,9 +114,14 @@ compra ni de venta (G-47).
 
 #### LO QUE SIGUE
 
-- Que Yesid corra `py -m mercados.oro analizar` cuando este cambio esté
-  fusionado. En un feriado, antes de las 5 p. m. de Nueva York, debe decir
-  «sin cerrar» para la sesión del día.
+- Que Yesid corra `py -m mercados.oro analizar` (el arreglo se fusionó el
+  26-11, PR #1290). En un feriado, antes de las 5 p. m. de Nueva York, debe
+  decir «sin cerrar» para la sesión del día.
+- Los escenarios se armaron con programas de una sola vez, fuera del
+  repositorio. Si Yesid quiere repetirlos desde su PC, con otro horario o con
+  su propio precio, se vuelven un comando del bot.
+  Para eso hacen falta el histórico de HistData (sección 11 de la guía) y el
+  precio del momento.
 
 #### CHANGELOG
 
