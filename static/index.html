@@ -1204,6 +1204,18 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .refinar-status{font-size:.78rem;color:var(--text3);min-height:1em}
 .refinar-status.ok{color:var(--c-green)}
 .refinar-status.err{color:#ef4444}
+/* 26-11-2026 (P-256): «Corregir a mano» y el veredicto del escrito cambiado. El
+   panel usa .refinar-panel, así que tampoco sale impreso. */
+.amano-panel .refinar-hdr b::before{content:"✍"}
+.amano-texto{width:100%;min-height:14rem;padding:.6rem .75rem;border:1px solid var(--border);border-radius:var(--sds-radius-md);background:var(--bg-card);color:var(--text);font-size:.85rem;line-height:1.55;resize:vertical;font-family:inherit}
+.veredicto-cambio{margin-top:.4rem;padding:.55rem .8rem;border-radius:var(--sds-radius-md);border-left:4px solid;font-size:.8rem;line-height:1.5}
+.veredicto-cambio ol{margin:.3rem 0 0;padding-left:1.2rem}
+.veredicto-cambio-bloqueado{background:var(--sds-contradicho-bg);border-left-color:var(--sds-contradicho);color:#7f1d1d}
+.veredicto-cambio-falta{background:var(--sds-revisar-bg);border-left-color:var(--sds-revisar);color:#78350f}
+.veredicto-cambio-listo{background:var(--sds-probado-bg);border-left-color:var(--sds-probado);color:#14532d}
+.veredicto-cambio-nota{margin-top:.35rem;font-size:.76rem}
+.lote-veredicto-al-dia:empty{display:none}
+.lote-veredicto-al-dia{margin-top:.6rem}
 
 /* ─── CONCILIACIÓN ─────────────────────────── */
 .concil-area{flex:1;overflow-y:auto;padding:1.5rem;min-height:0}
@@ -6912,6 +6924,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <button class="btn-sm ghost" onclick="verHistorialVersiones()" title="Historial de versiones del dictamen">📜 Versiones</button>
         <button class="btn-sm ghost" data-solo-coordinacion="1" onclick="guardarComoPlantillaGold()" title="Guardar este escrito como plantilla Gold: la IA lo usará como ejemplo para este código y esta entidad">⭐ Gold</button>
         <button class="btn-sm ghost" onclick="toggleRefinarPanel()" title="Refinar con IA">🧠 Refinar</button>
+        <button class="btn-sm ghost" onclick="abrirCorregirAMano(CURRENT_GLOSA_ID,'modal')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ A mano</button>
         <button class="btn-sm ghost" onclick="toggleReanalizarPanel()" title="Re-correr análisis cambiando modo o tono (no duplica la glosa)">🔄 Reanalizar</button>
         <button class="btn-sm ghost" onclick="verMetricasIaGlosa()" title="Ver calls IA atribuidos a esta glosa (solo coordinador/admin)">📊 Métricas IA</button>
         <button class="btn-sm ghost" onclick="clonarGlosaActual()" title="Crear nueva glosa BORRADOR con los datos descriptivos de esta (mismo paciente, factura, EPS)">📋 Clonar</button>
@@ -6940,6 +6953,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       </div>
       <div id="refinar-status" class="refinar-status"></div>
     </div>
+    <!-- 26-11-2026 (P-256): «Corregir a mano», sin IA. Lo llena abrirCorregirAMano. -->
+    <div class="refinar-panel amano-panel" id="amano-modal" style="display:none"></div>
     <!-- R61 P3: panel métricas IA por glosa -->
     <div class="refinar-panel" id="mia-glosa-panel" style="display:none">
       <div class="refinar-hdr">
@@ -15104,7 +15119,12 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
             ? '; antes de radicar, complete lo que falta en ' + window._faltanDatosLote.length + ' concepto(s).'
             : ', listo para radicar ante la EPS.'))) + '</span>';
     out += '</div>';
+    // 26-11-2026 (P-256): si «Refinar» o «Corregir a mano» cambian el veredicto
+    // de un concepto, aquí se dice cuántos quedan NO LISTO (_loteVeredictoAlDia).
+    out += '<div id="lote-veredicto-al-dia" class="lote-veredicto-al-dia" role="status"></div>';
     out += '</div>';
+    window._lote_no_listos_al_pintar = _noListos;
+    window._lote_padre = {id: glosaPadreId, factura: facturaActual};
     if(faltaron.length) out += _cajaDeLoQueFalto(faltaron);
     for(var j = 0; j < resultadosHtml.length; j++){
       var r = resultadosHtml[j];
@@ -15136,10 +15156,14 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
         out += '      </label>';
         out += '      <button type="button" onclick="aplicarRefinarLote('+r.glosa_id+','+j+')" style="padding:.5rem .9rem;background:var(--c-teal2);color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✨ Refinar</button>';
         out += '      <button type="button" onclick="toggleChatGlosa('+r.glosa_id+',this)" style="padding:.5rem .9rem;background:#0f172a;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">💬 Conversar</button>';
+        // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA.
+        out += '      <button type="button" onclick="abrirCorregirAMano('+r.glosa_id+',\'lote-'+j+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito." style="padding:.5rem .9rem;background:#334155;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✍ Corregir a mano</button>';
         out += '      <button type="button" onclick="escucharDictamen(\'lote-body-'+j+'\',this)" style="padding:.5rem .9rem;background:#7c3aed;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">🔊 Escuchar</button>';
         out += '      <div id="lote-refinar-status-'+j+'" style="font-size:.72rem;color:var(--text3);min-height:1em;"></div>';
         out += '    </div>';
         out += '  </div>';
+        out += '  <div id="lote-veredicto-'+j+'" role="status"></div>';
+        out += '  <div id="amano-lote-'+j+'" class="refinar-panel amano-panel" style="display:none;margin-top:.7rem;border:1px solid var(--border);border-radius:8px;"></div>';
         // Capa de Vida (ronda 32): contenedor del chat conversacional.
         out += '  <div id="chat-glosa-'+r.glosa_id+'" data-body="lote-body-'+j+'" style="display:none;margin-top:.7rem;"></div>';
         out += '</div>';
@@ -15159,6 +15183,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // 08-10-2026: y los datos pendientes de ESE concepto, que son los que
     // «Marcar respondida» pide confirmar (`confirmarDatosYMarcar`). Sin esto
     // quedaban los del último concepto del lote.
+    // 26-11-2026 (P-256): y la glosa de ESE concepto (`CURRENT_GLOSA_ID`).
+    // «Validar», «Versiones» y «Guardar como Gold» de su pestaña «Herramientas»
+    // trabajaban con la glosa del último concepto analizado.
     var _envolturaLote = area.querySelector('.batch-results-wrap');
     if(_envolturaLote){
       _envolturaLote.addEventListener('click', function(ev){
@@ -15166,6 +15193,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
         if(!d) return;
         var item = (window._lote_resultados || [])[+d.getAttribute('data-lote-idx')];
         if(item && item.completo){ lastResult = item.completo; window._faltanDe && _faltanDe(item.completo); }
+        if(item && item.glosa_id) CURRENT_GLOSA_ID = item.glosa_id;  // P-256: y su glosa
       }, true);
     }
     // Capa de Vida (ronda 32): llenar los badges de confianza.
@@ -20163,12 +20191,18 @@ async function responderGlosa(id){
             + '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'
             + '<button class="btn-sm btn-primary" onclick="reanalizarConIA(' + g.id + ')" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="refinarDictamenPrevio(' + g.id + ')" title="Pídale a la IA que ajuste tono, agregue una norma, acorte, etc. — sin re-analizar todo">✨ Refinar</button>')
+            // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA.
+            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="abrirCorregirAMano(' + g.id + ',\'previo\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>')
             + '</div>'
             + '</div>'
             + '<div id="dictamen-previo-body" style="background:' + bgBody + ';border:1px solid ' + borderBody + ';border-radius:8px;padding:1.1rem;font-size:.85rem;line-height:1.55;' + (pareceHtml ? '' : 'white-space:pre-wrap;') + 'max-height:60vh;overflow-y:auto;color:var(--text)">'
             + bodyContent
             + '</div>'
+            // 26-11-2026 (P-256): el veredicto del escrito después de «Refinar» o de
+            // «Corregir a mano», y el editor de «Corregir a mano».
+            + '<div id="dictamen-previo-veredicto" role="status"></div>'
+            + '<div id="amano-previo" class="refinar-panel amano-panel" style="display:none;margin-top:.8rem;border:1px solid var(--border);border-radius:8px"></div>'
             + '<div style="margin-top:.8rem;padding:.55rem .85rem;background:var(--bg-subtle);border-radius:6px;font-size:.72rem;color:var(--text3)">'
             // Re-analizar no lee los PDF subidos con «+» (revisión del 19-10):
             // la tarjeta lo decía al revés.
@@ -20584,14 +20618,11 @@ async function refinarDictamenPrevio(glosaId){
     });
     var d = await r.json();
     if(!r.ok){ toast('Error', d.detail || 'No se pudo refinar', 'error'); return; }
-    // Actualizar el cuerpo del dictamen previo en pantalla
-    var body = document.getElementById('dictamen-previo-body');
-    if(body){
-      body.innerHTML = d.dictamen_html;
-      body.scrollIntoView({behavior:'smooth', block:'start'});
-    }
-    if(lastResult) lastResult.dictamen = d.dictamen_html;
-    toast('Dictamen actualizado', 'Cambios guardados ✓', 'success');
+    // 26-11-2026 (P-256): el escrito nuevo y su veredicto, que salen de los frenos
+    // del escrito. `lastResult` solo cambia si es de esta misma glosa: antes recibía
+    // el escrito aunque fuera el de otra.
+    despuesDelCambio('previo', glosaId, d, '✓ Refinado y guardado' + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '') + '.');
+    avisarVeredictoDelCambio(d, 'Dictamen actualizado');
   }catch(e){
     toast('Error de red', e.message, 'error');
   }
@@ -25920,12 +25951,15 @@ function pintarCabeceraResultado(d){
     +'</div></div>';
 }
 
-function renderResult(d){
+function renderResult(d, destino){
   // 15-09-2026: sin `mensaje_tiempo` la cabecera reventaba y quedaba en pantalla
   // el dictamen del concepto anterior; `pintarCabeceraResultado` lo tolera.
   var scoreColor=d.score>=85?'#15803d':d.score>=65?'#b45309':'#b91c1c';
   // Fijar la glosa actual para que los botones Refinar/Gold operen sobre ella
   CURRENT_GLOSA_ID = d.glosa_id || null;
+  // 26-11-2026 (P-256): «Corregir a mano» va con el número de ESTA glosa escrito en
+  // el botón. En el lote cada concepto trae una copia de este resultado.
+  var _idDeLaGlosa = parseInt(d.glosa_id, 10) || 0;
   // Guardar verificacion_citas para que paMarcarCitasEnDictamen marque en rojo las falsas
   window._paVerificacionCitas = d.verificacion_citas || null;
 
@@ -26135,14 +26169,18 @@ function renderResult(d){
     + renderAuditorForensePanel(d)
     +'<div class="res-actions">'
     +'<button class="btn btn-ghost" onclick="validarPreRadicacion()">🛡️ Validar</button>'
-    +'<button class="btn btn-ghost" onclick="toggleRefinarInline()">🧠 Refinar con IA</button>'
+    +'<button class="btn btn-ghost" onclick="toggleRefinarInline(this)">🧠 Refinar con IA</button>'
+    // 26-11-2026 (P-256; Yesid: «haga las dos»): el gestor corrige el escrito él
+    // mismo, sin IA.
+    +(_idDeLaGlosa ? '<button class="btn btn-ghost" onclick="abrirCorregirAMano('+_idDeLaGlosa+',\'inline-'+_idDeLaGlosa+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>' : '')
     +'<button class="btn btn-ghost" onclick="verHistorialVersiones()">📜 Versiones</button>'
     // 12-11-2026: las plantillas Gold las guarda coordinación (punto 11 de la
     // prueba de «Analizar»): el gestor ya no ve el botón.
     +((USER_ROL==='SUPER_ADMIN'||USER_ROL==='COORDINADOR') ? '<button class="btn btn-ghost" onclick="guardarComoPlantillaGoldInline()" title="La IA la usará como ejemplo para este código y esta entidad">⭐ Guardar como Gold</button>' : '')
     +'</div>'
     +'<div id="validar-result" class="validar-result" style="display:none"></div>'
-    + panelRefinar;
+    + panelRefinar
+    + (_idDeLaGlosa ? '<div id="amano-inline-'+_idDeLaGlosa+'" class="refinar-panel amano-panel" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)"></div>' : '');
   var pestanas = '<div class="res-pestanas">'
     + '<div class="res-pestanas-lista" role="tablist" aria-label="Lo demás del resultado" onkeydown="resTeclaPestana(event)">'
     +   '<button type="button" role="tab" class="res-pestana" aria-selected="true" data-panel="porque" onclick="resCambiarPestana(this)">Por qué este veredicto</button>'
@@ -26166,8 +26204,11 @@ function renderResult(d){
     + escrito
     + pestanas;
 
-  document.getElementById('result-area').innerHTML=html;
-  if(CURRENT_GLOSA_ID) cargarComentarios(CURRENT_GLOSA_ID);
+  // 26-11-2026 (P-256): `destino` es la caja de un concepto del lote, que se vuelve
+  // a pintar después de «Refinar» o de «Corregir a mano». Sin él, #result-area. Los
+  // comentarios no se cargan ahí: su lista tiene el mismo id en cada concepto.
+  (destino || document.getElementById('result-area')).innerHTML=html;
+  if(!destino && CURRENT_GLOSA_ID) cargarComentarios(CURRENT_GLOSA_ID);
 }
 
 // 06-10-2026 (plan de estética, etapa 3): las pestañas del resultado. Se
@@ -26297,7 +26338,20 @@ async function eliminarComentario(glosaId, comentarioId){
   }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
 }
 
-function toggleRefinarInline(){
+function toggleRefinarInline(btn){
+  // 26-11-2026 (P-256): en el lote cada concepto trae una copia de esta pestaña.
+  // Su botón abría el panel del primer concepto de la lista, y lo refinado se
+  // guardaba en la glosa del último analizado. Ahí se usa el «Refinar» del propio
+  // concepto, el que va debajo de su escrito.
+  var det = btn && btn.closest ? btn.closest('details[data-lote-idx]') : null;
+  if(det){
+    var ta = document.getElementById('lote-refinar-msg-' + det.getAttribute('data-lote-idx'));
+    if(ta){
+      ta.scrollIntoView({behavior:'smooth', block:'center'});
+      setTimeout(function(){ ta.focus(); }, 300);
+    }
+    return;
+  }
   // 06-10-2026: el panel vive en la pestaña «Herramientas» del resultado.
   try{ resMostrarPestana('herramientas'); }catch(e){}
   var p = document.getElementById('refinar-inline');
@@ -26334,18 +26388,17 @@ async function aplicarRefinarLote(glosaId, indice){
       st.textContent = 'Error: ' + (d.detail || 'no se pudo refinar');
       return;
     }
-    body.innerHTML = d.dictamen_html;
-    // Actualizar el HTML en el array del lote para que el PDF consolidado
-    // capture la última versión refinada.
-    if(window._lote_resultados && window._lote_resultados[indice]){
-      window._lote_resultados[indice].html = d.dictamen_html;
-    }
-    st.style.color = '#059669';
-    st.textContent = guardar
-      ? '✓ Refinado y guardado' + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '')
-      : '✓ Refinado (no guardado)';
+    // 26-11-2026 (P-256): el concepto lleva el escrito nuevo y el veredicto de los
+    // frenos del escrito (despuesDelCambio → _loteDespuesDelCambio). El HTML del
+    // lote también se cambia, para que el PDF consolidado tome lo refinado.
+    st.style.color = d.bloqueado_para_radicar ? '#b91c1c' : '#059669';
+    st.textContent = (guardar ? '✓ Refinado y guardado' : '✓ Refinado (no guardado)')
+      + (d.bloqueado_para_radicar ? ': NO LISTO, vea abajo por qué.' : '.');
+    despuesDelCambio('lote-' + indice, glosaId, d, guardar
+      ? '✓ Refinado y guardado' + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '') + '.'
+      : '✓ Refinado (no guardado): el escrito guardado sigue siendo el de antes.');
     msgEl.value = '';
-    if(guardar) toast('Concepto actualizado','Cambios guardados','success');
+    avisarVeredictoDelCambio(d, guardar ? 'Concepto actualizado' : 'Concepto refinado (no guardado)');
   }catch(e){
     st.style.color = '#dc2626';
     st.textContent = 'Conexión: ' + e.message;
@@ -26610,21 +26663,314 @@ async function aplicarRefinarInline(){
     });
     var d = await r.json();
     if(!r.ok){ st.className='refinar-status err'; st.textContent='Error: '+(d.detail||'no se pudo refinar'); return; }
-    // Reemplazar el dictamen en pantalla con la versión refinada
-    var body = document.getElementById('res-dictamen-body');
-    if(body){
-      body.innerHTML = d.dictamen_html;
-      // Deseleccionar cualquier texto y llevar la vista al inicio del dictamen
-      if(window.getSelection) window.getSelection().removeAllRanges();
-      body.scrollIntoView({behavior:'smooth', block:'start'});
-    }
-    st.className = 'refinar-status ok';
-    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado)';
-    if(lastResult) lastResult.dictamen = d.dictamen_html;
-    if(guardar) toast('Dictamen actualizado','Cambios guardados','success');
+    if(window.getSelection) window.getSelection().removeAllRanges();
+    // 26-11-2026 (P-256): el resultado se vuelve a pintar con el escrito refinado y
+    // el veredicto de los frenos del escrito: la franja de arriba, el sello,
+    // «Copiar texto», el PDF y «Marcar respondida» dependen de él.
+    despuesDelCambio('refinar-inline', CURRENT_GLOSA_ID, d,
+      guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado): el escrito guardado sigue siendo el de antes.');
+    avisarVeredictoDelCambio(d, guardar ? 'Dictamen actualizado' : 'Dictamen refinado (no guardado)');
   }catch(e){
     st.className = 'refinar-status err';
     st.textContent = 'Conexión: ' + e.message;
+  }
+}
+
+// ─── P-256 (26-11-2026; Yesid: «haga las dos») ─────────────────────────────
+// 1. «✍ Corregir a mano»: el gestor cambia el escrito él mismo, sin IA, y se
+//    guarda tal cual lo escribió, con su versión y su renglón en Auditoría.
+// 2. Lo que devuelve «Refinar» y lo que se corrige a mano pasan por los frenos
+//    del escrito, y el servidor manda el veredicto nuevo. Antes el escrito
+//    refinado se quedaba con el sello del de antes: el 26-11, en el TA0201 de la
+//    HUS0000577566, la IA quitó el contrato y la vigencia, y siguió LISTO.
+
+// El veredicto del escrito cambiado, en una caja: LISTO, o NO LISTO y por qué.
+function pintarVeredictoDelCambio(d){
+  if(!d || typeof d.bloqueado_para_radicar === 'undefined') return '';
+  var motivos = (d.motivos_bloqueo || []).filter(Boolean);
+  var faltan = (d.faltan_datos || []).filter(Boolean);
+  var sinRevisar = (d.sin_revisar || []).filter(Boolean);
+  var clase = 'listo', titulo = '✓ LISTO PARA RADICAR: el escrito pasó los frenos.', lista = [];
+  if(d.bloqueado_para_radicar){
+    clase = 'bloqueado'; titulo = '⛔ NO LISTO PARA RADICAR'; lista = motivos;
+  } else if(faltan.length){
+    clase = 'falta'; titulo = '✓ LISTO, pero antes de radicar complete:'; lista = faltan;
+  }
+  var html = '<div class="veredicto-cambio veredicto-cambio-' + clase + '"><b>' + escHtml(titulo) + '</b>';
+  if(lista.length) html += '<ol>' + lista.map(function(m){ return '<li>' + escHtml(m) + '</li>'; }).join('') + '</ol>';
+  if(d.bloqueado_para_radicar && sinRevisar.length){
+    // Lo que el análisis marcó con lo que tenía a la vista (los soportes, el
+    // plan de beneficios): desde aquí no se puede volver a mirar.
+    html += '<div class="veredicto-cambio-nota"><b>Esto lo marcó el análisis</b> y sin volver a analizar no se puede revisar otra vez: «'
+      + sinRevisar.map(escHtml).join('»; «') + '». Sigue frenado aunque ya lo haya corregido: solo se quita '
+      + 'volviendo a analizar el concepto, y eso rehace el escrito.</div>';
+  }
+  return html + '</div>';
+}
+
+// El aviso de arriba a la derecha, con el veredicto.
+function avisarVeredictoDelCambio(d, titulo){
+  if(!d || typeof d.bloqueado_para_radicar === 'undefined'){ toast(titulo, 'Cambios guardados', 'success'); return; }
+  if(d.bloqueado_para_radicar){
+    toast(titulo + ': NO LISTO PARA RADICAR', (d.motivos_bloqueo || [])[0] || 'Lea lo que dice el veredicto.', 'warning');
+  } else {
+    toast(titulo, 'El escrito pasó los frenos: LISTO PARA RADICAR'
+      + ((d.faltan_datos || []).length ? ', con datos por completar.' : '.'), 'success');
+  }
+}
+
+// El resultado (el de la pantalla o el de un concepto del lote) con el escrito
+// nuevo y su veredicto.
+function aplicarVeredictoAlResultado(res, d){
+  if(!res || !d) return;
+  res.dictamen = d.dictamen_html;
+  if(typeof d.bloqueado_para_radicar === 'undefined') return;
+  res.bloqueado_para_radicar = !!d.bloqueado_para_radicar;
+  res.motivos_bloqueo = (d.motivos_bloqueo || []).slice();
+  res.faltan_datos = (d.faltan_datos || []).slice();
+  if(d.verificacion_citas) res.verificacion_citas = d.verificacion_citas;
+}
+
+// Pone el escrito nuevo y su veredicto donde se hizo el cambio. `clave`:
+// 'refinar-inline' o 'inline-<glosa>' (el resultado de un concepto), 'lote-<n>'
+// (un concepto del lote), 'previo' (la tarjeta «Dictamen ya generado») o
+// 'modal' (la ventana de Historial).
+function despuesDelCambio(clave, glosaId, d, aviso){
+  clave = String(clave || '');
+  // Lo guardado va en verde aunque quede NO LISTO: el rojo es de la caja del veredicto.
+  var veredicto = '<div class="refinar-status ok">' + escHtml(aviso) + '</div>'
+    + pintarVeredictoDelCambio(d);
+  if(clave.indexOf('lote-') === 0){
+    _loteDespuesDelCambio(+clave.slice(5), d, veredicto);
+    return;
+  }
+  if(clave === 'previo'){
+    var body = document.getElementById('dictamen-previo-body');
+    if(body) body.innerHTML = d.dictamen_html;
+    var cajaPrevio = document.getElementById('dictamen-previo-veredicto');
+    if(cajaPrevio) cajaPrevio.innerHTML = veredicto;
+    if(lastResult && String(lastResult.glosa_id) === String(glosaId)) aplicarVeredictoAlResultado(lastResult, d);
+    if(body && body.scrollIntoView) body.scrollIntoView({behavior:'smooth', block:'start'});
+    return;
+  }
+  if(clave === 'modal'){
+    var cuerpo = document.getElementById('modal-body');
+    if(cuerpo) cuerpo.innerHTML = d.dictamen_html;
+    if(typeof loadHist === 'function' && typeof histPage !== 'undefined') loadHist(histPage || 1);
+    return;
+  }
+  // El resultado de un solo concepto: se vuelve a pintar entero y queda abierta
+  // la pestaña «Herramientas» con el panel donde se hizo el cambio.
+  if(lastResult && String(lastResult.glosa_id) === String(glosaId)){
+    aplicarVeredictoAlResultado(lastResult, d);
+    renderResult(lastResult);
+    try{ resMostrarPestana('herramientas'); }catch(e){}
+  } else {
+    var resBody = document.getElementById('res-dictamen-body');
+    if(resBody) resBody.innerHTML = d.dictamen_html;
+  }
+  var caja = clave === 'refinar-inline' ? document.getElementById('refinar-inline') : _amanoCaja(clave);
+  if(caja) caja.style.display = 'flex';
+  if(clave === 'refinar-inline'){
+    var st = document.getElementById('refinar-inline-status');
+    if(st){ st.className = 'refinar-status'; st.innerHTML = veredicto; }
+  } else if(caja){
+    caja.innerHTML = '<div class="refinar-hdr"><b>Corregir a mano</b></div>' + veredicto
+      + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+  }
+  var franja = document.querySelector('#result-area .res-veredicto');
+  if(franja && franja.scrollIntoView) franja.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// En el lote: el concepto cambiado se vuelve a pintar con su escrito y su
+// veredicto (la franja, el sello, «Copiar texto» y el PDF salen de ahí), y la
+// tarjeta de arriba dice si con eso cambió cuántos quedan NO LISTO.
+function _loteDespuesDelCambio(j, d, veredicto){
+  var item = (window._lote_resultados || [])[j];
+  var body = document.getElementById('lote-body-' + j);
+  if(item){
+    if(typeof d.bloqueado_para_radicar !== 'undefined') item.bloqueado = !!d.bloqueado_para_radicar;
+    if(item.snap) item.snap.dictamen = d.dictamen_html;
+    if(item.completo){
+      aplicarVeredictoAlResultado(item.completo, d);
+      if(body){ renderResult(item.completo, body); item.html = body.innerHTML; }
+    } else {
+      item.html = d.dictamen_html;
+      if(body) body.innerHTML = d.dictamen_html;
+    }
+  } else if(body){
+    body.innerHTML = d.dictamen_html;
+  }
+  var caja = document.getElementById('lote-veredicto-' + j);
+  if(caja) caja.innerHTML = veredicto;
+  cerrarCorregirAMano('lote-' + j);
+  var det = document.querySelector('details[data-lote-idx="' + j + '"]');
+  var badge = det ? det.querySelector('[data-conf-glosa]') : null;
+  if(badge && typeof d.bloqueado_para_radicar !== 'undefined'){
+    if(d.bloqueado_para_radicar) badge.setAttribute('data-conf-bloqueado', '1');
+    else badge.removeAttribute('data-conf-bloqueado');
+    if(typeof cargarBadgesConfianza === 'function') cargarBadgesConfianza(det);
+  }
+  _loteVeredictoAlDia();
+}
+
+// La tarjeta de arriba del lote se pinta una vez, al terminar. Si después un
+// concepto cambia de LISTO a NO LISTO (o al revés), aquí se dice, y el botón
+// «Marcar factura como RESPONDIDA» sale o se esconde como si se pintara de nuevo
+// (decisión de Yesid del 06-10: con un concepto NO LISTO no se ofrece).
+function _loteVeredictoAlDia(){
+  var caja = document.getElementById('lote-veredicto-al-dia');
+  if(!caja) return;
+  var lote = window._lote_resultados || [];
+  var noListos = lote.filter(function(r){ return r.bloqueado; }).length;
+  window._faltanDatosLote = [];
+  lote.forEach(function(r){
+    var f = (r.completo && r.completo.faltan_datos) || [];
+    if(!r.bloqueado && f.length) window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
+  });
+  var boton = document.getElementById('btn-marcar-respondida');
+  var sinMarcar = document.querySelector('.batch-results-wrap .lote-sin-marcar');
+  if(noListos === (window._lote_no_listos_al_pintar || 0)){
+    caja.innerHTML = '';
+    if(boton) boton.style.display = '';
+    if(sinMarcar) sinMarcar.style.display = '';
+    return;
+  }
+  if(boton) boton.style.display = 'none';
+  if(sinMarcar) sinMarcar.style.display = 'none';
+  var padre = window._lote_padre || {};
+  if(noListos){
+    caja.innerHTML = '<div class="veredicto-cambio veredicto-cambio-bloqueado"><b>⚠ Con los cambios, '
+      + noListos + ' concepto(s) dicen «NO LISTO PARA RADICAR».</b> Arréglelos antes de marcar la factura como RESPONDIDA.</div>';
+    return;
+  }
+  var puedeMarcar = padre.id && !(window._lote_faltaron || 0);
+  caja.innerHTML = '<div class="veredicto-cambio veredicto-cambio-listo"><b>✓ Con los cambios, ningún concepto dice «NO LISTO PARA RADICAR».</b>'
+    + (window._faltanDatosLote.length ? ' Antes de radicar, complete lo que falta en ' + window._faltanDatosLote.length + ' concepto(s).' : '')
+    + (puedeMarcar
+      ? ' <button type="button" id="btn-marcar-respondida-al-dia" onclick="confirmarDatosLoteYMarcar(' + parseInt(padre.id, 10)
+        + ',\'' + String(padre.factura || '').replace(/[^A-Za-z0-9_-]/g, '') + '\',this)" style="margin-left:.4rem;padding:.4rem .8rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.8rem;cursor:pointer;">✅ Marcar factura como RESPONDIDA</button>'
+      : '')
+    + '</div>';
+}
+
+// Las cajas de «Corregir a mano»: el resultado de un concepto (una por glosa,
+// porque en el lote cada concepto trae una copia), cada concepto del lote, la
+// tarjeta del dictamen ya generado y la ventana de Historial.
+function _amanoCaja(clave){ return document.getElementById('amano-' + clave); }
+
+function _detalleDelError(d, status){
+  var det = d && d.detail;
+  if(Array.isArray(det)) det = det.map(function(x){ return (x && x.msg) || ''; }).filter(Boolean).join('; ');
+  return String(det || ('error ' + status));
+}
+
+async function abrirCorregirAMano(glosaId, clave){
+  clave = String(clave || '');
+  var caja = _amanoCaja(clave);
+  // En el lote, la copia de la pestaña «Herramientas» usa la caja del concepto.
+  var det = caja && caja.closest ? caja.closest('details[data-lote-idx]') : null;
+  if(det){ clave = 'lote-' + det.getAttribute('data-lote-idx'); caja = _amanoCaja(clave); }
+  if(!glosaId || !caja){ toast('Sin glosa', 'Primero abra o analice una glosa.', 'warning'); return; }
+  if(caja.style.display !== 'none' && caja.getAttribute('data-glosa') === String(glosaId)){
+    cerrarCorregirAMano(clave);  // el mismo botón abre y cierra
+    return;
+  }
+  if(clave.indexOf('inline-') === 0){ try{ resMostrarPestana('herramientas'); }catch(e){} }
+  caja.setAttribute('data-glosa', String(glosaId));
+  caja.style.display = 'flex';
+  caja.innerHTML = '<div class="refinar-status">Cargando el escrito guardado…</div>';
+  try{
+    var r = await fetch('/glosas/' + parseInt(glosaId, 10) + '/escrito-a-mano', {headers: authH()});
+    var d = await r.json();
+    if(!r.ok){
+      caja.innerHTML = '<div class="refinar-status err">No se pudo abrir el escrito: ' + escHtml(_detalleDelError(d, r.status)) + '</div>';
+      return;
+    }
+    if(!d.se_puede_corregir){
+      caja.innerHTML = '<div class="refinar-status err">Este dictamen no trae un escrito que se pueda corregir aquí. Vuelva a analizar el concepto.</div>';
+      return;
+    }
+    caja.innerHTML = ''
+      + '<div class="refinar-hdr"><b>Corregir a mano</b><span class="refinar-sub">Sin IA: el escrito se guarda tal cual lo deje aquí, con su versión y su renglón en Auditoría, y pasa por los mismos frenos del análisis. Los avisos del motor no se tocan.</span></div>'
+      + (d.escritos > 1 ? '<div class="refinar-sub">Este dictamen trae ' + parseInt(d.escritos, 10) + ' escritos, uno por código: aquí se corrige el primero.</div>' : '')
+      + '<textarea class="amano-texto" id="amano-texto-' + clave + '" aria-label="El escrito, para corregirlo a mano"></textarea>'
+      + '<div class="refinar-actions">'
+      +   '<button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cancelar</button>'
+      +   '<button type="button" class="btn btn-primary btn-sm" onclick="guardarCorregirAMano(' + parseInt(glosaId, 10) + ',\'' + clave + '\',this)">Guardar el escrito</button>'
+      + '</div>'
+      + '<div class="refinar-status" id="amano-status-' + clave + '"></div>';
+    var ta = document.getElementById('amano-texto-' + clave);
+    if(ta){
+      ta.value = d.texto || '';
+      ta.setAttribute('data-original', d.texto || '');
+      setTimeout(function(){ ta.focus(); }, 50);
+    }
+  }catch(e){
+    caja.innerHTML = '<div class="refinar-status err">Conexión: ' + escHtml(e.message) + '</div>';
+  }
+}
+
+function cerrarCorregirAMano(clave){
+  var caja = _amanoCaja(clave);
+  if(caja){ caja.style.display = 'none'; caja.innerHTML = ''; caja.removeAttribute('data-glosa'); }
+}
+
+async function guardarCorregirAMano(glosaId, clave, btn){
+  var ta = document.getElementById('amano-texto-' + clave);
+  var st = document.getElementById('amano-status-' + clave);
+  if(!ta || !st) return;
+  var texto = ta.value.replace(/\r\n/g, '\n').trim();
+  var original = (ta.getAttribute('data-original') || '').trim();
+  if(texto.length < 20){
+    st.className = 'refinar-status err';
+    st.textContent = 'El escrito quedó con menos de 20 letras. No se guardó.';
+    return;
+  }
+  if(texto.length > 40000){
+    st.className = 'refinar-status err';
+    st.textContent = 'El escrito pasa de 40.000 letras. No se guardó.';
+    return;
+  }
+  if(texto.replace(/\s+/g, ' ') === original.replace(/\s+/g, ' ')){
+    st.className = 'refinar-status err';
+    st.textContent = 'El escrito no cambió: no hay nada que guardar.';
+    return;
+  }
+  if(btn) btn.disabled = true;
+  st.className = 'refinar-status';
+  st.textContent = 'Guardando y pasando el escrito por los frenos…';
+  try{
+    var r = await fetch('/glosas/' + parseInt(glosaId, 10) + '/escrito-a-mano', {
+      method: 'POST',
+      headers: {...authH(), 'Content-Type': 'application/json'},
+      body: JSON.stringify({texto: texto})
+    });
+    var d = await r.json();
+    if(!r.ok){
+      st.className = 'refinar-status err';
+      st.textContent = 'No se guardó: ' + _detalleDelError(d, r.status);
+      return;
+    }
+    despuesDelCambio(clave, glosaId, d, '✓ Corregido a mano y guardado'
+      + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '') + '.');
+    if(clave === 'modal'){
+      var cajaModal = _amanoCaja('modal');
+      if(cajaModal){
+        cajaModal.innerHTML = '<div class="refinar-hdr"><b>Corregir a mano</b></div>'
+          + '<div class="refinar-status ok">✓ Corregido a mano y guardado.</div>'
+          + pintarVeredictoDelCambio(d)
+          + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'modal\')">Cerrar</button></div>';
+      }
+    } else if(clave === 'previo'){
+      cerrarCorregirAMano('previo');
+    }
+    avisarVeredictoDelCambio(d, 'Escrito corregido a mano');
+  }catch(e){
+    st.className = 'refinar-status err';
+    st.textContent = 'Conexión: ' + e.message;
+  }finally{
+    if(btn) btn.disabled = false;
   }
 }
 
@@ -35155,6 +35501,8 @@ async function verDictamen(id){
     // R61 P3: reset panel de métricas IA
     var pMia = document.getElementById('mia-glosa-panel');
     if(pMia) pMia.style.display = 'none';
+    // 26-11-2026 (P-256): y el de «Corregir a mano», que es de la glosa anterior.
+    cerrarCorregirAMano('modal');
   }catch(e){toast('Error',e.message,'error');}
 }
 
@@ -35456,10 +35804,12 @@ async function aplicarRefinar(){
     }
     // Actualizar contenido del modal con el HTML refinado
     document.getElementById('modal-body').innerHTML = d.dictamen_html;
+    // 26-11-2026 (P-256): con el veredicto de los frenos del escrito.
     st.className = 'refinar-status ok';
-    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marque "Guardar" y vuelva a refinar para que quede guardado.';
+    st.innerHTML = escHtml(guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marque "Guardar" y vuelva a refinar para que quede guardado.')
+      + pintarVeredictoDelCambio(d);
+    avisarVeredictoDelCambio(d, guardar ? 'Dictamen actualizado' : 'Dictamen refinado (no guardado)');
     if(guardar){
-      toast('Dictamen actualizado','Cambios guardados','success');
       if(typeof loadHist === 'function' && typeof histPage !== 'undefined') loadHist(histPage || 1);
     }
   }catch(e){

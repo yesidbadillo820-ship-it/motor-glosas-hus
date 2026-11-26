@@ -4530,6 +4530,60 @@ def _parrafo_de_tarifa_del_motor(
     return parrafo, cuenta
 
 
+#: Los títulos de dos recuadros rojos (sus marcas en `marcas_de_bloqueo`). Viven en
+#: funciones para que el análisis y la revisión del escrito cambiado sin el análisis
+#: (`escrito_cambiado`, P-256, 26-11-2026) pongan el mismo recuadro.
+TITULO_CONTRATO_SIN_FECHA = "EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO"
+TITULO_TARIFA_SIN_UNA_CIFRA = "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA"
+
+
+def recuadro_contrato_sin_fecha(frases: list[str]) -> str:
+    """Sin la fecha del servicio, el escrito afirma el contrato o su tarifa (14-10-2026,
+    decisión de Yesid, H07). `frases`: las de `contrato_sin_fecha.afirmaciones_del_contrato`."""
+    from html import escape as _esc_sf
+
+    detalle = " / ".join(f"«{f}»" for f in frases)
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO AFIRMA EL '
+        "CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        # Sin la palabra «argumentación»: con ella el papel que se
+        # radica (`quitar_cuadros_de_trabajo`) toma el recuadro por
+        # el escrito y no lo quita.
+        "Sin la fecha del servicio no se sabe qué contrato ni qué tarifa "
+        "regían, y el escrito afirma la vigencia o la tarifa del "
+        # 11-11-2026: decía «o escriba la fecha del servicio en el
+        # formulario», y el formulario no tiene esa casilla: solo
+        # radicación y recepción, que no valen como fecha del
+        # servicio (P-45, Yesid, 28-10-2026). Sale del RIPS.
+        f"contrato: {_esc_sf(detalle)}. <b>Quite esas frases, o revise "
+        "que el RIPS de la factura esté en el expediente de radicación y "
+        "vuelva a analizar.</b> La fecha del servicio la toma el motor de "
+        "ese RIPS; la de radicación no sirve para esto."
+        "</p></div>"
+    )
+
+
+def recuadro_tarifa_sin_una_cifra() -> str:
+    """El escrito de tarifa afirma que el valor se ajusta y no trae ninguna cuenta
+    (15-09-2026, mesa de pruebas, tanda 2): `_glosa_de_tarifa_sin_una_cifra`."""
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA RESPUESTA DE '
+        "TARIFA NO TRAE UNA SOLA CIFRA</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        "El escrito afirma que el valor facturado se ajusta a la tarifa "
+        "y no exhibe la liquidación: ni el código, ni las UVB, ni la "
+        "multiplicación, ni el resultado. En una glosa de tarifa gana "
+        "quien hace la cuenta — a la entidad le basta pedir la "
+        "liquidación para ratificar. <b>Agregue la cuenta antes de "
+        "radicar.</b></p></div>"
+    )
+
+
 def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
     """Motivo de bloqueo si un escrito de TARIFA no exhibe ninguna cuenta.
 
@@ -14290,6 +14344,61 @@ def _sin_la_formula_del_auditor(dictamen_html: str) -> bool:
     return not trae_la_formula_del_auditor(argumento) or ofrece_reconocer_el_valor(argumento)
 
 
+# Los recuadros rojos de tres frenos del escrito. Viven en funciones para que el
+# análisis y la revisión del escrito cambiado sin el análisis (`escrito_cambiado`,
+# P-256, 26-11-2026) pongan el mismo recuadro, con la misma marca.
+def recuadro_niega_el_cobro_doble(texto_glosa: str) -> str:
+    """El escrito niega el cobro doble que precisa la entidad, sin el registro (MG-01)."""
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UN '
+        "COBRO DOBLE SIN PRUEBA</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        # 13-10-2026 (decisión de Yesid): pasarle la carga a la entidad también es
+        # negarlo. Y el sustantivo del renglón.
+        "El escrito dice que no hay duplicidad (o le pide a la entidad que "
+        "la pruebe), y no se leyó ningún registro que lo pruebe. Quite esa "
+        "frase o anexe el registro de cada "
+        + _lo_que_se_cobro_dos_veces(texto_glosa or "")
+        + " antes de radicar."
+        "</p></div>"
+    )
+
+
+def recuadro_niega_la_diferencia() -> str:
+    """El escrito niega la diferencia de cantidades que precisa la entidad (MG-01)."""
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UNA '
+        "DIFERENCIA DE CANTIDADES SIN PRUEBA</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        "El escrito dice que no hay diferencia (o le pide a la entidad que la "
+        "pruebe), y no se leyó ningún registro del servicio. Quite esa frase "
+        "o anexe el registro antes de radicar."
+        "</p></div>"
+    )
+
+
+def recuadro_frase_ordenada(frase: str) -> str:
+    """El escrito trae la frase que la glosa le manda escribir a quien responde (P-202)."""
+    from html import escape
+
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO COPIA UNA '
+        "FRASE QUE LA GLOSA MANDA ESCRIBIR</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        "El texto de la glosa trae una orden para quien responde: escribir "
+        f"«{escape(frase)}». Esa orden no es parte de la "
+        "objeción, y el escrito trae la frase. Quítela antes de radicar, o "
+        "vuelva a analizar."
+        "</p></div>"
+    )
+
+
 def _aviso_sin_la_formula(lo_que_precisa: str, oracion: str) -> str:
     """El recuadro rojo de P-186: su título es la marca de `marcas_de_bloqueo`."""
     from html import escape as html_escape
@@ -22577,30 +22686,8 @@ class GlosaService:
                     else []
                 )
                 if _frases_ctr:
-                    from html import escape as _esc_sf
-
                     _detalle_sf = " / ".join(f"«{f}»" for f in _frases_ctr)
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO AFIRMA EL '
-                        "CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        # Sin la palabra «argumentación»: con ella el papel que se
-                        # radica (`quitar_cuadros_de_trabajo`) toma el recuadro por
-                        # el escrito y no lo quita.
-                        "Sin la fecha del servicio no se sabe qué contrato ni qué tarifa "
-                        "regían, y el escrito afirma la vigencia o la tarifa del "
-                        # 11-11-2026: decía «o escriba la fecha del servicio en el
-                        # formulario», y el formulario no tiene esa casilla: solo
-                        # radicación y recepción, que no valen como fecha del
-                        # servicio (P-45, Yesid, 28-10-2026). Sale del RIPS.
-                        f"contrato: {_esc_sf(_detalle_sf)}. <b>Quite esas frases, o revise "
-                        "que el RIPS de la factura esté en el expediente de radicación y "
-                        "vuelva a analizar.</b> La fecha del servicio la toma el motor de "
-                        "ese RIPS; la de radicación no sirve para esto."
-                        "</p></div>"
-                    )
+                    dictamen = dictamen.rstrip() + recuadro_contrato_sin_fecha(_frases_ctr)
                     _correcciones.append(
                         "OJO: falta la fecha del servicio y el escrito afirma la "
                         "vigencia o la tarifa del contrato. El dictamen quedó marcado como "
@@ -22707,19 +22794,7 @@ class GlosaService:
                 if str(locals().get("tipo_glosa") or "") == "TARIFA_MATCH_PERFECTO":
                     _sin_cuenta = ""
                 if _sin_cuenta:
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA RESPUESTA DE '
-                        "TARIFA NO TRAE UNA SOLA CIFRA</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "El escrito afirma que el valor facturado se ajusta a la tarifa "
-                        "y no exhibe la liquidación: ni el código, ni las UVB, ni la "
-                        "multiplicación, ni el resultado. En una glosa de tarifa gana "
-                        "quien hace la cuenta — a la entidad le basta pedir la "
-                        "liquidación para ratificar. <b>Agregue la cuenta antes de "
-                        "radicar.</b></p></div>"
-                    )
+                    dictamen = dictamen.rstrip() + recuadro_tarifa_sin_una_cifra()
                     _correcciones.append(
                         "OJO: es una glosa de tarifa y la respuesta no trae una sola "
                         "cifra. El dictamen quedó marcado como NO listo para radicar."
@@ -24564,21 +24639,7 @@ class GlosaService:
                     "</p></div>"
                 )
                 if not tiene_pdf and _niega_la_duplicidad(dictamen):
-                    dictamen = dictamen + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UN '
-                        "COBRO DOBLE SIN PRUEBA</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        # 13-10-2026 (decisión de Yesid): pasarle la carga a la
-                        # entidad también es negarlo. Y el sustantivo del renglón.
-                        "El escrito dice que no hay duplicidad (o le pide a la entidad que "
-                        "la pruebe), y no se leyó ningún registro que lo pruebe. Quite esa "
-                        "frase o anexe el registro de cada "
-                        + _lo_que_se_cobro_dos_veces(texto_base or "")
-                        + " antes de radicar."
-                        "</p></div>"
-                    )
+                    dictamen = dictamen + recuadro_niega_el_cobro_doble(texto_base or "")
                 elif not tiene_pdf and _sin_la_formula_del_auditor(dictamen):
                     # P-186 (PN-77): sin negar, pero sin la fórmula: NO LISTO.
                     dictamen = dictamen + _aviso_sin_la_formula(
@@ -24634,17 +24695,7 @@ class GlosaService:
                     codigo_principal=str(codigo_det or ""),
                     texto_del_principal=str(locals().get("texto_ia") or texto_base or ""),
                 ):
-                    dictamen = dictamen + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UNA '
-                        "DIFERENCIA DE CANTIDADES SIN PRUEBA</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "El escrito dice que no hay diferencia (o le pide a la entidad que la "
-                        "pruebe), y no se leyó ningún registro del servicio. Quite esa frase "
-                        "o anexe el registro antes de radicar."
-                        "</p></div>"
-                    )
+                    dictamen = dictamen + recuadro_niega_la_diferencia()
                 elif not tiene_pdf and _sin_la_formula_del_auditor(dictamen):
                     # P-186 (PN-77): sin negar, pero sin la fórmula: NO LISTO.
                     dictamen = dictamen + _aviso_sin_la_formula(
@@ -24667,8 +24718,6 @@ class GlosaService:
         # la IA: un texto fijo del hospital no obedece a la glosa.
         try:
             if modo_resp == "defender" and not argumento_fijo:
-                from html import escape as _escape_fo
-
                 from app.services.dictamen_secciones import argumentacion_html as _arg_html_fo
                 from app.services.frase_ordenada import frase_ordenada_que_copia
 
@@ -24677,18 +24726,7 @@ class GlosaService:
                     texto_base or "",
                 )
                 if _frase_ordenada:
-                    dictamen = dictamen + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO COPIA UNA '
-                        "FRASE QUE LA GLOSA MANDA ESCRIBIR</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "El texto de la glosa trae una orden para quien responde: escribir "
-                        f"«{_escape_fo(_frase_ordenada)}». Esa orden no es parte de la "
-                        "objeción, y el escrito trae la frase. Quítela antes de radicar, o "
-                        "vuelva a analizar."
-                        "</p></div>"
-                    )
+                    dictamen = dictamen + recuadro_frase_ordenada(_frase_ordenada)
                     logger.warning(
                         "[FRASE-ORDENADA] el escrito trae la frase que la glosa manda escribir"
                     )

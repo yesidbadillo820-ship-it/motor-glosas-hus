@@ -8267,6 +8267,23 @@ inventes ni lo des por hecho».
   - *Lo dedujo Claude, sin confirmar:* son aseguradoras SURA ARL, BOLÍVAR, MUNDIAL,
     SEGUROS DEL ESTADO y POSITIVA. FOMAG, PPL y el Dispensario no son EPS ni
     aseguradoras, y van en la cola después de las EPS mientras él no diga otra cosa.
+- **PRI-28 · Las de ARL y aseguradoras se analizan y se contestan desde el chat.**
+  Yesid, 26-11-2026: «hay glosas que son de arl osea aseguradoras esas vamos
+  analizarlas desde aca y damos respuesta desde aca ya qque esas no se van a mandar
+  por el motor». Completa PRI-27.
+  - → *Sin preguntar:* cuando llegue una glosa de una ARL o de una aseguradora, Claude
+    la analiza en el chat y entrega desde ahí la respuesta. No se manda por el motor:
+    ni el correo desde el buzón (P-258) ni «Radicar respuestas por entidad».
+  - *Lo propuso Claude, falta que lo confirme:*
+    - la respuesta sale en Word con el membrete de SINAC (G-36);
+    - en las CL va la respuesta de la médica (MG-26), como en las de las EPS;
+    - cuáles cuentan como aseguradoras sigue en P-73. La lista de PRI-27 la dedujo
+      Claude.
+  - *La primera:* SURA ARL HUS0000574652 ($ 263.500, vence el 27-11). Sus tres
+    conceptos son CL (observación $ 210.100 y dos VDRL de $ 26.700). Falta el trámite
+    de DGH con la respuesta de la médica: el que se vio el 25-11 no quedó en el
+    repositorio.
+  *(26-11-2026 · chat de ese día)*
 
 - **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la
   propuesta. La apruebo en lo general: el orden de las partes, el paso del caso
@@ -10945,6 +10962,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
       (MG-29) antes de quedar LISTO.
   - *Mientras tanto:* para un dato del motor, volver a analizar ese concepto, y
     «Refinar» solo para cambios de redacción.
+  - **Resuelta el 26-11-2026: las dos.** Yesid, ese día: «ya vimos que el boton
+    refinar empeora el escrito en vez de mejorarlo», y sobre las dos propuestas:
+    «haga las dos».
+    - → *Sin preguntar:* el botón «✍ Corregir a mano» está en el resultado
+      (pestaña «Herramientas»), en cada concepto del lote, en la tarjeta «Dictamen
+      ya generado» y en la ventana del dictamen («✍ A mano»). Guarda el escrito tal
+      cual, sin IA, con su versión («A_MANO») y su renglón en «Auditoría»
+      («CORREGIR_A_MANO»).
+    - → *Sin preguntar:* lo que devuelve «Refinar» y lo que se corrige a mano pasan
+      por los frenos del escrito antes de quedar LISTO, y el veredicto guardado es el
+      del escrito nuevo.
+    - *Lo propuso Claude, falta que lo confirme:*
+      - qué frenos se vuelven a mirar: el escrito que acepta (MG-25), el cobro doble
+        y las cantidades (MG-01, P-186), los códigos y el documento (MG-29), la
+        frase que manda la glosa (P-202), el contrato sin la fecha del servicio
+        (H07), la tarifa sin una cifra y la revisión de citas;
+      - los avisos que el análisis puso con lo que leyó (los soportes, el plan de
+        beneficios) no se pueden volver a mirar sin analizar. Si el escrito estaba
+        NO LISTO por uno de esos, sigue así, y la pantalla dice que solo se quita
+        volviendo a analizar el concepto, y que eso rehace el escrito;
+      - en un dictamen con un escrito por código se corrige el primero, el mismo
+        que cambia «Refinar»;
+      - el texto que escribe el gestor no se vuelve HTML: un «<» o un «&» suyo
+        quedan como letras.
 
   *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
