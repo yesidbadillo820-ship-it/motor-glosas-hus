@@ -425,7 +425,7 @@ def test_sin_la_clave_del_buzon_no_sale_nada(client, glosa, monkeypatch):
     r = _enviar(client, glosa.id, prueba=True)
     assert r.status_code == 409
     assert r.json()["detail"]["motivo"] == "SIN_BUZON"
-    assert "GLOSAS_CORREO_CLAVE" in r.json()["detail"]["mensaje"]
+    assert "AUTORIZAR_CORREO_GLOSAS" in r.json()["detail"]["mensaje"]
 
 
 def test_la_prueba_va_al_buzon_y_no_toca_la_glosa(client, db, glosa, correo):
@@ -568,6 +568,225 @@ def test_la_ficha_dice_si_el_motor_envia_sin_mostrar_la_clave(client, glosa, cor
     motor = r.json()["correo_de_respuesta"]["motor"]
     assert motor == {"configurado": True, "desde": USUARIO, "modo": "real"}
     assert CLAVE not in r.text
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  5b · Con la autorización de Google (PN-86, Yesid: «B. No activarla»)
+# ═══════════════════════════════════════════════════════════════════════
+
+from tests.correo_falso import (  # noqa: E402
+    CLIENTE_ID,
+    CLIENTE_SECRETO,
+    PERMISO_DE_UN_RATO,
+    PERMISO_DURADERO,
+    ServidorDeGoogleFalso,
+)
+
+CUENTA_DEL_HOSPITAL = "glosasydevoluciones@hus.gov.co"
+
+
+@pytest.fixture(autouse=True)
+def _sin_permisos_de_otra_prueba():
+    er._PERMISO_DE_UN_RATO.clear()
+    yield
+    er._PERMISO_DE_UN_RATO.clear()
+
+
+def _autorizacion(g, permiso=PERMISO_DURADERO, cuenta=CUENTA_DEL_HOSPITAL):
+    return er.AutorizacionDeGoogle(
+        cuenta=cuenta,
+        client_id=CLIENTE_ID,
+        client_secret=CLIENTE_SECRETO,
+        refresh_token=permiso,
+        token_uri=g.url_token,
+        enviar_uri=g.url_enviar,
+    )
+
+
+@pytest.fixture
+def google(monkeypatch, tmp_path):
+    with ServidorDeGoogleFalso() as g:
+        monkeypatch.setenv("CARPETA_DE_LOS_GI", str(tmp_path / "carpetas_gi"))
+        g.modo = "real"
+        monkeypatch.setattr(
+            er, "el_buzon", lambda: er.Buzon("", "", g.modo, google=_autorizacion(g))
+        )
+        yield g
+
+
+def _correo_del_hospital(prueba=False):
+    return er.armar_el_correo(
+        FAMISANAR, _glosa_simple(), GI, b"%PDF-1.4 prueba", CUENTA_DEL_HOSPITAL, prueba=prueba
+    )
+
+
+def test_google_recibe_el_mismo_correo_que_se_guarda():
+    with ServidorDeGoogleFalso() as g:
+        c = _correo_del_hospital()
+        respuesta = er.entregar_por_google(c, _autorizacion(g))
+    assert respuesta == "200 OK · Gmail lo recibió con el identificador 18c0prueba (SENT)"
+    assert g.enviados == [c.eml]
+    m, _, _, _ = _partes(g.enviados[0])
+    assert [x.strip() for x in m["To"].split(",")] == PARA_FAMISANAR
+
+
+def test_el_permiso_de_un_rato_se_pide_una_vez_por_hora():
+    with ServidorDeGoogleFalso() as g:
+        a = _autorizacion(g)
+        er.entregar_por_google(_correo_del_hospital(), a)
+        er.entregar_por_google(_correo_del_hospital(), a)
+    assert g.pedidos_de_permiso == 1 and len(g.enviados) == 2
+
+
+def test_si_el_permiso_se_vencio_antes_se_pide_otro_una_vez():
+    with ServidorDeGoogleFalso() as g:
+        g.vencido_una_vez = True
+        er.entregar_por_google(_correo_del_hospital(), _autorizacion(g))
+    assert g.pedidos_de_permiso == 2 and len(g.enviados) == 1
+
+
+def test_si_google_retiro_el_permiso_dice_como_volver_a_darlo():
+    with ServidorDeGoogleFalso() as g:
+        with pytest.raises(er.GmailNoLoRecibio) as e:
+            er.entregar_por_google(_correo_del_hospital(), _autorizacion(g, permiso="retirado"))
+    assert e.value.motivo == "AUTORIZACION"
+    assert "AUTORIZAR_CORREO_GLOSAS" in e.value.mensaje and "No salió nada" in e.value.mensaje
+    assert "retirado" not in e.value.mensaje
+    assert g.enviados == []
+
+
+def test_gmail_sin_permiso_de_enviar():
+    with ServidorDeGoogleFalso() as g:
+        g.responder_envio = (
+            403,
+            {"error": {"code": 403, "message": "Gmail API has not been used"}},
+        )
+        with pytest.raises(er.GmailNoLoRecibio) as e:
+            er.entregar_por_google(_correo_del_hospital(), _autorizacion(g))
+    assert e.value.motivo == "PERMISO" and "API de Gmail" in e.value.mensaje
+
+
+def test_gmail_con_un_problema_suyo_es_dudoso():
+    with ServidorDeGoogleFalso() as g:
+        g.responder_envio = (500, {"error": {"code": 500, "message": "Backend Error"}})
+        with pytest.raises(er.EnvioDudoso) as e:
+            er.entregar_por_google(_correo_del_hospital(), _autorizacion(g))
+    assert "Enviados" in e.value.mensaje
+
+
+def test_si_gmail_corta_sin_contestar_es_dudoso():
+    with ServidorDeGoogleFalso() as g:
+        g.cortar_envio = True
+        with pytest.raises(er.EnvioDudoso):
+            er.entregar_por_google(_correo_del_hospital(), _autorizacion(g))
+
+
+def test_sin_red_no_sale_nada():
+    a = er.AutorizacionDeGoogle(
+        cuenta=CUENTA_DEL_HOSPITAL,
+        client_id=CLIENTE_ID,
+        client_secret=CLIENTE_SECRETO,
+        refresh_token=PERMISO_DURADERO,
+        token_uri=f"http://127.0.0.1:{puerto_cerrado()}/token",
+        enviar_uri=f"http://127.0.0.1:{puerto_cerrado()}/send",
+    )
+    with pytest.raises(er.GmailNoLoRecibio) as e:
+        er.entregar_por_google(_correo_del_hospital(), a, espera=5)
+    assert e.value.motivo == "SIN_CONEXION"
+
+
+def test_la_autorizacion_se_lee_del_archivo_y_nada_mas(tmp_path):
+    ruta = tmp_path / "gmail_glosas.json"
+    assert er.leer_la_autorizacion(ruta) is None  # no existe
+    ruta.write_text("{ no es json", encoding="utf-8")
+    assert er.leer_la_autorizacion(ruta) is None
+    import json
+
+    completa = {
+        "cuenta": CUENTA_DEL_HOSPITAL,
+        "client_id": CLIENTE_ID,
+        "client_secret": CLIENTE_SECRETO,
+        "refresh_token": PERMISO_DURADERO,
+    }
+    ruta.write_text(json.dumps(dict(completa, refresh_token="")), encoding="utf-8")
+    assert er.leer_la_autorizacion(ruta) is None, "incompleta: no está configurado"
+    ruta.write_text(
+        json.dumps(dict(completa, token_uri="http://otro.sitio/token")), encoding="utf-8"
+    )
+    assert er.leer_la_autorizacion(ruta) is None, "solo Google por https"
+    ruta.write_text(json.dumps(completa), encoding="utf-8")
+    a = er.leer_la_autorizacion(ruta)
+    assert a.cuenta == CUENTA_DEL_HOSPITAL and a.token_uri == er.URL_TOKEN
+    assert PERMISO_DURADERO not in repr(a) and CLIENTE_SECRETO not in repr(a)
+
+
+def test_la_autorizacion_queda_fuera_del_repositorio():
+    """Por omisión, al lado del repositorio: en el PC, C:\\motor-glosas\\gmail_glosas.json."""
+    assert er.ruta_de_la_autorizacion() == RAIZ.parent / "gmail_glosas.json"
+    import tools.autorizar_correo_glosas as bot
+
+    assert bot.salida_por_omision() == er.ruta_de_la_autorizacion()
+
+
+def test_con_la_autorizacion_la_prueba_va_al_buzon_del_hospital(client, db, glosa, google):
+    r = _enviar(client, glosa.id, prueba=True)
+    assert r.status_code == 200, r.text
+    m, _, _, _ = _partes(google.enviados[0])
+    assert m["From"] == CUENTA_DEL_HOSPITAL and m["To"] == CUENTA_DEL_HOSPITAL
+    assert m["Subject"].startswith("[PRUEBA] ")
+    db.refresh(glosa)
+    assert glosa.workflow_state == "RESPONDIDA"
+
+
+def test_con_la_autorizacion_envia_radica_y_arma_la_carpeta(client, db, glosa, google, tmp_path):
+    r = _enviar(client, glosa.id)
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "application/zip"
+    m, _, nombre, _ = _partes(google.enviados[0])
+    assert [x.strip() for x in m["To"].split(",")] == PARA_FAMISANAR
+    assert nombre == f"{FACTURA}.pdf"
+    db.refresh(glosa)
+    assert glosa.workflow_state == "RADICADA_EN_EPS" and glosa.numero_radicado == GI
+    assert glosa.radicado_observacion.startswith(
+        f"Enviado por el motor desde {CUENTA_DEL_HOSPITAL} a FAMISANAR el "
+    )
+    soportes = list((tmp_path / "carpetas_gi" / GI / "SOPORTES").iterdir())
+    eml = next(p for p in soportes if p.suffix == ".eml")
+    assert eml.read_bytes() == google.enviados[0], "lo que se guarda es lo que recibió Gmail"
+    texto = _texto_pdf(next(p for p in soportes if "constancia" in p.name).read_bytes())
+    assert "Gmail lo recibió con el identificador 18c0prueba" in re.sub(r"\s+", " ", texto)
+
+
+def test_si_el_env_dice_otra_cuenta_no_sale_nada(client, glosa, google, monkeypatch):
+    monkeypatch.setattr(
+        er, "el_buzon",
+        lambda: er.Buzon("otra@hus.gov.co", "", "real", google=_autorizacion(google)),
+    )  # fmt: skip
+    r = _enviar(client, glosa.id, prueba=True)
+    assert r.status_code == 409 and r.json()["detail"]["motivo"] == "OTRA_CUENTA"
+    assert google.enviados == []
+
+
+def test_la_ficha_dice_desde_que_buzon_sin_mostrar_el_permiso(client, glosa, google):
+    r = client.get(f"/bandeja-glosas/{glosa.id}")
+    assert r.json()["correo_de_respuesta"]["motor"] == {
+        "configurado": True,
+        "desde": CUENTA_DEL_HOSPITAL,
+        "modo": "real",
+    }
+    for secreto in (PERMISO_DURADERO, CLIENTE_SECRETO, PERMISO_DE_UN_RATO):
+        assert secreto not in r.text
+
+
+def test_la_autorizacion_manda_sobre_la_clave():
+    """Si están las dos, entra con la autorización de Google (PN-86)."""
+    with ServidorDeGoogleFalso() as g:
+        b = er.Buzon(
+            "glosasydevoluciones@hus.gov.co", "clave-vieja", "real", google=_autorizacion(g)
+        )
+        assert b.metodo == "google" and b.desde == CUENTA_DEL_HOSPITAL
+        er.entregar(_correo_del_hospital(), b)
+    assert len(g.enviados) == 1
 
 
 # ═══════════════════════════════════════════════════════════════════════

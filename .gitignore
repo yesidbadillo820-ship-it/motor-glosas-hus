@@ -166,3 +166,9 @@ TARIFAS_POR_CARGAR_*.xlsx
 .opencode/package.json
 .opencode/bun.lock
 .opencode/package-lock.json
+
+# PN-86 (26-11-2026): la autorizacion de Google para enviar desde el buzon y el ID de
+# cliente que se baja de Google Cloud. Viven fuera del repositorio; si alguien los deja
+# aqui, que nunca se suban.
+gmail_glosas.json
+client_secret_*.json

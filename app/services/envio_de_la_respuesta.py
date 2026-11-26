@@ -11,8 +11,11 @@ Con un clic del gestor en «Marcar radicada» (la ventana de PN-84):
 1. arma el correo de la entidad (`app/data/correo_de_respuesta_de_glosas.json`, P-160)
    con el GI, la factura y los valores. Usa el mismo molde de la pantalla
    (`V2.correoConLosDatos`) y le pega el PDF radicable con el nombre de la factura;
-2. lo entrega al servidor del buzón (Gmail), con la contraseña de aplicación que vive
-   en el .env del PC (`GLOSAS_CORREO_USUARIO`, `GLOSAS_CORREO_CLAVE`);
+2. se lo entrega a Gmail. Desde el 26-11-2026 (PN-86, Yesid: «B. No activarla», la
+   verificación en dos pasos del buzón) lo hace con la autorización de Google que se da
+   una sola vez (`tools/autorizar_correo_glosas.py`), con el permiso de solo enviar. La
+   contraseña de aplicación del .env (`GLOSAS_CORREO_USUARIO`, `GLOSAS_CORREO_CLAVE`,
+   PN-85) sirve para un buzón que sí tenga la verificación;
 3. guarda la evidencia: el correo tal cual salió (.eml) y una constancia en PDF con la
    fecha, los destinatarios, el identificador del mensaje, lo que contestó Gmail y la
    huella de cada adjunto;
@@ -31,17 +34,23 @@ como en `EnvioCorreoRecord`: prometer entrega sería mentir.
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
 import smtplib
 import ssl
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from email.message import EmailMessage
 from email.policy import SMTP as POLITICA_SMTP
 from email.utils import formatdate, make_msgid
+from pathlib import Path
 from typing import Any, Optional
 from xml.sax.saxutils import escape
+
+import httpx
 
 from sqlalchemy.orm import Session
 
@@ -92,6 +101,71 @@ class EnvioDudoso(NoSeEnvia):
 # ─── El buzón ────────────────────────────────────────────────────────────────
 
 
+#: Lo único que el motor le pide a Google (PN-86): enviar correos. No puede leer el buzón.
+ALCANCE_ENVIAR = "https://www.googleapis.com/auth/gmail.send"
+URL_TOKEN = "https://oauth2.googleapis.com/token"
+URL_ENVIAR = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+NOMBRE_DE_LA_AUTORIZACION = "gmail_glosas.json"
+BOT_DE_LA_AUTORIZACION = r"tools\AUTORIZAR_CORREO_GLOSAS.cmd"
+
+
+@dataclass(frozen=True)
+class AutorizacionDeGoogle:
+    """El permiso que dio el buzón para que el motor envíe (PN-86). Lo escribe, una
+    sola vez, `tools/autorizar_correo_glosas.py`."""
+
+    cuenta: str
+    client_id: str
+    client_secret: str = field(repr=False)
+    refresh_token: str = field(repr=False)
+    token_uri: str = URL_TOKEN
+    enviar_uri: str = URL_ENVIAR
+
+
+def ruta_de_la_autorizacion() -> Path:
+    """`GLOSAS_CORREO_CREDENCIALES` si se configuró; si no, al lado del repositorio:
+    en el PC de cartera, `C:\\motor-glosas\\gmail_glosas.json`. Fuera del repositorio,
+    para que el autodespliegue no la toque y nunca se suba."""
+    from app.core.config import get_settings
+
+    propia = (get_settings().glosas_correo_credenciales or "").strip()
+    if propia:
+        return Path(propia)
+    return Path(__file__).resolve().parents[3] / NOMBRE_DE_LA_AUTORIZACION
+
+
+def _direccion_permitida(url: str) -> bool:
+    """Solo Google por https, o el propio equipo (las pruebas)."""
+    return url.startswith("https://") or url.startswith("http://127.0.0.1:")
+
+
+def leer_la_autorizacion(ruta: Optional[Path] = None) -> Optional[AutorizacionDeGoogle]:
+    """La autorización guardada, o None si no hay o está incompleta."""
+    ruta = ruta or ruta_de_la_autorizacion()
+    try:
+        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(datos, dict) or not all(
+        str(datos.get(k) or "").strip()
+        for k in ("cuenta", "client_id", "client_secret", "refresh_token")
+    ):
+        return None
+    token_uri = str(datos.get("token_uri") or URL_TOKEN)
+    enviar_uri = str(datos.get("enviar_uri") or URL_ENVIAR)
+    if not (_direccion_permitida(token_uri) and _direccion_permitida(enviar_uri)):
+        logger.warning(f"La autorización de {ruta} trae direcciones que no son de Google")
+        return None
+    return AutorizacionDeGoogle(
+        cuenta=str(datos["cuenta"]).strip(),
+        client_id=str(datos["client_id"]).strip(),
+        client_secret=str(datos["client_secret"]).strip(),
+        refresh_token=str(datos["refresh_token"]).strip(),
+        token_uri=token_uri,
+        enviar_uri=enviar_uri,
+    )
+
+
 @dataclass(frozen=True)
 class Buzon:
     usuario: str
@@ -99,10 +173,23 @@ class Buzon:
     modo: str = MODO_PRUEBA
     servidor: str = "smtp.gmail.com"
     puerto: int = 587
+    #: PN-86: si está, el motor envía con la autorización de Google y no con la clave.
+    google: Optional[AutorizacionDeGoogle] = None
+
+    @property
+    def metodo(self) -> str:
+        """«google» (PN-86), «clave» (la contraseña de aplicación, PN-85) o «»."""
+        if self.google is not None:
+            return "google"
+        return "clave" if (self.usuario and self.clave) else ""
+
+    @property
+    def desde(self) -> str:
+        return self.google.cuenta if self.google is not None else self.usuario
 
     @property
     def configurado(self) -> bool:
-        return bool(self.usuario and self.clave)
+        return bool(self.metodo)
 
     @property
     def envia_a_la_entidad(self) -> bool:
@@ -110,7 +197,8 @@ class Buzon:
 
 
 def el_buzon() -> Buzon:
-    """El buzón del .env del PC. Sin clave, no está configurado y nada se envía."""
+    """El buzón del PC: la autorización de Google (PN-86) o la clave del .env (PN-85).
+    Sin ninguna de las dos, no está configurado y nada se envía."""
     from app.core.config import get_settings
 
     s = get_settings()
@@ -121,14 +209,15 @@ def el_buzon() -> Buzon:
         modo=MODO_REAL if modo == MODO_REAL else MODO_PRUEBA,
         servidor=(s.glosas_correo_servidor or "smtp.gmail.com").strip(),
         puerto=int(s.glosas_correo_puerto or 587),
+        google=leer_la_autorizacion(),
     )
 
 
 def lo_que_ve_la_pantalla(buzon: Optional[Buzon] = None) -> dict:
     """Para la ventana: si el motor puede enviar, desde qué buzón y en qué modo.
-    Nunca la clave."""
+    Nunca la clave ni la autorización."""
     b = buzon or el_buzon()
-    return {"configurado": b.configurado, "desde": b.usuario or None, "modo": b.modo}
+    return {"configurado": b.configurado, "desde": b.desde or None, "modo": b.modo}
 
 
 # ─── El correo, con el mismo molde de la pantalla ────────────────────────────
@@ -371,6 +460,143 @@ def entregar_a_gmail(
                 pass
 
 
+# ─── La entrega con la autorización de Google (PN-86) ────────────────────────
+
+#: El permiso de un rato que da Google con la autorización (dura una hora). Se guarda
+#: en memoria por la huella de la autorización, nunca la autorización misma.
+_PERMISO_DE_UN_RATO: dict[str, tuple[str, float]] = {}
+
+
+def _error_de_google(r: httpx.Response) -> str:
+    try:
+        datos = r.json()
+    except ValueError:
+        return r.text[:200]
+    error = datos.get("error")
+    if isinstance(error, dict):
+        return str(error.get("message") or error.get("status") or "")[:300]
+    return str(datos.get("error_description") or error or "")[:300]
+
+
+def _permiso_de_un_rato(a: AutorizacionDeGoogle, cliente: httpx.Client) -> str:
+    llave = huella(a.refresh_token.encode("utf-8"))[:24]
+    guardado = _PERMISO_DE_UN_RATO.get(llave)
+    if guardado and guardado[1] > time.time() + 60:
+        return guardado[0]
+    try:
+        r = cliente.post(
+            a.token_uri,
+            data={
+                "grant_type": "refresh_token",
+                "client_id": a.client_id,
+                "client_secret": a.client_secret,
+                "refresh_token": a.refresh_token,
+            },
+        )
+    except httpx.HTTPError as e:
+        raise GmailNoLoRecibio(
+            f"El motor no pudo conectarse con Google ({type(e).__name__}). No salió nada: "
+            "revise la red del PC y vuelva a intentar.",
+            motivo="SIN_CONEXION",
+        ) from e
+    if r.status_code != 200:
+        detalle = _error_de_google(r)
+        if "invalid_grant" in r.text:
+            raise GmailNoLoRecibio(
+                f"Google retiró el permiso del motor para enviar desde {a.cuenta} (pasa, por "
+                "ejemplo, cuando se cambia la clave del buzón). Vuelva a darlo con "
+                f"{BOT_DE_LA_AUTORIZACION}. No salió nada.",
+                motivo="AUTORIZACION",
+            )
+        raise GmailNoLoRecibio(
+            f"Google no le dio permiso al motor para enviar ({r.status_code} {detalle}). "
+            f"Revise la autorización con {BOT_DE_LA_AUTORIZACION}. No salió nada.",
+            motivo="AUTORIZACION",
+        )
+    datos = r.json()
+    permiso = str(datos.get("access_token") or "")
+    if not permiso:
+        raise GmailNoLoRecibio(
+            "Google contestó sin el permiso para enviar. No salió nada: vuelva a intentar.",
+            motivo="AUTORIZACION",
+        )
+    _PERMISO_DE_UN_RATO[llave] = (permiso, time.time() + int(datos.get("expires_in") or 3600))
+    return permiso
+
+
+def entregar_por_google(
+    correo: Correo,
+    a: AutorizacionDeGoogle,
+    *,
+    espera: Optional[float] = None,
+) -> str:
+    """Le entrega el correo a Gmail con la autorización de Google y devuelve lo que
+    contestó al recibirlo (el identificador del mensaje en Gmail).
+
+    El correo es el mismo .eml: lo que se guarda es lo que se le entregó a Gmail. Gmail
+    lo deja en «Enviados» del buzón. La autorización nunca va en un mensaje de error."""
+    from app.core.config import espera_maxima
+
+    espera = espera or espera_maxima(45)
+    cuerpo = {"raw": base64.urlsafe_b64encode(correo.eml).decode("ascii")}
+    with httpx.Client(timeout=espera) as cliente:
+        for intento in (1, 2):
+            permiso = _permiso_de_un_rato(a, cliente)
+            try:
+                r = cliente.post(
+                    a.enviar_uri, json=cuerpo, headers={"Authorization": f"Bearer {permiso}"}
+                )
+            except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+                raise GmailNoLoRecibio(
+                    f"El motor no pudo conectarse con Gmail ({type(e).__name__}). No salió "
+                    "nada: revise la red del PC y vuelva a intentar.",
+                    motivo="SIN_CONEXION",
+                ) from e
+            except httpx.HTTPError as e:
+                raise EnvioDudoso(
+                    "El correo se le entregó a Gmail, pero su respuesta no llegó "
+                    f"({type(e).__name__}). Puede que sí haya salido: mire «Enviados» del "
+                    "buzón antes de volver a enviarlo.",
+                    motivo="DUDOSO",
+                ) from e
+            if r.status_code == 401 and intento == 1:
+                # El permiso de un rato se venció antes de tiempo: se pide otro una vez.
+                _PERMISO_DE_UN_RATO.pop(huella(a.refresh_token.encode("utf-8"))[:24], None)
+                continue
+            break
+    if r.status_code == 200:
+        datos = r.json()
+        etiquetas = ", ".join(datos.get("labelIds") or [])
+        return f"200 OK · Gmail lo recibió con el identificador {datos.get('id', '?')}" + (
+            f" ({etiquetas})" if etiquetas else ""
+        )
+    detalle = _error_de_google(r)
+    if r.status_code >= 500:
+        raise EnvioDudoso(
+            f"Gmail tuvo un problema al recibir el correo ({r.status_code} {detalle}). Puede "
+            "que sí haya salido: mire «Enviados» del buzón antes de volver a enviarlo.",
+            motivo="DUDOSO",
+        )
+    if r.status_code in (401, 403):
+        raise GmailNoLoRecibio(
+            f"Gmail no deja que el motor envíe desde {a.cuenta} ({r.status_code} {detalle}). "
+            "Revise que la API de Gmail esté activada en el proyecto de Google y vuelva a dar "
+            f"el permiso con {BOT_DE_LA_AUTORIZACION}. No salió nada.",
+            motivo="PERMISO",
+        )
+    raise GmailNoLoRecibio(
+        f"Gmail no recibió el correo ({r.status_code} {detalle}). No salió nada.",
+        motivo="RECHAZADO",
+    )
+
+
+def entregar(correo: Correo, buzon: Buzon, *, contexto_ssl: Optional[ssl.SSLContext] = None) -> str:
+    """Por la autorización de Google (PN-86) o por la contraseña de aplicación (PN-85)."""
+    if buzon.google is not None:
+        return entregar_por_google(correo, buzon.google)
+    return entregar_a_gmail(correo, buzon, contexto_ssl=contexto_ssl)
+
+
 # ─── La constancia ───────────────────────────────────────────────────────────
 
 
@@ -605,10 +831,17 @@ def enviar_la_respuesta(
     b = buzon or el_buzon()
     if not b.configurado:
         raise NoSeEnvia(
-            "El motor todavía no tiene la clave del buzón: faltan GLOSAS_CORREO_USUARIO y "
-            "GLOSAS_CORREO_CLAVE en el .env del PC. Mientras tanto, copie el correo y "
-            "envíelo usted.",
+            "El motor todavía no tiene permiso para enviar desde el buzón: falta la "
+            f"autorización de Google ({BOT_DE_LA_AUTORIZACION}, PN-86). Mientras tanto, "
+            "copie el correo y envíelo usted.",
             motivo="SIN_BUZON",
+        )
+    if b.google is not None and b.usuario and b.usuario.lower() != b.google.cuenta.lower():
+        raise NoSeEnvia(
+            f"La autorización de Google es de {b.google.cuenta}, pero GLOSAS_CORREO_USUARIO "
+            f"del .env dice {b.usuario}. Vuelva a dar el permiso con la cuenta correcta "
+            f"({BOT_DE_LA_AUTORIZACION}) o corrija el .env. No salió nada.",
+            motivo="OTRA_CUENTA",
         )
     if not prueba and not b.envia_a_la_entidad:
         raise NoSeEnvia(
@@ -659,10 +892,10 @@ def enviar_la_respuesta(
             motivo="SIN_PDF",
         )
     pdf, _ = hecho
-    correo = armar_el_correo(cr, glosa, gi, pdf, b.usuario, prueba=prueba)
+    correo = armar_el_correo(cr, glosa, gi, pdf, b.desde, prueba=prueba)
     contexto = "prueba" if prueba else "respuesta-glosa"
     try:
-        respuesta = entregar_a_gmail(correo, b, contexto_ssl=contexto_ssl)
+        respuesta = entregar(correo, b, contexto_ssl=contexto_ssl)
     except EnvioDudoso as e:
         _anotar_en_envios(db, correo.para, correo.asunto, contexto, False, e.mensaje)
         if not prueba:
