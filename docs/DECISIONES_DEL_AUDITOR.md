@@ -1025,8 +1025,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - Ahí están los cierres de VCO de 387: 295 del 09/10 y 92 del 14/10.
     - En la copia del 11-11 del control de octubre, las 390 tenían el GI vacío
       y «29/10/2026, PLATAFORMA».
-    - La HUS366393, la HUS366738 y la HUS366960 se cerraron el 14/10 y no están
-      en ninguna carpeta GI. El número lo da él.
+    - La HUS366393, la HUS366738 y la HUS366960 se cerraron el 14/10 y no
+      estaban en ninguna carpeta GI.
+    - **Lo que decidió:** se le preguntó qué número llevaban esas tres o si
+      entraban al 5595. Contestó «metalas en el GI-33-5595-2026». Así, las 390
+      van con ese GI.
+      - *Lo propuso Claude:* sus pantallazos se agregan a SOPORTES del 5595, en
+        Documentos y en Z:, y el PDF se rehace con la herramienta de siempre.
+        El PDF anterior se guarda aparte, y el de Z: solo se cambia si es igual
+        al de Documentos.
 
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 

@@ -206,17 +206,46 @@ Tardó unos dos minutos y avisó dos veces que seguía buscando.
 - **La fecha:** el control dice 29/10/2026 en las 390 y los pantallazos dicen
   09/10 (295) o 14/10 (95). No se cambió (DS-21).
 
+**Las 3 van al GI-33-5595-2026 (26-11, tarde).** Se le preguntó si les daba
+número nuevo o si entraban al 5595. Contestó: «metalas en el GI-33-5595-2026»
+(anotado en CO-31).
+- No se usó el bot del GI. Corrido sobre la carpeta del 5595, habría rehecho el
+  PDF solo con las 3 y se habría perdido el de 387; es la misma trampa que avisa
+  CO-31 con el 5531.
+- Se le dio un bloque (`meter_3_en_5595.py`). Escribe en Documentos y en Z:, y
+  hace esto:
+  - comprueba que el PDF de ahora cuadre con SOPORTES: carátula y un pantallazo
+    por página. Si no cuadra, para sin tocar nada;
+  - guarda el PDF anterior en `GI COOSALUD 09-10-2026\RESPALDO GI-33-5595-2026`;
+  - copia los 3 pantallazos a SOPORTES y rehace el PDF con
+    `tools\evidencias_a_pdf.py`: carátula y el GI al pie, en orden de nombre;
+  - en Z: agrega los 3 pantallazos sin reemplazar ninguno. Cambia el PDF solo si
+    el de Z: es idéntico al anterior de Documentos, y después vuelve a leer de
+    Z: lo que copió y lo compara;
+  - deja un registro de lo que hizo y se puede correr otra vez sin repetir nada.
+- **Cómo se probó.** Con un 5595 de ensayo de 387 pantallazos y su PDF de 388
+  páginas, armado con la misma herramienta:
+  - salió un PDF de 391 páginas, con las 3 en su sitio (entre la 365639 y la
+    367516) y la carátula diciendo 390;
+  - la copia de Z: quedó idéntica y el PDF anterior quedó guardado;
+  - correrlo otra vez no cambió nada.
+  - En los casos raros se portó así:
+    - un PDF de Z: distinto no se tocó;
+    - si el PDF no cuadra con SOPORTES o falta un pantallazo de los 3, para sin
+      tocar nada;
+    - si Z: no se ve o le falta un pantallazo viejo, Documentos queda listo y en
+      el PDF de Z: no se toca nada.
+
 #### PENDIENTE
 
 - El paquete del 09-10 (390):
   - Yesid escribe GI-33-5595-2026 en el control de Z:, en T445:T823,
     T971:T972, T974 y T977:T981. Antes mira que la fila 445 sea la
     HUS0000347159 y la 823 la HUS0000558020.
-  - Las 3 sin GI (HUS366393, HUS366738 y HUS366960): él da el número o decide
-    si entran al 5595. Con el número, se corre el comando que dio la pantalla
-    y el GI se escribe en T973, T975 y T976. Si entran al 5595, hay que
-    agregar sus pantallazos a esa carpeta, en Documentos y en Z:, y rehacer
-    su PDF.
+  - Las 3 (HUS366393, HUS366738 y HUS366960) van al 5595, por orden de él:
+    que corra el bloque `meter_3_en_5595.py` y pegue la pantalla. Después
+    escribe el GI-33-5595-2026 también en T973, T975 y T976. Con eso el 5595
+    queda en T445:T823 y T971:T981, que son las 390.
   - La fecha: el 29/10 se queda mientras él no diga otra cosa. Si quiere la
     del pantallazo, sale de la columna FECHA DEL PANTALLAZO de la hoja
     FACTURAS del libro:
@@ -236,7 +265,6 @@ Tardó unos dos minutos y avisó dos veces que seguía buscando.
 
 #### LO QUE SIGUE
 
-- Con el número que él dé para las 3 sin GI, correr el comando del bot del GI
-  y darle las tres celdas del control. Si decide que entran al 5595, darle el
-  bloque que agrega sus pantallazos a la carpeta, en Documentos y en Z:, y
-  rehace el PDF.
+- Revisar la pantalla del bloque de las 3. Si dice «Z:: listo y comprobado»,
+  queda cerrado el GI de las 390. Si algo de Z: no cuadró, ver qué y
+  decidirlo con él.
