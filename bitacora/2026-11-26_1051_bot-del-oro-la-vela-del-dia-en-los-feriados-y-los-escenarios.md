@@ -281,26 +281,69 @@ pidió «ahora hasta las 2:30 con otra estrategia».
   A las 2:10 el precio estaba 0,24 USD arriba de la banda de abajo (3.566,73);
   la de arriba iba en 3.568,84.
 
-Lo que pasó: se califica a las 2:30.
+Lo que pasó (Dukascopy, corrido −0,085):
 
-**Las seis rondas juntas:**
+- **A las 2:30: 3.566,05.** Quedó dentro de los tres rangos y 0,92 USD más
+  abajo que a las 2:10 (el modelo daba un 51,5 % a «más arriba»).
+- **Lo más alto: 3.567,20 a las 2:10.** Al 3.568 le faltaron 0,80.
+- **Lo más bajo: 3.565,47 a las 2:25.** Pasó el 3.566 por 0,53 y al 3.565 le
+  faltaron 0,47: los dos, empate.
+- **La estrategia:** la vela de las 2:20 cerró en 3.565,72, debajo de la banda
+  de abajo (3.566,02): compró. Salió a las 2:28, cuando el precio volvió a la
+  media (3.566,39): +0,59 USD por onza, ya con el spread. En Tickmill la señal
+  pudo ser otra, porque cerró apenas 0,30 debajo de la banda.
+- **El oro se movió 1,73 USD de punta a punta.** Las dos bajadas de Dukascopy
+  (2:30:04 y 2:30:30) dan lo mismo.
 
-- el rango del 50 % se cumplió 5 de 6 veces, cuando lo esperable era unas 3;
-  el del 80 % y el del 95 %, 6 de 6. Los rangos quedaron anchos: el feriado se
+**9. La octava ronda: de 2:30 a 3:00, a favor o en contra de la vela del día.**
+Yesid pidió «ahora hasta las 3:00 con otra estrategia».
+
+- **La escala:** para esta ventana ganó la de las dos horas previas sola (12:25
+  a 2:25). Desde 2020, sus rangos del 50, 80 y 95 % se cumplieron el 45,5, el
+  75,5 y el 94,5 % de las veces: quedan algo cortos. Hoy, 2,46 USD.
+- **El pronóstico, guardado solo a las 2:30:04, desde 3.566,05:** a las 3:00,
+  entre 3.564,95 y 3.567,14 con 50 %. Tocar 3.567, 56 %; tocar 3.565, 53 %.
+  Un programa lo congeló a esa hora, sin esperar a nadie.
+- **La estrategia:** la vela del día de Tickmill abre con la sesión, a las 6 de
+  la tarde del día anterior. A las 2:30, si el día va verde, «a favor» compra;
+  si va rojo, vende. «En contra» hace lo opuesto. Las dos salen a las 3:00. En
+  17 años:
+  - a favor: 2009-2019, 2.659 operaciones, gana el 49,2 % y deja +0,02 ± 0,08
+    USD por onza; desde 2020, 1.390, el 49,9 % y −0,07 ± 0,12;
+  - en contra: 2009-2019, el 46,1 % y −0,18 ± 0,08; desde 2020, el 46,4 % y
+    −0,09 ± 0,12;
+  - en el 25 % de días que más se habían movido, lo mismo: a favor no deja nada
+    y en contra pierde.
+
+  Antes del spread, ir a favor ganaba unos 0,10 USD en 2009-2019; desde 2020,
+  nada. Ir en contra pierde en los dos tramos.
+
+  Hoy la sesión abrió a las 6 de la tarde del 25 en 3.585,88 (Dukascopy) y a
+  las 2:30 el oro iba 19,74 USD abajo: vela roja. A favor vendía y en contra
+  compraba.
+
+Lo que pasó: se califica a las 3:00.
+
+**Las siete rondas juntas** (la octava se suma cuando se califique):
+
+- el rango del 50 % se cumplió 6 de 7 veces, cuando lo esperable era unas 3,5;
+  el del 80 % y el del 95 %, 7 de 7. Los rangos quedaron anchos: el feriado se
   movió menos de lo que calculaba el modelo;
-- el modelo le daba a «más arriba al final» entre 48 y 52 %, y pasó 3 de 6
+- el modelo le daba a «más arriba al final» entre 48 y 52 %, y pasó 3 de 7
   veces: una moneda al aire. Si se cuenta el lado que el modelo favorecía por
-  poco, acertó 4 de 6; tampoco es ventaja. (En las versiones de cuatro y cinco
+  poco, acertó 4 de 7; tampoco es ventaja. (En las versiones de cuatro y cinco
   rondas, «acertó 2 de 4» y «3 de 5» contaban las veces que terminó más
   arriba, no los aciertos.)
-- de los niveles, el modelo esperaba unos 17,4 toques entre las seis rondas
-  (3,8 + 2,0 + 1,9 + 3,1 + 3,9 + 2,7) y hubo de 1 a 7, contando los empates.
+- de los niveles, el modelo esperaba unos 20,1 toques entre las siete rondas
+  (3,8 + 2,0 + 1,9 + 3,1 + 3,9 + 2,7 + 2,7) y hubo de 1 a 9, contando los
+  empates.
   Aquí decía antes que en cuatro rondas hubo «de 1 a 3»: la cuenta correcta era
   de 1 a 4 (uno seguro en la tercera ronda y tres empates).
 - **Ninguna de las estrategias de minutos tiene ventaja medida:** los planes
   con stop y objetivo, seguir o ir en contra de la media hora, el RSI de 1
-  minuto, la ruptura del rango (ganaba en 2009-2019 y pierde desde 2020) y el
-  cruce de medias (pierde en los dos tramos).
+  minuto, la ruptura del rango (ganaba en 2009-2019 y pierde desde 2020), el
+  cruce de medias (pierde en los dos tramos) y las bandas de Bollinger (ganan 6
+  de cada 10 veces, pero el promedio da cero).
 - **Lo que hizo hoy cada estrategia en su ronda** (un solo día no prueba nada):
   - los planes con stop y objetivo (11:35 a 12:00) no tocaron ni el stop ni el
     objetivo: las compras salieron a las 12:00 con +0,81 USD por onza y las
@@ -308,9 +351,11 @@ Lo que pasó: se califica a las 2:30.
   - seguir la media hora (12:05 a 12:30) perdió 2,96 e ir en contra ganó 2,80;
   - el RSI (12:40 a 1:00) no dio señal;
   - la ruptura (1:05 a 1:30) perdió 0,30;
-  - el cruce de medias (1:30 a 2:00) perdió 0,37.
+  - el cruce de medias (1:30 a 2:00) perdió 0,37;
+  - las bandas de Bollinger (2:10 a 2:30) compraron a las 2:20 y salieron en la
+    media a las 2:28: +0,59.
 
-Seis rondas no alcanzan para juzgar el modelo; para eso están los más de 1.400
+Siete rondas no alcanzan para juzgar el modelo; para eso están los más de 1.400
 días por ventana desde 2020.
 
 **Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
@@ -334,7 +379,7 @@ es una señal de compra ni de venta (G-47).
   precio del momento.
 - Lo propone Claude, sin confirmar: medir en los días de Acción de Gracias de
   2009 a 2025 si el modelo exagera el movimiento, como pasó hoy (rangos del
-  50 % cumplidos 5 de 6 veces y unos 17 toques esperados contra 1 a 7). Si se
+  50 % cumplidos 6 de 7 veces y unos 20 toques esperados contra 1 a 9). Si se
   confirma, en los feriados de EE. UU. se achica la escala.
 
 #### CHANGELOG
