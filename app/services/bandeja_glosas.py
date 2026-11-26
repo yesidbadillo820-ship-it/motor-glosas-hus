@@ -115,6 +115,26 @@ def _entidad(glosa) -> str:
         return glosa.eps or ""
 
 
+def correo_de_la_glosa(glosa) -> Optional[dict]:
+    """Cómo se manda por correo la respuesta de esta glosa, o None si su entidad
+    no se contesta así (P-160, `app/data/correo_de_respuesta_de_glosas.json`).
+
+    26-11-2026. Yesid, con la ventana de «Marcar radicada» de la HUS0000577566
+    (FAMISANAR): «no lo veo que arma un correo que deje el correo listo para
+    copiarlo y pegarlo luego que pida la evidencia de que se envio el correo y con
+    eso arma el GI con la evidencia del envio del correo a la entidad». El correo
+    estaba en «Radicar respuestas por entidad»; ahora la ventana lo trae.
+    """
+    try:
+        from app.services.radicacion_entidades import correo_de_respuesta
+
+        nombres = [x for x in (_entidad(glosa), glosa.eps, glosa.tercero_nombre) if x]
+        nits = [glosa.tercero_nit] if glosa.tercero_nit else []
+        return correo_de_respuesta(nombres, nits)
+    except Exception:  # noqa: BLE001 — sin la plantilla, la ventana de siempre
+        return None
+
+
 # 30-10-2026, Yesid: «el documento del paciente va oculto, menos los últimos
 # 4 dígitos, en la lista y en la ficha». Se tapa en el motor, antes de
 # responder: el número completo no llega a la pantalla (Ley 1581/2012).
@@ -1339,6 +1359,9 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         },
         # PN-80: si es un borrador del piloto automático, lo que decidió.
         "piloto": lo_que_decidio_el_piloto(db, g),
+        # 26-11-2026 (P-160): si la entidad se contesta por correo, el correo
+        # listo para «Marcar radicada».
+        "correo_de_respuesta": correo_de_la_glosa(g),
         "veredicto": dict(
             veredicto_guardado.leer(g),
             confianza=g.confianza_score,

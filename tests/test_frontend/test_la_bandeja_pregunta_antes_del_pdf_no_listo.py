@@ -53,6 +53,7 @@ def _correr(veredicto: dict, contesta: bool, tmp_path: Path) -> dict:
     guion = (
         _PANTALLA
         + _funcion("mensajeDelPdfNoListo")
+        + _funcion("bajarElPdf")
         + _funcion("hacer")
         + "\ncontestar = "
         + ("true" if contesta else "false")

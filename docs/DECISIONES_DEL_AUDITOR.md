@@ -7029,6 +7029,31 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(26-11-2026 · chat de ese día · `static/glosin.js` ·
   `bitacora/2026-11-26_1002_dan-mas-tierno-y-de-cuerpo-completo.md`)*
+- **PN-84 · «Marcar radicada» de una entidad por correo: el correo listo, la
+  evidencia del envío y la carpeta del GI.** Yesid, el 26-11-2026, con la ventana
+  de «Marcar radicada» de la HUS0000577566 (FAMISANAR): «no lo veo que arma un
+  correo que deje el correo listo para copiarlo y pegarlo luego que pida la
+  evidencia de que se envio el correo y con eso arma el GI con la evidencia del
+  envio del correo a la entidad».
+  - → *Sin preguntar:* si la entidad se contesta por correo
+    (`app/data/correo_de_respuesta_de_glosas.json`, P-160), la ventana va en tres
+    pasos:
+    1. el GI que dio el gestor;
+    2. el correo listo para copiar: para, asunto y texto con el GI, la factura y
+       los valores, y el botón para bajar el PDF (`HUS….pdf`);
+    3. la evidencia del envío, obligatoria.
+
+    Con eso queda radicada, con la observación del envío, y se arma la carpeta del
+    GI con la evidencia y el PDF que se mandó. El motor no envía nada (eso es
+    P-258). Las demás entidades siguen con la ventana de siempre.
+  - *Lo propuso Claude:* el GI como número de la radicación, porque la entidad no
+    da uno por correo (P-257), y guardar en la carpeta, sin pedirlo, el PDF que se
+    mandó.
+  - Prueba: `tests/test_frontend/test_marcar_radicada_por_correo.py`, también en el
+    navegador contra el motor de prueba.
+
+  *(26-11-2026 · chat de ese día · `static/v2/v2-bandeja.js` ·
+  `bitacora/2026-11-26_1046_el-correo-dentro-de-marcar-radicada.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10680,7 +10705,35 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     observación, el canal y la fecha. Si la entidad contesta después con su número,
     se agrega en la observación.
   - *Mientras tanto:* así, para las de correo. Las de portal llevan el número del
-    portal (en GENESIS, la NG: PRI-15).
+    portal (en GENESIS, la NG: PRI-15). Desde PN-84 la ventana lo hace sola.
+- **P-258 · ¿El motor envía el correo desde glosasydevoluciones@hus.gov.co?** Yesid,
+  26-11-2026: «si yo le dijera al motor de glosas que se conecte a una cuenta de
+  gmail en este caso la del hus glosasydevoluciones@hus.gov.co y que desde hay
+  prepare el correo lo envie y saque ella misma la evidencia de que se envio se
+  podria hacer, asi no necesitamos que un gestor lo envie el motor lo hace el
+  mismo».
+  - *Lo propone Claude:*
+    - se puede, si ese buzón es de Google (Workspace): el motor se conecta con la
+      API de Gmail, con una autorización que se hace una vez en el PC de cartera. La
+      credencial queda en el PC, nunca en el repositorio;
+    - en la ventana de PN-84, un botón «Enviar desde glosasydevoluciones@». El
+      motor arma el correo con el PDF, lo envía y guarda la evidencia: el correo
+      enviado tal cual (.eml, con la fecha, los destinatarios y el identificador
+      del mensaje) y una constancia en PDF. Con eso marca radicada y arma la
+      carpeta del GI;
+    - que el gestor vea el correo y le dé «Enviar» (un clic), al menos al
+      principio: un correo a la entidad no se puede devolver;
+    - primero, un piloto a un buzón propio; después, uno real con la orden de Yesid.
+  - *Falta:*
+    - que sistemas del HUS confirme que el buzón es de Google y autorice que el
+      motor envíe desde él;
+    - que Yesid decida el clic o el envío solo;
+    - hoy los correos a FAMISANAR salen del buzón del gestor
+      (glosashus09@sinacsc.com): con esto saldrían del buzón del hospital.
+
+  *Mientras tanto:* el gestor envía el correo y adjunta la evidencia (PN-84).
+  *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_1046_el-correo-dentro-de-marcar-radicada.md`)*
 
   *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
