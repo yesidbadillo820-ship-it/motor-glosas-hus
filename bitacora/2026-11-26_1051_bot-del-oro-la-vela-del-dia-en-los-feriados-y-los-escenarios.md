@@ -195,18 +195,69 @@ Lo que pasó (Dukascopy, corrido −0,085):
 Los dos niveles quedan en empate, porque entre plataformas hay de 0,1 a 0,6 USD
 de diferencia. El oro se movió 3,08 USD de punta a punta.
 
-**Las cuatro rondas juntas:**
+**6. La quinta ronda: de 1:05 a 1:30, con la ruptura del rango.** Yesid pidió
+«ahora hasta la 1:30 con otra estrategia».
 
-- el rango del 50 % se cumplió 3 de 4 veces; el del 80 % y el del 95 %, 4 de 4;
-- «más arriba al final» acertó 2 de 4: una moneda al aire;
-- de los niveles, el modelo esperaba unos 10,8 toques entre las cuatro rondas
-  (3,8 + 2,0 + 1,9 + 3,1) y hubo de 1 a 3, contando los empates. El feriado
-  estuvo más quieto que lo normal.
+- **La escala:** otra vez la combinación de las dos horas previas con las 1.200
+  velas anteriores. Desde 2020, sus rangos del 50, 80 y 95 % se cumplieron el
+  56,7, el 87,8 y el 98,5 % de las veces. Hoy, 5,75 USD.
+- **El pronóstico, guardado a la 1:05:27, desde 3.567,45:** a la 1:30, entre
+  3.564,29 y 3.570,92 con 50 %. Tocar el techo del rango (3.568,52), 82 %;
+  tocar el piso (3.564,90), 63 %.
+- **La estrategia:** la ruptura del rango de la media hora anterior (de 12:35 a
+  1:05). La primera vela de 1 minuto que pasa el techo compra en el techo; la
+  que pasa el piso vende en el piso. El stop va en el otro lado del rango y, si
+  no lo toca, sale a la 1:30. En 17 años:
+  - en 2009-2019 operó 2.306 días, ganó el 49 % de las veces y dejó +0,26 ±
+    0,22 USD por onza;
+  - desde 2020 operó 1.187 días, ganó el 45 % y dejó −0,35 ± 0,22.
+
+  Lo que servía antes de 2020 se dio vuelta después.
+
+Lo que pasó (Dukascopy, corrido −0,085):
+
+- **A la 1:30: 3.568,30.** Quedó dentro de los tres rangos y 0,85 USD más
+  arriba que a la 1:05 (el modelo daba un 51 % a «más arriba»).
+- **Lo más alto: 3.568,90 a la 1:27.** Pasó el techo por 0,38: empate.
+- **Lo más bajo: 3.565,19 a la 1:20.** Al piso le faltaron 0,29: empate.
+- **La estrategia:** compró en el techo a la 1:25 y salió a la 1:30 en
+  3.568,30: −0,30 USD por onza, ya con el spread. En Tickmill pudo no entrar,
+  porque el techo se pasó por menos de lo que difieren las plataformas.
+- **El oro se movió 3,71 USD de punta a punta.**
+
+**7. La sexta ronda: de 1:30 a 2:00, con el cruce de medias.** Yesid pidió
+«ahora hasta las 2:00 con otra estrategia».
+
+- **La escala:** la misma combinación. Desde 2020, sus rangos del 50, 80 y 95 %
+  se cumplieron el 47,9, el 80,7 y el 96,4 % de las veces. Hoy, 5,56 USD.
+- **El pronóstico, guardado a la 1:30:32, desde 3.568,30:** a las 2:00, entre
+  3.565,75 y 3.570,78 con 50 %. Tocar 3.570, 65 %; tocar 3.566, 58 %.
+- **La estrategia:** el cruce del promedio de 9 minutos con el de 21 (promedios
+  exponenciales de los cierres de 1 minuto). Si a la 1:30 el de 9 está arriba,
+  compra; si está abajo, vende; sale a las 2:00. En 17 años pierde:
+  - 2009-2019: 2.696 operaciones; ganó el 42,8 % de las veces y dejó −0,51 ±
+    0,18 USD por onza;
+  - desde 2020: 1.414; ganó el 45,7 % y dejó −0,26 ± 0,25.
+
+  Hoy el de 9 estaba 0,49 USD arriba del de 21: compraba.
+
+Lo que pasó: se califica a las 2:00.
+
+**Las cinco rondas juntas** (la sexta, cuando se califique):
+
+- el rango del 50 % se cumplió 4 de 5 veces; el del 80 % y el del 95 %, 5 de 5;
+- «más arriba al final» acertó 3 de 5: una moneda al aire;
+- de los niveles, el modelo esperaba unos 14,7 toques entre las cinco rondas
+  (3,8 + 2,0 + 1,9 + 3,1 + 3,9) y hubo de 1 a 6, contando los empates. El
+  feriado estuvo más quieto que lo normal. Aquí decía antes que en cuatro
+  rondas hubo «de 1 a 3»: la cuenta correcta era de 1 a 4 (uno seguro en la
+  tercera ronda y tres empates).
 - **Ninguna de las estrategias de minutos tiene ventaja medida:** los planes
-  con stop y objetivo, seguir o ir en contra de la media hora, y el RSI de 1
-  minuto.
+  con stop y objetivo, seguir o ir en contra de la media hora, el RSI de 1
+  minuto, la ruptura del rango (ganaba en 2009-2019 y pierde desde 2020) y el
+  cruce de medias (pierde en los dos tramos).
 
-Cuatro rondas no alcanzan para juzgar el modelo; para eso están los más de
+Cinco rondas no alcanzan para juzgar el modelo; para eso están los más de
 1.400 días por ventana desde 2020.
 
 **Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
