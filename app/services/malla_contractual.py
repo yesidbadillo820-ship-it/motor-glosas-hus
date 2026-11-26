@@ -843,6 +843,25 @@ def _clave_numero(numero: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", (numero or "").upper())
 
 
+def contrato_por_numero(numero: str) -> Contrato | None:
+    """El contrato de la malla con ese mismo número, o None si la malla no lo tiene.
+
+    26-11-2026 (TA0201 de la HUS0000577566): el escrito de la tarifa decía
+    «CON VIGENCIA DEL 15-04-2026 AL 15-04-2027», las fechas del anexo cargado en
+    la base del PC, y el contrato firmado y la malla dicen 14-04-2027. Con dos
+    fuentes que no coinciden, «Manda la malla» (Yesid, 26-10-2026). Aquí el
+    número tiene que ser el mismo, sin puntuación: un fragmento no basta para
+    poner unas fechas en el papel.
+    """
+    clave = _clave_numero(numero)
+    if len(clave) < 6:
+        return None
+    for c in MALLA:
+        if _clave_numero(c.numero) == clave:
+            return c
+    return None
+
+
 def titular_del_contrato(numero: str) -> str:
     """Con quién está firmado ese contrato, según la malla. "" si no aparece.
 

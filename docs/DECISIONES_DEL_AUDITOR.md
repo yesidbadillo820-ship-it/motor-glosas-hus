@@ -3575,6 +3575,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - **Si la malla y el share no coinciden: «Manda la malla (Recomendado)».**
       El share se usa solo cuando la malla no conoce a esa EPS. Cuando la malla
       se actualice, entra lo nuevo.
+      - *26-11-2026, lo aplicó Claude:* también a las fechas del contrato que
+        escribe la cuenta de la tarifa («CON VIGENCIA DEL … AL …»). Antes salían
+        del renglón del anexo cargado en el PC. FAMISANAR salió con 15-04-2027 y
+        el contrato dice 14-04-2027 (ver MG-28).
 
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
@@ -4073,6 +4077,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(25-11-2026 · chat de ese día · `app/services/glosa_service.py`,
   `generar_texto_tarifa_por_debajo` ·
   `bitacora/2026-11-25_1550_famisanar-x2-del-17-11-y-como-se-manda-su-correo.md`)*
+  - *26-11-2026, primera corrida con el motor nuevo:* el escrito decía «CON
+    VIGENCIA DEL 15-04-2026 AL 15-04-2027», que es lo que tiene el renglón del
+    anexo cargado en la base del PC. El contrato firmado (cláusula SEGUNDA) y la
+    malla dicen 14-04-2027. Desde ese día las fechas del contrato las pone la
+    malla cuando tiene ese mismo contrato (MG-13, «Manda la malla»). Si
+    no lo tiene, quedan las del anexo. Prueba:
+    `tests/test_services/test_la_vigencia_del_contrato_sale_de_la_malla.py`.
 - **MG-29 · Lo que la IA no puede dejar en un escrito, y el motor frena solo.**
   Yesid, 25-11-2026, con el lote de la HUS0000577566: «como se supone que yo no se
   nada si estuviera en estos mismos momentos trabajando en el motor hubiera enviado
@@ -6744,6 +6755,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       paleta de SINAC;
     - la carita en la barra en vez de una esquina fija.
   - *El nombre cambió el mismo día:* desde PN-72 se llama DAN.
+  - *26-11-2026:* Yesid lo quiere más tierno y de cuerpo completo. El boceto
+    espera su aprobación (P-255).
 - **PN-69 · «Marcar radicada» sin respuesta pide el motivo.** Yesid, el
   20-11-2026, a P-238 (F-10 de la revisión del 20-11): «Pedir el motivo
   (Recomendado)». El botón sigue para todo el que puede editar (PN-04; P-192: lo
@@ -10615,6 +10628,26 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - *Mientras tanto:* van al análisis, como dice la regla.
 
   *(25-11-2026 · medición del libro del 17-11 · decide Yesid)*
+- **P-256 · Cambiar una palabra del escrito sin la IA.** El 26-11, en el TA0201 de
+  la HUS0000577566, el escrito del motor tenía un solo dato malo, la vigencia. Hubo
+  que corregirlo con «Refinar» y salió mal dos veces:
+  - la primera, con cuatro renglones de encabezado que nadie pidió;
+  - la segunda, con la orden de borrar solo esos renglones, la IA reescribió el
+    escrito entero: quitó el contrato, la vigencia, el desglose y el pago de lo
+    objetado, y agregó que lo reconocido «no cuenta con fundamento en el contrato ni
+    en la historia clínica».
+
+  El escrito siguió LISTO.
+  - *Lo propone Claude:*
+    - un botón «Corregir a mano» en cada concepto, que guarda el texto tal como lo
+      escribe el gestor, sin IA, con su versión y su renglón en «Auditoría»;
+    - que el escrito que devuelve «Refinar» pase por los mismos frenos del análisis
+      (MG-29) antes de quedar LISTO.
+  - *Mientras tanto:* para un dato del motor, volver a analizar ese concepto, y
+    «Refinar» solo para cambios de redacción.
+
+  *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -11777,6 +11810,29 @@ Claude; nada está aprobado.
   `bitacora/2026-11-23_1322_bloque-4-del-encargo-medir-la-bandeja-y-despues-mover.md`)*
   → *Resuelta el 23-11-2026 (PN-81):* Yesid: «tienes luz verde para empezar y
   analisar y corregir todo». Se mide con `tools/medir_bandeja.py --copiar-de`.
+
+- **P-255 · DAN, más tierno y de cuerpo completo.** Yesid, el 26-11-2026, con la
+  imagen de un personaje de caricatura: «como sugerencia y plan para mas adelante
+  o trabajo en simultameno como lo que estamos haciendo me gustaria que DAN fuera
+  mas asi mas vomo amigable mas tierno, claro que de cuerpo completo». Lo que pide
+  es el estilo: más tierno y amigable, y de cuerpo completo. Hoy, en la barra de
+  arriba de la página nueva, solo se le ve la cabeza: el recorte llega hasta los
+  hombros.
+  - *Lo propuso Claude (boceto del 26-11, sin tocar el motor):*
+    - un dibujo original; de la imagen se toma el estilo, no el personaje;
+    - sigue siendo el robot (PN-68: «sobre todo el robot») y con el verde y el
+      azul de SINAC;
+    - cabeza grande de muñeco, ojos grandes con dos brillos, mejillas rosadas,
+      los audífonos del robot a los lados, la antena con el corazón, cuerpo
+      redondo con el corazón y bracitos y pies cortos;
+    - los seis estados de hoy (reposo, saluda, pensando, celebra, preocupado,
+      duerme), con los brazos por fuera de la cabeza al saludar y al celebrar;
+    - en la barra, de cuerpo completo y del mismo alto;
+    - el gorro de Navidad sigue en diciembre.
+
+  *Mientras tanto:* DAN como está, hasta que Yesid apruebe el boceto o pida
+  cambios. *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

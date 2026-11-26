@@ -1775,22 +1775,14 @@ async def refinar_dictamen_endpoint(
             "palabras qué quiere cambiar, o edite el escrito a mano.",
         )
 
-    # Reemplazar el bloque de argumento dentro del HTML existente
-    import re as _re
+    # Reemplazar el escrito dentro del HTML existente: el mismo bloque que
+    # recibió la IA (26-11-2026, `app/services/escrito_del_dictamen.py`).
+    from app.services.escrito_del_dictamen import cambiar_el_escrito
 
-    nuevo_html = glosa.dictamen
-    patron = _re.compile(
-        r'(<div style="font-size:12px;line-height:1\.9;[^"]*">)(.*?)(</div>)',
-        _re.DOTALL,
-    )
-    argumento_html = nuevo_argumento.replace("\n", "<br/>")
-    nuevo_html, n = patron.subn(
-        lambda m: m.group(1) + argumento_html + m.group(3),
-        nuevo_html,
-        count=1,
-    )
-    if n == 0:
+    nuevo_html, encontrado = cambiar_el_escrito(glosa.dictamen, nuevo_argumento)
+    if not encontrado:
         # Si no encontramos el bloque esperado, adjuntamos al final como fallback
+        argumento_html = nuevo_argumento.replace("\n", "<br/>")
         nuevo_html = glosa.dictamen + (
             "<div style='margin-top:12px;padding:12px;background:#ecfeff;"
             "border-left:4px solid #0891b2;border-radius:8px;font-size:12px;line-height:1.8;'>"

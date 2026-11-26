@@ -701,6 +701,20 @@ def cuenta_de_tarifa(
     if codigo:
         servicio += f" (CÓDIGO {codigo})"
     desde, hasta = _fecha(tarifa.get("vigencia_desde")), _fecha(tarifa.get("vigencia_hasta"))
+    # 26-11-2026 (TA0201 de la HUS0000577566, FAMISANAR): las fechas del contrato
+    # salen de la malla cuando la malla tiene ese contrato («Manda la malla», Yesid,
+    # 26-10-2026). El anexo cargado en el PC decía hasta el 15-04-2027 y el
+    # contrato firmado, hasta el 14-04-2027. Sin el contrato en la malla, las del
+    # anexo, como antes.
+    try:
+        from app.services.malla_contractual import contrato_por_numero
+
+        _de_la_malla = contrato_por_numero(re.sub(r"^CONTRATO\s+", "", contrato_up))
+    except Exception:  # noqa: BLE001 — sin la malla, las fechas del anexo
+        _de_la_malla = None
+    if _de_la_malla is not None and _de_la_malla.hasta is not None:
+        desde = _fecha(_de_la_malla.desde.isoformat())
+        hasta = _fecha(_de_la_malla.hasta.isoformat())
     vigencia = f", CON VIGENCIA DEL {desde} AL {hasta}" if desde and hasta else ""
     # La ficha a veces trae la palabra dentro del número («CONTRATO S-13-…»).
     if contrato_up.startswith("CONTRATO "):
