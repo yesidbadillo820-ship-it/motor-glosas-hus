@@ -34,12 +34,27 @@ facturas». Las facturas son HUS0000547360, 548817, 550988, 551596, 552146,
   \2026\RESPUESTA GLOSAS (GI-GR-DEV)`.
 - El script se probó con controles armados a propósito.
 
+**Lo que mostró el PC (26-11).** Yesid pegó la salida de
+`buscar_gi_facturas.py`:
+- **Las 9 tienen su pantallazo de cierre del 07/10/2026**, y solo está en
+  `D:\USUARIO CARTERA\Documents\CIERRES VCO 07-10-2026\HUS…_cierre.png`.
+  El veredicto de las 9 es «SUBIDA … (carpeta sin GI)».
+- **Ninguna está en una carpeta GI**, ni en Documentos ni en la carpeta de
+  respuestas de Z: del 2026. El bot leyó 1.341 reportes y archivos de carpetas
+  GI, y ninguno las nombra.
+- Su único reporte es `reporte_vco_22sep.csv`, de la corrida del 22-09:
+  - PENDIENTE_PDX en la 547360, la 551596 y la 552185;
+  - OK_CALIDAD_ABIERTA en las 6 mixtas.
+
+  Cuadra con la bitácora del 07-10.
+- La primera parte del bloque, la del control del mes, no vino en lo que
+  pegó.
+
 #### PENDIENTE
 
-- Que Yesid corra el bloque y suba la salida. Con eso:
-  - dónde está la carpeta de cada una;
-  - qué GI les quedó: 5531, que es el que dio, 5532, el del 28-09, o
-    ninguno.
+- Que Yesid pegue la parte del control del mes (`gi_en_controles.py`), para
+  saber si en el control tienen el GI-33-5531-2026, el GI-33-5532-2026 o
+  nada.
 - P-11 sigue abierta: ponerles el GI sin rehacer el PDF del Dispensario.
 
 #### LO QUE SIGUE
