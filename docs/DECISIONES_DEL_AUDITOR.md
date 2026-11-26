@@ -4418,6 +4418,19 @@ aquí y pasa a su frente.
   *Mientras tanto:* no correr el bot sobre la carpeta de siempre, y presentarle
   los dos caminos con los comandos listos. *(07-10-2026 ·
   `bitacora/2026-10-07_1042_…:89-99` y `:199-204` · decide Yesid)*
+  - *26-11-2026, lo que mostró el PC de 9 de las 10 de la mañana* (547360,
+    548817, 550988, 551596, 552146, 555837, 556521, 556938 y 552185):
+    - ninguna tiene carpeta GI, ni en Documentos ni en las respuestas de Z: de
+      2026. Su pantallazo de cierre, del 07/10/2026, solo está en `CIERRES VCO
+      07-10-2026`;
+    - en la copia del 11-11 del control de septiembre (`09 SEPTIEMBRE.xlsx`,
+      hoja INICIAL), las 9 siguen con «#N/A» en el GI. Dicen notificada el
+      24/09/2026, por PLATAFORMA, aunque ese día quedaron abiertas y se
+      cerraron el 07-10.
+    - El bot del GI no toma filas con «#N/A». Para ponérselo hay que darle
+      otro Excel de entrada, como el del GI-33-5701-2026, o llenarlo a mano.
+
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-12 · La copia del paquete del GI en Z:.** En julio iba en la carpeta del
   mes de `Z:\SERVIDOR GLOSAS\…\RESPUESTA GLOSA INICIAL\`, con la subcarpeta
   EVIDENCIAS SUBIDAS (la ruta completa de julio está en

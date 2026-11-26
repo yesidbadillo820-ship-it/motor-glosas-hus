@@ -48,14 +48,30 @@ facturas». Las facturas son HUS0000547360, 548817, 550988, 551596, 552146,
 
   Cuadra con la bitácora del 07-10.
 - La primera parte del bloque, la del control del mes, no vino en lo que
-  pegó.
+  pegó. La volvió a correr sola.
+
+**El control del mes (26-11).** `gi_en_controles.py` revisó 17 controles del
+PC. Las 9 están solo en
+`D:\USUARIO CARTERA\Documents\GI NOVIEMBRE 11-11-2026\CONTROL\09 SEPTIEMBRE.xlsx`,
+hoja INICIAL: la copia del control de Z: que se sacó el 11-11 a las 17:07.
+- Filas 1083, 1092, 1104, 1105, 1108, 1120, 1122, 1124 y 1357, todas a
+  nombre de YESID PEREZ.
+- **CONSECUTIVO GI: «#N/A» en las 9.** Son de las 136 con «#N/D» para las
+  que Yesid dio el GI-33-5531-2026 el 30-09 (CO-31). Ese número nunca se
+  escribió.
+- **Notificación: 24/09/2026, PLATAFORMA.** No cuadra con la evidencia. El
+  22/23-09 quedaron abiertas, con la calidad o los soportes pendientes, y el
+  pantallazo de cierre es del 07/10/2026. Cambiarla lo decide él.
+- `armar_gi_notificacion.py` no toma filas que traen algo en el GI, y
+  «#N/A» cuenta. Para armar su carpeta con el bot hay que darle un Excel de
+  entrada propio, como el del GI-33-5701-2026, en otra carpeta para no rehacer
+  el PDF del Dispensario (P-11).
 
 #### PENDIENTE
 
-- Que Yesid pegue la parte del control del mes (`gi_en_controles.py`), para
-  saber si en el control tienen el GI-33-5531-2026, el GI-33-5532-2026 o
-  nada.
-- P-11 sigue abierta: ponerles el GI sin rehacer el PDF del Dispensario.
+- P-11: si se les arma la carpeta GI-33-5531-2026 de COOSALUD (aparte de la
+  del Dispensario) y qué fecha de notificación va: la del control (24/09) o
+  la del pantallazo (07/10). La décima del grupo es la HUS0000545287.
 
 #### LO QUE SIGUE
 
