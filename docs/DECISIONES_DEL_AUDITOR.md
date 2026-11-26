@@ -7168,6 +7168,26 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(26-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
   `tools/autorizar_correo_glosas.py` · `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md` ·
   `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
+- **PN-87 · Las facturas de la misma entidad que se responden el mismo día llevan el
+  mismo GI.** Yesid, el 26-11-2026, después de enviar la HUS0000577566 con el
+  GI-33-5755-2026: «cuando son de la misma entidad y las respondo el mismo dia les
+  coloco el mismo GI para no tener que estar sacando GI a lo loco».
+  - → *Sin preguntar:* así lo recibe el motor:
+    - «Marcar radicada» y el envío desde el buzón aceptan el mismo GI en varias
+      facturas;
+    - el freno de los dos envíos (PN-85) es por factura: una factura nueva con el GI
+      de otra sí sale;
+    - la carpeta del GI junta todas las facturas de ese GI, y su carátula las suma
+      (MG-27).
+  - *Lo propuso Claude (sin hacer, a la espera de Yesid):*
+    - que la ventana proponga el GI que ya se usó ese día con esa entidad, para no
+      escribirlo cada vez;
+    - un solo correo por GI con todas las facturas y sus PDF, como el del 06-11
+      (GI-33-5678-2026). Hoy el motor envía un correo por factura, con el mismo GI en
+      el asunto.
+
+  *(26-11-2026 · chat de ese día ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
 
 ### Ya no se hace (cambiado después)
 

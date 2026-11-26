@@ -114,6 +114,13 @@ pantalla suma eso, y la tabla sigue mostrando lo de la ficha. Lo que cuesta, med
 una consulta para todo el paquete, y 3 por cada glosa que tenga conceptos (unos 1,4 ms
 cada una en la prueba). Las que no tienen conceptos no consultan nada más.
 
+**El GI de las facturas del mismo día (PN-87).** Yesid: «cuando son de la misma entidad y
+las respondo el mismo dia les coloco el mismo GI para no tener que estar sacando GI a lo
+loco». El motor ya lo recibe así. La carpeta del GI junta las facturas, y el freno de los
+dos envíos es por factura. Lo siguiente de las 15 facturas del 17-11 es la de FAMISANAR
+subsidiado, HUS0000576192, que vence el 27-11: si se responde hoy, lleva el
+GI-33-5755-2026.
+
 #### PENDIENTE
 - Borrar del `.env` el renglón `GLOSAS_CORREO_CLAVE=` que se guardó el 26-11: no sirve, y
   es una clave escrita a la vista.
