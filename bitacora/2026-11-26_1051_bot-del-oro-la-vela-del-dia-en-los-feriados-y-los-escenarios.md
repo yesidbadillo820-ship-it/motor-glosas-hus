@@ -92,20 +92,53 @@ los precios de abajo ya están corridos a los de Tickmill.
 - **A las 11:30: 3.572,30.** Quedó dentro de los tres rangos (50, 80 y 95 %).
   Terminó 1,02 USD por debajo de las 10:25; el modelo daba 52 % a que
   terminara más arriba.
-- **Lo más alto: 3.578,69, a las 11:14.** Subió 5,37 USD: tocó el +5 por 37
-  centavos. No tocó 3.580; le faltaron 1,31.
+- **Lo más alto: 3.578,69, a las 11:14.** En Dukascopy subió 5,37 USD desde
+  las 10:25. En el gráfico de 1 minuto de Tickmill que mandó Yesid a las
+  11:35, ese máximo se ve en unos 3.578,3, justo en la raya del +5 (3.578,32).
+  Se cuenta como empate: entre las dos plataformas hay de 0,1 a 0,6 USD de
+  diferencia. No tocó 3.580.
 - **Lo más bajo: 3.569,48, a las 10:54.** No tocó el −5 (3.568,32) ni 3.565.
 - **Recorrido con 10 USD a cada lado:** «no toca ninguno», el más probable de
   los cuatro (38 %).
 
-De los 16 niveles, el modelo esperaba unos 3,8 toques y hubo uno. El oro se
-movió 9,21 USD de punta a punta. Es lo típico de una Acción de Gracias (9,7 con
-la escala de hoy), no de un día normal (15,6). Un solo día no dice si el modelo
-acierta; para eso están los 1.434 días de 2020-2026.
+De los 16 niveles, el modelo esperaba unos 3,8 toques y hubo uno o ninguno,
+según el empate del +5. El oro se movió 9,21 USD de punta a punta. Es lo típico
+de una Acción de Gracias (9,7 con la escala de hoy), no de un día normal
+(15,6). Un solo día no dice si el modelo acierta; para eso están los 1.434 días
+de 2020-2026.
+
+**3. La segunda ronda: de 11:35 a 12:00, con planes de minutos.** A las 11:35
+Yesid mandó otra vez su gráfico: 3.570,79, con una línea suya en 3.580,03. Pidió
+«ahora mirar hasta las 12 y con una estrategia de minutos ahora». Se hizo
+igual:
+
+- **La escala:** la volatilidad de 9:30 a 11:30 y la de los 20 días anteriores
+  en la misma ventana. Desde 2020, el rango del 80 % se cumplió el 82,0 % de las
+  veces y el del 95 %, el 95,5 %. Tocar su línea dio 12 % y pasó el 9,9 %.
+- **El pronóstico, guardado a las 11:38:** a las 12:00, entre 3.567,41 y
+  3.574,12 con 50 %. Tocar 3.575, 42 %; tocar su línea, 12 %.
+- **Las «estrategias de minutos»:** se midieron seis planes con stop y objetivo
+  que entran a las 11:35 y salen a las 12:00 si no tocan ninguno: compra o
+  venta, 1 a 1 hacia su línea, 2 a 1 y 1 a 2. En 25 minutos, entre el 55 y el
+  80 % de las veces no se toca ninguno de los dos. Lo que queda es el costo
+  más la tendencia del momento. Desde 2020 las compras ganaron unos centavos y
+  las ventas perdieron, porque el oro subió. Ninguno tiene ventaja.
+
+Lo que pasó (Dukascopy, corrido −0,095 para que a las 11:35 valga 3.570,79):
+
+- **A las 12:00: 3.571,68.** Quedó dentro de los tres rangos y 0,89 USD más
+  arriba que a las 11:35.
+- **Lo más alto: 3.574,12, a las 11:45.** A 3.575 le faltaron 0,88. **Lo más
+  bajo: 3.569,49, a las 11:38.**
+- **No tocó ningún nivel;** el modelo esperaba unos 2.
+- **Los seis planes salieron a las 12:00 sin tocar stop ni objetivo:** las
+  compras +0,81 USD por onza y las ventas −0,97, ya con el spread.
+- **El oro se movió 4,63 USD de punta a punta,** menos que lo típico de una
+  Acción de Gracias (6,5) y que un día normal (8,2).
 
 **Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
-hacia dónde: «más arriba a las 11:30» es una moneda al aire. No es una señal de
-compra ni de venta (G-47).
+hacia dónde: «más arriba a las 11:30» o «a las 12:00» es una moneda al aire. No
+es una señal de compra ni de venta (G-47).
 
 #### PENDIENTE
 
