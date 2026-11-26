@@ -254,6 +254,35 @@ Lo que pasó (Dukascopy, corrido −0,085):
 - **El oro se movió 1,97 USD de punta a punta,** la media hora más quieta del
   día.
 
+**8. La séptima ronda: de 2:10 a 2:30, con las bandas de Bollinger.** Yesid
+pidió «ahora hasta las 2:30 con otra estrategia».
+
+- **La escala:** para esta ventana ganó la combinación de las dos horas previas
+  (12:05 a 2:05) con la volatilidad de los 20 días hábiles anteriores a la
+  misma hora. Esta última no sale de HistData, que llega hasta enero: se sacó
+  de las velas de Dukascopy del 29-10 al 25-11. Desde 2020, sus rangos del 50,
+  80 y 95 % se cumplieron el 44,9, el 77,5 y el 95,8 % de las veces. Hoy, 3,06
+  USD: la más pequeña del día.
+- **El pronóstico, guardado a las 2:10:18, desde 3.566,97:** a las 2:30, entre
+  3.565,64 y 3.568,48 con 50 %. Tocar 3.568, 65 %; tocar 3.566, 63 %.
+- **La estrategia:** las bandas de Bollinger (20 velas de 1 minuto, 2
+  desviaciones), en contra del exceso. De 2:10 a 2:29, la primera vela que
+  cierra debajo de la banda de abajo compra; la primera que cierra encima de la
+  de arriba vende. Sale cuando el precio vuelve a la media de 20 o, si no
+  vuelve, a las 2:30. Sin stop. En 17 años opera 3 de cada 4 días:
+  - 2009-2019: 1.907 operaciones; gana el 60 % de las veces, pero deja −0,03 ±
+    0,09 USD por onza;
+  - desde 2020: 1.058; gana el 59 % y deja −0,07 ± 0,13.
+
+  Cuando el precio vuelve a la media (casi 6 de cada 10 operaciones), gana
+  casi siempre, de 0,93 a 1,00 USD. Cuando no vuelve, pierde unos 1,38. Gana
+  seguido pero poco, pierde menos seguido pero más: en promedio, nada.
+
+  A las 2:10 el precio estaba 0,24 USD arriba de la banda de abajo (3.566,73);
+  la de arriba iba en 3.568,84.
+
+Lo que pasó: se califica a las 2:30.
+
 **Las seis rondas juntas:**
 
 - el rango del 50 % se cumplió 5 de 6 veces, cuando lo esperable era unas 3;
