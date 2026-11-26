@@ -389,6 +389,28 @@ repositorio: si se pierden, se rehacen con los programas del ZIP. La excepción
 al membrete quedó en `docs/DECISIONES_DEL_AUDITOR.md` (G-36). Si vale para
 todos los informes del oro, queda pendiente en P-260.
 
+**11. ¿Y con una cuenta de 100 USD?** Yesid preguntó: «con las que hicimos si
+hubiéramos tenido una cuenta de 100 usd cuánta pérdida o ganancia hubiéramos
+tenido?». Las cuentas se hicieron con la operación mínima (0,01 lote = 1
+onza) y el costo de 0,08 USD por onza del resto del día:
+
+- en las rondas 1 y 4 no hubo operación, y en la 8 no se podía, porque el
+  mercado estaba cerrado;
+- ronda 2: comprar daba +0,81 y vender, −0,97. Ronda 3: seguir daba −2,96 e
+  ir en contra, +2,80;
+- rondas 5, 6 y 7: −0,30, −0,37 y +0,59. Juntas, −0,08.
+
+Según el lado que se tomara en las rondas 2 y 3, el día habría terminado
+entre 95,99 y 103,53 USD (de −4,01 a +3,53).
+
+Si esta misma tanda se repitiera todos los días, los promedios desde 2020 dan
+una pérdida de unos 0,53 USD por día con 1 onza (± 0,47). Casi todo es el costo
+de unas 5,7 operaciones diarias.
+
+Falta saber el apalancamiento y la comisión de su cuenta. Con 1:500, la
+operación mínima pide unos 7 USD de margen; con 1:20, unos 178, que no caben
+en 100.
+
 #### PENDIENTE
 
 - P-260: ¿todos los informes del oro van sin membrete, o solo este?
