@@ -1789,11 +1789,14 @@
   }
 
   function lasPartesDelCorreo(cr, f, gi) {
-    var v = f.valores || {};
+    // 26-11-2026 (HUS0000577566): las cifras son las de la carátula del PDF que se
+    // manda (`valores_del_papel`); las de la ficha solo si el motor no las mandó.
+    var fv = f.valores || {};
+    var v = cr.valores || { glosado: fv.objetado, aceptado: fv.aceptado };
     var factura = f.caso.factura || '';
     return {
-      asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.objetado, v.aceptado),
-      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.objetado, v.aceptado),
+      asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.glosado, v.aceptado),
+      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.glosado, v.aceptado),
     };
   }
 

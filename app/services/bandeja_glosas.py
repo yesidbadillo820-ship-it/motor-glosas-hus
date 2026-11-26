@@ -115,7 +115,7 @@ def _entidad(glosa) -> str:
         return glosa.eps or ""
 
 
-def correo_de_la_glosa(glosa) -> Optional[dict]:
+def correo_de_la_glosa(glosa, db: Optional[Session] = None) -> Optional[dict]:
     """Cómo se manda por correo la respuesta de esta glosa, o None si su entidad
     no se contesta así (P-160, `app/data/correo_de_respuesta_de_glosas.json`).
 
@@ -142,6 +142,17 @@ def correo_de_la_glosa(glosa) -> Optional[dict]:
             cr["motor"] = lo_que_ve_la_pantalla()
         except Exception:  # noqa: BLE001
             cr["motor"] = None
+        # 26-11-2026 (HUS0000577566): las cifras del correo son las de la carátula del
+        # PDF que se manda (`valores_del_papel`), no las de la ficha de la glosa.
+        if db is not None:
+            try:
+                from app.services.respuesta_del_concepto import valores_del_papel
+
+                v = valores_del_papel(db, glosa)
+                cr["valores"] = {"glosado": v.objetado, "aceptado": v.aceptado}
+            except Exception:  # noqa: BLE001 — sin las cifras, la ventana usa las de la ficha
+                db.rollback()
+                cr["valores"] = None
     return cr
 
 
@@ -1371,7 +1382,7 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         "piloto": lo_que_decidio_el_piloto(db, g),
         # 26-11-2026 (P-160): si la entidad se contesta por correo, el correo
         # listo para «Marcar radicada».
-        "correo_de_respuesta": correo_de_la_glosa(g),
+        "correo_de_respuesta": correo_de_la_glosa(g, db),
         "veredicto": dict(
             veredicto_guardado.leer(g),
             confianza=g.confianza_score,

@@ -48,7 +48,7 @@ import json
 import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, NamedTuple, Optional
 
 from sqlalchemy import event, func
 from sqlalchemy.orm import Session, attributes
@@ -891,6 +891,44 @@ def papel_de_la_glosa_del_libro(db: Session, libro: GlosaRecord) -> Optional[tup
         else:  # ya no tiene el escrito de su grupo: va en su hoja
             hojas.append(_hoja_del_concepto(libro, c, copias.get(c.id)))
     return hojas, faltan
+
+
+class ValoresDelPapel(NamedTuple):
+    objetado: float
+    aceptado: float
+    sin_responder: float
+    #: True si salen de los conceptos contestados (la carátula del consolidado).
+    por_conceptos: bool
+
+
+def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
+    """Lo objetado, lo aceptado y lo que queda sin responder de la respuesta de una
+    factura, como lo dice la carátula de su PDF (MG-27).
+
+    Con los conceptos contestados en «Analizar»: lo de cada hoja, más lo que falta por
+    responder. Si no, lo de la glosa. Lo usan la carátula del GI
+    (`carpeta_del_gi.filas_del_gi`), el correo de la respuesta (P-160, PN-85) y la
+    ventana de «Marcar radicada».
+
+    26-11-2026, prueba del envío con la HUS0000577566: el correo tomaba lo aceptado de
+    la ficha de la glosa, y el PDF adjunto lo sumaba concepto por concepto. Si algún
+    concepto aceptaba plata, el correo y su PDF decían cifras distintas."""
+    papel = papel_de_la_glosa_del_libro(db, glosa)
+    if papel is not None and papel[0]:
+        hojas, faltan = papel
+        sin = sum(float(f.get("valor_objetado") or 0) for f in faltan)
+        return ValoresDelPapel(
+            objetado=sum(float(getattr(h, "valor_objetado", 0) or 0) for h in hojas) + sin,
+            aceptado=sum(float(getattr(h, "valor_aceptado", 0) or 0) for h in hojas),
+            sin_responder=sin,
+            por_conceptos=True,
+        )
+    return ValoresDelPapel(
+        objetado=float(glosa.valor_objetado or 0),
+        aceptado=float(glosa.valor_aceptado or 0),
+        sin_responder=0.0,
+        por_conceptos=False,
+    )
 
 
 def _sumar_el_renglon(hoja: Any, concepto: ConceptoGlosaRecord, copia: Any) -> None:
