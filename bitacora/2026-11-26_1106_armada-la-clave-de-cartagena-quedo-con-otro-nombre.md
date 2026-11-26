@@ -31,9 +31,43 @@ acta 920, a la HUS0000551353, por $215.700.
     --con-cabeza`. El robot pregunta el usuario al arrancar;
   - si encuentra ninguna o más de una, no corre nada.
 
+**Lo que salió en el PC (26-11, 11:12 a 11:14).**
+- La clave pasó a `ARMADA_PASSWORD`: «Listo: la clave quedó en
+  ARMADA_PASSWORD».
+- La carpeta está en `D:\USUARIO CARTERA\Documents\ARMADA NOTAS 24-11-2026\NOTAS\NCDGH338135`,
+  y es la única.
+- El robot tomó la clave de la variable y solo pidió el usuario. Yesid escribió
+  el mismo usuario del SIMED de Bucaramanga.
+- El Enter no entró, y el robot oprimió «Ingresar». El portal contestó «El
+  usuario o la contraseña no es correcta», así que esta vez el robot sí mandó
+  los datos: el defecto de la entrada del 24-11 ya no está.
+- Quedó en SIN_INTENTAR, sin subir nada. El pantallazo es
+  `debug_screenshots\111401_no_entro.png`.
+
+Lo que se le dijo, sin comprobar desde aquí:
+- lo más probable es el usuario. Según la bitácora del 24-11, el usuario y la
+  clave de la Armada se los mandó SINAC por WhatsApp, y con ellos entró a mano
+  ese día;
+- también puede ser un error de dedo al guardar la clave, porque el comando
+  la pedía una sola vez.
+
+Se le pidió:
+- probar a mano una sola vez en la página de entrada, porque estos portales
+  suelen bloquear el usuario después de varios intentos fallidos;
+- si entra, guardar el usuario y la clave con un comando que pide la clave dos
+  veces y solo guarda si coinciden, y volver a correr el piloto con la carpeta
+  ya conocida.
+
+**Un aviso del robot que confunde.** `cargar_credenciales()` dice «No encontré
+guardados el usuario y la clave» aunque solo falte uno de los dos. Hoy faltaba
+el usuario y la clave sí estaba.
+
 #### PENDIENTE
 
-- La salida del comando de la clave y la del piloto de la 277775.
+- La prueba a mano en el portal de la Armada y, si entra, el piloto de la
+  277775 otra vez.
+- Que el aviso de `cargar_credenciales()` diga cuál falta: el usuario, la
+  clave o los dos. Va con el próximo cambio de código del robot, con su prueba.
 - Que Yesid confirme que el «dispensario cartagena» es el Hospital Naval. Si es
   otra entidad, hacen falta su portal, su usuario y su nota.
 - Que la HUS0000551353 esté en «Facturas Conciliadas» del portal de la Armada.
