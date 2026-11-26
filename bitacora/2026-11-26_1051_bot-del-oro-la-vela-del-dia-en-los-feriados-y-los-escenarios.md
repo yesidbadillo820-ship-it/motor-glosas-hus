@@ -322,9 +322,18 @@ Yesid pidió «ahora hasta las 3:00 con otra estrategia».
   las 2:30 el oro iba 19,74 USD abajo: vela roja. A favor vendía y en contra
   compraba.
 
-Lo que pasó: se califica a las 3:00.
+Lo que pasó: **no hubo mercado.** El oro al contado cerró a las 2:30 por
+Acción de Gracias. Dukascopy no tiene velas después de la de las 2:29, y la
+cotización de Swissquote quedó quieta desde las 2:30:00, con el spread abierto
+a 1,12 USD (3.566,02 / 3.567,13). Se comprobó a las 3:06 en las dos fuentes. La
+ronda no se califica, y la venta de las 2:30 no tenía cómo salir a las 3:00.
 
-**Las siete rondas juntas** (la octava se suma cuando se califique):
+**Lección:** antes de armar una ronda en un feriado hay que mirar a qué hora
+cierra el oro ese día. El programa que congela el pronóstico también debe
+comprobar que el precio se sigue moviendo. Esta vez no se hizo, y la ronda se
+armó sobre un mercado que ya iba a cerrar.
+
+**Las siete rondas juntas** (la octava no cuenta: el oro cerró a las 2:30):
 
 - el rango del 50 % se cumplió 6 de 7 veces, cuando lo esperable era unas 3,5;
   el del 80 % y el del 95 %, 7 de 7. Los rangos quedaron anchos: el feriado se
@@ -366,6 +375,12 @@ es una señal de compra ni de venta (G-47).
 
 - Decidir si el bot corrige el salto del cambio de contrato de GC=F. Se puede
   empalmar la serie o avisar el día del cambio.
+- Lo nota Claude: el arreglo de los feriados (PR #1290) da por cerrada la vela
+  del día a las 5 p. m. de Nueva York, y la guía dice que a esa hora termina la
+  sesión del oro. El 26-11, Acción de Gracias, el oro al contado dejó de
+  cotizar a las 2:30. No da cifras malas: solo llama «sin cerrar» a la vela
+  entre las 2:30 y las 5. Decidir si se ajusta o si basta con anotarlo en la
+  guía.
 
 #### LO QUE SIGUE
 
@@ -380,7 +395,9 @@ es una señal de compra ni de venta (G-47).
 - Lo propone Claude, sin confirmar: medir en los días de Acción de Gracias de
   2009 a 2025 si el modelo exagera el movimiento, como pasó hoy (rangos del
   50 % cumplidos 6 de 7 veces y unos 20 toques esperados contra 1 a 9). Si se
-  confirma, en los feriados de EE. UU. se achica la escala.
+  confirma, en los feriados de EE. UU. se achica la escala. Y si los
+  escenarios se vuelven comando del bot, que miren el horario del día y no
+  armen una ventana después del cierre.
 
 #### CHANGELOG
 
