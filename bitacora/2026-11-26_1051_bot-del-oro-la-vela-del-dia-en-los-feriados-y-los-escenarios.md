@@ -165,15 +165,49 @@ Lo que pasó (Dukascopy, corrido −0,09):
 - **El oro se movió 4,35 USD de punta a punta,** lo normal a esta hora con la
   escala de hoy (4,6).
 
-**Las tres rondas juntas:**
+**5. La cuarta ronda: de 12:40 a 1:00, con el RSI de 1 minuto.** Yesid pidió
+«ahora hasta la 1:00 con otra estrategia».
 
-- el rango del 50 % se cumplió 2 de 3 veces, y el del 80 %, 3 de 3;
-- «más arriba al final» falló dos veces y acertó una: una moneda al aire;
-- de los niveles, el modelo esperaba unos 7,7 toques entre las tres rondas
-  (3,8 + 2,0 + 1,9) y hubo 1 o 2. El feriado estuvo más quieto que lo normal.
+- **La escala:** ganó por poco la combinación de las dos horas previas (10:35 a
+  12:35) con las 1.200 velas anteriores (unas 20 horas de mercado). Desde 2020,
+  sus rangos del 50, 80 y 95 % se cumplieron el 54,6, el 83,5 y el 96,8 % de las
+  veces. Hoy, 5,32 USD.
+- **El pronóstico, guardado a las 12:40:49, desde 3.566,57:** a la 1:00, entre
+  3.564,09 y 3.569,21 con 50 %. Tocar 3.568, 71 %; tocar 3.565, 68 %.
+- **La estrategia:** el RSI de 14 en velas de 1 minuto. A las 12:40, bajo 30
+  compra y sobre 70 vende; sale a la 1:00. En 17 años da señal a esta hora unos
+  10 días al año:
+  - comprar bajo 30 ganó el 63 % de las veces en 2009-2019 (98 veces) y el 59 %
+    desde 2020 (39);
+  - vender sobre 70 ganó el 57 % y el 49 %;
+  - ningún resultado medio se distingue de cero.
 
-Tres rondas no alcanzan para juzgar el modelo; para eso están los más de 1.400
-días por ventana desde 2020.
+  Hoy el RSI marcaba 31,0 a las 12:40, así que no operó. Después bajó a 25,8 a
+  las 12:44, pero la regla solo mira las 12:40.
+
+Lo que pasó (Dukascopy, corrido −0,085):
+
+- **A la 1:00: 3.567,22.** Quedó dentro de los tres rangos y 0,65 USD más
+  arriba que a las 12:40.
+- **Lo más alto: 3.567,98 a las 12:48.** Al 3.568 le faltaron 2 centavos.
+- **Lo más bajo: 3.564,90 a las 12:45.** Tocó el 3.565 por 10 centavos.
+
+Los dos niveles quedan en empate, porque entre plataformas hay de 0,1 a 0,6 USD
+de diferencia. El oro se movió 3,08 USD de punta a punta.
+
+**Las cuatro rondas juntas:**
+
+- el rango del 50 % se cumplió 3 de 4 veces; el del 80 % y el del 95 %, 4 de 4;
+- «más arriba al final» acertó 2 de 4: una moneda al aire;
+- de los niveles, el modelo esperaba unos 10,8 toques entre las cuatro rondas
+  (3,8 + 2,0 + 1,9 + 3,1) y hubo de 1 a 3, contando los empates. El feriado
+  estuvo más quieto que lo normal.
+- **Ninguna de las estrategias de minutos tiene ventaja medida:** los planes
+  con stop y objetivo, seguir o ir en contra de la media hora, y el RSI de 1
+  minuto.
+
+Cuatro rondas no alcanzan para juzgar el modelo; para eso están los más de
+1.400 días por ventana desde 2020.
 
 **Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
 hacia dónde: «más arriba a las 11:30» o «a las 12:00» es una moneda al aire. No
