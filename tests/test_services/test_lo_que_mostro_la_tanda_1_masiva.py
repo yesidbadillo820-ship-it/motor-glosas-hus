@@ -341,7 +341,7 @@ class TestElCobroDobleQueNombraLaOtraFactura:
         assert "COBRO DOBLE" in regla
         # La fórmula aprobada el 30-09 (MG-01).
         assert "el hospital verificará el registro de cada" in regla
-        assert "si se confirma el doble cobro, reconoce ese valor" in regla
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in regla
 
     @pytest.mark.parametrize(
         "glosa",

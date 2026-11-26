@@ -290,7 +290,8 @@ class TestSalvaguarda4_PruebasDeEstres:
         parte = _particion_por_dosis(glosa_txt.upper(), argumento, float(datos["valor_glosado"]))
         assert parte, "la contradicción documental debe resolverse con la partición"
         assert parte["facturadas"] == 18 and parte["soportadas"] == 15
-        assert parte["valor_aceptar"] + parte["valor_defender"] == float(datos["valor_glosado"])
+        # 26-11-2026 (MG-25): la partición ya no acepta; sus dos cuentas suman lo objetado.
+        assert parte["valor_sin_registro"] + parte["valor_probado"] == float(datos["valor_glosado"])
 
         g = _glosa(
             db,

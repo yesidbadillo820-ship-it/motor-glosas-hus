@@ -27,7 +27,13 @@ Es el mismo mecanismo de MG-01 (el cobro doble y la diferencia de cantidades):
   decir que la entidad no lo probó o que la carga de la prueba es suya también
   es negarlo;
 - en la ARL, como en MG-01, el motor recomienda REVISAR
-  (`aviso_lo_decide_el_auditor`): la fórmula compromete a reconocer el valor.
+  (`aviso_lo_decide_el_auditor`).
+
+26-11-2026 (P-251, MG-25). Yesid: «el motor nunca va aceptar nada…» y, sobre la
+fórmula de MG-01, «si quítelo también, no se acepta nada». La fórmula ya no dice «y
+que, si se confirma que no guarda relación, reconoce ese valor»: el hospital verifica
+la relación en la historia clínica y la pone a disposición de la entidad en la mesa
+de conciliación. Y el aviso ya no recomienda dejar de defender.
 
 Solo cuando no hay historia clínica a la vista (`historia_a_la_vista`): ningún
 documento leído podía traerla. Y cada causal por su lado (`causales_con_el_hecho`):
@@ -466,8 +472,8 @@ def formula(hecho: str, texto_glosa: str = "", eps: str = "") -> str:
         s = _lo_que_no_se_relaciona(texto_glosa, eps)
         return (
             f"escribe que {_OFRECE_LA_HC}, que el hospital verificará en ella la relación "
-            f"{_del(s)} con {_el_evento(texto_glosa, eps)} y que, si se confirma que no guarda "
-            "relación, reconoce ese valor"
+            f"{_del(s)} con {_el_evento(texto_glosa, eps)} y que la pondrá a disposición de "
+            "la entidad en la mesa de conciliación"
         )
     return (
         f"escribe que {_OFRECE_LA_HC} y discute la consecuencia: la falta de autorización, "
@@ -530,8 +536,8 @@ def regla_para_la_ia(texto_glosa: str, hechos: Iterable[str], eps: str = "") -> 
             )
             por_que = (
                 "Eso solo lo prueba o lo desmiente la historia clínica, y no la tienes a la "
-                "vista. Si es cierto, corresponde reconocer ese valor; si no lo es, lo prueba la "
-                "historia clínica. Eso lo decide el auditor.\n"
+                "vista. Desde el hospital no se acepta nada: la historia clínica se verifica y "
+                "se lleva a la mesa de conciliación.\n"
             )
         elif hecho == HECHO_AUTORIZACION:
             titulo = "═══ LA ENTIDAD AFIRMA QUE LA AUTORIZACIÓN ES DE OTRO SERVICIO ═══\n"
@@ -1160,9 +1166,9 @@ def aviso_lo_decide_el_auditor(texto_glosa: str, eps: str = "", codigo: str = ""
         '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
         + en
         + f"a entidad afirma que {_escape(s)} no se relaciona con {_escape(ev)}, y eso solo lo "
-        "prueba la historia clínica. Antes de radicar, mírela: si no se relaciona, corresponde "
-        "aceptar ese valor; si se relaciona, anexe la historia clínica. El motor no recomienda "
-        "defender el 100 %."
+        "prueba la historia clínica. Antes de radicar, mírela y, si se relaciona, anexe la "
+        "historia clínica. El escrito defiende toda la glosa: desde el motor no se acepta "
+        "nada (MG-25)."
         "</p></div>"
     )
 
@@ -1182,8 +1188,8 @@ def recuadro_no_listo(
             s = _lo_que_no_se_relaciona(texto_glosa, eps)
             que_hacer.append(
                 "Quite esa frase y escriba que el hospital verificará en la historia clínica "
-                f"la relación {_del(s)} con {_el_evento(texto_glosa, eps)} y que, si se "
-                "confirma que no guarda relación, reconoce ese valor; o anexe la historia "
+                f"la relación {_del(s)} con {_el_evento(texto_glosa, eps)} y la pondrá a "
+                "disposición de la entidad en la mesa de conciliación; o anexe la historia "
                 "clínica antes de radicar."
             )
         elif hecho == HECHO_AUTORIZACION:

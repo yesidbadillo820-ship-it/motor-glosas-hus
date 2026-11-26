@@ -93,19 +93,36 @@ class TestEvaluarGlosaTarifa:
         assert r["recomendacion"]["accion"] == "DEFENDER_TOTAL"
         assert r["valor_pactado_calc"] == 83800.0
 
-    def test_facturado_mayor_al_pactado_aceptar_parcial(self):
+    def test_facturado_mayor_al_pactado_revisar_sin_aceptar(self):
         t = _tarifa(valor_pactado=83800.0)
         db = self._db_mock(t)
         # Hospital facturó 100_000, pactado es 83_800. Diferencia=16_200.
-        # EPS objeta 20_000 → cabe la diferencia → aceptar parcial 16_200, defender 3_800
+        # EPS objeta 20_000 → cabe la diferencia. Hasta el 26-11-2026 era «aceptar
+        # parcial 16_200, defender 3_800». Desde MG-25 (P-251): REVISAR, se defiende
+        # todo y la diferencia la mira el auditor.
         r = evaluar_glosa_tarifa(
             db, "FAMISANAR EPS", "890202", valor_facturado=100_000, valor_objetado=20_000
         )
         assert r["encontrada"]
         rec = r["recomendacion"]
-        assert rec["accion"] == "ACEPTAR_PARCIAL"
-        assert rec["valor_a_aceptar"] == 16_200.0
-        assert rec["valor_a_defender"] == 3_800.0
+        assert rec["accion"] == "REVISAR"
+        assert rec["valor_a_aceptar"] == 0.0
+        assert rec["valor_a_defender"] == 20_000.0
+        assert rec["diferencia"] == 16_200.0
+        assert "desde el motor no se acepta nada (MG-25)" in rec["razon"]
+
+    def test_si_la_eps_niega_el_contrato_se_defiende_sin_nota_credito(self):
+        """Hasta el 26-11-2026 sugería «ajuste interno con nota crédito» por la
+        diferencia. Desde MG-25 no la propone: la mira el auditor."""
+        from app.services.tarifa_lookup_service import _recomendacion
+
+        rec = _recomendacion(
+            100_000.0, 83_800.0, 20_000.0, motivo_glosa="NO EXISTE CONTRATO CON LA IPS"
+        )
+        assert rec["accion"] == "DEFENDER_TOTAL"
+        assert rec["valor_a_aceptar"] == 0.0 and rec["valor_a_defender"] == 20_000.0
+        assert "nota crédito" not in rec["razon"].lower()
+        assert "ajuste_interno_sugerido" not in rec
 
     def test_facturado_menor_al_pactado_defender(self):
         t = _tarifa(valor_pactado=83800.0)

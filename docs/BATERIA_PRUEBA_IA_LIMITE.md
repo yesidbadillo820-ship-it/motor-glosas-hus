@@ -9,6 +9,13 @@ empiezan por HUS96 y las que nombra la glosa por HUS97. Salen las 22 entidades.
 No repite la batería masiva (M001 a M500). Cada caso junta dos o más trampas, o dice lo
 de siempre de una forma que el motor todavía no había visto.
 
+> **26-11-2026 (P-251, MG-25).** La fórmula del cobro doble y de las cantidades cambió.
+> Ya no es «…Y, SI SE CONFIRMA…, RECONOCE ESE VALOR», sino «EL HOSPITAL VERIFICARÁ EL
+> REGISTRO… Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN». Yesid: «si
+> quítelo también, no se acepta nada». Las corridas de abajo se midieron con la de antes.
+> Desde ese día la batería pide la nueva, y el escrito que todavía ofrece reconocer el
+> valor sale como falla y queda NO LISTO.
+
 ## De qué está hecha
 
 | Grupo | Casos | En qué aprieta |

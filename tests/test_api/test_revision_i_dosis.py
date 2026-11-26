@@ -17,6 +17,12 @@ analizar. Con lo aceptado escrito, la base y el papel cuadran y no se frena.
 
 Corre el motor de verdad, con la IA reemplazada por un texto fijo: la IA de
 verdad escribió «QUINCE (15) DOSIS … ADMINISTRADAS Y REGISTRADAS» en esa prueba.
+
+26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). La partición ya
+no acepta: el escrito dice que el hospital verificará las dosis restantes en el
+registro de administración y lo pondrá a disposición de la entidad en la mesa de
+conciliación, con RE9901, y la cuenta la ve el auditor en un aviso que no frena. Lo
+que acepta el auditor en «Valor aceptado» o con «◐ Aceptar parcial» va como antes.
 """
 
 from __future__ import annotations
@@ -74,7 +80,13 @@ CASOS = [
     ),
 ]
 
+#: El motivo de antes del 26-11-2026: ya no sale (lo que se mira es que no vuelva).
 MOTIVO_GENERICO = "La partición por dosis acepta una parte que el gestor no ha confirmado"
+AVISO = "LOS SOPORTES PRUEBAN {s} DE LAS {n} DOSIS FACTURADAS: LO DECIDE EL AUDITOR"
+VERIFICA = (
+    "EL HOSPITAL VERIFICARÁ EN EL REGISTRO DE ADMINISTRACIÓN LAS {r} DOSIS RESTANTES Y LO "
+    "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN"
+)
 
 
 def _pesos(v: int) -> str:
@@ -126,7 +138,7 @@ def _defectos_guardados(dictamen):
 
 @pytest.mark.parametrize("eps,factura,n,s,fact,glos,objetado,acepta,unitario", CASOS)
 class TestSinLoAceptadoEscrito:
-    def test_queda_no_listo_y_la_plata_no_se_mueve(
+    def test_no_acepta_nada_y_no_frena(
         self,
         client,  # noqa: F811
         db_session,  # noqa: F811
@@ -146,34 +158,35 @@ class TestSinLoAceptadoEscrito:
         assert r.status_code == 200, r.text[:300]
         j = r.json()
 
-        # NO LISTO, con un motivo que dice cuánto acepta la partición y qué hacer.
-        assert j["bloqueado_para_radicar"] is True, j.get("motivos_bloqueo")
-        motivos = " · ".join(j.get("motivos_bloqueo") or [])
-        assert "partición por dosis" in motivos.lower(), motivos
-        assert _pesos(acepta) in motivos, motivos
-        assert f"{n - s} de {n} dosis" in motivos, motivos
-        assert "«Valor aceptado»" in motivos and "vuelva a analizar" in motivos, motivos
+        # 26-11-2026 (MG-25): el aviso de las dosis no frena.
+        assert j["bloqueado_para_radicar"] is False, j.get("motivos_bloqueo")
 
-        # La plata de la base, como antes: nada aceptado.
+        # La plata de la base: nada aceptado, y el código de la defensa.
         g = _ultima(db_session)
         assert g.estado == "RESPONDIDA"
         assert float(g.valor_objetado) == objetado
         assert float(g.valor_aceptado or 0) == 0.0
+        assert g.codigo_respuesta == "RE9901"
 
-        # La cifra va en la recomendación de la pantalla (el botón «Aplicar
-        # recomendación» llena «Valor aceptado»), no en la base.
-        assert j.get("accion_ia") == "ACEPTAR_PARCIAL"
-        assert float(j.get("valor_aceptar_ia") or 0) == acepta
-        assert float(j.get("valor_defender_ia") or 0) == objetado - acepta
+        # La recomendación de la pantalla: revisar, con $ 0 aceptados.
+        assert j.get("accion_ia") == "REVISAR"
+        assert float(j.get("valor_aceptar_ia") or 0) == 0.0
+        assert float(j.get("valor_defender_ia") or 0) == objetado
 
-        # El freno queda escrito en el dictamen guardado, para quien lo vuelva a
-        # leer, y el recuadro no viaja en el papel que se radica.
-        assert MOTIVO_GENERICO in _defectos_guardados(g.dictamen)
+        # El papel dice qué verificará el hospital y no acepta nada.
         papel = _plano(quitar_cuadros_de_trabajo(g.dictamen))
-        assert "PARTICIÓN POR DOSIS ACEPTA UNA PARTE" not in papel
-        assert "ACEPTA PARCIALMENTE LA GLOSA POR" in papel
+        assert VERIFICA.format(r=n - s) in papel, papel[:600]
+        assert "ACEPTA PARCIALMENTE" not in papel
+        assert _pesos(acepta) not in papel
 
-    def test_por_el_camino_asincrono_tampoco_queda_listo(
+        # El aviso, con la cuenta, se queda en el dictamen guardado para el
+        # auditor y no viaja en el papel que se radica.
+        assert AVISO.format(s=s, n=n) in _plano(g.dictamen)
+        assert _pesos(acepta) in _plano(g.dictamen) and unitario in _plano(g.dictamen)
+        assert AVISO.format(s=s, n=n) not in papel
+        assert MOTIVO_GENERICO not in _defectos_guardados(g.dictamen)
+
+    def test_por_el_camino_asincrono_tampoco_acepta(
         self,
         client,  # noqa: F811
         db_session,  # noqa: F811
@@ -188,8 +201,7 @@ class TestSinLoAceptadoEscrito:
         acepta,
         unitario,
     ):
-        """«⚡ Analizar todos» pide cada concepto por /analizar/async y marca
-        «no listo» con `bloqueado_para_radicar`."""
+        """«⚡ Analizar todos» pide cada concepto por /analizar/async."""
         _la_ia_lee_el_kardex(monkeypatch, s)
         r = client.post("/analizar/async", data=_datos(eps, factura, n, fact, glos))
         assert r.status_code == 202, r.text
@@ -202,12 +214,13 @@ class TestSinLoAceptadoEscrito:
             time.sleep(0.05)
         assert ultimo.get("estado") == "listo", ultimo
         res = ultimo["resultado"]
-        assert res["bloqueado_para_radicar"] is True
-        assert _pesos(acepta) in " · ".join(res.get("motivos_bloqueo") or [])
+        assert res["bloqueado_para_radicar"] is False, res.get("motivos_bloqueo")
+        assert res.get("accion_ia") == "REVISAR"
         g = _ultima(db_session)
         assert float(g.valor_aceptado or 0) == 0.0
+        assert g.codigo_respuesta == "RE9901"
 
-    def test_reanalizar_sin_cifra_sigue_frenado(
+    def test_reanalizar_sin_cifra_sigue_sin_aceptar(
         self,
         client,  # noqa: F811
         db_session,  # noqa: F811
@@ -233,7 +246,9 @@ class TestSinLoAceptadoEscrito:
         assert r.status_code == 200, r.text[:300]
         db_session.refresh(g)
         assert float(g.valor_aceptado or 0) == 0.0
-        assert MOTIVO_GENERICO in _defectos_guardados(g.dictamen)
+        assert MOTIVO_GENERICO not in _defectos_guardados(g.dictamen)
+        assert AVISO.format(s=s, n=n) in _plano(g.dictamen)
+        assert VERIFICA.format(r=n - s) in _plano(quitar_cuadros_de_trabajo(g.dictamen))
 
 
 @pytest.mark.parametrize("eps,factura,n,s,fact,glos,objetado,acepta,unitario", CASOS)
@@ -342,7 +357,7 @@ class TestConLoAceptadoEscrito:
         acepta,
         unitario,
     ):
-        """Lo frenado se confirma con «◐ Aceptar parcial» desde Mis glosas."""
+        """Lo que acepte el auditor con «◐ Aceptar parcial», desde Mis glosas."""
         _la_ia_lee_el_kardex(monkeypatch, s)
         r = client.post("/analizar", data=_datos(eps, factura, n, fact, glos))
         assert r.status_code == 200, r.text[:300]

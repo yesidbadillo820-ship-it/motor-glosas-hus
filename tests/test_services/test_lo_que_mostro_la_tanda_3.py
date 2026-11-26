@@ -455,7 +455,10 @@ class TestElExcedenteQueDecideElAuditor:
         assert "el contrato 440-DIGSA/DMBUG-2025 terminó el 30/07/2026" in aviso
         assert "lo pactado era $ 9.932.708 y se facturaron $ 10.925.600" in aviso
         assert "la diferencia, $ 992.892, le daría la razón a la entidad" in aviso
-        assert "RIPS de la factura" in aviso and "«Valor aceptado»" in aviso
+        assert "RIPS de la factura" in aviso
+        # 26-11-2026 (P-251, MG-25): ya no dice cuánto defender ni que se escriba lo
+        # aceptado en «Valor aceptado».
+        assert "«Valor aceptado»" not in aviso and "decida" not in aviso.lower()
 
     def test_con_la_fecha_del_rips_no_hay_nada_que_decidir(self):
         """El servicio es posterior al contrato: su tarifa no aplica."""

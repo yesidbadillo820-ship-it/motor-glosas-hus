@@ -22,6 +22,12 @@ sigue partiendo y frenando: eso lo prueba `test_revision_i_dosis.py`.
 
 Corre el motor de verdad, con la IA reemplazada por un texto fijo. Los textos
 son los de la sonda de la décima revisión.
+
+26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). La parcial
+verdadera sigue partiendo, pero ya no acepta: el párrafo dice que el hospital
+verificará las dosis restantes y lo pondrá a disposición de la entidad en la mesa
+de conciliación, con RE9901, y la cuenta va en un aviso para el auditor que no
+frena. Si la IA escribe que el hospital acepta, el escrito queda NO LISTO.
 """
 
 from __future__ import annotations
@@ -327,8 +333,8 @@ def test_reanalizar_tampoco_parte(
 # ── Undécima revisión en contra (20-10-2026): la parcial verdadera ──
 # La décima dejó de partir estas parciales verdaderas (15 de 18) y salían RE9901,
 # LISTO para radicar y sin ningún aviso: el escrito mismo dice que solo hay 15
-# dosis probadas y pedía los $1.980.000. Tienen que partir y frenar, como la
-# prueba 4 de `test_revision_i_dosis.py`.
+# dosis probadas y pedía los $1.980.000. Tienen que partir, como la prueba 4 de
+# `test_revision_i_dosis.py`. Desde el 26-11-2026 (MG-25) partir ya no es aceptar.
 PARCIALES = [
     pytest.param(
         "ESE HUS ACEPTA PARCIALMENTE LA GLOSA SO0102. EL KARDEX DETALLA QUINCE (15) DOSIS DE "
@@ -364,8 +370,15 @@ PARCIALES = [
 ]
 
 
+#: El motivo del escrito que acepta sin «Valor aceptado» (26-11-2026, MG-25).
+MOTIVO_ESCRITO_QUE_ACEPTA = (
+    "El escrito acepta una parte y nadie escribió nada en «Valor aceptado»: desde el motor "
+    "no se acepta nada"
+)
+
+
 @pytest.mark.parametrize("argumento", PARCIALES)
-def test_la_parcial_verdadera_parte_y_frena(
+def test_la_parcial_verdadera_parte_sin_aceptar(
     client,  # noqa: F811
     db_session,  # noqa: F811
     monkeypatch,
@@ -376,24 +389,39 @@ def test_la_parcial_verdadera_parte_y_frena(
     assert r.status_code == 200, r.text[:300]
     j = r.json()
 
-    # La recomendación con la cifra, y el freno que dice cuánto y qué hacer.
-    assert j.get("accion_ia") == "ACEPTAR_PARCIAL", j.get("accion_ia")
-    assert float(j.get("valor_aceptar_ia") or 0) == 330_000
-    assert j["bloqueado_para_radicar"] is True, j.get("motivos_bloqueo")
-    motivos = " · ".join(j.get("motivos_bloqueo") or [])
-    assert "partición por dosis" in motivos.lower() and "$330.000" in motivos, motivos
+    # La recomendación: revisar, con $ 0 aceptados (MG-25).
+    assert j.get("accion_ia") == "REVISAR", j.get("accion_ia")
+    assert float(j.get("valor_aceptar_ia") or 0) == 0.0
+    motivos = j.get("motivos_bloqueo") or []
+    if "ACEPTA PARCIALMENTE" in argumento:
+        # La IA escribió que el hospital acepta: NO LISTO.
+        assert j["bloqueado_para_radicar"] is True, motivos
+        assert MOTIVO_ESCRITO_QUE_ACEPTA in motivos, motivos
+    else:
+        # Ni la partición ni la aceptación frenan. Otros frenos sí pueden (en
+        # «la orden cada 8 horas», el escrito dice que el kardex lo evidencia y
+        # aquí no se leyó ningún soporte: MG-02).
+        assert not any("dosis" in m.lower() or "acepta" in m.lower() for m in motivos), motivos
 
-    # El papel con la partición; la base, sin mover la plata (novena revisión).
+    # El papel con la partición, sin plata; la base, con la defensa.
     g = _ultima(db_session)
     assert (g.estado, float(g.valor_aceptado or 0), g.codigo_respuesta) == (
         "RESPONDIDA",
         0.0,
-        "RE9801",
+        "RE9901",
     )
     papel = _plano(quitar_cuadros_de_trabajo(g.dictamen))
     assert "SE DEMUESTRAN 15 DOSIS" in papel, papel[:600]
-    assert "ACEPTA PARCIALMENTE LA GLOSA POR 3 DOSIS" in papel, papel[:600]
+    assert (
+        "EL HOSPITAL VERIFICARÁ EN EL REGISTRO DE ADMINISTRACIÓN LAS 3 DOSIS RESTANTES Y LO "
+        "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN"
+    ) in papel, papel[:600]
+    assert "ACEPTA PARCIALMENTE LA GLOSA POR" not in papel, papel[:600]
+    assert "$330.000" not in papel
     assert MARCA_DOSIS_EN_DUDA not in (g.dictamen or "")
+    # La cuenta, en el aviso para el auditor.
+    assert "LOS SOPORTES PRUEBAN 15 DE LAS 18 DOSIS FACTURADAS" in _plano(g.dictamen)
+    assert "$330.000" in _plano(g.dictamen)
 
 
 # ── Undécima revisión en contra: lo que no se lee sin adivinar ──

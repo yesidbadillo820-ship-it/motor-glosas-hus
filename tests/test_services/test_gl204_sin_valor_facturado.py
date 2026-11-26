@@ -56,9 +56,11 @@ class TestLosCasosLegitimosNoSeTocan:
         r = _recomendacion(valor_facturado=83800.0, valor_pactado=83800.0, valor_objetado=1000.0)
         assert r["accion"] == "DEFENDER_TOTAL"
 
-    def test_facturar_de_mas_sigue_siendo_aceptar_parcial(self):
+    def test_facturar_de_mas_se_revisa_sin_aceptar(self):
+        """Hasta el 26-11-2026 era ACEPTAR_PARCIAL; desde MG-25 (P-251), REVISAR."""
         r = _recomendacion(valor_facturado=100000.0, valor_pactado=83800.0, valor_objetado=20000.0)
-        assert r["accion"] == "ACEPTAR_PARCIAL"
+        assert r["accion"] == "REVISAR"
+        assert r["valor_a_aceptar"] == 0.0
 
     def test_un_peso_facturado_ya_permite_comparar(self):
         """El corte es en cero, no en «poco»."""

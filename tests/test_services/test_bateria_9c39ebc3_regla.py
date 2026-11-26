@@ -127,9 +127,10 @@ class TestElAvisoDeExpedienteConLaRegla:
         assert _PRECISE not in user
         assert "Exige a la EPS precisar" not in user
         # Queda la fórmula aprobada el 30-09.
-        assert "el hospital verificará el registro y que, si se confirma, reconoce ese valor" in (
-            user
-        )
+        assert (
+            "el hospital verificará el registro y lo pondrá a disposición de la entidad en la "
+            "mesa de conciliación"
+        ) in user
 
     def test_sin_la_bandera_sigue_como_antes(self):
         """Control: la salida aprobada el 30-09 para los demás casos."""
@@ -147,7 +148,7 @@ class TestElAvisoDeExpedienteConLaRegla:
         assert "REGLA ANTI-INVENCIÓN" in con
         assert _CARGA_DE_LA_EPS not in con
         assert _PRECISE not in con
-        assert "si se confirma, reconoce ese valor" in con
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in con
         sin = _plano(_user(GLOSA_N19, "FA0101"))
         assert _CARGA_DE_LA_EPS in sin
         assert _PRECISE in sin
@@ -165,7 +166,10 @@ class TestElSystemPromptConLaRegla:
         assert "EXIGIR a la entidad que precise" not in con
         assert "seguir la REGLA DE ESTE CASO: la entidad ya precisó lo que objeta" in con
         # La salida del cobro doble que la entidad sí precisa sigue ahí.
-        assert "si se confirma el doble cobro, reconoce ese valor" in _plano(con)
+        assert (
+            "hospital verificará el registro de cada uno y lo pondrá a disposición de la "
+            "entidad en la mesa de conciliación"
+        ) in _plano(con)
 
     def test_sin_la_bandera_el_molde_sigue(self):
         from app.services.glosa_ia_prompts import SYSTEM_FA, get_system_prompt
@@ -185,7 +189,7 @@ class TestElAvisoDeExpedienteVacio:
         monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
         con = aviso_de_expediente_vacio("HUS0000999901", hay_documentos=False, regla_del_caso=True)
         assert "que precise cuál echa de menos" not in con
-        assert "si se confirma, reconoce ese valor" in con
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in con
         sin = aviso_de_expediente_vacio("HUS0000999901", hay_documentos=False)
         assert "que precise cuál echa de menos" in sin
 
@@ -356,7 +360,7 @@ def test_la_regla_del_cobro_doble_no_deja_cargarle_la_prueba():
 
     regla = regla_del_caso_que_decide_el_auditor(GLOSA_N18, "FA0201")
     assert "ni que la entidad debe probarla" in regla
-    assert "si se confirma el doble cobro, reconoce ese valor" in regla
+    assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in regla
 
 
 # ── 5. El motor completo, con la IA falsa ────────────────────────────────
