@@ -128,7 +128,42 @@ HUS0000366685 HUS0000366738 HUS0000366960 HUS0000367516».
     Esa fecha no cuadra con los pantallazos, que son del 09/10 y del 14/10.
 - La ruta del GI-33-5595-2026 en Z: se anotó en P-12 como ejemplo real.
 
+**El GI del paquete del 09-10 (26-11, tarde).** Yesid: «es que me falta
+colocarle el gi a estas», con una tabla del control de 390 facturas de
+COOSALUD, todas a su nombre:
+- 379 entregadas el 13-10 y 11 el 20-10, que son el LOTE 03;
+- fecha del documento en DGH y notificación de la objeción del 09-10-2026.
+
+Es el paquete del 09-10 completo. Las 390 se pasaron a un TXT y se contaron:
+no hay ninguna repetida.
+- Lo que ya se sabía: el GI-33-5595-2026 existe en Documentos y en Z:
+  (`10. OCTUBRE\COOSALUD\RESPUESTA GLOSA INICIAL`), con los cierres del
+  09/10/2026. Las cerradas después (14/10, como la HUS366738 y la HUS366960)
+  no están en ninguna carpeta GI.
+- Se le dio un bloque que solo lee (`gi_paquete_0910.py`). Para cada factura:
+  - busca el primer pantallazo desde el 09-10-2026 y la carpeta GI donde está
+    (Documentos y Z:);
+  - busca su fila en la copia del 11-11 del control de octubre.
+
+  Deja `D:\USUARIO CARTERA\Documents\GI COOSALUD 09-10-2026\GI PAQUETE
+  COOSALUD 09-10-2026 - FACTURA POR FACTURA.xlsx`, con los tramos de filas
+  seguidas que llevan cada GI, para pasarlos al control de Z:.
+  - No inventa números. La que no está en una carpeta GI sale «SIN GI»; la
+    que ya tiene GI en el control no se toca.
+  - Avisa cuando la fecha del control no es la del pantallazo.
+- Se probó con una simulación de las 390. El resultado fue el esperado:
+  - un pantallazo viejo de otro GI no contó;
+  - uno posterior quedó en «otros pantallazos»;
+  - los tramos se cortaron en la fila de otro gestor, en la que ya tenía GI y
+    en las que no tienen GI.
+
 #### PENDIENTE
+
+- El paquete del 09-10 (390): que Yesid corra el bloque y suba la salida.
+  Con eso:
+  - el GI-33-5595-2026 va en los tramos de filas del control;
+  - él da el número para las que salgan «SIN GI», o decide si entran al 5595;
+  - decide qué fecha va donde el control dice otra (por ejemplo 29/10).
 
 - Que Yesid pase al control de Z: las celdas de las 9, en esas filas:
   - el GI: va GI-33-5531-2026 donde hoy dice «#N/A»;
