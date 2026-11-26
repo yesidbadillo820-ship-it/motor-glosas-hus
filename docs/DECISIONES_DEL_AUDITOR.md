@@ -8461,6 +8461,14 @@ aquí y pasa a su frente.
     O sea: en el mes del cierre, dentro de COOSALUD y de «RESPUESTA GLOSA
     INICIAL», con la subcarpeta SOPORTES.
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
+  - *Lo vio Claude en el PC el 26-11-2026:* escrita como
+    `\\Prime\servidor_cartera_glosas\…`, la ruta de un pantallazo dentro de
+    SOPORTES de un GI de octubre llega a 261 letras. Windows no pasa de 259, así
+    que el bot no lo ve ni lo puede copiar (`WinError 3`). La carpeta, de 240,
+    sí se ve, y por eso parece vacía. Con la letra Z: son 232.
+    → *Sin preguntar:* un bot que escribe o mira archivos dentro de esas
+    carpetas entra por `Z:\…`, o por `\\?\UNC\Prime\…` si la letra no está.
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-13 · El código real del catéter de la HUS362378.** DGH rechazó 9 renglones
   del LOTE 01 del 09-10:
   - el 37915AV, que la base trae con un espacio especial pegado y que DGH no
