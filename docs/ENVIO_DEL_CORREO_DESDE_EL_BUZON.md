@@ -135,6 +135,46 @@ No sale a la entidad:
 - un **borrador del piloto automático** que nadie ha liberado;
 - lo que **ya se envió o ya está radicado**, a menos que se confirme el reenvío.
 
+## Varias facturas con el mismo GI, en un solo correo (PN-87)
+
+Yesid, 26-11-2026: «cuando son de la misma entidad y las respondo el mismo dia les coloco
+el mismo GI para no tener que estar sacando GI a lo loco». Y luego: «haga las dos
+mejoras».
+
+**1. El GI del día sale escrito.** Si usted ya radicó hoy otra factura de la misma
+entidad, el motor propone ese GI:
+- en «Marcar radicada», por correo, lo deja escrito en el paso 1. Si no es por correo, lo
+  ofrece con el botón «Usar el GI-…»;
+- en «Radicar respuestas por entidad», lo deja escrito en el GI del correo;
+- debajo dice de qué factura salió, y se puede cambiar.
+
+El motor mira solo lo que radicó **usted**, hoy, hora de Colombia: cada gestor saca su
+GI. La entidad es la misma por el NIT, así que la contributiva y la subsidiada de
+FAMISANAR cuentan como una. A una ratificada se le propone un GR.
+
+**2. Un solo correo con todas las facturas.** En «Radicar respuestas por entidad»
+(pestaña «Por entidad»), abra la entidad. La caja del correo trae:
+- **«Enviar una prueba al buzón»**: el correo, con «[PRUEBA]», llega solo a
+  glosasydevoluciones@. No se radica nada;
+- **«Enviar a FAMISANAR (N facturas)»**: aparece solo con `GLOSAS_CORREO_MODO=real`.
+
+El correo es como el del 06-11 (GI-33-5678-2026):
+- el asunto con el GI;
+- en el texto, las facturas separadas por coma y la última con «y», y lo glosado y lo
+  aceptado sumados de las carátulas de los PDF;
+- **un PDF por factura**, con el número de la factura por nombre, sin ZIP y sin el oficio
+  GI.
+
+Con el envío de verdad, **cada factura queda radicada con el GI**. La carpeta del GI
+guarda la constancia y el `.eml` una sola vez, y el PDF de cada factura, y su PDF se arma
+una sola vez con todas, con su carátula.
+
+Lleva las calificadas LISTO de la entidad que no están en el libro ni radicadas. Si una
+no puede salir (NO LISTO, un borrador del piloto, otra entidad, sin respuesta en el
+motor, ya enviada), **no sale nada** y el motor dice cuál y por qué. Un correo lleva hasta
+30 facturas y unos 18 MB de PDF, porque Gmail recibe hasta 25 MB. Con más, se mandan dos
+correos con el mismo GI.
+
 ## Si algo falla
 
 | Lo que dice la ventana | Qué pasó y qué hacer |
@@ -171,7 +211,17 @@ porque Yesid escogió no activar la verificación (PN-86).
   `C:\motor-glosas\gmail_glosas.json`, o en `GLOSAS_CORREO_CREDENCIALES` si se configura.
 - Ruta: `POST /glosas/{id}/enviar-correo` (`app/api/routers/glosas.py`). Devuelve la
   constancia (prueba) o el ZIP de la carpeta del GI, con las cabeceras `X-Correo-*`.
+- PN-87, el correo de varias facturas: `enviar_el_paquete` (el mismo `_enviar` de una
+  factura) y la ruta `POST /radicacion/entidades/enviar-correo`
+  (`app/api/routers/radicacion.py`), que solo deja enviar las facturas del gestor
+  (PN-65). La carpeta guarda cada factura con `agregar_a_la_carpeta(..., armar_pdf=False)`
+  y arma el PDF una vez con `armar_la_carpeta`.
+- PN-87, el GI del día: `app/services/gi_del_dia.py`, la ruta
+  `GET /bandeja-glosas/{id}/gi-del-dia` y `gi_del_dia` en el lote de
+  `radicacion_entidades.lote`.
 - Ventana: `envioDelMotor` y `prenderElEnvioDelMotor` en `static/v2/v2-bandeja.js`.
+  `proponerElGiDeHoy` en la misma. El correo del paquete: `envioDelMotorHtml`,
+  `enviarElCorreo` y `losAdjuntos` en `static/v2/v2-radicacion.js`.
 - Configuración (`app/core/config.py`):
   - `GLOSAS_CORREO_MODO`: `prueba` (por omisión) o `real`;
   - `GLOSAS_CORREO_CREDENCIALES`: dónde está la autorización;
@@ -180,7 +230,8 @@ porque Yesid escogió no activar la verificación (PN-86).
 - Pruebas:
   - `tests/test_services/test_el_motor_envia_la_respuesta.py`;
   - `tests/test_tools/test_autorizar_correo_glosas.py`;
-  - `tests/test_frontend/test_el_motor_envia_el_correo.py`.
+  - `tests/test_frontend/test_el_motor_envia_el_correo.py`;
+  - `tests/test_services/test_un_correo_por_gi.py` (PN-87).
 
   Usan un servidor de correo falso y un Google falso (`tests/correo_falso.py`). Nada sale
   del equipo.

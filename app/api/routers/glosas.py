@@ -4333,8 +4333,6 @@ def enviar_correo_de_la_respuesta(
     de verdad; la constancia si la carpeta no se armó). Lo que pasó va en las
     cabeceras `X-Correo-*`.
     """
-    from urllib.parse import quote
-
     from fastapi.responses import Response
 
     from app.services import carpeta_del_gi as cg
@@ -4363,22 +4361,7 @@ def enviar_correo_de_la_respuesta(
     except er.NoSeEnvia as e:
         raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
 
-    cabeceras = {
-        "X-Correo-Prueba": "1" if r.prueba else "0",
-        "X-Correo-Para": quote("; ".join(r.para)),
-        "X-Correo-Asunto": quote(r.asunto),
-        "X-Correo-Message-Id": quote(r.message_id),
-        "X-Correo-Respuesta": quote(r.respuesta[:300]),
-        "X-Correo-Aviso": quote(r.aviso_carpeta),
-    }
-    if r.carpeta is not None:
-        contenido = cg.zip_de_la_carpeta(r.carpeta.carpeta)
-        nombre, tipo = f"{r.consecutivo}.zip", "application/zip"
-        cabeceras["X-Carpeta-GI"] = quote(str(r.carpeta.carpeta))
-        cabeceras["X-Hojas-GI"] = str(r.carpeta.hojas)
-    else:
-        contenido, nombre, tipo = r.constancia, r.nombre_constancia, "application/pdf"
-    cabeceras["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    contenido, _, tipo, cabeceras = er.lo_que_baja(r)
     return Response(content=contenido, media_type=tipo, headers=cabeceras)
 
 

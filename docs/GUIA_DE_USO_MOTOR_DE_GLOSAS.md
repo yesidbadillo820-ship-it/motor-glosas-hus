@@ -1806,16 +1806,23 @@ una factura.
 Antes se llamaba «Radicación ante entidades». Son las respuestas a glosas, no las
 facturas nuevas. **Para qué sirve:** ver, por entidad, lo calificado LISTO, lo que vence
 primero y por dónde se radica: un portal con robot, un portal que hace una persona o
-el correo. **Esta pantalla no envía nada.** **Quién la ve:** todos los roles. Desde el
-20-11-2026 el gestor ve solo las facturas que el libro de recepción le asignó, aunque
-pida «todas».
+el correo. **Quién la ve:** todos los roles. Desde el 20-11-2026 el gestor ve solo las
+facturas que el libro de recepción le asignó, aunque pida «todas».
+
+**No envía nada, salvo el correo de la entidad que se contesta por correo** (hoy
+FAMISANAR), y solo si el motor tiene la autorización del buzón del hospital. Desde el
+26-11-2026 (PN-87) ese correo sale uno solo, con todas las calificadas LISTO y un PDF por
+factura, como el del 06-11. Cada factura queda radicada con el GI. El GI que usted ya usó
+hoy con esa entidad sale escrito. Detalle en `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`.
 
 | Botón | Qué hace |
 |---|---|
 | **Radicación y plazos** | Abre esa pantalla (3.3). |
 | **Abrir** (en cada entidad) | Abre el detalle de esa entidad. |
-| **Bajar el paquete de las calificadas LISTO** | Los PDF radicables de todas las calificadas LISTO que no están en el libro, en ZIP de a 50. |
+| **Bajar el paquete de las calificadas LISTO** | Los PDF radicables de todas las calificadas LISTO que no están en el libro ni radicadas, en ZIP de a 50. |
 | **Mandar las calificadas LISTO al libro** | Coordinación, administración y, desde el 20-11-2026, el gestor con sus facturas. Solo si la entidad tiene robot o portal con persona. |
+| **Enviar una prueba al buzón** (en la caja del correo) | El correo de todas las facturas, con «[PRUEBA]», solo a glosasydevoluciones@. No radica nada. |
+| **Enviar a FAMISANAR (N facturas)** | Un solo correo a la entidad con un PDF por factura. Cada factura queda radicada con el GI y se arma la carpeta del GI. Solo con `GLOSAS_CORREO_MODO=real`. |
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
 del libro. Desde el 17-11-2026 la ficha se busca por el **NIT del pagador** que trae

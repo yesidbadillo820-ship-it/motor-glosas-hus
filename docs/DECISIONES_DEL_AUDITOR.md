@@ -4049,8 +4049,19 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     si se acepta la diferencia con el SOAT en UVB, y su segundo intento le dice a la
     IA «Esa diferencia la decide el gestor». Lo decide Yesid (P-251).
   - Lo que falta revisar con esta regla está en P-251.
-  *(24-11-2026 · chat de ese día ·
-  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`)*
+  - **Yesid lo repitió el 26-11-2026**, cuando Claude, al revisar la HUS0000576192
+    (FAMISANAR), volvió a plantear aceptar la diferencia de la Rx de tórax: «el motor
+    nunca va aceptar nada a menos que sea como dije las de pertinencia que esas las
+    contestan las doctoras y avances aceptan». Las de pertinencia (CL) las contestan
+    las médicas, y lo que ellas acepten va tal cual (MG-26).
+    - → *Sin preguntar:* al revisar una factura, Claude no plantea aceptar ni lo
+      ofrece como opción. Lo que la entidad tenga a favor se dice como riesgo del
+      escrito, y el escrito defiende todo.
+    - Con esa frase queda resuelta P-251: los recuadros y textos que todavía
+      proponen aceptar se cambian.
+  *(24-11-2026 y 26-11-2026 · chats de esos días ·
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
 - **MG-26 · En las glosas CL va la respuesta de la médica, también en el MASIVO y en
   lo que se le entrega a la entidad.** Yesid, 25-11-2026, con el trámite de objeción
   de DGH de la HUS0000574652 (SURA ARL): «como es CL las medicas dan su propia
@@ -7179,15 +7190,30 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       de otra sí sale;
     - la carpeta del GI junta todas las facturas de ese GI, y su carátula las suma
       (MG-27).
-  - *Lo propuso Claude (sin hacer, a la espera de Yesid):*
-    - que la ventana proponga el GI que ya se usó ese día con esa entidad, para no
-      escribirlo cada vez;
-    - un solo correo por GI con todas las facturas y sus PDF, como el del 06-11
-      (GI-33-5678-2026). Hoy el motor envía un correo por factura, con el mismo GI en
-      el asunto.
+  - Claude propuso dos mejoras y Yesid las pidió el mismo día: «haga las dos mejoras».
+    - → *Sin preguntar:* la ventana de «Marcar radicada» y la caja del correo de
+      «Radicar respuestas por entidad» proponen el GI que ya se usó ese día con esa
+      entidad. Se puede cambiar.
+    - → *Sin preguntar:* desde «Radicar respuestas por entidad» sale un solo correo por
+      GI con todas las facturas y un PDF por factura, como el del 06-11
+      (GI-33-5678-2026). Cada factura queda radicada con el GI.
+  - *Lo propuso Claude, al hacerlas (se cambia si Yesid dice otra cosa):*
+    - el GI que se propone es solo el que radicó **el mismo usuario** ese día, hora de
+      Colombia: cada gestor saca su GI, y el de otro gestor no se le pone a uno;
+    - la misma entidad es el mismo NIT o el mismo nombre de la Bandeja (la contributiva
+      y la subsidiada de FAMISANAR cuentan como una). A una ratificada se le propone un
+      GR;
+    - por correo, el GI queda escrito; sin correo, se ofrece con el botón «Usar el
+      GI-…», porque escribirlo obliga a adjuntar la evidencia;
+    - si una factura del correo no puede salir (NO LISTO, borrador del piloto, otra
+      entidad, sin respuesta, ya enviada), no sale nada y el motor dice cuál;
+    - un correo lleva hasta 30 facturas y unos 18 MB de PDF (Gmail recibe 25 MB). Con
+      más, dos correos con el mismo GI.
 
   *(26-11-2026 · chat de ese día ·
-  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
+  `app/services/gi_del_dia.py` · `envio_de_la_respuesta.enviar_el_paquete` ·
+  `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10793,6 +10819,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     Propuesta: dejarlos, porque sirven para registrar lo que se acepte después en
     la conciliación, pero que «Analizar todos» no los use.
   *Mientras tanto:* como están.
+  - **Resuelta el 26-11-2026 con MG-25.** Yesid: «el motor nunca va aceptar nada a
+    menos que sea como dije las de pertinencia que esas las contestan las doctoras y
+    avances aceptan».
+    - → *Sin preguntar:* los recuadros dejan de decir «El motor no recomienda
+      defender el 100 %», el texto fijo del cobro doble deja de decir «RECONOCE ESE
+      VALOR», y la diferencia con el SOAT en UVB (MG-23) se defiende entera. Los
+      botones de aceptar se quedan, para lo que acepten las médicas en una CL o se
+      concilie después (*lo propuso Claude*).
+    - Salió en la HUS0000576192, en la Rx de tórax: el recuadro «LA CUENTA DE LA
+      TARIFA FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR» terminaba en «El motor no
+      recomienda defender el 100 %».
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
   *(24-11-2026 · decide Yesid)*
 

@@ -162,16 +162,24 @@ class FilaDelGI:
 def filas_del_gi(db, gi: str, glosa) -> list[FilaDelGI]:
     """Las facturas radicadas con este GI, con lo objetado y lo aceptado (MG-27).
 
-    Son la glosa que se está radicando y las que ya llevan el GI en la observación
-    de la radicación, que es donde lo anota «Carpeta del GI». De cada una, lo mismo
-    que dice la carátula de su respuesta: con sus conceptos contestados, la suma de
-    sus hojas y lo que quedó sin responder; si no, lo de la glosa."""
+    Son la glosa que se está radicando, las que ya llevan el GI en la observación
+    de la radicación, que es donde lo anota «Carpeta del GI», y las que se radicaron
+    con el GI como número (P-257: «Marcar radicada» y el envío desde el buzón). De cada
+    una, lo mismo que dice la carátula de su respuesta: con sus conceptos contestados,
+    la suma de sus hojas y lo que quedó sin responder; si no, lo de la glosa."""
+    from sqlalchemy import or_
+
     from app.models.db import GlosaRecord
     from app.services import respuesta_del_concepto as rdc
     from app.services.dictamen_pdf import entidad_para_el_papel
 
     glosas = {glosa.id: glosa}
-    for g in db.query(GlosaRecord).filter(GlosaRecord.radicado_observacion.contains(gi)):
+    # 26-11-2026 (PN-87): con el mismo GI en dos envíos del mismo día, la carátula del
+    # segundo decía «sin dato» en la factura del primero si el asunto de su correo no
+    # llevaba el GI. El número de la radicación sí lo lleva siempre.
+    for g in db.query(GlosaRecord).filter(
+        or_(GlosaRecord.radicado_observacion.contains(gi), GlosaRecord.numero_radicado == gi)
+    ):
         glosas.setdefault(g.id, g)
     filas: list[FilaDelGI] = []
     # Una consulta por glosa: un GI trae las facturas que se radicaron con él, una
@@ -402,10 +410,13 @@ def agregar_a_la_carpeta(
     raiz: Path | None = None,
     ahora: datetime | None = None,
     resumen: list[FilaDelGI] | None = None,
+    armar_pdf: bool = True,
 ) -> CarpetaDelGI:
     """Guarda lo que se subió en `<GI>\\SOPORTES` y vuelve a armar `<GI>.pdf`.
 
-    `resumen` son las facturas del GI para la carátula (`filas_del_gi`, MG-27)."""
+    `resumen` son las facturas del GI para la carátula (`filas_del_gi`, MG-27).
+    `armar_pdf=False` solo guarda: el correo de varias facturas (PN-87) guarda las de
+    cada una y arma el PDF una sola vez al final, con `armar_la_carpeta`."""
     gi = consecutivo_valido(consecutivo)
     corta = normalizar_factura(factura or "")
     if not re.match(r"^HUS\d+$", corta):
@@ -451,6 +462,50 @@ def agregar_a_la_carpeta(
         if ext not in EN_EL_PDF:
             fuera.append(destino.name)
 
+    if not armar_pdf:
+        return CarpetaDelGI(
+            consecutivo=gi,
+            carpeta=carpeta,
+            pdf=None,
+            guardados=guardados,
+            fuera_del_pdf=fuera,
+            ya_estaban=ya_estaban,
+        )
+    return _con_su_pdf(carpeta, gi, resumen, guardados, ya_estaban, fuera)
+
+
+def armar_la_carpeta(
+    consecutivo: str,
+    *,
+    raiz: Path | None = None,
+    resumen: list[FilaDelGI] | None = None,
+    guardados: list[str] | None = None,
+    ya_estaban: list[str] | None = None,
+    fuera_del_pdf: list[str] | None = None,
+) -> CarpetaDelGI:
+    """Vuelve a armar `<GI>.pdf` con lo que ya está en SOPORTES, sin guardar nada nuevo
+    (PN-87). `guardados`, `ya_estaban` y `fuera_del_pdf` son lo que dijeron las
+    llamadas a `agregar_a_la_carpeta(..., armar_pdf=False)`, para el informe."""
+    gi = consecutivo_valido(consecutivo)
+    carpeta = (raiz or raiz_de_las_carpetas()) / gi
+    return _con_su_pdf(
+        carpeta,
+        gi,
+        resumen,
+        list(guardados or []),
+        list(ya_estaban or []),
+        list(fuera_del_pdf or []),
+    )
+
+
+def _con_su_pdf(
+    carpeta: Path,
+    gi: str,
+    resumen: list[FilaDelGI] | None,
+    guardados: list[str],
+    ya_estaban: list[str],
+    fuera: list[str],
+) -> CarpetaDelGI:
     try:
         pdf, hojas, facturas, danados, apartado = armar_el_pdf(carpeta, gi, resumen)
     except OSError:

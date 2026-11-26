@@ -115,9 +115,14 @@ def _entidad(glosa) -> str:
         return glosa.eps or ""
 
 
-def correo_de_la_glosa(glosa, db: Optional[Session] = None) -> Optional[dict]:
+def correo_de_la_glosa(
+    glosa, db: Optional[Session] = None, *, con_el_motor: bool = True
+) -> Optional[dict]:
     """Cómo se manda por correo la respuesta de esta glosa, o None si su entidad
     no se contesta así (P-160, `app/data/correo_de_respuesta_de_glosas.json`).
+
+    `con_el_motor=False`: sin lo que ve la pantalla del buzón (el envío ya lo sabe y no
+    lo vuelve a leer por cada factura del correo, PN-87).
 
     26-11-2026. Yesid, con la ventana de «Marcar radicada» de la HUS0000577566
     (FAMISANAR): «no lo veo que arma un correo que deje el correo listo para
@@ -136,12 +141,13 @@ def correo_de_la_glosa(glosa, db: Optional[Session] = None) -> Optional[dict]:
     if cr is not None:
         # P-258 (26-11-2026): si el motor puede enviarlo él mismo desde el buzón del
         # hospital, y en qué modo. Nunca la clave. Si falla, la ventana de PN-84.
-        try:
-            from app.services.envio_de_la_respuesta import lo_que_ve_la_pantalla
+        if con_el_motor:
+            try:
+                from app.services.envio_de_la_respuesta import lo_que_ve_la_pantalla
 
-            cr["motor"] = lo_que_ve_la_pantalla()
-        except Exception:  # noqa: BLE001
-            cr["motor"] = None
+                cr["motor"] = lo_que_ve_la_pantalla()
+            except Exception:  # noqa: BLE001
+                cr["motor"] = None
         # 26-11-2026 (HUS0000577566): las cifras del correo son las de la carátula del
         # PDF que se manda (`valores_del_papel`), no las de la ficha de la glosa.
         if db is not None:
