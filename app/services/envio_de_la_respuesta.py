@@ -288,11 +288,18 @@ def armar_el_correo(
     *,
     prueba: bool,
     ahora: Optional[datetime] = None,
+    glosado: Optional[float] = None,
+    aceptado: Optional[float] = None,
 ) -> Correo:
-    """El correo de la entidad con sus datos puestos y el PDF pegado."""
+    """El correo de la entidad con sus datos puestos y el PDF pegado.
+
+    `glosado` y `aceptado`: los de la carátula del PDF que se pega
+    (`respuesta_del_concepto.valores_del_papel`). Sin ellos, los de la glosa."""
     factura = getattr(glosa, "factura", None) or ""
-    glosado = getattr(glosa, "valor_objetado", 0)
-    aceptado = getattr(glosa, "valor_aceptado", 0)
+    if glosado is None:
+        glosado = getattr(glosa, "valor_objetado", 0)
+    if aceptado is None:
+        aceptado = getattr(glosa, "valor_aceptado", 0)
     asunto = con_los_datos(cr.get("asunto", ""), gi, factura, glosado, aceptado)
     texto = con_los_datos(cr.get("texto", ""), gi, factura, glosado, aceptado)
     de_la_entidad = [p.strip() for p in (cr.get("para") or []) if p and str(p).strip()]
@@ -892,7 +899,21 @@ def enviar_la_respuesta(
             motivo="SIN_PDF",
         )
     pdf, _ = hecho
-    correo = armar_el_correo(cr, glosa, gi, pdf, b.desde, prueba=prueba)
+    # 26-11-2026 (HUS0000577566): las cifras del correo son las de la carátula del PDF
+    # que va pegado, no las de la ficha de la glosa.
+    from app.services.respuesta_del_concepto import valores_del_papel
+
+    valores = valores_del_papel(db, glosa)
+    correo = armar_el_correo(
+        cr,
+        glosa,
+        gi,
+        pdf,
+        b.desde,
+        prueba=prueba,
+        glosado=valores.objetado,
+        aceptado=valores.aceptado,
+    )
     contexto = "prueba" if prueba else "respuesta-glosa"
     try:
         respuesta = entregar(correo, b, contexto_ssl=contexto_ssl)

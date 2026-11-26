@@ -7,7 +7,8 @@ después de ver lo del buzón: «pero por ahora solo nos vamos a enfocar en que 
 respuesta de la glosa». Queda como PN-85 en el registro. La guía para el PC está en
 `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`.
 
-**Lo que quedó hecho (rama `claude/fix-import-audit-issues-xRJw7`, PR #1289):**
+**Lo que quedó hecho (rama `claude/fix-import-audit-issues-xRJw7`; el envío entró con el
+PR #1292 y la autorización de Google con el #1294, los dos fusionados el 26-11):**
 
 - **En «Marcar radicada» de FAMISANAR**, si el motor tiene la clave del buzón, el paso
   2 trae dos botones:
@@ -68,6 +69,29 @@ el buzón y el número registrado es de sistemas. Se le dieron dos salidas (P-25
   de escritorio), está en `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`;
 - se probó contra un Google falso: 57 pruebas del envío y 11 del bot.
 
+**El caso real ya encontró un error (26-11, en el PC de cartera).** Al arrastrar el
+`client_secret_….json` a la ventana del bot, PowerShell pegó la ruta entre comillas
+sencillas. El bot solo quitaba las dobles y dijo «no es el archivo del ID de cliente»,
+cuando sí lo era. Ahora quita las dos, y el «& » que a veces pone PowerShell delante. Si
+no puede abrir el archivo, lo dice así y no lo confunde con un archivo malo. Tiene su
+prueba. Mientras llega el arreglo, se le pasa la ruta con `--cliente "…"`.
+
+**El piloto real (26-11, PC de cartera).**
+- 13:01, la autorización: «[OK] Listo: el motor ya puede enviar desde
+  glosasydevoluciones@hus.gov.co». Yesid creó el proyecto «Motor de Glosas HUS», habilitó la
+  Gmail API y creó el cliente de escritorio, sin tarjeta: la página de la prueba gratis
+  de Google Cloud no hacía falta.
+- 13:06, «Enviar una prueba al buzón» con la HUS0000577566 (GI-33-5755-2026). Llegó al
+  buzón y quedó en «Enviados», con «[PRUEBA]» en el asunto, las cuatro direcciones de
+  FAMISANAR nombradas en el texto, la factura, el GI, los valores y `HUS0000577566.pdf`.
+
+**Lo que mostró el piloto: las cifras del correo.** El correo sacaba «Valor glosado» y
+«Valor aceptado» de la ficha de la glosa del libro. El PDF pegado los suma concepto por
+concepto (MG-27). Si un concepto acepta plata, el correo diría $ 0 y su PDF otra cifra.
+Ahora el correo que envía el motor, el que muestra la ventana para copiar y la carátula
+del GI salen de la misma cuenta (`respuesta_del_concepto.valores_del_papel`). Tiene su
+prueba con una factura de cuatro conceptos y $ 10.000 aceptados en uno.
+
 #### PENDIENTE
 - Crear, con la cuenta del buzón, la aplicación del motor en Google Cloud. Si Google no
   deja, sistemas lo habilita una vez.
@@ -75,8 +99,18 @@ el buzón y el número registrado es de sistemas. Se le dieron dos salidas (P-25
 - Borrar del `.env` el renglón `GLOSAS_CORREO_CLAVE=` que se guardó el 26-11: no sirve, y
   es una clave escrita a la vista.
 - La orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic (P-258).
+- Que Yesid mire en la carátula del PDF de la prueba el «Valor aceptado». Si no es $ 0, el
+  correo de prueba tenía la cifra mala, que es lo que se arregló.
+- «Radicar respuestas por entidad» todavía suma lo de la ficha para el correo del paquete.
+  Hay que pasarla a la misma cuenta, midiendo antes con un paquete grande (una consulta
+  por glosa).
 - El piloto con «Enviar una prueba al buzón» y una glosa de verdad.
 - La orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic (P-258).
+- Que Yesid mire en la carátula del PDF de la prueba el «Valor aceptado». Si no es $ 0, el
+  correo de prueba tenía la cifra mala, que es lo que se arregló.
+- «Radicar respuestas por entidad» todavía suma lo de la ficha para el correo del paquete.
+  Hay que pasarla a la misma cuenta, midiendo antes con un paquete grande (una consulta
+  por glosa).
 
 #### LO QUE SIGUE
 - Con la clave puesta y el PR fusionado: el piloto, en el PC, con la HUS0000577566 u otra

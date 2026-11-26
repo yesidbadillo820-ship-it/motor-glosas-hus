@@ -213,6 +213,13 @@ class EnvioDelMotorOut(BaseModel):
     modo: str = "prueba"
 
 
+class ValoresDelCorreoOut(BaseModel):
+    """Lo glosado y lo aceptado que dice la carátula del PDF que se manda (26-11-2026)."""
+
+    glosado: float = 0
+    aceptado: float = 0
+
+
 class CorreoDeRespuestaOut(BaseModel):
     """Cómo se manda por correo la respuesta a esta entidad (P-160, 26-11-2026)."""
 
@@ -225,6 +232,7 @@ class CorreoDeRespuestaOut(BaseModel):
     adjuntos: Optional[str] = None
     fuente: Optional[str] = None
     motor: Optional[EnvioDelMotorOut] = None
+    valores: Optional[ValoresDelCorreoOut] = None
 
 
 class FichaOut(BaseModel):

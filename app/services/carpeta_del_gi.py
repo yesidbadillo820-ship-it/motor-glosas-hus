@@ -178,17 +178,16 @@ def filas_del_gi(db, gi: str, glosa) -> list[FilaDelGI]:
     # por cada «Carpeta del GI».
     for g in glosas.values():
         entidad = entidad_para_el_papel(getattr(g, "tercero_nombre", None) or g.eps)
-        papel = rdc.papel_de_la_glosa_del_libro(db, g)
-        if papel is not None and papel[0]:
-            hojas, faltan = papel
-            sin = sum(float(f.get("valor_objetado") or 0) for f in faltan)
+        # 26-11-2026: la misma cuenta que el correo de la respuesta (PN-85).
+        v = rdc.valores_del_papel(db, g)
+        if v.por_conceptos:
             filas.append(
                 FilaDelGI(
                     factura=g.factura or "",
                     entidad=entidad,
-                    objetado=sum(float(h.valor_objetado or 0) for h in hojas) + sin,
-                    aceptado=sum(float(getattr(h, "valor_aceptado", 0) or 0) for h in hojas),
-                    sin_responder=sin,
+                    objetado=v.objetado,
+                    aceptado=v.aceptado,
+                    sin_responder=v.sin_responder,
                 )
             )
             continue
@@ -197,8 +196,8 @@ def filas_del_gi(db, gi: str, glosa) -> list[FilaDelGI]:
             FilaDelGI(
                 factura=g.factura or "",
                 entidad=entidad,
-                objetado=float(g.valor_objetado or 0),
-                aceptado=None if por_fuera else float(g.valor_aceptado or 0),
+                objetado=v.objetado,
+                aceptado=None if por_fuera else v.aceptado,
             )
         )
     return sorted(filas, key=lambda f: normalizar_factura(f.factura))
