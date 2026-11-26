@@ -173,6 +173,21 @@ Todas son públicas, sin clave. Dos cosas comprobadas el 19-11-2026:
 **La sesión de hoy**, mientras el mercado está abierto, no entra en las cuentas:
 se muestra aparte como «sin cerrar». Yahoo la manda a medio armar.
 
+**Los feriados (arreglado el 26-11-2026).** Ese día, Acción de Gracias, Yahoo
+dejó como sesión vigente la del día anterior, que terminaba a las 23:59 del 25.
+Con eso, a las 10:17 de la mañana, el bot tomó la vela del 26 como cerrada, con
+3.601,50 de «cierre». Ahora, antes de las 5 p. m. de Nueva York, la vela del
+día siempre va aparte como «sin cerrar», diga lo que diga Yahoo. A esa hora
+terminan la sesión del oro (CME) y la del índice dólar (ICE).
+
+**El cambio de contrato (pendiente).** GC=F es el futuro del oro más cercano a
+vencer. El 26-11-2026, Yahoo lo pasó del contrato de diciembre al de febrero,
+que ese día valía unos 29 USD más: el 25-11 cerraron en 3.535,80 y 3.564,60.
+Ese día, el «Ahora (sin cerrar)» es del contrato de febrero y el «Cierre» de
+ayer es del de diciembre: unos 29 de los 62 USD de diferencia son el cambio de
+contrato, no un movimiento del oro. Las cuentas del bot todavía no corrigen ese
+salto.
+
 **Las fechas en horario de verano (arreglado el 23-11-2026).** Yahoo marca
 cada vela a la medianoche de Nueva York: 05:00 UTC en invierno y 04:00 UTC en
 verano. El bot usaba para todo el año el desfase de invierno (−5 horas), y por

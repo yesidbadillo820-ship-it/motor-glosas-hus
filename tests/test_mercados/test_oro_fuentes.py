@@ -122,6 +122,44 @@ def test_una_zona_horaria_desconocida_se_avisa():
     assert "corridas un día" in " ".join(leidas.avisos)
 
 
+def _accion_de_gracias() -> bytes:
+    """La respuesta real de Yahoo del 26-11-2026, a las 10:27 de Nueva York (feriado en EE. UU.).
+
+    La sesión vigente que traía era la del día anterior (de las 00:00 a las 23:59
+    del 25), y la vela del 26 venía marcada con la hora de su último precio
+    (10:17:06), a medio armar. Los precios son los de esa respuesta.
+    """
+    filas = [
+        (date(2026, 11, 23), 3570.5, 3691.0, 3552.3, 3651.4),
+        (date(2026, 11, 24), 3636.4, 3676.7, 3545.4, 3561.9),
+        (date(2026, 11, 25), 3559.3, 3588.9, 3425.2, 3535.8),
+        (date(2026, 11, 26), 3619.8, 3634.7, 3578.8, 3601.5),
+    ]
+    fin_viejo = datetime(2026, 11, 26, 4, 59, tzinfo=UTC)  # las 23:59 del 25 en Nueva York
+    respuesta = json.loads(_yahoo_de_verdad(filas, fin_viejo))
+    hoy = datetime(2026, 11, 26, 10, 17, 6, tzinfo=NUEVA_YORK)
+    respuesta["chart"]["result"][0]["timestamp"][-1] = int(hoy.timestamp())
+    return json.dumps(respuesta).encode()
+
+
+def test_en_un_feriado_la_vela_de_hoy_no_cuenta_aunque_yahoo_la_de_por_cerrada():
+    """Antes de las 5 p. m. de Nueva York la vela del día va aparte (lo pidió Yesid el 26-11-2026)."""
+    ahora = datetime(2026, 11, 26, 15, 27, tzinfo=UTC)  # 10:27 en Nueva York
+    leidas = fuentes.velas_de_yahoo(_accion_de_gracias(), "Oro", ahora)
+    assert [v.fecha for v in leidas.velas][-1] == date(2026, 11, 25)
+    assert leidas.velas[-1].cierre == 3535.8
+    assert leidas.en_curso == (date(2026, 11, 26), 3601.5)
+    assert "la sesión del 26-11-2026 sigue abierta" in " ".join(leidas.avisos)
+
+
+def test_despues_de_las_5_de_la_tarde_la_vela_del_dia_ya_cuenta():
+    """Pasado el cierre de las 5 p. m., si Yahoo dice que la sesión terminó, la vela entra."""
+    ahora = datetime(2026, 11, 26, 22, 30, tzinfo=UTC)  # 5:30 p. m. en Nueva York
+    leidas = fuentes.velas_de_yahoo(_accion_de_gracias(), "Oro", ahora)
+    assert leidas.velas[-1].fecha == date(2026, 11, 26) and leidas.velas[-1].cierre == 3601.5
+    assert leidas.en_curso is None
+
+
 # ------------------------------------------------------------------ FRED y CFTC
 def test_fred_salta_los_dias_sin_dato_y_ordena():
     contenido = (
