@@ -26182,8 +26182,12 @@ class GlosaService:
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
+        # 26-11-2026 (HUS0000577566): el OPF y el PDX con el nombre que les da el
+        # resto del motor (`anexos_soportes._COMO_SE_LLAMA`, «Los soportes de esta
+        # glosa»). En el papel decían «Soporte de procedimientos» y «Soporte de
+        # diagnóstico», y en la pantalla lo mismo se llamaba distinto.
         "otros_procedimientos": (
-            "Soporte de procedimientos",
+            "Orden o prescripción facultativa",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
@@ -26194,7 +26198,7 @@ class GlosaService:
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
         "pdx": (
-            "Soporte de diagnóstico",
+            "Resultado de los procedimientos de apoyo diagnóstico",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
             "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),

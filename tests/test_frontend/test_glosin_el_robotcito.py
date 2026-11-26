@@ -10,9 +10,16 @@ ternura no miedo»; lo quiso «encendida» (para todos, con «Esconder» a un cl
 puso nombre: «Glosín - ese me gusta»; y los colores: «que sus colores sean verde y
 azul como el logo de sinac».
 
+El dibujo cambió el 26-11-2026 (PN-83). Yesid: «me gustaria que DAN fuera mas asi
+mas vomo amigable mas tierno, claro que de cuerpo completo»; con el boceto: «me
+gusta DAN, hazlo así». Cada estado tiene su postura y su boca, y en la barra va de
+cuerpo completo (antes se recortaba a la cabeza).
+
 Se prueba sobre el código y en el navegador, contra el motor de verdad (con las
 glosas inventadas de tests/test_frontend/navegador/motor_de_la_bandeja.py):
-- encendido para todos: su carita en la barra de arriba, con gorro en Navidad;
+- encendido para todos: de cuerpo completo en la barra de arriba, con gorro en
+  Navidad;
+- cada estado, con su postura y su boca;
 - tocarlo: corazones y lo de hoy, de /vida/saludo; «Otra cosa»; Escape cierra;
   el botón del globo lleva a donde dice;
 - piensa y celebra cuando las pantallas se lo piden;
@@ -198,6 +205,36 @@ def test_no_llama_a_la_ia_ni_a_nada_de_afuera():
     assert "http" not in GLOSIN.replace("https://", "").split("*/", 1)[1]
 
 
+# El estado, la postura de los bracitos y la boca del boceto aprobado (PN-83).
+POSTURAS = {
+    "reposo": ["gl-pose-abajo", "gl-boca"],
+    "saluda": ["gl-pose-saluda", "gl-boca-abierta"],
+    "pensando": ["gl-pose-abajo", "gl-boca-o"],
+    "celebra": ["gl-pose-arriba", "gl-boca-grande"],
+    "preocupada": ["gl-pose-juntos", "gl-boca-ondita"],
+    "duerme": ["gl-pose-abajo", "gl-boca-dormida"],
+}
+
+
+def test_en_la_barra_va_de_cuerpo_completo():
+    """«claro que de cuerpo completo». La barra recortaba el dibujo a la cabeza
+    (viewBox «6 -2 68 60»); ahora la caja y la barra usan el mismo."""
+    assert "'6 -2 68 60'" not in GLOSIN
+    assert "'<svg viewBox=\"' + VISTA + '\"" in GLOSIN
+    assert "'.gl-barra .gl-boton svg{width:31px;height:40px}'" in GLOSIN
+
+
+@pytest.mark.parametrize("estado", sorted(POSTURAS))
+def test_cada_estado_tiene_su_postura_y_su_boca(estado):
+    postura, boca = POSTURAS[estado]
+    assert f'class="{postura}"' in GLOSIN or f"brazos('{postura}'" in GLOSIN, postura
+    assert f'class="{boca}"' in GLOSIN, boca
+    if estado != "reposo":
+        assert f".gl-{estado} .{boca}" in GLOSIN, boca
+        if postura != "gl-pose-abajo":
+            assert f".gl-{estado} .{postura}" in GLOSIN, postura
+
+
 # ── En el navegador, contra el motor de verdad ──────────────────────────────
 
 
@@ -267,6 +304,13 @@ let nav;
   salida.nombre = await g.$eval('#v2-glosin .gl-boton', (x) => ({ aria: x.getAttribute('aria-label'), titulo: x.getAttribute('title') }));
   salida.gorro = await g.evaluate(() => getComputedStyle(document.querySelector('#v2-glosin .gl-gorro')).display);
   salida.colores = await g.evaluate(() => [...document.querySelectorAll('#v2-glosin svg [fill]')].map((x) => x.getAttribute('fill').toLowerCase()));
+  // De cuerpo completo (26-11-2026): los pies y los ojos, dentro del dibujo.
+  salida.cuerpo_completo = await g.evaluate(() => {
+    const s = document.querySelector('#v2-glosin svg').getBoundingClientRect();
+    const pies = document.querySelector('#v2-glosin .gl-pies').getBoundingClientRect();
+    const ojos = document.querySelector('#v2-glosin .gl-ojos').getBoundingClientRect();
+    return { pies: pies.bottom <= s.bottom + 1 && pies.top >= s.top - 1, ojos: ojos.top >= s.top - 1, alto: Math.round(s.height) };
+  });
 
   // 2. Tocarlo: le salen corazones y cuenta lo de hoy (de /vida/saludo).
   await g.click('#v2-glosin .gl-boton');
@@ -295,6 +339,13 @@ let nav;
   await g.waitForTimeout(200);
   salida.celebra = await enLaBarra(g);
   salida.celebra.texto = limpio(await g.textContent('#v2-glosin .gl-texto'));
+  // Cada estado, con su postura y su boca: lo que de verdad se ve.
+  salida.posturas = {};
+  for (const e of ['reposo', 'saluda', 'pensando', 'celebra', 'preocupada', 'duerme']) {
+    await g.evaluate((x) => Glosin.estado(x), e);
+    salida.posturas[e] = await g.evaluate(() => [...document.querySelectorAll('#v2-glosin [class^="gl-pose"], #v2-glosin [class^="gl-boca"]')]
+      .filter((x) => getComputedStyle(x).display !== 'none').map((x) => x.getAttribute('class')));
+  }
 
   // 4. En «Analizar»: la carita de la barra se aparta y Glosín se sienta sobre la caja.
   await g.goto(BASE + '/?festivo=navidad#/analizar');
@@ -420,6 +471,16 @@ def test_sale_encendido_para_todos_y_con_gorro_en_navidad(salida):
 def test_usa_los_colores_de_sinac(salida):
     colores = set(salida["colores"])
     assert {"#e0f2fe", "#7dd3fc", "#10b981", "#34d399", "#0ea5e9", "#1e3a8a"} <= colores
+
+
+def test_en_la_barra_se_ve_de_cuerpo_completo(salida):
+    """«claro que de cuerpo completo» (26-11-2026): antes los pies quedaban por
+    fuera del recorte de la barra."""
+    assert salida["cuerpo_completo"] == {"pies": True, "ojos": True, "alto": 40}
+
+
+def test_cada_estado_se_ve_con_su_postura_y_su_boca(salida):
+    assert salida["posturas"] == POSTURAS
 
 
 def test_su_nombre_es_dan_tambien_en_el_navegador(salida):

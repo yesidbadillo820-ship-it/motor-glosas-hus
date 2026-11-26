@@ -843,6 +843,9 @@ body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; borde
 .rd-correo-datos dd { margin: 0; word-break: break-word; }
 .rd-correo-texto { white-space: pre-wrap; margin: 0 0 6px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); border: 1px solid var(--border); font: inherit; }
 .rd-correo-aviso { color: var(--st-rojo, #b91c1c); }
+/* 26-11-2026 (P-160): el correo dentro de «Marcar radicada» de la Bandeja. */
+.fx-correo .rd-correo-texto { max-height: 220px; overflow: auto; }
+.fx-casilla { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: calc(.9rem * var(--letra, 1)); }
 .rd-avance { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); font-size: calc(.88rem * var(--letra, 1)); }
 .rd-camino { list-style: none; margin: 0; padding: 4px 12px 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .rd-paso {

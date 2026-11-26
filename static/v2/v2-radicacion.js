@@ -66,10 +66,6 @@
     return f.length < 2 ? f.join('') : f.slice(0, -1).join(', ') + ' y ' + f[f.length - 1];
   }
 
-  function pesos(v) {
-    return '$ ' + V2.num(v);
-  }
-
   function conLosDatos(plantilla, gi, listas) {
     var glosado = 0;
     var aceptado = 0;
@@ -77,11 +73,8 @@
       glosado += Number(g.valor) || 0;
       aceptado += Number(g.aceptado) || 0;
     });
-    return String(plantilla || '')
-      .split('{gi}').join(gi || 'GI-__-____-2026')
-      .split('{facturas}').join(lasFacturas(listas) || '[sin facturas calificadas LISTO]')
-      .split('{glosado}').join(pesos(glosado))
-      .split('{aceptado}').join(pesos(aceptado));
+    // El molde es el mismo de «Marcar radicada» en la Bandeja (V2.correoConLosDatos).
+    return V2.correoConLosDatos(plantilla, gi, lasFacturas(listas) || '[sin facturas calificadas LISTO]', glosado, aceptado);
   }
 
   function correoHtml(cr, listas) {

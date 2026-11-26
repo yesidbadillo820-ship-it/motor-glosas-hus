@@ -1364,26 +1364,7 @@
     if (k === 'responder') {
       V2.ir('#/analizar?responder=' + encodeURIComponent(f.id));
     } else if (k === 'pdf') {
-      // P-210 (Yesid, 13-11-2026: «Dejarlo así»), también aquí (25-11-2026,
-      // HUS0000577566): el PDF de un escrito NO LISTO pregunta antes de bajarse y
-      // avisa que es para revisar, como en «Analizar glosa». La Bandeja lo bajaba
-      // sin decir nada, con la firma del hospital.
-      var noListo = mensajeDelPdfNoListo(f.veredicto);
-      if (noListo && !window.confirm(noListo)) return;
-      boton.disabled = true;
-      api('/glosas/' + f.id + '/dictamen.pdf', { blob: true })
-        .then(function (r) {
-          V2.bajar(r.blob, r.nombre || 'RESPUESTA_' + (c.factura || f.id) + '.pdf');
-          if (noListo) {
-            V2.aviso('PDF descargado. Es para revisarlo: el escrito está NO LISTO PARA RADICAR. Arréglelo antes de radicar.', 'aviso', 12000);
-          }
-        })
-        .catch(function (e) {
-          V2.aviso(e.message, 'error');
-        })
-        .then(function () {
-          boton.disabled = false;
-        });
+      bajarElPdf(f, boton);
     } else if (k === 'copiar') {
       try {
         navigator.clipboard.writeText(f.escrito.texto || '').then(
@@ -1419,6 +1400,31 @@
     } else if (k === 'eliminar') {
       eliminar(cont, f);
     }
+  }
+
+  // El PDF radicable de la glosa: el botón de la ficha y el de «Marcar radicada»
+  // por correo. P-210 (Yesid, 13-11-2026: «Dejarlo así»), también aquí (25-11-2026,
+  // HUS0000577566): el PDF de un escrito NO LISTO pregunta antes de bajarse y avisa
+  // que es para revisar, como en «Analizar glosa». La Bandeja lo bajaba sin decir
+  // nada, con la firma del hospital.
+  // `nombre`: el del adjunto del correo (P-160, «HUS….pdf»), si se baja para eso.
+  function bajarElPdf(f, boton, nombre) {
+    var noListo = mensajeDelPdfNoListo(f.veredicto);
+    if (noListo && !window.confirm(noListo)) return;
+    if (boton) boton.disabled = true;
+    api('/glosas/' + f.id + '/dictamen.pdf', { blob: true })
+      .then(function (r) {
+        V2.bajar(r.blob, nombre || r.nombre || 'RESPUESTA_' + (f.caso.factura || f.id) + '.pdf');
+        if (noListo) {
+          V2.aviso('PDF descargado. Es para revisarlo: el escrito está NO LISTO PARA RADICAR. Arréglelo antes de radicar.', 'aviso', 12000);
+        }
+      })
+      .catch(function (e) {
+        V2.aviso(e.message, 'error');
+      })
+      .then(function () {
+        if (boton) boton.disabled = false;
+      });
   }
 
   function formulario(titulo, cuerpo, textoBoton, enviar, peligro) {
@@ -1549,6 +1555,9 @@
   function marcarRadicada(cont, f) {
     var sinRespuesta = f.caso.con_respuesta === false;
     var oculto = sinRespuesta ? '' : ' hidden';
+    // 26-11-2026 (P-160): si la entidad se contesta por correo, la ventana trae el
+    // correo listo y pide la evidencia del envío (`pasosDelCorreo`).
+    var cr = f.correo_de_respuesta || null;
     function pedirElMotivo(form) {
       sinRespuesta = true;
       Array.prototype.forEach.call(form.querySelectorAll('[data-motivo]'), function (x) {
@@ -1556,26 +1565,37 @@
       });
       form.motivo.focus();
     }
-    formulario(
+    var v = formulario(
       'Marcar radicada ante la entidad',
       '<div data-motivo' + oculto + '><p class="fx-aviso-motivo"><b>Esta glosa no tiene respuesta en el motor:</b> no hay escrito y no está marcada respondida. Para marcarla radicada, escriba el motivo.</p></div>' +
-        '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
-        '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>' +
+        (cr
+          ? '<p><b>' + esc(cr.entidad) + ' se contesta por correo.</b> Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.</p>' + pasosDelCorreo(cr, f)
+          : '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
+            '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>') +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
         '<div data-motivo' + oculto + '><label class="v2-campo">Motivo (obligatorio)<textarea name="motivo" maxlength="500" placeholder="Por ejemplo: se respondió por fuera del motor, en el portal de la entidad."></textarea></label></div>' +
-        '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="Canal, archivo de confirmación…"></textarea></label>' +
-        camposDelGI(),
+        '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="' +
+        (cr ? 'Si la deja vacía, queda «Enviado por correo a …» con la fecha y el asunto.' : 'Canal, archivo de confirmación…') +
+        '"></textarea></label>' +
+        (cr ? '' : camposDelGI()),
       'Marcar radicada',
       function (form) {
-        var numero = form.numero.value.trim();
+        // Por correo el GI es obligatorio: va en el asunto y es el número de la
+        // radicación, porque la entidad no da uno (P-257).
+        var gi = datosDelGI(form, !!cr);
+        var numero = cr ? gi.consecutivo : form.numero.value.trim();
         if (!numero) throw new Error('Escriba el número de radicado: es la evidencia.');
         var motivo = form.motivo.value.trim();
         if (sinRespuesta && !motivo) {
           form.motivo.focus();
           throw new Error('Escriba el motivo: la glosa no tiene respuesta en el motor.');
         }
-        var gi = datosDelGI(form, false);
-        var cuerpo = { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: form.obs.value.trim() || null };
+        var obs = form.obs.value.trim();
+        if (cr && !obs) {
+          obs = 'Enviado por correo a ' + cr.entidad + ' el ' + V2.fechaDia(form.fecha.value || V2.hoyISO()) +
+            '. Asunto: ' + lasPartesDelCorreo(cr, f, gi.consecutivo).asunto;
+        }
+        var cuerpo = { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: obs || null };
         if (sinRespuesta) cuerpo.motivo_sin_respuesta = motivo;
         return api('/glosas/' + f.id + '/marcar-radicada', {
           method: 'POST',
@@ -1586,7 +1606,11 @@
             // Glosín celebra (PN-68).
             if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
             if (!gi) return recargar(cont, f);
-            return armarCarpetaDelGI(f, gi).then(
+            return conElPdfDeLaRespuesta(f, gi, !!(cr && form.con_pdf && form.con_pdf.checked))
+              .then(function (gi) {
+                return armarCarpetaDelGI(f, gi);
+              })
+              .then(
               function () {
                 recargar(cont, f);
               },
@@ -1601,6 +1625,103 @@
             throw ex;
           }
         );
+      }
+    );
+    if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
+  }
+
+  // 26-11-2026 (P-160). Yesid, con la ventana de la HUS0000577566 (FAMISANAR): «no
+  // lo veo que arma un correo que deje el correo listo para copiarlo y pegarlo luego
+  // que pida la evidencia de que se envio el correo y con eso arma el GI con la
+  // evidencia del envio del correo a la entidad». El correo estaba en «Radicar
+  // respuestas por entidad»; ahora la ventana va en tres pasos: el GI, el correo
+  // listo para copiar y la evidencia del envío. Con eso queda radicada, con el GI
+  // como número (P-257), y se arma la carpeta del GI. El motor no envía nada.
+  function pasosDelCorreo(cr, f) {
+    var pdf = adjuntoDelCorreo(f);
+    var copiar = function (clave) {
+      return ' <button type="button" class="v2-btn-fila" data-copiar="' + clave + '">Copiar</button>';
+    };
+    return (
+      '<fieldset class="fx-gi"><legend>1. El GI que le dio el gestor</legend>' +
+      '<label class="v2-campo">Consecutivo del GI<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____" required/></label>' +
+      '<p class="v2-tenue">Va en el asunto y en el texto del correo, y queda como número de la radicación: por correo la entidad no da uno. El motor no lo inventa.</p></fieldset>' +
+      '<fieldset class="fx-gi fx-correo"><legend>2. El correo a ' + esc(cr.entidad) + ', listo para copiar</legend>' +
+      '<p class="v2-tenue">El motor no lo envía: cópielo en su correo' + (cr.desde ? ' (' + esc(cr.desde) + ')' : '') + '.</p>' +
+      '<dl class="rd-correo-datos">' +
+      '<dt>Para</dt><dd><span data-correo="para">' + esc((cr.para || []).join('; ')) + '</span>' + copiar('para') + '</dd>' +
+      '<dt>Asunto</dt><dd><span data-correo="asunto"></span>' + copiar('asunto') + '</dd>' +
+      '<dt>Texto</dt><dd><pre class="rd-correo-texto" data-correo="texto"></pre>' + copiar('texto') + '</dd>' +
+      '<dt>Adjunto</dt><dd>' + esc(pdf) + ' <button type="button" class="v2-btn-fila" data-bajar-pdf>Bajar el PDF</button>' +
+      (cr.adjuntos ? '<div class="v2-tenue">' + esc(cr.adjuntos) + '</div>' : '') + '</dd>' +
+      '</dl></fieldset>' +
+      '<fieldset class="fx-gi"><legend>3. La evidencia del envío</legend>' +
+      '<label class="v2-campo">El pantallazo del correo enviado, o el correo guardado (.msg, .eml)' +
+      '<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.msg,.eml" required/></label>' +
+      '<label class="fx-casilla"><input type="checkbox" name="con_pdf" checked/> Guardar también en la carpeta el PDF que se mandó (' + esc(pdf) + ')</label>' +
+      '<p class="v2-tenue">Con el GI y la evidencia, la glosa queda radicada y se arma la carpeta del GI con su SOPORTES y su PDF, con carátula y el GI y la factura al pie de cada hoja, como los del Dispensario.</p></fieldset>'
+    );
+  }
+
+  function lasPartesDelCorreo(cr, f, gi) {
+    var v = f.valores || {};
+    var factura = f.caso.factura || '';
+    return {
+      asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.objetado, v.aceptado),
+      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.objetado, v.aceptado),
+    };
+  }
+
+  function prenderElCorreoParaRadicar(form, cr, f) {
+    var pintar = function () {
+      var partes = lasPartesDelCorreo(cr, f, form.gi.value.trim().toUpperCase());
+      form.querySelector('[data-correo="asunto"]').textContent = partes.asunto;
+      form.querySelector('[data-correo="texto"]').textContent = partes.texto;
+    };
+    form.gi.addEventListener('input', pintar);
+    pintar();
+    Array.prototype.forEach.call(form.querySelectorAll('[data-copiar]'), function (b) {
+      b.onclick = function () {
+        var texto = form.querySelector('[data-correo="' + b.getAttribute('data-copiar') + '"]').textContent;
+        try {
+          navigator.clipboard.writeText(texto).then(
+            function () {
+              V2.aviso('Copiado.', 'ok');
+            },
+            function () {
+              V2.aviso('El navegador no dejó copiar: seleccione el texto.', 'error');
+            }
+          );
+        } catch (e) {
+          V2.aviso('El navegador no dejó copiar: seleccione el texto.', 'error');
+        }
+      };
+    });
+    var pdf = form.querySelector('[data-bajar-pdf]');
+    pdf.onclick = function () {
+      bajarElPdf(f, pdf, adjuntoDelCorreo(f));
+    };
+  }
+
+  // El nombre del PDF que va en el correo: el número de la factura (P-160).
+  function adjuntoDelCorreo(f) {
+    return (f.caso.factura || 'respuesta') + '.pdf';
+  }
+
+  // Por correo, la carpeta del GI guarda también el PDF que se mandó, con el nombre
+  // de la factura, igual que el adjunto. Si no se puede bajar, la carpeta se arma
+  // con lo demás y se dice.
+  function conElPdfDeLaRespuesta(f, gi, incluir) {
+    if (!incluir) return Promise.resolve(gi);
+    return api('/glosas/' + f.id + '/dictamen.pdf', { blob: true }).then(
+      function (r) {
+        var archivos = Array.prototype.slice.call(gi.archivos);
+        archivos.push(new File([r.blob], adjuntoDelCorreo(f), { type: 'application/pdf' }));
+        return { consecutivo: gi.consecutivo, archivos: archivos };
+      },
+      function () {
+        V2.aviso('El PDF de la respuesta no se pudo agregar a la carpeta del GI: súbalo con «Carpeta del GI».', 'aviso', 12000);
+        return gi;
       }
     );
   }
@@ -1623,7 +1744,9 @@
   }
 
   function datosDelGI(form, obligatorio) {
-    var gi = form.gi.value.trim();
+    // 26-11-2026: en mayúsculas, como sale en el asunto del correo. Escrito en
+    // minúscula llegaba así a la radicación y a la carpeta del GI.
+    var gi = form.gi.value.trim().toUpperCase();
     var archivos = form.evidencia.files;
     if (!gi && !archivos.length) {
       if (obligatorio) throw new Error('Escriba el consecutivo del GI y adjunte lo que se radicó.');
