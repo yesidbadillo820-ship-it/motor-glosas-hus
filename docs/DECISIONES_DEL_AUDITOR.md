@@ -1352,6 +1352,35 @@ decida (mandamiento 9 de `CLAUDE.md`).
   sobre la carpeta de siempre borra el PDF del Dispensario del 28-09. → *Sin
   preguntar:* no correr el bot así. *(30-09 y 07-10-2026 · chat L1025 y L1031;
   `bitacora/2026-10-07_1042_…:84-99`)*
+  - *11-11-2026.* Para el paquete del 09-11 (808 facturas) dijo: «A ESTAS DE
+    COOSALUD LE VAMOS A DEJAR EL GI-33-5701-2026 PARA QUE DE UNA VEZ APENAS
+    TERMINEN ME HAGA LAS CARPETAS». Las carpetas son las del bot del GI
+    (DS-21): `GI-33-5701-2026\SOPORTES\`, con los pantallazos de cierre de VCO,
+    y `GI-33-5701-2026.pdf`.
+    - *Lo propuso Claude:* como esas facturas no tienen consolidado de Cartera,
+      el bot se corre con un Excel armado con los archivos del paquete
+      (`808 FACTURAS COOSALUD 09-11-2026.xlsx`, hoja INICIAL, con su hoja LEEME).
+
+    → *Sin preguntar:* cuando dé el GI de un paquete, dejar listo el comando de
+    las carpetas para correrlo apenas terminen las ventanas de VCO.
+    *(11-11-2026 · chat; `bitacora/2026-11-09_1431_coosalud-paquete-…`)*
+  - *26-11-2026, lo vio Claude en el PC; falta que él lo confirme:* las 390 del
+    paquete del 09-10 tienen su carpeta, el GI-33-5595-2026, en Documentos y en
+    Z: (P-12).
+    - Ahí están los cierres de VCO de 387: 295 del 09/10 y 92 del 14/10.
+    - En la copia del 11-11 del control de octubre, las 390 tenían el GI vacío
+      y «29/10/2026, PLATAFORMA».
+    - La HUS366393, la HUS366738 y la HUS366960 se cerraron el 14/10 y no
+      estaban en ninguna carpeta GI.
+    - **Lo que decidió:** se le preguntó qué número llevaban esas tres o si
+      entraban al 5595. Contestó «metalas en el GI-33-5595-2026». Así, las 390
+      van con ese GI.
+      - *Lo propuso Claude:* sus pantallazos se agregan a SOPORTES del 5595, en
+        Documentos y en Z:, y el PDF se rehace con la herramienta de siempre.
+        El PDF anterior se guarda aparte, y el de Z: solo se cambia si es igual
+        al de Documentos.
+
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -8389,6 +8418,11 @@ aquí y pasa a su frente.
   (TA2901), que quedó En Pausa. *Mientras tanto:* no escoger otro código; reportar
   la factura y los códigos que sí ofrece el portal. *(15-09-2026 ·
   `BITACORA.md:24645-24649` · decide Yesid)*
+  - *11-11-2026:* pasó también con RE9502, en la HUS570220. Es 1 glosa TA2901,
+    de $41.500, extemporánea, y vence el 11-11. El reporte dice «El dropdown no
+    ofrece el código RE9502». Los códigos que sí ofrece salen en la consola y
+    en el `--log` del bot, no en el reporte.
+    *(`bitacora/2026-11-09_1431_coosalud-paquete-…`)*
 - **P-10 · La calidad en el MASIVO cuando las médicas no han contestado.** El
   18-09 escogió «Armar YA un MASIVO de calidad TOTAL, AJUSTADO A LO QUE DICE LA
   GLOSA Y DARLES UNA RESPUESTA COHERENTE NOSOTROS». En el MASIVO del 22-09
@@ -8414,12 +8448,42 @@ aquí y pasa a su frente.
   *Mientras tanto:* no correr el bot sobre la carpeta de siempre, y presentarle
   los dos caminos con los comandos listos. *(07-10-2026 ·
   `bitacora/2026-10-07_1042_…:89-99` y `:199-204` · decide Yesid)*
+  - *26-11-2026, lo que mostró el PC de 9 de las 10 de la mañana* (547360,
+    548817, 550988, 551596, 552146, 555837, 556521, 556938 y 552185):
+    - ninguna tiene carpeta GI, ni en Documentos ni en las respuestas de Z: de
+      2026. Su pantallazo de cierre, del 07/10/2026, solo está en `CIERRES VCO
+      07-10-2026`;
+    - en la copia del 11-11 del control de septiembre (`09 SEPTIEMBRE.xlsx`,
+      hoja INICIAL), las 9 siguen con «#N/A» en el GI. Dicen notificada el
+      24/09/2026, por PLATAFORMA, aunque ese día quedaron abiertas y se
+      cerraron el 07-10.
+    - El bot del GI no toma filas con «#N/A». Para ponérselo hay que darle
+      otro Excel de entrada, como el del GI-33-5701-2026, o llenarlo a mano.
+    - **Lo que decidió:** al ofrecerle armar la carpeta GI-33-5531-2026 de
+      COOSALUD aparte de la del Dispensario, contestó «armala con la fecha del
+      pantallazo 07/10».
+      - Se arma en `D:\USUARIO CARTERA\Documents\GI COOSALUD 07-10-2026\`.
+      - El Excel de entrada sale de la copia del control; el control no se
+        toca.
+      - Él pasa al control de Z: las celdas del GI, la fecha y el medio.
+
+      → *Sin preguntar:* en estas facturas, la fecha de notificación es la del
+      pantallazo de cierre, no la que ya traía el control.
+
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-12 · La copia del paquete del GI en Z:.** En julio iba en la carpeta del
   mes de `Z:\SERVIDOR GLOSAS\…\RESPUESTA GLOSA INICIAL\`, con la subcarpeta
   EVIDENCIAS SUBIDAS (la ruta completa de julio está en
   `docs/ENTREGA_MODULO_COOSALUD.md:203`). No está confirmado si ahora va SOPORTES,
   ni cuál es la ruta de los meses siguientes. *Mientras tanto:* preguntar una vez
   la ruta del mes y la subcarpeta. *(28-09-2026 · decide Yesid)*
+  - *Lo vio Claude en el PC el 26-11-2026, falta que él lo confirme como
+    regla:* el GI-33-5595-2026 de COOSALUD está en Z: así:
+    `\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026\RESPUESTA GLOSAS (GI-GR-DEV)\10. OCTUBRE\COOSALUD\RESPUESTA GLOSA INICIAL\GI-33-5595-2026\SOPORTES\HUS…_cierre.png`.
+    La copia local está en `D:\USUARIO CARTERA\Documents\GI-33-5595-2026\`.
+    O sea: en el mes del cierre, dentro de COOSALUD y de «RESPUESTA GLOSA
+    INICIAL», con la subcarpeta SOPORTES.
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-13 · El código real del catéter de la HUS362378.** DGH rechazó 9 renglones
   del LOTE 01 del 09-10:
   - el 37915AV, que la base trae con un espacio especial pegado y que DGH no
