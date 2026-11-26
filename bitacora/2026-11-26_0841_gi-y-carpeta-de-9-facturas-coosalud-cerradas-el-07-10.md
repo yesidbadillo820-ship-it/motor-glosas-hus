@@ -146,7 +146,7 @@ no hay ninguna repetida.
   - Por DS-21, la fecha y el medio que ya están escritos no se tocan; solo
     falta el GI.
   - Las que no estén en ninguna carpeta GI llevan el número que él dé (DS-20).
-- Se le dio un bloque que solo lee (`gi_paquete_0910.py`, 328 renglones, con
+- Se le dio un bloque que solo lee (`gi_paquete_0910.py`, unos 350 renglones, con
   las 390 adentro). Para cada factura busca:
   - su primer pantallazo de cierre de VCO entre el 09-10 y el 08-11-2026, y la
     carpeta GI donde está, en Documentos y en Z:;
@@ -160,6 +160,8 @@ no hay ninguna repetida.
     - RANGOS: las celdas de la columna del GI, en tramos de filas seguidas, con
       la primera y la última factura de cada tramo. Así se comprueba que la copia
       del 11-11 sigue alineada con el control de Z: antes de escribir;
+    - FECHA DEL PANTALLAZO: las celdas de la fecha, por si él decide poner la
+      del pantallazo, como con las 9 del 07-10. No se aplica sola;
     - FACTURAS, CARPETAS GI y LEEME;
   - si hay facturas «SIN GI», `SIN GI - ENTRADA DEL BOT DEL GI.xlsx`: sus
     renglones del control, tal cual. En pantalla sale el comando del bot del GI
