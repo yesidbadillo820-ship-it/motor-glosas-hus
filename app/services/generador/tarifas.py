@@ -421,8 +421,7 @@ def excedente_con_el_contrato_apartado(info_tarifa: dict | None) -> str:
         "servicio. Si el servicio se prestó mientras ese contrato regía, lo pactado era "
         f"{_pesos(pactado)} y se facturaron {_pesos(facturado)}: la diferencia, "
         f"{_pesos(facturado - pactado)}, le daría la razón a la entidad. Revise que el RIPS "
-        "de la factura esté en el expediente de radicación y vuelva a analizar, o decida "
-        "cuánto se defiende; si acepta una parte, escríbala en «Valor aceptado»."
+        "de la factura esté en el expediente de radicación y vuelva a analizar."
     )
 
 
@@ -778,8 +777,7 @@ def cuenta_de_tarifa(
             aviso=(
                 "La cuenta del motor con el contrato "
                 f"{contrato}: " + "; ".join(a_favor_de_la_entidad) + ". El escrito no lleva "
-                "esas cifras. Decida si se acepta esa parte o si hay cómo sustentar el mayor "
-                "valor, antes de radicar."
+                "esas cifras. Antes de radicar, revise cómo sustentar el mayor valor."
             ),
             decide_el_auditor=True,
         )

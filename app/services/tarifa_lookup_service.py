@@ -410,7 +410,8 @@ def _recomendacion(
                         f"{_pesos(valor_facturado)}."
                         + _la_tabla_soat(soat_2026, factor_pct)
                         + f" Si es así, la diferencia, {_pesos(valor_facturado - pactado_2026)}, "
-                        "favorece a la entidad: decida si se acepta o si hay cómo "
+                        "favorece a la entidad. El escrito defiende toda la glosa "
+                        "(desde el motor no se acepta nada, MG-25): revise cómo "
                         "sustentar el mayor valor."
                     ),
                     "valor_a_defender": 0.0,

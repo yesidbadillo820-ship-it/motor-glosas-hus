@@ -110,7 +110,9 @@ class TestElAviso:
         assert "7,44 UVB × $12.110 = $90.100" in t
         assert "Se facturaron $114.900: la diferencia es $24.800" in t
         assert "$100 menos que el SOAT" in t
-        assert "Decida si acepta la diferencia antes de radicar" in t
+        # 26-11-2026 (MG-25, P-251): ya no pide decidir si se acepta.
+        assert "El escrito defiende toda la glosa: desde el motor no se acepta nada" in t
+        assert "Valor aceptado" not in t and "Decida si acepta" not in t
         assert "ARGUMENTACI" not in t.upper()
 
     def test_si_el_escrito_todavia_lo_defiende_lo_dice(self):

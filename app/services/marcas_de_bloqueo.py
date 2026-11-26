@@ -325,12 +325,14 @@ MARCAS_DE_BLOQUEO = (
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
     ),
     # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): con la entidad sin
-    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato: el
-    # gestor decide si acepta la diferencia antes de radicar
-    # (`soat_sin_contrato.MARCA` y `.MOTIVO`, que una prueba compara con estos).
+    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato que
+    # revisa el gestor antes de radicar (`soat_sin_contrato.MARCA` y `.MOTIVO`, que
+    # una prueba compara con estos). Desde el 26-11-2026 (MG-25, P-251) ya no pide
+    # decidir si se acepta: el escrito defiende toda la glosa.
     (
-        "DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB",
-        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+        "REVISE CON QUÉ SE SUSTENTA LO FACTURADO FRENTE AL SOAT EN UVB",
+        "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin "
+        "contrato)",
     ),
     # 14-10-2026 (batería b5dd0fd1, L04): el escrito nombra el plan de
     # beneficios y el motor no tiene el año de la atención (sin el RIPS).
@@ -368,7 +370,9 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
         "Falta el año de la atención para saber qué plan de beneficios rige",
-        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+        # MG-23; desde el 26-11-2026 (MG-25, P-251) ya no se decide si se acepta.
+        "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin "
+        "contrato)",
     }
 )
 

@@ -24435,9 +24435,9 @@ class GlosaService:
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
                     "La entidad precisa un cobro doble: el mismo servicio dos veces, el "
                     "mismo día o a la misma hora, o con un solo informe. Antes de radicar, "
-                    "mire en el DGH y en la historia clínica si fueron dos estudios. Si fue "
-                    "uno solo, corresponde aceptar ese valor; si fueron dos, anexe el "
-                    "registro de cada uno. El motor no recomienda defender el 100 %."
+                    "mire en el DGH y en la historia clínica si fueron dos estudios, y "
+                    "anexe el registro de cada uno. El escrito defiende toda la glosa: "
+                    "desde el motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 if not tiene_pdf and _niega_la_duplicidad(dictamen):
@@ -24496,11 +24496,9 @@ class GlosaService:
                     f"La entidad precisa: «{html_escape(_facturado_lit)}» frente a "
                     f"«{html_escape(_contra_lit)}». Antes de radicar, mire el documento que "
                     "ella nombra y los registros del servicio (epicrisis u orden de salida, "
-                    "censo de cama, notas de enfermería, hoja de administración). Si se "
-                    "prestó menos de lo facturado, escriba en «Valor aceptado» lo que "
-                    "corresponde aceptar y vuelva a analizar; si se prestó lo facturado, "
-                    "anexe el registro que lo prueba. El motor no recomienda defender el "
-                    "100 %."
+                    "censo de cama, notas de enfermería, hoja de administración), y anexe "
+                    "el registro que prueba lo que se prestó. El escrito defiende toda la "
+                    "glosa: desde el motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 # 12-11-2026 (segunda corrida de la batería «al límite», L087): cada
@@ -25087,7 +25085,8 @@ class GlosaService:
                     '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LA CUENTA DE LA TARIFA '
                     "FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-                    f"{html_escape(_ct.aviso)} El motor no recomienda defender el 100 %."
+                    f"{html_escape(_ct.aviso)} El escrito defiende toda la glosa: desde el "
+                    "motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 logger.info(
@@ -25143,10 +25142,9 @@ class GlosaService:
                     f"{html_escape(_pesos(_ref))} por unidad "
                     f"({html_escape(str(_t_ref.get('fuente_archivo') or 'catálogo oficial'))}; "
                     "no está pactada con esta entidad). Si la glosa es de una sola "
-                    "unidad, esa cifra le da la razón a la entidad en parte. Decida "
-                    "cuánto se defiende; si acepta una parte, escríbala en «Valor "
-                    "aceptado» y vuelva a analizar. El motor no recomienda defender "
-                    "el 100 %."
+                    "unidad, esa cifra le da la razón a la entidad en parte: revise con "
+                    "qué se sustenta lo facturado antes de radicar. El escrito defiende "
+                    "toda la glosa: desde el motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 logger.info(
@@ -25213,8 +25211,8 @@ class GlosaService:
                     '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LA TARIFA DEPENDE DE LA '
                     "FECHA DEL SERVICIO: LO DECIDE EL AUDITOR</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-                    f"{html_escape(_aviso_excedente)} El motor no recomienda defender el "
-                    "100 %.</p></div>"
+                    f"{html_escape(_aviso_excedente)} El escrito defiende toda la glosa: "
+                    "desde el motor no se acepta nada (MG-25).</p></div>"
                 )
                 logger.info(
                     f"[TARIFA-DE-CONTRATO-QUE-NO-REGIA] decide el auditor: {_aviso_excedente}"

@@ -499,7 +499,9 @@ class TestElExcedenteQueDecideElAuditor:
         assert self._RECUADRO in texto
         assert "lo pactado era $ 9.932.708 y se facturaron $ 10.925.600" in texto
         assert "$ 992.892" in texto
-        assert "El motor no recomienda defender el 100 %." in texto
+        # 26-11-2026 (MG-25, P-251): el recuadro ya no recomienda dejar de defender.
+        assert "El escrito defiende toda la glosa: desde el motor no se acepta nada" in texto
+        assert "no recomienda defender" not in texto
         # La cuenta va en el recuadro para el auditor, no en el escrito que se radica.
         from app.services.dictamen_secciones import argumentacion_html
 
