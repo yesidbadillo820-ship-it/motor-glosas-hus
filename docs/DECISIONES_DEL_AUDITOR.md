@@ -10628,6 +10628,26 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - *Mientras tanto:* van al análisis, como dice la regla.
 
   *(25-11-2026 · medición del libro del 17-11 · decide Yesid)*
+- **P-256 · Cambiar una palabra del escrito sin la IA.** El 26-11, en el TA0201 de
+  la HUS0000577566, el escrito del motor tenía un solo dato malo, la vigencia. Hubo
+  que corregirlo con «Refinar» y salió mal dos veces:
+  - la primera, con cuatro renglones de encabezado que nadie pidió;
+  - la segunda, con la orden de borrar solo esos renglones, la IA reescribió el
+    escrito entero: quitó el contrato, la vigencia, el desglose y el pago de lo
+    objetado, y agregó que lo reconocido «no cuenta con fundamento en el contrato ni
+    en la historia clínica».
+
+  El escrito siguió LISTO.
+  - *Lo propone Claude:*
+    - un botón «Corregir a mano» en cada concepto, que guarda el texto tal como lo
+      escribe el gestor, sin IA, con su versión y su renglón en «Auditoría»;
+    - que el escrito que devuelve «Refinar» pase por los mismos frenos del análisis
+      (MG-29) antes de quedar LISTO.
+  - *Mientras tanto:* para un dato del motor, volver a analizar ese concepto, y
+    «Refinar» solo para cambios de redacción.
+
+  *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

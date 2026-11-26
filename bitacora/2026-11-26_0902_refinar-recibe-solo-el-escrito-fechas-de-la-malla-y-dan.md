@@ -16,7 +16,18 @@ la del 26-11 con el motor nuevo. Yesid pegó la pantalla después de corregir co
      por «ARGUMENTACIÓN JURÍDICA» solo valía en los primeros 500 caracteres. En las de
      tarifa va antes el recuadro «Tarifa pactada encontrada», que es más largo, y la IA
      lo tomó como parte del escrito.
-   - Para hoy, Yesid lo corrige con un segundo «Refinar». El texto se le dejó en el chat.
+   - Para hoy, Yesid lo corrigió con un segundo «Refinar», con el texto que se le dejó
+     en el chat: borrar esos cuatro renglones y nada más. **Salió peor.** La IA
+     reescribió el escrito entero:
+     - quitó el contrato y su vigencia, el desglose que se le pide a la entidad y «el
+       pago de los $ 435.000 objetados»;
+     - agregó que los $ 87.000 reconocidos «no cuentan con fundamento en el contrato
+       ni en la historia clínica».
+
+     El escrito siguió LISTO, y la nota seguía diciendo «sin IA». Se le dijo que no lo
+     mande así: con este PR fusionado, se vuelve a analizar el concepto 42 y el motor
+     lo escribe solo, con el 14-04-2027. Claude propuso «Corregir a mano» sin IA y los
+     frenos de MG-29 sobre lo que devuelve «Refinar» (P-256).
 2. **El 15-04-2027 salía de la base del PC.** El renglón del anexo de FAMISANAR cargado
    allí dice «Vigencia hasta: 2027-04-15». El contrato firmado y la malla dicen
    14-04-2027.
@@ -56,7 +67,8 @@ la del 26-11 con el motor nuevo. Yesid pegó la pantalla después de corregir co
 
 #### PENDIENTE
 - **FAMISANAR, por Yesid:**
-  - el segundo «Refinar» del concepto 42;
+  - el concepto 42 no se manda como quedó del segundo «Refinar»: con el PR fusionado,
+    se vuelve a analizar ese concepto (el motor lo escribe con el 14-04-2027);
   - el PDF, el correo con el GI, «Marcar radicada» y «Carpeta del GI»;
   - el CO0801 (ionograma), que sigue siendo decisión suya.
 - **Para que la corrida quede bien sin «Refinar»:** fusionar el PR de este cambio, y
@@ -64,6 +76,9 @@ la del 26-11 con el motor nuevo. Yesid pegó la pantalla después de corregir co
   último ya no cambia el escrito, porque las fechas las pone la malla.
 - La subsidiado HUS0000576192 (66 renglones), sin analizar.
 - DAN: el visto bueno del boceto, o lo que quiera cambiarle (P-255).
+- Que decida P-256: «Corregir a mano» sin IA, y los frenos sobre lo que devuelve
+  «Refinar».
+- Batería del cambio: VERDE, 33.131 pruebas (26-11-2026).
 - Sigue la tarea 54 (anexos 2 y 3 de la Res. 2765 para las CO de procedimientos y
   laboratorio), con aviso del costo antes.
 
