@@ -85,10 +85,36 @@ PowerShell y corre `verificar_cuv_notas.py`. El consolidador
 (`consolidar_carpetas_notas.py`) solo reconoce `NC_<número>_HUS<n>.pdf`, sin el
 NCDGH que pide DS-23.
 
+**La subida masiva (26-11, hasta las 12:17).** 41 facturas en 26,6 minutos:
+- 38 OK, con su «Registro de respuesta a glosa completado» y su pantallazo;
+- 1 NO_PENDIENTE: lo más probable es que sea la del piloto, que ya estaba
+  enviada. Yesid no pegó la salida del piloto;
+- 1 FALTA_NC: la HUS0000573927, como se esperaba. El portal dijo «El valor
+  reportado por el CUV ante el Ministerio de Salud 0.00, no corresponde al
+  valor aceptado 1048439.00»: falta la nota;
+- 1 OBJECION_NO_CUADRA. Todavía no se sabe cuál es. Las que tienen varias
+  objeciones son la HUS0000570227 (4) y la HUS0000573817 (3), además de la
+  HUS0000573927 (5), que sí cuadró.
+
+**Un defecto del PASO 4 del LEEME, corregido en el chat.** El comando
+elegía el CUV por la hora del archivo (`Sort-Object LastWriteTime`). Los bots
+lo eligen por la fecha que trae el nombre, desde el 09-11 (acta 910,
+`la_validacion_mas_nueva`). Si la hora del archivo no coincide con esa fecha,
+el comando habría copiado un CUV viejo, mientras `verificar_cuv_notas.py`
+revisaba el nuevo y decía OK. Es el error que deja la nota mal radicada
+(DS-23).
+- Se probó con un share de prueba: un CUV del 30-10 con hora de archivo del
+  25-11 y otro del 24-11. El comando del LEEME copió el del 30-10, y el nuevo
+  copió el del 24-11.
+- El comando nuevo copia el XML y el CUV con `xml_de_la_nota()` y
+  `cuv_de_la_nota()` de `notas_acta_dispensario.py`, las mismas funciones de
+  los bots. Si falta alguno, para y dice cuál.
+- El LEEME del ZIP no se cambió: el comando bueno va en el chat.
+
 #### PENDIENTE
 
-- **El cargue en el PC**: el piloto, todas, la segunda pasada, la carpeta de la
-  nota con su CUV y la nota. Falta la salida de cada paso.
+- **El cargue en el PC**: la segunda pasada, cuál es la OBJECION_NO_CUADRA, la
+  carpeta de la nota con su CUV (con el comando nuevo del PASO 4) y la nota.
 - **El número de GI** del lote (DS-20). El lote queda cerrado cuando `EVIDENCIA`
   tenga un pantallazo por cada una de las 41 facturas (DS-19).
 - Si alguna sale OBJECION_NO_CUADRA, armar su Excel «según el SIMED» con los
