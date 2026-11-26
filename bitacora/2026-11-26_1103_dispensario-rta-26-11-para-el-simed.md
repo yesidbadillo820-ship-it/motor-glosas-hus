@@ -111,14 +111,65 @@ revisaba el nuevo y decía OK. Es el error que deja la nota mal radicada
   los bots. Si falta alguno, para y dice cuál.
 - El LEEME del ZIP no se cambió: el comando bueno va en el chat.
 
+**La segunda pasada y la nota (26-11, 13:21 a 13:30).**
+- Segunda pasada: 41 facturas en 2,6 minutos.
+  - 39 NO_PENDIENTE;
+  - 1 SIN_PENDIENTES: la HUS0000573927, «5 ya contestadas», a la que solo le
+    faltaba la nota;
+  - 1 OBJECION_NO_CUADRA: la HUS0000577433.
+
+  Con pantallazo quedaron 39 de 41.
+- La carpeta de la nota, con el comando nuevo del PASO 4:
+  - copió `ad09000060370002600338052.xml` y
+    `ResultadosDoker_NCDGH338052_241126074759877.json` (la validación del
+    24-11 a las 07:47);
+  - `verificar_cuv_notas.py` dijo OK.
+- La nota: OK a las 13:29, con «Registro de respuesta a glosa completado» y
+  el pantallazo `HUS573927_20261126_132949.png`. Van 40 de 41.
+  - Antes de confirmar la ventanita, el robot avisó «No quedaron «Activo»»
+    de los tres soportes, con la barra de subida al 100 %. El botón verde sí
+    aceptó, y el portal solo acepta cuando el valor del CUV cuadra con lo
+    aceptado: los tres sí subieron.
+  - Es la segunda vez que pasa; la otra fue la NCDGH338198, el 23-11. El robot
+    no reconoce como subidos los archivos que quedan en esa lista con su
+    tamaño. Se pierde casi un minuto por nota y el aviso confunde, pero no
+    da un OK falso: si de verdad faltaran, el botón verde diría «pendiente
+    por cargar soportes».
+
+**La que no cuadra: HUS0000577433.**
+- En el SIMED la objeción #1 es de $13.871. En el DGH hay un solo concepto,
+  TA2301 de CURACIONES MEDIANA (869501H1), de $138.710, con aceptado $0 y
+  RE9901 (trámite 197657).
+- 138.710 = 10 × 13.871, exacto. Lo más probable es que el SIMED tenga 10
+  objeciones de $13.871 y que el DGH las haya juntado, como el 19-11 (la
+  HUS570020, 4 de $15.312) y el 23-11. No está comprobado con la foto de la
+  grilla.
+- El texto no nombra el valor: «NO ACEPTA LA GLOSA FORMULADA EN SERVICIO
+  OBJETADO (869501H1 - CURACIONES MEDIANA)…». Sirve igual para cada parte.
+- Se armó `RESPUESTAS_DISPENSARIO_RTA_26112026_SEGUN_SIMED.xlsx`:
+  - 10 objeciones de $13.871 con aceptado $0;
+  - cada una con el texto del DGH tal cual. Es la práctica de los lotes del 11,
+    19 y 23-11: cada objeción del SIMED lleva el texto de la del DGH de la que
+    sale su valor (lo propuso Claude);
+  - la hoja CONTROL dice de dónde sale cada valor.
+
+  El lector del robot lee 1 factura, 10 objeciones, $138.710 objetados y $0
+  aceptados.
+- Si el supuesto falla, no se sube nada mal. El robot compara cada objeción
+  con la grilla antes de contestarla. Si no cuadra, no la contesta y no envía
+  la factura. Si la grilla tiene menos objeciones, para en la última que
+  existe.
+
 #### PENDIENTE
 
-- **El cargue en el PC**: la segunda pasada, cuál es la OBJECION_NO_CUADRA, la
-  carpeta de la nota con su CUV (con el comando nuevo del PASO 4) y la nota.
+- **La HUS0000577433 con el Excel «según el SIMED»**, con el navegador a la
+  vista. Si no sale OK, hace falta la foto
+  `debug_screenshots\132406_objetado_no_cuadra_1.png`.
 - **El número de GI** del lote (DS-20). El lote queda cerrado cuando `EVIDENCIA`
   tenga un pantallazo por cada una de las 41 facturas (DS-19).
-- Si alguna sale OBJECION_NO_CUADRA, armar su Excel «según el SIMED» con los
-  pantallazos de la grilla.
+- Que el robot de notas reconozca como subidos los archivos que quedan en la
+  lista de la ventanita con su tamaño (`estado_de_la_cola()`). Hace falta un
+  volcado de la ventanita justo después de subir; sin eso, no se toca.
 - `consolidar_carpetas_notas.py` no reconoce los nombres con NCDGH. Mientras
   tanto, las notas de un trámite (la de este lote y las 16 del 23-11) se arman
   con la copia directa del PASO 4.
