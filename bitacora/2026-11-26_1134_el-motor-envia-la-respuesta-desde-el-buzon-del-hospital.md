@@ -43,9 +43,20 @@ navegador, con 5. Lo que recibe el servidor falso es, byte por byte, el `.eml` q
 en la carpeta. El molde del correo se comparó corriendo el JavaScript de la pantalla
 contra el de Python.
 
+**El PR #1289 se fusionó antes de que subiera el envío.** Entró lo de DAN, el PDF y el
+correo para copiar. El envío va en un PR aparte, mezclado con lo último de motor-glosas.
+La batería salió VERDE sobre esa mezcla: 33.208 pruebas.
+
+**Yesid preguntó si es obligatoria la verificación en dos pasos:** varios gestores usan
+el buzón y el número registrado es de sistemas. Se le dieron dos salidas (P-258):
+- **A.** Activarla con Authenticator en celulares de Cartera y los códigos de respaldo.
+  No cambia el motor.
+- **B.** No activarla, y que el motor pida permiso a Google una sola vez. Sistemas lo
+  habilita una vez y hay que cambiar cómo el motor entra al buzón.
+
 #### PENDIENTE
-- La contraseña de aplicación: activar la verificación en dos pasos del buzón (Yesid y
-  sistemas deciden el celular), crearla y ponerla en `GLOSAS_CORREO_CLAVE`.
+- Que Yesid escoja A o B (con sistemas). Con A: crear la contraseña de aplicación y
+  ponerla en `GLOSAS_CORREO_CLAVE`. Con B: el cambio en el motor.
 - El piloto con «Enviar una prueba al buzón» y una glosa de verdad.
 - La orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic (P-258).
 

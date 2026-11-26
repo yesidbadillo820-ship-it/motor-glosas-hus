@@ -10806,6 +10806,18 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
       15 caracteres, y la de aplicación tiene 16 letras). Se cambia cuando exista.
   - *Sigue faltando:* la contraseña de aplicación, el piloto con «Enviar una prueba»
     y la orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic.
+  - *La verificación en dos pasos.* Yesid, 26-11-2026: «si o si tengo que activar la
+    verificacion de dos pasos porque varios gestores usan este correo y ese numero es
+    de sistemas y para no tener que estar molestando a los de sistemas».
+    *Lo propuso Claude* (decide Yesid con sistemas):
+    - **A.** Activarla con un segundo paso de Cartera: Authenticator en el celular de
+      uno o varios gestores (el mismo código QR sirve para todos) y los 10 códigos de
+      respaldo impresos. El número de sistemas queda de reserva, y el código solo se
+      pide en un equipo nuevo. No cambia nada del motor.
+    - **B.** No activarla: el motor pide permiso a Google una sola vez (autorización
+      desde el PC del motor). Hace falta una aplicación de Google dentro de la cuenta
+      del hospital, que normalmente habilita sistemas una vez, y un cambio en cómo el
+      motor entra al buzón.
 
   *Mientras tanto:* el gestor envía el correo y adjunta la evidencia (PN-84).
   *(26-11-2026 · chat de ese día · decide Yesid ·
