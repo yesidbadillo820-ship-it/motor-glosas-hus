@@ -462,6 +462,30 @@ def ficha(
         raise HTTPException(404, str(exc)) from exc
 
 
+class GiDelDiaOut(BaseModel):
+    """El GI con que el mismo usuario ya radicó hoy otra glosa de la misma entidad
+    (PN-87). Vacío si no hay."""
+
+    consecutivo: Optional[str] = None
+    factura: Optional[str] = None
+    entidad: Optional[str] = None
+
+
+@router.get("/{glosa_id:int}/gi-del-dia", response_model=GiDelDiaOut)
+def gi_del_dia(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """PN-87 (Yesid, 26-11-2026): «cuando son de la misma entidad y las respondo el
+    mismo dia les coloco el mismo GI». La ventana de «Marcar radicada» lo propone. Solo
+    mira lo que radicó quien pregunta: cada gestor saca su GI. La lógica vive en
+    `app/services/gi_del_dia.py`."""
+    from app.services.gi_del_dia import gi_del_dia_de_la_glosa
+
+    return gi_del_dia_de_la_glosa(db, _glosa(db, glosa_id), current_user) or GiDelDiaOut()
+
+
 @router.get("/{glosa_id:int}/soportes", response_model=SoportesOut)
 def soportes(
     glosa_id: int,

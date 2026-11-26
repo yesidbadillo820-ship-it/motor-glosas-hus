@@ -114,14 +114,77 @@ pantalla suma eso, y la tabla sigue mostrando lo de la ficha. Lo que cuesta, med
 una consulta para todo el paquete, y 3 por cada glosa que tenga conceptos (unos 1,4 ms
 cada una en la prueba). Las que no tienen conceptos no consultan nada más.
 
+**El GI de las facturas del mismo día (PN-87).** Yesid: «cuando son de la misma entidad y
+las respondo el mismo dia les coloco el mismo GI para no tener que estar sacando GI a lo
+loco». El motor ya lo recibe así. La carpeta del GI junta las facturas, y el freno de los
+dos envíos es por factura. Lo siguiente de las 15 facturas del 17-11 es la de FAMISANAR
+subsidiado, HUS0000576192, que vence el 27-11: si se responde hoy, lleva el
+GI-33-5755-2026.
+
+**Las dos mejoras del GI (PN-87, 26-11).** Yesid: «haga las dos mejoras». Quedó hecho:
+- **El GI del día sale escrito.** Si usted ya radicó hoy otra factura de la misma
+  entidad, el motor propone ese GI:
+  - en «Marcar radicada» por correo lo deja escrito;
+  - sin correo, lo ofrece con el botón «Usar el GI-…»;
+  - en la caja del correo de «Radicar respuestas por entidad» lo deja escrito.
+
+  Mira solo lo que radicó el mismo usuario, porque cada gestor saca su GI. La entidad es
+  la misma por el NIT.
+- **Un solo correo con todas las facturas.** En «Radicar respuestas por entidad», la caja
+  del correo de FAMISANAR trae «Enviar una prueba al buzón» y, con la orden de Yesid,
+  «Enviar a FAMISANAR (N facturas)». Sale un correo con un PDF por factura, como el del
+  06-11. Cada factura queda radicada con el GI, y la carpeta del GI se arma una vez con
+  todas. Si una no puede salir, no sale nada y el motor dice cuál.
+- **Arreglos que salieron al hacerlo:**
+  - la carátula del GI no contaba las facturas radicadas con el GI como número. Con el
+    mismo GI en dos envíos del mismo día, la segunda carátula podía decir «sin dato» en
+    la primera factura;
+  - el paquete seguía ofreciendo las facturas ya radicadas ante la entidad. Ya no las
+    ofrece.
+- Se probó con el servidor de correo falso: 27 pruebas nuevas, y las 142 del envío y la
+  carpeta siguen bien.
+
+**La HUS0000576192 (FAMISANAR, 26-11), revisada en la pantalla que pegó Yesid.** Son 66
+renglones en 31 escritos. No se radica tal cual:
+- **TA0801 Rx de tórax ($ 5.500).** El motor la marcó REVISAR. FAMISANAR calcula
+  $ 104.300 con SOAT UVB 2026 −5 %, y la malla dice $ 109.700. Claude planteó aceptar la
+  diferencia y Yesid lo corrigió: «el motor nunca va aceptar nada a menos que sea como
+  dije las de pertinencia que esas las contestan las doctoras y avances aceptan» (MG-25,
+  que ya lo decía). Se defiende entera. Lo que hay que corregir es el escrito: dice
+  «conforme a la tarifa pactada» con $ 100 de más, y dice que la entidad no identifica la
+  tarifa, cuando sí la identificó. Y el recuadro del motor todavía decía «El motor no
+  recomienda defender el 100 %» (P-251, resuelta con esa frase).
+- **TA0201 890602 ($ 435.000).** Los $ 522.000 que el escrito toma como valor unitario son
+  6 × $ 87.000, y $ 87.000 es lo que reconoce FAMISANAR. Hay que mirar en la factura
+  cuántos días se cobraron.
+- **TA0801 bilirrubina.** Se facturó 903809S2 (total) y el contrato tiene 903809 (total y
+  directa). El motor avisó del cambio de código.
+- **CO0801 ionograma.** Escribió la IA sin la fila del plan: faltan los anexos 2 y 3 de la
+  Res. 2765 (pendiente #54).
+- **Seis renglones de cobertura** (jeringas, tramadol, furosemida, solución salina y
+  enoxaparina) salieron con el texto genérico de la IA. El mismo producto, en otros
+  renglones de la misma factura, salió con el texto fijo del motor. Con el texto que se
+  ve en pantalla, el motor sí arma el texto fijo, así que la diferencia está en la parte
+  del texto que la pantalla corta. Se le pidió a Yesid el «Texto de la glosa» del
+  concepto 23 (tramadol, $ 900).
+
 #### PENDIENTE
 - Borrar del `.env` el renglón `GLOSAS_CORREO_CLAVE=` que se guardó el 26-11: no sirve, y
   es una clave escrita a la vista.
-- El piloto con «Enviar una prueba al buzón» y una glosa de verdad.
+- HUS0000576192: el «Texto de la glosa» del concepto 23, para ver por qué seis renglones
+  de cobertura no salieron con el texto fijo; y lo que Yesid vea en la factura del 890602
+  (cuántos días) y de la bilirrubina.
+- P-251 (resuelta el 26-11 con MG-25): quitar del motor los recuadros y textos que todavía
+  proponen aceptar («El motor no recomienda defender el 100 %», «RECONOCE ESE VALOR» del
+  cobro doble y «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB»). Sobre la oración
+  del cobro doble, Yesid respondió: «si quítelo también, no se acepta nada». Va en el PR
+  que sigue a este.
+- El primer correo de varias facturas: el piloto con «Enviar una prueba al buzón» desde
+  «Radicar respuestas por entidad», cuando el PR esté fusionado.
 
 #### LO QUE SIGUE
-- Con la clave puesta y el PR fusionado: el piloto, en el PC, con la HUS0000577566 u otra
-  de FAMISANAR.
+- Con el PR fusionado: la prueba al buzón del correo de varias facturas de FAMISANAR.
+- Las siguientes de las 15: FOMAG HUS0000580849 y SURA ARL HUS0000574652.
 
 #### CHANGELOG
 - `app/services/envio_de_la_respuesta.py` (nuevo): arma el correo, lo entrega a Gmail,
@@ -148,3 +211,23 @@ cada una en la prueba). Las que no tienen conceptos no consultan nada más.
   `tools/AUTORIZAR_CORREO_GLOSAS.cmd`, `GLOSAS_CORREO_CREDENCIALES` en `config.py`,
   `gmail_glosas.json` y `client_secret_*.json` en `.gitignore`, el Google falso en
   `tests/correo_falso.py` y `tests/test_tools/test_autorizar_correo_glosas.py`.
+- PN-87:
+  - `app/services/gi_del_dia.py` (nuevo): `gi_del_dia` y `gi_del_dia_de_la_glosa`;
+  - `app/api/routers/bandeja_glosas.py`: `GET /bandeja-glosas/{id}/gi-del-dia`;
+  - `app/services/radicacion_entidades.py`: el lote trae `gi_del_dia`, deja fuera lo ya
+    radicado y la plantilla del correo dice si el motor envía (`motor`);
+  - `app/services/envio_de_la_respuesta.py`: `enviar_el_paquete`, `_enviar` para una o
+    varias facturas, `armar_el_correo_del_paquete`, `las_facturas`, `lo_que_baja` (las
+    cabeceras que comparten las dos rutas), `Correo.adjuntos` y la constancia con todos
+    los adjuntos;
+  - `app/services/carpeta_del_gi.py`: `agregar_a_la_carpeta(..., armar_pdf=False)`,
+    `armar_la_carpeta`, y `filas_del_gi` cuenta también las radicadas con el GI como
+    número;
+  - `app/services/bandeja_glosas.py`: `correo_de_la_glosa(..., con_el_motor=False)`;
+  - `app/api/routers/radicacion.py`: `POST /radicacion/entidades/enviar-correo`;
+  - `static/v2/v2-radicacion.js` (`envioDelMotorHtml`, `enviarElCorreo`, `losAdjuntos`,
+    el GI del día) y `static/v2/v2-bandeja.js` (`proponerElGiDeHoy`);
+  - pruebas: `tests/test_services/test_un_correo_por_gi.py` (27) y el ajuste de
+    `tests/test_api/test_el_correo_de_famisanar_y_su_paquete.py`;
+  - docs: `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`, la sección 4.13 de
+    `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` y PN-87 en el registro.

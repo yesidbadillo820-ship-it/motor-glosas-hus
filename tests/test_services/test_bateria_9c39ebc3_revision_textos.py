@@ -40,7 +40,10 @@ import pytest
 def test_como_ofrecer_el_soporte_segun_lo_que_ya_preciso():
     from app.services.glosa_ia_prompts import como_ofrecer_el_soporte
 
-    assert "si se confirma, reconoce ese valor" in como_ofrecer_el_soporte(regla_del_caso=True)
+    assert (
+        "y lo pondrá a disposición de la entidad en la mesa de conciliación"
+        in como_ofrecer_el_soporte(regla_del_caso=True)
+    )
     con = como_ofrecer_el_soporte(documento_que_precisa="EPICRISIS")
     # 14-10-2026 (batería b5dd0fd1, SM-05): fijaba «ofrece «EPICRISIS» por su
     # nombre», que la IA copiaba en el escrito; ahora la oración que lo ofrece.

@@ -223,6 +223,35 @@ if os.environ.get("BANDEJA_CON_CORREO") == "1":
         tercero_nit="830003564-7",
     )
     db.commit()
+if os.environ.get("BANDEJA_PAQUETE_FAMISANAR") == "1":
+    # PN-87 (26-11-2026): dos de FAMISANAR calificadas LISTO, con escrito, para el correo
+    # de varias facturas de «Radicar respuestas por entidad», y una que el gestor ya
+    # radicó hoy con un GI, que la pantalla propone (`test_el_correo_de_varias_facturas.py`).
+    _escrito = "<p>ESE HUS NO ACEPTA LA GLOSA: la tarifa facturada es la pactada.</p>"
+    for _factura in ("HUS0000960001", "HUS0000960002"):
+        _glosa(
+            _factura,
+            "FAMISANAR",
+            "TA0201",
+            hoy,
+            veredicto_radicar="LISTO",
+            dictamen=_escrito,
+            tercero_nit="830003564-7",
+        )
+    _glosa(
+        "HUS0000960009",
+        "FAMISANAR",
+        "TA0201",
+        hoy,
+        veredicto_radicar="LISTO",
+        dictamen=_escrito,
+        tercero_nit="830003564-7",
+        workflow_state="RADICADA_EN_EPS",
+        numero_radicado="GI-33-5802-2026",
+        radicado_por=GESTOR[1],
+        radicado_en=ahora_utc(),
+    )
+    db.commit()
 db.close()
 # La clave se escribe al final: es la señal de que todo quedó listo.
 (CARPETA / "clave.txt").write_text(clave, encoding="utf-8")

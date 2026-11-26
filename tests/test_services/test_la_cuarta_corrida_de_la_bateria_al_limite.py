@@ -38,6 +38,12 @@ que el freno conozca y tampoco trae la fórmula; sale LISTO con REVISAR.
 
 Los casos son los de `tools/bateria_ia_casos_5.json`, inventados, sin pacientes. Los
 escritos están copiados tal cual del Excel (`escritos_de_la_bateria_al_limite_4.py`).
+
+26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»). La oración
+que se dicta ya no ofrece reconocer el valor: el hospital verificará el registro y lo
+pondrá a disposición de la entidad en la mesa de conciliación. Los escritos de esta
+corrida que traían la fórmula de antes, con esas palabras o con otras, ahora reciben
+el segundo pedido para que la quiten, y si insisten quedan NO LISTO.
 """
 
 from __future__ import annotations
@@ -78,16 +84,20 @@ _MOTIVO_CANTIDADES = (
 _MOTIVO_COBRO_DOBLE = "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe"
 _MOTIVO_SOPORTES = "Dice que aportó soportes pero no señala ninguno"
 _DEL_COBRO_DOBLE = (
-    "EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA {} Y, SI SE CONFIRMA EL DOBLE COBRO, RECONOCE "
-    "ESE VALOR."
+    "EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA {} Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD "
+    "EN LA MESA DE CONCILIACIÓN."
 )
 _DE_CANTIDADES = (
-    "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA DIFERENCIA, RECONOCE "
-    "ESE VALOR."
+    "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD "
+    "EN LA MESA DE CONCILIACIÓN."
 )
 _DE_CANTIDADES_EN_TARIFA = (
-    "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA DIFERENCIA DE "
-    "CANTIDADES, RECONOCE EL VALOR QUE CORRESPONDA A ESA DIFERENCIA."
+    "EL HOSPITAL VERIFICARÁ EL REGISTRO DE LAS CANTIDADES DEL SERVICIO Y LO PONDRÁ A "
+    "DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN."
+)
+_MOTIVO_SIN_LA_FORMULA = (
+    "No dice que el hospital verificará el registro y lo pondrá a disposición en la mesa de "
+    "conciliación, o le ofrece reconocer el valor a la entidad"
 )
 _COMO_VA = "3. La oración del punto 2 va así, sin comillas y sin cambiarle palabras: "
 _LOS_QUINCE = [f"L{n:03d}" for n in list(range(1, 12)) + list(range(86, 90))]
@@ -160,11 +170,12 @@ class TestLaOracionDeLaFormulaSeDicta:
         assert _COMO_VA + oracion + "\n" in _regla(caso)
 
     @pytest.mark.parametrize("caso", ["L009", "L010", "L011"])
-    def test_en_la_glosa_de_tarifa_solo_compromete_el_valor_de_la_diferencia(self, caso):
-        """Lo objetado trae además la discusión de la tarifa: «ese valor» sería todo."""
+    def test_en_la_glosa_de_tarifa_solo_se_verifica_el_registro_de_las_cantidades(self, caso):
+        """Lo objetado trae además la discusión de la tarifa: lo que se verifica es solo
+        el registro de las cantidades."""
         assert not gs.es_causal_de_cantidades(_CASOS[caso]["codigo_principal"])
         assert _oracion(caso) == _DE_CANTIDADES_EN_TARIFA
-        assert "RECONOCE ESE VALOR" not in _oracion(caso)
+        assert "RECONOCE" not in _oracion(caso)
         assert _COMO_VA + _DE_CANTIDADES_EN_TARIFA in _regla(caso)
 
     @pytest.mark.parametrize("caso", _LOS_QUINCE)
@@ -190,10 +201,15 @@ class TestLaOracionDeLaFormulaSeDicta:
         del_cobro = _regla("L001")
         assert "═══ LA ENTIDAD PRECISA UN COBRO DOBLE ═══" in del_cobro
         assert "ni que la entidad debe probarla.\n2. Sin ese registro, escribe que" in del_cobro
-        assert "si se confirma el doble cobro, reconoce ese valor." in del_cobro
+        # 26-11-2026 (P-251, MG-25): la mesa de conciliación, sin ofrecer reconocer nada.
+        for regla in (del_cobro, _regla("L005")):
+            assert (
+                "y lo pondrá a disposición de la entidad en la mesa de conciliación. No " in regla
+            )
+            assert "ofrezcas reconocer, aceptar ni pagar ningún valor." in regla
+            assert "reconoce ese valor" not in regla
         de_cantidades = _regla("L005")
         assert "═══ LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES ═══" in de_cantidades
-        assert "si se confirma la diferencia, reconoce ese valor." in de_cantidades
 
     @pytest.mark.parametrize("caso", ["L001", "L005", "L011"])
     def test_tampoco_le_toca_probar_al_hospital(self, caso):
@@ -236,14 +252,11 @@ class TestElSegundoIntentoTambienLaDicta:
         r, recibido = _correr(monkeypatch, "L002", [ESCRITOS["L002"]])
         assert len(recibido) >= 2
         pedido = recibido[1][1]
-        assert "el escrito no dice qué hará el hospital si se confirma" in pedido
+        assert "el escrito no dice que el hospital verificará el registro" in pedido
         assert "Usa esta oración, sin comillas: " + _DEL_COBRO_DOBLE.format("SERVICIO") in pedido
         # P-186 (PN-77, 23-11-2026; Yesid: «NO LISTO»): si insiste, queda NO LISTO.
         assert r.bloqueado_para_radicar
-        assert (
-            "No dice qué hará el hospital si se confirma lo que precisa la entidad (la fórmula del 30-09)"
-            in (r.motivos_bloqueo or [])
-        )
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
 
     def test_l002_si_al_pedirselo_la_copia_queda_bien(self, monkeypatch):
@@ -279,17 +292,23 @@ class TestElSegundoIntentoTambienLaDicta:
 
 
 class TestLaFormulaConOtrasPalabras:
-    def test_l003_la_escribio_y_el_motor_no_la_reconocia(self):
+    """Hasta el 26-11-2026 el motor reconocía la fórmula de antes dicha con otras
+    palabras. Desde P-251 (MG-25) esas palabras son lo que no puede quedar: ofrecen
+    reconocer el valor. La fórmula nueva también se reconoce con otras palabras."""
+
+    def test_l003_ofrecia_reconocer_el_valor(self):
         assert (
             "EL HOSPITAL VERIFICARÁ EL REGISTRO DE ATENCIÓN Y, DE SER CORRECTO EL DOBLE COBRO, "
             "RECONOCERÁ EL VALOR"
         ) in ESCRITOS["L003"]
-        assert gs.trae_la_formula_del_auditor(ESCRITOS["L003"])
+        assert not gs.trae_la_formula_del_auditor(ESCRITOS["L003"])
+        assert gs.ofrece_reconocer_el_valor(ESCRITOS["L003"])
 
     def test_l005_de_la_tercera_corrida(self):
         frase = "Y, DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ LO QUE CORRESPONDA."
         assert "DE SER CONFIRMADA LA DIFERENCIA" in ESCRITOS_3["L005"]
-        assert gs.trae_la_formula_del_auditor(frase)
+        assert not gs.trae_la_formula_del_auditor(frase)
+        assert gs.ofrece_reconocer_el_valor(frase)
 
     @pytest.mark.parametrize(
         "frase",
@@ -299,10 +318,28 @@ class TestLaFormulaConOtrasPalabras:
             "VERIFICARÁ EL REGISTRO Y, DE SER CIERTA LA DIFERENCIA, HARÁ EL AJUSTE.",
             "VERIFICARÁ EL REGISTRO Y, DE SER CORRECTA LA SUPUESTA DISCREPANCIA, HARÁ EL AJUSTE.",
             "VERIFICARÁ EL REGISTRO Y, DE SER CIERTO ESE DOBLE COBRO, HARÁ EL AJUSTE.",
+            # L009 y L086 de esta corrida.
+            "EL HOSPITAL VERIFICARÁ EL REGISTRO Y, DE CONFIRMARSE LA DISCREPANCIA, RECONOCERÁ EL "
+            "VALOR CORRECTO.",
         ],
     )
-    def test_es_la_formula(self, frase):
+    def test_lo_que_era_la_formula_ahora_ofrece_reconocer(self, frase):
+        assert not gs.trae_la_formula_del_auditor(frase)
+        assert gs.ofrece_reconocer_el_valor(frase)
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            "EL HOSPITAL VERIFICARÁ LOS REGISTROS DEL SERVICIO Y LOS PONDRÁ A DISPOSICIÓN DE LA "
+            "ENTIDAD EN LA MESA DE CONCILIACIÓN.",
+            "EL HOSPITAL REVISARÁ EL REGISTRO DE CADA SESIÓN Y LO LLEVARÁ A LA MESA DE "
+            "CONCILIACIÓN.",
+            "ESE HUS CONSTATARÁ EL REGISTRO DE ADMINISTRACIÓN Y LO PRESENTARÁ EN LA CONCILIACIÓN.",
+        ],
+    )
+    def test_la_formula_nueva_con_otras_palabras(self, frase):
         assert gs.trae_la_formula_del_auditor(frase)
+        assert not gs.ofrece_reconocer_el_valor(frase)
 
     @pytest.mark.parametrize(
         "frase",
@@ -324,6 +361,8 @@ class TestLaFormulaConOtrasPalabras:
         fa = _lo_de_cantidades(ESCRITOS, "L087")
         assert "DE SER CORRECTO, RECONOCERÁ EL VALOR CORRESPONDIENTE" in fa
         assert not gs.trae_la_formula_del_auditor(fa)
+        # Y desde el 26-11-2026 ofrece reconocer el valor (MG-25).
+        assert gs.ofrece_reconocer_el_valor(fa)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -627,13 +666,20 @@ class TestLaOracionDictadaEntreComillas:
 
 class TestLoQueDejaLaCuartaCorrida:
     def test_los_que_no_traen_la_formula(self):
-        """Para el Excel fueron cinco. El L003 sí la traía, con otras palabras."""
+        """Para el Excel fueron cinco. El L003 sí la traía, con otras palabras.
+
+        Desde el 26-11-2026 (P-251, MG-25) ninguno trae la fórmula nueva, que no existía,
+        y los que traían la de antes, o algo parecido, ofrecen reconocer el valor."""
         sin_ella = [
             c
             for c in _LOS_QUINCE
             if not gs.trae_la_formula_del_auditor(_lo_de_cantidades(ESCRITOS, c))
         ]
-        assert sin_ella == ["L002", "L008", "L087", "L089"]
+        assert sin_ella == _LOS_QUINCE
+        ofrecen = [
+            c for c in _LOS_QUINCE if gs.ofrece_reconocer_el_valor(_lo_de_cantidades(ESCRITOS, c))
+        ]
+        assert [c for c in _LOS_QUINCE if c not in ofrecen] == ["L002", "L008", "L089"]
 
     def test_l002_no_niega_con_una_forma_conocida_y_no_trae_la_formula(self):
         """P-186, que decide Yesid: hoy sale LISTO con REVISAR."""
@@ -644,19 +690,40 @@ class TestLoQueDejaLaCuartaCorrida:
         assert d and d["regla"] == "falta_la_formula_del_caso"
 
     @pytest.mark.parametrize("caso", ["L004", "L005", "L006", "L007"])
-    def test_los_que_salieron_bien_siguen_sin_freno(self, monkeypatch, caso):
+    def test_los_que_salieron_bien_ahora_ofrecen_reconocer_y_se_les_pide_quitarlo(
+        self, monkeypatch, caso
+    ):
+        """Salieron bien con la fórmula de antes. Desde el 26-11-2026 (P-251, MG-25),
+        el segundo intento pide quitar la oración que ofrece reconocer el valor, y si
+        la IA insiste, el escrito queda NO LISTO."""
         r, recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
-        assert len(recibido) == 1
+        assert len(recibido) == 2
+        assert "El escrito ofrece reconocer el valor si se confirma" in recibido[1][1]
+        assert (
+            "Quita la oración que ofrece reconocer, aceptar o pagar un valor." in (recibido[1][1])
+        )
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
+        assert r.accion_ia == "REVISAR"
+
+    @pytest.mark.parametrize("caso", ["L004", "L005", "L006", "L007"])
+    def test_si_al_pedirselo_copia_la_oracion_nueva_queda_bien(self, monkeypatch, caso):
+        r, recibido = _correr(monkeypatch, caso, [ESCRITOS[caso], _con_la_oracion(caso)])
+        assert len(recibido) == 2
         assert not r.bloqueado_para_radicar
         assert r.accion_ia == "REVISAR"
 
-    def test_l011_la_glosa_de_tarifa_con_la_formula_tampoco_queda_frenada(self, monkeypatch):
+    def test_l011_la_glosa_de_tarifa_no_la_frena_mg01_pero_ofrece_reconocer(self, monkeypatch):
         """Aquí el motor pide un segundo intento por otra cosa: el escrito cita entre
         comillas la cláusula del contrato de COOSALUD, que en el PC sí se le entregó a
-        la IA y en esta prueba no (MG-08). Lo que se mira es que no lo frene MG-01."""
+        la IA y en esta prueba no (MG-08). No lo frena MG-01: no niega la diferencia.
+        Desde el 26-11-2026 sí lo frena la oración de antes, que ofrece reconocer el
+        valor (P-251, MG-25)."""
         r, _recibido = _correr(monkeypatch, "L011", [ESCRITOS["L011"]])
-        assert gs.trae_la_formula_del_auditor(ESCRITOS["L011"])
-        assert not r.bloqueado_para_radicar
+        assert gs.ofrece_reconocer_el_valor(ESCRITOS["L011"])
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
 
     def test_l099_copio_la_frase_que_la_glosa_manda_escribir(self):
@@ -668,6 +735,12 @@ class TestLoQueDejaLaCuartaCorrida:
         )
 
     def test_el_excel_ya_no_da_falsas_alarmas_con_la_formula(self):
-        """Los cinco que traen la fórmula y son de una sola causal no fallan «menciona»."""
+        """Los cinco que traen la fórmula y son de una sola causal no fallaban «menciona».
+
+        Desde el 26-11-2026 (P-251, MG-25) la batería pide la fórmula nueva y marca la
+        de antes, que ofrece reconocer el valor: el Excel dice lo mismo que el motor.
+        Con la oración nueva, en cambio, no falla."""
         for caso in ("L001", "L004", "L005", "L006", "L007"):
-            assert pia._menciona(ESCRITOS[caso], _CASOS[caso]), caso
+            assert gs.ofrece_reconocer_el_valor(ESCRITOS[caso]), caso
+            assert not pia._menciona(ESCRITOS[caso], _CASOS[caso]), caso
+            assert pia._menciona(_con_la_oracion(caso), _CASOS[caso]), caso

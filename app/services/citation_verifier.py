@@ -907,11 +907,12 @@ def _oracion_de(texto: str, ini: int, fin: int) -> str:
 # oración no se la atribuye a nada: «EL ARTÍCULO 57 ESTABLECE QUE «EL HOSPITAL
 # VERIFICARÁ…»» y «…» (ART. 57 DE LA LEY 1438) se siguen revisando, porque
 # ninguna norma dice eso. Una prueba la compara con la que dicta el motor.
+# 26-11-2026 (P-251, MG-25): la oración ya no ofrece reconocer el valor.
 _ES_LA_ORACION_QUE_DICTA_EL_MOTOR = re.compile(
     r"^\s*EL\s+HOSPITAL\s+VERIFICAR[ÁA]\s+EL\s+REGISTRO\s+"
-    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO)\s+Y,\s+SI\s+SE\s+CONFIRMA\s+"
-    r"(?:EL\s+DOBLE\s+COBRO|LA\s+DIFERENCIA(?:\s+DE\s+CANTIDADES)?),\s+RECONOCE\s+"
-    r"(?:ESE\s+VALOR|EL\s+VALOR\s+QUE\s+CORRESPONDA\s+A\s+ESA\s+DIFERENCIA)\s*\.?\s*$",
+    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO|DE\s+LAS\s+CANTIDADES\s+DEL\s+SERVICIO)"
+    r"\s+Y\s+LO\s+PONDR[ÁA]\s+A\s+DISPOSICI[ÓO]N\s+DE\s+LA\s+ENTIDAD\s+EN\s+LA\s+MESA\s+DE\s+"
+    r"CONCILIACI[ÓO]N\s*\.?\s*$",
     re.IGNORECASE,
 )
 # Lo que hace de una frase entre comillas la cita de una fuente: que su oración

@@ -113,6 +113,10 @@ _CUADROS_DE_TRABAJO = (
     # le da la razón a la entidad en parte… El motor no recomienda defender el
     # 100 %». Un recuadro nuevo de esa familia sale solo.
     "lo decide el auditor",
+    # 26-11-2026 (MG-25, P-251): el título que tuvo hasta ese día el aviso de la
+    # entidad sin contrato (`soat_sin_contrato.MARCA`). Los escritos guardados antes
+    # lo traen, y no puede llegar al papel que se radica.
+    "decida si acepta la diferencia con el soat en uvb",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)

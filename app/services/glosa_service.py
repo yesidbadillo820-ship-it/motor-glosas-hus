@@ -8178,14 +8178,20 @@ def _dosis_en_duda(texto_glosa: str, argumento: str) -> "Optional[dict]":
 def _particion_por_dosis(
     texto_glosa: str, argumento: str, valor_objetado: float
 ) -> "Optional[dict]":
-    """Reparte el valor objetado entre lo probado y lo que no lo está.
+    """Separa las dosis probadas de las que no tienen registro.
 
     None cuando no hay partición que hacer: la glosa no habla de dosis, el
     escrito no dice cuántas están soportadas, o coinciden con las facturadas.
 
-    Lo que devuelve son cuentas, no opiniones: valor unitario, cuánto se
-    defiende y cuánto se acepta, más el párrafo que lo explica. El párrafo es
-    inmutable — lo arma esta función con los números, no lo redacta el modelo.
+    Lo que devuelve son cuentas, no opiniones: el valor unitario, lo que valen
+    las probadas y lo que valen las que no tienen registro, más el párrafo del
+    escrito. El párrafo es inmutable — lo arma esta función, no lo redacta el modelo.
+
+    26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). Hasta ese día
+    el párrafo decía «…Y ACEPTA PARCIALMENTE LA GLOSA POR <n> DOSIS NO SOPORTADAS…» y
+    el motor ponía RE9801. Ahora dice que el hospital verificará las que faltan en el
+    registro de administración y lo pondrá a disposición de la entidad en la mesa de
+    conciliación, como la fórmula del cobro doble, y no pone plata.
     """
     if not texto_glosa or not argumento or valor_objetado <= 0:
         return None
@@ -8205,21 +8211,14 @@ def _particion_por_dosis(
 
     unitario = valor_objetado / facturadas
     no_soportadas = facturadas - soportadas
-    valor_defender = round(unitario * soportadas)
-    valor_aceptar = round(valor_objetado) - valor_defender
-
-    def _cop(v: float) -> str:
-        return "$" + f"{int(round(v)):,}".replace(",", ".")
+    valor_probado = round(unitario * soportadas)
+    valor_sin_registro = round(valor_objetado) - valor_probado
 
     parrafo = (
         f"DE ACUERDO CON LOS SOPORTES APORTADOS SE DEMUESTRAN {soportadas} DOSIS "
         f"EFECTIVAMENTE ADMINISTRADAS Y REGISTRADAS, FRENTE A {facturadas} DOSIS "
-        f"FACTURADAS. EN CONSECUENCIA, ESTA ENTIDAD OBJETA {soportadas} DOSIS POR "
-        f"{_cop(valor_defender)}, QUE SE ENCUENTRAN PLENAMENTE PROBADAS EN EL "
-        f"EXPEDIENTE, Y ACEPTA PARCIALMENTE LA GLOSA POR {no_soportadas} DOSIS NO "
-        f"SOPORTADAS, EQUIVALENTES A {_cop(valor_aceptar)}, CALCULADAS SOBRE UN "
-        f"VALOR UNITARIO DE {_cop(unitario)} POR DOSIS "
-        f"({_cop(valor_objetado)} ÷ {facturadas} DOSIS). "
+        f"FACTURADAS. {MARCA_DEL_PARRAFO_DE_DOSIS} {no_soportadas} DOSIS RESTANTES Y LO "
+        "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. "
         "SE DEJA CONSTANCIA DE QUE LA PREMISA DE LA OBJECIÓN —LA AUSENCIA TOTAL "
         "DE REGISTRO DE ADMINISTRACIÓN— ES CONTRARIA A LO QUE ACREDITAN LOS "
         "SOPORTES APORTADOS."
@@ -8229,55 +8228,55 @@ def _particion_por_dosis(
         "soportadas": soportadas,
         "no_soportadas": no_soportadas,
         "valor_unitario": unitario,
-        "valor_defender": valor_defender,
-        "valor_aceptar": valor_aceptar,
+        "valor_probado": valor_probado,
+        "valor_sin_registro": valor_sin_registro,
         "parrafo": parrafo,
     }
 
 
-# 20-10-2026 (novena revisión en contra). La partición acepta una parte con
-# RE9801, pero la base quedaba RESPONDIDA con $0 aceptados: el Excel del DGH
-# saldría con RE9801 y $0. Si la partición guarda sola esa plata no lo ha
-# decidido Yesid (la bitácora del 01-09 dice que la parcial «pasa por humano»),
-# así que la plata no se mueve y el escrito queda NO LISTO hasta que el gestor
-# confirme la cifra. La marca y el motivo viven en `marcas_de_bloqueo`.
-from app.services.marcas_de_bloqueo import (  # noqa: E402
-    MARCA_DOSIS_EN_DUDA,
-    MARCA_DOSIS_SIN_CONFIRMAR,
-    MOTIVO_DOSIS_EN_DUDA,
-    MOTIVO_DOSIS_SIN_CONFIRMAR,
-)
+#: Lo que el párrafo de la partición dice siempre (y por lo que no se pone dos veces).
+MARCA_DEL_PARRAFO_DE_DOSIS = "EL HOSPITAL VERIFICARÁ EN EL REGISTRO DE ADMINISTRACIÓN LAS"
 
 
-def motivo_dosis_sin_confirmar(part: dict) -> str:
-    """El motivo del NO LISTO, con la cifra que acepta la partición."""
-    p = _pesos_de_la_parcial
-    return (
-        f"La partición por dosis acepta {p(part['valor_aceptar'])} "
-        f"({part['no_soportadas']} de {part['facturadas']} dosis sin registro, a "
-        f"{p(part['valor_unitario'])} cada una) y la base no lo guarda solo: confirme "
-        "esa cifra en «Valor aceptado» (o con «◐ Aceptar parcial») y vuelva a analizar"
-    )
+def recuadro_lo_decide_el_auditor(titulo: str, texto: str) -> str:
+    """Un aviso ámbar de la familia «…: LO DECIDE EL AUDITOR» (26-11-2026, MG-25).
 
+    No viaja en el papel que se radica (`html_a_texto.quitar_cuadros_de_trabajo` quita
+    esa familia) y no frena el escrito: el título no es una marca de bloqueo.
+    """
+    from html import escape
 
-def recuadro_dosis_sin_confirmar(part: dict) -> str:
-    """El aviso para el gestor. No viaja en el papel que se radica: su título es
-    una marca de `marcas_de_bloqueo` y `quitar_cuadros_de_trabajo` lo quita."""
-    p = _pesos_de_la_parcial
     return (
         '<div style="background:#fef3c7;border-left:4px solid #d97706;'
         'padding:16px;margin:15px 0;border-radius:8px;">'
-        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {MARCA_DOSIS_SIN_CONFIRMAR}</h4>'
+        f'<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ {escape(titulo)}</h4>'
         '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-        f"Los soportes prueban {part['soportadas']} de las {part['facturadas']} dosis "
-        f"facturadas. La partición defiende {p(part['valor_defender'])} y acepta "
-        f"{p(part['valor_aceptar'])} por las {part['no_soportadas']} dosis sin registro "
-        f"({p(part['valor_unitario'])} cada una), con el código RE9801. La base no guarda "
-        "esa plata sola: hasta que usted la confirme, la glosa queda con $0 aceptados. "
-        f"Si está de acuerdo, escriba {p(part['valor_aceptar'])} en «Valor aceptado» (o "
-        "use «◐ Aceptar parcial») y vuelva a analizar."
-        "</p></div>"
+        f"{escape(texto)}</p></div>"
     )
+
+
+def recuadro_dosis_por_verificar(part: dict) -> str:
+    """El aviso para el auditor cuando los soportes prueban menos dosis que las
+    facturadas (26-11-2026, MG-25)."""
+    p = _pesos_de_la_parcial
+    return recuadro_lo_decide_el_auditor(
+        f"LOS SOPORTES PRUEBAN {part['soportadas']} DE LAS {part['facturadas']} DOSIS "
+        "FACTURADAS: LO DECIDE EL AUDITOR",
+        f"Las {part['no_soportadas']} dosis sin registro valen "
+        f"{p(part['valor_sin_registro'])} ({p(part['valor_unitario'])} cada una). Revise "
+        "el kardex antes de radicar. El escrito defiende toda la glosa y dice que el "
+        "hospital las verificará en el registro de administración y las llevará a la mesa "
+        "de conciliación: desde el motor no se acepta nada (MG-25).",
+    )
+
+
+# 20-10-2026 (undécima revisión en contra). La marca y el motivo de la lectura de
+# las dosis en duda viven en `marcas_de_bloqueo`. La partición que aceptaba una
+# parte sin confirmar (`MARCA_DOSIS_SIN_CONFIRMAR`) se acabó el 26-11-2026 (MG-25).
+from app.services.marcas_de_bloqueo import (  # noqa: E402
+    MARCA_DOSIS_EN_DUDA,
+    MOTIVO_DOSIS_EN_DUDA,
+)
 
 
 def _lo_que_nombra(d: dict) -> str:
@@ -8288,10 +8287,11 @@ def motivo_dosis_en_duda(d: dict) -> str:
     """El motivo del NO LISTO cuando la lectura de las dosis queda en duda."""
     return (
         f"El escrito nombra {_lo_que_nombra(d)} frente a {d['facturadas']} facturadas y el "
-        "motor no puede leer, sin adivinar, si acepta una parte: confirme en el kardex cuántas "
-        "están registradas. Si faltan, escriba lo que se acepta en «Valor aceptado» (o use "
-        "«◐ Aceptar parcial») y vuelva a analizar; si están todas, el escrito tiene que "
-        "decirlo con el total antes de radicarlo"
+        "motor no puede leer, sin adivinar, si son todas las que prueba el kardex: confirme "
+        "cuántas están registradas y deje el total en el escrito. Si faltan, el escrito dice "
+        "que el hospital verificará las restantes en el registro de administración y lo "
+        "pondrá a disposición de la entidad en la mesa de conciliación; desde el motor no "
+        "se acepta nada (MG-25)"
     )
 
 
@@ -8306,10 +8306,11 @@ def recuadro_dosis_en_duda(d: dict) -> str:
         f"La glosa dice que se facturaron {d['facturadas']} dosis y el escrito nombra "
         f"{_lo_que_nombra(d)}, pero de la redacción no se sabe si es el total que prueba el "
         "kardex o solo una parte (por día, por servicio o por la frecuencia). El motor no "
-        "reparte plata con una cifra así: no puso la partición, ni RE9801, ni recomienda "
-        "aceptar nada. Confirme en el kardex cuántas dosis están registradas. Si faltan, "
-        "escriba lo que se acepta en «Valor aceptado» (o use «◐ Aceptar parcial») y vuelva a "
-        "analizar; si están todas, el escrito tiene que decir el total antes de radicarlo."
+        "hace la cuenta con una cifra así. Confirme en el kardex cuántas dosis están "
+        "registradas y deje el total en el escrito antes de radicarlo. Si faltan, el escrito "
+        "dice que el hospital verificará las restantes en el registro de administración y lo "
+        "pondrá a disposición de la entidad en la mesa de conciliación: desde el motor no se "
+        "acepta nada (MG-25)."
         "</p></div>"
     )
 
@@ -14038,6 +14039,12 @@ def causales_que_niegan_la_diferencia(
 # igual: la IA recibe la oración de la fórmula que aprobó Yesid el 30-09, lista
 # para copiar, sin comillas (MG-08). Es un dato del caso, no una red: el motor no
 # le escribe nada al escrito.
+#
+# 26-11-2026 (P-251, MG-25). La oración del 30-09 terminaba en «Y, SI SE CONFIRMA EL
+# DOBLE COBRO, RECONOCE ESE VALOR». Yesid: «si quítelo también, no se acepta nada».
+# Ahora el hospital verifica el registro y lo pone a disposición de la entidad en la
+# mesa de conciliación: no niega lo que precisa la entidad (MG-01) y tampoco ofrece
+# reconocer nada. Las palabras las propuso Claude.
 def oracion_de_la_formula(
     texto_glosa: str, codigo: str, *, la_glosa_entera_de_varias_causales: bool = False
 ) -> str:
@@ -14048,8 +14055,8 @@ def oracion_de_la_formula(
     if _cobro_doble_concreto(texto_glosa):
         cada = _lo_que_se_cobro_dos_veces(texto_glosa).upper()
         return (
-            f"EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA {cada} Y, SI SE CONFIRMA EL DOBLE "
-            "COBRO, RECONOCE ESE VALOR."
+            f"EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA {cada} Y LO PONDRÁ A DISPOSICIÓN "
+            "DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN."
         )
     if diferencia_de_cantidades(
         texto_glosa,
@@ -14058,15 +14065,15 @@ def oracion_de_la_formula(
     ):
         if es_causal_de_cantidades(codigo):
             return (
-                "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA "
-                "DIFERENCIA, RECONOCE ESE VALOR."
+                "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y LO PONDRÁ A DISPOSICIÓN "
+                "DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN."
             )
         # La diferencia dentro de una causal de tarifa (L009 a L011): lo objetado
-        # trae además la discusión de la tarifa, y «ese valor» sería todo. El
-        # hospital solo compromete lo que valga la diferencia de cantidades.
+        # trae además la discusión de la tarifa. Lo que se verifica es solo el
+        # registro de las cantidades.
         return (
-            "EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA DIFERENCIA "
-            "DE CANTIDADES, RECONOCE EL VALOR QUE CORRESPONDA A ESA DIFERENCIA."
+            "EL HOSPITAL VERIFICARÁ EL REGISTRO DE LAS CANTIDADES DEL SERVICIO Y LO PONDRÁ A "
+            "DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN."
         )
     return ""
 
@@ -14118,8 +14125,24 @@ def defecto_del_caso_que_decide_el_auditor(
             ),
             "sugerencia": (
                 "No lo niegues, no digas que lo que afirma la entidad «no se ajusta» ni que "
-                "ella debe probarlo: escribe que el hospital verificará el registro y que, si "
-                f"se confirma {lo_que}, reconoce ese valor." + con_la_oracion
+                "ella debe probarlo: escribe que el hospital verificará el registro y lo "
+                "pondrá a disposición de la entidad en la mesa de conciliación." + con_la_oracion
+            ),
+        }
+    # 26-11-2026 (P-251, MG-25): desde el hospital no se acepta nada. Un escrito que
+    # ofrece reconocer el valor (la oración de antes, u otra con esas palabras) se
+    # corrige.
+    if ofrece_reconocer_el_valor(argumento):
+        return {
+            "regla": "ofrece_reconocer_el_valor",
+            "mensaje": (
+                f"El escrito ofrece reconocer el valor si se confirma {lo_que}: desde el "
+                "hospital no se acepta nada."
+            ),
+            "sugerencia": (
+                "Quita la oración que ofrece reconocer, aceptar o pagar un valor. Escribe "
+                "que el hospital verificará el registro y lo pondrá a disposición de la "
+                "entidad en la mesa de conciliación." + con_la_oracion
             ),
         }
     # 11-11-2026 (tandas 1 y 2): sin negar nada, pero sin la fórmula del caso. Se
@@ -14130,12 +14153,12 @@ def defecto_del_caso_que_decide_el_auditor(
             "mensaje": (
                 "La entidad precisa "
                 + ("un cobro doble" if es_cobro_doble else "una diferencia de cantidades")
-                + ", y el escrito no dice qué hará el hospital si se confirma."
+                + ", y el escrito no dice que el hospital verificará el registro."
             ),
             "sugerencia": (
                 "Sin negarlo y sin decir que la entidad debe probarlo, escribe que el "
-                f"hospital verificará el registro y que, si se confirma {lo_que}, reconoce "
-                "ese valor." + con_la_oracion
+                "hospital verificará el registro y lo pondrá a disposición de la entidad en "
+                "la mesa de conciliación." + con_la_oracion
             ),
         }
     return None
@@ -14152,32 +14175,104 @@ def defecto_del_caso_que_decide_el_auditor(
 # sigue, se le pide una vez. Solo eso: no deja el escrito NO LISTO, porque lo que
 # decidió Yesid que frena es NEGAR sin el registro (30-09, 09-10 y 13-10). Es una
 # comprobación de lo que el escrito trae, no una red: no cambia el texto.
+#
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»). La
+# fórmula ya no es «…Y, SI SE CONFIRMA…, RECONOCE ESE VALOR»: el hospital verifica el
+# registro y lo pone a disposición de la entidad en la mesa de conciliación. Lo que
+# cuenta es eso, dicho en una misma oración: que el hospital verificará el registro y
+# que lo llevará a la conciliación. Hasta ese día contaban los giros del «si se
+# confirma… reconoce» (L003, L005); ahora esos giros son lo que no puede quedar
+# (`ofrece_reconocer_el_valor`).
 _RE_LA_FORMULA_DEL_AUDITOR = re.compile(
-    r"\bSI\s+SE\s+(?:CONFIRMA|COMPRUEBA|VERIFICA|ACREDITA|CONSTATA|ESTABLECE)N?\b"
-    r"|\b(?:DE|EN\s+CASO\s+DE)\s+(?:CONFIRMARSE|COMPROBARSE|VERIFICARSE|ACREDITARSE|"
-    r"CONSTATARSE|ESTABLECERSE)\b"
-    r"|\bEN\s+CASO\s+DE\s+QUE\s+SE\s+(?:CONFIRME|COMPRUEBE|VERIFIQUE|ACREDITE|CONSTATE)\b"
-    # 13-11-2026 (batería «al límite», tercera y cuarta corrida). La IA escribió la
-    # fórmula con otro giro y el motor le pidió un segundo intento que no hacía
-    # falta: «…Y, DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ…» (L005) y «…Y, DE SER
-    # CORRECTO EL DOBLE COBRO, RECONOCERÁ EL VALOR» (L003). Con «CIERTO» o «CORRECTO»
-    # tiene que decir QUÉ es lo cierto (el doble cobro, la diferencia): «DE SER
-    # CORRECTO, RECONOCERÁ EL VALOR FACTURADO» (M094) es la fórmula al revés.
-    r"|\bDE\s+SER\s+(?:CONFIRMAD|COMPROBAD|VERIFICAD|ACREDITAD|CONSTATAD)[OA]S?\b"
-    r"|\bDE\s+SER\s+(?:CIERT|CORRECT)[OA]S?\s+(?:EL|LA|LOS|LAS|ES[EA]|DICH[OA])\s+"
-    r"(?:(?:SUPUEST|ALEGAD|PRESUNT)[OA]\s+)?"
-    r"(?:DOBLE\s+(?:COBRO|FACTURACI[OÓ]N)|COBRO\s+DOBLE|DUPLICIDAD|DIFERENCIA|DISCREPANCIA)\b"
-    # «RECONOCE ESE VALOR», el objetado. «RECONOCERÁ EL VALOR FACTURADO» (M094, tanda
-    # 1: «…Y, DE SER CORRECTO, RECONOCERÁ EL VALOR FACTURADO») es la fórmula al revés.
-    r"|\bRECONOCER?[ÁA]?\s+(?:(?:ESE|DICHO|TAL)\s+VALOR|EL\s+VALOR\s+(?:OBJETADO|GLOSADO))\b",
+    r"\b(?:VERIFICAR|REVISAR|CONSTATAR|CONFRONTAR)[ÁA]\b[^.;]{0,200}?\bREGISTROS?\b"
+    r"[^.;]{0,200}?\b(?:MESA\s+DE\s+)?CONCILIACI[OÓ]N\b",
     re.IGNORECASE,
 )
 
 
 def trae_la_formula_del_auditor(texto: str) -> bool:
-    """¿El escrito dice qué hará el hospital si se confirma lo que precisa la
-    entidad («…Y, SI SE CONFIRMA…, RECONOCE ESE VALOR»)?"""
+    """¿El escrito dice que el hospital verificará el registro y lo pondrá a disposición
+    de la entidad en la mesa de conciliación (la fórmula desde el 26-11-2026)?"""
     return bool(_RE_LA_FORMULA_DEL_AUDITOR.search(re.sub(r"<[^>]+>", " ", texto or "")))
+
+
+# Lo que ofrece reconocer el valor: la fórmula de antes del 26-11-2026 («…Y, SI SE
+# CONFIRMA EL DOBLE COBRO, RECONOCE ESE VALOR», «…RECONOCE EL VALOR QUE CORRESPONDA A
+# ESA DIFERENCIA») y los giros con que la IA la escribía en las corridas de la batería
+# «al límite»: «DE SER CORRECTO EL DOBLE COBRO, RECONOCERÁ EL VALOR» (L003), «…,
+# RECONOCERÁ LO QUE CORRESPONDA» (L005), «RECONOCERÁ EL VALOR CORRESPONDIENTE» (L087),
+# «RECONOCERÁ EL VALOR CORRECTO» (L009, L086), «…, HARÁ EL AJUSTE», «…, SE ACEPTARÁ»
+# (tanda 2 de la masiva), «…, RECONOCIENDO EL VALOR SOLO SI SE CONFIRMA…» (novena
+# corrida, L089). «DE SER CORRECTO,
+# RECONOCERÁ EL VALOR FACTURADO» (M094) no cuenta: es lo facturado, no lo objetado.
+# «ESE HUS NO ACEPTA…» y lo que reconoció la entidad («LA ENTIDAD
+# RECONOCIÓ UN VALOR UNITARIO…») no cuentan.
+_RE_OFRECE_RECONOCER = re.compile(
+    r"(?<!\bNO\s)\b(?:RECONOCE|RECONOCER[ÁA]|ACEPTAR[ÁA]|ASUMIR[ÁA])\s+"
+    r"(?:(?:ESE|DICHO|TAL)\s+VALOR|EL\s+VALOR\s+(?:OBJETADO|GLOSADO|QUE\s+CORRESPONDA"
+    r"|CORRESPONDIENTE|CORRECTO)|LA\s+DIFERENCIA\b|EL\s+VALOR\b(?=\s*[.;,])"
+    r"|LO\s+(?:DEBIDO|QUE\s+CORRESPONDA)\b)"
+    r"|(?<!\bNO\s)\bHAR[ÁA]\s+EL\s+AJUSTE\b"
+    r"|(?<!\bNO\s)\bSE\s+(?:ACEPTAR[ÁA]|RECONOCER[ÁA])\b"
+    r"|(?<!\bNO\s)\bRECONOCIENDO\s+(?:EL|ESE|DICHO)\s+VALOR\b"
+    # Dicho en condicional y en subjuntivo: «…Y, DE CONFIRMARSE LA DIFERENCIA, RECONOZCA EL
+    # VALOR OBJETADO» (tercera corrida, L006). Sin la condición no cuenta: «SE SOLICITA A
+    # LA ENTIDAD QUE RECONOZCA EL VALOR» es la petición, no un ofrecimiento.
+    r"|\b(?:CONFIRMA(?:RSE|DA|DO)?|COMPRUEBA|COMPROBARSE)\b[^.;]{0,80}?\b"
+    r"RECONOZCA\s+(?:EL|ESE|DICHO)\s+VALOR\b",
+    re.IGNORECASE,
+)
+
+
+def ofrece_reconocer_el_valor(texto: str) -> bool:
+    """¿El escrito ofrece reconocer, aceptar o asumir el valor objetado (MG-25)?"""
+    return bool(_RE_OFRECE_RECONOCER.search(re.sub(r"<[^>]+>", " ", texto or "")))
+
+
+# ── El escrito que acepta, sin que el auditor haya aceptado nada (26-11-2026) ──
+# MG-25 y P-251. Yesid: «el motor nunca va aceptar nada a menos que sea como dije las
+# de pertinencia que esas las contestan las doctoras y avances aceptan». Hasta ese día
+# el prompt le enseñaba a la IA la «aceptación parcial estratégica» y, con lo facturado
+# por encima de lo pactado, le dictaba ACEPTAR_PARCIAL: el escrito podía salir con
+# «EL HUS ACEPTA ÚNICAMENTE…». Ya no se le enseña, y si igual lo escribe, el escrito
+# queda NO LISTO. Solo en el modo «defender» y sin «Valor aceptado»: lo que acepta
+# el auditor (o la médica, en una CL) va tal cual. Es una comprobación de lo que el
+# escrito trae, no una red: no cambia el texto.
+_RE_EL_HOSPITAL_ACEPTA = re.compile(
+    r"\b(?:ESE\s+HUS|EL\s+HUS|EL\s+HOSPITAL|LA\s+INSTITUCI[OÓ]N|LA\s+IPS|ESTA\s+IPS"
+    r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:ACEPTA|ACEPTAR[ÁA])\s+(?:LA\s+GLOSA|PARCIALMENTE"
+    r"|[ÚU]NICAMENTE|SOLO|EL\s+VALOR|ESE\s+VALOR|DICHO\s+VALOR|LA\s+DIFERENCIA|EL\s+AJUSTE"
+    r"|EL\s+EXCEDENTE|\$)"
+    r"|\b(?:ESE\s+HUS|EL\s+HUS|EL\s+HOSPITAL|LA\s+INSTITUCI[OÓ]N|LA\s+IPS|ESTA\s+IPS"
+    r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:RECONOCE|RECONOCER[ÁA]|ASUME|ASUMIR[ÁA])\s+"
+    r"(?:EL\s+VALOR|ESE\s+VALOR|DICHO\s+VALOR|LA\s+DIFERENCIA|EL\s+EXCEDENTE|\$)"
+    r"|(?<!NO\s)\bSE\s+ACEPTA(?:N)?\s+(?:PARCIALMENTE|LA\s+GLOSA|EL\s+VALOR|ESE\s+VALOR"
+    r"|LA\s+DIFERENCIA|EL\s+EXCEDENTE|\$)"
+    r"|\bACEPTA\s+PARCIALMENTE\s+LA\s+GLOSA\b",
+    re.IGNORECASE,
+)
+
+TITULO_ESCRITO_QUE_ACEPTA = "EL ESCRITO ACEPTA, Y DESDE EL MOTOR NO SE ACEPTA NADA"
+
+
+def escrito_que_acepta(texto: str) -> "re.Match[str] | None":
+    """Dónde dice el escrito que el hospital acepta, reconoce o asume una parte de lo
+    objetado; o None. «ESE HUS NO ACEPTA LA GLOSA» no cuenta."""
+    return _RE_EL_HOSPITAL_ACEPTA.search(re.sub(r"<[^>]+>", " ", texto or ""))
+
+
+def recuadro_escrito_que_acepta(m: "re.Match[str]") -> str:
+    """El recuadro rojo: su título es la marca de `marcas_de_bloqueo`."""
+    from html import escape as html_escape
+
+    frase = " ".join(m.string[max(0, m.start() - 60) : m.end() + 60].split())
+    return _recuadro_del_freno(
+        "⛔ " + TITULO_ESCRITO_QUE_ACEPTA,
+        f"El escrito dice: «…{html_escape(frase)}…». Nadie escribió nada en «Valor "
+        "aceptado», y desde el motor no se acepta nada (MG-25). Quite esa frase y defienda "
+        "toda la glosa antes de radicar. Lo que acepten las médicas en una glosa de "
+        "pertinencia (CL) va en «Valor aceptado».",
+    )
 
 
 # ── Sin la fórmula, NO LISTO (23-11-2026, P-186, PN-77) ──────────────────────
@@ -14188,11 +14283,11 @@ def trae_la_formula_del_auditor(texto: str) -> bool:
 # Es una comprobación de lo que el escrito trae, no una red: no cambia el texto.
 def _sin_la_formula_del_auditor(dictamen_html: str) -> bool:
     """¿El escrito del hospital (la argumentación, no los avisos) se quedó sin la
-    fórmula del 30-09?"""
+    fórmula, o le ofrece reconocer el valor a la entidad (26-11-2026, MG-25)?"""
     from app.services.dictamen_secciones import argumentacion_html
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
-    return not trae_la_formula_del_auditor(argumento)
+    return not trae_la_formula_del_auditor(argumento) or ofrece_reconocer_el_valor(argumento)
 
 
 def _aviso_sin_la_formula(lo_que_precisa: str, oracion: str) -> str:
@@ -14204,14 +14299,22 @@ def _aviso_sin_la_formula(lo_que_precisa: str, oracion: str) -> str:
         if oracion
         else " Agréguelo antes de radicar, o vuelva a analizar."
     )
+    # 26-11-2026 (P-251, MG-25): la fórmula ya no ofrece reconocer el valor, y el
+    # escrito que lo ofrece tampoco sale. El título de antes, «EL ESCRITO NO DICE QUÉ
+    # HARÁ EL HOSPITAL SI SE CONFIRMA», sigue en `marcas_de_bloqueo` por los escritos
+    # guardados.
     return (
         '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
         'padding:16px;margin:15px 0;border-radius:8px;">'
-        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NO DICE QUÉ HARÁ EL '
-        "HOSPITAL SI SE CONFIRMA</h4>"
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NO DICE QUE EL '
+        "HOSPITAL VERIFICARÁ EL REGISTRO</h4>"
         '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-        f"La entidad precisa {lo_que_precisa}, y el escrito no dice qué hará el hospital "
-        "si se confirma, y no se leyó ningún registro." + agregue + "</p></div>"
+        f"La entidad precisa {lo_que_precisa}, no se leyó ningún registro, y el escrito no "
+        "dice que el hospital verificará el registro y lo pondrá a disposición de la "
+        "entidad en la mesa de conciliación, o le ofrece reconocer el valor (desde el "
+        "motor no se acepta nada, MG-25). Si ofrece reconocerlo, quite esa oración."
+        + agregue
+        + "</p></div>"
     )
 
 
@@ -14319,8 +14422,9 @@ def regla_del_caso_que_decide_el_auditor(
         return (
             f"{TITULO_DE_LA_REGLA_DEL_COBRO_DOBLE}\n"
             "Señala el mismo servicio dos veces, el mismo día o a la misma hora, o con "
-            "un solo informe. Si es cierto, defenderlo es pedir plata que no se debe; si "
-            f"no lo es, lo prueba el registro de {cada}. Eso lo decide el auditor.\n"
+            f"un solo informe. Si no es así, lo prueba el registro de {cada}. Desde el "
+            "hospital no se acepta nada: el registro se verifica y se lleva a la mesa de "
+            "conciliación.\n"
             "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
             # 13-10-2026 (batería 9c39ebc3, N18): «ni que la entidad debe probarla»,
             # como en la de cantidades; los tres escritos le cargaron la prueba.
@@ -14328,8 +14432,9 @@ def regla_del_caso_que_decide_el_auditor(
             "duplicidad: no escribas «sin duplicidad», «eventos independientes», que lo "
             "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
             f"2. Sin ese registro, escribe que el hospital verificará el registro de {cada} "
-            "y que, si se confirma el doble cobro, reconoce ese valor. Si lo tienes "
-            "a la vista, nómbralo con su folio.\n" + _como_va_la_formula(oracion)
+            "y lo pondrá a disposición de la entidad en la mesa de conciliación. No "
+            "ofrezcas reconocer, aceptar ni pagar ningún valor. Si lo tienes a la vista, "
+            "nómbralo con su folio.\n" + _como_va_la_formula(oracion)
         )
     dif = diferencia_de_cantidades(
         texto_glosa or "",
@@ -14341,16 +14446,17 @@ def regla_del_caso_que_decide_el_auditor(
     facturado, contra = dif
     return (
         f"{TITULO_DE_LA_REGLA_DE_LAS_CANTIDADES}\n"
-        f"La entidad precisa: «{facturado}» frente a «{contra}». Si es cierta, el "
-        "hospital cobró de más; si no lo es, lo prueba el registro del servicio. Eso lo "
-        "decide el auditor.\n"
+        f"La entidad precisa: «{facturado}» frente a «{contra}». Si no es así, lo prueba "
+        "el registro del servicio. Desde el hospital no se acepta nada: el registro se "
+        "verifica y se lleva a la mesa de conciliación.\n"
         "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
         "1. Si no tienes a la vista el registro del servicio, no niegues la diferencia: "
         "no escribas que no la hay, que la cantidad está correctamente facturada, que lo "
         "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
         "2. Sin ese registro, escribe que el hospital verificará el registro del servicio "
-        "y que, si se confirma la diferencia, reconoce ese valor. Si lo tienes a la vista, "
-        "nómbralo con su folio.\n" + _como_va_la_formula(oracion)
+        "y lo pondrá a disposición de la entidad en la mesa de conciliación. No ofrezcas "
+        "reconocer, aceptar ni pagar ningún valor. Si lo tienes a la vista, nómbralo con "
+        "su folio.\n" + _como_va_la_formula(oracion)
     )
 
 
@@ -17103,8 +17209,8 @@ class GlosaService:
             _correcciones_previas.append(
                 "El escrito de esta causal lo armó el motor, sin la IA (MG-21): la entidad "
                 "precisa lo que objeta con sus cifras, y sin el registro del servicio el "
-                "hospital solo puede decir que lo verificará y que, si se confirma, "
-                "reconoce ese valor."
+                "hospital solo puede decir que lo verificará y lo pondrá a disposición de "
+                "la entidad en la mesa de conciliación."
             )
             logger.info(f"[MG-21] {codigo_det}: escrito armado por el motor, sin la IA")
         elif _fijo_cobertura and _fijo_cobertura.get("argumento") and not _forzado:
@@ -17417,10 +17523,14 @@ class GlosaService:
             cod_res, desc_res = "RE9901", "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
 
         # El camino forzado (casos F, I, L, M, O) impone su propio código de
-        # respuesta: informativa (RE9701), aceptación por error/tope (RE9702) o
-        # defensa documental (RE9901). Va después de la cascada para ganarle.
+        # respuesta: informativa (RE9701) o no aceptada (RE9901). Va después de la
+        # cascada para ganarle. Los casos I, L y M aceptaban con RE9702 hasta el
+        # 26-11-2026 (MG-25): ahora traen el aviso para el auditor, que va abajo.
+        _aviso_del_forzado: tuple[str, str] | None = None
         if _forzado and argumento_fijo == _forzado["arg"]:
             cod_res, desc_res = _forzado["cod"], _forzado["desc"]
+            if _forzado.get("aviso"):
+                _aviso_del_forzado = (_forzado["aviso_titulo"], _forzado["aviso"])
 
         plantilla = obtener_plantilla_por_codigo(codigo_det)
         # 06-08-2026 (OT-012) — la plantilla del código corta el paso a la IA
@@ -17534,10 +17644,11 @@ class GlosaService:
                 "TARIFA_POR_DEBAJO_DE_LO_PACTADO": "DEFENDER_TOTAL",
                 "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
                 "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
-                # Casos forzados (02-09-2026): la acción la fija _rcf.
-                "ACEPTADA_ERROR_FACTURA": "ACEPTAR_TOTAL",
-                "ACEPTADA_FECHA_INVERTIDA": "ACEPTAR_TOTAL",
-                "ACEPTADA_SOAT_REMANENTE": "ACEPTAR_TOTAL",
+                # Casos forzados (02-09-2026). Hasta el 26-11-2026 los tres de
+                # abajo aceptaban solos (RE9702); desde MG-25 lo decide el auditor.
+                "ERROR_FACTURA_POR_VERIFICAR": "REVISAR",
+                "FECHA_INVERTIDA_POR_VERIFICAR": "REVISAR",
+                "SOAT_REMANENTE_POR_VERIFICAR": "REVISAR",
                 "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
                 "INFORMATIVA_CERO": "",
                 # 29-09-2026: el texto del 17-09 pide el levantamiento total.
@@ -17578,9 +17689,7 @@ class GlosaService:
                 "TARIFA_MATCH_PERFECTO",
                 "TARIFA_POR_DEBAJO_DE_LO_PACTADO",
                 # Casos forzados: texto curado en Python, no se retoca.
-                "ACEPTADA_ERROR_FACTURA",
-                "ACEPTADA_FECHA_INVERTIDA",
-                "ACEPTADA_SOAT_REMANENTE",
+                *_rcf.TIPOS_POR_VERIFICAR,
                 "FA_SOPORTES_FORZADO",
                 "INFORMATIVA_CERO",
                 # El texto del 17-09 (factura de compra) cita entre comillas el
@@ -20841,6 +20950,22 @@ class GlosaService:
                     f"[IA-ACCION] {accion_ia} aceptar=${valor_aceptar_ia:,.0f} "
                     f"defender=${valor_defender_ia:,.0f}"
                 )
+            # 26-11-2026 (MG-25, P-251). Yesid: «el motor nunca va aceptar nada». Sin
+            # lo aceptado por el auditor (modo «defender» y sin parcial), la IA no
+            # decide aceptar: queda REVISAR, sin plata aceptada. Si el escrito dice
+            # que acepta, lo frena `escrito_que_acepta` al final.
+            if (
+                accion_ia in ("ACEPTAR_PARCIAL", "ACEPTAR_TOTAL")
+                and modo_resp == "defender"
+                and not _parcial
+            ):
+                logger.warning(f"[MG-25] la IA propuso {accion_ia}: el motor no acepta nada")
+                accion_ia = "REVISAR"
+                valor_aceptar_ia = 0.0
+                try:
+                    valor_defender_ia = float(_pvc_ia(str(valor_raw or "0")) or 0.0)
+                except Exception:  # noqa: BLE001 — sin el valor, nada que defender en cifras
+                    valor_defender_ia = 0.0
 
             if not arg_ia or arg_ia == res_ia:
                 if "<argumento>" in res_ia:
@@ -21476,8 +21601,8 @@ class GlosaService:
             # La IA leyó bien el kardex —dijo «QUINCE (15) DOSIS ADMINISTRADAS
             # Y REGISTRADAS»— y después recomendó defender el 100 %. Sabía el
             # dato y no supo qué hacer con él. Repartir dinero no es tarea de
-            # un modelo de lenguaje: acá se calcula, se fuerza el código de
-            # respuesta a PARCIAL y se inyecta el párrafo con los números.
+            # un modelo de lenguaje: acá se calcula y se inyecta el párrafo.
+            # 26-11-2026 (MG-25, P-251): el párrafo ya no acepta ni fuerza RE9801.
             # El párrafo, solo si de verdad entra al escrito: sus cifras van a la
             # lista de las que no inventó la IA (Ronda 11 y Ronda 13, abajo).
             _parr_dosis = ""
@@ -21485,38 +21610,29 @@ class GlosaService:
                 _part = _particion_por_dosis(
                     texto_base, arg_ia, float(locals().get("_obj_num") or 0) or 0.0
                 )
-                if (
-                    _part
-                    and not _parcial
-                    and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()
-                ):
+                if _part and not _parcial and MARCA_DEL_PARRAFO_DE_DOSIS not in arg_ia.upper():
                     _parr_dosis = _part["parrafo"]
                     arg_ia = _part["parrafo"] + " " + arg_ia.lstrip()
-                    cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
-                    # 20-10-2026 (novena revisión en contra): lo aceptado no se
-                    # guarda solo. Va como recomendación (el botón «Aplicar
-                    # recomendación» lo escribe en «Valor aceptado») y el
-                    # escrito queda NO LISTO hasta que el gestor lo confirme
-                    # (`recuadro_dosis_sin_confirmar`, abajo).
-                    _dosis_sin_confirmar = _part
-                    accion_ia = "ACEPTAR_PARCIAL"
-                    valor_aceptar_ia = float(_part["valor_aceptar"])
-                    valor_defender_ia = float(_part["valor_defender"])
+                    # 26-11-2026 (MG-25, P-251): sin plata aceptada y sin RE9801. El
+                    # escrito defiende todo; el auditor ve la cuenta en el aviso
+                    # (`recuadro_dosis_por_verificar`, abajo).
+                    _dosis_por_verificar = _part
+                    accion_ia = "REVISAR"
+                    valor_aceptar_ia = 0.0
+                    valor_defender_ia = float(_part["valor_probado"] + _part["valor_sin_registro"])
                     _correcciones_previas.append(
                         f"Los soportes prueban {_part['soportadas']} dosis y se "
-                        f"facturaron {_part['facturadas']}. La respuesta no podía ser "
-                        f"defender el 100 %: se objetan ${_part['valor_defender']:,.0f} "
-                        f"y se acepta ${_part['valor_aceptar']:,.0f} por las "
-                        f"{_part['no_soportadas']} dosis sin registro.".replace(",", ".")
+                        f"facturaron {_part['facturadas']}. El escrito dice que el hospital "
+                        f"verificará las {_part['no_soportadas']} restantes en el registro "
+                        "de administración y las llevará a la mesa de conciliación: desde "
+                        "el motor no se acepta nada (MG-25)."
                     )
                     logger.warning(
                         f"[PARTICION-DOSIS] {_part['soportadas']}/{_part['facturadas']} "
-                        f"→ RE9801, defender ${_part['valor_defender']:,.0f}"
+                        "→ se verifican las restantes, sin aceptar nada"
                     )
                 elif (
-                    not _part
-                    and not _parcial
-                    and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()
+                    not _part and not _parcial and MARCA_DEL_PARRAFO_DE_DOSIS not in arg_ia.upper()
                 ):
                     # 20-10-2026 (undécima revisión en contra). La cifra no se lee
                     # sin adivinar: sin partición, sin RE9801 y sin recomendar
@@ -24408,6 +24524,13 @@ class GlosaService:
         except Exception as _e_dg:
             logger.debug(f"[DOBLE-GLOSA-MISMO-ITEM] aviso no agregado: {_e_dg}")
 
+        # ── Casos I, L y M: lo decide el auditor (26-11-2026, MG-25) ──────
+        # El escrito fijo dice que el hospital verificará; el aviso dice qué encontró
+        # el motor. No frena: es de la familia «LO DECIDE EL AUDITOR», que no viaja
+        # en el papel (`html_a_texto.quitar_cuadros_de_trabajo`).
+        if _aviso_del_forzado and modo_resp == "defender" and not _parcial:
+            dictamen = dictamen + recuadro_lo_decide_el_auditor(*_aviso_del_forzado)
+
         # ── Cobro doble concreto: lo decide el auditor (30-09-2026) ──────
         # Aprobado por Yesid: el motor no niega un cobro doble que la entidad
         # precisa sin tener con qué probarlo, y le deja la decisión al auditor.
@@ -24435,9 +24558,9 @@ class GlosaService:
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
                     "La entidad precisa un cobro doble: el mismo servicio dos veces, el "
                     "mismo día o a la misma hora, o con un solo informe. Antes de radicar, "
-                    "mire en el DGH y en la historia clínica si fueron dos estudios. Si fue "
-                    "uno solo, corresponde aceptar ese valor; si fueron dos, anexe el "
-                    "registro de cada uno. El motor no recomienda defender el 100 %."
+                    "mire en el DGH y en la historia clínica si fueron dos estudios, y "
+                    "anexe el registro de cada uno. El escrito defiende toda la glosa: "
+                    "desde el motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 if not tiene_pdf and _niega_la_duplicidad(dictamen):
@@ -24496,11 +24619,9 @@ class GlosaService:
                     f"La entidad precisa: «{html_escape(_facturado_lit)}» frente a "
                     f"«{html_escape(_contra_lit)}». Antes de radicar, mire el documento que "
                     "ella nombra y los registros del servicio (epicrisis u orden de salida, "
-                    "censo de cama, notas de enfermería, hoja de administración). Si se "
-                    "prestó menos de lo facturado, escriba en «Valor aceptado» lo que "
-                    "corresponde aceptar y vuelva a analizar; si se prestó lo facturado, "
-                    "anexe el registro que lo prueba. El motor no recomienda defender el "
-                    "100 %."
+                    "censo de cama, notas de enfermería, hoja de administración), y anexe "
+                    "el registro que prueba lo que se prestó. El escrito defiende toda la "
+                    "glosa: desde el motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 # 12-11-2026 (segunda corrida de la batería «al límite», L087): cada
@@ -25087,7 +25208,8 @@ class GlosaService:
                     '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LA CUENTA DE LA TARIFA '
                     "FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-                    f"{html_escape(_ct.aviso)} El motor no recomienda defender el 100 %."
+                    f"{html_escape(_ct.aviso)} El escrito defiende toda la glosa: desde el "
+                    "motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 logger.info(
@@ -25143,10 +25265,9 @@ class GlosaService:
                     f"{html_escape(_pesos(_ref))} por unidad "
                     f"({html_escape(str(_t_ref.get('fuente_archivo') or 'catálogo oficial'))}; "
                     "no está pactada con esta entidad). Si la glosa es de una sola "
-                    "unidad, esa cifra le da la razón a la entidad en parte. Decida "
-                    "cuánto se defiende; si acepta una parte, escríbala en «Valor "
-                    "aceptado» y vuelva a analizar. El motor no recomienda defender "
-                    "el 100 %."
+                    "unidad, esa cifra le da la razón a la entidad en parte: revise con "
+                    "qué se sustenta lo facturado antes de radicar. El escrito defiende "
+                    "toda la glosa: desde el motor no se acepta nada (MG-25)."
                     "</p></div>"
                 )
                 logger.info(
@@ -25213,8 +25334,8 @@ class GlosaService:
                     '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LA TARIFA DEPENDE DE LA '
                     "FECHA DEL SERVICIO: LO DECIDE EL AUDITOR</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-                    f"{html_escape(_aviso_excedente)} El motor no recomienda defender el "
-                    "100 %.</p></div>"
+                    f"{html_escape(_aviso_excedente)} El escrito defiende toda la glosa: "
+                    "desde el motor no se acepta nada (MG-25).</p></div>"
                 )
                 logger.info(
                     f"[TARIFA-DE-CONTRATO-QUE-NO-REGIA] decide el auditor: {_aviso_excedente}"
@@ -25222,17 +25343,14 @@ class GlosaService:
         except Exception as _e_exc:  # noqa: BLE001 — sin el aviso, como antes
             logger.debug(f"[TARIFA-DE-CONTRATO-QUE-NO-REGIA] aviso no agregado: {_e_exc}")
 
-        # ── La partición por dosis aceptó una parte: la confirma el gestor ──
-        # 20-10-2026 (novena revisión en contra). Ver `MARCA_DOSIS_SIN_CONFIRMAR`.
-        # Solo pasa sin «Valor aceptado»: con la cifra escrita no hay partición
-        # (manda lo del auditor) y el papel y la base ya cuadran.
-        _dosis_sin_conf = locals().get("_dosis_sin_confirmar")
-        if _dosis_sin_conf:
-            dictamen = dictamen + recuadro_dosis_sin_confirmar(_dosis_sin_conf)
-            logger.warning(
-                f"[PARTICION-DOSIS] acepta {_dosis_sin_conf['valor_aceptar']:.0f} sin "
-                "confirmar: NO LISTO hasta que el gestor escriba lo aceptado"
-            )
+        # ── Los soportes prueban menos dosis que las facturadas: lo ve el auditor ──
+        # 26-11-2026 (MG-25, P-251). Hasta ese día la partición aceptaba una parte y
+        # el escrito quedaba NO LISTO hasta que el gestor la confirmara
+        # (`MARCA_DOSIS_SIN_CONFIRMAR`, que sigue en `marcas_de_bloqueo` por los
+        # escritos guardados). Ahora el escrito defiende todo y el aviso no frena.
+        _dosis_por_ver = locals().get("_dosis_por_verificar")
+        if _dosis_por_ver:
+            dictamen = dictamen + recuadro_dosis_por_verificar(_dosis_por_ver)
         # 20-10-2026 (undécima revisión en contra). Ver `MARCA_DOSIS_EN_DUDA`. El
         # motor no recomienda ni defender el 100 % ni aceptar: lo decide el gestor.
         _dosis_duda = locals().get("_dosis_en_duda_de_lectura")
@@ -25241,6 +25359,25 @@ class GlosaService:
             accion_ia = "REVISAR"
             valor_defender_ia = 0.0
             valor_aceptar_ia = 0.0
+
+        # ── El escrito acepta sin que el auditor haya aceptado nada (MG-25) ──
+        # 26-11-2026 (P-251). Ver `escrito_que_acepta`.
+        try:
+            if modo_resp == "defender" and not _parcial:
+                from app.services.dictamen_secciones import argumentacion_html
+
+                _acepta = escrito_que_acepta(
+                    argumentacion_html(dictamen) or _sin_la_voz_del_motor(dictamen or "")
+                )
+                if _acepta:
+                    dictamen = dictamen + recuadro_escrito_que_acepta(_acepta)
+                    accion_ia = "REVISAR"
+                    valor_aceptar_ia = 0.0
+                    logger.warning(
+                        f"[MG-25] el escrito acepta sin «Valor aceptado»: {_acepta.group(0)!r}"
+                    )
+        except Exception as _e_acepta:  # noqa: BLE001 — sin el freno, como antes
+            logger.debug(f"[MG-25] escrito que acepta: no revisado: {_e_acepta}")
 
         # ── Con el bloque SOAT, una limpieza cambió una cifra de la cuenta ──
         # 20-10-2026 (décima revisión, frente «soat-pct»). Ver
@@ -25332,14 +25469,6 @@ class GlosaService:
         _motivos_bloqueo, _faltan_datos = separar_datos_y_defectos(
             _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
         )
-        # En la respuesta, el motivo de la partición lleva la cifra.
-        if _dosis_sin_conf:
-            _motivos_bloqueo = [
-                motivo_dosis_sin_confirmar(_dosis_sin_conf)
-                if m == MOTIVO_DOSIS_SIN_CONFIRMAR
-                else m
-                for m in _motivos_bloqueo
-            ]
         if _dosis_duda:
             _motivos_bloqueo = [
                 motivo_dosis_en_duda(_dosis_duda) if m == MOTIVO_DOSIS_EN_DUDA else m

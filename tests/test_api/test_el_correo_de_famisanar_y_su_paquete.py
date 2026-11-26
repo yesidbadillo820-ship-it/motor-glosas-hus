@@ -192,8 +192,13 @@ PANTALLA = (RAIZ / "static" / "v2" / "v2-radicacion.js").read_text(encoding="utf
 
 
 def test_la_pantalla_muestra_el_correo_con_los_datos():
-    assert "(c.modo === 'CORREO' ? correoHtml(c.correo_de_respuesta, listas) : '')" in PANTALLA
-    assert "prenderElCorreo(div, c.correo_de_respuesta, listas)" in PANTALLA
+    # 26-11-2026 (PN-87): con el GI del día y lo que hace falta para enviarlo y volver a
+    # abrir la entidad.
+    assert (
+        "(c.modo === 'CORREO' ? correoHtml(c.correo_de_respuesta, listas, d.gi_del_dia) : '')"
+        in PANTALLA
+    )
+    assert "prenderElCorreo(div, c.correo_de_respuesta, listas, cont, ent)" in PANTALLA
     # 26-11-2026: el molde lo comparte con «Marcar radicada» de la Bandeja.
     assert "V2.correoConLosDatos(plantilla, gi, lasFacturas(listas)" in PANTALLA
     base = (RAIZ / "static" / "v2" / "v2-base.js").read_text(encoding="utf-8")

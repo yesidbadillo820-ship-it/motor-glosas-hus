@@ -22,6 +22,12 @@ Con un clic del gestor en «Marcar radicada» (la ventana de PN-84):
 4. deja la glosa radicada con el GI (P-257) y arma la carpeta del GI con la
    constancia, el .eml y el PDF que se mandó.
 
+PN-87 (26-11-2026). Yesid: «cuando son de la misma entidad y las respondo el mismo dia
+les coloco el mismo GI», y «haga las dos mejoras». Desde «Radicar respuestas por
+entidad», `enviar_el_paquete` manda UN correo con todas las facturas del GI y un PDF por
+factura, como el del 06-11 (GI-33-5678-2026). Cada factura queda radicada con el GI, y
+la carpeta del GI las guarda todas y arma su PDF una sola vez.
+
 La prueba (`prueba=True`) va al mismo buzón, con «[PRUEBA]» en el asunto, y no toca la
 glosa. El envío a la entidad solo sale con `GLOSAS_CORREO_MODO=real`, que se pone
 después del piloto y con la orden de Yesid. Es la regla de los bots que salen del
@@ -69,6 +75,14 @@ AVISO_DE_PRUEBA = (
     "PRUEBA DEL MOTOR DE GLOSAS. Este correo no se le envió a {entidad}: llegó solo a "
     "este buzón. En el envío de verdad iría a: {para}.\n\n"
 )
+
+#: PN-87: cuántas facturas lleva como mucho un correo. El del 06-11 (GI-33-5678-2026)
+#: llevó cinco. Con más, se mandan dos correos con el mismo GI.
+TOPE_DEL_PAQUETE = 30
+#: Gmail recibe hasta 25 MB por correo, y los adjuntos crecen un tercio al codificarse.
+PESO_MAXIMO = 18 * 1024 * 1024
+#: Lo que frena una factura y se arregla confirmando el reenvío.
+_SE_PUEDE_REENVIAR = ("YA_RADICADA", "YA_ENVIADO")
 
 
 # ─── Lo que sale mal: cada caso con lo que el gestor tiene que hacer ─────────
@@ -254,18 +268,32 @@ def nombre_del_adjunto(glosa: Any) -> str:
     return f"{getattr(glosa, 'factura', None) or 'respuesta'}.pdf"
 
 
+def las_facturas(facturas: list[str]) -> str:
+    """Como `lasFacturas` de «Radicar respuestas por entidad» (static/v2/v2-radicacion.js):
+    sin repetir, separadas por coma y la última con «y». Lo que el gestor ve en la
+    pantalla es lo que sale en el correo."""
+    vistas: list[str] = []
+    for f in facturas:
+        if f and f not in vistas:
+            vistas.append(f)
+    return "".join(vistas) if len(vistas) < 2 else ", ".join(vistas[:-1]) + " y " + vistas[-1]
+
+
 @dataclass
 class Correo:
     desde: str
     para: list[str]
     asunto: str
     texto: str
+    #: El primer adjunto (con una factura, el único).
     adjunto: str
     pdf: bytes = field(repr=False)
     message_id: str
     #: El correo tal cual sale, en el formato de los .eml. Se arma una sola vez: lo
     #: que se le entrega a Gmail y lo que se guarda en SOPORTES son los mismos bytes.
     eml: bytes = field(repr=False)
+    #: Todos los adjuntos, (nombre, PDF), en el orden de las facturas (PN-87).
+    adjuntos: list[tuple[str, bytes]] = field(default_factory=list, repr=False)
 
 
 def _politica(asunto: str, desde: str, para: list[str]):
@@ -295,13 +323,74 @@ def armar_el_correo(
 
     `glosado` y `aceptado`: los de la carátula del PDF que se pega
     (`respuesta_del_concepto.valores_del_papel`). Sin ellos, los de la glosa."""
-    factura = getattr(glosa, "factura", None) or ""
     if glosado is None:
         glosado = getattr(glosa, "valor_objetado", 0)
     if aceptado is None:
         aceptado = getattr(glosa, "valor_aceptado", 0)
-    asunto = con_los_datos(cr.get("asunto", ""), gi, factura, glosado, aceptado)
-    texto = con_los_datos(cr.get("texto", ""), gi, factura, glosado, aceptado)
+    return _armar(
+        cr,
+        getattr(glosa, "factura", None) or "",
+        [(nombre_del_adjunto(glosa), pdf)],
+        gi,
+        desde,
+        prueba=prueba,
+        ahora=ahora,
+        glosado=glosado,
+        aceptado=aceptado,
+    )
+
+
+def armar_el_correo_del_paquete(
+    cr: dict,
+    piezas: list[tuple[str, bytes]],
+    gi: str,
+    desde: str,
+    *,
+    prueba: bool,
+    glosado: float,
+    aceptado: float,
+    ahora: Optional[datetime] = None,
+) -> Correo:
+    """El correo de varias facturas con el mismo GI (PN-87), como el del 06-11
+    (GI-33-5678-2026): las facturas en el texto, las cifras sumadas y un PDF por factura
+    con el número de la factura por nombre (P-160). `piezas` son (factura, PDF).
+
+    Si una factura viene dos veces (dos glosas suyas), el texto la nombra una vez y su
+    segundo PDF va como «HUS… (2).pdf»."""
+    adjuntos: list[tuple[str, bytes]] = []
+    cuantas: dict[str, int] = {}
+    for factura, pdf in piezas:
+        base = factura or "respuesta"
+        cuantas[base] = cuantas.get(base, 0) + 1
+        n = cuantas[base]
+        adjuntos.append((f"{base}.pdf" if n == 1 else f"{base} ({n}).pdf", pdf))
+    return _armar(
+        cr,
+        las_facturas([f for f, _ in piezas]),
+        adjuntos,
+        gi,
+        desde,
+        prueba=prueba,
+        ahora=ahora,
+        glosado=glosado,
+        aceptado=aceptado,
+    )
+
+
+def _armar(
+    cr: dict,
+    facturas: str,
+    adjuntos: list[tuple[str, bytes]],
+    gi: str,
+    desde: str,
+    *,
+    prueba: bool,
+    ahora: Optional[datetime],
+    glosado: Any,
+    aceptado: Any,
+) -> Correo:
+    asunto = con_los_datos(cr.get("asunto", ""), gi, facturas, glosado, aceptado)
+    texto = con_los_datos(cr.get("texto", ""), gi, facturas, glosado, aceptado)
     de_la_entidad = [p.strip() for p in (cr.get("para") or []) if p and str(p).strip()]
     if not de_la_entidad:
         raise NoSeEnvia(
@@ -333,17 +422,18 @@ def armar_el_correo(
     mensaje["Message-ID"] = message_id
     # quoted-printable: sale en 7 bits por cualquier servidor, con las tildes intactas.
     mensaje.set_content(texto, cte="quoted-printable")
-    adjunto = nombre_del_adjunto(glosa)
-    mensaje.add_attachment(pdf, maintype="application", subtype="pdf", filename=adjunto)
+    for nombre, datos in adjuntos:
+        mensaje.add_attachment(datos, maintype="application", subtype="pdf", filename=nombre)
     return Correo(
         desde=desde,
         para=para,
         asunto=asunto,
         texto=texto,
-        adjunto=adjunto,
-        pdf=pdf,
+        adjunto=adjuntos[0][0],
+        pdf=adjuntos[0][1],
         message_id=message_id,
         eml=mensaje.as_bytes(policy=_politica(asunto, desde, para)),
+        adjuntos=list(adjuntos),
     )
 
 
@@ -649,9 +739,11 @@ def constancia_del_envio(
         return Paragraph(escape(texto).replace("\n", "<br/>"), estilo)
 
     hora = _en_colombia(enviado_en)
+    # PN-87: el correo de varias facturas lleva un PDF por factura.
+    piezas = correo.adjuntos or [(correo.adjunto, correo.pdf)]
     filas = [
         ["Entidad", p(entidad)],
-        ["Factura", p(factura)],
+        ["Facturas" if len(piezas) > 1 else "Factura", p(factura)],
         ["Consecutivo", p(gi)],
         ["De", p(correo.desde)],
         ["Para", p("; ".join(correo.para))],
@@ -661,13 +753,9 @@ def constancia_del_envio(
         ["Lo que contestó Gmail al recibirlo", p(respuesta)],
         ["Envió", p(f"{usuario}, con el Motor de Glosas")],
     ]
-    adjuntos = [
-        ["Adjunto", "Tamaño", "Huella SHA-256"],
-        [
-            p(correo.adjunto),
-            p(f"{len(correo.pdf):,} bytes".replace(",", ".")),
-            p(huella(correo.pdf), tenue),
-        ],
+    adjuntos = [["Adjunto", "Tamaño", "Huella SHA-256"]] + [
+        [p(nombre), p(f"{len(datos):,} bytes".replace(",", ".")), p(huella(datos), tenue)]
+        for nombre, datos in piezas
     ]
     estilo_tabla = TableStyle(
         [
@@ -746,6 +834,9 @@ class ResultadoDelEnvio:
     nombre_pdf: str = ""
     carpeta: Any = None
     aviso_carpeta: str = ""
+    #: PN-87: las facturas del correo y sus PDF (nombre, PDF), en orden.
+    facturas: list[str] = field(default_factory=list)
+    pdfs: list[tuple[str, bytes]] = field(default_factory=list, repr=False)
 
 
 def envio_anterior(db: Session, glosa_id: int):
@@ -818,23 +909,57 @@ def enviar_la_respuesta(
 
     Levanta `NoSeEnvia` (y sus hijas) con el mensaje para el gestor, y
     `carpeta_del_gi.DatoMalo` si el GI no tiene la forma de un GI."""
-    from app.core.tz import ahora_utc
-    from app.services import carpeta_del_gi as cg
-    from app.services import veredicto_guardado
-    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
-    from app.services.bandeja_glosas import _entidad, correo_de_la_glosa
-    from app.services.pdf_radicable import pdf_radicable
-    from app.services.radicacion_eps import dejar_radicada, esta_radicada_ante_la_entidad
+    return _enviar(
+        db,
+        [glosa],
+        usuario,
+        consecutivo,
+        prueba=prueba,
+        reenviar=reenviar,
+        buzon=buzon,
+        contexto_ssl=contexto_ssl,
+    )
 
-    entidad = _entidad(glosa) or glosa.eps or "la entidad"
-    cr = correo_de_la_glosa(glosa)
-    if not cr:
+
+def enviar_el_paquete(
+    db: Session,
+    glosas: list[Any],
+    usuario: Any,
+    consecutivo: str,
+    *,
+    prueba: bool,
+    reenviar: bool = False,
+    buzon: Optional[Buzon] = None,
+    contexto_ssl: Optional[ssl.SSLContext] = None,
+) -> ResultadoDelEnvio:
+    """PN-87: UN correo con las facturas del mismo GI y un PDF por factura, como el del
+    06-11 (GI-33-5678-2026). Todas tienen que ser de la misma entidad y pasar los mismos
+    frenos del envío de una. Si una no pasa, no sale nada y se dice cuál y por qué.
+
+    Las facturas van en el orden en que llegan: el de la pantalla, para que el texto
+    del correo sea el mismo que vio el gestor."""
+    unicas = list({g.id: g for g in glosas}.values())
+    if not unicas:
+        raise NoSeEnvia("No hay facturas que enviar.", motivo="SIN_FACTURAS")
+    if len(unicas) > TOPE_DEL_PAQUETE:
         raise NoSeEnvia(
-            f"{entidad} no se contesta por correo: el motor solo envía a las entidades de la "
-            "plantilla de correo (P-160).",
-            motivo="SIN_CORREO",
+            f"Son {len(unicas)} facturas y un correo lleva hasta {TOPE_DEL_PAQUETE}. No salió "
+            "nada: envíelas en dos correos, con el mismo GI.",
+            motivo="MUCHAS",
         )
-    entidad = cr.get("entidad") or entidad
+    return _enviar(
+        db,
+        unicas,
+        usuario,
+        consecutivo,
+        prueba=prueba,
+        reenviar=reenviar,
+        buzon=buzon,
+        contexto_ssl=contexto_ssl,
+    )
+
+
+def _el_buzon_listo(buzon: Optional[Buzon], prueba: bool) -> Buzon:
     b = buzon or el_buzon()
     if not b.configurado:
         raise NoSeEnvia(
@@ -857,84 +982,209 @@ def enviar_la_respuesta(
             "el correo y envíelo usted.",
             motivo="SOLO_PRUEBAS",
         )
+    return b
+
+
+def _lo_que_la_frena(
+    db: Session, glosa: Any, entidad: str, reenviar: bool
+) -> Optional[tuple[str, str, str]]:
+    """Por qué esta glosa no sale a la entidad: (motivo, el mensaje de cuando es una
+    sola, lo corto para la lista del paquete). None si sale."""
+    from app.services import veredicto_guardado
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+    from app.services.radicacion_eps import esta_radicada_ante_la_entidad
+
+    if (glosa.workflow_state or "").upper() == ESTADO_CUARENTENA:
+        return (
+            "BORRADOR",
+            "Es un borrador del piloto automático y nadie lo ha liberado: revíselo y "
+            "libérelo primero («Liberar»). Sin ese clic no sale a la entidad.",
+            "es un borrador del piloto automático sin liberar",
+        )
+    if veredicto_guardado.leer(glosa).get("estado") == veredicto_guardado.NO_LISTO:
+        return (
+            "NO_LISTO",
+            "El escrito está NO LISTO PARA RADICAR: arréglelo antes de enviarlo a la "
+            "entidad. La prueba al buzón sí se puede.",
+            "el escrito está NO LISTO PARA RADICAR",
+        )
+    if reenviar:
+        return None
+    if esta_radicada_ante_la_entidad(glosa):
+        numero = glosa.numero_radicado or "sin número"
+        return (
+            "YA_RADICADA",
+            f"Ya está radicada ante {entidad} (N° {numero}). Si de verdad hay que mandarle "
+            "el correo otra vez, confirme el reenvío.",
+            f"ya está radicada (N° {numero})",
+        )
+    antes = envio_anterior(db, glosa.id)
+    if antes is not None:
+        cuando = (
+            _en_colombia(antes.timestamp).strftime("%d/%m/%Y %H:%M") if antes.timestamp else "antes"
+        )
+        return (
+            "YA_ENVIADO",
+            f"Ya se le envió este correo a {entidad} el {cuando} ({antes.usuario_email}). "
+            "Si de verdad hay que mandarlo otra vez, confirme el reenvío.",
+            f"ya se le envió el {cuando} ({antes.usuario_email})",
+        )
+    return None
+
+
+def _el_freno_del_paquete(frenos: list[tuple[Any, tuple[str, str, str]]]) -> NoSeEnvia:
+    """Lo que frena el correo de varias facturas, con cada factura y su motivo. Si todo
+    es «ya se envió» o «ya está radicada», se puede confirmar el reenvío."""
+    lista = "; ".join(f"{g.factura or f'glosa {g.id}'} {corto}" for g, (_, _, corto) in frenos)
+    motivos = [motivo for _, (motivo, _, _) in frenos]
+    if all(m in _SE_PUEDE_REENVIAR for m in motivos):
+        return NoSeEnvia(
+            f"No salió nada. {lista}. Si de verdad hay que mandarle otra vez el correo con "
+            "todas las facturas, confirme el reenvío.",
+            motivo="YA_ENVIADO" if "YA_ENVIADO" in motivos else "YA_RADICADA",
+        )
+    return NoSeEnvia(
+        f"No salió nada: {lista}. Arregle eso en la Bandeja y vuelva a enviar el correo. "
+        "La prueba al buzón sí se puede.",
+        motivo=next(m for m in motivos if m not in _SE_PUEDE_REENVIAR),
+    )
+
+
+def _mb(peso: int) -> str:
+    return f"{peso / (1024 * 1024):.1f}".replace(".", ",")
+
+
+def _enviar(
+    db: Session,
+    glosas: list[Any],
+    usuario: Any,
+    consecutivo: str,
+    *,
+    prueba: bool,
+    reenviar: bool,
+    buzon: Optional[Buzon],
+    contexto_ssl: Optional[ssl.SSLContext],
+) -> ResultadoDelEnvio:
+    """El envío de una factura (`enviar_la_respuesta`) o de varias con el mismo GI
+    (`enviar_el_paquete`, PN-87): un solo correo, una sola constancia y un solo .eml."""
+    from app.core.tz import ahora_utc
+    from app.services import carpeta_del_gi as cg
+    from app.services.bandeja_glosas import _entidad, correo_de_la_glosa
+    from app.services.pdf_radicable import pdf_radicable
+    from app.services.radicacion_eps import dejar_radicada
+    from app.services.respuesta_del_concepto import valores_del_papel
+
+    una = len(glosas) == 1
+    primera = glosas[0]
+    entidad = _entidad(primera) or primera.eps or "la entidad"
+    cr = correo_de_la_glosa(primera, con_el_motor=False)
+    if not cr:
+        raise NoSeEnvia(
+            f"{entidad} no se contesta por correo: el motor solo envía a las entidades de la "
+            "plantilla de correo (P-160).",
+            motivo="SIN_CORREO",
+        )
+    entidad = cr.get("entidad") or entidad
+    if not una:
+        de_otra = [
+            g.factura or f"glosa {g.id}"
+            for g in glosas[1:]
+            if ((correo_de_la_glosa(g, con_el_motor=False) or {}).get("entidad") or "")
+            != (cr.get("entidad") or "")
+        ]
+        if de_otra:
+            raise NoSeEnvia(
+                f"Un correo va a una sola entidad, y {las_facturas(de_otra)} no "
+                f"{'es' if len(de_otra) == 1 else 'son'} de {entidad} o no se "
+                f"{'contesta' if len(de_otra) == 1 else 'contestan'} por correo. No salió nada.",
+                motivo="ENTIDADES",
+            )
+    b = _el_buzon_listo(buzon, prueba)
     gi = cg.consecutivo_valido(consecutivo)
 
     if not prueba:
-        if (glosa.workflow_state or "").upper() == ESTADO_CUARENTENA:
-            raise NoSeEnvia(
-                "Es un borrador del piloto automático y nadie lo ha liberado: revíselo y "
-                "libérelo primero («Liberar»). Sin ese clic no sale a la entidad.",
-                motivo="BORRADOR",
-            )
-        if veredicto_guardado.leer(glosa).get("estado") == veredicto_guardado.NO_LISTO:
-            raise NoSeEnvia(
-                "El escrito está NO LISTO PARA RADICAR: arréglelo antes de enviarlo a la "
-                "entidad. La prueba al buzón sí se puede.",
-                motivo="NO_LISTO",
-            )
-        if not reenviar:
-            if esta_radicada_ante_la_entidad(glosa):
-                raise NoSeEnvia(
-                    f"Ya está radicada ante {entidad} (N° {glosa.numero_radicado or 'sin número'}). "
-                    "Si de verdad hay que mandarle el correo otra vez, confirme el reenvío.",
-                    motivo="YA_RADICADA",
-                )
-            antes = envio_anterior(db, glosa.id)
-            if antes is not None:
-                cuando = (
-                    _en_colombia(antes.timestamp).strftime("%d/%m/%Y %H:%M")
-                    if antes.timestamp
-                    else "antes"
-                )
-                raise NoSeEnvia(
-                    f"Ya se le envió este correo a {entidad} el {cuando} ({antes.usuario_email}). "
-                    "Si de verdad hay que mandarlo otra vez, confirme el reenvío.",
-                    motivo="YA_ENVIADO",
-                )
+        frenos = [(g, f) for g in glosas if (f := _lo_que_la_frena(db, g, entidad, reenviar))]
+        if frenos and una:
+            motivo, mensaje, _ = frenos[0][1]
+            raise NoSeEnvia(mensaje, motivo=motivo)
+        if frenos:
+            raise _el_freno_del_paquete(frenos)
 
-    hecho = pdf_radicable(db, glosa, elaborado=(usuario.nombre or usuario.email or ""))
-    if hecho is None:
+    elaborado = usuario.nombre or usuario.email or ""
+    piezas: list[tuple[str, bytes]] = []
+    sin_pdf: list[str] = []
+    for g in glosas:
+        hecho = pdf_radicable(db, g, elaborado=elaborado)
+        if hecho is None:
+            sin_pdf.append(g.factura or f"glosa {g.id}")
+        else:
+            piezas.append((g.factura or "", hecho[0]))
+    if sin_pdf and una:
         raise NoSeEnvia(
             "La glosa no tiene respuesta en el motor: no hay PDF que enviar. Contéstela primero.",
             motivo="SIN_PDF",
         )
-    pdf, _ = hecho
+    if sin_pdf:
+        raise NoSeEnvia(
+            f"{las_facturas(sin_pdf)} no {'tiene' if len(sin_pdf) == 1 else 'tienen'} respuesta "
+            "en el motor: no hay PDF que enviar. Contéstela primero. No salió nada.",
+            motivo="SIN_PDF",
+        )
+    peso = sum(len(pdf) for _, pdf in piezas)
+    if peso > PESO_MAXIMO:
+        raise NoSeEnvia(
+            f"{'El PDF pesa' if una else f'Los {len(piezas)} PDF pesan'} {_mb(peso)} MB, y "
+            f"Gmail recibe hasta 25 MB por correo (unos {_mb(PESO_MAXIMO)} MB de adjuntos). No "
+            "salió nada" + (": envíelo en dos correos, con el mismo GI." if not una else "."),
+            motivo="PESADO",
+        )
     # 26-11-2026 (HUS0000577566): las cifras del correo son las de la carátula del PDF
-    # que va pegado, no las de la ficha de la glosa.
-    from app.services.respuesta_del_concepto import valores_del_papel
-
-    valores = valores_del_papel(db, glosa)
-    correo = armar_el_correo(
-        cr,
-        glosa,
-        gi,
-        pdf,
-        b.desde,
-        prueba=prueba,
-        glosado=valores.objetado,
-        aceptado=valores.aceptado,
-    )
+    # que va pegado, no las de la ficha de la glosa. Con varias facturas, su suma.
+    valores = [valores_del_papel(db, g) for g in glosas]
+    if una:
+        correo = armar_el_correo(
+            cr,
+            primera,
+            gi,
+            piezas[0][1],
+            b.desde,
+            prueba=prueba,
+            glosado=valores[0].objetado,
+            aceptado=valores[0].aceptado,
+        )
+    else:
+        correo = armar_el_correo_del_paquete(
+            cr,
+            piezas,
+            gi,
+            b.desde,
+            prueba=prueba,
+            glosado=sum(v.objetado for v in valores),
+            aceptado=sum(v.aceptado for v in valores),
+        )
+    facturas = [g.factura or "" for g in glosas]
+    nombradas = las_facturas(facturas)
     contexto = "prueba" if prueba else "respuesta-glosa"
     try:
         respuesta = entregar(correo, b, contexto_ssl=contexto_ssl)
     except EnvioDudoso as e:
         _anotar_en_envios(db, correo.para, correo.asunto, contexto, False, e.mensaje)
         if not prueba:
-            _anotar_en_auditoria(
-                db, usuario, glosa, ACCION_DUDOSA, correo.message_id,
-                f"{correo.asunto} | Para: {'; '.join(correo.para)} | {e.mensaje}",
-            )  # fmt: skip
+            for g in glosas:
+                _anotar_en_auditoria(
+                    db, usuario, g, ACCION_DUDOSA, correo.message_id,
+                    f"{correo.asunto} | Para: {'; '.join(correo.para)} | {e.mensaje}",
+                )  # fmt: skip
         raise
     except NoSeEnvia as e:
         _anotar_en_envios(db, correo.para, correo.asunto, contexto, False, e.mensaje)
         raise
 
     enviado_en = ahora_utc()
-    factura = glosa.factura or ""
     constancia = constancia_del_envio(
         correo,
         entidad=entidad,
-        factura=factura,
+        factura=nombradas,
         gi=gi,
         respuesta=respuesta,
         enviado_en=enviado_en,
@@ -942,17 +1192,21 @@ def enviar_la_respuesta(
         prueba=prueba,
     )
     _anotar_en_envios(db, correo.para, correo.asunto, contexto, True)
-    _anotar_en_auditoria(
-        db,
-        usuario,
-        glosa,
-        ACCION_PRUEBA if prueba else ACCION_REAL,
-        correo.message_id,
-        f"{'Prueba al buzón' if prueba else 'A ' + entidad}: {correo.asunto} | Para: "
-        f"{'; '.join(correo.para)} | Desde: {correo.desde} | Gmail: {respuesta} | "
-        f"Adjunto: {correo.adjunto} (SHA-256 {huella(pdf)})",
-    )
+    # Una anotación por factura: el freno de los dos envíos es por factura (PN-87).
+    paquete = "" if una else f" | En un solo correo con {len(glosas)} facturas: {nombradas}"
+    for g, (nombre, pdf) in zip(glosas, correo.adjuntos):
+        _anotar_en_auditoria(
+            db,
+            usuario,
+            g,
+            ACCION_PRUEBA if prueba else ACCION_REAL,
+            correo.message_id,
+            f"{'Prueba al buzón' if prueba else 'A ' + entidad}: {correo.asunto} | Para: "
+            f"{'; '.join(correo.para)} | Desde: {correo.desde} | Gmail: {respuesta} | "
+            f"Adjunto: {nombre} (SHA-256 {huella(pdf)}){paquete}",
+        )
     sufijo = "prueba-" if prueba else ""
+    marca = (primera.factura or "") if una else gi
     resultado = ResultadoDelEnvio(
         prueba=prueba,
         consecutivo=gi,
@@ -964,14 +1218,17 @@ def enviar_la_respuesta(
         respuesta=respuesta,
         enviado_en=enviado_en,
         constancia=constancia,
-        nombre_constancia=f"constancia-{sufijo}envio-correo-{factura}.pdf",
+        nombre_constancia=f"constancia-{sufijo}envio-correo-{marca}.pdf",
         eml=correo.eml,
-        nombre_eml=f"correo-{sufijo}enviado-{factura}.eml",
-        pdf=pdf,
+        nombre_eml=f"correo-{sufijo}enviado-{marca}.eml",
+        pdf=correo.pdf,
         nombre_pdf=correo.adjunto,
+        facturas=facturas,
+        pdfs=list(correo.adjuntos),
     )
     logger.info(
-        f"Glosa {glosa.id}: {'prueba' if prueba else 'respuesta'} enviada por correo a "
+        f"Glosa(s) {', '.join(str(g.id) for g in glosas)}: "
+        f"{'prueba' if prueba else 'respuesta'} enviada por correo a "
         f"{'; '.join(correo.para)} ({correo.message_id}) por {usuario.email}"
     )
     if prueba:
@@ -980,60 +1237,86 @@ def enviar_la_respuesta(
     # Desde aquí el correo ya salió: nada de lo que siga puede tumbar la respuesta,
     # porque el gestor necesita la constancia y no debe volver a enviarlo.
     hora = _en_colombia(enviado_en)
-    try:
-        dejar_radicada(
-            db,
-            glosa,
-            usuario,
-            gi,
-            f"Enviado por el motor desde {correo.desde} a {entidad} el "
-            f"{hora.strftime('%d/%m/%Y')} a las {hora.strftime('%H:%M')}. Asunto: "
-            f"{correo.asunto}. Identificador del mensaje: {correo.message_id}",
-        )
-    except Exception as e:  # noqa: BLE001 — el correo salió; se dice qué falta
-        logger.exception(f"Glosa {glosa.id}: el correo salió pero no quedó radicada")
-        db.rollback()
-        resultado.aviso_carpeta = (
-            f"El correo sí salió, pero la glosa no quedó radicada ({type(e).__name__}). "
-            f"Márquela radicada a mano con el número {gi} y suba la constancia que se descargó."
-        )
+    cuando = f"el {hora.strftime('%d/%m/%Y')} a las {hora.strftime('%H:%M')}"
+    con_cuales = "" if una else f", en un solo correo con las facturas {nombradas} ({gi})"
+    observacion = (
+        f"Enviado por el motor desde {correo.desde} a {entidad} {cuando}{con_cuales}. "
+        f"Asunto: {correo.asunto}. Identificador del mensaje: {correo.message_id}"
+    )
+    sin_radicar: list[str] = []
+    error: Optional[Exception] = None
+    for g in glosas:
+        try:
+            dejar_radicada(db, g, usuario, gi, observacion)
+        except Exception as e:  # noqa: BLE001 — el correo salió; se dice qué falta
+            logger.exception(f"Glosa {g.id}: el correo salió pero no quedó radicada")
+            db.rollback()
+            sin_radicar.append(g.factura or f"glosa {g.id}")
+            error = error or e
+    if sin_radicar:
+        tipo = type(error).__name__
+        if una:
+            resultado.aviso_carpeta = (
+                f"El correo sí salió, pero la glosa no quedó radicada ({tipo}). Márquela "
+                f"radicada a mano con el número {gi} y suba la constancia que se descargó."
+            )
+        else:
+            resultado.aviso_carpeta = (
+                f"El correo sí salió, pero estas facturas no quedaron radicadas ({tipo}): "
+                f"{las_facturas(sin_radicar)}. Márquelas radicadas a mano con el número {gi} "
+                "y arme la carpeta del GI con la constancia que se descargó."
+            )
         return resultado
     try:
         try:
-            filas = cg.filas_del_gi(db, gi, glosa)
+            filas = cg.filas_del_gi(db, gi, primera)
         except Exception:  # noqa: BLE001 — la evidencia vale más que el resumen (MG-27)
-            logger.exception(f"Glosa {glosa.id}: el resumen de la carátula de {gi} no se armó")
+            logger.exception(f"Glosa {primera.id}: el resumen de la carátula de {gi} no se armó")
             db.rollback()
             filas = None
-        carpeta = cg.agregar_a_la_carpeta(
-            gi,
-            factura,
-            [
-                (resultado.nombre_constancia, constancia),
-                (resultado.nombre_eml, resultado.eml),
-                (resultado.nombre_pdf, pdf),
-            ],
-            resumen=filas,
+        # Lo de cada factura con su nombre en SOPORTES; la constancia y el correo, con la
+        # primera. El PDF del GI se arma una sola vez, con todo (PN-87).
+        guardados: list[str] = []
+        ya_estaban: list[str] = []
+        fuera: list[str] = []
+        for i, (g, adjunto) in enumerate(zip(glosas, correo.adjuntos)):
+            archivos = [adjunto]
+            if i == 0:
+                archivos = [
+                    (resultado.nombre_constancia, constancia),
+                    (resultado.nombre_eml, resultado.eml),
+                    adjunto,
+                ]
+            parte = cg.agregar_a_la_carpeta(gi, g.factura or "", archivos, armar_pdf=False)
+            guardados += parte.guardados
+            ya_estaban += parte.ya_estaban
+            fuera += parte.fuera_del_pdf
+        carpeta = cg.armar_la_carpeta(
+            gi, resumen=filas, guardados=guardados, ya_estaban=ya_estaban, fuera_del_pdf=fuera
         )
         resultado.carpeta = carpeta
         from app.repositories.audit_repository import AuditRepository
 
-        AuditRepository(db).registrar(
-            usuario_email=usuario.email,
-            usuario_rol=usuario.rol,
-            accion="CARPETA_GI",
-            tabla="historial",
-            registro_id=glosa.id,
-            campo="consecutivo_gi",
-            valor_anterior=None,
-            valor_nuevo=gi,
-            detalle=(
-                f"{gi}: {len(carpeta.guardados)} archivo(s) de {factura} en {carpeta.carpeta}; "
-                f"{gi}.pdf con {carpeta.hojas} hoja(s). Del envío por correo {correo.message_id}."
-            ),
-        )
+        for g in glosas:
+            AuditRepository(db).registrar(
+                usuario_email=usuario.email,
+                usuario_rol=usuario.rol,
+                accion="CARPETA_GI",
+                tabla="historial",
+                registro_id=g.id,
+                campo="consecutivo_gi",
+                valor_anterior=None,
+                valor_nuevo=gi,
+                detalle=(
+                    f"{gi}: {len(carpeta.guardados)} archivo(s) de {nombradas} en "
+                    f"{carpeta.carpeta}; {gi}.pdf con {carpeta.hojas} hoja(s). Del envío por "
+                    f"correo {correo.message_id}."
+                ),
+            )
     except Exception as e:  # noqa: BLE001 — el correo salió y quedó radicada
-        logger.warning(f"Glosa {glosa.id}: la carpeta de {gi} no se armó después del envío: {e!r}")
+        logger.warning(
+            f"Glosa {primera.id}: la carpeta de {gi} no se armó después del envío: {e!r}"
+        )
         if isinstance(e, OSError):
             explicacion = cg.explicar_error_de_disco(e)
         elif isinstance(e, cg.NoSeArmoElPDF):
@@ -1043,8 +1326,39 @@ def enviar_la_respuesta(
             )
         else:
             explicacion = f"{type(e).__name__}: {str(e)[:200]}."
+        quedo = (
+            "la glosa quedó radicada" if una else f"las {len(glosas)} facturas quedaron radicadas"
+        )
         resultado.aviso_carpeta = (
-            "El correo sí salió y la glosa quedó radicada, pero la carpeta del GI no se armó: "
+            f"El correo sí salió y {quedo}, pero la carpeta del GI no se armó: "
             f"{explicacion} Ármela con «Carpeta del GI», con la constancia que se descargó."
         )
     return resultado
+
+
+def lo_que_baja(r: ResultadoDelEnvio) -> tuple[bytes, str, str, dict[str, str]]:
+    """Lo que devuelven las rutas del envío: la carpeta del GI en un ZIP (el envío de
+    verdad) o la constancia en PDF (la prueba, o si la carpeta no se armó). Lo que pasó
+    va en las cabeceras `X-Correo-*`. Devuelve (contenido, nombre, tipo, cabeceras)."""
+    from urllib.parse import quote
+
+    from app.services import carpeta_del_gi as cg
+
+    cabeceras = {
+        "X-Correo-Prueba": "1" if r.prueba else "0",
+        "X-Correo-Para": quote("; ".join(r.para)),
+        "X-Correo-Asunto": quote(r.asunto),
+        "X-Correo-Message-Id": quote(r.message_id),
+        "X-Correo-Respuesta": quote(r.respuesta[:300]),
+        "X-Correo-Aviso": quote(r.aviso_carpeta),
+        "X-Correo-Facturas": quote(las_facturas(r.facturas)),
+    }
+    if r.carpeta is not None:
+        contenido = cg.zip_de_la_carpeta(r.carpeta.carpeta)
+        nombre, tipo = f"{r.consecutivo}.zip", "application/zip"
+        cabeceras["X-Carpeta-GI"] = quote(str(r.carpeta.carpeta))
+        cabeceras["X-Hojas-GI"] = str(r.carpeta.hojas)
+    else:
+        contenido, nombre, tipo = r.constancia, r.nombre_constancia, "application/pdf"
+    cabeceras["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    return contenido, nombre, tipo, cabeceras

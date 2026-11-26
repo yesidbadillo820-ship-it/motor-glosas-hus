@@ -43,7 +43,12 @@ from app.services.frenos_del_escrito import (
 # quedaba con $0 aceptados. Si la partición guarda sola esa plata no lo ha
 # decidido Yesid: mientras tanto, NO LISTO hasta que el gestor la confirme en
 # «Valor aceptado» y vuelva a analizar. En la respuesta, el motor cambia este
-# motivo por el que trae la cifra (`glosa_service.motivo_dosis_sin_confirmar`).
+# motivo por el que trae la cifra.
+# 26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). La partición
+# ya no acepta: el escrito dice que el hospital verificará las dosis restantes y lo
+# llevará a la mesa de conciliación (`glosa_service.recuadro_dosis_por_verificar`).
+# La marca se queda para que un escrito guardado antes, con la parte aceptada, siga
+# frenado y su recuadro no llegue al papel.
 MARCA_DOSIS_SIN_CONFIRMAR = "LA PARTICIÓN POR DOSIS ACEPTA UNA PARTE QUE EL GESTOR NO HA CONFIRMADO"
 MOTIVO_DOSIS_SIN_CONFIRMAR = (
     "La partición por dosis acepta una parte que el gestor no ha confirmado"
@@ -59,7 +64,8 @@ MOTIVO_DOSIS_SIN_CONFIRMAR = (
 # (`glosa_service.motivo_dosis_en_duda`).
 MARCA_DOSIS_EN_DUDA = "LAS DOSIS QUE PRUEBA EL ESCRITO NO SE PUEDEN LEER SIN ADIVINAR"
 MOTIVO_DOSIS_EN_DUDA = (
-    "El escrito nombra menos dosis que las facturadas y no se sabe si acepta una parte"
+    "El escrito nombra menos dosis que las facturadas y no se sabe si son todas las que "
+    "prueba el kardex"
 )
 
 # 20-10-2026 (décima revisión, frente «soat-pct»). En una glosa de tarifa con el
@@ -165,6 +171,23 @@ MARCAS_DE_BLOQUEO = (
     # 23-11-2026 (P-186, PN-77; Yesid: «NO LISTO (Recomendado)»). La entidad precisa
     # un cobro doble o una diferencia de cantidades, no se leyó ningún registro, y el
     # escrito no dice qué hará el hospital si se confirma (la fórmula del 30-09).
+    # 26-11-2026 (P-251, MG-25): el escrito dice que el hospital acepta, reconoce o
+    # asume una parte, y nadie escribió nada en «Valor aceptado»
+    # (`glosa_service.escrito_que_acepta`). Yesid: «el motor nunca va aceptar nada».
+    (
+        "EL ESCRITO ACEPTA, Y DESDE EL MOTOR NO SE ACEPTA NADA",
+        "El escrito acepta una parte y nadie escribió nada en «Valor aceptado»: desde el "
+        "motor no se acepta nada",
+    ),
+    # 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»): la
+    # fórmula ya no ofrece reconocer el valor, y el recuadro cambió de título. El de
+    # antes se queda en la lista: los escritos guardados lo traen, siguen frenados
+    # y el papel que se radica no lo lleva.
+    (
+        "EL ESCRITO NO DICE QUE EL HOSPITAL VERIFICARÁ EL REGISTRO",
+        "No dice que el hospital verificará el registro y lo pondrá a disposición en la "
+        "mesa de conciliación, o le ofrece reconocer el valor a la entidad",
+    ),
     (
         "EL ESCRITO NO DICE QUÉ HARÁ EL HOSPITAL SI SE CONFIRMA",
         "No dice qué hará el hospital si se confirma lo que precisa la entidad "
@@ -325,12 +348,14 @@ MARCAS_DE_BLOQUEO = (
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
     ),
     # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): con la entidad sin
-    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato: el
-    # gestor decide si acepta la diferencia antes de radicar
-    # (`soat_sin_contrato.MARCA` y `.MOTIVO`, que una prueba compara con estos).
+    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato que
+    # revisa el gestor antes de radicar (`soat_sin_contrato.MARCA` y `.MOTIVO`, que
+    # una prueba compara con estos). Desde el 26-11-2026 (MG-25, P-251) ya no pide
+    # decidir si se acepta: el escrito defiende toda la glosa.
     (
-        "DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB",
-        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+        "REVISE CON QUÉ SE SUSTENTA LO FACTURADO FRENTE AL SOAT EN UVB",
+        "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin "
+        "contrato)",
     ),
     # 14-10-2026 (batería b5dd0fd1, L04): el escrito nombra el plan de
     # beneficios y el motor no tiene el año de la atención (sin el RIPS).
@@ -368,7 +393,9 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
         "Falta el año de la atención para saber qué plan de beneficios rige",
-        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+        # MG-23; desde el 26-11-2026 (MG-25, P-251) ya no se decide si se acepta.
+        "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin "
+        "contrato)",
     }
 )
 

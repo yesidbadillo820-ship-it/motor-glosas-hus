@@ -56,6 +56,16 @@ class VerificacionIn(BaseModel):
     radicado_numero: str = Field(default="", max_length=120)
 
 
+class EnviarElCorreoIn(BaseModel):
+    """PN-87: las facturas del correo (en el orden de la pantalla), el GI, si es la
+    prueba al mismo buzón y si se confirmó el reenvío de algo que ya salió."""
+
+    glosa_ids: list[int] = Field(..., min_length=1, max_length=500)
+    consecutivo: str = Field(..., min_length=1, max_length=40)
+    prueba: bool = False
+    reenviar: bool = False
+
+
 # ── Lo que sale ─────────────────────────────────────────────────────────
 class FilaDTO(BaseModel):
     id: int
@@ -207,6 +217,59 @@ def lote_de_la_entidad(
     from app.services import radicacion_entidades
 
     return radicacion_entidades.lote(db, current_user, entidad, alcance)
+
+
+@router.post("/entidades/enviar-correo", summary="Un solo correo con las facturas del GI")
+def enviar_el_correo_de_la_entidad(
+    body: EnviarElCorreoIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """PN-87 (26-11-2026). Yesid: «cuando son de la misma entidad y las respondo el mismo
+    dia les coloco el mismo GI», y «haga las dos mejoras». El motor manda desde el buzón
+    del hospital UN correo con las facturas calificadas LISTO y un PDF por factura, como
+    el del 06-11 (GI-33-5678-2026). Cada una queda radicada con el GI.
+
+    El gestor solo envía las suyas (PN-65). La lógica vive en
+    `app/services/envio_de_la_respuesta.py` (`enviar_el_paquete`). Devuelve la constancia
+    (la prueba) o la carpeta del GI en un ZIP, con lo que pasó en `X-Correo-*`."""
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+    from app.services import envio_de_la_respuesta as er
+
+    ids = list(dict.fromkeys(body.glosa_ids))
+    por_id = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids)).all()}
+    faltan = [i for i in ids if i not in por_id]
+    if faltan:
+        raise HTTPException(
+            404, f"No se encontraron {len(faltan)} de esas glosas: vuelva a abrir la entidad."
+        )
+    suyas = asignacion.ids_suyos(db, current_user, ids)
+    ajenas = [por_id[i].factura or f"glosa {i}" for i in ids if i not in suyas]
+    if ajenas:
+        raise HTTPException(
+            403,
+            {
+                "mensaje": f"{asignacion.NO_ES_SUYA} ({er.las_facturas(ajenas)}). No salió nada.",
+                "motivo": "NO_ES_SUYA",
+            },
+        )
+    try:
+        r = er.enviar_el_paquete(
+            db,
+            [por_id[i] for i in ids],
+            current_user,
+            body.consecutivo,
+            prueba=body.prueba,
+            reenviar=body.reenviar,
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except er.NoSeEnvia as e:
+        raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
+    contenido, _, tipo, cabeceras = er.lo_que_baja(r)
+    return Response(content=contenido, media_type=tipo, headers=cabeceras)
 
 
 @router.post("/{radicacion_id}/verificar", summary="Resolver una radicación dudosa")

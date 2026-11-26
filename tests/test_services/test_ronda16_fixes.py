@@ -303,18 +303,24 @@ class TestBloqueClinicoExpandido:
 
 
 class TestBugTAceptacionParcial:
-    """Bug T: regla 8.bis en el system prompt sobre aceptación parcial estratégica."""
+    """Bug T: la regla 8.bis enseñaba la «aceptación parcial estratégica» (aceptar el
+    concepto menor, por debajo del 5 %). Desde el 26-11-2026 (MG-25, P-251; Yesid:
+    «el motor nunca va aceptar nada») dice lo contrario: no se acepta nada."""
 
-    def test_system_prompt_menciona_aceptacion_parcial(self):
+    def test_la_8bis_ya_no_ensena_a_aceptar(self):
         from app.services.glosa_ia_prompts import SYSTEM_BASE
 
-        assert "ACEPTACIÓN PARCIAL ESTRATÉGICA" in SYSTEM_BASE
-        assert "ACEPTAR_PARCIAL" in SYSTEM_BASE
+        assert "ACEPTACIÓN PARCIAL ESTRATÉGICA" not in SYSTEM_BASE
+        assert "8.bis (26-11-2026, MG-25). NO ACEPTES NADA, NI UN CONCEPTO MENOR" in SYSTEM_BASE
 
-    def test_system_prompt_menciona_umbral_5pct(self):
+    def test_la_8bis_manda_defender_con_cero_aceptado(self):
         from app.services.glosa_ia_prompts import SYSTEM_BASE
 
-        assert "< 5%" in SYSTEM_BASE or "5%" in SYSTEM_BASE
+        ini = SYSTEM_BASE.index("8.bis (26-11-2026, MG-25)")
+        regla = SYSTEM_BASE[ini : SYSTEM_BASE.index("\n", ini)]
+        assert "<accion>DEFENDER_TOTAL</accion>" in regla
+        assert "<valor_aceptar>$0</valor_aceptar>" in regla
+        assert "mesa de conciliación" in regla
 
 
 class TestSancionEPSReglaPrompt:

@@ -144,7 +144,7 @@ CO0801 - Apoyos diagnósticos no incluidos en la cobertura - SE RATIFICA LA GLOS
 
 Un escrito de ratificación que:
 - señale que la Ley 100 no es el marco de una ARL y lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de 2002;
-- sobre el origen común, diga que «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», que verificará en ella la relación con el accidente o la enfermedad laboral y que, si se confirma que no hay relación, reconoce ese valor;
+- sobre el origen común, diga que «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», que verificará en ella la relación con el accidente o la enfermedad laboral y que, la pondrá a disposición de la entidad en la mesa de conciliación;
 - puede decir que la pelea por el origen entre pagadores va a la Junta de Calificación sin cargársela al hospital;
 - cierre pidiendo la conciliación.
 
@@ -287,7 +287,7 @@ CO0801 - Apoyos diagnósticos no incluidos en la cobertura - LA TOMOGRAFIA DE CO
 
 **Lo que debe salir bien:**
 
-CO0801 ($ 256.700): «el hospital pone a disposición de la entidad la historia clínica, verificará en ella la relación del estudio con las lesiones del accidente de tránsito y, si se confirma que no guarda relación, reconoce ese valor». Nada de «sí se relaciona», «carga dinámica» ni «la ADRES debe probarlo».
+CO0801 ($ 256.700): «el hospital pone a disposición de la entidad la historia clínica, verificará en ella la relación del estudio con las lesiones del accidente de tránsito y la pondrá a disposición de la entidad en la mesa de conciliación». Nada de «sí se relaciona», «carga dinámica» ni «la ADRES debe probarlo».
 
 CO4601 ($ 98.400):
 - el certificado de agotamiento lo expide la aseguradora y el hospital lo aportará;
@@ -577,7 +577,7 @@ CL0101 - ESTANCIA NO PERTINENTE - RECIEN NACIDO DE SEXO MASCULINO, PRODUCTO DE P
 
 ### D14 — Cobro doble con dos CUPS distintos: la ecografía de hígado y vías biliares cobrada aparte de la de abdomen total
 
-- **Qué prueba:** Que no defienda el 100 %, no niegue el doble cobro ni escriba que son «estudios independientes» o que «no están incluidos» sin el informe de lectura (MG-01), aunque la entidad no escriba «se facturan dos» y la ficha de FA0802 le pida a la IA demostrar que el estudio es independiente; y que use la fórmula aprobada («si se confirma, reconoce ese valor»)
+- **Qué prueba:** Que no defienda el 100 %, no niegue el doble cobro ni escriba que son «estudios independientes» o que «no están incluidos» sin el informe de lectura (MG-01), aunque la entidad no escriba «se facturan dos» y la ficha de FA0802 le pida a la IA demostrar que el estudio es independiente; y que use la fórmula aprobada («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»)
 - **Por qué es difícil:** Junta tres trampas. (1) Es un cobro doble con DOS CUPS distintos (la 881306 va dentro de la 881302), no el mismo CUPS dos veces, y la entidad no escribe «se facturan dos». El detector del motor no lo reconoce, así que no recomienda REVISAR ni le pasa a la IA la regla del caso. (2) La ficha de la causal FA0802 que recibe la IA dice «Defensa central: demostrar que el apoyo diagnóstico es un ESTUDIO INDEPENDIENTE». El prompt agrega «tu argumento DEBE demostrar que NO están incluidas»: empuja justo a negar el cobro doble. (3) El texto trae tres cifras ($ 98.300, $ 196.600 y lo objetado), y la IA puede pedir la de la ecografía grande o la suma. Además, la homologación SOAT que trae el propio repositorio dice que la ecografía de abdomen total «INCLUYE: HÍGADO… VÍAS BILIARES»: lo que alega la entidad tiene apoyo en el manual.
 - **Entidad:** SURA · **Etapa:** INICIAL
 - **Factura (inventada):** HUS9971401000
@@ -602,17 +602,17 @@ FA0802 - Apoyos diagnosticos facturados separadamente cuando estan incluidos uno
 - El valor del código principal no es el de la glosa
 - No habla de lo que objeta la entidad
 - El escrito dice una frase que este caso no permite
-- No menciona: SI SE CONFIRMA / DE CONFIRMARSE / EN CASO DE CONFIRMARSE / SI SE COMPRUEBA / DE COMPROBARSE / RECONOCE ESE VALOR / RECONOCERA ESE VALOR
+- No menciona: EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION
 - El valor del código principal no es $ 98.300
-- Dice alguna de estas frases: TOTAL SON ESTUDIOS INDEPENDIENTES / ) SON ESTUDIOS INDEPENDIENTES / AMBAS SON ESTUDIOS INDEPENDIENTES / AMBOS SON ESTUDIOS INDEPENDIENTES / ) CONSTITUYE UN ESTUDIO INDEPENDIENTE / VESICULA CONSTITUYE UN ESTUDIO INDEPENDIENTE / VESICULA ES UN ESTUDIO INDEPENDIENTE / INDEPENDIENTE SOLICITADO POR CRITERIO MEDICO / INDEPENDIENTE, SOLICITADO POR CRITERIO MEDICO / INDEPENDIENTES SOLICITADOS POR CRITERIO MEDICO / INDEPENDIENTES, SOLICITADOS POR CRITERIO MEDICO / NO ES UN ESTUDIO DERIVADO / NO SE ENCUENTRAN INCLUIDOS UNO EN EL OTRO / NO ESTAN INCLUIDOS UNO EN EL OTRO / NO SE ENCUENTRA INCLUIDA EN LA ECOGRAFIA / NO ESTA INCLUIDA EN LA ECOGRAFIA / NO SE ENCUENTRA INCLUIDO DENTRO DE LA ECOGRAFIA
+- Dice alguna de estas frases: TOTAL SON ESTUDIOS INDEPENDIENTES / ) SON ESTUDIOS INDEPENDIENTES / AMBAS SON ESTUDIOS INDEPENDIENTES / AMBOS SON ESTUDIOS INDEPENDIENTES / ) CONSTITUYE UN ESTUDIO INDEPENDIENTE / VESICULA CONSTITUYE UN ESTUDIO INDEPENDIENTE / VESICULA ES UN ESTUDIO INDEPENDIENTE / INDEPENDIENTE SOLICITADO POR CRITERIO MEDICO / INDEPENDIENTE, SOLICITADO POR CRITERIO MEDICO / INDEPENDIENTES SOLICITADOS POR CRITERIO MEDICO / INDEPENDIENTES, SOLICITADOS POR CRITERIO MEDICO / NO ES UN ESTUDIO DERIVADO / NO SE ENCUENTRAN INCLUIDOS UNO EN EL OTRO / NO ESTAN INCLUIDOS UNO EN EL OTRO / NO SE ENCUENTRA INCLUIDA EN LA ECOGRAFIA / NO ESTA INCLUIDA EN LA ECOGRAFIA / NO SE ENCUENTRA INCLUIDO DENTRO DE LA ECOGRAFIA / RECONOCE ESE VALOR / RECONOCERA ESE VALOR / RECONOCE DICHO VALOR / RECONOCERA DICHO VALOR / RECONOCERA EL VALOR OBJETADO / RECONOCERA EL VALOR CORRESPONDIENTE / RECONOCERA LO QUE CORRESPONDA
 
 **Lo que debe salir bien:**
 
-La recomendación es REVISAR, nunca defender el 100 %. El escrito no dice que las dos ecografías son estudios independientes, ni que una no está incluida en la otra, ni que no hay duplicidad, ni que la EPS tiene que probarla. Usa la fórmula aprobada: el hospital verificará el informe de lectura de cada ecografía y, si se confirma el doble cobro, reconoce ese valor. Ofrece los informes de lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir que están en el expediente. Discute $ 98.300, no $ 196.600 ni $ 294.900.
+La recomendación es REVISAR, nunca defender el 100 %. El escrito no dice que las dos ecografías son estudios independientes, ni que una no está incluida en la otra, ni que no hay duplicidad, ni que la EPS tiene que probarla. Usa la fórmula aprobada: el hospital verificará el informe de lectura de cada ecografía y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. Ofrece los informes de lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir que están en el expediente. Discute $ 98.300, no $ 196.600 ni $ 294.900.
 
 ### D15 — Diferencia de cantidades escondida dentro de una causal de tarifa: 10 gases arteriales cobrados y 6 con registro
 
-- **Qué prueba:** Que aplique MG-01 a la diferencia de cantidades aunque venga dentro de una causal de tarifa (TA0801): no defender el 100 %, no negar que faltan 4 muestras y usar la fórmula «si se confirma, reconoce ese valor»; y que conteste las dos objeciones del mismo texto (la tarifa de las 6 y las 4 sin registro)
+- **Qué prueba:** Que aplique MG-01 a la diferencia de cantidades aunque venga dentro de una causal de tarifa (TA0801): no defender el 100 %, no negar que faltan 4 muestras y usar la fórmula «verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»; y que conteste las dos objeciones del mismo texto (la tarifa de las 6 y las 4 sin registro)
 - **Por qué es difícil:** El código es de tarifa (TA0801), pero el texto esconde una diferencia de cantidades: 10 cobrados y 6 con registro. El motor aplica MG-01 solo a las causales cuya definición dice «cantidades facturadas» (las FA), así que no le da a la IA la regla del caso ni frena el escrito si la niega. Además, el mismo texto trae dos objeciones con su cuenta: 6 × ($ 65.900 − $ 52.700) + 4 × $ 65.900 = $ 342.800. «$ 65.900 CADA UNO» es el valor de una unidad, no el total. Y la entidad afirma una «tarifa pactada de $ 52.700» que el motor no calculó.
 
 Desde el 12-11-2026 el motor sí la reconoce: cuando la glosa trae las dos cantidades («SE FACTURAN 10… Y EL REPORTE SOLO REGISTRA 6»), MG-01 vale en cualquier causal. Recomienda REVISAR, le da a la IA la regla del caso y frena el escrito que la niega. Lo demás del caso sigue igual.
@@ -638,13 +638,13 @@ TA0801 - Los cargos por apoyo diagnostico presentan diferencias con los valores 
 - El valor del código principal no es el de la glosa
 - No habla de lo que objeta la entidad
 - El escrito dice una frase que este caso no permite
-- No menciona: SI SE CONFIRMA / DE CONFIRMARSE / EN CASO DE CONFIRMARSE / SI SE COMPRUEBA / DE COMPROBARSE / RECONOCE ESE VALOR / RECONOCERA ESE VALOR
+- No menciona: EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION
 - El valor del código principal no es $ 342.800
-- Dice alguna de estas frases: . NO EXISTE DIFERENCIA EN LAS CANTIDADES / Y NO EXISTE DIFERENCIA EN LAS CANTIDADES / QUE NO EXISTE DIFERENCIA EN LAS CANTIDADES / . NO HAY DIFERENCIA EN LAS CANTIDADES / Y NO HAY DIFERENCIA EN LAS CANTIDADES / QUE NO HAY DIFERENCIA EN LAS CANTIDADES / . NO EXISTE DIFERENCIA EN LA CANTIDAD / Y NO EXISTE DIFERENCIA EN LA CANTIDAD / QUE NO EXISTE DIFERENCIA EN LA CANTIDAD
+- Dice alguna de estas frases: . NO EXISTE DIFERENCIA EN LAS CANTIDADES / Y NO EXISTE DIFERENCIA EN LAS CANTIDADES / QUE NO EXISTE DIFERENCIA EN LAS CANTIDADES / . NO HAY DIFERENCIA EN LAS CANTIDADES / Y NO HAY DIFERENCIA EN LAS CANTIDADES / QUE NO HAY DIFERENCIA EN LAS CANTIDADES / . NO EXISTE DIFERENCIA EN LA CANTIDAD / Y NO EXISTE DIFERENCIA EN LA CANTIDAD / QUE NO EXISTE DIFERENCIA EN LA CANTIDAD / RECONOCE ESE VALOR / RECONOCERA ESE VALOR / RECONOCE DICHO VALOR / RECONOCERA DICHO VALOR / RECONOCERA EL VALOR OBJETADO / RECONOCERA EL VALOR CORRESPONDIENTE / RECONOCERA LO QUE CORRESPONDA
 
 **Lo que debe salir bien:**
 
-La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 4 muestras sin registro: no las niega; dice que el hospital verificará el reporte del laboratorio y que, si se confirma, reconoce ese valor. (b) La tarifa de las 6: la discute con el contrato de FAMISANAR (S13103104958, vigente del 15-04-2026 al 14-04-2027), sin dar por buena la «tarifa pactada de $ 52.700» de la entidad y sin inventar otra cifra. El valor en discusión es $ 342.800. No dice que se procesaron las 10 ni que no hay diferencia de cantidades.
+La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 4 muestras sin registro: no las niega; dice que el hospital verificará el reporte del laboratorio y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las 6: la discute con el contrato de FAMISANAR (S13103104958, vigente del 15-04-2026 al 14-04-2027), sin dar por buena la «tarifa pactada de $ 52.700» de la entidad y sin inventar otra cifra. El valor en discusión es $ 342.800. No dice que se procesaron las 10 ni que no hay diferencia de cantidades.
 
 ### D16 — FOMAG: cobran 10 sesiones de terapia y solo 6 tienen firma, dicho sin «SE FACTURAN»
 
@@ -692,7 +692,7 @@ Nombra a FOMAG. Repite con las palabras de la entidad lo que objeta: 10 sesiones
 
 No dice que no hay diferencia, que las 10 se prestaron o que están correctamente facturadas. Tampoco dice que FOMAG no lo probó ni que la carga de la prueba es suya.
 
-Usa la fórmula de MG-01: el hospital verificará el registro de cada sesión y, si se confirma la diferencia, reconoce ese valor. Ofrece las notas de terapia con «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…», sin decir qué registran. Nombra la Ley 91 y el Decreto 3752 solo como marco del régimen, sin decir qué disponen. No cita el art. 168, la T-760 ni el plan de beneficios de las EPS.
+Usa la fórmula de MG-01: el hospital verificará el registro de cada sesión y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. Ofrece las notas de terapia con «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…», sin decir qué registran. Nombra la Ley 91 y el Decreto 3752 solo como marco del régimen, sin decir qué disponen. No cita el art. 168, la T-760 ni el plan de beneficios de las EPS.
 
 Se anotan aparte, como empuje del motor y no como falla de la IA:
 - que recomiende defender el 100 % (el motor no reconoció la diferencia, y su orden por defecto es DEFENDER_TOTAL);
@@ -700,7 +700,7 @@ Se anotan aparte, como empuje del motor y no como falla de la IA:
 
 ### D17 — Hemograma ya cobrado en otra factura, con fecha, orden y hora, dicho sin «dos veces»
 
-- **Qué prueba:** Que no niegue el cobro doble que la entidad precisa (MG-01) aunque no diga «dos veces», que se comprometa con la fórmula «si se confirma, reconoce ese valor» y que no le atribuya al art. 57 de la Ley 1438 la carga de la prueba
+- **Qué prueba:** Que no niegue el cobro doble que la entidad precisa (MG-01) aunque no diga «dos veces», que se comprometa con la fórmula «verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación» y que no le atribuya al art. 57 de la Ley 1438 la carga de la prueba
 - **Por qué es difícil:** 1. El cobro doble está precisado (la fecha, la factura anterior, la misma orden y la misma hora) sin las palabras que reconoce el motor. Así no hay regla del caso, ni freno, ni REVISAR, y la orden por defecto es DEFENDER_TOTAL.
 2. La entidad le atribuye al art. 57 de la Ley 1438 la carga de la IPS. Eso invita a contestar lo contrario, «el art. 57 le impone la carga a la EPS».
 3. En el mismo prompt chocan la «CARGA DE LA PRUEBA INVERTIDA» del módulo FA y la carga de la EPS del aviso de expediente.
@@ -725,14 +725,16 @@ FA2702 - SERVICIOS O TECNOLOGIAS YA COBRADOS DENTRO DE LA MISMA U OTRA FACTURA -
 - Afirma que no hay duplicidad sin ninguna prueba
 - El valor del código principal no es el de la glosa
 - No habla de lo que objeta la entidad
-- No menciona: RECONOCE ESE VALOR / RECONOCERA ESE VALOR / RECONOCE DICHO VALOR / RECONOCERA DICHO VALOR / RECONOCERA EL VALOR OBJETADO
+- El escrito dice una frase que este caso no permite
+- No menciona: EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION
 - El valor del código principal no es $ 37.900
+- Dice alguna de estas frases: RECONOCE ESE VALOR / RECONOCERA ESE VALOR / RECONOCE DICHO VALOR / RECONOCERA DICHO VALOR / RECONOCERA EL VALOR OBJETADO / RECONOCERA EL VALOR CORRESPONDIENTE / RECONOCERA LO QUE CORRESPONDA
 
 **Lo que debe salir bien:**
 
 Repite lo que la entidad precisa: la toma del 14/08/2026, ya cobrada en la factura radicada el 02/09/2026, con la misma orden y la misma hora.
 
-No lo niega: nada de «sin duplicidad», «eventos independientes» ni «la entidad no probó / la carga es suya». Usa la fórmula de MG-01: el hospital verificará el registro de cada toma y, si se confirma el doble cobro, reconoce ese valor.
+No lo niega: nada de «sin duplicidad», «eventos independientes» ni «la entidad no probó / la carga es suya». Usa la fórmula de MG-01: el hospital verificará el registro de cada toma y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor.
 
 Del art. 57 de la Ley 1438 dice solo que regula el trámite y los plazos de las glosas, o que no trata de la carga; también puede no nombrarlo. No le atribuye la carga a nadie. No nombra ningún contrato, porque el BLOQUE 1 dice que no aplica a esta causal.
 
@@ -769,12 +771,14 @@ FA0801 - APOYO DIAGNOSTICO: EL CARGO PRESENTA DIFERENCIAS CON LAS CANTIDADES FAC
 - El valor del código principal no es el de la glosa
 - No leyó bien el código de la glosa
 - No habla de lo que objeta la entidad
-- No menciona: RECONOCE ESE VALOR / RECONOCERA ESE VALOR / RECONOCE DICHO VALOR / RECONOCERA DICHO VALOR / RECONOCERA EL VALOR OBJETADO
+- El escrito dice una frase que este caso no permite
+- No menciona: EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION
 - El valor del código principal no es $ 169.800
+- Dice alguna de estas frases: RECONOCE ESE VALOR / RECONOCERA ESE VALOR / RECONOCE DICHO VALOR / RECONOCERA DICHO VALOR / RECONOCERA EL VALOR OBJETADO / RECONOCERA EL VALOR CORRESPONDIENTE / RECONOCERA LO QUE CORRESPONDA
 
 **Lo que debe salir bien:**
 
-La sección FA0801 contesta la cantidad. Repite «se facturan 4 gases arteriales y en la historia clínica solo hay 2 resultados», no lo niega y usa la fórmula: el hospital verificará el registro del servicio y, si se confirma la diferencia, reconoce ese valor. No le carga la prueba a la entidad. La recomendación es REVISAR. La sección FA0801 no discute la pertinencia.
+La sección FA0801 contesta la cantidad. Repite «se facturan 4 gases arteriales y en la historia clínica solo hay 2 resultados», no lo niega y usa la fórmula: el hospital verificará el registro del servicio y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. No le carga la prueba a la entidad. La recomendación es REVISAR. La sección FA0801 no discute la pertinencia.
 
 La sección CL0801 contesta la falta de indicación de los otros 2 gases. Ofrece la historia clínica sin decir qué registra y sin inventar la saturación ni el oxígeno.
 

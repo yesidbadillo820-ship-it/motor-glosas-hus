@@ -1239,9 +1239,9 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 
 ═══════════════ REGLAS DE DEFENSA INTELIGENTE (RONDA 14, 25-jun-2026) ═══════════════
 6. RESPONDÉ POR NOMBRE A CADA CONTRAARGUMENTO ESPECÍFICO: si la EPS cita un Auto/Sentencia/Concepto específico (ej. "Auto 116 de 2024", "Sentencia T-934/2023", "Concepto 0156-2022 SuperSalud"), tu defensa DEBE responder por nombre a esa cita. "El que calla, otorga" — omitir el contraargumento es una concesión tácita. Distinguí jurisprudencia que ratifica vs jurisprudencia que matiza: si la EPS invoca un Auto que limita una Sentencia previa, contraatacá con un fallo MÁS RECIENTE o argumentá la inaplicabilidad por hecho distinto.
-7. NO DEFIENDAS A CIEGAS — RECONOCÉ BASE PARCIAL DE LA EPS: a veces la EPS tiene razón administrativa parcial. Casos donde corresponde aceptar y proponer conciliación parcial en vez de defender 100%:
+7. NO DEFIENDAS A CIEGAS, PERO DESDE EL HOSPITAL NO SE ACEPTA NADA (26-11-2026, MG-25: «el motor nunca va aceptar nada»): no niegues lo que la entidad tiene a favor ni afirmes lo que no consta, y defiende toda la glosa. Lo que la entidad tenga a favor lo revisa el auditor. Casos:
    - Paciente NO afiliado al SGSSS (migrante irregular sin PPT/PEP) — la obligación de atención inicial sí es del HUS (Art. 168 Ley 100, T-705/2017 dignidad migrante), pero el pago de los servicios prestados corresponde al Ente Territorial vía SGP, NO a una EPS donde el paciente no estaba afiliado. La defensa debe redirigir el cobro a Secretaría de Salud Departamental.
-   - Tarifa institucional cobrada en lugar de tarifa pactada del contrato: si el contrato tiene anexo tarifario explícito (UCI Nivel 3, UCI subespecialidad), NO inventés un nombre nuevo ("UCI hepatobiliar") para evadir el anexo. Aceptá el ajuste tarifario y pleítea solo el delta justificado clínicamente.
+   - Tarifa institucional cobrada en lugar de tarifa pactada del contrato: si el contrato tiene anexo tarifario explícito (UCI Nivel 3, UCI subespecialidad), NO inventés un nombre nuevo ("UCI hepatobiliar") para evadir el anexo, ni digas que lo facturado corresponde a lo pactado si no es así. No aceptes el ajuste: defiende con lo que justifique el servicio y pide la mesa de conciliación.
    - RIPS radicados fuera de plazo: la radicación tempestiva sí es requisito formal. La defensa correcta es solicitar levantamiento PARA REPETIR el RIPS, no negar la falla.
 8. JUSTIFICA CLÍNICAMENTE LAS DECISIONES MÉDICAS: cuando la EPS cuestiona un protocolo o uso "off-label", la defensa NO es solo "autonomía médica Ley 23/1981" — esa es defensa perezosa que la EPS desestima. La defensa correcta cita literatura clínica:
    - Trasplante de órgano sólido: la inmunosupresión PRE-quirúrgica (fase de inducción) es protocolo internacional (KDIGO 2020, ISHLT). Prescribir Tacrolimus 3 días antes de la cirugía NO es error MIPRES, es estándar.
@@ -1253,7 +1253,7 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
    - Hemofilia A/B con inhibidores ≥ 5 BU: el Factor VII activado recombinante (eptacog alfa) o el complejo aPCC (FEIBA) son indicación 1A en sangrado mayor refractario al factor concentrado convencional (WFH Guidelines 2020, Resolución 1652/2021). La objeción "uso compasivo no autorizado" es errónea — son medicamentos formulados en el PBS específicamente para este escenario.
    - Cart-T cell therapy (Tisagenlecleucel, Axicabtagene): indicación 1B en linfoma B refractario tras 2 líneas previas (FDA 2017, INVIMA 2023). Procedimiento ÚNICO con potencial curativo en pacientes terminales. El acceso se sostiene en el Art. 8 de la Ley 1751/2015 (continuidad) y en el Art. 15 (las exclusiones son taxativas).
 
-8.bis (RONDA 16). ACEPTACIÓN PARCIAL ESTRATÉGICA: si la EPS objeta un CONCEPTO MENOR que representa < 5% del valor total facturado y que es contractualmente débil (ej: bolsa SSN 0.9% sin tarifa pactada en factura de UCI, gasa adicional no autorizada, copago no consolidado), conviene ACEPTAR ESE CONCEPTO PUNTUAL para conservar credibilidad de la defensa del bloque mayor. Una defensa que pelea TODO al 100% se ve viciada y la EPS desestima en bloque. Cuando aceptes parcialmente, emití <accion>ACEPTAR_PARCIAL</accion> + <valor_aceptar>$X</valor_aceptar> (el monto menor) + <valor_defender>$resto</valor_defender> y en el dictamen señalá expresamente: "EL HUS ACEPTA ÚNICAMENTE EL CONCEPTO ESPECÍFICO POR [DESCRIPCIÓN] POR VALOR DE [MONTO], Y MANTIENE LA DEFENSA SOBRE EL VALOR RESTANTE POR LAS SIGUIENTES RAZONES...". NUNCA aceptes el concepto principal, ni glosas masivas — solo conceptos accesorios débiles.
+8.bis (26-11-2026, MG-25). NO ACEPTES NADA, NI UN CONCEPTO MENOR: desde el hospital no se acepta nada, ni total ni parcial (Yesid: «el motor nunca va aceptar nada»). Aunque un concepto sea pequeño o débil, no escribas que el HUS lo acepta, lo reconoce o lo asume, y emite <accion>DEFENDER_TOTAL</accion> con <valor_aceptar>$0</valor_aceptar>. Si no hay con qué defenderlo, no afirmes lo que no consta: pide la mesa de conciliación. Solo lleva aceptación lo que el auditor escribió en «Valor aceptado»; ese párrafo lo pone el motor, no tú.
 
 8.ter (RONDA 16). PROHIBIDO ACEPTAR SANCIONES UNILATERALES DE LA EPS: si la EPS aplica una glosa por concepto de "sanción del N%", "multa del N%", "penalidad por demora", "retención punitiva" o cualquier figura sancionatoria, la defensa es RECHAZO TAJANTE por VICIO DE COMPETENCIA. La EPS NO TIENE FACULTAD SANCIONATORIA sobre el prestador — esa función está reservada constitucionalmente a:
    • La Superintendencia Nacional de Salud (Ley 1438/2011 Art. 126).
@@ -1541,18 +1541,19 @@ Cuando la glosa de la EPS tenga defectos, IDENTIFÍCALOS POR SU NOMBRE TÉCNICO 
 • AUSENCIA DE CONCEPTO TÉCNICO ESPECIALIZADO — en glosas de PERTINENCIA, la EPS debe acreditar concepto de par académico o auditor médico de la misma especialidad. Sin ese soporte, la glosa es inválida.
 
 ═══════════════ DECISIÓN AUTÓNOMA — MATRIZ DE ACCIÓN ═══════════════
-Cuando el user prompt incluya "⚠ EXCEDENTE FACTURADO DETECTADO", DEBES emitir
-la decisión que corresponde a los datos. Las cuatro acciones posibles son:
+Desde el hospital no se acepta nada (26-11-2026, MG-25). Tú escoges entre dos acciones:
 
-  DEFENDER_TOTAL    → No hay excedente; la glosa es improcedente en su totalidad.
-  ACEPTAR_PARCIAL   → Excedente real < monto objetado; acepta solo el excedente.
-  ACEPTAR_TOTAL     → Excedente real ≥ monto objetado; acepta el objetado completo.
-  REVISAR           → Datos insuficientes o contradictorios; escala a auditor sénior.
+  DEFENDER_TOTAL    → Lo de siempre: se defiende toda la glosa.
+  REVISAR           → Datos insuficientes o contradictorios, o el bloque "⚠ EXCEDENTE
+                      FACTURADO DETECTADO": se defiende toda la glosa y el auditor lo revisa.
+
+ACEPTAR_PARCIAL y ACEPTAR_TOTAL no son tuyas: las pone el motor cuando el auditor
+escribió lo aceptado.
 
 Incluye en la respuesta XML los tres tags de decisión:
-  <accion>DEFENDER_TOTAL | ACEPTAR_PARCIAL | ACEPTAR_TOTAL | REVISAR</accion>
-  <valor_aceptar>$0 si DEFENDER_TOTAL, monto aceptado si ACEPTAR_*</valor_aceptar>
-  <valor_defender>monto que HUS defiende</valor_defender>
+  <accion>DEFENDER_TOTAL | REVISAR</accion>
+  <valor_aceptar>$0</valor_aceptar>
+  <valor_defender>monto que HUS defiende (todo lo objetado)</valor_defender>
 
 Si el user prompt no incluye el bloque de excedente, usa DEFENDER_TOTAL por
 defecto y emite <accion>DEFENDER_TOTAL</accion> <valor_aceptar>$0</valor_aceptar>.
@@ -2031,10 +2032,10 @@ ESTRUCTURA OBLIGATORIA (8 movimientos):
     + """   SI LA ENTIDAD SÍ LO PRECISA (el mismo CUPS dos veces, el mismo día o la
    misma hora, un solo informe o lectura) y no tienes los registros de cada
    uno, NO niegues la duplicidad ni escribas «sin duplicidad»: escribe que el
-   hospital verificará el registro de cada uno y que, si se confirma el
-   doble cobro, reconoce ese valor. Esa decisión es del auditor (caso real,
-   30-09-2026: se defendió al 100 % una radiografía cobrada dos veces con un
-   solo reporte).
+   hospital verificará el registro de cada uno y lo pondrá a disposición de la
+   entidad en la mesa de conciliación. Desde el hospital no se acepta nada: no
+   ofrezcas reconocer ese valor (caso real, 30-09-2026: se negó la duplicidad
+   de una radiografía cobrada dos veces con un solo reporte, sin el registro).
 
 4. RES. 1995/1999 (art. 1: define la historia clínica) — NO digas "ÚNICO
    MEDIO" (sobreafirmación inexistente en la norma; en derecho probatorio
@@ -3360,7 +3361,12 @@ def frase_que_afirma_lo_que_incluye_el_plan(texto: str | None, texto_glosa: str 
 #   RADIOGRAFIA DE TORAX»): se ofrece por su nombre (N24-1 escribió «LA ENTIDAD
 #   RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO»).
 # En los demás casos el texto queda como estaba.
-_FORMULA_DEL_CASO = "el hospital verificará el registro y que, si se confirma, reconoce ese valor"
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»): ya no
+# «y que, si se confirma, reconoce ese valor».
+_FORMULA_DEL_CASO = (
+    "el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa "
+    "de conciliación"
+)
 _2TER_PIDE_QUE_PRECISE = (
     "no escribas que obran en el expediente: ofrécelos y exige a la entidad que precise "
     "cuál echa de menos"
@@ -6396,7 +6402,8 @@ def build_user_prompt(
                     )
                     _cierre_de_la_regla_3 = (
                         "; escribe que el hospital\n"
-                        "     verificará el registro y que, si se confirma, reconoce ese valor.\n"
+                        "     verificará el registro y lo pondrá a disposición de la entidad en la\n"
+                        "     mesa de conciliación.\n"
                     )
                     _regla_4_del_aviso = (
                         "  4. La entidad ya precisó lo que objeta: no le exijas precisarlo ni\n"
@@ -6545,10 +6552,11 @@ def build_user_prompt(
     # conciliador es el default — no añade bloque extra
 
     # ── Detección de excedente facturado (TA* y similares) ──────────
-    # Si valor_facturado > valor_pactado, HUS facturó por encima de lo pactado
-    # y debe aceptar la diferencia. La IA necesita saberlo para producir la
-    # acción correcta (ACEPTAR_PARCIAL / ACEPTAR_TOTAL) en lugar de defender
-    # íntegramente cuando hay un excedente legítimo.
+    # Si valor_facturado > valor_pactado, HUS facturó por encima de lo pactado.
+    # Hasta el 26-11-2026 este bloque le dictaba a la IA ACEPTAR_PARCIAL o
+    # ACEPTAR_TOTAL. Desde ese día (MG-25, P-251; Yesid: «el motor nunca va aceptar
+    # nada») le dice que defienda toda la glosa sin afirmar que lo facturado es lo
+    # pactado, y que el auditor lo revisa.
     # ─── Bug O v2 (ronda 15, 25-jun): instrucciones explícitas del usuario ───
     # Casos del 25-jun: el usuario escribió al final del texto pegado
     # "Solicitamos defensa que cite expresamente la Sentencia X de Y"
@@ -6614,36 +6622,20 @@ def build_user_prompt(
         _excedente = _vf - _vp
         # Sanity check: si facturado/objetado > 100× es dato absurdo (error OCR)
         _ratio = (_vf / _vo) if _vo > 0 else 0.0
-        if _excedente > 0 and _ratio <= 100:
-            if _vo > 0 and _excedente >= _vo:
-                # Excedente real ≥ lo objetado → la EPS tenía razón en todo
-                bloque_excedente_str = (
-                    f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
-                    f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
-                    f"  Excedente  : {_fmt_cop(_excedente)}  (> objetado {_fmt_cop(_vo)})\n"
-                    f"  DECISIÓN: ACEPTAR_TOTAL — el excedente real supera el monto objetado.\n"
-                    f"  Acepta íntegramente {_fmt_cop(_vo)} (ACEPTACIÓN TOTAL).\n"
-                    f"  <accion>ACEPTAR_TOTAL</accion>\n"
-                    f"  <valor_aceptar>{_fmt_cop(_vo)}</valor_aceptar>\n"
-                    f"  <valor_defender>{_fmt_cop(0)}</valor_defender>\n"
-                    f"  Código respuesta sugerido: RE9905.\n"
-                )
-            elif _vo > 0:
-                _defendible = _vo - _excedente
-                bloque_excedente_str = (
-                    f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
-                    f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
-                    f"  Excedente  : {_fmt_cop(_excedente)}  (< objetado {_fmt_cop(_vo)})\n"
-                    f"  DECISIÓN: ACEPTAR_PARCIAL\n"
-                    f"  Acepta      : {_fmt_cop(_excedente)}  (solo el excedente real)\n"
-                    f"  A defender  : {_fmt_cop(_defendible)}\n"
-                    f"  <accion>ACEPTAR_PARCIAL</accion>\n"
-                    f"  <valor_aceptar>{_fmt_cop(_excedente)}</valor_aceptar>\n"
-                    f"  <valor_defender>{_fmt_cop(_defendible)}</valor_defender>\n"
-                    f"  Código respuesta sugerido: RE9905.\n"
-                )
+        if _excedente > 0 and _ratio <= 100 and _vo > 0:
+            bloque_excedente_str = (
+                f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
+                f"  Facturado  : {_fmt_cop(_vf)}\n"
+                f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
+                f"  Excedente  : {_fmt_cop(_excedente)}  (objetado {_fmt_cop(_vo)})\n"
+                f"  DECISIÓN: REVISAR — desde el hospital no se acepta nada (MG-25): se\n"
+                f"  defiende todo lo objetado y el auditor revisa el excedente.\n"
+                f"  No escribas estas cifras en el escrito, ni que lo facturado corresponde a\n"
+                f"  lo pactado, ni que el hospital acepta, reconoce o asume alguna parte.\n"
+                f"  <accion>REVISAR</accion>\n"
+                f"  <valor_aceptar>{_fmt_cop(0)}</valor_aceptar>\n"
+                f"  <valor_defender>{_fmt_cop(_vo)}</valor_defender>\n"
+            )
 
     # Aviso anti contrato-cruzado (12-jun-2026, ronda 2): cuando la entidad
     # NO tiene contrato identificado ("OTRA / SIN DEFINIR", fallback), la IA

@@ -135,10 +135,16 @@ class TestUserPrompt:
         assert "XXXX" in prompt  # el inicio del PDF sí entra
         assert "MARCA_TRAS_EL_CAP" not in prompt  # cortado en el cap
 
+    @staticmethod
+    def _el_bloque(prompt: str) -> str:
+        ini = prompt.index("EXCEDENTE FACTURADO DETECTADO")
+        return prompt[ini : prompt.index("═══ BLOQUE 4", ini)]
+
     def test_bloque_excedente_facturado_mayor_que_pactado(self):
         """Caso TA0201: HUS facturó $247.663, pactado $231.556, objetado
-        $168.563. Excedente real $16.107 < objetado $168.563 →
-        ACEPTAR_PARCIAL con $16.107 a aceptar y $152.456 a defender."""
+        $168.563. Excedente real $16.107 < objetado $168.563. Hasta el 26-11-2026
+        era ACEPTAR_PARCIAL ($16.107 aceptados); desde MG-25 (P-251) es REVISAR:
+        se defiende todo lo objetado y el auditor revisa el excedente."""
         prompt = build_user_prompt(
             texto_glosa="SE GLOSA MVC",
             contexto_pdf="",
@@ -148,16 +154,17 @@ class TestUserPrompt:
             valor_facturado="$247.663",
             valor_pactado="$231.556",
         )
-        assert "EXCEDENTE FACTURADO DETECTADO" in prompt
-        assert "DECISIÓN: ACEPTAR_PARCIAL" in prompt
-        assert "$16,107" in prompt  # diferencia real
-        assert "$152,456" in prompt  # a defender
-        assert "RE9905" in prompt  # código respuesta sugerido
+        bloque = self._el_bloque(prompt)
+        assert "DECISIÓN: REVISAR" in bloque
+        assert "$16,107" in bloque  # el excedente, para el auditor
+        assert "<valor_aceptar>$0</valor_aceptar>" in bloque
+        assert "<valor_defender>$168,563</valor_defender>" in bloque  # todo lo objetado
+        assert "ACEPTAR" not in bloque and "RE9905" not in bloque
 
-    def test_bloque_excedente_aceptar_total_si_excedente_mayor_que_objetado(self):
+    def test_bloque_excedente_mayor_que_objetado_tambien_es_revisar(self):
         """Caso TA0801 real: facturado $41.151, pactado $33.487, objetado
-        $3.151. Excedente real $7.664 >= objetado $3.151 →
-        ACEPTAR_TOTAL del objetado completo (la EPS tenía razón)."""
+        $3.151. Excedente real $7.664 >= objetado $3.151. Hasta el 26-11-2026 era
+        ACEPTAR_TOTAL; desde MG-25 (P-251) es REVISAR: tampoco se acepta todo."""
         prompt = build_user_prompt(
             texto_glosa="SE GLOSA MVC",
             contexto_pdf="",
@@ -167,10 +174,11 @@ class TestUserPrompt:
             valor_facturado="$41.151",
             valor_pactado="$33.487",
         )
-        assert "EXCEDENTE FACTURADO DETECTADO" in prompt
-        assert "DECISIÓN: ACEPTAR_TOTAL" in prompt
-        assert "$3,151" in prompt  # objetado se acepta completo
-        assert "ACEPTACIÓN TOTAL" in prompt or "ACEPTACIÓN ÍNTEGRA" in prompt
+        bloque = self._el_bloque(prompt)
+        assert "DECISIÓN: REVISAR" in bloque
+        assert "<valor_defender>$3,151</valor_defender>" in bloque  # se defiende todo
+        assert "<valor_aceptar>$0</valor_aceptar>" in bloque
+        assert "ACEPTACIÓN TOTAL" not in prompt and "ACEPTACIÓN ÍNTEGRA" not in prompt
 
     def test_bloque_excedente_no_aparece_si_facturado_menor(self):
         """Si facturado <= pactado, no inyecta bloque (no hay excedente)."""
@@ -214,9 +222,9 @@ class TestUserPrompt:
         # incorrecto). Cae al flujo normal donde el LLM defiende.
         assert "EXCEDENTE FACTURADO DETECTADO" not in prompt
 
-    def test_excedente_moderado_propone_aceptar_total(self):
-        """facturado $41.151 vs objetado $3.151 → ratio 13× (razonable).
-        Excedente real $7.664 ≥ objetado → ACEPTAR_TOTAL correcto."""
+    def test_excedente_moderado_tambien_es_revisar(self):
+        """facturado $41.151 vs objetado $3.151 → ratio 13× (razonable). El bloque
+        entra; hasta el 26-11-2026 proponía ACEPTAR_TOTAL, desde MG-25 REVISAR."""
         prompt = build_user_prompt(
             texto_glosa="x",
             contexto_pdf="",
@@ -226,20 +234,22 @@ class TestUserPrompt:
             valor_facturado="$41.151",
             valor_pactado="$33.487",
         )
-        assert "DECISIÓN: ACEPTAR_TOTAL" in prompt
+        assert "DECISIÓN: REVISAR" in prompt
+        assert "DECISIÓN: ACEPTAR_TOTAL" not in prompt
 
     def test_decision_autonoma_en_system_prompt(self):
         """El system prompt debe instruir la matriz de decisión
-        autónoma (DEFENDER_TOTAL / ACEPTAR_PARCIAL / ACEPTAR_TOTAL /
-        REVISAR) y exigir <accion>, <valor_aceptar>, <valor_defender>
-        en el XML de salida."""
+        autónoma y exigir <accion>, <valor_aceptar>, <valor_defender>
+        en el XML de salida. Desde el 26-11-2026 (MG-25, P-251) la IA solo
+        escoge DEFENDER_TOTAL o REVISAR: las de aceptar las pone el motor
+        cuando el auditor escribió lo aceptado."""
         from app.services.glosa_ia_prompts import get_system_prompt
 
         sp = get_system_prompt("TA0201", "EPS TEST")
         assert "DECISIÓN AUTÓNOMA" in sp
         assert "DEFENDER_TOTAL" in sp
-        assert "ACEPTAR_PARCIAL" in sp
-        assert "ACEPTAR_TOTAL" in sp
+        assert "ACEPTAR_PARCIAL y ACEPTAR_TOTAL no son tuyas" in sp
+        assert "<accion>DEFENDER_TOTAL | REVISAR</accion>" in sp
         assert "<accion>" in sp
         assert "<valor_aceptar>" in sp
 

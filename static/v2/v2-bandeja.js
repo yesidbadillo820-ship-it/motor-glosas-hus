@@ -1633,6 +1633,46 @@
     );
     if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
     if (elMotorEnvia(cr)) prenderElEnvioDelMotor(v.cuerpo.querySelector('form'), cr, f, v, cont);
+    proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr);
+  }
+
+  // PN-87 (26-11-2026). Yesid: «cuando son de la misma entidad y las respondo el mismo
+  // dia les coloco el mismo GI para no tener que estar sacando GI a lo loco». El motor
+  // busca el GI con que usted ya radicó hoy otra glosa de la misma entidad
+  // (app/services/gi_del_dia.py). Por correo, donde el GI es obligatorio, lo deja
+  // escrito. Si no, lo ofrece con un botón: escribirlo pide también la evidencia.
+  function proponerElGiDeHoy(form, f, porCorreo) {
+    if (!form || !form.gi) return;
+    api('/bandeja-glosas/' + f.id + '/gi-del-dia')
+      .then(function (d) {
+        if (!d || !d.consecutivo || !form.isConnected || form.gi.value.trim()) return;
+        var usar = function () {
+          form.gi.value = d.consecutivo;
+          form.gi.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        var nota = document.createElement('p');
+        nota.className = 'v2-tenue fx-gi-hoy';
+        nota.textContent = 'Es el GI con que usted radicó hoy la ' + (d.factura || 'otra factura') + (d.entidad ? ' de ' + d.entidad : '') + '.';
+        if (porCorreo) {
+          usar();
+          nota.textContent += ' Si esta va con otro, cámbielo.';
+        } else {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'v2-btn-fila';
+          b.textContent = 'Usar el ' + d.consecutivo;
+          b.onclick = function () {
+            usar();
+            form.gi.focus();
+          };
+          nota.appendChild(document.createTextNode(' '));
+          nota.appendChild(b);
+        }
+        form.gi.closest('label').insertAdjacentElement('afterend', nota);
+      })
+      .catch(function () {
+        /* sin la propuesta, la ventana de siempre */
+      });
   }
 
   // 26-11-2026 (P-160). Yesid, con la ventana de la HUS0000577566 (FAMISANAR): «no

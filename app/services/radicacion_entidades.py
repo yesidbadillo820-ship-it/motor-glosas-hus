@@ -434,9 +434,25 @@ def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> 
         "nota": hallada["nota"],
         # 25-11-2026 (FAMISANAR, P-160): con el correo, cómo se manda.
         "correo_de_respuesta": (
-            correo_de_respuesta([entidad, *otros_nombres], [nit]) if modo == "CORREO" else None
+            _con_el_motor(correo_de_respuesta([entidad, *otros_nombres], [nit]))
+            if modo == "CORREO"
+            else None
         ),
     }
+
+
+def _con_el_motor(cr: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """26-11-2026 (PN-85, PN-87): si el motor puede enviar el correo desde el buzón del
+    hospital, y en qué modo. Nunca la clave ni la autorización."""
+    if cr is None:
+        return None
+    try:
+        from app.services.envio_de_la_respuesta import lo_que_ve_la_pantalla
+
+        cr["motor"] = lo_que_ve_la_pantalla()
+    except Exception:  # noqa: BLE001 — sin eso, la pantalla de siempre
+        cr["motor"] = None
+    return cr
 
 
 CORREOS_DE_RESPUESTA = (
@@ -665,17 +681,27 @@ def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
             "en_el_libro": libro.get(g.id),
         }
 
-    listas = [g for g in calificadas if not libro.get(g.id)]
+    from app.services.gi_del_dia import gi_del_dia
+    from app.services.radicacion_eps import esta_radicada_ante_la_entidad
+
+    # 26-11-2026 (PN-87): una glosa que ya se radicó ante la entidad (por correo desde
+    # el motor, por ejemplo) no vuelve al paquete.
+    listas = [
+        g for g in calificadas if not libro.get(g.id) and not esta_radicada_ante_la_entidad(g)
+    ]
+    nits = [nit or "" for nit, _, _ in suyas]
     return {
         "entidad": entidad,
         "canal": canal_de_un_grupo(
             entidad,
-            [nit or "" for nit, _, _ in suyas],
+            nits,
             [n for _, eps, tercero in suyas for n in (eps, tercero) if n],
         ),
         "tope": TOPE_DEL_LOTE,
         "glosas": [_fila(g) for g in glosas],
         "listas": [dict(_fila(g), papel=papel) for g, papel in zip(listas, _papeles(db, listas))],
+        # PN-87: el GI con que este usuario ya radicó hoy otra glosa de esta entidad.
+        "gi_del_dia": gi_del_dia(db, entidad=entidad, usuario=usuario, nits=nits),
     }
 
 
