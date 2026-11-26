@@ -176,8 +176,9 @@ renglones en 31 escritos. No se radica tal cual:
   (cuántos días) y de la bilirrubina.
 - P-251 (resuelta el 26-11 con MG-25): quitar del motor los recuadros y textos que todavía
   proponen aceptar («El motor no recomienda defender el 100 %», «RECONOCE ESE VALOR» del
-  cobro doble y «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB»). Va en el PR que
-  sigue a este.
+  cobro doble y «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB»). Sobre la oración
+  del cobro doble, Yesid respondió: «si quítelo también, no se acepta nada». Va en el PR
+  que sigue a este.
 - El primer correo de varias facturas: el piloto con «Enviar una prueba al buzón» desde
   «Radicar respuestas por entidad», cuando el PR esté fusionado.
 

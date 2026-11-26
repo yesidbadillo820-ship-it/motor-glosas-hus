@@ -3178,7 +3178,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       CADA <SERVICIO> Y, SI SE CONFIRMA EL DOBLE COBRO, RECONOCE ESE VALOR» y «EL
       HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
       DIFERENCIA, RECONOCE ESE VALOR». Dentro de una glosa de tarifa la oración
-      es otra: es la pregunta P-206;
+      es otra: es la pregunta P-206. *Desde el 26-11-2026 ya no ofrece reconocer
+      el valor (P-251, Yesid: «si quítelo también, no se acepta nada»);*
     - la regla le dice además a la IA que no escriba que al hospital, a la IPS o
       al prestador le corresponde probar o demostrar algo, ni se lo atribuya a
       una norma, aunque la glosa lo diga. El L001 y el L004 se lo atribuyeron a
@@ -10823,10 +10824,22 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     menos que sea como dije las de pertinencia que esas las contestan las doctoras y
     avances aceptan».
     - → *Sin preguntar:* los recuadros dejan de decir «El motor no recomienda
-      defender el 100 %», el texto fijo del cobro doble deja de decir «RECONOCE ESE
-      VALOR», y la diferencia con el SOAT en UVB (MG-23) se defiende entera. Los
+      defender el 100 %», y los avisos dejan de pedir que se decida si se acepta.
+      La diferencia con el SOAT en UVB (MG-23) también se defiende entera. Los
       botones de aceptar se quedan, para lo que acepten las médicas en una CL o se
       concilie después (*lo propuso Claude*).
+    - **La fórmula del cobro doble y de las cantidades (la del 30-09).** Decía «EL
+      HOSPITAL VERIFICARÁ EL REGISTRO DE CADA <SERVICIO> Y, SI SE CONFIRMA EL DOBLE
+      COBRO, RECONOCE ESE VALOR», y el motor la exige (P-186). Claude preguntó si
+      también se quitaba, porque Yesid la había aprobado ese día. Yesid, 26-11-2026:
+      «si quítelo también, no se acepta nada».
+      - → *Sin preguntar:* la oración ya no ofrece reconocer el valor. El escrito
+        sigue sin negar lo que la entidad precisa sin el registro (MG-01), y sin la
+        oración sigue quedando NO LISTO (P-186).
+      - *La oración nueva la propuso Claude:* «EL HOSPITAL VERIFICARÁ EL REGISTRO DE
+        CADA <SERVICIO> Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE
+        CONCILIACIÓN», y para las cantidades, «…EL REGISTRO DEL SERVICIO…». Un
+        escrito que ofrezca reconocer el valor queda NO LISTO.
     - Salió en la HUS0000576192, en la Rx de tórax: el recuadro «LA CUENTA DE LA
       TARIFA FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR» terminaba en «El motor no
       recomienda defender el 100 %».
