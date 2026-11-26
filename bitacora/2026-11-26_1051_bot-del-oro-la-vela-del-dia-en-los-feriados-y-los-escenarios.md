@@ -136,6 +136,45 @@ Lo que pasó (Dukascopy, corrido −0,095 para que a las 11:35 valga 3.570,79):
 - **El oro se movió 4,63 USD de punta a punta,** menos que lo típico de una
   Acción de Gracias (6,5) y que un día normal (8,2).
 
+**4. La tercera ronda: de 12:05 a 12:30, con otra estrategia.** Yesid pidió
+«ahora hasta las 12:30 con otra estrategia».
+
+- **La escala:** la que mejor anduvo en 2009-2019 para esta ventana fue solo la
+  volatilidad de las dos horas previas (10:00 a 12:00). Desde 2020, sus rangos
+  del 50, 80 y 95 % se cumplieron el 53,9, el 83,7 y el 96,7 % de las veces. Hoy
+  fue de 4,73 USD: una hora muy quieta.
+- **El pronóstico, guardado a las 12:05:30, desde 3.570,97:** a las 12:30,
+  entre 3.568,77 y 3.572,72 con 50 %. Tocar 3.569, 54 %; tocar 3.573, 47 %.
+- **La otra estrategia:** seguir o ir en contra de lo que hizo el oro en la
+  media hora anterior (de 11:35 a 12:05), con salida a las 12:30. En 17 años:
+  - seguir gana el 46-48 % de las veces y deja de −0,08 a −0,11 USD por onza;
+  - ir en contra gana el 50-52 % y deja de −0,05 a −0,08;
+  - después de una media hora fuerte (más de una escala), ir en contra gana más
+    seguido (56-58 %), pero el resultado medio no se distingue de cero.
+
+  Hoy la media hora subió 0,66 USD, una señal débil. Seguir compraba, ir en
+  contra vendía, y la variante de movimientos fuertes no operaba.
+
+Lo que pasó (Dukascopy, corrido −0,09):
+
+- **A las 12:30: 3.568,09.** Quedó fuera del rango del 50 % por 0,68 y dentro
+  de los del 80 y 95 %.
+- **Niveles:** tocó 3.569 (54 %). No tocó 3.573 (le faltaron 0,64) ni 3.567.
+- **La estrategia:** seguir (compra) perdió 2,96 USD por onza; ir en contra
+  (venta) ganó 2,80, ya con el spread.
+- **El oro se movió 4,35 USD de punta a punta,** lo normal a esta hora con la
+  escala de hoy (4,6).
+
+**Las tres rondas juntas:**
+
+- el rango del 50 % se cumplió 2 de 3 veces, y el del 80 %, 3 de 3;
+- «más arriba al final» falló dos veces y acertó una: una moneda al aire;
+- de los niveles, el modelo esperaba unos 7,7 toques entre las tres rondas
+  (3,8 + 2,0 + 1,9) y hubo 1 o 2. El feriado estuvo más quieto que lo normal.
+
+Tres rondas no alcanzan para juzgar el modelo; para eso están los más de 1.400
+días por ventana desde 2020.
+
 **Lo que dicen y lo que no.** El modelo acierta en cuánto se mueve el oro, no
 hacia dónde: «más arriba a las 11:30» o «a las 12:00» es una moneda al aire. No
 es una señal de compra ni de venta (G-47).
