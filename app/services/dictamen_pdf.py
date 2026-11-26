@@ -446,8 +446,11 @@ def generar_pdf_dictamen(glosa) -> bytes:
         entidad = getattr(glosa, "eps", None) or "—"
     entidad = entidad_para_el_papel(entidad)
 
+    # 26-11-2026 (HUS0000577566): el corte a 90 caracteres dejaba «…BAJO LA MEDIDA
+    # DE TOMA DE POSESIO» en todas las hojas que recibe FAMISANAR. La celda es un
+    # Paragraph y el nombre largo baja de renglón; el tope solo frena un dato roto.
     datos = [
-        ["Entidad", entidad[:90]],
+        ["Entidad", entidad[:200]],
         ["Factura", factura],
     ]
     paciente = getattr(glosa, "paciente", None)
@@ -783,9 +786,13 @@ def _portada_del_consolidado(
     total_no_aceptado = max(total_contestado - total_aceptado, 0.0)
     renglones = sum(_renglones(g) for g in incluidos)
 
+    # 26-11-2026 (HUS0000577566): el nombre de la entidad iba como texto suelto y
+    # el de FAMISANAR («… EN INTERVENCION BAJO LA MEDIDA DE TOMA DE POSESION») se
+    # salía del cuadro de la carátula. Como Paragraph, baja de renglón.
+    st_ficha = ParagraphStyle("cf", parent=st_b, fontSize=9, leading=11.5)
     ficha = [
         ["N° Factura", _esc(factura or "—")],
-        ["Entidad pagadora", _esc(entidad or "—")],
+        ["Entidad pagadora", Paragraph(_esc(entidad or "—"), st_ficha)],
         ["Conceptos de la factura", _miles(len(incluidos) + len(faltantes))],
         ["Conceptos en este documento", _miles(len(incluidos))],
     ]

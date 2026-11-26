@@ -58,7 +58,34 @@ la del 26-11 con el motor nuevo. Yesid pegó la pantalla después de corregir co
    barra de arriba, donde hoy solo se le ve la cabeza. Sigue siendo el robot verde y
    azul de SINAC. El motor no se tocó: espera su visto bueno (P-255).
 
+**26-11, tercera corrida, con el PR #1288 fusionado y desplegado.** Yesid volvió a
+correr el lote de la HUS0000577566:
+- el TA0201 salió escrito por el motor, sin IA, «CON VIGENCIA DEL 15-04-2026 AL
+  14-04-2027», con el desglose y el pago de los $ 435.000;
+- los dos TA0801 dicen en el recuadro lo mismo que el escrito (facturado = pactado,
+  $ 103.500 y $ 204.300).
+
+Las tres correcciones quedaron probadas con el caso real.
+
+**El PDF que bajó para radicar (35 hojas)** está bien: la carátula cuadra (15 conceptos,
+44 renglones, $ 523.009 no aceptados) y no lleva ningún recuadro interno. Tenía tres
+detalles de forma, que ya se arreglaron en el motor para las próximas, con prueba
+(`test_el_papel_lleva_el_nombre_entero_de_la_entidad.py`):
+- en cada hoja, el nombre de la entidad se cortaba a 90 caracteres: «…TOMA DE POSESIO»;
+- en la carátula, el mismo nombre se salía del cuadro;
+- la tabla de soportes llamaba «Soporte de procedimientos» al OPF y «Soporte de
+  diagnóstico» al PDX. Ahora dicen «Orden o prescripción facultativa» y «Resultado de
+  los procedimientos de apoyo diagnóstico», como en la pantalla.
+
+**«Marcar radicada» cuando se manda por correo.** FAMISANAR no da número de radicado
+por correo, y en la ventana el campo es obligatorio. Claude propuso poner el GI del
+correo, que es lo que identifica el envío en el asunto. Si FAMISANAR contesta con un
+número, va en la observación (P-257, lo decide Yesid).
+
 **Visto de paso, sin tocar:**
+- algunas hojas del PDF quedan casi en blanco: la carátula pasa a una segunda hoja con
+  un solo renglón, y en algunos conceptos el renglón final de los correos cae solo en la
+  hoja siguiente;
 - La tarjeta del ionograma (CO0801) dice «Concepto 41/44» arriba y «Quedó… en su
   concepto 15 de 44» abajo. Ya estaba anotado el 25-11: el servidor y la lista ordenan
   distinto.
@@ -96,6 +123,10 @@ la del 26-11 con el motor nuevo. Yesid pegó la pantalla después de corregir co
   del contrato.
 - `app/services/tarifa_lookup_service.py`: `_cuadra_por_unidades`; la regla de las 50
   veces no bota lo facturado que cuadra.
+- `app/services/dictamen_pdf.py`: la entidad entera en cada hoja (tope de 200 en vez de
+  90) y, en la carátula, como Paragraph para que baje de renglón.
+- `app/services/glosa_service.py` (`_MARCO_LEGAL_SOPORTE`): los nombres del OPF y del
+  PDX, los mismos de `anexos_soportes._COMO_SE_LLAMA`.
 - Pruebas nuevas: `test_refinar_recibe_solo_el_escrito.py`,
   `test_la_vigencia_del_contrato_sale_de_la_malla.py`,
   `test_lo_facturado_que_cuadra_con_la_glosa.py`.

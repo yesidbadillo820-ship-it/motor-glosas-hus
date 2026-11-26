@@ -10671,6 +10671,19 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
+- **P-257 · «Marcar radicada» de lo que se manda por correo: ¿qué va en el número de
+  radicado?** La ventana lo pide obligatorio («el número que dio la entidad al
+  recibir la respuesta»). FAMISANAR no da número cuando la respuesta llega por correo
+  (HUS0000577566, 26-11-2026).
+  - *Lo propone Claude:* el GI del correo, que es lo que identifica el envío en el
+    asunto («NOTIFICACION RESPUESTA GLOSA INICIAL FAMISANAR GI-…»). En la
+    observación, el canal y la fecha. Si la entidad contesta después con su número,
+    se agrega en la observación.
+  - *Mientras tanto:* así, para las de correo. Las de portal llevan el número del
+    portal (en GENESIS, la NG: PRI-15).
+
+  *(26-11-2026 · chat de ese día · decide Yesid ·
+  `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
